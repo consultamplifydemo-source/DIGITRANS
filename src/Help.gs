@@ -1,0 +1,1515 @@
+/**
+ * Drop 8.0.1: the Help guide.
+ *
+ * HELP_TOPICS: one topic per piece of work. A topic is shown to a person when they have one of its tiles (`tiles`), or to
+ * everyone (`all`), or to every employee (`emp`). `pub` topics are also shown on the sign-in screen, before signing in.
+ * `pages` are the screens the topic explains, so Help opens at the right topic from any screen.
+ * Each topic: sum (what it is), steps [[title, text]], ifs [[situation, what to do]], tips, kw (extra search words), rel.
+ *
+ * HELP_FLOWS: the workflow as flowcharts. Nodes are [id, kind, col, row, label, topic]; kinds: start, step, decision,
+ * auto (the system does it), end, link (opens another flowchart: topic is 'flow:<id>'). Edges are [from, to, label, via]
+ * where via 'l' or 'r' routes the line round the side (for loops back up).
+ *
+ * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
+ */
+var HELP_VERSION = '2026-11-16';
+
+var HELP_GROUPS = [
+  { g: 'start', t: 'Getting started', icon: 'school' },
+  { g: 'mywork', t: 'My work', icon: 'person' },
+  { g: 'sales', t: 'Sales', icon: 'sell' },
+  { g: 'purchase', t: 'Purchase', icon: 'shopping_bag' },
+  { g: 'stores', t: 'Stores', icon: 'warehouse' },
+  { g: 'quality', t: 'Quality', icon: 'verified' },
+  { g: 'accounts', t: 'Accounts', icon: 'account_balance' },
+  { g: 'masters', t: 'Masters', icon: 'database' },
+  { g: 'hr', t: 'People & HR', icon: 'badge' },
+  { g: 'reports', t: 'Reports', icon: 'summarize' },
+  { g: 'admin', t: 'Admin', icon: 'admin_panel_settings' }
+];
+
+var HELP_TOPICS = [
+  /* ---------------- getting started ---------------- */
+  { id: 'start', g: 'start', all: true, icon: 'school', pages: ['home', 'group', 'soon'], t: 'Getting started',
+    kw: 'home tiles banner menu language english hindi malayalam sign out back',
+    sum: 'DigiTrans keeps the work of every department on one shared set of records: parties, items, people and documents. Your Home screen shows only the tiles for the work you are allowed to do.',
+    steps: [
+      ['Sign in', 'Enter your mobile number, employee ID or email, then your 6-digit PIN or your password.'],
+      ['Read the banners', 'Banners at the top of Home tell you what needs you: Waiting for you (approvals), Stock alerts, Notices and Complete your profile. Tap a banner to go straight there.'],
+      ['Open a tile', 'Each tile opens one piece of work. On a wide screen the same tiles also appear in the menu on the left, grouped by department.'],
+      ['Find your way back', 'The arrow at the top left takes you one screen back. The house icon takes you to Home from any screen.'],
+      ['Choose your language', 'Tap English, हिंदी or മലയാളം on Home. Your choice is kept for your next sign-in.'],
+      ['Get help on any screen', 'Tap the question mark at the top of any screen, or press F1 on a keyboard. Help opens at the topic for that screen.'],
+      ['Sign out', 'Tap the sign-out icon at the top right when you finish, especially on a shared phone or computer.']
+    ],
+    ifs: [
+      ['I cannot see a tile that a colleague has', 'Tiles follow your role and the modules your company uses. If you need one for your work, ask your Super admin to check your access.'],
+      ['Home looks different from a colleague\'s', 'Home can show the tiles in one list or grouped by department. The switch is at the bottom of Home.'],
+      ['The screen says I was signed out', 'A session ends by itself after a period without use. Sign in again. Entries that were not saved are lost, so save as you go.']
+    ],
+    rel: ['signin', 'screens', 'help'] },
+
+  { id: 'signin', g: 'start', all: true, pub: true, icon: 'login', pages: ['signin', 'change'], t: 'Signing in: PIN and password',
+    kw: 'login pin password forgot locked employee id mobile email authenticator code first time one-time reset',
+    sum: 'You sign in with something that identifies you and a secret only you know. You can use a 6-digit PIN, a password, or either of the two if you have both.',
+    steps: [
+      ['Type who you are', 'In the first box, type your mobile number, your employee ID or your email.'],
+      ['Enter your PIN', 'Tap the six digits on the keypad, or type them on a keyboard, then tap the tick.'],
+      ['Or use your password', 'Tap Use password instead, type your password and tap Sign in.'],
+      ['Enter the code if asked', 'Senior roles also enter the 6-digit code from their authenticator app.'],
+      ['First sign-in: set your own', 'The first time, you use the one-time PIN or password you were given. You are then asked to set your own 6-digit PIN; employees also set a password. The one-time ones stop working.'],
+      ['Change them later', 'Open My profile, then Change PIN or Change password. You need your current PIN or password to do this.']
+    ],
+    ifs: [
+      ['I typed the wrong PIN', 'Try again. After 5 wrong tries the sign-in is locked for 15 minutes, to protect your account.'],
+      ['I forgot my PIN and password', 'Ask your Super admin or HR. They issue a new one-time PIN and password, and you set your own at the next sign-in. Nobody can see your PIN or password, not even them.'],
+      ['My mobile number is shared with someone', 'Sign in with your employee ID or your email instead.'],
+      ['It says my sign-in has ended', 'Sign-in stops when a person leaves or their user is switched off. Speak to HR or your Super admin.'],
+      ['My new PIN or password is refused', 'Obvious PINs such as 123456, or one digit six times, are refused. A password needs at least 8 characters with letters and digits, and must not contain your name, login or employee ID.']
+    ],
+    tips: ['Never tell anyone your PIN or password. No one from your company or from DigiTrans will ever ask for it.'],
+    rel: ['my_profile', 'users'] },
+
+  { id: 'screens', g: 'start', all: true, icon: 'touch_app', t: 'Working on a screen: saving and grey buttons',
+    kw: 'save send grey disabled button draft print error message second person archive version',
+    sum: 'Every screen follows the same few rules, so once you know one screen you know them all.',
+    steps: [
+      ['Fill in the form', 'Required fields are checked when you save. A message appears under any field that needs attention.'],
+      ['Watch the action button', 'Save, Send and similar buttons stay grey until you change something they act on. Once the action is done they go grey again, so nothing is saved or sent twice by mistake.'],
+      ['Save or send', 'Save keeps a draft you can come back to. Send passes the document to the next person or step.'],
+      ['Check the result', 'A short message confirms what happened. The document then shows its new status, such as Waiting for approval or Approved.'],
+      ['Print', 'Bills, orders, notes and challans have a Print button that gives a clean page to print or save as PDF.']
+    ],
+    ifs: [
+      ['The button stays grey', 'Change a value in that form first. If nothing needs to change, the action is not needed.'],
+      ['It says someone else must do this', 'Some steps need a second person. For example, whoever raised an order cannot receive its goods, and whoever added a party cannot verify it. This keeps the records honest.'],
+      ['Two people changed the same record', 'The second save is refused with a message, so no change is lost without notice. Open the record again and repeat your change.'],
+      ['A record shows In the archive', 'Older finished records are moved to the archive. Tick Include archived to see them. They can be brought back if needed.']
+    ],
+    tips: ['Every change is recorded in the Edit log with who made it and when.'],
+    rel: ['start', 'archive', 'edit_log'] },
+
+  { id: 'notices', g: 'start', all: true, icon: 'notifications', pages: ['notices'], t: 'Notices',
+    kw: 'notification alert unread blinking mark read follow up',
+    sum: 'Notices tell you about things that need your attention: a request acknowledged, an order to follow up, a party to verify, stock falling low.',
+    steps: [
+      ['Open Notices', 'Tap the Notices banner on Home, or the Notices button at the bottom of Home.'],
+      ['Read a notice', 'Tap a notice to see its detail and, where there is one, the document it is about.'],
+      ['Act on it', 'Some notices let you act straight away, for example mark an order as sent, log a follow-up or confirm that a service was done.'],
+      ['Clear the list', 'Tap Mark all as read once you have dealt with them.']
+    ],
+    ifs: [
+      ['A notice is blinking', 'Blinking means an item has reached its critical reorder level and the purchase cannot wait. It keeps blinking until you read it.']
+    ],
+    rel: ['stock_alerts', 'approve'] },
+
+  { id: 'help', g: 'start', all: true, icon: 'help', t: 'Using Help',
+    kw: 'help guide search flowchart workflow f1 question',
+    sum: 'Help explains only the work you are allowed to do, step by step, and shows the whole workflow as flowcharts.',
+    steps: [
+      ['Open Help', 'Tap the question mark on any screen, or press F1. Help opens at the topic for the screen you were on.'],
+      ['Search', 'Type a few words, such as credit limit or reject goods. Results show matching topics and flowchart steps.'],
+      ['Follow the steps', 'Tap Guide me to go through a topic one step at a time, or read the whole list.'],
+      ['Check What if', 'Each topic ends with common situations and what to do in each.'],
+      ['See the whole workflow', 'Open Workflow for the flowcharts. Your part is highlighted. Tap any box to see who does it and to open its topic.'],
+      ['Go to the screen', 'Tap Open this screen to close Help and start the work.']
+    ],
+    ifs: [
+      ['Will closing Help lose what I typed?', 'No. Help opens over your screen and closes back to it, with everything as you left it.']
+    ] },
+
+  /* ---------------- my work ---------------- */
+  { id: 'my_profile', g: 'mywork', emp: true, icon: 'person', pages: ['myProfile'], t: 'My profile',
+    kw: 'profile personal details bank aadhaar pan nominee asset document change pin password emergency contact',
+    sum: 'Your own employee record: personal details, identity and bank details, nominees, documents and the company assets with you.',
+    steps: [
+      ['Open My profile', 'Tap My profile on Home. Until your profile is complete, Home also shows Complete your profile.'],
+      ['Fill in your details once', 'Enter your personal details, address, emergency contact, and identity and bank details.'],
+      ['Add nominees', 'Add the people who should receive your dues, with their relationship and share. For a nominee who is a minor, add a guardian.'],
+      ['Submit my profile', 'Check everything, then tap Submit my profile. After that, changes go through HR.'],
+      ['Ask HR to change something', 'Tap Ask HR to change, change only what is wrong, add a note and send. HR checks it and applies it.'],
+      ['Change your PIN or password', 'Under Signing in, use Change PIN or Change password.']
+    ],
+    ifs: [
+      ['It says a change is waiting for HR', 'You can send another change once HR has decided the waiting one.'],
+      ['My Aadhaar or bank number shows only the last digits', 'Sensitive numbers are stored sealed and shown masked, for your protection.'],
+      ['An asset listed is not with me', 'Tell HR. Assets are issued and returned by HR, and the list shows what is recorded against you.']
+    ],
+    rel: ['signin', 'profile_changes'] },
+
+  { id: 'request', g: 'mywork', tiles: ['request'], icon: 'add_task', pages: ['requests', 'requestForm'], t: 'Ask to buy', flow: 'p2p',
+    kw: 'request indent requisition need material service urgency withdraw confirm service duplicate',
+    sum: 'Anyone who needs material, a tool or a service asks for it here. All purchases start from a request.',
+    steps: [
+      ['Start a request', 'Tap Ask to buy, then New.'],
+      ['Add what you need', 'Pick the item. If it is not listed, choose Not in the list (describe it) and give an estimated rate. Enter the quantity and the date it is needed by.'],
+      ['Give the urgency and reason', 'Choose the urgency and say why it is needed. Tick For the production floor when it is for production.'],
+      ['Look at the duplicate warning', 'If the same item was asked for recently or is already on order, you are shown it. Send anyway only if you really need more.'],
+      ['Send', 'Tap Send. Your department head approves it first if your department\'s rules need that.'],
+      ['Follow it', 'You get notices when Purchase acknowledges, defers or orders it. Withdraw a request that is no longer needed.'],
+      ['Confirm a service', 'For a service, tap Confirm service done once the work is finished, so the vendor\'s bill can be passed.']
+    ],
+    ifs: [
+      ['The store has it', 'The store gives it to you from stock. Purchase is not involved.'],
+      ['It was deferred', 'Purchase has set a later date. The notice tells you the date.'],
+      ['It was turned down', 'The notice gives the reason. Send a new request if it is still needed.'],
+      ['The item category is not allowed', 'Each department may ask only for certain item categories. Ask your department head.']
+    ],
+    rel: ['issue', 'buy', 'stock_alerts'] },
+
+  { id: 'approve', g: 'mywork', tiles: ['approve'], icon: 'thumb_up', pages: ['approvals'], t: 'Approvals: Waiting for you', flow: 'approvals',
+    kw: 'approve reject send back recommend comment limit authority waiting escalation reminder',
+    sum: 'A document that goes beyond someone\'s limit comes to the right person for a decision. Nobody approves their own document.',
+    steps: [
+      ['Open the list', 'Tap the Waiting for you banner on Home, or the Approve tile.'],
+      ['Open a request', 'Each card shows what is asked, the amount and who raised it. Tap Open to see the full document.'],
+      ['Decide', 'Approve lets it go ahead. Send back returns it to the person who raised it, for changes. Reject stops it.'],
+      ['Add a comment', 'Say why, especially when you send back or reject. The raiser sees your comment.'],
+      ['Recommend (General Manager)', 'Where the owner decides last, the General Manager recommends to the owner first.']
+    ],
+    ifs: [
+      ['What comes here?', 'Discounts above a limit, prices below the floor, credit releases, requests and purchase orders above an amount, order amendments, emergency purchases recorded afterwards, stock count corrections, scrap, document waivers for parties, and new positions.'],
+      ['The document was changed after I was asked', 'The change cancels the request, and a new one is raised for the changed document.'],
+      ['I was away', 'A request that waits too long sends reminders and then moves to the next level.']
+    ],
+    rel: ['settings', 'order', 'buy'] },
+
+  { id: 'my_attendance', g: 'mywork', emp: true, icon: 'fingerprint', pages: ['attendance'], t: 'Attendance: check in and out', flow: 'attendance',
+    kw: 'attendance check in check out punch selfie photo location gps late early half day shift roster weekly off holiday correction regularisation short permission work from home wfh calendar',
+    sum: 'Check in when you start work and check out when you finish, with a photograph and your phone\'s location. Your month, your requests and the holidays are on the same screen.',
+    steps: [
+      ['Open Attendance', 'Tap Attendance on Home. The top shows today\'s date, the time and your shift for the day (or weekly off, holiday, work from home).'],
+      ['Check in', 'Tap Check in. Allow the camera and the location the first time your phone asks.'],
+      ['Take your photograph', 'Look at the camera and tap Take photo. Tap Take again if it is not clear.'],
+      ['Wait for your location', 'The screen shows how accurate the location is (± metres). When it is found, the Check in button turns on.'],
+      ['Confirm', 'Tap Check in. You see the time and whether you were late.'],
+      ['Check out', 'At the end of your shift, tap Check out and do the same: photograph, location, confirm.'],
+      ['Look at your month', 'The calendar shows each day: P present, HD half day, A absent, WO weekly off, H holiday. A red line under a day means you did not check out. Tap a day to see its times.']
+    ],
+    ifs: [
+      ['It says I am too far from my work site', 'You must be inside your work site\'s circle (usually 150 m). Move closer, or wait a moment for a better location. If you really are at work, ask for a correction.'],
+      ['My location is not found', 'Turn on location (GPS) on your phone and allow it for this app. Indoors, step near a window.'],
+      ['The camera does not open', 'Allow the camera for this app in your phone\'s settings. You can also pick a photograph you take at that moment.'],
+      ['I forgot to check in or check out', 'Tap Ask for a correction, give the date, the times, the reason and what happened. Your line manager (and HR, if your company says so) decides. You may ask a few times a month only.'],
+      ['I checked out by mistake', 'Ask HR to void the check-out. Then check out again at the right time.'],
+      ['I need to step out for an hour, or leave early', 'Tap Short permission before the day. Once approved, on the day tap Leaving now when you go and Back now when you return. If you are not back in time, the day becomes a half day.'],
+      ['I need to work from home', 'If your company allows it for you, tap Work from home, choose the dates and say why. On an approved day you check in from home with a photograph, and the day shows as work from home.'],
+      ['I am on a night shift', 'Check in before the shift starts. Your check-out next morning closes the same night\'s shift.'],
+      ['I was late', 'Late counts after the shift start plus the grace minutes (usually 10). Repeated late marks may be counted in your pay, as your company\'s rule says.']
+    ],
+    tips: ['Your photographs are kept only for the number of days your company sets, and only HR and your line manager can open them.'],
+    rel: ['team_attendance', 'my_profile'] },
+
+  { id: 'my_leave', g: 'mywork', emp: true, icon: 'event_busy', pages: ['leave'], t: 'Leave: ask for days off', flow: 'leave',
+    kw: 'leave casual sick earned annual maternity comp off compensatory without pay loss of pay half day balance apply holiday sandwich notice period cancel withdraw certificate encash carry forward',
+    sum: 'See how much leave you have, ask for leave (whole days or a half day) and follow your requests. Approved leave shows on your attendance.',
+    steps: [
+      ['Open Leave', 'Tap Leave on Home. The top shows each kind of leave you have: the days available, the days waiting for a decision and the days taken this year.'],
+      ['Ask for leave', 'Tap Ask for leave. Pick the kind of leave, then the first and last day. For one day, both dates are the same.'],
+      ['Half a day', 'For casual or sick leave you may pick First half or Second half. The half is of your own shift: with a first-half leave you start work at the middle of your shift.'],
+      ['Check the days', 'Before you send, the form shows how many days will be taken from your balance, and anything that stops the request (for example, not enough days).'],
+      ['Say why and send', 'Write the reason. Attach a document if it is asked for (for example a medical certificate for sick leave of more than two days). Tap Send.'],
+      ['Follow it', 'Your line manager decides first, then HR (if your company says so). You get a notice when it is decided. The days stay held while you wait.'],
+      ['Change your mind', 'Withdraw a request that is still waiting. Cancel approved leave before it starts; after it starts, ask HR.']
+    ],
+    ifs: [
+      ['Why more days than I asked for?', 'With the sandwich rule, holidays and weekly offs inside your leave count as leave, and so do those between this leave and another one (for example Friday and Monday off makes the weekend leave too). The form tells you when this happens. Earned leave never counts holidays.'],
+      ['It says not enough days', 'You cannot take more than you have, less what is waiting. Ask for fewer days, another kind of leave, or leave without pay.'],
+      ['When do I get my leave?', 'Casual and sick leave are given at the start of the leave year (from your joining month if you joined during the year), or month by month if your company says so. Earned leave comes from the days you worked last year: one day for every 20 days worked, once you have worked 180 days.'],
+      ['What happens at the year end?', 'Earned leave is carried into the next year up to 30 days; above that it is paid (encashed). Casual and sick leave not taken lapse.'],
+      ['I worked on a holiday', 'Your company may give a compensatory off day for it. Use it within the days shown, or it lapses.'],
+      ['I am on notice', 'During the notice period only notice-period leave can be asked for. HR decides whether those days are unpaid or your notice period is extended by them. Casual and sick leave balances end when the notice starts; earned leave is paid when you leave.'],
+      ['I was ill and could not ask before', 'You can ask for leave a few days back (your company sets how many). A day already marked absent becomes leave once approved.']
+    ],
+    tips: ['Leave you asked for and were refused is carried forward even beyond the 30-day limit, as the Labour Codes say.'],
+    rel: ['my_attendance', 'team_attendance'] },
+
+  { id: 'my_pay', g: 'mywork', emp: true, icon: 'receipt_long', pages: ['myPay'], t: 'My pay: payslips, loans and tax', flow: 'payroll',
+    kw: 'salary payslip pay slip net pay gross deductions pf esi professional tax tds income tax regime old new declaration loan advance instalment emi download pdf',
+    sum: 'See your payslips and salary, ask for a salary advance or a loan, and tell payroll which income-tax regime you choose.',
+    steps: [
+      ['Open My pay', 'Tap My pay on Home. Your payslips are listed newest first, with the net pay of each month.'],
+      ['Read a payslip', 'Tap a month. It shows every earning and every deduction on its own line, the days paid, and the employer\'s contributions apart: those are not taken from your pay.'],
+      ['Keep a copy', 'Tap Download PDF on the payslip for a copy you can print or send to a bank.'],
+      ['Ask for an advance or a loan', 'Tap Ask for a loan or advance. Pick the kind, the amount, the monthly instalments and what it is for. Your line manager, HR and (if your company says so) the General Manager or owner decide; Accounts pays it out; the instalments come off your salary from the next month.'],
+      ['Choose your tax regime', 'Under Tax declaration pick the new regime (the default) or the old one. For the old regime enter your deductions and house rent exemption. HR checks the proofs before payroll uses the amounts.']
+    ],
+    ifs: [
+      ['I cannot see this month\'s payslip', 'Payslips are shown only after HR releases them, once the payroll is checked and approved.'],
+      ['Why is professional tax different each month?', 'In Kerala it is charged for each half-year (April–September, October–March) on the half-year\'s pay and spread over its months, so the half-year adds up to the right slab.'],
+      ['Why did my tax change?', 'Tax is worked out on your pay for the whole tax year (April to March). A rise, arrears or overtime changes the year\'s tax, which is spread over the months left.'],
+      ['Where is my PF going?', 'Your 12 % goes to your provident fund account (UAN on the payslip). The employer adds 12 %: part to your pension and the rest to your provident fund.'],
+      ['An instalment was smaller this month', 'Deductions never take more than half of your pay; the rest of an instalment moves to the end.']
+    ],
+    tips: ['Check your UAN and bank details on My profile: payslips and salary transfers use them.'],
+    rel: ['payroll', 'my_profile'] },
+
+  { id: 'payroll', g: 'hr', tiles: ['payroll'], icon: 'payments', pages: ['payroll'], t: 'Payroll: run, check, release, post and pay', flow: 'payroll',
+    kw: 'payroll run month calculate approve release payslips post journal accounts bank file salary paid statutory dues challan pf esi pt tds loans advances recovery tax declarations verify arrears',
+    by: ['hr.payroll_run.create', 'hr.payroll_run.approve', 'hr.payroll_run.authorise', 'hr.payroll_run.post'],
+    sum: 'For payroll, HR and Accounts: calculate a month\'s pay from records, have it approved by someone else, release the payslips, post it to the accounts, pay the salaries and the statutory dues.',
+    steps: [
+      ['Salaries first', 'Every employee needs an approved salary: open the employee, Payroll card, Salary. One person enters it, another approves it.'],
+      ['Calculate', 'Pick the month and tap Calculate. Pay comes from the approved salary, attendance and leave (unpaid days, late marks), approved overtime, loan instalments, canteen days, leave encashed, suspension and arrears.'],
+      ['Check', 'Read Points to check: people without an approved salary, a bank account, a UAN or ESI number, days without attendance, a big change from last month. Open any payslip to see how it was worked out. Fix and tap Calculate again.'],
+      ['Approve', 'Someone other than the preparer approves (Accounts Manager, General Manager or owner). Nobody approves a payroll with their own pay in it unless they are at the top.'],
+      ['Release payslips', 'HR releases the payslips; employees are told and can see them on My pay.'],
+      ['Post', 'Accounts posts it: one journal for salaries, employer PF and ESI, the PF, ESI, professional tax and TDS payable, recoveries and each person\'s net pay. Instalments and overtime are marked paid; the month\'s attendance is closed.'],
+      ['Pay', 'Download the bank file (people without a bank account are listed apart), make the transfer, then Record salary paid with the bank reference. Salaries are due by the 7th of the next month.'],
+      ['Statutory dues', 'Under Statutory dues pay PF, ESI, professional tax and TDS with their challan numbers.']
+    ],
+    ifs: [
+      ['Someone was paid wrongly last month', 'A posted month is never reopened. Correct the salary from the right date (it is paid as arrears next month), or recover an overpayment through a recovery.'],
+      ['A salary revision reaches back', 'Enter it with its real start date. Once approved, the next payroll pays the difference for each month already paid, once.'],
+      ['Someone is suspended', 'The owner or GM suspends from a date (employee, Payroll card). Payroll pays subsistence allowance: half of pay for the first 90 days, then three quarters (Settings › Payroll).'],
+      ['A loan needs paying out', 'Under Loans and advances, Accounts pays out sanctioned requests; the instalments start from the month after.'],
+      ['Recover a uniform or damage', 'After the show-cause process, HR enters a recovery on Loans and advances (or the employee\'s Payroll card). It is taken in instalments within the deductions limit.'],
+      ['The law changed', 'Add the new rate in Salary set-up with the date it applies from. Earlier months keep their old rates.']
+    ],
+    tips: ['Have your CA check the statutory rates, the components counted as wages and the tax working before the first live payroll.'],
+    rel: ['my_pay', 'overtime', 'pay_setup'] },
+
+  { id: 'overtime', g: 'hr', tiles: ['overtime'], icon: 'more_time', pages: ['overtime'], t: 'Overtime', flow: 'payroll',
+    kw: 'overtime ot hours extra work countersign quarterly limit cap twice rate attendance',
+    sum: 'For line managers and HR: record approved overtime for your team, usually from the extra time attendance shows; HR countersigns long days.',
+    steps: [
+      ['Pick the month', 'Open Overtime and pick the month.'],
+      ['From attendance', 'Days where someone in your team worked half an hour or more beyond their hours are listed. Tap Record overtime on a day and confirm the hours approved.'],
+      ['By hand', 'Tap Record overtime, pick the person, the day and the hours.'],
+      ['Countersign', 'Above the hours set in the work rule for a day (4 by default), the record waits for HR. HR approves or turns it down with a reason.']
+    ],
+    ifs: [
+      ['It says the quarter\'s limit is passed', 'Each work rule has the most overtime a person may work in a quarter (75 hours in a factory, 50 in an office by default). Records beyond it are refused.'],
+      ['How is it paid?', 'At least twice the ordinary rate (basic pay and DA for a day\'s hours), in the month\'s payroll. It counts for ESI and professional tax under the old practice and for income tax, but not for PF.']
+    ],
+    rel: ['team_attendance', 'payroll'] },
+
+  { id: 'recruitment', g: 'hr', tiles: ['recruitment'], icon: 'person_search', pages: ['recruitment', 'recCand'], t: 'Recruitment: from a vacancy to the first day', flow: 'recruitment',
+    kw: 'recruitment hiring requisition vacancy candidate applicant interview scorecard stage pipeline offer letter ctc cost to company take home joining onboarding checklist whatsapp candidate link portal reject hold no show referral agency',
+    by: ['hr.requisition.create', 'hr.candidate.create', 'hr.offer.create', 'hr.candidate.join'],
+    sum: 'For HR, line managers and approvers: ask to hire for a vacancy, track candidates stage by stage, score interviews, make an offer worked out by the payroll rules, and turn the person who accepts into an employee with an onboarding checklist.',
+    steps: [
+      ['Ask to hire', 'HR, or the manager the position reports to, taps Ask to hire, picks a position with a vacancy and says how many and why. A salary range (cost to company a year) can be given. Someone other than the person who asked approves it.'],
+      ['Add candidates', 'Against an approved requisition, tap Add candidate. If the mobile number applied before, you are shown when and how it ended, and whether the waiting period after a rejection is still running.'],
+      ['Move through the stages', 'Application received, screening, phone call, two interviews, reference check, offer discussion. Each move is one stage, forward or back, with how it went. Did not come is noted without moving.'],
+      ['Interviews and scorecards', 'Schedule each interview with an employee or an outside interviewer. Each interviewer scores the criteria 1 to 5 and recommends going ahead, waiting or not. The manager who asked for the hire must score before an offer; their No closes the candidacy.'],
+      ['Make the offer', 'From offer discussion, enter the monthly salary components. Work out shows take-home, PF, ESI, professional tax, estimated income tax, employer contributions, gratuity and cost to company by the payroll rules. Fit scales the split to a cost to company. Above the requisition\'s range the Owner or GM approves first. The offer letter is made as a PDF.'],
+      ['The answer', 'Send the candidate their link: they agree to the use of their details, read the letter and accept with their joining date, or decline. HR can also record the answer. Accepting gives them the onboarding checklist.'],
+      ['Joining', 'On the day, tap Joined: make the employee. The employee is made on the requisition\'s position with a one-time sign-in, the offer\'s salary becomes theirs, and the checklist moves to the employee.'],
+      ['Onboarding', 'HR, Accounts and the line manager tick their tasks. Payroll lists anyone whose required joining tasks are still open.']
+    ],
+    ifs: [
+      ['The position has no vacancy', 'Its headcount is full, or other requisitions already cover it. Raise the headcount on the position (Organisation) first.'],
+      ['The candidate needs a better offer', 'Make the offer again: it becomes the next version and the earlier one is set aside. Withdraw an offer to go back to offer discussion.'],
+      ['Nobody answered the offer', 'An offer not answered by its date expires overnight and the candidacy closes. Reopen it (with a reason) to try again.'],
+      ['Someone turned down earlier applies again', 'They can be added; the screen shows the earlier application and the waiting period (6 months by default, Settings › Recruitment).'],
+      ['What does the candidate see?', 'Only their name, the position, the stage in plain words, their offer letter and answer, their interview preferences and CV. Never notes, scorecards or salary figures other than their own letter.'],
+      ['How long are details kept?', 'For candidates not taken, the name, phone, email, CV and notes are removed after 6 months (Settings › Recruitment). A coded form of the phone stays so a repeat application is still noticed.']
+    ],
+    tips: ['Messages go out as WhatsApp links you send yourself; the record says you opened or copied the message, never that it was delivered.', 'Have your CA check the offer figures for anyone above the ESI limit or with other income.'],
+    rel: ['recruitment_outside', 'recruitment_setup', 'payroll'] },
+
+  { id: 'recruitment_outside', g: 'hr', tiles: ['recruitment'], icon: 'badge', pages: ['recExt'], t: 'Outside interviewers', flow: 'recruitment',
+    kw: 'outside external interviewer panel expert link invitation confidentiality nda scorecard no password',
+    by: ['hr.external_interviewer.create'],
+    sum: 'For HR: let someone from outside interview and score candidates through a link that ends on a set day — no account and no password.',
+    steps: [
+      ['Add them', 'Recruitment › Outside interviewers › New: name, organisation, mobile, the last day of access (at most 30 days ahead by default) and the candidates they may see.'],
+      ['Send the link', 'Tap Link and send it yourself. Making a new link stops the old one.'],
+      ['What they do', 'They accept the confidentiality terms first, then see only their candidates (name, position, stage, interview time, CV) and fill in their scorecard.'],
+      ['Schedule with them', 'On the candidate, Schedule and pick them as the outside interviewer; that also adds the candidate to their list.']
+    ],
+    ifs: [
+      ['The link stopped working', 'Their last day passed, they were suspended, or a newer link was made. Give a new last day and make a new link.'],
+      ['Can they see salary?', 'No. They never see salary, HR\'s notes, other people\'s scores or other candidates.']
+    ],
+    rel: ['recruitment'] },
+
+  { id: 'recruitment_setup', g: 'hr', tiles: ['recruitment'], icon: 'chat', pages: ['recTemplates', 'recReport'], t: 'Recruitment set-up and the hiring report', flow: 'recruitment',
+    kw: 'message template whatsapp offer letter placeholders onboarding checklist items hiring report funnel sources rejection reasons time to hire settings cooling retention',
+    by: ['mdm.message_template.edit', 'mdm.onboarding_item.edit'],
+    sum: 'For HR: the message wording, the offer letter, the onboarding checklist, the settings, and the hiring report.',
+    steps: [
+      ['Messages and the letter', 'Recruitment › Messages and letters. Words in {{double braces}} are filled in from the candidate, such as {{CANDIDATE_NAME}} or {{INTERVIEW_DATE}}. A word with nothing to fill is shown to you before sending, never left blank.'],
+      ['Onboarding checklist', 'The second tab: the tasks given to each person who accepts, who does each, and which are required. A change never alters a checklist already given.'],
+      ['Settings', 'Settings › Recruitment: waiting period after a rejection, how long links and offers stay open, when an offer needs approval, interview criteria, whether gratuity counts in cost to company, how long to keep details, and the name and title signing offer letters.'],
+      ['Hiring report', 'How far candidates got at each stage, the average days at each, why candidates were turned down, and which sources gave candidates who reached an interview or joined.']
+    ],
+    rel: ['recruitment'] },
+
+  { id: 'pay_setup', g: 'hr', tiles: ['pay_setup'], icon: 'tune', pages: ['paySetup'], t: 'Salary set-up: components and statutory rates', flow: 'payroll',
+    kw: 'salary components basic da hra allowance wages 50% rule statutory rates pf ceiling esi professional tax slabs income tax slabs notification',
+    sum: 'For HR and payroll: the salary components (which count as wages) and the statutory rates with the dates they apply from.',
+    steps: [
+      ['Components', 'Each component says whether it counts as wages under the Labour Codes (basic pay, DA and most allowances), is in the overtime rate, is cut for unpaid days, and is taxable.'],
+      ['Statutory rates', 'PF, pension, insurance and admin rates and the wage ceiling; ESI rates and its limit; professional tax slabs for each state; income-tax slabs for each regime. Each row has the date it applies from.'],
+      ['A change by notification', 'Tap New and enter the new rate with its date; give the old row an end date. Months before keep the old rate.']
+    ],
+    ifs: [
+      ['What is the 50% rule?', 'Under the Labour Codes, allowances outside wages (house rent, conveyance and a few others) may be at most half of all pay. Anything above half counts as wages for PF and gratuity. Payroll does this every month.'],
+      ['We are not in Kerala', 'Add your state\'s professional tax slabs with its state code and whether income is measured monthly or half-yearly.']
+    ],
+    tips: ['The seeded rates are those in force on 15 November 2026, including the PF wage ceiling of ₹25,000 from 17 September 2026. Have your CA check them.'],
+    rel: ['payroll'] },
+
+  { id: 'team_attendance', g: 'hr', tiles: ['team_attendance'], icon: 'groups', pages: ['teamAttendance'], t: 'Team attendance', flow: 'attendance',
+    kw: 'team attendance today board register roster shift plan requests approve correction void mark attendance csv late absent',
+    sum: 'For line managers and HR: who is in today, the requests waiting for you, the month\'s register and the shift roster.',
+    steps: [
+      ['Today', 'See your team for a day: who is in, out, not in yet, late, on weekly off or holiday. Use the arrows or the date to look at another day.'],
+      ['Open a person\'s day', 'Tap the calendar icon on a person to see their times, the site, any notes and the photographs.'],
+      ['Requests', 'Corrections, short permissions and work from home waiting for you are under Requests. For a correction you can fix the times before approving. Add a comment, then Approve or Turn down (a reason is needed).'],
+      ['Ask a correction for a team member', 'Tap the pencil on a person on the Today tab. Your own stage is skipped and it goes to the next person (usually HR).'],
+      ['Register', 'The month for everyone: one letter a day and the totals (present days, absent, late marks, hours, overtime). Download it for Excel.'],
+      ['Roster', 'Plan the month: type a shift code for each day, WO for weekly off, H for holiday or OD for on duty away. Leave a day blank to keep the usual shift (shown in grey). Approved leave shows in blue over the plan; you do not type it. Save.'],
+      ['Leave', 'Leave waiting for you is under the Leave tab, with the days counted and any document. Add a comment, then Approve or Turn down (a reason is needed). Below it: who is on leave in the month and, for HR, everyone\'s balances.'],
+      ['Notice-period leave (HR)', 'Pick whether the days are unpaid or extend the person\'s notice period, then Approve.'],
+      ['Balances (HR)', 'Tap the history icon on a person: their ledger for the year. Enter an opening balance, give a comp-off, correct a balance (always with a reason) or encash earned leave.']
+    ],
+    ifs: [
+      ['A request goes through several people', 'Your company sets who decides: the line manager, then HR, then (for work from home) the General Manager or owner. Nobody decides their own request, and nobody decides two stages of the same one.'],
+      ['Someone checked in with the wrong record (HR)', 'Open the person\'s day and tap Void with a reason. The record stays, marked void, and the person can check in again.'],
+      ['Someone could not check in at all (HR)', 'Open the day and tap Mark attendance. Give the times and the reason; the day shows as entered by HR.'],
+      ['Nobody is shown', 'You see only the people under you on the org chart. HR sees everyone.'],
+      ['HR staff asked for leave', 'Their leave goes to their line manager and then the General Manager or owner, not to HR (a setting).'],
+      ['Cancel someone\'s leave (HR)', 'On the Leave tab tap the cancel icon on the leave and give the reason. The days go back to the balance; days already marked as leave become absent for you to correct.']
+    ],
+    rel: ['my_attendance', 'my_leave', 'att_setup', 'org_chart'] },
+
+  { id: 'att_setup', g: 'hr', tiles: ['att_setup'], icon: 'calendar_month', pages: ['attSetup'], t: 'Shifts, work rules, holidays and leave types', flow: 'attendance',
+    kw: 'work rule shift holiday calendar grace minutes half day overtime factory shop establishment weekly off short permission cap correction cap work from home cap leave type casual sick earned carry forward encash sandwich',
+    sum: 'HR sets up how attendance and leave are counted: work rules for each kind of worker, the shifts, the holiday calendar and the kinds of leave.',
+    steps: [
+      ['Work rules', 'One rule for each kind of worker (for example office staff and factory workers): hours a day, grace before late, half day below how many hours, overtime after, weekly off, and the monthly limits for corrections, short permissions and work from home.'],
+      ['Shifts', 'Each shift has a code used on the roster (for example A, B, C), its start and end times and, for factory rosters, the kind of site it is worked at. A shift that ends after midnight is understood.'],
+      ['Holidays', 'Add each holiday with its date and whether it applies to everyone, one branch or one department.'],
+      ['Set up each employee', 'On the employee\'s record, under Attendance: the work rule, the usual shift, where check-in is accepted, other sites, the weekly off and whether they may work from home.'],
+      ['Settings', 'Under Settings › Attendance: who decides each kind of request, whether days without a record are marked absent each night, and how long photographs are kept.'],
+      ['Leave types', 'Each kind of leave has its own rules: a fixed number of days a year (all at once or month by month), earned by days worked, given by HR (comp-off) or no balance; half days; the sandwich rule; the carry-forward limit and what happens above it; what happens during the notice period. Seven are set up to start with.'],
+      ['Leave settings', 'Under Settings › Leave: who decides leave, where HR staff\'s leave goes, when the leave year starts, how far back and how far ahead leave can be asked, comp-off for holiday work, and the notice-period rule.']
+    ],
+    ifs: [
+      ['Where check-in is accepted', 'Main work site only; any of the person\'s sites; the site of the kind the day\'s shift needs (roster-linked); anywhere with the location recorded (field staff); or attendance not kept (for example the owner).'],
+      ['A holiday is added late', 'Days already marked are not changed. Correct a day through a correction or HR\'s Mark attendance.']
+    ],
+    rel: ['team_attendance', 'work_sites', 'employees', 'settings'] },
+
+  /* ---------------- sales ---------------- */
+  { id: 'order', g: 'sales', by: ['sales.sales_order.create'], tiles: ['order'], icon: 'add_shopping_cart', pages: ['orders', 'orderForm'], t: 'Customer orders', flow: 'o2c',
+    kw: 'sales order customer price discount credit limit hold reservation mrp tax inclusive gst quotation',
+    sum: 'Record what the customer wants and at what price, then confirm it. Confirmation checks the discount, then the customer\'s credit, then reserves the stock.',
+    steps: [
+      ['Start an order', 'Tap Order, then New.'],
+      ['Pick the customer', 'Choose the customer. For a new one, use Customer not in the list? Add it.'],
+      ['Add the items', 'Pick each item and enter the quantity, or use + and −. The price comes from the customer\'s price list or the standard list.'],
+      ['Set the price', 'For each line, enter a discount %, a unit price or the line amount. Tick Include taxes in the final amount when the agreed price includes GST: the tax is worked out backwards and the total stays exactly as agreed.'],
+      ['Check the totals', 'Tax and the total with tax update as you go. A warning shows if a discount is beyond your limit.'],
+      ['Save or send', 'Save keeps a draft. Send confirms the order.']
+    ],
+    ifs: [
+      ['The discount is above my limit, or the price is below the floor', 'The order goes to an approver of the right level and shows Waiting for approval. If it is sent back, change it and send again.'],
+      ['The customer is over the credit limit or has overdue bills', 'The order goes On credit hold and Accounts is asked to release it.'],
+      ['The item is not in the list', 'An item is listed for sale only after Accounts checks its GST rate and a selling rate is set.'],
+      ['The rate is refused against MRP', 'The rate plus GST may not be more than the item\'s MRP. Correct the price.'],
+      ['The order must be cancelled', 'Cancel asks why; the reason is kept with the order.']
+    ],
+    rel: ['deliver', 'bill', 'approve', 'party'] },
+
+  { id: 'deliver', g: 'stores', tiles: ['deliver'], icon: 'local_shipping', pages: ['deliver'], t: 'Deliver goods', flow: 'o2c',
+    kw: 'dispatch delivery vehicle stock out challan partial checklist',
+    sum: 'Send confirmed orders to the customer from stock.',
+    steps: [
+      ['Open Deliver', 'Tap Deliver. Confirmed orders waiting to go are listed.'],
+      ['Check what can go', 'Each line shows the quantity due and how much is in stock.'],
+      ['Enter quantities and the vehicle', 'Enter the quantity going now and the vehicle number.'],
+      ['Fill in the dispatch checklist', 'If your company has a dispatch checklist, fill it in. A required one must be done before sending.'],
+      ['Send', 'Tap Send. The stock goes out and the delivery waits to be billed.']
+    ],
+    ifs: [
+      ['Not enough stock', 'Send what is there. The rest stays due on the order, and the store can ask to buy the shortage.'],
+      ['An order is missing from the list', 'Orders appear only once they are confirmed: approved where needed and cleared for credit.']
+    ],
+    rel: ['order', 'bill', 'stock'] },
+
+  { id: 'bill', g: 'sales', by: ['sales.invoice.create'], tiles: ['bill'], icon: 'receipt_long', pages: ['bills', 'billView'], t: 'Bills (tax invoices)', flow: 'o2c',
+    kw: 'invoice tax invoice gst cgst sgst igst export lut place of supply print round off due',
+    sum: 'Make the tax invoice for goods delivered. GST is worked out by the place of supply.',
+    steps: [
+      ['Open Bill', 'Tap Bill. Deliveries not yet billed are listed.'],
+      ['Make the bill', 'Tap a delivery and confirm Make the bill now? The bill gets its number and its GST (CGST and SGST within the state, IGST outside it), rounded to the rupee.'],
+      ['Print it', 'Open the bill and tap Print for the tax invoice, with the amount in words.'],
+      ['Note the due date', 'The due date follows the customer\'s payment terms. It appears under Collect.']
+    ],
+    ifs: [
+      ['The customer is abroad', 'The place of supply is 96 (foreign country). IGST is charged, or none if the company exports under LUT (set on the Company page).'],
+      ['The bill is wrong', 'A bill is not changed once made. Raise a credit note for the difference, or a sales return.']
+    ],
+    rel: ['collect', 'credit_notes'] },
+
+  { id: 'collect', g: 'accounts', tiles: ['collect'], icon: 'payments', pages: ['collect', 'voucher'], t: 'Collect payments', flow: 'o2c',
+    kw: 'receipt payment received customer cash cheque bank upi advance 269st on account allocation receipt voucher',
+    sum: 'Record money received from customers and set it against their bills.',
+    steps: [
+      ['Open Collect', 'Tap Collect and choose the customer. Their open bills and due dates are shown.'],
+      ['Enter the amount', 'Enter the amount, how it was paid (Paid by), the account it went into and, for anything but cash, the reference number.'],
+      ['Tick the bills it pays', 'Tick the bills. Without ticks the money settles the oldest dues first; anything extra stays on the customer\'s account.'],
+      ['Save', 'Tap Save. The customer\'s balance changes at once.']
+    ],
+    ifs: [
+      ['Cash above the limit', 'Cash from one customer is limited to ₹1,99,999 a day (Income-tax section 269ST). Take the rest by bank.'],
+      ['An advance before the bill', 'Tick Advance before the bill. For a service, give the GST rate and a receipt voucher is made. Advances for goods carry no GST.'],
+      ['The cheque came back unpaid', 'Record it under Cheques returned.'],
+      ['The advance is to be paid back', 'Use Refunds.']
+    ],
+    rel: ['bill', 'bounces', 'refunds'] },
+
+  { id: 'bounces', g: 'accounts', tiles: ['bounces'], icon: 'money_off', pages: ['bounces'], t: 'Cheques returned', flow: 'o2c',
+    kw: 'cheque bounce returned unpaid dishonour bank charges demand notice credit hold',
+    sum: 'Record a customer\'s cheque that the bank returned unpaid. The bills it paid open again.',
+    steps: [
+      ['Open Cheques returned', 'Cheques received are listed. Pick the one that came back.'],
+      ['Enter what the bank says', 'Enter the date and the reason on the bank\'s return memo.'],
+      ['Enter the charges', 'Enter the bank\'s charges, and tick Charge the customer if the customer is to bear them.'],
+      ['Save', 'The receipt is reversed, the bills it paid are open again, and the date for the demand notice (30 days) is set.']
+    ],
+    ifs: [
+      ['The same customer\'s cheques keep coming back', 'After the number of returns your company has set, the customer goes on credit hold. New orders then need a credit release.'],
+      ['The customer pays again', 'Record the new payment under Collect.']
+    ],
+    rel: ['collect'] },
+
+  { id: 'refunds', g: 'accounts', tiles: ['refunds'], icon: 'currency_exchange', pages: ['refunds', 'refundView'], t: 'Refunds of advances', flow: 'o2c',
+    kw: 'refund advance pay back customer refund voucher gst',
+    sum: 'Pay back money a customer paid in advance that will not be used against bills.',
+    steps: [
+      ['Open Refunds', 'Advances not yet set against bills are listed.'],
+      ['Pick the advance', 'Choose the advance and enter the amount paid back.'],
+      ['Enter the payment', 'How it was paid, from which account, the reference, and why.'],
+      ['Save and print', 'Save, then print the refund voucher. GST paid on a service advance is taken back for the amount refunded.']
+    ],
+    rel: ['collect'] },
+
+  { id: 'credit_notes', g: 'sales', by: ['sales.credit_note.create', 'sales.credit_note.post', 'sales.credit_note.receive'], tiles: ['credit_notes'], icon: 'receipt_long', pages: ['creditNotes', 'creditForm', 'creditView'], t: 'Credit notes and sales returns', flow: 'o2c',
+    kw: 'credit note sales return goods back rate difference discount count in gst reduce 30 november',
+    sum: 'Reduce what a customer owes: goods sent back, a rate difference or a discount after the bill.',
+    steps: [
+      ['Start a note', 'Tap Credit notes and returns, then New. Pick the customer and the bill.'],
+      ['Give the reason', 'Goods returned, a rate difference or a discount.'],
+      ['Enter the lines', 'The quantity coming back, or Less per unit for a price cut.'],
+      ['Decide on GST', 'Tick Reduce output GST when the customer reverses their input tax.'],
+      ['Store counts the goods in', 'Returned goods are counted in by the store when they arrive, and held in quarantine until someone decides what to do with them.'],
+      ['Post', 'Someone other than the person who raised it posts the note. The customer\'s balance goes down.']
+    ],
+    ifs: [
+      ['It says the GST time limit has passed', 'GST can be reduced only until 30 November after the end of the bill\'s financial year. After that, the note reduces the value only.']
+    ],
+    rel: ['dispose', 'bill'] },
+
+  /* ---------------- purchase ---------------- */
+  { id: 'buy', g: 'purchase', by: ['purchase.purchase_order.create'], tiles: ['buy'], icon: 'shopping_bag', pages: ['buy', 'poForm', 'poView'], t: 'Purchase orders', flow: 'p2p',
+    kw: 'purchase order po vendor to buy list quotes track direct contract rfq spot emergency amend close short follow up acknowledge freight',
+    sum: 'Turn approved requests into orders on vendors, get them approved, send them and follow them up.',
+    steps: [
+      ['See what to buy', 'Tap Purchase orders. The To buy list shows request lines the store could not give.'],
+      ['Tick the lines', 'Tick lines from one or more requests and tap Order ticked lines to put them on one order.'],
+      ['Choose the vendor and track', 'Pick an active vendor and the purchase track: direct, rate contract, RFQ, spot or emergency.'],
+      ['Enter rates and dates', 'Enter the rate before GST, Expected on and the expected freight. The line shows the GST %, the last rate paid and the item master rate.'],
+      ['Add quotes if needed', 'Above a set value you need a minimum number of quotes. Choosing a quote that is not the lowest needs a note.'],
+      ['Send for approval', 'An order above your limit goes for approval by amount.'],
+      ['Send it to the vendor', 'Print the order, then tap Mark as sent and say how it was sent.'],
+      ['Follow it up', 'Log a follow-up with what the vendor said, and record when the vendor acknowledged.']
+    ],
+    ifs: [
+      ['Spot purchase', 'Needs a justification and quotes, and goes one level higher for approval.'],
+      ['Emergency purchase', 'Name the GM or owner who approved it orally. It goes ahead at once, and they confirm it in writing within the set hours.'],
+      ['A rate differs from the contract', 'Give the reason. The contract ceiling is checked.'],
+      ['It says GST not yet checked by Accounts', 'Accounts must check the item\'s GST rate before it can be ordered.'],
+      ['An approved order must change', 'Amend it. A lower quantity or a later date applies at once; a higher value or a new rate is approved by someone above you, and the order is sent again.'],
+      ['The rest will not come', 'Close short to stop waiting for it.'],
+      ['The vendor is not in the list', 'Add it from the order with Vendor not in the list? Add it. It can be ordered from once it is verified and approved (a temporary vendor is allowed only on an emergency order).']
+    ],
+    rel: ['request', 'rfq', 'contracts', 'vendors', 'receive'] },
+
+  { id: 'rfq', g: 'purchase', by: ['purchase.rfq.create'], tiles: ['rfq'], icon: 'contract_edit', pages: ['rfqs', 'rfqView'], t: 'Requests for quotation (RFQ)', flow: 'p2p',
+    kw: 'rfq quotation quote invite vendors compare landed cost award lowest letter',
+    sum: 'Ask several vendors for prices, compare them by landed cost and award the best.',
+    steps: [
+      ['Start an RFQ', 'Tap Requests for quotation, then New RFQ for a request.'],
+      ['Invite vendors', 'Invite at least the number of vendors your company requires, set Quotes due by, and the terms (delivery, payment, validity).'],
+      ['Issue it', 'Tap Issue RFQ and print the letter for each vendor.'],
+      ['Enter the quotes', 'As quotes arrive, enter each vendor\'s rate before GST and freight.'],
+      ['Compare', 'The comparison ranks the quotes by landed cost (value plus freight).'],
+      ['Award', 'Award to a vendor. Choosing one that is not the lowest needs a reason. Then make a purchase order now, or a rate contract with the vendor.']
+    ],
+    rel: ['buy', 'contracts'] },
+
+  { id: 'contracts', g: 'purchase', by: ['purchase.vendor_contract.create', 'purchase.vendor_contract.activate'], tiles: ['contracts'], icon: 'handshake', pages: ['contracts', 'contractForm'], t: 'Rate contracts', flow: 'p2p',
+    kw: 'rate contract agreement ceiling committed quantity price change clause activate expiry',
+    sum: 'Agree a rate with a vendor for a period, so orders can be placed at that rate without new quotes.',
+    steps: [
+      ['Start a contract', 'Tap Rate contracts, then New. Pick the vendor.'],
+      ['Add the items', 'Enter the rate before GST, the committed and ceiling quantities, and the dates from and to.'],
+      ['Write the terms', 'Add the terms and any price change clause.'],
+      ['Save', 'Save it as a draft.'],
+      ['Activate', 'Someone else, usually the Purchase head, activates it. Orders on the contract track then take its rate.']
+    ],
+    ifs: [
+      ['Contracts overlap', 'An older contract for the same vendor and item ends when the new one starts.'],
+      ['A contract is ending soon', 'It appears under Ending soon, and Purchase is told before it expires.']
+    ],
+    rel: ['buy', 'rfq'] },
+
+  { id: 'vendors', g: 'purchase', tiles: ['vendors'], icon: 'storefront', pages: ['vendors', 'vendorView'], t: 'Vendors: approval and status', flow: 'party',
+    kw: 'vendor supplier approve activate review watch suspend blacklist temporary documents expiry items supply',
+    sum: 'A vendor goes through review and approval before orders can be placed with them.',
+    steps: [
+      ['Open the vendor', 'Tap Vendors and pick the vendor.'],
+      ['Review', 'Check the vendor\'s documents and their expiry dates, and the items this vendor may supply.'],
+      ['Approve', 'The Purchase head approves the vendor after the review.'],
+      ['Activate', 'The GM or owner activates the vendor. This must be someone other than the reviewer. Orders can then be placed.']
+    ],
+    ifs: [
+      ['The vendor is on watch', 'A low monthly score puts a vendor on watch and opens a review. More of their deliveries may be sent to the lab.'],
+      ['The vendor must be stopped', 'Suspend or blacklist the vendor. No new orders can be placed.'],
+      ['One urgent order from an unknown vendor', 'Use a temporary vendor, allowed for one emergency order only.']
+    ],
+    rel: ['party', 'verify_parties', 'scores'] },
+
+  { id: 'disputes', g: 'purchase', by: ['purchase.bill_dispute.edit', 'purchase.bill_dispute.resolve'], tiles: ['disputes'], icon: 'gavel', pages: ['disputes', 'disputeView'], t: 'Bill disputes', flow: 'p2p',
+    kw: 'dispute bill hold variance mismatch credit note revised bill accept difference vendor',
+    sum: 'A supplier bill that does not match the order and the goods received is held, and a dispute is opened.',
+    steps: [
+      ['Open the dispute', 'Tap Bill disputes. Each shows the kind of difference and the amount.'],
+      ['Talk to the vendor', 'Log what the vendor said each time you speak to them.'],
+      ['Resolve', 'The Purchase head resolves it: the vendor issues a credit note, the vendor sends a revised bill, or the company accepts the difference.']
+    ],
+    ifs: [
+      ['The difference is in quantity', 'A quantity difference cannot simply be accepted. The bill counts only what was accepted at the gate and inspection.']
+    ],
+    rel: ['supplier_bill', 'debit_notes'] },
+
+  { id: 'debit_notes', g: 'purchase', by: ['purchase.debit_note.create', 'purchase.debit_note.post'], tiles: ['debit_notes'], icon: 'request_page', pages: ['debitNotes', 'debitForm', 'debitView'], t: 'Debit notes', flow: 'p2p',
+    kw: 'debit note vendor return claim reduce payable input gst set off',
+    sum: 'Reduce what the company owes a vendor: goods sent back, or a claim for a quality or rate problem.',
+    steps: [
+      ['Start a note', 'Tap Debit notes, then New. Pick the vendor and what it is for (a return or a quality claim).'],
+      ['Enter the lines', 'Enter the quantity and rate, or the difference per unit.'],
+      ['Goods back or not', 'Tick The goods go back to the vendor from stock if they are leaving the store.'],
+      ['GST', 'Tick Reduce input GST with the value where it applies.'],
+      ['Post', 'Someone else in Accounts posts it. It is set against the named bill, then the oldest.']
+    ],
+    rel: ['claims', 'returns', 'disputes'] },
+
+  { id: 'jobwork', g: 'purchase', by: ['purchase.job_work_challan.create'], tiles: ['jobwork'], icon: 'precision_manufacturing', pages: ['jobwork', 'jobForm', 'jobView'], t: 'Job work', flow: 'stock',
+    kw: 'job work job worker challan rule 55 send material process loss take back',
+    sum: 'Send material to a job worker for processing and take it back, with a delivery challan.',
+    steps: [
+      ['Send material', 'Tap Job work, then Send material. Pick the job worker and the job work order, the work to be done, the store and the lines, and what it comes back as.'],
+      ['Print the challan', 'Print the delivery challan for job work and send it with the vehicle.'],
+      ['Take back', 'When it returns, open it and tap Take back. Record what was used, what came back unused and what was lost in process, with the reason.']
+    ],
+    ifs: [
+      ['Material is out too long', 'You are warned before the return-by date, and it is marked overdue after it. Inputs must come back within one year.']
+    ],
+    rel: ['buy', 'stock'] },
+
+  { id: 'scores', g: 'purchase', tiles: ['scores'], icon: 'leaderboard', pages: ['scores', 'scoreVendor'], t: 'Vendor scores', flow: 'p2p',
+    kw: 'vendor score rating kpi on time rejection review watch corrective action',
+    sum: 'Each month every vendor is scored on delivery, quality and billing.',
+    steps: [
+      ['Open Vendor scores', 'The scores are worked out on the 1st for the previous month. Tap Work out scores to do it at another time.'],
+      ['Read a score', 'Each column is the share that went right: on time, rejection, short supply, bills matched, certificates, checks and lab results.'],
+      ['Handle a review', 'A vendor below the watch level goes on watch and a review opens. Agree the corrective action and close the review with its outcome.']
+    ],
+    rel: ['vendors'] },
+
+  /* ---------------- stores ---------------- */
+  { id: 'issue', g: 'stores', tiles: ['issue'], icon: 'move_item', pages: ['issue'], t: 'Give from store', flow: 'p2p',
+    kw: 'issue store give material request reorder check stock out',
+    sum: 'Give people what they asked for from stock. What the store cannot give goes to Purchase.',
+    steps: [
+      ['Open Give from store', 'Requests waiting for the store are listed, with what is in stock.'],
+      ['Enter what you give', 'Enter the quantity given for each line.'],
+      ['Give', 'Tap Give. Stock goes out at average cost.'],
+      ['The rest goes to Purchase', 'What you could not give appears on Purchase\'s To buy list.']
+    ],
+    ifs: [
+      ['Checking reorder levels', 'Tap Check reorder levels. It makes a draft request for items at or below their reorder level; check it and send it. Nothing is bought until someone sends a request.']
+    ],
+    rel: ['request', 'stock_alerts', 'stock'] },
+
+  { id: 'gate', g: 'stores', tiles: ['gate'], icon: 'local_shipping', pages: ['gate'], t: 'Gate entries', flow: 'grn',
+    kw: 'gate arrival vehicle challan weighbridge held release turn away expected overdue',
+    sum: 'Log every delivery that arrives at the gate before it is received.',
+    steps: [
+      ['Open Gate', 'Tap Gate. Today\'s expected deliveries and overdue ones are listed.'],
+      ['Log an arrival', 'Tap Log an arrival. Pick the vendor and the order, and enter the challan number, the vehicle number and, if weighed, the weighbridge slip and net weight.'],
+      ['Save', 'Tap Save. The delivery can now be received.']
+    ],
+    ifs: [
+      ['There is no open order', 'Choose No order / not sure. The delivery is held and the Purchase head is told.'],
+      ['Held delivery', 'The Purchase head releases it to an order, or turns it away with a reason.']
+    ],
+    rel: ['receive'] },
+
+  { id: 'receive', g: 'stores', tiles: ['receive'], icon: 'inventory', pages: ['receive'], t: 'Receive goods', flow: 'grn',
+    kw: 'grn goods receipt receive challan batch expiry coa certificate checklist accepted rejected',
+    sum: 'Count what arrived against the order and take it into stock, or pass it on for inspection.',
+    steps: [
+      ['Pick the order', 'Tap Receive goods and pick the delivery. If gate entries are used, log the arrival at the gate first.'],
+      ['Count it', 'Enter the quantity on the challan and the quantity received.'],
+      ['Record the details', 'Enter the batch or lot, the expiry date and the certificate (CoA) reference where needed.'],
+      ['Fill the checklist', 'If your company has the receiver do the checks, fill in the item\'s checklist.'],
+      ['Save', 'Accepted goods go into stock and wait for the supplier\'s bill. Items needing inspection wait for the inspector.']
+    ],
+    ifs: [
+      ['It says I raised this order', 'The person who raised an order cannot receive it. Someone else must.'],
+      ['A check failed', 'A critical failure must be rejected. A major one is rejected or sent to the Purchase head as a deviation. A minor one is accepted and noted.'],
+      ['It says Selected for lab sampling', 'Draw and seal a sample for the lab. See Lab samples.'],
+      ['Freight paid to the driver', 'Record it under Freight paid.']
+    ],
+    rel: ['gate', 'inspect', 'lab', 'returns', 'freight'] },
+
+  { id: 'returns', g: 'stores', by: ['purchase.return_note.create', 'purchase.goods_receipt.inspect'], tiles: ['returns'], icon: 'assignment_return', pages: ['returns', 'returnView'], t: 'Return notes', flow: 'grn',
+    kw: 'return note rejected goods vendor collect print',
+    sum: 'Rejected goods get a return note that goes back to the vendor with them.',
+    steps: [
+      ['Open the note', 'A note is made when goods are rejected. Tap Return notes and open it.'],
+      ['Print', 'Print the return note with the reason and findings.'],
+      ['Hand over', 'When the vendor collects the goods, record who received them back.']
+    ],
+    rel: ['receive', 'claims', 'debit_notes'] },
+
+  { id: 'stock', g: 'stores', tiles: ['stock'], icon: 'warehouse', pages: ['stock'], t: 'Stock', flow: 'stock',
+    kw: 'stock balance on hand store quantity value',
+    sum: 'See how much of each item is in each store.',
+    steps: [
+      ['Open Stock', 'Tap Stock. Each line shows an item in one store: the quantity available, anything reserved for orders and, if you may see it, the value.'],
+      ['Search', 'Type part of the item name or code to narrow the list.'],
+      ['Spot low stock', 'Items at or below their reorder level carry a warning sign and a reorder label.']
+    ],
+    ifs: [
+      ['Stock never goes below zero', 'The system refuses to issue or deliver more than is in stock.']
+    ],
+    rel: ['stock_alerts', 'count'] },
+
+  { id: 'stock_alerts', g: 'stores', tiles: ['stock_alerts'], icon: 'notification_important', pages: ['stockAlerts'], t: 'Stock alerts', flow: 'stock',
+    kw: 'reorder level critical alert blinking shortage ask to buy safety stock',
+    sum: 'Items at their reorder level, or at their critical level, are listed here. Nothing is bought automatically.',
+    steps: [
+      ['Open Stock alerts', 'Tap the Stock alerts banner on Home or the Stock alerts tile. Critical items blink.'],
+      ['Check each item', 'See what is in stock, what is already asked for and what is on order.'],
+      ['Ask to buy', 'Tick the items to ask for and tap Ask to buy. A request opens with the items filled in; check the quantities and send it.']
+    ],
+    ifs: [
+      ['Reorder level', 'The normal point at which to buy more. A notice goes to the store and Purchase.'],
+      ['Critical level', 'The purchase cannot wait. The alert blinks, and Production and the GM are told too.'],
+      ['Set the levels', 'Levels are set on each item under Stock, quality and lab. The critical alert is switched on item by item.']
+    ],
+    rel: ['request', 'item'] },
+
+  { id: 'count', g: 'stores', tiles: ['count'], icon: 'checklist', pages: ['count'], t: 'Day-end stock count', flow: 'stock',
+    kw: 'count day end closing stock physical usage verify commit correction late',
+    sum: 'Count the stock at the end of each day. The difference becomes the day\'s usage.',
+    steps: [
+      ['Open the count', 'The count sheet opens at the set time with the opening stock and the day\'s receipts and issues.'],
+      ['Enter the closing count', 'Enter what you counted for each item. Usage is worked out.'],
+      ['Explain the flags', 'Lines flagged (negative or unusual usage, unchanged for days, not counted) need a remark.'],
+      ['Declare and send', 'Tick I counted these myself and they are correct, then send.'],
+      ['Verification', 'A second person verifies, or sends it back with what to recheck.'],
+      ['Commit', 'Committing posts the difference and locks the day. Commit by the cut-off time, or it is marked late.']
+    ],
+    ifs: [
+      ['A committed count was wrong', 'Use Correct this count. The correction is approved before it posts.']
+    ],
+    rel: ['stock', 'stock_alerts'] },
+
+  { id: 'dispose', g: 'stores', tiles: ['dispose'], icon: 'recycling', pages: ['dispose'], t: 'Returned goods: what to do with them', flow: 'o2c',
+    kw: 'returned goods quarantine restock rework scrap seconds return to vendor dispose',
+    sum: 'Goods returned by customers wait in quarantine until someone decides what happens to them.',
+    steps: [
+      ['Open Returned goods', 'Goods held in quarantine are listed with how long they have waited.'],
+      ['Check them', 'Fill in the check and add a photo or reference if needed.'],
+      ['Decide', 'Restock, rework, return to the vendor (this makes a draft debit note), sell as seconds at a lower value, or scrap. Split the quantity if parts go different ways.']
+    ],
+    ifs: [
+      ['Scrap above the set value', 'Scrap above the amount set by the company needs approval by a second person.']
+    ],
+    rel: ['credit_notes', 'debit_notes'] },
+
+  { id: 'freight', g: 'stores', tiles: ['freight'], icon: 'airport_shuttle', pages: ['freight', 'freightForm', 'freightView'], t: 'Freight paid on arrival', flow: 'grn',
+    kw: 'freight transporter lr consignment driver cash tds reverse charge',
+    sum: 'Record freight paid to the transporter when goods arrive.',
+    steps: [
+      ['Start', 'Tap Freight paid, then Pay freight, and pick the goods receipt.'],
+      ['Enter the details', 'Transporter, LR or consignment number and date, vehicle, and freight before GST.'],
+      ['Payment', 'How it was paid, from which account, and the reference.'],
+      ['Save', 'The freight is added to the value of goods still in stock; the rest goes to freight inward.']
+    ],
+    ifs: [
+      ['Cash limit', 'Cash to one transporter in a day is limited (Income-tax section 40A(3A)).']
+    ],
+    rel: ['landed', 'receive'] },
+
+  /* ---------------- quality ---------------- */
+  { id: 'inspect', g: 'quality', tiles: ['inspect'], icon: 'fact_check', pages: ['inspect'], t: 'Inspect goods', flow: 'grn',
+    kw: 'inspection quality check accept reject deviation checklist critical major minor',
+    sum: 'Check received goods against the item\'s checklist before they go into stock.',
+    steps: [
+      ['Open Inspect', 'Goods waiting for inspection are listed.'],
+      ['Fill in the checklist', 'Enter each reading or pass/fail, with a photo or reading reference where required.'],
+      ['Decide', 'Enter the accepted and rejected quantities, with the reason for any rejection.'],
+      ['Save', 'Accepted goods go into stock. Rejected goods get a return note.']
+    ],
+    ifs: [
+      ['It says I received these goods', 'The receiver cannot inspect the same goods. Someone else must.'],
+      ['A major check is out of range', 'Reject it, or tap Ask the Purchase head to accept. The Purchase head accepts the deviation or not.'],
+      ['Deviations to decide (Purchase head)', 'Open each and choose Accept the deviation, or reject.']
+    ],
+    rel: ['receive', 'returns', 'checklists', 'claims'] },
+
+  { id: 'lab', g: 'quality', tiles: ['lab'], icon: 'science', pages: ['lab', 'labNote'], t: 'Lab samples', flow: 'grn',
+    kw: 'lab sample seal dispatch note report verdict coded random sampling witness',
+    sum: 'Some deliveries are picked at random for a lab test. The lab sees only a coded sample, not the vendor.',
+    steps: [
+      ['Draw the sample', 'For a selected delivery, draw the sample, seal it and record the seal number and witness.'],
+      ['Send it', 'Print the dispatch note and send the sample to the lab.'],
+      ['Lab receives it', 'The lab records that it arrived and its condition.'],
+      ['Enter the report', 'The lab enters the result for each test, the report number and the verdict.']
+    ],
+    ifs: [
+      ['The sample fails', 'A quality claim opens and Purchase and Accounts are told. Payment for that delivery may be held.'],
+      ['The sample is damaged or lost', 'Cancel it. You may sample the next delivery of the item from this vendor instead.'],
+      ['Why was this delivery picked?', 'The chance depends on the item, category and vendor: new vendors, vendors on watch, recent failures and high value raise it.']
+    ],
+    rel: ['claims', 'receive'] },
+
+  { id: 'claims', g: 'quality', by: ['purchase.quality_claim.create'], tiles: ['claims'], icon: 'report', pages: ['claims'], t: 'Quality claims', flow: 'grn',
+    kw: 'quality claim vendor recover amount settle debit note',
+    sum: 'Claim from the vendor for goods that failed.',
+    steps: [
+      ['Open or start a claim', 'A failed lab result opens one. You can also tap New.'],
+      ['Describe it', 'Say what is wrong, the goods received, quantity and amount to recover.'],
+      ['Send to vendor', 'Send it to the vendor and record what was agreed.'],
+      ['Settle', 'Settle it, usually with a debit note.']
+    ],
+    rel: ['debit_notes', 'lab'] },
+
+  { id: 'checks', g: 'quality', tiles: ['checks'], icon: 'playlist_add_check', pages: ['checks', 'checkView'], t: 'Checks', flow: 'grn',
+    kw: 'check record checklist inspection audit',
+    sum: 'Carry out a checklist on any recent document or event and keep the record.',
+    steps: [
+      ['Start a check', 'Tap Checks, then Start a check, and pick what you are checking.'],
+      ['Answer each point', 'Fill in each point, with a remark or photo where needed.'],
+      ['Save', 'The check record is kept and can be printed.']
+    ],
+    ifs: [['No checklist for it yet', 'Write one under Checklists first.']],
+    rel: ['checklists'] },
+
+  { id: 'checklists', g: 'quality', tiles: ['checklists'], icon: 'rule', pages: ['checklistsAll', 'checklistEdit', 'checklists'], t: 'Checklists', flow: 'grn',
+    kw: 'checklist parameter range critical major minor evidence version lab',
+    sum: 'Write the points to check for an item, category, party or event.',
+    steps: [
+      ['Start', 'Tap Checklists, then New, and choose what it applies to and when.'],
+      ['Add the points', 'For each point: what is checked, how, the range or pass/fail, what happens if it fails (critical, major, minor) and whether a photo or document is needed.'],
+      ['Save', 'Save it. To change one in use, save it as a new version from a date.']
+    ],
+    rel: ['inspect', 'checks'] },
+
+  /* ---------------- accounts ---------------- */
+  { id: 'supplier_bill', g: 'accounts', by: ['purchase.supplier_bill.create'], tiles: ['supplier_bill'], icon: 'request_quote', pages: ['pbills', 'pbillForm', 'pbillView'], t: 'Supplier bills', flow: 'p2p',
+    kw: 'supplier bill purchase invoice three way match hold tds gstin rate tolerance',
+    sum: 'Enter the vendor\'s bill. It is matched against the order and the goods accepted before it can be paid.',
+    steps: [
+      ['Pick the receipt', 'Tap Supplier bills. Goods received with no bill entered yet are listed.'],
+      ['Enter the bill', 'Enter the vendor\'s bill number and date, and each line as on the bill.'],
+      ['Save', 'The bill is matched: quantity against accepted, rate against the order, GST rate and the vendor\'s GSTIN.'],
+      ['Clean match', 'It posts, with TDS deducted where it applies, and becomes payable.']
+    ],
+    ifs: [
+      ['It shows On hold', 'Something does not match. A dispute opens. The Purchase or Accounts manager may accept a rate difference.'],
+      ['The bill number was already used', 'A vendor\'s bill number can be used only once in a year.'],
+      ['It says someone else must enter it', 'The buyer who placed the order cannot enter its bill.']
+    ],
+    rel: ['disputes', 'pay'] },
+
+  { id: 'pay', g: 'accounts', tiles: ['pay'], icon: 'currency_rupee', pages: ['pay'], t: 'Pay vendors', flow: 'p2p',
+    kw: 'payment vendor pay bank cash 40a msme due',
+    sum: 'Record payments to vendors and set them against their bills.',
+    steps: [
+      ['Pick the vendor', 'Tap Pay vendors and choose the vendor. Their due bills are shown.'],
+      ['Enter the payment', 'Amount, Paid by, From (the account) and the reference.'],
+      ['Tick the bills', 'Tick the bills. Without ticks it settles the oldest due first.'],
+      ['Save', 'Tap Save.']
+    ],
+    ifs: [
+      ['Cash limit', 'Cash to one party is limited to ₹10,000 a day (Income-tax section 40A(3)).'],
+      ['Who to pay first', 'Reminders list bills due, with MSME vendors first.']
+    ],
+    rel: ['supplier_bill', 'queue'] },
+
+  { id: 'queue', g: 'accounts', tiles: ['queue'], icon: 'pending_actions', pages: ['queue'], t: 'Payment queue', flow: 'p2p',
+    kw: 'payment queue confirm paid bank reference hold lab',
+    sum: 'Where payments are made outside DigiTrans, Accounts confirms each one here.',
+    steps: [
+      ['Open the queue', 'Bills due now and overdue are listed.'],
+      ['Confirm paid', 'After paying in the bank, tap Confirm paid and enter the date, how it was paid and the reference.']
+    ],
+    ifs: [['A bill is held', 'A bill is held while a sample from that delivery is at the lab. Open claims are shown.']],
+    rel: ['pay'] },
+
+  { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
+    kw: 'landed cost freight charges share value quantity stock expense',
+    sum: 'Add freight and other charges billed separately to the cost of the goods.',
+    steps: [
+      ['Start', 'Tap Freight and charges, then New. Pick who billed it and their bill number.'],
+      ['Pick the receipts', 'Choose the goods receipts it is for and the amount before GST.'],
+      ['Share it', 'Share over the goods by value or quantity and tap Work it out.'],
+      ['Save', 'Goods still in stock take their share; the rest goes to expense.']
+    ],
+    rel: ['freight', 'supplier_bill'] },
+
+  { id: 'verify_parties', g: 'accounts', tiles: ['verify_parties'], icon: 'how_to_reg', pages: ['verifyParties'], t: 'Verify parties', flow: 'party',
+    kw: 'verify party customer vendor documents gst pan cheque waiver retrieve',
+    sum: 'Accounts checks every new party\'s details and documents before it is used.',
+    steps: [
+      ['Open the list', 'Tap Verify parties. Parties waiting are listed with who added them and any missing documents.'],
+      ['Check the documents', 'Open each document with Retrieve and compare it with the details.'],
+      ['Verify', 'Tap Verify. A vendor can then be ordered from once Purchase approves it.']
+    ],
+    ifs: [
+      ['A document is missing', 'The party cannot be verified until it is added, or a waiver is approved by top management.'],
+      ['I added this party', 'Someone else must verify a party you added.']
+    ],
+    rel: ['party', 'vendors'] },
+
+  /* ---------------- masters ---------------- */
+  { id: 'party', g: 'masters', tiles: ['party'], icon: 'groups', pages: ['parties', 'partyForm'], t: 'Parties (customers and vendors)', flow: 'party',
+    kw: 'party customer vendor gst pan address phone email contact credit limit payment days tds msme documents waiver duplicate',
+    sum: 'One record for every business you deal with. A party can be a customer, a vendor or both.',
+    steps: [
+      ['Start', 'Tap Parties, then New. Say whether it is a customer, a vendor or both.'],
+      ['Enter the details', 'Name, legal form, GST registration and number, PAN and their business.'],
+      ['Address and contacts', 'Choose the country first: it sets the dialling code and address format. Add phones and emails, and a contact person.'],
+      ['Attach the documents', 'GST certificate (or no-GST declaration), PAN card and, for vendors, a cancelled cheque. PDF or photo, up to 5 MB each.'],
+      ['Save', 'Duplicates are checked by GST number, PAN, phone and email. Then Accounts verifies it.']
+    ],
+    ifs: [
+      ['The party has no PAN or another document', 'Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals.'],
+      ['A party with the same details exists', 'Use that one, unless it really is a separate business.'],
+      ['Credit limit, payment days, TDS', 'These are set by Accounts.'],
+      ['I can change only the phones and emails', 'Your access allows saving contacts only.']
+    ],
+    rel: ['verify_parties', 'vendors', 'imports'] },
+
+  { id: 'item', g: 'masters', by: ['mdm.item.create', 'mdm.item.edit', 'mdm.item.tax.edit'], tiles: ['item'], icon: 'inventory_2', pages: ['items', 'itemForm'], t: 'Items', flow: 'stock',
+    kw: 'item product hsn sac gst rate selling price mrp lowest price unit category reorder critical inspect lab checklist',
+    sum: 'Every product, material and service the company buys or sells.',
+    steps: [
+      ['Start', 'Tap Item, then New.'],
+      ['Basic details', 'Name, item code, category, unit and HSN/SAC code.'],
+      ['Tax', 'Take the GST rate from the HSN code (the usual case). Accounts checks it before the item can be billed or ordered.'],
+      ['Prices', 'Selling rate, MRP, the lowest price allowed without approval, and the purchase rate.'],
+      ['Stock, quality and lab', 'Reorder level and quantity, the critical reorder level, inspect on arrival, certificate with every delivery, lab sampling and the checklist.'],
+      ['Save', 'Tap Save.']
+    ],
+    ifs: [
+      ['The critical reorder alert', 'Tick Critical reorder alert on and set the level for items whose purchase cannot wait. The alert blinks.'],
+      ['The item has its own GST rate', 'Untick Take the GST rate from the HSN code and give its rate.']
+    ],
+    rel: ['hsn', 'categories', 'stock_alerts'] },
+
+  { id: 'hsn', g: 'masters', tiles: ['hsn'], icon: 'percent', pages: ['hsn'], t: 'GST rates', flow: 'stock',
+    kw: 'hsn sac gst rate notified new rate from date portal',
+    sum: 'Accounts keeps one GST rate per HSN/SAC code; items follow their code.',
+    steps: [
+      ['Open GST rates', 'Codes in use are listed with the rate now and how many items use them.'],
+      ['Set or check a rate', 'Enter the rate and save. Check it on the GST portal.'],
+      ['A notified change', 'Enter the new rate, the From date and the notification. It applies on that date.']
+    ],
+    ifs: [['It says Rate ended: set the new rate', 'The rate is no longer valid. Set the new one; items with that code cannot be billed until you do.']],
+    rel: ['item'] },
+
+  { id: 'categories', g: 'masters', tiles: ['categories'], icon: 'category', pages: ['categories'], t: 'Item categories',
+    kw: 'category purchase class ledger gst credit',
+    sum: 'Group items, and set the purchase class and ledger for each group.',
+    steps: [
+      ['Start', 'Tap Item categories, then New. Give the name and the category it sits under.'],
+      ['Purchase class and ledger', 'Pick the purchase class and the usual purchase ledger. Tick No GST credit for things such as food and vehicles.'],
+      ['Save', 'Tap Save.']
+    ],
+    rel: ['item', 'departments'] },
+
+  { id: 'imports', g: 'masters', tiles: ['imports'], icon: 'upload_file', pages: ['imports'], t: 'Import from Excel', flow: 'party',
+    kw: 'import excel upload template parties items employees designations opening',
+    sum: 'Bring in many parties, items, employees and other masters at once from an Excel file.',
+    steps: [
+      ['Download the format', 'Choose what to import and tap Download the Excel format.'],
+      ['Fill it in', 'One row per record. Keep row 2 (the column keys) as it is.'],
+      ['Attach and check', 'Attach the filled file. Every row is checked exactly as a normal save would check it.'],
+      ['Correct or import', 'Rows with errors show what to correct. Tap Import the correct rows.']
+    ],
+    rel: ['party', 'item', 'employees'] },
+
+  /* ---------------- people & HR ---------------- */
+  { id: 'employees', g: 'hr', by: ['mdm.employee.create', 'mdm.employee.edit'], tiles: ['employees'], icon: 'badge', pages: ['employees', 'employeeForm'], t: 'Employees', flow: 'people',
+    kw: 'employee staff join sign-in access one-time pin password bank verify move transfer promotion exit resign asset document nominee',
+    sum: 'Each person\'s employee record, from joining to exit.',
+    steps: [
+      ['Add an employee', 'Tap Employees, then New. Enter the name, employment type, date of joining, position, work site and mobile.'],
+      ['Give sign-in access', 'Usually given on save. A one-time PIN and password are shown once: give them to the employee in person.'],
+      ['Check bank details', 'Bank details are checked by a second person, then marked Bank details checked.'],
+      ['Documents and assets', 'Add documents, and issue assets (with tag or serial) and take them back.'],
+      ['Record a move', 'Transfer, promotion or change of position, now or from a date.'],
+      ['Record exit', 'The last working day ends the sign-in on that day.']
+    ],
+    ifs: [
+      ['The employee forgot their PIN', 'Open the employee and issue a new one-time PIN and password.'],
+      ['No sign-in yet', 'Give sign-in access from the employee\'s record.']
+    ],
+    rel: ['org_chart', 'profile_changes', 'my_profile'] },
+
+  { id: 'org_chart', g: 'hr', by: ['mdm.position.create', 'mdm.position.approve'], tiles: ['org_chart'], icon: 'account_tree', pages: ['orgChart'], t: 'Org chart, designations and positions', flow: 'people',
+    kw: 'org chart designation position reports to grade headcount vacant acting department head role',
+    sum: 'Designations describe jobs; positions are the seats on the chart that people fill.',
+    steps: [
+      ['Designations', 'Under Designations, add each job title with its department, grade, authority level, usual reporting line and the role its holders get.'],
+      ['Positions', 'On the chart, add a position for a designation, with headcount and work site.'],
+      ['Approval', 'A new position added by HR waits for the Owner or GM to open it.'],
+      ['Vacant and acting', 'A vacant position can be covered by someone with an acting charge.']
+    ],
+    rel: ['employees', 'work_sites'] },
+
+  { id: 'work_sites', g: 'hr', tiles: ['work_sites'], icon: 'location_on', pages: ['workSites'], t: 'Work sites', flow: 'people',
+    kw: 'work site location geotag latitude longitude radius factory office',
+    sum: 'The places people work, with their location for check-in.',
+    steps: [
+      ['Start', 'Tap Work sites, then New. Give the name, kind and address.'],
+      ['Set the location', 'Stand at the site and tap Use where I am now, or type latitude and longitude.'],
+      ['Set the radius', 'Check-in radius in metres.']
+    ],
+    rel: ['org_chart'] },
+
+  { id: 'profile_changes', g: 'hr', tiles: ['profile_changes'], icon: 'rule', pages: ['profileChanges'], t: 'Profile changes', flow: 'people',
+    kw: 'profile change request employee apply reject hr',
+    sum: 'Changes employees ask for in their own profile wait here for HR.',
+    steps: [
+      ['Open the list', 'Tap Profile changes.'],
+      ['Check the change', 'Compare it with the supporting document where needed.'],
+      ['Decide', 'Apply or Reject, with a note. The employee is told.']
+    ],
+    rel: ['my_profile', 'employees'] },
+
+  /* ---------------- reports ---------------- */
+  { id: 'registers', g: 'reports', tiles: ['registers'], icon: 'summarize', pages: ['registers', 'register'], t: 'Registers',
+    kw: 'register report print csv excel purchase credit notes tds audit',
+    sum: 'Ready-made lists of documents for checking, filing and audit.',
+    steps: [
+      ['Pick a register', 'Tap Registers and choose one.'],
+      ['Filter', 'Set From and To dates and, where offered, the party, department or status, then Find.'],
+      ['Print or download', 'Print it, or download it as a CSV file for Excel.']
+    ] },
+
+  /* ---------------- admin ---------------- */
+  { id: 'company', g: 'admin', tiles: ['company'], icon: 'domain', pages: ['company'], t: 'Company',
+    kw: 'company pan gst address logo colours lut',
+    sum: 'The company\'s legal details, logo and colours.',
+    steps: [
+      ['Details', 'Enter the legal form, PAN and address.'],
+      ['Exports', 'Tick Exports under LUT if export bills carry no IGST.'],
+      ['Logo and colours', 'Upload the logo; colours are suggested from it. The screens follow these colours.'],
+      ['Save', 'Tap Save.']
+    ] },
+
+  { id: 'job_roles', g: 'admin', by: ['mdm.role.switch'], tiles: ['job_roles'], icon: 'badge', pages: ['jobRoles'], t: 'Job roles: switch them on and off',
+    kw: 'job role roles designation org chart switch on off rights permissions catalogue department module accountant buyer inspector chef driver technician',
+    sum: 'DigiTrans has a catalogue of job roles for every department and module. Switch on the ones your organisation uses; a role that is off gives nobody any rights.',
+    steps: [
+      ['Open Job roles', 'Tap Job roles on Home (Admin). Roles are grouped by department. The system roles at the top of each group are always on.'],
+      ['See what a role does', 'Tap the list icon on a role: every right it gives, module by module, in plain words.'],
+      ['Switch roles on or off', 'Tap the switches of the roles you want. Nothing changes until you press Update. Write the reason, then Update.'],
+      ['Give the role to people', 'A role that is on can be given on Users (or through a designation on the org chart). A role that is off cannot be given.'],
+      ['Its designation', 'Each job role has a designation on the org chart with the same name. It is switched with the role, so positions can be opened for it only while the role is on.']
+    ],
+    ifs: [
+      ['I switch off a role people hold', 'You are asked first, with their names. Once off, the role gives them nothing; they are told. Their assignment is kept, so switching the role on again gives their rights back.'],
+      ['The role shows "Its module is off"', 'The role works in a module your company does not have yet. It can be switched on, but it gives nothing in that module until DigiTrans switches the module on.'],
+      ['A role has few rights', 'Some job roles belong to modules whose screens come in later drops. They gain those rights automatically when the screens arrive.'],
+      ['We already have a designation with that name', 'Yours stays the one in use; the job role\'s own designation is not switched on beside it.']
+    ],
+    tips: ['Sensitive rights (salaries, personal details, attendance records, users and roles, the edit log, settings) are never given by a job role\'s module; only named roles carry them.'],
+    rel: ['users', 'org_chart'] },
+  { id: 'users', g: 'admin', by: ['mdm.user.create', 'mdm.user.edit'], tiles: ['users'], icon: 'group', pages: ['users', 'access'], t: 'Users and access',
+    kw: 'user role access permission allow deny reset pin password disable',
+    sum: 'Who can sign in and what each person can do.',
+    steps: [
+      ['Add a user', 'Tap Users, then New. Enter the name, mobile number or email, language and roles.'],
+      ['Hand over the one-time PIN and password', 'They are shown once. Give them to the person directly; they set their own at first sign-in.'],
+      ['Adjust one person\'s access', 'Tap Access on the person. Each feature can follow the role, be allowed or be denied, with a reason and an optional end date. Then Update.'],
+      ['Reset', 'If someone forgets their PIN, issue a new one-time PIN and password.'],
+      ['Switch a user off', 'Set the status to inactive. Their sessions end at once.']
+    ],
+    ifs: [
+      ['I cannot change my own access', 'Nobody changes their own access.'],
+      ['I cannot allow a feature', 'You can only allow what you can do yourself.']
+    ],
+    rel: ['signin', 'employees'] },
+
+  { id: 'settings', g: 'admin', tiles: ['settings'], icon: 'tune', pages: ['settings'], t: 'Settings and approval limits', flow: 'approvals',
+    kw: 'settings options approval limits tiers level role amount future date',
+    sum: 'How the company works: the options that switch steps on or off, and who approves up to what amount.',
+    steps: [
+      ['Open Settings', 'Settings are grouped by area: purchase, indenting, matching, payments, sales, general.'],
+      ['Change a setting', 'Change the value. Give a future date to make it start later.'],
+      ['Approval limits', 'Under Approval limits, set tiers per kind of approval: up to what amount each level or role approves. Add a tier as needed.'],
+      ['Save', 'Tap Save.']
+    ],
+    rel: ['approve', 'departments'] },
+
+  { id: 'departments', g: 'admin', tiles: ['departments'], icon: 'corporate_fare', pages: ['departments'], t: 'Departments',
+    kw: 'department head approval categories non catalogue',
+    sum: 'For each department: its head and the rules for its requests.',
+    steps: [
+      ['Department head', 'Pick the head.'],
+      ['Head approval', 'Always, above an amount, or never; optionally for stock items too.'],
+      ['What it may ask for', 'Tick the item categories, and whether items not in the catalogue may be asked for.'],
+      ['Save', 'Tap Save.']
+    ],
+    rel: ['request', 'settings'] },
+
+  { id: 'numbers', g: 'admin', tiles: ['numbers'], icon: 'pin', pages: ['numbers'], t: 'Document numbers',
+    kw: 'number series format prefix financial year',
+    sum: 'The format of each document number, such as SO/{FY}/####.',
+    steps: [
+      ['Pick a document', 'Each document type shows its format and the next number.'],
+      ['Change the format', 'Use {FY}, {YYYY}, {MM} and # for digits. Next one will be shows the result.'],
+      ['Save', 'Tap Save.']
+    ] },
+
+  { id: 'archive', g: 'admin', by: ['cfg.archive_policy.edit'], tiles: ['archive'], icon: 'inventory_2', pages: ['archive'], t: 'Archive',
+    kw: 'archive old records bring back restore',
+    sum: 'Move old finished records out of the way to keep the system fast. They stay searchable.',
+    steps: [
+      ['Set a policy', 'Per area, how many days after finishing a record moves, and whether it happens every night.'],
+      ['Archive now', 'Tap Archive now to move them at once.'],
+      ['Bring one back', 'Open an archived record and tap Bring back.']
+    ] },
+
+  { id: 'switches', g: 'admin', tiles: ['switches'], icon: 'toggle_on', pages: ['modules'], t: 'Modules',
+    kw: 'modules switch on off',
+    sum: 'Which parts of DigiTrans your company uses. Modules are switched on by DigiTrans after a study of your workflow.',
+    steps: [['See your modules', 'Tap Modules. Each shows whether it is on.']] },
+
+  { id: 'edit_log', g: 'admin', tiles: ['edit_log'], icon: 'history', pages: ['editlog'], t: 'Edit log',
+    kw: 'audit edit log history who changed',
+    sum: 'Every change: who, when, what.',
+    steps: [['Search', 'Tap Edit log and search by record, person or date.']] },
+
+  { id: 'group_entities', g: 'admin', tiles: ['group_entities'], icon: 'account_tree', pages: ['groups', 'branches'], t: 'Group companies and branches',
+    kw: 'group company subsidiary holding related party branch',
+    sum: 'Related companies (for the related-party register) and the company\'s own branches.',
+    steps: [
+      ['Group companies', 'Add each related company with its relation, share held and the party it trades as.'],
+      ['Branches', 'Add each branch with its address and GST number.']
+    ] }
+  ,{ id: 'exits', g: 'hr', tiles: ['exits'], icon: 'logout', pages: ['exits', 'exitDetail'], t: 'Exits: separation, clearance and the full and final settlement', flow: 'exit',
+    kw: 'exit leaving separation resignation resign retirement end of contract termination dismissal retrenchment death absconding notice period last working day clearance assets return recover waive full and final settlement f&f gratuity leave encashment notice pay recovery bonus relieving letter experience letter exit interview rehire',
+    by: ['hr.separation.create', 'hr.separation.approve', 'hr.separation.approve_top', 'hr.exit_clearance.clear', 'hr.payroll_run.create'],
+    sum: 'For HR, line managers, the departments that clear and the top: take a separation from the resignation (or HR\'s notice) to the last working day, clear what the person holds, and pay the full and final settlement within two working days.',
+    steps: [
+      ['Raise', 'An employee resigns from Resign in My work. For any other kind (retirement, end of contract, termination, dismissal, retrenchment, death, absconding) HR taps Start a separation, picks the person and the kind, and gives the reason.'],
+      ['Line manager accepts', 'A resignation goes first to the person\'s line manager, who accepts it (or talks to them). HR is told at the same time.'],
+      ['Approve the last day', 'HR approves a resignation, retirement, end of contract, death or absconding; the Owner or GM approves a termination, dismissal or retrenchment. Nobody approves one they raised. Set the last working day; if less notice is served than due, choose to recover it, waive it or pay wages in lieu.'],
+      ['Notice or at once', 'On the notice route the person is on notice until the last day and their sign-in ends that night. Termination, dismissal, death and absconding end access as soon as they are approved.'],
+      ['Clearance', 'The clearance list is drawn up from every part of the app: assets with the person, loans still owed, open purchase requests, approvals and delegations, customers they look after, their sign-in. Each department marks its rows Cleared, or Recover with an amount. Only the Owner, GM or HR manager can waive.'],
+      ['Work out the settlement', 'Tap Work out the settlement. It is a payroll run for the person alone: salary to the last day, leave balance encashed, gratuity, bonus (if the company is covered), notice pay or recovery, retrenchment compensation, less loans and items to recover, with income tax worked out again.'],
+      ['Approve, release, post and pay', 'It goes the usual payroll way: approved by someone other than the preparer (only once every clearance row is decided), released, posted and paid. Pay it within two working days of the last day.'],
+      ['Letters', 'Once paid, the separation is settled and the relieving and experience letters can be downloaded here or by the person.']
+    ],
+    ifs: [
+      ['Leave taken during notice', 'HR taps Extend the notice with the days and the reason; the last working day moves on.'],
+      ['The person changes their mind', 'Before approval they (or HR) withdraw it. After approval, before the last day, the approver can cancel it; leave given up on going on notice is not given back by itself.'],
+      ['Something is not returned', 'Mark the row Recover with its value: it is taken from the settlement. If the settlement is not enough, the rest stays owed and is shown.'],
+      ['Gratuity is not due', 'Under five years of continuous service (one year for fixed-term staff) gratuity is not paid, except on death. A part-year over six months counts as a year.'],
+      ['The regular payroll already has them', 'Working out the settlement takes the person out of that month\'s unposted payroll, which goes back for approval.']
+    ],
+    tips: ['Have your CA check the first few settlements: gratuity wages, the bonus and the tax on payments on leaving.', 'Fill in the signatory under Settings › Recruitment so letters are signed.'],
+    rel: ['my_exit', 'payroll', 'employees'] },
+
+  { id: 'my_exit', g: 'mywork', emp: true, icon: 'door_open', pages: ['myExit'], t: 'Resign', flow: 'exit',
+    kw: 'resign resignation leave the company quit notice period last day withdraw relieving letter experience letter settlement',
+    sum: 'For every employee: hand in your resignation, follow it to your last day, and download your relieving and experience letters once your settlement is paid.',
+    steps: [
+      ['Resign', 'Open Resign. Your notice period starts today; the last day it gives is shown. You can ask for an earlier last day; pick the reason and add a note if you wish.'],
+      ['Wait for the decision', 'Your line manager accepts it and HR confirms your last working day. You are told each step.'],
+      ['Withdraw', 'Until HR approves it you can withdraw it here.'],
+      ['Hand over', 'Return what the company gave you (phone, laptop, tools) before your last day; anything not returned is recovered from your settlement.'],
+      ['Settlement and letters', 'Your full and final settlement is paid within two working days of your last day. Then download your relieving and experience letters here.']
+    ],
+    ifs: [['You asked for an earlier last day', 'Notice not served may be recovered from your settlement unless the company waives it.']],
+    tips: ['Your sign-in ends on your last day: download your payslips from My pay before then.'],
+    rel: ['my_pay'] },
+
+  { id: 'statutory', g: 'hr', tiles: ['statutory'], icon: 'account_balance', pages: ['statutory'], t: 'Statutory returns and bonus', flow: 'payroll',
+    kw: 'statutory returns pf ecr epfo esi contribution professional tax register tds salary form 138 24q form 130 form 16 annual tax statement filing acknowledgement trrn challan bonus code on wages',
+    by: ['hr.statutory.export', 'hr.payroll_run.create'],
+    sum: 'For Accounts and HR: make the PF, ESI, professional tax and salary TDS files from the posted payroll, record each filing with its acknowledgement, make employees\' annual tax statements, and work out the statutory bonus.',
+    steps: [
+      ['Pick the month', 'The month shows its dues (PF and ESI by the 15th, TDS by the 7th) and what is paid, from the payrolls posted for it.'],
+      ['PF return', 'Download the ECR file and upload it on the EPFO portal. People without a UAN are listed and left out.'],
+      ['ESI', 'Download the contribution file for the ESIC portal; people who left in the month carry their last day.'],
+      ['Professional tax and TDS', 'Download the professional tax register; for TDS pick the quarter to download the deductions for the Form 138 statement.'],
+      ['Record the filing', 'Tap Record a filing with the acknowledgement or TRRN number and the date.'],
+      ['Annual statements', 'Pick an employee and the tax year to make their annual salary and tax statement: the working for Form 130, which itself comes from TRACES.'],
+      ['Bonus', 'If the company is covered (Settings › Payroll), pick the accounting year and the rate (8.33 % to 20 %), check who gets how much, and work out the bonus. It is then approved, released, posted and paid like a payroll, within eight months of the year\'s end.']
+    ],
+    ifs: [['Someone has no UAN, ESI number or PAN', 'They are listed: add the number on the employee record; the next file includes them.']],
+    tips: ['Files are made only from posted payrolls, so they always agree with the books.'],
+    rel: ['payroll', 'exits'] },
+];
+
+/* ---------------- flowcharts ---------------- */
+var HELP_FLOWS = [
+  { id: 'overview', t: 'The whole business at a glance', icon: 'hub',
+    sum: 'How the departments hand work to each other. Tap a box with an arrow to open its detailed flowchart.',
+    nodes: [
+      ['co', 'start', 2, 0, 'Company set up: users, settings, limits', 'company'],
+      ['ms', 'step', 1, 1, 'Masters: parties, items, GST rates', 'party'],
+      ['hr', 'link', 3, 1, 'People: org chart, employees, sign-in', 'flow:people'],
+      ['pv', 'link', 0, 2, 'Parties: onboarding and verification', 'flow:party'],
+      ['o2c', 'link', 1, 3, 'Sell: order to cash', 'flow:o2c'],
+      ['st', 'link', 2, 3, 'Stores: stock, alerts, counts', 'flow:stock'],
+      ['p2p', 'link', 3, 3, 'Buy: request to pay', 'flow:p2p'],
+      ['grn', 'link', 2, 4, 'Receiving and quality', 'flow:grn'],
+      ['ap', 'link', 0, 4, 'Approvals across all departments', 'flow:approvals'],
+      ['ar', 'step', 1, 5, 'Accounts: receivables', 'collect'],
+      ['pay', 'step', 3, 5, 'Accounts: payables', 'pay'],
+      ['end', 'end', 2, 6, 'Books, GST and registers', 'registers']
+    ],
+    edges: [['co', 'ms'], ['co', 'hr'], ['ms', 'pv'], ['ms', 'o2c'], ['ms', 'st'], ['ms', 'p2p'], ['o2c', 'st', 'deliver'], ['st', 'p2p', 'shortage'], ['p2p', 'grn', 'goods'],
+      ['grn', 'st', 'stock in'], ['grn', 'pay', 'bill'], ['o2c', 'ar', 'bill'], ['ar', 'end'], ['pay', 'end']] },
+  { id: 'o2c', t: 'Sell: order to cash', icon: 'sell',
+    sum: 'From the customer\'s order to the money in the bank, with every branch on the way.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Customer asks for goods', 'order'],
+      ['b', 'step', 1, 1, 'Enter the order', 'order'],
+      ['c', 'decision', 1, 2, 'Discount within your limit?', 'order'],
+      ['c2', 'step', 2, 2, 'Approver of the right level decides', 'approve'],
+      ['d', 'decision', 1, 3, 'Customer within credit?', 'order'],
+      ['d2', 'step', 2, 3, 'Accounts releases the credit hold', 'approve'],
+      ['d3', 'end', 3, 3, 'Stays on hold', ''],
+      ['e', 'auto', 1, 4, 'Stock reserved for the order', ''],
+      ['f', 'step', 1, 5, 'Deliver from stock', 'deliver'],
+      ['f2', 'step', 0, 5, 'Short: the store asks to buy', 'request'],
+      ['g', 'step', 1, 6, 'Make the bill', 'bill'],
+      ['h', 'step', 1, 7, 'Collect payment', 'collect'],
+      ['h2', 'step', 2, 7, 'Advance not used: refund', 'refunds'],
+      ['i', 'decision', 1, 8, 'Cheque returned?', 'bounces'],
+      ['i2', 'step', 0, 8, 'Record the returned cheque', 'bounces'],
+      ['j', 'decision', 1, 9, 'Goods back or price cut?', 'credit_notes'],
+      ['j2', 'step', 2, 9, 'Credit note; store counts goods in', 'credit_notes'],
+      ['j3', 'step', 2, 10, 'Returned goods: restock, rework, scrap…', 'dispose'],
+      ['k', 'end', 1, 10, 'Paid and closed', '']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'd', 'Yes'], ['c', 'c2', 'No'], ['c2', 'd', 'Approved'], ['c2', 'b', 'Sent back', 'r'], ['d', 'e', 'Yes'], ['d', 'd2', 'No'], ['d2', 'e', 'Released'], ['d2', 'd3', 'Refused'],
+      ['e', 'f'], ['f', 'f2', 'short', 'dash'], ['f', 'g'], ['g', 'h'], ['h', 'h2', '', 'dash'], ['h', 'i'], ['i', 'i2', 'Yes'], ['i2', 'h', 'collect again', 'l'], ['i', 'j', 'No'], ['j', 'j2', 'Yes'], ['j2', 'j3'], ['j', 'k', 'No']] },
+
+  { id: 'p2p', t: 'Buy: request to pay', icon: 'shopping_bag',
+    sum: 'From someone needing something to the vendor being paid.',
+    nodes: [
+      ['a', 'start', 2, 0, 'Someone needs material or a service', 'request'],
+      ['b', 'step', 2, 1, 'Ask to buy', 'request'],
+      ['c', 'decision', 2, 2, 'Head approval needed?', 'departments'],
+      ['c2', 'step', 3, 2, 'Department head approves', 'approve'],
+      ['c3', 'end', 4, 2, 'Turned down', ''],
+      ['d', 'decision', 2, 3, 'In the store?', 'issue'],
+      ['d2', 'step', 1, 3, 'Give from store', 'issue'],
+      ['d3', 'end', 0, 3, 'Issued', ''],
+      ['e', 'step', 2, 4, 'Purchase acknowledges or defers', 'buy'],
+      ['f', 'decision', 2, 5, 'Which purchase track?', 'buy'],
+      ['f1', 'step', 0, 5, 'Rate contract rate', 'contracts'],
+      ['f2', 'step', 1, 6, 'RFQ: invite and compare quotes', 'rfq'],
+      ['f3', 'step', 3, 6, 'Spot: quotes and justification', 'buy'],
+      ['f4', 'step', 4, 5, 'Emergency: oral approval, recorded later', 'buy'],
+      ['g', 'step', 2, 7, 'Make the purchase order', 'buy'],
+      ['h', 'decision', 2, 8, 'Above your limit?', 'buy'],
+      ['h2', 'step', 3, 8, 'Approval by amount (GM, Owner)', 'approve'],
+      ['i', 'step', 2, 9, 'Send to vendor; follow up', 'buy'],
+      ['j', 'link', 2, 10, 'Goods arrive: receiving and quality', 'flow:grn'],
+      ['k', 'step', 2, 11, 'Supplier bill: three-way match', 'supplier_bill'],
+      ['l', 'decision', 2, 12, 'Matches?', 'supplier_bill'],
+      ['l2', 'step', 3, 12, 'On hold: bill dispute', 'disputes'],
+      ['l3', 'step', 4, 12, 'Credit note, revised bill or accept', 'debit_notes'],
+      ['m', 'step', 2, 13, 'Pay the vendor (TDS deducted)', 'pay'],
+      ['m2', 'step', 1, 13, 'or confirm in the payment queue', 'queue'],
+      ['n', 'end', 2, 14, 'Paid', '']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'Yes'], ['c', 'd', 'No'], ['c2', 'd', 'Approved'], ['c2', 'c3', 'Rejected'], ['d', 'd2', 'Yes'], ['d2', 'd3'], ['d', 'e', 'No'], ['d2', 'e', 'rest', 'dash'],
+      ['e', 'f'], ['f', 'f1', 'contract'], ['f', 'f2', 'RFQ'], ['f', 'f3', 'spot'], ['f', 'f4', 'emergency'], ['f', 'g', 'direct'], ['f1', 'g'], ['f2', 'g'], ['f3', 'g'], ['f4', 'g'],
+      ['g', 'h'], ['h', 'h2', 'Yes'], ['h', 'i', 'No'], ['h2', 'i', 'Approved'], ['h2', 'g', 'Sent back', 'r'], ['i', 'j'], ['j', 'k'], ['k', 'l'], ['l', 'm', 'Yes'], ['l', 'l2', 'No'], ['l2', 'l3'], ['l3', 'm', 'settled', 'r'],
+      ['m', 'm2', '', 'dash'], ['m', 'n']] },
+
+  { id: 'grn', t: 'Receiving and quality', icon: 'inventory',
+    sum: 'From the vehicle at the gate to the goods in stock, with inspection, deviations, rejections and lab samples.',
+    nodes: [
+      ['a', 'start', 2, 0, 'Vehicle at the gate', 'gate'],
+      ['b', 'decision', 2, 1, 'Valid open order?', 'gate'],
+      ['b2', 'step', 3, 1, 'Held: Purchase head decides', 'gate'],
+      ['b3', 'end', 4, 1, 'Turned away', ''],
+      ['c', 'step', 2, 2, 'Receive: count, batch, expiry', 'receive'],
+      ['c2', 'step', 1, 2, 'Freight paid to transporter', 'freight'],
+      ['d', 'decision', 2, 3, 'Inspect on arrival?', 'inspect'],
+      ['e', 'step', 3, 3, 'Inspect with the checklist', 'inspect'],
+      ['f', 'decision', 3, 4, 'Result?', 'inspect'],
+      ['f2', 'step', 3, 5, 'Major: Purchase head decides deviation', 'inspect'],
+      ['g', 'step', 4, 5, 'Rejected: return note', 'returns'],
+      ['g2', 'step', 4, 6, 'Quality claim / debit note', 'claims'],
+      ['h', 'auto', 2, 6, 'Accepted goods into stock; bill pending', ''],
+      ['i', 'decision', 1, 7, 'Selected for lab?', 'lab'],
+      ['k', 'end', 0, 7, 'No sample', ''],
+      ['i2', 'step', 1, 8, 'Seal and send the sample', 'lab'],
+      ['i3', 'decision', 1, 9, 'Lab result?', 'lab'],
+      ['i4', 'step', 0, 9, 'Quality claim; payment held', 'claims'],
+      ['j', 'link', 2, 9, 'Supplier bill and payment', 'flow:p2p']
+    ],
+    edges: [['a', 'b'], ['b', 'c', 'Yes'], ['b', 'b2', 'No'], ['b2', 'c', 'Released'], ['b2', 'b3', 'Turned away'], ['c', 'c2', '', 'dash'], ['c', 'd'], ['d', 'e', 'Yes'], ['d', 'h', 'No'],
+      ['e', 'f'], ['f', 'h', 'Pass / minor'], ['f', 'f2', 'Major'], ['f', 'g', 'Critical'], ['f2', 'h', 'Accepted'], ['f2', 'g', 'Refused'], ['g', 'g2'],
+      ['h', 'i'], ['i', 'i2', 'Yes'], ['i', 'k', 'No'], ['i2', 'i3'], ['i3', 'j', 'Pass'], ['i3', 'i4', 'Fail'], ['h', 'j', 'bill']] },
+  { id: 'party', t: 'Parties: onboarding and verification', icon: 'groups',
+    sum: 'A new customer or vendor, from entry to ready for business.',
+    nodes: [
+      ['a', 'start', 1, 0, 'New customer or vendor', 'party'],
+      ['b', 'step', 1, 1, 'Enter the party; duplicates checked', 'party'],
+      ['c', 'decision', 1, 2, 'All documents?', 'party'],
+      ['c2', 'step', 2, 2, 'Ask for a waiver', 'party'],
+      ['c3', 'step', 2, 3, 'CEO, GM or Owner decides', 'approve'],
+      ['c4', 'step', 3, 3, 'Add the document', 'party'],
+      ['d', 'step', 1, 4, 'Accounts verifies (not the one who added it)', 'verify_parties'],
+      ['e', 'decision', 1, 5, 'Customer or vendor?', ''],
+      ['f', 'step', 0, 6, 'Accounts sets the credit limit', 'party'],
+      ['f2', 'end', 0, 7, 'Ready to sell to', ''],
+      ['g', 'step', 2, 6, 'Vendor review, approval, activation', 'vendors'],
+      ['g2', 'end', 2, 7, 'Ready to buy from', '']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'd', 'Yes'], ['c', 'c2', 'No'], ['c2', 'c3'], ['c3', 'd', 'Waived'], ['c3', 'c4', 'Refused'], ['c4', 'd', '', 'r'], ['d', 'e'], ['e', 'f', 'customer'], ['e', 'g', 'vendor'], ['f', 'f2'], ['g', 'g2']] },
+
+  { id: 'stock', t: 'Stores: stock, alerts and counts', icon: 'warehouse',
+    sum: 'How stock is watched. Alerts only inform: nothing is bought until someone asks to buy.',
+    nodes: [
+      ['a', 'auto', 1, 0, 'Stock moves: deliver, issue, receive, job work', 'stock'],
+      ['b', 'decision', 1, 1, 'Usable stock at reorder level?', 'item'],
+      ['b2', 'end', 0, 1, 'No alert', ''],
+      ['c', 'auto', 1, 2, 'Notice to Stores and Purchase', 'stock_alerts'],
+      ['d', 'decision', 1, 3, 'At critical level (if on)?', 'item'],
+      ['d2', 'auto', 2, 3, 'Blinking alert; Production and GM told', 'stock_alerts'],
+      ['e', 'step', 1, 4, 'Stock alerts: tick and Ask to buy', 'stock_alerts'],
+      ['f', 'link', 1, 5, 'Request to pay', 'flow:p2p'],
+      ['g', 'step', 3, 0, 'Day-end count', 'count'],
+      ['g2', 'decision', 3, 1, 'Flagged lines?', 'count'],
+      ['g3', 'step', 4, 1, 'Add a remark', 'count'],
+      ['g4', 'step', 3, 2, 'Second person verifies', 'count'],
+      ['g5', 'step', 3, 3, 'Commit: difference posted, day locked', 'count'],
+      ['g6', 'step', 4, 4, 'Correction with approval', 'count'],
+      ['j', 'step', 3, 5, 'Job work: send and take back', 'jobwork']
+    ],
+    edges: [['a', 'b'], ['b', 'b2', 'No'], ['b', 'c', 'Yes'], ['c', 'd'], ['d', 'd2', 'Yes'], ['d', 'e', 'No'], ['d2', 'e'], ['e', 'f'],
+      ['g', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g3', 'g4'], ['g4', 'g', 'Sent back', 'l'], ['g4', 'g5', 'Verified'], ['g5', 'g6', 'wrong later', 'dash']] },
+
+  { id: 'people', t: 'People: from position to exit', icon: 'badge',
+    sum: 'How a person is set up, signs in, keeps their profile up to date and leaves.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Designations and work sites', 'org_chart'],
+      ['b', 'step', 1, 1, 'Add a position on the chart', 'org_chart'],
+      ['b2', 'step', 2, 1, 'Owner or GM opens it', 'org_chart'],
+      ['c', 'step', 1, 2, 'Add the employee', 'employees'],
+      ['d', 'step', 1, 3, 'Give sign-in access: one-time PIN and password', 'employees'],
+      ['e', 'step', 1, 4, 'First sign-in: set own PIN and password', 'signin'],
+      ['f', 'step', 1, 5, 'Complete my profile', 'my_profile'],
+      ['f2', 'step', 2, 5, 'Bank details checked by a second person', 'employees'],
+      ['g', 'decision', 1, 6, 'Something to change later?', 'my_profile'],
+      ['g2', 'step', 0, 6, 'Ask HR to change', 'my_profile'],
+      ['g3', 'step', 0, 7, 'HR applies or rejects', 'profile_changes'],
+      ['h', 'step', 2, 7, 'Moves: transfer, promotion', 'employees'],
+      ['att', 'link', 2, 6, 'Every working day: attendance', 'flow:attendance'],
+      ['i', 'step', 1, 8, 'Record exit', 'employees'],
+      ['j', 'end', 1, 9, 'Sign-in ends on the last day', '']
+    ],
+    edges: [['a', 'b'], ['b', 'b2', 'by HR'], ['b2', 'c', 'Opened'], ['b', 'c'], ['c', 'd'], ['d', 'e'], ['e', 'f'], ['f', 'f2', '', 'dash'], ['f', 'g'], ['g', 'g2', 'Yes'], ['g2', 'g3'], ['g', 'h', 'move', 'dash'], ['g', 'i', 'leaving'], ['i', 'j'], ['f', 'att', '', 'dash']] },
+
+  { id: 'attendance', t: 'Attendance: a working day', icon: 'fingerprint',
+    sum: 'From the day\'s plan to the register, with the branches for late arrival, short permissions, corrections and days with no record.',
+    nodes: [
+      ['a', 'auto', 2, 0, 'Day\'s plan: roster, holiday, weekly off or usual shift', 'att_setup'],
+      ['b', 'decision', 2, 1, 'A working day?', ''],
+      ['b2', 'auto', 3, 1, 'Marked weekly off or holiday at night', ''],
+      ['c', 'step', 2, 2, 'Check in: photograph and location', 'my_attendance'],
+      ['d', 'decision', 2, 3, 'Inside the work site?', 'my_attendance'],
+      ['d2', 'step', 1, 3, 'Refused: move closer, or ask for a correction', 'my_attendance'],
+      ['e', 'auto', 2, 4, 'Present; late after start + grace', ''],
+      ['f', 'decision', 3, 4, 'Short permission today?', 'my_attendance'],
+      ['f2', 'step', 4, 4, 'Leaving now / Back now', 'my_attendance'],
+      ['f3', 'auto', 4, 5, 'Not back in time: half day', ''],
+      ['g', 'step', 2, 5, 'Check out: photograph and location', 'my_attendance'],
+      ['h', 'auto', 2, 6, 'Worked hours, early exit, overtime, half day', ''],
+      ['i', 'decision', 1, 6, 'Forgot or wrong?', 'my_attendance'],
+      ['j', 'step', 0, 6, 'Ask for a correction', 'my_attendance'],
+      ['k', 'step', 0, 7, 'Line manager, then HR decide', 'team_attendance'],
+      ['l', 'auto', 1, 1, 'No record by night: absent', ''],
+      ['m', 'end', 2, 7, 'Month\'s register for payroll', 'team_attendance'],
+      ['lv', 'link', 3, 0, 'On leave: see the leave flow', 'flow:leave']
+    ],
+    edges: [['a', 'lv', 'leave', 'dash'], ['a', 'b'], ['b', 'c', 'Yes'], ['b', 'b2', 'No'], ['c', 'd'], ['d', 'e', 'Yes'], ['d', 'd2', 'No'], ['e', 'f', '', 'dash'], ['f', 'f2', 'Yes'], ['f2', 'f3', 'over time'], ['e', 'g'], ['g', 'h'], ['h', 'm'],
+      ['h', 'i', '', 'dash'], ['i', 'j', 'Yes'], ['j', 'k'], ['k', 'm', 'approved'], ['b', 'l', 'no check-in', 'dash']] },
+  { id: 'leave', t: 'Leave: from asking to the register', icon: 'event_busy',
+    sum: 'How a leave request is counted, decided and shown in attendance, with the branches for a short balance, a refusal, the notice period and cancellation, and the nightly credits and year end.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Ask for leave: kind, days, half day', 'my_leave'],
+      ['b', 'auto', 1, 1, 'Days counted: working days, sandwich rule, ½ day', 'my_leave'],
+      ['c', 'decision', 1, 2, 'Enough days? Rules met?', 'my_leave'],
+      ['c2', 'step', 0, 2, 'Refused with the reason: change the days', 'my_leave'],
+      ['d', 'auto', 1, 3, 'Days held; line manager told', ''],
+      ['e', 'step', 1, 4, 'Line manager decides', 'team_attendance'],
+      ['h', 'end', 0, 5, 'Turned down: days released', 'my_leave'],
+      ['f', 'step', 1, 5, 'HR decides (HR staff: GM or owner)', 'team_attendance'],
+      ['f2', 'decision', 2, 5, 'Notice-period leave?', 'team_attendance'],
+      ['f3', 'step', 3, 5, 'HR: unpaid, or extend the notice', 'team_attendance'],
+      ['g', 'auto', 2, 6, 'Approved: days leave the balance; attendance shows leave', ''],
+      ['i', 'step', 3, 6, 'Cancel: before it starts, or by HR', 'my_leave'],
+      ['m', 'end', 2, 7, 'Register and payroll', 'team_attendance'],
+      ['j', 'auto', 3, 0, 'Each night: yearly or monthly credits, comp-off', 'att_setup'],
+      ['k', 'auto', 3, 1, 'Year end: carry forward up to 30; lapse or encash', 'att_setup'],
+      ['att', 'link', 3, 3, 'Attendance: a working day', 'flow:attendance']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'No'], ['c', 'd', 'Yes'], ['d', 'e'], ['e', 'h', 'Turn down'], ['e', 'f', 'Approve'], ['f', 'h', 'Turn down'], ['f', 'f2', 'Approve'],
+      ['f2', 'f3', 'Yes'], ['f2', 'g', 'No'], ['f3', 'g'], ['g', 'm'], ['g', 'i', '', 'dash'], ['j', 'k', '', 'dash'], ['g', 'att', '', 'dash']] },
+  { id: 'payroll', t: 'Payroll: from records to the bank', icon: 'payments',
+    sum: 'How a month\'s pay is worked out from records, checked, approved by someone else, released to employees, posted to the accounts and paid, with the statutory dues.',
+    nodes: [
+      ['s', 'start', 0, 0, 'Salary entered and approved (two people)', 'payroll'],
+      ['i1', 'auto', 1, 0, 'Attendance and leave: unpaid days, late marks', 'team_attendance'],
+      ['i2', 'step', 2, 0, 'Overtime recorded (HR countersigns long days)', 'overtime'],
+      ['i3', 'step', 3, 0, 'Loans, recoveries, canteen, suspension', 'payroll'],
+      ['a', 'step', 1, 1, 'Calculate the month', 'payroll'],
+      ['b', 'auto', 1, 2, 'Wages (50% rule), PF, ESI, professional tax, TDS; instalments within half of pay', 'pay_setup'],
+      ['c', 'decision', 1, 3, 'Points to check?', 'payroll'],
+      ['c2', 'step', 0, 3, 'Correct and calculate again', 'payroll'],
+      ['d', 'step', 1, 4, 'Approved by someone else', 'payroll'],
+      ['e', 'step', 1, 5, 'HR releases the payslips', 'payroll'],
+      ['e2', 'end', 0, 5, 'Employees see them on My pay', 'my_pay'],
+      ['f', 'step', 1, 6, 'Post to accounts: one journal', 'payroll'],
+      ['g', 'step', 1, 7, 'Bank file; salary paid by the 7th', 'payroll'],
+      ['h', 'step', 2, 7, 'PF, ESI, PT and TDS paid with challans', 'payroll'],
+      ['j', 'end', 1, 8, 'Next month: arrears of revisions, rest of instalments', 'payroll']
+    ],
+    edges: [['s', 'a'], ['i1', 'a', '', 'dash'], ['i2', 'a', '', 'dash'], ['i3', 'a', '', 'dash'], ['a', 'b'], ['b', 'c'], ['c', 'c2', 'Yes'], ['c2', 'a', '', 'l'], ['c', 'd', 'No'], ['d', 'e'], ['e', 'e2'], ['e', 'f'], ['f', 'g'], ['f', 'h'], ['g', 'j']] },
+  { id: 'recruitment', t: 'Recruitment: from a vacancy to the first day', icon: 'person_search',
+    sum: 'How a vacancy becomes a person on the payroll: a requisition approved by someone else, candidates stage by stage, scorecards, an offer by the payroll rules, the candidate\'s answer, the joining and the onboarding checklist.',
+    nodes: [
+      ['s', 'start', 1, 0, 'HR or the line manager asks to hire', 'recruitment'],
+      ['a', 'decision', 1, 1, 'Approved by someone else?', 'recruitment'],
+      ['a2', 'end', 2, 1, 'Turned down: reason given', 'recruitment'],
+      ['b', 'step', 1, 2, 'Candidates added (repeat applicants shown)', 'recruitment'],
+      ['c', 'step', 1, 3, 'Screening, phone call, interviews, references', 'recruitment'],
+      ['c2', 'step', 2, 3, 'Outside interviewer by link', 'recruitment_outside'],
+      ['c3', 'end', 0, 3, 'Rejected with a reason (or the line manager says no)', 'recruitment'],
+      ['d', 'step', 1, 4, 'Offer worked out: take-home, statutory, cost to company', 'recruitment'],
+      ['e', 'decision', 1, 5, 'Above the range?', 'recruitment'],
+      ['e2', 'step', 2, 5, 'Owner or GM approves', 'recruitment'],
+      ['f', 'auto', 1, 6, 'Offer letter PDF; candidate\'s link', 'recruitment'],
+      ['g', 'decision', 1, 7, 'Candidate\'s answer', 'recruitment'],
+      ['g2', 'end', 2, 7, 'Declined or expired', 'recruitment'],
+      ['h', 'auto', 1, 8, 'Accepted: onboarding checklist made', 'recruitment'],
+      ['i', 'step', 1, 9, 'Joined: employee, sign-in, salary from the offer', 'recruitment'],
+      ['j', 'link', 1, 10, 'Onboarding tasks done; payroll from the joining date', 'flow:payroll']
+    ],
+    edges: [['s', 'a'], ['a', 'a2', 'No'], ['a', 'b', 'Yes'], ['b', 'c'], ['c2', 'c', '', 'dash'], ['c', 'c3', 'No'], ['c', 'd', 'Yes'], ['d', 'e'], ['e', 'e2', 'Yes'], ['e2', 'f'], ['e', 'f', 'No'], ['f', 'g'], ['g', 'g2', 'No'], ['g', 'h', 'Yes'], ['h', 'i'], ['i', 'j']] },
+  { id: 'approvals', t: 'Approvals', icon: 'thumb_up',
+    sum: 'One approval path for every kind of document. Nobody approves their own.',
+    nodes: [
+      ['a', 'start', 1, 0, 'A document goes beyond a limit', 'settings'],
+      ['b', 'auto', 1, 1, 'Sent to people of the right level (never the raiser)', 'settings'],
+      ['c', 'step', 1, 2, 'Waiting for you: open and decide', 'approve'],
+      ['c2', 'auto', 2, 2, 'Reminders, then the next level', ''],
+      ['d', 'decision', 1, 3, 'Decision', 'approve'],
+      ['e', 'decision', 1, 4, 'Another tier above?', 'settings'],
+      ['e2', 'step', 2, 4, 'GM recommends; Owner decides', 'approve'],
+      ['f', 'end', 1, 5, 'Document goes ahead', ''],
+      ['g', 'step', 0, 3, 'Raiser changes and sends again', ''],
+      ['h', 'end', 2, 3, 'Stopped', ''],
+      ['i', 'auto', 0, 1, 'Changing the document cancels the request', '']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'no answer', 'dash'], ['c', 'd'], ['d', 'e', 'Approve'], ['d', 'g', 'Send back'], ['d', 'h', 'Reject'], ['g', 'b', '', 'l'], ['e', 'e2', 'Yes'], ['e', 'f', 'No'], ['e2', 'f'], ['i', 'b', '', 'dash']] }
+  ,{ id: 'exit', t: 'Leaving: from notice to the final settlement', icon: 'logout',
+    sum: 'How someone leaves: the resignation or HR\'s notice, the decision on the last day, the clearance from every department, and the full and final settlement paid within two working days.',
+    nodes: [
+      ['s', 'start', 1, 0, 'Employee resigns, or HR starts a separation', 'my_exit'],
+      ['a', 'decision', 1, 1, 'A resignation?', 'exits'],
+      ['a2', 'step', 2, 1, 'Line manager accepts', 'exits'],
+      ['b', 'decision', 1, 2, 'Approved (HR; Owner or GM for termination, dismissal, retrenchment)?', 'exits'],
+      ['b2', 'end', 0, 2, 'Turned down or withdrawn', 'exits'],
+      ['c', 'decision', 1, 3, 'Route', 'exits'],
+      ['c1', 'step', 0, 4, 'On notice; extend for leave taken', 'exits'],
+      ['c2', 'auto', 2, 4, 'At once: access ends', 'exits'],
+      ['d', 'auto', 1, 5, 'Clearance drawn up from every department', 'exits'],
+      ['e', 'step', 1, 6, 'Each department clears or marks to recover', 'exits'],
+      ['f', 'step', 1, 7, 'Settlement worked out: salary, leave, gratuity, bonus, notice, recoveries, tax', 'exits'],
+      ['g', 'decision', 1, 8, 'Clearance all decided?', 'exits'],
+      ['h', 'step', 1, 9, 'Approved, released, posted, paid within 2 working days', 'payroll'],
+      ['i', 'end', 1, 10, 'Settled: relieving and experience letters', 'exits']
+    ],
+    edges: [['s', 'a'], ['a', 'a2', 'Yes'], ['a2', 'b'], ['a', 'b', 'No'], ['b', 'b2', 'No'], ['b', 'c', 'Yes'], ['c', 'c1', 'Notice'], ['c', 'c2', 'At once'], ['c1', 'd'], ['c2', 'd'], ['d', 'e'], ['e', 'f'], ['f', 'g'], ['g', 'e', 'No', 'l'], ['g', 'h', 'Yes'], ['h', 'i']] }
+];
+
+/* ---------------- the action ---------------- */
+/** Who holds what, by the roles' own rights (not one person's overrides). `rolesWith(codes)` gives the role names. */
+function dtHelpWho_(user) {
+  var permById = {}; Store.all('mdm.permission').forEach(function (p) { permById[p.id] = p; });
+  var byRole = {};
+  Store.all('mdm.role_permission').forEach(function (rp) { var p = permById[rp.permission_id]; if (p && user.modules[p.module] !== false) (byRole[rp.role_id] = byRole[rp.role_id] || {})[p.code] = true; });
+  var roles = Store.all('mdm.role').filter(function (r) { return ['DT_SUPER', 'CLIENT_SUPER'].indexOf(r.code) < 0 && (!r.status || r.status === 'active'); });
+  var rolesWith = function (codes) { return roles.filter(function (r) { var have = byRole[r.id] || {}; return codes.some(function (c) { return have[c]; }); }).map(function (r) { return r.name; }); };
+  var tiles = {};
+  TILES.forEach(function (t) { tiles[t.a] = t.emp ? ['Every employee'] : t.test ? ['Line managers'].concat(rolesWith(['hr.attendance.view'])) : rolesWith(t.any || [t.p]); });
+  return { tiles: tiles, rolesWith: rolesWith };
+}
+
+function dtHelpTopicOut_(t, who, mine) {
+  var names = t.all ? ['Everyone'] : t.emp ? ['Every employee'] : [];
+  var from = t.by && who.rolesWith ? [who.rolesWith(t.by)] : (t.tiles || []).map(function (a) { return (who.tiles || {})[a] || []; });
+  from.forEach(function (list) { list.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); });
+  var open = (t.tiles || []).map(function (a) { return mine[a]; }).filter(Boolean)[0] || (t.emp && mine.my_profile) || null;
+  return { id: t.id, g: t.g, t: t.t, icon: t.icon, pages: t.pages || [], kw: t.kw || '', sum: t.sum, steps: t.steps || [], ifs: t.ifs || [], tips: t.tips || [],
+    rel: t.rel || [], flow: t.flow || '', who: names, open: open ? { page: open.page, a: open.a } : null };
+}
+
+/** help.guide: the topics this person may see, and every flowchart with their part marked. */
+function apiHelp_(p, user) {
+  var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null;
+  var mine = {}; dtMyTiles_(user, emp).forEach(function (t) { mine[t.a] = t; });
+  var who = dtHelpWho_(user), all = !!user.isDigiTrans;
+  var seen = {}, topics = HELP_TOPICS.filter(function (t) {
+    var ok = all || t.all || (t.emp && !!emp) || (t.tiles || []).some(function (a) { return !!mine[a]; });
+    if (ok) seen[t.id] = true; return ok;
+  }).map(function (t) { return dtHelpTopicOut_(t, who, mine); });
+  topics.forEach(function (t) { t.rel = t.rel.filter(function (r) { return seen[r]; }); });
+  var byId = {}; HELP_TOPICS.forEach(function (t) { byId[t.id] = t; });
+  var flows = HELP_FLOWS.map(function (f) {
+    return { id: f.id, t: f.t, icon: f.icon, sum: f.sum, edges: f.edges,
+      nodes: f.nodes.map(function (n) {
+        var ref = n[5] || '', t = byId[ref], link = ref.indexOf('flow:') === 0 ? ref.slice(5) : '';
+        var whoN = t ? dtHelpTopicOut_(t, who, mine).who : link ? [] : ['The system'];
+        if (!t && !link && n[1] !== 'auto') whoN = [];
+        return { id: n[0], k: n[1], c: n[2], r: n[3], l: n[4], topic: t && seen[t.id] ? t.id : '', link: link, who: whoN,
+          mine: !!(t && seen[t.id] && !t.all) || (n[1] === 'auto' ? false : !!(t && t.all)) };
+      }) };
+  });
+  return { version: HELP_VERSION, groups: HELP_GROUPS, topics: topics, flows: flows };
+}
+
+/** help.public: what the sign-in screen may show before anyone signs in. */
+function apiHelpPublic_() {
+  return { version: HELP_VERSION, groups: HELP_GROUPS.filter(function (g) { return g.g === 'start'; }),
+    topics: HELP_TOPICS.filter(function (t) { return t.pub; }).map(function (t) { return dtHelpTopicOut_(t, {}, {}); }), flows: [] };
+}
+
+var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true } };

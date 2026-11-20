@@ -1,0 +1,401 @@
+/**
+ * DigiTrans — Drop 5.1: sourcing.
+ *  - Rate contracts: agreed rates per vendor and item for a period; they fill order lines on the contract-rate track. Entered by Purchase,
+ *    activated by someone else (the Purchase head); expiry alerts; quantity used against the ceiling.
+ *  - RFQs: invite at least N vendors for a request, record their quotes, compare by landed cost, award (a reason when not the lowest),
+ *    then turn the award into a purchase order or a rate contract.
+ *  - Vendor lifecycle (setting purchase.vendor_approval = two_level): Applied → Under review → Approved (Purchase head) → Active (GM or owner),
+ *    Watch, Suspended, Blacklisted, Temporary (one emergency order). Documents with expiry dates; items each vendor may supply.
+ *  - Purchase orders after approval: dispatch, vendor acknowledgement, follow-ups, amendments (re-approved when value, rate or items change).
+ *  - Notices: the in-app messages people get (approvals, request progress, arrivals, alerts).
+ */
+var SOURCING_ACTIONS = {
+  'contracts.list': { p: 'purchase.vendor_contract.view', fn: apiContracts_ },
+  'contracts.get': { p: 'purchase.vendor_contract.view', fn: apiContractGet_ },
+  'contracts.save': { p: 'purchase.vendor_contract.create', fn: apiContractSave_ },
+  'contracts.activate': { p: 'purchase.vendor_contract.activate', fn: apiContractActivate_ },
+  'contracts.cancel': { p: 'purchase.vendor_contract.cancel', fn: apiContractCancel_ },
+  'rfq.list': { p: 'purchase.rfq.view', fn: apiRfqs_ },
+  'rfq.get': { p: 'purchase.rfq.view', fn: apiRfqGet_ },
+  'rfq.save': { p: 'purchase.rfq.create', fn: apiRfqSave_ },
+  'rfq.issue': { p: 'purchase.rfq.create', fn: apiRfqIssue_ },
+  'rfq.award': { p: 'purchase.rfq.create', fn: apiRfqAward_ },
+  'rfq.cancel': { p: 'purchase.rfq.cancel', fn: apiRfqCancel_ },
+  'vendors.list': { p: 'mdm.vendor.view', fn: apiVendors_ },
+  'vendors.get': { p: 'mdm.vendor.view', fn: apiVendorGet_ },
+  'vendors.status': { fn: apiVendorStatus_ },   // review or activate rights: checked per step
+  'vendors.document': { p: 'mdm.vendor.edit', fn: apiVendorDocument_ },
+  'vendors.items': { p: 'mdm.vendor.edit', fn: apiVendorItems_ },
+  'po.dispatch': { p: 'purchase.purchase_order.create', fn: apiPoDispatch_ },
+  'po.ack': { p: 'purchase.purchase_order.create', fn: apiPoAck_ },
+  'po.followup': { p: 'purchase.purchase_order.create', fn: apiPoFollowup_ },
+  'po.amend': { p: 'purchase.purchase_order.create', fn: apiPoAmend_ },
+  'notices.list': { fn: apiNotices_ },
+  'notices.read': { fn: apiNoticesRead_ }
+};
+
+function dtFmt_(d) { return d ? Utilities.formatDate(dtDay_(d), 'Asia/Kolkata', 'dd-MM-yyyy') : ''; }
+
+// ---------------------------------------------------------------- rate contracts
+function dtContractLines_(id) { return Store.find('purchase.rate_contract_line', function (l) { return l.vendor_contract_id === id; }); }
+function apiContracts_(p, user) {
+  var items = dtItemsById_(), today = dtDay_(), warn = dtPSetting_(user, 'purchase.contract_alert_days', 30);
+  return Store.find('purchase.vendor_contract', function (c) { return c.company_id === user.companyId && (!p.status || c.status === p.status); }).map(function (c) {
+    var lines = dtContractLines_(c.id);
+    return { id: c.id, no: c.contract_no, vendor: dtParty_(c.vendor_party_id).name, from: c.valid_from, to: c.valid_to, status: c.status,
+      ending: c.status === 'active' && dtDay_(c.valid_to) <= dtAddDays_(today, warn), items: lines.map(function (l) { return (items[l.item_id] || {}).name; }).join(', ') };
+  }).sort(function (a, b) { return String(b.no).localeCompare(String(a.no)); });
+}
+function apiContractGet_(p, user) {
+  var out = { vendors: apiVendorList_(user), items: dtRequestLookups_(user).items, canEdit: user.can('purchase.vendor_contract.create'), canActivate: user.can('purchase.vendor_contract.activate') };
+  if (!p.id) return out;
+  var c = Store.get('purchase.vendor_contract', p.id); if (!c) throw new DtError('not_found', 'Not found');
+  var items = dtItemsById_(), names = dtNames_();
+  out.contract = { id: c.id, version: c.version, no: c.contract_no, vendorId: c.vendor_party_id, vendor: dtParty_(c.vendor_party_id).name, from: c.valid_from, to: c.valid_to, terms: c.terms, escalation: c.escalation_note,
+    status: c.status, by: names[c.created_by], byMe: c.created_by === user.id, activatedBy: names[c.activated_by] || '', rfqId: c.rfq_id || '',
+    lines: dtContractLines_(c.id).map(function (l) { return { id: l.id, item_id: l.item_id, item: (items[l.item_id] || {}).name, rate: dtNum_(l.rate), min: l.min_qty === '' ? '' : dtNum_(l.min_qty), max: l.max_qty === '' ? '' : dtNum_(l.max_qty), ordered: dtNum_(l.ordered_qty) }; }) };
+  return out;
+}
+/** Save a draft contract (or change an active one's end date and terms). p: {id?, version?, vendorPartyId, valid_from, valid_to, terms, escalation_note, rfqId?, lines:[{item_id, rate, min_qty, max_qty}]} */
+function apiContractSave_(p, user) {
+  var c = p.id ? Store.get('purchase.vendor_contract', p.id) : null;
+  if (p.id && !c) throw new DtError('not_found', 'Not found');
+  if (c && c.status !== 'draft') throw new DtError('invalid', 'Only a draft contract can be changed; enter a new contract for new rates');
+  var errs = [], v = dtVendorByParty_(p.vendorPartyId), items = dtItemsById_();
+  if (!v) errs.push({ field: 'vendor', message: 'Pick a vendor' });
+  if (!p.valid_from || !p.valid_to || dtDay_(p.valid_to) < dtDay_(p.valid_from)) errs.push({ field: 'valid_to', message: 'Give the period: from and to' });
+  var lines = (p.lines || []).filter(function (l) { return l.item_id; });
+  if (!lines.length) errs.push({ field: 'lines', message: 'Add at least one item' });
+  var seen = {};
+  lines.forEach(function (l) {
+    var it = items[l.item_id];
+    if (!it) errs.push({ field: 'lines', message: 'Unknown item' });
+    else {
+      if (seen[it.id]) errs.push({ field: 'lines', message: it.name + ' is listed twice' }); seen[it.id] = true;
+      if (!(dtNum_(l.rate) > 0)) errs.push({ field: 'lines', message: it.name + ': enter the rate' });
+      if (l.max_qty !== '' && l.max_qty != null && l.min_qty !== '' && l.min_qty != null && dtNum_(l.max_qty) < dtNum_(l.min_qty)) errs.push({ field: 'lines', message: it.name + ': the ceiling is below the commitment' });
+    }
+  });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var res = {};
+  Tx.run('contract_save', user, function (tx) {
+    var head = { vendor_party_id: p.vendorPartyId, valid_from: dtDay_(p.valid_from), valid_to: dtDay_(p.valid_to), terms: p.terms || '', escalation_note: p.escalation_note || '', rfq_id: p.rfqId || (c && c.rfq_id) || '', status: 'draft' };
+    if (!c) { head.contract_no = Numbers.next(tx, user, 'vendor_contract', dtDay_()); c = tx.insert('purchase.vendor_contract', head); }
+    else { tx.update('purchase.vendor_contract', c.id, head, p.version); dtContractLines_(c.id).forEach(function (l) { tx.update('purchase.rate_contract_line', l.id, { deleted_at: new Date() }); }); }
+    lines.forEach(function (l) { tx.insert('purchase.rate_contract_line', { vendor_contract_id: c.id, item_id: l.item_id, rate: dtNum_(l.rate), min_qty: l.min_qty === '' || l.min_qty == null ? '' : dtNum_(l.min_qty), max_qty: l.max_qty === '' || l.max_qty == null ? '' : dtNum_(l.max_qty), ordered_qty: 0 }); });
+    res.id = c.id;
+  });
+  return apiContractGet_({ id: res.id }, user);
+}
+/** Someone other than the person who entered it activates the contract; an earlier active contract for the same vendor and item ends the day before. */
+function apiContractActivate_(p, user) {
+  var c = Store.get('purchase.vendor_contract', p.id); if (!c) throw new DtError('not_found', 'Not found');
+  if (c.status !== 'draft') throw new DtError('invalid', 'This contract is ' + c.status);
+  if (c.created_by === user.id) throw new DtError('sod', 'You entered this contract, so someone else must activate it');
+  var v = dtVendorByParty_(c.vendor_party_id); if (!v || ['active', 'watch'].indexOf(v.status) < 0) throw new DtError('invalid', 'The vendor is not active');
+  var mine = dtContractLines_(c.id).map(function (l) { return l.item_id; });
+  Tx.run('contract_activate', user, function (tx) {
+    Store.find('purchase.vendor_contract', function (x) { return x.id !== c.id && x.vendor_party_id === c.vendor_party_id && x.status === 'active'; }).forEach(function (x) {
+      if (dtContractLines_(x.id).some(function (l) { return mine.indexOf(l.item_id) >= 0; }) && dtDay_(x.valid_to) >= dtDay_(c.valid_from))
+        tx.update('purchase.vendor_contract', x.id, { valid_to: dtAddDays_(dtDay_(c.valid_from), -1) });
+    });
+    tx.update('purchase.vendor_contract', c.id, { status: dtDay_(c.valid_to) < dtDay_() ? 'expired' : 'active', activated_by: user.id }, p.version);
+  });
+  return apiContractGet_({ id: c.id }, user);
+}
+function apiContractCancel_(p, user) {
+  var c = Store.get('purchase.vendor_contract', p.id); if (!c) throw new DtError('not_found', 'Not found');
+  if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
+  Tx.run('contract_cancel', user, function (tx) { tx.update('purchase.vendor_contract', c.id, { status: 'cancelled' }, p.version); tx.log('purchase.vendor_contract', c.id, 'cancel', p.reason); });
+  return apiContractGet_({ id: c.id }, user);
+}
+
+// ---------------------------------------------------------------- RFQs
+function apiRfqs_(p, user) {
+  return Store.find('purchase.rfq', function (x) { return x.company_id === user.companyId && (!p.status || x.status === p.status); }).map(function (x) {
+    var r = x.purchase_request_id ? Store.get('purchase.purchase_request', x.purchase_request_id) : null;
+    return { id: x.id, no: x.rfq_no, request: r ? r.pr_no : '', replyBy: x.reply_by, vendors: JSON.parse(x.vendor_party_ids || '[]').length,
+      quotes: Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === x.id && q.status !== 'withdrawn'; }).length, status: x.status };
+  }).sort(function (a, b) { return String(b.no).localeCompare(String(a.no)); });
+}
+function apiRfqGet_(p, user) {
+  var x = Store.get('purchase.rfq', p.id); if (!x) throw new DtError('not_found', 'Not found');
+  var r = x.purchase_request_id ? apiRequestGet_({ id: x.purchase_request_id }, user).request : null;
+  var invited = JSON.parse(x.vendor_party_ids || '[]'), co = Store.get('mdm.company', user.companyId) || {}, br = Store.all('mdm.branch')[0] || {};
+  var quotes = r ? r.quotes.filter(function (q) { return Store.get('purchase.supplier_quote', q.id).rfq_id === x.id; }) : [];
+  var low = quotes.reduce(function (m, q) { return m === null || q.landed < m ? q.landed : m; }, null);
+  quotes.forEach(function (q) { q.lowest = q.landed === low; });
+  return { id: x.id, version: x.version, no: x.rfq_no, status: x.status, issuedOn: x.issued_on, replyBy: x.reply_by, terms: x.terms, awardReason: x.award_reason, awardedAs: x.awarded_as,
+    awardedQuoteId: x.awarded_quote_id, request: r, quotes: quotes, minVendors: dtPSetting_(user, 'purchase.rfq_min_vendors', 3),
+    company: { name: co.trade_name || co.legal_name, addr: [br.address_line1, br.city, br.pin_code].filter(Boolean).join(', '), gstin: br.gstin || '' },
+    vendors: invited.map(function (id) { var pt = dtParty_(id), a = dtBillAddr_(id) || {}; return { id: id, name: pt.name, city: a.city || '', email: pt.primary_email || '', phone: pt.primary_phone || '', quoted: quotes.some(function (q) { return q.vendorId === id; }) }; }),
+    allVendors: apiVendorList_(user).filter(function (v) { return ['active', 'watch'].indexOf(v.status) >= 0; }) };
+}
+/** p: {id?, requestId, vendorPartyIds, reply_by, terms} */
+function apiRfqSave_(p, user) {
+  var x = p.id ? Store.get('purchase.rfq', p.id) : null;
+  if (x && x.status !== 'draft') throw new DtError('invalid', 'This RFQ is already ' + x.status);
+  var r = Store.get('purchase.purchase_request', p.requestId || (x && x.purchase_request_id));
+  if (!r || !dtReqOpen_(r)) throw new DtError('invalid', 'An RFQ is made for an approved request');
+  var ids = (p.vendorPartyIds || []).filter(function (id, i, a) { return a.indexOf(id) === i && dtVendorByParty_(id); });
+  var res = {};
+  Tx.run('rfq_save', user, function (tx) {
+    var head = { purchase_request_id: r.id, vendor_party_ids: JSON.stringify(ids), reply_by: p.reply_by ? dtDay_(p.reply_by) : '', terms: p.terms || '', status: 'draft' };
+    if (!x) { head.rfq_no = Numbers.next(tx, user, 'rfq', dtDay_()); x = tx.insert('purchase.rfq', head); } else tx.update('purchase.rfq', x.id, head, p.version);
+    res.id = x.id;
+  });
+  return apiRfqGet_({ id: res.id }, user);
+}
+function apiRfqIssue_(p, user) {
+  var x = Store.get('purchase.rfq', p.id); if (!x) throw new DtError('not_found', 'Not found');
+  if (x.status !== 'draft') throw new DtError('invalid', 'Already ' + x.status);
+  var ids = JSON.parse(x.vendor_party_ids || '[]'), min = dtPSetting_(user, 'purchase.rfq_min_vendors', 3);
+  if (ids.length < min) throw new DtError('invalid', 'invalid', [{ field: 'vendors', message: 'Invite at least ' + min + ' vendors' }]);
+  if (!x.reply_by || dtDay_(x.reply_by) < dtDay_()) throw new DtError('invalid', 'invalid', [{ field: 'reply_by', message: 'Give the date quotes are due' }]);
+  Tx.run('rfq_issue', user, function (tx) { tx.update('purchase.rfq', x.id, { status: 'issued', issued_on: dtDay_() }, p.version); tx.log('purchase.rfq', x.id, 'dispatch', ids.length + ' vendors'); });
+  return apiRfqGet_({ id: x.id }, user);
+}
+/** Award an RFQ to one quote and turn it into a draft purchase order or rate contract. Not the lowest landed cost: a reason is required. */
+function apiRfqAward_(p, user) {
+  var x = Store.get('purchase.rfq', p.id); if (!x) throw new DtError('not_found', 'Not found');
+  if (['issued', 'evaluation'].indexOf(x.status) < 0) throw new DtError('invalid', 'This RFQ is ' + x.status);
+  var quotes = Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === x.id && q.status !== 'withdrawn'; });
+  var q = quotes.filter(function (y) { return y.id === p.quoteId; })[0]; if (!q) throw new DtError('invalid', 'Pick the quote to award');
+  var low = Math.min.apply(null, quotes.map(function (y) { return dtNum_(y.landed_value); }));
+  if (dtNum_(q.landed_value) > low + 0.005 && !String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'This is not the lowest landed cost (₹' + low.toFixed(2) + '): say why' }]);
+  var as = p.as === 'rate_contract' ? 'rate_contract' : 'purchase_order';
+  Tx.run('rfq_award', user, function (tx) {
+    tx.update('purchase.rfq', x.id, { status: 'awarded', awarded_quote_id: q.id, award_reason: p.reason || '', awarded_as: as }, p.version);
+    quotes.forEach(function (y) { tx.update('purchase.supplier_quote', y.id, { status: y.id === q.id ? 'chosen' : 'not_chosen', choice_reason: y.id === q.id ? (p.reason || '') : '' }); });
+    tx.log('purchase.rfq', x.id, 'award', dtParty_(q.vendor_party_id).name + (p.reason ? ': ' + p.reason : ''));
+  });
+  var ql = Store.find('purchase.supplier_quote_line', function (l) { return l.supplier_quote_id === q.id; });
+  if (as === 'rate_contract') {
+    var from = p.valid_from || dtDay_(), to = p.valid_to || dtAddDays_(dtDay_(), 365);
+    var c = apiContractSave_({ vendorPartyId: q.vendor_party_id, valid_from: from, valid_to: to, rfqId: x.id, terms: x.terms,
+      lines: ql.map(function (l) { return { item_id: l.item_id, rate: dtR4_(dtNum_(l.rate) * (1 - dtNum_(l.discount_pct) / 100)) }; }) }, user);
+    return { awarded: true, contractId: c.contract.id, rfq: apiRfqGet_({ id: x.id }, user) };
+  }
+  var po = apiPoSave_({ quoteId: q.id, track: 'rfq', quotes_note: p.reason || '' }, user);
+  return { awarded: true, poId: po.order.id, rfq: apiRfqGet_({ id: x.id }, user) };
+}
+function apiRfqCancel_(p, user) {
+  var x = Store.get('purchase.rfq', p.id); if (!x) throw new DtError('not_found', 'Not found');
+  if (x.status === 'awarded') throw new DtError('invalid', 'Already awarded');
+  Tx.run('rfq_cancel', user, function (tx) { tx.update('purchase.rfq', x.id, { status: 'cancelled' }, p.version); tx.log('purchase.rfq', x.id, 'cancel', p.reason || ''); });
+  return apiRfqGet_({ id: x.id }, user);
+}
+
+// ---------------------------------------------------------------- vendor lifecycle
+var VENDOR_STEPS_ = {
+  // to: [from statuses, right needed]
+  under_review: [['applied'], 'mdm.vendor.review'],
+  approved: [['under_review'], 'mdm.vendor.review'],
+  active: [['approved', 'suspended', 'temporary', 'watch'], 'mdm.vendor.activate'],
+  watch: [['active'], 'mdm.vendor.review'],
+  suspended: [['active', 'watch', 'temporary'], 'mdm.vendor.activate'],
+  blacklisted: [['applied', 'under_review', 'approved', 'active', 'watch', 'suspended', 'temporary'], 'mdm.vendor.activate'],
+  temporary: [['applied', 'under_review'], 'purchase.purchase_order.emergency']
+};
+function apiVendors_(p, user) {
+  var today = dtDay_(), warn = dtPSetting_(user, 'purchase.document_alert_days', 30);
+  return Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && (!p.status || v.status === p.status); }).map(function (v) {
+    var pt = dtParty_(v.party_id), docs = Store.find('mdm.vendor_document', function (d) { return d.vendor_party_id === v.party_id; });
+    return { partyId: v.party_id, name: pt.name, category: v.vendor_category, status: v.status, verified: pt.verification === 'verified',
+      docsDue: docs.filter(function (d) { return d.valid_to && dtDay_(d.valid_to) <= dtAddDays_(today, warn); }).length };
+  }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+}
+function apiVendorGet_(p, user) {
+  var v = dtVendorByParty_(p.partyId); if (!v) throw new DtError('not_found', 'Not found');
+  var pt = dtParty_(v.party_id), names = dtNames_(), items = dtItemsById_(), today = dtDay_(), warn = dtPSetting_(user, 'purchase.document_alert_days', 30);
+  var steps = Object.keys(VENDOR_STEPS_).filter(function (to) { var s = VENDOR_STEPS_[to]; return s[0].indexOf(v.status) >= 0 && user.can(s[1]); });
+  return { partyId: pt.id, version: v.version, name: pt.name, gstin: pt.gstin || '', verified: pt.verification === 'verified', category: v.vendor_category, status: v.status, reason: v.status_reason || '',
+    changedBy: names[v.status_changed_by] || '', changedOn: v.status_changed_on || '', reviewedBy: names[v.reviewed_by] || '', activatedBy: names[v.activated_by] || '',
+    twoLevel: String(Config.setting(user.companyId, 'purchase.vendor_approval', 'simple')) === 'two_level', steps: steps, canEdit: user.can('mdm.vendor.edit'),
+    documents: Store.find('mdm.vendor_document', function (d) { return d.vendor_party_id === pt.id; }).map(function (d) {
+      return { id: d.id, kind: d.doc_kind, no: d.doc_no, from: d.valid_from, to: d.valid_to, lapsing: !!(d.valid_to && dtDay_(d.valid_to) <= dtAddDays_(today, warn)), lapsed: !!(d.valid_to && dtDay_(d.valid_to) < today), verifiedBy: names[d.verified_by] || '' };
+    }),
+    items: Store.find('mdm.vendor_item', function (x) { return x.vendor_party_id === pt.id; }).sort(function (a, b) { return dtNum_(a.preference) - dtNum_(b.preference); })
+      .map(function (x) { return { item_id: x.item_id, item: (items[x.item_id] || {}).name, preference: dtNum_(x.preference), lead: x.lead_time_days, moq: x.min_order_qty }; }),
+    allItems: dtRequestLookups_(user).items.map(function (i) { return { id: i.id, name: i.name }; }),
+    docKinds: (Config.table('mdm.vendor_document').cols.filter(function (c) { return c.n === 'doc_kind'; })[0] || { ch: '' }).ch.split(',').filter(String) };
+}
+/** Move a vendor along its lifecycle. The final approval (active) is by someone other than the reviewer. */
+function apiVendorStatus_(p, user) {
+  var v = dtVendorByParty_(p.partyId); if (!v) throw new DtError('not_found', 'Not found');
+  var step = VENDOR_STEPS_[p.to]; if (!step) throw new DtError('invalid', 'Unknown status');
+  if (step[0].indexOf(v.status) < 0) throw new DtError('invalid', 'A vendor cannot go from ' + v.status.replace('_', ' ') + ' to ' + p.to.replace('_', ' '));
+  if (!user.can(step[1])) throw new DtError('no_access', 'msg.no_access');
+  var reason = String(p.reason || '').trim();
+  if (['suspended', 'blacklisted', 'watch', 'temporary'].indexOf(p.to) >= 0 && !reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]);
+  if (p.to === 'active' && v.status === 'approved' && v.reviewed_by === user.id) throw new DtError('sod', 'You reviewed this vendor, so someone else gives the final approval');
+  if (p.to === 'active' && v.status === 'suspended' && !reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why the vendor is reinstated' }]);
+  if (p.to === 'active' && dtParty_(v.party_id).verification !== 'verified') throw new DtError('invalid', 'Accounts must verify the party (GST, PAN) first');
+  Tx.run('vendor_status', user, function (tx) {
+    var ch = { status: p.to, status_reason: reason, status_changed_by: user.id, status_changed_on: dtDay_() };
+    if (p.to === 'approved') ch.reviewed_by = user.id;
+    if (p.to === 'active' && v.status === 'approved') ch.activated_by = user.id;
+    if (p.to === 'temporary') ch.temporary_po_id = '';
+    tx.update('mdm.vendor', v.id, ch, p.version);
+    tx.log('mdm.vendor', v.id, 'status', v.status + ' → ' + p.to + (reason ? ': ' + reason : ''));
+    if (p.to === 'blacklisted' || p.to === 'suspended') {
+      // open orders are not cancelled automatically, but Purchase is told
+      Store.find('purchase.purchase_order', function (o) { return o.vendor_party_id === v.party_id && ['draft', 'awaiting_approval', 'approved', 'part_received'].indexOf(o.status) >= 0; }).forEach(function (o) {
+        dtNotify_(tx, o.created_by, o.po_no + ': vendor ' + dtParty_(v.party_id).name + ' is now ' + p.to + ' · ' + reason, 'buy');
+      });
+    }
+  });
+  return apiVendorGet_({ partyId: v.party_id }, user);
+}
+/** Add or change a vendor document (licences, certificates) with its validity. p: {partyId, id?, doc_kind, doc_no, valid_from, valid_to, file_ref, verify?, remove?} */
+function apiVendorDocument_(p, user) {
+  var v = dtVendorByParty_(p.partyId); if (!v) throw new DtError('not_found', 'Not found');
+  var d = p.id ? Store.get('mdm.vendor_document', p.id) : null;
+  if (!p.remove && !p.doc_kind) throw new DtError('invalid', 'invalid', [{ field: 'doc_kind', message: 'Pick the document' }]);
+  if (p.valid_from && p.valid_to && dtDay_(p.valid_to) < dtDay_(p.valid_from)) throw new DtError('invalid', 'invalid', [{ field: 'valid_to', message: 'Ends before it starts' }]);
+  Tx.run('vendor_document', user, function (tx) {
+    if (p.remove && d) { tx.update('mdm.vendor_document', d.id, { deleted_at: new Date() }); return; }
+    var row = { vendor_party_id: v.party_id, doc_kind: p.doc_kind, doc_no: p.doc_no || '', valid_from: p.valid_from ? dtDay_(p.valid_from) : '', valid_to: p.valid_to ? dtDay_(p.valid_to) : '', file_ref: p.file_ref || '' };
+    if (p.verify) { row.verified_by = user.id; row.verified_on = dtDay_(); }
+    if (d) tx.update('mdm.vendor_document', d.id, row); else tx.insert('mdm.vendor_document', row);
+  });
+  return apiVendorGet_({ partyId: v.party_id }, user);
+}
+/** The items a vendor is approved to supply, in order of preference. p: {partyId, items:[{item_id, preference, lead_time_days, min_order_qty}]} */
+function apiVendorItems_(p, user) {
+  var v = dtVendorByParty_(p.partyId); if (!v) throw new DtError('not_found', 'Not found');
+  var want = (p.items || []).filter(function (x) { return Store.get('mdm.item', x.item_id); }), cur = {};
+  Store.find('mdm.vendor_item', function (x) { return x.vendor_party_id === v.party_id; }).forEach(function (x) { cur[x.item_id] = x; });
+  Tx.run('vendor_items', user, function (tx) {
+    var keep = {};
+    want.forEach(function (x, i) {
+      var row = { vendor_party_id: v.party_id, item_id: x.item_id, preference: dtNum_(x.preference) || i + 1, lead_time_days: x.lead_time_days || '', min_order_qty: x.min_order_qty || '' };
+      if (cur[x.item_id]) tx.update('mdm.vendor_item', cur[x.item_id].id, row); else tx.insert('mdm.vendor_item', row);
+      keep[x.item_id] = true;
+    });
+    Object.keys(cur).forEach(function (k) { if (!keep[k]) tx.update('mdm.vendor_item', cur[k].id, { deleted_at: new Date() }); });
+  });
+  return apiVendorGet_({ partyId: v.party_id }, user);
+}
+
+// ---------------------------------------------------------------- after approval: dispatch, acknowledgement, follow-up, amendment
+function dtOpenPo_(id, statuses) {
+  var o = Store.get('purchase.purchase_order', id); if (!o) throw new DtError('not_found', 'Not found');
+  if ((statuses || ['approved', 'part_received']).indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + o.status.replace('_', ' '));
+  return o;
+}
+function apiPoDispatch_(p, user) {
+  var o = dtOpenPo_(p.id);
+  if (['email', 'whatsapp', 'courier', 'hand', 'portal'].indexOf(p.method) < 0) throw new DtError('invalid', 'invalid', [{ field: 'method', message: 'How was it sent?' }]);
+  Tx.run('po_dispatch', user, function (tx) { tx.update('purchase.purchase_order', o.id, { sent_at: p.date ? dtDay_(p.date) : new Date(), sent_method: p.method }, p.version); tx.log('purchase.purchase_order', o.id, 'dispatch', p.method); });
+  return apiPoGet_({ id: o.id }, user);
+}
+function apiPoAck_(p, user) {
+  var o = dtOpenPo_(p.id, ['approved', 'part_received', 'received']);
+  Tx.run('po_ack', user, function (tx) { tx.update('purchase.purchase_order', o.id, { vendor_ack_on: p.date ? dtDay_(p.date) : dtDay_(), vendor_ack_ref: p.ref || '' }, p.version); });
+  return apiPoGet_({ id: o.id }, user);
+}
+function apiPoFollowup_(p, user) {
+  var o = dtOpenPo_(p.id);
+  if (!String(p.note || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'What did the vendor say?' }]);
+  Tx.run('po_followup', user, function (tx) { tx.insert('purchase.po_followup', { purchase_order_id: o.id, followup_on: dtDay_(), note: String(p.note).trim(), next_on: p.next_on ? dtDay_(p.next_on) : '' }); });
+  return apiPoGet_({ id: o.id }, user);
+}
+/**
+ * Amend an approved order. p: {id, version, reason, expected_date?, lines:[{id, qty, rate, delivery_date}]}.
+ * A change of date alone applies at once; a higher value or any rate change goes back for approval at the new value's tier,
+ * and the order keeps its old lines until then. Quantities cannot go below what was already received.
+ */
+function apiPoAmend_(p, user) {
+  var o = dtOpenPo_(p.id), reason = String(p.reason || '').trim();
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why the order changes' }]);
+  if (Store.find('purchase.po_amendment', function (a) { return a.purchase_order_id === o.id && a.status === 'awaiting_approval'; }).length) throw new DtError('invalid', 'An earlier amendment is still waiting for approval');
+  var lines = dtPoLines_(o.id), items = dtItemsById_(), errs = [], intra = dtVendorState_(o.vendor_party_id) === dtBranchState_(user) || !dtVendorState_(o.vendor_party_id);
+  var byId = {}; (p.lines || []).forEach(function (x) { byId[x.id] = x; });
+  var rateChanged = false, out = [], taxable = 0, tax = 0;
+  lines.forEach(function (l) {
+    var x = byId[l.id] || {}, qty = x.qty === undefined || x.qty === '' ? dtNum_(l.qty) : dtNum_(x.qty), rate = x.rate === undefined || x.rate === '' ? dtNum_(l.rate) : dtNum_(x.rate);
+    if (qty < dtNum_(l.accepted_qty) + dtPending_(l) - 1e-9) errs.push({ field: 'lines', message: (items[l.item_id] || {}).name + ': ' + (dtNum_(l.accepted_qty) + dtPending_(l)) + ' already received' });
+    if (Math.abs(rate - dtNum_(l.rate)) > 1e-9) rateChanged = true;
+    var net = dtR4_(rate * (1 - dtNum_(l.discount_pct) / 100)), tv = Ledger.r2(qty * net), g = dtGst_(tv, dtTaxCode_(l.tax_code_id), intra, false);
+    taxable += tv; tax += g.total;
+    out.push({ id: l.id, item: (items[l.item_id] || {}).name, qtyBefore: dtNum_(l.qty), qty: qty, rateBefore: dtNum_(l.rate), rate: rate, net: net, delivery: x.delivery_date || l.delivery_date || '' });
+  });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var after = Ledger.r2(Ledger.r2(taxable) + Ledger.r2(tax)), before = dtNum_(o.total_value);
+  var needsApproval = rateChanged || after > before + 0.005;
+  var res = {};
+  Tx.run('po_amend', user, function (tx) {
+    var no = dtNum_(o.amendment_no) + 1;
+    var a = tx.insert('purchase.po_amendment', { purchase_order_id: o.id, amendment_no: no, changes: JSON.stringify({ lines: out, expectedBefore: o.expected_date || '', expected: p.expected_date || o.expected_date || '' }),
+      reason: reason, value_before: before, value_after: after, status: needsApproval ? 'awaiting_approval' : 'applied' });
+    if (needsApproval) {
+      // a rate change or a higher value is never approved by the person who makes it (the owner excepted)
+      var rule = dtAmountRule_(user, 'purchase_order'), need = rule.atLeast(rule.need(after), rule.above(user.level));
+      if (user.level === 'L1') { dtApplyAmendment_(tx, user, o, a); res.status = 'applied'; }
+      else {
+        var hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, a.id + a.changes));
+        var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.po_amendment', id: a.id, no: o.po_no + ' amendment ' + no, total: after, hash: hash, link: 'buy' }, after, need, 'D4', reason);
+        tx.update('purchase.po_amendment', a.id, { approval_id: req.id });
+        res.status = 'awaiting_approval'; res.approvers = req._names;
+      }
+    } else { dtApplyAmendment_(tx, user, o, a); res.status = 'applied'; }
+    tx.log('purchase.purchase_order', o.id, 'amend', 'Amendment ' + no + ': ' + reason);
+  });
+  var r = apiPoGet_({ id: o.id }, user); r.result = res; return r;
+}
+/** Apply an amendment's lines and date to the order and to its requests and contracts. */
+function dtApplyAmendment_(tx, user, o, a) {
+  var ch = JSON.parse(a.changes), lines = dtPoLines_(o.id), byId = {}, intra = dtVendorState_(o.vendor_party_id) === dtBranchState_(user) || !dtVendorState_(o.vendor_party_id);
+  ch.lines.forEach(function (x) { byId[x.id] = x; });
+  var taxable = 0, tax = 0;
+  lines.forEach(function (l) {
+    var x = byId[l.id]; if (!x) return;
+    var dq = x.qty - dtNum_(l.qty);
+    tx.update('purchase.po_line', l.id, { qty: x.qty, rate: x.rate, net_rate: x.net, delivery_date: x.delivery ? dtDay_(x.delivery) : '' });
+    if (dq && l.request_line_id) { var rl = Store.get('purchase.purchase_request_line', l.request_line_id); if (rl) tx.update('purchase.purchase_request_line', rl.id, { ordered_qty: Math.max(0, dtNum_(rl.ordered_qty) + dq) }); }
+    if (dq && l.rate_contract_line_id && ['approved', 'part_received'].indexOf(o.status) >= 0) { var cl = Store.get('purchase.rate_contract_line', l.rate_contract_line_id); if (cl) tx.update('purchase.rate_contract_line', cl.id, { ordered_qty: dtNum_(cl.ordered_qty) + dq }); }
+    var tv = Ledger.r2(x.qty * x.net), g = dtGst_(tv, dtTaxCode_(l.tax_code_id), intra, false); taxable += tv; tax += g.total;
+    if (Math.abs(x.rate - dtNum_(l.rate)) > 1e-9) tx.update('mdm.item', l.item_id, { last_purchase_rate: x.net });
+  });
+  tx.update('purchase.purchase_order', o.id, { taxable_value: Ledger.r2(taxable), tax_total: Ledger.r2(tax), total_value: Ledger.r2(Ledger.r2(taxable) + Ledger.r2(tax)), amendment_no: a.amendment_no,
+    expected_date: ch.expected ? dtDay_(ch.expected) : '', sent_at: '', sent_method: '' });   // an amended order is sent again
+  tx.update('purchase.po_amendment', a.id, { status: 'applied' });
+}
+
+// ---------------------------------------------------------------- notices
+function apiNotices_(p, user) {
+  return Store.find('wf.notification', function (n) { return n.recipient_kind === 'user' && n.recipient_id === user.id && n.channel === 'in_app'; })
+    .sort(function (a, b) { return new Date(b.sent_at || b.created_at) - new Date(a.sent_at || a.created_at); }).slice(0, 100)
+    .map(function (n) { return { id: n.id, body: n.body, link: n.link, at: n.sent_at || n.created_at, unread: !n.read_at }; });
+}
+function apiNoticesRead_(p, user) {
+  var mine = Store.find('wf.notification', function (n) { return n.recipient_id === user.id && !n.read_at && (!p.ids || p.ids.indexOf(n.id) >= 0); });
+  if (mine.length) Tx.run('notices_read', user, function (tx) { var now = new Date(); mine.forEach(function (n) { tx.update('wf.notification', n.id, { read_at: now }); }); });
+  return apiNotices_({}, user);
+}
+function dtUnread_(user) { return Store.find('wf.notification', function (n) { return n.recipient_id === user.id && n.channel === 'in_app' && !n.read_at; }).length; }
+
+// ---------------------------------------------------------------- nightly checks
+/** Contracts that ended, documents and contracts about to lapse, written emergency approvals that are late. */
+function dtSourcingNightly_(user) {
+  var today = dtDay_(), cWarn = dtPSetting_(user, 'purchase.contract_alert_days', 30), dWarn = dtPSetting_(user, 'purchase.document_alert_days', 30);
+  var managers = Store.find('mdm.user', function (u) { return u.status === 'active' && !dtBool_(u.is_protected); }).filter(function (u) {
+    var c = Auth.context(u, Store.get('mdm.company', user.companyId), ''); return c.can('purchase.vendor_contract.activate') || c.level === 'L1';
+  });
+  var ended = Store.find('purchase.vendor_contract', function (c) { return c.status === 'active' && dtDay_(c.valid_to) < today; });
+  var lapsing = Store.find('purchase.vendor_contract', function (c) { return c.status === 'active' && dtDay_(c.valid_to) >= today && dtDay_(c.valid_to).getTime() === dtAddDays_(today, cWarn).getTime(); });
+  var docs = Store.find('mdm.vendor_document', function (d) { return d.valid_to && dtDay_(d.valid_to).getTime() === dtAddDays_(today, dWarn).getTime(); });
+  var late = Store.find('purchase.purchase_order', function (o) { return o.written_approval_due && new Date(o.written_approval_due) < new Date(); });
+  if (!ended.length && !lapsing.length && !docs.length && !late.length) return 0;
+  Tx.run('sourcing_nightly', user, function (tx) {
+    ended.forEach(function (c) { tx.update('purchase.vendor_contract', c.id, { status: 'expired' }); });
+    managers.forEach(function (m) {
+      ended.forEach(function (c) { dtNotify_(tx, m.id, 'Rate contract ' + c.contract_no + ' with ' + dtParty_(c.vendor_party_id).name + ' has ended: items now need RFQ or spot purchase', 'contracts'); });
+      lapsing.forEach(function (c) { dtNotify_(tx, m.id, 'Rate contract ' + c.contract_no + ' with ' + dtParty_(c.vendor_party_id).name + ' ends on ' + dtFmt_(c.valid_to), 'contracts'); });
+      docs.forEach(function (d) { dtNotify_(tx, m.id, dtParty_(d.vendor_party_id).name + ': ' + String(d.doc_kind).replace(/_/g, ' ') + ' lapses on ' + dtFmt_(d.valid_to), 'vendors'); });
+      late.forEach(function (o) { if (dtBool_(Auth.context(Store.get('mdm.user', m.id), Store.get('mdm.company', user.companyId), '').level === 'L1')) dtNotify_(tx, m.id, o.po_no + ': the written record of the emergency approval is overdue', 'buy'); });
+    });
+  });
+  return ended.length + lapsing.length + docs.length + late.length;
+}

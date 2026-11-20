@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+<style>
+  :root { --brand: #1B6B4A; --brand-tint: #E6F2EC; --text: #1F2421; --muted: #5B635F; --line: #DDE2DF; --warn: #B26A00; --crit: #B3261E; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Malayalam', sans-serif; color: var(--text); background: #F6F8F7; font-size: 16px; line-height: 1.45; }
+  header { background: var(--brand); color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  header select { font-size: 14px; padding: 4px; border-radius: 6px; }
+  main { max-width: 640px; margin: 0 auto; padding: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 10px 0; }
+  .ms { font-family: 'Material Symbols Outlined'; font-size: 22px; vertical-align: middle; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--brand); color: #fff; font-size: 16px; cursor: pointer; margin: 4px 4px 4px 0; }
+  .btn.ghost { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+  .btn.crit { background: #fff; color: var(--crit); border: 1px solid var(--crit); }
+  .btn:disabled { opacity: .5; }
+  label.f { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 14px; color: var(--muted); }
+  input, select, textarea { font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; color: var(--text); }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .step { padding: 4px 10px; border-radius: 14px; background: #EEF1EF; font-size: 13px; }
+  .step.done { background: var(--brand-tint); color: var(--brand); font-weight: 600; }
+  .err { color: var(--crit); font-size: 14px; margin-top: 4px; }
+  .note { background: #FFF8E6; border-color: #F1D9A5; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  table { border-collapse: collapse; width: 100%; } td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  #busy { position: fixed; inset: 0; background: rgba(255,255,255,.6); display: none; align-items: center; justify-content: center; font-size: 18px; }
+</style>
+</head>
+<body>
+<header><span class="ms">work</span><h1 id="title">…</h1>
+  <select id="lang" aria-label="Language" onchange="setLang(this.value)"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option></select></header>
+<main id="app"></main>
+<div id="busy">…</div>
+<script>
+var KIND = '<?= kind ?>', TOKEN = '<?= token ?>', D = null, LANG = 'en';
+try { LANG = localStorage.getItem('dt_lang') || (navigator.language || 'en').slice(0, 2); } catch (e) {}
+if (['en', 'hi', 'ml'].indexOf(LANG) < 0) LANG = 'en';
+document.getElementById('lang').value = LANG;
+var TX = {
+  application: ['Your application', 'आपका आवेदन', 'നിങ്ങളുടെ അപേക്ഷ'],
+  interviewer: ['Interview panel', 'साक्षात्कार पैनल', 'അഭിമുഖ പാനൽ'],
+  hello: ['Hello', 'नमस्ते', 'നമസ്കാരം'],
+  for_pos: ['Application for', 'आवेदन:', 'അപേക്ഷ:'],
+  status: ['Status', 'स्थिति', 'നില'],
+  consent_title: ['Before we continue', 'आगे बढ़ने से पहले', 'തുടരുന്നതിന് മുമ്പ്'],
+  consent_text: ['We keep your name, contact details, CV and interview notes only to consider you for this and similar positions. Details of candidates not taken are removed after a few months. Do you agree?', 'हम आपका नाम, संपर्क, सीवी और साक्षात्कार के नोट केवल इस और ऐसे पदों के लिए आप पर विचार करने हेतु रखते हैं। जिनका चयन नहीं होता, उनका विवरण कुछ महीनों बाद हटा दिया जाता है। क्या आप सहमत हैं?', 'ഈ തസ്തികയിലേക്കും സമാന തസ്തികകളിലേക്കും നിങ്ങളെ പരിഗണിക്കാൻ മാത്രമാണ് നിങ്ങളുടെ പേര്, ബന്ധപ്പെടാനുള്ള വിവരങ്ങൾ, സിവി, അഭിമുഖ കുറിപ്പുകൾ എന്നിവ സൂക്ഷിക്കുന്നത്. തിരഞ്ഞെടുക്കപ്പെടാത്തവരുടെ വിവരങ്ങൾ ഏതാനും മാസങ്ങൾക്കു ശേഷം നീക്കം ചെയ്യും. നിങ്ങൾ സമ്മതിക്കുന്നുണ്ടോ?'],
+  agree: ['I agree', 'मैं सहमत हूँ', 'ഞാൻ സമ്മതിക്കുന്നു'],
+  offer: ['Your offer', 'आपका प्रस्ताव', 'നിങ്ങളുടെ ഓഫർ'],
+  open_until: ['Open until', 'तक खुला', 'വരെ സാധുവാണ്'],
+  read_letter: ['Read the offer letter', 'प्रस्ताव पत्र पढ़ें', 'ഓഫർ കത്ത് വായിക്കുക'],
+  accept: ['Accept the offer', 'प्रस्ताव स्वीकार करें', 'ഓഫർ സ്വീകരിക്കുക'],
+  decline: ['Decline', 'अस्वीकार करें', 'നിരസിക്കുക'],
+  joining: ['The date you will join', 'जॉइन करने की तारीख', 'ചേരുന്ന തീയതി'],
+  comment: ['Anything to add (optional)', 'कुछ जोड़ना हो (वैकल्पिक)', 'കൂടുതൽ എന്തെങ്കിലും (ഐച്ഛികം)'],
+  sure_decline: ['Decline the offer? This cannot be undone here.', 'प्रस्ताव अस्वीकार करें? यहाँ इसे वापस नहीं किया जा सकता।', 'ഓഫർ നിരസിക്കണോ? ഇവിടെ ഇത് തിരുത്താൻ കഴിയില്ല.'],
+  accepted: ['You accepted. Joining on', 'आपने स्वीकार किया। जॉइनिंग:', 'നിങ്ങൾ സ്വീകരിച്ചു. ചേരുന്നത്:'],
+  declined: ['You declined this offer.', 'आपने यह प्रस्ताव अस्वीकार किया।', 'നിങ്ങൾ ഈ ഓഫർ നിരസിച്ചു.'],
+  expired: ['This offer is no longer open.', 'यह प्रस्ताव अब खुला नहीं है।', 'ഈ ഓഫർ ഇപ്പോൾ സാധുവല്ല.'],
+  prefs: ['Your details', 'आपका विवरण', 'നിങ്ങളുടെ വിവരങ്ങൾ'],
+  timing: ['Good times for an interview', 'साक्षात्कार के लिए सही समय', 'അഭിമുഖത്തിന് സൗകര്യപ്രദമായ സമയം'],
+  mode: ['Interview preferred', 'साक्षात्कार का तरीका', 'അഭിമുഖ രീതി'],
+  in_person: ['In person', 'आमने-सामने', 'നേരിട്ട്'], phone: ['By phone', 'फ़ोन पर', 'ഫോണിൽ'], video: ['Video call', 'वीडियो कॉल', 'വീഡിയോ കോൾ'],
+  notice: ['Notice period (days)', 'नोटिस अवधि (दिन)', 'നോട്ടീസ് കാലയളവ് (ദിവസം)'],
+  location: ['Where you live', 'आप कहाँ रहते हैं', 'നിങ്ങൾ താമസിക്കുന്നത്'],
+  reloc: ['Willing to move', 'स्थान बदलने को तैयार', 'സ്ഥലം മാറാൻ തയ്യാറാണോ'],
+  yes: ['Yes', 'हाँ', 'അതെ'], no: ['No', 'नहीं', 'ഇല്ല'], negotiable: ['Can discuss', 'बात कर सकते हैं', 'ചർച്ച ചെയ്യാം'],
+  save: ['Save', 'सहेजें', 'സേവ് ചെയ്യുക'], saved: ['Saved', 'सहेजा गया', 'സേവ് ചെയ്തു'],
+  cv: ['Your CV', 'आपका सीवी', 'നിങ്ങളുടെ സിവി'], upload: ['Send a CV (PDF, Word or photo, up to 5 MB)', 'सीवी भेजें (PDF, Word या फ़ोटो, 5 MB तक)', 'സിവി അയയ്ക്കുക (PDF, Word അല്ലെങ്കിൽ ഫോട്ടോ, 5 MB വരെ)'],
+  closed: ['This application is closed. Thank you for your interest.', 'यह आवेदन बंद है। आपकी रुचि के लिए धन्यवाद।', 'ഈ അപേക്ഷ അവസാനിച്ചു. താൽപ്പര്യത്തിന് നന്ദി.'],
+  link_until: ['This link works until', 'यह लिंक तक काम करेगा', 'ഈ ലിങ്ക് പ്രവർത്തിക്കുന്നത്'],
+  nda_title: ['Confidentiality', 'गोपनीयता', 'രഹസ്യാത്മകത'],
+  nda_text: ['You will see candidates\' personal details and CVs. Please use them only for this interview, do not share or keep copies, and do not contact the candidates outside the interview.', 'आप उम्मीदवारों का व्यक्तिगत विवरण और सीवी देखेंगे। इनका उपयोग केवल इस साक्षात्कार के लिए करें, साझा न करें, प्रतियाँ न रखें, और साक्षात्कार के बाहर उम्मीदवारों से संपर्क न करें।', 'ഉദ്യോഗാർത്ഥികളുടെ വ്യക്തിഗത വിവരങ്ങളും സിവിയും നിങ്ങൾ കാണും. ഈ അഭിമുഖത്തിന് മാത്രം ഉപയോഗിക്കുക; പങ്കിടുകയോ പകർപ്പ് സൂക്ഷിക്കുകയോ അരുത്; അഭിമുഖത്തിന് പുറത്ത് ഉദ്യോഗാർത്ഥികളെ ബന്ധപ്പെടരുത്.'],
+  accept_nda: ['I accept', 'मैं स्वीकार करता/करती हूँ', 'ഞാൻ അംഗീകരിക്കുന്നു'],
+  your_cands: ['Candidates for you to interview', 'आपके लिए साक्षात्कार हेतु उम्मीदवार', 'നിങ്ങൾ അഭിമുഖം നടത്തേണ്ട ഉദ്യോഗാർത്ഥികൾ'],
+  none: ['Nothing to do now.', 'अभी कुछ करना नहीं है।', 'ഇപ്പോൾ ഒന്നും ചെയ്യാനില്ല.'],
+  open_cv: ['Open CV', 'सीवी खोलें', 'സിവി തുറക്കുക'],
+  score: ['Your scorecard', 'आपका मूल्यांकन', 'നിങ്ങളുടെ സ്കോർകാർഡ്'], score_hint: ['1 = poor, 5 = excellent', '1 = कमज़ोर, 5 = उत्कृष्ट', '1 = മോശം, 5 = മികച്ചത്'],
+  recommend: ['Recommendation', 'सिफ़ारिश', 'ശുപാർശ'], proceed: ['Go ahead', 'आगे बढ़ें', 'മുന്നോട്ട്'], hold: ['Not sure yet', 'अभी तय नहीं', 'ഇപ്പോൾ ഉറപ്പില്ല'], reject: ['Do not go ahead', 'आगे न बढ़ें', 'മുന്നോട്ട് പോകേണ്ട'],
+  comments: ['Comments', 'टिप्पणी', 'അഭിപ്രായം'], send: ['Send', 'भेजें', 'അയയ്ക്കുക'], sent: ['Sent. You can correct it until the next stage.', 'भेज दिया। अगले चरण तक सुधार सकते हैं।', 'അയച്ചു. അടുത്ത ഘട്ടം വരെ തിരുത്താം.'],
+  when: ['When', 'कब', 'എപ്പോൾ'], gone: ['This link has expired or been replaced. Please ask the company for a new one.', 'यह लिंक समाप्त हो गया या बदल दिया गया है। कृपया कंपनी से नया लिंक माँगें।', 'ഈ ലിങ്ക് കാലഹരണപ്പെട്ടു അല്ലെങ്കിൽ മാറ്റി. പുതിയ ലിങ്കിനായി കമ്പനിയോട് ചോദിക്കുക.'],
+  required: ['Please fill this in', 'कृपया भरें', 'ദയവായി പൂരിപ്പിക്കുക']
+};
+function t(k) { var r = TX[k]; return r ? r[{ en: 0, hi: 1, ml: 2 }[LANG]] || r[0] : k; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function ms(n) { return '<span class="ms" aria-hidden="true">' + n + '</span>'; }
+function $(id) { return document.getElementById(id); }
+function v(id) { var e = $(id); return e ? e.value.trim() : ''; }
+function d8(ymd) { if (!ymd) return ''; var x = new Date(String(ymd).slice(0, 10) + 'T00:00'); return isNaN(x) ? ymd : x.toLocaleDateString(LANG === 'en' ? 'en-IN' : LANG + '-IN', { day: 'numeric', month: 'long', year: 'numeric' }); }
+function dt8(iso) { if (!iso) return ''; var x = new Date(iso); return x.toLocaleString(LANG === 'en' ? 'en-IN' : LANG + '-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+function setLang(l) { LANG = l; try { localStorage.setItem('dt_lang', l); } catch (e) {} draw(); }
+function call(action, payload, done) {
+  $('busy').style.display = 'flex'; payload = payload || {}; payload.token = TOKEN;
+  google.script.run.withSuccessHandler(function (r) {
+    $('busy').style.display = 'none';
+    document.querySelectorAll('.err').forEach(function (e) { e.remove(); });
+    if (!r.ok) {
+      var e0 = (r.errors || [])[0] || {};
+      if (e0.code === 'link' || (KIND === 'c' && !D)) { D = null; $('app').innerHTML = '<div class="card note">' + ms('link_off') + ' ' + esc(t('gone')) + '</div>'; return; }
+      (r.errors || []).forEach(function (er) { var el = er.field && document.querySelector('[data-f="' + er.field + '"]'); var div = document.createElement('div'); div.className = 'err'; div.textContent = er.message === 'msg.required' ? t('required') : er.message; if (el) el.parentNode.appendChild(div); else alert(er.message); });
+      return;
+    }
+    done(r.data);
+  }).withFailureHandler(function (e) { $('busy').style.display = 'none'; alert((e && e.message) || 'No connection'); }).api(action, payload, '');
+}
+function load() { call(KIND === 'c' ? 'portal.c.get' : 'portal.x.get', {}, function (d) { D = d; draw(); }); }
+function draw() {
+  $('title').textContent = (D && D.company ? D.company + ' · ' : '') + (KIND === 'c' ? t('application') : t('interviewer'));
+  if (!D) return;
+  $('app').innerHTML = KIND === 'c' ? drawCand() : drawExt();
+}
+/* ---- candidate ---- */
+function drawCand() {
+  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.name) + '</b><div class="muted">' + esc(t('for_pos')) + ' ' + esc(D.position) + ' · ' + esc(d8(D.applied)) + '</div>' +
+    (D.stage ? '<div class="steps">' + D.steps.map(function (s) { return '<span class="step' + (s.done ? ' done' : '') + '">' + (s.done ? '✓ ' : '') + esc(s.label) + '</span>'; }).join('') + '</div><div>' + esc(t('status')) + ': <b>' + esc(D.stage) + '</b> · ' + esc(D.status) + '</div>' : '<div class="card note">' + esc(t('closed')) + '</div>') + '</div>';
+  if (!D.consent) return h + '<div class="card note"><b>' + ms('shield') + ' ' + esc(t('consent_title')) + '</b><p>' + esc(t('consent_text')) + '</p><button class="btn" onclick="call(\'portal.c.consent\', {}, function (d) { D = d; draw(); })">' + ms('check_circle') + esc(t('agree')) + '</button></div>';
+  var o = D.offer;
+  if (o) {
+    h += '<div class="card"><b>' + ms('workspace_premium') + ' ' + esc(t('offer')) + '</b>';
+    if (o.letter) h += '<div><button class="btn ghost" onclick="openLetter()">' + ms('picture_as_pdf') + esc(t('read_letter')) + '</button></div>';
+    if (o.status === 'accepted') h += '<p><b>' + esc(t('accepted')) + ' ' + esc(d8(o.joiningDate)) + '</b></p>';
+    else if (o.status === 'declined') h += '<p>' + esc(t('declined')) + '</p>';
+    else if (o.open) h += '<p class="muted">' + esc(t('open_until')) + ' ' + esc(d8(o.expires)) + '</p><label class="f">' + esc(t('joining')) + '<input type="date" id="c_join" data-f="joiningDate" value="' + esc(o.proposedJoin || '') + '"></label>' +
+      '<label class="f">' + esc(t('comment')) + '<input id="c_note" maxlength="500"></label><button class="btn" onclick="respond(\'accepted\')">' + ms('check_circle') + esc(t('accept')) + '</button><button class="btn crit" onclick="respond(\'declined\')">' + ms('cancel') + esc(t('decline')) + '</button>';
+    else h += '<p>' + esc(t('expired')) + '</p>';
+    h += '</div>';
+  }
+  if (D.stage && D.status !== 'Joined') {
+    var p = D.preferences || {};
+    h += '<div class="card"><b>' + ms('tune') + ' ' + esc(t('prefs')) + '</b><label class="f">' + esc(t('timing')) + '<input id="c_timing" maxlength="200" value="' + esc(p.timing || '') + '"></label>' +
+      '<label class="f">' + esc(t('mode')) + '<select id="c_mode"><option value="">—</option>' + ['in_person', 'phone', 'video'].map(function (m) { return '<option value="' + m + '"' + (p.mode === m ? ' selected' : '') + '>' + esc(t(m)) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f">' + esc(t('notice')) + '<input id="c_notice" data-f="noticeDays" inputmode="numeric" value="' + esc(D.noticeDays) + '"></label><label class="f">' + esc(t('location')) + '<input id="c_loc" maxlength="120" value="' + esc(D.location) + '"></label>' +
+      '<label class="f">' + esc(t('reloc')) + '<select id="c_reloc" data-f="relocation"><option value="">—</option>' + ['yes', 'no', 'negotiable'].map(function (m) { return '<option value="' + m + '"' + (D.relocation === m ? ' selected' : '') + '>' + esc(t(m)) + '</option>'; }).join('') + '</select></label>' +
+      '<button class="btn ghost" onclick="savePrefs()">' + ms('save') + esc(t('save')) + '</button></div>';
+    h += '<div class="card"><b>' + ms('description') + ' ' + esc(t('cv')) + '</b>' + (D.cv ? '<div class="muted">' + esc(D.cv) + '</div>' : '') + '<label class="f">' + esc(t('upload')) + '<input type="file" data-f="file" accept=".pdf,.doc,.docx,image/jpeg,image/png" onchange="sendCv(this)"></label></div>';
+  }
+  return h + '<p class="muted">' + esc(t('link_until')) + ' ' + esc(d8(D.expires)) + '</p>';
+}
+function respond(r) {
+  if (r === 'declined' && !confirm(t('sure_decline'))) return;
+  call('portal.c.respond', { response: r, joiningDate: v('c_join'), note: v('c_note') }, function (d) { D = d; draw(); });
+}
+function savePrefs() { call('portal.c.prefs', { timing: v('c_timing'), mode: v('c_mode'), noticeDays: v('c_notice'), location: v('c_loc'), relocation: v('c_reloc') }, function (d) { D = d; draw(); alert(t('saved')); }); }
+function sendCv(inp) { var f = inp.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { call('portal.c.cv', { file: { name: f.name, dataUrl: r.result } }, function (d) { D = d; draw(); alert(t('saved')); }); }; r.readAsDataURL(f); }
+function openLetter() { call('portal.c.offerPdf', {}, function (f) { openFile(f); }); }
+function openFile(f) { var a = document.createElement('a'); a.href = f.dataUrl; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
+/* ---- outside interviewer ---- */
+function drawExt() {
+  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.name) + '</b><div class="muted">' + esc(t('link_until')) + ' ' + esc(d8(D.expires)) + '</div></div>';
+  if (D.needNda) return h + '<div class="card note"><b>' + ms('shield') + ' ' + esc(t('nda_title')) + '</b><p>' + esc(t('nda_text')) + '</p><button class="btn" onclick="call(\'portal.x.nda\', {}, function (d) { D = d; draw(); })">' + ms('check_circle') + esc(t('accept_nda')) + '</button></div>';
+  h += '<h2 style="font-size:16px">' + esc(t('your_cands')) + '</h2>';
+  if (!D.candidates.length) return h + '<div class="card muted">' + esc(t('none')) + '</div>';
+  return h + D.candidates.map(function (c, n) {
+    var m = c.mine || { scores: {} };
+    return '<div class="card"><b>' + esc(c.name) + '</b><div class="muted">' + esc(c.position) + ' · ' + esc(c.stage) + (c.at ? ' · ' + esc(t('when')) + ': ' + esc(dt8(c.at)) : '') + (c.mode ? ' · ' + esc(t(c.mode)) : '') + (c.venue ? ' · ' + esc(c.venue) : '') + '</div>' +
+      (c.cv ? '<button class="btn ghost" onclick="extCv(\'' + c.id + '\')">' + ms('description') + esc(t('open_cv')) + '</button>' : '') +
+      '<details' + (c.mine ? '' : ' open') + '><summary style="cursor:pointer;margin:8px 0"><b>' + esc(t('score')) + '</b>' + (c.mine ? ' ✓' : '') + '</summary><div class="muted">' + esc(t('score_hint')) + '</div><table>' + c.criteria.map(function (k, i) {
+        return '<tr><td>' + esc(k) + '</td><td><select id="x' + n + '_' + i + '" data-f="s_' + esc(k) + '"><option value="">—</option>' + [1, 2, 3, 4, 5].map(function (s) { return '<option' + (m.scores[k] === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td></tr>'; }).join('') + '</table>' +
+      '<label class="f">' + esc(t('recommend')) + '<select id="x' + n + '_rec" data-f="recommendation"><option value="">—</option>' + ['proceed', 'hold', 'reject'].map(function (r) { return '<option value="' + r + '"' + (m.recommendation === r ? ' selected' : '') + '>' + esc(t(r)) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f">' + esc(t('comments')) + '<textarea id="x' + n + '_com" data-f="comments" rows="3">' + esc(m.comments || '') + '</textarea></label><button class="btn" onclick="extScore(' + n + ')">' + ms('send') + esc(t('send')) + '</button></details></div>';
+  }).join('');
+}
+function extCv(id) { call('portal.x.cv', { candidateId: id }, openFile); }
+function extScore(n) {
+  var c = D.candidates[n], sc = {}; c.criteria.forEach(function (k, i) { sc[k] = v('x' + n + '_' + i); });
+  call('portal.x.score', { candidateId: c.id, scores: sc, recommendation: v('x' + n + '_rec'), comments: v('x' + n + '_com') }, function (d) { D = d; draw(); alert(t('sent')); });
+}
+draw(); load();
+</script>
+</body>
+</html>

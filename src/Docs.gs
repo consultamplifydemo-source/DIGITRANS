@@ -1,0 +1,177 @@
+/**
+ * Drop 7.1: documents filed with a party, and Accounts' list of parties to verify.
+ * A new party (from the screen) needs its GST registration certificate (or a declaration that it is not registered),
+ * its PAN card and, for a vendor, a cancelled cheque for the bank account, while the setting parties.require_documents
+ * is yes. Files go to Drive (documents › parties › <party>), named "<party> - <document> - <date>"; a newer file of the
+ * same kind replaces the older one in the list, and the older file stays in Drive. Accounts cannot verify a party whose
+ * documents are missing. Drop 7.2: a document the party does not have can be waived — the person entering asks with a
+ * reason (dtWaiversRecord_), top management (mdm.party.waive) decides in Approvals (WAIVER_SOURCE_). Opening a file needs the right "mdm.party.documents" and is written to the edit log.
+ */
+var DOC_ACTIONS = {
+  'parties.docs': { fn: function (p, u) { return apiPartyDocs_(p, u); }, any: ['mdm.party.view', 'mdm.customer.view', 'mdm.vendor.view'] },
+  'parties.docAdd': { fn: function (p, u) { return apiPartyDocAdd_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.verify'] },
+  'parties.docGet': { fn: function (p, u) { return apiPartyDocGet_(p, u); }, p: 'mdm.party.documents' },
+  'parties.unverified': { fn: function (p, u) { return apiPartiesUnverified_(p, u); }, p: 'mdm.party.verify' },
+  'parties.waiverAsk': { fn: function (p, u) { return apiPartyWaiverAsk_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit'] }
+};
+
+var DOC_KIND_LABEL_ = { gst_certificate: 'GST registration certificate', no_gst_declaration: 'declaration of no GST registration', pan_card: 'PAN card copy', cancelled_cheque: 'cancelled cheque', other: 'document' };
+var DOC_MIMES_ = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+var DOC_MAX_KB_ = 5120;
+
+function dtDocsRequiredOn_(user) { return String(Config.setting(user.companyId, 'parties.require_documents', 'no')) === 'yes'; }
+/** The kinds a party must have: {gstin, isVendor}. */
+function dtDocsRequired_(x) { return [x.gstin ? 'gst_certificate' : 'no_gst_declaration', 'pan_card'].concat(x.isVendor ? ['cancelled_cheque'] : []); }
+/** Required kinds with neither a file nor an approved waiver. A waiver still waiting counts as missing (verification waits for it). */
+function dtDocsMissing_(pt) {
+  var have = {}; Store.find('mdm.party_document', function (d) { return d.party_id === pt.id && (d.status === 'active' || d.status === 'waived'); }).forEach(function (d) { have[d.doc_kind] = true; });
+  return dtDocsRequired_({ gstin: pt.gstin, isVendor: dtBool_(pt.is_vendor) }).filter(function (k) { return !have[k]; });
+}
+
+/* ---- Drop 7.2: waivers. The person entering the party asks, with a reason; top management (mdm.party.waive: Owner/MD, GM) decides in Approvals. ---- */
+var WAIVER_KINDS_ = ['gst_certificate', 'no_gst_declaration', 'pan_card', 'cancelled_cheque'];
+/** Check waiver asks sent from the screen: [{kind, reason}] → the same, cleaned. */
+function dtWaiversIn_(list, errs) {
+  return (list || []).filter(function (w) { return w && w.kind; }).map(function (w) {
+    if (WAIVER_KINDS_.indexOf(w.kind) < 0) { errs.push({ field: 'doc_' + w.kind, message: 'Pick the document to waive' }); return null; }
+    var reason = String(w.reason || '').trim();
+    if (reason.length < 5) { errs.push({ field: 'waiver_' + w.kind, message: 'Say why the party cannot give the ' + DOC_KIND_LABEL_[w.kind] }); return null; }
+    return { kind: w.kind, reason: reason.slice(0, 500) };
+  }).filter(Boolean);
+}
+/** Record the asks and raise one approval each (kind "decision": anyone with mdm.party.waive except the asker). */
+function dtWaiversRecord_(tx, user, pt, asks) {
+  var tt = Store.find('mdm.transaction_type', function (t) { return t.code === 'document_waiver'; })[0];
+  asks.forEach(function (w) {
+    Store.find('mdm.party_document', function (d) { return d.party_id === pt.id && d.doc_kind === w.kind && ['waiver_requested', 'waiver_refused'].indexOf(d.status) >= 0; })
+      .forEach(function (d) { tx.update('mdm.party_document', d.id, { status: 'replaced' }); dtWaiverWithdraw_(tx, d.id); });
+    var row = tx.insert('mdm.party_document', { party_id: pt.id, doc_kind: w.kind, doc_no: '', file_ref: '', file_name: '', mime_type: '', size_kb: '', uploaded_by: user.id, uploaded_at: new Date(), status: 'waiver_requested', waiver_reason: w.reason });
+    tx.log('mdm.party', pt.id, 'update', 'Waiver asked for: ' + DOC_KIND_LABEL_[w.kind] + ' · ' + w.reason);
+    dtRaiseApprovalFor_(tx, user, tt, { table: 'mdm.party_document', id: row.id, no: pt.name, total: 0, hash: '', link: 'approvals' }, 0, '', 'D1', DOC_KIND_LABEL_[w.kind] + ': ' + w.reason);
+  });
+}
+function dtWaiverWithdraw_(tx, docId) {
+  Store.find('wf.approval_request', function (r) { return r.source_table === 'mdm.party_document' && r.source_id === docId && ['submitted', 'in_review'].indexOf(r.status) >= 0; })
+    .forEach(function (r) { tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: new Date() }); });
+}
+/** Ask for a waiver on an existing party: {partyId, kind, reason}. */
+function apiPartyWaiverAsk_(p, user) {
+  var pt = Store.get('mdm.party', p.partyId); if (!pt) throw new DtError('not_found', 'Not found');
+  var errs = [], asks = dtWaiversIn_([{ kind: p.kind, reason: p.reason }], errs);
+  if (!errs.length && Store.find('mdm.party_document', function (d) { return d.party_id === pt.id && d.doc_kind === p.kind && (d.status === 'active' || d.status === 'waived' || d.status === 'waiver_requested'); }).length)
+    errs.push({ field: 'waiver_' + p.kind, message: 'This document is already filed, waived or waiting for a decision' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  Tx.run('party_waiver', user, function (tx) { dtWaiversRecord_(tx, user, pt, asks); });
+  return apiPartyDocs_({ partyId: pt.id }, user);
+}
+/** Approvals: how a waiver shows and what deciding it means. */
+var WAIVER_SOURCE_ = {
+  link: 'parties',
+  view: function (r, user) {
+    var d = Store.get('mdm.party_document', r.source_id) || {}, pt = Store.get('mdm.party', d.party_id) || {};
+    return { icon: 'gpp_maybe', order: { id: pt.id, no: DOC_KIND_LABEL_[d.doc_kind] || '', kind: d.doc_kind, customer: pt.name || '', total: null, status: d.status }, reason: d.waiver_reason || null, lines: [], waiver: true,
+      party: { id: pt.id, gstin: pt.gstin || '', customer: dtBool_(pt.is_customer), vendor: dtBool_(pt.is_vendor) } };
+  },
+  decide: function (tx, user, r, decision, comment, now) {
+    var d = Store.get('mdm.party_document', r.source_id), pt = Store.get('mdm.party', d.party_id) || {};
+    if (d.status !== 'waiver_requested') { tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: now }); return { status: d.status, no: pt.name, message: 'The document was filed or the waiver withdrawn meanwhile' }; }
+    var ok = decision === 'approve';
+    tx.update('wf.approval_request', r.id, { status: ok ? 'approved' : decision === 'reject' ? 'rejected' : 'returned', closed_at: now });
+    tx.update('mdm.party_document', d.id, { status: ok ? 'waived' : 'waiver_refused', decided_by: user.id, decided_at: now, decision_note: comment || '' });
+    tx.log('mdm.party', pt.id, ok ? 'approve' : 'reject', 'Waiver ' + (ok ? 'approved' : 'refused') + ': ' + DOC_KIND_LABEL_[d.doc_kind] + (comment ? ' · ' + comment : ''));
+    if (ok && pt.verification !== 'verified') dtUsersWith_(user, 'mdm.party.verify').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, pt.name + ': ' + DOC_KIND_LABEL_[d.doc_kind] + ' waived by ' + user.name + '. The party can be verified once nothing else is missing.', 'verify_parties|mdm.party|' + pt.id); });
+    return { status: ok ? 'waived' : 'waiver_refused', no: pt.name + ' · ' + DOC_KIND_LABEL_[d.doc_kind] };
+  }
+};
+function dtWaiversOut_(partyId) {
+  var names = dtNames_();
+  return Store.find('mdm.party_document', function (d) { return d.party_id === partyId && ['waiver_requested', 'waived', 'waiver_refused'].indexOf(d.status) >= 0; }).map(function (d) {
+    return { id: d.id, kind: d.doc_kind, status: d.status, reason: d.waiver_reason || '', by: names[d.uploaded_by] || '', at: d.uploaded_at, decidedBy: names[d.decided_by] || '', decidedAt: d.decided_at || '', note: d.decision_note || '' };
+  });
+}
+
+/** Check files sent from the screen: [{kind, dataUrl, fileName, doc_no}] → [{kind, mime, bytes, ext, fileName, doc_no, kb}]. */
+function dtDocsIn_(list, errs) {
+  return (list || []).filter(function (d) { return d && d.dataUrl; }).map(function (d) {
+    var m = /^data:([a-z\/+.-]+);base64,(.+)$/i.exec(String(d.dataUrl)), field = 'doc_' + d.kind;
+    if (!DOC_KIND_LABEL_[d.kind]) { errs.push({ field: field, message: 'Pick what the document is' }); return null; }
+    if (!m || !DOC_MIMES_[m[1].toLowerCase()]) { errs.push({ field: field, message: 'Attach a PDF or a photo (JPG, PNG)' }); return null; }
+    var bytes = Utilities.base64Decode(m[2]), kb = Math.ceil(bytes.length / 1024);
+    if (kb > DOC_MAX_KB_) { errs.push({ field: field, message: 'The file is ' + Math.round(kb / 1024) + ' MB: at most 5 MB' }); return null; }
+    return { kind: d.kind, mime: m[1].toLowerCase(), ext: DOC_MIMES_[m[1].toLowerCase()], bytes: bytes, kb: kb, fileName: String(d.fileName || ''), doc_no: String(d.doc_no || '').trim().toUpperCase() };
+  }).filter(Boolean);
+}
+
+/** The party's own Drive folder under documents › parties. */
+function dtPartyFolder_(name) {
+  var root = DriveApp.getFolderById(dtProps_().getProperty('DOCS_FOLDER_ID'));
+  var it = root.getFoldersByName('parties'), parties = it.hasNext() ? it.next() : root.createFolder('parties');
+  var clean = String(name).replace(/[\\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'Party';
+  var f = parties.getFoldersByName(clean);
+  return f.hasNext() ? f.next() : parties.createFolder(clean);
+}
+/** Write the files to Drive before the save; returns what to record. */
+function dtDocsToDrive_(docs, partyName) {
+  var folder = dtPartyFolder_(partyName), stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HHmm');
+  return docs.map(function (d) {
+    var label = partyName + ' - ' + DOC_KIND_LABEL_[d.kind].replace(/^./, function (c) { return c.toUpperCase(); }) + ' - ' + stamp + '.' + d.ext;
+    var f = folder.createFile(Utilities.newBlob(d.bytes, d.mime, label));
+    try { f.setDescription('DigiTrans · ' + DOC_KIND_LABEL_[d.kind] + (d.doc_no ? ' · ' + d.doc_no : '') + (d.fileName ? ' · uploaded as ' + d.fileName : '')); } catch (e) { /* not essential */ }
+    return { kind: d.kind, fileId: f.getId(), name: label, mime: d.mime, kb: d.kb, doc_no: d.doc_no };
+  });
+}
+function dtDocsTrash_(filed) { (filed || []).forEach(function (f) { try { DriveApp.getFileById(f.fileId).setTrashed(true); } catch (e) { /* already gone */ } }); }
+function dtDocsRecord_(tx, user, partyId, filed) {
+  filed.forEach(function (f) {
+    Store.find('mdm.party_document', function (d) { return d.party_id === partyId && d.doc_kind === f.kind && ['active', 'waiver_requested', 'waived', 'waiver_refused'].indexOf(d.status) >= 0; })
+      .forEach(function (d) { tx.update('mdm.party_document', d.id, { status: 'replaced' }); if (d.status === 'waiver_requested') dtWaiverWithdraw_(tx, d.id); });
+    var row = tx.insert('mdm.party_document', { party_id: partyId, doc_kind: f.kind, doc_no: f.doc_no, file_ref: f.fileId, file_name: f.name, mime_type: f.mime, size_kb: f.kb, uploaded_by: user.id, uploaded_at: new Date(), status: 'active' });
+    tx.log('mdm.party', partyId, 'update', 'Document filed: ' + DOC_KIND_LABEL_[f.kind] + ' (' + f.name + ')');
+    return row;
+  });
+}
+
+function dtDocsOut_(partyId, user) {
+  var names = dtNames_();
+  return Store.find('mdm.party_document', function (d) { return d.party_id === partyId && d.status === 'active'; }).map(function (d) {
+    return { id: d.id, kind: d.doc_kind, label: DOC_KIND_LABEL_[d.doc_kind], no: d.doc_no || '', name: d.file_name, kb: dtNum_(d.size_kb), by: names[d.uploaded_by], at: d.uploaded_at };
+  });
+}
+
+function apiPartyDocs_(p, user) {
+  var pt = Store.get('mdm.party', p.partyId); if (!pt) throw new DtError('not_found', 'Not found');
+  return { documents: dtDocsOut_(pt.id, user), waivers: dtWaiversOut_(pt.id), required: dtDocsRequired_({ gstin: pt.gstin, isVendor: dtBool_(pt.is_vendor) }), missing: dtDocsRequiredOn_(user) ? dtDocsMissing_(pt) : [],
+    canRetrieve: user.can('mdm.party.documents'), mandatory: dtDocsRequiredOn_(user) };
+}
+
+/** Add or replace one or more documents of an existing party: {partyId, documents:[{kind, dataUrl, fileName, doc_no}]}. */
+function apiPartyDocAdd_(p, user) {
+  var pt = Store.get('mdm.party', p.partyId); if (!pt) throw new DtError('not_found', 'Not found');
+  var errs = [], docs = dtDocsIn_(p.documents, errs);
+  if (!docs.length && !errs.length) errs.push({ field: 'documents', message: 'Attach a file' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var filed = dtDocsToDrive_(docs, pt.name);
+  try { Tx.run('party_documents', user, function (tx) { dtDocsRecord_(tx, user, pt.id, filed); }); } catch (e) { dtDocsTrash_(filed); throw e; }
+  return apiPartyDocs_({ partyId: pt.id }, user);
+}
+
+/** Fetch one document to show it (only for those allowed); the opening is written to the edit log. */
+function apiPartyDocGet_(p, user) {
+  var d = Store.get('mdm.party_document', p.id); if (!d) throw new DtError('not_found', 'Not found');
+  var f;
+  try { f = DriveApp.getFileById(d.file_ref); } catch (e) { throw new DtError('not_found', 'The file is no longer in Drive'); }
+  var blob = f.getBlob();
+  Tx.run('party_document_open', user, function (tx) { tx.log('mdm.party', d.party_id, 'export', 'Document opened: ' + d.file_name); });
+  return { id: d.id, kind: d.doc_kind, name: d.file_name, mime: d.mime_type, label: DOC_KIND_LABEL_[d.doc_kind], dataUrl: 'data:' + d.mime_type + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
+}
+
+/** Accounts' list: parties waiting to be verified, with their documents. */
+function apiPartiesUnverified_(p, user) {
+  var names = dtNames_(), on = dtDocsRequiredOn_(user);
+  return { canRetrieve: user.can('mdm.party.documents'), mandatory: on,
+    parties: Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.verification !== 'verified' && x.status === 'active' && !x.merged_into_party_id; })
+      .sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); }).map(function (x) {
+        return { id: x.id, version: x.version, name: x.name, gstin: x.gstin || '', pan: x.pan_last4 ? '******' + x.pan_last4 : '', customer: dtBool_(x.is_customer), vendor: dtBool_(x.is_vendor),
+          by: names[x.created_by] || '', at: x.created_at, mine: x.created_by === user.id, documents: dtDocsOut_(x.id, user), waivers: dtWaiversOut_(x.id), missing: on ? dtDocsMissing_(x) : [] };
+      }) };
+}

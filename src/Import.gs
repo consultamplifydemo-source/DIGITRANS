@@ -1,0 +1,340 @@
+/**
+ * Drop 7: masters from Excel.
+ * The page downloads a template per kind (the Data sheet: a row of captions, a row of column keys, then the rows; a
+ * Choices sheet; an Example sheet), and reads the filled file in the browser. Rows come here as plain objects keyed by
+ * column. imports.check runs every row through the same save as the screens without writing anything (Tx._dry), so the
+ * errors are exactly those a person would see. imports.run saves the rows that pass, a chunk at a time, and keeps a log.
+ */
+var IMPORT_ACTIONS = {
+  'imports.spec': { fn: function (p, u) { return apiImportSpec_(p, u); }, p: 'cfg.import.run' },
+  'imports.check': { fn: function (p, u) { return apiImportRows_(p, u, true); }, p: 'cfg.import.run' },
+  'imports.run': { fn: function (p, u) { return apiImportRows_(p, u, false); }, p: 'cfg.import.run' },
+  'imports.log': { fn: function (p, u) { return apiImportLog_(p, u); }, p: 'cfg.import.run' }
+};
+
+var YN_ = ['yes', 'no'];
+/** kind → {perm, cols: [key, caption, required, choices (array or a function of lookups), note]} */
+function dtImportSpec_(user) {
+  var ch = function (t, c) { return dtChoices_(t, c); };
+  var L = {
+    states: Store.all('mdm.gst_state').filter(function (s) { return Number(s.code) < 90; }).map(function (s) { return s.code + ' ' + s.name; }),
+    bcats: Store.find('mdm.business_category', function (b) { return b.company_id === user.companyId && dtBool_(b.is_active); }).map(function (b) { return b.name; }),
+    icats: Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && c.status !== 'inactive'; }).map(function (c) { return c.name; }),
+    uoms: Store.all('mdm.uom').map(function (u) { return u.code; }),
+    rates: Store.find('mdm.tax_code', function (t) { return (t.kind === 'gst' || t.kind === 'gst_nil') && !(t.valid_to && dtDay_(t.valid_to) < dtDay_()); }).map(function (t) { return String(dtNum_(t.gst_rate)); }),
+    locs: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); }).map(function (l) { return l.name; })
+  };
+  var party = [['name', 'Name', true, null, 'As you call them'], ['legal_name', 'Legal name', false, null, 'As registered, if different'],
+    ['party_type', 'Type of party', true, ch('mdm.party', 'party_type'), ''], ['business_category', 'Kind of business', true, L.bcats, ''],
+    ['gstin', 'GSTIN', false, null, '15 characters; blank if not registered'], ['pan', 'PAN', false, null, ''],
+    ['msme_category', 'MSME', false, ch('mdm.party', 'msme_category'), 'Blank = not MSME'], ['udyam_no', 'Udyam number', false, null, 'Needed when MSME'],
+    ['mobile', 'Mobile', true, null, '10 digits'], ['email', 'Email', false, null, ''],
+    ['address_line1', 'Address', true, null, ''], ['city', 'City', true, null, ''], ['state', 'State', true, L.states, 'Code or name, e.g. 32 or Kerala'], ['pin_code', 'PIN code', true, null, '6 digits']];
+  return {
+    customers: { perm: 'mdm.customer.create', label: 'Customers', cols: party.concat([['segment', 'Segment', true, ch('mdm.customer', 'segment'), '']]),
+      example: { name: 'Sharma Traders', party_type: 'proprietorship', business_category: L.bcats[0] || '', gstin: '32ABCDE1234F1Z5', mobile: '9847012345', address_line1: 'MG Road 12', city: 'Kochi', state: '32', pin_code: '682016', segment: 'wholesaler' } },
+    vendors: { perm: 'mdm.vendor.create', label: 'Vendors', cols: party.concat([['vendor_category', 'Vendor category', true, ch('mdm.vendor', 'vendor_category'), '']]),
+      example: { name: 'Kerala Steels', party_type: 'company', business_category: L.bcats[0] || '', gstin: '32AAACK1234A1Z2', mobile: '9847055555', address_line1: 'Industrial Estate', city: 'Aluva', state: 'Kerala', pin_code: '683101', vendor_category: 'goods_supplier' } },
+    items: { perm: 'mdm.item.create', label: 'Items', cols: [['name', 'Item name', true, null, ''], ['kind', 'Goods or service', true, ['goods', 'service'], ''],
+      ['category', 'Category', true, L.icats, 'One of your item categories'], ['hsn_sac', 'HSN / SAC', true, null, '4, 6 or 8 digits'], ['gst_rate', 'GST %', true, L.rates, 'The rate for that HSN'],
+      ['base_uom', 'Unit', true, L.uoms, 'GST unit code, e.g. NOS, KGS'], ['rate', 'Selling rate', false, null, 'Before GST'], ['mrp', 'MRP', false, null, ''], ['floor_price', 'Lowest price', false, null, ''],
+      ['reorder_level', 'Reorder level', false, null, ''], ['reorder_qty', 'Reorder quantity', false, null, ''], ['safety_stock', 'Safety stock', false, null, ''],
+      ['is_critical', 'Critical item', false, YN_, ''], ['inspection_required', 'Inspect on arrival', false, YN_, '']],
+      example: { name: 'Steel bolt M8', kind: 'goods', category: L.icats[0] || '', hsn_sac: '7318', gst_rate: '18', base_uom: 'NOS', rate: '12', reorder_level: '200', reorder_qty: '1000' } },
+    item_categories: { perm: 'mdm.item_category.create', label: 'Item categories', cols: [['name', 'Category', true, null, ''], ['parent', 'Under', false, L.icats, 'Blank for a top-level category'],
+      ['purchase_class', 'Purchase class', false, PURCHASE_CLASSES_, 'Needed on a top-level category'], ['default_ledger', 'Ledger code', false, null, 'e.g. 5310; blank = the usual purchase ledger'], ['itc_blocked', 'GST credit blocked', false, YN_, 'Food, vehicles and the like (s.17(5))']],
+      example: { name: 'Packing materials', parent: L.icats[0] || '', purchase_class: '' } },
+    locations: { perm: 'mdm.location.create', label: 'Stock locations', cols: [['name', 'Location', true, null, ''], ['location_type', 'Type', true, ch('mdm.location', 'location_type'), ''],
+      ['parent', 'Inside', false, L.locs, 'e.g. a bin inside a store'], ['holds_stock', 'Holds stock', false, YN_, 'Default yes']],
+      example: { name: 'Main store', location_type: 'store', holds_stock: 'yes' } },
+    branches: { perm: 'mdm.branch.create', label: 'Branches', cols: [['name', 'Branch', true, null, ''], ['branch_type', 'Type', true, ch('mdm.branch', 'branch_type'), ''],
+      ['gstin', 'GSTIN', false, null, 'With the company\'s own PAN'], ['address_line1', 'Address', true, null, ''], ['city', 'City', true, null, ''], ['state', 'State', true, L.states, ''], ['pin_code', 'PIN code', true, null, ''],
+      ['phone', 'Phone', false, null, ''], ['email', 'Email', false, null, ''], ['opened_on', 'Opened on', false, null, 'dd-mm-yyyy']],
+      example: { name: 'Coimbatore depot', branch_type: 'warehouse', address_line1: 'SIDCO Estate', city: 'Coimbatore', state: '33', pin_code: '641021' } },
+    opening_stock: { perm: 'mdm.item.edit', label: 'Opening stock', cols: [['item', 'Item', true, null, 'Item name as in the item list'], ['location', 'Location', false, L.locs, 'Blank = the main store'],
+      ['qty', 'Quantity', true, null, ''], ['unit_cost', 'Cost per unit', true, null, 'Before GST']],
+      example: { item: 'Steel bolt M8', qty: '500', unit_cost: '7.5' } },
+    opening_dues: { perm: 'fin.open_item.view', label: 'Opening dues', cols: [['party', 'Party', true, null, 'Name as in the party list'], ['side', 'They owe us, or we owe them', true, ['receivable', 'payable'], ''],
+      ['document_no', 'Bill number', true, null, ''], ['document_date', 'Bill date', true, null, 'dd-mm-yyyy'], ['due_date', 'Due date', false, null, 'Blank = bill date'], ['amount', 'Amount due', true, null, 'Still unpaid, with GST']],
+      example: { party: 'Sharma Traders', side: 'receivable', document_no: 'INV/24-25/0412', document_date: '15-03-2026', amount: '23600' } },
+    checklists: { perm: 'mdm.item_checklist.create', label: 'Checklists', cols: [['checklist', 'Checklist name', true, null, 'Rows with the same name make one checklist'],
+      ['event', 'When it is used', true, CHECK_KINDS_.filter(function (k) { return k !== 'lab'; }), ''], ['applies_to', 'Applies to', true, ['item', 'category', 'party', 'all'], ''],
+      ['applies_to_name', 'Which item, category or party', false, null, 'Blank when it applies to everything'], ['required', 'Must be filled', false, YN_, ''],
+      ['parameter', 'What is checked', true, null, ''], ['value_kind', 'Answer', true, ch('mdm.item_check_param', 'value_kind'), ''], ['min', 'Minimum', false, null, 'Numbers only'], ['max', 'Maximum', false, null, ''],
+      ['unit', 'Unit', false, null, ''], ['method', 'How it is checked', false, null, ''], ['criticality', 'If it fails', true, ['critical', 'major', 'minor'], 'critical = stop; major = needs a decision; minor = noted'],
+      ['evidence', 'Photo or document', false, ['none', 'optional', 'required'], '']],
+      example: { checklist: 'Dispatch: export cartons', event: 'dispatch', applies_to: 'all', required: 'yes', parameter: 'Cartons sealed and labelled', value_kind: 'yes_no', criticality: 'critical', evidence: 'optional' } },
+    // Drop 8: HR masters, in this order: designations, work sites, positions, employees
+    designations: { perm: 'mdm.designation.create', label: 'Designations', cols: [['title', 'Designation', true, null, ''], ['code', 'Code', false, null, 'Optional short code'],
+      ['department', 'Department', true, Store.all('mdm.department').map(function (d) { return d.code + ' ' + d.name; }), 'Code or name, e.g. D5'], ['level', 'Authority level', true, ['L1', 'L2', 'L3', 'L4'], 'L1 = owner level'],
+      ['grade', 'Grade (1 = top)', false, null, 'Orders the chart'], ['reports_to', 'Usually reports to', false, null, 'Another designation, from this file or already saved'], ['department_head', 'Department head', false, YN_, '']],
+      example: { title: 'Production Supervisor', department: 'D5', level: 'L3', grade: '4', reports_to: 'Production Manager', department_head: 'no' } },
+    work_sites: { perm: 'mdm.work_site.create', label: 'Work sites', cols: [['name', 'Work site', true, null, ''], ['kind', 'Kind', true, ch('mdm.work_site', 'site_kind'), ''],
+      ['address_line1', 'Address', false, null, ''], ['city', 'City', true, null, ''], ['state', 'State', false, L.states, ''], ['pin_code', 'PIN code', false, null, ''],
+      ['latitude', 'Latitude', false, null, 'For check-in, e.g. 10.0159'], ['longitude', 'Longitude', false, null, 'e.g. 76.3419'], ['radius', 'Check-in radius (m)', false, null, 'Default 150']],
+      example: { name: 'Factory – Kakkanad', kind: 'factory', address_line1: 'KINFRA Park', city: 'Kochi', state: '32', pin_code: '682030', latitude: '10.0159', longitude: '76.3419', radius: '200' } },
+    positions: { perm: 'mdm.position.create', label: 'Positions (org chart)', cols: [['designation', 'Designation', true, null, 'As saved'], ['title', 'Title on the chart', false, null, 'Blank = the designation'],
+      ['reports_to', 'Reports to', false, null, 'The title of a position already saved or earlier in this file; blank = the usual line'], ['headcount', 'Headcount', true, null, 'Approved number of people'], ['work_site', 'Work site', false, null, '']],
+      example: { designation: 'Machine Operator', title: 'Machine Operator – Line 1', reports_to: 'Production Supervisor', headcount: '6', work_site: 'Factory – Kakkanad' } },
+    employees: { perm: 'mdm.employee.create', label: 'Employees', cols: [['employee_code', 'Employee ID', false, null, 'Blank = the next number; must contain a letter'], ['first_name', 'First name', true, null, ''], ['last_name', 'Last name', false, null, ''],
+      ['position', 'Position', true, null, 'The title on the chart'], ['work_site', 'Work site', false, null, 'Blank = the position\'s site'], ['employment_type', 'Employment type', true, ch('mdm.employee', 'employment_type'), ''],
+      ['join_date', 'Date of joining', true, null, 'dd-mm-yyyy'], ['fixed_term_end', 'Fixed term ends', false, null, 'dd-mm-yyyy'], ['mobile', 'Mobile', false, null, '10 digits'], ['work_email', 'Work email', false, null, ''],
+      ['gender', 'Gender', false, ch('mdm.employee', 'gender'), ''], ['date_of_birth', 'Date of birth', false, null, 'dd-mm-yyyy'], ['pan', 'PAN', false, null, ''], ['aadhaar', 'Aadhaar', false, null, '12 digits'],
+      ['bank_account', 'Bank account', false, null, ''], ['ifsc', 'IFSC', false, null, ''], ['uan', 'UAN (PF)', false, null, ''], ['esic', 'ESI number', false, null, '']],
+      example: { first_name: 'Sunil', last_name: 'Das', position: 'Machine Operator – Line 1', employment_type: 'permanent', join_date: '02-05-2026', mobile: '9847000004', gender: 'male' } }
+  };
+}
+
+function apiImportSpec_(p, user) {
+  var spec = dtImportSpec_(user), out = {};
+  Object.keys(spec).forEach(function (k) {
+    var s = spec[k];
+    out[k] = { label: s.label, allowed: user.can(s.perm), example: s.example, cols: s.cols.map(function (c) { return { key: c[0], caption: c[1], required: !!c[2], choices: c[3] || null, note: c[4] || '' }; }) };
+  });
+  return { kinds: out, recent: apiImportLog_({}, user) };
+}
+
+function apiImportLog_(p, user) {
+  var names = dtNames_();
+  return Store.find('cfg.import_batch', function (b) { return b.company_id === user.companyId; }).sort(function (a, b) { return new Date(b.imported_at) - new Date(a.imported_at); }).slice(0, 20).map(function (b) {
+    return { id: b.id, kind: b.kind, file: b.file_name, total: dtNum_(b.rows_total), ok: dtNum_(b.rows_ok), failed: dtNum_(b.rows_failed), status: b.status, by: names[b.imported_by], at: b.imported_at };
+  });
+}
+
+// ---------------------------------------------------------------- reading cells
+function dtCell_(v) { return v === undefined || v === null ? '' : String(v).trim(); }
+function dtYes_(v) { return /^(y|yes|true|1|haan|ha)$/i.test(dtCell_(v)); }
+/** dd-mm-yyyy, yyyy-mm-dd or an Excel serial number. */
+function dtDateCell_(v) {
+  var s = dtCell_(v), m;
+  if (!s) return null;
+  if (/^\d{5}(\.\d+)?$/.test(s)) return new Date(Math.round((Number(s) - 25569) * 864e5));
+  if ((m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/.exec(s))) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return 'bad';
+}
+function dtByName_(rows, name, field) {
+  var n = dtCell_(name).toLowerCase(); if (!n) return null;
+  return rows.filter(function (r) { return String(r[field || 'name'] || '').trim().toLowerCase() === n; })[0] || null;
+}
+function dtStateCell_(v) {
+  var s = dtCell_(v); if (!s) return '';
+  var code = /^\d{1,2}/.exec(s);
+  if (code) { var c = ('0' + code[0]).slice(-2); return Store.find('mdm.gst_state', function (x) { return x.code === c; }).length ? c : ''; }
+  var hit = Store.find('mdm.gst_state', function (x) { return String(x.name).toLowerCase() === s.toLowerCase(); })[0];
+  return hit ? hit.code : '';
+}
+
+/** Turn one row into the call the screens make: returns {run: function(), errs: []}. ctx carries names seen earlier in the file. */
+function dtImportPrepare_(kind, r, user, ctx) {
+  var errs = [], need = function (k, msg) { if (!dtCell_(r[k])) errs.push({ field: k, message: msg || 'Fill this' }); };
+  var spec = dtImportSpec_(user)[kind];
+  spec.cols.forEach(function (c) {
+    if (c[2] && !dtCell_(r[c[0]])) errs.push({ field: c[0], message: c[1] + ': fill this' });
+    if (c[3] && dtCell_(r[c[0]]) && c[0] !== 'state' && c[0] !== 'parent' && c[0] !== 'location' && c[0] !== 'department' && c[3].map(function (x) { return String(x).toLowerCase(); }).indexOf(dtCell_(r[c[0]]).toLowerCase()) < 0)
+      errs.push({ field: c[0], message: c[1] + ': "' + dtCell_(r[c[0]]) + '" is not one of the choices' });
+  });
+  var lc = function (k) { return dtCell_(r[k]).toLowerCase(); };
+  if (kind === 'customers' || kind === 'vendors') {
+    var bc = dtByName_(Store.find('mdm.business_category', function (b) { return b.company_id === user.companyId; }), r.business_category);
+    var st = dtStateCell_(r.state);
+    if (dtCell_(r.state) && !st) errs.push({ field: 'state', message: 'State: "' + dtCell_(r.state) + '" is not known' });
+    var key = (dtCell_(r.gstin) || dtCell_(r.name)).toUpperCase();
+    if (ctx.seen[key]) errs.push({ field: 'name', message: 'The same party is on row ' + ctx.seen[key] + ' too' }); else ctx.seen[key] = ctx.rowNo;
+    var body = { name: dtCell_(r.name), legal_name: dtCell_(r.legal_name), party_type: lc('party_type') || 'proprietorship', business_category_id: bc ? bc.id : '', gstin: dtCell_(r.gstin).toUpperCase(), pan: dtCell_(r.pan).toUpperCase(),
+      msme_category: lc('msme_category') || 'none', udyam_no: dtCell_(r.udyam_no), isCustomer: kind === 'customers', isVendor: kind === 'vendors',
+      address: { country_code: 'IN', address_line1: dtCell_(r.address_line1), city: dtCell_(r.city), state_code: st, pin_code: dtCell_(r.pin_code) },
+      points: [{ channel: 'mobile', country_code: 'IN', value: dtCell_(r.mobile).replace(/\D/g, ''), label: 'office', is_primary: true }].concat(dtCell_(r.email) ? [{ channel: 'email', country_code: 'IN', value: dtCell_(r.email), label: 'office', is_primary: true }] : []),
+      customer: { segment: lc('segment') }, vendor: { vendor_category: lc('vendor_category') }, fromImport: true };
+    if (dtCell_(r.business_category) && !bc) errs.push({ field: 'business_category', message: 'Kind of business: "' + dtCell_(r.business_category) + '" is not in the list' });
+    return { errs: errs, run: function () { var x = apiPartySave_(body, user); if (x && x.duplicates) throw new DtError('invalid', 'invalid', [{ field: 'name', message: 'A party with this name, phone or GSTIN already exists: ' + x.duplicates.map(function (d) { return d.name; }).join(', ') }]); return x; } };
+  }
+  if (kind === 'items') {
+    var cat = dtByName_(Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }), r.category);
+    if (dtCell_(r.category) && !cat) errs.push({ field: 'category', message: 'Category: "' + dtCell_(r.category) + '" is not in the list' });
+    var rate = Number(dtCell_(r.gst_rate).replace('%', '')), tc = Store.find('mdm.tax_code', function (t) { return (t.kind === 'gst' || t.kind === 'gst_nil') && dtNum_(t.gst_rate) === rate && !(t.valid_to && dtDay_(t.valid_to) < dtDay_()); })[0];
+    if (dtCell_(r.gst_rate) && !tc) errs.push({ field: 'gst_rate', message: 'GST %: there is no ' + dtCell_(r.gst_rate) + '% rate' });
+    if (dtByName_(Store.find('mdm.item', function (i) { return i.company_id === user.companyId && !i.deleted_at; }), r.name)) errs.push({ field: 'name', message: 'An item of this name already exists' });
+    if (ctx.seen[lc('name')]) errs.push({ field: 'name', message: 'The same item is on row ' + ctx.seen[lc('name')] + ' too' }); else ctx.seen[lc('name')] = ctx.rowNo;
+    var ib = { name: dtCell_(r.name), kind: lc('kind') === 'service' ? 'service' : 'goods', item_category_id: cat ? cat.id : '', hsn_sac: dtCell_(r.hsn_sac), tax_code_id: tc ? tc.id : '', base_uom: dtCell_(r.base_uom).toUpperCase(),
+      rate: dtCell_(r.rate), mrp: dtCell_(r.mrp), floor_price: dtCell_(r.floor_price), reorder_level: dtCell_(r.reorder_level), reorder_qty: dtCell_(r.reorder_qty), safety_stock: dtCell_(r.safety_stock),
+      is_critical: dtYes_(r.is_critical), inspection_required: dtYes_(r.inspection_required) };
+    return { errs: errs, run: function () { return apiItemSave_(ib, user); } };
+  }
+  if (kind === 'item_categories') {
+    var cats = Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; });
+    var parent = dtCell_(r.parent) ? dtByName_(cats, r.parent) : null, parentInFile = dtCell_(r.parent) && !parent ? ctx.names[lc('parent')] : null;
+    if (dtCell_(r.parent) && !parent && !parentInFile) errs.push({ field: 'parent', message: 'Under: "' + dtCell_(r.parent) + '" is not a category' });
+    var led = dtCell_(r.default_ledger) ? Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId && String(l.code) === dtCell_(r.default_ledger); })[0] : null;
+    if (dtCell_(r.default_ledger) && !led) errs.push({ field: 'default_ledger', message: 'No ledger with code ' + dtCell_(r.default_ledger) });
+    ctx.names[lc('name')] = { cls: lc('purchase_class') || (parentInFile || {}).cls || '' };
+    return { errs: errs, run: function () {
+      var par = parent || (dtCell_(r.parent) ? dtByName_(Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }), r.parent) : null);
+      // in a check run a parent from earlier in the file is not saved yet: check this row as a top-level one with the parent's class
+      return apiCategorySave_({ name: dtCell_(r.name), parent_id: par ? par.id : '', purchase_class: lc('purchase_class') || (!par && parentInFile ? parentInFile.cls : ''), default_ledger_id: led ? led.id : '', itc_blocked: dtYes_(r.itc_blocked) }, user);
+    } };
+  }
+  if (kind === 'locations') {
+    var locs = Store.find('mdm.location', function (l) { return l.company_id === user.companyId; }), pl = dtCell_(r.parent) ? dtByName_(locs, r.parent) : null;
+    if (dtCell_(r.parent) && !pl && !ctx.names[lc('parent')]) errs.push({ field: 'parent', message: 'Inside: "' + dtCell_(r.parent) + '" is not a location' });
+    if (dtByName_(locs, r.name) || ctx.names[lc('name')]) errs.push({ field: 'name', message: 'A location of this name already exists' });
+    ctx.names[lc('name')] = true;
+    return { errs: errs, run: function () {
+      var par = pl || (dtCell_(r.parent) ? dtByName_(Store.find('mdm.location', function (l) { return l.company_id === user.companyId; }), r.parent) : null);
+      var res = {};
+      Tx.run('location_import', user, function (tx) { res.loc = tx.insert('mdm.location', { name: dtCell_(r.name), location_type: lc('location_type'), parent_id: par ? par.id : '', holds_stock: dtCell_(r.holds_stock) ? dtYes_(r.holds_stock) : true, allow_negative: false }); tx.log('mdm.location', res.loc.id, 'insert', 'Imported'); });
+      return res.loc;
+    } };
+  }
+  if (kind === 'branches') {
+    var bst = dtStateCell_(r.state), od = dtDateCell_(r.opened_on);
+    if (dtCell_(r.state) && !bst) errs.push({ field: 'state', message: 'State: "' + dtCell_(r.state) + '" is not known' });
+    if (od === 'bad') errs.push({ field: 'opened_on', message: 'Opened on: use dd-mm-yyyy' });
+    return { errs: errs, run: function () { return apiBranchSave_({ name: dtCell_(r.name), branch_type: lc('branch_type'), gstin: dtCell_(r.gstin), address_line1: dtCell_(r.address_line1), city: dtCell_(r.city), state_code: bst, pin_code: dtCell_(r.pin_code), phone: dtCell_(r.phone), email: dtCell_(r.email), opened_on: od && od !== 'bad' ? od : '' }, user); } };
+  }
+  if (kind === 'opening_stock') {
+    var it = dtByName_(Store.find('mdm.item', function (i) { return i.company_id === user.companyId && !i.deleted_at; }), r.item);
+    if (dtCell_(r.item) && !it) errs.push({ field: 'item', message: 'Item: "' + dtCell_(r.item) + '" is not in the item list' });
+    var lo = dtCell_(r.location) ? dtByName_(Store.find('mdm.location', function (l) { return l.company_id === user.companyId; }), r.location) : null;
+    if (dtCell_(r.location) && !lo) errs.push({ field: 'location', message: 'Location: "' + dtCell_(r.location) + '" is not known' });
+    if (it && ctx.seen[it.id]) errs.push({ field: 'item', message: 'The same item is on row ' + ctx.seen[it.id] + ' too' }); else if (it) ctx.seen[it.id] = ctx.rowNo;
+    return { errs: errs, run: function () { return apiItemOpening_({ id: it.id, qty: dtCell_(r.qty), unit_cost: dtCell_(r.unit_cost), location_id: lo ? lo.id : '' }, user); } };
+  }
+  if (kind === 'opening_dues') {
+    var pt = dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status === 'active'; }), r.party);
+    if (dtCell_(r.party) && !pt) errs.push({ field: 'party', message: 'Party: "' + dtCell_(r.party) + '" is not in the party list' });
+    var dd = dtDateCell_(r.document_date), due = dtDateCell_(r.due_date), amt = Number(dtCell_(r.amount).replace(/,/g, ''));
+    if (dd === 'bad' || (dtCell_(r.document_date) && !dd)) errs.push({ field: 'document_date', message: 'Bill date: use dd-mm-yyyy' });
+    if (due === 'bad') errs.push({ field: 'due_date', message: 'Due date: use dd-mm-yyyy' });
+    if (!(amt > 0)) errs.push({ field: 'amount', message: 'Amount: a number above 0' });
+    return { errs: errs, run: function () { return dtOpeningDue_(user, pt, lc('side'), dtCell_(r.document_no), dd, due && due !== 'bad' ? due : dd, amt); } };
+  }
+  if (kind === 'checklists') {
+    var nm = dtCell_(r.checklist), g = ctx.groups[nm.toLowerCase()];
+    if (!g) {
+      g = ctx.groups[nm.toLowerCase()] = { name: nm, kind: lc('event'), scope: lc('applies_to') || 'all', required: dtYes_(r.required), params: [], firstRow: ctx.rowNo };
+      var sc = g.scope, target = dtCell_(r.applies_to_name);
+      if (sc === 'item') { var ii = dtByName_(Store.find('mdm.item', function (i) { return i.company_id === user.companyId; }), target); if (!ii) errs.push({ field: 'applies_to_name', message: 'Item "' + target + '" is not in the item list' }); else g.item_id = ii.id; }
+      if (sc === 'category') { var cc = dtByName_(Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }), target); if (!cc) errs.push({ field: 'applies_to_name', message: 'Category "' + target + '" is not known' }); else g.item_category_id = cc.id; }
+      if (sc === 'party') { var pp = dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId; }), target); if (!pp) errs.push({ field: 'applies_to_name', message: 'Party "' + target + '" is not in the party list' }); else g.party_id = pp.id; }
+    }
+    g.params.push({ parameter: dtCell_(r.parameter), kind: lc('value_kind'), min: dtCell_(r.min), max: dtCell_(r.max), unit: dtCell_(r.unit), method: dtCell_(r.method), criticality: lc('criticality'), evidence: lc('evidence') });
+    var pin = dtCheckParamsIn_([g.params[g.params.length - 1]]); errs = errs.concat(pin.errs);
+    return { errs: errs, group: g, run: null };
+  }
+  if (kind === 'designations') {
+    var ds = Store.find('mdm.designation', function (d) { return d.company_id === user.companyId; });
+    var dep = Store.all('mdm.department').filter(function (d) { var v = lc('department'); return v && (v === d.code.toLowerCase() || v.indexOf(d.code.toLowerCase() + ' ') === 0 || v === String(d.name).toLowerCase()); })[0];
+    if (dtCell_(r.department) && !dep) errs.push({ field: 'department', message: 'Department: "' + dtCell_(r.department) + '" is not known' });
+    var upD = dtCell_(r.reports_to) ? dtByName_(ds, r.reports_to, 'title') : null;
+    if (dtCell_(r.reports_to) && !upD && !ctx.names[lc('reports_to')]) errs.push({ field: 'reports_to', message: 'Usually reports to: "' + dtCell_(r.reports_to) + '" is not a designation' });
+    ctx.names[lc('title')] = true;
+    return { errs: errs, run: function () {
+      var up2 = upD || (dtCell_(r.reports_to) ? dtByName_(Store.find('mdm.designation', function (d) { return d.company_id === user.companyId; }), r.reports_to, 'title') : null);
+      return apiDesignationSave_({ title: dtCell_(r.title), code: dtCell_(r.code), dept: dep ? dep.code : '', level: dtCell_(r.level).toUpperCase(), grade: dtCell_(r.grade), reportsTo: up2 ? up2.id : '', head: dtYes_(r.department_head) }, user);
+    } };
+  }
+  if (kind === 'work_sites') {
+    var wst = dtStateCell_(r.state);
+    if (dtCell_(r.state) && !wst) errs.push({ field: 'state', message: 'State: "' + dtCell_(r.state) + '" is not known' });
+    return { errs: errs, run: function () { return apiWorkSiteSave_({ name: dtCell_(r.name), kind: lc('kind'), line1: dtCell_(r.address_line1), city: dtCell_(r.city), state: wst, pin: dtCell_(r.pin_code), lat: dtCell_(r.latitude), lng: dtCell_(r.longitude), radius: dtCell_(r.radius) || 150 }, user); } };
+  }
+  if (kind === 'positions') {
+    var pdes = dtByName_(Store.find('mdm.designation', function (d) { return d.company_id === user.companyId; }), r.designation, 'title');
+    if (dtCell_(r.designation) && !pdes) errs.push({ field: 'designation', message: 'Designation: "' + dtCell_(r.designation) + '" is not saved yet (import designations first)' });
+    var findPos = function (name) { var n = dtCell_(name).toLowerCase(); return Store.find('mdm.position', function (x) { return x.company_id === user.companyId && x.status !== 'abolished' && dtPosTitle_(x).toLowerCase() === n; })[0]; };
+    if (dtCell_(r.reports_to) && !findPos(r.reports_to) && !ctx.names[lc('reports_to')]) errs.push({ field: 'reports_to', message: 'Reports to: "' + dtCell_(r.reports_to) + '" is not a position' });
+    var psite = dtCell_(r.work_site) ? dtByName_(Store.find('mdm.work_site', function (s) { return s.company_id === user.companyId; }), r.work_site) : null;
+    if (dtCell_(r.work_site) && !psite) errs.push({ field: 'work_site', message: 'Work site: "' + dtCell_(r.work_site) + '" is not saved' });
+    ctx.names[(dtCell_(r.title) || dtCell_(r.designation)).toLowerCase()] = true;
+    return { errs: errs, run: function () {
+      var up = dtCell_(r.reports_to) ? findPos(r.reports_to) : null;
+      if (dtCell_(r.reports_to) && !up && Tx._dry) return null;   // a check run: the manager position is earlier in this file
+      return apiPositionSave_({ designationId: pdes.id, title: dtCell_(r.title), reportsTo: up ? up.id : '', headcount: dtCell_(r.headcount), siteId: psite ? psite.id : '' }, user);
+    } };
+  }
+  if (kind === 'employees') {
+    var epos = Store.find('mdm.position', function (x) { return x.company_id === user.companyId && x.status !== 'abolished' && dtPosTitle_(x).toLowerCase() === lc('position'); });
+    if (dtCell_(r.position) && epos.length !== 1) errs.push({ field: 'position', message: 'Position: "' + dtCell_(r.position) + '" ' + (epos.length ? 'matches more than one position' : 'is not on the chart') });
+    var esite = dtCell_(r.work_site) ? dtByName_(Store.find('mdm.work_site', function (s) { return s.company_id === user.companyId; }), r.work_site) : null;
+    if (dtCell_(r.work_site) && !esite) errs.push({ field: 'work_site', message: 'Work site: "' + dtCell_(r.work_site) + '" is not saved' });
+    var dates = {}; ['join_date', 'fixed_term_end', 'date_of_birth'].forEach(function (k) { var d = dtDateCell_(r[k]); if (d === 'bad') errs.push({ field: k, message: 'Use dd-mm-yyyy' }); dates[k] = d && d !== 'bad' ? d : ''; });
+    var ecode = dtCell_(r.employee_code).toUpperCase();
+    if (ecode) { if (ctx.seen[ecode]) errs.push({ field: 'employee_code', message: 'The same ID is on row ' + ctx.seen[ecode] + ' too' }); else ctx.seen[ecode] = ctx.rowNo; }
+    if (epos.length === 1) { ctx.fill[epos[0].id] = (ctx.fill[epos[0].id] || 0) + 1; }
+    return { errs: errs, run: function () {
+      return apiEmployeeSave_({ code: ecode, first: dtCell_(r.first_name), last: dtCell_(r.last_name), positionId: epos[0].id, siteId: esite ? esite.id : '', type: lc('employment_type'), joined: dates.join_date,
+        fixedTermEnd: dates.fixed_term_end, phone: dtCell_(r.mobile), workEmail: dtCell_(r.work_email), gender: lc('gender'), dob: dates.date_of_birth || undefined,
+        pan: dtCell_(r.pan) || undefined, aadhaar: dtCell_(r.aadhaar) || undefined, bank: dtCell_(r.bank_account) || undefined, ifsc: dtCell_(r.ifsc) || undefined, uan: dtCell_(r.uan), esic: dtCell_(r.esic) }, user);
+    } };
+  }
+  throw new DtError('invalid', 'Unknown kind');
+}
+
+/** Opening dues: what a party owed us (or we owed them) when the books moved here. */
+function dtOpeningDue_(user, pt, side, no, date, due, amt) {
+  var cust = side === 'receivable' ? dtCustomerByParty_(pt.id) : null, ven = side === 'payable' ? dtVendorByParty_(pt.id) : null;
+  if (side === 'receivable' && !cust) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a customer' }]);
+  if (side === 'payable' && !ven) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a vendor' }]);
+  if (Store.find('fin.open_item', function (x) { return x.party_id === pt.id && x.kind === 'opening' && x.document_no === no; }).length) throw new DtError('invalid', 'invalid', [{ field: 'document_no', message: 'Bill ' + no + ' of ' + pt.name + ' is already in the opening dues' }]);
+  var res = {};
+  Tx.run('opening_due', user, function (tx) {
+    var ctl = side === 'receivable' ? (cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control')) : (ven.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'));
+    var jl = side === 'receivable' ? [{ ledger_id: ctl, debit: amt, party_id: pt.id, _p: true }, { ledger_id: Ledger.setting(user, 'ledger.opening'), credit: amt }]
+      : [{ ledger_id: Ledger.setting(user, 'ledger.opening'), debit: amt }, { ledger_id: ctl, credit: amt, party_id: pt.id, _p: true }];
+    var src = Utilities.getUuid(), fy = Ledger.year(user, new Date()), start = dtDay_(fy.start_date), jd = date < start ? start : date;   // the bill may be from an earlier year: the entry opens this year's books
+    var je = Ledger.post(tx, user, { voucherType: 'opening', date: jd, documentDate: date, sourceTable: 'fin.open_item', sourceId: src, module: 'C5', narration: 'Opening due: ' + pt.name + ' · ' + no, lines: jl });
+    res.oi = tx.insert('fin.open_item', { id: src, party_id: pt.id, side: side, kind: 'opening', journal_line_id: je._lines.filter(function (l) { return l._p; })[0]._line.id, document_no: no, document_date: date, due_date: due, amount: amt, balance: amt, status: 'open' });
+  });
+  return res.oi;
+}
+
+/**
+ * p: {kind, rows: [{...}], firstRow (the sheet row of rows[0]), fileName, batchId?}.
+ * check: every row validated through the real save without writing. run: the rows that pass are saved; failures are reported.
+ */
+function apiImportRows_(p, user, check) {
+  var spec = dtImportSpec_(user)[p.kind]; if (!spec) throw new DtError('invalid', 'Unknown kind');
+  if (!user.can(spec.perm)) throw new DtError('no_access', 'You may not add ' + spec.label.toLowerCase());
+  var rows = (p.rows || []).filter(function (r) { return Object.keys(r).some(function (k) { return dtCell_(r[k]); }); });
+  if (!rows.length) throw new DtError('invalid', 'The file has no rows under the column keys');
+  if (rows.length > 500) throw new DtError('invalid', 'At most 500 rows at a time');
+  var first = Number(p.firstRow || 3), ctx = { seen: {}, names: {}, groups: {}, fill: {}, rowNo: 0 }, out = [], okCount = 0, started = Date.now();
+  var attempt = function (fn) {
+    Tx._dry = !!check;
+    try { fn(); return null; }
+    catch (e) { if (e instanceof DtError && e.code === 'dry_ok') return null; if (e instanceof DtError) return e.errors.length ? e.errors : [{ message: e.message }]; return [{ message: 'Something went wrong: ' + (e && e.message) }]; }
+    finally { Tx._dry = false; }
+  };
+  var label = function (k) { var c = spec.cols.filter(function (x) { return x[0] === k; })[0]; return c ? c[1] : ''; };
+  var groups = [];
+  rows.forEach(function (r, i) {
+    ctx.rowNo = first + i;
+    if (!check && Date.now() - started > 270000) { out.push({ row: ctx.rowNo, errors: [{ message: 'Not done: time ran out. Import the remaining rows again.' }] }); return; }
+    var prep;
+    try { prep = dtImportPrepare_(p.kind, r, user, ctx); } catch (e) { out.push({ row: ctx.rowNo, errors: [{ message: e.message }] }); return; }
+    var errs = prep.errs;
+    if (prep.group) { if (groups.indexOf(prep.group) < 0) groups.push(prep.group); (prep.group.rows = prep.group.rows || []).push(ctx.rowNo); if (errs.length) prep.group.bad = true; }
+    else if (!errs.length) errs = attempt(prep.run) || [];
+    if (errs.length) out.push({ row: ctx.rowNo, errors: errs.map(function (e) { return { field: e.field || '', message: (e.message === 'msg.required' ? (label(e.field) || e.field) + ': fill this' : e.message) }; }) });
+    else if (!prep.group) okCount++;
+  });
+  groups.forEach(function (g) {   // a checklist is saved whole, from all its rows
+    if (g.bad) return;
+    var errs = attempt(function () { apiChecklistSaveAny_({ name: g.name, kind: g.kind, scope: g.scope, item_id: g.item_id, item_category_id: g.item_category_id, party_id: g.party_id, required: g.required, params: g.params }, user); });
+    if (errs && errs.length) out.push({ row: g.firstRow, errors: errs.map(function (e) { return { field: e.field || '', message: g.name + ': ' + e.message }; }) });
+    else okCount += g.rows.length;
+  });
+  var res = { rows: rows.length, ok: okCount, failed: rows.length - okCount, errors: out.sort(function (a, b) { return a.row - b.row; }), checked: !!check };
+  if (!check) {
+    Tx.run('import_log', user, function (tx) {
+      var row = { kind: p.kind, file_name: String(p.fileName || '').slice(0, 200), rows_total: rows.length, rows_ok: okCount, rows_failed: rows.length - okCount,
+        status: okCount === rows.length ? 'imported' : okCount ? 'partly_imported' : 'failed', errors: JSON.stringify(out.slice(0, 200)), imported_by: user.id, imported_at: new Date() };
+      var b = p.batchId ? Store.get('cfg.import_batch', p.batchId) : null;
+      if (b) { row.rows_total += dtNum_(b.rows_total); row.rows_ok += dtNum_(b.rows_ok); row.rows_failed += dtNum_(b.rows_failed); row.status = row.rows_ok === row.rows_total ? 'imported' : row.rows_ok ? 'partly_imported' : 'failed'; tx.update('cfg.import_batch', b.id, row); res.batchId = b.id; }
+      else res.batchId = tx.insert('cfg.import_batch', row).id;
+      tx.log('cfg.import_batch', res.batchId, 'insert', spec.label + ': ' + okCount + ' of ' + rows.length + ' rows imported' + (p.fileName ? ' from ' + p.fileName : ''));
+    });
+  }
+  return res;
+}

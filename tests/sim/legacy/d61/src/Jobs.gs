@@ -1,0 +1,207 @@
+/**
+ * Drop 6.1: the background jobs.
+ *  - Jobs.run: every job step runs on its own, so one failure doesn't stop the rest; its result is kept in cfg.job_state.
+ *  - Recovery (every 15 minutes): a save that started more than 7 minutes ago and never finished (the script was stopped mid-write)
+ *    is finished from its redo log, or, when its log was too big to keep whole, finished if every row is there and otherwise
+ *    reported to the DigiTrans super admin and the Accounts manager with what was left half-written.
+ *  - Integrity check (nightly): every journal balances, every open item matches its allocations, stock quantities and values match
+ *    the stock ledger, and the edit log's hash chain is unbroken; the result is written to wf.audit_heartbeat.
+ *  - Backup (nightly): a dated copy of every DigiTrans spreadsheet in the backup folder, kept for `backup.keep_days`.
+ *  - Reminders: bills to pay in the next days (MSME deadlines first) each morning; overdue customers on the chosen weekday.
+ */
+var Jobs = {
+  /** Run one step, record how it went; never throws. */
+  run: function (job, fn) {
+    var t0 = Date.now(), result;
+    try { result = fn(); result = 'ok' + (result !== undefined && result !== null ? ': ' + (typeof result === 'object' ? JSON.stringify(result).slice(0, 400) : result) : ''); }
+    catch (e) { result = 'failed: ' + (e && e.message ? e.message : e); if (typeof console !== 'undefined') console.log('job ' + job + ' ' + result); }
+    Jobs.state(job, { last_run_at: new Date(), last_result: result + ' (' + Math.round((Date.now() - t0) / 1000) + 's)' });
+    return result;
+  },
+  state: function (job, changes) {
+    try {
+      var r = Store.find('cfg.job_state', function (x) { return x.job === job; })[0];
+      if (!r) { Tx._raw('cfg.job_state', [Object.assign({ job: job, position: '' }, changes)]); return; }
+      var row = {}; Object.keys(r).forEach(function (k) { if (k !== '_row') row[k] = r[k]; });
+      Object.assign(row, changes); row.version = Number(r.version) + 1; row.updated_at = new Date();
+      Store.apply('cfg.job_state', [], [{ id: r.id, row: row }]);
+    } catch (e) { /* the state is a convenience; the job itself has run */ }
+  },
+  /** The system account's context for scheduled work. */
+  sysUser: function () {
+    var sys = Store.find('mdm.user', function (u) { return dtBool_(u.is_protected); })[0], company = Store.all('mdm.company')[0];
+    return sys && company ? Auth.context(sys, company, '') : null;
+  }
+};
+
+// ---------------------------------------------------------------- recovery
+var DT_RECOVERY_AFTER_MS_ = 7 * 60000;   // Apps Script stops a run after 6 minutes
+
+function dtParsePlan_(plan) {
+  if (plan && typeof plan === 'object') return Array.isArray(plan) ? { counts: plan } : plan;
+  try { var p = JSON.parse(plan); return Array.isArray(p) ? { counts: p } : p; } catch (e) { return { counts: [] }; }
+}
+
+/** Dates come back from the redo log as text: turn them back into dates for date columns. */
+function dtRedoRow_(full, row) {
+  var t = Config.table(full), out = {};
+  Object.keys(row).forEach(function (k) {
+    var c = t.cols.filter(function (x) { return x.n === k; })[0], v = row[k];
+    if (c && /^(date|timestamptz)/.test(c.t) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) v = new Date(v);
+    out[k] = v;
+  });
+  return out;
+}
+
+function dtRecoverTx_(user, now) {
+  now = now || new Date();
+  var stuck = Store.find('cfg.tx_log', function (x) { return x.status === 'pending' && now - new Date(x.started_at) > DT_RECOVERY_AFTER_MS_; });
+  var out = { finished: 0, reported: 0 };
+  stuck.forEach(function (lg) {
+    var plan = dtParsePlan_(lg.plan), status;
+    if (plan.redo) {
+      Object.keys(plan.redo).forEach(function (full) {
+        var have = {}; Store.all(full, true).forEach(function (r) { have[r.id] = r; });
+        var ins = plan.redo[full].ins.filter(function (r) { return !have[r.id]; }).map(function (r) { return dtRedoRow_(full, r); });
+        var upd = plan.redo[full].upd.filter(function (u) { return have[u.id] && Number(have[u.id].version) < Number(u.row.version); }).map(function (u) { return { id: u.id, row: dtRedoRow_(full, u.row) }; });
+        if (ins.length || upd.length) Store.apply(full, ins, upd);
+      });
+      var logged = Store.find('wf.audit_log', function (a) { return a.tx_ref === lg.tx_id; }).length;
+      if (!logged && plan.audit && plan.audit.length) Audit.append({ id: lg.tx_id, name: lg.name + ' (finished by recovery)', audit: plan.audit }, lg.user_id ? Auth.context(Store.get('mdm.user', lg.user_id), Store.all('mdm.company')[0], 'recovery') : null);
+      status = 'completed_by_recovery'; out.finished++;
+    } else {
+      // only counts were kept: finished if every planned row carries this save's id
+      var missing = (plan.counts || []).filter(function (c) {
+        var m = String(c).match(/^(.+):(\d+)\+(\d+)$/); if (!m) return false;
+        return Store.all(m[1], true).filter(function (r) { return r.tx_id === lg.tx_id; }).length < Number(m[2]) + Number(m[3]);
+      });
+      if (!missing.length) { status = 'completed_by_recovery'; out.finished++; }
+      else {
+        // take back the rows it did add, so nothing half-made is used; changes to existing rows are reported
+        (plan.counts || []).forEach(function (c) {
+          var full = String(c).split(':')[0], rows = Store.all(full, true).filter(function (r) { return r.tx_id === lg.tx_id && Number(r.version) === 1 && !r.deleted_at; });
+          if (rows.length) Store.apply(full, [], rows.map(function (r) { var row = {}; Object.keys(r).forEach(function (k) { if (k !== '_row') row[k] = r[k]; }); row.deleted_at = now; row.version = Number(r.version) + 1; return { id: r.id, row: row }; }));
+        });
+        status = 'reversed_by_recovery'; out.reported++;
+        Tx.run('recovery_report', user, function (tx) {
+          var who = Store.find('mdm.user', function (u) { return dtBool_(u.is_protected); }).concat(dtUsersInRole_('ACC_MGR'));
+          who.forEach(function (u) { dtNotify_(tx, u.id, 'A save "' + lg.name + '" was cut off on ' + Utilities.formatDate(new Date(lg.started_at), 'Asia/Kolkata', 'dd-MM-yyyy HH:mm') + ' and could not be finished. Rows it added were taken back; check ' + missing.join(', ') + ' and enter it again.', ''); });
+        });
+      }
+    }
+    Tx._finish(lg.tx_id, status);
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------- integrity
+function dtIntegrityCheck_(user, full) {
+  var issues = [], r2 = Ledger.r2;
+  // 1. every journal balances
+  var sums = {};
+  Store.all('fin.journal_line').forEach(function (l) { sums[l.journal_entry_id] = r2((sums[l.journal_entry_id] || 0) + dtNum_(l.debit) - dtNum_(l.credit)); });
+  Object.keys(sums).forEach(function (k) { if (Math.abs(sums[k]) > 0.005) { var e = Store.get('fin.journal_entry', k) || {}; issues.push('Journal ' + (e.voucher_no || k) + ' is out by ₹' + sums[k]); } });
+  // 2. every open item matches its allocations
+  var to = {}, from = {};
+  Store.all('fin.allocation').forEach(function (a) { to[a.to_open_item_id] = r2((to[a.to_open_item_id] || 0) + dtNum_(a.amount) + dtNum_(a.discount_amount)); from[a.from_open_item_id] = r2((from[a.from_open_item_id] || 0) + dtNum_(a.amount)); });
+  var bounced = {}; Store.find('fin.receipt', function (r) { return r.status === 'bounced'; }).forEach(function (r) { bounced[r.receipt_no] = true; });
+  Store.all('fin.open_item').forEach(function (x) {
+    if (x.kind === 'receipt' && bounced[x.document_no]) return;   // a returned cheque's receipt is closed by its reversal
+    var amt = dtNum_(x.amount), expect = amt >= 0 ? r2(amt - (to[x.id] || 0) + (from[x.id] || 0)) : r2(amt + (from[x.id] || 0) - (to[x.id] || 0));
+    if (Math.abs(expect - dtNum_(x.balance)) > 0.01) issues.push((x.side === 'payable' ? 'Payable ' : 'Receivable ') + x.document_no + ': balance ₹' + dtNum_(x.balance) + ', allocations say ₹' + expect);
+  });
+  // 3. stock balances match the stock ledger
+  var mv = {};
+  Store.all('purchase.stock_ledger').forEach(function (m) { var k = m.item_id + '|' + m.location_id + '|' + (m.lot_id || ''); var t = mv[k] = mv[k] || { q: 0, v: 0 }; t.q += dtNum_(m.qty_in) - dtNum_(m.qty_out); t.v += dtNum_(m.value); });
+  var items = dtItemsById_();
+  Store.all('purchase.stock_balance').forEach(function (b) {
+    var k = b.item_id + '|' + b.location_id + '|' + (b.lot_id || ''), t = mv[k] || { q: 0, v: 0 };
+    if (Math.abs(t.q - dtNum_(b.on_hand)) > 1e-6) issues.push('Stock of ' + (items[b.item_id] || {}).name + ': ' + dtNum_(b.on_hand) + ' on hand, the ledger says ' + Math.round(t.q * 10000) / 10000);
+    else if (Math.abs(t.v - dtNum_(b.value)) > 1) issues.push('Stock value of ' + (items[b.item_id] || {}).name + ': ₹' + dtNum_(b.value) + ', the ledger says ₹' + r2(t.v));
+  });
+  // 4. the edit log's hash chain: since the last good check each night, the whole log on Sundays
+  var chain = dtAuditChain_(full || new Date().getDay() === 0);
+  if (!chain.valid) issues.push('Edit log: ' + chain.problem);
+  Tx._raw('wf.audit_heartbeat', [{ company_id: user.companyId, checked_at: new Date(), last_seq: chain.lastSeq, rows_since_last: chain.since, chain_valid: chain.valid, writer_enabled: true }]);
+  if (issues.length) Tx.run('integrity_report', user, function (tx) {
+    var who = Store.find('mdm.user', function (u) { return dtBool_(u.is_protected); }).concat(dtUsersInRole_('ACC_MGR')).concat(dtUsersInRole_('OWNER'));
+    who.forEach(function (u) { dtNotify_(tx, u.id, 'Nightly check found ' + issues.length + ' problem' + (issues.length > 1 ? 's' : '') + ': ' + issues.slice(0, 5).join('; ') + (issues.length > 5 ? '; …' : ''), ''); });
+  });
+  return { issues: issues.length, first: issues.slice(0, 5), chainRows: chain.since };
+}
+
+/** Recompute the edit log's hashes from the last good heartbeat on; any edit, deletion or insertion breaks the chain. */
+function dtAuditChain_(full) {
+  var hb = full ? null : Store.all('wf.audit_heartbeat').filter(function (h) { return dtBool_(h.chain_valid); }).sort(function (a, b) { return dtNum_(b.last_seq) - dtNum_(a.last_seq); })[0];
+  var start = hb ? dtNum_(hb.last_seq) : 0;
+  var rows = Store.all('wf.audit_log', true).filter(function (a) { return dtNum_(a.seq) >= start; }).sort(function (a, b) { return dtNum_(a.seq) - dtNum_(b.seq); });
+  var prev = null, last = start;
+  for (var i = 0; i < rows.length; i++) {
+    var o = rows[i], seq = dtNum_(o.seq);
+    if (prev && seq !== dtNum_(prev.seq) + 1) return { valid: false, problem: 'row ' + (dtNum_(prev.seq) + 1) + ' is missing', lastSeq: last, since: i };
+    if (prev && o.prev_hash !== prev.row_hash) return { valid: false, problem: 'row ' + seq + ' does not follow row ' + prev.seq, lastSeq: last, since: i };
+    if (seq > start || !hb) {
+      var at = o.logged_at instanceof Date ? o.logged_at.toISOString() : new Date(o.logged_at).toISOString();
+      var h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, [o.seq, at, o.user_id, o.schema_table, o.record_id, o.action, o.before, o.after, o.reason, o.tx_ref, o.prev_hash].join('|'), Utilities.Charset.UTF_8));
+      if (h !== o.row_hash) return { valid: false, problem: 'row ' + seq + ' (' + o.schema_table + ', ' + o.action + ') was changed after it was written', lastSeq: last, since: i };
+    }
+    prev = o; last = seq;
+  }
+  return { valid: true, lastSeq: last, since: rows.length };
+}
+
+// ---------------------------------------------------------------- backup
+function dtBackup_(user, today) {
+  if (Config.setting(user.companyId, 'backup.enabled', 'yes') !== 'yes') return 'off';
+  today = today || new Date();
+  var stamp = Utilities.formatDate(today, 'Asia/Kolkata', 'yyyy-MM-dd'), keep = dtNum_(Config.setting(user.companyId, 'backup.keep_days', '14'));
+  var folder = DriveApp.getFolderById(dtProps_().getProperty('BACKUP_FOLDER_ID'));
+  var have = {}, it = folder.getFiles(), old = [];
+  while (it.hasNext()) {
+    var f = it.next(), m = String(f.getName()).match(/ (\d{4}-\d{2}-\d{2})$/);
+    if (!m) continue;
+    have[f.getName()] = true;
+    if ((today - new Date(m[1] + 'T00:00:00+05:30')) / 86400000 > keep) old.push(f);
+  }
+  var ids = [Config.configSS().getId()], files = Config.files(), made = 0;
+  Object.keys(files).forEach(function (k) { if (ids.indexOf(files[k]) < 0) ids.push(files[k]); });
+  ids.forEach(function (id) {
+    var src = DriveApp.getFileById(id), name = src.getName() + ' ' + stamp;
+    if (have[name]) return;
+    src.makeCopy(name, folder); made++;
+  });
+  old.forEach(function (f) { f.setTrashed(true); });
+  return { copied: made, removed: old.length };
+}
+
+// ---------------------------------------------------------------- reminders
+function dtReminders_(user, today) {
+  if (Config.setting(user.companyId, 'reminders.enabled', 'yes') !== 'yes') return 'off';
+  today = dtDay_(today);
+  var soon = dtAddDays_(today, dtNum_(Config.setting(user.companyId, 'reminders.payables_days', '3'))), out = { payables: 0, receivables: 0 };
+  var due = Store.find('fin.open_item', function (x) { return x.side === 'payable' && x.kind === 'bill' && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
+    .sort(function (a, b) { return (b.msme_deadline ? 1 : 0) - (a.msme_deadline ? 1 : 0) || new Date(a.due_date) - new Date(b.due_date); });
+  var late = [];
+  if (today.getDay() === dtNum_(Config.setting(user.companyId, 'reminders.weekday', '1'))) {
+    var by = {};
+    Store.find('fin.open_item', function (x) { return x.side === 'receivable' && (x.kind === 'invoice' || x.kind === 'charge') && dtNum_(x.balance) > 0.005 && dtDay_(x.due_date) < today; })
+      .forEach(function (x) { by[x.party_id] = Ledger.r2((by[x.party_id] || 0) + dtNum_(x.balance)); });
+    late = Object.keys(by).map(function (k) { return { name: dtParty_(k).name, amt: by[k] }; }).sort(function (a, b) { return b.amt - a.amt; });
+  }
+  if (!due.length && !late.length) return out;
+  Tx.run('reminders', user, function (tx) {
+    if (due.length) {
+      var total = due.reduce(function (s, x) { return s + dtNum_(x.balance); }, 0), msme = due.filter(function (x) { return x.msme_deadline; }).length;
+      var text = due.length + ' bill' + (due.length > 1 ? 's' : '') + ' to pay by ' + Utilities.formatDate(soon, 'Asia/Kolkata', 'dd-MM-yyyy') + ' (₹' + Ledger.r2(total).toLocaleString('en-IN') + ')' + (msme ? ', ' + msme + ' to MSME vendors with a 45-day legal limit' : '') +
+        ': ' + due.slice(0, 5).map(function (x) { return dtParty_(x.party_id).name + ' ' + x.document_no; }).join(', ');
+      dtUsersWith_(user, 'fin.payment.create').forEach(function (u) { dtNotify_(tx, u.id, text, 'pay'); });
+      out.payables = due.length;
+    }
+    if (late.length) {
+      var t2 = late.length + ' customer' + (late.length > 1 ? 's' : '') + ' overdue (₹' + Ledger.r2(late.reduce(function (s, x) { return s + x.amt; }, 0)).toLocaleString('en-IN') + '): ' + late.slice(0, 8).map(function (x) { return x.name + ' ₹' + x.amt.toLocaleString('en-IN'); }).join(', ');
+      dtUsersInRole_('ACC_MGR').concat(dtUsersInRole_('SALES_MGR')).forEach(function (u) { dtNotify_(tx, u.id, t2, 'collect'); });
+      out.receivables = late.length;
+    }
+  });
+  return out;
+}
