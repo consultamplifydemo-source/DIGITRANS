@@ -2798,8 +2798,8 @@ PAGES.freightView = function () {
 };
 
 /* ---------------- checks (any event) ---------------- */
-var CHECK_EVENTS = ['dispatch', 'return_inspection', 'job_work_out', 'job_work_in', 'gate_out', 'document_in', 'document_out'];
-PAGES.checks = function () { S.ckK = S.ckK || 'dispatch'; call('checks.list', {}, function (rows) { S.ckl = rows || []; drawChecks(); }, function () { S.ckl = []; drawChecks(); }); };
+var CHECK_EVENTS = ['job_work_out', 'job_work_in', 'document_in'];   // the full system adds the sales events (dispatch, return_inspection, gate_out, document_out)
+PAGES.checks = function () { S.ckK = S.ckK || 'job_work_out'; call('checks.list', {}, function (rows) { S.ckl = rows || []; drawChecks(); }, function () { S.ckl = []; drawChecks(); }); };
 function drawChecks() {
   $('#app').innerHTML = bar(T('page.checks', 'Checks'), 'playlist_add_check', true) + '<main><div class="card"><b class="row">' + ms('add_task') + esc(T('action.start_check', 'Start a check')) + '</b>' +
     sel('ck_kind', T('field.event', 'When'), opts(CHECK_EVENTS), S.ckK, 'kind', ' onchange="S.ckK=this.value;loadCheckRefs()"') + '<div id="ckrefs" style="grid-column:1/-1"></div></div>' +
@@ -3297,6 +3297,12 @@ function askFromAlerts() {
   });
 }
 
+
+/* ---------------- start ---------------- */
+(function start() {
+  if (S.token) { call('me', {}, function (me) { S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); go(me.mustChange ? 'change' : 'home', true); }, function () { signOutLocal(); }); }
+  else call('ui.texts', { lang: S.lang }, function (ui) { S.ui = ui; go('signin', true); }, function () { go('signin', true); });
+})();
 
 /* ================= Help (Drop 8.0.1) =================
    Opens over the current screen (nothing typed is lost), at the topic for that screen. The server sends only the topics

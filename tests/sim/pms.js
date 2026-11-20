@@ -28,6 +28,7 @@ check('the left-out list is exactly the rest of dd-1.20', DT_DICTIONARY.leftOut.
 
 // ---- tables left out
 check('reading a table left out gives no rows', Store.all('mdm.customer').length === 0 && Store.find('sales.sales_order', () => true).length === 0);
+check('…also with archived rows included, and by id', Store.withArchive(() => Store.find('mdm.customer', () => true)).length === 0 && Store.findAny('sales.invoice', () => true, true).length === 0 && Store.get('mdm.customer', 'x') === null);
 let threw = false; try { Store.all('mdm.no_such_table'); } catch (e) { threw = /Unknown table/.test(e.message); }
 check('a table that is not in the full dictionary either is still an error (no silent typos)', threw);
 const dt = signInAs('digitrans.admin', '246810', '730519');

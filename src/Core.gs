@@ -74,9 +74,10 @@ var Config = {
 var Store = {
   _memo: {},
   _sheet: function (full) { return Config.ssFor(full).getSheetByName(Config.table(full).table); },
+  /** A table of the full system that this purchase system leaves out (DT_DICTIONARY.leftOut): it has no rows here, live or archived. */
+  leftOut: function (full) { return !Store._memo[full] && !Config.dd().tables[full] && typeof DT_DICTIONARY !== 'undefined' && (DT_DICTIONARY.leftOut || []).indexOf(full) >= 0; },
   all: function (full, withDeleted) {
-    // A table of the full system that this purchase system leaves out (DT_DICTIONARY.leftOut) has no rows here.
-    if (!Store._memo[full] && !Config.dd().tables[full] && typeof DT_DICTIONARY !== 'undefined' && (DT_DICTIONARY.leftOut || []).indexOf(full) >= 0) return [];
+    if (Store.leftOut(full)) return [];
     if (!Store._memo[full]) {
       var t = Config.table(full), useCache = t.cache, rows = useCache ? Cache_.get('t' + (DT.DD_VERSION || '') + ':' + full) : null;
       if (!rows) { rows = dtReadTab_(Store._sheet(full)).rows; if (useCache) Cache_.put('t' + (DT.DD_VERSION || '') + ':' + full, rows); }
@@ -88,17 +89,17 @@ var Store = {
   get: function (full, id) {
     var k = Store._known[full]; if (k && k[id] && !Store._memo[full]) return k[id];
     var r = Store.all(full, true).filter(function (x) { return x.id === id; })[0];
-    if (r) return r;
+    if (r || Store.leftOut(full)) return r || null;
     return id && typeof Archive !== 'undefined' ? Archive.get(full, id) : null;
   },
   /** Live rows plus archived ones (for lists with "Archived" ticked and for opening archived documents). */
   findAny: function (full, fn, withArchive) {
     var live = Store.find(full, fn);
-    return withArchive && typeof Archive !== 'undefined' ? live.concat(Archive.find(full, fn)) : live;
+    return withArchive && typeof Archive !== 'undefined' && !Store.leftOut(full) ? live.concat(Archive.find(full, fn)) : live;
   },
   find: function (full, fn) {
     var live = Store.all(full).filter(fn);
-    return Store._withArchive && typeof Archive !== 'undefined' ? live.concat(Archive.find(full, fn)) : live;
+    return Store._withArchive && typeof Archive !== 'undefined' && !Store.leftOut(full) ? live.concat(Archive.find(full, fn)) : live;
   },
   /** Run a read with archived rows included in every Store.find (they carry _archived and cannot be updated). */
   withArchive: function (fn) { var was = Store._withArchive; Store._withArchive = true; try { return fn(); } finally { Store._withArchive = was; } },
