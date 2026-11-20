@@ -86,7 +86,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.click('main .btn:has-text("New")'); await wait(700);
   await p.selectOption('#lc_party', v2.id); await p.fill('#lc_no', 'RT-5'); await p.fill('#lc_amount', '35000'); await p.selectOption('#lc_tax', g18);
   await p.check('#lg0');
-  await p.click('main .btn:has-text("Work it out")'); await wait(900);
+  await p.click('main button[onclick*="landed.preview"]'); await wait(900);
   expect('preview shows the share, GST and TDS at 20% (no PAN)', (await main()).includes('To stock') && (await main()).includes('TDS 194C @ 20%'));
   await shot('d53-4-freight');
   expect('freight form fits a phone', await fits());
