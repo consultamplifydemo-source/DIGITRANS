@@ -723,7 +723,19 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     add('cfg', 'settings', [['ledger.stock_gain', led29['4930'] && led29['4930'].id, 'X1']].concat(DROP91_SETTINGS_)
       .filter(function (x) { return !set29[x[0]] && x[1] !== undefined && x[1] !== ''; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
   }
+  // 30. Drop 9.2: batches and expiry. Number series for recalls and the settings (old behaviour: no quarantine on receipt, picking not strict).
+  if (company) {
+    var fy30 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    if (fy30) {
+      var ns30 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { ns30[n.document_type] = true; });
+      if (!ns30['batch_recall']) add('mdm', 'number_series', [{ document_type: 'batch_recall', fiscal_year_id: fy30.id, pattern: 'RCL/{FY}/####', next_number: 1 }]);
+    }
+    var set30 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set30[x.key] = true; });
+    add('cfg', 'settings', DROP92_SETTINGS_.filter(function (x) { return !set30[x[0]]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
+  }
 }
+/** Drop 9.2 settings: [key, value, module]. */
+var DROP92_SETTINGS_ = [['batch.fefo_strict', 'no', 'X1'], ['batch.expiry_warn_days', '30', 'X1'], ['batch.quarantine_on_receipt', 'no', 'X1']];
 /** Drop 9.1 settings: [key, value, module]. */
 var DROP91_SETTINGS_ = [['stock.early_warning_pct', '0', 'X1'], ['stock.adjust_approval_above', '0', 'X1'], ['transfer.eway_limit', '50000', 'X1'], ['transfer.cross_gstin', 'refuse', 'X1']];
 /** Drop 8.5: [code, name, group, type, group if the first is missing, setting]. */

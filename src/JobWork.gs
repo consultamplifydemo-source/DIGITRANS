@@ -72,7 +72,7 @@ function apiJobSend_(p, user) {
     lines.forEach(function (x, i) {
       var out = Stock.move(tx, user, [{ movement_type: 'job_work_out', date: date, item_id: x.item_id, location_id: from.id, qty_out: dtNum_(x.qty), source_table: 'purchase.job_work_challan', source_id: c.id }])[0];
       var val = -dtNum_(out.value);
-      Stock.move(tx, user, [{ movement_type: 'transfer_in', date: date, item_id: x.item_id, location_id: jl.id, qty_in: dtNum_(x.qty), unit_cost: val / dtNum_(x.qty), source_table: 'purchase.job_work_challan', source_id: c.id }]);
+      Stock.follow(tx, user, out, { movement_type: 'transfer_in', date: date, item_id: x.item_id, location_id: jl.id, source_table: 'purchase.job_work_challan', source_id: c.id });   // Drop 9.2: with its batches
       tx.insert('purchase.job_work_line', { job_work_challan_id: c.id, line_no: i + 1, item_id: x.item_id, qty_sent: dtNum_(x.qty), value: val, output_item_id: x.output_item_id || '',
         qty_per_output: x.output_item_id ? dtNum_(x.qty_per_output) : '', qty_consumed: 0, qty_returned: 0, qty_scrap: 0 });
     });
@@ -118,7 +118,7 @@ function apiJobTakeBack_(p, user) {
       var it = items[w.l.item_id] || {};
       if (w.back > 0) {
         var out = Stock.move(tx, user, [{ movement_type: 'transfer_out', date: date, item_id: it.id, location_id: c.job_location_id, qty_out: w.back, source_table: 'purchase.job_work_challan', source_id: c.id }])[0];
-        Stock.move(tx, user, [{ movement_type: 'job_work_in', date: date, item_id: it.id, location_id: c.from_location_id, qty_in: w.back, unit_cost: -dtNum_(out.value) / w.back, source_table: 'purchase.job_work_challan', source_id: c.id }]);
+        Stock.follow(tx, user, out, { movement_type: 'job_work_in', date: date, item_id: it.id, location_id: c.from_location_id, source_table: 'purchase.job_work_challan', source_id: c.id });
       }
       if (w.scrap > 0) {
         var sc = Stock.move(tx, user, [{ movement_type: 'scrap', date: date, item_id: it.id, location_id: c.job_location_id, qty_out: w.scrap, source_table: 'purchase.job_work_challan', source_id: c.id }])[0];
@@ -170,7 +170,7 @@ function dtJobConsume_(tx, user, grn, x) {
     if (touched) dtJobStatus_(tx, c, lines);
   });
   if (value > 0) {
-    Stock.revalue(tx, user, { item_id: x.it.id, location_id: grn.location_id, value: value, date: grn.received_on, source_table: 'purchase.goods_receipt', source_id: grn.id });
+    Stock.revalue(tx, user, { item_id: x.it.id, location_id: grn.location_id, lot_id: x.lotId || '', value: value, date: grn.received_on, source_table: 'purchase.goods_receipt', source_id: grn.id });
     var ol = dtStockLedger_(user, x.it); out.debit[ol] = Ledger.r2((out.debit[ol] || 0) + value);
   }
   out.value = value;

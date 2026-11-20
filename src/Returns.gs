@@ -94,11 +94,11 @@ function apiDisposeDecide_(p, user) {
       if (d.action === 'restock' || d.action === 'rework' || d.action === 'seconds') {
         var to = d.action === 'restock' ? Store.get('mdm.location', d.to_location_id) : dtSpecialLoc_(tx, user, d.action);
         row.to_location_id = to.id;
-        Stock.move(tx, user, [{ movement_type: 'transfer_out', date: date, item_id: l.item_id, location_id: l.location_id, qty_out: q, source_table: 'sales.credit_note_line', source_id: l.id },
-          { movement_type: 'transfer_in', date: date, item_id: l.item_id, location_id: to.id, qty_in: q, unit_cost: unit, source_table: 'sales.credit_note_line', source_id: l.id }]);
+        Stock.move(tx, user, [{ movement_type: 'transfer_out', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', exact: !!l.lot_id, qty_out: q, source_table: 'sales.credit_note_line', source_id: l.id },
+          { movement_type: 'transfer_in', date: date, item_id: l.item_id, location_id: to.id, lot_id: l.lot_id || '', qty_in: q, unit_cost: unit, source_table: 'sales.credit_note_line', source_id: l.id }]);
         if (d.action === 'seconds') {
           row.new_unit_cost = d.nu; row.loss_value = Ledger.r2(value - q * d.nu);
-          Stock.revalue(tx, user, { item_id: l.item_id, location_id: to.id, value: -row.loss_value, date: date, source_table: 'sales.credit_note_line', source_id: l.id });
+          Stock.revalue(tx, user, { item_id: l.item_id, location_id: to.id, lot_id: l.lot_id || '', value: -row.loss_value, date: date, source_table: 'sales.credit_note_line', source_id: l.id });
           loss = Ledger.r2(loss + row.loss_value);
         }
       } else if (d.action === 'scrap') {
@@ -125,7 +125,7 @@ function apiDisposeDecide_(p, user) {
   res.debit.forEach(function (x) {
     var bl = x.d.bill;
     var dn = apiDebitSave_({ supplier_bill_id: bl.bill.id, reason_kind: 'goods_return', note: 'Goods returned by ' + dtParty_(c.customer_party_id).name + ' on ' + c.credit_no + (x.d.note ? ': ' + x.d.note : ''),
-      debit_date: new Date(), lines: [{ poLineId: bl.line.po_line_id, qty: x.q, return_stock: true, location_id: l.location_id }] }, user);
+      debit_date: new Date(), lines: [{ poLineId: bl.line.po_line_id, qty: x.q, return_stock: true, location_id: l.location_id, lot_id: l.lot_id || '' }] }, user);
     Tx.run('return_dispose_debit', user, function (tx) { tx.update('sales.return_disposition', x.id, { debit_note_id: dn.id }); });
     x.no = dn.no;
   });
@@ -134,7 +134,7 @@ function apiDisposeDecide_(p, user) {
 
 /** Scrap goods out of quarantine (the journal is posted by the caller). */
 function dtScrap_(tx, user, l, q, date) {
-  return Stock.move(tx, user, [{ movement_type: 'scrap', date: date, item_id: l.item_id, location_id: l.location_id, qty_out: q, source_table: 'sales.credit_note_line', source_id: l.id }])[0];
+  return Stock.move(tx, user, [{ movement_type: 'scrap', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: q, source_table: 'sales.credit_note_line', source_id: l.id }])[0];
 }
 
 /** The latest posted bill from a vendor that still has qty of the item not yet debited: {bill, line}. */

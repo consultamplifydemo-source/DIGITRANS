@@ -504,11 +504,12 @@ function apiDeliveriesPending_(p, user) {
   var tx0 = {};
   return Store.find('sales.sales_order', function (o) { return o.company_id === user.companyId && ['confirmed', 'part_delivered'].indexOf(o.status) >= 0; }).map(function (o) {
     var lines = dtOrderLines_(o.id).filter(function (l) { return dtBool_((items[l.item_id] || {}).is_stocked) && dtNum_(l.qty) > dtNum_(l.delivered_qty); });
-    return { id: o.id, no: o.so_no, date: o.order_date, customer: dtParty_(o.customer_party_id).name, partyId: (Store.get('mdm.customer', o.customer_party_id) || {}).party_id || o.customer_party_id, lines: lines.map(function (l) {
+    return { id: o.id, no: o.so_no, date: o.order_date, customer: dtParty_(o.customer_party_id).name, partyId: (Store.get('mdm.customer', o.customer_party_id) || {}).party_id || o.customer_party_id,
+      customerId: o.customer_party_id, loc: o.ship_from_location_id || dtDefaultLoc_(user), minLife: dtMinLife_(o.customer_party_id), lines: lines.map(function (l) {
       var it = items[l.item_id] || {};
       var free = Stock.available(tx0, l.item_id, o.ship_from_location_id) + dtNum_(l.reserved_qty);
       return { soLineId: l.id, itemId: l.item_id, item: it.name, code: it.code, uom: l.uom_code, ordered: dtNum_(l.qty), delivered: dtNum_(l.delivered_qty), left: dtNum_(l.qty) - dtNum_(l.delivered_qty),
-        reserved: dtNum_(l.reserved_qty), canSend: Math.max(0, Math.min(dtNum_(l.qty) - dtNum_(l.delivered_qty), free)) };
+        reserved: dtNum_(l.reserved_qty), canSend: Math.max(0, Math.min(dtNum_(l.qty) - dtNum_(l.delivered_qty), free)), batch: Stock.tracked(it) };
     }) };
   }).filter(function (o) { return o.lines.length; });
 }
@@ -527,6 +528,13 @@ function apiDeliveryCreate_(p, user) {
     else if (dtNum_(w.qty) > dtNum_(l.qty) - dtNum_(l.delivered_qty) + 1e-9) errs.push({ field: 'line' + i, message: 'More than ordered: ' + (dtNum_(l.qty) - dtNum_(l.delivered_qty)) + ' left' });
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  // Drop 9.2: batches chosen by the store (else earliest due first), never below the customer's least shelf life left
+  var minLife = dtMinLife_(o.customer_party_id), shipLoc = o.ship_from_location_id || dtDefaultLoc_(user);
+  want.forEach(function (w, i) {
+    var it = Store.get('mdm.item', lines[w.soLineId].item_id);
+    var ch = dtLotChosen_(user, it, shipLoc, dtNum_(w.qty), w.lots, w.pick_reason, { minLife: minLife, field: 'line' + i });
+    w._lots = ch ? ch.lots : null; w._why = ch ? ch.reason : '';
+  });
   // Drop 7: dispatch checklists (a required one must be answered and must not fail)
   var custParty = (Store.get('mdm.customer', o.customer_party_id) || {}).party_id || o.customer_party_id || '', checks = p.checks || [], given = {};
   checks.forEach(function (c) { given[c.checklist_id] = c; });
@@ -544,9 +552,11 @@ function apiDeliveryCreate_(p, user) {
       var l = lines[w.soLineId], q = dtNum_(w.qty);
       var rel = Math.min(q, dtNum_(l.reserved_qty));
       if (rel > 0) Stock.reserve(tx, l.item_id, loc, -rel);
-      var mv = Stock.move(tx, user, [{ movement_type: 'dispatch', date: date, item_id: l.item_id, location_id: loc, qty_in: 0, qty_out: q, source_table: 'sales.delivery', source_id: d.id }])[0];
+      var mv = Stock.move(tx, user, [{ movement_type: 'dispatch', date: date, item_id: l.item_id, location_id: loc, qty_in: 0, qty_out: q, lots: w._lots, pick_reason: w._why, min_life_pct: minLife, source_table: 'sales.delivery', source_id: d.id }])[0];
       cost += -dtNum_(mv.value);
-      tx.insert('sales.delivery_line', { delivery_id: d.id, so_line_id: l.id, item_id: l.item_id, lot_id: '', qty: q, stock_ledger_id: mv.id });
+      // one line per batch, so the delivery note and a recall show which batch went
+      var byLot = {}; Stock.parts(mv).forEach(function (x) { var k = x.lot_id || ''; (byLot[k] = byLot[k] || { q: 0, id: x.id }).q += dtNum_(x.qty_out); });
+      Object.keys(byLot).forEach(function (k) { tx.insert('sales.delivery_line', { delivery_id: d.id, so_line_id: l.id, item_id: l.item_id, lot_id: k, qty: Ledger.r2(byLot[k].q), stock_ledger_id: byLot[k].id }); });
       tx.update('sales.so_line', l.id, { delivered_qty: dtNum_(l.delivered_qty) + q, reserved_qty: dtNum_(l.reserved_qty) - rel });
       sent[l.id] = (sent[l.id] || 0) + q;
     });

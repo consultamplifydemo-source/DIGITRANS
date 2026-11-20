@@ -182,7 +182,7 @@ function dtCountCommit_(user, c, verifier) {
       var it = items[l.item_id], book = dtOnHand_(l.item_id, c.location_id), diff = Ledger.r2(book - dtNum_(l.closing_qty));
       if (Math.abs(diff) > 1e-9) {
         var mv = Stock.move(tx, user, [diff > 0 ? { movement_type: 'issue_internal', date: c.count_date, item_id: l.item_id, location_id: c.location_id, qty_out: diff, source_table: 'purchase.stock_count', source_id: c.id }
-          : { movement_type: 'adjustment', date: c.count_date, item_id: l.item_id, location_id: c.location_id, qty_in: -diff, unit_cost: dtAvgCost_(l.item_id, c.location_id), source_table: 'purchase.stock_count', source_id: c.id }])[0];
+          : { movement_type: 'adjustment', date: c.count_date, item_id: l.item_id, location_id: c.location_id, lot_id: dtGainLot_(l.item_id, c.location_id), qty_in: -diff, unit_cost: dtAvgCost_(l.item_id, c.location_id), source_table: 'purchase.stock_count', source_id: c.id }])[0];
         firstMove = firstMove || mv;
         var v = -dtNum_(mv.value), led = dtStockLedger_(user, it);   // consumption: positive value
         byLedger[led] = Ledger.r2((byLedger[led] || 0) + v); value = Ledger.r2(value + v);
@@ -261,7 +261,7 @@ function apiCountAdjustDecide_(p, user) {
     if (p.approve) {
       var diff = Ledger.r2(dtNum_(a.to_qty) - dtNum_(a.from_qty));   // more counted = a gain
       if (Math.abs(diff) > 1e-9) {
-        var mv = Stock.move(tx, user, [diff > 0 ? { movement_type: 'adjustment', date: dtDay_(), item_id: it.id, location_id: c.location_id, qty_in: diff, unit_cost: dtAvgCost_(it.id, c.location_id), source_table: 'purchase.stock_adjustment', source_id: a.id }
+        var mv = Stock.move(tx, user, [diff > 0 ? { movement_type: 'adjustment', date: dtDay_(), item_id: it.id, location_id: c.location_id, lot_id: dtGainLot_(it.id, c.location_id), qty_in: diff, unit_cost: dtAvgCost_(it.id, c.location_id), source_table: 'purchase.stock_adjustment', source_id: a.id }
           : { movement_type: 'adjustment', date: dtDay_(), item_id: it.id, location_id: c.location_id, qty_out: -diff, source_table: 'purchase.stock_adjustment', source_id: a.id }])[0];
         var v = Ledger.r2(dtNum_(mv.value)), led = dtStockLedger_(user, it);
         if (Math.abs(v) > 0.005) Ledger.post(tx, user, { voucherType: 'stock', date: dtDay_(), sourceTable: 'purchase.stock_adjustment', sourceId: a.id, module: 'X1', narration: 'Stock correction · ' + it.name + ' · ' + a.reason,

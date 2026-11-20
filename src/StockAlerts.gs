@@ -21,14 +21,14 @@ function dtUsableLoc_(locId) { var l = Store.get('mdm.location', locId); return 
 function dtUsableQty_(tx, itemId) {
   var before = 0, after = 0, seen = {};
   Store.find('purchase.stock_balance', function (b) { return b.item_id === itemId; }).forEach(function (b) {
-    if (!dtUsableLoc_(b.location_id)) return;
+    if (!dtUsableLoc_(b.location_id) || !Stock.lotUsable(b.lot_id)) return;
     var key = itemId + '|' + b.location_id + '|' + (b.lot_id || ''), t = tx && tx._bal && tx._bal[key];
     seen[key] = true;
     before += t ? t.orig : dtNum_(b.on_hand); after += t ? t.on_hand : dtNum_(b.on_hand);
   });
   Object.keys((tx && tx._bal) || {}).forEach(function (key) {
     var t = tx._bal[key];
-    if (seen[key] || t.item_id !== itemId || !dtUsableLoc_(t.location_id)) return;
+    if (seen[key] || t.item_id !== itemId || !dtUsableLoc_(t.location_id) || !Stock.lotUsable(t.lot_id)) return;
     before += t.orig || 0; after += t.on_hand;
   });
   return { before: before, after: after };

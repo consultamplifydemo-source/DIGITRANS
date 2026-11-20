@@ -257,6 +257,7 @@ function apiGrnCreate_(p, user) {
     var cl = qc && it.kind !== 'service' ? dtChecklistFor_(it.id, 'receiving', date) : null;
     var needs = qc && it.kind !== 'service' && (!!cl || dtBool_(it.inspection_required));
     var w = { l: l, q: q, it: it, x: x, cl: cl };
+    dtLotCheck_(user, it, x, 'batch', errs);   // Drop 9.2: an item kept by batch needs its batch (and expiry)
     if (needs && cl && byReceiver) { w.j = dtJudge_(cl.params, x, q, it.name); errs = errs.concat(w.j.errors); }
     else if (needs) w.pending = true;
     else {
@@ -280,7 +281,7 @@ function apiGrnCreate_(p, user) {
       var gl = tx.insert('purchase.grn_line', { goods_receipt_id: g.id, po_line_id: w.l.id, item_id: w.it.id, received_qty: w.q, accepted_qty: j.inspection === 'deviation' ? 0 : j.accepted, rejected_qty: j.rejected,
         inspection: j.inspection, inspected_by: w.j && j.inspection !== 'not_needed' ? user.id : '', inspected_at: w.j && j.inspection !== 'not_needed' ? new Date() : '', reject_reason: j.rejected > 0 ? j.reason : '',
         unit_cost: dtNum_(w.l.net_rate), challan_qty: w.x.challan_qty === '' || w.x.challan_qty == null ? '' : dtNum_(w.x.challan_qty), checklist_id: w.cl ? w.cl.cl.id : '', outcome: j.outcome || '',
-        batch_no: w.x.batch_no || '', expiry_date: w.x.expiry_date || '', coa_ref: w.x.coa_ref || '' });
+        batch_no: Stock.tracked(w.it) ? dtLotNo_(w.x.batch_no) : w.x.batch_no || '', expiry_date: w.x.expiry_date || '', mfg_date: w.x.mfg_date || '', coa_ref: w.x.coa_ref || '' });
       dtWriteChecks_(tx, gl.id, j.results);
       var acc = j.inspection === 'deviation' ? 0 : j.accepted;
       w.l.received_qty = dtNum_(w.l.received_qty) + w.q; w.l.accepted_qty = dtNum_(w.l.accepted_qty) + acc; w.l.rejected_qty = dtNum_(w.l.rejected_qty) + j.rejected;

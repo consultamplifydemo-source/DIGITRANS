@@ -37,7 +37,7 @@ SYSTEM_WRITTEN = {"purchase.stock_ledger","purchase.stock_balance","fin.journal_
                   "sales.invoice_line","sales.so_line","wf.approval_request",
                   "purchase.purchase_request_line","purchase.supplier_quote_line","purchase.po_line","purchase.grn_line","purchase.bill_line",
                   "purchase.rate_contract_line","purchase.po_amendment","purchase.po_followup","mdm.vendor_item","mdm.vendor_document",
-                  "mdm.item_check_param","purchase.grn_check","purchase.return_note_line","purchase.lab_result","purchase.dispute_note","purchase.stock_count_line","purchase.vendor_score","wf.check_record_line","sales.return_disposition","purchase.stock_transfer_line","purchase.inventory_adjustment_line"}
+                  "mdm.item_check_param","purchase.grn_check","purchase.return_note_line","purchase.lab_result","purchase.dispute_note","purchase.stock_count_line","purchase.vendor_score","wf.check_record_line","sales.return_disposition","purchase.stock_transfer_line","purchase.inventory_adjustment_line","purchase.batch_recall_line"}
 SEEDED = {"mdm.department","mdm.permission","mdm.gst_state","mdm.uom","mdm.hsn_sac","mdm.transaction_type"}
 CANCELLABLE = {"sales.sales_order","sales.delivery","sales.invoice","fin.receipt","wf.approval_request",
                "purchase.purchase_request","purchase.purchase_order","purchase.supplier_bill","fin.payment"}
@@ -133,6 +133,9 @@ EXTRA = [
  ("hr.exit_clearance.waive","C7","approve","Waive an exit item or an amount to recover","D1"),
  ("purchase.stock_transfer.receive","X1","edit","Receive goods sent from another branch and count them in (not goods you sent)","D4"),
  ("purchase.inventory_adjustment.approve","X1","approve","Approve a stock adjustment above the limit (not one you asked for)","D4"),
+ ("purchase.stock_lot.release","X1","approve","Release a batch from quarantine or hold, or record its retest (not one you held)","D4"),
+ ("purchase.stock_lot.recall","X1","approve","Recall a batch: stop its stock and list the customers who got it","D4"),
+ ("purchase.stock_lot.override","X1","edit","Take another batch than the one due first when that is not allowed (strict setting)","D4"),
  ("hr.statutory.export","C8","export","Make PF, ESI, professional tax and TDS return files and record filings","D2"),
 ]
 for e in EXTRA: P(*e)
@@ -240,6 +243,15 @@ def grants(role):
         if code == "mdm.party.waive":
             if role in ("OWNER","GM"): out.add(code)
             continue
+        if code == "purchase.stock_lot.release":
+            if role in ("OWNER","GM","STORE_MGR","PROD_SUP"): out.add(code)
+            continue
+        if code == "purchase.stock_lot.recall":
+            if role in ("OWNER","GM","STORE_MGR"): out.add(code)
+            continue
+        if code == "purchase.stock_lot.override":
+            if role == "STORE_MGR": out.add(code)
+            continue
         if code == "mdm.party.documents":
             if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT","STORE_MGR"): out.add(code)
             continue
@@ -258,7 +270,7 @@ def grants(role):
                   or (role in ("SALES_MGR","SALES_EXEC") and tbl in ("purchase.stock_balance","purchase.stock_lot","fin.open_item","fin.receipt"))
                   or (role in ("STORE_MGR","STOREKEEPER") and tbl in ("sales.sales_order","sales.so_line","sales.delivery","sales.delivery_line"))
                   or tbl in ("purchase.purchase_request","purchase.purchase_request_line")
-                  or (role == "PROD_SUP" and tbl in ("purchase.goods_receipt","purchase.grn_line","purchase.purchase_order","purchase.po_line","purchase.stock_balance"))
+                  or (role == "PROD_SUP" and tbl in ("purchase.goods_receipt","purchase.grn_line","purchase.purchase_order","purchase.po_line","purchase.stock_balance","purchase.stock_lot","purchase.batch_recall","purchase.batch_recall_line"))
                   or (role in ("STORE_MGR","PURCHASE_EXEC") and tbl in ("purchase.supplier_bill","purchase.bill_line","fin.payment","fin.open_item","purchase.bill_dispute","purchase.dispute_note","purchase.debit_note","purchase.debit_note_line"))
                   or (role in ("ACC_MGR","ACCOUNTANT") and tbl in ("purchase.landed_cost","purchase.landed_cost_allocation","purchase.job_work_challan","purchase.job_work_line"))
                   or (role == "CASHIER" and (sch == 'fin' or tbl in ("sales.invoice","sales.invoice_line")))
@@ -547,6 +559,7 @@ UI_ACTION = [
  ("putaway","move_to_inbox","X1","Put away","जगह पर रखें","സ്ഥാനത്ത് വയ്ക്കുക"),
  ("transfers","swap_horiz","X1","Move stock","स्टॉक भेजें","സ്റ്റോക്ക് മാറ്റുക"),
  ("adjustments","edit_note","X1","Stock adjustments","स्टॉक समायोजन","സ്റ്റോക്ക് ക്രമീകരണം"),
+ ("batches","batch_prediction","X1","Batches","बैच","ബാച്ചുകൾ"),
  ("ledger","account_balance","C1","Accounts","खाते","കണക്കുകൾ"),
  ("users","group","C12","Users","उपयोगकर्ता","ഉപയോക്താക്കൾ"),
  ("company","domain","CORE","Company","कंपनी","കമ്പനി"),
@@ -1879,7 +1892,8 @@ UI_TEXT = [
  ("field.has", "has", "में है", "ഉള്ളത്"),
  ("field.empty", "empty", "खाली", "ഒഴിഞ്ഞത്"),
  ("field.room", "room", "जगह", "ഇടം"),
- ("action.split", "Split into another bin", "दूसरे बिन में बाँटें", "മറ്റൊരു ബിന്നിലേക്ക് വിഭജിക്കുക"),
+ ("action.split_bin", "Split into another bin", "दूसरे बिन में बाँटें", "മറ്റൊരു ബിന്നിലേക്ക് വിഭജിക്കുക"),
+ ("action.split", "Split the quantity", "मात्रा बाँटें", "അളവ് വിഭജിക്കുക"),
  ("msg.putaway_none", "Nothing is waiting to be put away", "जगह पर रखने को कुछ बाकी नहीं", "സ്ഥാനത്ത് വയ്ക്കാൻ ഒന്നും ബാക്കിയില്ല"),
  ("field.recent", "Recent", "हाल के", "സമീപകാല"),
  ("msg.pick_from_first", "Pick where from first", "पहले चुनें कहाँ से", "ആദ്യം എവിടെനിന്ന് എന്ന് തിരഞ്ഞെടുക്കുക"),
@@ -1899,6 +1913,86 @@ UI_TEXT = [
  ("field.unit_cost", "Cost of one (blank: the average)", "एक की लागत (खाली: औसत)", "ഒന്നിന്റെ വില (ശൂന്യം: ശരാശരി)"),
  ("msg.waiting_for", "Waiting for", "इंतज़ार", "കാത്തിരിക്കുന്നത്"),
  ("field.branch", "Branch", "शाखा", "ശാഖ"),
+ # Drop 9.2: batches and expiry
+ ("page.batches", "Batches", "बैच", "ബാച്ചുകൾ"),
+ ("page.batchView", "Batch", "बैच", "ബാച്ച്"),
+ ("opt.available", "Available", "उपलब्ध", "ലഭ്യം"),
+ ("opt.quarantine", "In quarantine", "क्वारंटीन में", "ക്വാറന്റൈനിൽ"),
+ ("opt.recalled", "Recalled", "वापस मंगाया", "തിരിച്ചുവിളിച്ചു"),
+ ("opt.fefo", "Earliest expiry first", "पहले खत्म होने वाला पहले", "ആദ്യം കാലാവധി തീരുന്നത് ആദ്യം"),
+ ("opt.fifo", "Oldest first", "सबसे पुराना पहले", "ഏറ്റവും പഴയത് ആദ്യം"),
+ ("opt.batch_recall", "Batch recall", "बैच वापसी", "ബാച്ച് തിരിച്ചുവിളി"),
+ ("field.mfg_date", "Made on", "बनाने की तारीख", "നിർമ്മിച്ച തീയതി"),
+ ("field.retest_date", "Retest by", "दोबारा जाँच की तारीख", "വീണ്ടും പരിശോധിക്കേണ്ട തീയതി"),
+ ("field.shelf_life_days", "Shelf life (days)", "चलने की अवधि (दिन)", "ഉപയോഗകാലം (ദിവസം)"),
+ ("field.retest_interval_days", "Retest every (days)", "हर कितने दिन में दोबारा जाँच", "എത്ര ദിവസം കൂടുമ്പോൾ വീണ്ടും പരിശോധന"),
+ ("field.pick_rule", "Take out first", "पहले कौन सा निकालें", "ആദ്യം എടുക്കേണ്ടത്"),
+ ("field.tracking", "Batches", "बैच", "ബാച്ചുകൾ"),
+ ("field.min_shelf_life_pct", "Least shelf life left (%)", "कम से कम बची अवधि (%)", "കുറഞ്ഞത് ബാക്കിയുള്ള ഉപയോഗകാലം (%)"),
+ ("field.days_left", "Days left", "बचे दिन", "ബാക്കി ദിവസം"),
+ ("field.pick_reason", "Why another batch", "दूसरा बैच क्यों", "മറ്റൊരു ബാച്ച് എന്തിന്"),
+ ("bt.track_none", "No batches", "बैच नहीं", "ബാച്ചില്ല"),
+ ("bt.track_batch", "By batch", "बैच के हिसाब से", "ബാച്ച് അനുസരിച്ച്"),
+ ("bt.track_batch_expiry", "By batch, with expiry", "बैच और एक्सपायरी के हिसाब से", "ബാച്ചും കാലാവധിയും അനുസരിച്ച്"),
+ ("bt.no_batch", "No batch", "बिना बैच", "ബാച്ചില്ലാത്തത്"),
+ ("bt.all", "All", "सभी", "എല്ലാം"),
+ ("bt.expiring", "Expiring soon", "जल्द खत्म होने वाले", "ഉടൻ കാലാവധി തീരുന്നവ"),
+ ("bt.held", "Held", "रोके गए", "തടഞ്ഞുവെച്ചവ"),
+ ("bt.in_stock", "In stock", "स्टॉक में", "സ്റ്റോക്കിൽ"),
+ ("bt.came_from", "Where it came from", "कहाँ से आया", "എവിടെ നിന്ന് വന്നു"),
+ ("bt.went_to", "Where it went", "कहाँ गया", "എവിടേക്ക് പോയി"),
+ ("bt.history", "What happened to it", "इसके साथ क्या हुआ", "ഇതിന് എന്ത് സംഭവിച്ചു"),
+ ("bt.release", "Release", "छोड़ें", "വിട്ടുകൊടുക്കുക"),
+ ("bt.hold", "Hold", "रोकें", "തടഞ്ഞുവയ്ക്കുക"),
+ ("bt.reject", "Reject", "अस्वीकार करें", "നിരസിക്കുക"),
+ ("bt.retest", "Retest", "दोबारा जाँच", "വീണ്ടും പരിശോധന"),
+ ("bt.passed", "Passed", "पास", "വിജയിച്ചു"),
+ ("bt.failed", "Failed", "फेल", "പരാജയപ്പെട്ടു"),
+ ("bt.edit_dates", "Change dates", "तारीखें बदलें", "തീയതികൾ മാറ്റുക"),
+ ("bt.recall", "Recall", "वापस मंगाएँ", "തിരിച്ചുവിളിക്കുക"),
+ ("bt.recall_title", "Recall this batch", "यह बैच वापस मंगाएँ", "ഈ ബാച്ച് തിരിച്ചുവിളിക്കുക"),
+ ("bt.recall_open", "Recall open", "वापसी चालू", "തിരിച്ചുവിളി തുടരുന്നു"),
+ ("bt.customers", "Customers who got it", "जिन ग्राहकों को गया", "ലഭിച്ച ഉപഭോക്താക്കൾ"),
+ ("bt.contacted", "Told", "बता दिया", "അറിയിച്ചു"),
+ ("bt.close_recall", "Close the recall", "वापसी बंद करें", "തിരിച്ചുവിളി അവസാനിപ്പിക്കുക"),
+ ("bt.choose", "Choose batches", "बैच चुनें", "ബാച്ചുകൾ തിരഞ്ഞെടുക്കുക"),
+ ("bt.suggested", "Earliest due goes first", "जो पहले देय है वह पहले जाएगा", "ആദ്യം തീരേണ്ടത് ആദ്യം പോകും"),
+ ("bt.reason_needed", "Say why you are taking another batch", "बताएँ कि दूसरा बैच क्यों ले रहे हैं", "മറ്റൊരു ബാച്ച് എടുക്കുന്നത് എന്തിനെന്ന് പറയുക"),
+ ("bt.new_batch", "New batch", "नया बैच", "പുതിയ ബാച്ച്"),
+ ("bt.life_left", "life left", "अवधि बची", "ഉപയോഗകാലം ബാക്കി"),
+ ("bt.none", "No batches yet", "अभी कोई बैच नहीं", "ഇതുവരെ ബാച്ചുകളില്ല"),
+ ("bt.not_usable", "Not usable", "उपयोग योग्य नहीं", "ഉപയോഗിക്കാനാവില്ല"),
+ ("bt.auto", "Earliest due first", "जो पहले देय है", "ആദ്യം തീരേണ്ടത്"),
+ ("bt.stock_by_place", "Stock by place", "जगह के हिसाब से स्टॉक", "സ്ഥലം അനുസരിച്ച് സ്റ്റോക്ക്"),
+ ("bt.recall_note", "Its stock stops at once; the customers who got it are listed to be told.", "इसका स्टॉक तुरंत रुक जाएगा; जिन ग्राहकों को गया उनकी सूची बनेगी ताकि उन्हें बताया जा सके।", "ഇതിന്റെ സ്റ്റോക്ക് ഉടൻ നിർത്തും; ലഭിച്ച ഉപഭോക്താക്കളെ അറിയിക്കാൻ പട്ടികയാക്കും."),
+ ("msg.batch_needed", "Enter the batch", "बैच लिखें", "ബാച്ച് നൽകുക"),
+ ("bt.less_life", "Less shelf life left than this customer needs", "इस ग्राहक को जितनी अवधि चाहिए उससे कम बची है", "ഈ ഉപഭോക്താവിന് വേണ്ടതിലും കുറവ് ഉപയോഗകാലം ബാക്കി"),
+ ("msg.fefo_strict", "Batches go out earliest due first: only the store manager may take another", "बैच पहले देय क्रम में ही जाते हैं: दूसरा बैच केवल स्टोर मैनेजर ले सकते हैं", "ആദ്യം തീരേണ്ട ബാച്ച് ആദ്യം പോകും: മറ്റൊന്ന് എടുക്കാൻ സ്റ്റോർ മാനേജർക്ക് മാത്രം കഴിയും"),
+ ("msg.lots_add_up", "The batches must add up to the quantity", "बैचों का जोड़ मात्रा के बराबर होना चाहिए", "ബാച്ചുകളുടെ ആകെ അളവിന് തുല്യമായിരിക്കണം"),
+ ("msg.release_other", "You held this batch, so someone else releases it", "यह बैच आपने रोका था, इसलिए कोई और इसे छोड़ेगा", "ഈ ബാച്ച് നിങ്ങൾ തടഞ്ഞതാണ്, അതിനാൽ മറ്റൊരാൾ വിട്ടുകൊടുക്കും"),
+ ("field.report", "Report or finding", "रिपोर्ट या नतीजा", "റിപ്പോർട്ട് അല്ലെങ്കിൽ കണ്ടെത്തൽ"),
+ ("field.how_ended", "How it ended", "कैसे खत्म हुआ", "എങ്ങനെ അവസാനിച്ചു"),
+ ("mv.receipt", "Received", "प्राप्त", "ലഭിച്ചു"),
+ ("mv.opening", "Opening stock", "शुरुआती स्टॉक", "പ്രാരംഭ സ്റ്റോക്ക്"),
+ ("mv.dispatch", "Delivered", "भेजा गया", "ഡെലിവർ ചെയ്തു"),
+ ("mv.issue_production", "Given to production", "उत्पादन को दिया", "ഉൽപാദനത്തിന് നൽകി"),
+ ("mv.issue_internal", "Given from store", "स्टोर से दिया", "സ്റ്റോറിൽ നിന്ന് നൽകി"),
+ ("mv.transfer_in", "Moved in", "अंदर लाया", "ഇങ്ങോട്ട് മാറ്റി"),
+ ("mv.transfer_out", "Moved out", "बाहर भेजा", "അങ്ങോട്ട് മാറ്റി"),
+ ("mv.sales_return", "Returned by the customer", "ग्राहक ने लौटाया", "ഉപഭോക്താവ് തിരികെ നൽകി"),
+ ("mv.return_out", "Sent back to the vendor", "विक्रेता को लौटाया", "വെണ്ടർക്ക് തിരിച്ചയച്ചു"),
+ ("mv.adjustment", "Adjusted", "समायोजित", "ക്രമീകരിച്ചു"),
+ ("mv.job_work_out", "Sent for job work", "जॉब वर्क के लिए भेजा", "ജോബ് വർക്കിന് അയച്ചു"),
+ ("mv.job_work_in", "Back from job work", "जॉब वर्क से वापस", "ജോബ് വർക്കിൽ നിന്ന് തിരികെ"),
+ ("mv.scrap", "Scrapped", "कबाड़ किया", "ഉപേക്ഷിച്ചു"),
+ ("ha.insert", "Made", "बनाया", "ഉണ്ടാക്കി"),
+ ("ha.update", "Changed", "बदला", "മാറ്റി"),
+ ("ha.hold", "Held", "रोका", "തടഞ്ഞു"),
+ ("ha.release", "Released", "छोड़ा", "വിട്ടുകൊടുത്തു"),
+ ("ha.retest", "Retested", "दोबारा जाँचा", "വീണ്ടും പരിശോധിച്ചു"),
+ ("ha.recall", "Recalled", "वापस मंगाया", "തിരിച്ചുവിളിച്ചു"),
+ ("ha.status", "Status changed", "स्थिति बदली", "നില മാറി"),
+ ("ha.reject", "Rejected", "अस्वीकार किया", "നിരസിച്ചു"),
 ]
 
 # ---------------- write workbook ----------------

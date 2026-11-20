@@ -776,7 +776,28 @@ var HELP_TOPICS = [
       ['Approved', 'The stock moves and the loss or gain is posted to the accounts.'],
       ['Stock changed meanwhile', 'If the stock is no longer there when it is approved, the approval is refused and the adjustment stays waiting.']
     ],
-    rel: ['transfers', 'approve', 'stock'] },
+    rel: ['transfers', 'approve', 'stock', 'batches'] },
+
+  { id: 'batches', g: 'stores', tiles: ['batches'], icon: 'batch_prediction', pages: ['batches', 'batchView'], t: 'Batches', flow: 'batches',
+    by: ['purchase.stock_lot.view', 'purchase.stock_lot.release', 'purchase.stock_lot.recall'],
+    kw: 'batch lot expiry expired shelf life fefo fifo earliest first retest quarantine release hold reject recall trace customer made on',
+    sum: 'Goods of an item kept by batch carry their batch number, made-on and expiry dates. The batch due first goes out first; held, expired and recalled batches are never used.',
+    steps: [
+      ['Keep an item by batch', 'On the item, set Batches to By batch, or By batch with expiry. Add the shelf life (days) so the expiry is worked out from the made-on date, and Retest every (days) if it must be retested.'],
+      ['Receive with the batch', 'When goods arrive, enter the batch number and the made-on or expiry date. The same batch number again adds to that batch.'],
+      ['Earliest due goes first', 'Giving material, delivering and moving stock take the batch that expires first (or the oldest, for items without expiry). Tap Choose batches to take another; say why.'],
+      ['Watch the list', 'Batches lists every batch with stock, its days left and status. Expiring soon, Held and Expired show what needs attention.'],
+      ['Release, hold or reject', 'Open a batch to hold it, release it after a test (someone other than the person who held it), record a retest or reject it.'],
+      ['Recall', 'If a batch is bad, Recall stops all its stock at once and lists the customers who got it. Mark each one as told, then close the recall.']
+    ],
+    ifs: [
+      ['A customer needs fresh goods', 'Set Least shelf life left (%) on the customer. Deliveries to them never take a batch with less life left.'],
+      ['A batch expired', 'Each night batches past their expiry are marked expired and the store is told. Write them off in Stock adjustments by naming the batch, or send them back with a debit note.'],
+      ['Retest due', 'Past its retest date a batch goes on hold until the retest is recorded: passed sets the next date, failed rejects it.'],
+      ['New batches wait in quarantine', 'If the company set it, a new batch waits in quarantine until someone releases it.'],
+      ['Strict order', 'If the company made the order strict, only the store manager may take another batch than the one due first.']
+    ],
+    rel: ['receive', 'issue', 'deliver', 'adjustments', 'transfers'] },
 
   { id: 'count', g: 'stores', tiles: ['count'], icon: 'checklist', pages: ['count'], t: 'Day-end stock count', flow: 'stock',
     kw: 'count day end closing stock physical usage verify commit correction late',
@@ -1407,6 +1428,24 @@ var HELP_FLOWS = [
     ],
     edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'No'], ['c', 'd', 'Yes'], ['d', 'e'], ['f', 'f2'], ['f2', 'f3', 'No'], ['f2', 'f4', 'Yes'], ['f4', 'f5'], ['f5', 'f6', 'short', 'dash'],
       ['g', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g3', 'g4']] },
+
+  { id: 'batches', t: 'Batches: from receipt to recall', icon: 'batch_prediction',
+    sum: 'How a batch is made, used earliest due first, watched for expiry and retest, and recalled.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Item kept by batch', 'item'],
+      ['b', 'step', 1, 1, 'Receive with batch and dates', 'receive'],
+      ['c', 'decision', 1, 2, 'Quarantine new batches?', 'batches'],
+      ['c2', 'step', 2, 2, 'Released after a test', 'batches'],
+      ['d', 'auto', 1, 3, 'Earliest due goes out first', 'issue'],
+      ['e', 'step', 2, 3, 'Another batch: say why', 'deliver'],
+      ['f', 'auto', 1, 4, 'Nightly: expired, retest due, expiring soon', 'batches'],
+      ['g', 'step', 1, 5, 'Write off or send back', 'adjustments'],
+      ['h', 'step', 3, 0, 'Bad batch found', 'batches'],
+      ['h2', 'step', 3, 1, 'Recall: stock stops', 'batches'],
+      ['h3', 'step', 3, 2, 'Tell each customer', 'batches'],
+      ['h4', 'end', 3, 3, 'Close the recall', 'batches']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'Yes'], ['c', 'd', 'No'], ['c2', 'd'], ['d', 'e', 'other', 'dash'], ['d', 'f'], ['f', 'g'], ['h', 'h2'], ['h2', 'h3'], ['h3', 'h4']] },
 
   { id: 'people', t: 'People: from position to exit', icon: 'badge',
     sum: 'How a person is set up, signs in, keeps their profile up to date and leaves.',

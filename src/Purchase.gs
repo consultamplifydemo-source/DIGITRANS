@@ -48,7 +48,7 @@ function dtItemsById_() { var m = {}; Store.all('mdm.item').forEach(function (i)
 function dtNames_() { var m = {}; Store.all('mdm.user', true).forEach(function (u) { m[u.id] = u.display_name; }); return m; }
 function dtMainStore_(user) { return dtDefaultLoc_(user); }
 /** Drop 9.1: a filter for stock balances in a place or the usable places inside it (bins). */
-function dtInTreeFn_(loc) { var s = {}; s[loc] = true; Stock._inside(loc).forEach(function (id) { s[id] = true; }); return function (b) { return !!s[b.location_id]; }; }
+function dtInTreeFn_(loc, all) { var s = {}, day = dtDay_(); s[loc] = true; Stock._inside(loc).forEach(function (id) { s[id] = true; }); return function (b) { return !!s[b.location_id] && (all || Stock.lotUsable(b.lot_id, day)); }; }   // Drop 9.2: batches that may not be used do not count (all: they do)
 function dtPSetting_(user, key, dflt) { return dtNum_(Config.setting(user.companyId, key, String(dflt))); }
 /** The department a user works in: the department of their first role that has one (the owner counts as D1). */
 function dtUserDept_(user) {
@@ -359,7 +359,7 @@ function apiIssuesPending_(p, user) {
   return Store.find('purchase.purchase_request', dtReqOpen_).map(function (r) {
     var lines = dtReqLines_(r.id).filter(function (l) { return dtBool_((items[l.item_id] || {}).is_stocked) && dtToBuy_(l) > 0 && (bal[l.item_id] || 0) > 1e-9; }).map(function (l) {   // only what the store can give now
       var left = dtToBuy_(l), have = Math.max(0, Ledger.r2(bal[l.item_id] || 0));
-      return { lineId: l.id, item: items[l.item_id].name, uom: l.uom_code, asked: dtNum_(l.qty), issued: dtNum_(l.issued_qty), left: left, available: have, canGive: Math.min(left, have) };
+      return { lineId: l.id, itemId: l.item_id, item: items[l.item_id].name, uom: l.uom_code, asked: dtNum_(l.qty), issued: dtNum_(l.issued_qty), left: left, available: have, canGive: Math.min(left, have), batch: Stock.tracked(items[l.item_id]) };
     });
     return { id: r.id, no: r.pr_no, date: r.request_date, by: names[r.requested_by], source: r.source, neededBy: r.needed_by, lines: lines };
   }).filter(function (r) { return r.lines.length; });
@@ -374,14 +374,15 @@ function apiIssueCreate_(p, user) {
     var l = lines.filter(function (y) { return y.id === x.lineId; })[0], q = dtNum_(x.qty);
     if (!l || q <= 0) return;
     if (q > dtToBuy_(l) + 1e-9) throw new DtError('invalid', 'invalid', [{ field: 'qty', message: items[l.item_id].name + ': only ' + dtToBuy_(l) + ' still asked for' }]);
-    want.push({ l: l, q: q, it: items[l.item_id] });
+    var ch = dtLotChosen_(user, items[l.item_id], loc, q, x.lots, x.pick_reason, { field: 'lots' });   // Drop 9.2: batches chosen by the store (else earliest due first)
+    want.push({ l: l, q: q, it: items[l.item_id], lots: ch ? ch.lots : null, why: ch ? ch.reason : '' });
   });
   if (!want.length) throw new DtError('invalid', 'Enter how much you are giving');
   var res = {};
   Tx.run('store_issue', user, function (tx) {
     var date = dtDay_(p.date), value = 0, byLedger = {};
     var moves = Stock.move(tx, user, want.map(function (w) {
-      return { movement_type: r.source === 'production_store' ? 'issue_production' : 'issue_internal', date: date, item_id: w.it.id, location_id: loc, qty_out: w.q, source_table: 'purchase.purchase_request', source_id: r.id };
+      return { movement_type: r.source === 'production_store' ? 'issue_production' : 'issue_internal', date: date, item_id: w.it.id, location_id: loc, qty_out: w.q, lots: w.lots, pick_reason: w.why, source_table: 'purchase.purchase_request', source_id: r.id };
     }));
     want.forEach(function (w, i) {
       var v = -dtNum_(moves[i].value); value += v;
@@ -901,7 +902,7 @@ function apiGrnPending_(p, user) {
         var it = items[l.item_id] || {}, cl = qc && it.kind !== 'service' ? dtChecklistFor_(it.id, 'receiving', today) : null;
         return { poLineId: l.id, item: it.name, uom: l.uom_code, ordered: dtNum_(l.qty), received: dtNum_(l.accepted_qty), left: dtToReceive_(l), due: l.delivery_date || o.expected_date || '',
           inspect: qc && it.kind !== 'service' && (!!cl || dtBool_(it.inspection_required)) && !(cl && byReceiver), checklist: cl && byReceiver ? { version: dtNum_(cl.cl.version_no), params: cl.params.map(dtParamOut_) } : null,
-          coa: dtBool_(l.coa_required) || dtBool_(it.coa_required), expiry: dtBool_(it.has_expiry) || /expiry/.test(String(it.tracking || '')) };
+          coa: dtBool_(l.coa_required) || dtBool_(it.coa_required), expiry: dtBool_(it.has_expiry) || /expiry/.test(String(it.tracking || '')), batch: Stock.tracked(it), shelfLife: dtNum_(it.shelf_life_days) };
       }) };
   }).filter(function (o) { return o.lines.length; });
 }
@@ -925,8 +926,11 @@ function dtPostAccepted_(tx, user, grn, parts, sourceTable, sourceId, date) {
     if (x.q <= 0) return;
     var v = Ledger.r2(x.q * dtNum_(x.pl.net_rate));
     if (dtBool_(x.it.is_stocked) && user.modules.X1 !== false) {
-      var mv = Stock.move(tx, user, [{ movement_type: 'receipt', date: date, item_id: x.it.id, location_id: grn.location_id, qty_in: x.q, unit_cost: dtNum_(x.pl.net_rate), source_table: 'purchase.goods_receipt', source_id: grn.id }])[0];
-      if (x.gl) tx.update('purchase.grn_line', x.gl.id, { stock_ledger_id: mv.id });
+      // Drop 9.2: the goods go into their batch (made on the first receipt)
+      var lotId = x.gl && Stock.tracked(x.it) ? dtLotFor_(tx, user, x.it, { batch_no: x.gl.batch_no, mfg_date: x.gl.mfg_date, expiry_date: x.gl.expiry_date, coa_ref: x.gl.coa_ref, vendor: grn.vendor_party_id, grnId: grn.id, date: date }) : '';
+      var mv = Stock.move(tx, user, [{ movement_type: 'receipt', date: date, item_id: x.it.id, location_id: grn.location_id, lot_id: lotId, qty_in: x.q, unit_cost: dtNum_(x.pl.net_rate), source_table: 'purchase.goods_receipt', source_id: grn.id }])[0];
+      if (x.gl) tx.update('purchase.grn_line', x.gl.id, { stock_ledger_id: mv.id, lot_id: lotId });
+      x.lotId = lotId;
       var led = dtStockLedger_(user, x.it); byLedger[led] = Ledger.r2((byLedger[led] || 0) + v);
       moves.push(mv);
       var jw = typeof dtJobConsume_ === 'function' ? dtJobConsume_(tx, user, grn, x) : null;   // job work: the material used moves into the processed goods

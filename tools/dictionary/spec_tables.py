@@ -81,7 +81,7 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "status|text|Y||open,locked,closed|||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
- "document_type|text|Y||sales_order,delivery,sales_invoice,receipt,journal,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment|||More types added per phase",
+ "document_type|text|Y||sales_order,delivery,sales_invoice,receipt,journal,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall|||More types added per phase",
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
  "pattern|text|Y|||||The company's own format, e.g. INV/{FY}/#### . Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY}, {YY}, {MM}; # marks the running number and its digits",
  "next_number|integer|Y|||||Read and incremented inside the lock; restarts with each financial year's series",
@@ -354,6 +354,7 @@ t("mdm","customer","Customer role","D3","C3",True,False,"none","","branch",True,
  "credit_status|text|Y||open,on_hold,blocked|X10|D2|",
  "receivable_ledger_id|uuid|Y|mdm.ledger||C1|D2||Ledger of type receivable_control",
  "tcs_applicable|boolean|Y|||C2|D2|",
+ "min_shelf_life_pct|numeric(5,2)||||EXP||Drop 9.2: no batch with less of its shelf life left is delivered to this customer",
 ], unique="company_id,party_id")
 t("mdm","vendor","Vendor role","D4","C4",True,False,"none","","branch",True,[
  "party_id|uuid|Y|mdm.party||||Also the row's key: one vendor row per party",
@@ -435,6 +436,8 @@ t("mdm","item","Item","D4","CORE",True,False,"none","","company",True,[
  "is_stocked|boolean|Y|||X1||",
  "tracking|text|Y||none,batch,serial,batch_expiry|X1||batch_expiry needs EXP; serial needs SER",
  "shelf_life_days|smallint||||EXP||",
+ "retest_interval_days|smallint||||EXP||Drop 9.2: a batch is retested this many days after it was made (or received)",
+ "pick_rule|text|||fefo,fifo|X1||Drop 9.2: which batch goes out first: earliest expiry (fefo) or oldest received (fifo)",
  "reorder_level|numeric(18,4)||||X1||",
  "reorder_qty|numeric(18,4)||||X1||",
  "max_stock|numeric(18,4)||||X1||Drop 9.1: the most to hold; above it an over-stock alert, and requests for it are capped",
@@ -778,6 +781,7 @@ t("purchase","stock_ledger","Stock movement","D4","X1",True,True,"fy","","branch
  "owner_party_id|uuid||mdm.party||WMS||Zero value; never posted",
  "posted_by|uuid|Y|mdm.user||||computed",
  "posted_at|timestamptz|Y|||||computed",
+ "pick_reason|text||||||Drop 9.2: why another batch was taken than the one due first",
 ])
 t("purchase","stock_balance","Stock balance","D4","X1",True,True,"none","","branch",False,[
  "item_id|uuid|Y|mdm.item||||",
@@ -796,7 +800,14 @@ t("purchase","stock_lot","Lot or serial","D4","X1",True,False,"none","","company
  "mrp|numeric(18,2)||||||",
  "vendor_party_id|uuid||mdm.vendor||X9||",
  "goods_receipt_id|uuid||purchase.goods_receipt||C4||",
- "status|text|Y||available,quarantine,blocked,expired|||",
+ "status|text|Y||available,quarantine,on_hold,rejected,expired,recalled,blocked|||Drop 9.2: only available batches within their dates are used",
+ "received_on|date||||||Drop 9.2: first receipt; oldest-first picks by it",
+ "retest_date|date||||EXP||Past it the batch goes on hold until retested",
+ "coa_ref|text||||||Certificate of Analysis reference",
+ "status_reason|text||||||Why it was held, rejected, released or recalled",
+ "status_by|uuid||mdm.user||||",
+ "status_at|timestamptz||||||",
+ "expiry_warned_on|date||||EXP||computed: the near-expiry notice went out",
 ], unique="item_id,lot_no")
 
 # ---------------- purchase: request to pay (Drop 5) ----------------
@@ -988,6 +999,8 @@ t("purchase","grn_line","Goods received line","D4","C4",True,True,"none","","bra
  "deviation_by|uuid||mdm.user||QC||Purchase head who decided the deviation",
  "batch_no|text||||||Vendor's batch or lot",
  "expiry_date|date||||||",
+ "mfg_date|date||||||Drop 9.2: made on (expiry worked out from the item's shelf life when not given)",
+ "lot_id|uuid||purchase.stock_lot||||computed: the batch the goods went into",
  "coa_ref|text||||||Certificate of Analysis reference",
  "unit_cost|numeric(18,6)|Y|||||computed: order net rate",
  "stock_ledger_id|uuid||purchase.stock_ledger||X1||computed",
@@ -1208,6 +1221,7 @@ t("purchase","stock_transfer_line","Stock transfer line","D4","X1",True,True,"no
  "from_location_id|uuid|Y|mdm.location||||",
  "to_location_id|uuid|Y|mdm.location||||",
  "qty|numeric(18,4)|Y|||||Sent, in the item's base unit",
+ "lot_id|uuid||purchase.stock_lot||||Drop 9.2: the batch chosen to move (blank: earliest due first)",
  "received_qty|numeric(18,4)||||||Counted at the receiving store",
  "short_qty|numeric(18,4)||||||computed: sent − received",
  "short_reason|text||||||Needed when goods are short",
@@ -1215,6 +1229,30 @@ t("purchase","stock_transfer_line","Stock transfer line","D4","X1",True,True,"no
  "value|numeric(18,2)|Y|||||computed",
  "out_ledger_id|uuid||purchase.stock_ledger||||computed",
  "in_ledger_id|uuid||purchase.stock_ledger||||computed",
+])
+t("purchase","batch_recall","Batch recall","D4","X1",True,False,"none","recall_no","company",False,[
+ "recall_no|text|Y|||||From number_series",
+ "recall_date|date|Y|||||",
+ "item_id|uuid|Y|mdm.item||||",
+ "lot_id|uuid|Y|purchase.stock_lot||||",
+ "reason|text|Y|||||Why the batch is called back",
+ "stock_held|numeric(18,4)|Y|||||computed: what was still in stock when it was raised",
+ "delivered_qty|numeric(18,4)|Y|||||computed: delivered to customers less returned",
+ "status|text|Y||open,closed|||",
+ "raised_by|uuid|Y|mdm.user||||",
+ "closed_by|uuid||mdm.user||||",
+ "closed_at|timestamptz||||||",
+ "close_note|text||||||",
+], unique="company_id,recall_no")
+t("purchase","batch_recall_line","Batch recall customer","D4","X1",True,False,"none","","company",False,[
+ "batch_recall_id|uuid|Y|purchase.batch_recall||||",
+ "customer_party_id|uuid|Y|mdm.party||||",
+ "qty|numeric(18,4)|Y|||||Delivered less returned",
+ "delivery_nos|text||||||",
+ "contacted|boolean|Y|||||",
+ "contacted_by|uuid||mdm.user||||",
+ "contacted_at|timestamptz||||||",
+ "note|text||||||What the customer said; goods to come back",
 ])
 t("purchase","inventory_adjustment","Stock adjustment","D4","X1",True,True,"none","adj_no","branch",False,[
  "adj_no|text|Y|||||From number_series",
@@ -1239,6 +1277,10 @@ t("purchase","inventory_adjustment_line","Stock adjustment line","D4","X1",True,
  "direction|text|Y||in,out|||",
  "qty|numeric(18,4)|Y|||||Base unit",
  "reason|text|Y||damaged,expired,lost,theft,spillage,evaporation,sample,quality_downgrade,found,count_correction,write_off,other|||",
+ "lot_id|uuid||purchase.stock_lot||||Drop 9.2: the batch (goods out; goods into an existing batch)",
+ "batch_no|text||||||Drop 9.2: a new batch for goods found",
+ "mfg_date|date||||||",
+ "expiry_date|date||||||",
  "unit_cost|numeric(18,6)||||||Goods found: their cost (blank = the store's average); worked out at posting for goods out",
  "value|numeric(18,2)||||||computed",
  "stock_ledger_id|uuid||purchase.stock_ledger||||computed",
@@ -1303,6 +1345,7 @@ t("purchase","debit_note_line","Debit note line","D2","C4",True,True,"none","","
  "igst|numeric(18,2)|Y|||||computed",
  "return_stock|boolean|Y|||||The goods go back to the vendor from stock",
  "location_id|uuid||mdm.location||X1||Where the returned goods leave from",
+ "lot_id|uuid||purchase.stock_lot||X1||Drop 9.2: the batch going back",
  "stock_ledger_id|uuid||purchase.stock_ledger||X1||computed",
 ])
 t("purchase","landed_cost","Landed cost","D4","C4",True,True,"none","lc_no","branch",False,[
@@ -1401,6 +1444,7 @@ t("sales","credit_note_line","Credit note line","D3","C3",True,True,"none","","b
  "qty_received|numeric(18,4)||||X1||Counted in by the store",
  "condition|text|||good,damaged|X1||Damaged goods come back at no value",
  "location_id|uuid||mdm.location||X1||",
+ "lot_id|uuid||purchase.stock_lot||X1||Drop 9.2: the batch the goods come back into (the one delivered)",
  "stock_ledger_id|uuid||purchase.stock_ledger||X1||computed",
  "disposition_status|text|||not_needed,pending,partly_decided,decided|X1||computed: what happens to goods held in quarantine",
  "qty_decided|numeric(18,4)||||X1||computed",
@@ -1590,7 +1634,7 @@ t("wf","audit_log","Edit log","D6","CORE",True,False,"fy","","company",False,[
  "session_ref|text||||||",
  "schema_table|text|Y|||||",
  "record_id|uuid|Y|||||",
- "action|text|Y||insert,update,delete,post,reverse,void,approve,acknowledge,export,view_sensitive,sign_in,sign_in_failed,switch,cancel,reject,release,short_close,archive,restore,defer,withdraw,amend,dispatch,award,status,access,setting,hold,deviation,sample,override,report,commit,adjust,dispute,resolve,claim,score,recommend,return_goods,bounce,receive,transfer|||",
+ "action|text|Y||insert,update,delete,post,reverse,void,approve,acknowledge,export,view_sensitive,sign_in,sign_in_failed,switch,cancel,reject,release,short_close,archive,restore,defer,withdraw,amend,dispatch,award,status,access,setting,hold,deviation,sample,override,report,commit,adjust,dispute,resolve,claim,score,recommend,return_goods,bounce,receive,transfer,recall,retest|||",
  "before|jsonb||||||Changed fields only; sensitive values masked",
  "after|jsonb||||||",
  "reason|text||||||",

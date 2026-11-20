@@ -73,7 +73,13 @@ function apiDebitSave_(p, user) {
     if (!(r > 0)) errs.push({ field: 'rate_' + i, message: it.name + ': enter the rate' });
     var ret = !!x.return_stock && stockOn && dtBool_(it.is_stocked);
     if (ret && !x.location_id) errs.push({ field: 'location_' + i, message: it.name + ': pick the store the goods leave from' });
-    return { l: l, it: it, q: q, r: r, ret: ret, loc: ret ? x.location_id : '' };
+    // Drop 9.2: the batch going back: the one named, else one received on this order line that is still held there
+    var lotId = '';
+    if (ret && Stock.tracked(it)) {
+      if (x.lot_id) { var lt = Store.get('purchase.stock_lot', x.lot_id); if (!lt || lt.item_id !== it.id) errs.push({ field: 'lot_' + i, message: it.name + ': not a batch of this item' }); else lotId = lt.id; }
+      else lotId = dtLotHolding_(it.id, x.location_id, q, Store.find('purchase.grn_line', function (g) { return g.po_line_id === l.po_line_id && g.lot_id; }).map(function (g) { return g.lot_id; }).reverse());
+    }
+    return { l: l, it: it, q: q, r: r, ret: ret, loc: ret ? x.location_id : '', lot: lotId };
   }).filter(Boolean);
   if (!lines.length) errs.push({ field: 'lines', message: 'Enter at least one line' });
   if (p.reason_kind === 'goods_return' && !lines.some(function (x) { return x.ret; })) errs.push({ field: 'lines', message: 'Goods sent back: tick the lines that leave stock' });
@@ -91,7 +97,7 @@ function apiDebitSave_(p, user) {
     else { head.debit_no = Numbers.next(tx, user, 'debit_note', date); d = tx.insert('purchase.debit_note', head); }
     lines.forEach(function (x, i) {
       tx.insert('purchase.debit_note_line', { debit_note_id: d.id, line_no: i + 1, item_id: x.it.id, po_line_id: x.l.po_line_id, qty: x.q, rate: x.r, taxable_value: x.taxable, tax_code_id: x.l.tax_code_id,
-        cgst: x.g.cgst, sgst: x.g.sgst, igst: x.g.igst, return_stock: x.ret, location_id: x.loc });
+        cgst: x.g.cgst, sgst: x.g.sgst, igst: x.g.igst, return_stock: x.ret, location_id: x.loc, lot_id: x.lot || '' });
     });
     res.id = d.id;
   });
@@ -148,7 +154,7 @@ function apiDebitPost_(p, user) {
     lines.forEach(function (l) {
       var it = items[l.item_id] || {}, taxable = dtNum_(l.taxable_value);
       if (dtBool_(l.return_stock)) {
-        var mv = Stock.move(tx, user, [{ movement_type: 'return_out', date: date, item_id: l.item_id, location_id: l.location_id, qty_out: dtNum_(l.qty), source_table: 'purchase.debit_note', source_id: d.id }])[0];
+        var mv = Stock.move(tx, user, [{ movement_type: 'return_out', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: dtNum_(l.qty), source_table: 'purchase.debit_note', source_id: d.id }])[0];
         tx.update('purchase.debit_note_line', l.id, { stock_ledger_id: mv.id });
         var sv = -dtNum_(mv.value);
         add(dtStockLedger_(user, it), sv);

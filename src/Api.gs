@@ -53,6 +53,7 @@ var TILES = [
   { a: 'putaway', p: 'purchase.stock_transfer.create', mod: 'X1', g: 'stores', page: 'putaway', test: function (u) { return u.can('purchase.stock_transfer.create') && typeof dtHasBins_ === 'function' && dtHasBins_(u); } },
   { a: 'transfers', any: ['purchase.stock_transfer.create', 'purchase.stock_transfer.receive'], mod: 'X1', g: 'stores', page: 'transfers' },
   { a: 'adjustments', any: ['purchase.inventory_adjustment.create', 'purchase.inventory_adjustment.approve'], mod: 'X1', g: 'stores', page: 'adjustments' },
+  { a: 'batches', any: ['purchase.stock_lot.view', 'purchase.stock_lot.release', 'purchase.stock_lot.recall'], mod: 'X1', g: 'stores', page: 'batches', test: function (u) { return typeof dtBatchTile_ === 'function' && dtBatchTile_(u); } },
   { a: 'approve', p: 'wf.approval_request.approve', g: 'top', page: 'approvals' },
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
   { a: 'hsn', p: 'mdm.item.tax.edit', g: 'masters', page: 'hsn' },
@@ -153,6 +154,7 @@ function api(action, payload, token) {
       (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
       (typeof STOCK_ALERT_ACTIONS !== 'undefined' && STOCK_ALERT_ACTIONS[action]) ||
       (typeof STORES_ACTIONS !== 'undefined' && STORES_ACTIONS[action]) ||
+      (typeof BATCH_ACTIONS !== 'undefined' && BATCH_ACTIONS[action]) ||
       (typeof HR_ACTIONS !== 'undefined' && HR_ACTIONS[action]) ||
       (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
       (typeof ATT_ACTIONS !== 'undefined' && ATT_ACTIONS[action]) ||

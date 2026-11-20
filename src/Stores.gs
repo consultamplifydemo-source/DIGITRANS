@@ -168,11 +168,13 @@ function apiPutawayList_(p, user) {
   dtX1_(user);
   var items = dtItemsById_(), convs = dtConvs_();
   var places = Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtLocActive_(l) && Stock.holds(l); }).filter(function (l) { return Stock._inside(l.id).length; });
-  var bal = Store.find('purchase.stock_balance', function (b) { return dtNum_(b.on_hand) > 0 && !b.lot_id; });
-  var used = {}; bal.forEach(function (b) { used[b.location_id] = used[b.location_id] || { qty: {}, any: false }; used[b.location_id].any = true; used[b.location_id].qty[b.item_id] = dtNum_(b.on_hand); });
+  var bal = Store.find('purchase.stock_balance', function (b) { return dtNum_(b.on_hand) > 0; });
+  var used = {}; bal.forEach(function (b) { used[b.location_id] = used[b.location_id] || { qty: {}, any: false }; used[b.location_id].any = true; used[b.location_id].qty[b.item_id] = (used[b.location_id].qty[b.item_id] || 0) + dtNum_(b.on_hand); });
   var out = [];
   places.forEach(function (l) {
-    var waiting = bal.filter(function (b) { return b.location_id === l.id; });
+    // Drop 9.2: an item's batches waiting in the place count as one line (they go into the bins earliest due first)
+    var wq = {}; bal.forEach(function (b) { if (b.location_id === l.id) wq[b.item_id] = (wq[b.item_id] || 0) + dtNum_(b.on_hand); });
+    var waiting = Object.keys(wq).map(function (k) { return { item_id: k, on_hand: Ledger.r2(wq[k]) }; });
     if (!waiting.length) return;
     // the places goods are put into: the innermost ones (bins, or a rack or area with nothing inside it)
     var bins = Stock._inside(l.id).map(function (id) { return Store.get('mdm.location', id); }).filter(function (x) { return dtLocActive_(x) && Stock.holds(x) && !Store.find('mdm.location', function (k) { return k.parent_id === x.id && dtLocActive_(k) && Stock.holds(k); }).length; });
@@ -208,7 +210,7 @@ function apiPutawaySave_(p, user) {
   });
   if (!lines.length && !errs.length) errs.push({ field: 'lines', message: 'Enter how much goes into which bin' });
   Object.keys(want).forEach(function (id) {
-    var have = Store.find('purchase.stock_balance', function (b) { return b.item_id === id && b.location_id === from.id && !b.lot_id; }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0);
+    var have = Ledger.r2(Store.find('purchase.stock_balance', function (b) { return b.item_id === id && b.location_id === from.id; }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0));
     if (want[id] > have + 1e-9) errs.push({ field: 'lines', message: (items[id] || {}).name + ': only ' + have + ' waiting in ' + from.name });
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
@@ -230,12 +232,38 @@ function apiPutawaySave_(p, user) {
   return { result: res, list: apiPutawayList_({}, user) };
 }
 
-/** Goods out of one place and into another at the same cost. exact: only from the place itself (put-away), else also from its insides. */
-function dtMovePair_(tx, user, itemId, fromId, toId, qty, date, transferId, exact) {
-  var out = Stock.move(tx, user, [{ movement_type: 'transfer_out', date: date, item_id: itemId, location_id: fromId, qty_out: qty, source_table: 'purchase.stock_transfer', source_id: transferId, exact: !!exact }])[0];
+/**
+ * Goods out of one place and into another at the same cost. exact: only from the place itself (put-away), else also from its insides.
+ * Drop 9.2: the goods keep their batches (Stock.follow). lots: [{lot_id, qty}] the batches to move; with exact and none named,
+ * every batch held in the place counts (a held batch is put away too), earliest due first.
+ */
+function dtMovePair_(tx, user, itemId, fromId, toId, qty, date, transferId, exact, lots) {
+  var it = Store.get('mdm.item', itemId);
+  if (!lots && exact && Stock.tracked(it)) {
+    var cmp = Stock._cmp(it), left = qty;
+    lots = Stock._bals(tx, itemId, [fromId]).filter(function (b) { return b.on_hand > 1e-9; }).map(function (b) { return { lot_id: b.lot_id || '', lot: b.lot_id ? Store.get('purchase.stock_lot', b.lot_id) : null, on: b.on_hand }; })
+      .sort(cmp).map(function (x) { var q = Math.min(x.on, Math.max(0, left)); left -= q; return { lot_id: x.lot_id, qty: q }; }).filter(function (x) { return x.qty > 1e-9; });
+    if (left > 1e-6) lots = null;   // not enough: the stock check below says so
+  }
+  var out = Stock.move(tx, user, [{ movement_type: 'transfer_out', date: date, item_id: itemId, location_id: fromId, qty_out: qty, lots: lots || null, source_table: 'purchase.stock_transfer', source_id: transferId, exact: !!exact }])[0];
   var value = Ledger.r2(-Number(out.value)), unit = qty ? value / qty : 0;
-  var inn = Stock.move(tx, user, [{ movement_type: 'transfer_in', date: date, item_id: itemId, location_id: toId, qty_in: qty, unit_cost: unit, source_table: 'purchase.stock_transfer', source_id: transferId }])[0];
+  var inn = Stock.follow(tx, user, out, { movement_type: 'transfer_in', date: date, item_id: itemId, location_id: toId, source_table: 'purchase.stock_transfer', source_id: transferId });
   return { out: out, inn: inn, value: value, unit: Math.round(unit * 1e6) / 1e6 };
+}
+/** Drop 9.2: the batches a transfer put into goods in transit, per item: {itemId: [{lot_id, qty}]}. */
+function dtTransitLots_(t) {
+  var by = {};
+  Store.find('purchase.stock_ledger', function (r) { return r.source_id === t.id && r.location_id === t.transit_location_id && r.movement_type === 'transfer_in'; }).forEach(function (r) {
+    var x = by[r.item_id] = by[r.item_id] || {}; x[r.lot_id || ''] = (x[r.lot_id || ''] || 0) + dtNum_(r.qty_in);
+  });
+  var out = {}; Object.keys(by).forEach(function (k) { out[k] = Object.keys(by[k]).map(function (l) { return { lot_id: l, qty: by[k][l] }; }); });
+  return out;
+}
+/** Drop 9.2: take `qty` of an item's transit batches (in order), using them up as lines are matched. */
+function dtTakeLots_(pool, qty) {
+  var out = [], left = qty;
+  (pool || []).forEach(function (x) { if (left <= 1e-9 || x.qty <= 1e-9) return; var q = Math.min(x.qty, left); x.qty -= q; left -= q; out.push({ lot_id: x.lot_id, qty: q }); });
+  return left > 1e-6 ? null : out;
 }
 
 // ---------------------------------------------------------------- moving stock
@@ -264,13 +292,18 @@ function apiStockAt_(p, user) {
   dtX1_(user);
   var l = Store.get('mdm.location', p.locId); if (!l) throw new DtError('not_found', 'Not found');
   var tree = [l.id].concat(Stock._inside(l.id)), items = dtItemsById_(), by = {};
+  var day = dtDay_(), lots = {};
   Store.find('purchase.stock_balance', function (b) { return tree.indexOf(b.location_id) >= 0; }).forEach(function (b) {
     var x = by[b.item_id] = by[b.item_id] || { qty: 0, value: 0, onHand: 0 };
-    x.qty += dtNum_(b.on_hand) - dtNum_(b.reserved); x.onHand += dtNum_(b.on_hand); x.value += dtNum_(b.value);
+    // Drop 9.2: only batches that may be used count as free; every batch is listed to be named
+    if (Stock.lotUsable(b.lot_id, day)) x.qty += dtNum_(b.on_hand); x.qty -= dtNum_(b.reserved); x.onHand += dtNum_(b.on_hand); x.value += dtNum_(b.value);
+    if (b.lot_id && dtNum_(b.on_hand) > 1e-9) { var m = lots[b.item_id] = lots[b.item_id] || {}; m[b.lot_id] = (m[b.lot_id] || 0) + dtNum_(b.on_hand); }
   });
-  return { rows: Object.keys(by).filter(function (id) { return by[id].qty > 1e-9 && items[id]; }).map(function (id) {
+  return { rows: Object.keys(by).filter(function (id) { return (by[id].qty > 1e-9 || lots[id]) && items[id]; }).map(function (id) {
     var it = items[id], x = by[id];
-    return { itemId: id, item: it.name, code: it.code || '', uom: it.base_uom || '', qty: Ledger.r2(x.qty), avg: x.onHand > 0 ? Math.round(x.value / x.onHand * 100) / 100 : 0 };
+    return { itemId: id, item: it.name, code: it.code || '', uom: it.base_uom || '', qty: Ledger.r2(Math.max(0, x.qty)), avg: x.onHand > 0 ? Math.round(x.value / x.onHand * 100) / 100 : 0,
+      batch: Stock.tracked(it), lots: Object.keys(lots[id] || {}).map(function (k) { var o = dtLotOut_(Store.get('purchase.stock_lot', k), it, day); o.qty = Ledger.r2(lots[id][k]); return o; })
+        .sort(function (a, b) { return (a.expiry || '9999').localeCompare(b.expiry || '9999') || a.no.localeCompare(b.no); }) };
   }).sort(function (a, b) { return a.item.localeCompare(b.item); }) };
 }
 
@@ -287,18 +320,27 @@ function apiTransferSave_(p, user) {
     if (kind === 'in_branch' && from.branch_id !== to.branch_id) errs.push({ field: 'to_location_id', message: 'That place is in another branch: pick To another branch' });
     if (kind === 'to_branch' && from.branch_id === to.branch_id) errs.push({ field: 'to_location_id', message: 'That place is in the same branch: pick Within the branch' });
   }
-  var want = {}, lines = [];
+  var want = {}, wantLot = {}, lines = [];
   (p.lines || []).forEach(function (x, i) {
     var q = Number(x.qty), it = items[x.item_id];
     if (!x.item_id && !x.qty) return;
     if (!it || !dtBool_(it.is_stocked)) { errs.push({ field: 'line' + i, message: 'Pick a stocked item' }); return; }
     if (!(q > 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter the quantity' }); return; }
-    want[it.id] = (want[it.id] || 0) + q; lines.push({ it: it, q: q });
+    // Drop 9.2: a named batch moves as it is (also one on hold or in quarantine); else the usable batches go earliest due first
+    var lotId = Stock.tracked(it) && x.lot_id ? String(x.lot_id) : '';
+    if (lotId) { var lt = Store.get('purchase.stock_lot', lotId); if (!lt || lt.item_id !== it.id) { errs.push({ field: 'line' + i, message: it.name + ': not a batch of this item' }); return; } }
+    if (lotId) wantLot[it.id + '|' + lotId] = (wantLot[it.id + '|' + lotId] || 0) + q; else want[it.id] = (want[it.id] || 0) + q;
+    lines.push({ it: it, q: q, lotId: lotId });
   });
   if (!lines.length && !errs.length) errs.push({ field: 'lines', message: 'Add the goods to move' });
   if (from && !errs.length) {
     var free = {}; apiStockAt_({ locId: from.id }, user).rows.forEach(function (r) { free[r.itemId] = r.qty; });
     Object.keys(want).forEach(function (id) { if (want[id] > (free[id] || 0) + 1e-9) errs.push({ field: 'lines', message: items[id].name + ': only ' + (free[id] || 0) + ' ' + (items[id].base_uom || '') + ' free in ' + from.name }); });
+    Object.keys(wantLot).forEach(function (k) {
+      var a = k.split('|'), lt = Store.get('purchase.stock_lot', a[1]), tree = [from.id].concat(Stock._inside(from.id));
+      var have = Ledger.r2(Store.find('purchase.stock_balance', function (b) { return b.item_id === a[0] && b.lot_id === a[1] && tree.indexOf(b.location_id) >= 0; }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0));
+      if (wantLot[k] > have + 1e-9) errs.push({ field: 'lines', message: items[a[0]].name + ' batch ' + lt.lot_no + ': only ' + have + ' in ' + from.name });
+    });
   }
   var fb = from ? Store.get('mdm.branch', from.branch_id) || {} : {}, tb = to ? Store.get('mdm.branch', to.branch_id) || {} : {};
   var cross = kind === 'to_branch' && !!fb.gstin && !!tb.gstin && fb.gstin !== tb.gstin;
@@ -313,9 +355,9 @@ function apiTransferSave_(p, user) {
     if (kind === 'to_branch') { dest = dtTransitLoc_(tx, user, to.branch_id); tx.update('purchase.stock_transfer', t.id, { transit_location_id: dest }); }
     var total = 0;
     lines.forEach(function (x, i) {
-      var mv = dtMovePair_(tx, user, x.it.id, from.id, dest, x.q, date, t.id, false);
+      var mv = dtMovePair_(tx, user, x.it.id, from.id, dest, x.q, date, t.id, false, x.lotId ? [{ lot_id: x.lotId, qty: x.q }] : null);
       total += mv.value;
-      tx.insert('purchase.stock_transfer_line', { stock_transfer_id: t.id, line_no: i + 1, item_id: x.it.id, from_location_id: from.id, to_location_id: to.id, qty: x.q,
+      tx.insert('purchase.stock_transfer_line', { stock_transfer_id: t.id, line_no: i + 1, item_id: x.it.id, from_location_id: from.id, to_location_id: to.id, qty: x.q, lot_id: x.lotId || '',
         received_qty: kind === 'in_branch' ? x.q : '', short_qty: kind === 'in_branch' ? 0 : '', unit_cost: mv.unit, value: mv.value, out_ledger_id: mv.out.id, in_ledger_id: kind === 'in_branch' ? mv.inn.id : '', branch_id: from.branch_id });
     });
     total = Ledger.r2(total);
@@ -345,7 +387,11 @@ function apiTransferGet_(p, user) {
   var addr = function (b) { return [b.address_line1, b.address_line2, b.city, b.pin_code].filter(String).join(', '); };
   var lines = Store.find('purchase.stock_transfer_line', function (l) { return l.stock_transfer_id === t.id; }).sort(function (a, b) { return dtNum_(a.line_no) - dtNum_(b.line_no); }).map(function (l) {
     var it = items[l.item_id] || {};
-    return { id: l.id, itemId: l.item_id, item: it.name || '', code: it.code || '', hsn: it.hsn_sac || '', uom: it.base_uom || '', to: dtLocPath_(l.to_location_id), qty: dtNum_(l.qty),
+    // Drop 9.2: the batches that went (named on the line, or picked earliest due first)
+    var lots = {}; if (Stock.tracked(it)) Store.find('purchase.stock_ledger', function (r) { return r.source_id === t.id && r.item_id === l.item_id && r.movement_type === 'transfer_out' && r.location_id !== t.transit_location_id && r.lot_id; })
+      .forEach(function (r) { lots[r.lot_id] = (lots[r.lot_id] || 0) + dtNum_(r.qty_out); });
+    var batches = Object.keys(lots).map(function (k) { var lt = Store.get('purchase.stock_lot', k) || {}; return { no: lt.lot_no || '', expiry: lt.expiry_date ? dtYmd_(lt.expiry_date) : '', qty: Ledger.r2(lots[k]) }; });
+    return { id: l.id, itemId: l.item_id, item: it.name || '', code: it.code || '', hsn: it.hsn_sac || '', uom: it.base_uom || '', to: dtLocPath_(l.to_location_id), qty: dtNum_(l.qty), batches: batches,
       received: l.received_qty === '' || l.received_qty == null ? null : dtNum_(l.received_qty), short: dtNum_(l.short_qty), shortReason: l.short_reason || '', unit: dtNum_(l.unit_cost), value: dtNum_(l.value) };
   });
   return Object.assign(dtTransferRow_(t, names), { version: t.version, reason: t.reason || '', vehicle: t.vehicle_no || '', eway: t.eway_bill_no || '', fromId: t.from_location_id, toId: t.to_location_id,
@@ -372,12 +418,13 @@ function apiTransferReceive_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var items = dtItemsById_(), res = {};
   Tx.run('stock_transfer_receive', user, function (tx) {
-    var date = dtDay_(), shortV = 0, byLedger = {}, shortNames = [];
+    var date = dtDay_(), shortV = 0, byLedger = {}, shortNames = [], pool = dtTransitLots_(t);
     lines.forEach(function (l) {
       var x = got[l.id], rq = Number(x.received_qty), sent = dtNum_(l.qty), it = items[l.item_id];
-      var out = Stock.move(tx, user, [{ movement_type: 'transfer_out', date: date, item_id: l.item_id, location_id: t.transit_location_id, qty_out: sent, source_table: 'purchase.stock_transfer', source_id: t.id, exact: true }])[0];
-      var value = Ledger.r2(-Number(out.value)), unit = sent ? value / sent : 0, inn = null, inV = 0;
-      if (rq > 0) { inn = Stock.move(tx, user, [{ movement_type: 'transfer_in', date: date, item_id: l.item_id, location_id: t.to_location_id, qty_in: rq, unit_cost: unit, source_table: 'purchase.stock_transfer', source_id: t.id }])[0]; inV = Ledger.r2(Number(inn.value)); }
+      // Drop 9.2: out of transit batch by batch as sent; what arrived goes in with its batches (the last batches are the ones short)
+      var out = Stock.move(tx, user, [{ movement_type: 'transfer_out', date: date, item_id: l.item_id, location_id: t.transit_location_id, qty_out: sent, lots: dtTakeLots_(pool[l.item_id], sent), source_table: 'purchase.stock_transfer', source_id: t.id, exact: true }])[0];
+      var value = Ledger.r2(-Number(out.value)), inn = null, inV = 0;
+      if (rq > 0) { inn = Stock.follow(tx, user, out, { movement_type: 'transfer_in', date: date, item_id: l.item_id, location_id: t.to_location_id, source_table: 'purchase.stock_transfer', source_id: t.id }, rq); inV = Ledger.r2(Number(inn.value)); }
       var sv = Ledger.r2(value - inV);
       if (sv > 0) { shortV += sv; var led = dtStockLedger_(user, it); byLedger[led] = Ledger.r2((byLedger[led] || 0) + sv); shortNames.push(it.name + ' ' + Ledger.r2(sent - rq)); }
       tx.update('purchase.stock_transfer_line', l.id, { received_qty: rq, short_qty: Ledger.r2(sent - rq), short_reason: String(x.short_reason || '').trim(), in_ledger_id: inn ? inn.id : '' });
@@ -406,7 +453,8 @@ function apiTransferCancel_(p, user) {
   var lines = Store.find('purchase.stock_transfer_line', function (l) { return l.stock_transfer_id === t.id; });
   Tx.run('stock_transfer_cancel', user, function (tx) {
     var date = dtDay_();
-    lines.forEach(function (l) { dtMovePair_(tx, user, l.item_id, t.transit_location_id, t.from_location_id, dtNum_(l.qty), date, t.id, true); });
+    var pool = dtTransitLots_(t);
+    lines.forEach(function (l) { dtMovePair_(tx, user, l.item_id, t.transit_location_id, t.from_location_id, dtNum_(l.qty), date, t.id, true, dtTakeLots_(pool[l.item_id], dtNum_(l.qty))); });
     tx.update('purchase.stock_transfer', t.id, { status: 'cancelled' }, p.version);
     tx.log('purchase.stock_transfer', t.id, 'cancel', p.reason);
   });
@@ -426,7 +474,7 @@ function apiAdjustments_(p, user) {
   var all = Store.find('purchase.inventory_adjustment', function (a) { return a.company_id === user.companyId; }).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
   return { rows: all.slice(0, 80).map(function (a) { return dtAdjRow_(a, names); }), places: dtStockPlaces_(user), inReasons: ADJ_IN_REASONS_, outReasons: ADJ_OUT_REASONS_,
     limit: dtNum_(Config.setting(user.companyId, 'stock.adjust_approval_above', '0')), canCreate: user.can('purchase.inventory_adjustment.create'), canApprove: user.can('purchase.inventory_adjustment.approve'),
-    items: Store.find('mdm.item', function (i) { return dtBool_(i.is_stocked) && i.status !== 'inactive'; }).map(function (i) { return { id: i.id, name: i.name, code: i.code || '', uom: i.base_uom || '' }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) };
+    items: Store.find('mdm.item', function (i) { return dtBool_(i.is_stocked) && i.status !== 'inactive'; }).map(function (i) { return { id: i.id, name: i.name, code: i.code || '', uom: i.base_uom || '', batch: Stock.tracked(i), expiry: String(i.tracking) === 'batch_expiry' && user.modules.EXP !== false }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) };
 }
 /** The cost an adjustment line is valued at, before it posts. */
 function dtAdjUnit_(user, it, locId, given) {
@@ -455,12 +503,28 @@ function apiAdjustSave_(p, user) {
     if (x.unit_cost !== '' && x.unit_cost != null && !(Number(x.unit_cost) >= 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter the cost as a number' }); return; }
     var unit = dtAdjUnit_(user, it, loc.id, dir === 'in' ? x.unit_cost : '');
     if (dir === 'in' && !(unit > 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter its cost (nothing to take it from)' }); return; }
-    if (dir === 'out') { var k = it.id + '|' + loc.id; outBy[k] = (outBy[k] || 0) + q; }
-    lines.push({ item_id: it.id, location_id: loc.id, direction: dir, qty: q, reason: x.reason, unit_cost: dir === 'in' ? Math.round(unit * 1e6) / 1e6 : '', est: Ledger.r2(q * unit), it: it, loc: loc });
+    // Drop 9.2: batches. Goods out may name a batch (any status: expired goods are written off by naming them); goods in go into
+    // a batch kept already or a new one.
+    var lotId = '', lt = null, nb = null;
+    if (Stock.tracked(it)) {
+      if (x.lot_id) { lt = Store.get('purchase.stock_lot', x.lot_id); if (!lt || lt.item_id !== it.id) { errs.push({ field: 'line' + i, message: it.name + ': not a batch of this item' }); return; } lotId = lt.id; }
+      if (dir === 'out' && !lotId && x.reason === 'expired') { errs.push({ field: 'line' + i, message: it.name + ': pick the batch that expired' }); return; }
+      if (dir === 'in' && lt && ['rejected', 'recalled'].indexOf(lt.status) >= 0) { errs.push({ field: 'line' + i, message: it.name + ': batch ' + lt.lot_no + ' is ' + lt.status + '; it takes no more goods' }); return; }
+      if (dir === 'in' && !lotId) { var e0 = errs.length; dtLotCheck_(user, it, x, 'line' + i, errs); if (errs.length > e0) return; nb = { batch_no: dtLotNo_(x.batch_no), mfg_date: x.mfg_date || '', expiry_date: x.expiry_date || '' }; }
+    }
+    if (dir === 'out') { var k = it.id + '|' + loc.id + '|' + lotId; outBy[k] = (outBy[k] || 0) + q; }
+    lines.push({ item_id: it.id, location_id: loc.id, direction: dir, qty: q, reason: x.reason, unit_cost: dir === 'in' ? Math.round(unit * 1e6) / 1e6 : '', est: Ledger.r2(q * unit), it: it, loc: loc, lot_id: lotId, nb: nb });
   });
   if (!lines.length && !errs.length) errs.push({ field: 'lines', message: 'Add what changed' });
   Object.keys(outBy).forEach(function (k) {
-    var a = k.split('|'), free = (apiStockAt_({ locId: a[1] }, user).rows.filter(function (r) { return r.itemId === a[0]; })[0] || { qty: 0 }).qty;
+    var a = k.split('|'), free;
+    if (a[2]) {
+      var tree = [a[1]].concat(Stock._inside(a[1]));
+      free = Ledger.r2(Store.find('purchase.stock_balance', function (b) { return b.item_id === a[0] && b.lot_id === a[2] && tree.indexOf(b.location_id) >= 0; }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0));
+      if (outBy[k] > free + 1e-9) errs.push({ field: 'lines', message: items[a[0]].name + ' batch ' + Store.get('purchase.stock_lot', a[2]).lot_no + ': only ' + free + ' in ' + Store.get('mdm.location', a[1]).name });
+      return;
+    }
+    free = (apiStockAt_({ locId: a[1] }, user).rows.filter(function (r) { return r.itemId === a[0]; })[0] || { qty: 0 }).qty;
     if (outBy[k] > free + 1e-9) errs.push({ field: 'lines', message: items[a[0]].name + ': only ' + free + ' free in ' + Store.get('mdm.location', a[1]).name });
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
@@ -472,7 +536,8 @@ function apiAdjustSave_(p, user) {
       status: needs ? 'pending' : 'posted', loss_value: 0, gain_value: 0, requested_by: user.id });
     var rows = lines.map(function (l, i) {
       return tx.insert('purchase.inventory_adjustment_line', { inventory_adjustment_id: a.id, line_no: i + 1, item_id: l.item_id, location_id: l.location_id, direction: l.direction, qty: l.qty, reason: l.reason,
-        unit_cost: l.unit_cost, value: l.direction === 'in' ? l.est : -l.est, branch_id: l.loc.branch_id });
+        unit_cost: l.unit_cost, value: l.direction === 'in' ? l.est : -l.est, branch_id: l.loc.branch_id, lot_id: l.lot_id || '',
+        batch_no: l.nb ? l.nb.batch_no : '', mfg_date: l.nb && l.nb.mfg_date ? dtDay_(l.nb.mfg_date) : '', expiry_date: l.nb && l.nb.expiry_date ? dtDay_(l.nb.expiry_date) : '' });
     });
     if (needs) {
       var tt = Store.find('mdm.transaction_type', function (t) { return t.code === 'stock_adjustment'; })[0];
@@ -496,12 +561,13 @@ function dtAdjPost_(tx, user, a, rows) {
   rows.forEach(function (l) {
     var it = items[l.item_id], q = dtNum_(l.qty), led = dtStockLedger_(user, it), mv;
     if (l.direction === 'out') {
-      mv = Stock.move(tx, user, [{ movement_type: 'adjustment', date: date, item_id: l.item_id, location_id: l.location_id, qty_out: q, source_table: 'purchase.inventory_adjustment', source_id: a.id }])[0];
+      mv = Stock.move(tx, user, [{ movement_type: 'adjustment', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: q, source_table: 'purchase.inventory_adjustment', source_id: a.id }])[0];
       var v = Ledger.r2(-Number(mv.value)); loss += v; cr[led] = Ledger.r2((cr[led] || 0) + v);
       tx.update('purchase.inventory_adjustment_line', l.id, { unit_cost: q ? Math.round(v / q * 1e6) / 1e6 : 0, value: -v, stock_ledger_id: mv.id });
     } else {
       var unit = dtNum_(l.unit_cost) || dtAdjUnit_(user, it, l.location_id, '');
-      mv = Stock.move(tx, user, [{ movement_type: 'adjustment', date: date, item_id: l.item_id, location_id: l.location_id, qty_in: q, unit_cost: unit, source_table: 'purchase.inventory_adjustment', source_id: a.id }])[0];
+      var inLot = l.lot_id || (l.batch_no ? dtLotFor_(tx, user, it, { batch_no: l.batch_no, mfg_date: l.mfg_date, expiry_date: l.expiry_date, date: date }) : '');
+      mv = Stock.move(tx, user, [{ movement_type: 'adjustment', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: inLot, qty_in: q, unit_cost: unit, source_table: 'purchase.inventory_adjustment', source_id: a.id }])[0];
       var g = Ledger.r2(Number(mv.value)); gain += g; dr[led] = Ledger.r2((dr[led] || 0) + g);
       tx.update('purchase.inventory_adjustment_line', l.id, { unit_cost: Math.round(unit * 1e6) / 1e6, value: g, stock_ledger_id: mv.id });
     }
@@ -522,7 +588,8 @@ function apiAdjustGet_(p, user) {
     canCancel: a.status === 'pending' && (a.requested_by === user.id || user.can('purchase.inventory_adjustment.approve')),
     lines: Store.find('purchase.inventory_adjustment_line', function (l) { return l.inventory_adjustment_id === a.id; }).sort(function (x, y) { return dtNum_(x.line_no) - dtNum_(y.line_no); }).map(function (l) {
       var it = items[l.item_id] || {};
-      return { item: it.name || '', code: it.code || '', uom: it.base_uom || '', place: dtLocPath_(l.location_id), direction: l.direction, qty: dtNum_(l.qty), reason: l.reason, unit: dtNum_(l.unit_cost), value: dtNum_(l.value) };
+      return { item: it.name || '', code: it.code || '', uom: it.base_uom || '', place: dtLocPath_(l.location_id), direction: l.direction, qty: dtNum_(l.qty), reason: l.reason, unit: dtNum_(l.unit_cost), value: dtNum_(l.value),
+        batch: l.lot_id ? (Store.get('purchase.stock_lot', l.lot_id) || {}).lot_no || '' : l.batch_no || '' };
     }) });
 }
 

@@ -15,7 +15,7 @@ var NUMBER_TARGETS = { sales_order: ['sales.sales_order', 'so_no'], delivery: ['
   debit_note: ['purchase.debit_note', 'debit_no'], credit_note: ['sales.credit_note', 'credit_no'], landed_cost: ['purchase.landed_cost', 'lc_no'], job_work_challan: ['purchase.job_work_challan', 'challan_no'],
   rfq: ['purchase.rfq', 'rfq_no'], vendor_contract: ['purchase.vendor_contract', 'contract_no'],
   refund_voucher: ['fin.refund_voucher', 'refund_no'], freight_payment: ['purchase.freight_payment', 'freight_no'],
-  stock_transfer: ['purchase.stock_transfer', 'transfer_no'], inventory_adjustment: ['purchase.inventory_adjustment', 'adj_no'] };
+  stock_transfer: ['purchase.stock_transfer', 'transfer_no'], inventory_adjustment: ['purchase.inventory_adjustment', 'adj_no'], batch_recall: ['purchase.batch_recall', 'recall_no'] };
 var Numbers = {
   format: function (pattern, n, ctx) {
     var fy = String(ctx.fy || ''), y = ctx.date ? new Date(ctx.date) : new Date();
@@ -190,30 +190,118 @@ var Stock = {
   /**
    * Add value to goods in stock without moving quantity (freight, duty, job work). m: {item_id, location_id, lot_id?, value, date, source_table, source_id}
    * Drop 9.1: when the goods were put away inside the place, the value is shared over the places that hold them, by quantity.
+   * Drop 9.2: and over the batches that hold them (only the named batch when lot_id is given).
    */
   revalue: function (tx, user, m) {
     var value = Ledger.r2(m.value);
     if (!value) return null;
-    var parts = [{ loc: m.location_id, b: Stock._b(tx, m.item_id, m.location_id, m.lot_id) }];
-    if (!m.lot_id) Stock._inside(m.location_id).forEach(function (id) { var b = Stock._b(tx, m.item_id, id, ''); if (b.on_hand > 0) parts.push({ loc: id, b: b }); });
-    var held = parts.filter(function (x) { return x.b.on_hand > 0; });
-    if (held.length > 1 || (held.length === 1 && held[0].loc !== m.location_id)) parts = held; else parts = parts.slice(0, 1);
+    var places = [m.location_id].concat(Stock._inside(m.location_id)), rank = {}, item = Store.get('mdm.item', m.item_id), cmp = Stock._cmp(item);
+    places.forEach(function (id, i) { rank[id] = i; });
+    var held = Stock._bals(tx, m.item_id, places).filter(function (b) { return b.on_hand > 0 && (!m.lot_id || (b.lot_id || '') === m.lot_id); })
+      .map(function (b) { return { loc: b.location_id, b: b, lot_id: b.lot_id || '', lot: b.lot_id ? Store.get('purchase.stock_lot', b.lot_id) : null }; })
+      .sort(function (x, y) { return rank[x.loc] - rank[y.loc] || cmp(x, y); });
+    var parts = held.length ? held : [{ loc: m.location_id, b: Stock._b(tx, m.item_id, m.location_id, m.lot_id), lot_id: m.lot_id || '' }];
     var tot = parts.reduce(function (s, x) { return s + Math.max(0, x.b.on_hand); }, 0), given = 0, first = null;
     parts.forEach(function (x, i) {
       var v = i === parts.length - 1 ? Ledger.r2(value - given) : Ledger.r2(value * x.b.on_hand / tot); given = Ledger.r2(given + v);
       if (!v) return;
-      var led = tx.insert('purchase.stock_ledger', { movement_date: m.date || new Date(), movement_type: 'adjustment', item_id: m.item_id, location_id: x.loc, lot_id: m.lot_id || '',
+      var led = tx.insert('purchase.stock_ledger', { movement_date: m.date || new Date(), movement_type: 'adjustment', item_id: m.item_id, location_id: x.loc, lot_id: x.lot_id,
         qty_in: 0, qty_out: 0, unit_cost: 0, value: v, source_table: m.source_table, source_id: m.source_id, posted_by: user.id, posted_at: new Date() });
       x.b.value = Ledger.r2(x.b.value + v); Stock._save(tx, x.b);
       first = first || led;
     });
     return first;
   },
-  /** Free stock in a place and the usable places inside it (on hand less reserved). */
+  /** Free stock in a place and the usable places inside it (on hand less reserved). Drop 9.2: batches that may not be used today do not count. */
   available: function (tx, itemId, locId) {
-    var b = Stock._b(tx, itemId, locId, ''), free = b.on_hand - b.reserved;
-    Stock._inside(locId).forEach(function (id) { var x = Stock._b(tx, itemId, id, ''); free += x.on_hand - x.reserved; });
+    var day = dtDay_(), free = 0;
+    Stock._bals(tx, itemId, [locId].concat(Stock._inside(locId))).forEach(function (b) { if (Stock.lotUsable(b.lot_id, day)) free += b.on_hand; free -= b.reserved; });
     return free;
+  },
+  /** Drop 9.2: is the item kept by batch? */
+  tracked: function (item) { return !!item && /batch/.test(String(item.tracking || '')); },
+  /** Drop 9.2: may goods of this batch be used on this day? No batch always may; a batch must be available and within its expiry and retest dates. */
+  lotUsable: function (lotId, day) {
+    if (!lotId) return true;
+    var l = Store.get('purchase.stock_lot', lotId); if (!l) return true;
+    if (l.status && l.status !== 'available') return false;
+    var d = dtDay_(day);
+    if (l.expiry_date && dtDay_(l.expiry_date) < d) return false;
+    if (l.retest_date && dtDay_(l.retest_date) < d) return false;
+    return true;
+  },
+  /** Drop 9.2: the share of a batch's shelf life still left on a day, in % (100 when it does not expire). */
+  lotLife: function (lot, item, day) {
+    if (!lot || !lot.expiry_date) return 100;
+    var D = 86400000, exp = dtDay_(lot.expiry_date).getTime(), d = dtDay_(day).getTime();
+    var total = lot.mfg_date ? (exp - dtDay_(lot.mfg_date).getTime()) / D : dtNum_((item || {}).shelf_life_days) || (lot.received_on ? (exp - dtDay_(lot.received_on).getTime()) / D : 0);
+    if (!(total > 0)) return exp >= d ? 100 : 0;
+    return Math.max(0, Math.min(100, Math.round((exp - d) / D / total * 1000) / 10));
+  },
+  /** Drop 9.2: the order batches go out in: no batch (stock from before batches were kept) first, then earliest expiry (or oldest received), then the batch number. */
+  _cmp: function (item) {
+    var fifo = item && item.pick_rule === 'fifo';
+    var t = function (x) { return x ? dtDay_(x).getTime() : 8.64e15; };
+    var c = function (x, y) { return x === y ? 0 : x < y ? -1 : 1; };
+    return function (a, b) {
+      if (!a.lot_id !== !b.lot_id) return a.lot_id ? 1 : -1;
+      var la = a.lot || {}, lb = b.lot || {};
+      return (fifo ? 0 : c(t(la.expiry_date), t(lb.expiry_date))) || c(t(la.received_on || la.mfg_date), t(lb.received_on || lb.mfg_date))
+        || String(la.lot_no || '').localeCompare(String(lb.lot_no || ''), undefined, { numeric: true });
+    };
+  },
+  /** Drop 9.2: every batch balance of an item in these places (as kept in this save). */
+  _bals: function (tx, itemId, locIds) {
+    var set = {}, out = [], seen = {};
+    locIds.forEach(function (id) { set[id] = true; });
+    var add = function (locId, lotId) { var k = locId + '|' + (lotId || ''); if (seen[k]) return; seen[k] = true; out.push(Stock._b(tx, itemId, locId, lotId || '')); };
+    Store.find('purchase.stock_balance', function (x) { return x.item_id === itemId && set[x.location_id]; }).forEach(function (r) { add(r.location_id, r.lot_id); });
+    Object.keys(tx._bal || {}).forEach(function (k) { var b = tx._bal[k]; if (b.item_id === itemId && set[b.location_id]) add(b.location_id, b.lot_id); });
+    return out;
+  },
+  /**
+   * Drop 9.2: which batches (and places) goods would come out of, in pick order: {parts: [{loc, lot, q}], short, have, skipped}.
+   * Only batches that may be used; o.minLifePct skips batches with less shelf life left (a customer's minimum). o.exact: the place itself only.
+   */
+  plan: function (tx, itemId, locId, qty, o) {
+    o = o || {};
+    var item = Store.get('mdm.item', itemId), day = dtDay_(o.day), places = o.exact ? [locId] : [locId].concat(Stock._inside(locId)), rank = {}, skipped = 0;
+    places.forEach(function (id, i) { rank[id] = i; });
+    var cmp = Stock._cmp(item);
+    var rows = Stock._bals(tx, itemId, places).filter(function (b) { return b.on_hand > 0.00001; })
+      .map(function (b) { return { b: b, lot_id: b.lot_id || '', lot: b.lot_id ? Store.get('purchase.stock_lot', b.lot_id) : null }; })
+      .filter(function (r) {
+        if (!Stock.lotUsable(r.lot_id, day)) return false;
+        if (o.minLifePct && r.lot && Stock.lotLife(r.lot, item, day) < o.minLifePct) { skipped += r.b.on_hand; return false; }
+        return true;
+      }).sort(function (a, b) { return cmp(a, b) || rank[a.b.location_id] - rank[b.b.location_id]; });
+    var left = qty, parts = [];
+    rows.forEach(function (r) { if (left <= 0.00001) return; var t = Math.min(r.b.on_hand, left); parts.push({ loc: r.b.location_id, lot: r.lot_id, q: t }); left -= t; });
+    return { parts: parts, short: left > 0.00001 ? left : 0, have: qty - (left > 0.00001 ? left : 0), skipped: skipped };
+  },
+  /** Drop 9.2: the movements a goods-out row stands for (one per batch and place). */
+  parts: function (row) { return row ? row._parts || [row] : []; },
+  /** Several movements shown as one row (its id is the first's). */
+  _join: function (rows, m) {
+    if (rows.length === 1) return rows[0];
+    var parts = []; rows.forEach(function (r) { Stock.parts(r).forEach(function (x) { parts.push(x); }); });
+    if (!parts.length) return { id: '', value: 0, unit_cost: 0, qty_out: 0, qty_in: 0, location_id: m.location_id, lot_id: '', _parts: [] };
+    var val = Ledger.r2(parts.reduce(function (s, r) { return s + Number(r.value); }, 0));
+    var qo = parts.reduce(function (s, r) { return s + Number(r.qty_out || 0); }, 0), qi = parts.reduce(function (s, r) { return s + Number(r.qty_in || 0); }, 0);
+    return { id: parts[0].id, value: val, unit_cost: Math.round(Math.abs(val) / ((qo || qi) || 1) * 1e6) / 1e6, qty_out: qo, qty_in: qi, location_id: m.location_id, lot_id: parts.length === 1 ? parts[0].lot_id : '', _parts: parts };
+  },
+  /**
+   * Drop 9.2: goods that left (outRow) go into another place batch by batch at the cost they left at. tpl: the movement without
+   * quantity or batch. qty: only this much (goods short on arrival: the last batches are the ones short).
+   */
+  follow: function (tx, user, outRow, tpl, qty) {
+    var left = qty == null ? Infinity : Number(qty), ins = [];
+    Stock.parts(outRow).forEach(function (p) {
+      var q = Math.min(Number(p.qty_out), left); if (q <= 0.00001) return; left -= q;
+      ins.push(Object.assign({}, tpl, { lot_id: p.lot_id || '', qty_in: q, qty_out: 0, unit_cost: Number(p.qty_out) ? -Number(p.value) / Number(p.qty_out) : 0 }));
+    });
+    if (!ins.length) return null;
+    return Stock._join(Stock.move(tx, user, ins), tpl);
   },
   /** Write stock movements and keep stock_balance in step. m: {movement_type, date, item_id, location_id, lot_id?, qty_in, qty_out, unit_cost, source_table, source_id} */
   move: function (tx, user, moves) {
@@ -229,34 +317,49 @@ var Stock = {
     return moves.map(function (m) {
       var item = Store.get('mdm.item', m.item_id);
       if (!item || !dtBool_(item.is_stocked)) throw new DtError('stock', 'Not a stocked item');
-      var b = Stock._b(tx, m.item_id, m.location_id, m.lot_id);
-      var qin = Number(m.qty_in || 0), qout = Number(m.qty_out || 0);
       var loc = Store.get('mdm.location', m.location_id);
-      // Drop 9.1: not enough in the place itself, so the rest comes from the usable places inside it (bins), in order
-      if (qout && !qin && !m.lot_id && !m.exact && b.on_hand - qout < -0.00001) {
+      // Drop 9.2: batches chosen by the person: one movement per batch
+      if (m.lots && m.lots.length) {
+        return Stock._join(Stock._move(tx, user, m.lots.filter(function (x) { return Number(x.qty) > 0; }).map(function (x) {
+          var c = Object.assign({}, m, { lot_id: x.lot_id || '', qty_out: Number(x.qty), qty_in: 0, noLots: true }); delete c.lots; return c;
+        })), m);
+      }
+      var qin = Number(m.qty_in || 0), qout = Number(m.qty_out || 0);
+      // Drop 9.2: a batch item going out with no batch named: the batches that may be used, earliest due first
+      if (qout && !qin && !m.lot_id && !m.noLots && Stock.tracked(item)) {
+        var pl = Stock.plan(tx, m.item_id, m.location_id, qout, { exact: m.exact, minLifePct: m.min_life_pct, day: m.date });
+        if (pl.short) {
+          var hv = Ledger.r2(pl.have);
+          if (!(loc && dtBool_(loc.allow_negative))) throw new DtError('stock', 'msg.not_enough_stock', [{ field: 'qty', code: 'stock', n: hv,
+            message: 'Stock is not enough: ' + hv + ' can be used here' + (pl.skipped ? ' (' + Ledger.r2(pl.skipped) + ' more has less than ' + m.min_life_pct + ' % of its shelf life left)' : '') }]);
+          pl.parts.push({ loc: m.location_id, lot: '', q: pl.short });
+        }
+        return Stock._join(Stock._move(tx, user, pl.parts.map(function (x) { return Object.assign({}, m, { location_id: x.loc, lot_id: x.lot, qty_out: x.q, exact: true, noLots: true }); })), m);
+      }
+      var b = Stock._b(tx, m.item_id, m.location_id, m.lot_id);
+      // Drop 9.1: not enough in the place itself, so the rest comes from the usable places inside it (bins), in order (Drop 9.2: of the same batch)
+      if (qout && !qin && !m.exact && b.on_hand - qout < -0.00001) {
         var inside = Stock._inside(m.location_id);
         if (inside.length) {
           var left = qout, parts = [], take = Math.min(Math.max(0, b.on_hand), left);
           if (take > 0) { parts.push({ loc: m.location_id, q: take }); left -= take; }
-          inside.forEach(function (id) { if (left <= 0.00001) return; var x = Stock._b(tx, m.item_id, id, ''); var t = Math.min(Math.max(0, x.on_hand), left); if (t > 0) { parts.push({ loc: id, q: t }); left -= t; } });
+          inside.forEach(function (id) { if (left <= 0.00001) return; var x = Stock._b(tx, m.item_id, id, m.lot_id); var t = Math.min(Math.max(0, x.on_hand), left); if (t > 0) { parts.push({ loc: id, q: t }); left -= t; } });
           if (left > 0.00001) {
             var have = Ledger.r2(qout - left);
             if (!(loc && dtBool_(loc.allow_negative))) throw new DtError('stock', 'msg.not_enough_stock', [{ field: 'qty', code: 'stock', message: 'Stock is not enough: ' + have + ' left here and in the places inside', n: have }]);
             parts.push({ loc: m.location_id, q: left });
           }
-          var rows = Stock._move(tx, user, parts.map(function (x) { return Object.assign({}, m, { location_id: x.loc, qty_out: x.q, exact: true }); }));
-          var val = Ledger.r2(rows.reduce(function (s, r) { return s + Number(r.value); }, 0));
-          return { id: rows[0].id, value: val, unit_cost: Math.round(-val / qout * 1e6) / 1e6, qty_out: qout, qty_in: 0, location_id: m.location_id, _parts: rows };
+          return Stock._join(Stock._move(tx, user, parts.map(function (x) { return Object.assign({}, m, { location_id: x.loc, qty_out: x.q, exact: true, noLots: true }); })), m);
         }
       }
       var avg = b.on_hand > 0 ? b.value / b.on_hand : Number(m.unit_cost || 0);
       var unit = qin ? Number(m.unit_cost || 0) : avg;
-      if (qout && b.on_hand - qout < -0.00001 && !(loc && dtBool_(loc.allow_negative))) throw new DtError('stock', 'msg.not_enough_stock', [{ field: 'qty', code: 'stock', message: 'Stock is not enough: ' + b.on_hand + ' left', n: b.on_hand }]);
+      if (qout && b.on_hand - qout < -0.00001 && !(loc && dtBool_(loc.allow_negative))) throw new DtError('stock', 'msg.not_enough_stock', [{ field: 'qty', code: 'stock', message: 'Stock is not enough: ' + Ledger.r2(b.on_hand) + ' left', n: b.on_hand }]);
       var value = Ledger.r2(qin * unit - qout * unit);
       var led = tx.insert('purchase.stock_ledger', {
         movement_date: m.date || new Date(), movement_type: m.movement_type, item_id: m.item_id, location_id: m.location_id, lot_id: m.lot_id || '',
         qty_in: qin, qty_out: qout, unit_cost: Math.round(unit * 1e6) / 1e6, value: value, source_table: m.source_table, source_id: m.source_id,
-        posted_by: user.id, posted_at: new Date()
+        posted_by: user.id, posted_at: new Date(), pick_reason: m.pick_reason || ''
       });
       b.on_hand += qin - qout; b.value = Ledger.r2(b.value + value);
       Stock._save(tx, b);
