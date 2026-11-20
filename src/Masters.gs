@@ -82,16 +82,17 @@ function dtPartyLookups_(user) {
     categories: Store.find('mdm.business_category', function (b) { return b.company_id === user.companyId && dtBool_(b.is_active); })
       .sort(function (a, b) { return a.sort_order - b.sort_order; }).map(function (b) { return { id: b.id, group: b.group_name, name: b.name }; }),
     partyTypes: col('mdm.party', 'party_type'), msme: col('mdm.party', 'msme_category'), gstReg: col('mdm.party', 'gst_registration'),
-    segments: col('mdm.customer', 'segment'), customerStatus: col('mdm.customer', 'status'), creditStatus: col('mdm.customer', 'credit_status'),
+    // customers come back with the sales module (mdm.customer is not in the purchase dictionary)
+    segments: [], customerStatus: [], creditStatus: [],
     vendorCategories: col('mdm.vendor', 'vendor_category'), vendorStatus: col('mdm.vendor', 'status'), labels: col('mdm.party_contact_point', 'label'),
     terms: Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
     tdsCodes: dtTdsCodes_(user), tdsOn: Config.setting(user.companyId, 'tds.enabled', 'no') === 'yes',
     priceLists: Store.find('mdm.price_list', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
     salespeople: Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status === 'active'; }).map(function (e) { return { id: e.id, name: e.display_name }; }),
     can: {
-      customer: mods.C3 !== false && (user.can('mdm.customer.create') || user.can('mdm.customer.edit')),
+      customer: false,
       vendor: mods.C4 !== false && (user.can('mdm.vendor.create') || user.can('mdm.vendor.edit')),
-      customerModule: mods.C3 !== false, vendorModule: mods.C4 !== false,
+      customerModule: false, vendorModule: mods.C4 !== false,
       party: user.can('mdm.party.edit'), create: user.can('mdm.party.create'), contacts: user.can('mdm.party.contacts'),
       credit: user.can('mdm.customer.credit.edit'), vendorAccounts: user.can('mdm.vendor.accounts.edit'), verify: user.can('mdm.party.verify')
     }
@@ -154,7 +155,7 @@ function apiPartySave_(p, user) {
   var L = dtPartyLookups_(user), countries = dtCountries_(), errs = [];
   var oldC = before ? Store.find('mdm.customer', function (k) { return k.party_id === before.id; })[0] : null;
   var oldV = before ? Store.find('mdm.vendor', function (k) { return k.party_id === before.id; })[0] : null;
-  var wantC = !!p.isCustomer || !!oldC, wantV = !!p.isVendor || !!oldV;
+  var wantC = false, wantV = !!p.isVendor || !!oldV;   // vendors only here; the customer role comes back with sales
   // Finance-only edits: credit fields of a customer, payment fields of a vendor
   var mayParty = !before ? user.can('mdm.party.create') : (user.can('mdm.party.edit') || (oldC && user.can('mdm.customer.edit')) || (oldV && user.can('mdm.vendor.edit')));
   // "Save contacts" is its own feature: it lets a user keep phones, emails and contact people up to date without changing the party itself,
@@ -168,7 +169,7 @@ function apiPartySave_(p, user) {
   if (!mayParty) throw new DtError('no_access', 'msg.no_access');
   if (!wantC && !wantV) errs.push({ field: 'roles', message: 'msg.pick_role' });
   var writeContacts = !before || canContacts;
-  if (p.isCustomer && !oldC && !(L.can.customerModule && user.can('mdm.customer.create'))) errs.push({ field: 'roles', message: 'msg.no_access' });
+  if (p.isCustomer) errs.push({ field: 'roles', message: 'Customers come with the sales module' });
   if (p.isVendor && !oldV && !(L.can.vendorModule && user.can('mdm.vendor.create'))) errs.push({ field: 'roles', message: 'msg.no_access' });
 
   // identity

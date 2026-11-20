@@ -27,6 +27,7 @@ const balanced = je => { const ls = Store.find('fin.journal_line', l => l.journa
 check('TDS is off until switched on; ledgers and codes are set up', setting('tds.enabled') === 'no' && !!setting('ledger.tds_payable') && !!setting('ledger.purchase_returns')
   && Store.find('mdm.tax_code', t => t.kind === 'tds').length === 8);
 check('number series DN, LC, JW', ['debit_note', 'landed_cost', 'job_work_challan'].every(t => Store.find('mdm.number_series', n => n.document_type === t).length === 1));
+ok(api('modules.apply', { changes: [{ code: 'JOB', on: false }] }, dt), 'job off');   // purchase system: job work starts on
 check('tiles: Accounts sees debit notes and freight; job work stays hidden without its module', tiles(acct).includes('debit_notes') && tiles(acct).includes('landed') && !tiles(store).includes('jobwork'), [tiles(acct), tiles(store)]);
 
 // ================= 1. items and vendors

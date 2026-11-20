@@ -3,12 +3,12 @@
  * Phase 1 · dd-1.0
  */
 var DT = {
-  CLIENT: 'demo',                 // client code; names every file <client>_<schema>
-  ROOT_PATH: ['DigiTrans', 'demo'],
-  CONFIG_NAME: 'demo_config',
+  CLIENT: 'pms',                  // client code; names every file <client>_<schema>
+  ROOT_PATH: ['DigiTrans', 'purchase'],
+  CONFIG_NAME: 'pms_config',
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
-  DD_VERSION: '1.20',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: 'pms-1.0',           // the purchase subset of dd-1.20; raise whenever dd_table or dd_column changes
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
 };

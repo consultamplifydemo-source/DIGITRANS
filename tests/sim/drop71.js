@@ -6,7 +6,7 @@ const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).jo
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'ravi@demo.in', ['CLIENT_SUPER']);
 const pexec = addUser(dt, 'Priya Purchase', 'priya@demo.in', ['PURCHASE_EXEC']);
-const exec = addUser(dt, 'Asha Sales', 'asha@demo.in', ['SALES_EXEC']);
+const exec = addUser(dt, 'Hari HR', 'hari@demo.in', ['HR_MGR']);   // purchase system: someone outside purchase and accounts
 const accMgr = addUser(dt, 'Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR']);
 const acct = addUser(dt, 'Biju Accounts', 'biju@demo.in', ['ACCOUNTANT']);
 const store = addUser(dt, 'Chandran Stores', 'chandran@demo.in', ['STOREKEEPER']);
@@ -21,8 +21,8 @@ check('the setting starts on for a new company (switched off by the older tests\
 setS('parties.require_documents', 'yes');
 let r = api('parties.save', party({ name: 'Kochi Fasteners', phone: '9847100001', gstin: '32AAACK1111F1Z1', pan: 'AAACK1111F', party_type: 'company', customer: false, vendor: true }), pexec);
 check('a new vendor without documents is refused: GST certificate, PAN card and cancelled cheque named', !r.ok && /doc_gst_certificate/.test(err(r)) && /doc_pan_card/.test(err(r)) && /doc_cancelled_cheque/.test(err(r)), r);
-r = api('parties.save', Object.assign(party({ name: 'Sharma Traders', phone: '9847012345' }), { documents: [doc('pan_card')] }), exec);
-check('a customer without GST needs the no-GST declaration (and no cheque)', !r.ok && /doc_no_gst_declaration/.test(err(r)) && !/cheque/.test(err(r)), r);
+r = api('parties.save', Object.assign(party({ name: 'Sharma Traders', phone: '9847012345' }), { documents: [doc('pan_card')] }), pexec);
+check('a vendor without GST needs the no-GST declaration and the cheque', !r.ok && /doc_no_gst_declaration/.test(err(r)) && /cheque/.test(err(r)), r);
 r = api('parties.save', Object.assign(party({ name: 'Kochi Fasteners', phone: '9847100001', gstin: '32AAACK1111F1Z1', pan: 'AAACK1111F', party_type: 'company', customer: false, vendor: true }),
   { documents: [doc('gst_certificate'), doc('pan_card'), { kind: 'cancelled_cheque', dataUrl: 'data:text/plain;base64,aGVsbG8=', fileName: 'x.txt' }] }), pexec);
 check('only PDFs and photos are taken', !r.ok && /PDF or a photo/.test(err(r)), r);
@@ -34,25 +34,25 @@ const driveFiles = kdocs.map(d => G.files[d.file_ref]);
 check('saved with three documents filed in Drive, labelled by party and kind', kdocs.length === 3 && Object.keys(G.files).length === filesBefore + 3 && driveFiles.every(f => /^Kochi Fasteners - (GST|PAN|Cancelled)/.test(f.name)), driveFiles.map(f => f && f.name));
 const folderOf = id => G.folders[G.files[id].parent];
 check('in documents › parties › Kochi Fasteners', folderOf(kdocs[0].file_ref).name === 'Kochi Fasteners' && G.folders[folderOf(kdocs[0].file_ref).parent].name === 'parties');
-const sh = ok(api('parties.save', Object.assign(party({ name: 'Sharma Traders', phone: '9847012345' }), { documents: [doc('pan_card'), doc('no_gst_declaration')] }), exec), 'sh').party;
-check('a customer with the declaration and PAN card is saved', !!sh.id && Store.find('mdm.party_document', d => d.party_id === sh.id).length === 2);
+const sh = ok(api('parties.save', Object.assign(party({ name: 'Sharma Traders', phone: '9847012345' }), { documents: [doc('pan_card'), doc('no_gst_declaration'), doc('cancelled_cheque')] }), pexec), 'sh').party;
+check('a vendor with the declaration, PAN card and cheque is saved', !!sh.id && Store.find('mdm.party_document', d => d.party_id === sh.id).length === 3);
 
 // ================= 2. Accounts' list of parties to verify
-check('Accounts has the Verify parties tile; the sales executive does not', tiles(accMgr).includes('verify_parties') && tiles(acct).includes('verify_parties') && !tiles(exec).includes('verify_parties'));
+check('Accounts has the Verify parties tile; HR does not', tiles(accMgr).includes('verify_parties') && tiles(acct).includes('verify_parties') && !tiles(exec).includes('verify_parties'));
 let uv = ok(api('parties.unverified', {}, accMgr), 'uv');
 check('both new parties wait for Accounts, with their documents', uv.parties.length === 2 && uv.parties.find(p => p.id === kf.id).documents.length === 3 && uv.parties.find(p => p.id === kf.id).missing.length === 0 && uv.canRetrieve, uv.parties.map(p => p.name));
 const nn = notes(accMgr, /New party to verify: Kochi Fasteners/);
 check('Accounts is told of each new party, and the notice opens the party', nn.length === 1 && nn[0].ref && nn[0].ref.table === 'mdm.party' && nn[0].ref.id === kf.id && nn[0].link === 'verify_parties', nn);
 // imported parties have no documents: they cannot be verified until the documents are added
-ok(api('imports.run', { kind: 'customers', rows: [{ name: 'Menon Stores', party_type: 'proprietorship', business_category: Store.all('mdm.business_category')[0].name, mobile: '9847200001', address_line1: 'Market Road', city: 'Thrissur', state: '32', pin_code: '680001', segment: 'retailer' }] }, sup), 'imp');
+ok(api('imports.run', { kind: 'vendors', rows: [{ name: 'Menon Stores', party_type: 'proprietorship', business_category: Store.all('mdm.business_category')[0].name, mobile: '9847200001', address_line1: 'Market Road', city: 'Thrissur', state: '32', pin_code: '680001', vendor_category: 'goods_supplier' }] }, sup), 'imp');
 const menon = Store.find('mdm.party', p => p.name === 'Menon Stores')[0];
 check('a party imported from Excel is let in without files', !!menon);
 uv = ok(api('parties.unverified', {}, accMgr), 'uv2');
-check('…and shows what it is missing', uv.parties.find(p => p.id === menon.id).missing.join() === 'no_gst_declaration,pan_card');
+check('…and shows what it is missing', uv.parties.find(p => p.id === menon.id).missing.slice().sort().join() === 'cancelled_cheque,no_gst_declaration,pan_card', uv.parties.find(p => p.id === menon.id).missing);
 r = api('parties.verify', { id: menon.id, version: menon.version }, accMgr);
-check('Accounts cannot verify it until the documents are there', !r.ok && /declaration of no GST registration, PAN card copy/.test(err(r)), r);
-ok(api('parties.docAdd', { partyId: menon.id, documents: [doc('no_gst_declaration'), doc('pan_card')] }, exec), 'add');
-check('documents added later', ok(api('parties.docs', { partyId: menon.id }, exec), 'd').missing.length === 0);
+check('Accounts cannot verify it until the documents are there', !r.ok && /declaration of no GST registration/.test(err(r)), r);
+ok(api('parties.docAdd', { partyId: menon.id, documents: [doc('no_gst_declaration'), doc('pan_card'), doc('cancelled_cheque')] }, pexec), 'add');
+check('documents added later', ok(api('parties.docs', { partyId: menon.id }, pexec), 'd').missing.length === 0);
 ok(api('parties.verify', { id: menon.id, version: Store.get('mdm.party', menon.id).version }, accMgr), 'verify');
 check('then it is verified and leaves the list', Store.get('mdm.party', menon.id).verification === 'verified' && !ok(api('parties.unverified', {}, accMgr), 'u3').parties.some(p => p.id === menon.id));
 r = api('parties.verify', { id: kf.id, version: Store.get('mdm.party', kf.id).version }, pexec);
@@ -65,7 +65,7 @@ check('a newer cancelled cheque replaces the older one in the list; both stay in
 // ================= 3. retrieving a document
 const dId = Store.find('mdm.party_document', d => d.party_id === kf.id && d.doc_kind === 'pan_card')[0].id;
 r = api('parties.docGet', { id: dId }, exec);
-check('the sales executive cannot open party documents', !r.ok);
+check('someone outside purchase and accounts cannot open party documents', !r.ok);
 check('nor can the storekeeper', !api('parties.docGet', { id: dId }, store).ok);
 const got = ok(api('parties.docGet', { id: dId }, accMgr), 'get');
 check('Accounts retrieves it: the file comes back as it was filed', got.mime === 'application/pdf' && Buffer.from(got.dataUrl.split(',')[1], 'base64').toString() === '%PDF-1.4 pan');
@@ -89,11 +89,7 @@ const ig = ok(api('items.get', { id: bolt.id }, dt), 'ig');
 check('the item master keeps the purchase rate', Number(ig.item.purchase_rate) === 58);
 
 // ================= 6. every date carries the time of the event
-const ord = (() => { const custId = Store.find('mdm.customer', c => c.party_id === sh.id)[0].id; return ok(api('orders.save', { customerId: custId, lines: [{ item_id: bolt.id, qty: 1, price: 100 }] }, exec), 'o').order; })();
-const ol = ok(api('orders.list', {}, exec), 'ol').find(o => o.id === ord.id) || ok(api('orders.list', {}, exec), 'ol')[0];
-const anyDate = Object.entries(ol).filter(([k, v]) => (k === 'date' || /(_date|Date)$/.test(k)) && typeof v === 'string');
-check('the order list\'s date carries the time it was entered', anyDate.length > 0 && anyDate.every(([k, v]) => !/T18:30:00(\.000)?Z$/.test(v)), ol);
 const pl = ok(api('po.list', {}, pexec), 'pl')[0];
-check('so does the purchase order list', !!pl && Object.entries(pl).filter(([k, v]) => (k === 'date' || /(_date|Date)$/.test(k)) && typeof v === 'string').every(([k, v]) => !/T18:30:00(\.000)?Z$/.test(v)), pl);
-check('a planned date (expected on) stays a date', dtStampTimes_({ id: ord.id, expected_date: '2026-11-20T18:30:00.000Z', date: '2026-11-12T18:30:00.000Z' }).expected_date === '2026-11-20T18:30:00.000Z');
+check('each date on the purchase order list carries the time it was entered', !!pl && Object.entries(pl).filter(([k, v]) => (k === 'date' || /(_date|Date)$/.test(k)) && typeof v === 'string').every(([k, v]) => !/T18:30:00(\.000)?Z$/.test(v)), pl);
+check('a planned date (expected on) stays a date', dtStampTimes_({ id: pl.id, expected_date: '2026-11-20T18:30:00.000Z', date: '2026-11-12T18:30:00.000Z' }).expected_date === '2026-11-20T18:30:00.000Z');
 done();

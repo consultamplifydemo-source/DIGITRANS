@@ -8,8 +8,6 @@
 var ORG_ACTIONS = {
   'branches.list': { fn: function (p, u) { return apiBranches_(p, u); }, p: 'mdm.branch.view' },
   'branches.save': { fn: function (p, u) { return apiBranchSave_(p, u); }, any: ['mdm.branch.create', 'mdm.branch.edit'] },
-  'groups.list': { fn: function (p, u) { return apiGroups_(p, u); }, any: ['mdm.group_entity.edit', 'mdm.group_entity.create'] },
-  'groups.save': { fn: function (p, u) { return apiGroupSave_(p, u); }, any: ['mdm.group_entity.create', 'mdm.group_entity.edit'] },
   'categories.list': { fn: function (p, u) { return apiCategories_(p, u); }, p: 'mdm.item_category.view' },
   'categories.save': { fn: function (p, u) { return apiCategorySave_(p, u); }, any: ['mdm.item_category.create', 'mdm.item_category.edit'] },
   'home.layout': { fn: function (p, u) { return apiHomeLayout_(p, u); } }
@@ -63,47 +61,7 @@ function apiBranchSave_(p, user) {
 }
 
 // ---------------------------------------------------------------- group entities
-function apiGroups_(p, user) {
-  return { relations: dtChoices_('mdm.group_entity', 'relation'), forms: dtChoices_('mdm.group_entity', 'legal_form'),
-    canEdit: user.can('mdm.group_entity.edit') || user.can('mdm.group_entity.create'),
-    parties: Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status === 'active'; }).map(function (x) { return { id: x.id, name: x.name }; }),
-    entities: Store.find('mdm.group_entity', function (g) { return g.company_id === user.companyId; }).map(function (g) {
-      return { id: g.id, version: g.version, name: g.name, relation: g.relation, legal_form: g.legal_form, pan: g.pan || '', cin_llpin: g.cin_llpin || '', gstin: g.gstin || '',
-        holding_pct: g.holding_pct === '' || g.holding_pct == null ? '' : dtNum_(g.holding_pct), common_control: g.common_control || '', party_id: g.party_id || '', party: g.party_id ? dtParty_(g.party_id).name : '',
-        deployment_url: g.deployment_url || '', since: g.since || '', until: g.until || '', note: g.note || '', status: g.status };
-    }) };
-}
-
-/** Holding / subsidiary need a share; a subsidiary is more than half, an associate usually 20-50 %. */
-function apiGroupSave_(p, user) {
-  var old = p.id ? Store.get('mdm.group_entity', p.id) : null, errs = [], co = Store.get('mdm.company', user.companyId) || {};
-  if (p.id && !old) throw new DtError('not_found', 'Not found');
-  if (!String(p.name || '').trim()) errs.push({ field: 'name', message: 'msg.required' });
-  if (dtChoices_('mdm.group_entity', 'relation').indexOf(p.relation) < 0) errs.push({ field: 'relation', message: 'msg.required' });
-  if (dtChoices_('mdm.group_entity', 'legal_form').indexOf(p.legal_form) < 0) errs.push({ field: 'legal_form', message: 'msg.required' });
-  var pan = String(p.pan || '').trim().toUpperCase(), gst = String(p.gstin || '').trim().toUpperCase(), pct = p.holding_pct === '' || p.holding_pct == null ? '' : Number(p.holding_pct);
-  if (pan && !PAN_RE.test(pan)) errs.push({ field: 'pan', message: 'That PAN is not in the right form' });
-  if (pan && dtCompanyPan_(co) && pan === dtCompanyPan_(co)) errs.push({ field: 'pan', message: 'Same PAN as this company: that is a branch, not a separate entity' });
-  if (gst && !GSTIN_RE.test(gst)) errs.push({ field: 'gstin', message: 'That GSTIN is not in the right form' });
-  if (gst && pan && gst.slice(2, 12) !== pan) errs.push({ field: 'gstin', message: 'The GSTIN does not carry that PAN' });
-  if (pct !== '' && (isNaN(pct) || pct < 0 || pct > 100)) errs.push({ field: 'holding_pct', message: 'Between 0 and 100' });
-  if (['subsidiary', 'step_down_subsidiary', 'holding'].indexOf(p.relation) >= 0 && pct !== '' && pct <= 50) errs.push({ field: 'holding_pct', message: 'A subsidiary or holding relation means more than 50 % (or control of the board): enter the share, or pick Associate' });
-  if (['subsidiary', 'holding', 'associate', 'joint_venture'].indexOf(p.relation) >= 0 && pct === '') errs.push({ field: 'holding_pct', message: 'Enter the share held' });
-  if (p.relation === 'sister_concern' && !String(p.common_control || '').trim()) errs.push({ field: 'common_control', message: 'Name the owners, partners or directors in common' });
-  if (p.party_id && !Store.get('mdm.party', p.party_id)) errs.push({ field: 'party_id', message: 'Not found' });
-  if (p.party_id && Store.find('mdm.group_entity', function (g) { return g.party_id === p.party_id && (!old || g.id !== old.id); }).length) errs.push({ field: 'party_id', message: 'That party is already linked to another group entity' });
-  if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var row = { name: String(p.name).trim(), relation: p.relation, legal_form: p.legal_form, pan: pan, cin_llpin: String(p.cin_llpin || '').trim().toUpperCase(), gstin: gst, holding_pct: pct,
-    common_control: String(p.common_control || '').trim(), party_id: p.party_id || '', deployment_url: String(p.deployment_url || '').trim(),
-    since: p.since ? dtDay_(p.since) : '', until: p.until ? dtDay_(p.until) : '', note: p.note || '', status: p.status === 'inactive' ? 'inactive' : 'active' };
-  Tx.run('group_entity_save', user, function (tx) {
-    var id = old ? old.id : null;
-    if (old) tx.update('mdm.group_entity', old.id, row, p.version); else id = tx.insert('mdm.group_entity', row).id;
-    tx.log('mdm.group_entity', id, old ? 'update' : 'insert', row.name + ' · ' + row.relation);
-  });
-  return apiGroups_({}, user);
-}
-
+// The group-entity screen (mdm.group_entity) comes back with the full system; here no party is a related party.
 /** Party id → {name, relation} for parties that are group entities (related parties). */
 function dtRelatedParties_(companyId) {
   var out = {};

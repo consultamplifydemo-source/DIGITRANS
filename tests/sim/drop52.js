@@ -314,7 +314,7 @@ const samp = ok(api('registers.run', { id: 'sampling' }, owner), 'samp');
 check('sampling register: decisions incl. forced, skipped, deferred', ['forced', 'skipped', 'deferred', 'mandatory', 'not_selected'].every(d => samp.rows.some(x => x.decision === d)));
 const comp = ok(api('registers.run', { id: 'count_compliance', from: new Date(Date.now() + 19800000).toISOString().slice(0, 10) }, owner), 'comp');
 check('stock update compliance: today committed late and escalated', comp.rows[0].status === 'committed' && comp.rows[0].late === 'yes' && comp.rows[0].escalated === 'yes' && comp.rows[0].corrections === 1);
-{ const sr = api('registers.list', {}, store); check('the storekeeper sees only the store registers (freight, returned goods, checks); Accounts all but the edit log and related parties', sr.ok && sr.data.registers.every(r => ['freight', 'dispositions', 'checks'].indexOf(r.id) >= 0) && ok(api('registers.list', {}, acct), 'ra').registers.length === regs.registers.length - 2, [sr.data && sr.data.registers.map(r => r.id)]); }
+{ const sr = api('registers.list', {}, store); check('the storekeeper sees only the store registers (freight, checks); Accounts all but the edit log', sr.ok && sr.data.registers.every(r => ['freight', 'checks'].indexOf(r.id) >= 0) && ok(api('registers.list', {}, acct), 'ra').registers.length === regs.registers.length - 1, [sr.data && sr.data.registers.map(r => r.id)]); }
 
 const all = Store.all('fin.journal_line'), dr = all.reduce((s, l) => s + Number(l.debit || 0), 0), cr = all.reduce((s, l) => s + Number(l.credit || 0), 0);
 check('books balance', Math.round(dr * 100) === Math.round(cr * 100), [dr, cr]);

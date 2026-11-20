@@ -10,6 +10,7 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
   function empty(schema, tab) { return book(schema).getSheetByName(tab).getLastRow() <= 1; }
   var ctx = {};
   function ins(schema, tab, rows) {
+    if (!colsBy[schema + '.' + tab]) return [];   // a table of the full system that the purchase system leaves out
     if (!empty(schema, tab)) { return dtReadTab_(book(schema).getSheetByName(tab)).rows; }
     dtSetupInsert_(book(schema), tab, colsBy[schema + '.' + tab], rows, ctx);
     log.push('Seeded ' + schema + '.' + tab + ' (' + rows.length + ')');
@@ -73,7 +74,7 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
     legal_name: '[DEMO COMPANY PVT LTD]', trade_name: '[DEMO COMPANY]', constitution: 'private_ltd', pan: '', pan_last4: '',
     address_line1: '[ADDRESS LINE 1]', city: '[CITY]', state_code: '32', pin_code: '682001', country_code: 'IN',
     fy_start_month: 4, base_currency: 'INR', inventory_method: 'perpetual', lock_frequency: 'monthly', valuation_scope: 'company',
-    e_invoicing_applicable: false, credit_grace_days: 7, sign_in_secret: 'pin', default_session_timeout_minutes: 30
+    e_invoicing_applicable: false, sign_in_secret: 'pin', default_session_timeout_minutes: 30
   }])[0];
   ctx.companyId = company.id;
   var branch = ins('mdm', 'branch', [{
@@ -98,29 +99,11 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
   var roleByCode = {}; dtReadTab_(book('mdm').getSheetByName('role')).rows.forEach(function (x) { roleByCode[x.code] = x.id; });
   ins('mdm', 'user_role', [{ user_id: dtUser.id, role_id: roleByCode['DT_SUPER'], company_id: '', branch_id: '', valid_from: new Date() }]);
 
-  // Number series
-  ins('mdm', 'number_series', [
-    ['sales_order', 'SO/' + fy + '/'], ['delivery', 'DL/' + fy + '/'], ['sales_invoice', 'INV/' + fy + '/'],
-    ['receipt', 'RCT/' + fy + '/'], ['journal', 'JV/' + fy + '/'], ['approval', 'APR/' + fy + '/']
-  ].map(function (n) { return { document_type: n[0], fiscal_year_id: year.id, pattern: n[1].replace(fy, '{FY}') + '####', next_number: 1 }; }));
+  // Number series (the purchase documents' series are added by upgrade steps 12–18; the full system also seeds sales series)
+  ins('mdm', 'number_series', [['journal', 'JV/' + fy + '/'], ['approval', 'APR/' + fy + '/']]
+    .map(function (n) { return { document_type: n[0], fiscal_year_id: year.id, pattern: n[1].replace(fy, '{FY}') + '####', next_number: 1 }; }));
 
-  // Approvals: the discount rule from the authority matrix
-  var tt = ins('mdm', 'transaction_type', [
-    { code: 'sales_discount', name: 'Sales discount', kind: 'limit', category: 'commercial', department_code: 'D3', source_table: 'sales.sales_order', limit_unit: 'percent', self_authorise: true, response_hours: 24, budget_check: 'off', approval_fields: '["lines.manual_discount_pct","total_value"]', module: 'C3' },
-    { code: 'credit_hold_release', name: 'Release an order from credit hold', kind: 'decision', category: 'financial', department_code: 'D2', source_table: 'sales.sales_order', limit_unit: '', self_authorise: false, response_hours: 4, budget_check: 'off', approval_fields: '["total_value"]', module: 'X10' }
-  ]);
-  ins('mdm', 'authority_rule', [['L4', 2], ['L3', 5], ['L2', 10]].map(function (a) {
-    return { transaction_type_id: tt[0].id, authority_level: a[0], limit_value: a[1], valid_from: r.start, approved_by: dtUser.id };
-  }));
-  ins('mdm', 'decision_right', [
-    { transaction_type_id: tt[1].id, role_code: 'DH', participation: 'P', valid_from: r.start, approved_by: dtUser.id },
-    { transaction_type_id: tt[1].id, role_code: 'FN', participation: 'A', valid_from: r.start, approved_by: dtUser.id }
-  ]);
-  ins('mdm', 'reason_code', [
-    ['discount', 'competition', 'Matching a competitor price'], ['discount', 'volume', 'Large order'], ['discount', 'old_stock', 'Old or slow-moving stock'],
-    ['cancellation', 'customer_request', 'Customer asked to cancel'], ['cancellation', 'entry_error', 'Entered by mistake'],
-    ['lost_sale', 'price', 'Price'], ['lost_sale', 'availability', 'Not in stock'], ['credit_note', 'rate_difference', 'Rate difference']
-  ].map(function (x) { return { kind: x[0], code: x[1], label: x[2], active: true }; }));
+  // Approval types and limits for purchase come with upgrade step 12 (the full system also seeds the sales discount and credit-hold types)
   ins('mdm', 'payment_term', [['Immediate', 0], ['15 days', 15], ['30 days', 30], ['45 days', 45]].map(function (p) {
     return { name: p[0], days: p[1], basis: 'invoice_date', msme_capped: p[1] > 0 };
   }));
@@ -166,26 +149,18 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
       ['ledger.stock', led['1300'], 'C1'], ['ledger.cgst_output', led['2100'], 'C2'], ['ledger.sgst_output', led['2110'], 'C2'],
       ['ledger.igst_output', led['2120'], 'C2'], ['ledger.cess_output', led['2130'], 'C2'], ['ledger.round_off', led['5900'], 'C1'],
       ['ledger.opening', led['3100'], 'C1'],
-      ['credit.check', 'enforce', 'X10'], ['stock.reservation', 'on_confirm', 'X1'], ['cash.receipt_limit', '199999', 'C5'],
-      ['email.daily_cap', '80', 'CORE'], ['ui.languages', 'en,hi,ml', 'CORE'], ['sales.prices_include_tax', 'no', 'C3']
+      ['email.daily_cap', '80', 'CORE'], ['ui.languages', 'en,hi,ml', 'CORE']
     ].map(function (s) { return { key: s[0], value: String(s[1]), module: s[2], locked_by_digitrans: false }; }));
   }
   ins('mdm', 'item_category', [{ name: 'General goods', parent_id: '' }, { name: 'Services', parent_id: '' }]);
   ins('mdm', 'location', [{ name: 'Main store', location_type: 'store', holds_stock: true, allow_negative: false }]);
-  ins('mdm', 'price_list', [{ name: 'Standard', segment: '', tax_inclusive: false, valid_from: r.start }]);
-
-  // Alerts used in the slice
-  ins('wf', 'alert_rule', [
-    ['pending_approval', 'Approval waiting', 'wf.approval_step.due_at', 0, 'assignee', 'CORE'],
-    ['credit_hold', 'Order on credit hold', 'sales.sales_order.status', 0, 'FN', 'X10'],
-    ['edit_log_health', 'Edit-log check failed', 'wf.audit_heartbeat.chain_valid', 0, 'OW', 'CORE']
-  ].map(function (a) { return { code: a[0], name: a[1], watches: a[2], lead_days: a[3], assignee_role_code: a[4], module: a[5], active: true }; }));
+  // (the full system also seeds the Standard price list and its alert rules here)
 
   // Module switches from the primary profile's defaults
   if (empty('cfg', 'module_switch')) {
-    var on = {}; pm.filter(function (x) { return x.profile_code === 'T1'; }).forEach(function (x) { on[x.module_code] = true; });
+    // the purchase system: every one of its modules starts on (purchase, inventory, vendors, quality, job work, payments)
     ins('cfg', 'module_switch', modules.map(function (m) {
-      return { module_code: m.code, is_on: dtBool_(m.mandatory) || !!on[m.code], changed_by: dtUser.id, changed_at: dtNow_(), reason: 'Default for profile T1' };
+      return { module_code: m.code, is_on: true, changed_by: dtUser.id, changed_at: dtNow_(), reason: 'Purchase Management System' };
     }));
   }
   dtUpgrade_(book, colsBy, ctx, src, log, mctx || { dropped: {} });
@@ -196,11 +171,19 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
  * Upgrade steps for an existing installation. Each one checks before it writes, so running setupAll again changes nothing.
  */
 function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
-  function tab(schema, name) { return dtReadTab_(book(schema).getSheetByName(name)); }
+  // The purchase system has only part of the full dictionary: a table it leaves out reads as empty and is never written,
+  // and a setting of a module it does not have is not added.
+  var mods = {}; src('module').forEach(function (m) { mods[m.code] = true; });
+  function here(schema, name) { return !!colsBy[schema + '.' + name]; }
+  function tab(schema, name) { return here(schema, name) ? dtReadTab_(book(schema).getSheetByName(name)) : { rows: [] }; }
   // writes here go straight to the tab, so the app's cached copy of that tab is dropped (it would otherwise be served for up to 6 hours)
   function forget(full) { try { Store.forget(full); } catch (e) {} }
-  function add(schema, name, rows) { if (rows.length) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); forget(schema + '.' + name); } }
-  function upd(schema, name, row, changes) { dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); forget(schema + '.' + name); }
+  function add(schema, name, rows) {
+    if (!here(schema, name)) return;
+    if (schema === 'cfg' && name === 'settings') rows = rows.filter(function (x) { return !x.module || mods[x.module]; });
+    if (rows.length) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); forget(schema + '.' + name); }
+  }
+  function upd(schema, name, row, changes) { if (!here(schema, name)) return; dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); forget(schema + '.' + name); }
 
   // 1. GST place of supply for exports
   if (!tab('mdm', 'gst_state').rows.some(function (x) { return String(x.code) === '96'; })) add('mdm', 'gst_state', [{ code: '96', name: 'Foreign country', is_union_territory: false }]);
@@ -251,7 +234,6 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   var pc = ledgers.filter(function (l) { return l.ledger_type === 'payable_control'; })[0];
   var newSet = [];
   if (pc && !hasSet['ledger.payable_control']) newSet.push({ key: 'ledger.payable_control', value: pc.id, module: 'C1', locked_by_digitrans: false });
-  if (!hasSet['export.under_lut']) newSet.push({ key: 'export.under_lut', value: 'no', module: 'C2', locked_by_digitrans: false });
   add('cfg', 'settings', newSet);
 
   // 4. Phones and emails move to mdm.party_contact_point (international form)
@@ -280,10 +262,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   add('mdm', 'party_contact_point', newPoints);
   partyFix.forEach(function (x) { upd('mdm', 'party', x[0], x[1]); });
 
-  // 5. Customer types from the first list move to the fuller one
-  var SEG = { retail: 'retailer', wholesale: 'wholesaler', institutional: 'institution' }, moved = 0;
-  tab('mdm', 'customer').rows.forEach(function (x) { if (SEG[x.segment]) { upd('mdm', 'customer', x, { segment: SEG[x.segment] }); moved++; } });
-  if (moved) log.push('Customer type updated for ' + moved + ' customers');
+  // 5. (full system: customer types move to the fuller list)
 
   // 6. Units: GST unit codes, and the time units services need (man-hours, man-days)
   var uoms = tab('mdm', 'uom').rows, hasU = {};
@@ -336,19 +315,12 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     upd('mdm', 'number_series', n, { pattern: pre + new Array(Number(old.padding || 4) + 1).join('#') });
   });
 
-  // 10. Order lines: the agreed price and amount, for orders made before prices could include tax
-  tab('sales', 'so_line').rows.forEach(function (l) {
-    if (l.line_amount !== '' && l.line_amount !== null && l.line_amount !== undefined) return;
-    upd('sales', 'so_line', l, { entered_price: Number(l.net_rate || 0), line_amount: Math.round(Number(l.net_rate || 0) * Number(l.qty || 0) * 100) / 100 });
-  });
-  tab('sales', 'sales_order').rows.forEach(function (o) { if (o.tax_inclusive === '' || o.tax_inclusive === null || o.tax_inclusive === undefined) upd('sales', 'sales_order', o, { tax_inclusive: false }); });
+  // 10. (full system: sales order lines get their agreed price and amount)
 
-  // 11. Archive policies with their defaults, and the tax-inclusive default setting
+  // 11. Archive policies with their defaults
   if (company) {
     var pol = {}; tab('cfg', 'archive_policy').rows.forEach(function (x) { pol[x.module_code] = true; });
     add('cfg', 'archive_policy', ARCHIVE_MODULES.filter(function (m) { return !pol[m.code]; }).map(function (m) { return { module_code: m.code, auto: m.auto, after_days: m.days }; }));
-    var setNow = {}; tab('cfg', 'settings').rows.forEach(function (x) { setNow[x.key] = true; });
-    if (!setNow['sales.prices_include_tax']) add('cfg', 'settings', [{ key: 'sales.prices_include_tax', value: 'no', module: 'C3', locked_by_digitrans: false }]);
   }
 
   // 12. Drop 5, request to pay: ledgers, settings, number series and the two approval-by-amount rules
@@ -443,25 +415,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     }
   }
 
-  // 16. Drop 6: sales returns, GST on advances, bank charges and charges recovered; settings; credit-note numbers
-  if (company) {
-    var g16 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g16[g.name] = g; });
-    if (!g16['Indirect income'] && g16['Income']) { var ng = { name: 'Indirect income', parent_id: g16['Income'].id, nature: 'income', sort_order: 42 }; add('mdm', 'ledger_group', [ng]); g16['Indirect income'] = ng; }
-    var led16 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led16[l.code] = l; });
-    var newLed16 = [['4110', 'Sales returns and allowances', 'Sales accounts', 'general'], ['1440', 'GST paid on advances', 'Current assets', 'tax'], ['5930', 'Bank charges', 'Indirect expenses', 'general'], ['4900', 'Charges recovered from customers', 'Indirect income', 'general']]
-      .filter(function (l) { return !led16[l[0]]; }).map(function (l) { return { code: l[0], name: l[1], ledger_group_id: (g16[l[2]] || {}).id || '', ledger_type: l[3], cost_centre_required: false, allow_manual_posting: false }; });
-    add('mdm', 'ledger', newLed16);
-    newLed16.forEach(function (l) { led16[l.code] = l; });
-    var set16 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set16[x.key] = true; });
-    add('cfg', 'settings', [['ledger.sales_returns', led16['4110'] && led16['4110'].id, 'C3'], ['ledger.gst_on_advance', led16['1440'] && led16['1440'].id, 'C2'], ['ledger.bank_charges', led16['5930'] && led16['5930'].id, 'C5'],
-      ['ledger.charges_recovered', led16['4900'] && led16['4900'].id, 'C5'], ['receipts.auto_adjust', 'yes', 'C5'], ['cheque.hold_after', '2', 'X10'], ['cheque.notice_days', '30', 'C5']]
-      .filter(function (x) { return !set16[x[0]] && x[1]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
-    var fy16 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
-    if (fy16) {
-      var ns16 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { ns16[n.document_type] = true; });
-      add('mdm', 'number_series', [['credit_note', 'CN/{FY}/####']].filter(function (n) { return !ns16[n[0]]; }).map(function (n) { return { document_type: n[0], fiscal_year_id: fy16.id, pattern: n[1], next_number: 1 }; }));
-    }
-  }
+  // 16. (full system: Drop 6 sales returns, GST on advances, bank charges, charges recovered and credit-note numbers)
 
   // 17. Drop 6.1: backup and reminder settings
   if (company) {
@@ -484,7 +438,6 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     newLed18.forEach(function (l) { led18[l.code] = l; });
     var set18 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set18[x.key] = true; });
     add('cfg', 'settings', [['ledger.gst_rcm_payable', led18['2160'] && led18['2160'].id, 'C2'], ['ledger.stock_writeoff', led18['5220'] && led18['5220'].id, 'X1'], ['ledger.freight_inward', led18['5330'] && led18['5330'].id, 'C4'],
-      ['returns.disposition', 'restock', 'X1'], ['returns.quarantine_days', '7', 'X1'], ['returns.scrap_approval_above', '5000', 'X1'], ['receipts.refund_voucher', 'no', 'C5'],
       ['approvals.remind_hours', '24', 'CORE'], ['approvals.escalate_hours', '48', 'CORE'], ['home.grouping', 'flat', 'CORE'], ['freight.cash_limit', '35000', 'C4']]
       .filter(function (x) { return !set18[x[0]] && x[1]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
     // five purchase classes: existing top-level categories get one; the missing classes get a category each
@@ -501,7 +454,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var fy18 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
     if (fy18) {
       var ns18 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { ns18[n.document_type] = true; });
-      add('mdm', 'number_series', [['refund_voucher', 'RV/{FY}/####'], ['freight_payment', 'FP/{FY}/####']].filter(function (n) { return !ns18[n[0]]; })
+      add('mdm', 'number_series', [['freight_payment', 'FP/{FY}/####']].filter(function (n) { return !ns18[n[0]]; })
         .map(function (n) { return { document_type: n[0], fiscal_year_id: fy18.id, pattern: n[1], next_number: 1 }; }));
     }
   }
@@ -529,51 +482,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var ch = {}; ch[k + '_hash'] = u.secret_hash; ch[k + '_salt'] = u.secret_salt; upd('mdm', 'user', u, ch); moved++;
   });
   if (moved) log.push('Sign-in secrets moved to PIN / password: ' + moved);
-  if (company) {
-    var set21 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set21[x.key] = true; });
-    var add21 = [['hr.employee_code_pattern', 'E####', 'CORE'], ['hr.profile_on_first_sign_in', 'yes', 'C7'], ['hr.bank_check_by_second_person', 'yes', 'C8']]
-      .filter(function (x) { return !set21[x[0]]; }).map(function (x) { return { key: x[0], value: x[1], module: x[2], locked_by_digitrans: false }; });
-    if (add21.length) add('cfg', 'settings', add21);
-  }
-  // 22. Drop 8.1: attendance. Two work rules (office and factory), their shifts, the correction reasons and the settings.
-  //     Existing employees keep a blank rule and shift, which means the company's first rule (General) and its shift.
-  if (company) {
-    var wr22 = tab('mdm', 'work_rule').rows.filter(function (r) { return r.company_id === company.id && !r.deleted_at; });
-    if (!wr22.length) {
-      var gen = dtUuid_(), fac = dtUuid_(), sGen = dtUuid_(), sA = dtUuid_();
-      add('mdm', 'shift', [
-        { id: sGen, code: 'GEN', name: 'General', work_rule_id: gen, start_time: '09:30', end_time: '18:00', crosses_midnight: false, site_kind: 'office', status: 'active' },
-        { id: sA, code: 'A', name: 'Shift A (morning)', work_rule_id: fac, start_time: '06:00', end_time: '14:00', crosses_midnight: false, site_kind: 'factory', status: 'active' },
-        { code: 'B', name: 'Shift B (afternoon)', work_rule_id: fac, start_time: '14:00', end_time: '22:00', crosses_midnight: false, site_kind: 'factory', status: 'active' },
-        { code: 'C', name: 'Shift C (night)', work_rule_id: fac, start_time: '22:00', end_time: '06:00', crosses_midnight: true, site_kind: 'factory', status: 'active' }]);
-      add('mdm', 'work_rule', [
-        { id: gen, code: 'GEN', name: 'Office and general staff', establishment_law: 'shop_establishment', daily_hours: 8, weekly_hours: 48, ot_after_daily_hours: 8, grace_minutes: 10, checkin_early_minutes: 120,
-          half_day_below_hours: 4, free_late_marks: 3, regularisation_cap: 2, short_permission_cap: 1, short_permission_minutes: 60, short_permission_breach: 'half_day', wfh_monthly_cap: 4,
-          weekly_off: 'sun', photo_required: true, default_shift_id: sGen, status: 'active' },
-        { id: fac, code: 'FAC', name: 'Factory workers', establishment_law: 'factory', daily_hours: 9, weekly_hours: 48, ot_after_daily_hours: 9, grace_minutes: 10, checkin_early_minutes: 120,
-          half_day_below_hours: 4.5, free_late_marks: 3, regularisation_cap: 2, short_permission_cap: 1, short_permission_minutes: 60, short_permission_breach: 'half_day', wfh_monthly_cap: 0,
-          weekly_off: 'sun', photo_required: true, default_shift_id: sA, status: 'active' }]);
-    }
-    var rc22 = {}; tab('mdm', 'reason_code').rows.forEach(function (r) { if (r.kind === 'regularisation') rc22[r.code] = true; });
-    add('mdm', 'reason_code', [['missed_punch', 'Forgot to check in or out'], ['device_problem', 'Phone, camera or location did not work'], ['on_duty_outside', 'Working away from the site'],
-      ['wrong_time', 'The time recorded is wrong'], ['other', 'Something else']].filter(function (r) { return !rc22[r[0]]; })
-      .map(function (r) { return { kind: 'regularisation', code: r[0], label: r[1], active: true }; }));
-    var set22 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set22[x.key] = true; });
-    add('cfg', 'settings', [['att.route_regularisation', 'line_hr'], ['att.route_short_permission', 'line'], ['att.route_wfh', 'line_hr_top'], ['att.mark_absent', 'yes'],
-      ['att.missed_out_hours', '4'], ['att.photo_keep_days', '90']].filter(function (x) { return !set22[x[0]]; })
-      .map(function (x) { return { key: x[0], value: x[1], module: 'C7', locked_by_digitrans: false }; }));
-  }
-  // 23. Drop 8.2: leave. Seven leave types and the leave settings. Balances start empty: HR enters opening balances,
-  //     and the yearly credits are given by the nightly job from the next month or year.
-  if (company) {
-    var lt23 = {}; tab('mdm', 'leave_type').rows.forEach(function (r) { if (r.company_id === company.id && !r.deleted_at) lt23[r.code] = true; });
-    var base23 = { paid: true, days_per_year: '', credit: '', prorate_joiners: '', work_days_per_day: '', min_days_worked: '', eligible_after_days: '', max_carry_forward: '', year_end_excess: '',
-      encashable: false, credit_valid_days: '', max_days_per_request: '', half_day_allowed: false, sandwich: false, notice_rule: 'not_allowed', forfeit_on_notice: false, document_after_days: '', eligible_gender: '', status: 'active' };
-    add('mdm', 'leave_type', DROP82_LEAVE_TYPES_.filter(function (t) { return !lt23[t.code]; }).map(function (t) { var r = {}; for (var k in base23) r[k] = base23[k]; for (var j in t) r[j] = t[j]; return r; }));
-    var set23 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set23[x.key] = true; });
-    add('cfg', 'settings', DROP82_SETTINGS_.filter(function (x) { return !set23[x[0]]; })
-      .map(function (x) { return { key: x[0], value: x[1], module: 'C7', locked_by_digitrans: false }; }));
-  }
+  // (full system: the HR settings of step 21, and steps 22 attendance and 23 leave)
   // 24. Drop 8.2.2: a module hidden for a person the old way (every feature it had at the time denied one by one) becomes one
   //     mdm.user_module row, so features added to the module later stay hidden. A module counts as hidden that way when every
   //     feature the person's roles gave (or an override allowed) at the time of the last denial was denied.
@@ -603,241 +512,8 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     });
   });
   add('mdm', 'user_module', adds24);
-  // 25. Drop 8.2.3: one designation on the org chart for each job role, off like its role (code JR-<role>). Switching the job role
-  //     on or off on the Job roles screen switches its designation with it. Reports-to follows the role's usual line.
-  if (company) {
-    var des25 = tab('mdm', 'designation').rows.filter(function (d) { return !d.deleted_at && d.company_id === company.id; }), byCode25 = {}, byRole25 = {};
-    des25.forEach(function (d) { if (d.code) byCode25[d.code] = d; if (d.default_role_id && !byRole25[d.default_role_id]) byRole25[d.default_role_id] = d; });
-    var roles25 = tab('mdm', 'role').rows.filter(function (r) { return !r.deleted_at; }), rBy25 = {}; roles25.forEach(function (r) { rBy25[r.code] = r; });
-    var grade25 = { L1: 1, L2: 2, L3: 3, L4: 4 }, jobs25 = roles25.filter(function (r) { return r.kind === 'job'; });
-    var new25 = [];
-    jobs25.forEach(function (r) {
-      var code = ('JR-' + r.code).slice(0, 20);
-      if (byCode25[code] || byRole25[r.id]) return;
-      if (des25.some(function (d) { return String(d.title).toLowerCase() === String(r.name).toLowerCase() && d.department_code === r.department_code; })) return;   // the company's own designation of that name stays
-      var row = { id: dtUuid_(), company_id: company.id, code: code, title: r.name, department_code: r.department_code || 'D1', authority_level: r.authority_level || 'L3', grade_level: grade25[r.authority_level] || 3,
-        reports_to_designation_id: '', is_department_head: false, default_role_id: r.id, status: r.status === 'active' ? 'active' : 'inactive' };
-      new25.push(row); byCode25[code] = row; byRole25[r.id] = row;
-    });
-    // the usual line: the reporting role's designation — a job role's own; else a designation given that role; else one with that
-    // role's name (e.g. "General Manager"); else the top of the chart. Also fills job designations left without a line before.
-    var top25 = des25.filter(function (d) { return d.status === 'active' && !d.reports_to_designation_id; }).sort(function (a, b) { return (Number(a.grade_level) || 9) - (Number(b.grade_level) || 9); })[0];
-    var lineFor25 = function (roleId, selfId) {
-      var r = roles25.filter(function (x) { return x.id === roleId; })[0], up = r && rBy25[r.reports_to_role_code], d = null;
-      if (up) d = byCode25[('JR-' + up.code).slice(0, 20)] || byRole25[up.id] ||
-        des25.concat(new25).filter(function (x) { return String(x.title).toLowerCase() === String(up.name).toLowerCase() || (up.code === 'OWNER' && /managing director|chief executive|owner/i.test(x.title)); })[0];
-      if (!d && top25) d = top25;
-      return d && d.id !== selfId ? d.id : '';
-    };
-    new25.forEach(function (row) { row.reports_to_designation_id = lineFor25(row.default_role_id, row.id); });
-    add('mdm', 'designation', new25);
-    des25.filter(function (d) { return /^JR-/.test(String(d.code || '')) && !d.reports_to_designation_id; }).forEach(function (d) {
-      var id = lineFor25(d.default_role_id, d.id); if (id) upd('mdm', 'designation', d, { reports_to_designation_id: id });
-    });
-  }
-  // 26. Drop 8.3: payroll. Payroll ledgers, the salary components, the statutory rates in force (each dated, so a change by
-  //     notification is a new row), the payroll settings, and the overtime and pay-day fields of the two work rules.
-  if (company) {
-    var g26 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g26[g.name] = g; });
-    var led26 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led26[l.code] = l; });
-    var grp26 = function (n, alt) { return (g26[n] || g26[alt] || {}).id || ''; };
-    var newLed26 = DROP83_LEDGERS_.filter(function (l) { return !led26[l[0]]; })
-      .map(function (l) { return { code: l[0], name: l[1], ledger_group_id: grp26(l[2], l[4]), ledger_type: l[3], cost_centre_required: false, allow_manual_posting: false }; });
-    add('mdm', 'ledger', newLed26);
-    newLed26.forEach(function (l) { led26[l.code] = l; });
-    var set26 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set26[x.key] = true; });
-    add('cfg', 'settings', DROP83_LEDGERS_.map(function (l) { return [l[5], led26[l[0]] && led26[l[0]].id, 'C8']; }).concat(DROP83_SETTINGS_.map(function (x) { return [x[0], x[1], 'C8']; }))
-      .filter(function (x) { return !set26[x[0]] && x[1] !== undefined && x[1] !== ''; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
-    var sc26 = {}; tab('mdm', 'salary_component').rows.forEach(function (r) { if (r.company_id === company.id && !r.deleted_at) sc26[r.code] = true; });
-    add('mdm', 'salary_component', DROP83_COMPONENTS_.filter(function (c) { return !sc26[c[0]]; })
-      .map(function (c, i) { return { code: c[0], name: c[1], in_wages: c[2], in_ot_rate: c[3], prorate: true, taxable: true, sort_order: c[4], status: 'active' }; }));
-    var sr26 = tab('mdm', 'statutory_rate').rows.filter(function (r) { return r.company_id === company.id && !r.deleted_at; });
-    var date26 = function (ymd) { var x = String(ymd).split('-'); return new Date(Number(x[0]), Number(x[1]) - 1, Number(x[2])); };
-    var ymd26 = function (v) { if (!v) return ''; var d = v instanceof Date ? v : new Date(v); if (isNaN(d.getTime())) return String(v).slice(0, 10); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
-    var key26 = function (r) { return [r.scheme, r.state_code || '', Number(r.slab_from || 0), ymd26(r.valid_from)].join('|'); }, hasR26 = {};
-    sr26.forEach(function (r) { hasR26[key26(r)] = true; });
-    add('mdm', 'statutory_rate', DROP83_RATES_.map(function (r) {
-      return { scheme: r[0], state_code: r[1] || '', slab_from: r[2] === '' ? '' : r[2], slab_to: r[3] === '' ? '' : r[3], rate: r[4] === '' ? '' : r[4], fixed_amount: r[5] === '' ? '' : r[5],
-        wage_ceiling: r[6] === '' ? '' : r[6], period: r[7] || 'monthly', valid_from: date26(r[8]), valid_to: r[9] ? date26(r[9]) : '', note: r[10] || '', status: 'active' };
-    }).filter(function (r) { return !hasR26[key26(r)]; }));
-    tab('mdm', 'work_rule').rows.filter(function (r) { return r.company_id === company.id && !r.deleted_at; }).forEach(function (r) {
-      var ch = {}, fac = r.establishment_law === 'factory';
-      if (r.ot_rate_multiplier === '' || r.ot_rate_multiplier === undefined) ch.ot_rate_multiplier = 2;
-      if (r.ot_quarterly_cap_hours === '' || r.ot_quarterly_cap_hours === undefined) ch.ot_quarterly_cap_hours = fac ? 75 : 50;
-      if (r.ot_countersign_above_hours === '' || r.ot_countersign_above_hours === undefined) ch.ot_countersign_above_hours = 4;
-      if (!r.pay_days_basis) ch.pay_days_basis = 'calendar';
-      if (Object.keys(ch).length) upd('mdm', 'work_rule', r, ch);
-    });
-  }
-  // 27. Drop 8.4: recruitment. Number series for requisitions and candidates, rejection reasons, the onboarding list from the
-  //     HRMS, the message templates (the HRMS's eight WhatsApp messages and the offer letter) and the recruitment settings.
-  if (company) {
-    var fy27 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
-    if (fy27) {
-      var ns27 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { ns27[n.document_type] = true; });
-      add('mdm', 'number_series', [['requisition', 'REQ/{FY}/###'], ['candidate', 'CAN/{FY}/####']].filter(function (n) { return !ns27[n[0]]; })
-        .map(function (n) { return { document_type: n[0], fiscal_year_id: fy27.id, pattern: n[1], next_number: 1 }; }));
-    }
-    var rc27 = {}; tab('mdm', 'reason_code').rows.forEach(function (r) { if (r.kind === 'candidate_rejection') rc27[r.code] = true; });
-    add('mdm', 'reason_code', DROP84_REJECTIONS_.filter(function (r) { return !rc27[r[0]]; }).map(function (r) { return { kind: 'candidate_rejection', code: r[0], label: r[1], active: true }; }));
-    if (!tab('mdm', 'onboarding_item').rows.some(function (r) { return r.company_id === company.id; }))
-      add('mdm', 'onboarding_item', DROP84_ONBOARDING_.map(function (r, i) { return { category: r[0], task: r[1], required: r[2], owner_role: r[3], sort_order: i + 1, status: 'active' }; }));
-    var mt27 = {}; tab('mdm', 'message_template').rows.forEach(function (r) { if (r.company_id === company.id) mt27[r.code] = true; });
-    add('mdm', 'message_template', DROP84_TEMPLATES_.filter(function (r) { return !mt27[r[0]]; }).map(function (r) { return { code: r[0], name: r[1], audience: r[2], body: r[3], status: 'active' }; }));
-    var set27 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set27[x.key] = true; });
-    add('cfg', 'settings', DROP84_SETTINGS_.filter(function (x) { return !set27[x[0]] && x[1] !== ''; }).map(function (x) { return { key: x[0], value: x[1], module: 'C7', locked_by_digitrans: false }; }));
-  }
-  // 28. Drop 8.5: exit and statutory. Ledgers for gratuity, bonus, separation pay and notice recovered; the settings of the settlement,
-  //     gratuity and bonus; reasons for leaving; relieving and experience letter templates.
-  if (company) {
-    var g28 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g28[g.name] = g; });
-    var led28 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led28[l.code] = l; });
-    var newLed28 = DROP85_LEDGERS_.filter(function (l) { return !led28[l[0]]; })
-      .map(function (l) { return { code: l[0], name: l[1], ledger_group_id: (g28[l[2]] || g28[l[4]] || {}).id || '', ledger_type: l[3], cost_centre_required: false, allow_manual_posting: false }; });
-    add('mdm', 'ledger', newLed28);
-    newLed28.forEach(function (l) { led28[l.code] = l; });
-    var set28 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set28[x.key] = true; });
-    add('cfg', 'settings', DROP85_LEDGERS_.map(function (l) { return [l[5], led28[l[0]] && led28[l[0]].id, 'C8']; }).concat(DROP85_SETTINGS_)
-      .filter(function (x) { return !set28[x[0]] && x[1] !== undefined && x[1] !== ''; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
-    var rc28 = {}; tab('mdm', 'reason_code').rows.forEach(function (r) { if (r.kind === 'separation') rc28[r.code] = true; });
-    add('mdm', 'reason_code', DROP85_REASONS_.filter(function (r) { return !rc28[r[0]]; }).map(function (r) { return { kind: 'separation', code: r[0], label: r[1], active: true }; }));
-    var mt28 = {}; tab('mdm', 'message_template').rows.forEach(function (r) { if (r.company_id === company.id) mt28[r.code] = true; });
-    add('mdm', 'message_template', DROP85_TEMPLATES_.filter(function (r) { return !mt28[r[0]]; }).map(function (r) { return { code: r[0], name: r[1], audience: 'letter', body: r[2], status: 'active' }; }));
-  }
+  // (full system: steps 25 job-role designations, 26 payroll, 27 recruitment and 28 exit and statutory)
 }
-/** Drop 8.5: [code, name, group, type, group if the first is missing, setting]. */
-var DROP85_LEDGERS_ = [
-  ['5430', 'Gratuity', 'Indirect expenses', 'general', 'Direct expenses', 'ledger.gratuity'],
-  ['5440', 'Bonus to employees', 'Indirect expenses', 'general', 'Direct expenses', 'ledger.bonus'],
-  ['5450', 'Notice pay and separation compensation', 'Indirect expenses', 'general', 'Direct expenses', 'ledger.separation_pay'],
-  ['4920', 'Notice pay recovered', 'Indirect income', 'general', 'Indirect income', 'ledger.notice_recovery']
-];
-/** Drop 8.5 settings: [key, value, module]. Gratuity under the Code on Social Security (ceiling and tax-free limit ₹20 lakh), bonus under
- *  the Code on Wages (eligible up to ₹21,000 a month, worked on up to ₹7,000, 8.33 % to 20 %; switched off until the company says it applies). */
-var DROP85_SETTINGS_ = [['exit.notice_days', '30', 'C7'], ['exit.settle_working_days', '2', 'C7'], ['exit.notice_day_basis', '30', 'C7'],
-  ['pay.gratuity_years', '5', 'C8'], ['pay.gratuity_fixed_term_years', '1', 'C8'], ['pay.gratuity_ceiling', '2000000', 'C8'], ['pay.gratuity_tax_exempt', '2000000', 'C8'],
-  ['pay.leave_encash_exempt', '2500000', 'C8'], ['pay.retrenchment_tax_exempt', '500000', 'C8'], ['pay.bonus_applies', 'no', 'C8'], ['pay.bonus_pct', '8.33', 'C8'],
-  ['pay.bonus_eligible_wages', '21000', 'C8'], ['pay.bonus_calc_ceiling', '7000', 'C8'], ['pay.bonus_min_wage_monthly', '0', 'C8'], ['pay.bonus_min_days', '30', 'C8']];
-var DROP85_REASONS_ = [['better_job', 'A better job elsewhere'], ['pay', 'Pay and benefits'], ['growth', 'Growth and learning'], ['relocation', 'Moving to another place'],
-  ['studies', 'Higher studies'], ['family', 'Family or personal reasons'], ['health', 'Health'], ['work_environment', 'Work environment or manager'], ['retirement', 'Retirement'],
-  ['contract_end', 'Contract ended'], ['performance', 'Performance'], ['misconduct', 'Misconduct'], ['redundancy', 'Role no longer needed'], ['other', 'Other']];
-var DROP85_TEMPLATES_ = [
-  ['RELIEVING_LETTER', 'Relieving letter', '{{LETTER_DATE}}\n\nDear {{EMPLOYEE_NAME}} ({{EMPLOYEE_CODE}}),\n\nThis is to confirm that you have been relieved of your duties as {{POSITION}} in {{DEPARTMENT}} at {{COMPANY}} at the close of work on {{LAST_DAY}}. Your full and final settlement has been paid and there are no dues between us.\n\nWe thank you for your service and wish you well.\n\nYours sincerely,\n\n{{SIGNATORY_NAME}}\n{{SIGNATORY_TITLE}}'],
-  ['EXPERIENCE_LETTER', 'Experience letter', '{{LETTER_DATE}}\n\nTO WHOM IT MAY CONCERN\n\nThis is to certify that {{EMPLOYEE_NAME}} worked with {{COMPANY}} from {{JOIN_DATE}} to {{LAST_DAY}}, last as {{POSITION}} in {{DEPARTMENT}}.\n\nWe wish them every success.\n\n{{SIGNATORY_NAME}}\n{{SIGNATORY_TITLE}}']
-];
-/** Drop 8.4: the HRMS's rejection reasons. */
-var DROP84_REJECTIONS_ = [['experience', 'Not enough relevant experience'], ['salary', 'Salary expectation does not match'], ['assessment', 'Did not clear the assessment'],
-  ['withdrew', 'Candidate withdrew'], ['filled', 'Position filled'], ['fit', 'Not a fit for the role'], ['reference', 'Did not clear the reference check'],
-  ['no_response', 'No response from the candidate'], ['no_show', 'Did not attend the interview'], ['line_manager', 'Turned down by the line manager'], ['other', 'Other']];
-/** Drop 8.4: the onboarding list (HRMS ONBOARDING_TEMPLATE): [category, task, required, owner]. */
-var DROP84_ONBOARDING_ = [
-  ['documents', 'Aadhaar card copy', true, 'hr'], ['documents', 'PAN card copy', true, 'hr'], ['documents', 'Bank account proof (cancelled cheque or passbook)', true, 'hr'],
-  ['documents', 'Educational certificates', true, 'hr'], ['documents', 'Relieving letter from the previous employer', false, 'hr'], ['documents', 'Passport-size photographs', true, 'hr'],
-  ['documents', 'Signed offer acceptance', true, 'hr'], ['statutory', 'UAN / PF details collected', true, 'hr'], ['statutory', 'ESI enrolment (if applicable)', false, 'hr'],
-  ['statutory', 'Nominee and emergency contact details', true, 'hr'], ['statutory', 'Bank account verified by a second person', true, 'accounts'],
-  ['it', 'Email account created', false, 'it'], ['it', 'App sign-in given', false, 'hr'], ['workplace', 'Workstation or work area assigned', false, 'admin'],
-  ['workplace', 'Uniform issued (if applicable)', false, 'admin'], ['workplace', 'Company assets issued and recorded', false, 'admin'], ['induction', 'Buddy assigned', false, 'line_manager'],
-  ['induction', 'Safety and workplace induction completed', true, 'line_manager'], ['induction', 'Work rule, shift and attendance set', true, 'hr']
-];
-/** Drop 8.4: message templates. Candidate messages are prepared as WhatsApp click-to-chat links; nothing is sent by the system. */
-var DROP84_TEMPLATES_ = [
-  ['APPLICATION_RECEIVED', 'Application received', 'candidate', 'Hi {{CANDIDATE_NAME}}, thank you for applying for {{POSITION}} at {{COMPANY}}. We have received your application and will review it shortly. You can see where it stands here: {{PORTAL_LINK}}'],
-  ['SHORTLISTED', 'Moved to the next stage', 'candidate', 'Hi {{CANDIDATE_NAME}}, good news: your application for {{POSITION}} has moved to the next stage. Our team will call you shortly; please keep your phone handy.'],
-  ['INTERVIEW_SCHEDULED', 'Interview scheduled', 'candidate', 'Hi {{CANDIDATE_NAME}}, your interview for {{POSITION}} at {{COMPANY}} is on {{INTERVIEW_DATE}} at {{INTERVIEW_TIME}} ({{INTERVIEW_MODE}}). {{INTERVIEW_VENUE}} Please confirm that you can come.'],
-  ['INTERVIEWER_ASSIGNED', 'To the interviewer', 'interviewer', 'Hi {{INTERVIEWER_NAME}}, please interview {{CANDIDATE_NAME}} for {{POSITION}} on {{INTERVIEW_DATE}} at {{INTERVIEW_TIME}}. {{INTERVIEWER_LINK}}'],
-  ['REGRET', 'Not selected', 'candidate', 'Hi {{CANDIDATE_NAME}}, thank you for your interest in {{POSITION}} at {{COMPANY}} and for the time you gave us. After careful thought we will not be going ahead with your application this time. We wish you the very best.'],
-  ['OFFER_SENT', 'Offer sent', 'candidate', 'Hi {{CANDIDATE_NAME}}, congratulations! We are pleased to offer you the position of {{POSITION}} at {{COMPANY}}. See the offer letter and reply here: {{PORTAL_LINK}} (valid until {{EXPIRY_DATE}}).'],
-  ['OFFER_ACCEPTED', 'Offer accepted', 'candidate', 'Hi {{CANDIDATE_NAME}}, thank you for accepting our offer for {{POSITION}}. We look forward to you joining us on {{JOINING_DATE}}. HR will be in touch about your first day. Welcome to {{COMPANY}}!'],
-  ['OFFER_DECLINED', 'Offer declined', 'candidate', 'Hi {{CANDIDATE_NAME}}, thank you for letting us know. We appreciate you considering {{COMPANY}} and wish you the very best ahead.'],
-  ['OFFER_LETTER', 'Offer letter', 'letter', '{{OFFER_DATE}}\n\nDear {{CANDIDATE_NAME}},\n\nWe are pleased to offer you the position of {{POSITION}} in {{DEPARTMENT}} at {{COMPANY}}, on {{EMPLOYMENT_TYPE}} terms, from {{JOINING_DATE}}.\n\nYour cost to the company will be {{CTC_ANNUAL}} a year ({{CTC_MONTHLY}} a month), made up as set out below. The take-home shown is an estimate: income tax depends on your own declarations.\n\n{{SALARY_TABLE}}\n\nProbation: {{PROBATION}}. Notice period: {{NOTICE}}. Your work, hours, leave and other terms follow the company\'s rules and the law in force.\n\nPlease accept this offer by {{EXPIRY_DATE}}.\n\nYours sincerely,\n\n{{SIGNATORY_NAME}}\n{{SIGNATORY_TITLE}}']
-];
-/** Drop 8.4 settings. */
-var DROP84_SETTINGS_ = [['rec.cooling_months', '6'], ['rec.portal_days', '90'], ['rec.offer_days', '7'], ['rec.external_days', '30'], ['rec.offer_approval', 'above_range'],
-  ['rec.criteria', 'Relevant experience|Role knowledge|Communication|Attitude and fit|Reliability'], ['rec.gratuity_in_ctc', 'yes'], ['rec.retention_months', '6'],
-  ['rec.signatory_name', ''], ['rec.signatory_title', ''], ['rec.app_url', '']];
-/** Drop 8.3: [code, name, group, type, group if the first is missing, setting]. */
-var DROP83_LEDGERS_ = [
-  ['5400', 'Salaries and wages', 'Indirect expenses', 'general', 'Direct expenses', 'ledger.salaries'],
-  ['5410', 'Employer contribution to PF and pension', 'Indirect expenses', 'general', 'Direct expenses', 'ledger.employer_pf'],
-  ['5420', 'Employer contribution to ESI', 'Indirect expenses', 'general', 'Direct expenses', 'ledger.employer_esi'],
-  ['2400', 'Salaries payable', 'Current liabilities', 'employee_payable', 'Current liabilities', 'ledger.salaries_payable'],
-  ['2410', 'Provident fund payable', 'Duties and taxes', 'accrued_liability', 'Current liabilities', 'ledger.pf_payable'],
-  ['2420', 'ESI payable', 'Duties and taxes', 'accrued_liability', 'Current liabilities', 'ledger.esi_payable'],
-  ['2430', 'Professional tax payable', 'Duties and taxes', 'tax', 'Current liabilities', 'ledger.pt_payable'],
-  ['2440', 'TDS on salaries payable', 'Duties and taxes', 'tax', 'Current liabilities', 'ledger.salary_tds_payable'],
-  ['1460', 'Loans and advances to employees', 'Current assets', 'employee_advance', 'Current assets', 'ledger.employee_advances'],
-  ['4910', 'Recoveries from employees', 'Indirect income', 'general', 'Indirect income', 'ledger.employee_recoveries']
-];
-/** Drop 8.3: [code, name, counts as wages under the Labour Codes, in the ordinary rate for overtime, order]. The Code on Wages counts all pay as
- *  wages except what it lists: house rent and conveyance allowances, bonus, overtime, commission, gratuity, employer contributions and a few others.
- *  So special, medical, night-shift and other allowances count as wages unless the company's CA advises otherwise for a particular allowance. */
-var DROP83_COMPONENTS_ = [
-  ['BASIC', 'Basic pay', true, true, 1], ['DA', 'Dearness allowance', true, true, 2], ['HRA', 'House rent allowance', false, false, 3],
-  ['CONV', 'Conveyance allowance', false, false, 4], ['SPECIAL', 'Special allowance', true, false, 5], ['MEDICAL', 'Medical allowance', true, false, 6],
-  ['NIGHT', 'Night shift allowance', true, false, 7], ['OTHER', 'Other allowance', true, false, 8]
-];
-/**
- * Drop 8.3: statutory rates in force on 15 Nov 2026, each with its date. [scheme, state, slab from, slab to, rate %, fixed amount, wage ceiling,
- * period, valid from, valid to, notification]. To be checked by the company's CA before the first live payroll.
- *  - PF, pension and EDLI: wage ceiling ₹15,000 until 16 Sep 2026, ₹25,000 from 17 Sep 2026 (S.O. 5109(E), Code on Social Security).
- *  - ESI: 0.75 % and 3.25 %, coverage up to ₹21,000 of wages a month (unchanged).
- *  - Kerala professional tax: half-yearly slabs revised from 1 Oct 2024; at most ₹1,250 a half-year.
- *  - Income tax: tax years 2025-26 and 2026-27 (Budget 2026 kept the slabs); new regime default.
- */
-var DROP83_RATES_ = [
-  ['pf_employee', '', '', '', 12, '', 15000, 'monthly', '2014-09-01', '2026-09-16', 'EPF wage ceiling ₹15,000'],
-  ['pf_employee', '', '', '', 12, '', 25000, 'monthly', '2026-09-17', '', 'S.O. 5109(E) of 17 Sep 2026: ceiling ₹25,000'],
-  ['pf_employer', '', '', '', 12, '', 15000, 'monthly', '2014-09-01', '2026-09-16', 'Employer share, of which the pension share below'],
-  ['pf_employer', '', '', '', 12, '', 25000, 'monthly', '2026-09-17', '', 'S.O. 5109(E) of 17 Sep 2026'],
-  ['eps', '', '', '', 8.33, '', 15000, 'monthly', '2014-09-01', '2026-09-16', 'Pension scheme, out of the employer share'],
-  ['eps', '', '', '', 8.33, '', 25000, 'monthly', '2026-09-17', '', 'S.O. 5109(E) of 17 Sep 2026'],
-  ['edli', '', '', '', 0.5, '', 15000, 'monthly', '2014-09-01', '2026-09-16', 'Deposit-linked insurance'],
-  ['edli', '', '', '', 0.5, '', 25000, 'monthly', '2026-09-17', '', 'S.O. 5109(E) of 17 Sep 2026'],
-  ['pf_admin', '', '', '', 0.5, '', '', 'monthly', '2018-06-01', '', 'Administration charges on the wages PF is paid on (at least ₹500 a month per establishment, paid with the challan)'],
-  ['esi_employee', '', '', '', 0.75, '', 21000, 'monthly', '2019-07-01', '', 'ESI employee share; covered up to ₹21,000 of wages a month'],
-  ['esi_employer', '', '', '', 3.25, '', 21000, 'monthly', '2019-07-01', '', 'ESI employer share'],
-  ['pt', '32', 0, 11999, '', 0, '', 'half_yearly', '2024-10-01', '', 'Kerala professional tax (half-yearly income)'],
-  ['pt', '32', 12000, 17999, '', 320, '', 'half_yearly', '2024-10-01', '', ''],
-  ['pt', '32', 18000, 29999, '', 450, '', 'half_yearly', '2024-10-01', '', ''],
-  ['pt', '32', 30000, 44999, '', 600, '', 'half_yearly', '2024-10-01', '', ''],
-  ['pt', '32', 45000, 99999, '', 750, '', 'half_yearly', '2024-10-01', '', ''],
-  ['pt', '32', 100000, 124999, '', 1000, '', 'half_yearly', '2024-10-01', '', ''],
-  ['pt', '32', 125000, '', '', 1250, '', 'half_yearly', '2024-10-01', '', ''],
-  ['tax_new', '', 0, 400000, 0, '', '', 'yearly', '2025-04-01', '', 'New regime (default), Finance Act 2025; unchanged for 2026-27'],
-  ['tax_new', '', 400000, 800000, 5, '', '', 'yearly', '2025-04-01', '', ''],
-  ['tax_new', '', 800000, 1200000, 10, '', '', 'yearly', '2025-04-01', '', ''],
-  ['tax_new', '', 1200000, 1600000, 15, '', '', 'yearly', '2025-04-01', '', ''],
-  ['tax_new', '', 1600000, 2000000, 20, '', '', 'yearly', '2025-04-01', '', ''],
-  ['tax_new', '', 2000000, 2400000, 25, '', '', 'yearly', '2025-04-01', '', ''],
-  ['tax_new', '', 2400000, '', 30, '', '', 'yearly', '2025-04-01', '', ''],
-  ['tax_old', '', 0, 250000, 0, '', '', 'yearly', '2025-04-01', '', 'Old regime (individuals below 60)'],
-  ['tax_old', '', 250000, 500000, 5, '', '', 'yearly', '2025-04-01', '', ''],
-  ['tax_old', '', 500000, 1000000, 20, '', '', 'yearly', '2025-04-01', '', ''],
-  ['tax_old', '', 1000000, '', 30, '', '', 'yearly', '2025-04-01', '', '']
-];
-/** Drop 8.3 settings: [key, default]. */
-var DROP83_SETTINGS_ = [
-  ['pay.esi_base', 'code_wages'], ['pay.due_day', '7'], ['pay.deduction_cap_pct', '50'], ['pay.variance_pct', '25'],
-  ['pay.std_deduction_new', '75000'], ['pay.std_deduction_old', '50000'], ['pay.rebate_new_limit', '1200000'], ['pay.rebate_new_max', '60000'],
-  ['pay.rebate_old_limit', '500000'], ['pay.rebate_old_max', '12500'], ['pay.cess_pct', '4'],
-  ['pay.loan_route', 'line_hr_top'], ['pay.advance_max_months', '2'], ['pay.loan_max_amount', '0'], ['pay.loan_max_instalments', '24'],
-  ['pay.subsistence_first_pct', '50'], ['pay.subsistence_after_pct', '75'], ['pay.subsistence_switch_days', '90']
-];
-/** Drop 8.2: the leave types every company starts with. Statutory points (Labour Codes, in force 21 Nov 2025): annual leave is one day for every 20 days
- *  worked once 180 days are worked in the calendar year, at most 30 days carried forward with the excess encashed, holidays at either end are not counted,
- *  and unused annual leave is paid on exit; maternity leave is 26 weeks. State rules on casual and sick leave differ: these are starting values. */
-var DROP82_LEAVE_TYPES_ = [
-  { code: 'CL', name: 'Casual leave', balance_kind: 'yearly', days_per_year: 12, credit: 'upfront', prorate_joiners: true, half_day_allowed: true, sandwich: true, forfeit_on_notice: true, year_end_excess: 'lapse', colour: '#2e7d32', sort_order: 1 },
-  { code: 'SL', name: 'Sick leave', balance_kind: 'yearly', days_per_year: 12, credit: 'upfront', prorate_joiners: true, half_day_allowed: true, forfeit_on_notice: true, year_end_excess: 'lapse', document_after_days: 2, colour: '#c62828', sort_order: 2 },
-  { code: 'EL', name: 'Earned leave', balance_kind: 'earned_by_work', work_days_per_day: 20, min_days_worked: 180, max_carry_forward: 30, year_end_excess: 'encash', encashable: true, colour: '#1565c0', sort_order: 3 },
-  { code: 'ML', name: 'Maternity leave', balance_kind: 'none', max_days_per_request: 182, notice_rule: 'allowed', eligible_gender: 'female', colour: '#ad1457', sort_order: 4 },
-  { code: 'CO', name: 'Compensatory off', balance_kind: 'granted', credit_valid_days: 60, half_day_allowed: true, forfeit_on_notice: true, colour: '#6a1b9a', sort_order: 5 },
-  { code: 'LOP', name: 'Leave without pay', paid: false, balance_kind: 'none', half_day_allowed: true, sandwich: true, colour: '#616161', sort_order: 6 },
-  { code: 'NPL', name: 'Notice-period leave', paid: false, balance_kind: 'none', sandwich: true, notice_rule: 'notice_leave', colour: '#ef6c00', sort_order: 7 }
-];
-var DROP82_SETTINGS_ = [['leave.route', 'line_hr'], ['leave.hr_own_route', 'top'], ['leave.year_start_month', '1'], ['leave.back_days', '7'], ['leave.advance_days', '0'],
-  ['leave.compoff_auto', 'no'], ['leave.on_notice', 'notice_leave_only']];
-/** [key, default, module] for Drop 5.2. */
 var DROP52_SETTINGS_ = [
   ['purchase.inspection_by', 'inspector', 'QC'], ['purchase.gate_entry_required', 'no', 'C4'], ['purchase.short_supply_pct', '95', 'C4'],
   ['purchase.payment_mode', 'pay_here', 'C5'], ['purchase.top_tier_recommend', 'no', 'C4'],

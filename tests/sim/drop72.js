@@ -8,7 +8,7 @@ const sup = addUser(dt, 'Ravi Admin', 'ravi@demo.in', ['CLIENT_SUPER']);
 const owner = addUser(dt, 'Omana Owner', 'omana@demo.in', ['OWNER']);
 const gm = addUser(dt, 'George GM', 'george@demo.in', ['GM']);
 const pexec = addUser(dt, 'Priya Purchase', 'priya@demo.in', ['PURCHASE_EXEC']);
-const exec = addUser(dt, 'Asha Sales', 'asha@demo.in', ['SALES_EXEC']);
+const exec = addUser(dt, 'Hari HR', 'hari@demo.in', ['HR_MGR']);   // purchase system: someone outside purchase, stores and accounts
 const accMgr = addUser(dt, 'Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR']);
 const acct = addUser(dt, 'Biju Accounts', 'biju@demo.in', ['ACCOUNTANT']);
 const smgr = addUser(dt, 'Suresh Stores', 'suresh@demo.in', ['STORE_MGR']);
@@ -21,9 +21,9 @@ const waiting = t => ok(api('approvals.list', {}, t), 'appr');
 
 // ================= 1. waivers
 setS('parties.require_documents', 'yes');
-let r = api('parties.save', Object.assign(party({ name: 'Village Crafts', phone: '9847300001' }), { documents: [doc('no_gst_declaration')], waivers: [{ kind: 'pan_card', reason: 'no' }] }), exec);
+let r = api('parties.save', Object.assign(party({ name: 'Village Crafts', phone: '9847300001' }), { documents: [doc('no_gst_declaration'), doc('cancelled_cheque')], waivers: [{ kind: 'pan_card', reason: 'no' }] }), pexec);
 check('a waiver needs a real reason', !r.ok && /waiver_pan_card/.test(err(r)), r);
-const vc = ok(api('parties.save', Object.assign(party({ name: 'Village Crafts', phone: '9847300001' }), { documents: [doc('no_gst_declaration')], waivers: [{ kind: 'pan_card', reason: 'Artisan, has no PAN yet; applied last month' }] }), exec), 'vc').party;
+const vc = ok(api('parties.save', Object.assign(party({ name: 'Village Crafts', phone: '9847300001' }), { documents: [doc('no_gst_declaration'), doc('cancelled_cheque')], waivers: [{ kind: 'pan_card', reason: 'Artisan, has no PAN yet; applied last month' }] }), pexec), 'vc').party;
 check('a party without a PAN card is saved when a waiver is asked for', !!vc.id);
 const wrow = Store.find('mdm.party_document', d => d.party_id === vc.id && d.doc_kind === 'pan_card')[0];
 check('the waiver is recorded as asked for, with the reason', wrow && wrow.status === 'waiver_requested' && /Artisan/.test(wrow.waiver_reason));
@@ -32,12 +32,12 @@ check('it waits for the GM and the Owner (top management), in Approvals', aGm.le
 check('…and not for Accounts or Purchase', !waiting(accMgr).some(a => a.waiver) && !waiting(pexec).some(a => a.waiver));
 r = api('parties.verify', { id: vc.id, version: Store.get('mdm.party', vc.id).version }, accMgr);
 check('Accounts cannot verify while the waiver waits', !r.ok && /waiver for PAN card copy must be approved/.test(err(r)), err(r));
-let docs = ok(api('parties.docs', { partyId: vc.id }, exec), 'docs');
+let docs = ok(api('parties.docs', { partyId: vc.id }, pexec), 'docs');
 check('the party shows the waiver as asked for and the PAN card still missing', docs.waivers.length === 1 && docs.waivers[0].status === 'waiver_requested' && docs.missing.join() === 'pan_card', docs);
 ok(api('approvals.decide', { stepId: aGm[0].stepId, version: aGm[0].version, decision: 'approve', comment: '' }, gm), 'gm approves');
 check('the GM approves: waived, and the Owner\'s copy closes', Store.get('mdm.party_document', wrow.id).status === 'waived' && !waiting(owner).some(a => a.waiver));
 check('Accounts is told the party can be verified', notes(accMgr, /Village Crafts: PAN card copy waived by George GM/).length === 1);
-docs = ok(api('parties.docs', { partyId: vc.id }, exec), 'docs2');
+docs = ok(api('parties.docs', { partyId: vc.id }, pexec), 'docs2');
 check('nothing missing now', docs.missing.length === 0 && docs.waivers[0].status === 'waived' && docs.waivers[0].decidedBy === 'George GM');
 ok(api('parties.verify', { id: vc.id, version: Store.get('mdm.party', vc.id).version }, accMgr), 'verify');
 check('Accounts verifies it', Store.get('mdm.party', vc.id).verification === 'verified');
@@ -59,7 +59,7 @@ ok(api('parties.docAdd', { partyId: kv.id, documents: [doc('cancelled_cheque', '
 check('attaching the document ends the waiting waiver and its approval', !Store.find('mdm.party_document', d => d.party_id === kv.id && d.status === 'waiver_requested').length && !waiting(gm).some(a => a.waiver && a.order.customer === 'Kerala Tools')
   && ok(api('parties.docs', { partyId: kv.id }, pexec), 'kd2').missing.length === 0);
 // the Super admin can ask but not decide; the asker never decides their own
-ok(api('parties.save', Object.assign(party({ name: 'Owner Friend', phone: '9847300003' }), { documents: [doc('no_gst_declaration')], waivers: [{ kind: 'pan_card', reason: 'Foreign national, no PAN in India' }] }), sup), 'own');
+ok(api('parties.save', Object.assign(party({ name: 'Owner Friend', phone: '9847300003' }), { documents: [doc('no_gst_declaration'), doc('cancelled_cheque')], waivers: [{ kind: 'pan_card', reason: 'Foreign national, no PAN in India' }] }), sup), 'own');
 check('a waiver asked by the Super admin goes to the Owner and the GM, not to the Super admin', waiting(owner).some(a => a.waiver && a.order.customer === 'Owner Friend') && waiting(gm).some(a => a.waiver && a.order.customer === 'Owner Friend') && !waiting(sup).some(a => a.waiver));
 check('only the Owner and the GM hold the waiver right; documents opened by Owner, GM, Accounts and Stores', (() => {
   const can = (role, code) => Store.find('mdm.role_permission', rp => (Store.get('mdm.role', rp.role_id) || {}).code === role && (Store.get('mdm.permission', rp.permission_id) || {}).code === code).length > 0;
@@ -104,7 +104,7 @@ const al = ok(api('stock.alerts', {}, smgr), 'al');
 check('the alert list: critical first, then reorder; quantities and suggestions', al.rows.map(x => x.name + ':' + x.level).join() === 'Resin:critical,Glue:reorder,Steel bolt M8:reorder' && al.rows[0].qty === 30 && al.rows[0].suggest === 300 && al.canAsk, al.rows);
 const me = ok(api('me', {}, smgr), 'me');
 check('home: counts of critical and reorder items; an unread critical notice (it blinks)', me.stockAlerts.critical === 1 && me.stockAlerts.reorder === 2 && me.critUnread === 1 && me.tiles.some(t => t.a === 'stock_alerts'), me.stockAlerts);
-check('the sales executive gets no stock alerts', ok(api('me', {}, exec), 'me').stockAlerts === null && !ok(api('me', {}, exec), 'me').tiles.some(t => t.a === 'stock_alerts'));
+check('someone outside stores and purchase gets no stock alerts', ok(api('me', {}, exec), 'me').stockAlerts === null && !ok(api('me', {}, exec), 'me').tiles.some(t => t.a === 'stock_alerts'));
 ok(api('notices.read', { ids: [nr[0].id] }, smgr), 'read');
 check('read: it stops blinking', ok(api('me', {}, smgr), 'me').critUnread === 0);
 // the store's "check reorder levels" button makes a draft for a person to send

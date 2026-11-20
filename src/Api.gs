@@ -1,26 +1,17 @@
 /**
- * DigiTrans web app entry points. Pages call api(action, payload, token) only.
+ * Purchase Management System web app entry points (the purchase module of DigiTrans). Pages call api(action, payload, token) only.
  */
 function doGet(e) {
-  var q = (e && e.parameter) || {};
-  if (q.c || q.x) {   // an invitation link (candidate or outside interviewer): its own small page, no sign-in
-    var t = HtmlService.createTemplateFromFile('Portal'); t.kind = q.c ? 'c' : 'x'; t.token = String(q.c || q.x).replace(/[^A-Za-z0-9_\-=]/g, '');
-    return t.evaluate().setTitle('Application').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
-  }
   return HtmlService.createTemplateFromFile('Index').evaluate()
-    .setTitle('DigiTrans')
+    .setTitle('DigiTrans Purchase')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
 function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
 /** Tiles on the home screen: action key, permission needed, group (department) on the grouped home screen, page. */
-var TILE_GROUPS = ['sales', 'purchase', 'stores', 'accounts', 'quality', 'masters', 'hr', 'reports', 'mywork', 'admin'];
+var TILE_GROUPS = ['purchase', 'stores', 'accounts', 'quality', 'masters', 'reports', 'mywork', 'admin'];
 var TILES = [
-  { a: 'order', p: 'sales.sales_order.view', g: 'sales', page: 'orders' },
-  { a: 'deliver', p: 'sales.delivery.create', g: 'stores', page: 'deliver' },
-  { a: 'bill', p: 'sales.invoice.view', g: 'sales', page: 'bills' },
-  { a: 'collect', p: 'fin.receipt.create', g: 'accounts', page: 'collect' },
   { a: 'buy', p: 'purchase.purchase_order.view', g: 'purchase', page: 'buy' },
   { a: 'issue', p: 'purchase.purchase_request.issue', g: 'stores', page: 'issue' },
   { a: 'gate', any: ['purchase.gate_entry.create', 'purchase.gate_entry.release'], g: 'stores', page: 'gate' },
@@ -36,16 +27,14 @@ var TILES = [
   { a: 'debit_notes', p: 'purchase.debit_note.view', g: 'purchase', page: 'debitNotes' },
   { a: 'landed', any: ['purchase.landed_cost.create'], g: 'accounts', page: 'landed' },
   { a: 'jobwork', p: 'purchase.job_work_challan.view', g: 'purchase', page: 'jobwork' },
-  { a: 'credit_notes', any: ['sales.credit_note.view', 'sales.credit_note.receive'], g: 'sales', page: 'creditNotes' },
-  { a: 'bounces', p: 'fin.receipt.bounce', g: 'accounts', page: 'bounces' },
   { a: 'queue', any: ['fin.payment.create'], g: 'accounts', page: 'queue', setting: ['purchase.payment_mode', 'queue'] },
   { a: 'scores', p: 'purchase.vendor_score.view', g: 'purchase', page: 'scores' },
-  { a: 'registers', any: ['purchase.registers.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'mdm.group_entity.edit'], g: 'reports', page: 'registers' },
+  { a: 'registers', any: ['purchase.registers.view', 'purchase.freight_payment.view'], g: 'reports', page: 'registers' },
   { a: 'request', p: 'purchase.purchase_request.create', g: 'mywork', page: 'requests' },
   { a: 'rfq', p: 'purchase.rfq.view', g: 'purchase', page: 'rfqs' },
   { a: 'contracts', p: 'purchase.vendor_contract.view', g: 'purchase', page: 'contracts' },
   { a: 'vendors', any: ['mdm.vendor.review', 'mdm.vendor.activate', 'mdm.vendor.edit'], g: 'purchase', page: 'vendors' },
-  { a: 'party', any: ['mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.edit', 'mdm.party.verify', 'mdm.customer.credit.edit', 'mdm.party.contacts'], g: 'masters', page: 'parties' },
+  { a: 'party', any: ['mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.edit', 'mdm.party.verify', 'mdm.party.contacts'], g: 'masters', page: 'parties' },
   { a: 'item', p: 'mdm.item.view', g: 'masters', page: 'items' },
   { a: 'stock', p: 'purchase.stock_balance.view', g: 'stores', page: 'stock' },
   { a: 'stock_alerts', any: ['purchase.purchase_request.issue', 'purchase.purchase_order.create'], g: 'stores', page: 'stockAlerts' },
@@ -60,32 +49,12 @@ var TILES = [
   { a: 'job_roles', p: 'mdm.role.switch', g: 'admin', page: 'jobRoles' },
   { a: 'switches', p: 'cfg.module_switch.view', g: 'admin', page: 'modules' },
   { a: 'edit_log', p: 'wf.audit_log.view', g: 'admin', page: 'editlog' },
-  { a: 'dispose', any: ['sales.credit_note.dispose'], g: 'stores', page: 'dispose' },
   { a: 'freight', p: 'purchase.freight_payment.create', g: 'stores', page: 'freight' },
-  { a: 'refunds', p: 'fin.refund_voucher.create', g: 'accounts', page: 'refunds', setting: ['receipts.refund_voucher', 'yes'] },
   { a: 'checks', p: 'wf.check_record.create', g: 'quality', page: 'checks' },
   { a: 'checklists', p: 'mdm.item_checklist.create', g: 'quality', page: 'checklistsAll' },
   { a: 'categories', any: ['mdm.item_category.create', 'mdm.item_category.edit'], g: 'masters', page: 'categories' },
   { a: 'imports', p: 'cfg.import.run', g: 'masters', page: 'imports' },
-  { a: 'verify_parties', p: 'mdm.party.verify', g: 'accounts', page: 'verifyParties' },
-  { a: 'employees', p: 'mdm.employee.view', g: 'hr', page: 'employees' },
-  { a: 'org_chart', p: 'mdm.position.view', g: 'hr', page: 'orgChart' },
-  { a: 'work_sites', any: ['mdm.work_site.create', 'mdm.work_site.edit'], g: 'hr', page: 'workSites' },
-  { a: 'profile_changes', p: 'hr.profile_change.decide', g: 'hr', page: 'profileChanges' },
-  { a: 'my_profile', emp: true, g: 'mywork', page: 'myProfile' },
-  { a: 'my_attendance', emp: true, mod: 'C7', g: 'mywork', page: 'attendance' },
-  { a: 'my_leave', emp: true, mod: 'C7', g: 'mywork', page: 'leave' },
-  { a: 'team_attendance', mod: 'C7', test: function (u) { return typeof dtHasTeam_ === 'function' && dtHasTeam_(u); }, g: 'hr', page: 'teamAttendance' },
-  { a: 'my_pay', emp: true, mod: 'C8', g: 'mywork', page: 'myPay' },
-  { a: 'payroll', mod: 'C8', any: ['hr.payroll_run.view', 'hr.salary_structure.approve', 'hr.employee_account.pay', 'hr.tax_declaration.verify'], g: 'hr', page: 'payroll' },
-  { a: 'overtime', mod: 'C8', test: function (u) { return typeof dtOtScope_ === 'function' && (u.can('hr.overtime_record.countersign') || dtOtScope_(u).length > 0); }, g: 'hr', page: 'overtime' },
-  { a: 'pay_setup', mod: 'C8', any: ['mdm.salary_component.edit', 'mdm.statutory_rate.edit', 'mdm.salary_component.view'], g: 'hr', page: 'paySetup' },
-  { a: 'recruitment', mod: 'C7', test: function (u) { return typeof dtRecTile_ === 'function' && dtRecTile_(u); }, g: 'hr', page: 'recruitment' },
-  { a: 'exits', mod: 'C7', test: function (u) { return typeof dtExitTile_ === 'function' && dtExitTile_(u); }, g: 'hr', page: 'exits' },
-  { a: 'my_exit', emp: true, mod: 'C7', g: 'mywork', page: 'myExit' },
-  { a: 'statutory', mod: 'C8', any: ['hr.statutory.export', 'hr.statutory_filing.view'], g: 'hr', page: 'statutory' },
-  { a: 'att_setup', mod: 'C7', any: ['mdm.work_rule.edit', 'mdm.shift.edit', 'mdm.holiday_calendar.create', 'mdm.holiday_calendar.edit', 'mdm.leave_type.edit'], g: 'hr', page: 'attSetup' },
-  { a: 'group_entities', any: ['mdm.group_entity.edit', 'mdm.group_entity.create'], g: 'admin', page: 'groups' }
+  { a: 'verify_parties', p: 'mdm.party.verify', g: 'accounts', page: 'verifyParties' }
 ];
 
 /** The tiles a person has (also used by `me`). */
@@ -123,9 +92,8 @@ function api(action, payload, token) {
     if (action === 'ui.texts') return { ok: true, data: uiBundle_(payload && payload.lang) };
     if (action === 'brand') return { ok: true, data: dtBrand_() };
     if (action === 'help.public') return { ok: true, data: apiHelpPublic_() };
-    if (String(action).indexOf('portal.') === 0) return { ok: true, data: dtJsonSafe_(dtPortalApi_(action, payload)) };   // invitation links: the token decides
     if (typeof Archive !== 'undefined') Archive._memo = {};
-    var spec = ACTIONS[action] || (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) || (typeof SALES_ACTIONS !== 'undefined' && SALES_ACTIONS[action]) ||
+    var spec = ACTIONS[action] || (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) || (typeof APPROVAL_ACTIONS !== 'undefined' && APPROVAL_ACTIONS[action]) ||
       (typeof PURCHASE_ACTIONS !== 'undefined' && PURCHASE_ACTIONS[action]) ||
       (typeof SOURCING_ACTIONS !== 'undefined' && SOURCING_ACTIONS[action]) ||
       (typeof ADMIN_ACTIONS !== 'undefined' && ADMIN_ACTIONS[action]) ||
@@ -138,26 +106,14 @@ function api(action, payload, token) {
       (typeof DEBIT_ACTIONS !== 'undefined' && DEBIT_ACTIONS[action]) ||
       (typeof LANDED_ACTIONS !== 'undefined' && LANDED_ACTIONS[action]) ||
       (typeof JOBWORK_ACTIONS !== 'undefined' && JOBWORK_ACTIONS[action]) ||
-      (typeof CREDIT_ACTIONS !== 'undefined' && CREDIT_ACTIONS[action]) ||
-      (typeof RECEIVABLE_ACTIONS !== 'undefined' && RECEIVABLE_ACTIONS[action]) ||
       (typeof ORG_ACTIONS !== 'undefined' && ORG_ACTIONS[action]) ||
       (typeof CHECK_ACTIONS !== 'undefined' && CHECK_ACTIONS[action]) ||
-      (typeof RETURN_ACTIONS !== 'undefined' && RETURN_ACTIONS[action]) ||
-      (typeof REFUND_ACTIONS !== 'undefined' && REFUND_ACTIONS[action]) ||
       (typeof FREIGHT_ACTIONS !== 'undefined' && FREIGHT_ACTIONS[action]) ||
       (typeof IMPORT_ACTIONS !== 'undefined' && IMPORT_ACTIONS[action]) ||
       (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
       (typeof STOCK_ALERT_ACTIONS !== 'undefined' && STOCK_ALERT_ACTIONS[action]) ||
-      (typeof HR_ACTIONS !== 'undefined' && HR_ACTIONS[action]) ||
       (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
-      (typeof ATT_ACTIONS !== 'undefined' && ATT_ACTIONS[action]) ||
-      (typeof LEAVE_ACTIONS !== 'undefined' && LEAVE_ACTIONS[action]) ||
       (typeof ROLE_ACTIONS !== 'undefined' && ROLE_ACTIONS[action]) ||
-      (typeof PAY_ACTIONS !== 'undefined' && PAY_ACTIONS[action]) ||
-      (typeof PAY_INPUT_ACTIONS !== 'undefined' && PAY_INPUT_ACTIONS[action]) ||
-      (typeof RECRUIT_ACTIONS !== 'undefined' && RECRUIT_ACTIONS[action]) ||
-      (typeof EXIT_ACTIONS !== 'undefined' && EXIT_ACTIONS[action]) ||
-      (typeof STAT_ACTIONS !== 'undefined' && STAT_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
     var user = Auth.user(token);
@@ -174,7 +130,7 @@ function api(action, payload, token) {
 }
 
 /** Lists and screens that can show archived records when asked (payload.archived). */
-var ARCHIVE_READS = { 'requests.list': 1, 'requests.get': 1, 'po.list': 1, 'po.get': 1, 'pbills.list': 1, 'pbills.get': 1, 'orders.list': 1, 'orders.get': 1, 'invoices.list': 1, 'invoices.get': 1, 'parties.list': 1, 'parties.get': 1, 'items.list': 1, 'items.get': 1 };
+var ARCHIVE_READS = { 'requests.list': 1, 'requests.get': 1, 'po.list': 1, 'po.get': 1, 'pbills.list': 1, 'pbills.get': 1, 'parties.list': 1, 'parties.get': 1, 'items.list': 1, 'items.get': 1 };
 /**
  * Drop 7.1: every date shown carries the time of the event. A document's own date is a calendar date (midnight); when the
  * document was entered that same day, the answer carries the time it was entered instead (its created_at), so the screen
@@ -216,14 +172,14 @@ function uiBundle_(lang) {
 
 // ---------------------------------------------------------------- actions
 function apiMe_(p, user) {
-  var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null;
+  var emp = null;   // employees come with the HR module
   var tiles = dtMyTiles_(user, emp).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
   var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, roles: user.roles, level: user.level,
     isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundle_(user.lang), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
     stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user),
-    employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
+    employee: null };
 }
 /** Drop 7.2: unread critical stock notices (they blink). */
 function dtCritUnread_(user) { return Store.find('wf.notification', function (n) { return n.recipient_id === user.id && !n.read_at && n.template === 'stock_critical'; }).length; }
@@ -236,7 +192,7 @@ function dtCritUnread_(user) { return Store.find('wf.notification', function (n)
  */
 function apiChangeSecret_(p, user) {
   var u = Store.get('mdm.user', user.id), first = dtBool_(u.must_change_secret), errs = [], ch = {};
-  var emp = u.employee_id ? Store.get('mdm.employee', u.employee_id) : null;
+  var emp = null;   // employees come with the HR module
   var want = [];
   if (p.secret != null && p.secret !== '') want.push({ kind: /^\d{6}$/.test(String(p.secret)) || p.kind === 'pin' ? 'pin' : 'password', s: String(p.secret), c: String(p.confirm || ''), f: 'secret', cf: 'confirm' });
   if (p.password != null && p.password !== '') want.push({ kind: 'password', s: String(p.password), c: String(p.passwordConfirm || ''), f: 'password', cf: 'passwordConfirm' });
@@ -347,9 +303,7 @@ function apiModuleApply_(p, user) {
 /** Open documents that would become read-only if a module is switched off. */
 function dtOpenDocs_(code, user) {
   var out = [];
-  if (code === 'C3') Store.find('sales.sales_order', function (r) { return ['closed', 'cancelled', 'invoiced'].indexOf(r.status) < 0; }).forEach(function (r) { out.push('Order ' + r.so_no); });
-  if (code === 'X1') Store.find('sales.delivery', function (r) { return ['delivered', 'returned'].indexOf(r.status) < 0; }).forEach(function (r) { out.push('Delivery ' + r.delivery_no); });
-  if (code === 'C5') Store.find('fin.receipt', function (r) { return r.status === 'draft'; }).forEach(function (r) { out.push('Receipt ' + r.receipt_no); });
+  if (code === 'C4') Store.find('purchase.purchase_order', function (r) { return ['closed', 'cancelled'].indexOf(r.status) < 0; }).forEach(function (r) { out.push('Order ' + r.po_no); });
   return out.slice(0, 50);
 }
 

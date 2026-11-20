@@ -75,6 +75,8 @@ var Store = {
   _memo: {},
   _sheet: function (full) { return Config.ssFor(full).getSheetByName(Config.table(full).table); },
   all: function (full, withDeleted) {
+    // A table of the full system that this purchase system leaves out (DT_DICTIONARY.leftOut) has no rows here.
+    if (!Store._memo[full] && !Config.dd().tables[full] && typeof DT_DICTIONARY !== 'undefined' && (DT_DICTIONARY.leftOut || []).indexOf(full) >= 0) return [];
     if (!Store._memo[full]) {
       var t = Config.table(full), useCache = t.cache, rows = useCache ? Cache_.get('t' + (DT.DD_VERSION || '') + ':' + full) : null;
       if (!rows) { rows = dtReadTab_(Store._sheet(full)).rows; if (useCache) Cache_.put('t' + (DT.DD_VERSION || '') + ':' + full, rows); }
@@ -359,26 +361,21 @@ var Auth = {
     CacheService.getScriptCache().put('s:' + Auth._h(token), JSON.stringify({ u: u.id, t: Date.now(), w: Date.now() }), 21600);
     return { ok: true, data: { token: token, mustChange: dtBool_(u.must_change_secret), employee: !!u.employee_id, hasPin: !!(u.pin_hash || (u.secret_hash && u.auth_method === 'pin')), hasPassword: !!(u.password_hash || (u.secret_hash && u.auth_method === 'password')) } };
   },
-  /** Who is signing in: {user, as} — login (as stored), email, employee ID, or the last 10 digits of a mobile number. Ambiguous → nobody. */
+  /**
+   * Who is signing in: {user, as} — login (as stored), email, or the last 10 digits of a mobile number. Ambiguous → nobody.
+   * (Sign-in by employee ID, and by an employee's own phone, come back with the HR module.)
+   */
   find: function (login) {
     var raw = String(login || '').trim(), low = raw.toLowerCase(), users = Store.all('mdm.user');
     var digits = function (x) { return String(x || '').replace(/\D/g, ''); };
     if (!raw) return { user: null };
     var u = users.filter(function (x) { return String(x.login).toLowerCase() === low; });
     if (u.length === 1) return { user: u[0], as: /@/.test(low) ? 'email' : /^\+?[\d\s-]{10,}$/.test(raw) ? 'mobile' : 'login' };
-    if (/[a-z]/i.test(raw) && !/@/.test(raw)) {
-      var emp = Store.find('mdm.employee', function (e) { return String(e.employee_code || '').toLowerCase() === low; });
-      if (emp.length === 1) { var byEmp = users.filter(function (x) { return x.employee_id === emp[0].id; }); if (byEmp.length === 1) return { user: byEmp[0], as: 'employee_code' }; }
-      return { user: null };
-    }
+    if (/[a-z]/i.test(raw) && !/@/.test(raw)) return { user: null };
     var dg = digits(raw);
     if (dg.length < 10 || /[a-z@]/i.test(raw)) return { user: null };
     var tail = dg.slice(-10);
     var c = users.filter(function (x) { var d = digits(x.login); return d.length >= 10 && d.slice(-10) === tail && !/[a-z@]/i.test(String(x.login)); });
-    if (!c.length) {
-      var emps = {}; Store.find('mdm.employee', function (e) { return digits(e.phone).slice(-10) === tail; }).forEach(function (e) { emps[e.id] = true; });
-      c = users.filter(function (x) { return x.employee_id && emps[x.employee_id]; });
-    }
     return c.length === 1 ? { user: c[0], as: 'mobile' } : { user: null };
   },
   /** End every open session of a person at once (exit, disabling, a reset): the next call from any of their screens fails. */

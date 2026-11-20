@@ -2,9 +2,27 @@
 require('./run.js');
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SRC = path.join(__dirname, '../../src/');
-['Core.gs', 'Api.gs', 'Ledger.gs', 'Masters.gs', 'Sales.gs', 'Archive.gs', 'Purchase.gs', 'Sourcing.gs', 'Admin.gs', 'Receiving.gs', 'StockCount.gs', 'Payables.gs', 'Scoring.gs', 'Registers.gs', 'Tds.gs', 'DebitNotes.gs', 'LandedCost.gs', 'JobWork.gs', 'CreditNotes.gs', 'Receivables.gs', 'Jobs.gs', 'Org.gs', 'Checks.gs', 'Returns.gs', 'Refunds.gs', 'Freight.gs', 'Import.gs', 'Repair.gs', 'Docs.gs', 'StockAlerts.gs', 'Hr.gs', 'Help.gs', 'Attendance.gs', 'Leave.gs', 'Roles.gs', 'Payroll.gs', 'PayInputs.gs', 'Recruit.gs', 'PortalApi.gs'].forEach(f => { if (fs.existsSync(SRC + f)) vm.runInThisContext(fs.readFileSync(SRC + f, 'utf8')); });
+['Core.gs', 'Api.gs', 'Ledger.gs', 'Masters.gs', 'Common.gs', 'Archive.gs', 'Purchase.gs', 'Sourcing.gs', 'Admin.gs', 'Receiving.gs', 'StockCount.gs', 'Payables.gs', 'Scoring.gs', 'Registers.gs', 'Tds.gs', 'DebitNotes.gs', 'LandedCost.gs', 'JobWork.gs', 'Jobs.gs', 'Org.gs', 'Checks.gs', 'Freight.gs', 'Import.gs', 'Docs.gs', 'StockAlerts.gs', 'Help.gs', 'Roles.gs'].forEach(f => { if (fs.existsSync(SRC + f)) vm.runInThisContext(fs.readFileSync(SRC + f, 'utf8')); });
 // Party documents are switched off for the older tests (drop71 switches them on); set DT_DOCS=1 to keep them on.
 if (!process.env.DT_DOCS) { const s0 = Store.find('cfg.settings', x => x.key === 'parties.require_documents')[0]; if (s0) Store.apply('cfg.settings', [], [{ id: s0.id, row: Object.assign({}, s0, { value: 'no' }) }]); }
+// Purchase system: the older tests switch modules on as the full system starts them off. Here the purchase modules start
+// on and the others do not exist, so a switch of a module that is missing or already as asked is left out; when nothing is
+// left the current state is answered, as the server would after an apply.
+{
+  const raw = global.api;
+  global.api = function (action, payload, token) {
+    if (action === 'modules.apply' || action === 'modules.switch') {
+      const now = raw('modules.list', {}, token);
+      if (now.ok) {
+        const by = {}; now.data.modules.forEach(m => { by[m.code] = m; });
+        const changes = (action === 'modules.switch' ? [{ code: payload.code, on: payload.on }] : payload.changes || []).filter(c => by[c.code] && !!by[c.code].on !== !!c.on && !by[c.code].mandatory);
+        if (!changes.length) return { ok: true, data: Object.assign(now.data, { applied: [] }) };
+        payload = Object.assign({}, payload, { changes }); action = 'modules.apply';
+      }
+    }
+    return raw(action, payload, token);
+  };
+}
 let failures = 0;
 function check(name, cond, detail) { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + String(JSON.stringify(detail)).slice(0, 300))); if (!cond) failures++; }
 function signInAs(login, firstPin, newPin) {
@@ -25,7 +43,7 @@ function cat(name) { const all = Store.all('mdm.business_category'); return (nam
 function party(o) {
   const country = o.country || 'IN';
   return { name: o.name, party_type: o.party_type || 'proprietorship', business_category_id: o.cat || cat(), gstin: o.gstin || '', pan: o.pan || '',
-    isCustomer: o.customer !== false, isVendor: !!o.vendor, ignoreDuplicates: !!o.ignoreDuplicates,
+    isCustomer: o.customer === true, isVendor: o.vendor !== false,   // purchase system: parties are vendors ignoreDuplicates: !!o.ignoreDuplicates,
     address: Object.assign({ country_code: country, address_line1: o.line1 || 'MG Road 12', city: o.city || 'Kochi', state_code: o.state === undefined ? (country === 'IN' ? '32' : '') : o.state,
       pin_code: o.pin === undefined ? (country === 'IN' ? '682016' : '') : o.pin, region: o.region || '' }, o.address || {}),
     points: o.points || [{ channel: 'mobile', country_code: country, value: o.phone, label: 'office', is_primary: true }],

@@ -25,7 +25,7 @@ const uid = login => Store.find('mdm.user', u => u.login === login)[0].id;
 const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 
 // ================= 1. access per user; contacts as a feature
-const cust = ok(api('parties.save', party({ name: 'Sharma Traders', phone: '9847012345', gstin: '32ABCDE1234F1Z5' }), sales), 'cust').party;
+const cust = ok(api('parties.save', party({ name: 'Sharma Traders', phone: '9847012345', gstin: '32ABCDE1234F1Z5' }), pexec), 'cust').party;   // purchase system: a vendor
 const pg = () => ok(api('parties.get', { id: cust.id, noLookups: true }, sup), 'pg').party;
 const withPhone = (b, ph) => { b.points = (b.points || []).concat([{ channel: 'mobile', country_code: 'IN', value: ph, label: 'office' }]); return b; };
 let r = editParty(acct, cust.id, b => withPhone(b, '9847099999'));
@@ -36,7 +36,7 @@ check('the DigiTrans account is not listed', !api('access.get', { userId: uid('d
 let ac = ok(api('access.get', { userId: uid('biju@demo.in') }, sup), 'acc');
 check('the accountant edits parties but contacts are a separate feature', feat(ac, 'mdm.party.contacts').role === false);
 ac = ok(api('access.get', { userId: uid('lal@demo.in') }, sup), 'acc');
-check('access screen lists features by module, from the role', feat(ac, 'fin.receipt.create') && feat(ac, 'fin.receipt.create').role === true && feat(ac, 'mdm.party.contacts').role === false, feat(ac, 'mdm.party.contacts'));
+check('access screen lists features by module, from the role', ac.modules.some(m => m.features.some(f => f.role === true)) && feat(ac, 'mdm.party.contacts').role === false, feat(ac, 'mdm.party.contacts'));
 check('"Save contacts" is a named feature', /Save contacts/.test(feat(ac, 'mdm.party.contacts').label));
 r = api('access.save', { userId: uid('lal@demo.in'), changes: [{ code: 'mdm.party.contacts', state: 'allow' }] }, sup);
 check('a reason is required', !r.ok && /why/.test(err(r)), r);
@@ -47,19 +47,19 @@ let pv = pg();
 check('the cashier (view only) now saves contacts...', pv.points.some(x => /9847099999/.test(x.value)), pv.points);
 check('...but not the party itself (name unchanged)', Store.get('mdm.party', cust.id).name === 'Sharma Traders');
 check('the change is in the edit log', Store.all('wf.audit_log').some(a => /mdm\.party\.contacts → allow/.test(JSON.stringify(a))));
-ok(api('access.save', { userId: uid('9876543210'), changes: [{ code: 'mdm.party.contacts', state: 'deny' }], reason: 'Trainee: no contact edits' }, sup), 'deny');
-ok(editParty(sales, cust.id, b => withPhone(b, '9847088888')), 'sales edit');
-check('denied: the sales executive\'s new phone is not saved', !pg().points.some(x => /9847088888/.test(x.value)));
-ac = ok(api('access.save', { userId: uid('9876543210'), hide: ['C3'], reason: 'On leave from sales' }, sup), 'hide');
-check('hiding a module removes its tiles', !tiles(sales).includes('order') && ac.modules.find(m => m.code === 'C3').visible === false, tiles(sales));
-ok(api('access.save', { userId: uid('9876543210'), show: ['C3'], reason: 'Back' }, sup), 'show');
-check('showing it brings them back', tiles(sales).includes('order'));
+ok(api('access.save', { userId: uid('priya@demo.in'), changes: [{ code: 'mdm.party.contacts', state: 'deny' }], reason: 'Trainee: no contact edits' }, sup), 'deny');
+ok(editParty(pexec, cust.id, b => withPhone(b, '9847088888')), 'purchase edit');
+check('denied: the purchase executive\'s new phone is not saved', !pg().points.some(x => /9847088888/.test(x.value)));
+ac = ok(api('access.save', { userId: uid('priya@demo.in'), hide: ['C4'], reason: 'On leave from purchase' }, sup), 'hide');
+check('hiding a module removes its tiles', !tiles(pexec).includes('buy') && ac.modules.find(m => m.code === 'C4').visible === false, tiles(pexec));
+ok(api('access.save', { userId: uid('priya@demo.in'), show: ['C4'], reason: 'Back' }, sup), 'show');
+check('showing it brings them back', tiles(pexec).includes('buy'));
 r = api('access.save', { userId: uid('9876543210'), changes: [{ code: 'wf.approval_request.approve', state: 'allow' }], reason: 'x' }, sysadm);
 check('the system administrator cannot give what he cannot do himself', !r.ok && /only give what you can do/.test(err(r)), r);
-r = api('access.save', { userId: uid('9876543210'), changes: [{ code: 'mdm.party.contacts', state: 'role' }], reason: 'Trained', until: '2020-01-01' }, sup);
+r = api('access.save', { userId: uid('priya@demo.in'), changes: [{ code: 'mdm.party.contacts', state: 'role' }], reason: 'Trained', until: '2020-01-01' }, sup);
 check('an end date in the past is refused', !r.ok, r);
-ok(api('access.save', { userId: uid('9876543210'), changes: [{ code: 'mdm.party.contacts', state: 'role' }], reason: 'Trained now' }, sup), 'back to role');
-check('back to the role: contacts allowed again', Auth.context(Store.get('mdm.user', uid('9876543210')), Store.all('mdm.company')[0], '').can('mdm.party.contacts'));
+ok(api('access.save', { userId: uid('priya@demo.in'), changes: [{ code: 'mdm.party.contacts', state: 'role' }], reason: 'Trained now' }, sup), 'back to role');
+check('back to the role: contacts allowed again', Auth.context(Store.get('mdm.user', uid('priya@demo.in')), Store.all('mdm.company')[0], '').can('mdm.party.contacts'));
 ok(api('access.save', { userId: uid('hari@demo.in'), changes: [{ code: 'wf.audit_log.view', state: 'allow' }], reason: 'Audit week', until: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10) }, sup), 'temp');
 check('a time-limited grant works until its date', Auth.context(Store.get('mdm.user', uid('hari@demo.in')), Store.all('mdm.company')[0], '').can('wf.audit_log.view'));
 check('Access tile: only for administrators', tiles(sup).includes('users') && !tiles(pexec).includes('users'));

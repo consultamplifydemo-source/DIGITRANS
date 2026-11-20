@@ -10,8 +10,7 @@
  * Journals, stock movements and the edit log are never archived: they live in year files already and keep the books whole.
  */
 var ARCHIVE_MODULES = [
-  { code: 'C3', label: 'Sales and billing', what: 'Finished orders with their lines, deliveries and bills (all bills paid)', auto: false, days: 365 },
-  { code: 'C5', label: 'Receipts and dues', what: 'Receipts fully set against bills, and settled dues', auto: false, days: 365 },
+  { code: 'C5', label: 'Dues', what: 'Settled vendor dues', auto: false, days: 365 },
   { code: 'CORE', label: 'Approvals and notices', what: 'Decided approvals with their steps, and notices', auto: true, days: 180 },
   { code: 'C12', label: 'Sign-ins and save log', what: 'Ended sign-in sessions and completed saves (kept for checks)', auto: true, days: 30 }
 ];
@@ -21,16 +20,7 @@ function dtArchDue_(partyId, docNos) {
 }
 /** Families: the root table, the date that measures age, the tables that go with it, and when a record counts as finished. */
 var ARCHIVE_UNITS = {
-  'sales.sales_order': { module: 'C3', date: 'order_date', perm: 'sales.sales_order.edit', no: 'so_no',
-    children: [['sales.so_line', 'sales_order_id'], ['sales.delivery', 'sales_order_id', [['sales.delivery_line', 'delivery_id']]], ['sales.invoice', 'sales_order_id', [['sales.invoice_line', 'invoice_id']]]],
-    ready: function (o) {
-      if (['invoiced', 'closed', 'cancelled'].indexOf(o.status) < 0) return 'This order is still open';
-      var bills = Store.find('sales.invoice', function (i) { return i.sales_order_id === o.id; }).map(function (i) { return i.invoice_no; });
-      return dtArchDue_(o.customer_party_id, bills) ? 'A bill of this order is not fully paid' : '';
-    } },
-  'fin.receipt': { module: 'C5', date: 'receipt_date', perm: 'fin.receipt.create', no: 'receipt_no', children: [],
-    ready: function (r) { return r.status !== 'posted' ? '' : (Store.find('fin.open_item', function (x) { return x.kind === 'receipt' && x.document_no === r.receipt_no && Math.abs(Number(x.balance || 0)) > 0.005; }).length ? 'Part of this receipt is not yet set against bills' : ''); } },
-  'fin.open_item': { module: 'C5', date: 'document_date', perm: 'fin.receipt.create', no: 'document_no', children: [['fin.allocation', 'from_open_item_id']],
+  'fin.open_item': { module: 'C5', date: 'document_date', perm: 'fin.payment.create', no: 'document_no', children: [['fin.allocation', 'from_open_item_id']],
     ready: function (x) { return x.status === 'settled' || x.status === 'written_off' ? '' : 'This due is not settled'; } },
   'wf.approval_request': { module: 'CORE', date: 'closed_at', perm: 'cfg.archive_policy.edit', children: [['wf.approval_step', 'approval_request_id']],
     ready: function (r) { return ['submitted', 'in_review', 'draft'].indexOf(r.status) >= 0 ? 'Still waiting for a decision' : ''; } },
@@ -40,19 +30,19 @@ var ARCHIVE_UNITS = {
   'cfg.tx_log': { module: 'C12', date: 'finished_at', perm: 'cfg.archive_policy.edit', children: [], ready: function (t) { return t.status === 'pending' ? 'Not finished' : ''; } },
   // masters: only at will, from their own screens
   'mdm.party': { module: null, perm: 'mdm.party.edit',
-    children: [['mdm.customer', 'party_id'], ['mdm.vendor', 'party_id'], ['mdm.party_address', 'party_id'], ['mdm.party_contact', 'party_id'], ['mdm.party_contact_point', 'party_id']],
+    children: [['mdm.vendor', 'party_id'], ['mdm.party_address', 'party_id'], ['mdm.party_contact', 'party_id'], ['mdm.party_contact_point', 'party_id']],
     ready: function (p) {
-      var c = Store.find('mdm.customer', function (x) { return x.party_id === p.id; })[0], v = Store.find('mdm.vendor', function (x) { return x.party_id === p.id; })[0];
-      if ((c && c.status === 'active') || (v && v.status === 'active')) return 'Set the customer and vendor status to inactive first';
+      var v = Store.find('mdm.vendor', function (x) { return x.party_id === p.id; })[0];
+      if (v && v.status === 'active') return 'Set the vendor status to inactive first';
       if (Store.find('fin.open_item', function (x) { return x.party_id === p.id && x.status !== 'settled' && x.status !== 'written_off'; }).length) return 'This party still has dues';
-      if (Store.find('sales.sales_order', function (o) { return o.customer_party_id === p.id && ['invoiced', 'closed', 'cancelled'].indexOf(o.status) < 0; }).length) return 'This party has open orders';
+      if (Store.find('purchase.purchase_order', function (o) { return o.vendor_party_id === p.id && ['received', 'closed', 'cancelled'].indexOf(o.status) < 0; }).length) return 'This party has open orders';
       return '';
     } },
-  'mdm.item': { module: null, perm: 'mdm.item.edit', children: [['mdm.price_list_item', 'item_id']],
+  'mdm.item': { module: null, perm: 'mdm.item.edit', children: [],
     ready: function (i) {
       if (i.status === 'active') return 'Set the item to inactive first';
       if (Store.find('purchase.stock_balance', function (b) { return b.item_id === i.id && Number(b.on_hand || 0) !== 0; }).length) return 'This item still has stock';
-      if (Store.find('sales.so_line', function (l) { var o = Store.get('sales.sales_order', l.sales_order_id) || {}; return l.item_id === i.id && ['invoiced', 'closed', 'cancelled'].indexOf(o.status) < 0; }).length) return 'This item is on open orders';
+      if (Store.find('purchase.po_line', function (l) { var o = Store.get('purchase.purchase_order', l.purchase_order_id) || {}; return l.item_id === i.id && ['received', 'closed', 'cancelled'].indexOf(o.status) < 0; }).length) return 'This item is on open orders';
       return '';
     } }
 };

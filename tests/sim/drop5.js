@@ -5,17 +5,15 @@ const err = r => (r.errors || []).map(e => e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
 
 // ---- module switches: several changes, one Update
-let r = api('modules.apply', { changes: [{ code: 'MRP', on: true }] }, dt);
-check('one change that breaks a dependency is refused (MRP needs PRD)', !r.ok && /MRP needs PRD/.test(err(r)), r);
-let m = ok(api('modules.apply', { changes: [{ code: 'PRD', on: true }, { code: 'MRP', on: true }, { code: 'QC', on: true }] }, dt), 'apply');
+// Purchase system: its ten modules start on; the full system's profile modules (PRD, MRP …) are not here.
+let r, m = ok(api('modules.list', {}, dt), 'list');
 const on = c => m.modules.find(x => x.code === c).on;
-check('PRD, MRP and QC turned on together in one Update', on('PRD') && on('MRP') && on('QC') && m.applied.length === 3, m.applied);
-check('one edit-log line per module switched', Store.all('wf.audit_log').filter(a => a.table_name === 'cfg.module_switch' || a.target_table === 'cfg.module_switch' || /module_switch/.test(JSON.stringify(a))).length >= 3);
-r = api('modules.apply', { changes: [{ code: 'PRD', on: false }] }, dt);
-check('turning off PRD alone is refused while MRP needs it', !r.ok && /MRP needs PRD/.test(err(r)));
-m = ok(api('modules.apply', { changes: [{ code: 'MRP', on: false }, { code: 'PRD', on: false }] }, dt), 'off2');
-check('...but both off in one Update works', !on('MRP') && !on('PRD'));
-check('nothing to change is refused', !api('modules.apply', { changes: [{ code: 'QC', on: true }] }, dt).ok);
+check('the purchase modules are all on, and only they are listed', m.modules.length === 10 && ['C4', 'X1', 'X9', 'QC', 'JOB', 'C5'].every(on), m.modules.map(x => x.code + ':' + x.on));
+m = ok(api('modules.apply', { changes: [{ code: 'QC', on: false }, { code: 'JOB', on: false }] }, dt), 'off2');
+check('QC and job work off together in one Update', !on('QC') && !on('JOB') && m.applied.length === 2, m.applied);
+m = ok(api('modules.apply', { changes: [{ code: 'QC', on: true }, { code: 'JOB', on: true }] }, dt), 'on2');
+check('...and back on', on('QC') && on('JOB'));
+check('one edit-log line per module switched', Store.all('wf.audit_log').filter(a => /module_switch/.test(JSON.stringify(a))).length >= 4);
 
 // ---- people
 const owner = addUser(dt, 'Thomas Owner', 'thomas@demo.in', ['OWNER']);

@@ -23,18 +23,24 @@ var DT_NEW_COLUMN_DEFAULTS = { country_code: 'IN', has_whatsapp: false, tax_incl
 function setupAll() {
   var t0 = Date.now();
   var log = [];
-  var root = dtFolder_(DT.ROOT_PATH, false);
-  var cfgFolder = dtFolder_(DT.ROOT_PATH.concat(['config']), false);
-  var dataFolder = dtFolder_(DT.ROOT_PATH.concat(['data']), false);
+  // A fresh install makes its own folders (DigiTrans › purchase › config, data, documents, backup) and its config sheet.
+  var root = dtFolder_(DT.ROOT_PATH, true);
+  var cfgFolder = dtFolder_(DT.ROOT_PATH.concat(['config']), true);
+  var dataFolder = dtFolder_(DT.ROOT_PATH.concat(['data']), true);
   var cfgFile = dtFindSheetFile_(cfgFolder, DT.CONFIG_NAME);
-  if (!cfgFile) throw new Error('Put the data dictionary in DigiTrans › demo › config as a Google Sheet named ' + DT.CONFIG_NAME);
+  if (!cfgFile) {
+    var made = SpreadsheetApp.create(DT.CONFIG_NAME);
+    DriveApp.getFileById(made.getId()).moveTo(cfgFolder);
+    cfgFile = DriveApp.getFileById(made.getId());
+    log.push('Created file ' + DT.CONFIG_NAME);
+  }
   var cfg = SpreadsheetApp.openById(cfgFile.getId());
   cfg.setSpreadsheetTimeZone('Asia/Kolkata');
   var props = dtProps_();
   props.setProperty('ROOT_ID', root.getId());
   props.setProperty('CONFIG_ID', cfg.getId());
-  props.setProperty('DOCS_FOLDER_ID', dtFolder_(DT.ROOT_PATH.concat(['documents']), false).getId());
-  props.setProperty('BACKUP_FOLDER_ID', dtFolder_(DT.ROOT_PATH.concat(['backup']), false).getId());
+  props.setProperty('DOCS_FOLDER_ID', dtFolder_(DT.ROOT_PATH.concat(['documents']), true).getId());
+  props.setProperty('BACKUP_FOLDER_ID', dtFolder_(DT.ROOT_PATH.concat(['backup']), true).getId());
   if (!props.getProperty('ENC_KEY')) props.setProperty('ENC_KEY', dtRandomToken_() + dtRandomToken_());
 
   // 1. Keep the dictionary's catalogue tabs as read-only sources named dd_<tab>,
@@ -98,9 +104,6 @@ function setupAll() {
     }
     var cols = colsBy[t.schema + '.' + t.table] || [];
     var full = t.schema + '.' + t.table;
-    if (typeof dtRepairSheet_ === 'function' && DD18_COLUMNS_[full]) {   // mend rows shifted by the 7.0 upgrade before the columns change again
-      var nFix = dtRepairSheet_(full, ss.getSheetByName(t.table)); if (nFix) log.push('Rows put back in their columns: ' + full + ' (' + nFix + ')');
-    }
     var created = dtEnsureTab_(ss, t.table, cols, DT_MIGRATIONS[full], mctx, full);
     if (created === 'migrated') log.push('Columns updated: ' + full);
     else if (created === 'choices') log.push('Choices updated: ' + full);
@@ -127,13 +130,6 @@ function setupAll() {
   if (toAdd.length) dtSetupInsert_(cfg, 'files', colsBy['cfg.files'], toAdd, null);
 
   if (Date.now() - t0 > 240000) throw new Error('Time limit near: all tabs are up to date; run setupAll once more to finish (seed and repair).');
-  // 5b. Rows written in an older column order while the tabs were being upgraded go back to their columns.
-  if (typeof repairShiftedRows === 'function') log = log.concat(repairShiftedRows(function (full) {
-    var sc = full.split('.')[0], tb = full.split('.')[1], hit = ddt.filter(function (x) { return x.schema === sc && x.table === tb; })[0];
-    if (!hit) return null;
-    var name = sc === 'cfg' ? null : DT.CLIENT + '_' + sc + (hit.split === 'fy' ? '_' + fy : '');
-    var ss = sc === 'cfg' ? cfg : files[name]; return ss ? ss.getSheetByName(tb) : null;
-  }));
   // 6. Seed data (only into empty tabs).
   var seeded = dtSeed_(fileMap, colsBy, fy, cfg, mctx);
   log = log.concat(seeded);
@@ -313,13 +309,7 @@ function jobNightly() {
   if (typeof dtLabNightly_ === 'function') Jobs.run('lab', function () { return dtLabNightly_(user); });
   if (typeof dtScoringNightly_ === 'function') Jobs.run('scoring', function () { return dtScoringNightly_(user); });
   if (typeof dtJobNightly_ === 'function') Jobs.run('job_work', function () { return dtJobNightly_(user); });
-  if (typeof dtReceivablesNightly_ === 'function') Jobs.run('cheques', function () { return dtReceivablesNightly_(user); });
-  if (typeof dtReturnsNightly_ === 'function') Jobs.run('quarantine', function () { return dtReturnsNightly_(user); });
-  if (typeof dtHrNightly_ === 'function') Jobs.run('hr_moves_exits', function () { return dtHrNightly_(user); });
-  if (typeof dtAttNightly_ === 'function') Jobs.run('attendance', function () { return dtAttNightly_(user); });
-  if (typeof dtRecNightly_ === 'function') Jobs.run('recruitment', function () { return dtRecNightly_(user); });
-  if (typeof dtLeaveNightly_ === 'function') Jobs.run('leave', function () { return dtLeaveNightly_(user); });
-  if (typeof dtExitNightly_ === 'function') Jobs.run('exits', function () { return dtExitNightly_(user); });
+  // the full system also runs the sales and HR nightly steps here (cheques, quarantine, HR moves, attendance, recruitment, leave, exits)
   Jobs.run('reminders', function () { return dtReminders_(user); });
   Jobs.run('integrity', function () { return dtIntegrityCheck_(user); });
   Jobs.run('backup', function () { return dtBackup_(user); });
