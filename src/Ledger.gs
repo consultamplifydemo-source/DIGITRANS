@@ -14,7 +14,8 @@ var NUMBER_TARGETS = { sales_order: ['sales.sales_order', 'so_no'], delivery: ['
   gate_entry: ['purchase.gate_entry', 'entry_no'], return_note: ['purchase.return_note', 'return_no'], quality_claim: ['purchase.quality_claim', 'claim_no'],
   debit_note: ['purchase.debit_note', 'debit_no'], credit_note: ['sales.credit_note', 'credit_no'], landed_cost: ['purchase.landed_cost', 'lc_no'], job_work_challan: ['purchase.job_work_challan', 'challan_no'],
   rfq: ['purchase.rfq', 'rfq_no'], vendor_contract: ['purchase.vendor_contract', 'contract_no'],
-  refund_voucher: ['fin.refund_voucher', 'refund_no'], freight_payment: ['purchase.freight_payment', 'freight_no'] };
+  refund_voucher: ['fin.refund_voucher', 'refund_no'], freight_payment: ['purchase.freight_payment', 'freight_no'],
+  stock_transfer: ['purchase.stock_transfer', 'transfer_no'], inventory_adjustment: ['purchase.inventory_adjustment', 'adj_no'] };
 var Numbers = {
   format: function (pattern, n, ctx) {
     var fy = String(ctx.fy || ''), y = ctx.date ? new Date(ctx.date) : new Date();
@@ -159,30 +160,68 @@ var Stock = {
     else if (b.id) tx.update('purchase.stock_balance', b.id, bal);
     else { b.obj = tx.insert('purchase.stock_balance', bal); b.id = b.obj.id; }
   },
-  /** Reserve (qty > 0) or release (qty < 0) stock for an order. Reserves only what is free; returns the quantity actually reserved or released. */
+  /** Drop 9.1: places that hold stock but whose goods may not be used (quarantine, rejection, goods in transit…). */
+  HOLD_TYPES: ['quarantine', 'transit', 'job_worker', 'customer_site', 'customer_owned', 'warranty_returns', 'wip'],
+  HOLD_CLASSES: ['quarantine_hold', 'rejection'],
+  holds: function (l) { return !!l && l.holds_stock !== false && String(l.holds_stock) !== 'false'; },
+  usable: function (l) { return Stock.holds(l) && Stock.HOLD_TYPES.indexOf(l.location_type) < 0 && Stock.HOLD_CLASSES.indexOf(l.storage_class) < 0; },
+  /**
+   * Drop 9.1: a place and every place inside it (rack, bin…), the place first, then its insides in code / name order, depth first.
+   * Goods taken out of a place come from the place itself, then from its insides that may be used: a store whose stock was put away
+   * into bins still gives material, delivers and reserves as one store.
+   */
+  tree: function (locId) {
+    var kids = {}, out = [], seen = {};
+    Store.all('mdm.location').forEach(function (l) { if (l.parent_id) (kids[l.parent_id] = kids[l.parent_id] || []).push(l); });
+    var order = function (a, b) { return String(a.code || a.name || '').localeCompare(String(b.code || b.name || ''), undefined, { numeric: true }); };
+    (function walk(id) { if (!id || seen[id]) return; seen[id] = true; out.push(id); (kids[id] || []).slice().sort(order).forEach(function (k) { walk(k.id); }); })(locId);
+    return out;
+  },
+  /** The usable places inside a place (not the place itself). */
+  _inside: function (locId) { return Stock.tree(locId).slice(1).filter(function (id) { return Stock.usable(Store.get('mdm.location', id)); }); },
+  /** Reserve (qty > 0) or release (qty < 0) stock for an order. Reserves only what is free in the place and its insides; returns the quantity actually reserved or released. */
   reserve: function (tx, itemId, locId, qty) {
     var b = Stock._b(tx, itemId, locId, '');
-    var q = qty > 0 ? Math.max(0, Math.min(qty, b.on_hand - b.reserved)) : -Math.min(-qty, b.reserved);
+    var q = qty > 0 ? Math.max(0, Math.min(qty, Stock.available(tx, itemId, locId))) : -Math.min(-qty, b.reserved);
     if (!q) return 0;
     b.reserved += q; Stock._save(tx, b);
     return q;
   },
-  /** Add value to goods in stock without moving quantity (freight, duty, job work). m: {item_id, location_id, lot_id?, value, date, source_table, source_id} */
+  /**
+   * Add value to goods in stock without moving quantity (freight, duty, job work). m: {item_id, location_id, lot_id?, value, date, source_table, source_id}
+   * Drop 9.1: when the goods were put away inside the place, the value is shared over the places that hold them, by quantity.
+   */
   revalue: function (tx, user, m) {
-    var b = Stock._b(tx, m.item_id, m.location_id, m.lot_id), value = Ledger.r2(m.value);
+    var value = Ledger.r2(m.value);
     if (!value) return null;
-    var led = tx.insert('purchase.stock_ledger', { movement_date: m.date || new Date(), movement_type: 'adjustment', item_id: m.item_id, location_id: m.location_id, lot_id: m.lot_id || '',
-      qty_in: 0, qty_out: 0, unit_cost: 0, value: value, source_table: m.source_table, source_id: m.source_id, posted_by: user.id, posted_at: new Date() });
-    b.value = Ledger.r2(b.value + value); Stock._save(tx, b);
-    return led;
+    var parts = [{ loc: m.location_id, b: Stock._b(tx, m.item_id, m.location_id, m.lot_id) }];
+    if (!m.lot_id) Stock._inside(m.location_id).forEach(function (id) { var b = Stock._b(tx, m.item_id, id, ''); if (b.on_hand > 0) parts.push({ loc: id, b: b }); });
+    var held = parts.filter(function (x) { return x.b.on_hand > 0; });
+    if (held.length > 1 || (held.length === 1 && held[0].loc !== m.location_id)) parts = held; else parts = parts.slice(0, 1);
+    var tot = parts.reduce(function (s, x) { return s + Math.max(0, x.b.on_hand); }, 0), given = 0, first = null;
+    parts.forEach(function (x, i) {
+      var v = i === parts.length - 1 ? Ledger.r2(value - given) : Ledger.r2(value * x.b.on_hand / tot); given = Ledger.r2(given + v);
+      if (!v) return;
+      var led = tx.insert('purchase.stock_ledger', { movement_date: m.date || new Date(), movement_type: 'adjustment', item_id: m.item_id, location_id: x.loc, lot_id: m.lot_id || '',
+        qty_in: 0, qty_out: 0, unit_cost: 0, value: v, source_table: m.source_table, source_id: m.source_id, posted_by: user.id, posted_at: new Date() });
+      x.b.value = Ledger.r2(x.b.value + v); Stock._save(tx, x.b);
+      first = first || led;
+    });
+    return first;
   },
-  available: function (tx, itemId, locId) { var b = Stock._b(tx, itemId, locId, ''); return b.on_hand - b.reserved; },
+  /** Free stock in a place and the usable places inside it (on hand less reserved). */
+  available: function (tx, itemId, locId) {
+    var b = Stock._b(tx, itemId, locId, ''), free = b.on_hand - b.reserved;
+    Stock._inside(locId).forEach(function (id) { var x = Stock._b(tx, itemId, id, ''); free += x.on_hand - x.reserved; });
+    return free;
+  },
   /** Write stock movements and keep stock_balance in step. m: {movement_type, date, item_id, location_id, lot_id?, qty_in, qty_out, unit_cost, source_table, source_id} */
   move: function (tx, user, moves) {
     var out = Stock._move(tx, user, moves);
-    if (typeof dtStockWatch_ === 'function') {   // Drop 7.2: reorder and critical alerts when stock goes down past a level
-      var ids = {}; moves.forEach(function (m) { if (Number(m.qty_out || 0) > 0) ids[m.item_id] = true; });
+    if (typeof dtStockWatch_ === 'function') {   // Drop 7.2: reorder and critical alerts when stock goes down past a level; Drop 9.1: over-stock when it goes up
+      var ids = {}, up = {}; moves.forEach(function (m) { if (Number(m.qty_out || 0) > 0) ids[m.item_id] = true; if (Number(m.qty_in || 0) > 0) up[m.item_id] = true; });
       dtStockWatch_(tx, user, Object.keys(ids));
+      if (typeof dtStockOverWatch_ === 'function') dtStockOverWatch_(tx, user, Object.keys(up));
     }
     return out;
   },
@@ -192,9 +231,26 @@ var Stock = {
       if (!item || !dtBool_(item.is_stocked)) throw new DtError('stock', 'Not a stocked item');
       var b = Stock._b(tx, m.item_id, m.location_id, m.lot_id);
       var qin = Number(m.qty_in || 0), qout = Number(m.qty_out || 0);
+      var loc = Store.get('mdm.location', m.location_id);
+      // Drop 9.1: not enough in the place itself, so the rest comes from the usable places inside it (bins), in order
+      if (qout && !qin && !m.lot_id && !m.exact && b.on_hand - qout < -0.00001) {
+        var inside = Stock._inside(m.location_id);
+        if (inside.length) {
+          var left = qout, parts = [], take = Math.min(Math.max(0, b.on_hand), left);
+          if (take > 0) { parts.push({ loc: m.location_id, q: take }); left -= take; }
+          inside.forEach(function (id) { if (left <= 0.00001) return; var x = Stock._b(tx, m.item_id, id, ''); var t = Math.min(Math.max(0, x.on_hand), left); if (t > 0) { parts.push({ loc: id, q: t }); left -= t; } });
+          if (left > 0.00001) {
+            var have = Ledger.r2(qout - left);
+            if (!(loc && dtBool_(loc.allow_negative))) throw new DtError('stock', 'msg.not_enough_stock', [{ field: 'qty', code: 'stock', message: 'Stock is not enough: ' + have + ' left here and in the places inside', n: have }]);
+            parts.push({ loc: m.location_id, q: left });
+          }
+          var rows = Stock._move(tx, user, parts.map(function (x) { return Object.assign({}, m, { location_id: x.loc, qty_out: x.q, exact: true }); }));
+          var val = Ledger.r2(rows.reduce(function (s, r) { return s + Number(r.value); }, 0));
+          return { id: rows[0].id, value: val, unit_cost: Math.round(-val / qout * 1e6) / 1e6, qty_out: qout, qty_in: 0, location_id: m.location_id, _parts: rows };
+        }
+      }
       var avg = b.on_hand > 0 ? b.value / b.on_hand : Number(m.unit_cost || 0);
       var unit = qin ? Number(m.unit_cost || 0) : avg;
-      var loc = Store.get('mdm.location', m.location_id);
       if (qout && b.on_hand - qout < -0.00001 && !(loc && dtBool_(loc.allow_negative))) throw new DtError('stock', 'msg.not_enough_stock', [{ field: 'qty', code: 'stock', message: 'Stock is not enough: ' + b.on_hand + ' left', n: b.on_hand }]);
       var value = Ledger.r2(qin * unit - qout * unit);
       var led = tx.insert('purchase.stock_ledger', {

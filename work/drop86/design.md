@@ -1,0 +1,74 @@
+# Drop 8.6 — Group companies (design for approval)
+
+Status: proposal, 20 Nov 2026. Nothing built yet.
+
+## Where we are
+- Each install serves one company. `company_id` is already on 145 of the 168 tables. Shared without it: users, roles,
+  permissions, departments, units, countries, GST states and HSN/SAC.
+- Of the reads, 164 filter by `user.companyId` and the rest do not. `Auth.context` takes the first company.
+- The Group companies page (`mdm.group_entity`) records the relation, PAN, share held, the party the entity trades as,
+  and a link to its own install (`deployment_url`). The related-party register (12.02) reads it.
+- HR refuses "Move to a group company" (Hr.gs: "an exit here and a joining there").
+
+## The decision that shapes everything
+**Group companies live in one install, as separate companies in the same files**, told apart by `company_id`.
+Then staff moves, trading between them and group reports become reads and writes inside one system, under one lock and
+one edit log, instead of messages between separate installs. A group company that keeps its own install stays as today
+(a group entity with a link, related-party register only).
+
+Cost: every tab holds every company's rows, so calls read more. For SME groups (2–5 companies) this stays within the
+quota rules. A group too big for one install keeps separate installs.
+
+## Four stages (each its own drop, tested and pushed separately)
+
+### 8.6.1 Several companies in one install (foundation)
+- **Company in scope per call.** `Store` filters every table that has `company_id` to the company in scope, set by
+  `api()` from the session. Code that already filters keeps working, and code that forgot is made safe in one place.
+  `Store.acrossCompanies(fn)` lifts the filter for group screens, nightly jobs and reports. Inserts stamp the company in
+  scope (already done through `user.companyId`).
+- **Who works where.** New table `mdm.user_company` (user, company, default, valid from/to). Roles are already per
+  company (`mdm.user_role.company_id`), so a person can be a Sales manager in A and see nothing in B.
+- **Switching company.** The header shows the company. People with more than one get a switch (icon + name) and the
+  session keeps the company chosen. The home tiles, rights and modules are those of that company.
+- **Adding a company.** Super admin › Group companies › "Add as a company here": makes `mdm.company`, its year, number
+  series, chart of accounts, settings, branches and locations from the seed (the seed steps run per company). Module
+  switches are per company and set by DigiTrans as now. A group entity gets `company_ref_id` → that company.
+- **Per company already:** books, GST, number series, settings, module switches, logo and colours. **Shared:** users,
+  roles and rights, departments, units, countries, HSN/SAC and the GST rate book.
+- **Nightly jobs** run once per company.
+- **Integrity check** per company.
+
+### 8.6.2 Staff moves between group companies
+- A new kind of move, **Transfer to a group company** (in place of the refusal): the employee exits A with kind
+  `transferred` and joins B as a new employment. The records are separate because PF, ESI and PT are per employer.
+- **Carried over by choice** (a transfer letter with the terms):
+  - continuous service for gratuity (B takes over the liability, and A's provision moves as an inter-company balance);
+  - leave balances (carried or encashed in A);
+  - the loan balance (moves to B or is recovered in A's settlement);
+  - the employee's sign-in and documents (same person, same user).
+- Settlement in A skips the gratuity and leave that are carried over. The employee code in B follows B's pattern, and
+  the person keeps one user.
+
+### 8.6.3 Trading between group companies
+- A party linked to a group company that is in this install is an **inter-company party**.
+- A bill from A to B makes a **draft supplier bill in B** (and its goods receipt waits for B's store). A purchase order
+  from B to A shows in A as an inter-company order. Each side still approves and posts in its own books.
+- **Inter-company balances** screen: A's receivable from B against B's payable to A, with differences listed (goods in
+  transit, bills not yet entered).
+- Related-party register 12.02 also covers these. Pricing at arm's length is noted, not enforced.
+
+### 8.6.4 Group reports
+- A group view for the owner and GM (right `mdm.group.view`): sales, purchases, stock value, receivables and payables,
+  headcount and payroll cost, per company and in total, with inter-company sales and balances taken out of the total.
+- It reads across companies (`Store.acrossCompanies`) and opens each company's own screens.
+
+## Dictionary changes (dd-1.21 onwards)
+- `mdm.user_company` (new). `mdm.group_entity.company_ref_id`. `cfg.session.company_id`.
+- Rights: `mdm.company.create` (DigiTrans and Super admin), `mdm.group.view`.
+- 8.6.2: separation kind `transferred` with carry-over columns.
+- 8.6.3: `inter_company` marks on bill / order rows and the link to the mirrored document.
+
+## Open questions for Vandana
+1. Should a company added this way get its own Drive folder for documents, or share the group's?
+2. Gratuity on transfer: does B take over continuous service by default?
+3. Inter-company bills: should B's draft bill post automatically when it matches, or always wait for B?

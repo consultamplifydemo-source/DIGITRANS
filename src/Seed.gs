@@ -704,7 +704,28 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var mt28 = {}; tab('mdm', 'message_template').rows.forEach(function (r) { if (r.company_id === company.id) mt28[r.code] = true; });
     add('mdm', 'message_template', DROP85_TEMPLATES_.filter(function (r) { return !mt28[r[0]]; }).map(function (r) { return { code: r[0], name: r[1], audience: 'letter', body: r[2], status: 'active' }; }));
   }
+  // 29. Drop 9.1: locations and moving stock. Number series for transfers and adjustments, a ledger for stock found,
+  //     the approval type for adjustments and the settings (all starting at the old behaviour: no early warning).
+  if (company) {
+    var fy29 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    if (fy29) {
+      var ns29 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { ns29[n.document_type] = true; });
+      add('mdm', 'number_series', [['stock_transfer', 'TRF/{FY}/####'], ['inventory_adjustment', 'ADJ/{FY}/####']].filter(function (n) { return !ns29[n[0]]; })
+        .map(function (n) { return { document_type: n[0], fiscal_year_id: fy29.id, pattern: n[1], next_number: 1 }; }));
+    }
+    var g29 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g29[g.name] = g; });
+    var led29 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led29[l.code] = l; });
+    if (!led29['4930']) { var nl29 = { code: '4930', name: 'Stock found and gains', ledger_group_id: (g29['Indirect income'] || {}).id || '', ledger_type: 'general', cost_centre_required: false, allow_manual_posting: false }; add('mdm', 'ledger', [nl29]); led29['4930'] = nl29; }
+    var tt29 = {}; tab('mdm', 'transaction_type').rows.forEach(function (t) { tt29[t.code] = true; });
+    if (!tt29['stock_adjustment']) add('mdm', 'transaction_type', [{ code: 'stock_adjustment', name: 'Stock adjustment', kind: 'decision', category: 'financial', department_code: 'D4', source_table: 'purchase.inventory_adjustment',
+      limit_unit: 'INR', self_authorise: false, response_hours: 24, budget_check: 'off', approval_fields: '[]', module: 'X1' }]);
+    var set29 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set29[x.key] = true; });
+    add('cfg', 'settings', [['ledger.stock_gain', led29['4930'] && led29['4930'].id, 'X1']].concat(DROP91_SETTINGS_)
+      .filter(function (x) { return !set29[x[0]] && x[1] !== undefined && x[1] !== ''; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
+  }
 }
+/** Drop 9.1 settings: [key, value, module]. */
+var DROP91_SETTINGS_ = [['stock.early_warning_pct', '0', 'X1'], ['stock.adjust_approval_above', '0', 'X1'], ['transfer.eway_limit', '50000', 'X1'], ['transfer.cross_gstin', 'refuse', 'X1']];
 /** Drop 8.5: [code, name, group, type, group if the first is missing, setting]. */
 var DROP85_LEDGERS_ = [
   ['5430', 'Gratuity', 'Indirect expenses', 'general', 'Direct expenses', 'ledger.gratuity'],

@@ -1,0 +1,247 @@
+
+
+/* ================= Drop 9.1: locations, put away, moving stock, adjustments ================= */
+var LOC_ICON = { warehouse: 'warehouse', store: 'store', area: 'grid_view', rack: 'shelves', bin: 'inventory_2', quarantine: 'block', transit: 'local_shipping', shop_floor: 'precision_manufacturing',
+  showroom: 'storefront', wip: 'construction', van: 'airport_shuttle', project_site: 'location_city', job_worker: 'handyman', customer_site: 'home_work' };
+function locIcon(k) { return LOC_ICON[k] || 'place'; }
+function numOr(x, d) { return x === '' || x == null ? d : x; }
+function occBar(pct) {
+  if (pct == null) return '';
+  var w = Math.max(0, Math.min(100, pct)), col = pct > 100 ? '#B42318' : pct >= 90 ? '#B45309' : 'var(--brand)';
+  return '<span class="row" style="gap:6px;align-items:center" title="' + esc(T('field.occupancy', 'Full')) + ' ' + pct + '%"><span style="display:inline-block;width:72px;height:10px;border-radius:5px;background:#ECEDE8;overflow:hidden">' +
+    '<span style="display:block;height:100%;width:' + w + '%;background:' + col + '"></span></span><span class="muted">' + pct + '%</span></span>';
+}
+
+/* ---- locations ---- */
+PAGES.locations = function () { call('locations.list', {}, function (d) { S.loc = d; drawLocations(); }); };
+function drawLocations() {
+  var d = S.loc;
+  $('#app').innerHTML = bar(T('page.locations', 'Locations'), 'shelves', true) + '<main>' +
+    '<div class="banner">' + ms('info') + '<span>' + esc(T('msg.loc_help', 'Warehouse › area › rack › bin. Goods taken from a store also come from the bins inside it; quarantine and rejection areas are never used.')) + '</span></div>' +
+    '<div class="card list">' + (d.places.length ? d.places.map(function (l) {
+      var cond = [l.tempMin !== '' || l.tempMax !== '' ? numOr(l.tempMin, '…') + '–' + numOr(l.tempMax, '…') + ' °C' : '', l.rhMin !== '' || l.rhMax !== '' ? numOr(l.rhMin, '…') + '–' + numOr(l.rhMax, '…') + ' % RH' : ''].filter(String).join(' · ');
+      return '<div class="item" style="padding-left:' + (8 + l.depth * 22) + 'px' + (l.status === 'inactive' ? ';opacity:.55' : '') + '">' + ms(locIcon(l.kind), 'color:' + (l.usable ? 'var(--brand-text)' : '#B42318')) +
+        '<span class="grow"><b>' + esc(l.name) + '</b>' + (l.code ? ' <span class="chip">' + esc(l.code) + '</span>' : '') + (l.main ? ' <span class="chip on">' + esc(T('msg.main_store', 'Main store')) + '</span>' : '') +
+        '<br><span class="muted">' + esc(opt(l.kind)) + (l.storageClass ? ' · ' + esc(opt(l.storageClass)) : '') + (cond ? ' · ' + esc(cond) : '') + (l.depth === 0 && l.branch ? ' · ' + esc(l.branch) : '') +
+        (l.items ? ' · ' + l.items + ' ' + esc(T('field.items_here', 'items here')) : '') + (l.status === 'inactive' ? ' · ' + esc(opt('inactive')) : '') + '</span>' +
+        (l.occupancy != null ? occBar(l.occupancy) + (l.notCounted ? '<span class="muted">' + l.notCounted + ' ' + esc(T('field.not_counted', 'items not counted (no unit conversion)')) + '</span>' : '') : '') + '</span>' +
+        '<button class="mini" onclick="openLocStock(\'' + l.id + '\')" aria-label="' + esc(T('field.in_stock_here', 'In stock here')) + '">' + ms('inventory', 'font-size:18px') + '</button>' +
+        (d.canCreate && l.kind !== 'bin' && !l.system && l.status !== 'inactive' ? '<button class="mini" onclick="locForm(\'\',\'' + l.id + '\')" aria-label="' + esc(T('action.add_inside', 'Add inside')) + ' ' + esc(l.name) + '">' + ms('add', 'font-size:18px') + '</button>' : '') +
+        (d.canEdit ? '<button class="mini" onclick="locForm(\'' + l.id + '\')" aria-label="' + esc(I('edit').caption) + ' ' + esc(l.name) + '">' + ms('edit', 'font-size:18px') + '</button>' : '') + '</div>';
+    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>' +
+    (d.canCreate ? '<button class="btn" onclick="locForm(\'\',\'\')">' + ms('add_circle') + esc(T('action.add_place', 'Add a place')) + '</button>' : '') + '</main>';
+}
+function locForm(id, parentId) {
+  var d = S.loc, l = d.places.filter(function (x) { return x.id === id; })[0], par = d.places.filter(function (x) { return x.id === (l ? l.parentId : parentId); })[0];
+  var nextKind = { warehouse: 'area', store: 'area', area: 'rack', rack: 'bin' };
+  l = l || { kind: par ? (nextKind[par.kind] || 'bin') : 'store', holdsStock: true, status: 'active', storageClass: par ? par.storageClass : '', tempMin: par ? par.tempMin : '', tempMax: par ? par.tempMax : '', rhMin: par ? par.rhMin : '', rhMax: par ? par.rhMax : '', capacity: '', capacityUom: '' };
+  S.locE = l; S.locParent = par ? par.id : '';
+  var parents = d.places.filter(function (x) { return x.kind !== 'bin' && !x.system && x.status !== 'inactive' && x.id !== l.id; });
+  openModal(l.id ? l.name : T('action.add_place', 'Add a place'), locIcon(l.kind), '<div class="card">' +
+    fld('lc_name', T('field.name', 'Name'), l.name || '', '', 'name') + fld('lc_code', T('field.code', 'Code'), l.code || '', ' autocapitalize="characters"', 'code') +
+    (l.system ? '' : sel('lc_kind', T('field.place_kind', 'Kind of place'), opts(d.kinds), l.kind, 'kind')) +
+    sel('lc_par', T('field.parent_place', 'Inside'), [['', '—']].concat(parents.map(function (x) { return [x.id, new Array(x.depth + 1).join('· ') + x.name]; })), S.locParent, 'parent_id') +
+    (d.branches.length > 1 ? sel('lc_br', T('field.branch', 'Branch'), d.branches.map(function (b) { return [b.id, b.name]; }), l.branchId || '', 'branch_id') : '') +
+    sel('lc_cls', T('field.storage_class', 'Built for'), [['', '—']].concat(opts(d.classes)), l.storageClass || '', 'storage_class') +
+    '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.temp_range', 'Temperature (°C)')) + ' ' + esc(T('field.lowest', 'lowest')) + '<input id="lc_tmin" data-f="temp_min_c" inputmode="decimal" value="' + esc(l.tempMin) + '"></label>' +
+    '<label>' + esc(T('field.highest', 'highest')) + '<input id="lc_tmax" data-f="temp_max_c" inputmode="decimal" value="' + esc(l.tempMax) + '"></label>' +
+    '<label>' + esc(T('field.rh_range', 'Humidity (%)')) + ' ' + esc(T('field.lowest', 'lowest')) + '<input id="lc_rmin" data-f="rh_min_pct" inputmode="decimal" value="' + esc(l.rhMin) + '"></label>' +
+    '<label>' + esc(T('field.highest', 'highest')) + '<input id="lc_rmax" data-f="rh_max_pct" inputmode="decimal" value="' + esc(l.rhMax) + '"></label>' +
+    '<label>' + esc(T('field.capacity', 'Holds up to')) + '<input id="lc_cap" data-f="capacity" inputmode="decimal" value="' + esc(l.capacity) + '"></label>' +
+    '<label>' + esc(T('field.unit', 'Unit')) + '<select id="lc_capu" data-f="capacity_uom">' + [['', '—']].concat(d.uoms.map(function (u) { return [u.code, u.code + ' · ' + u.name]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === l.capacityUom ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label></div>' +
+    '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="lc_holds" data-f="holds_stock" style="width:24px;height:24px"' + (l.holdsStock ? ' checked' : '') + '><span>' + esc(T('field.holds_stock', 'Holds stock')) + '</span></label>' +
+    sel('lc_st', T('field.status', 'Status'), opts(['active', 'inactive']), l.status, 'status') + fld('lc_note', T('field.note', 'Note'), l.note || '', '', 'note') +
+    '<button class="btn" style="grid-column:1/-1" onclick="saveLocation()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>');
+}
+function saveLocation() {
+  var l = S.locE;
+  call('locations.save', { id: l.id || null, version: l.version, name: v('lc_name'), code: v('lc_code'), kind: $('#lc_kind') ? v('lc_kind') : l.kind, parent_id: v('lc_par'), branch_id: $('#lc_br') ? v('lc_br') : '',
+    storage_class: v('lc_cls'), temp_min_c: v('lc_tmin'), temp_max_c: v('lc_tmax'), rh_min_pct: v('lc_rmin'), rh_max_pct: v('lc_rmax'), capacity: v('lc_cap'), capacity_uom: v('lc_capu'),
+    holds_stock: $('#lc_holds').checked, status: v('lc_st'), note: v('lc_note') }, function (d) { closeModal(); S.loc = d; gateDone(); drawLocations(); toast(T('msg.saved', 'Saved'), 'check_circle'); });
+}
+function openLocStock(id) {
+  call('locations.stock', { id: id }, function (d) {
+    openModal(d.path, 'inventory', d.rows.length ? '<div class="card list">' + d.rows.map(function (r) {
+      return '<div class="item"><span class="grow"><b>' + esc(r.item) + '</b>' + (r.code ? ' <span class="muted">' + esc(r.code) + '</span>' : '') + '<br><span class="muted">' + esc(r.place) + (r.reserved ? ' · ' + esc(T('field.reserved', 'Reserved')) + ' ' + r.reserved : '') + '</span></span>' +
+        '<b>' + r.qty + ' ' + esc(r.uom) + '</b>' + (r.value != null ? '<span class="muted" style="min-width:80px;text-align:right">' + money(r.value) + '</span>' : '') + '</div>';
+    }).join('') + '</div>' : emptyCard('inventory_2', 'msg.empty_place', 'Nothing is kept here'));
+  });
+}
+
+/* ---- put away ---- */
+PAGES.putaway = function () { call('putaway.list', {}, function (d) { S.pa = d; S.paLines = {}; drawPutaway(); }); };
+function paRows(i) {
+  var p = S.pa.places[i];
+  if (!S.paLines[i]) S.paLines[i] = p.rows.map(function (r) { return { itemId: r.itemId, bin: (r.suggest[0] || {}).id || '', qty: r.qty }; });
+  return S.paLines[i];
+}
+function drawPutaway() {
+  var d = S.pa;
+  $('#app').innerHTML = bar(T('page.putaway', 'Put away'), 'move_to_inbox', true) + '<main>' + (d.places.length ? d.places.map(function (p, i) {
+    var lines = paRows(i), byItem = {}; p.rows.forEach(function (r) { byItem[r.itemId] = r; });
+    return '<div class="card"><div class="row">' + ms('move_to_inbox', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(p.path) + '</b><br><span class="muted">' + esc(T('msg.waiting_putaway', 'Waiting to be put away')) + (p.branch ? ' · ' + esc(p.branch) : '') + '</span></span></div>' +
+      lines.map(function (x, j) {
+        var r = byItem[x.itemId], sug = {}; r.suggest.forEach(function (s) { sug[s.id] = s; });
+        var bins = r.suggest.map(function (s) { return p.bins.filter(function (b) { return b.id === s.id; })[0]; }).filter(Boolean).concat(p.bins.filter(function (b) { return !sug[b.id]; }));
+        return '<div class="line"><div class="row"><b class="grow">' + esc(r.item) + '</b><span class="muted">' + r.qty + ' ' + esc(r.uom) + '</span></div>' +
+          '<div class="row"><select id="pab' + i + '_' + j + '" class="grow" style="min-height:48px" aria-label="' + esc(T('field.to_place', 'To')) + '" onchange="S.paLines[' + i + '][' + j + '].bin=this.value">' +
+          bins.map(function (b) { var s = sug[b.id]; return '<option value="' + b.id + '"' + (b.id === x.bin ? ' selected' : '') + '>' + esc(b.name + (b.code ? ' (' + b.code + ')' : '') + (s ? s.has ? ' · ' + T('field.has', 'has') + ' ' + s.has : s.empty ? ' · ' + T('field.empty', 'empty') : '' : '') + (s && s.room != null ? ' · ' + T('field.room', 'room') + ' ' + s.room : '')) + '</option>'; }).join('') + '</select>' +
+          '<div class="qty"><input id="paq' + i + '_' + j + '" inputmode="decimal" aria-label="' + esc(T('field.qty', 'Quantity')) + '" value="' + x.qty + '" oninput="S.paLines[' + i + '][' + j + '].qty=this.value"></div>' +
+          '<button class="mini" onclick="paSplit(' + i + ',' + j + ')" aria-label="' + esc(T('action.split', 'Split into another bin')) + '">' + ms('call_split', 'font-size:18px') + '</button></div></div>';
+      }).join('') +
+      '<button class="btn" onclick="doPutaway(' + i + ')">' + ms('move_to_inbox') + esc(T('action.put_away', 'Put away')) + '</button></div>';
+  }).join('') : emptyCard('task_alt', 'msg.putaway_none', 'Nothing is waiting to be put away')) + '</main>';
+}
+function paSplit(i, j) { var x = S.paLines[i][j]; S.paLines[i].splice(j + 1, 0, { itemId: x.itemId, bin: '', qty: '' }); drawPutaway(); }
+function doPutaway(i) {
+  var p = S.pa.places[i];
+  call('putaway.save', { from_location_id: p.id, lines: S.paLines[i].map(function (x, j) { return { item_id: x.itemId, to_location_id: v('pab' + i + '_' + j) || x.bin, qty: Number(v('paq' + i + '_' + j)) || 0 }; }) }, function (d) {
+    S.pa = d.list; S.paLines = {}; drawPutaway(); toast(d.result.no, 'move_to_inbox');
+  });
+}
+
+/* ---- moving stock ---- */
+PAGES.transfers = function () { call('transfers.list', {}, function (d) { S.tr = d; S.trTab = S.trTab || (d.incoming.length && d.canReceive ? 'incoming' : d.canCreate ? 'new' : 'recent'); if (!S.trNew) trReset(); drawTransfers(); }); };
+function trReset() { S.trNew = { kind: 'internal', from: '', to: '', lines: [{ item: '', qty: '' }], stock: [] }; }
+function loadTrTab(t) { S.trTab = t; drawTransfers(); }
+function drawTransfers() {
+  var d = S.tr, tabs = [['incoming', 'local_shipping', T('msg.on_the_way', 'On the way to you')], ['new', 'swap_horiz', T('action.move', 'Move')], ['recent', 'history', T('field.recent', 'Recent')]]
+    .filter(function (t) { return t[0] !== 'new' || d.canCreate; });
+  var html = bar(T('page.transfers', 'Move stock'), 'swap_horiz', true) + '<main><div class="row" style="gap:6px">' + tabs.map(function (t) {
+    return '<button class="btn tabbtn ' + (S.trTab === t[0] ? '' : 'ghost') + '" onclick="loadTrTab(\'' + t[0] + '\')">' + ms(t[1]) + esc(t[2]) + (t[0] === 'incoming' && d.incoming.length ? ' <span class="chip crit">' + d.incoming.length + '</span>' : '') + '</button>'; }).join('') + '</div>';
+  var list = function (rows) {
+    return rows.length ? '<div class="card list">' + rows.map(function (t) {
+      return '<div class="item notice-row" role="button" tabindex="0" onclick="openTransfer(\'' + t.id + '\')">' + ms(t.kind === 'to_branch' ? 'local_shipping' : t.kind === 'putaway' ? 'move_to_inbox' : 'swap_horiz', 'color:var(--brand-text)') +
+        '<span class="grow"><b>' + esc(t.no) + '</b> ' + stChip(t.status) + '<br><span class="muted">' + esc(t.from) + ' → ' + esc(t.to || opt('putaway')) + ' · ' + fdate(t.date) + ' · ' + money(t.value) + (t.by ? ' · ' + esc(t.by) : '') + '</span></span></div>';
+    }).join('') + '</div>' : emptyCard('task_alt', 'msg.none', 'Nothing yet');
+  };
+  if (S.trTab === 'incoming') html += list(d.incoming);
+  else if (S.trTab === 'recent') html += list(d.recent);
+  else html += trFormHtml();
+  $('#app').innerHTML = html + '</main>';
+}
+function trFormHtml() {
+  var d = S.tr, x = S.trNew, from = d.places.filter(function (p) { return p.id === x.from; })[0];
+  var tos = d.places.filter(function (p) { return p.id !== x.from && (!from || (x.kind === 'internal' ? p.branchId === from.branchId : p.branchId !== from.branchId)); });
+  var stock = {}; x.stock.forEach(function (r) { stock[r.itemId] = r; });
+  var value = x.lines.reduce(function (s, l) { var r = stock[l.item]; return s + (r ? (Number(l.qty) || 0) * r.avg : 0); }, 0);
+  return '<div class="card"><span class="chips" role="group" data-f="kind">' + [['internal', 'swap_horiz', opt('internal')], ['to_branch', 'local_shipping', opt('to_branch')]].map(function (k) {
+      return '<button type="button" aria-pressed="' + (x.kind === k[0]) + '" class="' + (x.kind === k[0] ? 'on' : '') + '" onclick="trKeep();S.trNew.kind=\'' + k[0] + '\';S.trNew.to=\'\';drawTransfers()">' + ms(k[1], 'font-size:18px') + esc(k[2]) + '</button>'; }).join('') + '</span>' +
+    sel('tr_from', T('field.from_place', 'From'), [['', '—']].concat(d.places.filter(function (p) { return p.usable; }).map(function (p) { return [p.id, p.name + (d.branches.length > 1 ? ' · ' + p.branch : '')]; })), x.from, 'from_location_id', ' onchange="trFrom(this.value)"') +
+    sel('tr_to', T('field.to_place', 'To'), [['', '—']].concat(tos.map(function (p) { return [p.id, p.name + (d.branches.length > 1 ? ' · ' + p.branch : '')]; })), x.to, 'to_location_id', ' onchange="S.trNew.to=this.value"') +
+    x.lines.map(function (l, j) {
+      var r = stock[l.item];
+      return '<div class="line" data-f="line' + j + '"><div class="row"><select id="tr_it' + j + '" class="grow" style="min-height:48px" aria-label="' + esc(I('item').caption) + '" onchange="trKeep();drawTransfers()">' +
+        [['', x.from ? '—' : T('msg.pick_from_first', 'Pick where from first')]].concat(x.stock.map(function (s) { return [s.itemId, s.item + ' · ' + s.qty + ' ' + s.uom]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === l.item ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' +
+        '<div class="qty"><input id="tr_q' + j + '" inputmode="decimal" aria-label="' + esc(T('field.qty', 'Quantity')) + '" value="' + esc(l.qty) + '" oninput="S.trNew.lines[' + j + '].qty=this.value"></div>' + (r ? '<span class="muted">' + esc(r.uom) + '</span>' : '') + '</div></div>';
+    }).join('') +
+    addLink('add', T('action.add_line', 'Add a line'), 'trKeep();S.trNew.lines.push({item:\'\',qty:\'\'});drawTransfers()') +
+    fld('tr_reason', T('field.reason', 'Why'), x.reason || '', '', 'reason') +
+    (x.kind === 'to_branch' ? fld('tr_veh', T('field.vehicle', 'Vehicle number'), x.vehicle || '', ' autocapitalize="characters"', 'vehicle_no') + fld('tr_eway', T('field.eway_bill', 'E-way bill number'), x.eway || '', '', 'eway_bill_no') +
+      '<span class="muted">' + esc(T('msg.eway_hint', 'Needed when the goods are worth more than')) + ' ' + money(d.ewayLimit) + (value ? ' · ' + esc(T('field.value', 'Value')) + ' ≈ ' + money(Math.round(value)) : '') + '</span>' : '') +
+    '<button class="btn" onclick="sendTransfer()">' + ms(x.kind === 'to_branch' ? 'local_shipping' : 'swap_horiz') + esc(x.kind === 'to_branch' ? T('action.send_goods', 'Send the goods') : T('action.move', 'Move')) + '</button></div>';
+}
+function trKeep() {
+  var x = S.trNew; if (!$('#tr_from')) return;
+  x.from = v('tr_from'); x.to = v('tr_to'); x.reason = v('tr_reason'); x.vehicle = v('tr_veh'); x.eway = v('tr_eway');
+  x.lines.forEach(function (l, j) { if ($('#tr_it' + j)) { l.item = v('tr_it' + j); l.qty = v('tr_q' + j); } });
+}
+function trFrom(id) {
+  trKeep(); S.trNew.from = id; S.trNew.to = ''; S.trNew.stock = []; S.trNew.lines = [{ item: '', qty: '' }];
+  if (!id) { drawTransfers(); return; }
+  call('transfers.stockAt', { locId: id }, function (r) { S.trNew.stock = r.rows; drawTransfers(); });
+}
+function sendTransfer() {
+  trKeep(); var x = S.trNew;
+  call('transfers.save', { kind: x.kind, from_location_id: x.from, to_location_id: x.to, reason: x.reason, vehicle_no: x.vehicle, eway_bill_no: x.eway,
+    lines: x.lines.filter(function (l) { return l.item || l.qty; }).map(function (l) { return { item_id: l.item, qty: Number(l.qty) || 0 }; }) }, function (t) {
+    trReset(); gateDone(); S.trv = t; toast(t.no, 'swap_horiz'); go('transferView');
+  });
+}
+function openTransfer(id) { call('transfers.get', { id: id }, function (t) { S.trv = t; go('transferView'); }); }
+PAGES.transferView = function () {
+  var t = S.trv, ship = t.kind === 'to_branch';
+  var html = bar(t.no, ship ? 'local_shipping' : 'swap_horiz', true) + '<main><div class="card noprint"><div class="row"><span class="grow"><b>' + esc(t.from) + ' → ' + esc(t.to || opt('putaway')) + '</b><br><span class="muted">' + esc(opt(t.kind)) + ' · ' + fdate(t.date) +
+    (t.dispatchedBy ? ' · ' + esc(t.dispatchedBy) : '') + (t.receivedBy ? ' · ' + esc(T('field.received_by', 'Received by')) + ' ' + esc(t.receivedBy) + ' ' + fdate(t.receivedAt) : '') + '</span></span>' + stChip(t.status) + '</div>' +
+    (t.reason ? '<span class="muted">' + esc(t.reason) + '</span>' : '') + (t.crossGstin ? '<div class="banner bad">' + ms('receipt_long') + '<span>' + esc(T('msg.cross_gstin', 'The branches have different GSTINs: this is a taxable supply and needs a tax invoice')) + '</span></div>' : '') +
+    (t.short ? '<div class="banner bad">' + ms('report') + '<span>' + esc(T('field.short_value', 'Short, written off')) + ' ' + money(t.short) + '</span></div>' : '') + '</div>';
+  if (t.canReceive) {
+    html += '<div class="card"><b class="row">' + ms('inventory') + esc(T('action.receive_goods', 'Receive the goods')) + ' · ' + esc(t.to) + '</b>' + t.lines.map(function (l, j) {
+      return '<div class="line"><div class="row"><b class="grow">' + esc(l.item) + '</b><span class="muted">' + esc(T('field.sent', 'Sent')) + ' ' + l.qty + ' ' + esc(l.uom) + '</span></div>' +
+        '<div class="row"><label class="grow">' + esc(T('field.received_qty', 'Received')) + '<div class="qty"><input id="rc_q' + j + '" inputmode="decimal" value="' + l.qty + '" oninput="trShort(' + j + ')"></div></label></div>' +
+        '<div id="rc_sw' + j + '" style="display:none">' + fld('rc_r' + j, T('field.short_reason', 'Why short'), '', '', 'reason' + j) + '</div></div>';
+    }).join('') + '<button class="btn" onclick="countInTransfer()">' + ms('inventory') + esc(T('action.count_in', 'Count in')) + '</button></div>';
+  }
+  // the delivery challan for goods going to another branch (rule 55): printable
+  html += '<div class="bill"><div class="billhead"><b>' + esc(t.company) + '</b><span>' + esc(t.fromBranch.name) + (t.fromBranch.address ? ' · ' + esc(t.fromBranch.address) : '') + '</span>' + (t.fromBranch.gstin ? '<span>GSTIN ' + esc(t.fromBranch.gstin) + '</span>' : '') + '</div>' +
+    '<h2 style="text-align:center;margin:8px 0">' + esc(ship ? T('msg.challan', 'DELIVERY CHALLAN') : T('page.transfer', 'STOCK TRANSFER')) + '</h2>' +
+    '<div class="row" style="justify-content:space-between"><b>' + esc(t.no) + '</b><span>' + fdate(t.date) + '</span></div>' +
+    (ship ? '<div><b>' + esc(T('field.to', 'To')) + ':</b> ' + esc(t.toBranch2.name) + (t.toBranch2.address ? ', ' + esc(t.toBranch2.address) : '') + (t.toBranch2.gstin ? ' · GSTIN ' + esc(t.toBranch2.gstin) : '') + '</div>' +
+      '<div class="muted">' + esc(T('msg.challan_purpose', 'Purpose: transfer of own goods between branches, not a sale')) + (t.vehicle ? ' · ' + esc(T('field.vehicle', 'Vehicle number')) + ' ' + esc(t.vehicle) : '') + (t.eway ? ' · ' + esc(T('field.eway_bill', 'E-way bill number')) + ' ' + esc(t.eway) : '') + '</div>' : '') +
+    '<table class="bt"><thead><tr><th>' + esc(I('item').caption) + '</th><th>HSN</th><th>' + esc(T('field.qty', 'Qty')) + '</th><th>' + esc(T('field.value', 'Value')) + '</th>' + (t.status === 'received_short' || t.status === 'received' ? '<th>' + esc(T('field.received_qty', 'Received')) + '</th>' : '') + '</tr></thead><tbody>' +
+    t.lines.map(function (l) { return '<tr><td>' + esc(l.item) + (t.kind === 'putaway' ? '<br><span class="muted">→ ' + esc(l.to) + '</span>' : '') + '</td><td>' + esc(l.hsn) + '</td><td>' + l.qty + ' ' + esc(l.uom) + '</td><td>' + money(l.value) + '</td>' +
+      (t.status === 'received_short' || t.status === 'received' ? '<td>' + (l.received == null ? '' : l.received) + (l.short ? ' <span class="muted">(' + esc(T('field.short', 'short')) + ' ' + l.short + (l.shortReason ? ': ' + esc(l.shortReason) : '') + ')</span>' : '') + '</td>' : '') + '</tr>'; }).join('') +
+    '<tr><td colspan="3"><b>' + esc(T('field.total', 'Total')) + '</b></td><td><b>' + money(t.value) + '</b></td>' + (t.status === 'received_short' || t.status === 'received' ? '<td></td>' : '') + '</tr></tbody></table>' +
+    '<div class="row" style="justify-content:space-between;margin-top:28px"><span>' + esc(T('field.sent_by', 'Sent by')) + ': ' + esc(t.dispatchedBy) + '</span><span>' + esc(T('field.received_by', 'Received by')) + ': ' + esc(t.receivedBy || '') + '</span></div></div>' +
+    '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>';
+  if (t.canCancel) html += '<div class="card noprint">' + fld('tc_reason', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn ghost" style="color:#9A3412" onclick="callBackTransfer()">' + ms('undo') + esc(T('action.call_back', 'Call the goods back')) + '</button></div>';
+  $('#app').innerHTML = html + '</main>';
+};
+function trShort(j) { var l = S.trv.lines[j], q = Number(v('rc_q' + j)); $('#rc_sw' + j).style.display = !isNaN(q) && q < l.qty ? '' : 'none'; }
+function countInTransfer() {
+  var t = S.trv;
+  call('transfers.receive', { id: t.id, version: t.version, lines: t.lines.map(function (l, j) { return { lineId: l.id, received_qty: v('rc_q' + j), short_reason: v('rc_r' + j) }; }) }, function (d) {
+    S.trv = d; PAGES.transferView(); toast(opt(d.status), 'inventory');
+  });
+}
+function callBackTransfer() { var t = S.trv; call('transfers.cancel', { id: t.id, version: t.version, reason: v('tc_reason') }, function (d) { S.trv = d; PAGES.transferView(); toast(opt('cancelled'), 'undo'); }); }
+
+/* ---- adjustments ---- */
+PAGES.adjustments = function () { call('adjust.list', {}, function (d) { S.adj = d; if (!S.adjNew) adjReset(); drawAdjustments(); }); };
+function adjReset() { S.adjNew = { lines: [{ item: '', place: '', dir: 'out', qty: '', reason: '', cost: '' }] }; }
+function adjKeep() {
+  var x = S.adjNew; if (!$('#aj_note')) return;
+  x.note = v('aj_note'); x.evidence = v('aj_ev');
+  x.lines.forEach(function (l, j) { if ($('#aj_it' + j)) { l.item = v('aj_it' + j); l.place = v('aj_pl' + j); l.dir = v('aj_dir' + j); l.qty = v('aj_q' + j); l.reason = v('aj_rs' + j); l.cost = v('aj_c' + j); } });
+}
+function drawAdjustments() {
+  var d = S.adj, x = S.adjNew;
+  var html = bar(T('page.adjustments', 'Stock adjustments'), 'edit_note', true) + '<main>';
+  if (d.canCreate) html += '<div class="card"><b class="row">' + ms('edit_note') + esc(T('action.ask_adjust', 'Record the adjustment')) + '</b>' +
+    '<div class="banner">' + ms('info') + '<span>' + esc(d.limit > 0 ? T('msg.adj_limit', 'Worth more than this waits for approval:') + ' ' + money(d.limit) : T('msg.adj_all', 'Every adjustment waits for approval')) + '</span></div>' +
+    fld('aj_note', T('field.what_happened', 'What happened'), x.note || '', '', 'note') + fld('aj_ev', T('field.evidence', 'Proof (photo or report number)'), x.evidence || '', '', 'evidence_ref') +
+    x.lines.map(function (l, j) {
+      return '<div class="line" data-f="line' + j + '">' + sel('aj_it' + j, I('item').caption, [['', '—']].concat(d.items.map(function (i) { return [i.id, i.name + (i.code ? ' · ' + i.code : '')]; })), l.item, 'item' + j) +
+        sel('aj_pl' + j, T('field.place', 'Place'), [['', '—']].concat(d.places.map(function (p) { return [p.id, p.name]; })), l.place, 'place' + j) +
+        '<div class="row">' + sel('aj_dir' + j, T('field.direction', 'Add or take out'), [['out', opt('out')], ['in', opt('in')]], l.dir, 'direction' + j, ' onchange="adjKeep();drawAdjustments()"') +
+        sel('aj_rs' + j, T('field.reason', 'Why'), [['', '—']].concat(opts(l.dir === 'in' ? d.inReasons : d.outReasons)), l.reason, 'reason' + j) + '</div>' +
+        '<div class="row"><label class="grow">' + esc(T('field.qty', 'Quantity')) + '<div class="qty"><input id="aj_q' + j + '" inputmode="decimal" value="' + esc(l.qty) + '"></div></label>' +
+        (l.dir === 'in' ? '<label class="grow">' + esc(T('field.unit_cost', 'Cost of one (blank: the average)')) + '<input id="aj_c' + j + '" inputmode="decimal" value="' + esc(l.cost) + '"></label>' : '') + '</div></div>';
+    }).join('') + addLink('add', T('action.add_line', 'Add a line'), 'adjKeep();S.adjNew.lines.push({item:\'\',place:\'\',dir:\'out\',qty:\'\',reason:\'\',cost:\'\'});drawAdjustments()') +
+    '<button class="btn" onclick="saveAdjust()">' + ms('check_circle') + esc(T('action.ask_adjust', 'Record the adjustment')) + '</button></div>';
+  html += d.rows.length ? '<div class="card list">' + d.rows.map(function (a) {
+    return '<div class="item notice-row" role="button" tabindex="0" onclick="openAdjust(\'' + a.id + '\')">' + ms('edit_note', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(a.no) + '</b> ' + stChip(a.status) + '<br><span class="muted">' + esc(a.note) + ' · ' + fdate(a.date) +
+      (a.loss ? ' · −' + money(a.loss) : '') + (a.gain ? ' · +' + money(a.gain) : '') + (a.by ? ' · ' + esc(a.by) : '') + '</span></span></div>';
+  }).join('') + '</div>' : '';
+  $('#app').innerHTML = html + '</main>';
+}
+function saveAdjust() {
+  adjKeep(); var x = S.adjNew;
+  call('adjust.save', { note: x.note, evidence_ref: x.evidence, lines: x.lines.filter(function (l) { return l.item || l.qty; }).map(function (l) {
+    return { item_id: l.item, location_id: l.place, direction: l.dir, qty: Number(l.qty) || 0, reason: l.reason, unit_cost: l.dir === 'in' ? l.cost : '' }; }) }, function (a) {
+    adjReset(); gateDone(); toast(a.no + ' · ' + opt(a.status), 'edit_note');
+    if (a.waitingFor && a.waitingFor.length) toast(T('msg.waiting_for', 'Waiting for') + ' ' + a.waitingFor.join(', '), 'hourglass_top');
+    PAGES.adjustments();
+  });
+}
+function openAdjust(id) {
+  call('adjust.get', { id: id }, function (a) {
+    S.adjv = a;
+    openModal(a.no, 'edit_note', '<div class="row">' + stChip(a.status) + '<span class="muted grow">' + fdate(a.date) + ' · ' + esc(a.by) + (a.decidedBy ? ' · ' + esc(T('field.decided_by', 'Decided by')) + ' ' + esc(a.decidedBy) : '') + '</span></div>' +
+      '<p style="margin:0">' + esc(a.note) + (a.evidence ? '<br><span class="muted">' + esc(T('field.evidence', 'Proof')) + ': ' + esc(a.evidence) + '</span>' : '') + (a.decisionNote ? '<br><span class="muted">' + esc(a.decisionNote) + '</span>' : '') + '</p>' +
+      '<div class="card list">' + a.lines.map(function (l) {
+        return '<div class="item"><span class="grow"><b>' + esc(l.item) + '</b><br><span class="muted">' + esc(l.place) + ' · ' + esc(opt(l.reason)) + '</span></span><b style="color:' + (l.direction === 'out' ? '#9A3412' : '#2F6B27') + '">' + (l.direction === 'out' ? '−' : '+') + l.qty + ' ' + esc(l.uom) + '</b><span class="muted" style="min-width:80px;text-align:right">' + money(Math.abs(l.value)) + '</span></div>';
+      }).join('') + '</div>' + (a.canCancel ? fld('ajc_r', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn ghost" style="color:#9A3412" onclick="withdrawAdjust()">' + ms('undo') + esc(T('action.withdraw', 'Withdraw')) + '</button>' : ''));
+  });
+}
+function withdrawAdjust() { var a = S.adjv; call('adjust.cancel', { id: a.id, version: a.version, reason: v('ajc_r') }, function () { closeModal(); PAGES.adjustments(); toast(opt('cancelled'), 'undo'); }); }

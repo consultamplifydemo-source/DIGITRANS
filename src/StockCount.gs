@@ -231,7 +231,7 @@ function dtReorderCheck_(tx, user, c, lines, items) {
     }
     if (rol <= 0 || closing + open > rol + 1e-9) return;
     var lead = Store.find('mdm.vendor_item', function (v) { return v.item_id === it.id && dtNum_(v.lead_time_days) > 0; }).map(function (v) { return dtNum_(v.lead_time_days); }).sort(function (a, b) { return a - b; })[0];
-    var suggest = dtNum_(it.reorder_qty) || Math.max(1, rol * 2 - closing - open);
+    var suggest = dtCapToMax_(it, dtNum_(it.reorder_qty) || Math.max(1, rol * 2 - closing - open), closing, open);
     out.push({ it: it, closing: closing, rol: rol, open: open, suggest: suggest, covered: (onReq[it.id] || 0) > 0 });   // an open request for it already: no second one
     if (!watched) purchase.forEach(function (u) { dtNotify_(tx, u.id, 'Shortage: ' + it.name + ' closing ' + closing + ' ' + (it.base_uom || '') + ', reorder level ' + rol + ', open orders/requests ' + open + ', suggested ' + suggest + (lead ? ', lead time ' + lead + ' days' : ''), 'buy'); });
   });

@@ -47,6 +47,8 @@ function dtVendorByParty_(partyId) { return Store.find('mdm.vendor', function (v
 function dtItemsById_() { var m = {}; Store.all('mdm.item').forEach(function (i) { m[i.id] = i; }); return m; }
 function dtNames_() { var m = {}; Store.all('mdm.user', true).forEach(function (u) { m[u.id] = u.display_name; }); return m; }
 function dtMainStore_(user) { return dtDefaultLoc_(user); }
+/** Drop 9.1: a filter for stock balances in a place or the usable places inside it (bins). */
+function dtInTreeFn_(loc) { var s = {}; s[loc] = true; Stock._inside(loc).forEach(function (id) { s[id] = true; }); return function (b) { return !!s[b.location_id]; }; }
 function dtPSetting_(user, key, dflt) { return dtNum_(Config.setting(user.companyId, key, String(dflt))); }
 /** The department a user works in: the department of their first role that has one (the owner counts as D1). */
 function dtUserDept_(user) {
@@ -114,7 +116,7 @@ function apiRequests_(p, user) {
 
 function dtRequestLookups_(user) {
   var loc = dtMainStore_(user);
-  var bal = {}; Store.find('purchase.stock_balance', function (b) { return b.location_id === loc; }).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
+  var bal = {}; Store.find('purchase.stock_balance', dtInTreeFn_(loc)).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
   return {
     items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status !== 'inactive'; }).map(function (i) {
       return { id: i.id, name: i.name, code: i.code, uom: i.base_uom, kind: i.kind, stocked: dtBool_(i.is_stocked), available: dtBool_(i.is_stocked) ? Ledger.r2(bal[i.id] || 0) : null, rate: dtNum_(i.last_purchase_rate) || dtNum_(i.purchase_rate),
@@ -341,11 +343,11 @@ function apiRequestReorder_(p, user) {
   Store.find('purchase.purchase_request', function (r) { return ['draft', 'awaiting_approval', 'approved', 'acknowledged', 'deferred', 'part_done'].indexOf(r.status) >= 0; }).forEach(function (r) {
     dtReqLines_(r.id).forEach(function (l) { onOrder[l.item_id] = (onOrder[l.item_id] || 0) + dtToBuy_(l); });
   });
-  var bal = {}; Store.find('purchase.stock_balance', function (b) { return b.location_id === loc; }).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
+  var bal = {}; Store.find('purchase.stock_balance', dtInTreeFn_(loc)).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
   var lines = items.filter(function (i) { return (bal[i.id] || 0) + (onOrder[i.id] || 0) <= dtNum_(i.reorder_level) + 1e-9; }).map(function (i) {
-    var q = dtNum_(i.reorder_qty) || Math.max(1, dtNum_(i.reorder_level) * 2 - (bal[i.id] || 0) - (onOrder[i.id] || 0));
+    var q = dtCapToMax_(i, dtNum_(i.reorder_qty) || Math.max(1, dtNum_(i.reorder_level) * 2 - (bal[i.id] || 0) - (onOrder[i.id] || 0)), bal[i.id] || 0, onOrder[i.id] || 0);   // Drop 9.1: never above the most to keep
     return { item_id: i.id, qty: q, purpose: 'Below reorder level (' + Ledger.r2(bal[i.id] || 0) + ' left)' };
-  });
+   }).filter(function (l) { return l.qty > 0; });
   if (!lines.length) return { none: true };
   return apiRequestSave_({ source: 'reorder_level', department_code: 'D4', reason: 'Reorder level', lines: lines, submit: false, confirmDuplicate: true }, user);   // open requests and orders are already netted
 }
@@ -353,7 +355,7 @@ function apiRequestReorder_(p, user) {
 // ---------------------------------------------------------------- store issues
 function apiIssuesPending_(p, user) {
   var loc = dtMainStore_(user), items = dtItemsById_(), names = dtNames_();
-  var bal = {}; Store.find('purchase.stock_balance', function (b) { return b.location_id === loc; }).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
+  var bal = {}; Store.find('purchase.stock_balance', dtInTreeFn_(loc)).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
   return Store.find('purchase.purchase_request', dtReqOpen_).map(function (r) {
     var lines = dtReqLines_(r.id).filter(function (l) { return dtBool_((items[l.item_id] || {}).is_stocked) && dtToBuy_(l) > 0 && (bal[l.item_id] || 0) > 1e-9; }).map(function (l) {   // only what the store can give now
       var left = dtToBuy_(l), have = Math.max(0, Ledger.r2(bal[l.item_id] || 0));
@@ -403,7 +405,7 @@ function apiIssueCreate_(p, user) {
 /** What Purchase still has to buy: approved request lines not issued, ordered or closed. */
 function apiToBuy_(p, user) {
   var items = dtItemsById_(), names = dtNames_(), loc = dtMainStore_(user);
-  var bal = {}; Store.find('purchase.stock_balance', function (b) { return b.location_id === loc; }).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
+  var bal = {}; Store.find('purchase.stock_balance', dtInTreeFn_(loc)).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
   return Store.find('purchase.purchase_request', dtReqOpen_).map(function (r) {
     var lines = dtReqLines_(r.id).filter(function (l) { return dtToBuy_(l) > 0; });
     return { id: r.id, no: r.pr_no, by: names[r.requested_by], dept: r.department_code, source: r.source, neededBy: r.needed_by,
@@ -878,6 +880,7 @@ function dtApprovalSource_(table) {
     }
   };
   if (table === 'mdm.party_document') return WAIVER_SOURCE_;
+  if (table === 'purchase.inventory_adjustment') return ADJUST_SOURCE_;   // Drop 9.1
   throw new DtError('setup', 'No approval handler for ' + table);
 }
 

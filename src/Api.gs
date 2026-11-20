@@ -49,6 +49,10 @@ var TILES = [
   { a: 'item', p: 'mdm.item.view', g: 'masters', page: 'items' },
   { a: 'stock', p: 'purchase.stock_balance.view', g: 'stores', page: 'stock' },
   { a: 'stock_alerts', any: ['purchase.purchase_request.issue', 'purchase.purchase_order.create'], g: 'stores', page: 'stockAlerts' },
+  { a: 'locations', any: ['mdm.location.create', 'mdm.location.edit'], mod: 'X1', g: 'stores', page: 'locations' },
+  { a: 'putaway', p: 'purchase.stock_transfer.create', mod: 'X1', g: 'stores', page: 'putaway', test: function (u) { return u.can('purchase.stock_transfer.create') && typeof dtHasBins_ === 'function' && dtHasBins_(u); } },
+  { a: 'transfers', any: ['purchase.stock_transfer.create', 'purchase.stock_transfer.receive'], mod: 'X1', g: 'stores', page: 'transfers' },
+  { a: 'adjustments', any: ['purchase.inventory_adjustment.create', 'purchase.inventory_adjustment.approve'], mod: 'X1', g: 'stores', page: 'adjustments' },
   { a: 'approve', p: 'wf.approval_request.approve', g: 'top', page: 'approvals' },
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
   { a: 'hsn', p: 'mdm.item.tax.edit', g: 'masters', page: 'hsn' },
@@ -148,6 +152,7 @@ function api(action, payload, token) {
       (typeof IMPORT_ACTIONS !== 'undefined' && IMPORT_ACTIONS[action]) ||
       (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
       (typeof STOCK_ALERT_ACTIONS !== 'undefined' && STOCK_ALERT_ACTIONS[action]) ||
+      (typeof STORES_ACTIONS !== 'undefined' && STORES_ACTIONS[action]) ||
       (typeof HR_ACTIONS !== 'undefined' && HR_ACTIONS[action]) ||
       (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
       (typeof ATT_ACTIONS !== 'undefined' && ATT_ACTIONS[action]) ||

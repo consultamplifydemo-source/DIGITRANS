@@ -33,7 +33,11 @@ function dtBillAddr_(partyId) {
   return Store.find('mdm.party_address', function (a) { return a.party_id === partyId && (a.address_kind === 'billing' || a.address_kind === 'registered'); })[0] || null;
 }
 function dtBranchState_(user) { var b = Store.get('mdm.branch', user.branchId) || Store.all('mdm.branch')[0]; return String(b.state_code || (Store.get('mdm.company', user.companyId) || {}).state_code); }
-function dtDefaultLoc_(user) { return (Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); })[0] || {}).id || ''; }
+/** The main store: the first stand-alone place that holds usable stock (Drop 9.1: not a bin inside a store, not an inactive one). */
+function dtDefaultLoc_(user) {
+  var ls = Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); });
+  return ((ls.filter(function (l) { return !l.parent_id && l.status !== 'inactive' && Stock.usable(l); })[0] || ls[0]) || {}).id || '';
+}
 /** GST place of supply: 96 for a foreign address; else the address's state, the GSTIN's state, or the branch's. */
 function dtPos_(user, addr, party) {
   addr = addr || {}; party = party || {};
@@ -357,11 +361,13 @@ function dtCreditCheck_(user, o) {
  * Users who may decide: for a limit type, people of the required level or higher in the department with the approve right;
  * for a decision type, people holding the decision permission. Never the person who raised it. Falls back to L1.
  */
+/** The right that decides each kind of approval (others: wf.approval_request.approve). */
+var APPROVAL_RIGHT_ = { credit_hold_release: 'sales.sales_order.credit_release', document_waiver: 'mdm.party.waive', stock_adjustment: 'purchase.inventory_adjustment.approve' };
 function dtApprovers_(user, tt, need, dept) {
   var company = Store.get('mdm.company', user.companyId);
   var people = Store.find('mdm.user', function (u) { return u.status === 'active' && u.id !== user.id; }).map(function (u) { return { u: u, c: Auth.context(u, company, '') }; });
   var depOf = {}; Store.all('mdm.role').forEach(function (r) { depOf[r.code] = r.department_code; });
-  var perm = tt.code === 'credit_hold_release' ? 'sales.sales_order.credit_release' : tt.code === 'document_waiver' ? 'mdm.party.waive' : 'wf.approval_request.approve';
+  var perm = APPROVAL_RIGHT_[tt.code] || 'wf.approval_request.approve';
   var ok = people.filter(function (x) {
     if (!x.c.can(perm)) return false;
     if (tt.kind === 'decision') return true;
@@ -369,7 +375,7 @@ function dtApprovers_(user, tt, need, dept) {
     if (String(need).indexOf('U:') === 0) return x.u.id === need.slice(2);                  // a named person, such as a department head
     return LEVELS_.indexOf(x.c.level) <= LEVELS_.indexOf(need) && x.c.roles.some(function (r) { return depOf[r] === dept; });
   });
-  if (!ok.length) ok = people.filter(function (x) { return x.c.level === 'L1' && x.c.can(tt.code === 'document_waiver' ? 'mdm.party.waive' : 'wf.approval_request.approve'); });
+  if (!ok.length) ok = people.filter(function (x) { return x.c.level === 'L1' && x.c.can(tt.code === 'credit_hold_release' ? 'wf.approval_request.approve' : perm); });
   // the DigiTrans account only steps in when nobody at the client can
   var client = ok.filter(function (x) { return !x.c.isDigiTrans; });
   return (client.length ? client : ok);

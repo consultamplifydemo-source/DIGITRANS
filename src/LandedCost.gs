@@ -62,7 +62,7 @@ function dtLandedPlan_(p, user) {
     r.amount = i === rows.length - 1 ? Ledger.r2(amt - given) : Ledger.r2(amt * r.bv / tot); given = Ledger.r2(given + r.amount);
     var inStock = 0;
     if (stockOn && dtBool_(r.it.is_stocked)) {
-      var bal = Store.find('purchase.stock_balance', function (b) { return b.item_id === r.it.id && b.location_id === r.g.location_id; }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0);
+      var bal = Store.find('purchase.stock_balance', (function (inT) { return function (b) { return b.item_id === r.it.id && inT(b); }; })(dtInTreeFn_(r.g.location_id))).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0);
       inStock = Math.max(0, Math.min(1, bal / r.q));
     }
     r.toStock = Ledger.r2(r.amount * inStock); r.toExpense = Ledger.r2(r.amount - r.toStock);

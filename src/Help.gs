@@ -708,6 +708,76 @@ var HELP_TOPICS = [
     ],
     rel: ['request', 'item'] },
 
+  // Drop 9.1: warehouse locations and moving stock
+  { id: 'locations', g: 'stores', tiles: ['locations'], icon: 'shelves', pages: ['locations'], t: 'Locations', flow: 'warehouse',
+    by: ['mdm.location.create', 'mdm.location.edit'],
+    kw: 'warehouse area rack bin zone shelf store place capacity temperature humidity storage condition quarantine',
+    sum: 'Set up the places where goods are kept: warehouse, area, rack and bin. Each can say what it is built for, the temperature and humidity it keeps, and how much it holds.',
+    steps: [
+      ['Add a warehouse or store', 'Tap Add a place. Give it a name and a short code for labels, and pick its kind.'],
+      ['Add the places inside it', 'Tap + on a place to add an area inside it, a rack inside the area, and bins inside the rack.'],
+      ['Say what it is built for', 'Pick dry, cool room, refrigerated, quarantine, flammable and so on, and enter the temperature and humidity range it keeps.'],
+      ['Enter the capacity', 'Enter how much it holds and in which unit. The list then shows how full it is.'],
+      ['See what is kept there', 'Tap the box icon on a place to see the items in it and in the places inside it.']
+    ],
+    ifs: [
+      ['Goods are taken from a store with bins', 'They come from the store itself first, then from its bins in code order. Nobody needs to name the bin to give material or deliver.'],
+      ['A quarantine or rejection area', 'Goods kept there are never given out, delivered or counted as usable stock until they are moved out.'],
+      ['A place is no longer used', 'Set it to Inactive. This is refused while stock is in it or in the places inside it.'],
+      ['Items in another unit', 'Capacity counts items through their unit conversion; items without one are shown as not counted.']
+    ],
+    tips: ['Keep codes short and in order (WH1-A-R01-B1): they decide the order bins are used in and are printed on labels.'],
+    rel: ['putaway', 'transfers', 'stock'] },
+  { id: 'putaway', g: 'stores', tiles: ['putaway'], icon: 'move_to_inbox', pages: ['putaway'], t: 'Put away', flow: 'warehouse',
+    by: ['purchase.stock_transfer.create'],
+    kw: 'put away bin shelve place received goods suggested bin',
+    sum: 'Goods received into a store that has bins wait here until they are put into their bins.',
+    steps: [
+      ['Open Put away', 'Each store lists the goods sitting in it that are not yet in a bin.'],
+      ['Check the bin', 'A bin is suggested: first one that already holds the item, then an empty one with room. Pick another if needed.'],
+      ['Split if needed', 'Tap the split icon to put part of the goods into a second bin.'],
+      ['Put away', 'Tap Put away. The stock moves into the bins at once at the same cost.']
+    ],
+    ifs: [
+      ['Not all of it fits', 'Put part away now; the rest stays in the list.'],
+      ['No bins inside the store', 'Nothing waits here: the goods stay in the store.']
+    ],
+    rel: ['locations', 'receive'] },
+  { id: 'transfers', g: 'stores', tiles: ['transfers'], icon: 'swap_horiz', pages: ['transfers', 'transferView'], t: 'Move stock', flow: 'warehouse',
+    by: ['purchase.stock_transfer.create', 'purchase.stock_transfer.receive'],
+    kw: 'transfer move stock branch delivery challan e-way bill in transit short received count in',
+    sum: 'Move goods between places of one branch at once, or send them to another branch with a delivery challan; the other branch counts them in.',
+    steps: [
+      ['Pick the kind', 'Within the branch moves between places of one branch. To another branch sends the goods on the way.'],
+      ['Pick from and to', 'Pick where the goods leave from; the items in stock there are listed with their quantities. Then pick where they go.'],
+      ['Add the goods', 'Pick each item and enter the quantity. Add a line for each item.'],
+      ['Send', 'Internal moves happen at once. Goods to another branch go into goods in transit, and the delivery challan prints from the transfer.'],
+      ['Count in at the other branch', 'Someone at the receiving branch (not the sender) opens On the way to you, enters what arrived and taps Count in.']
+    ],
+    ifs: [
+      ['Goods arrive short', 'Enter what arrived and say why it is short. The shortage is written off and the sender is told.'],
+      ['The goods are worth more than the e-way bill limit', 'Enter the e-way bill number before sending.'],
+      ['The branches have different GSTINs', 'This is a taxable supply and needs a tax invoice, so it is refused unless your settings allow it (then it is flagged).'],
+      ['The goods should not go', 'While they are on the way, the sender can call them back with a reason.']
+    ],
+    rel: ['locations', 'putaway', 'adjustments'] },
+  { id: 'adjustments', g: 'stores', tiles: ['adjustments'], icon: 'edit_note', pages: ['adjustments'], t: 'Stock adjustments', flow: 'warehouse',
+    by: ['purchase.inventory_adjustment.create', 'purchase.inventory_adjustment.approve'],
+    kw: 'adjustment damaged expired lost theft spillage found write off correction approval',
+    sum: 'Record goods that were damaged, expired, lost or found. Above the limit set by the company, an adjustment waits for approval.',
+    steps: [
+      ['Say what happened', 'Write what happened and, if there is one, the photo or report number.'],
+      ['Add each item', 'Pick the item and the place, whether stock is taken out or added, why, and the quantity.'],
+      ['Cost of goods found', 'For goods added, enter the cost of one, or leave it blank to use the average.'],
+      ['Record it', 'Tap Record the adjustment. Within the limit it posts at once; above it, it waits in Approvals.']
+    ],
+    ifs: [
+      ['Waiting for approval', 'Someone with the right to approve adjustments decides in Approvals; never the person who asked. You can withdraw it until then.'],
+      ['Approved', 'The stock moves and the loss or gain is posted to the accounts.'],
+      ['Stock changed meanwhile', 'If the stock is no longer there when it is approved, the approval is refused and the adjustment stays waiting.']
+    ],
+    rel: ['transfers', 'approve', 'stock'] },
+
   { id: 'count', g: 'stores', tiles: ['count'], icon: 'checklist', pages: ['count'], t: 'Day-end stock count', flow: 'stock',
     kw: 'count day end closing stock physical usage verify commit correction late',
     sum: 'Count the stock at the end of each day. The difference becomes the day\'s usage.',
@@ -1314,6 +1384,29 @@ var HELP_FLOWS = [
     ],
     edges: [['a', 'b'], ['b', 'b2', 'No'], ['b', 'c', 'Yes'], ['c', 'd'], ['d', 'd2', 'Yes'], ['d', 'e', 'No'], ['d2', 'e'], ['e', 'f'],
       ['g', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g3', 'g4'], ['g4', 'g', 'Sent back', 'l'], ['g4', 'g5', 'Verified'], ['g5', 'g6', 'wrong later', 'dash']] },
+
+  { id: 'warehouse', t: 'Warehouse: places and moving stock', icon: 'shelves',
+    sum: 'How goods find their place and move between places and branches.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Set up warehouse, areas, racks and bins', 'locations'],
+      ['b', 'step', 1, 1, 'Goods received into the store', 'receive'],
+      ['c', 'decision', 1, 2, 'Bins inside the store?', 'locations'],
+      ['c2', 'end', 0, 2, 'Goods stay in the store', ''],
+      ['d', 'step', 1, 3, 'Put away into suggested bins', 'putaway'],
+      ['e', 'auto', 1, 4, 'Issues and deliveries take from the store and its bins', 'stock'],
+      ['f', 'step', 3, 0, 'Move stock', 'transfers'],
+      ['f2', 'decision', 3, 1, 'To another branch?', 'transfers'],
+      ['f3', 'auto', 4, 1, 'Moved at once', 'transfers'],
+      ['f4', 'step', 3, 2, 'Send with delivery challan', 'transfers'],
+      ['f5', 'step', 3, 3, 'Other branch counts in', 'transfers'],
+      ['f6', 'auto', 4, 3, 'Shortage written off', 'transfers'],
+      ['g', 'step', 3, 4, 'Stock adjustment', 'adjustments'],
+      ['g2', 'decision', 3, 5, 'Above the limit?', 'adjustments'],
+      ['g3', 'step', 4, 5, 'Approved in Approvals', 'approve'],
+      ['g4', 'auto', 3, 6, 'Stock and accounts posted', 'adjustments']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'No'], ['c', 'd', 'Yes'], ['d', 'e'], ['f', 'f2'], ['f2', 'f3', 'No'], ['f2', 'f4', 'Yes'], ['f4', 'f5'], ['f5', 'f6', 'short', 'dash'],
+      ['g', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g3', 'g4']] },
 
   { id: 'people', t: 'People: from position to exit', icon: 'badge',
     sum: 'How a person is set up, signs in, keeps their profile up to date and leaves.',

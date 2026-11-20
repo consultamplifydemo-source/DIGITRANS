@@ -430,7 +430,7 @@ function apiItemGet_(p, user) {
     'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'floor_price', 'barcode', 'status', 'packaging_form', 'qty_tolerance_pct', 'last_purchase_rate', 'purchase_rate']);
   out.item.inspection_required = dtBool_(i.inspection_required);
   ['is_critical', 'coa_required', 'lab_testable'].forEach(function (k) { out.item[k] = dtBool_(i[k]); });
-  ['safety_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
+  ['safety_stock', 'max_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
   out.item.checklists = typeof dtChecklistFor_ === 'function' ? { receiving: !!dtChecklistFor_(i.id, 'receiving', new Date()), lab: !!dtChecklistFor_(i.id, 'lab', new Date()) } : {};
   out.item.rate = sp.row ? sp.row.rate : ''; out.item.mrp = sp.row ? sp.row.mrp : '';
   var tx0 = Tax.forItem(i, new Date());
@@ -452,6 +452,9 @@ function apiItemSave_(p, user) {
   if (p.rate !== '' && p.rate != null && (isNaN(Number(p.rate)) || Number(p.rate) < 0)) errs.push({ field: 'rate', message: 'Enter a number' });
   if (p.floor_price && p.rate && Number(p.floor_price) > Number(p.rate)) errs.push({ field: 'floor_price', message: 'The lowest price is above the rate' });
   if (p.mrp !== '' && p.mrp != null && (isNaN(Number(p.mrp)) || Number(p.mrp) <= 0)) errs.push({ field: 'mrp', message: 'Enter a number' });
+  // Drop 9.1: the most to keep is above the reorder level
+  if (p.max_stock !== '' && p.max_stock != null && (isNaN(Number(p.max_stock)) || Number(p.max_stock) < 0)) errs.push({ field: 'max_stock', message: 'Enter a number' });
+  else if (dtNum_(p.max_stock) > 0 && dtNum_(p.reorder_level) > 0 && dtNum_(p.max_stock) <= dtNum_(p.reorder_level)) errs.push({ field: 'max_stock', message: 'The most to keep must be above the reorder level (' + dtNum_(p.reorder_level) + ')' });
   // the HSN code's verified rate wins: an item takes it unless Accounts marks the item as an exception
   var hsnRow = Store.find('mdm.hsn_sac', function (h) { return h.code === hsn; })[0];
   var follows = p.tax_follows_hsn === undefined ? true : !!p.tax_follows_hsn;
@@ -476,7 +479,7 @@ function apiItemSave_(p, user) {
     // purchase settings: kept as they are unless sent
     var BOOL_ = { inspection_required: 1, is_critical: 1, coa_required: 1, lab_testable: 1 };
     [['reorder_qty', ''], ['qty_tolerance_pct', 0], ['inspection_required', false], ['safety_stock', ''], ['is_critical', false], ['coa_required', false], ['stock_count_method', ''],
-     ['lab_testable', false], ['sampling_rate_pct', ''], ['lab_sample_qty', '']].forEach(function (k) {
+     ['lab_testable', false], ['sampling_rate_pct', ''], ['lab_sample_qty', ''], ['max_stock', '']].forEach(function (k) {
       if (p[k[0]] !== undefined) ch[k[0]] = BOOL_[k[0]] ? !!p[k[0]] : (p[k[0]] === '' ? k[1] : p[k[0]]);
       else if (!before) ch[k[0]] = k[1];
     });
@@ -590,7 +593,7 @@ function apiItemOpening_(p, user) {
   if (!(qty > 0)) throw new DtError('invalid', 'invalid', [{ field: 'qty', message: 'Enter a quantity above 0' }]);
   if (!(cost >= 0)) throw new DtError('invalid', 'invalid', [{ field: 'unit_cost', message: 'Enter the cost per unit' }]);
   if (Store.find('purchase.stock_ledger', function (m) { return m.item_id === i.id; }).length) throw new DtError('invalid', 'This item already has stock movements');
-  var loc = p.location_id || (Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); })[0] || {}).id;
+  var loc = p.location_id || dtDefaultLoc_(user);
   Tx.run('opening_stock', user, function (tx) {
     var src = Utilities.getUuid();
     var mv = Stock.move(tx, user, [{ movement_type: 'opening', date: new Date(), item_id: i.id, location_id: loc, qty_in: qty, qty_out: 0, unit_cost: cost, source_table: 'mdm.item', source_id: i.id }])[0];
