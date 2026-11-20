@@ -5,9 +5,11 @@
   "scripts": {
     "dictionary": "cd tools/dictionary && python subset.py pms-1.0",
     "test": "node tests/sim/pms.js && node tests/sim/help.js && node tests/sim/drop5.js && node tests/sim/drop51.js && node tests/sim/drop52.js && node tests/sim/drop53.js && node tests/sim/drop61.js && node tests/sim/drop7.js && node tests/sim/drop71.js && node tests/sim/drop72.js",
+    "test:ui": "node tests/sim/ui3.js && node tests/sim/ui41.js && node tests/sim/ui42.js && node tests/sim/ui5.js && node tests/sim/ui51.js && node tests/sim/ui52.js && node tests/sim/ui53.js && node tests/sim/ui7.js && node tests/sim/ui71.js && node tests/sim/ui72.js && node tests/sim/ui823.js && node tests/sim/uihelp.js && node tests/sim/uigate.js && node tests/sim/accesscrawl.js && node tests/sim/gatecrawl.js",
     "push": "clasp push"
   },
   "devDependencies": {
-    "playwright": "^1.65.1"
+    "playwright": "^1.65.1",
+    "xlsx": "^0.18.5"
   }
 }

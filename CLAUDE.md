@@ -66,4 +66,13 @@ what is different.
 `npm test` (Node simulator, fresh install each time): `pms` (the subset), `help`, `drop5`, `drop51`, `drop52`, `drop53`,
 `drop61`, `drop7`, `drop71`, `drop72` — 542 checks. The full system's purchase suites were adapted where they used
 customers, sales users or the full module catalogue (`lib.js` skips switching a module that is missing or already as asked).
-The Playwright page tests were not brought over (Playwright is not installed on this machine).
+
+`npm run test:ui` drives the real page in Chromium (Playwright, a development dependency) against the simulator: `ui3`, `ui41`,
+`ui42`, `ui5`, `ui51`, `ui52`, `ui53`, `ui7` (Excel import with `xlsx@0.18.5`), `ui71`, `ui72`, `ui823`, `uihelp`, `uigate`,
+`accesscrawl` and `gatecrawl` (the change-gate audit; it now finds the page's saving functions in `Index.html` itself). They were
+adapted the same way (vendors instead of customers, purchase screens instead of sales ones, purchase modules and roles). Set
+`SHOTS` to a folder to keep their screenshots and page files out of `tests/sim` (git ignores them there anyway).
+Porting them found two faults, both fixed: the page's start-up call had gone with the HR block of `Index.html` (the page
+stayed blank), and lists with "Include archived" ticked asked the archive for left-out tables (`Store.leftOut`).
+The full system's own `ui53` waits for a "Work it out" button whose caption is now "Preview"; the purchase copy clicks it by
+its action instead.

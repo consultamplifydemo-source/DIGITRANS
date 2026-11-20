@@ -1,2 +1,7 @@
 node_modules/
 .clasprc.json
+# what the page tests write when SHOTS is not set: screenshots, the page with its test shim, Excel files, audit output
+tests/sim/*.png
+tests/sim/page*.html
+tests/sim/*.xlsx
+tests/sim/pass2.json
