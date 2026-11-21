@@ -34,7 +34,8 @@ main{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
 .row{display:flex;align-items:center;gap:12px}
 .grow{flex:1;min-width:0}
 .muted{color:var(--quiet);font-size:13px}
-label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;min-width:0}
+label.f select{max-width:100%;min-width:0}
 label.f input,label.f select{min-height:48px;border:1.5px solid #B9BEB7;border-radius:12px;padding:0 12px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
 label.f input:focus,label.f select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
 .err{color:var(--bad);font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center}
@@ -5287,14 +5288,25 @@ function assetList(list, canReturn) {
 
 /* ---------------- Employees (HR) ---------------- */
 PAGES.employees = function () { S.empQ = S.empQ || { q: '', status: 'current', dept: '' }; loadEmployees(); };
-function loadEmployees() { call('employees.list', S.empQ, function (d) { S.emps = d; drawEmployees(); }); }
+function loadEmployees() { call('employees.list', S.empQ, function (d) { S.emps = d; drawEmployees(); if (S.me.tiles.some(function (t) { return t.a === 'employees'; })) call('transfers.incoming', {}, function (x) { S.trIn = x.rows; drawEmployees(); }, function () { S.trIn = []; }); }); }
+/** Drop 8.6.2: people joining from a group company, and the balances to take over. */
+function trInCard() {
+  var rows = S.trIn || []; if (!rows.length) return '';
+  return '<div class="card"><b class="row">' + ms('move_down') + esc(T('tr.incoming', 'Joining from a group company')) + '</b><div class="list">' + rows.map(function (t, i) {
+    return '<div class="item">' + ms('person_add', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(t.employee) + '</b> <span class="mono muted">' + esc(t.code) + '</span><br><span class="muted">' + esc(T('tr.from', 'From')) + ' ' + esc(t.from) + ' · ' + esc(T('tr.joins_on', 'Joins on')) + ' ' + esc(pDate(t.joinsOn)) + '</span>' +
+      (t.joinedId && !t.settled ? '<br><span class="muted">' + esc(T('tr.waiting_settlement', '')) + '</span>' : '') + '</span>' +
+      (!t.joinedId ? '<button class="mini" onclick="trJoin(' + i + ')">' + ms('how_to_reg', 'font-size:18px') + esc(T('tr.complete', 'Complete the joining')) + '</button>' : t.settled ? '<button class="mini" onclick="trTakeOver(' + i + ')">' + ms('move_down', 'font-size:18px') + esc(T('tr.take_over', 'Take over leave, loans and gratuity')) + '</button>' : '') + '</div>';
+  }).join('') + '</div></div>';
+}
+function trJoin(i) { var t = S.trIn[i]; call('transfers.prefill', { id: t.id }, function (x) { call('hr.lookups', {}, function (l) { S.efL = l; S.ef = { employee: null, lookups: l, transfer: x.transfer, prefill: x.prefill }; S.gateNext = 'all'; go('employeeForm'); }); }); }
+function trTakeOver(i) { call('transfers.takeOver', { id: S.trIn[i].id }, function (x) { S.trIn = x.rows; toast(T('tr.taken_over', 'Taken over'), 'move_down'); drawEmployees(); }); }
 function empFilter(k, val) { S.empQ[k] = val; loadEmployees(); }
 function drawEmployees() {
   var d = S.emps, q = S.empQ;
   $('#app').innerHTML = bar(T('page.employees', 'Employees'), 'badge', true) + '<main>' +
     searchBar('emp_q', "clearTimeout(S._eq);S._eq=setTimeout(function(){empFilter('q',v('emp_q'))},300)", (S.me.tiles.some(function (t) { return t.a === 'employees'; }) ? 'newEmployee()' : '')) +
     '<div class="row">' + sel('emp_st', T('field.status', 'Status'), [['current', T('opt.current', 'Working now')], ['exited', opt('exited')], ['all', T('opt.all', 'All')]], q.status, 'status', ' onchange="empFilter(\'status\',this.value)"') +
-      sel('emp_dept', T('field.department', 'Department'), [['', T('opt.all', 'All')]].concat(Store_depts()), q.dept, 'dept', ' onchange="empFilter(\'dept\',this.value)"') + '</div>' +
+      sel('emp_dept', T('field.department', 'Department'), [['', T('opt.all', 'All')]].concat(Store_depts()), q.dept, 'dept', ' onchange="empFilter(\'dept\',this.value)"') + '</div>' + trInCard() +
     (d.rows.length ? '<div class="card list cols2">' + d.rows.map(function (e) {
       return '<div class="item" role="button" tabindex="0" style="cursor:pointer" onclick="openEmployee(\'' + e.id + '\')">' + ms('person', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(e.name) + '</b> <span class="mono muted">' + esc(e.code) + '</span><br><span class="muted">' +
         esc(e.designation) + (e.site ? ' · ' + esc(e.site) : '') + '</span><br>' + (e.status !== 'active' ? empChip(e.status) + ' ' : '') +
@@ -5312,10 +5324,11 @@ PAGES.employeeForm = function () { drawEmployeeForm(); };
 function drawEmployeeForm() {
   var d = S.ef, L = d.lookups || S.efL || {}, e = d.employee, isNew = !e, can = L.can || {}, ch = L.choices || {};
   if (!S.mpStates) { call('company.get', {}, function (c) { S.mpStates = c.states; drawEmployeeForm(); }, function () { S.mpStates = []; drawEmployeeForm(); }); return; }
-  e = e || { code: L.nextCode, first: '', last: '', type: 'permanent', joined: today(), emergency: {}, address: {}, documents: [], nominees: [], assets: [], history: [], changes: [], lineManagers: [], deptHeads: [] };
+  e = e || Object.assign({ code: L.nextCode, first: '', last: '', type: 'permanent', joined: today(), emergency: {}, address: {}, documents: [], nominees: [], assets: [], history: [], changes: [], lineManagers: [], deptHeads: [] }, d.prefill || {});
   var ro = e.status === 'exited' || (!isNew && !can.edit) ? ' disabled' : '';
   var openPos = (L.positions || []).filter(function (x) { return x.status === 'open' && x.filled < x.headcount; });
-  var html = bar(isNew ? T('page.new_employee', 'New employee') : e.name, 'badge', true) + '<main>' +
+  var html = bar(isNew ? (d.transfer ? T('tr.complete', 'Complete the joining') : T('page.new_employee', 'New employee')) : e.name, 'badge', true) + '<main>' +
+    (isNew && d.transfer ? '<div class="banner">' + ms('move_down') + '<span class="grow"><b>' + esc(d.transfer.employee) + '</b> · ' + esc(T('tr.from', 'From')) + ' ' + esc(d.transfer.from) + ' · ' + esc(T('tr.joins_on', 'Joins on')) + ' ' + esc(pDate(d.transfer.joinsOn)) + '<br>' + esc(T('tr.same_sign_in', '')) + '</span></div>' : '') +
     (!isNew ? '<div class="card"><div class="row">' + ms('badge', 'font-size:36px;color:var(--brand-text)') + '<span class="grow"><b class="big">' + esc(e.name) + '</b> <span class="mono">' + esc(e.code) + '</span><br><span class="muted">' + esc(e.position) + ' · ' + esc(e.deptName) + (e.site ? ' · ' + esc(e.site) : '') + '</span></span>' + empChip(e.status) + '</div>' +
       '<div class="list">' + kv(T('field.line_manager', 'Line manager'), esc(e.lineManagers.map(function (m) { return m.name; }).join(', '))) + kv(T('field.department_head', 'Department head'), esc(e.deptHeads.map(function (m) { return m.name; }).join(', '))) + '</div>' +
       (e.status !== 'exited' ? '<div class="row">' + (can.move ? '<button class="btn ghost grow" onclick="moveEmployee()">' + ms('move_up') + esc(T('action.move', 'Move')) + '</button>' : '') + (can.exit ? '<button class="btn ghost grow" onclick="exitEmployee()">' + ms('logout') + esc(T('action.record_exit', 'Record exit')) + '</button>' : '') + '</div>' : '') + '</div>' : '') +
@@ -5337,7 +5350,7 @@ function drawEmployeeForm() {
       fld('ef_bank', T('field.bank_account', 'Bank account number'), e.bank, ' inputmode="numeric"' + ro, 'bank_account_no') + fld('ef_ifsc', T('field.ifsc', 'IFSC'), e.ifsc, ' maxlength="11" style="text-transform:uppercase"' + ro, 'bank_ifsc') + '</div>' +
       (!isNew && e.bankSet ? (e.bankChecked ? '<span class="chip" style="background:#E5F2E3;color:#2F6B27">' + ms('verified', 'font-size:14px') + ' ' + esc(T('msg.bank_checked', 'Bank details checked')) + ' · ' + esc(e.bankChecked.by) + ' · ' + fdate(e.bankChecked.on) + '</span>'
         : '<div class="banner bad">' + ms('warning') + '<span class="grow">' + esc(T('msg.bank_unchecked', 'Bank details not yet checked by a second person')) + '</span>' + (can.bank ? '<button class="mini" onclick="verifyBank()">' + ms('verified', 'font-size:18px') + esc(T('action.verify_bank', 'Bank details checked')) + '</button>' : '') + '</div>') : '') + '</div>' +
-    (isNew && can.access ? '<div class="card">' + chk('ef_access', T('action.give_access', 'Give sign-in access') + ' · ' + T('msg.access_hint', 'a one-time PIN and password are shown once'), true) + '</div>' : '') +
+    (isNew && can.access && !d.transfer ? '<div class="card">' + chk('ef_access', T('action.give_access', 'Give sign-in access') + ' · ' + T('msg.access_hint', 'a one-time PIN and password are shown once'), true) + '</div>' : '') +
     (e.status !== 'exited' && (isNew ? can.create : can.edit) ? '<button class="btn" onclick="saveEmployee()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '');
   if (!isNew) {
     html += '<div class="card"><b>' + ms('key', 'font-size:20px') + ' ' + esc(T('field.sign_in', 'Signing in')) + '</b>' + (e.access ? '<div class="list">' + kv(T('signin.login', 'Mobile number or email'), '<span class="mono">' + esc(e.access.login) + '</span>') +
@@ -5359,7 +5372,7 @@ function saveEmployee() {
   var e = S.ef.employee, p = { id: e ? e.id : null, version: e ? e.version : 0, code: v('ef_code').toUpperCase(), first: v('ef_first'), last: v('ef_last'), type: v('ef_type'), joined: v('ef_join'), probationEnd: v('ef_prob'),
     fixedTermEnd: v('ef_fte'), noticeDays: v('ef_notice'), phone: v('ef_phone'), workEmail: v('ef_wemail'), aadhaar: v('ef_aadhaar'), pan: v('ef_pan').toUpperCase(), uan: v('ef_uan'), esic: v('ef_esic'), bank: v('ef_bank'), ifsc: v('ef_ifsc').toUpperCase() };
   var pers = personalOf('ef', false); Object.keys(pers).forEach(function (k) { p[k] = pers[k]; });
-  if (!e) { p.positionId = v('ef_pos'); p.siteId = v('ef_site'); p.giveAccess = !!($('#ef_access') && $('#ef_access').checked); }
+  if (!e) { p.positionId = v('ef_pos'); p.siteId = v('ef_site'); p.giveAccess = !!($('#ef_access') && $('#ef_access').checked); if (S.ef.transfer) p.transferFrom = S.ef.transfer.id; }
   var att = empAttOf(); if (att) p.att = att;
   call('employees.save', p, function (d) { S.ef = d; S.efL = d.lookups || S.efL; toast(T('msg.saved', 'Saved')); drawEmployeeForm(); if (d.secrets) showSecrets(d.secrets); });
 }
@@ -6344,14 +6357,19 @@ function exRaiseForm(empId) {
       sel('xr_kind', T('field.kind', 'Kind'), opts(d.kinds), 'resignation', 'kind', ' onchange="exKindHint()"') + dateFld('xr_on', T('field.notice_on', 'Notice given on'), today(), 'noticeOn') +
       dateFld('xr_last', xT('last_day', 'Last working day') + ' (' + T('field.optional', 'optional') + ')', '', 'lastDay') + sel('xr_reason', xT('reason', 'Reason for leaving'), [['', '—']].concat(d.reasons.map(function (r) { return [r.code, r.label]; })), '', 'reason') +
       fld('xr_note', T('field.note', 'Note'), '', '', 'note') + '</div><label class="row" id="xr_misc_w" hidden><input type="checkbox" id="xr_misc"> ' + esc(xT('misconduct', 'Dismissed for fraud, violence, theft or sabotage (bonus forfeited)')) + '</label>' +
+      (d.companies && d.companies.length ? '<div id="xr_tr" hidden>' + sel('xr_to', T('tr.to_company', 'To company'), [['', '—']].concat(d.companies.map(function (c) { return [c.id, c.name]; })), '', 'toCompanyId') +
+        chk('xr_cs', T('tr.carry_service', 'Service continues there (gratuity)'), true) + chk('xr_cl', T('tr.carry_leave', 'Leave balances move'), true) + chk('xr_cn', T('tr.carry_loans', 'Loans and advances move'), true) +
+        '<span class="muted">' + esc(T('tr.same_sign_in', 'Same sign-in: the person keeps their PIN and password')) + '</span></div>' : '') +
       '<span class="muted" id="xr_hint">' + esc(T('msg.exit_route_hint', 'Resignation, retirement, end of contract and retrenchment run their notice; termination, dismissal, death and absconding end access as soon as they are approved. Termination, dismissal and retrenchment are approved by the Owner or GM.')) + '</span>' +
       '<button class="btn" onclick="sendRaise()">' + ms('send') + esc(I('send') ? I('send').caption : 'Send') + '</button>');
   };
   call('employees.list', {}, function (x) { show((x.rows || x).filter(function (e) { return e.status !== 'exited'; })); });
 }
-function exKindHint() { var w = $('#xr_misc_w'); if (w) w.hidden = v('xr_kind') !== 'dismissal'; }
+function exKindHint() { var w = $('#xr_misc_w'); if (w) w.hidden = v('xr_kind') !== 'dismissal'; var t = $('#xr_tr'); if (t) t.hidden = v('xr_kind') !== 'transfer'; var h = $('#xr_hint'); if (h) h.hidden = v('xr_kind') === 'transfer'; }
 function sendRaise() {
-  call('exit.raise', { employeeId: v('xr_emp'), kind: v('xr_kind'), noticeOn: v('xr_on'), lastDay: v('xr_last'), reason: v('xr_reason'), note: v('xr_note'), misconduct: !!($('#xr_misc') && $('#xr_misc').checked) }, function (d) {
+  var tr = v('xr_kind') === 'transfer', ck = function (id) { return !!($('#' + id) && $('#' + id).checked); };
+  call('exit.raise', { employeeId: v('xr_emp'), kind: v('xr_kind'), noticeOn: v('xr_on'), lastDay: v('xr_last'), reason: v('xr_reason'), note: v('xr_note'), misconduct: !!($('#xr_misc') && $('#xr_misc').checked),
+    toCompanyId: tr ? v('xr_to') : '', carryService: tr ? ck('xr_cs') : undefined, carryLeave: tr ? ck('xr_cl') : undefined, carryLoans: tr ? ck('xr_cn') : undefined }, function (d) {
     S.exh = d; closeModal(); toast(T('msg.sent', 'Sent'), 'send'); drawExits(); });
 }
 function exOpen(id) { call('exit.get', { id: id }, function (d) { S.ex = d; S.page = 'exitDetail'; S.stack.push('exits'); drawExit(); }); }
@@ -6363,8 +6381,17 @@ function exStatusBlock(s) {
     (s.shortfall ? kv(xT('shortfall', 'Notice not served'), esc(s.shortfall + ' · ' + opt(s.noticeSettlement))) : '') + (s.due ? kv(xT('settle_due', 'Due by'), esc(pDate(s.due))) : '') +
     kv(T('field.raised_by', 'Raised by'), esc(s.raisedBy)) +
     (s.acceptedBy ? kv(T('field.accepted_by', 'Accepted by'), esc(s.acceptedBy)) : '') + (s.approvedBy ? kv(T('field.decided_by', 'Decided by'), esc(s.approvedBy) + (s.decisionNote ? ' · ' + esc(s.decisionNote) : '')) : '') +
-    (s.settledOn ? kv(T('field.paid_on', 'Paid on'), esc(pDate(s.settledOn))) : '') + '</div>' +
+    (s.settledOn ? kv(T('field.paid_on', 'Paid on'), esc(pDate(s.settledOn))) : '') + '</div>' + (s.transfer ? exTransferBlock(s.transfer) : '') +
     (s.reasonLabel || s.note ? '<p><span class="muted">' + esc(xT('reason', 'Reason for leaving')) + ':</span> ' + esc(s.reasonLabel || '') + (s.reasonLabel && s.note ? ' · ' : '') + esc(s.note || '') + '</p>' : '');
+}
+/** Drop 8.6.2: where the person goes and what moves with them. */
+function exTransferBlock(t) {
+  var yes = function (b) { return b ? ms('check', 'font-size:16px;color:#2F6B27') + ' ' + esc(T('tr.carried', 'Moves with the person')) : esc(opt('no')); }, c = t.carried;
+  return '<div class="list">' + kv(T('tr.to_company', 'To company'), '<b>' + esc(t.to) + '</b>' + (t.joined ? ' · ' + esc(T('tr.joined', 'Joined here')) : '')) +
+    kv(T('tr.carry_service', 'Service continues there (gratuity)'), yes(t.carryService) + (c && c.gratuity ? ' · ' + esc(pMoney(c.gratuity.amount)) : '')) +
+    kv(T('tr.carry_leave', 'Leave balances move'), yes(t.carryLeave) + (c && c.leave.length ? ' · ' + esc(c.leave.map(function (l) { return l.days + ' ' + l.name; }).join(', ')) : '')) +
+    kv(T('tr.carry_loans', 'Loans and advances move'), yes(t.carryLoans) + (c && c.loans.length ? ' · ' + esc(pMoney(c.loans.reduce(function (a, l) { return a + l.amount; }, 0))) : '')) +
+    (t.takenOver ? kv(T('tr.taken_over', 'Leave, loans and gratuity taken over'), esc(pDate(t.takenOver))) : '') + '</div>';
 }
 function drawExit() {
   var d = S.ex, s = d.sep, c = d.can, html = bar(xT('title', 'Exits'), 'logout', true) + '<main>';
@@ -6397,7 +6424,7 @@ function drawExit() {
       sel('xi_rehire', xT('rehire', 'Would we hire them again?'), [['', '—'], ['yes', opt('yes')], ['no', opt('no')], ['with_review', opt('with_review')]], s.rehire || '', 'rehire') + '</div>' +
       '<button class="btn" onclick="saveInterview()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>';
   }
-  if (c.letters || c.experience) html += '<div class="card"><b class="row">' + ms('description') + esc(xT('letters', 'Letters')) + '</b><div class="row">' + (c.letters ? '<button class="btn ghost" onclick="exLetter(\'relieving\')">' + ms('download') + esc(xT('relieving', 'Relieving letter')) + '</button>' : '') + (c.experience ? '<button class="btn ghost" onclick="exLetter(\'experience\')">' + ms('download') + esc(xT('experience', 'Experience letter')) + '</button>' : '') + '</div></div>';
+  if (c.letters || c.experience || c.transfer) html += '<div class="card"><b class="row">' + ms('description') + esc(xT('letters', 'Letters')) + '</b><div class="row">' + (c.transfer ? '<button class="btn ghost" onclick="exLetter(\'transfer\')">' + ms('download') + esc(T('tr.letter', 'Transfer letter')) + '</button>' : '') + (c.letters ? '<button class="btn ghost" onclick="exLetter(\'relieving\')">' + ms('download') + esc(xT('relieving', 'Relieving letter')) + '</button>' : '') + (c.experience ? '<button class="btn ghost" onclick="exLetter(\'experience\')">' + ms('download') + esc(xT('experience', 'Experience letter')) + '</button>' : '') + '</div></div>';
   if (s.history && s.history.length) html += '<details class="card"><summary><b>' + ms('history') + ' ' + esc(xT('history', 'History')) + '</b></summary><div class="list">' + s.history.map(function (h) { return '<div class="item"><span class="grow"><b>' + esc(opt(h.step)) + '</b> · ' + esc(h.by) + (h.note ? '<br><span class="muted">' + esc(h.note) + '</span>' : '') + '</span><span class="muted">' + esc(pDate(h.at)) + '</span></div>'; }).join('') + '</div></details>';
   $('#app').innerHTML = html + '</main>';
 }
@@ -6406,7 +6433,7 @@ function exAcceptGo() { var s = S.ex.sep, note = prompt(T('field.comment', 'Comm
 function exDecideForm() {
   var s = S.ex.sep;
   openModal(xT('approve', 'Approve and set the last day'), 'gavel', '<div class="form2">' + dateFld('xd_last', xT('last_day', 'Last working day'), s.proposed, 'lastDay') +
-    (s.route === 'notice' ? sel('xd_notice', xT('shortfall', 'Notice not served'), [['', '—'], ['recover', opt('recover')], ['waive', opt('waive')], ['pay_in_lieu', opt('pay_in_lieu')]], s.kind === 'resignation' ? 'recover' : 'pay_in_lieu', 'noticeSettlement') : '') +
+    (s.route === 'notice' && s.kind !== 'transfer' ? sel('xd_notice', xT('shortfall', 'Notice not served'), [['', '—'], ['recover', opt('recover')], ['waive', opt('waive')], ['pay_in_lieu', opt('pay_in_lieu')]], s.kind === 'resignation' ? 'recover' : 'pay_in_lieu', 'noticeSettlement') : '') +
     fld('xd_note', T('field.comment', 'Comment'), '', '', 'note') + '</div><span class="muted">' + esc(T('msg.exit_decide_hint', 'Notice not served is the notice period less the days from the notice to the last day. Recover it from the settlement, waive it, or pay wages in lieu when the company cuts the notice short.')) + '</span>' +
     '<div class="row"><button class="btn" onclick="exDecideGo(\'approve\')">' + ms('thumb_up') + esc(T('action.approve', 'Approve')) + '</button><button class="btn ghost" onclick="exDecideGo(\'reject\')">' + ms('thumb_down') + esc(T('action.reject', 'Turn down')) + '</button></div>');
 }

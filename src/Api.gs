@@ -174,6 +174,7 @@ function api(action, payload, token) {
       (typeof EXIT_ACTIONS !== 'undefined' && EXIT_ACTIONS[action]) ||
       (typeof STAT_ACTIONS !== 'undefined' && STAT_ACTIONS[action]) ||
       (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
+      (typeof TRANSFER_ACTIONS !== 'undefined' && TRANSFER_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
     if (action === 'company.switch') { var cu = Auth.user(token); return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_({}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };

@@ -177,6 +177,8 @@ var Modules = {
 
 // ---------------------------------------------------------------- rules
 var Rules = {
+  /** Drop 8.6.2: references that point into another group company on purpose (a person's record where they came from or went). */
+  CROSS_REFS: { 'mdm.employee.previous_employee_id': true, 'hr.separation.joined_employee_id': true },
   FIELD_PERM: {
     'mdm.customer': { credit_limit: 'credit', payment_term_id: 'credit', credit_status: 'credit', receivable_ledger_id: 'credit', tcs_applicable: 'credit' },
     'mdm.vendor': { payment_term_id: 'accounts', payable_ledger_id: 'accounts', tds_section: 'accounts' },
@@ -205,7 +207,7 @@ var Rules = {
         var ids = c.t === 'uuid[]' ? (Array.isArray(v) ? v : JSON.parse(v || '[]')) : [v];
         var target = c.ref === 'mdm.customer' || c.ref === 'mdm.vendor' ? null : c.ref;
         // a reference kept as it was may point into another group company (a person's default branch): look across the group
-        var kept = before && String(before[c.n]) === String(v);
+        var kept = (before && String(before[c.n]) === String(v)) || Rules.CROSS_REFS[full + '.' + c.n];
         if (target) ids.forEach(function (id) { var hit = Store.get(target, id) || (pending && pending(target, id)) || (kept && Store._co ? Store.acrossCompanies(function () { return Store.get(target, id); }) : null); if (!hit || hit.deleted_at) errs.push({ field: c.n, code: 'ref', message: 'Not found' }); });
       }
       if (c.fo && before && before[c.n] !== v && Rules.FIELD_PERM[full] && Rules.FIELD_PERM[full][c.n]) {

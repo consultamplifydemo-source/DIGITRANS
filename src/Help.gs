@@ -1154,7 +1154,8 @@ var HELP_TOPICS = [
       ['Check bank details', 'Bank details are checked by a second person, then marked Bank details checked.'],
       ['Documents and assets', 'Add documents, and issue assets (with tag or serial) and take them back.'],
       ['Record a move', 'Transfer, promotion or change of position, now or from a date.'],
-      ['Record exit', 'The last working day ends the sign-in on that day.']
+      ['Record exit', 'The last working day ends the sign-in on that day.'],
+      ['Joining from a group company', 'Someone transferred here from a group company shows under Joining from a group company. Tap Complete the joining: the form is filled from their record there. Pick the position and save; they keep the same sign-in. Once the other company posts its settlement, their leave, loans and gratuity arrive here (tonight, or tap Take over).']
     ],
     ifs: [
       ['The employee forgot their PIN', 'Open the employee and issue a new one-time PIN and password.'],
@@ -1313,7 +1314,7 @@ var HELP_TOPICS = [
       ['The GST rates or kinds of business', 'These are kept for the whole group, so a change shows in every company.']
     ] }
   ,{ id: 'exits', g: 'hr', tiles: ['exits'], icon: 'logout', pages: ['exits', 'exitDetail'], t: 'Exits: separation, clearance and the full and final settlement', flow: 'exit',
-    kw: 'exit leaving separation resignation resign retirement end of contract termination dismissal retrenchment death absconding notice period last working day clearance assets return recover waive full and final settlement f&f gratuity leave encashment notice pay recovery bonus relieving letter experience letter exit interview rehire',
+    kw: 'exit leaving separation transfer group company resignation resign retirement end of contract termination dismissal retrenchment death absconding notice period last working day clearance assets return recover waive full and final settlement f&f gratuity leave encashment notice pay recovery bonus relieving letter experience letter exit interview rehire',
     by: ['hr.separation.create', 'hr.separation.approve', 'hr.separation.approve_top', 'hr.exit_clearance.clear', 'hr.payroll_run.create'],
     sum: 'For HR, line managers, the departments that clear and the top: take a separation from the resignation (or HR\'s notice) to the last working day, clear what the person holds, and pay the full and final settlement within two working days.',
     steps: [
@@ -1324,7 +1325,8 @@ var HELP_TOPICS = [
       ['Clearance', 'The clearance list is drawn up from every part of the app: assets with the person, loans still owed, open purchase requests, approvals and delegations, customers they look after, their sign-in. Each department marks its rows Cleared, or Recover with an amount. Only the Owner, GM or HR manager can waive.'],
       ['Work out the settlement', 'Tap Work out the settlement. It is a payroll run for the person alone: salary to the last day, leave balance encashed, gratuity, bonus (if the company is covered), notice pay or recovery, retrenchment compensation, less loans and items to recover, with income tax worked out again.'],
       ['Approve, release, post and pay', 'It goes the usual payroll way: approved by someone other than the preparer (only once every clearance row is decided), released, posted and paid. Pay it within two working days of the last day.'],
-      ['Letters', 'Once paid, the separation is settled and the relieving and experience letters can be downloaded here or by the person.']
+      ['Letters', 'Once paid, the separation is settled and the relieving and experience letters can be downloaded here or by the person.'],
+      ['Transfer to a group company', 'Pick the kind Transfer, the group company and the last working day here. Tick what moves: service for gratuity, leave balances, loans and advances. There is no notice. Once approved, the other company completes the joining; the settlement here pays the salary to the last day and only what does not move. The transfer letter is under Letters.']
     ],
     ifs: [
       ['Leave taken during notice', 'HR taps Extend the notice with the days and the reason; the last working day moves on.'],

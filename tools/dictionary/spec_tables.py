@@ -255,7 +255,9 @@ t("mdm","employee","Employee","D6","CORE",True,False,"none","","company",True,[
  "fixed_term_end_date|date||||C7||",
  "notice_period_days|smallint||||C7||",
  "exit_date|date||||C7||computed",
- "exit_kind|text|||resigned,terminated,dismissed,retrenched,retired,absconded,contract_ended,deceased,transferred|C7||Set by the exit; the person's sign-in ends at once",
+ "exit_kind|text|||resigned,terminated,dismissed,retrenched,retired,absconded,contract_ended,deceased,transferred|C7||Set by the exit; the person's sign-in ends at once (a transfer keeps it: the person goes on in the other group company)",
+ "previous_employee_id|uuid||mdm.employee||||Drop 8.6.2: the person's record in the group company they came from",
+ "service_from|date||||C7||Continuous service for gratuity starts here when it was carried over from a group company; blank = the joining date",
  "date_of_birth|date||||C7|encrypt|",
  "gender|text|||female,male,other|C7||",
  "phone|text||||||Mobile in +<dial code><number> form; also signs in",
@@ -2134,7 +2136,7 @@ t("hr","leave_ledger","Leave ledger","D6","C7",True,False,"none","","company",Fa
  "leave_type_id|uuid|Y|mdm.leave_type||||",
  "leave_year|smallint|Y|||||",
  "entry_date|date|Y|||||",
- "kind|text|Y||opening,credit,accrual,earned,grant,taken,cancelled,carry_forward,lapse,encash,forfeit,adjust|||Credits add days, taken/lapse/encash/forfeit take them away; the balance is the sum",
+ "kind|text|Y||opening,credit,accrual,earned,grant,taken,cancelled,carry_forward,lapse,encash,forfeit,adjust,transfer_out,transfer_in|||Credits add days, taken/lapse/encash/forfeit take them away; the balance is the sum",
  "days|numeric(6,2)|Y|||||Plus adds to the balance, minus takes from it",
  "period|varchar(30)||||||What a system entry is for (a month YYYY-MM, a year YYYY, close:YYYY, notice, worked:YYYY-MM-DD, expiry:YYYY-MM-DD), so it is never made twice",
  "request_id|uuid||hr.leave_request||||",
@@ -2340,7 +2342,7 @@ t("hr","employee_account","Loan or advance","D6","C8",True,False,"none","","comp
  "history|text||||||Each decision (JSON)",
  "journal_entry_id|uuid||fin.journal_entry||||The payment of the money lent",
  "paid_on|date||||||",
- "status|text|Y||pending,sanctioned,running,closed,rejected,withdrawn|||sanctioned: waiting to be paid out; running: being recovered",
+ "status|text|Y||pending,sanctioned,running,closed,rejected,withdrawn,transferred|||sanctioned: waiting to be paid out; running: being recovered; transferred: what was owed moved to a group company with the person",
 ])
 t("hr","recovery_instalment","Instalment","D6","C8",True,False,"none","","company",False,[
  "employee_account_id|uuid|Y|hr.employee_account||||",
@@ -2570,7 +2572,7 @@ t("hr","candidate_message","Message prepared","D6","C7",True,False,"none","","co
 # ---------------- Drop 8.5: exit and statutory ----------------
 t("hr","separation","Separation","D6","C7",True,False,"none","","company",False,[
  "employee_id|uuid|Y|mdm.employee||||",
- "kind|text|Y||resignation,retirement,end_of_contract,termination,dismissal,retrenchment,death,absconding|||",
+ "kind|text|Y||resignation,retirement,end_of_contract,termination,dismissal,retrenchment,death,absconding,transfer|||transfer: to a group company kept in this DigiTrans (Drop 8.6.2)",
  "route|text|Y||notice,immediate|||Notice: works the notice and leaves on the last day; immediate: access ends as soon as it is approved",
  "notice_received_on|date|Y|||||The day the resignation or notice was given",
  "notice_period_days|smallint||||||From the employee record, else the company's default",
@@ -2597,6 +2599,13 @@ t("hr","separation","Separation","D6","C7",True,False,"none","","company",False,
  "settled_on|date||||||",
  "letters|text||||||Relieving and experience letters made (JSON: kind → Drive file)",
  "history|text||||||Each step (JSON)",
+ "to_company_id|uuid||mdm.company||||Transfer: the group company the person joins",
+ "carry_service|boolean||||||Transfer: the new company takes over continuous service for gratuity (the gratuity earned here moves as an amount owed to it)",
+ "carry_leave|boolean||||||Transfer: leave balances move instead of being encashed",
+ "carry_loans|boolean||||||Transfer: loans, advances and recoveries still owed move instead of being taken from the settlement",
+ "carried|jsonb||||||Transfer: what moved, written when the settlement is posted (gratuity, leave days, loan balances)",
+ "joined_employee_id|uuid||mdm.employee||||Transfer: the person's record in the new company",
+ "taken_over_at|timestamptz||||||Transfer: when the new company took over the leave, loans and gratuity",
  "status|text|Y||raised,accepted,approved,settled,withdrawn,rejected,revoked|||",
 ])
 t("hr","exit_clearance","Exit clearance","D6","C7",True,False,"none","","company",False,[

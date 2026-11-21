@@ -43,7 +43,7 @@ check('6.1: an item checklist and a receipt exist', Store.find('mdm.item_checkli
 const countBefore = Object.values(G.files).filter(f => f.ss).map(f => f.ss.sheets.map(s => [f.name + '.' + s.name, s.getLastRow()])).flat();
 
 // ---- 2. push Drop 7 and run setupAll once
-load(NEW, FILES.concat(['Org.gs', 'Checks.gs', 'Returns.gs', 'Refunds.gs', 'Freight.gs', 'Import.gs', 'Repair.gs', 'Docs.gs', 'StockAlerts.gs', 'Hr.gs', 'Help.gs', 'Attendance.gs', 'Leave.gs', 'Roles.gs', 'Payroll.gs', 'PayInputs.gs', 'Recruit.gs', 'PortalApi.gs', 'Stores.gs', 'Batches.gs', 'Storage.gs', 'Counts.gs', 'Picking.gs', 'Group.gs']));
+load(NEW, FILES.concat(['Org.gs', 'Checks.gs', 'Returns.gs', 'Refunds.gs', 'Freight.gs', 'Import.gs', 'Repair.gs', 'Docs.gs', 'StockAlerts.gs', 'Hr.gs', 'Help.gs', 'Attendance.gs', 'Leave.gs', 'Roles.gs', 'Payroll.gs', 'PayInputs.gs', 'Recruit.gs', 'PortalApi.gs', 'Stores.gs', 'Batches.gs', 'Storage.gs', 'Counts.gs', 'Picking.gs', 'Group.gs', 'Transfer.gs']));
 const log = setupAll();
 console.log(log.join('\n'));
 check('setup reports the dictionary update to dd-' + DT.DD_VERSION, log.includes('Dictionary updated to dd-' + DT.DD_VERSION), log);
@@ -71,7 +71,7 @@ const oldOrder = login => { const sh = userTab(), h = sh.data[0], i = sh.data.fi
 oldOrder('biju@demo.in'); oldOrder('mohan@demo.in');
 const urow = login => { const sh = G.files[Object.keys(G.files).find(k => G.files[k].name === 'demo_mdm')].ss.getSheetByName('user'); const h = sh.data[0]; const r = sh.data.find(x => x[h.indexOf('login')] === login); return Object.fromEntries(h.map((c, i) => [c, r[i]])); };
 check('reproduced: the old version shifted the rows it wrote (status no longer "active")', urow('biju@demo.in').status !== 'active' && urow('chandran@demo.in').status === 'active', [urow('biju@demo.in').status, urow('biju@demo.in').home_layout]);
-load(NEW, FILES.concat(['Org.gs', 'Checks.gs', 'Returns.gs', 'Refunds.gs', 'Freight.gs', 'Import.gs', 'Repair.gs', 'Docs.gs', 'StockAlerts.gs', 'Hr.gs', 'Help.gs', 'Attendance.gs', 'Leave.gs', 'Roles.gs', 'Payroll.gs', 'PayInputs.gs', 'Recruit.gs', 'PortalApi.gs', 'Stores.gs', 'Batches.gs', 'Storage.gs', 'Counts.gs', 'Picking.gs', 'Group.gs']));
+load(NEW, FILES.concat(['Org.gs', 'Checks.gs', 'Returns.gs', 'Refunds.gs', 'Freight.gs', 'Import.gs', 'Repair.gs', 'Docs.gs', 'StockAlerts.gs', 'Hr.gs', 'Help.gs', 'Attendance.gs', 'Leave.gs', 'Roles.gs', 'Payroll.gs', 'PayInputs.gs', 'Recruit.gs', 'PortalApi.gs', 'Stores.gs', 'Batches.gs', 'Storage.gs', 'Counts.gs', 'Picking.gs', 'Group.gs', 'Transfer.gs']));
 const fixLog = setupAll();
 check('setupAll puts the shifted rows back in their columns', fixLog.some(l => /Rows put back in their columns: mdm.user \(2\)/.test(l)) && urow('biju@demo.in').status === 'active' && urow('mohan@demo.in').status === 'active' && urow('biju@demo.in').home_layout === '', fixLog);
 check('and they can sign in again', api('auth.signIn', { login: 'biju@demo.in', secret: '583920' }).ok && api('auth.signIn', { login: 'mohan@demo.in', secret: '583920' }).ok);

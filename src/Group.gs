@@ -155,7 +155,7 @@ function dtGroupTopUp_() {
   var cs = Store.acrossCompanies(function () { return Store.all('mdm.company'); }); if (cs.length < 2) return [];
   var first = cs[0], log = [];
   var keys = { 'cfg.settings': function (r) { return r.key; }, 'mdm.ledger': function (r) { return r.code; }, 'mdm.reason_code': function (r) { return r.kind + '|' + r.code; },
-    'cfg.module_switch': function (r) { return r.module_code; }, 'mdm.number_series': null };
+    'cfg.module_switch': function (r) { return r.module_code; }, 'mdm.message_template': function (r) { return r.code; }, 'mdm.number_series': null };
   var fyName = {}; Store.acrossCompanies(function () { return Store.all('mdm.fiscal_year'); }).forEach(function (y) { fyName[y.id] = y.name; });
   cs.slice(1).forEach(function (c) {
     Store.scope(first.id);
@@ -177,6 +177,7 @@ function dtGroupTopUp_() {
         ledgerHere[l.code] = n.id; added++;
       });
       src['mdm.reason_code'].forEach(function (r) { if (have['mdm.reason_code'][r.kind + '|' + r.code]) return; tx.insert('mdm.reason_code', { company_id: c.id, kind: r.kind, code: r.code, label: r.label, active: r.active }); added++; });
+      src['mdm.message_template'].forEach(function (r) { if (have['mdm.message_template'][r.code]) return; tx.insert('mdm.message_template', { company_id: c.id, code: r.code, name: r.name, audience: r.audience, body: r.body, status: r.status }); added++; });
       src['cfg.module_switch'].forEach(function (r) { if (have['cfg.module_switch'][r.module_code]) return; tx.insert('cfg.module_switch', { company_id: c.id, module_code: r.module_code, is_on: r.is_on, changed_by: sys.id, changed_at: new Date(), reason: 'Added by an upgrade' }); added++; });
       src['cfg.settings'].forEach(function (r) {
         if (have['cfg.settings'][r.key] || String(r.key).indexOf('brand.') === 0) return;

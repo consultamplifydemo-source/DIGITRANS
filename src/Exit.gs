@@ -38,7 +38,7 @@ var EXIT_ACTIONS = {
   'exit.letter': { fn: function (p, u) { return apiExitLetter_(p, u); } }
 };
 
-var EXIT_KIND_ = { resignation: 'resigned', retirement: 'retired', end_of_contract: 'contract_ended', termination: 'terminated', dismissal: 'dismissed', retrenchment: 'retrenched', death: 'deceased', absconding: 'absconded' };
+var EXIT_KIND_ = { resignation: 'resigned', retirement: 'retired', end_of_contract: 'contract_ended', termination: 'terminated', dismissal: 'dismissed', retrenchment: 'retrenched', death: 'deceased', absconding: 'absconded', transfer: 'transferred' };
 var EXIT_IMMEDIATE_ = ['termination', 'dismissal', 'death', 'absconding'];
 var EXIT_TOP_ = ['termination', 'dismissal', 'retrenchment'];
 var EXIT_OPEN_ = ['raised', 'accepted', 'approved'];
@@ -84,7 +84,8 @@ function dtExitWages_(empId, ymd) {
  * after the setting's years for fixed-term staff, and with no minimum on death or disablement. Capped at the notified ceiling.
  */
 function dtGratuity_(user, emp, lastYmd, sepKind) {
-  var svc = dtExitService_(dtYmd_(emp.join_date), lastYmd), w = dtExitWages_(emp.id, lastYmd);
+  // continuous service from the group company the person came from, when it was carried over (Drop 8.6.2)
+  var svc = dtExitService_(dtYmd_(emp.service_from || emp.join_date), lastYmd), w = dtExitWages_(emp.id, lastYmd);
   var minYears = emp.employment_type === 'fixed_term' ? dtExitNum_(user, 'pay.gratuity_fixed_term_years', 1) : dtExitNum_(user, 'pay.gratuity_years', 5);
   var noMin = sepKind === 'death', eligible = noMin ? svc.days > 0 : (svc.years + svc.months / 12 + svc.extraDays / 365) >= minYears;
   var years = svc.counted, raw = dtR0_(15 * w.wages / 26 * years), ceil = dtExitNum_(user, 'pay.gratuity_ceiling', 2000000);
@@ -130,7 +131,9 @@ function dtSepOut_(s, user) {
     shortfall: dtNum_(s.notice_shortfall_days), noticeSettlement: s.notice_settlement || '', reason: s.reason_code || '', reasonLabel: rc ? rc.label : '', note: s.reason_note || '', misconduct: dtBool_(s.misconduct),
     rehire: s.rehire_eligible || '', interview: dtPayJson_(s.exit_interview, null), raisedBy: dtExitUser_(s.raised_by), byEmployee: dtBool_(s.raised_by_employee), acceptedBy: dtExitUser_(s.accepted_by),
     approvedBy: dtExitUser_(s.approved_by), decisionNote: s.decision_note || '', due: dtYmd_(s.settlement_due_on), runId: s.payroll_run_id || '', runStatus: run ? run.status : '', net: run ? dtNum_(run.net_total) : '',
-    settledOn: dtYmd_(s.settled_on), letters: Object.keys(dtPayJson_(s.letters, {})), history: dtPayJson_(s.history, []), status: s.status, empStatus: e.status || '' };
+    settledOn: dtYmd_(s.settled_on), letters: Object.keys(dtPayJson_(s.letters, {})), history: dtPayJson_(s.history, []), status: s.status, empStatus: e.status || '',
+    transfer: s.kind === 'transfer' ? { to: dtCoName_(Store.get('mdm.company', s.to_company_id)), carryService: dtBool_(s.carry_service), carryLeave: dtBool_(s.carry_leave), carryLoans: dtBool_(s.carry_loans),
+      carried: dtPayJson_(s.carried, null), joined: !!s.joined_employee_id, takenOver: s.taken_over_at || '' } : null };
 }
 function dtSepFind_(id) { var s = Store.get('hr.separation', id); if (!s) throw new DtError('not_found', 'Not found'); return s; }
 /** Who may see a separation: HR, a department that clears its items, the person's line managers, the person. */
@@ -158,7 +161,7 @@ function apiExitHome_(p, user) {
   }).map(function (s) { return s.id; });
   return { rows: rows.map(function (s) { return dtSepOut_(s, user); }), waiting: waiting,
     reasons: Store.find('mdm.reason_code', function (r) { return r.kind === 'separation' && dtBool_(r.active); }).map(function (r) { return { code: r.code, label: r.label }; }),
-    kinds: dtChoices_('hr.separation', 'kind'), can: { raise: user.can('hr.separation.create') } };
+    kinds: dtChoices_('hr.separation', 'kind').filter(function (k) { return k !== 'transfer' || dtTrCompanies_(user).length; }), companies: dtTrCompanies_(user), can: { raise: user.can('hr.separation.create') } };
 }
 /** Is a clearance row one this person's department clears. */
 function dtClearMine_(user, c) {
@@ -190,7 +193,8 @@ function apiExitGet_(p, user) {
       interview: user.can('hr.separation.edit') && s.status !== 'withdrawn' && s.status !== 'rejected',
       addItem: user.can('hr.separation.edit') && s.status === 'approved',
       settle: user.can('hr.payroll_run.create') && s.status === 'approved' && (!s.payroll_run_id || ['calculated', 'cancelled'].indexOf((Store.get('hr.payroll_run', s.payroll_run_id) || {}).status) >= 0),
-      letters: s.status === 'settled' && (hr || own), experience: (s.status === 'settled' || (s.status === 'approved' && e && e.status === 'exited')) && (hr || own)
+      transfer: s.kind === 'transfer' && (s.status === 'approved' || s.status === 'settled') && (hr || own),
+      letters: s.status === 'settled' && s.kind !== 'transfer' && (hr || own), experience: (s.status === 'settled' || (s.status === 'approved' && e && e.status === 'exited')) && (hr || own)
     } };
 }
 /** A rough settlement before it is worked out properly: gratuity, leave balance, notice and loans, for the screen. */
@@ -249,7 +253,17 @@ function apiExitRaise_(p, user) {
   var on = p.noticeOn ? dtDateIn_(p.noticeOn) : dtYmdDate_(today); if (on === 'bad') errs.push({ field: 'noticeOn', message: 'Pick the date' });
   var last = p.lastDay ? dtDateIn_(p.lastDay) : ''; if (last === 'bad') errs.push({ field: 'lastDay', message: 'Pick the date' });
   if (!String(p.reason || '').trim()) errs.push({ field: 'reason', message: 'msg.required' });
+  // Drop 8.6.2: a transfer names the group company the person joins and their last day here; there is no notice to serve
+  var to = kind === 'transfer' ? Store.get('mdm.company', p.toCompanyId) : null;
+  if (kind === 'transfer' && (!to || to.id === user.companyId)) errs.push({ field: 'toCompanyId', message: 'Pick the group company' });
+  if (kind === 'transfer' && !last) errs.push({ field: 'lastDay', message: 'Pick the last working day here' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  if (kind === 'transfer') {
+    if (dtYmd_(last) < dtYmd_(e.join_date)) throw new DtError('invalid', 'invalid', [{ field: 'lastDay', message: 'Before the joining date' }]);
+    dtSepNew_(user, e, { employee_id: e.id, kind: kind, route: 'notice', notice_received_on: on, notice_period_days: 0, requested_last_day: last, proposed_last_day: last, reason_code: String(p.reason), reason_note: String(p.note || '').trim(),
+      raised_by: user.id, raised_by_employee: false, status: 'raised', to_company_id: to.id, carry_service: p.carryService !== false, carry_leave: p.carryLeave !== false, carry_loans: p.carryLoans !== false });
+    return apiExitHome_({}, user);
+  }
   var route = EXIT_IMMEDIATE_.indexOf(kind) >= 0 ? 'immediate' : 'notice', onY = dtYmd_(on), notice = route === 'notice' ? dtExitNotice_(e, user) : 0;
   var proposed = last ? dtYmd_(last) : (route === 'immediate' ? onY : dtYmdAdd_(onY, Math.max(0, notice - 1)));
   if (kind === 'end_of_contract' && !last && e.fixed_term_end_date) proposed = dtYmd_(e.fixed_term_end_date);
@@ -320,10 +334,11 @@ function apiExitDecide_(p, user) {
     dtNotifyEmp_(tx, s.employee_id, 'Your last working day is confirmed: ' + dtFmt_(lastY) + '. Your settlement is due by ' + dtFmt_(due) + '.', 'my_exit');
     if (s.raised_by !== user.id) dtNotify_(tx, s.raised_by, 'Separation of ' + dtEmpName_(e) + ' approved: last day ' + dtFmt_(lastY) + '.', 'exits');
     dtExitClearBuild_(tx, user, s, e, u);
+    if (s.kind === 'transfer') dtTrNotifyIn_(tx, s.to_company_id, 'mdm.employee.create', dtEmpName_(e) + ' joins from ' + user.companyName + ' after ' + dtFmt_(lastY) + ': complete the joining under Employees', 'employees');
     var sent = {};
     ['hr.exit_clearance.clear', 'hr.payroll_run.create'].forEach(function (perm) { dtUsersWith_(user, perm).forEach(function (x) { if (x.id !== user.id && !sent[x.id]) { sent[x.id] = 1; dtNotify_(tx, x.id, 'Exit clearance of ' + dtEmpName_(e) + ': last day ' + dtFmt_(lastY) + ', settlement due ' + dtFmt_(due) + '.', 'exits'); } }); });
   });
-  if (now && u) Auth.endSessions(u.id, 'employee_exit');
+  if (now && u && s.kind !== 'transfer') Auth.endSessions(u.id, 'employee_exit');
   return apiExitGet_({ id: s.id }, user);
 }
 /** The employee record follows the approved separation: on notice until the last day, then exited (the nightly job does it on the day). */
@@ -331,7 +346,7 @@ function dtExitApply_(tx, user, s, e, u, lastY, now) {
   tx.update('mdm.employee', e.id, { exit_date: dtYmdDate_(lastY), exit_kind: EXIT_KIND_[s.kind], status: now ? 'exited' : 'on_notice' });
   tx.log('mdm.employee', e.id, 'update', 'Exit: ' + EXIT_KIND_[s.kind] + ' on ' + dtFmt_(lastY));
   if (now) dtExitNow_(tx, e, u, EXIT_KIND_[s.kind]);
-  else if (e.status !== 'on_notice' && typeof dtLeaveForfeit_ === 'function') { var gone = dtLeaveForfeit_(tx, user, e); if (gone.length) tx.log('mdm.employee', e.id, 'update', 'Leave given up on going on notice: ' + gone.join(', ')); }
+  else if (e.status !== 'on_notice' && s.kind !== 'transfer' && typeof dtLeaveForfeit_ === 'function') { var gone = dtLeaveForfeit_(tx, user, e); if (gone.length) tx.log('mdm.employee', e.id, 'update', 'Leave given up on going on notice: ' + gone.join(', ')); }
 }
 /** exit.revoke {id, version, reason}: an approved separation called off before the last day; the person is active again. */
 function apiExitRevoke_(p, user) {
@@ -375,7 +390,8 @@ function dtExitClearBuild_(tx, user, s, e, u) {
     add('D6', 'asset', 'hr.asset_issue', a.id, 'Return: ' + a.description + (a.identifier ? ' (' + a.identifier + ')' : ''), cost || '', 'open');
   });
   Store.find('hr.employee_account', function (a) { return a.employee_id === e.id && a.status === 'running'; }).forEach(function (a) {
-    add('D2', 'loan', 'hr.employee_account', a.id, (a.kind === 'recovery' ? 'Recovery: ' : String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose + ' — still owed, taken from the settlement', dtLoanOutstanding_(a), 'recover');
+    if (s.kind === 'transfer' && dtBool_(s.carry_loans)) add('D2', 'loan', 'hr.employee_account', a.id, (a.kind === 'recovery' ? 'Recovery: ' : String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose + ' — still owed, moves to ' + dtCoName_(Store.get('mdm.company', s.to_company_id)), '', 'cleared');
+    else add('D2', 'loan', 'hr.employee_account', a.id, (a.kind === 'recovery' ? 'Recovery: ' : String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose + ' — still owed, taken from the settlement', dtLoanOutstanding_(a), 'recover');
   });
   if (u) {
     Store.find('purchase.purchase_request', function (r) { return r.requested_by === u.id && ['draft', 'awaiting_approval', 'approved', 'acknowledged', 'deferred', 'part_done'].indexOf(r.status) >= 0 && !r.deleted_at; }).forEach(function (r) {
@@ -387,7 +403,8 @@ function dtExitClearBuild_(tx, user, s, e, u) {
     Store.find('wf.delegation', function (d) { return (d.from_user_id === u.id || d.to_user_id === u.id) && new Date(d.valid_to) > now && !d.deleted_at; }).forEach(function (d) {
       add('D6', 'delegation', 'wf.delegation', d.id, 'Delegation ' + (d.from_user_id === u.id ? 'given to ' + dtExitUser_(d.to_user_id) : 'received from ' + dtExitUser_(d.from_user_id)) + ' ends on the last day', '', 'open');
     });
-    add('D6', 'access', 'mdm.user', u.id, 'Sign-in and roles end on the last working day', '', e.status === 'exited' ? 'cleared' : 'open');
+    if (s.kind === 'transfer') add('D6', 'access', 'mdm.user', u.id, 'Roles here end on the last working day; the sign-in carries on in ' + dtCoName_(Store.get('mdm.company', s.to_company_id)), '', 'cleared');
+    else add('D6', 'access', 'mdm.user', u.id, 'Sign-in and roles end on the last working day', '', e.status === 'exited' ? 'cleared' : 'open');
   }
   var cust = Store.find('mdm.customer', function (c) { return c.salesperson_employee_id === e.id && !c.deleted_at && c.status !== 'inactive'; });
   if (cust.length) add('D3', 'customer', 'mdm.customer', '', cust.length + ' customer(s) look to them as salesperson: give them to someone else', '', 'open');
@@ -493,14 +510,20 @@ function dtExitCalc_(user, s, e, run, opts) {
   ff.notice = { days: dtNum_(s.notice_period_days), shortfall: short, settlement: settle, dayRate: dtR2_(dayRate), amount: 0 };
   if (short && settle === 'pay_in_lieu') { ff.notice.amount = dtR0_(short * dayRate); addEarn('NOTICE_PAY', 'Wages in lieu of notice (' + short + ' days)', ff.notice.amount, 'ledger.separation_pay'); }
   // leave balance
-  var lv = dtExitLeave_(user, e, lastY), encDays = lv.days, encRate = w.wages / B, encAmt = dtR0_(encDays * encRate);
+  var tr = s.kind === 'transfer', lv = dtExitLeave_(user, e, lastY);
+  if (tr && dtBool_(s.carry_leave)) { ff.leaveCarried = lv.lines; lv = { lines: [], days: 0 }; }
+  var encDays = lv.days, encRate = w.wages / B, encAmt = dtR0_(encDays * encRate);
   var encExempt = Math.min(encAmt, dtExitNum_(user, 'pay.leave_encash_exempt', 2500000));
   ff.leave = { lines: lv.lines, days: encDays, rate: dtR2_(encRate), amount: encAmt, exempt: encExempt };
   if (encAmt) addEarn('LEAVE_ENC', 'Leave encashed on leaving (' + encDays + ' days)', encAmt, 'ledger.salaries', encAmt - encExempt);
   // gratuity
   var g = dtGratuity_(user, e, lastY, s.kind), gExempt = Math.min(g.amount, dtExitNum_(user, 'pay.gratuity_tax_exempt', 2000000));
+  if (tr && dtBool_(s.carry_service)) { ff.gratuityCarried = dtTrGratuityEarned_(user, e, lastY); g = { eligible: false, carried: true, amount: 0, years: g.years, service: g.service }; }
   ff.gratuity = g;
-  if (g.amount) addEarn('GRATUITY', 'Gratuity (' + g.years + ' year' + (g.years === 1 ? '' : 's') + ')', g.amount, 'ledger.gratuity', g.amount - gExempt);
+  // gratuity taken over from a group company is paid from that provision first (Drop 8.6.2)
+  var prov = g.amount && typeof dtTrGratuityProvision_ === 'function' ? Math.min(g.amount, dtTrGratuityProvision_(e)) : 0;
+  if (prov) { var pExempt = Math.min(prov, gExempt); addEarn('GRATUITY_TO', 'Gratuity taken over from a group company', prov, 'ledger.gratuity_provision', prov - pExempt); gExempt -= pExempt; }
+  if (g.amount - prov) addEarn('GRATUITY', 'Gratuity (' + g.years + ' year' + (g.years === 1 ? '' : 's') + ')', g.amount - prov, 'ledger.gratuity', g.amount - prov - gExempt);
   if (g.capped) warnings.push('Gratuity capped at the ceiling of ₹' + g.ceiling);
   // retrenchment compensation (Industrial Relations Code, s.70): 15 days' average pay a completed year, part over six months counting
   if (s.kind === 'retrenchment') {
@@ -538,9 +561,11 @@ function dtExitCalc_(user, s, e, run, opts) {
   ff.clearance = [];
   clear.forEach(function (c) { recs.push({ code: 'CLEAR', name: 'Recovered: ' + c.item.replace(/^Return: /, ''), amount: dtR0_(c.amount_recoverable), extra: 'ledger.employee_recoveries', rowId: c.id }); });
   var inst = {}; (d.loans || []).forEach(function (l) { inst[l.accountId] = (inst[l.accountId] || 0) + dtNum_(l.amount); });
-  ff.payoff = [];
+  ff.payoff = []; ff.loansCarried = []; ff.monthLoans = (d.loans || []).map(function (l) { return { accountId: l.accountId, amount: l.amount, instalmentId: l.instalmentId }; });
   Store.find('hr.employee_account', function (a) { return a.employee_id === e.id && a.status === 'running'; }).forEach(function (a) {
-    var left = dtR0_(dtLoanOutstanding_(a) - (inst[a.id] || 0)); if (left > 0) recs.push({ code: 'PAYOFF', name: (a.kind === 'recovery' ? 'Recovery: ' : 'Balance of ' + String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose, amount: left, extra: a.kind === 'recovery' ? 'ledger.employee_recoveries' : 'ledger.employee_advances', accountId: a.id, kind: a.kind });
+    var left = dtR0_(dtLoanOutstanding_(a) - (inst[a.id] || 0));
+    if (tr && dtBool_(s.carry_loans)) { if (left > 0) ff.loansCarried.push({ accountId: a.id, kind: a.kind, amount: left }); return; }
+    if (left > 0) recs.push({ code: 'PAYOFF', name: (a.kind === 'recovery' ? 'Recovery: ' : 'Balance of ' + String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose, amount: left, extra: a.kind === 'recovery' ? 'ledger.employee_recoveries' : 'ledger.employee_advances', accountId: a.id, kind: a.kind });
   });
   var owedAfter = 0;
   recs.forEach(function (r) {
@@ -605,6 +630,8 @@ function dtExitBeforeApprove_(r) {
 /** On posting a settlement: leave encashed into the leave ledger, loans settled, items recovered. */
 function dtExitOnPost_(tx, user, r, slip, d) {
   var ff = d.ff; if (!ff) return;
+  var sep = Store.get('hr.separation', ff.separationId);
+  if (sep && sep.kind === 'transfer' && typeof dtTrOnPost_ === 'function') dtTrOnPost_(tx, user, sep, slip, ff);
   (ff.leave && ff.leave.lines || []).forEach(function (l) {
     tx.insert('hr.leave_ledger', { employee_id: slip.employee_id, leave_type_id: l.typeId, leave_year: l.year, entry_date: dtYmdDate_(ff.lastDay), kind: 'encash', days: -l.days, period: 'exit:' + ff.lastDay, request_id: '', note: 'Encashed in the full and final settlement', by_user: user.id });
   });
@@ -634,23 +661,25 @@ function dtExitOnCancel_(tx, r) { if (r.run_kind === 'full_and_final' && r.separ
 /** exit.letter {id, kind: relieving | experience}: a PDF from the template, made once and kept in the employee's folder. */
 function apiExitLetter_(p, user) {
   var g = apiExitGet_({ id: p.id }, user), s = Store.get('hr.separation', p.id), e = Store.get('mdm.employee', s.employee_id), kind = p.kind;
-  if (kind !== 'relieving' && kind !== 'experience') throw new DtError('invalid', 'Pick the letter');
-  if (kind === 'relieving' ? !g.can.letters : !g.can.experience) throw new DtError('invalid', kind === 'relieving' ? 'The relieving letter is made once the settlement is paid' : 'The experience letter is made once the person has left');
+  if (kind !== 'relieving' && kind !== 'experience' && kind !== 'transfer') throw new DtError('invalid', 'Pick the letter');
+  if (kind === 'transfer' && !g.can.transfer) throw new DtError('invalid', 'The transfer letter is made once the transfer is approved');
+  if (kind !== 'transfer' && (kind === 'relieving' ? !g.can.letters : !g.can.experience)) throw new DtError('invalid', kind === 'relieving' ? 'The relieving letter is made once the settlement is paid' : 'The experience letter is made once the person has left');
   var made = dtPayJson_(s.letters, {}), file = null;
   if (made[kind]) { try { file = DriveApp.getFileById(made[kind]); } catch (x) { file = null; } }
   if (!file) {
-    var code = kind === 'relieving' ? 'RELIEVING_LETTER' : 'EXPERIENCE_LETTER', tpl = Store.find('mdm.message_template', function (t) { return t.code === code && t.status === 'active'; })[0];
+    var code = kind === 'relieving' ? 'RELIEVING_LETTER' : kind === 'transfer' ? 'TRANSFER_LETTER' : 'EXPERIENCE_LETTER', tpl = Store.find('mdm.message_template', function (t) { return t.code === code && t.status === 'active'; })[0];
     var pos = Store.get('mdm.position', e.position_id), des = pos ? Store.get('mdm.designation', pos.designation_id) : null;
     var dept = des ? Store.find('mdm.department', function (x) { return x.code === des.department_code; })[0] : null;
     var df = function (ymd) { return ymd ? Utilities.formatDate(dtYmdDate_(ymd), 'Asia/Kolkata', 'dd MMMM yyyy') : ''; };
     var vals = { EMPLOYEE_NAME: dtEmpName_(e), EMPLOYEE_CODE: e.employee_code, POSITION: dtPosTitle_(pos), DEPARTMENT: dept ? dept.name : '', COMPANY: dtRecCompany_(), JOIN_DATE: df(dtYmd_(e.join_date)),
-      LAST_DAY: df(dtYmd_(s.approved_last_day)), LETTER_DATE: df(dtExitToday_()), SIGNATORY_NAME: dtSetting_(user, 'rec.signatory_name', '') || '', SIGNATORY_TITLE: dtSetting_(user, 'rec.signatory_title', '') || '' };
+      LAST_DAY: df(dtYmd_(s.approved_last_day)), LETTER_DATE: df(dtExitToday_()), TO_COMPANY: s.to_company_id ? dtCoName_(Store.get('mdm.company', s.to_company_id)) : '', JOIN_DAY: s.approved_last_day ? df(dtYmdAdd_(dtYmd_(s.approved_last_day), 1)) : '',
+      TERMS: s.kind === 'transfer' ? dtTrTerms_(s) : '', SIGNATORY_NAME: dtSetting_(user, 'rec.signatory_name', '') || '', SIGNATORY_TITLE: dtSetting_(user, 'rec.signatory_title', '') || '' };
     var body = dtHtmlEsc_(tpl ? tpl.body : '').replace(/\{\{([A-Z_]+)\}\}/g, function (m, k) { return vals[k] !== undefined ? dtHtmlEsc_(vals[k]) : m; }).replace(/\\n|\n/g, '<br>');
     var css = 'body{font-family:Arial,sans-serif;font-size:12px;color:#222;margin:40px;line-height:1.6}h1{font-size:16px}';
     var html = '<html><head><meta charset="utf-8"><style>' + css + '</style></head><body><h1>' + dtHtmlEsc_(dtRecCompany_()) + '</h1>' + body + '</body></html>';
     var name = e.employee_code + ' ' + kind + ' letter.pdf', blob = Utilities.newBlob(html, 'text/html', name.replace('.pdf', '.html')).getAs('application/pdf'); blob.setName(name);
     file = dtEmpFolder_(e).createFile(blob); made[kind] = file.getId();
-    Tx.run('separation_letter', user, function (tx) { tx.update('hr.separation', s.id, { letters: JSON.stringify(made) }); tx.log('hr.separation', s.id, 'export', (kind === 'relieving' ? 'Relieving' : 'Experience') + ' letter made'); });
+    Tx.run('separation_letter', user, function (tx) { tx.update('hr.separation', s.id, { letters: JSON.stringify(made) }); tx.log('hr.separation', s.id, 'export', (kind === 'relieving' ? 'Relieving' : kind === 'transfer' ? 'Transfer' : 'Experience') + ' letter made'); });
   }
   return { name: file.getName(), dataUrl: 'data:application/pdf;base64,' + Utilities.base64Encode(file.getBlob().getBytes()) };
 }

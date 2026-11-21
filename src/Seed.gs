@@ -777,7 +777,30 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     tab('mdm', 'user_role').rows.forEach(function (r) { if (!r.company_id && !prot35[r.user_id]) { upd('mdm', 'user_role', r, { company_id: cos35[0].id }); n35++; } });
     if (n35) log.push('Roles kept for ' + (cos35[0].trade_name || cos35[0].legal_name) + ': ' + n35);
   }
+  // 36. Drop 8.6.2: transfers between group companies. Ledgers for amounts due from and to group companies and for gratuity taken over,
+  //     their settings and the transfer letter. Only the first company here: setupAll's top-up gives them to the other companies.
+  if (company) {
+    var g36 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g36[g.name] = g; });
+    var led36 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led36[l.code] = l; });
+    var newLed36 = DROP862_LEDGERS_.filter(function (l) { return !led36[l[0]]; })
+      .map(function (l) { return { code: l[0], name: l[1], ledger_group_id: (g36[l[2]] || {}).id || '', ledger_type: l[3], cost_centre_required: false, allow_manual_posting: false }; });
+    add('mdm', 'ledger', newLed36);
+    newLed36.forEach(function (l) { led36[l.code] = l; });
+    var set36 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set36[x.key] = true; });
+    add('cfg', 'settings', DROP862_LEDGERS_.filter(function (l) { return !set36[l[4]] && led36[l[0]]; }).map(function (l) { return { key: l[4], value: led36[l[0]].id, module: 'C8', locked_by_digitrans: false }; }));
+    var mt36 = {}; tab('mdm', 'message_template').rows.forEach(function (r) { if (r.company_id === company.id) mt36[r.code] = true; });
+    add('mdm', 'message_template', DROP862_TEMPLATES_.filter(function (r) { return !mt36[r[0]]; }).map(function (r) { return { code: r[0], name: r[1], audience: 'letter', body: r[2], status: 'active' }; }));
+  }
 }
+/** Drop 8.6.2: [code, name, group, ledger type, setting]. */
+var DROP862_LEDGERS_ = [
+  ['1470', 'Due from group companies', 'Current assets', 'general', 'ledger.group_receivable'],
+  ['2450', 'Due to group companies', 'Current liabilities', 'general', 'ledger.group_payable'],
+  ['2460', 'Gratuity payable (taken over)', 'Current liabilities', 'general', 'ledger.gratuity_provision']
+];
+var DROP862_TEMPLATES_ = [
+  ['TRANSFER_LETTER', 'Transfer letter', '{{LETTER_DATE}}\n\nDear {{EMPLOYEE_NAME}} ({{EMPLOYEE_CODE}}),\n\nWith your agreement, you are transferred from {{COMPANY}} to {{TO_COMPANY}}, a company of our group. Your last working day with {{COMPANY}} is {{LAST_DAY}} and you join {{TO_COMPANY}} on {{JOIN_DAY}}.\n\n{{TERMS}}\n\nYour sign-in to DigiTrans stays the same.\n\nYours sincerely,\n\n{{SIGNATORY_NAME}}\n{{SIGNATORY_TITLE}}']
+];
 /** Drop 9.5 settings: [key, value, module]. */
 var DROP95_SETTINGS_ = [['pick.required', 'no', 'X1'], ['pick.scan', 'none', 'X1'], ['pack.required', 'no', 'X1'], ['capacity.check', 'advise', 'X1']];
 /** Drop 9.4 settings: [key, value, module]. */

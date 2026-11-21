@@ -331,6 +331,7 @@ function jobNightlyFor_(user, sfx, started) {
   if (typeof dtRecNightly_ === 'function') run('recruitment', function () { return dtRecNightly_(user); });
   if (typeof dtLeaveNightly_ === 'function') run('leave', function () { return dtLeaveNightly_(user); });
   if (typeof dtExitNightly_ === 'function') run('exits', function () { return dtExitNightly_(user); });
+  if (typeof dtTrNightly_ === 'function') run('transfers', function () { return dtTrNightly_(user); });
   run('reminders', function () { return dtReminders_(user); });
   run('integrity', function () { return dtIntegrityCheck_(user); });
   run('archive', function () { return dtArchiveNightly_(user, started); });

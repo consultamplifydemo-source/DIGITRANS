@@ -43,7 +43,20 @@ var HR_ACTIONS = {
 };
 
 /* ---------------------------------------------------------------- helpers */
-function dtEmpOf_(user) { var u = Store.get('mdm.user', user.id); return u && u.employee_id ? Store.get('mdm.employee', u.employee_id) : null; }
+function dtEmpOf_(user) {
+  var u = Store.get('mdm.user', user.id); if (!u || !u.employee_id) return null;
+  var e = Store.get('mdm.employee', u.employee_id); if (e || !Store._co) return e;
+  // Drop 8.6.2: a person who moved between group companies has a record in each; in this company it is the one they came from
+  var id = u.employee_id, n = 0;
+  while (id && n++ < 6) { var x = dtTrEmp_(id); if (!x) return null; if (x.company_id === Store._co) return x; id = x.previous_employee_id; }
+  return null;
+}
+/** The sign-in of an employee record: the user pointing to it, or (Drop 8.6.2) to the record in the company the person moved to. */
+function dtUserOfEmp_(e) {
+  var u = Store.find('mdm.user', function (x) { return x.employee_id === e.id; })[0]; if (u) return u;
+  var next = Store.acrossCompanies(function () { return Store.find('mdm.employee', function (x) { return x.previous_employee_id === e.id; })[0]; });
+  return next ? dtUserOfEmp_(next) : null;
+}
 function dtEmpName_(e) { return e ? (e.display_name || [e.first_name, e.last_name].filter(Boolean).join(' ')) : ''; }
 function dtActiveEmp_(e) { return e && !e.deleted_at && e.status !== 'exited'; }
 function dtPosTitle_(pos) { if (!pos) return ''; var d = Store.get('mdm.designation', pos.designation_id) || {}; return pos.title || d.title || ''; }
@@ -406,6 +419,8 @@ function apiEmployeeSave_(p, user) {
   if (before && !user.can('mdm.employee.edit')) throw new DtError('no_access', 'msg.no_access');
   if (!before && !user.can('mdm.employee.create')) throw new DtError('no_access', 'msg.no_access');
   if (before && before.status === 'exited') throw new DtError('invalid', 'This person has left; their record is read-only');
+  var tr = !before && p.transferFrom ? dtTrJoinCheck_(p, user) : null;   // Drop 8.6.2: joining from a group company
+  if (tr) p.giveAccess = false;
   var first = String(p.first || '').trim(), last = String(p.last || '').trim();
   if (!first) errs.push({ field: 'first_name', message: 'msg.required' });
   var code = String(p.code || '').trim().toUpperCase();
@@ -440,13 +455,15 @@ function apiEmployeeSave_(p, user) {
   var row = Object.assign({ first_name: first, last_name: last, display_name: String(p.displayName || '').trim() || [first, last].filter(Boolean).join(' '), employment_type: p.type, join_date: join,
     probation_end_date: probation || '', confirmation_date: p.confirmed ? dtDateIn_(p.confirmed) : (before ? before.confirmation_date || '' : ''), fixed_term_end_date: fte || '', notice_period_days: p.noticeDays === '' || p.noticeDays == null ? '' : Number(p.noticeDays),
     phone: e164, work_email: we, uan: String(p.uan || '').trim(), esic_no: String(p.esic || '').trim() }, personal, att);
+  if (tr) dtTrJoinRow_(row, tr);
   var out = {}, secrets = null;
   Tx.run(before ? 'employee_edit' : 'employee_join', user, function (tx) {
     if (before) { tx.update('mdm.employee', before.id, row, p.version); out.id = before.id; }
     else {
       row.employee_code = code; row.position_id = pos.id; row.work_site_id = p.siteId || pos.work_site_id || ''; row.status = 'active';
       out.id = tx.insert('mdm.employee', row).id;
-      tx.insert('hr.position_history', { employee_id: out.id, change_kind: 'joining', from_position_id: '', to_position_id: pos.id, from_work_site_id: '', to_work_site_id: row.work_site_id, effective_from: join, reason: 'Joined', applied_at: new Date(), status: 'applied' });
+      tx.insert('hr.position_history', { employee_id: out.id, change_kind: 'joining', from_position_id: '', to_position_id: pos.id, from_work_site_id: '', to_work_site_id: row.work_site_id, effective_from: join, reason: tr ? 'Joined from a group company' : 'Joined', applied_at: new Date(), status: 'applied' });
+      if (tr) dtTrJoined_(tx, user, tr, Object.assign({}, row, { id: out.id }), pos);
     }
     if (bankChanged) {
       tx.log('mdm.employee', out.id, 'update', 'Bank details changed by ' + user.name);
@@ -579,6 +596,7 @@ function apiEmployeeExit_(p, user) {
   return apiEmployeeGet_({ id: e.id }, user);
 }
 function dtExitNow_(tx, e, u, kind) {
+  if (kind === 'transferred') { u = u || dtUserOfEmp_(e); if (u) Store.find('mdm.user_role', function (r) { return r.user_id === u.id && !r.valid_to && r.company_id; }).forEach(function (r) { tx.update('mdm.user_role', r.id, { valid_to: new Date() }); }); u = null; }   // roles here end; the sign-in carries on in the other company
   if (u) { tx.update('mdm.user', u.id, { status: 'disabled' }); Store.find('mdm.user_role', function (r) { return r.user_id === u.id && !r.valid_to; }).forEach(function (r) { tx.update('mdm.user_role', r.id, { valid_to: new Date() }); }); }
   if (['absconded', 'deceased'].indexOf(kind) >= 0) Store.find('hr.asset_issue', function (a) { return a.employee_id === e.id && a.status === 'with_employee'; }).forEach(function (a) { tx.update('hr.asset_issue', a.id, { status: 'lost', return_status: 'lost', condition_on_return: kind === 'absconded' ? 'Not returned: absconded' : 'Not returned' }); });
   Store.find('hr.position_history', function (h) { return h.employee_id === e.id && h.status === 'scheduled'; }).forEach(function (h) { tx.update('hr.position_history', h.id, { status: 'cancelled' }); });
@@ -591,7 +609,7 @@ function dtHrNightly_(user) {
     Store.find('mdm.position', function (x) { return x.acting_holder_employee_id && x.acting_until && dtDay_(x.acting_until) < today; }).forEach(function (x) { tx.update('mdm.position', x.id, { acting_holder_employee_id: '', acting_until: '' }); done.acting++; });
     Store.find('mdm.employee', function (e) { return e.status === 'on_notice' && e.exit_date && dtDay_(e.exit_date) <= today; }).forEach(function (e) {
       var u = Store.find('mdm.user', function (x) { return x.employee_id === e.id; })[0];
-      tx.update('mdm.employee', e.id, { status: 'exited' }); dtExitNow_(tx, e, u, e.exit_kind); done.exits++; if (u) done['u' + done.exits] = u.id;
+      tx.update('mdm.employee', e.id, { status: 'exited' }); dtExitNow_(tx, e, u, e.exit_kind); done.exits++; if (u && e.exit_kind !== 'transferred') done['u' + done.exits] = u.id;
     });
   });
   Object.keys(done).filter(function (k) { return /^u\d+$/.test(k); }).forEach(function (k) { Auth.endSessions(done[k], 'employee_exit'); delete done[k]; });

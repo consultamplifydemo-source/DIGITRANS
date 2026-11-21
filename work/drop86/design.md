@@ -1,6 +1,6 @@
 # Drop 8.6 — Group companies (design for approval)
 
-Status: approved 21 Nov 2026 (decisions below). 8.6.1 built and tested, 21 Nov 2026; pushed and deployed on 21 Nov 2026 (deployment @28).
+Status: approved 21 Nov 2026 (decisions below). 8.6.1 pushed and deployed on 21 Nov 2026 (deployment @28). 8.6.2 built and tested, 22 Nov 2026; not yet pushed.
 
 ## Where we are
 - Each install serves one company. `company_id` is already on 145 of the 168 tables. Shared without it: users, roles,
@@ -84,3 +84,15 @@ quota rules. A group too big for one install keeps separate installs.
 2. On a transfer, B **takes over continuous service** for gratuity by default (HR may untick it on the transfer letter);
    A's provision moves to B as an inter-company balance.
 3. An inter-company bill in B **always waits for B's Accounts** to post it, even when it matches.
+
+## As built: 8.6.2 (dd-1.28)
+- **A transfer is a separation** of kind `transfer` in the company the person leaves (A), raised by HR with the company they join (B) and
+  what moves: service for gratuity (on by default, decision 2), leave balances, loans and recoveries. No notice to serve; approved as any
+  separation. On the last day only A's roles end: the sign-in carries on.
+- **B completes the joining** from a form filled from A's record (identity, bank and statutory numbers copied, PAN and bank still checked);
+  the new record keeps `previous_employee_id` and `service_from`. The same user now points to B's record and gets B's roles.
+- **Money moves when A posts its settlement.** A pays the salary to the last day and only what does not move, and books the gratuity
+  earned in A as owed to B and the loans still owed as due from B. B takes over (at the joining, a button, or nightly once A has posted):
+  leave days, new loan accounts with instalments, and its half of the books. B's later settlement pays the taken-over gratuity from that
+  provision first. Settling the inter-company balance itself is 8.6.3.
+- Ledgers 1470 Due from group companies, 2450 Due to group companies, 2460 Gratuity payable (taken over).
