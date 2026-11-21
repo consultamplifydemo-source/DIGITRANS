@@ -1,6 +1,6 @@
 # Drop 9.2.1: Buying and selling in other units (detail design)
 
-Status: built and tested; pushed on 21 Nov 2026. This is the small stage after 9.2 in `wms-design.md` ("Purchase unit vs issue unit with a conversion factor (bag 25 kg, drum 200 kg)": take over).
+Status: built, tested, pushed and deployed on 21 Nov 2026 (@24). This is the small stage after 9.2 in `wms-design.md` ("Purchase unit vs issue unit with a conversion factor (bag 25 kg, drum 200 kg)": take over).
 
 ## The rule
 - **Stock is kept in the item's base unit, always.** That covers:
