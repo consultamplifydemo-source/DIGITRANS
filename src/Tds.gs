@@ -61,7 +61,7 @@ var EXTRA_ACTIONS = {
 
 /** TDS codes for the vendor screen. */
 function dtTdsCodes_(user) {
-  return Store.find('mdm.tax_code', function (t) { return t.kind === 'tds' && t.company_id === user.companyId && (!t.valid_to || dtDay_(t.valid_to) >= dtDay_()); })
+  return Store.find('mdm.tax_code', function (t) { return t.kind === 'tds' && (!t.valid_to || dtDay_(t.valid_to) >= dtDay_()); })
     .map(function (t) { return { id: t.id, name: t.name, section: t.section, rate: dtNum_(t.rate) }; }).sort(function (a, b) { return String(a.section).localeCompare(String(b.section)) || a.rate - b.rate; });
 }
 

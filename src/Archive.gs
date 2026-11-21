@@ -92,8 +92,8 @@ var Archive = {
     rows.forEach(function (r) { r._archived = true; });
     return (Archive._memo[full] = rows);
   },
-  get: function (full, id) { if (!id) return null; return Archive.rows(full).filter(function (r) { return r.id === id; })[0] || null; },
-  find: function (full, fn) { return Archive.rows(full).filter(function (r) { return !r.deleted_at && fn(r); }); },
+  get: function (full, id) { if (!id) return null; var v = Store._vis(full); return Archive.rows(full).filter(function (r) { return r.id === id && (!v || v(r)); })[0] || null; },
+  find: function (full, fn) { var v = Store._vis(full); return Archive.rows(full).filter(function (r) { return !r.deleted_at && (!v || v(r)) && fn(r); }); },
   /** The record and everything that belongs to it, as {table: [rows]}, from the live tabs (or the archive). */
   family: function (full, ids, fromArchive) {
     var out = {}, unit = ARCHIVE_UNITS[full];

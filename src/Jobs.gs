@@ -28,9 +28,21 @@ var Jobs = {
     } catch (e) { /* the state is a convenience; the job itself has run */ }
   },
   /** The system account's context for scheduled work. */
-  sysUser: function () {
-    var sys = Store.find('mdm.user', function (u) { return dtBool_(u.is_protected); })[0], company = Store.all('mdm.company')[0];
+  sysUser: function (companyId) {
+    var sys = Store.find('mdm.user', function (u) { return dtBool_(u.is_protected); })[0];
+    var company = (companyId && Store.get('mdm.company', companyId)) || (Store._co && Store.get('mdm.company', Store._co)) || Store.all('mdm.company')[0];
     return sys && company ? Auth.context(sys, company, '') : null;
+  },
+  /**
+   * Drop 8.6.1: run fn(user, suffix) once per group company, with that company in scope and the system account working in it.
+   * The suffix ('' for the first company, as before group companies) keeps each company's job state apart.
+   */
+  eachCompany: function (fn) {
+    var was = Store._co, cs = Store.acrossCompanies(function () { return Store.all('mdm.company'); });
+    cs.forEach(function (c, i) {
+      Store.scope(c.id);
+      try { var u = Jobs.sysUser(c.id); if (u) fn(u, i ? '@' + String(c.id).slice(0, 8) : ''); } finally { Store.scope(was); }
+    });
   }
 };
 
@@ -67,7 +79,7 @@ function dtRecoverTx_(user, now) {
         if (ins.length || upd.length) Store.apply(full, ins, upd);
       });
       var logged = Store.find('wf.audit_log', function (a) { return a.tx_ref === lg.tx_id; }).length;
-      if (!logged && plan.audit && plan.audit.length) Audit.append({ id: lg.tx_id, name: lg.name + ' (finished by recovery)', audit: plan.audit }, lg.user_id ? Auth.context(Store.get('mdm.user', lg.user_id), Store.all('mdm.company')[0], 'recovery') : null);
+      if (!logged && plan.audit && plan.audit.length) Audit.append({ id: lg.tx_id, name: lg.name + ' (finished by recovery)', audit: plan.audit }, lg.user_id ? Auth.context(Store.get('mdm.user', lg.user_id), Auth.pick(Store.get('mdm.user', lg.user_id), ''), 'recovery') : null);
       status = 'completed_by_recovery'; out.finished++;
     } else {
       // only counts were kept: finished if every planned row carries this save's id
@@ -132,6 +144,8 @@ function dtIntegrityCheck_(user, full) {
 
 /** Recompute the edit log's hashes from the last good heartbeat on; any edit, deletion or insertion breaks the chain. */
 function dtAuditChain_(full) {
+  // one chain for the whole group: it is checked across every company (Drop 8.6.1)
+  if (Store._co) return Store.acrossCompanies(function () { return dtAuditChain_(full); });
   var hb = full ? null : Store.all('wf.audit_heartbeat').filter(function (h) { return dtBool_(h.chain_valid); }).sort(function (a, b) { return dtNum_(b.last_seq) - dtNum_(a.last_seq); })[0];
   var start = hb ? dtNum_(hb.last_seq) : 0;
   var rows = Store.all('wf.audit_log', true).filter(function (a) { return dtNum_(a.seq) >= start; }).sort(function (a, b) { return dtNum_(a.seq) - dtNum_(b.seq); });

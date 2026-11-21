@@ -32,6 +32,7 @@ t("mdm","company","Company","D1","CORE",False,False,"none","","company",True,[
  "fy_start_month|smallint|Y|||||Default 4 (April)",
  "base_currency|char(3)|Y|||||Default INR",
  "logo_drive_file|text||||||Drive file id of the logo shown on every screen; uploaded on the Company page",
+ "documents_folder|text||||||Drive folder for this company's documents; blank = the main documents folder (the first company)",
  "inventory_method|text|Y||perpetual,periodic|X1||",
  "lock_frequency|text|Y||monthly,quarterly|C1||",
  "valuation_scope|text|Y||location,company|X1||",
@@ -2149,6 +2150,7 @@ t("cfg","session","Sessions","SA","C12",False,False,"none","","none",False,[
  "ended_reason|text|||sign_out,timeout,disabled,employee_exit,secret_reset,replaced||||Why the session ended",
  "method|text|||pin,password||||How the person signed in",
  "signed_in_as|text|||mobile,email,employee_code,login||||What they typed to identify themselves",
+ "in_company_id|uuid||mdm.company||||The group company the person is working in (switched from the header)",
 ], unique="token_hash")
 t("cfg","tx_log","Transaction log","SA","CORE",False,False,"none","","none",False,[
  "tx_id|text|Y|||||",
@@ -2178,6 +2180,7 @@ t("mdm","group_entity","Group entity","D1","CORE",True,False,"none","","company"
  "common_control|text||||||Sister concerns: the owners, partners or directors in common",
  "party_id|uuid||mdm.party||||The party record it trades as; its sales and purchases are flagged related-party",
  "deployment_url|text||||||Its own DigiTrans, when it has one",
+ "company_ref_id|uuid||mdm.company||||The same group company kept as a company in this DigiTrans",
  "since|date||||||",
  "until|date||||||",
  "note|text||||||",

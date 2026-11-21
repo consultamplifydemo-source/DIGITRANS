@@ -70,7 +70,7 @@ function apiGroups_(p, user) {
     entities: Store.find('mdm.group_entity', function (g) { return g.company_id === user.companyId; }).map(function (g) {
       return { id: g.id, version: g.version, name: g.name, relation: g.relation, legal_form: g.legal_form, pan: g.pan || '', cin_llpin: g.cin_llpin || '', gstin: g.gstin || '',
         holding_pct: g.holding_pct === '' || g.holding_pct == null ? '' : dtNum_(g.holding_pct), common_control: g.common_control || '', party_id: g.party_id || '', party: g.party_id ? dtParty_(g.party_id).name : '',
-        deployment_url: g.deployment_url || '', since: g.since || '', until: g.until || '', note: g.note || '', status: g.status };
+        deployment_url: g.deployment_url || '', company_ref_id: g.company_ref_id || '', since: g.since || '', until: g.until || '', note: g.note || '', status: g.status };
     }) };
 }
 

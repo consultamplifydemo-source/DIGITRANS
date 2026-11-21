@@ -55,7 +55,7 @@ function dtLeaveYearRange_(year, user) {
 }
 function dtLeaveTypes_(all) { return Store.find('mdm.leave_type', function (t) { return all || t.status === 'active'; }).sort(function (a, b) { return dtNum_(a.sort_order) - dtNum_(b.sort_order) || (a.code < b.code ? -1 : 1); }); }
 function dtLeaveTypeFor_(emp, t) { return !t.eligible_gender || !emp.gender || emp.gender === t.eligible_gender; }
-function dtLeaveUserCtx_(user) { return user && user.companyId ? user : { companyId: (Store.all('mdm.company')[0] || {}).id || '' }; }
+function dtLeaveUserCtx_(user) { return user && user.companyId ? user : { companyId: dtCompanyNow_().id || '' }; }
 
 /* ---------------------------------------------------------------- balances */
 /** {balance, waiting, available, taken} for one person, one type, one leave year (a comp-off: across all years). */

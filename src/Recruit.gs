@@ -86,7 +86,7 @@ function dtAppUrl_(user) {
 function dtRecUser_(id) { var u = id ? Store.get('mdm.user', id) : null; return u ? u.display_name || '' : ''; }
 function dtRecPos_(req) { var pos = Store.get('mdm.position', req.position_id), des = pos ? Store.get('mdm.designation', pos.designation_id) : null; return { pos: pos, des: des, title: dtPosTitle_(pos), dept: des ? des.department_code : '' }; }
 function dtRecDeptName_(code) { var d = Store.find('mdm.department', function (x) { return x.code === code; })[0]; return d ? d.name : code; }
-function dtRecCompany_() { var c = Store.all('mdm.company')[0] || {}; return c.trade_name || c.legal_name || ''; }
+function dtRecCompany_() { var c = dtCompanyNow_(); return c.trade_name || c.legal_name || ''; }
 /** People holding a position now. */
 function dtPosHolders_(posId) { return Store.find('mdm.employee', function (e) { return e.position_id === posId && dtActiveEmp_(e) && !e.deleted_at; }); }
 /** The line manager of a position: whoever holds the position it reports to. */
@@ -357,7 +357,7 @@ function apiRecPortalLink_(p, user) {
   return { url: dtAppUrl_(user) + '?c=' + token, expires: exp };
 }
 function dtRecCvFolder_(c) {
-  var root = DriveApp.getFolderById(dtProps_().getProperty('DOCS_FOLDER_ID'));
+  var root = dtDocsRoot_();
   var it = root.getFoldersByName('recruitment'), base = it.hasNext() ? it.next() : root.createFolder('recruitment');
   var name = String(c.candidate_no || c.id).replace(/[\\\/:*?"<>|]/g, '-'), f = base.getFoldersByName(name); return f.hasNext() ? f.next() : base.createFolder(name);
 }

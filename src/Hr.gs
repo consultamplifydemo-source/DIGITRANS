@@ -484,7 +484,7 @@ function dtGiveAccess_(tx, user, emp, pos) {
   var des = pos ? Store.get('mdm.designation', pos.designation_id) : null, give = ['STAFF'];
   var def = des && des.default_role_id ? Store.get('mdm.role', des.default_role_id) : null;
   if (def && ['DT_SUPER', 'CLIENT_SUPER'].indexOf(def.code) < 0) give.push(def.code);
-  give.forEach(function (c) { if (roles[c]) tx.insert('mdm.user_role', { user_id: u.id, role_id: roles[c].id, company_id: '', branch_id: '', valid_from: new Date() }); });
+  give.forEach(function (c) { if (roles[c]) tx.insert('mdm.user_role', { user_id: u.id, role_id: roles[c].id, branch_id: '', valid_from: new Date() }); });
   tx.log('mdm.employee', emp.id, 'update', 'Sign-in given: ' + login + ' or ' + emp.employee_code + ' (roles ' + give.join(', ') + ')');
   return { login: login, employeeCode: emp.employee_code, pin: ts.pin, password: ts.password };
 }
@@ -548,7 +548,7 @@ function dtApplyMove_(tx, user, h) {
       if (oldRole) Store.find('mdm.user_role', function (r) { return r.user_id === u.id && r.role_id === oldRole && !r.valid_to; }).forEach(function (r) { tx.update('mdm.user_role', r.id, { valid_to: dtDay_(h.effective_from) }); });
       var nr = newRole ? Store.get('mdm.role', newRole) : null;
       if (nr && ['DT_SUPER', 'CLIENT_SUPER'].indexOf(nr.code) < 0 && !Store.find('mdm.user_role', function (r) { return r.user_id === u.id && r.role_id === newRole && !r.valid_to; }).length)
-        tx.insert('mdm.user_role', { user_id: u.id, role_id: newRole, company_id: '', branch_id: '', valid_from: dtDay_(h.effective_from) });
+        tx.insert('mdm.user_role', { user_id: u.id, role_id: newRole, branch_id: '', valid_from: dtDay_(h.effective_from) });
     }
   }
   tx.update('hr.position_history', h.id, { status: 'applied', applied_at: new Date() });
@@ -600,7 +600,7 @@ function dtHrNightly_(user) {
 
 /* ---------------------------------------------------------------- documents */
 function dtEmpFolder_(e) {
-  var root = DriveApp.getFolderById(dtProps_().getProperty('DOCS_FOLDER_ID'));
+  var root = dtDocsRoot_();
   var it = root.getFoldersByName('employees'), base = it.hasNext() ? it.next() : root.createFolder('employees');
   var clean = (e.employee_code + ' ' + dtEmpName_(e)).replace(/[\\\/:*?"<>|]/g, ' ').trim().slice(0, 80);
   var f = base.getFoldersByName(clean); return f.hasNext() ? f.next() : base.createFolder(clean);

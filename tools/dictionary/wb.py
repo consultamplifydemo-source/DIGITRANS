@@ -154,6 +154,7 @@ def grants(role):
         if role == "CLIENT_SUPER":
             if code not in ("cfg.module_switch.switch","mdm.party.waive"): out.add(code)   # waivers: top management only
             continue
+        if code == "mdm.company.create": continue   # Drop 8.6.1: only the two Super admins add a group company
         if code.startswith('cfg.'):
             if role in ("OWNER","SYS_ADMIN") and code == "cfg.module_switch.view": out.add(code)
             if role in ("OWNER","SYS_ADMIN") and code.startswith("cfg.archive_policy."): out.add(code)
@@ -2208,6 +2209,22 @@ UI_TEXT = [
  ("pk.not_due", "Nothing of this is due", "इसका कुछ बाकी नहीं", "ഇതിൽ ഒന്നും ബാക്കിയില്ല"),
  ("pk.nothing", "Nothing waiting to be picked", "चुनने को कुछ बाकी नहीं", "എടുക്കാൻ ഒന്നും കാത്തിരിക്കുന്നില്ല"),
  ("pk.none", "No pick lists yet", "अभी कोई पिक सूची नहीं", "ഇതുവരെ പിക്ക് ലിസ്റ്റില്ല"),
+ ("co.switch", "Switch company", "कंपनी बदलें", "കമ്പനി മാറ്റുക"),
+ ("co.working_in", "Working in", "काम कर रहे हैं:", "ജോലി ചെയ്യുന്നത്:"),
+ ("co.here", "Companies in this DigiTrans", "इस DigiTrans की कंपनियाँ", "ഈ DigiTrans-ലെ കമ്പനികൾ"),
+ ("co.current", "You are working here", "आप यहाँ काम कर रहे हैं", "നിങ്ങൾ ഇവിടെ ജോലി ചെയ്യുന്നു"),
+ ("co.add", "Add a group company here", "समूह की कंपनी यहाँ जोड़ें", "ഗ്രൂപ്പ് കമ്പനി ഇവിടെ ചേർക്കുക"),
+ ("co.add_as", "Add as a company here", "यहाँ कंपनी के रूप में जोड़ें", "ഇവിടെ കമ്പനിയായി ചേർക്കുക"),
+ ("co.add_hint", "The new company gets the chart of accounts, settings, number formats, rules and set-up of the company you are in, with numbers starting from 1. Its books, stock, people and documents stay apart.", "नई कंपनी को उसी कंपनी का खाता-ढाँचा, सेटिंग्स, नंबर प्रारूप, नियम और व्यवस्था मिलती है जिसमें आप हैं, नंबर 1 से शुरू। उसके खाते, स्टॉक, लोग और दस्तावेज़ अलग रहते हैं।", "നിങ്ങൾ ഇപ്പോഴുള്ള കമ്പനിയുടെ അക്കൗണ്ട് ഘടന, ക്രമീകരണങ്ങൾ, നമ്പർ രീതികൾ, നിയമങ്ങൾ എന്നിവ പുതിയ കമ്പനിക്ക് ലഭിക്കും, നമ്പറുകൾ 1 മുതൽ. അതിന്റെ കണക്കുകൾ, സ്റ്റോക്ക്, ആളുകൾ, രേഖകൾ വേറിട്ടുനിൽക്കും."),
+ ("co.legal", "Legal name", "कानूनी नाम", "നിയമപരമായ പേര്"),
+ ("co.trade", "Trade name", "व्यापारिक नाम", "വ്യാപാര നാമം"),
+ ("co.state", "State", "राज्य", "സംസ്ഥാനം"),
+ ("co.added", "Company added. Switch to it and complete its Company page.", "कंपनी जोड़ी गई। उस पर जाएँ और उसका कंपनी पेज पूरा करें।", "കമ്പനി ചേർത്തു. അതിലേക്ക് മാറി അതിന്റെ കമ്പനി പേജ് പൂർത്തിയാക്കുക."),
+ ("co.go", "Work in this company", "इस कंपनी में काम करें", "ഈ കമ്പനിയിൽ ജോലി ചെയ്യുക"),
+ ("co.linked", "Kept here as a company", "यहाँ कंपनी के रूप में रखी गई", "ഇവിടെ കമ്പനിയായി സൂക്ഷിച്ചിരിക്കുന്നു"),
+ ("co.others", "People in other group companies", "समूह की दूसरी कंपनियों के लोग", "മറ്റ് ഗ്രൂപ്പ് കമ്പനികളിലെ ആളുകൾ"),
+ ("co.give_roles", "Give roles here", "यहाँ भूमिकाएँ दें", "ഇവിടെ റോളുകൾ നൽകുക"),
+ ("co.switched", "Now working in", "अब काम कर रहे हैं:", "ഇപ്പോൾ ജോലി ചെയ്യുന്നത്:"),
  ("opt.emits", "Gives off odour", "गंध छोड़ता है", "ഗന്ധം പുറത്തുവിടുന്നു"),
  ("opt.absorbs", "Takes up odour", "गंध सोखता है", "ഗന്ധം വലിച്ചെടുക്കുന്നു"),
  ("opt.both", "Gives off and takes up odour", "गंध छोड़ता और सोखता है", "ഗന്ധം പുറത്തുവിടുകയും വലിച്ചെടുക്കുകയും"),

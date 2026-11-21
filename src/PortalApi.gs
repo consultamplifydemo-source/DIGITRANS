@@ -11,7 +11,10 @@
  */
 function dtPortalApi_(action, p) {
   p = p || {};
-  var sys = Jobs.sysUser(); if (!sys) throw new DtError('setup', 'The app is not set up yet');
+  // Drop 8.6.1: the link's own company is the one in scope (a group company kept in this DigiTrans)
+  var rec = action.indexOf('portal.c.') === 0 ? dtPortalCand_(p.token) : action.indexOf('portal.x.') === 0 ? dtPortalExt_(p.token) : null;
+  if (rec && rec.company_id) Store.scope(rec.company_id);
+  var sys = Jobs.sysUser(rec ? rec.company_id : ''); if (!sys) throw new DtError('setup', 'The app is not set up yet');
   if (action.indexOf('portal.c.') === 0) return dtPortalCandidate_(action.slice(9), p, sys);
   if (action.indexOf('portal.x.') === 0) return dtPortalOutside_(action.slice(9), p, sys);
   throw new DtError('not_found', 'Not found');

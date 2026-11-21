@@ -79,7 +79,7 @@ function dtPartyLookups_(user) {
     countries: Store.find('mdm.country', function (c) { return dtBool_(c.is_active); }).map(function (c) { return { code: c.code, name: c.name, dial: c.dial_code, min: Number(c.phone_min_digits), max: Number(c.phone_max_digits) }; })
       .sort(function (a, b) { return a.code === 'IN' ? -1 : b.code === 'IN' ? 1 : a.name.localeCompare(b.name); }),
     states: Store.all('mdm.gst_state').filter(function (s) { return Number(s.code) < 90; }).map(function (s) { return { code: s.code, name: s.name }; }),
-    categories: Store.find('mdm.business_category', function (b) { return b.company_id === user.companyId && dtBool_(b.is_active); })
+    categories: Store.find('mdm.business_category', function (b) { return dtBool_(b.is_active); })
       .sort(function (a, b) { return a.sort_order - b.sort_order; }).map(function (b) { return { id: b.id, group: b.group_name, name: b.name }; }),
     partyTypes: col('mdm.party', 'party_type'), msme: col('mdm.party', 'msme_category'), gstReg: col('mdm.party', 'gst_registration'),
     segments: col('mdm.customer', 'segment'), customerStatus: col('mdm.customer', 'status'), creditStatus: col('mdm.customer', 'credit_status'),
@@ -399,7 +399,7 @@ function dtItemLookups_(user) {
 function dtGstCodes_(user, current) {
   var today = dtDay_();
   return Store.find('mdm.tax_code', function (t) {
-    return t.company_id === user.companyId && (t.kind === 'gst' || t.kind === 'gst_nil' || t.kind === 'gst_exempt') && (!current || !t.valid_to || dtDay_(t.valid_to) >= today);
+    return (t.kind === 'gst' || t.kind === 'gst_nil' || t.kind === 'gst_exempt') && (!current || !t.valid_to || dtDay_(t.valid_to) >= today);
   }).map(function (t) { return { id: t.id, name: t.name, rate: Number(t.gst_rate || 0), ended: !!t.valid_to && dtDay_(t.valid_to) < today, validTo: t.valid_to }; })
     .sort(function (a, b) { return a.rate - b.rate; });
 }

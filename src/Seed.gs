@@ -768,6 +768,15 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var ns34 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { ns34[n.document_type] = true; });
     if (fy34 && !ns34['pick_list']) add('mdm', 'number_series', [{ document_type: 'pick_list', fiscal_year_id: fy34.id, pattern: 'PCK/{FY}/####', next_number: 1 }]);
   }
+  // 35. Drop 8.6.1: roles given before group companies were kept here carry no company; while this is still a one-company
+  //     DigiTrans they belong to that company (the DigiTrans account keeps its role for every company).
+  var cos35 = tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; });
+  if (cos35.length === 1) {
+    var prot35 = {}; tab('mdm', 'user').rows.forEach(function (u) { if (dtBool_(u.is_protected)) prot35[u.id] = true; });
+    var n35 = 0;
+    tab('mdm', 'user_role').rows.forEach(function (r) { if (!r.company_id && !prot35[r.user_id]) { upd('mdm', 'user_role', r, { company_id: cos35[0].id }); n35++; } });
+    if (n35) log.push('Roles kept for ' + (cos35[0].trade_name || cos35[0].legal_name) + ': ' + n35);
+  }
 }
 /** Drop 9.5 settings: [key, value, module]. */
 var DROP95_SETTINGS_ = [['pick.required', 'no', 'X1'], ['pick.scan', 'none', 'X1'], ['pack.required', 'no', 'X1'], ['capacity.check', 'advise', 'X1']];

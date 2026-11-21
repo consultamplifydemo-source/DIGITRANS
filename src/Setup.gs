@@ -137,6 +137,8 @@ function setupAll() {
   // 6. Seed data (only into empty tabs).
   var seeded = dtSeed_(fileMap, colsBy, fy, cfg, mctx);
   log = log.concat(seeded);
+  // 6b. Drop 8.6.1: set-up rows an upgrade added to the first company are added to the other group companies too.
+  if (typeof dtGroupTopUp_ === 'function') log = log.concat(dtGroupTopUp_());
 
   // 7. Scheduled jobs.
   dtEnsureTriggers_();
@@ -305,31 +307,39 @@ function jobDispatcher() {
 /** Nightly (1 am): rates and settings dated today take effect; purchase, lab, scoring, job work and cheque follow-ups; reminders;
  *  the integrity check and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */
 function jobNightly() {
-  var started = Date.now(), user = Jobs.sysUser(); if (!user) return;
-  Jobs.run('recovery', function () { return dtRecoverTx_(user); });
-  Jobs.run('gst_rates', function () { return dtHsnPromote_(user); });
-  if (typeof dtSettingsPromote_ === 'function') Jobs.run('settings', function () { return dtSettingsPromote_(user); });
-  if (typeof dtSourcingNightly_ === 'function') Jobs.run('sourcing', function () { return dtSourcingNightly_(user); });
-  if (typeof dtLabNightly_ === 'function') Jobs.run('lab', function () { return dtLabNightly_(user); });
-  if (typeof dtScoringNightly_ === 'function') Jobs.run('scoring', function () { return dtScoringNightly_(user); });
-  if (typeof dtJobNightly_ === 'function') Jobs.run('job_work', function () { return dtJobNightly_(user); });
-  if (typeof dtReceivablesNightly_ === 'function') Jobs.run('cheques', function () { return dtReceivablesNightly_(user); });
-  if (typeof dtReturnsNightly_ === 'function') Jobs.run('quarantine', function () { return dtReturnsNightly_(user); });
-  if (typeof dtBatchNightly_ === 'function') Jobs.run('batches', function () { return dtBatchNightly_(user); });
-  if (typeof dtPcNightly_ === 'function') Jobs.run('count_abc', function () { return dtPcNightly_(user); });
-  if (typeof dtHrNightly_ === 'function') Jobs.run('hr_moves_exits', function () { return dtHrNightly_(user); });
-  if (typeof dtAttNightly_ === 'function') Jobs.run('attendance', function () { return dtAttNightly_(user); });
-  if (typeof dtRecNightly_ === 'function') Jobs.run('recruitment', function () { return dtRecNightly_(user); });
-  if (typeof dtLeaveNightly_ === 'function') Jobs.run('leave', function () { return dtLeaveNightly_(user); });
-  if (typeof dtExitNightly_ === 'function') Jobs.run('exits', function () { return dtExitNightly_(user); });
-  Jobs.run('reminders', function () { return dtReminders_(user); });
-  Jobs.run('integrity', function () { return dtIntegrityCheck_(user); });
-  Jobs.run('backup', function () { return dtBackup_(user); });
-  Jobs.run('archive', function () { return dtArchiveNightly_(user, started); });
+  var started = Date.now(), first = Jobs.sysUser(); if (!first) return;
+  // group-wide: cut-off saves and the GST rate book (kept for the whole group)
+  Jobs.run('recovery', function () { return dtRecoverTx_(first); });
+  Jobs.run('gst_rates', function () { return dtHsnPromote_(first); });
+  // Drop 8.6.1: every other step once per group company, with that company in scope
+  Jobs.eachCompany(function (user, sfx) { jobNightlyFor_(user, sfx, started); });
+  Jobs.run('backup', function () { return dtBackup_(first); });
+}
+function jobNightlyFor_(user, sfx, started) {
+  var run = function (job, fn) { return Jobs.run(job + sfx, fn); };
+  run('settings', function () { return typeof dtSettingsPromote_ === 'function' ? dtSettingsPromote_(user) : 0; });
+  if (typeof dtSourcingNightly_ === 'function') run('sourcing', function () { return dtSourcingNightly_(user); });
+  if (typeof dtLabNightly_ === 'function') run('lab', function () { return dtLabNightly_(user); });
+  if (typeof dtScoringNightly_ === 'function') run('scoring', function () { return dtScoringNightly_(user); });
+  if (typeof dtJobNightly_ === 'function') run('job_work', function () { return dtJobNightly_(user); });
+  if (typeof dtReceivablesNightly_ === 'function') run('cheques', function () { return dtReceivablesNightly_(user); });
+  if (typeof dtReturnsNightly_ === 'function') run('quarantine', function () { return dtReturnsNightly_(user); });
+  if (typeof dtBatchNightly_ === 'function') run('batches', function () { return dtBatchNightly_(user); });
+  if (typeof dtPcNightly_ === 'function') run('count_abc', function () { return dtPcNightly_(user); });
+  if (typeof dtHrNightly_ === 'function') run('hr_moves_exits', function () { return dtHrNightly_(user); });
+  if (typeof dtAttNightly_ === 'function') run('attendance', function () { return dtAttNightly_(user); });
+  if (typeof dtRecNightly_ === 'function') run('recruitment', function () { return dtRecNightly_(user); });
+  if (typeof dtLeaveNightly_ === 'function') run('leave', function () { return dtLeaveNightly_(user); });
+  if (typeof dtExitNightly_ === 'function') run('exits', function () { return dtExitNightly_(user); });
+  run('reminders', function () { return dtReminders_(user); });
+  run('integrity', function () { return dtIntegrityCheck_(user); });
+  run('archive', function () { return dtArchiveNightly_(user, started); });
 }
 /** Hourly: the day-end stock sheet opens at its time; a count missed by the cut-off is escalated; approvals waiting too long are reminded and escalated. */
 function jobHourly() {
-  var user = Jobs.sysUser(); if (!user) return;
-  if (typeof dtCountHourly_ === 'function') Jobs.run('day_end_count', function () { return dtCountHourly_(user); });
-  if (typeof dtApprovalReminders_ === 'function') Jobs.run('approval_reminders', function () { return dtApprovalReminders_(user); });
+  if (!Jobs.sysUser()) return;
+  Jobs.eachCompany(function (user, sfx) {
+    if (typeof dtCountHourly_ === 'function') Jobs.run('day_end_count' + sfx, function () { return dtCountHourly_(user); });
+    if (typeof dtApprovalReminders_ === 'function') Jobs.run('approval_reminders' + sfx, function () { return dtApprovalReminders_(user); });
+  });
 }

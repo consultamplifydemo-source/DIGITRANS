@@ -65,7 +65,7 @@ function dtTaxYear_(period) { var y = Number(period.slice(0, 4)), m = Number(per
 function dtPayJson_(v, dflt) { if (!v) return dflt; try { return JSON.parse(v); } catch (e) { return dflt; } }
 function dtPaySealed_(v, dflt) { var s = dtUnseal_(v); return s ? dtPayJson_(s, dflt) : dflt; }
 function dtPayNum_(user, key, dflt) { var v = Number(dtSetting_(user, key, String(dflt))); return isNaN(v) ? dflt : v; }
-function dtPayUserCtx_(user) { return user && user.companyId ? user : { companyId: (Store.all('mdm.company')[0] || {}).id || '' }; }
+function dtPayUserCtx_(user) { return user && user.companyId ? user : { companyId: dtCompanyNow_().id || '' }; }
 function dtPayComponents_(all) { return Store.find('mdm.salary_component', function (c) { return all || c.status === 'active'; }).sort(function (a, b) { return dtNum_(a.sort_order) - dtNum_(b.sort_order); }); }
 
 /* ---------------------------------------------------------------- statutory rates */
@@ -615,7 +615,7 @@ function apiPayCancel_(p, user) {
 function dtPaySlipView_(s, run) {
   var d = dtPaySealed_(s.data, {});
   return { id: s.id, period: String(s.period), name: dtPeriodName_(String(s.period)), status: s.status, runStatus: run ? run.status : '', paidOn: run ? dtYmd_(run.paid_on) : '', data: d,
-    company: (Store.all('mdm.company')[0] || {}).trade_name || (Store.all('mdm.company')[0] || {}).legal_name || '' };
+    company: dtCompanyNow_().trade_name || dtCompanyNow_().legal_name || '' };
 }
 /** pay.slip {id}: one payslip — the employee's own once released; payroll people any. Every view by someone else is logged. */
 function apiPaySlip_(p, user) {

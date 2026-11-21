@@ -18,7 +18,7 @@ function dtImportSpec_(user) {
   var ch = function (t, c) { return dtChoices_(t, c); };
   var L = {
     states: Store.all('mdm.gst_state').filter(function (s) { return Number(s.code) < 90; }).map(function (s) { return s.code + ' ' + s.name; }),
-    bcats: Store.find('mdm.business_category', function (b) { return b.company_id === user.companyId && dtBool_(b.is_active); }).map(function (b) { return b.name; }),
+    bcats: Store.find('mdm.business_category', function (b) { return dtBool_(b.is_active); }).map(function (b) { return b.name; }),
     icats: Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && c.status !== 'inactive'; }).map(function (c) { return c.name; }),
     uoms: Store.all('mdm.uom').map(function (u) { return u.code; }),
     rates: Store.find('mdm.tax_code', function (t) { return (t.kind === 'gst' || t.kind === 'gst_nil') && !(t.valid_to && dtDay_(t.valid_to) < dtDay_()); }).map(function (t) { return String(dtNum_(t.gst_rate)); }),
@@ -136,7 +136,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
   });
   var lc = function (k) { return dtCell_(r[k]).toLowerCase(); };
   if (kind === 'customers' || kind === 'vendors') {
-    var bc = dtByName_(Store.find('mdm.business_category', function (b) { return b.company_id === user.companyId; }), r.business_category);
+    var bc = dtByName_(Store.find('mdm.business_category', function () { return true; }), r.business_category);
     var st = dtStateCell_(r.state);
     if (dtCell_(r.state) && !st) errs.push({ field: 'state', message: 'State: "' + dtCell_(r.state) + '" is not known' });
     var key = (dtCell_(r.gstin) || dtCell_(r.name)).toUpperCase();

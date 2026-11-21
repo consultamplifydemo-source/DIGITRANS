@@ -128,6 +128,7 @@ var ACTIONS = {
 
 function api(action, payload, token) {
   try {
+    Store.scope(null);   // Drop 8.6.1: the company comes from the session (Auth.user), never from an earlier call
     if (action === 'auth.signIn') return Auth.signIn(payload.login, payload.secret, payload.code);
     if (action === 'ui.texts') return { ok: true, data: uiBundle_(payload && payload.lang) };
     if (action === 'brand') return { ok: true, data: dtBrand_() };
@@ -172,7 +173,9 @@ function api(action, payload, token) {
       (typeof RECRUIT_ACTIONS !== 'undefined' && RECRUIT_ACTIONS[action]) ||
       (typeof EXIT_ACTIONS !== 'undefined' && EXIT_ACTIONS[action]) ||
       (typeof STAT_ACTIONS !== 'undefined' && STAT_ACTIONS[action]) ||
+      (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
+    if (action === 'company.switch') { var cu = Auth.user(token); return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_({}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
     var user = Auth.user(token);
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
@@ -184,7 +187,7 @@ function api(action, payload, token) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: e.errors.length ? e.errors : [{ code: e.code, message: e.message }] };
     console.error(e && e.stack || e);
     return { ok: false, errors: [{ code: 'server', message: 'Something went wrong: ' + (e && e.message) }] };
-  }
+  } finally { Store.scope(null); }
 }
 
 /** Lists and screens that can show archived records when asked (payload.archived). */
@@ -234,7 +237,8 @@ function apiMe_(p, user) {
   var tiles = dtMyTiles_(user, emp).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
   var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
-  return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, roles: user.roles, level: user.level,
+  var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
+  return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
     isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundle_(user.lang), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
     stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user),
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
@@ -353,7 +357,7 @@ function apiModuleApply_(p, user) {
       tx.log('cfg.module_switch', c.code, 'switch', (c.on ? 'on' : 'off') + (p.reason ? ': ' + p.reason : ''));
     });
   });
-  var out = apiModules_({}, Auth.context(Store.get('mdm.user', user.id), Store.all('mdm.company')[0], user.sessionRef));
+  var out = apiModules_({}, Auth.context(Store.get('mdm.user', user.id), Store.get('mdm.company', user.companyId), user.sessionRef));
   out.applied = changes;
   return out;
 }
@@ -370,12 +374,18 @@ function dtOpenDocs_(code, user) {
 function apiUsers_(p, user) {
   var roles = Store.all('mdm.role').filter(function (r) { return r.code !== 'DT_SUPER' || user.isDigiTrans; });
   var ur = Store.all('mdm.user_role');
-  var users = Store.all('mdm.user').filter(function (u) { return !dtBool_(u.is_protected) || user.isDigiTrans; }).map(function (u) {
+  // Drop 8.6.1: the people who work in this company (a role here); people of the other group companies are offered apart
+  var here = {}, many = Store.all('mdm.company').length > 1, others = [];
+  Store.all('mdm.user').forEach(function (u) { here[u.id] = !many || Auth.companies(u).some(function (c) { return c.id === user.companyId; }); });
+  if (many && user.can('mdm.user.edit')) others = Store.all('mdm.user').filter(function (u) { return !here[u.id] && !dtBool_(u.is_protected) && u.status === 'active'; }).map(function (u) {
+    return { id: u.id, version: u.version, login: u.login, name: u.display_name, method: u.auth_method, lang: u.ui_language, companies: Auth.companies(u).map(function (c) { return c.trade_name || c.legal_name; }) };
+  });
+  var users = Store.all('mdm.user').filter(function (u) { return here[u.id] && (!dtBool_(u.is_protected) || user.isDigiTrans); }).map(function (u) {
     return { id: u.id, version: u.version, login: u.login, name: u.display_name, kind: u.user_kind, method: u.auth_method, lang: u.ui_language,
       status: u.status, protected: dtBool_(u.is_protected), mustChange: dtBool_(u.must_change_secret),
       roles: ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r ? r.code : ''; }) };
   });
-  return { users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '' }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), me: user.id };
+  return { users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '' }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), me: user.id, others: others };
 }
 
 function apiUserSave_(p, user) {
@@ -417,7 +427,7 @@ function apiUserSave_(p, user) {
     want.forEach(function (code) {
       if (!current.some(function (x) { return (Store.get('mdm.role', x.role_id) || {}).code === code; }) && !dtRoleOn_(roles[code])) throw new DtError('invalid', roles[code].name + ' is switched off: switch it on under Job roles first');
       if (!current.some(function (x) { return (Store.get('mdm.role', x.role_id) || {}).code === code; }))
-        tx.insert('mdm.user_role', { user_id: id, role_id: roles[code].id, company_id: '', branch_id: '', valid_from: new Date() });
+        tx.insert('mdm.user_role', { user_id: id, role_id: roles[code].id, company_id: user.companyId, branch_id: '', valid_from: new Date() });
     });
     result.id = id;
   });
@@ -473,7 +483,7 @@ function apiCompanyLogo_(p, user) {
     if (!m) throw new DtError('invalid', 'invalid', [{ field: 'logo', message: 'Use a PNG or JPG picture' }]);
     var bytes = Utilities.base64Decode(m[3]);
     if (bytes.length > 200 * 1024) throw new DtError('invalid', 'invalid', [{ field: 'logo', message: 'The picture is too large (200 KB at most)' }]);
-    var folder = DriveApp.getFolderById(dtProps_().getProperty('DOCS_FOLDER_ID'));
+    var folder = dtDocsRoot_();
     fileId = folder.createFile(Utilities.newBlob(bytes, m[1], 'logo.' + (m[2] === 'png' ? 'png' : 'jpg'))).getId();
   }
   var old = c.logo_drive_file;

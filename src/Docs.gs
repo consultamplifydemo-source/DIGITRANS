@@ -104,7 +104,7 @@ function dtDocsIn_(list, errs) {
 
 /** The party's own Drive folder under documents › parties. */
 function dtPartyFolder_(name) {
-  var root = DriveApp.getFolderById(dtProps_().getProperty('DOCS_FOLDER_ID'));
+  var root = dtDocsRoot_();
   var it = root.getFoldersByName('parties'), parties = it.hasNext() ? it.next() : root.createFolder('parties');
   var clean = String(name).replace(/[\\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'Party';
   var f = parties.getFoldersByName(clean);

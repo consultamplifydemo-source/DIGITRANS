@@ -1,6 +1,6 @@
 # Drop 8.6 — Group companies (design for approval)
 
-Status: proposal, 20 Nov 2026. Nothing built yet.
+Status: approved 21 Nov 2026 (decisions below). 8.6.1 built and tested, 21 Nov 2026; not yet pushed.
 
 ## Where we are
 - Each install serves one company. `company_id` is already on 145 of the 168 tables. Shared without it: users, roles,
@@ -62,13 +62,25 @@ quota rules. A group too big for one install keeps separate installs.
   headcount and payroll cost, per company and in total, with inter-company sales and balances taken out of the total.
 - It reads across companies (`Store.acrossCompanies`) and opens each company's own screens.
 
-## Dictionary changes (dd-1.21 onwards)
+## As built: 8.6.1 (dd-1.27)
+- **Who works where is the roles.** No `mdm.user_company` table: a person may work in the companies where they hold a current
+  role (`mdm.user_role.company_id`); a role with no company counts for all (the DigiTrans account). One fact, one place.
+- The session keeps the company in `cfg.session.in_company_id` (not `company_id`, which would put sessions under the
+  company filter and stop "end every session" from reaching the other company's).
+- Kept for the whole group although they carry company_id: GST rates (`mdm.tax_code`, because the shared HSN rate book
+  points to them) and kinds of business. Access-screen overrides and job roles switched off also apply in every company.
+- A new company copies its set-up from the company it is added from; later upgrades top up the other companies.
+- Nightly steps run per company; recovery, the GST rate book and the backup once; the edit-log chain is one for the group.
+
+## Dictionary changes (dd-1.27 onwards)
 - `mdm.user_company` (new). `mdm.group_entity.company_ref_id`. `cfg.session.company_id`.
 - Rights: `mdm.company.create` (DigiTrans and Super admin), `mdm.group.view`.
 - 8.6.2: separation kind `transferred` with carry-over columns.
 - 8.6.3: `inter_company` marks on bill / order rows and the link to the mirrored document.
 
-## Open questions for Vandana
-1. Should a company added this way get its own Drive folder for documents, or share the group's?
-2. Gratuity on transfer: does B take over continuous service by default?
-3. Inter-company bills: should B's draft bill post automatically when it matches, or always wait for B?
+## Decisions (21 Nov 2026)
+1. A company added to this install gets its **own Drive folder** for documents (documents › <company code> › …); the
+   first company keeps the folders it has.
+2. On a transfer, B **takes over continuous service** for gratuity by default (HR may untick it on the transfer letter);
+   A's provision moves to B as an inter-company balance.
+3. An inter-company bill in B **always waits for B's Accounts** to post it, even when it matches.

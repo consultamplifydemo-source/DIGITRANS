@@ -527,7 +527,7 @@ var TILE_COLORS = { order: ['var(--brand-tint)', 'var(--brand)'], deliver: ['#E4
 PAGES.home = function () {
   var me = S.me;
   var tiles = homeTiles();
-  $('#app').innerHTML = '<header class="bar">' + (logoImg() || ms('home')) + '<h1>' + esc(me.company) + '</h1>' + helpBtn() + '<button class="iconbtn" onclick="signOut()" aria-label="' + esc(I('sign_out').caption) + '">' + ms('logout') + '</button></header>' +
+  $('#app').innerHTML = '<header class="bar">' + (logoImg() || ms('home')) + '<h1>' + esc(me.company) + '</h1>' + coSwitchBtn() + helpBtn() + '<button class="iconbtn" onclick="signOut()" aria-label="' + esc(I('sign_out').caption) + '">' + ms('logout') + '</button></header>' +
     '<div class="hello"><span class="big">' + esc(me.name) + '</span>' + langButtons() + '</div>' +
     '<main>' + (me.employee && me.employee.needsProfile ? '<div class="banner" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'myProfile\')">' + ms('assignment_ind', 'font-size:30px;color:#B45309') + '<span class="grow"><b>' + esc(T('page.complete_profile', 'Complete your profile')) + '</b></span></div>' : '') +
     (me.waiting ? '<div class="banner" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'approvals\')">' + ms('hourglass_top', 'font-size:30px;color:#B45309') + '<span class="grow"><b>' + esc(T('page.approvals', 'Waiting for you')) + '</b></span><span class="chip" style="background:#B45309;color:#fff">' + me.waiting + '</span></div>' : '') +
@@ -679,7 +679,17 @@ function drawUsers() {
         (d.canEdit ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(I('edit').caption) + '" onclick="editUser(\'' + u.id + '\')">' + ms('edit') + '</button>' : '') +
         (d.canAccess && !u.protected && u.id !== d.me ? '<button class="iconbtn" style="color:#5B2C83" aria-label="' + esc(I('access').caption) + '" title="' + esc(I('access').caption) + '" onclick="openAccess(\'' + u.id + '\')">' + ms('manage_accounts') + '</button>' : '') +
         (d.canReset ? '<button class="iconbtn" style="color:#B45309" aria-label="Reset PIN" onclick="resetPin(\'' + u.id + '\')">' + ms('lock_reset') + '</button>' : '') + '</div>';
-    }).join('') + '</div></main>';
+    }).join('') + '</div>' +
+    ((d.others || []).length ? '<b class="row" style="margin-top:8px">' + ms('groups') + esc(T('co.others', 'People in other group companies')) + '</b><div class="card list">' + d.others.map(function (u) {
+      return '<div class="item">' + ms('person', 'color:var(--muted)') + '<span class="grow"><b>' + esc(u.name) + '</b><br><span class="muted">' + esc(u.login) + ' · ' + esc(u.companies.join(', ')) + '</span></span>' +
+        '<button class="mini" onclick="editOther(\'' + u.id + '\')">' + ms('person_add', 'font-size:18px') + esc(T('co.give_roles', 'Give roles here')) + '</button></div>';
+    }).join('') + '</div>' : '') + '</main>';
+}
+/** Drop 8.6.1: give a person of another group company roles in this one (same sign-in). */
+function editOther(id) {
+  var o = S.users.others.filter(function (x) { return x.id === id; })[0]; if (!o) return;
+  if (!S.users.users.some(function (x) { return x.id === id; })) S.users.users.push({ id: o.id, version: o.version, login: o.login, name: o.name, method: o.method, lang: o.lang, status: 'active', roles: [] });
+  editUser(id);
 }
 function editUser(id) {
   var d = S.users, u = d.users.filter(function (x) { return x.id === id; })[0] || { roles: [], lang: 'en', status: 'active', method: 'pin' };
@@ -3161,7 +3171,7 @@ function drawSide() {
   if (!S.token || !S.me || !isWide() || S.page === 'signin' || S.page === 'change') { nav.hidden = true; document.body.classList.remove('wide'); return; }
   document.body.classList.add('wide'); nav.hidden = false;
   var cur = S.page, top = (S.me.tiles || []).filter(function (t) { return t.g === 'top'; });
-  nav.innerHTML = '<div class="sidehead">' + (logoImg() || ms('home')) + '<b>' + esc(S.me.company) + '</b></div>' +
+  nav.innerHTML = '<div class="sidehead">' + (logoImg() || ms('home')) + '<b class="grow">' + esc(S.me.company) + '</b>' + coSwitchBtn() + '</div>' +
     '<button class="sl' + (cur === 'home' ? ' on' : '') + '" onclick="go(\'home\', true)">' + ms('home') + '<span>' + esc(I('home').caption) + '</span></button>' +
     top.map(function (t) { return '<button class="sl' + (cur === t.page ? ' on' : '') + '" onclick="go(\'' + t.page + '\', true, \'' + t.a + '\')">' + ms(I(t.a).icon) + '<span>' + esc(I(t.a).caption) + '</span>' + (t.a === 'approve' && S.me.waiting ? '<span class="chip" style="background:#B45309;color:#fff">' + S.me.waiting + '</span>' : '') + '</button>'; }).join('') +
     '<button class="sl' + (cur === 'notices' ? ' on' : '') + '" onclick="go(\'notices\', true)">' + ms('notifications') + '<span>' + esc(T('page.notices', 'Notices')) + '</span>' + (S.me.unread ? '<span class="chip" style="background:var(--brand);color:#fff">' + S.me.unread + '</span>' : '') + '</button>' +
@@ -3442,7 +3452,51 @@ function catForm(id) {
 }
 
 /* ---------------- group companies and branches ---------------- */
-PAGES.groups = function () { call('groups.list', {}, function (d) { S.grpd = d; drawGroups(); }); };
+/* ---------------- Drop 8.6.1: group companies in this DigiTrans ---------------- */
+function coSwitchBtn() {
+  var cs = S.me && S.me.companies || []; if (cs.length < 2) return '';
+  return '<button class="iconbtn" id="coSwitch" onclick="coSwitchOpen()" aria-label="' + esc(T('co.switch', 'Switch company')) + '" title="' + esc(T('co.switch', 'Switch company')) + '">' + ms('swap_horiz') + '</button>';
+}
+function coSwitchOpen() {
+  var cs = S.me.companies || [];
+  openModal(T('co.switch', 'Switch company'), 'swap_horiz', '<div class="card list">' + cs.map(function (c) {
+    var cur = c.id === S.me.companyId;
+    return '<button class="item" style="width:100%;text-align:left" ' + (cur ? 'disabled aria-current="true"' : 'onclick="coSwitch(\'' + c.id + '\')"') + '>' + ms(cur ? 'radio_button_checked' : 'radio_button_unchecked', 'color:var(--brand-text)') +
+      '<span class="grow"><b>' + esc(c.name) + '</b>' + (cur ? '<br><span class="muted">' + esc(T('co.current', 'You are working here')) + '</span>' : '') + '</span></button>';
+  }).join('') + '</div>');
+}
+function coSwitch(id) {
+  call('company.switch', { id: id }, function (me) {
+    closeModal(); S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
+    go('home', true); toast(T('co.switched', 'Now working in') + ' ' + me.company, 'swap_horiz');
+  });
+}
+function coCard() {
+  var c = S.cod; if (!c || (c.companies.length < 2 && !c.canAdd)) return '';
+  return '<b class="row" style="margin-top:8px">' + ms('domain') + esc(T('co.here', 'Companies in this DigiTrans')) + '</b><div class="card list">' + c.companies.map(function (x) {
+    return '<div class="item">' + ms('domain', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(x.name) + '</b><br><span class="muted">' + esc(x.legal) + (x.entity ? ' · ' + esc(T('co.linked', 'Kept here as a company')) : '') + '</span>' +
+      (x.current ? '<br><span class="chip">' + ms('check', 'font-size:16px') + ' ' + esc(T('co.current', 'You are working here')) + '</span>' : '') + '</span>' +
+      (!x.current && x.canWork ? '<button class="mini" onclick="coSwitch(\'' + x.id + '\')">' + ms('swap_horiz', 'font-size:18px') + esc(T('co.go', 'Work in this company')) + '</button>' : '') + '</div>';
+  }).join('') + '</div>' + (c.canAdd ? '<button class="btn ghost" onclick="coAddForm(\'\')">' + ms('add_business') + esc(T('co.add', 'Add a group company here')) + '</button>' : '');
+}
+var CO_FORM_ = { llp: 'llp', partnership: 'partnership', proprietorship: 'proprietorship', company: 'private_ltd' };
+function coAddForm(entityId) {
+  var c = S.cod, g = entityId ? (S.grpd.entities.filter(function (x) { return x.id === entityId; })[0] || {}) : {}; S.coEnt = entityId || '';
+  openModal(T('co.add', 'Add a group company here'), 'add_business', '<p class="muted">' + esc(T('co.add_hint', '')) + '</p><div class="card">' +
+    fld('ca_legal', T('co.legal', 'Legal name'), g.name || '', '', 'legal_name') + fld('ca_trade', T('co.trade', 'Trade name'), '', '', 'trade_name') +
+    sel('ca_cons', T('field.constitution', 'Constitution'), [['', '']].concat(opts(c.constitutions)), CO_FORM_[g.legal_form] || '', 'constitution') +
+    fld('ca_pan', 'PAN', g.pan || '', ' autocapitalize="characters" maxlength="10"', 'pan') + fld('ca_gst', 'GSTIN', g.gstin || '', ' autocapitalize="characters" maxlength="15"', 'gstin') +
+    sel('ca_state', T('co.state', 'State'), [['', '']].concat(c.states.map(function (s) { return [s.code, s.code + ' ' + s.name]; })), g.gstin ? String(g.gstin).slice(0, 2) : '', 'state_code') +
+    fld('ca_city', T('field.city', 'City'), '', '', 'city') +
+    '<button class="btn" style="grid-column:1/-1" onclick="saveCompanyAdd()">' + ms('add_business') + esc(I('save').caption) + '</button></div>');
+  if (typeof armGates === 'function') armGates();
+}
+function saveCompanyAdd() {
+  call('companies.add', { legal_name: v('ca_legal'), trade_name: v('ca_trade'), constitution: v('ca_cons'), pan: v('ca_pan').toUpperCase(), gstin: v('ca_gst').toUpperCase(), state_code: v('ca_state'), city: v('ca_city'), groupEntityId: S.coEnt || null }, function (r) {
+    closeModal(); S.cod = r.list; call('me', {}, function (me) { S.me = me; PAGES.groups(); toast(T('co.added', 'Company added.'), 'add_business'); });
+  });
+}
+PAGES.groups = function () { call('groups.list', {}, function (d) { S.grpd = d; call('companies.list', {}, function (c) { S.cod = c; drawGroups(); }); }); };
 function drawGroups() {
   var d = S.grpd;
   $('#app').innerHTML = bar(T('page.group_entities', 'Group companies'), 'account_tree', true) + '<main>' +
@@ -3450,9 +3504,10 @@ function drawGroups() {
     '<button class="btn ghost" onclick="go(\'branches\')">' + ms('store') + esc(T('page.branches', 'Branches of this company')) + '</button>' +
     '<div class="card list">' + (d.entities.length ? d.entities.map(function (g) {
       return '<div class="item"><span class="grow"><b>' + esc(g.name) + '</b><br><span class="muted">' + esc(opt(g.relation)) + (g.holding_pct !== '' ? ' · ' + g.holding_pct + '%' : '') + ' · ' + esc(opt(g.legal_form)) + (g.party ? ' · ' + esc(g.party) : '') + (g.status === 'inactive' ? ' · ' + esc(opt('inactive')) : '') + '</span></span>' +
+        (g.company_ref_id ? '<span class="chip">' + ms('domain', 'font-size:16px') + ' ' + esc(T('co.linked', 'Kept here as a company')) + '</span>' : S.cod && S.cod.canAdd ? '<button class="mini" onclick="coAddForm(\'' + g.id + '\')">' + ms('add_business', 'font-size:18px') + esc(T('co.add_as', 'Add as a company here')) + '</button>' : '') +
         (d.canEdit ? '<button class="mini" onclick="groupForm(\'' + g.id + '\')">' + ms('edit', 'font-size:18px') + esc(I('edit').caption) + '</button>' : '') + '</div>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>' +
-    (d.canEdit ? '<button class="btn" onclick="groupForm(\'\')">' + ms('add_circle') + esc(I('new').caption) + '</button>' : '') + '<div id="grpf"></div></main>';
+    (d.canEdit ? '<button class="btn" onclick="groupForm(\'\')">' + ms('add_circle') + esc(I('new').caption) + '</button>' : '') + coCard() + '<div id="grpf"></div></main>';
 }
 function groupForm(id) {
   var d = S.grpd, g = d.entities.filter(function (x) { return x.id === id; })[0] || { relation: 'sister_concern', legal_form: 'company', status: 'active' };

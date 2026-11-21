@@ -201,7 +201,7 @@ function dtAttWhere_(emp, plan, lat, lng, strict) {
 
 /* ---------------------------------------------------------------- photographs */
 function dtAttFolder_(ymd) {
-  var root = DriveApp.getFolderById(dtProps_().getProperty('DOCS_FOLDER_ID'));
+  var root = dtDocsRoot_();
   var it = root.getFoldersByName('attendance'), base = it.hasNext() ? it.next() : root.createFolder('attendance');
   var m = base.getFoldersByName(ymd.slice(0, 7)); return m.hasNext() ? m.next() : base.createFolder(ymd.slice(0, 7));
 }
@@ -726,7 +726,7 @@ function dtAttNightly_(user) {
   });
   try {
     var keep = Number(dtSetting_(user, 'att.photo_keep_days', '90')) || 90, cut = dtIstYmd_(new Date(now.getTime() - keep * 86400000)).slice(0, 7);
-    var root = DriveApp.getFolderById(dtProps_().getProperty('DOCS_FOLDER_ID')), it = root.getFoldersByName('attendance');
+    var root = dtDocsRoot_(), it = root.getFoldersByName('attendance');
     if (it.hasNext()) { var months = it.next().getFolders(); while (months.hasNext()) { var f = months.next(); if (/^\d{4}-\d\d$/.test(f.getName()) && f.getName() < cut) { f.setTrashed(true); done.photosBinned++; } } }
   } catch (e) { done.photoError = String(e.message || e); }
   return done;

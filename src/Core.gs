@@ -73,6 +73,21 @@ var Config = {
 // ---------------------------------------------------------------- store
 var Store = {
   _memo: {},
+  /**
+   * Drop 8.6.1: several group companies in one install. While a company is in scope (api() sets it from the session, the
+   * nightly jobs once per company), every read of a table with company_id sees only that company's rows (and rows with no
+   * company, kept for all). Tables in SHARED are kept for the whole group although they carry company_id.
+   * No company in scope (set-up, group-wide jobs, Store.acrossCompanies) reads everything, as before.
+   */
+  _co: null,
+  SHARED: { 'mdm.tax_code': true, 'mdm.business_category': true },
+  scope: function (companyId) { Store._co = companyId || null; },
+  acrossCompanies: function (fn) { var was = Store._co; Store._co = null; try { return fn(); } finally { Store._co = was; } },
+  /** The visibility test for one table under the company in scope, or null when every row is visible. */
+  _vis: function (full) {
+    var co = Store._co; if (!co || Store.SHARED[full]) return null;
+    return function (r) { return !r.company_id || r.company_id === co; };
+  },
   _sheet: function (full) { return Config.ssFor(full).getSheetByName(Config.table(full).table); },
   all: function (full, withDeleted) {
     if (!Store._memo[full]) {
@@ -80,11 +95,13 @@ var Store = {
       if (!rows) { rows = dtReadTab_(Store._sheet(full)).rows; if (useCache) Cache_.put('t' + (DT.DD_VERSION || '') + ':' + full, rows); }
       Store._memo[full] = rows;
     }
-    return withDeleted ? Store._memo[full] : Store._memo[full].filter(function (r) { return !r.deleted_at; });
+    var v = Store._vis(full);
+    if (withDeleted) return v ? Store._memo[full].filter(v) : Store._memo[full];
+    return Store._memo[full].filter(function (r) { return !r.deleted_at && (!v || v(r)); });
   },
   /** A row by id; an archived row is found too (marked _archived, read-only) so old documents still open. */
   get: function (full, id) {
-    var k = Store._known[full]; if (k && k[id] && !Store._memo[full]) return k[id];
+    var k = Store._known[full]; if (k && k[id] && !Store._memo[full]) { var v0 = Store._vis(full); return !v0 || v0(k[id]) ? k[id] : null; }
     var r = Store.all(full, true).filter(function (x) { return x.id === id; })[0];
     if (r) return r;
     return id && typeof Archive !== 'undefined' ? Archive.get(full, id) : null;
@@ -107,7 +124,7 @@ var Store = {
     var lc = sh.getLastColumn(), header = sh.getRange(1, 1, 1, lc).getValues()[0].map(String);
     var start = Math.max(2, last - n + 1), vals = sh.getRange(start, 1, last - start + 1, lc).getValues(), k = Store._known[full] = Store._known[full] || {};
     return vals.map(function (v, i) { var r = { _row: start + i }; header.forEach(function (h, j) { r[h] = v[j]; }); return r; })
-      .filter(function (r) { if (!r.id) return false; k[r.id] = r; return !r.deleted_at; });
+      .filter(function (r) { if (!r.id) return false; k[r.id] = r; var v = Store._vis(full); return !r.deleted_at && (!v || v(r)); });
   },
   forget: function (full) { delete Store._memo[full]; delete Store._known[full]; Cache_.drop('t' + (DT.DD_VERSION || '') + ':' + full); },
   /** Apply buffered writes for one table: inserts appended, updates written at their row. */
@@ -187,7 +204,9 @@ var Rules = {
       if (c.ref && c.ref.charAt(0) !== '@' && !c.later && /uuid/.test(c.t)) {
         var ids = c.t === 'uuid[]' ? (Array.isArray(v) ? v : JSON.parse(v || '[]')) : [v];
         var target = c.ref === 'mdm.customer' || c.ref === 'mdm.vendor' ? null : c.ref;
-        if (target) ids.forEach(function (id) { var hit = Store.get(target, id) || (pending && pending(target, id)); if (!hit || hit.deleted_at) errs.push({ field: c.n, code: 'ref', message: 'Not found' }); });
+        // a reference kept as it was may point into another group company (a person's default branch): look across the group
+        var kept = before && String(before[c.n]) === String(v);
+        if (target) ids.forEach(function (id) { var hit = Store.get(target, id) || (pending && pending(target, id)) || (kept && Store._co ? Store.acrossCompanies(function () { return Store.get(target, id); }) : null); if (!hit || hit.deleted_at) errs.push({ field: c.n, code: 'ref', message: 'Not found' }); });
       }
       if (c.fo && before && before[c.n] !== v && Rules.FIELD_PERM[full] && Rules.FIELD_PERM[full][c.n]) {
         var p = full + '.' + Rules.FIELD_PERM[full][c.n] + '.edit';
@@ -343,8 +362,11 @@ var Auth = {
     var ok = isPin ? match(u.pin_hash, u.pin_salt) : match(u.password_hash, u.password_salt);
     if (!ok && !(isPin ? u.pin_hash : u.password_hash) && match(u.secret_hash, u.secret_salt)) ok = true;   // a secret from before Drop 8
     if (ok && dtBool_(u.mfa_enabled) && u.totp_secret && !Totp.verify(u.totp_secret, code)) return { ok: false, needCode: true, errors: [{ field: 'code', code: 'code', message: 'Enter the code from your authenticator app' }] };
+    // the company to work in: the one of the person's last session when they still may, else their first (Drop 8.6.1)
+    var last = Store.find('cfg.session', function (x) { return x.user_id === u.id && x.in_company_id; }).sort(function (a, b) { return new Date(b.started_at) - new Date(a.started_at); })[0];
+    var co = Auth.pick(u, last ? last.in_company_id : '') || {};
     // a minimal user context so the edit log names who signed in (or tried to)
-    var who = { id: u.id, companyId: u.company_id, branchId: u.default_branch_id || u.branch_id, modules: { CORE: true }, sessionRef: '', can: function () { return false; } };
+    var who = { id: u.id, companyId: co.id || '', branchId: u.default_branch_id || u.branch_id, modules: { CORE: true }, sessionRef: '', can: function () { return false; } };
     Tx.run(ok ? 'sign_in' : 'sign_in_failed', who, function (tx) {
       var fa = ok ? 0 : Number(u.failed_attempts || 0) + 1;
       var ch = { failed_attempts: fa };
@@ -355,9 +377,43 @@ var Auth = {
     });
     if (!ok) return fail(Number(u.failed_attempts || 0) + 1 >= 5 ? 'msg.login_locked' : 'msg.wrong_pin');
     var token = dtRandomToken_();
-    Tx._raw('cfg.session', [{ token_hash: Auth._h(token), user_id: u.id, started_at: new Date(), last_seen_at: new Date(), method: method, signed_in_as: found.as }]);
-    CacheService.getScriptCache().put('s:' + Auth._h(token), JSON.stringify({ u: u.id, t: Date.now(), w: Date.now() }), 21600);
+    Tx._raw('cfg.session', [{ token_hash: Auth._h(token), user_id: u.id, started_at: new Date(), last_seen_at: new Date(), method: method, signed_in_as: found.as, in_company_id: co.id || '' }]);
+    CacheService.getScriptCache().put('s:' + Auth._h(token), JSON.stringify({ u: u.id, t: Date.now(), w: Date.now(), c: co.id || '' }), 21600);
     return { ok: true, data: { token: token, mustChange: dtBool_(u.must_change_secret), employee: !!u.employee_id, hasPin: !!(u.pin_hash || (u.secret_hash && u.auth_method === 'pin')), hasPassword: !!(u.password_hash || (u.secret_hash && u.auth_method === 'password')) } };
+  },
+  /**
+   * Drop 8.6.1: the group companies a person may work in: where they hold a current role. A role kept for every company
+   * (no company on it: the DigiTrans account, roles given before 8.6.1 in a one-company install) counts for all. A person
+   * with no role yet works in the company of their employee record, else the first company.
+   */
+  companies: function (u) {
+    var all = Store.acrossCompanies(function () { return Store.all('mdm.company'); }), ids = {}, any = false, today = new Date();
+    if (dtBool_(u.is_protected)) return all;
+    Store.acrossCompanies(function () {
+      Store.find('mdm.user_role', function (r) { return r.user_id === u.id && dtRoleCurrent_(r, today); }).forEach(function (r) { any = true; if (r.company_id) ids[r.company_id] = true; else ids['*'] = true; });
+    });
+    if (ids['*']) return all;
+    if (!any) {
+      var emp = u.employee_id ? Store.acrossCompanies(function () { return Store.get('mdm.employee', u.employee_id); }) : null;
+      var own = all.filter(function (c) { return emp && c.id === emp.company_id; });
+      return own.length ? own : all.slice(0, 1);
+    }
+    return all.filter(function (c) { return ids[c.id]; });
+  },
+  /** The company to work in: the one wanted when the person may work there, else their first. */
+  pick: function (u, wantedId) { var cs = Auth.companies(u); return cs.filter(function (c) { return c.id === wantedId; })[0] || cs[0] || null; },
+  /** Move the session to another group company the person may work in (the header's Switch company). */
+  switchTo: function (token, user, companyId) {
+    var u = Store.get('mdm.user', user.id), c = Auth.companies(u).filter(function (x) { return x.id === companyId; })[0];
+    if (!c) throw new DtError('no_access', 'msg.no_access');
+    var th = Auth._h(token), cache = CacheService.getScriptCache(), s = cache.get('s:' + th), sess = s ? JSON.parse(s) : { u: u.id, t: Date.now(), w: Date.now() };
+    sess.c = c.id; cache.put('s:' + th, JSON.stringify(sess), 21600);
+    var row = Store.acrossCompanies(function () { return Store.find('cfg.session', function (x) { return x.token_hash === th && !x.ended_at; })[0]; });
+    if (row) { var r = {}; Object.keys(row).forEach(function (k) { if (k !== '_row') r[k] = row[k]; }); r.in_company_id = c.id; r.last_seen_at = new Date(); Store.apply('cfg.session', [], [{ id: row.id, row: r }]); }
+    Store.scope(c.id);
+    var ctx = Auth.context(u, c, user.sessionRef);
+    Tx.run('company_switch', ctx, function (tx) { tx.log('mdm.company', c.id, 'switch', 'Now working in ' + (c.trade_name || c.legal_name)); });
+    return ctx;
   },
   /** Who is signing in: {user, as} — login (as stored), email, employee ID, or the last 10 digits of a mobile number. Ambiguous → nobody. */
   find: function (login) {
@@ -410,13 +466,15 @@ var Auth = {
     else {   // the cache dropped it: the session sheet is the durable copy (its last_seen_at is refreshed every few minutes)
       row = Store.find('cfg.session', function (x) { return x.token_hash === th && !x.ended_at; })[0];
       if (!row) throw new DtError('session', 'msg.session_ended');
-      sess = { u: row.user_id, t: new Date(row.last_seen_at).getTime(), w: new Date(row.last_seen_at).getTime() };
+      sess = { u: row.user_id, t: new Date(row.last_seen_at).getTime(), w: new Date(row.last_seen_at).getTime(), c: row.in_company_id || '' };
     }
     var u = Store.get('mdm.user', sess.u);
     if (!u || u.status !== 'active' || u.deleted_at) { cache.remove(key); throw new DtError('session', 'msg.session_ended'); }
     var emp = u.employee_id ? Store.get('mdm.employee', u.employee_id) : null;
     if (emp && emp.status === 'exited') { Auth.endSessions(u.id, 'employee_exit'); throw new DtError('session', 'msg.session_ended'); }
-    var company = Store.all('mdm.company')[0];
+    var company = Auth.pick(u, sess.c);   // Drop 8.6.1: the company chosen for this session, while the person still may work there
+    if (!company) { cache.remove(key); throw new DtError('session', 'msg.session_ended'); }
+    Store.scope(company.id);
     var idle = Number(u.session_timeout_minutes || (company && company.default_session_timeout_minutes) || 30);
     if (Date.now() - sess.t > idle * 60000) { cache.remove(key); Auth._touch(th, 'timeout'); throw new DtError('session', 'msg.session_ended'); }
     sess.t = Date.now();
@@ -444,7 +502,7 @@ var Auth = {
     var roleCodes = roleRows.map(function (r) { return r.code; });
     return {
       id: u.id, name: u.display_name, login: u.login, lang: u.ui_language || 'en', companyId: company.id, companyName: company.trade_name || company.legal_name,
-      branchId: u.default_branch_id || (Store.all('mdm.branch')[0] || {}).id, roles: roleCodes, level: level, modules: modules, sessionRef: sessionRef,
+      branchId: (u.default_branch_id && Store.get('mdm.branch', u.default_branch_id) ? u.default_branch_id : (Store.all('mdm.branch')[0] || {}).id), roles: roleCodes, level: level, modules: modules, sessionRef: sessionRef,
       isDigiTrans: dtBool_(u.is_protected) && roleCodes.indexOf('DT_SUPER') >= 0, mustChange: dtBool_(u.must_change_secret),
       perms: codes,
       hiddenModules: hiddenMods,

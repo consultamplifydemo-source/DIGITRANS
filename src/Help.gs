@@ -1299,11 +1299,18 @@ var HELP_TOPICS = [
     steps: [['Search', 'Tap Edit log and search by record, person or date.']] },
 
   { id: 'group_entities', g: 'admin', tiles: ['group_entities'], icon: 'account_tree', pages: ['groups', 'branches'], t: 'Group companies and branches',
-    kw: 'group company subsidiary holding related party branch',
-    sum: 'Related companies (for the related-party register) and the company\'s own branches.',
+    kw: 'group company subsidiary holding related party branch switch company add company another company sister concern',
+    sum: 'Related companies (for the related-party register), the company\'s own branches, and group companies kept in this DigiTrans.',
     steps: [
       ['Group companies', 'Add each related company with its relation, share held and the party it trades as.'],
-      ['Branches', 'Add each branch with its address and GST number.']
+      ['Branches', 'Add each branch with its address and GST number.'],
+      ['Keep a group company here', 'The Super admin taps Add as a company here on a group company (or Add a group company here). It is set up like the company you are in: chart of accounts, settings, number formats from 1, rules and HR set-up. Its books, stock, people and documents stay apart.'],
+      ['Switch company', 'Someone with a role in more than one company sees the switch button at the top of Home. Tap it and pick the company: everything you see and save is then that company\'s. The next sign-in opens the company you last worked in.'],
+      ['People in both', 'On Users, People in other group companies lists the others. Tap Give roles here: the same person, with the same sign-in, gets roles in this company too. Their roles in each company are separate.']
+    ],
+    ifs: [
+      ['Someone should not see the other company', 'Give them no role there. A person sees only the companies where they hold a role.'],
+      ['The GST rates or kinds of business', 'These are kept for the whole group, so a change shows in every company.']
     ] }
   ,{ id: 'exits', g: 'hr', tiles: ['exits'], icon: 'logout', pages: ['exits', 'exitDetail'], t: 'Exits: separation, clearance and the full and final settlement', flow: 'exit',
     kw: 'exit leaving separation resignation resign retirement end of contract termination dismissal retrenchment death absconding notice period last working day clearance assets return recover waive full and final settlement f&f gratuity leave encashment notice pay recovery bonus relieving letter experience letter exit interview rehire',

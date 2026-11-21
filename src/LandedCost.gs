@@ -28,7 +28,7 @@ function apiLandedSources_(p, user) {
     var lines = Store.find('purchase.grn_line', function (l) { return l.goods_receipt_id === g.id && dtNum_(l.accepted_qty) > 0; });
     return { id: g.id, no: g.grn_no, date: g.received_on, vendor: dtParty_(g.vendor_party_id).name, lines: lines.length };
   }).filter(function (g) { return g.lines; }).sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
-  var taxes = Store.find('mdm.tax_code', function (t) { return t.company_id === user.companyId && t.kind !== 'tds' && t.kind !== 'tcs' && (!t.valid_to || dtDay_(t.valid_to) >= dtDay_()); })
+  var taxes = Store.find('mdm.tax_code', function (t) { return t.kind !== 'tds' && t.kind !== 'tcs' && (!t.valid_to || dtDay_(t.valid_to) >= dtDay_()); })
     .map(function (t) { return { id: t.id, name: t.name, rate: dtNum_(t.gst_rate) }; }).sort(function (a, b) { return a.rate - b.rate; });
   return { vendors: vendors, grns: grns, taxes: taxes, kinds: dtChoices_('purchase.landed_cost', 'charge_kind') };
 }
