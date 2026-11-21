@@ -1,6 +1,6 @@
 # Drop 8.6 — Group companies (design for approval)
 
-Status: approved 21 Nov 2026 (decisions below). 8.6.1 built and tested, 21 Nov 2026; not yet pushed.
+Status: approved 21 Nov 2026 (decisions below). 8.6.1 built and tested, 21 Nov 2026; pushed on 21 Nov 2026.
 
 ## Where we are
 - Each install serves one company. `company_id` is already on 145 of the 168 tables. Shared without it: users, roles,
