@@ -1,6 +1,6 @@
 # Drop 9.4: Counting (detail design)
 
-Status: built and tested, 21 Nov 2026; pushed on 21 Nov 2026, not yet deployed. Stage 9.4 of `wms-design.md`: stock counts of a place (full, cycle, spot), a freeze on
+Status: built and tested, 21 Nov 2026; pushed and deployed on 21 Nov 2026 (deployment @26). Stage 9.4 of `wms-design.md`: stock counts of a place (full, cycle, spot), a freeze on
 the places being counted (decided 20 Nov 2026: only the stores being counted, not the whole company), blind counts,
 recounts, variances turned into a stock adjustment with the usual approval, and a cycle plan driven by ABC classes.
 The day-end count (`stock.mode = daily_count`, Drop 5.2) stays as it is; this works in either stock mode.
