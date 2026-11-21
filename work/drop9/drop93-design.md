@@ -1,6 +1,6 @@
 # Drop 9.3: Storage conditions (detail design)
 
-Status: built and tested on 21 Nov 2026 (not yet pushed). Stage 9.3 of `wms-design.md`: item storage conditions with the list of parameters a company
+Status: built and tested; pushed on 21 Nov 2026. Stage 9.3 of `wms-design.md`: item storage conditions with the list of parameters a company
 uses, attributes set per category (decided 20 Nov 2026: not fixed item columns), the storage check when goods are placed, and
 the environment log.
 
