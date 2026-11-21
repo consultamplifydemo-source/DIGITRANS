@@ -424,6 +424,7 @@ function apiItems_(p, user) {
 
 function apiItemGet_(p, user) {
   var out = dtItemLookups_(user);
+  if (typeof dtStorageLookups_ === 'function') { out.storageLk = dtStorageLookups_(user); out.attrDefs = dtAttrDefsAll_(user); }   // Drop 9.3
   if (!p.id) { out.item = null; return out; }
   var i = Store.get('mdm.item', p.id); if (!i) throw new DtError('not_found', 'Not found');
   var sp = dtStdPrice_(user, i.id);
@@ -435,6 +436,7 @@ function apiItemGet_(p, user) {
   ['safety_stock', 'max_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status', 'shelf_life_days', 'retest_interval_days', 'pick_rule'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
   out.item.tracking = i.tracking || 'none';
   out.item.purchase_uom = i.purchase_uom || ''; out.item.conversions = dtItemConvs_(i.id);   // Drop 9.2.1
+  if (typeof dtStorageOut_ === 'function') { out.item.storage = dtStorageOut_(i); out.item.attributes = dtItemAttrs_(i.id); }   // Drop 9.3
   out.item.checklists = typeof dtChecklistFor_ === 'function' ? { receiving: !!dtChecklistFor_(i.id, 'receiving', new Date()), lab: !!dtChecklistFor_(i.id, 'lab', new Date()) } : {};
   out.item.rate = sp.row ? sp.row.rate : ''; out.item.mrp = sp.row ? sp.row.mrp : '';
   var tx0 = Tax.forItem(i, new Date());
@@ -505,6 +507,8 @@ function apiItemSave_(p, user) {
       if (p[k[0]] !== undefined) ch[k[0]] = BOOL_[k[0]] ? !!p[k[0]] : (p[k[0]] === '' ? k[1] : p[k[0]]);
       else if (!before) ch[k[0]] = k[1];
     });
+    // Drop 9.3: storage conditions (a new item takes blank ones from its category)
+    if (typeof dtStorageIn_ === 'function' && !service) Object.assign(ch, dtStorageIn_(p, before, before ? null : dtCatStorage_(cat)));
     if (taxOnly) ch = {};   // Accounts changes the tax and nothing else
     var taxChanged = !before || before.hsn_sac !== hsn || before.tax_code_id !== p.tax_code_id;
     if (!before || user.can('mdm.item.tax.edit')) { ch.hsn_sac = hsn; ch.tax_code_id = p.tax_code_id; ch.tax_follows_hsn = user.can('mdm.item.tax.edit') ? follows : (before ? dtBool_(before.tax_follows_hsn) : true); }
@@ -526,6 +530,7 @@ function apiItemSave_(p, user) {
       item = tx.insert('mdm.item', ch);
     }
     if (!taxOnly && units.list) dtUnitsWrite_(tx, item.id, units.list);
+    if (!taxOnly && p.attributes && typeof dtAttrsIn_ === 'function') dtAttrsWrite_(tx, item.id, dtAttrsIn_(p.attributes, cat));   // Drop 9.3
     if (!taxOnly && p.rate !== '' && p.rate != null && (user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'))) {
       var sp = dtStdPrice_(user, item.id);
       if (sp.pl) {

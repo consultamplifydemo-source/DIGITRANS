@@ -214,6 +214,8 @@ function apiPutawaySave_(p, user) {
     if (want[id] > have + 1e-9) errs.push({ field: 'lines', message: (items[id] || {}).name + ': only ' + have + ' waiting in ' + from.name });
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var gate = typeof dtStorageGate_ === 'function' ? dtStorageGate_(user, lines.map(function (x) { return { it: x.it, loc: x.to, qty: x.q }; }), p) : { ok: true, rows: [] };   // Drop 9.3
+  if (!gate.ok) return { storageCheck: gate.ask };
   var res = {};
   Tx.run('putaway', user, function (tx) {
     var date = dtDay_(), t = tx.insert('purchase.stock_transfer', { transfer_no: Numbers.next(tx, user, 'stock_transfer', date), transfer_date: date, kind: 'putaway', from_location_id: from.id, to_location_id: '',
@@ -227,6 +229,7 @@ function apiPutawaySave_(p, user) {
     });
     tx.update('purchase.stock_transfer', t.id, { total_value: Ledger.r2(total) });
     tx.log('purchase.stock_transfer', t.id, 'transfer', 'Put away from ' + from.name + ': ' + lines.length + ' line' + (lines.length > 1 ? 's' : ''));
+    if (gate.rows.length) dtStorageRecord_(tx, user, gate, 'purchase.stock_transfer', t.id, t.transfer_no);
     res.no = t.transfer_no;
   });
   return { result: res, list: apiPutawayList_({}, user) };
@@ -346,6 +349,8 @@ function apiTransferSave_(p, user) {
   var cross = kind === 'to_branch' && !!fb.gstin && !!tb.gstin && fb.gstin !== tb.gstin;
   if (cross && Config.setting(user.companyId, 'transfer.cross_gstin', 'refuse') !== 'allow') errs.push({ field: 'to_location_id', message: 'msg.cross_gstin' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var gate = typeof dtStorageGate_ === 'function' ? dtStorageGate_(user, lines.map(function (x) { return { it: x.it, loc: to, qty: x.q, lotId: x.lotId }; }), p) : { ok: true, rows: [] };   // Drop 9.3: where the goods are going
+  if (!gate.ok) return { storageCheck: gate.ask };
   var res = {}, date = dtDay_(p.date || new Date()), limit = dtNum_(Config.setting(user.companyId, 'transfer.eway_limit', '50000'));
   Tx.run('stock_transfer', user, function (tx) {
     var t = tx.insert('purchase.stock_transfer', { transfer_no: Numbers.next(tx, user, 'stock_transfer', date), transfer_date: date, kind: kind, from_location_id: from.id, to_location_id: to.id,
@@ -364,6 +369,7 @@ function apiTransferSave_(p, user) {
     if (kind === 'to_branch' && limit > 0 && total > limit && !String(p.eway_bill_no || '').trim())
       throw new DtError('invalid', 'invalid', [{ field: 'eway_bill_no', message: 'The goods are worth ₹' + total.toFixed(2) + ', above ₹' + limit + ': enter the e-way bill number' }]);
     tx.update('purchase.stock_transfer', t.id, { total_value: total });
+    if (gate.rows.length) dtStorageRecord_(tx, user, gate, 'purchase.stock_transfer', t.id, t.transfer_no);
     tx.log('purchase.stock_transfer', t.id, kind === 'in_branch' ? 'transfer' : 'dispatch', dtLocPath_(from.id) + ' → ' + dtLocPath_(to.id) + ' · ₹' + total.toFixed(2));
     if (kind === 'to_branch') dtUsersWith_(user, 'purchase.stock_transfer.receive').forEach(function (u) {
       if (u.id !== user.id) dtNotify_(tx, u.id, t.transfer_no + ': goods on the way from ' + dtBranchName_(from.branch_id) + ' to ' + dtLocPath_(to.id) + ' (₹' + total.toFixed(2) + '). Count them in when they arrive.', 'transfers|purchase.stock_transfer|' + t.id);
@@ -530,6 +536,8 @@ function apiAdjustSave_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var total = Ledger.r2(lines.reduce(function (s, l) { return s + l.est; }, 0)), limit = dtNum_(Config.setting(user.companyId, 'stock.adjust_approval_above', '0'));
   var needs = total > limit, res = {};
+  var gate = typeof dtStorageGate_ === 'function' ? dtStorageGate_(user, lines.filter(function (l) { return l.direction === 'in'; }).map(function (l) { return { it: l.it, loc: l.loc, qty: l.qty, lotId: l.lot_id }; }), p) : { ok: true, rows: [] };   // Drop 9.3: goods found
+  if (!gate.ok) return { storageCheck: gate.ask };
   Tx.run('stock_adjust', user, function (tx) {
     var date = dtDay_(p.date || new Date());
     var a = tx.insert('purchase.inventory_adjustment', { adj_no: Numbers.next(tx, user, 'inventory_adjustment', date), adj_date: date, note: String(p.note).trim(), evidence_ref: String(p.evidence_ref || '').trim(),
@@ -550,6 +558,7 @@ function apiAdjustSave_(p, user) {
       dtAdjPost_(tx, user, a, rows);
       tx.log('purchase.inventory_adjustment', a.id, 'adjust', String(p.note).trim());
     }
+    if (gate.rows.length) dtStorageRecord_(tx, user, gate, 'purchase.inventory_adjustment', a.id, a.adj_no);
     res.id = a.id;
   });
   var out = apiAdjustGet_({ id: res.id }, user); out.waitingFor = res.waitingFor || null; return out;

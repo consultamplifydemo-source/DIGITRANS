@@ -22,7 +22,7 @@ const jsum = (code, side) => { const led = Store.find('mdm.ledger', l => l.code 
 let r;
 
 // ================= 0. set-up
-check('dictionary dd-1.23: a factor on order, sales order and bill lines', DT.DD_VERSION === '1.23' &&
+check('dictionary dd-1.23: a factor on order, sales order and bill lines', Number(DT.DD_VERSION) >= 1.23 &&
   ['purchase.po_line', 'sales.so_line', 'sales.invoice_line'].every(t => Config.table(t).cols.some(c => c.n === 'factor')));
 
 // ================= 1. the item's units

@@ -727,7 +727,40 @@ var HELP_TOPICS = [
       ['Items in another unit', 'Capacity counts items through their unit conversion; items without one are shown as not counted.']
     ],
     tips: ['Keep codes short and in order (WH1-A-R01-B1): they decide the order bins are used in and are printed on labels.'],
-    rel: ['putaway', 'transfers', 'stock'] },
+    rel: ['putaway', 'transfers', 'stock', 'storage_check', 'env_log'] },
+  { id: 'storage_check', g: 'stores', tiles: [], icon: 'rule', pages: ['storageCheck'], t: 'Storage check', flow: 'warehouse',
+    by: ['purchase.stock_transfer.create', 'mdm.location.storage_override'],
+    kw: 'storage check condition temperature humidity refrigerated flammable hazardous odour allergen keep away place anyway refuse',
+    sum: 'When goods are put away, moved or found, their storage conditions are checked against the place: temperature, humidity, the kind of place, hazards, and goods in the same area they must be kept away from.',
+    steps: [
+      ['Give items their conditions', 'On the item, open Storage conditions: the temperature and humidity it needs, the kind of place, its hazard, odour, allergens and what it must be kept away from.'],
+      ['Give places their conditions', 'On Locations, say what each area is built for and the range it keeps. Bins and racks take the range of the area they are in.'],
+      ['Put away or move', 'If the place does not suit the goods, the screen lists what is wrong. Pick another place, or tap Place anyway and say why.'],
+      ['Look over the stores', 'Locations › Storage check lists every item kept where it should not be today, and the goods placed despite the check.']
+    ],
+    ifs: [
+      ['The company refuses such moves', 'Then only the store manager, owner or General Manager may place the goods, and must give a reason.'],
+      ['Goods give off odour', 'They are not kept in one area with goods that take up odour, wherever in the area they are.'],
+      ['A quarantine or rejection place', 'It need not be of the kind the goods need, but its temperature and humidity still count.'],
+      ['Goods arrive at the store', 'Receiving is not checked: the goods are checked when they are put away or moved.']
+    ],
+    rel: ['locations', 'putaway', 'transfers', 'item'] },
+  { id: 'env_log', g: 'stores', tiles: ['env_log'], icon: 'thermostat', pages: ['envLog'], t: 'Storage readings', flow: 'warehouse',
+    by: ['purchase.environment_reading.create', 'purchase.environment_reading.view'],
+    kw: 'temperature humidity reading logger data logger cold room out of range breach hold csv',
+    sum: 'Record the temperature and humidity of the places that keep a range, by hand or from a logger file. Readings out of range are marked and the store manager is told.',
+    steps: [
+      ['Pick the place', 'Tap a place in the list. It shows the range it keeps and its last reading.'],
+      ['Record a reading', 'Enter the temperature, the humidity or both, and tap Record a reading.'],
+      ['Upload a logger file', 'Tap Upload a logger file and pick the CSV file from the logger: time, temperature, humidity on each line. Readings already there are skipped.'],
+      ['Check the list', 'Each reading says In range or Out of range, and what was out.']
+    ],
+    ifs: [
+      ['A reading is out of range', 'The store manager and the people who release batches are told.'],
+      ['The company holds goods on a breach', 'Batches in that place whose own range (or that of the place, if they have none) was broken go on hold. Check them and release them in Batches.'],
+      ['A place is missing from the list', 'Only places with a temperature or humidity range take readings: set the range on Locations.']
+    ],
+    rel: ['locations', 'batches', 'storage_check'] },
   { id: 'putaway', g: 'stores', tiles: ['putaway'], icon: 'move_to_inbox', pages: ['putaway'], t: 'Put away', flow: 'warehouse',
     by: ['purchase.stock_transfer.create'],
     kw: 'put away bin shelve place received goods suggested bin',
@@ -994,12 +1027,14 @@ var HELP_TOPICS = [
     rel: ['verify_parties', 'vendors', 'imports'] },
 
   { id: 'item', g: 'masters', by: ['mdm.item.create', 'mdm.item.edit', 'mdm.item.tax.edit'], tiles: ['item'], icon: 'inventory_2', pages: ['items', 'itemForm'], t: 'Items', flow: 'stock',
-    kw: 'item product hsn sac gst rate selling price mrp lowest price unit bag box drum conversion buy in sell in category reorder critical inspect lab checklist',
+    kw: 'item product hsn sac gst rate selling price mrp lowest price unit bag box drum conversion buy in sell in category reorder critical inspect lab checklist storage temperature humidity allergen hazard details attributes',
     sum: 'Every product, material and service the company buys or sells.',
     steps: [
       ['Start', 'Tap Item, then New.'],
       ['Basic details', 'Name, item code, category, stock unit and HSN/SAC code.'],
       ['Other units', 'Bought or sold in a bag, box or drum? Tap Add a unit, pick it and say how many of the stock unit it holds (1 BAG = 50 KGS). Then choose Buy in and Sell in.'],
+      ['Storage conditions', 'Open Storage conditions to say how the goods are kept: the temperature and humidity range, the kind of place, hazard, odour, allergens and what to keep them away from. Putting them in the wrong place is then checked.'],
+      ['Details for its category', 'If its category has details (such as the FSSAI category or halal), they show under the category. Those marked * must be filled in.'],
       ['Tax', 'Take the GST rate from the HSN code (the usual case). Accounts checks it before the item can be billed or ordered.'],
       ['Prices', 'Selling rate, MRP, the lowest price allowed without approval, and the purchase rate.'],
       ['Stock, quality and lab', 'Reorder level and quantity, the critical reorder level, inspect on arrival, certificate with every delivery, lab sampling and the checklist.'],
@@ -1024,13 +1059,19 @@ var HELP_TOPICS = [
     ifs: [['It says Rate ended: set the new rate', 'The rate is no longer valid. Set the new one; items with that code cannot be billed until you do.']],
     rel: ['item'] },
 
-  { id: 'categories', g: 'masters', tiles: ['categories'], icon: 'category', pages: ['categories'], t: 'Item categories',
-    kw: 'category purchase class ledger gst credit',
-    sum: 'Group items, and set the purchase class and ledger for each group.',
+  { id: 'categories', g: 'masters', tiles: ['categories'], icon: 'category', pages: ['categories', 'catDetails'], t: 'Item categories',
+    kw: 'category purchase class ledger gst credit details attributes fssai ins halal drug schedule grade storage defaults',
+    sum: 'Group items, and set the purchase class and ledger for each group. A category can also carry its own details (such as the FSSAI category or the drug schedule) and the storage conditions its new items start with.',
     steps: [
       ['Start', 'Tap Item categories, then New. Give the name and the category it sits under.'],
       ['Purchase class and ledger', 'Pick the purchase class and the usual purchase ledger. Tick No GST credit for things such as food and vehicles.'],
-      ['Save', 'Tap Save.']
+      ['Save', 'Tap Save.'],
+      ['Details for this category', 'Edit the category and tap Details for this category. Add a detail (its name, kind, unit, and whether it must be filled in), or add a ready-made set: food ingredients, medicines, chemicals or hardware.'],
+      ['Storage conditions to start with', 'On the same screen, enter the storage conditions new items of this category start with. Items already made are not changed.']
+    ],
+    ifs: [
+      ['A category under another', 'It carries the details of the category above it as well as its own.'],
+      ['A detail is no longer needed', 'Take it off. Items stop showing it; what was already filled in is kept.']
     ],
     rel: ['item', 'departments'] },
 

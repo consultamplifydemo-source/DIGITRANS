@@ -469,6 +469,20 @@ t("mdm","item","Item","D4","CORE",True,False,"none","","company",True,[
  "last_purchase_rate|numeric(18,4)||||C4||computed: net rate of the latest approved purchase order; the starting estimate on requests",
  "purchase_rate|numeric(18,4)||||C4||Standard purchase rate before GST, entered in the item master; purchase orders start from the contract rate, then the last purchase rate, then this",
  "floor_price|numeric(18,2)||||C3|D3|Lowest net price without approval",
+ "store_temp_min_c|numeric(9,2)||||X1||Drop 9.3: keep at or above this temperature (degrees Celsius)",
+ "store_temp_max_c|numeric(9,2)||||X1||Drop 9.3: keep at or below this temperature",
+ "store_rh_min_pct|numeric(9,2)||||X1||Drop 9.3: lowest relative humidity, in %",
+ "store_rh_max_pct|numeric(9,2)||||X1||Drop 9.3: highest relative humidity, in %",
+ "storage_class_needed|text|||general,dry_ambient,humidity_controlled,cool_room,refrigerated,frozen,odour_isolation,colour_segregation,flammable,hazardous|X1||Drop 9.3: the kind of place it must be kept in",
+ "hazard_class|text|||none,flammable,corrosive,toxic,oxidiser,compressed_gas,explosive|X1||Drop 9.3: hazardous goods go only into a flammable or hazardous place",
+ "odour|text|||none,emits,absorbs,both|X1||Drop 9.3: gives off or takes up odour; the two are not kept in one area",
+ "allergens|text||||X1||Drop 9.3: allergen codes it contains, comma-separated (STORAGE_ALLERGENS_)",
+ "keep_away_from|text||||X1||Drop 9.3: tags of goods it must not share an area with, comma-separated: a hazard class, odour, allergens or an allergen code",
+ "light_sensitive|boolean||||X1||Drop 9.3: keep out of light",
+ "cold_chain|boolean||||X1||Drop 9.3: must stay cold from receipt to dispatch",
+ "pest_sensitive|boolean||||X1||Drop 9.3: attracts pests; keep sealed",
+ "stack_limit|smallint||||X1||Drop 9.3: stack no more than this many high",
+ "storage_note|text||||X1||Drop 9.3: other storage directions",
  "status|text|Y||active,inactive|||",
 ], unique="company_id,code")
 t("mdm","item_category","Item category","D4","CORE",True,False,"none","","company",True,[
@@ -479,8 +493,25 @@ t("mdm","item_category","Item category","D4","CORE",True,False,"none","","compan
  "purchase_class|text|||production,consumables,maintenance,capital,services|||One of five purchase classes; required on top-level categories, inherited below",
  "default_ledger_id|uuid||mdm.ledger||C1||Purchases of this category are booked here unless the item says otherwise",
  "itc_blocked|boolean||||C2||GST credit not allowed (GST s.17(5)): food, motor vehicles, works contracts and the like",
+ "storage_defaults|jsonb||||X1||Drop 9.3: storage conditions a new item of this category starts with (the item columns store_temp_min_c … storage_note)",
  "status|text|||active,inactive|||",
 ])
+t("mdm","attribute_def","Category attribute","D4","CORE",True,False,"none","","company",True,[
+ "item_category_id|uuid|Y|mdm.item_category||||Items of this category and the categories under it carry it",
+ "code|text|Y|||||Short code, e.g. ins_no",
+ "label|text|Y|||||What the item form shows, e.g. INS / E number",
+ "kind|text|Y||text,number,yes_no,choice,date|||",
+ "choices|text||||||For kind choice: the choices, comma-separated",
+ "unit|text||||||Shown after a number, e.g. mg/kg",
+ "required|boolean|Y|||||Must be filled in when the item is saved",
+ "sort_order|smallint||||||",
+ "status|text|Y||active,inactive|||",
+], unique="item_category_id,code")
+t("mdm","item_attribute","Item attribute","D4","CORE",True,False,"none","","company",True,[
+ "item_id|uuid|Y|mdm.item||||",
+ "attribute_def_id|uuid|Y|mdm.attribute_def||||",
+ "value|text|Y|||||Numbers and dates as text (YYYY-MM-DD); yes_no as yes or no",
+], unique="item_id,attribute_def_id")
 t("mdm","item_checklist","Checklist version","D4","CORE",True,False,"none","","company",True,[
  "name|text||||||e.g. Dispatch check for export cartons",
  "kind|text|Y||receiving,lab,return_inspection,dispatch,job_work_out,job_work_in,gate_out,document_in,document_out|||The event the checklist is used at",
@@ -1247,6 +1278,28 @@ t("purchase","batch_recall","Batch recall","D4","X1",True,False,"none","recall_n
  "closed_at|timestamptz||||||",
  "close_note|text||||||",
 ], unique="company_id,recall_no")
+t("purchase","storage_exception","Storage exception","D4","X1",True,True,"none","","branch",False,[
+ "item_id|uuid|Y|mdm.item||||",
+ "location_id|uuid|Y|mdm.location||||Where the goods were placed",
+ "lot_id|uuid||purchase.stock_lot||||",
+ "qty|numeric(18,4)||||||In the item's stock unit",
+ "problems|text|Y|||||What the storage check found, one per line",
+ "check_mode|text|Y||advise,block|||The mode when the goods were placed; block = placed by someone allowed to override",
+ "reason|text||||||Why they were placed anyway (required when blocked)",
+ "source_table|text||||||",
+ "source_id|uuid||||||",
+])
+t("purchase","environment_reading","Storage reading","D4","X1",True,True,"none","","branch",False,[
+ "location_id|uuid|Y|mdm.location||||",
+ "read_at|timestamptz|Y|||||",
+ "temp_c|numeric(9,2)||||||Degrees Celsius",
+ "rh_pct|numeric(9,2)||||||Relative humidity in %",
+ "source|text|Y||manual,logger_file|||",
+ "out_of_range|boolean|Y|||||computed: outside the place's range",
+ "problem|text||||||computed: what was out of range",
+ "batches_held|smallint||||||computed: batches put on hold because of it",
+ "note|text||||||",
+])
 t("purchase","batch_recall_line","Batch recall customer","D4","X1",True,False,"none","","company",False,[
  "batch_recall_id|uuid|Y|purchase.batch_recall||||",
  "customer_party_id|uuid|Y|mdm.party||||",
@@ -1637,7 +1690,7 @@ t("wf","audit_log","Edit log","D6","CORE",True,False,"fy","","company",False,[
  "session_ref|text||||||",
  "schema_table|text|Y|||||",
  "record_id|uuid|Y|||||",
- "action|text|Y||insert,update,delete,post,reverse,void,approve,acknowledge,export,view_sensitive,sign_in,sign_in_failed,switch,cancel,reject,release,short_close,archive,restore,defer,withdraw,amend,dispatch,award,status,access,setting,hold,deviation,sample,override,report,commit,adjust,dispute,resolve,claim,score,recommend,return_goods,bounce,receive,transfer,recall,retest|||",
+ "action|text|Y||insert,update,delete,post,reverse,void,approve,acknowledge,export,view_sensitive,sign_in,sign_in_failed,switch,cancel,reject,release,short_close,archive,restore,defer,withdraw,amend,dispatch,award,status,access,setting,hold,deviation,sample,override,report,commit,adjust,dispute,resolve,claim,score,recommend,return_goods,bounce,receive,transfer,recall,retest,storage|||",
  "before|jsonb||||||Changed fields only; sensitive values masked",
  "after|jsonb||||||",
  "reason|text||||||",

@@ -1045,7 +1045,8 @@ PAGES.itemForm = function () {
     fld('t_name', T('field.name', 'Name'), i.name, ro, 'name') + fld('t_code', T('field.item_code', 'Item code'), i.code, isNew ? ' placeholder="auto"' : ' disabled', 'code') +
     sel('t_uom', T('field.base_unit', 'Stock unit'), d.uoms.map(function (u) { return [u.code, u.code + ' · ' + u.name]; }), i.base_uom, 'base_uom', ro + ' onchange="itemUnitsKeep()"') + hint('un.base_hint') +
     itemUnitsHtml(i, d, ro) +
-    sel('t_cat', T('field.category', 'Category'), [['', '—']].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), i.item_category_id || '', 'item_category_id', ro) +
+    sel('t_cat', T('field.category', 'Category'), [['', '—']].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), i.item_category_id || '', 'item_category_id', ro + ' onchange="itemUnitsKeep()"') +
+    itemAttrsHtml(i, d, ro) +
     fld('t_prate', T('field.purchase_rate', 'Purchase rate') + ' (₹)', i.purchase_rate == null ? '' : i.purchase_rate, ' inputmode="decimal"' + ro, 'purchase_rate') +
     fld('t_hsn', T('field.hsn', 'HSN/SAC code'), i.hsn_sac, ' inputmode="numeric" maxlength="8"' + taxRo, 'hsn_sac') +
     sel('t_tax', T('field.tax', 'Tax'), [['', '—']].concat(d.taxes.map(function (t) { return [t.id, t.name]; })), i.tax_code_id, 'tax_code_id', taxRo) +
@@ -1066,6 +1067,7 @@ PAGES.itemForm = function () {
       '<span class="muted">' + esc(T('msg.no_auto_buy', 'Alerts only: nothing is bought until someone asks to buy.')) + '</span>' : '') +
     (d.qcOn && i.kind !== 'service' ? '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="t_insp" style="width:24px;height:24px"' + (i.inspection_required ? ' checked' : '') + ro + '>' + ms('fact_check') + '<span>' + esc(T('field.inspect_on_arrival', 'Inspect on arrival')) + '</span></label>' : '') +
     (i.kind !== 'service' ? fld('t_tol', T('field.qty_tolerance', 'Allowed extra on delivery (%)'), i.qty_tolerance_pct || '', ' inputmode="decimal"' + ro, 'qty_tolerance_pct') : '') +
+    (i.kind !== 'service' && d.stockOn && d.storageLk ? itemStorHtml(i, d, ro) : '') +
     (i.kind !== 'service' ? '<details' + (i.coa_required || i.lab_testable || i.stock_count_method ? ' open' : '') + '><summary class="muted" style="min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer">' + ms('tune', 'font-size:18px') + esc(T('field.more_purchase', 'Stock, quality and lab')) + '</summary>' +
       (d.stockOn ? sel('t_count', T('field.count_method', 'Day-end count by'), [['', '—']].concat(['weighed', 'counted', 'bags_std_weight', 'estimated'].map(function (k) { return [k, opt(k)]; })), i.stock_count_method || '', 'stock_count_method', ro) : '') +
       chk('t_coa', T('field.coa_required', 'Certificate of Analysis with every delivery'), i.coa_required, ro) +
@@ -1094,6 +1096,8 @@ function collectItem() {
   if ($('#t_lab')) { o.lab_testable = $('#t_lab').checked; o.sampling_rate_pct = v('t_srate'); o.lab_sample_qty = v('t_sqty'); }
   if ($('#t_track')) { o.tracking = v('t_track'); o.pick_rule = v('t_pick'); if ($('#t_shelf')) { o.shelf_life_days = v('t_shelf'); o.retest_interval_days = v('t_retest'); } }
   if ($('#t_units')) { o.conversions = itemConvsIn(); o.purchase_uom = v('t_buy'); o.sales_uom = v('t_sell'); }
+  if ($('#ts_card')) { var so = storIn('ts_'); Object.assign(o, so); o.storage = so; }   // Drop 9.3
+  if ($('#t_attrs')) o.attributes = attrsIn();
   return o;
 }
 /* Drop 9.2.1: other units of an item (1 BAG = 25 KGS), and the units it is bought and sold in */
@@ -3423,6 +3427,7 @@ function catForm(id) {
     sel('ca_class', T('field.purchase_class', 'Purchase class'), [['', T('field.as_parent', 'As the category above')]].concat(opts(d.classes)), c.purchase_class || '', 'purchase_class') +
     sel('ca_led', T('field.ledger', 'Ledger'), [['', T('field.usual', 'The usual purchase ledger')]].concat(d.ledgers.map(function (l) { return [l.id, l.name]; })), c.default_ledger_id || '', 'default_ledger_id') +
     chk('ca_itc', T('msg.itc_blocked_long', 'GST credit not allowed (food, vehicles and the like)'), c.itc_blocked) + sel('ca_st', T('field.status', 'Status'), opts(['active', 'inactive']), c.status, 'status') +
+    (c.id ? '<button class="btn ghost" style="grid-column:1/-1" onclick="openCatDetails(\'' + c.id + '\')">' + ms('list_alt') + esc(T('sc.attr_title', 'Details for this category')) + ' · ' + esc(T('sc.title', 'Storage conditions')) + '</button>' : '') +
     '<button class="btn" style="grid-column:1/-1" onclick="call(\'categories.save\',{id:\'' + (c.id || '') + '\'||null,version:' + (c.version || 'null') + ',name:v(\'ca_name\'),parent_id:v(\'ca_parent\'),purchase_class:v(\'ca_class\'),default_ledger_id:v(\'ca_led\'),itc_blocked:$(\'#ca_itc\').checked,status:v(\'ca_st\')},function(x){S.cat=x;drawCategories();toast(T(\'msg.saved\',\'Saved\'),\'category\')})">' + ms('save') + esc(I('save').caption) + '</button></div>';
   $('#catf').scrollIntoView();
 }
@@ -3883,11 +3888,213 @@ function occBar(pct) {
 }
 
 /* ---- locations ---- */
+/* ---------------- Drop 9.3: storage conditions, category details, the storage check, storage readings ---------------- */
+function chipsHtml(id, label, list, val, ro) {
+  var on = {}; String(val || '').split(',').forEach(function (x) { if (x) on[x.trim()] = true; });
+  return '<div class="f" id="' + id + '" data-f="' + id + '"><span>' + esc(label) + '</span><div class="row" style="flex-wrap:wrap;gap:6px">' + list.map(function (o) {
+    return '<button type="button" class="chip' + (on[o[0]] ? ' on' : '') + '" style="min-height:40px" aria-pressed="' + (on[o[0]] ? 'true' : 'false') + '" data-v="' + esc(o[0]) + '" onclick="chipTog(this)"' + (ro || '') + '>' + esc(o[1]) + '</button>';
+  }).join('') + '</div></div>';
+}
+function chipTog(b) { var on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); }
+function chipsIn(id) { return [].map.call(document.querySelectorAll('#' + id + ' [aria-pressed="true"]'), function (b) { return b.getAttribute('data-v'); }).join(','); }
+function scTag(t) { return t === 'odour' ? T('sc.tag_odour', 'Goods that give off odour') : t === 'allergens' ? T('sc.tag_allergens', 'Any allergen') : opt(t); }
+/** The storage condition fields (only the parameters the company uses); pfx keeps two forms apart. */
+function storHtml(pfx, o, lk, ro) {
+  o = o || {}; lk = lk || { on: {} }; ro = ro || '';
+  var on = lk.on || {}, val = function (k) { return o[k] === '' || o[k] == null ? '' : o[k]; }, h = '';
+  var two = function (a, b) { return '<div class="prices" style="grid-template-columns:1fr 1fr">' + a + b + '</div>'; };
+  if (on.temperature) h += two(fld(pfx + 'tmin', T('sc.temp_min', 'Lowest °C'), val('store_temp_min_c'), ' inputmode="decimal"' + ro, 'store_temp_min_c'), fld(pfx + 'tmax', T('sc.temp_max', 'Highest °C'), val('store_temp_max_c'), ' inputmode="decimal"' + ro, 'store_temp_max_c'));
+  if (on.humidity) h += two(fld(pfx + 'rmin', T('sc.rh_min', 'Lowest humidity %'), val('store_rh_min_pct'), ' inputmode="decimal"' + ro, 'store_rh_min_pct'), fld(pfx + 'rmax', T('sc.rh_max', 'Highest humidity %'), val('store_rh_max_pct'), ' inputmode="decimal"' + ro, 'store_rh_max_pct'));
+  if (on['class']) h += sel(pfx + 'cls', T('field.storage_class_needed', 'Needs a place that is'), [['', '—']].concat(opts(lk.classes || [])), val('storage_class_needed'), 'storage_class_needed', ro);
+  if (on.hazard) h += sel(pfx + 'hz', T('field.hazard_class', 'Hazard'), [['', '—']].concat(opts(lk.hazards || [])), val('hazard_class'), 'hazard_class', ro);
+  if (on.odour) h += sel(pfx + 'od', T('field.odour', 'Odour'), [['', '—']].concat(opts(lk.odours || [])), val('odour'), 'odour', ro);
+  if (on.allergens) h += chipsHtml(pfx + 'al', T('field.allergens', 'Allergens it contains'), (lk.allergens || []).map(function (a) { return [a, opt(a)]; }), val('allergens'), ro);
+  if (on.keep_away) h += chipsHtml(pfx + 'ka', T('field.keep_away_from', 'Keep away from'), (lk.tags || []).filter(function (t) { return t === 'odour' || (lk.hazards || []).indexOf(t) >= 0 || (on.allergens && (t === 'allergens' || (',' + val('keep_away_from') + ',').indexOf(',' + t + ',') >= 0)); }).map(function (t) { return [t, scTag(t)]; }), val('keep_away_from'), ro);
+  if (on.light) h += chk(pfx + 'li', T('field.light_sensitive', 'Keep out of light'), o.light_sensitive === true, ro);
+  if (on.cold_chain) h += chk(pfx + 'cc', T('field.cold_chain', 'Cold chain: keep cold all the way'), o.cold_chain === true, ro);
+  if (on.pests) h += chk(pfx + 'pe', T('field.pest_sensitive', 'Attracts pests: keep sealed'), o.pest_sensitive === true, ro);
+  if (on.stacking) h += fld(pfx + 'sk', T('field.stack_limit', 'Stack no more than (high)'), val('stack_limit'), ' inputmode="numeric"' + ro, 'stack_limit');
+  return h + fld(pfx + 'nt', T('field.storage_note', 'Other storage directions'), val('storage_note'), ro, 'storage_note');
+}
+function storIn(pfx) {
+  var o = {}, g = function (id) { return $('#' + pfx + id); };
+  if (g('tmin')) { o.store_temp_min_c = v(pfx + 'tmin'); o.store_temp_max_c = v(pfx + 'tmax'); }
+  if (g('rmin')) { o.store_rh_min_pct = v(pfx + 'rmin'); o.store_rh_max_pct = v(pfx + 'rmax'); }
+  if (g('cls')) o.storage_class_needed = v(pfx + 'cls');
+  if (g('hz')) o.hazard_class = v(pfx + 'hz');
+  if (g('od')) o.odour = v(pfx + 'od');
+  if (g('al')) o.allergens = chipsIn(pfx + 'al');
+  if (g('ka')) o.keep_away_from = chipsIn(pfx + 'ka');
+  if (g('li')) o.light_sensitive = g('li').checked;
+  if (g('cc')) o.cold_chain = g('cc').checked;
+  if (g('pe')) o.pest_sensitive = g('pe').checked;
+  if (g('sk')) o.stack_limit = v(pfx + 'sk');
+  if (g('nt')) o.storage_note = v(pfx + 'nt');
+  return o;
+}
+function itemStorHtml(i, d, ro) {
+  var o = i.storage || {}, any = Object.keys(o).some(function (k) { return o[k] !== '' && o[k] !== false && o[k] != null; });
+  return '<details id="ts_card"' + (any ? ' open' : '') + '><summary class="muted" style="min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer">' + ms('thermostat', 'font-size:18px') + esc(T('sc.title', 'Storage conditions')) + '</summary>' +
+    '<div style="display:flex;flex-direction:column;gap:8px">' + storHtml('ts_', o, d.storageLk, ro) + '</div></details>';
+}
+/** The details an item's category carries (and the categories above it). */
+function itemAttrsHtml(i, d, ro) {
+  var defs = (d.attrDefs || {})[i.item_category_id || ''] || [], a = i.attributes || {};
+  if (!defs.length) return '';
+  return '<div id="t_attrs" class="line" style="display:flex;flex-direction:column;gap:8px"><b class="row">' + ms('list_alt') + esc(T('sc.attr_title', 'Details for this category')) + '</b>' + defs.map(function (x) {
+    var id = 'at_' + x.id, lab = x.label + (x.unit ? ' (' + x.unit + ')' : '') + (x.required ? ' *' : ''), val = a[x.id] || '';
+    if (x.kind === 'yes_no') return sel(id, lab, [['', '—'], ['yes', opt('yes')], ['no', opt('no')]], val, 'attr_' + x.id, ro);
+    if (x.kind === 'choice') return sel(id, lab, [['', '—']].concat(x.choices.map(function (c) { return [c, c]; })), val, 'attr_' + x.id, ro);
+    return fld(id, lab, val, (x.kind === 'number' ? ' inputmode="decimal"' : x.kind === 'date' ? ' type="date"' : '') + (ro || ''), 'attr_' + x.id);
+  }).join('') + '</div>';
+}
+function attrsIn() { var o = {}; [].forEach.call(document.querySelectorAll('#t_attrs [id^="at_"]'), function (e) { o[e.id.slice(3)] = e.value; }); return o; }
+
+/* the storage check asks before goods go where they should not */
+function storageAsk(sc, resend) {
+  S.scResend = resend; S.scNeed = !!sc.needReason;
+  openModal(T('sc.check_title', 'Storage check'), 'rule', '<b>' + esc(T('sc.problems_q', 'The storage check found:')) + '</b>' + sc.problems.map(function (p) {
+    return '<div class="row" style="align-items:flex-start">' + ms('warning', 'color:#B42318') + '<span class="grow">' + esc(p) + '</span></div>';
+  }).join('') + (sc.canPlace ? fld('sc_reason', T('sc.reason', 'Why place them here?') + (sc.needReason ? ' *' : ''), '', '', 'storage_reason') +
+      '<div class="row"><button class="btn ghost grow" onclick="closeModal()">' + ms('arrow_back') + esc(I('cancel').caption) + '</button>' +
+      '<button class="btn grow" onclick="storageGo()">' + ms('done') + esc(T('sc.place_anyway', 'Place anyway')) + '</button></div>'
+    : '<div class="banner bad">' + ms('block') + '<span>' + esc(T('sc.blocked', 'These goods cannot be placed there. Ask the store manager.')) + '</span></div>' +
+      '<button class="btn ghost" onclick="closeModal()">' + ms('arrow_back') + esc(I('cancel').caption) + '</button>'));
+}
+function storageGo() {
+  var r = v('sc_reason').trim();
+  if (S.scNeed && !r) { var f = $('#sc_reason'); f.setAttribute('aria-invalid', 'true'); f.focus(); toast(T('sc.reason', 'Why place them here?'), 'rule'); return; }
+  closeModal(); S.scResend({ storage_ok: true, storage_reason: r });
+}
+
+/* category details and storage defaults */
+function openCatDetails(id) {
+  call('attributes.list', { category_id: id }, function (d) {
+    S.cad = d; S.cadSet = ''; S.cadDefs = d.own.filter(function (x) { return x.status !== 'inactive'; }).map(function (x) { return { id: x.id, label: x.label, kind: x.kind, unit: x.unit, choices: x.choices.join(', '), required: x.required }; });
+    go('catDetails');
+  });
+}
+PAGES.catDetails = function () { if (!S.cad) { go('categories'); return; } drawCatDetails(); };
+function drawCatDetails() {
+  var d = S.cad, ro = d.canEdit ? '' : ' disabled';
+  $('#app').innerHTML = bar(d.category, 'category', true) + '<main>' +
+    '<div class="card"><b class="row">' + ms('thermostat') + esc(T('sc.title', 'Storage conditions')) + '</b><span class="muted hint">' + esc(T('sc.cat_hint', 'New items in this category start with these')) + '</span>' + storHtml('cd_', d.storage, d.lookups, ro) + '</div>' +
+    (d.inherited.length ? '<div class="card list"><b class="row">' + ms('subdirectory_arrow_right') + esc(T('sc.attr_title', 'Details for this category')) + '</b>' + d.inherited.map(function (x) {
+      return '<div class="item"><span class="grow"><b>' + esc(x.label) + '</b>' + (x.unit ? ' (' + esc(x.unit) + ')' : '') + (x.required ? ' *' : '') + '<br><span class="muted">' + esc(opt(x.kind)) + ' · ' + esc(T('sc.attr_from', 'From')) + ' ' + esc(x.from) + '</span></span></div>';
+    }).join('') + '</div>' : '') +
+    '<div class="card" id="cad_defs"><b class="row">' + ms('list_alt') + esc(T('sc.attr_title', 'Details for this category')) + '</b>' + S.cadDefs.map(function (x, k) {
+      return '<div class="line" data-f="def' + k + '" style="display:flex;flex-direction:column;gap:6px">' + fld('cdl_' + k, T('sc.attr_label', 'Name shown'), x.label, ro, 'def' + k) +
+        '<div class="prices" style="grid-template-columns:1fr 1fr">' + sel('cdk_' + k, T('sc.attr_kind', 'Kind'), opts(d.kinds), x.kind || 'text', 'kind', ro + ' onchange="cadKeep()"') + fld('cdu_' + k, T('sc.attr_unit', 'Unit'), x.unit, ro, 'unit') + '</div>' +
+        (x.kind === 'choice' ? fld('cdc_' + k, T('sc.attr_choices', 'Choices (comma-separated)'), x.choices, ro, 'choices') : '') +
+        '<div class="row">' + chk('cdr_' + k, T('sc.attr_required', 'Must be filled in'), x.required, ro) + '<span class="grow"></span>' +
+        (ro ? '' : '<button class="iconbtn" style="flex:none" aria-label="' + esc(T('sc.attr_remove', 'Take this detail off')) + '" onclick="cadDel(' + k + ')">' + ms('delete', 'color:#9A3412') + '</button>') + '</div></div>';
+    }).join('') +
+    (ro ? '' : '<button class="btn ghost" onclick="cadAdd()">' + ms('add') + esc(T('sc.attr_add', 'Add a detail')) + '</button>' +
+      sel('cad_set', T('sc.attr_set', 'Add a ready-made set'), [['', '—']].concat(d.sets.map(function (s) { return [s, T('sc.set_' + s, s)]; })), S.cadSet || '', 'add_set')) + '</div>' +
+    (ro ? '' : '<button class="btn" onclick="saveCatDetails()">' + ms('save') + esc(I('save').caption) + '</button>') + '</main>';
+}
+function cadCollect() {
+  S.cadDefs = S.cadDefs.map(function (x, k) { return { id: x.id, label: v('cdl_' + k), kind: v('cdk_' + k), unit: v('cdu_' + k), choices: $('#cdc_' + k) ? v('cdc_' + k) : x.choices, required: $('#cdr_' + k).checked }; });
+  S.cad.storage = Object.assign({}, S.cad.storage, storIn('cd_'));
+  if ($('#cad_set')) S.cadSet = v('cad_set');
+}
+function cadKeep() { cadCollect(); var y = window.scrollY; drawCatDetails(); window.scrollTo(0, y); }
+function cadAdd() { cadCollect(); S.cadDefs.push({ label: '', kind: 'text', unit: '', choices: '', required: false }); var y = window.scrollY; drawCatDetails(); window.scrollTo(0, y); }
+function cadDel(k) { cadCollect(); S.cadDefs.splice(k, 1); var y = window.scrollY; drawCatDetails(); window.scrollTo(0, y); }
+function saveCatDetails() {
+  cadCollect();
+  var p = { category_id: S.cad.categoryId, defs: S.cadDefs, storage_defaults: S.cad.storage };
+  if (S.cadSet) p.add_set = S.cadSet;
+  call('attributes.save', p, function (d) {
+    S.cad = d; S.cadSet = ''; S.cadDefs = d.own.filter(function (x) { return x.status !== 'inactive'; }).map(function (x) { return { id: x.id, label: x.label, kind: x.kind, unit: x.unit, choices: x.choices.join(', '), required: x.required }; });
+    drawCatDetails(); gateDone(); toast(T('msg.saved', 'Saved'), 'category');
+  });
+}
+
+/* the storage check list */
+PAGES.storageCheck = function () { call('storage.check', {}, function (d) { S.scd = d; drawStorageCheck(); }); };
+function drawStorageCheck() {
+  var d = S.scd;
+  $('#app').innerHTML = bar(T('sc.check_title', 'Storage check'), 'rule', true) + '<main>' +
+    (d.rows.length ? '<div class="card list">' + d.rows.map(function (r) {
+      return '<div class="item" style="align-items:flex-start">' + ms('warning', 'color:#B42318') + '<span class="grow"><b>' + esc(r.item) + '</b> · ' + r.qty + ' ' + esc(r.uom) + '<br><span class="muted">' + esc(r.place) + '</span>' +
+        r.problems.map(function (p) { return '<br><span>• ' + esc(p) + '</span>'; }).join('') + '</span></div>';
+    }).join('') + '</div>' : emptyCard('task_alt', 'sc.none', 'No storage problems')) +
+    (d.exceptions.length ? '<div class="card list"><b class="row">' + ms('history') + esc(T('sc.placed_anyway', 'Placed despite the check')) + '</b>' + d.exceptions.map(function (e) {
+      return '<div class="item"><span class="grow"><b>' + esc(e.item) + '</b> → ' + esc(e.place) + '<br><span class="muted">' + fdate(e.at) + ' · ' + esc(e.by) + ' · ' + esc(opt(e.mode)) + (e.reason ? ' · ' + esc(e.reason) : '') + '</span>' +
+        '<br><span class="muted">' + esc(e.problems.join('; ')) + '</span></span></div>';
+    }).join('') + '</div>' : '') + '</main>';
+}
+
+/* storage readings */
+PAGES.envLog = function () {
+  call('env.list', { locId: S.envLoc || '' }, function (d) {
+    S.env = d;
+    if (!d.locId && d.places.length) { S.envLoc = d.places[0].id; call('env.list', { locId: S.envLoc }, function (d2) { S.env = d2; drawEnv(); }); return; }
+    drawEnv();
+  });
+};
+function envRange(x) { var r = function (a, u) { return (a.min == null ? '…' : a.min) + '–' + (a.max == null ? '…' : a.max) + ' ' + u; }; return [x.temp ? r(x.temp, '°C') : '', x.rh ? r(x.rh, '% RH') : ''].filter(String).join(' · '); }
+function envVal(r) { return [r.temp != null ? r.temp + ' °C' : '', r.rh != null ? r.rh + ' % RH' : ''].filter(String).join(' · '); }
+function envBadge(r) {
+  return r.out ? '<span class="chip" style="background:#FEE4E2;color:#B42318">' + ms('warning', 'font-size:16px') + esc(T('sc.out', 'Out of range')) + '</span>'
+    : '<span class="chip">' + ms('check', 'font-size:16px') + esc(T('sc.in', 'In range')) + '</span>';
+}
+function drawEnv() {
+  var d = S.env, head = bar(I('env_log').caption, 'thermostat', true) + '<main>';
+  if (!d.places.length) { $('#app').innerHTML = head + emptyCard('thermostat', 'sc.no_places', 'No place has a temperature or humidity range yet: set one on Locations') + '</main>'; return; }
+  var cur = d.places.filter(function (p) { return p.id === d.locId; })[0] || d.places[0];
+  $('#app').innerHTML = head + '<div class="card list">' + d.places.map(function (p) {
+    return '<div class="item notice-row" role="button" tabindex="0" aria-pressed="' + (p.id === cur.id ? 'true' : 'false') + '" onclick="S.envLoc=\'' + p.id + '\';PAGES.envLog()"' + (p.id === cur.id ? ' style="outline:2px solid var(--brand)"' : '') + '>' +
+      ms('thermostat', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(p.name) + '</b><br><span class="muted">' + esc(T('sc.range', 'Kept between')) + ' ' + esc(envRange(p)) + '</span><br>' +
+      (p.last ? envBadge(p.last) + ' ' + esc(envVal(p.last)) + ' · ' + fdate(p.last.at) : '<span class="muted">' + esc(T('sc.never', 'No reading yet')) + '</span>') + (p.outWeek ? ' <span class="muted">· ' + p.outWeek + ' ' + esc(T('sc.out', 'Out of range')) + '</span>' : '') + '</span></div>';
+  }).join('') + '</div>' +
+    (d.canCreate ? '<div class="card"><b class="row">' + ms('edit') + esc(T('sc.add_reading', 'Record a reading')) + ' · ' + esc(cur.name) + '</b>' +
+      '<div class="prices" style="grid-template-columns:1fr 1fr">' + fld('en_t', T('field.temp_c', 'Temperature (°C)'), '', ' inputmode="decimal"', 'temp_c') + fld('en_h', T('field.rh_pct', 'Humidity (%)'), '', ' inputmode="decimal"', 'rh_pct') + '</div>' +
+      fld('en_n', T('field.note', 'Note'), '', '', 'note') +
+      '<button class="btn" onclick="recordReading()">' + ms('save') + esc(T('sc.add_reading', 'Record a reading')) + '</button>' +
+      '<label class="btn ghost" style="cursor:pointer">' + ms('upload_file') + esc(T('sc.upload', 'Upload a logger file')) + '<input type="file" id="en_file" accept=".csv,text/csv,text/plain" style="display:none" onchange="uploadReadings(this)"></label>' +
+      '<span class="muted hint">' + esc(T('sc.upload_hint', 'CSV with time, temperature, humidity')) + '</span></div>' : '') +
+    '<div class="card list"><b class="row">' + ms('history') + esc(cur.name) + '</b>' + (d.readings.length ? d.readings.map(function (r) {
+      return '<div class="item" style="align-items:flex-start">' + envBadge(r) + '<span class="grow"><b>' + esc(envVal(r)) + '</b> · ' + fdate(r.at) + (r.problem ? '<br><span>' + esc(r.problem) + '</span>' : '') +
+        (r.held ? '<br><b>' + r.held + ' ' + esc(T('sc.held', 'batches held')) + '</b>' : '') + '<br><span class="muted">' + esc(r.source === 'manual' ? T('sc.typed', 'Typed in') : opt(r.source)) + (r.by ? ' · ' + esc(r.by) : '') + (r.note ? ' · ' + esc(r.note) : '') + '</span></span></div>';
+    }).join('') : '<span class="muted">' + esc(T('sc.never', 'No reading yet')) + '</span>') + '</div></main>';
+}
+function envDone(d) {
+  S.env = d; drawEnv();
+  var r = d.result || {};
+  toast(r.out ? r.out + ' · ' + T('sc.out', 'Out of range') + (r.held ? ' · ' + r.held + ' ' + T('sc.held', 'batches held') : '') : (r.added || 0) + ' · ' + T('sc.imported', 'readings added'), r.out ? 'warning' : 'thermostat');
+}
+function recordReading() { call('env.save', { location_id: S.env.locId, temp_c: v('en_t'), rh_pct: v('en_h'), note: v('en_n') }, envDone); }
+/** A logger's CSV: time, temperature, humidity on each line; lines that do not start with a time (headers) are skipped. */
+function loggerTime(s) {
+  var m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0)).toISOString();   // day first, as loggers in India write it
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{1,2}:\d{2}/.test(s)) { var d = new Date(s.replace(' ', 'T')); return isNaN(d.getTime()) ? null : d.toISOString(); }
+  return null;
+}
+function parseLoggerCsv(text) {
+  var rows = [];
+  String(text).split(/\r?\n/).forEach(function (line) {
+    var c = line.split(/[,;\t]/).map(function (x) { return x.trim().replace(/^"|"$/g, ''); });
+    var at = c[0] ? loggerTime(c[0]) : null; if (!at) return;
+    rows.push({ at: at, temp: c[1] == null ? '' : c[1], rh: c[2] == null ? '' : c[2] });
+  });
+  return rows;
+}
+function uploadReadings(input) {
+  var f = input.files && input.files[0]; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function () { var rows = parseLoggerCsv(rd.result); input.value = ''; call('env.import', { location_id: S.env.locId, rows: rows }, envDone); };
+  rd.readAsText(f);
+}
+
 PAGES.locations = function () { call('locations.list', {}, function (d) { S.loc = d; drawLocations(); }); };
 function drawLocations() {
   var d = S.loc;
   $('#app').innerHTML = bar(T('page.locations', 'Locations'), 'shelves', true) + '<main>' +
     '<div class="banner">' + ms('info') + '<span>' + esc(T('msg.loc_help', 'Warehouse › area › rack › bin. Goods taken from a store also come from the bins inside it; quarantine and rejection areas are never used.')) + '</span></div>' +
+    '<button class="btn ghost" onclick="go(\'storageCheck\')">' + ms('rule') + esc(T('sc.check_title', 'Storage check')) + '</button>' +
     '<div class="card list">' + (d.places.length ? d.places.map(function (l) {
       var cond = [l.tempMin !== '' || l.tempMax !== '' ? numOr(l.tempMin, '…') + '–' + numOr(l.tempMax, '…') + ' °C' : '', l.rhMin !== '' || l.rhMax !== '' ? numOr(l.rhMin, '…') + '–' + numOr(l.rhMax, '…') + ' % RH' : ''].filter(String).join(' · ');
       return '<div class="item" style="padding-left:' + (8 + l.depth * 22) + 'px' + (l.status === 'inactive' ? ';opacity:.55' : '') + '">' + ms(locIcon(l.kind), 'color:' + (l.usable ? 'var(--brand-text)' : '#B42318')) +
@@ -3963,9 +4170,10 @@ function drawPutaway() {
   }).join('') : emptyCard('task_alt', 'msg.putaway_none', 'Nothing is waiting to be put away')) + '</main>';
 }
 function paSplit(i, j) { var x = S.paLines[i][j]; S.paLines[i].splice(j + 1, 0, { itemId: x.itemId, bin: '', qty: '' }); drawPutaway(); }
-function doPutaway(i) {
+function doPutaway(i, ex) {
   var p = S.pa.places[i];
-  call('putaway.save', { from_location_id: p.id, lines: S.paLines[i].map(function (x, j) { return { item_id: x.itemId, to_location_id: v('pab' + i + '_' + j) || x.bin, qty: Number(v('paq' + i + '_' + j)) || 0 }; }) }, function (d) {
+  call('putaway.save', Object.assign({ from_location_id: p.id, lines: S.paLines[i].map(function (x, j) { return { item_id: x.itemId, to_location_id: v('pab' + i + '_' + j) || x.bin, qty: Number(v('paq' + i + '_' + j)) || 0 }; }) }, ex || {}), function (d) {
+    if (d.storageCheck) { storageAsk(d.storageCheck, function (e) { doPutaway(i, e); }); return; }
     S.pa = d.list; S.paLines = {}; drawPutaway(); toast(d.result.no, 'move_to_inbox');
   });
 }
@@ -4022,10 +4230,11 @@ function trFrom(id) {
   if (!id) { drawTransfers(); return; }
   call('transfers.stockAt', { locId: id }, function (r) { S.trNew.stock = r.rows; drawTransfers(); });
 }
-function sendTransfer() {
+function sendTransfer(ex) {
   trKeep(); var x = S.trNew;
-  call('transfers.save', { kind: x.kind, from_location_id: x.from, to_location_id: x.to, reason: x.reason, vehicle_no: x.vehicle, eway_bill_no: x.eway,
-    lines: x.lines.filter(function (l) { return l.item || l.qty; }).map(function (l) { return { item_id: l.item, qty: Number(l.qty) || 0, lot_id: l.lot || '' }; }) }, function (t) {
+  call('transfers.save', Object.assign({ kind: x.kind, from_location_id: x.from, to_location_id: x.to, reason: x.reason, vehicle_no: x.vehicle, eway_bill_no: x.eway,
+    lines: x.lines.filter(function (l) { return l.item || l.qty; }).map(function (l) { return { item_id: l.item, qty: Number(l.qty) || 0, lot_id: l.lot || '' }; }) }, ex && ex.storage_ok ? ex : {}), function (t) {
+    if (t.storageCheck) { storageAsk(t.storageCheck, function (e) { sendTransfer(e); }); return; }
     trReset(); gateDone(); S.trv = t; toast(t.no, 'swap_horiz'); go('transferView');
   });
 }
@@ -4112,10 +4321,11 @@ function drawAdjustments() {
   }).join('') + '</div>' : '';
   $('#app').innerHTML = html + '</main>';
 }
-function saveAdjust() {
+function saveAdjust(ex) {
   adjKeep(); var x = S.adjNew;
-  call('adjust.save', { note: x.note, evidence_ref: x.evidence, lines: x.lines.filter(function (l) { return l.item || l.qty; }).map(function (l) {
-    return { item_id: l.item, location_id: l.place, direction: l.dir, qty: Number(l.qty) || 0, reason: l.reason, unit_cost: l.dir === 'in' ? l.cost : '', lot_id: l.lot || '', batch_no: l.bno || '', mfg_date: l.mfg || '', expiry_date: l.exp || '' }; }) }, function (a) {
+  call('adjust.save', Object.assign({ note: x.note, evidence_ref: x.evidence, lines: x.lines.filter(function (l) { return l.item || l.qty; }).map(function (l) {
+    return { item_id: l.item, location_id: l.place, direction: l.dir, qty: Number(l.qty) || 0, reason: l.reason, unit_cost: l.dir === 'in' ? l.cost : '', lot_id: l.lot || '', batch_no: l.bno || '', mfg_date: l.mfg || '', expiry_date: l.exp || '' }; }) }, ex && ex.storage_ok ? ex : {}), function (a) {
+    if (a.storageCheck) { storageAsk(a.storageCheck, function (e) { saveAdjust(e); }); return; }
     adjReset(); gateDone(); toast(a.no + ' · ' + opt(a.status), 'edit_note');
     if (a.waitingFor && a.waitingFor.length) toast(T('msg.waiting_for', 'Waiting for') + ' ' + a.waitingFor.join(', '), 'hourglass_top');
     PAGES.adjustments();
