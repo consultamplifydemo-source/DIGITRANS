@@ -994,11 +994,12 @@ var HELP_TOPICS = [
     rel: ['verify_parties', 'vendors', 'imports'] },
 
   { id: 'item', g: 'masters', by: ['mdm.item.create', 'mdm.item.edit', 'mdm.item.tax.edit'], tiles: ['item'], icon: 'inventory_2', pages: ['items', 'itemForm'], t: 'Items', flow: 'stock',
-    kw: 'item product hsn sac gst rate selling price mrp lowest price unit category reorder critical inspect lab checklist',
+    kw: 'item product hsn sac gst rate selling price mrp lowest price unit bag box drum conversion buy in sell in category reorder critical inspect lab checklist',
     sum: 'Every product, material and service the company buys or sells.',
     steps: [
       ['Start', 'Tap Item, then New.'],
-      ['Basic details', 'Name, item code, category, unit and HSN/SAC code.'],
+      ['Basic details', 'Name, item code, category, stock unit and HSN/SAC code.'],
+      ['Other units', 'Bought or sold in a bag, box or drum? Tap Add a unit, pick it and say how many of the stock unit it holds (1 BAG = 50 KGS). Then choose Buy in and Sell in.'],
       ['Tax', 'Take the GST rate from the HSN code (the usual case). Accounts checks it before the item can be billed or ordered.'],
       ['Prices', 'Selling rate, MRP, the lowest price allowed without approval, and the purchase rate.'],
       ['Stock, quality and lab', 'Reorder level and quantity, the critical reorder level, inspect on arrival, certificate with every delivery, lab sampling and the checklist.'],
@@ -1006,7 +1007,9 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['The critical reorder alert', 'Tick Critical reorder alert on and set the level for items whose purchase cannot wait. The alert blinks.'],
-      ['The item has its own GST rate', 'Untick Take the GST rate from the HSN code and give its rate.']
+      ['The item has its own GST rate', 'Untick Take the GST rate from the HSN code and give its rate.'],
+      ['Ordering in bags, keeping stock in kg', 'Orders, receipts, bills and deliveries can be in bags; stock, issues and counts stay in kg. The screen shows how many kg each line is. Rates, the MRP and the lowest price on the item are per stock unit.'],
+      ['The bag now holds a different amount', 'Change the number on the item. Orders already made keep the amount they were made with.']
     ],
     rel: ['hsn', 'categories', 'stock_alerts'] },
 

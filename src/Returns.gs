@@ -63,7 +63,7 @@ function apiDisposeDecide_(p, user) {
   var c = Store.get('sales.credit_note', l.credit_note_id), it = Store.get('mdm.item', l.item_id) || {}, left = dtQuarantineLeft_(l), errs = [];
   var acts = dtChoices_('sales.return_disposition', 'action'), limit = dtNum_(Config.setting(user.companyId, 'returns.scrap_approval_above', '5000'));
   var bal = Store.find('purchase.stock_balance', function (b) { return b.item_id === l.item_id && b.location_id === l.location_id; })[0];
-  var unit = bal && dtNum_(bal.on_hand) > 0 ? dtNum_(bal.value) / dtNum_(bal.on_hand) : 0;
+  var f = dtCnF_(l), unit = bal && dtNum_(bal.on_hand) > 0 ? dtNum_(bal.value) / dtNum_(bal.on_hand) * f : 0;   // per the bill's unit (9.2.1: stock is in base units)
   var ds = (p.decisions || []).filter(function (d) { return dtNum_(d.qty) > 0; }), total = 0;
   if (!ds.length) errs.push({ field: 'decisions', message: 'Enter what happens to at least some of the goods' });
   ds.forEach(function (d, i) {
@@ -73,7 +73,7 @@ function apiDisposeDecide_(p, user) {
     if (d.action === 'seconds') { var nu = d.new_unit_cost === '' || d.new_unit_cost == null ? NaN : Number(d.new_unit_cost); if (isNaN(nu) || nu < 0 || nu >= unit) errs.push({ field: 'cost_' + i, message: 'Enter the lower value per unit (now ' + (Math.round(unit * 100) / 100) + ')' }); d.nu = nu; }
     if (d.action === 'return_to_vendor') {
       if (!d.vendor_party_id) errs.push({ field: 'vendor_' + i, message: 'Pick the supplier' });
-      else { d.bill = dtBillWithItem_(d.vendor_party_id, l.item_id, q); if (!d.bill) errs.push({ field: 'vendor_' + i, message: 'No posted bill from that supplier has ' + q + ' of ' + it.name + ' left to debit' }); }
+      else { d.bill = dtBillWithItem_(d.vendor_party_id, l.item_id, q * f); if (!d.bill) errs.push({ field: 'vendor_' + i, message: 'No posted bill from that supplier has ' + q + ' of ' + it.name + ' left to debit' }); }
     }
     if ((d.action === 'scrap' || d.action === 'seconds') && !String(d.note || '').trim()) errs.push({ field: 'note_' + i, message: 'Say why' });
   });
@@ -94,8 +94,8 @@ function apiDisposeDecide_(p, user) {
       if (d.action === 'restock' || d.action === 'rework' || d.action === 'seconds') {
         var to = d.action === 'restock' ? Store.get('mdm.location', d.to_location_id) : dtSpecialLoc_(tx, user, d.action);
         row.to_location_id = to.id;
-        Stock.move(tx, user, [{ movement_type: 'transfer_out', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', exact: !!l.lot_id, qty_out: q, source_table: 'sales.credit_note_line', source_id: l.id },
-          { movement_type: 'transfer_in', date: date, item_id: l.item_id, location_id: to.id, lot_id: l.lot_id || '', qty_in: q, unit_cost: unit, source_table: 'sales.credit_note_line', source_id: l.id }]);
+        Stock.move(tx, user, [{ movement_type: 'transfer_out', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', exact: !!l.lot_id, qty_out: q * f, source_table: 'sales.credit_note_line', source_id: l.id },
+          { movement_type: 'transfer_in', date: date, item_id: l.item_id, location_id: to.id, lot_id: l.lot_id || '', qty_in: q * f, unit_cost: unit / f, source_table: 'sales.credit_note_line', source_id: l.id }]);
         if (d.action === 'seconds') {
           row.new_unit_cost = d.nu; row.loss_value = Ledger.r2(value - q * d.nu);
           Stock.revalue(tx, user, { item_id: l.item_id, location_id: to.id, lot_id: l.lot_id || '', value: -row.loss_value, date: date, source_table: 'sales.credit_note_line', source_id: l.id });
@@ -125,7 +125,7 @@ function apiDisposeDecide_(p, user) {
   res.debit.forEach(function (x) {
     var bl = x.d.bill;
     var dn = apiDebitSave_({ supplier_bill_id: bl.bill.id, reason_kind: 'goods_return', note: 'Goods returned by ' + dtParty_(c.customer_party_id).name + ' on ' + c.credit_no + (x.d.note ? ': ' + x.d.note : ''),
-      debit_date: new Date(), lines: [{ poLineId: bl.line.po_line_id, qty: x.q, return_stock: true, location_id: l.location_id, lot_id: l.lot_id || '' }] }, user);
+      debit_date: new Date(), lines: [{ poLineId: bl.line.po_line_id, qty: Ledger.r2(x.q * dtCnF_(l) / dtLineF_(Store.get('purchase.po_line', bl.line.po_line_id))), return_stock: true, location_id: l.location_id, lot_id: l.lot_id || '' }] }, user);
     Tx.run('return_dispose_debit', user, function (tx) { tx.update('sales.return_disposition', x.id, { debit_note_id: dn.id }); });
     x.no = dn.no;
   });
@@ -134,15 +134,17 @@ function apiDisposeDecide_(p, user) {
 
 /** Scrap goods out of quarantine (the journal is posted by the caller). */
 function dtScrap_(tx, user, l, q, date) {
-  return Stock.move(tx, user, [{ movement_type: 'scrap', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: q, source_table: 'sales.credit_note_line', source_id: l.id }])[0];
+  return Stock.move(tx, user, [{ movement_type: 'scrap', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: q * dtCnF_(l), source_table: 'sales.credit_note_line', source_id: l.id }])[0];
 }
+/** Drop 9.2.1: base units in one of a credit-note line's unit (the bill line's factor). */
+function dtCnF_(l) { return dtLineF_(l && l.invoice_line_id ? Store.get('sales.invoice_line', l.invoice_line_id) : null); }
 
-/** The latest posted bill from a vendor that still has qty of the item not yet debited: {bill, line}. */
+/** The latest posted bill from a vendor that still has qty (base units) of the item not yet debited: {bill, line}. */
 function dtBillWithItem_(vendorPartyId, itemId, qty) {
   var bills = Store.find('purchase.supplier_bill', function (b) { return b.vendor_party_id === vendorPartyId && b.status === 'posted'; }).sort(function (a, b) { return new Date(b.vendor_bill_date) - new Date(a.vendor_bill_date); });
   for (var i = 0; i < bills.length; i++) {
     var line = Store.find('purchase.bill_line', function (x) { return x.supplier_bill_id === bills[i].id && x.item_id === itemId; })[0];
-    if (line && dtNum_(line.qty) - dtDebitedQty_(bills[i].id, line.po_line_id) >= qty - 1e-9) return { bill: bills[i], line: line };
+    if (line && (dtNum_(line.qty) - dtDebitedQty_(bills[i].id, line.po_line_id)) * dtLineF_(Store.get('purchase.po_line', line.po_line_id)) >= qty - 1e-9) return { bill: bills[i], line: line };   // qty in base units
   }
   return null;
 }

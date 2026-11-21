@@ -52,7 +52,7 @@ function dtLandedPlan_(p, user) {
     dtPoLines_(g.purchase_order_id).forEach(function (l) { pl[l.id] = l; });
     Store.find('purchase.grn_line', function (l) { return l.goods_receipt_id === gid && dtNum_(l.accepted_qty) > 0; }).forEach(function (l) {
       var x = pl[l.po_line_id] || {}, q = dtNum_(l.accepted_qty);
-      rows.push({ g: g, l: l, it: items[l.item_id] || {}, q: q, bv: basis === 'qty' ? q : Ledger.r2(q * dtNum_(x.net_rate)) });
+      rows.push({ g: g, l: l, it: items[l.item_id] || {}, q: q, bv: basis === 'qty' ? q * dtLineF_(x) : Ledger.r2(q * dtNum_(x.net_rate)) });   // by quantity: base units (9.2.1)
     });
   });
   var tot = rows.reduce(function (s, r) { return s + r.bv; }, 0);

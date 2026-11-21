@@ -159,7 +159,7 @@ function dtJobConsume_(tx, user, grn, x) {
     var lines = dtJobLines_(c.id), touched = false;
     lines.forEach(function (l) {
       if (l.output_item_id !== x.it.id) return;
-      var key = l.item_id; if (need[key] === undefined) need[key] = x.q * dtNum_(l.qty_per_output);
+      var key = l.item_id; if (need[key] === undefined) need[key] = x.q * dtLineF_(x.pl) * dtNum_(l.qty_per_output);   // per stock unit of the processed item (9.2.1)
       var take = Math.min(need[key], dtJobLeft_(l)); if (take <= 1e-9) return;
       var mv = Stock.move(tx, user, [{ movement_type: 'issue_production', date: grn.received_on, item_id: l.item_id, location_id: c.job_location_id, qty_out: take, source_table: 'purchase.goods_receipt', source_id: grn.id }])[0];
       var v = -dtNum_(mv.value); value = Ledger.r2(value + v);

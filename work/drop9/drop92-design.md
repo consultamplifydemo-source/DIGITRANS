@@ -1,6 +1,6 @@
 # Drop 9.2: Batches and expiry (detail design)
 
-Status: built and tested on 21 Nov 2026 (not yet pushed). This is stage 9.2 of `wms-design.md`, which was approved on 20 Nov 2026.
+Status: built, pushed and deployed on 21 Nov 2026 (deployment @23). This is stage 9.2 of `wms-design.md`, which was approved on 20 Nov 2026.
 Decided there: earliest expiry first is **not strict by default**. Picking another batch is allowed with a reason, and a setting can make it strict.
 
 ## What is already in place

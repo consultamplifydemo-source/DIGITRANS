@@ -733,6 +733,20 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var set30 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set30[x.key] = true; });
     add('cfg', 'settings', DROP92_SETTINGS_.filter(function (x) { return !set30[x[0]]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
   }
+  // 31. Drop 9.2.1: units. A Buy in or Sell in unit other than the base unit needs a conversion; one with factor 1 keeps
+  //     what such an item did before (its quantities went into stock as they were). The log names them so the true factor can be put.
+  if (company) {
+    var cv31 = {}; tab('mdm', 'item_uom_conversion').rows.forEach(function (c) { if (!c.deleted_at) cv31[c.item_id + '|' + c.uom_code] = true; });
+    var new31 = [], names31 = [];
+    tab('mdm', 'item').rows.forEach(function (i) {
+      if (i.company_id !== company.id || i.deleted_at) return;
+      [i.purchase_uom, i.sales_uom].forEach(function (u) {
+        if (!u || u === i.base_uom || cv31[i.id + '|' + u]) return;
+        cv31[i.id + '|' + u] = true; new31.push({ item_id: i.id, uom_code: u, factor: 1 }); names31.push(i.name + ' (' + u + ')');
+      });
+    });
+    if (new31.length) { add('mdm', 'item_uom_conversion', new31); log.push('Units with factor 1, check them on the item: ' + names31.join(', ')); }
+  }
 }
 /** Drop 9.2 settings: [key, value, module]. */
 var DROP92_SETTINGS_ = [['batch.fefo_strict', 'no', 'X1'], ['batch.expiry_warn_days', '30', 'X1'], ['batch.quarantine_on_receipt', 'no', 'X1']];

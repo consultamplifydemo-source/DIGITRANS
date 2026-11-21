@@ -147,7 +147,7 @@ function apiCreditReceive_(p, user) {
       if (z.x.quarantine) {   // into quarantine now, at the cost the goods left at: they count in stock value but cannot be sold or issued
         qloc = qloc || dtSpecialLoc_(tx, user, 'quarantine');
         var unit = dtReturnCost_(z.il, ''), qlot = dtReturnLot_(z.il, z.x.lot_id);   // Drop 9.2: back into the batch that went out
-        var mv = Stock.move(tx, user, [{ movement_type: 'sales_return', date: date, item_id: z.l.item_id, location_id: qloc.id, lot_id: qlot, qty_in: z.q, unit_cost: unit, source_table: 'sales.credit_note', source_id: c.id }])[0];
+        var mv = Stock.move(tx, user, [{ movement_type: 'sales_return', date: date, item_id: z.l.item_id, location_id: qloc.id, lot_id: qlot, qty_in: z.q * dtLineF_(z.il), unit_cost: unit, source_table: 'sales.credit_note', source_id: c.id }])[0];
         Object.assign(ch, { location_id: qloc.id, stock_ledger_id: mv.id, disposition_status: 'pending', lot_id: qlot });
         qv = Ledger.r2(qv + dtNum_(mv.value));
       }
@@ -220,7 +220,7 @@ function apiCreditPost_(p, user) {
     var back = 0;
     lines.filter(function (l) { return dtBool_(l.return_stock) && l.condition === 'good' && dtNum_(l.qty_received) > 0 && !l.stock_ledger_id; }).forEach(function (l) {
       var il = Store.get('sales.invoice_line', l.invoice_line_id), unit = dtReturnCost_(il, l.location_id);
-      var mv = Stock.move(tx, user, [{ movement_type: 'sales_return', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || dtReturnLot_(il, ''), qty_in: dtNum_(l.qty_received), unit_cost: unit, source_table: 'sales.credit_note', source_id: c.id }])[0];
+      var mv = Stock.move(tx, user, [{ movement_type: 'sales_return', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || dtReturnLot_(il, ''), qty_in: dtNum_(l.qty_received) * dtLineF_(il), unit_cost: unit, source_table: 'sales.credit_note', source_id: c.id }])[0];
       tx.update('sales.credit_note_line', l.id, { stock_ledger_id: mv.id });
       back = Ledger.r2(back + dtNum_(mv.value));
     });

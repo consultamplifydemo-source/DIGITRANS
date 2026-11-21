@@ -51,17 +51,22 @@ function dtNum_(n) { return Number(n || 0); }
 function dtAddDays_(d, n) { var x = new Date(d); x.setDate(x.getDate() + Number(n || 0)); return x; }
 
 /** Price-list row for an item: {rate (before GST), mrp, inclusive} from the customer's list, else the Standard list. */
-function dtPriceRow_(user, customer, item, qty, gstPct) {
+function dtPriceRow_(user, customer, item, qty, gstPct, uom, factor) {
   var lists = [];
   if (customer && customer.price_list_id) lists.push(customer.price_list_id);
   var std = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId && x.name === 'Standard'; })[0] || Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0];
   if (std && lists.indexOf(std.id) < 0) lists.push(std.id);
+  // Drop 9.2.1: a rate for the line's own unit wins; otherwise the base-unit rate × factor (a row in a unit the item does not have counts as base)
+  var f = factor || 1, other = uom && uom !== item.base_uom && f !== 1 ? uom : '';
+  var unitOf = function (x) { return x.uom_code && x.uom_code !== item.base_uom && dtUomFactor_(item, x.uom_code) != null ? x.uom_code : ''; };
   for (var i = 0; i < lists.length; i++) {
-    var rows = Store.find('mdm.price_list_item', function (x) { return x.price_list_id === lists[i] && x.item_id === item.id && dtNum_(x.min_qty) <= Math.max(1, qty); })
-      .sort(function (a, b) { return dtNum_(b.min_qty) - dtNum_(a.min_qty); });
+    var all = Store.find('mdm.price_list_item', function (x) { return x.price_list_id === lists[i] && x.item_id === item.id; });
+    var pick = function (u, q) { return all.filter(function (x) { return unitOf(x) === u && dtNum_(x.min_qty) <= Math.max(1, q); }).sort(function (a, b) { return dtNum_(b.min_qty) - dtNum_(a.min_qty); }); };
+    var rows = other ? pick(other, qty) : [], mul = 1;
+    if (!rows.length) { rows = pick('', qty * f); mul = f; }
     if (rows.length) {
-      var pl = Store.get('mdm.price_list', lists[i]) || {}, inc = dtBool_(pl.tax_inclusive), r = dtNum_(rows[0].rate);
-      return { rate: inc ? r / (1 + gstPct / 100) : r, mrp: rows[0].mrp === '' || rows[0].mrp == null ? null : dtNum_(rows[0].mrp) };
+      var pl = Store.get('mdm.price_list', lists[i]) || {}, inc = dtBool_(pl.tax_inclusive), r = dtNum_(rows[0].rate) * mul;
+      return { rate: inc ? r / (1 + gstPct / 100) : r, mrp: rows[0].mrp === '' || rows[0].mrp == null ? null : dtNum_(rows[0].mrp) * mul };
     }
   }
   return null;
@@ -146,7 +151,9 @@ function dtOrderLookups_(user) {
     }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }),
     items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active' && dtBool_(i.is_sold); }).map(function (i) {
       var tx0 = Tax.forItem(i, new Date()), tc = tx0.tc || {}, gst = dtNum_(tc.gst_rate), pr = dtPriceRow_(user, null, i, 1, gst + dtNum_(tc.cess_rate)) || {};
-      return { id: i.id, code: i.code, name: i.name, uom: i.sales_uom || i.base_uom, gst: gst, cess: dtNum_(tc.cess_rate),
+      var units = dtItemUnits_(i).map(function (u) { if (u.factor === 1) { u.rate = pr.rate == null ? null : dtR4_(pr.rate); u.mrp = pr.mrp == null ? null : pr.mrp; return u; }
+        var pu = dtPriceRow_(user, null, i, 1, gst + dtNum_(tc.cess_rate), u.uom, u.factor) || {}; u.rate = pu.rate == null ? null : dtR4_(pu.rate); u.mrp = pu.mrp == null ? null : pu.mrp; return u; });
+      return { id: i.id, code: i.code, name: i.name, uom: i.sales_uom || i.base_uom, base: i.base_uom, units: units, gst: gst, cess: dtNum_(tc.cess_rate),
         taxOk: !tx0.error, taxError: tx0.error || '', stocked: dtBool_(i.is_stocked), available: dtBool_(i.is_stocked) ? (bal[i.id] || 0) : null,
         rate: pr.rate == null ? null : dtR4_(pr.rate), mrp: pr.mrp == null ? null : pr.mrp, floor: i.floor_price === '' ? null : dtNum_(i.floor_price) };
     }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }),
@@ -175,7 +182,7 @@ function apiOrderGet_(p, user) {
     }),
     lines: Store.find('sales.so_line', function (l) { return l.sales_order_id === o.id; }).sort(function (a, b) { return a.line_no - b.line_no; }).map(function (l) {
       var it = items[l.item_id] || {};
-      return { id: l.id, item_id: l.item_id, item: it.name, code: it.code, uom: l.uom_code, qty: dtNum_(l.qty), list_rate: dtNum_(l.list_rate), manual_discount_pct: dtNum_(l.manual_discount_pct),
+      return { id: l.id, item_id: l.item_id, item: it.name, code: it.code, uom: l.uom_code, factor: dtLineF_(l), base: it.base_uom, qty: dtNum_(l.qty), list_rate: dtNum_(l.list_rate), manual_discount_pct: dtNum_(l.manual_discount_pct),
         net_rate: dtNum_(l.net_rate), entered_price: dtNum_(l.entered_price), line_amount: dtNum_(l.line_amount), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate),
         reserved: dtNum_(l.reserved_qty), delivered: dtNum_(l.delivered_qty), invoiced: dtNum_(l.invoiced_qty), promised_date: l.promised_date };
     })
@@ -201,8 +208,11 @@ function dtPriceOrder_(user, customer, shipStateOrNull, reqLines, inclusive, dat
     var t = Tax.forItem(it, date);
     if (t.error) { errs.push({ field: f, message: t.error }); return; }
     if (!(qty > 0)) { errs.push({ field: f, message: it.name + ': enter a quantity above 0' }); return; }
+    // Drop 9.2.1: the line's unit (Sell in by default) and its factor
+    var un; try { un = dtLineUnit_(it, l.uom, it.sales_uom); } catch (e) { errs.push({ field: f, message: e.errors && e.errors[0] ? e.errors[0].message : String(e.message) }); return; }
+    if (!dtWholeOk_(un.uom, qty)) { errs.push({ field: f, message: it.name + ': ' + un.uom + ' is counted in whole numbers' }); return; }
     var tc = t.tc, fullPct = dtNum_(tc.gst_rate) + dtNum_(tc.cess_rate), appliedPct = zero ? 0 : fullPct;
-    var pr = dtPriceRow_(user, customer, it, qty, fullPct);
+    var pr = dtPriceRow_(user, customer, it, qty, fullPct, un.uom, un.factor);
     if (!pr) { errs.push({ field: f, message: it.name + ': no price in the price list' }); return; }
     var listExcl = pr.rate, listInMode = inclusive ? listExcl * (1 + appliedPct / 100) : listExcl, amt, entered;
     var hasAmt = l.amount !== undefined && l.amount !== null && l.amount !== '', hasPrice = l.price !== undefined && l.price !== null && l.price !== '';
@@ -218,10 +228,10 @@ function dtPriceOrder_(user, customer, shipStateOrNull, reqLines, inclusive, dat
     pct = listExcl > 0 ? Math.max(0, dtR4_((1 - net / listExcl) * 100)) : 0;
     if (pr.mrp != null && (g.taxable + g.total) / qty > pr.mrp + 0.005)
       { errs.push({ field: f, message: it.name + ': ₹' + ((g.taxable + g.total) / qty).toFixed(2) + ' with GST is above the MRP of ₹' + pr.mrp.toFixed(2) }); return; }
-    if (it.floor_price !== '' && it.floor_price != null && net < dtNum_(it.floor_price) - 1e-9) out.belowFloor = true;
+    if (it.floor_price !== '' && it.floor_price != null && net / un.factor < dtNum_(it.floor_price) - 1e-9) out.belowFloor = true;   // the lowest price is per base unit
     out.maxPct = Math.max(out.maxPct, pct);
     out.taxable += g.taxable; out.tax += g.total;
-    out.lines.push({ item: it, qty: qty, uom: it.sales_uom || it.base_uom, list_rate: Ledger.r2(listExcl), pct: pct, net: net, entered: entered, amount: amt, taxable: g.taxable,
+    out.lines.push({ item: it, qty: qty, uom: un.uom, factor: un.factor, list_rate: Ledger.r2(listExcl), pct: pct, net: net, entered: entered, amount: amt, taxable: g.taxable,
       tax_code_id: tc.id, gst: g, promised_date: l.promised_date || '' });
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
@@ -256,7 +266,7 @@ function apiOrderSave_(p, user) {
       o = tx.insert('sales.sales_order', ch);
     }
     priced.lines.forEach(function (l, i) {
-      tx.insert('sales.so_line', { sales_order_id: o.id, line_no: i + 1, item_id: l.item.id, qty: l.qty, uom_code: l.uom, list_rate: l.list_rate, scheme_discount: 0,
+      tx.insert('sales.so_line', { sales_order_id: o.id, line_no: i + 1, item_id: l.item.id, qty: l.qty, uom_code: l.uom, factor: l.factor, list_rate: l.list_rate, scheme_discount: 0,
         manual_discount_pct: l.pct, entered_price: l.entered, line_amount: l.amount, net_rate: l.net, tax_code_id: l.tax_code_id, promised_date: l.promised_date, reserved_qty: 0, delivered_qty: 0, invoiced_qty: 0,
         fulfilment: dtBool_(l.item.is_stocked) ? 'from_stock' : 'service' });
     });
@@ -291,7 +301,7 @@ function dtConfirmStep_(tx, user, o, stage) {
   var lines = dtOrderLines_(o.id);
   if (stage === 'discount') {
     var maxPct = Math.max.apply(null, [0].concat(lines.map(function (l) { return dtNum_(l.manual_discount_pct); })));
-    var belowFloor = lines.some(function (l) { var it = Store.get('mdm.item', l.item_id) || {}; return it.floor_price !== '' && it.floor_price != null && dtNum_(l.net_rate) < dtNum_(it.floor_price) - 1e-9; });
+    var belowFloor = lines.some(function (l) { var it = Store.get('mdm.item', l.item_id) || {}; return it.floor_price !== '' && it.floor_price != null && dtNum_(l.net_rate) / dtLineF_(l) < dtNum_(it.floor_price) - 1e-9; });   // per base unit
     var rule = dtDiscountRule_(user);
     var need = dtLevelFor_(rule.rules, maxPct);
     if (belowFloor && LEVELS_.indexOf(need) > LEVELS_.indexOf('L2')) need = 'L2';
@@ -323,9 +333,10 @@ function dtConfirmStep_(tx, user, o, stage) {
       if (!dtBool_(it.is_stocked)) return;
       var want = dtNum_(l.qty) - dtNum_(l.delivered_qty) - dtNum_(l.reserved_qty);
       if (want <= 0) return;
-      var got = Stock.reserve(tx, l.item_id, o.ship_from_location_id || dtDefaultLoc_(user), want);
+      var f = dtLineF_(l);   // reserved_qty is in the line's unit; stock is reserved in base units
+      var got = Stock.reserve(tx, l.item_id, o.ship_from_location_id || dtDefaultLoc_(user), want * f) / f;
       if (got) tx.update('sales.so_line', l.id, { reserved_qty: dtNum_(l.reserved_qty) + got });
-      if (got < want) short.push({ item: it.name, short: want - got });
+      if (got < want - 1e-9) short.push({ item: it.name, short: Ledger.r2(want - got) });
     });
   }
   tx.update('sales.sales_order', o.id, { status: 'confirmed' });
@@ -410,7 +421,7 @@ function apiOrderCancel_(p, user) {
   if (!p.reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
   Tx.run('order_cancel', user, function (tx) {
     dtOrderLines_(o.id).forEach(function (l) {
-      if (dtNum_(l.reserved_qty) > 0) { Stock.reserve(tx, l.item_id, o.ship_from_location_id, -dtNum_(l.reserved_qty)); tx.update('sales.so_line', l.id, { reserved_qty: 0 }); }
+      if (dtNum_(l.reserved_qty) > 0) { Stock.reserve(tx, l.item_id, o.ship_from_location_id, -dtNum_(l.reserved_qty) * dtLineF_(l)); tx.update('sales.so_line', l.id, { reserved_qty: 0 }); }
     });
     Store.find('wf.approval_request', function (r) { return r.source_id === o.id && ['submitted', 'in_review'].indexOf(r.status) >= 0; }).forEach(function (r) {
       tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: new Date() });
@@ -507,9 +518,11 @@ function apiDeliveriesPending_(p, user) {
     return { id: o.id, no: o.so_no, date: o.order_date, customer: dtParty_(o.customer_party_id).name, partyId: (Store.get('mdm.customer', o.customer_party_id) || {}).party_id || o.customer_party_id,
       customerId: o.customer_party_id, loc: o.ship_from_location_id || dtDefaultLoc_(user), minLife: dtMinLife_(o.customer_party_id), lines: lines.map(function (l) {
       var it = items[l.item_id] || {};
-      var free = Stock.available(tx0, l.item_id, o.ship_from_location_id) + dtNum_(l.reserved_qty);
-      return { soLineId: l.id, itemId: l.item_id, item: it.name, code: it.code, uom: l.uom_code, ordered: dtNum_(l.qty), delivered: dtNum_(l.delivered_qty), left: dtNum_(l.qty) - dtNum_(l.delivered_qty),
-        reserved: dtNum_(l.reserved_qty), canSend: Math.max(0, Math.min(dtNum_(l.qty) - dtNum_(l.delivered_qty), free)), batch: Stock.tracked(it) };
+      var f = dtLineF_(l), free = Stock.available(tx0, l.item_id, o.ship_from_location_id) / f + dtNum_(l.reserved_qty);   // in the line's unit
+      var can = Math.max(0, Math.min(dtNum_(l.qty) - dtNum_(l.delivered_qty), free));
+      if (f !== 1 && !dtWholeOk_(l.uom_code, 0.5)) can = Math.floor(can + 1e-9);
+      return { soLineId: l.id, itemId: l.item_id, item: it.name, code: it.code, uom: l.uom_code, factor: f, base: it.base_uom, ordered: dtNum_(l.qty), delivered: dtNum_(l.delivered_qty), left: dtNum_(l.qty) - dtNum_(l.delivered_qty),
+        reserved: dtNum_(l.reserved_qty), canSend: Ledger.r2(can), batch: Stock.tracked(it) };
     }) };
   }).filter(function (o) { return o.lines.length; });
 }
@@ -532,7 +545,7 @@ function apiDeliveryCreate_(p, user) {
   var minLife = dtMinLife_(o.customer_party_id), shipLoc = o.ship_from_location_id || dtDefaultLoc_(user);
   want.forEach(function (w, i) {
     var it = Store.get('mdm.item', lines[w.soLineId].item_id);
-    var ch = dtLotChosen_(user, it, shipLoc, dtNum_(w.qty), w.lots, w.pick_reason, { minLife: minLife, field: 'line' + i });
+    var ch = dtLotChosen_(user, it, shipLoc, dtNum_(w.qty) * dtLineF_(lines[w.soLineId]), w.lots, w.pick_reason, { minLife: minLife, field: 'line' + i });   // batches are in base units
     w._lots = ch ? ch.lots : null; w._why = ch ? ch.reason : '';
   });
   // Drop 7: dispatch checklists (a required one must be answered and must not fail)
@@ -549,14 +562,14 @@ function apiDeliveryCreate_(p, user) {
       vehicle_no: String(p.vehicle_no || '').toUpperCase(), lr_no: p.lr_no || '', eway_bill_no: p.eway_bill_no || '', delivery_kind: 'goods', status: 'dispatched' });
     var cost = 0, sent = {};
     want.forEach(function (w) {
-      var l = lines[w.soLineId], q = dtNum_(w.qty);
+      var l = lines[w.soLineId], q = dtNum_(w.qty), f = dtLineF_(l);   // Drop 9.2.1: the order's unit; stock leaves in base units (q × f)
       var rel = Math.min(q, dtNum_(l.reserved_qty));
-      if (rel > 0) Stock.reserve(tx, l.item_id, loc, -rel);
-      var mv = Stock.move(tx, user, [{ movement_type: 'dispatch', date: date, item_id: l.item_id, location_id: loc, qty_in: 0, qty_out: q, lots: w._lots, pick_reason: w._why, min_life_pct: minLife, source_table: 'sales.delivery', source_id: d.id }])[0];
+      if (rel > 0) Stock.reserve(tx, l.item_id, loc, -rel * f);
+      var mv = Stock.move(tx, user, [{ movement_type: 'dispatch', date: date, item_id: l.item_id, location_id: loc, qty_in: 0, qty_out: q * f, lots: w._lots, pick_reason: w._why, min_life_pct: minLife, source_table: 'sales.delivery', source_id: d.id }])[0];
       cost += -dtNum_(mv.value);
-      // one line per batch, so the delivery note and a recall show which batch went
+      // one line per batch, so the delivery note and a recall show which batch went (in the order's unit)
       var byLot = {}; Stock.parts(mv).forEach(function (x) { var k = x.lot_id || ''; (byLot[k] = byLot[k] || { q: 0, id: x.id }).q += dtNum_(x.qty_out); });
-      Object.keys(byLot).forEach(function (k) { tx.insert('sales.delivery_line', { delivery_id: d.id, so_line_id: l.id, item_id: l.item_id, lot_id: k, qty: Ledger.r2(byLot[k].q), stock_ledger_id: byLot[k].id }); });
+      Object.keys(byLot).forEach(function (k) { tx.insert('sales.delivery_line', { delivery_id: d.id, so_line_id: l.id, item_id: l.item_id, lot_id: k, qty: dtR4_(byLot[k].q / f), stock_ledger_id: byLot[k].id }); });
       tx.update('sales.so_line', l.id, { delivered_qty: dtNum_(l.delivered_qty) + q, reserved_qty: dtNum_(l.reserved_qty) - rel });
       sent[l.id] = (sent[l.id] || 0) + q;
     });
@@ -633,7 +646,7 @@ function apiInvoiceCreate_(p, user) {
       currency_code: 'INR', fx_rate: 1, taxable_value: taxable, tax_total: tax, round_off: round, grand_total: grand, status: 'issued' });
     calc.forEach(function (c, i) {
       tx.insert('sales.invoice_line', { invoice_id: inv.id, line_no: i + 1, so_line_id: c.l.id, delivery_line_id: '', item_id: c.it.id, description: c.it.name, hsn_sac: c.it.hsn_sac,
-        qty: c.q, uom_code: c.l.uom_code, rate: c.rate, discount: c.discount, taxable_value: c.taxable, tax_code_id: c.tc.id,
+        qty: c.q, uom_code: c.l.uom_code, factor: dtLineF_(c.l), rate: c.rate, discount: c.discount, taxable_value: c.taxable, tax_code_id: c.tc.id,
         cgst: c.g.cgst, sgst: c.g.sgst, igst: c.g.igst, cess: c.g.cess });
       tx.update('sales.so_line', c.l.id, { invoiced_qty: dtNum_(c.l.invoiced_qty) + c.q });
     });

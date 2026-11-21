@@ -353,10 +353,10 @@ function dtApplyAmendment_(tx, user, o, a) {
     var x = byId[l.id]; if (!x) return;
     var dq = x.qty - dtNum_(l.qty);
     tx.update('purchase.po_line', l.id, { qty: x.qty, rate: x.rate, net_rate: x.net, delivery_date: x.delivery ? dtDay_(x.delivery) : '' });
-    if (dq && l.request_line_id) { var rl = Store.get('purchase.purchase_request_line', l.request_line_id); if (rl) tx.update('purchase.purchase_request_line', rl.id, { ordered_qty: Math.max(0, dtNum_(rl.ordered_qty) + dq) }); }
-    if (dq && l.rate_contract_line_id && ['approved', 'part_received'].indexOf(o.status) >= 0) { var cl = Store.get('purchase.rate_contract_line', l.rate_contract_line_id); if (cl) tx.update('purchase.rate_contract_line', cl.id, { ordered_qty: dtNum_(cl.ordered_qty) + dq }); }
+    if (dq && l.request_line_id) { var rl = Store.get('purchase.purchase_request_line', l.request_line_id); if (rl) tx.update('purchase.purchase_request_line', rl.id, { ordered_qty: Math.max(0, dtNum_(rl.ordered_qty) + dq * dtLineF_(l)) }); }
+    if (dq && l.rate_contract_line_id && ['approved', 'part_received'].indexOf(o.status) >= 0) { var cl = Store.get('purchase.rate_contract_line', l.rate_contract_line_id); if (cl) tx.update('purchase.rate_contract_line', cl.id, { ordered_qty: dtNum_(cl.ordered_qty) + dq * dtLineF_(l) }); }
     var tv = Ledger.r2(x.qty * x.net), g = dtGst_(tv, dtTaxCode_(l.tax_code_id), intra, false); taxable += tv; tax += g.total;
-    if (Math.abs(x.rate - dtNum_(l.rate)) > 1e-9) tx.update('mdm.item', l.item_id, { last_purchase_rate: x.net });
+    if (Math.abs(x.rate - dtNum_(l.rate)) > 1e-9) tx.update('mdm.item', l.item_id, { last_purchase_rate: dtR4_(x.net / dtLineF_(l)) });
   });
   tx.update('purchase.purchase_order', o.id, { taxable_value: Ledger.r2(taxable), tax_total: Ledger.r2(tax), total_value: Ledger.r2(Ledger.r2(taxable) + Ledger.r2(tax)), amendment_no: a.amendment_no,
     expected_date: ch.expected ? dtDay_(ch.expected) : '', sent_at: '', sent_method: '' });   // an amended order is sent again

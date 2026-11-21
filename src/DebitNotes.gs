@@ -77,7 +77,7 @@ function apiDebitSave_(p, user) {
     var lotId = '';
     if (ret && Stock.tracked(it)) {
       if (x.lot_id) { var lt = Store.get('purchase.stock_lot', x.lot_id); if (!lt || lt.item_id !== it.id) errs.push({ field: 'lot_' + i, message: it.name + ': not a batch of this item' }); else lotId = lt.id; }
-      else lotId = dtLotHolding_(it.id, x.location_id, q, Store.find('purchase.grn_line', function (g) { return g.po_line_id === l.po_line_id && g.lot_id; }).map(function (g) { return g.lot_id; }).reverse());
+      else lotId = dtLotHolding_(it.id, x.location_id, q * dtLineF_(Store.get('purchase.po_line', l.po_line_id)), Store.find('purchase.grn_line', function (g) { return g.po_line_id === l.po_line_id && g.lot_id; }).map(function (g) { return g.lot_id; }).reverse());
     }
     return { l: l, it: it, q: q, r: r, ret: ret, loc: ret ? x.location_id : '', lot: lotId };
   }).filter(Boolean);
@@ -154,7 +154,7 @@ function apiDebitPost_(p, user) {
     lines.forEach(function (l) {
       var it = items[l.item_id] || {}, taxable = dtNum_(l.taxable_value);
       if (dtBool_(l.return_stock)) {
-        var mv = Stock.move(tx, user, [{ movement_type: 'return_out', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: dtNum_(l.qty), source_table: 'purchase.debit_note', source_id: d.id }])[0];
+        var mv = Stock.move(tx, user, [{ movement_type: 'return_out', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: dtNum_(l.qty) * dtLineF_(Store.get('purchase.po_line', l.po_line_id)), source_table: 'purchase.debit_note', source_id: d.id }])[0];   // in the order's unit: base = × factor
         tx.update('purchase.debit_note_line', l.id, { stock_ledger_id: mv.id });
         var sv = -dtNum_(mv.value);
         add(dtStockLedger_(user, it), sv);

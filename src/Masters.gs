@@ -386,7 +386,7 @@ function apiPartyVerify_(p, user) {
 // ---------------------------------------------------------------- items
 function dtItemLookups_(user) {
   return {
-    uoms: Store.all('mdm.uom').map(function (u) { return { code: u.code, name: u.name }; }),
+    uoms: Store.all('mdm.uom').map(function (u) { return { code: u.code, name: u.name, decimals: dtNum_(u.decimals) }; }),
     categories: Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }),
     taxes: dtGstCodes_(user, true),
     hsn: Store.all('mdm.hsn_sac').map(function (h) { return { code: h.code, taxCodeId: h.tax_code_id, verified: h.rate_status === 'verified', description: h.description }; }),
@@ -434,6 +434,7 @@ function apiItemGet_(p, user) {
   ['is_critical', 'coa_required', 'lab_testable'].forEach(function (k) { out.item[k] = dtBool_(i[k]); });
   ['safety_stock', 'max_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status', 'shelf_life_days', 'retest_interval_days', 'pick_rule'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
   out.item.tracking = i.tracking || 'none';
+  out.item.purchase_uom = i.purchase_uom || ''; out.item.conversions = dtItemConvs_(i.id);   // Drop 9.2.1
   out.item.checklists = typeof dtChecklistFor_ === 'function' ? { receiving: !!dtChecklistFor_(i.id, 'receiving', new Date()), lab: !!dtChecklistFor_(i.id, 'lab', new Date()) } : {};
   out.item.rate = sp.row ? sp.row.rate : ''; out.item.mrp = sp.row ? sp.row.mrp : '';
   var tx0 = Tax.forItem(i, new Date());
@@ -476,9 +477,11 @@ function apiItemSave_(p, user) {
     }
     var cat = p.item_category_id || (Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && c.name === (service ? 'Services' : 'General goods'); })[0] || {}).id;
     var ch = { name: String(p.name).trim(), description: p.description || '', kind: service ? 'service' : 'goods', item_type: service ? 'service' : (p.item_type || 'trading_good'),
-      item_category_id: cat, base_uom: p.base_uom, sales_uom: p.sales_uom || '', barcode: p.barcode || '', reorder_level: p.reorder_level || '', status: p.status || 'active',
+      item_category_id: cat, base_uom: p.base_uom, barcode: p.barcode || '', reorder_level: p.reorder_level || '', status: p.status || 'active',
       is_sold: true, is_purchased: true, is_stocked: !service && user.modules.X1 !== false };
     var before = p.id ? Store.get('mdm.item', p.id) : null;
+    var units = dtUnitsIn_(p, before);   // Drop 9.2.1: other units, Buy in and Sell in
+    ch.purchase_uom = units.buy; ch.sales_uom = units.sell;
     // Drop 9.2: batches. Kept as they are unless sent; expiry dates need the EXP module.
     var trk = p.tracking !== undefined ? String(p.tracking || 'none') : before ? before.tracking || 'none' : 'none';
     if (service || ch.is_stocked === false) trk = 'none';
@@ -522,16 +525,86 @@ function apiItemSave_(p, user) {
       if (ch.inspection_required === undefined) ch.inspection_required = false; if (ch.qty_tolerance_pct === undefined) ch.qty_tolerance_pct = 0;
       item = tx.insert('mdm.item', ch);
     }
+    if (!taxOnly && units.list) dtUnitsWrite_(tx, item.id, units.list);
     if (!taxOnly && p.rate !== '' && p.rate != null && (user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'))) {
       var sp = dtStdPrice_(user, item.id);
       if (sp.pl) {
-        var pr = { price_list_id: sp.pl.id, item_id: item.id, uom_code: p.sales_uom || p.base_uom, min_qty: 1, rate: Number(p.rate), default_discount_pct: 0, mrp: p.mrp || '' };
+        var pr = { price_list_id: sp.pl.id, item_id: item.id, uom_code: p.base_uom, min_qty: 1, rate: Number(p.rate), default_discount_pct: 0, mrp: p.mrp || '' };   // the item's rate is per base unit
         if (sp.row) tx.update('mdm.price_list_item', sp.row.id, pr); else tx.insert('mdm.price_list_item', pr);
       }
     }
     res.id = item.id;
   });
   return apiItemGet_({ id: res.id }, user);
+}
+
+// ---------------------------------------------------------------- Drop 9.2.1: units
+/** The item's other units: [{uom, factor}] (factor = base units in one). */
+function dtItemConvs_(itemId) {
+  return Store.find('mdm.item_uom_conversion', function (c) { return c.item_id === itemId && dtNum_(c.factor) > 0; })
+    .map(function (c) { return { uom: c.uom_code, factor: dtNum_(c.factor) }; }).sort(function (a, b) { return a.factor - b.factor; });
+}
+/** Base units in one `uom` of the item: 1 for the base unit (or blank), the conversion's factor, else null (not a unit of this item). */
+function dtUomFactor_(item, uom) {
+  if (!uom || !item || uom === item.base_uom) return 1;
+  var c = Store.find('mdm.item_uom_conversion', function (x) { return x.item_id === item.id && x.uom_code === uom && dtNum_(x.factor) > 0; })[0];
+  return c ? dtNum_(c.factor) : null;
+}
+/** A document line's factor: kept on the line; lines made before 9.2.1 count as 1. */
+function dtLineF_(l) { return l && dtNum_(l.factor) > 0 ? dtNum_(l.factor) : 1; }
+/** The units a document line may use for an item, base first: [{uom, factor, decimals}]. */
+function dtItemUnits_(item) {
+  var dec = {}; Store.all('mdm.uom').forEach(function (u) { dec[u.code] = dtNum_(u.decimals); });
+  return [{ uom: item.base_uom, factor: 1, decimals: dec[item.base_uom] || 0 }].concat(dtItemConvs_(item.id).filter(function (c) { return c.uom !== item.base_uom; })
+    .map(function (c) { return { uom: c.uom, factor: c.factor, decimals: dec[c.uom] || 0 }; }));
+}
+/** Pick the unit for a new line: the one asked for, else the default; refuses a unit the item does not have. */
+function dtLineUnit_(item, asked, dflt) {
+  var u = asked || dflt || item.base_uom, f = dtUomFactor_(item, u);
+  if (f == null && !asked) { u = item.base_uom; f = 1; }
+  if (f == null) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: item.name + ': ' + u + ' is not one of its units (add it on the item: Units)' }]);
+  return { uom: u, factor: f };
+}
+/** A whole number for a counted unit. */
+function dtWholeOk_(uom, qty) {
+  var u = Store.find('mdm.uom', function (x) { return x.code === uom; })[0];
+  return !u || dtNum_(u.decimals) > 0 || Math.abs(qty - Math.round(qty)) < 1e-9;
+}
+/** Read the units sent with an item save. Kept as they are when not sent. */
+function dtUnitsIn_(p, before) {
+  var base = p.base_uom, known = {}; Store.all('mdm.uom').forEach(function (u) { known[u.code] = u; });
+  var list = null, have = {};
+  if (p.conversions !== undefined) {
+    list = []; var errs = [];
+    (p.conversions || []).forEach(function (c, k) {
+      var u = String(c.uom || '').trim(); if (!u && (c.factor === '' || c.factor == null)) return;
+      var f = Number(c.factor);
+      if (!known[u]) errs.push({ field: 'conv_' + k, message: 'Pick the unit' });
+      else if (u === base) errs.push({ field: 'conv_' + k, message: u + ' is the base unit already' });
+      else if (have[u]) errs.push({ field: 'conv_' + k, message: u + ' is on the list twice' });
+      else if (!(f > 0) || f > 1e9) errs.push({ field: 'conv_' + k, message: 'How many ' + base + ' in one ' + u + '?' });
+      else { have[u] = true; list.push({ uom: u, factor: Math.round(f * 1e6) / 1e6 }); }
+    });
+    if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  } else if (before) dtItemConvs_(before.id).forEach(function (c) { have[c.uom] = true; });
+  var keep = function (k) { return p[k] !== undefined ? String(p[k] || '') : before ? String(before[k] || '') : ''; };
+  var buy = keep('purchase_uom'), sell = keep('sales_uom');
+  if (buy === base) buy = ''; if (sell === base) sell = '';
+  var bad = [];
+  if (buy && !have[buy]) bad.push({ field: 'purchase_uom', message: buy + ' is not on the list of units' });
+  if (sell && !have[sell]) bad.push({ field: 'sales_uom', message: sell + ' is not on the list of units' });
+  if (bad.length) throw new DtError('invalid', 'invalid', bad);
+  return { list: list, buy: buy, sell: sell };
+}
+/** Write the item's unit list: change factors, add new units, take off the ones left out. */
+function dtUnitsWrite_(tx, itemId, list) {
+  var old = {}; Store.find('mdm.item_uom_conversion', function (c) { return c.item_id === itemId; }).forEach(function (c) { old[c.uom_code] = c; });
+  list.forEach(function (c) {
+    var o = old[c.uom]; delete old[c.uom];
+    if (!o) tx.insert('mdm.item_uom_conversion', { item_id: itemId, uom_code: c.uom, factor: c.factor });
+    else if (Math.abs(dtNum_(o.factor) - c.factor) > 1e-9) tx.update('mdm.item_uom_conversion', o.id, { factor: c.factor });
+  });
+  Object.keys(old).forEach(function (u) { tx.update('mdm.item_uom_conversion', old[u].id, { deleted_at: new Date() }); });
 }
 
 /** The HSN/SAC rate book: one rate per code, set by Accounts, followed by every item with that code. */
