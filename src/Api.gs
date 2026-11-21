@@ -54,6 +54,7 @@ var TILES = [
   { a: 'transfers', any: ['purchase.stock_transfer.create', 'purchase.stock_transfer.receive'], mod: 'X1', g: 'stores', page: 'transfers' },
   { a: 'adjustments', any: ['purchase.inventory_adjustment.create', 'purchase.inventory_adjustment.approve'], mod: 'X1', g: 'stores', page: 'adjustments' },
   { a: 'batches', any: ['purchase.stock_lot.view', 'purchase.stock_lot.release', 'purchase.stock_lot.recall'], mod: 'X1', g: 'stores', page: 'batches', test: function (u) { return typeof dtBatchTile_ === 'function' && dtBatchTile_(u); } },
+  { a: 'counts', any: ['purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], mod: 'X1', g: 'stores', page: 'counts' },
   { a: 'env_log', any: ['purchase.environment_reading.create', 'purchase.environment_reading.view'], mod: 'X1', g: 'stores', page: 'envLog', test: function (u) { return typeof dtEnvTile_ === 'function' && dtEnvTile_(u); } },
   { a: 'approve', p: 'wf.approval_request.approve', g: 'top', page: 'approvals' },
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
@@ -157,6 +158,7 @@ function api(action, payload, token) {
       (typeof STORES_ACTIONS !== 'undefined' && STORES_ACTIONS[action]) ||
       (typeof BATCH_ACTIONS !== 'undefined' && BATCH_ACTIONS[action]) ||
       (typeof STORAGE_ACTIONS !== 'undefined' && STORAGE_ACTIONS[action]) ||
+      (typeof COUNT_ACTIONS !== 'undefined' && COUNT_ACTIONS[action]) ||
       (typeof HR_ACTIONS !== 'undefined' && HR_ACTIONS[action]) ||
       (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
       (typeof ATT_ACTIONS !== 'undefined' && ATT_ACTIONS[action]) ||

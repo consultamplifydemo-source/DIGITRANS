@@ -40,7 +40,7 @@ const countBefore = Object.values(G.files).filter(f => f.ss).map(f => f.ss.sheet
 const auditBefore = Store.all('wf.audit_log').length;
 
 // ---- 2. push Drop 5 and run setupAll once
-load(NEW, FILES.concat(['Purchase.gs', 'Sourcing.gs', 'Admin.gs', 'Receiving.gs', 'Batches.gs', 'Storage.gs', 'StockCount.gs', 'Payables.gs', 'Scoring.gs', 'Registers.gs', 'Tds.gs', 'DebitNotes.gs', 'LandedCost.gs', 'JobWork.gs', 'CreditNotes.gs', 'Receivables.gs', 'Jobs.gs', 'Org.gs', 'Checks.gs', 'Returns.gs', 'Refunds.gs', 'Freight.gs', 'Import.gs']));
+load(NEW, FILES.concat(['Purchase.gs', 'Sourcing.gs', 'Admin.gs', 'Receiving.gs', 'Batches.gs', 'Storage.gs', 'Counts.gs', 'StockCount.gs', 'Payables.gs', 'Scoring.gs', 'Registers.gs', 'Tds.gs', 'DebitNotes.gs', 'LandedCost.gs', 'JobWork.gs', 'CreditNotes.gs', 'Receivables.gs', 'Jobs.gs', 'Org.gs', 'Checks.gs', 'Returns.gs', 'Refunds.gs', 'Freight.gs', 'Import.gs']));
 const log = setupAll();
 console.log(log.join('\n'));
 check('setup reports the dictionary update to dd-' + DT.DD_VERSION, log.includes('Dictionary updated to dd-' + DT.DD_VERSION), log);

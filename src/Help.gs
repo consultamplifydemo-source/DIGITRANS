@@ -745,6 +745,27 @@ var HELP_TOPICS = [
       ['Goods arrive at the store', 'Receiving is not checked: the goods are checked when they are put away or moved.']
     ],
     rel: ['locations', 'putaway', 'transfers', 'item'] },
+  { id: 'counts', g: 'stores', tiles: ['counts'], icon: 'fact_check', pages: ['counts', 'countView'], t: 'Stock counts', flow: 'warehouse',
+    by: ['purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'],
+    kw: 'stock count stock taking physical count cycle count full count spot check blind freeze recount variance difference abc class annual count year end',
+    sum: 'Count the goods in a store and the places inside it. The differences from the book go to a stock adjustment once the count is checked.',
+    steps: [
+      ['Start a count', 'Pick what to count: a full count (everything in the place), a cycle count (a category, a class or chosen items) or a spot check (a few items). Pick the place and tap Start a count.'],
+      ['Blind and frozen', 'In a blind count the people counting do not see the book quantity. While a frozen count is open, goods of the counted items do not move in those places; other places work as usual.'],
+      ['Count each line', 'The lines are grouped by place. Type what you count, 0 where there is none, and tap Save the counts as you go.'],
+      ['Goods not on the list', 'Tap Add goods found here, pick the item, the place and the quantity (and the batch for an item kept by batch).'],
+      ['Send it', 'Tap Send for checking when every line is counted. The freeze ends and the store manager is told.'],
+      ['Check it', 'The store manager sees the book, the count and the difference. Lines that differ a lot are marked Check this: tick them and tap Ask to count again, or write a note and tap Close the count.'],
+      ['Cycle plan', 'The Cycle plan tab lists the items held in a place with their class (A, B or C), when they were last counted and whether they are due. Count today’s items starts a cycle count of the first ones due.']
+    ],
+    ifs: [
+      ['There are no differences', 'Closing simply closes the count.'],
+      ['There are differences', 'They go to one stock adjustment as counting mistakes. Within the approval limit it posts at once; above it, it waits in Approvals for someone other than the person who closed the count.'],
+      ['The adjustment is rejected or withdrawn', 'The count comes back to be checked: ask for a recount or close it again.'],
+      ['Goods must move during a full count', 'Send the count first, or count a smaller place (an area or a rack) at a time.'],
+      ['How the classes are worked out', 'From the value of goods used this year: the items making up most of it are A (counted most often), the next are B, the rest C. They are worked out on the 1st of each month, or with Work out ABC now.']
+    ],
+    rel: ['adjustments', 'locations', 'batches', 'approve'] },
   { id: 'env_log', g: 'stores', tiles: ['env_log'], icon: 'thermostat', pages: ['envLog'], t: 'Storage readings', flow: 'warehouse',
     by: ['purchase.environment_reading.create', 'purchase.environment_reading.view'],
     kw: 'temperature humidity reading logger data logger cold room out of range breach hold csv',

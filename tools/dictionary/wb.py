@@ -37,7 +37,7 @@ SYSTEM_WRITTEN = {"purchase.stock_ledger","purchase.stock_balance","fin.journal_
                   "sales.invoice_line","sales.so_line","wf.approval_request",
                   "purchase.purchase_request_line","purchase.supplier_quote_line","purchase.po_line","purchase.grn_line","purchase.bill_line",
                   "purchase.rate_contract_line","purchase.po_amendment","purchase.po_followup","mdm.vendor_item","mdm.vendor_document",
-                  "mdm.item_check_param","purchase.grn_check","purchase.return_note_line","purchase.lab_result","purchase.dispute_note","purchase.stock_count_line","purchase.vendor_score","wf.check_record_line","sales.return_disposition","purchase.stock_transfer_line","purchase.inventory_adjustment_line","purchase.batch_recall_line"}
+                  "mdm.item_check_param","purchase.grn_check","purchase.return_note_line","purchase.lab_result","purchase.dispute_note","purchase.stock_count_line","purchase.vendor_score","wf.check_record_line","sales.return_disposition","purchase.stock_transfer_line","purchase.inventory_adjustment_line","purchase.batch_recall_line","purchase.physical_count_line"}
 SEEDED = {"mdm.department","mdm.permission","mdm.gst_state","mdm.uom","mdm.hsn_sac","mdm.transaction_type"}
 CANCELLABLE = {"sales.sales_order","sales.delivery","sales.invoice","fin.receipt","wf.approval_request",
                "purchase.purchase_request","purchase.purchase_order","purchase.supplier_bill","fin.payment"}
@@ -137,6 +137,7 @@ EXTRA = [
  ("purchase.stock_lot.recall","X1","approve","Recall a batch: stop its stock and list the customers who got it","D4"),
  ("purchase.stock_lot.override","X1","edit","Take another batch than the one due first when that is not allowed (strict setting)","D4"),
  ("mdm.location.storage_override","X1","approve","Place goods where the storage check refuses them (blocking mode), with a reason","D4"),
+ ("purchase.physical_count.review","X1","approve","Check a stock count: ask for a recount and close it, sending the differences as a stock adjustment","D4"),
  ("hr.statutory.export","C8","export","Make PF, ESI, professional tax and TDS return files and record filings","D2"),
 ]
 for e in EXTRA: P(*e)
@@ -256,6 +257,9 @@ def grants(role):
         if code == "purchase.environment_reading.create":
             if role in ("OWNER","GM","STORE_MGR","STOREKEEPER","PROD_SUP","LAB"): out.add(code)
             continue
+        if code == "purchase.physical_count.review":
+            if role in ("OWNER","GM","STORE_MGR"): out.add(code)
+            continue
         if code == "mdm.location.storage_override":
             if role in ("OWNER","GM","STORE_MGR"): out.add(code)
             continue
@@ -337,7 +341,7 @@ def grants(role):
         if role == "STOREKEEPER":
             if code in ("purchase.goods_receipt.create","purchase.goods_receipt.edit","purchase.purchase_request.issue","purchase.gate_entry.create","purchase.gate_entry.edit","purchase.lab_sample.create","purchase.lab_sample.edit",
                         "purchase.return_note.create","purchase.return_note.edit","purchase.stock_count.create","purchase.stock_count.edit","purchase.stock_adjustment.create","purchase.job_work_challan.create","purchase.job_work_challan.edit","sales.credit_note.receive","sales.credit_note.view","sales.credit_note_line.view","purchase.freight_payment.create","purchase.freight_payment.view","sales.return_disposition.view",
-                        "purchase.stock_transfer.create","purchase.stock_transfer.edit","purchase.stock_transfer.receive","purchase.inventory_adjustment.create","purchase.inventory_adjustment.edit") or code in ("sales.delivery.create","sales.delivery.edit","mdm.item.create","mdm.item.edit","purchase.stock_lot.create","purchase.stock_lot.edit"): out.add(code)
+                        "purchase.stock_transfer.create","purchase.stock_transfer.edit","purchase.stock_transfer.receive","purchase.inventory_adjustment.create","purchase.inventory_adjustment.edit","purchase.physical_count.create","purchase.physical_count.edit") or code in ("sales.delivery.create","sales.delivery.edit","mdm.item.create","mdm.item.edit","purchase.stock_lot.create","purchase.stock_lot.edit"): out.add(code)
             continue
     return out
 G = {r[0]: grants(r[0]) for r in ROLES}
@@ -387,7 +391,7 @@ JOB_ROLES = [
  # D4 purchase, stores and logistics
  ("PURCHASE_MGR","Purchase Manager","D4","L2","C4","GM","","C4:full,X9:full,QC:view,JOB:view", "wf.approval_request.approve,purchase.registers.view,mdm.party.contacts,mdm.vendor.view,mdm.vendor.create,mdm.vendor.edit,mdm.vendor.review", "purchase.goods_receipt.create,purchase.goods_receipt.edit,purchase.goods_receipt.inspect,purchase.supplier_bill.create,purchase.supplier_bill.edit,fin.payment.create,fin.payment.edit", "Heads buying: orders, sourcing, contracts and vendors; does not receive goods or pay"),
  ("VENDOR_DEV","Vendor Development Executive","D4","L3","X9","PURCHASE_MGR","","X9:work", "mdm.vendor.view,mdm.vendor.create,mdm.vendor.edit,mdm.party.contacts,purchase.vendor_review.view,purchase.vendor_review.create,purchase.vendor_score.view", "", "Finds and develops vendors; prepares reviews"),
- ("STORE_ASST","Store Assistant","D4","L4","X1","STOREKEEPER","","", "purchase.purchase_request.issue,purchase.stock_count.create,purchase.stock_count.edit,purchase.stock_balance.view,purchase.stock_lot.view,mdm.location.view,purchase.stock_transfer.view,purchase.stock_transfer.create,purchase.stock_transfer.receive", "", "Issues material and counts stock; does not receive goods"),
+ ("STORE_ASST","Store Assistant","D4","L4","X1","STOREKEEPER","","", "purchase.purchase_request.issue,purchase.stock_count.create,purchase.stock_count.edit,purchase.stock_balance.view,purchase.stock_lot.view,mdm.location.view,purchase.stock_transfer.view,purchase.stock_transfer.create,purchase.stock_transfer.receive,purchase.physical_count.view,purchase.physical_count.edit", "", "Issues material and counts stock; does not receive goods"),
  ("GATE_SECURITY","Gate Security","D4","L4","C4","STOREKEEPER","","", "purchase.gate_entry.view,purchase.gate_entry.create,purchase.gate_entry.edit,purchase.purchase_order.view", "", "Logs vehicles and deliveries at the gate"),
  ("WAREHOUSE_MGR","Warehouse Manager","D4","L2","X1","GM","","X1:full,WMS:full,SER:full,EXP:full", "purchase.stock_count.verify,wf.approval_request.approve", "", "Stores, locations, stock counts, serial numbers and expiry"),
  ("WMS_EXEC","Warehousing Executive (goods stored for others)","D4","L3","WMS","WAREHOUSE_MGR","","WMS:work", "", "", "Goods stored for other businesses: receipts, storage and dispatch"),
@@ -568,6 +572,7 @@ UI_ACTION = [
  ("adjustments","edit_note","X1","Stock adjustments","स्टॉक समायोजन","സ്റ്റോക്ക് ക്രമീകരണം"),
  ("batches","batch_prediction","X1","Batches","बैच","ബാച്ചുകൾ"),
  ("env_log","thermostat","X1","Storage readings","भंडारण रीडिंग","സംഭരണ റീഡിംഗുകൾ"),
+ ("counts","fact_check","X1","Stock counts","स्टॉक गिनती","സ്റ്റോക്ക് എണ്ണൽ"),
  ("ledger","account_balance","C1","Accounts","खाते","കണക്കുകൾ"),
  ("users","group","C12","Users","उपयोगकर्ता","ഉപയോക്താക്കൾ"),
  ("company","domain","CORE","Company","कंपनी","കമ്പനി"),
@@ -2073,6 +2078,53 @@ UI_TEXT = [
  ("opt.oxidiser", "Oxidiser", "ऑक्सीकारक", "ഓക്സിഡൈസർ"),
  ("opt.compressed_gas", "Compressed gas", "संपीड़ित गैस", "മർദ്ദിത വാതകം"),
  ("opt.explosive", "Explosive", "विस्फोटक", "സ്ഫോടകവസ്തു"),
+ ("opt.full_count", "Full count", "पूरी गिनती", "മുഴുവൻ എണ്ണൽ"),
+ ("opt.cycle_count", "Cycle count", "चक्र गिनती", "ചാക്രിക എണ്ണൽ"),
+ ("opt.spot_check", "Spot check", "अचानक जाँच", "പെട്ടെന്നുള്ള പരിശോധന"),
+ ("opt.counting", "Being counted", "गिनती चल रही है", "എണ്ണിക്കൊണ്ടിരിക്കുന്നു"),
+ ("opt.in_review", "Being checked", "जाँच में", "പരിശോധനയിൽ"),
+ ("opt.adjusting", "Adjustment waiting", "समायोजन प्रतीक्षा में", "ക്രമീകരണം കാത്തിരിക്കുന്നു"),
+ ("opt.recount", "Count again", "फिर से गिनें", "വീണ്ടും എണ്ണുക"),
+ ("opt.physical_count", "Stock count", "स्टॉक गिनती", "സ്റ്റോക്ക് എണ്ണൽ"),
+ ("opt.A", "A", "A", "A"),
+ ("opt.B", "B", "B", "B"),
+ ("opt.C", "C", "C", "C"),
+ ("pc.start", "Start a count", "गिनती शुरू करें", "എണ്ണൽ തുടങ്ങുക"),
+ ("pc.kind", "What to count", "क्या गिनना है", "എന്ത് എണ്ണണം"),
+ ("pc.place", "Place to count", "गिनने की जगह", "എണ്ണേണ്ട സ്ഥലം"),
+ ("pc.blind", "Blind count: counters do not see the book quantity", "बिना देखे गिनती: गिनने वाले को खाते की मात्रा नहीं दिखती", "കാണാതെ എണ്ണൽ: എണ്ണുന്നവർ കണക്കിലെ അളവ് കാണില്ല"),
+ ("pc.freeze", "Stop goods moving in these places while counting", "गिनती के दौरान इन जगहों में माल न हिलाएँ", "എണ്ണുമ്പോൾ ഈ സ്ഥലങ്ങളിൽ സാധനം നീക്കരുത്"),
+ ("pc.plan", "Cycle plan", "चक्र योजना", "ചാക്രിക പദ്ധതി"),
+ ("pc.due", "Due to count", "गिनती बाकी", "എണ്ണാനുള്ളവ"),
+ ("pc.today", "Count today's items", "आज के सामान गिनें", "ഇന്നത്തെ ഇനങ്ങൾ എണ്ണുക"),
+ ("pc.never", "Never counted", "कभी नहीं गिना", "ഇതുവരെ എണ്ണിയിട്ടില്ല"),
+ ("pc.last", "Last counted", "पिछली गिनती", "അവസാനം എണ്ണിയത്"),
+ ("pc.overdue", "days overdue", "दिन देर", "ദിവസം വൈകി"),
+ ("pc.class", "Class", "श्रेणी", "ക്ലാസ്"),
+ ("pc.abc_now", "Work out ABC now", "ABC अभी निकालें", "ABC ഇപ്പോൾ കണക്കാക്കുക"),
+ ("pc.book", "Book", "खाते में", "കണക്കിൽ"),
+ ("pc.counted", "Counted", "गिना", "എണ്ണിയത്"),
+ ("pc.first", "First count", "पहली गिनती", "ആദ്യ എണ്ണൽ"),
+ ("pc.diff", "Difference", "अंतर", "വ്യത്യാസം"),
+ ("pc.flag", "Check this", "इसे जाँचें", "ഇത് പരിശോധിക്കുക"),
+ ("pc.add_found", "Add goods found here", "यहाँ मिला माल जोड़ें", "ഇവിടെ കണ്ട സാധനം ചേർക്കുക"),
+ ("pc.save", "Save the counts", "गिनती सहेजें", "എണ്ണം സേവ് ചെയ്യുക"),
+ ("pc.send", "Send for checking", "जाँच के लिए भेजें", "പരിശോധനയ്ക്ക് അയയ്ക്കുക"),
+ ("pc.ask_recount", "Ask to count again", "फिर गिनने को कहें", "വീണ്ടും എണ്ണാൻ പറയുക"),
+ ("pc.close", "Close the count", "गिनती बंद करें", "എണ്ണൽ അവസാനിപ്പിക്കുക"),
+ ("pc.left", "left to count", "गिनना बाकी", "എണ്ണാൻ ബാക്കി"),
+ ("pc.frozen", "Goods do not move here until the count is sent", "गिनती भेजे जाने तक यहाँ माल नहीं हिलेगा", "എണ്ണൽ അയയ്ക്കുന്നതുവരെ ഇവിടെ സാധനം നീങ്ങില്ല"),
+ ("pc.short", "Short", "कम", "കുറവ്"),
+ ("pc.over", "Over", "ज़्यादा", "കൂടുതൽ"),
+ ("pc.no_diff", "No difference", "कोई अंतर नहीं", "വ്യത്യാസമില്ല"),
+ ("pc.none", "No counts yet", "अभी कोई गिनती नहीं", "ഇതുവരെ എണ്ണലില്ല"),
+ ("pc.items_n", "items", "सामान", "ഇനങ്ങൾ"),
+ ("pc.which", "Which items", "कौन से सामान", "ഏതൊക്കെ ഇനങ്ങൾ"),
+ ("pc.chosen", "Items chosen", "चुने गए सामान", "തിരഞ്ഞെടുത്ത ഇനങ്ങൾ"),
+ ("pc.sent_by", "Sent by", "भेजने वाले", "അയച്ചത്"),
+ ("pc.blind_short", "Blind count", "बिना देखे गिनती", "കാണാതെ എണ്ണൽ"),
+ ("pc.check", "Check the count", "गिनती जाँचें", "എണ്ണൽ പരിശോധിക്കുക"),
+ ("pc.cancel", "Cancel the count", "गिनती रद्द करें", "എണ്ണൽ റദ്ദാക്കുക"),
  ("opt.emits", "Gives off odour", "गंध छोड़ता है", "ഗന്ധം പുറത്തുവിടുന്നു"),
  ("opt.absorbs", "Takes up odour", "गंध सोखता है", "ഗന്ധം വലിച്ചെടുക്കുന്നു"),
  ("opt.both", "Gives off and takes up odour", "गंध छोड़ता और सोखता है", "ഗന്ധം പുറത്തുവിടുകയും വലിച്ചെടുക്കുകയും"),

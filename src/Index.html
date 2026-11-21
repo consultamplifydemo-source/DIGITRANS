@@ -4089,6 +4089,182 @@ function uploadReadings(input) {
   rd.readAsText(f);
 }
 
+/* ================= Drop 9.4: stock counts ================= */
+REF_OPEN['purchase.physical_count'] = 'openCount';
+NOTICE_ICON.counts = 'fact_check'; NOTICE_PAGE.counts = 'counts';
+function pcT(k, d) { return T('pc.' + k, d); }
+function pcNum(n) { return n == null || n === '' ? '' : String(Math.round(Number(n) * 10000) / 10000); }
+function pcDiff(n) {
+  if (n == null) return '';
+  if (Math.abs(n) < 1e-9) return '<span class="chip">' + ms('check', 'font-size:16px') + esc(pcT('no_diff', 'No difference')) + '</span>';
+  return '<span class="chip" style="' + (n < 0 ? 'background:#FEE4E2;color:#9A3412' : 'background:#E3F1DF;color:#2F6B27') + '">' + ms(n < 0 ? 'remove' : 'add', 'font-size:16px') +
+    esc(n < 0 ? pcT('short', 'Short') : pcT('over', 'Over')) + ' ' + pcNum(Math.abs(n)) + '</span>';
+}
+PAGES.counts = function () {
+  call('counts.list', {}, function (d) {
+    S.pc = d; S.pcTab = S.pcTab || 'counts';
+    S.pcNew = S.pcNew || { kind: 'full_count', place: (d.places[0] || {}).id || '', by: 'category', cat: '', cls: 'A', items: [''], blind: d.blind, freeze: d.freezeFull };
+    if (S.pcTab === 'plan') pcPlan(S.pcPlanLoc || ''); else drawCounts();
+  });
+};
+function pcTabs() {
+  return '<div class="row" role="tablist">' + [['counts', 'fact_check', I('counts').caption], ['plan', 'event_repeat', pcT('plan', 'Cycle plan')]].map(function (t) {
+    return '<button role="tab" aria-selected="' + (S.pcTab === t[0]) + '" class="btn grow ' + (S.pcTab === t[0] ? '' : 'ghost') + '" onclick="S.pcTab=\'' + t[0] + '\';PAGES.counts()">' + ms(t[1]) + esc(t[2]) + '</button>';
+  }).join('') + '</div>';
+}
+function pcKeep() {
+  var x = S.pcNew; if (!$('#pc_kind')) return;
+  x.kind = v('pc_kind'); x.place = v('pc_place'); x.blind = $('#pc_blind').checked; x.freeze = $('#pc_freeze').checked;
+  if ($('#pc_by')) x.by = v('pc_by');
+  if ($('#pc_cat')) x.cat = v('pc_cat');
+  if ($('#pc_cls')) x.cls = v('pc_cls');
+  x.items = x.items.map(function (it, j) { return $('#pc_it' + j) ? v('pc_it' + j) : it; });
+}
+function pcKind() { pcKeep(); var x = S.pcNew; x.freeze = x.kind === 'full_count' ? S.pc.freezeFull : false; x.by = x.kind === 'spot_check' ? 'items' : x.by === 'items' ? 'category' : x.by; drawCounts(); }
+function drawCounts() {
+  var d = S.pc, x = S.pcNew, html = bar(I('counts').caption, 'fact_check', true) + '<main>' + pcTabs();
+  if (d.canStart) {
+    var items = [['', '—']].concat(d.items.map(function (i) { return [i.id, i.name + (i.code ? ' · ' + i.code : '') + (i.cls ? ' · ' + i.cls : '')]; }));
+    html += '<div class="card"><b class="row">' + ms('play_circle') + esc(pcT('start', 'Start a count')) + '</b>' +
+      sel('pc_kind', pcT('kind', 'What to count'), opts(['full_count', 'cycle_count', 'spot_check']), x.kind, 'kind', ' onchange="pcKind()"') +
+      sel('pc_place', pcT('place', 'Place to count'), d.places.map(function (p) { return [p.id, p.name]; }), x.place, 'location_id') +
+      (x.kind === 'cycle_count' ? sel('pc_by', pcT('which', 'Which items'), [['category', T('field.category', 'Category')], ['class', pcT('class', 'Class')], ['items', pcT('chosen', 'Items chosen')]], x.by, 'by', ' onchange="pcKeep();drawCounts()"') : '') +
+      (x.kind === 'cycle_count' && x.by === 'category' ? sel('pc_cat', T('field.category', 'Category'), [['', '—']].concat(d.categories.map(function (c) { return [c.id, c.name]; })), x.cat, 'items') : '') +
+      (x.kind === 'cycle_count' && x.by === 'class' ? sel('pc_cls', pcT('class', 'Class'), opts(['A', 'B', 'C']), x.cls, 'items') : '') +
+      (x.kind === 'spot_check' || (x.kind === 'cycle_count' && x.by === 'items') ? '<div data-f="items">' + x.items.map(function (it, j) { return sel('pc_it' + j, I('item').caption, items, it, 'item' + j); }).join('') +
+        addLink('add', T('action.add_line', 'Add a line'), 'pcKeep();S.pcNew.items.push(\'\');drawCounts()') + '</div>' : '') +
+      chk('pc_blind', pcT('blind', 'Blind count: counters do not see the book quantity'), x.blind) +
+      chk('pc_freeze', pcT('freeze', 'Stop goods moving in these places while counting'), x.freeze) +
+      '<button class="btn" onclick="startCount()">' + ms('play_arrow') + esc(pcT('start', 'Start a count')) + '</button></div>';
+  }
+  html += d.rows.length ? '<div class="card list">' + d.rows.map(function (c) {
+    return '<div class="item notice-row" role="button" tabindex="0" onclick="openCount(\'' + c.id + '\')">' + ms('fact_check', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(c.no) + '</b> ' + stChip(c.status) +
+      '<br><span class="muted">' + esc(opt(c.kind)) + ' · ' + esc(c.place) + (c.scope ? ' · ' + esc(c.scope) : '') + ' · ' + fdate(c.at) + (c.by ? ' · ' + esc(c.by) : '') +
+      (c.loss ? ' · −' + money(c.loss) : '') + (c.gain ? ' · +' + money(c.gain) : '') + '</span></span></div>';
+  }).join('') + '</div>' : emptyCard('fact_check', 'pc.none', 'No counts yet');
+  $('#app').innerHTML = html + '</main>';
+}
+function startCount(extra) {
+  pcKeep(); var x = S.pcNew, p = Object.assign({ kind: x.kind, location_id: x.place, blind: x.blind, freeze: x.freeze }, extra || {});
+  if (!extra && x.kind !== 'full_count') {
+    if (x.kind === 'spot_check' || x.by === 'items') p.item_ids = x.items.filter(String);
+    else if (x.by === 'category') p.category_id = x.cat; else p.abc_class = x.cls;
+  }
+  call('counts.start', p, function (c) { S.pcNew = null; S.pcv = c; toast(c.no + ' · ' + c.lines.length + ' ' + pcT('items_n', 'items'), 'fact_check'); go('countView'); });
+}
+function openCount(id) { call('counts.get', { id: id }, function (c) { S.pcv = c; S.pcFound = []; go('countView'); }); }
+
+/* the cycle plan */
+function pcPlan(loc) { call('counts.plan', { location_id: loc || '' }, function (d) { S.pcp = d; S.pcPlanLoc = d.location_id; drawPlan(); }); }
+function drawPlan() {
+  var d = S.pcp, html = bar(I('counts').caption, 'fact_check', true) + '<main>' + pcTabs() + '<div class="card">' +
+    sel('pp_place', pcT('place', 'Place to count'), d.places.map(function (p) { return [p.id, p.name]; }), d.location_id, 'location_id', ' onchange="pcPlan(v(\'pp_place\'))"') +
+    (d.canStart && d.today.length ? '<button class="btn" onclick="pcFromPlan()">' + ms('play_arrow') + esc(pcT('today', 'Count today\'s items')) + ' (' + d.today.length + ')</button>' : '') +
+    (d.canAbc ? '<button class="btn ghost" onclick="pcAbc()">' + ms('calculate') + esc(pcT('abc_now', 'Work out ABC now')) + '</button>' : '') + '</div>';
+  var due = d.rows.filter(function (r) { return r.due; }).length;
+  html += '<div class="card list"><b class="row">' + ms('event_repeat') + esc(pcT('due', 'Due to count')) + ': ' + due + ' / ' + d.rows.length + '</b>' + (d.rows.length ? d.rows.map(function (r) {
+    return '<div class="item"><span class="chip" style="min-width:32px;justify-content:center' + (r.cls === 'A' ? ';background:var(--brand-tint)' : '') + '"><b>' + esc(r.cls) + '</b></span><span class="grow"><b>' + esc(r.name) + '</b>' + (r.code ? ' · ' + esc(r.code) : '') +
+      '<br><span class="muted">' + (r.last ? esc(pcT('last', 'Last counted')) + ' ' + fdate(r.last) : esc(pcT('never', 'Never counted'))) + ' · ' + r.qty + ' ' + esc(r.uom) + (r.open ? ' · ' + esc(r.open) : '') + '</span></span>' +
+      (r.due ? '<span class="chip" style="background:#FEF0C7;color:#93370D">' + ms('schedule', 'font-size:16px') + (r.last ? r.overdue + ' ' + esc(pcT('overdue', 'days overdue')) : esc(pcT('never', 'Never counted'))) + '</span>' : '') + '</div>';
+  }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
+  $('#app').innerHTML = html + '</main>';
+}
+function pcFromPlan() {
+  var d = S.pcp; S.pcNew = S.pcNew || {};
+  call('counts.start', { kind: 'cycle_count', location_id: d.location_id, item_ids: d.today, from_plan: true }, function (c) { S.pcNew = null; S.pcv = c; S.pcFound = []; toast(c.no + ' · ' + c.lines.length + ' ' + pcT('items_n', 'items'), 'fact_check'); go('countView'); });
+}
+function pcAbc() { call('counts.abc', { location_id: S.pcp.location_id }, function (d) { S.pcp = d; drawPlan(); toast(pcT('abc_now', 'Work out ABC now') + ' · ' + d.changed, 'calculate'); }); }
+
+/* one count: counting, checking, the result */
+PAGES.countView = function () {
+  var c = S.pcv; if (!c) { go('counts'); return; }
+  S.pcFound = S.pcFound || [];
+  var html = bar(c.no, 'fact_check', true) + '<main><div class="card"><div class="row">' + stChip(c.status) + '<span class="muted grow">' + esc(opt(c.kind)) + ' · ' + esc(c.place) + (c.scope ? ' · ' + esc(c.scope) : '') + '</span></div>' +
+    '<span class="muted">' + fdate(c.at) + ' · ' + esc(c.by) + (c.submittedBy ? ' · ' + esc(T('pc.sent_by', 'Sent by')) + ' ' + esc(c.submittedBy) : '') + (c.closedBy && c.status === 'closed' ? ' · ' + esc(T('field.decided_by', 'Decided by')) + ' ' + esc(c.closedBy) : '') + '</span>' +
+    (c.blind ? '<span class="chip">' + ms('visibility_off', 'font-size:16px') + esc(T('pc.blind_short', 'Blind count')) + '</span> ' : '') +
+    (c.freeze && c.status === 'counting' ? '<div class="banner">' + ms('ac_unit') + '<span>' + esc(pcT('frozen', 'Goods do not move here until the count is sent')) + '</span></div>' : '') +
+    (c.note ? '<p style="margin:0">' + esc(c.note) + '</p>' : '') +
+    (c.adjustment ? '<button class="btn ghost" onclick="openAdjust(\'' + c.adjustment.id + '\')">' + ms('edit_note') + esc(c.adjustment.no) + ' · ' + esc(opt(c.adjustment.status)) + '</button>' : '') + '</div>';
+  if (c.canCount) html += pcCountHtml(c);
+  else html += pcLinesHtml(c);
+  if (c.canReview) html += '<div class="card"><b class="row">' + ms('rule') + esc(T('pc.check', 'Check the count')) + '</b>' +
+    '<span class="muted">' + c.lines.length + ' ' + esc(pcT('items_n', 'items')) + (c.flagged ? ' · ' + c.flagged + ' ' + esc(pcT('flag', 'Check this')) : '') + '</span>' +
+    fld('pc_note', T('field.note', 'Note'), '', '', 'note') +
+    '<div class="row"><button class="btn ghost grow" onclick="pcRecount()">' + ms('replay') + esc(pcT('ask_recount', 'Ask to count again')) + '</button>' +
+    '<button class="btn grow" onclick="pcClose()">' + ms('task_alt') + esc(pcT('close', 'Close the count')) + '</button></div></div>';
+  if (c.canCancel) html += '<div class="card">' + fld('pc_cr', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn ghost" style="color:#9A3412" onclick="pcCancel()">' + ms('cancel') + esc(T('pc.cancel', 'Cancel the count')) + '</button></div>';
+  $('#app').innerHTML = html + '</main>';
+};
+/** Lines grouped by place, in the order they were made. */
+function pcGroups(lines) { var g = [], at = {}; lines.forEach(function (l, j) { if (!(l.placeId in at)) { at[l.placeId] = g.length; g.push({ place: l.place, rows: [] }); } g[at[l.placeId]].rows.push([l, j]); }); return g; }
+function pcLineHead(l) {
+  return '<b>' + esc(l.item) + '</b>' + (l.code ? ' · ' + esc(l.code) : '') + (l.batch ? '<br><span class="muted">' + esc(T('field.batch', 'Batch or lot')) + ' ' + esc(l.batch) + (l.expiry ? ' · ' + esc(T('field.expiry', 'Expiry')) + ' ' + fdate(l.expiry) : '') + '</span>' : '') +
+    (l.found ? ' <span class="chip">' + esc(opt('found')) + '</span>' : '') + (l.status === 'recount' ? ' <span class="chip" style="background:#FEF0C7;color:#93370D">' + esc(opt('recount')) + '</span>' : '');
+}
+function pcCountHtml(c) {
+  var html = '<div class="card"><b class="row">' + ms('edit') + esc(pcT('counted', 'Counted')) + '<span class="muted grow" style="text-align:right">' + c.left + ' ' + esc(pcT('left', 'left to count')) + '</span></b></div>';
+  pcGroups(c.lines).forEach(function (g) {
+    html += '<div class="card list"><b class="row">' + ms('shelves') + esc(g.place) + '</b>' + g.rows.map(function (x) {
+      var l = x[0], j = x[1];
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow">' + pcLineHead(l) + (l.book !== undefined ? '<br><span class="muted">' + esc(pcT('book', 'Book')) + ' ' + pcNum(l.book) + ' ' + esc(l.uom) + '</span>' : '') + '</span>' +
+        '<label style="min-width:120px">' + esc(pcT('counted', 'Counted')) + ' (' + esc(l.uom) + ')<div class="qty"><input id="pc_q' + j + '" data-f="l_' + l.id + '" inputmode="decimal" value="' + esc(l._typed !== undefined ? l._typed : pcNum(l.counted)) + '"' + (l.status === 'counted' ? '' : ' placeholder="?"') + '></div></label></div>';
+    }).join('') + '</div>';
+  });
+  var items = c.items || [], kinds = c.kind === 'full_count' ? items : items.filter(function (i) { return c.lines.some(function (l) { return l.itemId === i.id; }); });
+  html += '<div class="card">' + S.pcFound.map(function (f, k) {
+    var it = items.filter(function (i) { return i.id === f.item; })[0];
+    return '<div class="line" data-f="add' + k + '">' + sel('pf_it' + k, I('item').caption, [['', '—']].concat(kinds.map(function (i) { return [i.id, i.name + (i.code ? ' · ' + i.code : '')]; })), f.item, 'add' + k, ' onchange="pcFoundKeep();PAGES.countView()"') +
+      sel('pf_pl' + k, T('field.place', 'Place'), c.places.map(function (p) { return [p.id, p.name]; }), f.place || c.places[0].id, 'place' + k) +
+      '<label class="f">' + esc(T('field.qty', 'Quantity')) + '<div class="qty"><input id="pf_q' + k + '" inputmode="decimal" value="' + esc(f.qty || '') + '"></div></label>' +
+      (it && it.batch ? '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.batch', 'Batch or lot')) + '<input id="pf_bn' + k + '" autocapitalize="characters" value="' + esc(f.bno || '') + '"></label>' +
+        (it.expiry ? '<label>' + esc(T('field.mfg_date', 'Made on')) + '<input id="pf_bm' + k + '" type="date" value="' + esc(f.mfg || '') + '"></label><label>' + esc(T('field.expiry', 'Expiry')) + '<input id="pf_be' + k + '" type="date" value="' + esc(f.exp || '') + '"></label>' : '') + '</div>' : '') + '</div>';
+  }).join('') + addLink('add_box', pcT('add_found', 'Add goods found here'), 'pcFoundKeep();S.pcFound.push({item:\'\',place:\'\',qty:\'\'});PAGES.countView()') +
+    '<button class="btn" onclick="saveCounts()">' + ms('save') + esc(pcT('save', 'Save the counts')) + '</button>' +
+    '<button class="btn ghost" onclick="countSubmit()">' + ms('send') + esc(pcT('send', 'Send for checking')) + '</button>' +
+    '</div>';
+  return html;
+}
+function pcFoundKeep() {
+  (S.pcFound || []).forEach(function (f, k) { if (!$('#pf_it' + k)) return; f.item = v('pf_it' + k); f.place = v('pf_pl' + k); f.qty = v('pf_q' + k); f.bno = v('pf_bn' + k); f.mfg = v('pf_bm' + k); f.exp = v('pf_be' + k); });
+  pcLinesKeep();
+}
+function pcLinesKeep() { var c = S.pcv; c.lines.forEach(function (l, j) { if ($('#pc_q' + j)) { var q = v('pc_q' + j); if (q !== pcNum(l.counted)) l._typed = q; } }); }
+function pcLinesHtml(c) {
+  var rev = c.canReview, html = '';
+  pcGroups(c.lines).forEach(function (g) {
+    html += '<div class="card list"><b class="row">' + ms('shelves') + esc(g.place) + '</b>' + g.rows.map(function (x) {
+      var l = x[0], j = x[1];
+      return '<div class="item" style="flex-wrap:wrap' + (l.flag ? ';border-left:4px solid #B54708' : '') + '">' + (rev ? '<input type="checkbox" id="pc_rc' + j + '" aria-label="' + esc(pcT('ask_recount', 'Ask to count again')) + '" style="width:24px;height:24px"' + (l.flag ? ' checked' : '') + '>' : '') +
+        '<span class="grow">' + pcLineHead(l) + '<br><span class="muted">' + (l.book !== undefined ? esc(pcT('book', 'Book')) + ' ' + pcNum(l.book) + ' · ' : '') + esc(pcT('counted', 'Counted')) + ' ' + (l.counted === '' ? '—' : pcNum(l.counted)) + ' ' + esc(l.uom) +
+        (l.first !== undefined ? ' · ' + esc(pcT('first', 'First count')) + ' ' + pcNum(l.first) : '') + (l.by ? ' · ' + esc(l.by) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</span></span>' +
+        '<span style="text-align:right">' + pcDiff(l.diff) + (l.flag ? '<br><span class="chip" style="background:#FEF0C7;color:#93370D">' + ms('flag', 'font-size:16px') + esc(pcT('flag', 'Check this')) + '</span>' : '') +
+        (l.value ? '<br><span class="muted">' + (l.value < 0 ? '−' : '+') + money(Math.abs(l.value)) + '</span>' : '') + '</span></div>';
+    }).join('') + '</div>';
+  });
+  return html;
+}
+function saveCounts(then) {
+  pcFoundKeep(); var c = S.pcv;
+  call('counts.save', { id: c.id, lines: c.lines.map(function (l, j) { return { id: l.id, qty: $('#pc_q' + j) ? v('pc_q' + j) : '' }; }),
+    add: S.pcFound.filter(function (f) { return f.item || f.qty; }).map(function (f) { return { item_id: f.item, location_id: f.place || c.places[0].id, qty: f.qty, batch_no: f.bno || '', mfg_date: f.mfg || '', expiry_date: f.exp || '' }; }) }, function (d) {
+    S.pcv = d; S.pcFound = []; gateDone(); if (then) { then(d); return; } PAGES.countView(); toast(pcT('save', 'Save the counts') + ' · ' + d.left + ' ' + pcT('left', 'left to count'), 'save');
+  });
+}
+/* Send for checking: what is typed is saved first */
+function countSubmit() { saveCounts(function (c) { call('counts.submit', { id: c.id, version: c.version }, function (d) { S.pcv = d; PAGES.countView(); toast(opt(d.status), 'send'); }); }); }
+function pcRecount() {
+  var c = S.pcv, ids = c.lines.filter(function (l, j) { return $('#pc_rc' + j) && $('#pc_rc' + j).checked; }).map(function (l) { return l.id; });
+  call('counts.recount', { id: c.id, version: c.version, line_ids: ids, note: v('pc_note') }, function (d) { S.pcv = d; PAGES.countView(); toast(opt('recount') + ' · ' + ids.length, 'replay'); });
+}
+function pcClose() {
+  var c = S.pcv;
+  call('counts.close', { id: c.id, version: c.version, note: v('pc_note') }, function (d) {
+    S.pcv = d; PAGES.countView(); toast(c.no + ' · ' + opt(d.status), 'task_alt');
+    if (d.waitingFor && d.waitingFor.length) toast(T('msg.waiting_for', 'Waiting for') + ' ' + d.waitingFor.join(', '), 'hourglass_top');
+  });
+}
+function pcCancel() { var c = S.pcv; call('counts.cancel', { id: c.id, version: c.version, reason: v('pc_cr') }, function (d) { S.pcv = d; PAGES.countView(); toast(opt('cancelled'), 'cancel'); }); }
+
 PAGES.locations = function () { call('locations.list', {}, function (d) { S.loc = d; drawLocations(); }); };
 function drawLocations() {
   var d = S.loc;

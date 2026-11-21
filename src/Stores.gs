@@ -498,6 +498,7 @@ function dtAdjHash_(lines) { return Utilities.base64Encode(Utilities.computeDige
 function apiAdjustSave_(p, user) {
   dtX1_(user);
   var errs = [], items = dtItemsById_(), lines = [], outBy = {};
+  var fromCount = typeof p._inTx === 'function';   // Drop 9.4: a stock count's differences (only ever from Counts.gs: a page cannot send a function)
   if (!String(p.note || '').trim()) errs.push({ field: 'note', message: 'Say what happened' });
   (p.lines || []).forEach(function (x, i) {
     if (!x.item_id && !x.qty) return;
@@ -516,9 +517,9 @@ function apiAdjustSave_(p, user) {
       if (x.lot_id) { lt = Store.get('purchase.stock_lot', x.lot_id); if (!lt || lt.item_id !== it.id) { errs.push({ field: 'line' + i, message: it.name + ': not a batch of this item' }); return; } lotId = lt.id; }
       if (dir === 'out' && !lotId && x.reason === 'expired') { errs.push({ field: 'line' + i, message: it.name + ': pick the batch that expired' }); return; }
       if (dir === 'in' && lt && ['rejected', 'recalled'].indexOf(lt.status) >= 0) { errs.push({ field: 'line' + i, message: it.name + ': batch ' + lt.lot_no + ' is ' + lt.status + '; it takes no more goods' }); return; }
-      if (dir === 'in' && !lotId) { var e0 = errs.length; dtLotCheck_(user, it, x, 'line' + i, errs); if (errs.length > e0) return; nb = { batch_no: dtLotNo_(x.batch_no), mfg_date: x.mfg_date || '', expiry_date: x.expiry_date || '' }; }
+      if (dir === 'in' && !lotId && !(fromCount && !x.batch_no)) { var e0 = errs.length; dtLotCheck_(user, it, x, 'line' + i, errs); if (errs.length > e0) return; nb = { batch_no: dtLotNo_(x.batch_no), mfg_date: x.mfg_date || '', expiry_date: x.expiry_date || '' }; }
     }
-    if (dir === 'out') { var k = it.id + '|' + loc.id + '|' + lotId; outBy[k] = (outBy[k] || 0) + q; }
+    if (dir === 'out' && !fromCount) { var k = it.id + '|' + loc.id + '|' + lotId; outBy[k] = (outBy[k] || 0) + q; }
     lines.push({ item_id: it.id, location_id: loc.id, direction: dir, qty: q, reason: x.reason, unit_cost: dir === 'in' ? Math.round(unit * 1e6) / 1e6 : '', est: Ledger.r2(q * unit), it: it, loc: loc, lot_id: lotId, nb: nb });
   });
   if (!lines.length && !errs.length) errs.push({ field: 'lines', message: 'Add what changed' });
@@ -536,12 +537,12 @@ function apiAdjustSave_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var total = Ledger.r2(lines.reduce(function (s, l) { return s + l.est; }, 0)), limit = dtNum_(Config.setting(user.companyId, 'stock.adjust_approval_above', '0'));
   var needs = total > limit, res = {};
-  var gate = typeof dtStorageGate_ === 'function' ? dtStorageGate_(user, lines.filter(function (l) { return l.direction === 'in'; }).map(function (l) { return { it: l.it, loc: l.loc, qty: l.qty, lotId: l.lot_id }; }), p) : { ok: true, rows: [] };   // Drop 9.3: goods found
+  var gate = !fromCount && typeof dtStorageGate_ === 'function' ? dtStorageGate_(user, lines.filter(function (l) { return l.direction === 'in'; }).map(function (l) { return { it: l.it, loc: l.loc, qty: l.qty, lotId: l.lot_id }; }), p) : { ok: true, rows: [] };   // Drop 9.3: goods found
   if (!gate.ok) return { storageCheck: gate.ask };
   Tx.run('stock_adjust', user, function (tx) {
     var date = dtDay_(p.date || new Date());
     var a = tx.insert('purchase.inventory_adjustment', { adj_no: Numbers.next(tx, user, 'inventory_adjustment', date), adj_date: date, note: String(p.note).trim(), evidence_ref: String(p.evidence_ref || '').trim(),
-      status: needs ? 'pending' : 'posted', loss_value: 0, gain_value: 0, requested_by: user.id });
+      status: needs ? 'pending' : 'posted', loss_value: 0, gain_value: 0, requested_by: user.id, physical_count_id: fromCount ? p._countId : '' });
     var rows = lines.map(function (l, i) {
       return tx.insert('purchase.inventory_adjustment_line', { inventory_adjustment_id: a.id, line_no: i + 1, item_id: l.item_id, location_id: l.location_id, direction: l.direction, qty: l.qty, reason: l.reason,
         unit_cost: l.unit_cost, value: l.direction === 'in' ? l.est : -l.est, branch_id: l.loc.branch_id, lot_id: l.lot_id || '',
@@ -559,6 +560,7 @@ function apiAdjustSave_(p, user) {
       tx.log('purchase.inventory_adjustment', a.id, 'adjust', String(p.note).trim());
     }
     if (gate.rows.length) dtStorageRecord_(tx, user, gate, 'purchase.inventory_adjustment', a.id, a.adj_no);
+    if (fromCount) p._inTx(tx, a, needs, rows);
     res.id = a.id;
   });
   var out = apiAdjustGet_({ id: res.id }, user); out.waitingFor = res.waitingFor || null; return out;
@@ -570,7 +572,7 @@ function dtAdjPost_(tx, user, a, rows) {
   rows.forEach(function (l) {
     var it = items[l.item_id], q = dtNum_(l.qty), led = dtStockLedger_(user, it), mv;
     if (l.direction === 'out') {
-      mv = Stock.move(tx, user, [{ movement_type: 'adjustment', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: q, source_table: 'purchase.inventory_adjustment', source_id: a.id }])[0];
+      mv = Stock.move(tx, user, [{ movement_type: 'adjustment', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: q, exact: !!a.physical_count_id, noLots: !!a.physical_count_id, source_table: 'purchase.inventory_adjustment', source_id: a.id }])[0];
       var v = Ledger.r2(-Number(mv.value)); loss += v; cr[led] = Ledger.r2((cr[led] || 0) + v);
       tx.update('purchase.inventory_adjustment_line', l.id, { unit_cost: q ? Math.round(v / q * 1e6) / 1e6 : 0, value: -v, stock_ledger_id: mv.id });
     } else {
@@ -588,6 +590,7 @@ function dtAdjPost_(tx, user, a, rows) {
   var ch = { status: 'posted', loss_value: loss, gain_value: gain };
   if (jl.length) ch.journal_entry_id = Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.inventory_adjustment', sourceId: a.id, module: 'X1', narration: 'Stock adjustment ' + a.adj_no + ': ' + (a.note || ''), lines: jl }).id;
   tx.update('purchase.inventory_adjustment', a.id, ch);
+  return ch;
 }
 
 function apiAdjustGet_(p, user) {
@@ -614,6 +617,7 @@ function apiAdjustCancel_(p, user) {
       Store.find('wf.approval_step', function (s) { return s.approval_request_id === r.id && !s.decision; }).forEach(function (s) { tx.update('wf.approval_step', s.id, { decision: 'noted', comment: 'Withdrawn', decided_at: new Date() }); });
     });
     tx.log('purchase.inventory_adjustment', a.id, 'withdraw', p.reason || '');
+    if (a.physical_count_id && typeof dtPcAfterAdj_ === 'function') dtPcAfterAdj_(tx, user, a, 'withdrawn');
   });
   return apiAdjustGet_({ id: a.id }, user);
 }
@@ -631,14 +635,16 @@ var ADJUST_SOURCE_ = {
     if (a.status !== 'pending') { tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: now }); return { status: a.status, no: a.adj_no, message: 'It was withdrawn meanwhile' }; }
     if (decision === 'approve') {
       tx.update('wf.approval_request', r.id, { status: 'approved', closed_at: now });
-      dtAdjPost_(tx, user, a, rows);
+      var ch = dtAdjPost_(tx, user, a, rows);
       tx.update('purchase.inventory_adjustment', a.id, { decided_by: user.id, decided_at: now, decision_note: comment || '' });
+      if (a.physical_count_id && typeof dtPcAfterAdj_ === 'function') dtPcAfterAdj_(tx, user, a, 'posted', ch);   // Drop 9.4
       tx.log('purchase.inventory_adjustment', a.id, 'approve', comment || '');
       return { status: 'posted', no: a.adj_no };
     }
     tx.update('wf.approval_request', r.id, { status: decision === 'reject' ? 'rejected' : 'returned', closed_at: now });
     tx.update('purchase.inventory_adjustment', a.id, { status: 'rejected', decided_by: user.id, decided_at: now, decision_note: comment || '' });
     tx.log('purchase.inventory_adjustment', a.id, 'reject', comment || '');
+    if (a.physical_count_id && typeof dtPcAfterAdj_ === 'function') dtPcAfterAdj_(tx, user, a, decision === 'reject' ? 'rejected' : 'sent back');
     return { status: 'rejected', no: a.adj_no };
   }
 };

@@ -352,6 +352,7 @@ var Stock = {
           return Stock._join(Stock._move(tx, user, parts.map(function (x) { return Object.assign({}, m, { location_id: x.loc, qty_out: x.q, exact: true, noLots: true }); })), m);
         }
       }
+      if (typeof dtPcFreezeCheck_ === 'function') dtPcFreezeCheck_(user, m);   // Drop 9.4: places being counted with a freeze
       var avg = b.on_hand > 0 ? b.value / b.on_hand : Number(m.unit_cost || 0);
       var unit = qin ? Number(m.unit_cost || 0) : avg;
       if (qout && b.on_hand - qout < -0.00001 && !(loc && dtBool_(loc.allow_negative))) throw new DtError('stock', 'msg.not_enough_stock', [{ field: 'qty', code: 'stock', message: 'Stock is not enough: ' + Ledger.r2(b.on_hand) + ' left', n: b.on_hand }]);

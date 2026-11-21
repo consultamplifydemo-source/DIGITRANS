@@ -752,7 +752,18 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var set32 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set32[x.key] = true; });
     add('cfg', 'settings', DROP93_SETTINGS_.filter(function (x) { return !set32[x[0]]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
   }
+  // 33. Drop 9.4: stock counts. The number series CNT and the settings (blind counts; full counts freeze; ABC 80 / 95; 30, 90, 180 days).
+  if (company) {
+    var set33 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set33[x.key] = true; });
+    add('cfg', 'settings', DROP94_SETTINGS_.filter(function (x) { return !set33[x[0]]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
+    var fy33 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    var ns33 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { ns33[n.document_type] = true; });
+    if (fy33 && !ns33['physical_count']) add('mdm', 'number_series', [{ document_type: 'physical_count', fiscal_year_id: fy33.id, pattern: 'CNT/{FY}/####', next_number: 1 }]);
+  }
 }
+/** Drop 9.4 settings: [key, value, module]. */
+var DROP94_SETTINGS_ = [['count.blind', 'yes', 'X1'], ['count.freeze_full', 'yes', 'X1'], ['count.recount_above_pct', '5', 'X1'], ['count.abc_a_pct', '80', 'X1'], ['count.abc_b_pct', '95', 'X1'],
+  ['count.days_a', '30', 'X1'], ['count.days_b', '90', 'X1'], ['count.days_c', '180', 'X1'], ['count.cycle_per_day', '20', 'X1']];
 /** Drop 9.3 settings: [key, value, module]. */
 var DROP93_SETTINGS_ = [['storage.params', 'temperature,humidity,class,hazard,odour,allergens,keep_away,light,cold_chain,pests,stacking', 'X1'], ['storage.check', 'advise', 'X1'], ['storage.hold_on_breach', 'no', 'X1']];
 /** Drop 9.2 settings: [key, value, module]. */

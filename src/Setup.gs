@@ -316,6 +316,7 @@ function jobNightly() {
   if (typeof dtReceivablesNightly_ === 'function') Jobs.run('cheques', function () { return dtReceivablesNightly_(user); });
   if (typeof dtReturnsNightly_ === 'function') Jobs.run('quarantine', function () { return dtReturnsNightly_(user); });
   if (typeof dtBatchNightly_ === 'function') Jobs.run('batches', function () { return dtBatchNightly_(user); });
+  if (typeof dtPcNightly_ === 'function') Jobs.run('count_abc', function () { return dtPcNightly_(user); });
   if (typeof dtHrNightly_ === 'function') Jobs.run('hr_moves_exits', function () { return dtHrNightly_(user); });
   if (typeof dtAttNightly_ === 'function') Jobs.run('attendance', function () { return dtAttNightly_(user); });
   if (typeof dtRecNightly_ === 'function') Jobs.run('recruitment', function () { return dtRecNightly_(user); });
