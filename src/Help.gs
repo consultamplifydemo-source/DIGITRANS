@@ -766,6 +766,43 @@ var HELP_TOPICS = [
       ['How the classes are worked out', 'From the value of goods used this year: the items making up most of it are A (counted most often), the next are B, the rest C. They are worked out on the 1st of each month, or with Work out ABC now.']
     ],
     rel: ['adjustments', 'locations', 'batches', 'approve'] },
+  { id: 'picks', g: 'stores', tiles: ['picks'], icon: 'checklist', pages: ['picks', 'pickView'], t: 'Pick lists', flow: 'warehouse',
+    by: ['purchase.pick_list.create', 'purchase.pick_list.edit', 'sales.package.create'],
+    kw: 'pick list picking picker pick bin shelf batch fefo short pick packing package carton packing list scan scanner qr barcode wave',
+    sum: 'A list of where to take the goods for a request or an order, place by place. The picker confirms each line, then the goods are given or sent exactly as picked.',
+    steps: [
+      ['Make a pick list', 'On the Make a pick list tab, each request or order waiting shows what can be picked now. Change a quantity if you need less and tap Make a pick list.'],
+      ['Walk the list', 'The lines are grouped by place in walking order. Each line says the item, the batch and how much to pick. Batches due first come first, and for a customer only batches with enough shelf life left.'],
+      ['Pick each line', 'Type what you took, 0 if nothing was there, and tap Save the picks as you go. Tap the scan button on a line to scan the place and the batch label.'],
+      ['Another place or batch', 'Scan the label of the place or batch you took it from, or tap Take from another place for what is still short. Another batch than the one due first needs a reason.'],
+      ['Done picking', 'Tap Done picking when every line has a quantity. Lines picked short are told to the store manager and to the person who asked.'],
+      ['Packing', 'For an order, after picking, put the goods into packages: the kind, the weight, the size and what goes in each. Tap Save the packing, then print the packing list and the package labels.'],
+      ['Give or send', 'For a request, tap Give what was picked. For an order, open Deliver: the order shows the picked list; fill the vehicle and tap Send what was picked.']
+    ],
+    ifs: [
+      ['Someone took the goods meanwhile', 'A pick list does not hold the stock. Giving or sending says what is missing: correct the line from where the goods are now.'],
+      ['The company asks for scanning', 'The setting says what must be scanned on each picked line: the place, or the place and the batch. Done picking says which lines still need it.'],
+      ['Pick lists are required', 'Then Give from store and Deliver refuse goods out of a store with bins unless they come from a pick list.'],
+      ['Packing is required', 'Then an order is sent only when everything picked is in a package.'],
+      ['The list is not needed any more', 'Write why and tap Cancel the pick list. The request or order can be picked again.']
+    ],
+    rel: ['labels', 'issue', 'deliver', 'putaway'] },
+  { id: 'labels', g: 'stores', tiles: ['labels'], icon: 'qr_code_2', pages: ['labels', 'labelSheet'], t: 'Labels', flow: 'warehouse',
+    by: ['mdm.location.label'],
+    kw: 'label labels qr code barcode print sticker bin label batch label package label scan scanner camera',
+    sum: 'Print QR labels for places, batches, items and packages. The phone camera or a hand-held scanner reads them on the stores screens.',
+    steps: [
+      ['Pick what to label', 'Choose Places, Batches, Items or Packages, search, and tick the ones to print.'],
+      ['Pick the size', 'Choose 50 × 25 mm or 100 × 50 mm for a label printer, or an A4 sheet of 24. For batches you may print the quantity held.'],
+      ['Print', 'Tap Show the labels, then Print. Each label has a QR code and the code in letters, so it can be typed if it cannot be scanned.'],
+      ['Scan', 'On Pick lists, Put away, Stock counts and Receive goods, tap Scan: point the camera at the label, or type the code. A hand-held scanner types it for you.']
+    ],
+    ifs: [
+      ['The camera does not open', 'Allow the camera for this page in the browser, or type the code in the box.'],
+      ['The QR codes do not show', 'The labels need the internet to draw the codes. Without it they show the code in letters only.'],
+      ['A label is for something else', 'The screen says so and nothing changes.']
+    ],
+    rel: ['picks', 'locations', 'batches', 'counts'] },
   { id: 'env_log', g: 'stores', tiles: ['env_log'], icon: 'thermostat', pages: ['envLog'], t: 'Storage readings', flow: 'warehouse',
     by: ['purchase.environment_reading.create', 'purchase.environment_reading.view'],
     kw: 'temperature humidity reading logger data logger cold room out of range breach hold csv',
@@ -1489,9 +1526,12 @@ var HELP_FLOWS = [
       ['g', 'step', 3, 4, 'Stock adjustment', 'adjustments'],
       ['g2', 'decision', 3, 5, 'Above the limit?', 'adjustments'],
       ['g3', 'step', 4, 5, 'Approved in Approvals', 'approve'],
-      ['g4', 'auto', 3, 6, 'Stock and accounts posted', 'adjustments']
+      ['g4', 'auto', 3, 6, 'Stock and accounts posted', 'adjustments'],
+      ['p', 'step', 1, 5, 'Pick list: walk the bins, scan the labels', 'picks'],
+      ['p2', 'step', 1, 6, 'Pack the goods for an order', 'picks'],
+      ['p3', 'auto', 1, 7, 'Given or sent exactly as picked', 'picks']
     ],
-    edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'No'], ['c', 'd', 'Yes'], ['d', 'e'], ['f', 'f2'], ['f2', 'f3', 'No'], ['f2', 'f4', 'Yes'], ['f4', 'f5'], ['f5', 'f6', 'short', 'dash'],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'No'], ['c', 'd', 'Yes'], ['d', 'e'], ['e', 'p', 'or', 'dash'], ['p', 'p2'], ['p2', 'p3'], ['f', 'f2'], ['f2', 'f3', 'No'], ['f2', 'f4', 'Yes'], ['f4', 'f5'], ['f5', 'f6', 'short', 'dash'],
       ['g', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g3', 'g4']] },
 
   { id: 'batches', t: 'Batches: from receipt to recall', icon: 'batch_prediction',

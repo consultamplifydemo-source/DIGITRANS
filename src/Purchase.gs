@@ -361,7 +361,7 @@ function apiIssuesPending_(p, user) {
       var left = dtToBuy_(l), have = Math.max(0, Ledger.r2(bal[l.item_id] || 0));
       return { lineId: l.id, itemId: l.item_id, item: items[l.item_id].name, uom: l.uom_code, asked: dtNum_(l.qty), issued: dtNum_(l.issued_qty), left: left, available: have, canGive: Math.min(left, have), batch: Stock.tracked(items[l.item_id]) };
     });
-    return { id: r.id, no: r.pr_no, date: r.request_date, by: names[r.requested_by], source: r.source, neededBy: r.needed_by, lines: lines };
+    return { id: r.id, no: r.pr_no, date: r.request_date, by: names[r.requested_by], source: r.source, neededBy: r.needed_by, lines: lines, picked: typeof dtPickReady_ === 'function' ? dtPickReady_('issue', r.id) : [] };
   }).filter(function (r) { return r.lines.length; });
 }
 
@@ -370,19 +370,23 @@ function apiIssueCreate_(p, user) {
   var r = Store.get('purchase.purchase_request', p.requestId); if (!r) throw new DtError('not_found', 'Not found');
   if (!dtReqOpen_(r)) throw new DtError('invalid', 'This request is ' + r.status.replace('_', ' '));
   var lines = dtReqLines_(r.id), items = dtItemsById_(), loc = dtMainStore_(user), want = [];
+  // Drop 9.5: from a picked pick list the goods go out exactly as picked; else pick.required may send the store to one
+  var pk = p.pickListId && typeof dtPickForPost_ === 'function' ? dtPickForPost_(user, p.pickListId, 'issue', r.id) : null;
+  if (pk) p.lines = Object.keys(pk.qty).map(function (id) { return { lineId: id, qty: pk.qty[id] }; });
+  else if (typeof dtPickRequired_ === 'function') dtPickRequired_(user, 'issues', loc);
   (p.lines || []).forEach(function (x) {
     var l = lines.filter(function (y) { return y.id === x.lineId; })[0], q = dtNum_(x.qty);
     if (!l || q <= 0) return;
     if (q > dtToBuy_(l) + 1e-9) throw new DtError('invalid', 'invalid', [{ field: 'qty', message: items[l.item_id].name + ': only ' + dtToBuy_(l) + ' still asked for' }]);
-    var ch = dtLotChosen_(user, items[l.item_id], loc, q, x.lots, x.pick_reason, { field: 'lots' });   // Drop 9.2: batches chosen by the store (else earliest due first)
-    want.push({ l: l, q: q, it: items[l.item_id], lots: ch ? ch.lots : null, why: ch ? ch.reason : '' });
+    var ch = pk ? null : dtLotChosen_(user, items[l.item_id], loc, q, x.lots, x.pick_reason, { field: 'lots' });   // Drop 9.2: batches chosen by the store (else earliest due first)
+    want.push({ l: l, q: q, it: items[l.item_id], lots: ch ? ch.lots : null, why: ch ? ch.reason : '', picks: pk ? pk.picks[l.id] : null });
   });
   if (!want.length) throw new DtError('invalid', 'Enter how much you are giving');
   var res = {};
   Tx.run('store_issue', user, function (tx) {
     var date = dtDay_(p.date), value = 0, byLedger = {};
     var moves = Stock.move(tx, user, want.map(function (w) {
-      return { movement_type: r.source === 'production_store' ? 'issue_production' : 'issue_internal', date: date, item_id: w.it.id, location_id: loc, qty_out: w.q, lots: w.lots, pick_reason: w.why, source_table: 'purchase.purchase_request', source_id: r.id };
+      return { movement_type: r.source === 'production_store' ? 'issue_production' : 'issue_internal', date: date, item_id: w.it.id, location_id: loc, qty_out: w.q, lots: w.lots, picks: w.picks, pick_reason: w.why, source_table: 'purchase.purchase_request', source_id: r.id };
     }));
     want.forEach(function (w, i) {
       var v = -dtNum_(moves[i].value); value += v;
@@ -397,6 +401,7 @@ function apiIssueCreate_(p, user) {
       Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.stock_ledger', sourceId: moves[0].id, module: 'X1', narration: 'Material given against ' + r.pr_no, lines: jl });
     }
     dtRequestStatus_(tx, r, lines);
+    if (pk) dtPickPosted_(tx, user, pk, '');
     res.value = value; res.given = want.map(function (w) { return { item: w.it.name, qty: w.q }; });
   });
   return { result: res, pending: apiIssuesPending_({}, user) };
@@ -905,7 +910,7 @@ function apiGrnPending_(p, user) {
       gates: gates, gateRequired: gateReq && o.po_type !== 'service',
       lines: lines.map(function (l) {
         var it = items[l.item_id] || {}, cl = qc && it.kind !== 'service' ? dtChecklistFor_(it.id, 'receiving', today) : null;
-        return { poLineId: l.id, item: it.name, uom: l.uom_code, factor: dtLineF_(l), base: it.base_uom, ordered: dtNum_(l.qty), received: dtNum_(l.accepted_qty), left: dtToReceive_(l), due: l.delivery_date || o.expected_date || '',
+        return { poLineId: l.id, itemId: l.item_id || "", item: it.name, uom: l.uom_code, factor: dtLineF_(l), base: it.base_uom, ordered: dtNum_(l.qty), received: dtNum_(l.accepted_qty), left: dtToReceive_(l), due: l.delivery_date || o.expected_date || '',
           inspect: qc && it.kind !== 'service' && (!!cl || dtBool_(it.inspection_required)) && !(cl && byReceiver), checklist: cl && byReceiver ? { version: dtNum_(cl.cl.version_no), params: cl.params.map(dtParamOut_) } : null,
           coa: dtBool_(l.coa_required) || dtBool_(it.coa_required), expiry: dtBool_(it.has_expiry) || /expiry/.test(String(it.tracking || '')), batch: Stock.tracked(it), shelfLife: dtNum_(it.shelf_life_days) };
       }) };

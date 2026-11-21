@@ -213,7 +213,7 @@ function apiPcGet_(p, user) {
   var names = dtNames_(), items = dtItemsById_(), rev = user.can('purchase.physical_count.review'), hide = dtBool_(c.blind) && !rev;
   var lines = dtPcLines_(c).map(function (l) {
     var it = items[l.item_id] || {}, lot = l.lot_id ? Store.get('purchase.stock_lot', l.lot_id) || {} : null, d = dtPcVar_(l);
-    var o = { id: l.id, item: it.name || '', itemId: l.item_id, code: it.code || '', uom: it.base_uom || '', place: dtLocPath_(l.location_id), placeId: l.location_id,
+    var o = { id: l.id, item: it.name || '', itemId: l.item_id, code: it.code || '', uom: it.base_uom || '', place: dtLocPath_(l.location_id), placeId: l.location_id, lotId: l.lot_id || '',
       batch: lot ? lot.lot_no || '' : l.batch_no || '', expiry: lot && lot.expiry_date ? dtYmd_(lot.expiry_date) : l.expiry_date ? dtYmd_(l.expiry_date) : '', found: dtBool_(l.found),
       status: l.status, counted: l.counted_qty === '' || l.counted_qty == null ? '' : dtNum_(l.counted_qty), by: names[l.counted_by] || '', at: l.counted_at || '', note: l.note || '' };
     if (l.status === 'recount' && !rev) o.counted = '';

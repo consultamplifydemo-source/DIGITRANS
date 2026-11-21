@@ -286,6 +286,13 @@ mark{background:#FDE68A;color:inherit;border-radius:3px;padding:0 1px}
 .hpanel{background:var(--card);border:2px solid var(--accent);border-radius:14px;padding:12px 14px;margin-top:8px}
 .helplink{margin-top:10px}
 @media print{.hlp{display:none!important}}
+/* Drop 9.5: labels (sizes in mm for label printers and an A4 sheet of 24) */
+.lbsheet{display:flex;flex-wrap:wrap;gap:4mm}.lbl{box-sizing:border-box;border:1px dashed #999;background:#fff;color:#000;display:flex;gap:2mm;padding:2mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
+.lbl .qr{flex:none;height:100%;aspect-ratio:1}.lbl .lt{display:flex;flex-direction:column;min-width:0;overflow:hidden;font-size:2.6mm;line-height:1.2}.lbl .lt>*{flex:none}.lbl .lt b{font-size:3.4mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lbl .code{font-family:monospace;font-size:3mm;font-weight:700}
+.s50x25 .lbl{width:50mm;height:25mm}.s100x50 .lbl{width:100mm;height:50mm;padding:3mm}.s100x50 .lt{font-size:3.6mm}.s100x50 .lt b{font-size:5mm}.s100x50 .code{font-size:4.2mm}
+.sa4{gap:0}.sa4 .lbl{width:70mm;height:37mm;border-color:#ddd}
+.lbl .noqr{flex:none;width:18mm;display:flex;align-items:center;justify-content:center;border:1px solid #000;font-size:2.4mm;text-align:center}
+@media print{.lbl{border-color:transparent}@page{margin:5mm}}
 </style>
 </head>
 <body>
@@ -1467,6 +1474,7 @@ function drawDeliver() {
   var rows = S.dpend;
   $('#app').innerHTML = bar(I('deliver').caption, 'local_shipping', true) + '<main>' + (rows.length ? rows.map(function (o, i) {
     return '<div class="card"><div class="row">' + ms('storefront', 'color:#8A3B0B') + '<span class="grow"><b>' + esc(o.customer) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span></span></div>' +
+      (typeof pkReady === 'function' ? pkReady(o.picked, 'deliverPicked') : '') +
       o.lines.map(function (l, j) {
         return '<div class="line" data-f="line' + j + '"><div class="row"><b class="grow">' + esc(l.item) + '</b><span class="muted">' + l.delivered + ' / ' + l.ordered + ' ' + esc(l.uom) + '</span></div>' +
           '<div class="row"><div class="qty"><input id="dq' + i + '_' + j + '" inputmode="decimal" aria-label="' + esc(T('field.qty', 'Quantity')) + '" value="' + l.canSend + '"></div><span class="muted grow">' + esc(l.uom) + (l.factor && l.factor !== 1 ? ' · ' + l.factor + ' ' + esc(l.base) + ' ' + esc(T('un.each', 'each')) : '') + '</span>' +
@@ -1708,6 +1716,7 @@ function drawIssue() {
     '<button class="btn ghost" onclick="runReorder()">' + ms('autorenew') + esc(T('action.reorder', 'Check reorder levels')) + '</button>' +
     (rows.length ? rows.map(function (r, i) {
       return '<div class="card" data-f="iss' + i + '"><div class="row">' + ms(r.source === 'production_store' ? 'precision_manufacturing' : 'add_task', 'color:#1D4E89') + '<span class="grow"><b>' + esc(r.by) + '</b><br><span class="muted">' + esc(r.no) + (r.neededBy ? ' · ' + fdate(r.neededBy) : '') + '</span></span></div>' +
+        (typeof pkReady === 'function' ? pkReady(r.picked, 'givePicked') : '') +
         r.lines.map(function (l, j) {
           return '<div class="line"><div class="row"><b class="grow">' + esc(l.item) + '</b><span class="muted">' + esc(T('field.in_stock', 'In stock')) + ' ' + l.available + '</span></div>' +
             '<div class="row">' + qtyBox('iq' + i + '_' + j, l.canGive) + '<span class="muted grow">/ ' + l.left + ' ' + esc(l.uom) + '</span>' + (l.canGive < l.left ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('field.to_buy', 'To buy')) + ' ' + r2(l.left - l.canGive) + '</span>' : '') + '</div>' +
@@ -2424,7 +2433,7 @@ function liveCheck(key) {
 /* ---------------- receive goods: gate entry, challan, batch, CoA, checklist ---------------- */
 function drawReceive() {
   var rows = S.grn; LIVE_PARAMS = {};
-  $('#app').innerHTML = bar(T('page.receive', 'Receive goods'), 'inventory', true) + '<main>' + (rows.length ? rows.map(function (o, i) {
+  $('#app').innerHTML = bar(T('page.receive', 'Receive goods'), 'inventory', true) + '<main>' + (rows.length && typeof scanBtn === 'function' ? scanBtn('rcvScan()') : '') + (rows.length ? rows.map(function (o, i) {
     return '<div class="card" data-f="grn' + i + '"><div class="row">' + ms(o.type === 'service' ? 'handyman' : 'local_shipping', 'color:#1D4E89') + '<span class="grow"><b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + (o.expected ? ' · ' + fdate(o.expected) : '') + '</span></span>' +
       (o.overdue ? '<span class="chip" style="background:#FDE8E8;color:#9A3412">' + esc(T('field.overdue', 'Overdue')) + '</span>' : '') + '</div>' +
       (o.mine ? '<div class="banner">' + ms('front_hand') + '<span>' + esc(T('msg.not_own_order', 'You raised this order: someone else must receive it')) + '</span></div>' :
@@ -3557,7 +3566,7 @@ function openModal(title, icon, html) {
   if (S.dirty) { delete S.dirty.sheet; [].forEach.call(m.querySelectorAll('.card'), function (c) { delete S.dirty[gateKey(c)]; }); if (S.gateReady !== 'all') armGates(); }
   var f = m.querySelector('input,select'); if (f) f.focus();
 }
-function closeModal() { var m = $('#modal'); if (m) m.remove(); document.body.classList.remove('modal-open'); }
+function closeModal() { if (typeof scanStop === 'function') scanStop(); var m = $('#modal'); if (m) m.remove(); document.body.classList.remove('modal-open'); }
 function addLink(icon, text, onclick) { return '<button type="button" class="linkbtn" onclick="' + onclick + '">' + ms(icon, 'font-size:18px') + esc(text) + '</button>'; }
 
 /* A new item from inside an order: done(item) gets {id, name, uom, kind, rate, gst, taxOk}. */
@@ -4202,9 +4211,9 @@ function pcLineHead(l) {
     (l.found ? ' <span class="chip">' + esc(opt('found')) + '</span>' : '') + (l.status === 'recount' ? ' <span class="chip" style="background:#FEF0C7;color:#93370D">' + esc(opt('recount')) + '</span>' : '');
 }
 function pcCountHtml(c) {
-  var html = '<div class="card"><b class="row">' + ms('edit') + esc(pcT('counted', 'Counted')) + '<span class="muted grow" style="text-align:right">' + c.left + ' ' + esc(pcT('left', 'left to count')) + '</span></b></div>';
+  var html = '<div class="card"><b class="row">' + ms('edit') + esc(pcT('counted', 'Counted')) + '<span class="muted grow" style="text-align:right">' + c.left + ' ' + esc(pcT('left', 'left to count')) + '</span></b>' + (typeof scanBtn === 'function' ? scanBtn('pcScan()') : '') + '</div>';
   pcGroups(c.lines).forEach(function (g) {
-    html += '<div class="card list"><b class="row">' + ms('shelves') + esc(g.place) + '</b>' + g.rows.map(function (x) {
+    html += '<div class="card list" id="pcg_' + g.rows[0][0].placeId + '"><b class="row">' + ms('shelves') + esc(g.place) + '</b>' + g.rows.map(function (x) {
       var l = x[0], j = x[1];
       return '<div class="item" style="flex-wrap:wrap"><span class="grow">' + pcLineHead(l) + (l.book !== undefined ? '<br><span class="muted">' + esc(pcT('book', 'Book')) + ' ' + pcNum(l.book) + ' ' + esc(l.uom) + '</span>' : '') + '</span>' +
         '<label style="min-width:120px">' + esc(pcT('counted', 'Counted')) + ' (' + esc(l.uom) + ')<div class="qty"><input id="pc_q' + j + '" data-f="l_' + l.id + '" inputmode="decimal" value="' + esc(l._typed !== undefined ? l._typed : pcNum(l.counted)) + '"' + (l.status === 'counted' ? '' : ' placeholder="?"') + '></div></label></div>';
@@ -4264,6 +4273,375 @@ function pcClose() {
   });
 }
 function pcCancel() { var c = S.pcv; call('counts.cancel', { id: c.id, version: c.version, reason: v('pc_cr') }, function (d) { S.pcv = d; PAGES.countView(); toast(opt('cancelled'), 'cancel'); }); }
+
+/* ================= Drop 9.5: picking, packing, labels and scanning ================= */
+REF_OPEN['purchase.pick_list'] = 'openPick';
+NOTICE_ICON.picks = 'checklist'; NOTICE_PAGE.picks = 'picks';
+function pkT(k, d) { return T('pk.' + k, d); }
+function pkNum(n) { return n == null || n === '' ? '' : String(Math.round(Number(n) * 10000) / 10000); }
+
+/* ---- the scanner: the camera (the browser's own barcode reader, else jsQR) or a hand-held scanner that types the code and Enter ---- */
+var JSQR_URL = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+function withJsQr(done) {
+  if (window.jsQR) return done();
+  var s = document.createElement('script'); s.src = JSQR_URL; s.onload = done; s.onerror = function () { toast(pkT('no_reader', 'The camera reader could not load: type the code'), 'error'); }; document.head.appendChild(s);
+}
+function scanOpen(title, cb) {
+  S.scanCb = cb;
+  openModal(title || I('scan').caption, 'qr_code_scanner', '<video id="scv" playsinline muted style="width:100%;max-height:45vh;background:#000;border-radius:12px;display:none"></video>' +
+    '<span class="muted" id="scmsg">' + esc(pkT('scan_hint', 'Point the camera at the label, or type the code. A hand-held scanner types it for you.')) + '</span>' +
+    '<label class="f">' + esc(pkT('code', 'Code')) + '<input id="sc_code" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key===\'Enter\'){event.preventDefault();scanTyped()}"></label>' +
+    '<div class="row"><button class="btn ghost grow" onclick="scanCamera()">' + ms('photo_camera') + esc(pkT('camera', 'Use the camera')) + '</button>' +
+    '<button class="btn grow" onclick="scanTyped()">' + ms('search') + esc(pkT('find', 'Find')) + '</button></div>');
+}
+function scanTyped() { var c = v('sc_code').trim(); if (c) scanGot(c); }
+function scanStop() { if (S.scStop) { try { S.scStop(); } catch (e) {} S.scStop = null; } }
+function scanGot(code) {
+  scanStop(); var cb = S.scanCb;
+  call('scan.resolve', { code: code }, function (d) {
+    if (!d.matches.length) {
+      var m = $('#scmsg'), t = pkT('not_found', 'Nothing has this code') + ': ' + code;
+      if (m) { m.textContent = t; m.style.color = '#B42318'; var f = $('#sc_code'); if (f) { f.value = ''; f.focus(); } } else toast(t, 'error');
+      return;
+    }
+    closeModal(); if (cb) cb(d.matches, code);
+  });
+}
+function scanCamera() {
+  var vid = $('#scv');
+  if (!vid || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { toast(pkT('no_camera', 'No camera here: type the code'), 'error'); return; }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (stream) {
+    if (!$('#scv')) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+    vid.srcObject = stream; vid.style.display = 'block'; try { vid.play(); } catch (e) {}
+    var live = true, timer = null;
+    S.scStop = function () { live = false; if (timer) clearTimeout(timer); stream.getTracks().forEach(function (t) { t.stop(); }); };
+    var found = function (c) { if (live && c) { live = false; scanGot(String(c)); } };
+    if (window.BarcodeDetector) {
+      var det; try { det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'code_39', 'upc_a'] }); } catch (e) { det = new BarcodeDetector(); }
+      var tick = function () { if (!live) return; det.detect(vid).then(function (r) { if (r && r.length) found(r[0].rawValue); else timer = setTimeout(tick, 250); }, function () { timer = setTimeout(tick, 500); }); };
+      tick();
+    } else withJsQr(function () {
+      var cv = document.createElement('canvas'), cx = cv.getContext('2d');
+      var tick = function () {
+        if (!live) return;
+        if (vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; cx.drawImage(vid, 0, 0); var im = cx.getImageData(0, 0, cv.width, cv.height), r = window.jsQR(im.data, im.width, im.height); if (r && r.data) { found(r.data); return; } }
+        timer = setTimeout(tick, 300);
+      };
+      tick();
+    });
+  }, function () { toast(pkT('no_camera', 'No camera here: type the code'), 'error'); });
+}
+function scanBtn(onclick, label) { return '<button class="btn ghost noprint" onclick="' + onclick + '">' + ms('qr_code_scanner') + esc(label || I('scan').caption) + '</button>'; }
+function scanFlash(el) { if (!el) return; el.scrollIntoView({ block: 'center' }); el.style.outline = '3px solid var(--brand)'; setTimeout(function () { el.style.outline = ''; }, 1800); var f = el.querySelector('input'); if (f) f.focus(); }
+
+/* ---- QR codes, drawn in the page (qrcode-generator from cdnjs) ---- */
+var QR_URL = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+function withQr(done) {
+  if (window.qrcode) return done();
+  var s = document.createElement('script'); s.src = QR_URL; s.onload = done; s.onerror = function () { toast(pkT('no_qr', 'The QR maker could not load: the labels show the code in letters'), 'error'); done(); }; document.head.appendChild(s);
+}
+function qrSvg(text) {
+  if (!window.qrcode) return '';
+  try {
+    var q = window.qrcode(0, 'M'); q.addData(text); q.make();
+    var n = q.getModuleCount(), d = '';
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+    return '<svg class="qr" viewBox="-2 -2 ' + (n + 4) + ' ' + (n + 4) + '" shape-rendering="crispEdges" role="img" aria-label="QR ' + esc(text) + '"><rect x="-2" y="-2" width="' + (n + 4) + '" height="' + (n + 4) + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+  } catch (e) { return ''; }
+}
+
+/* ---- pick lists ---- */
+PAGES.picks = function () { call('picks.list', {}, function (d) { S.pk = d; S.pkTab = S.pkTab || 'lists'; drawPicks(); }); };
+function drawPicks() {
+  var d = S.pk, waiting = d.issues.length + d.deliveries.length, html = bar(I('picks').caption, 'checklist', true) + '<main>';
+  html += '<div class="row" role="tablist">' + [['lists', 'checklist', I('picks').caption], ['start', 'playlist_add', pkT('start', 'Make a pick list') + (waiting ? ' (' + waiting + ')' : '')]].map(function (t) {
+    return '<button role="tab" aria-selected="' + (S.pkTab === t[0]) + '" class="btn grow ' + (S.pkTab === t[0] ? '' : 'ghost') + '" onclick="S.pkTab=\'' + t[0] + '\';drawPicks()">' + ms(t[1]) + esc(t[2]) + '</button>';
+  }).join('') + '</div>';
+  if (S.pkTab === 'start') {
+    html += d.issues.map(function (r, i) { return pkSrcCard('issue', r, i); }).join('') + d.deliveries.map(function (o, i) { return pkSrcCard('delivery', o, i); }).join('');
+    if (!waiting) html += emptyCard('task_alt', 'pk.nothing', 'Nothing waiting to be picked');
+  } else html += d.lists.length ? '<div class="card list">' + d.lists.map(function (k) {
+    return '<div class="item notice-row" role="button" tabindex="0" onclick="openPick(\'' + k.id + '\')">' + ms(k.kind === 'issue' ? 'move_item' : 'local_shipping', 'color:var(--brand-text)') +
+      '<span class="grow"><b>' + esc(k.no) + '</b> ' + stChip(k.status) + '<br><span class="muted">' + esc(opt(k.kind)) + ' · ' + esc(k.source || '') + ' · ' + esc(k.who) + ' · ' + fdate(k.at) + '</span></span>' +
+      '<span style="text-align:right"><b>' + k.done + ' / ' + k.lines + '</b>' + (k.short ? '<br><span class="chip" style="background:#FEF0C7;color:#93370D">' + k.short + ' ' + esc(opt('short')) + '</span>' : '') + '</span></div>';
+  }).join('') + '</div>' : emptyCard('checklist', 'pk.none', 'No pick lists yet');
+  $('#app').innerHTML = html + '</main>';
+}
+function pkSrcCard(kind, s, i) {
+  var key = kind.charAt(0) + i;
+  return '<div class="card" data-f="' + key + '"><div class="row">' + ms(kind === 'issue' ? 'move_item' : 'local_shipping', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(kind === 'issue' ? s.by : s.customer) + '</b><br><span class="muted">' +
+    esc(opt(kind)) + ' · ' + esc(s.no) + (s.neededBy ? ' · ' + fdate(s.neededBy) : s.date ? ' · ' + fdate(s.date) : '') + '</span></span></div>' +
+    s.lines.map(function (l, j) {
+      return '<div class="line"><div class="row"><b class="grow">' + esc(l.item) + '</b>' + (l.onList ? '<span class="muted">' + esc(pkT('on_list', 'On a list')) + ' ' + l.onList + '</span>' : '') + '</div>' +
+        '<div class="row">' + qtyBox('pkq' + key + '_' + j, l.canPick) + '<span class="muted grow">/ ' + l.canPick + ' ' + esc(l.uom) + '</span></div></div>';
+    }).join('') + '<button class="btn" onclick="startPick(\'' + kind + '\',' + i + ')">' + ms('playlist_add_check') + esc(pkT('start', 'Make a pick list')) + '</button></div>';
+}
+function startPick(kind, i) {
+  var s = kind === 'issue' ? S.pk.issues[i] : S.pk.deliveries[i], key = kind.charAt(0) + i;
+  var p = { kind: kind, lines: s.lines.map(function (l, j) { return { lineId: kind === 'issue' ? l.lineId : l.soLineId, qty: Number(v('pkq' + key + '_' + j)) || 0 }; }) };
+  if (kind === 'issue') p.requestId = s.id; else p.orderId = s.id;
+  call('picks.start', p, function (r) {
+    toast(r.no, 'checklist');
+    if (r.short && r.short.length) toast(pkT('short_plan', 'Not in stock to pick') + ': ' + r.short.map(function (x) { return x.item + ' ' + x.qty; }).join(', '), 'warning');
+    openPick(r.id);
+  });
+}
+function openPick(id) { call('picks.get', { id: id }, function (k) { S.pkv = k; S.pkPack = null; go('pickView'); }); }
+PAGES.pickView = function () { if (!S.pkv) { go('picks'); return; } drawPick(); };
+/** Lines grouped by place, in walking order. */
+function pkGroups(lines) { var g = [], at = {}; lines.forEach(function (l, j) { var key = l._loc || l.placeId; if (!(key in at)) { at[key] = g.length; g.push({ id: key, place: l._place || l.place, code: l._loc ? '' : l.placeCode, rows: [] }); } g[at[key]].rows.push([l, j]); }); return g; }
+function pkKeep() {
+  var k = S.pkv; if (!k) return;
+  k.lines.forEach(function (l, j) { if ($('#pk_q' + j)) l._typed = v('pk_q' + j); if ($('#pk_r' + j)) l._reason = v('pk_r' + j); });
+}
+function pkLotOff(l) { var cur = l._lot !== undefined ? l._lot : l.lotId; return !l.added && cur !== l.planLotId; }
+function drawPick() {
+  var k = S.pkv, can = k.can, html = bar(k.no, 'checklist', true) + '<main>';
+  html += '<div class="card"><div class="row">' + stChip(k.status) + '<span class="muted grow">' + esc(opt(k.kind)) + ' · ' + esc(k.source || '') + ' · ' + esc(k.who) + '</span></div>' +
+    '<span class="muted">' + esc(k.store) + ' · ' + fdate(k.at) + ' · ' + esc(k.by) + (k.pickedBy ? ' · ' + esc(opt('picked')) + ': ' + esc(k.pickedBy) : '') + (k.delivery ? ' · ' + esc(k.delivery) : '') + '</span>' +
+    (k.short ? '<span><span class="chip" style="background:#FEF0C7;color:#93370D">' + ms('warning', 'font-size:16px') + k.short + ' ' + esc(opt('short')) + '</span></span>' : '') +
+    (k.cancelReason ? '<p style="margin:0">' + esc(k.cancelReason) + '</p>' : '') +
+    (can.pick && k.settings.scan !== 'none' ? '<div class="banner">' + ms('qr_code_scanner') + '<span>' + esc(opt(k.settings.scan)) + '</span></div>' : '') +
+    '<div class="row noprint">' + (can.pick ? scanBtn('pkScanAny()') : '') + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div></div>';
+  pkGroups(k.lines).forEach(function (g) {
+    html += '<div class="card list" id="pkg_' + g.id + '"><b class="row">' + ms('shelves') + '<span class="grow">' + esc(g.place) + '</span>' + (g.code ? '<span class="chip">' + esc(g.code) + '</span>' : '') + '</b>' + g.rows.map(function (x) {
+      var l = x[0], j = x[1], lot = l._lotNo !== undefined ? l._lotNo : l.lot, picked = l._typed !== undefined ? l._typed : pkNum(l.picked);
+      var head = '<b>' + esc(l.item) + '</b>' + (l.code ? ' · ' + esc(l.code) : '') + (l.added ? ' <span class="chip">' + esc(pkT('added', 'Taken from another place')) + '</span>' : '') +
+        (lot ? '<br><span class="muted">' + esc(T('field.batch', 'Batch or lot')) + ' <b>' + esc(lot) + '</b>' + (l.expiry && l._lotNo === undefined ? ' · ' + esc(T('field.expiry', 'Expiry')) + ' ' + fdate(l.expiry) : '') + '</span>' : '') +
+        (l.planPlace || l._loc ? '<br><span class="muted">' + esc(pkT('planned', 'Planned')) + ': ' + esc(l._loc ? l.place : l.planPlace) + '</span>' : '') +
+        (l.planLot && l._lotNo === undefined ? '<br><span class="muted">' + esc(pkT('planned', 'Planned')) + ': ' + esc(l.planLot) + '</span>' : '');
+      var scans = (l._sp || l.scannedPlace ? '<span class="chip" title="' + esc(pkT('scanned_place', 'Place scanned')) + '">' + ms('shelves', 'font-size:16px') + ms('check', 'font-size:16px') + '</span>' : '') +
+        (l.batch && (l._sb || l.scannedBatch) ? '<span class="chip" title="' + esc(pkT('scanned_batch', 'Batch scanned')) + '">' + ms('batch_prediction', 'font-size:16px') + ms('check', 'font-size:16px') + '</span>' : '');
+      if (!can.pick) return '<div class="item" style="flex-wrap:wrap"><span class="grow">' + head + (l.reason ? '<br><span class="muted">' + esc(l.reason) + '</span>' : '') + (l.by ? '<br><span class="muted">' + esc(l.by) + '</span>' : '') + '</span>' +
+        '<span style="text-align:right"><b>' + (l.picked == null ? '—' : pkNum(l.picked)) + ' / ' + pkNum(l.qty) + ' ' + esc(l.uom) + '</b><br>' + stChip(l.status) + scans + '</span></div>';
+      var shortNow = picked !== '' && Number(picked) < l.qty - 1e-9;
+      return '<div class="item" id="pkl_' + j + '" style="flex-wrap:wrap' + (l.status === 'short' || shortNow ? ';border-left:4px solid #B54708' : '') + '"><span class="grow">' + head + '<br><span class="muted">' + esc(pkT('to_pick', 'To pick')) + ' <b>' + pkNum(l.qty) + ' ' + esc(l.uom) + '</b></span> ' + scans + '</span>' +
+        '<label style="min-width:120px">' + esc(opt('picked')) + ' (' + esc(l.uom) + ')<div class="qty"><input id="pk_q' + j + '" data-f="l_' + l.id + '" inputmode="decimal" value="' + esc(picked) + '" placeholder="?"></div></label>' +
+        '<div class="row" style="flex-basis:100%">' + '<button class="mini" onclick="pkScanLine(' + j + ')" aria-label="' + esc(I('scan').caption) + '">' + ms('qr_code_scanner', 'font-size:18px') + '</button>' +
+        '<button class="linkbtn" onclick="pkOther(' + j + ')">' + ms('add_location_alt', 'font-size:18px') + esc(pkT('other', 'Take from another place')) + '</button></div>' +
+        (pkLotOff(l) ? '<label class="f" style="flex-basis:100%">' + esc(pkT('why_batch', 'Why another batch?')) + '<input id="pk_r' + j + '" data-f="pick_reason" value="' + esc(l._reason !== undefined ? l._reason : l.reason) + '"></label>' : '') + '</div>';
+    }).join('') + '</div>';
+  });
+  if (can.pick) html += '<div class="card noprint"><button class="btn" onclick="savePicks()">' + ms('save') + esc(pkT('save', 'Save the picks')) + '</button>' +
+    '<button class="btn ghost" onclick="pickDone()">' + ms('task_alt') + esc(pkT('done', 'Done picking')) + '</button></div>';
+  if (k.kind === 'delivery' && (can.pack || k.packages.length)) html += pkPackHtml(k);
+  if (can.post) html += '<div class="card noprint">' + (k.kind === 'issue' ? '<button class="btn" onclick="pkGive()">' + ms('move_item') + esc(pkT('give', 'Give what was picked')) + '</button>'
+    : '<span class="muted">' + esc(pkT('deliver_hint', 'Send it from Deliver, with the vehicle and the dispatch checks')) + '</span><button class="btn" onclick="go(\'deliver\')">' + ms('local_shipping') + esc(I('deliver').caption) + '</button>') + '</div>';
+  if (k.packages.length && can.label) html += '<div class="card noprint"><button class="btn ghost" onclick="lbFor(\'package\', S.pkv.packages.map(function(x){return x.id}), S.pkv.id)">' + ms('qr_code_2') + esc(pkT('pack_labels', 'Labels for the packages')) + '</button></div>';
+  if (can.cancel) html += '<div class="card noprint">' + fld('pk_cr', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn ghost" style="color:#9A3412" onclick="pkCancel()">' + ms('cancel') + esc(pkT('cancel', 'Cancel the pick list')) + '</button></div>';
+  $('#app').innerHTML = html + '</main>';
+}
+function pkLinesOut() {
+  pkKeep();
+  return S.pkv.lines.map(function (l) {
+    return { id: l.id, picked: l._typed !== undefined ? (l._typed === '' ? null : l._typed) : l.picked, location_id: l._loc || l.placeId, lot_id: l._lot !== undefined ? l._lot : l.lotId,
+      scanned_place: !!(l._sp || l.scannedPlace), scanned_batch: !!(l._sb || l.scannedBatch), reason: l._reason !== undefined ? l._reason : l.reason };
+  });
+}
+function savePicks(then, add) {
+  var k = S.pkv;
+  call('picks.save', { id: k.id, lines: pkLinesOut(), add: add || [] }, function (d) { S.pkv = d; gateDone(); if (then) { then(d); return; } drawPick(); toast(pkT('save', 'Save the picks'), 'save'); });
+}
+/* Done picking: what is typed is saved first */
+function pickDone() { savePicks(function (k) { call('picks.done', { id: k.id }, function (d) { S.pkv = d; drawPick(); toast(d.no + ' · ' + opt(d.status), 'task_alt'); }); }); }
+function pkCancel() { call('picks.cancel', { id: S.pkv.id, reason: v('pk_cr') }, function (d) { S.pkv = d; drawPick(); toast(opt('cancelled'), 'cancel'); }); }
+function pkGive() {
+  var k = S.pkv;
+  call('issues.create', { requestId: k.sourceId, pickListId: k.id }, function (d) { toast(T('msg.saved', 'Saved') + ' · ' + money(d.result.value), 'move_item'); openPick(k.id); });
+}
+/* a scan on one line: its place and batch, or another place or batch (which moves the line there) */
+function pkScanLine(j) {
+  pkKeep(); var k = S.pkv, l = k.lines[j];
+  scanOpen(l.item, function (m) {
+    var place = m.filter(function (x) { return x.kind === 'place'; })[0], batch = m.filter(function (x) { return x.kind === 'batch' && x.itemId === l.itemId; })[0], hit = false;
+    if (place) {
+      hit = true; l._sp = true;
+      if (place.id !== (l._loc || l.placeId)) { l._loc = place.id; l._place = place.name.split(' › ').slice(k.store.split(' › ').length).join(' › ') || place.name; toast(pkT('moved', 'Taken from') + ' ' + l._place, 'shelves'); }
+    }
+    if (batch) {
+      hit = true; l._sb = true;
+      var cur = l._lot !== undefined ? l._lot : l.lotId;
+      if (batch.id !== cur) { l._lot = batch.id; l._lotNo = batch.no; if (pkLotOff(l)) toast(pkT('other_batch', 'Another batch: say why'), 'batch_prediction'); }
+    }
+    if (!hit) { toast(pkT('not_this', 'This label is not for this line'), 'error'); return; }
+    drawPick(); scanFlash($('#pkl_' + j));
+  });
+}
+/* a scan anywhere: a place marks its lines; a batch or an item goes to its line */
+function pkScanAny() {
+  pkKeep(); var k = S.pkv;
+  scanOpen(k.no, function (m) {
+    var place = m.filter(function (x) { return x.kind === 'place'; })[0];
+    if (place) {
+      var n = 0; k.lines.forEach(function (l) { if ((l._loc || l.placeId) === place.id) { l._sp = true; n++; } });
+      if (!n) { toast(pkT('no_lines_here', 'Nothing to pick in') + ' ' + place.name, 'error'); return; }
+      drawPick(); scanFlash($('#pkg_' + place.id)); return;
+    }
+    var j = -1;
+    m.some(function (x) { k.lines.some(function (l, i) { if ((x.kind === 'batch' && (l._lot !== undefined ? l._lot : l.lotId) === x.id) || (x.kind === 'item' && l.itemId === x.id)) { j = i; if (x.kind === 'batch') l._sb = true; return true; } return false; }); return j >= 0; });
+    if (j < 0) { toast(pkT('not_on_list', 'Not on this list'), 'error'); return; }
+    drawPick(); scanFlash($('#pkl_' + j));
+  });
+}
+/* the rest of a line from another place */
+function pkOther(j) {
+  pkKeep(); var k = S.pkv, l = k.lines[j];
+  call('picks.places', { id: k.id, itemId: l.itemId }, function (d) {
+    S.pkOth = { j: j, rows: d.rows };
+    var left = Math.max(0, l.qty - (Number(l._typed !== undefined ? l._typed : l.picked) || 0)), here = (l._loc || l.placeId) + '|' + (l._lot !== undefined ? l._lot : l.lotId);
+    // the first other place with goods free (the picker just found this one short)
+    var def = d.rows.findIndex(function (r) { return !r.short && r.free > 0 && r.loc + '|' + r.lot_id !== here; }); if (def < 0) def = d.rows.findIndex(function (r) { return !r.short; });
+    openModal(pkT('other', 'Take from another place'), 'add_location_alt', '<b>' + esc(d.item) + '</b>' + (d.rows.length ? d.rows.map(function (r, i) {
+      return '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:48px"><input type="radio" name="pko" id="pko' + i + '" style="width:24px;height:24px"' + (i === def ? ' checked' : '') + (r.short ? ' disabled' : '') + '>' +
+        '<span class="grow"><b>' + esc(r.place) + '</b>' + (r.code ? ' (' + esc(r.code) + ')' : '') + (r.no ? '<br><span class="muted">' + esc(T('field.batch', 'Batch or lot')) + ' ' + esc(r.no) + (r.expiry ? ' · ' + fdate(r.expiry) : '') + '</span>' : '') +
+        (r.short ? '<br><span class="muted">' + esc(pkT('life_short', 'Too little shelf life left for this customer')) + '</span>' : '') + '</span><span class="muted">' + r.free + ' ' + esc(d.uom) + '</span></label>';
+    }).join('') : '<span class="muted">' + esc(pkT('nowhere', 'No other place holds it')) + '</span>') +
+      (d.rows.length ? '<label class="f">' + esc(T('field.qty', 'Quantity')) + '<div class="qty"><input id="pko_q" inputmode="decimal" value="' + pkNum(left) + '"></div></label>' + fld('pko_r', pkT('why_batch', 'Why another batch?'), '', '', 'pick_reason') +
+        '<button class="btn" onclick="pkOtherGo()">' + ms('add') + esc(pkT('take', 'Take it')) + '</button>' : ''));
+  });
+}
+function pkOtherGo() {
+  var o = S.pkOth, l = S.pkv.lines[o.j], r = o.rows.filter(function (x, i) { return $('#pko' + i) && $('#pko' + i).checked; })[0]; if (!r) return;
+  var add = [{ from: l.id, location_id: r.loc, lot_id: r.lot_id, qty: Number(v('pko_q')) || 0, reason: v('pko_r'), scanned_place: false }];
+  closeModal(); savePicks(function (d) { drawPick(); toast(pkT('take', 'Take it') + ' · ' + r.place, 'add_location_alt'); }, add);
+}
+
+/* packing */
+function pkPackInit(k) {
+  if (S.pkPack && S.pkPack.id === k.id) return S.pkPack;
+  var picked = k.lines.filter(function (l) { return l.picked > 0; });
+  var pk = k.packages.length ? k.packages.map(function (x) { var q = {}; x.lines.forEach(function (y) { q[y.pickLineId] = (q[y.pickLineId] || 0) + y.qty; }); return { id: x.id, kind: x.kind, gross: x.gross, net: x.net, l: x.l, w: x.w, h: x.h, note: x.note, q: q }; })
+    : [{ id: '', kind: 'carton', gross: '', net: '', l: '', w: '', h: '', note: '', q: (function () { var q = {}; picked.forEach(function (l) { q[l.id] = l.picked; }); return q; })() }];
+  S.pkPack = { id: k.id, pk: pk }; return S.pkPack;
+}
+function pkPackKeep() {
+  var P = S.pkPack; if (!P || !$('#pp_k0')) return;
+  P.pk.forEach(function (x, i) { if (!$('#pp_k' + i)) return; x.kind = v('pp_k' + i); x.gross = v('pp_g' + i); x.net = v('pp_n' + i); x.l = v('pp_l' + i); x.w = v('pp_w' + i); x.h = v('pp_h' + i); S.pkv.lines.forEach(function (l) { if ($('#pp_q' + i + '_' + l.id)) x.q[l.id] = v('pp_q' + i + '_' + l.id); }); });
+}
+function pkPackHtml(k) {
+  var P = pkPackInit(k), edit = k.can.pack, picked = k.lines.filter(function (l) { return l.picked > 0; }), ro = edit ? '' : ' disabled';
+  var html = '<div class="card"><b class="row">' + ms('inventory_2') + esc(pkT('packing', 'Packing list')) + '</b>';
+  P.pk.forEach(function (x, i) {
+    html += '<div class="line" data-f="pk' + i + '"><div class="row"><b class="grow">' + esc(pkT('package', 'Package')) + ' ' + (i + 1) + '</b>' + (edit && P.pk.length > 1 ? '<button class="iconbtn noprint" aria-label="' + esc(pkT('remove', 'Take this package off')) + '" onclick="pkPackKeep();S.pkPack.pk.splice(' + i + ',1);drawPick()">' + ms('delete', 'color:#9A3412') + '</button>' : '') + '</div>' +
+      sel('pp_k' + i, T('field.type', 'Type'), opts(['box', 'carton', 'bag', 'drum', 'pallet', 'crate', 'other']), x.kind, 'kind', ro) +
+      '<div class="prices"><label>' + esc(pkT('gross', 'Gross kg')) + '<input id="pp_g' + i + '" inputmode="decimal" value="' + esc(x.gross) + '"' + ro + '></label><label>' + esc(pkT('net', 'Net kg')) + '<input id="pp_n' + i + '" inputmode="decimal" value="' + esc(x.net) + '"' + ro + '></label></div>' +
+      '<div class="prices"><label>' + esc(pkT('len', 'Length cm')) + '<input id="pp_l' + i + '" inputmode="decimal" value="' + esc(x.l) + '"' + ro + '></label><label>' + esc(pkT('wid', 'Width cm')) + '<input id="pp_w' + i + '" inputmode="decimal" value="' + esc(x.w) + '"' + ro + '></label><label>' + esc(pkT('hei', 'Height cm')) + '<input id="pp_h' + i + '" inputmode="decimal" value="' + esc(x.h) + '"' + ro + '></label></div>' +
+      picked.map(function (l) {
+        return '<div class="row"><span class="grow">' + esc(l.item) + (l.lot ? ' · ' + esc(l.lot) : '') + '<br><span class="muted">' + esc(opt('picked')) + ' ' + pkNum(l.picked) + ' ' + esc(l.uom) + '</span></span>' +
+          '<div class="qty"><input id="pp_q' + i + '_' + l.id + '" inputmode="decimal" aria-label="' + esc(T('field.qty', 'Quantity')) + '" value="' + esc(x.q[l.id] == null ? '' : x.q[l.id]) + '"' + ro + '></div></div>';
+      }).join('') + '</div>';
+  });
+  if (edit) html += addLink('add_box', pkT('add_package', 'Add a package'), 'pkPackKeep();S.pkPack.pk.push({id:\'\',kind:\'carton\',gross:\'\',net:\'\',l:\'\',w:\'\',h:\'\',note:\'\',q:{}});drawPick()') +
+    '<button class="btn" onclick="savePacking()">' + ms('save') + esc(pkT('save_pack', 'Save the packing')) + '</button>';
+  return html + '</div>';
+}
+function savePacking() {
+  pkPackKeep(); var k = S.pkv, P = S.pkPack;
+  call('picks.pack', { id: k.id, packages: P.pk.map(function (x) {
+    return { id: x.id, kind: x.kind, gross_kg: x.gross, net_kg: x.net, length_cm: x.l, width_cm: x.w, height_cm: x.h, note: x.note, lines: Object.keys(x.q).map(function (id) { return { pickLineId: id, qty: Number(x.q[id]) || 0 }; }) };
+  }) }, function (d) { S.pkv = d; S.pkPack = null; gateDone(); drawPick(); toast(pkT('save_pack', 'Save the packing') + ' · ' + d.packages.length, 'inventory_2'); });
+}
+/* posting from the Give from store and Deliver screens */
+function pkReady(list, give) {
+  return (list || []).map(function (pk) {
+    return '<div class="banner" style="flex-wrap:wrap">' + ms('checklist') + '<span class="grow">' + esc(pkT('picked_on', 'Picked on')) + ' <button class="linkbtn" onclick="openPick(\'' + pk.id + '\')">' + esc(pk.no) + '</button></span>' +
+      '<button class="btn" style="min-height:44px" onclick="' + give + '(\'' + pk.id + '\')">' + ms('done_all') + esc(pkT(give === 'givePicked' ? 'give' : 'send', give === 'givePicked' ? 'Give what was picked' : 'Send what was picked')) + '</button></div>';
+  }).join('');
+}
+
+/* ---- labels ---- */
+var LB_KINDS = [['place', 'shelves', 'pk.lb_places', 'Places'], ['batch', 'batch_prediction', 'pk.lb_batches', 'Batches'], ['item', 'inventory_2', 'pk.lb_items', 'Items'], ['package', 'inventory_2', 'pk.lb_packages', 'Packages']];
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, val) { try { localStorage.setItem(k, val); } catch (e) {} }
+function lbFor(kind, ids, pickListId) { var t = {}; (ids || []).forEach(function (id) { t[id] = true; }); S.lb = { kind: kind, q: '', ticks: t, pickListId: pickListId || '', size: lsGet('dt_label_size') || '50x25', qty: false, pre: true }; go('labels'); }
+PAGES.labels = function () {
+  // opened for given labels (a pick list's packages…) it keeps them; from the tile it starts afresh on places
+  if (!S.lb || !S.lb.pre) S.lb = { kind: 'place', q: '', ticks: {}, pickListId: '', size: lsGet('dt_label_size') || '50x25', qty: false };
+  S.lb.pre = false; drawLabels(); lbLoad();
+};
+function lbLoad() { call('labels.list', { kind: S.lb.kind, q: S.lb.q, pickListId: S.lb.pickListId || '' }, function (d) { S.lb.rows = d.rows; lbList(); }); }
+function lbKind(kd) { lbKeep(); S.lb.kind = kd; S.lb.ticks = {}; S.lb.q = ''; S.lb.pickListId = ''; S.lb.rows = []; drawLabels(); lbLoad(); }
+function lbKeep() { var L = S.lb; (L.rows || []).forEach(function (r, j) { var c = $('#lb_c' + j); if (c) L.ticks[r.id] = c.checked; }); if ($('#lb_size')) L.size = v('lb_size'); if ($('#lb_qty')) L.qty = $('#lb_qty').checked; }
+function lbCount() { var L = S.lb, n = Object.keys(L.ticks).filter(function (k) { return L.ticks[k]; }).length, b = $('#lb_n'); if (b) b.textContent = n ? ' (' + n + ')' : ''; }
+function drawLabels() {
+  var L = S.lb;
+  $('#app').innerHTML = bar(I('labels').caption, 'qr_code_2', true) + '<main><div class="chips" role="group">' + LB_KINDS.map(function (x) {
+    return '<button class="' + (L.kind === x[0] ? 'on' : '') + '" onclick="lbKind(\'' + x[0] + '\')">' + ms(x[1], 'font-size:20px') + esc(T(x[2], x[3])) + '</button>';
+  }).join('') + '</div>' + searchBar('lb_q', 'S.lb.q=v(\'lb_q\');debounce(lbLoad)') +
+    '<div class="card">' + sel('lb_size', pkT('lb_size', 'Label size'), [['50x25', '50 × 25 mm'], ['100x50', '100 × 50 mm'], ['a4', pkT('lb_a4', 'A4 sheet of 24')]], L.size, 'size') +
+    (L.kind === 'batch' ? chk('lb_qty', pkT('lb_qty', 'Print the quantity held'), L.qty) : '') +
+    '<button class="btn" onclick="lbShow()">' + ms('qr_code_2') + esc(pkT('lb_show', 'Show the labels')) + '<span id="lb_n"></span></button></div><div id="lblist"><span class="muted">…</span></div></main>';
+  if (L.q && $('#lb_q')) $('#lb_q').value = L.q;
+}
+function lbList() {
+  var L = S.lb, el = $('#lblist'); if (!el) return;
+  el.innerHTML = (L.rows || []).length ? '<div class="card list"><button class="linkbtn" onclick="lbKeep();S.lb.rows.forEach(function(r){S.lb.ticks[r.id]=true});lbList()">' + ms('done_all', 'font-size:18px') + esc(pkT('lb_all', 'Tick all')) + '</button>' + L.rows.map(function (r, j) {
+    var sub = L.kind === 'place' ? r.name : L.kind === 'batch' ? r.item + (r.expiry ? ' · ' + fdate(r.expiry) : '') + ' · ' + r.qty + ' ' + r.uom : L.kind === 'item' ? [r.code, r.barcode, r.uom].filter(Boolean).join(' · ') : opt(r.kind);
+    return '<label class="item" style="gap:10px"><input type="checkbox" id="lb_c' + j + '" style="width:24px;height:24px"' + (L.ticks[r.id] ? ' checked' : '') + ' onchange="lbKeep();lbCount()"><span class="grow"><b>' + esc(L.kind === 'place' ? (r.code || r.name.split(' › ').pop()) : L.kind === 'batch' ? r.no : r.name) + '</b><br><span class="muted">' + esc(sub) + '</span></span></label>';
+  }).join('') + '</div>' : emptyCard('qr_code_2', 'msg.none', 'Nothing yet');
+  lbCount();
+}
+function lbShow() {
+  lbKeep(); var L = S.lb, ids = Object.keys(L.ticks).filter(function (k) { return L.ticks[k]; });
+  if (!ids.length) { toast(pkT('lb_pick', 'Tick the labels to print'), 'qr_code_2'); return; }
+  lsSet('dt_label_size', L.size);
+  call('labels.data', { kind: L.kind, ids: ids, withQty: !!L.qty }, function (d) { withQr(function () { S.lbSheet = d; go('labelSheet'); }); });
+}
+PAGES.labelSheet = function () {
+  var d = S.lbSheet; if (!d) { go('labels'); return; }
+  var size = (S.lb || {}).size || '50x25';
+  $('#app').innerHTML = bar(I('labels').caption, 'qr_code_2', true) + '<main><div class="row noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + ' (' + d.labels.length + ')</button></div>' +
+    '<div class="lbsheet s' + size + '" id="lbsheet">' + d.labels.map(function (l) {
+      var q = qrSvg(l.code);
+      return '<div class="lbl">' + (q || '<span class="noqr">' + esc(pkT('lb_noqr', 'Type the code')) + '</span>') + '<div class="lt"><b>' + esc(l.title) + '</b>' + l.lines.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') +
+        (l.text ? '<span class="code">' + esc(l.text) + '</span>' : '<span class="code" style="font-size:2mm">' + esc(l.code) + '</span>') + '</div></div>';
+    }).join('') + '</div></main>';
+};
+function deliverPicked(pkId) {
+  var i = -1; S.dpend.forEach(function (o, n) { if ((o.picked || []).some(function (x) { return x.id === pkId; })) i = n; });
+  var o = S.dpend[i]; if (!o) return;
+  call('deliveries.create', { orderId: o.id, pickListId: pkId, vehicle_no: v('dv' + i), checks: (o.checks || []).map(function (c, k) { var a = checkAnswers(c, 'dc' + i + '_' + k + '_'); a.item_id = c.forItem; return a; }) },
+    function (d) { S.dpend = d.pending; drawDeliver(); toast(d.no + ' · ' + T('msg.saved', 'Saved'), 'local_shipping'); });
+}
+function givePicked(pkId) {
+  var r = (S.iss || []).filter(function (x) { return (x.picked || []).some(function (y) { return y.id === pkId; }); })[0]; if (!r) return;
+  call('issues.create', { requestId: r.id, pickListId: pkId }, function (d) { S.iss = d.pending; drawIssue(); toast(T('msg.saved', 'Saved') + ' · ' + money(d.result.value), 'move_item'); });
+}
+/* scanning on Put away (the bin a line goes into), Stock counts (a place's lines, a batch's or item's line) and Receive goods (an item's line) */
+function paScan(i, j) {
+  var p = S.pa.places[i];
+  scanOpen(T('page.putaway', 'Put away'), function (m) {
+    var b = m.filter(function (x) { return x.kind === 'place' && p.bins.some(function (y) { return y.id === x.id; }); })[0];
+    if (!b) { toast(pkT('not_bin', 'Not a bin inside') + ' ' + p.path, 'error'); return; }
+    S.paLines[i].forEach(function (x, k) { if ($('#paq' + i + '_' + k)) x.qty = v('paq' + i + '_' + k); if ($('#pab' + i + '_' + k)) x.bin = v('pab' + i + '_' + k); });
+    S.paLines[i][j].bin = b.id;
+    drawPutaway(); scanFlash($('#pab' + i + '_' + j).closest('.line'));
+  });
+}
+function pcScan() {
+  pcLinesKeep(); var c = S.pcv;
+  scanOpen(c.no, function (m) {
+    var place = m.filter(function (x) { return x.kind === 'place'; })[0];
+    if (place) { var g = $('#pcg_' + place.id); if (!g) { toast(pkT('not_counted', 'Not in this count') + ': ' + place.name, 'error'); return; } scanFlash(g); return; }
+    var j = -1;
+    m.some(function (x) { c.lines.some(function (l, n) { if ((x.kind === 'batch' && l.lotId === x.id) || (x.kind === 'item' && l.itemId === x.id)) { j = n; return true; } return false; }); return j >= 0; });
+    if (j < 0) { toast(pkT('not_counted', 'Not in this count'), 'error'); return; }
+    scanFlash($('#pc_q' + j).closest('.item'));
+  });
+}
+function rcvScan() {
+  scanOpen(T('page.receive', 'Receive goods'), function (m) {
+    var hit = null;
+    m.some(function (x) {
+      if (x.kind !== 'item' && x.kind !== 'batch') return false;
+      var id = x.kind === 'item' ? x.id : x.itemId;
+      (S.grn || []).some(function (o, i) { return o.lines.some(function (l, j) { if (l.itemId === id && $('#gq' + i + '_' + j)) { hit = $('#gq' + i + '_' + j); return true; } return false; }); });
+      return !!hit;
+    });
+    if (!hit) { toast(pkT('not_due', 'Nothing of this is due'), 'error'); return; }
+    scanFlash(hit.closest('.line'));
+  });
+}
 
 PAGES.locations = function () { call('locations.list', {}, function (d) { S.loc = d; drawLocations(); }); };
 function drawLocations() {
@@ -4340,6 +4718,7 @@ function drawPutaway() {
           '<div class="row"><select id="pab' + i + '_' + j + '" class="grow" style="min-height:48px" aria-label="' + esc(T('field.to_place', 'To')) + '" onchange="S.paLines[' + i + '][' + j + '].bin=this.value">' +
           bins.map(function (b) { var s = sug[b.id]; return '<option value="' + b.id + '"' + (b.id === x.bin ? ' selected' : '') + '>' + esc(b.name + (b.code ? ' (' + b.code + ')' : '') + (s ? s.has ? ' · ' + T('field.has', 'has') + ' ' + s.has : s.empty ? ' · ' + T('field.empty', 'empty') : '' : '') + (s && s.room != null ? ' · ' + T('field.room', 'room') + ' ' + s.room : '')) + '</option>'; }).join('') + '</select>' +
           '<div class="qty"><input id="paq' + i + '_' + j + '" inputmode="decimal" aria-label="' + esc(T('field.qty', 'Quantity')) + '" value="' + x.qty + '" oninput="S.paLines[' + i + '][' + j + '].qty=this.value"></div>' +
+          '<button class="mini" onclick="paScan(' + i + ',' + j + ')" aria-label="' + esc(I('scan').caption) + '">' + ms('qr_code_scanner', 'font-size:18px') + '</button>' +
           '<button class="mini" onclick="paSplit(' + i + ',' + j + ')" aria-label="' + esc(T('action.split_bin', 'Split into another bin')) + '">' + ms('call_split', 'font-size:18px') + '</button></div></div>';
       }).join('') +
       '<button class="btn" onclick="doPutaway(' + i + ')">' + ms('move_to_inbox') + esc(T('action.put_away', 'Put away')) + '</button></div>';

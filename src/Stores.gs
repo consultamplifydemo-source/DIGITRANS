@@ -170,7 +170,7 @@ function apiPutawayList_(p, user) {
   var places = Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtLocActive_(l) && Stock.holds(l); }).filter(function (l) { return Stock._inside(l.id).length; });
   var bal = Store.find('purchase.stock_balance', function (b) { return dtNum_(b.on_hand) > 0; });
   var used = {}; bal.forEach(function (b) { used[b.location_id] = used[b.location_id] || { qty: {}, any: false }; used[b.location_id].any = true; used[b.location_id].qty[b.item_id] = (used[b.location_id].qty[b.item_id] || 0) + dtNum_(b.on_hand); });
-  var out = [];
+  var out = [], smode = dtSetting_(user, 'storage.check', 'advise'), son = smode !== 'off' && typeof dtStorageOn_ === 'function' ? dtStorageOn_(user) : null, sbal = son ? dtBalByLoc_() : null;
   places.forEach(function (l) {
     // Drop 9.2: an item's batches waiting in the place count as one line (they go into the bins earliest due first)
     var wq = {}; bal.forEach(function (b) { if (b.location_id === l.id) wq[b.item_id] = (wq[b.item_id] || 0) + dtNum_(b.on_hand); });
@@ -182,14 +182,18 @@ function apiPutawayList_(p, user) {
       bins: bins.map(function (x) { return { id: x.id, name: dtLocPath_(x.id).split(' › ').slice(dtLocPath_(l.id).split(' › ').length).join(' › '), code: x.code || '', storageClass: x.storage_class || '' }; }),
       rows: waiting.map(function (b) {
         var it = items[b.item_id] || {};
-        // suggested bins: those that already hold the item; then empty bins with room; then the rest with room
+        // Drop 9.5: suggested bins: those holding a batch of it that is waiting here, then those holding the item, then empty bins
+        // that pass the storage check and have room, then the rest with room; bins the storage check finds wrong are left out
+        var lotsHere = {}; bal.forEach(function (bb) { if (bb.location_id === l.id && bb.item_id === it.id && bb.lot_id) lotsHere[bb.lot_id] = true; });
         var sug = bins.map(function (x) {
           var has = (used[x.id] && used[x.id].qty[it.id]) || 0, cap = dtNum_(x.capacity), fill = 0;
+          var same = Object.keys(lotsHere).length && bal.some(function (bb) { return bb.location_id === x.id && bb.item_id === it.id && lotsHere[bb.lot_id] && dtNum_(bb.on_hand) > 0; });
+          var bad = son ? dtStorageProblems_(user, it, x, { on: son, items: items, bal: sbal }).length > 0 : false;
           if (cap > 0) Stock.tree(x.id).forEach(function (id) { bal.forEach(function (bb) { if (bb.location_id === id) { var c = dtInCapUnit_(items[bb.item_id] || {}, dtNum_(bb.on_hand), x.capacity_uom, convs); fill += c || 0; } }); });
           var room = cap > 0 ? Ledger.r2(cap - fill) : null, need = dtInCapUnit_(it, dtNum_(b.on_hand), x.capacity_uom, convs);
           var fits = room === null || need === null || room >= need - 1e-9;
-          return { id: x.id, has: has, empty: !(used[x.id] && used[x.id].any), room: room, fits: fits, rank: has ? 0 : !fits ? 3 : !(used[x.id] && used[x.id].any) ? 1 : 2 };
-        }).filter(function (x) { return x.rank < 3; }).sort(function (a, c) { return a.rank - c.rank; }).slice(0, 4);
+          return { id: x.id, has: has, same: !!same, empty: !(used[x.id] && used[x.id].any), room: room, fits: fits, rank: !fits || bad ? 9 : same ? 0 : has ? 1 : !(used[x.id] && used[x.id].any) ? 2 : 3 };
+        }).filter(function (x) { return x.rank < 9; }).sort(function (a, c) { return a.rank - c.rank; }).slice(0, 4);
         return { itemId: it.id, item: it.name || '', code: it.code || '', uom: it.base_uom || '', qty: dtNum_(b.on_hand), suggest: sug };
       }).sort(function (a, b) { return a.item.localeCompare(b.item); }) });
   });
@@ -214,7 +218,7 @@ function apiPutawaySave_(p, user) {
     if (want[id] > have + 1e-9) errs.push({ field: 'lines', message: (items[id] || {}).name + ': only ' + have + ' waiting in ' + from.name });
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var gate = typeof dtStorageGate_ === 'function' ? dtStorageGate_(user, lines.map(function (x) { return { it: x.it, loc: x.to, qty: x.q }; }), p) : { ok: true, rows: [] };   // Drop 9.3
+  var gate = typeof dtStorageGate_ === 'function' ? dtStorageGate_(user, lines.map(function (x) { return { it: x.it, loc: x.to, qty: x.q, from: from }; }), p) : { ok: true, rows: [] };   // Drop 9.3
   if (!gate.ok) return { storageCheck: gate.ask };
   var res = {};
   Tx.run('putaway', user, function (tx) {
@@ -349,7 +353,7 @@ function apiTransferSave_(p, user) {
   var cross = kind === 'to_branch' && !!fb.gstin && !!tb.gstin && fb.gstin !== tb.gstin;
   if (cross && Config.setting(user.companyId, 'transfer.cross_gstin', 'refuse') !== 'allow') errs.push({ field: 'to_location_id', message: 'msg.cross_gstin' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var gate = typeof dtStorageGate_ === 'function' ? dtStorageGate_(user, lines.map(function (x) { return { it: x.it, loc: to, qty: x.q, lotId: x.lotId }; }), p) : { ok: true, rows: [] };   // Drop 9.3: where the goods are going
+  var gate = typeof dtStorageGate_ === 'function' ? dtStorageGate_(user, lines.map(function (x) { return { it: x.it, loc: to, qty: x.q, lotId: x.lotId, from: from }; }), p) : { ok: true, rows: [] };   // Drop 9.3: where the goods are going
   if (!gate.ok) return { storageCheck: gate.ask };
   var res = {}, date = dtDay_(p.date || new Date()), limit = dtNum_(Config.setting(user.companyId, 'transfer.eway_limit', '50000'));
   Tx.run('stock_transfer', user, function (tx) {

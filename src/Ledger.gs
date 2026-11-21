@@ -318,6 +318,13 @@ var Stock = {
       var item = Store.get('mdm.item', m.item_id);
       if (!item || !dtBool_(item.is_stocked)) throw new DtError('stock', 'Not a stocked item');
       var loc = Store.get('mdm.location', m.location_id);
+      // Drop 9.5: goods picked from a pick list: out exactly from each place and batch picked
+      if (m.picks && m.picks.length) {
+        return Stock._join(Stock._move(tx, user, m.picks.filter(function (x) { return Number(x.qty) > 0; }).map(function (x) {
+          var c = Object.assign({}, m, { location_id: x.loc, lot_id: x.lot_id || '', qty_out: Number(x.qty), qty_in: 0, exact: true, noLots: true, pick_reason: x.reason || m.pick_reason || '' });
+          delete c.picks; delete c.lots; return c;
+        })), m);
+      }
       // Drop 9.2: batches chosen by the person: one movement per batch
       if (m.lots && m.lots.length) {
         return Stock._join(Stock._move(tx, user, m.lots.filter(function (x) { return Number(x.qty) > 0; }).map(function (x) {

@@ -516,7 +516,7 @@ function apiDeliveriesPending_(p, user) {
   return Store.find('sales.sales_order', function (o) { return o.company_id === user.companyId && ['confirmed', 'part_delivered'].indexOf(o.status) >= 0; }).map(function (o) {
     var lines = dtOrderLines_(o.id).filter(function (l) { return dtBool_((items[l.item_id] || {}).is_stocked) && dtNum_(l.qty) > dtNum_(l.delivered_qty); });
     return { id: o.id, no: o.so_no, date: o.order_date, customer: dtParty_(o.customer_party_id).name, partyId: (Store.get('mdm.customer', o.customer_party_id) || {}).party_id || o.customer_party_id,
-      customerId: o.customer_party_id, loc: o.ship_from_location_id || dtDefaultLoc_(user), minLife: dtMinLife_(o.customer_party_id), lines: lines.map(function (l) {
+      customerId: o.customer_party_id, loc: o.ship_from_location_id || dtDefaultLoc_(user), minLife: dtMinLife_(o.customer_party_id), picked: typeof dtPickReady_ === 'function' ? dtPickReady_('delivery', o.id) : [], lines: lines.map(function (l) {
       var it = items[l.item_id] || {};
       var f = dtLineF_(l), free = Stock.available(tx0, l.item_id, o.ship_from_location_id) / f + dtNum_(l.reserved_qty);   // in the line's unit
       var can = Math.max(0, Math.min(dtNum_(l.qty) - dtNum_(l.delivered_qty), free));
@@ -531,6 +531,15 @@ function apiDeliveryCreate_(p, user) {
   if (user.modules.X1 === false) throw new DtError('module_off', 'msg.module_off');
   var o = Store.get('sales.sales_order', p.orderId); if (!o) throw new DtError('not_found', 'Not found');
   if (['confirmed', 'part_delivered'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + o.status.replace('_', ' '));
+  // Drop 9.5: from a picked pick list the goods go out exactly as picked (in the order's unit: base ÷ factor); else pick.required may refuse
+  var pk = p.pickListId && typeof dtPickForPost_ === 'function' ? dtPickForPost_(user, p.pickListId, 'delivery', o.id) : null;
+  if (pk) {
+    p.lines = Object.keys(pk.qty).map(function (id) {
+      var sl = Store.get('sales.so_line', id) || {}, f = dtLineF_(sl), q = pk.qty[id] / f, it = Store.get('mdm.item', sl.item_id) || {};
+      if (f !== 1 && !dtWholeOk_(sl.uom_code, q)) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: it.name + ': ' + Ledger.r2(pk.qty[id]) + ' ' + (it.base_uom || '') + ' picked is not a whole number of ' + sl.uom_code + ' (' + f + ' ' + (it.base_uom || '') + ' each)' }]);
+      return { soLineId: id, qty: dtR4_(q) };
+    });
+  } else if (typeof dtPickRequired_ === 'function') dtPickRequired_(user, 'deliveries', o.ship_from_location_id || dtDefaultLoc_(user));
   var want = (p.lines || []).filter(function (l) { return dtNum_(l.qty) > 0; });
   if (!want.length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Enter the quantity sent' }]);
   var lines = {}; dtOrderLines_(o.id).forEach(function (l) { lines[l.id] = l; });
@@ -545,6 +554,7 @@ function apiDeliveryCreate_(p, user) {
   var minLife = dtMinLife_(o.customer_party_id), shipLoc = o.ship_from_location_id || dtDefaultLoc_(user);
   want.forEach(function (w, i) {
     var it = Store.get('mdm.item', lines[w.soLineId].item_id);
+    if (pk) { w._lots = null; w._why = ''; w._picks = pk.picks[w.soLineId]; return; }
     var ch = dtLotChosen_(user, it, shipLoc, dtNum_(w.qty) * dtLineF_(lines[w.soLineId]), w.lots, w.pick_reason, { minLife: minLife, field: 'line' + i });   // batches are in base units
     w._lots = ch ? ch.lots : null; w._why = ch ? ch.reason : '';
   });
@@ -565,7 +575,7 @@ function apiDeliveryCreate_(p, user) {
       var l = lines[w.soLineId], q = dtNum_(w.qty), f = dtLineF_(l);   // Drop 9.2.1: the order's unit; stock leaves in base units (q × f)
       var rel = Math.min(q, dtNum_(l.reserved_qty));
       if (rel > 0) Stock.reserve(tx, l.item_id, loc, -rel * f);
-      var mv = Stock.move(tx, user, [{ movement_type: 'dispatch', date: date, item_id: l.item_id, location_id: loc, qty_in: 0, qty_out: q * f, lots: w._lots, pick_reason: w._why, min_life_pct: minLife, source_table: 'sales.delivery', source_id: d.id }])[0];
+      var mv = Stock.move(tx, user, [{ movement_type: 'dispatch', date: date, item_id: l.item_id, location_id: loc, qty_in: 0, qty_out: q * f, lots: w._lots, picks: w._picks || null, pick_reason: w._why, min_life_pct: minLife, source_table: 'sales.delivery', source_id: d.id }])[0];
       cost += -dtNum_(mv.value);
       // one line per batch, so the delivery note and a recall show which batch went (in the order's unit)
       var byLot = {}; Stock.parts(mv).forEach(function (x) { var k = x.lot_id || ''; (byLot[k] = byLot[k] || { q: 0, id: x.id }).q += dtNum_(x.qty_out); });
@@ -584,6 +594,7 @@ function apiDeliveryCreate_(p, user) {
       if (w.result === 'fail') throw new DtError('invalid', 'invalid', [{ field: 'checks', message: 'The dispatch check failed on a critical point: the goods cannot go' }]);
       if (w.result === 'deviation') dtUsersInRole_('STORE_MGR').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Delivery ' + d.delivery_no + ' went with a deviation on its dispatch check', 'checks'); });
     });
+    if (pk) dtPickPosted_(tx, user, pk, d.id);
     res.id = d.id; res.no = d.delivery_no;
   });
   return { id: res.id, no: res.no, pending: apiDeliveriesPending_({}, user) };

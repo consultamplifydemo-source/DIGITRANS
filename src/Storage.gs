@@ -195,20 +195,47 @@ function dtStorageProblems_(user, it, loc, o) {
  * Returns {ok: true, rows, mode, reason} to go ahead (rows: placements to record), or {ok: false, ask} for the page to ask.
  */
 function dtStorageGate_(user, places, p) {
-  var mode = dtSetting_(user, 'storage.check', 'advise');
-  if (mode === 'off' || user.modules && user.modules.X1 === false) return { ok: true, rows: [] };
-  var on = dtStorageOn_(user), items = dtItemsById_(), bal = dtBalByLoc_(), rows = [];
+  if (user.modules && user.modules.X1 === false) return { ok: true, rows: [] };
+  var mode = dtSetting_(user, 'storage.check', 'advise'), cmode = dtSetting_(user, 'capacity.check', 'advise');   // Drop 9.5: the capacity check asks in the same pop-up
+  if (mode === 'off' && cmode === 'off') return { ok: true, rows: [] };
+  var on = mode !== 'off' ? dtStorageOn_(user) : null, items = dtItemsById_(), bal = dtBalByLoc_(), rows = [], block = false;
+  var cap = cmode !== 'off' ? dtCapacityProblems_(user, places) : places.map(function () { return []; });
   places.forEach(function (x, i) {
-    var pr = dtStorageProblems_(user, x.it, x.loc, { on: on, items: items, bal: bal, also: places.filter(function (y, j) { return j !== i; }) });
-    if (pr.length) rows.push({ x: x, problems: pr });
+    var pr = mode !== 'off' ? dtStorageProblems_(user, x.it, x.loc, { on: on, items: items, bal: bal, also: places.filter(function (y, j) { return j !== i; }) }) : [];
+    if ((pr.length && mode === 'block') || (cap[i].length && cmode === 'block')) block = true;
+    var all = pr.concat(cap[i]);
+    if (all.length) rows.push({ x: x, problems: all });
   });
   if (!rows.length) return { ok: true, rows: [] };
   var all = []; rows.forEach(function (r) { r.problems.forEach(function (s) { if (all.indexOf(s) < 0) all.push(s); }); });
-  var can = mode !== 'block' || user.can('mdm.location.storage_override'), reason = String(p.storage_reason || '').trim();
-  if (!p.storage_ok) return { ok: false, ask: { problems: all, mode: mode, canPlace: can, needReason: mode === 'block' } };
+  var m = block ? 'block' : 'advise', can = !block || user.can('mdm.location.storage_override'), reason = String(p.storage_reason || '').trim();
+  if (!p.storage_ok) return { ok: false, ask: { problems: all, mode: m, canPlace: can, needReason: block } };
   if (!can) throw new DtError('storage_blocked', 'The storage check refuses this: ' + all.join('; '));
-  if (mode === 'block' && !reason) throw new DtError('invalid', 'invalid', [{ field: 'storage_reason', message: 'Say why the goods go there' }]);
-  return { ok: true, rows: rows, mode: mode, reason: reason };
+  if (block && !reason) throw new DtError('invalid', 'invalid', [{ field: 'storage_reason', message: 'Say why the goods go there' }]);
+  return { ok: true, rows: rows, mode: m, reason: reason };
+}
+/**
+ * Drop 9.5: what places would hold beyond their capacity after these placements. places: [{it, loc, qty, from?}] (from: where the
+ * goods leave; a place that already holds them, say the store above a bin, fills no more). Every place up from each target with a
+ * capacity counts the goods in it and in the places inside it, in its capacity unit (goods with no conversion to it are not
+ * counted). Returns one list of sentences per placement.
+ */
+function dtCapacityProblems_(user, places) {
+  var out = places.map(function () { return []; }), caps = {}, items = dtItemsById_(), convs = dtConvs_(), bal = null;
+  places.forEach(function (x, i) { dtLocUp_(x.loc).forEach(function (c) { if (dtNum_(c.capacity) > 0) (caps[c.id] = caps[c.id] || { c: c, idx: [] }).idx.push(i); }); });
+  Object.keys(caps).forEach(function (id) {
+    var c = caps[id].c, set = {}, fill = 0, add = 0, capQ = dtNum_(c.capacity);
+    Stock.tree(id).forEach(function (t) { set[t] = true; });
+    caps[id].idx.forEach(function (i) { var x = places[i], f = x.from && (x.from.id || x.from); if (f && set[f]) return; add += dtInCapUnit_(x.it, dtNum_(x.qty), c.capacity_uom, convs) || 0; });
+    if (!(add > 0)) return;
+    bal = bal || Store.find('purchase.stock_balance', function (b) { return dtNum_(b.on_hand) > 1e-9; });
+    bal.forEach(function (b) { if (set[b.location_id]) fill += dtInCapUnit_(items[b.item_id] || {}, dtNum_(b.on_hand), c.capacity_uom, convs) || 0; });
+    if (fill + add <= capQ + 1e-9) return;
+    var u = c.capacity_uom ? ' ' + c.capacity_uom : '';
+    var s = c.name + ' holds at most ' + capQ + u + ': it has ' + Ledger.r2(fill) + u + ' and ' + Ledger.r2(add) + u + ' more would make ' + Ledger.r2(fill + add) + u;
+    caps[id].idx.forEach(function (i) { out[i].push(s); });
+  });
+  return out;
 }
 /** Keep the placements made despite the check, log them and tell the store manager. */
 function dtStorageRecord_(tx, user, gate, srcTable, srcId, docNo) {
@@ -218,7 +245,7 @@ function dtStorageRecord_(tx, user, gate, srcTable, srcId, docNo) {
       reason: gate.reason || '', source_table: srcTable || '', source_id: srcId || '', branch_id: r.x.loc.branch_id || user.branchId });
     tx.log('purchase.storage_exception', e.id, 'storage', r.x.it.name + ' placed in ' + dtLocPath_(r.x.loc.id) + ' despite: ' + r.problems.join('; ') + (gate.reason ? ' (' + gate.reason + ')' : ''));
   });
-  var msg = (docNo ? docNo + ': ' : '') + gate.rows.map(function (r) { return r.x.it.name + ' in ' + r.x.loc.name; }).join(', ') + ' placed despite the storage check: ' + gate.rows[0].problems[0] + (gate.reason ? ' (' + gate.reason + ')' : '');
+  var msg = (docNo ? docNo + ': ' : '') + gate.rows.map(function (r) { return r.x.it.name + ' in ' + r.x.loc.name; }).join(', ') + ' placed despite the storage or capacity check: ' + gate.rows[0].problems[0] + (gate.reason ? ' (' + gate.reason + ')' : '');
   dtUsersInRole_('STORE_MGR').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, msg, 'storageCheck'); });
 }
 

@@ -138,7 +138,7 @@ d = ok(put(store, butter, dbin2, 10, { storage_ok: true, storage_reason: 'Cold r
 const ex1 = Store.find('purchase.storage_exception', e => e.item_id === butter.id && e.location_id === dbin2);
 check('placed anyway: the goods move and the exception is kept with its problems, the mode and the reason',
   onHand(butter, dbin2) === 10 && ex1.length === 1 && ex1[0].check_mode === 'advise' && ex1[0].reason === 'Cold room full today' && ex1[0].problems.split('\n').length === 3 && Number(ex1[0].qty) === 10);
-check('the store manager is told', notes(smgr, /Butter in Dry bin 2 placed despite the storage check/).length === 1);
+check('the store manager is told', notes(smgr, /Butter in Dry bin 2 placed despite the storage or capacity check/).length === 1);
 d = ok(put(store, thinner, dbin1, 5), 'thinner');
 check('paint thinner (flammable, kept away from allergens) into the dry area: hazardous goods place needed, and butter (milk) is in the area',
   d.storageCheck && d.storageCheck.problems.length === 2 && d.storageCheck.problems[0] === 'Paint thinner is flammable: it goes only into a flammable or hazardous goods place' &&
