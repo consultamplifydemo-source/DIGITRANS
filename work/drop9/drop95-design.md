@@ -1,6 +1,6 @@
 # Drop 9.5: Picking, packing, labels and scanning (detail design)
 
-Status: built and tested, 21 Nov 2026; not yet pushed. Stage 9.5 of `wms-design.md`: pick lists for store issues and customer deliveries,
+Status: built and tested, 21 Nov 2026; pushed on 21 Nov 2026. Stage 9.5 of `wms-design.md`: pick lists for store issues and customer deliveries,
 packing on a delivery, printable QR labels, scanning with the phone camera (or a hand-held scanner), the capacity check
 on placing goods and a better put-away suggestion. The direct Give from store and Deliver screens stay as they are; pick
 lists are an extra step a company may use or require.
