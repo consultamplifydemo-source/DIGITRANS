@@ -1331,6 +1331,19 @@ var HELP_TOPICS = [
       ['A difference with nothing listed', 'A payment, receipt or credit note was entered on one side only. Enter it on the other side.']
     ],
     tips: ['Prices between group companies are related-party transactions: keep them at arm\'s length, as for an outside buyer. They show in the related-party register (12.02).'] }
+  ,{ id: 'group_report', g: 'reports', tiles: ['group_report'], icon: 'monitoring', pages: ['groupReport'], t: 'Group report',
+    kw: 'group report consolidated consolidation all companies total group total sales purchases stock receivables payables headcount payroll owner general manager',
+    by: ['mdm.group.view'],
+    sum: 'Every group company kept in this DigiTrans side by side, and the group total with trading between them taken out. For the owner and the General Manager.',
+    steps: [
+      ['The period', 'Pick From and To and tap Show. Sales, purchases and payroll cost are for that period (the financial year to date at first); stock, amounts to receive and pay, and people are as of today.'],
+      ['Each company', 'Its own figures, each with how much of it is with group companies. Open this company switches to it, if you work there.'],
+      ['Group total', 'The companies added up, less what they sold to and owe each other, and less what staff transfers left due between them.']
+    ],
+    ifs: [
+      ['A red note says they do not match', 'One company has billed another and the other has not posted the bill yet. Their Accounts posts it under Supplier bills; Group balances lists it.'],
+      ['Stock looks high', 'Stock bought from a group company is counted at what was paid for it, which includes the selling company margin.']
+    ] }
   ,{ id: 'exits', g: 'hr', tiles: ['exits'], icon: 'logout', pages: ['exits', 'exitDetail'], t: 'Exits: separation, clearance and the full and final settlement', flow: 'exit',
     kw: 'exit leaving separation transfer group company resignation resign retirement end of contract termination dismissal retrenchment death absconding notice period last working day clearance assets return recover waive full and final settlement f&f gratuity leave encashment notice pay recovery bonus relieving letter experience letter exit interview rehire',
     by: ['hr.separation.create', 'hr.separation.approve', 'hr.separation.approve_top', 'hr.exit_clearance.clear', 'hr.payroll_run.create'],

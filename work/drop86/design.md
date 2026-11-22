@@ -1,6 +1,6 @@
 # Drop 8.6 — Group companies (design for approval)
 
-Status: approved 21 Nov 2026 (decisions below). 8.6.1 pushed and deployed on 21 Nov 2026 (deployment @28). 8.6.2 pushed and deployed on 22 Nov 2026 (deployment @29). 8.6.3 pushed and deployed on 22 Nov 2026 (deployment @30).
+Status: approved 21 Nov 2026 (decisions below). 8.6.1 pushed and deployed on 21 Nov 2026 (deployment @28). 8.6.2 pushed and deployed on 22 Nov 2026 (deployment @29). 8.6.3 pushed and deployed on 22 Nov 2026 (deployment @30). 8.6.4 built and tested, 22 Nov 2026; not yet pushed.
 
 ## Where we are
 - Each install serves one company. `company_id` is already on 145 of the 168 tables. Shared without it: users, roles,
@@ -112,3 +112,13 @@ quota rules. A group too big for one install keeps separate installs.
   not yet posted on the other side, TDS deducted); the rest was entered on one side only. Staff transfers: the gratuity and
   advances carried, less settlements; each side records its own (paid / received, bank only, no more than owed).
 - Not mirrored: payments, receipts, credit and debit notes, returns. Each side enters its own; the screen shows what is one-sided.
+
+## As built: 8.6.4 (dd-1.30)
+- **Group report** (tile for holders of `mdm.group.view`: owner and General Manager, only when this DigiTrans keeps more than one
+  company). It shows every company here, whether or not the person works there; Open this company only where they hold a role.
+- Per company: sales and purchases (net of credit and debit notes) and payroll cost (posted runs, gross plus employer) for the
+  period; stock value, amounts to receive and pay, people and staff-transfer dues as of today. Each with its part with group
+  companies (the parties linked on Group companies).
+- Group total: the sum, less sales, purchases, receivables and payables within the group, and without the staff-transfer dues.
+  A red note when what was sold within the group does not equal what was bought within it (a bill not yet posted on the other side).
+- Not taken out: the margin in stock bought from a group company (noted on the screen). Profit, cash and GST by company are not in it.

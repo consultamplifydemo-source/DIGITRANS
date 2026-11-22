@@ -61,6 +61,7 @@ EXTRA = [
  ("mdm.item.floor_price.edit","C3","edit","Set the floor price","D3"),
  ("mdm.party.verify","CORE","approve","Verify a party's identity (not one you created)","D2"),
  ("mdm.party.waive","CORE","approve","Approve a waiver for a party document the party cannot give (top management)","D1"),
+ ("mdm.group.view","CORE","view","See the group report: every group company in this DigiTrans side by side, with trading between them taken out of the total","D1"),
  ("mdm.party.documents","CORE","view","Open the documents filed with a party (GST certificate, PAN card, cancelled cheque)","D2"),
  ("mdm.user.reset_secret","C12","edit","Reset a user's PIN or password","D6"),
  ("sales.sales_order.confirm","C3","approve","Confirm an order (runs credit and stock checks)","D3"),
@@ -245,6 +246,9 @@ def grants(role):
             if role in ("OWNER","SYS_ADMIN"): out.add(code)
             continue
         if code == "mdm.party.waive":
+            if role in ("OWNER","GM"): out.add(code)
+            continue
+        if code == "mdm.group.view":   # Drop 8.6.4: the group report is for top management
             if role in ("OWNER","GM"): out.add(code)
             continue
         if code == "purchase.stock_lot.release":
@@ -580,6 +584,7 @@ UI_ACTION = [
  ("counts","fact_check","X1","Stock counts","स्टॉक गिनती","സ്റ്റോക്ക് എണ്ണൽ"),
  ("picks","checklist","X1","Pick lists","पिक सूची","പിക്ക് ലിസ്റ്റുകൾ"),
  ("group_balances","sync_alt","C1","Group balances","समूह के बकाया","ഗ്രൂപ്പ് ബാക്കികൾ"),
+ ("group_report","monitoring","CORE","Group report","समूह रिपोर्ट","ഗ്രൂപ്പ് റിപ്പോർട്ട്"),
  ("labels","qr_code_2","X1","Labels","लेबल","ലേബലുകൾ"),
  ("ledger","account_balance","C1","Accounts","खाते","കണക്കുകൾ"),
  ("users","group","C12","Users","उपयोगकर्ता","ഉപയോക്താക്കൾ"),
@@ -2279,6 +2284,23 @@ UI_TEXT = [
  ("ic.tds_ours", "TDS we deducted", "हमने काटा TDS", "നമ്മൾ പിടിച്ച TDS"),
  ("ic.gratuity", "Gratuity", "ग्रेच्युटी", "ഗ്രാറ്റുവിറ്റി"),
  ("ic.loans", "Loans and advances", "कर्ज़ और अग्रिम", "വായ്പകളും അഡ്വാൻസുകളും"),
+ ("page.group_report", "Group report", "समूह रिपोर्ट", "ഗ്രൂപ്പ് റിപ്പോർട്ട്"),
+ ("gr.sales", "Sales", "बिक्री", "വിൽപ്പന"),
+ ("gr.purchases", "Purchases", "खरीद", "വാങ്ങൽ"),
+ ("gr.stock", "Stock value", "स्टॉक का मूल्य", "സ്റ്റോക്ക് മൂല്യം"),
+ ("gr.receivables", "To receive", "लेना बाकी", "കിട്ടാനുള്ളത്"),
+ ("gr.payables", "To pay", "देना बाकी", "കൊടുക്കാനുള്ളത്"),
+ ("gr.headcount", "People", "कर्मचारी", "ജീവനക്കാർ"),
+ ("gr.payroll", "Payroll cost", "वेतन खर्च", "ശമ്പള ചെലവ്"),
+ ("gr.group_due", "Due between group companies (staff transfers)", "समूह की कंपनियों के बीच बकाया (तबादले)", "ഗ്രൂപ്പ് കമ്പനികൾ തമ്മിലുള്ള ബാക്കി (സ്ഥലംമാറ്റം)"),
+ ("gr.of_which_ic", "of which with group companies", "इसमें समूह की कंपनियों से", "ഇതിൽ ഗ്രൂപ്പ് കമ്പനികളുമായി"),
+ ("gr.total", "Group total", "समूह का कुल", "ഗ്രൂപ്പ് ആകെ"),
+ ("gr.within", "within the group", "समूह के अंदर", "ഗ്രൂപ്പിനുള്ളിൽ"),
+ ("gr.taken_out", "Trading between group companies is taken out of the total", "समूह की कंपनियों के आपसी लेन-देन कुल में नहीं गिने गए", "ഗ്രൂപ്പ് കമ്പനികൾ തമ്മിലുള്ള ഇടപാടുകൾ ആകെയിൽ നിന്ന് ഒഴിവാക്കി"),
+ ("gr.mismatch", "Sold to and bought from group companies do not match: some bills are not yet posted on the other side (Group balances)", "समूह की कंपनियों को बेचा और उनसे खरीदा मेल नहीं खाता: कुछ बिल दूसरी तरफ अभी पोस्ट नहीं हुए (समूह के बकाया)", "ഗ്രൂപ്പ് കമ്പനികൾക്ക് വിറ്റതും അവരിൽ നിന്ന് വാങ്ങിയതും ഒത്തുവരുന്നില്ല: ചില ബില്ലുകൾ മറുവശത്ത് ഇനിയും പോസ്റ്റ് ചെയ്തിട്ടില്ല (ഗ്രൂപ്പ് ബാക്കികൾ)"),
+ ("gr.open", "Open this company", "यह कंपनी खोलें", "ഈ കമ്പനി തുറക്കുക"),
+ ("gr.period", "Sales, purchases and payroll for the period; stock, dues and people as of today", "बिक्री, खरीद और वेतन इस अवधि के; स्टॉक, बकाया और कर्मचारी आज के", "വിൽപ്പന, വാങ്ങൽ, ശമ്പളം ഈ കാലയളവിലേത്; സ്റ്റോക്ക്, ബാക്കി, ജീവനക്കാർ ഇന്നത്തേത്"),
+ ("gr.stock_note", "Stock bought from a group company is counted at its cost here, including that company's margin", "समूह की कंपनी से खरीदा स्टॉक यहाँ उसकी लागत पर गिना गया है, उस कंपनी के मुनाफ़े सहित", "ഗ്രൂപ്പ് കമ്പനിയിൽ നിന്ന് വാങ്ങിയ സ്റ്റോക്ക് ഇവിടെ അതിന്റെ വിലയിൽ, ആ കമ്പനിയുടെ ലാഭം ഉൾപ്പെടെ, കണക്കാക്കി"),
 
  ("opt.emits", "Gives off odour", "गंध छोड़ता है", "ഗന്ധം പുറത്തുവിടുന്നു"),
  ("opt.absorbs", "Takes up odour", "गंध सोखता है", "ഗന്ധം വലിച്ചെടുക്കുന്നു"),

@@ -14,7 +14,8 @@
  */
 var GROUP_ACTIONS = {
   'companies.list': { fn: function (p, u) { return apiCompaniesList_(p, u); } },
-  'companies.add': { p: 'mdm.company.create', fn: function (p, u) { return apiCompanyAdd_(p, u); } }
+  'companies.add': { p: 'mdm.company.create', fn: function (p, u) { return apiCompanyAdd_(p, u); } },
+  'group.report': { p: 'mdm.group.view', fn: function (p, u) { return apiGroupReport_(p, u); } }
 };
 
 /** The set-up tables a new company copies from the company it is added from, in an order that keeps references valid. */
@@ -193,4 +194,51 @@ function dtGroupTopUp_() {
   });
   Store.scope(null);
   return log;
+}
+
+/* ---------------------------------------------------------------- Drop 8.6.4: the group report */
+/**
+ * group.report: every company in this DigiTrans side by side, read across the group (owner and GM: mdm.group.view).
+ * Sales, purchases and payroll cost for the period (from–to, default the financial year to date); stock value, amounts to receive
+ * and pay, and people as of today. Each figure also says how much of it is with group companies here (parties linked on Group
+ * companies, Drop 8.6.3); the group total takes that out, and leaves out the amounts staff transfers left due between companies.
+ */
+function apiGroupReport_(p, user) {
+  var fy = Ledger.year(user, new Date()), from = p.from ? dtYmd_(p.from) : dtYmd_(fy.start_date), to = p.to ? dtYmd_(p.to) : dtYmd_(new Date());
+  if (from > to) throw new DtError('invalid', 'invalid', [{ field: 'from', message: 'The start is after the end' }]);
+  var r2 = Ledger.r2, inP = function (d) { var y = d ? dtYmd_(d) : ''; return y && y >= from && y <= to; };
+  var mine = Auth.companies(Store.get('mdm.user', user.id) || {}).map(function (c) { return c.id; });
+  var rows = Store.all('mdm.company').filter(function (c) { return !c.deleted_at; }).map(function (c) {
+    return Store.acrossCompanies(function () {
+      var co = c.id, own = function (r) { return r.company_id === co && !r.deleted_at; };
+      var links = typeof dtIcLinks_ === 'function' ? dtIcLinks_(co) : {}, icParty = {};
+      Object.keys(links).forEach(function (k) { if (links[k].partyId) icParty[links[k].partyId] = true; });
+      var f = { sales: 0, icSales: 0, purchases: 0, icPurchases: 0, stock: 0, receivables: 0, icReceivables: 0, payables: 0, icPayables: 0, headcount: 0, payroll: 0, dueFrom: 0, dueTo: 0 };
+      Store.find('sales.invoice', function (x) { return own(x) && x.status !== 'cancelled' && x.status !== 'draft' && inP(x.invoice_date); }).forEach(function (x) { var v = dtNum_(x.taxable_value); f.sales += v; if (icParty[x.customer_party_id]) f.icSales += v; });
+      Store.find('sales.credit_note', function (x) { return own(x) && x.status === 'posted' && inP(x.credit_date); }).forEach(function (x) { var v = dtNum_(x.taxable_value); f.sales -= v; if (icParty[x.customer_party_id]) f.icSales -= v; });
+      Store.find('purchase.supplier_bill', function (x) { return own(x) && x.status === 'posted' && inP(x.vendor_bill_date); }).forEach(function (x) { var v = dtNum_(x.taxable_value); f.purchases += v; if (icParty[x.vendor_party_id]) f.icPurchases += v; });
+      Store.find('purchase.debit_note', function (x) { return own(x) && x.status === 'posted' && inP(x.debit_date); }).forEach(function (x) { var v = dtNum_(x.taxable_value); f.purchases -= v; if (icParty[x.vendor_party_id]) f.icPurchases -= v; });
+      Store.find('purchase.stock_balance', own).forEach(function (x) { f.stock += dtNum_(x.value); });
+      Store.find('fin.open_item', function (x) { return own(x) && x.status !== 'cancelled'; }).forEach(function (x) {
+        var v = dtNum_(x.balance);
+        if (x.side === 'receivable') { f.receivables += v; if (icParty[x.party_id]) f.icReceivables += v; }
+        else if (x.side === 'payable') { f.payables += v; if (icParty[x.party_id]) f.icPayables += v; }
+      });
+      f.headcount = Store.find('mdm.employee', function (e) { return own(e) && e.status !== 'exited'; }).length;
+      Store.find('hr.payroll_run', function (x) { return own(x) && ['posted', 'paid'].indexOf(x.status) >= 0 && String(x.period || '') >= from.slice(0, 7) && String(x.period || '') <= to.slice(0, 7); })
+        .forEach(function (x) { f.payroll += dtNum_(x.gross_total) + dtNum_(x.employer_total); });
+      var bal = function (key) {
+        var id = Config.setting(co, key, ''); if (!id) return 0;
+        return Store.find('fin.journal_line', function (l) { return l.ledger_id === id && !l.deleted_at; }).reduce(function (s, l) { return s + dtNum_(l.debit) - dtNum_(l.credit); }, 0);
+      };
+      f.dueFrom = r2(bal('ledger.group_receivable')); f.dueTo = r2(-bal('ledger.group_payable'));
+      Object.keys(f).forEach(function (k) { if (k !== 'headcount') f[k] = r2(f[k]); });
+      return { id: co, name: dtCoName_(c), current: co === user.companyId, canOpen: mine.indexOf(co) >= 0, f: f };
+    });
+  });
+  var sum = function (k) { return r2(rows.reduce(function (s, x) { return s + x.f[k]; }, 0)); };
+  var total = { sales: r2(sum('sales') - sum('icSales')), purchases: r2(sum('purchases') - sum('icPurchases')), stock: sum('stock'),
+    receivables: r2(sum('receivables') - sum('icReceivables')), payables: r2(sum('payables') - sum('icPayables')), headcount: sum('headcount'), payroll: sum('payroll'),
+    takenOut: { sales: sum('icSales'), purchases: sum('icPurchases'), receivables: sum('icReceivables'), payables: sum('icPayables'), dueFrom: sum('dueFrom'), dueTo: sum('dueTo') } };
+  return { from: from, to: to, rows: rows, total: total, mismatch: Math.abs(total.takenOut.sales - total.takenOut.purchases) > 0.5 };
 }

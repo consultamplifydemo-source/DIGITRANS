@@ -3617,6 +3617,31 @@ function recordIcSettle() {
   var c = S.icBal.rows[S.icBalC];
   call('ic.settle', { companyId: c.id, direction: v('ics_dir'), amount: v('ics_amt'), date: v('ics_date'), bankAccountId: v('ics_bank'), reference: v('ics_ref'), note: v('ics_note') }, function (d) { closeModal(); S.icBal = d; drawGroupBalances(); toast(T('msg.saved', 'Saved'), 'payments'); });
 }
+/* ---------------------------------------------------------------- Drop 8.6.4: the group report */
+PAGES.groupReport = function () { call('group.report', S.grQ || {}, function (d) { S.gr = d; drawGroupReport(); }); };
+function grRows(f, tot) {
+  var ic = function (k) { var v = tot ? f.takenOut && f.takenOut[k] : f['ic' + k.charAt(0).toUpperCase() + k.slice(1)]; return v ? '<br><span class="muted" style="font-weight:400">' + (tot ? '− ' + money(v) + ' ' + esc(T('gr.within', 'within the group')) : esc(T('gr.of_which_ic', 'of which with group companies')) + ' ' + money(v)) + '</span>' : ''; };
+  return '<div class="list">' + kv(T('gr.sales', 'Sales'), money(f.sales) + ic('sales')) + kv(T('gr.purchases', 'Purchases'), money(f.purchases) + ic('purchases')) +
+    kv(T('gr.payroll', 'Payroll cost'), money(f.payroll)) + kv(T('gr.stock', 'Stock value'), money(f.stock)) +
+    kv(T('gr.receivables', 'To receive'), money(f.receivables) + ic('receivables')) + kv(T('gr.payables', 'To pay'), money(f.payables) + ic('payables')) +
+    kv(T('gr.headcount', 'People'), String(f.headcount)) +
+    (!tot && (f.dueFrom || f.dueTo) ? kv(T('gr.group_due', 'Due between group companies (staff transfers)'), (f.dueFrom ? '+' + money(f.dueFrom) : '') + (f.dueFrom && f.dueTo ? ' · ' : '') + (f.dueTo ? '−' + money(f.dueTo) : '')) : '') + '</div>';
+}
+function drawGroupReport() {
+  var d = S.gr, html = bar(T('page.group_report', 'Group report'), 'monitoring', true) + '<main>' +
+    '<div class="card"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + fld('gr_from', T('field.from', 'From'), d.from, ' type="date"', 'from') + fld('gr_to', T('field.to', 'To'), d.to, ' type="date"', 'to') + '</div>' +
+    '<div class="row"><button class="btn grow" onclick="S.grQ={from:v(\'gr_from\'),to:v(\'gr_to\')};PAGES.groupReport()">' + ms('refresh') + esc(T('action.show', 'Show')) + '</button>' +
+    '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
+    '<span class="muted">' + esc(T('gr.period', 'Sales, purchases and payroll for the period; stock, dues and people as of today')) + '</span></div>';
+  if (d.mismatch) html += '<div class="banner bad">' + ms('sync_problem') + '<span>' + esc(T('gr.mismatch', 'Sold to and bought from group companies do not match: some bills are not yet posted on the other side (Group balances)')) + '</span></div>';
+  html += '<div class="card"><b class="row">' + ms('hub') + '<span class="grow">' + esc(T('gr.total', 'Group total')) + '</span></b><span class="muted">' + esc(T('gr.taken_out', 'Trading between group companies is taken out of the total')) + '</span>' + grRows(d.total, true) + '</div>';
+  d.rows.forEach(function (c) {
+    html += '<div class="card"><b class="row">' + ms('domain') + '<span class="grow">' + esc(c.name) + '</span>' + (c.current ? '<span class="chip on">' + ms('check', 'font-size:16px') + ' ' + esc(T('co.working_in', 'Working in')) + '</span>' : '') + '</b>' + grRows(c.f, false) +
+      (c.canOpen && !c.current ? '<button class="btn ghost noprint" onclick="coSwitch(\'' + c.id + '\')">' + ms('swap_horiz') + esc(T('gr.open', 'Open this company')) + '</button>' : '') + '</div>';
+  });
+  html += '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(T('gr.stock_note', 'Stock bought from a group company is counted at its cost here, including that company\'s margin')) + '</span>';
+  $('#app').innerHTML = html + '</main>';
+}
 PAGES.branches = function () { call('branches.list', {}, function (d) { S.brd = d; drawBranches(); }); };
 function drawBranches() {
   var d = S.brd;
