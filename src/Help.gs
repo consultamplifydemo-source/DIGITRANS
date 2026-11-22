@@ -1172,6 +1172,22 @@ var HELP_TOPICS = [
     tips: ['Claim soon after each trip, with the bills: it is checked faster.'],
     rel: ['my_pay', 'petty_cash'] },
 
+  { id: 'finals', g: 'accounts', tiles: ['finals'], icon: 'balance', pages: ['finals', 'priorYear'], t: 'Final statements', by: ['fin.statement.view'],
+    kw: 'trial balance profit and loss balance sheet cash flow schedule iii notes ageing msme previous year comparatives excel print',
+    sum: 'The trial balance, profit and loss account, balance sheet, cash flow and notes, for any period of the year.',
+    steps: [
+      ['Pick the period', 'Tap Final statements. The dates start at the beginning of the year and end today; change them and tap Show. The balance sheet is as on the end date.'],
+      ['Read the statements', 'Tabs show the balance sheet, profit and loss, cash flow, trial balance and notes, in the Schedule III form. Each line has a note number; the note lists its ledgers.'],
+      ['Last year beside it', 'Accounts taps Last year\'s figures once and enters the closing trial balance of the year before DigiTrans. The statements then show it in a second column.'],
+      ['Print or Excel', 'Tap Print (or save it as PDF from the print window), or Excel for a spreadsheet of the tab on screen.']
+    ],
+    ifs: [
+      ['The balance sheet does not balance', 'A difference is shown in red. Check the trial balance and the opening balances; every document posts both sides.'],
+      ['A ledger is listed with no Schedule III line', 'It is shown on the nearest line of its kind. Put it, or its group, on a line in the Chart of accounts.'],
+      ['The profit appears under other equity', 'The profit of the year so far stays there until the year is closed.']
+    ],
+    rel: ['coa', 'opening', 'books'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

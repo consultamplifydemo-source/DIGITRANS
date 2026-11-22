@@ -7994,6 +7994,108 @@ function eclPayBank() {
 function recordClaimPay() { call('expclaims.pay', { ids: [S.ecv.id], how: 'bank', bankId: v('ecl_bank'), date: v('ecl_pdate'), ref: v('ecl_ref') }, function () { closeModal(); eclOpen(S.ecv.id); toast(T('msg.saved', 'Saved'), 'account_balance'); }); }
 function eclPaySalary() { call('expclaims.pay', { ids: [S.ecv.id], how: 'salary' }, function () { eclOpen(S.ecv.id); toast(opt('with_salary'), 'payments'); }); }
 
+/* ---------------------------------------------------------------- Drop 10.3: final statements */
+function fsT(k, d) { return T('fs.' + k, d); }
+function fsAmt(n) { n = Number(n) || 0; return Math.abs(n) < 0.005 ? '–' : n < 0 ? '(' + money(-n) + ')' : money(n); }
+PAGES.finals = function () { S.fs = S.fs || { tab: 'bs' }; fsLoad(); };
+function fsLoad() { var s = S.fs; call('fs.get', { from: s.from, to: s.to }, function (d) { s.d = d; s.from = d.from; s.to = d.to; drawFinals(); }); }
+function fsKeep() { if ($('#fs_from')) { S.fs.from = v('fs_from'); S.fs.to = v('fs_to'); } }
+var FS_TABS_ = [['bs', 'Balance sheet'], ['pl', 'Profit and loss'], ['cf', 'Cash flow'], ['tb', 'Trial balance'], ['notes', 'Notes']];
+function drawFinals() {
+  var s = S.fs, d = s.d;
+  $('#app').innerHTML = bar(I('finals').caption, 'balance', true) + '<main><div class="card noprint"><div class="form2">' + fld('fs_from', T('field.from', 'From'), s.from, ' type="date"', 'from') + fld('fs_to', T('field.to', 'To'), s.to, ' type="date"', 'to') + '</div>' +
+    '<div class="row wrap"><button class="btn grow" onclick="fsKeep();fsLoad()">' + ms('search') + esc(bkT('show', 'Show')) + '</button>' +
+    (d.prior.canEdit ? '<button class="btn ghost grow" onclick="go(\'priorYear\')">' + ms('history') + esc(fsT('prior', 'Last year\'s figures')) + '</button>' : '') + '</div>' +
+    (!d.prior.has ? '<span class="muted">' + esc(fsT('no_prior', 'No figures for last year yet')) + ' (' + esc(d.prior.label) + ')</span>' : '') + '</div>' +
+    '<div class="chips noprint" role="group">' + FS_TABS_.map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="S.fs.tab=\'' + t[0] + '\';drawFinals()">' + esc(fsT(t[0], t[1])) + '</button>'; }).join('') + '</div>' +
+    (d.unmapped.length ? '<div class="banner noprint">' + ms('info') + '<span>' + esc(fsT('unmapped', 'No Schedule III line, shown under the nearest line by kind')) + ': ' + d.unmapped.map(function (x) { return esc(x.code + ' ' + x.name); }).join(', ') + '</span></div>' : '') +
+    '<div class="card"><div style="text-align:center"><b>' + esc(d.company.name) + '</b><br><b>' + esc(fsT(s.tab, '')) + '</b><br><span class="muted">' + fsPeriod() + '</span></div>' +
+    '<div style="overflow-x:auto">' + fsBody() + '</div></div>' +
+    '<div class="row wrap noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button><button class="btn ghost grow" onclick="fsExcel()">' + ms('table_view') + esc(fsT('excel', 'Excel')) + '</button></div></main>';
+}
+function fsPeriod() { var s = S.fs; return s.tab === 'bs' || s.tab === 'notes' ? esc(T('field.as_on', 'As on')) + ' ' + fdate(s.to) : fdate(s.from) + ' – ' + fdate(s.to); }
+function fsHead(note) { var d = S.fs.d; return '<thead><tr><th></th>' + (note ? '<th>' + esc(T('field.note', 'Note')) + '</th>' : '') + '<th class="n">' + esc(d.fyName || fsT('this_year', 'This year')) + '</th>' + (d.prior.has ? '<th class="n">' + esc(d.prior.label) + '</th>' : '') + '</tr></thead>'; }
+function fsRow(label, note, cur, prev, cls) { var d = S.fs.d; return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td>' + (note !== null ? '<td>' + (note || '') + '</td>' : '') + '<td class="n">' + fsAmt(cur) + '</td>' + (d.prior.has ? '<td class="n">' + (prev === null ? '' : fsAmt(prev)) + '</td>' : '') + '</tr>'; }
+function fsBody() {
+  var s = S.fs, d = s.d;
+  if (s.tab === 'bs') {
+    var b = d.bs;
+    return '<table class="rg">' + fsHead(true) + '<tbody>' + b.sides.map(function (sd) {
+      return '<tr class="tot"><td colspan="' + (d.prior.has ? 4 : 3) + '"><b>' + esc(fsT(sd.side, '')) + '</b></td></tr>' + sd.parts.map(function (pt) {
+        return '<tr><td colspan="' + (d.prior.has ? 4 : 3) + '"><b>' + esc(fsT(pt.h, '')) + '</b></td></tr>' + pt.lines.map(function (x) { return fsRow('&nbsp;&nbsp;' + esc(opt(x.line)), x.note, x.cur, x.prev); }).join('');
+      }).join('') + fsRow('<b>' + esc(fsT('total', 'Total')) + '</b>', '', sd.cur, sd.prev, 'tot');
+    }).join('') + '</tbody></table>' + (Math.abs(b.diff) > 0.005 ? '<div class="banner">' + ms('warning') + '<span>' + esc(fsT('unbalanced', 'Does not balance by')) + ' ' + money(Math.abs(b.diff)) + '</span></div>' : '');
+  }
+  if (s.tab === 'pl') {
+    var p = d.pl, prev = p.prev || {};
+    var rows = function (list) { return list.map(function (x) { return fsRow('&nbsp;&nbsp;' + esc(opt(x.line)), x.note, x.cur, x.prev); }).join(''); };
+    return '<table class="rg">' + fsHead(true) + '<tbody>' + '<tr><td colspan="4"><b>' + esc(fsT('income', 'Income')) + '</b></td></tr>' + rows(p.income) + fsRow('<b>' + esc(fsT('total_income', 'Total income')) + '</b>', '', p.cur.income, p.prev ? prev.income : null, 'tot') +
+      '<tr><td colspan="4"><b>' + esc(fsT('expenses', 'Expenses')) + '</b></td></tr>' + rows(p.expenses) + fsRow('<b>' + esc(fsT('total_expenses', 'Total expenses')) + '</b>', '', p.cur.expenses, p.prev ? prev.expenses : null, 'tot') +
+      fsRow('<b>' + esc(fsT('pbt', 'Profit before tax')) + '</b>', '', p.cur.pbt, p.prev ? prev.pbt : null, 'tot') + rows(p.tax) +
+      fsRow('<b>' + esc(fsT('profit', 'Profit for the period')) + '</b>', '', p.cur.profit, p.prev ? prev.profit : null, 'tot') + '</tbody></table>';
+  }
+  if (s.tab === 'cf') {
+    var c = d.cf, r = function (label, n, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td><td class="n">' + fsAmt(n) + '</td></tr>'; };
+    var ch = function (x) { return r('&nbsp;&nbsp;' + esc(fsT('change_in', 'Change in')) + ' ' + esc(opt(x.line).toLowerCase()), x.amount); };
+    return '<table class="rg"><tbody>' + r(esc(fsT('pbt', 'Profit before tax')), c.pbt) + r('&nbsp;&nbsp;' + esc(fsT('cf_dep', 'Add: depreciation')), c.dep) + r('&nbsp;&nbsp;' + esc(fsT('cf_fin', 'Add: finance costs')), c.fin) +
+      c.wc.map(ch).join('') + r('&nbsp;&nbsp;' + esc(fsT('cf_tax', 'Less: tax')), -c.tax) + r('<b>' + esc(fsT('cf_operating', 'Cash from operating activities')) + '</b>', c.operating, 'tot') +
+      c.investing.map(function (x) { return r('&nbsp;&nbsp;' + esc(fsT('bought_sold', 'Bought (−) or sold')) + ': ' + esc(opt(x.line).toLowerCase()), x.amount); }).join('') + r('<b>' + esc(fsT('cf_investing', 'Cash from investing activities')) + '</b>', c.investingTotal, 'tot') +
+      c.financing.map(ch).join('') + (c.fin ? r('&nbsp;&nbsp;' + esc(fsT('cf_interest', 'Interest and finance costs paid')), -c.fin) : '') + r('<b>' + esc(fsT('cf_financing', 'Cash from financing activities')) + '</b>', c.financingTotal, 'tot') +
+      r('<b>' + esc(fsT('cf_net', 'Net change in cash')) + '</b>', c.net, 'tot') + r(esc(fsT('cf_open', 'Cash at the start')), c.open) + r('<b>' + esc(fsT('cf_close', 'Cash at the end')) + '</b>', c.close, 'tot') +
+      (Math.abs(c.unexplained) > 0.005 ? r(esc(fsT('cf_unexplained', 'Not explained')), c.unexplained) : '') + '</tbody></table>';
+  }
+  if (s.tab === 'tb') {
+    var t = d.tb, grp = '';
+    return '<table class="rg"><thead><tr><th>' + esc(acT('ledger', 'Ledger')) + '</th><th class="n">' + esc(fsT('opening', 'Opening')) + '</th><th class="n">' + esc(acT('debit', 'Debit')) + '</th><th class="n">' + esc(acT('credit', 'Credit')) + '</th><th class="n">' + esc(fsT('closing', 'Closing')) + '</th></tr></thead><tbody>' +
+      t.rows.map(function (x) {
+        var h = x.group !== grp ? '<tr><td colspan="5"><b>' + esc(x.group) + '</b></td></tr>' : ''; grp = x.group;
+        return h + '<tr><td>' + esc(x.code + ' · ' + x.name) + '</td><td class="n">' + esc(drcr(x.opening)) + '</td><td class="n">' + (x.debit ? money(x.debit) : '') + '</td><td class="n">' + (x.credit ? money(x.credit) : '') + '</td><td class="n">' + esc(drcr(x.closing)) + '</td></tr>';
+      }).join('') + '<tr class="tot"><td colspan="2"><b>' + esc(fsT('total', 'Total')) + '</b></td><td class="n">' + money(t.totals.debit) + '</td><td class="n">' + money(t.totals.credit) + '</td><td class="n"><b>' + money(t.totals.dr) + ' Dr<br>' + money(t.totals.cr) + ' Cr</b></td></tr></tbody></table>' +
+      (Math.abs(t.diff) > 0.005 ? '<div class="banner">' + ms('warning') + '<span>' + esc(fsT('unbalanced', 'Does not balance by')) + ' ' + money(Math.abs(t.diff)) + '</span></div>' : '');
+  }
+  var age = function (a, title) {
+    var lab = function (k) { return k === 'not_due' ? pstT('not_due', 'Not yet due') : fsT(k, k); };
+    return '<p><b>' + esc(title) + '</b></p><table class="rg"><thead><tr><th></th>' + a.buckets.map(function (k) { return '<th class="n">' + esc(lab(k)) + '</th>'; }).join('') + '<th class="n">' + esc(fsT('total', 'Total')) + '</th></tr></thead><tbody>' +
+      a.rows.map(function (x) { return '<tr><td>' + esc(x.kind === 'msme' ? fsT('msme', 'Micro and small enterprises') : x.kind === 'others' ? fsT('others', 'Others') : opt('undisputed')) + '</td>' + a.buckets.map(function (k) { return '<td class="n">' + fsAmt(x.b[k]) + '</td>'; }).join('') + '<td class="n"><b>' + fsAmt(x.total) + '</b></td></tr>'; }).join('') + '</tbody></table>';
+  };
+  return d.notes.map(function (n) {
+    return '<p><b>' + esc(T('field.note', 'Note')) + ' ' + n.no + ' · ' + esc(opt(n.line)) + '</b></p><table class="rg">' + fsHead(false) + '<tbody>' + n.rows.map(function (x) { return fsRow(x.name === 'profit' && !x.code ? esc(fsT('profit_ytd', 'Profit for the year so far')) : esc(x.code + ' · ' + x.name), null, x.cur, x.prev); }).join('') + '</tbody></table>';
+  }).join('') + age(d.ageing.receivable, fsT('ageing_recv', 'Trade receivables ageing')) + age(d.ageing.payable, fsT('ageing_pay', 'Trade payables ageing'));
+}
+/** The tab on screen as rows for Excel. */
+function fsExcel() {
+  var tbl = $('#app main table.rg'); if (!tbl) return;
+  var s = S.fs, tables = document.querySelectorAll('#app main table.rg'), aoa = [[S.fs.d.company.name], [fsT(s.tab, '')], [fsPeriod().replace(/<[^>]+>/g, '')], []];
+  Array.prototype.forEach.call(tables, function (t) {
+    var prevP = t.previousElementSibling; if (prevP && prevP.tagName === 'P') aoa.push([prevP.textContent]);
+    Array.prototype.forEach.call(t.rows, function (tr) { aoa.push(Array.prototype.map.call(tr.cells, function (td) { var x = td.textContent.replace(/ /g, ' ').trim(), n = x.replace(/[₹,\s]/g, ''); var neg = /^\(.*\)$/.test(n); n = n.replace(/[()]/g, ''); return td.classList.contains('n') && n !== '' && n !== '–' && !isNaN(Number(n)) ? (neg ? -Number(n) : Number(n)) : x; })); });
+    aoa.push([]);
+  });
+  withXlsx(function () { var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), fsT(s.tab, s.tab).slice(0, 30)); XLSX.writeFile(wb, 'DigiTrans-' + s.tab + '-' + s.to + '.xlsx'); });
+}
+
+PAGES.priorYear = function () { call('fs.prior', {}, function (d) { S.fpr = d; drawPrior(); }); };
+function drawPrior() {
+  var d = S.fpr, grp = '';
+  $('#app').innerHTML = bar(fsT('prior', 'Last year\'s figures') + ' ' + d.label, 'history', true) + '<main><div class="card"><span>' + esc(fsT('prior_note', 'Enter the closing trial balance of the year before you started DigiTrans: it gives the previous-year column.')) + '</span>' +
+    '<span class="muted">' + esc(T('field.as_on', 'As on')) + ' ' + fdate(d.end) + '</span></div><div class="card list">' + d.rows.map(function (x, i) {
+      var h = x.group !== grp ? '<b style="padding-top:8px">' + esc(x.group) + '</b>' : ''; grp = x.group;
+      return h + '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:160px">' + esc(x.code + ' · ' + x.name) + '</span>' +
+        '<input id="fpd' + i + '" inputmode="decimal" placeholder="' + esc(acT('debit', 'Debit')) + '" aria-label="' + esc(x.name + ' ' + acT('debit', 'Debit')) + '" value="' + (x.debit || '') + '" oninput="fprTot()" style="width:110px"' + (d.canEdit ? '' : ' disabled') + '>' +
+        '<input id="fpc' + i + '" inputmode="decimal" placeholder="' + esc(acT('credit', 'Credit')) + '" aria-label="' + esc(x.name + ' ' + acT('credit', 'Credit')) + '" value="' + (x.credit || '') + '" oninput="fprTot()" style="width:110px"' + (d.canEdit ? '' : ' disabled') + '></div>';
+    }).join('') + '</div><div class="banner"><b class="grow" id="fpr_tot"></b></div>' +
+    (d.canEdit ? '<button class="btn" onclick="savePrior()">' + ms('save') + esc(fsT('save_prior', 'Save last year\'s figures')) + '</button>' : '') + '</main>';
+  fprTot();
+}
+function fprTot() {
+  var dr = 0, cr = 0; S.fpr.rows.forEach(function (x, i) { dr += Number(v('fpd' + i)) || 0; cr += Number(v('fpc' + i)) || 0; });
+  var diff = Math.round((dr - cr) * 100) / 100;
+  $('#fpr_tot').textContent = acT('debit', 'Debit') + ' ' + money(dr) + ' · ' + acT('credit', 'Credit') + ' ' + money(cr) + (Math.abs(diff) > 0.005 ? ' · ' + fsT('unbalanced', 'Does not balance by') + ' ' + money(Math.abs(diff)) : '');
+}
+function savePrior() {
+  call('fs.priorSave', { lines: S.fpr.rows.map(function (x, i) { return { ledger_id: x.id, debit: v('fpd' + i), credit: v('fpc' + i) }; }) }, function (d) { S.fpr = d; drawPrior(); toast(T('msg.saved', 'Saved'), 'save'); });
+}
+
 </script>
 </body>
 </html>

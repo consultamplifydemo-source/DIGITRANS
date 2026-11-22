@@ -149,3 +149,25 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   `claim.bill_above` 200, `claim.days_limit` 60 (Settings › payments).
 - Not in 10.2.1: GST input credit on claims; netting a claim against a travel advance; claims in a full and final settlement are
   repaid by bank.
+
+## As built: 10.3 (dd-1.41)
+- **Final statements** (tile for holders of `fin.statement.view`: Accounts Manager, Accountant, owner, GM): one screen with the
+  period (from the start of the year to today by default; dates within one financial year) and five tabs: balance sheet (as on
+  the end date), profit and loss, cash flow, trial balance, notes. Print (PDF from the print window) and Excel of the tab on screen.
+- **Lines**: each ledger on its own Schedule III line, else its group's; a ledger with none is shown on the nearest line of its
+  kind and listed on the screen. The balance sheet carries the profit of the year so far inside other equity (until the year is
+  closed in 10.8). The difference, if any, is shown in red (by double entry there is none).
+- **Trial balance**: by group, opening (entries before the period and the opening balances), debits and credits of the period,
+  closing; totals of the debit and credit balances.
+- **Last year**: the closing trial balance of the year before DigiTrans, entered once on Last year's figures (`fin.prior_balance`,
+  must balance; a box per ledger); its income and expense ledgers give last year's profit and loss, the rest last year's balance
+  sheet with that profit inside other equity. Year end (10.8) will fill it for later years.
+- **Cash flow** (indirect): start position = entries before the period plus the opening balances; profit before tax, add back
+  depreciation and finance costs, the change in every other balance-sheet line as working capital, tax taken off; investing =
+  fixed assets bought or sold (before depreciation) and investments; financing = capital and borrowings, finance costs paid. The
+  total equals the change in cash and cash equivalents; anything not explained would show on its own line.
+- **Notes**: a numbered note for every line with a figure, listing its ledgers this year and last; trade receivables ageing
+  (not due, < 6 months, 6 months–1 year, 1–2, 2–3, > 3 years from the due date) and trade payables ageing (micro and small
+  enterprises and others; not due, < 1 year, 1–2, 2–3, > 3 years), as on the end date.
+- Not in 10.3: a previous-year cash flow column; disputed dues in the ageing; share capital and related-party notes beyond the
+  ledger lists; earnings per share; years DigiTrans kept before the current one are not read back yet.

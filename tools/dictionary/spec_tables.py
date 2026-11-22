@@ -2458,6 +2458,13 @@ t("hr","employee_account","Loan or advance","D6","C8",True,False,"none","","comp
  "paid_on|date||||||",
  "status|text|Y||pending,sanctioned,running,closed,rejected,withdrawn,transferred|||sanctioned: waiting to be paid out; running: being recovered; transferred: what was owed moved to a group company with the person",
 ])
+t("fin","prior_balance","Last year's balance","D2","C1",True,False,"none","","company",False,[
+ "fiscal_year|text|Y|||||Drop 10.3: the year before the first year in DigiTrans, e.g. 2025-26",
+ "year_end|date|Y|||||Its last day",
+ "ledger_id|uuid|Y|mdm.ledger||||",
+ "debit|numeric(18,2)|Y|||||Closing balance of that year, from its trial balance",
+ "credit|numeric(18,2)|Y|||||",
+], unique="company_id,fiscal_year,ledger_id")
 t("fin","expense_claim","Expense claim","D2","C1",True,True,"none","claim_no","branch",False,[
  "claim_no|text|Y|||||Drop 10.2.1: from the number series",
  "employee_id|uuid|Y|mdm.employee||||Who spent the money",
