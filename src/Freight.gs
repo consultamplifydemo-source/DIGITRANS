@@ -3,7 +3,7 @@
  * The purchase order says who pays the transport (freight_terms). When we pay the transporter as the goods arrive,
  * the payment is recorded with the goods received note: transporter, LR, vehicle, amount, GST (reverse charge for a
  * goods transport agency, or on the transporter's bill), TDS (deducted, or not because the transporter declared 10 or
- * fewer goods carriages, s.194C(6)), how it was paid and the receipt photo. The freight is added to the cost of the
+ * fewer goods carriages; was s.194C(6)), how it was paid and the receipt photo. The freight is added to the cost of the
  * goods received (landed cost): goods still in stock carry it, the rest goes to freight inward or the item's ledger.
  * Cash to one transporter above freight.cash_limit (₹35,000) in a day is refused (Income Tax s.40A(3A)).
  */
@@ -60,7 +60,7 @@ function apiFreightPay_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var intra = !tp || !dtVendorState_(tp.id) || dtVendorState_(tp.id) === dtBranchState_(user);
   var gst = p.gst_mode === 'none' ? { cgst: 0, sgst: 0, igst: 0, cess: 0 } : dtGst_(amt, tc, intra, false), tax = Ledger.r2(gst.cgst + gst.sgst + gst.igst);
-  var tds = p.tds_mode === 'deducted' ? dtTdsFor_(user, tp.id, amt, date, (dtVendorByParty_(tp.id) || {}).tds_tax_code_id || (Store.find('mdm.tax_code', function (t) { return t.kind === 'tds' && t.section === '194C' && t.payee_kind !== 'others'; })[0] || {}).id) : null;
+  var tds = p.tds_mode === 'deducted' ? dtTdsFor_(user, tp.id, amt, date, (dtVendorByParty_(tp.id) || {}).tds_tax_code_id || (Store.find('mdm.tax_code', function (t) { return t.kind === 'tds' && (t.section === '393(1) 6(i)' || t.section === '194C') && t.payee_kind !== 'others'; })[0] || {}).id) : null;
   var tdsAmt = tds && tds.amount ? tds.amount : 0, paid = Ledger.r2(amt + (p.gst_mode === 'forward' ? tax : 0) - tdsAmt);
   if (p.mode === 'cash') {
     var limit = dtNum_(Config.setting(user.companyId, 'freight.cash_limit', '35000'));

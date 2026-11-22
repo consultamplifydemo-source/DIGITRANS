@@ -2,11 +2,13 @@
  * Drop 5.3: TDS on vendor bills.
  * Accounts gives a vendor a TDS tax code (mdm.vendor.tds_tax_code_id). When `tds.enabled` is yes, every posted bill and freight or
  * charge bill from that vendor deducts TDS on its value before GST (CBDT circular 23/2017), following the code's thresholds:
- *  - single_or_annual (194C and most sections): a bill above the single-bill limit is taxed; once the vendor's bills in the year
+ *  - single_or_annual (contractors, 393(1) 6(i), and most rows): a bill above the single-bill limit is taxed; once the vendor's bills in the year
  *    (all of them, including any before TDS was switched on) pass the yearly limit, this bill and every earlier untaxed bill of the year
  *    are taxed (the catch-up goes on this bill);
- *  - annual_excess (194Q): only the value above the yearly limit is taxed.
- * No PAN on the party: at least 20% (s.206AA). A valid lower-deduction certificate (s.197) sets the vendor's rate.
+ *  - annual_excess (purchase of goods, 393(1) 8(ii)): only the value above the yearly limit is taxed.
+ * No PAN on the party: at least 20%. A valid lower-deduction certificate sets the vendor's rate.
+ * Drop 5.3.1: from 1 April 2026 the sections are the rows of the table in section 393(1) of the Income-tax Act 2025 (rates unchanged);
+ * each code keeps the 1961 section it replaced in old_section, and the TDS register shows that one on bills dated before then.
  * The deduction is credited to `ledger.tds_payable` with a journal tax line (component tds, deducted_by_us), which the TDS register reads.
  */
 
@@ -36,7 +38,7 @@ function dtTdsFor_(user, partyId, taxable, date, codeId) {
   if (base <= 0) return { tc: tc, base: 0, rate: 0, amount: 0, note: 'Below the TDS limit' };
   var party = dtParty_(partyId), rate = dtNum_(tc.rate);
   if (v.tds_lower_rate !== '' && v.tds_lower_rate != null && v.tds_lower_valid_to && dtDay_(v.tds_lower_valid_to) >= dtDay_(date)) { rate = dtNum_(v.tds_lower_rate); note = (note ? note + '; ' : '') + 'Lower-deduction certificate ' + (v.tds_lower_cert_no || ''); }
-  if (!party.pan_last4 && !party.pan) { rate = Math.max(rate, 20); note = (note ? note + '; ' : '') + 'No PAN: 20% (s.206AA)'; }
+  if (!party.pan_last4 && !party.pan) { rate = Math.max(rate, 20); note = (note ? note + '; ' : '') + 'No PAN: 20%'; }
   return { tc: tc, base: base, rate: rate, amount: Math.round(base * rate / 100), note: note };
 }
 
@@ -66,13 +68,19 @@ function dtTdsCodes_(user) {
 }
 
 /** [section, name, payee kind, rate, single limit, yearly limit, mode]. Rates and limits as in force from 1 April 2025; Accounts confirms them before use. */
+/**
+ * [section (row of the table in s.393(1), Income-tax Act 2025), name, payee kind, rate %, single-bill limit, yearly limit, mode, 1961 section, name before Drop 5.3.1].
+ * Rows and rates as on the Income Tax Department's TDS rates for tax year 2026-27; limits as before.
+ */
 var TDS_CODES_ = [
-  ['194C', 'TDS 194C contractor (individual or HUF) 1%', 'individual_huf', 1, 30000, 100000, 'single_or_annual'],
-  ['194C', 'TDS 194C contractor (others) 2%', 'others', 2, 30000, 100000, 'single_or_annual'],
-  ['194J', 'TDS 194J professional fees 10%', 'any', 10, null, 50000, 'single_or_annual'],
-  ['194J', 'TDS 194J technical services 2%', 'any', 2, null, 50000, 'single_or_annual'],
-  ['194I', 'TDS 194I rent of land or building 10%', 'any', 10, 50000, null, 'single_or_annual'],
-  ['194I', 'TDS 194I rent of plant or machinery 2%', 'any', 2, 50000, null, 'single_or_annual'],
-  ['194H', 'TDS 194H commission or brokerage 2%', 'any', 2, null, 20000, 'single_or_annual'],
-  ['194Q', 'TDS 194Q purchase of goods 0.1%', 'any', 0.1, null, 5000000, 'annual_excess']
+  ['393(1) 6(i)', 'TDS 393(1) 6(i) contractor (individual or HUF) 1% (was 194C)', 'individual_huf', 1, 30000, 100000, 'single_or_annual', '194C', 'TDS 194C contractor (individual or HUF) 1%'],
+  ['393(1) 6(i)', 'TDS 393(1) 6(i) contractor (others) 2% (was 194C)', 'others', 2, 30000, 100000, 'single_or_annual', '194C', 'TDS 194C contractor (others) 2%'],
+  ['393(1) 6(iii)', 'TDS 393(1) 6(iii) professional fees 10% (was 194J)', 'any', 10, null, 50000, 'single_or_annual', '194J', 'TDS 194J professional fees 10%'],
+  ['393(1) 6(iii)', 'TDS 393(1) 6(iii) technical services 2% (was 194J)', 'any', 2, null, 50000, 'single_or_annual', '194J', 'TDS 194J technical services 2%'],
+  ['393(1) 2(ii)', 'TDS 393(1) 2(ii) rent of land or building 10% (was 194I)', 'any', 10, 50000, null, 'single_or_annual', '194I', 'TDS 194I rent of land or building 10%'],
+  ['393(1) 2(ii)', 'TDS 393(1) 2(ii) rent of plant or machinery 2% (was 194I)', 'any', 2, 50000, null, 'single_or_annual', '194I', 'TDS 194I rent of plant or machinery 2%'],
+  ['393(1) 1(ii)', 'TDS 393(1) 1(ii) commission or brokerage 2% (was 194H)', 'any', 2, null, 20000, 'single_or_annual', '194H', 'TDS 194H commission or brokerage 2%'],
+  ['393(1) 8(ii)', 'TDS 393(1) 8(ii) purchase of goods 0.1% (was 194Q)', 'any', 0.1, null, 5000000, 'annual_excess', '194Q', 'TDS 194Q purchase of goods 0.1%']
 ];
+/** The section to print for a bill: the 1961 one for a bill dated before the 2025 Act came in (1 April 2026). */
+function dtTdsSectionOn_(tc, date) { return tc && tc.old_section && date && Utilities.formatDate(new Date(date), 'Asia/Kolkata', 'yyyy-MM-dd') < '2026-04-01' ? tc.old_section : (tc && tc.section) || ''; }

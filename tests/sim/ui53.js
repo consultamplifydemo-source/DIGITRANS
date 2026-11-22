@@ -48,7 +48,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await as('biju@demo.in');
   await p.evaluate(id => openParty(id), v1.id).catch(async () => { await tile('Vendors'); await p.click('#app button.item:has-text("Kochi Steel")'); });
   await wait(900);
-  const c194 = Store.find('mdm.tax_code', t => t.name.indexOf('194C contractor (others)') >= 0)[0];
+  const c194 = Store.find('mdm.tax_code', t => t.name.indexOf('6(i) contractor (others)') >= 0)[0];
   await p.selectOption('#ve_tds_tax_code_id', c194.id);
   await shot('d53-1-tds');
   await p.click('main .btn:has-text("Save")'); await wait(900);
@@ -81,13 +81,13 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('Accounts posts it', Store.all('purchase.debit_note')[0].status === 'posted');
 
   // 3. freight
-  editV2: { const pg = ok(api('parties.get', { id: v2.id, noLookups: true }, tok.acct), 'pg').party; ok(api('parties.save', { id: pg.id, version: pg.version, name: pg.name, legal_name: pg.legal_name, party_type: pg.party_type, business_category_id: pg.business_category_id, gstin: pg.gstin, pan: pg.pan, msme_category: pg.msme_category, address: pg.address, points: pg.points, contact: pg.contact, customer: {}, vendor: Object.assign({}, pg.vendor, { tds_tax_code_id: Store.find('mdm.tax_code', t => t.name.indexOf('194C contractor (individual') >= 0)[0].id }), isCustomer: false, isVendor: true }, tok.acct), 'v2'); }
+  editV2: { const pg = ok(api('parties.get', { id: v2.id, noLookups: true }, tok.acct), 'pg').party; ok(api('parties.save', { id: pg.id, version: pg.version, name: pg.name, legal_name: pg.legal_name, party_type: pg.party_type, business_category_id: pg.business_category_id, gstin: pg.gstin, pan: pg.pan, msme_category: pg.msme_category, address: pg.address, points: pg.points, contact: pg.contact, customer: {}, vendor: Object.assign({}, pg.vendor, { tds_tax_code_id: Store.find('mdm.tax_code', t => t.name.indexOf('6(i) contractor (individual') >= 0)[0].id }), isCustomer: false, isVendor: true }, tok.acct), 'v2'); }
   await as('biju@demo.in'); await tile('Freight and charges');
   await p.click('main .btn:has-text("New")'); await wait(700);
   await p.selectOption('#lc_party', v2.id); await p.fill('#lc_no', 'RT-5'); await p.fill('#lc_amount', '35000'); await p.selectOption('#lc_tax', g18);
   await p.check('#lg0');
   await p.click('main button[onclick*="landed.preview"]'); await wait(900);
-  expect('preview shows the share, GST and TDS at 20% (no PAN)', (await main()).includes('To stock') && (await main()).includes('TDS 194C @ 20%'));
+  expect('preview shows the share, GST and TDS at 20% (no PAN)', (await main()).includes('To stock') && (await main()).includes('TDS 393(1) 6(i) @ 20%'));
   await shot('d53-4-freight');
   expect('freight form fits a phone', await fits());
   await p.click('main .btn:has-text("Save")'); await wait(900);

@@ -306,12 +306,12 @@ var REGISTER_FN_ = {
       .map(function (b) { return { party: b.charge_party_id, doc: b.vendor_bill_no + ' (' + b.lc_no + ')', date: b.vendor_bill_date, tc: b.tds_tax_code_id, value: dtNum_(b.amount), base: dtNum_(b.tds_base), rate: dtNum_(b.tds_rate), amount: dtNum_(b.tds_amount) }; }));
     src.forEach(function (x) {
       var pt = dtParty_(x.party), tc = dtTaxCode_(x.tc), d = new Date(x.date);
-      rows.push({ section: tc.section || '', vendor: pt.name, pan: pt.pan_last4 ? 'XXXXXX' + pt.pan_last4 : 'No PAN', doc: x.doc, date: x.date, month: Utilities.formatDate(d, 'Asia/Kolkata', 'MMM yyyy'),
+      rows.push({ section: dtTdsSectionOn_(tc, x.date), was: tc.old_section && dtTdsSectionOn_(tc, x.date) !== tc.old_section ? tc.old_section : '', vendor: pt.name, pan: pt.pan_last4 ? 'XXXXXX' + pt.pan_last4 : 'No PAN', doc: x.doc, date: x.date, month: Utilities.formatDate(d, 'Asia/Kolkata', 'MMM yyyy'),
         deposit: Utilities.formatDate(new Date(d.getFullYear(), d.getMonth() + 1, d.getMonth() === 2 ? 30 : 7), 'Asia/Kolkata', 'dd-MM-yyyy'), value: x.value, base: x.base, rate: x.rate, amount: x.amount });
     });
     rows.sort(function (a, b) { return String(a.section).localeCompare(String(b.section)) || new Date(a.date) - new Date(b.date); });
-    return { columns: [C_('section', 'Section'), C_('vendor', 'Vendor'), C_('pan', 'PAN'), C_('doc', 'Bill'), C_('date', 'Date', 'date'), C_('month', 'Month'), C_('deposit', 'Deposit by'), C_('value', 'Bill value', 'money'), C_('base', 'Taxed on', 'money'), C_('rate', 'Rate %', 'num'), C_('amount', 'TDS', 'money')], rows: rows,
-      note: 'Deposit by the 7th of the next month (30 April for March). Check against Form 26Q before filing.' };
+    return { columns: [C_('section', 'Section'), C_('was', 'Was'), C_('vendor', 'Vendor'), C_('pan', 'PAN'), C_('doc', 'Bill'), C_('date', 'Date', 'date'), C_('month', 'Month'), C_('deposit', 'Deposit by'), C_('value', 'Bill value', 'money'), C_('base', 'Taxed on', 'money'), C_('rate', 'Rate %', 'num'), C_('amount', 'TDS', 'money')], rows: rows,
+      note: 'Deposit by the 7th of the next month (30 April for March). From 1 April 2026 the sections are rows of section 393 of the Income-tax Act 2025 and the quarterly statement is Form 140 (was 26Q); bills dated before then keep their 1961 section. Check against the return before filing.' };
   },
   debit_notes: function (f) {
     var rows = Store.find('purchase.debit_note', function (d) { return f.inP(d.debit_date) && (!f.vendor || d.vendor_party_id === f.vendor) && (!f.status || d.status === f.status); }).map(function (d) {

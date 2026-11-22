@@ -432,9 +432,10 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
       ['tds.enabled', 'no', 'C2'], ['landed.lookback_days', '120', 'C4'], ['jobwork.return_months', '12', 'JOB'], ['jobwork.return_alert_days', '30', 'JOB']]
       .filter(function (x) { return !set15[x[0]] && x[1]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
     var tc15 = {}; tab('mdm', 'tax_code').rows.forEach(function (t) { if (t.kind === 'tds') tc15[t.name] = true; });
+    TDS_CODES_.forEach(function (t) { if (tc15[t[8]]) tc15[t[1]] = true; });   // Drop 5.3.1: a code still under its 1961 name is relabelled by step 38, not added again
     var fy15 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
     add('mdm', 'tax_code', TDS_CODES_.filter(function (t) { return !tc15[t[1]]; }).map(function (t) {
-      return { name: t[1], kind: 'tds', section: t[0], rate: t[3], payee_kind: t[2], threshold_single: t[4] === null ? '' : t[4], threshold_annual: t[5] === null ? '' : t[5], threshold_mode: t[6], valid_from: new Date(2025, 3, 1) };
+      return { name: t[1], kind: 'tds', section: t[0], old_section: t[7], rate: t[3], payee_kind: t[2], threshold_single: t[4] === null ? '' : t[4], threshold_annual: t[5] === null ? '' : t[5], threshold_mode: t[6], valid_from: new Date(2025, 3, 1) };
     }));
     if (fy15) {
       var ns15 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { ns15[n.document_type] = true; });
@@ -796,6 +797,16 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var set37 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set37[x.key] = true; });
     add('cfg', 'settings', DROP96_SETTINGS_.filter(function (x) { return !set37[x[0]]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
   }
+  // 38. Drop 5.3.1: TDS under the Income-tax Act 2025. The seeded codes take their row of section 393(1) and keep the 1961 section;
+  //     a vendor's section copied from its code follows. Codes the client added are left alone.
+  var tds38 = {}; TDS_CODES_.forEach(function (t) { tds38[t[8]] = t; });
+  var re38 = {};
+  tab('mdm', 'tax_code').rows.forEach(function (c) {
+    var t = c.kind === 'tds' && tds38[c.name]; if (!t) return;
+    upd('mdm', 'tax_code', c, { name: t[1], section: t[0], old_section: t[7] }); re38[c.id] = t;
+  });
+  tab('mdm', 'vendor').rows.forEach(function (v) { var t = re38[v.tds_tax_code_id]; if (t && (!v.tds_section || v.tds_section === t[7])) upd('mdm', 'vendor', v, { tds_section: t[0] }); });
+  if (Object.keys(re38).length) log.push('TDS codes moved to section 393 of the Income-tax Act 2025: ' + Object.keys(re38).length);
 }
 /** Drop 9.6 settings: [key, value, module]. */
 var DROP96_SETTINGS_ = [['stores.daily_report', 'no', 'X1'], ['stores.report_roles', 'STORE_MGR,OWNER', 'X1'], ['stock.slow_days', '90', 'X1'], ['stock.non_moving_days', '180', 'X1']];

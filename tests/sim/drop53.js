@@ -39,14 +39,14 @@ const v1 = vend({ name: 'Kochi Steel Works', gstin: '32AAACK1111F1Z1', pan: 'AAA
 const v2 = vend({ name: 'Ramesh Transport', phone: '9847100002', party_type: 'individual', vendorFields: { vendor_category: 'transporter' } });
 const v3 = vend({ name: 'Precision Machining', gstin: '32AAACP3333F1Z3', pan: 'AAACP3333F', party_type: 'company', phone: '9847100003', vendorFields: { vendor_category: 'job_worker' } });
 const code = n => Store.find('mdm.tax_code', t => t.kind === 'tds' && t.name.indexOf(n) >= 0)[0];
-const c194cOthers = code('194C contractor (others)'), c194cInd = code('194C contractor (individual');
+const c194cOthers = code('6(i) contractor (others)'), c194cInd = code('6(i) contractor (individual');
 const mkPo = (vendorId, lines, extra) => { const o = ok(api('po.save', Object.assign({ vendorPartyId: vendorId, expected_date: today, lines }, extra || {}), pexec), 'po').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub').order; };
 const receive = (o, qty, who) => ok(api('grn.create', { poId: o.id, lines: o.lines.map((l, i) => ({ poLineId: l.id, qty: Array.isArray(qty) ? qty[i] : (qty || l.qty) })) }, who || store), 'grn');
 const bill = (o, no, lines) => ok(api('pbills.create', { poId: o.id, vendor_bill_no: no, vendor_bill_date: today, lines: lines || o.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, acct), 'bill ' + no);
 
 // ================= 2. TDS
 let r = editParty(acct, v1.id, b => { b.vendor.tds_tax_code_id = c194cOthers.id; });
-check('Accounts gives the vendor TDS 194C', r.ok && Store.find('mdm.vendor', v => v.party_id === v1.id)[0].tds_tax_code_id === c194cOthers.id && Store.find('mdm.vendor', v => v.party_id === v1.id)[0].tds_section === '194C', r);
+check('Accounts gives the vendor TDS 393(1) 6(i) (was 194C)', r.ok && Store.find('mdm.vendor', v => v.party_id === v1.id)[0].tds_tax_code_id === c194cOthers.id && Store.find('mdm.vendor', v => v.party_id === v1.id)[0].tds_section === '393(1) 6(i)', r);
 r = editParty(acct, v1.id, b => { b.vendor.tds_lower_rate = 0.5; });
 check('a lower rate needs the certificate number and end date', !r.ok && /certificate/.test(err(r)), r);
 const po1 = mkPo(v1.id, [{ item_id: steel.id, qty: 10, rate: 2000 }]); receive(po1);
@@ -58,7 +58,7 @@ let b2 = bill(po2, 'KSW-2');
 check('₹20,000 bill under the ₹30,000 single limit: no TDS yet', b2.status === 'posted' && !b2.tds, b2.tds);
 const po3 = mkPo(v1.id, [{ item_id: steel.id, qty: 20, rate: 2000 }]); receive(po3);
 let pv = ok(api('tds.preview', { poId: po3.id, taxable: 40000, date: today }, acct), 'pv');
-check('preview: ₹40,000 is above the single limit, 2% = ₹800', pv && pv.amount === 800 && pv.section === '194C', pv);
+check('preview: ₹40,000 is above the single limit, 2% = ₹800', pv && pv.amount === 800 && pv.section === '393(1) 6(i)', pv);
 let b3 = bill(po3, 'KSW-3');
 check('bill of ₹40,000: TDS ₹800, vendor owed ₹47,200 − ₹800', b3.tds && b3.tds.amount === 800 && b3.tds.net === 46400 && Number(oi('KSW-3').balance) === 46400, b3.tds);
 const je3 = Store.get('purchase.supplier_bill', b3.id).journal_entry_id;

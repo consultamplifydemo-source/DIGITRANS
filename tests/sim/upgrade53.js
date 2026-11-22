@@ -59,7 +59,7 @@ const shrunk = countBefore.filter(([k, n]) => k.indexOf('.dd_') < 0 && !/\.(READ
 check('no tab lost rows', shrunk.length === 0, shrunk);
 const co = Store.all('mdm.company')[0].id;
 check('TDS off; TDS payable and purchase-returns ledgers set', Config.setting(co, 'tds.enabled', '') === 'no' && !!Config.setting(co, 'ledger.tds_payable', '') && !!Config.setting(co, 'ledger.purchase_returns', ''));
-check('8 TDS codes with their limits', Store.find('mdm.tax_code', t => t.kind === 'tds').length === 8 && Store.find('mdm.tax_code', t => t.section === '194Q')[0].threshold_mode === 'annual_excess');
+check('8 TDS codes with their limits', Store.find('mdm.tax_code', t => t.kind === 'tds').length === 8 && Store.find('mdm.tax_code', t => t.old_section === '194Q')[0].threshold_mode === 'annual_excess');
 check('Drop 6 ledgers and settings', ['ledger.sales_returns', 'ledger.gst_on_advance', 'ledger.bank_charges', 'ledger.charges_recovered'].every(k => !!Config.setting(co, k, '')) && Config.setting(co, 'receipts.auto_adjust', '') === 'yes'
   && Store.find('mdm.ledger_group', g => g.name === 'Indirect income').length === 1);
 check('number series DN, LC, JW, CN', ['debit_note', 'landed_cost', 'job_work_challan', 'credit_note'].every(t => Store.find('mdm.number_series', n => n.document_type === t).length === 1));
@@ -69,7 +69,7 @@ const ac = signIn('biju@demo.in', '583920'), pe = signIn('priya@demo.in', '58392
 const sup = mk('Ravi Admin', 'ravi@demo.in', ['CLIENT_SUPER']);
 const s = ok(api('settings.list', {}, sup), 's').settings.find(x => x.key === 'tds.enabled');
 ok(api('settings.save', { key: 'tds.enabled', version: s.version, value: 'yes' }, sup), 'tds on');
-const c194 = Store.find('mdm.tax_code', t => t.name.indexOf('194C contractor (others)') >= 0)[0];
+const c194 = Store.find('mdm.tax_code', t => t.name.indexOf('6(i) contractor (others)') >= 0)[0];
 const pg = ok(api('parties.get', { id: vend.id, noLookups: true }, ac), 'pg').party;
 ok(api('parties.save', { id: pg.id, version: pg.version, name: pg.name, legal_name: pg.legal_name, party_type: pg.party_type, business_category_id: pg.business_category_id, gstin: pg.gstin, pan: pg.pan, msme_category: pg.msme_category,
   address: pg.address, points: pg.points, contact: pg.contact, customer: {}, vendor: Object.assign({}, pg.vendor, { tds_tax_code_id: c194.id }), isCustomer: false, isVendor: true }, ac), 'tds code');
