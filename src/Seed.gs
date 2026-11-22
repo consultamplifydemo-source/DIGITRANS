@@ -846,7 +846,28 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
       add('cfg', 'settings', [{ company_id: company.id, key: 'accounts.seeded_101', value: 'yes', module: 'C1', locked_by_digitrans: false }]);   // the cut-over date is written by the first opening balances
     }
   });
+  // 41. Drop 10.2.1: employees' expense claims. Expense claims payable (2470) and four expense ledgers claims are posted to, the
+  //     ECL number series and the claim settings.
+  if (company) {
+    var g41 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g41[g.name] = g; });
+    var led41 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led41[l.code] = l; });
+    DROP1021_LEDGERS_.forEach(function (x) {
+      if (led41[x[0]]) return;
+      var n41 = { code: x[0], name: x[1], ledger_group_id: (g41[x[2]] || {}).id || '', ledger_type: x[3], cost_centre_required: false, allow_manual_posting: x[3] === 'general' };
+      add('mdm', 'ledger', [n41]); led41[x[0]] = n41;
+    });
+    var set41 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set41[x.key] = true; });
+    if (!set41['ledger.claims_payable']) add('cfg', 'settings', [{ key: 'ledger.claims_payable', value: led41['2470'].id, module: 'C1', locked_by_digitrans: false }]);
+    add('cfg', 'settings', DROP1021_SETTINGS_.filter(function (x) { return !set41[x[0]]; }).map(function (x) { return { key: x[0], value: x[1], module: 'C1', locked_by_digitrans: false }; }));
+    var fy41 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    if (fy41 && !tab('mdm', 'number_series').rows.some(function (n) { return n.company_id === company.id && n.document_type === 'expense_claim'; }))
+      add('mdm', 'number_series', [{ company_id: company.id, document_type: 'expense_claim', fiscal_year_id: fy41.id, pattern: 'ECL/{FY}/####', next_number: 1 }]);
+  }
 }
+/** Drop 10.2.1 ledgers: [code, name, group, type]. */
+var DROP1021_LEDGERS_ = [['2470', 'Expense claims payable', 'Current liabilities', 'employee_payable'], ['5500', 'Travelling and conveyance', 'Indirect expenses', 'general'],
+  ['5510', 'Staff welfare', 'Indirect expenses', 'general'], ['5520', 'Telephone and internet', 'Indirect expenses', 'general'], ['5530', 'General expenses', 'Indirect expenses', 'general']];
+var DROP1021_SETTINGS_ = [['claim.route', 'line_accounts'], ['claim.km_rate', '5'], ['claim.bill_above', '200'], ['claim.days_limit', '60']];
 /** Drop 10.1 number series: [document type, pattern]. */
 var DROP101_SERIES_ = [['journal_voucher', 'MJ/{FY}/####'], ['contra_voucher', 'CT/{FY}/####'], ['payment_voucher', 'BP/{FY}/####'], ['receipt_voucher', 'BR/{FY}/####'], ['expense_bill', 'EB/{FY}/####'], ['opening_balance', 'OB/{FY}/####']];
 /** Drop 10.1: the Schedule III line of each seeded ledger group. */

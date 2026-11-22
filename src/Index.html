@@ -6496,6 +6496,7 @@ function paySlipView(x) {
     kv(pT('paid_days', 'Paid days'), esc(d.paidDays + ' / ' + d.basisDays) + (d.lopDays ? ' · ' + esc(pT('lop_days', 'Unpaid days')) + ' ' + esc(d.lopDays) : '') + (d.lateDays ? ' · ' + esc(T('field.late_days', 'late-mark days')) + ' ' + esc(d.lateDays) : '')) + '</div>' +
     '<div class="form2"><div><b>' + esc(T('field.earnings', 'Earnings')) + '</b><div class="list">' + earn + '<div class="item"><b class="grow">' + esc(pT('gross', 'Gross pay')) + '</b><b>' + esc(pMoney(d.gross)) + '</b></div></div></div>' +
     '<div><b>' + esc(pT('deductions', 'Deductions')) + '</b><div class="list">' + (d.deductions || []).map(function (k) { return line(k.name, k.amount); }).join('') + '<div class="item"><b class="grow">' + esc(pT('deductions', 'Deductions')) + '</b><b>' + esc(pMoney(d.totalDeductions)) + '</b></div></div></div></div>' +
+    (d.claims && Number(d.claims.amount) ? '<div class="list">' + line(T('ecl.reimbursed', 'Expense claims repaid') + ' · ' + (d.claims.nos || []).join(', '), d.claims.amount) + '</div>' : '') +
     '<div class="banner good"><b class="grow big">' + esc(pT('net', 'Net pay')) + '</b><b class="big">' + esc(pMoney(d.net)) + '</b></div>' +
     (erl.length ? '<b>' + esc(T('msg.employer_part', 'Employer contributions — not deducted from your pay')) + '</b><div class="list">' + erl.map(function (k) { return line(k[0], k[1]); }).join('') + '</div>' : '') +
     (d.wages && d.wages.deemed ? '<span class="muted">' + esc(T('msg.deemed_wages', 'Wages for PF include allowances above half of pay (Labour Codes):') + ' ' + pMoney(d.wages.deemed)) + '</span>' : '') +
@@ -7895,6 +7896,103 @@ function ptcTopUp(i) {
   ptcTopUpGo(i, bank);
 }
 function ptcTopUpGo(i, bank) { var a = S.ptc.accounts[i]; call('petty.topUp', { id: a.id, fromBankAccountId: bank }, function (x) { closeModal(); S.vv = x; go('voucherView'); toast(x.no, 'add_card'); }); }
+
+/* ---------------------------------------------------------------- Drop 10.2.1: expense claims */
+function eT(k, d) { return T('ecl.' + k, d); }
+function eclOpen(id) { call('expclaims.get', { id: id }, function (d) { S.ecv = d; go('expClaimView'); }); }
+REF_OPEN['fin.expense_claim'] = 'eclOpen';
+PAGES.expClaims = function () { call('expclaims.list', {}, function (d) { S.ecl = d; S.eclTab = S.eclTab || (d.waiting.length ? 'waiting' : d.isEmployee ? 'mine' : d.toPay.length ? 'toPay' : 'all'); drawExpClaims(); }); };
+function drawExpClaims() {
+  var d = S.ecl, tabs = [];
+  if (d.isEmployee || d.mine.length) tabs.push(['mine', eT('mine', 'My claims'), d.mine.length]);
+  if (d.waiting.length) tabs.push(['waiting', eT('waiting', 'To decide'), d.waiting.length]);
+  if (d.can.pay) tabs.push(['toPay', eT('to_pay', 'To repay'), d.toPay.length]);
+  if (d.can.all) tabs.push(['all', eT('all', 'All claims'), d.all.length]);
+  if (!tabs.some(function (t) { return t[0] === S.eclTab; })) S.eclTab = (tabs[0] || ['mine'])[0];
+  var rows = d[S.eclTab] || [];
+  $('#app').innerHTML = bar(I('exp_claims').caption, 'receipt', true) + '<main>' +
+    (d.isEmployee ? '<button class="btn" onclick="eclNew()">' + ms('add') + esc(eT('new', 'New claim')) + '</button>' : '') +
+    (tabs.length > 1 ? '<div class="chips" role="group">' + tabs.map(function (t) { return '<button class="' + (S.eclTab === t[0] ? 'on' : '') + '" onclick="S.eclTab=\'' + t[0] + '\';drawExpClaims()">' + esc(t[1]) + (t[2] ? ' · ' + t[2] : '') + '</button>'; }).join('') + '</div>' : '') +
+    (rows.length ? '<div class="card list">' + rows.map(function (x) {
+      return rowBtn('eclOpen(\'' + x.id + '\')', 'receipt', '#EEF2F8', '#1D4E89', '<b>' + esc(x.no) + '</b> · ' + esc(x.purpose) + '<br><span class="muted">' + (S.eclTab !== 'mine' ? esc(x.employee) + ' · ' : '') + fdate(x.date) +
+        (x.stageLabel ? ' · ' + esc(eT('stage', 'Waiting for')) + ' ' + esc(x.stageLabel) : '') + '</span> ' + stChip(x.status), '<b>' + money(x.approved !== '' ? x.approved : x.claimed) + '</b>');
+    }).join('') + '</div>' : emptyCard('receipt', 'ecl.none', 'No claims yet')) + '</main>';
+}
+function eclNew() { S.ecf = { purpose: '', lines: [{ expense_date: isoDay(new Date()), kind: 'travel', description: '', amount: '', km: '', files: [], keep: [] }] }; go('expClaimForm'); }
+function eclEdit() {
+  var c = S.ecv; S.ecf = { id: c.id, version: c.version, purpose: c.purpose, lines: c.lines.map(function (l) { return { expense_date: l.date, kind: l.kind, description: l.description, amount: l.kind === 'own_vehicle' ? '' : l.amount, km: l.km, files: [], keep: l.files.slice() }; }) };
+  go('expClaimForm');
+}
+PAGES.expClaimForm = function () { if (!S.ecl) { call('expclaims.list', {}, function (d) { S.ecl = d; drawClaimForm(); }); return; } drawClaimForm(); };
+function eclKeep() {
+  var f = S.ecf; if (!$('#ecf_purpose')) return; f.purpose = v('ecf_purpose');
+  f.lines.forEach(function (l, i) { l.expense_date = v('ecl_d' + i); l.kind = v('ecl_k' + i); l.description = v('ecl_t' + i); if ($('#ecl_km' + i)) l.km = v('ecl_km' + i); if ($('#ecl_a' + i)) l.amount = v('ecl_a' + i); });
+}
+function eclLineAmt(l) { var r = S.ecl.rules; return l.kind === 'own_vehicle' ? Math.round(Number(l.km || 0) * r.kmRate * 100) / 100 : Number(l.amount || 0); }
+function drawClaimForm() {
+  var f = S.ecf, r = S.ecl.rules, kinds = S.ecl.kinds.map(function (k) { return [k, opt(k)]; }), total = 0;
+  f.lines.forEach(function (l) { total += eclLineAmt(l); });
+  $('#app').innerHTML = bar(f.id ? f.purpose : eT('new', 'New claim'), 'receipt', true) + '<main><div class="card">' + fld('ecf_purpose', T('field.purpose', 'Purpose'), f.purpose, '', 'purpose') +
+    '<span class="muted">' + esc(eT('bill_needed', 'Attach the bill for an amount above')) + ' ' + money(r.billAbove) + (r.kmRate ? ' · ' + esc(eT('km_rate', 'A km is paid at')) + ' ' + money(r.kmRate) : '') + '</span></div>' +
+    f.lines.map(function (l, i) {
+      var own = l.kind === 'own_vehicle';
+      return '<div class="card" data-f="lines.' + i + '"><div class="row"><b class="grow">' + (i + 1) + '. ' + esc(opt(l.kind)) + '</b>' + (f.lines.length > 1 ? '<button class="btn ghost" aria-label="' + esc(eT('remove', 'Remove')) + '" onclick="eclDrop(' + i + ')">' + ms('delete') + '</button>' : '') + '</div>' +
+        '<div class="form2">' + fld('ecl_d' + i, T('field.date', 'Date'), l.expense_date, ' type="date"', 'lines.' + i + '.expense_date') + sel('ecl_k' + i, T('field.kind', 'Kind'), kinds, l.kind, 'lines.' + i + '.kind', ' onchange="eclKeep();drawClaimForm()"') + '</div>' +
+        fld('ecl_t' + i, T('field.description', 'What it was'), l.description, '', 'lines.' + i + '.description') +
+        (own ? '<div class="form2">' + fld('ecl_km' + i, eT('km', 'Km'), l.km, ' inputmode="decimal" oninput="eclTot()"', 'lines.' + i + '.km') + '<label class="f">' + esc(T('field.amount', 'Amount')) + '<b id="ecl_own' + i + '" style="padding:12px 0">' + money(eclLineAmt(l)) + '</b></label></div>'
+          : fld('ecl_a' + i, T('field.amount', 'Amount'), l.amount, ' inputmode="decimal" oninput="eclTot()"', 'lines.' + i + '.amount')) +
+        (!own ? '<label class="f" data-f="lines.' + i + '.files">' + esc(eT('bill', 'Bill')) + '<input type="file" accept="application/pdf,image/*" onchange="eclFile(' + i + ',this)"></label>' +
+          (l.keep.concat(l.files).length ? '<span class="muted">' + ms('attach_file', 'font-size:16px') + ' ' + l.keep.concat(l.files).map(function (x) { return esc(x.name); }).join(', ') + '</span>' : '') : '') + '</div>';
+    }).join('') +
+    '<button class="btn ghost" onclick="eclAdd()">' + ms('add') + esc(eT('add_line', 'Add an expense')) + '</button>' +
+    '<div class="banner"><b class="grow">' + esc(T('field.total_short', 'Total')) + '</b><b id="ecl_tot">' + money(total) + '</b></div>' +
+    '<button class="btn" onclick="sendClaim()">' + ms('send') + esc(eT('send', 'Send the claim')) + '</button></main>';
+}
+function eclTot() { eclKeep(); var t = 0; S.ecf.lines.forEach(function (l, i) { var a = eclLineAmt(l); t += a; if ($('#ecl_own' + i)) $('#ecl_own' + i).textContent = money(a); }); $('#ecl_tot').textContent = money(t); }
+function eclAdd() { eclKeep(); var last = S.ecf.lines[S.ecf.lines.length - 1] || {}; S.ecf.lines.push({ expense_date: last.expense_date || isoDay(new Date()), kind: 'travel', description: '', amount: '', km: '', files: [], keep: [] }); drawClaimForm(); }
+function eclDrop(i) { eclKeep(); S.ecf.lines.splice(i, 1); drawClaimForm(); }
+function eclFile(i, inp) { var file = inp.files && inp.files[0]; if (!file) return; eclKeep(); var r = new FileReader(); r.onload = function () { S.ecf.lines[i].files = [{ name: file.name, dataUrl: r.result }]; drawClaimForm(); }; r.readAsDataURL(file); }
+function sendClaim() {
+  eclKeep(); var f = S.ecf;
+  call('expclaims.save', { id: f.id, version: f.version, purpose: f.purpose, lines: f.lines.map(function (l) { return { expense_date: l.expense_date, kind: l.kind, description: l.description, amount: l.amount, km: l.km, files: l.files, keep: l.keep.map(function (x) { return x.fileId; }) }; }) },
+    function (d) { S.ecv = d; S.ecl = null; toast(d.no + ' · ' + money(d.claimed), 'send'); go('expClaimView'); });
+}
+PAGES.expClaimView = function () {
+  var c = S.ecv, acc = c.accountsStage, ledOpts = acc ? c.ledgers.map(function (l) { return [l.id, l.code + ' · ' + l.name]; }) : [];
+  $('#app').innerHTML = bar(c.no, 'receipt', true) + '<main><div class="card"><div class="row"><span class="grow"><b>' + esc(c.purpose) + '</b><br><span class="muted">' + esc(c.employee) + ' · ' + fdate(c.date) + '</span></span>' + stChip(c.status) + '</div>' +
+    (c.stageLabel ? '<span class="muted">' + esc(eT('stage', 'Waiting for')) + ' ' + esc(c.stageLabel) + '</span>' : '') +
+    (c.note && (c.status === 'returned' || c.status === 'rejected') ? '<div class="banner">' + ms('info') + '<span>' + esc(c.note) + '</span></div>' : '') + '</div>' +
+    c.lines.map(function (l, i) {
+      return '<div class="card" data-f="lines.' + i + '"><div class="row"><span class="grow"><b>' + esc(opt(l.kind)) + '</b> · ' + fdate(l.date) + '<br>' + esc(l.description) + (l.km !== '' ? ' · ' + l.km + ' km' : '') + '</span><b>' + money(l.amount) + '</b></div>' +
+        (l.files.length ? '<div class="row wrap">' + l.files.map(function (x) { return '<button class="btn ghost" onclick="eclFileOpen(\'' + x.fileId + '\')">' + ms('attach_file') + esc(x.name) + '</button>'; }).join('') + '</div>' : '') +
+        (l.approved !== '' && !acc ? '<div class="list">' + kv(eT('allowed', 'Allowed'), money(l.approved) + (l.reason ? ' · ' + esc(l.reason) : '')) + (l.ledger ? kv(acT('ledger', 'Ledger'), esc(l.ledger)) : '') + '</div>' : '') +
+        (acc ? '<div class="form2">' + fld('ecl_ok' + i, eT('allowed', 'Allowed'), l.amount, ' inputmode="decimal"', 'lines.' + i + '.approved') + sel('ecl_led' + i, acT('ledger', 'Ledger'), ledOpts, l.ledgerId, 'lines.' + i + '.ledger_id') + '</div>' +
+          fld('ecl_rs' + i, eT('why_less', 'Why less'), '', '', 'lines.' + i + '.reason') : '') + '</div>';
+    }).join('') +
+    '<div class="banner"><b class="grow">' + esc(eT('claimed', 'Claimed')) + ' ' + money(c.claimed) + '</b>' + (c.approved !== '' ? '<b>' + esc(eT('allowed', 'Allowed')) + ' ' + money(c.approved) + '</b>' : '') + '</div>' +
+    (c.canDecide ? '<div class="card">' + fld('ecl_note', T('field.note', 'Note'), '', '', 'note') + '<div class="row wrap"><button class="btn grow" style="min-width:140px" onclick="eclDecide(\'approve\')">' + ms('check') + esc(eT('approve', 'Approve')) + '</button>' +
+      '<button class="btn ghost grow" style="min-width:140px" onclick="eclDecide(\'return\')">' + ms('undo') + esc(eT('send_back', 'Send back')) + '</button><button class="btn ghost grow" style="min-width:140px" onclick="eclDecide(\'reject\')">' + ms('block') + esc(eT('turn_down', 'Turn down')) + '</button></div></div>' : '') +
+    (c.canPay ? '<div class="card"><div class="row wrap"><button class="btn grow" onclick="eclPayBank()">' + ms('account_balance') + esc(eT('pay_bank', 'Repay by bank')) + '</button><button class="btn ghost grow" onclick="eclPaySalary()">' + ms('payments') + esc(eT('pay_salary', 'Repay with salary')) + '</button></div>' +
+      '<span class="muted">' + esc(eT('with_salary_note', 'Added to the next payroll, outside the salary: no tax, PF or ESI on it.')) + '</span></div>' : '') +
+    '<div class="row wrap">' + (c.canEdit ? '<button class="btn grow" onclick="eclEdit()">' + ms('edit') + esc(I('edit').caption) + '</button>' : '') +
+    (c.canWithdraw ? '<button class="btn ghost grow" onclick="eclWithdraw()">' + ms('close') + esc(eT('withdraw', 'Withdraw')) + '</button>' : '') + '</div>' +
+    (c.history.length ? '<details><summary>' + esc(eT('history', 'Decisions')) + '</summary><div class="list">' + c.history.map(function (h) { return kv(fdate(h.at) + ' · ' + h.name, esc(opt(h.decision === 'resubmitted' ? 'returned' : h.decision === 'approve' ? 'approved' : h.decision === 'return' ? 'returned' : 'rejected')) + (h.note ? ' · ' + esc(h.note) : '')); }).join('') + '</div></details>' : '') + '</main>';
+};
+function eclFileOpen(fid) { call('expclaims.file', { id: S.ecv.id, fileId: fid }, function (x) { var w = window.open(); if (w) w.document.write('<iframe src="' + x.dataUrl + '" style="border:0;width:100%;height:100%"></iframe>'); }); }
+function eclDecide(decision) {
+  var c = S.ecv, p = { id: c.id, version: c.version, decision: decision, note: v('ecl_note') };
+  if (c.accountsStage) p.lines = c.lines.map(function (l, i) { return { id: l.id, approved: v('ecl_ok' + i), ledger_id: v('ecl_led' + i), reason: v('ecl_rs' + i) }; });
+  call('expclaims.decide', p, function (d) { S.ecv = d; S.ecl = null; toast(T('msg.saved', 'Saved'), 'check'); PAGES.expClaimView(); });
+}
+function eclWithdraw() { call('expclaims.withdraw', { id: S.ecv.id, version: S.ecv.version }, function (d) { S.ecl = d; go('expClaims'); }); }
+function eclPayBank() {
+  var c = S.ecv;
+  openModal(eT('pay_bank', 'Repay by bank'), 'account_balance', '<span class="muted">' + esc(c.employee) + ' · ' + money(c.approved) + '</span>' + sel('ecl_bank', acT('from_bank', 'From'), c.banks.map(function (b) { return [b.id, b.name]; }), (c.banks[0] || {}).id, 'bankId') +
+    '<div class="form2">' + fld('ecl_pdate', T('field.date', 'Date'), isoDay(new Date()), ' type="date"', 'date') + fld('ecl_ref', T('field.reference', 'Reference'), '', '', 'ref') + '</div>' +
+    '<button class="btn" onclick="recordClaimPay()">' + ms('account_balance') + esc(eT('pay_bank', 'Repay by bank')) + '</button>');
+}
+function recordClaimPay() { call('expclaims.pay', { ids: [S.ecv.id], how: 'bank', bankId: v('ecl_bank'), date: v('ecl_pdate'), ref: v('ecl_ref') }, function () { closeModal(); eclOpen(S.ecv.id); toast(T('msg.saved', 'Saved'), 'account_balance'); }); }
+function eclPaySalary() { call('expclaims.pay', { ids: [S.ecv.id], how: 'salary' }, function () { eclOpen(S.ecv.id); toast(opt('with_salary'), 'payments'); }); }
 
 </script>
 </body>

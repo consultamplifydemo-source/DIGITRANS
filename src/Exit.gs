@@ -577,7 +577,7 @@ function dtExitCalc_(user, s, e, run, opts) {
     if (r.code === 'PAYOFF') ff.payoff.push({ accountId: r.accountId, kind: r.kind, amount: take });
   });
   if (owedAfter) { ff.owedAfter = dtR0_(owedAfter); warnings.push('₹' + ff.owedAfter + ' is still owed by the person after the settlement: recover it separately or waive it'); }
-  var td = 0; d.deductions.forEach(function (x) { td += x.amount; }); d.totalDeductions = dtR0_(td); d.net = dtR0_(d.gross - td);
+  var td = 0; d.deductions.forEach(function (x) { td += x.amount; }); d.totalDeductions = dtR0_(td); d.net = dtR2_(d.gross - td + dtNum_((d.claims || {}).amount));
   var half = d.gross / 2, wageDed = 0; d.deductions.forEach(function (x) { if (['PF', 'ESI', 'PT', 'TDS', 'LOAN', 'FAC'].indexOf(x.code) < 0) wageDed += x.amount; });
   if (wageDed > half) warnings.push('Recoveries are more than half of what is paid: the Code on Wages limits deductions from wages to half; confirm with your CA');
   if (!e.bank_account_no) warnings.push('No bank account: pay the settlement another way');

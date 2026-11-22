@@ -1155,6 +1155,23 @@ var HELP_TOPICS = [
     ],
     rel: ['vouchers', 'books'] },
 
+  { id: 'exp_claims', g: 'mywork', tiles: ['exp_claims'], icon: 'receipt', pages: ['expClaims', 'expClaimForm', 'expClaimView'], t: 'Expense claims', by: ['fin.expense_claim.approve', 'fin.expense_claim.pay'],
+    kw: 'expense claim reimbursement travel bus taxi own vehicle scooter km lodging food phone bill repay salary',
+    sum: 'Get back money you spent for work: travel, own vehicle by km, lodging, food, phone or things bought.',
+    steps: [
+      ['Start', 'Tap Expense claims, then New claim, and say what the trip or work was.'],
+      ['Each expense', 'For each one: the date, the kind, what it was and the amount. For your own vehicle give the km; the amount is worked out at the rate per km.'],
+      ['The bill', 'Photograph the bill or attach the PDF. Above the amount shown on the screen a bill is needed.'],
+      ['Send', 'Tap Send the claim. Your line manager checks it, then Accounts, who may allow less on a line and say why.'],
+      ['Repaid', 'Accounts repays it by bank, or with your next salary, outside the pay: no tax, PF or ESI on it.']
+    ],
+    ifs: [
+      ['It was sent back', 'Read the note, tap Edit, correct it and send it again. It goes through the checks once more.'],
+      ['You spent it long ago', 'Claims are taken only within the days set by Accounts. Ask Accounts.']
+    ],
+    tips: ['Claim soon after each trip, with the bills: it is checked faster.'],
+    rel: ['my_pay', 'petty_cash'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

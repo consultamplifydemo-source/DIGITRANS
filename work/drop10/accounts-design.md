@@ -132,3 +132,20 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   the bill attached; not more than is in the box); Accounts posts it as any voucher. Top up makes a draft contra from the bank for the
   float less the balance.
 - Not in 10.2: employee expense claims (10.2.1); statements in a foreign currency; ageing by bill date as well as by due date.
+
+## As built: 10.2.1 (dd-1.40)
+- **Expense claims** (tile Expense claims, `exp_claims`, in My work: every employee, and Accounts): a purpose and lines (date, kind:
+  travel, own vehicle by km, lodging, food, phone, bought for work, other; what it was; amount, or km × `claim.km_rate`), a photo or
+  PDF of the bill above `claim.bill_above` (filed in Drive › expense claims › month), spent within `claim.days_limit` days.
+- **Checks** (`claim.route`: line manager then Accounts, or Accounts only): the line manager (skipped when there is none), then
+  holders of `fin.expense_claim.approve` (Accounts Manager and Accountant; not the owner or GM), never the claimant. Accounts may
+  allow less on a line with a reason and picks the expense ledger (kinds default to 5500 Travelling and conveyance, 5510 Staff
+  welfare, 5520 Telephone and internet, 5310 Consumables, 5530 General expenses). Sent back: the employee changes it and sends it
+  again, and the stages start afresh. Accounts' approval posts Dr the expenses / Cr 2470 Expense claims payable with the employee.
+- **Repaid** by holders of `fin.expense_claim.pay` (not their own): by bank (Dr 2470 / Cr bank, with the reference) or with the
+  next salary: payroll adds it to net pay outside the pay (gross, tax, PF, ESI and the ECR unchanged), the payslip shows it apart,
+  and posting the payroll clears 2470 and marks the claim paid.
+- Seed step 41: ledgers 2470, 5500, 5510, 5520, 5530 (`ledger.claims_payable`), ECL series, settings `claim.route`, `claim.km_rate` 5,
+  `claim.bill_above` 200, `claim.days_limit` 60 (Settings › payments).
+- Not in 10.2.1: GST input credit on claims; netting a claim against a travel advance; claims in a full and final settlement are
+  repaid by bank.
