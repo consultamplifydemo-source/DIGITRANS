@@ -135,7 +135,7 @@ function api(action, payload, token) {
     if (action === 'auth.signIn') return Auth.signIn(payload.login, payload.secret, payload.code);
     if (action === 'ui.texts') return { ok: true, data: uiBundle_(payload && payload.lang) };
     if (action === 'brand') return { ok: true, data: dtBrand_() };
-    if (action === 'help.public') return { ok: true, data: apiHelpPublic_() };
+    if (action === 'help.public') return { ok: true, data: apiHelpPublic_(payload) };
     if (String(action).indexOf('portal.') === 0) return { ok: true, data: dtJsonSafe_(dtPortalApi_(action, payload)) };   // invitation links: the token decides
     if (typeof Archive !== 'undefined') Archive._memo = {};
     var spec = ACTIONS[action] || (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) || (typeof SALES_ACTIONS !== 'undefined' && SALES_ACTIONS[action]) ||

@@ -7127,7 +7127,7 @@ function helpBtn() { return '<button class="iconbtn" onclick="helpOpen()" aria-l
 function helpOpen(topicId) {
   var need = S.token || 'public';
   if (HELP.data && HELP.tok === need && HELP.lang === S.lang) return helpStart(topicId);
-  call(S.token ? 'help.guide' : 'help.public', {}, function (d) { HELP.data = d; HELP.tok = need; HELP.lang = S.lang; helpIndex(); helpStart(topicId); });
+  call(S.token ? 'help.guide' : 'help.public', { lang: S.lang }, function (d) { HELP.data = d; HELP.tok = need; HELP.lang = S.lang; helpIndex(); helpStart(topicId); });
 }
 function helpTopic(id) { return ((HELP.data && HELP.data.topics) || []).filter(function (t) { return t.id === id; })[0]; }
 function helpForPage(page) {
@@ -7179,7 +7179,7 @@ function helpDraw() {
     var dis = t[0] === 'screen' && !HELP.ctx;
     return '<button class="htab' + (cur === t[0] ? ' on' : '') + '" role="tab" aria-selected="' + (cur === t[0]) + '"' + (dis ? ' disabled' : '') + ' onclick="helpTab(\'' + t[0] + '\')">' + ms(t[2] ? t[1] : t[1], 'font-size:20px') + '<span>' + esc(t[2]) + '</span></button>';
   }).join('');
-  var note = S.lang && S.lang !== 'en' ? '<div class="hnote">' + ms('translate', 'font-size:20px') + esc(hT('english_only', 'Help is written in English for now.')) + '</div>' : '';
+  var note = S.lang && S.lang !== 'en' && !(HELP.data && HELP.data.lang === S.lang) ? '<div class="hnote">' + ms('translate', 'font-size:20px') + esc(hT('english_only', 'Help is written in English for now.')) + '</div>' : '';
   var body = HELP.view === 'topic' ? helpTopicHtml(helpTopic(HELP.topic)) : HELP.view === 'flow' ? helpFlowHtml() : HELP.view === 'search' ? helpSearchHtml() : helpTopicsHtml();
   $('#hbody').innerHTML = note + body;
   if (HELP.view === 'flow') helpFlowFit();
@@ -7208,7 +7208,7 @@ function helpMark(s) {
 function helpTopicHtml(t) {
   if (!t) return helpTopicsHtml();
   var mk = helpMark, n = t.steps.length, guide = HELP.step >= 0;
-  var html = '<article class="htopic"><div class="htitle">' + ms(t.icon || 'article', 'font-size:34px;color:var(--brand-text)') + '<h2>' + mk(t.t) + '</h2></div><p class="hsum">' + mk(t.sum) + '</p>';
+  var html = '<article class="htopic"><div class="htitle">' + ms(t.icon || 'article', 'font-size:34px;color:var(--brand-text)') + '<h2>' + mk(t.t) + '</h2></div>' + (t.en ? '<p class="muted">' + ms('translate', 'font-size:16px') + ' ' + esc(T('help.english_now', 'This topic is in English for now')) + '</p>' : '') + '<p class="hsum">' + mk(t.sum) + '</p>';
   if (t.who.length) html += '<div class="hwho"><span class="muted">' + esc(hT('who', 'Who does this')) + '</span> ' + t.who.map(function (w) { return '<span class="hchip">' + esc(w) + '</span>'; }).join('') + '</div>';
   var acts = '';
   if (t.open && S.token && !(t.open.page === S.page && t.id === HELP.ctx)) acts += '<button class="hbtn pri" onclick="helpOpenScreen(\'' + t.open.page + '\',\'' + t.open.a + '\')">' + ms('open_in_new') + esc(hT('open_screen', 'Open this screen')) + '</button>';

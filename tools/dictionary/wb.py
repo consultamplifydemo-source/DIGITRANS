@@ -1187,6 +1187,7 @@ UI_TEXT = [
  ("help.related", "Related", "संबंधित", "ബന്ധപ്പെട്ടവ"),
  ("help.open_screen", "Open this screen", "यह स्क्रीन खोलें", "ഈ സ്ക്രീൻ തുറക്കുക"),
  ("help.guide_me", "Guide me", "कदम-दर-कदम", "ഘട്ടം ഘട്ടമായി"),
+ ("help.english_now", "This topic is in English for now", "यह विषय अभी अंग्रेज़ी में है", "ഈ വിഷയം ഇപ്പോൾ ഇംഗ്ലീഷിലാണ്"),
  ("help.next", "Next", "आगे", "അടുത്തത്"),
  ("help.prev", "Previous", "पीछे", "മുമ്പത്തേത്"),
  ("help.step_of", "Step {n} of {m}", "चरण {n} / {m}", "ഘട്ടം {n} / {m}"),

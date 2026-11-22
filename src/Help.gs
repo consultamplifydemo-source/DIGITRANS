@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-11-16';
+var HELP_VERSION = '2026-11-22';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -1764,43 +1764,68 @@ function dtHelpWho_(user) {
   return { tiles: tiles, rolesWith: rolesWith };
 }
 
-function dtHelpTopicOut_(t, who, mine) {
+/**
+ * Drop 8.0.2: Help in Hindi and Malayalam. HELP_TR_HI_ (HelpHi.gs) and HELP_TR_ML_ (HelpMl.gs) hold, per language, the groups,
+ * topics ({t, sum, steps, ifs, tips, kw}), flowcharts ({t, sum, nodes: {id: label}}), edge labels and the fixed names of who does
+ * a step. A topic is shown translated only when its steps, what-ifs and tips match the English one by count (so a topic changed in
+ * English falls back to English until its translation is brought up to date); anything not translated stays in English.
+ */
+function dtHelpTr_(lang) {
+  if (lang === 'hi' && typeof HELP_TR_HI_ !== 'undefined') return HELP_TR_HI_;
+  if (lang === 'ml' && typeof HELP_TR_ML_ !== 'undefined') return HELP_TR_ML_;
+  return null;
+}
+/** The translation of one topic when it still fits the English, else null. */
+function dtHelpTopicTr_(t, tr) {
+  var x = tr && tr.topics && tr.topics[t.id]; if (!x) return null;
+  var same = function (a, b) { return (a || []).length === (b || []).length; };
+  return same(x.steps, t.steps) && same(x.ifs, t.ifs) && same(x.tips, t.tips) ? x : null;
+}
+function dtHelpWhoTr_(names, tr) { return tr && tr.who ? names.map(function (n) { return tr.who[n] || n; }) : names; }
+function dtHelpTopicOut_(t, who, mine, tr) {
   var names = t.all ? ['Everyone'] : t.emp ? ['Every employee'] : [];
   var from = t.by && who.rolesWith ? [who.rolesWith(t.by)] : (t.tiles || []).map(function (a) { return (who.tiles || {})[a] || []; });
   from.forEach(function (list) { list.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); });
   var open = (t.tiles || []).map(function (a) { return mine[a]; }).filter(Boolean)[0] || (t.emp && mine.my_profile) || null;
-  return { id: t.id, g: t.g, t: t.t, icon: t.icon, pages: t.pages || [], kw: t.kw || '', sum: t.sum, steps: t.steps || [], ifs: t.ifs || [], tips: t.tips || [],
-    rel: t.rel || [], flow: t.flow || '', who: names, open: open ? { page: open.page, a: open.a } : null };
+  var x = dtHelpTopicTr_(t, tr);
+  return { id: t.id, g: t.g, t: x ? x.t : t.t, icon: t.icon, pages: t.pages || [], kw: (t.kw || '') + (x ? ' ' + (x.kw || '') + ' ' + x.t : ''), sum: x ? x.sum : t.sum,
+    steps: x ? x.steps : t.steps || [], ifs: x ? x.ifs || [] : t.ifs || [], tips: x ? x.tips || [] : t.tips || [],
+    rel: t.rel || [], flow: t.flow || '', who: dtHelpWhoTr_(names, tr), open: open ? { page: open.page, a: open.a } : null, en: !!(tr && !x) };
+}
+function dtHelpGroups_(tr, only) {
+  return HELP_GROUPS.filter(function (g) { return !only || only(g); }).map(function (g) { return { g: g.g, t: tr && tr.groups && tr.groups[g.g] || g.t, icon: g.icon }; });
 }
 
 /** help.guide: the topics this person may see, and every flowchart with their part marked. */
 function apiHelp_(p, user) {
   var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null;
   var mine = {}; dtMyTiles_(user, emp).forEach(function (t) { mine[t.a] = t; });
-  var who = dtHelpWho_(user), all = !!user.isDigiTrans;
+  var who = dtHelpWho_(user), all = !!user.isDigiTrans, tr = dtHelpTr_(user.lang);
   var seen = {}, topics = HELP_TOPICS.filter(function (t) {
     var ok = all || t.all || (t.emp && !!emp) || (t.tiles || []).some(function (a) { return !!mine[a]; });
     if (ok) seen[t.id] = true; return ok;
-  }).map(function (t) { return dtHelpTopicOut_(t, who, mine); });
+  }).map(function (t) { return dtHelpTopicOut_(t, who, mine, tr); });
   topics.forEach(function (t) { t.rel = t.rel.filter(function (r) { return seen[r]; }); });
   var byId = {}; HELP_TOPICS.forEach(function (t) { byId[t.id] = t; });
   var flows = HELP_FLOWS.map(function (f) {
-    return { id: f.id, t: f.t, icon: f.icon, sum: f.sum, edges: f.edges,
+    var ft = tr && tr.flows && tr.flows[f.id] || null, ed = tr && tr.edges || {};
+    return { id: f.id, t: ft && ft.t || f.t, icon: f.icon, sum: ft && ft.sum || f.sum, edges: f.edges.map(function (e) { return e[2] && ed[e[2]] ? [e[0], e[1], ed[e[2]]].concat(e.slice(3)) : e; }),
       nodes: f.nodes.map(function (n) {
         var ref = n[5] || '', t = byId[ref], link = ref.indexOf('flow:') === 0 ? ref.slice(5) : '';
-        var whoN = t ? dtHelpTopicOut_(t, who, mine).who : link ? [] : ['The system'];
+        var whoN = t ? dtHelpTopicOut_(t, who, mine, tr).who : link ? [] : dtHelpWhoTr_(['The system'], tr);
         if (!t && !link && n[1] !== 'auto') whoN = [];
-        return { id: n[0], k: n[1], c: n[2], r: n[3], l: n[4], topic: t && seen[t.id] ? t.id : '', link: link, who: whoN,
+        return { id: n[0], k: n[1], c: n[2], r: n[3], l: ft && ft.nodes && ft.nodes[n[0]] || n[4], topic: t && seen[t.id] ? t.id : '', link: link, who: whoN,
           mine: !!(t && seen[t.id] && !t.all) || (n[1] === 'auto' ? false : !!(t && t.all)) };
       }) };
   });
-  return { version: HELP_VERSION, groups: HELP_GROUPS, topics: topics, flows: flows };
+  return { version: HELP_VERSION, lang: user.lang || 'en', groups: dtHelpGroups_(tr), topics: topics, flows: flows };
 }
 
 /** help.public: what the sign-in screen may show before anyone signs in. */
-function apiHelpPublic_() {
-  return { version: HELP_VERSION, groups: HELP_GROUPS.filter(function (g) { return g.g === 'start'; }),
-    topics: HELP_TOPICS.filter(function (t) { return t.pub; }).map(function (t) { return dtHelpTopicOut_(t, {}, {}); }), flows: [] };
+function apiHelpPublic_(p) {
+  var lang = ['hi', 'ml'].indexOf(p && p.lang) >= 0 ? p.lang : 'en', tr = dtHelpTr_(lang);
+  return { version: HELP_VERSION, lang: lang, groups: dtHelpGroups_(tr, function (g) { return g.g === 'start'; }),
+    topics: HELP_TOPICS.filter(function (t) { return t.pub; }).map(function (t) { return dtHelpTopicOut_(t, {}, {}, tr); }), flows: [] };
 }
 
 var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true } };

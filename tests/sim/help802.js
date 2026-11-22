@@ -1,0 +1,58 @@
+// Drop 8.0.2: Help in Hindi and Malayalam. Every flowchart box, arrow label and group is translated in both languages; each
+// translated topic matches its English one step for step (else it falls back to English); a signed-in person gets Help in
+// their language, with untranslated topics marked; the sign-in screen gets the sign-in topic in the language picked there.
+const { check, signInAs, addUser, done } = require('./lib.js');
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+const LANGS = { hi: HELP_TR_HI_, ml: HELP_TR_ML_ };
+const script = { hi: /[ऀ-ॿ]/, ml: /[ഀ-ൿ]/ };
+const EVERYDAY = ['start', 'signin', 'screens', 'notices', 'help', 'my_profile', 'request', 'approve', 'my_attendance', 'my_leave', 'my_pay', 'my_exit'];
+
+Object.keys(LANGS).forEach(lang => {
+  const tr = LANGS[lang], L = lang.toUpperCase();
+  check(L + ': every group named', HELP_GROUPS.every(g => script[lang].test(tr.groups[g.g] || '')), HELP_GROUPS.filter(g => !tr.groups[g.g]).map(g => g.g));
+  const missingNodes = [], missingEdges = [];
+  HELP_FLOWS.forEach(f => {
+    const ft = tr.flows[f.id] || {};
+    if (!ft.t || !ft.sum) missingNodes.push(f.id + ' title');
+    f.nodes.forEach(n => { if (!(ft.nodes || {})[n[0]]) missingNodes.push(f.id + '.' + n[0]); });
+    f.edges.forEach(e => { if (e[2] && !tr.edges[e[2]]) missingEdges.push(e[2]); });
+  });
+  check(L + ': all 15 flowcharts, every box translated', HELP_FLOWS.length === 15 && !missingNodes.length, missingNodes);
+  check(L + ': every arrow label translated', !missingEdges.length, [...new Set(missingEdges)]);
+  const extra = []; HELP_FLOWS.forEach(f => Object.keys((tr.flows[f.id] || {}).nodes || {}).forEach(k => { if (!f.nodes.some(n => n[0] === k)) extra.push(f.id + '.' + k); }));
+  check(L + ': no translation for a box that no longer exists', !extra.length, extra);
+  const byId = {}; HELP_TOPICS.forEach(t => { byId[t.id] = t; });
+  const off = Object.keys(tr.topics).filter(id => !byId[id] || !dtHelpTopicTr_(byId[id], tr));
+  check(L + ': every translated topic matches its English one step for step', !off.length, off);
+  check(L + ': the twelve everyday topics are translated, in ' + (lang === 'hi' ? 'Devanagari' : 'Malayalam script'),
+    EVERYDAY.every(id => tr.topics[id] && script[lang].test(tr.topics[id].t) && tr.topics[id].steps.every(s => script[lang].test(s[0] + s[1]))), EVERYDAY.filter(id => !tr.topics[id]));
+});
+
+// a topic changed in English falls back to English
+const t0 = HELP_TOPICS.find(t => t.id === 'notices'), saved = t0.steps;
+t0.steps = saved.concat([['Extra step', 'Added later in English']]);
+check('a topic given a new English step shows in English until its translation catches up', dtHelpTopicOut_(t0, {}, {}, HELP_TR_ML_).en === true && dtHelpTopicOut_(t0, {}, {}, HELP_TR_ML_).t === 'Notices');
+t0.steps = saved;
+check('…and in Malayalam again once it matches', dtHelpTopicOut_(t0, {}, {}, HELP_TR_ML_).t === 'അറിയിപ്പുകൾ');
+
+// a signed-in person in Malayalam
+const dt = signInAs('digitrans.admin', '246810', '730519');
+const sales = addUser(dt, 'Asha Sales', '9876543210', ['SALES_EXEC']);
+ok(api('user.language', { lang: 'ml' }, sales), 'ml');
+const g = ok(api('help.guide', {}, sales), 'guide');
+const tp = id => g.topics.find(t => t.id === id);
+check('help.guide in Malayalam: the language, groups and the start topic', g.lang === 'ml' && g.groups.find(x => x.g === 'start').t === 'തുടക്കം' && tp('start').t === 'തുടക്കം' && !tp('start').en);
+check('who does it is translated too (Everyone)', tp('start').who[0] === 'എല്ലാവരും', tp('start').who);
+check('a department topic not yet translated stays in English and is marked', tp('order') && tp('order').en === true && /order/i.test(tp('order').t), tp('order') && tp('order').t);
+check('searching finds a translated topic by Malayalam or English words', /ലോഗിൻ/.test(tp('signin').kw) && /pin/i.test(tp('signin').kw));
+const o2c = g.flows.find(f => f.id === 'o2c');
+check('flowcharts: title, boxes and arrows in Malayalam', o2c.t === 'വിൽക്കൽ: ഓർഡർ മുതൽ പണം വരെ' && o2c.nodes.find(n => n.id === 'b').l === 'ഓർഡർ ചേർക്കുക' && o2c.edges.some(e => e[2] === 'അതെ'));
+ok(api('user.language', { lang: 'en' }, sales), 'en');
+const ge = ok(api('help.guide', {}, sales), 'guide en');
+check('back in English: everything English, nothing marked', ge.lang === 'en' && ge.topics.find(t => t.id === 'start').t === 'Getting started' && ge.topics.every(t => !t.en));
+
+// before sign-in
+const pubHi = api('help.public', { lang: 'hi' }), pubEn = api('help.public', {}), pubBad = api('help.public', { lang: 'xx' });
+check('sign-in screen: the sign-in topic in Hindi when Hindi is picked', pubHi.ok && pubHi.data.topics[0].t === 'लॉग इन: पिन और पासवर्ड' && pubHi.data.groups[0].t === 'शुरुआत');
+check('…in English when nothing or an unknown language is sent', pubEn.data.topics[0].t === 'Signing in: PIN and password' && pubBad.data.lang === 'en');
+done();
