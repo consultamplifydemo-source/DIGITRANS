@@ -25,7 +25,7 @@ function apiLandedSources_(p, user) {
   var vendors = Store.find('mdm.vendor', function (v) { return ['active', 'watch', 'approved'].indexOf(v.status) >= 0; }).map(function (v) { var pt = dtParty_(v.party_id); return { id: pt.id, name: pt.name, category: v.vendor_category, tds: !!v.tds_tax_code_id }; })
     .sort(function (a, b) { return a.name.localeCompare(b.name); });
   var grns = Store.find('purchase.goods_receipt', function (g) { return new Date(g.received_on) >= since; }).map(function (g) {
-    var lines = Store.find('purchase.grn_line', function (l) { return l.goods_receipt_id === g.id && dtNum_(l.accepted_qty) > 0; });
+    var lines = Store.find('purchase.grn_line', function (l) { return l.goods_receipt_id === g.id && (dtNum_(l.accepted_qty) > 0 || dtChargeHeld_(l)); });
     return { id: g.id, no: g.grn_no, date: g.received_on, vendor: dtParty_(g.vendor_party_id).name, lines: lines.length };
   }).filter(function (g) { return g.lines; }).sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
   var taxes = Store.find('mdm.tax_code', function (t) { return t.kind !== 'tds' && t.kind !== 'tcs' && (!t.valid_to || dtDay_(t.valid_to) >= dtDay_()); })
@@ -50,9 +50,9 @@ function dtLandedPlan_(p, user) {
   ids.forEach(function (gid) {
     var g = Store.get('purchase.goods_receipt', gid); if (!g) return;
     dtPoLines_(g.purchase_order_id).forEach(function (l) { pl[l.id] = l; });
-    Store.find('purchase.grn_line', function (l) { return l.goods_receipt_id === gid && dtNum_(l.accepted_qty) > 0; }).forEach(function (l) {
-      var x = pl[l.po_line_id] || {}, q = dtNum_(l.accepted_qty);
-      rows.push({ g: g, l: l, it: items[l.item_id] || {}, q: q, bv: basis === 'qty' ? q * dtLineF_(x) : Ledger.r2(q * dtNum_(x.net_rate)) });   // by quantity: base units (9.2.1)
+    Store.find('purchase.grn_line', function (l) { return l.goods_receipt_id === gid && (dtNum_(l.accepted_qty) > 0 || dtChargeHeld_(l)); }).forEach(function (l) {
+      var x = pl[l.po_line_id] || {}, held = dtChargeHeld_(l), q = held ? dtNum_(l.received_qty) - dtNum_(l.rejected_qty) : dtNum_(l.accepted_qty);   // Drop 7.3: a line waiting for inspection carries its share, held
+      if (q > 0) rows.push({ g: g, l: l, it: items[l.item_id] || {}, q: q, held: held, bv: basis === 'qty' ? q * dtLineF_(x) : Ledger.r2(q * dtNum_(x.net_rate)) });   // by quantity: base units (9.2.1)
     });
   });
   var tot = rows.reduce(function (s, r) { return s + r.bv; }, 0);
@@ -60,6 +60,8 @@ function dtLandedPlan_(p, user) {
   var given = 0, stockOn = user.modules.X1 !== false;
   rows.forEach(function (r, i) {
     r.amount = i === rows.length - 1 ? Ledger.r2(amt - given) : Ledger.r2(amt * r.bv / tot); given = Ledger.r2(given + r.amount);
+    if (r.held) { r.pending = r.amount; r.toStock = 0; r.toExpense = 0; return; }
+    r.pending = 0;
     var inStock = 0;
     if (stockOn && dtBool_(r.it.is_stocked)) {
       var bal = Store.find('purchase.stock_balance', (function (inT) { return function (b) { return b.item_id === r.it.id && inT(b); }; })(dtInTreeFn_(r.g.location_id, true))).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0);
@@ -74,7 +76,8 @@ function dtLandedPlan_(p, user) {
   return { pt: pt, v: v, tc: tc, g: g, tax: tax, tds: tds, total: total, rows: rows, date: date, basis: basis, intra: intra,
     preview: { tax: tax, total: total, tds: tds && tds.amount ? { amount: tds.amount, rate: tds.rate, section: tds.tc.section, note: tds.note } : null, payable: Ledger.r2(total - (tds ? tds.amount : 0)),
       toStock: Ledger.r2(rows.reduce(function (s, r) { return s + r.toStock; }, 0)), toExpense: Ledger.r2(rows.reduce(function (s, r) { return s + r.toExpense; }, 0)),
-      lines: rows.map(function (r) { return { grn: r.g.grn_no, item: r.it.name, qty: r.q, basis: r.bv, amount: r.amount, toStock: r.toStock, toExpense: r.toExpense }; }) } };
+      held: Ledger.r2(rows.reduce(function (s, r) { return s + r.pending; }, 0)),
+      lines: rows.map(function (r) { return { grn: r.g.grn_no, item: r.it.name, qty: r.q, basis: r.bv, amount: r.amount, toStock: r.toStock, toExpense: r.toExpense, held: r.pending }; }) } };
 }
 
 function apiLandedSave_(p, user) {
@@ -89,13 +92,14 @@ function apiLandedSave_(p, user) {
     var amt = Ledger.r2(p.amount), tds = plan.tds && plan.tds.amount ? plan.tds : null;
     var lc = tx.insert('purchase.landed_cost', { lc_no: Numbers.next(tx, user, 'landed_cost', date), lc_date: dtDay_(), charge_kind: p.charge_kind, charge_party_id: pt.id, vendor_bill_no: no, vendor_bill_date: date,
       basis: plan.basis, amount: amt, tax_code_id: plan.tc.id, tax_amount: plan.tax, tds_tax_code_id: plan.tds ? plan.tds.tc.id : '', tds_base: tds ? tds.base : 0, tds_rate: tds ? tds.rate : 0, tds_amount: tds ? tds.amount : 0,
-      total_value: plan.total, to_stock: plan.preview.toStock, to_expense: plan.preview.toExpense, status: 'posted' });
+      total_value: plan.total, to_stock: plan.preview.toStock, to_expense: plan.preview.toExpense, pending: plan.preview.held, status: 'posted' });
     var dr = {}, add = function (k, a) { if (a) dr[k] = Ledger.r2((dr[k] || 0) + a); };
     plan.rows.forEach(function (r) {
       var mv = r.toStock ? Stock.revalue(tx, user, { item_id: r.it.id, location_id: r.g.location_id, value: r.toStock, date: date, source_table: 'purchase.landed_cost', source_id: lc.id }) : null;
       add(dtStockLedger_(user, r.it), r.toStock);
       add(dtBool_(r.it.is_stocked) ? Ledger.setting(user, 'ledger.consumption') : dtExpenseLedger_(user, r.it), r.toExpense);
-      tx.insert('purchase.landed_cost_allocation', { landed_cost_id: lc.id, goods_receipt_id: r.g.id, grn_line_id: r.l.id, item_id: r.it.id, basis_value: r.bv, amount: r.amount, to_stock: r.toStock, to_expense: r.toExpense, stock_ledger_id: mv ? mv.id : '' });
+      if (r.pending) add(dtFreightPendingLedger_(user), r.pending);
+      tx.insert('purchase.landed_cost_allocation', { landed_cost_id: lc.id, goods_receipt_id: r.g.id, grn_line_id: r.l.id, item_id: r.it.id, basis_value: r.bv, amount: r.amount, to_stock: r.toStock, to_expense: r.toExpense, pending: r.pending, held_qty: r.held ? r.q : '', stock_ledger_id: mv ? mv.id : '' });
     });
     var jl = Object.keys(dr).map(function (k) { return { ledger_id: k, debit: dr[k] }; });
     [['cgst', 'ledger.cgst_input', dtNum_(plan.tc.gst_rate) / 2], ['sgst', 'ledger.sgst_input', dtNum_(plan.tc.gst_rate) / 2], ['igst', 'ledger.igst_input', dtNum_(plan.tc.gst_rate)]].forEach(function (c) {
@@ -123,9 +127,9 @@ function apiLandedGet_(p, user) {
   var items = dtItemsById_();
   return { id: x.id, no: x.lc_no, date: x.lc_date, kind: x.charge_kind, vendor: dtParty_(x.charge_party_id).name, billNo: x.vendor_bill_no, billDate: x.vendor_bill_date, basis: x.basis,
     amount: dtNum_(x.amount), tax: dtNum_(x.tax_amount), total: dtNum_(x.total_value), tds: dtNum_(x.tds_amount) ? { amount: dtNum_(x.tds_amount), rate: dtNum_(x.tds_rate), section: dtTaxCode_(x.tds_tax_code_id).section } : null,
-    toStock: dtNum_(x.to_stock), toExpense: dtNum_(x.to_expense), status: x.status,
+    toStock: dtNum_(x.to_stock), toExpense: dtNum_(x.to_expense), held: dtNum_(x.pending), status: x.status,
     lines: Store.find('purchase.landed_cost_allocation', function (a) { return a.landed_cost_id === x.id; }).map(function (a) {
       var g = Store.get('purchase.goods_receipt', a.goods_receipt_id) || {};
-      return { grn: g.grn_no, item: (items[a.item_id] || {}).name, basis: dtNum_(a.basis_value), amount: dtNum_(a.amount), toStock: dtNum_(a.to_stock), toExpense: dtNum_(a.to_expense) };
+      return { grn: g.grn_no, item: (items[a.item_id] || {}).name, basis: dtNum_(a.basis_value), amount: dtNum_(a.amount), toStock: dtNum_(a.to_stock), toExpense: dtNum_(a.to_expense), held: dtNum_(a.pending) };
     }) };
 }

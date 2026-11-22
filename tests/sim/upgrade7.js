@@ -89,7 +89,7 @@ check('it shows on the checklists page as one for that item', all.checklists.som
 const fo = ok(api('freight.open', {}, st), 'fo'), gr = fo.receipts.find(x => x.po === o.no);
 check('a receipt from before the upgrade can carry freight paid on arrival (order terms blank = included)', !!gr && gr.terms === 'included');
 const fp = ok(api('freight.pay', { grnId: gr.id, transporter_name: 'Local tempo', transporter_pan: 'ABCPT1234K', lr_no: 'T-1', amount: 300, gst_mode: 'none', tds_mode: 'declaration', mode: 'cash', bank_account_id: fo.banks.find(b => b.kind === 'cash').id }, st), 'fp');
-check('freight paid; the goods are still in inspection (not in stock), so it goes to freight inward', fp.paid === 300 && fp.toStock === 0 && fp.toExpense === 300, fp);
+check('freight paid; the goods are still in inspection (not in stock), so it is held until they are decided (Drop 7.3)', fp.paid === 300 && fp.toStock === 0 && fp.toExpense === 0 && fp.held === 300, fp);
 check('the hourly job runs approval reminders', (jobHourly(), /^ok/.test((Store.find('cfg.job_state', x => x.job === 'approval_reminders')[0] || {}).last_result || '')));
 
 // ---- Drop 7.2 on the upgraded system: waivers decided by top management, no automatic purchase requests

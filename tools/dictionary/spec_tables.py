@@ -1546,6 +1546,7 @@ t("purchase","landed_cost","Landed cost","D4","C4",True,True,"none","lc_no","bra
  "total_value|numeric(18,2)|Y|||||computed",
  "to_stock|numeric(18,2)|Y|||||computed: added to goods still in stock",
  "to_expense|numeric(18,2)|Y|||||computed: share of goods already used or not stocked",
+ "pending|numeric(18,2)||||||Drop 7.3: computed: share held for goods still waiting for inspection; moved to stock or expense when they are decided",
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "status|text|Y||posted,cancelled|||",
 ], unique="company_id,lc_no")
@@ -1559,6 +1560,10 @@ t("purchase","landed_cost_allocation","Landed cost share","D4","C4",True,True,"n
  "to_stock|numeric(18,2)|Y|||||computed",
  "to_expense|numeric(18,2)|Y|||||computed",
  "stock_ledger_id|uuid||purchase.stock_ledger||X1||computed",
+ "pending|numeric(18,2)||||||Drop 7.3: computed: held while the goods wait for inspection (ledger.freight_pending)",
+ "held_qty|numeric(18,4)||||||Drop 7.3: computed: the quantity waiting for inspection that the held share is for",
+ "settled_at|timestamptz||||||Drop 7.3: computed: when the held share moved, on the inspection decision",
+ "settle_journal_id|uuid||fin.journal_entry||||Drop 7.3: computed",
 ])
 t("purchase","job_work_challan","Job work challan","D4","JOB",True,True,"none","challan_no","branch",False,[
  "challan_no|text|Y|||||From number_series",

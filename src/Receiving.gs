@@ -366,6 +366,7 @@ function apiInspectSave_(p, user) {
     pl.accepted_qty = dtNum_(pl.accepted_qty) + acc; pl.rejected_qty = dtNum_(pl.rejected_qty) + j.rejected;
     tx.update('purchase.po_line', pl.id, { accepted_qty: pl.accepted_qty, rejected_qty: pl.rejected_qty });
     if (acc > 0) dtPostAccepted_(tx, user, g, [{ q: acc, pl: pl, it: it, gl: gl }], 'purchase.grn_line', gl.id, dtDay_());
+    if (j.inspection !== 'deviation') dtChargeSettle_(tx, user, g, gl, acc, dtDay_());   // Drop 7.3
     if (j.rejected > 0) res.returnNo = dtReturnNote_(tx, user, g, [{ gl: gl, it: it, q: j.rejected, reason: j.reason, findings: j.findings }]).return_no;
     if (j.inspection === 'deviation') dtAskDeviation_(tx, user, g, gl, it, j);
     var st = {}; st[gl.id] = { inspection: j.inspection, accepted: acc, rejected: j.rejected };
@@ -396,6 +397,7 @@ function apiDeviationDecide_(p, user) {
     tx.update('purchase.po_line', pl.id, { accepted_qty: pl.accepted_qty, rejected_qty: pl.rejected_qty });
     if (acc > 0) dtPostAccepted_(tx, user, g, [{ q: acc, pl: pl, it: it, gl: gl }], 'purchase.grn_line', gl.id, dtDay_());
     else res.returnNo = dtReturnNote_(tx, user, g, [{ gl: gl, it: it, q: left, reason: p.reason, findings: findings }]).return_no;
+    dtChargeSettle_(tx, user, g, gl, acc, dtDay_());   // Drop 7.3
     tx.log('purchase.grn_line', gl.id, 'deviation', (p.decision === 'accept' ? 'Accepted with deviation: ' : 'Rejected: ') + findings + ' · ' + p.reason);
     var st = {}; st[gl.id] = { inspection: 'done', accepted: acc, rejected: rej };
     var s2 = dtGrnState_(g, st);

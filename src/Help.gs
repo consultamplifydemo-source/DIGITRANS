@@ -929,7 +929,8 @@ var HELP_TOPICS = [
       ['Save', 'The freight is added to the value of goods still in stock; the rest goes to freight inward.']
     ],
     ifs: [
-      ['Cash limit', 'Cash to one transporter in a day is limited (Income-tax section 40A(3A)).']
+      ['Cash limit', 'Cash to one transporter in a day is limited (Income-tax section 40A(3A)).'],
+      ['Goods still waiting for inspection', 'Their share of the freight is held (Freight on goods awaiting inspection) and moves when they are decided: the accepted part onto the stock value, the rejected part to freight inward.']
     ],
     rel: ['landed', 'receive'] },
 
@@ -1048,6 +1049,9 @@ var HELP_TOPICS = [
       ['Pick the receipts', 'Choose the goods receipts it is for and the amount before GST.'],
       ['Share it', 'Share over the goods by value or quantity and tap Work it out.'],
       ['Save', 'Goods still in stock take their share; the rest goes to expense.']
+    ],
+    ifs: [
+      ['Goods still waiting for inspection', 'They can be picked. Their share is held and moves when they are decided: the accepted part onto the stock value, the rejected part to freight inward.']
     ],
     rel: ['freight', 'supplier_bill'] },
 

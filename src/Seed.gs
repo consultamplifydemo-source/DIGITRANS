@@ -807,6 +807,14 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   });
   tab('mdm', 'vendor').rows.forEach(function (v) { var t = re38[v.tds_tax_code_id]; if (t && (!v.tds_section || v.tds_section === t[7])) upd('mdm', 'vendor', v, { tds_section: t[0] }); });
   if (Object.keys(re38).length) log.push('TDS codes moved to section 393 of the Income-tax Act 2025: ' + Object.keys(re38).length);
+  // 39. Drop 7.3: freight and charges on goods still waiting for inspection are held in 1480 until the goods are decided.
+  if (company) {
+    var g39 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g39[g.name] = g; });
+    var led39 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led39[l.code] = l; });
+    if (!led39['1480']) { var n39 = { code: '1480', name: 'Freight on goods awaiting inspection', ledger_group_id: (g39['Current assets'] || {}).id || '', ledger_type: 'general', cost_centre_required: false, allow_manual_posting: false }; add('mdm', 'ledger', [n39]); led39['1480'] = n39; }
+    var set39 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set39[x.key] = true; });
+    if (!set39['ledger.freight_pending']) add('cfg', 'settings', [{ key: 'ledger.freight_pending', value: led39['1480'].id, module: 'C4', locked_by_digitrans: false }]);
+  }
 }
 /** Drop 9.6 settings: [key, value, module]. */
 var DROP96_SETTINGS_ = [['stores.daily_report', 'no', 'X1'], ['stores.report_roles', 'STORE_MGR,OWNER', 'X1'], ['stock.slow_days', '90', 'X1'], ['stock.non_moving_days', '180', 'X1']];

@@ -2326,6 +2326,8 @@ UI_TEXT = [
  ("opt.slow", "Slow-moving", "धीमा चलने वाला", "പതുക്കെ നീങ്ങുന്നത്"),
  ("opt.non_moving", "Non-moving", "न चलने वाला", "നീങ്ങാത്തത്"),
  ("field.as_on", "As on", "तारीख तक", "തീയതി വരെ"),
+ ("field.held_inspection", "Held until inspection", "जाँच तक रोका", "പരിശോധന വരെ മാറ്റിവച്ചത്"),
+ ("msg.held_inspection", "Goods still waiting for inspection: their share is held and moves to stock (accepted) or to freight inward (rejected) when they are decided", "जाँच का इंतज़ार कर रहा माल: उसका हिस्सा रोका गया है और फ़ैसला होने पर स्टॉक (स्वीकार) या भाड़ा खर्च (अस्वीकार) में जाता है", "പരിശോധനയ്ക്ക് കാത്തിരിക്കുന്ന സാധനങ്ങൾ: അവയുടെ പങ്ക് മാറ്റിവച്ചിരിക്കുന്നു, തീരുമാനിക്കുമ്പോൾ സ്റ്റോക്കിലേക്ക് (സ്വീകരിച്ചത്) അല്ലെങ്കിൽ കടത്തുകൂലി ചെലവിലേക്ക് (നിരസിച്ചത്) പോകും"),
  ("gr.taken_out", "Trading between group companies is taken out of the total", "समूह की कंपनियों के आपसी लेन-देन कुल में नहीं गिने गए", "ഗ്രൂപ്പ് കമ്പനികൾ തമ്മിലുള്ള ഇടപാടുകൾ ആകെയിൽ നിന്ന് ഒഴിവാക്കി"),
  ("gr.mismatch", "Sold to and bought from group companies do not match: some bills are not yet posted on the other side (Group balances)", "समूह की कंपनियों को बेचा और उनसे खरीदा मेल नहीं खाता: कुछ बिल दूसरी तरफ अभी पोस्ट नहीं हुए (समूह के बकाया)", "ഗ്രൂപ്പ് കമ്പനികൾക്ക് വിറ്റതും അവരിൽ നിന്ന് വാങ്ങിയതും ഒത്തുവരുന്നില്ല: ചില ബില്ലുകൾ മറുവശത്ത് ഇനിയും പോസ്റ്റ് ചെയ്തിട്ടില്ല (ഗ്രൂപ്പ് ബാക്കികൾ)"),
  ("gr.open", "Open this company", "यह कंपनी खोलें", "ഈ കമ്പനി തുറക്കുക"),
