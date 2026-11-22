@@ -40,7 +40,7 @@ var TILES = [
   { a: 'bounces', p: 'fin.receipt.bounce', g: 'accounts', page: 'bounces' },
   { a: 'queue', any: ['fin.payment.create'], g: 'accounts', page: 'queue', setting: ['purchase.payment_mode', 'queue'] },
   { a: 'scores', p: 'purchase.vendor_score.view', g: 'purchase', page: 'scores' },
-  { a: 'registers', any: ['purchase.registers.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'mdm.group_entity.edit'], g: 'reports', page: 'registers' },
+  { a: 'registers', any: ['purchase.stock_balance.report', 'purchase.registers.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'mdm.group_entity.edit'], g: 'reports', page: 'registers' },
   { a: 'request', p: 'purchase.purchase_request.create', g: 'mywork', page: 'requests' },
   { a: 'rfq', p: 'purchase.rfq.view', g: 'purchase', page: 'rfqs' },
   { a: 'contracts', p: 'purchase.vendor_contract.view', g: 'purchase', page: 'contracts' },
@@ -57,6 +57,7 @@ var TILES = [
   { a: 'counts', any: ['purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], mod: 'X1', g: 'stores', page: 'counts' },
   { a: 'picks', any: ['purchase.pick_list.create', 'purchase.pick_list.edit'], mod: 'X1', g: 'stores', page: 'picks' },
   { a: 'labels', p: 'mdm.location.label', mod: 'X1', g: 'stores', page: 'labels' },
+  { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'storesDash' },
   { a: 'env_log', any: ['purchase.environment_reading.create', 'purchase.environment_reading.view'], mod: 'X1', g: 'stores', page: 'envLog', test: function (u) { return typeof dtEnvTile_ === 'function' && dtEnvTile_(u); } },
   { a: 'approve', p: 'wf.approval_request.approve', g: 'top', page: 'approvals' },
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
@@ -178,6 +179,7 @@ function api(action, payload, token) {
       (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
       (typeof TRANSFER_ACTIONS !== 'undefined' && TRANSFER_ACTIONS[action]) ||
       (typeof IC_ACTIONS !== 'undefined' && IC_ACTIONS[action]) ||
+      (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
     if (action === 'company.switch') { var cu = Auth.user(token); return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_({}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };

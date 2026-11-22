@@ -61,6 +61,7 @@ EXTRA = [
  ("mdm.item.floor_price.edit","C3","edit","Set the floor price","D3"),
  ("mdm.party.verify","CORE","approve","Verify a party's identity (not one you created)","D2"),
  ("mdm.party.waive","CORE","approve","Approve a waiver for a party document the party cannot give (top management)","D1"),
+ ("purchase.stock_balance.report","X1","view","See the stock reports and the Stores dashboard, with stock values and costs","D4"),
  ("mdm.group.view","CORE","view","See the group report: every group company in this DigiTrans side by side, with trading between them taken out of the total","D1"),
  ("mdm.party.documents","CORE","view","Open the documents filed with a party (GST certificate, PAN card, cancelled cheque)","D2"),
  ("mdm.user.reset_secret","C12","edit","Reset a user's PIN or password","D6"),
@@ -247,6 +248,9 @@ def grants(role):
             continue
         if code == "mdm.party.waive":
             if role in ("OWNER","GM"): out.add(code)
+            continue
+        if code == "purchase.stock_balance.report":   # Drop 9.6: stock values and costs are not for sales
+            if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT","STORE_MGR","STOREKEEPER","PURCHASE_EXEC"): out.add(code)
             continue
         if code == "mdm.group.view":   # Drop 8.6.4: the group report is for top management
             if role in ("OWNER","GM"): out.add(code)
@@ -586,6 +590,7 @@ UI_ACTION = [
  ("group_balances","sync_alt","C1","Group balances","समूह के बकाया","ഗ്രൂപ്പ് ബാക്കികൾ"),
  ("group_report","monitoring","CORE","Group report","समूह रिपोर्ट","ഗ്രൂപ്പ് റിപ്പോർട്ട്"),
  ("labels","qr_code_2","X1","Labels","लेबल","ലേബലുകൾ"),
+ ("stores_dash","dashboard","X1","Stores dashboard","स्टोर डैशबोर्ड","സ്റ്റോർ ഡാഷ്‌ബോർഡ്"),
  ("ledger","account_balance","C1","Accounts","खाते","കണക്കുകൾ"),
  ("users","group","C12","Users","उपयोगकर्ता","ഉപയോക്താക്കൾ"),
  ("company","domain","CORE","Company","कंपनी","കമ്പനി"),
@@ -2296,6 +2301,30 @@ UI_TEXT = [
  ("gr.of_which_ic", "of which with group companies", "इसमें समूह की कंपनियों से", "ഇതിൽ ഗ്രൂപ്പ് കമ്പനികളുമായി"),
  ("gr.total", "Group total", "समूह का कुल", "ഗ്രൂപ്പ് ആകെ"),
  ("gr.within", "within the group", "समूह के अंदर", "ഗ്രൂപ്പിനുള്ളിൽ"),
+ ("page.stores_dash", "Stores dashboard", "स्टोर डैशबोर्ड", "സ്റ്റോർ ഡാഷ്‌ബോർഡ്"),
+ ("sd.stock_value", "Stock value", "स्टॉक का मूल्य", "സ്റ്റോക്ക് മൂല്യം"),
+ ("sd.items", "Items in stock", "स्टॉक में आइटम", "സ്റ്റോക്കിലുള്ള ഇനങ്ങൾ"),
+ ("sd.critical", "Below the critical level", "गंभीर स्तर से नीचे", "നിർണായക നിലയ്ക്ക് താഴെ"),
+ ("sd.reorder", "At the reorder level", "दोबारा मँगाने के स्तर पर", "വീണ്ടും വാങ്ങേണ്ട നിലയിൽ"),
+ ("sd.over", "Above the most to keep", "अधिकतम से ऊपर", "പരമാവധിക്ക് മുകളിൽ"),
+ ("sd.expiring", "Expiring soon", "जल्द एक्सपायर", "ഉടൻ കാലാവധി തീരുന്നവ"),
+ ("sd.expired", "Expired, still held", "एक्सपायर, अभी रखे हैं", "കാലാവധി കഴിഞ്ഞു, ഇപ്പോഴും ഉണ്ട്"),
+ ("sd.on_hold", "Batches on hold or in quarantine", "रोके गए या क्वारंटीन बैच", "തടഞ്ഞുവച്ച / ക്വാറന്റൈൻ ബാച്ചുകൾ"),
+ ("sd.picks", "Pick lists open", "खुली पिक सूचियाँ", "തുറന്ന പിക്ക് ലിസ്റ്റുകൾ"),
+ ("sd.counts", "Stock counts open", "खुली स्टॉक गिनती", "തുറന്ന സ്റ്റോക്ക് എണ്ണലുകൾ"),
+ ("sd.storage", "Storage problems today", "आज भंडारण की समस्याएँ", "ഇന്നത്തെ സംഭരണ പ്രശ്നങ്ങൾ"),
+ ("sd.trend", "Goods in and out, last 30 days", "पिछले 30 दिन में आया और गया माल", "കഴിഞ്ഞ 30 ദിവസം വന്നതും പോയതും"),
+ ("sd.in", "In", "आया", "വന്നത്"),
+ ("sd.out", "Out", "गया", "പോയത്"),
+ ("sd.by_category", "Stock value by category", "श्रेणी अनुसार स्टॉक मूल्य", "വിഭാഗം തിരിച്ച് സ്റ്റോക്ക് മൂല്യം"),
+ ("sd.top", "Top 10 by value", "मूल्य में शीर्ष 10", "മൂല്യത്തിൽ മുന്നിലുള്ള 10"),
+ ("sd.expiry_weeks", "Expiring in the next 12 weeks", "अगले 12 हफ़्तों में एक्सपायर", "അടുത്ത 12 ആഴ്ചയിൽ കാലാവധി തീരുന്നവ"),
+ ("sd.short", "Short now", "अभी कम", "ഇപ്പോൾ കുറവ്"),
+ ("sd.reports", "Stock reports", "स्टॉक रिपोर्ट", "സ്റ്റോക്ക് റിപ്പോർട്ടുകൾ"),
+ ("sd.email_preview", "Today's e-mail report", "आज की ई-मेल रिपोर्ट", "ഇന്നത്തെ ഇ-മെയിൽ റിപ്പോർട്ട്"),
+ ("opt.slow", "Slow-moving", "धीमा चलने वाला", "പതുക്കെ നീങ്ങുന്നത്"),
+ ("opt.non_moving", "Non-moving", "न चलने वाला", "നീങ്ങാത്തത്"),
+ ("field.as_on", "As on", "तारीख तक", "തീയതി വരെ"),
  ("gr.taken_out", "Trading between group companies is taken out of the total", "समूह की कंपनियों के आपसी लेन-देन कुल में नहीं गिने गए", "ഗ്രൂപ്പ് കമ്പനികൾ തമ്മിലുള്ള ഇടപാടുകൾ ആകെയിൽ നിന്ന് ഒഴിവാക്കി"),
  ("gr.mismatch", "Sold to and bought from group companies do not match: some bills are not yet posted on the other side (Group balances)", "समूह की कंपनियों को बेचा और उनसे खरीदा मेल नहीं खाता: कुछ बिल दूसरी तरफ अभी पोस्ट नहीं हुए (समूह के बकाया)", "ഗ്രൂപ്പ് കമ്പനികൾക്ക് വിറ്റതും അവരിൽ നിന്ന് വാങ്ങിയതും ഒത്തുവരുന്നില്ല: ചില ബില്ലുകൾ മറുവശത്ത് ഇനിയും പോസ്റ്റ് ചെയ്തിട്ടില്ല (ഗ്രൂപ്പ് ബാക്കികൾ)"),
  ("gr.open", "Open this company", "यह कंपनी खोलें", "ഈ കമ്പനി തുറക്കുക"),

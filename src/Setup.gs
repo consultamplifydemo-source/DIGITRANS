@@ -326,6 +326,7 @@ function jobNightlyFor_(user, sfx, started) {
   if (typeof dtReturnsNightly_ === 'function') run('quarantine', function () { return dtReturnsNightly_(user); });
   if (typeof dtBatchNightly_ === 'function') run('batches', function () { return dtBatchNightly_(user); });
   if (typeof dtPcNightly_ === 'function') run('count_abc', function () { return dtPcNightly_(user); });
+  if (typeof dtStoresMail_ === 'function') run('stores_report', function () { return dtStoresMail_(user); });
   if (typeof dtHrNightly_ === 'function') run('hr_moves_exits', function () { return dtHrNightly_(user); });
   if (typeof dtAttNightly_ === 'function') run('attendance', function () { return dtAttNightly_(user); });
   if (typeof dtRecNightly_ === 'function') run('recruitment', function () { return dtRecNightly_(user); });

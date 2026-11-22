@@ -3,8 +3,8 @@
  * Filters: from, to (dates), vendor (party id), dept (department code), status. Columns carry a kind (text, date, money, num, pct) for display.
  */
 var REGISTER_ACTIONS = {
-  'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: ['purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
-  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] }
+  'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
+  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] }
 };
 var REGISTERS_ = [
   ['10.01', 'po', 'Purchase order register', 'All orders with status, vendor, value and delivery date'],
@@ -41,13 +41,28 @@ var REGISTERS_ = [
   ['11.04', 'refunds', 'Refund vouchers', 'Advances and receipts paid back, with the GST taken back (rule 51)', 'fin.refund_voucher.view'],
   ['11.05', 'dispositions', 'Returned goods decisions', 'What happened to goods returned by customers: restocked, reworked, sent back to the supplier, sold as seconds or scrapped', 'sales.return_disposition.view'],
   ['12.01', 'checks', 'Checks done', 'Every checklist filled: event, document, who, when and the result', 'wf.check_record.view'],
-  ['12.02', 'related', 'Related-party transactions', 'Sales, purchases and payments with group companies and sister concerns (AS 18 / Ind AS 24, Companies Act s.188)', 'mdm.group_entity.edit']
+  ['12.02', 'related', 'Related-party transactions', 'Sales, purchases and payments with group companies and sister concerns (AS 18 / Ind AS 24, Companies Act s.188)', 'mdm.group_entity.edit'],
+  // Drop 9.6: the stock reports (StockReports.gs). The 6th element lists the filters the screen shows.
+  ['13.01', 'valuation', 'Stock valuation on a date', 'Quantity and value of each item as on a date, from the stock ledger', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
+  ['13.02', 'ageing', 'Stock ageing by receipt', 'What is held, by how long ago it came in', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
+  ['13.03', 'expiry_ageing', 'Stock ageing by expiry', 'Batches held, by how long they have left', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
+  ['13.04', 'slow', 'Slow- and non-moving stock', 'Stock not used for the days set in Settings', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
+  ['13.05', 'abc_xyz', 'ABC and XYZ analysis', 'ABC by usage value and XYZ by how steady the monthly usage is, over 12 months', 'purchase.stock_balance.report', ['to', 'item', 'cat']],
+  ['13.06', 'movements', 'Item movement history', 'Every movement of one item, with the running balance', 'purchase.stock_balance.report', ['from', 'to', 'item', 'loc']],
+  ['13.07', 'batches', 'Batch-wise stock', 'Each batch held, by place, with its dates and status', 'purchase.stock_balance.report', ['item', 'loc', 'cat']],
+  ['13.08', 'places', 'Place-wise stock', 'What each place holds', 'purchase.stock_balance.report', ['item', 'loc', 'cat']],
+  ['13.09', 'near_expiry', 'Near expiry', 'Batches held that expire within the days asked, and those already expired', 'purchase.stock_balance.report', ['to', 'days', 'item', 'loc', 'cat']],
+  ['13.10', 'over_stock', 'Over-stock', 'Usable stock above the most to keep', 'purchase.stock_balance.report', ['item', 'cat']]
 ];
 
 function apiRegisters_(p, user) {
   var seen = {}, vendors = Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId; }).concat(user.can('sales.credit_note.view') || user.can('fin.receipt.view') ? Store.find('mdm.customer', function (c) { return c.company_id === user.companyId; }) : [])
     .filter(function (v) { if (seen[v.party_id]) return false; seen[v.party_id] = true; return true; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-  return { registers: REGISTERS_.filter(function (r) { return dtRegAllowed_(r, user); }).map(function (r) { return { no: r[0], id: r[1], title: r[2], about: r[3] }; }),
+  var regs = REGISTERS_.filter(function (r) { return dtRegAllowed_(r, user); }), stock = regs.some(function (r) { return r[5]; });
+  return { registers: regs.map(function (r) { return { no: r[0], id: r[1], title: r[2], about: r[3], filters: r[5] || null }; }),
+    items: stock ? Store.find('mdm.item', function (i) { return i.company_id === user.companyId && dtBool_(i.is_stocked); }).map(function (i) { return { id: i.id, name: i.name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) : [],
+    places: stock ? (function () { var locs = dtSrLocs_(); return Store.find('mdm.location', function (l) { return Stock.holds(l) && l.status !== 'inactive'; }).map(function (l) { return { id: l.id, name: dtSrPath_(locs, l.id) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); })() : [],
+    categories: stock ? Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }) : [],
     vendors: vendors, departments: Store.all('mdm.department').map(function (d) { return { code: d.code, name: d.name }; }) };
 }
 
@@ -56,8 +71,10 @@ function apiRegisterRun_(p, user) {
   var def = REGISTERS_.filter(function (r) { return r[1] === p.id; })[0]; if (!def) throw new DtError('not_found', 'Not found');
   if (!dtRegAllowed_(def, user)) throw new DtError('no_access', 'msg.no_access');
   var today = dtDay_(), from = p.from ? dtDay_(p.from) : new Date(today.getFullYear(), today.getMonth(), 1), to = p.to ? dtDay_(p.to) : today;
-  var f = { from: from, to: to, vendor: p.vendor || '', dept: p.dept || '', status: p.status || '', inP: function (d) { if (!d) return false; var x = dtDay_(d); return x >= from && x <= to; } };
-  var r = REGISTER_FN_[def[1]](f, user);
+  var f = { from: from, to: to, vendor: p.vendor || '', dept: p.dept || '', status: p.status || '', item: p.item || '', loc: p.loc || '', cat: p.cat || '', days: p.days || '', inP: function (d) { if (!d) return false; var x = dtDay_(d); return x >= from && x <= to; } };
+  var fn = REGISTER_FN_[def[1]] || (typeof STOCK_REG_FN_ !== 'undefined' && STOCK_REG_FN_[def[1]]);
+  var r = fn(f, user);
+  r.filters = def[5] || null;
   r.no = def[0]; r.title = def[2]; r.about = def[3]; r.from = from; r.to = to; r.count = r.rows.length;
   (r.columns || []).forEach(function (c) { if (c.kind === 'money') c.total = Ledger.r2(r.rows.reduce(function (s, x) { return s + (Number(x[c.k]) || 0); }, 0)); });
   return r;

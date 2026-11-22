@@ -1331,6 +1331,20 @@ var HELP_TOPICS = [
       ['A difference with nothing listed', 'A payment, receipt or credit note was entered on one side only. Enter it on the other side.']
     ],
     tips: ['Prices between group companies are related-party transactions: keep them at arm\'s length, as for an outside buyer. They show in the related-party register (12.02).'] }
+  ,{ id: 'stores_dash', g: 'stores', tiles: ['stores_dash'], icon: 'dashboard', pages: ['storesDash'], t: 'Stores dashboard and stock reports',
+    kw: 'dashboard stores kpi stock value valuation ageing expiry slow moving non moving dead stock abc xyz movement history batch wise bin wise place wise near expiry over stock daily report email',
+    by: ['purchase.stock_balance.report'],
+    sum: 'The stores at a glance, the stock reports, and a stores report by e-mail each morning.',
+    steps: [
+      ['The dashboard', 'Stock value, items in stock, what is short, what expires soon or has expired, batches on hold, over-stock, open pick lists and counts, and storage problems today. Tap a figure to open its report.'],
+      ['Charts', 'Goods in and out over the last 30 days, stock value by category, the top 10 items by value and what expires in the next 12 weeks.'],
+      ['Stock reports', 'Under Registers, 13.01 to 13.10: valuation on a date, ageing by receipt and by expiry, slow- and non-moving stock, ABC and XYZ, item movement history, batch-wise and place-wise stock, near expiry and over-stock. Each can be filtered by date, item, place or category, printed or downloaded as CSV.'],
+      ['E-mail each morning', 'Under Settings, Stock: switch on E-mail the stores report each morning and pick who gets it. They get the figures, the movements of the day before, what is short and what expires soon. Tap Todays e-mail report on the dashboard to see it.']
+    ],
+    ifs: [
+      ['Nobody gets the e-mail', 'The people need an e-mail address: their sign-in, or the work e-mail on their employee record. At most 80 e-mails go out a day.'],
+      ['ABC and XYZ', 'A: the few items that make most of the usage value; C: the many that make little. X: used steadily every month; Z: used now and then. AX items need the closest watch.']
+    ] }
   ,{ id: 'group_report', g: 'reports', tiles: ['group_report'], icon: 'monitoring', pages: ['groupReport'], t: 'Group report',
     kw: 'group report consolidated consolidation all companies total group total sales purchases stock receivables payables headcount payroll owner general manager',
     by: ['mdm.group.view'],

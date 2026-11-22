@@ -791,7 +791,14 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var mt36 = {}; tab('mdm', 'message_template').rows.forEach(function (r) { if (r.company_id === company.id) mt36[r.code] = true; });
     add('mdm', 'message_template', DROP862_TEMPLATES_.filter(function (r) { return !mt36[r[0]]; }).map(function (r) { return { code: r[0], name: r[1], audience: 'letter', body: r[2], status: 'active' }; }));
   }
+  // 37. Drop 9.6: stock reports and the daily stores report (off until switched on; to the store manager and the owner; slow after 90 days, non-moving after 180).
+  if (company) {
+    var set37 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set37[x.key] = true; });
+    add('cfg', 'settings', DROP96_SETTINGS_.filter(function (x) { return !set37[x[0]]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
+  }
 }
+/** Drop 9.6 settings: [key, value, module]. */
+var DROP96_SETTINGS_ = [['stores.daily_report', 'no', 'X1'], ['stores.report_roles', 'STORE_MGR,OWNER', 'X1'], ['stock.slow_days', '90', 'X1'], ['stock.non_moving_days', '180', 'X1']];
 /** Drop 8.6.2: [code, name, group, ledger type, setting]. */
 var DROP862_LEDGERS_ = [
   ['1470', 'Due from group companies', 'Current assets', 'general', 'ledger.group_receivable'],

@@ -2856,10 +2856,30 @@ PAGES.registers = function () {
     }).join('') + '</div></main>';
   });
 };
-function openRegister(id) { S.regF = S.regF || {}; S.regId = id; runRegister(); }
+function openRegister(id, item) { if (!S.regs) { call('registers.list', {}, function (d) { S.regs = d; openRegister(id, item); }); return; } var def = (S.regs && S.regs.registers || []).filter(function (r) { return r.id === id; })[0]; S.regF = def && def.filters ? { item: item || '' } : (S.regF && !S.regF.item ? S.regF : {}); S.regId = id; runRegister(); }
 function runRegister() {
   var f = S.regF;
-  call('registers.run', { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status }, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
+  call('registers.run', { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, item: f.item, loc: f.loc, cat: f.cat, days: f.days }, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
+}
+/** The filters a register shows: the purchase ones (from, to, party, department), or those it lists (Drop 9.6 stock reports). */
+function regFilters(r, d, f) {
+  var fl = r.filters, pick = function (id, label, list, val) { return '<label>' + esc(label) + '<select id="' + id + '"><option value="">' + esc(T('opt.all', 'All')) + '</option>' + list.map(function (x) { return '<option value="' + x.id + '"' + (val === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>'; };
+  if (!fl) return '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('settings.from', 'From')) + '<input id="rf_from" type="date" value="' + isoDay(r.from) + '"></label><label>' + esc(T('field.to', 'To')) + '<input id="rf_to" type="date" value="' + isoDay(r.to) + '"></label></div>' +
+    '<div class="prices" style="grid-template-columns:1fr 1fr">' + '<label>' + esc(T('field.party', 'Party')) + '<select id="rf_v"><option value="">—</option>' + d.vendors.map(function (x) { return '<option value="' + x.id + '"' + (f.vendor === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+    '<label>' + esc(T('page.departments', 'Department')) + '<select id="rf_d"><option value="">—</option>' + d.departments.map(function (x) { return '<option value="' + x.code + '"' + (f.dept === x.code ? ' selected' : '') + '>' + esc(x.code + ' · ' + x.name) + '</option>'; }).join('') + '</select></label></div>';
+  var has = function (k) { return fl.indexOf(k) >= 0; }, parts = [];
+  if (has('from')) parts.push('<label>' + esc(T('settings.from', 'From')) + '<input id="rf_from" type="date" value="' + isoDay(r.from) + '"></label>');
+  if (has('to')) parts.push('<label>' + esc(has('from') ? T('field.to', 'To') : T('field.as_on', 'As on')) + '<input id="rf_to" type="date" value="' + isoDay(r.to) + '"></label>');
+  if (has('days')) parts.push('<label>' + esc(T('field.days', 'Days')) + '<input id="rf_days" inputmode="numeric" value="' + esc(f.days || '') + '"></label>');
+  if (has('item')) parts.push(pick('rf_item', T('field.item', 'Item'), d.items || [], f.item));
+  if (has('loc')) parts.push(pick('rf_loc', T('field.place', 'Place'), d.places || [], f.loc));
+  if (has('cat')) parts.push(pick('rf_cat', T('field.category', 'Category'), d.categories || [], f.cat));
+  return '<div class="prices" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + parts.join('') + '</div>';
+}
+function regApply() {
+  var g = function (id) { return $('#' + id) ? v(id) : ''; };
+  S.regF = { from: g('rf_from'), to: g('rf_to'), vendor: g('rf_v'), dept: g('rf_d'), item: g('rf_item'), loc: g('rf_loc'), cat: g('rf_cat'), days: g('rf_days') };
+  runRegister();
 }
 function regCell(c, x) {
   var v = x[c.k];
@@ -2873,10 +2893,8 @@ function regCell(c, x) {
 }
 PAGES.register = function () {
   var r = S.reg, d = S.regs, f = S.regF;
-  $('#app').innerHTML = bar(r.no + ' ' + r.title, 'summarize', true) + '<main><div class="card noprint"><div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('settings.from', 'From')) + '<input id="rf_from" type="date" value="' + isoDay(r.from) + '"></label><label>' + esc(T('field.to', 'To')) + '<input id="rf_to" type="date" value="' + isoDay(r.to) + '"></label></div>' +
-    '<div class="prices" style="grid-template-columns:1fr 1fr">' + '<label>' + esc(T('field.party', 'Party')) + '<select id="rf_v"><option value="">—</option>' + d.vendors.map(function (x) { return '<option value="' + x.id + '"' + (f.vendor === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
-    '<label>' + esc(T('page.departments', 'Department')) + '<select id="rf_d"><option value="">—</option>' + d.departments.map(function (x) { return '<option value="' + x.code + '"' + (f.dept === x.code ? ' selected' : '') + '>' + esc(x.code + ' · ' + x.name) + '</option>'; }).join('') + '</select></label></div>' +
-    '<div class="row"><button class="btn grow" onclick="S.regF={from:v(\'rf_from\'),to:v(\'rf_to\'),vendor:v(\'rf_v\'),dept:v(\'rf_d\')};runRegister()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
+  $('#app').innerHTML = bar(r.no + ' ' + r.title, 'summarize', true) + '<main><div class="card noprint">' + regFilters(r, d, f) +
+    '<div class="row"><button class="btn grow" onclick="regApply()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
     '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button><button class="btn ghost" onclick="regCsv()" aria-label="CSV">' + ms('download') + '</button></div></div>' +
     '<div class="card"><span class="muted">' + esc(r.about) + ' · ' + fdate(r.from) + ' – ' + fdate(r.to) + ' · ' + r.count + (r.note ? ' · ' + esc(r.note) : '') + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr>' + r.columns.map(function (c) { return '<th' + (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? ' class="n"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     (r.rows.length ? r.rows.map(function (x) { return '<tr>' + r.columns.map(function (c) { return regCell(c, x); }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + r.columns.length + '" class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</td></tr>') +
@@ -3617,6 +3635,52 @@ function recordIcSettle() {
   var c = S.icBal.rows[S.icBalC];
   call('ic.settle', { companyId: c.id, direction: v('ics_dir'), amount: v('ics_amt'), date: v('ics_date'), bankAccountId: v('ics_bank'), reference: v('ics_ref'), note: v('ics_note') }, function (d) { closeModal(); S.icBal = d; drawGroupBalances(); toast(T('msg.saved', 'Saved'), 'payments'); });
 }
+/* ---------------------------------------------------------------- Drop 9.6: the Stores dashboard */
+PAGES.storesDash = function () { call('stores.dashboard', {}, function (d) { S.sd = d; drawStoresDash(); }); };
+function sdBars(rows, key, label, colour, fmt) {
+  var max = Math.max.apply(null, rows.map(function (r) { return r[key]; }).concat([1]));
+  return '<div class="list">' + rows.map(function (r) {
+    return '<div class="item" style="display:block"><div class="row"><span class="grow">' + esc(r[label]) + '</span><b>' + esc(fmt ? fmt(r) : money(r[key])) + '</b></div>' +
+      '<div style="height:8px;border-radius:4px;background:var(--line,#E4E6E0);margin-top:4px"><div style="height:8px;border-radius:4px;width:' + Math.max(1, Math.round(r[key] / max * 100)) + '%;background:' + colour + '"></div></div></div>';
+  }).join('') + '</div>';
+}
+function sdTrend(t) {
+  var max = Math.max.apply(null, t.map(function (x) { return Math.max(x.in, x.out); }).concat([1])), w = 300, h = 90, bw = w / t.length;
+  var bars = t.map(function (x, i) {
+    var hi = Math.round(x.in / max * (h - 4)), ho = Math.round(x.out / max * (h - 4));
+    return '<rect x="' + (i * bw + 1).toFixed(1) + '" y="' + (h - hi) + '" width="' + (bw / 2 - 1).toFixed(1) + '" height="' + hi + '" fill="var(--brand)"><title>' + x.day + ' in ' + money(x.in) + '</title></rect>' +
+      '<rect x="' + (i * bw + bw / 2).toFixed(1) + '" y="' + (h - ho) + '" width="' + (bw / 2 - 1).toFixed(1) + '" height="' + ho + '" fill="#B45309"><title>' + x.day + ' out ' + money(x.out) + '</title></rect>';
+  }).join('');
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="' + esc(T('sd.trend', 'Goods in and out, last 30 days')) + '">' + bars + '<line x1="0" y1="' + h + '" x2="' + w + '" y2="' + h + '" stroke="#999"/></svg>' +
+    '<div class="row muted" style="font-size:13px"><span><i style="display:inline-block;width:12px;height:12px;border-radius:2px;background:var(--brand);vertical-align:-1px"></i> ' + esc(T('sd.in', 'In')) + '</span><span><i style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#B45309;vertical-align:-1px"></i> ' + esc(T('sd.out', 'Out')) + '</span><span class="grow"></span><span>' + fdate(t[0].day) + ' – ' + fdate(t[t.length - 1].day) + '</span></div>';
+}
+function drawStoresDash() {
+  var d = S.sd, k = d.kpi;
+  var tile = function (icon, label, val, tone, go_) { return '<button class="card" style="text-align:left;margin:0;cursor:' + (go_ ? 'pointer' : 'default') + '"' + (go_ ? ' onclick="' + go_ + '"' : ' tabindex="-1"') + '><span class="row">' + ms(icon, 'color:' + (tone || 'var(--brand-text)')) + '<span class="muted grow" style="font-size:13px">' + esc(label) + '</span></span><b style="font-size:22px">' + val + '</b></button>'; };
+  var html = bar(T('page.stores_dash', 'Stores dashboard'), 'dashboard', true) + '<main>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">' +
+    tile('inventory', T('sd.stock_value', 'Stock value'), esc(money(k.stockValue)), '', "openRegister('valuation')") +
+    tile('category', T('sd.items', 'Items in stock'), k.items, '', "openRegister('places')") +
+    tile('crisis_alert', T('sd.critical', 'Below the critical level'), k.critical, k.critical ? '#B42318' : '', "go('stockAlerts')") +
+    tile('production_quantity_limits', T('sd.reorder', 'At the reorder level'), k.reorder, k.reorder ? '#B45309' : '', "go('stockAlerts')") +
+    tile('event_busy', T('sd.expiring', 'Expiring soon') + ' (' + k.expiryWarnDays + ')', k.expiring + '<span class="muted" style="font-size:14px;font-weight:400"> · ' + esc(money(k.expiringValue)) + '</span>', k.expiring ? '#B45309' : '', "openRegister('near_expiry')") +
+    tile('dangerous', T('sd.expired', 'Expired, still held'), k.expired + '<span class="muted" style="font-size:14px;font-weight:400"> · ' + esc(money(k.expiredValue)) + '</span>', k.expired ? '#B42318' : '', "openRegister('near_expiry')") +
+    tile('pan_tool', T('sd.on_hold', 'Batches on hold or in quarantine'), k.onHold, '', "openRegister('batches')") +
+    tile('trending_up', T('sd.over', 'Above the most to keep'), k.over, '', "openRegister('over_stock')") +
+    tile('checklist', T('sd.picks', 'Pick lists open'), k.picks, '', hasTile('picks') ? "go('picks')" : '') +
+    tile('fact_check', T('sd.counts', 'Stock counts open'), k.counts, '', hasTile('counts') ? "go('counts')" : '') +
+    tile('thermostat', T('sd.storage', 'Storage problems today'), k.storage, k.storage ? '#B42318' : '', '') + '</div>' +
+    '<div class="card"><b class="row">' + ms('bar_chart') + esc(T('sd.trend', 'Goods in and out, last 30 days')) + '</b>' + sdTrend(d.trend) + '</div>' +
+    (d.alerts.length ? '<div class="card"><b class="row">' + ms('production_quantity_limits', 'color:#B45309') + esc(T('sd.short', 'Short now')) + '</b><div class="list">' + d.alerts.map(function (a) {
+      return '<div class="item"><span class="grow"><b>' + esc(a.name) + '</b><br><span class="muted">' + esc(opt(a.level)) + '</span></span><b>' + a.qty + ' ' + esc(a.uom) + '</b></div>'; }).join('') + '</div></div>' : '') +
+    (d.byCategory.length ? '<div class="card"><b class="row">' + ms('donut_small') + esc(T('sd.by_category', 'Stock value by category')) + '</b>' + sdBars(d.byCategory, 'value', 'name', 'var(--brand)') + '</div>' : '') +
+    (d.top.length ? '<div class="card"><b class="row">' + ms('leaderboard') + esc(T('sd.top', 'Top 10 by value')) + '</b>' + sdBars(d.top, 'value', 'name', 'var(--brand)', function (r) { return money(r.value) + ' · ' + r.qty + ' ' + (r.uom || ''); }) + '</div>' : '') +
+    (d.expiryWeeks.some(function (x) { return x.value; }) ? '<div class="card"><b class="row">' + ms('event_upcoming') + esc(T('sd.expiry_weeks', 'Expiring in the next 12 weeks')) + '</b>' + sdBars(d.expiryWeeks.filter(function (x) { return x.value; }).map(function (x) { return { name: fdate(x.from) + ' +7', value: x.value }; }), 'value', 'name', '#B45309') + '</div>' : '') +
+    (hasTile('registers') ? '<button class="btn ghost" onclick="go(\'registers\')">' + ms('summarize') + esc(T('sd.reports', 'Stock reports')) + '</button>' : '') +
+    '<button class="btn ghost" onclick="sdMailPreview()">' + ms('mail') + esc(T('sd.email_preview', "Today's e-mail report")) + '</button>' + '</main>';
+  $('#app').innerHTML = html;
+}
+function sdMailPreview() { call('stores.report', {}, function (r) { openModal(r.subject, 'mail', '<div style="overflow-x:auto">' + r.html + '</div>'); }); }
 /* ---------------------------------------------------------------- Drop 8.6.4: the group report */
 PAGES.groupReport = function () { call('group.report', S.grQ || {}, function (d) { S.gr = d; drawGroupReport(); }); };
 function grRows(f, tot) {
