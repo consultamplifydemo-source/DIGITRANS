@@ -1509,6 +1509,7 @@ t("purchase","debit_note","Debit note","D2","C4",True,True,"none","debit_no","br
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "posted_by|uuid||mdm.user||||Someone other than who raised it",
  "posted_at|timestamptz||||||",
+ "ic_note_id|uuid||fin.ic_note||||Drop 8.6.5: made from a group company's credit note (kept in our books)",
  "status|text|Y||draft,posted,cancelled|||",
 ], unique="company_id,debit_no")
 t("purchase","debit_note_line","Debit note line","D2","C4",True,True,"none","","branch",False,[
@@ -1610,6 +1611,7 @@ t("sales","credit_note","Credit note","D3","C3",True,True,"none","credit_no","br
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "posted_by|uuid||mdm.user||||Someone in Accounts other than who raised it",
  "posted_at|timestamptz||||||",
+ "ic_note_id|uuid||fin.ic_note||||Drop 8.6.5: made from a group company's debit note (kept in our books)",
  "status|text|Y||draft,posted,cancelled|||",
 ], unique="company_id,credit_no")
 t("sales","credit_note_line","Credit note line","D3","C3",True,True,"none","","branch",False,[
@@ -1753,6 +1755,30 @@ t("fin","payment","Payment","D2","C5",True,True,"none","payment_no","branch",Fal
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "status|text|Y||posted,cancelled|||",
 ], unique="company_id,payment_no")
+t("fin","ic_note","Note from a group company","D2","C1",True,True,"none","","branch",False,[
+ "from_company_id|uuid|Y|mdm.company||||Drop 8.6.5: the group company in this DigiTrans that posted the note",
+ "kind|text|Y||credit_note,debit_note|||credit_note: our vendor (a group company) reduced its bill to us; debit_note: our customer (a group company) reduced what it owes us",
+ "source_id|uuid|Y||||||Their note, kept in their company",
+ "source_no|text|Y|||||Their note number",
+ "source_date|date|Y|||||",
+ "party_id|uuid||mdm.party||||The party that stands for them here (Group companies)",
+ "reason_kind|text|Y|||||Their reason, as on their note",
+ "goods_back|boolean|Y|||||Goods go back with it",
+ "reduce_gst|boolean|Y|||||GST is reduced with the value",
+ "doc_id|uuid||||||Our document it reduces: the supplier bill (a credit note) or the bill (a debit note)",
+ "doc_no|text||||||",
+ "lines|jsonb|Y|||||Their lines with our items: item, quantity and rate in our stock unit, GST rate",
+ "taxable_value|numeric(18,2)|Y|||||computed",
+ "tax_total|numeric(18,2)|Y|||||computed",
+ "total_value|numeric(18,2)|Y|||||computed",
+ "note|text||||||Why, as on their note",
+ "problem|text||||||What must be put right before it can be taken in",
+ "our_note_id|uuid||||||Our debit note or credit note made from it",
+ "decided_by|uuid||mdm.user||||Who took it in or turned it down",
+ "decided_at|timestamptz||||||",
+ "decline_reason|text||||||",
+ "status|text|Y||waiting,taken,posted,declined,not_needed|||taken: our draft note is made; posted: our note is posted; not_needed: the bill it reduces was turned down here",
+])
 t("fin","ic_settlement","Group balance settled","D2","C1",True,False,"none","","company",False,[
  "other_company_id|uuid|Y|mdm.company||||The group company paid or paid by",
  "direction|text|Y||paid,received|||paid: we paid what we owed them; received: they paid what they owed us",

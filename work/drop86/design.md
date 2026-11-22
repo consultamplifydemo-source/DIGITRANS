@@ -112,6 +112,7 @@ quota rules. A group too big for one install keeps separate installs.
   not yet posted on the other side, TDS deducted); the rest was entered on one side only. Staff transfers: the gratuity and
   advances carried, less settlements; each side records its own (paid / received, bank only, no more than owed).
 - Not mirrored: payments, receipts, credit and debit notes, returns. Each side enters its own; the screen shows what is one-sided.
+  (Credit and debit notes and returns are mirrored from 8.6.5.)
 
 ## As built: 8.6.4 (dd-1.30)
 - **Group report** (tile for holders of `mdm.group.view`: owner and General Manager, only when this DigiTrans keeps more than one
@@ -122,3 +123,20 @@ quota rules. A group too big for one install keeps separate installs.
 - Group total: the sum, less sales, purchases, receivables and payables within the group, and without the staff-transfer dues.
   A red note when what was sold within the group does not equal what was bought within it (a bill not yet posted on the other side).
 - Not taken out: the margin in stock bought from a group company (noted on the screen). Profit, cash and GST by company are not in it.
+
+## As built: 8.6.5 (dd-1.35)
+- **Notes cross like bills.** Posting a credit note on a bill that crossed to a group company (`purchase.ic_bill` for that bill) puts a
+  note from a group company (`fin.ic_note`, kind `credit_note`) in the buyer's books; posting a debit note on a supplier bill that came
+  from a group company puts one (kind `debit_note`) in the seller's books. Lines carry the receiver's items (barcode, name or code), the
+  quantity and rate in its stock unit, the GST rate, and whether goods go back. The receiver's Accounts is told.
+- **Each side still decides and posts.** The receiver takes it in (Debit notes or Credit notes › From group companies, Take it in): a
+  draft debit note against the supplier bill posted from the seller's bill (their note number kept as the vendor's credit note; pick
+  the store when goods went back), or a draft credit note against the seller's bill (goods awaited when they come back, counted in by
+  the store as usual). Someone else posts it, as for any note; posting closes the mirror on both sides and tells the sender. A note
+  made from a group company's note is never sent back. Cancelling the draft puts their note back to waiting; it can be turned down
+  with a reason (the sender is told). A credit note on a bill the buyer turned down arrives as not needed.
+- Reasons map: a discount becomes a rate difference; quality becomes a quality claim and back.
+- **Group balances.** A note posted on one side only explains the difference (a credit note lowers it, a debit note raises it).
+  Fixed in the same drop: a bill or TDS on one side only was counted with the wrong sign when seen from the buyer.
+- Fixed: a rate-difference debit note no longer uses up the bill quantity that can still be sent back (credit notes already worked so).
+- Not mirrored still: payments and receipts (each side enters its own).

@@ -129,7 +129,7 @@ check('A\'s bill shows it turned down with the reason', (i => i.status === 'decl
 bal = ok(api('ic.balances', {}, acc), 'bal').rows.find(x => x.id === B.id);
 check('the turned-down bill explains the ₹630 difference', bal.trade.diff === 630 && bal.trade.items.length === 1 && bal.trade.items[0].status === 'declined' && bal.trade.unexplained === 0, bal.trade);
 const balB = ok(api('ic.balances', {}, accB), 'balB').rows.find(x => x.id === A.id);
-check('B\'s view is the mirror: it owes ₹2,150, A says ₹2,780', balB.trade.ourNet === -2150 && balB.trade.theirNet === -2780 && balB.trade.diff === 630 && balB.trade.items[0].kind === 'theirs_open' && balB.trade.items[0].effect === -630 && balB.trade.unexplained === 1260, balB.trade);
+check('B\'s view is the mirror: it owes ₹2,150, A says ₹2,780', balB.trade.ourNet === -2150 && balB.trade.theirNet === -2780 && balB.trade.diff === 630 && balB.trade.items[0].kind === 'theirs_open' && balB.trade.items[0].effect === 630 && balB.trade.unexplained === 0, balB.trade);   // Drop 8.6.5: was −630 and 1,260 unexplained (wrong sign from the buyer's side)
 
 // ================= 8. staff transfers: what each owes, settled on each side
 const sys = Jobs.sysUser(A.id);

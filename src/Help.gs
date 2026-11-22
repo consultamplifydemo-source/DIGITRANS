@@ -501,9 +501,10 @@ var HELP_TOPICS = [
       ['Post', 'Someone other than the person who raised it posts the note. The customer\'s balance goes down.']
     ],
     ifs: [
-      ['It says the GST time limit has passed', 'GST can be reduced only until 30 November after the end of the bill\'s financial year. After that, the note reduces the value only.']
+      ['It says the GST time limit has passed', 'GST can be reduced only until 30 November after the end of the bill\'s financial year. After that, the note reduces the value only.'],
+      ['A debit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft credit note is made against our bill, with the goods awaited if they come back. Someone else posts it. Turn it down with a reason if it is wrong.']
     ],
-    rel: ['dispose', 'bill'] },
+    rel: ['dispose', 'bill', 'group_balances'] },
 
   /* ---------------- purchase ---------------- */
   { id: 'buy', g: 'purchase', by: ['purchase.purchase_order.create'], tiles: ['buy'], icon: 'shopping_bag', pages: ['buy', 'poForm', 'poView'], t: 'Purchase orders', flow: 'p2p',
@@ -598,7 +599,10 @@ var HELP_TOPICS = [
       ['GST', 'Tick Reduce input GST with the value where it applies.'],
       ['Post', 'Someone else in Accounts posts it. It is set against the named bill, then the oldest.']
     ],
-    rel: ['claims', 'returns', 'disputes'] },
+    ifs: [
+      ['A credit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft debit note is made against the supplier bill it reduces (pick the store when goods went back). Someone else posts it. Turn it down with a reason if it is wrong.']
+    ],
+    rel: ['claims', 'returns', 'disputes', 'group_balances'] },
 
   { id: 'jobwork', g: 'purchase', by: ['purchase.job_work_challan.create'], tiles: ['jobwork'], icon: 'precision_manufacturing', pages: ['jobwork', 'jobForm', 'jobView'], t: 'Job work', flow: 'stock',
     kw: 'job work job worker challan rule 55 send material process loss take back',
@@ -1332,7 +1336,8 @@ var HELP_TOPICS = [
     ifs: [
       ['An item is not found', 'Each company keeps its own items. Give ours the same name, code or barcode as theirs, or ask them to correct the bill.'],
       ['It says Not linked', 'Link the company on Group companies on both sides: the company in this DigiTrans and the party it trades as.'],
-      ['A difference with nothing listed', 'A payment, receipt or credit note was entered on one side only. Enter it on the other side.']
+      ['A difference with nothing listed', 'A payment or receipt was entered on one side only. Enter it on the other side.'],
+      ['Credit and debit notes', 'A credit or debit note on a bill between group companies reaches the other company too: they take it in under Debit notes or Credit notes › From group companies and post it. Until then it explains the difference here.']
     ],
     tips: ['Prices between group companies are related-party transactions: keep them at arm\'s length, as for an outside buyer. They show in the related-party register (12.02).'] }
   ,{ id: 'stores_dash', g: 'stores', tiles: ['stores_dash'], icon: 'dashboard', pages: ['storesDash'], t: 'Stores dashboard and stock reports',

@@ -99,7 +99,7 @@ function apiCreditSave_(p, user) {
       taxable_value: sum.taxable, tax_total: sum.tax, total_value: sum.total, note: String(p.note).trim(), goods_status: lines.some(function (x) { return x.back; }) ? 'awaited' : 'not_needed', status: 'draft' };
     var c;
     if (old) { tx.update('sales.credit_note', old.id, head, p.version); c = Object.assign({}, old, head); dtCreditLines_(old.id).forEach(function (l) { tx.update('sales.credit_note_line', l.id, { deleted_at: new Date() }); }); }
-    else { head.credit_no = Numbers.next(tx, user, 'credit_note', date); c = tx.insert('sales.credit_note', head); }
+    else { head.credit_no = Numbers.next(tx, user, 'credit_note', date); c = tx.insert('sales.credit_note', head); if (typeof dtIcNoteTaken_ === 'function') { var icn = dtIcNoteTaken_(tx, user, c.id); if (icn) { tx.update('sales.credit_note', c.id, { ic_note_id: icn }); c.ic_note_id = icn; } } }
     lines.forEach(function (x, i) {
       tx.insert('sales.credit_note_line', { credit_note_id: c.id, line_no: i + 1, invoice_line_id: x.il.id, item_id: x.it.id, qty: x.q, rate: x.r, taxable_value: x.taxable, tax_code_id: x.il.tax_code_id,
         cgst: x.g.cgst, sgst: x.g.sgst, igst: x.g.igst, cess: x.g.cess || 0, return_stock: x.back, qty_received: '', condition: '', location_id: '' });
@@ -169,6 +169,7 @@ function apiCreditGet_(p, user) {
   var co = Store.get('mdm.company', c.company_id) || {}, br = Store.get('mdm.branch', c.branch_id) || {};
   return { id: c.id, version: c.version, no: c.credit_no, date: c.credit_date, status: c.status, kind: c.reason_kind, note: c.note, reduceGst: dtBool_(c.reduce_gst), goods: c.goods_status, holdMode: String(Config.setting(user.companyId, 'returns.disposition', 'restock')), canChoose: user.can('sales.credit_note.dispose'),
     bill: inv.invoice_no, billDate: inv.invoice_date, billId: inv.id, taxable: dtNum_(c.taxable_value), tax: dtNum_(c.tax_total), total: dtNum_(c.total_value),
+    ic: typeof dtIcNoteInfo_ === 'function' ? dtIcNoteInfo_('credit_note', c) : null,
     raisedBy: names[c.created_by], receivedBy: names[c.received_by], postedBy: names[c.posted_by], mine: c.created_by === user.id,
     canReceive: c.status === 'draft' && c.goods_status === 'awaited' && user.can('sales.credit_note.receive'),
     canPost: c.status === 'draft' && c.goods_status !== 'awaited' && user.can('sales.credit_note.post') && c.created_by !== user.id,
@@ -230,6 +231,7 @@ function apiCreditPost_(p, user) {
       document_date: date, due_date: date, amount: -total, balance: -total, status: 'open' });
     res.setOff = dtSetOffReceivable_(tx, user, pt.id, oi, total, inv.invoice_no, date);
     tx.update('sales.credit_note', c.id, { status: 'posted', journal_entry_id: je.id, posted_by: user.id, posted_at: new Date() }, p.version);
+    if (typeof dtIcNoteOut_ === 'function') dtIcNoteOut_(tx, user, 'credit_note', c, lines);   // Drop 8.6.5
     tx.log('sales.credit_note', c.id, 'post', c.credit_no + ' ₹' + total);
     if (c.created_by !== user.id) dtNotify_(tx, c.created_by, 'Credit note ' + c.credit_no + ' posted for ' + pt.name, 'credit_notes');
   });
@@ -241,6 +243,6 @@ function apiCreditCancel_(p, user) {
   if (c.status !== 'draft') throw new DtError('invalid', 'A posted credit note is reversed by a journal, not cancelled');
   if (dtCreditLines_(c.id).some(function (l) { return !l.deleted_at && l.stock_ledger_id; })) throw new DtError('invalid', 'The goods are already in quarantine: post the note instead');
   if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
-  Tx.run('credit_cancel', user, function (tx) { tx.update('sales.credit_note', c.id, { status: 'cancelled' }, p.version); tx.log('sales.credit_note', c.id, 'cancel', p.reason); });
+  Tx.run('credit_cancel', user, function (tx) { tx.update('sales.credit_note', c.id, { status: 'cancelled' }, p.version); tx.log('sales.credit_note', c.id, 'cancel', p.reason); if (typeof dtIcNoteBack_ === 'function') dtIcNoteBack_(tx, c); });
   return apiCreditGet_({ id: c.id }, user);
 }
