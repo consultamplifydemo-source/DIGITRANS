@@ -59,7 +59,15 @@ Each stage is its own drop: dictionary, seed step, code, screens, Help in three 
 10.3 comes early on purpose: every document already posts to the journal, so the statements are useful as soon as the
 opening balances (10.1) are in, before bank reconciliation or GST returns.
 
-## 4. Open questions (for decision before 10.1)
+## 4. Decided (22 Nov 2026)
+
+The suggested answers were accepted: (1) order 10.1, 10.2, 10.3, then 10.4–10.9; (2) expense bills without an order entered by
+Accounts, approved by amount through the approval limits (a voucher type with its own tiers); (3) the Schedule III mapping is seeded
+and the Accounts Manager can change it per company; (4) e-invoice and e-way bill as files to upload, no GSP link for now;
+(5) depreciation by the Companies Act and the Income-tax Act side by side from 10.7; (6) one cut-over date per company, with last
+year's trial balance brought in for the comparatives (10.3).
+
+## 4a. The questions as asked
 
 1. **Order.** Is 10.1 → 10.2 → 10.3, then 10.4–10.9, the right order? Or should GST returns (10.5) come earlier for a client
    who files monthly?
@@ -75,3 +83,34 @@ opening balances (10.1) are in, before bank reconciliation or GST returns.
 
 The portal formats (GSTR-1 and e-invoice JSON, Form 140 layout) and the Schedule III notes should be checked against the
 current official versions by the CA before 10.5, 10.6 and 10.3 are used for a real filing or audit.
+
+## As built: 10.1 (dd-1.38)
+- **Chart of accounts** (tile for Accounts; the Accounts Manager changes it): groups and ledgers as a tree with balances. A group takes
+  its parent's kind and moves only under the same kind; the five main groups stay at the top. Each group and ledger may name a
+  Schedule III line (`sch3_line`, 31 lines by nature); a ledger without one takes its group's, or the nearest group up. Ledger codes
+  are unique; a ledger with postings cannot move to another kind of group. Control, tax and stock ledgers (`ACC_CONTROL_`) take no
+  vouchers and cannot be switched to; ledgers the settings point at are kept (renamed or regrouped, never stopped); a ledger is stopped
+  only at a nil balance and when no bank account uses it.
+- **Seed step 40** (every company, once, marker `accounts.seeded_101`): number series MJ, CT, BP, BR, EB, OB; approval type `voucher`
+  with tiers L3 ₹50,000 and L2 ₹2,00,000 (above: the owner); the seeded groups on their lines (`DROP101_GROUP_LINE_`) and the
+  ledgers that need their own (`dtSch3ForLedger_`: control, bank, stock, advances, and salaries, interest and depreciation by name);
+  vouchers allowed on general, bank and cash ledgers (`DROP101_MANUAL_TYPES_`).
+- **Opening balances** (right `fin.voucher.post`): one cut-over date per company, written by the first posting and then fixed. Each
+  posting is an opening voucher (OB) of only the changes from what is posted, balanced to the Opening balances ledger (3100).
+  Customers, vendors and stock are read from the opening dues and opening stock already posted against 3100 and shown without boxes;
+  when everything is in, 3100 is nil and the screen shows the difference as nil. Last year's trial balance for the comparatives
+  comes with 10.3.
+- **Vouchers**: journal (MJ; at least two lines, debits = credits), payment to ledgers (BP) and receipt from ledgers (BR) through a
+  cash or bank account, contra (CT, two different accounts). Each line can carry a cost centre (required when the ledger says so) and
+  a narration; files (PDF or photo, 5 MB) go to Drive › vouchers › month. Saved as a draft by the person raising it (only they change
+  it); posted by someone else with `fin.voucher.post` (Accounts Manager, owner; the Accountant raises, does not post). Above what
+  the poster may decide (`dtAmountRule_('voucher')`) it waits in Approvals and approving posts it; send back makes it a draft again.
+  A posted journal, contra, payment or receipt is undone by Reverse (a new draft journal with the sides swapped); drafts are cancelled.
+- **Expense bills** (EB): vendor, bill number and date (the same number from the same vendor refused in the year, across supplier
+  bills, landed costs and expense bills), lines to expense or asset ledgers with GST by line (CGST + SGST or IGST by the vendor's state),
+  input credit allowed or blocked (blocked GST goes into the line's cost), reverse charge (vendor owed the value only; GST owed under
+  reverse charge and, when allowed, claimed back), TDS by the vendor's code (`dtTdsFor_`, worked again at posting). Posting makes the
+  payable open item (`<bill no> (<EB no>)`, due by the vendor's payment term) and uses credits waiting for the vendor; Pay vendors
+  settles it like any bill.
+- Not in 10.1: journals to customers and vendors (their own documents), recurring and reversing accruals (10.8), the opening
+  comparatives (10.3).

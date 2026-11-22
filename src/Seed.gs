@@ -813,8 +813,61 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var led39 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led39[l.code] = l; });
     if (!led39['1480']) { var n39 = { code: '1480', name: 'Freight on goods awaiting inspection', ledger_group_id: (g39['Current assets'] || {}).id || '', ledger_type: 'general', cost_centre_required: false, allow_manual_posting: false }; add('mdm', 'ledger', [n39]); led39['1480'] = n39; }
     var set39 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set39[x.key] = true; });
-    if (!set39['ledger.freight_pending']) add('cfg', 'settings', [{ key: 'ledger.freight_pending', value: led39['1480'].id, module: 'C4', locked_by_digitrans: false }]);
+    if (!set39['ledger.freight_pending']) add('cfg', 'settings', [{ key: 'ledger.freight_pending', value: led39['1480'].id, module: 'C4', locked_by_digitrans: false }]);
+  }
+  // 40. Drop 10.1: chart of accounts and vouchers. Number series for the vouchers, the voucher approval type with its tiers,
+  //     each seeded group and the ledgers that need it on a line of Schedule III, and vouchers allowed on general, bank and cash
+  //     ledgers. Done once per company (marker accounts.seeded_101); the Accounts Manager's later choices are left alone.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    var set40 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set40[x.key] = x; });
+    var fy40 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    if (fy40) {
+      var ns40 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { if (n.company_id === company.id) ns40[n.document_type] = true; });
+      add('mdm', 'number_series', DROP101_SERIES_.filter(function (n) { return !ns40[n[0]]; }).map(function (n) { return { company_id: company.id, document_type: n[0], fiscal_year_id: fy40.id, pattern: n[1], next_number: 1 }; }));
+    }
+    var tt40 = tab('mdm', 'transaction_type').rows.filter(function (t) { return t.code === 'voucher'; })[0];
+    if (!tt40) {
+      tt40 = { code: 'voucher', name: 'Voucher or expense bill', kind: 'limit', category: 'financial', department_code: 'D2', source_table: 'fin.voucher', limit_unit: 'INR', self_authorise: true, response_hours: 24, budget_check: 'off', approval_fields: '["total_value"]', module: 'C1' };
+      add('mdm', 'transaction_type', [tt40]);
+    }
+    if (!tab('mdm', 'authority_rule').rows.some(function (r) { return r.transaction_type_id === tt40.id && r.company_id === company.id; })) {
+      var dt40 = tab('mdm', 'user').rows.filter(function (u) { return dtBool_(u.is_protected); })[0];
+      add('mdm', 'authority_rule', [['L3', 50000], ['L2', 200000]].map(function (x) { return { company_id: company.id, transaction_type_id: tt40.id, authority_level: x[0], limit_value: x[1], valid_from: fy40 ? fy40.start_date : new Date(), approved_by: dt40 ? dt40.id : '' }; }));
+    }
+    if (!set40['accounts.seeded_101']) {
+      tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id && !g.sch3_line && DROP101_GROUP_LINE_[g.name]) upd('mdm', 'ledger_group', g, { sch3_line: DROP101_GROUP_LINE_[g.name] }); });
+      tab('mdm', 'ledger').rows.forEach(function (l) {
+        if (l.company_id !== company.id) return;
+        var ch = {}, line = dtSch3ForLedger_(l);
+        if (!l.sch3_line && line) ch.sch3_line = line;
+        if (!dtBool_(l.allow_manual_posting) && DROP101_MANUAL_TYPES_.indexOf(l.ledger_type) >= 0) ch.allow_manual_posting = true;
+        if (Object.keys(ch).length) upd('mdm', 'ledger', l, ch);
+      });
+      add('cfg', 'settings', [{ company_id: company.id, key: 'accounts.seeded_101', value: 'yes', module: 'C1', locked_by_digitrans: false }]);   // the cut-over date is written by the first opening balances
+    }
+  });
+}
+/** Drop 10.1 number series: [document type, pattern]. */
+var DROP101_SERIES_ = [['journal_voucher', 'MJ/{FY}/####'], ['contra_voucher', 'CT/{FY}/####'], ['payment_voucher', 'BP/{FY}/####'], ['receipt_voucher', 'BR/{FY}/####'], ['expense_bill', 'EB/{FY}/####'], ['opening_balance', 'OB/{FY}/####']];
+/** Drop 10.1: the Schedule III line of each seeded ledger group. */
+var DROP101_GROUP_LINE_ = { 'Current assets': 'other_current_assets', 'Sundry debtors': 'trade_receivables', 'Cash and bank': 'cash_bank', 'Stock in hand': 'inventories',
+  'Fixed assets': 'ppe', 'Current liabilities': 'other_current_liabilities', 'Duties and taxes': 'other_current_liabilities', 'Capital and opening balances': 'other_equity',
+  'Sales accounts': 'revenue_operations', 'Indirect income': 'other_income', 'Direct expenses': 'materials_consumed', 'Indirect expenses': 'other_expenses' };
+/** Drop 10.1: ledger types a voucher may post to (the others are kept by the documents that post there). */
+var DROP101_MANUAL_TYPES_ = ['general', 'bank', 'cash', 'round_off', 'prepaid', 'accrued_liability', 'suspense', 'drawings', 'loan', 'member_capital', 'member_current', 'fx_gain_loss'];
+/** Drop 10.1: a ledger's own Schedule III line where its group's would be wrong (blank = the group's). */
+function dtSch3ForLedger_(l) {
+  var byType = { receivable_control: 'trade_receivables', payable_control: 'trade_payables', grni: 'trade_payables', stock: 'inventories', bank: 'cash_bank', cash: 'cash_bank',
+    customer_advance: 'other_current_liabilities', customer_deposit: 'other_current_liabilities', vendor_advance: 'st_loans_advances', employee_advance: 'st_loans_advances',
+    fixed_asset: 'ppe', accumulated_depreciation: 'ppe', employee_payable: 'other_current_liabilities', prepaid: 'other_current_assets', accrued_liability: 'other_current_liabilities' };
+  if (byType[l.ledger_type]) return byType[l.ledger_type];
+  var n = String(l.name || ''), c = String(l.code || '');
+  if (c.charAt(0) === '5' || c.charAt(0) === '6') {
+    if (/salar|wage|bonus|gratuity|provident|\bpf\b|\besi\b|staff|employee|overtime|leave encash/i.test(n)) return 'employee_benefits';
+    if (/interest/i.test(n)) return 'finance_costs';
+    if (/depreciation|amortis/i.test(n)) return 'depreciation';
   }
+  return '';
 }
 /** Drop 9.6 settings: [key, value, module]. */
 var DROP96_SETTINGS_ = [['stores.daily_report', 'no', 'X1'], ['stores.report_roles', 'STORE_MGR,OWNER', 'X1'], ['stock.slow_days', '90', 'X1'], ['stock.non_moving_days', '180', 'X1']];

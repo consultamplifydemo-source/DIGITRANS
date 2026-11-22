@@ -96,6 +96,10 @@ var TILES = [
   { a: 'statutory', mod: 'C8', any: ['hr.statutory.export', 'hr.statutory_filing.view'], g: 'hr', page: 'statutory' },
   { a: 'att_setup', mod: 'C7', any: ['mdm.work_rule.edit', 'mdm.shift.edit', 'mdm.holiday_calendar.create', 'mdm.holiday_calendar.edit', 'mdm.leave_type.edit'], g: 'hr', page: 'attSetup' },
   { a: 'group_entities', any: ['mdm.group_entity.edit', 'mdm.group_entity.create'], g: 'admin', page: 'groups' },
+  { a: 'coa', any: ['mdm.ledger.edit', 'fin.voucher.create', 'fin.voucher.post'], g: 'accounts', page: 'coa' },   // Drop 10.1
+  { a: 'vouchers', any: ['fin.voucher.create', 'fin.voucher.post'], g: 'accounts', page: 'vouchers' },
+  { a: 'expense_bills', any: ['fin.voucher.create', 'fin.voucher.post'], g: 'accounts', page: 'expenseBills' },
+  { a: 'opening', p: 'fin.voucher.post', g: 'accounts', page: 'opening' },
   { a: 'group_balances', p: 'fin.ic_settlement.view', g: 'accounts', page: 'groupBalances', test: function (u) { return u.can('fin.ic_settlement.view') && Store.all('mdm.company').length > 1; } },
   { a: 'group_report', p: 'mdm.group.view', g: 'reports', page: 'groupReport', test: function (u) { return u.can('mdm.group.view') && Store.all('mdm.company').length > 1; } }
 ];
@@ -179,6 +183,7 @@ function api(action, payload, token) {
       (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
       (typeof TRANSFER_ACTIONS !== 'undefined' && TRANSFER_ACTIONS[action]) ||
       (typeof IC_ACTIONS !== 'undefined' && IC_ACTIONS[action]) ||
+      (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
       (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
     if (action === 'company.switch') { var cu = Auth.user(token); return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_({}, Auth.switchTo(token, cu, payload && payload.id)))) }; }

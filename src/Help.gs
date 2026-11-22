@@ -1049,6 +1049,67 @@ var HELP_TOPICS = [
     ifs: [['A bill is held', 'A bill is held while a sample from that delivery is at the lab. Open claims are shown.']],
     rel: ['pay'] },
 
+  { id: 'coa', g: 'accounts', tiles: ['coa'], icon: 'account_tree', pages: ['coa'], t: 'Chart of accounts', by: ['mdm.ledger.edit'],
+    kw: 'chart of accounts ledger group schedule iii balance sheet line code',
+    sum: 'The groups and ledgers the books are kept in, each on a line of Schedule III for the balance sheet and the profit and loss account.',
+    steps: [
+      ['Open the chart', 'Tap Chart of accounts. Groups and ledgers show as a tree, each ledger with its balance and its Schedule III line.'],
+      ['Add a group', 'Tap Add a group, give it a name and pick the group it sits under. It takes that group\'s kind (asset, liability, equity, income or expense).'],
+      ['Add a ledger', 'Tap Add a ledger: code, name and group. Leave the Schedule III line as its group\'s, or pick its own (share capital, say).'],
+      ['Change one', 'Tap a group or a ledger to rename it, move it or change its line. A ledger with postings cannot move to another kind of group.']
+    ],
+    ifs: [
+      ['A ledger shows a lock', 'Documents post to it by themselves (customers, vendors, stock, GST). It can be renamed, but no voucher posts to it.'],
+      ['It says not on a Schedule III line yet', 'Pick a line for the ledger or its group, so the balance sheet puts it in the right place.'],
+      ['A ledger is no longer used', 'Bring its balance to nil, then set it to Stopped. Ledgers the documents use cannot be stopped.']
+    ],
+    rel: ['opening', 'vouchers'] },
+
+  { id: 'opening', g: 'accounts', tiles: ['opening'], icon: 'start', pages: ['opening'], t: 'Opening balances', by: ['fin.voucher.post'],
+    kw: 'opening balance trial balance cut-over migration old books',
+    sum: 'The balance of every ledger on the day DigiTrans takes over the books.',
+    steps: [
+      ['Pick the cut-over date', 'The day DigiTrans takes over; everything before it stays in the old books. The first posting sets it and then it stays.'],
+      ['Enter the balances', 'For each ledger, its debit or credit balance on that day, from the old trial balance.'],
+      ['Customers, vendors and stock', 'These come from the opening dues (Import from Excel) and the opening stock of each item, and show here without boxes.'],
+      ['Post', 'Tap Post the opening balances. The difference must come to nil; until it does, what is left sits in the Opening balances ledger.']
+    ],
+    ifs: [
+      ['A figure was wrong', 'Correct it and post again: only the change is posted, as a new opening voucher.']
+    ],
+    rel: ['coa', 'imports'] },
+
+  { id: 'vouchers', g: 'accounts', tiles: ['vouchers'], icon: 'receipt', pages: ['vouchers', 'voucherForm', 'voucherView'], t: 'Vouchers', by: ['fin.voucher.create', 'fin.voucher.post'],
+    kw: 'voucher journal contra payment receipt bank cash narration attachment post approve reverse',
+    sum: 'Entries made by hand: journals, contras between cash and bank, and payments or receipts to and from ledgers.',
+    steps: [
+      ['Start', 'Tap Vouchers, then New voucher, and pick Journal, Payment, Receipt or Contra.'],
+      ['Fill it in', 'The date, the ledgers and amounts (a journal needs debits and credits that agree) and a narration saying why. Attach the bill or proof.'],
+      ['Save', 'It is saved as a draft with its number, and you can still change it.'],
+      ['Post', 'Someone else in Accounts opens it and taps Post. Above their limit it waits in Approvals and is posted when approved.']
+    ],
+    ifs: [
+      ['A ledger is not in the list', 'Vouchers do not post to the customers, vendors, stock or GST ledgers: those come from their documents.'],
+      ['A posted voucher was wrong', 'Open it and tap Reverse: a new draft journal with the sides swapped, posted like any other.'],
+      ['A draft is not needed', 'Tap Cancel and say why.']
+    ],
+    rel: ['expense_bills', 'coa', 'approve'] },
+
+  { id: 'expense_bills', g: 'accounts', tiles: ['expense_bills'], icon: 'request_page', pages: ['expenseBills'], t: 'Expense bills', by: ['fin.voucher.create', 'fin.voucher.post'],
+    kw: 'expense bill rent electricity power fees telephone repairs vendor gst input credit blocked reverse charge tds',
+    sum: 'A vendor\'s bill with no purchase order: rent, power, fees, repairs and the like.',
+    steps: [
+      ['Start', 'Tap Expense bills, then New expense bill, and pick the vendor.'],
+      ['The bill', 'Its number and date as printed. The same number from the same vendor is refused within the year.'],
+      ['The lines', 'For each line: the expense ledger, the amount before GST, the GST rate and whether input credit is allowed. Blocked credit (food, a car, gifts and the like) goes into the cost.'],
+      ['Reverse charge and TDS', 'Tick reverse charge when we pay the GST (a goods transport agency, say). TDS follows the vendor\'s code.'],
+      ['Save and post', 'Attach the bill and save. Someone else in Accounts posts it; the vendor is then owed it, due by the payment term, and Pay vendors settles it.']
+    ],
+    ifs: [
+      ['The bill is for goods we ordered', 'Use Supplier bills: those are matched to the order and the goods received.']
+    ],
+    rel: ['vouchers', 'supplier_bill', 'pay'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

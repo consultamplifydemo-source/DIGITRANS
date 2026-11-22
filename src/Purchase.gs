@@ -901,6 +901,7 @@ function dtApprovalSource_(table) {
   };
   if (table === 'mdm.party_document') return WAIVER_SOURCE_;
   if (table === 'purchase.inventory_adjustment') return ADJUST_SOURCE_;   // Drop 9.1
+  if (table === 'fin.voucher' && typeof VOUCHER_SOURCE_ !== 'undefined') return VOUCHER_SOURCE_;   // Drop 10.1
   throw new DtError('setup', 'No approval handler for ' + table);
 }
 

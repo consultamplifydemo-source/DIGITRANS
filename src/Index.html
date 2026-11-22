@@ -7529,6 +7529,240 @@ document.addEventListener('keydown', function (e) {
   if (HELP.open && e.key === 'Escape') { e.preventDefault(); if ($('#hq') === document.activeElement && HELP.q) { $('#hq').value = ''; helpSearchIn(''); } else helpClose(); }
 }, true);
 window.addEventListener('resize', function () { if (HELP.open && HELP.view === 'flow') { HELP.zoom = 0; helpFlowFit(); } });
+/* ---------------------------------------------------------------- Drop 10.1: chart of accounts, opening balances, vouchers, expense bills */
+function acT(k, d) { return T('acc.' + k, d); }
+function drcr(n) { n = Number(n) || 0; return Math.abs(n) < 0.005 ? money(0) : money(Math.abs(n)) + ' ' + (n > 0 ? 'Dr' : 'Cr'); }
+var NATURE_ORDER_ = ['asset', 'liability', 'equity', 'income', 'expense'];
+
+PAGES.coa = function () { call('coa.get', {}, function (d) { S.coa = d; drawCoa(); }); };
+function drawCoa() {
+  var d = S.coa, kids = {}, leds = {};
+  d.groups.forEach(function (g) { (kids[g.parentId] = kids[g.parentId] || []).push(g); });
+  d.ledgers.forEach(function (l) { (leds[l.groupId] = leds[l.groupId] || []).push(l); });
+  var unmapped = d.ledgers.filter(function (l) { return !l.sch3Eff && l.status !== 'stopped'; }).length;
+  var tree = function (g, depth) {
+    var h = '<button class="item" style="width:100%;text-align:left;padding-left:' + (8 + depth * 18) + 'px" onclick="' + (d.canEdit ? 'coaGroup(\'' + g.id + '\')' : '') + '">' + ms(depth ? 'folder' : 'folder_open', 'color:var(--brand)') +
+      '<span class="grow"><b>' + esc(g.name) + '</b>' + (g.sch3Eff ? '<br><span class="muted">' + esc(opt(g.sch3Eff)) + '</span>' : '') + '</span></button>';
+    (leds[g.id] || []).forEach(function (l) {
+      h += '<button class="item" style="width:100%;text-align:left;padding-left:' + (26 + depth * 18) + 'px' + (l.status === 'stopped' ? ';opacity:.55' : '') + '" onclick="' + (d.canEdit ? 'coaLedger(\'' + l.id + '\')' : '') + '">' +
+        ms(l.control ? 'lock' : 'description', 'font-size:18px;color:#4D5450') + '<span class="grow">' + esc(l.code) + ' · ' + esc(l.name) +
+        '<br><span class="muted">' + (l.sch3Eff ? esc(opt(l.sch3Eff)) : '<span style="color:#B45309">' + esc(acT('not_mapped', 'Not on a Schedule III line yet')) + '</span>') + (l.status === 'stopped' ? ' · ' + esc(opt('stopped')) : '') + '</span></span><b>' + esc(drcr(l.balance)) + '</b></button>';
+    });
+    (kids[g.id] || []).forEach(function (c) { h += tree(c, depth + 1); });
+    return h;
+  };
+  var roots = (kids[''] || []).sort(function (a, b) { return NATURE_ORDER_.indexOf(a.nature) - NATURE_ORDER_.indexOf(b.nature); });
+  $('#app').innerHTML = bar(I('coa').caption, 'account_tree', true) + '<main>' +
+    (d.canEdit ? '<div class="row"><button class="btn ghost grow" onclick="coaGroup(\'\')">' + ms('create_new_folder') + esc(acT('add_group', 'Add a group')) + '</button><button class="btn grow" onclick="coaLedger(\'\')">' + ms('add_circle') + esc(acT('add_ledger', 'Add a ledger')) + '</button></div>' : '') +
+    (unmapped ? '<div class="banner">' + ms('warning') + '<span>' + unmapped + ' · ' + esc(acT('not_mapped', 'Not on a Schedule III line yet')) + '</span></div>' : '') +
+    roots.map(function (g) { return '<div class="card list">' + tree(g, 0) + '</div>'; }).join('') + '</main>';
+}
+function coaLineOpts(nature, blankLabel) { return [['', blankLabel]].concat((S.coa.lines[nature] || []).map(function (c) { return [c, opt(c)]; })); }
+function coaGroup(id) {
+  var d = S.coa, g = d.groups.filter(function (x) { return x.id === id; })[0] || { name: '', parentId: '', nature: '', sch3: '' };
+  var parents = d.groups.filter(function (x) { return x.id !== id && (!g.nature || x.nature === g.nature); });
+  S.coaG = g;
+  openModal(id ? g.name : acT('add_group', 'Add a group'), 'create_new_folder', fld('cg_name', T('field.name', 'Name'), g.name, '', 'name') +
+    (g.root ? '' : sel('cg_parent', acT('group', 'Group'), [['', '—']].concat(parents.map(function (x) { return [x.id, x.name]; })), g.parentId, 'parent_id', ' onchange="coaGroupLines()"')) +
+    '<div id="cg_lines">' + sel('cg_line', acT('sch3', 'Schedule III line'), coaLineOpts(g.nature, '—'), g.sch3, 'sch3_line') + '</div>' +
+    '<button class="btn" onclick="saveGroup()">' + ms('save') + esc(I('save').caption) + '</button>');
+}
+function coaGroupLines() { var p = S.coa.groups.filter(function (x) { return x.id === v('cg_parent'); })[0] || {}; $('#cg_lines').innerHTML = sel('cg_line', acT('sch3', 'Schedule III line'), coaLineOpts(p.nature, '—'), '', 'sch3_line'); }
+function saveGroup() {
+  var g = S.coaG;
+  call('coa.groupSave', { id: g.id || null, version: g.version, name: v('cg_name'), parent_id: g.root ? '' : v('cg_parent'), sch3_line: v('cg_line') }, function (d) { closeModal(); S.coa = d; drawCoa(); toast(T('msg.saved', 'Saved'), 'save'); });
+}
+function coaLedger(id) {
+  var d = S.coa, l = d.ledgers.filter(function (x) { return x.id === id; })[0] || { code: '', name: '', groupId: '', nature: '', sch3: '', manual: true, costCentre: false, status: 'active', note: '' };
+  S.coaL = l;
+  var groups = d.groups.filter(function (g) { return !g.root || true; });
+  openModal(id ? l.code + ' · ' + l.name : acT('add_ledger', 'Add a ledger'), 'description', '<div class="form2">' + fld('cl_code', T('field.code', 'Code'), l.code, '', 'code') + fld('cl_name', T('field.name', 'Name'), l.name, '', 'name') + '</div>' +
+    sel('cl_group', acT('group', 'Group'), [['', '—']].concat(groups.map(function (g) { return [g.id, g.name]; })), l.groupId, 'ledger_group_id', ' onchange="coaLedgerLines()"') +
+    '<div id="cl_lines">' + sel('cl_line', acT('sch3', 'Schedule III line'), coaLineOpts(l.nature, T('field.as_group', 'As its group')), l.sch3, 'sch3_line') + '</div>' +
+    (l.control ? '<span class="muted">' + ms('lock', 'font-size:16px') + ' ' + esc(acT('protected', 'Kept by DigiTrans: documents post here by themselves')) + '</span>' : chk('cl_manual', acT('manual', 'Vouchers can post here'), l.manual)) +
+    chk('cl_cc', acT('cost_centre_needed', 'Needs a cost centre'), l.costCentre) +
+    (l.control || l.kept ? '' : sel('cl_status', T('field.status', 'Status'), [['active', opt('active')], ['stopped', opt('stopped')]], l.status, 'status')) +
+    fld('cl_note', T('field.note', 'Note'), l.note, '', 'note') +
+    '<button class="btn" onclick="saveLedger()">' + ms('save') + esc(I('save').caption) + '</button>');
+}
+function coaLedgerLines() { var g = S.coa.groups.filter(function (x) { return x.id === v('cl_group'); })[0] || {}; $('#cl_lines').innerHTML = sel('cl_line', acT('sch3', 'Schedule III line'), coaLineOpts(g.nature, T('field.as_group', 'As its group')), '', 'sch3_line'); }
+function saveLedger() {
+  var l = S.coaL;
+  call('coa.ledgerSave', { id: l.id || null, version: l.version, code: v('cl_code'), name: v('cl_name'), ledger_group_id: v('cl_group'), sch3_line: v('cl_line'),
+    allow_manual_posting: $('#cl_manual') ? $('#cl_manual').checked : false, cost_centre_required: $('#cl_cc').checked, status: $('#cl_status') ? v('cl_status') : l.status, note: v('cl_note') }, function (d) {
+    closeModal(); S.coa = d; drawCoa(); toast(T('msg.saved', 'Saved'), 'save');
+  });
+}
+
+PAGES.opening = function () { call('opening.get', {}, function (d) { S.ob = d; S.obIn = {}; drawOpening(); }); };
+function obKeep() { (S.ob.ledgers || []).forEach(function (l) { if ($('#ob_d' + l.id)) S.obIn[l.id] = { d: v('ob_d' + l.id), c: v('ob_c' + l.id) }; }); }
+function obTotals() {
+  var dr = 0, cr = 0;
+  S.ob.ledgers.forEach(function (l) {
+    var x = S.obIn[l.id], n = l.fromLists || !x ? Number(l.opening) || 0 : (Number(x.d) || 0) - (Number(x.c) || 0);
+    if (n > 0) dr += n; else cr -= n;
+  });
+  return { dr: r2(dr), cr: r2(cr), diff: r2(dr - cr) };
+}
+function obSum() { obKeep(); var t = obTotals(); $('#ob_tot').innerHTML = obTotHtml(t); }
+function obTotHtml(t) { return kv(acT('debit', 'Debit'), money(t.dr)) + kv(acT('credit', 'Credit'), money(t.cr)) + kv(acT('difference', 'Difference'), Math.abs(t.diff) < 0.005 ? ms('check', 'font-size:16px;color:#2F6B27') + ' ' + money(0) : '<span style="color:#9A3412">' + esc(drcr(t.diff)) + '</span>'); }
+function drawOpening() {
+  var d = S.ob, by = {};
+  d.ledgers.forEach(function (l) { (by[l.nature] = by[l.nature] || []).push(l); });
+  $('#app').innerHTML = bar(I('opening').caption, 'start', true) + '<main><div class="card">' +
+    fld('ob_cut', acT('cutover', 'Cut-over date'), d.cutover ? isoDay(d.cutover) : '', ' type="date"' + (d.cutover ? ' disabled' : ''), 'cutover') +
+    (d.vouchers.length ? '<span class="muted">' + d.vouchers.map(function (x) { return esc(x.no) + ' · ' + fdate(x.at) + ' · ' + esc(x.by); }).join('<br>') + '</span>' : '') + '</div>' +
+    NATURE_ORDER_.filter(function (n) { return by[n]; }).map(function (n) {
+      return '<div class="card"><b>' + esc(acT('nature_' + n, n)) + '</b>' + by[n].map(function (l) {
+        var x = S.obIn[l.id], dv = x ? x.d : (l.opening > 0 ? l.opening : ''), cv = x ? x.c : (l.opening < 0 ? -l.opening : '');
+        if (l.fromLists) return '<div class="item"><span class="grow">' + esc(l.code) + ' · ' + esc(l.name) + '<br><span class="muted">' + esc(acT('from_dues', 'From the opening dues and stock')) + '</span></span><b>' + esc(drcr(l.opening)) + '</b></div>';
+        return '<div class="line" data-f="l_' + l.id + '"><span>' + esc(l.code) + ' · ' + esc(l.name) + '</span><div class="prices" style="grid-template-columns:1fr 1fr">' +
+          '<label>' + esc(acT('debit', 'Debit')) + '<input id="ob_d' + l.id + '" inputmode="decimal" value="' + esc(dv) + '" oninput="obSum()"></label>' +
+          '<label>' + esc(acT('credit', 'Credit')) + '<input id="ob_c' + l.id + '" inputmode="decimal" value="' + esc(cv) + '" oninput="obSum()"></label></div></div>';
+      }).join('') + '</div>';
+    }).join('') +
+    '<div class="card list" id="ob_tot">' + obTotHtml(obTotals()) + '</div>' +
+    (d.canPost ? '<button class="btn" onclick="saveOpening()">' + ms('task_alt') + esc(acT('post_opening', 'Post the opening balances')) + '</button>' : '') + '</main>';
+}
+function saveOpening() {
+  obKeep(); var d = S.ob;
+  call('opening.save', { cutover: v('ob_cut'), lines: d.ledgers.filter(function (l) { return !l.fromLists && S.obIn[l.id]; }).map(function (l) { return { ledger_id: l.id, debit: S.obIn[l.id].d, credit: S.obIn[l.id].c }; }) }, function (x) {
+    S.ob = x; S.obIn = {}; drawOpening(); toast(x.posted + ' · ' + T('msg.saved', 'Saved'), 'task_alt');
+  });
+}
+
+/* vouchers and expense bills: one list each, one form, one view */
+PAGES.vouchers = function () { S.vlKind = 'vouchers'; vlLoad(); };
+PAGES.expenseBills = function () { S.vlKind = 'expense_bill'; vlLoad(); };
+function vlLoad() { S.vlF = S.vlF || ''; call('vouchers.list', { kind: S.vlKind, status: S.vlF }, function (rows) { S.vl = rows; drawVoucherList(); }); }
+function drawVoucherList() {
+  var bills = S.vlKind === 'expense_bill';
+  $('#app').innerHTML = bar(bills ? I('expense_bills').caption : I('vouchers').caption, bills ? 'request_page' : 'receipt', true) + '<main>' +
+    '<div class="chips" role="group">' + ['', 'draft', 'awaiting_approval', 'posted', 'cancelled'].map(function (f) { return '<button class="' + (S.vlF === f ? 'on' : '') + '" onclick="S.vlF=\'' + f + '\';vlLoad()">' + esc(f ? stText(f) : T('filter.all', 'All')) + '</button>'; }).join('') + '</div>' +
+    '<button class="btn" onclick="' + (bills ? 'vNew(\'expense_bill\')' : 'vPickKind()') + '">' + ms('add_circle') + esc(bills ? acT('new_bill', 'New expense bill') : acT('new_voucher', 'New voucher')) + '</button>' +
+    '<div class="card list">' + (S.vl.length ? S.vl.map(function (x) {
+      return rowBtn('vOpen(\'' + x.id + '\')', bills ? 'request_page' : 'receipt', '#EEF2F8', '#1D4E89', '<b>' + esc(x.no) + '</b> · ' + esc(bills ? x.party : opt(x.kind)) + '<br><span class="muted">' + fdate(x.date) + (x.billNo ? ' · ' + esc(x.billNo) : '') + ' · ' + esc(x.narration || '') + '</span><br>' + stChip(x.status), '<b>' + money(x.total) + '</b>');
+    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
+}
+function vPickKind() {
+  openModal(acT('new_voucher', 'New voucher'), 'receipt', '<div class="list">' + [['journal', 'swap_horiz'], ['payment', 'north_east'], ['receipt', 'south_west'], ['contra', 'sync_alt']].map(function (k) {
+    return '<button class="item" style="width:100%;text-align:left" onclick="closeModal();vNew(\'' + k[0] + '\')">' + ms(k[1], 'color:var(--brand)') + '<span class="grow"><b>' + esc(opt(k[0])) + '</b></span></button>';
+  }).join('') + '</div>');
+}
+function vLookups(then) { if (S.vlk) { then(); return; } call('vouchers.lookups', {}, function (d) { S.vlk = d; then(); }); }
+function vNew(kind) { vLookups(function () { S.vf = { kind: kind, date: isoDay(new Date()), narration: '', lines: kind === 'journal' ? [{}, {}] : [{}], files: [], reverse_charge: false }; S.gateNext = ''; go('voucherForm'); }); }
+function vOpen(id) { call('vouchers.get', { id: id }, function (d) { S.vv = d; go('voucherView'); }); }
+function vLed(id) { return (S.vlk.ledgers || []).filter(function (l) { return l.id === id; })[0] || {}; }
+function vKeep() {
+  var f = S.vf;
+  if (!$('#vf_narr')) return;
+  f.date = v('vf_date'); f.narration = v('vf_narr');
+  ['bank', 'to', 'amount', 'party', 'billno', 'billdate', 'tds'].forEach(function (k) { if ($('#vf_' + k)) f[k] = v('vf_' + k); });
+  if ($('#vf_rcm')) f.reverse_charge = $('#vf_rcm').checked;
+  f.lines.forEach(function (l, i) { ['led', 'dr', 'cr', 'amt', 'cc', 'gst', 'itc', 'hsn'].forEach(function (k) { if ($('#vl_' + k + i)) l[k] = v('vl_' + k + i); }); });
+}
+function vLineHtml(l, i) {
+  var f = S.vf, lk = S.vlk, led = vLed(l.led), bill = f.kind === 'expense_bill';
+  var ledgers = lk.ledgers.filter(function (x) { return bill ? (x.nature === 'expense' || x.nature === 'asset') : !(f.kind !== 'journal' && x.bank); });
+  var h = '<div class="line" data-f="line' + i + '">' + sel('vl_led' + i, acT('ledger', 'Ledger'), [['', '—']].concat(ledgers.map(function (x) { return [x.id, x.code + ' · ' + x.name]; })), l.led, 'line' + i, ' onchange="vKeep();drawVoucherForm()"') +
+    (f.kind === 'journal' ? '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(acT('debit', 'Debit')) + '<input id="vl_dr' + i + '" inputmode="decimal" value="' + esc(l.dr || '') + '" oninput="vKeep();vTot()"></label>' +
+      '<label>' + esc(acT('credit', 'Credit')) + '<input id="vl_cr' + i + '" inputmode="decimal" value="' + esc(l.cr || '') + '" oninput="vKeep();vTot()"></label></div>'
+      : '<div class="prices" style="grid-template-columns:' + (bill ? '1fr 1fr' : '1fr') + '"><label>' + esc(T('field.amount', 'Amount')) + (bill ? ' (' + esc(T('field.before_gst', 'before GST')) + ')' : '') + '<input id="vl_amt' + i + '" inputmode="decimal" value="' + esc(l.amt || '') + '" oninput="vKeep();vTot()"></label>' +
+        (bill ? '<label>GST<select id="vl_gst' + i + '" onchange="vKeep();vTot()"><option value="">—</option>' + lk.gst.map(function (g) { return '<option value="' + g.id + '"' + (l.gst === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select></label>' : '') + '</div>') +
+    (bill ? '<div class="prices" style="grid-template-columns:1fr 1fr">' + '<label>' + esc(T('field.itc', 'Input credit')) + '<select id="vl_itc' + i + '" onchange="vKeep();vTot()">' + ['eligible', 'blocked'].map(function (k) { return '<option value="' + k + '"' + ((l.itc || 'eligible') === k ? ' selected' : '') + '>' + esc(opt(k)) + '</option>'; }).join('') + '</select></label>' +
+      '<label>HSN / SAC<input id="vl_hsn' + i + '" value="' + esc(l.hsn || '') + '"></label></div>' : '') +
+    (led.costCentre ? sel('vl_cc' + i, T('field.cost_centre', 'Cost centre'), [['', '—']].concat(lk.costCentres.map(function (c) { return [c.id, c.name]; })), l.cc, 'cc' + i) : '') +
+    '<button type="button" class="linkbtn" onclick="vKeep();S.vf.lines.splice(' + i + ',1);drawVoucherForm()">' + ms('delete', 'font-size:18px;color:#9A3412') + esc(T('action.remove', 'Remove')) + '</button></div>';
+  return h;
+}
+function vTotals() {
+  var f = S.vf, dr = 0, cr = 0, amt = 0, tax = 0;
+  f.lines.forEach(function (l) {
+    dr += Number(l.dr) || 0; cr += Number(l.cr) || 0; amt += Number(l.amt) || 0;
+    var g = (S.vlk.gst || []).filter(function (x) { return x.id === l.gst; })[0];
+    if (g) tax += r2((Number(l.amt) || 0) * g.rate / 100);
+  });
+  return { dr: r2(dr), cr: r2(cr), amt: r2(amt), tax: r2(tax) };
+}
+function vTotHtml() {
+  var f = S.vf, t = vTotals();
+  if (f.kind === 'journal') return kv(acT('debit', 'Debit'), money(t.dr)) + kv(acT('credit', 'Credit'), money(t.cr)) + (Math.abs(t.dr - t.cr) >= 0.005 ? '<span style="color:#9A3412">' + ms('warning', 'font-size:16px') + ' ' + esc(acT('not_balanced', 'Debits and credits do not agree')) + '</span>' : '');
+  if (f.kind === 'expense_bill') return kv(T('field.amount', 'Amount'), money(t.amt)) + kv('GST', money(t.tax)) + kv(T('field.total_short', 'Total'), money(r2(t.amt + t.tax)));
+  return kv(T('field.total_short', 'Total'), money(t.amt));
+}
+function vTot() { var el = $('#vf_tot'); if (el) el.innerHTML = vTotHtml(); }
+PAGES.voucherForm = function () { drawVoucherForm(); };
+function drawVoucherForm() {
+  var f = S.vf, lk = S.vlk, banks = lk.banks, bill = f.kind === 'expense_bill';
+  var html = bar((f.no ? f.no + ' · ' : '') + opt(f.kind), bill ? 'request_page' : 'receipt', true) + '<main><div class="card">' +
+    '<div class="form2">' + fld('vf_date', T('field.date', 'Date'), f.date, ' type="date"', 'voucher_date') + (f.kind === 'contra' ? fld('vf_amount', T('field.amount', 'Amount'), f.amount || '', ' inputmode="decimal"', 'amount') : '') + '</div>';
+  if (f.kind === 'payment' || f.kind === 'receipt') html += sel('vf_bank', f.kind === 'payment' ? acT('from_bank', 'From') : T('field.into', 'Into'), [['', '—']].concat(banks.map(function (b) { return [b.id, b.name]; })), f.bank, 'bank_account_id');
+  if (f.kind === 'contra') html += '<div class="form2">' + sel('vf_bank', acT('from_bank', 'From'), [['', '—']].concat(banks.map(function (b) { return [b.id, b.name]; })), f.bank, 'bank_account_id') +
+    sel('vf_to', acT('to_bank', 'To'), [['', '—']].concat(banks.map(function (b) { return [b.id, b.name]; })), f.to, 'to_bank_account_id') + '</div>';
+  if (bill) html += sel('vf_party', T('field.vendor', 'Vendor'), [['', '—']].concat(lk.vendors.map(function (x) { return [x.partyId, x.name]; })), f.party, 'party_id') +
+    '<div class="form2">' + fld('vf_billno', T('field.vendor_bill_no', "Vendor's bill number"), f.billno || '', '', 'vendor_bill_no') + fld('vf_billdate', T('field.vendor_bill_date', "Vendor's bill date"), f.billdate || '', ' type="date"', 'vendor_bill_date') + '</div>' +
+    chk('vf_rcm', acT('reverse_charge', 'GST under reverse charge (we pay it)'), f.reverse_charge) +
+    (lk.tdsOn ? sel('vf_tds', 'TDS', [['', T('field.as_vendor', 'As the vendor')]].concat(lk.tds.map(function (t) { return [t.id, t.name]; })), f.tds, 'tds_tax_code_id') : '');
+  html += fld('vf_narr', acT('narration', 'Narration'), f.narration, '', 'narration') + '</div>';
+  if (f.kind !== 'contra') html += '<div class="card">' + f.lines.map(vLineHtml).join('') + addLink('add', acT('add_line', 'Add a line'), 'vKeep();S.vf.lines.push({});drawVoucherForm()') + '<div class="list" id="vf_tot">' + vTotHtml() + '</div></div>';
+  html += '<div class="card"><b>' + esc(acT('attach', 'Attach the bill or proof')) + '</b>' + (f.attached || []).map(function (a) { return '<span class="muted">' + ms('attach_file', 'font-size:16px') + ' ' + esc(a.name) + '</span>'; }).join('') +
+    f.files.map(function (a) { return '<span>' + ms('attach_file', 'font-size:16px') + ' ' + esc(a.name) + '</span>'; }).join('') +
+    '<input type="file" id="vf_file" accept="application/pdf,image/*" multiple onchange="vFiles(this)"></div>' +
+    '<button class="btn" onclick="saveVoucher()">' + ms('save') + esc(I('save').caption) + '</button></main>';
+  $('#app').innerHTML = html;
+}
+function vFiles(inp) {
+  vKeep(); var list = Array.prototype.slice.call(inp.files || []), n = list.length;
+  list.forEach(function (file) { var r = new FileReader(); r.onload = function () { S.vf.files.push({ name: file.name, dataUrl: r.result }); if (--n === 0) drawVoucherForm(); }; r.readAsDataURL(file); });
+}
+function saveVoucher() {
+  vKeep(); var f = S.vf;
+  var lines = f.lines.filter(function (l) { return l.led || l.dr || l.cr || l.amt; }).map(function (l) {
+    return { ledger_id: l.led || '', debit: l.dr || '', credit: l.cr || '', amount: l.amt || '', cost_centre_id: l.cc || '', tax_code_id: l.gst || '', itc: l.itc || 'eligible', hsn_sac: l.hsn || '' };
+  });
+  call('vouchers.save', { id: f.id || null, version: f.version, kind: f.kind, voucher_date: f.date, narration: f.narration, bank_account_id: f.bank || '', to_bank_account_id: f.to || '', amount: f.amount || '',
+    party_id: f.party || '', vendor_bill_no: f.billno || '', vendor_bill_date: f.billdate || '', reverse_charge: !!f.reverse_charge, tds_tax_code_id: f.tds || '', lines: lines, files: f.files }, function (d) {
+    S.vv = d; S.stack.pop(); go('voucherView'); toast(d.no + ' · ' + T('msg.saved', 'Saved'), 'save');
+  });
+}
+PAGES.voucherView = function () {
+  var d = S.vv, bill = d.kind === 'expense_bill';
+  var html = bar(d.no, bill ? 'request_page' : 'receipt', true) + '<main><div class="card"><div class="row"><span class="grow"><b>' + esc(bill ? d.party : opt(d.kind)) + '</b><br><span class="muted">' + fdate(d.date) +
+    (d.bank ? ' · ' + esc(d.bank) : '') + (bill ? ' · ' + esc(d.billNo) + ' · ' + fdate(d.billDate) : '') + '</span></span>' + stChip(d.status) + '</div>' + '<p style="margin:0">' + esc(d.narration) + '</p>' +
+    (d.waitingFor && d.waitingFor.length ? '<div class="banner">' + ms('hourglass_top') + '<span>' + esc(I('waiting').caption) + ': ' + esc(d.waitingFor.join(', ')) + '</span></div>' : '') + '</div>' +
+    '<div class="card"><div style="overflow-x:auto"><table class="rg"><thead><tr><th>' + esc(acT('ledger', 'Ledger')) + '</th>' + (bill ? '<th class="n">GST</th>' : '') + '<th class="n">' + esc(acT('debit', 'Debit')) + '</th><th class="n">' + esc(acT('credit', 'Credit')) + '</th></tr></thead><tbody>' +
+    d.lines.map(function (l) { return '<tr><td>' + esc(l.ledger) + (l.costCentre ? '<br><span class="muted">' + esc(l.costCentre) + '</span>' : '') + (bill && l.itc === 'blocked' ? '<br><span class="muted">' + esc(opt('blocked')) + '</span>' : '') + '</td>' +
+      (bill ? '<td class="n">' + (l.gst != null ? l.gst + '% · ' + money(l.tax) : '—') + '</td>' : '') + '<td class="n">' + (l.debit ? money(l.debit) : '') + '</td><td class="n">' + (l.credit ? money(l.credit) : '') + '</td></tr>'; }).join('') +
+    '</tbody></table></div>' +
+    (bill ? '<div class="list">' + kv(T('field.amount', 'Amount'), money(d.taxable)) + kv('GST' + (d.reverseCharge ? ' (' + esc(acT('reverse_charge', 'GST under reverse charge (we pay it)')) + ')' : ''), money(d.tax)) + (d.tds ? kv('TDS', '− ' + money(d.tds)) : '') +
+      kv(T('field.net_payable', 'Payable'), '<b>' + money(d.payable) + '</b>') + (d.dueDate ? kv(T('field.due', 'Due'), fdate(d.dueDate)) : '') + '</div>' : kv(T('field.total_short', 'Total'), money(d.total))) + '</div>' +
+    (d.attachments.length ? '<div class="card list">' + d.attachments.map(function (a) { return '<button class="item" style="width:100%;text-align:left" onclick="vFile(\'' + a.fileId + '\')">' + ms('attach_file') + '<span class="grow">' + esc(a.name) + '</span></button>'; }).join('') + '</div>' : '') +
+    '<p class="muted">' + esc(T('field.raised_by', 'Raised by')) + ' ' + esc(d.raisedBy) + (d.postedBy ? ' · ' + esc(acT('post', 'Post')) + ': ' + esc(d.postedBy) : '') + (d.cancelReason ? ' · ' + esc(d.cancelReason) : '') + '</p>' +
+    (d.status === 'draft' && d.mine ? '<span class="muted">' + esc(acT('someone_else', 'Someone else in Accounts posts it')) + '</span>' : '') +
+    '<div class="row wrap noprint">' + (d.canEdit ? '<button class="btn ghost grow" onclick="vEdit()">' + ms('edit') + esc(I('edit').caption) + '</button>' : '') +
+    (d.canPost ? '<button class="btn grow" onclick="vPost()">' + ms('task_alt') + esc(acT('post', 'Post')) + '</button>' : '') +
+    (d.canReverse ? '<button class="btn ghost grow" onclick="vReverse()">' + ms('undo') + esc(T('action.reverse', 'Reverse')) + '</button>' : '') +
+    (d.canCancel ? '<button class="btn ghost grow" onclick="vCancel()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') +
+    '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div></main>';
+  $('#app').innerHTML = html;
+};
+function vEdit() {
+  var d = S.vv;
+  vLookups(function () {
+    var bank = d.lines.length && d.kind === 'contra' ? null : null;
+    S.vf = { id: d.id, version: d.version, no: d.no, kind: d.kind, date: isoDay(d.date), narration: d.narration, bank: d.bankAccountId, party: d.partyId, billno: d.billNo, billdate: d.billDate ? isoDay(d.billDate) : '',
+      reverse_charge: d.reverseCharge, tds: d.tdsCodeId, files: [], attached: d.attachments, amount: d.kind === 'contra' ? d.total : '',
+      to: d.kind === 'contra' ? ((S.vlk.banks.filter(function (b) { return b.ledgerId === (d.lines.filter(function (l) { return l.debit; })[0] || {}).ledgerId; })[0] || {}).id || '') : '',
+      lines: d.lines.filter(function (l) { return !((d.kind === 'payment' || d.kind === 'receipt') && S.vlk.banks.some(function (b) { return b.ledgerId === l.ledgerId; }) && l.ledgerId === ((S.vlk.banks.filter(function (b) { return b.id === d.bankAccountId; })[0] || {}).ledgerId)); })
+        .map(function (l) { return { led: l.ledgerId, dr: l.debit || '', cr: l.credit || '', amt: d.kind === 'journal' ? '' : (l.debit || l.credit), cc: l.costCentreId, gst: l.taxCodeId, itc: l.itc, hsn: l.hsn }; }) };
+    S.gateNext = 'send'; go('voucherForm');
+  });
+}
+function vPost() { var d = S.vv; call('vouchers.post', { id: d.id, version: d.version }, function (x) { S.vv = x; PAGES.voucherView(); toast(x.status === 'posted' ? opt('posted') : I('waiting').caption + ': ' + (x.waitingFor || []).join(', '), 'task_alt'); }); }
+function vCancel() { var d = S.vv, w = ask(T('field.reason', 'Why')); if (w === null) return; call('vouchers.cancel', { id: d.id, version: d.version, reason: w }, function (x) { S.vv = x; PAGES.voucherView(); }); }
+function vReverse() { var d = S.vv, w = ask(T('field.reason', 'Why')); if (w === null) return; call('vouchers.reverse', { id: d.id, reason: w }, function (x) { S.vv = x; PAGES.voucherView(); toast(x.no, 'undo'); }); }
+function vFile(fid) { call('vouchers.file', { id: S.vv.id, fileId: fid }, function (x) { var w = window.open(); if (w) w.document.write('<iframe src="' + x.dataUrl + '" style="border:0;width:100%;height:100%"></iframe>'); }); }
+
 </script>
 </body>
 </html>

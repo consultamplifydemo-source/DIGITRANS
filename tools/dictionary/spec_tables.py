@@ -82,7 +82,7 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "status|text|Y||open,locked,closed|||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
- "document_type|text|Y||sales_order,delivery,sales_invoice,receipt,journal,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list|||More types added per phase",
+ "document_type|text|Y||sales_order,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list|||More types added per phase",
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
  "pattern|text|Y|||||The company's own format, e.g. INV/{FY}/#### . Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY}, {YY}, {MM}; # marks the running number and its digits",
  "next_number|integer|Y|||||Read and incremented inside the lock; restarts with each financial year's series",
@@ -631,6 +631,7 @@ t("mdm","ledger_group","Ledger group","D2","C1",True,False,"none","","company",T
  "parent_id|uuid||mdm.ledger_group||||Empty for the five roots",
  "nature|text|Y||asset,liability,equity,income,expense|||",
  "sort_order|smallint|Y|||||",
+ "sch3_line|text|||share_capital,other_equity,lt_borrowings,deferred_tax_liability,other_lt_liabilities,lt_provisions,st_borrowings,trade_payables,other_current_liabilities,st_provisions,ppe,cwip,intangible_assets,nc_investments,deferred_tax_asset,lt_loans_advances,other_nc_assets,current_investments,inventories,trade_receivables,cash_bank,st_loans_advances,other_current_assets,revenue_operations,other_income,materials_consumed,employee_benefits,finance_costs,depreciation,other_expenses,tax_expense|||Drop 10.1: the line of Schedule III (Division I) the group's ledgers go to; a ledger may name its own",
 ])
 t("mdm","ledger","Ledger","D2","C1",True,False,"none","","company",True,[
  "code|text|Y|||||",
@@ -639,6 +640,9 @@ t("mdm","ledger","Ledger","D2","C1",True,False,"none","","company",True,[
  "ledger_type|text|Y||general,bank,cash,receivable_control,payable_control,tax,stock,fixed_asset,payroll,grni,wip,accumulated_depreciation,customer_advance,vendor_advance,employee_advance,employee_payable,member_capital,member_current,drawings,loan,inter_branch,inter_company,marketplace_clearing,fx_gain_loss,overhead_absorbed,cost_variance,accrued_liability,prepaid,suspense,labour_absorbed,production_variance,abnormal_loss,warranty_expense,service_parts_cost,unbilled_revenue,customer_deposit,round_off|||",
  "cost_centre_required|boolean|Y|||||",
  "allow_manual_posting|boolean|Y|||||False for control ledgers",
+ "sch3_line|text|||share_capital,other_equity,lt_borrowings,deferred_tax_liability,other_lt_liabilities,lt_provisions,st_borrowings,trade_payables,other_current_liabilities,st_provisions,ppe,cwip,intangible_assets,nc_investments,deferred_tax_asset,lt_loans_advances,other_nc_assets,current_investments,inventories,trade_receivables,cash_bank,st_loans_advances,other_current_assets,revenue_operations,other_income,materials_consumed,employee_benefits,finance_costs,depreciation,other_expenses,tax_expense|||Drop 10.1: blank = the group's line",
+ "status|text|||active,stopped|||Drop 10.1: blank = active; a stopped ledger takes no new postings",
+ "note|text||||||",
 ], unique="company_id,code")
 t("mdm","cost_centre","Cost centre","D2","C1",True,True,"none","","company",True,[
  "name|text|Y|||||",
@@ -1810,6 +1814,45 @@ t("fin","period_lock","Period lock","D2","C1",True,False,"none","","company",Fal
  "locked_on|date|Y|||||",
  "locked_by|uuid|Y|mdm.user||||",
 ], unique="company_id,fiscal_year_id,period,module")
+t("fin","voucher","Voucher","D2","C1",True,True,"none","voucher_no","branch",False,[
+ "voucher_no|text|Y|||||Drop 10.1: from the number series of its kind",
+ "kind|text|Y||journal,contra,payment,receipt,expense_bill,opening|||payment / receipt: to or from ledgers (not parties); expense_bill: a vendor's bill without an order; opening: the opening trial balance",
+ "voucher_date|date|Y|||||",
+ "bank_account_id|uuid||mdm.bank_account||||The cash or bank account of a payment, receipt or contra (the side money leaves from in a contra)",
+ "party_id|uuid||mdm.vendor||||The vendor of an expense bill",
+ "vendor_bill_no|text||||||As printed on the vendor's bill; the same number from the same vendor in a year is refused",
+ "vendor_bill_date|date||||||",
+ "reverse_charge|boolean||||C2||GST paid by us under reverse charge",
+ "tds_tax_code_id|uuid||mdm.tax_code||C2|||",
+ "tds_amount|numeric(18,2)||||C2||computed",
+ "taxable_value|numeric(18,2)||||||computed: an expense bill's value before GST",
+ "tax_total|numeric(18,2)||||||computed",
+ "total_value|numeric(18,2)|Y|||||computed: the debits (an expense bill: with GST)",
+ "due_date|date||||||computed: an expense bill, by the vendor's payment term",
+ "narration|text|Y|||||Why",
+ "attachments|jsonb||||||Drive files: [{fileId, name, mime, kb}]",
+ "status|text|Y||draft,awaiting_approval,posted,cancelled|||",
+ "posted_by|uuid||mdm.user||||Someone other than who raised it",
+ "posted_at|timestamptz||||||",
+ "approval_id|uuid||wf.approval_request||||",
+ "journal_entry_id|uuid||fin.journal_entry||||computed",
+ "cancel_reason|text||||||",
+], unique="company_id,voucher_no")
+t("fin","voucher_line","Voucher line","D2","C1",True,True,"none","","branch",False,[
+ "voucher_id|uuid|Y|fin.voucher||||",
+ "line_no|smallint|Y|||||",
+ "ledger_id|uuid|Y|mdm.ledger||||",
+ "cost_centre_id|uuid||mdm.cost_centre||||Needed when the ledger asks for one",
+ "debit|numeric(18,2)|Y|||||",
+ "credit|numeric(18,2)|Y|||||",
+ "narration|text||||||",
+ "tax_code_id|uuid||mdm.tax_code||C2||Expense bill: GST on the line",
+ "itc|text|||eligible,blocked|C2||Expense bill: input credit can be taken, or is blocked (s.17(5)) and goes to cost",
+ "hsn_sac|text||||C2||",
+ "cgst|numeric(18,2)||||C2||computed",
+ "sgst|numeric(18,2)||||C2||computed",
+ "igst|numeric(18,2)||||C2||computed",
+])
 
 # ---------------- wf ----------------
 t("wf","approval_request","Approval request","D6","CORE",True,True,"none","","own_or_approver",False,[
