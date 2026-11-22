@@ -1,0 +1,77 @@
+# Drop 10: Accounts and finance, up to audit, P&L and balance sheet (design for approval)
+
+Status: proposal, 22 Nov 2026. Nothing built yet.
+Scope: everything an SME's Accounts department needs after the operational modules have posted, through month-end and
+year-end, to a trial balance, profit and loss account, balance sheet and an audit file. Modules: **C1 Accounting**,
+**C2 Tax and statutory compliance**, **C5 Receivables and payables**, **X2 Fixed assets**, **X7 Budgets** (the last two
+are switched on per company).
+
+## 1. What already exists
+
+| Area | DigiTrans today |
+|---|---|
+| Journal engine | `Ledger.post`: balanced double entry, GST tax lines per component (`journal_tax_line`), party on control-ledger lines, refused in a closed year or a locked month (`Ledger.checkOpen`, `fin.period_lock`). Journals are kept in one file per financial year |
+| Chart of accounts | 15 ledger groups seeded (five roots: assets, liabilities, equity, income, expenses; ten below them) and 54 ledgers on a new install, added by the drops, each tied to a setting (`ledger.*`). `mdm.ledger` has `ledger_type` and `allow_manual_posting`. No screen |
+| What posts by itself | Sales bills and receipts; supplier bills (three-way match) and vendor payments; credit and debit notes; advances with GST and refunds; cheque bounces; TDS on vendor bills; landed cost and freight (and freight held for inspection); goods received, issues, COGS, stock adjustments and counts, job work; payroll and full-and-final settlements; staff transfers, trading and settlements between group companies |
+| Sub-ledgers | `fin.open_item` and `fin.allocation` for every customer and vendor document; reminders of what is due |
+| Controls | Nightly integrity check (journals balance, open items = allocations, stock = stock ledger, edit-log chain); hash-chained edit log (`wf.audit_log`); maker-checker on most documents; Internal Auditor role (reads everything, changes nothing) |
+| Registers | Purchase 10.01–10.28, sales credit side 11.01–11.05, stock 13.01–13.10; group report (8.6.4) |
+| Tables with nothing using them | `mdm.cost_centre`, budget settings on the department (`budget_tolerance_pct`, `overspend_approver`), `journal_line.asset_id` (points at an asset table not yet built), `fin.receipt.tds_deducted` (always 0) |
+
+## 2. What is missing, and the plan
+
+| Need | Plan |
+|---|---|
+| **Chart of accounts screen** | Groups and ledgers as a tree: add, rename, move, stop (never delete a ledger with postings); control, tax and stock ledgers protected (no manual posting); each group mapped to a line of Schedule III (§10.8) |
+| **Opening balances** | One cut-over date per company. Opening trial balance entered (or imported from Excel / Tally export); it must balance, any difference shown as "Opening balance difference" until cleared. Opening customer and vendor dues already import (Drop 7); opening stock exists. All three are checked against the control ledgers |
+| **Vouchers by hand** | Journal, contra (cash ↔ bank, bank ↔ bank), payment and receipt to a ledger (not a party), with narration, cost centre where the ledger asks for one, attachments in Drive. Raised by one person, posted by another (as every other document); above an amount, approval by the existing approval limits |
+| **Expense bills without an order** | Rent, power, telephone, fees, subscriptions, repairs: a bill from a vendor straight to an expense ledger, with GST input (and its eligibility: blocked credit under s.17(5) goes to cost), reverse charge where it applies, TDS (Drop 5.3 rules), and a payable due by the payment term |
+| **Petty cash and expense claims** | A petty-cash float per branch with a custodian, vouchers against it, top-up; employee expense claims (travel, local purchases) with receipts, approval by the line manager and Accounts, paid with salary or by bank |
+| **Books and statements** | Ledger view with running balance, drill down to the document; day book, cash book, bank book; customer and vendor statements (print, PDF, WhatsApp link, e-mail within the daily cap); receivable and payable ageing by bucket, with MSME vendors and the 45-day rule marked |
+| **Bank reconciliation** | Statement import (CSV/Excel of the common Indian banks, a column map kept per account); automatic matching by amount, date and reference, manual matching; bank charges, interest and direct credits entered from the statement; reconciliation statement; register of cheques issued and post-dated cheques |
+| **GST returns** | GSTR-1 data (B2B, B2CL, B2CS, credit and debit notes, exports, HSN summary, documents issued) as Excel and the portal's JSON; GSTR-3B summary; input credit register with eligibility; GSTR-2B import (the file the user downloads) matched to supplier bills, mismatches listed; the monthly set-off (output against input in the order the law sets, then cash) as a journal; GST paid by challan recorded; reverse-charge liability and its payment |
+| **E-invoice and e-way bill** | Export of the e-invoice and e-way bill JSON for upload; the IRN and QR printed on the bill once entered back. A direct link to the government system needs a paid GSP account (decision 4) |
+| **TDS and TCS** | Vendor TDS deposited by challan and mapped to the deductions; quarterly return data (Form 140, the old 26Q) and certificates; TDS deducted by customers on our bills, recorded on the receipt as TDS receivable and matched to the tax statement; TCS where the company must collect it |
+| **Fixed assets (X2)** | Asset classes; register with tag, location, custodian; capitalised from a supplier bill, an expense bill or a journal, or from capital work in progress; depreciation under the Companies Act (Schedule II, straight line or WDV over useful life, 5 % residual) and the Income-tax blocks (WDV, half rate below 180 days) kept side by side; monthly or yearly run; transfer, sale or scrapping with profit or loss; physical verification with the labels and scanning of Drop 9.5 |
+| **Month end** | Period-lock screen (per month and per area); accruals, provisions and prepaid expenses with automatic reversal next month; recurring vouchers; closing stock check (lower of cost and net realisable value) for slow, expired and damaged stock |
+| **Year end** | New financial year (year, files, number series); closing entries (profit to reserves); balances carried into the new year; year closed, and reopened only with approval and a reason |
+| **Final statements** | Trial balance (grouped, drill down); profit and loss account and balance sheet in Schedule III (Division I) form with the previous year beside them; the notes the schedule needs (share capital, reserves, borrowings, trade payables and receivables ageing with MSME dues, property plant and equipment, inventories, related parties from Drop 7); cash flow statement (indirect method); print, PDF, Excel; any date, not only year end |
+| **Audit** | Statutory auditor sign-in, read-only and time-bound; audit-trail report from the edit log (the Companies Act audit-trail rule); attachments on every voucher; ledger scrutiny (manual entries to control ledgers, entries on holidays, round amounts, back-dated entries, large cash); audit queries and replies on a document; balance confirmation letters to customers and vendors; an audit pack (trial balance with groupings, schedules, registers, confirmations); data for the tax audit report (Form 3CD) and CARO |
+| **Later** | Budgets and budget-versus-actual by cost centre (X7); loans and borrowings with interest and repayment schedules; investments; share capital entries beyond the opening; foreign currency (with EXIM); consolidated accounts of a group |
+
+## 3. Stages
+
+Each stage is its own drop: dictionary, seed step, code, screens, Help in three languages, tests, then push.
+
+| Stage | Content |
+|---|---|
+| **10.1 Chart of accounts and vouchers** | Chart of accounts screen; Schedule III mapping of groups; opening balances at a cut-over date (entered or imported); journal, contra and ledger payment/receipt vouchers with maker-checker and attachments; expense bills without an order (GST eligibility, reverse charge, TDS) |
+| **10.2 Books and statements** | Ledger view and drill down; day, cash and bank books; customer and vendor statements; ageing with MSME marks; petty cash and employee expense claims |
+| **10.3 Trial balance, P&L and balance sheet** | Trial balance; Schedule III P&L and balance sheet with comparatives and the main notes; cash flow statement; any date; print, PDF, Excel |
+| **10.4 Bank** | Statement import and column maps; automatic and manual matching; entries from the statement; reconciliation statement; cheque register and post-dated cheques |
+| **10.5 GST returns** | GSTR-1 and GSTR-3B data and files; input credit register and eligibility; GSTR-2B matching; monthly set-off journal and challan; reverse charge; e-invoice and e-way bill JSON |
+| **10.6 TDS and TCS** | Challan deposit and mapping; quarterly return data and certificates; TDS receivable from customers; TCS |
+| **10.7 Fixed assets** (X2) | Asset register, capitalisation, CWIP; depreciation by the Companies Act and Income-tax side by side; transfer, sale, scrap; physical verification |
+| **10.8 Month end and year end** | Period-lock screen; accruals, provisions, prepaid with reversal; recurring vouchers; stock at the lower of cost and net realisable value; new year, closing entries, carry forward, close and reopen |
+| **10.9 Audit** | Auditor sign-in; audit-trail report; ledger scrutiny; queries and replies; balance confirmations; audit pack; Form 3CD and CARO data |
+| later | Budgets (X7); loans and borrowings; investments; foreign currency; consolidated accounts |
+
+10.3 comes early on purpose: every document already posts to the journal, so the statements are useful as soon as the
+opening balances (10.1) are in, before bank reconciliation or GST returns.
+
+## 4. Open questions (for decision before 10.1)
+
+1. **Order.** Is 10.1 → 10.2 → 10.3, then 10.4–10.9, the right order? Or should GST returns (10.5) come earlier for a client
+   who files monthly?
+2. **Expense bills without an order.** Who may enter them (Accountant only, or also the department), and is approval by
+   amount (the existing approval limits) enough, or should every one be approved?
+3. **Schedule III mapping.** Seeded once and editable by the Accounts Manager per company, or fixed by DigiTrans?
+4. **E-invoice and e-way bill.** Export the JSON for the user to upload on the government portal (no outside account), or
+   plan a direct link through a GSP (a paid account per client)?
+5. **Depreciation.** Keep both the Companies Act and the Income-tax figures from the start, or Companies Act only and the
+   Income-tax blocks later?
+6. **Opening balances.** One cut-over date per company (everything before it stays in the old system), or bring in last
+   year's full trial balance too for the comparatives in 10.3?
+
+The portal formats (GSTR-1 and e-invoice JSON, Form 140 layout) and the Schedule III notes should be checked against the
+current official versions by the CA before 10.5, 10.6 and 10.3 are used for a real filing or audit.
