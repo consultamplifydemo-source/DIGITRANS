@@ -1629,7 +1629,7 @@ function loadRequests() {
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
-function openRequest(id) { call('requests.get', { id: id || null }, function (d) { S.rq = d; S.gateNext = d.request && d.request.status === 'draft' ? 'send' : ''; S.rqLines = d.request ? d.request.lines.map(function (l) { return { item_id: l.item_id || '', qty: l.qty, rate: l.rate, purpose: l.purpose, description: l.description, line_kind: l.kind }; }) : []; go('requestForm'); }); }
+function openRequest(id) { call('requests.get', { id: id || null }, function (d) { S.rq = d; S.gateNext = d.request && d.request.status === 'draft' ? 'send' : ''; S.rqLines = d.request ? d.request.lines.map(function (l) { return { item_id: l.item_id || '', qty: l.asUom ? l.asQty : l.qty, uom: l.asUom || '', rate: l.asUom ? l.asRate : l.rate, purpose: l.purpose, description: l.description, line_kind: l.kind }; }) : []; go('requestForm'); }); }
 PAGES.requestForm = function () {
   var d = S.rq, r = d.request, edit = !r || (r.status === 'draft' && r.byMe);
   var title = r ? r.no : T('page.request', 'Ask to buy');
@@ -1657,9 +1657,14 @@ function drawReqLines() {
       '<label>' + esc(T('field.est_rate', 'Estimated rate')) + ' *<input id="rl_r' + i + '" inputmode="decimal" value="' + (l.rate || '') + '" oninput="S.rqLines[' + i + '].rate=this.value"></label></div></div>';
     return '<div class="line" data-f="line' + i + '"><div class="row"><b class="grow">' + esc(it.name) + '</b>' + (it.available != null ? '<span class="chip">' + ms('warehouse', 'font-size:16px') + ' ' + it.available + '</span>' : '') +
       '<button class="iconbtn" aria-label="' + esc(I('cancel').caption) + '" onclick="S.rqLines.splice(' + i + ',1);drawReqLines()">' + ms('delete', 'color:#9A3412') + '</button></div>' +
-      '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.qty', 'Quantity')) + ' (' + esc(it.uom) + ')<input id="rl_q' + i + '" inputmode="decimal" value="' + l.qty + '" oninput="S.rqLines[' + i + '].qty=Number(this.value)||0"></label>' +
+      '<div class="prices" style="grid-template-columns:' + (it.units && it.units.length > 1 ? '1fr 1fr 1fr' : '1fr 1fr') + '">' + unitPick(it, l.uom || it.uom, 'reqUnit(' + i + ',this.value)') + '<label>' + esc(T('field.qty', 'Quantity')) + ' (' + esc(l.uom || it.uom) + ')<input id="rl_q' + i + '" inputmode="decimal" value="' + l.qty + '" oninput="S.rqLines[' + i + '].qty=Number(this.value)||0"></label>' +
       '<label>' + esc(T('field.est_rate', 'Estimated rate')) + '<input id="rl_r' + i + '" inputmode="decimal" value="' + (l.rate || '') + '" oninput="S.rqLines[' + i + '].rate=this.value"></label></div></div>';
   }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
+}
+/** Drop 9.2.2: change a request line's unit: the quantity and rate follow, so the value stays the same. */
+function reqUnit(i, u) {
+  var l = S.rqLines[i], it = itemOf2(l.item_id), f0 = unitF(it, l.uom || it.uom), f1 = unitF(it, u);
+  l.qty = r4((Number(l.qty) || 0) * f0 / f1); if (l.rate !== '' && l.rate != null) l.rate = r4(Number(l.rate) / f0 * f1); l.uom = u === it.uom ? '' : u; drawReqLines();
 }
 function saveRequest(submit, confirmDup) {
   var r = S.rq.request || {}, urg = $('#rq_urg .on');
@@ -1682,7 +1687,7 @@ function drawRequestView() {
     (r.status === 'deferred' ? '<div class="banner">' + ms('schedule', 'font-size:28px') + '<span>' + esc(opt('deferred')) + ' → ' + fdate(r.deferredUntil) + (r.note ? ' · ' + esc(r.note) : '') + '</span></div>' : r.note ? '<span class="muted">' + ms('chat', 'font-size:16px') + ' ' + esc(r.note) + '</span>' : '') +
     (r.waitingFor.length ? '<div class="banner">' + ms('hourglass_top', 'font-size:28px') + '<span>' + esc(I('waiting').caption) + ': ' + esc(r.waitingFor.join(', ')) + '</span></div>' : '') + '</div>' +
     '<div class="card list">' + r.lines.map(function (l, i) {
-      return '<div class="item" style="flex-wrap:wrap"><span class="grow">' + (l.kind === 'non_catalogue' ? ms('edit_note', 'font-size:18px') + ' ' : '') + '<b>' + esc(l.item) + '</b><br><span class="muted">' + l.qty + ' ' + esc(l.uom || '') +
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow">' + (l.kind === 'non_catalogue' ? ms('edit_note', 'font-size:18px') + ' ' : '') + '<b>' + esc(l.item) + '</b><br><span class="muted">' + (l.asUom ? l.asQty + ' ' + esc(l.asUom) + ' = ' : '') + l.qty + ' ' + esc(l.uom || '') +
         (l.issued ? ' · ' + ms('move_item', 'font-size:16px') + ' ' + l.issued : '') + (l.ordered ? ' · ' + ms('shopping_bag', 'font-size:16px') + ' ' + l.ordered : '') + '</span></span>' +
         (l.toBuy ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('field.to_buy', 'To buy')) + ' ' + l.toBuy + '</span>' : '<span class="chip on">' + ms('check', 'font-size:16px') + '</span>') +
         (!l.item_id && d.canBuy && r.open ? '<button class="btn ghost" style="min-height:40px" onclick="mapLine(' + i + ')">' + ms('link') + esc(T('field.pick_item', 'Pick the item')) + '</button>' : '') +
@@ -1752,14 +1757,21 @@ function drawIssue() {
         (typeof pkReady === 'function' ? pkReady(r.picked, 'givePicked') : '') +
         r.lines.map(function (l, j) {
           return '<div class="line"><div class="row"><b class="grow">' + esc(l.item) + '</b><span class="muted">' + esc(T('field.in_stock', 'In stock')) + ' ' + l.available + '</span></div>' +
-            '<div class="row">' + qtyBox('iq' + i + '_' + j, l.canGive) + '<span class="muted grow">/ ' + l.left + ' ' + esc(l.uom) + '</span>' + (l.canGive < l.left ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('field.to_buy', 'To buy')) + ' ' + r2(l.left - l.canGive) + '</span>' : '') + '</div>' +
+            (l.askedAs ? '<span class="muted">' + esc(T('field.asked', 'Asked')) + ' ' + esc(l.askedAs) + '</span>' : '') +
+            '<div class="row">' + qtyBox('iq' + i + '_' + j, l.canGive) + (!l.batch && l.units && l.units.length > 1 ? '<select id="iu' + i + '_' + j + '" aria-label="' + esc(T('field.unit', 'Unit')) + '" style="min-height:44px;border-radius:10px;font:inherit" onchange="issueUnit(' + i + ',' + j + ',this.value)">' +
+              l.units.map(function (u) { return '<option value="' + esc(u.uom) + '"' + (u.uom === (l._u || l.uom) ? ' selected' : '') + '>' + esc(u.uom) + '</option>'; }).join('') + '</select>' : '') + '<span class="muted grow">/ ' + l.left + ' ' + esc(l.uom) + '</span>' + (l.canGive < l.left ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('field.to_buy', 'To buy')) + ' ' + r2(l.left - l.canGive) + '</span>' : '') + '</div>' +
             (l.batch ? lotLine('is' + i + '_' + j, l.itemId, '', 'iq' + i + '_' + j, '') : '') + '</div>';
         }).join('') + '<button class="btn" onclick="giveIssue(' + i + ')">' + ms('move_item') + esc(T('field.give', 'Give')) + '</button></div>';
     }).join('') : emptyCard('task_alt', 'msg.nothing_waiting', 'Nothing waiting')) + '</main>';
 }
+/** Drop 9.2.2: give in another unit of the item: the box shows the same amount in that unit. */
+function issueUnit(i, j, u) {
+  var l = S.iss[i].lines[j], f0 = unitF(l, l._u || l.uom), f1 = unitF(l, u), q = Number(v('iq' + i + '_' + j)) || 0;
+  l._u = u; $('#iq' + i + '_' + j).value = r4(q * f0 / f1);
+}
 function giveIssue(i) {
   var r = S.iss[i];
-  call('issues.create', { requestId: r.id, lines: r.lines.map(function (l, j) { return Object.assign({ lineId: l.lineId, qty: Number(v('iq' + i + '_' + j)) || 0 }, lotSent('is' + i + '_' + j)); }) }, function (d) {
+  call('issues.create', { requestId: r.id, lines: r.lines.map(function (l, j) { return Object.assign({ lineId: l.lineId, qty: Number(v('iq' + i + '_' + j)) || 0, uom: $('#iu' + i + '_' + j) ? v('iu' + i + '_' + j) : '' }, lotSent('is' + i + '_' + j)); }) }, function (d) {
     r.lines.forEach(function (l, j) { delete S.lotPick['is' + i + '_' + j]; }); S.iss = d.pending; drawIssue(); toast(T('msg.saved', 'Saved') + ' · ' + money(d.result.value), 'move_item'); });
 }
 function runReorder() { call('requests.reorder', {}, function (d) { if (d.none) toast(T('msg.reorder_none', 'Nothing is below its reorder level'), 'check'); else { S.rq = d; S.rqLines = d.request.lines.map(function (l) { return { item_id: l.item_id || '', qty: l.qty, rate: l.rate, purpose: l.purpose, description: l.description, line_kind: l.kind }; }); S.gateNext = 'send'; toast(d.request.no + ': ' + T('msg.check_and_send', 'check it and send it'), 'autorenew'); go('requestForm'); } }); }
@@ -4500,7 +4512,8 @@ function pcCountHtml(c) {
     html += '<div class="card list" id="pcg_' + g.rows[0][0].placeId + '"><b class="row">' + ms('shelves') + esc(g.place) + '</b>' + g.rows.map(function (x) {
       var l = x[0], j = x[1];
       return '<div class="item" style="flex-wrap:wrap"><span class="grow">' + pcLineHead(l) + (l.book !== undefined ? '<br><span class="muted">' + esc(pcT('book', 'Book')) + ' ' + pcNum(l.book) + ' ' + esc(l.uom) + '</span>' : '') + '</span>' +
-        '<label style="min-width:120px">' + esc(pcT('counted', 'Counted')) + ' (' + esc(l.uom) + ')<div class="qty"><input id="pc_q' + j + '" data-f="l_' + l.id + '" inputmode="decimal" value="' + esc(l._typed !== undefined ? l._typed : pcNum(l.counted)) + '"' + (l.status === 'counted' ? '' : ' placeholder="?"') + '></div></label></div>';
+        (l.units && l.units.length > 1 ? pcUnitsHtml(l, j) :
+        '<label style="min-width:120px">' + esc(pcT('counted', 'Counted')) + ' (' + esc(l.uom) + ')<div class="qty"><input id="pc_q' + j + '" data-f="l_' + l.id + '" inputmode="decimal" value="' + esc(l._typed !== undefined ? l._typed : pcNum(l.counted)) + '"' + (l.status === 'counted' ? '' : ' placeholder="?"') + '></div></label>') + '</div>';
     }).join('') + '</div>';
   });
   var items = c.items || [], kinds = c.kind === 'full_count' ? items : items.filter(function (i) { return c.lines.some(function (l) { return l.itemId === i.id; }); });
@@ -4521,14 +4534,32 @@ function pcFoundKeep() {
   (S.pcFound || []).forEach(function (f, k) { if (!$('#pf_it' + k)) return; f.item = v('pf_it' + k); f.place = v('pf_pl' + k); f.qty = v('pf_q' + k); f.bno = v('pf_bn' + k); f.mfg = v('pf_bm' + k); f.exp = v('pf_be' + k); });
   pcLinesKeep();
 }
-function pcLinesKeep() { var c = S.pcv; c.lines.forEach(function (l, j) { if ($('#pc_q' + j)) { var q = v('pc_q' + j); if (q !== pcNum(l.counted)) l._typed = q; } }); }
+function pcLinesKeep() { var c = S.pcv; c.lines.forEach(function (l, j) { if (l.units && l.units.length > 1) { if ($('#pc_q' + j)) l._parts = pcParts(l, j); return; } if ($('#pc_q' + j)) { var q = v('pc_q' + j); if (q !== pcNum(l.counted)) l._typed = q; } }); }
+/** Drop 9.2.2: an item with other units is counted with a box per unit, biggest first (3 BAG + 12 KGS); the stock unit's box is pc_q<j>. */
+function pcUnitOrder(l) { return l.units.slice().sort(function (a, b) { return b.factor - a.factor; }); }
+function pcUnitId(l, j, u) { return u.uom === l.uom ? 'pc_q' + j : 'pc_q' + j + '_' + u.uom; }
+function pcUnitsHtml(l, j) {
+  var had = {}, typed = l._parts;
+  if (typed) typed.forEach(function (p) { had[p.uom] = p.qty; });
+  else if (l.countedAs) l.countedAs.split(' + ').forEach(function (x) { var m = x.split(' '); had[m[1]] = m[0]; });
+  else if (l.counted !== '' && l.counted != null) had[l.uom] = pcNum(l.counted);
+  return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end" data-f="l_' + l.id + '">' + pcUnitOrder(l).map(function (u) {
+    return '<label style="width:92px">' + esc(u.uom) + '<div class="qty"><input id="' + pcUnitId(l, j, u) + '" inputmode="decimal" value="' + esc(had[u.uom] !== undefined ? had[u.uom] : '') + '" oninput="pcUnitSum(' + j + ')"' + (l.status === 'counted' ? '' : ' placeholder="?"') + '></div></label>';
+  }).join('') + '<span class="muted" id="pc_sum' + j + '">' + pcUnitTotal(l, had) + '</span></div>';
+}
+function pcUnitTotal(l, had) {
+  var any = false, t = 0; pcUnitOrder(l).forEach(function (u) { var q = had[u.uom]; if (q !== '' && q !== undefined && q !== null) { any = true; t += (Number(q) || 0) * u.factor; } });
+  return any ? '= ' + pcNum(r4(t)) + ' ' + esc(l.uom) : '';
+}
+function pcParts(l, j) { return pcUnitOrder(l).map(function (u) { var el = $('#' + pcUnitId(l, j, u)); return { uom: u.uom, qty: el ? el.value : '' }; }).filter(function (p) { return p.qty !== ''; }); }
+function pcUnitSum(j) { var l = S.pcv.lines[j], had = {}; pcParts(l, j).forEach(function (p) { had[p.uom] = p.qty; }); $('#pc_sum' + j).innerHTML = pcUnitTotal(l, had); }
 function pcLinesHtml(c) {
   var rev = c.canReview, html = '';
   pcGroups(c.lines).forEach(function (g) {
     html += '<div class="card list"><b class="row">' + ms('shelves') + esc(g.place) + '</b>' + g.rows.map(function (x) {
       var l = x[0], j = x[1];
       return '<div class="item" style="flex-wrap:wrap' + (l.flag ? ';border-left:4px solid #B54708' : '') + '">' + (rev ? '<input type="checkbox" id="pc_rc' + j + '" aria-label="' + esc(pcT('ask_recount', 'Ask to count again')) + '" style="width:24px;height:24px"' + (l.flag ? ' checked' : '') + '>' : '') +
-        '<span class="grow">' + pcLineHead(l) + '<br><span class="muted">' + (l.book !== undefined ? esc(pcT('book', 'Book')) + ' ' + pcNum(l.book) + ' · ' : '') + esc(pcT('counted', 'Counted')) + ' ' + (l.counted === '' ? '—' : pcNum(l.counted)) + ' ' + esc(l.uom) +
+        '<span class="grow">' + pcLineHead(l) + '<br><span class="muted">' + (l.book !== undefined ? esc(pcT('book', 'Book')) + ' ' + pcNum(l.book) + ' · ' : '') + esc(pcT('counted', 'Counted')) + ' ' + (l.counted === '' ? '—' : pcNum(l.counted)) + ' ' + esc(l.uom) + (l.countedAs ? ' (' + esc(l.countedAs) + ')' : '') +
         (l.first !== undefined ? ' · ' + esc(pcT('first', 'First count')) + ' ' + pcNum(l.first) : '') + (l.by ? ' · ' + esc(l.by) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</span></span>' +
         '<span style="text-align:right">' + pcDiff(l.diff) + (l.flag ? '<br><span class="chip" style="background:#FEF0C7;color:#93370D">' + ms('flag', 'font-size:16px') + esc(pcT('flag', 'Check this')) + '</span>' : '') +
         (l.value ? '<br><span class="muted">' + (l.value < 0 ? '−' : '+') + money(Math.abs(l.value)) + '</span>' : '') + '</span></div>';
@@ -4538,7 +4569,7 @@ function pcLinesHtml(c) {
 }
 function saveCounts(then) {
   pcFoundKeep(); var c = S.pcv;
-  call('counts.save', { id: c.id, lines: c.lines.map(function (l, j) { return { id: l.id, qty: $('#pc_q' + j) ? v('pc_q' + j) : '' }; }),
+  call('counts.save', { id: c.id, lines: c.lines.map(function (l, j) { if (l.units && l.units.length > 1 && $('#pc_q' + j)) { var ps = pcParts(l, j); return ps.length ? { id: l.id, parts: ps } : { id: l.id, qty: '' }; } return { id: l.id, qty: $('#pc_q' + j) ? v('pc_q' + j) : '' }; }),
     add: S.pcFound.filter(function (f) { return f.item || f.qty; }).map(function (f) { return { item_id: f.item, location_id: f.place || c.places[0].id, qty: f.qty, batch_no: f.bno || '', mfg_date: f.mfg || '', expiry_date: f.exp || '' }; }) }, function (d) {
     S.pcv = d; S.pcFound = []; gateDone(); if (then) { then(d); return; } PAGES.countView(); toast(pcT('save', 'Save the counts') + ' · ' + d.left + ' ' + pcT('left', 'left to count'), 'save');
   });

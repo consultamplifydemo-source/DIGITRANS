@@ -570,6 +570,26 @@ function dtLineUnit_(item, asked, dflt) {
   if (f == null) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: item.name + ': ' + u + ' is not one of its units (add it on the item: Units)' }]);
   return { uom: u, factor: f };
 }
+/**
+ * Drop 9.2.2: a quantity given in any unit of the item, or in several at once (3 BAG + 12 KGS, for counting).
+ * x: {qty, uom} or {parts: [{qty, uom}]}. Returns {base, as, uom, qty}: base in the stock unit; as = how it was given ('' when in the
+ * stock unit alone); uom and qty when given in one unit. Returns null after adding errors; base null when nothing was given.
+ */
+function dtQtyIn_(item, x, field, errs) {
+  var parts = Array.isArray(x.parts) ? x.parts.filter(function (p) { return p && p.qty !== '' && p.qty != null; }) : (x.qty === '' || x.qty == null ? [] : [{ qty: x.qty, uom: x.uom }]);
+  if (!parts.length) return { base: null, as: '', uom: item.base_uom, qty: null };
+  var base = 0, as = [], n0 = errs.length;
+  parts.forEach(function (p) {
+    var q = Number(p.qty), u = p.uom || item.base_uom, f = dtUomFactor_(item, u);
+    if (isNaN(q) || q < 0) { errs.push({ field: field, message: item.name + ': enter a quantity' }); return; }
+    if (f == null) { errs.push({ field: field, message: item.name + ': ' + u + ' is not one of its units (add it on the item: Units)' }); return; }
+    if (!dtWholeOk_(u, q)) { errs.push({ field: field, message: item.name + ': ' + u + ' takes whole numbers' }); return; }
+    base += q * f; as.push(dtR4_(q) + ' ' + u);
+  });
+  if (errs.length > n0) return null;
+  var one = parts.length === 1 ? (parts[0].uom || item.base_uom) : '';
+  return { base: dtR4_(base), as: one === item.base_uom ? '' : as.join(' + '), uom: one || item.base_uom, qty: one ? Number(parts[0].qty) : null };
+}
 /** A whole number for a counted unit. */
 function dtWholeOk_(uom, qty) {
   var u = Store.find('mdm.uom', function (x) { return x.code === uom; })[0];

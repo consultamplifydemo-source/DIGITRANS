@@ -150,7 +150,9 @@ function apiRequestGet_(p, user) {
     waitingFor: appr && appr.status === 'submitted' ? Store.find('wf.approval_step', function (s) { return s.approval_request_id === appr.id && !s.decision; }).map(function (s) { return names[s.assignee_user_id]; }) : [],
     lines: lines.map(function (l) {
       var it = items[l.item_id] || {};
+      var af = l.entered_uom ? dtUomFactor_(it, l.entered_uom) : null;
       return { id: l.id, item_id: l.item_id, item: it.name || l.description, kind: l.line_kind || 'catalogue', description: l.description || '', uom: l.uom_code, qty: dtNum_(l.qty), rate: dtNum_(l.estimated_rate), purpose: l.purpose, stocked: dtBool_(it.is_stocked),
+        asUom: af ? l.entered_uom : '', asQty: af ? dtNum_(l.entered_qty) : null, asRate: af ? dtR4_(dtNum_(l.estimated_rate) * af) : null,
         service: it.kind === 'service' || l.line_kind === 'service', toConfirm: dtServiceToConfirm_(l), confirmOn: dtServiceConfirmLine_(l),
         available: avail[l.item_id], issued: dtNum_(l.issued_qty), ordered: dtNum_(l.ordered_qty), closed: dtNum_(l.closed_qty), toBuy: dtToBuy_(l) };
     }),
@@ -220,6 +222,10 @@ function apiRequestSave_(p, user) {
       var it = items[l.item_id];
       if (!it) errs.push({ field: 'lines', message: 'Unknown item' });
       else if (allowedCats.length && it.kind !== 'service' && allowedCats.indexOf(it.item_category_id) < 0 && source !== 'reorder_level') errs.push({ field: 'lines', message: it.name + ' is not in a category your department may ask for' });
+      if (it) {   // Drop 9.2.2: asked in another unit of the item (2 BAG): kept as asked, worked in the stock unit
+        var qi = dtQtyIn_(it, { qty: l.qty, uom: l.uom }, 'lines', errs);
+        if (qi && qi.base != null) { l._eu = qi.as ? qi.uom : ''; l._eq = qi.as ? qi.qty : ''; var f22 = qi.as ? dtUomFactor_(it, qi.uom) : 1; l.qty = qi.base; if (l.rate !== undefined && l.rate !== '') l.rate = dtR4_(dtNum_(l.rate) / f22); }
+      }
     } else {
       if (!nonCat && source !== 'reorder_level') errs.push({ field: 'lines', message: 'Your department asks only for catalogue items' });
       if (!(dtNum_(l.rate) > 0)) errs.push({ field: 'lines', message: String(l.description).trim() + ': give an estimated rate' });
@@ -243,7 +249,8 @@ function apiRequestSave_(p, user) {
       var it = l.item_id ? items[l.item_id] : null;
       return tx.insert('purchase.purchase_request_line', { purchase_request_id: r.id, line_no: i + 1, line_kind: it ? (it.kind === 'service' ? 'service' : 'catalogue') : (l.kind === 'service' ? 'service' : 'non_catalogue'),
         item_id: it ? it.id : '', description: it ? '' : String(l.description).trim(), qty: dtNum_(l.qty), uom_code: it ? it.base_uom : (l.uom || 'NOS'),
-        estimated_rate: l.rate !== undefined && l.rate !== '' ? dtNum_(l.rate) : dtNum_(it && it.last_purchase_rate), purpose: l.purpose || '', issued_qty: 0, ordered_qty: 0, closed_qty: 0 });
+        estimated_rate: l.rate !== undefined && l.rate !== '' ? dtNum_(l.rate) : dtNum_(it && it.last_purchase_rate), purpose: l.purpose || '', issued_qty: 0, ordered_qty: 0, closed_qty: 0,
+        entered_qty: it && l._eu ? l._eq : '', entered_uom: it && l._eu ? l._eu : '' });
     });
     var value = Ledger.r2(rows.reduce(function (s, l) { return s + dtNum_(l.qty) * dtNum_(l.estimated_rate); }, 0));
     tx.update('purchase.purchase_request', r.id, { estimated_value: value });
@@ -359,7 +366,8 @@ function apiIssuesPending_(p, user) {
   return Store.find('purchase.purchase_request', dtReqOpen_).map(function (r) {
     var lines = dtReqLines_(r.id).filter(function (l) { return dtBool_((items[l.item_id] || {}).is_stocked) && dtToBuy_(l) > 0 && (bal[l.item_id] || 0) > 1e-9; }).map(function (l) {   // only what the store can give now
       var left = dtToBuy_(l), have = Math.max(0, Ledger.r2(bal[l.item_id] || 0));
-      return { lineId: l.id, itemId: l.item_id, item: items[l.item_id].name, uom: l.uom_code, asked: dtNum_(l.qty), issued: dtNum_(l.issued_qty), left: left, available: have, canGive: Math.min(left, have), batch: Stock.tracked(items[l.item_id]) };
+      return { lineId: l.id, itemId: l.item_id, item: items[l.item_id].name, uom: l.uom_code, asked: dtNum_(l.qty), issued: dtNum_(l.issued_qty), left: left, available: have, canGive: Math.min(left, have), batch: Stock.tracked(items[l.item_id]),
+        units: dtItemUnits_(items[l.item_id]), askedAs: l.entered_uom ? dtNum_(l.entered_qty) + ' ' + l.entered_uom : '' };
     });
     return { id: r.id, no: r.pr_no, date: r.request_date, by: names[r.requested_by], source: r.source, neededBy: r.needed_by, lines: lines, picked: typeof dtPickReady_ === 'function' ? dtPickReady_('issue', r.id) : [] };
   }).filter(function (r) { return r.lines.length; });
@@ -376,6 +384,7 @@ function apiIssueCreate_(p, user) {
   else if (typeof dtPickRequired_ === 'function') dtPickRequired_(user, 'issues', loc);
   (p.lines || []).forEach(function (x) {
     var l = lines.filter(function (y) { return y.id === x.lineId; })[0], q = dtNum_(x.qty);
+    if (l && x.uom && items[l.item_id]) { var e22 = [], qi = dtQtyIn_(items[l.item_id], { qty: x.qty, uom: x.uom }, 'qty', e22); if (e22.length) throw new DtError('invalid', 'invalid', e22); q = qi.base || 0; }   // Drop 9.2.2
     if (!l || q <= 0) return;
     if (q > dtToBuy_(l) + 1e-9) throw new DtError('invalid', 'invalid', [{ field: 'qty', message: items[l.item_id].name + ': only ' + dtToBuy_(l) + ' still asked for' }]);
     var ch = pk ? null : dtLotChosen_(user, items[l.item_id], loc, q, x.lots, x.pick_reason, { field: 'lots' });   // Drop 9.2: batches chosen by the store (else earliest due first)

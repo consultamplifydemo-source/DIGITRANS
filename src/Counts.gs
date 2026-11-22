@@ -215,7 +215,8 @@ function apiPcGet_(p, user) {
     var it = items[l.item_id] || {}, lot = l.lot_id ? Store.get('purchase.stock_lot', l.lot_id) || {} : null, d = dtPcVar_(l);
     var o = { id: l.id, item: it.name || '', itemId: l.item_id, code: it.code || '', uom: it.base_uom || '', place: dtLocPath_(l.location_id), placeId: l.location_id, lotId: l.lot_id || '',
       batch: lot ? lot.lot_no || '' : l.batch_no || '', expiry: lot && lot.expiry_date ? dtYmd_(lot.expiry_date) : l.expiry_date ? dtYmd_(l.expiry_date) : '', found: dtBool_(l.found),
-      status: l.status, counted: l.counted_qty === '' || l.counted_qty == null ? '' : dtNum_(l.counted_qty), by: names[l.counted_by] || '', at: l.counted_at || '', note: l.note || '' };
+      status: l.status, counted: l.counted_qty === '' || l.counted_qty == null ? '' : dtNum_(l.counted_qty), by: names[l.counted_by] || '', at: l.counted_at || '', note: l.note || '',
+      countedAs: l.status === 'recount' && !rev ? '' : l.counted_as || '', units: dtItemUnits_(it) };   // Drop 9.2.2
     if (l.status === 'recount' && !rev) o.counted = '';
     if (!hide) {
       o.book = dtNum_(l.book_qty); o.diff = l.status === 'counted' ? d : null; o.flag = l.status === 'counted' && dtPcFlag_(user, l);
@@ -247,16 +248,23 @@ function apiPcSave_(p, user) {
   dtPcLines_(c).forEach(function (l) { byId[l.id] = l; have[l.item_id + '|' + l.location_id + '|' + (l.lot_id || '') + '|' + (l.lot_id ? '' : dtLotNo_(l.batch_no))] = true; });
   (p.lines || []).forEach(function (x) {
     var l = byId[x.id]; if (!l) return;
+    var as = '';
+    if (x.parts || x.uom) {   // Drop 9.2.2: counted in other units of the item (3 BAG + 12 KGS)
+      var n0 = errs.length, qi = dtQtyIn_(items[l.item_id] || {}, x, 'l_' + l.id, errs);
+      if (errs.length > n0 || !qi || qi.base == null) return;
+      x.qty = qi.base; as = qi.as;
+    }
     if (x.qty === '' || x.qty == null) return;
     var q = Number(x.qty);
     if (isNaN(q) || q < 0) { errs.push({ field: 'l_' + l.id, message: (items[l.item_id] || {}).name + ': enter the quantity counted (0 when there is none)' }); return; }
-    if (l.status === 'counted' && dtNum_(l.counted_qty) === q && String(x.note || '') === String(l.note || '')) return;
-    ups.push({ l: l, q: q, note: String(x.note || '').trim() });
+    if (l.status === 'counted' && dtNum_(l.counted_qty) === q && String(x.note || '') === String(l.note || '') && String(l.counted_as || '') === as) return;
+    ups.push({ l: l, q: q, note: String(x.note || '').trim(), as: as });
   });
   (p.add || []).forEach(function (x, i) {
     if (!x.item_id && (x.qty === '' || x.qty == null)) return;
-    var it = items[x.item_id], q = Number(x.qty), f = 'add' + i;
+    var it = items[x.item_id], q = Number(x.qty), f = 'add' + i, as = '';
     if (!it || !dtBool_(it.is_stocked)) { errs.push({ field: f, message: 'Pick a stocked item' }); return; }
+    if (x.parts || x.uom) { var n1 = errs.length, qa = dtQtyIn_(it, x, f, errs); if (errs.length > n1) return; q = qa && qa.base != null ? qa.base : NaN; as = qa ? qa.as : ''; }   // Drop 9.2.2
     if (places.indexOf(x.location_id) < 0) { errs.push({ field: f, message: it.name + ': pick a place in this count' }); return; }
     if (isNaN(q) || !(q > 0)) { errs.push({ field: f, message: it.name + ': enter the quantity found' }); return; }
     if (c.kind !== 'full_count' && !Object.keys(byId).some(function (k) { return byId[k].item_id === it.id; })) { errs.push({ field: f, message: it.name + ' is not in this count' }); return; }
@@ -268,16 +276,16 @@ function apiPcSave_(p, user) {
     var k = it.id + '|' + x.location_id + '|' + lotId + '|' + (lotId ? '' : no);
     if (have[k]) { errs.push({ field: f, message: it.name + (no ? ' batch ' + no : '') + ' is on the list already for that place: enter it there' }); return; }
     have[k] = true;
-    adds.push({ it: it, loc: x.location_id, q: q, lotId: lotId, no: lotId ? '' : no, mfg: x.mfg_date || '', exp: x.expiry_date || '', note: String(x.note || '').trim() });
+    adds.push({ it: it, loc: x.location_id, q: q, lotId: lotId, no: lotId ? '' : no, mfg: x.mfg_date || '', exp: x.expiry_date || '', note: String(x.note || '').trim(), as: as });
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   if (ups.length || adds.length) Tx.run('count_save', user, function (tx) {
     var now = new Date(), n = dtPcLines_(c).length;
-    ups.forEach(function (u) { tx.update('purchase.physical_count_line', u.l.id, { counted_qty: u.q, book_qty: dtPcBook_(u.l.item_id, u.l.location_id, u.l.lot_id), counted_by: user.id, counted_at: now, status: 'counted', note: u.note }); });
+    ups.forEach(function (u) { tx.update('purchase.physical_count_line', u.l.id, { counted_qty: u.q, counted_as: u.as, book_qty: dtPcBook_(u.l.item_id, u.l.location_id, u.l.lot_id), counted_by: user.id, counted_at: now, status: 'counted', note: u.note }); });
     adds.forEach(function (a) {
       var pl = Store.get('mdm.location', a.loc) || {};
       tx.insert('purchase.physical_count_line', { physical_count_id: c.id, line_no: ++n, item_id: a.it.id, location_id: a.loc, lot_id: a.lotId, batch_no: a.no, mfg_date: a.mfg ? dtDay_(a.mfg) : '', expiry_date: a.exp ? dtDay_(a.exp) : '',
-        book_qty: dtPcBook_(a.it.id, a.loc, a.lotId), counted_qty: a.q, counted_by: user.id, counted_at: now, found: true, status: 'counted', note: a.note, branch_id: pl.branch_id || c.branch_id });
+        book_qty: dtPcBook_(a.it.id, a.loc, a.lotId), counted_qty: a.q, counted_as: a.as, counted_by: user.id, counted_at: now, found: true, status: 'counted', note: a.note, branch_id: pl.branch_id || c.branch_id });
     });
   });
   return apiPcGet_({ id: c.id }, user);

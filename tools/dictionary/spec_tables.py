@@ -882,6 +882,8 @@ t("purchase","purchase_request_line","Purchase request line","D4","C4",True,True
  "issued_qty|numeric(18,4)|Y|||X1||computed: given from stock by the store",
  "ordered_qty|numeric(18,4)|Y|||||computed: put on purchase orders",
  "closed_qty|numeric(18,4)|Y|||||computed: no longer needed",
+ "entered_qty|numeric(18,4)||||||Drop 9.2.2: the quantity as asked, in entered_uom (qty is always in the stock unit)",
+ "entered_uom|text||mdm.uom||||Drop 9.2.2: the unit it was asked in, when not the stock unit",
 ])
 t("purchase","supplier_quote","Supplier quote","D4","C4",True,True,"none","","branch",False,[
  "purchase_request_id|uuid|Y|purchase.purchase_request||||",
@@ -1357,6 +1359,7 @@ t("purchase","physical_count_line","Stock count line","D4","X1",True,True,"none"
  "expiry_date|date||||||",
  "book_qty|numeric(18,4)|Y|||||computed: on hand when counted (when started until then)",
  "counted_qty|numeric(18,4)||||||Base unit",
+ "counted_as|text||||||Drop 9.2.2: as counted, when not in the stock unit alone (3 BAG + 12 KGS)",
  "first_qty|numeric(18,4)||||||The first count, kept when a recount was asked",
  "counted_by|uuid||mdm.user||||",
  "counted_at|timestamptz||||||",

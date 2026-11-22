@@ -150,6 +150,7 @@ var HELP_TOPICS = [
       ['Confirm a service', 'For a service, tap Confirm service done once the work is finished, so the vendor\'s bill can be passed.']
     ],
     ifs: [
+      ['It comes in bags or boxes', 'Pick the unit next to the quantity (2 BAG). The request keeps it as asked and works it out in the stock unit; the rate follows the unit.'],
       ['The store has it', 'The store gives it to you from stock. Purchase is not involved.'],
       ['It was deferred', 'Purchase has set a later date. The notice tells you the date.'],
       ['It was turned down', 'The notice gives the reason. Send a new request if it is still needed.'],
@@ -638,6 +639,7 @@ var HELP_TOPICS = [
       ['The rest goes to Purchase', 'What you could not give appears on Purchase\'s To buy list.']
     ],
     ifs: [
+      ['Giving in bags or boxes', 'Pick the unit next to the quantity: the box shows the same amount in that unit. Stock goes out in the stock unit. Items kept by batch are given in the stock unit.'],
       ['Checking reorder levels', 'Tap Check reorder levels. It makes a draft request for items at or below their reorder level; check it and send it. Nothing is bought until someone sends a request.']
     ],
     rel: ['request', 'stock_alerts', 'stock'] },
@@ -763,6 +765,7 @@ var HELP_TOPICS = [
       ['Cycle plan', 'The Cycle plan tab lists the items held in a place with their class (A, B or C), when they were last counted and whether they are due. Count today’s items starts a cycle count of the first ones due.']
     ],
     ifs: [
+      ['The item comes in bags and loose', 'Count each unit in its own box: full bags, then the loose kilos or packs. The total in the stock unit shows beside them, and the count keeps how it was counted.'],
       ['There are no differences', 'Closing simply closes the count.'],
       ['There are differences', 'They go to one stock adjustment as counting mistakes. Within the approval limit it posts at once; above it, it waits in Approvals for someone other than the person who closed the count.'],
       ['The adjustment is rejected or withdrawn', 'The count comes back to be checked: ask for a recount or close it again.'],

@@ -2330,6 +2330,7 @@ UI_TEXT = [
  ("ic.credit_note_theirs_open", "Their credit note not yet posted by us", "उनका क्रेडिट नोट हमने अभी पोस्ट नहीं किया", "അവരുടെ ക്രെഡിറ്റ് നോട്ട് നമ്മൾ ഇതുവരെ പോസ്റ്റ് ചെയ്തിട്ടില്ല"),
  ("ic.debit_note_ours_open", "Our debit note not yet posted by them", "हमारा डेबिट नोट उन्होंने अभी पोस्ट नहीं किया", "നമ്മുടെ ഡെബിറ്റ് നോട്ട് അവർ ഇതുവരെ പോസ്റ്റ് ചെയ്തിട്ടില്ല"),
  ("ic.debit_note_theirs_open", "Their debit note not yet posted by us", "उनका डेबिट नोट हमने अभी पोस्ट नहीं किया", "അവരുടെ ഡെബിറ്റ് നോട്ട് നമ്മൾ ഇതുവരെ പോസ്റ്റ് ചെയ്തിട്ടില്ല"),
+ ("field.asked", "Asked", "माँगा", "ചോദിച്ചത്"),
  ("icn.from_group", "From group companies", "समूह की कंपनियों से", "ഗ്രൂപ്പ് കമ്പനികളിൽ നിന്ന്"),
  ("icn.take", "Take it in", "इसे लें", "ഇത് എടുക്കുക"),
  ("icn.their_note", "Their note", "उनका नोट", "അവരുടെ നോട്ട്"),
