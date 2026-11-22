@@ -1,0 +1,290 @@
+/**
+ * Drop 8.6.3: trading between group companies kept in this DigiTrans (design work/drop86/design.md).
+ * A group company is linked on Group companies: the company in this DigiTrans (company_ref_id) and the party it trades as here.
+ * - Its approved purchase order to us shows here under Orders from group companies; the sales order made from it keeps ic_po_id.
+ * - Our bill to it makes a bill from a group company (purchase.ic_bill) in its books. It always waits for its Accounts (decision 3):
+ *   posting runs the usual three-way match against its order and the goods its store accepted, so each side approves and posts
+ *   in its own books.
+ * - Group balances set our books against theirs (bills between us, with what explains a difference) and record settling what
+ *   staff transfers left owed (Due to / Due from group companies).
+ */
+var IC_ACTIONS = {
+  'ic.orders': { p: 'sales.sales_order.create', fn: function (p, u) { return apiIcOrders_(p, u); } },
+  'ic.makeOrder': { p: 'sales.sales_order.create', fn: function (p, u) { return apiIcMakeOrder_(p, u); } },
+  'ic.bills': { p: 'purchase.ic_bill.view', fn: function (p, u) { return apiIcBills_(p, u); } },
+  'ic.post': { p: 'purchase.ic_bill.edit', fn: function (p, u) { return apiIcPost_(p, u); } },
+  'ic.decline': { p: 'purchase.ic_bill.edit', fn: function (p, u) { return apiIcDecline_(p, u); } },
+  'ic.balances': { p: 'fin.ic_settlement.view', fn: function (p, u) { return apiIcBalances_(p, u); } },
+  'ic.settle': { p: 'fin.ic_settlement.create', fn: function (p, u) { return apiIcSettle_(p, u); } }
+};
+/** Set while a bill from a group company is being posted, so the supplier bill save marks it posted in the same save. */
+var DT_IC_POSTING_ = null;
+
+/* ---------------------------------------------------------------- links */
+function dtIcAcross_(fn) { return Store.acrossCompanies(fn); }
+function dtIcCo_(id) { return dtIcAcross_(function () { return Store.get('mdm.company', id); }) || {}; }
+/** The group companies a company has linked: other company id → {entityId, name, partyId}. */
+function dtIcLinks_(companyId) {
+  var out = {};
+  dtIcAcross_(function () { return Store.find('mdm.group_entity', function (g) { return g.company_id === companyId && g.company_ref_id && g.status === 'active'; }); })
+    .forEach(function (g) { if (g.company_ref_id !== companyId && !out[g.company_ref_id]) out[g.company_ref_id] = { entityId: g.id, name: g.name, partyId: g.party_id || '' }; });
+  return out;
+}
+/** The party that stands for another group company in a company's books ('' when not linked). */
+function dtIcPartyFor_(companyId, otherId) { var l = dtIcLinks_(companyId)[otherId]; return l ? l.partyId : ''; }
+/** The group company a party of a company stands for ('' when it is an outside party). */
+function dtIcCompanyOfParty_(companyId, partyId) {
+  if (!partyId) return '';
+  var l = dtIcLinks_(companyId), k;
+  for (k in l) if (l[k].partyId === partyId) return k;
+  return '';
+}
+function dtIcItemsOf_(companyId) { return dtIcAcross_(function () { return Store.find('mdm.item', function (i) { return i.company_id === companyId && !i.deleted_at; }); }); }
+/** Our item for one of theirs: the same barcode, else the same name, else the same code (each company keeps its own item list). */
+function dtIcItemMatch_(their, ours) {
+  var norm = function (s) { return String(s || '').trim().toLowerCase(); };
+  var act = ours.filter(function (i) { return i.status !== 'inactive'; });
+  var by = function (k) { var v = norm(their[k]); return v ? act.filter(function (i) { return norm(i[k]) === v; })[0] : null; };
+  return by('barcode') || by('name') || by('code') || null;
+}
+function dtIcNotLinked_(otherName) { return (otherName ? otherName + ': n' : 'N') + 'ot linked. On Group companies, pick it as the company in this DigiTrans and the party it trades as.'; }
+
+/* ---------------------------------------------------------------- orders from group companies (the seller) */
+/** ic.orders: approved purchase orders of group companies to us, with the sales order made from each. */
+function apiIcOrders_(p, user) {
+  var me = user.companyId, mine = dtIcLinks_(me), taken = {}, out = [];
+  Store.find('sales.sales_order', function (o) { return o.company_id === me && o.ic_po_id && o.status !== 'cancelled'; }).forEach(function (o) { taken[o.ic_po_id] = o; });
+  Store.all('mdm.company').forEach(function (c) {
+    if (c.id === me || c.deleted_at) return;
+    var vp = dtIcPartyFor_(c.id, me); if (!vp) return;
+    var items = {}; dtIcItemsOf_(c.id).forEach(function (i) { items[i.id] = i; });
+    dtIcAcross_(function () { return Store.find('purchase.purchase_order', function (o) { return o.company_id === c.id && o.vendor_party_id === vp && ['approved', 'part_received'].indexOf(o.status) >= 0; }); }).forEach(function (o) {
+      var so = taken[o.id];
+      out.push({ id: o.id, no: o.po_no, date: o.po_date, company: dtCoName_(c), companyId: c.id, total: dtNum_(o.total_value), linked: !!(mine[c.id] && mine[c.id].partyId),
+        order: so ? { id: so.id, no: so.so_no, status: so.status } : null,
+        lines: dtIcAcross_(function () { return dtPoLines_(o.id); }).map(function (l) { return { item: (items[l.item_id] || {}).name || '', qty: dtNum_(l.qty), uom: l.uom_code }; }) });
+    });
+  });
+  return { rows: out.sort(function (a, b) { return (a.order ? 1 : 0) - (b.order ? 1 : 0) || String(b.date).localeCompare(String(a.date)); }) };
+}
+/** The customer that stands for another group company here. */
+function dtIcCustomerFor_(user, otherId) {
+  var party = dtIcPartyFor_(user.companyId, otherId), name = dtCoName_(dtIcCo_(otherId));
+  if (!party) throw new DtError('invalid', dtIcNotLinked_(name));
+  var cust = dtCustomerByParty_(party);
+  if (!cust || cust.status !== 'active') throw new DtError('invalid', dtParty_(party).name + ' is not an active customer here: give the party the customer role under Parties');
+  return cust;
+}
+/** Checked when a sales order is first saved with icPoId: an order to us from that group company, not already met by another sales order. */
+function dtIcPoCheck_(poId, user, cust) {
+  var o = dtIcAcross_(function () { return Store.get('purchase.purchase_order', poId); });
+  if (!o || o.company_id === user.companyId || dtIcPartyFor_(o.company_id, user.companyId) !== o.vendor_party_id) throw new DtError('invalid', 'invalid', [{ field: 'icPoId', message: 'Not an order to us from a group company' }]);
+  if (dtIcPartyFor_(user.companyId, o.company_id) !== cust.party_id) throw new DtError('invalid', 'invalid', [{ field: 'customerId', message: 'The customer must be the group company that placed the order' }]);
+  if (Store.find('sales.sales_order', function (s) { return s.ic_po_id === poId && s.status !== 'cancelled'; }).length) throw new DtError('invalid', 'invalid', [{ field: 'icPoId', message: 'A sales order is already made from that order' }]);
+  return o.id;
+}
+/** ic.makeOrder: a draft sales order from a group company's purchase order: our items (same barcode, name or code), its quantities in our stock unit, its rates before tax. */
+function apiIcMakeOrder_(p, user) {
+  var o = dtIcAcross_(function () { return Store.get('purchase.purchase_order', p.poId); });
+  if (!o) throw new DtError('not_found', 'Not found');
+  if (o.company_id === user.companyId || dtIcPartyFor_(o.company_id, user.companyId) !== o.vendor_party_id) throw new DtError('invalid', 'This order is not to us');
+  if (['approved', 'part_received'].indexOf(o.status) < 0) throw new DtError('invalid', 'That order is ' + String(o.status).replace(/_/g, ' '));
+  var cust = dtIcCustomerFor_(user, o.company_id), ours = dtIcItemsOf_(user.companyId), theirs = {}, errs = [];
+  dtIcItemsOf_(o.company_id).forEach(function (i) { theirs[i.id] = i; });
+  var lines = dtIcAcross_(function () { return dtPoLines_(o.id); }).map(function (l, i) {
+    var their = theirs[l.item_id] || {}, it = dtIcItemMatch_(their, ours);
+    if (!it) { errs.push({ field: 'line' + i, message: (their.name || 'An item') + ': we have no item with the same name, code or barcode' }); return null; }
+    var f = dtLineF_(l);
+    return { item_id: it.id, qty: dtR4_(dtNum_(l.qty) * f), uom: it.base_uom, price: dtR4_(dtNum_(l.net_rate) / f) };
+  });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  return apiOrderSave_({ customerId: cust.id, customer_po_no: o.po_no, icPoId: o.id, lines: lines }, user);
+}
+/** For the order screen: the group company's order a sales order meets. */
+function dtIcOrderInfo_(so) {
+  if (!so || !so.ic_po_id) return null;
+  var o = dtIcAcross_(function () { return Store.get('purchase.purchase_order', so.ic_po_id); }) || {};
+  return { poNo: o.po_no || '', company: dtCoName_(dtIcCo_(o.company_id)) };
+}
+
+/* ---------------------------------------------------------------- our bill becomes a bill in their books */
+/** Called in the save that posts our bill: when the customer is a group company here, its books get a bill waiting for its Accounts. */
+function dtIcBillOut_(tx, user, inv, calc) {
+  var other = dtIcCompanyOfParty_(user.companyId, inv.customer_party_id); if (!other) return null;
+  var o = Store.get('sales.sales_order', inv.sales_order_id) || {}, br = Store.get('mdm.branch', inv.branch_id) || {};
+  var vp = dtIcPartyFor_(other, user.companyId), theirs = dtIcItemsOf_(other), probs = [];
+  if (!vp) probs.push('No party stands for ' + user.companyName + ' here: link it on Group companies');
+  var lines = calc.map(function (c) {
+    var f = dtLineF_(c.l), q = dtR4_(c.q * f), it = dtIcItemMatch_(c.it, theirs);
+    if (!it) probs.push(c.it.name + ': no item here with the same name, code or barcode');
+    return { item_id: it ? it.id : '', name: c.it.name, qty: q, uom: c.it.base_uom, rate: dtR4_(c.taxable / q), taxable: c.taxable, tax_code_id: c.tc.id, gst: dtNum_(c.tc.gst_rate),
+      cgst: c.g.cgst, sgst: c.g.sgst, igst: c.g.igst, cess: c.g.cess };
+  });
+  var head = dtIcAcross_(function () { return Store.find('mdm.branch', function (b) { return b.company_id === other && !b.deleted_at; }); })
+    .sort(function (a, b) { return (a.branch_type === 'head_office' ? 0 : 1) - (b.branch_type === 'head_office' ? 0 : 1); })[0] || {};
+  var row, was = Store._co;
+  Store.scope(other);   // its order and its party are checked in its own books
+  try {
+    row = tx.insert('purchase.ic_bill', { company_id: other, branch_id: head.id || '', from_company_id: user.companyId, invoice_id: inv.id, invoice_no: inv.invoice_no, invoice_date: inv.invoice_date,
+      vendor_party_id: vp, purchase_order_id: o.ic_po_id || '', seller_gstin: br.gstin || '', lines: JSON.stringify(lines),
+      taxable_value: dtNum_(inv.taxable_value), tax_total: dtNum_(inv.tax_total), total_value: dtNum_(inv.grand_total), problem: probs.join('; '), status: 'waiting' });
+  } finally { Store.scope(was); }
+  dtTrNotifyIn_(tx, other, 'purchase.ic_bill.edit', 'Bill ' + inv.invoice_no + ' from ' + user.companyName + ' for ₹' + dtNum_(inv.grand_total).toLocaleString('en-IN') + ': check and post it under Supplier bills › Bills from group companies', 'pbills');
+  return row;
+}
+/** For our bill's screen: what became of it in the group company's books. */
+function dtIcInvoiceInfo_(inv) {
+  var b = dtIcAcross_(function () { return Store.find('purchase.ic_bill', function (x) { return x.invoice_id === inv.id; })[0]; });
+  if (!b) return null;
+  var sb = b.supplier_bill_id ? dtIcAcross_(function () { return Store.get('purchase.supplier_bill', b.supplier_bill_id); }) : null;
+  return { company: dtCoName_(dtIcCo_(b.company_id)), status: b.status, billNo: sb ? sb.bill_no : '', billStatus: sb ? sb.status : '', reason: b.decline_reason || '', problem: b.problem || '' };
+}
+
+/* ---------------------------------------------------------------- bills from group companies (the buyer) */
+function dtIcBillView_(b, user) {
+  var items = dtItemsById_(), names = dtNames_(), lines = dtPayJson_(b.lines, []);
+  var po = b.purchase_order_id ? Store.get('purchase.purchase_order', b.purchase_order_id) : null, sb = b.supplier_bill_id ? Store.get('purchase.supplier_bill', b.supplier_bill_id) : null;
+  return { id: b.id, version: b.version, from: dtCoName_(dtIcCo_(b.from_company_id)), no: b.invoice_no, date: b.invoice_date, vendor: b.vendor_party_id ? dtParty_(b.vendor_party_id).name : '',
+    taxable: dtNum_(b.taxable_value), tax: dtNum_(b.tax_total), total: dtNum_(b.total_value), status: b.status, problem: b.problem || '', reason: b.decline_reason || '',
+    decidedBy: names[b.decided_by] || '', po: po ? { id: po.id, no: po.po_no } : null,
+    orders: b.status === 'waiting' && b.vendor_party_id ? Store.find('purchase.purchase_order', function (o) { return o.vendor_party_id === b.vendor_party_id && ['approved', 'part_received', 'received'].indexOf(o.status) >= 0; }).map(function (o) { return { id: o.id, no: o.po_no }; }) : [],
+    bill: sb ? { id: sb.id, no: sb.bill_no, status: sb.status } : null,
+    lines: lines.map(function (l) { return { item: l.item_id ? (items[l.item_id] || {}).name || l.name : '', theirItem: l.name, qty: dtNum_(l.qty), uom: l.uom, rate: dtNum_(l.rate), taxable: dtNum_(l.taxable), gst: dtNum_(l.gst) }; }) };
+}
+/** ic.bills: bills group companies sent us, waiting first. */
+function apiIcBills_(p, user) {
+  var rows = Store.find('purchase.ic_bill', function (b) { return b.company_id === user.companyId && (!p.status || b.status === p.status); })
+    .sort(function (a, b) { return (a.status === 'waiting' ? 0 : 1) - (b.status === 'waiting' ? 0 : 1) || new Date(b.invoice_date) - new Date(a.invoice_date); }).slice(0, 100);
+  return { rows: rows.map(function (b) { return dtIcBillView_(b, user); }), canPost: user.can('purchase.ic_bill.edit') };
+}
+/**
+ * ic.post: our Accounts posts a bill from a group company as a supplier bill against our order (the one their sales order was
+ * made from, or one picked here). Each line goes to the order line of the same item, in that line's unit. The goods must be
+ * received and accepted first; then the usual match posts it or holds it on a rate or GST difference.
+ */
+function apiIcPost_(p, user) {
+  var b = Store.get('purchase.ic_bill', p.id); if (!b) throw new DtError('not_found', 'Not found');
+  if (b.status !== 'waiting') throw new DtError('invalid', 'This bill is ' + b.status);
+  if (p.version !== undefined && p.version !== null && p.version !== '' && Number(p.version) !== Number(b.version)) throw new DtError('changed', 'msg.record_changed');
+  if (!b.vendor_party_id) throw new DtError('invalid', dtIcNotLinked_(dtCoName_(dtIcCo_(b.from_company_id))));
+  var poId = p.poId || b.purchase_order_id;
+  if (!poId) throw new DtError('invalid', 'invalid', [{ field: 'poId', message: 'Pick our order they billed against' }]);
+  var o = Store.get('purchase.purchase_order', poId);
+  if (!o || o.vendor_party_id !== b.vendor_party_id) throw new DtError('invalid', 'invalid', [{ field: 'poId', message: 'That order is not to them' }]);
+  var pls = dtPoLines_(o.id), items = dtItemsById_(), errs = [], used = {};
+  var want = dtPayJson_(b.lines, []).map(function (l, i) {
+    if (!l.item_id) { errs.push({ field: 'line' + i, message: l.name + ': we have no item with that name, code or barcode. Add it, or ask them to correct the bill.' }); return null; }
+    var pl = pls.filter(function (x) { return x.item_id === l.item_id && !used[x.id] && dtBillable_P_(x) > 0; })[0] || pls.filter(function (x) { return x.item_id === l.item_id && !used[x.id]; })[0];
+    if (!pl) { errs.push({ field: 'line' + i, message: l.name + ': not on order ' + o.po_no }); return null; }
+    used[pl.id] = true;
+    var f = dtLineF_(pl), q = dtR4_(dtNum_(l.qty) / f), it = items[l.item_id] || {}, can = dtBillable_P_(pl), tol = can * dtNum_(it.qty_tolerance_pct) / 100;
+    if (q > can + tol + 1e-9) errs.push({ field: 'line' + i, message: it.name + ': billed ' + q + ' ' + pl.uom_code + ', our store has accepted ' + can + ' not yet billed. Post it once the goods are received.' });
+    return { poLineId: pl.id, qty: q, rate: dtR4_(dtNum_(l.rate) * f), tax_code_id: l.tax_code_id };
+  });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  DT_IC_POSTING_ = { id: b.id, version: b.version };
+  var bill;
+  try { bill = apiPBillCreate_({ poId: o.id, vendor_bill_no: b.invoice_no, vendor_bill_date: b.invoice_date, vendor_gstin: b.seller_gstin || '', lines: want }, user); }
+  finally { DT_IC_POSTING_ = null; }
+  return { bill: bill, row: dtIcBillView_(Store.get('purchase.ic_bill', b.id), user) };
+}
+/** Inside the supplier bill save (Purchase.gs): the bill from a group company it came from is posted. */
+function dtIcMarkPosted_(tx, user, billId) {
+  if (!DT_IC_POSTING_) return;
+  tx.update('purchase.ic_bill', DT_IC_POSTING_.id, { status: 'posted', supplier_bill_id: billId, decided_by: user.id, decided_at: new Date() }, DT_IC_POSTING_.version);
+  tx.log('purchase.ic_bill', DT_IC_POSTING_.id, 'post', 'Posted as our supplier bill');
+}
+/** ic.decline: turned down with a reason; the company that billed is told (it corrects it with a credit note). */
+function apiIcDecline_(p, user) {
+  var b = Store.get('purchase.ic_bill', p.id); if (!b) throw new DtError('not_found', 'Not found');
+  if (b.status !== 'waiting') throw new DtError('invalid', 'This bill is ' + b.status);
+  var why = String(p.reason || '').trim();
+  if (!why) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why, so they can correct it' }]);
+  Tx.run('ic_decline', user, function (tx) {
+    tx.update('purchase.ic_bill', b.id, { status: 'declined', decline_reason: why, decided_by: user.id, decided_at: new Date() }, p.version);
+    tx.log('purchase.ic_bill', b.id, 'reject', why);
+    dtTrNotifyIn_(tx, b.from_company_id, 'sales.invoice.issue', user.companyName + ' turned down bill ' + b.invoice_no + ': ' + why + '. Correct it with a credit note.', 'invoices');
+  });
+  return dtIcBillView_(Store.get('purchase.ic_bill', b.id), user);
+}
+
+/* ---------------------------------------------------------------- group balances */
+/** What staff transfers left owed between two companies, as each recorded its settlements. */
+function dtIcGroup_(me, other) {
+  var seps = dtIcAcross_(function () { return Store.find('hr.separation', function (s) { return s.kind === 'transfer' && s.carried && ((s.company_id === me && s.to_company_id === other) || (s.company_id === other && s.to_company_id === me)); }); });
+  var weOwe = 0, theyOwe = 0, transfers = [];
+  seps.forEach(function (s) {
+    var c = dtPayJson_(s.carried, {}), g = c.gratuity ? dtNum_(c.gratuity.amount) : 0, fromMe = s.company_id === me;
+    var l = (c.loans || []).filter(function (x) { return x.kind !== 'recovery'; }).reduce(function (a, x) { return a + dtNum_(x.amount); }, 0);
+    // the company the person left owes the gratuity earned there to the one they joined; the one they joined owes the loans it now recovers
+    if (fromMe) { weOwe += g; theyOwe += l; } else { theyOwe += g; weOwe += l; }
+    var e = dtTrEmp_(s.employee_id) || {};
+    transfers.push({ employee: dtEmpName_(e), out: fromMe, gratuity: g, loans: Ledger.r2(l), lastDay: dtYmd_(s.approved_last_day || s.proposed_last_day), takenOver: !!s.taken_over_at });
+  });
+  var st = dtIcAcross_(function () { return Store.find('fin.ic_settlement', function (x) { return x.status === 'posted' && ((x.company_id === me && x.other_company_id === other) || (x.company_id === other && x.other_company_id === me)); }); });
+  var paid = 0, received = 0, theirPaid = 0, theirReceived = 0;
+  st.forEach(function (x) { var a = dtNum_(x.amount); if (x.company_id === me) { if (x.direction === 'paid') paid += a; else received += a; } else if (x.direction === 'paid') theirPaid += a; else theirReceived += a; });
+  var r = Ledger.r2;
+  return { any: seps.length + st.length > 0, weOwe: r(weOwe - paid), theyOwe: r(theyOwe - received), net: r((theyOwe - received) - (weOwe - paid)),
+    theirNet: r((theyOwe - theirPaid) - (weOwe - theirReceived)), paid: r(paid), received: r(received), theirPaid: r(theirPaid), theirReceived: r(theirReceived), transfers: transfers,
+    settlements: st.sort(function (a, b) { return new Date(b.settle_date) - new Date(a.settle_date); }).map(function (x) {
+      return { id: x.id, ours: x.company_id === me, direction: x.direction, date: x.settle_date, amount: dtNum_(x.amount), reference: x.reference || '' }; }) };
+}
+/** Open items of a party in a company's books: receivable and payable balances. */
+function dtIcOpen_(co, party) {
+  var out = { recv: 0, pay: 0 }; if (!party) return out;
+  dtIcAcross_(function () { return Store.find('fin.open_item', function (x) { return x.company_id === co && x.party_id === party && x.status !== 'cancelled'; }); }).forEach(function (x) {
+    if (x.side === 'receivable') out.recv += dtNum_(x.balance); else if (x.side === 'payable') out.pay += dtNum_(x.balance);
+  });
+  out.recv = Ledger.r2(out.recv); out.pay = Ledger.r2(out.pay);
+  return out;
+}
+/** ic.balances: per group company, our books against theirs. */
+function apiIcBalances_(p, user) {
+  var me = user.companyId, mine = dtIcLinks_(me), rows = [];
+  Store.all('mdm.company').forEach(function (c) {
+    if (c.id === me || c.deleted_at) return;
+    var theirs = dtIcLinks_(c.id), myParty = (mine[c.id] || {}).partyId || '', theirParty = (theirs[me] || {}).partyId || '', grp = dtIcGroup_(me, c.id);
+    if (!mine[c.id] && !theirs[me] && !grp.any) return;
+    var a = dtIcOpen_(me, myParty), b = dtIcOpen_(c.id, theirParty);
+    var ourNet = Ledger.r2(a.recv - a.pay), theirNet = Ledger.r2(b.pay - b.recv), diff = Ledger.r2(ourNet - theirNet), items = [];
+    dtIcAcross_(function () { return Store.find('purchase.ic_bill', function (x) { return (x.company_id === c.id && x.from_company_id === me) || (x.company_id === me && x.from_company_id === c.id); }); }).forEach(function (x) {
+      var ours = x.from_company_id === me, sb = x.supplier_bill_id ? dtIcAcross_(function () { return Store.get('purchase.supplier_bill', x.supplier_bill_id); }) : null, amt = dtNum_(x.total_value);
+      if (!sb || sb.status !== 'posted') items.push({ kind: ours ? 'ours_open' : 'theirs_open', no: x.invoice_no, date: x.invoice_date, status: sb ? sb.status : x.status, amount: amt, effect: ours ? amt : -amt, icId: ours ? '' : x.id });
+      else if (dtNum_(sb.tds_amount)) items.push({ kind: ours ? 'tds_theirs' : 'tds_ours', no: x.invoice_no, date: x.invoice_date, status: 'posted', amount: dtNum_(sb.tds_amount), effect: ours ? dtNum_(sb.tds_amount) : -dtNum_(sb.tds_amount) });
+    });
+    var explained = Ledger.r2(items.reduce(function (s, x) { return s + x.effect; }, 0));
+    rows.push({ id: c.id, name: dtCoName_(c), linked: { ours: !!myParty, theirs: !!theirParty },
+      trade: { ours: a, theirs: b, ourNet: ourNet, theirNet: theirNet, diff: diff, items: items, unexplained: Ledger.r2(diff - explained) }, group: grp });
+  });
+  return { rows: rows, canSettle: user.can('fin.ic_settlement.create'),
+    banks: Store.find('mdm.bank_account', function (x) { return x.company_id === me && x.account_kind !== 'cash'; }).map(function (x) { var l = Store.get('mdm.ledger', x.ledger_id) || {}; return { id: x.id, name: l.name || x.bank_name }; }) };
+}
+/** ic.settle: we paid what staff transfers left us owing a group company, or it paid us; posted in our books only (it records its own side). */
+function apiIcSettle_(p, user) {
+  var co = p.companyId && p.companyId !== user.companyId ? Store.get('mdm.company', p.companyId) : null, errs = [];
+  if (!co) errs.push({ field: 'companyId', message: 'Pick a group company' });
+  if (['paid', 'received'].indexOf(p.direction) < 0) errs.push({ field: 'direction', message: 'msg.required' });
+  var amt = Ledger.r2(p.amount);
+  if (!(amt > 0)) errs.push({ field: 'amount', message: 'Enter the amount' });
+  var g = co ? dtIcGroup_(user.companyId, co.id) : null;
+  if (g && amt > 0 && p.direction === 'paid' && amt > g.weOwe + 0.005) errs.push({ field: 'amount', message: 'We owe them ₹' + g.weOwe.toLocaleString('en-IN') + ' for staff transfers' });
+  if (g && amt > 0 && p.direction === 'received' && amt > g.theyOwe + 0.005) errs.push({ field: 'amount', message: 'They owe us ₹' + g.theyOwe.toLocaleString('en-IN') + ' for staff transfers' });
+  var bank = Store.find('mdm.bank_account', function (x) { return x.company_id === user.companyId && x.id === p.bankAccountId; })[0];
+  if (!bank) errs.push({ field: 'bankAccountId', message: 'Pick a bank account' });
+  else if (bank.account_kind === 'cash') errs.push({ field: 'bankAccountId', message: 'Settle between group companies through the bank' });
+  var ref = String(p.reference || '').trim();
+  if (!ref) errs.push({ field: 'reference', message: 'msg.required' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var date = dtDay_(p.date), name = dtCoName_(co), paid = p.direction === 'paid';
+  Tx.run('ic_settle', user, function (tx) {
+    var row = tx.insert('fin.ic_settlement', { other_company_id: co.id, direction: p.direction, settle_date: date, amount: amt, bank_account_id: bank.id, reference: ref, note: p.note || '', status: 'posted' });
+    var je = Ledger.post(tx, user, { voucherType: paid ? 'payment' : 'receipt', date: date, sourceTable: 'fin.ic_settlement', sourceId: row.id, module: 'C1', narration: (paid ? 'Paid to ' : 'Received from ') + name + ' · ' + ref,
+      lines: paid ? [{ ledger_id: Ledger.setting(user, 'ledger.group_payable'), debit: amt, line_narration: 'Owed to ' + name }, { ledger_id: bank.ledger_id, credit: amt }]
+        : [{ ledger_id: bank.ledger_id, debit: amt }, { ledger_id: Ledger.setting(user, 'ledger.group_receivable'), credit: amt, line_narration: 'Owed by ' + name }] });
+    tx.update('fin.ic_settlement', row.id, { journal_entry_id: je.id });
+    tx.log('fin.ic_settlement', row.id, 'post', (paid ? 'Paid to ' : 'Received from ') + name + ' ₹' + amt + ' · ' + ref);
+    dtTrNotifyIn_(tx, co.id, 'fin.ic_settlement.create', user.companyName + (paid ? ' paid you ₹' : ' received ₹') + amt.toLocaleString('en-IN') + (paid ? '' : ' from you') + ' for staff transfers (' + ref + '): record it under Group balances', 'groupBalances');
+  });
+  return apiIcBalances_({}, user);
+}

@@ -175,6 +175,7 @@ function apiOrderGet_(p, user) {
     id: o.id, version: o.version, no: o.so_no, date: o.order_date, customerId: cust.id, customer: pt.name, status: o.status, credit: o.credit_check,
     taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), po: o.customer_po_no, shippingId: o.shipping_address_id, taxInclusive: dtBool_(o.tax_inclusive),
     archived: !!o._archived, canArchive: user.can('sales.sales_order.edit') || user.can('cfg.archive_policy.edit'),
+    ic: typeof dtIcOrderInfo_ === 'function' ? dtIcOrderInfo_(o) : null,
     createdByMe: o.created_by === user.id, approval: req ? req.status : null, waitingFor: holds.map(function (r) {
       var tt = Store.get('mdm.transaction_type', r.transaction_type_id) || {};
       var names = Store.find('wf.approval_step', function (s) { return s.approval_request_id === r.id && !s.decision; }).map(function (s) { return (Store.get('mdm.user', s.assignee_user_id) || {}).display_name; });
@@ -252,11 +253,14 @@ function apiOrderSave_(p, user) {
   var priced = dtPriceOrder_(user, cust, ship ? dtPos_(user, ship, dtParty_(cust.party_id)) : null, p.lines, !!p.tax_inclusive, date);
   var bill = dtBillAddr_(cust.party_id);
   if (!bill) throw new DtError('invalid', 'invalid', [{ field: 'customerId', message: 'This customer has no address' }]);
+  // Drop 8.6.3: an order made from a group company's purchase order keeps it (checked once, when first saved)
+  var icPo = !before && p.icPoId && typeof dtIcPoCheck_ === 'function' ? dtIcPoCheck_(p.icPoId, user, cust) : '';
   var res = {};
   Tx.run(before ? 'order_edit' : 'order_create', user, function (tx) {
     var ch = { order_date: date, order_type: 'standard', customer_party_id: cust.party_id, customer_po_no: p.customer_po_no || '', ship_from_location_id: dtDefaultLoc_(user),
       shipping_address_id: (ship || bill).id, payment_term_id: cust.payment_term_id, salesperson_employee_id: cust.salesperson_employee_id || '',
-      taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, credit_check: 'not_required', status: 'draft', tax_inclusive: !!p.tax_inclusive };
+      taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, credit_check: 'not_required', status: 'draft', tax_inclusive: !!p.tax_inclusive,
+      ic_po_id: before ? (before.ic_po_id || '') : icPo };
     var o;
     if (before) {
       o = tx.update('sales.sales_order', before.id, ch, p.version);
@@ -685,6 +689,7 @@ function apiInvoiceCreate_(p, user) {
     var invOi = tx.insert('fin.open_item', { party_id: pt.id, side: 'receivable', kind: 'invoice', journal_line_id: recvLine.id, document_no: inv.invoice_no, document_date: date,
       due_date: dtAddDays_(date, dtNum_(term.days)), amount: grand, balance: grand, status: 'open' });
     if (typeof dtUseWaitingCreditsR_ === 'function') dtUseWaitingCreditsR_(tx, user, pt.id, invOi, date);   // advances, credit notes and receipts on account
+    if (typeof dtIcBillOut_ === 'function') dtIcBillOut_(tx, user, Object.assign({}, inv, { journal_entry_id: je.id }), calc);   // Drop 8.6.3: a group company here gets the bill in its books
     var fullyBilled = dtOrderLines_(o.id).every(function (l) { return dtNum_(l.invoiced_qty) + (billed[l.id] || 0) >= dtNum_(l.qty) - 1e-9; });
     if (fullyBilled) tx.update('sales.sales_order', o.id, { status: 'invoiced' });
     res.id = inv.id; res.no = inv.invoice_no;
@@ -728,7 +733,8 @@ function apiInvoiceGet_(p, user) {
     lines: lines.map(function (l) { return { n: l.line_no, item: l.description, hsn: l.hsn_sac, qty: dtNum_(l.qty), uom: l.uom_code, rate: dtNum_(l.rate), discount: dtNum_(l.discount), taxable: dtNum_(l.taxable_value), cgst: dtNum_(l.cgst), sgst: dtNum_(l.sgst), igst: dtNum_(l.igst), cess: dtNum_(l.cess), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) }; }),
     taxSummary: Object.keys(taxSum).map(function (k) { return taxSum[k]; }),
     taxable: dtNum_(i.taxable_value), tax: dtNum_(i.tax_total), roundOff: dtNum_(i.round_off), total: dtNum_(i.grand_total), words: dtRupeesInWords_(dtNum_(i.grand_total)),
-    balance: oi.balance === undefined ? null : dtNum_(oi.balance), dueDate: oi.due_date
+    balance: oi.balance === undefined ? null : dtNum_(oi.balance), dueDate: oi.due_date,
+    ic: typeof dtIcInvoiceInfo_ === 'function' ? dtIcInvoiceInfo_(i) : null
   };
 }
 

@@ -1302,10 +1302,26 @@ S.oFilter = 'open';
 var ORDER_FILTERS = [['open', 'pending_actions', 'draft,awaiting_approval,credit_hold,confirmed,part_delivered,delivered'], ['waiting', 'hourglass_top', 'awaiting_approval,credit_hold'], ['done', 'task_alt', 'invoiced,closed'], ['all', 'list', '']];
 PAGES.orders = function () {
   var f = ORDER_FILTERS.map(function (x) { return '<button class="' + (S.oFilter === x[0] ? 'on' : '') + '" onclick="S.oFilter=\'' + x[0] + '\';loadOrders()">' + ms(x[1], 'font-size:20px') + esc(x[0] === 'waiting' ? I('waiting').caption : T('filter.' + x[0], x[0])) + '</button>'; }).join('');
-  $('#app').innerHTML = bar(I('order').caption, 'add_shopping_cart', true) + '<main>' + searchBar('oq', 'debounce(loadOrders)', 'openOrder()') +
+  $('#app').innerHTML = bar(I('order').caption, 'add_shopping_cart', true) + '<main><div id="icord"></div>' + searchBar('oq', 'debounce(loadOrders)', 'openOrder()') +
     '<div class="chips" role="group">' + f + '</div>' + archToggle('oArch', 'loadOrders()') + '<div class="card list" id="olist"><span class="muted">…</span></div></main>';
-  loadOrders();
+  loadOrders(); loadIcOrders();
 };
+/** Drop 8.6.3: purchase orders group companies placed with us; a sales order is made from each. */
+function loadIcOrders() {
+  call('ic.orders', {}, function (d) {
+    S.icO = d.rows; var el = $('#icord'); if (!el) return;
+    el.innerHTML = d.rows.length ? '<div class="card list"><b class="row">' + ms('move_to_inbox', 'color:var(--brand)') + esc(T('ic.orders', 'Orders from group companies')) + '</b>' + d.rows.map(function (o, i) {
+      return '<div class="item">' + ms('domain', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(o.company) + '</b> <span class="mono muted">' + esc(o.no) + '</span><br><span class="muted">' + fdate(o.date) + ' · ' +
+        o.lines.map(function (l) { return esc(l.item) + ' ' + l.qty + ' ' + esc(l.uom); }).join(', ') + '</span></span>' +
+        (o.order ? '<button class="mini" onclick="openOrder(\'' + o.order.id + '\')">' + ms('receipt', 'font-size:18px') + esc(o.order.no) + '</button>'
+          : '<button class="mini" onclick="icMakeOrder(' + i + ')">' + ms('add_shopping_cart', 'font-size:18px') + esc(T('ic.make_order', 'Make the sales order')) + '</button>') + '</div>';
+    }).join('') + '</div>' : '';
+  }, function () {});
+}
+function icMakeOrder(i) { call('ic.makeOrder', { poId: S.icO[i].id }, function (d) { toast(T('msg.saved', 'Saved'), 'add_shopping_cart'); openOrder(d.order.id); }); }
+function icOrderBanner(o) {
+  return o && o.ic ? '<div class="banner">' + ms('domain') + '<span class="grow"><b>' + esc(T('ic.their_order', 'Their order')) + ' ' + esc(o.ic.poNo) + '</b> · ' + esc(o.ic.company) + '<br><span class="muted">' + esc(T('ic.arm_length', "A group company: keep prices at arm's length, as for an outside buyer")) + '</span></span></div>' : '';
+}
 function loadOrders() {
   var st = ORDER_FILTERS.filter(function (x) { return x[0] === S.oFilter; })[0][2];
   document.querySelectorAll('.chips button').forEach(function (b, i) { b.className = ORDER_FILTERS[i][0] === S.oFilter ? 'on' : ''; });
@@ -1334,7 +1350,7 @@ PAGES.orderForm = function () {
   else if (o && o.approval === 'rejected' && o.status === 'draft') banner = '<div class="banner bad">' + ms('thumb_down', 'font-size:28px') + '<span class="grow"><b>' + esc(T('msg.rejected', 'Rejected')) + '</b></span></div>';
   else if (o && ['confirmed', 'part_delivered', 'delivered', 'invoiced'].indexOf(o.status) >= 0) banner = '<div class="banner good">' + ms('check_circle', 'font-size:28px') + '<span class="grow"><b>' + esc(T('status.' + o.status, o.status)) + '</b></span>' + stChip(o.credit === 'overridden' ? 'credit_hold' : o.status) + '</div>';
   if (!edit) {
-    $('#app').innerHTML = head + banner + '<div class="card"><div class="row">' + ms('storefront') + '<b class="grow">' + esc(o.customer) + '</b>' + stChip(o.status) + '</div><span class="muted">' + fdate(o.date) + (o.po ? ' · PO ' + esc(o.po) : '') + '</span></div>' +
+    $('#app').innerHTML = head + banner + icOrderBanner(o) + '<div class="card"><div class="row">' + ms('storefront') + '<b class="grow">' + esc(o.customer) + '</b>' + stChip(o.status) + '</div><span class="muted">' + fdate(o.date) + (o.po ? ' · PO ' + esc(o.po) : '') + '</span></div>' +
       '<div class="card list">' + o.lines.map(function (l) {
         return '<div class="item">' + ms('inventory_2', 'color:#3A3F3C') + '<span class="grow"><b>' + esc(l.item) + '</b><br><span class="muted">' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? ' (= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + ')' : '') + ' × ' + money(l.net_rate) + (l.manual_discount_pct ? ' (−' + l.manual_discount_pct + '%)' : '') + ' · GST ' + l.gst + '%</span><br>' +
           '<span class="muted">' + ms('lock', 'font-size:16px') + ' ' + l.reserved + ' · ' + ms('local_shipping', 'font-size:16px') + ' ' + l.delivered + ' · ' + ms('receipt_long', 'font-size:16px') + ' ' + l.invoiced + '</span></span><b>' + money(l.line_amount !== '' && l.line_amount != null ? l.line_amount : r2(l.qty * l.net_rate)) + '</b></div>';
@@ -1344,7 +1360,7 @@ PAGES.orderForm = function () {
     return;
   }
   var cid = S.ordCust || (o && o.customerId) || '';
-  $('#app').innerHTML = head + banner + '<div class="card">' +
+  $('#app').innerHTML = head + banner + icOrderBanner(o) + '<div class="card">' +
     sel('o_cust', T('field.customer', 'Customer'), [['', '—']].concat(d.customers.map(function (c) { return [c.id, c.name + (c.city ? ' · ' + c.city : '') + (c.credit !== 'open' ? ' ⚠' : '')]; })), cid, 'customerId', ' onchange="S.ordCust=this.value;drawOrderLines()"') +
     (d.canNewCustomer ? addLink('person_add', T('action.new_customer', 'Customer not in the list? Add it'), 'soQuickCustomer()') : '') +
     fld('o_po', T('field.customer_po', 'Customer PO number'), o ? o.po : '', '', 'customer_po_no') + '</div>' +
@@ -1528,11 +1544,17 @@ function loadBills() {
   });
 }
 function makeBill(orderId) { if (!confirm(T('msg.make_bill', 'Make the bill now?'))) return; call('invoices.create', { orderId: orderId }, function (b) { S.billDoc = b; toast(b.no + ' · ' + T('msg.saved', 'Saved')); go('billView'); }); }
+/** Drop 8.6.3: our bill to a group company, as it stands in its books. */
+function icInvoiceBanner(x) {
+  if (!x) return '';
+  var t = x.status === 'waiting' ? T('ic.waiting_there', 'Waiting for their Accounts') : x.status === 'posted' ? T('ic.posted_there', 'Posted by them') + (x.billNo ? ' · ' + x.billNo : '') + (x.billStatus && x.billStatus !== 'posted' ? ' · ' + opt(x.billStatus) : '') : T('ic.declined_there', 'Turned down by them') + (x.reason ? ': ' + x.reason : '');
+  return '<div class="banner noprint' + (x.status === 'declined' ? ' bad' : x.status === 'posted' ? ' good' : '') + '">' + ms('domain') + '<span class="grow"><b>' + esc(x.company) + '</b><br>' + esc(t) + (x.status === 'waiting' && x.problem ? '<br><span class="muted">' + esc(x.problem) + '</span>' : '') + '</span></div>';
+}
 function openBill(id, arch) { call('invoices.get', { id: id, archived: !!arch }, function (b) { S.billDoc = b; go('billView'); }); }
 PAGES.billView = function () {
   var b = S.billDoc;
   var tax = b.lines.some(function (l) { return l.igst; }) ? ['igst'] : ['cgst', 'sgst'];
-  $('#app').innerHTML = bar(b.no, 'receipt_long', true) + '<main><div class="row noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
+  $('#app').innerHTML = bar(b.no, 'receipt_long', true) + '<main><div class="row noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' + icInvoiceBanner(b.ic) +
     '<div class="bill"><div style="text-align:center"><b>' + (b.type === 'export' ? 'EXPORT INVOICE' : b.type === 'bill_of_supply' ? 'BILL OF SUPPLY' : 'TAX INVOICE') + '</b>' +
     (b.type === 'export' ? '<br><span style="font-size:12px">' + (b.lut ? 'Supply meant for export under LUT without payment of IGST' : 'Supply meant for export with payment of IGST') + '</span>' : '') + '</div>' +
     '<h2>' + esc(b.seller.trade || b.seller.name) + '</h2><div>' + esc(b.seller.name) + '<br>' + esc(b.seller.address) + '<br>' + esc(b.seller.state || '') + (b.seller.gstin ? ' · GSTIN ' + esc(b.seller.gstin) : '') + '</div>' +
@@ -1890,8 +1912,8 @@ PAGES.receive = function () { call('grn.pending', {}, function (rows) { S.grn = 
 /* ---------- supplier bills ---------- */
 PAGES.pbills = function () {
   var canMake = S.me && S.me.can && S.me.can.pbill;
-  $('#app').innerHTML = bar(I('supplier_bill').caption, 'request_quote', true) + '<main><div id="pbpend"></div>' + searchBar('pbq', 'debounce(loadPBills)') + archToggle('pbArch', 'loadPBills()') + '<div class="card list" id="pblist"><span class="muted">…</span></div></main>';
-  loadPBills();
+  $('#app').innerHTML = bar(I('supplier_bill').caption, 'request_quote', true) + '<main><div id="icbills"></div><div id="pbpend"></div>' + searchBar('pbq', 'debounce(loadPBills)') + archToggle('pbArch', 'loadPBills()') + '<div class="card list" id="pblist"><span class="muted">…</span></div></main>';
+  loadPBills(); loadIcBills();
   call('pbills.pending', {}, function (rows) {
     S.pbp = rows;
     $('#pbpend').innerHTML = rows.length ? '<div class="card list"><b class="row">' + ms('pending_actions', 'color:#B45309') + esc(T('field.to_bill', 'Received, bill not entered')) + '</b>' + rows.map(function (o, i) {
@@ -1908,6 +1930,34 @@ function loadPBills() {
   });
 }
 function newPBill(i) { S.pbNew = S.pbp[i]; go('pbillForm'); }
+/** Drop 8.6.3: bills group companies in this DigiTrans sent us; each waits for our Accounts. */
+function loadIcBills() {
+  call('ic.bills', { status: 'waiting' }, function (d) {
+    S.icB = d; var el = $('#icbills'); if (!el) return;
+    el.innerHTML = d.rows.length ? '<div class="card list"><b class="row">' + ms('domain', 'color:var(--brand)') + esc(T('ic.bills_in', 'Bills from group companies')) + '</b>' + d.rows.map(function (b, i) {
+      return rowBtn('icBillOpen(' + i + ')', 'request_quote', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(b.from) + '</b><br><span class="muted">' + esc(b.no) + ' · ' + fdate(b.date) + (b.po ? ' · ' + esc(b.po.no) : '') + '</span><br>' + stChip(b.status) +
+        (b.problem ? '<br><span class="muted">' + ms('warning', 'font-size:16px;color:#B45309') + ' ' + esc(b.problem) + '</span>' : ''), '<b>' + money(b.total) + '</b>');
+    }).join('') + '</div>' : '';
+  }, function () {});
+}
+function icBillOpen(i) {
+  var b = S.icB.rows[i]; S.icBi = i;
+  openModal(b.from + ' · ' + b.no, 'domain', '<div class="list">' + b.lines.map(function (l) {
+    return '<div class="item">' + ms('inventory_2') + '<span class="grow"><b>' + esc(l.item || l.theirItem) + '</b>' + (l.item && l.item.toLowerCase() !== String(l.theirItem).toLowerCase() ? ' <span class="muted">(' + esc(l.theirItem) + ')</span>' : '') + (!l.item ? ' <span class="st on_hold">' + esc(T('msg.not_found', 'Not found')) + '</span>' : '') +
+      '<br><span class="muted">' + l.qty + ' ' + esc(l.uom) + ' × ' + money(l.rate) + ' · GST ' + l.gst + '%</span></span><b>' + money(l.taxable) + '</b></div>';
+  }).join('') + '</div>' + sumCard(b.taxable, b.tax, b.total) +
+    (b.po ? '<div class="list">' + kv(T('ic.our_order', 'Our order'), esc(b.po.no)) + '</div>' : sel('icb_po', T('ic.our_order', 'Our order'), [['', '—']].concat(b.orders.map(function (o) { return [o.id, o.no]; })), '', 'poId')) +
+    (S.icB.canPost ? '<div class="row"><button class="btn grow" onclick="icDoPost()">' + ms('check_circle') + esc(T('ic.post', 'Post this bill')) + '</button></div>' +
+      fld('icb_why', T('field.reason', 'Reason'), '', '', 'reason') + '<button class="btn ghost" onclick="icDoDecline()">' + ms('block') + esc(T('ic.decline', 'Turn down')) + '</button>' : ''));
+}
+function icDoPost() {
+  var b = S.icB.rows[S.icBi];
+  call('ic.post', { id: b.id, version: b.version, poId: b.po ? b.po.id : v('icb_po') }, function (x) { closeModal(); S.pb = x.bill; toast(x.bill.status === 'posted' ? T('opt.posted', 'Posted') : T('msg.bill_on_hold', 'On hold'), x.bill.status === 'posted' ? 'check_circle' : 'pan_tool'); go('pbillView'); });
+}
+function icDoDecline() {
+  var b = S.icB.rows[S.icBi];
+  call('ic.decline', { id: b.id, version: b.version, reason: v('icb_why') }, function () { closeModal(); toast(T('opt.declined', 'Declined'), 'block'); loadIcBills(); });
+}
 PAGES.pbillForm = function () {
   var o = S.pbNew;
   $('#app').innerHTML = bar(o.vendor, 'request_quote', true) + '<main><div class="card"><span class="muted">' + esc(o.no) + '</span>' +
@@ -3518,9 +3568,54 @@ function groupForm(id) {
     fld('ge_cin', 'CIN / LLPIN', g.cin_llpin || '', ' autocapitalize="characters"', 'cin_llpin') + fld('ge_gst', 'GSTIN', g.gstin || '', ' autocapitalize="characters"', 'gstin') +
     fld('ge_pct', T('field.holding_pct', 'Share held (%)'), g.holding_pct, ' inputmode="decimal"', 'holding_pct') + fld('ge_cc', T('field.common_control', 'Owners or directors in common'), g.common_control || '', '', 'common_control') +
     sel('ge_party', T('field.trades_as', 'Trades with us as (party)'), [['', '']].concat(d.parties.map(function (p) { return [p.id, p.name]; })), g.party_id || '', 'party_id') +
+    (d.companies && d.companies.length ? sel('ge_co', T('ic.company_here', 'Company in this DigiTrans'), [['', '—']].concat(d.companies.map(function (c) { return [c.id, c.name]; })), g.company_ref_id || '', 'company_ref_id') : '') +
     fld('ge_url', T('field.deployment', 'Its own DigiTrans (link)'), g.deployment_url || '', '', 'deployment_url') + sel('ge_st', T('field.status', 'Status'), opts(['active', 'inactive']), g.status, 'status') +
-    '<button class="btn" style="grid-column:1/-1" onclick="call(\'groups.save\',{id:S.grpE.id||null,version:S.grpE.version,name:v(\'ge_name\'),relation:v(\'ge_rel\'),legal_form:v(\'ge_form\'),pan:v(\'ge_pan\'),cin_llpin:v(\'ge_cin\'),gstin:v(\'ge_gst\'),holding_pct:v(\'ge_pct\'),common_control:v(\'ge_cc\'),party_id:v(\'ge_party\'),deployment_url:v(\'ge_url\'),status:v(\'ge_st\')},function(x){S.grpd=x;drawGroups();toast(T(\'msg.saved\',\'Saved\'),\'account_tree\')})">' + ms('save') + esc(I('save').caption) + '</button></div>';
+    '<button class="btn" style="grid-column:1/-1" onclick="call(\'groups.save\',{id:S.grpE.id||null,version:S.grpE.version,name:v(\'ge_name\'),relation:v(\'ge_rel\'),legal_form:v(\'ge_form\'),pan:v(\'ge_pan\'),cin_llpin:v(\'ge_cin\'),gstin:v(\'ge_gst\'),holding_pct:v(\'ge_pct\'),common_control:v(\'ge_cc\'),party_id:v(\'ge_party\'),deployment_url:v(\'ge_url\'),status:v(\'ge_st\'),company_ref_id:$(\'#ge_co\')?v(\'ge_co\'):undefined},function(x){S.grpd=x;drawGroups();toast(T(\'msg.saved\',\'Saved\'),\'account_tree\')})">' + ms('save') + esc(I('save').caption) + '</button></div>';
   $('#grpf').scrollIntoView();
+}
+/* ---------------------------------------------------------------- Drop 8.6.3: group balances */
+PAGES.groupBalances = function () { call('ic.balances', {}, function (d) { S.icBal = d; drawGroupBalances(); }); };
+function icSide(n) { return n > 0.005 ? T('ic.they_owe', 'They owe us') + ' ' + money(n) : n < -0.005 ? T('ic.we_owe', 'We owe them') + ' ' + money(-n) : money(0); }
+var IC_ITEM_ = { ours_open: ['Our bill not yet posted by them', 'upload'], theirs_open: ['Their bill not yet posted by us', 'download'], tds_theirs: ['TDS they deducted', 'percent'], tds_ours: ['TDS we deducted', 'percent'] };
+function drawGroupBalances() {
+  var d = S.icBal, html = bar(T('page.group_balances', 'Group balances'), 'sync_alt', true) + '<main>';
+  if (!d.rows.length) html += '<div class="banner">' + ms('info') + '<span>' + esc(T('ic.none', 'No group company in this DigiTrans yet')) + '</span></div>';
+  d.rows.forEach(function (c, ci) {
+    var t = c.trade, g = c.group;
+    html += '<div class="card"><b class="row">' + ms('domain') + '<span class="grow">' + esc(c.name) + '</span></b>';
+    if (!c.linked.ours || !c.linked.theirs) html += '<span class="muted">' + ms('link_off', 'font-size:16px;color:#B45309') + ' ' + esc(T('ic.not_linked', 'Not linked: on Group companies, pick it as the company in this DigiTrans and the party it trades as')) + '</span>';
+    html += '<b class="row">' + ms('receipt_long', 'font-size:18px') + esc(T('ic.trade', 'Bills between us')) + '</b><div class="list">' +
+      kv(T('ic.in_ours', 'In ours'), esc(icSide(t.ourNet))) + kv(T('ic.in_their_books', 'In their books'), esc(icSide(t.theirNet))) +
+      kv(T('ic.difference', 'Difference'), Math.abs(t.diff) < 0.005 ? ms('check', 'font-size:16px;color:#2F6B27') + ' ' + esc(T('ic.agree', 'Both books agree')) : esc(money(Math.abs(t.diff)))) + '</div>' +
+      (t.items.length ? '<div class="list">' + t.items.map(function (x) {
+        var k = IC_ITEM_[x.kind] || [x.kind, 'info']; k = [T('ic.' + x.kind, k[0]), k[1]];
+        return '<div class="item">' + ms(k[1], 'font-size:18px') + '<span class="grow">' + esc(k[0]) + '<br><span class="muted">' + esc(x.no) + ' · ' + fdate(x.date) + ' · ' + stChip(x.status) + '</span></span><b>' + money(x.amount) + '</b></div>';
+      }).join('') + '</div>' : '') +
+      (Math.abs(t.unexplained) > 0.005 ? '<span class="muted">' + ms('help', 'font-size:16px') + ' ' + esc(T('ic.unexplained', 'Payments or notes entered on one side only')) + ': ' + money(Math.abs(t.unexplained)) + '</span>' : '');
+    if (g.any) {
+      html += '<b class="row">' + ms('badge', 'font-size:18px') + esc(T('ic.group', 'Staff transfers')) + '</b><div class="list">' +
+        kv(T('ic.in_ours', 'In ours'), esc(icSide(g.net))) + kv(T('ic.in_their_books', 'In their books'), esc(icSide(g.theirNet))) +
+        g.transfers.map(function (x) { return kv((x.employee || '—') + ' · ' + fdate(x.lastDay), esc([x.gratuity ? T('ic.gratuity', 'Gratuity') + ' ' + money(x.gratuity) : '', x.loans ? T('ic.loans', 'Loans and advances') + ' ' + money(x.loans) : ''].filter(Boolean).join(' · '))); }).join('') + '</div>' +
+        (g.settlements.length ? '<b class="row">' + ms('payments', 'font-size:18px') + esc(T('ic.settlements', 'Settlements')) + '</b><div class="list">' + g.settlements.map(function (x) {
+          return kv(fdate(x.date) + ' · ' + (x.ours ? '' : c.name + ': ') + (x.direction === 'paid' ? (x.ours ? T('ic.paid', 'We paid them') : opt('paid')) : (x.ours ? T('ic.received', 'They paid us') : opt('received'))) + ' · ' + x.reference, esc(money(x.amount)));
+        }).join('') + '</div>' : '') +
+        (d.canSettle && (g.weOwe > 0.005 || g.theyOwe > 0.005) ? '<button class="btn ghost" onclick="icSettleForm(' + ci + ')">' + ms('payments') + esc(T('ic.settle', 'Record a settlement')) + '</button>' : '');
+    }
+    html += '</div>';
+  });
+  $('#app').innerHTML = html + '</main>';
+}
+function icSettleForm(ci) {
+  var c = S.icBal.rows[ci], g = c.group; S.icBalC = ci;
+  var dirs = []; if (g.weOwe > 0.005) dirs.push(['paid', T('ic.paid', 'We paid them') + ' (' + money(g.weOwe) + ')']); if (g.theyOwe > 0.005) dirs.push(['received', T('ic.received', 'They paid us') + ' (' + money(g.theyOwe) + ')']);
+  openModal(T('ic.settle', 'Record a settlement') + ' · ' + c.name, 'payments', sel('ics_dir', T('field.kind', 'Kind'), dirs, dirs[0][0], 'direction') +
+    fld('ics_amt', T('field.amount', 'Amount'), '', ' inputmode="decimal"', 'amount') + fld('ics_date', T('field.date', 'Date'), isoDay(new Date()), ' type="date"', 'date') +
+    sel('ics_bank', T('field.bank', 'Bank'), S.icBal.banks.map(function (b) { return [b.id, b.name]; }), '', 'bankAccountId') + fld('ics_ref', T('field.reference', 'Reference'), '', '', 'reference') +
+    fld('ics_note', T('field.note', 'Note'), '', '', 'note') + '<button class="btn" onclick="recordIcSettle()">' + ms('check_circle') + esc(I('save').caption) + '</button>');
+}
+function recordIcSettle() {
+  var c = S.icBal.rows[S.icBalC];
+  call('ic.settle', { companyId: c.id, direction: v('ics_dir'), amount: v('ics_amt'), date: v('ics_date'), bankAccountId: v('ics_bank'), reference: v('ics_ref'), note: v('ics_note') }, function (d) { closeModal(); S.icBal = d; drawGroupBalances(); toast(T('msg.saved', 'Saved'), 'payments'); });
 }
 PAGES.branches = function () { call('branches.list', {}, function (d) { S.brd = d; drawBranches(); }); };
 function drawBranches() {

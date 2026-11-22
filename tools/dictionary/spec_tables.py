@@ -709,6 +709,7 @@ t("sales","sales_order","Sales order","D3","C3",True,True,"none","so_no","branch
  "tax_total|numeric(18,2)|Y|||||computed",
  "total_value|numeric(18,2)|Y|||||computed",
  "credit_check|text|Y||passed,held,overridden,not_required|X10||",
+ "ic_po_id|uuid||purchase.purchase_order||||Drop 8.6.3: the group company's purchase order this order meets (kept in their company)",
  "status|text|Y||draft,awaiting_approval,confirmed,credit_hold,part_delivered,delivered,invoiced,closed,cancelled|||",
 ], unique="company_id,so_no")
 t("sales","so_line","Sales order line","D3","C3",True,True,"none","","branch",False,[
@@ -1070,6 +1071,25 @@ t("purchase","supplier_bill","Supplier bill","D2","C4",True,True,"none","bill_no
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "status|text|Y||on_hold,posted,cancelled|||",
 ], unique="company_id,bill_no")
+t("purchase","ic_bill","Bill from a group company","D2","C4",True,True,"none","","branch",False,[
+ "from_company_id|uuid|Y|mdm.company||||The group company in this DigiTrans that billed us",
+ "invoice_id|uuid|Y|sales.invoice||||Their bill, kept in their company",
+ "invoice_no|text|Y|||||Their bill number",
+ "invoice_date|date|Y|||||",
+ "vendor_party_id|uuid||mdm.vendor||||The party that stands for them here (Group companies)",
+ "purchase_order_id|uuid||purchase.purchase_order||||Our order they billed against, when their sales order was made from it",
+ "seller_gstin|varchar(15)||||||As on their bill",
+ "lines|jsonb|Y|||||Their lines with our items: item, quantity and rate in our stock unit, GST rate and amounts",
+ "taxable_value|numeric(18,2)|Y|||||computed",
+ "tax_total|numeric(18,2)|Y|||||computed",
+ "total_value|numeric(18,2)|Y|||||computed",
+ "problem|text||||||What must be put right before it can be posted (an item we do not keep, no party for them)",
+ "supplier_bill_id|uuid||purchase.supplier_bill||||Our supplier bill, once posted",
+ "decided_by|uuid||mdm.user||||Who posted it or turned it down",
+ "decided_at|timestamptz||||||",
+ "decline_reason|text||||||",
+ "status|text|Y||waiting,posted,declined|||Always waits for our Accounts, even when it matches",
+])
 t("purchase","bill_line","Supplier bill line","D2","C4",True,True,"none","","branch",False,[
  "supplier_bill_id|uuid|Y|purchase.supplier_bill||||",
  "line_no|smallint|Y|||||",
@@ -1727,6 +1747,17 @@ t("fin","payment","Payment","D2","C5",True,True,"none","payment_no","branch",Fal
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "status|text|Y||posted,cancelled|||",
 ], unique="company_id,payment_no")
+t("fin","ic_settlement","Group balance settled","D2","C1",True,False,"none","","company",False,[
+ "other_company_id|uuid|Y|mdm.company||||The group company paid or paid by",
+ "direction|text|Y||paid,received|||paid: we paid what we owed them; received: they paid what they owed us",
+ "settle_date|date|Y|||||",
+ "amount|numeric(18,2)|Y|||||",
+ "bank_account_id|uuid|Y|mdm.bank_account||||",
+ "reference|text||||||Bank reference",
+ "note|text||||||",
+ "journal_entry_id|uuid||fin.journal_entry||||Dr Due to group companies / Cr bank, or Dr bank / Cr Due from group companies",
+ "status|text|Y||posted,cancelled|||",
+])
 t("fin","allocation","Allocation","D2","C5",True,True,"none","","company",False,[
  "from_open_item_id|uuid|Y|fin.open_item||||Receipt, note or advance",
  "to_open_item_id|uuid|Y|fin.open_item||||Invoice or bill settled",

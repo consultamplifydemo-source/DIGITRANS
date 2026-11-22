@@ -1300,19 +1300,37 @@ var HELP_TOPICS = [
     steps: [['Search', 'Tap Edit log and search by record, person or date.']] },
 
   { id: 'group_entities', g: 'admin', tiles: ['group_entities'], icon: 'account_tree', pages: ['groups', 'branches'], t: 'Group companies and branches',
-    kw: 'group company subsidiary holding related party branch switch company add company another company sister concern',
+    kw: 'group company subsidiary holding related party branch switch company add company another company sister concern inter-company link trade',
     sum: 'Related companies (for the related-party register), the company\'s own branches, and group companies kept in this DigiTrans.',
     steps: [
       ['Group companies', 'Add each related company with its relation, share held and the party it trades as.'],
       ['Branches', 'Add each branch with its address and GST number.'],
       ['Keep a group company here', 'The Super admin taps Add as a company here on a group company (or Add a group company here). It is set up like the company you are in: chart of accounts, settings, number formats from 1, rules and HR set-up. Its books, stock, people and documents stay apart.'],
       ['Switch company', 'Someone with a role in more than one company sees the switch button at the top of Home. Tap it and pick the company: everything you see and save is then that company\'s. The next sign-in opens the company you last worked in.'],
-      ['People in both', 'On Users, People in other group companies lists the others. Tap Give roles here: the same person, with the same sign-in, gets roles in this company too. Their roles in each company are separate.']
+      ['People in both', 'On Users, People in other group companies lists the others. Tap Give roles here: the same person, with the same sign-in, gets roles in this company too. Their roles in each company are separate.'],
+      ['Trading between them', 'To buy and sell between two group companies kept here, link them on both sides: edit the group company, pick it as the Company in this DigiTrans and the party it trades as (a customer for what you sell it, a vendor for what you buy from it).']
     ],
     ifs: [
       ['Someone should not see the other company', 'Give them no role there. A person sees only the companies where they hold a role.'],
       ['The GST rates or kinds of business', 'These are kept for the whole group, so a change shows in every company.']
     ] }
+  ,{ id: 'group_balances', g: 'accounts', tiles: ['group_balances'], icon: 'sync_alt', pages: ['groupBalances'], t: 'Trading with group companies and group balances',
+    kw: 'inter-company intercompany group company balance reconcile reconciliation due to due from settle settlement transfer gratuity bill from group company order from group company arms length',
+    by: ['sales.sales_order.create', 'purchase.ic_bill.edit', 'fin.ic_settlement.create'],
+    sum: 'Orders and bills between group companies kept in this DigiTrans cross into the books of the other, each side still approving and posting in its own. Group balances sets our books against theirs.',
+    steps: [
+      ['Their order', 'When the purchase order of a group company to us is approved, it shows on Orders under Orders from group companies. Tap Make the sales order: our items with the same name, code or barcode, the quantities in our stock unit and their rates. Confirm, deliver and bill as usual.'],
+      ['Our bill reaches them', 'Posting our bill puts it in their books under Supplier bills › Bills from group companies, and their Accounts is told. Our bill shows whether it is waiting, posted or turned down.'],
+      ['Their bill to us', 'Open it under Bills from group companies. Once our store has received the goods, tap Post this bill: it is matched with our order like any supplier bill and posts, or goes on hold for a rate or GST difference. Turn it down with a reason if it is wrong; they are told.'],
+      ['Group balances', 'For each group company: what they owe us (or we owe them) in our books and in theirs, the difference, and what explains it (bills not yet posted on the other side, TDS). Payments are made and received on Pay vendors and Collect as usual.'],
+      ['Staff transfers', 'What transfers left owed (gratuity, loans) shows here too. When it is paid, tap Record a settlement on each side: the payer records We paid them, the other They paid us.']
+    ],
+    ifs: [
+      ['An item is not found', 'Each company keeps its own items. Give ours the same name, code or barcode as theirs, or ask them to correct the bill.'],
+      ['It says Not linked', 'Link the company on Group companies on both sides: the company in this DigiTrans and the party it trades as.'],
+      ['A difference with nothing listed', 'A payment, receipt or credit note was entered on one side only. Enter it on the other side.']
+    ],
+    tips: ['Prices between group companies are related-party transactions: keep them at arm\'s length, as for an outside buyer. They show in the related-party register (12.02).'] }
   ,{ id: 'exits', g: 'hr', tiles: ['exits'], icon: 'logout', pages: ['exits', 'exitDetail'], t: 'Exits: separation, clearance and the full and final settlement', flow: 'exit',
     kw: 'exit leaving separation transfer group company resignation resign retirement end of contract termination dismissal retrenchment death absconding notice period last working day clearance assets return recover waive full and final settlement f&f gratuity leave encashment notice pay recovery bonus relieving letter experience letter exit interview rehire',
     by: ['hr.separation.create', 'hr.separation.approve', 'hr.separation.approve_top', 'hr.exit_clearance.clear', 'hr.payroll_run.create'],

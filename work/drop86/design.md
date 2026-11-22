@@ -1,6 +1,6 @@
 # Drop 8.6 — Group companies (design for approval)
 
-Status: approved 21 Nov 2026 (decisions below). 8.6.1 pushed and deployed on 21 Nov 2026 (deployment @28). 8.6.2 pushed and deployed on 22 Nov 2026 (deployment @29).
+Status: approved 21 Nov 2026 (decisions below). 8.6.1 pushed and deployed on 21 Nov 2026 (deployment @28). 8.6.2 pushed and deployed on 22 Nov 2026 (deployment @29). 8.6.3 built and tested, 22 Nov 2026; not yet pushed.
 
 ## Where we are
 - Each install serves one company. `company_id` is already on 145 of the 168 tables. Shared without it: users, roles,
@@ -76,7 +76,7 @@ quota rules. A group too big for one install keeps separate installs.
 - `mdm.user_company` (new). `mdm.group_entity.company_ref_id`. `cfg.session.company_id`.
 - Rights: `mdm.company.create` (DigiTrans and Super admin), `mdm.group.view`.
 - 8.6.2: separation kind `transferred` with carry-over columns.
-- 8.6.3: `inter_company` marks on bill / order rows and the link to the mirrored document.
+- 8.6.3 (as built): `purchase.ic_bill`, `fin.ic_settlement`, `sales.sales_order.ic_po_id`; right names from the tables.
 
 ## Decisions (21 Nov 2026)
 1. A company added to this install gets its **own Drive folder** for documents (documents › <company code> › …); the
@@ -96,3 +96,19 @@ quota rules. A group too big for one install keeps separate installs.
   leave days, new loan accounts with instalments, and its half of the books. B's later settlement pays the taken-over gratuity from that
   provision first. Settling the inter-company balance itself is 8.6.3.
 - Ledgers 1470 Due from group companies, 2450 Due to group companies, 2460 Gratuity payable (taken over).
+
+## As built: 8.6.3 (dd-1.29)
+- **Linking.** Each side links the other on Group companies: the company in this DigiTrans and the party it trades as (a customer
+  for what it sells it, a vendor for what it buys from it). One link per company. Without both links nothing crosses.
+- **Their order, our sales order.** An approved purchase order of B to A shows on A's Orders under Orders from group companies.
+  Make the sales order: A's items with the same barcode, name or code (each company keeps its own items), the quantities in A's
+  stock unit, B's rates before tax. The order keeps `ic_po_id` and shows an arm's length note; confirmation, credit and discount
+  rules work as for any customer. One sales order per group order.
+- **Our bill, their bill.** Posting A's bill writes a bill from a group company (`purchase.ic_bill`) in B's books, against B's
+  order when the sales order came from it. It always waits for B's Accounts (decision 3): Post this bill is refused until B's store
+  has accepted the goods, then runs the usual three-way match (posted, or on hold for a rate or GST difference). B may turn it down
+  with a reason; A is told and corrects it with a credit note. A's bill shows where it stands.
+- **Group balances.** Per group company: what each side's open items say is owed, the difference, and what explains it (a bill
+  not yet posted on the other side, TDS deducted); the rest was entered on one side only. Staff transfers: the gratuity and
+  advances carried, less settlements; each side records its own (paid / received, bank only, no more than owed).
+- Not mirrored: payments, receipts, credit and debit notes, returns. Each side enters its own; the screen shows what is one-sided.

@@ -94,7 +94,8 @@ var TILES = [
   { a: 'my_exit', emp: true, mod: 'C7', g: 'mywork', page: 'myExit' },
   { a: 'statutory', mod: 'C8', any: ['hr.statutory.export', 'hr.statutory_filing.view'], g: 'hr', page: 'statutory' },
   { a: 'att_setup', mod: 'C7', any: ['mdm.work_rule.edit', 'mdm.shift.edit', 'mdm.holiday_calendar.create', 'mdm.holiday_calendar.edit', 'mdm.leave_type.edit'], g: 'hr', page: 'attSetup' },
-  { a: 'group_entities', any: ['mdm.group_entity.edit', 'mdm.group_entity.create'], g: 'admin', page: 'groups' }
+  { a: 'group_entities', any: ['mdm.group_entity.edit', 'mdm.group_entity.create'], g: 'admin', page: 'groups' },
+  { a: 'group_balances', p: 'fin.ic_settlement.view', g: 'accounts', page: 'groupBalances', test: function (u) { return Store.all('mdm.company').length > 1; } }
 ];
 
 /** The tiles a person has (also used by `me`). */
@@ -175,6 +176,7 @@ function api(action, payload, token) {
       (typeof STAT_ACTIONS !== 'undefined' && STAT_ACTIONS[action]) ||
       (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
       (typeof TRANSFER_ACTIONS !== 'undefined' && TRANSFER_ACTIONS[action]) ||
+      (typeof IC_ACTIONS !== 'undefined' && IC_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
     if (action === 'company.switch') { var cu = Auth.user(token); return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_({}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };

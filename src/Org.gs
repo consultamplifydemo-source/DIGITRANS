@@ -67,6 +67,7 @@ function apiGroups_(p, user) {
   return { relations: dtChoices_('mdm.group_entity', 'relation'), forms: dtChoices_('mdm.group_entity', 'legal_form'),
     canEdit: user.can('mdm.group_entity.edit') || user.can('mdm.group_entity.create'),
     parties: Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status === 'active'; }).map(function (x) { return { id: x.id, name: x.name }; }),
+    companies: Store.all('mdm.company').filter(function (c) { return c.id !== user.companyId && !c.deleted_at; }).map(function (c) { return { id: c.id, name: dtCoName_(c) }; }),
     entities: Store.find('mdm.group_entity', function (g) { return g.company_id === user.companyId; }).map(function (g) {
       return { id: g.id, version: g.version, name: g.name, relation: g.relation, legal_form: g.legal_form, pan: g.pan || '', cin_llpin: g.cin_llpin || '', gstin: g.gstin || '',
         holding_pct: g.holding_pct === '' || g.holding_pct == null ? '' : dtNum_(g.holding_pct), common_control: g.common_control || '', party_id: g.party_id || '', party: g.party_id ? dtParty_(g.party_id).name : '',
@@ -92,10 +93,14 @@ function apiGroupSave_(p, user) {
   if (p.relation === 'sister_concern' && !String(p.common_control || '').trim()) errs.push({ field: 'common_control', message: 'Name the owners, partners or directors in common' });
   if (p.party_id && !Store.get('mdm.party', p.party_id)) errs.push({ field: 'party_id', message: 'Not found' });
   if (p.party_id && Store.find('mdm.group_entity', function (g) { return g.party_id === p.party_id && (!old || g.id !== old.id); }).length) errs.push({ field: 'party_id', message: 'That party is already linked to another group entity' });
+  // Drop 8.6.3: the same group company kept as a company in this DigiTrans (bills and orders then cross between the books)
+  var ref = p.company_ref_id === undefined ? (old ? old.company_ref_id || '' : '') : String(p.company_ref_id || '');
+  if (ref && (ref === user.companyId || !Store.get('mdm.company', ref))) errs.push({ field: 'company_ref_id', message: 'Pick another company in this DigiTrans' });
+  if (ref && Store.find('mdm.group_entity', function (g) { return g.company_id === user.companyId && g.company_ref_id === ref && g.status === 'active' && (!old || g.id !== old.id); }).length) errs.push({ field: 'company_ref_id', message: 'Another group entity is already linked to that company' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var row = { name: String(p.name).trim(), relation: p.relation, legal_form: p.legal_form, pan: pan, cin_llpin: String(p.cin_llpin || '').trim().toUpperCase(), gstin: gst, holding_pct: pct,
     common_control: String(p.common_control || '').trim(), party_id: p.party_id || '', deployment_url: String(p.deployment_url || '').trim(),
-    since: p.since ? dtDay_(p.since) : '', until: p.until ? dtDay_(p.until) : '', note: p.note || '', status: p.status === 'inactive' ? 'inactive' : 'active' };
+    since: p.since ? dtDay_(p.since) : '', until: p.until ? dtDay_(p.until) : '', note: p.note || '', status: p.status === 'inactive' ? 'inactive' : 'active', company_ref_id: ref };
   Tx.run('group_entity_save', user, function (tx) {
     var id = old ? old.id : null;
     if (old) tx.update('mdm.group_entity', old.id, row, p.version); else id = tx.insert('mdm.group_entity', row).id;

@@ -1034,6 +1034,7 @@ function apiPBillCreate_(p, user) {
       tx.update('purchase.po_line', w.l.id, { billed_qty: w.l.billed_qty });   // held bills keep their quantity so it is not billed twice
     });
     if (!reasons.length) dtPostBill_(tx, user, b, want.map(function (w) { return { pl: w.l, it: w.it, q: w.q, taxable: w.taxable, tc: w.tc, g: w.g }; }), pt, intra);
+    if (typeof dtIcMarkPosted_ === 'function') dtIcMarkPosted_(tx, user, b.id);   // Drop 8.6.3: from a bill a group company sent
     dtPoReceiptStatus_(tx, o, lines);
     res.id = b.id;
   });
