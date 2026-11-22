@@ -1110,6 +1110,51 @@ var HELP_TOPICS = [
     ],
     rel: ['vouchers', 'supplier_bill', 'pay'] },
 
+  { id: 'books', g: 'accounts', tiles: ['books'], icon: 'menu_book', pages: ['books'], t: 'Books of account', by: ['fin.journal_entry.view'],
+    kw: 'ledger account day book cash book bank book journal entries running balance opening closing',
+    sum: 'Every posting, read as a ledger, a day book, a cash book or a bank book.',
+    steps: [
+      ['Pick the book', 'Tap Books of account, then Ledger, Day book, Cash book or Bank book.'],
+      ['Pick the account and dates', 'For a ledger, pick the account; for a cash or bank book, the cash box or bank. The dates start at the beginning of the year.'],
+      ['Show', 'Tap Show. A ledger starts with the opening balance, then each entry with the balance after it, and ends with the closing balance.'],
+      ['Open the document', 'Tap an entry to open the bill, receipt or voucher behind it. When it has no screen of its own, its debit and credit lines are shown.'],
+      ['Print', 'Tap Print for a paper copy.']
+    ],
+    ifs: [
+      ['A figure looks wrong', 'Open the entry to see the document. A posted document is changed by a reversing voucher or a note, never by editing the books.']
+    ],
+    tips: ['Dr means a debit balance and Cr a credit balance.'],
+    rel: ['vouchers', 'coa', 'statements'] },
+
+  { id: 'statements', g: 'accounts', tiles: ['statements'], icon: 'contact_page', pages: ['statements'], t: 'Statements and ageing', by: ['fin.open_item.view'],
+    kw: 'statement of account customer vendor ageing overdue due days msme 45 days email whatsapp',
+    sum: 'A party\'s statement of account, and how long money owed has been due.',
+    steps: [
+      ['Statement', 'Tap Statements and ageing, then Statement. Pick the party (to receive or to pay) and the dates, and tap Show.'],
+      ['Read it', 'The opening balance, each bill, receipt, payment and note with the balance after it, the closing balance and the bills still unpaid.'],
+      ['Send it', 'Print it, send it by e-mail to the party\'s main address, or open WhatsApp with the balance written in.'],
+      ['Ageing', 'Tap Ageing, pick To receive or To pay and the date, and tap Show. Each party\'s unpaid amount is split by days past the due date; money paid in advance shows as On account.']
+    ],
+    ifs: [
+      ['A micro or small vendor is marked MSME', 'Their bill is older than 45 days. Pay it: the law requires it, and an amount still unpaid at the year end is not allowed as an expense that year.'],
+      ['The party has no e-mail', 'Add one on the party\'s card, or send the statement by WhatsApp or on paper.']
+    ],
+    rel: ['collect', 'pay', 'party'] },
+
+  { id: 'petty_cash', g: 'accounts', tiles: ['petty_cash'], icon: 'savings', pages: ['pettyCash'], t: 'Petty cash', by: ['fin.voucher.create', 'mdm.bank_account.edit'],
+    kw: 'petty cash float imprest custodian small expenses top up cash box',
+    sum: 'A cash box kept by one person for small expenses, topped up to a fixed amount.',
+    steps: [
+      ['Set it up', 'Accounts taps Set up on the cash account, picks who keeps it and the float, the amount it is filled to.'],
+      ['Pay from it', 'The person who keeps it taps Pay from petty cash: what it was spent on, the amount, a note and a photo of the bill.'],
+      ['Posting', 'Each payment is a draft payment voucher. Someone else in Accounts posts it.'],
+      ['Top up', 'Accounts taps Top up: a draft contra from the bank for what was spent since the last top-up, which is posted as usual.']
+    ],
+    ifs: [
+      ['The box has less than the screen shows', 'A payment has not been entered, or one is still a draft. Check the list under the account.']
+    ],
+    rel: ['vouchers', 'books'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

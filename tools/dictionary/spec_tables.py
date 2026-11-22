@@ -660,6 +660,8 @@ t("mdm","bank_account","Bank and cash account","D2","C5",True,True,"none","","co
  "upi_id|text||||||",
  "is_default_receipt|boolean|Y|||||Printed on invoices",
  "bank_party_id|uuid||mdm.party||||",
+ "custodian_user_id|uuid||mdm.user||||Drop 10.2: petty cash: the person who keeps it and pays from it",
+ "float_amount|numeric(18,2)||||||Drop 10.2: petty cash: the amount it is topped up to",
 ])
 
 # ---------------- mdm: pricing ----------------

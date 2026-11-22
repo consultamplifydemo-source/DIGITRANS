@@ -100,6 +100,9 @@ var TILES = [
   { a: 'vouchers', any: ['fin.voucher.create', 'fin.voucher.post'], g: 'accounts', page: 'vouchers' },
   { a: 'expense_bills', any: ['fin.voucher.create', 'fin.voucher.post'], g: 'accounts', page: 'expenseBills' },
   { a: 'opening', p: 'fin.voucher.post', g: 'accounts', page: 'opening' },
+  { a: 'books', p: 'fin.journal_entry.view', g: 'accounts', page: 'books' },   // Drop 10.2
+  { a: 'statements', test: function (u) { var s = typeof dtSides_ === 'function' ? dtSides_(u) : {}; return u.can('fin.open_item.view') && !!(s.receivable || s.payable); }, g: 'accounts', page: 'statements' },
+  { a: 'petty_cash', test: function (u) { return u.can('fin.voucher.create') || u.can('mdm.bank_account.edit') || Store.find('mdm.bank_account', function (b) { return b.custodian_user_id === u.id; }).length > 0; }, g: 'accounts', page: 'pettyCash' },
   { a: 'group_balances', p: 'fin.ic_settlement.view', g: 'accounts', page: 'groupBalances', test: function (u) { return u.can('fin.ic_settlement.view') && Store.all('mdm.company').length > 1; } },
   { a: 'group_report', p: 'mdm.group.view', g: 'reports', page: 'groupReport', test: function (u) { return u.can('mdm.group.view') && Store.all('mdm.company').length > 1; } }
 ];
@@ -184,6 +187,7 @@ function api(action, payload, token) {
       (typeof TRANSFER_ACTIONS !== 'undefined' && TRANSFER_ACTIONS[action]) ||
       (typeof IC_ACTIONS !== 'undefined' && IC_ACTIONS[action]) ||
       (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
+      (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
       (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
     if (action === 'company.switch') { var cu = Auth.user(token); return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_({}, Auth.switchTo(token, cu, payload && payload.id)))) }; }

@@ -114,3 +114,21 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   settles it like any bill.
 - Not in 10.1: journals to customers and vendors (their own documents), recurring and reversing accruals (10.8), the opening
   comparatives (10.3).
+
+## As built: 10.2 (dd-1.39)
+- **Books of account** (tile for anyone with `fin.journal_entry.view`): Ledger (any ledger, from / to within the open year; opening
+  balance, each line with the running balance, closing balance), Day book (every journal of the period with its lines, 500 at most),
+  Cash book and Bank book (the ledger of a cash or bank account). Each entry opens the document behind it (its own screen through
+  `REF_OPEN`, a voucher through `vOpen`), else its journal lines.
+- **Statements** (Statements and ageing; `fin.open_item.view`, with the receivable side for people who see sales bills or receipts and
+  the payable side for those who see supplier bills or payments): a party's statement of account for a period from the journal lines
+  on the party (opening, each document by its own number, running balance, closing) and the bills still unpaid with days late; printed,
+  e-mailed to the party's main e-mail (stops when 20 of the day's e-mails are left) or opened in WhatsApp with the balance.
+- **Ageing**: receivable or payable, as on any date (a past date reads the allocations made up to it), by days past the due date
+  (not yet due, 1-30, 31-60, 61-90, 91-180, 180+), advances and credits as On account; a micro or small vendor's bill older than 45 days
+  is marked MSME with the total in a banner (MSMED Act s.15; Income-tax s.43B(h)).
+- **Petty cash**: a cash account (`mdm.bank_account` kind cash) carries a keeper (`custodian_user_id`) and a float (`float_amount`),
+  set by whoever edits bank accounts; the keeper is told and gets the tile. The keeper pays from it (a draft payment voucher, BP, with
+  the bill attached; not more than is in the box); Accounts posts it as any voucher. Top up makes a draft contra from the bank for the
+  float less the balance.
+- Not in 10.2: employee expense claims (10.2.1); statements in a foreign currency; ageing by bill date as well as by due date.

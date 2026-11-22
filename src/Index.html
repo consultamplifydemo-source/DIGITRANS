@@ -7763,6 +7763,139 @@ function vCancel() { var d = S.vv, w = ask(T('field.reason', 'Why')); if (w === 
 function vReverse() { var d = S.vv, w = ask(T('field.reason', 'Why')); if (w === null) return; call('vouchers.reverse', { id: d.id, reason: w }, function (x) { S.vv = x; PAGES.voucherView(); toast(x.no, 'undo'); }); }
 function vFile(fid) { call('vouchers.file', { id: S.vv.id, fileId: fid }, function (x) { var w = window.open(); if (w) w.document.write('<iframe src="' + x.dataUrl + '" style="border:0;width:100%;height:100%"></iframe>'); }); }
 
+/* ---------------------------------------------------------------- Drop 10.2: books, statements and ageing, petty cash */
+function bkT(k, d) { return T('bk.' + k, d); }
+function pstT(k, d) { return T('pst.' + k, d); }
+function ptcT(k, d) { return T('ptc.' + k, d); }
+/** Open the document behind a journal: its own screen when there is one, else the journal's lines. */
+function openSource(src, entryId) {
+  if (src && src.table && REF_OPEN[src.table] && window[REF_OPEN[src.table]]) { window[REF_OPEN[src.table]](src.id); return; }
+  call('books.entry', { id: entryId }, function (e) {
+    openModal(e.no, 'menu_book', '<span class="muted">' + fdate(e.date) + ' · ' + esc(opt(e.type)) + (e.source.no ? ' · ' + esc(e.source.no) : '') + '</span><p style="margin:0">' + esc(e.narration) + '</p><div class="list">' +
+      e.lines.map(function (l) { return '<div class="item"><span class="grow">' + esc(l.ledger) + (l.party ? '<br><span class="muted">' + esc(l.party) + '</span>' : '') + '</span><b>' + (l.debit ? money(l.debit) + ' Dr' : money(l.credit) + ' Cr') + '</b></div>'; }).join('') + '</div>');
+  });
+}
+REF_OPEN['fin.voucher'] = 'vOpen';
+
+PAGES.books = function () { S.bk = S.bk || { tab: 'ledger' }; call('books.lookups', {}, function (d) { S.bkl = d; S.bk.from = S.bk.from || d.fyStart; S.bk.to = S.bk.to || d.today; drawBooks(); }); };
+function drawBooks() {
+  var s = S.bk, d = S.bkl, tabs = [['ledger', bkT('ledger', 'Ledger')], ['day', bkT('day_book', 'Day book')], ['cash', bkT('cash_book', 'Cash book')], ['bank', bkT('bank_book', 'Bank book')]];
+  var pick = '';
+  if (s.tab === 'ledger') pick = sel('bk_led', bkT('ledger', 'Ledger'), [['', '—']].concat(d.ledgers.map(function (l) { return [l.id, l.code + ' · ' + l.name]; })), s.ledgerId, 'ledgerId');
+  if (s.tab === 'cash' || s.tab === 'bank') { var bs = d.banks.filter(function (b) { return s.tab === 'cash' ? b.cash : !b.cash; }); if (!s.bankLedger || !bs.some(function (b) { return b.ledgerId === s.bankLedger; })) s.bankLedger = (bs[0] || {}).ledgerId || '';
+    pick = sel('bk_bank', s.tab === 'cash' ? bkT('cash_book', 'Cash book') : bkT('bank_book', 'Bank book'), bs.map(function (b) { return [b.ledgerId, b.name]; }), s.bankLedger, 'ledgerId'); }
+  $('#app').innerHTML = bar(I('books').caption, 'menu_book', true) + '<main><div class="chips" role="group">' + tabs.map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="bkKeep();S.bk.tab=\'' + t[0] + '\';S.bk.res=null;drawBooks()">' + esc(t[1]) + '</button>'; }).join('') + '</div>' +
+    '<div class="card">' + pick + '<div class="form2">' + fld('bk_from', T('field.from', 'From'), s.from, ' type="date"', 'from') + fld('bk_to', T('field.to', 'To'), s.to, ' type="date"', 'to') + '</div>' +
+    '<button class="btn" onclick="bkShow()">' + ms('search') + esc(bkT('show', 'Show')) + '</button><span class="muted">' + esc(bkT('fy_note', 'The books show the current financial year')) + '</span></div>' +
+    '<div id="bk_res">' + (s.res ? bkResHtml() : '') + '</div></main>';
+}
+function bkKeep() { var s = S.bk; if ($('#bk_from')) { s.from = v('bk_from'); s.to = v('bk_to'); } if ($('#bk_led')) s.ledgerId = v('bk_led'); if ($('#bk_bank')) s.bankLedger = v('bk_bank'); }
+function bkShow() {
+  bkKeep(); var s = S.bk;
+  if (s.tab === 'day') { call('books.day', { from: s.from, to: s.to }, function (r) { s.res = r; $('#bk_res').innerHTML = bkResHtml(); }); return; }
+  var id = s.tab === 'ledger' ? s.ledgerId : s.bankLedger;
+  if (!id) { toast(T('msg.pick', 'Pick one first'), 'info'); return; }
+  call('books.ledger', { ledgerId: id, from: s.from, to: s.to }, function (r) { s.res = r; $('#bk_res').innerHTML = bkResHtml(); });
+}
+function bkResHtml() {
+  var s = S.bk, r = s.res;
+  if (s.tab === 'day') return (r.more ? '<div class="banner">' + ms('info') + '<span>500+</span></div>' : '') + (r.entries.length ? r.entries.map(function (e, i) {
+    return '<div class="card list"><button class="item" style="width:100%;text-align:left" onclick="openSource(S.bk.res.entries[' + i + '].source,\'' + e.id + '\')"><span class="grow"><b>' + esc(e.no) + '</b> · ' + esc(opt(e.type)) + (e.source.no ? ' · ' + esc(e.source.no) : '') +
+      '<br><span class="muted">' + fdate(e.date) + ' · ' + esc(e.narration) + '</span></span>' + ms('open_in_new', 'font-size:18px') + '</button>' +
+      e.lines.map(function (l) { return '<div class="item"><span class="grow">' + esc(l.ledger) + (l.party ? '<br><span class="muted">' + esc(l.party) + '</span>' : '') + '</span><b>' + (l.debit ? money(l.debit) + ' Dr' : money(l.credit) + ' Cr') + '</b></div>'; }).join('') + '</div>';
+  }).join('') : emptyCard('menu_book', 'msg.none', 'Nothing yet'));
+  return '<div class="card"><b>' + esc(r.ledger.code + ' · ' + r.ledger.name) + '</b><span class="muted">' + fdate(r.from) + ' – ' + fdate(r.to) + '</span>' +
+    '<div style="overflow-x:auto"><table class="rg"><thead><tr><th>' + esc(T('field.date', 'Date')) + '</th><th>' + esc(bkT('voucher', 'Voucher')) + '</th><th class="n">' + esc(acT('debit', 'Debit')) + '</th><th class="n">' + esc(acT('credit', 'Credit')) + '</th><th class="n">' + esc(acT('balance', 'Balance')) + '</th></tr></thead><tbody>' +
+    '<tr><td colspan="4">' + esc(bkT('opening', 'Opening balance')) + '</td><td class="n">' + esc(drcr(r.opening)) + '</td></tr>' +
+    r.rows.map(function (x, i) { return '<tr onclick="openSource(S.bk.res.rows[' + i + '].source,\'' + x.entryId + '\')" style="cursor:pointer"><td>' + fdate(x.date) + '</td><td>' + esc(x.source.no || x.no) + '<br><span class="muted">' + esc(x.party || x.narration) + '</span></td>' +
+      '<td class="n">' + (x.debit ? money(x.debit) : '') + '</td><td class="n">' + (x.credit ? money(x.credit) : '') + '</td><td class="n">' + esc(drcr(x.balance)) + '</td></tr>'; }).join('') +
+    '<tr class="tot"><td colspan="2"><b>' + esc(bkT('closing', 'Closing balance')) + '</b></td><td class="n">' + money(r.debit) + '</td><td class="n">' + money(r.credit) + '</td><td class="n"><b>' + esc(drcr(r.closing)) + '</b></td></tr></tbody></table></div>' +
+    '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>';
+}
+
+PAGES.statements = function () { S.pst = S.pst || { tab: 'statement', ageSide: 'receivable' }; call('statements.parties', {}, function (d) { S.pstl = d; call('books.lookups', {}, function (l) { S.pst.from = S.pst.from || l.fyStart; S.pst.to = S.pst.to || l.today; drawStatements(); }, function () { S.pst.from = S.pst.from || isoDay(new Date(new Date().getFullYear(), 3, 1)); S.pst.to = S.pst.to || isoDay(new Date()); drawStatements(); }); }); };
+function drawStatements() {
+  var s = S.pst, d = S.pstl, sides = d.sides;
+  if (!sides[s.ageSide]) s.ageSide = sides.receivable ? 'receivable' : 'payable';
+  var html = bar(I('statements').caption, 'contact_page', true) + '<main><div class="chips" role="group">' + [['statement', pstT('statement', 'Statement')], ['ageing', pstT('ageing', 'Ageing')]].map(function (t) {
+    return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="pstKeep();S.pst.tab=\'' + t[0] + '\';S.pst.res=null;drawStatements()">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
+  if (s.tab === 'statement') html += '<div class="card">' + sel('pst_party', T('field.party', 'Party'), [['', '—']].concat(d.parties.map(function (x) { return [x.id + '|' + x.side, x.name + ' · ' + (x.side === 'receivable' ? pstT('receivable', 'To receive') : pstT('payable', 'To pay'))]; })), s.partyKey, 'partyId') +
+    '<div class="form2">' + fld('pst_from', T('field.from', 'From'), s.from, ' type="date"', 'from') + fld('pst_to', T('field.to', 'To'), s.to, ' type="date"', 'to') + '</div><button class="btn" onclick="pstShow()">' + ms('search') + esc(bkT('show', 'Show')) + '</button></div>';
+  else html += '<div class="card">' + (sides.receivable && sides.payable ? '<div class="chips" role="group">' + [['receivable', pstT('receivable', 'To receive')], ['payable', pstT('payable', 'To pay')]].map(function (t) {
+    return '<button class="' + (s.ageSide === t[0] ? 'on' : '') + '" onclick="pstKeep();S.pst.ageSide=\'' + t[0] + '\';S.pst.res=null;drawStatements()">' + esc(t[1]) + '</button>'; }).join('') + '</div>' : '') +
+    fld('pst_ason', T('field.as_on', 'As on'), s.asOn || s.to, ' type="date"', 'asOn') + '<button class="btn" onclick="pstAgeing()">' + ms('search') + esc(bkT('show', 'Show')) + '</button></div>';
+  $('#app').innerHTML = html + '<div id="pst_res">' + (s.res ? (s.tab === 'statement' ? pstStatementHtml() : pstAgeingHtml()) : '') + '</div></main>';
+}
+function pstKeep() { var s = S.pst; if ($('#pst_party')) s.partyKey = v('pst_party'); if ($('#pst_from')) { s.from = v('pst_from'); s.to = v('pst_to'); } if ($('#pst_ason')) s.asOn = v('pst_ason'); }
+function pstArgs() { var k = (S.pst.partyKey || '').split('|'); return { partyId: k[0], side: k[1], from: S.pst.from, to: S.pst.to }; }
+function pstShow() { pstKeep(); if (!S.pst.partyKey) { toast(T('msg.pick', 'Pick one first'), 'info'); return; } call('statements.party', pstArgs(), function (r) { S.pst.res = r; $('#pst_res').innerHTML = pstStatementHtml(); }); }
+function pstStatementHtml() {
+  var r = S.pst.res, money2 = function (n) { return money(Math.abs(n)) + (n < 0 ? ' ' + (r.side === 'receivable' ? 'Cr' : 'Dr') : ''); };
+  return '<div class="bill"><div class="billhead"><b>' + esc(r.company.name) + '</b><span>' + esc(r.company.addr) + '</span>' + (r.company.gstin ? '<span>GSTIN ' + esc(r.company.gstin) + '</span>' : '') + '</div>' +
+    '<h2 style="text-align:center">' + esc(pstT('statement', 'Statement')) + '</h2><div class="two"><div><b>' + esc(r.party.name) + '</b><br>' + esc(r.party.addr) + (r.party.gstin ? '<br>GSTIN ' + esc(r.party.gstin) : '') + '</div><div>' + fdate(r.from) + ' – ' + fdate(r.to) + '</div></div>' +
+    '<table><thead><tr><th>' + esc(T('field.date', 'Date')) + '</th><th>' + esc(T('field.document', 'Document')) + '</th><th class="n">' + esc(acT('debit', 'Debit')) + '</th><th class="n">' + esc(acT('credit', 'Credit')) + '</th><th class="n">' + esc(acT('balance', 'Balance')) + '</th></tr></thead><tbody>' +
+    '<tr><td colspan="4">' + esc(bkT('opening', 'Opening balance')) + '</td><td class="n">' + money2(r.opening) + '</td></tr>' +
+    r.lines.map(function (l) { return '<tr><td>' + fdate(l.date) + '</td><td>' + esc(l.document) + '</td><td class="n">' + (l.debit ? money(l.debit) : '') + '</td><td class="n">' + (l.credit ? money(l.credit) : '') + '</td><td class="n">' + money2(l.balance) + '</td></tr>'; }).join('') +
+    '<tr class="tot"><td colspan="4"><b>' + esc(bkT('closing', 'Closing balance')) + '</b></td><td class="n"><b>' + money2(r.closing) + '</b></td></tr></tbody></table>' +
+    (r.unpaid.length ? '<p><b>' + esc(pstT('unpaid', 'Unpaid bills')) + '</b></p><table><tbody>' + r.unpaid.map(function (u) { return '<tr><td>' + esc(u.document) + '</td><td>' + fdate(u.due) + (u.late ? ' · ' + u.late + ' ' + esc(pstT('days', 'days')) : '') + '</td><td class="n">' + money(u.balance) + '</td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>' +
+    '<div class="row wrap noprint"><button class="btn ghost grow" style="min-width:160px" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' +
+    (r.canEmail ? '<button class="btn ghost grow" style="min-width:160px" onclick="pstEmail()">' + ms('mail') + esc(pstT('email', 'Send by e-mail')) + '</button>' : '') +
+    (r.party.whatsapp ? '<a class="btn ghost grow" style="min-width:160px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + esc(r.party.whatsapp) + '?text=' + encodeURIComponent(r.company.name + ': ' + pstT('statement', 'Statement') + ' ' + r.from + ' – ' + r.to + ': ' + bkT('closing', 'Closing balance') + ' ' + money(Math.abs(r.closing))) + '">' + ms('chat') + esc(pstT('whatsapp', 'WhatsApp')) + '</a>' : '') + '</div>';
+}
+function pstEmail() { call('statements.send', pstArgs(), function (x) { toast(x.sent, 'mail'); }); }
+function pstAgeing() { pstKeep(); call('statements.ageing', { side: S.pst.ageSide, asOn: S.pst.asOn || S.pst.to }, function (r) { S.pst.res = r; $('#pst_res').innerHTML = pstAgeingHtml(); }); }
+function pstAgeingHtml() {
+  var r = S.pst.res, lab = function (b) { return b === 'not_due' ? pstT('not_due', 'Not yet due') : b + ' ' + pstT('days', 'days'); };
+  return (r.side === 'payable' && r.totals.msmeLate ? '<div class="banner">' + ms('warning') + '<span>' + esc(pstT('msme_late', 'MSME bill past 45 days')) + ': ' + money(r.totals.msmeLate) + '<br><span class="muted">' + esc(pstT('msme_note', 'Pay micro and small vendors within 45 days.')) + '</span></span></div>' : '') +
+    '<div class="card"><span class="muted">' + fdate(r.asOn) + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr><th>' + esc(T('field.party', 'Party')) + '</th>' + r.buckets.map(function (b) { return '<th class="n">' + esc(lab(b)) + '</th>'; }).join('') +
+    '<th class="n">' + esc(pstT('on_account', 'On account')) + '</th><th class="n">' + esc(T('field.total_short', 'Total')) + '</th></tr></thead><tbody>' +
+    r.rows.map(function (x) { return '<tr><td>' + esc(x.name) + (x.msmeLate ? ' <span class="chip" style="background:#FDE8E8;color:#9A3412">MSME</span>' : '') + '</td>' + r.buckets.map(function (b) { return '<td class="n">' + (x.buckets[b] ? money(x.buckets[b]) : '') + '</td>'; }).join('') +
+      '<td class="n">' + (x.onAccount ? money(x.onAccount) : '') + '</td><td class="n"><b>' + money(x.total) + '</b></td></tr>'; }).join('') +
+    '<tr class="tot"><td><b>' + esc(T('field.total_short', 'Total')) + '</b></td>' + r.buckets.map(function (b) { return '<td class="n">' + (r.totals.buckets[b] ? money(r.totals.buckets[b]) : '') + '</td>'; }).join('') +
+    '<td class="n">' + (r.totals.onAccount ? money(r.totals.onAccount) : '') + '</td><td class="n"><b>' + money(r.totals.total) + '</b></td></tr></tbody></table></div>' +
+    '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>';
+}
+
+PAGES.pettyCash = function () { call('petty.list', {}, function (d) { S.ptc = d; drawPetty(); }); };
+function drawPetty() {
+  var d = S.ptc;
+  $('#app').innerHTML = bar(I('petty_cash').caption, 'savings', true) + '<main>' + (d.accounts.length ? d.accounts.map(function (a, i) {
+    return '<div class="card"><div class="row"><span class="grow"><b>' + esc(a.name) + '</b><br><span class="muted">' + esc(ptcT('custodian', 'Kept by')) + ': ' + esc(a.custodian || '—') + '</span></span><b style="font-size:22px">' + money(a.balance) + '</b></div>' +
+      '<div class="list">' + kv(ptcT('float', 'Float'), money(a.float)) + kv(ptcT('spent', 'Spent since the last top-up'), money(a.spent)) + '</div>' +
+      '<div class="row wrap">' + (a.mine || d.canTopUp ? '<button class="btn grow" onclick="ptcPayOpen(' + i + ')">' + ms('payments') + esc(ptcT('pay', 'Pay from petty cash')) + '</button>' : '') +
+      (d.canTopUp && a.float && a.spent > 0 ? '<button class="btn ghost grow" onclick="ptcTopUp(' + i + ')">' + ms('add_card') + esc(ptcT('top_up', 'Top up')) + ' ' + money(a.spent) + '</button>' : '') +
+      (d.canSetUp ? '<button class="btn ghost grow" onclick="ptcSetupOpen(' + i + ')">' + ms('settings') + esc(ptcT('set_up', 'Set up')) + '</button>' : '') + '</div>' +
+      (a.recent.length ? '<div class="list">' + a.recent.map(function (x) { return rowBtn('vOpen(\'' + x.id + '\')', 'receipt', '#EEF2F8', '#1D4E89', '<b>' + esc(x.no) + '</b> · ' + esc(x.narration) + '<br><span class="muted">' + fdate(x.date) + '</span> ' + stChip(x.status), '<b>' + money(x.total) + '</b>'); }).join('') + '</div>' : '') + '</div>';
+  }).join('') : emptyCard('savings', 'ptc.no_float', 'No petty cash is set up yet')) + '</main>';
+}
+function ptcSetupOpen(i) {
+  var a = S.ptc.accounts[i]; S.ptcI = i;
+  openModal(a.name, 'settings', sel('ptc_who', ptcT('custodian', 'Kept by'), [['', '—']].concat(S.ptc.people.map(function (u) { return [u.id, u.name]; })), a.custodianId, 'custodian_user_id') +
+    fld('ptc_float', ptcT('float', 'Float'), a.float || '', ' inputmode="decimal"', 'float_amount') + '<button class="btn" onclick="savePettySetup()">' + ms('save') + esc(I('save').caption) + '</button>');
+}
+function savePettySetup() { var a = S.ptc.accounts[S.ptcI]; call('petty.setup', { id: a.id, version: a.version, custodian_user_id: v('ptc_who'), float_amount: v('ptc_float') }, function (d) { closeModal(); S.ptc = d; drawPetty(); toast(T('msg.saved', 'Saved'), 'save'); }); }
+function ptcPayOpen(i) {
+  var a = S.ptc.accounts[i]; S.ptcI = i; S.ptcFiles = [];
+  openModal(ptcT('pay', 'Pay from petty cash'), 'payments', '<span class="muted">' + esc(a.name) + ' · ' + money(a.balance) + '</span>' +
+    sel('ptc_led', T('field.spent_on', 'Spent on'), [['', '—']].concat(S.ptc.ledgers.map(function (l) { return [l.id, l.code + ' · ' + l.name]; })), '', 'ledger_id') +
+    '<div class="form2">' + fld('ptc_amt', T('field.amount', 'Amount'), '', ' inputmode="decimal"', 'amount') + fld('ptc_date', T('field.date', 'Date'), isoDay(new Date()), ' type="date"', 'voucher_date') + '</div>' +
+    fld('ptc_narr', acT('narration', 'Narration'), '', '', 'narration') + '<label class="f">' + esc(acT('attach', 'Attach the bill or proof')) + '<input type="file" id="ptc_file" accept="application/pdf,image/*" onchange="ptcFile(this)"></label>' +
+    '<button class="btn" onclick="savePettyPay()">' + ms('save') + esc(I('save').caption) + '</button>');
+}
+function ptcFile(inp) { var f = inp.files && inp.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { S.ptcFiles = [{ name: f.name, dataUrl: r.result }]; }; r.readAsDataURL(f); }
+function savePettyPay() {
+  var a = S.ptc.accounts[S.ptcI];
+  call('petty.pay', { id: a.id, ledger_id: v('ptc_led'), amount: v('ptc_amt'), voucher_date: v('ptc_date'), narration: v('ptc_narr'), files: S.ptcFiles || [] }, function (x) {
+    closeModal(); toast(x.no + ' · ' + acT('someone_else', 'Someone else in Accounts posts it'), 'payments'); PAGES.pettyCash();
+  });
+}
+function ptcTopUp(i) {
+  var a = S.ptc.accounts[i], bank = (S.ptc.banks[0] || {}).id;
+  if (S.ptc.banks.length > 1) { openModal(ptcT('top_up', 'Top up'), 'add_card', sel('ptc_bank', acT('from_bank', 'From'), S.ptc.banks.map(function (b) { return [b.id, b.name]; }), bank, 'bank') + '<button class="btn" onclick="ptcTopUpGo(' + i + ',v(\'ptc_bank\'))">' + ms('add_card') + esc(ptcT('top_up', 'Top up')) + ' ' + money(a.spent) + '</button>'); return; }
+  ptcTopUpGo(i, bank);
+}
+function ptcTopUpGo(i, bank) { var a = S.ptc.accounts[i]; call('petty.topUp', { id: a.id, fromBankAccountId: bank }, function (x) { closeModal(); S.vv = x; go('voucherView'); toast(x.no, 'add_card'); }); }
+
 </script>
 </body>
 </html>
