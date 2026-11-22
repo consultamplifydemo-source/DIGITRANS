@@ -6,7 +6,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 const LANGS = { hi: HELP_TR_HI_, ml: HELP_TR_ML_ };
 const script = { hi: /[ऀ-ॿ]/, ml: /[ഀ-ൿ]/ };
 const EVERYDAY = ['start', 'signin', 'screens', 'notices', 'help', 'my_profile', 'request', 'approve', 'my_attendance', 'my_leave', 'my_pay', 'my_exit'];
-const DONE_GROUPS = ['start', 'mywork', 'sales', 'stores'];   // Drop 8.0.3 adds sales and stores
+const DONE_GROUPS = ['start', 'mywork', 'sales', 'stores', 'hr'];   // Drop 8.0.3 adds sales and stores, 8.0.4 HR
 
 Object.keys(LANGS).forEach(lang => {
   const tr = LANGS[lang], L = lang.toUpperCase();
