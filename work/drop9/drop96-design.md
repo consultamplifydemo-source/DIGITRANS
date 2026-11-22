@@ -1,6 +1,6 @@
 # Drop 9.6 — Stores dashboard, stock reports and the daily stores report (as built)
 
-Status: built and tested, 22 Nov 2026; not yet pushed. Last stage of the warehouse work (wms-design.md, stage 9.6).
+Status: built and tested, 22 Nov 2026; pushed on 22 Nov 2026. Last stage of the warehouse work (wms-design.md, stage 9.6).
 
 ## Stores dashboard
 Tile Stores dashboard (right `purchase.stock_balance.report`: owner, GM, Accounts, store manager, storekeeper, Purchase executive. Sales see stock but not its costs, so they get neither the dashboard nor the stock reports). Figures: stock value, items in stock, below the
