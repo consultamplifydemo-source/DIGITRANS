@@ -6,7 +6,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 const LANGS = { hi: HELP_TR_HI_, ml: HELP_TR_ML_ };
 const script = { hi: /[ऀ-ॿ]/, ml: /[ഀ-ൿ]/ };
 const EVERYDAY = ['start', 'signin', 'screens', 'notices', 'help', 'my_profile', 'request', 'approve', 'my_attendance', 'my_leave', 'my_pay', 'my_exit'];
-const DONE_GROUPS = ['start', 'mywork', 'sales', 'stores', 'hr'];   // Drop 8.0.3 adds sales and stores, 8.0.4 HR
+const DONE_GROUPS = HELP_GROUPS.map(g => g.g);   // Drop 8.0.5: every group (8.0.3 sales and stores, 8.0.4 HR, 8.0.5 the rest)
 
 Object.keys(LANGS).forEach(lang => {
   const tr = LANGS[lang], L = lang.toUpperCase();
@@ -46,7 +46,8 @@ const g = ok(api('help.guide', {}, sales), 'guide');
 const tp = id => g.topics.find(t => t.id === id);
 check('help.guide in Malayalam: the language, groups and the start topic', g.lang === 'ml' && g.groups.find(x => x.g === 'start').t === 'തുടക്കം' && tp('start').t === 'തുടക്കം' && !tp('start').en);
 check('who does it is translated too (Everyone)', tp('start').who[0] === 'എല്ലാവരും', tp('start').who);
-check('a department topic not yet translated stays in English and is marked', tp('party') && tp('party').en === true && /part/i.test(tp('party').t), tp('party') && tp('party').t);
+check('Drop 8.0.5: every topic is translated, none is marked English', g.topics.every(t => !t.en), g.topics.filter(t => t.en).map(t => t.id));
+check('Drop 8.0.5: Parties is now in Malayalam', tp('party') && !tp('party').en && /പാർട്ടി/.test(tp('party').t), tp('party') && tp('party').t);
 check('Drop 8.0.3: Customer orders is now in Malayalam', tp('order') && !tp('order').en && tp('order').t === 'ഉപഭോക്താവിന്റെ ഓർഡറുകൾ');
 check('searching finds a translated topic by Malayalam or English words', /ലോഗിൻ/.test(tp('signin').kw) && /pin/i.test(tp('signin').kw));
 const o2c = g.flows.find(f => f.id === 'o2c');

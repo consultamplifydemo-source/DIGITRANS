@@ -1,5 +1,5 @@
 // Drop 8.0.2 in the real page, on a phone: Help before sign-in in Hindi; a salesperson working in Malayalam opens Help:
-// the guide in Malayalam, a department topic still in English with its note, the order-to-cash flowchart in Malayalam.
+// the guide in Malayalam, Parties (Drop 8.0.5: every topic translated) in Malayalam, the order-to-cash flowchart in Malayalam.
 const { signInAs } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -44,7 +44,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('an everyday topic in Malayalam, with no English note', (await help()).includes('വാങ്ങാൻ ആവശ്യപ്പെടുക') && (await help()).includes('ഇരട്ടിപ്പ് മുന്നറിയിപ്പ് നോക്കുക') && !(await help()).includes('ഈ വിഷയം ഇപ്പോൾ ഇംഗ്ലീഷിലാണ്'));
   await shot('2-topic-ml');
   await p.evaluate(() => helpGo('topic', { topic: 'party' })); await wait(500);
-  expect('a department topic still in English says so in Malayalam', (await help()).includes('ഈ വിഷയം ഇപ്പോൾ ഇംഗ്ലീഷിലാണ്'));
+  expect('Drop 8.0.5: a Masters topic (Parties) in Malayalam, with no English note', (await help()).includes('ആദ്യം രാജ്യം തിരഞ്ഞെടുക്കുക') && !(await help()).includes('ഈ വിഷയം ഇപ്പോൾ ഇംഗ്ലീഷിലാണ്'));
   await shot('3-english-note');
   await p.evaluate(() => helpGo('topic', { topic: 'stock' })); await wait(500);
   expect('Drop 8.0.3: a Stores topic (Stock) in Malayalam', (await help()).includes('ഓരോ സ്റ്റോറിലും ഓരോ ഇനം എത്രയുണ്ടെന്ന് കാണുക') && !(await help()).includes('ഈ വിഷയം ഇപ്പോൾ ഇംഗ്ലീഷിലാണ്'));
