@@ -1206,6 +1206,7 @@ function apiPaymentCreate_(p, user) {
     });
     tx.update('fin.open_item', debit.id, { balance: -left, status: left <= 0.005 ? 'settled' : left < amt ? 'part_settled' : 'open' });
     res.id = pay.id; res.no = pay.payment_no; res.advance = left;
+    if (typeof dtIcPayOut_ === 'function') dtIcPayOut_(tx, user, pay, res.settled);   // Drop 8.6.6
   });
   return res;
 }

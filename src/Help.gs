@@ -457,6 +457,7 @@ var HELP_TOPICS = [
       ['Save', 'Tap Save. The customer\'s balance changes at once.']
     ],
     ifs: [
+      ['A group company paid us', 'It shows at the bottom under Payments from group companies, with the bills it paid. Open it, pick the bank account and tap Record the receipt. A receipt you recorded with the same amount and reference is linked by itself; if yours has another reference, tap Match beside it instead. Turn it down with a reason if the money did not come.'],
       ['Cash above the limit', 'Cash from one customer is limited to ₹1,99,999 a day (Income-tax section 269ST). Take the rest by bank.'],
       ['An advance before the bill', 'Tick Advance before the bill. For a service, give the GST rate and a receipt voucher is made. Advances for goods carry no GST.'],
       ['The cheque came back unpaid', 'Record it under Cheques returned.'],
@@ -1339,7 +1340,7 @@ var HELP_TOPICS = [
     ifs: [
       ['An item is not found', 'Each company keeps its own items. Give ours the same name, code or barcode as theirs, or ask them to correct the bill.'],
       ['It says Not linked', 'Link the company on Group companies on both sides: the company in this DigiTrans and the party it trades as.'],
-      ['A difference with nothing listed', 'A payment or receipt was entered on one side only. Enter it on the other side.'],
+      ['A difference with nothing listed', 'A receipt was entered here with no payment from them, or an entry was made by hand on one side only. Enter it on the other side.'],
       ['Credit and debit notes', 'A credit or debit note on a bill between group companies reaches the other company too: they take it in under Debit notes or Credit notes › From group companies and post it. Until then it explains the difference here.']
     ],
     tips: ['Prices between group companies are related-party transactions: keep them at arm\'s length, as for an outside buyer. They show in the related-party register (12.02).'] }

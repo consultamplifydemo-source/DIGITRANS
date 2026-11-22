@@ -107,10 +107,10 @@ check('now both books agree: ₹3,150 owed by B', bal.trade.ourNet === 3150 && b
 // ================= 6. payments on each side
 ok(api('payments.create', { partyId: vendA.id, amount: 1000, mode: 'neft_rtgs', instrument_no: 'UTR-55' }, accB), 'B pays');
 bal = ok(api('ic.balances', {}, acc), 'bal').rows.find(x => x.id === B.id);
-check('B paid ₹1,000 that A has not recorded: a ₹1,000 difference on one side only', bal.trade.ourNet === 3150 && bal.trade.theirNet === 2150 && bal.trade.diff === 1000 && bal.trade.unexplained === 1000, bal.trade);
+check('B paid ₹1,000 that A has not recorded: the ₹1,000 difference is explained by B\'s payment waiting in A\'s books (Drop 8.6.6)', bal.trade.ourNet === 3150 && bal.trade.theirNet === 2150 && bal.trade.diff === 1000 && bal.trade.items.length === 1 && bal.trade.items[0].note === 'payment' && bal.trade.unexplained === 0, bal.trade);
 ok(api('receipts.create', { partyId: custB.id, amount: 1000, mode: 'neft_rtgs', instrument_no: 'UTR-55' }, cashier), 'A receives');
 bal = ok(api('ic.balances', {}, acc), 'bal').rows.find(x => x.id === B.id);
-check('A records it: ₹2,150 in both books', bal.trade.ourNet === 2150 && bal.trade.theirNet === 2150 && bal.trade.diff === 0, bal.trade);
+check('A records it by hand with the same reference: linked to B\'s payment, ₹2,150 in both books, nothing left to explain', bal.trade.ourNet === 2150 && bal.trade.theirNet === 2150 && bal.trade.diff === 0 && !bal.trade.items.length, bal.trade);
 
 // ================= 7. a bill B turns down
 const so2 = ok(api('orders.save', { customerId: Store.find('mdm.customer', c => c.party_id === custB.id)[0].id, lines: [{ item_id: sugarA.id, qty: 10, price: 60 }] }, sales), 'so2').order;

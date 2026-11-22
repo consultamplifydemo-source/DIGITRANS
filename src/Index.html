@@ -1590,7 +1590,42 @@ function drawCollect() {
     fld('r_amt', T('field.amount', 'Amount') + ' (₹)', s.amount || '', ' inputmode="decimal" style="font-size:22px;font-weight:700"', 'amount') +
     (s.mode === 'cash' ? '<span class="muted">' + ms('info', 'font-size:18px') + ' ' + esc(msgN('msg.cash_limit', money(d.cashLimit))) + '</span>' : fld('r_ref', T('field.reference', 'Reference number'), s.ref || '', '', 'instrument_no')) +
     (banks.length > 1 ? sel('r_bank', T('field.into', 'Into'), banks.map(function (b) { return [b.id, b.name]; }), (banks.filter(function (b) { return b.isDefault; })[0] || banks[0]).id, 'bank_account_id') : '') +
-    '<button class="btn" onclick="saveReceipt()">' + ms('payments') + esc(I('save').caption) + '</button></div></main>';
+    '<button class="btn" onclick="saveReceipt()">' + ms('payments') + esc(I('save').caption) + '</button></div><div id="icpays"></div></main>';
+  loadIcPays();
+}
+/** Drop 8.6.6: payments group companies in this DigiTrans made to us; each waits to be recorded as our receipt (or matched to one). */
+function loadIcPays() {
+  call('ic.payments', { status: 'waiting' }, function (d) {
+    S.icP = d; var el = $('#icpays'); if (!el) return;
+    el.innerHTML = d.rows.length ? '<div class="card list"><b class="row">' + ms('domain', 'color:var(--brand)') + esc(T('icn.pay_from_group', 'Payments from group companies')) + '</b>' + d.rows.map(function (n, i) {
+      return rowBtn('icPayOpen(' + i + ')', 'payments', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(n.from) + '</b><br><span class="muted">' + esc(n.no) + ' · ' + fdate(n.date) + ' · ' + esc(opt(n.mode)) + (n.reference ? ' ' + esc(n.reference) : '') + '</span><br>' + stChip(n.status) +
+        (n.problem ? '<br><span class="muted">' + ms('warning', 'font-size:16px;color:#B45309') + ' ' + esc(n.problem) + '</span>' : ''), '<b>' + money(n.amount) + '</b>');
+    }).join('') + '</div>' : '';
+  }, function () {});
+}
+function icPayOpen(i) {
+  var n = S.icP.rows[i], banks = S.icP.banks.filter(function (b) { return n.mode === 'cash' ? b.kind === 'cash' : b.kind !== 'cash'; }); S.icPi = i;
+  openModal(n.from + ' · ' + n.no, 'payments', '<div class="list">' + kv(T('field.amount', 'Amount'), money(n.amount)) + kv(T('field.mode', 'Paid by'), esc(opt(n.mode)) + (n.reference ? ' · ' + esc(n.reference) : '')) +
+    n.bills.map(function (b) { return kv(T('field.against', 'Against bill'), esc(b.no || '—') + ' · ' + money(b.amount)); }).join('') + '</div>' +
+    (n.problem ? '<span class="muted">' + ms('warning', 'font-size:16px;color:#B45309') + ' ' + esc(n.problem) + '</span>' : '') +
+    (n.canTake ? (banks.length > 1 ? sel('icp_bank', T('field.into', 'Into'), banks.map(function (b) { return [b.id, b.name]; }), banks[0].id, 'bank_account_id') : '') +
+      '<button class="btn" onclick="icPayTake()">' + ms('check_circle') + esc(T('icn.record_receipt', 'Record the receipt')) + '</button>' : '') +
+    (n.canTake && n.matches.length ? '<div class="list"><b>' + esc(T('icn.already', 'Already recorded: our receipt')) + '</b>' + n.matches.map(function (m) {
+      return '<div class="item"><span class="grow">' + esc(m.no) + ' · ' + fdate(m.date) + (m.reference ? ' · ' + esc(m.reference) : '') + '</span><button class="btn ghost" style="min-height:40px" onclick="icPayMatch(\'' + m.id + '\')">' + ms('link') + esc(T('icn.match', 'Match')) + '</button></div>';
+    }).join('') + '</div>' : '') +
+    (n.canDecline ? fld('icp_why', T('field.reason', 'Reason'), '', '', 'reason') + '<button class="btn ghost" onclick="icPayDecline()">' + ms('block') + esc(T('ic.decline', 'Turn down')) + '</button>' : ''));
+}
+function icPayTake() {
+  var n = S.icP.rows[S.icPi];
+  call('ic.payTake', { id: n.id, version: n.version, bank_account_id: $('#icp_bank') ? v('icp_bank') : '' }, function (x) { closeModal(); toast(x.receipt.no + ' · ' + T('msg.saved', 'Saved'), 'payments'); loadIcPays(); });
+}
+function icPayMatch(rid) {
+  var n = S.icP.rows[S.icPi];
+  call('ic.payMatch', { id: n.id, version: n.version, receiptId: rid }, function () { closeModal(); toast(T('icn.match', 'Match'), 'link'); loadIcPays(); });
+}
+function icPayDecline() {
+  var n = S.icP.rows[S.icPi];
+  call('ic.noteDecline', { id: n.id, version: n.version, reason: v('icp_why') }, function () { closeModal(); toast(T('opt.declined', 'Declined'), 'block'); loadIcPays(); });
 }
 function keepRc() { S.rc.amount = v('r_amt'); S.rc.ref = v('r_ref'); }
 function pickPayer(pid) { keepRc(); S.rc.partyId = pid; S.rc.ticks = []; if (!pid) { S.rcd.bills = null; drawCollect(); return; } call('receipts.open', { partyId: pid }, function (d) { S.rcd = d; drawCollect(); }); }
@@ -3650,7 +3685,9 @@ PAGES.groupBalances = function () { call('ic.balances', {}, function (d) { S.icB
 function icSide(n) { return n > 0.005 ? T('ic.they_owe', 'They owe us') + ' ' + money(n) : n < -0.005 ? T('ic.we_owe', 'We owe them') + ' ' + money(-n) : money(0); }
 var IC_ITEM_ = { ours_open: ['Our bill not yet posted by them', 'upload'], theirs_open: ['Their bill not yet posted by us', 'download'], tds_theirs: ['TDS they deducted', 'percent'], tds_ours: ['TDS we deducted', 'percent'],
   credit_note_ours_open: ['Our credit note not yet posted by them', 'upload'], credit_note_theirs_open: ['Their credit note not yet posted by us', 'download'],
-  debit_note_ours_open: ['Our debit note not yet posted by them', 'upload'], debit_note_theirs_open: ['Their debit note not yet posted by us', 'download'] };
+  debit_note_ours_open: ['Our debit note not yet posted by them', 'upload'], debit_note_theirs_open: ['Their debit note not yet posted by us', 'download'],
+  payment_ours_open: ['Our payment not yet recorded by them', 'upload'], payment_theirs_open: ['Their payment not yet recorded by us', 'download'],
+  payment_match_ours_open: ['Our payment: they recorded a receipt, still to match', 'link'], payment_match_theirs_open: ['Their payment: our receipt is recorded, match it on Collect', 'link'] };
 function drawGroupBalances() {
   var d = S.icBal, html = bar(T('page.group_balances', 'Group balances'), 'sync_alt', true) + '<main>';
   if (!d.rows.length) html += '<div class="banner">' + ms('info') + '<span>' + esc(T('ic.none', 'No group company in this DigiTrans yet')) + '</span></div>';

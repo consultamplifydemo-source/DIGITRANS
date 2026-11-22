@@ -139,4 +139,16 @@ quota rules. A group too big for one install keeps separate installs.
 - **Group balances.** A note posted on one side only explains the difference (a credit note lowers it, a debit note raises it).
   Fixed in the same drop: a bill or TDS on one side only was counted with the wrong sign when seen from the buyer.
 - Fixed: a rate-difference debit note no longer uses up the bill quantity that can still be sent back (credit notes already worked so).
-- Not mirrored still: payments and receipts (each side enters its own).
+- Not mirrored still: payments and receipts (each side enters its own). (Payments are mirrored from 8.6.6.)
+
+## As built: 8.6.6 (dd-1.37)
+- **The payer's payment reaches the receiver.** A payment recorded to a vendor that is a group company here puts a payment from a group
+  company (`fin.ic_note`, kind `payment`, with the way paid, the reference and the bills it settled, named by the receiver's bill numbers)
+  in the receiver's books; its Accounts is told. Only the payer's side sends, so nothing is counted twice.
+- **The receiver records it.** Collect › Payments from group companies: Record the receipt (the same amount, date, way and reference, into
+  the bank account picked; set against the bills it paid, then the oldest), or Match it to a receipt already entered (same customer and
+  amount, not linked to another payment), or Turn down with a reason. A receipt and a payment with the same amount and reference link by
+  themselves, whichever was entered first. The receipt keeps the payment it records (`fin.receipt.ic_note_id`); the payer is told.
+- **Group balances.** A payment not yet recorded by the receiver explains the difference; one whose amount matches a receipt not yet
+  linked is listed to match and counts as recorded.
+- Not in 8.6.6: refunds and cheque bounces between group companies are not mirrored; staff-transfer settlements stay as in 8.6.3.

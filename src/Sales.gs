@@ -799,6 +799,7 @@ function apiReceiptCreate_(p, user) {
     var je = Ledger.post(tx, user, { voucherType: 'receipt', date: date, sourceTable: 'fin.receipt', sourceId: rc.id, module: 'C5', narration: (p.advance ? 'Advance from ' : 'Received from ') + pt.name + ' · ' + rc.receipt_no,
       lines: [{ ledger_id: bank.ledger_id, debit: amt }, { ledger_id: cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control'), credit: amt, party_id: pt.id, _recv: true }].concat(adv ? adv.lines : []) });
     tx.update('fin.receipt', rc.id, { journal_entry_id: je.id });
+    if (typeof dtIcNoteTaken_ === 'function') { var icn = dtIcNoteTaken_(tx, user, rc.id) || dtIcPayAutoLink_(tx, user, rc); if (icn) tx.update('fin.receipt', rc.id, { ic_note_id: icn }); }   // Drop 8.6.6
     var credit = tx.insert('fin.open_item', { party_id: pt.id, side: 'receivable', kind: 'receipt', journal_line_id: je._lines.filter(function (l) { return l._recv; })[0]._line.id,
       document_no: rc.receipt_no, document_date: date, due_date: date, amount: -amt, balance: -amt, status: 'open' });
     // settle bills: the ones the user ticked first, then the oldest

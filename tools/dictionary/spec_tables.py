@@ -1744,6 +1744,7 @@ t("fin","receipt","Receipt","D2","C5",True,True,"none","receipt_no","branch",Fal
  "bounce_charges|numeric(18,2)||||||Recovered from the customer",
  "bounce_journal_id|uuid||fin.journal_entry||||computed",
  "notice_due|date||||||Demand notice under s.138 NI Act within 30 days of the return memo",
+ "ic_note_id|uuid||fin.ic_note||||Drop 8.6.6: the payment of a group company this receipt records (made from it or matched to it)",
  "status|text|Y||draft,posted,bounced|||",
 ], unique="company_id,receipt_no")
 t("fin","payment","Payment","D2","C5",True,True,"none","payment_no","branch",False,[
@@ -1760,7 +1761,9 @@ t("fin","payment","Payment","D2","C5",True,True,"none","payment_no","branch",Fal
 ], unique="company_id,payment_no")
 t("fin","ic_note","Note from a group company","D2","C1",True,True,"none","","branch",False,[
  "from_company_id|uuid|Y|mdm.company||||Drop 8.6.5: the group company in this DigiTrans that posted the note",
- "kind|text|Y||credit_note,debit_note|||credit_note: our vendor (a group company) reduced its bill to us; debit_note: our customer (a group company) reduced what it owes us",
+ "kind|text|Y||credit_note,debit_note,payment|||credit_note: our vendor (a group company) reduced its bill to us; debit_note: our customer (a group company) reduced what it owes us; payment (Drop 8.6.6): our customer (a group company) paid us",
+ "pay_mode|text|||cash,cheque,neft_rtgs,upi|||Drop 8.6.6: how they paid (payment)",
+ "reference|text||||||Drop 8.6.6: their cheque, UTR or UPI reference (payment)",
  "source_id|uuid|Y||||||Their note, kept in their company",
  "source_no|text|Y|||||Their note number",
  "source_date|date|Y|||||",
@@ -1780,7 +1783,7 @@ t("fin","ic_note","Note from a group company","D2","C1",True,True,"none","","bra
  "decided_by|uuid||mdm.user||||Who took it in or turned it down",
  "decided_at|timestamptz||||||",
  "decline_reason|text||||||",
- "status|text|Y||waiting,taken,posted,declined,not_needed|||taken: our draft note is made; posted: our note is posted; not_needed: the bill it reduces was turned down here",
+ "status|text|Y||waiting,taken,posted,declined,not_needed|||taken: our draft note is made; posted: our note (or receipt) is posted; not_needed: the bill it reduces was turned down here",
 ])
 t("fin","ic_settlement","Group balance settled","D2","C1",True,False,"none","","company",False,[
  "other_company_id|uuid|Y|mdm.company||||The group company paid or paid by",
