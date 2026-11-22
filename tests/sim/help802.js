@@ -6,6 +6,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 const LANGS = { hi: HELP_TR_HI_, ml: HELP_TR_ML_ };
 const script = { hi: /[ऀ-ॿ]/, ml: /[ഀ-ൿ]/ };
 const EVERYDAY = ['start', 'signin', 'screens', 'notices', 'help', 'my_profile', 'request', 'approve', 'my_attendance', 'my_leave', 'my_pay', 'my_exit'];
+const DONE_GROUPS = ['start', 'mywork', 'sales', 'stores'];   // Drop 8.0.3 adds sales and stores
 
 Object.keys(LANGS).forEach(lang => {
   const tr = LANGS[lang], L = lang.toUpperCase();
@@ -26,6 +27,8 @@ Object.keys(LANGS).forEach(lang => {
   check(L + ': every translated topic matches its English one step for step', !off.length, off);
   check(L + ': the twelve everyday topics are translated, in ' + (lang === 'hi' ? 'Devanagari' : 'Malayalam script'),
     EVERYDAY.every(id => tr.topics[id] && script[lang].test(tr.topics[id].t) && tr.topics[id].steps.every(s => script[lang].test(s[0] + s[1]))), EVERYDAY.filter(id => !tr.topics[id]));
+  const missing = HELP_TOPICS.filter(t => DONE_GROUPS.indexOf(t.g) >= 0 && !tr.topics[t.id]).map(t => t.id);
+  check(L + ': every topic of the groups done so far (' + DONE_GROUPS.join(', ') + ') is translated', !missing.length, missing);
 });
 
 // a topic changed in English falls back to English
@@ -43,7 +46,8 @@ const g = ok(api('help.guide', {}, sales), 'guide');
 const tp = id => g.topics.find(t => t.id === id);
 check('help.guide in Malayalam: the language, groups and the start topic', g.lang === 'ml' && g.groups.find(x => x.g === 'start').t === 'തുടക്കം' && tp('start').t === 'തുടക്കം' && !tp('start').en);
 check('who does it is translated too (Everyone)', tp('start').who[0] === 'എല്ലാവരും', tp('start').who);
-check('a department topic not yet translated stays in English and is marked', tp('order') && tp('order').en === true && /order/i.test(tp('order').t), tp('order') && tp('order').t);
+check('a department topic not yet translated stays in English and is marked', tp('party') && tp('party').en === true && /part/i.test(tp('party').t), tp('party') && tp('party').t);
+check('Drop 8.0.3: Customer orders is now in Malayalam', tp('order') && !tp('order').en && tp('order').t === 'ഉപഭോക്താവിന്റെ ഓർഡറുകൾ');
 check('searching finds a translated topic by Malayalam or English words', /ലോഗിൻ/.test(tp('signin').kw) && /pin/i.test(tp('signin').kw));
 const o2c = g.flows.find(f => f.id === 'o2c');
 check('flowcharts: title, boxes and arrows in Malayalam', o2c.t === 'വിൽക്കൽ: ഓർഡർ മുതൽ പണം വരെ' && o2c.nodes.find(n => n.id === 'b').l === 'ഓർഡർ ചേർക്കുക' && o2c.edges.some(e => e[2] === 'അതെ'));

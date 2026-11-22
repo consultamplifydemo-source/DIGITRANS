@@ -43,9 +43,12 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.evaluate(() => helpGo('topic', { topic: 'request' })); await wait(500);
   expect('an everyday topic in Malayalam, with no English note', (await help()).includes('വാങ്ങാൻ ആവശ്യപ്പെടുക') && (await help()).includes('ഇരട്ടിപ്പ് മുന്നറിയിപ്പ് നോക്കുക') && !(await help()).includes('ഈ വിഷയം ഇപ്പോൾ ഇംഗ്ലീഷിലാണ്'));
   await shot('2-topic-ml');
-  await p.evaluate(() => helpGo('topic', { topic: 'order' })); await wait(500);
+  await p.evaluate(() => helpGo('topic', { topic: 'party' })); await wait(500);
   expect('a department topic still in English says so in Malayalam', (await help()).includes('ഈ വിഷയം ഇപ്പോൾ ഇംഗ്ലീഷിലാണ്'));
   await shot('3-english-note');
+  await p.evaluate(() => helpGo('topic', { topic: 'stock' })); await wait(500);
+  expect('Drop 8.0.3: a Stores topic (Stock) in Malayalam', (await help()).includes('ഓരോ സ്റ്റോറിലും ഓരോ ഇനം എത്രയുണ്ടെന്ന് കാണുക') && !(await help()).includes('ഈ വിഷയം ഇപ്പോൾ ഇംഗ്ലീഷിലാണ്'));
+  await shot('5-stock-ml');
   await p.evaluate(() => helpGo('flow', { flow: 'o2c' })); await wait(700);
   expect('the order-to-cash flowchart in Malayalam', (await help()).includes('വിൽക്കൽ: ഓർഡർ മുതൽ പണം വരെ') && (await p.$$eval('#help svg text, #help svg tspan', x => x.map(e => e.textContent).join(' '))).includes('ഓർഡർ'));
   expect('Help in Malayalam fits a phone', await fits());
