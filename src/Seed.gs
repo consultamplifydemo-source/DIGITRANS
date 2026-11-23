@@ -863,7 +863,25 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     if (fy41 && !tab('mdm', 'number_series').rows.some(function (n) { return n.company_id === company.id && n.document_type === 'expense_claim'; }))
       add('mdm', 'number_series', [{ company_id: company.id, document_type: 'expense_claim', fiscal_year_id: fy41.id, pattern: 'ECL/{FY}/####', next_number: 1 }]);
   }
+  // 42. Drop 10.4: bank reconciliation. Interest ledgers, the post-dated cheque series and the matching settings.
+  if (company) {
+    var g42 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g42[g.name] = g; });
+    var led42 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led42[l.code] = l; });
+    var set42 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set42[x.key] = true; });
+    DROP104_LEDGERS_.forEach(function (x) {
+      if (set42[x[3]]) return;
+      if (!led42[x[0]]) { var n42 = { code: x[0], name: x[1], ledger_group_id: (g42[x[2]] || {}).id || '', ledger_type: 'general', cost_centre_required: false, allow_manual_posting: true, sch3_line: x[4] }; add('mdm', 'ledger', [n42]); led42[x[0]] = n42; }
+      add('cfg', 'settings', [{ key: x[3], value: led42[x[0]].id, module: 'C5', locked_by_digitrans: false }]);
+    });
+    add('cfg', 'settings', DROP104_SETTINGS_.filter(function (x) { return !set42[x[0]]; }).map(function (x) { return { key: x[0], value: x[1], module: 'C5', locked_by_digitrans: false }; }));
+    var fy42 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    if (fy42 && !tab('mdm', 'number_series').rows.some(function (n) { return n.company_id === company.id && n.document_type === 'post_dated_cheque'; }))
+      add('mdm', 'number_series', [{ company_id: company.id, document_type: 'post_dated_cheque', fiscal_year_id: fy42.id, pattern: 'PDC/{FY}/####', next_number: 1 }]);
+  }
 }
+/** Drop 10.4 (step 42): interest ledgers, the PDC series and the matching settings. */
+var DROP104_LEDGERS_ = [['4940', 'Interest received', 'Indirect income', 'ledger.bank_interest', ''], ['5940', 'Interest paid to banks', 'Indirect expenses', 'ledger.bank_interest_paid', 'finance_costs']];
+var DROP104_SETTINGS_ = [['bank.match_days', '3'], ['bank.match_ref_days', '90'], ['cheque.stale_days', '90']];
 /** Drop 10.2.1 ledgers: [code, name, group, type]. */
 var DROP1021_LEDGERS_ = [['2470', 'Expense claims payable', 'Current liabilities', 'employee_payable'], ['5500', 'Travelling and conveyance', 'Indirect expenses', 'general'],
   ['5510', 'Staff welfare', 'Indirect expenses', 'general'], ['5520', 'Telephone and internet', 'Indirect expenses', 'general'], ['5530', 'General expenses', 'Indirect expenses', 'general']];

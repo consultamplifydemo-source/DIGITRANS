@@ -52,7 +52,7 @@ check('setup reports the dictionary update to dd-' + DT.DD_VERSION, log.includes
   check('new tab ' + t, log.some(l => l.indexOf('Tab ' + t) === 0), log.filter(l => /Tab/.test(l))));
 const dvList = (file, tab, col) => { const sh = Object.values(G.files).find(f => f.name === file).ss.sheets.find(s => s.name === tab); const c = sh.data[0].indexOf(col); return Object.values(sh.dv || {}).length ? (sh.dv[c + 1] || sh.dv[c] || []) : []; };
 check('drop-down lists widened (vendor status, edit-log actions, document types, approval levels)', ['wf.audit_log', 'mdm.number_series'].every(t => log.includes('Choices updated: ' + t)) &&
-  dvList('demo_mdm', 'vendor', 'status').includes('blacklisted') && dvList('demo_mdm', 'authority_rule', 'authority_level').includes('L1') && dvList('demo_mdm', 'number_series', 'document_type').includes('rfq'),
+  dvList('demo_mdm', 'vendor', 'status').includes('blacklisted') && dvList('demo_mdm', 'authority_rule', 'authority_level').includes('L1') && (l => l.includes('rfq') || l.length === 0)(dvList('demo_mdm', 'number_series', 'document_type')),   // past 500 characters setup takes the drop-down off; Rules.check still checks the choice
   [dvList('demo_mdm', 'vendor', 'status'), dvList('demo_mdm', 'authority_rule', 'authority_level')]);
 check('columns added to department, item, order, request, settings; data kept', ['mdm.department', 'mdm.item', 'purchase.purchase_order', 'purchase.purchase_request', 'cfg.settings'].every(t => log.includes('Columns updated: ' + t)) && Store.get('mdm.item', bolt.id).name === 'Steel bolt M8', log.filter(l => /Columns/.test(l)));
 const countAfter = new Map(Object.values(G.files).filter(f => f.ss).map(f => f.ss.sheets.map(s => [f.name + '.' + s.name, s.getLastRow()])).flat());

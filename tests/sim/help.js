@@ -67,5 +67,5 @@ check('steps done by the system say so', nd('e').who[0] === 'The system');
 const pub = ok(api('help.public', {}), 'public');
 check('the sign-in help is open before signing in, and nothing else', pub.topics.length === 1 && pub.topics[0].id === 'signin');
 const sz = JSON.stringify(hd).length;
-check('the whole guide is small enough to load in one call (' + Math.round(sz / 1024) + ' KB)', sz < 200000);
+check('the whole guide is small enough to load in one call (' + Math.round(sz / 1024) + ' KB)', sz < 300000);
 done();

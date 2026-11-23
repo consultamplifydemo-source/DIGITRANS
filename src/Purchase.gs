@@ -1191,6 +1191,7 @@ function apiPaymentCreate_(p, user) {
     var je = Ledger.post(tx, user, { voucherType: 'payment', date: date, sourceTable: 'fin.payment', sourceId: pay.id, module: 'C5', narration: 'Paid to ' + pt.name + ' · ' + pay.payment_no,
       lines: [{ ledger_id: v.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'), debit: amt, party_id: pt.id, _pay: true }, { ledger_id: bank.ledger_id, credit: amt }] });
     tx.update('fin.payment', pay.id, { journal_entry_id: je.id });
+    if (typeof dtBrcTaken_ === 'function') { dtBrcTaken_(tx, je, bank.ledger_id); dtPdcTaken_(tx, 'payment', pay.id); }   // Drop 10.4
     var debit = tx.insert('fin.open_item', { party_id: pt.id, side: 'payable', kind: 'payment', journal_line_id: je._lines.filter(function (l) { return l._pay; })[0]._line.id,
       document_no: pay.payment_no, document_date: date, due_date: date, amount: -amt, balance: -amt, status: 'open' });
     var left = amt, chosen = p.billIds || [];

@@ -318,6 +318,7 @@ function jobNightly() {
 function jobNightlyFor_(user, sfx, started) {
   var run = function (job, fn) { return Jobs.run(job + sfx, fn); };
   run('settings', function () { return typeof dtSettingsPromote_ === 'function' ? dtSettingsPromote_(user) : 0; });
+  if (typeof dtChequesNightly_ === 'function') run('cheques', function () { return dtChequesNightly_(user); });   // Drop 10.4
   if (typeof dtSourcingNightly_ === 'function') run('sourcing', function () { return dtSourcingNightly_(user); });
   if (typeof dtLabNightly_ === 'function') run('lab', function () { return dtLabNightly_(user); });
   if (typeof dtScoringNightly_ === 'function') run('scoring', function () { return dtScoringNightly_(user); });

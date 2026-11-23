@@ -333,6 +333,7 @@ function apiVoucherSave_(p, user) {
       if (old) { tx.update('fin.voucher', old.id, head, p.version); v = Object.assign({}, old, head); dtVoucherLines_(old.id).forEach(function (l) { tx.update('fin.voucher_line', l.id, { deleted_at: new Date() }); }); }
       else { head.voucher_no = Numbers.next(tx, user, VOUCHER_DOC_[kind], date); v = tx.insert('fin.voucher', head); }
       plan.lines.forEach(function (l, i) { tx.insert('fin.voucher_line', Object.assign({ voucher_id: v.id, line_no: i + 1 }, l)); });
+      if (typeof dtBrcVoucher_ === 'function') dtBrcVoucher_(tx, v);   // Drop 10.4: made from a statement line
       res.id = v.id;
     });
   } catch (e) { made.forEach(function (m) { try { DriveApp.getFileById(m.fileId).setTrashed(true); } catch (e2) { /* nothing to undo */ } }); throw e; }
@@ -389,6 +390,7 @@ function dtVoucherPost_(tx, user, v, version) {
     }
   }
   tx.update('fin.voucher', v.id, Object.assign({ status: 'posted', posted_by: user.id, posted_at: new Date(), journal_entry_id: je.id }, extra), version);
+  if (typeof dtBrcPosted_ === 'function') dtBrcPosted_(tx, v, je);   // Drop 10.4
   tx.log('fin.voucher', v.id, 'post', v.voucher_no + ' ₹' + dtNum_(v.total_value).toFixed(2));
   if (v.created_by && v.created_by !== user.id) dtNotify_(tx, v.created_by, (v.kind === 'expense_bill' ? 'Expense bill ' : 'Voucher ') + v.voucher_no + ' posted', v.kind === 'expense_bill' ? 'expense_bills' : 'vouchers');
   return je;

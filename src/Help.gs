@@ -1188,6 +1188,38 @@ var HELP_TOPICS = [
     ],
     rel: ['coa', 'opening', 'books'] },
 
+  { id: 'bank_recon', g: 'accounts', tiles: ['bank_recon'], icon: 'account_balance', pages: ['bankRecon', 'brcImport'], t: 'Bank reconciliation', by: ['fin.bank_match.create', 'fin.bank_recon.finish'],
+    kw: 'bank statement import excel csv match reconcile reconciliation brs charges interest not presented not credited difference finish',
+    sum: 'Bring in the bank\'s statement, match it with the books, enter what is missing and finish the reconciliation.',
+    steps: [
+      ['Bring in a statement', 'Download the statement from the bank as Excel or CSV. Tap Bank reconciliation, pick the account, Bring in a statement, and pick the file. The columns are found by themselves; check them under Which column is what, then bring the lines in.'],
+      ['What matches by itself', 'A line with the same amount and the same cheque or reference number, or the same amount on nearly the same day, is matched when there is only one possibility.'],
+      ['Match the rest', 'Under To match, tap a suggestion, or tick lines on both sides that come to the same amount and tap Match.'],
+      ['Enter what is missing', 'Tap Enter in the books for charges, interest, a transfer, a customer\'s money or a vendor\'s payment. A voucher is posted by someone else and then matches by itself.'],
+      ['The statement', 'Reconciliation statement explains the difference between the books and the bank on any date. Print it.'],
+      ['Finish', 'When every line of the statement is in the books, the Accounts Manager taps Finish the reconciliation. The matches up to that date then stay as they are.']
+    ],
+    ifs: [
+      ['The file says a balance does not follow', 'A row was changed or is missing. Download the statement again; bring it in anyway only when the bank itself printed it so.'],
+      ['A line clears something from before we started', 'Match it with the earlier entry, or if that is inside the opening balance, tap Enter in the books, then It was before we started.'],
+      ['Something was matched wrongly', 'Under Matched, tap Take the match off. After finishing, the Accounts Manager reopens it first, with a reason.']
+    ],
+    rel: ['cheques', 'books', 'vouchers'] },
+
+  { id: 'cheques', g: 'accounts', tiles: ['cheques'], icon: 'payments', pages: ['cheques'], t: 'Cheque register', by: ['fin.pdc.create', 'fin.pdc.edit'],
+    kw: 'cheque register post-dated pdc cleared not cleared stale out of date deposit given back',
+    sum: 'Cheques we gave and got, when the bank passed them, and post-dated cheques.',
+    steps: [
+      ['See where a cheque is', 'Tap Cheque register, then Cheques we gave or Cheques we got. Cleared shows the day the bank passed it; one older than 3 months is marked.'],
+      ['Keep a post-dated cheque', 'Tap Add a post-dated cheque: who, its number and date, the amount and the account. Nothing goes into the books yet.'],
+      ['When its date comes', 'You get a notice. Tap Deposited for one we got (a receipt is recorded), or enter the payment for one we gave.'],
+      ['Given back or cancelled', 'Tap Given back or Cancel the cheque and say why.']
+    ],
+    ifs: [
+      ['A cheque came back unpaid', 'Record it under Cheques returned.']
+    ],
+    rel: ['bank_recon', 'bounces', 'collect'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

@@ -103,6 +103,8 @@ var TILES = [
   { a: 'books', p: 'fin.journal_entry.view', g: 'accounts', page: 'books' },   // Drop 10.2
   { a: 'statements', test: function (u) { var s = typeof dtSides_ === 'function' ? dtSides_(u) : {}; return u.can('fin.open_item.view') && !!(s.receivable || s.payable); }, g: 'accounts', page: 'statements' },
   { a: 'petty_cash', test: function (u) { return u.can('fin.voucher.create') || u.can('mdm.bank_account.edit') || Store.find('mdm.bank_account', function (b) { return b.custodian_user_id === u.id; }).length > 0; }, g: 'accounts', page: 'pettyCash' },
+  { a: 'bank_recon', p: 'fin.bank_statement.view', g: 'accounts', page: 'bankRecon' },   // Drop 10.4
+  { a: 'cheques', any: ['fin.pdc.create', 'fin.pdc.view'], g: 'accounts', page: 'cheques', test: function (u) { return u.can('fin.pdc.view') && (u.can('fin.receipt.view') || u.can('fin.payment.view')); } },
   { a: 'finals', p: 'fin.statement.view', g: 'accounts', page: 'finals' },   // Drop 10.3
   { a: 'exp_claims', test: function (u) { return typeof dtEclTile_ === 'function' && dtEclTile_(u); }, g: 'mywork', page: 'expClaims' },   // Drop 10.2.1
   { a: 'group_balances', p: 'fin.ic_settlement.view', g: 'accounts', page: 'groupBalances', test: function (u) { return u.can('fin.ic_settlement.view') && Store.all('mdm.company').length > 1; } },
@@ -191,6 +193,7 @@ function api(action, payload, token) {
       (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
       (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
       (typeof CLAIM_ACTIONS !== 'undefined' && CLAIM_ACTIONS[action]) ||
+      (typeof BANKING_ACTIONS !== 'undefined' && BANKING_ACTIONS[action]) ||
       (typeof FINALS_ACTIONS !== 'undefined' && FINALS_ACTIONS[action]) ||
       (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);

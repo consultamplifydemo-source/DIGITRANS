@@ -82,7 +82,7 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "status|text|Y||open,locked,closed|||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
- "document_type|text|Y||sales_order,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim|||More types added per phase",
+ "document_type|text|Y||sales_order,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque|||More types added per phase",
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
  "pattern|text|Y|||||The company's own format, e.g. INV/{FY}/#### . Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY}, {YY}, {MM}; # marks the running number and its digits",
  "next_number|integer|Y|||||Read and incremented inside the lock; restarts with each financial year's series",
@@ -662,6 +662,9 @@ t("mdm","bank_account","Bank and cash account","D2","C5",True,True,"none","","co
  "bank_party_id|uuid||mdm.party||||",
  "custodian_user_id|uuid||mdm.user||||Drop 10.2: petty cash: the person who keeps it and pays from it",
  "float_amount|numeric(18,2)||||||Drop 10.2: petty cash: the amount it is topped up to",
+ "statement_map|jsonb||||||Drop 10.4: which column of the bank's statement is what",
+ "recon_from|date||||||Drop 10.4: the first day of the first statement; entries before it are in the opening balance",
+ "recon_opening|numeric(18,2)||||||Drop 10.4: the bank's own balance at the start of that day",
 ])
 
 # ---------------- mdm: pricing ----------------
@@ -2458,6 +2461,67 @@ t("hr","employee_account","Loan or advance","D6","C8",True,False,"none","","comp
  "paid_on|date||||||",
  "status|text|Y||pending,sanctioned,running,closed,rejected,withdrawn,transferred|||sanctioned: waiting to be paid out; running: being recovered; transferred: what was owed moved to a group company with the person",
 ])
+t("fin","bank_statement","Bank statement","D2","C5",True,False,"none","","company",False,[
+ "bank_account_id|uuid|Y|mdm.bank_account||||Drop 10.4",
+ "file_name|text||||||",
+ "from_date|date|Y|||||First line brought in",
+ "to_date|date|Y|||||Last line brought in",
+ "opening_balance|numeric(18,2)|Y|||||",
+ "closing_balance|numeric(18,2)|Y|||||",
+ "line_count|integer|Y|||||",
+ "skipped|integer||||||Lines already here",
+])
+t("fin","bank_line","Bank statement line","D2","C5",True,False,"none","","company",False,[
+ "bank_statement_id|uuid|Y|fin.bank_statement||||",
+ "bank_account_id|uuid|Y|mdm.bank_account||||",
+ "seq|integer|Y|||||Order within the account",
+ "txn_date|date|Y|||||",
+ "description|text||||||",
+ "reference|text||||||",
+ "withdrawal|numeric(18,2)|Y|||||",
+ "deposit|numeric(18,2)|Y|||||",
+ "balance|numeric(18,2)|Y|||||The bank's balance after it",
+ "line_key|text|Y|||||Finds a line brought in twice",
+ "before_start|boolean||||||It clears something already in the opening balance of the books",
+ "voucher_id|uuid||fin.voucher||||A voucher made from this line; posting it matches the two",
+], unique="bank_account_id,line_key")
+t("fin","bank_match","Bank match","D2","C5",True,False,"none","","company",False,[
+ "group_id|uuid|Y|||||The lines matched with each other; statement and books come to the same amount",
+ "bank_account_id|uuid|Y|mdm.bank_account||||",
+ "bank_line_id|uuid||fin.bank_line||||",
+ "journal_line_id|uuid||fin.journal_line||||",
+ "amount|numeric(18,2)|Y|||||Money in is plus, money out is minus",
+ "how|text|Y||auto,manual,entered|||",
+])
+t("fin","bank_recon","Bank reconciliation","D2","C5",True,False,"none","","company",False,[
+ "bank_account_id|uuid|Y|mdm.bank_account||||",
+ "as_on|date|Y|||||",
+ "book_balance|numeric(18,2)|Y|||||",
+ "bank_balance|numeric(18,2)|Y|||||",
+ "not_presented|numeric(18,2)|Y|||||Paid in the books, not yet at the bank",
+ "not_credited|numeric(18,2)|Y|||||Received in the books, not yet at the bank",
+ "not_in_books|numeric(18,2)|Y|||||At the bank, not yet in the books",
+ "finished_by|uuid|Y|mdm.user||||",
+ "finished_at|timestamptz|Y|||||",
+ "status|text|Y||finished,reopened|||Matches up to a finished date stay as they are",
+ "reopen_reason|text||||||",
+])
+t("fin","pdc","Post-dated cheque","D2","C5",True,False,"none","pdc_no","company",False,[
+ "pdc_no|text|Y|||||Drop 10.4: from the number series. Nothing is posted until it is deposited or handed to the bank",
+ "direction|text|Y||received,issued|||",
+ "party_id|uuid|Y|mdm.party||||",
+ "cheque_no|text|Y|||||",
+ "cheque_date|date|Y|||||",
+ "drawn_on|text||||||The bank it is drawn on (received)",
+ "bank_account_id|uuid|Y|mdm.bank_account||||Where it will be deposited, or the account it is drawn on",
+ "amount|numeric(18,2)|Y|||||",
+ "note|text||||||",
+ "reminded_on|date||||||",
+ "receipt_id|uuid||fin.receipt||||",
+ "payment_id|uuid||fin.payment||||",
+ "close_reason|text||||||",
+ "status|text|Y||held,deposited,paid,returned,cancelled|||",
+], unique="company_id,pdc_no")
 t("fin","prior_balance","Last year's balance","D2","C1",True,False,"none","","company",False,[
  "fiscal_year|text|Y|||||Drop 10.3: the year before the first year in DigiTrans, e.g. 2025-26",
  "year_end|date|Y|||||Its last day",

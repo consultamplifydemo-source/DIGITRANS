@@ -8096,6 +8096,196 @@ function savePrior() {
   call('fs.priorSave', { lines: S.fpr.rows.map(function (x, i) { return { ledger_id: x.id, debit: v('fpd' + i), credit: v('fpc' + i) }; }) }, function (d) { S.fpr = d; drawPrior(); toast(T('msg.saved', 'Saved'), 'save'); });
 }
 
+/* ---------------------------------------------------------------- Drop 10.4: bank reconciliation and cheques */
+function brcT(k, d) { return T('brc.' + k, d); }
+function chqT(k, d) { return T('chq.' + k, d); }
+NOTICE_ICON.cheques = 'payments'; NOTICE_PAGE.cheques = 'cheques';
+function brcAmt(n) { n = Number(n) || 0; return '<b style="white-space:nowrap;color:' + (n < 0 ? '#9A3412' : '#2F6B27') + '">' + (n < 0 ? '− ' : '+ ') + money(Math.abs(n)) + '</b>'; }
+function brcKey(s) { return Math.round(s * 100) / 100; }
+PAGES.bankRecon = function () { S.brc = S.brc || { tab: 'work' }; call('brc.home', { bankId: S.brc.bankId }, brcSet); };
+function brcSet(d) { S.brc.d = d; S.brc.bankId = d.bankId; S.brc.sel = { l: {}, b: {} }; S.brc.st = null; drawBrc(); }
+function brcPickBank() { S.brc.bankId = v('brc_bank'); S.brc.asOn = ''; PAGES.bankRecon(); }
+function drawBrc() {
+  var s = S.brc, d = s.d;
+  var html = bar(I('bank_recon').caption, 'account_balance', true) + '<main>';
+  if (!d.banks.length) { $('#app').innerHTML = html + emptyCard('account_balance', 'msg.none', 'Nothing yet') + '</main>'; return; }
+  html += '<div class="card noprint">' + sel('brc_bank', brcT('account', 'Bank account'), d.banks.map(function (b) { return [b.id, b.name]; }), d.bankId, 'bankId', ' onchange="brcPickBank()"') +
+    (d.to ? '<span class="muted">' + fdate(d.from) + ' – ' + fdate(d.to) + ' · ' + esc(brcT('bank_balance', 'Balance on the bank\'s statement')) + ' ' + money(d.bankBalance) + (d.finished ? ' · ' + esc(brcT('finished', 'Finished up to')) + ' ' + fdate(d.finished.on) : '') + '</span>' : '<span class="muted">' + esc(brcT('no_statement', 'No statement brought in yet')) + '</span>') +
+    '<div class="row wrap">' + (d.can.bring ? '<button class="btn grow" onclick="S.brci=null;go(\'brcImport\')">' + ms('upload_file') + esc(brcT('import', 'Bring in a statement')) + '</button>' : '') +
+    (d.can.match && d.openCount ? '<button class="btn ghost grow" onclick="brcAuto()">' + ms('auto_awesome') + esc(brcT('auto', 'Match automatically')) + '</button>' : '') + '</div></div>';
+  if (d.to) html += '<div class="chips noprint" role="group">' + [['work', brcT('work', 'To match') + (d.openCount ? ' · ' + d.openCount : '')], ['done', brcT('done', 'Matched')], ['statement', brcT('statement', 'Reconciliation statement')]].map(function (t) {
+    return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="brcTab(\'' + t[0] + '\')">' + esc(t[1]) + '</button>'; }).join('') + '</div>' + (s.tab === 'work' ? brcWork() : s.tab === 'done' ? brcDone() : brcStHtml());
+  $('#app').innerHTML = html + '</main>';
+  if (s.tab === 'work') brcSum();
+}
+function brcTab(t) { S.brc.tab = t; if (t === 'statement' && !S.brc.st) { brcStLoad(); return; } drawBrc(); }
+function brcBookRow(b, i, set) {
+  return '<label class="item" style="cursor:pointer">' + (S.brc.d.can.match ? '<input type="checkbox" style="width:24px;height:24px;flex:none" data-b="' + b.id + '" onchange="brcTick(\'b\',\'' + b.id + '\',this.checked)">' : '') + '<span class="grow" style="min-width:0;overflow-wrap:anywhere"><b>' + esc(b.no) + '</b>' + (b.ref ? ' · ' + esc(b.ref) : '') + '<br><span class="muted">' + fdate(b.date) + ' · ' + esc(b.narration) + '</span></span>' + brcAmt(b.amount) + '</label>';
+}
+function brcWork() {
+  var d = S.brc.d, can = d.can;
+  if (!d.lines.length && !d.book.length) return emptyCard('task_alt', 'brc.all_matched', 'Nothing left to match');
+  return '<div class="card list"><b>' + esc(brcT('bank_side', 'At the bank, not matched')) + (d.openCount ? ' · ' + d.openCount : '') + '</b>' + (d.lines.length ? d.lines.map(function (l, i) {
+    return '<div class="item" style="flex-wrap:wrap"><label class="row grow" style="min-width:0;cursor:pointer">' + (can.match && !l.voucher ? '<input type="checkbox" style="width:24px;height:24px;flex:none" data-l="' + l.id + '" onchange="brcTick(\'l\',\'' + l.id + '\',this.checked)">' : '') +
+      '<span class="grow" style="min-width:0;overflow-wrap:anywhere">' + fdate(l.date) + '<br><b>' + esc(l.description) + '</b>' + (l.reference ? ' · ' + esc(l.reference) : '') + '</span>' + brcAmt(l.amount) + '</label>' +
+      (l.voucher ? '<div style="flex-basis:100%"><button class="btn ghost" onclick="vOpen(\'' + l.voucher.id + '\')">' + ms('hourglass_top') + esc(l.voucher.no + ' · ' + brcT('waiting_post', 'Entered, waiting to be posted')) + '</button></div>' :
+        '<div class="row wrap" style="flex-basis:100%">' + (can.match ? l.suggest.map(function (b) { return '<button class="btn ghost" onclick="brcOne(\'' + l.id + '\',\'' + b.id + '\')">' + ms(b.hit ? 'link' : 'help') + esc(brcT('match', 'Match') + ': ' + b.no + ' · ') + fdate(b.date) + '</button>'; }).join('') : '') +
+        (can.mark ? '<button class="btn ghost" onclick="brcEnterOpen(' + i + ')">' + ms('edit_note') + esc(brcT('enter', 'Enter in the books')) + '</button>' : '') + '</div>') + '</div>';
+  }).join('') : '<span class="muted">' + esc(brcT('all_matched', 'Nothing left to match')) + '</span>') + '</div>' +
+    '<div class="card list"><b>' + esc(brcT('book_side', 'In the books, not matched')) + (d.bookCount ? ' · ' + d.bookCount : '') + '</b>' + d.book.map(brcBookRow).join('') +
+    (d.early.length ? '<details><summary>' + esc(brcT('from_start', 'Left from before we started')) + ' · ' + d.early.length + '</summary>' + d.early.map(brcBookRow).join('') + '</details>' : '') + '</div>' +
+    (can.match ? '<div class="banner" id="brc_bar" style="position:sticky;bottom:8px;display:none"><span class="grow" id="brc_sum"></span><button class="btn" id="brc_go" onclick="brcMatchSel()">' + ms('link') + esc(brcT('match', 'Match')) + '</button></div>' : '');
+}
+function brcTick(side, id, on) { if (on) S.brc.sel[side][id] = true; else delete S.brc.sel[side][id]; brcSum(); }
+function brcSum() {
+  var el = $('#brc_bar'); if (!el) return;
+  var s = S.brc, a = 0, b = 0, li = Object.keys(s.sel.l), bi = Object.keys(s.sel.b);
+  s.d.lines.forEach(function (x) { if (s.sel.l[x.id]) a += x.amount; }); s.d.book.concat(s.d.early).forEach(function (x) { if (s.sel.b[x.id]) b += x.amount; });
+  el.style.display = li.length + bi.length ? '' : 'none';
+  $('#brc_sum').innerHTML = esc(brcT('bank_side', 'At the bank, not matched').split(',')[0]) + ' ' + money(brcKey(a)) + ' · ' + esc(brcT('book_side', 'In the books, not matched').split(',')[0]) + ' ' + money(brcKey(b)) + (Math.abs(a - b) > 0.005 ? '<br>' + esc(brcT('difference', 'Difference')) + ' ' + money(Math.abs(brcKey(a - b))) : '');
+  $('#brc_go').disabled = li.length + bi.length < 2 || Math.abs(a - b) > 0.005;
+}
+function brcMatchSel() { call('brc.match', { bankId: S.brc.bankId, lineIds: Object.keys(S.brc.sel.l), bookIds: Object.keys(S.brc.sel.b) }, function (d) { brcSet(d); toast(brcT('done', 'Matched'), 'link'); }); }
+function brcOne(l, b) { call('brc.match', { bankId: S.brc.bankId, lineIds: [l], bookIds: [b] }, function (d) { brcSet(d); toast(brcT('done', 'Matched'), 'link'); }); }
+function brcAuto() { call('brc.auto', { bankId: S.brc.bankId }, function (d) { brcSet(d); toast(d.matched + ' ' + brcT('matched', 'matched'), 'auto_awesome'); }); }
+function brcDone() {
+  var d = S.brc.d, row = function (x, what) { return '<div class="item"><span class="grow" style="min-width:0;overflow-wrap:anywhere"><span class="muted">' + fdate(x.date) + ' · ' + what + '</span></span>' + brcAmt(x.amount) + '</div>'; };
+  return (d.done.length || d.before.length ? '' : emptyCard('link', 'msg.none', 'Nothing yet')) + d.before.map(function (l) {
+    return '<div class="card list"><div class="row"><b class="grow">' + esc(brcT('before_start', 'It was before we started')) + '</b>' + (d.can.mark ? '<button class="btn ghost" onclick="brcBefore(\'' + l.id + '\',' + l.version + ',false)">' + ms('undo') + '<span>' + esc(brcT('unmatch', 'Take the match off')) + '</span></button>' : '') + '</div>' + row(l, ms('account_balance', 'font-size:16px') + ' ' + esc(l.description)) + '</div>'; }).join('') +
+    d.done.map(function (g) {
+      return '<div class="card list"><div class="row"><span class="grow muted">' + esc(opt(g.how)) + '</span>' + (g.fixed ? ms('lock') : d.can.unmatch ? '<button class="btn ghost" onclick="brcUnmatch(\'' + g.id + '\')">' + ms('link_off') + esc(brcT('unmatch', 'Take the match off')) + '</button>' : '') + '</div>' +
+        g.lines.map(function (l) { return row(l, ms('account_balance', 'font-size:16px') + ' ' + esc(l.description + (l.reference ? ' · ' + l.reference : ''))); }).join('') + g.book.map(function (b) { return row(b, ms('menu_book', 'font-size:16px') + ' ' + esc(b.no + (b.ref ? ' · ' + b.ref : ''))); }).join('') + '</div>';
+    }).join('');
+}
+function brcUnmatch(id) { call('brc.unmatch', { bankId: S.brc.bankId, groupId: id }, function (d) { brcSet(d); }); }
+function brcBefore(id, ver, on) { call('brc.before', { bankId: S.brc.bankId, lineId: id, version: ver, on: on }, function (d) { closeModal(); brcSet(d); }); }
+function brcEnterOpen(i) {
+  var d = S.brc.d, l = d.lines[i], inn = l.amount > 0, kinds = []; S.brc.ei = i;
+  if (d.can.voucher) kinds.push(['charge', brcT('charge', 'Bank charges')], ['interest', brcT('interest', 'Interest')]);
+  if (inn && d.can.receipt) kinds.push(['receipt', brcT('receipt', 'Received from a customer')]);
+  if (!inn && d.can.payment) kinds.push(['payment', brcT('payment', 'Paid to a vendor')]);
+  if (d.can.voucher) kinds.push(['transfer', brcT('transfer', 'Transfer between our accounts')], ['ledger', brcT('ledger', 'Another ledger')]);
+  S.brc.kinds = kinds; S.brc.ek = S.brc.ek && kinds.some(function (k) { return k[0] === S.brc.ek; }) ? S.brc.ek : (kinds[0] || [''])[0];
+  openModal(brcT('enter', 'Enter in the books'), 'edit_note', '<div class="row"><span class="grow" style="min-width:0;overflow-wrap:anywhere">' + fdate(l.date) + ' · ' + esc(l.description) + (l.reference ? ' · ' + esc(l.reference) : '') + '</span>' + brcAmt(l.amount) + '</div>' +
+    sel('brc_kind', T('field.kind', 'Kind'), kinds, S.brc.ek, 'kind', ' onchange="brcEnterForm()"') + '<div id="brc_ef"></div><button class="btn" onclick="brcEnterGo()">' + ms('check') + esc(brcT('enter', 'Enter in the books')) + '</button>' +
+    '<button class="btn ghost" onclick="brcBefore(\'' + l.id + '\',' + l.version + ',true)">' + ms('history') + esc(brcT('before_start', 'It was before we started')) + '</button>');
+  brcEnterForm();
+}
+function brcEnterForm() {
+  var d = S.brc.d, l = d.lines[S.brc.ei], k = S.brc.ek = v('brc_kind'), pick = function (list, id, lab, f) { return sel(id, lab, [['', '—']].concat(list.map(function (x) { return [x.id, (x.code ? x.code + ' · ' : '') + x.name]; })), '', f); };
+  $('#brc_ef').innerHTML = k === 'receipt' || k === 'payment' ? pick(k === 'receipt' ? d.customers : d.vendors, 'brc_party', T('field.party', 'Party'), 'partyId') +
+    sel('brc_mode', T('field.mode', 'Mode'), [['neft_rtgs', opt('neft_rtgs')], ['upi', opt('upi')], ['cheque', opt('cheque')]], 'neft_rtgs', 'mode') + fld('brc_ref', T('field.reference', 'Reference'), l.reference || l.description, '', 'instrument_no') :
+    (k === 'transfer' ? pick(d.accounts, 'brc_other', brcT('account', 'Bank account'), 'otherBankId') : k === 'ledger' ? pick(d.ledgers, 'brc_led', acT('ledger', 'Ledger'), 'ledgerId') : '') + fld('brc_narr', acT('narration', 'Narration'), l.description, '', 'narration') + '<span class="muted">' + esc(acT('someone_else', 'Someone else in Accounts posts it')) + '</span>';
+}
+function brcEnterGo() {
+  var l = S.brc.d.lines[S.brc.ei];
+  call('brc.enter', { bankId: S.brc.bankId, lineId: l.id, kind: v('brc_kind'), partyId: v('brc_party'), mode: v('brc_mode'), reference: v('brc_ref'), otherBankId: v('brc_other'), ledgerId: v('brc_led'), narration: v('brc_narr') }, function (d) { closeModal(); brcSet(d); toast(d.made.no, 'edit_note'); });
+}
+function brcStLoad() { call('brc.statement', { bankId: S.brc.bankId, asOn: S.brc.asOn || '' }, function (x) { S.brc.st = x; S.brc.asOn = x.asOn; drawBrc(); }); }
+function brcStHtml() {
+  var x = S.brc.st, d = S.brc.d, row = function (lab, n, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(lab) + '</td><td class="n">' + fsAmt(n) + '</td></tr>'; };
+  if (!x) return '';
+  var list = function (rows, what) { return rows.map(function (r) { return '<tr><td class="muted">&nbsp;&nbsp;' + fdate(r.date) + ' · ' + what(r) + '</td><td class="n muted">' + fsAmt(r.amount) + '</td></tr>'; }).join(''); };
+  var bk = function (r) { return esc(r.no + (r.ref ? ' · ' + r.ref : '')); }, bl = function (r) { return esc(r.description + (r.reference ? ' · ' + r.reference : '')); };
+  return '<div class="card noprint">' + fld('brc_ason', T('field.as_on', 'As on'), x.asOn, ' type="date"', 'asOn') + '<button class="btn" onclick="S.brc.asOn=v(\'brc_ason\');brcStLoad()">' + ms('search') + esc(bkT('show', 'Show')) + '</button></div>' +
+    '<div class="card"><div style="text-align:center"><b>' + esc(x.company) + '</b><br><b>' + esc(brcT('statement', 'Reconciliation statement')) + '</b><br><span class="muted">' + esc(x.name) + ' · ' + esc(T('field.as_on', 'As on')) + ' ' + fdate(x.asOn) + '</span></div><div style="overflow-x:auto"><table class="rg"><tbody>' +
+    row(brcT('book_balance', 'Balance in the books'), x.book, 'tot') + row(brcT('not_presented', 'Add: paid, not yet at the bank'), x.notPresented) + list(x.np, bk) + row(brcT('not_credited', 'Less: received, not yet at the bank'), -x.notCredited) + list(x.nc, bk) +
+    row(brcT('not_in_books', 'At the bank, not in the books'), x.notInBooks) + list(x.nb, bl) + (Math.abs(x.start) > 0.005 ? row(brcT('from_start', 'Left from before we started'), x.start) : '') +
+    row(brcT('expected', 'Balance this comes to'), x.expected, 'tot') + row(brcT('bank_balance', 'Balance on the bank\'s statement'), x.bank, 'tot') + (Math.abs(x.difference) > 0.005 ? row(brcT('difference', 'Difference'), x.difference) : '') + '</tbody></table></div>' +
+    (x.finished ? '<div class="banner' + (x.finished.changed ? '' : ' good') + '">' + ms(x.finished.changed ? 'warning' : 'task_alt') + '<span>' + esc(brcT('finished', 'Finished up to')) + ' ' + fdate(x.asOn) + ' · ' + esc(x.finished.by) + '</span></div>' : '') + '</div>' +
+    '<div class="row wrap noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' + (x.canFinish && !x.beyond ? '<button class="btn grow" onclick="brcFinish(false)">' + ms('task_alt') + esc(brcT('finish', 'Finish the reconciliation')) + '</button>' : '') +
+    (d.finished && d.can.finish ? '<button class="btn ghost grow" onclick="brcReopen()">' + ms('lock_open') + esc(brcT('reopen', 'Reopen')) + ' · ' + fdate(d.finished.on) + '</button>' : '') + '</div>';
+}
+function brcFinish() {
+  var x = S.brc.st;
+  if (Math.abs(x.start) > 0.005 && !confirm(brcT('from_start', 'Left from before we started') + ': ' + money(x.start))) return;
+  call('brc.finish', { bankId: S.brc.bankId, asOn: x.asOn, acceptStart: true }, function (r) { call('brc.home', { bankId: S.brc.bankId }, function (d) { S.brc.d = d; S.brc.st = r; drawBrc(); toast(brcT('finished', 'Finished up to') + ' ' + r.asOn, 'task_alt'); }); });
+}
+function brcReopen() { var w = ask(T('field.reason', 'Why')); if (w === null) return; call('brc.reopen', { bankId: S.brc.bankId, reason: w }, function (d) { S.brc.d = d; brcStLoad(); }); }
+
+/* bringing a statement in: the file is read here, the rows are checked by the server */
+PAGES.brcImport = function () { if (!S.brc || !S.brc.d) { PAGES.bankRecon(); return; } S.brci = S.brci || { rows: null, res: null, name: '' }; drawBrcImport(); };
+function brcCsv(text) {
+  text = String(text).replace(/^﻿/, '');
+  var head = text.split(/\r?\n/).slice(0, 30).join('\n'), cnt = function (c) { return head.split(c).length; }, sep = [',', '\t', ';', '|'].sort(function (a, b) { return cnt(b) - cnt(a); })[0], rows = [], row = [], cell = '', q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell.trim()); cell = ''; }
+    else if (c === '\n') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows.filter(function (r) { return r.some(function (x) { return x !== ''; }); });
+}
+function brcXls(buf) {
+  var wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true }), ws = wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: false }).map(function (r) {
+    return r.map(function (c) { if (Object.prototype.toString.call(c) === '[object Date]') { var t = new Date(c.getTime() + 60000); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); } return String(c == null ? '' : c).trim(); });
+  }).filter(function (r) { return r.some(function (x) { return x !== ''; }); });
+}
+function brcFile(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  var xls = /\.xlsx?$/i.test(f.name), rd = new FileReader(), got = function (rows) { S.brci = { rows: rows, name: f.name, res: null }; brcCheck(); };
+  rd.onload = function () { if (xls) withXlsx(function () { try { got(brcXls(rd.result)); } catch (e) { toast(T('msg.no_excel', 'The file could not be read'), 'error'); } }); else got(brcCsv(rd.result)); };
+  if (xls) rd.readAsArrayBuffer(f); else rd.readAsText(f);
+}
+function brcArgs() {
+  var b = S.brci, p = { bankId: S.brc.bankId, rows: b.rows, fileName: b.name, opening: b.opening || '' };
+  if (b.map) { p.map = b.map; p.headRow = b.res ? b.res.headRow : 0; p.order = b.order; }
+  return p;
+}
+function brcCheck() { call('brc.check', brcArgs(), function (r) { S.brci.res = r; if (!S.brci.map) S.brci.order = r.order; drawBrcImport(); }); }
+function brcRemap() {
+  var m = {}; ['date', 'desc', 'ref', 'wd', 'dep', 'amt', 'drcr', 'bal'].forEach(function (k) { var x = v('bm_' + k); if (x !== '') m[k] = Number(x); });
+  S.brci.map = m; S.brci.order = v('bm_order'); if ($('#bm_open')) S.brci.opening = v('bm_open'); brcCheck();
+}
+function drawBrcImport() {
+  var b = S.brci, r = b.res, d = S.brc.d, name = (d.banks.filter(function (x) { return x.id === S.brc.bankId; })[0] || {}).name || '', cols = r ? [['', '—']].concat(r.heads.map(function (h, i) { return [i, h || ('#' + (i + 1))]; })) : [];
+  var lab = { date: brcT('c_date', 'Date'), desc: brcT('c_desc', 'Description'), ref: brcT('c_ref', 'Cheque or reference number'), wd: brcT('c_wd', 'Withdrawal (debit)'), dep: brcT('c_dep', 'Deposit (credit)'), amt: brcT('c_amt', 'Amount (one column)'), drcr: brcT('c_drcr', 'Dr / Cr mark'), bal: brcT('c_bal', 'Balance') };
+  $('#app').innerHTML = bar(brcT('import', 'Bring in a statement'), 'upload_file', true) + '<main><div class="card"><b>' + esc(name) + '</b><label class="f">' + esc(brcT('file', 'The bank\'s file (Excel or CSV)')) + '<input type="file" id="brc_file" data-f="file" accept=".csv,.txt,.xls,.xlsx" onchange="brcFile(this)"></label>' + (b.name ? '<span class="muted">' + esc(b.name) + '</span>' : '') + '</div>' +
+    (r ? (r.problems.length ? '<div class="banner">' + ms('error') + '<span>' + r.problems.map(esc).join('<br>') + '</span></div>' : '') + (r.warnings.length ? '<div class="banner">' + ms('warning') + '<span>' + r.warnings.map(esc).join('<br>') + '</span></div>' : '') +
+      (r.count ? '<div class="card list"><b>' + r.count + ' ' + esc(brcT('lines', 'lines')) + ' · ' + fdate(r.from) + ' – ' + fdate(r.to) + '</b>' + (r.skipped ? '<span class="muted">' + r.skipped + ' ' + esc(brcT('skipped', 'already here')) + '</span>' : '') +
+        kv(brcT('c_dep', 'Deposit (credit)'), money(r.deposits)) + kv(brcT('c_wd', 'Withdrawal (debit)'), money(r.withdrawals)) + (r.closing !== null ? kv(brcT('bank_balance', 'Balance on the bank\'s statement'), money(r.closing)) : '') +
+        r.sample.map(function (l) { return '<div class="item"><span class="grow" style="min-width:0;overflow-wrap:anywhere"><span class="muted">' + fdate(l.date) + '</span><br>' + esc(l.description) + (l.reference ? ' · ' + esc(l.reference) : '') + '</span>' + brcAmt(l.amount) + '</div>'; }).join('') + '</div>' : r.skipped ? '<div class="banner">' + ms('info') + '<span>' + r.skipped + ' ' + esc(brcT('skipped', 'already here')) + '</span></div>' : '') +
+      (r.needOpening ? '<div class="card">' + fld('bm_open', brcT('opening', 'Bank\'s balance before the first line'), b.opening || '', ' inputmode="decimal"', 'opening') + '<button class="btn" onclick="brcRemap()">' + ms('search') + esc(brcT('check', 'Check the file')) + '</button></div>' : '') +
+      (r.count && !r.problems.length && !r.needOpening ? '<button class="btn" onclick="brcBring(' + (r.warnings.length ? 'true' : 'false') + ')">' + ms('download_done') + esc(r.warnings.length ? brcT('bring_anyway', 'Bring in anyway') : brcT('bring', 'Bring in these lines')) + ' · ' + r.count + '</button>' : '') +
+      '<details class="card"' + (r.problems.length ? ' open' : '') + '><summary>' + esc(brcT('columns', 'Which column is what')) + '</summary>' + Object.keys(lab).map(function (k) { return sel('bm_' + k, lab[k], cols, r.map[k] === undefined ? '' : r.map[k], 'map_' + k); }).join('') +
+      sel('bm_order', brcT('order', 'Order of the date'), [['dmy', brcT('dmy', 'Day first (31/12/2026)')], ['mdy', brcT('mdy', 'Month first (12/31/2026)')]], b.order || r.order, 'order') + '<button class="btn ghost" onclick="brcRemap()">' + ms('search') + esc(brcT('check', 'Check the file')) + '</button></details>' : '') +
+    (d.statements && d.statements.length ? '<div class="card list">' + d.statements.map(function (s) { return kv(fdate(s.from) + ' – ' + fdate(s.to), s.lines + ' ' + esc(brcT('lines', 'lines'))); }).join('') + '</div>' : '') + '</main>';
+}
+function brcBring(accept) { var p = brcArgs(); p.accept = accept; call('brc.import', p, function (d) { S.brc.tab = 'work'; S.brc.asOn = ''; brcSetOnly(d); S.brci = null; toast(d.brought + ' ' + brcT('lines', 'lines') + ' · ' + d.matched + ' ' + brcT('matched', 'matched'), 'download_done'); go('bankRecon'); }); }
+function brcSetOnly(d) { S.brc.d = d; S.brc.bankId = d.bankId; S.brc.st = null; }
+
+PAGES.cheques = function () { call('chq.list', {}, function (d) { S.chq = d; S.chqTab = S.chqTab || 'pdc'; drawCheques(); }); };
+function drawCheques() {
+  var d = S.chq, tabs = [['pdc', chqT('pdc', 'Post-dated'), d.pdc.filter(function (x) { return x.status === 'held'; }).length]];
+  if (d.show.issued) tabs.push(['issued', chqT('issued', 'Cheques we gave'), 0]);
+  if (d.show.received) tabs.push(['received', chqT('received', 'Cheques we got'), 0]);
+  var rows = d[S.chqTab] || [], open = S.chqTab === 'issued' ? d.issuedOpen : S.chqTab === 'received' ? d.receivedOpen : 0;
+  $('#app').innerHTML = bar(I('cheques').caption, 'payments', true) + '<main>' + (d.can.add ? '<button class="btn" onclick="chqNew()">' + ms('add') + esc(chqT('new', 'Add a post-dated cheque')) + '</button>' : '') +
+    '<div class="chips" role="group">' + tabs.map(function (t) { return '<button class="' + (S.chqTab === t[0] ? 'on' : '') + '" onclick="S.chqTab=\'' + t[0] + '\';drawCheques()">' + esc(t[1]) + (t[2] ? ' · ' + t[2] : '') + '</button>'; }).join('') + '</div>' +
+    (open ? '<div class="banner"><span class="grow">' + esc(opt('not_cleared')) + '</span><b>' + money(open) + '</b></div>' : '') +
+    (rows.length ? rows.map(function (x, i) {
+      return '<div class="card"><div class="row"><span class="grow" style="min-width:0;overflow-wrap:anywhere"><b>' + esc(x.party) + '</b> · ' + esc(x.chequeNo) + '<br><span class="muted">' + esc(x.no) + ' · ' + fdate(x.date) + ' · ' + esc(x.bank) + (x.drawnOn ? ' · ' + esc(x.drawnOn) : '') + '</span><br>' + (x.direction ? '<span class="muted">' + esc(opt(x.direction)) + '</span> ' : '') + '<span class="st ' + esc(x.status) + '">' + esc(opt(x.status)) + '</span>' + (x.clearedOn ? ' <span class="muted">' + fdate(x.clearedOn) + '</span>' : '') + (x.why ? ' <span class="muted">' + esc(x.why) + '</span>' : '') + '</span><b>' + money(x.amount) + '</b></div>' +
+        (S.chqTab === 'pdc' && x.status === 'held' && d.can.use ? '<div class="row wrap">' + (x.due && (x.direction === 'issued' ? d.can.payment : d.can.receipt) ? '<button class="btn grow" onclick="chqUse(' + i + ')">' + ms('task_alt') + esc(x.direction === 'issued' ? chqT('hand_over', 'Cheque date reached: enter the payment') : chqT('deposit', 'Deposited')) + '</button>' : '') +
+          (x.direction === 'received' ? '<button class="btn ghost grow" onclick="chqClose(' + i + ',\'returned\')">' + ms('undo') + esc(chqT('give_back', 'Given back')) + '</button>' : '') + '<button class="btn ghost grow" onclick="chqClose(' + i + ',\'cancelled\')">' + ms('block') + esc(chqT('cancel', 'Cancel the cheque')) + '</button></div>' : '') + '</div>';
+    }).join('') : emptyCard('payments', 'chq.none', 'No cheques here')) + '</main>';
+}
+function chqNew() {
+  var d = S.chq, dirs = []; if (d.show.received) dirs.push(['received', chqT('received', 'Cheques we got')]); if (d.show.issued) dirs.push(['issued', chqT('issued', 'Cheques we gave')]);
+  openModal(chqT('new', 'Add a post-dated cheque'), 'payments', sel('cq_dir', T('field.kind', 'Kind'), dirs, (dirs[0] || [''])[0], 'direction', ' onchange="chqParties()"') + '<div id="cq_p"></div>' +
+    '<div class="form2">' + fld('cq_no', chqT('no', 'Cheque number'), '', ' inputmode="numeric"', 'cheque_no') + fld('cq_date', chqT('date', 'Date on the cheque'), '', ' type="date"', 'cheque_date') + '</div>' + fld('cq_amt', T('field.amount', 'Amount'), '', ' inputmode="decimal"', 'amount') +
+    sel('cq_bank', brcT('account', 'Bank account'), d.banks.map(function (b) { return [b.id, b.name]; }), (d.banks[0] || {}).id, 'bankId') + '<div id="cq_d">' + fld('cq_drawn', chqT('drawn_on', 'Their bank'), '', '', 'drawn_on') + '</div>' + fld('cq_note', T('field.note', 'Note'), '', '', 'note') +
+    '<button class="btn" onclick="saveChq()">' + ms('save') + esc(I('save').caption) + '</button>');
+  chqParties();
+}
+function chqParties() { var i = v('cq_dir') === 'issued', list = i ? S.chq.vendors : S.chq.customers; $('#cq_p').innerHTML = sel('cq_party', T('field.party', 'Party'), [['', '—']].concat(list.map(function (x) { return [x.id, x.name]; })), '', 'partyId'); $('#cq_d').style.display = i ? 'none' : ''; }
+function saveChq() { call('chq.save', { direction: v('cq_dir'), partyId: v('cq_party'), cheque_no: v('cq_no'), cheque_date: v('cq_date'), amount: v('cq_amt'), bankId: v('cq_bank'), drawn_on: v('cq_drawn'), note: v('cq_note') }, function (d) { closeModal(); S.chq = d; S.chqTab = 'pdc'; drawCheques(); toast(T('msg.saved', 'Saved'), 'save'); }); }
+function chqUse(i) { var x = S.chq.pdc[i]; call('chq.use', { id: x.id, version: x.version }, function (d) { S.chq = d; drawCheques(); toast(d.made.no, 'task_alt'); }); }
+function chqClose(i, how) { var x = S.chq.pdc[i], w = ask(T('field.reason', 'Why')); if (w === null) return; call('chq.close', { id: x.id, version: x.version, how: how, reason: w }, function (d) { S.chq = d; drawCheques(); }); }
+
 </script>
 </body>
 </html>

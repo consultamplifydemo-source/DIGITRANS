@@ -171,3 +171,23 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   enterprises and others; not due, < 1 year, 1–2, 2–3, > 3 years), as on the end date.
 - Not in 10.3: a previous-year cash flow column; disputed dues in the ageing; share capital and related-party notes beyond the
   ledger lists; earnings per share; years DigiTrans kept before the current one are not read back yet.
+
+## As built: 10.4 (dd-1.42)
+- **Statements** (tile Bank reconciliation): the bank's Excel or CSV file is read in the page, the rows are checked by the server.
+  Columns come from the headings or the map kept on the account (`statement_map`); withdrawal and deposit columns, or one amount
+  column (signed or with a Dr/Cr mark); dates day first or month first; newest or oldest first. A row that cannot be read stops the
+  file. Lines already here are left out (`line_key`); a running balance that does not follow or a missing part needs accepting; lines
+  older than the last one here are refused. The first statement fixes `recon_from` and `recon_opening`.
+- **Matching** (`fin.bank_match`, one row per line of a group): automatic when the amount agrees and the cheque or reference number
+  does (within `bank.match_ref_days`), else the amount within `bank.match_days`, and there is one possibility both ways; by hand, any
+  lines on the two sides that come to the same amount (also an entry and its reversal alone). An earlier entry can be matched and then
+  leaves the starting balance; a line clearing something inside the opening balance is marked Before we started.
+- **Entering from a line**: charges, interest, another ledger, a transfer (draft vouchers; posting matches them; cancelling frees the
+  line); a customer's receipt or a vendor's payment at once, matched in the same save.
+- **Reconciliation statement** on any date: a group counts only when all its lines are up to the date. Finish
+  (`fin.bank_recon.finish`, Accounts Manager): every line up to the date in the books; matches up to it then stay; Reopen with a reason.
+- **Cheque register**: cheque payments and receipts with the day the bank passed them, out of date after `cheque.stale_days`;
+  post-dated cheques (`fin.pdc`, PDC series) with no posting until deposited (receipt) or due (payment); nightly notice (job `cheques`).
+- Seed step 42: ledgers 4940 Interest received, 5940 Interest paid to banks, PDC series, three settings (Settings > payments).
+- Not in 10.4: direct bank feeds; GST input credit on bank charges (use an expense bill); password-protected files; PDF statements;
+  statements that cross a financial year read only the current year's journals (10.8).
