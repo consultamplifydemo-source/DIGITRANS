@@ -191,3 +191,21 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
 - Seed step 42: ledgers 4940 Interest received, 5940 Interest paid to banks, PDC series, three settings (Settings > payments).
 - Not in 10.4: direct bank feeds; GST input credit on bank charges (use an expense bill); password-protected files; PDF statements;
   statements that cross a financial year read only the current year's journals (10.8).
+
+## As built: 10.5 (dd-1.43)
+- **GST returns** (tile for holders of `fin.gst_return.view`), per GSTIN and month. GSTR-1 from bills and credit notes that reduce GST
+  (B2B, B2CL above `gst.b2cl_limit`, B2CS net of notes, exports with or without IGST, notes, nil rated, advances received and used,
+  HSN in two lists, documents with missing numbers pointed out), the portal's JSON, Excel and print; tax compared with the books.
+- **Input credit**: every input posting by document; GSTR-2B JSON brought in (several wrappings read), matched by supplier GSTIN, number
+  and amounts within `gst.match_tolerance`; by hand with a note, never taking more than the statement. With `gst.itc_2b_only` a bill's
+  credit goes to the return of `claim_period` (not before the bill or the statement, never a closed month); reverse charge and our debit
+  notes follow the books. Blocked credit is shown in 4(A) and taken off in 4(B).
+- **Set-off** (`fin.gst_return.post`): sections 49A, 49B, rule 88A; the IGST split can be chosen; cash from challans head by head
+  (`fin.gst_challan`, ledger 1490); interest and late fees to 5950; dated the last day of the month; refused while the books differ or
+  a challan is short; undone by a reversing journal until GSTR-3B is marked filed.
+- **E-invoice** (setting `gst.einvoice`) and **e-way bill** (`gst.eway_limit`): JSON to upload, the portal's answer brought back or
+  typed, IRN and QR printed on the bill; credit notes too.
+- Seed step 43. The JSON layouts follow the published descriptions; no official schema was found, so the first file of each kind must
+  be tried in the portal's own tool.
+- Not in 10.5: amendments of earlier returns (GSTR-1 tables 9, 10), SEZ and deemed exports, import of goods, quarterly filing (QRMP),
+  rule 42/43 reversals, rounding of tax to the rupee, GSTR-3B JSON, GSTR-9; credit reclaimed across a financial year (10.8).

@@ -878,7 +878,22 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     if (fy42 && !tab('mdm', 'number_series').rows.some(function (n) { return n.company_id === company.id && n.document_type === 'post_dated_cheque'; }))
       add('mdm', 'number_series', [{ company_id: company.id, document_type: 'post_dated_cheque', fiscal_year_id: fy42.id, pattern: 'PDC/{FY}/####', next_number: 1 }]);
   }
+  // 43. Drop 10.5: GST returns. The GST cash ledger, interest and late fees, and the settings.
+  if (company) {
+    var g43 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g43[g.name] = g; });
+    var led43 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led43[l.code] = l; });
+    var set43 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set43[x.key] = true; });
+    DROP105_LEDGERS_.forEach(function (x) {
+      if (set43[x[3]]) return;
+      if (!led43[x[0]]) { var n43 = { code: x[0], name: x[1], ledger_group_id: (g43[x[2]] || {}).id || '', ledger_type: 'general', cost_centre_required: false, allow_manual_posting: false }; add('mdm', 'ledger', [n43]); led43[x[0]] = n43; }
+      add('cfg', 'settings', [{ key: x[3], value: led43[x[0]].id, module: 'C2', locked_by_digitrans: false }]);
+    });
+    add('cfg', 'settings', DROP105_SETTINGS_.filter(function (x) { return !set43[x[0]]; }).map(function (x) { return { key: x[0], value: x[1], module: 'C2', locked_by_digitrans: false }; }));
+  }
 }
+/** Drop 10.5 (step 43): the electronic cash ledger, interest and late fees, and the GST settings. */
+var DROP105_LEDGERS_ = [['1490', 'GST cash ledger', 'Current assets', 'ledger.gst_cash'], ['5950', 'GST interest and late fees', 'Indirect expenses', 'ledger.gst_interest']];
+var DROP105_SETTINGS_ = [['gst.itc_2b_only', 'yes'], ['gst.match_tolerance', '1'], ['gst.b2cl_limit', '100000'], ['gst.einvoice', 'no'], ['gst.eway_limit', '50000']];
 /** Drop 10.4 (step 42): interest ledgers, the PDC series and the matching settings. */
 var DROP104_LEDGERS_ = [['4940', 'Interest received', 'Indirect income', 'ledger.bank_interest', ''], ['5940', 'Interest paid to banks', 'Indirect expenses', 'ledger.bank_interest_paid', 'finance_costs']];
 var DROP104_SETTINGS_ = [['bank.match_days', '3'], ['bank.match_ref_days', '90'], ['cheque.stale_days', '90']];

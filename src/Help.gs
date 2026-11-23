@@ -1220,6 +1220,27 @@ var HELP_TOPICS = [
     ],
     rel: ['bank_recon', 'bounces', 'collect'] },
 
+  { id: 'gst_returns', g: 'accounts', tiles: ['gst_returns'], icon: 'assignment', pages: ['gstReturns'], t: 'GST returns', by: ['fin.gst_return.post', 'fin.gst2b_line.edit'],
+    kw: 'gst gstr-1 gstr-3b gstr-2b input credit itc set off challan json portal e-invoice irn e-way bill hsn reverse charge blocked',
+    sum: 'GSTR-1 and GSTR-3B for a month, input credit against GSTR-2B, the set-off, challans, and the files for the portals.',
+    steps: [
+      ['Pick the month', 'Tap GST returns and pick the month (and our GSTIN when there is more than one).'],
+      ['GSTR-1', 'Check the tables and any warnings, then tap File for the portal. Try the file in the portal\'s offline tool, file there, and tap Mark filed with the acknowledgement number.'],
+      ['Input credit', 'Download GSTR-2B from the portal as a JSON file and bring it in. Bills with the same supplier, number and amounts match by themselves; match the rest by hand. Credit is taken only for matched bills.'],
+      ['GSTR-3B', 'Shows the tax, the credit and how it is set off: IGST credit first, then CGST and SGST. What is left is paid in cash.'],
+      ['Challans', 'Pay on the portal, then record the challan with each amount under its own head.'],
+      ['Set off and file', 'The Accounts Manager taps Post the set-off, files on the portal and taps Mark filed.'],
+      ['E-invoice and e-way bill', 'Tick the bills, make the file, upload it on the portal, and bring back its answer. The number and QR are printed on the bill.']
+    ],
+    ifs: [
+      ['A bill is not in GSTR-2B', 'Its credit is held back. Ask the supplier to file it; it matches when a later GSTR-2B has it.'],
+      ['The books differ from the return', 'Find a hand entry on a GST ledger, or a document dated in another month.'],
+      ['Something changed after the set-off', 'Before filing, undo the set-off and post it again. After filing, correct it in a later month.'],
+      ['The portal refuses the file', 'Note the line it names, correct the party, HSN or number, and make the file again.']
+    ],
+    tips: ['Have your CA check the first month before filing.'],
+    rel: ['bank_recon', 'expense_bills', 'finals'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',
