@@ -63,7 +63,7 @@ function dtEmpty_(files, cfg, dd, o) {
         if (full === 'mdm.bank_account') ['recon_from', 'recon_opening'].forEach(function (k) { set(k, ''); });
         if (full === 'mdm.item') ['last_purchase_rate', 'abc_class', 'abc_value', 'last_counted_on'].forEach(function (k) { set(k, ''); });
         if (full === 'mdm.company' && o.noDocs) ['documents_folder', 'logo_drive_file'].forEach(function (k) { set(k, ''); });
-        if (full === 'cfg.settings') { if (r.key === 'accounts.cutover_date') set('value', ''); if (o.settings && r.key in o.settings) set('value', o.settings[r.key]); }
+        if (full === 'cfg.settings') { if (r.key === 'accounts.cutover_date') { changed = true; return; } if (o.settings && r.key in o.settings) set('value', o.settings[r.key]); }
         out.push(t.header.map(function (h) { return r[h] === undefined || r[h] === null ? '' : r[h]; }));
       });
       if (!changed) return;

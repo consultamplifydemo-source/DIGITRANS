@@ -2723,6 +2723,21 @@ t("fin","consol_adjustment","Consolidation adjustment","D2","C1",True,False,"non
  "cancel_reason|text||||||",
  "status|text|Y||draft,approved,cancelled|||",
 ])
+t("fin","gst_amendment","GSTR-1 correction","D2","C2",True,False,"none","","company",False,[
+ "gstin|char(15)|Y|||||Ours. Drop 12.6",
+ "period|char(7)|Y|||||The month (or quarter's last month) it is reported in",
+ "kind|text|Y||buyer_gstin,now_registered,note_gstin,shipping|||buyer_gstin: a B2B bill with a wrong GSTIN (table 9A); now_registered: a small B2C bill whose buyer is registered (B2B, and 10); note_gstin: a credit note (9C); shipping: an export bill's shipping bill (9A)",
+ "invoice_id|uuid||sales.invoice||||",
+ "credit_note_id|uuid||sales.credit_note||||",
+ "old_period|char(7)|Y||||| The month it was reported in",
+ "old_gstin|text||||||",
+ "new_gstin|text||||||",
+ "sb_no|text||||||Shipping bill number",
+ "sb_date|date||||||",
+ "port_code|text||||||",
+ "reason|text|Y|||||",
+ "status|text|Y||open,cancelled|||",
+])
 t("rpt","monthly_fact","Monthly figure","D1","C10",True,False,"none","","company",False,[
  "period|char(7)|Y|||||YYYY-MM. Drop 12.1",
  "measure|text|Y||sales,orders,margin,purchases,received,paid,income,expense,profit,receivable,overdue,payable,stock,headcount,payroll|||",

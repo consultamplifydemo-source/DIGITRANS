@@ -1233,7 +1233,7 @@ var HELP_TOPICS = [
       ['E-invoice and e-way bill', 'Tick the bills, make the file, upload it on the portal, and bring back its answer. The number and QR are printed on the bill.']
     ],
     ifs: [
-      ['A bill is not in GSTR-2B', 'Its credit is held back. Ask the supplier to file it; it matches when a later GSTR-2B has it.'],
+      ['A filed return had a wrong GSTIN', 'Open Corrections in a month not filed yet, pick the document and enter the right one. A wrong value or tax needs a credit note instead.'], ['You file every quarter', 'Set the first month under Settings, Payments. The two first months then show the IFF file and PMT-06; the set-off is in the last.'], ['A bill is not in GSTR-2B', 'Its credit is held back. Ask the supplier to file it; it matches when a later GSTR-2B has it.'],
       ['The books differ from the return', 'Find a hand entry on a GST ledger, or a document dated in another month.'],
       ['Something changed after the set-off', 'Before filing, undo the set-off and post it again. After filing, correct it in a later month.'],
       ['The portal refuses the file', 'Note the line it names, correct the party, HSN or number, and make the file again.']

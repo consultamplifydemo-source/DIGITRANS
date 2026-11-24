@@ -1012,6 +1012,10 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     tab('mdm', 'statutory_rate').rows.forEach(function (r) { if (r.company_id === company.id && /^tax_/.test(r.scheme)) has[r.scheme + k52(r.valid_from)] = true; });
     add('mdm', 'statutory_rate', DROP125_SLABS_.filter(function (r) { return !has[r[0] + r[4].slice(0, 7)]; }).map(function (r) { return { company_id: company.id, scheme: r[0], state_code: '', slab_from: r[1], slab_to: r[2], rate: r[3], fixed_amount: '', wage_ceiling: '', period: 'yearly', valid_from: d52(r[4]), valid_to: d52(r[5]), note: 'For arrears of that year', status: 'active' }; }));
   });
+  // 53. Drop 12.6: quarterly GST returns, off.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    ['gst.quarterly_from', 'gst.quarterly_to'].forEach(function (k) { if (!tab('cfg', 'settings').rows.some(function (x) { return x.company_id === company.id && x.key === k; })) add('cfg', 'settings', [{ company_id: company.id, key: k, value: 'none', module: 'C2', locked_by_digitrans: false }]); });
+  });
 }
 /** Drop 12.5 (step 52): [scheme, from, to, %, valid from, valid to]. */
 var DROP125_SLABS_ = (function () {

@@ -232,6 +232,8 @@ var SETTING_SPEC = {
   'backup.enabled': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Copy every spreadsheet to the backup folder each night' },
   'backup.keep_days': { group: 'general', kind: 'int', min: 3, max: 120, label: 'Keep nightly backups for (days)' },
   'reminders.enabled': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Send morning reminders (bills to pay, overdue customers)' },
+  'gst.quarterly_from': { group: 'payments', kind: 'text', label: 'GST: quarterly returns (QRMP) from this month, the first of a quarter, as 2027-01; none = monthly' },
+  'gst.quarterly_to': { group: 'payments', kind: 'text', label: 'GST: quarterly returns up to this month, the last of a quarter; none = still quarterly' },
   'gst.itc_2b_only': { group: 'payments', kind: 'choice', choices: ['yes', 'no'], label: 'GST: take input credit only when the bill is in GSTR-2B (section 16(2)(aa))' },
   'gst.match_tolerance': { group: 'payments', kind: 'amount', label: 'GST: a bill matches GSTR-2B when the amounts agree within (₹)' },
   'gst.b2cl_limit': { group: 'payments', kind: 'amount', label: 'GST: bills to unregistered buyers of other states above this are listed one by one (₹)' },

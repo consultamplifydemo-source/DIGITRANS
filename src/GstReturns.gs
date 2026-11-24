@@ -22,6 +22,8 @@ var GST_ACTIONS = {
   'gst.undo': { p: 'fin.gst_return.post', fn: function (p, u) { return apiGstUndo_(p, u); } },
   'gst.filed': { p: 'fin.gst_return.post', fn: function (p, u) { return apiGstFiled_(p, u); } },
   'gst.challan': { p: 'fin.gst_challan.create', fn: function (p, u) { return apiGstChallan_(p, u); } },
+  'gst.amSave': { p: 'fin.gst_amendment.create', fn: function (p, u) { return apiGstAmSave_(p, u); } },
+  'gst.amDrop': { p: 'fin.gst_amendment.create', fn: function (p, u) { return apiGstAmDrop_(p, u); } },
   'einv.list': { p: 'fin.gst_return.view', fn: function (p, u) { return apiEinvList_(p, u); } },
   'einv.json': { p: 'fin.gst_return.create', fn: function (p, u) { return apiEinvJson_(p, u); } },
   'einv.save': { p: 'fin.gst_return.create', fn: function (p, u) { return apiEinvSave_(p, u); } },
@@ -36,6 +38,27 @@ function dtGstMonth_(v) { return dtYmd_(dtDay_(v)).slice(0, 7); }
 function dtGstOk_(p) { if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p || ''))) throw new DtError('invalid', 'invalid', [{ field: 'period', message: 'Pick the month' }]); return String(p); }
 function dtGstNorm_(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+/, ''); }
 function dtGstDmy_(d, sep) { return Utilities.formatDate(dtDay_(d), 'Asia/Kolkata', 'dd' + (sep || '-') + 'MM' + (sep || '-') + 'yyyy'); }
+/**
+ * Drop 12.6: quarterly filing (QRMP). Settings gst.quarterly_from / gst.quarterly_to (YYYY-MM, the first month of a quarter / the last one).
+ * The quarter's returns, set-off and figures are those of its last month (close); the two months before have only the IFF and PMT-06.
+ */
+function dtGstQ_(user, period) {
+  var f = String(dtSetting_(user, 'gst.quarterly_from', '') || '').trim(), t = String(dtSetting_(user, 'gst.quarterly_to', '') || '').trim(), ok = function (x) { return /^\d{4}-(0[1-9]|1[0-2])$/.test(x); };
+  if (!ok(f) || period < f || (ok(t) && period > t)) return { quarterly: false, months: [period], close: period, all: [period] };
+  var m = Number(period.slice(5)), end = dtPeriodAdd_(period, (3 - m % 3) % 3), all = [dtPeriodAdd_(end, -2), dtPeriodAdd_(end, -1), end];
+  return { quarterly: true, months: period === end ? all : [period], close: end, all: all };
+}
+/** What each return is due on (the 22nd or the 24th for a quarterly GSTR-3B, by state). */
+var GST_22_ = ['22', '23', '24', '26', '27', '29', '30', '31', '32', '33', '34', '35', '36', '37'];
+function dtGstDue_(cx, period, q) { var n = dtPeriodAdd_(period, 1) + '-'; return q.quarterly ? (q.close === period ? { r1: n + '13', r3b: n + (GST_22_.indexOf(cx.state) >= 0 ? '22' : '24') } : { iff: n + '13', pmt: n + '25' }) : { r1: n + '11', r3b: n + '20' }; }
+/** PMT-06 of the first two months: the fixed sum (35 % of last quarter's cash, or all of the last month's when monthly then), or the tax of the quarter so far. */
+function dtGstPmt_(user, cx, period, q, rets) {
+  var prev = dtPeriodAdd_(q.all[0], -1), pq = dtGstQ_(user, prev), r = rets[prev], s = r ? dtPayJson_(r.setoff, null) : null, fix = { total: 0, pct: pq.quarterly ? 35 : 100, known: !!s }, self = { total: 0 };
+  GST_HEADS_.forEach(function (h) { fix[h] = s ? dtR0_(dtNum_((s.cash || {})[h]) * fix.pct / 100) : 0; fix.total = Ledger.r2(fix.total + fix[h]); });
+  var list = q.all.filter(function (m) { return m <= period; }), b = dtGst3b_(user, Object.assign({}, cx, { months: function () { return list; } }), period, {});
+  GST_HEADS_.forEach(function (h) { self[h] = b.short[h]; self.total = Ledger.r2(self.total + b.short[h]); });
+  return { fixed: fix, self: self };
+}
 /** The GSTINs of the company's branches; a branch without one goes with the head office. */
 function dtGstCtx_(user, p) {
   var brs = Store.find('mdm.branch', function (b) { return b.company_id === user.companyId; }), head = brs.filter(function (b) { return b.branch_type === 'head_office' && b.gstin; })[0] || brs.filter(function (b) { return b.gstin; })[0] || brs[0] || {};
@@ -43,13 +66,59 @@ function dtGstCtx_(user, p) {
   var g = p && p.gstin && gst.indexOf(p.gstin) >= 0 ? p.gstin : String(head.gstin || gst[0] || ''), byBr = {};
   brs.forEach(function (b) { byBr[b.id] = String(b.gstin || head.gstin || ''); });
   var br = brs.filter(function (b) { return b.gstin === g; })[0] || head;
-  return { gstins: gst, gstin: g, branch: br, state: g ? g.slice(0, 2) : String(br.state_code || ''), mine: function (branchId) { return (byBr[branchId] === undefined ? String(head.gstin || '') : byBr[branchId]) === g; } };
+  return { months: function (period) { return dtGstQ_(user, period).months; }, close: function (period) { return dtGstQ_(user, period).close; }, gstins: gst, gstin: g, branch: br, state: g ? g.slice(0, 2) : String(br.state_code || ''), mine: function (branchId) { return (byBr[branchId] === undefined ? String(head.gstin || '') : byBr[branchId]) === g; } };
+}
+
+/* ---------------------------------------------------------------- Drop 12.6: corrections of returns already filed */
+function dtGstAmends_(cx) { return Config.has('fin.gst_amendment') ? Store.find('fin.gst_amendment', function (a) { return String(a.gstin) === cx.gstin && a.status === 'open'; }) : []; }
+/** The bill as corrected by that month. */
+function dtGstFixed_(am, i, month) { var a = am.filter(function (x) { return x.invoice_id === i.id && !x.credit_note_id && x.new_gstin && x.period <= month; }).pop(); return a ? Object.assign({}, i, { billing_gstin: a.new_gstin }) : i; }
+/** The last day a month's documents can still be corrected: 30 November after its financial year (section 37(3)). */
+function dtGstAmLast_(month) { var y = Number(month.slice(0, 4)); if (Number(month.slice(5)) < 4) y--; return (y + 1) + '-11-30'; }
+function dtGstAmOut_(user, cx, period, rets) {
+  var names = dtNames_(), today = dtYmd_(dtDay_()), filed = function (m) { var r = rets[m], c = rets[cx.close(m)]; return !!(r && r.gstr1_arn) || !!(c && c.gstr1_arn); }, can = user.can('fin.gst_amendment.create'), out = { can: can && !filed(period), rows: Store.find('fin.gst_amendment', function (a) { return String(a.gstin) === cx.gstin; }).sort(function (a, b) { return a.period < b.period ? 1 : -1; }).map(function (a) {
+    var n = a.credit_note_id ? Store.get('sales.credit_note', a.credit_note_id) : null, i = Store.get('sales.invoice', a.invoice_id) || {};
+    return { id: a.id, version: a.version, kind: a.kind, no: n ? n.credit_no : i.invoice_no, month: a.old_period, period: a.period, was: a.old_gstin || '', now: a.new_gstin || '', sb: a.sb_no || '', reason: a.reason, status: a.status, by: names[a.created_by] || '', canDrop: can && a.status === 'open' && !filed(a.period) };
+  }), docs: [] };
+  if (!out.can) return out;
+  var has = {}; out.rows.forEach(function (a) { if (a.status === 'open') has[a.no] = true; });
+  var push = function (kind, x, no, date, gst, extra) { var m = dtGstMonth_(date); if (m < period && cx.months(period).indexOf(m) < 0 && filed(m) && today <= dtGstAmLast_(m) && !has[no]) out.docs.push(Object.assign({ kind: kind, id: x.id, no: no, date: dtYmd_(date), month: m, gstin: gst, party: dtParty_(x.customer_party_id).name, value: dtNum_(x.grand_total || x.total_value) }, extra || {})); };
+  var lim = dtNum_(dtSetting_(user, 'gst.b2cl_limit', '100000')), noted = {}; Store.find('sales.credit_note', function (c) { return c.company_id === user.companyId && c.status === 'posted' && dtBool_(c.reduce_gst) && cx.mine(c.branch_id); }).forEach(function (c) { noted[c.invoice_id] = true; var i = Store.get('sales.invoice', c.invoice_id) || {}; if (i.billing_gstin) push('note_gstin', c, c.credit_no, c.credit_date, i.billing_gstin); });
+  Store.find('sales.invoice', function (i) { return i.company_id === user.companyId && i.status === 'issued' && cx.mine(i.branch_id); }).forEach(function (i) {
+    if (i.invoice_type === 'export' || String(i.place_of_supply) === '96') push('shipping', i, i.invoice_no, i.invoice_date, '');
+    else if (i.billing_gstin) push('buyer_gstin', i, i.invoice_no, i.invoice_date, i.billing_gstin);
+    else if (!noted[i.id] && (String(i.place_of_supply) === cx.state || dtNum_(i.grand_total) <= lim)) push('now_registered', i, i.invoice_no, i.invoice_date, '');
+  });
+  out.docs.sort(function (a, b) { return a.date < b.date ? 1 : -1; }); out.docs = out.docs.slice(0, 300);
+  return out;
+}
+/** gst.amSave {gstin, period, kind, docId, new_gstin | sb_no, sb_date, port_code, reason}. */
+function apiGstAmSave_(p, user) {
+  var cx = dtGstCtx_(user, p), period = dtGstOk_(p.period), errs = [], rets = dtGstReturns_(cx), o = dtGstAmOut_(user, cx, period, rets), doc = o.docs.filter(function (x) { return x.id === p.docId && x.kind === p.kind; })[0], g = String(p.new_gstin || '').trim().toUpperCase(), sbOn = p.sb_date ? dtDateIn_(p.sb_date) : null;
+  if (!o.can) throw new DtError('invalid', 'GSTR-1 of this period is already filed: pick a later one');
+  if (cx.close(period) !== period && p.kind !== 'buyer_gstin' && p.kind !== 'note_gstin') errs.push({ field: 'kind', message: 'Report this in the quarter\'s return' });
+  if (!doc) errs.push({ field: 'docId', message: 'Pick a document of a filed return that can still be corrected' });
+  if (p.kind === 'shipping') { if (!String(p.sb_no || '').trim()) errs.push({ field: 'sb_no', message: 'msg.required' }); if (!sbOn || sbOn === 'bad' || sbOn > dtDay_() || (doc && dtYmd_(sbOn) < doc.date)) errs.push({ field: 'sb_date', message: 'Pick the date of the shipping bill' }); if (!/^[A-Z0-9]{6}$/i.test(String(p.port_code || '').trim())) errs.push({ field: 'port_code', message: 'Six letters and numbers' }); }
+  else if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(g)) errs.push({ field: 'new_gstin', message: 'Enter the right GSTIN' }); else if (doc && g === String(doc.gstin)) errs.push({ field: 'new_gstin', message: 'That is the GSTIN already reported' }); else if (g === cx.gstin) errs.push({ field: 'new_gstin', message: 'That is our own GSTIN' });
+  if (!String(p.reason || '').trim()) errs.push({ field: 'reason', message: 'Say why' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var n = p.kind === 'note_gstin' ? Store.get('sales.credit_note', doc.id) : null, ship = p.kind === 'shipping';
+  Tx.run('gst_amend', user, function (tx) {
+    var a = tx.insert('fin.gst_amendment', { gstin: cx.gstin, period: period, kind: p.kind, invoice_id: n ? n.invoice_id : doc.id, credit_note_id: n ? n.id : '', old_period: doc.month, old_gstin: ship ? '' : doc.gstin, new_gstin: ship ? '' : g, sb_no: ship ? String(p.sb_no).trim() : '', sb_date: ship ? sbOn : '', port_code: ship ? String(p.port_code).trim().toUpperCase() : '', reason: String(p.reason).trim(), status: 'open' });
+    tx.log('fin.gst_amendment', a.id, 'amend', doc.no + ' of ' + doc.month + ' corrected in GSTR-1 of ' + period);
+  });
+  return apiGstGet_({ gstin: cx.gstin, period: period }, user);
+}
+function apiGstAmDrop_(p, user) {
+  var a = Config.has('fin.gst_amendment') ? Store.get('fin.gst_amendment', p.id) : null; if (!a || a.status !== 'open') throw new DtError('not_found', 'Not found'); var cx = dtGstCtx_(user, { gstin: a.gstin }), r = dtGstReturns_(cx)[a.period]; if (r && r.gstr1_arn) throw new DtError('invalid', 'GSTR-1 of ' + a.period + ' is filed');
+  Tx.run('gst_amend', user, function (tx) { tx.update('fin.gst_amendment', a.id, { status: 'cancelled' }, p.version); });
+  return apiGstGet_({ gstin: a.gstin, period: p.period || a.period }, user);
 }
 
 /* ---------------------------------------------------------------- GSTR-1 */
 /** The GSTR-1 tables of a month. */
-function dtGstR1_(user, cx, period) {
-  var inM = function (d) { return dtGstMonth_(d) === period; }, r = { b2b: [], b2cl: [], b2cs: {}, exp: [], cdnr: [], cdnur: [], nil: {}, at: {}, txpd: {}, hsn: { b2b: {}, b2c: {} }, docs: [], problems: [], total: dtGstZero_(), zero: dtGstZero_(), nilTotal: 0, unreg: {} };
+function dtGstR1_(user, cx, period, plain) {
+  var inMonths = cx.months(period), inM = function (d) { return inMonths.indexOf(dtGstMonth_(d)) >= 0; }, am = plain ? [] : dtGstAmends_(cx), r = { b2b: [], b2cl: [], b2cs: {}, exp: [], cdnr: [], cdnur: [], nil: {}, at: {}, txpd: {}, hsn: { b2b: {}, b2c: {} }, docs: [], problems: [], total: dtGstZero_(), zero: dtGstZero_(), nilTotal: 0, unreg: {} };
   var limit = dtNum_(dtSetting_(user, 'gst.b2cl_limit', '100000')), uoms = {}, hsnD = {};
   Store.all('mdm.uom').forEach(function (u) { uoms[u.code] = u; }); Store.all('mdm.hsn_sac').forEach(function (h) { hsnD[String(h.code)] = h; });
   var rates = function (lines) {   // taxed lines by rate; the rest nil
@@ -89,7 +158,7 @@ function dtGstR1_(user, cx, period) {
   var cLines = {}; Store.find('sales.credit_note_line', function () { return true; }).forEach(function (l) { (cLines[l.credit_note_id] = cLines[l.credit_note_id] || []).push(l); });
   var notes = Store.find('sales.credit_note', function (c) { return c.company_id === user.companyId && cx.mine(c.branch_id) && inM(c.credit_date) && c.status === 'posted'; });
   notes.filter(function (c) { return dtBool_(c.reduce_gst); }).sort(function (a, b) { return String(a.credit_no).localeCompare(String(b.credit_no)); }).forEach(function (c) {
-    var ls = (cLines[c.id] || []).filter(function (l) { return dtNum_(l.qty) > 0; }), x = rates(ls), i = Store.get('sales.invoice', c.invoice_id) || {}, k = kindOf(i), pos = String(c.place_of_supply || cx.state), reg = i.billing_gstin || '';
+    var ls = (cLines[c.id] || []).filter(function (l) { return dtNum_(l.qty) > 0; }), x = rates(ls), i = dtGstFixed_(am, Store.get('sales.invoice', c.invoice_id) || {}, dtGstMonth_(c.credit_date)), k = kindOf(i), pos = String(c.place_of_supply || cx.state), reg = i.billing_gstin || '';
     var d = { id: c.id, no: c.credit_no, date: dtYmd_(c.credit_date), value: dtNum_(c.total_value), pos: pos, party: dtParty_(c.customer_party_id).name, gstin: reg, against: i.invoice_no || '', items: x.items, lut: dtBool_(i.export_under_lut) };
     ls.forEach(function (l) { var il = Store.get('sales.invoice_line', l.invoice_line_id) || {}; hsn(k === 'b2b' ? 'b2b' : 'b2c', l, il.hsn_sac, -1, c.reason_kind === 'goods_return' || c.reason_kind === 'short_supply' ? dtNum_(l.qty) : 0, il.uom_code); });   // a lower price takes no quantity back
     if (k === 'exp') { var ex = x.items.slice(); if (x.nil) ex.push(Object.assign({ rt: 0 }, dtGstZero_(), { taxable: x.nil })); d.items = ex; d.typ = d.lut ? 'EXPWOP' : 'EXPWP'; if (ex.length) r.cdnur.push(d); ex.forEach(function (it) { dtGstAdd_(r.zero, it, -1); }); return; }
@@ -98,6 +167,24 @@ function dtGstR1_(user, cx, period) {
     if (k === 'b2b') r.cdnr.push(d); else if (k === 'b2cl') { d.typ = 'B2CL'; r.cdnur.push(d); } else x.items.forEach(function (it) { csAdd(pos, it, -1); });
     x.items.forEach(function (it) { dtGstAdd_(r.total, it, -1); if (k !== 'b2b') unreg(pos, it, -1); });
   });
+  // Drop 12.6: corrections of earlier returns, reported now (the value and the tax stay: those are corrected with credit notes)
+  r.b2ba = []; r.cdnra = []; r.expa = []; r.b2csa = {};
+  am.filter(function (a) { return inMonths.indexOf(a.period) >= 0; }).forEach(function (a) {
+    var i = Store.get('sales.invoice', a.invoice_id) || {}, n = a.credit_note_id ? Store.get('sales.credit_note', a.credit_note_id) : null, src = n || i, x = rates(n ? (cLines[n.id] || []).filter(function (l) { return dtNum_(l.qty) > 0; }) : lineBy[i.id] || []), pos = String(src.place_of_supply || cx.state);
+    var d = { id: src.id, no: n ? n.credit_no : i.invoice_no, date: dtYmd_(n ? n.credit_date : i.invoice_date), value: dtNum_(n ? n.total_value : i.grand_total), pos: pos, party: dtParty_(src.customer_party_id).name, gstin: a.new_gstin || '', was: a.old_gstin || '', items: x.items, lut: dtBool_(i.export_under_lut), against: n ? i.invoice_no : '', sb: a.sb_no || '', sbDate: dtYmd_(a.sb_date), port: a.port_code || '', amend: true };
+    if (a.kind === 'buyer_gstin') r.b2ba.push(d); else if (a.kind === 'note_gstin') r.cdnra.push(d);
+    else if (a.kind === 'shipping') { if (x.nil) d.items = d.items.concat([Object.assign({ rt: 0 }, dtGstZero_(), { taxable: x.nil })]); r.expa.push(d); }
+    else {
+      r.b2b.push(d); x.items.forEach(function (it) { unreg(pos, it, -1); });
+      var base = dtGstR1_(user, Object.assign({}, cx, { months: function () { return [String(a.old_period)]; } }), String(a.old_period), true), gone = am.filter(function (b) { return b.kind === 'now_registered' && b.old_period === a.old_period && b.period <= a.period; });
+      x.items.forEach(function (it) {
+        var key = a.old_period + '|' + pos + '|' + it.rt, row = base.b2cs.filter(function (z) { return z.pos === pos && z.rt === it.rt; })[0] || Object.assign({ pos: pos, rt: it.rt, intra: pos === cx.state }, dtGstZero_()), out = Object.assign({}, row);
+        gone.forEach(function (b) { var bi = Store.get('sales.invoice', b.invoice_id) || {}; if (String(bi.place_of_supply || cx.state) === pos) rates(lineBy[bi.id] || []).items.forEach(function (z) { if (z.rt === it.rt) dtGstAdd_(out, z, -1); }); });
+        r.b2csa[key] = Object.assign(out, { month: a.old_period });
+      });
+    }
+  });
+  r.b2csa = Object.keys(r.b2csa).sort().map(function (k) { return r.b2csa[k]; });
   // advances: received this month and not used in it; earlier ones used now
   var je = {}, jl = {}, rcNo = {}; Store.find('fin.journal_entry', function (e) { return inM(e.posting_date) && (e.source_table === 'fin.receipt' || /^GST on advance /.test(String(e.narration || ''))); }).forEach(function (e) { je[e.id] = e; });
   Store.find('fin.receipt', function (x) { return dtBool_(x.is_advance); }).forEach(function (x) { rcNo[x.receipt_no] = x; });
@@ -149,6 +236,10 @@ function dtGstR1Json_(cx, period, r) {
   if (r.exp.length) o.exp = [['WPAY', false], ['WOPAY', true]].map(function (t) { return { exp_typ: t[0], inv: r.exp.filter(function (x) { return x.lut === t[1]; }).map(function (x) { return { inum: x.no, idt: dtGstDmy_(x.date), val: n2(x.value), itms: x.items.map(function (it) { return { txval: n2(it.taxable), rt: it.rt, iamt: n2(it.igst), csamt: n2(it.cess) }; }) }; }) }; }).filter(function (g) { return g.inv.length; });
   if (r.cdnr.length) o.cdnr = group(r.cdnr, 'gstin', function (x) { return { ntty: 'C', nt_num: x.no, nt_dt: dtGstDmy_(x.date), val: n2(x.value), pos: x.pos, rchrg: 'N', inv_typ: 'R', itms: x.items.map(item) }; }).map(function (g) { return { ctin: g[0], nt: g[1] }; });
   if (r.cdnur.length) o.cdnur = r.cdnur.map(function (x) { var d = { typ: x.typ, ntty: 'C', nt_num: x.no, nt_dt: dtGstDmy_(x.date), val: n2(x.value), itms: x.items.map(item) }; if (x.typ === 'B2CL') d.pos = x.pos; return d; });
+  if ((r.b2ba || []).length) o.b2ba = group(r.b2ba, 'gstin', function (x) { return { oinum: x.no, oidt: dtGstDmy_(x.date), inum: x.no, idt: dtGstDmy_(x.date), val: n2(x.value), pos: x.pos, rchrg: 'N', inv_typ: 'R', itms: x.items.map(item) }; }).map(function (g) { return { ctin: g[0], inv: g[1] }; });
+  if ((r.cdnra || []).length) o.cdnra = group(r.cdnra, 'gstin', function (x) { return { ont_num: x.no, ont_dt: dtGstDmy_(x.date), ntty: 'C', nt_num: x.no, nt_dt: dtGstDmy_(x.date), val: n2(x.value), pos: x.pos, rchrg: 'N', inv_typ: 'R', itms: x.items.map(item) }; }).map(function (g) { return { ctin: g[0], nt: g[1] }; });
+  if ((r.expa || []).length) o.expa = [['WPAY', false], ['WOPAY', true]].map(function (t) { return { exp_typ: t[0], inv: r.expa.filter(function (x) { return x.lut === t[1]; }).map(function (x) { return { oinum: x.no, oidt: dtGstDmy_(x.date), inum: x.no, idt: dtGstDmy_(x.date), val: n2(x.value), sbpcode: x.port, sbnum: x.sb, sbdt: dtGstDmy_(x.sbDate), itms: x.items.map(function (it) { return { txval: n2(it.taxable), rt: it.rt, iamt: n2(it.igst), csamt: n2(it.cess) }; }) }; }) }; }).filter(function (g) { return g.inv.length; });
+  if ((r.b2csa || []).length) o.b2csa = r.b2csa.map(function (x) { return { omon: x.month.slice(5) + x.month.slice(0, 4), sply_ty: x.intra ? 'INTRA' : 'INTER', typ: 'OE', pos: x.pos, itms: [flat(x)] }; });
   var nk = Object.keys(r.nil).filter(function (k) { return r.nil[k]; });
   if (nk.length) o.nil = { inv: nk.map(function (k) { return { sply_ty: k, expt_amt: 0, nil_amt: n2(r.nil[k]), ngsup_amt: 0 }; }) };
   var ad = function (list) { return group(list, 'pos', function (x) { var f = flat(x); f.ad_amt = f.txval; delete f.txval; return f; }).map(function (g) { return { pos: g[0], sply_ty: g[0] === cx.state ? 'INTRA' : 'INTER', itms: g[1] }; }); };
@@ -195,7 +286,7 @@ function dtGstInward_(user, cx) {
 /** Blocked credit of the month: GST on expense bills that went into cost. {other, rcm}. */
 function dtGstBlocked_(user, cx, period) {
   var out = { other: dtGstZero_(), rcm: dtGstZero_() };
-  Store.find('fin.voucher', function (v) { return v.kind === 'expense_bill' && v.status === 'posted' && cx.mine(v.branch_id) && dtGstMonth_(v.voucher_date) === period; }).forEach(function (v) {
+  Store.find('fin.voucher', function (v) { return v.kind === 'expense_bill' && v.status === 'posted' && cx.mine(v.branch_id) && cx.months(period).indexOf(dtGstMonth_(v.voucher_date)) >= 0; }).forEach(function (v) {
     Store.find('fin.voucher_line', function (l) { return l.voucher_id === v.id && !l.deleted_at && l.itc === 'blocked' && dtNum_(l.cgst) + dtNum_(l.sgst) + dtNum_(l.igst) > 0; }).forEach(function (l) { dtGstAdd_(out[dtBool_(v.reverse_charge) ? 'rcm' : 'other'], { taxable: l.debit, igst: l.igst, cgst: l.cgst, sgst: l.sgst, cess: 0 }); });
   });
   return out;
@@ -213,7 +304,7 @@ function dtGstItc_(user, cx, period) {
   var o = { rcm: dtGstZero_(), other: dtGstZero_(), held: dtGstZero_(), list: inw, links: links };
   inw.forEach(function (x) {
     x.link = links[x.id] || null; x.claim = dtGstClaim_(user, x, x.link);
-    if (x.claim === period) dtGstAdd_(x.rcm ? o.rcm : o.other, x);
+    if (cx.months(period).indexOf(x.claim) >= 0) dtGstAdd_(x.rcm ? o.rcm : o.other, x);
     else if (!x.claim && x.month <= period) dtGstAdd_(o.held, x);
   });
   o.blocked = dtGstBlocked_(user, cx, period);
@@ -225,7 +316,7 @@ function dtGstItc_(user, cx, period) {
 /** Output and reverse-charge tax in the books for the month, to compare. */
 function dtGstBooks_(user, cx, period) {
   var je = {}, jl = {}, out = dtGstZero_(), rcm = dtGstZero_();
-  Store.find('fin.journal_entry', function (e) { return dtGstMonth_(e.posting_date) === period; }).forEach(function (e) { je[e.id] = e; });
+  var inMonths = cx.months(period); Store.find('fin.journal_entry', function (e) { return inMonths.indexOf(dtGstMonth_(e.posting_date)) >= 0; }).forEach(function (e) { je[e.id] = e; });
   Store.find('fin.journal_line', function (l) { return !!je[l.journal_entry_id]; }).forEach(function (l) { jl[l.id] = l; });
   Store.find('fin.journal_tax_line', function (t) { return jl[t.journal_line_id] && (t.direction === 'output' || t.direction === 'reverse_charge') && GST_HEADS_.indexOf(t.component) >= 0; }).forEach(function (t) {
     var l = jl[t.journal_line_id], e = je[l.journal_entry_id], row = null; try { row = e.source_id ? Store.get(e.source_table, e.source_id) : null; } catch (x) { row = null; }
@@ -289,13 +380,14 @@ function dtGstKey_(b) { return JSON.stringify([b.tax, b.figures.rcm, b.figures.n
 /** gst.get {gstin?, period?, toCgst?, interest?, lateFee?}: the month's returns, input credit, set-off and challans. */
 function apiGstGet_(p, user) {
   var cx = dtGstCtx_(user, p), period = p.period ? dtGstOk_(p.period) : dtGstMonth_(dtAddDays_(dtDay_(dtYmd_(dtDay_()).slice(0, 8) + '01'), -1));
-  var b = dtGst3b_(user, cx, period, p), ret = b.rets[period] || null, snap = ret ? dtPayJson_(ret.setoff, null) : null, names = {}; Store.all('mdm.gst_state').forEach(function (s) { names[s.code] = s.name; });
+  var q = dtGstQ_(user, period), b = dtGst3b_(user, cx, period, p), ret = b.rets[period] || null, snap = ret ? dtPayJson_(ret.setoff, null) : null, names = {}; Store.all('mdm.gst_state').forEach(function (s) { names[s.code] = s.name; });
   var lines = Store.find('fin.gst2b_line', function (l) { return String(l.gstin) === cx.gstin; }), byId = {}; b.itc.list.forEach(function (x) { byId[x.id] = x; });
   var out2b = function (l) { var x = byId[l.journal_entry_id]; return { id: l.id, version: l.version, period: l.period, type: l.doc_type, gstin: l.supplier_gstin, name: l.supplier_name || '', no: l.doc_no, date: dtYmd_(l.doc_date), taxable: dtNum_(l.taxable), tax: dtGstTax_(l), available: dtBool_(l.itc_available), rcm: dtBool_(l.reverse_charge), how: l.how || '', claim: l.claim_period || '', note: l.note || '', bill: x ? { id: x.id, no: x.no, ours: x.ours, tax: x.tax, party: x.party } : null, fixed: !!l.claim_period && dtGstClosed_(b.rets[l.claim_period]) }; };
   var inOut = function (x) { return { id: x.id, no: x.no, ours: x.ours, party: x.party, gstin: x.gstin, date: x.date, month: x.month, taxable: x.taxable, tax: x.tax, blocked: x.blocked, rcm: x.rcm, kind: x.kind, claim: x.claim, source: dtJournalSource_(x.e) }; };
   var open = b.itc.list.filter(function (x) { return !x.link && !x.rcm && x.month <= period; });
   var only = lines.filter(function (l) { return !l.journal_entry_id && l.period <= period && dtBool_(l.reverse_charge) === false; });
   return {
+    q: { on: q.quarterly, close: q.close, months: q.all, due: dtGstDue_(cx, period, q), pmt: q.quarterly && q.close !== period ? dtGstPmt_(user, cx, period, q, b.rets) : null }, amend: Config.has('fin.gst_amendment') ? dtGstAmOut_(user, cx, period, b.rets) : null,
     gstins: cx.gstins, gstin: cx.gstin, period: period, today: dtYmd_(dtDay_()), states: names, r1: b.r1, r3: b.figures, tax: b.tax, fwd: b.fwd, credit: b.credit, so: b.so, cash: b.cash, have: b.have, short: b.short, shortTotal: b.shortTotal, booksDiff: b.booksDiff, negative: b.negative,
     ret: ret ? { id: ret.id, version: ret.version, status: ret.status, r1Arn: ret.gstr1_arn || '', r1On: dtYmd_(ret.gstr1_filed_on), r3Arn: ret.gstr3b_arn || '', r3On: dtYmd_(ret.gstr3b_filed_on), setoff: snap, changed: !!snap && snap.key !== dtGstKey_(b) } : null,
     earlier: Object.keys(b.rets).length > 0 && Object.keys(b.rets).some(function (k) { return k > period && dtGstClosed_(b.rets[k]); }),
@@ -309,15 +401,18 @@ function apiGstGet_(p, user) {
 }
 function apiGstJson_(p, user) {
   var cx = dtGstCtx_(user, p), period = dtGstOk_(p.period); if (!cx.gstin) throw new DtError('invalid', 'Enter the branch\'s GSTIN on Branches first');
-  var r = dtGstR1_(user, cx, period);
+  var q = dtGstQ_(user, period), r = dtGstR1_(user, cx, period), iff = q.quarterly && q.close !== period, rets = dtGstReturns_(cx);
+  if (iff) { r = { b2b: r.b2b, b2cl: [], b2cs: [], exp: [], cdnr: r.cdnr, cdnur: [], nil: {}, at: [], txpd: [], hsn: { b2b: [], b2c: [] }, docs: [], problems: r.problems, b2ba: r.b2ba, cdnra: r.cdnra, expa: [], b2csa: [] }; }
+  else if (q.quarterly) { var done = {}; q.all.forEach(function (m) { if (m !== period && rets[m] && rets[m].gstr1_arn) done[m] = true; }); ['b2b', 'cdnr'].forEach(function (k) { r[k] = r[k].filter(function (x) { return !done[String(x.date).slice(0, 7)]; }); }); }   // what went in the IFF is not sent again
   Tx.run('gst_file', user, function (tx) { tx.log('fin.gst_return', user.companyId, 'export', 'GSTR-1 file of ' + period + ' made'); });
-  return { fileName: 'GSTR1_' + cx.gstin + '_' + period + '.json', json: JSON.stringify(dtGstR1Json_(cx, period, r)), problems: r.problems };
+  return { fileName: (iff ? 'IFF_' : 'GSTR1_') + cx.gstin + '_' + period + '.json', json: JSON.stringify(dtGstR1Json_(cx, period, r)), problems: r.problems };
 }
 /** gst.setoff {gstin, period, toCgst?, interest?, lateFee?}: credit against tax, the rest from the cash ledger. */
 function apiGstPost_(p, user) {
   var cx = dtGstCtx_(user, p), period = dtGstOk_(p.period), now = dtGstMonth_(dtAttNow_());
   if (!cx.gstin) throw new DtError('invalid', 'Enter the branch\'s GSTIN on Branches first');
   if (period >= now) throw new DtError('invalid', 'Wait till the month is over');
+  if (cx.close(period) !== period) throw new DtError('invalid', 'Returns are quarterly: the credit is set off in ' + cx.close(period));
   Tx.run('gst_setoff', user, function (tx) {
     var b = dtGst3b_(user, cx, period, p), ret = b.rets[period];
     if (dtGstClosed_(ret)) throw new DtError('invalid', 'The credit of this month is already set off');
@@ -448,7 +543,7 @@ function apiGstBring2b_(p, user) {
   out.brought = n; out.matchedNow = m; return out;
 }
 /** The first return the credit can still be taken in: not before the bill, not before the statement, not a closed month. */
-function dtGstClaimIn_(rets, x, l) { var m = x.month > l.period ? x.month : l.period, n = 0; while (dtGstClosed_(rets[m]) && n++ < 36) m = dtPeriodAdd_(m, 1); return m; }
+function dtGstClaimIn_(rets, x, l, cx) { var m = x.month > l.period ? x.month : l.period, n = 0; while (dtGstClosed_(rets[cx ? cx.close(m) : m]) && n++ < 36) m = dtPeriodAdd_(m, 1); return m; }
 function dtGstMatchRun_(user, cx) {
   var n = 0, tol = dtNum_(dtSetting_(user, 'gst.match_tolerance', '1'));
   Tx.run('gst_match', user, function (tx) {
@@ -456,7 +551,7 @@ function dtGstMatchRun_(user, cx) {
     lines.forEach(function (l) {
       var c = open.filter(function (x) { return !used[x.id] && dtGstSame_(x, l) && dtGstAgrees_(x, l, tol); });
       if (c.length !== 1) return; used[c[0].id] = true; n++;
-      tx.update('fin.gst2b_line', l.id, { journal_entry_id: c[0].id, how: 'auto', claim_period: dtGstClaimIn_(rets, c[0], l) });
+      tx.update('fin.gst2b_line', l.id, { journal_entry_id: c[0].id, how: 'auto', claim_period: dtGstClaimIn_(rets, c[0], l, cx) });
     });
   });
   return n;
@@ -474,7 +569,7 @@ function apiGstLink_(p, user) {
     if (!dtBool_(l.itc_available)) throw new DtError('invalid', 'The portal says this credit is not available');
     if (x.kind !== 'credit_note' && GST_HEADS_.some(function (h) { return x[h] > dtNum_(l[h]) + tol + 0.005; })) throw new DtError('invalid', 'Our books take more credit than the statement shows: correct the bill or ask the supplier');
     if (!(dtGstSame_(x, l) && dtGstAgrees_(x, l, tol)) && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why they belong together' }]);
-    tx.update('fin.gst2b_line', l.id, { journal_entry_id: x.id, how: 'manual', note: note, claim_period: dtGstClaimIn_(dtGstReturns_(cx), x, l) }, p.version);
+    tx.update('fin.gst2b_line', l.id, { journal_entry_id: x.id, how: 'manual', note: note, claim_period: dtGstClaimIn_(dtGstReturns_(cx), x, l, cx) }, p.version);
   });
   return apiGstGet_({ gstin: cx.gstin, period: p.period }, user);
 }
@@ -482,7 +577,7 @@ function apiGstUnlink_(p, user) {
   var cx = dtGstCtx_(user, p);
   Tx.run('gst_unlink', user, function (tx) {
     var l = Store.get('fin.gst2b_line', p.lineId); if (!l || String(l.gstin) !== cx.gstin || !l.journal_entry_id) throw new DtError('not_found', 'Not found');
-    if (dtGstClosed_(dtGstReturns_(cx)[l.claim_period])) throw new DtError('invalid', 'Its credit is taken in ' + l.claim_period + ', which is set off');
+    if (dtGstClosed_(dtGstReturns_(cx)[cx.close(String(l.claim_period))])) throw new DtError('invalid', 'Its credit is taken in ' + l.claim_period + ', which is set off');
     tx.update('fin.gst2b_line', l.id, { journal_entry_id: '', how: '', claim_period: '', note: '' }, p.version);
   });
   return apiGstGet_({ gstin: cx.gstin, period: p.period }, user);
