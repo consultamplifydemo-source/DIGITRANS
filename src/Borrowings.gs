@@ -137,7 +137,7 @@ function dtBorCurrentOf_(b, day) {
 }
 /** {ledgerId: current maturities} as on a day, for the balance sheet. */
 function dtBorCurrent_(user, day) {
-  var out = {}; if (!Config.table('fin.borrowing')) return out;
+  var out = {}; if (!Config.has('fin.borrowing')) return out;
   Store.find('fin.borrowing', function (b) { return b.company_id === user.companyId && (b.status === 'active' || b.status === 'closed') && b.ledger_id; }).forEach(function (b) { var c = dtBorCurrentOf_(b, day); if (c > 0.005) out[b.ledger_id] = Ledger.r2((out[b.ledger_id] || 0) + c); });
   return out;
 }
@@ -456,7 +456,7 @@ function apiBorFile_(p, user) {
 }
 /** Loans of a year for the audit: [{lender, name, opening, taken, paid, closing, interest, overdue}]. */
 function dtBorYearRows_(user, from, to, given) {
-  if (!Config.table('fin.borrowing')) return [];
+  if (!Config.has('fin.borrowing')) return [];
   return Store.find('fin.borrowing', function (b) { return b.company_id === user.companyId && dtBorGiven_(b) === !!given && (b.status === 'active' || b.status === 'closed'); }).map(function (b) {
     var tx = dtBorTxns_(b.id, true), y = { lender: b.lender, name: b.name, taken: 0, paid: 0, interest: 0 };
     tx.forEach(function (t) { var d = dtDay_(t.txn_date); if (d < from || d > to) return; if (t.kind === 'drawdown') y.taken += dtNum_(t.principal); if (t.kind === 'repayment' || t.kind === 'prepayment' || t.kind === 'write_off') y.paid += dtNum_(t.principal); y.interest += dtNum_(t.tds_gross); });
@@ -471,7 +471,7 @@ function dtBorMonth_(user, to) {
   return { waiting: w, unbooked: u, any: any };
 }
 function dtBorNightly_(user) {
-  if (!Config.table('fin.borrowing')) return 0;
+  if (!Config.has('fin.borrowing')) return 0;
   var today = dtDay_(), lim = dtAddDays_(today, dtNum_(dtSetting_(user, 'loan.remind_days', '7'))), hits = [];
   dtBorActive_(user).forEach(function (b) { dtBorDues_(b.id).forEach(function (d) { if (d.status !== 'due') return; var dd = dtDay_(d.due_date), late = dd < today, was = d.reminded_on ? dtDay_(d.reminded_on) : null; if ((late && (!was || was <= dd)) || (!late && dd <= lim && !was)) hits.push({ b: b, d: d, late: late }); }); });
   if (!hits.length) return 0;

@@ -183,7 +183,7 @@ function dtTdKept_(year) {
 function dtTdKeptAll_() {
   var out = Store.find('fin.receipt', function (r) { return dtNum_(r.tds_deducted) > 0; });
   [['fin.borrowing_txn', 'fin.borrowing', 'borrowing_id', 'loan_no', 'lender'], ['fin.investment_txn', 'fin.investment', 'investment_id', 'inv_no', 'issuer']].forEach(function (x) {
-    if (!Config.table(x[0])) return;
+    if (!Config.has(x[0])) return;
     Store.find(x[0], function (t) { return dtNum_(t.tds_kept) > 0 && t.status === 'posted'; }).forEach(function (t) { var b = Store.get(x[1], t[x[2]]) || {}; out.push({ id: t.id, _t: x[0], company_id: t.company_id, receipt_no: b[x[3]], receipt_date: t.txn_date, party_id: t.party_id || '', _name: b[x[4]], tds_deducted: t.tds_kept, amount: t.cash, status: t.status, tds_credit_id: t.tds_credit_id }); });
   });
   return out;

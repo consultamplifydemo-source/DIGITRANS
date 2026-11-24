@@ -25,7 +25,7 @@ function dtTdsFor_(user, partyId, taxable, date, codeId) {
       .map(function (b) { return { value: dtNum_(b.amount), base: dtNum_(b.tds_base) }; }))
     .concat(Store.find('fin.voucher', function (b) { return b.kind === 'expense_bill' && b.party_id === partyId && b.status === 'posted' && inYear(b.vendor_bill_date); })   // Drop 10.6: expense bills count towards the yearly limit too
       .map(function (b) { return { value: dtNum_(b.taxable_value), base: dtNum_(b.tds_base) || (dtNum_(b.tds_amount) ? dtNum_(b.taxable_value) : 0) }; }))
-    .concat(Config.table('fin.borrowing_txn') ? Store.find('fin.borrowing_txn', function (b) { return b.party_id === partyId && b.status === 'posted' && dtNum_(b.tds_gross) > 0 && inYear(b.txn_date); })   // Drop 11.2: interest on loans
+    .concat(Config.has('fin.borrowing_txn') ? Store.find('fin.borrowing_txn', function (b) { return b.party_id === partyId && b.status === 'posted' && dtNum_(b.tds_gross) > 0 && inYear(b.txn_date); })   // Drop 11.2: interest on loans
       .map(function (b) { return { value: dtNum_(b.tds_gross), base: dtNum_(b.tds_base) }; }) : []);
   var ytd = done.reduce(function (s, x) { return s + x.value; }, 0), taxedYtd = done.reduce(function (s, x) { return s + x.base; }, 0);
   var single = tc.threshold_single === '' || tc.threshold_single == null ? null : dtNum_(tc.threshold_single);

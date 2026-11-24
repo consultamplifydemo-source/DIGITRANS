@@ -78,7 +78,7 @@ function dtInvCharge_(b, day, txns) { return Ledger.r2(dtInvDue_(b, day, txns) -
 function dtInvIsCurrent_(b, day) { return b.maturity_date ? dtDay_(b.maturity_date) <= dtBorAdd_(day, 12) : dtBool_(b.is_current); }
 /** {ledgerId: cost that is current} as on a day, for the balance sheet. */
 function dtInvCurrent_(user, day) {
-  var out = {}; if (!Config.table('fin.investment')) return out;
+  var out = {}; if (!Config.has('fin.investment')) return out;
   Store.find('fin.investment', function (b) { return b.company_id === user.companyId && (b.status === 'active' || b.status === 'closed'); }).forEach(function (b) { if (!dtInvIsCurrent_(b, day)) return; var c = dtInvHeld_(b, day, dtInvTxns_(b.id, true)).cost; if (c > 0.004) { var l = dtInvLed_(user, b); out[l] = Ledger.r2((out[l] || 0) + c); } });
   return out;
 }
@@ -297,7 +297,7 @@ function apiInvPostAll_(p, user) {
 /* ---------------------------------------------------------------- gains, audit, files, nightly */
 /** Sales of a period, first bought first sold: [{name, kind, bought, sold, units, cost, got, gain, days, long}] (not deposits). */
 function dtInvGains_(user, from, to) {
-  var out = []; if (!Config.table('fin.investment')) return out;
+  var out = []; if (!Config.has('fin.investment')) return out;
   Store.find('fin.investment', function (b) { return b.company_id === user.companyId && !dtInvIsDep_(b) && (b.status === 'active' || b.status === 'closed'); }).forEach(function (b) {
     var lots = dtBool_(b.is_opening) ? [{ d: dtDay_(b.bought_on), u: dtNum_(b.opening_units), c: dtNum_(b.opening_cost) / dtNum_(b.opening_units) }] : [];
     dtInvTxns_(b.id, true).forEach(function (t) {
@@ -315,7 +315,7 @@ function dtInvGains_(user, from, to) {
   return out.sort(function (a, b) { return a.sold.localeCompare(b.sold); });
 }
 function dtInvYearRows_(user, from, to) {
-  if (!Config.table('fin.investment')) return [];
+  if (!Config.has('fin.investment')) return [];
   return Store.find('fin.investment', function (b) { return b.company_id === user.companyId && (b.status === 'active' || b.status === 'closed'); }).map(function (b) {
     var tx = dtInvTxns_(b.id, true), e = dtInvHeld_(b, to, tx), bought = 0, sold = 0, inc = 0, gain = 0;
     tx.forEach(function (t) { var d = dtDay_(t.txn_date); if (d < from || d > to) return; if (t.kind === 'buy') bought += dtNum_(t.amount) + dtNum_(t.charges); if (t.kind === 'sell') { sold += dtNum_(t.cost); gain += dtNum_(t.gain); } inc += dtNum_(t.booked) + (t.kind === 'dividend' ? dtNum_(t.amount) : 0); });
@@ -323,7 +323,7 @@ function dtInvYearRows_(user, from, to) {
   });
 }
 function dtInvMonth_(user, to) {
-  var o = { waiting: 0, unbooked: 0, any: 0 }; if (!Config.table('fin.investment')) return o;
+  var o = { waiting: 0, unbooked: 0, any: 0 }; if (!Config.has('fin.investment')) return o;
   o.waiting = Store.find('fin.investment_txn', function (t) { return t.company_id === user.companyId && t.status === 'draft' && dtDay_(t.txn_date) <= to; }).length;
   dtInvActive_(user).filter(dtInvEarns_).forEach(function (b) { var c = dtInvCharge_(b, to, dtInvTxns_(b.id, true).filter(function (t) { return dtDay_(t.txn_date) <= to; })); o.any++; if (c > 1) o.unbooked = Ledger.r2(o.unbooked + c); });
   return o;
@@ -334,7 +334,7 @@ function apiInvFile_(p, user) {
   var blob = f.getBlob(); return { name: a.name, dataUrl: 'data:' + (a.mime || blob.getContentType()) + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
 }
 function dtInvNightly_(user) {
-  if (!Config.table('fin.investment')) return 0;
+  if (!Config.has('fin.investment')) return 0;
   var today = dtDay_(), lim = dtAddDays_(today, dtNum_(dtSetting_(user, 'invest.remind_days', '15'))), hits = dtInvActive_(user).filter(function (b) { return b.maturity_date && !b.reminded_on && dtDay_(b.maturity_date) <= lim; });
   if (!hits.length) return 0; var to = dtUsersWith_(user, 'fin.investment_txn.create');
   Tx.run('investment_reminders', user, function (tx) { hits.forEach(function (b) { tx.update('fin.investment', b.id, { reminded_on: today }); to.forEach(function (u) { dtNotify_(tx, u.id, b.name + ' (' + b.issuer + ') matures on ' + dtFmt_(b.maturity_date), 'investments|fin.investment|' + b.id); }); }); });

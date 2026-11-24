@@ -320,6 +320,7 @@ function jobNightlyFor_(user, sfx, started) {
   var run = function (job, fn) { return Jobs.run(job + sfx, fn); };
   run('settings', function () { return typeof dtSettingsPromote_ === 'function' ? dtSettingsPromote_(user) : 0; });
   if (typeof dtPeNightly_ === 'function') run('period_end', function () { return dtPeNightly_(user); });   // Drop 10.8
+  if (typeof dtMisNightly_ === 'function') run('reporting', function () { return dtMisNightly_(user); });   // Drop 12.1
   if (typeof dtInvNightly_ === 'function') run('investments', function () { return dtInvNightly_(user); });   // Drop 11.3
   if (typeof dtBorNightly_ === 'function') run('borrowings', function () { return dtBorNightly_(user); });   // Drop 11.2
   if (typeof dtBudgetNightly_ === 'function') run('budgets', function () { return dtBudgetNightly_(user); });   // Drop 11.1

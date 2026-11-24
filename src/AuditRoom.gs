@@ -164,7 +164,7 @@ function apiAudScrutiny_(p, user) { var Y = dtAudYear_(user, p); return { year: 
 function dtAudScrutiny_(user, from, to, cap) {
   var b = dtAudBook_(user, from, to), lim = dtAudLimits_(user), names = dtNames_(), hol = {}, out = [], vs = {}, sysIds = {};
   Store.find('mdm.user', function (u) { return dtBool_(u.is_protected); }).forEach(function (u) { sysIds[u.id] = true; });
-  if (Config.table('mdm.holiday_calendar')) Store.find('mdm.holiday_calendar', function (h) { return h.company_id === user.companyId && h.status === 'active' && h.applies_to === 'all'; }).forEach(function (h) { hol[dtYmd_(h.holiday_date)] = h.name; });
+  if (Config.has('mdm.holiday_calendar')) Store.find('mdm.holiday_calendar', function (h) { return h.company_id === user.companyId && h.status === 'active' && h.applies_to === 'all'; }).forEach(function (h) { hol[dtYmd_(h.holiday_date)] = h.name; });
   Store.find('fin.voucher', function (v) { return v.company_id === user.companyId && v.status === 'posted'; }).forEach(function (v) { vs[v.id] = v; });
   var row = function (e, extra) { return { entryId: e.id, source: dtJournalSource_(e), no: e.voucher_no, date: dtYmd_(e.posting_date), text: e.narration || '', amount: dtAudTotal_(b, e), by: sysIds[e.posted_by] ? 'System' : names[e.posted_by] || '', note: extra || '' }; };
   var add = function (rule, list) { out.push({ rule: rule, count: list.length, amount: list.reduce(function (s, r) { return Ledger.r2(s + r.amount); }, 0), rows: list.slice(0, cap) }); };

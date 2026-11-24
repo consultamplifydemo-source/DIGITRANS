@@ -389,7 +389,7 @@ function dtExitClearBuild_(tx, user, s, e, u) {
     var cost = dtNum_(a.unit_cost) * (dtNum_(a.qty) || 1);
     add('D6', 'asset', 'hr.asset_issue', a.id, 'Return: ' + a.description + (a.identifier ? ' (' + a.identifier + ')' : ''), cost || '', 'open');
   });
-  if (Config.table('mdm.asset')) Store.find('mdm.asset', function (a) { return a.custodian_employee_id === e.id && a.status === 'in_use'; }).forEach(function (a) { add('D2', 'asset', 'mdm.asset', a.id, 'Hand over: ' + a.asset_no + ' ' + a.name, '', 'open'); });   // Drop 10.7
+  if (Config.has('mdm.asset')) Store.find('mdm.asset', function (a) { return a.custodian_employee_id === e.id && a.status === 'in_use'; }).forEach(function (a) { add('D2', 'asset', 'mdm.asset', a.id, 'Hand over: ' + a.asset_no + ' ' + a.name, '', 'open'); });   // Drop 10.7
   Store.find('hr.employee_account', function (a) { return a.employee_id === e.id && a.status === 'running'; }).forEach(function (a) {
     if (s.kind === 'transfer' && dtBool_(s.carry_loans)) add('D2', 'loan', 'hr.employee_account', a.id, (a.kind === 'recovery' ? 'Recovery: ' : String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose + ' — still owed, moves to ' + dtCoName_(Store.get('mdm.company', s.to_company_id)), '', 'cleared');
     else add('D2', 'loan', 'hr.employee_account', a.id, (a.kind === 'recovery' ? 'Recovery: ' : String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose + ' — still owed, taken from the settlement', dtLoanOutstanding_(a), 'recover');

@@ -298,6 +298,9 @@ def grants(role):
         if act == "view" and tbl.startswith(("fin.borrowing","fin.investment")):   # Drop 11.2, 11.3
             if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT"): out.add(code)
             continue
+        if tbl.startswith("rpt."):   # Drop 12.1: figures are worked out by the system; own views
+            if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT","SALES_MGR","STORE_MGR","HR_MGR") and code in ("rpt.monthly_fact.view","rpt.saved_view.view","rpt.saved_view.create","rpt.saved_view.edit"): out.add(code)
+            continue
         if act == "view" and tbl.startswith("fin.consol_"):   # Drop 11.5
             if role in ("OWNER","GM","ACC_MGR"): out.add(code)
             continue
@@ -644,6 +647,7 @@ UI_ACTION = [
  ("investments","trending_up","C1","Investments","निवेश","നിക്ഷേപങ്ങൾ"),
  ("forex","currency_exchange","EXIM","Foreign currency","विदेशी मुद्रा","വിദേശ കറൻസി"),
  ("consol","hub","C1","Consolidated accounts","समेकित लेखे","സംയോജിത കണക്കുകൾ"),
+ ("mis","query_stats","C10","Management reports","प्रबंधन रिपोर्ट","മാനേജ്മെന്റ് റിപ്പോർട്ടുകൾ"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
  ("tds_returns","content_cut","C2","TDS and TCS","TDS और TCS","TDS, TCS"),
@@ -3393,6 +3397,45 @@ UI_TEXT = [
  ("opt.equity_method", "Our share in one line (associate)", "एक पंक्ति में हिस्सा (सहयोगी)", "ഒറ്റ വരിയിൽ പങ്ക് (അസോസിയേറ്റ്)"),
  ("opt.full", "In full (subsidiary)", "पूरा (सहायक कंपनी)", "പൂർണമായി (സബ്സിഡിയറി)"),
  ("cons.staff", "Staff transfers", "कर्मचारी स्थानांतरण", "ജീവനക്കാരുടെ സ്ഥലംമാറ്റം"),
+ ("mis.home", "This month", "यह महीना", "ഈ മാസം"),
+ ("mis.look", "Look closer", "विस्तार से", "വിശദമായി"),
+ ("mis.views", "Saved", "सहेजे हुए", "സേവ് ചെയ്തവ"),
+ ("mis.month", "Month", "महीना", "മാസം"),
+ ("mis.show", "What to show", "क्या दिखाना है", "എന്ത് കാണിക്കണം"),
+ ("mis.split", "Split by", "किसके अनुसार", "എന്തനുസരിച്ച്"),
+ ("mis.total", "Total only", "केवल कुल", "ആകെ മാത്രം"),
+ ("mis.last", "Last month", "पिछला महीना", "കഴിഞ്ഞ മാസം"),
+ ("mis.year", "Same month last year", "पिछले वर्ष यही महीना", "കഴിഞ്ഞ വർഷം ഇതേ മാസം"),
+ ("mis.before", "The year before", "उससे पहला वर्ष", "അതിനു മുൻപത്തെ വർഷം"),
+ ("mis.missing", "Months not worked out yet", "अभी न निकाले गए महीने", "ഇനിയും കണക്കാക്കാത്ത മാസങ്ങൾ"),
+ ("mis.build", "Work them out", "निकालें", "കണക്കാക്കുക"),
+ ("mis.again", "Work this month out again", "यह महीना फिर निकालें", "ഈ മാസം വീണ്ടും കണക്കാക്കുക"),
+ ("mis.nightly", "Figures are worked out every night.", "आँकड़े हर रात निकाले जाते हैं।", "കണക്കുകൾ എല്ലാ രാത്രിയും പുതുക്കും."),
+ ("mis.keep", "Keep this view", "यह दृश्य सहेजें", "ഈ കാഴ്ച സേവ് ചെയ്യുക"),
+ ("mis.shared", "Others may see it", "दूसरे भी देख सकें", "മറ്റുള്ളവർക്കും കാണാം"),
+ ("mis.share_pct", "Share %", "हिस्सा %", "പങ്ക് %"),
+ ("mis.more", "more", "और", "കൂടുതൽ"),
+ ("mis.m_sales", "Sales", "बिक्री", "വിൽപ്പന"),
+ ("mis.m_orders", "Orders booked", "प्राप्त ऑर्डर", "ലഭിച്ച ഓർഡറുകൾ"),
+ ("mis.m_margin", "Margin on goods", "माल पर मार्जिन", "സാധനങ്ങളിലെ മാർജിൻ"),
+ ("mis.m_purchases", "Purchases", "खरीद", "വാങ്ങൽ"),
+ ("mis.m_received", "Money received", "मिला पैसा", "ലഭിച്ച പണം"),
+ ("mis.m_paid", "Paid to vendors", "विक्रेताओं को भुगतान", "വെണ്ടർമാർക്ക് നൽകിയത്"),
+ ("mis.m_income", "Income", "आय", "വരുമാനം"),
+ ("mis.m_expense", "Expenses", "खर्च", "ചെലവുകൾ"),
+ ("mis.m_profit", "Profit", "लाभ", "ലാഭം"),
+ ("mis.m_receivable", "To receive", "मिलना बाकी", "കിട്ടാനുള്ളത്"),
+ ("mis.m_overdue", "Overdue from customers", "ग्राहकों से अतिदेय", "ഉപഭോക്താക്കളിൽ നിന്നുള്ള കുടിശ്ശിക"),
+ ("mis.m_payable", "To pay", "देना बाकी", "നൽകാനുള്ളത്"),
+ ("mis.m_stock", "Stock value", "स्टॉक मूल्य", "സ്റ്റോക്ക് മൂല്യം"),
+ ("mis.m_headcount", "People", "कर्मचारी", "ജീവനക്കാർ"),
+ ("mis.m_payroll", "Payroll cost", "वेतन लागत", "ശമ്പള ചെലവ്"),
+ ("mis.s_customer", "Customer", "ग्राहक", "ഉപഭോക്താവ്"),
+ ("mis.s_vendor", "Vendor", "विक्रेता", "വെണ്ടർ"),
+ ("mis.s_item", "Item", "सामान", "ഇനം"),
+ ("mis.s_category", "Category", "श्रेणी", "വിഭാഗം"),
+ ("mis.s_ledger", "Ledger", "खाता", "ലെഡ്ജർ"),
+ ("mis.s_department", "Department", "विभाग", "വകുപ്പ്"),
  ("icn.from_group", "From group companies", "समूह की कंपनियों से", "ഗ്രൂപ്പ് കമ്പനികളിൽ നിന്ന്"),
  ("icn.take", "Take it in", "इसे लें", "ഇത് എടുക്കുക"),
  ("icn.their_note", "Their note", "उनका नोट", "അവരുടെ നോട്ട്"),

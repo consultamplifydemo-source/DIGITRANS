@@ -89,7 +89,7 @@ function dtConsStock_(sellerId, buyerId, day) {
 /** Loans between two companies of the group: what the lender is owed and the borrower owes on a day, and interest booked in a period. */
 function dtConsLoans_(coId, partyId, given, from, to) {
   return dtConsIn_(coId, function (u) {
-    var o = { bs: {}, interest: 0, moved: 0 }; if (!Config.table('fin.borrowing')) return o;
+    var o = { bs: {}, interest: 0, moved: 0 }; if (!Config.has('fin.borrowing')) return o;
     Store.find('fin.borrowing', function (b) { return b.party_id === partyId && dtBorGiven_(b) === given && (b.status === 'active' || b.status === 'closed'); }).forEach(function (b) {
       var tx = dtBorTxns_(b.id, true), owed = dtBorOwed_(b, to, tx), cur = Math.min(owed, dtBorCurrentOf_(b, to)), s = given ? 1 : -1, acc = dtBorBooked_(b, to, tx).accrued, L = dtFsLedgers_(u).led, al = L[Ledger.setting(u, given ? 'ledger.interest_receivable' : 'ledger.loan_accrued')] || {};
       dtConsAdd_(o.bs, given ? 'lt_loans_advances' : 'lt_borrowings', s * (owed - cur)); dtConsAdd_(o.bs, given ? 'st_loans_advances' : 'st_borrowings', s * cur); if (acc && al.line) dtConsAdd_(o.bs, al.line, s * acc);

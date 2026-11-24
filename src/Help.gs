@@ -1414,6 +1414,18 @@ var HELP_TOPICS = [
     tips: ['Nothing is posted: the statements are worked out each time.'],
     rel: ['finals', 'group_balances', 'group_report'] },
 
+  { id: 'mis', g: 'reports', tiles: ['mis'], icon: 'query_stats', pages: ['mis'], t: 'Management reports', by: ['rpt.monthly_fact.view'],
+    kw: 'report dashboard mis trend month sales purchases profit margin stock receivable customer item compare',
+    sum: 'The figures of each month beside last month and last year, split by customer, item, ledger and more.',
+    steps: [
+      ['This month', 'Each card is one figure: this month, last month, the same month last year and twelve months. Tap a card to look closer.'],
+      ['Look closer', 'Pick what to show, what to split it by and the months. Print it or take it to Excel.'],
+      ['Keep a view', 'Keep this view saves it under a name. Others may see it, if you tick it.']
+    ],
+    ifs: [['Months are missing', 'Tap Work them out, once.'], ['Something was changed today', 'Tap Work this month out again; else it is done at night.']],
+    tips: ['You see only the figures whose records you may see.'],
+    rel: ['finals', 'registers', 'stores_dash'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

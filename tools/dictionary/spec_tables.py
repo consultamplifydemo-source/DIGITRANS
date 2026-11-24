@@ -2723,6 +2723,23 @@ t("fin","consol_adjustment","Consolidation adjustment","D2","C1",True,False,"non
  "cancel_reason|text||||||",
  "status|text|Y||draft,approved,cancelled|||",
 ])
+t("rpt","monthly_fact","Monthly figure","D1","C10",True,False,"none","","company",False,[
+ "period|char(7)|Y|||||YYYY-MM. Drop 12.1",
+ "measure|text|Y||sales,orders,margin,purchases,received,paid,income,expense,profit,receivable,overdue,payable,stock,headcount,payroll|||",
+ "split|text|||customer,vendor,item,category,ledger,department|||Blank = the total",
+ "split_key|text||||||The record it is for",
+ "split_name|text||||||",
+ "value|numeric(18,2)|Y|||||computed",
+ "qty|numeric(18,4)||||||computed: in the stock unit",
+])
+t("rpt","saved_view","Saved report","D1","C10",True,False,"none","","company",False,[
+ "user_id|uuid|Y|mdm.user||||",
+ "name|text|Y|||||",
+ "measure|text|Y|||||",
+ "split|text||||||",
+ "months|smallint||||||",
+ "is_shared|boolean|Y|||||Seen by everyone with the right to the figure",
+])
 t("fin","audit_engagement","Auditor's access","D2","C1",True,False,"none","","company",False,[
  "user_id|uuid|Y|mdm.user||||Drop 10.9: signs in with the role Statutory auditor until the end date",
  "firm|text|Y|||||",

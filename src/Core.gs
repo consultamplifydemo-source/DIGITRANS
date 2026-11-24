@@ -48,6 +48,7 @@ var Config = {
     }
     Config._dd = d; return d;
   },
+  has: function (full) { return !!Config.dd().tables[full]; },   // Drop 12.1: is the table there yet (before setupAll has run)
   table: function (full) { var t = Config.dd().tables[full]; if (!t) throw new Error('Unknown table ' + full); return t; },
   files: function () {
     if (Config._files) return Config._files;

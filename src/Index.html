@@ -9360,6 +9360,55 @@ function csAdjDraw() {
 }
 function csAdjKeep() { var a = S.ca; a.year = v('ca_y'); a.title = v('ca_t'); a.carry = $('#ca_k').checked; a.lines = a.lines.map(function (l, i) { return { line: v('ca_l' + i), debit: v('ca_d' + i), credit: v('ca_c' + i) }; }); }
 function saveCsAdj() { csAdjKeep(); call('cons.adjSave', S.ca, function (x) { csSetGot(x); toast(T('msg.saved', 'Saved'), 'hub'); }); }
+
+/* ---------------------------------------------------------------- Drop 12.1: management reports */
+function miT(k, d) { return T('mis.' + k, d); }
+function miM(m) { return miT('m_' + m, m); }
+function miAmt(n, count) { return count ? String(n) : (n < 0 ? '−' : '') + money(Math.abs(n)); }
+PAGES.mis = function () { S.mi = S.mi || { tab: 'home', measure: '', split: '' }; call('mis.home', { period: S.mi.period || '' }, function (d) { S.mi.d = d; S.mi.period = d.period; if (!S.mi.measure && d.cards.length) S.mi.measure = d.cards[0].measure; miShow(); }); };
+function miShow() { var s = S.mi; if (s.tab === 'look' && s.measure) call('mis.get', { measure: s.measure, split: s.split, from: s.from || '', to: s.to || '' }, function (x) { s.x = x; s.from = x.from; s.to = x.to; drawMi(); }); else drawMi(); }
+function miTab(t) { S.mi.tab = t; miShow(); }
+function drawMi() {
+  var s = S.mi, d = s.d;
+  $('#app').innerHTML = bar(I('mis').caption, 'query_stats', true) + '<main><div class="chips noprint" role="group">' + [['home', 'This month'], ['look', 'Look closer'], ['views', 'Saved']].map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="miTab(\'' + t[0] + '\')">' + esc(miT(t[0], t[1])) + '</button>'; }).join('') + '</div>' +
+    (d.missing.length && s.tab !== 'views' ? '<div class="banner noprint">' + ms('hourglass_top') + '<span class="grow">' + esc(miT('missing', 'Months not worked out yet')) + ': ' + d.missing.length + '</span><button class="btn ghost" onclick="miBuild()">' + ms('refresh') + esc(miT('build', 'Work them out')) + '</button></div>' : '') + (s.tab === 'home' ? miHome() : s.tab === 'look' ? miLook() : miViews()) + '</main>';
+}
+/** Bars for the months; a minus goes below the line. */
+function miChart(vals, labels, other) {
+  var all = vals.concat(other || []), hi = Math.max.apply(null, all.concat([0])), lo = Math.min.apply(null, all.concat([0])), span = hi - lo || 1, w = 320, h = 100, bw = w / vals.length, y = function (v) { return (hi - v) / span * h; };
+  var bar = function (v, x, wd, c, t) { var a = y(Math.max(v, 0)), b = y(Math.min(v, 0)); return '<rect x="' + x.toFixed(1) + '" y="' + a.toFixed(1) + '" width="' + Math.max(1, wd).toFixed(1) + '" height="' + Math.max(0.5, b - a).toFixed(1) + '" fill="' + c + '"><title>' + esc(t) + '</title></rect>'; };
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="' + esc(labels.join(', ')) + '">' + vals.map(function (v, i) { return (other ? bar(other[i], i * bw + 1, bw / 2 - 1, '#B8BDB4', labels[i] + ' −12: ' + other[i]) + bar(v, i * bw + bw / 2, bw / 2 - 1, 'var(--brand)', labels[i] + ': ' + v) : bar(v, i * bw + 1, bw - 2, 'var(--brand)', labels[i] + ': ' + v)); }).join('') + '<line x1="0" x2="' + w + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#999"/></svg>';
+}
+function miDelta(c, now, was, label) {
+  if (!was) return ''; var p = Math.round((now - was) / Math.abs(was) * 100), good = c.better === 0 ? null : (p >= 0) === (c.better > 0);
+  return '<span class="muted" style="display:block">' + esc(label) + ' ' + esc(miAmt(was, c.count)) + ' <span style="color:' + (good === null || !p ? '#4D5450' : good ? '#2F6B27' : '#B42318') + '">' + ms(p >= 0 ? 'arrow_upward' : 'arrow_downward', 'font-size:15px') + Math.abs(p) + '%</span></span>';
+}
+function miHome() {
+  var s = S.mi, d = s.d;
+  return '<div class="card noprint"><div class="form2">' + fld('mi_p', miT('month', 'Month'), d.period, ' type="month" max="' + d.now + '" onchange="S.mi.period=v(\'mi_p\');PAGES.mis()"', 'period') + '</div><span class="muted">' + esc(miT('nightly', 'Figures are worked out every night.')) + '</span></div>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px">' + d.cards.map(function (c) { return '<button class="card" style="text-align:left;margin:0;cursor:pointer;min-width:0" onclick="miOpen(\'' + c.measure + '\',\'\')"><span class="muted">' + esc(miM(c.measure)) + '</span><b style="font-size:22px;overflow-wrap:anywhere">' + esc(miAmt(c.value, c.count)) + '</b>' + miDelta(c, c.value, c.last, miT('last', 'Last month')) + miDelta(c, c.value, c.year, miT('year', 'Same month last year')) + (c.trend.some(function (x) { return x; }) ? miChart(c.trend, d.months) : '') + '</button>'; }).join('') + '</div>' +
+    '<button class="btn ghost noprint" onclick="miAgain()">' + ms('refresh') + esc(miT('again', 'Work this month out again')) + '</button>';
+}
+function miOpen(m, split, months) { var s = S.mi; s.measure = m; s.split = split || ''; s.tab = 'look'; s.to = s.d.period; s.from = ''; if (months && months !== 12) { var p = s.to.split('-'), k = new Date(Number(p[0]), Number(p[1]) - months, 1); s.from = k.getFullYear() + '-' + ('0' + (k.getMonth() + 1)).slice(-2); } miShow(); }
+function miBuild() { var list = S.mi.d.missing.slice(), next = function () { if (!list.length) { PAGES.mis(); return; } call('mis.rebuild', { period: list.pop() }, next); }; next(); }
+function miAgain() { call('mis.rebuild', { period: S.mi.period }, function (x) { toast(x.period + ' · ' + x.changed, 'refresh'); PAGES.mis(); }); }
+function miLook() {
+  var s = S.mi, d = s.d, x = s.x, c = d.cards.filter(function (k) { return k.measure === s.measure; })[0]; if (!c || !x) return '';
+  var lab = function (m) { return budM(m); }, top = x.rows.slice(0, 10).filter(function (r) { return r.total > 0; });
+  return '<div class="card noprint"><div class="form2">' + sel('ml_m', miT('show', 'What to show'), d.cards.map(function (k) { return [k.measure, miM(k.measure)]; }), s.measure, 'measure', ' onchange="S.mi.measure=v(\'ml_m\');S.mi.split=\'\';miShow()"') + (x.splits.length ? sel('ml_s', miT('split', 'Split by'), [['', miT('total', 'Total only')]].concat(x.splits.map(function (k) { return [k, miT('s_' + k, k)]; })), s.split, 'split', ' onchange="S.mi.split=v(\'ml_s\');miShow()"') : '') + fld('ml_f', T('field.from', 'From'), x.from, ' type="month" onchange="S.mi.from=v(\'ml_f\');miShow()"', 'from') + fld('ml_t', T('field.to', 'To'), x.to, ' type="month" max="' + d.now + '" onchange="S.mi.to=v(\'ml_t\');miShow()"', 'to') + '</div></div>' +
+    '<div class="card list"><b>' + esc(miM(s.measure)) + '</b>' + kv(T('fs.total', 'Total'), esc(miAmt(x.sum, x.count))) + (x.sumBefore ? kv(miT('before', 'The year before'), esc(miAmt(x.sumBefore, x.count))) : '') + miChart(x.total, x.months, x.before.some(function (v) { return v; }) ? x.before : null) + '</div>' + (top.length ? '<div class="card">' + sdBars(top, 'total', 'name', 'var(--brand)', function (r) { return miAmt(r.total, x.count) + ' · ' + r.pct + '%'; }) + '</div>' : '') +
+    '<div class="card"><div class="tablewrap"><table class="ptable" id="mi_tab"><thead><tr><th>' + esc(x.split ? miT('s_' + x.split, x.split) : miT('month', 'Month')) + '</th>' + (x.split ? '<th>' + esc(T('fs.total', 'Total')) + '</th><th>' + esc(miT('share_pct', 'Share %')) + '</th>' + x.months.map(function (m) { return '<th>' + esc(lab(m)) + '</th>'; }).join('') : '<th>' + esc(miM(s.measure)) + '</th><th>' + esc(miT('before', 'The year before')) + '</th>') + '</tr></thead><tbody>' +
+      (x.split ? x.rows.map(function (r) { return '<tr><td>' + esc(r.name || '—') + '</td><td><b>' + esc(miAmt(r.total, x.count)) + '</b></td><td>' + r.pct + '</td>' + r.months.map(function (v) { return '<td>' + (v ? esc(miAmt(v, x.count)) : '') + '</td>'; }).join('') + '</tr>'; }).join('') + (x.more ? '<tr><td colspan="3" class="muted">+ ' + x.more + ' ' + esc(miT('more', 'more')) + '</td></tr>' : '') : x.months.map(function (m, i) { return '<tr><td>' + esc(peName(m)) + '</td><td>' + esc(miAmt(x.total[i], x.count)) + '</td><td>' + (x.before[i] ? esc(miAmt(x.before[i], x.count)) : '') + '</td></tr>'; }).join('')) + '</tbody></table></div></div>' +
+    '<div class="row wrap noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button><button class="btn ghost grow" onclick="miXls()">' + ms('table_view') + 'Excel</button><button class="btn ghost grow" onclick="miKeepOpen()">' + ms('bookmark_add') + esc(miT('keep', 'Keep this view')) + '</button></div>';
+}
+function miXls() { var x = S.mi.x, rows = [[miM(x.measure), x.from, x.to], []]; if (x.split) { rows.push([miT('s_' + x.split, x.split), T('fs.total', 'Total'), 'Qty', '%'].concat(x.months)); x.rows.forEach(function (r) { rows.push([r.name, r.total, r.totalQty, r.pct].concat(r.months)); }); } else { rows.push([miT('month', 'Month'), miM(x.measure), miT('before', 'The year before')]); x.months.forEach(function (m, i) { rows.push([m, x.total[i], x.before[i]]); }); } withXlsx(function () { var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Report'); XLSX.writeFile(wb, 'Report_' + x.measure + '_' + x.to + '.xlsx'); }); }
+function miKeepOpen() { openModal(miT('keep', 'Keep this view'), 'bookmark_add', fld('mk_n', T('field.name', 'Name'), '', '', 'name') + chk('mk_s', miT('shared', 'Others may see it'), false) + '<button class="btn" onclick="saveMiView()">' + ms('save') + esc(I('save').caption) + '</button>'); }
+function saveMiView() { var s = S.mi; call('mis.viewSave', { name: v('mk_n'), shared: $('#mk_s').checked, measure: s.measure, split: s.split, months: s.x.months.length }, function (d) { d.period = s.period; closeModal(); s.d = Object.assign(s.d, { views: d.views }); drawMi(); toast(T('msg.saved', 'Saved'), 'bookmark_added'); }); }
+function miViews() {
+  var d = S.mi.d;
+  return d.views.length ? '<div class="card list">' + d.views.map(function (w, i) { return '<div class="item"><button class="linkbtn grow" style="text-align:left" onclick="miOpen(\'' + w.measure + '\',\'' + w.split + '\',' + w.months + ')"><b>' + esc(w.name) + '</b><br><span class="muted">' + esc(miM(w.measure) + (w.split ? ' · ' + miT('s_' + w.split, w.split) : '') + ' · ' + w.months + (w.mine ? '' : ' · ' + w.by)) + '</span></button>' + (w.mine ? '<button class="iconbtn" style="color:#9A3412" aria-label="' + esc(I('cancel').caption) + '" onclick="miDrop(' + i + ')">' + ms('delete') + '</button>' : '') + '</div>'; }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
+}
+function miDrop(i) { var w = S.mi.d.views[i]; call('mis.viewDrop', { id: w.id, version: w.version }, function (d) { S.mi.d.views = d.views; drawMi(); }); }
 </script>
 </body>
 </html>
