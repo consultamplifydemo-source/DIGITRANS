@@ -952,7 +952,14 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var set47 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set47[x.key] = true; });
     add('cfg', 'settings', DROP109_SETTINGS_.filter(function (x) { return !set47[x[0]]; }).map(function (x) { return { company_id: company.id, key: x[0], value: x[1], module: 'C1', locked_by_digitrans: false }; }));
   });
+  // 48. Drop 11.1: budgets. The settings of the check, every company.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    var set48 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set48[x.key] = true; });
+    add('cfg', 'settings', DROP111_SETTINGS_.filter(function (x) { return !set48[x[0]]; }).map(function (x) { return { company_id: company.id, key: x[0], value: x[1], module: 'X7', locked_by_digitrans: false }; }));
+  });
 }
+/** Drop 11.1 (step 48): how spending over a budget is treated. */
+var DROP111_SETTINGS_ = [['budget.check', 'warn'], ['budget.basis', 'whole_year'], ['budget.tolerance_pct', '0'], ['budget.alert_pct', '80']];
 /** Drop 10.9 (step 47): what the scrutiny looks for. */
 var DROP109_SETTINGS_ = [['audit.late_days', '7'], ['audit.round_of', '10000'], ['audit.cash_paid', '10000'], ['audit.cash_received', '200000'], ['audit.proof_above', '5000']];
 /** Drop 10.8 (step 46): [code, name, group, ledger type, Schedule III line, setting]. */

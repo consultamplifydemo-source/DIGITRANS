@@ -274,3 +274,17 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   the company's note and the auditor's remark; **audit pack** as one Excel file.
 - Seed step 47. Not in 10.9: the report forms themselves and their clause numbers or utilities, loans and deposits by party, quantity
   details by item, sampling, e-mail bounce tracking.
+
+## As built: 11.1 budgets (X7, dd-1.48)
+- **Budgets** per financial year (this one or the next) for the whole company or a cost centre with those under it; a line per income,
+  expense or fixed asset ledger, twelve months; started empty, from last year's actual or budget with a percentage, or from Excel.
+  Prepared by Accounts, approved by the owner or the GM (not who prepared it); a revision replaces the old one when approved.
+- **Cost centres** (department, default, under another): while X7 is on, material given, services and other non-stock receipts on a
+  request, expense claims and payroll go to the department's (or position's) cost centre; vouchers pick theirs.
+- **Budget and actual** up to a month: budget, actual, difference, on order, budget and rest of the year, expected for the year (actual to
+  date + the budget of the months left); months per ledger; print, Excel. Without a company line the cost centres are added up.
+- **On order**: requests and orders for things not kept in stock, and vouchers waiting for approval. Stock counts when it is used.
+- **The check** (off, warn, block) when a request or order is sent or a voucher posted; block = the owner or the GM allows it (who asked
+  sends it again; a larger amount asks again). Emergency orders are only recorded. Nightly notice at 80 % and above 100 %.
+- Not in 11.1: cost centre on an order without a request; amendments; claims, freight and payroll are counted but not checked; transfers
+  between ledgers (Revise).

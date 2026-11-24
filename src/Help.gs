@@ -1319,6 +1319,25 @@ var HELP_TOPICS = [
     tips: ['The limits of the scrutiny are under Settings, Audit.'],
     rel: ['finals', 'books', 'period_end'] },
 
+  { id: 'budgets', g: 'accounts', tiles: ['budgets'], icon: 'savings', pages: ['budgets', 'budgetView', 'budgetForm'], t: 'Budgets', by: ['fin.budget.create', 'fin.budget.approve'],
+    kw: 'budget actual variance cost centre on order committed over budget allow revise forecast capital',
+    sum: 'Plan the year for the company or a cost centre, compare it with what was spent, and stop or warn before spending goes over.',
+    steps: [
+      ['Cost centres', 'Add a cost centre for each part of the business you follow. Tick The department\'s spending goes here: material given, services, claims and salaries of that department go to it by themselves.'],
+      ['New budget', 'Pick the year and who it is for. Start empty, from last year\'s actual figures or from last year\'s budget.'],
+      ['Fill it', 'Add ledgers and type the amount for the year; it is spread over twelve months. Month by month changes single months. Or fill it from Excel.'],
+      ['Send for approval', 'The owner or the General Manager approves it or sends it back. Whoever prepared it cannot approve it.'],
+      ['Budget and actual', 'Pick the month. See the budget, the actual, what is on order, what is left in the year and what the year may come to. Tap a ledger for its months.'],
+      ['Over budget', 'When a request, an order or a voucher goes over, you are told. If it is refused, ask for it to be allowed; it is decided here.']
+    ],
+    ifs: [
+      ['The plan changes', 'Open the approved budget and tap Revise. The revision takes its place when approved.'],
+      ['It was allowed', 'Open the request, order or voucher and send it again.'],
+      ['A department head wants to see', 'They see the cost centres of their own department.']
+    ],
+    tips: ['Off, warn or refuse, the year or up to the month, and the tolerance are under Settings, Budget.'],
+    rel: ['finals', 'vouchers', 'request'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

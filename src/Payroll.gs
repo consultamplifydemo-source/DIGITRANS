@@ -490,13 +490,14 @@ function apiPayPost_(p, user) {
   if (!slips.length) throw new DtError('invalid', 'No payslips to post');
   var L = {}; ['salaries', 'employer_pf', 'employer_esi', 'salaries_payable', 'pf_payable', 'esi_payable', 'pt_payable', 'salary_tds_payable', 'employee_advances', 'employee_recoveries']
     .forEach(function (k) { L[k] = dtPayLedger_(user, 'ledger.' + k); });
-  var t = { gross: 0, erPf: 0, erEsi: 0, pf: 0, esi: 0, pt: 0, tds: 0, rec: 0 }, lines = [], extraDr = {};
+  var t = { gross: 0, erPf: 0, erEsi: 0, pf: 0, esi: 0, pt: 0, tds: 0, rec: 0 }, lines = [], extraDr = {}, by = { gross: {}, erPf: {}, erEsi: {} }, ccOn = typeof dtBudOn_ === 'function' && dtBudOn_(user);
   slips.forEach(function (s) {
-    var d = s.data, pf = d.pf || {}, esi = d.esi || {};
+    var d = s.data, pf = d.pf || {}, esi = d.esi || {}, cc = ccOn ? dtCcOfEmp_(user, s.row.employee_id) : '', put = function (o, a) { o[cc] = dtR2_((o[cc] || 0) + a); };   // Drop 11.1: cost centres
     // Drop 8.5: amounts with a ledger of their own (gratuity, bonus, notice pay, leave on leaving) and recoveries on leaving
-    var own = 0; (d.earnings || []).forEach(function (x) { if (x.extra) { own += dtNum_(x.amount); extraDr[x.extra] = (extraDr[x.extra] || 0) + dtNum_(x.amount); } });
+    var own = 0; (d.earnings || []).forEach(function (x) { if (x.extra) { own += dtNum_(x.amount); extraDr[x.extra + '|' + cc] = (extraDr[x.extra + '|' + cc] || 0) + dtNum_(x.amount); } });
     (d.deductions || []).forEach(function (x) { if (x.extra && dtNum_(x.amount)) lines.push({ ledger_id: dtPayLedger_(user, x.extra), credit: dtNum_(x.amount), employee_id: s.row.employee_id, line_narration: x.name }); });
     t.gross += dtNum_(d.gross) - own; t.erPf += dtNum_(pf.employer) + dtNum_(pf.eps) + dtNum_(pf.edli) + dtNum_(pf.admin); t.erEsi += dtNum_(esi.employer);
+    put(by.gross, dtNum_(d.gross) - own); put(by.erPf, dtNum_(pf.employer) + dtNum_(pf.eps) + dtNum_(pf.edli) + dtNum_(pf.admin)); put(by.erEsi, dtNum_(esi.employer));
     t.pf += dtNum_(pf.employee) + dtNum_(pf.employer) + dtNum_(pf.eps) + dtNum_(pf.edli) + dtNum_(pf.admin); t.esi += dtNum_(esi.employee) + dtNum_(esi.employer);
     t.pt += dtNum_((d.pt || {}).amount); t.tds += dtNum_((d.tax || {}).amount);
     (d.loans || []).forEach(function (l) { if (l.amount) lines.push({ ledger_id: l.kind === 'recovery' ? L.employee_recoveries : L.employee_advances, credit: l.amount, employee_id: s.row.employee_id, line_narration: 'Recovered: ' + l.purpose }); });
@@ -505,8 +506,9 @@ function apiPayPost_(p, user) {
     if (dtNum_(d.net)) lines.push({ ledger_id: L.salaries_payable, credit: dtNum_(d.net), employee_id: s.row.employee_id, line_narration: 'Net pay ' + d.emp.code });
   });
   var date = dtYmdDate_(range.to), je;
-  var extraLines = Object.keys(extraDr).map(function (k) { return { ledger_id: dtPayLedger_(user, k), debit: dtR2_(extraDr[k]), line_narration: (r.run_kind === 'bonus' ? 'Bonus ' : r.run_kind === 'full_and_final' ? 'Full and final settlement ' : '') + dtPeriodName_(period) }; });
-  var all = extraLines.concat([{ ledger_id: L.salaries, debit: t.gross, line_narration: 'Salaries and wages ' + dtPeriodName_(period) }, { ledger_id: L.employer_pf, debit: t.erPf }, { ledger_id: L.employer_esi, debit: t.erEsi },
+  var extraLines = Object.keys(extraDr).map(function (k) { return { ledger_id: dtPayLedger_(user, k.split('|')[0]), debit: dtR2_(extraDr[k]), cost_centre_id: k.split('|')[1], line_narration: (r.run_kind === 'bonus' ? 'Bonus ' : r.run_kind === 'full_and_final' ? 'Full and final settlement ' : '') + dtPeriodName_(period) }; });
+  var split = function (led, o, text) { return Object.keys(o).map(function (k) { return { ledger_id: led, debit: o[k], cost_centre_id: k, line_narration: text || '' }; }); };
+  var all = extraLines.concat(split(L.salaries, by.gross, 'Salaries and wages ' + dtPeriodName_(period)), split(L.employer_pf, by.erPf), split(L.employer_esi, by.erEsi), [
     { ledger_id: L.pf_payable, credit: t.pf }, { ledger_id: L.esi_payable, credit: t.esi }, { ledger_id: L.pt_payable, credit: t.pt }, { ledger_id: L.salary_tds_payable, credit: t.tds },
     { ledger_id: L.employee_recoveries, credit: t.rec, line_narration: 'Canteen and facilities' }]).concat(lines);
   Tx.run('payroll_post', user, function (tx) {

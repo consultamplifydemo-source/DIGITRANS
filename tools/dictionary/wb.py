@@ -106,6 +106,8 @@ EXTRA = [
  ("mdm.fiscal_year.lock","C1","approve","Lock a finished year for closing, or take the lock off","D2"),
  ("mdm.fiscal_year.close","C1","approve","Close a locked year (not one you locked), or open a closed year again","D1"),
  ("fin.stock_nrv.post","C1","approve","Post the closing stock check (not one you raised)","D2"),
+ ("fin.budget.approve","X7","approve","Approve a budget or a revision (not one you prepared)","D1"),
+ ("fin.budget_exception.approve","X7","approve","Allow spending over a budget (not your own request)","D1"),
  ("fin.audit_engagement.invite","C1","approve","Give an outside auditor access until a date, or end it","D1"),
  ("fin.audit_query.close","C1","approve","Close an audit query","D1"),
  ("fin.audit_note.remark","C1","approve","Write the auditor's remark on an audit note","D1"),
@@ -173,7 +175,7 @@ def grants(role):
             if code not in ("cfg.module_switch.switch","mdm.party.waive"): out.add(code)   # waivers: top management only
             continue
         if role == "STAT_AUDITOR":   # Drop 10.9: reads, and raises queries
-            if act == "view" and mod in ("C1","C2","C3","C4","C5","X1","X2","X10","QC","JOB") and not code.startswith(("hr.","mdm.employee","cfg.","wf.")) and not code.endswith(".label"): out.add(code)
+            if act == "view" and mod in ("C1","C2","C3","C4","C5","X1","X2","X7","X10","QC","JOB") and not code.startswith(("hr.","mdm.employee","cfg.","wf.")) and not code.endswith(".label"): out.add(code)
             if act == "view" and tbl in ("mdm.company","mdm.branch","mdm.fiscal_year","mdm.party","mdm.item","mdm.item_category","mdm.uom","mdm.department","mdm.customer","mdm.vendor","mdm.group_entity"): out.add(code)
             if code in ("wf.audit_log.view","wf.audit_log.export","purchase.registers.view","fin.audit_query.create","fin.audit_query.close","fin.audit_note.remark"): out.add(code)
             continue
@@ -287,6 +289,9 @@ def grants(role):
             continue
         if code == "purchase.environment_reading.create":
             if role in ("OWNER","GM","STORE_MGR","STOREKEEPER","PROD_SUP","LAB"): out.add(code)
+            continue
+        if mod == "X7" and act == "view":   # Drop 11.1
+            if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT"): out.add(code)
             continue
         if code == "purchase.physical_count.review":
             if role in ("OWNER","GM","STORE_MGR"): out.add(code)
@@ -624,6 +629,7 @@ UI_ACTION = [
  ("finals","balance","C1","Final statements","अंतिम विवरण","അന്തിമ സ്റ്റേറ്റ്മെന്റുകൾ"),
  ("fixed_assets","precision_manufacturing","X2","Fixed assets","स्थायी संपत्तियाँ","സ്ഥിര ആസ്തികൾ"),
  ("period_end","event_available","C1","Month and year end","महीना और वर्ष अंत","മാസ, വർഷ അവസാനം"),
+ ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
  ("tds_returns","content_cut","C2","TDS and TCS","TDS और TCS","TDS, TCS"),
  ("gst_returns","assignment","C2","GST returns","GST रिटर्न","GST റിട്ടേണുകൾ"),
@@ -3073,6 +3079,69 @@ UI_TEXT = [
  ("opt.print", "Printed", "छपा", "അച്ചടിച്ചു"),
  ("opt.audit", "Audit", "ऑडिट", "ഓഡിറ്റ്"),
  ("field.password", "Password", "पासवर्ड", "പാസ്‌വേഡ്"),
+ ("bud.actual", "Budget and actual", "बजट और वास्तविक", "ബജറ്റും യഥാർത്ഥവും"),
+ ("bud.list", "Budgets", "बजट", "ബജറ്റുകൾ"),
+ ("bud.over", "Over budget", "बजट से ऊपर", "ബജറ്റിന് മുകളിൽ"),
+ ("bud.centres", "Cost centres", "लागत केंद्र", "കോസ്റ്റ് സെന്ററുകൾ"),
+ ("bud.whole", "Whole company", "पूरी कंपनी", "മുഴുവൻ കമ്പനി"),
+ ("bud.scope", "For", "किसके लिए", "ആർക്ക്"),
+ ("bud.year", "Year", "वर्ष", "വർഷം"),
+ ("bud.upto", "Up to the month", "इस महीने तक", "ഈ മാസം വരെ"),
+ ("bud.budget", "Budget", "बजट", "ബജറ്റ്"),
+ ("bud.act", "Actual", "वास्तविक", "യഥാർത്ഥം"),
+ ("bud.committed", "On order", "ऑर्डर पर", "ഓർഡറിലുള്ളത്"),
+ ("bud.left", "Left in the year", "वर्ष में शेष", "വർഷത്തിൽ ബാക്കി"),
+ ("bud.diff", "Difference", "अंतर", "വ്യത്യാസം"),
+ ("bud.year_budget", "Budget of the year", "वर्ष का बजट", "വർഷത്തെ ബജറ്റ്"),
+ ("bud.expected", "Expected for the year", "वर्ष का अनुमान", "വർഷത്തെ പ്രതീക്ഷ"),
+ ("bud.none", "No approved budget for this year yet.", "इस वर्ष का स्वीकृत बजट अभी नहीं है।", "ഈ വർഷം അംഗീകരിച്ച ബജറ്റ് ഇല്ല."),
+ ("bud.unbudgeted", "Not budgeted", "बजट में नहीं", "ബജറ്റിൽ ഇല്ല"),
+ ("bud.new", "New budget", "नया बजट", "പുതിയ ബജറ്റ്"),
+ ("bud.start_from", "Start from", "कहाँ से शुरू करें", "എവിടെ നിന്ന് തുടങ്ങണം"),
+ ("bud.from_blank", "Empty", "खाली", "ശൂന്യം"),
+ ("bud.from_actual", "Last year's actual figures", "पिछले वर्ष के वास्तविक आँकड़े", "കഴിഞ്ഞ വർഷത്തെ യഥാർത്ഥ കണക്കുകൾ"),
+ ("bud.from_budget", "Last year's budget", "पिछले वर्ष का बजट", "കഴിഞ്ഞ വർഷത്തെ ബജറ്റ്"),
+ ("bud.pct", "Change by %", "% से बदलें", "% മാറ്റം"),
+ ("bud.add_ledger", "Add a ledger", "खाता जोड़ें", "ലെഡ്ജർ ചേർക്കുക"),
+ ("bud.spread", "Spread evenly", "बराबर बाँटें", "തുല്യമായി വീതിക്കുക"),
+ ("bud.by_month", "Month by month", "महीने के अनुसार", "മാസം തോറും"),
+ ("bud.whole_year", "For the year", "पूरे वर्ष का", "വർഷത്തേക്ക്"),
+ ("bud.revise", "Revise", "संशोधित करें", "പുതുക്കുക"),
+ ("bud.revision", "Revision", "संशोधन", "പുതുക്കൽ"),
+ ("bud.send", "Send for approval", "मंज़ूरी के लिए भेजें", "അംഗീകാരത്തിന് അയയ്ക്കുക"),
+ ("bud.income", "Income", "आय", "വരുമാനം"),
+ ("bud.expense", "Expenses", "खर्च", "ചെലവുകൾ"),
+ ("bud.capital", "Fixed assets", "स्थायी संपत्तियाँ", "സ്ഥിര ആസ്തികൾ"),
+ ("bud.profit", "Income less expenses", "आय घटा खर्च", "വരുമാനം കുറവ് ചെലവ്"),
+ ("bud.prepared", "Prepared by", "तैयार किया", "തയ്യാറാക്കിയത്"),
+ ("bud.over_title", "Over the budget", "बजट से ऊपर", "ബജറ്റിന് മുകളിൽ"),
+ ("bud.over_q", "This goes over the budget:", "यह बजट से ऊपर जाता है:", "ഇത് ബജറ്റിന് മുകളിലാണ്:"),
+ ("bud.used", "Used and on order", "उपयोग और ऑर्डर पर", "ഉപയോഗിച്ചതും ഓർഡറിലുള്ളതും"),
+ ("bud.this", "This one", "यह", "ഇത്"),
+ ("bud.over_by", "Over by", "अधिक", "അധികം"),
+ ("bud.go_ahead", "Go ahead", "आगे बढ़ें", "തുടരുക"),
+ ("bud.ask_allow", "Ask for it to be allowed", "अनुमति माँगें", "അനുമതി ചോദിക്കുക"),
+ ("bud.asked_note", "Asked. Send it again when it is allowed.", "पूछा गया। अनुमति मिलने पर फिर भेजें।", "ചോദിച്ചു. അനുമതി കിട്ടിയാൽ വീണ്ടും അയയ്ക്കുക."),
+ ("bud.waiting", "Waiting for it to be allowed.", "अनुमति का इंतज़ार है।", "അനുമതിക്കായി കാത്തിരിക്കുന്നു."),
+ ("bud.why", "Why is it needed?", "यह क्यों ज़रूरी है?", "ഇത് എന്തിനാണ്?"),
+ ("bud.allow", "Allow", "अनुमति दें", "അനുവദിക്കുക"),
+ ("bud.refuse", "Refuse", "मना करें", "നിരസിക്കുക"),
+ ("bud.default_cc", "The department's spending goes here", "विभाग का खर्च यहाँ जाता है", "വകുപ്പിന്റെ ചെലവ് ഇവിടെ പോകുന്നു"),
+ ("bud.add_cc", "Add a cost centre", "लागत केंद्र जोड़ें", "കോസ്റ്റ് സെന്റർ ചേർക്കുക"),
+ ("bud.under", "Under", "किसके अंतर्गत", "ഏതിന് കീഴിൽ"),
+ ("bud.cc_note", "Spending goes to the cost centre of the department that asked, works or claims.", "खर्च उस विभाग के लागत केंद्र में जाता है जिसने माँगा, काम किया या दावा किया।", "ചോദിച്ച, ജോലി ചെയ്ത അല്ലെങ്കിൽ ക്ലെയിം ചെയ്ത വകുപ്പിന്റെ കോസ്റ്റ് സെന്ററിലേക്ക് ചെലവ് പോകുന്നു."),
+ ("bud.excel_out", "Excel", "एक्सेल", "എക്സൽ"),
+ ("bud.excel_in", "Fill from Excel", "एक्सेल से भरें", "എക്സലിൽ നിന്ന് നിറയ്ക്കുക"),
+ ("bud.filled", "Ledgers filled", "खाते भरे गए", "നിറച്ച ലെഡ്ജറുകൾ"),
+ ("bud.ledger", "Ledger", "खाता", "ലെഡ്ജർ"),
+ ("opt.replaced", "Replaced by a revision", "संशोधन से बदला", "പുതുക്കലിൽ മാറ്റി"),
+ ("opt.warned", "Went ahead after the warning", "चेतावनी के बाद आगे बढ़ा", "മുന്നറിയിപ്പിന് ശേഷം തുടർന്നു"),
+ ("opt.used", "Used", "उपयोग हुआ", "ഉപയോഗിച്ചു"),
+ ("opt.asked", "Asked", "पूछा गया", "ചോദിച്ചു"),
+ ("opt.warn", "Warn and ask", "चेतावनी देकर पूछें", "മുന്നറിയിപ്പ് നൽകി ചോദിക്കുക"),
+ ("opt.whole_year", "The whole year", "पूरा वर्ष", "മുഴുവൻ വർഷം"),
+ ("opt.to_date", "The year up to the month", "महीने तक का वर्ष", "മാസം വരെയുള്ള വർഷം"),
+ ("opt.budget", "Budget", "बजट", "ബജറ്റ്"),
  ("icn.from_group", "From group companies", "समूह की कंपनियों से", "ഗ്രൂപ്പ് കമ്പനികളിൽ നിന്ന്"),
  ("icn.take", "Take it in", "इसे लें", "ഇത് എടുക്കുക"),
  ("icn.their_note", "Their note", "उनका नोट", "അവരുടെ നോട്ട്"),

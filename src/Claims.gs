@@ -207,7 +207,7 @@ function apiEclDecide_(p, user) {
     if (finalStep) {
       var jl = []; plan.forEach(function (x) {
         tx.update('fin.expense_claim_line', x.line.id, { approved_amount: x.amount, cut_reason: x.reason, ledger_id: x.ledger ? x.ledger.id : x.line.ledger_id });
-        if (x.amount > 0) jl.push({ ledger_id: x.ledger.id, debit: x.amount, line_narration: x.line.description });
+        if (x.amount > 0) jl.push({ ledger_id: x.ledger.id, debit: x.amount, cost_centre_id: typeof dtCcOfEmp_ === 'function' ? dtCcOfEmp_(user, emp.id) : '', line_narration: x.line.description });
       });
       jl.push({ ledger_id: Ledger.setting(user, 'ledger.claims_payable'), credit: total, employee_id: emp.id, line_narration: c.claim_no + ' ' + emp.employee_code });
       var je = Ledger.post(tx, user, { voucherType: 'journal', date: dtDay_(), sourceTable: 'fin.expense_claim', sourceId: c.id, module: 'C1', narration: c.claim_no + ' · expense claim of ' + dtEmpName_(emp) + ': ' + c.purpose, lines: jl });

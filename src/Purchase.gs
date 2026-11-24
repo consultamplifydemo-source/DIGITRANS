@@ -238,7 +238,18 @@ function apiRequestSave_(p, user) {
     var dups = dtDuplicateRequests_(user, lines.filter(function (l) { return l.item_id; }).map(function (l) { return l.item_id; }), r ? r.id : null, items);
     if (dups.length) return { duplicates: dups };
   }
-  var res = {};
+  // Drop 11.1: over the budget: told, or it must be allowed first (asking keeps the request as a draft)
+  var bg = null;
+  if (p.submit && typeof dtBudRun_ === 'function') {
+    var bcc = dtCcOfDept_(user, dept);
+    bg = dtBudRun_(user, p, { table: 'purchase.purchase_request', id: r ? r.id : '', no: r ? r.pr_no : '', date: dtDay_() }, lines.map(function (l) {
+      var it = l.item_id ? items[l.item_id] : null;
+      return { led: dtBudBought_(user, it), cc: bcc, amount: Ledger.r2(dtNum_(l.qty) * (l.rate !== undefined && l.rate !== '' ? dtNum_(l.rate) : dtNum_(it && it.last_purchase_rate))) };
+    }));
+    if (bg && bg.answer && !(p.budget_ask && (bg.ask || bg.answer.budgetCheck.asked))) return bg.answer;
+    if (bg && bg.answer && bg.ask && !String(p.budget_reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'budget_reason', message: 'Say why it is needed' }]);
+  }
+  var asking = !!(bg && bg.answer), res = {};
   Tx.run('request_save', user, function (tx) {
     var date = dtDay_(p.request_date);
     var head = { request_date: date, requested_by: r ? r.requested_by : user.id, department_code: dept, source: source, needed_by: p.needed_by || '', reason: p.reason || '', status: 'draft',
@@ -255,9 +266,12 @@ function apiRequestSave_(p, user) {
     var value = Ledger.r2(rows.reduce(function (s, l) { return s + dtNum_(l.qty) * dtNum_(l.estimated_rate); }, 0));
     tx.update('purchase.purchase_request', r.id, { estimated_value: value });
     res.id = r.id;
-    if (p.submit) res.result = dtRequestSubmit_(tx, user, Object.assign({}, r, { estimated_value: value, department_code: dept, pr_no: r.pr_no || head.pr_no }), rows, items, drow);
+    if (bg && bg.record) bg.record(tx, r.id, r.pr_no || head.pr_no);
+    if (p.submit && !asking) res.result = dtRequestSubmit_(tx, user, Object.assign({}, r, { estimated_value: value, department_code: dept, pr_no: r.pr_no || head.pr_no }), rows, items, drow);
   });
+  var ba = asking ? (bg.ask ? bg.ask(res.id, Store.get('purchase.purchase_request', res.id).pr_no) : bg.answer.budgetCheck) : null;
   var out = apiRequestGet_({ id: res.id }, user);
+  if (ba) out.budgetCheck = ba;
   out.result = res.result;
   return out;
 }
@@ -405,7 +419,7 @@ function apiIssueCreate_(p, user) {
     });
     value = Ledger.r2(value);
     if (value > 0) {
-      var jl = [{ ledger_id: Ledger.setting(user, 'ledger.consumption'), debit: value, line_narration: 'Department ' + r.department_code }];
+      var jl = [{ ledger_id: Ledger.setting(user, 'ledger.consumption'), debit: value, cost_centre_id: typeof dtCcOfDept_ === 'function' ? dtCcOfDept_(user, r.department_code) : '', line_narration: 'Department ' + r.department_code }];
       Object.keys(byLedger).forEach(function (k) { jl.push({ ledger_id: k, credit: byLedger[k] }); });
       Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.stock_ledger', sourceId: moves[0].id, module: 'X1', narration: 'Material given against ' + r.pr_no, lines: jl });
     }
@@ -689,7 +703,7 @@ function apiPoSave_(p, user) {
     if (v.status === 'temporary') tx.update('mdm.vendor', v.id, { temporary_po_id: o.id });
     res.id = o.id;
   });
-  if (p.submit) return apiPoSubmit_({ id: res.id, oralApprovedBy: p.oralApprovedBy }, user);
+  if (p.submit) return apiPoSubmit_({ id: res.id, oralApprovedBy: p.oralApprovedBy, budget_ok: p.budget_ok, budget_reason: p.budget_reason, budget_ask: p.budget_ask }, user);
   return apiPoGet_({ id: res.id }, user);
 }
 
@@ -724,6 +738,9 @@ function apiPoSubmit_(p, user) {
     var since = dtAddDays_(dtDay_(), -90), repeat = Store.find('purchase.purchase_order', function (x) { return x.vendor_party_id === o.vendor_party_id && x.track === 'spot' && x.id !== o.id && ['cancelled', 'draft'].indexOf(x.status) < 0 && dtDay_(x.po_date) >= since; }).length;
     if (repeat + 1 >= dtPSetting_(user, 'purchase.spot_repeat_limit', 3)) notes.push((repeat + 1) + ' spot purchases from this vendor in 90 days: consider a rate contract');
   }
+  // Drop 11.1: over the budget (an emergency order is only kept, it never waits)
+  var bg = typeof dtBudRun_ === 'function' ? dtBudRun_(user, p, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, date: o.po_date }, dtBudPoParts_(user, lines, false), track === 'emergency') : null;
+  if (bg && bg.answer) { var bo = apiPoGet_({ id: o.id }, user); bo.budgetCheck = bg.answer.budgetCheck; return bo; }
   var rule = dtAmountRule_(user, 'purchase_order'), need = rule.need(total);
   if (exception.length) need = rule.atLeast(need, rule.manager());
   if (track === 'spot') need = rule.above(need);
@@ -734,6 +751,7 @@ function apiPoSubmit_(p, user) {
     if (!selfOk && (!oral || oral.id === user.id || !Auth.context(oral, company, '').can('purchase.purchase_order.emergency'))) throw new DtError('invalid', 'invalid', [{ field: 'oralApprovedBy', message: 'Name who approved this emergency purchase (General Manager or owner)' }]);
     var tt = rule.tt, hours = dtPSetting_(user, 'purchase.emergency_record_hours', 24);
     Tx.run('po_emergency', user, function (tx) {
+      if (bg && bg.record) bg.record(tx);
       var due = new Date(Date.now() + hours * 3600000);
       tx.update('purchase.purchase_order', o.id, { oral_approved_by: selfOk ? user.id : oral.id, oral_approved_at: new Date(), written_approval_due: selfOk ? '' : due });
       if (!selfOk) {
@@ -748,6 +766,7 @@ function apiPoSubmit_(p, user) {
   // above the last tier the General Manager can be asked to recommend first; the owner then decides
   var recommend = need === 'L1' && user.level !== 'L1' && user.roles.indexOf('GM') < 0 && Config.setting(user.companyId, 'purchase.top_tier_recommend', 'no') === 'yes' && rule.tiers.indexOf('R:GM') >= 0;
   Tx.run('po_submit', user, function (tx) {
+    if (bg && bg.record) bg.record(tx);
     if (!dtMayDecide_(user, need)) {
       var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, total: total, hash: dtPoHash_(o, lines), link: 'buy', part: recommend ? 'R' : 'A' }, total, recommend ? 'R:GM' : need, 'D4',
         (recommend ? ['Recommend to the owner'] : []).concat(exception, track === 'spot' ? ['Spot purchase: ' + o.track_reason] : []).join('. '));
@@ -957,11 +976,11 @@ function dtPostAccepted_(tx, user, grn, parts, sourceTable, sourceId, date) {
       moves.push(mv);
       var jw = typeof dtJobConsume_ === 'function' ? dtJobConsume_(tx, user, grn, x) : null;   // job work: the material used moves into the processed goods
       if (jw && jw.value) { Object.keys(jw.debit).forEach(function (k) { jwDr[k] = Ledger.r2((jwDr[k] || 0) + jw.debit[k]); }); Object.keys(jw.credit).forEach(function (k) { jwCr[k] = Ledger.r2((jwCr[k] || 0) + jw.credit[k]); }); }
-    } else { var e = dtExpenseLedger_(user, x.it); byLedger[e] = Ledger.r2((byLedger[e] || 0) + v); }
+    } else { var e = dtExpenseLedger_(user, x.it), cc = typeof dtCcOfReqLine_ === 'function' ? dtCcOfReqLine_(user, x.pl.request_line_id) : '', ek = e + (cc ? '|' + cc : ''); byLedger[ek] = Ledger.r2((byLedger[ek] || 0) + v); }   // Drop 11.1: the asking department's cost centre
     total = Ledger.r2(total + v);
   });
   if (total <= 0) return null;
-  var jl = Object.keys(byLedger).map(function (k) { return { ledger_id: k, debit: byLedger[k] }; });
+  var jl = Object.keys(byLedger).map(function (k) { var y = k.split('|'); return { ledger_id: y[0], debit: byLedger[k], cost_centre_id: y[1] || '' }; });
   jl.push({ ledger_id: Ledger.setting(user, 'ledger.grn_clearing'), credit: total, line_narration: grn.grn_no });
   Object.keys(jwDr).forEach(function (k) { var n = Ledger.r2(jwDr[k] - (jwCr[k] || 0)); if (n > 0) jl.push({ ledger_id: k, debit: n, line_narration: 'Material used by the job worker' }); else if (n < 0) jl.push({ ledger_id: k, credit: -n }); });
   Object.keys(jwCr).forEach(function (k) { if (!jwDr[k]) jl.push({ ledger_id: k, credit: jwCr[k], line_narration: 'Material used by the job worker' }); });

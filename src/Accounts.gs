@@ -205,7 +205,7 @@ function apiVoucherLookups_(p, user) {
     gst: Store.find('mdm.tax_code', function (t) { return (t.kind === 'gst' || t.kind === 'gst_nil') && (!t.valid_to || dtDay_(t.valid_to) >= today); }).map(function (t) { return { id: t.id, name: t.name, rate: dtNum_(t.gst_rate) }; }).sort(function (a, b) { return a.rate - b.rate; }),
     tds: Store.find('mdm.tax_code', function (t) { return t.kind === 'tds' && (!t.valid_to || dtDay_(t.valid_to) >= today); }).map(function (t) { return { id: t.id, name: t.name }; }),
     tdsOn: Config.setting(user.companyId, 'tds.enabled', 'no') === 'yes',
-    costCentres: Store.find('mdm.cost_centre', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }) };
+    costCentres: Store.find('mdm.cost_centre', function (c) { return c.company_id === user.companyId && c.status !== 'stopped'; }).map(function (c) { return { id: c.id, name: c.name }; }) };
 }
 
 /** Work out a voucher's lines from what was sent. Returns {head, lines}; adds to errs. */
@@ -358,7 +358,10 @@ function apiVoucherPost_(p, user) {
   if (p.version !== undefined && p.version !== null && p.version !== '' && Number(p.version) !== Number(v.version)) throw new DtError('changed', 'msg.record_changed');
   if (v.created_by === user.id) throw new DtError('sod', 'You raised this voucher, so someone else in Accounts must post it');
   var rule = dtAmountRule_(user, 'voucher'), total = dtNum_(v.total_value), need = rule.tt ? rule.need(total) : '', res = {};
+  var bg = typeof dtBudRun_ === 'function' ? dtBudRun_(user, p, { table: 'fin.voucher', id: v.id, no: v.voucher_no, date: v.voucher_date }, dtBudVoucherParts_(v, dtVoucherLines_(v.id))) : null;   // Drop 11.1
+  if (bg && bg.answer) { var bo = apiVoucherGet_({ id: v.id }, user); bo.budgetCheck = bg.answer.budgetCheck; return bo; }
   Tx.run('voucher_post', user, function (tx) {
+    if (bg && bg.record) bg.record(tx);
     if (rule.tt && !dtMayDecide_(user, need)) {
       var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'fin.voucher', id: v.id, no: v.voucher_no, total: total, hash: '', link: 'vouchers' }, total, need, 'D2', v.narration);
       tx.update('fin.voucher', v.id, { status: 'awaiting_approval', approval_id: req.id }, p.version);
