@@ -323,3 +323,13 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
 - **Month end**: open items at the closing rate, a draft journal (other person posts) that reverses the next day.
 - **FEMA**: export bills not received within 9 months (setting) are marked. The 15 months of Nov 2025 went back to 9 in 2026.
 - Not in 11.4: currency bank accounts and loans, forward contracts, quotes in a currency, TDS on payments abroad, rates fetched.
+
+## As built: 11.5 consolidated accounts (dd-1.52)
+- Seen from the company one works in; subsidiaries in full with minority interest, joint ventures by share of every line, associates by our
+  share in one line. Set-up by the Accounts Manager, approved by the owner or the GM. Nothing is posted.
+- Goodwill (or capital reserve) from the cost of the shares and the equity on the day they were bought; step-down companies by our share in
+  all and the subsidiary that holds the shares. A company bought in the year counts from that day.
+- Taken out: sales within the group, profit in stock held (estimate; the minority bears its share of what its own company sold), balances,
+  staff transfers, loans and their interest. What the two sides disagree on is shown, not hidden.
+- Adjustments by Schedule III line, approved, kept in later years when asked. Worksheet, print, Excel; last year when the books have it.
+- Not in 11.5: companies kept elsewhere, foreign subsidiaries, changes of share, deferred tax, notes, Form AOC-1.

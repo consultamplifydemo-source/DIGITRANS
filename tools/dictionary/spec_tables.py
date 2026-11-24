@@ -2698,6 +2698,31 @@ t("mdm","exchange_rate","Exchange rate","D2","EXIM",True,False,"none","","compan
  "rate|numeric(18,6)|Y|||||Rupees for one unit",
  "source|text||||||e.g. FBIL reference rate, customs notification",
 ], unique="company_id,currency_code,rate_date")
+t("fin","consol_entity","Company in the consolidated accounts","D2","C1",True,False,"none","","company",False,[
+ "group_company_id|uuid|Y|mdm.company||||Drop 11.5: the group company kept here",
+ "method|text|Y||full,proportionate,equity_method|||Subsidiary; joint venture by share; associate",
+ "pct|numeric(9,4)|Y|||||Share of the reporting company, direct and through others",
+ "acquired_on|date|Y|||||From this day it belongs to the group",
+ "cost|numeric(18,2)|Y|||||What the shares cost, as in the books of the company that holds them",
+ "held_by_company_id|uuid||mdm.company||||Blank = the reporting company; a subsidiary that holds the shares",
+ "net_assets|numeric(18,2)|Y|||||Its share capital and reserves on that day (all of it)",
+ "note|text||||||",
+ "prepared_by|uuid|Y|mdm.user||||",
+ "approved_by|uuid||mdm.user||||Someone other than who entered it",
+ "approved_at|timestamptz||||||",
+ "status|text|Y||draft,approved,stopped|||",
+], unique="company_id,group_company_id")
+t("fin","consol_adjustment","Consolidation adjustment","D2","C1",True,False,"none","","company",False,[
+ "fiscal_year|text|Y|||||Drop 11.5",
+ "title|text|Y|||||",
+ "lines|jsonb|Y|||||[{line, debit, credit}] by Schedule III line; balanced",
+ "carry_forward|boolean|Y|||||Stays in the balance sheet of later years",
+ "prepared_by|uuid|Y|mdm.user||||",
+ "approved_by|uuid||mdm.user||||Someone other than who entered it",
+ "approved_at|timestamptz||||||",
+ "cancel_reason|text||||||",
+ "status|text|Y||draft,approved,cancelled|||",
+])
 t("fin","audit_engagement","Auditor's access","D2","C1",True,False,"none","","company",False,[
  "user_id|uuid|Y|mdm.user||||Drop 10.9: signs in with the role Statutory auditor until the end date",
  "firm|text|Y|||||",

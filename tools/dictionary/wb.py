@@ -112,6 +112,7 @@ EXTRA = [
  ("fin.borrowing_txn.post","C1","approve","Post a loan entry (not one you raised), or undo the last one","D2"),
  ("fin.investment.approve","C1","approve","Approve a new investment (not one you entered)","D1"),
  ("fin.investment_txn.post","C1","approve","Post an investment entry (not one you raised), or undo the last one","D2"),
+ ("fin.consol_entity.approve","C1","approve","Approve what goes into the consolidated accounts and its adjustments (not your own)","D1"),
  ("fin.audit_engagement.invite","C1","approve","Give an outside auditor access until a date, or end it","D1"),
  ("fin.audit_query.close","C1","approve","Close an audit query","D1"),
  ("fin.audit_note.remark","C1","approve","Write the auditor's remark on an audit note","D1"),
@@ -297,6 +298,9 @@ def grants(role):
         if act == "view" and tbl.startswith(("fin.borrowing","fin.investment")):   # Drop 11.2, 11.3
             if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT"): out.add(code)
             continue
+        if act == "view" and tbl.startswith("fin.consol_"):   # Drop 11.5
+            if role in ("OWNER","GM","ACC_MGR"): out.add(code)
+            continue
         if mod == "X7" and act == "view":   # Drop 11.1
             if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT"): out.add(code)
             continue
@@ -362,7 +366,7 @@ def grants(role):
             if dept == "D2" or code in ("wf.approval_request.approve","sales.sales_order.credit_release","wf.audit_log.view","wf.audit_log.export","purchase.supplier_bill.release","purchase.quality_claim.edit","purchase.landed_cost.create","purchase.landed_cost.cancel","sales.credit_note.create","sales.credit_note.view","sales.credit_note_line.view"): out.add(code)
             continue
         if role == "ACCOUNTANT":
-            if dept == "D2" and code not in ("fin.borrowing_txn.post","fin.investment_txn.post","mdm.fiscal_year.lock","fin.stock_nrv.post","fin.period_lock.create","mdm.asset.post","fin.depreciation_run.post","fin.tds_challan.cancel","fin.gst_return.post","fin.bank_recon.finish","fin.voucher.post","mdm.ledger.create","mdm.ledger.edit","mdm.ledger_group.create","mdm.ledger_group.edit","fin.period_lock.edit","sales.sales_order.credit_release","mdm.customer.credit.edit","purchase.supplier_bill.release","purchase.bill_dispute.resolve") and act != "view_sensitive": out.add(code)
+            if dept == "D2" and code not in ("fin.consol_entity.create","fin.consol_entity.edit","fin.consol_adjustment.create","fin.consol_adjustment.edit","fin.borrowing_txn.post","fin.investment_txn.post","mdm.fiscal_year.lock","fin.stock_nrv.post","fin.period_lock.create","mdm.asset.post","fin.depreciation_run.post","fin.tds_challan.cancel","fin.gst_return.post","fin.bank_recon.finish","fin.voucher.post","mdm.ledger.create","mdm.ledger.edit","mdm.ledger_group.create","mdm.ledger_group.edit","fin.period_lock.edit","sales.sales_order.credit_release","mdm.customer.credit.edit","purchase.supplier_bill.release","purchase.bill_dispute.resolve") and act != "view_sensitive": out.add(code)
             if code in ("purchase.landed_cost.create","sales.credit_note.create","sales.credit_note.view","sales.credit_note_line.view","purchase.freight_payment.create","purchase.freight_payment.view","purchase.freight_payment.cancel"): out.add(code)
             continue
         if role == "CASHIER":
@@ -639,6 +643,7 @@ UI_ACTION = [
  ("borrowings","real_estate_agent","C1","Loans","ऋण","വായ്പകൾ"),
  ("investments","trending_up","C1","Investments","निवेश","നിക്ഷേപങ്ങൾ"),
  ("forex","currency_exchange","EXIM","Foreign currency","विदेशी मुद्रा","വിദേശ കറൻസി"),
+ ("consol","hub","C1","Consolidated accounts","समेकित लेखे","സംയോജിത കണക്കുകൾ"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
  ("tds_returns","content_cut","C2","TDS and TCS","TDS और TCS","TDS, TCS"),
@@ -3346,6 +3351,48 @@ UI_TEXT = [
  ("fx.bill_rate", "Rupees for one, on the bill's day", "बिल के दिन एक के रुपये", "ബിൽ ദിവസം ഒന്നിന് രൂപ"),
  ("opt.exchange", "Exchange difference", "विनिमय अंतर", "വിനിമയ വ്യത്യാസം"),
  ("opt.forex", "Foreign currency", "विदेशी मुद्रा", "വിദേശ കറൻസി"),
+ ("cons.bs", "Balance sheet", "तुलन पत्र", "ബാലൻസ് ഷീറ്റ്"),
+ ("cons.pl", "Profit and loss", "लाभ और हानि", "ലാഭനഷ്ടം"),
+ ("cons.cf", "Cash flow", "नकदी प्रवाह", "പണമൊഴുക്ക്"),
+ ("cons.work", "Worksheet", "कार्यपत्र", "വർക്ക്ഷീറ്റ്"),
+ ("cons.adj", "Taken out and adjusted", "निकाला और समायोजित", "ഒഴിവാക്കിയതും ക്രമീകരിച്ചതും"),
+ ("cons.set", "Set-up", "व्यवस्था", "സജ്ജീകരണം"),
+ ("cons.group", "Group", "समूह", "ഗ്രൂപ്പ്"),
+ ("cons.add", "Add a company", "कंपनी जोड़ें", "കമ്പനി ചേർക്കുക"),
+ ("cons.company", "Company", "कंपनी", "കമ്പനി"),
+ ("cons.method", "How it is taken in", "कैसे जोड़ा जाए", "ചേർക്കുന്ന രീതി"),
+ ("cons.pct", "Our share %", "हमारा हिस्सा %", "നമ്മുടെ പങ്ക് %"),
+ ("cons.acquired", "Part of the group from", "समूह में कब से", "ഗ്രൂപ്പിൽ എന്നു മുതൽ"),
+ ("cons.cost", "What the shares cost", "शेयरों की लागत", "ഓഹരികളുടെ ചെലവ്"),
+ ("cons.held_by", "Shares held by", "शेयर किसके पास", "ഓഹരികൾ ആരുടെ കൈവശം"),
+ ("cons.us", "This company", "यह कंपनी", "ഈ കമ്പനി"),
+ ("cons.net_assets", "Its capital and reserves on that day", "उस दिन उसकी पूँजी और संचय", "അന്നത്തെ മൂലധനവും കരുതലും"),
+ ("cons.approve_first", "Nothing is taken in until someone else approves it.", "जब तक कोई और मंज़ूर न करे, कुछ नहीं जुड़ता।", "മറ്റൊരാൾ അംഗീകരിക്കുന്നതുവരെ ഒന്നും ചേർക്കില്ല."),
+ ("cons.none", "Add the companies under Set-up first.", "पहले व्यवस्था में कंपनियाँ जोड़ें।", "ആദ്യം സജ്ജീകരണത്തിൽ കമ്പനികൾ ചേർക്കുക."),
+ ("cons.goodwill", "Goodwill on consolidation", "समेकन पर साख", "സംയോജന ഗുഡ്‌വിൽ"),
+ ("cons.nci", "Minority interest", "अल्पांश हित", "ന്യൂനപക്ഷ പങ്ക്"),
+ ("cons.associates", "Share of associates", "सहयोगियों का हिस्सा", "അസോസിയേറ്റുകളുടെ പങ്ക്"),
+ ("cons.group_diff", "Group balances that do not agree", "समूह शेष जो मेल नहीं खाते", "യോജിക്കാത്ത ഗ്രൂപ്പ് ബാക്കി"),
+ ("cons.owners", "Owners of the company", "कंपनी के स्वामी", "കമ്പനി ഉടമകൾ"),
+ ("cons.profit_to", "Profit that belongs to", "लाभ किसका", "ലാഭം ആർക്ക്"),
+ ("cons.a_investment", "Shares in the company against its equity", "कंपनी के शेयर बनाम उसकी इक्विटी", "കമ്പനിയിലെ ഓഹരിയും അതിന്റെ ഇക്വിറ്റിയും"),
+ ("cons.a_equity", "Share of an associate since it was bought", "खरीद के बाद सहयोगी का हिस्सा", "വാങ്ങിയശേഷമുള്ള അസോസിയേറ്റ് പങ്ക്"),
+ ("cons.a_sales", "Sold within the group", "समूह में बिक्री", "ഗ്രൂപ്പിനുള്ളിലെ വിൽപ്പന"),
+ ("cons.a_stock", "Profit in stock bought within the group", "समूह से खरीदे स्टॉक में लाभ", "ഗ്രൂപ്പിൽ വാങ്ങിയ സ്റ്റോക്കിലെ ലാഭം"),
+ ("cons.a_balances", "Owed within the group", "समूह में बकाया", "ഗ്രൂപ്പിനുള്ളിലെ ബാക്കി"),
+ ("cons.a_loans", "Loans within the group", "समूह में ऋण", "ഗ്രൂപ്പിനുള്ളിലെ വായ്പ"),
+ ("cons.a_interest", "Interest within the group", "समूह में ब्याज", "ഗ്രൂപ്പിനുള്ളിലെ പലിശ"),
+ ("cons.a_manual", "Adjustment", "समायोजन", "ക്രമീകരണം"),
+ ("cons.new_adj", "Add an adjustment", "समायोजन जोड़ें", "ക്രമീകരണം ചേർക്കുക"),
+ ("cons.title", "What it is for", "किसलिए", "എന്തിന്"),
+ ("cons.line", "Line", "पंक्ति", "വരി"),
+ ("cons.carry", "Keep it in later years", "बाद के वर्षों में रखें", "തുടർ വർഷങ്ങളിലും വയ്ക്കുക"),
+ ("cons.left_out", "Group companies not kept here are not in these accounts.", "यहाँ न रखी समूह कंपनियाँ इनमें नहीं हैं।", "ഇവിടെ സൂക്ഷിക്കാത്ത ഗ്രൂപ്പ് കമ്പനികൾ ഇതിലില്ല."),
+ ("cons.estimate", "The profit in stock is an estimate from the group bills and what is held.", "स्टॉक में लाभ समूह बिलों और रखे माल से अनुमान है।", "സ്റ്റോക്കിലെ ലാഭം ഗ്രൂപ്പ് ബില്ലുകളിൽ നിന്നുള്ള ഏകദേശ കണക്കാണ്."),
+ ("opt.proportionate", "By our share of every line", "हर पंक्ति में हमारा हिस्सा", "ഓരോ വരിയിലും നമ്മുടെ പങ്ക്"),
+ ("opt.equity_method", "Our share in one line (associate)", "एक पंक्ति में हिस्सा (सहयोगी)", "ഒറ്റ വരിയിൽ പങ്ക് (അസോസിയേറ്റ്)"),
+ ("opt.full", "In full (subsidiary)", "पूरा (सहायक कंपनी)", "പൂർണമായി (സബ്സിഡിയറി)"),
+ ("cons.staff", "Staff transfers", "कर्मचारी स्थानांतरण", "ജീവനക്കാരുടെ സ്ഥലംമാറ്റം"),
  ("icn.from_group", "From group companies", "समूह की कंपनियों से", "ഗ്രൂപ്പ് കമ്പനികളിൽ നിന്ന്"),
  ("icn.take", "Take it in", "इसे लें", "ഇത് എടുക്കുക"),
  ("icn.their_note", "Their note", "उनका नोट", "അവരുടെ നോട്ട്"),

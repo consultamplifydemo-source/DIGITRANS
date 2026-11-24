@@ -1395,6 +1395,25 @@ var HELP_TOPICS = [
     tips: ['Rupee receipts and payments do not touch these bills.'],
     rel: ['order', 'buy', 'finals'] },
 
+  { id: 'consol', g: 'accounts', tiles: ['consol'], icon: 'hub', pages: ['consol'], t: 'Consolidated accounts', by: ['fin.consol_entity.create', 'fin.consol_entity.approve'],
+    kw: 'consolidated group accounts subsidiary associate joint venture goodwill minority interest elimination balance sheet',
+    sum: 'One balance sheet, profit and loss and cash flow for this company and the group companies kept here.',
+    steps: [
+      ['Link the companies', 'On Group companies, link each company kept here and the party it trades as, in both companies.'],
+      ['Set-up', 'Add each company: how it is taken in, our share, from when, what the shares cost, and its capital and reserves on that day.'],
+      ['Approval', 'The owner or the General Manager approves it. Until then it is not taken in.'],
+      ['Read the statements', 'Pick the dates. What was sold, owed and lent within the group is taken out, with the profit still in stock.'],
+      ['Worksheet', 'Each line by company, what was adjusted, and the group. Taken out and adjusted lists every entry.'],
+      ['Adjustments', 'For dividends within the group, goodwill impaired or other policies, add an adjustment by line. Someone else approves it.']
+    ],
+    ifs: [
+      ['Group balances do not agree', 'The difference is shown. Settle it under Group balances; it stays in other current assets or liabilities.'],
+      ['A company is not in DigiTrans', 'It is not in these accounts. Add its figures outside, or keep it here as a company.'],
+      ['Our share changes', 'Change the company under Set-up and have it approved again. Ask the auditor how to show the change.']
+    ],
+    tips: ['Nothing is posted: the statements are worked out each time.'],
+    rel: ['finals', 'group_balances', 'group_report'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',
