@@ -734,6 +734,9 @@ t("sales","sales_order","Sales order","D3","C3",True,True,"none","so_no","branch
  "credit_check|text|Y||passed,held,overridden,not_required|X10||",
  "ic_po_id|uuid||purchase.purchase_order||||Drop 8.6.3: the group company's purchase order this order meets (kept in their company)",
  "status|text|Y||draft,awaiting_approval,confirmed,credit_hold,part_delivered,delivered,invoiced,closed,cancelled|||",
+ "currency_code|char(3)||||EXIM||Drop 11.4: blank = INR",
+ "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit",
+ "fx_total|numeric(18,2)||||EXIM||computed: total in the currency",
 ], unique="company_id,so_no")
 t("sales","so_line","Sales order line","D3","C3",True,True,"none","","branch",False,[
  "sales_order_id|uuid|Y|sales.sales_order||||",
@@ -756,6 +759,7 @@ t("sales","so_line","Sales order line","D3","C3",True,True,"none","","branch",Fa
  "invoiced_qty|numeric(18,4)|Y|||||computed",
  "fulfilment|text|Y||from_stock,make_to_order,drop_ship,service|||",
  "work_order_id|uuid||ops.work_order||PRD||",
+ "fx_amount|numeric(18,2)||||EXIM||Drop 11.4: the agreed line amount in the currency",
 ])
 t("sales","delivery","Delivery","D3","X1",True,True,"none","delivery_no","branch",False,[
  "delivery_no|text|Y|||||",
@@ -806,6 +810,7 @@ t("sales","invoice","Invoice","D3","C3",True,True,"none","invoice_no","branch",F
  "status|text|Y||draft,issued,cancelled|||",
  "tcs_base|numeric(18,2)||||C2|||Drop 10.6: computed: value with GST that TCS was collected on",
  "tcs_amount|numeric(18,2)||||C2|||computed: part of the grand total",
+ "fx_total|numeric(18,2)||||EXIM||computed: total in the currency",
 ], unique="company_id,invoice_no")
 t("sales","invoice_line","Invoice line","D3","C3",True,True,"none","","branch",False,[
  "invoice_id|uuid|Y|sales.invoice||||",
@@ -827,6 +832,7 @@ t("sales","invoice_line","Invoice line","D3","C3",True,True,"none","","branch",F
  "igst|numeric(18,2)|Y|||C2||computed",
  "cess|numeric(18,2)|Y|||C2||computed",
  "campaign_id|uuid||mdm.campaign||X4||",
+ "fx_amount|numeric(18,2)||||EXIM||Drop 11.4",
 ])
 
 # ---------------- purchase: stock ----------------
@@ -962,6 +968,9 @@ t("purchase","purchase_order","Purchase order","D4","C4",True,True,"none","po_no
  "approval_id|uuid||wf.approval_request||||",
  "sent_at|timestamptz||||||",
  "status|text|Y||draft,awaiting_approval,approved,part_received,received,closed,cancelled|||closed = everything received is billed, or short-closed",
+ "currency_code|char(3)||||EXIM||Drop 11.4: blank = INR",
+ "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit",
+ "fx_total|numeric(18,2)||||EXIM||computed: total in the currency",
 ], unique="company_id,po_no")
 t("purchase","po_line","Purchase order line","D4","C4",True,True,"none","","branch",False,[
  "purchase_order_id|uuid|Y|purchase.purchase_order||||",
@@ -985,6 +994,8 @@ t("purchase","po_line","Purchase order line","D4","C4",True,True,"none","","bran
  "accepted_qty|numeric(18,4)|Y|||||computed: after inspection",
  "rejected_qty|numeric(18,4)|Y|||||computed",
  "billed_qty|numeric(18,4)|Y|||||computed",
+ "fx_price|numeric(18,4)||||EXIM||Drop 11.4: rate in the currency",
+ "fx_net|numeric(18,4)||||EXIM||computed: after discount",
 ])
 t("purchase","po_followup","Purchase order follow-up","D4","C4",True,True,"none","","branch",False,[
  "purchase_order_id|uuid|Y|purchase.purchase_order||||",
@@ -1097,6 +1108,9 @@ t("purchase","supplier_bill","Supplier bill","D2","C4",True,True,"none","bill_no
  "released_by|uuid||mdm.user||||Purchase or Accounts manager who accepted a difference",
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "status|text|Y||on_hold,posted,cancelled|||",
+ "currency_code|char(3)||||EXIM||Drop 11.4: blank = INR",
+ "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit",
+ "fx_total|numeric(18,2)||||EXIM||computed: total in the currency",
 ], unique="company_id,bill_no")
 t("purchase","ic_bill","Bill from a group company","D2","C4",True,True,"none","","branch",False,[
  "from_company_id|uuid|Y|mdm.company||||The group company in this DigiTrans that billed us",
@@ -1131,6 +1145,7 @@ t("purchase","bill_line","Supplier bill line","D2","C4",True,True,"none","","bra
  "igst|numeric(18,2)|Y|||||computed",
  "match_result|text|Y||ok,qty_over,rate_over,tax_differs|||computed",
  "match_note|text||||||computed",
+ "fx_price|numeric(18,4)||||EXIM||Drop 11.4",
 ])
 
 t("purchase","gate_entry","Gate entry","D4","C4",True,True,"none","entry_no","branch",False,[
@@ -1740,7 +1755,7 @@ t("fin","open_item","Open item","D2","C1",True,True,"none","","company",False,[
  "party_id|uuid||mdm.party||||Empty only for employee items",
  "employee_id|uuid||mdm.employee||||",
  "side|text|Y||receivable,payable|||",
- "kind|text|Y||invoice,bill,credit_note,debit_note,advance,opening,receipt,payment,charge,refund|||charge: a bounced cheque's charges recovered from the customer; refund: money paid back to the customer",
+ "kind|text|Y||invoice,bill,credit_note,debit_note,advance,opening,receipt,payment,charge,refund,exchange|||exchange: the exchange difference when a foreign currency bill is settled; charge: a bounced cheque's charges recovered from the customer; refund: money paid back to the customer",
  "journal_line_id|uuid|Y|fin.journal_line||||",
  "document_no|text|Y|||||",
  "document_date|date|Y|||||",
@@ -1749,6 +1764,10 @@ t("fin","open_item","Open item","D2","C1",True,True,"none","","company",False,[
  "balance|numeric(18,2)|Y|||||computed",
  "status|text|Y||open,part_settled,settled,written_off|||",
  "msme_deadline|date||||||Payables to MSME vendors",
+ "currency_code|char(3)||||EXIM||Drop 11.4: blank = INR",
+ "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit",
+ "fx_amount|numeric(18,2)||||EXIM||Signed as the amount",
+ "fx_balance|numeric(18,2)||||EXIM||computed",
 ])
 t("fin","receipt","Receipt","D2","C5",True,True,"none","receipt_no","branch",False,[
  "receipt_no|text|Y|||||",
@@ -1775,6 +1794,10 @@ t("fin","receipt","Receipt","D2","C5",True,True,"none","receipt_no","branch",Fal
  "notice_due|date||||||Demand notice under s.138 NI Act within 30 days of the return memo",
  "ic_note_id|uuid||fin.ic_note||||Drop 8.6.6: the payment of a group company this receipt records (made from it or matched to it)",
  "status|text|Y||draft,posted,bounced|||",
+ "currency_code|char(3)||||EXIM||Drop 11.4: blank = INR",
+ "fx_amount|numeric(18,2)||||EXIM||",
+ "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit",
+ "bank_charges|numeric(18,2)||||EXIM||Kept back by the bank, or paid besides",
 ], unique="company_id,receipt_no")
 t("fin","payment","Payment","D2","C5",True,True,"none","payment_no","branch",False,[
  "payment_no|text|Y|||||",
@@ -1787,6 +1810,10 @@ t("fin","payment","Payment","D2","C5",True,True,"none","payment_no","branch",Fal
  "paid_by|uuid|Y|mdm.user||||",
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "status|text|Y||posted,cancelled|||",
+ "currency_code|char(3)||||EXIM||Drop 11.4: blank = INR",
+ "fx_amount|numeric(18,2)||||EXIM||",
+ "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit",
+ "bank_charges|numeric(18,2)||||EXIM||Kept back by the bank, or paid besides",
 ], unique="company_id,payment_no")
 t("fin","ic_note","Note from a group company","D2","C1",True,True,"none","","branch",False,[
  "from_company_id|uuid|Y|mdm.company||||Drop 8.6.5: the group company in this DigiTrans that posted the note",
@@ -1831,6 +1858,7 @@ t("fin","allocation","Allocation","D2","C5",True,True,"none","","company",False,
  "amount|numeric(18,2)|Y|||||",
  "allocated_on|date|Y|||||",
  "discount_amount|numeric(18,2)|Y|||||Early-payment discount",
+ "fx_amount|numeric(18,2)||||EXIM||Drop 11.4: settled in the currency",
 ])
 t("fin","period_lock","Period lock","D2","C1",True,False,"none","","company",False,[
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
@@ -2664,6 +2692,12 @@ t("fin","investment_txn","Investment entry","D2","C1",True,False,"none","","comp
  "cancel_reason|text||||||",
  "status|text|Y||draft,posted,cancelled|||",
 ])
+t("mdm","exchange_rate","Exchange rate","D2","EXIM",True,False,"none","","company",False,[
+ "currency_code|char(3)|Y|||||Drop 11.4",
+ "rate_date|date|Y|||||",
+ "rate|numeric(18,6)|Y|||||Rupees for one unit",
+ "source|text||||||e.g. FBIL reference rate, customs notification",
+], unique="company_id,currency_code,rate_date")
 t("fin","audit_engagement","Auditor's access","D2","C1",True,False,"none","","company",False,[
  "user_id|uuid|Y|mdm.user||||Drop 10.9: signs in with the role Statutory auditor until the end date",
  "firm|text|Y|||||",

@@ -17,13 +17,13 @@ var RECEIVABLE_ACTIONS = {
 /** Set a customer credit against open bills: the named bill first, then the oldest due. The credit keeps any balance left. */
 function dtSetOffReceivable_(tx, user, partyId, credit, amount, firstDocNo, date) {
   var left = Ledger.r2(amount), out = [];
-  Store.find('fin.open_item', function (x) { return x.party_id === partyId && x.side === 'receivable' && (x.kind === 'invoice' || x.kind === 'charge' || x.kind === 'opening') && dtNum_(x.balance) > 0.005; })
+  Store.find('fin.open_item', function (x) { return x.party_id === partyId && x.side === 'receivable' && (x.kind === 'invoice' || x.kind === 'charge' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (!dtIsFx_(x) || x.document_no === firstDocNo); })
     .sort(function (a, b) { return (a.document_no === firstDocNo ? 0 : 1) - (b.document_no === firstDocNo ? 0 : 1) || new Date(a.due_date) - new Date(b.due_date); })
     .forEach(function (x) {
       if (left <= 0.005) return;
       var take = Ledger.r2(Math.min(left, dtNum_(x.balance))), nb = Ledger.r2(dtNum_(x.balance) - take);
-      tx.insert('fin.allocation', { from_open_item_id: credit.id, to_open_item_id: x.id, amount: take, allocated_on: date, discount_amount: 0 });
-      tx.update('fin.open_item', x.id, { balance: nb, status: nb <= 0.005 ? 'settled' : 'part_settled' });
+      tx.insert('fin.allocation', { from_open_item_id: credit.id, to_open_item_id: x.id, amount: take, allocated_on: date, discount_amount: 0, fx_amount: dtIsFx_(x) ? Ledger.r2(dtNum_(x.fx_balance) - dtFxScaled_(x, nb).fx_balance) : '' });
+      tx.update('fin.open_item', x.id, Object.assign({ balance: nb, status: nb <= 0.005 ? 'settled' : 'part_settled' }, dtIsFx_(x) ? dtFxScaled_(x, nb) : {}));
       left = Ledger.r2(left - take); out.push({ no: x.document_no, amount: take });
     });
   tx.update('fin.open_item', credit.id, { balance: -left, status: left <= 0.005 ? 'settled' : left < amount ? 'part_settled' : 'open' });
@@ -34,7 +34,7 @@ function dtSetOffReceivable_(tx, user, partyId, credit, amount, firstDocNo, date
 function dtUseWaitingCreditsR_(tx, user, partyId, billItem, date) {
   if (Config.setting(user.companyId, 'receipts.auto_adjust', 'yes') !== 'yes') return;
   var bal = dtNum_(billItem.balance);
-  Store.find('fin.open_item', function (x) { return x.party_id === partyId && x.side === 'receivable' && ['credit_note', 'receipt', 'advance'].indexOf(x.kind) >= 0 && dtNum_(x.balance) < -0.005; })
+  Store.find('fin.open_item', function (x) { return x.party_id === partyId && x.side === 'receivable' && ['credit_note', 'receipt', 'advance'].indexOf(x.kind) >= 0 && dtNum_(x.balance) < -0.005 && !dtIsFx_(x); })
     .sort(function (a, b) { return new Date(a.document_date) - new Date(b.document_date); }).forEach(function (c) {
       if (bal <= 0.005) return;
       var take = Ledger.r2(Math.min(bal, -dtNum_(c.balance))), cb = Ledger.r2(dtNum_(c.balance) + take);

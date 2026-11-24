@@ -48,6 +48,7 @@ function dtPos_(user, addr, party) {
 function dtExportLut_(user) { return String(Config.setting(user.companyId, 'export.under_lut', 'no')).toLowerCase() === 'yes'; }
 function dtTaxCode_(id) { return Store.get('mdm.tax_code', id) || { gst_rate: 0, cess_rate: 0 }; }
 function dtNum_(n) { return Number(n || 0); }
+function dtIsFx_(x) { return !!x.currency_code && x.currency_code !== 'INR'; }   // Drop 11.4: an open item in another currency
 function dtAddDays_(d, n) { var x = new Date(d); x.setDate(x.getDate() + Number(n || 0)); return x; }
 
 /** Price-list row for an item: {rate (before GST), mrp, inclusive} from the customer's list, else the Standard list. */
@@ -157,7 +158,7 @@ function dtOrderLookups_(user) {
         taxOk: !tx0.error, taxError: tx0.error || '', stocked: dtBool_(i.is_stocked), available: dtBool_(i.is_stocked) ? (bal[i.id] || 0) : null,
         rate: pr.rate == null ? null : dtR4_(pr.rate), mrp: pr.mrp == null ? null : pr.mrp, floor: i.floor_price === '' ? null : dtNum_(i.floor_price) };
     }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }),
-    lut: dtExportLut_(user), inclusiveDefault: String(Config.setting(user.companyId, 'sales.prices_include_tax', 'no')) === 'yes',
+    fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null, lut: dtExportLut_(user), inclusiveDefault: String(Config.setting(user.companyId, 'sales.prices_include_tax', 'no')) === 'yes',
     canCreate: user.can('sales.sales_order.create'), canConfirm: user.can('sales.sales_order.confirm'), canCancel: user.can('sales.sales_order.cancel'),
     canNewItem: user.can('mdm.item.create'), canNewCustomer: user.can('mdm.party.create') && user.can('mdm.customer.create')
   };
@@ -173,7 +174,7 @@ function apiOrderGet_(p, user) {
   var holds = Store.find('wf.approval_request', function (r) { return r.source_id === o.id && ['submitted', 'in_review'].indexOf(r.status) >= 0; });
   out.order = {
     id: o.id, version: o.version, no: o.so_no, date: o.order_date, customerId: cust.id, customer: pt.name, status: o.status, credit: o.credit_check,
-    taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), po: o.customer_po_no, shippingId: o.shipping_address_id, taxInclusive: dtBool_(o.tax_inclusive),
+    taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), po: o.customer_po_no, shippingId: o.shipping_address_id, taxInclusive: dtBool_(o.tax_inclusive), currency: o.currency_code || '', fxRate: dtNum_(o.fx_rate), fxTotal: dtNum_(o.fx_total),
     archived: !!o._archived, canArchive: user.can('sales.sales_order.edit') || user.can('cfg.archive_policy.edit'),
     ic: typeof dtIcOrderInfo_ === 'function' ? dtIcOrderInfo_(o) : null,
     createdByMe: o.created_by === user.id, approval: req ? req.status : null, waitingFor: holds.map(function (r) {
@@ -184,7 +185,7 @@ function apiOrderGet_(p, user) {
     lines: Store.find('sales.so_line', function (l) { return l.sales_order_id === o.id; }).sort(function (a, b) { return a.line_no - b.line_no; }).map(function (l) {
       var it = items[l.item_id] || {};
       return { id: l.id, item_id: l.item_id, item: it.name, code: it.code, uom: l.uom_code, factor: dtLineF_(l), base: it.base_uom, qty: dtNum_(l.qty), list_rate: dtNum_(l.list_rate), manual_discount_pct: dtNum_(l.manual_discount_pct),
-        net_rate: dtNum_(l.net_rate), entered_price: dtNum_(l.entered_price), line_amount: dtNum_(l.line_amount), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate),
+        net_rate: dtNum_(l.net_rate), entered_price: dtNum_(l.entered_price), line_amount: dtNum_(l.line_amount), fxAmount: l.fx_amount === '' || l.fx_amount == null ? null : dtNum_(l.fx_amount), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate),
         reserved: dtNum_(l.reserved_qty), delivered: dtNum_(l.delivered_qty), invoiced: dtNum_(l.invoiced_qty), promised_date: l.promised_date };
     })
   };
@@ -250,7 +251,19 @@ function apiOrderSave_(p, user) {
   var ship = p.shipping_address_id ? Store.get('mdm.party_address', p.shipping_address_id) : null;
   if (ship && ship.party_id !== cust.party_id) ship = null;
   var date = p.order_date ? dtDay_(p.order_date) : dtDay_();
+  // Drop 11.4: prices entered in a currency are worked in rupees at the order's rate; the agreed amounts in the currency are kept
+  var fx = typeof dtFxIn_ === 'function' ? dtFxIn_(user, p, date) : null, fxAmt = [];
+  if (fx) {
+    if (p.tax_inclusive) throw new DtError('invalid', 'invalid', [{ field: 'currency', message: 'Prices in a currency are before tax' }]);
+    p = Object.assign({}, p, { lines: (p.lines || []).map(function (l, i) {
+      var has = function (v) { return v !== undefined && v !== null && v !== ''; }, o = Object.assign({}, l);
+      if (has(l.amount)) { fxAmt[i] = Ledger.r2(l.amount); o.amount = Ledger.r2(fxAmt[i] * fx.rate); }
+      else if (has(l.price)) { fxAmt[i] = Ledger.r2(dtR4_(l.price) * dtNum_(l.qty)); o.amount = Ledger.r2(fxAmt[i] * fx.rate); }
+      return o;
+    }) });
+  }
   var priced = dtPriceOrder_(user, cust, ship ? dtPos_(user, ship, dtParty_(cust.party_id)) : null, p.lines, !!p.tax_inclusive, date);
+  if (fx) priced.lines.forEach(function (l, i) { if (fxAmt[i] === undefined) fxAmt[i] = Ledger.r2(l.amount / fx.rate); });
   var bill = dtBillAddr_(cust.party_id);
   if (!bill) throw new DtError('invalid', 'invalid', [{ field: 'customerId', message: 'This customer has no address' }]);
   // Drop 8.6.3: an order made from a group company's purchase order keeps it (checked once, when first saved)
@@ -260,6 +273,7 @@ function apiOrderSave_(p, user) {
     var ch = { order_date: date, order_type: 'standard', customer_party_id: cust.party_id, customer_po_no: p.customer_po_no || '', ship_from_location_id: dtDefaultLoc_(user),
       shipping_address_id: (ship || bill).id, payment_term_id: cust.payment_term_id, salesperson_employee_id: cust.salesperson_employee_id || '',
       taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, credit_check: 'not_required', status: 'draft', tax_inclusive: !!p.tax_inclusive,
+      currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(fxAmt.reduce(function (s, x) { return s + x; }, 0) + priced.tax / fx.rate) : '',
       ic_po_id: before ? (before.ic_po_id || '') : icPo };
     var o;
     if (before) {
@@ -271,7 +285,7 @@ function apiOrderSave_(p, user) {
     }
     priced.lines.forEach(function (l, i) {
       tx.insert('sales.so_line', { sales_order_id: o.id, line_no: i + 1, item_id: l.item.id, qty: l.qty, uom_code: l.uom, factor: l.factor, list_rate: l.list_rate, scheme_discount: 0,
-        manual_discount_pct: l.pct, entered_price: l.entered, line_amount: l.amount, net_rate: l.net, tax_code_id: l.tax_code_id, promised_date: l.promised_date, reserved_qty: 0, delivered_qty: 0, invoiced_qty: 0,
+        manual_discount_pct: l.pct, entered_price: l.entered, line_amount: l.amount, net_rate: l.net, tax_code_id: l.tax_code_id, promised_date: l.promised_date, reserved_qty: 0, delivered_qty: 0, invoiced_qty: 0, fx_amount: fx ? fxAmt[i] : '',
         fulfilment: dtBool_(l.item.is_stocked) ? 'from_stock' : 'service' });
     });
     res.id = o.id;
@@ -615,7 +629,7 @@ function apiInvoicesPending_(p, user) {
   return Store.find('sales.sales_order', function (o) { return o.company_id === user.companyId && ['confirmed', 'part_delivered', 'delivered'].indexOf(o.status) >= 0; }).map(function (o) {
     var lines = dtOrderLines_(o.id), amt = 0;
     lines.forEach(function (l) { amt += dtBillable_(user, l) * dtNum_(l.net_rate); });
-    return { id: o.id, no: o.so_no, customer: dtParty_(o.customer_party_id).name, status: o.status, taxable: Ledger.r2(amt) };
+    return { id: o.id, no: o.so_no, customer: dtParty_(o.customer_party_id).name, status: o.status, taxable: Ledger.r2(amt), currency: o.currency_code || '', fxRate: o.currency_code && typeof dtFxRate_ === 'function' ? dtFxRate_(user, o.currency_code, dtDay_()) || dtNum_(o.fx_rate) : 0 };
   }).filter(function (o) { return o.taxable > 0; });
 }
 
@@ -631,6 +645,7 @@ function apiInvoiceCreate_(p, user) {
   if (!lines.length) throw new DtError('invalid', 'Nothing to bill yet: send the goods first');
   var term = Store.get('mdm.payment_term', o.payment_term_id || cust.payment_term_id) || { days: 0 };
   var inclusive = dtBool_(o.tax_inclusive), date = dtDay_(p.invoice_date);
+  var fx = o.currency_code && typeof dtFxIn_ === 'function' ? dtFxIn_(user, { currency: o.currency_code, fx_rate: p.fx_rate }, date) : null;   // Drop 11.4: the rate of the bill's day
   // the GST rate is the one in force on the bill's date; an ended rate stops the bill
   var errs = [];
   var calc = lines.map(function (x) {
@@ -641,10 +656,15 @@ function apiInvoiceCreate_(p, user) {
     var already = Store.find('sales.invoice_line', function (z) { return z.so_line_id === l.id; })
       .reduce(function (s, z) { return s + (inclusive ? dtNum_(z.taxable_value) + dtNum_(z.cgst) + dtNum_(z.sgst) + dtNum_(z.igst) + dtNum_(z.cess) : dtNum_(z.taxable_value)); }, 0);
     var last = dtNum_(l.invoiced_qty) + x.q >= dtNum_(l.qty) - 1e-9;
-    var amt = last ? Ledger.r2(lineAmt - already) : Ledger.r2(lineAmt * x.q / dtNum_(l.qty));
+    var amt = last ? Ledger.r2(lineAmt - already) : Ledger.r2(lineAmt * x.q / dtNum_(l.qty)), fxa = '';
+    if (fx) {
+      var fxBefore = Store.find('sales.invoice_line', function (z) { return z.so_line_id === l.id; }).reduce(function (s, z) { return s + dtNum_(z.fx_amount); }, 0);
+      fxa = last ? Ledger.r2(dtNum_(l.fx_amount) - fxBefore) : Ledger.r2(dtNum_(l.fx_amount) * x.q / dtNum_(l.qty)); amt = Ledger.r2(fxa * fx.rate);
+    }
     var g = dtLineTax_(amt, inclusive, t.tc, intra, zero), listQ = Ledger.r2(dtNum_(l.list_rate) * x.q);
     var above = g.taxable > listQ;
-    return { l: l, it: it, tc: t.tc, q: x.q, taxable: g.taxable, g: g, rate: above ? dtR4_(g.taxable / x.q) : dtNum_(l.list_rate), discount: above ? 0 : Ledger.r2(listQ - g.taxable) };
+    if (fx) above = true;   // no list price in a currency
+    return { l: l, it: it, tc: t.tc, q: x.q, fx: fxa, taxable: g.taxable, g: g, rate: above ? dtR4_(g.taxable / x.q) : dtNum_(l.list_rate), discount: above ? 0 : Ledger.r2(listQ - g.taxable) };
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var res = {};
@@ -655,16 +675,16 @@ function apiInvoiceCreate_(p, user) {
     var tax = Ledger.r2(sum.cgst + sum.sgst + sum.igst + sum.cess), gross = Ledger.r2(taxable + tax);
     var tcs = typeof dtTcsFor_ === 'function' ? dtTcsFor_(user, pt, cust, calc) : { base: 0, amount: 0, codes: [] };   // Drop 10.6: on the value with GST
     gross = Ledger.r2(gross + tcs.amount);
-    var grand = Math.round(gross), round = Ledger.r2(grand - gross);
+    var grand = fx ? gross : Math.round(gross), round = Ledger.r2(grand - gross), fxTotal = fx ? Ledger.r2(calc.reduce(function (s, c) { return s + c.fx; }, 0) + (tax + tcs.amount) / fx.rate) : '';
     var allZero = calc.every(function (c) { return !dtNum_(c.tc.gst_rate); });
     var inv = tx.insert('sales.invoice', { invoice_no: Numbers.next(tx, user, 'sales_invoice', date), invoice_type: pos === '96' ? 'export' : allZero ? 'bill_of_supply' : 'tax_invoice', invoice_date: date,
       customer_party_id: pt.id, billing_gstin: pt.gstin || '', place_of_supply: pos, reverse_charge: false, export_under_lut: zero, sales_order_id: o.id,
       delivery_ids: Store.find('sales.delivery', function (d) { return d.sales_order_id === o.id; }).map(function (d) { return d.id; }),
-      currency_code: 'INR', fx_rate: 1, taxable_value: taxable, tax_total: tax, round_off: round, grand_total: grand, tcs_base: tcs.base || '', tcs_amount: tcs.amount || '', status: 'issued' });
+      currency_code: fx ? fx.cur : 'INR', fx_rate: fx ? fx.rate : 1, fx_total: fxTotal, taxable_value: taxable, tax_total: tax, round_off: round, grand_total: grand, tcs_base: tcs.base || '', tcs_amount: tcs.amount || '', status: 'issued' });
     calc.forEach(function (c, i) {
       tx.insert('sales.invoice_line', { invoice_id: inv.id, line_no: i + 1, so_line_id: c.l.id, delivery_line_id: '', item_id: c.it.id, description: c.it.name, hsn_sac: c.it.hsn_sac,
         qty: c.q, uom_code: c.l.uom_code, factor: dtLineF_(c.l), rate: c.rate, discount: c.discount, taxable_value: c.taxable, tax_code_id: c.tc.id,
-        cgst: c.g.cgst, sgst: c.g.sgst, igst: c.g.igst, cess: c.g.cess });
+        cgst: c.g.cgst, sgst: c.g.sgst, igst: c.g.igst, cess: c.g.cess, fx_amount: fx ? c.fx : '' });
       tx.update('sales.so_line', c.l.id, { invoiced_qty: dtNum_(c.l.invoiced_qty) + c.q });
     });
     var billed = {}; calc.forEach(function (c) { billed[c.l.id] = c.q; });
@@ -690,7 +710,8 @@ function apiInvoiceCreate_(p, user) {
     tx.update('sales.invoice', inv.id, { journal_entry_id: je.id });
     var recvLine = je._lines.filter(function (l) { return l._recv; })[0]._line;
     var invOi = tx.insert('fin.open_item', { party_id: pt.id, side: 'receivable', kind: 'invoice', journal_line_id: recvLine.id, document_no: inv.invoice_no, document_date: date,
-      due_date: dtAddDays_(date, dtNum_(term.days)), amount: grand, balance: grand, status: 'open' });
+      due_date: dtAddDays_(date, dtNum_(term.days)), amount: grand, balance: grand, status: 'open', currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_amount: fxTotal, fx_balance: fxTotal });
+    if (fx) dtFxUseWaiting_(tx, user, 'receivable', pt.id, cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control'), invOi, date); else
     if (typeof dtUseWaitingCreditsR_ === 'function') dtUseWaitingCreditsR_(tx, user, pt.id, invOi, date);   // advances, credit notes and receipts on account
     if (typeof dtIcBillOut_ === 'function') dtIcBillOut_(tx, user, Object.assign({}, inv, { journal_entry_id: je.id }), calc);   // Drop 8.6.3: a group company here gets the bill in its books
     var fullyBilled = dtOrderLines_(o.id).every(function (l) { return dtNum_(l.invoiced_qty) + (billed[l.id] || 0) >= dtNum_(l.qty) - 1e-9; });
@@ -727,13 +748,13 @@ function apiInvoiceGet_(p, user) {
     var t = taxSum[k] = taxSum[k] || { hsn: l.hsn_sac, rate: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate), taxable: 0, cgst: 0, sgst: 0, igst: 0, cess: 0 };
     ['taxable_value', 'cgst', 'sgst', 'igst', 'cess'].forEach(function (f) { var key = f === 'taxable_value' ? 'taxable' : f; t[key] = Ledger.r2(t[key] + dtNum_(l[f])); });
   });
-  return { archived: !!i._archived,
+  return { archived: !!i._archived, fx: i.currency_code && i.currency_code !== 'INR' ? { cur: i.currency_code, rate: dtNum_(i.fx_rate), total: dtNum_(i.fx_total), balance: dtNum_(oi.fx_balance) } : null,
     id: i.id, no: i.invoice_no, type: i.invoice_type, date: i.invoice_date, status: i.status, orderNo: o.so_no, pos: i.place_of_supply, posName: states[i.place_of_supply],
     seller: { name: co.legal_name, trade: co.trade_name, gstin: br.gstin || '', address: [br.address_line1 || co.address_line1, br.address_line2, br.city || co.city, br.pin_code || co.pin_code].filter(Boolean).join(', '), state: states[br.state_code || co.state_code] },
     buyer: { name: pt.name, gstin: i.billing_gstin, address: [bill.address_line1, bill.address_line2, bill.city, bill.pin_code].filter(Boolean).join(', '), state: place(bill),
       shipTo: [ship.address_line1, ship.city, ship.pin_code, ship.country_code && ship.country_code !== 'IN' ? countries[ship.country_code] : ''].filter(Boolean).join(', ') },
     lut: dtBool_(i.export_under_lut), irn: i.irn || '', ackNo: i.ack_no || '', ackDate: i.ack_date ? dtYmd_(i.ack_date) : '', qr: i.signed_qr || '', ewayNo: i.eway_bill_no || '',
-    lines: lines.map(function (l) { return { n: l.line_no, item: l.description, hsn: l.hsn_sac, qty: dtNum_(l.qty), uom: l.uom_code, rate: dtNum_(l.rate), discount: dtNum_(l.discount), taxable: dtNum_(l.taxable_value), cgst: dtNum_(l.cgst), sgst: dtNum_(l.sgst), igst: dtNum_(l.igst), cess: dtNum_(l.cess), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) }; }),
+    lines: lines.map(function (l) { return { n: l.line_no, item: l.description, hsn: l.hsn_sac, qty: dtNum_(l.qty), uom: l.uom_code, rate: dtNum_(l.rate), discount: dtNum_(l.discount), taxable: dtNum_(l.taxable_value), fx: l.fx_amount === '' || l.fx_amount == null ? null : dtNum_(l.fx_amount), cgst: dtNum_(l.cgst), sgst: dtNum_(l.sgst), igst: dtNum_(l.igst), cess: dtNum_(l.cess), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) }; }),
     taxSummary: Object.keys(taxSum).map(function (k) { return taxSum[k]; }),
     tcs: dtNum_(i.tcs_amount), taxable: dtNum_(i.taxable_value), tax: dtNum_(i.tax_total), roundOff: dtNum_(i.round_off), total: dtNum_(i.grand_total), words: dtRupeesInWords_(dtNum_(i.grand_total)),
     balance: oi.balance === undefined ? null : dtNum_(oi.balance), dueDate: oi.due_date,
@@ -756,7 +777,7 @@ function dtRupeesInWords_(n) {
 // ---------------------------------------------------------------- receipts
 function apiReceiptsOpen_(p, user) {
   var parties = {}; Store.all('mdm.party').forEach(function (x) { parties[x.id] = x; });
-  var open = Store.find('fin.open_item', function (x) { return x.side === 'receivable' && x.status !== 'settled' && x.status !== 'written_off'; });
+  var open = Store.find('fin.open_item', function (x) { return x.side === 'receivable' && x.status !== 'settled' && x.status !== 'written_off' && !dtIsFx_(x); });   // Drop 11.4: bills in a currency are settled under Foreign currency
   var due = {}; open.forEach(function (x) { due[x.party_id] = Ledger.r2((due[x.party_id] || 0) + dtNum_(x.balance)); });
   var out = {
     cashLimit: dtNum_(Config.setting(user.companyId, 'cash.receipt_limit', '199999')),
@@ -811,7 +832,7 @@ function apiReceiptCreate_(p, user) {
       document_no: rc.receipt_no, document_date: date, due_date: date, amount: -amt, balance: -amt, status: 'open' });
     // settle bills: the ones the user ticked first, then the oldest
     var left = amt, chosen = p.billIds || [];
-    var bills = Store.find('fin.open_item', function (x) { return x.party_id === pt.id && x.side === 'receivable' && (x.kind === 'invoice' || x.kind === 'charge' || x.kind === 'opening') && dtNum_(x.balance) > 0.005; })
+    var bills = Store.find('fin.open_item', function (x) { return x.party_id === pt.id && x.side === 'receivable' && (x.kind === 'invoice' || x.kind === 'charge' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && !dtIsFx_(x); })
       .sort(function (a, b) { var ca = chosen.indexOf(a.id) >= 0 ? 0 : 1, cb = chosen.indexOf(b.id) >= 0 ? 0 : 1; return ca - cb || new Date(a.due_date) - new Date(b.due_date) || new Date(a.document_date) - new Date(b.document_date); });
     res.allocated = [];
     if (user.can('fin.receipt.allocate') && !p.advance) bills.forEach(function (b) {

@@ -310,6 +310,7 @@ function apiPoAmend_(p, user) {
   var o = dtOpenPo_(p.id), reason = String(p.reason || '').trim();
   if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why the order changes' }]);
   if (Store.find('purchase.po_amendment', function (a) { return a.purchase_order_id === o.id && a.status === 'awaiting_approval'; }).length) throw new DtError('invalid', 'An earlier amendment is still waiting for approval');
+  if (o.currency_code) throw new DtError('invalid', 'An order in ' + o.currency_code + ' is not amended: close it short and make a new one');
   var lines = dtPoLines_(o.id), items = dtItemsById_(), errs = [], intra = dtVendorState_(o.vendor_party_id) === dtBranchState_(user) || !dtVendorState_(o.vendor_party_id);
   var byId = {}; (p.lines || []).forEach(function (x) { byId[x.id] = x; });
   var rateChanged = false, out = [], taxable = 0, tax = 0;

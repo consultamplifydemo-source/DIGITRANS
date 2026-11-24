@@ -1377,6 +1377,24 @@ var HELP_TOPICS = [
     tips: ['TDS kept back is matched with the tax statement under TDS and TCS.'],
     rel: ['borrowings', 'finals', 'period_end'] },
 
+  { id: 'forex', g: 'accounts', tiles: ['forex'], icon: 'currency_exchange', pages: ['forex'], t: 'Foreign currency', by: ['mdm.exchange_rate.create', 'fin.receipt.create', 'fin.payment.create'],
+    kw: 'foreign currency exchange rate dollar euro export import gain loss revaluation fema usd eur',
+    sum: 'Orders and bills in another currency, the money received and paid in it, and the exchange differences.',
+    steps: [
+      ['Rates', 'Enter the rupees for one of each currency, from the bank or the reference rate. The latest one on or before a day is used.'],
+      ['Orders', 'In a customer order or a purchase order pick the currency and check the rate. Enter the prices in it.'],
+      ['Bills', 'A bill takes the rate of its own day. The printed bill shows both. From abroad there is no GST on the bill: IGST is paid at customs.'],
+      ['Money received or paid', 'Tap Money received or Money paid: the amount in the currency, the rupees in the bank, the charges. The exchange difference is booked by itself.'],
+      ['Month end', 'Pick the day and tap Make the journal. Someone else posts it, and it goes back by itself the next day.']
+    ],
+    ifs: [
+      ['The money is more than the bills', 'The rest waits on account and the next bill in that currency takes it.'],
+      ['Bringing the money in is late', 'The bill is marked. The number of months is under Settings, Payments.'],
+      ['A purchase order in a currency changes', 'It is not amended: close it short and make a new one.']
+    ],
+    tips: ['Rupee receipts and payments do not touch these bills.'],
+    rel: ['order', 'buy', 'finals'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

@@ -15,7 +15,7 @@ function dtRefundOn_(user) { return String(Config.setting(user.companyId, 'recei
 /** Receipts with money not yet set against bills (advances first). */
 function apiRefundsOpen_(p, user) {
   if (!dtRefundOn_(user)) throw new DtError('module_off', 'Refund vouchers are switched off in Settings');
-  var rows = Store.find('fin.open_item', function (x) { return x.company_id === user.companyId && x.side === 'receivable' && ['receipt', 'advance'].indexOf(x.kind) >= 0 && dtNum_(x.balance) < -0.005; });
+  var rows = Store.find('fin.open_item', function (x) { return x.company_id === user.companyId && x.side === 'receivable' && ['receipt', 'advance'].indexOf(x.kind) >= 0 && dtNum_(x.balance) < -0.005 && !dtIsFx_(x); });
   return { banks: Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId && !b.deleted_at; }).map(function (b) { var l = Store.get('mdm.ledger', b.ledger_id) || {}; return { id: b.id, name: l.name || b.bank_name, kind: b.account_kind }; }),
     open: rows.map(function (x) {
       var rc = Store.find('fin.receipt', function (r) { return r.receipt_no === x.document_no; })[0] || {};
@@ -28,7 +28,7 @@ function apiRefundCreate_(p, user) {
   if (!dtRefundOn_(user)) throw new DtError('module_off', 'Refund vouchers are switched off in Settings');
   var rc = Store.get('fin.receipt', p.receiptId); if (!rc) throw new DtError('not_found', 'Not found');
   if (rc.status !== 'posted') throw new DtError('invalid', 'This receipt is ' + rc.status);
-  var credit = Store.find('fin.open_item', function (x) { return x.side === 'receivable' && ['receipt', 'advance'].indexOf(x.kind) >= 0 && x.document_no === rc.receipt_no; })[0];
+  var credit = Store.find('fin.open_item', function (x) { return x.side === 'receivable' && ['receipt', 'advance'].indexOf(x.kind) >= 0 && x.document_no === rc.receipt_no && !dtIsFx_(x); })[0];
   var left = credit ? Ledger.r2(-dtNum_(credit.balance)) : 0, amt = Ledger.r2(p.amount), errs = [], date = dtDay_(p.date || new Date());
   if (!(amt > 0)) errs.push({ field: 'amount', message: 'Enter the amount paid back' });
   else if (amt > left + 0.005) errs.push({ field: 'amount', message: 'Only ₹' + left + ' of this receipt is not yet set against bills' });

@@ -313,3 +313,13 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
 - **Loans given**: the loans engine the other way round (instalments, interest, early payment, new rate, write-off), long-term and short-term
   loans and advances; TDS kept back by the borrower.
 - Not in 11.3: deposits as cash and bank balances (the CA may move the ledger's line), property and gold, mergers, rates of tax on gains.
+
+## As built: 11.4 foreign currency (EXIM, dd-1.51)
+- **Rates** entered by Accounts; the latest on or before a day. Customer and purchase orders in a currency (prices before tax); limits,
+  credit, stock and budgets work in rupees at the order's rate. Bills at the rate of their own day, typed or found.
+- **Settlement** in the currency on its own screen: the amount, the rupees in or out of the bank, the charges; the difference between the
+  rupees of the bill and of the money is the exchange gain or loss, in the party's ledger and open items. What is left waits on account.
+- **Purchase**: stock at the order's rate, the bill at its day's, the difference to exchange; no GST on a bill from abroad.
+- **Month end**: open items at the closing rate, a draft journal (other person posts) that reverses the next day.
+- **FEMA**: export bills not received within 9 months (setting) are marked. The 15 months of Nov 2025 went back to 9 in 2026.
+- Not in 11.4: currency bank accounts and loans, forward contracts, quotes in a currency, TDS on payments abroad, rates fetched.

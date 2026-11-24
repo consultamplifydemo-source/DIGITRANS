@@ -993,7 +993,22 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var fy50 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
     if (fy50 && !tab('mdm', 'number_series').rows.some(function (n) { return n.company_id === company.id && n.document_type === 'investment'; })) add('mdm', 'number_series', [{ company_id: company.id, document_type: 'investment', fiscal_year_id: fy50.id, pattern: 'IV/{FY}/####', next_number: 1 }]);
   });
+  // 51. Drop 11.4: foreign currency, every company: exchange ledgers and the time to bring export money in.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    var g51 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g51[g.name] = g; });
+    var led51 = {}, set51 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led51[String(l.code)] = l; });
+    tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set51[x.key] = x; });
+    DROP114_LEDGERS_.forEach(function (x) {
+      if (set51[x[5]] || !g51[x[2]]) return;
+      var l = Object.keys(led51).map(function (k) { return led51[k]; }).filter(function (z) { return String(z.name).toLowerCase() === x[1].toLowerCase() && z.ledger_type === x[3]; })[0];
+      if (!l) { var n51 = Number(x[0]); while (led51[String(n51)]) n51++; l = { company_id: company.id, code: String(n51), name: x[1], ledger_group_id: g51[x[2]].id, ledger_type: x[3], cost_centre_required: false, allow_manual_posting: true, sch3_line: x[4] }; add('mdm', 'ledger', [l]); led51[l.code] = l; }
+      add('cfg', 'settings', [{ company_id: company.id, key: x[5], value: l.id, module: 'EXIM', locked_by_digitrans: false }]);
+    });
+    if (!set51['fx.realise_months']) add('cfg', 'settings', [{ company_id: company.id, key: 'fx.realise_months', value: '9', module: 'EXIM', locked_by_digitrans: false }]);
+  });
 }
+/** Drop 11.4 (step 51): [code, name, group, ledger type, Schedule III line, setting]. */
+var DROP114_LEDGERS_ = [['1485', 'Exchange difference not yet realised', 'Current assets', 'general', 'other_current_assets', 'ledger.fx_reval'], ['4985', 'Exchange gain', 'Indirect income', 'fx_gain_loss', '', 'ledger.fx_gain'], ['5994', 'Exchange loss', 'Indirect expenses', 'fx_gain_loss', '', 'ledger.fx_loss']];
 /** Drop 11.3 (step 50): [code, name, group, ledger type, Schedule III line, setting]. */
 var DROP113_LEDGERS_ = [['1475', 'Interest receivable', 'Current assets', 'general', 'other_current_assets', 'ledger.interest_receivable'], ['1705', 'Fixed deposits', 'Investments', 'general', '', 'ledger.inv_deposits'], ['1710', 'Mutual funds', 'Investments', 'general', '', 'ledger.inv_funds'], ['1720', 'Shares', 'Investments', 'general', '', 'ledger.inv_shares'], ['1730', 'Bonds and other investments', 'Investments', 'general', '', 'ledger.inv_other'],
   ['1740', 'Provision: current investments', 'Investments', 'general', 'current_investments', 'ledger.inv_prov_current'], ['1745', 'Provision: long-term investments', 'Investments', 'general', '', 'ledger.inv_prov_long'], ['4960', 'Interest on loans and deposits', 'Indirect income', 'general', '', 'ledger.interest_income'], ['4965', 'Loan fees received', 'Indirect income', 'general', '', 'ledger.loan_fees'], ['4970', 'Dividends received', 'Indirect income', 'general', '', 'ledger.dividend_income'], ['4980', 'Profit on sale of investments', 'Indirect income', 'general', '', 'ledger.inv_gain'],

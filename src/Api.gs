@@ -105,6 +105,7 @@ var TILES = [
   { a: 'petty_cash', test: function (u) { return u.can('fin.voucher.create') || u.can('mdm.bank_account.edit') || Store.find('mdm.bank_account', function (b) { return b.custodian_user_id === u.id; }).length > 0; }, g: 'accounts', page: 'pettyCash' },
   { a: 'investments', p: 'fin.investment.view', g: 'accounts', page: 'investments' },   // Drop 11.3
   { a: 'borrowings', p: 'fin.borrowing.view', g: 'accounts', page: 'borrowings' },   // Drop 11.2
+  { a: 'forex', mod: 'EXIM', test: function (u) { return typeof dtFxOn_ === 'function' && dtFxOn_(u) && u.can('fin.open_item.view') && (u.can('fin.receipt.view') || u.can('fin.payment.view')); }, g: 'accounts', page: 'forex' },   // Drop 11.4
   { a: 'budgets', mod: 'X7', test: function (u) { return typeof dtBudSees_ === 'function' && dtBudOn_(u) && dtBudSees_(u); }, g: 'accounts', page: 'budgets' },   // Drop 11.1
   { a: 'audit_room', p: 'fin.audit_query.view', g: 'accounts', page: 'auditRoom' },   // Drop 10.9
   { a: 'period_end', p: 'fin.period_lock.view', g: 'accounts', page: 'periodEnd' },   // Drop 10.8
@@ -202,6 +203,7 @@ function api(action, payload, token) {
       (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
       (typeof CLAIM_ACTIONS !== 'undefined' && CLAIM_ACTIONS[action]) ||
       (typeof INVESTMENT_ACTIONS !== 'undefined' && INVESTMENT_ACTIONS[action]) ||
+      (typeof FOREX_ACTIONS !== 'undefined' && FOREX_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||

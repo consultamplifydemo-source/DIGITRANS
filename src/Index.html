@@ -1333,8 +1333,8 @@ function loadOrders() {
 }
 function openOrder(id, arch) {
   call('orders.get', { id: id || null, archived: !!arch }, function (d) {
-    S.ord = d; S.ordInc = d.order ? !!d.order.taxInclusive : !!d.inclusiveDefault; S.gateNext = d.order && d.order.status === 'draft' ? 'send' : '';
-    S.ordLines = d.order ? d.order.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, manual_discount_pct: l.manual_discount_pct, price: l.entered_price !== '' && l.entered_price != null ? Number(l.entered_price) : undefined }; }) : [];
+    S.ord = d; S.ordPo = null; S.ordFx = d.order && d.order.currency ? { cur: d.order.currency, rate: d.order.fxRate } : null; S.ordInc = d.order ? !!d.order.taxInclusive : !!d.inclusiveDefault; S.gateNext = d.order && d.order.status === 'draft' ? 'send' : '';
+    S.ordLines = d.order ? d.order.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, manual_discount_pct: l.manual_discount_pct, price: l.fxAmount == null && l.entered_price !== '' && l.entered_price != null ? Number(l.entered_price) : undefined, amount: l.fxAmount != null ? l.fxAmount : undefined }; }) : [];
     go('orderForm');
   });
 }
@@ -1354,7 +1354,7 @@ PAGES.orderForm = function () {
       '<div class="card list">' + o.lines.map(function (l) {
         return '<div class="item">' + ms('inventory_2', 'color:#3A3F3C') + '<span class="grow"><b>' + esc(l.item) + '</b><br><span class="muted">' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? ' (= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + ')' : '') + ' × ' + money(l.net_rate) + (l.manual_discount_pct ? ' (−' + l.manual_discount_pct + '%)' : '') + ' · GST ' + l.gst + '%</span><br>' +
           '<span class="muted">' + ms('lock', 'font-size:16px') + ' ' + l.reserved + ' · ' + ms('local_shipping', 'font-size:16px') + ' ' + l.delivered + ' · ' + ms('receipt_long', 'font-size:16px') + ' ' + l.invoiced + '</span></span><b>' + money(l.line_amount !== '' && l.line_amount != null ? l.line_amount : r2(l.qty * l.net_rate)) + '</b></div>';
-      }).join('') + (o.taxInclusive ? '<span class="chip on">' + ms('check_box', 'font-size:16px') + ' ' + esc(T('field.tax_inclusive', 'Include taxes in the final amount')) + '</span>' : '') + '</div>' + sumCard(o.taxable, o.tax, o.total) +
+      }).join('') + (o.taxInclusive ? '<span class="chip on">' + ms('check_box', 'font-size:16px') + ' ' + esc(T('field.tax_inclusive', 'Include taxes in the final amount')) + '</span>' : '') + '</div>' + sumCard(o.taxable, o.tax, o.total) + (o.currency ? '<div class="card list">' + kv(o.currency + ' @ ' + o.fxRate, esc(fxMoney(o.currency, o.fxTotal))) + '</div>' : '') +
       (!o.archived && d.canCancel && ['awaiting_approval', 'confirmed', 'credit_hold'].indexOf(o.status) >= 0 ? '<button class="btn ghost" onclick="cancelOrder()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') +
       (!o.archived && o.canArchive && ['invoiced', 'closed', 'cancelled'].indexOf(o.status) >= 0 ? archButton('sales.sales_order', o.id) : '') + '</main>';
     return;
@@ -1363,10 +1363,10 @@ PAGES.orderForm = function () {
   $('#app').innerHTML = head + banner + icOrderBanner(o) + '<div class="card">' +
     sel('o_cust', T('field.customer', 'Customer'), [['', '—']].concat(d.customers.map(function (c) { return [c.id, c.name + (c.city ? ' · ' + c.city : '') + (c.credit !== 'open' ? ' ⚠' : '')]; })), cid, 'customerId', ' onchange="S.ordCust=this.value;drawOrderLines()"') +
     (d.canNewCustomer ? addLink('person_add', T('action.new_customer', 'Customer not in the list? Add it'), 'soQuickCustomer()') : '') +
-    fld('o_po', T('field.customer_po', 'Customer PO number'), o ? o.po : '', '', 'customer_po_no') + '</div>' +
+    fld('o_po', T('field.customer_po', 'Customer PO number'), S.ordPo != null ? S.ordPo : o ? o.po : '', '', 'customer_po_no') + fxPick('o', d.fx, ordCur(), S.ordFx ? S.ordFx.rate : '', 'ordFxSet') + '</div>' +
     (d.items.some(function (i) { return !(i.taxOk && i.rate != null); }) ? '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(T('msg.not_sellable', 'Not listed until Accounts checks the GST rate and a selling rate is set')) + ': ' + esc(d.items.filter(function (i) { return !(i.taxOk && i.rate != null); }).map(function (i) { return i.name; }).slice(0, 8).join(', ')) + '</span>' : '') +
     '<div class="card"><b class="row">' + ms('inventory_2') + esc(I('item').caption) + (d.myLimit != null ? '<span class="grow"></span><span class="chip">' + ms('sell', 'font-size:16px') + ' ≤ ' + d.myLimit + '%</span>' : '') + '</b>' +
-    '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="o_inc" style="width:24px;height:24px"' + (S.ordInc ? ' checked' : '') + ' onchange="S.ordInc=this.checked;drawOrderLines()"><span>' + esc(T('field.tax_inclusive', 'Include taxes in the final amount')) + '</span></label>' +
+    '<label class="check" style="display:' + (ordCur() ? 'none' : 'flex') + ';gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="o_inc" style="width:24px;height:24px"' + (S.ordInc ? ' checked' : '') + ' onchange="S.ordInc=this.checked;drawOrderLines()"><span>' + esc(T('field.tax_inclusive', 'Include taxes in the final amount')) + '</span></label>' +
     '<span class="muted" id="o_inc_hint"' + (S.ordInc ? '' : ' hidden') + '>' + esc(T('hint.tax_inclusive', '')) + '</span>' +
     '<div id="olines" style="display:flex;flex-direction:column;gap:10px"></div>' +
     (d.canNewItem ? addLink('add_circle', T('action.new_item', 'Item not in the list? Add it'), 'soQuickItem()') : '') +
@@ -1380,7 +1380,8 @@ function addLine(id) { if (!id) return; var it = itemOf(id) || {}, ex = S.ordLin
 /* Drop 9.2.1: a sales line's unit: its rate, MRP, lowest price and stock in that unit */
 function soU(l) {
   var it = itemOf(l.item_id) || {}, uom = l.uom || it.uom, u = (it.units || []).filter(function (x) { return x.uom === uom; })[0], f = u ? u.factor : 1;
-  return { uom: uom, f: f, rate: u && u.rate != null ? u.rate : (Number(it.rate) || 0) * f, mrp: u && u.mrp != null ? u.mrp : it.mrp != null ? it.mrp * f : null, floor: it.floor != null ? it.floor * f : null, available: it.available != null ? r4(it.available / f) : null };
+  var fx = S.ordFx && Number(S.ordFx.rate) > 0 ? Number(S.ordFx.rate) : 1;   // Drop 11.4: worked in the order's currency
+  return { uom: uom, f: f, rate: (u && u.rate != null ? u.rate : (Number(it.rate) || 0) * f) / fx, mrp: u && u.mrp != null ? u.mrp / fx : it.mrp != null ? it.mrp * f / fx : null, floor: it.floor != null ? it.floor * f / fx : null, available: it.available != null ? r4(it.available / f) : null };
 }
 function soUnit(i, u) { var l = S.ordLines[i]; l.uom = u; delete l.price; delete l.amount; drawOrderLines(); }
 function setQty(i, n) {
@@ -1417,7 +1418,7 @@ function lineCalc(l) {
 }
 function lineText(i) {
   var c = lineCalc(S.ordLines[i]);
-  return (S.ordInc ? esc(T('field.amount', 'Amount')) + ' ' + money(c.taxable) + ' + GST ' + money(c.tax) : money(r2(c.net)) + ' × ' + S.ordLines[i].qty + ' = ' + money(c.taxable)) +
+  return (S.ordInc ? esc(T('field.amount', 'Amount')) + ' ' + money(c.taxable) + ' + GST ' + money(c.tax) : fxMoney(ordCur(), r2(c.net)) + ' × ' + S.ordLines[i].qty + ' = ' + fxMoney(ordCur(), c.taxable)) +
     (c.overMrp ? ' <span class="chip" style="background:#FDE8E8;color:#9A3412">MRP ' + money(c.su.mrp) + '</span>' : '');
 }
 function drawOrderLines() {
@@ -1445,19 +1446,20 @@ function drawOrderSum() {
   S.ordLines.forEach(function (l) { var c = lineCalc(l); taxable += c.taxable; tax += c.tax; maxPct = Math.max(maxPct, c.pct); floor = floor || c.floor; });
   var warn = (d.myLimit != null && maxPct > d.myLimit) || floor ? '<div class="banner">' + ms('hourglass_top', 'font-size:26px') + '<span>' + esc(msgN('msg.discount_approval', d.myLimit)) + '</span></div>' : '';
   var inter = cu && cu.state && cu.state !== d.branchState;
-  $('#osum').innerHTML = warn + sumCard(r2(taxable), r2(tax), r2(taxable + tax), inter);
+  $('#osum').innerHTML = warn + sumCard(r2(taxable), r2(tax), r2(taxable + tax), inter, ordCur()) + (ordCur() && S.ordFx.rate ? '<span class="muted">= ' + money(r2((taxable + tax) * S.ordFx.rate)) + ' @ ' + S.ordFx.rate + '</span>' : '');
 }
-function sumCard(taxable, tax, total, inter) {
+function sumCard(taxable, tax, total, inter, cur) {
+  var money = cur ? function (n) { return esc(fxMoney(cur, n)); } : window.money;
   return '<div class="card"><div class="sum"><span>' + esc(T('field.amount', 'Amount')) + '</span><b>' + money(taxable) + '</b><span>' + esc(T('field.tax', 'Tax')) + (inter == null ? '' : inter ? ' (IGST)' : ' (CGST+SGST)') + '</span><b>' + money(tax) + '</b>' +
     '<span class="big">' + esc(T('field.total', 'Total with tax')) + '</span><span class="big">' + money(total) + '</span></div></div>';
 }
 function saveOrder(confirmIt) {
   var o = S.ord.order || {};
-  var p = { id: o.id || null, version: o.version, customerId: v('o_cust'), customer_po_no: v('o_po'), tax_inclusive: !!S.ordInc, confirm: !!confirmIt,
+  var p = { id: o.id || null, version: o.version, customerId: v('o_cust'), customer_po_no: v('o_po'), tax_inclusive: !!S.ordInc && !ordCur(), currency: ordCur(), fx_rate: S.ordFx ? S.ordFx.rate : '', confirm: !!confirmIt,
     lines: S.ordLines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || (itemOf(l.item_id) || {}).uom, manual_discount_pct: l.manual_discount_pct || 0, price: l.price != null ? l.price : '', amount: l.amount != null ? l.amount : '' }; }) };
   call('orders.save', p, function (d) {
-    var keep = { customers: S.ord.customers, items: S.ord.items, branchState: S.ord.branchState, myLimit: S.ord.myLimit, canCreate: S.ord.canCreate, canConfirm: S.ord.canConfirm, canCancel: S.ord.canCancel, lut: S.ord.lut, inclusiveDefault: S.ord.inclusiveDefault };
-    S.ord = Object.assign(d, keep); S.ordCust = null;
+    var keep = { customers: S.ord.customers, items: S.ord.items, branchState: S.ord.branchState, myLimit: S.ord.myLimit, canCreate: S.ord.canCreate, canConfirm: S.ord.canConfirm, canCancel: S.ord.canCancel, lut: S.ord.lut, fx: S.ord.fx, inclusiveDefault: S.ord.inclusiveDefault };
+    S.ord = Object.assign(d, keep); S.ordCust = null; S.ordPo = null;
     var res = d.result || {};
     if (res.status === 'awaiting_approval') toast(msgN('msg.discount_approval', res.n), 'hourglass_top');
     else if (res.status === 'credit_hold') toast(T('msg.over_credit', 'On credit hold'), 'credit_card_off');
@@ -1530,7 +1532,7 @@ PAGES.bills = function () {
   if (S.me.tiles.some(function (t) { return t.a === 'bill'; })) call('invoices.pending', {}, function (rows) {
     $('#bpend').innerHTML = '<b class="row">' + ms('pending_actions') + esc(I('waiting').caption) + '</b>' + (rows.length ? rows.map(function (o) {
       return '<div class="item">' + ms('receipt', 'color:#5B2C83') + '<span class="grow"><b>' + esc(o.customer) + '</b><br><span class="muted">' + esc(o.no) + '</span><br>' + stChip(o.status) + '</span>' +
-        '<span style="text-align:right"><b>' + money(o.taxable) + '</b><br><button class="btn" style="min-height:44px;margin-top:4px" onclick="makeBill(\'' + o.id + '\')">' + ms('receipt_long') + esc(I('bill').caption) + '</button></span></div>';
+        '<span style="text-align:right"><b>' + money(o.taxable) + '</b><br><button class="btn" style="min-height:44px;margin-top:4px" onclick="makeBill(\'' + o.id + '\',\'' + (o.currency || '') + '\',' + (o.fxRate || 0) + ')">' + ms('receipt_long') + esc(I('bill').caption) + '</button></span></div>';
     }).join('') : '<span class="muted">' + esc(T('msg.nothing_to_bill', 'Nothing to bill')) + '</span>');
   });
   loadBills();
@@ -1543,7 +1545,7 @@ function loadBills() {
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
-function makeBill(orderId) { if (!confirm(T('msg.make_bill', 'Make the bill now?'))) return; call('invoices.create', { orderId: orderId }, function (b) { S.billDoc = b; toast(b.no + ' · ' + T('msg.saved', 'Saved')); go('billView'); }); }
+function makeBill(orderId, cur, rate) { var r = ''; if (cur) { r = ask(fxT('bill_rate', "Rupees for one, on the bill's day") + ' · ' + cur, String(rate || '')); if (r === null) return; } else if (!confirm(T('msg.make_bill', 'Make the bill now?'))) return; call('invoices.create', { orderId: orderId, fx_rate: r }, function (b) { S.billDoc = b; toast(b.no + ' · ' + T('msg.saved', 'Saved')); go('billView'); }); }
 /** Drop 8.6.3: our bill to a group company, as it stands in its books. */
 function icInvoiceBanner(x) {
   if (!x) return '';
@@ -1561,6 +1563,7 @@ PAGES.billView = function () {
     '<h2>' + esc(b.seller.trade || b.seller.name) + '</h2><div>' + esc(b.seller.name) + '<br>' + esc(b.seller.address) + '<br>' + esc(b.seller.state || '') + (b.seller.gstin ? ' · GSTIN ' + esc(b.seller.gstin) : '') + '</div>' +
     '<div class="two"><div><b>Bill to</b><br>' + esc(b.buyer.name) + '<br>' + esc(b.buyer.address) + '<br>' + esc(b.buyer.state || '') + (b.buyer.gstin ? '<br>GSTIN ' + esc(b.buyer.gstin) : '') + '</div>' +
     '<div><b>Invoice no.</b> ' + esc(b.no) + '<br><b>Date</b> ' + fdate(b.date) + '<br><b>Order</b> ' + esc(b.orderNo || '') + '<br><b>Place of supply</b> ' + esc(b.pos) + ' · ' + esc(b.posName || '') + (b.buyer.shipTo ? '<br><b>Ship to</b> ' + esc(b.buyer.shipTo) : '') + '</div></div>' +
+    (b.fx ? '<table><thead><tr><th>#</th><th>Item</th><th>HSN/SAC</th><th class="n">Qty</th><th class="n">Rate ' + esc(b.fx.cur) + '</th><th class="n">Amount ' + esc(b.fx.cur) + '</th></tr></thead><tbody>' + b.lines.map(function (l) { return '<tr><td>' + l.n + '</td><td>' + esc(l.item) + '</td><td class="hsn">' + esc(l.hsn) + '</td><td class="n">' + l.qty + ' ' + esc(l.uom) + '</td><td class="n">' + r4(l.fx / l.qty) + '</td><td class="n">' + l.fx.toFixed(2) + '</td></tr>'; }).join('') + '</tbody></table><div class="sum" style="margin-top:8px"><span class="big">Total ' + esc(b.fx.cur) + '</span><span class="big">' + b.fx.total.toFixed(2) + '</span></div><div class="muted">1 ' + esc(b.fx.cur) + ' = ₹' + b.fx.rate + '. In rupees:</div>' : '') +
     '<table><thead><tr><th>#</th><th>Item</th><th>HSN/SAC<br>GST%</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Disc.</th><th class="n">Taxable</th></tr></thead><tbody>' +
     b.lines.map(function (l) { return '<tr><td>' + l.n + '</td><td>' + esc(l.item) + '</td><td class="hsn">' + esc(l.hsn) + '<br>' + l.gst + '%</td><td class="n">' + l.qty + ' ' + esc(l.uom) + '</td><td class="n">' + l.rate.toFixed(2) + '</td><td class="n">' + l.discount.toFixed(2) + '</td><td class="n">' + l.taxable.toFixed(2) + '</td></tr>'; }).join('') +
     '</tbody></table><br><table><thead><tr><th>HSN/SAC</th><th class="n">Taxable</th>' + tax.map(function (t) { return '<th class="n">' + t.toUpperCase() + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -1843,7 +1846,7 @@ function loadPos() {
   });
 }
 function newPo() { call('po.get', {}, function (d) { S.po = d; S.poDraft = { lines: [] }; go('poForm'); }); }
-function openPo(id, arch) { call('po.get', { id: id, archived: !!arch }, function (d) { S.po = d; if (d.order.status === 'draft' && d.order.createdByMe) { S.gateNext = 'send'; S.poDraft = { po_type: d.order.type === 'job_work' ? 'job_work' : '', id: d.order.id, version: d.order.version, requestId: d.order.requestId, quoteId: d.order.quoteId, vendorPartyId: d.order.vendorId, expected: d.order.expected, note: d.order.note, track: d.order.track, track_reason: d.order.trackReason,
+function openPo(id, arch) { call('po.get', { id: id, archived: !!arch }, function (d) { S.po = d; if (d.order.status === 'draft' && d.order.createdByMe) { S.gateNext = 'send'; S.poDraft = { currency: d.order.currency || '', fxRate: d.order.fxRate || '', po_type: d.order.type === 'job_work' ? 'job_work' : '', id: d.order.id, version: d.order.version, requestId: d.order.requestId, quoteId: d.order.quoteId, vendorPartyId: d.order.vendorId, expected: d.order.expected, note: d.order.note, track: d.order.track, track_reason: d.order.trackReason,
       fromRequests: d.order.lines.some(function (l) { return l.request_line_id; }), lines: d.order.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, service_basis: l.basis, rate_override_reason: l.override, delivery_date: l.delivery }; }) }; go('poForm'); } else go('poView'); }); }
 PAGES.poForm = function () {
   var d = S.po, x = S.poDraft;
@@ -1856,6 +1859,7 @@ PAGES.poForm = function () {
     (tr === 'emergency' ? sel('po_oral', T('field.oral_by', 'Approved orally by'), [['', '—']].concat((d.emergencyApprovers || []).map(function (u) { return [u.id, u.name]; })), x.oralApprovedBy || '', 'oralApprovedBy') : '') +
     sel('po_vendor', T('field.vendor', 'Vendor'), [['', '—']].concat(d.vendors.filter(vendOk).map(function (z) { return [z.id, (pref[z.id] ? '★ ' : '') + z.name + (z.verified ? '' : ' · ' + opt('unverified')) + (z.status !== 'active' ? ' · ' + opt(z.status) : '')]; })), x.vendorPartyId || '', 'vendor', (x.quoteId ? ' disabled' : '') + ' onchange="poTrackChanged()"') +
     (d.canNewVendor && !x.quoteId ? addLink('person_add', T('action.new_vendor', 'Vendor not in the list? Add it'), 'poQuickVendor()') : '') +
+    (x.quoteId ? '' : fxPick('po', d.fx, x.currency, x.fxRate, 'poFxSet')) +
     fld('po_exp', T('field.expected', 'Expected on'), x.expected ? isoDay(x.expected) : '', ' type="date"', 'expected_date') +
     sel('po_fr', T('field.freight_terms', 'Freight'), opts(['included', 'extra_on_bill', 'we_pay_transporter', 'vendor_pays']), x.freight_terms || 'included', 'freight_terms') +
     fld('po_fre', T('field.freight_estimate', 'Expected freight (₹)'), x.freight_estimate == null ? '' : x.freight_estimate, ' inputmode="decimal"', 'freight_estimate') +
@@ -1906,9 +1910,9 @@ function drawPoLines() {
 function poBase(inp, i) { var l = S.poDraft.lines[i], it = poItem(l.item_id), e = inp.closest('.line').querySelector('[data-base]'); if (e) e.textContent = '= ' + r4((Number(l.qty) || 0) * unitF(it, l.uom || it.uom)) + ' ' + it.units[0].uom; }
 function drawPoSum() {
   var t = r2(S.poDraft.lines.reduce(function (s, l) { return s + r2((Number(l.qty) || 0) * (Number(l.rate) || 0) * (1 - (Number(l.discount_pct) || 0) / 100)); }, 0));
-  var g = r2(S.poDraft.lines.reduce(function (s, l) { var it = poItem(l.item_id); return s + r2((Number(l.qty) || 0) * (Number(l.rate) || 0) * (1 - (Number(l.discount_pct) || 0) / 100) * (Number(it.gst) || 0) / 100); }, 0));
-  var lim = S.po.myLimit;
-  $('#posum').innerHTML = '<div class="sum"><span>' + esc(T('field.amount', 'Amount')) + ' (' + esc(T('field.before_gst', 'before GST')) + ')</span><b>' + money(t) + '</b><span>GST</span><b>' + money(g) + '</b><span>' + esc(T('field.with_gst', 'with GST')) + '</span><b>' + money(r2(t + g)) + '</b></div>' +
+  var g = r2(S.poDraft.lines.reduce(function (s, l) { var it = poItem(l.item_id); return s + r2((Number(l.qty) || 0) * (Number(l.rate) || 0) * (1 - (Number(l.discount_pct) || 0) / 100) * (S.poDraft.currency ? 0 : Number(it.gst) || 0) / 100); }, 0));
+  var lim = S.po.myLimit, pc = S.poDraft.currency || '', pr = Number(S.poDraft.fxRate) || 0, inr = money, money2 = pc ? function (n) { return esc(fxMoney(pc, n)); } : inr;
+  $('#posum').innerHTML = '<div class="sum"><span>' + esc(T('field.amount', 'Amount')) + ' (' + esc(T('field.before_gst', 'before GST')) + ')</span><b>' + money2(t) + '</b><span>GST</span><b>' + money2(g) + '</b><span>' + esc(T('field.with_gst', 'with GST')) + '</span><b>' + money2(r2(t + g)) + '</b>' + (pc && pr ? '<span>@ ' + pr + '</span><b>' + money(r2(t * pr)) + '</b>' : '') + '</div>' +
     (lim != null ? '<span class="muted">' + ms('person', 'font-size:16px') + ' ' + esc(T('field.my_limit', 'Your limit')) + ' ' + money(lim) + ' (' + esc(T('field.with_gst', 'with GST')) + ')</span>' : '') +
     (t > S.po.quotesAbove ? '<span class="muted">' + ms('format_quote', 'font-size:16px') + ' ' + S.po.minQuotes + ' ' + esc(I('quote').caption).toLowerCase() + ' > ' + money(S.po.quotesAbove) + '</span>' : '');
 }
@@ -1916,7 +1920,7 @@ function savePo(submit) {
   var x = S.poDraft;
   poKeep();
   call('po.save', { id: x.id || null, version: x.version, requestId: x.requestId, quoteId: x.quoteId, vendorPartyId: v('po_vendor') || x.vendorPartyId, expected_date: v('po_exp'), quotes_note: v('po_note'), freight_terms: v('po_fr'), freight_estimate: v('po_fre'),
-    track: x.track, track_reason: x.track_reason, oralApprovedBy: x.oralApprovedBy, po_type: x.po_type || '', lines: x.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || poItem(l.item_id).uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, rate_override_reason: l.rate_override_reason, delivery_date: l.delivery_date, service_basis: l.service_basis || l.basis }; }), submit: submit }, function (d) {
+    currency: x.currency || '', fx_rate: x.fxRate || '', track: x.track, track_reason: x.track_reason, oralApprovedBy: x.oralApprovedBy, po_type: x.po_type || '', lines: x.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || poItem(l.item_id).uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, rate_override_reason: l.rate_override_reason, delivery_date: l.delivery_date, service_basis: l.service_basis || l.basis }; }), submit: submit }, function (d) {
     S.po = d; S.stack.pop(); go('poView'); budPo(d);
   });
 }
@@ -1931,8 +1935,8 @@ PAGES.poView = function () {
       '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><span><b>' + esc(o.no) + '</b><br>' + fdate(o.date) + '</span>' + stChip(o.status) + '</div>' +
       '<div><b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc([o.vendorAddr.address_line1, o.vendorAddr.city].filter(Boolean).join(', ')) + (o.vendorGstin ? ' · GSTIN ' + esc(o.vendorGstin) : '') + '</span></div>' +
       '<table class="bt"><thead><tr><th>' + esc(I('item').caption) + '</th><th>' + esc(T('field.qty', 'Qty')) + '</th><th>' + esc(T('field.rate', 'Rate')) + '</th><th>' + esc(T('field.amount', 'Amount')) + '</th></tr></thead><tbody>' +
-        o.lines.map(function (l) { return '<tr><td>' + esc(l.item) + '<br><small>HSN ' + esc(l.hsn || '') + ' · GST ' + l.gst + '%' + (l.accepted || l.rejected ? ' · ' + esc(T('field.accepted', 'Accepted')) + ' ' + l.accepted + (l.rejected ? ', ' + esc(T('field.rejected', 'Rejected')) + ' ' + l.rejected : '') : '') + '</small></td><td>' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? '<br><small>= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + '</small>' : '') + '</td><td>' + money(l.net) + '</td><td>' + money(l.amount) + '</td></tr>'; }).join('') +
-      '</tbody></table>' + sumCard(o.taxable, o.tax, o.total) +
+        o.lines.map(function (l) { return '<tr><td>' + esc(l.item) + '<br><small>HSN ' + esc(l.hsn || '') + ' · GST ' + l.gst + '%' + (l.accepted || l.rejected ? ' · ' + esc(T('field.accepted', 'Accepted')) + ' ' + l.accepted + (l.rejected ? ', ' + esc(T('field.rejected', 'Rejected')) + ' ' + l.rejected : '') : '') + '</small></td><td>' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? '<br><small>= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + '</small>' : '') + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, l.fxNet)) : money(l.net)) + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, r2(l.qty * l.fxNet))) : money(l.amount)) + '</td></tr>'; }).join('') +
+      '</tbody></table>' + (o.currency ? '<div class="sum"><span class="big">' + esc(o.currency) + '</span><span class="big">' + esc(fxMoney(o.currency, o.fxTotal)) + '</span><span>@ ' + o.fxRate + '</span><b>' + money(o.total) + '</b></div>' : sumCard(o.taxable, o.tax, o.total)) +
       (o.term ? '<span class="muted">' + esc(T('field.payment_term', 'Payment term')) + ': ' + esc(o.term) + '</span>' : '') + (o.expected ? '<span class="muted"> · ' + esc(T('field.expected', 'Expected on')) + ' ' + fdate(o.expected) + '</span>' : '') +
     '</div>' +
     (o.track !== 'direct' || o.note ? '<div class="card">' + (o.track !== 'direct' ? '<span>' + trackChip(o.track) + (o.trackReason ? ' <span class="muted">' + esc(o.trackReason) + '</span>' : '') + '</span>' : '') + (o.note ? '<span class="muted">' + esc(o.note) + '</span>' : '') + '</div>' : '') +
@@ -2012,11 +2016,11 @@ PAGES.pbillForm = function () {
   var o = S.pbNew;
   $('#app').innerHTML = bar(o.vendor, 'request_quote', true) + '<main><div class="card"><span class="muted">' + esc(o.no) + '</span>' +
     fld('pb_no', T('field.vendor_bill_no', "Vendor's bill number"), '', '', 'vendor_bill_no') + fld('pb_date', T('field.vendor_bill_date', "Vendor's bill date"), isoDay(new Date()), ' type="date"', 'vendor_bill_date') +
-    fld('pb_gst', 'GSTIN', o.vendorGstin, ' autocapitalize="characters"', 'vendor_gstin') + '</div>' +
+    (o.currency ? fld('pb_fx', fxT('bill_rate', "Rupees for one, on the bill's day") + ' · ' + o.currency, o.fxRate || '', ' inputmode="decimal"', 'fx_rate') : fld('pb_gst', 'GSTIN', o.vendorGstin, ' autocapitalize="characters"', 'vendor_gstin')) + '</div>' +
     '<div class="card"><b>' + esc(T('field.as_billed', 'As on the bill')) + '</b>' + o.lines.map(function (l, j) {
-      return '<div class="line" data-f="bl' + j + '"><b>' + esc(l.item) + '</b><span class="muted">' + esc(T('field.accepted', 'Accepted')) + ' ' + l.qty + ' ' + esc(l.uom) + ' @ ' + money(l.rate) + ' · GST ' + l.gst + '%</span>' +
+      return '<div class="line" data-f="bl' + j + '"><b>' + esc(l.item) + '</b><span class="muted">' + esc(T('field.accepted', 'Accepted')) + ' ' + l.qty + ' ' + esc(l.uom) + ' @ ' + (o.currency ? esc(fxMoney(o.currency, l.rate)) : money(l.rate)) + (o.currency ? '' : ' · GST ' + l.gst + '%') + '</span>' +
         '<div class="prices"><label>' + esc(T('field.qty', 'Quantity')) + '<input id="bq' + j + '" inputmode="decimal" value="' + l.qty + '"></label><label>' + esc(T('field.rate_before_gst', 'Rate before GST')) + '<input id="br' + j + '" inputmode="decimal" value="' + l.rate + '"></label>' +
-        '<label>GST %<input id="bg' + j + '" inputmode="decimal" value="' + l.gst + '"></label></div></div>';
+        (o.currency ? '<input id="bg' + j + '" type="hidden" value="' + l.gst + '">' : '<label>GST %<input id="bg' + j + '" inputmode="decimal" value="' + l.gst + '"></label>') + '</div></div>';
     }).join('') + '</div>' +
     '<button class="btn" onclick="savePBill()">' + ms('check_circle') + esc(I('save').caption) + '</button></main>';
 };
@@ -2024,7 +2028,7 @@ function savePBill() {
   var o = S.pbNew;
   call('items.get', {}, function (lk) {
     var tc = function (rate) { var t = lk.taxes.filter(function (x) { return Number(x.rate) === Number(rate); })[0]; return t ? t.id : ''; };
-    call('pbills.create', { poId: o.id, vendor_bill_no: v('pb_no'), vendor_bill_date: v('pb_date'), vendor_gstin: v('pb_gst'),
+    call('pbills.create', { poId: o.id, vendor_bill_no: v('pb_no'), vendor_bill_date: v('pb_date'), vendor_gstin: $('#pb_gst') ? v('pb_gst') : '', fx_rate: $('#pb_fx') ? v('pb_fx') : '',
       lines: o.lines.map(function (l, j) { return { poLineId: l.poLineId, qty: Number(v('bq' + j)) || 0, rate: v('br' + j), tax_code_id: Number(v('bg' + j)) === l.gst ? l.tax_code_id : tc(v('bg' + j)) }; }) }, function (b) {
       S.pb = b; toast(b.status === 'posted' ? T('opt.posted', 'Posted') : T('msg.bill_on_hold', 'On hold'), b.status === 'posted' ? 'check_circle' : 'pan_tool'); S.stack.pop(); go('pbillView');
     });
@@ -9233,6 +9237,74 @@ PAGES.ivForm = function () {
 function ivKeep() { var f = S.ixf; ['kind', 'name', 'issuer', 'partyId', 'folio', 'bankAccountId', 'rate', 'payout', 'maturity', 'maturityAmount', 'longAfter', 'note', 'openingDate', 'boughtOn', 'openingUnits', 'openingCost', 'openingInterest', 'interestFrom'].forEach(function (k) { if ($('#ix_' + k)) f[k] = v('ix_' + k); }); f.isOpening = $('#ix_op').checked; if ($('#ix_cur')) f.isCurrent = $('#ix_cur').checked; return f; }
 function ivFiles(inp) { [].forEach.call(inp.files || [], function (file) { var rd = new FileReader(); rd.onload = function () { S.ixf.files.push({ dataUrl: rd.result, name: file.name }); $('#ix_files').textContent = S.ixf.files.map(function (x) { return x.name; }).join(', '); }; rd.readAsDataURL(file); }); }
 function saveIv() { call('inv.save', Object.assign({}, ivKeep()), function (b) { S.ix = b; S.stack.pop(); go('ivView'); toast(T('msg.saved', 'Saved'), 'trending_up'); }); }
+
+/* ---------------------------------------------------------------- Drop 11.4: foreign currency */
+function fxT(k, d) { return T('fx.' + k, d); }
+/** An amount in a currency: 'USD 1,050.00' (rupees as usual when none). */
+function fxMoney(cur, n) { return cur ? cur + ' ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : money(n); }
+/** The currency and rate of an order being entered: id prefix, the lookup of the server, what is set now, and what to run on a change. */
+function fxPick(pre, fx, cur, rate, change) {
+  if (!fx) return '';
+  return '<div class="form2">' + sel(pre + '_cur', fxT('currency', 'Currency'), [['', fxT('inr', 'Rupees (INR)')]].concat(fx.currencies.map(function (c) { return [c[0], c[0] + ' · ' + c[1]]; })), cur || '', 'currency', ' onchange="' + change + '(true)"') + (cur ? fld(pre + '_rate', fxT('rate', 'Rupees for one') + ' ' + cur, rate || '', ' inputmode="decimal" onchange="' + change + '(false)"', 'fx_rate') : '') + '</div>';
+}
+function ordFxSet(picked) {
+  var c = v('o_cur'), old = S.ordFx; S.ordPo = v('o_po');
+  S.ordFx = c ? { cur: c, rate: picked ? (S.ord.fx.rates[c] || '') : Number(v('o_rate')) || '' } : null;
+  if (picked) { S.ordInc = false; S.ordLines.forEach(function (l) { delete l.price; delete l.amount; }); }   // prices of one currency mean nothing in another
+  if (picked && c && !S.ordFx.rate && old === undefined) toast(fxT('no_rate', 'Enter a rate first'), 'currency_exchange');
+  PAGES.orderForm();
+}
+function ordCur() { return S.ordFx ? S.ordFx.cur : ''; }
+function poFxSet(picked) { var x = S.poDraft, c = v('po_cur'); poKeep(); x.currency = c; x.fxRate = c ? (picked ? (S.po.fx.rates[c] || '') : Number(v('po_rate')) || '') : ''; if (picked) x.lines.forEach(function (l) { l.rate = ''; }); PAGES.poForm(); }
+
+PAGES.forex = function () { S.fx = S.fx || { tab: 'open' }; call('fx.home', {}, fxSet); };
+function fxSet(d) { S.fx.d = d; fxShow(); }
+function fxShow() { if (S.fx.tab === 'reval') call('fx.reval', { asOn: S.fx.on || '' }, function (x) { S.fx.r = x; S.fx.on = x.asOn; drawFx(); }); else drawFx(); }
+function fxTab(t) { S.fx.tab = t; fxShow(); }
+function drawFx() {
+  var s = S.fx, d = s.d;
+  $('#app').innerHTML = bar(I('forex').caption, 'currency_exchange', true) + '<main><div class="chips noprint" role="group">' + [['open', 'Open bills'], ['rates', 'Rates'], ['reval', 'Month end']].map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="fxTab(\'' + t[0] + '\')">' + esc(fxT(t[0], t[1])) + '</button>'; }).join('') + '</div>' + (s.tab === 'open' ? fxOpenTab() : s.tab === 'rates' ? fxRates() : fxReval()) + '</main>';
+}
+function fxOpenTab() {
+  var d = S.fx.d, list = function (rows, title) {
+    return rows.length ? '<div class="card list"><b>' + esc(title) + '</b>' + rows.map(function (r) {
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:150px"><b>' + esc(r.party) + '</b><br><span class="muted">' + esc(r.no) + ' · ' + fdate(r.date) + (r.fx < 0 ? ' · ' + esc(fxT('on_account', 'On account')) : '') + (r.by ? '<br>' + esc(fxT('bring_by', 'Bring the money in by')) + ' ' + fdate(r.by) : '') + '</span>' + (r.late ? '<br><span class="chip" style="background:#FDECE3;color:#9A3412">' + ms('schedule', 'font-size:16px') + ' ' + esc(fxT('late', 'Past the time to bring the money in')) + '</span>' : '') + '</span><span style="text-align:right"><b>' + esc(fxMoney(r.cur, r.fx)) + '</b><br><span class="muted">' + money(r.inr) + ' @ ' + r.rate + '</span>' + (r.diff !== null ? '<br><span style="color:' + (r.diff < 0 ? '#B42318' : '#2F6B27') + '">' + (r.diff < 0 ? ms('trending_down', 'font-size:16px') + ' −' + money(-r.diff) : ms('trending_up', 'font-size:16px') + ' ' + money(r.diff)) + '</span>' : '') + '</span></div>';
+    }).join('') + '</div>' : '';
+  };
+  return '<div class="card list">' + kv(fxT('gain', 'Exchange gain'), money(d.gain)) + kv(fxT('loss', 'Exchange loss'), money(d.loss)) + '</div><div class="row wrap">' + (d.can.receive ? '<button class="btn grow" onclick="fxMoneyOpen(\'receivable\')">' + ms('south_west') + esc(fxT('receive', 'Money received')) + '</button>' : '') + (d.can.pay ? '<button class="btn grow" onclick="fxMoneyOpen(\'payable\')">' + ms('north_east') + esc(fxT('pay', 'Money paid')) + '</button>' : '') + '</div>' +
+    (list(d.receivable, fxT('to_get', 'To receive')) + list(d.payable, fxT('to_pay', 'To pay')) || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>');
+}
+function fxMoneyOpen(side) {
+  var d = S.fx.d, rows = side === 'receivable' ? d.receivable : d.payable, first = rows.filter(function (r) { return r.fx > 0; })[0]; S.fm = { side: side, party: first ? first.partyId : '', cur: first ? first.cur : 'USD', ticks: [] }; fxMoneyDraw();
+}
+function fxMoneyDraw() {
+  var m = S.fm, d = S.fx.d, recv = m.side === 'receivable', bills = (recv ? d.receivable : d.payable).filter(function (r) { return r.partyId === m.party && r.cur === m.cur && r.fx > 0; });
+  openModal(recv ? fxT('receive', 'Money received') : fxT('pay', 'Money paid'), 'currency_exchange', '<div class="form2">' + sel('fm_p', recv ? T('field.customer', 'Customer') : T('field.vendor', 'Vendor'), [['', '—']].concat((recv ? d.customers : d.vendors).map(function (c) { return [c.id, c.name]; })), m.party, 'partyId', ' onchange="fxMoneyKeep();S.fm.ticks=[];fxMoneyDraw()"') + sel('fm_c', fxT('currency', 'Currency'), d.currencies.map(function (c) { return [c[0], c[0] + ' · ' + c[1]]; }), m.cur, 'currency', ' onchange="fxMoneyKeep();S.fm.ticks=[];fxMoneyDraw()"') + '</div>' +
+    (bills.length ? '<div class="list"><span class="muted">' + esc(fxT('tick', 'Tick the bills it settles; else the oldest first.')) + '</span>' + bills.map(function (b) { return '<label class="item" style="cursor:pointer"><input type="checkbox" style="width:24px;height:24px"' + (m.ticks.indexOf(b.id) >= 0 ? ' checked' : '') + ' onchange="fxTick(\'' + b.id + '\',this.checked)"><span class="grow"><b>' + esc(b.no) + '</b><br><span class="muted">' + fdate(b.due) + '</span></span><b>' + esc(fxMoney(b.cur, b.fx)) + '</b></label>'; }).join('') + '</div>' : '') +
+    '<div class="form2">' + fld('fm_d', T('field.date', 'Date'), m.date || d.today, ' type="date"', 'date') + fld('fm_f', fxT('amount', 'Amount in the currency') + ' (' + m.cur + ')', m.fx || '', ' inputmode="decimal"', 'fx_amount') + fld('fm_a', (recv ? fxT('in_bank', 'Rupees in the bank') : fxT('from_bank', 'Rupees taken by the bank')), m.inr || '', ' inputmode="decimal"', 'amount') + fld('fm_h', fxT('charges', 'Bank charges in rupees'), m.ch || '', ' inputmode="decimal"', 'charges') + sel('fm_b', borT('bank', 'Bank account'), d.banks.map(function (b) { return [b.id, b.name]; }), m.bank || '', 'bank_account_id') + fld('fm_r', T('field.reference', 'Reference number'), m.ref || '', '', 'instrument_no') + '</div><button class="btn" onclick="saveFxMoney(false)">' + ms('check_circle') + esc(I('save').caption) + '</button>');
+}
+function fxMoneyKeep() { var m = S.fm; m.party = v('fm_p'); m.cur = v('fm_c'); m.date = v('fm_d'); m.fx = v('fm_f'); m.inr = v('fm_a'); m.ch = v('fm_h'); m.bank = v('fm_b'); m.ref = v('fm_r'); }
+function fxTick(id, on) { var t = S.fm.ticks; if (on) t.push(id); else t.splice(t.indexOf(id), 1); }
+function saveFxMoney(okd) {
+  fxMoneyKeep(); var m = S.fm;
+  call(m.side === 'receivable' ? 'fx.receive' : 'fx.pay', { partyId: m.party, currency: m.cur, date: m.date, fx_amount: m.fx, amount: m.inr, charges: m.ch, bank_account_id: m.bank, instrument_no: m.ref, billIds: m.ticks, rate_ok: okd }, function (x) {
+    if (x.rateCheck) { if (confirm(fxT('rate', 'Rupees for one') + ' ' + m.cur + ': ' + x.rateCheck.rate + ' (' + x.rateCheck.near + ')?')) saveFxMoney(true); return; }
+    closeModal(); fxSet(x); toast(x.result.no + (x.result.diff ? ' · ' + (x.result.diff > 0 ? fxT('gain', 'Exchange gain') : fxT('loss', 'Exchange loss')) + ' ' + money(Math.abs(x.result.diff)) : ''), 'currency_exchange');
+  });
+}
+function fxRates() {
+  var d = S.fx.d;
+  return (d.can.rate ? '<div class="card"><b>' + esc(fxT('add_rate', 'Enter a rate')) + '</b><div class="form2">' + sel('fr_c', fxT('currency', 'Currency'), d.currencies.map(function (c) { return [c[0], c[0] + ' · ' + c[1]]; }), 'USD', 'currency') + fld('fr_d', T('field.date', 'Date'), d.today, ' type="date"', 'date') + fld('fr_r', fxT('rate', 'Rupees for one'), '', ' inputmode="decimal"', 'rate') + fld('fr_s', fxT('source', 'Where it is from'), '', '', 'source') + '</div><button class="btn" onclick="saveFxRate()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>' : '') +
+    (d.rates.length ? '<div class="card list">' + d.rates.map(function (r) { return '<div class="item"><span class="grow"><b>' + esc(r.cur) + '</b><br><span class="muted">' + fdate(r.date) + (r.source ? ' · ' + esc(r.source) : '') + '</span></span><b>' + r.rate + '</b></div>'; }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>');
+}
+function saveFxRate() { call('fx.rateSave', { currency: v('fr_c'), date: v('fr_d'), rate: v('fr_r'), source: v('fr_s') }, function (d) { fxSet(d); toast(T('msg.saved', 'Saved'), 'currency_exchange'); }); }
+function fxReval() {
+  var x = S.fx.r; if (!x) return '';
+  return '<div class="card"><div class="form2">' + fld('fv_d', fxT('as_on', 'As on'), x.asOn, ' type="date" onchange="S.fx.on=v(\'fv_d\');fxShow()"', 'asOn') + '</div></div><div class="banner">' + ms('info') + '<span>' + esc(fxT('reval_note', 'The difference is booked as a draft journal that someone else posts; it goes back by itself the next day.')) + '</span></div>' + (x.missing.length ? '<div class="banner bad">' + ms('warning') + '<span>' + esc(fxT('no_rate', 'Enter a rate first')) + ': ' + esc(x.missing.join(', ')) + '</span></div>' : '') +
+    (x.rows.length ? '<div class="card list">' + x.rows.map(function (r) { return '<b>' + esc((r.side === 'receivable' ? fxT('to_get', 'To receive') : fxT('to_pay', 'To pay')) + ' · ' + fxMoney(r.cur, r.fx)) + '</b>' + kv(fxT('in_books', 'In the books'), money(r.inr)) + kv('@ ' + r.rate, money(r.now)) + kv(fxT('diff', 'Difference'), money(r.diff)); }).join('') + kv(T('fs.total', 'Total'), money(x.gain)) + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') +
+    (x.done ? '<div class="card"><div class="row"><b class="grow">' + esc(x.done.no) + '</b><span class="st ' + x.done.status + '">' + esc(opt(x.done.status)) + '</span></div><button class="btn ghost" onclick="vOpen(\'' + x.done.id + '\')">' + ms('open_in_new') + esc(T('action.open', 'Open')) + '</button></div>' : x.can && Math.abs(x.gain) >= 0.01 && !x.missing.length ? '<button class="btn" onclick="fxRevalGo()">' + ms('receipt_long') + esc(fxT('reval_make', 'Make the journal')) + '</button>' : '');
+}
+function fxRevalGo() { call('fx.revalSave', { asOn: S.fx.on }, function (x) { S.fx.r = x; drawFx(); toast(opt('draft'), 'receipt_long'); }); }
 </script>
 </body>
 </html>

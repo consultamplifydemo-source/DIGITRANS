@@ -111,7 +111,7 @@ function apiPaymentQueue_(p, user) {
   var holdLab = dtSetting_(user, 'sampling.payment_hold', 'no') === 'yes', today = dtDay_();
   var bills = {}; Store.find('purchase.supplier_bill', function (b) { return b.status === 'posted'; }).forEach(function (b) { bills[b.vendor_bill_no + ' (' + b.bill_no + ')'] = b; });
   var claims = {}; Store.find('purchase.quality_claim', function (c) { return ['open', 'sent'].indexOf(c.status) >= 0; }).forEach(function (c) { claims[c.vendor_party_id] = (claims[c.vendor_party_id] || 0) + dtNum_(c.amount); });
-  var rows = Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005; }).map(function (x) {
+  var rows = Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && !dtIsFx_(x); }).map(function (x) {
     var b = bills[x.document_no] || {}, o = b.purchase_order_id ? Store.get('purchase.purchase_order', b.purchase_order_id) : null, v = dtVendorByParty_(x.party_id) || {};
     var lab = holdLab && o ? Store.find('purchase.goods_receipt', function (g) { return g.purchase_order_id === o.id && g.delivery_status === 'lab_pending'; }).length > 0 : false;
     var credit = Store.find('fin.open_item', function (y) { return y.party_id === x.party_id && y.side === 'payable' && dtNum_(y.balance) < -0.005; }).reduce(function (s, y) { return s - dtNum_(y.balance); }, 0);
@@ -125,7 +125,7 @@ function apiPaymentQueue_(p, user) {
 }
 /** Accounts confirms a payment made (in DigiTrans or outside it): the reference closes the purchase cycle. p: {id, amount?, mode, reference, paid_on, bank_account_id}. */
 function apiPaymentConfirm_(p, user) {
-  var x = Store.get('fin.open_item', p.id); if (!x || x.side !== 'payable' || x.kind !== 'bill') throw new DtError('not_found', 'Not found');
+  var x = Store.get('fin.open_item', p.id); if (!x || x.side !== 'payable' || x.kind !== 'bill' || dtIsFx_(x)) throw new DtError('not_found', 'Not found');
   if (dtNum_(x.balance) <= 0.005) throw new DtError('invalid', 'Already paid');
   var q = apiPaymentQueue_({}, user).rows.filter(function (r) { return r.id === x.id; })[0];
   if (q && q.held && !p.override) throw new DtError('invalid', 'invalid', [{ field: 'held', message: q.held + ': payment is held until the lab reports' }]);
