@@ -9409,6 +9409,19 @@ function miViews() {
   return d.views.length ? '<div class="card list">' + d.views.map(function (w, i) { return '<div class="item"><button class="linkbtn grow" style="text-align:left" onclick="miOpen(\'' + w.measure + '\',\'' + w.split + '\',' + w.months + ')"><b>' + esc(w.name) + '</b><br><span class="muted">' + esc(miM(w.measure) + (w.split ? ' · ' + miT('s_' + w.split, w.split) : '') + ' · ' + w.months + (w.mine ? '' : ' · ' + w.by)) + '</span></button>' + (w.mine ? '<button class="iconbtn" style="color:#9A3412" aria-label="' + esc(I('cancel').caption) + '" onclick="miDrop(' + i + ')">' + ms('delete') + '</button>' : '') + '</div>'; }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
 }
 function miDrop(i) { var w = S.mi.d.views[i]; call('mis.viewDrop', { id: w.id, version: w.version }, function (d) { S.mi.d.views = d.views; drawMi(); }); }
+
+/* ---------------------------------------------------------------- Drop 12.2: copy this system (DigiTrans) */
+function cyT(k, d) { return T('cpy.' + k, d); }
+PAGES.copySystem = function () { call('copy.info', {}, function (d) { S.cy = { info: d, kind: 'setup', code: '', list: null, done: 0, end: null }; drawCy(); }); };
+function drawCy() {
+  var s = S.cy, body;
+  if (s.end) body = '<div class="card list"><div class="banner ok">' + ms('check_circle') + '<span class="grow"><b>' + esc(cyT('done', 'The copy is made')) + '</b><br>DigiTrans › ' + esc(s.end.code) + '</span></div><b>' + esc(cyT('next', 'What to do next')) + '</b><ol>' + [s.end.script ? cyT('n1', 'Open the script DigiTrans App in the new folder.') : cyT('n0', 'The script could not be copied: in Drive, make a copy of DigiTrans App and move it into the new folder.'), cyT('n2', ''), cyT('n3', ''), cyT('n4', '')].map(function (x) { return '<li style="margin:6px 0">' + esc(x) + '</li>'; }).join('') + '</ol></div>';
+  else if (s.list) body = '<div class="card list"><b>' + esc(cyT('working', 'Copying')) + ' ' + s.done + ' / ' + (s.list.length + 1) + '</b>' + s.list.map(function (f, i) { return '<div class="item">' + ms(i < s.done ? 'check_circle' : i === s.done ? 'hourglass_top' : 'radio_button_unchecked') + '<span class="grow">' + esc(f.name) + '</span></div>'; }).join('') + '</div>';
+  else body = '<div class="card">' + sel('cy_k', cyT('kind', 'What to copy'), [['setup', cyT('setup', 'Our set-up, no records or people')], ['blank', cyT('blank', 'Blank: starts fresh')], ['records', cyT('records', 'Everything, for training or testing')]], s.kind, 'kind') + fld('cy_c', cyT('code', 'Code of the copy'), s.code, ' maxlength="20" autocapitalize="none"', 'code') + '<span class="muted">' + esc(cyT('sealed', 'PAN, Aadhaar, bank accounts and salaries are never copied.')) + ' ' + esc(cyT('quiet', 'Do this when nobody is working.')) + '</span><button class="btn" onclick="sendCopy()">' + ms('folder_copy') + esc(cyT('start', 'Make the copy')) + '</button></div>';
+  $('#app').innerHTML = bar(I('copy_system').caption, 'folder_copy', true) + '<main>' + body + '</main>';
+}
+function sendCopy() { var s = S.cy; s.kind = v('cy_k'); s.code = v('cy_c').trim().toLowerCase(); call('copy.start', { code: s.code, kind: s.kind }, function (d) { s.list = d.files; s.done = 0; drawCy(); cyStep(); }); }
+function cyStep() { var s = S.cy; if (s.done < s.list.length) call('copy.file', { code: s.code, key: s.list[s.done].key }, function () { s.done++; drawCy(); cyStep(); }); else call('copy.finish', { code: s.code }, function (d) { s.end = d; drawCy(); }); }
 </script>
 </body>
 </html>

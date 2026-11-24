@@ -49,14 +49,14 @@ function folderObj(id) {
     createFile: blob => { const k = nid(); files[k] = { name: blob.getName(), mime: blob.getContentType(), parent: id, bytes: blob.getBytes() }; return fileObj(k); },
     getFiles: () => iter(Object.keys(files).filter(k => files[k].parent === id && !files[k].trashed).map(fileObj)),
     getFolders: () => iter(Object.keys(folders).filter(k => folders[k].parent === id && !folders[k].trashed).map(folderObj)),
-    getName: () => folders[id].name, setTrashed: t => { folders[id].trashed = t; }, isTrashed: () => !!folders[id].trashed,
+    getParents: () => iter(folders[id].parent ? [folderObj(folders[id].parent)] : []), getName: () => folders[id].name, setTrashed: t => { folders[id].trashed = t; }, isTrashed: () => !!folders[id].trashed,
   };
 }
-function fileObj(id) { if (!files[id]) throw new Error('No item with the given ID could be found'); return { getId: () => id, getMimeType: () => files[id].mime, isTrashed: () => !!files[id].trashed, setTrashed: t => { files[id].trashed = t; }, setName: n => { files[id].name = n; }, moveTo: f => { files[id].parent = f.getId(); },
+function fileObj(id) { if (!files[id]) throw new Error('No item with the given ID could be found'); return { getId: () => id, getMimeType: () => files[id].mime, isTrashed: () => !!files[id].trashed, setTrashed: t => { files[id].trashed = t; }, setName: n => { files[id].name = n; }, setDescription: d => { files[id].desc = d; }, getDescription: () => files[id].desc || null, getParents: () => iter(files[id].parent ? [folderObj(files[id].parent)] : []), moveTo: f => { files[id].parent = f.getId(); },
   getBlob: () => ({ getBytes: () => files[id].bytes, getContentType: () => files[id].mime, getName: () => files[id].name }),
   getName: () => files[id].name, getDateCreated: () => files[id].created || new Date(0),
   makeCopy: (name, folder) => { const k = nid(), src = files[id]; let ss = null;
-    if (src.ss) { ss = new SS(name); ss.id = k; ss.sheets = src.ss.sheets.map(sh => { const c = new Sheet(sh.name); c.data = sh.data.map(r => r.slice()); c.maxC = sh.maxC; c.maxR = sh.maxR; return c; }); }
+    if (src.ss) { ss = new SS(name); ss.id = k; ss.sheets = src.ss.sheets.map(sh => { const c = new Sheet(sh.name); c.data = sh.data.map(r => r.slice()); c.maxC = sh.maxC; c.maxR = sh.maxR; c.fmt = Object.assign({}, sh.fmt); c.dv = Object.assign({}, sh.dv); c.prot = sh.prot; return c; }); }
     files[k] = { name, mime: src.mime, parent: folder ? folder.getId() : src.parent, ss, bytes: src.bytes, created: new Date() }; return fileObj(k); } }; }
 folders.root = { name: 'My Drive', parent: null };
 global.DriveApp = { getRootFolder: () => folderObj('root'), getFileById: fileObj, getFolderById: folderObj };
@@ -76,7 +76,7 @@ global.Utilities = {
   base64Encode: b => Buffer.from(b.map(x => x & 255)).toString('base64')
 };
 const trig = [];
-global.ScriptApp = { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => trig, newTrigger: h => { const t = { getHandlerFunction: () => h }; const b = { timeBased: () => b, everyMinutes: () => b, everyHours: () => b, atHour: () => b, everyDays: () => b, inTimezone: () => b, create: () => { trig.push(t); return t; } }; return b; } };
+global.ScriptApp = { getScriptId: () => global.__SCRIPT || '', getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => trig, newTrigger: h => { const t = { getHandlerFunction: () => h }; const b = { timeBased: () => b, everyMinutes: () => b, everyHours: () => b, atHour: () => b, everyDays: () => b, inTimezone: () => b, create: () => { trig.push(t); return t; } }; return b; } };
 global.Logger = { log: m => console.log(m) };
 module.exports = { files, folders, props, calls, SS, Sheet, folderObj };
 const cache = {};

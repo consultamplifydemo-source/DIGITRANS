@@ -8,12 +8,17 @@ var DT = {
   CONFIG_NAME: 'demo_config',
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
-  DD_VERSION: '1.53',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: '1.54',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
 };
 
 function dtProps_() { return PropertiesService.getScriptProperties(); }
+/** Drop 12.2: whose system this script runs: the code is kept in the script's properties of a copy (startCopy), else the one above. */
+var DT_CLIENT_ = null;
+function dtClient_() { if (!DT_CLIENT_) { var c = ''; try { c = dtProps_().getProperty('CLIENT_CODE') || ''; } catch (e) { c = ''; } DT_CLIENT_ = c || DT.CLIENT; } return DT_CLIENT_; }
+function dtRootPath_() { return dtClient_() === DT.CLIENT ? DT.ROOT_PATH : [DT.ROOT_PATH[0], dtClient_()]; }
+function dtConfigName_() { return dtClient_() === DT.CLIENT ? DT.CONFIG_NAME : dtClient_() + '_config'; }
 
 function dtUuid_() { return Utilities.getUuid(); }
 

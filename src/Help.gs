@@ -1426,6 +1426,18 @@ var HELP_TOPICS = [
     tips: ['You see only the figures whose records you may see.'],
     rel: ['finals', 'registers', 'stores_dash'] },
 
+  { id: 'copy_system', g: 'admin', tiles: ['copy_system'], icon: 'folder_copy', pages: ['copySystem'], t: 'Copy this system', by: ['cfg.module_switch.switch'],
+    kw: 'copy clone new client training test system duplicate blank',
+    sum: 'Make another system for a new client, or one to train or test on. Only DigiTrans can.',
+    steps: [
+      ['Pick what to copy', 'Our set-up without records or people, a blank system, or everything.'],
+      ['Give it a code', 'The code names its folder and files. Make the copy, and wait until every file is done.'],
+      ['Start it', 'Follow the steps shown: open its script, run startCopy, deploy it, sign in and complete the Company page.']
+    ],
+    ifs: [['It stopped in the middle', 'Remove the new folder in Drive and start again.'], ['The sealed values are missing', 'They are never copied. Enter them in the copy if they are needed.']],
+    tips: ['A copy never changes this system.'],
+    rel: ['switches'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

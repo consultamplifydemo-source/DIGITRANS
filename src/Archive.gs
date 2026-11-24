@@ -66,7 +66,7 @@ var Archive = {
     if (id) ss = Config.open(id);
     else {
       if (!create) return null;
-      var name = DT.CLIENT + '_' + t.schema + '_archive', folder = dtFolder_(DT.ROOT_PATH.concat(['data']), true);
+      var name = dtClient_() + '_' + t.schema + '_archive', folder = dtFolder_(dtRootPath_().concat(['data']), true);
       var f = dtFindSheetFile_(folder, name);
       ss = f ? SpreadsheetApp.openById(f.getId()) : SpreadsheetApp.create(name);
       if (!f) DriveApp.getFileById(ss.getId()).moveTo(folder);

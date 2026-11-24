@@ -23,18 +23,18 @@ var DT_NEW_COLUMN_DEFAULTS = { country_code: 'IN', has_whatsapp: false, tax_incl
 function setupAll() {
   var t0 = Date.now();
   var log = [];
-  var root = dtFolder_(DT.ROOT_PATH, false);
-  var cfgFolder = dtFolder_(DT.ROOT_PATH.concat(['config']), false);
-  var dataFolder = dtFolder_(DT.ROOT_PATH.concat(['data']), false);
-  var cfgFile = dtFindSheetFile_(cfgFolder, DT.CONFIG_NAME);
-  if (!cfgFile) throw new Error('Put the data dictionary in DigiTrans › demo › config as a Google Sheet named ' + DT.CONFIG_NAME);
+  var root = dtFolder_(dtRootPath_(), false);
+  var cfgFolder = dtFolder_(dtRootPath_().concat(['config']), false);
+  var dataFolder = dtFolder_(dtRootPath_().concat(['data']), false);
+  var cfgFile = dtFindSheetFile_(cfgFolder, dtConfigName_());
+  if (!cfgFile) throw new Error('Put the data dictionary in DigiTrans › demo › config as a Google Sheet named ' + dtConfigName_());
   var cfg = SpreadsheetApp.openById(cfgFile.getId());
   cfg.setSpreadsheetTimeZone('Asia/Kolkata');
   var props = dtProps_();
   props.setProperty('ROOT_ID', root.getId());
   props.setProperty('CONFIG_ID', cfg.getId());
-  props.setProperty('DOCS_FOLDER_ID', dtFolder_(DT.ROOT_PATH.concat(['documents']), false).getId());
-  props.setProperty('BACKUP_FOLDER_ID', dtFolder_(DT.ROOT_PATH.concat(['backup']), false).getId());
+  props.setProperty('DOCS_FOLDER_ID', dtFolder_(dtRootPath_().concat(['documents']), false).getId());
+  props.setProperty('BACKUP_FOLDER_ID', dtFolder_(dtRootPath_().concat(['backup']), false).getId());
   if (!props.getProperty('ENC_KEY')) props.setProperty('ENC_KEY', dtRandomToken_() + dtRandomToken_());
 
   // 1. Keep the dictionary's catalogue tabs as read-only sources named dd_<tab>,
@@ -66,7 +66,7 @@ function setupAll() {
   files['cfg'] = cfg;
   function fileFor(schema, split) {
     if (schema === 'cfg') return cfg;
-    var name = DT.CLIENT + '_' + schema + (split === 'fy' ? '_' + fy : '');
+    var name = dtClient_() + '_' + schema + (split === 'fy' ? '_' + fy : '');
     if (files[name]) return files[name];
     var folder = split === 'fy' ? yearFolder : dataFolder;
     var f = dtFindSheetFile_(folder, name);
@@ -131,7 +131,7 @@ function setupAll() {
   if (typeof repairShiftedRows === 'function') log = log.concat(repairShiftedRows(function (full) {
     var sc = full.split('.')[0], tb = full.split('.')[1], hit = ddt.filter(function (x) { return x.schema === sc && x.table === tb; })[0];
     if (!hit) return null;
-    var name = sc === 'cfg' ? null : DT.CLIENT + '_' + sc + (hit.split === 'fy' ? '_' + fy : '');
+    var name = sc === 'cfg' ? null : dtClient_() + '_' + sc + (hit.split === 'fy' ? '_' + fy : '');
     var ss = sc === 'cfg' ? cfg : files[name]; return ss ? ss.getSheetByName(tb) : null;
   }));
   // 6. Seed data (only into empty tabs).
@@ -141,7 +141,7 @@ function setupAll() {
   if (typeof dtGroupTopUp_ === 'function') log = log.concat(dtGroupTopUp_());
 
   // 7. Scheduled jobs.
-  dtEnsureTriggers_();
+  if (props.getProperty('COPY_KIND') !== 'records') dtEnsureTriggers_();   // Drop 12.2: a copy with the records does nothing by itself
 
   props.setProperty('SETUP_DONE_AT', new Date().toISOString());
   props.setProperty('DD_VERSION', typeof DT_DICTIONARY !== 'undefined' ? DT_DICTIONARY.version : 'dd-1.0');
