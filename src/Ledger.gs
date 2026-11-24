@@ -82,12 +82,13 @@ var Ledger = {
     return fy;
   },
   /** Refuse postings into a closed year or a locked month. */
-  checkOpen: function (user, date, module) {
+  checkOpen: function (user, date, module, closing) {
     var fy = Ledger.year(user, date);
+    if (closing) return fy;   // Drop 10.8: the closing entry of a locked year, and its reversal
     if (fy.status !== 'open') throw new DtError('period', 'The year ' + fy.name + ' is ' + fy.status);
-    var d = new Date(date), m = d.getMonth() + 1;
+    var d = new Date(date), m = d.getMonth() + 1, area = typeof PE_AREA_ !== 'undefined' ? PE_AREA_[module] || '-' : '-';
     var locked = Store.find('fin.period_lock', function (l) {
-      return l.company_id === user.companyId && l.fiscal_year_id === fy.id && Number(l.period) === m && (l.module === 'all' || l.module === module);
+      return l.company_id === user.companyId && l.fiscal_year_id === fy.id && Number(l.period) === m && (l.module === 'all' || l.module === module || l.module === area);
     });
     if (locked.length) throw new DtError('period', 'This month is locked for ' + (module || 'all'));
     return fy;
@@ -103,7 +104,7 @@ var Ledger = {
    */
   post: function (tx, user, j) {
     var date = j.date || new Date();
-    var fy = Ledger.checkOpen(user, date, j.module || 'all');
+    var fy = Ledger.checkOpen(user, date, j.module || 'all', j.closing);
     var dr = 0, cr = 0;
     j.lines = j.lines.filter(function (l) { return Math.round((Number(l.debit || 0) + Number(l.credit || 0)) * 100) !== 0; });
     j.lines.forEach(function (l) {

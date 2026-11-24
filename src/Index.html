@@ -7661,7 +7661,7 @@ function vKeep() {
   if (!$('#vf_narr')) return;
   f.date = v('vf_date'); f.narration = v('vf_narr');
   ['bank', 'to', 'amount', 'party', 'billno', 'billdate', 'tds'].forEach(function (k) { if ($('#vf_' + k)) f[k] = v('vf_' + k); });
-  if ($('#vf_rcm')) f.reverse_charge = $('#vf_rcm').checked;
+  if ($('#vf_rcm')) f.reverse_charge = $('#vf_rcm').checked; if ($('#vf_rev')) f.reverse_on = v('vf_rev');
   f.lines.forEach(function (l, i) { ['led', 'dr', 'cr', 'amt', 'cc', 'gst', 'itc', 'hsn'].forEach(function (k) { if ($('#vl_' + k + i)) l[k] = v('vl_' + k + i); }); });
 }
 function vLineHtml(l, i) {
@@ -7706,7 +7706,7 @@ function drawVoucherForm() {
     '<div class="form2">' + fld('vf_billno', T('field.vendor_bill_no', "Vendor's bill number"), f.billno || '', '', 'vendor_bill_no') + fld('vf_billdate', T('field.vendor_bill_date', "Vendor's bill date"), f.billdate || '', ' type="date"', 'vendor_bill_date') + '</div>' +
     chk('vf_rcm', acT('reverse_charge', 'GST under reverse charge (we pay it)'), f.reverse_charge) +
     (lk.tdsOn ? sel('vf_tds', 'TDS', [['', T('field.as_vendor', 'As the vendor')]].concat(lk.tds.map(function (t) { return [t.id, t.name]; })), f.tds, 'tds_tax_code_id') : '');
-  html += fld('vf_narr', acT('narration', 'Narration'), f.narration, '', 'narration') + '</div>';
+  html += fld('vf_narr', acT('narration', 'Narration'), f.narration, '', 'narration') + (f.kind === 'journal' ? fld('vf_rev', peT('reverse_on', 'Reverse by itself on'), f.reverse_on || '', ' type="date"', 'reverse_on') + '<span class="muted">' + esc(peT('reverse_note', 'For accruals and provisions: usually the first day of next month. Leave blank if it stays.')) + '</span>' : '') + '</div>';
   if (f.kind !== 'contra') html += '<div class="card">' + f.lines.map(vLineHtml).join('') + addLink('add', acT('add_line', 'Add a line'), 'vKeep();S.vf.lines.push({});drawVoucherForm()') + '<div class="list" id="vf_tot">' + vTotHtml() + '</div></div>';
   html += '<div class="card"><b>' + esc(acT('attach', 'Attach the bill or proof')) + '</b>' + (f.attached || []).map(function (a) { return '<span class="muted">' + ms('attach_file', 'font-size:16px') + ' ' + esc(a.name) + '</span>'; }).join('') +
     f.files.map(function (a) { return '<span>' + ms('attach_file', 'font-size:16px') + ' ' + esc(a.name) + '</span>'; }).join('') +
@@ -7724,7 +7724,7 @@ function saveVoucher() {
     return { ledger_id: l.led || '', debit: l.dr || '', credit: l.cr || '', amount: l.amt || '', cost_centre_id: l.cc || '', tax_code_id: l.gst || '', itc: l.itc || 'eligible', hsn_sac: l.hsn || '' };
   });
   call('vouchers.save', { id: f.id || null, version: f.version, kind: f.kind, voucher_date: f.date, narration: f.narration, bank_account_id: f.bank || '', to_bank_account_id: f.to || '', amount: f.amount || '',
-    party_id: f.party || '', vendor_bill_no: f.billno || '', vendor_bill_date: f.billdate || '', reverse_charge: !!f.reverse_charge, tds_tax_code_id: f.tds || '', lines: lines, files: f.files }, function (d) {
+    party_id: f.party || '', vendor_bill_no: f.billno || '', vendor_bill_date: f.billdate || '', reverse_charge: !!f.reverse_charge, tds_tax_code_id: f.tds || '', reverse_on: f.reverse_on || '', lines: lines, files: f.files }, function (d) {
     S.vv = d; S.stack.pop(); go('voucherView'); toast(d.no + ' · ' + T('msg.saved', 'Saved'), 'save');
   });
 }
@@ -7740,10 +7740,11 @@ PAGES.voucherView = function () {
     (bill ? '<div class="list">' + kv(T('field.amount', 'Amount'), money(d.taxable)) + kv('GST' + (d.reverseCharge ? ' (' + esc(acT('reverse_charge', 'GST under reverse charge (we pay it)')) + ')' : ''), money(d.tax)) + (d.tds ? kv('TDS', '− ' + money(d.tds)) : '') +
       kv(T('field.net_payable', 'Payable'), '<b>' + money(d.payable) + '</b>') + (d.dueDate ? kv(T('field.due', 'Due'), fdate(d.dueDate)) : '') + '</div>' : kv(T('field.total_short', 'Total'), money(d.total))) + '</div>' +
     (d.attachments.length ? '<div class="card list">' + d.attachments.map(function (a) { return '<button class="item" style="width:100%;text-align:left" onclick="vFile(\'' + a.fileId + '\')">' + ms('attach_file') + '<span class="grow">' + esc(a.name) + '</span></button>'; }).join('') + '</div>' : '') +
-    '<p class="muted">' + esc(T('field.raised_by', 'Raised by')) + ' ' + esc(d.raisedBy) + (d.postedBy ? ' · ' + esc(acT('post', 'Post')) + ': ' + esc(d.postedBy) : '') + (d.cancelReason ? ' · ' + esc(d.cancelReason) : '') + '</p>' +
+    '<p class="muted">' + esc(T('field.raised_by', 'Raised by')) + ' ' + esc(d.raisedBy) + (d.postedBy ? ' · ' + esc(acT('post', 'Post')) + ': ' + esc(d.postedBy) : '') + (d.cancelReason ? ' · ' + esc(d.cancelReason) : '') + (d.reversedNo ? '<br>' + esc(peT('reversed_by', 'Reversed by') + ' ' + d.reversedNo) : d.reverseOn ? '<br>' + esc(peT('reverse_on', 'Reverse by itself on')) + ' ' + fdate(d.reverseOn) : '') + '</p>' +
     (d.status === 'draft' && d.mine ? '<span class="muted">' + esc(acT('someone_else', 'Someone else in Accounts posts it')) + '</span>' : '') +
     '<div class="row wrap noprint">' + (d.canEdit ? '<button class="btn ghost grow" onclick="vEdit()">' + ms('edit') + esc(I('edit').caption) + '</button>' : '') +
     (d.canPost ? '<button class="btn grow" onclick="vPost()">' + ms('task_alt') + esc(acT('post', 'Post')) + '</button>' : '') +
+    (d.canRepeat ? '<button class="btn ghost grow" onclick="vRepeatOpen()">' + ms('event_repeat') + esc(peT('repeat', 'Repeat every month')) + '</button>' : '') +
     (d.canReverse ? '<button class="btn ghost grow" onclick="vReverse()">' + ms('undo') + esc(T('action.reverse', 'Reverse')) + '</button>' : '') +
     (d.canCancel ? '<button class="btn ghost grow" onclick="vCancel()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') +
     '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div></main>';
@@ -7754,7 +7755,7 @@ function vEdit() {
   vLookups(function () {
     var bank = d.lines.length && d.kind === 'contra' ? null : null;
     S.vf = { id: d.id, version: d.version, no: d.no, kind: d.kind, date: isoDay(d.date), narration: d.narration, bank: d.bankAccountId, party: d.partyId, billno: d.billNo, billdate: d.billDate ? isoDay(d.billDate) : '',
-      reverse_charge: d.reverseCharge, tds: d.tdsCodeId, files: [], attached: d.attachments, amount: d.kind === 'contra' ? d.total : '',
+      reverse_charge: d.reverseCharge, reverse_on: d.reverseOn, tds: d.tdsCodeId, files: [], attached: d.attachments, amount: d.kind === 'contra' ? d.total : '',
       to: d.kind === 'contra' ? ((S.vlk.banks.filter(function (b) { return b.ledgerId === (d.lines.filter(function (l) { return l.debit; })[0] || {}).ledgerId; })[0] || {}).id || '') : '',
       lines: d.lines.filter(function (l) { return !((d.kind === 'payment' || d.kind === 'receipt') && S.vlk.banks.some(function (b) { return b.ledgerId === l.ledgerId; }) && l.ledgerId === ((S.vlk.banks.filter(function (b) { return b.id === d.bankAccountId; })[0] || {}).ledgerId)); })
         .map(function (l) { return { led: l.ledgerId, dr: l.debit || '', cr: l.credit || '', amt: d.kind === 'journal' ? '' : (l.debit || l.credit), cc: l.costCentreId, gst: l.taxCodeId, itc: l.itc, hsn: l.hsn }; }) };
@@ -8051,7 +8052,7 @@ function fsBody() {
     return '<table class="rg"><thead><tr><th>' + esc(acT('ledger', 'Ledger')) + '</th><th class="n">' + esc(fsT('opening', 'Opening')) + '</th><th class="n">' + esc(acT('debit', 'Debit')) + '</th><th class="n">' + esc(acT('credit', 'Credit')) + '</th><th class="n">' + esc(fsT('closing', 'Closing')) + '</th></tr></thead><tbody>' +
       t.rows.map(function (x) {
         var h = x.group !== grp ? '<tr><td colspan="5"><b>' + esc(x.group) + '</b></td></tr>' : ''; grp = x.group;
-        return h + '<tr><td>' + esc(x.code + ' · ' + x.name) + '</td><td class="n">' + esc(drcr(x.opening)) + '</td><td class="n">' + (x.debit ? money(x.debit) : '') + '</td><td class="n">' + (x.credit ? money(x.credit) : '') + '</td><td class="n">' + esc(drcr(x.closing)) + '</td></tr>';
+        return h + '<tr><td>' + esc(x.id ? x.code + ' · ' + x.name : peT('earlier', 'Profit of earlier years, not yet closed')) + '</td><td class="n">' + esc(drcr(x.opening)) + '</td><td class="n">' + (x.debit ? money(x.debit) : '') + '</td><td class="n">' + (x.credit ? money(x.credit) : '') + '</td><td class="n">' + esc(drcr(x.closing)) + '</td></tr>';
       }).join('') + '<tr class="tot"><td colspan="2"><b>' + esc(fsT('total', 'Total')) + '</b></td><td class="n">' + money(t.totals.debit) + '</td><td class="n">' + money(t.totals.credit) + '</td><td class="n"><b>' + money(t.totals.dr) + ' Dr<br>' + money(t.totals.cr) + ' Cr</b></td></tr></tbody></table>' +
       (Math.abs(t.diff) > 0.005 ? '<div class="banner">' + ms('warning') + '<span>' + esc(fsT('unbalanced', 'Does not balance by')) + ' ' + money(Math.abs(t.diff)) + '</span></div>' : '');
   }
@@ -8061,7 +8062,7 @@ function fsBody() {
       a.rows.map(function (x) { return '<tr><td>' + esc(x.kind === 'msme' ? fsT('msme', 'Micro and small enterprises') : x.kind === 'others' ? fsT('others', 'Others') : opt('undisputed')) + '</td>' + a.buckets.map(function (k) { return '<td class="n">' + fsAmt(x.b[k]) + '</td>'; }).join('') + '<td class="n"><b>' + fsAmt(x.total) + '</b></td></tr>'; }).join('') + '</tbody></table>';
   };
   return d.notes.map(function (n) {
-    return '<p><b>' + esc(T('field.note', 'Note')) + ' ' + n.no + ' · ' + esc(opt(n.line)) + '</b></p><table class="rg">' + fsHead(false) + '<tbody>' + n.rows.map(function (x) { return fsRow(x.name === 'profit' && !x.code ? esc(fsT('profit_ytd', 'Profit for the year so far')) : esc(x.code + ' · ' + x.name), null, x.cur, x.prev); }).join('') + '</tbody></table>';
+    return '<p><b>' + esc(T('field.note', 'Note')) + ' ' + n.no + ' · ' + esc(opt(n.line)) + '</b></p><table class="rg">' + fsHead(false) + '<tbody>' + n.rows.map(function (x) { return fsRow(x.name === 'earlier' && !x.code ? esc(peT('earlier', 'Profit of earlier years, not yet closed')) : x.name === 'profit' && !x.code ? esc(fsT('profit_ytd', 'Profit for the year so far')) : esc(x.code + ' · ' + x.name), null, x.cur, x.prev); }).join('') + '</tbody></table>';
   }).join('') + age(d.ageing.receivable, fsT('ageing_recv', 'Trade receivables ageing')) + age(d.ageing.payable, fsT('ageing_pay', 'Trade payables ageing'));
 }
 /** The tab on screen as rows for Excel. */
@@ -8703,6 +8704,87 @@ function faClsOpen(i) {
 function saveFaCls() { var c = S.fa.ci < 0 ? {} : S.fa.d.classes[S.fa.ci]; call('fa.classSave', { id: c.id, version: c.version, name: v('fa_name'), method: v('fa_met'), life: v('fa_life'), residualPct: v('fa_rp'), assetLedgerId: v('fa_al'), accLedgerId: v('fa_dl'), blockId: v('fa_blk'), status: v('fa_stat') }, faSaved); }
 function faBlkOpen(i) { var b = i < 0 ? {} : S.fa.d.blocks[i]; S.fa.bi = i; openModal(b.name || faT('block', 'Income-tax block'), 'account_balance', fld('fa_name', T('field.name', 'Name'), b.name, '', 'name') + fld('fa_rate', faT('rate', 'Rate % a year'), b.rate, ' inputmode="decimal"', 'rate') + faStop(b) + '<button class="btn" onclick="saveFaBlk()">' + ms('save') + esc(I('save').caption) + '</button>'); }
 function saveFaBlk() { var b = S.fa.bi < 0 ? {} : S.fa.d.blocks[S.fa.bi]; call('fa.blockSave', { id: b.id, version: b.version, name: v('fa_name'), rate: v('fa_rate'), status: v('fa_stat') }, faSaved); }
+
+/* ---------------------------------------------------------------- Drop 10.8: month and year end */
+function peT(k, d) { return T('pe.' + k, d); }
+PAGES.periodEnd = function () { S.pe = { tab: (S.pe || {}).tab || 'months', year: (S.pe || {}).year || '', m: {} }; peLoad(); };
+function peLoad() { call('pe.get', { year: S.pe.year }, function (d) { S.pe.d = d; peShow(); }); }
+function peTab(t) { S.pe.tab = t; peShow(); }
+function peShow() {
+  var t = S.pe.tab;
+  if (t === 'recurring') call('pe.recurList', {}, peRecurSet); else if (t === 'stock') call('pe.stock', { asOn: S.pe.on || '' }, peStockSet); else if (t === 'years') call('pe.years', {}, peYearsSet); else drawPe();
+}
+function peRecurSet(x) { S.pe.r = x; drawPe(); }
+function peStockSet(x) { S.pe.s = x; S.pe.on = x.asOn; drawPe(); }
+function peYearsSet(x) { S.pe.y = x; drawPe(); }
+function drawPe() {
+  var s = S.pe, c = s.d.can, tabs = [['months', 'Months'], ['recurring', 'Recurring and prepaid', c.recurView], ['stock', 'Closing stock', c.stockView], ['years', 'Year end']].filter(function (t) { return t[2] !== false; });
+  $('#app').innerHTML = bar(I('period_end').caption, 'event_available', true) + '<main><div class="chips noprint" role="group">' + tabs.map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="peTab(\'' + t[0] + '\')">' + esc(peT(t[0], t[1])) + '</button>'; }).join('') + '</div>' +
+    (s.tab === 'months' ? peMonths() : s.tab === 'recurring' ? peRecur() : s.tab === 'stock' ? peStock() : peYears()) + '</main>';
+}
+function peChecks(list) {
+  return list.map(function (c) {
+    return '<div class="item"' + (c.page && PAGES[c.page] && !c.done ? ' role="button" tabindex="0" onclick="go(\'' + c.page + '\')" style="cursor:pointer"' : '') + '>' + ms(c.done ? 'check_circle' : c.must ? 'error' : 'radio_button_unchecked', 'font-size:22px;color:' + (c.done ? '#2F6B27' : c.must ? '#B42318' : '#9A3412')) + '<span class="grow" style="min-width:0">' + esc(peT(c.key, c.key)) + (!c.done && c.must ? '<br><span class="muted">' + esc(peT('must', 'Needed before closing')) + '</span>' : '') + '</span><b>' + (c.done ? esc(peT('done', 'Done')) : c.amount ? money(c.amount) : c.count ? c.count : esc(peT('todo', 'To do'))) + '</b></div>';
+  }).join('');
+}
+/* ---- months */
+function peName(p) { var x = p.split('-'); try { return new Date(Number(x[0]), Number(x[1]) - 1, 1).toLocaleDateString(S.lang === 'hi' ? 'hi-IN' : S.lang === 'ml' ? 'ml-IN' : 'en-IN', { month: 'long', year: 'numeric' }); } catch (e) { return p; } }
+function peMonths() {
+  var d = S.pe.d;
+  return (d.years.length > 1 ? '<div class="card">' + sel('pe_y', peT('year', 'Year'), d.years.map(function (y) { return [y.start, y.name]; }), (d.years.filter(function (y) { return y.name === d.year; })[0] || {}).start, 'year', ' onchange="S.pe.year=v(\'pe_y\');S.pe.m={};peLoad()"') + '</div>' : '') + '<div class="banner">' + ms('info') + '<span>' + esc(peT('lock_note', 'Nothing dated in a locked month can be posted or changed.')) + '</span></div>' +
+    d.months.map(function (m) {
+      var all = m.locks.some(function (l) { return l.area === 'all'; }), ck = S.pe.m[m.period];
+      return '<div class="card list"><div class="row"><b class="grow">' + esc(peName(m.period)) + '</b><span class="st ' + (m.locks.length ? 'locked' : 'open') + '">' + ms(m.locks.length ? 'lock' : 'lock_open', 'font-size:16px') + ' ' + esc(m.locks.length ? peT('locked', 'Locked') : peT('open', 'Open')) + '</span></div>' +
+        m.locks.map(function (l) { return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:150px">' + esc(peT('area_' + l.area, l.area)) + '<br><span class="muted">' + fdate(l.on) + ' · ' + esc(l.by) + '</span></span>' + (d.can.lock && d.status === 'open' ? '<button class="btn ghost" onclick="peUnlock(\'' + l.id + '\',' + l.version + ')">' + ms('lock_open') + esc(peT('unlock', 'Open again')) + '</button>' : '') + '</div>'; }).join('') +
+        (ck ? '<b>' + esc(peT('before', 'Before you lock')) + '</b>' + peChecks(ck) : '') + (all ? '' : '<div class="row wrap">' + (ck ? '' : '<button class="btn ghost grow" onclick="peMonth(\'' + m.period + '\')">' + ms('checklist') + esc(peT('before', 'Before you lock')) + '</button>') + (d.can.lock && d.status === 'open' ? '<button class="btn ghost grow" onclick="peLockOpen(\'' + m.period + '\')">' + ms('lock') + esc(peT('lock', 'Lock')) + '</button>' : '') + '</div>') + '</div>';
+    }).join('');
+}
+function peMonth(p) { call('pe.month', { period: p }, function (x) { S.pe.m[p] = x.checks; drawPe(); }); }
+function peLockOpen(p) { openModal(peT('lock', 'Lock') + ' · ' + peName(p), 'lock', sel('pe_area', peT('area', 'What to lock'), ['all', 'sales', 'purchase', 'payroll', 'bank'].map(function (a) { return [a, peT('area_' + a, a)]; }), 'all', 'area') + '<button class="btn" onclick="peLockGo(\'' + p + '\')">' + ms('lock') + esc(peT('lock', 'Lock')) + '</button>'); }
+function peLockGo(p) { call('pe.lock', { period: p, area: v('pe_area') }, function (d) { closeModal(); S.pe.d = d; drawPe(); toast(peT('locked', 'Locked'), 'lock'); }); }
+function peUnlock(id, ver) { var w = ask(T('field.reason', 'Why')); if (w === null) return; call('pe.unlock', { id: id, version: ver, reason: w }, function (d) { S.pe.d = d; drawPe(); }); }
+/* ---- recurring and prepaid */
+function peRecur() {
+  var r = S.pe.r, c = S.pe.d.can; if (!r) return '';
+  return '<div class="banner">' + ms('info') + '<span>' + esc(peT('draft_note', 'Each one comes as a draft that someone else posts.')) + '</span></div>' + (c.recur ? '<button class="btn" onclick="peSpreadOpen()">' + ms('calendar_view_month') + esc(peT('spread', 'Spread a prepaid expense')) + '</button>' : '') +
+    (r.rows.length ? '<div class="card list">' + r.rows.map(function (x, i) { return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:170px;overflow-wrap:anywhere"><b>' + esc(x.name) + '</b> <span class="st ' + x.status + '">' + esc(opt(x.status)) + '</span><br><span class="muted">' + esc([opt(x.kind), peT('made', 'Made') + ' ' + x.made + (x.months ? ' / ' + x.months : ''), x.next ? peT('next', 'Next') + ' ' + fdate(x.next) : '', x.by].filter(Boolean).join(' · ')) + '</span>' + (x.problem ? '<br>' + ms('warning', 'font-size:16px;color:#B42318') + ' ' + esc(x.problem) : '') + '</span><b>' + money(x.amount) + '</b>' + (c.recurEdit && x.status !== 'finished' ? '<button class="btn ghost" onclick="peRecurStat(' + i + ')">' + ms(x.status === 'active' ? 'pause' : 'play_arrow') + esc(x.status === 'active' ? peT('stop', 'Stop') : peT('start', 'Start again')) + '</button>' : '') + '</div>'; }).join('') + '</div>' : emptyCard('event_repeat', 'msg.none', 'Nothing yet'));
+}
+function peSpreadOpen() {
+  var r = S.pe.r, leds = [['', '—']].concat(r.ledgers.map(function (l) { return [l.id, (l.code ? l.code + ' · ' : '') + l.name]; }));
+  openModal(peT('spread', 'Spread a prepaid expense'), 'calendar_view_month', '<span class="muted">' + esc(peT('spread_note', 'Book the whole amount to Prepaid expenses when you pay it; here it goes to the expense month by month.')) + '</span><div class="form2">' + fld('pe_name', T('field.name', 'Name'), '', '', 'name') + fld('pe_total', peT('spread_total', 'Amount to spread'), '', ' inputmode="decimal"', 'total') + fld('pe_months', peT('spread_months', 'Over how many months'), 12, ' inputmode="numeric"', 'months') + fld('pe_from', T('field.from', 'From'), r.today, ' type="date"', 'from') + fld('pe_day', peT('day', 'Day of the month'), 31, ' inputmode="numeric"', 'day') + sel('pe_exp', peT('expense', 'Expense ledger'), leds, '', 'expense') + sel('pe_pre', peT('prepaid', 'Prepaid ledger'), leds, r.prepaidId, 'prepaid') + '</div><button class="btn" onclick="savePeSpread()">' + ms('save') + esc(I('save').caption) + '</button>');
+}
+function savePeSpread() { call('pe.recurSave', { name: v('pe_name'), total: v('pe_total'), months: v('pe_months'), from: v('pe_from'), day: v('pe_day'), expense: v('pe_exp'), prepaid: v('pe_pre') }, function (x) { closeModal(); peRecurSet(x); toast(T('msg.saved', 'Saved'), 'check'); }); }
+function peRecurStat(i) { var x = S.pe.r.rows[i]; call('pe.recurStatus', { id: x.id, version: x.version, status: x.status === 'active' ? 'stopped' : 'active' }, peRecurSet); }
+function vRepeatOpen() { var d = S.vv; openModal(peT('repeat', 'Repeat every month'), 'event_repeat', '<span class="muted">' + esc(peT('draft_note', 'Each one comes as a draft that someone else posts.')) + '</span><div class="form2">' + fld('pe_name', T('field.name', 'Name'), d.narration.slice(0, 60), '', 'name') + fld('pe_day', peT('day', 'Day of the month'), Number(isoDay(d.date).slice(8)), ' inputmode="numeric"', 'day') + fld('pe_from', T('field.from', 'From'), '', ' type="date"', 'from') + fld('pe_to', T('field.to', 'To'), '', ' type="date"', 'to') + '</div><button class="btn" onclick="saveVRepeat()">' + ms('save') + esc(I('save').caption) + '</button>'); }
+function saveVRepeat() { call('pe.recurSave', { voucherId: S.vv.id, name: v('pe_name'), day: v('pe_day'), from: v('pe_from'), to: v('pe_to') }, function () { closeModal(); toast(T('msg.saved', 'Saved'), 'event_repeat'); }); }
+/* ---- closing stock */
+function peStock() {
+  var s = S.pe.s; if (!s) return '';
+  if (s.draft) return '<div class="card list"><b>' + esc(peT('stock', 'Closing stock') + ' · ') + fdate(s.draft.asOn) + '</b>' + s.draft.lines.map(function (l) { return kv(l.item + ' · ' + l.qty, money(l.cost) + ' → ' + money(l.cost - l.down)); }).join('') + kv(peT('write_down', 'Write-down'), money(s.draft.total)) + kv(peT('change', 'To post now'), money(s.draft.change)) + '<div class="row wrap">' + (s.can.post && !s.draft.mine ? '<button class="btn grow" onclick="peStockPost()">' + ms('task_alt') + esc(faT('post', 'Post')) + '</button>' : '<span class="muted grow">' + esc(faT('else_posts', 'Someone else in Accounts posts it')) + '</span>') + (s.draft.mine || s.can.post ? '<button class="btn ghost" onclick="peStockDrop()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') + '</div></div>';
+  var rows = s.rows.filter(function (r) { return S.pe.all || r.why.length || r.nrv !== ''; });
+  return '<div class="card">' + fld('pe_on', T('field.date', 'Date'), s.asOn, ' type="date" onchange="S.pe.on=v(\'pe_on\');peShow()"', 'asOn') + '<span class="muted">' + esc(peT('nrv_note', 'Stock is shown at cost or at what it would fetch, whichever is lower. Enter what one unit would fetch for anything below its cost.')) + '</span>' + kv(peT('standing', 'Already written down'), money(s.standing)) + (S.pe.all ? '' : '<button class="btn ghost" onclick="S.pe.all=true;drawPe()">' + ms('inventory_2') + esc(peT('all_items', 'All stock')) + ' · ' + s.rows.length + '</button>') + '</div>' +
+    (rows.length ? '<div class="card list">' + rows.map(function (r) { return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:170px;overflow-wrap:anywhere"><b>' + esc(r.item) + '</b> · ' + r.qty + ' ' + esc(r.uom) + '<br><span class="muted">' + esc(peT('cost', 'Cost')) + ' ' + money(r.cost) + ' (' + money(r.each) + ')' + (r.price ? ' · ' + esc(T('field.rate', 'Rate')) + ' ' + money(r.price) : '') + r.why.map(function (w) { return '<br>' + ms('warning', 'font-size:16px;color:#9A3412') + ' ' + esc(peT(w, w)); }).join('') + '</span></span><input class="inl" style="width:110px;text-align:right" data-nrv="' + r.itemId + '" data-f="nrv_' + r.itemId + '" inputmode="decimal" aria-label="' + esc(peT('fetch', 'Would fetch (each)')) + '" placeholder="' + esc(peT('fetch', 'Would fetch (each)')) + '" value="' + r.nrv + '"></div>'; }).join('') + (s.can.save ? '<button class="btn" onclick="savePeStock()">' + ms('save') + esc(I('save').caption) + '</button>' : '') + '</div>' : emptyCard('inventory_2', 'msg.none', 'Nothing yet'));
+}
+function savePeStock() { var lines = Array.prototype.map.call(document.querySelectorAll('[data-nrv]'), function (e) { return { itemId: e.getAttribute('data-nrv'), nrv: e.value }; }); call('pe.stockSave', { asOn: S.pe.s.asOn, lines: lines }, peStockSet); }
+function peStockPost() { var d = S.pe.s.draft; call('pe.stockPost', { id: d.id, version: d.version }, peStockSet); }
+function peStockDrop() { var d = S.pe.s.draft; call('pe.stockDrop', { id: d.id, version: d.version }, peStockSet); }
+/* ---- year end */
+function peYears() {
+  var x = S.pe.y; if (!x) return '';
+  return (x.canNew ? '<button class="btn ghost" onclick="call(\'pe.newYear\',{},peYearsSet)">' + ms('add') + esc(peT('new_year', 'Open the new year')) + '</button>' : '') + x.years.map(function (y, i) {
+    return '<div class="card list"><div class="row"><b class="grow">' + esc(y.name) + '</b><span class="st ' + y.status + '">' + esc(opt(y.status)) + '</span></div><span class="muted">' + fdate(y.start) + ' – ' + fdate(y.end) + (y.lockedBy && y.status === 'locked' ? ' · ' + esc(y.lockedBy) : '') + (y.closedBy ? ' · ' + esc(y.closedBy) : '') + '</span>' + (y.reopen ? '<span class="muted">' + esc(peT('reopen', 'Open the year again') + ': ' + y.reopen) + '</span>' : '') +
+      (y.profit === null ? '' : kv(y.status === 'closed' ? peT('profit', 'Profit moved to reserves') : peT('profit_now', 'Profit so far'), money(y.profit))) + (y.checks ? peChecks(y.checks) : '') +
+      (y.status === 'open' && y.checks && x.can.lock ? '<span class="muted">' + esc(peT('close_note', 'Closing moves the profit or loss to reserves and lets nothing more be posted in the year.')) + '</span><button class="btn" onclick="peYear(' + i + ',\'pe.yearLock\')">' + ms('lock') + esc(peT('close_lock', 'Lock the year for closing')) + '</button>' : '') +
+      (y.status === 'locked' ? (x.can.close && !y.mineLock ? '<button class="btn" onclick="peYear(' + i + ',\'pe.yearClose\',1)">' + ms('task_alt') + esc(peT('close_go', 'Close the year')) + '</button>' : '<span class="muted">' + esc(peT('else_closes', 'Someone in management closes it')) + '</span>') + (x.can.lock ? '<button class="btn ghost" onclick="peYear(' + i + ',\'pe.yearUnlock\',2)">' + ms('lock_open') + esc(peT('unlock_year', 'Take the lock off')) + '</button>' : '') : '') +
+      (y.status === 'closed' && x.can.close ? '<button class="btn ghost" onclick="peYear(' + i + ',\'pe.yearReopen\',2)">' + ms('undo') + esc(peT('reopen', 'Open the year again')) + '</button>' : '') + '</div>';
+  }).join('');
+}
+function peYear(i, act, how) {
+  var y = S.pe.y.years[i], o = { id: y.id, version: y.version };
+  if (how === 2) { var w = ask(T('field.reason', 'Why')); if (w === null) return; o.reason = w; }
+  if (how === 1 && !confirm(peT('close_go', 'Close the year') + ' ' + y.name + '?')) return;
+  call(act, o, function (x) { peYearsSet(x); toast(T('msg.saved', 'Saved'), 'check'); call('pe.get', { year: S.pe.year }, function (d) { S.pe.d = d; }); });
+}
 
 </script>
 </body>

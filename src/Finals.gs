@@ -93,11 +93,16 @@ function apiFsGet_(p, user) {
   if (to < from) throw new DtError('invalid', 'invalid', [{ field: 'to', message: 'The end is before the start' }]);
   if (fy && from < dtDay_(fy.start_date)) throw new DtError('invalid', 'invalid', [{ field: 'from', message: 'Pick dates within one financial year (from ' + dtYmd_(fy.start_date) + ')' }]);
   var LL = dtFsLedgers_(user), L = LL.led, je = {};
-  Store.find('fin.journal_entry', function () { return true; }).forEach(function (e) { je[e.id] = { d: dtDay_(e.posting_date), o: e.voucher_type === 'opening' }; });
+  Store.find('fin.journal_entry', function () { return true; }).forEach(function (e) { je[e.id] = { d: dtDay_(e.posting_date), o: e.voucher_type === 'opening', c: e.voucher_type === 'closing' }; });
+  // Drop 10.8: income and expenses of earlier years belong to reserves (moved there by the closing entry, or still to be); this year's closing entry is left out
+  var yS = fy ? dtDay_(fy.start_date) : from, pS = new Date(yS.getFullYear() - 1, yS.getMonth(), yS.getDate()), own = dtPeYearRows_(user).some(function (y) { return dtDay_(y.end_date) < yS; }), brought = 0, priorBrought = 0, bk = {};
   var close = {}, start = {}, mvDr = {}, mvCr = {}, plMove = {}, cfStart = {};
   Store.find('fin.journal_line', function (l) { return !!L[l.ledger_id]; }).forEach(function (l) {
     var e = je[l.journal_entry_id]; if (!e || e.d > to) return;
-    var id = l.ledger_id, d = dtNum_(l.debit), c = dtNum_(l.credit), n = Ledger.r2(d - c);
+    var id = l.ledger_id, d = dtNum_(l.debit), c = dtNum_(l.credit), n = Ledger.r2(d - c), isPl = L[id].nature === 'income' || L[id].nature === 'expense';
+    if (e.c && e.d >= yS) return;
+    if (own && e.d < yS && !(e.c && e.d >= pS)) { if (isPl && e.d < pS) priorBrought = Ledger.r2(priorBrought + n); else bk[id] = Ledger.r2((bk[id] || 0) + n); }
+    if (isPl && e.d < yS) { brought = Ledger.r2(brought + n); return; }
     close[id] = Ledger.r2((close[id] || 0) + n);
     var before = e.d < from;
     if (before || e.o) { start[id] = Ledger.r2((start[id] || 0) + n); cfStart[id] = Ledger.r2((cfStart[id] || 0) + n); }
@@ -110,10 +115,12 @@ function apiFsGet_(p, user) {
     .map(function (l) { return { id: l.id, code: l.code, name: l.name, group: l.group, nature: l.nature, opening: start[l.id] || 0, debit: mvDr[l.id] || 0, credit: mvCr[l.id] || 0, closing: close[l.id] || 0 }; });
   var tbT = { opening: 0, debit: 0, credit: 0, dr: 0, cr: 0 };
   tbRows.forEach(function (r) { tbT.opening = Ledger.r2(tbT.opening + r.opening); tbT.debit = Ledger.r2(tbT.debit + r.debit); tbT.credit = Ledger.r2(tbT.credit + r.credit); if (r.closing > 0) tbT.dr = Ledger.r2(tbT.dr + r.closing); else tbT.cr = Ledger.r2(tbT.cr - r.closing); });
+  if (Math.abs(brought) > 0.005) { tbRows.push({ id: '', code: '', name: 'earlier', group: '', nature: 'equity', opening: brought, debit: 0, credit: 0, closing: brought }); tbT.opening = Ledger.r2(tbT.opening + brought); if (brought > 0) tbT.dr = Ledger.r2(tbT.dr + brought); else tbT.cr = Ledger.r2(tbT.cr - brought); }
   // ---- last year
   var pl = dtFsPriorLabel_(fy), prior = {}, prows = dtFsPriorRows_(user, pl.label);
   prows.forEach(function (r) { prior[r.ledger_id] = Ledger.r2((prior[r.ledger_id] || 0) + dtNum_(r.debit) - dtNum_(r.credit)); });
-  var hasPrior = prows.length > 0;
+  if (own) prior = bk;   // Drop 10.8: last year is in these books
+  var hasPrior = own || prows.length > 0;
   var credit = function () { return -1; }, debit = function () { return 1; }, bsSign = function (l) { return l.nature === 'asset' ? 1 : -1; };
   // ---- profit and loss
   var plCur = { inc: dtFsByLine_(L, plMove, ['income'], credit), exp: dtFsByLine_(L, plMove, ['expense'], debit) };
@@ -127,9 +134,9 @@ function apiFsGet_(p, user) {
   // ---- balance sheet: profit of the year so far inside other equity
   var plYtd = {}; Object.keys(close).forEach(function (id) { if (L[id] && (L[id].nature === 'income' || L[id].nature === 'expense')) plYtd[id] = close[id]; });
   var profitYtd = 0; Object.keys(plYtd).forEach(function (id) { profitYtd = Ledger.r2(profitYtd - plYtd[id]); });
-  var priorProfit = hasPrior ? plP.profit : 0;
+  var priorProfit = hasPrior ? plP.profit : 0, earlier = -brought, priorEarlier = own ? -priorBrought : 0;
   var bsCur = dtFsByLine_(L, close, ['asset', 'liability', 'equity'], bsSign), bsPrev = dtFsByLine_(L, prior, ['asset', 'liability', 'equity'], bsSign);
-  bsCur.lines.other_equity = Ledger.r2((bsCur.lines.other_equity || 0) + profitYtd); bsPrev.lines.other_equity = Ledger.r2((bsPrev.lines.other_equity || 0) + priorProfit);
+  bsCur.lines.other_equity = Ledger.r2((bsCur.lines.other_equity || 0) + profitYtd + earlier); bsPrev.lines.other_equity = Ledger.r2((bsPrev.lines.other_equity || 0) + priorProfit + priorEarlier);
   // notes: a number for each line with a figure
   var notes = [], noteOf = {}, addNote = function (line, cur, prev, extra) {
     var map = {}; (cur || []).forEach(function (x) { map[x.id] = { code: x.code, name: x.name, cur: x.amount, prev: 0 }; });
@@ -145,6 +152,7 @@ function apiFsGet_(p, user) {
       var lines = pt.lines.map(function (ln) {
         var c = bsCur.lines[ln] || 0, pv = bsPrev.lines[ln] || 0;
         var extra = ln === 'other_equity' && (profitYtd || priorProfit) ? [{ code: '', name: 'profit', cur: profitYtd, prev: priorProfit }] : null;
+        if (ln === 'other_equity' && (Math.abs(earlier) > 0.005 || Math.abs(priorEarlier) > 0.005)) extra = (extra || []).concat([{ code: '', name: 'earlier', cur: earlier, prev: priorEarlier }]);
         var no = Math.abs(c) > 0.005 || Math.abs(pv) > 0.005 ? addNote(ln, bsCur.leds[ln], bsPrev.leds[ln], extra) : '';
         pc = Ledger.r2(pc + c); pp = Ledger.r2(pp + pv);
         return { line: ln, note: no, cur: c, prev: pv };
@@ -187,7 +195,7 @@ function apiFsGet_(p, user) {
   return {
     from: dtYmd_(from), to: dtYmd_(to), fyStart: fy ? dtYmd_(fy.start_date) : '', fyName: fy ? fy.name : '', today: dtYmd_(dtDay_()),
     company: (function () { var co = dtCompanyNow_(); return { name: co.legal_name || co.trade_name || '', cin: co.cin || '' }; })(),
-    prior: { label: pl.label, end: pl.end ? dtYmd_(pl.end) : '', has: hasPrior, canEdit: user.can('fin.prior_balance.create') || user.can('fin.prior_balance.edit') },
+    prior: { label: pl.label, end: pl.end ? dtYmd_(pl.end) : '', has: hasPrior, own: own, canEdit: !own && (user.can('fin.prior_balance.create') || user.can('fin.prior_balance.edit')) },
     tb: { rows: tbRows, totals: tbT, diff: Ledger.r2(tbT.dr - tbT.cr) },
     pl: profitLoss,
     bs: { sides: bs, profitYtd: profitYtd, diff: Ledger.r2(bs[1].cur - bs[0].cur), diffPrev: hasPrior ? Ledger.r2(bs[1].prev - bs[0].prev) : 0 },

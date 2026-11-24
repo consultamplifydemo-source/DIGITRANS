@@ -91,7 +91,7 @@ function setupAll() {
   ddt.forEach(function (t, i) {
     var ss = fileFor(t.schema, t.split);
     var key0 = t.schema + '|' + (t.split === 'fy' ? fy : '');
-    if (i < doneTabs) { if (!fileMap.some(function (m) { return m.key === key0; })) fileMap.push({ key: key0, schema: t.schema, fy: t.split === 'fy' ? fy : '', id: ss.getId() }); return; }
+    if (i < doneTabs && !(t.split === 'fy' && !ss.getSheetByName(t.table))) { if (!fileMap.some(function (m) { return m.key === key0; })) fileMap.push({ key: key0, schema: t.schema, fy: t.split === 'fy' ? fy : '', id: ss.getId() }); return; }
     if (Date.now() - t0 > 270000) {
       props.setProperty('SETUP_TABS', ver + '|' + i);
       throw new Error('Time limit near: run setupAll again to continue. Tabs checked so far: ' + i + ' of ' + ddt.length + (log.length ? ' (' + log.join('; ') + ')' : '') + '.');
@@ -310,6 +310,7 @@ function jobNightly() {
   var started = Date.now(), first = Jobs.sysUser(); if (!first) return;
   // group-wide: cut-off saves and the GST rate book (kept for the whole group)
   Jobs.run('recovery', function () { return dtRecoverTx_(first); });
+  if (typeof dtYearFiles_ === 'function') Jobs.run('year_files', function () { return dtYearFiles_(); });   // Drop 10.8
   Jobs.run('gst_rates', function () { return dtHsnPromote_(first); });
   // Drop 8.6.1: every other step once per group company, with that company in scope
   Jobs.eachCompany(function (user, sfx) { jobNightlyFor_(user, sfx, started); });
@@ -318,6 +319,7 @@ function jobNightly() {
 function jobNightlyFor_(user, sfx, started) {
   var run = function (job, fn) { return Jobs.run(job + sfx, fn); };
   run('settings', function () { return typeof dtSettingsPromote_ === 'function' ? dtSettingsPromote_(user) : 0; });
+  if (typeof dtPeNightly_ === 'function') run('period_end', function () { return dtPeNightly_(user); });   // Drop 10.8
   if (typeof dtChequesNightly_ === 'function') run('cheques', function () { return dtChequesNightly_(user); });   // Drop 10.4
   if (typeof dtSourcingNightly_ === 'function') run('sourcing', function () { return dtSourcingNightly_(user); });
   if (typeof dtLabNightly_ === 'function') run('lab', function () { return dtLabNightly_(user); });

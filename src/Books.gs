@@ -56,10 +56,11 @@ function apiBooksLookups_(p, user) {
 /** p: {ledgerId, from, to}. The ledger with its opening balance, each entry with a running balance, and the closing balance. */
 function apiBooksLedger_(p, user) {
   var led = Store.get('mdm.ledger', p.ledgerId); if (!led || led.company_id !== user.companyId) throw new DtError('invalid', 'invalid', [{ field: 'ledgerId', message: 'Pick a ledger' }]);
-  var per = dtBooksPeriod_(user, p), je = dtJournalsById_(), opening = 0, rows = [];
+  var per = dtBooksPeriod_(user, p), je = dtJournalsById_(), opening = 0, rows = [], nat = dtLedgerNature_(dtLedgerGroupsById_(user), led), fy0 = dtPeYearOf_(user, per.from), yr0 = (nat === 'income' || nat === 'expense') && fy0 ? dtDay_(fy0.start_date) : null;   // Drop 10.8: they start afresh each year
   Store.find('fin.journal_line', function (l) { return l.ledger_id === led.id; }).forEach(function (l) {
     var e = je[l.journal_entry_id]; if (!e) return;
     var d = dtDay_(e.posting_date), n = Ledger.r2(dtNum_(l.debit) - dtNum_(l.credit));
+    if (yr0 && d < yr0) return;
     if (d < per.from) { opening = Ledger.r2(opening + n); return; }
     if (d >= per.end) return;
     rows.push({ e: e, l: l, d: d });

@@ -103,6 +103,7 @@ var TILES = [
   { a: 'books', p: 'fin.journal_entry.view', g: 'accounts', page: 'books' },   // Drop 10.2
   { a: 'statements', test: function (u) { var s = typeof dtSides_ === 'function' ? dtSides_(u) : {}; return u.can('fin.open_item.view') && !!(s.receivable || s.payable); }, g: 'accounts', page: 'statements' },
   { a: 'petty_cash', test: function (u) { return u.can('fin.voucher.create') || u.can('mdm.bank_account.edit') || Store.find('mdm.bank_account', function (b) { return b.custodian_user_id === u.id; }).length > 0; }, g: 'accounts', page: 'pettyCash' },
+  { a: 'period_end', p: 'fin.period_lock.view', g: 'accounts', page: 'periodEnd' },   // Drop 10.8
   { a: 'fixed_assets', p: 'fin.depreciation_run.view', mod: 'X2', g: 'accounts', page: 'fixedAssets' },   // Drop 10.7
   { a: 'tds_returns', p: 'fin.tds_challan.view', g: 'accounts', page: 'tdsReturns' },   // Drop 10.6
   { a: 'gst_returns', p: 'fin.gst_return.view', g: 'accounts', page: 'gstReturns' },   // Drop 10.5
@@ -196,6 +197,7 @@ function api(action, payload, token) {
       (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
       (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
       (typeof CLAIM_ACTIONS !== 'undefined' && CLAIM_ACTIONS[action]) ||
+      (typeof PERIOD_ACTIONS !== 'undefined' && PERIOD_ACTIONS[action]) ||
       (typeof FA_ACTIONS !== 'undefined' && FA_ACTIONS[action]) ||
       (typeof TDS_ACTIONS !== 'undefined' && TDS_ACTIONS[action]) ||
       (typeof GST_ACTIONS !== 'undefined' && GST_ACTIONS[action]) ||

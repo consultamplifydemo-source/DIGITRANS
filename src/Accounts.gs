@@ -52,8 +52,13 @@ function dtLedgerRefs_(user) {
 function dtLedgerBalances_(user, openingOnly) {
   var je = null;
   if (openingOnly) { je = {}; Store.find('fin.journal_entry', function (e) { return e.voucher_type === 'opening'; }).forEach(function (e) { je[e.id] = true; }); }
-  var b = {};
-  Store.find('fin.journal_line', function (l) { return !je || je[l.journal_entry_id]; }).forEach(function (l) { b[l.ledger_id] = Ledger.r2((b[l.ledger_id] || 0) + dtNum_(l.debit) - dtNum_(l.credit)); });
+  var b = {}, skip = {}, pl = {};
+  if (!openingOnly) {   // Drop 10.8: income and expense ledgers show this financial year only
+    var byG = dtLedgerGroupsById_(user), fs = dtFyNow_(user), start = fs ? dtDay_(fs.start_date) : null;
+    Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId; }).forEach(function (l) { var n = dtLedgerNature_(byG, l); if (n === 'income' || n === 'expense') pl[l.id] = true; });
+    if (start) Store.find('fin.journal_entry', function (e) { return e.voucher_type === 'closing' || dtDay_(e.posting_date) < start; }).forEach(function (e) { skip[e.id] = true; });
+  }
+  Store.find('fin.journal_line', function (l) { return (!je || je[l.journal_entry_id]) && !(pl[l.ledger_id] && skip[l.journal_entry_id]); }).forEach(function (l) { b[l.ledger_id] = Ledger.r2((b[l.ledger_id] || 0) + dtNum_(l.debit) - dtNum_(l.credit)); });
   return b;
 }
 function dtLedgerGroupsById_(user) { var m = {}; Store.find('mdm.ledger_group', function (g) { return g.company_id === user.companyId; }).forEach(function (g) { m[g.id] = g; }); return m; }
@@ -320,6 +325,12 @@ function apiVoucherSave_(p, user) {
   if (!narr) errs.push({ field: 'narration', message: 'Say what it is for' });
   var plan = dtVoucherPlan_(user, kind, p, errs, old && old.id), files = dtVoucherFilesIn_(p.files, errs);
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  if (kind === 'journal') {   // Drop 10.8: reverses itself on a later day
+    var ron = p.reverse_on ? dtDateIn_(p.reverse_on) : '';
+    if (ron === 'bad' || (ron && ron <= dtDay_(plan.head.voucher_date))) throw new DtError('invalid', 'invalid', [{ field: 'reverse_on', message: 'Pick a day after the voucher' }]);
+    plan.head.reverse_on = ron || '';
+  }
+  if (typeof DT_PE_REC_ !== 'undefined' && DT_PE_REC_) plan.head.recurring_voucher_id = DT_PE_REC_;
   var date = plan.head.voucher_date, made = [];
   if (files.length) {
     var folder = dtVoucherFolder_(date);
@@ -430,7 +441,7 @@ function apiVoucherGet_(p, user) {
     partyId: v.party_id || '', party: v.party_id ? dtParty_(v.party_id).name : '', billNo: v.vendor_bill_no || '', billDate: v.vendor_bill_date || '', reverseCharge: dtBool_(v.reverse_charge),
     tdsCodeId: v.tds_tax_code_id || '', tds: dtNum_(v.tds_amount), taxable: dtNum_(v.taxable_value), tax: dtNum_(v.tax_total), total: dtNum_(v.total_value), dueDate: v.due_date || '',
     payable: v.kind === 'expense_bill' ? Ledger.r2(dtNum_(v.taxable_value) + (dtBool_(v.reverse_charge) ? 0 : dtNum_(v.tax_total)) - dtNum_(v.tds_amount)) : null,
-    raisedBy: names[v.created_by] || '', postedBy: names[v.posted_by] || '', postedAt: v.posted_at || '', mine: mine, cancelReason: v.cancel_reason || '',
+    raisedBy: names[v.created_by] || '', postedBy: names[v.posted_by] || '', postedAt: v.posted_at || '', mine: mine, cancelReason: v.cancel_reason || '', reverseOn: v.reverse_on ? dtYmd_(v.reverse_on) : '', reversedNo: v.reversed_voucher_id ? (Store.get('fin.voucher', v.reversed_voucher_id) || {}).voucher_no || '' : '', canRepeat: v.status === 'posted' && !v.reverse_on && ['journal', 'contra', 'payment', 'receipt'].indexOf(v.kind) >= 0 && user.can('fin.recurring_voucher.create'),
     waitingFor: appr && appr.status === 'submitted' ? Store.find('wf.approval_step', function (s) { return s.approval_request_id === appr.id && !s.decision; }).map(function (s) { return names[s.assignee_user_id]; }) : [],
     attachments: dtPayJson_(v.attachments, []).map(function (a) { return { fileId: a.fileId, name: a.name, kb: a.kb }; }),
     lines: lines.map(function (l) {
@@ -440,7 +451,7 @@ function apiVoucherGet_(p, user) {
     }),
     canEdit: v.status === 'draft' && mine && user.can('fin.voucher.create'), canPost: v.status === 'draft' && !mine && user.can('fin.voucher.post'),
     canCancel: (v.status === 'draft' || v.status === 'awaiting_approval') && (mine || user.can('fin.voucher.post')),
-    canReverse: v.status === 'posted' && ['journal', 'contra', 'payment', 'receipt'].indexOf(v.kind) >= 0 && user.can('fin.voucher.create') };
+    canReverse: v.status === 'posted' && ['journal', 'contra', 'payment', 'receipt'].indexOf(v.kind) >= 0 && !v.reverse_on && user.can('fin.voucher.create') };
 }
 
 /** p: {kind: 'expense_bill' | 'vouchers' (the rest) | one kind, status}. */
@@ -475,6 +486,7 @@ function apiVoucherCancel_(p, user) {
 function apiVoucherReverse_(p, user) {
   var v = Store.get('fin.voucher', p.id); if (!v || v.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
   if (v.status !== 'posted' || ['journal', 'contra', 'payment', 'receipt'].indexOf(v.kind) < 0) throw new DtError('invalid', 'Only a posted journal, contra, payment or receipt can be reversed here');
+  if (v.reversed_voucher_id || v.reverse_on) throw new DtError('invalid', v.reversed_voucher_id ? 'It is already reversed' : 'It reverses itself on ' + dtFmt_(v.reverse_on));
   var why = String(p.reason || '').trim();
   if (!why) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why it is reversed' }]);
   var lines = dtVoucherLines_(v.id), res = {};

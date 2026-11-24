@@ -245,4 +245,19 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   person are in their exit clearance.
 - Seed step 45. Not in 10.7: part of an asset sold, revaluation and impairment, component accounting, shift allowance, additional
   depreciation for tax, deferred tax, leases, loans against assets, maintenance and insurance, transfer to another GSTIN (needs a bill).
-  Entries on 1500 and 1510 of an earlier year are read from that year's book only after 10.8 carries them forward.
+  (Entries on 1500 and 1510 of an earlier year are read since 10.8.)
+
+## As built: 10.8 (dd-1.46)
+- **Years**: the files of every year are read together, so balances, dues, stock, reconciliations and capital goods carry on by themselves
+  and no opening journal is needed. A new year's files are made on 1 April (until then the last ones are used), the financial year a
+  month before; number series begin again from the same patterns. Files hold what was entered in that year; reports go by date.
+- **Months**: locked for everything or for sales, purchase and stock, payroll or receipts and payments, with a list of what is still to
+  do; opened again with a reason while the year is open.
+- **Accruals** reverse themselves on their day. **Recurring** journals, payments, receipts and contras, and prepaid amounts spread over
+  months, come as drafts in the name of who set them up and are posted by someone else.
+- **Closing stock**: the write-down to what stock would fetch is a provision; each check restates it and posts the change.
+- **Year end**: locked by the Accounts Manager when nothing is waiting, closed by management: profit to retained earnings. Opened again
+  with a reason (reversing entry) while the next year is open. Statements of the year leave its closing entry out; until it is closed
+  the next year shows the profit as not yet closed. Last year's column comes from these books.
+- Seed step 46. Not in 10.8: setting old years aside, dividends and appropriations (a journal), income tax and deferred tax provision
+  (a journal), an automatic checklist for GST credit reclaimed across years, recurring expense bills.

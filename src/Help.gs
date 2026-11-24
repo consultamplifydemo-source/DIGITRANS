@@ -1281,6 +1281,25 @@ var HELP_TOPICS = [
     tips: ['An asset kept by a person shows in their clearance when they leave.'],
     rel: ['opening', 'vouchers', 'finals'] },
 
+  { id: 'period_end', g: 'accounts', tiles: ['period_end'], icon: 'event_available', pages: ['periodEnd'], t: 'Month and year end', by: ['fin.period_lock.edit', 'mdm.fiscal_year.close'],
+    kw: 'month end year end lock period close year reopen accrual provision prepaid recurring reverse closing stock net realisable value retained earnings carry forward',
+    sum: 'Finish each month and close the year: lock what is done, spread prepaid expenses, check the closing stock, move the profit to reserves.',
+    steps: [
+      ['Before you lock', 'Tap Month and year end and Before you lock on a month. It shows what is still to do; tap a line to open that screen.'],
+      ['Lock', 'The Accounts Manager locks everything, or only sales, purchase, payroll or bank. Nothing dated in that month can then be posted there.'],
+      ['Accruals', 'In a journal, fill Reverse by itself on. On that day it reverses itself.'],
+      ['Recurring and prepaid', 'On a posted voucher tap Repeat every month, or here spread a prepaid expense over its months. Each one comes as a draft.'],
+      ['Closing stock', 'Pick the date. Enter what one unit would fetch for items below their cost; someone else posts the write-down.'],
+      ['Year end', 'When the year is over and the list is done, the Accounts Manager locks the year. Then someone in management closes it.']
+    ],
+    ifs: [
+      ['An entry was forgotten in a locked month', 'The Accounts Manager opens the month again with a reason, and locks it after.'],
+      ['The auditor wants a change after closing', 'Management opens the year again with a reason; make the entry, lock and close again.'],
+      ['A recurring voucher was not made', 'The reason is shown beside it and sent to Accounts. Put it right and tap Start again.']
+    ],
+    tips: ['The new year and its files are made by themselves. Work goes on from 1 April while last year is still being finished.'],
+    rel: ['vouchers', 'finals', 'fixed_assets'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

@@ -79,7 +79,14 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "name|text|Y|||||e.g. 2026-27",
  "start_date|date|Y|||||",
  "end_date|date|Y|||||",
- "status|text|Y||open,locked,closed|||",
+ "status|text|Y||open,locked,closed|||Drop 10.8: locked = everything is in, waiting to be closed; closed = profit moved to reserves",
+ "locked_by|uuid||mdm.user||||",
+ "locked_at|timestamptz||||||",
+ "closed_by|uuid||mdm.user||||",
+ "closed_at|timestamptz||||||",
+ "closing_entry_id|uuid||fin.journal_entry||||computed",
+ "profit|numeric(18,2)||||||computed: moved to reserves at closing",
+ "reopen_reason|text||||||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
  "document_type|text|Y||sales_order,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset|||More types added per phase",
@@ -1829,6 +1836,7 @@ t("fin","period_lock","Period lock","D2","C1",True,False,"none","","company",Fal
  "module|text|Y||all,sales,purchase,payroll,bank|||",
  "locked_on|date|Y|||||",
  "locked_by|uuid|Y|mdm.user||||",
+ "unlock_reason|text||||||Drop 10.8: why it was opened again",
 ], unique="company_id,fiscal_year_id,period,module")
 t("fin","voucher","Voucher","D2","C1",True,True,"none","voucher_no","branch",False,[
  "voucher_no|text|Y|||||Drop 10.1: from the number series of its kind",
@@ -1854,6 +1862,9 @@ t("fin","voucher","Voucher","D2","C1",True,True,"none","voucher_no","branch",Fal
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "cancel_reason|text||||||",
  "tds_base|numeric(18,2)||||C2|||Drop 10.6: computed: what the TDS was worked out on",
+ "reverse_on|date||||||Drop 10.8: a journal that reverses itself on this day (accruals, provisions)",
+ "reversed_voucher_id|uuid||fin.voucher||||computed: the reversal",
+ "recurring_voucher_id|uuid||fin.recurring_voucher||||Made from this recurring voucher",
 ], unique="company_id,voucher_no")
 t("fin","voucher_line","Voucher line","D2","C1",True,True,"none","","branch",False,[
  "voucher_id|uuid|Y|fin.voucher||||",
@@ -2472,6 +2483,40 @@ t("hr","employee_account","Loan or advance","D6","C8",True,False,"none","","comp
  "journal_entry_id|uuid||fin.journal_entry||||The payment of the money lent",
  "paid_on|date||||||",
  "status|text|Y||pending,sanctioned,running,closed,rejected,withdrawn,transferred|||sanctioned: waiting to be paid out; running: being recovered; transferred: what was owed moved to a group company with the person",
+])
+t("fin","recurring_voucher","Recurring voucher","D2","C1",True,False,"none","","company",False,[
+ "name|text|Y|||||Drop 10.8",
+ "kind|text|Y||journal,payment,receipt,contra|||",
+ "payload|jsonb|Y|||||What each voucher carries",
+ "day_of_month|smallint|Y|||||1 to 31; a shorter month takes its last day",
+ "from_date|date|Y|||||",
+ "to_date|date||||||",
+ "spread_total|numeric(18,2)||||||A prepaid amount spread over the months",
+ "months|smallint||||||",
+ "made_count|integer||||||computed",
+ "last_made_on|date||||||computed: the last date a voucher was made for",
+ "last_problem|text||||||computed: why the last one could not be made",
+ "raised_by|uuid|Y|mdm.user||||The vouchers are raised in this person's name; someone else posts them",
+ "status|text|Y||active,stopped,finished|||",
+])
+t("fin","stock_nrv","Closing stock check","D2","C1",True,False,"none","","company",False,[
+ "as_on|date|Y|||||Drop 10.8: stock at the lower of cost and what it would fetch",
+ "total|numeric(18,2)|Y|||||computed: the write-down needed",
+ "change_amount|numeric(18,2)|Y|||||computed: posted (the write-down needed less what stood before)",
+ "raised_by|uuid|Y|mdm.user||||",
+ "posted_by|uuid||mdm.user||||",
+ "posted_at|timestamptz||||||",
+ "journal_entry_id|uuid||fin.journal_entry||||",
+ "status|text|Y||draft,posted,cancelled|||",
+])
+t("fin","stock_nrv_line","Closing stock line","D2","C1",True,False,"none","","company",False,[
+ "stock_nrv_id|uuid|Y|fin.stock_nrv||||Drop 10.8",
+ "item_id|uuid|Y|mdm.item||||",
+ "qty|numeric(18,4)|Y|||||",
+ "cost_value|numeric(18,2)|Y|||||",
+ "nrv_rate|numeric(18,4)|Y|||||What one stock unit would fetch, less the cost to sell it",
+ "write_down|numeric(18,2)|Y|||||computed",
+ "reason|text||||||",
 ])
 t("mdm","it_block","Income-tax block","D2","X2",True,False,"none","","company",True,[
  "name|text|Y|||||Drop 10.7",

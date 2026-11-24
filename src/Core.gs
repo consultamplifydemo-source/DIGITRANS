@@ -55,11 +55,14 @@ var Config = {
     if (!f) { f = {}; dtReadTab_(Config.configSS().getSheetByName('files')).rows.forEach(function (r) { f[r.schema + '|' + (r.fiscal_year || '')] = r.spreadsheet_id; }); Cache_.put('files', f); }
     Config._files = f; return f;
   },
+  /** The year files of a schema, oldest first, up to this year. */
+  yearKeys: function (schema) { var cur = dtFyLabel_(); return Object.keys(Config.files()).filter(function (k) { var m = /^(.+)\|(\d{4}-\d{2})$/.exec(k); return m && m[1] === schema && m[2] <= cur; }).sort(); },
   ssFor: function (full, fy) {
     var t = Config.table(full);
     if (t.schema === 'cfg') return Config.configSS();
     var key = t.schema + '|' + (t.split === 'fy' ? (fy || dtFyLabel_()) : '');
     var id = Config.files()[key];
+    if (!id && t.split === 'fy' && !fy) { var ls = Config.yearKeys(t.schema); id = ls.length ? Config.files()[ls[ls.length - 1]] : ''; }   // Drop 10.8: until the new year's file is made, the last one
     if (!id) throw new Error('No file for ' + key + '. Run the year roll or setup.');
     return Config.open(id);
   },
@@ -88,11 +91,18 @@ var Store = {
     var co = Store._co; if (!co || Store.SHARED[full]) return null;
     return function (r) { return !r.company_id || r.company_id === co; };
   },
+  /** Drop 10.8: the tabs of a table split by year, oldest first (notices of last year only through April). */
+  _years: function (full) {
+    var t = Config.table(full), keys = Config.yearKeys(t.schema), out = [];
+    if (full === 'wf.notification' && new Date().getMonth() !== 3) keys = keys.slice(-1);
+    keys.forEach(function (k) { var sh = Config.open(Config.files()[k]).getSheetByName(t.table); if (sh) out.push(sh); });
+    return out;
+  },
   _sheet: function (full) { return Config.ssFor(full).getSheetByName(Config.table(full).table); },
   all: function (full, withDeleted) {
     if (!Store._memo[full]) {
       var t = Config.table(full), useCache = t.cache, rows = useCache ? Cache_.get('t' + (DT.DD_VERSION || '') + ':' + full) : null;
-      if (!rows) { rows = dtReadTab_(Store._sheet(full)).rows; if (useCache) Cache_.put('t' + (DT.DD_VERSION || '') + ':' + full, rows); }
+      if (!rows) { rows = t.split === 'fy' ? Store._years(full).reduce(function (a, sh) { return a.concat(dtReadTab_(sh).rows); }, []) : dtReadTab_(Store._sheet(full)).rows; if (useCache) Cache_.put('t' + (DT.DD_VERSION || '') + ':' + full, rows); }
       Store._memo[full] = rows;
     }
     var v = Store._vis(full);
@@ -134,7 +144,16 @@ var Store = {
     // the tab (between setupAll and a redeploy) then writes each value under its own column, and a missing column stays blank.
     var lc = sh.getLastColumn(), own = lc ? sh.getRange(1, 1, 1, lc).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
     if (own.length && own[0] === 'id') header = own;
-    if (updates.length) {
+    if (updates.length && t.split === 'fy') {   // Drop 10.8: each row in the file of the year it was entered
+      var open = updates.slice();
+      Store._years(full).reverse().forEach(function (ys) {
+        if (!open.length) return;
+        var rowOf = {}, hd = ys.getRange(1, 1, 1, ys.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
+        dtReadTab_(ys).rows.forEach(function (r) { rowOf[r.id] = r._row; });
+        open = open.filter(function (u) { if (!rowOf[u.id]) return true; ys.getRange(rowOf[u.id], 1, 1, hd.length).setValues([hd.map(function (h) { return Store._cell(u.row[h]); })]); return false; });
+      });
+      if (open.length) throw new Error('Row vanished: ' + full + ' ' + open[0].id);
+    } else if (updates.length) {
       var at = {}, known = updates.every(function (u) { return u.at && String(sh.getRange(u.at, 1).getValue()) === String(u.id); });
       if (known) updates.forEach(function (u) { at[u.id] = u.at; });   // rows read by Store.tail: write in place without reading the whole tab
       else dtReadTab_(sh).rows.forEach(function (r) { at[r.id] = r._row; });
@@ -321,6 +340,8 @@ var Audit = {
   append: function (tx, user) {
     if (!tx.audit.length) return;
     var sh = Store._sheet('wf.audit_log'), last = sh.getLastRow(), seq = 0, prev = 'GENESIS';
+    // Drop 10.8: the chain runs on from the last year's file
+    if (last < 2) { var ys = Store._years('wf.audit_log').filter(function (x) { return x.getLastRow() > 1; }); if (ys.length) { sh = ys[ys.length - 1]; last = sh.getLastRow(); } }
     if (last > 1) {
       var header = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
       var lr = sh.getRange(last, 1, 1, header.length).getValues()[0];

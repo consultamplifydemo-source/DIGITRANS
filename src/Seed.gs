@@ -935,7 +935,23 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
       }
     }
   });
+  // 46. Drop 10.8: month and year end, every company: prepaid, accrued, provision for stock, retained earnings and stock written down.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    var g46 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g46[g.name] = g; });
+    var led46 = {}, set46 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led46[String(l.code)] = l; });
+    tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set46[x.key] = x; });
+    DROP108_LEDGERS_.forEach(function (x) {
+      if (set46[x[5]] || !g46[x[2]]) return;
+      var l = Object.keys(led46).map(function (k) { return led46[k]; }).filter(function (z) { return String(z.name).toLowerCase() === x[1].toLowerCase() && z.ledger_type === x[3]; })[0];
+      if (!l) { var n46 = Number(x[0]); while (led46[String(n46)]) n46++; l = { company_id: company.id, code: String(n46), name: x[1], ledger_group_id: g46[x[2]].id, ledger_type: x[3], cost_centre_required: false, allow_manual_posting: x[5] !== 'ledger.stock_provision' && x[5] !== 'ledger.stock_writedown', sch3_line: x[4] }; add('mdm', 'ledger', [l]); led46[String(n46)] = l; }
+      add('cfg', 'settings', [{ company_id: company.id, key: x[5], value: l.id, module: 'C1', locked_by_digitrans: false }]);
+    });
+  });
 }
+/** Drop 10.8 (step 46): [code, name, group, ledger type, Schedule III line, setting]. */
+var DROP108_LEDGERS_ = [['1455', 'Prepaid expenses', 'Current assets', 'prepaid', 'other_current_assets', 'ledger.prepaid'], ['1305', 'Provision for stock written down', 'Stock in hand', 'general', 'inventories', 'ledger.stock_provision'],
+  ['2490', 'Expenses payable (accrued)', 'Current liabilities', 'accrued_liability', 'other_current_liabilities', 'ledger.accrued'], ['3900', 'Retained earnings', 'Capital and opening balances', 'general', 'other_equity', 'ledger.reserves'],
+  ['5240', 'Stock written down to what it would fetch', 'Direct expenses', 'general', 'materials_consumed', 'ledger.stock_writedown']];
 /** Drop 10.7 (step 45): [code, name, group, Schedule III line, setting]. */
 var DROP107_LEDGERS_ = [['1510', 'Capital work in progress', 'Fixed assets', 'cwip', 'ledger.cwip'], ['5980', 'Depreciation', 'Indirect expenses', 'depreciation', 'ledger.depreciation'],
   ['4950', 'Profit on sale of fixed assets', 'Indirect income', '', 'ledger.asset_gain'], ['5970', 'Loss on sale of fixed assets', 'Indirect expenses', '', 'ledger.asset_loss']];
