@@ -261,3 +261,16 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   the next year shows the profit as not yet closed. Last year's column comes from these books.
 - Seed step 46. Not in 10.8: setting old years aside, dividends and appropriations (a journal), income tax and deferred tax provision
   (a journal), an automatic checklist for GST credit reclaimed across years, recurring expense bills.
+
+## As built: 10.9 (dd-1.47)
+- **Outside auditor**: a sign-in with the role Statutory Auditor, read-only, given by management until a date (at most 400 days), extended
+  or ended; the role ends by itself. No HR or payroll screens (payroll totals are in the books).
+- **Queries** on an entry, a ledger or anything; Accounts answers with papers; closed by the auditor.
+- **Scrutiny**: by hand into kept ledgers, raised and posted by one person, entered late, Sundays and holidays, round amounts, cash paid
+  and received above the limits, cash below nil, no papers, the same twice in a day.
+- **Audit trail**: the edit log by date, person, kind and record, the whole chain checked, Excel.
+- **Balance confirmations** per side and date, printed or e-mailed, replies with the reason of a difference.
+- **Audit data** by topic for Form 26 (the tax audit report of tax year 2026-27, in place of Forms 3CA, 3CB and 3CD) and CARO 2020, with
+  the company's note and the auditor's remark; **audit pack** as one Excel file.
+- Seed step 47. Not in 10.9: the report forms themselves and their clause numbers or utilities, loans and deposits by party, quantity
+  details by item, sampling, e-mail bounce tracking.

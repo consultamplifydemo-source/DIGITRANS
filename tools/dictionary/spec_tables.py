@@ -138,7 +138,7 @@ t("mdm","user","User","D6","C12",False,False,"none","","company",True,[
  "employee_id|uuid||mdm.employee||||Empty only for implementers",
  "login|text|Y|||||Mobile number or email; unique",
  "display_name|text|Y|||||",
- "user_kind|text|Y||employee,implementer,digitrans|||",
+ "user_kind|text|Y||employee,implementer,digitrans,auditor|||",
  "auth_method|text|Y||password,pin|||The way shown first on the sign-in screen; both work once set (Drop 8)",
  "secret_hash|text||||||encrypt|Before dd-1.12 the one secret (PIN or password, by auth_method); moved to pin_/password_ by seed step 21 and left empty",
  "secret_salt|text||||||encrypt|",
@@ -2484,6 +2484,56 @@ t("hr","employee_account","Loan or advance","D6","C8",True,False,"none","","comp
  "paid_on|date||||||",
  "status|text|Y||pending,sanctioned,running,closed,rejected,withdrawn,transferred|||sanctioned: waiting to be paid out; running: being recovered; transferred: what was owed moved to a group company with the person",
 ])
+t("fin","audit_engagement","Auditor's access","D2","C1",True,False,"none","","company",False,[
+ "user_id|uuid|Y|mdm.user||||Drop 10.9: signs in with the role Statutory auditor until the end date",
+ "firm|text|Y|||||",
+ "fiscal_year|text|Y|||||e.g. 2026-27",
+ "from_date|date|Y|||||",
+ "until_date|date|Y|||||",
+ "invited_by|uuid|Y|mdm.user||||",
+ "end_reason|text||||||",
+ "status|text|Y||active,ended|||",
+])
+t("fin","audit_query","Audit query","D2","C1",True,False,"none","","company",False,[
+ "query_no|integer|Y|||||computed. Drop 10.9",
+ "fiscal_year|text|Y|||||",
+ "subject|text|Y|||||",
+ "question|text|Y|||||",
+ "amount|numeric(18,2)||||||",
+ "journal_entry_id|uuid||fin.journal_entry||||The entry it is about",
+ "ledger_id|uuid||mdm.ledger||||",
+ "raised_by|uuid|Y|mdm.user||||",
+ "closed_by|uuid||mdm.user||||",
+ "closed_at|timestamptz||||||",
+ "closing_note|text||||||",
+ "status|text|Y||open,answered,closed|||",
+])
+t("fin","audit_reply","Answer to an audit query","D2","C1",True,False,"none","","company",False,[
+ "audit_query_id|uuid|Y|fin.audit_query||||Drop 10.9",
+ "body|text|Y|||||",
+ "replied_by|uuid|Y|mdm.user||||",
+ "replied_at|timestamptz|Y|||||",
+ "attachments|jsonb||||||Files in Drive, audit folder",
+])
+t("fin","balance_confirmation","Balance confirmation","D2","C1",True,False,"none","","company",False,[
+ "party_id|uuid|Y|mdm.party||||Drop 10.9",
+ "side|text|Y||receivable,payable|||",
+ "as_on|date|Y|||||",
+ "our_balance|numeric(18,2)|Y|||||computed: plus = they owe us (receivable) or we owe them (payable)",
+ "sent_on|date||||||",
+ "sent_how|text||email,print|||",
+ "their_balance|numeric(18,2)||||||",
+ "replied_on|date||||||",
+ "note|text||||||",
+ "status|text|Y||to_send,sent,agreed,differs|||",
+], unique="company_id,party_id,side,as_on")
+t("fin","audit_note","Audit note","D2","C1",True,False,"none","","company",False,[
+ "fiscal_year|text|Y|||||Drop 10.9",
+ "form|text|Y||tax,caro|||Tax audit report (Form 26) or CARO 2020",
+ "topic|text|Y|||||",
+ "company_note|text||||||",
+ "auditor_note|text||||||",
+], unique="company_id,fiscal_year,form,topic")
 t("fin","recurring_voucher","Recurring voucher","D2","C1",True,False,"none","","company",False,[
  "name|text|Y|||||Drop 10.8",
  "kind|text|Y||journal,payment,receipt,contra|||",

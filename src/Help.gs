@@ -1300,6 +1300,25 @@ var HELP_TOPICS = [
     tips: ['The new year and its files are made by themselves. Work goes on from 1 April while last year is still being finished.'],
     rel: ['vouchers', 'finals', 'fixed_assets'] },
 
+  { id: 'audit_room', g: 'accounts', tiles: ['audit_room'], icon: 'policy', pages: ['auditRoom'], t: 'Audit', by: ['fin.audit_engagement.invite', 'fin.audit_reply.create'],
+    kw: 'audit auditor statutory query scrutiny audit trail edit log balance confirmation letter form 26 3cd caro audit pack',
+    sum: 'Give the outside auditor access, answer queries, look for unusual entries, confirm balances and make the audit pack.',
+    steps: [
+      ['Give access', 'The owner or the General Manager taps Give an auditor access: name, firm, sign-in and the last day. Give the PIN yourself. The access ends by itself.'],
+      ['Queries', 'The auditor raises a query, on an entry or a ledger. Accounts opens it, writes the answer and attaches the papers. The auditor closes it.'],
+      ['Scrutiny', 'Tap a line to see the entries found: late, on a Sunday, round, in cash above the limit, without papers, twice. Tap the question mark to raise a query.'],
+      ['Audit trail', 'Pick dates, a person or a kind of change. Check the whole edit log shows that nothing in it was changed.'],
+      ['Balance confirmations', 'Pick the date, tick the parties, Prepare letters, then print or e-mail them. Record each reply; a difference needs its reason.'],
+      ['Audit data and pack', 'Audit data has the figures for the tax audit report and CARO; write the company note beside each. Audit pack makes one Excel file of the year.']
+    ],
+    ifs: [
+      ['The audit takes longer', 'Change the end date, or give the access again after it ended.'],
+      ['The auditor must see one more screen', 'Show it to them: their access is fixed, so that it stays read-only.'],
+      ['A party has no e-mail', 'Print its letter, or add the e-mail under Parties first.']
+    ],
+    tips: ['The limits of the scrutiny are under Settings, Audit.'],
+    rel: ['finals', 'books', 'period_end'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

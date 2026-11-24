@@ -103,6 +103,7 @@ var TILES = [
   { a: 'books', p: 'fin.journal_entry.view', g: 'accounts', page: 'books' },   // Drop 10.2
   { a: 'statements', test: function (u) { var s = typeof dtSides_ === 'function' ? dtSides_(u) : {}; return u.can('fin.open_item.view') && !!(s.receivable || s.payable); }, g: 'accounts', page: 'statements' },
   { a: 'petty_cash', test: function (u) { return u.can('fin.voucher.create') || u.can('mdm.bank_account.edit') || Store.find('mdm.bank_account', function (b) { return b.custodian_user_id === u.id; }).length > 0; }, g: 'accounts', page: 'pettyCash' },
+  { a: 'audit_room', p: 'fin.audit_query.view', g: 'accounts', page: 'auditRoom' },   // Drop 10.9
   { a: 'period_end', p: 'fin.period_lock.view', g: 'accounts', page: 'periodEnd' },   // Drop 10.8
   { a: 'fixed_assets', p: 'fin.depreciation_run.view', mod: 'X2', g: 'accounts', page: 'fixedAssets' },   // Drop 10.7
   { a: 'tds_returns', p: 'fin.tds_challan.view', g: 'accounts', page: 'tdsReturns' },   // Drop 10.6
@@ -197,6 +198,7 @@ function api(action, payload, token) {
       (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
       (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
       (typeof CLAIM_ACTIONS !== 'undefined' && CLAIM_ACTIONS[action]) ||
+      (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||
       (typeof PERIOD_ACTIONS !== 'undefined' && PERIOD_ACTIONS[action]) ||
       (typeof FA_ACTIONS !== 'undefined' && FA_ACTIONS[action]) ||
       (typeof TDS_ACTIONS !== 'undefined' && TDS_ACTIONS[action]) ||
@@ -428,6 +430,9 @@ function apiUserSave_(p, user) {
     var mine = Store.find('mdm.user_role', function (x) { return x.user_id === user.id && dtRoleCurrent_(x); }).map(function (x) { return (Store.get('mdm.role', x.role_id) || {}).code; }).filter(Boolean).sort().join(',');
     if (mine !== want.slice().sort().join(',')) throw new DtError('no_access', 'Someone else must change your own roles');
   }
+  var heldNow = p.id && Store.find('mdm.user_role', function (x) { return x.user_id === p.id && dtRoleCurrent_(x); }).some(function (x) { return (Store.get('mdm.role', x.role_id) || {}).code === 'STAT_AUDITOR'; });
+  if (want.indexOf('STAT_AUDITOR') >= 0 && !heldNow) throw new DtError('invalid', 'Statutory Auditor is given under Audit, with an end date');   // Drop 10.9
+  if (heldNow && want.some(function (c) { return c !== 'STAT_AUDITOR'; })) throw new DtError('invalid', 'An auditor holds no other role');
   var heldBefore = p.id ? Store.find('mdm.user_role', function (x) { return x.user_id === p.id && dtRoleCurrent_(x); }).map(function (x) { return (Store.get('mdm.role', x.role_id) || {}).code; }).filter(Boolean) : [];
   var moved = want.filter(function (c) { return heldBefore.indexOf(c) < 0; }).concat(heldBefore.filter(function (c) { return want.indexOf(c) < 0; }));
   moved.forEach(function (c) { if (roles[c] && !dtMayGiveRole_(user, roles[c])) throw new DtError('no_access', roles[c].name + ' is at your level or above: the Super admin gives or removes it'); });
