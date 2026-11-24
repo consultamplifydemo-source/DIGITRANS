@@ -57,6 +57,11 @@ function dtImportSpec_(user) {
     opening_dues: { perm: 'fin.open_item.view', label: 'Opening dues', cols: [['party', 'Party', true, null, 'Name as in the party list'], ['side', 'They owe us, or we owe them', true, ['receivable', 'payable'], ''],
       ['document_no', 'Bill number', true, null, ''], ['document_date', 'Bill date', true, null, 'dd-mm-yyyy'], ['due_date', 'Due date', false, null, 'Blank = bill date'], ['amount', 'Amount due', true, null, 'Still unpaid, with GST']],
       example: { party: 'Sharma Traders', side: 'receivable', document_no: 'INV/24-25/0412', document_date: '15-03-2026', amount: '23600' } },
+    // Drop 10.7: assets already in the books, as drafts someone else posts on Fixed assets
+    fixed_assets: { perm: 'mdm.asset.create', label: 'Fixed assets already had', cols: [['name', 'Asset', true, null, ''], ['class', 'Class', true, Config.table('mdm.asset_class') ? Store.find('mdm.asset_class', function (c) { return c.company_id === user.companyId && c.status !== 'stopped'; }).map(function (c) { return c.name; }) : [], ''],
+      ['put', 'Put to use on', true, null, 'dd-mm-yyyy'], ['acquired', 'Bought on', false, null, 'dd-mm-yyyy; blank = the same day'], ['cost', 'Cost', true, null, ''], ['dep', 'Depreciation up to the cut-over date', false, null, ''], ['life', 'Useful life (months)', false, null, "Blank = the class's"],
+      ['serial', 'Serial number', false, null, ''], ['place', 'Place', false, null, ''], ['bill', 'Bill number', false, null, '']],
+      example: { name: 'Lathe machine', 'class': 'Plant and machinery', put: '01-07-2022', cost: '450000', dep: '115000', place: 'Workshop' } },
     checklists: { perm: 'mdm.item_checklist.create', label: 'Checklists', cols: [['checklist', 'Checklist name', true, null, 'Rows with the same name make one checklist'],
       ['event', 'When it is used', true, CHECK_KINDS_.filter(function (k) { return k !== 'lab'; }), ''], ['applies_to', 'Applies to', true, ['item', 'category', 'party', 'all'], ''],
       ['applies_to_name', 'Which item, category or party', false, null, 'Blank when it applies to everything'], ['required', 'Must be filled', false, YN_, ''],
@@ -88,7 +93,7 @@ function dtImportSpec_(user) {
 function apiImportSpec_(p, user) {
   var spec = dtImportSpec_(user), out = {};
   Object.keys(spec).forEach(function (k) {
-    var s = spec[k];
+    var s = spec[k]; if (k === 'fixed_assets' && !user.modules.X2) return;   // Drop 10.7: only with the module on
     out[k] = { label: s.label, allowed: user.can(s.perm), example: s.example, cols: s.cols.map(function (c) { return { key: c[0], caption: c[1], required: !!c[2], choices: c[3] || null, note: c[4] || '' }; }) };
   });
   return { kinds: out, recent: apiImportLog_({}, user) };
@@ -208,6 +213,12 @@ function dtImportPrepare_(kind, r, user, ctx) {
     if (due === 'bad') errs.push({ field: 'due_date', message: 'Due date: use dd-mm-yyyy' });
     if (!(amt > 0)) errs.push({ field: 'amount', message: 'Amount: a number above 0' });
     return { errs: errs, run: function () { return dtOpeningDue_(user, pt, lc('side'), dtCell_(r.document_no), dd, due && due !== 'bad' ? due : dd, amt); } };
+  }
+  if (kind === 'fixed_assets') {
+    var ac = dtByName_(Store.find('mdm.asset_class', function (c) { return c.company_id === user.companyId; }), r['class']), pd = dtDateCell_(r.put), aq = dtDateCell_(r.acquired), num = function (k) { return Number(dtCell_(r[k]).replace(/,/g, '')) || 0; };
+    if (pd === 'bad') errs.push({ field: 'put', message: 'Put to use on: use dd-mm-yyyy' });
+    if (aq === 'bad') errs.push({ field: 'acquired', message: 'Bought on: use dd-mm-yyyy' });
+    return { errs: errs, run: function () { return apiFaSave_({ kind: 'opening', name: dtCell_(r.name), classId: ac ? ac.id : '', put: pd, acquired: aq || '', cost: num('cost'), openingDep: num('dep'), life: dtCell_(r.life), serial: dtCell_(r.serial), place: dtCell_(r.place), bill: dtCell_(r.bill) }, user); } };
   }
   if (kind === 'checklists') {
     var nm = dtCell_(r.checklist), g = ctx.groups[nm.toLowerCase()];

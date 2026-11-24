@@ -19,7 +19,7 @@ var GROUP_ACTIONS = {
 };
 
 /** The set-up tables a new company copies from the company it is added from, in an order that keeps references valid. */
-var CLONE_TABLES_ = ['mdm.fiscal_year', 'mdm.company_profile', 'mdm.ledger_group', 'mdm.ledger', 'mdm.bank_account', 'mdm.payment_term', 'mdm.price_list',
+var CLONE_TABLES_ = ['mdm.fiscal_year', 'mdm.company_profile', 'mdm.ledger_group', 'mdm.ledger', 'mdm.it_block', 'mdm.asset_class', 'mdm.bank_account', 'mdm.payment_term', 'mdm.price_list',
   'mdm.item_category', 'mdm.attribute_def', 'mdm.reason_code', 'mdm.authority_rule', 'mdm.decision_right', 'mdm.designation', 'mdm.work_rule', 'mdm.shift',
   'mdm.leave_type', 'mdm.salary_component', 'mdm.statutory_rate', 'mdm.onboarding_item', 'mdm.message_template', 'wf.alert_rule', 'cfg.archive_policy',
   'cfg.module_switch', 'cfg.settings', 'mdm.number_series'];

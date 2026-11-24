@@ -904,7 +904,46 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     if (!tab('mdm', 'tax_code').rows.some(function (t) { return t.kind === 'tcs'; }))
       add('mdm', 'tax_code', [{ name: 'TCS 394(1) scrap 2% (was 206C(1))', kind: 'tcs', section: '394(1)', old_section: '206C(1)', rate: 2, payee_kind: 'any', valid_from: new Date(2026, 3, 1) }]);
   }
+  // 45. Drop 10.7: fixed assets (module X2), every company: the number series, ledgers (found by their setting, else a free code),
+  //     income-tax blocks and asset classes (once, marker fa.seeded). Capital goods (1500) go to the capital-work-in-progress line.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    var g45 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g45[g.name] = g; });
+    var led45 = {}, set45 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led45[String(l.code)] = l; });
+    tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set45[x.key] = x; });
+    var free45 = function (code) { var n = Number(code); while (led45[String(n)]) n++; return String(n); };
+    var mk45 = function (code, name, group, type, line) {
+      var l = Object.keys(led45).map(function (k) { return led45[k]; }).filter(function (z) { return String(z.name).toLowerCase() === name.toLowerCase() && z.ledger_type === type; })[0]; if (l) return l;
+      var c = free45(code), n = { company_id: company.id, code: c, name: name, ledger_group_id: (g45[group] || {}).id || '', ledger_type: type, cost_centre_required: false, allow_manual_posting: type === 'general', sch3_line: line || '' };
+      add('mdm', 'ledger', [n]); led45[c] = n; return n;
+    };
+    var put45 = function (key, id) { if (!set45[key]) { add('cfg', 'settings', [{ company_id: company.id, key: key, value: id, module: 'X2', locked_by_digitrans: false }]); set45[key] = true; } };
+    if (g45['Fixed assets']) {
+      if (led45['1500'] && !set45['ledger.capital_goods']) {
+        put45('ledger.capital_goods', led45['1500'].id);
+        if (!led45['1500'].sch3_line) upd('mdm', 'ledger', led45['1500'], { sch3_line: 'cwip' });
+      }
+      DROP107_LEDGERS_.forEach(function (x) { if (!set45[x[4]]) put45(x[4], mk45(x[0], x[1], x[2], 'general', x[3]).id); });
+      var fy45 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+      if (fy45 && !tab('mdm', 'number_series').rows.some(function (n) { return n.company_id === company.id && n.document_type === 'fixed_asset'; })) add('mdm', 'number_series', [{ company_id: company.id, document_type: 'fixed_asset', fiscal_year_id: fy45.id, pattern: 'FA/{FY2}/####', next_number: 1 }]);
+      if (!set45['fa.seeded']) {
+        var bl45 = {}; DROP107_BLOCKS_.forEach(function (b) { var n = { company_id: company.id, name: b[1], rate: b[2], status: 'active' }; add('mdm', 'it_block', [n]); bl45[b[0]] = n.id; });
+        DROP107_CLASSES_.forEach(function (c) {
+          var al = mk45(c[0], c[1], 'Fixed assets', 'fixed_asset', c[6] ? 'intangible_assets' : ''), dl = c[2] === 'no_dep' ? null : mk45(String(Number(c[0]) + 5), 'Depreciation: ' + c[1].toLowerCase(), 'Fixed assets', 'accumulated_depreciation', c[6] ? 'intangible_assets' : '');
+          add('mdm', 'asset_class', [{ company_id: company.id, name: c[1], asset_ledger_id: al.id, accum_ledger_id: dl ? dl.id : '', method: c[2], life_months: c[3] || '', residual_pct: c[2] === 'no_dep' ? '' : c[4], it_block_id: bl45[c[5]] || '', status: 'active' }]);
+        });
+        put45('fa.seeded', 'yes');
+      }
+    }
+  });
 }
+/** Drop 10.7 (step 45): [code, name, group, Schedule III line, setting]. */
+var DROP107_LEDGERS_ = [['1510', 'Capital work in progress', 'Fixed assets', 'cwip', 'ledger.cwip'], ['5980', 'Depreciation', 'Indirect expenses', 'depreciation', 'ledger.depreciation'],
+  ['4950', 'Profit on sale of fixed assets', 'Indirect income', '', 'ledger.asset_gain'], ['5970', 'Loss on sale of fixed assets', 'Indirect expenses', '', 'ledger.asset_loss']];
+/** Income-tax blocks [key, name, rate %]: starting rates, to be confirmed by the CA. */
+var DROP107_BLOCKS_ = [['bld', 'Buildings 10%', 10], ['furn', 'Furniture and fittings 10%', 10], ['plant', 'Plant and machinery 15%', 15], ['comp', 'Computers and software 40%', 40], ['intan', 'Intangible assets 25%', 25]];
+/** Asset classes [code, name, method, useful life in months (Schedule II), residual %, block, intangible]. */
+var DROP107_CLASSES_ = [['1520', 'Land', 'no_dep', 0, 0, ''], ['1530', 'Buildings', 'slm', 360, 5, 'bld'], ['1540', 'Plant and machinery', 'slm', 180, 5, 'plant'], ['1550', 'Electrical installations', 'slm', 120, 5, 'furn'],
+  ['1560', 'Furniture and fittings', 'slm', 120, 5, 'furn'], ['1570', 'Office equipment', 'slm', 60, 5, 'plant'], ['1580', 'Computers', 'slm', 36, 5, 'comp'], ['1590', 'Vehicles', 'slm', 96, 5, 'plant'], ['1610', 'Software', 'slm', 60, 0, 'comp', true]];
 /** Drop 10.6 (step 44): TDS kept back from us, TCS to pay, interest, and the settings. */
 var DROP106_LEDGERS_ = [['1495', 'TDS kept back by customers', 'Current assets', 'ledger.tds_receivable', 'general'], ['2155', 'TCS payable', 'Duties and taxes', 'ledger.tcs_payable', 'tax'], ['5960', 'Interest and fees on TDS', 'Indirect expenses', 'ledger.tds_interest', 'general']];
 var DROP106_SETTINGS_ = [['tcs.enabled', 'no'], ['tds.interest_pct', '1.5'], ['tcs.interest_pct', '1']];

@@ -1260,6 +1260,27 @@ var HELP_TOPICS = [
     tips: ['Salary TDS is paid from Payroll and returned under Statutory returns.'],
     rel: ['expense_bills', 'collect', 'statutory'] },
 
+  { id: 'fixed_assets', g: 'accounts', tiles: ['fixed_assets'], icon: 'precision_manufacturing', pages: ['fixedAssets'], t: 'Fixed assets', by: ['mdm.asset.create', 'mdm.asset.post'],
+    kw: 'fixed assets machine building furniture computer vehicle capitalise cwip depreciation schedule ii useful life residual sold scrapped tag income tax block physical verification',
+    sum: 'Keep the list of machines, buildings, furniture and other assets, their depreciation, and their sale or scrapping.',
+    steps: [
+      ['What we already had', 'Set the cut-over date in Opening balances first. Then add each old asset with its cost and the depreciation up to that date, or bring them from Excel. Their totals go into Opening balances.'],
+      ['To capitalise', 'Capital goods received or billed, and building work in progress, wait here. Tick the bill, freight and installation that make one asset and tap Make an asset.'],
+      ['Post', 'Someone else in Accounts checks it and taps Post. Nothing counts until then.'],
+      ['Depreciation', 'Pick the day, usually a month end, tap Work it out, look at it and save the run. Someone else posts it.'],
+      ['Sell, scrap or write off', 'Open the asset. For a sale make the bill first, then pick it. The profit or loss is worked out and shown before you save.'],
+      ['Asset schedule and income tax', 'See the cost and depreciation of each class for the year, compared with the ledgers, and the income-tax blocks beside them.'],
+      ['Asset checks', 'Print the tags, start a check, scan each tag and say its condition. Close it: what was not scanned is recorded as not found.']
+    ],
+    ifs: [
+      ['A run was posted wrongly', 'The Accounts Manager cancels the last run with a reason; a reversing entry is made. Then work it out again.'],
+      ['A part was added to a machine', 'Tick its bill under To capitalise and tap Add to an asset.'],
+      ['The useful life changed', 'Open the asset, tap Change life or method. It counts from the day you give; what is already posted stays.'],
+      ['The register and the ledgers differ', 'An old asset is missing here or in Opening balances, or a voucher was made to the ledger directly.']
+    ],
+    tips: ['An asset kept by a person shows in their clearance when they leave.'],
+    rel: ['opening', 'vouchers', 'finals'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

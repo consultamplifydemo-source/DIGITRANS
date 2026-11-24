@@ -178,9 +178,11 @@ function apiFsGet_(p, user) {
   if (dep) { var fa = inv.filter(function (x) { return x.line === 'ppe'; })[0] || inv.filter(function (x) { return x.line === 'intangible_assets'; })[0];
     if (fa) fa.amount = Ledger.r2(fa.amount - dep); else inv.push({ line: 'ppe', amount: -dep }); }
   var cashOf = function (m) { var t = 0; Object.keys(m).forEach(function (id) { if (L[id] && L[id].line === 'cash_bank' && L[id].nature === 'asset') t += m[id]; }); return Ledger.r2(t); };
-  var operating = Ledger.r2(cfP.pbt + dep + fin + tw - cfP.tax), investing = Ledger.r2(ti - dep), financing = Ledger.r2(tf - fin);
+  var sold = 0; ['ledger.asset_gain', 'ledger.asset_loss'].forEach(function (k) { var id = Config.setting(user.companyId, k, ''); if (id) sold = Ledger.r2(sold + (cfMove[id] || 0)); });   // Drop 10.7: + a loss, − a profit
+  if (sold) { var fs = inv.filter(function (x) { return x.line === 'ppe'; })[0] || inv.filter(function (x) { return x.line === 'intangible_assets'; })[0]; if (fs) fs.amount = Ledger.r2(fs.amount - sold); else inv.push({ line: 'ppe', amount: -sold }); }
+  var operating = Ledger.r2(cfP.pbt + dep + fin + sold + tw - cfP.tax), investing = Ledger.r2(ti - dep - sold), financing = Ledger.r2(tf - fin);
   var openCash = cashOf(cfStart), closeCash = cashOf(close), net = Ledger.r2(operating + investing + financing);
-  var cashFlow = { pbt: cfP.pbt, dep: dep, fin: fin, wc: wc, tax: cfP.tax, operating: operating, investing: inv, investingTotal: investing, financing: fins, financingTotal: financing,
+  var cashFlow = { pbt: cfP.pbt, sold: sold, dep: dep, fin: fin, wc: wc, tax: cfP.tax, operating: operating, investing: inv, investingTotal: investing, financing: fins, financingTotal: financing,
     net: net, open: openCash, close: closeCash, unexplained: Ledger.r2(closeCash - openCash - net) };
   return {
     from: dtYmd_(from), to: dtYmd_(to), fyStart: fy ? dtYmd_(fy.start_date) : '', fyName: fy ? fy.name : '', today: dtYmd_(dtDay_()),

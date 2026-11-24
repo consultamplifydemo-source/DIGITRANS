@@ -226,3 +226,23 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
 - Fixed: expense bills now count towards a vendor's yearly TDS limit and appear in register 10.24.
 - Seed step 44. Not in 10.6: the return utility's own file format, corrections of filed returns, TCS on credit notes, TDS on
   payments to non-residents (Form 144), interest for late deduction, TDS receivable adjusted against income tax (10.8).
+
+## As built: 10.7 (dd-1.45)
+- **Capitalising**: capital goods received or billed (1500) and building or installing (1510, capital work in progress) wait by entry; the
+  bill, freight, installation and credits that make one asset are ticked, whole or in part. Draft, then posted by someone else
+  (`mdm.asset.post`): Dr the class's ledger. More cost goes to an asset in use the same way.
+- **Already had**: listed one by one (or from Excel) with the depreciation up to the cut-over date; no journal, the totals are in Opening
+  balances; the asset schedule shows any difference between the register and the ledgers.
+- **Depreciation** (Companies Act): straight line by days of the life, or written-down value by days of the year; useful lives of
+  Schedule II and 5 % kept, per class and changeable per asset; a run up to a day (month or year), saved and posted by someone else; the
+  last run can be cancelled; runs catch up what an earlier one missed; a year is finished before the next. A change of life, method or
+  cost counts from its date.
+- **Disposal**: charge up to the day, profit or loss. A sale needs our bill (an item not kept in stock), so GST, e-invoice and dues are
+  the usual ones; its value moves from Sales to the disposal. Scrapped or lost may bring money without a bill.
+- **Income tax**: blocks with opening value, additions (half rate under 180 days), sales, short-term gain or loss, carried from year to
+  year; nothing posted.
+- **Checks**: tags printed (Drop 9.5 labels), scanned, condition and place; what was not found goes to the posters. Assets kept by a
+  person are in their exit clearance.
+- Seed step 45. Not in 10.7: part of an asset sold, revaluation and impairment, component accounting, shift allowance, additional
+  depreciation for tax, deferred tax, leases, loans against assets, maintenance and insurance, transfer to another GSTIN (needs a bill).
+  Entries on 1500 and 1510 of an earlier year are read from that year's book only after 10.8 carries them forward.

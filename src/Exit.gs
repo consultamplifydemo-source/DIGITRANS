@@ -389,6 +389,7 @@ function dtExitClearBuild_(tx, user, s, e, u) {
     var cost = dtNum_(a.unit_cost) * (dtNum_(a.qty) || 1);
     add('D6', 'asset', 'hr.asset_issue', a.id, 'Return: ' + a.description + (a.identifier ? ' (' + a.identifier + ')' : ''), cost || '', 'open');
   });
+  if (Config.table('mdm.asset')) Store.find('mdm.asset', function (a) { return a.custodian_employee_id === e.id && a.status === 'in_use'; }).forEach(function (a) { add('D2', 'asset', 'mdm.asset', a.id, 'Hand over: ' + a.asset_no + ' ' + a.name, '', 'open'); });   // Drop 10.7
   Store.find('hr.employee_account', function (a) { return a.employee_id === e.id && a.status === 'running'; }).forEach(function (a) {
     if (s.kind === 'transfer' && dtBool_(s.carry_loans)) add('D2', 'loan', 'hr.employee_account', a.id, (a.kind === 'recovery' ? 'Recovery: ' : String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose + ' — still owed, moves to ' + dtCoName_(Store.get('mdm.company', s.to_company_id)), '', 'cleared');
     else add('D2', 'loan', 'hr.employee_account', a.id, (a.kind === 'recovery' ? 'Recovery: ' : String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose + ' — still owed, taken from the settlement', dtLoanOutstanding_(a), 'recover');
@@ -414,7 +415,8 @@ function dtExitClearBuild_(tx, user, s, e, u) {
 function dtClearSync_(s, user) {
   var ch = [];
   Store.find('hr.exit_clearance', function (c) { return c.separation_id === s.id && (c.status === 'open' || c.status === 'recover'); }).forEach(function (c) {
-    if (c.source === 'asset') { var a = Store.get('hr.asset_issue', c.source_id); if (a && a.status === 'returned') ch.push([c, { status: 'cleared', note: 'Returned on ' + dtFmt_(a.returned_on) }]); }
+    if (c.source_table === 'mdm.asset') { var fx = Store.get('mdm.asset', c.source_id); if (fx && (fx.status !== 'in_use' || fx.custodian_employee_id !== s.employee_id)) ch.push([c, { status: 'cleared', note: 'Handed over' }]); }
+    else if (c.source === 'asset') { var a = Store.get('hr.asset_issue', c.source_id); if (a && a.status === 'returned') ch.push([c, { status: 'cleared', note: 'Returned on ' + dtFmt_(a.returned_on) }]); }
     else if (c.source === 'loan') { var l = Store.get('hr.employee_account', c.source_id); if (l && l.status === 'closed' && c.status === 'recover') ch.push([c, { status: 'cleared', amount_recoverable: 0, note: 'Repaid' }]); }
     else if (c.source === 'access') { var e = Store.get('mdm.employee', s.employee_id); if (e && e.status === 'exited' && c.status === 'open') ch.push([c, { status: 'cleared', note: 'Ended on the last day' }]); }
   });

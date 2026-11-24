@@ -82,7 +82,7 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "status|text|Y||open,locked,closed|||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
- "document_type|text|Y||sales_order,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque|||More types added per phase",
+ "document_type|text|Y||sales_order,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset|||More types added per phase",
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
  "pattern|text|Y|||||The company's own format, e.g. INV/{FY}/#### . Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY}, {YY}, {MM}; # marks the running number and its digits",
  "next_number|integer|Y|||||Read and incremented inside the lock; restarts with each financial year's series",
@@ -2472,6 +2472,116 @@ t("hr","employee_account","Loan or advance","D6","C8",True,False,"none","","comp
  "journal_entry_id|uuid||fin.journal_entry||||The payment of the money lent",
  "paid_on|date||||||",
  "status|text|Y||pending,sanctioned,running,closed,rejected,withdrawn,transferred|||sanctioned: waiting to be paid out; running: being recovered; transferred: what was owed moved to a group company with the person",
+])
+t("mdm","it_block","Income-tax block","D2","X2",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 10.7",
+ "rate|numeric(5,2)|Y|||||Written-down value, % a year; to be confirmed by the CA",
+ "status|text|Y||active,stopped|||",
+])
+t("mdm","asset_class","Asset class","D2","X2",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 10.7",
+ "asset_ledger_id|uuid|Y|mdm.ledger||||Cost",
+ "accum_ledger_id|uuid||mdm.ledger||||Depreciation to date; blank when not depreciated",
+ "method|text|Y||slm,wdv,no_dep|||Straight line, written-down value, or not depreciated (land)",
+ "life_months|smallint||||||Useful life (Schedule II)",
+ "residual_pct|numeric(5,2)||||||Of the cost",
+ "it_block_id|uuid||mdm.it_block||||",
+ "status|text|Y||active,stopped|||",
+])
+t("mdm","asset","Fixed asset","D2","X2",True,True,"none","asset_no","branch",True,[
+ "asset_no|text|Y|||||Drop 10.7; on the tag",
+ "name|text|Y|||||",
+ "asset_class_id|uuid|Y|mdm.asset_class||||",
+ "serial_no|text||||||",
+ "place|text||||||Room, floor, line or site",
+ "department_code|char(2)||mdm.department||||",
+ "custodian_employee_id|uuid||mdm.employee||||",
+ "vendor_party_id|uuid||mdm.party||||",
+ "bill_ref|text||||||",
+ "acquired_on|date|Y|||||",
+ "put_to_use_on|date|Y|||||Depreciation starts",
+ "cost|numeric(18,2)|Y|||||computed from the postings",
+ "residual_value|numeric(18,2)|Y|||||",
+ "method|text|Y||slm,wdv,no_dep|||",
+ "life_months|smallint||||||From put to use",
+ "base_date|date|Y|||||computed: depreciation is worked out from here (put to use, the cut-over date, or the last change)",
+ "base_value|numeric(18,2)|Y|||||computed: value on the base date",
+ "base_acc|numeric(18,2)|Y|||||computed: depreciation before the base date",
+ "it_block_id|uuid||mdm.it_block||||",
+ "warranty_until|date||||||",
+ "is_opening|boolean|Y|||||In the books before DigiTrans: no journal",
+ "opening_dep|numeric(18,2)||||||Depreciation before DigiTrans",
+ "verified_on|date||||||computed: last found in a check",
+ "disposed_on|date||||||",
+ "note|text||||||",
+ "status|text|Y||draft,in_use,disposed,cancelled|||",
+], unique="company_id,asset_no")
+t("fin","asset_txn","Fixed asset entry","D2","X2",True,False,"none","","company",False,[
+ "asset_id|uuid|Y|mdm.asset||||Drop 10.7",
+ "kind|text|Y||capitalise,opening,addition,disposal,transfer,estimate|||",
+ "txn_date|date|Y|||||",
+ "amount|numeric(18,2)|Y|||||Cost added, or taken out on disposal",
+ "dep_amount|numeric(18,2)||||||Disposal: depreciation taken out with it",
+ "disposal_kind|text||sold,scrapped,lost|||",
+ "invoice_line_id|uuid||sales.invoice_line||||The sale on our bill",
+ "bank_account_id|uuid||mdm.bank_account||||Money received without a bill (insurance, scrap dealer)",
+ "sale_value|numeric(18,2)||||||Before GST",
+ "gain_loss|numeric(18,2)||||||computed: plus is a profit",
+ "detail|jsonb||||||What changed",
+ "reason|text||||||",
+ "raised_by|uuid|Y|mdm.user||||",
+ "posted_by|uuid||mdm.user||||",
+ "posted_at|timestamptz||||||",
+ "journal_entry_id|uuid||fin.journal_entry||||",
+ "status|text|Y||draft,posted,cancelled|||",
+])
+t("fin","asset_source","Capitalised from","D2","X2",True,False,"none","","company",False,[
+ "asset_txn_id|uuid|Y|fin.asset_txn||||Drop 10.7",
+ "asset_id|uuid|Y|mdm.asset||||",
+ "journal_line_id|uuid|Y|fin.journal_line||||Bought or built, waiting to be capitalised",
+ "ledger_id|uuid|Y|mdm.ledger||||",
+ "amount|numeric(18,2)|Y|||||Minus for a credit taken with it",
+])
+t("fin","depreciation_run","Depreciation run","D2","X2",True,False,"none","","company",False,[
+ "period_to|date|Y|||||Drop 10.7: depreciation up to this day",
+ "total|numeric(18,2)|Y|||||computed",
+ "raised_by|uuid|Y|mdm.user||||",
+ "posted_by|uuid||mdm.user||||",
+ "posted_at|timestamptz||||||",
+ "journal_entry_id|uuid||fin.journal_entry||||",
+ "cancel_reason|text||||||",
+ "status|text|Y||draft,posted,cancelled|||",
+])
+t("fin","depreciation_line","Depreciation of an asset","D2","X2",True,False,"none","","company",False,[
+ "depreciation_run_id|uuid||fin.depreciation_run||||Drop 10.7",
+ "asset_txn_id|uuid||fin.asset_txn||||The charge up to a disposal",
+ "asset_id|uuid|Y|mdm.asset||||",
+ "line_date|date|Y|||||",
+ "amount|numeric(18,2)|Y|||||",
+])
+t("fin","it_block_year","Income-tax block opening value","D2","X2",True,False,"none","","company",False,[
+ "it_block_id|uuid|Y|mdm.it_block||||Drop 10.7",
+ "fiscal_year|text|Y|||||e.g. 2026-27",
+ "opening|numeric(18,2)|Y|||||Written-down value on 1 April, from the last tax computation",
+], unique="company_id,it_block_id,fiscal_year")
+t("fin","asset_check","Asset check","D2","X2",True,False,"none","","company",False,[
+ "title|text|Y|||||Drop 10.7",
+ "started_on|date|Y|||||",
+ "asset_class_id|uuid||mdm.asset_class||||Blank = every class",
+ "place|text||||||Blank = every place",
+ "closed_at|timestamptz||||||",
+ "closed_by|uuid||mdm.user||||",
+ "status|text|Y||open,closed,cancelled|||",
+])
+t("fin","asset_check_line","Asset checked","D2","X2",True,False,"none","","company",False,[
+ "asset_check_id|uuid|Y|fin.asset_check||||Drop 10.7",
+ "asset_id|uuid|Y|mdm.asset||||",
+ "result|text|Y||waiting,found,missing|||",
+ "condition|text||good,needs_repair,unusable|||",
+ "place_seen|text||||||",
+ "note|text||||||",
+ "checked_by|uuid||mdm.user||||",
+ "checked_at|timestamptz||||||",
 ])
 t("fin","tds_challan","TDS or TCS challan","D2","C2",True,False,"none","","company",False,[
  "kind|text|Y||tds,tcs|||Drop 10.6. Salary TDS is paid from Payroll",

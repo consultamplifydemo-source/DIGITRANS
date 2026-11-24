@@ -126,7 +126,7 @@ var Ledger = {
       if (/receivable_control|payable_control|customer_advance|vendor_advance/.test(led.ledger_type) && !l.party_id) throw new DtError('posting', led.name + ' needs a party');
       var jl = tx.insert('fin.journal_line', {
         journal_entry_id: je.id, line_no: i + 1, ledger_id: l.ledger_id, debit: l.debit, credit: l.credit, party_id: l.party_id || '',
-        employee_id: l.employee_id || '', cost_centre_id: l.cost_centre_id || '', line_narration: l.line_narration || ''
+        employee_id: l.employee_id || '', cost_centre_id: l.cost_centre_id || '', asset_id: l.asset_id || '', line_narration: l.line_narration || ''
       });
       if (l.tax) {
         var t = l.tax;

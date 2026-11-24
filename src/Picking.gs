@@ -25,9 +25,9 @@ var PICK_ACTIONS = {
   'picks.done': { p: 'purchase.pick_list.edit', fn: function (p, u) { return apiPickDone_(p, u); } },
   'picks.pack': { any: ['sales.package.create', 'sales.package.edit'], fn: function (p, u) { return apiPickPack_(p, u); } },
   'picks.cancel': { any: ['purchase.pick_list.create', 'purchase.pick_list.edit'], fn: function (p, u) { return apiPickCancel_(p, u); } },
-  'scan.resolve': { any: ['purchase.stock_balance.view', 'purchase.pick_list.edit', 'purchase.physical_count.edit', 'purchase.stock_transfer.create', 'purchase.goods_receipt.create', 'mdm.location.label'], fn: function (p, u) { return apiScanResolve_(p, u); } },
-  'labels.list': { p: 'mdm.location.label', fn: function (p, u) { return apiLabelsList_(p, u); } },
-  'labels.data': { p: 'mdm.location.label', fn: function (p, u) { return apiLabelsData_(p, u); } }
+  'scan.resolve': { any: ['purchase.stock_balance.view', 'purchase.pick_list.edit', 'purchase.physical_count.edit', 'purchase.stock_transfer.create', 'purchase.goods_receipt.create', 'mdm.location.label', 'mdm.asset.view'], fn: function (p, u) { return apiScanResolve_(p, u); } },
+  'labels.list': { any: ['mdm.location.label', 'mdm.asset.edit'], fn: function (p, u) { return apiLabelsList_(p, u); } },
+  'labels.data': { any: ['mdm.location.label', 'mdm.asset.edit'], fn: function (p, u) { return apiLabelsData_(p, u); } }
 };
 var PICK_OPEN_ = ['open', 'picked'];
 var PACK_KINDS_ = ['box', 'carton', 'bag', 'drum', 'pallet', 'crate', 'other'];
@@ -416,11 +416,13 @@ function apiScanResolve_(p, user) {
   var place = function (l) { return { kind: 'place', id: l.id, name: dtLocPath_(l.id), code: l.code || '' }; };
   var batch = function (b) { var it = Store.get('mdm.item', b.item_id) || {}; return { kind: 'batch', id: b.id, no: b.lot_no, itemId: it.id || '', item: it.name || '', expiry: b.expiry_date ? dtYmd_(b.expiry_date) : '' }; };
   var item = function (i) { return { kind: 'item', id: i.id, name: i.name, code: i.code || '', uom: i.base_uom || '' }; };
-  var m = /^DT:([LBIP]):([0-9a-fA-F-]{8,})$/.exec(code);
+  var asset = function (a) { return { kind: 'asset', id: a.id, no: a.asset_no, name: a.name }; };
+  var m = /^DT:([LBIPA]):([0-9a-fA-F-]{8,})$/.exec(code);
   if (m) {
-    var row = Store.get({ L: 'mdm.location', B: 'purchase.stock_lot', I: 'mdm.item', P: 'sales.package' }[m[1]], m[2]);
-    if (row && (m[1] !== 'L' || row.company_id === user.companyId)) {
-      if (m[1] === 'L') out.push(place(row)); else if (m[1] === 'B') out.push(batch(row)); else if (m[1] === 'I') out.push(item(row));
+    var row = Store.get({ L: 'mdm.location', B: 'purchase.stock_lot', I: 'mdm.item', P: 'sales.package', A: 'mdm.asset' }[m[1]], m[2]);
+    if (row && m[1] === 'A' && !user.can('mdm.asset.view')) row = null;
+    if (row && (m[1] !== 'L' && m[1] !== 'A' || row.company_id === user.companyId)) {
+      if (m[1] === 'L') out.push(place(row)); else if (m[1] === 'A') out.push(asset(row)); else if (m[1] === 'B') out.push(batch(row)); else if (m[1] === 'I') out.push(item(row));
       else { var k = Store.get('purchase.pick_list', row.pick_list_id) || {}; out.push({ kind: 'package', id: row.id, no: dtNum_(row.package_no), pickListId: k.id || '', pickNo: k.pick_no || '' }); }
     }
     return { matches: out };
@@ -429,13 +431,16 @@ function apiScanResolve_(p, user) {
   Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtLocActive_(l) && l.code && String(l.code).toUpperCase() === up; }).forEach(function (l) { out.push(place(l)); });
   Store.find('purchase.stock_lot', function (b) { return String(b.lot_no || '').toUpperCase() === up; }).forEach(function (b) { out.push(batch(b)); });
   Store.find('mdm.item', function (i) { return i.company_id === user.companyId && ((i.code && String(i.code).toUpperCase() === up) || (i.barcode && String(i.barcode) === code)); }).forEach(function (i) { out.push(item(i)); });
+  if (user.can('mdm.asset.view')) Store.find('mdm.asset', function (a) { return a.company_id === user.companyId && a.status === 'in_use' && String(a.asset_no).toUpperCase() === up; }).forEach(function (a) { out.push(asset(a)); });
   return { matches: out };
 }
 
 // ---------------------------------------------------------------- labels
 /** What labels can be printed of a kind. p: {kind: place | batch | item | package, q, pickListId} */
+/** Asset tags need only the right to change assets (module X2); the rest need the label right (module X1). */
+function dtLabelGate_(p, user) { if (p.kind === 'asset') { if (!user.can('mdm.asset.edit')) throw new DtError('no_access', 'msg.no_access'); return; } if (!user.can('mdm.location.label')) throw new DtError('no_access', 'msg.no_access'); dtX1_(user); }
 function apiLabelsList_(p, user) {
-  dtX1_(user);
+  dtLabelGate_(p, user);
   var kind = p.kind || 'place', q = String(p.q || '').trim().toLowerCase(), hit = function (s) { return !q || String(s || '').toLowerCase().indexOf(q) >= 0; }, rows = [];
   if (kind === 'place') {
     var order = {}, n = 0;
@@ -450,6 +455,8 @@ function apiLabelsList_(p, user) {
   } else if (kind === 'item') {
     rows = Store.find('mdm.item', function (i) { return i.company_id === user.companyId && dtBool_(i.is_stocked) && i.status !== 'inactive'; }).map(function (i) { return { id: i.id, name: i.name, code: i.code || '', barcode: i.barcode || '', uom: i.base_uom || '' }; })
       .filter(function (r) { return hit(r.name) || hit(r.code) || hit(r.barcode); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  } else if (kind === 'asset') {
+    rows = Store.find('mdm.asset', function (a) { return a.company_id === user.companyId && a.status === 'in_use'; }).map(function (a) { return { id: a.id, name: a.name, code: a.asset_no, place: a.place || '' }; }).filter(function (r) { return hit(r.name) || hit(r.code) || hit(r.place); }).sort(function (a, b) { return a.code < b.code ? -1 : 1; });
   } else if (kind === 'package') {
     var lists = {};
     Store.find('purchase.pick_list', function (k) { return k.company_id === user.companyId && k.kind === 'delivery' && k.status !== 'cancelled' && (!p.pickListId || k.id === p.pickListId); }).forEach(function (k) { lists[k.id] = k; });
@@ -460,7 +467,7 @@ function apiLabelsList_(p, user) {
 }
 /** The labels to print. p: {kind, ids, withQty} → {labels: [{code, title, lines: [], text}]} */
 function apiLabelsData_(p, user) {
-  dtX1_(user);
+  dtLabelGate_(p, user);
   var kind = p.kind || 'place', out = [], day = dtDay_(), lotSt = kind === 'batch' ? dtLotStock_() : {};
   (p.ids || []).slice(0, 500).forEach(function (id) {
     if (kind === 'place') {
@@ -473,6 +480,9 @@ function apiLabelsData_(p, user) {
     } else if (kind === 'item') {
       var i = Store.get('mdm.item', id); if (!i || i.company_id !== user.companyId) return;
       out.push({ code: 'DT:I:' + i.id, title: i.name, text: i.code || '', lines: [i.code || '', i.barcode || '', i.base_uom || ''].filter(Boolean) });
+    } else if (kind === 'asset') {
+      var fa = Store.get('mdm.asset', id); if (!fa || fa.company_id !== user.companyId) return;
+      out.push({ code: 'DT:A:' + fa.id, title: fa.name, text: fa.asset_no, lines: [dtCoName_(dtCompanyNow_()), fa.serial_no || ''].filter(Boolean) });
     } else if (kind === 'package') {
       var x = Store.get('sales.package', id); if (!x) return;
       var k = Store.get('purchase.pick_list', x.pick_list_id) || {}, o = Store.get('sales.sales_order', k.sales_order_id) || {}, d = k.delivery_id ? Store.get('sales.delivery', k.delivery_id) : null;
