@@ -358,6 +358,8 @@ t("mdm","customer","Customer role","D3","C3",True,False,"none","","branch",True,
  "receivable_ledger_id|uuid|Y|mdm.ledger||C1|D2||Ledger of type receivable_control",
  "tcs_applicable|boolean|Y|||C2|D2|",
  "min_shelf_life_pct|numeric(5,2)||||EXP||Drop 9.2: no batch with less of its shelf life left is delivered to this customer",
+ "tan|char(10)||||C2|||Drop 10.6: deducts TDS from our bills under this TAN",
+ "tcs_declaration|text||||C2|||Drop 10.6: why no TCS is collected (buys for manufacture, own use ...)",
 ], unique="company_id,party_id")
 t("mdm","vendor","Vendor role","D4","C4",True,False,"none","","branch",True,[
  "party_id|uuid|Y|mdm.party||||Also the row's key: one vendor row per party",
@@ -490,6 +492,7 @@ t("mdm","item","Item","D4","CORE",True,False,"none","","company",True,[
  "abc_value|numeric(18,2)||||X1||computed (Drop 9.4): value used in the last 365 days",
  "last_counted_on|date||||X1||computed (Drop 9.4): when a stock count last closed with it",
  "status|text|Y||active,inactive|||",
+ "tcs_tax_code_id|uuid||mdm.tax_code||C2|||Drop 10.6: TCS is collected when this is sold (scrap)",
 ], unique="company_id,code")
 t("mdm","item_category","Item category","D4","CORE",True,False,"none","","company",True,[
  "name|text|Y|||||",
@@ -591,6 +594,7 @@ t("mdm","tax_code","Tax code","D2","C2",True,False,"none","","company",True,[
  "input_ledger_id|uuid||mdm.ledger||||",
  "valid_from|date|Y|||||",
  "valid_to|date||||||",
+ "pay_code|text||||C2|||Drop 10.6: the code for the challan and the return, from the official list (entered by Accounts)",
 ])
 t("mdm","country","Country","D2","CORE",False,False,"none","","none",True,[
  "code|char(2)|Y|||||ISO 3166 code, e.g. IN",
@@ -791,6 +795,8 @@ t("sales","invoice","Invoice","D3","C3",True,True,"none","invoice_no","branch",F
  "eway_bill_no|text||||C2||",
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "status|text|Y||draft,issued,cancelled|||",
+ "tcs_base|numeric(18,2)||||C2|||Drop 10.6: computed: value with GST that TCS was collected on",
+ "tcs_amount|numeric(18,2)||||C2|||computed: part of the grand total",
 ], unique="company_id,invoice_no")
 t("sales","invoice_line","Invoice line","D3","C3",True,True,"none","","branch",False,[
  "invoice_id|uuid|Y|sales.invoice||||",
@@ -1744,7 +1750,8 @@ t("fin","receipt","Receipt","D2","C5",True,True,"none","receipt_no","branch",Fal
  "instrument_no|text||||||",
  "instrument_date|date||||||",
  "amount|numeric(18,2)|Y|||||Cash above the legal limit is refused",
- "tds_deducted|numeric(18,2)|Y|||||",
+ "tds_deducted|numeric(18,2)|Y|||||Drop 10.6: TDS the customer kept back; settles the bills with the money",
+ "tds_credit_id|uuid||fin.tds_credit||||The line of our tax statement it is matched with",
  "received_by|uuid|Y|mdm.user||||",
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "is_advance|boolean||||||Taken before the bill (GST is due on advances for services)",
@@ -1846,6 +1853,7 @@ t("fin","voucher","Voucher","D2","C1",True,True,"none","voucher_no","branch",Fal
  "approval_id|uuid||wf.approval_request||||",
  "journal_entry_id|uuid||fin.journal_entry||||computed",
  "cancel_reason|text||||||",
+ "tds_base|numeric(18,2)||||C2|||Drop 10.6: computed: what the TDS was worked out on",
 ], unique="company_id,voucher_no")
 t("fin","voucher_line","Voucher line","D2","C1",True,True,"none","","branch",False,[
  "voucher_id|uuid|Y|fin.voucher||||",
@@ -2465,6 +2473,53 @@ t("hr","employee_account","Loan or advance","D6","C8",True,False,"none","","comp
  "paid_on|date||||||",
  "status|text|Y||pending,sanctioned,running,closed,rejected,withdrawn,transferred|||sanctioned: waiting to be paid out; running: being recovered; transferred: what was owed moved to a group company with the person",
 ])
+t("fin","tds_challan","TDS or TCS challan","D2","C2",True,False,"none","","company",False,[
+ "kind|text|Y||tds,tcs|||Drop 10.6. Salary TDS is paid from Payroll",
+ "tax_code_id|uuid||mdm.tax_code||||The section, when the challan is for one",
+ "bsr_code|text|Y|||||7 digits: the bank branch",
+ "challan_no|text|Y|||||Serial number, 5 digits",
+ "paid_on|date|Y|||||",
+ "bank_account_id|uuid|Y|mdm.bank_account||||",
+ "tax|numeric(18,2)|Y|||||computed: the deductions it covers",
+ "interest|numeric(18,2)|Y|||||",
+ "fee|numeric(18,2)|Y|||||",
+ "total|numeric(18,2)|Y|||||computed",
+ "journal_entry_id|uuid||fin.journal_entry||||",
+ "cancel_reason|text||||||",
+ "status|text|Y||posted,cancelled|||",
+])
+t("fin","tds_deposit","TDS deposited","D2","C2",True,False,"none","","company",False,[
+ "tds_challan_id|uuid|Y|fin.tds_challan||||",
+ "journal_tax_line_id|uuid|Y|fin.journal_tax_line||||The deduction",
+ "amount|numeric(18,2)|Y|||||",
+])
+t("fin","tds_return","TDS or TCS return","D2","C2",True,False,"none","","company",False,[
+ "form|text|Y||f140,f143|||Form 140: TDS other than salary. Form 143: TCS",
+ "fiscal_year|text|Y|||||e.g. 2026-27",
+ "quarter|smallint|Y|||||1 = April to June",
+ "ack_no|text|Y|||||",
+ "filed_on|date|Y|||||",
+], unique="company_id,form,fiscal_year,quarter")
+t("fin","tds_certificate","TDS certificate given","D2","C2",True,False,"none","","company",False,[
+ "party_id|uuid|Y|mdm.party||||",
+ "kind|text|Y||tds,tcs|||",
+ "fiscal_year|text|Y|||||",
+ "quarter|smallint|Y|||||",
+ "certificate_no|text|Y|||||Downloaded from the tax portal",
+ "given_on|date|Y|||||",
+])
+t("fin","tds_credit","TDS in our tax statement","D2","C2",True,False,"none","","company",False,[
+ "fiscal_year|text|Y|||||",
+ "tan|char(10)|Y|||||Of who deducted it. Drop 10.6",
+ "deductor|text||||||",
+ "section|text||||||",
+ "txn_date|date|Y|||||",
+ "amount_paid|numeric(18,2)|Y|||||",
+ "tds|numeric(18,2)|Y|||||",
+ "party_id|uuid||mdm.party||||",
+ "line_key|text|Y|||||",
+ "receipt_id|uuid||fin.receipt||||The receipt it is matched with",
+], unique="company_id,line_key")
 t("fin","gst_return","GST return","D2","C2",True,False,"none","","company",False,[
  "gstin|char(15)|Y|||||Drop 10.5",
  "period|char(7)|Y|||||YYYY-MM",

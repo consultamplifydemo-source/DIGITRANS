@@ -51,7 +51,7 @@ check('archive policy table created', log.includes('Tab cfg.archive_policy'), lo
 const countAfter = new Map(Object.values(G.files).filter(f => f.ss).map(f => f.ss.sheets.map(s => [f.name + '.' + s.name, s.getLastRow()])).flat());
 const shrunk = countBefore.filter(([k, n]) => k.indexOf('.dd_') < 0 && !/\.(README|checks)$/.test(k) && (countAfter.get(k) || 0) < n);
 check('no tab lost rows', shrunk.length === 0, shrunk);
-const rates = Store.all('mdm.tax_code').filter(t => !t.valid_to && t.kind !== 'tds').map(t => Number(t.gst_rate)).sort((a, b) => a - b);
+const rates = Store.all('mdm.tax_code').filter(t => !t.valid_to && t.kind !== 'tds' && t.kind !== 'tcs').map(t => Number(t.gst_rate)).sort((a, b) => a - b);
 check('GST 2.0: current rates 0, 0.25, 3, 5, 18, 40', JSON.stringify(rates) === '[0,0.25,3,5,18,40]', rates);
 const t12 = Store.get('mdm.tax_code', g12);
 check('12% and 28% ended (kept for old bills)', !!t12.valid_to && Store.find('mdm.tax_code', t => Number(t.gst_rate) === 28)[0].valid_to !== '', t12);

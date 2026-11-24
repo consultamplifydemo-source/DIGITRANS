@@ -813,8 +813,8 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var led39 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led39[l.code] = l; });
     if (!led39['1480']) { var n39 = { code: '1480', name: 'Freight on goods awaiting inspection', ledger_group_id: (g39['Current assets'] || {}).id || '', ledger_type: 'general', cost_centre_required: false, allow_manual_posting: false }; add('mdm', 'ledger', [n39]); led39['1480'] = n39; }
     var set39 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set39[x.key] = true; });
-    if (!set39['ledger.freight_pending']) add('cfg', 'settings', [{ key: 'ledger.freight_pending', value: led39['1480'].id, module: 'C4', locked_by_digitrans: false }]);
-  }
+    if (!set39['ledger.freight_pending']) add('cfg', 'settings', [{ key: 'ledger.freight_pending', value: led39['1480'].id, module: 'C4', locked_by_digitrans: false }]);
+  }
   // 40. Drop 10.1: chart of accounts and vouchers. Number series for the vouchers, the voucher approval type with its tiers,
   //     each seeded group and the ledgers that need it on a line of Schedule III, and vouchers allowed on general, bank and cash
   //     ledgers. Done once per company (marker accounts.seeded_101); the Accounts Manager's later choices are left alone.
@@ -890,7 +890,24 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     });
     add('cfg', 'settings', DROP105_SETTINGS_.filter(function (x) { return !set43[x[0]]; }).map(function (x) { return { key: x[0], value: x[1], module: 'C2', locked_by_digitrans: false }; }));
   }
+  // 44. Drop 10.6: TDS and TCS. Ledgers, settings, and the TCS code for scrap (off until Accounts switches TCS on and confirms the rate).
+  if (company) {
+    var g44 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g44[g.name] = g; });
+    var led44 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led44[l.code] = l; });
+    var set44 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set44[x.key] = true; });
+    DROP106_LEDGERS_.forEach(function (x) {
+      if (set44[x[3]]) return;
+      if (!led44[x[0]]) { var n44 = { code: x[0], name: x[1], ledger_group_id: (g44[x[2]] || {}).id || '', ledger_type: x[4], cost_centre_required: false, allow_manual_posting: false }; add('mdm', 'ledger', [n44]); led44[x[0]] = n44; }
+      add('cfg', 'settings', [{ key: x[3], value: led44[x[0]].id, module: 'C2', locked_by_digitrans: false }]);
+    });
+    add('cfg', 'settings', DROP106_SETTINGS_.filter(function (x) { return !set44[x[0]]; }).map(function (x) { return { key: x[0], value: x[1], module: 'C2', locked_by_digitrans: false }; }));
+    if (!tab('mdm', 'tax_code').rows.some(function (t) { return t.kind === 'tcs'; }))
+      add('mdm', 'tax_code', [{ name: 'TCS 394(1) scrap 2% (was 206C(1))', kind: 'tcs', section: '394(1)', old_section: '206C(1)', rate: 2, payee_kind: 'any', valid_from: new Date(2026, 3, 1) }]);
+  }
 }
+/** Drop 10.6 (step 44): TDS kept back from us, TCS to pay, interest, and the settings. */
+var DROP106_LEDGERS_ = [['1495', 'TDS kept back by customers', 'Current assets', 'ledger.tds_receivable', 'general'], ['2155', 'TCS payable', 'Duties and taxes', 'ledger.tcs_payable', 'tax'], ['5960', 'Interest and fees on TDS', 'Indirect expenses', 'ledger.tds_interest', 'general']];
+var DROP106_SETTINGS_ = [['tcs.enabled', 'no'], ['tds.interest_pct', '1.5'], ['tcs.interest_pct', '1']];
 /** Drop 10.5 (step 43): the electronic cash ledger, interest and late fees, and the GST settings. */
 var DROP105_LEDGERS_ = [['1490', 'GST cash ledger', 'Current assets', 'ledger.gst_cash'], ['5950', 'GST interest and late fees', 'Indirect expenses', 'ledger.gst_interest']];
 var DROP105_SETTINGS_ = [['gst.itc_2b_only', 'yes'], ['gst.match_tolerance', '1'], ['gst.b2cl_limit', '100000'], ['gst.einvoice', 'no'], ['gst.eway_limit', '50000']];

@@ -377,7 +377,7 @@ function dtVoucherPost_(tx, user, v, version) {
     var payable = Ledger.r2(taxable + (rcm ? 0 : tax) - tdsAmt);
     jl.push({ ledger_id: vend.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'), credit: payable, party_id: pt.id, _pay: true });
     var tl = tdsAmt ? dtTdsLine_(user, t, pt) : null; if (tl) jl.push(tl);
-    extra = { tds_amount: tdsAmt, tds_tax_code_id: tdsAmt ? t.tc.id : '' };
+    extra = { tds_base: tdsAmt ? t.base : 0, tds_amount: tdsAmt, tds_tax_code_id: tdsAmt ? t.tc.id : '' };
   } else lines.forEach(function (l) { jl.push({ ledger_id: l.ledger_id, debit: dtNum_(l.debit), credit: dtNum_(l.credit), cost_centre_id: l.cost_centre_id || '', line_narration: l.narration || '' }); });
   var je = Ledger.post(tx, user, { voucherType: VOUCHER_JTYPE_[v.kind], date: date, documentDate: v.kind === 'expense_bill' ? dtDay_(v.vendor_bill_date) : date, sourceTable: 'fin.voucher', sourceId: v.id, module: 'C1',
     narration: v.voucher_no + (v.kind === 'expense_bill' ? ' · ' + dtParty_(v.party_id).name + ' · bill ' + v.vendor_bill_no : '') + ' · ' + v.narration, lines: jl });

@@ -209,3 +209,20 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   be tried in the portal's own tool.
 - Not in 10.5: amendments of earlier returns (GSTR-1 tables 9, 10), SEZ and deemed exports, import of goods, quarterly filing (QRMP),
   rule 42/43 reversals, rounding of tax to the rupee, GSTR-3B JSON, GSTR-9; credit reclaimed across a financial year (10.8).
+
+## As built: 10.6 (dd-1.44)
+- **Deposits**: deductions are the journal tax lines (TDS deducted by us, TCS collected), grouped by section and due date (7th of the
+  next month; TDS of March by 30 April) with suggested interest (`tds.interest_pct` / `tcs.interest_pct` a month or part, from the month
+  deducted). A challan (`fin.tds_challan`, `fin.tds_deposit`) covers whole deductions of one section: Dr payable and interest / Cr bank.
+  Cancelled by a reversing journal (`fin.tds_challan.cancel`, Accounts Manager) until its quarter is filed.
+- **Returns**: the data of Form 140 (TDS) and Form 143 (TCS) per quarter as Excel (deductees with full PAN, or PAN from the GSTIN;
+  challans), what is missing, the acknowledgement (refused while something is not deposited), certificate numbers, a printable
+  statement. Payment codes are entered by Accounts from the official list.
+- **Kept back by customers**: `fin.receipt.tds_deducted`; money and TDS settle the bills together (also TDS alone); taken back with a
+  returned cheque. Our tax statement (Excel or CSV) is brought in (`fin.tds_credit`) and matched by the customer's TAN and amount.
+- **TCS** (`tcs.enabled`, off): on goods with `mdm.item.tcs_tax_code_id`, on the value with GST, not from customers with
+  `tcs_declaration`; no PAN: the higher of twice the rate and 5 %. In the bill's total, `ledger.tcs_payable`, OthChrg on the e-invoice.
+  The seeded scrap rate (2 %) comes from secondary sources: to be confirmed by the CA and changed on the screen if needed.
+- Fixed: expense bills now count towards a vendor's yearly TDS limit and appear in register 10.24.
+- Seed step 44. Not in 10.6: the return utility's own file format, corrections of filed returns, TCS on credit notes, TDS on
+  payments to non-residents (Form 144), interest for late deduction, TDS receivable adjusted against income tax (10.8).

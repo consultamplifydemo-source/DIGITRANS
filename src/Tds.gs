@@ -22,7 +22,9 @@ function dtTdsFor_(user, partyId, taxable, date, codeId) {
   var done = Store.find('purchase.supplier_bill', function (b) { return b.vendor_party_id === partyId && b.status === 'posted' && inYear(b.vendor_bill_date); })
     .map(function (b) { return { value: dtNum_(b.taxable_value), base: dtNum_(b.tds_base) }; })
     .concat(Store.find('purchase.landed_cost', function (b) { return b.charge_party_id === partyId && b.status === 'posted' && inYear(b.vendor_bill_date); })
-      .map(function (b) { return { value: dtNum_(b.amount), base: dtNum_(b.tds_base) }; }));
+      .map(function (b) { return { value: dtNum_(b.amount), base: dtNum_(b.tds_base) }; }))
+    .concat(Store.find('fin.voucher', function (b) { return b.kind === 'expense_bill' && b.party_id === partyId && b.status === 'posted' && inYear(b.vendor_bill_date); })   // Drop 10.6: expense bills count towards the yearly limit too
+      .map(function (b) { return { value: dtNum_(b.taxable_value), base: dtNum_(b.tds_base) || (dtNum_(b.tds_amount) ? dtNum_(b.taxable_value) : 0) }; }));
   var ytd = done.reduce(function (s, x) { return s + x.value; }, 0), taxedYtd = done.reduce(function (s, x) { return s + x.base; }, 0);
   var single = tc.threshold_single === '' || tc.threshold_single == null ? null : dtNum_(tc.threshold_single);
   var annual = tc.threshold_annual === '' || tc.threshold_annual == null ? null : dtNum_(tc.threshold_annual);

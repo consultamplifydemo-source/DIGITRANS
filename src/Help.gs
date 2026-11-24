@@ -1241,6 +1241,25 @@ var HELP_TOPICS = [
     tips: ['Have your CA check the first month before filing.'],
     rel: ['bank_recon', 'expense_bills', 'finals'] },
 
+  { id: 'tds_returns', g: 'accounts', tiles: ['tds_returns'], icon: 'content_cut', pages: ['tdsReturns'], t: 'TDS and TCS', by: ['fin.tds_challan.create', 'fin.tds_return.create'],
+    kw: 'tds tcs challan deposit bsr interest form 140 form 143 certificate 26as tax statement kept back customer scrap declaration payment code',
+    sum: 'Deposit TDS and TCS, make the quarterly return data, and follow the TDS customers keep back from us.',
+    steps: [
+      ['To deposit', 'Tap TDS and TCS. Each section shows what is due and by when, late ones first with the interest suggested.'],
+      ['Record a challan', 'Pay on the tax portal, then tap Record a challan: the BSR code, the challan number, the date and the bank.'],
+      ['Quarterly return', 'Pick the year and quarter. Put right what is missing (PAN, payment code, deposit), download the data, file it on the portal and tap Mark filed.'],
+      ['Certificates', 'Download the certificate from the tax portal, give it to the party and enter its number under Certificate given.'],
+      ['Kept back from us', 'On Collect enter the TDS the customer kept back. Bring in our tax statement here to see that they really deposited it.'],
+      ['TCS set-up', 'Pick the goods on which TCS is collected, and the customers who gave a declaration.']
+    ],
+    ifs: [
+      ['A challan was recorded wrongly', 'The Accounts Manager cancels it with a reason, as long as the quarter is not filed.'],
+      ['A customer kept TDS back but it is not in the statement', 'Ask them for the challan and the certificate; they may have used a wrong PAN.'],
+      ['The payment code is missing', 'Take it from the official list and enter it under Sections and payment codes.']
+    ],
+    tips: ['Salary TDS is paid from Payroll and returned under Statutory returns.'],
+    rel: ['expense_bills', 'collect', 'statutory'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

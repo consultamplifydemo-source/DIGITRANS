@@ -653,12 +653,14 @@ function apiInvoiceCreate_(p, user) {
     var sum = { cgst: 0, sgst: 0, igst: 0, cess: 0 };
     calc.forEach(function (c) { ['cgst', 'sgst', 'igst', 'cess'].forEach(function (k) { sum[k] = Ledger.r2(sum[k] + c.g[k]); }); });
     var tax = Ledger.r2(sum.cgst + sum.sgst + sum.igst + sum.cess), gross = Ledger.r2(taxable + tax);
+    var tcs = typeof dtTcsFor_ === 'function' ? dtTcsFor_(user, pt, cust, calc) : { base: 0, amount: 0, codes: [] };   // Drop 10.6: on the value with GST
+    gross = Ledger.r2(gross + tcs.amount);
     var grand = Math.round(gross), round = Ledger.r2(grand - gross);
     var allZero = calc.every(function (c) { return !dtNum_(c.tc.gst_rate); });
     var inv = tx.insert('sales.invoice', { invoice_no: Numbers.next(tx, user, 'sales_invoice', date), invoice_type: pos === '96' ? 'export' : allZero ? 'bill_of_supply' : 'tax_invoice', invoice_date: date,
       customer_party_id: pt.id, billing_gstin: pt.gstin || '', place_of_supply: pos, reverse_charge: false, export_under_lut: zero, sales_order_id: o.id,
       delivery_ids: Store.find('sales.delivery', function (d) { return d.sales_order_id === o.id; }).map(function (d) { return d.id; }),
-      currency_code: 'INR', fx_rate: 1, taxable_value: taxable, tax_total: tax, round_off: round, grand_total: grand, status: 'issued' });
+      currency_code: 'INR', fx_rate: 1, taxable_value: taxable, tax_total: tax, round_off: round, grand_total: grand, tcs_base: tcs.base || '', tcs_amount: tcs.amount || '', status: 'issued' });
     calc.forEach(function (c, i) {
       tx.insert('sales.invoice_line', { invoice_id: inv.id, line_no: i + 1, so_line_id: c.l.id, delivery_line_id: '', item_id: c.it.id, description: c.it.name, hsn_sac: c.it.hsn_sac,
         qty: c.q, uom_code: c.l.uom_code, factor: dtLineF_(c.l), rate: c.rate, discount: c.discount, taxable_value: c.taxable, tax_code_id: c.tc.id,
@@ -681,6 +683,7 @@ function apiInvoiceCreate_(p, user) {
         jl.push({ ledger_id: Ledger.setting(user, x[1]), credit: b[x[0]], tax: { tax_code_id: k, component: x[0], direction: 'output', taxable_value: b.taxable, rate: x[2], place_of_supply: pos, party_gstin: pt.gstin || '', hsn_sac: b.hsn } });
       });
     });
+    tcs.codes.forEach(function (x) { jl.push({ ledger_id: Ledger.setting(user, 'ledger.tcs_payable'), credit: x.amount, line_narration: 'TCS ' + (x.tc.section || '') + ' @ ' + x.rate + '%', tax: { tax_code_id: x.tc.id, component: 'tcs', direction: 'collected', taxable_value: x.base, rate: x.rate, party_gstin: pt.gstin || '' } }); });
     if (round > 0) jl.push({ ledger_id: Ledger.setting(user, 'ledger.round_off'), credit: round });
     if (round < 0) jl.push({ ledger_id: Ledger.setting(user, 'ledger.round_off'), debit: -round });
     var je = Ledger.post(tx, user, { voucherType: 'sales', date: date, sourceTable: 'sales.invoice', sourceId: inv.id, module: 'C3', narration: 'Bill ' + inv.invoice_no + ' · ' + pt.name, lines: jl });
@@ -732,7 +735,7 @@ function apiInvoiceGet_(p, user) {
     lut: dtBool_(i.export_under_lut), irn: i.irn || '', ackNo: i.ack_no || '', ackDate: i.ack_date ? dtYmd_(i.ack_date) : '', qr: i.signed_qr || '', ewayNo: i.eway_bill_no || '',
     lines: lines.map(function (l) { return { n: l.line_no, item: l.description, hsn: l.hsn_sac, qty: dtNum_(l.qty), uom: l.uom_code, rate: dtNum_(l.rate), discount: dtNum_(l.discount), taxable: dtNum_(l.taxable_value), cgst: dtNum_(l.cgst), sgst: dtNum_(l.sgst), igst: dtNum_(l.igst), cess: dtNum_(l.cess), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) }; }),
     taxSummary: Object.keys(taxSum).map(function (k) { return taxSum[k]; }),
-    taxable: dtNum_(i.taxable_value), tax: dtNum_(i.tax_total), roundOff: dtNum_(i.round_off), total: dtNum_(i.grand_total), words: dtRupeesInWords_(dtNum_(i.grand_total)),
+    tcs: dtNum_(i.tcs_amount), taxable: dtNum_(i.taxable_value), tax: dtNum_(i.tax_total), roundOff: dtNum_(i.round_off), total: dtNum_(i.grand_total), words: dtRupeesInWords_(dtNum_(i.grand_total)),
     balance: oi.balance === undefined ? null : dtNum_(oi.balance), dueDate: oi.due_date,
     ic: typeof dtIcInvoiceInfo_ === 'function' ? dtIcInvoiceInfo_(i) : null
   };
@@ -772,7 +775,9 @@ function apiReceiptCreate_(p, user) {
   var amt = Ledger.r2(p.amount), mode = p.mode || 'cash';
   var errs = [];
   if (!p.partyId || !dtCustomerByParty_(p.partyId)) errs.push({ field: 'partyId', message: 'Pick a customer' });
-  if (!(amt > 0)) errs.push({ field: 'amount', message: 'Enter the amount received' });
+  var kept = Ledger.r2(dtNum_(p.tds)); if (kept < 0) errs.push({ field: 'tds', message: 'Enter zero or more' });   // Drop 10.6: TDS the customer kept back
+  if (kept > 0 && p.advance) errs.push({ field: 'tds', message: 'Enter the TDS when the bill is settled, not on an advance' });
+  if (!(amt > 0) && !(amt === 0 && kept > 0)) errs.push({ field: 'amount', message: 'Enter the amount received' });
   if (['cash', 'cheque', 'neft_rtgs', 'upi', 'card'].indexOf(mode) < 0) errs.push({ field: 'mode', message: 'Pick how it was paid' });
   var limit = dtNum_(Config.setting(user.companyId, 'cash.receipt_limit', '199999'));
   if (mode === 'cash' && amt > limit) errs.push({ field: 'amount', message: 'Cash above ₹' + limit.toLocaleString('en-IN') + ' can\'t be taken from one person in a day (Income Tax s.269ST). Take it by bank or UPI.' });
@@ -794,13 +799,14 @@ function apiReceiptCreate_(p, user) {
   Tx.run('receipt_create', user, function (tx) {
     var date = dtDay_(p.receipt_date);
     var rc = tx.insert('fin.receipt', { receipt_no: Numbers.next(tx, user, 'receipt', date), receipt_date: date, party_id: pt.id, bank_account_id: bank.id, mode: mode,
-      instrument_no: p.instrument_no || '', instrument_date: p.instrument_date || '', amount: amt, tds_deducted: 0, received_by: user.id, status: 'posted',
+      instrument_no: p.instrument_no || '', instrument_date: p.instrument_date || '', amount: amt, tds_deducted: kept, received_by: user.id, status: 'posted',
       is_advance: !!p.advance, advance_tax_code_id: adv ? adv.tc.id : '', advance_taxable: adv ? adv.taxable : '', advance_tax: adv ? adv.tax : '', advance_tax_left: adv ? adv.tax : '' });
     var je = Ledger.post(tx, user, { voucherType: 'receipt', date: date, sourceTable: 'fin.receipt', sourceId: rc.id, module: 'C5', narration: (p.advance ? 'Advance from ' : 'Received from ') + pt.name + ' · ' + rc.receipt_no,
-      lines: [{ ledger_id: bank.ledger_id, debit: amt }, { ledger_id: cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control'), credit: amt, party_id: pt.id, _recv: true }].concat(adv ? adv.lines : []) });
+      lines: [{ ledger_id: bank.ledger_id, debit: amt }, { ledger_id: kept ? Ledger.setting(user, 'ledger.tds_receivable') : '', debit: kept, party_id: pt.id, line_narration: 'TDS kept back' }, { ledger_id: cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control'), credit: Ledger.r2(amt + kept), party_id: pt.id, _recv: true }].concat(adv ? adv.lines : []) });
     tx.update('fin.receipt', rc.id, { journal_entry_id: je.id });
     if (typeof dtBrcTaken_ === 'function') { dtBrcTaken_(tx, je, bank.ledger_id); dtPdcTaken_(tx, 'receipt', rc.id); }   // Drop 10.4
     if (typeof dtIcNoteTaken_ === 'function') { var icn = dtIcNoteTaken_(tx, user, rc.id) || dtIcPayAutoLink_(tx, user, rc); if (icn) tx.update('fin.receipt', rc.id, { ic_note_id: icn }); }   // Drop 8.6.6
+    amt = Ledger.r2(amt + kept);   // the bills are settled by the money and the TDS together
     var credit = tx.insert('fin.open_item', { party_id: pt.id, side: 'receivable', kind: 'receipt', journal_line_id: je._lines.filter(function (l) { return l._recv; })[0]._line.id,
       document_no: rc.receipt_no, document_date: date, due_date: date, amount: -amt, balance: -amt, status: 'open' });
     // settle bills: the ones the user ticked first, then the oldest

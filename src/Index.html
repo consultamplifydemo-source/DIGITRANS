@@ -1565,7 +1565,7 @@ PAGES.billView = function () {
     b.lines.map(function (l) { return '<tr><td>' + l.n + '</td><td>' + esc(l.item) + '</td><td class="hsn">' + esc(l.hsn) + '<br>' + l.gst + '%</td><td class="n">' + l.qty + ' ' + esc(l.uom) + '</td><td class="n">' + l.rate.toFixed(2) + '</td><td class="n">' + l.discount.toFixed(2) + '</td><td class="n">' + l.taxable.toFixed(2) + '</td></tr>'; }).join('') +
     '</tbody></table><br><table><thead><tr><th>HSN/SAC</th><th class="n">Taxable</th>' + tax.map(function (t) { return '<th class="n">' + t.toUpperCase() + '</th>'; }).join('') + '</tr></thead><tbody>' +
     b.taxSummary.map(function (t) { return '<tr><td>' + esc(t.hsn) + ' @ ' + t.rate + '%</td><td class="n">' + t.taxable.toFixed(2) + '</td>' + tax.map(function (k) { return '<td class="n">' + t[k].toFixed(2) + '</td>'; }).join('') + '</tr>'; }).join('') +
-    '</tbody></table><div class="sum" style="margin-top:8px"><span>Taxable value</span><b>' + b.taxable.toFixed(2) + '</b><span>GST</span><b>' + b.tax.toFixed(2) + '</b>' + (b.roundOff ? '<span>Round off</span><b>' + b.roundOff.toFixed(2) + '</b>' : '') +
+    '</tbody></table><div class="sum" style="margin-top:8px"><span>Taxable value</span><b>' + b.taxable.toFixed(2) + '</b><span>GST</span><b>' + b.tax.toFixed(2) + '</b>' + (b.tcs ? '<span>TCS</span><b>' + b.tcs.toFixed(2) + '</b>' : '') + (b.roundOff ? '<span>Round off</span><b>' + b.roundOff.toFixed(2) + '</b>' : '') +
     '<span class="big">Total ₹</span><span class="big">' + b.total.toFixed(2) + '</span></div><div><b>' + esc(b.words) + '</b></div>' +
     (b.dueDate ? '<div class="muted">Due by ' + fdate(b.dueDate) + '</div>' : '') + '<div style="text-align:right;margin-top:32px">For ' + esc(b.seller.name) + '<br><br>Authorised signatory</div></div></main>';
 };
@@ -1589,6 +1589,7 @@ function drawCollect() {
       return '<button class="' + (s.mode === m[0] ? 'on' : '') + '" aria-pressed="' + (s.mode === m[0]) + '" onclick="S.rc.mode=\'' + m[0] + '\';keepRc();drawCollect()">' + ms(m[1]) + esc(T(m[2], m[0])) + '</button>';
     }).join('') + '</div>' +
     fld('r_amt', T('field.amount', 'Amount') + ' (₹)', s.amount || '', ' inputmode="decimal" style="font-size:22px;font-weight:700"', 'amount') +
+    (s.advance ? '' : fld('r_tds', tdT('kept', 'TDS the customer kept back') + ' (₹)', s.tds || '', ' inputmode="decimal"', 'tds') + (s.tds ? '<span class="muted">' + esc(tdT('kept_note', 'The bill is settled by the money and the TDS together. For TDS alone enter 0 as the amount.')) + '</span>' : '')) +
     (s.mode === 'cash' ? '<span class="muted">' + ms('info', 'font-size:18px') + ' ' + esc(msgN('msg.cash_limit', money(d.cashLimit))) + '</span>' : fld('r_ref', T('field.reference', 'Reference number'), s.ref || '', '', 'instrument_no')) +
     (banks.length > 1 ? sel('r_bank', T('field.into', 'Into'), banks.map(function (b) { return [b.id, b.name]; }), (banks.filter(function (b) { return b.isDefault; })[0] || banks[0]).id, 'bank_account_id') : '') +
     '<button class="btn" onclick="saveReceipt()">' + ms('payments') + esc(I('save').caption) + '</button></div><div id="icpays"></div></main>';
@@ -1628,7 +1629,7 @@ function icPayDecline() {
   var n = S.icP.rows[S.icPi];
   call('ic.noteDecline', { id: n.id, version: n.version, reason: v('icp_why') }, function () { closeModal(); toast(T('opt.declined', 'Declined'), 'block'); loadIcPays(); });
 }
-function keepRc() { S.rc.amount = v('r_amt'); S.rc.ref = v('r_ref'); }
+function keepRc() { if ($('#r_tds')) S.rc.tds = v('r_tds'); S.rc.amount = v('r_amt'); S.rc.ref = v('r_ref'); }
 function pickPayer(pid) { keepRc(); S.rc.partyId = pid; S.rc.ticks = []; if (!pid) { S.rcd.bills = null; drawCollect(); return; } call('receipts.open', { partyId: pid }, function (d) { S.rcd = d; drawCollect(); }); }
 function tickBill(id, on) {
   keepRc(); var t = S.rc.ticks, i = t.indexOf(id); if (on && i < 0) t.push(id); if (!on && i >= 0) t.splice(i, 1);
@@ -1636,7 +1637,7 @@ function tickBill(id, on) {
 }
 function saveReceipt() {
   var s = S.rc; keepRc();
-  call('receipts.create', { partyId: s.partyId, amount: s.amount, mode: s.mode, instrument_no: s.ref, bank_account_id: v('r_bank'), billIds: s.ticks, advance: !!s.advance, advance_tax_code_id: s.advance ? v('r_gst') : '' }, function (r) {
+  call('receipts.create', { partyId: s.partyId, amount: s.amount, mode: s.mode, instrument_no: s.ref, bank_account_id: v('r_bank'), tds: s.tds || '', billIds: s.ticks, advance: !!s.advance, advance_tax_code_id: s.advance ? v('r_gst') : '' }, function (r) {
     if (s.advance) { call('receipts.voucher', { id: r.id }, function (vch) { S.vch = vch; go('voucher'); }); return; }
     var msg = r.no + ' · ' + T('msg.saved', 'Saved') + (r.allocated.length ? ' · ' + r.allocated.map(function (a) { return a.no; }).join(', ') : '') + (r.onAccount ? ' · on account ' + money(r.onAccount) : '');
     toast(msg, 'payments'); PAGES.collect();
@@ -8416,6 +8417,106 @@ function gsBillIrn(b) {
   if (b.irn && b.qr && !window.qrcode) setTimeout(function () { withQr(function () { var e = $('#bill_qr'); if (e) e.innerHTML = qrSvg(b.qr); }); }, 0);
   return '<div class="row" style="align-items:flex-start;font-size:11px;gap:8px"><span class="grow" style="overflow-wrap:anywhere">' + (b.irn ? '<b>IRN</b> ' + esc(b.irn) + '<br><b>Ack no.</b> ' + esc(b.ackNo) + ' · ' + fdate(b.ackDate) : '') + (b.ewayNo ? '<br><b>E-way bill</b> ' + esc(b.ewayNo) : '') + '</span>' + (b.irn && b.qr ? '<span id="bill_qr" style="width:120px;flex:none">' + qrSvg(b.qr) + '</span>' : '') + '</div>';
 }
+
+/* ---------------------------------------------------------------- Drop 10.6: TDS and TCS */
+function tdT(k, d) { return T('tdr.' + k, d); }
+PAGES.tdsReturns = function () { S.td = S.td || { tab: 'due' }; tdLoad(); };
+function tdArgs(o) { return Object.assign({ year: S.td.year, quarter: S.td.q }, o || {}); }
+function tdLoad() { call('tdsr.get', tdArgs(), tdSet); }
+function tdSet(d) { S.td.d = d; S.td.year = d.year; S.td.q = d.quarter; drawTds(); }
+function tdSet2(d) { closeModal(); tdSet(d); toast(T('msg.saved', 'Saved'), 'check'); }
+function drawTds() {
+  var s = S.td, d = s.d, tabs = [['due', 'To deposit', d.groups.length], ['challans', 'Challans'], ['returns', 'Quarterly returns'], ['ours', 'Kept back from us'], ['tcs', 'TCS set-up']];
+  $('#app').innerHTML = bar(I('tds_returns').caption, 'content_cut', true) + '<main><div class="chips noprint" role="group">' + tabs.map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="S.td.tab=\'' + t[0] + '\';S.td.st=null;drawTds()">' + esc(tdT(t[0], t[1])) + (t[2] ? ' · ' + t[2] : '') + '</button>'; }).join('') + '</div>' +
+    (s.tab === 'due' ? tdDue() : s.tab === 'challans' ? tdChallans() : s.tab === 'returns' ? tdReturns() : s.tab === 'ours' ? tdOurs() : tdTcs()) + '</main>';
+}
+function tdDue() {
+  var d = S.td.d;
+  return d.groups.length ? d.groups.map(function (g, i) {
+    return '<div class="card list"><div class="row"><span class="grow" style="min-width:0;overflow-wrap:anywhere"><b>' + esc(opt(g.kind) + ' · ' + g.section) + '</b><br><span class="muted">' + esc(g.name) + '</span><br>' + esc(tdT('due_by', 'Deposit by')) + ' ' + fdate(g.due) + (g.late ? ' <span class="chip" style="background:#FDECE3;color:#9A3412">' + ms('schedule', 'font-size:16px') + esc(tdT('late', 'late')) + '</span>' : '') + '</span><b>' + money(g.amount) + '</b></div>' +
+      (g.payCode ? '' : '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(tdT('no_code', 'No payment code yet: take it from the official list')) + '</span>') + (g.interest ? kv(tdT('interest', 'Interest for late deposit'), money(g.interest)) : '') +
+      '<details><summary>' + esc(tdT('deductions', 'Deductions')) + ' · ' + g.rows.length + '</summary>' + g.rows.map(function (x, n) { return '<button class="item" style="width:100%;background:none;border:0;text-align:left;font:inherit" onclick="openSource(S.td.d.groups[' + i + '].rows[' + n + '].source,\'' + x.entryId + '\')"><span class="grow" style="min-width:0;overflow-wrap:anywhere">' + esc(x.party) + ' · ' + esc(x.doc) + '<br><span class="muted">' + fdate(x.date) + ' · ' + money(x.base) + ' × ' + x.rate + '%' + (x.pan ? '' : ' · ' + esc(tdT('no_pan', 'No PAN'))) + '</span></span><b>' + money(x.amount) + '</b></button>'; }).join('') + '</details>' +
+      (d.can.challan ? '<button class="btn" onclick="tdChallanOpen(' + i + ')">' + ms('payments') + esc(tdT('record', 'Record a challan')) + '</button>' : '') + '</div>';
+  }).join('') : emptyCard('task_alt', 'tdr.nothing', 'Nothing to deposit');
+}
+function tdChallanOpen(i) {
+  var g = S.td.d.groups[i]; S.td.gi = i;
+  openModal(tdT('record', 'Record a challan'), 'payments', '<b>' + esc(g.section) + '</b>' + g.rows.map(function (x) { return '<label class="item"><input type="checkbox" checked style="width:24px;height:24px;flex:none" data-td="' + x.id + '" onchange="tdChallanSum()"><span class="grow" style="min-width:0;overflow-wrap:anywhere">' + esc(x.party + ' · ' + x.doc) + '</span><b>' + money(x.amount) + '</b></label>'; }).join('') +
+    '<div class="banner"><span class="grow">' + esc(tdT('tax', 'Tax')) + '</span><b id="td_sum"></b></div><div class="form2">' + fld('td_bsr', tdT('bsr', 'BSR code of the bank (7 digits)'), '', ' inputmode="numeric" maxlength="7"', 'bsr_code') + fld('td_no', tdT('serial', 'Challan serial number (5 digits)'), '', ' inputmode="numeric" maxlength="5"', 'challan_no') + fld('td_on', T('field.date', 'Date'), isoDay(new Date()), ' type="date"', 'paid_on') + sel('td_bank', brcT('account', 'Bank account'), S.td.d.banks.map(function (b) { return [b.id, b.name]; }), (S.td.d.banks[0] || {}).id, 'bankId') +
+    fld('td_int', tdT('interest', 'Interest for late deposit'), g.interest || '', ' inputmode="decimal"', 'interest') + fld('td_fee', tdT('fee', 'Late fee'), '', ' inputmode="decimal"', 'fee') + '</div><button class="btn" onclick="tdChallanGo()">' + ms('payments') + esc(tdT('record', 'Record a challan')) + '</button>');
+  tdChallanSum();
+}
+function tdTicked() { return Array.prototype.filter.call(document.querySelectorAll('[data-td]'), function (e) { return e.checked; }).map(function (e) { return e.getAttribute('data-td'); }); }
+function tdChallanSum() { var t = tdTicked(), s = 0; S.td.d.groups[S.td.gi].rows.forEach(function (x) { if (t.indexOf(x.id) >= 0) s += x.amount; }); $('#td_sum').textContent = money(s); }
+function tdChallanGo() { call('tdsr.challan', tdArgs({ ids: tdTicked(), bsr_code: v('td_bsr'), challan_no: v('td_no'), paid_on: v('td_on'), bankId: v('td_bank'), interest: v('td_int'), fee: v('td_fee') }), tdSet2); }
+function tdChallans() {
+  var d = S.td.d;
+  return d.challans.length ? d.challans.map(function (c, i) { return '<div class="card"><div class="row"><span class="grow" style="min-width:0"><b>' + esc(c.bsr + ' / ' + c.no) + '</b> · ' + esc(opt(c.kind)) + ' ' + esc(c.section) + '<br><span class="muted">' + fdate(c.on) + ' · ' + esc(tdT('tax', 'Tax')) + ' ' + money(c.tax) + (c.interest ? ' · ' + esc(tdT('interest', 'Interest')) + ' ' + money(c.interest) : '') + (c.fee ? ' · ' + esc(tdT('fee', 'Late fee')) + ' ' + money(c.fee) : '') + '</span>' + (c.status === 'cancelled' ? ' ' + stChip(c.status) + ' ' + esc(c.why) : '') + '</span><b>' + money(c.total) + '</b></div>' + (c.status === 'posted' && d.can.cancel ? '<button class="btn ghost" onclick="tdCancel(' + i + ')">' + ms('block') + esc(tdT('cancel', 'Cancel this challan')) + '</button>' : '') + '</div>'; }).join('') : emptyCard('payments', 'msg.none', 'Nothing yet');
+}
+function tdCancel(i) { var c = S.td.d.challans[i], w = ask(T('field.reason', 'Why')); if (w === null) return; call('tdsr.cancel', tdArgs({ id: c.id, version: c.version, reason: w }), tdSet); }
+function tdPick() { S.td.year = v('td_year'); if ($('#td_q')) S.td.q = v('td_q'); tdLoad(); }
+function tdYearSel(q) { var d = S.td.d; return '<div class="card noprint"><div class="form2">' + sel('td_year', tdT('year', 'Year'), d.years.map(function (y) { return [y, y]; }), d.year, 'year', ' onchange="tdPick()"') + (q ? sel('td_q', tdT('quarter', 'Quarter'), [[1, 'Q1 · 04–06'], [2, 'Q2 · 07–09'], [3, 'Q3 · 10–12'], [4, 'Q4 · 01–03']], d.quarter, 'quarter', ' onchange="tdPick()"') : '') + '</div></div>'; }
+function tdReturns() {
+  var d = S.td.d;
+  return tdYearSel(true) + d.forms.map(function (f, i) {
+    if (!f.count && f.kind === 'tcs') return '';
+    return '<div class="card list"><div class="row"><b class="grow">' + esc(opt(f.form)) + '</b>' + (f.filed ? '<span class="st filed">' + esc(opt('filed')) + '</span>' : '') + '</div>' + kv(opt(f.kind), money(f.amount)) + (f.filed ? kv(gsT('filed_on', 'Filed on'), fdate(f.filed.on) + ' · ' + esc(f.filed.ack)) : kv(T('field.due', 'Due'), fdate(f.due))) +
+      (f.open ? '<div class="banner">' + ms('warning') + '<span>' + money(f.open) + ' ' + esc(tdT('not_deposited', 'not deposited yet')) + '</span></div>' : '') + (f.noPan ? kv(tdT('no_pan', 'No PAN'), f.noPan) : '') + (f.noCode ? '<span class="muted">' + esc(tdT('no_code', 'No payment code yet: take it from the official list')) + ' · ' + f.noCode + '</span>' : '') +
+      f.parties.map(function (p, n) { return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:150px;overflow-wrap:anywhere"><b>' + esc(p.party) + '</b><br><span class="muted">' + esc(p.pan || tdT('no_pan', 'No PAN')) + ' · ' + money(p.base) + (p.cert ? ' · ' + esc(p.cert) : '') + '</span></span><b>' + money(p.amount) + '</b>' + (d.can.cert && p.partyId ? '<button class="btn ghost" onclick="tdCertOpen(' + i + ',' + n + ')">' + ms('verified') + esc(tdT('give', 'Certificate given')) + '</button>' : '') + '</div>'; }).join('') +
+      (f.count && d.can.file ? '<span class="muted">' + esc(tdT('file_note', 'Copy this into the return utility of the tax department, and check it there before filing.')) + '</span><div class="row wrap"><button class="btn grow" onclick="tdFile(' + i + ')">' + ms('table_view') + esc(tdT('file', 'Return data (Excel)')) + '</button>' + (!f.filed && !f.open ? '<button class="btn ghost grow" onclick="tdFiledOpen(' + i + ')">' + ms('task_alt') + esc(gsT('filed', 'Mark filed')) + '</button>' : '') + '</div>' : '') + '</div>';
+  }).join('') + (d.can.file ? '<div class="card">' + fld('td_tan', 'TAN', d.tan, ' maxlength="10" style="text-transform:uppercase"', 'tan') + '<button class="btn ghost" onclick="saveTdTan()">' + ms('save') + esc(I('save').caption) + '</button></div><details class="card"><summary>' + esc(tdT('codes', 'Sections and payment codes')) + '</summary><div class="list">' + d.codes.map(function (c, i) { return rowBtn('tdCodeOpen(' + i + ')', 'sell', '#EEF2F8', '#1D4E89', esc(c.name) + '<br><span class="muted">' + esc(tdT('pay_code', 'Payment code')) + ' ' + esc(c.payCode || '—') + '</span>', ''); }).join('') + '</div></details>' : '');
+}
+function saveTdTan() { call('tdsr.tan', tdArgs({ tan: v('td_tan') }), tdSet2); }
+function tdFile(i) {
+  call('tdsr.file', tdArgs({ kind: S.td.d.forms[i].kind }), function (x) { withXlsx(function () { var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['TAN', x.tan], []].concat(x.deductees)), 'Deductees'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(x.challans), 'Challans'); XLSX.writeFile(wb, x.fileName); }); });
+}
+function tdFiledOpen(i) { S.td.fi = i; openModal(opt(S.td.d.forms[i].form), 'task_alt', fld('td_ack', gsT('ack_no', 'Acknowledgement number'), '', '', 'ack_no') + fld('td_fon', gsT('filed_on', 'Filed on'), isoDay(new Date()), ' type="date"', 'on') + '<button class="btn" onclick="recordTdFiled()">' + ms('task_alt') + esc(gsT('filed', 'Mark filed')) + '</button>'); }
+function recordTdFiled() { call('tdsr.filed', tdArgs({ kind: S.td.d.forms[S.td.fi].kind, ack_no: v('td_ack'), on: v('td_fon') }), tdSet2); }
+function tdCertOpen(i, n) {
+  var f = S.td.d.forms[i], p = f.parties[n]; S.td.fi = i; S.td.pi = n;
+  openModal(p.party, 'verified', fld('td_cert', tdT('certificate', 'Certificate number'), p.cert, '', 'certificate_no') + fld('td_con', T('field.date', 'Date'), isoDay(new Date()), ' type="date"', 'on') + '<button class="btn" onclick="saveTdCert()">' + ms('save') + esc(I('save').caption) + '</button><button class="btn ghost" onclick="tdStatement()">' + ms('print') + esc(tdT('statement', 'Statement for the party')) + '</button>');
+}
+function saveTdCert() { var f = S.td.d.forms[S.td.fi], p = f.parties[S.td.pi]; call('tdsr.cert', tdArgs({ kind: f.kind, partyId: p.partyId, certificate_no: v('td_cert'), on: v('td_con') }), tdSet2); }
+function tdStatement() {
+  var f = S.td.d.forms[S.td.fi], p = f.parties[S.td.pi];
+  call('tdsr.file', tdArgs({ kind: f.kind }), function (x) {
+    closeModal(); var rows = x.deductees.slice(1).filter(function (r) { return r[3] === p.party; });
+    $('#app').innerHTML = bar(p.party, 'content_cut', true) + '<main><button class="btn noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button><div class="bill"><h2>' + esc(opt(f.kind)) + ' · ' + esc(S.td.d.year) + ' Q' + S.td.d.quarter + '</h2><div><b>' + esc(p.party) + '</b> ' + esc(p.pan) + (x.tan ? '<br>TAN ' + esc(x.tan) : '') + '</div><div style="overflow-x:auto"><table><thead><tr><th>' + esc(T('field.document', 'Document')) + '</th><th>' + esc(T('field.date', 'Date')) + '</th><th class="n">' + esc(T('field.amount', 'Amount')) + '</th><th class="n">%</th><th class="n">' + esc(opt(f.kind)) + '</th><th>' + esc(tdT('challans', 'Challans')) + '</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + esc(r[4]) + '</td><td>' + esc(r[5]) + '</td><td class="n">' + money(r[6]) + '</td><td class="n">' + r[7] + '</td><td class="n">' + money(r[8]) + '</td><td>' + esc(r[9] ? r[9] + '/' + r[10] + ' ' + r[11] : tdT('not_deposited', 'not deposited yet')) + '</td></tr>'; }).join('') + '</tbody></table></div><div class="muted">' + esc(tdT('not_cert', 'This is not the official certificate, which comes from the tax portal.')) + '</div></div></main>';
+  });
+}
+function tdCodeOpen(i) { var c = S.td.d.codes[i]; S.td.ci = i; openModal(c.name, 'sell', fld('td_pc', tdT('pay_code', 'Payment code'), c.payCode, '', 'pay_code') + (c.kind === 'tcs' ? fld('td_rate', T('field.rate', 'Rate') + ' %', c.rate, ' inputmode="decimal"', 'rate') : '') + '<button class="btn" onclick="saveTdCode()">' + ms('save') + esc(I('save').caption) + '</button>'); }
+function saveTdCode() { var c = S.td.d.codes[S.td.ci]; call('tdsr.code', tdArgs({ id: c.id, version: c.version, pay_code: v('td_pc'), rate: c.kind === 'tcs' ? v('td_rate') : '' }), tdSet2); }
+function tdOurs() {
+  var d = S.td.d, o = d.ours, st = function (c) { return '<span class="grow" style="min-width:150px;overflow-wrap:anywhere"><b>' + esc(c.deductor || c.tan) + '</b><br><span class="muted">' + esc(c.tan) + ' · ' + fdate(c.date) + ' · ' + money(c.paid) + '</span></span><b>' + money(c.tds) + '</b>'; };
+  return tdYearSel(false) + (d.can.bring ? '<div class="card"><label class="f">' + esc(tdT('bring', 'Bring in our tax statement (Excel or CSV)')) + '<input type="file" id="td_file" data-f="file" accept=".csv,.txt,.xls,.xlsx" onchange="tdStFile(this)"></label></div>' : '') +
+    '<div class="card list">' + kv(tdT('in_books', 'In our books'), money(o.books)) + kv(tdT('in_st', 'In the tax statement'), money(o.statement)) + '</div>' +
+    (o.onlyStatement.length ? '<div class="card list"><b>' + esc(tdT('only_st', 'In the tax statement, not in our books')) + ' · ' + o.onlyStatement.length + '</b>' + o.onlyStatement.map(function (c, i) { return '<div class="item" style="flex-wrap:wrap">' + st(c) + (d.can.link ? '<button class="btn ghost" onclick="tdLinkOpen(' + i + ')">' + ms('link') + esc(brcT('match', 'Match')) + '</button>' : '') + '</div>'; }).join('') + '</div>' : '') +
+    (o.onlyBooks.length ? '<div class="card list"><b>' + esc(tdT('only_books', 'In our books, not in the tax statement')) + ' · ' + o.onlyBooks.length + '</b>' + o.onlyBooks.map(function (r) { return kv(r.party + ' · ' + r.no + ' · ' + fdate(r.date), money(r.tds)); }).join('') + '</div>' : '') +
+    (o.matched.length ? '<div class="card list"><b>' + esc(brcT('done', 'Matched')) + ' · ' + o.matched.length + '</b>' + o.matched.map(function (c) { return '<div class="item" style="flex-wrap:wrap">' + st(c) + (c.receipt ? '<span class="muted">' + esc(c.receipt.no) + '</span>' : '') + (d.can.link ? '<button class="btn ghost" aria-label="' + esc(brcT('unmatch', 'Take the match off')) + '" onclick="tdUnlink(\'' + c.id + '\',' + c.version + ')">' + ms('link_off') + '</button>' : '') + '</div>'; }).join('') + '</div>' : '');
+}
+function tdStFile(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  var xls = /\.xlsx?$/i.test(f.name), rd = new FileReader(), got = function (rows) { call('tdsr.bring', tdArgs({ rows: rows }), function (d) { tdSet(d); toast(d.brought + ' ' + brcT('lines', 'lines') + ' · ' + d.matchedNow + ' ' + brcT('matched', 'matched'), 'download_done'); }); };
+  rd.onload = function () { if (xls) withXlsx(function () { try { got(brcXls(rd.result)); } catch (e) { toast(T('msg.no_excel', 'The file could not be read'), 'error'); } }); else got(brcCsv(rd.result)); };
+  if (xls) rd.readAsArrayBuffer(f); else rd.readAsText(f);
+}
+function tdLinkOpen(i) {
+  var o = S.td.d.ours, c = o.onlyStatement[i], list = o.onlyBooks.filter(function (r) { return Math.abs(r.tds - c.tds) <= 1; }); S.td.li = i;
+  openModal((c.deductor || c.tan) + ' · ' + money(c.tds), 'link', list.length ? sel('td_rc', T('field.document', 'Document'), list.map(function (r) { return [r.id, r.party + ' · ' + r.no + ' · ' + money(r.tds)]; }), list[0].id, 'receiptId') + '<button class="btn" onclick="tdLinkGo()">' + ms('link') + esc(brcT('match', 'Match')) + '</button>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>');
+}
+function tdLinkGo() { var c = S.td.d.ours.onlyStatement[S.td.li]; call('tdsr.link', tdArgs({ id: c.id, version: c.version, receiptId: v('td_rc') }), tdSet2); }
+function tdUnlink(id, ver) { call('tdsr.unlink', tdArgs({ id: id, version: ver }), tdSet); }
+function tdTcs() {
+  var d = S.td.d, t = d.tcs, can = d.can.tcs, codes = d.codes.filter(function (c) { return c.kind === 'tcs'; });
+  return (t.on ? '' : '<div class="banner">' + ms('info') + '<span>' + esc(tdT('tcs_off', 'TCS is off (Settings, TDS). Have your CA confirm the rate first.')) + '</span></div>') +
+    '<div class="card list"><b>' + esc(tdT('tcs_items', 'Goods on which TCS is collected')) + '</b>' + t.items.map(function (i) { return '<div class="item"><span class="grow">' + esc(i.name) + '<br><span class="muted">' + esc(i.code) + '</span></span>' + (can ? '<button class="btn ghost" aria-label="' + esc(T('ecl.remove', 'Remove')) + '" onclick="tdTcsItem(\'' + i.id + '\',\'\')">' + ms('delete') + '</button>' : '') + '</div>'; }).join('') +
+    (can ? sel('td_item', T('field.item', 'Item'), [['', '—']].concat(t.allItems.map(function (i) { return [i.id, i.name]; })), '', 'id') + sel('td_code', tdT('codes', 'Sections and payment codes'), codes.map(function (c) { return [c.id, c.name]; }), (codes[0] || {}).id, 'codeId') + '<button class="btn ghost" onclick="tdTcsItem(v(\'td_item\'),v(\'td_code\'))">' + ms('add') + esc(tdT('add', 'Add')) + '</button>' : '') + '</div>' +
+    '<div class="card list"><b>' + esc(tdT('tcs_exempt', 'Customers with a declaration: no TCS')) + '</b>' + t.customers.map(function (c) { return '<div class="item"><span class="grow">' + esc(c.name) + '<br><span class="muted">' + esc(c.why) + '</span></span>' + (can ? '<button class="btn ghost" aria-label="' + esc(T('ecl.remove', 'Remove')) + '" onclick="tdTcsCust(\'' + c.id + '\',false)">' + ms('delete') + '</button>' : '') + '</div>'; }).join('') +
+    (can ? sel('td_cust', T('field.customer', 'Customer'), [['', '—']].concat(t.allCustomers.map(function (c) { return [c.id, c.name]; })), '', 'id') + fld('td_why', tdT('why', 'Why'), '', '', 'why') + '<button class="btn ghost" onclick="tdTcsCust(v(\'td_cust\'),true)">' + ms('add') + esc(tdT('add', 'Add')) + '</button>' : '') + '</div>';
+}
+function tdTcsItem(id, code) { if (!id) return; call('tdsr.tcsItem', tdArgs({ id: id, codeId: code }), tdSet); }
+function tdTcsCust(id, on) { if (!id) return; call('tdsr.tcsCust', tdArgs({ id: id, on: on, why: v('td_why') }), tdSet); }
 
 </script>
 </body>

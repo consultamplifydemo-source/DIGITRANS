@@ -98,10 +98,11 @@ function apiReceiptBounce_(p, user) {
   if (on < dtDay_(rc.receipt_date)) errs.push({ field: 'bounced_on', message: 'Before the cheque was received' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var pt = dtParty_(rc.party_id), cust = dtCustomerByParty_(pt.id) || {}, bank = Store.get('mdm.bank_account', rc.bank_account_id) || {};
-  var recv = cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control'), amt = dtNum_(rc.amount), res = {};
+  var recv = cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control'), kept = dtNum_(rc.tds_deducted), amt = Ledger.r2(dtNum_(rc.amount) + kept), res = {};
   var credit = Store.find('fin.open_item', function (x) { return x.side === 'receivable' && x.kind === 'receipt' && x.document_no === rc.receipt_no; })[0];
   Tx.run('receipt_bounce', user, function (tx) {
-    var jl = [{ ledger_id: recv, debit: amt, party_id: pt.id, line_narration: 'Cheque ' + rc.instrument_no + ' returned' }, { ledger_id: bank.ledger_id, credit: amt }];
+    var jl = [{ ledger_id: recv, debit: amt, party_id: pt.id, line_narration: 'Cheque ' + rc.instrument_no + ' returned' }, { ledger_id: bank.ledger_id, credit: dtNum_(rc.amount) }];
+    if (kept) jl.push({ ledger_id: Ledger.setting(user, 'ledger.tds_receivable'), credit: kept, party_id: pt.id, line_narration: 'TDS kept back, taken off' });   // Drop 10.6
     if (bankCharges > 0) { jl.push({ ledger_id: Ledger.setting(user, 'ledger.bank_charges'), debit: bankCharges, line_narration: 'Bank\'s charges on the returned cheque' }); jl.push({ ledger_id: bank.ledger_id, credit: bankCharges }); }
     if (charges > 0) { jl.push({ ledger_id: recv, debit: charges, party_id: pt.id, _charge: true, line_narration: 'Cheque return charges' }); jl.push({ ledger_id: Ledger.setting(user, 'ledger.charges_recovered'), credit: charges }); }
     var je = Ledger.post(tx, user, { voucherType: 'journal', date: on, sourceTable: 'fin.open_item', sourceId: credit ? credit.id : Utilities.getUuid(), module: 'C5', narration: 'Cheque ' + rc.instrument_no + ' from ' + pt.name + ' returned unpaid: ' + p.reason, lines: jl });
