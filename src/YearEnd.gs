@@ -336,10 +336,10 @@ function dtPeYearChecks_(user, y) {
 }
 function apiPeYears_(p, user) {
   var names = dtNames_(), today = dtDay_(), ys = dtPeYearRows_(user), last = ys[ys.length - 1];
-  return { today: dtYmd_(today), canNew: !!last && user.can('mdm.fiscal_year.lock') && dtAddDays_(dtDay_(last.end_date), 1) <= dtAddDays_(today, 100), can: { lock: user.can('mdm.fiscal_year.lock'), close: user.can('mdm.fiscal_year.close') },
+  return { today: dtYmd_(today), aside: typeof dtAside_ === 'function' ? dtAside_() : '', asideMax: typeof dtAsideMax_ === 'function' ? dtAsideMax_() : '', canNew: !!last && user.can('mdm.fiscal_year.lock') && dtAddDays_(dtDay_(last.end_date), 1) <= dtAddDays_(today, 100), can: { lock: user.can('mdm.fiscal_year.lock'), close: user.can('mdm.fiscal_year.close') },
     years: ys.slice().reverse().map(function (y) {
       var started = dtDay_(y.start_date) <= today, want = p.id ? p.id === y.id : y.status === 'locked' || (y.status === 'open' && dtDay_(y.end_date) < today);
-      return { id: y.id, version: y.version, name: y.name, start: dtYmd_(y.start_date), end: dtYmd_(y.end_date), status: y.status, lockedBy: names[y.locked_by] || '', mineLock: y.locked_by === user.id, closedBy: names[y.closed_by] || '', closedAt: y.closed_at || '', reopen: y.reopen_reason || '',
+      return { id: y.id, version: y.version, name: y.name, fy: dtFyLabel_(dtDay_(y.start_date)), start: dtYmd_(y.start_date), end: dtYmd_(y.end_date), status: y.status, lockedBy: names[y.locked_by] || '', mineLock: y.locked_by === user.id, closedBy: names[y.closed_by] || '', closedAt: y.closed_at || '', reopen: y.reopen_reason || '',
         profit: !started ? null : y.status === 'closed' ? dtNum_(y.profit) : dtPeProfit_(dtPePl_(user, y, true)), checks: want && y.status !== 'closed' ? dtPeYearChecks_(user, y) : null };
     }) };
 }
@@ -376,6 +376,7 @@ function apiPeYearClose_(p, user) {
 }
 function apiPeYearReopen_(p, user) {
   var y0 = dtPeYear_(user, p.id), why = dtPeWhy_(p), ys = dtPeYearRows_(user), i = ys.map(function (x) { return x.id; }).indexOf(y0.id);
+  if (typeof dtAside_ === 'function' && dtAside_() && dtFyLabel_(dtDay_(y0.start_date)) <= dtAside_()) throw new DtError('invalid', 'This year is set aside: bring the old years back first');
   if (y0.status !== 'closed') throw new DtError('invalid', 'The year ' + y0.name + ' is ' + y0.status);
   if (ys[i + 1] && ys[i + 1].status !== 'open') throw new DtError('invalid', 'The year after it is ' + ys[i + 1].status + ': open that one first');
   Tx.run('year_reopen', user, function (tx) {

@@ -1293,7 +1293,7 @@ var HELP_TOPICS = [
       ['Year end', 'When the year is over and the list is done, the Accounts Manager locks the year. Then someone in management closes it.']
     ],
     ifs: [
-      ['An entry was forgotten in a locked month', 'The Accounts Manager opens the month again with a reason, and locks it after.'],
+      ['The app has become slow after some years', 'On Year end, set aside a closed year that ended more than a year ago. Nothing is deleted and old reports still open; Bring the old years back undoes it.'], ['An entry was forgotten in a locked month', 'The Accounts Manager opens the month again with a reason, and locks it after.'],
       ['The auditor wants a change after closing', 'Management opens the year again with a reason; make the entry, lock and close again.'],
       ['A recurring voucher was not made', 'The reason is shown beside it and sent to Accounts. Put it right and tap Start again.']
     ],

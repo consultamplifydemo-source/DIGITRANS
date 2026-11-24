@@ -146,6 +146,7 @@ function dtIntegrityCheck_(user, full) {
 function dtAuditChain_(full) {
   // one chain for the whole group: it is checked across every company (Drop 8.6.1)
   if (Store._co) return Store.acrossCompanies(function () { return dtAuditChain_(full); });
+  if (full && !Store._whole && typeof dtAside_ === 'function' && dtAside_()) return Store.withAside(function () { return dtAuditChain_(full); });   // Drop 12.4
   var hb = full ? null : Store.all('wf.audit_heartbeat').filter(function (h) { return dtBool_(h.chain_valid); }).sort(function (a, b) { return dtNum_(b.last_seq) - dtNum_(a.last_seq); })[0];
   var start = hb ? dtNum_(hb.last_seq) : 0;
   var rows = Store.all('wf.audit_log', true).filter(function (a) { return dtNum_(a.seq) >= start; }).sort(function (a, b) { return dtNum_(a.seq) - dtNum_(b.seq); });

@@ -162,6 +162,7 @@ function api(action, payload, token) {
     if (action === 'help.public') return { ok: true, data: apiHelpPublic_(payload) };
     if (String(action).indexOf('portal.') === 0) return { ok: true, data: dtJsonSafe_(dtPortalApi_(action, payload)) };   // invitation links: the token decides
     if (typeof Archive !== 'undefined') Archive._memo = {};
+    if (typeof DT_ASIDE_ !== 'undefined') { DT_ASIDE_ = null; Store._old = null; Store._whole = false; }
     var spec = ACTIONS[action] || (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) || (typeof SALES_ACTIONS !== 'undefined' && SALES_ACTIONS[action]) ||
       (typeof PURCHASE_ACTIONS !== 'undefined' && PURCHASE_ACTIONS[action]) ||
       (typeof SOURCING_ACTIONS !== 'undefined' && SOURCING_ACTIONS[action]) ||
@@ -212,6 +213,7 @@ function api(action, payload, token) {
       (typeof MIS_ACTIONS !== 'undefined' && MIS_ACTIONS[action]) ||
       (typeof COPY_ACTIONS !== 'undefined' && COPY_ACTIONS[action]) ||
       (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
+      (typeof ASIDE_ACTIONS !== 'undefined' && ASIDE_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||
@@ -229,8 +231,9 @@ function api(action, payload, token) {
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
     if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
-    var data = payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user);
-    return { ok: true, data: dtStampTimes_(dtJsonSafe_(data)) };
+    var run = function () { return dtStampTimes_(dtJsonSafe_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user))); };
+    var data = typeof dtAsideWants_ === 'function' && dtAsideWants_(payload) ? Store.withAside(run) : run();   // Drop 12.4: an old date reads the old years
+    return { ok: true, data: data };
   } catch (e) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: e.errors.length ? e.errors : [{ code: e.code, message: e.message }] };
     console.error(e && e.stack || e);

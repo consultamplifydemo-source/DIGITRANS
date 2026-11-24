@@ -93,6 +93,7 @@ function apiBooksDay_(p, user) {
 }
 /** One journal with its lines (for a line whose document has no screen of its own). */
 function apiBooksEntry_(p, user) {
+  if (typeof dtAside_ === 'function' && dtAside_() && !Store._whole && !Store.all('fin.journal_entry').some(function (x) { return x.id === p.id; })) return Store.withAside(function () { return apiBooksEntry_(p, user); });   // Drop 12.4
   var e = Store.get('fin.journal_entry', p.id); if (!e) throw new DtError('not_found', 'Not found');
   var leds = dtLedgersById_(user);
   return { id: e.id, date: e.posting_date, no: e.voucher_no, type: e.voucher_type, narration: e.narration || '', source: dtJournalSource_(e),

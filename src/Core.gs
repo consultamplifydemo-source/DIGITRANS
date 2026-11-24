@@ -96,8 +96,24 @@ var Store = {
   _years: function (full) {
     var t = Config.table(full), keys = Config.yearKeys(t.schema), out = [];
     if (full === 'wf.notification' && new Date().getMonth() !== 3) keys = keys.slice(-1);
+    var as = !Store._whole && typeof dtAside_ === 'function' ? dtAside_() : '';   // Drop 12.4: years set aside are read through what they carry forward
+    if (as) { keys = keys.filter(function (k) { return k.split('|')[1] > as; }); var cf = ASIDE_TABLES_.indexOf(full) >= 0 ? dtAsideFile_(t.schema) : null, cs = cf && cf.getSheetByName(t.table); if (cs) out.push(cs); }
     keys.forEach(function (k) { var sh = Config.open(Config.files()[k]).getSheetByName(t.table); if (sh) out.push(sh); });
     return out;
+  },
+  /** Drop 12.4: run a read with the years set aside read from their own files. */
+  _whole: false,
+  withAside: function (fn) {
+    if (Store._whole || typeof dtAside_ !== 'function' || !dtAside_()) return fn();
+    var clear = function () { ASIDE_TABLES_.concat(['wf.audit_log', 'wf.notification']).forEach(function (f) { delete Store._memo[f]; delete Store._known[f]; }); };
+    Store._whole = true; clear(); try { return fn(); } finally { Store._whole = false; clear(); }
+  },
+  /** A row of a year set aside, by id. */
+  _old: null,
+  _fromOld: function (full, id) {
+    Store._old = Store._old || {};
+    if (!Store._old[full]) { var m = Store._old[full] = {}, as = dtAside_(); dtAsideSheets_(full).forEach(function (x) { if (x.fy <= as) dtReadTab_(x.sh).rows.forEach(function (r) { m[r.id] = r; }); }); }
+    var r = Store._old[full][id], v = Store._vis(full); return r && (!v || v(r)) ? r : null;
   },
   _sheet: function (full) { return Config.ssFor(full).getSheetByName(Config.table(full).table); },
   all: function (full, withDeleted) {
@@ -115,6 +131,7 @@ var Store = {
     var k = Store._known[full]; if (k && k[id] && !Store._memo[full]) { var v0 = Store._vis(full); return !v0 || v0(k[id]) ? k[id] : null; }
     var r = Store.all(full, true).filter(function (x) { return x.id === id; })[0];
     if (r) return r;
+    if (id && !Store._whole && typeof dtAside_ === 'function' && dtAside_() && ASIDE_TABLES_.indexOf(full) >= 0) { r = Store._fromOld(full, id); if (r) return r; }
     return id && typeof Archive !== 'undefined' ? Archive.get(full, id) : null;
   },
   /** Live rows plus archived ones (for lists with "Archived" ticked and for opening archived documents). */
@@ -137,7 +154,7 @@ var Store = {
     return vals.map(function (v, i) { var r = { _row: start + i }; header.forEach(function (h, j) { r[h] = v[j]; }); return r; })
       .filter(function (r) { if (!r.id) return false; k[r.id] = r; var v = Store._vis(full); return !r.deleted_at && (!v || v(r)); });
   },
-  forget: function (full) { delete Store._memo[full]; delete Store._known[full]; Cache_.drop('t' + (DT.DD_VERSION || '') + ':' + full); },
+  forget: function (full) { if (Store._old) delete Store._old[full]; delete Store._memo[full]; delete Store._known[full]; Cache_.drop('t' + (DT.DD_VERSION || '') + ':' + full); },
   /** Apply buffered writes for one table: inserts appended, updates written at their row. */
   apply: function (full, inserts, updates) {
     var sh = Store._sheet(full), t = Config.table(full), header = t.cols.map(function (c) { return c.n; });
@@ -146,13 +163,14 @@ var Store = {
     var lc = sh.getLastColumn(), own = lc ? sh.getRange(1, 1, 1, lc).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
     if (own.length && own[0] === 'id') header = own;
     if (updates.length && t.split === 'fy') {   // Drop 10.8: each row in the file of the year it was entered
-      var open = updates.slice();
-      Store._years(full).reverse().forEach(function (ys) {
+      var open = updates.slice(), carried = typeof dtAside_ === 'function' && dtAside_(), cw = carried && dtAsideFile_(t.schema), cv = cw && cw.getSheetByName(t.table), done = {};
+      (cv && ASIDE_TABLES_.indexOf(full) >= 0 ? [cv] : []).concat(Store.withAside(function () { return Store._years(full); }).reverse()).forEach(function (ys) {
         if (!open.length) return;
         var rowOf = {}, hd = ys.getRange(1, 1, 1, ys.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
         dtReadTab_(ys).rows.forEach(function (r) { rowOf[r.id] = r._row; });
-        open = open.filter(function (u) { if (!rowOf[u.id]) return true; ys.getRange(rowOf[u.id], 1, 1, hd.length).setValues([hd.map(function (h) { return Store._cell(u.row[h]); })]); return false; });
+        open = open.filter(function (u) { if (!rowOf[u.id]) return true; ys.getRange(rowOf[u.id], 1, 1, hd.length).setValues([hd.map(function (h) { return Store._cell(u.row[h]); })]); done[u.id] = true; return ys === cv; });   // a row carried forward is also changed in its own year
       });
+      open = open.filter(function (u) { return !done[u.id]; });
       if (open.length) throw new Error('Row vanished: ' + full + ' ' + open[0].id);
     } else if (updates.length) {
       var at = {}, known = updates.every(function (u) { return u.at && String(sh.getRange(u.at, 1).getValue()) === String(u.id); });
