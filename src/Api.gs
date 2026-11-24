@@ -109,6 +109,7 @@ var TILES = [
   { a: 'consol', test: function (u) { return u.can('fin.consol_entity.view') && Store.acrossCompanies(function () { return Store.all('mdm.company'); }).filter(function (c) { return !c.deleted_at; }).length > 1; }, g: 'accounts', page: 'consol' },   // Drop 11.5
   { a: 'mis', p: 'rpt.monthly_fact.view', g: 'reports', page: 'mis' },   // Drop 12.1
   { a: 'copy_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'copySystem', test: function (u) { return u.isDigiTrans; } },   // Drop 12.2
+  { a: 'reset_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'resetSystem', test: function (u) { return u.isDigiTrans && typeof dtResetOn_ === 'function' && dtResetOn_(); } },   // Drop 12.3: only while ALLOW_RESET is on
   { a: 'budgets', mod: 'X7', test: function (u) { return typeof dtBudSees_ === 'function' && dtBudOn_(u) && dtBudSees_(u); }, g: 'accounts', page: 'budgets' },   // Drop 11.1
   { a: 'audit_room', p: 'fin.audit_query.view', g: 'accounts', page: 'auditRoom' },   // Drop 10.9
   { a: 'period_end', p: 'fin.period_lock.view', g: 'accounts', page: 'periodEnd' },   // Drop 10.8
@@ -210,6 +211,7 @@ function api(action, payload, token) {
       (typeof CONSOL_ACTIONS !== 'undefined' && CONSOL_ACTIONS[action]) ||
       (typeof MIS_ACTIONS !== 'undefined' && MIS_ACTIONS[action]) ||
       (typeof COPY_ACTIONS !== 'undefined' && COPY_ACTIONS[action]) ||
+      (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||

@@ -9422,6 +9422,22 @@ function drawCy() {
 }
 function sendCopy() { var s = S.cy; s.kind = v('cy_k'); s.code = v('cy_c').trim().toLowerCase(); call('copy.start', { code: s.code, kind: s.kind }, function (d) { s.list = d.files; s.done = 0; drawCy(); cyStep(); }); }
 function cyStep() { var s = S.cy; if (s.done < s.list.length) call('copy.file', { code: s.code, key: s.list[s.done].key }, function () { s.done++; drawCy(); cyStep(); }); else call('copy.finish', { code: s.code }, function (d) { s.end = d; drawCy(); }); }
+
+/* ---------------------------------------------------------------- Drop 12.3: reset to blank (DigiTrans) */
+function rsT(k, d) { return T('rs.' + k, d); }
+PAGES.resetSystem = function () { call('reset.info', {}, rsSet); };
+function rsSet(d) { S.dirty = {}; S.rs = { d: d, done: S.rs && S.rs.done }; drawRs(); }
+function drawRs() {
+  var d = S.rs.d, t = d.ticket, b;
+  if (!d.on) b = '<div class="banner">' + ms('lock') + '<span class="grow">' + esc(rsT('off', 'Resetting is off.')) + '</span></div>';
+  else if (!t) b = '<div class="banner bad">' + ms('warning') + '<span class="grow">' + esc(rsT('warn', 'This clears the records of every company in this system.')) + '</span></div><div class="card">' + Object.keys(d.counts).map(function (k) { return kv(sentence(k), d.counts[k]); }).join('') + sel('rs_l', rsT('level', 'What to clear'), [['records', rsT('records', 'Records only')], ['masters', rsT('masters', 'Everything but the set-up')]], 'records', 'level') + '<button class="btn" onclick="rsBegin()">' + ms('backup') + esc(rsT('begin', 'Make the backup')) + '</button></div>';
+  else if (t.left.length) b = '<div class="card list"><b>' + esc(rsT('backing', 'Backup')) + ' ' + (t.files - t.left.length) + ' / ' + t.files + '</b><button class="btn" onclick="rsBackup()">' + ms('backup') + esc(rsT('begin', 'Make the backup')) + '</button></div>';
+  else b = '<div class="banner bad">' + ms('warning') + '<span class="grow">' + esc(rsT('warn', '')) + '</span></div><div class="card">' + kv(rsT('level', 'What to clear'), esc(rsT(t.level, t.level))) + kv(rsT('ready', 'Can be done from'), esc(new Date(t.ready).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }))) + fld('rs_w', rsT('type', 'Type these words') + ': ' + d.words, '', ' autocomplete="off"', 'words') + fld('rs_s', rsT('secret', 'Your PIN or password'), '', ' type="password" autocomplete="off"', 'secret') + '<button class="btn" style="background:#B42318" onclick="sendReset()">' + ms('delete_forever') + esc(rsT('go', 'Clear now')) + '</button></div>';
+  $('#app').innerHTML = bar(I('reset_system').caption, 'restart_alt', true) + '<main>' + b + (t ? '<button class="btn ghost" onclick="call(\'reset.drop\',{},rsSet)">' + ms('close') + esc(rsT('drop', 'Do not reset')) + '</button>' : '') + '</main>';
+}
+function rsBegin() { call('reset.prepare', { level: v('rs_l') }, function (d) { rsSet(d); rsBackup(); }); }
+function rsBackup() { var t = S.rs.d.ticket; if (!t || !t.left.length) return; call('reset.backup', { key: t.left[0].key }, function (d) { rsSet(d); rsBackup(); }); }
+function sendReset() { call('reset.run', { level: S.rs.d.ticket.level, words: v('rs_w'), secret: v('rs_s') }, function () { toast(rsT('done', 'The system is cleared. Sign in again.'), 'check_circle'); setTimeout(function () { location.reload(); }, 2500); }); }
 </script>
 </body>
 </html>

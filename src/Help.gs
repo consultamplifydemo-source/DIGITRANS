@@ -1438,6 +1438,18 @@ var HELP_TOPICS = [
     tips: ['A copy never changes this system.'],
     rel: ['switches'] },
 
+  { id: 'reset_system', g: 'admin', tiles: ['reset_system'], icon: 'restart_alt', pages: ['resetSystem'], t: 'Reset to blank', by: ['cfg.module_switch.switch'],
+    kw: 'reset blank clear delete go live start again',
+    sum: 'Clear a system that was tried out, before it goes live. Only DigiTrans can, and only after it is switched on by hand.',
+    steps: [
+      ['Switch it on', 'In the script, Project Settings, add the script property ALLOW_RESET with the value yes.'],
+      ['Make the backup', 'Pick what to clear. Every file is copied to the backup folder first.'],
+      ['Clear now', 'After ten minutes, type the words shown and your PIN. It is switched off again by itself.']
+    ],
+    ifs: [['You changed your mind', 'Tap Do not reset. Nothing is cleared until Clear now.'], ['It was a mistake', 'The files in Before reset, in the backup folder, are the system as it was.']],
+    tips: ['Files in the documents folder are not removed.'],
+    rel: ['copy_system'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',
