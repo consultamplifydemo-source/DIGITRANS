@@ -136,6 +136,17 @@ function apiFsGet_(p, user) {
   var profitYtd = 0; Object.keys(plYtd).forEach(function (id) { profitYtd = Ledger.r2(profitYtd - plYtd[id]); });
   var priorProfit = hasPrior ? plP.profit : 0, earlier = -brought, priorEarlier = own ? -priorBrought : 0;
   var bsCur = dtFsByLine_(L, close, ['asset', 'liability', 'equity'], bsSign), bsPrev = dtFsByLine_(L, prior, ['asset', 'liability', 'equity'], bsSign);
+  // Drop 11.2: principal of loans due within twelve months is current maturities, under short-term borrowings
+  var maturities = function (x, day) {
+    if (typeof dtBorCurrent_ !== 'function') return; var cm = dtBorCurrent_(user, day);
+    Object.keys(cm).forEach(function (id) {
+      var r = (x.leds.lt_borrowings || []).filter(function (z) { return z.id === id; })[0]; if (!r || !(r.amount > 0)) return;
+      var a = Math.min(cm[id], r.amount); r.amount = Ledger.r2(r.amount - a); x.lines.lt_borrowings = Ledger.r2(x.lines.lt_borrowings - a);
+      if (Math.abs(r.amount) < 0.005) x.leds.lt_borrowings = x.leds.lt_borrowings.filter(function (z) { return z !== r; });
+      x.lines.st_borrowings = Ledger.r2((x.lines.st_borrowings || 0) + a); (x.leds.st_borrowings = x.leds.st_borrowings || []).push({ code: r.code, name: r.name + ' (due within a year)', amount: a, id: id });
+    });
+  };
+  maturities(bsCur, to); if (own) maturities(bsPrev, dtAddDays_(yS, -1));
   bsCur.lines.other_equity = Ledger.r2((bsCur.lines.other_equity || 0) + profitYtd + earlier); bsPrev.lines.other_equity = Ledger.r2((bsPrev.lines.other_equity || 0) + priorProfit + priorEarlier);
   // notes: a number for each line with a figure
   var notes = [], noteOf = {}, addNote = function (line, cur, prev, extra) {

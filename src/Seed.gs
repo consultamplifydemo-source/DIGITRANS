@@ -434,7 +434,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var tc15 = {}; tab('mdm', 'tax_code').rows.forEach(function (t) { if (t.kind === 'tds') tc15[t.name] = true; });
     TDS_CODES_.forEach(function (t) { if (tc15[t[8]]) tc15[t[1]] = true; });   // Drop 5.3.1: a code still under its 1961 name is relabelled by step 38, not added again
     var fy15 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
-    add('mdm', 'tax_code', TDS_CODES_.filter(function (t) { return !tc15[t[1]]; }).map(function (t) {
+    add('mdm', 'tax_code', TDS_CODES_.filter(function (t) { return !tc15[t[1]] && t[7] !== '194A'; }).map(function (t) {
       return { name: t[1], kind: 'tds', section: t[0], old_section: t[7], rate: t[3], payee_kind: t[2], threshold_single: t[4] === null ? '' : t[4], threshold_annual: t[5] === null ? '' : t[5], threshold_mode: t[6], valid_from: new Date(2025, 3, 1) };
     }));
     if (fy15) {
@@ -957,7 +957,30 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var set48 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set48[x.key] = true; });
     add('cfg', 'settings', DROP111_SETTINGS_.filter(function (x) { return !set48[x[0]]; }).map(function (x) { return { company_id: company.id, key: x[0], value: x[1], module: 'X7', locked_by_digitrans: false }; }));
   });
+  // 49. Drop 11.2: loans taken, every company: the group, ledgers, number series and settings; TDS on interest (once, for the group).
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    var g49 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g49[g.name] = g; });
+    var led49 = {}, set49 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led49[String(l.code)] = l; });
+    tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set49[x.key] = x; });
+    if (!g49['Loans and borrowings'] && g49['Liabilities']) { var ng49 = { company_id: company.id, name: 'Loans and borrowings', parent_id: g49['Liabilities'].id, nature: 'liability', sort_order: 23, sch3_line: 'lt_borrowings' }; add('mdm', 'ledger_group', [ng49]); g49['Loans and borrowings'] = ng49; }
+    DROP112_LEDGERS_.forEach(function (x) {
+      if (set49[x[5]] || !g49[x[2]]) return;
+      var l = Object.keys(led49).map(function (k) { return led49[k]; }).filter(function (z) { return String(z.name).toLowerCase() === x[1].toLowerCase() && z.ledger_type === x[3]; })[0];
+      if (!l) { var n49 = Number(x[0]); while (led49[String(n49)]) n49++; l = { company_id: company.id, code: String(n49), name: x[1], ledger_group_id: g49[x[2]].id, ledger_type: x[3], cost_centre_required: false, allow_manual_posting: true, sch3_line: x[4] }; add('mdm', 'ledger', [l]); led49[l.code] = l; }
+      add('cfg', 'settings', [{ company_id: company.id, key: x[5], value: l.id, module: 'C1', locked_by_digitrans: false }]);
+    });
+    add('cfg', 'settings', DROP112_SETTINGS_.filter(function (x) { return !set49[x[0]]; }).map(function (x) { return { company_id: company.id, key: x[0], value: x[1], module: 'C1', locked_by_digitrans: false }; }));
+    var fy49 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    if (fy49 && !tab('mdm', 'number_series').rows.some(function (n) { return n.company_id === company.id && n.document_type === 'borrowing'; })) add('mdm', 'number_series', [{ company_id: company.id, document_type: 'borrowing', fiscal_year_id: fy49.id, pattern: 'LN/{FY}/####', next_number: 1 }]);
+  });
+  if (tab('mdm', 'company').rows.length && !tab('mdm', 'tax_code').rows.some(function (t) { return t.kind === 'tds' && (t.old_section === '194A' || /194A/.test(String(t.name))); })) {
+    var t49 = TDS_CODES_.filter(function (t) { return t[7] === '194A'; })[0];
+    add('mdm', 'tax_code', [{ name: t49[1], kind: 'tds', section: t49[0], old_section: t49[7], rate: t49[3], payee_kind: t49[2], threshold_single: '', threshold_annual: t49[5], threshold_mode: t49[6], valid_from: new Date(2026, 3, 1) }]);
+  }
 }
+/** Drop 11.2 (step 49): [code, name, group, ledger type, Schedule III line, setting]. */
+var DROP112_LEDGERS_ = [['2480', 'Interest accrued on loans', 'Current liabilities', 'accrued_liability', 'other_current_liabilities', 'ledger.loan_accrued'], ['5955', 'Interest on loans', 'Indirect expenses', 'general', 'finance_costs', 'ledger.loan_interest'], ['5965', 'Loan charges', 'Indirect expenses', 'general', 'finance_costs', 'ledger.loan_charges']];
+var DROP112_SETTINGS_ = [['loan.remind_days', '7'], ['loan.cash_limit', '20000']];
 /** Drop 11.1 (step 48): how spending over a budget is treated. */
 var DROP111_SETTINGS_ = [['budget.check', 'warn'], ['budget.basis', 'whole_year'], ['budget.tolerance_pct', '0'], ['budget.alert_pct', '80']];
 /** Drop 10.9 (step 47): what the scrutiny looks for. */

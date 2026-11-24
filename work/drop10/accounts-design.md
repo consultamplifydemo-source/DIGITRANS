@@ -288,3 +288,16 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   sends it again; a larger amount asks again). Emergency orders are only recorded. Nightly notice at 80 % and above 100 %.
 - Not in 11.1: cost centre on an order without a request; amendments; claims, freight and payroll are counted but not checked; transfers
   between ledgers (Revise).
+
+## As built: 11.2 loans taken (dd-1.49)
+- **Loan**: lender, kind, amount, rate, security, how it is paid back (EMI, equal principal, interest with the principal at the end, on
+  demand), every 1, 3, 6 or 12 months, interest only at the start; entered by Accounts, approved by the owner or the GM; its own ledger on
+  the long-term borrowings line. A loan already had posts nothing: its balance is in Opening balances and the two are compared.
+- **Entries** raised and posted by different people: received (charges kept back), interest, instalment (the lender's own split), early
+  payment and new rate (keep the instalment or the number), closing; the last one can be undone.
+- **Interest** by days on the balance, taking what the lender charged up to the last payment as settled; booking is cumulative and an
+  instalment books what was missing. TDS for lenders that are parties (393(1) 5(iii), was 194A, above ₹10,000 a year), in the TDS returns.
+- **Balance sheet**: principal due within twelve months is under short-term borrowings. Month end asks for the interest; audit data and the
+  audit pack list the loans by lender, and instalments overdue (CARO).
+- No cash for loans of ₹20,000 or more (sections 185 and 188 of the 2025 Act). Reminder 7 days before an instalment and once when late.
+- Not in 11.2: loans given, overdraft and cash credit limits, GST on charges, interest added to the cost of an asset, foreign currency.

@@ -24,7 +24,9 @@ function dtTdsFor_(user, partyId, taxable, date, codeId) {
     .concat(Store.find('purchase.landed_cost', function (b) { return b.charge_party_id === partyId && b.status === 'posted' && inYear(b.vendor_bill_date); })
       .map(function (b) { return { value: dtNum_(b.amount), base: dtNum_(b.tds_base) }; }))
     .concat(Store.find('fin.voucher', function (b) { return b.kind === 'expense_bill' && b.party_id === partyId && b.status === 'posted' && inYear(b.vendor_bill_date); })   // Drop 10.6: expense bills count towards the yearly limit too
-      .map(function (b) { return { value: dtNum_(b.taxable_value), base: dtNum_(b.tds_base) || (dtNum_(b.tds_amount) ? dtNum_(b.taxable_value) : 0) }; }));
+      .map(function (b) { return { value: dtNum_(b.taxable_value), base: dtNum_(b.tds_base) || (dtNum_(b.tds_amount) ? dtNum_(b.taxable_value) : 0) }; }))
+    .concat(Config.table('fin.borrowing_txn') ? Store.find('fin.borrowing_txn', function (b) { return b.party_id === partyId && b.status === 'posted' && dtNum_(b.tds_gross) > 0 && inYear(b.txn_date); })   // Drop 11.2: interest on loans
+      .map(function (b) { return { value: dtNum_(b.tds_gross), base: dtNum_(b.tds_base) }; }) : []);
   var ytd = done.reduce(function (s, x) { return s + x.value; }, 0), taxedYtd = done.reduce(function (s, x) { return s + x.base; }, 0);
   var single = tc.threshold_single === '' || tc.threshold_single == null ? null : dtNum_(tc.threshold_single);
   var annual = tc.threshold_annual === '' || tc.threshold_annual == null ? null : dtNum_(tc.threshold_annual);
@@ -82,6 +84,7 @@ var TDS_CODES_ = [
   ['393(1) 2(ii)', 'TDS 393(1) 2(ii) rent of land or building 10% (was 194I)', 'any', 10, 50000, null, 'single_or_annual', '194I', 'TDS 194I rent of land or building 10%'],
   ['393(1) 2(ii)', 'TDS 393(1) 2(ii) rent of plant or machinery 2% (was 194I)', 'any', 2, 50000, null, 'single_or_annual', '194I', 'TDS 194I rent of plant or machinery 2%'],
   ['393(1) 1(ii)', 'TDS 393(1) 1(ii) commission or brokerage 2% (was 194H)', 'any', 2, null, 20000, 'single_or_annual', '194H', 'TDS 194H commission or brokerage 2%'],
+  ['393(1) 5(iii)', 'TDS 393(1) 5(iii) interest on loans 10% (was 194A)', 'any', 10, null, 10000, 'single_or_annual', '194A', 'TDS 194A interest 10%'],
   ['393(1) 8(ii)', 'TDS 393(1) 8(ii) purchase of goods 0.1% (was 194Q)', 'any', 0.1, null, 5000000, 'annual_excess', '194Q', 'TDS 194Q purchase of goods 0.1%']
 ];
 /** The section to print for a bill: the 1961 one for a bill dated before the 2025 Act came in (1 April 2026). */

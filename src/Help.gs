@@ -1338,6 +1338,25 @@ var HELP_TOPICS = [
     tips: ['Off, warn or refuse, the year or up to the month, and the tolerance are under Settings, Budget.'],
     rel: ['finals', 'vouchers', 'request'] },
 
+  { id: 'borrowings', g: 'accounts', tiles: ['borrowings'], icon: 'real_estate_agent', pages: ['borrowings', 'borView', 'borForm'], t: 'Loans taken', by: ['fin.borrowing.create', 'fin.borrowing.approve', 'fin.borrowing_txn.post'],
+    kw: 'loan borrowing bank term vehicle director emi instalment interest principal prepayment rate drawdown overdue tds',
+    sum: 'The loans the company has taken: what is owed, the instalments, the interest and the entries behind them.',
+    steps: [
+      ['Add a loan', 'Enter the lender, the amount, the interest and how it is paid back. Show the instalments compares them with the lender\'s letter. Attach the letter.'],
+      ['Approval', 'The owner or the General Manager opens the loan and approves it. Its ledger is made by itself.'],
+      ['Loan received', 'Enter the day, the amount and any charges kept back. Someone else in Accounts posts it; the instalments then appear.'],
+      ['Pay an instalment', 'The next instalment is filled in. Change the principal and interest to what the lender took, give the bank reference and save. Someone else posts it.'],
+      ['Interest', 'At the month end pick the day under Interest and tap Book this interest. Someone else posts it. What was not booked is booked when an instalment is paid.'],
+      ['Early payment, new rate, closing', 'Pay back early or enter a new rate: choose what stays the same, the instalment or their number. When nothing is owed, close the loan.']
+    ],
+    ifs: [
+      ['The loan is older than DigiTrans', 'Tick We had this loan before DigiTrans. Nothing is posted: enter the same amount under Opening balances.'],
+      ['A wrong entry was posted', 'Open the loan and tap Undo the last entry; give the reason.'],
+      ['The lender is a director or another person', 'Add them as a vendor with the PAN and pick the TDS on interest.']
+    ],
+    tips: ['Overdraft and cash credit are bank accounts; their interest comes from the bank statement.', 'Loans of ₹20,000 or more are not taken or paid back in cash.'],
+    rel: ['finals', 'period_end', 'tds_returns'] },
+
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',
     sum: 'Add freight and other charges billed separately to the cost of the goods.',

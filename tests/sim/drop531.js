@@ -13,8 +13,8 @@ const rowsOf = (cfg) => tds().map(t => t.section + '|' + t.old_section + '|' + t
 
 // ================= 1. a fresh install
 check('dictionary dd-1.32: the TDS section holds a row of section 393, and the 1961 section is kept', Number(DT.DD_VERSION) >= 1.32 && Config.table('mdm.tax_code').cols.some(c => c.n === 'old_section'));
-check('eight TDS codes under section 393(1), each with the 1961 section it replaced, rates unchanged', tds().length === 8 &&
-  rowsOf() === ['393(1) 1(ii)|194H|2', '393(1) 2(ii)|194I|10', '393(1) 2(ii)|194I|2', '393(1) 6(i)|194C|1', '393(1) 6(i)|194C|2', '393(1) 6(iii)|194J|10', '393(1) 6(iii)|194J|2', '393(1) 8(ii)|194Q|0.1'].sort().join(','), rowsOf());
+check('nine TDS codes under section 393(1), each with the 1961 section it replaced, rates unchanged', tds().length === 9 &&
+  rowsOf() === ['393(1) 1(ii)|194H|2', '393(1) 2(ii)|194I|10', '393(1) 2(ii)|194I|2', '393(1) 5(iii)|194A|10', '393(1) 6(i)|194C|1', '393(1) 6(i)|194C|2', '393(1) 6(iii)|194J|10', '393(1) 6(iii)|194J|2', '393(1) 8(ii)|194Q|0.1'].sort().join(','), rowsOf());
 check('names say both: TDS 393(1) 6(i) contractor (others) 2% (was 194C)', byOld('194C', 'others').name === 'TDS 393(1) 6(i) contractor (others) 2% (was 194C)');
 check('limits unchanged: contractor ₹30,000 a bill / ₹1,00,000 a year; goods only above ₹50 lakh', Number(byOld('194C', 'others').threshold_single) === 30000 && Number(byOld('194C', 'others').threshold_annual) === 100000 &&
   byOld('194Q').threshold_mode === 'annual_excess' && Number(byOld('194Q').threshold_annual) === 5000000);
@@ -31,16 +31,16 @@ const c194 = tds().find(t => t.name === 'TDS 194C contractor (others) 2%');
 ok(editParty(acct, v.id, b => { b.vendor.tds_tax_code_id = c194.id; }), 'vendor code');
 const vrow = Store.find('mdm.vendor', x => x.party_id === v.id)[0];
 Store.apply('mdm.vendor', [], [{ id: vrow.id, row: Object.assign({}, vrow, { tds_section: '194C' }) }]); Store.forget('mdm.vendor');
-check('set up as an older install: 1961 names, the vendor on 194C, plus a code the client added', c194.section === '194C' && Store.find('mdm.vendor', x => x.party_id === v.id)[0].tds_section === '194C' && tds().length === 9);
+check('set up as an older install: 1961 names, the vendor on 194C, plus a code the client added', c194.section === '194C' && Store.find('mdm.vendor', x => x.party_id === v.id)[0].tds_section === '194C' && tds().length === 10);
 setupAll();
 ['mdm.tax_code', 'mdm.vendor'].forEach(t => Store.forget(t));
-check('setupAll relabels them in place: no new codes, the same ids', tds().length === 9 && Store.get('mdm.tax_code', c194.id).section === '393(1) 6(i)' && Store.get('mdm.tax_code', c194.id).old_section === '194C' &&
+check('setupAll relabels them in place: no new codes, the same ids', tds().length === 10 && Store.get('mdm.tax_code', c194.id).section === '393(1) 6(i)' && Store.get('mdm.tax_code', c194.id).old_section === '194C' &&
   Store.get('mdm.tax_code', c194.id).name === 'TDS 393(1) 6(i) contractor (others) 2% (was 194C)');
 check('the vendor\'s section follows its code', Store.find('mdm.vendor', x => x.party_id === v.id)[0].tds_section === '393(1) 6(i)');
 check('the code the client added is left alone', tds().find(t => t.name === 'TDS 194A interest (our own)').section === '194A');
 const snap = rowsOf();
 setupAll(); Store.forget('mdm.tax_code');
-check('a second setupAll changes nothing', rowsOf() === snap && tds().length === 9);
+check('a second setupAll changes nothing', rowsOf() === snap && tds().length === 10);
 
 // ================= 3. a bill: preview, journal narration, register
 Store.apply('cfg.settings', [], Store.find('cfg.settings', x => x.key === 'tds.enabled' && x.company_id === A.id).map(x => ({ id: x.id, row: Object.assign({}, x, { value: 'yes' }) }))); Store.forget('cfg.settings');

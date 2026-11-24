@@ -59,7 +59,7 @@ const shrunk = countBefore.filter(([k, n]) => k.indexOf('.dd_') < 0 && !/\.(READ
 check('no tab lost rows', shrunk.length === 0, shrunk);
 const co = Store.all('mdm.company')[0].id;
 check('TDS off; TDS payable and purchase-returns ledgers set', Config.setting(co, 'tds.enabled', '') === 'no' && !!Config.setting(co, 'ledger.tds_payable', '') && !!Config.setting(co, 'ledger.purchase_returns', ''));
-check('8 TDS codes with their limits', Store.find('mdm.tax_code', t => t.kind === 'tds').length === 8 && Store.find('mdm.tax_code', t => t.old_section === '194Q')[0].threshold_mode === 'annual_excess');
+check('9 TDS codes with their limits', Store.find('mdm.tax_code', t => t.kind === 'tds').length === 9 && Store.find('mdm.tax_code', t => t.old_section === '194Q')[0].threshold_mode === 'annual_excess');
 check('Drop 6 ledgers and settings', ['ledger.sales_returns', 'ledger.gst_on_advance', 'ledger.bank_charges', 'ledger.charges_recovered'].every(k => !!Config.setting(co, k, '')) && Config.setting(co, 'receipts.auto_adjust', '') === 'yes'
   && Store.find('mdm.ledger_group', g => g.name === 'Indirect income').length === 1);
 check('number series DN, LC, JW, CN', ['debit_note', 'landed_cost', 'job_work_challan', 'credit_note'].every(t => Store.find('mdm.number_series', n => n.document_type === t).length === 1));
