@@ -301,3 +301,15 @@ current official versions by the CA before 10.5, 10.6 and 10.3 are used for a re
   audit pack list the loans by lender, and instalments overdue (CARO).
 - No cash for loans of ₹20,000 or more (sections 185 and 188 of the 2025 Act). Reminder 7 days before an instalment and once when late.
 - Not in 11.2: loans given, overdraft and cash credit limits, GST on charges, interest added to the cost of an asset, foreign currency.
+
+## As built: 11.3 investments and loans given (dd-1.50)
+- **Investments**: deposits, funds, shares, bonds and others, entered by Accounts and approved by the owner or the GM; at cost (with charges) in
+  the ledger of the kind. Already had: cost in Opening balances, compared on the list. Entries raised and posted by different people.
+- **Income**: deposit interest compounding quarterly or by days, booked at month end; received interest and dividends with TDS kept back,
+  matched with the tax statement. Broken early: what was booked too much is taken back.
+- **Value**: a current investment is carried at the lower of cost and market price (the fall is taken back, never above cost); a long-term one
+  only when the fall is not temporary (AS 13). Sold at the average cost; the gains list is first bought, first sold with the long-term line.
+- **Balance sheet**: what matures or will be sold within a year is current investments; profit, loss and fall are under investing.
+- **Loans given**: the loans engine the other way round (instalments, interest, early payment, new rate, write-off), long-term and short-term
+  loans and advances; TDS kept back by the borrower.
+- Not in 11.3: deposits as cash and bank balances (the CA may move the ledger's line), property and gold, mergers, rates of tax on gains.

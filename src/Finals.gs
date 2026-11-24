@@ -138,12 +138,14 @@ function apiFsGet_(p, user) {
   var bsCur = dtFsByLine_(L, close, ['asset', 'liability', 'equity'], bsSign), bsPrev = dtFsByLine_(L, prior, ['asset', 'liability', 'equity'], bsSign);
   // Drop 11.2: principal of loans due within twelve months is current maturities, under short-term borrowings
   var maturities = function (x, day) {
-    if (typeof dtBorCurrent_ !== 'function') return; var cm = dtBorCurrent_(user, day);
+    if (typeof dtBorCurrent_ !== 'function') return; var cm = dtBorCurrent_(user, day); if (typeof dtInvCurrent_ === 'function') { var ci = dtInvCurrent_(user, day); Object.keys(ci).forEach(function (k) { cm[k] = Ledger.r2((cm[k] || 0) + ci[k]); }); }
     Object.keys(cm).forEach(function (id) {
-      var r = (x.leds.lt_borrowings || []).filter(function (z) { return z.id === id; })[0]; if (!r || !(r.amount > 0)) return;
-      var a = Math.min(cm[id], r.amount); r.amount = Ledger.r2(r.amount - a); x.lines.lt_borrowings = Ledger.r2(x.lines.lt_borrowings - a);
-      if (Math.abs(r.amount) < 0.005) x.leds.lt_borrowings = x.leds.lt_borrowings.filter(function (z) { return z !== r; });
-      x.lines.st_borrowings = Ledger.r2((x.lines.st_borrowings || 0) + a); (x.leds.st_borrowings = x.leds.st_borrowings || []).push({ code: r.code, name: r.name + ' (due within a year)', amount: a, id: id });
+      [['lt_borrowings', 'st_borrowings'], ['lt_loans_advances', 'st_loans_advances'], ['nc_investments', 'current_investments']].forEach(function (k) {   // Drop 11.3: loans given and investments too
+        var r = (x.leds[k[0]] || []).filter(function (z) { return z.id === id; })[0]; if (!r || !(r.amount > 0)) return;
+        var a = Math.min(cm[id], r.amount); r.amount = Ledger.r2(r.amount - a); x.lines[k[0]] = Ledger.r2(x.lines[k[0]] - a);
+        if (Math.abs(r.amount) < 0.005) x.leds[k[0]] = x.leds[k[0]].filter(function (z) { return z !== r; });
+        x.lines[k[1]] = Ledger.r2((x.lines[k[1]] || 0) + a); (x.leds[k[1]] = x.leds[k[1]] || []).push({ code: r.code, name: r.name + ' (within a year)', amount: a, id: id });
+      });
     });
   };
   maturities(bsCur, to); if (own) maturities(bsPrev, dtAddDays_(yS, -1));
@@ -199,6 +201,9 @@ function apiFsGet_(p, user) {
   var cashOf = function (m) { var t = 0; Object.keys(m).forEach(function (id) { if (L[id] && L[id].line === 'cash_bank' && L[id].nature === 'asset') t += m[id]; }); return Ledger.r2(t); };
   var sold = 0; ['ledger.asset_gain', 'ledger.asset_loss'].forEach(function (k) { var id = Config.setting(user.companyId, k, ''); if (id) sold = Ledger.r2(sold + (cfMove[id] || 0)); });   // Drop 10.7: + a loss, − a profit
   if (sold) { var fs = inv.filter(function (x) { return x.line === 'ppe'; })[0] || inv.filter(function (x) { return x.line === 'intangible_assets'; })[0]; if (fs) fs.amount = Ledger.r2(fs.amount - sold); else inv.push({ line: 'ppe', amount: -sold }); }
+  // Drop 11.3: profit, loss and fall in value of investments belong to investing
+  var sold2 = 0; ['ledger.inv_gain', 'ledger.inv_loss', 'ledger.inv_fall'].forEach(function (k) { var id = Config.setting(user.companyId, k, ''); if (id) sold2 = Ledger.r2(sold2 + (cfMove[id] || 0)); });
+  if (sold2) { var fi = inv.filter(function (x) { return x.line === 'nc_investments' || x.line === 'current_investments'; })[0]; if (fi) fi.amount = Ledger.r2(fi.amount - sold2); else inv.push({ line: 'current_investments', amount: -sold2 }); sold = Ledger.r2(sold + sold2); }
   var operating = Ledger.r2(cfP.pbt + dep + fin + sold + tw - cfP.tax), investing = Ledger.r2(ti - dep - sold), financing = Ledger.r2(tf - fin);
   var openCash = cashOf(cfStart), closeCash = cashOf(close), net = Ledger.r2(operating + investing + financing);
   var cashFlow = { pbt: cfP.pbt, sold: sold, dep: dep, fin: fin, wc: wc, tax: cfP.tax, operating: operating, investing: inv, investingTotal: investing, financing: fins, financingTotal: financing,

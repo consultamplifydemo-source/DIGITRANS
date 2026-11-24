@@ -1338,9 +1338,9 @@ var HELP_TOPICS = [
     tips: ['Off, warn or refuse, the year or up to the month, and the tolerance are under Settings, Budget.'],
     rel: ['finals', 'vouchers', 'request'] },
 
-  { id: 'borrowings', g: 'accounts', tiles: ['borrowings'], icon: 'real_estate_agent', pages: ['borrowings', 'borView', 'borForm'], t: 'Loans taken', by: ['fin.borrowing.create', 'fin.borrowing.approve', 'fin.borrowing_txn.post'],
+  { id: 'borrowings', g: 'accounts', tiles: ['borrowings'], icon: 'real_estate_agent', pages: ['borrowings', 'borView', 'borForm'], t: 'Loans', by: ['fin.borrowing.create', 'fin.borrowing.approve', 'fin.borrowing_txn.post'],
     kw: 'loan borrowing bank term vehicle director emi instalment interest principal prepayment rate drawdown overdue tds',
-    sum: 'The loans the company has taken: what is owed, the instalments, the interest and the entries behind them.',
+    sum: 'Loans taken and loans given: what is owed, the instalments, the interest and the entries behind them.',
     steps: [
       ['Add a loan', 'Enter the lender, the amount, the interest and how it is paid back. Show the instalments compares them with the lender\'s letter. Attach the letter.'],
       ['Approval', 'The owner or the General Manager opens the loan and approves it. Its ledger is made by itself.'],
@@ -1352,10 +1352,30 @@ var HELP_TOPICS = [
     ifs: [
       ['The loan is older than DigiTrans', 'Tick We had this loan before DigiTrans. Nothing is posted: enter the same amount under Opening balances.'],
       ['A wrong entry was posted', 'Open the loan and tap Undo the last entry; give the reason.'],
+      ['We gave the loan', 'Tap Given at the top. It works the same way round the other side: enter the TDS the borrower kept back; Write off what will not come back.'],
       ['The lender is a director or another person', 'Add them as a vendor with the PAN and pick the TDS on interest.']
     ],
     tips: ['Overdraft and cash credit are bank accounts; their interest comes from the bank statement.', 'Loans of ₹20,000 or more are not taken or paid back in cash.'],
     rel: ['finals', 'period_end', 'tds_returns'] },
+
+  { id: 'investments', g: 'accounts', tiles: ['investments'], icon: 'trending_up', pages: ['investments', 'ivView', 'ivForm'], t: 'Investments', by: ['fin.investment.create', 'fin.investment.approve', 'fin.investment_txn.post'],
+    kw: 'investment fixed deposit fd mutual fund shares bond dividend interest maturity gain market value provision units',
+    sum: 'Fixed deposits, mutual funds, shares and bonds: what they cost, what they are worth, their income and the gains on sale.',
+    steps: [
+      ['Add an investment', 'Pick the kind and enter the bank, fund or company. A deposit needs its interest, how it is paid and the day it matures. Attach the receipt.'],
+      ['Approval', 'The owner or the General Manager opens it and approves it.'],
+      ['Buy', 'Enter the day, the units and the amount with the bank reference. Someone else in Accounts posts it.'],
+      ['Income', 'At the month end tap Interest and Book this interest. When money comes, tap Interest received or Dividend received, with the TDS kept back.'],
+      ['Market price', 'Enter the price of one unit at the month or year end. A fall on one to be sold within a year is booked by itself.'],
+      ['Sell or redeem', 'Enter the units or the principal, the interest and TDS with it. Gains lists every sale for the income-tax working.']
+    ],
+    ifs: [
+      ['We had it before DigiTrans', 'Tick We had this before DigiTrans. Nothing is posted: enter the same cost under Opening balances.'],
+      ['The deposit was broken early', 'Redeem it with the interest the bank paid. What was booked too much is taken back by itself.'],
+      ['TDS was kept without any payment', 'Enter Interest received with the same amount as interest and as TDS.']
+    ],
+    tips: ['TDS kept back is matched with the tax statement under TDS and TCS.'],
+    rel: ['borrowings', 'finals', 'period_end'] },
 
   { id: 'landed', g: 'accounts', tiles: ['landed'], icon: 'price_change', pages: ['landed', 'landedForm', 'landedView'], t: 'Freight and charges (landed cost)', flow: 'p2p',
     kw: 'landed cost freight charges share value quantity stock expense',

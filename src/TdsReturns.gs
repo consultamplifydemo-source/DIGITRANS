@@ -177,15 +177,27 @@ function apiTdTan_(p, user) {
 
 /* ---------------------------------------------------------------- kept back by customers */
 function dtTdKept_(year) {
-  return Store.find('fin.receipt', function (r) { return dtNum_(r.tds_deducted) > 0 && r.status === 'posted' && dtTdQuarter_(r.receipt_date).year === year; });
+  return dtTdKeptAll_().filter(function (r) { return r.status === 'posted' && dtTdQuarter_(r.receipt_date).year === year; });
 }
+/** Receipts with TDS kept back, and (Drop 11.3) loan and investment entries with TDS kept back, in the same shape; _t = their table. */
+function dtTdKeptAll_() {
+  var out = Store.find('fin.receipt', function (r) { return dtNum_(r.tds_deducted) > 0; });
+  [['fin.borrowing_txn', 'fin.borrowing', 'borrowing_id', 'loan_no', 'lender'], ['fin.investment_txn', 'fin.investment', 'investment_id', 'inv_no', 'issuer']].forEach(function (x) {
+    if (!Config.table(x[0])) return;
+    Store.find(x[0], function (t) { return dtNum_(t.tds_kept) > 0 && t.status === 'posted'; }).forEach(function (t) { var b = Store.get(x[1], t[x[2]]) || {}; out.push({ id: t.id, _t: x[0], company_id: t.company_id, receipt_no: b[x[3]], receipt_date: t.txn_date, party_id: t.party_id || '', _name: b[x[4]], tds_deducted: t.tds_kept, amount: t.cash, status: t.status, tds_credit_id: t.tds_credit_id }); });
+  });
+  return out;
+}
+function dtTdKeptOne_(id) { return dtTdKeptAll_().filter(function (r) { return r.id === id; })[0] || null; }
+function dtTdCredited_(c) { return c.receipt_id || c.source_id || ''; }
+function dtTdTie_(tx, c, r, version) { tx.update('fin.tds_credit', c.id, Object.assign(r._t ? { source_table: r._t, source_id: r.id } : { receipt_id: r.id }, r.party_id ? { party_id: r.party_id } : {}), version); tx.update(r._t || 'fin.receipt', r.id, { tds_credit_id: c.id }); }
 function dtTdOurs_(user, year) {
   var kept = dtTdKept_(year), st = Store.find('fin.tds_credit', function (c) { return c.fiscal_year === year; }), rc = {};
-  var rOut = function (r) { return { id: r.id, no: r.receipt_no, date: dtYmd_(r.receipt_date), party: dtParty_(r.party_id).name, partyId: r.party_id, tds: dtNum_(r.tds_deducted), amount: dtNum_(r.amount) }; };
-  Store.find('fin.receipt', function (r) { return dtNum_(r.tds_deducted) > 0; }).forEach(function (r) { rc[r.id] = r; });
-  var sOut = function (c) { return { id: c.id, version: c.version, tan: c.tan, deductor: c.deductor || '', section: c.section || '', date: dtYmd_(c.txn_date), paid: dtNum_(c.amount_paid), tds: dtNum_(c.tds), party: c.party_id ? dtParty_(c.party_id).name : '', partyId: c.party_id || '', receipt: rc[c.receipt_id] ? rOut(rc[c.receipt_id]) : null }; };
+  var rOut = function (r) { return { id: r.id, no: r.receipt_no, date: dtYmd_(r.receipt_date), party: r.party_id ? dtParty_(r.party_id).name : r._name || '', partyId: r.party_id, tds: dtNum_(r.tds_deducted), amount: dtNum_(r.amount) }; };
+  dtTdKeptAll_().forEach(function (r) { rc[r.id] = r; });
+  var sOut = function (c) { return { id: c.id, version: c.version, tan: c.tan, deductor: c.deductor || '', section: c.section || '', date: dtYmd_(c.txn_date), paid: dtNum_(c.amount_paid), tds: dtNum_(c.tds), party: c.party_id ? dtParty_(c.party_id).name : '', partyId: c.party_id || '', receipt: rc[dtTdCredited_(c)] ? rOut(rc[dtTdCredited_(c)]) : null }; };
   var sum = function (l, f) { return l.reduce(function (s, x) { return Ledger.r2(s + f(x)); }, 0); };
-  return { books: sum(kept, function (r) { return dtNum_(r.tds_deducted); }), statement: sum(st, function (c) { return dtNum_(c.tds); }), matched: st.filter(function (c) { return c.receipt_id; }).map(sOut), onlyStatement: st.filter(function (c) { return !c.receipt_id; }).map(sOut), onlyBooks: kept.filter(function (r) { return !r.tds_credit_id; }).map(rOut) };
+  return { books: sum(kept, function (r) { return dtNum_(r.tds_deducted); }), statement: sum(st, function (c) { return dtNum_(c.tds); }), matched: st.filter(dtTdCredited_).map(sOut), onlyStatement: st.filter(function (c) { return !dtTdCredited_(c); }).map(sOut), onlyBooks: kept.filter(function (r) { return !r.tds_credit_id; }).map(rOut) };
 }
 var TD_HEADS_ = { tan: /\btan\b/i, name: /name|deductor/i, section: /section/i, date: /date/i, paid: /paid|credited/i, tds: /tax deducted|tds/i };
 /** tdsr.bring {year, rows}: rows of our tax statement (Form 168, the old 26AS): TAN, name, section, date, amount, TDS. */
@@ -220,29 +232,29 @@ function apiTdBring_(p, user) {
 function dtTdMatch_(user, year) {
   var n = 0;
   Tx.run('tds_match', user, function (tx) {
-    var st = Store.find('fin.tds_credit', function (c) { return c.fiscal_year === year && !c.receipt_id && c.party_id; }), rs = dtTdKept_(year).filter(function (r) { return !r.tds_credit_id; });
+    var st = Store.find('fin.tds_credit', function (c) { return c.fiscal_year === year && !dtTdCredited_(c) && c.party_id; }), rs = dtTdKept_(year).filter(function (r) { return !r.tds_credit_id; });
     var fit = function (c, r) { return r.party_id === c.party_id && Math.abs(dtNum_(r.tds_deducted) - dtNum_(c.tds)) <= 1; };
-    st.forEach(function (c) { var a = rs.filter(function (r) { return fit(c, r); }); if (a.length !== 1 || st.filter(function (z) { return fit(z, a[0]); }).length !== 1) return; tx.update('fin.tds_credit', c.id, { receipt_id: a[0].id }); tx.update('fin.receipt', a[0].id, { tds_credit_id: c.id }); n++; });
+    st.forEach(function (c) { var a = rs.filter(function (r) { return fit(c, r); }); if (a.length !== 1 || st.filter(function (z) { return fit(z, a[0]); }).length !== 1) return; dtTdTie_(tx, c, a[0]); n++; });
   });
   return n;
 }
 /** tdsr.link {id, receiptId}: by hand; the customer's TAN is remembered. */
 function apiTdLink_(p, user) {
   Tx.run('tds_link', user, function (tx) {
-    var c = Store.get('fin.tds_credit', p.id), r = Store.get('fin.receipt', p.receiptId);
+    var c = Store.get('fin.tds_credit', p.id), r = dtTdKeptOne_(p.receiptId);
     if (!c || !r || c.company_id !== user.companyId || r.company_id !== user.companyId || !(dtNum_(r.tds_deducted) > 0) || r.status !== 'posted') throw new DtError('not_found', 'Not found');
-    if (c.receipt_id || r.tds_credit_id) throw new DtError('changed', 'Already matched');
+    if (dtTdCredited_(c) || r.tds_credit_id) throw new DtError('changed', 'Already matched');
     if (Math.abs(dtNum_(c.tds) - dtNum_(r.tds_deducted)) > 1) throw new DtError('invalid', 'The TDS differs: ₹' + dtNum_(c.tds).toFixed(2) + ' in the statement, ₹' + dtNum_(r.tds_deducted).toFixed(2) + ' in our books');
-    var cust = dtCustomerByParty_(r.party_id); if (cust && cust.tan && String(cust.tan).toUpperCase() !== c.tan) throw new DtError('invalid', dtParty_(r.party_id).name + ' deducts under TAN ' + cust.tan);
-    tx.update('fin.tds_credit', c.id, { receipt_id: r.id, party_id: r.party_id }, p.version); tx.update('fin.receipt', r.id, { tds_credit_id: c.id });
+    var cust = r.party_id ? dtCustomerByParty_(r.party_id) : null; if (cust && cust.tan && String(cust.tan).toUpperCase() !== c.tan) throw new DtError('invalid', dtParty_(r.party_id).name + ' deducts under TAN ' + cust.tan);
+    dtTdTie_(tx, c, r, p.version);
     if (cust && !cust.tan) tx.update('mdm.customer', cust.id, { tan: c.tan });
-    Store.find('fin.tds_credit', function (z) { return z.tan === c.tan && !z.party_id && z.id !== c.id; }).forEach(function (z) { tx.update('fin.tds_credit', z.id, { party_id: r.party_id }); });
+    if (r.party_id) Store.find('fin.tds_credit', function (z) { return z.tan === c.tan && !z.party_id && z.id !== c.id; }).forEach(function (z) { tx.update('fin.tds_credit', z.id, { party_id: r.party_id }); });
   });
   dtTdMatch_(user, dtTdYear_(p, user));
   return apiTdGet_(p, user);
 }
 function apiTdUnlink_(p, user) {
-  Tx.run('tds_unlink', user, function (tx) { var c = Store.get('fin.tds_credit', p.id); if (!c || c.company_id !== user.companyId || !c.receipt_id) throw new DtError('not_found', 'Not found'); tx.update('fin.receipt', c.receipt_id, { tds_credit_id: '' }); tx.update('fin.tds_credit', c.id, { receipt_id: '' }, p.version); });
+  Tx.run('tds_unlink', user, function (tx) { var c = Store.get('fin.tds_credit', p.id); if (!c || c.company_id !== user.companyId || !dtTdCredited_(c)) throw new DtError('not_found', 'Not found'); tx.update(c.source_table || 'fin.receipt', dtTdCredited_(c), { tds_credit_id: '' }); tx.update('fin.tds_credit', c.id, { receipt_id: '', source_table: '', source_id: '' }, p.version); });
   return apiTdGet_(p, user);
 }
 

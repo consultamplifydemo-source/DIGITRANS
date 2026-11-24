@@ -103,6 +103,7 @@ function dtPeChecks_(user, from, to, year) {
   add('c_vouchers', !vs.length, vs.length, 0, true, 'vouchers');
   var sb = Store.find('purchase.supplier_bill', function (b) { return b.company_id === user.companyId && b.status === 'on_hold' && inR(b.vendor_bill_date); }); add('c_bills', !sb.length, sb.length, 0, false, 'pbills');
   var grni = Config.setting(user.companyId, 'ledger.grni', ''), bal = dtPeBalances_(user, to), pend = grni ? Ledger.r2(-(bal.all[grni] || 0)) : 0; if (grni) add('c_grni', Math.abs(pend) < 0.5, 0, pend, false, '');
+  if (typeof dtInvMonth_ === 'function') { var im = dtInvMonth_(user, to); if (im.any || im.waiting) add('c_invest', !im.waiting && !im.unbooked, im.waiting, im.unbooked, !!im.waiting, 'investments'); }   // Drop 11.3
   if (typeof dtBorMonth_ === 'function') { var lm = dtBorMonth_(user, to); if (lm.any || lm.waiting) add('c_loans', !lm.waiting && !lm.unbooked, lm.waiting, lm.unbooked, !!lm.waiting, 'borrowings'); }   // Drop 11.2
   if (user.modules.X2) {
     var w = dtFaWaiting_(user).filter(function (x) { return dtDay_(x.date) <= to; }); add('c_assets', !w.length, w.length, 0, false, 'fixedAssets');
@@ -344,7 +345,7 @@ function apiPeYears_(p, user) {
 }
 function dtPeYear_(user, id) { var y = Store.get('mdm.fiscal_year', id); if (!y || y.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); return y; }
 function dtPeMust_(user, y) { var m = dtPeYearChecks_(user, y).filter(function (c) { return c.must && !c.done; }); if (m.length) throw new DtError('invalid', 'Still to do: ' + m.map(function (c) { return dtPeWord_(c.key); }).join(', ')); }
-function dtPeWord_(k) { return { c_over: 'the year is not over', c_prev: 'the year before is not closed', c_balance: 'the books do not balance', c_vouchers: 'vouchers not posted', c_assets: 'fixed assets waiting to be posted', c_loans: 'loan entries waiting to be posted', c_nrv: 'the closing stock check waits to be posted' }[k] || k; }
+function dtPeWord_(k) { return { c_over: 'the year is not over', c_prev: 'the year before is not closed', c_balance: 'the books do not balance', c_vouchers: 'vouchers not posted', c_assets: 'fixed assets waiting to be posted', c_loans: 'loan entries waiting to be posted', c_invest: 'investment entries waiting to be posted', c_nrv: 'the closing stock check waits to be posted' }[k] || k; }
 function apiPeYearLock_(p, user) {
   var y = dtPeYear_(user, p.id); if (y.status !== 'open') throw new DtError('invalid', 'The year ' + y.name + ' is ' + y.status); dtPeMust_(user, y);
   Tx.run('year_lock', user, function (tx) {

@@ -30,7 +30,7 @@ const ymd = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + 
   const main = () => p.innerText('main'), home = async () => { await p.evaluate(() => { S.bor = null; go('borrowings'); }); await wait(900); }, open = async () => { await home(); await p.click('main button:has-text("Machine loan") >> nth=-1'); await wait(900); };
   const loan = () => Store.find('fin.borrowing', x => x.name === 'Machine loan')[0];
 
-  await signIn('biju@demo.in', '582930'); expect('the tile', (await main()).includes('Loans taken')); await home(); expect('no loans yet', (await main()).includes('Nothing yet'));
+  await signIn('biju@demo.in', '582930'); expect('the tile', (await main()).includes('Loans')); await home(); expect('no loans yet', (await main()).includes('Nothing yet'));
   await p.click('main button:has-text("Add a loan")'); await wait();
   expect('Save is grey before anything', await p.isDisabled('button[onclick="saveBor()"]'));
   await p.fill('#bf2_name', 'Machine loan'); await p.fill('#bf2_lender', 'State Bank'); await p.fill('#bf2_amount', '600000'); await p.fill('#bf2_rate', '12'); await p.selectOption('#bf2_bankAccountId', bank.id); await p.fill('#bf2_instalments', '12'); await p.fill('#bf2_firstDue', ymd(due));

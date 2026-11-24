@@ -977,7 +977,27 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var t49 = TDS_CODES_.filter(function (t) { return t[7] === '194A'; })[0];
     add('mdm', 'tax_code', [{ name: t49[1], kind: 'tds', section: t49[0], old_section: t49[7], rate: t49[3], payee_kind: t49[2], threshold_single: '', threshold_annual: t49[5], threshold_mode: t49[6], valid_from: new Date(2026, 3, 1) }]);
   }
+  // 50. Drop 11.3: investments and loans given, every company: groups, ledgers (no vouchers on the investment ledgers), series, setting.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    var g50 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g50[g.name] = g; });
+    var led50 = {}, set50 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led50[String(l.code)] = l; });
+    tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set50[x.key] = x; });
+    [['Investments', 15, 'nc_investments'], ['Loans given', 16, 'lt_loans_advances']].forEach(function (x) { if (!g50[x[0]] && g50.Assets) { var n = { company_id: company.id, name: x[0], parent_id: g50.Assets.id, nature: 'asset', sort_order: x[1], sch3_line: x[2] }; add('mdm', 'ledger_group', [n]); g50[x[0]] = n; } });
+    DROP113_LEDGERS_.forEach(function (x) {
+      if (set50[x[5]] || !g50[x[2]]) return;
+      var l = Object.keys(led50).map(function (k) { return led50[k]; }).filter(function (z) { return String(z.name).toLowerCase() === x[1].toLowerCase() && z.ledger_type === x[3]; })[0];
+      if (!l) { var n50 = Number(x[0]); while (led50[String(n50)]) n50++; l = { company_id: company.id, code: String(n50), name: x[1], ledger_group_id: g50[x[2]].id, ledger_type: x[3], cost_centre_required: false, allow_manual_posting: x[2] !== 'Investments', sch3_line: x[4] }; add('mdm', 'ledger', [l]); led50[l.code] = l; }
+      add('cfg', 'settings', [{ company_id: company.id, key: x[5], value: l.id, module: 'C1', locked_by_digitrans: false }]);
+    });
+    if (!set50['invest.remind_days']) add('cfg', 'settings', [{ company_id: company.id, key: 'invest.remind_days', value: '15', module: 'C1', locked_by_digitrans: false }]);
+    var fy50 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    if (fy50 && !tab('mdm', 'number_series').rows.some(function (n) { return n.company_id === company.id && n.document_type === 'investment'; })) add('mdm', 'number_series', [{ company_id: company.id, document_type: 'investment', fiscal_year_id: fy50.id, pattern: 'IV/{FY}/####', next_number: 1 }]);
+  });
 }
+/** Drop 11.3 (step 50): [code, name, group, ledger type, Schedule III line, setting]. */
+var DROP113_LEDGERS_ = [['1475', 'Interest receivable', 'Current assets', 'general', 'other_current_assets', 'ledger.interest_receivable'], ['1705', 'Fixed deposits', 'Investments', 'general', '', 'ledger.inv_deposits'], ['1710', 'Mutual funds', 'Investments', 'general', '', 'ledger.inv_funds'], ['1720', 'Shares', 'Investments', 'general', '', 'ledger.inv_shares'], ['1730', 'Bonds and other investments', 'Investments', 'general', '', 'ledger.inv_other'],
+  ['1740', 'Provision: current investments', 'Investments', 'general', 'current_investments', 'ledger.inv_prov_current'], ['1745', 'Provision: long-term investments', 'Investments', 'general', '', 'ledger.inv_prov_long'], ['4960', 'Interest on loans and deposits', 'Indirect income', 'general', '', 'ledger.interest_income'], ['4965', 'Loan fees received', 'Indirect income', 'general', '', 'ledger.loan_fees'], ['4970', 'Dividends received', 'Indirect income', 'general', '', 'ledger.dividend_income'], ['4980', 'Profit on sale of investments', 'Indirect income', 'general', '', 'ledger.inv_gain'],
+  ['5990', 'Loss on sale of investments', 'Indirect expenses', 'general', '', 'ledger.inv_loss'], ['5992', 'Fall in value of investments', 'Indirect expenses', 'general', '', 'ledger.inv_fall'], ['5995', 'Loans written off', 'Indirect expenses', 'general', '', 'ledger.loan_written_off']];
 /** Drop 11.2 (step 49): [code, name, group, ledger type, Schedule III line, setting]. */
 var DROP112_LEDGERS_ = [['2480', 'Interest accrued on loans', 'Current liabilities', 'accrued_liability', 'other_current_liabilities', 'ledger.loan_accrued'], ['5955', 'Interest on loans', 'Indirect expenses', 'general', 'finance_costs', 'ledger.loan_interest'], ['5965', 'Loan charges', 'Indirect expenses', 'general', 'finance_costs', 'ledger.loan_charges']];
 var DROP112_SETTINGS_ = [['loan.remind_days', '7'], ['loan.cash_limit', '20000']];

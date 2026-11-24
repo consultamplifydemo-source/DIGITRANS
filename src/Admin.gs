@@ -208,6 +208,7 @@ var SETTING_SPEC = {
   'score.watch_below': { group: 'scoring', kind: 'int', min: 0, max: 100, label: 'Vendor goes on watch below this score' },
   'loan.remind_days': { group: 'payments', kind: 'int', min: 0, max: 60, label: 'Remind about a loan instalment this many days before' },
   'loan.cash_limit': { group: 'payments', kind: 'amount', label: 'Loans: no cash from this amount (Income-tax Act 2025, sections 185 and 188)' },
+  'invest.remind_days': { group: 'payments', kind: 'int', min: 0, max: 90, label: 'Remind about an investment this many days before it matures' },
   'budget.check': { group: 'budget', kind: 'choice', choices: ['off', 'warn', 'block'], label: 'Spending over the budget (requests, orders, vouchers)' },
   'budget.basis': { group: 'budget', kind: 'choice', choices: ['whole_year', 'to_date'], label: 'Compare with the budget of' },
   'budget.tolerance_pct': { group: 'budget', kind: 'number', label: 'Let a line go over by (%)' },
