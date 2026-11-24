@@ -1006,7 +1006,21 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     });
     if (!set51['fx.realise_months']) add('cfg', 'settings', [{ company_id: company.id, key: 'fx.realise_months', value: '9', module: 'EXIM', locked_by_digitrans: false }]);
   });
+  // 52. Drop 12.5: the income-tax slabs of 2023-24 and 2024-25, for relief on salary of those years paid now. Every company once.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    var d52 = function (y) { var x = y.split('-'); return new Date(Number(x[0]), Number(x[1]) - 1, Number(x[2])); }, k52 = function (v) { var d = v instanceof Date ? v : new Date(v); return isNaN(d.getTime()) ? '' : d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }, has = {};
+    tab('mdm', 'statutory_rate').rows.forEach(function (r) { if (r.company_id === company.id && /^tax_/.test(r.scheme)) has[r.scheme + k52(r.valid_from)] = true; });
+    add('mdm', 'statutory_rate', DROP125_SLABS_.filter(function (r) { return !has[r[0] + r[4].slice(0, 7)]; }).map(function (r) { return { company_id: company.id, scheme: r[0], state_code: '', slab_from: r[1], slab_to: r[2], rate: r[3], fixed_amount: '', wage_ceiling: '', period: 'yearly', valid_from: d52(r[4]), valid_to: d52(r[5]), note: 'For arrears of that year', status: 'active' }; }));
+  });
 }
+/** Drop 12.5 (step 52): [scheme, from, to, %, valid from, valid to]. */
+var DROP125_SLABS_ = (function () {
+  var out = [], set = function (scheme, from, to, list) { list.forEach(function (s, i) { out.push([scheme, s[0], i + 1 < list.length ? list[i + 1][0] : '', s[1], from, to]); }); };
+  set('tax_new', '2024-04-01', '2025-03-31', [[0, 0], [300000, 5], [700000, 10], [1000000, 15], [1200000, 20], [1500000, 30]]);
+  set('tax_new', '2023-04-01', '2024-03-31', [[0, 0], [300000, 5], [600000, 10], [900000, 15], [1200000, 20], [1500000, 30]]);
+  set('tax_old', '2023-04-01', '2025-03-31', [[0, 0], [250000, 5], [500000, 20], [1000000, 30]]);
+  return out;
+})();
 /** Drop 11.4 (step 51): [code, name, group, ledger type, Schedule III line, setting]. */
 var DROP114_LEDGERS_ = [['1485', 'Exchange difference not yet realised', 'Current assets', 'general', 'other_current_assets', 'ledger.fx_reval'], ['4985', 'Exchange gain', 'Indirect income', 'fx_gain_loss', '', 'ledger.fx_gain'], ['5994', 'Exchange loss', 'Indirect expenses', 'fx_gain_loss', '', 'ledger.fx_loss']];
 /** Drop 11.3 (step 50): [code, name, group, ledger type, Schedule III line, setting]. */

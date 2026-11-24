@@ -6508,7 +6508,7 @@ function paySlipView(x) {
     (erl.length ? '<b>' + esc(T('msg.employer_part', 'Employer contributions — not deducted from your pay')) + '</b><div class="list">' + erl.map(function (k) { return line(k[0], k[1]); }).join('') + '</div>' : '') +
     (d.wages && d.wages.deemed ? '<span class="muted">' + esc(T('msg.deemed_wages', 'Wages for PF include allowances above half of pay (Labour Codes):') + ' ' + pMoney(d.wages.deemed)) + '</span>' : '') +
     '<details><summary>' + esc(pT('tax', 'Income tax')) + ' · ' + esc(opt(tx.regime || 'new')) + '</summary><div class="list">' + kv(T('field.projected', 'Projected income for the year'), esc(pMoney(tx.projected))) + kv(T('field.tax_deductions', 'Deductions'), esc(pMoney(tx.deductions))) +
-    kv(T('field.taxable', 'Taxable'), esc(pMoney(tx.taxable))) + kv(T('field.tax_year', 'Tax for the year'), esc(pMoney(tx.annual)) + (tx.rebate ? ' (' + T('field.rebate', 'after rebate') + ' ' + pMoney(tx.rebate) + ')' : '')) +
+    kv(T('field.taxable', 'Taxable'), esc(pMoney(tx.taxable))) + (tx.surcharge ? kv(T('rel.surcharge', 'Surcharge'), esc(pMoney(tx.surcharge))) : '') + (tx.relief ? kv(T('rel.relief', 'Relief for salary of earlier years'), esc(pMoney(tx.relief))) : '') + kv(T('field.tax_year', 'Tax for the year'), esc(pMoney(tx.annual)) + (tx.rebate ? ' (' + T('field.rebate', 'after rebate') + ' ' + pMoney(tx.rebate) + ')' : '')) +
     kv(T('field.tds_before', 'Deducted earlier'), esc(pMoney(tx.deductedBefore))) + kv(T('field.months_left', 'Months left'), esc(tx.monthsLeft)) + '</div></details>' +
     ((d.warnings || []).length && S.page === 'payroll' ? '<div class="banner">' + ms('warning') + '<span class="grow">' + esc(d.warnings.join(' · ')) + '</span></div>' : '') +
     '<button class="btn ghost" onclick="payPdf(\'' + x.id + '\')">' + ms('picture_as_pdf') + esc(pT('download', 'Download PDF')) + '</button>';
@@ -6575,6 +6575,7 @@ function drawTaxList() {
       fld('tx_ded_' + t.id, T('field.tax_deductions', 'Deductions (old regime)'), t.deductions, ' inputmode="decimal"', 'deductions') + fld('tx_hra_' + t.id, T('field.hra_exempt', 'HRA exempt (old regime)'), t.hra, ' inputmode="decimal"', 'hra') +
       fld('tx_prev_' + t.id, T('field.prev_income', 'Salary from an earlier employer'), t.prevIncome, ' inputmode="decimal"', 'prevIncome') + fld('tx_ptds_' + t.id, T('field.prev_tds', 'Tax deducted by that employer'), t.prevTds, ' inputmode="decimal"', 'prevTds') +
       fld('tx_oth_' + t.id, T('field.other_income', 'Other income to tax through salary'), t.otherIncome, ' inputmode="decimal"', 'otherIncome') + '</div>' +
+      (((t.detail || {}).relief || []).length ? '<b>' + esc(T('rel.title', 'Salary of earlier years paid this year (Form 39)')) + '</b>' + t.detail.relief.map(function (x) { return kv(x.year + '-' + String(x.year + 1).slice(2) + ' · ' + opt(x.regime) + ' · ' + pMoney(x.taxable), esc(pMoney(x.amount))); }).join('') : '') +
       (t.status === 'submitted' ? '<button class="btn" onclick="taxVerify(\'' + t.id + '\',' + t.version + ')">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>' : '<span class="muted">' + esc(T('field.verified_by', 'Verified by') + ' ' + t.verifiedBy) + '</span>') + '</div>';
   }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
 }
@@ -6596,7 +6597,7 @@ function drawMyPay() {
   html += '<div class="card"><b class="row">' + ms('receipt_long') + esc(pT('tax_declaration', 'Tax declaration')) + ' · ' + esc(d.taxYear + '-' + String(d.taxYear + 1).slice(2)) + (t.status ? ' ' + pChip(t.status) : '') + '</b><div class="form2">' +
     sel('mt_reg', pT('regime', 'Tax regime'), [['new', opt('new')], ['old', opt('old')]], t.regime || 'new', 'regime') + fld('mt_ded', T('field.tax_deductions', 'Deductions (old regime)'), t.deductions || '', ' inputmode="decimal"', 'deductions') +
     fld('mt_hra', T('field.hra_exempt', 'HRA exempt (old regime)'), t.hra || '', ' inputmode="decimal"', 'hra') + fld('mt_prev', T('field.prev_income', 'Salary from an earlier employer'), t.prevIncome || '', ' inputmode="decimal"', 'prevIncome') +
-    fld('mt_ptds', T('field.prev_tds', 'Tax deducted by that employer'), t.prevTds || '', ' inputmode="decimal"', 'prevTds') + '</div>' +
+    fld('mt_ptds', T('field.prev_tds', 'Tax deducted by that employer'), t.prevTds || '', ' inputmode="decimal"', 'prevTds') + '</div>' + mtRelief(t) +
     '<span class="muted">' + esc(T('msg.tax_hint', 'The new regime applies unless you choose the old one. HR checks the proofs before payroll uses the amounts.')) + '</span>' +
     '<button class="btn" onclick="saveTaxDeclaration()">' + ms('send') + esc(I('send') ? I('send').caption : 'Send') + '</button></div>';
   $('#app').innerHTML = html + '</main>';
@@ -6609,7 +6610,17 @@ function loanAskForm() {
     '<button class="btn" onclick="sendLoanAsk()">' + ms('send') + esc(I('send') ? I('send').caption : 'Send') + '</button>');
 }
 function sendLoanAsk() { call('loan.ask', { kind: v('la_kind'), amount: v('la_amt'), instalments: v('la_n'), purpose: v('la_purpose') }, function () { closeModal(); toast(T('msg.sent', 'Sent'), 'send'); PAGES.myPay(); }); }
-function saveTaxDeclaration() { call('pay.taxSave', { year: S.mp.taxYear, regime: v('mt_reg'), deductions: v('mt_ded'), hra: v('mt_hra'), prevIncome: v('mt_prev'), prevTds: v('mt_ptds') }, function (d) { S.mp = d; toast(T('msg.sent', 'Sent'), 'send'); drawMyPay(); }); }
+/* Drop 12.5: salary of earlier years paid this year */
+function mtRelief(t) {
+  if (!S.mp.rel) S.mp.rel = ((t.detail || {}).relief || []).map(function (x) { return Object.assign({}, x); });
+  return '<b>' + esc(T('rel.title', 'Salary of earlier years paid this year (Form 39)')) + '</b>' + S.mp.rel.map(function (x, i) {
+    var ys = []; for (var y = S.mp.taxYear - 1; y >= S.mp.taxYear - 5; y--) ys.push([y, y + '-' + String(y + 1).slice(2)]);
+    return '<div class="form2">' + sel('mr_y' + i, T('rel.year', 'Year it belongs to'), ys, x.year, 'year') + sel('mr_r' + i, pT('regime', 'Tax regime'), [['new', opt('new')], ['old', opt('old')]], x.regime, 'regime') + fld('mr_t' + i, T('rel.taxable', 'Taxable income of that year, without it'), x.taxable || '', ' inputmode="decimal"', 'taxable') + fld('mr_a' + i, T('rel.amount', 'Arrears'), x.amount || '', ' inputmode="decimal"', 'relief') + '</div>';
+  }).join('') + '<button class="btn ghost" onclick="mtRelAdd()">' + ms('add') + esc(T('rel.add', 'Add a year')) + '</button>';
+}
+function mtRelRead() { return (S.mp.rel || []).map(function (x, i) { return { year: Number(v('mr_y' + i)), regime: v('mr_r' + i), taxable: v('mr_t' + i), amount: v('mr_a' + i) }; }); }
+function mtRelAdd() { var keep = { regime: v('mt_reg'), deductions: v('mt_ded'), hra: v('mt_hra'), prevIncome: v('mt_prev'), prevTds: v('mt_ptds') }; S.mp.rel = mtRelRead().concat([{ year: S.mp.taxYear - 1, regime: 'new', taxable: '', amount: '' }]); S.mp.tax = Object.assign({ otherIncome: 0, status: '' }, S.mp.tax || {}, keep); drawMyPay(); }
+function saveTaxDeclaration() { call('pay.taxSave', { relief: mtRelRead(), year: S.mp.taxYear, regime: v('mt_reg'), deductions: v('mt_ded'), hra: v('mt_hra'), prevIncome: v('mt_prev'), prevTds: v('mt_ptds') }, function (d) { S.mp = d; toast(T('msg.sent', 'Sent'), 'send'); drawMyPay(); }); }
 
 /* Overtime */
 PAGES.overtime = function () { S.otMonth = S.otMonth || today().slice(0, 7); call('ot.list', { month: S.otMonth }, function (d) { S.ot = d; drawOvertime(); }); };

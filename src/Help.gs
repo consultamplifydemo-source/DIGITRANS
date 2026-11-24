@@ -236,7 +236,7 @@ var HELP_TOPICS = [
       ['Choose your tax regime', 'Under Tax declaration pick the new regime (the default) or the old one. For the old regime enter your deductions and house rent exemption. HR checks the proofs before payroll uses the amounts.']
     ],
     ifs: [
-      ['I cannot see this month\'s payslip', 'Payslips are shown only after HR releases them, once the payroll is checked and approved.'],
+      ['You got arrears of earlier years', 'In the tax declaration, add the year, its taxable income and the arrears. After HR checks it, payroll gives the relief (Form 39).'], ['I cannot see this month\'s payslip', 'Payslips are shown only after HR releases them, once the payroll is checked and approved.'],
       ['Why is professional tax different each month?', 'In Kerala it is charged for each half-year (April–September, October–March) on the half-year\'s pay and spread over its months, so the half-year adds up to the right slab.'],
       ['Why did my tax change?', 'Tax is worked out on your pay for the whole tax year (April to March). A rise, arrears or overtime changes the year\'s tax, which is spread over the months left.'],
       ['Where is my PF going?', 'Your 12 % goes to your provident fund account (UAN on the payslip). The employer adds 12 %: part to your pension and the rest to your provident fund.'],

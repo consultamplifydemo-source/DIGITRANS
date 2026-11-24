@@ -548,10 +548,11 @@ function dtExitCalc_(user, s, e, run, opts) {
   d.gross = dtR0_(d.gross + addGross); d.taxable = dtR0_(d.taxable + addTaxable);
   // income tax on the whole: the year's projected salary (no months left after the exit) plus the taxable part of the extras
   var t = d.tax || {}, regime = t.regime || 'new', ti = Math.max(0, Math.round((dtNum_(t.projected) + addTaxable - dtNum_(t.deductions)) / 10) * 10), it = dtIncomeTax_(user, ti, regime, lastY);
-  var tds = Math.max(0, dtR0_(it.total - dtNum_(t.deductedBefore) - dtNum_(t.prevEmployer)));
-  if (ti > 5000000) warnings.push('Taxable income above ₹50 lakh: surcharge is not worked out here; check the TDS with your CA');
+  var rel = dtTaxRelief_(user, t.verified ? Store.find('hr.tax_declaration', function (x) { return x.employee_id === e.id && dtNum_(x.tax_year) === dtNum_(t.year); })[0] : null, ti, regime, lastY), annualTax = Math.max(0, it.total - rel.amount);
+  var tds = Math.max(0, dtR0_(annualTax - dtNum_(t.deductedBefore) - dtNum_(t.prevEmployer)));
+  warnings = warnings.filter(function (w) { return !/surcharge of/.test(w); }); if (it.surcharge) warnings.push('Taxable income above ₹50 lakh: surcharge of ₹' + it.surcharge + ' for the year is in the TDS');
   if (addTaxable && ti) warnings.push('Payments on leaving can claim relief under the income-tax law for salary paid in arrears or in advance; the employee claims it in their return');
-  d.tax = { regime: regime, year: t.year, projected: dtNum_(t.projected) + addTaxable, deductions: dtNum_(t.deductions), taxable: ti, slabTax: it.slabTax, rebate: it.rebate, cess: it.cess, annual: it.total,
+  d.tax = { regime: regime, year: t.year, projected: dtNum_(t.projected) + addTaxable, deductions: dtNum_(t.deductions), taxable: ti, slabTax: it.slabTax, rebate: it.rebate, surcharge: it.surcharge, cess: it.cess, relief: rel.amount, annual: annualTax,
     deductedBefore: dtNum_(t.deductedBefore), prevEmployer: dtNum_(t.prevEmployer), monthsLeft: 0, amount: tds, declared: t.declared, verified: t.verified, extrasTaxable: addTaxable };
   d.deductions = d.deductions.filter(function (x) { return x.code !== 'TDS'; });
   if (tds) d.deductions.push({ code: 'TDS', name: 'Income tax (TDS)', amount: tds });

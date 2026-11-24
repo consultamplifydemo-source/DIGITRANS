@@ -18,7 +18,7 @@
  *    worked out on the half-year's projected income and spread over its months.
  *  - TDS on salary (section 392 of the Income-tax Act, 2025; section 192 before April 2026): projected taxable salary for the tax year (April–
  *    March) less the standard deduction (and, in the old regime, verified deductions and HRA exemption), slab tax, rebate with marginal relief
- *    in the new regime, cess; what is left after tax already deducted is spread over the months left. Surcharge (above ₹50 lakh) is flagged.
+ *    in the new regime, cess; what is left after tax already deducted is spread over the months left. Surcharge above ₹50 lakh and relief for arrears: Drop 12.5.
  *
  * A run goes: calculated (HR or payroll) → approved (someone else: Accounts Manager, GM or owner) → payslips released (HR) → posted to the
  * accounts (one journal) → paid (the salary transfer, with a bank file). Statutory dues are paid from the run. Nobody approves their own pay:
@@ -98,10 +98,37 @@ function dtIncomeTax_(user, taxable, regime, ymd) {
   var rows = dtRateRows_(regime === 'old' ? 'tax_old' : 'tax_new', ymd), tax = dtSlabTax_(rows, taxable);
   var lim = dtPayNum_(user, regime === 'old' ? 'pay.rebate_old_limit' : 'pay.rebate_new_limit', regime === 'old' ? 500000 : 1200000);
   var max = dtPayNum_(user, regime === 'old' ? 'pay.rebate_old_max' : 'pay.rebate_new_max', regime === 'old' ? 12500 : 60000), rebate = 0;
+  if (regime !== 'old' && ymd < '2025-04-01') { lim = 700000; max = 25000; }   // Drop 12.5: the rebate of 2023-24 and 2024-25, for arrears of those years
   if (taxable <= lim) rebate = Math.min(tax, max);
   else if (regime !== 'old' && tax > taxable - lim) rebate = tax - (taxable - lim);   // marginal relief: never more tax than the income above the limit
-  var net = Math.max(0, tax - rebate), cess = net * dtPayNum_(user, 'pay.cess_pct', 4) / 100;
-  return { slabTax: dtR0_(tax), rebate: dtR0_(rebate), cess: dtR0_(cess), total: dtR0_(net + cess), rows: rows.length };
+  var sur = dtSurcharge_(function (x) { return dtSlabTax_(rows, x); }, taxable, regime);
+  var net = Math.max(0, tax - rebate) + sur, cess = net * dtPayNum_(user, 'pay.cess_pct', 4) / 100;
+  return { slabTax: dtR0_(tax), rebate: dtR0_(rebate), surcharge: dtR0_(sur), cess: dtR0_(cess), total: dtR0_(net + cess), rows: rows.length };
+}
+/** Drop 12.5: surcharge on income tax [above, % new regime, % old regime]. */
+var PAY_SURCHARGE_ = [[5000000, 10, 10], [10000000, 15, 15], [20000000, 25, 25], [50000000, 25, 37]];
+/** The surcharge, with marginal relief: tax and surcharge never grow by more than the income above the limit. */
+function dtSurcharge_(taxOf, income, regime) {
+  var k = regime === 'old' ? 2 : 1, i = -1; PAY_SURCHARGE_.forEach(function (t, j) { if (income > t[0]) i = j; }); if (i < 0) return 0;
+  var tax = taxOf(income), at = PAY_SURCHARGE_[i][0], cap = taxOf(at) * (1 + (i ? PAY_SURCHARGE_[i - 1][k] : 0) / 100) + (income - at);
+  return Math.max(0, Math.min(tax * PAY_SURCHARGE_[i][k] / 100, cap - tax));
+}
+/**
+ * Drop 12.5: relief for salary of earlier years paid now (section 157 of the Income-tax Act 2025, section 89 before; Form 39, Form 10E before),
+ * from a verified declaration: detail.relief [{year, taxable, regime, amount}]. The tax the arrears add this year, less the tax they would have
+ * added in the years they belong to; never below 0. A year whose slabs are not kept gives no relief (missing).
+ */
+function dtTaxRelief_(user, decl, taxable, regime, ymd) {
+  var out = { amount: 0, arrears: 0, missing: [] }; if (!decl || decl.status !== 'verified') return out;
+  var rows = (dtPayJson_(decl.detail, {}).relief || []).filter(function (x) { return dtNum_(x.amount) > 0 && dtNum_(x.year) < dtNum_(decl.tax_year); }), then = 0; if (!rows.length) return out;
+  rows.forEach(function (x) {
+    var d = (dtNum_(x.year) + 1) + '-03-31', rg = x.regime === 'old' ? 'old' : 'new', a = dtIncomeTax_(user, dtNum_(x.taxable), rg, d), b = dtIncomeTax_(user, dtNum_(x.taxable) + dtNum_(x.amount), rg, d);
+    if (!a.rows) { out.missing.push(x.year + '-' + String(dtNum_(x.year) + 1).slice(2)); return; }
+    out.arrears += dtNum_(x.amount); then += b.total - a.total;
+  });
+  if (out.missing.length) { out.arrears = 0; return out; }
+  out.amount = Math.max(0, dtR0_(dtIncomeTax_(user, taxable, regime, ymd).total - dtIncomeTax_(user, Math.max(0, taxable - out.arrears), regime, ymd).total - then));
+  return out;
 }
 
 /* ---------------------------------------------------------------- the person */
@@ -303,10 +330,13 @@ function dtPayCalc_(emp, ctx) {
   var std = dtPayNum_(user, regime === 'old' ? 'pay.std_deduction_old' : 'pay.std_deduction_new', regime === 'old' ? 50000 : 75000);
   var ded = std + (regime === 'old' ? (ver ? dtNum_(decl.deductions) + dtNum_(decl.hra_exemption) : 0) + ytdPt + pt.amount * (monthsLeft + 1) : 0);
   var taxableIncome = Math.max(0, Math.round((projectedIncome - ded) / 10) * 10), it = dtIncomeTax_(user, taxableIncome, regime, range.to);
-  var prevTds = ver ? dtNum_(decl.prev_employer_tds) : 0, tdsLeft = Math.max(0, it.total - ytdTds - prevTds), tds = dtR0_(tdsLeft / (monthsLeft + 1));
-  if (taxableIncome > 5000000) warnings.push('Taxable income above ₹50 lakh: surcharge is not worked out here; check the TDS with your CA');
+  var rel = dtTaxRelief_(user, ver ? decl : null, taxableIncome, regime, range.to), annualTax = Math.max(0, it.total - rel.amount);
+  var prevTds = ver ? dtNum_(decl.prev_employer_tds) : 0, tdsLeft = Math.max(0, annualTax - ytdTds - prevTds), tds = dtR0_(tdsLeft / (monthsLeft + 1));
+  if (it.surcharge) warnings.push('Taxable income above ₹50 lakh: surcharge of ₹' + it.surcharge + ' for the year is in the TDS');
+  if (rel.missing.length) warnings.push('Relief for arrears not given: no income-tax slabs for ' + rel.missing.join(', '));
+  if (arrearsAmt > 0 && !rel.amount && arrears.some(function (a) { return a.period < tyStart; })) warnings.push('Arrears of an earlier year: the employee may claim relief (Form 39) in the tax declaration');
   if (!it.rows) warnings.push('No income-tax slabs for this date');
-  var tax = { regime: regime, year: ty, projected: projectedIncome, deductions: ded, taxable: taxableIncome, slabTax: it.slabTax, rebate: it.rebate, cess: it.cess, annual: it.total,
+  var tax = { regime: regime, year: ty, projected: projectedIncome, deductions: ded, taxable: taxableIncome, slabTax: it.slabTax, rebate: it.rebate, surcharge: it.surcharge, cess: it.cess, relief: rel.amount, annual: annualTax,
     deductedBefore: ytdTds, prevEmployer: prevTds, monthsLeft: monthsLeft, amount: tds, declared: !!decl, verified: !!ver };
   // ---- recoveries: loan and advance instalments, facility charges; trimmed to the deductions cap
   var statutory = pf.employee + esi.employee + pt.amount + tds, capPct = dtPayNum_(user, 'pay.deduction_cap_pct', 50), grossAll = dtR0_(gross + otAmt), room = Math.max(0, grossAll * capPct / 100 - statutory);
@@ -787,13 +817,24 @@ function dtTaxOut_(t) {
     prevIncome: dtNum_(t.prev_employer_income), prevTds: dtNum_(t.prev_employer_tds), detail: dtPayJson_(t.detail, {}), status: t.status, verifiedBy: u ? u.display_name : '' };
 }
 /** pay.taxSave {year, regime, deductions, hra, otherIncome, prevIncome, prevTds, detail}: the employee's own declaration; HR verifies it before payroll uses the amounts. */
+/** Salary of earlier years paid this year, as declared (Form 39). */
+function dtTaxDetail_(p, year, errs) {
+  var d = p.detail || {}, out = []; if (!Array.isArray(p.relief)) return d;
+  p.relief.forEach(function (x) {
+    if (!dtNum_(x.amount) && !dtNum_(x.taxable)) return; var y = Math.round(dtNum_(x.year));
+    if (!(y < year && y >= year - 5)) errs.push({ field: 'relief', message: 'Pick the year the salary belongs to' }); else if (out.some(function (z) { return z.year === y; })) errs.push({ field: 'relief', message: 'A year is there twice' });
+    if (!(dtNum_(x.amount) > 0) || dtNum_(x.taxable) < 0) errs.push({ field: 'relief', message: 'Enter the arrears and the taxable income of that year' });
+    out.push({ year: y, taxable: dtR0_(dtNum_(x.taxable)), regime: x.regime === 'old' ? 'old' : 'new', amount: dtR0_(dtNum_(x.amount)) });
+  });
+  d.relief = out; return d;
+}
 function apiPayTaxSave_(p, user) {
   var me = dtEmpOf_(user); if (!me) throw new DtError('no_access', 'Only employees declare');
   var year = Number(p.year) || dtTaxYear_(dtIstYmd_(dtAttNow_()).slice(0, 7)), errs = [];
   if (['new', 'old'].indexOf(p.regime) < 0) errs.push({ field: 'regime', message: 'Pick the regime' });
   var n = function (k) { var v = Number(p[k] || 0); if (isNaN(v) || v < 0) errs.push({ field: k, message: 'An amount of 0 or more' }); return dtR2_(v); };
   var vals = { employee_id: me.id, tax_year: year, regime: p.regime, deductions: n('deductions'), hra_exemption: n('hra'), other_income: n('otherIncome'), prev_employer_income: n('prevIncome'), prev_employer_tds: n('prevTds'),
-    detail: JSON.stringify(p.detail || {}), status: 'submitted', verified_by: '', verified_at: '' };
+    detail: JSON.stringify(dtTaxDetail_(p, year, errs)), status: 'submitted', verified_by: '', verified_at: '' };
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var old = Store.find('hr.tax_declaration', function (t) { return t.employee_id === me.id && dtNum_(t.tax_year) === year; })[0];
   Tx.run('tax_declaration', user, function (tx) {
