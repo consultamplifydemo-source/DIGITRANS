@@ -351,6 +351,7 @@ function jobHourly() {
   if (!Jobs.sysUser()) return;
   Jobs.eachCompany(function (user, sfx) {
     if (typeof dtCountHourly_ === 'function') Jobs.run('day_end_count' + sfx, function () { return dtCountHourly_(user); });
+    if (typeof dtTicketHourly_ === 'function') Jobs.run('tickets' + sfx, function () { return dtTicketHourly_(user); });   // Drop 15.1
     if (typeof dtApprovalReminders_ === 'function') Jobs.run('approval_reminders' + sfx, function () { return dtApprovalReminders_(user); });
   });
 }

@@ -1040,13 +1040,24 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 /** Drops 14 to 16 (step 55). settings [key, value, module]; series [document type, pattern]; ledgers [code, name, group, type, Schedule III line, setting, module, 'no' = no vouchers]. */
 var DROP14_ = {
   settings: [
+    ['sla.urgent', '1/4', 'TKT'],
+    ['sla.high', '2/9', 'TKT'],
+    ['sla.normal', '4/27', 'TKT'],
+    ['sla.low', '9/45', 'TKT'],
+    ['sla.days', '1,2,3,4,5,6', 'TKT'],
+    ['sla.from', '09:00', 'TKT'],
+    ['sla.to', '18:00', 'TKT'],
+    ['ticket.close_days', '3', 'TKT'],
     ['prod.over_pct', '10', 'PRD'],
     ['mrp.buy_days', '7', 'MRP'],
   ],
   series: [
+    ['ticket', 'TK/{FY}/####'],
+    ['service_job', 'SJ/{FY}/####'],
     ['work_order', 'WO/{FY}/####'],
   ],
   ledgers: [
+    ['5245', 'Warranty and free service', 'Direct expenses', 'general', '', 'ledger.warranty', 'SVC'],
     ['1466', 'Work in progress', 'Stock in hand', 'general', 'inventories', 'ledger.wip', 'PRD', 'no'],
     ['5230', 'Production costs absorbed', 'Direct expenses', 'general', '', 'ledger.production_absorbed', 'PRD'],
     ['5235', 'Production differences', 'Direct expenses', 'general', '', 'ledger.production_variance', 'PRD'],

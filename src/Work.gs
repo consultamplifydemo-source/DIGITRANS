@@ -37,7 +37,7 @@ var WORK_ACTIONS = {
 var TK_OPEN_ = ['open', 'in_progress', 'waiting', 'to_check'];
 var TK_REPEAT_ = ['every_day', 'every_week', 'every_month', 'every_quarter', 'every_year'];
 /** Records a task or a conversation can be about: table → the column that names it. */
-var WK_RECORDS_ = { 'ops.work_order': 'wo_no', 'sales.sales_order': 'so_no', 'sales.quotation': 'quote_no', 'sales.lead': 'name', 'sales.invoice': 'invoice_no', 'purchase.purchase_order': 'po_no', 'purchase.purchase_request': 'pr_no', 'purchase.supplier_bill': 'bill_no', 'mdm.party': 'name' };
+var WK_RECORDS_ = { 'ops.ticket': 'ticket_no', 'ops.service_job': 'job_no', 'ops.work_order': 'wo_no', 'sales.sales_order': 'so_no', 'sales.quotation': 'quote_no', 'sales.lead': 'name', 'sales.invoice': 'invoice_no', 'purchase.purchase_order': 'po_no', 'purchase.purchase_request': 'pr_no', 'purchase.supplier_bill': 'bill_no', 'mdm.party': 'name' };
 
 /* ---------------------------------------------------------------- shared */
 function dtWkJson_(v) { var x = v; if (typeof v === 'string') { try { x = JSON.parse(v || '[]'); } catch (e) { x = []; } } return Array.isArray(x) ? x : []; }

@@ -455,6 +455,42 @@ var HELP_TOPICS = [
     ],
     rel: ['deliver', 'bill', 'approve', 'party'] },
 
+  { id: 'tickets', g: 'sales', tiles: ['tickets'], icon: 'support_agent', pages: ['tickets', 'ticketView', 'ticketForm'], t: 'Tickets', by: ['ops.ticket.create', 'ops.ticket.assign'],
+    kw: 'ticket support complaint helpdesk sla customer call answer late',
+    sum: 'Every question or complaint of a customer, who looks after it, and by when it must be answered and solved.',
+    steps: [
+      ['Open a ticket', 'Tap New ticket: the customer or who called, what it is about and how urgent.'],
+      ['Give or take it', 'The manager gives it to a person. Or tap Take it.'],
+      ['Answer', 'Tap Record the answer and write what the customer was told. The first answer stops the answer clock.'],
+      ['Solve', 'Tap Resolved and say how. It closes by itself after some days, or tap Closed.']
+    ],
+    ifs: [
+      ['The customer must do something', 'Tap Waiting for the customer. The clock stops till you tap Go on.'],
+      ['It came back', 'Tap Open again with the reason. The time to solve starts again.'],
+      ['It needs a repair', 'Tap Make a service job.'],
+      ['It is late', 'It turns red and the person and the manager are told once.']
+    ],
+    tips: ['Only working hours count. The hours for each urgency are under Settings, Sales.'],
+    rel: ['service_jobs', 'leads', 'party'] },
+
+  { id: 'service_jobs', g: 'sales', tiles: ['service_jobs'], icon: 'home_repair_service', pages: ['serviceJobs', 'jobView2', 'jobForm2', 'jobWork2'], t: 'Service jobs', by: ['ops.service_job.create', 'ops.service_job.edit'],
+    kw: 'service repair job card warranty visit field technician estimate parts installation',
+    sum: 'A thing to repair, install or look after: what is wrong, the visit, the parts, the warranty and the bill.',
+    steps: [
+      ['Receive it', 'Tap New service job. With our serial number the item, the customer and the warranty fill in by themselves.'],
+      ['Plan', 'Pick who does it and the day promised. For work at the customer\'s, the day and time of the visit.'],
+      ['Look and estimate', 'Tap Findings and parts. With an estimate, tap Ask the customer, then Start with who agreed.'],
+      ['Finish', 'Enter what was done and tap Done. Free parts leave the stock now.'],
+      ['Bill and hand over', 'Tap Make the order: it is delivered and billed as any order. Tap Hand over with who received it.']
+    ],
+    ifs: [
+      ['It is under warranty', 'Parts are free by themselves. Their cost is booked as warranty.'],
+      ['It is not under warranty but free', 'Tick Free and say why.'],
+      ['The customer does not agree', 'Tap Cancel with the reason and hand the thing back.']
+    ],
+    tips: ['Visits lists the visits by day and time.'],
+    rel: ['tickets', 'serials', 'order'] },
+
   { id: 'deliver', g: 'stores', tiles: ['deliver'], icon: 'local_shipping', pages: ['deliver'], t: 'Deliver goods', flow: 'o2c',
     kw: 'dispatch delivery vehicle stock out challan partial checklist',
     sum: 'Send confirmed orders to the customer from stock.',
