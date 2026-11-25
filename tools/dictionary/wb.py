@@ -113,6 +113,7 @@ EXTRA = [
  ("ops.work_order.issue","PRD","edit","Give material to a work order, or take it back","D5"),
  ("ops.work_order.output","PRD","edit","Record the output of a work order","D5"),
  ("ops.mrp.plan","MRP","edit","See what is short and plan what to buy and make","D5"),
+ ("purchase.stock_lot.serial","SER","edit","Register serial numbers, and correct one","D4"),
  ("sales.lead.view_all","C9","approve","See everyone's leads and give them out","D3"),
  ("fin.borrowing.approve","C1","approve","Approve a loan taken (not one you entered)","D1"),
  ("fin.borrowing_txn.post","C1","approve","Post a loan entry (not one you raised), or undo the last one","D2"),
@@ -201,6 +202,9 @@ def grants(role):
             if code == "ops.work_order.issue" and role in ("STORE_MGR","STOREKEEPER","PROD_SUP"): out.add(code)
             if code == "ops.bom.approve" and role in ("OWNER","GM"): out.add(code)
             if code == "ops.mrp.plan" and role in ("PROD_SUP","STORE_MGR","PURCHASE_EXEC","GM"): out.add(code)
+            continue
+        if code == "purchase.stock_lot.serial":   # Drop 14.3
+            if role in ("STORE_MGR","STOREKEEPER","PROD_SUP"): out.add(code)
             continue
         if code == "mdm.company.create": continue   # Drop 8.6.1: only the two Super admins add a group company
         if code.startswith('cfg.'):
@@ -678,6 +682,7 @@ UI_ACTION = [
  ("announcements","campaign","X8","Announcements","सूचनाएँ","അറിയിപ്പുകൾ"),
  ("production","precision_manufacturing","PRD","Production","उत्पादन","ഉൽപ്പാദനം"),
  ("mrp","hub","MRP","Material planning","सामग्री योजना","മെറ്റീരിയൽ ആസൂത്രണം"),
+ ("serials","barcode","SER","Serial numbers","सीरियल नंबर","സീരിയൽ നമ്പറുകൾ"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
  ("tds_returns","content_cut","C2","TDS and TCS","TDS और TCS","TDS, TCS"),
@@ -3781,6 +3786,26 @@ UI_TEXT = [
  ("opt.released", "Released", "जारी", "അനുവദിച്ചു"),
  ("opt.work_order", "Work order", "कार्य आदेश", "വർക്ക് ഓർഡർ"),
  ("grp.production", "Production", "उत्पादन", "ഉൽപ്പാദനം"),
+ ("sr.track", "By serial number", "सीरियल नंबर से", "സീരിയൽ നമ്പർ പ്രകാരം"),
+ ("sr.register", "To register", "दर्ज करने हैं", "രേഖപ്പെടുത്താൻ"),
+ ("sr.find", "Find a piece", "एक नग खोजें", "ഒരെണ്ണം കണ്ടെത്തുക"),
+ ("sr.enter", "Enter numbers", "नंबर लिखें", "നമ്പറുകൾ നൽകുക"),
+ ("sr.enter_note", "Scan or type one number on each line", "हर पंक्ति में एक नंबर स्कैन करें या लिखें", "ഓരോ വരിയിലും ഒരു നമ്പർ സ്കാൻ ചെയ്യുക അല്ലെങ്കിൽ എഴുതുക"),
+ ("sr.none", "Every piece has its number", "हर नग का नंबर है", "എല്ലാത്തിനും നമ്പറുണ്ട്"),
+ ("sr.number", "Serial number", "सीरियल नंबर", "സീരിയൽ നമ്പർ"),
+ ("sr.where", "Where", "कहाँ", "എവിടെ"),
+ ("sr.sold", "Delivered", "भेजा गया", "നൽകിയത്"),
+ ("sr.warranty", "Warranty until", "वारंटी कब तक", "വാറന്റി എന്നുവരെ"),
+ ("sr.rename", "Correct the number", "नंबर ठीक करें", "നമ്പർ തിരുത്തുക"),
+ ("sr.history", "History", "इतिहास", "ചരിത്രം"),
+ ("sr.choose", "Choose serial numbers", "सीरियल नंबर चुनें", "സീരിയൽ നമ്പറുകൾ തിരഞ്ഞെടുക്കുക"),
+ ("sr.scan", "Scan or type a number, then Enter", "नंबर स्कैन करें या लिखें, फिर Enter", "നമ്പർ സ്കാൻ ചെയ്യുക അല്ലെങ്കിൽ എഴുതി Enter അമർത്തുക"),
+ ("sr.register_first", "Register the serial numbers first", "पहले सीरियल नंबर दर्ज करें", "ആദ്യം സീരിയൽ നമ്പറുകൾ രേഖപ്പെടുത്തുക"),
+ ("sr.not_here", "This number is not here", "यह नंबर यहाँ नहीं है", "ഈ നമ്പർ ഇവിടെയില്ല"),
+ ("sr.count_off", "Choose as many as go out", "जितने जा रहे हैं उतने चुनें", "പോകുന്നത്ര തിരഞ്ഞെടുക്കുക"),
+ ("opt.in_stock", "In stock", "स्टॉक में", "സ്റ്റോക്കിൽ"),
+ ("opt.gone", "Used or gone", "इस्तेमाल हुआ", "ഉപയോഗിച്ചു"),
+ ("opt.serial", "Serial number", "सीरियल नंबर", "സീരിയൽ നമ്പർ"),
  ("icn.from_group", "From group companies", "समूह की कंपनियों से", "ഗ്രൂപ്പ് കമ്പനികളിൽ നിന്ന്"),
  ("icn.take", "Take it in", "इसे लें", "ഇത് എടുക്കുക"),
  ("icn.their_note", "Their note", "उनका नोट", "അവരുടെ നോട്ട്"),

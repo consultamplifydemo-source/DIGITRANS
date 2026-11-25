@@ -255,7 +255,7 @@ function apiBatchDates_(p, user) {
 function apiBatchPick_(p, user) {
   var it = Store.get('mdm.item', p.itemId); if (!it) throw new DtError('not_found', 'Not found');
   var loc = p.locationId || dtDefaultLoc_(user), day = dtDay_(), tx0 = {};
-  if (!Stock.tracked(it)) return { tracked: false };
+  if (!Stock.lotted(it)) return { tracked: false };
   var minLife = dtMinLife_(p.customerId);
   var places = [loc].concat(p.exact ? [] : Stock._inside(loc)), by = {};
   Stock._bals(tx0, it.id, places).forEach(function (b) { if (b.on_hand > 1e-9) by[b.lot_id || ''] = (by[b.lot_id || ''] || 0) + b.on_hand; });
@@ -267,7 +267,7 @@ function apiBatchPick_(p, user) {
   }).filter(function (o) { return p.all || (o.usable); }).sort(cmp).map(function (o) { delete o.lot; return o; });
   var pl = Stock.plan(tx0, it.id, loc, dtNum_(p.qty) || 0, { exact: p.exact, minLifePct: minLife });
   var plan = {}; pl.parts.forEach(function (x) { plan[x.lot] = Ledger.r2((plan[x.lot] || 0) + x.q); });
-  return { tracked: true, rule: it.pick_rule || (dtLotExpiry_(user, it) ? 'fefo' : 'fifo'), lots: lots, plan: Object.keys(plan).map(function (k) { return { lot_id: k, qty: plan[k] }; }),
+  return { tracked: true, serial: Stock.serial(it), rule: it.pick_rule || (dtLotExpiry_(user, it) ? 'fefo' : 'fifo'), lots: lots, plan: Object.keys(plan).map(function (k) { return { lot_id: k, qty: plan[k] }; }),
     short: Ledger.r2(pl.short), skipped: Ledger.r2(pl.skipped), minLife: minLife, strict: dtSetting_(user, 'batch.fefo_strict', 'no') === 'yes' && !user.can('purchase.stock_lot.override') };
 }
 /** A customer's least shelf life left (%), 0 when none. */
@@ -283,7 +283,9 @@ function dtMinLife_(customerPartyId) {
  */
 function dtLotChosen_(user, it, locId, qty, lots, reason, o) {
   o = o || {};
-  if (!lots || !lots.length || !Stock.tracked(it)) return null;
+  if (Stock.serial(it) && o.sale && (!lots || !lots.length)) throw new DtError('invalid', 'invalid', [{ field: o.field || 'lots', message: it.name + ': choose the serial numbers that go' }]);   // Drop 14.3
+  if (!lots || !lots.length || !Stock.lotted(it)) return null;
+  if (Stock.serial(it) && lots.some(function (x) { return dtNum_(x.qty) > 0 && (!x.lot_id || Math.abs(dtNum_(x.qty) - 1) > 1e-9); })) throw new DtError('invalid', 'invalid', [{ field: o.field || 'lots', message: it.name + ': one piece for each serial number' }]);
   var label = o.label || it.name, field = o.field || 'lots', tx0 = {}, day = dtDay_(), sum = 0, got = {};
   lots = lots.filter(function (x) { return dtNum_(x.qty) > 0; });
   lots.forEach(function (x) { sum += dtNum_(x.qty); got[x.lot_id || ''] = (got[x.lot_id || ''] || 0) + dtNum_(x.qty); });
@@ -301,7 +303,7 @@ function dtLotChosen_(user, it, locId, qty, lots, reason, o) {
   pl.parts.forEach(function (x) { want[x.lot] = (want[x.lot] || 0) + x.q; });
   var same = Object.keys(got).concat(Object.keys(want)).every(function (k) { return Math.abs((got[k] || 0) - (want[k] || 0)) < 1e-6; });
   reason = String(reason || '').trim();
-  if (!same && !o.all) {
+  if (!same && !o.all && !Stock.serial(it)) {
     if (dtSetting_(user, 'batch.fefo_strict', 'no') === 'yes' && !user.can('purchase.stock_lot.override')) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': batches go out earliest due first; only the store manager may take another' }]);
     if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'pick_reason', message: label + ': say why you are taking another batch' }]);
   }

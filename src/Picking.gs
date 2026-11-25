@@ -165,7 +165,7 @@ function apiPickGet_(p, user) {
   var lots = function (id) { return id ? Store.get('purchase.stock_lot', id) : null; };
   var lines = dtPickLines_(k.id).map(function (l) {
     var it = items[l.item_id] || {}, lot = lots(l.lot_id), loc = Store.get('mdm.location', l.location_id) || {}, plot = lots(l.plan_lot_id);
-    return { id: l.id, n: dtNum_(l.line_no), src: dtPickSrc_(l), itemId: it.id, item: it.name || '', code: it.code || '', barcode: it.barcode || '', uom: it.base_uom || '', batch: Stock.tracked(it),
+    return { id: l.id, n: dtNum_(l.line_no), src: dtPickSrc_(l), itemId: it.id, item: it.name || '', code: it.code || '', barcode: it.barcode || '', uom: it.base_uom || '', batch: Stock.lotted(it),
       placeId: loc.id, place: dtPickPlace_(k.location_id, loc.id), placeCode: loc.code || '', lotId: l.lot_id || '', lot: lot ? lot.lot_no : '', expiry: lot && lot.expiry_date ? dtYmd_(lot.expiry_date) : '',
       planPlace: l.plan_location_id && l.plan_location_id !== l.location_id ? dtPickPlace_(k.location_id, l.plan_location_id) : '', planLot: l.plan_lot_id !== (l.lot_id || '') && plot ? plot.lot_no : '', planLotId: l.plan_lot_id || '',
       qty: dtNum_(l.qty), picked: l.picked_qty === '' || l.picked_qty == null ? null : dtNum_(l.picked_qty), status: l.status, scannedPlace: dtBool_(l.scanned_place), scannedBatch: dtBool_(l.scanned_batch),
@@ -199,7 +199,7 @@ function apiPickPlaces_(p, user) {
     return { loc: b.location_id, place: dtPickPlace_(k.location_id, b.location_id), code: loc.code || '', lot_id: b.lot_id || '', lot: lot, no: lot ? lot.lot_no : '', expiry: lot && lot.expiry_date ? dtYmd_(lot.expiry_date) : '',
       qty: Ledger.r2(b.on_hand), free: Ledger.r2(Math.max(0, b.on_hand - (held[key] || 0) - (mine[key] || 0))), short: !!(minLife && lot && Stock.lotLife(lot, it, day) < minLife) };
   }).sort(function (a, b) { return cmp(a, b) || rank[a.loc] - rank[b.loc]; }).map(function (r) { delete r.lot; return r; });
-  return { item: it.name, uom: it.base_uom || '', batch: Stock.tracked(it), minLife: minLife, rows: rows };
+  return { item: it.name, uom: it.base_uom || '', batch: Stock.lotted(it), minLife: minLife, rows: rows };
 }
 
 /** Check a place and batch a picker took goods from. Returns the location row. */
@@ -214,7 +214,7 @@ function dtPickCheckFrom_(user, k, it, locId, lotId, planLot, reason, label) {
       var ml = dtMinLife_((Store.get('sales.sales_order', k.sales_order_id) || {}).customer_party_id);
       if (ml && Stock.lotLife(lot, it, day) < ml) throw new DtError('invalid', 'invalid', [{ field: 'lot', message: label + ': batch ' + lot.lot_no + ' has less than ' + ml + ' % of its shelf life left for this customer' }]);
     }
-  } else if (Stock.tracked(it) && planLot) throw new DtError('invalid', 'invalid', [{ field: 'lot', message: label + ': name the batch taken' }]);
+  } else if (Stock.lotted(it) && planLot) throw new DtError('invalid', 'invalid', [{ field: 'lot', message: label + ': name the batch taken' }]);
   if ((lotId || '') !== (planLot || '')) {
     if (dtSetting_(user, 'batch.fefo_strict', 'no') === 'yes' && !user.can('purchase.stock_lot.override')) throw new DtError('invalid', 'invalid', [{ field: 'lot', message: label + ': batches go out earliest due first; only the store manager may take another' }]);
     if (!String(reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'pick_reason', message: label + ': say why you are taking another batch' }]);

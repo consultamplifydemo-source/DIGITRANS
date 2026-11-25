@@ -246,7 +246,7 @@ function apiPutawaySave_(p, user) {
  */
 function dtMovePair_(tx, user, itemId, fromId, toId, qty, date, transferId, exact, lots) {
   var it = Store.get('mdm.item', itemId);
-  if (!lots && exact && Stock.tracked(it)) {
+  if (!lots && exact && Stock.lotted(it)) {
     var cmp = Stock._cmp(it), left = qty;
     lots = Stock._bals(tx, itemId, [fromId]).filter(function (b) { return b.on_hand > 1e-9; }).map(function (b) { return { lot_id: b.lot_id || '', lot: b.lot_id ? Store.get('purchase.stock_lot', b.lot_id) : null, on: b.on_hand }; })
       .sort(cmp).map(function (x) { var q = Math.min(x.on, Math.max(0, left)); left -= q; return { lot_id: x.lot_id, qty: q }; }).filter(function (x) { return x.qty > 1e-9; });
@@ -309,7 +309,7 @@ function apiStockAt_(p, user) {
   return { rows: Object.keys(by).filter(function (id) { return (by[id].qty > 1e-9 || lots[id]) && items[id]; }).map(function (id) {
     var it = items[id], x = by[id];
     return { itemId: id, item: it.name, code: it.code || '', uom: it.base_uom || '', qty: Ledger.r2(Math.max(0, x.qty)), avg: x.onHand > 0 ? Math.round(x.value / x.onHand * 100) / 100 : 0,
-      batch: Stock.tracked(it), lots: Object.keys(lots[id] || {}).map(function (k) { var o = dtLotOut_(Store.get('purchase.stock_lot', k), it, day); o.qty = Ledger.r2(lots[id][k]); return o; })
+      batch: Stock.lotted(it), lots: Object.keys(lots[id] || {}).map(function (k) { var o = dtLotOut_(Store.get('purchase.stock_lot', k), it, day); o.qty = Ledger.r2(lots[id][k]); return o; })
         .sort(function (a, b) { return (a.expiry || '9999').localeCompare(b.expiry || '9999') || a.no.localeCompare(b.no); }) };
   }).sort(function (a, b) { return a.item.localeCompare(b.item); }) };
 }
@@ -334,7 +334,7 @@ function apiTransferSave_(p, user) {
     if (!it || !dtBool_(it.is_stocked)) { errs.push({ field: 'line' + i, message: 'Pick a stocked item' }); return; }
     if (!(q > 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter the quantity' }); return; }
     // Drop 9.2: a named batch moves as it is (also one on hold or in quarantine); else the usable batches go earliest due first
-    var lotId = Stock.tracked(it) && x.lot_id ? String(x.lot_id) : '';
+    var lotId = Stock.lotted(it) && x.lot_id ? String(x.lot_id) : '';
     if (lotId) { var lt = Store.get('purchase.stock_lot', lotId); if (!lt || lt.item_id !== it.id) { errs.push({ field: 'line' + i, message: it.name + ': not a batch of this item' }); return; } }
     if (lotId) wantLot[it.id + '|' + lotId] = (wantLot[it.id + '|' + lotId] || 0) + q; else want[it.id] = (want[it.id] || 0) + q;
     lines.push({ it: it, q: q, lotId: lotId });
@@ -398,7 +398,7 @@ function apiTransferGet_(p, user) {
   var lines = Store.find('purchase.stock_transfer_line', function (l) { return l.stock_transfer_id === t.id; }).sort(function (a, b) { return dtNum_(a.line_no) - dtNum_(b.line_no); }).map(function (l) {
     var it = items[l.item_id] || {};
     // Drop 9.2: the batches that went (named on the line, or picked earliest due first)
-    var lots = {}; if (Stock.tracked(it)) Store.find('purchase.stock_ledger', function (r) { return r.source_id === t.id && r.item_id === l.item_id && r.movement_type === 'transfer_out' && r.location_id !== t.transit_location_id && r.lot_id; })
+    var lots = {}; if (Stock.lotted(it)) Store.find('purchase.stock_ledger', function (r) { return r.source_id === t.id && r.item_id === l.item_id && r.movement_type === 'transfer_out' && r.location_id !== t.transit_location_id && r.lot_id; })
       .forEach(function (r) { lots[r.lot_id] = (lots[r.lot_id] || 0) + dtNum_(r.qty_out); });
     var batches = Object.keys(lots).map(function (k) { var lt = Store.get('purchase.stock_lot', k) || {}; return { no: lt.lot_no || '', expiry: lt.expiry_date ? dtYmd_(lt.expiry_date) : '', qty: Ledger.r2(lots[k]) }; });
     return { id: l.id, itemId: l.item_id, item: it.name || '', code: it.code || '', hsn: it.hsn_sac || '', uom: it.base_uom || '', to: dtLocPath_(l.to_location_id), qty: dtNum_(l.qty), batches: batches,

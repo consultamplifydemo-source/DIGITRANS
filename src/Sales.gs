@@ -545,7 +545,7 @@ function apiDeliveriesPending_(p, user) {
       var can = Math.max(0, Math.min(dtNum_(l.qty) - dtNum_(l.delivered_qty), free));
       if (f !== 1 && !dtWholeOk_(l.uom_code, 0.5)) can = Math.floor(can + 1e-9);
       return { soLineId: l.id, itemId: l.item_id, item: it.name, code: it.code, uom: l.uom_code, factor: f, base: it.base_uom, ordered: dtNum_(l.qty), delivered: dtNum_(l.delivered_qty), left: dtNum_(l.qty) - dtNum_(l.delivered_qty),
-        reserved: dtNum_(l.reserved_qty), canSend: Ledger.r2(can), batch: Stock.tracked(it) };
+        reserved: dtNum_(l.reserved_qty), canSend: Ledger.r2(can), batch: Stock.lotted(it) };
     }) };
   }).filter(function (o) { return o.lines.length; });
 }
@@ -577,8 +577,9 @@ function apiDeliveryCreate_(p, user) {
   var minLife = dtMinLife_(o.customer_party_id), shipLoc = o.ship_from_location_id || dtDefaultLoc_(user);
   want.forEach(function (w, i) {
     var it = Store.get('mdm.item', lines[w.soLineId].item_id);
+    if (pk && Stock.serial(it) && (pk.picks[w.soLineId] || []).some(function (x) { return !x.lot_id; })) throw new DtError('invalid', 'invalid', [{ field: 'line' + i, message: it.name + ': register the serial numbers of the pieces picked first' }]);
     if (pk) { w._lots = null; w._why = ''; w._picks = pk.picks[w.soLineId]; return; }
-    var ch = dtLotChosen_(user, it, shipLoc, dtNum_(w.qty) * dtLineF_(lines[w.soLineId]), w.lots, w.pick_reason, { minLife: minLife, field: 'line' + i });   // batches are in base units
+    var ch = dtLotChosen_(user, it, shipLoc, dtNum_(w.qty) * dtLineF_(lines[w.soLineId]), w.lots, w.pick_reason, { minLife: minLife, field: 'line' + i, sale: true });   // batches are in base units
     w._lots = ch ? ch.lots : null; w._why = ch ? ch.reason : '';
   });
   // Drop 7: dispatch checklists (a required one must be answered and must not fail)

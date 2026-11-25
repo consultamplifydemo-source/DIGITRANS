@@ -1075,9 +1075,9 @@ PAGES.itemForm = function () {
     (d.stockOn && i.kind !== 'service' ? fld('t_reorder', T('field.reorder_level', 'Reorder when stock falls to'), i.reorder_level, ' inputmode="decimal"' + ro, 'reorder_level') + fld('t_reorder_qty', T('field.reorder_qty', 'Quantity to reorder'), i.reorder_qty, ' inputmode="decimal"' + ro, 'reorder_qty') +
       fld('t_max', T('field.max_stock', 'Most to keep'), i.max_stock, ' inputmode="decimal"' + ro, 'max_stock') +
       // Drop 9.2: batches
-      sel('t_track', T('field.tracking', 'Batches'), [['none', T('bt.track_none', 'No batches')], ['batch', T('bt.track_batch', 'By batch')]].concat(d.expOn ? [['batch_expiry', T('bt.track_batch_expiry', 'By batch, with expiry')]] : []),
+      sel('t_track', T('field.tracking', 'Batches'), [['none', T('bt.track_none', 'No batches')], ['batch', T('bt.track_batch', 'By batch')]].concat(d.expOn ? [['batch_expiry', T('bt.track_batch_expiry', 'By batch, with expiry')]] : []).concat(d.serOn || i.tracking === 'serial' ? [['serial', T('sr.track', 'By serial number')]] : []),
         i.tracking === 'batch_expiry' && !d.expOn ? 'batch' : (i.tracking || 'none'), 'tracking', ro + ' onchange="trackShow()"') +
-      '<div id="t_trk" style="flex-direction:column;display:' + (i.tracking && i.tracking !== 'none' ? 'flex' : 'none') + ';gap:8px">' +
+      '<div id="t_trk" style="flex-direction:column;display:' + (/batch/.test(i.tracking || '') ? 'flex' : 'none') + ';gap:8px">' +
         (d.expOn ? fld('t_shelf', T('field.shelf_life_days', 'Shelf life (days)'), i.shelf_life_days, ' inputmode="numeric"' + ro, 'shelf_life_days') +
           fld('t_retest', T('field.retest_interval_days', 'Retest every (days)'), i.retest_interval_days, ' inputmode="numeric"' + ro, 'retest_interval_days') : '') +
         sel('t_pick', T('field.pick_rule', 'Take out first'), [['', T('bt.auto', 'Earliest due first')], ['fefo', opt('fefo')], ['fifo', opt('fifo')]], i.pick_rule || '', 'pick_rule', ro) + '</div>' +
@@ -1139,7 +1139,7 @@ function itemConvsIn() { var out = []; for (var k = 0; $('#cu_' + k); k++) out.p
 function itemUnitsKeep() { S.item.item = Object.assign(S.item.item || {}, collectItem()); var y = window.scrollY; render(); window.scrollTo(0, y); }
 function itemUnitAdd() { var i = S.item.item = Object.assign(S.item.item || {}, collectItem()); i.conversions = (i.conversions || []).concat([{ uom: '', factor: '' }]); var y = window.scrollY; render(); window.scrollTo(0, y); }
 function itemUnitDel(k) { var i = S.item.item = Object.assign(S.item.item || {}, collectItem()); i.conversions.splice(k, 1); var y = window.scrollY; render(); window.scrollTo(0, y); }
-function trackShow() { var e = $('#t_trk'); if (e) e.style.display = v('t_track') !== 'none' ? 'flex' : 'none'; }
+function trackShow() { var e = $('#t_trk'); if (e) e.style.display = /batch/.test(v('t_track')) ? 'flex' : 'none'; }
 function saveItem() {
   var i = S.item.item || {};
   var p = Object.assign({ id: i.id || null, version: i.version, kind: i.kind || 'goods' }, collectItem());
@@ -5283,6 +5283,7 @@ function openLotPick(key, itemId, loc, qtyId, cust, factor) {
     var cur = S.lotPick[key], plan = {};
     (cur ? cur.lots : d.plan).forEach(function (x) { plan[x.lot_id] = x.qty; });
     S.lpCtx = { key: key, d: d, qty: qty };
+    if (d.serial) { openSerialPick(cur); return; }
     openModal(T('bt.choose', 'Choose batches'), 'batch_prediction',
       '<div class="banner">' + ms('info') + '<span>' + esc(T('bt.suggested', 'Earliest due goes first')) + ' · ' + esc(opt(d.rule)) +
         (d.minLife ? ' · ' + esc(T('field.min_shelf_life_pct', 'Least shelf life left (%)')) + ': ' + d.minLife + ' %' : '') + '</span></div>' +
@@ -9858,6 +9859,38 @@ function drawMrp() {
 }
 function mrBar() { $('#mr_go').disabled = !Object.keys(S.mrOn).some(function (k) { return S.mrOn[k]; }); }
 function mrMake() { var pick = function (a) { return S.mr.rows.filter(function (r) { return r.act === a && S.mrOn[r.itemId]; }).map(function (r) { return { itemId: r.itemId, qty: S.mrQ[r.itemId] || r.qty }; }); }; call('mrp.make', { buy: pick('buy'), make: pick('make') }, function (d) { toast([d.request].concat(d.orders).filter(Boolean).join(', '), 'task_alt'); PAGES.mrp(); }); }
+
+/* ---------------------------------------------------------------- Drop 14.3: serial numbers */
+function srT(k, d) { return T('sr.' + k, d); }
+PAGES.serials = function () { S.sr = S.sr || { tab: 'register', q: '' }; call('serials.home', {}, function (d) { S.sr.d = d; drawSerials(); }); };
+function srTab2(t) { S.sr.tab = t; drawSerials(); }
+function drawSerials() {
+  var s = S.sr, d = s.d, reg = s.tab === 'register';
+  $('#app').innerHTML = bar(I('serials').caption, 'barcode', true) + '<main><div class="chips noprint" role="group">' + [['register', 'To register'], ['find', 'Find a piece']].map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="srTab2(\'' + t[0] + '\')">' + esc(srT(t[0], t[1])) + '</button>'; }).join('') + '</div>' +
+    (reg ? '<div class="card list">' + (d.rows.length ? d.rows.map(function (r, i) { return '<div class="item"><span class="grow"><b>' + esc(r.item) + '</b><br><span class="muted">' + esc(r.place) + '</span></span><b>' + r.qty + '</b>' + (d.canSave ? '<button class="mini" onclick="srReg(' + i + ')">' + ms('barcode_scanner', 'font-size:18px') + esc(srT('enter', 'Enter numbers')) + '</button>' : '') + '</div>'; }).join('') : '<span class="muted">' + esc(srT('none', 'Every piece has its number')) + '</span>') + '</div><div class="card list"><b>' + esc(I('stock').caption) + '</b>' + d.stock.map(function (x) { return kv(x.item, x.known + ' / ' + x.all); }).join('') + '</div>' :
+      '<div class="card">' + fld('sr_q', srT('number', 'Serial number'), s.q, ' autocapitalize="characters" oninput="debounce(srFind)"', 'q') + '</div><div class="card list" id="sr_l"></div>') + '</main>';
+  if (!reg && s.q) srFind();
+}
+function srFind() { S.sr.q = v('sr_q'); call('serials.find', { q: S.sr.q }, function (d) { var el = $('#sr_l'); if (el) el.innerHTML = d.rows.length ? d.rows.map(function (r) { return rowBtn('srOpen(\'' + r.id + '\')', 'barcode', 'var(--brand-tint)', 'var(--brand)', '<b class="mono">' + esc(r.no) + '</b><br><span class="muted">' + esc(r.item) + '</span><br>' + stChip(r.state) + ' <span class="muted">' + esc(r.place) + '</span>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'; }); }
+function srReg(i) { var r = S.sr.d.rows[i]; S.srRow = r; openModal(r.item + ' · ' + r.place, 'barcode_scanner', '<span class="muted">' + esc(srT('enter_note', 'Scan or type one number on each line')) + ' · ' + r.qty + '</span>' + area('sr_s', srT('number', 'Serial number'), '', 'serials').replace('rows="3"', 'rows="8" autocapitalize="characters" oninput="srCount()"') + '<b id="sr_n">0 / ' + r.qty + '</b><button class="btn" onclick="saveSerials()">' + ms('save') + esc(I('save').caption) + '</button>'); }
+function srLines(id) { return v(id).split(/[\n,;\t]+/).map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean); }
+function srCount() { $('#sr_n').textContent = srLines('sr_s').length + ' / ' + S.srRow.qty; }
+function saveSerials() { call('serials.save', { itemId: S.srRow.itemId, locationId: S.srRow.locationId, serials: v('sr_s') }, function (d) { closeModal(); S.sr.d = d; drawSerials(); toast(T('msg.saved', 'Saved'), 'barcode'); }); }
+function srOpen(id) { call('serials.get', { id: id }, function (d) { S.sv = d; go('serialView'); }); }
+PAGES.serialView = function () {
+  var d = S.sv;
+  $('#app').innerHTML = bar(d.no, 'barcode', true) + '<main><div class="card list"><div class="row"><b class="grow">' + esc(d.item) + '</b>' + stChip(d.state) + '</div>' + (d.place ? kv(srT('where', 'Where'), esc(d.place)) : '') + (d.sale ? kv(srT('sold', 'Delivered'), fdate(d.sale.date) + ' · ' + esc(d.sale.deliveryNo)) + kv(T('field.customer', 'Customer'), esc(d.sale.customer)) : '') + (d.warranty ? kv(srT('warranty', 'Warranty until'), fdate(d.warranty.until) + ' ' + stChip(d.warranty.state)) : '') + '</div>' + (d.canRename ? '<button class="btn ghost noprint" onclick="srRename()">' + ms('edit') + esc(srT('rename', 'Correct the number')) + '</button>' : '') + '<div class="card list"><b>' + esc(srT('history', 'History')) + '</b>' + d.history.map(function (h) { return '<div class="item">' + ms(h['in'] ? 'login' : 'logout', 'color:' + (h['in'] ? '#2F6B27' : '#9A3412')) + '<span class="grow"><b>' + esc(opt(h.kind)) + '</b><br><span class="muted">' + fdate(h.date) + ' · ' + esc([h.place, h.doc, h.by].filter(Boolean).join(' · ')) + '</span></span></div>'; }).join('') + '</div></main>';
+};
+function srRename() { openModal(srT('rename', 'Correct the number'), 'edit', fld('sn_no', srT('number', 'Serial number'), S.sv.no, ' autocapitalize="characters"', 'no') + fld('sn_r', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn" onclick="saveSrRename()">' + ms('save') + esc(I('save').caption) + '</button>'); }
+function saveSrRename() { call('serials.rename', { id: S.sv.id, version: S.sv.version, no: v('sn_no'), reason: v('sn_r') }, function (d) { closeModal(); S.sv = d; PAGES.serialView(); toast(T('msg.saved', 'Saved'), 'barcode'); }); }
+function openSerialPick(cur) {
+  var c = S.lpCtx, on = {}; (cur ? cur.lots : []).forEach(function (x) { on[x.lot_id] = true; }); c.on = on; var known = c.d.lots.filter(function (o) { return o.lot_id; });
+  openModal(srT('choose', 'Choose serial numbers'), 'barcode', fld('sp_q', srT('scan', 'Scan or type a number, then Enter'), '', ' autocapitalize="characters" onkeydown="if(event.key===\'Enter\'){event.preventDefault();spAdd()}"', 'sp') + '<b id="sp_n"></b>' + (known.length ? '<div class="card list" style="max-height:300px;overflow:auto">' + known.map(function (o, k) { return '<label class="item" style="cursor:pointer"><input type="checkbox" id="sp' + k + '" style="width:24px;height:24px;flex:none"' + (on[o.lot_id] ? ' checked' : '') + ' onchange="S.lpCtx.on[\'' + o.lot_id + '\']=this.checked;spSum()"><span class="grow mono">' + esc(o.no) + '</span></label>'; }).join('') + '</div>' : '<span class="muted">' + esc(srT('register_first', 'Register the serial numbers first')) + '</span>') + '<button class="btn" onclick="spUse()">' + ms('check_circle') + esc(srT('choose', 'Choose serial numbers')) + '</button>'); spSum();
+}
+function spPicked() { var c = S.lpCtx; return c.d.lots.filter(function (o) { return o.lot_id && c.on[o.lot_id]; }); }
+function spSum() { var n = spPicked().length, e = $('#sp_n'); if (e) { e.textContent = n + ' / ' + S.lpCtx.qty; e.style.color = n === S.lpCtx.qty ? 'var(--good)' : 'var(--bad)'; } }
+function spAdd() { var no = v('sp_q').toUpperCase(), c = S.lpCtx, known = c.d.lots.filter(function (o) { return o.lot_id; }), k = -1; known.forEach(function (o, i) { if (o.no === no) k = i; }); if (k < 0) { toast(srT('not_here', 'This number is not here') + ': ' + no, 'error'); return; } c.on[known[k].lot_id] = true; $('#sp' + k).checked = true; $('#sp_q').value = ''; spSum(); }
+function spUse() { var c = S.lpCtx, l = spPicked(); if (l.length !== c.qty) { toast(srT('count_off', 'Choose as many as go out') + ': ' + l.length + ' / ' + c.qty, 'error'); return; } S.lotPick[c.key] = { lots: l.map(function (o) { return { lot_id: o.lot_id, no: o.no, qty: 1 }; }), reason: '' }; closeModal(); var e = $('#lp_' + c.key); if (e) e.textContent = l.map(function (o) { return o.no; }).join(', '); }
 </script>
 </body>
 </html>

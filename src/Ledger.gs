@@ -221,6 +221,9 @@ var Stock = {
   },
   /** Drop 9.2: is the item kept by batch? */
   tracked: function (item) { return !!item && /batch/.test(String(item.tracking || '')); },
+  /** Drop 14.3: kept by serial number (one lot a piece); lotted = kept by batch or serial: goods go out lot by lot. */
+  serial: function (item) { return !!item && item.tracking === 'serial'; },
+  lotted: function (item) { return Stock.tracked(item) || Stock.serial(item); },
   /** Drop 9.2: may goods of this batch be used on this day? No batch always may; a batch must be available and within its expiry and retest dates. */
   lotUsable: function (lotId, day) {
     if (!lotId) return true;
@@ -334,7 +337,7 @@ var Stock = {
       }
       var qin = Number(m.qty_in || 0), qout = Number(m.qty_out || 0);
       // Drop 9.2: a batch item going out with no batch named: the batches that may be used, earliest due first
-      if (qout && !qin && !m.lot_id && !m.noLots && Stock.tracked(item)) {
+      if (qout && !qin && !m.lot_id && !m.noLots && Stock.lotted(item)) {
         var pl = Stock.plan(tx, m.item_id, m.location_id, qout, { exact: m.exact, minLifePct: m.min_life_pct, day: m.date });
         if (pl.short) {
           var hv = Ledger.r2(pl.have);

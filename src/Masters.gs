@@ -391,7 +391,7 @@ function dtItemLookups_(user) {
     taxes: dtGstCodes_(user, true),
     hsn: Store.all('mdm.hsn_sac').map(function (h) { return { code: h.code, taxCodeId: h.tax_code_id, verified: h.rate_status === 'verified', description: h.description }; }),
     locations: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); }).map(function (l) { return { id: l.id, name: l.name }; }),
-    stockOn: user.modules.X1 !== false, expOn: user.modules.EXP !== false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
+    stockOn: user.modules.X1 !== false, expOn: user.modules.EXP !== false, serOn: user.modules.SER !== false && user.modules.X1 !== false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
     canPrice: user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'), canEdit: user.can('mdm.item.edit')
   };
 }
@@ -488,7 +488,9 @@ function apiItemSave_(p, user) {
     var trk = p.tracking !== undefined ? String(p.tracking || 'none') : before ? before.tracking || 'none' : 'none';
     if (service || ch.is_stocked === false) trk = 'none';
     if (trk === 'batch_expiry' && user.modules.EXP === false) trk = 'batch';
-    if (['none', 'batch', 'batch_expiry'].indexOf(trk) < 0) trk = 'none';
+    if (['none', 'batch', 'batch_expiry', 'serial'].indexOf(trk) < 0 || (trk === 'serial' && user.modules.SER === false && !(before && before.tracking === 'serial'))) trk = 'none';
+    if (trk === 'serial' && dtWholeOk_(p.base_uom || (before && before.base_uom), 0.5)) throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Serial numbers are for items counted in whole numbers' }]);
+    if (before && before.tracking !== trk && (trk === 'serial' || before.tracking === 'serial') && Store.find('purchase.stock_balance', function (b) { return b.item_id === before.id && b.lot_id && dtNum_(b.on_hand) > 1e-9; }).length) throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Its batches or serial numbers are still in stock' }]);
     if (before && Stock.tracked(before) && trk === 'none' && Store.find('purchase.stock_balance', function (b) { return b.item_id === before.id && b.lot_id && dtNum_(b.on_hand) > 1e-9; }).length)
       throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Batches of this item are still in stock: it stays kept by batch' }]);
     ch.tracking = trk;

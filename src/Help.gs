@@ -572,6 +572,22 @@ var HELP_TOPICS = [
     ],
     rel: ['request', 'rfq', 'contracts', 'vendors', 'receive'] },
 
+  { id: 'serials', g: 'stores', tiles: ['serials'], icon: 'barcode', pages: ['serials', 'serialView'], t: 'Serial numbers', by: ['purchase.stock_lot.serial'],
+    kw: 'serial number imei piece track find sold where warranty',
+    sum: 'Know each piece by its number: where it is, and to whom it went.',
+    steps: [
+      ['Set the item', 'On the item, Batches: pick By serial number.'],
+      ['Register', 'Goods come in without numbers. Serial numbers lists them: tap Enter numbers and scan or type one on each line.'],
+      ['Deliver', 'On Deliver, choose the numbers that go. A piece without a number cannot be delivered.'],
+      ['Find', 'Find a piece: type part of a number to see where it is and its history.']
+    ],
+    ifs: [
+      ['A piece came back', 'It is in store without its number. Enter the same number again.'],
+      ['A number was typed wrong', 'Open it and tap Correct the number.']
+    ],
+    tips: ['Material given inside the company goes out oldest first unless you choose the numbers.'],
+    rel: ['deliver', 'batches', 'stock'] },
+
   { id: 'production', g: 'stores', tiles: ['production'], icon: 'precision_manufacturing', pages: ['production', 'bomView', 'bomForm', 'woView'], t: 'Production', by: ['ops.work_order.create', 'ops.work_order.issue', 'ops.work_order.output'],
     kw: 'production manufacture bom bill of material recipe work order output backflush wip scrap reject',
     sum: 'Say what an item is made of, make a work order, give the material and record what was made.',

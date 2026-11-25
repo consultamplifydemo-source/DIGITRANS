@@ -380,7 +380,7 @@ function apiIssuesPending_(p, user) {
   return Store.find('purchase.purchase_request', dtReqOpen_).map(function (r) {
     var lines = dtReqLines_(r.id).filter(function (l) { return dtBool_((items[l.item_id] || {}).is_stocked) && dtToBuy_(l) > 0 && (bal[l.item_id] || 0) > 1e-9; }).map(function (l) {   // only what the store can give now
       var left = dtToBuy_(l), have = Math.max(0, Ledger.r2(bal[l.item_id] || 0));
-      return { lineId: l.id, itemId: l.item_id, item: items[l.item_id].name, uom: l.uom_code, asked: dtNum_(l.qty), issued: dtNum_(l.issued_qty), left: left, available: have, canGive: Math.min(left, have), batch: Stock.tracked(items[l.item_id]),
+      return { lineId: l.id, itemId: l.item_id, item: items[l.item_id].name, uom: l.uom_code, asked: dtNum_(l.qty), issued: dtNum_(l.issued_qty), left: left, available: have, canGive: Math.min(left, have), batch: Stock.lotted(items[l.item_id]),
         units: dtItemUnits_(items[l.item_id]), askedAs: l.entered_uom ? dtNum_(l.entered_qty) + ' ' + l.entered_uom : '' };
     });
     return { id: r.id, no: r.pr_no, date: r.request_date, by: names[r.requested_by], source: r.source, neededBy: r.needed_by, lines: lines, picked: typeof dtPickReady_ === 'function' ? dtPickReady_('issue', r.id) : [] };
