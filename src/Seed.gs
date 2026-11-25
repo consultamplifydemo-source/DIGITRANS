@@ -1016,6 +1016,12 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
     ['gst.quarterly_from', 'gst.quarterly_to'].forEach(function (k) { if (!tab('cfg', 'settings').rows.some(function (x) { return x.company_id === company.id && x.key === k; })) add('cfg', 'settings', [{ company_id: company.id, key: k, value: 'none', module: 'C2', locked_by_digitrans: false }]); });
   });
+  // 54. Drop 13.1: leads and quotations, every company: settings and number series.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    [['quote.valid_days', '15', 'C3'], ['quote.terms', 'none', 'C3'], ['crm.idle_days', '7', 'C9']].forEach(function (k) { if (!tab('cfg', 'settings').rows.some(function (x) { return x.company_id === company.id && x.key === k[0]; })) add('cfg', 'settings', [{ company_id: company.id, key: k[0], value: k[1], module: k[2], locked_by_digitrans: false }]); });
+    var fy54 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    if (fy54) [['lead', 'LD/{FY}/####'], ['quotation', 'QT/{FY}/####']].forEach(function (n) { if (!tab('mdm', 'number_series').rows.some(function (z) { return z.company_id === company.id && z.document_type === n[0]; })) add('mdm', 'number_series', [{ company_id: company.id, document_type: n[0], fiscal_year_id: fy54.id, pattern: n[1], next_number: 1 }]); });
+  });
 }
 /** Drop 12.5 (step 52): [scheme, from, to, %, valid from, valid to]. */
 var DROP125_SLABS_ = (function () {

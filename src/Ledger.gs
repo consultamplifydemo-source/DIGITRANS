@@ -7,7 +7,7 @@
  * Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY} 2026, {YY} 26, {MM} 11; a run of # is the running number
  * with that many digits. Numbers restart with each financial year's series. Runs inside the lock (Tx.run).
  */
-var NUMBER_TARGETS = { sales_order: ['sales.sales_order', 'so_no'], delivery: ['sales.delivery', 'delivery_no'], sales_invoice: ['sales.invoice', 'invoice_no'],
+var NUMBER_TARGETS = { lead: ['sales.lead', 'lead_no'], quotation: ['sales.quotation', 'quote_no'], sales_order: ['sales.sales_order', 'so_no'], delivery: ['sales.delivery', 'delivery_no'], sales_invoice: ['sales.invoice', 'invoice_no'],
   receipt: ['fin.receipt', 'receipt_no'], journal: ['fin.journal_entry', 'voucher_no'],
   purchase_request: ['purchase.purchase_request', 'pr_no'], purchase_order: ['purchase.purchase_order', 'po_no'], goods_receipt: ['purchase.goods_receipt', 'grn_no'],
   supplier_bill: ['purchase.supplier_bill', 'bill_no'], payment: ['fin.payment', 'payment_no'],

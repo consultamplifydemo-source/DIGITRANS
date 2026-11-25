@@ -847,6 +847,7 @@ function apiPoShortClose_(p, user) {
 /** Approval hooks used by approvals.decide for purchase documents. */
 function dtUserName_(id) { var u = id ? Store.get('mdm.user', id) : null; return u ? u.display_name : ''; }
 function dtApprovalSource_(table) {
+  if (table === 'sales.quotation') return QUOTE_SOURCE_;   // Drop 13.1
   if (table === 'purchase.purchase_order') return {
     link: 'buy',
     view: function (r, user) {

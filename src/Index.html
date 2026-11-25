@@ -1320,7 +1320,7 @@ function loadIcOrders() {
 }
 function icMakeOrder(i) { call('ic.makeOrder', { poId: S.icO[i].id }, function (d) { toast(T('msg.saved', 'Saved'), 'add_shopping_cart'); openOrder(d.order.id); }); }
 function icOrderBanner(o) {
-  return o && o.ic ? '<div class="banner">' + ms('domain') + '<span class="grow"><b>' + esc(T('ic.their_order', 'Their order')) + ' ' + esc(o.ic.poNo) + '</b> · ' + esc(o.ic.company) + '<br><span class="muted">' + esc(T('ic.arm_length', "A group company: keep prices at arm's length, as for an outside buyer")) + '</span></span></div>' : '';
+  return (o && o.quote ? '<button class="linkbtn" onclick="qtOpen(\'' + o.quote.id + '\')">' + ms('request_quote', 'font-size:18px') + esc(qtT('from', 'From quotation') + ' ' + o.quote.no) + '</button>' : '') + (o && o.ic ? '<div class="banner">' + ms('domain') + '<span class="grow"><b>' + esc(T('ic.their_order', 'Their order')) + ' ' + esc(o.ic.poNo) + '</b> · ' + esc(o.ic.company) + '<br><span class="muted">' + esc(T('ic.arm_length', "A group company: keep prices at arm's length, as for an outside buyer")) + '</span></span></div>' : '');
 }
 function loadOrders() {
   var st = ORDER_FILTERS.filter(function (x) { return x[0] === S.oFilter; })[0][2];
@@ -1437,6 +1437,7 @@ function drawOrderLines() {
         '<label>' + esc(T('field.discount', 'Discount')) + ' %<input id="ld' + i + '" inputmode="decimal" aria-label="Discount %" value="' + (c.pct || '') + '" placeholder="0" oninput="setDisc(' + i + ',this.value)"></label>' +
         '<label>' + esc(T('field.price', 'Price')) + '<input id="lp' + i + '" inputmode="decimal" aria-label="Price" value="' + r2(c.entered) + '" oninput="setPrice(' + i + ',this.value)"></label>' +
         '<label>' + esc(T('field.line_amount', 'Amount')) + '<input id="la' + i + '" inputmode="decimal" aria-label="Amount" value="' + c.amount + '" oninput="setAmount(' + i + ',this.value)"></label></div>' +
+      (S.page === 'quoteForm' ? fld('ln' + i, qtT('line_note', 'Note under this item (printed)'), l.note, ' oninput="S.ordLines[' + i + '].note=this.value"') : '') +
       '<div class="row"><span class="muted grow" style="text-align:right" id="lt' + i + '">' + lineText(i) + '</span>' + (c.su.available != null && l.qty > c.su.available ? '<span class="chip" style="background:#FFF4E0;color:#B45309">' + ms('warning', 'font-size:16px') + ' ' + c.su.available + '</span>' : '') + '</div></div>';
   }).join('');
   drawOrderSum();
@@ -9467,6 +9468,190 @@ function gsAmForm() {
   return sel('gm_d', T('field.document', 'Document'), docs.map(function (x) { return [x.id, x.no + ' · ' + x.date + ' · ' + x.party + (x.gstin ? ' · ' + x.gstin : '')]; }), docs[0].id, 'docId') + (k === 'shipping' ? fld('gm_sb', gsT('am_sb', 'Shipping bill number'), '', '', 'sb_no') + fld('gm_on', gsT('am_sb_date', 'Shipping bill date'), '', ' type="date"', 'sb_date') + fld('gm_pt', gsT('am_port', 'Port code'), '', ' maxlength="6"', 'port_code') : fld('gm_g', gsT('am_new_gstin', 'Right GSTIN'), '', ' maxlength="15" autocapitalize="characters"', 'new_gstin')) + fld('gm_r', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn" onclick="saveGstAm()">' + ms('save') + esc(I('save').caption) + '</button>';
 }
 function saveGstAm() { call('gst.amSave', gsArgs({ kind: S.gs.amk, docId: v('gm_d'), new_gstin: $('#gm_g') ? v('gm_g') : '', sb_no: $('#gm_sb') ? v('gm_sb') : '', sb_date: $('#gm_on') ? v('gm_on') : '', port_code: $('#gm_pt') ? v('gm_pt') : '', reason: v('gm_r') }), function (d) { closeModal(); gsSet(d); toast(T('msg.saved', 'Saved'), 'edit_note'); }); }
+
+/* ---------------------------------------------------------------- Drop 13.1: leads and follow-ups */
+function crT(k, d) { return T('crm.' + k, d); }
+function qtT(k, d) { return T('qt.' + k, d); }
+REF_OPEN['sales.lead'] = 'leadOpen'; REF_OPEN['sales.quotation'] = 'qtOpen';
+PAGES.leads = function () { S.cr = S.cr || { tab: 'due', stage: '', q: '', owner: '' }; crLoad(); };
+function crLoad() { var s = S.cr; if (s.tab === 'report') call('crm.report', { from: s.from || '', to: s.to || '' }, function (r) { s.r = r; s.from = r.from; s.to = r.to; drawCr(); }); else call('crm.home', { stage: s.stage, q: s.q, owner: s.owner, team: !!s.team }, function (d) { s.d = d; drawCr(); }); }
+function crTab(t) { S.cr.tab = t; crLoad(); }
+function drawCr() {
+  var s = S.cr, d = s.d, b = document.activeElement && document.activeElement.id === 'cr_q';
+  $('#app').innerHTML = bar(I('leads').caption, 'person_search', true) + '<main><div class="chips noprint" role="group">' + [['due', 'Follow-ups'], ['list', 'Leads'], ['report', 'Report']].map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="crTab(\'' + t[0] + '\')">' + esc(crT(t[0], t[1])) + '</button>'; }).join('') + '</div>' +
+    (s.tab === 'report' ? crReport() : (d.can.create ? '<div class="row wrap noprint"><button class="btn grow" onclick="leadNew()">' + ms('person_add') + esc(crT('new', 'Add a lead')) + '</button><button class="btn ghost grow" onclick="custHist()">' + ms('history') + esc(crT('cust', 'Customer history')) + '</button></div>' : '') + (s.tab === 'due' ? crDue() : crList())) + '</main>';
+  if (b && $('#cr_q')) { $('#cr_q').focus(); $('#cr_q').setSelectionRange(99, 99); }
+}
+var CR_ICON = { call: 'call', whatsapp: 'chat', email: 'mail', visit: 'directions_walk', meeting: 'groups', demo: 'slideshow', note: 'sticky_note_2' };
+function crActRow(a, i, list) {
+  return '<div class="item" style="flex-wrap:wrap">' + ms(CR_ICON[a.kind] || 'event', 'color:var(--brand)') + '<span class="grow" style="min-width:150px">' + (list ? '<button class="linkbtn" onclick="' + (a.leadId ? 'leadOpen(\'' + a.leadId + '\')' : 'custHist(\'' + a.partyId + '\')') + '">' + esc(a.name) + '</button><br>' : '') +
+    '<b>' + esc(opt(a.kind)) + '</b> <span class="muted">' + fdate(a.status === 'done' ? a.doneOn : a.due) + (a.time && a.status === 'planned' ? ' ' + esc(a.time) : '') + ' · ' + esc(a.who) + '</span>' + (a.status === 'planned' && a.late ? ' <span class="chip" style="background:#FDECE3;color:#9A3412">' + ms('schedule', 'font-size:16px') + ' ' + esc(crT('late', 'Late')) + '</span>' : a.now ? ' <span class="chip on">' + esc(crT('today', 'Today')) + '</span>' : '') +
+    (a.note ? '<br><span class="muted">' + esc(a.note) + '</span>' : '') + (a.outcome ? '<br>' + esc(a.outcome) : '') + '</span>' +
+    (a.status === 'planned' ? '<span class="row">' + (a.phone ? '<a class="mini" style="text-decoration:none" href="tel:' + esc(a.phone) + '" aria-label="' + esc(opt('call')) + '">' + ms('call', 'font-size:18px') + '</a>' : '') + '<button class="mini" onclick="crDone(' + i + ',' + !!list + ')">' + ms('check_circle', 'font-size:18px') + esc(crT('done', 'Done')) + '</button></span>' : '') + '</div>';
+}
+function crDue() {
+  var d = S.cr.d; S.crActs = d.due;
+  return (d.all ? '<div class="chips" role="group"><button class="' + (S.cr.team ? 'on' : '') + '" onclick="S.cr.team=!S.cr.team;crLoad()">' + ms('groups', 'font-size:20px') + esc(crT('team', "Everyone's")) + '</button></div>' : '') +
+    (d.due.length ? '<div class="card list">' + d.due.map(function (a, i) { return crActRow(a, i, true); }).join('') + '</div>' : '<div class="card" style="align-items:center;padding:28px">' + ms('task_alt', 'font-size:48px;color:#2F6B27') + '<b>' + esc(crT('none_due', 'Nothing to follow up')) + '</b></div>');
+}
+function crList() {
+  var s = S.cr, d = s.d, st = [['', crT('open', 'Open'), d.pipeline.filter(function (x) { return x.stage !== 'won' && x.stage !== 'lost'; }).reduce(function (t, x) { return t + x.n; }, 0)]].concat(d.pipeline.map(function (x) { return [x.stage, stText(x.stage), x.n, x.value]; })).concat([['idle', crT('idle', 'Not touched'), d.idle]]);
+  return '<div class="card">' + fld('cr_q', I('find').caption, s.q, ' oninput="debounce(crFind)"', 'q') + (d.all ? sel('cr_o', crT('owner', 'Looked after by'), [['', '—'], ['none', crT('nobody', 'Nobody yet')]].concat(d.users.map(function (u) { return [u.id, u.name]; })), s.owner, 'owner', ' onchange="S.cr.owner=this.value;crLoad()"') : '') + '</div>' +
+    '<div class="chips" role="group">' + st.map(function (x) { return '<button class="' + (s.stage === x[0] ? 'on' : '') + '" onclick="S.cr.stage=\'' + x[0] + '\';crLoad()">' + esc(x[1]) + ' ' + x[2] + (x[3] ? ' · ' + money(x[3]) : '') + '</button>'; }).join('') + '</div>' +
+    '<div class="card list">' + (d.rows.length ? d.rows.map(function (r) { return rowBtn('leadOpen(\'' + r.id + '\')', 'person', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(r.name) + '</b>' + (r.priority ? ' <span class="chip">' + esc(opt(r.priority)) + '</span>' : '') + '<br><span class="muted">' + esc([r.no, r.city, r.owner || crT('nobody', 'Nobody yet')].filter(Boolean).join(' · ')) + '</span><br>' + stChip(r.stage) + (r.next ? ' <span class="muted"' + (r.late ? ' style="color:#9A3412"' : '') + '>' + ms(CR_ICON[r.nextKind] || 'event', 'font-size:16px') + ' ' + fdate(r.next) + '</span>' : ''), r.value ? '<b>' + money(r.value) + '</b>' : ''); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
+}
+function crFind() { S.cr.q = v('cr_q'); crLoad(); }
+function crReport() {
+  var s = S.cr, r = s.r, tab = function (title, rows, name) { return rows.length ? '<div class="card"><b>' + esc(title) + '</b><div class="tablewrap"><table class="ptable"><thead><tr><th></th><th>' + [crT('came', 'Came in'), crT('won', 'Won'), crT('lost_n', 'Lost'), crT('pct', 'Won %'), crT('won_value', 'Worth won')].map(esc).join('</th><th>') + '</th></tr></thead><tbody>' + rows.map(function (x) { return '<tr><td>' + esc(name(x)) + '</td><td>' + x.n + '</td><td>' + x.won + '</td><td>' + x.lost + '</td><td>' + (x.pct == null ? '—' : x.pct + '%') + '</td><td>' + money(x.value) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' : ''; };
+  return '<div class="card noprint"><div class="form2">' + fld('cr_f', T('field.from', 'From'), s.from, ' type="date" onchange="crDates()"', 'from') + fld('cr_t', T('field.to', 'To'), s.to, ' type="date" onchange="crDates()"', 'to') + '</div></div><div class="banner">' + ms('info') + '<span>' + esc(crT('report_note', 'Leads that came in these days. Won % counts only those decided.')) + '</span></div>' +
+    '<div class="card list">' + kv(crT('came', 'Came in'), String(r.total.n)) + kv(crT('won', 'Won'), r.total.won + (r.total.pct == null ? '' : ' · ' + r.total.pct + '%')) + kv(crT('lost_n', 'Lost'), String(r.total.lost)) + kv(crT('won_value', 'Worth won'), money(r.total.value)) + (r.days == null ? '' : kv(crT('days', 'Days to win, on average'), String(r.days))) + '</div>' +
+    tab(crT('by_source', 'By how they came'), r.bySource, function (x) { return opt(x.key); }) + tab(crT('by_person', 'By person'), r.byPerson, function (x) { return x.name || crT('nobody', 'Nobody yet'); }) +
+    (r.lost.length ? '<div class="card list"><b>' + esc(crT('reasons', 'Why leads were lost')) + '</b>' + r.lost.map(function (x) { return kv(opt(x.reason), String(x.n)); }).join('') + '</div>' : '') + '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>';
+}
+function crDates() { S.cr.from = v('cr_f'); S.cr.to = v('cr_t'); crLoad(); }
+/* ---- recording and planning */
+function crNextFields(d, always) { return '<div class="line"><b>' + esc(crT('next', 'Next follow-up')) + '</b><div class="form2">' + fld('ca_no', crT('next_on', 'On'), '', ' type="date" min="' + d.today + '"', 'nextOn') + sel('ca_nk', crT('how', 'How'), opts(d.kinds.filter(function (k) { return k !== 'note'; })), 'call', 'nextKind') + fld('ca_nt', crT('next_time', 'At (if fixed)'), '', ' type="time"', 'nextTime') + fld('ca_nn', crT('next_note', 'What to do'), '', '', 'nextNote') + '</div></div>'; }
+function crNext() { return { on: v('ca_no'), kind: v('ca_nk'), time: v('ca_nt'), note: v('ca_nn') }; }
+function crForm(ref, a, plan) {
+  S.caRef = ref; S.caPlan = !!plan; var d = ref.d;
+  openModal(plan ? crT('plan', 'Plan a follow-up') : crT('record', 'Record a contact'), plan ? 'event' : 'edit_note', (plan ? '' : '<div class="form2">' + sel('ca_k', crT('how', 'How'), opts(d.kinds), a ? a.kind : 'call', 'kind') + fld('ca_on', crT('done_on', 'When'), d.today, ' type="date" max="' + d.today + '"', 'on') + '</div>' + area('ca_out', crT('outcome', 'What happened'), '', 'outcome')) + crNextFields(d) + '<button class="btn" onclick="saveCrAct()">' + ms('save') + esc(I('save').caption) + '</button>');
+}
+function area(id, label, val, f) { return '<label class="f" data-f="' + f + '">' + esc(label) + '<textarea id="' + id + '" rows="3" style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);width:100%">' + esc(val || '') + '</textarea></label>'; }
+function saveCrAct() {
+  var r = S.caRef, p = { next: crNext() }; if (r.leadId) p.leadId = r.leadId; if (r.partyId) p.partyId = r.partyId; if (r.id) { p.id = r.id; p.version = r.version; }
+  if (!S.caPlan) { p.kind = v('ca_k'); p.on = v('ca_on'); p.outcome = v('ca_out'); }
+  call('crm.activity', p, function (x) { closeModal(); toast(T('msg.saved', 'Saved'), 'task_alt'); if (S.page === 'leads') crLoad(); else if (x.lead) { S.ld = x; PAGES.leadView(); } else { S.ch = x; PAGES.custView(); } });
+}
+function crDone(i) { var a = S.crActs[i]; crForm({ id: a.id, version: a.version, leadId: a.leadId, partyId: a.partyId, d: S.page === 'leads' ? S.cr.d : S.page === 'leadView' ? S.ld : S.ch }, a); }
+/* ---- one lead */
+function leadOpen(id) { call('crm.lead', { id: id }, function (d) { S.ld = d; go('leadView'); }); }
+function leadNew(from) { call('crm.lead', {}, function (d) { S.ld = d; S.lf = Object.assign({ country: 'IN', state: '32', source: '', ownerId: d.me }, from || {}); go('leadForm'); }); }
+function leadEdit() { S.lf = Object.assign({}, S.ld.lead); go('leadForm'); }
+PAGES.leadForm = function () {
+  var f = S.lf, d = S.ld, india = f.country === 'IN';
+  $('#app').innerHTML = bar(f.id ? f.no : crT('new', 'Add a lead'), 'person_add', true) + '<main><div class="card"><div class="form2">' + fld('lf_name', T('field.name', 'Name'), f.name, '', 'name') + fld('lf_contact', crT('contact', 'Contact person'), f.contact, '', 'contact') +
+    sel('lf_country', T('field.country', 'Country'), d.countries.map(function (c) { return [c.code, c.name + ' +' + c.dial]; }), f.country, 'country', ' onchange="lfKeep();PAGES.leadForm()"') + fld('lf_phone', T('field.mobile', 'Mobile'), f.phone, ' inputmode="tel"', 'phone') + fld('lf_email', T('field.email', 'E-mail'), f.email, ' type="email"', 'email') + fld('lf_city', T('field.city', 'City'), f.city, '', 'city') +
+    (india ? sel('lf_state', T('field.state', 'State') + ' · ' + crT('need_state', 'Needed for a quotation'), [['', '—']].concat(d.states.map(function (s) { return [s.code, s.name]; })), f.state, 'state') : '') + sel('lf_source', crT('source', 'How they came'), [['', '—']].concat(opts(d.sources)), f.source, 'source') + fld('lf_value', crT('value', 'Worth about') + ' (₹)', f.value, ' inputmode="decimal"', 'value') + sel('lf_priority', crT('priority', 'How keen'), [['', '—']].concat(opts(d.priorities)), f.priority, 'priority') +
+    (!f.id && d.all ? sel('lf_ownerId', crT('owner', 'Looked after by'), [['', crT('nobody', 'Nobody yet')]].concat(d.users.map(function (u) { return [u.id, u.name]; })), f.ownerId, 'ownerId') : '') + '</div>' + area('lf_interest', crT('interest', 'What they want'), f.interest, 'interest') + (f.id ? '' : crNextFields(d)) + '</div><button class="btn" onclick="saveLead()">' + ms('save') + esc(I('save').caption) + '</button></main>';
+};
+function lfKeep() { var f = S.lf; ['name', 'contact', 'country', 'phone', 'email', 'city', 'state', 'source', 'value', 'priority', 'ownerId', 'interest'].forEach(function (k) { if ($('#lf_' + k)) f[k] = v('lf_' + k); }); return f; }
+function saveLead(anyway) {
+  var p = Object.assign({}, lfKeep(), { ignoreDuplicates: !!anyway, next: $('#ca_no') ? crNext() : null });
+  call('crm.leadSave', p, function (d) {
+    if (d.duplicates) {
+      openModal(crT('dup', 'The same phone or e-mail is already here'), 'group', '<div class="list">' + d.duplicates.map(function (x) { return '<div class="item"><span class="grow"><b>' + esc(x.name) + '</b><br><span class="muted">' + esc(opt(x.kind) + ' · ' + x.no + (x.owner ? ' · ' + x.owner : '')) + '</span></span>' + (x.id ? '<button class="mini" onclick="closeModal();' + (x.kind === 'lead' ? 'leadOpen' : 'custHist') + '(\'' + x.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + '</button>' : '') + '</div>'; }).join('') + '</div><button class="btn ghost" onclick="closeModal();saveLead(true)">' + ms('person_add') + esc(crT('dup_save', 'Save anyway')) + '</button>');
+      [].forEach.call(document.querySelectorAll('#modal .btn'), function (b) { b.disabled = false; }); return;
+    }
+    S.ld = d; if (S.lf.id) S.stack.pop(); gateReset('leadView'); S.page = 'leadView'; render(); toast(T('msg.saved', 'Saved'), 'person_add');
+  });
+}
+PAGES.leadView = function () {
+  var d = S.ld, l = d.lead, dig = String(l.e164).replace(/\D/g, ''), next = { 'new': ['qualified'], contacted: ['qualified'], qualified: [], quoted: [] }[l.stage] || []; S.crActs = d.acts;
+  $('#app').innerHTML = bar(l.name, 'person', true) + '<main><div class="card list"><div class="row"><b class="grow">' + esc(l.no + (l.contact ? ' · ' + l.contact : '')) + '</b>' + stChip(l.stage) + '</div>' +
+    '<div class="row wrap">' + (l.e164 ? '<a class="btn ghost" style="text-decoration:none" href="tel:' + esc(l.e164) + '">' + ms('call') + esc(l.e164) + '</a><a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + dig + '">' + ms('chat') + 'WhatsApp</a>' : '') + (l.email ? '<a class="btn ghost" style="text-decoration:none;overflow-wrap:anywhere" href="mailto:' + esc(l.email) + '">' + ms('mail') + esc(l.email) + '</a>' : '') + '</div>' +
+    (l.interest ? '<span>' + esc(l.interest) + '</span>' : '') + kv(crT('source', 'How they came'), esc(opt(l.source) + ' · ') + fdate(l.date)) + (l.value ? kv(crT('value', 'Worth about'), money(l.value)) : '') + (l.priority ? kv(crT('priority', 'How keen'), esc(opt(l.priority))) : '') + kv(crT('owner', 'Looked after by'), esc(l.owner || crT('nobody', 'Nobody yet'))) +
+    (l.partyId ? '<button class="linkbtn" onclick="custHist(\'' + l.partyId + '\')">' + ms('storefront', 'font-size:18px') + esc(l.party) + '</button>' : '') + (l.stage === 'won' && l.wonValue ? kv(crT('won_value', 'Worth won'), money(l.wonValue)) : '') + (l.stage === 'lost' ? kv(crT('why_lost', 'Why was it lost'), esc(opt(l.lost) + (l.lostNote ? ' · ' + l.lostNote : ''))) : '') + '</div>' +
+    '<div class="row wrap noprint">' + (l.open && d.can.act ? '<button class="btn grow" style="min-width:150px" onclick="crForm({leadId:S.ld.lead.id,d:S.ld})">' + ms('edit_note') + esc(crT('record', 'Record a contact')) + '</button><button class="btn ghost grow" style="min-width:150px" onclick="crForm({leadId:S.ld.lead.id,d:S.ld},null,true)">' + ms('event') + esc(crT('plan', 'Plan a follow-up')) + '</button>' : '') +
+    (l.open && d.can.quote ? '<button class="btn ghost grow" style="min-width:150px" onclick="qtNew({leadId:S.ld.lead.id})">' + ms('request_quote') + esc(qtT('offer', 'Make a quotation')) + '</button>' : '') + (l.canEdit && !l.partyId ? '<button class="btn ghost grow" style="min-width:150px" onclick="leadCustomer()">' + ms('how_to_reg') + esc(crT('make_customer', 'Make a customer')) + '</button>' : '') + '</div>' +
+    '<div class="card list"><b>' + esc(crT('history', 'Contacts and follow-ups')) + '</b>' + (d.acts.length ? d.acts.map(function (a, i) { return crActRow(a, i, false) + (a.status === 'planned' && (a.mine || d.all) ? '<button class="linkbtn" onclick="crDrop(' + i + ')">' + ms('event_busy', 'font-size:18px') + esc(I('cancel').caption) + '</button>' : ''); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>' +
+    (d.quotes.length ? '<div class="card list"><b>' + esc(I('quotes').caption) + '</b>' + d.quotes.map(qtRow).join('') + '</div>' : '') +
+    (l.canEdit ? '<div class="row wrap noprint"><button class="btn ghost grow" onclick="leadEdit()">' + ms('edit') + esc(I('edit').caption) + '</button>' + next.map(function (s) { return '<button class="btn ghost grow" onclick="leadStage(\'' + s + '\')">' + ms('arrow_forward') + esc(stText(s)) + '</button>'; }).join('') + (l.open && l.partyId ? '<button class="btn ghost grow" onclick="leadStage(\'won\')">' + ms('emoji_events') + esc(stText('won')) + '</button>' : '') + (l.open ? '<button class="btn ghost grow" style="color:#9A3412" onclick="leadLost()">' + ms('thumb_down') + esc(crT('lost', 'Mark as lost')) + '</button>' : l.stage === 'lost' ? '<button class="btn ghost grow" onclick="leadStage(\'contacted\')">' + ms('undo') + esc(crT('reopen', 'Open again')) + '</button>' : '') + (d.all && l.open ? '<button class="btn ghost grow" onclick="leadGive()">' + ms('person_add') + esc(crT('give', 'Give to')) + '</button>' : '') + '</div>' : '') + '</main>';
+};
+function ldGot(d) { closeModal(); S.ld = d; PAGES.leadView(); toast(T('msg.saved', 'Saved'), 'task_alt'); }
+function crDrop(i) { var a = S.crActs[i]; call('crm.drop', { id: a.id, version: a.version }, ldGot); }
+function leadStage(s) { call('crm.stage', { id: S.ld.lead.id, version: S.ld.lead.version, stage: s }, ldGot); }
+function leadLost() { openModal(crT('lost', 'Mark as lost'), 'thumb_down', sel('ll_r', crT('why_lost', 'Why was it lost'), [['', '—']].concat(opts(S.ld.lost)), '', 'lost') + fld('ll_n', T('field.comment', 'Comment'), '', '', 'note') + '<button class="btn" onclick="saveLeadLost()">' + ms('save') + esc(I('save').caption) + '</button>'); }
+function saveLeadLost() { call('crm.stage', { id: S.ld.lead.id, version: S.ld.lead.version, stage: 'lost', lost: v('ll_r'), note: v('ll_n') }, ldGot); }
+function leadGive() { openModal(crT('give', 'Give to'), 'person_add', sel('lg_u', crT('owner', 'Looked after by'), [['', '—']].concat(S.ld.users.map(function (u) { return [u.id, u.name]; })), S.ld.lead.ownerId, 'userId') + '<button class="btn" onclick="saveLeadGive()">' + ms('save') + esc(I('save').caption) + '</button>'); }
+function saveLeadGive() { call('crm.assign', { id: S.ld.lead.id, version: S.ld.lead.version, userId: v('lg_u') }, ldGot); }
+function leadCustomer() {
+  var d = S.ld;
+  openModal(crT('make_customer', 'Make a customer'), 'how_to_reg', (d.can.party ? '<button class="btn" onclick="leadNewParty()">' + ms('person_add') + esc(crT('new_customer', 'Add as a new customer')) + '</button>' : '') + sel('lc_p', crT('is_customer', 'Already a customer'), [['', '—']].concat(d.customers.map(function (c) { return [c.partyId, c.name]; })), '', 'partyId') + '<button class="btn ghost" onclick="saveLeadLink()">' + ms('save') + esc(I('save').caption) + '</button>');
+}
+function saveLeadLink() { leadLink(v('lc_p')); }
+function leadLink(partyId) { call('crm.link', { id: S.ld.lead.id, version: S.ld.lead.version, partyId: partyId }, ldGot); }
+function leadNewParty() {
+  closeModal(); var l = S.ld.lead;
+  quickParty('customer', function (p) { leadLink(p.id); });
+  // quickParty asks the server first; the form is filled from the lead once it is up
+  (function fill(n) { if (!$('#qp_name')) { if (n) setTimeout(function () { fill(n - 1); }, 150); return; } $('#qp_name').value = l.name; $('#qp_mobile').value = l.country === 'IN' ? l.phone : ''; $('#qp_city').value = l.city; if (l.state && l.state !== '96') $('#qp_state').value = l.state; })(60);
+}
+/* ---- one customer */
+function custHist(id) { if (id) { call('crm.customer', { partyId: id }, function (d) { S.ch = d; go('custView'); }); return; } call('crm.customer', {}, function (d) { S.chl = d.parties; go('custPick'); }); }
+PAGES.custPick = function () { $('#app').innerHTML = bar(crT('cust', 'Customer history'), 'history', true) + '<main><div class="card">' + fld('cp_q', I('find').caption, '', ' oninput="custFind()"', 'q') + '</div><div class="card list" id="cp_l"></div></main>'; custFind(); };
+function custFind() { var q = v('cp_q').toLowerCase(), r = S.chl.filter(function (x) { return !q || (x.name + ' ' + x.phone).toLowerCase().indexOf(q) >= 0; }).slice(0, 100); $('#cp_l').innerHTML = r.length ? r.map(function (x) { return rowBtn('custHist(\'' + x.partyId + '\')', 'storefront', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(x.name) + '</b><br><span class="muted">' + esc(x.phone) + '</span>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'; }
+PAGES.custView = function () {
+  var d = S.ch, p = d.party; S.crActs = d.acts;
+  $('#app').innerHTML = bar(p.name, 'history', true) + '<main><div class="card list"><div class="row wrap">' + (p.phone ? '<a class="btn ghost" style="text-decoration:none" href="tel:' + esc(p.phone) + '">' + ms('call') + esc(p.phone) + '</a>' : '') + (p.whatsapp ? '<a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + esc(p.whatsapp) + '">' + ms('chat') + 'WhatsApp</a>' : '') + '</div>' + (p.since ? kv(crT('since', 'Customer since'), fdate(p.since)) : '') + (d.billed != null ? kv(crT('billed', 'Billed so far'), money(d.billed)) + (d.lastBill ? kv(crT('last_bill', 'Last bill'), fdate(d.lastBill)) : '') : '') + (d.due != null ? kv(crT('due_now', 'Owes us'), money(d.due)) + (d.late > 0 ? kv(crT('overdue', 'Of this, overdue'), '<span style="color:#9A3412">' + money(d.late) + '</span>') : '') : '') + '</div>' +
+    '<div class="row wrap noprint">' + (d.can.act ? '<button class="btn grow" style="min-width:150px" onclick="crForm({partyId:S.ch.party.id,d:S.ch})">' + ms('edit_note') + esc(crT('record', 'Record a contact')) + '</button><button class="btn ghost grow" style="min-width:150px" onclick="crForm({partyId:S.ch.party.id,d:S.ch},null,true)">' + ms('event') + esc(crT('plan', 'Plan a follow-up')) + '</button>' : '') + (d.can.create ? '<button class="btn ghost grow" style="min-width:150px" onclick="leadNew({name:S.ch.party.name,partyId:S.ch.party.id,email:S.ch.party.email,phone:S.ch.party.phone,source:\'existing_customer\'})">' + ms('person_add') + esc(crT('new', 'Add a lead')) + '</button>' : '') + (d.can.quote ? '<button class="btn ghost grow" style="min-width:150px" onclick="qtNew({partyId:S.ch.party.id})">' + ms('request_quote') + esc(qtT('offer', 'Make a quotation')) + '</button>' : '') + '</div>' +
+    (d.items && d.items.length ? '<div class="card list"><b>' + esc(crT('buys', 'Buys most often')) + '</b>' + d.items.map(function (x) { return kv(x.item, esc(x.n + ' ' + crT('times', 'times') + ' · ') + fdate(x.last)); }).join('') + '</div>' : '') +
+    (d.acts.length ? '<div class="card list"><b>' + esc(crT('history', 'Contacts and follow-ups')) + '</b>' + d.acts.map(function (a, i) { return crActRow(a, i, false); }).join('') + '</div>' : '') +
+    (d.leads.length ? '<div class="card list"><b>' + esc(I('leads').caption) + '</b>' + d.leads.map(function (l) { return rowBtn('leadOpen(\'' + l.id + '\')', 'person', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(l.no) + '</b> ' + stChip(l.stage) + '<br><span class="muted">' + fdate(l.date) + ' · ' + esc(l.interest) + '</span>'); }).join('') + '</div>' : '') +
+    (d.quotes && d.quotes.length ? '<div class="card list"><b>' + esc(I('quotes').caption) + '</b>' + d.quotes.map(qtRow).join('') + '</div>' : '') +
+    (d.orders && d.orders.length ? '<div class="card list"><b>' + esc(I('order').caption) + '</b>' + d.orders.map(function (o) { return rowBtn('openOrder(\'' + o.id + '\')', 'receipt', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(o.no) + '</b> ' + stChip(o.status) + '<br><span class="muted">' + fdate(o.date) + '</span>', '<b>' + money(o.total) + '</b>'); }).join('') + '</div>' : '') + '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></main>';
+};
+
+/* ---------------------------------------------------------------- Drop 13.1: quotations */
+var QT_FILTERS = [['open', 'draft,awaiting_approval,approved,quote_sent'], ['quote_sent', 'quote_sent'], ['ordered', 'ordered'], ['lost', 'lost,expired,cancelled'], ['all', '']];
+function qtRow(q) { return rowBtn('qtOpen(\'' + q.id + '\')', 'request_quote', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(q.name) + '</b><br><span class="muted">' + esc(q.no) + ' · ' + fdate(q.date) + '</span><br>' + stChip(q.status) + ' <span class="muted">' + esc(qtT('valid', 'Valid until')) + ' ' + fdate(q.valid) + '</span>', '<b>' + money(q.total) + '</b>'); }
+PAGES.quotes = function () {
+  S.qtF = S.qtF || 'open';
+  $('#app').innerHTML = bar(I('quotes').caption, 'request_quote', true) + '<main>' + searchBar('qtq', 'debounce(loadQuotes)', 'qtNew()') + '<div class="chips" role="group">' + QT_FILTERS.map(function (f) { return '<button class="' + (S.qtF === f[0] ? 'on' : '') + '" onclick="S.qtF=\'' + f[0] + '\';PAGES.quotes()">' + esc(f[0] === 'open' ? crT('open', 'Open') : f[0] === 'all' ? T('filter.all', 'All') : stText(f[0])) + '</button>'; }).join('') + '</div><div class="card list" id="qtlist"></div></main>'; loadQuotes();
+};
+function loadQuotes() { call('cq.list', { q: v('qtq'), status: QT_FILTERS.filter(function (f) { return f[0] === S.qtF; })[0][1] }, function (d) { if (!$('#qtlist')) return; if (!d.canCreate) { var nb = document.querySelector('main .row .btn'); if (nb) nb.remove(); } $('#qtlist').innerHTML = d.rows.length ? d.rows.map(qtRow).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'; }); }
+function qtSet(d) { S.ord = d; S.qt = d.quote; S.ordFx = null; S.ordPo = null; }
+function qtNew(ref) {
+  call('cq.get', {}, function (d) {
+    qtSet(d); var pick = ''; ref = ref || {};
+    if (ref.leadId) pick = 'l:' + ref.leadId; else if (ref.partyId) { var c = d.customers.filter(function (x) { return x.partyId === ref.partyId; })[0]; pick = c ? 'c:' + c.id : ''; }
+    S.qf = { pick: pick, valid: d.defaults.valid, date: d.defaults.date, terms: d.defaults.terms, note: '' }; S.ordLines = []; S.ordInc = !!d.inclusiveDefault; qtPicked(); go('quoteForm');
+  });
+}
+function qtOpen(id) { call('cq.get', { id: id, noLookups: true }, function (d) { S.qt = d.quote; S.qtLost = d.lostReasons; go('quoteView'); }); }
+function qtEdit(id) {
+  call('cq.get', { id: id || S.qt.id }, function (d) {
+    qtSet(d); var q = d.quote; S.gateNext = 'send'; S.ordInc = q.taxInclusive; S.qf = { id: q.id, version: q.version, no: q.no, pick: q.leadId ? 'l:' + q.leadId : 'c:' + q.customerId, valid: q.past ? d.defaults.valid : q.valid, date: q.date, terms: q.terms, note: q.note };
+    S.ordLines = q.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, manual_discount_pct: l.manual_discount_pct, price: l.entered_price, note: l.note }; }); qtPicked(); go('quoteForm');
+  });
+}
+function qtPicked() { var k = S.qf.pick || '', l = k[0] === 'l' ? S.ord.leads.filter(function (x) { return x.id === k.slice(2); })[0] : null; S.ordCust = k[0] === 'c' ? k.slice(2) : l ? l.customerId : ''; }
+PAGES.quoteForm = function () {
+  var d = S.ord, f = S.qf, sell = d.items.filter(function (i) { return i.taxOk && i.rate != null; });
+  $('#app').innerHTML = bar(f.no || qtT('new', 'New quotation'), 'request_quote', true) + '<main><div class="card"><label class="f" data-f="customerId"><span data-f="leadId">' + esc(qtT('for', 'For')) + '</span><select id="qf_pick" onchange="qfKeep();qtPicked();drawOrderLines()"><option value="">—</option>' + (d.leads.length ? '<optgroup label="' + esc(I('leads').caption) + '">' + d.leads.map(function (l) { return '<option value="l:' + l.id + '"' + (f.pick === 'l:' + l.id ? ' selected' : '') + '>' + esc(l.name + ' · ' + l.no) + '</option>'; }).join('') + '</optgroup>' : '') + '<optgroup label="' + esc(T('field.customer', 'Customer')) + '">' + d.customers.map(function (c) { return '<option value="c:' + c.id + '"' + (f.pick === 'c:' + c.id ? ' selected' : '') + '>' + esc(c.name + (c.city ? ' · ' + c.city : '')) + '</option>'; }).join('') + '</optgroup></select></label><div class="form2">' + fld('qf_valid', qtT('valid', 'Valid until'), f.valid, ' type="date"', 'valid_until') + '</div></div>' +
+    '<div class="card"><b class="row">' + ms('inventory_2') + esc(I('item').caption) + (d.myLimit != null ? '<span class="grow"></span><span class="chip">' + ms('sell', 'font-size:16px') + ' ≤ ' + d.myLimit + '%</span>' : '') + '</b>' + chk('o_inc', T('field.tax_inclusive', 'Include taxes in the final amount'), S.ordInc, ' onchange="S.ordInc=this.checked;drawOrderLines()"') + '<div id="olines" style="display:flex;flex-direction:column;gap:10px"></div>' +
+    sel('o_add', '', [['', '+ ' + I('item').caption]].concat(sell.map(function (i) { return [i.id, i.name + ' · ' + money(i.rate)]; })), '', 'lines', ' onchange="addLine(this.value)"') + '</div><div id="osum"></div><div class="card">' + area('qf_terms', qtT('terms', 'Terms (printed)'), f.terms, 'terms') + fld('qf_note', qtT('note', 'Note for us (not printed)'), f.note, '', 'note') + '</div>' +
+    '<div class="row noprint"><button class="btn ghost grow" onclick="saveQt(false)">' + ms('save') + esc(I('save').caption) + '</button><button class="btn grow" onclick="saveQt(true)">' + ms('send') + esc(qtT('ready', 'Ready to send')) + '</button></div></main>';
+  drawOrderLines();
+};
+function qfKeep() { var f = S.qf; f.pick = v('qf_pick'); f.valid = v('qf_valid'); f.terms = v('qf_terms'); f.note = v('qf_note'); return f; }
+function saveQt(ready) {
+  var f = qfKeep(), k = f.pick || '', isNew = !f.id;
+  call('cq.save', { id: f.id || null, version: f.version, customerId: k[0] === 'c' ? k.slice(2) : '', leadId: k[0] === 'l' ? k.slice(2) : '', quote_date: f.date, valid_until: f.valid, terms: f.terms, note: f.note, tax_inclusive: !!S.ordInc, ready: !!ready,
+    lines: S.ordLines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || (itemOf(l.item_id) || {}).uom, manual_discount_pct: l.manual_discount_pct || 0, price: l.price != null ? l.price : '', amount: l.amount != null ? l.amount : '', note: l.note || '' }; }) }, function (d) {
+    S.qt = d.quote; S.qtLost = d.lostReasons; var r = d.result || {}; toast(r.status === 'awaiting_approval' ? msgN('msg.discount_approval', r.n) : T('msg.saved', 'Saved'), r.status === 'awaiting_approval' ? 'hourglass_top' : 'request_quote');
+    if (!isNew) S.stack.pop(); gateReset('quoteView'); S.page = 'quoteView'; render();
+  });
+}
+PAGES.quoteView = function () {
+  var q = S.qt, bt = function (f, ic, t, main) { return '<button class="btn' + (main ? '' : ' ghost') + ' grow" style="min-width:150px" onclick="' + f + '">' + ms(ic) + esc(t) + '</button>'; };
+  var banner = q.status === 'awaiting_approval' ? '<div class="banner noprint">' + ms('hourglass_top') + '<span><b>' + esc(T('status.awaiting_approval', 'Waiting for approval')) + '</b><br>' + esc(q.waitingFor.join(', ')) + '</span></div>' : q.status === 'ordered' ? '<div class="banner good noprint">' + ms('check_circle') + '<span class="grow"><b>' + esc(stText('ordered')) + '</b></span><button class="mini" onclick="openOrder(\'' + q.orderId + '\')">' + ms('receipt', 'font-size:18px') + esc(q.orderNo) + '</button></div>' : q.status === 'lost' ? '<div class="banner bad noprint">' + ms('thumb_down') + '<span>' + esc(opt(q.lost) + (q.lostNote ? ' · ' + q.lostNote : '')) + '</span></div>' : (q.past && (q.status === 'quote_sent' || q.status === 'approved')) ? '<div class="banner bad noprint">' + ms('event_busy') + '<span>' + esc(qtT('past', 'The last day has passed. Make a revision.')) + '</span></div>' : q.needsCustomer ? '<div class="banner noprint">' + ms('how_to_reg') + '<span class="grow">' + esc(qtT('need_customer', 'Make the lead a customer to take the order')) + '</span>' + (q.leadOpen ? '<button class="mini" onclick="leadOpen(\'' + q.leadId + '\')">' + ms('open_in_new', 'font-size:18px') + esc(q.lead) + '</button>' : '') + '</div>' : '';
+  $('#app').innerHTML = bar(q.no, 'request_quote', true) + '<main>' + banner + '<div class="row noprint"><b class="grow">' + esc(q.name) + '</b>' + stChip(q.status) + '</div><div class="row wrap noprint">' +
+    (q.canOrder ? bt('qtOrder()', 'add_shopping_cart', qtT('order', 'Make the order'), 1) : '') + (q.canSend ? (q.to.email ? bt('qtBy(\'email\')', 'mail', qtT('email', 'Send by e-mail'), !q.canOrder) : '') + (q.to.phone ? bt('qtBy(\'whatsapp\')', 'chat', 'WhatsApp') : '') + (q.status === 'approved' ? bt('qtBy(\'print\')', 'mark_email_read', qtT('sent', 'Mark as given')) : '') : '') + (q.canEdit ? bt('qtEdit()', 'edit', I('edit').caption) : '') + (q.canRevise ? bt('qtRevise()', 'edit_document', qtT('revise', 'Make a revision')) : '') + (q.canTakeBack ? bt('qtClose(\'draft\')', 'undo', qtT('take_back', 'Take back')) : '') + (q.canLose ? bt('qtLose()', 'thumb_down', qtT('lost', 'Not accepted')) : '') + (q.canCancel ? bt('qtClose(\'cancelled\')', 'cancel', I('cancel').caption) : '') + '</div><div class="row wrap noprint">' + addLink('picture_as_pdf', 'PDF', 'qtPdf()') + addLink('print', I('print').caption, 'window.print()') + '</div>' +
+    (q.note ? '<div class="banner noprint">' + ms('sticky_note_2') + '<span>' + esc(q.note) + '</span></div>' : '') + (q.sentOn ? '<span class="muted noprint">' + esc(qtT('sent_on', 'Sent')) + ' ' + fdate(q.sentOn) + ' · ' + esc(opt(q.sentHow)) + '</span>' : '') +
+    '<div class="bill"><div style="text-align:center"><b>QUOTATION</b></div><h2>' + esc(q.seller.name) + '</h2><div>' + esc(q.seller.address) + (q.seller.gstin ? '<br>GSTIN ' + esc(q.seller.gstin) : '') + '</div><div class="two"><div><b>To</b><br>' + esc(q.to.name) + (q.to.contact ? '<br>' + esc(q.to.contact) : '') + '<br>' + esc(q.to.address) + (q.to.gstin ? '<br>GSTIN ' + esc(q.to.gstin) : '') + '</div><div><b>No.</b> ' + esc(q.no) + '<br><b>Date</b> ' + fdate(q.date) + '<br><b>Valid until</b> ' + fdate(q.valid) + '</div></div>' +
+    '<table><thead><tr><th>#</th><th>Item</th><th>HSN/SAC<br>GST%</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Taxable</th></tr></thead><tbody>' + q.lines.map(function (l, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(l.item) + (l.note ? '<br><small>' + esc(l.note) + '</small>' : '') + '</td><td class="hsn">' + esc(l.hsn) + '<br>' + l.gst + '%</td><td class="n">' + l.qty + ' ' + esc(l.uom) + '</td><td class="n">' + l.net_rate.toFixed(2) + '</td><td class="n">' + l.taxable.toFixed(2) + '</td></tr>'; }).join('') + '</tbody></table><div class="sum" style="margin-top:8px"><span>Taxable value</span><b>' + q.taxable.toFixed(2) + '</b><span>' + (q.intra ? 'CGST + SGST' : 'IGST') + '</span><b>' + q.tax.toFixed(2) + '</b><span class="big">Total ₹</span><span class="big">' + q.total.toFixed(2) + '</span></div><div><b>' + esc(q.words) + '</b></div>' + (q.terms ? '<div style="margin-top:8px;white-space:pre-wrap"><b>Terms</b><br>' + esc(q.terms) + '</div>' : '') + '<div style="text-align:right;margin-top:32px">For ' + esc(q.seller.legal) + '</div></div></main>';
+};
+function qtGot(d) { closeModal(); S.qt = d.quote; PAGES.quoteView(); toast(T('msg.saved', 'Saved'), 'request_quote'); }
+function qtBy(how) {
+  var q = S.qt; if (how === 'whatsapp') window.open('https://wa.me/' + q.to.phone + '?text=' + encodeURIComponent(qtT('wa_text', 'Quotation {n} for {a}, valid until {d}').replace('{n}', q.no).replace('{a}', money(q.total)).replace('{d}', fdate(q.valid)) + '\n' + q.lines.map(function (l) { return l.item + ' ' + l.qty + ' ' + l.uom + ' × ' + money(l.net_rate) + ' + GST ' + l.gst + '%'; }).join('\n') + '\n' + q.seller.name), '_blank');
+  call('cq.send', { id: q.id, version: q.version, how: how }, qtGot);
+}
+function qtPdf() { call('cq.pdf', { id: S.qt.id }, function (x) { pFile(x.name, x.dataUrl); }); }
+function qtRevise() { call('cq.revise', { id: S.qt.id, version: S.qt.version }, function (d) { qtEdit(d.quote.id); }); }
+function qtClose(as) { if (as === 'cancelled' && !confirm(I('cancel').caption + '?')) return; call('cq.close', { id: S.qt.id, version: S.qt.version, as: as }, qtGot); }
+function qtLose() { openModal(qtT('lost', 'Not accepted'), 'thumb_down', sel('ql_r', crT('why_lost', 'Why was it lost'), [['', '—']].concat(opts(S.qtLost)), '', 'reason') + fld('ql_n', T('field.comment', 'Comment'), '', '', 'note') + '<button class="btn" onclick="saveQtLose()">' + ms('save') + esc(I('save').caption) + '</button>'); }
+function saveQtLose() { call('cq.close', { id: S.qt.id, version: S.qt.version, as: 'lost', reason: v('ql_r'), note: v('ql_n') }, qtGot); }
+function qtOrder() { call('cq.order', { id: S.qt.id, version: S.qt.version }, function (d) { toast(T('msg.saved', 'Saved') + ': ' + d.orderNo, 'add_shopping_cart'); S.stack = S.stack.filter(function (x) { return x !== 'quoteView'; }); openOrder(d.orderId); }); }
 </script>
 </body>
 </html>

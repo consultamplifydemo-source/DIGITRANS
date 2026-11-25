@@ -176,6 +176,7 @@ function apiOrderGet_(p, user) {
     id: o.id, version: o.version, no: o.so_no, date: o.order_date, customerId: cust.id, customer: pt.name, status: o.status, credit: o.credit_check,
     taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), po: o.customer_po_no, shippingId: o.shipping_address_id, taxInclusive: dtBool_(o.tax_inclusive), currency: o.currency_code || '', fxRate: dtNum_(o.fx_rate), fxTotal: dtNum_(o.fx_total),
     archived: !!o._archived, canArchive: user.can('sales.sales_order.edit') || user.can('cfg.archive_policy.edit'),
+    quote: o.quotation_id && Config.has('sales.quotation') ? (function (q) { return q ? { id: q.id, no: dtQuoteNo_(q) } : null; })(Store.get('sales.quotation', o.quotation_id)) : null,
     ic: typeof dtIcOrderInfo_ === 'function' ? dtIcOrderInfo_(o) : null,
     createdByMe: o.created_by === user.id, approval: req ? req.status : null, waitingFor: holds.map(function (r) {
       var tt = Store.get('mdm.transaction_type', r.transaction_type_id) || {};
@@ -268,13 +269,15 @@ function apiOrderSave_(p, user) {
   if (!bill) throw new DtError('invalid', 'invalid', [{ field: 'customerId', message: 'This customer has no address' }]);
   // Drop 8.6.3: an order made from a group company's purchase order keeps it (checked once, when first saved)
   var icPo = !before && p.icPoId && typeof dtIcPoCheck_ === 'function' ? dtIcPoCheck_(p.icPoId, user, cust) : '';
+  // Drop 13.1: an order made from a quotation
+  var quote = !before && p.quotationId && typeof dtQuoteForOrder_ === 'function' ? dtQuoteForOrder_(p.quotationId, user, cust) : null;
   var res = {};
   Tx.run(before ? 'order_edit' : 'order_create', user, function (tx) {
     var ch = { order_date: date, order_type: 'standard', customer_party_id: cust.party_id, customer_po_no: p.customer_po_no || '', ship_from_location_id: dtDefaultLoc_(user),
       shipping_address_id: (ship || bill).id, payment_term_id: cust.payment_term_id, salesperson_employee_id: cust.salesperson_employee_id || '',
       taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, credit_check: 'not_required', status: 'draft', tax_inclusive: !!p.tax_inclusive,
       currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(fxAmt.reduce(function (s, x) { return s + x; }, 0) + priced.tax / fx.rate) : '',
-      ic_po_id: before ? (before.ic_po_id || '') : icPo };
+      quotation_id: before ? (before.quotation_id || '') : quote ? quote.id : '', ic_po_id: before ? (before.ic_po_id || '') : icPo };
     var o;
     if (before) {
       o = tx.update('sales.sales_order', before.id, ch, p.version);
@@ -288,6 +291,7 @@ function apiOrderSave_(p, user) {
         manual_discount_pct: l.pct, entered_price: l.entered, line_amount: l.amount, net_rate: l.net, tax_code_id: l.tax_code_id, promised_date: l.promised_date, reserved_qty: 0, delivered_qty: 0, invoiced_qty: 0, fx_amount: fx ? fxAmt[i] : '',
         fulfilment: dtBool_(l.item.is_stocked) ? 'from_stock' : 'service' });
     });
+    if (quote) dtQuoteOrdered_(tx, user, quote, o, priced.total);
     res.id = o.id;
   });
   if (p.confirm) return apiOrderConfirm_({ id: res.id }, user);
@@ -325,7 +329,7 @@ function dtConfirmStep_(tx, user, o, stage) {
     if (belowFloor && LEVELS_.indexOf(need) > LEVELS_.indexOf('L2')) need = 'L2';
     var selfOk = rule.tt && dtBool_(rule.tt.self_authorise) && LEVELS_.indexOf(user.level) <= LEVELS_.indexOf(need);
     if (maxPct > 0 || belowFloor) {
-      if (!selfOk) {
+      if (!selfOk && !(typeof dtQuoteCovers_ === 'function' && dtQuoteCovers_(o, lines))) {   // Drop 13.1: approved on the quotation
         var req = dtRaiseApproval_(tx, user, rule.tt, o, lines, maxPct, need, 'D3');
         tx.update('sales.sales_order', o.id, { status: 'awaiting_approval', discount_approval_id: req.id });
         return { status: 'awaiting_approval', message: 'msg.discount_approval', n: rule.limit === Infinity ? '' : rule.limit, approvers: req._names };
@@ -445,6 +449,7 @@ function apiOrderCancel_(p, user) {
       tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: new Date() });
     });
     tx.update('sales.sales_order', o.id, { status: 'cancelled' }, p.version);
+    if (typeof dtQuoteReopen_ === 'function') dtQuoteReopen_(tx, user, o);   // Drop 13.1
     tx.log('sales.sales_order', o.id, 'cancel', p.reason);
   });
   return apiOrderGet_({ id: o.id }, user);

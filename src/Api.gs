@@ -18,6 +18,8 @@ function include(name) { return HtmlService.createHtmlOutputFromFile(name).getCo
 var TILE_GROUPS = ['sales', 'purchase', 'stores', 'accounts', 'quality', 'masters', 'hr', 'reports', 'mywork', 'admin'];
 var TILES = [
   { a: 'order', p: 'sales.sales_order.view', g: 'sales', page: 'orders' },
+  { a: 'leads', p: 'sales.lead.view', mod: 'C9', g: 'sales', page: 'leads' },   // Drop 13.1
+  { a: 'quotes', p: 'sales.quotation.view', g: 'sales', page: 'quotes' },
   { a: 'deliver', p: 'sales.delivery.create', g: 'stores', page: 'deliver' },
   { a: 'bill', p: 'sales.invoice.view', g: 'sales', page: 'bills' },
   { a: 'collect', p: 'fin.receipt.create', g: 'accounts', page: 'collect' },
@@ -214,6 +216,7 @@ function api(action, payload, token) {
       (typeof COPY_ACTIONS !== 'undefined' && COPY_ACTIONS[action]) ||
       (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
       (typeof ASIDE_ACTIONS !== 'undefined' && ASIDE_ACTIONS[action]) ||
+      (typeof CRM_ACTIONS !== 'undefined' && CRM_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||

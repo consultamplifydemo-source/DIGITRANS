@@ -396,8 +396,47 @@ var HELP_TOPICS = [
     rel: ['team_attendance', 'work_sites', 'employees', 'settings'] },
 
   /* ---------------- sales ---------------- */
+  { id: 'leads', g: 'sales', tiles: ['leads'], icon: 'person_search', pages: ['leads', 'leadView', 'leadForm', 'custPick', 'custView'], t: 'Leads and follow-ups', by: ['sales.lead.create', 'sales.lead.view_all'],
+    kw: 'crm lead enquiry prospect follow-up call visit customer history pipeline won lost',
+    sum: 'Every enquiry from the first call to won or lost, and who must be called next.',
+    steps: [
+      ['Add a lead', 'Enter the name, a phone number or e-mail, how they came and what they want. Pick the state, as a quotation needs it. Plan the first follow-up.'],
+      ['Follow up', 'Follow-ups shows what is due. Tap Done, write what happened and plan the next one.'],
+      ['Move it on', 'Open the lead. Suitable means they can buy. It becomes Quoted when you send a quotation and Won when you make the order.'],
+      ['Make a customer', 'When they buy, tap Make a customer: add them as new, or pick the customer they already are.'],
+      ['Look at the results', 'Report shows how many came, won and lost, from where, by whom and why.']
+    ],
+    ifs: [
+      ['The same phone is already here', 'The lead or party is shown. Open it, or tap Save anyway.'],
+      ['They did not buy', 'Tap Mark as lost and say why. Open again brings it back.'],
+      ['I cannot see a lead', 'You see your own, those you entered and those nobody has. The Sales manager sees all and gives them out.'],
+      ['An old customer calls', 'Open Customer history, pick the customer and record the contact, or add a lead.']
+    ],
+    tips: ['Not touched lists leads with nothing planned and no contact for some days.'],
+    rel: ['quotes', 'order', 'party'] },
+
+  { id: 'quotes', g: 'sales', tiles: ['quotes'], icon: 'request_quote', pages: ['quotes', 'quoteView', 'quoteForm'], t: 'Quotations', by: ['sales.quotation.create'],
+    kw: 'quotation quote estimate proposal price offer revision valid terms',
+    sum: 'Give a price in writing to a lead or a customer, and turn it into an order when they accept.',
+    steps: [
+      ['Start', 'Tap New, or Make a quotation on a lead or customer. Pick who it is for and until when it is valid.'],
+      ['Add the items', 'As on an order: quantity, discount, price or amount. GST is worked out. A note can be printed under an item.'],
+      ['Ready to send', 'Tap Ready to send. A discount above your limit goes for approval first.'],
+      ['Send it', 'Send by e-mail with the PDF, by WhatsApp, or print it and tap Mark as given.'],
+      ['Make the order', 'When they accept, tap Make the order. The order opens with the same prices: check it and tap Send.']
+    ],
+    ifs: [
+      ['They ask for a better price', 'Tap Make a revision. It keeps the number with R1, R2 and so on; the old one is kept.'],
+      ['Its last day has passed', 'It expires by itself. Make a revision.'],
+      ['It is for a lead', 'Make the lead a customer first, then Make the order.'],
+      ['The discount was approved already', 'The order does not ask again while the price is not lower and the quantity not smaller.'],
+      ['The order is cancelled', 'The quotation is open again.']
+    ],
+    tips: ['The days of validity and the printed terms are under Settings, Sales.'],
+    rel: ['leads', 'order', 'approve'] },
+
   { id: 'order', g: 'sales', by: ['sales.sales_order.create'], tiles: ['order'], icon: 'add_shopping_cart', pages: ['orders', 'orderForm'], t: 'Customer orders', flow: 'o2c',
-    kw: 'sales order customer price discount credit limit hold reservation mrp tax inclusive gst quotation',
+    kw: 'sales order customer price discount credit limit hold reservation mrp tax inclusive gst',
     sum: 'Record what the customer wants and at what price, then confirm it. Confirmation checks the discount, then the customer\'s credit, then reserves the stock.',
     steps: [
       ['Start an order', 'Tap Order, then New.'],
