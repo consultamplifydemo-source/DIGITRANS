@@ -112,6 +112,9 @@ var TILES = [
   { a: 'mis', p: 'rpt.monthly_fact.view', g: 'reports', page: 'mis' },   // Drop 12.1
   { a: 'copy_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'copySystem', test: function (u) { return u.isDigiTrans; } },   // Drop 12.2
   { a: 'reset_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'resetSystem', test: function (u) { return u.isDigiTrans && typeof dtResetOn_ === 'function' && dtResetOn_(); } },   // Drop 12.3: only while ALLOW_RESET is on
+  { a: 'tasks', p: 'wf.task.view', mod: 'X5', g: 'mywork', page: 'tasks' },   // Drop 13.2
+  { a: 'messages', p: 'wf.message.view', mod: 'X8', g: 'mywork', page: 'messages' },
+  { a: 'announcements', p: 'wf.announcement.view', mod: 'X8', g: 'mywork', page: 'announcements' },
   { a: 'budgets', mod: 'X7', test: function (u) { return typeof dtBudSees_ === 'function' && dtBudOn_(u) && dtBudSees_(u); }, g: 'accounts', page: 'budgets' },   // Drop 11.1
   { a: 'audit_room', p: 'fin.audit_query.view', g: 'accounts', page: 'auditRoom' },   // Drop 10.9
   { a: 'period_end', p: 'fin.period_lock.view', g: 'accounts', page: 'periodEnd' },   // Drop 10.8
@@ -217,6 +220,7 @@ function api(action, payload, token) {
       (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
       (typeof ASIDE_ACTIONS !== 'undefined' && ASIDE_ACTIONS[action]) ||
       (typeof CRM_ACTIONS !== 'undefined' && CRM_ACTIONS[action]) ||
+      (typeof WORK_ACTIONS !== 'undefined' && WORK_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||

@@ -2076,15 +2076,84 @@ t("wf","alert_rule","Alert rule","D6","CORE",True,False,"none","","company",True
  "module|text|Y|||||Off with its module",
  "active|boolean|Y|||||",
 ], unique="company_id,code")
-t("wf","task","Task","D6","CORE",True,True,"none","","own_or_approver",False,[
- "alert_rule_id|uuid||wf.alert_rule||||",
- "source_table|text|Y|||||",
- "source_id|uuid|Y|||||@source_table",
+t("wf","project","Project","D6","X5",True,False,"none","","own_or_approver",False,[
+ "name|text|Y|||||Drop 13.2",
+ "lead_user_id|uuid|Y|mdm.user||||",
+ "member_ids|jsonb||||||User ids",
+ "start_on|date||||||",
+ "due_on|date||||||",
+ "note|text||||||",
+ "status|text|Y||active,done,cancelled|||",
+])
+t("wf","task","Task","D6","X5",True,False,"none","","own_or_approver",False,[
+ "title|text|Y|||||Drop 13.2",
+ "details|text||||||",
  "assignee_user_id|uuid|Y|mdm.user||||",
- "title|text|Y|||||",
- "due_on|date|Y|||||",
- "status|text|Y||open,done,snoozed,escalated|||",
- "done_at|timestamptz||||||",
+ "given_by|uuid|Y|mdm.user||||",
+ "watcher_ids|jsonb||||||User ids told of it",
+ "due_on|date||||||",
+ "urgent|boolean|Y|||||",
+ "project_id|uuid||wf.project||||",
+ "source_table|text||||||The record it is about",
+ "source_id|uuid||@source_table||||",
+ "source_label|text||||||",
+ "checklist|jsonb||||||[{t, done}]",
+ "needs_check|boolean|Y|||||The giver closes it",
+ "repeat_every|text|||every_day,every_week,every_month,every_quarter,every_year|||",
+ "repeat_day|smallint||||||computed: the day of the month it keeps to",
+ "repeat_from_id|uuid||wf.task||||computed: made when this one was done",
+ "attachments|jsonb||||||Files in Drive, work folder",
+ "wait_note|text||||||What it waits for",
+ "status|text|Y||open,in_progress,waiting,to_check,done,cancelled|||",
+ "closed_at|timestamptz||||||",
+ "closed_by|uuid||mdm.user||||",
+])
+t("wf","task_note","Task note","D6","X5",True,False,"none","","own_or_approver",False,[
+ "task_id|uuid|Y|wf.task||||Drop 13.2",
+ "kind|text|Y||note,change|||",
+ "body|text||||||",
+ "attachments|jsonb||||||",
+])
+t("wf","conversation","Conversation","D6","X8",True,False,"none","","own_or_approver",False,[
+ "kind|text|Y||direct,group,record|||Drop 13.2",
+ "name|text||||||Groups",
+ "source_table|text||||||",
+ "source_id|uuid||@source_table||||",
+ "source_label|text||||||",
+ "pair_key|text||||||computed: the two people of a direct one",
+ "last_at|timestamptz||||||computed",
+ "last_by|uuid||mdm.user||||computed",
+ "last_text|text||||||computed; not in the edit log",
+])
+t("wf","conversation_member","Conversation member","D6","X8",True,False,"none","","own_or_approver",False,[
+ "conversation_id|uuid|Y|wf.conversation||||Drop 13.2",
+ "user_id|uuid|Y|mdm.user||||",
+ "last_read_at|timestamptz||||||",
+ "left_at|timestamptz||||||",
+])
+t("wf","message","Message","D6","X8",True,False,"none","","own_or_approver",False,[
+ "conversation_id|uuid|Y|wf.conversation||||Drop 13.2",
+ "body|text||||||Not in the edit log",
+ "attachments|jsonb||||||",
+ "sent_at|timestamptz|Y|||||",
+ "taken_back_at|timestamptz||||||Within 15 minutes; the text is removed",
+])
+t("wf","announcement","Announcement","D6","X8",True,False,"none","","company",False,[
+ "title|text|Y|||||Drop 13.2",
+ "body|text|Y|||||",
+ "audience|text|Y||everyone,departments,roles,people|||",
+ "audience_ids|jsonb||||||Department codes, role codes or user ids",
+ "must_confirm|boolean|Y|||||Read and understood",
+ "valid_until|date||||||",
+ "attachments|jsonb||||||",
+ "published_at|timestamptz|Y|||||",
+ "status|text|Y||published,withdrawn|||",
+])
+t("wf","announcement_read","Announcement read","D6","X8",True,False,"none","","own_or_approver",False,[
+ "announcement_id|uuid|Y|wf.announcement||||Drop 13.2",
+ "user_id|uuid|Y|mdm.user||||",
+ "read_at|timestamptz|Y|||||",
+ "confirmed_at|timestamptz||||||",
 ])
 
 # ---------------- cfg: platform tables in the config file ----------------

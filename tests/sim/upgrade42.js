@@ -66,7 +66,7 @@ const line = Store.find('sales.so_line', l => l.sales_order_id === o.id)[0];
 check('old order line got its amount (10 × 98 = 980) and price', Number(line.line_amount) === 980 && Number(line.entered_price) === 98, line);
 check('old order marked as prices before tax', Store.get('sales.sales_order', o.id).tax_inclusive === false || Store.get('sales.sales_order', o.id).tax_inclusive === 'FALSE', Store.get('sales.sales_order', o.id).tax_inclusive);
 check('man-hours and man-days added; units carry their GST code', Store.find('mdm.uom', u => u.code === 'MHR' && u.gst_uqc === 'OTH').length === 1 && Store.find('mdm.uom', u => u.code === 'NOS')[0].gst_uqc === 'NOS');
-check('archive policies for 4 modules', Store.all('cfg.archive_policy').length === 4);
+check('archive policies for 6 modules', Store.all('cfg.archive_policy').length === 6);
 check('setting: prices before tax by default', Config.setting(Store.all('mdm.company')[0].id, 'sales.prices_include_tax', '') === 'no');
 check('bill, receipt and books untouched', Store.find('sales.invoice', i => i.invoice_no === inv.no).length === 1 && Store.all('fin.receipt').length === 1);
 const jl = Store.all('fin.journal_line'), dr = jl.reduce((s, x) => s + Number(x.debit || 0), 0), cr = jl.reduce((s, x) => s + Number(x.credit || 0), 0);

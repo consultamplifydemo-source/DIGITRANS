@@ -337,7 +337,7 @@ var Tx = {
     Object.keys(obj).forEach(function (k) {
       if (k === '_row') return;
       var c = t.cols.filter(function (x) { return x.n === k; })[0];
-      if (c && c.s === 'encrypt') out[k] = '***'; else if (c && !c.std) out[k] = obj[k] instanceof Date ? obj[k].toISOString() : obj[k];
+      if (c && (c.s === 'encrypt' || (full === 'wf.message' && k === 'body') || (full === 'wf.conversation' && k === 'last_text'))) out[k] = '***'; else if (c && !c.std) out[k] = obj[k] instanceof Date ? obj[k].toISOString() : obj[k];
     });
     return out;
   },

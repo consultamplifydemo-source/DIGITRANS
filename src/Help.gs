@@ -1194,6 +1194,57 @@ var HELP_TOPICS = [
     ],
     rel: ['vouchers', 'books'] },
 
+  { id: 'tasks', g: 'mywork', tiles: ['tasks'], icon: 'checklist', pages: ['tasks', 'taskView', 'taskForm', 'projectView'], t: 'Tasks and projects', by: ['wf.task.create'],
+    kw: 'task to-do work project due late checklist repeat reminder assign pass on check',
+    sum: 'Give work to yourself or others with a date, follow it, and keep the tasks of a project together.',
+    steps: [
+      ['Give a task', 'Tap New task. Write what is to be done, pick who does it and by when. Add a checklist, files or people to tell.'],
+      ['Do it', 'For me lists your tasks. Open one, tap Start, tick the checklist and tap Done.'],
+      ['Check it', 'If you asked to check it, it comes back under Given by me. Tap Accept and close, or Send back with the reason.'],
+      ['Keep a project', 'Projects, New project: name it, pick the people, then add its tasks. You see how much is done.'],
+      ['From a record', 'On an order, lead, bill, purchase order or party, tap the speech sign at the top to make a task about it.']
+    ],
+    ifs: [
+      ['I cannot go on', 'Tap Waiting for something and say what. The giver is told.'],
+      ['It is not for me', 'Tap Pass on, pick the person and say why.'],
+      ['It comes every month', 'Pick how it repeats. The next one is made when you finish this one.'],
+      ['Who sees my tasks', 'You, the giver, those told, the project, your line manager, the owner and GM. A task you give yourself, outside a project, only you see.']
+    ],
+    tips: ['Each morning one notice says what is due, late or to be checked.'],
+    rel: ['messages', 'approve', 'notices'] },
+
+  { id: 'messages', g: 'mywork', tiles: ['messages'], icon: 'forum', pages: ['messages', 'talkView'], t: 'Messages', by: ['wf.message.create'],
+    kw: 'message chat talk group conversation discuss file',
+    sum: 'Write to a colleague, to a group, or about an order, bill or other record.',
+    steps: [
+      ['Write to someone', 'Tap New message and pick the person. Write and tap Send. Files can be added.'],
+      ['Make a group', 'Tap New group, name it and tick the people.'],
+      ['Talk about a record', 'Open the order, lead, bill or party, tap the speech sign at the top and Talk about this. Use the people sign to tell others.'],
+      ['See new ones', 'Home shows how many conversations have something new. An open one looks again every minute; Look again does it now.']
+    ],
+    ifs: [
+      ['I sent it by mistake', 'Tap the back arrow under it within 15 minutes.'],
+      ['It is work to be done', 'Tap the task sign under the message: it becomes a task.'],
+      ['Who can read it', 'A message to a person or group: only the people in it, here. One about a record: everyone who may see that record.']
+    ],
+    tips: ['It is not instant like a phone chat. For something urgent, call.'],
+    rel: ['tasks', 'announcements'] },
+
+  { id: 'announcements', g: 'mywork', tiles: ['announcements'], icon: 'campaign', pages: ['announcements', 'annView', 'annForm'], t: 'Announcements', by: ['wf.announcement.create'],
+    kw: 'announcement circular notice board policy holiday read understood confirm',
+    sum: 'What the company tells everyone, a department, a role or chosen people.',
+    steps: [
+      ['Read', 'A new one shows on Home. Open it; if asked, tap I have read and understood.'],
+      ['Make one', 'The owner, the General Manager and HR tap New announcement, write it, pick who it is for and tap Publish.'],
+      ['See who read it', 'Open it: those who have not read it are listed first.']
+    ],
+    ifs: [
+      ['It has a mistake', 'Tap Withdraw and make a new one. A published one is not changed.'],
+      ['It is only for some days', 'Enter the last day under Show until.']
+    ],
+    tips: ['Ask to confirm only what people must really know.'],
+    rel: ['messages', 'notices'] },
+
   { id: 'exp_claims', g: 'mywork', tiles: ['exp_claims'], icon: 'receipt', pages: ['expClaims', 'expClaimForm', 'expClaimView'], t: 'Expense claims', by: ['fin.expense_claim.approve', 'fin.expense_claim.pay'],
     kw: 'expense claim reimbursement travel bus taxi own vehicle scooter km lodging food phone bill repay salary',
     sum: 'Get back money you spent for work: travel, own vehicle by km, lodging, food, phone or things bought.',

@@ -13,6 +13,8 @@ var ARCHIVE_MODULES = [
   { code: 'C3', label: 'Sales and billing', what: 'Finished orders with their lines, deliveries and bills (all bills paid)', auto: false, days: 365 },
   { code: 'C5', label: 'Receipts and dues', what: 'Receipts fully set against bills, and settled dues', auto: false, days: 365 },
   { code: 'CORE', label: 'Approvals and notices', what: 'Decided approvals with their steps, and notices', auto: true, days: 180 },
+  { code: 'X5', label: 'Tasks', what: 'Finished and cancelled tasks with their notes', auto: false, days: 365 },
+  { code: 'X8', label: 'Messages', what: 'Messages between people', auto: false, days: 365 },
   { code: 'C12', label: 'Sign-ins and save log', what: 'Ended sign-in sessions and completed saves (kept for checks)', auto: true, days: 30 }
 ];
 
@@ -35,6 +37,8 @@ var ARCHIVE_UNITS = {
   'wf.approval_request': { module: 'CORE', date: 'closed_at', perm: 'cfg.archive_policy.edit', children: [['wf.approval_step', 'approval_request_id']],
     ready: function (r) { return ['submitted', 'in_review', 'draft'].indexOf(r.status) >= 0 ? 'Still waiting for a decision' : ''; } },
   'wf.notification': { module: 'CORE', date: 'sent_at', perm: 'cfg.archive_policy.edit', children: [], ready: function () { return ''; } },
+  'wf.task': { module: 'X5', date: 'closed_at', perm: 'cfg.archive_policy.edit', children: [['wf.task_note', 'task_id']], ready: function (t) { return t.status === 'done' || t.status === 'cancelled' ? '' : 'This task is open'; } },
+  'wf.message': { module: 'X8', date: 'sent_at', perm: 'cfg.archive_policy.edit', children: [], ready: function () { return ''; } },
   'cfg.session': { module: 'C12', date: 'last_seen_at', perm: 'cfg.archive_policy.edit', children: [],
     ready: function (s) { return s.ended_at || (new Date() - new Date(s.last_seen_at)) > 2 * 86400000 ? '' : 'Still signed in'; } },
   'cfg.tx_log': { module: 'C12', date: 'finished_at', perm: 'cfg.archive_policy.edit', children: [], ready: function (t) { return t.status === 'pending' ? 'Not finished' : ''; } },
