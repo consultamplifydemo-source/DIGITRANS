@@ -18,7 +18,7 @@ var COPY_NOTE_ = 'DigiTrans copy: ';
 /** The people's own records that stay while only the records are cleared. */
 var BLANK_HR_KEEP_ = ['position_history', 'document', 'nominee', 'asset_issue', 'salary_structure', 'facility_subscription', 'tax_declaration', 'leave_ledger', 'roster'];
 var BLANK_MASTERS_ = ['party', 'party_address', 'party_contact', 'party_contact_point', 'party_document', 'customer', 'vendor', 'vendor_item', 'vendor_document', 'item', 'item_attribute', 'item_checklist', 'item_check_param',
-  'item_uom_conversion', 'price_list_item', 'scheme', 'employee', 'position', 'user_permission', 'user_module'];
+  'item_uom_conversion', 'price_list_item', 'scheme', 'licence', 'licence_event', 'employee', 'position', 'user_permission', 'user_module'];
 /** level records: is the table emptied when the set-up and the masters stay; level masters: when only the set-up stays. */
 function dtBlankClears_(full, level) {
   var s = full.split('.')[0], t = full.split('.')[1];

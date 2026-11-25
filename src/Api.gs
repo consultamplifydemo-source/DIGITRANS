@@ -122,6 +122,10 @@ var TILES = [
   { a: 'service_jobs', p: 'ops.service_job.view', mod: 'SVC', g: 'sales', page: 'serviceJobs' },
   { a: 'timesheets', p: 'ops.timesheet.create', mod: 'TMS', g: 'mywork', page: 'timesheets' },   // Drop 15.3
   { a: 'contracts2', p: 'sales.contract.view', mod: 'X6', g: 'sales', page: 'contracts2' },   // Drop 16.1
+  { a: 'pos', any: ['sales.pos_bill.create', 'sales.pos_session.approve'], mod: 'POS', g: 'sales', page: 'pos' },   // Drop 16.2
+  { a: 'commission', mod: 'COM', test: function (u) { return typeof dtComTile_ === 'function' && dtComTile_(u); }, g: 'sales', page: 'commission' },   // Drop 16.3
+  { a: 'records', p: 'wf.record_doc.view', mod: 'C11', g: 'mywork', page: 'records' },   // Drop 16.4
+  { a: 'licences', p: 'mdm.licence.view', mod: 'LIC', g: 'admin', page: 'licences' },
   { a: 'budgets', mod: 'X7', test: function (u) { return typeof dtBudSees_ === 'function' && dtBudOn_(u) && dtBudSees_(u); }, g: 'accounts', page: 'budgets' },   // Drop 11.1
   { a: 'audit_room', p: 'fin.audit_query.view', g: 'accounts', page: 'auditRoom' },   // Drop 10.9
   { a: 'period_end', p: 'fin.period_lock.view', g: 'accounts', page: 'periodEnd' },   // Drop 10.8
@@ -232,6 +236,8 @@ function api(action, payload, token) {
       (typeof SERIAL_ACTIONS !== 'undefined' && SERIAL_ACTIONS[action]) ||
       (typeof SERVICE_ACTIONS !== 'undefined' && SERVICE_ACTIONS[action]) ||
       (typeof BILLING_ACTIONS !== 'undefined' && BILLING_ACTIONS[action]) ||
+      (typeof POS_ACTIONS !== 'undefined' && POS_ACTIONS[action]) ||
+      (typeof RECORDS_ACTIONS !== 'undefined' && RECORDS_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||

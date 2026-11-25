@@ -396,6 +396,41 @@ var HELP_TOPICS = [
     rel: ['team_attendance', 'work_sites', 'employees', 'settings'] },
 
   /* ---------------- sales ---------------- */
+  { id: 'pos', g: 'sales', tiles: ['pos'], icon: 'point_of_sale', pages: ['pos', 'posSessions'], t: 'Counter sale', by: ['sales.pos_bill.create'],
+    kw: 'pos counter shop retail sale cash upi card bill cashier drawer close',
+    sum: 'Sell over the counter: scan, take the money, print the bill, and count the cash at the end.',
+    steps: [
+      ['Set up once', 'The manager picks the customer for sales without a name and the store the goods come from.'],
+      ['Open', 'Enter the cash in the drawer and tap Open the counter.'],
+      ['Sell', 'Scan or type the item, set the quantity and a discount if any, and tap Pay.'],
+      ['Take the money', 'Pick cash, UPI or card. For cash the change is worked out. Tap Finish the sale and print.'],
+      ['Close', 'Tap Close, count the cash and enter it. If it is short or over, say why.']
+    ],
+    ifs: [
+      ['The customer wants a GST bill', 'Open Customer and second way of paying, and pick the customer with the GST number.'],
+      ['Paid in two ways', 'Enter the second way and its amount there.'],
+      ['Goods come back', 'Make a credit note from the bill, as for any bill.'],
+      ['The discount is refused', 'It is above your limit. Ask the manager to make the sale.']
+    ],
+    tips: ['Prices are with tax. A sale takes a few seconds to save: tap Finish once.'],
+    rel: ['bill', 'stock', 'credit_notes'] },
+
+  { id: 'commission', g: 'sales', tiles: ['commission'], icon: 'percent', pages: ['commission', 'commissionRun'], t: 'Commission', by: ['sales.commission_run.create', 'sales.commission_run.approve'],
+    kw: 'commission incentive sales person percent slab target payout',
+    sum: 'What each salesperson earns on what was billed or collected, month by month.',
+    steps: [
+      ['Make a plan', 'Plans, New: the people, on what was billed or collected, and the rates from each amount.'],
+      ['Work out the month', 'When the month is over, pick it and tap Work out. Credit notes are taken off.'],
+      ['Check', 'Change a line with a reason if needed. Work out again keeps your changes.'],
+      ['Approve and pay', 'Someone else approves it and it is booked. Accounts records the payment.']
+    ],
+    ifs: [
+      ['I want to see mine', 'Commission shows this month so far and the months approved.'],
+      ['A person changed plans', 'End the old plan on a day and start the new one the day after.']
+    ],
+    tips: ['A sale belongs to who made the order, or to the customer\'s salesperson: Settings, Sales.'],
+    rel: ['order', 'bill', 'collect'] },
+
   { id: 'leads', g: 'sales', tiles: ['leads'], icon: 'person_search', pages: ['leads', 'leadView', 'leadForm', 'custPick', 'custView'], t: 'Leads and follow-ups', by: ['sales.lead.create', 'sales.lead.view_all'],
     kw: 'crm lead enquiry prospect follow-up call visit customer history pipeline won lost',
     sum: 'Every enquiry from the first call to won or lost, and who must be called next.',
@@ -1348,6 +1383,23 @@ var HELP_TOPICS = [
     ],
     tips: ['Ask to confirm only what people must really know.'],
     rel: ['messages', 'notices'] },
+
+  { id: 'records', g: 'mywork', tiles: ['records', 'licences'], icon: 'folder_open', pages: ['records', 'recordView', 'recordForm', 'licences', 'licenceView', 'licenceForm'], t: 'Documents and licences', by: ['wf.record_doc.create', 'mdm.licence.create'],
+    kw: 'document record policy procedure version file licence permit renew expiry certificate',
+    sum: 'The company\'s documents with their versions, and its licences with their last days.',
+    steps: [
+      ['Find a document', 'Type a word of its name, or pick the kind. Open it and tap the file.'],
+      ['Add one', 'Tap Add a document: name, kind, who may see it, and the file.'],
+      ['New version', 'Tap New version, attach the file and say what changed. The old one is kept for its owner.'],
+      ['Licences', 'Under Licences, add each with its last day, who looks after it and how many days before to be reminded.'],
+      ['Renew', 'When it is renewed, tap Renewed with the new last day and the paper.']
+    ],
+    ifs: [
+      ['It is no longer used', 'Tap Put away with the reason. It can be brought back.'],
+      ['A licence turns red', 'It is to be renewed, or has lapsed.']
+    ],
+    tips: ['Everyone can add documents. Only the owner, GM and HR change those of others.'],
+    rel: ['announcements', 'tasks'] },
 
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',

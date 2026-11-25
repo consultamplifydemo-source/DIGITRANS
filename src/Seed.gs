@@ -1040,6 +1040,9 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 /** Drops 14 to 16 (step 55). settings [key, value, module]; series [document type, pattern]; ledgers [code, name, group, type, Schedule III line, setting, module, 'no' = no vouchers]. */
 var DROP14_ = {
   settings: [
+    ['pos.customer', 'none', 'POS'],
+    ['pos.location', 'none', 'POS'],
+    ['commission.who', 'maker', 'COM'],
     ['sla.urgent', '1/4', 'TKT'],
     ['sla.high', '2/9', 'TKT'],
     ['sla.normal', '4/27', 'TKT'],
@@ -1058,6 +1061,9 @@ var DROP14_ = {
     ['work_order', 'WO/{FY}/####'],
   ],
   ledgers: [
+    ['5975', 'Counter cash short or over', 'Indirect expenses', 'general', '', 'ledger.pos_difference', 'POS'],
+    ['5985', 'Sales commission', 'Indirect expenses', 'general', '', 'ledger.commission', 'COM'],
+    ['2485', 'Commission payable', 'Current liabilities', 'general', 'other_current_liabilities', 'ledger.commission_payable', 'COM'],
     ['5245', 'Warranty and free service', 'Direct expenses', 'general', '', 'ledger.warranty', 'SVC'],
     ['1466', 'Work in progress', 'Stock in hand', 'general', 'inventories', 'ledger.wip', 'PRD', 'no'],
     ['5230', 'Production costs absorbed', 'Direct expenses', 'general', '', 'ledger.production_absorbed', 'PRD'],

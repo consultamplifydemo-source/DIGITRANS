@@ -3098,6 +3098,97 @@ t("sales","contract_bill","Contract period billed","D3","SUB",True,False,"none",
  "period_to|date|Y|||||",
  "sales_order_id|uuid|Y|sales.sales_order||||",
 ], unique="contract_id,period_from")
+t("sales","pos_session","Counter","D3","POS",True,False,"none","","own_or_approver",False,[
+ "user_id|uuid|Y|mdm.user||||Drop 16.2",
+ "opened_at|timestamptz|Y|||||",
+ "opening_float|numeric(18,2)|Y|||||",
+ "closed_at|timestamptz||||||",
+ "expected_cash|numeric(18,2)||||||computed",
+ "counted_cash|numeric(18,2)||||||",
+ "difference|numeric(18,2)||||||computed; booked",
+ "note|text||||||",
+ "status|text|Y||open,closed|||",
+])
+t("sales","pos_bill","Counter sale","D3","POS",True,False,"none","","company",False,[
+ "pos_session_id|uuid|Y|sales.pos_session||||",
+ "invoice_id|uuid|Y|sales.invoice||||",
+ "buyer_name|text||||||",
+ "buyer_phone|text||||||",
+ "payments|jsonb||||||[{mode, amount, ref}]",
+ "sale_token|text||||||The same sale sent twice is made once",
+])
+t("sales","commission_plan","Commission plan","D3","COM",True,False,"none","","company",False,[
+ "name|text|Y|||||Drop 16.3",
+ "user_ids|jsonb|Y|||||",
+ "basis|text|Y||billed,collected|||Before tax",
+ "slab_way|text|Y||whole,parts|||whole: the rate reached on all of it; parts: each rate on its part",
+ "slabs|jsonb|Y|||||[{from, pct}]",
+ "valid_from|date|Y|||||",
+ "valid_to|date||||||",
+])
+t("sales","commission_run","Commission of a month","D3","COM",True,False,"none","","company",False,[
+ "period|char(7)|Y|||||YYYY-MM",
+ "total|numeric(18,2)|Y|||||computed",
+ "worked_by|uuid||mdm.user||||",
+ "approved_by|uuid||mdm.user||||Someone else",
+ "approved_at|timestamptz||||||",
+ "journal_entry_id|uuid||fin.journal_entry||||computed",
+ "paid_on|date||||||",
+ "pay_reference|text||||||",
+ "pay_journal_id|uuid||fin.journal_entry||||computed",
+ "status|text|Y||draft,approved,paid,cancelled|||",
+])
+t("sales","commission_line","Commission of a person","D3","COM",True,False,"none","","own_or_approver",False,[
+ "commission_run_id|uuid|Y|sales.commission_run||||",
+ "user_id|uuid|Y|mdm.user||||",
+ "commission_plan_id|uuid|Y|sales.commission_plan||||",
+ "base|numeric(18,2)|Y|||||computed",
+ "amount|numeric(18,2)|Y|||||computed",
+ "adjust|numeric(18,2)|Y|||||By hand",
+ "adjust_note|text||||||",
+])
+t("wf","record_doc","Document","D6","C11",True,False,"none","","company",False,[
+ "title|text|Y|||||Drop 16.4",
+ "kind|text|Y||policy,procedure,form_doc,drawing,certificate,letter,report_doc,other_doc|||",
+ "department_code|char(2)||||||",
+ "owner_user_id|uuid|Y|mdm.user||||",
+ "tags|text||||||",
+ "review_on|date||||||Look at it again",
+ "told_review|boolean|Y|||||",
+ "audience|text|Y||everyone,departments,roles,people|||Who may see it",
+ "audience_ids|jsonb||||||",
+ "note|text||||||",
+ "version_no|smallint|Y|||||",
+ "changed_at|timestamptz||||||",
+ "status|text|Y||current,archived|||",
+])
+t("wf","record_version","Document version","D6","C11",True,False,"none","","company",False,[
+ "record_doc_id|uuid|Y|wf.record_doc||||",
+ "version_no|smallint|Y|||||",
+ "note|text||||||What changed",
+ "attachments|jsonb||||||Files in Drive, work folder",
+])
+t("mdm","licence","Licence","D1","LIC",True,False,"none","","company",False,[
+ "name|text|Y|||||Drop 16.4",
+ "authority|text|Y|||||Given by",
+ "licence_no|text||||||",
+ "valid_from|date||||||",
+ "valid_to|date||||||",
+ "renew_days|smallint|Y|||||Told this many days before",
+ "responsible_user_id|uuid|Y|mdm.user||||",
+ "branch_id|uuid||mdm.branch||||",
+ "fee|numeric(18,2)||||||",
+ "note|text||||||",
+ "attachments|jsonb||||||",
+ "told_stage|smallint|Y|||||1 renew, 2 in 7 days, 3 today, 4 lapsed",
+ "status|text|Y||active,closed|||",
+])
+t("mdm","licence_event","Licence event","D1","LIC",True,False,"none","","company",False,[
+ "licence_id|uuid|Y|mdm.licence||||",
+ "kind|text|Y||applied,renewed,inspected,noted,closed|||",
+ "note|text||||||",
+ "attachments|jsonb||||||",
+])
 t("rpt","monthly_fact","Monthly figure","D1","C10",True,False,"none","","company",False,[
  "period|char(7)|Y|||||YYYY-MM. Drop 12.1",
  "measure|text|Y||sales,orders,margin,purchases,received,paid,income,expense,profit,receivable,overdue,payable,stock,headcount,payroll|||",

@@ -33,7 +33,7 @@ DEPT_ROLES = {"D1":{"L1":"OWNER","L2":"GM"},"D2":{"L2":"ACC_MGR","L3":"ACCOUNTAN
               "D4":{"L2":"STORE_MGR","L3":"STOREKEEPER"},"D5":{"L3":"PROD_SUP"},"D6":{"L2":"HR_MGR","L3":"HR_EXEC"}}
 
 # ---------------- permissions ----------------
-SYSTEM_WRITTEN = {"ops.milestone","ops.project_rate","sales.contract_line","sales.contract_bill","ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
+SYSTEM_WRITTEN = {"sales.commission_line","wf.record_version","mdm.licence_event","ops.milestone","ops.project_rate","sales.contract_line","sales.contract_bill","ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
                   "fin.open_item","wf.audit_log","wf.audit_heartbeat","wf.notification","wf.approval_step","wf.project","wf.task_note","wf.conversation","wf.conversation_member","wf.announcement_read","sales.delivery_line",
                   "sales.invoice_line","sales.so_line","wf.approval_request",
                   "purchase.purchase_request_line","purchase.supplier_quote_line","purchase.po_line","purchase.grn_line","purchase.bill_line",
@@ -117,6 +117,9 @@ EXTRA = [
  ("ops.ticket.assign","TKT","approve","Give tickets out and see the ticket report","D5"),
  ("ops.timesheet.approve","TMS","approve","Approve hours of people on any project (not your own)","D5"),
  ("sales.contract.approve","X6","approve","Approve a contract (not one you prepared), or end one","D3"),
+ ("sales.pos_session.approve","POS","approve","Set up the counter and see every counter","D3"),
+ ("sales.commission_run.approve","COM","approve","Approve a month's commission (not one you worked out)","D3"),
+ ("wf.record_doc.manage","C11","approve","Change any document, not only your own","D6"),
  ("sales.lead.view_all","C9","approve","See everyone's leads and give them out","D3"),
  ("fin.borrowing.approve","C1","approve","Approve a loan taken (not one you entered)","D1"),
  ("fin.borrowing_txn.post","C1","approve","Post a loan entry (not one you raised), or undo the last one","D2"),
@@ -224,6 +227,24 @@ def grants(role):
             continue
         if code == "purchase.stock_lot.serial":   # Drop 14.3
             if role in ("STORE_MGR","STOREKEEPER","PROD_SUP"): out.add(code)
+            continue
+        if tbl in ("sales.pos_session","sales.pos_bill"):   # Drop 16.2
+            if act == "view" and role in ("OWNER","GM","SALES_MGR","ACC_MGR","ACCOUNTANT"): out.add(code)
+            if code == "sales.pos_bill.create" and role in ("SALES_MGR","SALES_EXEC","CASHIER"): out.add(code)
+            if code == "sales.pos_session.approve" and role in ("OWNER","GM","SALES_MGR","ACC_MGR"): out.add(code)
+            continue
+        if tbl in ("sales.commission_plan","sales.commission_run","sales.commission_line"):   # Drop 16.3
+            if act == "view" and role in ("OWNER","GM","SALES_MGR","ACC_MGR","ACCOUNTANT"): out.add(code)
+            if code in ("sales.commission_plan.create","sales.commission_plan.edit","sales.commission_run.create") and role in ("GM","SALES_MGR","ACC_MGR"): out.add(code)
+            if code == "sales.commission_run.approve" and role in ("OWNER","GM"): out.add(code)
+            continue
+        if tbl in ("wf.record_doc","wf.record_version"):   # Drop 16.4
+            if code in ("wf.record_doc.view","wf.record_doc.create"): out.add(code)
+            if code == "wf.record_doc.manage" and role in ("OWNER","GM","HR_MGR"): out.add(code)
+            continue
+        if tbl in ("mdm.licence","mdm.licence_event"):
+            if act == "view" and role in ("OWNER","GM","ACC_MGR","ACCOUNTANT","HR_MGR","STORE_MGR"): out.add(code)
+            if code in ("mdm.licence.create","mdm.licence.edit") and role in ("OWNER","GM","ACC_MGR","HR_MGR"): out.add(code)
             continue
         if code == "mdm.company.create": continue   # Drop 8.6.1: only the two Super admins add a group company
         if code.startswith('cfg.'):
@@ -454,7 +475,7 @@ JOB_ROLES = [
  ("BRANCH_MGR","Branch Manager","D1","L2","CORE","GM","","C3:view,C4:view,C5:view,X1:view,C1:view", "wf.approval_request.approve,purchase.registers.view", "", "Runs a branch: sees its sales, purchases, cash and stock; decides approvals"),
  ("INT_AUDITOR","Internal Auditor","D1","L2","CORE","OWNER","","C1:view,C2:view,C3:view,C4:view,C5:view,X1:view,X10:view,C7:view,QC:view,JOB:view", "wf.audit_log.view,wf.audit_log.export,purchase.registers.view", "", "Reads every record and the edit log; changes nothing"),
  ("MIS_EXEC","MIS / Reporting Executive","D1","L3","C10","GM","","C10:full,C1:view,C3:view,C4:view,C5:view,X1:view", "purchase.registers.view", "", "Prepares reports and dashboards"),
- ("COMPLIANCE_OFF","Compliance Officer","D1","L2","LIC","GM","","LIC:full,C2:view,C11:view", "wf.audit_log.view", "", "Licences, registrations and statutory compliance"),
+ ("COMPLIANCE_OFF","Compliance Officer","D1","L2","LIC","GM","","LIC:full,C2:view,C11:view", "wf.audit_log.view,mdm.licence.view,mdm.licence.create,mdm.licence.edit", "", "Licences, registrations and statutory compliance"),
  ("PROJECT_MGR","Project Manager","D1","L2","PRJ","GM","","PRJ:full,X5:full,TMS:full", "wf.approval_request.approve", "", "Projects, milestones, timesheets and project billing"),
  ("PROJECT_COORD","Project Coordinator","D1","L3","X5","PROJECT_MGR","","X5:work,PRJ:work,TMS:work", "", "", "Tasks, milestones and timesheets"),
  # D2 finance and accounts
@@ -534,7 +555,7 @@ JOB_ROLES = [
 JOB_CODES = [j[0] for j in JOB_ROLES]
 assert len(JOB_CODES) == len(set(JOB_CODES)) and not set(JOB_CODES) & set(r[0] for r in ROLES)
 import fnmatch
-SENSITIVE_TBL = ("hr.separation","hr.exit_clearance","hr.statutory_filing","hr.candidate","hr.offer","hr.interview","hr.external_interviewer","hr.salary_structure","hr.payslip","hr.payroll_run","hr.employee_account","hr.recovery_instalment","hr.tax_declaration","mdm.user","mdm.role","mdm.permission","mdm.role_permission","mdm.user_role","mdm.user_permission","mdm.user_module",
+SENSITIVE_TBL = ("mdm.licence","mdm.licence_event","hr.separation","hr.exit_clearance","hr.statutory_filing","hr.candidate","hr.offer","hr.interview","hr.external_interviewer","hr.salary_structure","hr.payslip","hr.payroll_run","hr.employee_account","hr.recovery_instalment","hr.tax_declaration","mdm.user","mdm.role","mdm.permission","mdm.role_permission","mdm.user_role","mdm.user_permission","mdm.user_module",
                  "mdm.employee","hr.document","hr.nominee","hr.profile_change","hr.asset_issue","hr.position_history",
                  "hr.attendance","hr.attendance_request","hr.roster","hr.leave_request","hr.leave_ledger","wf.audit_log","wf.audit_heartbeat")
 LEVEL_ACTS = {"view": {"view"}, "work": {"view","create","edit"}, "full": {"view","create","edit","cancel","approve","export"}}
@@ -545,7 +566,7 @@ def basic_job():
     for code, mod, act, desc, dept in perms:
         t = tbl_of(code)
         if act == "view" and ((t.startswith("mdm.") and t not in SENSITIVE_TBL) or t in ("wf.approval_request","wf.approval_step","wf.notification","wf.delegation","wf.alert_rule","purchase.purchase_request","purchase.purchase_request_line")): out.add(code)
-        if code in ("wf.task.view","wf.task.create","wf.message.view","wf.message.create","wf.announcement.view","ops.timesheet.view","ops.timesheet.create","wf.approval_request.cancel","wf.check_record.create","wf.check_record.view","wf.check_record_line.view","purchase.purchase_request.create","purchase.purchase_request.edit","purchase.purchase_request.cancel"): out.add(code)
+        if code in ("wf.task.view","wf.task.create","wf.message.view","wf.message.create","wf.announcement.view","ops.timesheet.view","ops.timesheet.create","wf.record_doc.view","wf.record_doc.create","wf.approval_request.cancel","wf.check_record.create","wf.check_record.view","wf.check_record_line.view","purchase.purchase_request.create","purchase.purchase_request.edit","purchase.purchase_request.cancel"): out.add(code)
     return out
 BASIC_JOB = basic_job()
 def job_grants(j):
@@ -706,6 +727,10 @@ UI_ACTION = [
  ("service_jobs","home_repair_service","SVC","Service jobs","सर्विस काम","സർവീസ് ജോലികൾ"),
  ("timesheets","schedule","TMS","Timesheets","समय पत्रक","ടൈംഷീറ്റുകൾ"),
  ("contracts2","handshake","X6","Agreements","अनुबंध","കരാറുകൾ"),
+ ("pos","point_of_sale","POS","Counter sale","काउंटर बिक्री","കൗണ്ടർ വിൽപ്പന"),
+ ("commission","percent","COM","Commission","कमीशन","കമ്മീഷൻ"),
+ ("records","folder_open","C11","Documents","दस्तावेज़","രേഖകൾ"),
+ ("licences","workspace_premium","LIC","Licences","लाइसेंस","ലൈസൻസുകൾ"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
  ("tds_returns","content_cut","C2","TDS and TCS","TDS और TCS","TDS, TCS"),
@@ -3979,6 +4004,82 @@ UI_TEXT = [
  ("opt.half_yearly_bill", "Every half year", "हर छमाही", "ആറ് മാസത്തിലൊരിക്കൽ"),
  ("opt.yearly_bill", "Every year", "हर साल", "എല്ലാ വർഷവും"),
  ("opt.run_out", "Run out", "समय पूरा", "കാലാവധി കഴിഞ്ഞു"),
+ ("ps.open", "Open the counter", "काउंटर खोलें", "കൗണ്ടർ തുറക്കുക"),
+ ("ps.float", "Cash in the drawer now", "अभी दराज़ में नकद", "ഇപ്പോൾ പെട്ടിയിലുള്ള പണം"),
+ ("ps.no_walkin", "The manager must set up the counter first", "पहले मैनेजर काउंटर तैयार करें", "ആദ്യം മാനേജർ കൗണ്ടർ ക്രമീകരിക്കണം"),
+ ("ps.setup", "Set up the counter", "काउंटर तैयार करें", "കൗണ്ടർ ക്രമീകരിക്കുക"),
+ ("ps.sessions", "Counters and bills", "काउंटर और बिल", "കൗണ്ടറുകളും ബില്ലുകളും"),
+ ("ps.bills", "bills", "बिल", "ബില്ലുകൾ"),
+ ("ps.close", "Close", "बंद करें", "അടയ്ക്കുക"),
+ ("ps.scan", "Scan, or type a name or code", "स्कैन करें, या नाम या कोड लिखें", "സ്കാൻ ചെയ്യുക, അല്ലെങ്കിൽ പേരോ കോഡോ എഴുതുക"),
+ ("ps.left", "In store", "स्टोर में", "സ്റ്റോറിൽ"),
+ ("ps.not_found", "Not found", "नहीं मिला", "കണ്ടില്ല"),
+ ("ps.empty", "Scan the first item", "पहला आइटम स्कैन करें", "ആദ്യ ഇനം സ്കാൻ ചെയ്യുക"),
+ ("ps.pay", "Pay", "भुगतान", "പണമടയ്ക്കുക"),
+ ("ps.clear", "Clear this sale?", "यह बिक्री हटाएँ?", "ഈ വിൽപ്പന മായ്ക്കണോ?"),
+ ("ps.who", "Customer and second way of paying", "ग्राहक और भुगतान का दूसरा तरीका", "ഉപഭോക്താവും രണ്ടാമത്തെ പണമടവും"),
+ ("ps.second", "Second way", "दूसरा तरीका", "രണ്ടാമത്തെ രീതി"),
+ ("ps.finish", "Finish the sale", "बिक्री पूरी करें", "വിൽപ്പന പൂർത്തിയാക്കുക"),
+ ("ps.given", "Cash given", "दिया गया नकद", "നൽകിയ പണം"),
+ ("ps.change", "Give back", "वापस दें", "തിരികെ നൽകേണ്ടത്"),
+ ("ps.print", "Print the bill", "बिल छापें", "ബിൽ അച്ചടിക്കുക"),
+ ("ps.next", "Next customer", "अगला ग्राहक", "അടുത്ത ഉപഭോക്താവ്"),
+ ("ps.walkin", "Customer for sales without a name", "बिना नाम की बिक्री का ग्राहक", "പേരില്ലാത്ത വിൽപ്പനയുടെ ഉപഭോക്താവ്"),
+ ("ps.walkin_note", "Make a customer such as Counter sales under Parties, without a GST number.", "पार्टियों में काउंटर बिक्री जैसा ग्राहक बनाएँ, बिना GST नंबर।", "കക്ഷികളിൽ കൗണ്ടർ വിൽപ്പന പോലെ GST നമ്പറില്ലാത്ത ഉപഭോക്താവിനെ ഉണ്ടാക്കുക."),
+ ("ps.place", "Goods come from", "माल कहाँ से", "സാധനം എവിടെ നിന്ന്"),
+ ("ps.expected", "Cash there should be", "नकद जो होना चाहिए", "ഉണ്ടാകേണ്ട പണം"),
+ ("ps.counted", "Cash counted", "गिना हुआ नकद", "എണ്ണിയ പണം"),
+ ("ps.sold", "Sold", "बिका", "വിറ്റത്"),
+ ("ps.diff", "Short or over", "कम या ज़्यादा", "കുറവ് അല്ലെങ്കിൽ കൂടുതൽ"),
+ ("cm.so_far", "This month so far", "इस महीने अब तक", "ഈ മാസം ഇതുവരെ"),
+ ("cm.mine", "My commission", "मेरा कमीशन", "എന്റെ കമ്മീഷൻ"),
+ ("cm.work_out", "Work out a month", "एक महीने का हिसाब", "ഒരു മാസം കണക്കാക്കുക"),
+ ("cm.month", "Month", "महीना", "മാസം"),
+ ("cm.go", "Work out", "हिसाब करें", "കണക്കാക്കുക"),
+ ("cm.again", "Work out again", "फिर हिसाब करें", "വീണ്ടും കണക്കാക്കുക"),
+ ("cm.runs", "Months", "महीने", "മാസങ്ങൾ"),
+ ("cm.plans", "Plans", "योजनाएँ", "പദ്ധതികൾ"),
+ ("cm.plan", "Plan", "योजना", "പദ്ധതി"),
+ ("cm.on", "On what", "किस पर", "എന്തിൽ"),
+ ("cm.way", "A higher rate applies to", "ऊँची दर किस पर", "ഉയർന്ന നിരക്ക് എന്തിന്"),
+ ("cm.rates", "Rates", "दरें", "നിരക്കുകൾ"),
+ ("cm.from_amt", "From ₹", "₹ से", "₹ മുതൽ"),
+ ("cm.adjust", "Add or take off", "जोड़ें या घटाएँ", "കൂട്ടുക അല്ലെങ്കിൽ കുറയ്ക്കുക"),
+ ("cm.pay", "Record the payment", "भुगतान दर्ज करें", "പണമടവ് രേഖപ്പെടുത്തുക"),
+ ("rd.new", "Add a document", "दस्तावेज़ जोड़ें", "രേഖ ചേർക്കുക"),
+ ("rd.old", "Put away", "रखे हुए", "മാറ്റിവച്ചവ"),
+ ("rd.v", "Version", "संस्करण", "പതിപ്പ്"),
+ ("rd.look_again", "Look at it again", "फिर देखें", "വീണ്ടും നോക്കുക"),
+ ("rd.review", "Look at it again on", "फिर देखने का दिन", "വീണ്ടും നോക്കേണ്ട ദിവസം"),
+ ("rd.tags", "Words to find it by", "खोजने के शब्द", "കണ്ടെത്താനുള്ള വാക്കുകൾ"),
+ ("rd.sees", "Who may see it", "कौन देख सकता है", "ആർക്ക് കാണാം"),
+ ("rd.versions", "Versions", "संस्करण", "പതിപ്പുകൾ"),
+ ("rd.new_ver", "New version", "नया संस्करण", "പുതിയ പതിപ്പ്"),
+ ("rd.changed", "What changed", "क्या बदला", "എന്ത് മാറി"),
+ ("rd.tell", "Tell everyone who may see it", "जो देख सकते हैं सबको बताएँ", "കാണാവുന്ന എല്ലാവരെയും അറിയിക്കുക"),
+ ("rd.put", "Put away", "रख दें", "മാറ്റിവയ്ക്കുക"),
+ ("rd.back", "Bring back", "वापस लाएँ", "തിരികെ കൊണ്ടുവരിക"),
+ ("rd.new_lic", "Add a licence", "लाइसेंस जोड़ें", "ലൈസൻസ് ചേർക്കുക"),
+ ("rd.authority", "Given by", "किसने दिया", "നൽകിയത്"),
+ ("rd.no", "Number", "नंबर", "നമ്പർ"),
+ ("rd.no_new", "New number, if it changed", "नया नंबर, अगर बदला", "മാറിയെങ്കിൽ പുതിയ നമ്പർ"),
+ ("rd.fee", "Fee", "शुल्क", "ഫീസ്"),
+ ("rd.event", "Record something", "कुछ दर्ज करें", "എന്തെങ്കിലും രേഖപ്പെടുത്തുക"),
+ ("opt.billed", "What was billed", "जो बिल हुआ", "ബിൽ ചെയ്തത്"),
+ ("opt.parts", "Only the amount above", "केवल ऊपर की रकम", "മുകളിലുള്ള തുക മാത്രം"),
+ ("opt.whole", "The whole amount", "पूरी रकम", "മുഴുവൻ തുക"),
+ ("opt.policy", "Policy", "नीति", "നയം"),
+ ("opt.procedure", "Procedure", "प्रक्रिया", "നടപടിക്രമം"),
+ ("opt.form_doc", "Form", "फ़ॉर्म", "ഫോം"),
+ ("opt.drawing", "Drawing", "ड्रॉइंग", "ഡ്രോയിംഗ്"),
+ ("opt.certificate", "Certificate", "प्रमाणपत्र", "സർട്ടിഫിക്കറ്റ്"),
+ ("opt.report_doc", "Report", "रिपोर्ट", "റിപ്പോർട്ട്"),
+ ("opt.other_doc", "Other", "अन्य", "മറ്റുള്ളവ"),
+ ("opt.archived", "Put away", "रखा हुआ", "മാറ്റിവച്ചത്"),
+ ("opt.lapsed", "Lapsed", "समाप्त", "കാലഹരണപ്പെട്ടു"),
+ ("opt.renew_now", "To be renewed", "नवीनीकरण करना है", "പുതുക്കണം"),
+ ("opt.renewed", "Renewed", "नवीनीकृत", "പുതുക്കി"),
+ ("opt.noted", "Note", "नोट", "കുറിപ്പ്"),
  ("icn.from_group", "From group companies", "समूह की कंपनियों से", "ഗ്രൂപ്പ് കമ്പനികളിൽ നിന്ന്"),
  ("icn.take", "Take it in", "इसे लें", "ഇത് എടുക്കുക"),
  ("icn.their_note", "Their note", "उनका नोट", "അവരുടെ നോട്ട്"),

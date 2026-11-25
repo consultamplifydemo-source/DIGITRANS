@@ -325,6 +325,7 @@ function jobNightlyFor_(user, sfx, started) {
   if (typeof dtBorNightly_ === 'function') run('borrowings', function () { return dtBorNightly_(user); });   // Drop 11.2
   if (typeof dtWorkNightly_ === 'function') run('work', function () { return dtWorkNightly_(user); });   // Drop 13.2
   if (typeof dtContractNightly_ === 'function') run('contracts2', function () { return dtContractNightly_(user); });   // Drop 16.1
+  if (typeof dtRecordsNightly_ === 'function') run('records', function () { return dtRecordsNightly_(user); });   // Drop 16.4
   if (typeof dtCrmNightly_ === 'function') run('crm', function () { return dtCrmNightly_(user); });   // Drop 13.1
   if (typeof dtBudgetNightly_ === 'function') run('budgets', function () { return dtBudgetNightly_(user); });   // Drop 11.1
   if (typeof dtChequesNightly_ === 'function') run('cheques', function () { return dtChequesNightly_(user); });   // Drop 10.4

@@ -148,6 +148,7 @@ var SETTING_SPEC = {
   'sla.from': { group: 'sales', kind: 'text', label: 'Tickets: work starts at' },
   'sla.to': { group: 'sales', kind: 'text', label: 'Tickets: work ends at' },
   'ticket.close_days': { group: 'sales', kind: 'int', min: 0, max: 90, label: 'Tickets: close a solved one after (days), 0 = never by itself' },
+  'commission.who': { group: 'sales', kind: 'choice', choices: ['maker', 'salesperson'], label: 'Commission: a sale belongs to who made the order, or to the salesperson of the customer' },
   'quote.valid_days': { group: 'sales', kind: 'int', min: 1, max: 365, label: 'Quotations are valid for (days)' },
   'quote.terms': { group: 'sales', kind: 'text', label: 'Terms printed on quotations; none = no terms' },
   'crm.idle_days': { group: 'sales', kind: 'int', min: 1, max: 90, label: 'Leads: not touched for (days)' },
