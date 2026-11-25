@@ -1022,7 +1022,36 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var fy54 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
     if (fy54) [['lead', 'LD/{FY}/####'], ['quotation', 'QT/{FY}/####']].forEach(function (n) { if (!tab('mdm', 'number_series').rows.some(function (z) { return z.company_id === company.id && z.document_type === n[0]; })) add('mdm', 'number_series', [{ company_id: company.id, document_type: n[0], fiscal_year_id: fy54.id, pattern: n[1], next_number: 1 }]); });
   });
+  // 55. Drops 14 to 16, every company: settings, number series and ledgers of DROP14_ that are not there yet.
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
+    var set55 = {}, led55 = {}, g55 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set55[x.key] = x; });
+    tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g55[g.name] = g; }); tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led55[String(l.code)] = l; });
+    DROP14_.settings.forEach(function (x) { if (!set55[x[0]]) add('cfg', 'settings', [{ company_id: company.id, key: x[0], value: x[1], module: x[2], locked_by_digitrans: false }]); });
+    DROP14_.ledgers.forEach(function (x) {   // [code, name, group, type, Schedule III line, setting, module]
+      if (set55[x[5]] || !g55[x[2]]) return;
+      var l = Object.keys(led55).map(function (k) { return led55[k]; }).filter(function (z) { return String(z.name).toLowerCase() === x[1].toLowerCase() && z.ledger_type === x[3]; })[0];
+      if (!l) { var n = Number(x[0]); while (led55[String(n)]) n++; l = { company_id: company.id, code: String(n), name: x[1], ledger_group_id: g55[x[2]].id, ledger_type: x[3], cost_centre_required: false, allow_manual_posting: x[7] !== 'no', sch3_line: x[4] }; add('mdm', 'ledger', [l]); led55[l.code] = l; }
+      add('cfg', 'settings', [{ company_id: company.id, key: x[5], value: l.id, module: x[6], locked_by_digitrans: false }]);
+    });
+    var fy55 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
+    if (fy55) DROP14_.series.forEach(function (n) { if (!tab('mdm', 'number_series').rows.some(function (z) { return z.company_id === company.id && z.document_type === n[0]; })) add('mdm', 'number_series', [{ company_id: company.id, document_type: n[0], fiscal_year_id: fy55.id, pattern: n[1], next_number: 1 }]); });
+  });
 }
+/** Drops 14 to 16 (step 55). settings [key, value, module]; series [document type, pattern]; ledgers [code, name, group, type, Schedule III line, setting, module, 'no' = no vouchers]. */
+var DROP14_ = {
+  settings: [
+    ['prod.over_pct', '10', 'PRD'],
+    ['mrp.buy_days', '7', 'MRP'],
+  ],
+  series: [
+    ['work_order', 'WO/{FY}/####'],
+  ],
+  ledgers: [
+    ['1466', 'Work in progress', 'Stock in hand', 'general', 'inventories', 'ledger.wip', 'PRD', 'no'],
+    ['5230', 'Production costs absorbed', 'Direct expenses', 'general', '', 'ledger.production_absorbed', 'PRD'],
+    ['5235', 'Production differences', 'Direct expenses', 'general', '', 'ledger.production_variance', 'PRD'],
+  ]
+};
 /** Drop 12.5 (step 52): [scheme, from, to, %, valid from, valid to]. */
 var DROP125_SLABS_ = (function () {
   var out = [], set = function (scheme, from, to, list) { list.forEach(function (s, i) { out.push([scheme, s[0], i + 1 < list.length ? list[i + 1][0] : '', s[1], from, to]); }); };

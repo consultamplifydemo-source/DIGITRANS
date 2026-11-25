@@ -138,6 +138,8 @@ var SETTING_SPEC = {
   'purchase.duplicate_window_days': { group: 'indenting', kind: 'int', min: 0, max: 90, label: 'Warn of a duplicate request within (days)' },
   'purchase.ack_hours': { group: 'indenting', kind: 'int', min: 1, max: 240, label: 'Purchase acknowledges a request within (hours)' },
   'cash.payment_limit': { group: 'payments', kind: 'amount', label: 'Cash payment limit to one party in a day (₹)' },
+  'prod.over_pct': { group: 'stock', kind: 'int', min: 0, max: 100, label: 'Production: output may be more than planned by (%)' },
+  'mrp.buy_days': { group: 'stock', kind: 'int', min: 0, max: 180, label: 'Material planning: days to buy an item whose vendor has no days set' },
   'quote.valid_days': { group: 'sales', kind: 'int', min: 1, max: 365, label: 'Quotations are valid for (days)' },
   'quote.terms': { group: 'sales', kind: 'text', label: 'Terms printed on quotations; none = no terms' },
   'crm.idle_days': { group: 'sales', kind: 'int', min: 1, max: 90, label: 'Leads: not touched for (days)' },

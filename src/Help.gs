@@ -572,6 +572,39 @@ var HELP_TOPICS = [
     ],
     rel: ['request', 'rfq', 'contracts', 'vendors', 'receive'] },
 
+  { id: 'production', g: 'stores', tiles: ['production'], icon: 'precision_manufacturing', pages: ['production', 'bomView', 'bomForm', 'woView'], t: 'Production', by: ['ops.work_order.create', 'ops.work_order.issue', 'ops.work_order.output'],
+    kw: 'production manufacture bom bill of material recipe work order output backflush wip scrap reject',
+    sum: 'Say what an item is made of, make a work order, give the material and record what was made.',
+    steps: [
+      ['Write the bill of material', 'Bills of material, New: pick what is made and enter the materials for a quantity of it, the waste and the cost of work. Someone else approves it.'],
+      ['Make a work order', 'New work order: pick the item, the quantity and the days. The material needed is worked out. Tap Release.'],
+      ['Give the material', 'The store taps Give material. What is planned is filled in; change it to what is really given.'],
+      ['Record the output', 'Enter the good and the rejected quantity. Or tick Take the material by the bill, and it is taken by itself.'],
+      ['Finish', 'The order closes when all is made, or when you tick that this is the last output.']
+    ],
+    ifs: [
+      ['Less was used', 'Tap Material back before the last output.'],
+      ['Work stops for good', 'Tap Close early. The cost still in the work is booked as a production difference.'],
+      ['The recipe changed', 'Open the bill, tap New version and have it approved. Work orders already made keep theirs.']
+    ],
+    tips: ['The cost of the goods is the material really used and the cost of work in the bill. Rejected pieces make the good ones cost more.'],
+    rel: ['mrp', 'stock', 'issue'] },
+
+  { id: 'mrp', g: 'stores', tiles: ['mrp'], icon: 'hub', pages: ['mrp'], t: 'Material planning', by: ['ops.mrp.plan'],
+    kw: 'mrp planning shortage requirement buy make explode',
+    sum: 'Shows what will be short for the open orders and work orders, what to make or buy, and by when.',
+    steps: [
+      ['Open it', 'It is worked out fresh each time, also for the materials of the materials.'],
+      ['Read a line', 'Needed, In store and Coming explain the quantity; the numbers under it are the orders that need it.'],
+      ['Tick and make', 'Tick lines, change a quantity if you like and tap Make these: one draft request to buy, and planned work orders.']
+    ],
+    ifs: [
+      ['A line is red', 'It should have been started already. Begin with these.'],
+      ['The days are wrong', 'Set the days it takes on the bill of material, or the lead days of the vendor.']
+    ],
+    tips: ['Orders without a promised day count as needed today.'],
+    rel: ['production', 'request', 'order'] },
+
   { id: 'rfq', g: 'purchase', by: ['purchase.rfq.create'], tiles: ['rfq'], icon: 'contract_edit', pages: ['rfqs', 'rfqView'], t: 'Requests for quotation (RFQ)', flow: 'p2p',
     kw: 'rfq quotation quote invite vendors compare landed cost award lowest letter',
     sum: 'Ask several vendors for prices, compare them by landed cost and award the best.',

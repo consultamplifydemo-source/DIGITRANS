@@ -115,6 +115,8 @@ var TILES = [
   { a: 'tasks', p: 'wf.task.view', mod: 'X5', g: 'mywork', page: 'tasks' },   // Drop 13.2
   { a: 'messages', p: 'wf.message.view', mod: 'X8', g: 'mywork', page: 'messages' },
   { a: 'announcements', p: 'wf.announcement.view', mod: 'X8', g: 'mywork', page: 'announcements' },
+  { a: 'production', p: 'ops.work_order.view', mod: 'PRD', g: 'stores', page: 'production' },   // Drop 14.1
+  { a: 'mrp', p: 'ops.mrp.plan', mod: 'MRP', g: 'stores', page: 'mrp' },
   { a: 'budgets', mod: 'X7', test: function (u) { return typeof dtBudSees_ === 'function' && dtBudOn_(u) && dtBudSees_(u); }, g: 'accounts', page: 'budgets' },   // Drop 11.1
   { a: 'audit_room', p: 'fin.audit_query.view', g: 'accounts', page: 'auditRoom' },   // Drop 10.9
   { a: 'period_end', p: 'fin.period_lock.view', g: 'accounts', page: 'periodEnd' },   // Drop 10.8
@@ -221,6 +223,7 @@ function api(action, payload, token) {
       (typeof ASIDE_ACTIONS !== 'undefined' && ASIDE_ACTIONS[action]) ||
       (typeof CRM_ACTIONS !== 'undefined' && CRM_ACTIONS[action]) ||
       (typeof WORK_ACTIONS !== 'undefined' && WORK_ACTIONS[action]) ||
+      (typeof PRODUCTION_ACTIONS !== 'undefined' && PRODUCTION_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||

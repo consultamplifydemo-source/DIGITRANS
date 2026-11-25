@@ -89,7 +89,7 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "reopen_reason|text||||||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
- "document_type|text|Y||sales_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset,borrowing,investment|||More types added per phase",
+ "document_type|text|Y||sales_order,work_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset,borrowing,investment|||More types added per phase",
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
  "pattern|text|Y|||||The company's own format, e.g. INV/{FY}/#### . Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY}, {YY}, {MM}; # marks the running number and its digits",
  "next_number|integer|Y|||||Read and incremented inside the lock; restarts with each financial year's series",
@@ -2883,6 +2883,65 @@ t("fin","gst_amendment","GSTR-1 correction","D2","C2",True,False,"none","","comp
  "port_code|text||||||",
  "reason|text|Y|||||",
  "status|text|Y||open,cancelled|||",
+])
+t("ops","bom","Bill of material","D5","PRD",True,False,"none","","company",False,[
+ "item_id|uuid|Y|mdm.item||||What is made. Drop 14.1",
+ "version_no|smallint|Y|||||",
+ "output_qty|numeric(18,4)|Y|||||Made by the materials of the lines",
+ "conversion_cost|numeric(18,2)|Y|||||Labour and machine cost of one",
+ "lead_days|smallint||||||",
+ "note|text||||||",
+ "prepared_by|uuid|Y|mdm.user||||",
+ "approved_by|uuid||mdm.user||||Someone else",
+ "approved_at|timestamptz||||||",
+ "status|text|Y||draft,active,replaced,cancelled|||",
+])
+t("ops","bom_line","Bill of material line","D5","PRD",True,False,"none","","company",False,[
+ "bom_id|uuid|Y|ops.bom||||",
+ "line_no|smallint|Y|||||",
+ "item_id|uuid|Y|mdm.item||||",
+ "qty|numeric(18,4)|Y|||||Stock unit",
+ "waste_pct|numeric(9,4)||||||",
+])
+t("ops","work_order","Work order","D5","PRD",True,False,"none","wo_no","company",False,[
+ "wo_no|text|Y|||||From number_series. Drop 14.1",
+ "item_id|uuid|Y|mdm.item||||",
+ "bom_id|uuid|Y|ops.bom||||",
+ "qty|numeric(18,4)|Y|||||",
+ "done_qty|numeric(18,4)|Y|||||computed",
+ "rejected_qty|numeric(18,4)|Y|||||computed",
+ "conversion_cost|numeric(18,2)|Y|||||Of one, from the bill",
+ "wip_value|numeric(18,2)|Y|||||computed: cost given and not yet in the output",
+ "start_on|date||||||",
+ "due_on|date||||||",
+ "from_location_id|uuid|Y|mdm.location||||",
+ "to_location_id|uuid|Y|mdm.location||||",
+ "sales_order_id|uuid||sales.sales_order||||",
+ "note|text||||||",
+ "closed_on|date||||||",
+ "status|text|Y||planned,released,in_progress,completed,closed,cancelled|||",
+], unique="company_id,wo_no")
+t("ops","wo_line","Work order material","D5","PRD",True,False,"none","","company",False,[
+ "work_order_id|uuid|Y|ops.work_order||||",
+ "line_no|smallint|Y|||||",
+ "item_id|uuid|Y|mdm.item||||",
+ "plan_qty|numeric(18,4)|Y|||||",
+ "issued_qty|numeric(18,4)|Y|||||computed",
+ "issued_value|numeric(18,2)|Y|||||computed",
+ "returned_qty|numeric(18,4)|Y|||||computed",
+ "returned_value|numeric(18,2)|Y|||||computed",
+ "note|text||||||",
+])
+t("ops","wo_output","Work order output","D5","PRD",True,False,"none","","company",False,[
+ "work_order_id|uuid|Y|ops.work_order||||",
+ "output_date|date|Y|||||",
+ "good_qty|numeric(18,4)|Y|||||",
+ "rejected_qty|numeric(18,4)|Y|||||Normal loss: its cost is in the good output",
+ "reason|text||||||",
+ "batch_no|text||||||",
+ "lot_id|uuid||purchase.stock_lot||||",
+ "material_value|numeric(18,2)|Y|||||computed",
+ "value|numeric(18,2)|Y|||||computed",
 ])
 t("rpt","monthly_fact","Monthly figure","D1","C10",True,False,"none","","company",False,[
  "period|char(7)|Y|||||YYYY-MM. Drop 12.1",

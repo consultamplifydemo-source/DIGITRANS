@@ -33,7 +33,7 @@ DEPT_ROLES = {"D1":{"L1":"OWNER","L2":"GM"},"D2":{"L2":"ACC_MGR","L3":"ACCOUNTAN
               "D4":{"L2":"STORE_MGR","L3":"STOREKEEPER"},"D5":{"L3":"PROD_SUP"},"D6":{"L2":"HR_MGR","L3":"HR_EXEC"}}
 
 # ---------------- permissions ----------------
-SYSTEM_WRITTEN = {"purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
+SYSTEM_WRITTEN = {"ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
                   "fin.open_item","wf.audit_log","wf.audit_heartbeat","wf.notification","wf.approval_step","wf.project","wf.task_note","wf.conversation","wf.conversation_member","wf.announcement_read","sales.delivery_line",
                   "sales.invoice_line","sales.so_line","wf.approval_request",
                   "purchase.purchase_request_line","purchase.supplier_quote_line","purchase.po_line","purchase.grn_line","purchase.bill_line",
@@ -109,6 +109,10 @@ EXTRA = [
  ("fin.budget.approve","X7","approve","Approve a budget or a revision (not one you prepared)","D1"),
  ("fin.budget_exception.approve","X7","approve","Allow spending over a budget (not your own request)","D1"),
  ("wf.task.view_all","X5","approve","See everyone's tasks (not notes to oneself)","D1"),
+ ("ops.bom.approve","PRD","approve","Approve a bill of material (not one you prepared)","D5"),
+ ("ops.work_order.issue","PRD","edit","Give material to a work order, or take it back","D5"),
+ ("ops.work_order.output","PRD","edit","Record the output of a work order","D5"),
+ ("ops.mrp.plan","MRP","edit","See what is short and plan what to buy and make","D5"),
  ("sales.lead.view_all","C9","approve","See everyone's leads and give them out","D3"),
  ("fin.borrowing.approve","C1","approve","Approve a loan taken (not one you entered)","D1"),
  ("fin.borrowing_txn.post","C1","approve","Post a loan entry (not one you raised), or undo the last one","D2"),
@@ -190,6 +194,13 @@ def grants(role):
             if code in ("wf.task.view","wf.task.create","wf.message.view","wf.message.create","wf.announcement.view"): out.add(code)
             if code == "wf.task.view_all" and role in ("OWNER","GM"): out.add(code)
             if code == "wf.announcement.create" and role in ("OWNER","GM","HR_MGR","HR_EXEC"): out.add(code)
+            continue
+        if tbl.startswith("ops."):   # Drop 14.1, 14.2
+            if act == "view" and tbl in ("ops.bom","ops.bom_line","ops.work_order","ops.wo_line","ops.wo_output") and role in ("OWNER","GM","PROD_SUP","STORE_MGR","STOREKEEPER","ACC_MGR","ACCOUNTANT"): out.add(code)
+            if code in ("ops.bom.create","ops.bom.edit","ops.work_order.create","ops.work_order.edit","ops.work_order.output") and role in ("PROD_SUP","GM"): out.add(code)
+            if code == "ops.work_order.issue" and role in ("STORE_MGR","STOREKEEPER","PROD_SUP"): out.add(code)
+            if code == "ops.bom.approve" and role in ("OWNER","GM"): out.add(code)
+            if code == "ops.mrp.plan" and role in ("PROD_SUP","STORE_MGR","PURCHASE_EXEC","GM"): out.add(code)
             continue
         if code == "mdm.company.create": continue   # Drop 8.6.1: only the two Super admins add a group company
         if code.startswith('cfg.'):
@@ -665,6 +676,8 @@ UI_ACTION = [
  ("tasks","checklist","X5","Tasks","काम","ജോലികൾ"),
  ("messages","forum","X8","Messages","संदेश","സന്ദേശങ്ങൾ"),
  ("announcements","campaign","X8","Announcements","सूचनाएँ","അറിയിപ്പുകൾ"),
+ ("production","precision_manufacturing","PRD","Production","उत्पादन","ഉൽപ്പാദനം"),
+ ("mrp","hub","MRP","Material planning","सामग्री योजना","മെറ്റീരിയൽ ആസൂത്രണം"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
  ("tds_returns","content_cut","C2","TDS and TCS","TDS और TCS","TDS, TCS"),
@@ -3719,6 +3732,55 @@ UI_TEXT = [
  ("opt.people", "People I pick", "चुने हुए लोग", "തിരഞ്ഞെടുത്തവർ"),
  ("opt.published", "Published", "प्रकाशित", "പ്രസിദ്ധീകരിച്ചു"),
  ("opt.group", "Group", "समूह", "ഗ്രൂപ്പ്"),
+ ("pr.orders", "Work orders", "कार्य आदेश", "വർക്ക് ഓർഡറുകൾ"),
+ ("pr.boms", "Bills of material", "सामग्री सूचियाँ", "മെറ്റീരിയൽ ബില്ലുകൾ"),
+ ("pr.new_wo", "New work order", "नया कार्य आदेश", "പുതിയ വർക്ക് ഓർഡർ"),
+ ("pr.new_bom", "New bill of material", "नई सामग्री सूची", "പുതിയ മെറ്റീരിയൽ ബിൽ"),
+ ("pr.new_ver", "New version", "नया संस्करण", "പുതിയ പതിപ്പ്"),
+ ("pr.version", "Version", "संस्करण", "പതിപ്പ്"),
+ ("pr.materials", "materials", "सामग्री", "മെറ്റീരിയലുകൾ"),
+ ("pr.needs", "Materials", "सामग्री", "മെറ്റീരിയലുകൾ"),
+ ("pr.makes", "What is made", "क्या बनता है", "എന്താണ് ഉണ്ടാക്കുന്നത്"),
+ ("pr.out", "Quantity made by these materials", "इस सामग्री से बनी मात्रा", "ഈ മെറ്റീരിയലിൽ നിന്നുള്ള അളവ്"),
+ ("pr.conv", "Labour and machine cost of one", "एक की मज़दूरी और मशीन लागत", "ഒന്നിന്റെ തൊഴിൽ, യന്ത്ര ചെലവ്"),
+ ("pr.days", "Days it takes", "कितने दिन लगते हैं", "എടുക്കുന്ന ദിവസം"),
+ ("pr.waste", "Waste %", "बर्बादी %", "പാഴ് %"),
+ ("pr.add_mat", "Add a material", "सामग्री जोड़ें", "മെറ്റീരിയൽ ചേർക്കുക"),
+ ("pr.unit_now", "Cost of one at today's material prices", "आज के दाम पर एक की लागत", "ഇന്നത്തെ വിലയിൽ ഒന്നിന്റെ ചെലവ്"),
+ ("pr.start", "Start on", "शुरू", "തുടങ്ങുന്നത്"),
+ ("pr.due", "Ready by", "कब तक तैयार", "തയ്യാറാകേണ്ടത്"),
+ ("pr.from", "Material from", "सामग्री कहाँ से", "മെറ്റീരിയൽ എവിടെ നിന്ന്"),
+ ("pr.to", "Goods into", "माल कहाँ", "ഉൽപ്പന്നം എവിടേക്ക്"),
+ ("pr.made", "Made", "बना", "ഉണ്ടാക്കിയത്"),
+ ("pr.rejected", "Rejected", "अस्वीकृत", "തള്ളിയത്"),
+ ("pr.wip", "Cost in the work now", "अभी काम में लागत", "ഇപ്പോൾ ജോലിയിലുള്ള ചെലവ്"),
+ ("pr.release", "Release", "जारी करें", "തുടങ്ങാൻ അനുവദിക്കുക"),
+ ("pr.output", "Record output", "उत्पादन दर्ज करें", "ഉൽപ്പാദനം രേഖപ്പെടുത്തുക"),
+ ("pr.outputs", "Output", "उत्पादन", "ഉൽപ്പാദനം"),
+ ("pr.give", "Give material", "सामग्री दें", "മെറ്റീരിയൽ നൽകുക"),
+ ("pr.back", "Material back", "सामग्री वापस", "മെറ്റീരിയൽ തിരികെ"),
+ ("pr.close", "Close early", "पहले बंद करें", "നേരത്തെ അടയ്ക്കുക"),
+ ("pr.close_note", "The cost still in the work is booked as a production difference. Take material back first if any is left.", "काम में बची लागत उत्पादन अंतर में जाती है। बची सामग्री पहले वापस लें।", "ജോലിയിൽ ബാക്കിയുള്ള ചെലവ് ഉൽപ്പാദന വ്യത്യാസമായി രേഖപ്പെടുത്തും. ബാക്കി മെറ്റീരിയൽ ആദ്യം തിരികെ എടുക്കുക."),
+ ("pr.planned", "Planned", "तय", "നിശ്ചയിച്ചത്"),
+ ("pr.given", "Given", "दिया", "നൽകിയത്"),
+ ("pr.free", "In store", "स्टोर में", "സ്റ്റോറിൽ"),
+ ("pr.extra", "Another material, not planned", "दूसरी सामग्री, जो तय नहीं थी", "നിശ്ചയിക്കാത്ത മറ്റൊരു മെറ്റീരിയൽ"),
+ ("pr.good", "Good", "सही", "നല്ലത്"),
+ ("pr.why_rej", "Why rejected", "क्यों अस्वीकृत", "തള്ളിയതിന്റെ കാരണം"),
+ ("pr.backflush", "Take the material by the bill, for what is not given yet", "जो नहीं दी गई, वह सामग्री सूची से लें", "നൽകാത്ത മെറ്റീരിയൽ ബിൽ പ്രകാരം എടുക്കുക"),
+ ("pr.finish", "This is the last output of this work order", "यह इस आदेश का आखिरी उत्पादन है", "ഈ ഓർഡറിന്റെ അവസാന ഉൽപ്പാദനമാണിത്"),
+ ("pr.mrp_note", "From open orders, work orders and reorder levels, less what is in store and coming. Tick what you want; nothing is made until you tap Make these.", "खुले ऑर्डर, कार्य आदेश और पुनः ऑर्डर स्तर से, स्टोर और आने वाला घटाकर। जो चाहिए उस पर निशान लगाएँ; ये बनाएँ दबाने तक कुछ नहीं बनता।", "തുറന്ന ഓർഡറുകൾ, വർക്ക് ഓർഡറുകൾ, റീഓർഡർ നില എന്നിവയിൽ നിന്ന് സ്റ്റോറിലുള്ളതും വരാനുള്ളതും കുറച്ച്. വേണ്ടത് ടിക്ക് ചെയ്യുക; ഇവ ഉണ്ടാക്കുക അമർത്തുംവരെ ഒന്നും ഉണ്ടാക്കില്ല."),
+ ("pr.to_make", "To make", "बनाना है", "ഉണ്ടാക്കാൻ"),
+ ("pr.to_buy", "To buy", "खरीदना है", "വാങ്ങാൻ"),
+ ("pr.need", "Needed", "ज़रूरत", "ആവശ്യം"),
+ ("pr.coming", "Coming", "आ रहा है", "വരാനുള്ളത്"),
+ ("pr.keep", "Keep", "रखना है", "സൂക്ഷിക്കേണ്ടത്"),
+ ("pr.order_on", "Order on", "कब ऑर्डर करें", "ഓർഡർ ചെയ്യേണ്ടത്"),
+ ("pr.make_these", "Make these", "ये बनाएँ", "ഇവ ഉണ്ടാക്കുക"),
+ ("pr.nothing_short", "Nothing is short", "कुछ कम नहीं", "ഒന്നും കുറവില്ല"),
+ ("opt.released", "Released", "जारी", "അനുവദിച്ചു"),
+ ("opt.work_order", "Work order", "कार्य आदेश", "വർക്ക് ഓർഡർ"),
+ ("grp.production", "Production", "उत्पादन", "ഉൽപ്പാദനം"),
  ("icn.from_group", "From group companies", "समूह की कंपनियों से", "ഗ്രൂപ്പ് കമ്പനികളിൽ നിന്ന്"),
  ("icn.take", "Take it in", "इसे लें", "ഇത് എടുക്കുക"),
  ("icn.their_note", "Their note", "उनका नोट", "അവരുടെ നോട്ട്"),
