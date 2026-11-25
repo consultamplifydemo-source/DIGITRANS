@@ -1052,6 +1052,7 @@ var DROP14_ = {
     ['mrp.buy_days', '7', 'MRP'],
   ],
   series: [
+    ['contract', 'CT/{FY}/####'],
     ['ticket', 'TK/{FY}/####'],
     ['service_job', 'SJ/{FY}/####'],
     ['work_order', 'WO/{FY}/####'],

@@ -120,6 +120,8 @@ var TILES = [
   { a: 'serials', mod: 'SER', test: function (u) { return u.can('purchase.stock_lot.view') && typeof dtSerialTile_ === 'function' && dtSerialTile_(u); }, g: 'stores', page: 'serials' },   // Drop 14.3
   { a: 'tickets', p: 'ops.ticket.view', mod: 'TKT', g: 'sales', page: 'tickets' },   // Drop 15.1
   { a: 'service_jobs', p: 'ops.service_job.view', mod: 'SVC', g: 'sales', page: 'serviceJobs' },
+  { a: 'timesheets', p: 'ops.timesheet.create', mod: 'TMS', g: 'mywork', page: 'timesheets' },   // Drop 15.3
+  { a: 'contracts2', p: 'sales.contract.view', mod: 'X6', g: 'sales', page: 'contracts2' },   // Drop 16.1
   { a: 'budgets', mod: 'X7', test: function (u) { return typeof dtBudSees_ === 'function' && dtBudOn_(u) && dtBudSees_(u); }, g: 'accounts', page: 'budgets' },   // Drop 11.1
   { a: 'audit_room', p: 'fin.audit_query.view', g: 'accounts', page: 'auditRoom' },   // Drop 10.9
   { a: 'period_end', p: 'fin.period_lock.view', g: 'accounts', page: 'periodEnd' },   // Drop 10.8
@@ -229,6 +231,7 @@ function api(action, payload, token) {
       (typeof PRODUCTION_ACTIONS !== 'undefined' && PRODUCTION_ACTIONS[action]) ||
       (typeof SERIAL_ACTIONS !== 'undefined' && SERIAL_ACTIONS[action]) ||
       (typeof SERVICE_ACTIONS !== 'undefined' && SERVICE_ACTIONS[action]) ||
+      (typeof BILLING_ACTIONS !== 'undefined' && BILLING_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||

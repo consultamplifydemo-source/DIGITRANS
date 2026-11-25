@@ -33,7 +33,7 @@ DEPT_ROLES = {"D1":{"L1":"OWNER","L2":"GM"},"D2":{"L2":"ACC_MGR","L3":"ACCOUNTAN
               "D4":{"L2":"STORE_MGR","L3":"STOREKEEPER"},"D5":{"L3":"PROD_SUP"},"D6":{"L2":"HR_MGR","L3":"HR_EXEC"}}
 
 # ---------------- permissions ----------------
-SYSTEM_WRITTEN = {"ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
+SYSTEM_WRITTEN = {"ops.milestone","ops.project_rate","sales.contract_line","sales.contract_bill","ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
                   "fin.open_item","wf.audit_log","wf.audit_heartbeat","wf.notification","wf.approval_step","wf.project","wf.task_note","wf.conversation","wf.conversation_member","wf.announcement_read","sales.delivery_line",
                   "sales.invoice_line","sales.so_line","wf.approval_request",
                   "purchase.purchase_request_line","purchase.supplier_quote_line","purchase.po_line","purchase.grn_line","purchase.bill_line",
@@ -115,6 +115,8 @@ EXTRA = [
  ("ops.mrp.plan","MRP","edit","See what is short and plan what to buy and make","D5"),
  ("purchase.stock_lot.serial","SER","edit","Register serial numbers, and correct one","D4"),
  ("ops.ticket.assign","TKT","approve","Give tickets out and see the ticket report","D5"),
+ ("ops.timesheet.approve","TMS","approve","Approve hours of people on any project (not your own)","D5"),
+ ("sales.contract.approve","X6","approve","Approve a contract (not one you prepared), or end one","D3"),
  ("sales.lead.view_all","C9","approve","See everyone's leads and give them out","D3"),
  ("fin.borrowing.approve","C1","approve","Approve a loan taken (not one you entered)","D1"),
  ("fin.borrowing_txn.post","C1","approve","Post a loan entry (not one you raised), or undo the last one","D2"),
@@ -196,6 +198,19 @@ def grants(role):
             if code in ("wf.task.view","wf.task.create","wf.message.view","wf.message.create","wf.announcement.view"): out.add(code)
             if code == "wf.task.view_all" and role in ("OWNER","GM"): out.add(code)
             if code == "wf.announcement.create" and role in ("OWNER","GM","HR_MGR","HR_EXEC"): out.add(code)
+            continue
+        if tbl in ("ops.timesheet",):   # Drop 15.3
+            if code in ("ops.timesheet.view","ops.timesheet.create"): out.add(code)
+            if code == "ops.timesheet.approve" and role in ("OWNER","GM"): out.add(code)
+            continue
+        if tbl in ("ops.project_deal","ops.milestone","ops.project_rate"):
+            if act == "view" and role in ("OWNER","GM","SALES_MGR","SALES_EXEC","ACC_MGR","ACCOUNTANT"): out.add(code)
+            if code in ("ops.project_deal.create","ops.project_deal.edit") and role in ("GM","SALES_MGR"): out.add(code)
+            continue
+        if tbl in ("sales.contract","sales.contract_line","sales.contract_bill"):   # Drop 16.1
+            if act == "view" and role in ("OWNER","GM","SALES_MGR","SALES_EXEC","ACC_MGR","ACCOUNTANT","PURCHASE_EXEC","STORE_MGR"): out.add(code)
+            if code in ("sales.contract.create","sales.contract.edit") and role in ("GM","SALES_MGR","SALES_EXEC","PURCHASE_EXEC"): out.add(code)
+            if code == "sales.contract.approve" and role in ("OWNER","GM","SALES_MGR"): out.add(code)
             continue
         if tbl.startswith("ops."):   # Drop 14.1, 14.2
             if act == "view" and tbl in ("ops.bom","ops.bom_line","ops.work_order","ops.wo_line","ops.wo_output") and role in ("OWNER","GM","PROD_SUP","STORE_MGR","STOREKEEPER","ACC_MGR","ACCOUNTANT"): out.add(code)
@@ -466,7 +481,7 @@ JOB_ROLES = [
  ("ECOM_EXEC","E-commerce Executive","D3","L3","ECM","SALES_MGR","","ECM:work,MKP:work", "", "", "Online store orders, fulfilment and marketplace settlements"),
  ("EXIM_EXEC","Export-Import Executive","D3","L3","EXIM","SALES_MGR","","EXIM:work", "", "", "Export and import documents and foreign exchange"),
  ("COMMISSION_ADMIN","Commission Administrator","D3","L3","COM","SALES_MGR","","COM:work", "", "", "Works out and records sales commissions"),
- ("SUBSCRIPTION_EXEC","Subscription Billing Executive","D3","L3","SUB","SALES_MGR","","SUB:work", "", "", "Recurring plans, renewals and their bills"),
+ ("SUBSCRIPTION_EXEC","Subscription Billing Executive","D3","L3","SUB","SALES_MGR","","SUB:work", "sales.contract.view,sales.contract.create,sales.contract.edit,sales.sales_order.create,sales.sales_order.view,sales.so_line.view", "", "Recurring plans, renewals and their bills"),
  ("LOYALTY_EXEC","Membership & Loyalty Executive","D3","L3","LOY","MKT_MGR","","LOY:work", "", "", "Members, points and rewards"),
  ("FRANCHISE_MGR","Franchise Manager","D3","L2","FRN","GM","","FRN:full", "wf.approval_request.approve", "", "Franchisees, their sales and royalties"),
  ("PROPERTY_MGR","Property & Leasing Manager","D3","L2","PRP","GM","","PRP:full", "wf.approval_request.approve", "", "Listings, leases and rent collection"),
@@ -530,7 +545,7 @@ def basic_job():
     for code, mod, act, desc, dept in perms:
         t = tbl_of(code)
         if act == "view" and ((t.startswith("mdm.") and t not in SENSITIVE_TBL) or t in ("wf.approval_request","wf.approval_step","wf.notification","wf.delegation","wf.alert_rule","purchase.purchase_request","purchase.purchase_request_line")): out.add(code)
-        if code in ("wf.task.view","wf.task.create","wf.message.view","wf.message.create","wf.announcement.view","wf.approval_request.cancel","wf.check_record.create","wf.check_record.view","wf.check_record_line.view","purchase.purchase_request.create","purchase.purchase_request.edit","purchase.purchase_request.cancel"): out.add(code)
+        if code in ("wf.task.view","wf.task.create","wf.message.view","wf.message.create","wf.announcement.view","ops.timesheet.view","ops.timesheet.create","wf.approval_request.cancel","wf.check_record.create","wf.check_record.view","wf.check_record_line.view","purchase.purchase_request.create","purchase.purchase_request.edit","purchase.purchase_request.cancel"): out.add(code)
     return out
 BASIC_JOB = basic_job()
 def job_grants(j):
@@ -689,6 +704,8 @@ UI_ACTION = [
  ("serials","barcode","SER","Serial numbers","सीरियल नंबर","സീരിയൽ നമ്പറുകൾ"),
  ("tickets","support_agent","TKT","Tickets","टिकट","ടിക്കറ്റുകൾ"),
  ("service_jobs","home_repair_service","SVC","Service jobs","सर्विस काम","സർവീസ് ജോലികൾ"),
+ ("timesheets","schedule","TMS","Timesheets","समय पत्रक","ടൈംഷീറ്റുകൾ"),
+ ("contracts2","handshake","X6","Agreements","अनुबंध","കരാറുകൾ"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
  ("tds_returns","content_cut","C2","TDS and TCS","TDS और TCS","TDS, TCS"),
@@ -3895,6 +3912,73 @@ UI_TEXT = [
  ("opt.ticket", "Ticket", "टिकट", "ടിക്കറ്റ്"),
  ("opt.service_job", "Service job", "सर्विस काम", "സർവീസ് ജോലി"),
  ("opt.issue_service", "Used in service", "सर्विस में लगा", "സർവീസിൽ ഉപയോഗിച്ചു"),
+ ("bg.week", "My hours", "मेरे घंटे", "എന്റെ മണിക്കൂറുകൾ"),
+ ("bg.approve", "To approve", "मंज़ूर करने हैं", "അംഗീകരിക്കാൻ"),
+ ("bg.before", "Week before", "पिछला हफ़्ता", "കഴിഞ്ഞ ആഴ്ച"),
+ ("bg.after", "Week after", "अगला हफ़्ता", "അടുത്ത ആഴ്ച"),
+ ("bg.h", "hours", "घंटे", "മണിക്കൂർ"),
+ ("bg.hours", "Hours", "घंटे", "മണിക്കൂറുകൾ"),
+ ("bg.did", "What you did", "क्या किया", "ചെയ്തത്"),
+ ("bg.billable", "To be billed to the customer", "ग्राहक से लेना है", "ഉപഭോക്താവിന് ബിൽ ചെയ്യണം"),
+ ("bg.not_billed", "Not billed", "बिल नहीं", "ബിൽ ചെയ്യില്ല"),
+ ("bg.no_project", "You are on no project yet", "आप अभी किसी परियोजना में नहीं", "നിങ്ങൾ ഇതുവരെ ഒരു പ്രോജക്ടിലുമില്ല"),
+ ("bg.send", "Send these hours", "ये घंटे भेजें", "ഈ മണിക്കൂറുകൾ അയയ്ക്കുക"),
+ ("bg.all", "Tick all", "सब चुनें", "എല്ലാം ടിക്ക് ചെയ്യുക"),
+ ("bg.billing", "Billing", "बिलिंग", "ബില്ലിംഗ്"),
+ ("bg.deal", "Billing agreement", "बिलिंग समझौता", "ബില്ലിംഗ് ധാരണ"),
+ ("bg.no_deal", "No billing agreement yet", "अभी बिलिंग समझौता नहीं", "ബില്ലിംഗ് ധാരണ ഇതുവരെയില്ല"),
+ ("bg.value", "Agreed price, before tax", "तय दाम, टैक्स से पहले", "നിശ്ചയിച്ച വില, നികുതിക്ക് മുമ്പ്"),
+ ("bg.rate", "Rate of an hour", "एक घंटे का दाम", "മണിക്കൂറിന്റെ നിരക്ക്"),
+ ("bg.own_rates", "Own rate of a person (blank: the rate above)", "व्यक्ति का अपना दाम (खाली: ऊपर का दाम)", "വ്യക്തിയുടെ നിരക്ക് (ശൂന്യം: മുകളിലെ നിരക്ക്)"),
+ ("bg.service", "Service item on the bill", "बिल पर सेवा आइटम", "ബില്ലിലെ സേവന ഇനം"),
+ ("bg.milestones", "Milestones", "पड़ाव", "നാഴികക്കല്ലുകൾ"),
+ ("bg.add_ms", "Add a milestone", "पड़ाव जोड़ें", "നാഴികക്കല്ല് ചേർക്കുക"),
+ ("bg.reach", "Reached", "पूरा हुआ", "എത്തി"),
+ ("bg.reached", "Reached", "पूरा हुआ", "എത്തിയത്"),
+ ("bg.ordered", "Ordered", "ऑर्डर हुआ", "ഓർഡർ ആയത്"),
+ ("bg.to_bill", "Approved, not billed yet", "मंज़ूर, बिल बाकी", "അംഗീകരിച്ചു, ബിൽ ചെയ്തില്ല"),
+ ("bg.sent_h", "Sent", "भेजे", "അയച്ചത്"),
+ ("bg.ok_h", "Approved", "मंज़ूर", "അംഗീകരിച്ചത്"),
+ ("bg.open_h", "Not billed", "बिल बाकी", "ബിൽ ചെയ്യാത്തത്"),
+ ("bg.billed_h", "Billed", "बिल हुआ", "ബിൽ ചെയ്തത്"),
+ ("bg.tab_active", "Running", "चालू", "നടപ്പിലുള്ളവ"),
+ ("bg.tab_soon", "Ending", "समाप्त होने वाले", "അവസാനിക്കുന്നവ"),
+ ("bg.tab_old", "Old", "पुराने", "പഴയവ"),
+ ("bg.per_month", "Billed a month, before tax", "हर महीने बिल, टैक्स से पहले", "മാസം ബിൽ, നികുതിക്ക് മുമ്പ്"),
+ ("bg.new_ct", "New agreement", "नया अनुबंध", "പുതിയ കരാർ"),
+ ("bg.title", "What it is for", "किस लिए", "എന്തിന്"),
+ ("bg.side", "With a", "किसके साथ", "ആരുമായി"),
+ ("bg.party", "Party", "पार्टी", "കക്ഷി"),
+ ("bg.end", "Until (blank: no end)", "कब तक (खाली: अंत नहीं)", "എന്നുവരെ (ശൂന്യം: അവസാനമില്ല)"),
+ ("bg.until", "Until", "कब तक", "എന്നുവരെ"),
+ ("bg.no_end", "no end", "अंत नहीं", "അവസാനമില്ല"),
+ ("bg.notice", "Remind this many days before", "इतने दिन पहले याद दिलाएँ", "ഇത്ര ദിവസം മുമ്പ് ഓർമ്മിപ്പിക്കുക"),
+ ("bg.ct_value", "Value of the agreement", "अनुबंध का मूल्य", "കരാറിന്റെ മൂല്യം"),
+ ("bg.recurring", "Recurring bill", "बार-बार बिल", "ആവർത്തിക്കുന്ന ബിൽ"),
+ ("bg.every", "Bill", "बिल", "ബിൽ"),
+ ("bg.no_bill", "Not by itself", "अपने आप नहीं", "തനിയെ വേണ്ട"),
+ ("bg.raise", "Raise prices at renewal by %", "नवीनीकरण पर दाम बढ़ाएँ %", "പുതുക്കുമ്പോൾ വില കൂട്ടുക %"),
+ ("bg.arrears", "Bill at the end of each period", "हर अवधि के अंत में बिल", "ഓരോ കാലയളവിന്റെയും അവസാനം ബിൽ"),
+ ("bg.price_tax", "Price, before tax", "दाम, टैक्स से पहले", "വില, നികുതിക്ക് മുമ്പ്"),
+ ("bg.add_item", "Add an item", "आइटम जोड़ें", "ഇനം ചേർക്കുക"),
+ ("bg.next", "Next bill on", "अगला बिल", "അടുത്ത ബിൽ"),
+ ("bg.bill_now", "Make the order now", "अभी ऑर्डर बनाएँ", "ഇപ്പോൾ ഓർഡർ ഉണ്ടാക്കുക"),
+ ("bg.renew", "Renew", "नवीनीकरण", "പുതുക്കുക"),
+ ("bg.end_it", "End the agreement", "अनुबंध समाप्त करें", "കരാർ അവസാനിപ്പിക്കുക"),
+ ("opt.fixed", "Fixed price", "तय दाम", "നിശ്ചിത വില"),
+ ("opt.hourly", "By the hour", "घंटे से", "മണിക്കൂർ പ്രകാരം"),
+ ("opt.reached", "Reached", "पूरा हुआ", "എത്തി"),
+ ("opt.service_contract", "Service agreement", "सेवा अनुबंध", "സേവന കരാർ"),
+ ("opt.subscription", "Subscription", "सदस्यता", "സബ്സ്ക്രിപ്ഷൻ"),
+ ("opt.rental", "Rental", "किराया", "വാടക"),
+ ("opt.supply", "Supply", "आपूर्ति", "വിതരണം"),
+ ("opt.lease", "Lease", "पट्टा", "പാട്ടം"),
+ ("opt.other_contract", "Other", "अन्य", "മറ്റുള്ളവ"),
+ ("opt.monthly_bill", "Every month", "हर महीने", "എല്ലാ മാസവും"),
+ ("opt.quarterly_bill", "Every quarter", "हर तिमाही", "മൂന്ന് മാസത്തിലൊരിക്കൽ"),
+ ("opt.half_yearly_bill", "Every half year", "हर छमाही", "ആറ് മാസത്തിലൊരിക്കൽ"),
+ ("opt.yearly_bill", "Every year", "हर साल", "എല്ലാ വർഷവും"),
+ ("opt.run_out", "Run out", "समय पूरा", "കാലാവധി കഴിഞ്ഞു"),
  ("icn.from_group", "From group companies", "समूह की कंपनियों से", "ഗ്രൂപ്പ് കമ്പനികളിൽ നിന്ന്"),
  ("icn.take", "Take it in", "इसे लें", "ഇത് എടുക്കുക"),
  ("icn.their_note", "Their note", "उनका नोट", "അവരുടെ നോട്ട്"),

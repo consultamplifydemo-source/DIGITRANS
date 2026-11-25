@@ -89,7 +89,7 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "reopen_reason|text||||||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
- "document_type|text|Y||sales_order,ticket,service_job,work_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset,borrowing,investment|||More types added per phase",
+ "document_type|text|Y||sales_order,contract,ticket,service_job,work_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset,borrowing,investment|||More types added per phase",
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
  "pattern|text|Y|||||The company's own format, e.g. INV/{FY}/#### . Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY}, {YY}, {MM}; # marks the running number and its digits",
  "next_number|integer|Y|||||Read and incremented inside the lock; restarts with each financial year's series",
@@ -3020,6 +3020,84 @@ t("ops","service_part","Service part","D5","SVC",True,False,"none","","company",
  "free|boolean|Y|||||",
  "stock_ledger_id|uuid||purchase.stock_ledger||||computed",
 ])
+t("ops","project_deal","Project billing agreement","D5","PRJ",True,False,"none","","company",False,[
+ "project_id|uuid|Y|wf.project||||One a project. Drop 15.3",
+ "party_id|uuid|Y|mdm.party||||The customer",
+ "item_id|uuid|Y|mdm.item||||The service on the bill",
+ "kind|text|Y||fixed,hourly|||",
+ "value|numeric(18,2)||||||Before tax",
+ "default_rate|numeric(18,2)||||||Of an hour, before tax",
+ "customer_po|text||||||",
+], unique="project_id")
+t("ops","milestone","Milestone","D5","PRJ",True,False,"none","","company",False,[
+ "project_deal_id|uuid|Y|ops.project_deal||||",
+ "line_no|smallint|Y|||||",
+ "name|text|Y|||||",
+ "amount|numeric(18,2)|Y|||||Before tax",
+ "due_on|date||||||",
+ "status|text|Y||planned,reached,ordered|||",
+ "reached_on|date||||||",
+ "sales_order_id|uuid||sales.sales_order||||",
+])
+t("ops","project_rate","Rate of a person","D5","PRJ",True,False,"none","","company",False,[
+ "project_deal_id|uuid|Y|ops.project_deal||||",
+ "user_id|uuid|Y|mdm.user||||",
+ "rate|numeric(18,2)|Y|||||",
+])
+t("ops","timesheet","Timesheet","D5","TMS",True,False,"none","","own_or_approver",False,[
+ "user_id|uuid|Y|mdm.user||||Drop 15.3",
+ "work_date|date|Y|||||",
+ "project_id|uuid|Y|wf.project||||",
+ "hours|numeric(9,4)|Y|||||",
+ "note|text||||||",
+ "billable|boolean|Y|||||",
+ "status|text|Y||draft,sent,approved,rejected|||",
+ "decided_by|uuid||mdm.user||||",
+ "reject_note|text||||||",
+ "sales_order_id|uuid||sales.sales_order||||The order it was billed with",
+])
+t("sales","contract","Contract","D3","X6",True,False,"none","contract_no","company",False,[
+ "contract_no|text|Y|||||From number_series. Drop 16.1",
+ "title|text|Y|||||",
+ "party_id|uuid|Y|mdm.party||||",
+ "side|text|Y||customer,vendor|||",
+ "kind|text|Y||service_contract,subscription,rental,supply,lease,other_contract|||",
+ "start_on|date|Y|||||",
+ "end_on|date||||||Blank = no end",
+ "value|numeric(18,2)||||||",
+ "notice_days|smallint|Y|||||Told this many days before the end",
+ "owner_user_id|uuid|Y|mdm.user||||Orders are made in this person's name",
+ "note|text||||||",
+ "attachments|jsonb||||||",
+ "bill_every|text|||monthly_bill,quarterly_bill,half_yearly_bill,yearly_bill|SUB||",
+ "bill_day|smallint||||SUB||",
+ "in_arrears|boolean|Y|||||Billed at the end of the period",
+ "raise_pct|numeric(9,4)||||SUB||",
+ "period_from|date||||SUB||computed: the next period to bill",
+ "next_bill_on|date||||SUB||computed",
+ "renewed|smallint|Y|||||",
+ "told_on|date||||||",
+ "last_problem|text||||||",
+ "prepared_by|uuid|Y|mdm.user||||",
+ "approved_by|uuid||mdm.user||||Someone else",
+ "approved_at|timestamptz||||||",
+ "end_note|text||||||",
+ "status|text|Y||draft,active,ended,cancelled|||",
+], unique="company_id,contract_no")
+t("sales","contract_line","Contract line","D3","SUB",True,False,"none","","company",False,[
+ "contract_id|uuid|Y|sales.contract||||",
+ "line_no|smallint|Y|||||",
+ "item_id|uuid|Y|mdm.item||||",
+ "qty|numeric(18,4)|Y|||||",
+ "uom_code|text|Y|mdm.uom||||",
+ "price|numeric(18,2)|Y|||||Before tax",
+])
+t("sales","contract_bill","Contract period billed","D3","SUB",True,False,"none","","company",False,[
+ "contract_id|uuid|Y|sales.contract||||",
+ "period_from|date|Y|||||",
+ "period_to|date|Y|||||",
+ "sales_order_id|uuid|Y|sales.sales_order||||",
+], unique="contract_id,period_from")
 t("rpt","monthly_fact","Monthly figure","D1","C10",True,False,"none","","company",False,[
  "period|char(7)|Y|||||YYYY-MM. Drop 12.1",
  "measure|text|Y||sales,orders,margin,purchases,received,paid,income,expense,profit,receivable,overdue,payable,stock,headcount,payroll|||",

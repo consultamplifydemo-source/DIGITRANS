@@ -37,7 +37,7 @@ var WORK_ACTIONS = {
 var TK_OPEN_ = ['open', 'in_progress', 'waiting', 'to_check'];
 var TK_REPEAT_ = ['every_day', 'every_week', 'every_month', 'every_quarter', 'every_year'];
 /** Records a task or a conversation can be about: table → the column that names it. */
-var WK_RECORDS_ = { 'ops.ticket': 'ticket_no', 'ops.service_job': 'job_no', 'ops.work_order': 'wo_no', 'sales.sales_order': 'so_no', 'sales.quotation': 'quote_no', 'sales.lead': 'name', 'sales.invoice': 'invoice_no', 'purchase.purchase_order': 'po_no', 'purchase.purchase_request': 'pr_no', 'purchase.supplier_bill': 'bill_no', 'mdm.party': 'name' };
+var WK_RECORDS_ = { 'sales.contract': 'contract_no', 'ops.ticket': 'ticket_no', 'ops.service_job': 'job_no', 'ops.work_order': 'wo_no', 'sales.sales_order': 'so_no', 'sales.quotation': 'quote_no', 'sales.lead': 'name', 'sales.invoice': 'invoice_no', 'purchase.purchase_order': 'po_no', 'purchase.purchase_request': 'pr_no', 'purchase.supplier_bill': 'bill_no', 'mdm.party': 'name' };
 
 /* ---------------------------------------------------------------- shared */
 function dtWkJson_(v) { var x = v; if (typeof v === 'string') { try { x = JSON.parse(v || '[]'); } catch (e) { x = []; } } return Array.isArray(x) ? x : []; }
@@ -230,7 +230,7 @@ function apiPjGet_(p, user) {
   var sc = dtTkScope_(user), names = dtNames_(), out = { people: dtWkPeople_(user, 'wf.task.view'), can: dtTkCan_(user), today: dtYmd_(dtDay_()), me: user.id, project: null };
   if (!p.id) return out;
   var x = sc.projects[p.id]; if (!x || !(sc.all || dtPjIn_(x, user))) throw new DtError('not_found', 'Not found');
-  out.project = Object.assign(dtPjRow_(x, names), { version: x.version, leadId: x.lead_user_id, start: x.start_on ? dtYmd_(x.start_on) : '', note: x.note || '', members: dtWkJson_(x.member_ids).map(function (m) { return { id: m, name: names[m] || '' }; }), canEdit: x.lead_user_id === user.id || x.created_by === user.id || sc.all });
+  out.project = Object.assign(dtPjRow_(x, names), { version: x.version, leadId: x.lead_user_id, start: x.start_on ? dtYmd_(x.start_on) : '', note: x.note || '', members: dtWkJson_(x.member_ids).map(function (m) { return { id: m, name: names[m] || '' }; }), canEdit: x.lead_user_id === user.id || x.created_by === user.id || sc.all, canBill: user.can('ops.project_deal.view') });
   out.rows = Store.find('wf.task', function (t) { return t.project_id === x.id && t.status !== 'cancelled'; }).map(function (t) { return dtTkRow_(t, names, sc); }).sort(function (a, b) { return (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || dtTkOrder_(a, b); });
   return out;
 }

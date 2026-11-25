@@ -455,6 +455,25 @@ var HELP_TOPICS = [
     ],
     rel: ['deliver', 'bill', 'approve', 'party'] },
 
+  { id: 'contracts2', g: 'sales', tiles: ['contracts2'], icon: 'handshake', pages: ['contracts2', 'contractView2', 'contractForm2', 'projectBill', 'projectBillForm'], t: 'Agreements and project billing', by: ['sales.contract.create', 'sales.contract.approve'],
+    kw: 'contract agreement subscription recurring amc rental renew billing milestone project hourly',
+    sum: 'Agreements with customers and vendors, the bills that come again and again, and the billing of projects.',
+    steps: [
+      ['Make an agreement', 'Tap New agreement: what for, with whom, from and until, and attach the signed paper.'],
+      ['Recurring bill', 'For a customer, pick how often to bill and enter the items and prices before tax.'],
+      ['Approval', 'Someone else approves it. Then it runs.'],
+      ['The bills', 'On the day, a draft order is made by itself and the person who looks after it is told: confirm, deliver and bill it as any order.'],
+      ['Renew or end', 'Before the end you are reminded. Tap Renew, with higher prices if agreed, or End the agreement.'],
+      ['Project billing', 'Tasks, Projects, the project, Billing: agree a fixed price in milestones or a rate of an hour. Reached milestones and approved hours become orders.']
+    ],
+    ifs: [
+      ['It ends inside a period', 'The last bill is for the days until the end.'],
+      ['The order was not made', 'The managers are told why. Put it right and tap Make the order now.'],
+      ['A price above or below the list', 'The order asks for approval as any order does.']
+    ],
+    tips: ['Bills a month at the top counts quarterly and yearly bills by the month.'],
+    rel: ['order', 'bill', 'tasks', 'timesheets'] },
+
   { id: 'tickets', g: 'sales', tiles: ['tickets'], icon: 'support_agent', pages: ['tickets', 'ticketView', 'ticketForm'], t: 'Tickets', by: ['ops.ticket.create', 'ops.ticket.assign'],
     kw: 'ticket support complaint helpdesk sla customer call answer late',
     sum: 'Every question or complaint of a customer, who looks after it, and by when it must be answered and solved.',
@@ -1329,6 +1348,21 @@ var HELP_TOPICS = [
     ],
     tips: ['Ask to confirm only what people must really know.'],
     rel: ['messages', 'notices'] },
+
+  { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
+    kw: 'timesheet hours project work billable approve week',
+    sum: 'Your hours on projects, day by day, and their approval.',
+    steps: [
+      ['Enter your hours', 'Tap + on the day, pick the project, enter the hours and what you did.'],
+      ['Send', 'At the end of the week tap Send these hours.'],
+      ['Approve', 'The project lead ticks the hours under To approve and tags them approved, or sends them back with the reason.']
+    ],
+    ifs: [
+      ['My project is not listed', 'Ask its lead to add you under People.'],
+      ['They came back', 'Change them and send again.']
+    ],
+    tips: ['Hours not for the customer: take the tick off To be billed.'],
+    rel: ['tasks', 'contracts2'] },
 
   { id: 'exp_claims', g: 'mywork', tiles: ['exp_claims'], icon: 'receipt', pages: ['expClaims', 'expClaimForm', 'expClaimView'], t: 'Expense claims', by: ['fin.expense_claim.approve', 'fin.expense_claim.pay'],
     kw: 'expense claim reimbursement travel bus taxi own vehicle scooter km lodging food phone bill repay salary',
