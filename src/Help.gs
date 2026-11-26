@@ -1766,7 +1766,7 @@ var HELP_TOPICS = [
     steps: [
       ['Start', 'Tap Parties, then New. Say whether it is a customer, a vendor or both.'],
       ['Enter the details', 'Trade name (as they are known) and legal name (as on their GST or PAN; printed on documents), legal form, GST registration and number, PAN and their business.'],
-      ['Address and contacts', 'Choose the country first: it sets the dialling code and address format. Add phones and emails, and a contact person.'],
+      ['Address and contacts', 'Choose the country first: it sets the dialling code and address format. Add the party\'s own phones and emails. Under Contact people, add each person you deal with there: name, designation, what they deal with (sales, purchase, accounts, dispatch) and their mobile and email; star the main one. Documents sent by e-mail go first to the person who deals with them.'],
       ['Attach the documents', 'GST certificate (or no-GST declaration), PAN card and, for vendors, a cancelled cheque. PDF or photo, up to 5 MB each.'],
       ['Save', 'Duplicates are checked by GST number, PAN, phone and email. Then Accounts verifies it.']
     ],

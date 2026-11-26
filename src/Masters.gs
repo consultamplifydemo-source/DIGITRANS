@@ -87,7 +87,7 @@ function dtPartyLookups_(user) {
       .sort(function (a, b) { return a.sort_order - b.sort_order; }).map(function (b) { return { id: b.id, group: b.group_name, name: b.name }; }),
     partyTypes: col('mdm.party', 'party_type'), msme: col('mdm.party', 'msme_category'), gstReg: col('mdm.party', 'gst_registration'),
     segments: col('mdm.customer', 'segment'), customerStatus: col('mdm.customer', 'status'), creditStatus: col('mdm.customer', 'credit_status'),
-    vendorCategories: col('mdm.vendor', 'vendor_category'), vendorStatus: col('mdm.vendor', 'status'), labels: col('mdm.party_contact_point', 'label'),
+    vendorCategories: col('mdm.vendor', 'vendor_category'), vendorStatus: col('mdm.vendor', 'status'), labels: col('mdm.party_contact_point', 'label'), purposes: col('mdm.party_contact', 'purpose'),
     terms: Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
     tdsCodes: dtTdsCodes_(user), tdsOn: Config.setting(user.companyId, 'tds.enabled', 'no') === 'yes', expOn: mods.EXP !== false && mods.X1 !== false,
     priceLists: Store.find('mdm.price_list', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
@@ -111,7 +111,8 @@ function apiPartyGet_(p, user) {
   var pt = Store.get('mdm.party', id); if (!pt) throw new DtError('not_found', 'Not found');
   var bill = Store.find('mdm.party_address', function (a) { return a.party_id === pt.id && (a.address_kind === 'billing' || a.address_kind === 'registered'); })[0] || {};
   var ship = Store.find('mdm.party_address', function (a) { return a.party_id === pt.id && a.address_kind === 'shipping'; });
-  var contact = Store.find('mdm.party_contact', function (x) { return x.party_id === pt.id && dtBool_(x.is_primary); })[0] || {};
+  var people = Store.find('mdm.party_contact', function (x) { return x.party_id === pt.id; }).sort(function (a, b) { return (dtBool_(b.is_primary) ? 1 : 0) - (dtBool_(a.is_primary) ? 1 : 0) || new Date(a.created_at) - new Date(b.created_at); });
+  var contact = people.filter(function (x) { return dtBool_(x.is_primary); })[0] || {};
   var points = Store.find('mdm.party_contact_point', function (x) { return x.party_id === pt.id; });
   var mine = function (x) { return dtPick_(x, ['id', 'version', 'channel', 'label', 'country_code', 'value', 'e164', 'has_whatsapp', 'is_primary']); };
   var c = Store.find('mdm.customer', function (k) { return k.party_id === pt.id; })[0], v = Store.find('mdm.vendor', function (k) { return k.party_id === pt.id; })[0];
@@ -125,6 +126,12 @@ function apiPartyGet_(p, user) {
     contact: contact.id ? { id: contact.id, version: contact.version, name: contact.name, designation: contact.designation,
       mobile: mine(points.filter(function (x) { return x.party_contact_id === contact.id && x.channel !== 'email'; })[0] || {}),
       email: mine(points.filter(function (x) { return x.party_contact_id === contact.id && x.channel === 'email'; })[0] || {}) } : null,
+    // Drop 17.4: every contact person, the main one first
+    contacts: people.map(function (k) {
+      return { id: k.id, version: k.version, name: k.name, designation: k.designation || '', purpose: k.purpose || 'general', is_primary: dtBool_(k.is_primary),
+        mobile: mine(points.filter(function (x) { return x.party_contact_id === k.id && x.channel !== 'email'; })[0] || {}),
+        email: mine(points.filter(function (x) { return x.party_contact_id === k.id && x.channel === 'email'; })[0] || {}) };
+    }),
     customer: c ? { id: c.id, version: c.version, segment: c.segment, salesperson_employee_id: c.salesperson_employee_id, price_list_id: c.price_list_id, status: c.status,
       credit_limit: c.credit_limit, payment_term_id: c.payment_term_id, credit_status: c.credit_status, min_shelf_life_pct: c.min_shelf_life_pct === undefined || c.min_shelf_life_pct === null ? '' : c.min_shelf_life_pct } : null,
     vendor: v ? { id: v.id, version: v.version, vendor_category: v.vendor_category, status: v.status, payment_term_id: v.payment_term_id, tds_section: v.tds_section, tds_tax_code_id: v.tds_tax_code_id || '',
@@ -231,18 +238,31 @@ function apiPartySave_(p, user) {
   var seenVal = {};
   points.forEach(function (x, i) { var k = x.e164 || x.value; if (seenVal[k]) errs.push({ field: 'point' + i, message: 'Entered twice' }); seenVal[k] = true; });
 
-  // contact person
-  var ct = p.contact && String(p.contact.name || '').trim() ? p.contact : null, ctMobile = null, ctEmail = null;
-  if (ct) {
-    if (ct.mobile && String(ct.mobile.value || '').trim()) {
-      var cm = dtIntlPhone_(String(ct.mobile.country_code || country).toUpperCase(), ct.mobile.value, countries);
-      if (cm.error) errs.push({ field: 'contact_mobile', message: cm.error }); else ctMobile = { country_code: String(ct.mobile.country_code || country).toUpperCase(), value: cm.value, e164: cm.e164 };
+  // contact people (Drop 17.4: any number, each with a purpose; "contact" alone still saves the main one as before)
+  var fullContacts = Array.isArray(p.contacts), seenCt = {};
+  var ctIn = fullContacts ? p.contacts : (p.contact && String(p.contact.name || '').trim() ? [Object.assign({}, p.contact, { is_primary: true })] : []);
+  var contacts = ctIn.map(function (k, i) {   // blank rows are skipped, keeping each row's place for its error fields
+    if (!k || !(k.id || [k.name, k.designation, k.mobile && k.mobile.value, k.email && k.email.value].some(function (x) { return String(x || '').trim(); }))) return null;
+    var f = fullContacts ? 'contact' + i + '_' : 'contact_';
+    var o = { id: k.id || '', version: k.version, remove: !!k.remove, name: String(k.name || '').trim(), designation: String(k.designation || '').trim(), is_primary: !!k.is_primary,
+      purpose: L.purposes.indexOf(k.purpose) >= 0 ? k.purpose : 'general', mobile: null, email: null };
+    if (o.remove) return o;
+    if (!o.name) errs.push({ field: f + 'name', message: 'msg.required' });
+    if (k.mobile && String(k.mobile.value || '').trim()) {
+      var mcc = String(k.mobile.country_code || country).toUpperCase(), cm = dtIntlPhone_(mcc, k.mobile.value, countries);
+      if (cm.error) errs.push({ field: f + 'mobile', message: cm.error }); else o.mobile = { country_code: mcc, value: cm.value, e164: cm.e164 };
+      if (o.mobile && seenCt[o.mobile.e164]) errs.push({ field: f + 'mobile', message: 'Entered twice' }); else if (o.mobile) seenCt[o.mobile.e164] = true;
     }
-    if (ct.email && String(ct.email.value || '').trim()) {
-      ctEmail = String(ct.email.value).trim().toLowerCase();
-      if (!EMAIL_RE.test(ctEmail)) errs.push({ field: 'contact_email', message: 'Check the email address' });
+    if (k.email && String(k.email.value || '').trim()) {
+      o.email = String(k.email.value).trim().toLowerCase();
+      if (!EMAIL_RE.test(o.email)) errs.push({ field: f + 'email', message: 'Check the email address' });
+      else if (seenCt[o.email]) errs.push({ field: f + 'email', message: 'Entered twice' }); else seenCt[o.email] = true;
     }
-  }
+    return o;
+  }).filter(Boolean);
+  var liveCt = contacts.filter(function (k) { return !k.remove; });
+  if (liveCt.length && !liveCt.some(function (k) { return k.is_primary; })) liveCt[0].is_primary = true;
+  var seenP = false; liveCt.forEach(function (k) { if (k.is_primary) { if (seenP) k.is_primary = false; seenP = true; } });
   // roles
   var c = p.customer || {}, v = p.vendor || {};
   if (wantC && c.segment && L.segments.indexOf(c.segment) < 0) errs.push({ field: 'segment', message: 'Pick one of the listed values' });
@@ -264,8 +284,8 @@ function apiPartySave_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
 
   if (!before && !p.linkPartyId && !p.ignoreDuplicates) {
-    var dups = apiPartyCheck_({ gstin: gst, pan: pan, e164: points.map(function (x) { return x.e164; }).concat(ctMobile ? [ctMobile.e164] : []),
-      emails: points.filter(function (x) { return x.channel === 'email'; }).map(function (x) { return x.value; }) }, user);
+    var dups = apiPartyCheck_({ gstin: gst, pan: pan, e164: points.map(function (x) { return x.e164; }).concat(liveCt.filter(function (k) { return k.mobile; }).map(function (k) { return k.mobile.e164; })),
+      emails: points.filter(function (x) { return x.channel === 'email'; }).map(function (x) { return x.value; }).concat(liveCt.filter(function (k) { return k.email; }).map(function (k) { return k.email; })) }, user);
     if (dups.length) return { duplicates: dups };
   }
   var immediate = Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId && Number(t.days) === 0; })[0];
@@ -302,17 +322,28 @@ function apiPartySave_(p, user) {
     });
     if (before && writeContacts) Store.find('mdm.party_contact_point', function (x) { return x.party_id === party.id && !x.party_contact_id && !keep[x.id]; })
       .forEach(function (x) { tx.update('mdm.party_contact_point', x.id, { deleted_at: new Date() }); });
-    // contact person
-    if (ct && writeContacts) {
-      var cRow = { party_id: party.id, name: String(ct.name).trim(), designation: ct.designation || '', purpose: 'general', is_primary: true };
-      var cid = ct.id; if (cid) tx.update('mdm.party_contact', cid, cRow, ct.version); else cid = tx.insert('mdm.party_contact', cRow).id;
-      [['mobile', ctMobile], ['email', ctEmail]].forEach(function (k) {
-        var old = Store.find('mdm.party_contact_point', function (x) { return x.party_contact_id === cid && (k[0] === 'email' ? x.channel === 'email' : x.channel !== 'email'); })[0];
-        if (!k[1]) { if (old) tx.update('mdm.party_contact_point', old.id, { deleted_at: new Date() }); return; }
-        var row = k[0] === 'email' ? { channel: 'email', value: k[1], country_code: '', e164: '' } : { channel: 'mobile', value: k[1].value, country_code: k[1].country_code, e164: k[1].e164 };
-        Object.assign(row, { party_id: party.id, party_contact_id: cid, label: 'personal', has_whatsapp: false, is_primary: false });
-        if (old) tx.update('mdm.party_contact_point', old.id, row); else tx.insert('mdm.party_contact_point', row);
+    // contact people
+    if (writeContacts && (contacts.length || fullContacts)) {
+      var keepCt = {}, dropCt = function (cid) {
+        tx.update('mdm.party_contact', cid, { deleted_at: new Date() });
+        Store.find('mdm.party_contact_point', function (x) { return x.party_contact_id === cid; }).forEach(function (x) { tx.update('mdm.party_contact_point', x.id, { deleted_at: new Date() }); });
+      };
+      contacts.forEach(function (ct) {
+        var was = ct.id ? Store.get('mdm.party_contact', ct.id) : null;
+        if (ct.id && (!was || was.party_id !== party.id)) throw new DtError('not_found', 'Not found');
+        if (ct.remove) { if (was) dropCt(was.id); return; }
+        var cRow = { party_id: party.id, name: ct.name, designation: ct.designation, purpose: ct.purpose, is_primary: ct.is_primary };
+        var cid = ct.id; if (cid) tx.update('mdm.party_contact', cid, cRow, ct.version); else cid = tx.insert('mdm.party_contact', cRow).id;
+        keepCt[cid] = true;
+        [['mobile', ct.mobile], ['email', ct.email]].forEach(function (k) {
+          var old = Store.find('mdm.party_contact_point', function (x) { return x.party_contact_id === cid && (k[0] === 'email' ? x.channel === 'email' : x.channel !== 'email'); })[0];
+          if (!k[1]) { if (old) tx.update('mdm.party_contact_point', old.id, { deleted_at: new Date() }); return; }
+          var row = k[0] === 'email' ? { channel: 'email', value: k[1], country_code: '', e164: '' } : { channel: 'mobile', value: k[1].value, country_code: k[1].country_code, e164: k[1].e164 };
+          Object.assign(row, { party_id: party.id, party_contact_id: cid, label: 'personal', has_whatsapp: false, is_primary: false });
+          if (old) tx.update('mdm.party_contact_point', old.id, row); else tx.insert('mdm.party_contact_point', row);
+        });
       });
+      if (fullContacts && before) Store.find('mdm.party_contact', function (x) { return x.party_id === party.id && !keepCt[x.id]; }).forEach(function (x) { if (!contacts.some(function (k) { return k.id === x.id; })) dropCt(x.id); });
     }
     if (contactsOnly) { res.id = before.id; return; }
     // customer role
@@ -357,6 +388,16 @@ function apiPartySave_(p, user) {
   return apiPartyGet_({ id: res.id }, user);
 }
 
+/** Drop 17.4: a party's contact people to call or write to, the main one first: [{name, designation, purpose, main, phone, email}]. */
+function dtPartyPeople_(partyId) {
+  var pts = Store.find('mdm.party_contact_point', function (x) { return x.party_id === partyId && x.party_contact_id; });
+  return Store.find('mdm.party_contact', function (k) { return k.party_id === partyId; })
+    .sort(function (a, b) { return (dtBool_(b.is_primary) ? 1 : 0) - (dtBool_(a.is_primary) ? 1 : 0) || new Date(a.created_at) - new Date(b.created_at); })
+    .map(function (k) {
+      var ph = pts.filter(function (x) { return x.party_contact_id === k.id && x.channel !== 'email'; })[0], em = pts.filter(function (x) { return x.party_contact_id === k.id && x.channel === 'email'; })[0];
+      return { name: k.name, designation: k.designation || '', purpose: k.purpose || 'general', main: dtBool_(k.is_primary), phone: ph ? ph.e164 || ph.value : '', email: em ? em.value : '' };
+    });
+}
 /** The vendor's TDS fields as sent from the party screen (the section follows the chosen TDS code). */
 function dtVendorTds_(v, user) {
   var tc = v.tds_tax_code_id ? Store.get('mdm.tax_code', v.tds_tax_code_id) : null;

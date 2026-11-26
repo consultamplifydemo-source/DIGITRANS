@@ -344,15 +344,29 @@ function dtPdfHtml_(m) {
 function dtPdfBlob_(m) { var b = Utilities.newBlob(dtPdfHtml_(m), 'text/html', m.file.replace(/\.pdf$/, '.html')).getAs('application/pdf'); b.setName(m.file); return b; }
 
 /* ---------------------------------------------------------------- actions */
-/** The e-mail addresses of a party: main first, then the others, then its contact people's. */
-function dtPdfEmails_(partyId) {
+/** Drop 17.4: which contact people a document goes to first, by their purpose. */
+var PDF_PURPOSE_ = { tax_invoice: 'accounts', credit_note: 'accounts', receipt: 'accounts', refund_voucher: 'accounts', statement: 'accounts', payment_advice: 'accounts', debit_note: 'accounts',
+  purchase_order: 'purchase', rfq: 'purchase', return_note: 'purchase', job_work_challan: 'purchase',
+  quotation: 'sales', sales_order: 'sales', proforma: 'sales', delivery_challan: 'dispatch', transfer_challan: 'dispatch' };
+/**
+ * The e-mail addresses of a party: main first, then the others, then its contact people's (with their purpose and designation).
+ * pick: ticked in advance: the contact people whose purpose fits the document (kind), else the party's main address.
+ */
+function dtPdfEmails_(partyId, kind) {
   if (!partyId) return [];
-  var contacts = {}; Store.find('mdm.party_contact', function (c) { return c.party_id === partyId; }).forEach(function (c) { contacts[c.id] = c.name; });
+  var contacts = {}; Store.find('mdm.party_contact', function (c) { return c.party_id === partyId; }).forEach(function (c) { contacts[c.id] = c; });
   var pts = Store.find('mdm.party_contact_point', function (x) { return x.party_id === partyId && x.channel === 'email' && x.value; });
   pts.sort(function (a, b) { return (a.party_contact_id ? 1 : 0) - (b.party_contact_id ? 1 : 0) || (dtBool_(b.is_primary) ? 1 : 0) - (dtBool_(a.is_primary) ? 1 : 0); });
   var seen = {}, out = [];
-  pts.forEach(function (x) { var em = String(x.value).trim().toLowerCase(); if (seen[em]) return; seen[em] = 1; out.push({ email: em, who: x.party_contact_id ? contacts[x.party_contact_id] || '' : '', main: !x.party_contact_id && dtBool_(x.is_primary) }); });
+  pts.forEach(function (x) {
+    var em = String(x.value).trim().toLowerCase(); if (seen[em]) return; seen[em] = 1;
+    var c = x.party_contact_id ? contacts[x.party_contact_id] : null;
+    if (x.party_contact_id && !c) return;   // a contact person removed
+    out.push({ email: em, who: c ? [c.name, c.designation].filter(Boolean).join(', ') : '', purpose: c ? c.purpose || 'general' : '', main: !x.party_contact_id && dtBool_(x.is_primary) });
+  });
   if (out.length && !out.some(function (x) { return x.main; })) out[0].main = true;
+  var want = PDF_PURPOSE_[kind], fit = want ? out.filter(function (x) { return x.purpose === want; }) : [];
+  out.forEach(function (x) { x.pick = fit.length ? fit.indexOf(x) >= 0 : x.main; });
   return out;
 }
 function dtPdfSent_(kind, id) {
@@ -368,10 +382,10 @@ function apiPdfInfo_(p, user) {
   var k = dtPdfKind_(p.kind, user), row = p.kind === 'statement' ? Store.get('mdm.party', p.partyId || p.id) : dtPdfRow_(k, p, user);
   if (!row) throw new DtError('not_found', 'Not found');
   var partyId = p.kind === 'statement' ? row.id : p.kind === 'rfq' ? (p.vendorId || '') : dtPdfCol_(k, 'party', row) || '';
-  var out = { kind: p.kind, title: k.title, no: dtPdfCol_(k, 'no', row) || '', party: partyId ? dtPdfParty_(partyId).name : '', emails: dtPdfEmails_(partyId),
+  var out = { kind: p.kind, title: k.title, no: dtPdfCol_(k, 'no', row) || '', party: partyId ? dtPdfParty_(partyId).name : '', emails: dtPdfEmails_(partyId, p.kind),
     whatsapp: partyId ? dtPartyContacts_(partyId).whatsapp : '', stop: k.sendable(row), canSend: user.can('wf.outgoing_document.create'), sent: dtPdfSent_(p.kind, p.kind === 'statement' ? row.id : row.id),
     mailLeft: typeof MailApp !== 'undefined' ? MailApp.getRemainingDailyQuota() : 0 };
-  if (p.kind === 'rfq') { var d = apiRfqGet_({ id: row.id }, user); out.vendors = (d.vendors || []).map(function (x) { return { id: x.id, name: x.name, email: x.email || '' }; }); if (!p.vendorId && out.vendors[0]) { out.vendorId = out.vendors[0].id; out.emails = dtPdfEmails_(out.vendorId); out.party = out.vendors[0].name; out.whatsapp = dtPartyContacts_(out.vendorId).whatsapp; } else out.vendorId = p.vendorId; }
+  if (p.kind === 'rfq') { var d = apiRfqGet_({ id: row.id }, user); out.vendors = (d.vendors || []).map(function (x) { return { id: x.id, name: x.name, email: x.email || '' }; }); if (!p.vendorId && out.vendors[0]) { out.vendorId = out.vendors[0].id; out.emails = dtPdfEmails_(out.vendorId, 'rfq'); out.party = out.vendors[0].name; out.whatsapp = dtPartyContacts_(out.vendorId).whatsapp; } else out.vendorId = p.vendorId; }
   if (p.kind === 'sales_order' || p.kind === 'proforma') out.variants = ['sales_order', 'proforma'];
   return out;
 }

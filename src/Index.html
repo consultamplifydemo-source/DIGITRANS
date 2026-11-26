@@ -857,6 +857,8 @@ function openParty(id, arch) {
     S.pd = d;
     var x = d.party ? JSON.parse(JSON.stringify(d.party)) : { party_type: 'proprietorship', msme_category: 'none', address: { country_code: 'IN', state_code: '32' }, points: [], contact: null, customer: null, vendor: null };
     if (!x.points.length) x.points.push({ channel: 'mobile', country_code: (x.address && x.address.country_code) || 'IN', value: '', label: 'office', is_primary: true });
+    x.contacts = (x.contacts || (x.contact ? [Object.assign({ is_primary: true, purpose: 'general' }, x.contact)] : [])).map(cpNorm);
+    if (!x.contacts.length) x.contacts.push(cpNorm({ is_primary: true }));
     x.contact = x.contact || { name: '', designation: '', mobile: { country_code: (x.address && x.address.country_code) || 'IN', value: '' }, email: { value: '' } };
     x.contact.mobile = x.contact.mobile && x.contact.mobile.country_code ? x.contact.mobile : { country_code: x.address.country_code || 'IN', value: (x.contact.mobile || {}).value || '' };
     x.contact.email = x.contact.email || { value: '' };
@@ -876,9 +878,10 @@ function pfCollect() {
   x.points.forEach(function (pt, i) {
     if ($('#pv' + i)) pt.value = v('pv' + i); if ($('#pc' + i)) pt.country_code = v('pc' + i); if ($('#pl' + i)) pt.label = v('pl' + i);
   });
-  var c = x.contact;
-  ['name', 'designation'].forEach(function (f) { if ($('#ct_' + f)) c[f] = v('ct_' + f); });
-  if ($('#ct_mc')) c.mobile.country_code = v('ct_mc'); if ($('#ct_mv')) c.mobile.value = v('ct_mv'); if ($('#ct_em')) c.email.value = v('ct_em');
+  (x.contacts || []).forEach(function (k, i) {
+    if ($('#cp_name' + i)) k.name = v('cp_name' + i); if ($('#cp_des' + i)) k.designation = v('cp_des' + i); if ($('#cp_pur' + i)) k.purpose = v('cp_pur' + i);
+    if ($('#cp_mc' + i)) k.mobile.country_code = v('cp_mc' + i); if ($('#cp_mv' + i)) k.mobile.value = v('cp_mv' + i); if ($('#cp_em' + i)) k.email.value = v('cp_em' + i);
+  });
   ['segment', 'price_list_id', 'salesperson_employee_id', 'status', 'credit_limit', 'payment_term_id', 'credit_status', 'min_shelf_life_pct'].forEach(function (f) { if ($('#cu_' + f)) x.customer[f] = v('cu_' + f); });
   ['vendor_category', 'status', 'payment_term_id', 'tds_section', 'tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'].forEach(function (f) { if ($('#ve_' + f)) x.vendor[f] = v('ve_' + f); });
   bkCollect(x);
@@ -948,13 +951,8 @@ PAGES.partyForm = function () {
   // phones and emails
   html += '<div class="card" data-f="points"><b class="row">' + ms('contact_phone') + esc(T('field.phones', 'Phones and emails')) + (cro ? ' <span class="chip">' + ms('lock', 'font-size:16px') + ' ' + esc(T('feature.contacts', 'Save contacts')) + '</span>' : '') + '</b>' + x.points.map(pointRow).join('') +
     (cro ? '' : '<div class="row"><button class="btn ghost grow" onclick="ptAdd(\'mobile\')">' + ms('add_call') + esc(T('field.add_phone', 'Add phone')) + '</button><button class="btn ghost grow" onclick="ptAdd(\'email\')">' + ms('alternate_email') + esc(T('field.add_email', 'Add email')) + '</button></div>') + '</div>';
-  // contact person
-  var c = x.contact;
-  html += '<div class="card"><b class="row">' + ms('person') + esc(T('field.contact_person', 'Contact person')) + '</b>' +
-    fld('ct_name', T('field.name', 'Name'), c.name, cro, 'contact_name') + fld('ct_designation', T('field.designation', 'Designation'), c.designation, cro, 'designation') +
-    '<label class="f" data-f="contact_mobile">' + esc(T('field.mobile', 'Mobile')) + '<span class="row"><select id="ct_mc" class="inl dial"' + cro + '>' + countryOpts(true).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (c.mobile.country_code || 'IN') ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' +
-    '<input id="ct_mv" class="grow inl" inputmode="tel" value="' + esc(c.mobile.value) + '"' + cro + '></span></label>' +
-    fld('ct_em', T('field.email', 'Email'), c.email.value, ' inputmode="email"' + cro, 'contact_email') + '</div>';
+  // contact people (Drop 17.4: any number, each with a purpose)
+  html += cpCard(x, d, cro);
   // customer role
   if (x.isCustomer) {
     var cu = x.customer;
@@ -998,7 +996,7 @@ function pfCountry() {
   pfCollect(); var cc = S.pf.address.country_code;
   // phones that are still empty follow the country; GST fields apply to India only
   S.pf.points.forEach(function (pt) { if (pt.channel !== 'email' && !pt.value) pt.country_code = cc; });
-  if (!S.pf.contact.mobile.value) S.pf.contact.mobile.country_code = cc;
+  (S.pf.contacts || []).forEach(function (k) { if (!k.mobile.value) k.mobile.country_code = cc; });
   if (cc !== 'IN') { S.pf.address.state_code = ''; if (!S.pf.customer.segment) S.pf.customer.segment = 'overseas_buyer'; }
   else if (!S.pf.address.state_code) S.pf.address.state_code = '32';
   var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y);
@@ -1021,7 +1019,7 @@ function saveParty(ignoreDup) {
   var x = pfCollect();
   var p = { id: x.id || null, version: x.version, ignoreDuplicates: !!ignoreDup,
     name: x.name, legal_name: x.legal_name, party_type: x.party_type, business_category_id: x.business_category_id, gstin: x.gstin, pan: x.pan, msme_category: x.msme_category,
-    isCustomer: x.isCustomer, isVendor: x.isVendor, address: x.address, points: x.points, contact: x.contact.name ? x.contact : null, customer: x.customer, vendor: x.vendor };
+    isCustomer: x.isCustomer, isVendor: x.isVendor, address: x.address, points: x.points, contacts: (x.contacts || []).map(function (k) { return { id: k.id || '', version: k.version, remove: !!k.remove, name: k.name, designation: k.designation, purpose: k.purpose, is_primary: !!k.is_primary, mobile: k.mobile, email: k.email }; }), customer: x.customer, vendor: x.vendor };
   if (isNewOrBanks(x)) p.banks = bkSend(x);
   if (!x.id) { p.documents = docSlots(!!x.isVendor, x.gstin).map(function (k) { return (S.pfDocs || {})[k]; }).filter(Boolean); p.waivers = collectWaivers('pf', docSlots(!!x.isVendor, x.gstin), S.pfDocs || {}); }
   call('parties.save', p, function (d) {
@@ -4078,6 +4076,42 @@ function drawVerifyParties() {
         (x.mine ? '<span class="muted grow">' + esc(T('msg.not_own', 'Someone else verifies a party you added')) + '</span>' :
           '<button class="btn grow" onclick="call(\'parties.verify\',{id:\'' + x.id + '\',version:' + x.version + '},function(){toast(T(\'msg.approved\',\'Verified\'),\'verified\');PAGES.verifyParties();})">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>') + '</div></div>';
     }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')) + '</main>';
+}
+
+/* ---------------- Drop 17.4: contact people of a party ---------------- */
+function cpNorm(k) {
+  var cc = (S.pf && S.pf.address && S.pf.address.country_code) || 'IN';
+  k = Object.assign({ name: '', designation: '', purpose: 'general', is_primary: false }, k || {});
+  k.mobile = k.mobile && k.mobile.country_code ? k.mobile : { country_code: cc, value: (k.mobile || {}).value || '' };
+  k.email = k.email && k.email.value !== undefined ? k.email : { value: '' };
+  return k;
+}
+function cpCard(x, d, cro) {
+  var rows = (x.contacts || []).map(function (k, i) {
+    if (k.remove) return '';
+    var f = 'contact' + i + '_';
+    return '<div class="line" data-f="contact' + i + '"><div class="form2">' + fld('cp_name' + i, T('field.name', 'Name'), k.name, cro, f + 'name') + fld('cp_des' + i, T('field.designation', 'Designation'), k.designation, cro, f + 'designation') +
+      sel('cp_pur' + i, T('cp.purpose', 'Deals with'), opts(d.purposes || ['sales', 'purchase', 'accounts', 'dispatch', 'general']), k.purpose || 'general', f + 'purpose', cro) +
+      '<label class="f" data-f="' + f + 'mobile">' + esc(T('field.mobile', 'Mobile')) + '<span class="row"><select id="cp_mc' + i + '" class="inl dial"' + cro + '>' + countryOpts(true).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (k.mobile.country_code || 'IN') ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' +
+      '<input id="cp_mv' + i + '" class="grow inl" inputmode="tel" value="' + esc(k.mobile.value || '') + '"' + cro + '></span></label>' +
+      fld('cp_em' + i, T('field.email', 'Email'), k.email.value || '', ' inputmode="email"' + cro, f + 'email') + '</div>' +
+      '<div class="row"><span class="grow"></span><button type="button" class="mini' + (k.is_primary ? ' on' : '') + '" aria-pressed="' + !!k.is_primary + '" onclick="cpMain(' + i + ')"' + cro + '>' + ms(k.is_primary ? 'star' : 'star_outline', 'font-size:18px') + ' ' + esc(T('field.main', 'Main')) + '</button>' +
+      (cro ? '' : '<button type="button" class="iconbtn" style="color:#9A3412;width:40px;height:40px" aria-label="' + esc(T('pv.remove', 'Remove')) + '" onclick="cpDel(' + i + ')">' + ms('delete') + '</button>') + '</div></div>';
+  }).join('');
+  return '<div class="card" data-f="contacts"><b class="row">' + ms('groups') + esc(T('cp.people', 'Contact people')) + '</b><span class="muted">' + esc(T('cp.hint', 'The people you deal with there: whom to call for what, and who is above them. Documents go to the person who deals with them.')) + '</span>' + rows +
+    (cro ? '' : '<button class="btn ghost" onclick="cpAdd()">' + ms('person_add') + esc(T('cp.add', 'Add a contact person')) + '</button>') + '</div>';
+}
+function cpAdd() { pfCollect(); var live = S.pf.contacts.filter(function (k) { return !k.remove; }); S.pf.contacts.push(cpNorm({ is_primary: !live.length })); pfRedraw(); var el = $('#cp_name' + (S.pf.contacts.length - 1)); if (el) el.focus(); }
+function cpDel(i) { pfCollect(); var k = S.pf.contacts[i]; if (k.id) k.remove = true; else S.pf.contacts[i] = Object.assign(k, { remove: true }); if (k.is_primary) { k.is_primary = false; var nx = S.pf.contacts.filter(function (z) { return !z.remove; })[0]; if (nx) nx.is_primary = true; } pfRedraw(); }
+function cpMain(i) { pfCollect(); S.pf.contacts.forEach(function (k, j) { k.is_primary = j === i; }); pfRedraw(); }
+/** The contact people on the customer card, with call and e-mail links. */
+function cpPeople(list) {
+  if (!list || !list.length) return '';
+  return '<div class="card list"><b class="row">' + ms('groups') + esc(T('cp.people', 'Contact people')) + '</b>' + list.map(function (k) {
+    return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:150px;overflow-wrap:anywhere"><b>' + esc(k.name) + '</b>' + (k.main ? ' ★' : '') + (k.designation ? '<br><span class="muted">' + esc(k.designation) + '</span>' : '') + ' <span class="chip">' + esc(opt(k.purpose)) + '</span></span>' +
+      (k.phone ? '<a class="mini" style="text-decoration:none;color:var(--brand-text)" href="tel:' + esc(k.phone) + '">' + ms('call', 'font-size:18px') + esc(k.phone) + '</a>' : '') +
+      (k.email ? '<a class="mini" style="text-decoration:none;color:var(--brand-text)" href="mailto:' + esc(k.email) + '">' + ms('mail', 'font-size:18px') + esc(T('field.email', 'Email')) + '</a>' : '') + '</div>';
+  }).join('') + '</div>';
 }
 
 /* ---------------- Drop 17.3: bank accounts, what a file was read to show, Accounts' checklist ---------------- */
@@ -9601,7 +9635,7 @@ function crActRow(a, i, list) {
   return '<div class="item" style="flex-wrap:wrap">' + ms(CR_ICON[a.kind] || 'event', 'color:var(--brand)') + '<span class="grow" style="min-width:150px">' + (list ? '<button class="linkbtn" onclick="' + (a.leadId ? 'leadOpen(\'' + a.leadId + '\')' : 'custHist(\'' + a.partyId + '\')') + '">' + esc(a.name) + '</button><br>' : '') +
     '<b>' + esc(opt(a.kind)) + '</b> <span class="muted">' + fdate(a.status === 'done' ? a.doneOn : a.due) + (a.time && a.status === 'planned' ? ' ' + esc(a.time) : '') + ' · ' + esc(a.who) + '</span>' + (a.status === 'planned' && a.late ? ' <span class="chip" style="background:#FDECE3;color:#9A3412">' + ms('schedule', 'font-size:16px') + ' ' + esc(crT('late', 'Late')) + '</span>' : a.now ? ' <span class="chip on">' + esc(crT('today', 'Today')) + '</span>' : '') +
     (a.note ? '<br><span class="muted">' + esc(a.note) + '</span>' : '') + (a.outcome ? '<br>' + esc(a.outcome) : '') + '</span>' +
-    (a.status === 'planned' ? '<span class="row">' + (a.phone ? '<a class="mini" style="text-decoration:none" href="tel:' + esc(a.phone) + '" aria-label="' + esc(opt('call')) + '">' + ms('call', 'font-size:18px') + '</a>' : '') + '<button class="mini" onclick="crDone(' + i + ',' + !!list + ')">' + ms('check_circle', 'font-size:18px') + esc(crT('done', 'Done')) + '</button></span>' : '') + '</div>';
+    (a.status === 'planned' ? '<span class="row">' + (a.phone ? '<a class="mini" style="text-decoration:none;color:var(--brand-text)" href="tel:' + esc(a.phone) + '" aria-label="' + esc(opt('call')) + '">' + ms('call', 'font-size:18px') + '</a>' : '') + '<button class="mini" onclick="crDone(' + i + ',' + !!list + ')">' + ms('check_circle', 'font-size:18px') + esc(crT('done', 'Done')) + '</button></span>' : '') + '</div>';
 }
 function crDue() {
   var d = S.cr.d; S.crActs = d.due;
@@ -9697,6 +9731,7 @@ function custFind() { var q = v('cp_q').toLowerCase(), r = S.chl.filter(function
 PAGES.custView = function () {
   var d = S.ch, p = d.party; S.crActs = d.acts;
   $('#app').innerHTML = bar(p.name, 'history', true) + '<main><div class="card list"><div class="row wrap">' + (p.phone ? '<a class="btn ghost" style="text-decoration:none" href="tel:' + esc(p.phone) + '">' + ms('call') + esc(p.phone) + '</a>' : '') + (p.whatsapp ? '<a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + esc(p.whatsapp) + '">' + ms('chat') + 'WhatsApp</a>' : '') + '</div>' + (p.since ? kv(crT('since', 'Customer since'), fdate(p.since)) : '') + (d.billed != null ? kv(crT('billed', 'Billed so far'), money(d.billed)) + (d.lastBill ? kv(crT('last_bill', 'Last bill'), fdate(d.lastBill)) : '') : '') + (d.due != null ? kv(crT('due_now', 'Owes us'), money(d.due)) + (d.late > 0 ? kv(crT('overdue', 'Of this, overdue'), '<span style="color:#9A3412">' + money(d.late) + '</span>') : '') : '') + '</div>' +
+    cpPeople(p.people) +
     '<div class="row wrap noprint">' + (d.can.act ? '<button class="btn grow" style="min-width:150px" onclick="crForm({partyId:S.ch.party.id,d:S.ch})">' + ms('edit_note') + esc(crT('record', 'Record a contact')) + '</button><button class="btn ghost grow" style="min-width:150px" onclick="crForm({partyId:S.ch.party.id,d:S.ch},null,true)">' + ms('event') + esc(crT('plan', 'Plan a follow-up')) + '</button>' : '') + (d.can.create ? '<button class="btn ghost grow" style="min-width:150px" onclick="leadNew({name:S.ch.party.name,partyId:S.ch.party.id,email:S.ch.party.email,phone:S.ch.party.phone,source:\'existing_customer\'})">' + ms('person_add') + esc(crT('new', 'Add a lead')) + '</button>' : '') + (d.can.quote ? '<button class="btn ghost grow" style="min-width:150px" onclick="qtNew({partyId:S.ch.party.id})">' + ms('request_quote') + esc(qtT('offer', 'Make a quotation')) + '</button>' : '') + '</div>' +
     (d.items && d.items.length ? '<div class="card list"><b>' + esc(crT('buys', 'Buys most often')) + '</b>' + d.items.map(function (x) { return kv(x.item, esc(x.n + ' ' + crT('times', 'times') + ' · ') + fdate(x.last)); }).join('') + '</div>' : '') +
     (d.acts.length ? '<div class="card list"><b>' + esc(crT('history', 'Contacts and follow-ups')) + '</b>' + d.acts.map(function (a, i) { return crActRow(a, i, false); }).join('') + '</div>' : '') +
@@ -10354,7 +10389,7 @@ function drawPdf() {
     '<button class="btn ghost grow" onclick="pdfGet(\'open\')">' + ms('open_in_new') + esc(pdT('open', 'Open to print')) + '</button></div>';
   if (d.canSend && !d.stop) {
     h += '<div class="card"><b class="row">' + ms('mail') + esc(pdT('email', 'Send by e-mail')) + '</b>' +
-      (d.emails.length ? d.emails.map(function (x, i) { return '<label class="row" style="cursor:pointer"><input type="checkbox" class="pd_em" value="' + esc(x.email) + '"' + (x.main ? ' checked' : '') + ' style="width:22px;height:22px"><span class="grow">' + esc(x.email) + (x.who ? ' <span class="muted">· ' + esc(x.who) + '</span>' : '') + '</span></label>'; }).join('') : '<span class="muted">' + esc(pdT('no_email', 'No e-mail address is kept for this party. Type one below.')) + '</span>') +
+      (d.emails.length ? d.emails.map(function (x, i) { return '<label class="row" style="cursor:pointer"><input type="checkbox" class="pd_em" value="' + esc(x.email) + '"' + ((x.pick !== undefined ? x.pick : x.main) ? ' checked' : '') + ' style="width:22px;height:22px"><span class="grow" style="min-width:0;overflow-wrap:anywhere">' + (x.purpose ? '<span class="chip">' + esc(opt(x.purpose)) + '</span> ' : '') + esc(x.email) + (x.who ? ' <span class="muted">· ' + esc(x.who) + '</span>' : '') + '</span></label>'; }).join('') : '<span class="muted">' + esc(pdT('no_email', 'No e-mail address is kept for this party. Type one below.')) + '</span>') +
       fld('pd_more', pdT('more', 'Other addresses (comma between them)'), '', ' inputmode="email" autocomplete="off"', 'emails') +
       '<label class="f"><span>' + esc(pdT('message', 'Message (optional)')) + '</span><textarea id="pd_msg" rows="3"></textarea></label>' +
       (d.mailLeft && d.mailLeft <= 20 ? '<span class="muted">' + esc(pdT('mail_low', "Today's e-mails are nearly used up: send it tomorrow or share it.")) + '</span>' : '<button class="btn" onclick="pdfSend()">' + ms('send') + esc(pdT('send', 'Send')) + '</button>') + '</div>' +
