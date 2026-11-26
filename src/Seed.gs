@@ -1055,6 +1055,15 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     add('cfg', 'settings', [{ company_id: co.id, key: 'docs.vendor_folded', value: 'yes', module: 'CORE', locked_by_digitrans: false }]);
     if (n56) log.push('Vendor documents moved to the party documents: ' + n56);
   });
+  // 57. Drop 17.5: payment terms of 60, 90 and 120 days for every company, once (Accounts adds others on the party form)
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (co) {
+    if (tab('cfg', 'settings').rows.some(function (x) { return x.company_id === co.id && x.key === 'terms.seeded57'; })) return;
+    [60, 90, 120].forEach(function (d) {
+      if (!tab('mdm', 'payment_term').rows.some(function (t) { return t.company_id === co.id && !t.deleted_at && Number(t.days) === d && (t.basis || 'invoice_date') === 'invoice_date'; }))
+        add('mdm', 'payment_term', [{ company_id: co.id, name: d + ' days', days: d, basis: 'invoice_date', msme_capped: true }]);
+    });
+    add('cfg', 'settings', [{ company_id: co.id, key: 'terms.seeded57', value: 'yes', module: 'CORE', locked_by_digitrans: false }]);
+  });
 }
 /** Drops 14 to 16 (step 55). settings [key, value, module]; series [document type, pattern]; ledgers [code, name, group, type, Schedule III line, setting, module, 'no' = no vouchers]. */
 var DROP14_ = {

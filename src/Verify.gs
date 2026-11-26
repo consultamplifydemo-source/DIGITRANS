@@ -11,7 +11,10 @@
  */
 var VERIFY_ACTIONS = {
   'parties.sendBack': { fn: function (p, u) { return apiPartySendBack_(p, u); }, p: 'mdm.party.verify' },
-  'parties.readDocs': { fn: function (p, u) { return apiPartyReadDocs_(p, u); }, any: ['mdm.party.verify', 'mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.vendor.create'] }
+  'parties.readDocs': { fn: function (p, u) { return apiPartyReadDocs_(p, u); }, any: ['mdm.party.verify', 'mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.vendor.create'] },
+  // Drop 17.5: one Verify tile, each person sees what they may check; payment terms Accounts adds
+  'verify.list': { fn: function (p, u) { return apiVerifyList_(p, u); }, any: ['mdm.party.verify', 'mdm.item.tax.edit', 'mdm.employee.bank_verify', 'hr.tax_declaration.verify'] },
+  'terms.add': { fn: function (p, u) { return apiTermAdd_(p, u); }, p: 'mdm.payment_term.create' }
 };
 
 function dtPvOn_(user, key) { return String(Config.setting(user.companyId, key, 'yes')) !== 'no'; }
@@ -277,4 +280,95 @@ function dtVerifyHistory_(partyId) {
   var names = dtNames_();
   return Store.find('mdm.party_verification', function (v) { return v.party_id === partyId; }).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); }).slice(0, 5)
     .map(function (v) { return { outcome: v.outcome, by: names[v.created_by] || '', at: v.created_at, note: v.note || '' }; });
+}
+
+/* ---------------------------------------------------------------- Drop 17.5: one Verify tile */
+var VERIFY_RIGHTS_ = ['mdm.party.verify', 'mdm.item.tax.edit', 'mdm.employee.bank_verify', 'hr.tax_declaration.verify'];
+function dtMayVerify_(user) { return VERIFY_RIGHTS_.some(function (r) { return user.can(r); }); }
+/**
+ * Everything waiting for this person to check, by heading; a heading appears only for those who may check it:
+ * parties (mdm.party.verify), item tax and HSN/SAC rates (mdm.item.tax.edit), employee bank details (mdm.employee.bank_verify),
+ * tax declarations (hr.tax_declaration.verify). Every check is made by the action of its own screen, which records who checked and when.
+ */
+function apiVerifyList_(p, user) {
+  var names = dtNames_(), out = {};
+  if (user.can('mdm.party.verify')) out.parties = apiPartiesUnverified_({}, user);
+  if (user.can('mdm.item.tax.edit')) {
+    var tax = {}; Store.all('mdm.tax_code').forEach(function (t) { tax[t.id] = t; });
+    var items = Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status !== 'inactive'; });
+    out.items = items.filter(function (i) { return i.tax_status !== 'verified'; }).map(function (i) {
+      var t = tax[i.tax_code_id];
+      return { id: i.id, version: i.version, code: i.code, name: i.name, hsn: i.hsn_sac || '', gst: t ? dtNum_(t.gst_rate) : null, taxName: t ? t.name : '', ended: !!(t && t.valid_to && dtDay_(t.valid_to) < dtDay_()),
+        by: names[i.updated_by || i.created_by] || '', at: i.updated_at || i.created_at, mine: i.created_by === user.id };
+    });
+    var uses = {}; items.forEach(function (i) { if (i.hsn_sac) uses[i.hsn_sac] = (uses[i.hsn_sac] || 0) + 1; });
+    out.hsn = Store.find('mdm.hsn_sac', function (h) { return h.rate_status !== 'verified'; }).map(function (h) {
+      var t = tax[h.tax_code_id]; return { id: h.id, code: h.code, description: h.description || '', gst: t ? dtNum_(t.gst_rate) : null, items: uses[h.code] || 0 };
+    });
+  }
+  if (user.can('mdm.employee.bank_verify')) out.banks = Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.bank_last4 && !e.bank_verified_by && e.status !== 'exited'; })
+    .map(function (e) { return { id: e.id, version: e.version, code: e.employee_code, name: dtEmpName_(e), last4: e.bank_last4, ifsc: e.bank_ifsc || '', by: names[e.updated_by] || '', at: e.updated_at }; });
+  if (user.can('hr.tax_declaration.verify') && Config.has('hr.tax_declaration')) out.tax = apiPayTaxList_({}, user).filter(function (t) { return t.status === 'submitted'; });
+  return out;
+}
+/** Tell those who check item tax that an item's tax waits for them (new item, or its tax changed). */
+function dtItemTaxNotice_(tx, user, item, isNew) {
+  dtUsersWith_(user, 'mdm.item.tax.edit').forEach(function (u) {
+    if (u.id !== user.id) dtNotify_(tx, u.id, (isNew ? 'New item' : 'Tax changed') + ', tax to check: ' + item.name + ' (by ' + user.name + ')', 'verify_parties|mdm.item|' + item.id);
+  });
+}
+
+/* ---------------------------------------------------------------- Drop 17.5: payment terms Accounts adds */
+/** terms.add {days, basis}: a payment term of any number of days; the same days and basis once only. */
+function apiTermAdd_(p, user) {
+  var days = Number(p.days), basis = ['invoice_date', 'month_end'].indexOf(p.basis) >= 0 ? p.basis : 'invoice_date';
+  if (!(days >= 0 && days <= 365 && Math.floor(days) === days)) throw new DtError('invalid', 'invalid', [{ field: 'days', message: 'Enter a whole number of days from 0 to 365' }]);
+  var same = Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId && Number(t.days) === days && (t.basis || 'invoice_date') === basis; })[0];
+  if (same) return { id: same.id, name: same.name, days: days, existed: true, terms: dtTermsOut_(user) };
+  var name = days === 0 ? 'Immediate' : days + ' days' + (basis === 'month_end' ? ' from month end' : '');
+  var row;
+  Tx.run('payment_term_add', user, function (tx) { row = tx.insert('mdm.payment_term', { name: name, days: days, basis: basis, early_payment_discount_pct: '', msme_capped: true }); });
+  return { id: row.id, name: name, days: days, terms: dtTermsOut_(user) };
+}
+function dtTermsOut_(user) {
+  return Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId; }).sort(function (a, b) { return Number(a.days) - Number(b.days); }).map(function (t) { return { id: t.id, name: t.name }; });
+}
+
+/* ---------------------------------------------------------------- Drop 17.5: party files: PDF or JPEG, no file twice, read before saving */
+var PARTY_MIMES_ = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg' };
+/**
+ * Before files are filed: the same file twice in one save, or a file this party already has under another document, is refused;
+ * a GST certificate, PAN card or cheque whose text clearly shows another number than the party's is refused (read through Drive);
+ * what was read is kept on the document so it is not read again. ids: dtPartyIds_ shape. Pushes to errs.
+ */
+function dtDocsGuard_(user, partyId, docs, ids, errs) {
+  var seen = {};
+  docs.forEach(function (d) {
+    var field = 'doc_' + d.kind, title = (d.dx && d.dx.label) || DOC_KIND_LABEL_[d.kind];
+    if (!d.hash) return;
+    if (seen[d.hash]) { errs.push({ field: field, message: 'This is the same file as the ' + seen[d.hash] + ': attach the right file for each document' }); return; }
+    seen[d.hash] = title;
+    if (partyId) {
+      var had = Store.find('mdm.party_document', function (x) { return x.party_id === partyId && x.status === 'active' && x.file_hash === d.hash; })[0];
+      if (had && !(had.doc_kind === d.kind && String(had.label || '').toLowerCase() === String((d.dx && d.dx.label) || '').toLowerCase()))
+        errs.push({ field: field, message: 'This file is already filed with this party as the ' + (had.label || DOC_KIND_LABEL_[had.doc_kind]) + ': attach the right file' });
+    }
+  });
+  if (errs.length || !dtPvOn_(user, 'parties.read_documents') || !Config.has('mdm.party_bank_account')) return;
+  var what = { gst_certificate: 'GST number', pan_card: 'PAN', cancelled_cheque: 'IFSC' };
+  docs.forEach(function (d) {
+    if (!what[d.kind]) return;
+    var text; try { text = dtDocReadBlob_(Utilities.newBlob(d.bytes, d.mime, 'reading.' + d.ext)); } catch (e) { return; }   // not read now: read later, never refused for that
+    var f = dtDocReadMatch_({ doc_kind: d.kind, expires: d.dx && d.dx.expires, expires_on: d.dx && d.dx.expires_on }, ids, text);
+    d.readFound = f;
+    var bad = ['number', 'ifsc'].filter(function (k) { return f[k] && f[k].state === 'differs'; })[0];
+    if (bad) errs.push({ field: 'doc_' + d.kind, message: 'This file shows ' + f[bad].found.join(', ') + ', not the ' + (bad === 'ifsc' ? 'IFSC' : what[d.kind]) + ' entered: it looks like another party\'s ' + DOC_KIND_LABEL_[d.kind] + '. Attach the right file, or correct what was entered' });
+  });
+}
+/** The text of a file not yet filed. */
+function dtDocReadBlob_(blob) {
+  if (typeof Drive === 'undefined' || !Drive.Files) throw new Error('The Drive service is not switched on for the script');
+  var made = Drive.Files.create({ name: 'DigiTrans reading', mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'en', fields: 'id' });
+  try { return String(DocumentApp.openById(made.id).getBody().getText() || ''); }
+  finally { try { DriveApp.getFileById(made.id).setTrashed(true); } catch (e) { /* binned already */ } }
 }

@@ -25,7 +25,7 @@ r = api('parties.save', Object.assign(party({ name: 'Sharma Traders', phone: '98
 check('a customer without GST needs the no-GST declaration (and no cheque)', !r.ok && /doc_no_gst_declaration/.test(err(r)) && !/cheque/.test(err(r)), r);
 r = api('parties.save', Object.assign(party({ name: 'Kochi Fasteners', phone: '9847100001', gstin: '32AAACK1111F1Z1', pan: 'AAACK1111F', party_type: 'company', customer: false, vendor: true }),
   { documents: [doc('gst_certificate'), doc('pan_card'), { kind: 'cancelled_cheque', dataUrl: 'data:text/plain;base64,aGVsbG8=', fileName: 'x.txt' }] }), pexec);
-check('only PDFs and photos are taken', !r.ok && /PDF or a photo/.test(err(r)), r);
+check('only PDFs and JPEG photos are taken', !r.ok && /PDF or a JPEG photo/.test(err(r)), r);
 const filesBefore = Object.keys(G.files).length;
 const kf = ok(api('parties.save', Object.assign(party({ name: 'Kochi Fasteners', phone: '9847100001', gstin: '32AAACK1111F1Z1', pan: 'AAACK1111F', party_type: 'company', customer: false, vendor: true }),
   { documents: [doc('gst_certificate', 'gst'), doc('pan_card', 'pan'), doc('cancelled_cheque', 'cheque')] }), pexec), 'kf').party;

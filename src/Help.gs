@@ -1744,11 +1744,11 @@ var HELP_TOPICS = [
     ],
     rel: ['freight', 'supplier_bill'] },
 
-  { id: 'verify_parties', g: 'accounts', tiles: ['verify_parties'], icon: 'how_to_reg', pages: ['verifyParties'], t: 'Verify parties', flow: 'party',
-    kw: 'verify party customer vendor documents gst pan cheque waiver retrieve',
-    sum: 'Accounts checks every new party\'s details and documents before it is used.',
+  { id: 'verify_parties', g: 'accounts', tiles: ['verify_parties'], icon: 'how_to_reg', pages: ['verifyParties'], t: 'Verify', flow: 'party',
+    kw: 'verify check party customer vendor documents gst pan cheque waiver retrieve item tax hsn rate bank declaration',
+    sum: 'Everything waiting for you to check, under a heading for each kind: parties, item tax rates, GST rates of HSN/SAC codes, employee bank details, tax declarations. You see only the headings you may check; every check is recorded against you.',
     steps: [
-      ['Open the list', 'Tap Verify parties. Parties waiting are listed with who added them and any missing documents.'],
+      ['Open the list', 'Tap Verify. Under Parties, the parties waiting are listed with who added them and any missing documents; the other headings list items, codes, bank details and declarations waiting, each with Open and, where it can be done there, its check button.'],
       ['Check the documents', 'Open each document with Retrieve and compare it with the details. Under each, The file shows what was read from it; tick each check: the name, the right document, the number, the GST portal, the bank details. What the file showed already is ticked: still look.'],
       ['Verify', 'Tap Verify once every check is ticked. A vendor can then be ordered from once Purchase approves it.']
     ],

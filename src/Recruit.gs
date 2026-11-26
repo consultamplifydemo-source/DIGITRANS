@@ -492,7 +492,7 @@ function apiRecEstimate_(p, user) {
 function dtRecOfferOut_(o, sens) {
   var snap = sens ? dtPaySealed_(o.snapshot, {}) : null;
   return { id: o.id, rowVersion: o.version, version: dtNum_(o.offer_version), status: o.status, offerDate: dtYmd_(o.offer_date), expires: dtYmd_(o.expires_on), proposedJoin: dtYmd_(o.proposed_join_date), type: o.employment_type,
-    probation: o.probation_months === '' ? '' : dtNum_(o.probation_months), notice: o.notice_days === '' ? '' : dtNum_(o.notice_days), components: sens ? dtPaySealed_(o.components, {}) : null, snapshot: snap,
+    probation: dtOfferProbDays_(o), notice: o.notice_days === '' ? '' : dtNum_(o.notice_days), components: sens ? dtPaySealed_(o.components, {}) : null, snapshot: snap,
     needsApproval: dtBool_(o.needs_approval), approvedBy: dtRecUser_(o.approved_by), issuedBy: dtRecUser_(o.issued_by), joiningDate: dtYmd_(o.joining_date), responseOn: o.response_on ? new Date(o.response_on).toISOString() : '',
     responseNote: o.response_note || '', responseBy: o.response_by || '', letter: !!o.letter_file_ref };
 }
@@ -508,7 +508,7 @@ function dtRecOfferLetter_(o, c, user) {
   var d = function (ymd) { return ymd ? Utilities.formatDate(dtYmdDate_(ymd), 'Asia/Kolkata', 'dd MMMM yyyy') : 'to be agreed'; };
   var vals = { CANDIDATE_NAME: c.full_name, POSITION: rp.title, DEPARTMENT: dtRecDeptName_(rp.dept), COMPANY: dtRecCompany_(), EMPLOYMENT_TYPE: String(o.employment_type).replace('_', ' '), JOINING_DATE: d(dtYmd_(o.proposed_join_date)),
     CTC_ANNUAL: dtMoney_(snap.ctcAnnual), CTC_MONTHLY: dtMoney_(snap.ctcMonthly), OFFER_DATE: d(dtYmd_(o.offer_date)), EXPIRY_DATE: d(dtYmd_(o.expires_on)),
-    PROBATION: o.probation_months ? o.probation_months + ' months' : 'none', NOTICE: o.notice_days ? o.notice_days + ' days' : 'as the company\'s rules say',
+    PROBATION: dtOfferProbDays_(o) ? dtOfferProbDays_(o) + ' days' : 'none', NOTICE: o.notice_days ? o.notice_days + ' days' : 'as the company\'s rules say',
     SIGNATORY_NAME: dtSetting_(user, 'rec.signatory_name', '') || '', SIGNATORY_TITLE: dtSetting_(user, 'rec.signatory_title', '') || '' };
   var body = dtHtmlEsc_(tpl ? tpl.body : '').replace(/\{\{([A-Z_]+)\}\}/g, function (m, k) { return k === 'SALARY_TABLE' ? '\u0000T' : (vals[k] !== undefined ? dtHtmlEsc_(vals[k]) : m); }).replace(/\\n|\n/g, '<br>').replace('\u0000T', table);
   var css = 'body{font-family:Arial,sans-serif;font-size:12px;color:#222;margin:32px;line-height:1.5}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{padding:4px 6px;border-bottom:1px solid #ddd;text-align:left}.r{text-align:right}.t td{font-weight:bold}h1{font-size:16px}';
@@ -542,7 +542,7 @@ function apiRecOfferIssue_(p, user) {
   Tx.run('offer_issue', user, function (tx) {
     Store.find('hr.offer', function (o) { return o.candidate_id === c.id && ['issued', 'pending_approval'].indexOf(o.status) >= 0; }).forEach(function (o) { tx.update('hr.offer', o.id, { status: 'superseded' }); });
     saved = tx.insert('hr.offer', { candidate_id: c.id, requisition_id: req.id, position_id: req.position_id, offer_version: version, components: Crypto.enc(JSON.stringify(comps)), snapshot: Crypto.enc(JSON.stringify(est)),
-      offer_date: od, expires_on: ex, proposed_join_date: pj || '', employment_type: p.type || req.employment_type, probation_months: p.probation === '' || p.probation == null ? '' : Number(p.probation), notice_days: p.notice === '' || p.notice == null ? '' : Number(p.notice),
+      offer_date: od, expires_on: ex, proposed_join_date: pj || '', employment_type: p.type || req.employment_type, probation_months: '', probation_days: p.probationDays !== undefined && p.probationDays !== '' && p.probationDays !== null ? Number(p.probationDays) : (p.probation === '' || p.probation == null ? '' : Math.round(Number(p.probation) * 30.4)), notice_days: p.notice === '' || p.notice == null ? '' : Number(p.notice),
       tax_regime: p.regime === 'old' ? 'old' : 'new', pf_member: p.pfMember !== false, needs_approval: !!needs, status: needs ? 'pending_approval' : 'issued', issued_by: user.id, letter_file_ref: '' });
     if (needs) dtUsersWith_(user, 'hr.offer.approve').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'An offer to ' + c.full_name + ' (cost to company ' + dtMoney_(est.ctcAnnual) + ' a year, above the requisition\'s range) waits for your approval.', 'recruitment'); });
     else { tx.update('hr.candidate', c.id, { stage: 'offer_issued', status: 'offered' }); dtRecLog_(tx, user, c, 'offer_issued', 'offer', { notes: 'Offer v' + version + ': cost to company ' + dtMoney_(est.ctcAnnual) + ' a year, open until ' + dtYmd_(ex) }); }
@@ -618,7 +618,7 @@ function apiRecJoin_(p, user) {
   if (!dtRecOpenPlaces_(req)) throw new DtError('invalid', 'Every place on the requisition is filled');
   var parts = String(c.full_name).trim().split(/\s+/), first = parts.shift(), last = parts.join(' ');
   var res = apiEmployeeSave_({ first: first, last: last, positionId: o.position_id, type: o.employment_type, joined: p.joined || dtYmd_(o.joining_date), phone: c.phone, workEmail: '', code: p.code || '',
-    noticeDays: o.notice_days, probationEnd: o.probation_months ? dtYmdAdd_(dtYmd_(o.joining_date), Math.round(Number(o.probation_months) * 30.4) - 1) : '', siteId: p.siteId || '', att: p.att, giveAccess: p.giveAccess !== false }, user);
+    noticeDays: o.notice_days, probationDays: dtOfferProbDays_(o), probationEnd: dtOfferProbDays_(o) ? dtYmdAdd_(dtYmd_(o.joining_date), dtOfferProbDays_(o) - 1) : o.probation_months ? dtYmdAdd_(dtYmd_(o.joining_date), Math.round(Number(o.probation_months) * 30.4) - 1) : '', siteId: p.siteId || '', att: p.att, giveAccess: p.giveAccess !== false }, user);
   var empId = res.employee ? res.employee.id : res.id, comps = dtPaySealed_(o.components, {}), approved = !!o.approved_by && o.approved_by !== user.id;
   Tx.run('candidate_join', user, function (tx) {
     tx.update('hr.candidate', c.id, { stage: 'joined', status: 'joined', employee_id: empId });
@@ -748,3 +748,6 @@ function dtRecNightly_(user) {
   });
   return done;
 }
+
+/** Drop 17.5: an offer's probation in days (older offers kept months). */
+function dtOfferProbDays_(o) { return o.probation_days !== '' && o.probation_days != null ? dtNum_(o.probation_days) : (o.probation_months ? Math.round(dtNum_(o.probation_months) * 30.4) : ''); }

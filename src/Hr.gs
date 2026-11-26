@@ -309,7 +309,7 @@ function apiEmployees_(p, user) {
     if (st === 'exited' && e.status !== 'exited') return false;
     if (p.dept) { var d0 = des[(pos[e.position_id] || {}).designation_id] || {}; if (d0.department_code !== p.dept) return false; }
     if (p.site && e.work_site_id !== p.site) return false;
-    return !q || [e.employee_code, e.display_name, e.first_name, e.last_name, e.phone, e.work_email].join(' ').toLowerCase().indexOf(q) >= 0;
+    return !q || [e.employee_code, e.display_name, e.first_name, e.middle_name, e.last_name, e.other_names, e.phone, e.work_email].join(' ').toLowerCase().indexOf(q) >= 0;
   }).map(function (e) {
     var x = pos[e.position_id] || {}, d = des[x.designation_id] || {}, u = users[e.id];
     return { id: e.id, code: e.employee_code, name: dtEmpName_(e), designation: x.title || d.title || '', dept: d.department_code || '', site: sites[e.work_site_id] || '', status: e.status, joined: e.join_date,
@@ -327,10 +327,10 @@ function dtEmpOut_(e, user, self) {
   var u = Store.find('mdm.user', function (x) { return x.employee_id === e.id; })[0];
   var names = dtNames_();
   var out = {
-    id: e.id, version: e.version, code: e.employee_code, first: e.first_name, last: e.last_name || '', name: dtEmpName_(e), status: e.status,
+    id: e.id, version: e.version, code: e.employee_code, first: e.first_name, middle: e.middle_name || '', last: e.last_name || '', otherNames: e.other_names || '', name: dtEmpName_(e), status: e.status,
     suspendedFrom: e.suspended_from ? dtYmd_(e.suspended_from) : '', suspensionReason: e.suspension_reason || '',
     positionId: e.position_id, position: dtPosTitle_(pos), designation: des.title || '', dept: des.department_code || '', deptName: dept.name || '', level: des.authority_level || '',
-    siteId: e.work_site_id || '', site: site.name || '', type: e.employment_type, joined: e.join_date, probationEnd: e.probation_end_date || '', confirmed: e.confirmation_date || '',
+    siteId: e.work_site_id || '', site: site.name || '', type: e.employment_type, joined: e.join_date, probationEnd: e.probation_end_date || '', probationDays: e.probation_days !== '' && e.probation_days != null ? dtNum_(e.probation_days) : (e.probation_end_date && e.join_date ? Math.round((dtDay_(e.probation_end_date) - dtDay_(e.join_date)) / 864e5) + 1 : ''), confirmed: e.confirmation_date || '',
     fixedTermEnd: e.fixed_term_end_date || '', noticeDays: e.notice_period_days === '' ? '' : dtNum_(e.notice_period_days), exitDate: e.exit_date || '', exitKind: e.exit_kind || '',
     phone: e.phone || '', workEmail: e.work_email || '', personalEmail: e.personal_email || '', gender: e.gender || '', blood: e.blood_group || '', marital: e.marital_status || '',
     address: { country_code: e.country_code || 'IN', address_line1: e.address_line1 || '', address_line2: e.address_line2 || '', city: e.city || '', district: e.district || '', state_code: e.state_code || '', region: e.region || '', pin_code: e.pin_code || '' },
@@ -421,7 +421,7 @@ function apiEmployeeSave_(p, user) {
   if (before && before.status === 'exited') throw new DtError('invalid', 'This person has left; their record is read-only');
   var tr = !before && p.transferFrom ? dtTrJoinCheck_(p, user) : null;   // Drop 8.6.2: joining from a group company
   if (tr) p.giveAccess = false;
-  var first = String(p.first || '').trim(), last = String(p.last || '').trim();
+  var first = String(p.first || '').trim(), last = String(p.last || '').trim(), middle = String(p.middle || '').trim(), others = String(p.otherNames || '').trim();   // Drop 17.5: middle and other names
   if (!first) errs.push({ field: 'first_name', message: 'msg.required' });
   var code = String(p.code || '').trim().toUpperCase();
   if (!before) {
@@ -443,8 +443,12 @@ function apiEmployeeSave_(p, user) {
   if (phone) { var n = dtIntlPhone_(p.phoneCountry || 'IN', phone, cs); if (n.error) errs.push({ field: 'phone', message: n.error }); else e164 = n.e164; }
   if (e164 && Store.find('mdm.employee', function (e) { return e.phone === e164 && (!before || e.id !== before.id) && e.status !== 'exited'; }).length) errs.push({ field: 'phone', message: 'Another employee has this mobile number' });
   var we = String(p.workEmail || '').trim().toLowerCase(); if (we && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(we)) errs.push({ field: 'work_email', message: 'Check the email' });
-  var probation = dtDateIn_(p.probationEnd), fte = dtDateIn_(p.fixedTermEnd);
-  if (probation === 'bad') errs.push({ field: 'probation_end_date', message: 'Check the date' });
+  // Drop 17.5: probation in days; the end is worked out from the joining date (an end date sent alone, as before, gives its days)
+  var probDays = p.probationDays === undefined || p.probationDays === null || String(p.probationDays).trim() === '' ? null : Number(p.probationDays), probation = '';
+  if (probDays !== null && !(probDays >= 0 && probDays <= 730 && Math.floor(probDays) === probDays)) errs.push({ field: 'probation_days', message: 'Enter whole days, from 0 to 730' });
+  else if (probDays === null && p.probationEnd) { probation = dtDateIn_(p.probationEnd); if (probation === 'bad') errs.push({ field: 'probation_days', message: 'Check the date' }); else if (join && join !== 'bad') probDays = Math.round((probation - join) / 864e5) + 1; }
+  if (probDays && join && join !== 'bad') probation = dtDay_(dtYmdDate_(dtYmdAdd_(dtYmd_(join), probDays - 1)));
+  var fte = dtDateIn_(p.fixedTermEnd);
   if (fte === 'bad') errs.push({ field: 'fixed_term_end_date', message: 'Check the date' });
   if (p.type === 'fixed_term' && !fte) errs.push({ field: 'fixed_term_end_date', message: 'A fixed-term employee needs the end date' });
   var personal = dtEmpPersonalIn_(p, errs, before);
@@ -452,8 +456,8 @@ function apiEmployeeSave_(p, user) {
   var att = dtEmpAttIn_(p.att, errs, before);
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var bankChanged = personal._bankChanged; delete personal._bankChanged;
-  var row = Object.assign({ first_name: first, last_name: last, display_name: String(p.displayName || '').trim() || [first, last].filter(Boolean).join(' '), employment_type: p.type, join_date: join,
-    probation_end_date: probation || '', confirmation_date: p.confirmed ? dtDateIn_(p.confirmed) : (before ? before.confirmation_date || '' : ''), fixed_term_end_date: fte || '', notice_period_days: p.noticeDays === '' || p.noticeDays == null ? '' : Number(p.noticeDays),
+  var row = Object.assign({ first_name: first, middle_name: middle, last_name: last, other_names: others, display_name: String(p.displayName || '').trim() || [first, middle, last].filter(Boolean).join(' '), employment_type: p.type, join_date: join,
+    probation_days: probDays === null ? '' : probDays, probation_end_date: probation || '', confirmation_date: p.confirmed ? dtDateIn_(p.confirmed) : (before ? before.confirmation_date || '' : ''), fixed_term_end_date: fte || '', notice_period_days: p.noticeDays === '' || p.noticeDays == null ? '' : Number(p.noticeDays),
     phone: e164, work_email: we, uan: String(p.uan || '').trim(), esic_no: String(p.esic || '').trim() }, personal, att);
   if (tr) dtTrJoinRow_(row, tr);
   var out = {}, secrets = null;

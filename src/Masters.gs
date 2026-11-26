@@ -97,7 +97,7 @@ function dtPartyLookups_(user) {
       vendor: mods.C4 !== false && (user.can('mdm.vendor.create') || user.can('mdm.vendor.edit')),
       customerModule: mods.C3 !== false, vendorModule: mods.C4 !== false,
       party: user.can('mdm.party.edit'), create: user.can('mdm.party.create'), contacts: user.can('mdm.party.contacts'),
-      credit: user.can('mdm.customer.credit.edit'), vendorAccounts: user.can('mdm.vendor.accounts.edit'), verify: user.can('mdm.party.verify')
+      credit: user.can('mdm.customer.credit.edit'), vendorAccounts: user.can('mdm.vendor.accounts.edit'), verify: user.can('mdm.party.verify'), term: user.can('mdm.payment_term.create')
     }
   };
 }
@@ -271,7 +271,9 @@ function apiPartySave_(p, user) {
   var newDocs = typeof dtDocsIn_ === 'function' ? dtDocsIn_(p.documents, errs, true) : [];
   if (newDocs.length && typeof dtDocNoCheck_ === 'function') {   // Drop 17.3: the number on each document against the party
     var newMain = (banks || []).filter(function (b) { return !b.remove && b.is_primary && b.account_no; })[0], oldMain = before ? dtBankMain_(before.id) : null;
-    dtDocNoCheck_(user, newDocs, { gst: gst, pan: panFor, bankNo: newMain ? dtDigits_(newMain.account_no) : (oldMain ? dtDigits_(Crypto.dec(oldMain.account_no)) : '') }, errs);
+    var docIds = { gst: gst, pan: panFor, bankNo: newMain ? dtDigits_(newMain.account_no) : (oldMain ? dtDigits_(Crypto.dec(oldMain.account_no)) : ''), ifsc: newMain ? newMain.ifsc : (oldMain ? oldMain.ifsc || '' : ''), legal: String(p.legal_name || '').trim() || String(p.name || '').trim() };
+    dtDocNoCheck_(user, newDocs, docIds, errs);
+    if (!errs.length && typeof dtDocsGuard_ === 'function') dtDocsGuard_(user, before ? before.id : '', newDocs, docIds, errs);   // Drop 17.5
   }
   // Drop 7.2: a document the party does not have: ask for a waiver with a reason (top management decides)
   var waiverAsks = typeof dtWaiversIn_ === 'function' ? dtWaiversIn_(p.waivers, errs).filter(function (w) { return !newDocs.some(function (d) { return d.kind === w.kind; }); }) : [];
@@ -607,6 +609,7 @@ function apiItemSave_(p, user) {
       }
     }
     res.id = item.id;
+    if (typeof dtItemTaxNotice_ === 'function' && (!before || taxChanged) && (item.tax_status || ch.tax_status) !== 'verified') dtItemTaxNotice_(tx, user, { id: item.id, name: ch.name || before.name }, !before);   // Drop 17.5
   });
   return apiItemGet_({ id: res.id }, user);
 }

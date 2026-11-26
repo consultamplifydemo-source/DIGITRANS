@@ -79,7 +79,7 @@ var TILES = [
   { a: 'checklists', p: 'mdm.item_checklist.create', g: 'quality', page: 'checklistsAll' },
   { a: 'categories', any: ['mdm.item_category.create', 'mdm.item_category.edit'], g: 'masters', page: 'categories' },
   { a: 'imports', p: 'cfg.import.run', g: 'masters', page: 'imports' },
-  { a: 'verify_parties', p: 'mdm.party.verify', g: 'accounts', page: 'verifyParties' },
+  { a: 'verify_parties', g: 'accounts', page: 'verifyParties', test: function (u) { return typeof dtMayVerify_ === 'function' ? dtMayVerify_(u) : u.can('mdm.party.verify'); } },   // Drop 17.5: Verify
   { a: 'employees', p: 'mdm.employee.view', g: 'hr', page: 'employees' },
   { a: 'org_chart', p: 'mdm.position.view', g: 'hr', page: 'orgChart' },
   { a: 'work_sites', any: ['mdm.work_site.create', 'mdm.work_site.edit'], g: 'hr', page: 'workSites' },

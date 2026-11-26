@@ -33,9 +33,14 @@ check('LLP takes E or F', dtPanTypeOk_('AAAEK1234F', 'llp') && dtPanTypeOk_('AAA
 const gstDoc = (no, text) => Object.assign(file(text || 'GST REG-06 certificate'), { kind: 'gst_certificate', doc_no: no || '' });
 r = api('parties.save', Object.assign(party({ name: 'Kerala Spices', party_type: 'company', gstin: G1, phone: '9847066601' }), { documents: [gstDoc(gstin('AAACK1111F'))] }), mgr);
 check('a GST certificate numbered other than the GSTIN is refused', !r.ok && /doc_gst_certificate: The number on the GST certificate must be the GST number entered/.test(errOf(r)), r);
-r = api('parties.save', Object.assign(party({ name: 'Kerala Spices', party_type: 'company', gstin: G1, phone: '9847066601' }), { legal_name: 'Kerala Spices Private Limited',
-  documents: [gstDoc('', 'Form GST REG-06 Registration Certificate\nGSTIN: ' + G1 + '\nLegal Name: KERALA SPICES PRIVATE LIMITED'), Object.assign(file('INCOME TAX DEPARTMENT Permanent Account Number AAACK1235F KERALA SPICES', 'image/jpeg'), { kind: 'pan_card' })] }), mgr);
-check('a clean party with documents saves', r.ok, r);
+const wrongPan = Object.assign(file('INCOME TAX DEPARTMENT Permanent Account Number AAACK1235F KERALA SPICES', 'image/jpeg'), { kind: 'pan_card' });
+const gstOk = gstDoc('', 'Form GST REG-06 Registration Certificate GSTIN: ' + G1 + ' Legal Name: KERALA SPICES PRIVATE LIMITED');
+const ksBody = docs => Object.assign(party({ name: 'Kerala Spices', party_type: 'company', gstin: G1, phone: '9847066601' }), { legal_name: 'Kerala Spices Private Limited', documents: docs });
+r = api('parties.save', ksBody([gstOk, wrongPan]), mgr);
+check('a PAN card that shows another PAN is refused before saving (read first)', !r.ok && /doc_pan_card: This file shows \*\*\*\*\*\*235F, not the PAN entered: it looks like another party's PAN card copy/.test(errOf(r)), r);
+check('…the refusal does not show the PAN in clear', !/AAACK1235F/.test(JSON.stringify(r)));
+r = api('parties.save', ksBody([gstOk, Object.assign(file('INCOME TAX DEPARTMENT Permanent Account Number AAACK1234F KERALA SPICES', 'image/jpeg'), { kind: 'pan_card' })]), mgr);
+check('a clean party with the right documents saves', r.ok, r);
 const ks = r.data.party, ksDocs = Store.find('mdm.party_document', d => d.party_id === ks.id && d.status === 'active');
 const gd = ksDocs.find(d => d.doc_kind === 'gst_certificate'), pd = ksDocs.find(d => d.doc_kind === 'pan_card');
 check('a blank number on the GST certificate is filled with the GSTIN', gd.doc_no === G1);
@@ -43,18 +48,23 @@ check('…the PAN card keeps the PAN masked, not in clear', pd.doc_no === '*****
 check('each file keeps its fingerprint', /^[0-9a-f]{64}$/.test(gd.file_hash));
 
 // ---- reading the files
-check('the files were read after the save', gd.read_status === 'read' && pd.read_status === 'read', [gd.read_status, pd.read_status]);
+check('the files were read before the save and kept as read', gd.read_status === 'read' && pd.read_status === 'read', [gd.read_status, pd.read_status]);
 const gf = JSON.parse(gd.read_found), pf = JSON.parse(pd.read_found);
 check('GST certificate: the number matches and the legal name is found', gf.number.state === 'match' && gf.name.state === 'match', gf);
-check('PAN card: a different PAN is found and kept masked', pf.number.state === 'differs' && pf.number.found[0] === '******235F' && !/AAACK1235F/.test(pd.read_found), pf);
-check('the person entering is told of the difference, not stopped', (r.notes || []).some(n => /PAN card copy shows \*\*\*\*\*\*235F, not the PAN entered/.test(n)), r.notes);
+check('PAN card: the PAN matches, kept masked', pf.number.state === 'match' && !/AAACK1234F/.test(pd.read_found), pf);
 check('only what was found is kept, not the text', !/INCOME TAX/.test(pd.read_found));
 let docs = ok(api('parties.docs', { partyId: ks.id }, acc), 'docs');
-check('the documents list carries the read results', docs.documents.find(d => d.kind === 'pan_card').read.found.number.state === 'differs');
+check('the documents list carries the read results', docs.documents.find(d => d.kind === 'gst_certificate').read.found.number.state === 'match');
+r = api('parties.docAdd', { partyId: ks.id, documents: [Object.assign({}, gstOk, { kind: 'other', label: 'Letter' })] }, mgr);
+check('the same file filed again under another document of the party is refused', !r.ok && /This file is already filed with this party as the GST registration certificate/.test(errOf(r)), r);
+r = api('parties.save', Object.assign(party({ name: 'Twin Files', party_type: 'company', gstin: gstin('AAACT7777F'), phone: '9847066609' }), { documents: [gstDoc('', 'GSTIN ' + gstin('AAACT7777F')), Object.assign({}, gstDoc('', 'GSTIN ' + gstin('AAACT7777F')), { kind: 'pan_card' })] }), mgr);
+check('the same file in two fields of one save is refused', !r.ok && /doc_pan_card: This is the same file as the GST registration certificate/.test(errOf(r)), r);
+r = api('parties.save', Object.assign(party({ name: 'Png Files', party_type: 'company', phone: '9847066608' }), { documents: [Object.assign(file('png', 'image/png'), { kind: 'other', label: 'Photo' })] }), mgr);
+check('a PNG is refused: PDF or JPEG only', !r.ok && /Attach a PDF or a JPEG photo/.test(errOf(r)), r);
 
 // ---- the same file for another party
-r = api('parties.save', Object.assign(party({ name: 'Other Spices', party_type: 'company', gstin: gstin('AAACO4321F'), phone: '9847066603' }), { documents: [Object.assign(file('INCOME TAX DEPARTMENT Permanent Account Number AAACK1235F KERALA SPICES', 'image/jpeg'), { kind: 'pan_card' })] }), mgr);
-check('the same file filed for another party gives a warning, not a refusal', r.ok && (r.notes || []).some(n => /The same PAN card copy file is filed for Kerala Spices/.test(n)), r.notes || r);
+r = api('parties.save', Object.assign(party({ name: 'Other Spices', party_type: 'company', gstin: gstin('AAACO4321F'), phone: '9847066603' }), { documents: [Object.assign(file('INCOME TAX DEPARTMENT Permanent Account Number AAACK1234F KERALA SPICES', 'image/jpeg'), { kind: 'other', label: 'Letter' })] }), mgr);
+check('the same file filed for another party gives a warning, not a refusal', r.ok && (r.notes || []).some(n => /The same Letter file is filed for Kerala Spices/.test(n)), r.notes || r);
 check('…and Accounts sees which party has it', ok(api('parties.docs', { partyId: r.data.party.id }, acc), 'od').documents[0].read.sameAs[0] === 'Kerala Spices');
 
 // ---- reading that fails: tried again by the 15-minute job, then marked unreadable

@@ -964,7 +964,7 @@ PAGES.partyForm = function () {
       (d.expOn ? fld('cu_min_shelf_life_pct', T('field.min_shelf_life_pct', 'Least shelf life left (%)'), cu.min_shelf_life_pct, ' inputmode="decimal"' + ro, 'min_shelf_life_pct') : '') +
       '<b class="row">' + ms('credit_score') + esc(T('field.credit_limit', 'Credit limit')) + (can.credit ? '' : ' <span class="chip">' + ms('lock', 'font-size:16px') + ' Accounts</span>') + '</b>' +
       fld('cu_credit_limit', T('field.credit_limit', 'Credit limit'), cu.credit_limit, ' inputmode="decimal"' + (can.credit ? '' : ' disabled'), 'credit_limit') +
-      sel('cu_payment_term_id', T('field.payment_term', 'Payment days'), d.terms.map(function (t) { return [t.id, t.name]; }), cu.payment_term_id, 'payment_term_id', can.credit ? '' : ' disabled') +
+      sel('cu_payment_term_id', T('field.payment_term', 'Payment days'), d.terms.map(function (t) { return [t.id, t.name]; }), cu.payment_term_id, 'payment_term_id', can.credit ? '' : ' disabled') + (can.credit && d.can.term ? '<button type="button" class="mini" onclick="ptAddOpen(\'cu_payment_term_id\')">' + ms('add', 'font-size:18px') + esc(T('pt.add', 'Add a payment term')) + '</button>' : '') +
       sel('cu_credit_status', T('field.status', 'Status'), opts(d.creditStatus), cu.credit_status, 'credit_status', can.credit ? '' : ' disabled') + '</div>';
   }
   // vendor role
@@ -974,7 +974,7 @@ PAGES.partyForm = function () {
       sel('ve_vendor_category', T('field.supplies_as', 'Supplies us as'), [['', '—']].concat(opts(d.vendorCategories)), ve.vendor_category, 'vendor_category', ro) +
       (ve.id ? sel('ve_status', T('field.status', 'Status'), opts(d.vendorStatus), ve.status, 'status', ro) : '') +
       '<b class="row">' + ms('payments') + esc(T('field.payment_term', 'Payment days')) + (can.vendorAccounts ? '' : ' <span class="chip">' + ms('lock', 'font-size:16px') + ' Accounts</span>') + '</b>' +
-      sel('ve_payment_term_id', T('field.payment_term', 'Payment days'), d.terms.map(function (t) { return [t.id, t.name]; }), ve.payment_term_id, 'payment_term_id', can.vendorAccounts ? '' : ' disabled') +
+      sel('ve_payment_term_id', T('field.payment_term', 'Payment days'), d.terms.map(function (t) { return [t.id, t.name]; }), ve.payment_term_id, 'payment_term_id', can.vendorAccounts ? '' : ' disabled') + (can.vendorAccounts && d.can.term ? '<button type="button" class="mini" onclick="ptAddOpen(\'ve_payment_term_id\')">' + ms('add', 'font-size:18px') + esc(T('pt.add', 'Add a payment term')) + '</button>' : '') +
       (india ? sel('ve_tds_tax_code_id', T('field.tds', 'TDS section'), [['', T('msg.no_tds', 'No TDS')]].concat((d.tdsCodes || []).map(function (t) { return [t.id, t.name]; })), ve.tds_tax_code_id || '', 'tds_tax_code_id', can.vendorAccounts ? '' : ' disabled') +
         (d.tdsOn ? '' : '<span class="muted">' + esc(T('msg.tds_off', 'TDS is deducted once it is switched on in Settings')) + '</span>') +
         (ve.tds_tax_code_id || ve.tds_lower_rate !== '' && ve.tds_lower_rate != null ? '<details' + (ve.tds_lower_rate !== '' && ve.tds_lower_rate != null ? ' open' : '') + '><summary class="muted">' + esc(T('field.lower_cert', 'Lower-deduction certificate (s.197)')) + '</summary><div class="prices" style="grid-template-columns:1fr 1fr 1fr">' +
@@ -3977,11 +3977,12 @@ function docInputs(prefix, kinds, store, required) {
   return '<div class="line"><b class="row">' + ms('folder_open') + esc(T('field.documents', 'Documents')) + (required ? ' <span class="chip">' + esc(T('opt.required', 'Required')) + '</span>' : '') + '</b>' + kinds.map(function (k) {
     var got = store[k];
     return '<label class="f" data-f="doc_' + k + '">' + esc(opt(k)) + (got ? ' <span class="chip" style="background:#E5F2E3;color:#2F6B27">' + ms('check', 'font-size:14px') + ' ' + esc(got.fileName) + '</span>' : '') +
-      '<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment" onchange="readDoc(this.files[0],\'' + k + '\',\'' + prefix + '\')"></label>' + (got ? '' : waiverBox(prefix, k));
-  }).join('') + '<span class="muted">' + esc(T('msg.doc_hint', 'PDF or a photo, up to 5 MB each. Kept in Google Drive under the party.')) + '</span></div>';
+      '<input type="file" accept="application/pdf,image/jpeg" capture="environment" onchange="readDoc(this.files[0],\'' + k + '\',\'' + prefix + '\')"></label>' + (got ? '' : waiverBox(prefix, k));
+  }).join('') + '<span class="muted">' + esc(T('msg.doc_types', 'PDF or JPEG only, up to 5 MB each. Kept in Google Drive under the party.')) + '</span></div>';
 }
 function readDoc(file, kind, prefix) {
   if (!file) return;
+  if (['application/pdf', 'image/jpeg'].indexOf(file.type) < 0) { toast(T('msg.doc_types', 'PDF or JPEG only, up to 5 MB each. Kept in Google Drive under the party.'), 'error'); return; }
   if (file.size > 5 * 1024 * 1024) { toast(T('msg.too_big', 'At most 5 MB'), 'error'); return; }
   var r = new FileReader();
   r.onload = function () { var store = prefix === 'qp' ? S.qpDocs : prefix === 'pf' ? S.pfDocs : S.addDocs; store[kind] = { kind: kind, dataUrl: r.result, fileName: file.name }; if (prefix === 'qp') drawQuickDocs(); else if (prefix === 'pf') drawPartyDocs(); else if (prefix === 'ad') sendAddDocs(); };
@@ -4033,7 +4034,7 @@ function drawPartyDocs() {
     '<label class="f">' + esc(T('field.document', 'Document')) + '<select id="pd_kind" onchange="dxKind()">' + (d.kinds || ['gst_certificate', 'no_gst_declaration', 'pan_card', 'cancelled_cheque', 'other']).map(function (k) { return '<option value="' + k + '"' + (d.missing[0] === k ? ' selected' : '') + '>' + esc(opt(k)) + '</option>'; }).join('') + '</select></label>' +
     '<label class="f" id="pd_labelf" data-f="label_other" hidden>' + esc(T('dx.label', 'What the document is')) + '<input id="pd_label" placeholder="' + esc(T('dx.label_eg', 'e.g. Factory licence')) + '"></label>' +
     dxExpiryInputs('pd', false, '') +
-    '<label class="f" data-f="documents">' + esc(T('action.attach', 'Attach')) + '<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onchange="S.addDocs={};S.addKind=v(\'pd_kind\');readDoc(this.files[0],v(\'pd_kind\'),\'ad\')"></label>' +
+    '<label class="f" data-f="documents">' + esc(T('action.attach', 'Attach')) + '<input type="file" accept="application/pdf,image/jpeg" onchange="S.addDocs={};S.addKind=v(\'pd_kind\');readDoc(this.files[0],v(\'pd_kind\'),\'ad\')"></label>' + '<span class="muted">' + esc(T('msg.doc_types', 'PDF or JPEG only, up to 5 MB each. Kept in Google Drive under the party.')) + '</span>' +
     (d.expired && d.expired.length ? '<span class="muted">' + esc(T('dx.renew_hint', 'Upload the renewed document here: it replaces the expired one and new business starts again.')) + '</span>' : '') + '</div>';
   dxKind();
 }
@@ -4058,11 +4059,11 @@ function viewDoc(id, action) {
 }
 
 /* ---------------- Accounts: parties waiting to be verified ---------------- */
-PAGES.verifyParties = function () { call('parties.unverified', {}, function (d) { S.vpl = d; drawVerifyParties(); }); };
+PAGES.verifyParties = function () { call('verify.list', {}, function (d) { S.vf = d; if (d.parties) { S.vpl = d.parties; drawVerifyParties(); } else vfShell(null); }); };
 function drawVerifyParties() {
   var d = S.vpl;
   if (d.checklist) { drawVerifyChecklist(); return; }
-  $('#app').innerHTML = bar(T('page.verify_parties', 'Verify parties'), 'how_to_reg', true) + '<main>' +
+  vfShell(
     (d.parties.length ? d.parties.map(function (x, i) {
       return '<div class="card"><div class="row">' + ms(x.vendor ? 'inventory' : 'storefront', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(x.name) + '</b><br><span class="muted">' +
         [x.customer ? I('customer').caption : '', x.vendor ? I('vendor').caption : ''].filter(Boolean).join(' · ') + (x.gstin ? ' · GSTIN ' + esc(x.gstin) : ' · ' + esc(T('msg.no_gst', 'No GST'))) + (x.pan ? ' · PAN ' + esc(x.pan) : '') +
@@ -4075,7 +4076,59 @@ function drawVerifyParties() {
         '<div class="row"><button class="btn ghost grow" onclick="openParty(\'' + x.id + '\')">' + ms('open_in_new') + esc(T('action.open', 'Open')) + '</button>' +
         (x.mine ? '<span class="muted grow">' + esc(T('msg.not_own', 'Someone else verifies a party you added')) + '</span>' :
           '<button class="btn grow" onclick="call(\'parties.verify\',{id:\'' + x.id + '\',version:' + x.version + '},function(){toast(T(\'msg.approved\',\'Verified\'),\'verified\');PAGES.verifyParties();})">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>') + '</div></div>';
-    }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')) + '</main>';
+    }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')));
+}
+
+/* ---------------- Drop 17.5: one Verify page, a heading for each kind a person may check ---------------- */
+function vfHead(icon, key, en, n) { return '<h3 class="row" style="margin:18px 4px 6px">' + ms(icon) + esc(T(key, en)) + ' <span class="chip">' + n + '</span></h3>'; }
+function vfShell(partiesHtml) {
+  var d = S.vf || {}, html = '', any = false;
+  if (d.parties) { any = any || d.parties.parties.length > 0; html += vfHead('groups', 'vf.parties', 'Parties', d.parties.parties.length) + (d.parties.parties.length ? partiesHtml : '<span class="muted">' + esc(T('msg.none', 'Nothing waiting')) + '</span>'); }
+  if (d.items) {
+    any = any || d.items.length > 0;
+    html += vfHead('percent', 'vf.items', 'Item tax rates', d.items.length) + (d.items.length ? '<div class="card list">' + d.items.map(function (x) {
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:160px;overflow-wrap:anywhere"><b>' + esc(x.name) + '</b> <span class="muted">' + esc(x.code) + '</span><br><span class="muted">HSN/SAC ' + esc(x.hsn || '—') + ' · ' + (x.gst === null ? '—' : x.gst + '% GST') + (x.ended ? ' · ' + esc(T('msg.rate_ended', 'Rate ended: set the new rate')) : '') + '<br>' + esc(x.by) + ' · ' + fdate(x.at) + '</span></span>' +
+        '<button class="mini" onclick="openItem(\'' + x.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + '</button>' +
+        (x.mine || x.ended ? '' : '<button class="mini on" onclick="vfDo(\'items.verifyTax\',{id:\'' + x.id + '\',version:' + x.version + '})">' + ms('verified', 'font-size:18px') + esc(T('vf.check_tax', 'Tax checked')) + '</button>') + '</div>';
+    }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing waiting')) + '</span>');
+  }
+  if (d.hsn && d.hsn.length) {
+    any = true;
+    html += vfHead('menu_book', 'vf.hsn', 'GST rates of HSN/SAC codes', d.hsn.length) + '<div class="card list">' + d.hsn.map(function (h) {
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:160px;overflow-wrap:anywhere"><b>' + esc(h.code) + '</b> ' + esc(h.description) + '<br><span class="muted">' + (h.gst === null ? '—' : h.gst + '% GST') + ' · ' + h.items + ' ' + esc(T('vf.items_using', 'items use it')) + '</span></span>' +
+        '<button class="mini" onclick="go(\'hsn\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + '</button></div>';
+    }).join('') + '</div>';
+  }
+  if (d.banks) {
+    any = any || d.banks.length > 0;
+    html += vfHead('account_balance', 'vf.banks', 'Employee bank details', d.banks.length) + (d.banks.length ? '<div class="card list">' + d.banks.map(function (b) {
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:160px;overflow-wrap:anywhere"><b>' + esc(b.name) + '</b> <span class="muted">' + esc(b.code) + '</span><br><span class="muted">******' + esc(b.last4) + ' · ' + esc(b.ifsc) + ' · ' + esc(b.by) + '</span></span>' +
+        '<button class="mini" onclick="openEmployee(\'' + b.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + '</button></div>';
+    }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing waiting')) + '</span>');
+  }
+  if (d.tax) {
+    any = any || d.tax.length > 0;
+    html += vfHead('receipt_long', 'vf.tax', 'Tax declarations', d.tax.length) + (d.tax.length ? '<div class="card list">' + d.tax.map(function (t) {
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:160px;overflow-wrap:anywhere"><b>' + esc(t.employee || '') + '</b> <span class="muted">' + esc(t.code || '') + '</span><br><span class="muted">' + esc(String(t.year || t.taxYear || '')) + '</span></span>' +
+        '<button class="mini" onclick="S.prTab=\'tax\';S.prRun=null;go(\'payroll\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + '</button></div>';
+    }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing waiting')) + '</span>');
+  }
+  $('#app').innerHTML = bar(T('page.verify_parties', 'Verify'), 'how_to_reg', true) + '<main>' + (any ? '' : emptyCard('task_alt', 'vf.nothing', 'Nothing waiting for you to verify')) + html + '</main>';
+}
+function vfDo(action, payload) { call(action, payload, function () { toast(T('msg.approved', 'Verified'), 'verified'); PAGES.verifyParties(); }); }
+/* Drop 17.5: Accounts adds a payment term of its own number of days */
+function ptAddOpen(selId) {
+  S.ptSel = selId;
+  openModal(T('pt.add', 'Add a payment term'), 'event_repeat', fld('pt_days', T('pt.days', 'Number of days'), '', ' inputmode="numeric"', 'days') +
+    sel('pt_basis', T('pt.basis', 'Counted from'), opts(['invoice_date', 'month_end']), 'invoice_date', 'basis') +
+    '<button class="btn" onclick="ptAddSave()">' + ms('add') + esc(T('pt.add', 'Add a payment term')) + '</button>');
+}
+function ptAddSave() {
+  call('terms.add', { days: v('pt_days'), basis: v('pt_basis') }, function (r) {
+    closeModal(); pfCollect(); S.pd.terms = r.terms;
+    var key = S.ptSel === 'cu_payment_term_id' ? 'customer' : 'vendor'; S.pf[key].payment_term_id = r.id;
+    var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y); toast(T('pt.added', 'Payment term added') + ': ' + r.name, 'event_repeat');
+  });
 }
 
 /* ---------------- Drop 17.4: contact people of a party ---------------- */
@@ -4166,7 +4219,7 @@ function pvBox(pi, doc, k, pre) { return '<label class="row" style="min-height:4
 function drawVerifyChecklist() {
   var d = S.vpl, list = d.parties.slice();
   if (S.vpFocus) list.sort(function (a, b) { return (b.id === S.vpFocus) - (a.id === S.vpFocus); });
-  $('#app').innerHTML = bar(T('page.verify_parties', 'Verify parties'), 'how_to_reg', true) + '<main>' + (list.length ? list.map(function (x) {
+  vfShell((list.length ? list.map(function (x) {
     var pi = d.parties.indexOf(x), docs = {}; x.documents.forEach(function (f) { docs[f.id] = f; });
     var head = '<div class="row">' + ms(x.vendor ? 'inventory' : 'storefront', 'color:var(--brand-text)') + '<span class="grow" style="min-width:0;overflow-wrap:anywhere"><b>' + esc(x.name) + '</b>' + (x.legal && x.legal !== x.name ? '<br>' + esc(x.legal) : '') + '<br><span class="muted">' +
       [x.customer ? I('customer').caption : '', x.vendor ? I('vendor').caption : '', opt(x.partyType)].filter(Boolean).map(esc).join(' · ') + (x.gstin ? ' · GSTIN ' + esc(x.gstin) : ' · ' + esc(T('msg.no_gst', 'No GST'))) + (x.pan ? ' · PAN ' + esc(x.pan) : '') +
@@ -4190,7 +4243,7 @@ function drawVerifyChecklist() {
       (x.mine ? '<span class="muted grow">' + esc(T('msg.not_own', 'Someone else verifies a party you added')) + '</span>' :
         '<button class="btn ghost grow" onclick="pvBack(' + pi + ')">' + ms('assignment_return') + esc(T('pv.send_back', 'Send back')) + '</button>' +
         '<button class="btn grow" onclick="pvVerify(' + pi + ')">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>') + '</div></div>';
-  }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')) + '</main>';
+  }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')));
 }
 function pvChecks(pi) {
   var out = { party: [], documents: {} };
@@ -5773,6 +5826,14 @@ function Store_depts() { return ((S.efL || {}).departments || [{ code: 'D1', nam
 function newEmployee() { call('hr.lookups', {}, function (l) { S.efL = l; S.ef = { employee: null, lookups: l }; S.gateNext = ''; go('employeeForm'); }); }
 function openEmployee(id) { call('employees.get', { id: id }, function (d) { S.ef = d; S.efL = d.lookups || S.efL; if (S.page === 'employeeForm') { drawEmployeeForm(); } else go('employeeForm'); }); }
 PAGES.employeeForm = function () { drawEmployeeForm(); };
+/* Drop 17.5: the probation end shown from the joining date and the days */
+document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'ef_join') efProbEnd(); });
+function efProbEnd() {
+  var o = $('#ef_probend'); if (!o) return;
+  var j = v('ef_join'), n = Number(v('ef_probdays'));
+  if (!j || !(n > 0)) { o.textContent = '—'; return; }
+  var d = new Date(j + 'T00:00:00'); d.setDate(d.getDate() + n - 1); o.textContent = fdate(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)).split(',')[0];
+}
 function drawEmployeeForm() {
   var d = S.ef, L = d.lookups || S.efL || {}, e = d.employee, isNew = !e, can = L.can || {}, ch = L.choices || {};
   if (!S.mpStates) { call('company.get', {}, function (c) { S.mpStates = c.states; drawEmployeeForm(); }, function () { S.mpStates = []; drawEmployeeForm(); }); return; }
@@ -5787,10 +5848,11 @@ function drawEmployeeForm() {
     '<div class="card"><b>' + ms('work', 'font-size:20px') + ' ' + esc(T('field.job', 'Job')) + '</b><div class="form2">' +
       fld('ef_code', T('field.employee_code', 'Employee ID'), e.code, (isNew ? '' : ' disabled') + ' style="text-transform:uppercase"', 'employee_code') +
       sel('ef_type', T('field.employment_type', 'Employment type'), opts(ch.employment_type || ['permanent']), e.type, 'employment_type', ro) +
-      fld('ef_first', T('field.first_name', 'First name'), e.first, ro, 'first_name') + fld('ef_last', T('field.last_name', 'Last name'), e.last, ro, 'last_name') +
+      fld('ef_first', T('field.first_name', 'First name'), e.first, ro, 'first_name') + fld('ef_middle', T('field.middle_name', 'Middle name'), e.middle || '', ro, 'middle_name') + fld('ef_last', T('field.last_name', 'Last name'), e.last, ro, 'last_name') + fld('ef_other', T('field.other_names', 'Other names'), e.otherNames || '', ' placeholder="' + esc(T('field.other_names_hint', 'A maiden name or a name they are known by (optional)')) + '"' + ro, 'other_names') +
       (isNew ? sel('ef_pos', T('field.position', 'Position'), pickOpts(openPos, function (x) { return x.title + ' · ' + x.dept + ' (' + (x.headcount - x.filled) + ' ' + T('field.vacant', 'vacant') + ')'; }), '', 'position_id', ' onchange="efPosPicked()"') : '') +
       sel('ef_site', T('field.work_site', 'Work site'), pickOpts(L.sites || [], function (s) { return s.name; }), e.siteId, 'work_site_id', isNew ? '' : ' disabled') +
-      dateFld('ef_join', T('field.join_date', 'Date of joining'), e.joined, 'join_date', ro) + dateFld('ef_prob', T('field.probation_end', 'Probation ends'), e.probationEnd, 'probation_end_date', ro) +
+      dateFld('ef_join', T('field.join_date', 'Date of joining'), e.joined, 'join_date', ro) + fld('ef_probdays', T('field.probation_days', 'Probation (days)'), e.probationDays === undefined ? '' : e.probationDays, ' inputmode="numeric" oninput="efProbEnd()"' + ro, 'probation_days') +
+      '<label class="f">' + esc(T('field.probation_ends', 'Probation ends')) + '<output id="ef_probend" style="display:block;min-height:44px;padding:10px 0;font-weight:600">' + (e.probationEnd ? fdate(e.probationEnd).split(',')[0] : '—') + '</output></label>' +
       dateFld('ef_fte', T('field.fixed_term_end', 'Fixed term ends'), e.fixedTermEnd, 'fixed_term_end_date', ro) + fld('ef_notice', T('field.notice_days', 'Notice period (days)'), e.noticeDays, ' inputmode="numeric"' + ro, 'notice_period_days') +
       fld('ef_phone', T('field.mobile', 'Mobile'), e.phone, ' inputmode="tel"' + ro, 'phone') + fld('ef_wemail', T('field.work_email', 'Work email'), e.workEmail, ' inputmode="email"' + ro, 'work_email') + '</div></div>' +
     empAttCard(e, L, ro) + (e.id && !isNew ? '<div class="card"><div class="row"><b class="grow">' + ms('event_busy', 'font-size:20px') + ' ' + esc(lT('team_leave', 'Leave')) + '</b><button class="btn ghost" onclick="lvEmp(\'' + e.id + '\')">' + ms('account_balance_wallet') + esc(lT('balances_all', 'Balances')) + '</button></div></div>' : '') +
@@ -5821,7 +5883,7 @@ function drawEmployeeForm() {
 }
 function efPosPicked() { var p = (S.efL.positions || []).filter(function (x) { return x.id === v('ef_pos'); })[0]; if (p && p.site && $('#ef_site')) $('#ef_site').value = p.site; }
 function saveEmployee() {
-  var e = S.ef.employee, p = { id: e ? e.id : null, version: e ? e.version : 0, code: v('ef_code').toUpperCase(), first: v('ef_first'), last: v('ef_last'), type: v('ef_type'), joined: v('ef_join'), probationEnd: v('ef_prob'),
+  var e = S.ef.employee, p = { id: e ? e.id : null, version: e ? e.version : 0, code: v('ef_code').toUpperCase(), first: v('ef_first'), middle: v('ef_middle'), last: v('ef_last'), otherNames: v('ef_other'), type: v('ef_type'), joined: v('ef_join'), probationDays: v('ef_probdays'),
     fixedTermEnd: v('ef_fte'), noticeDays: v('ef_notice'), phone: v('ef_phone'), workEmail: v('ef_wemail'), aadhaar: v('ef_aadhaar'), pan: v('ef_pan').toUpperCase(), uan: v('ef_uan'), esic: v('ef_esic'), bank: v('ef_bank'), ifsc: v('ef_ifsc').toUpperCase() };
   var pers = personalOf('ef', false); Object.keys(pers).forEach(function (k) { p[k] = pers[k]; });
   if (!e) { p.positionId = v('ef_pos'); p.siteId = v('ef_site'); p.giveAccess = !!($('#ef_access') && $('#ef_access').checked); if (S.ef.transfer) p.transferFrom = S.ef.transfer.id; }
@@ -7233,7 +7295,7 @@ function recOfferForm() {
     '<b class="row">' + esc(T('msg.monthly_salary', 'Monthly salary')) + '</b><div class="form2">' + (c.components || []).map(function (k) { return fld('of_c_' + k.code, k.name, comps[k.code] || '', ' inputmode="numeric" oninput="S.recEst=null;$(\'#of_est\').innerHTML=\'\'"', 'components'); }).join('') + '</div>' +
     '<div class="row">' + fld('of_fit', T('field.fit_ctc', 'Fit to a cost to company of (₹ a year)'), '', ' inputmode="numeric"', 'fit') + '<button class="btn ghost" onclick="recEstimate(true)">' + ms('tune') + esc(T('action.fit', 'Fit')) + '</button><button class="btn ghost" onclick="recEstimate()">' + ms('calculate') + esc(T('action.work_out', 'Work out')) + '</button></div><div id="of_est"></div>' +
     '<div class="form2">' + dateFld('of_date', T('field.offer_date', 'Offer date'), today(), 'offerDate') + dateFld('of_exp', T('field.open_until', 'Open until (blank = 7 days)'), '', 'expiresOn') + dateFld('of_join', T('field.proposed_join', 'Proposed joining'), r.target || '', 'proposedJoin') +
-    sel('of_type', T('field.employment_type', 'Employment type'), opts(['permanent', 'fixed_term', 'contract', 'trainee', 'consultant']), r.type || 'permanent', 'type') + fld('of_prob', T('field.probation_months', 'Probation (months)'), '6', ' inputmode="numeric"', 'probation') + fld('of_notice', T('field.notice_days', 'Notice period (days)'), '30', ' inputmode="numeric"', 'notice') +
+    sel('of_type', T('field.employment_type', 'Employment type'), opts(['permanent', 'fixed_term', 'contract', 'trainee', 'consultant']), r.type || 'permanent', 'type') + fld('of_prob', T('field.probation_days', 'Probation (days)'), '180', ' inputmode="numeric"', 'probationDays') + fld('of_notice', T('field.notice_days', 'Notice period (days)'), '30', ' inputmode="numeric"', 'notice') +
     sel('of_regime', T('field.tax_regime', 'Income-tax regime'), [['new', opt('new')], ['old', opt('old')]], 'new', 'regime') + sel('of_pf', T('field.pf_member', 'PF member'), [['yes', opt('yes')], ['no', opt('no')]], 'yes', 'pfMember') + '</div>' +
     '<button class="btn" onclick="sendOffer()">' + ms('send') + esc(rT('make_offer', 'Make an offer')) + '</button>');
 }
@@ -7250,7 +7312,7 @@ function recEstimate(fit) {
       (e.range && e.range.above ? '<b>' + ms('warning') + ' ' + esc(T('msg.offer_above_hint', 'Above the requisition\'s range: the Owner or GM will be asked to approve')) + '</b>' : '') + '</div>';
   });
 }
-function sendOffer() { call('rec.offerIssue', { candidateId: S.rc.id, components: recComps(), offerDate: v('of_date'), expiresOn: v('of_exp'), proposedJoin: v('of_join'), type: v('of_type'), probation: v('of_prob'), notice: v('of_notice'), regime: v('of_regime'), pfMember: v('of_pf') !== 'no' }, function (c) { recReload(c); toast(T('msg.saved', 'Saved')); }); }
+function sendOffer() { call('rec.offerIssue', { candidateId: S.rc.id, components: recComps(), offerDate: v('of_date'), expiresOn: v('of_exp'), proposedJoin: v('of_join'), type: v('of_type'), probationDays: v('of_prob'), notice: v('of_notice'), regime: v('of_regime'), pfMember: v('of_pf') !== 'no' }, function (c) { recReload(c); toast(T('msg.saved', 'Saved')); }); }
 function recOfferDecide(id, version, decision) { var note = decision === 'reject' ? prompt(T('field.why', 'Why')) : ''; if (note === null) return; call('rec.offerDecide', { id: id, version: version, decision: decision, note: note }, function (d) { S.rec = d; recOpen(S.rc.id); }); }
 function recOfferRevoke(id, version) { var note = prompt(T('field.why', 'Why')); if (!note) return; call('rec.offerRevoke', { id: id, version: version, note: note }, recReload); }
 function recOfferPdf(id) { call('rec.offerPdf', { id: id }, function (f) { pFile(f.name, f.dataUrl); }); }

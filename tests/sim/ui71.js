@@ -85,8 +85,8 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await shot('d71-3-notice');
   await p.click('#modal .btn:has-text("Open")'); await wait(1000);
   await wait(800); const pm = await main(); expect('…which opens the party, with its documents', (await p.inputValue('#p_name')) === 'Kochi Fasteners' && pm.includes('Cancelled cheque')); if (!pm.includes('Cancelled cheque')) console.log(pm.slice(-600));
-  await p.click('#side .sl:has-text("Verify parties")'); await wait(900);
-  expect('Verify parties lists the new vendor with its three documents', (await main()).includes('Kochi Fasteners') && (await p.$$('main .mini:has-text("Retrieve")')).length === 3);
+  await p.click('#side .sl:has-text("Verify")'); await wait(900);
+  expect('Verify lists the new vendor with its three documents', (await main()).includes('Kochi Fasteners') && (await p.$$('main .mini:has-text("Retrieve")')).length === 3);
   await p.click('main .mini:has-text("Retrieve")'); await wait(900);
   expect('a document is retrieved and shown', await p.isVisible('#modal iframe, #modal img'));
   await shot('d71-4-retrieve');
