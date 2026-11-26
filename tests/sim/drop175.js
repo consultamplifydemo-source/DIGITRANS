@@ -71,4 +71,16 @@ check('days must be whole, 0 to 730', !api('employees.save', body(emp0, { probat
 r = api('employees.save', body(emp0, { probationDays: '', probationEnd: dtYmdAdd_(join, 59) }), hr);
 check('an end date sent alone, as before, keeps its days', r.ok && Number(Store.get('mdm.employee', emp0.id).probation_days) === 60, r);
 check('an older offer in months is read as days', dtOfferProbDays_({ probation_months: 6, probation_days: '' }) === 182 && dtOfferProbDays_({ probation_months: '', probation_days: 120 }) === 120);
+
+// ---- a live system set up before 17.5 keeps the old caption: setupAll renames it, unless the client changed it
+const capRow = () => Store.find('cfg.ui_action', x => x.action === 'verify_parties')[0], txtRow = () => Store.find('cfg.ui_text', x => x.key === 'page.verify_parties')[0];
+Store.apply('cfg.ui_action', [], [{ id: capRow().id, row: Object.assign({}, capRow(), { caption_en: 'Verify parties', caption_hi: 'पार्टी सत्यापन', caption_ml: 'പാർട്ടി പരിശോധന' }) }]);
+Store.apply('cfg.ui_text', [], [{ id: txtRow().id, row: Object.assign({}, txtRow(), { en: 'Verify parties', hi: 'पार्टी सत्यापन', ml: 'Our own words' }) }]);
+['cfg.ui_action', 'cfg.ui_text'].forEach(t => Store.forget(t));
+setupAll(); ['cfg.ui_action', 'cfg.ui_text'].forEach(t => Store.forget(t));
+check('setupAll renames the old tile caption to Verify in all three languages', capRow().caption_en === 'Verify' && capRow().caption_hi === 'सत्यापन' && capRow().caption_ml === 'പരിശോധന', capRow());
+check('…and the page title, keeping wording the client changed', txtRow().en === 'Verify' && txtRow().hi === 'सत्यापन' && txtRow().ml === 'Our own words', txtRow());
+check('Home shows Verify', uiBundle_('en').icons.verify_parties.caption === 'Verify' && uiBundle_('ml').icons.verify_parties.caption === 'പരിശോധന');
+const v1 = capRow().version; setupAll(); Store.forget('cfg.ui_action');
+check('a second setupAll changes nothing', capRow().version === v1);
 done();

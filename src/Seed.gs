@@ -1064,7 +1064,20 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     });
     add('cfg', 'settings', [{ company_id: co.id, key: 'terms.seeded57', value: 'yes', module: 'CORE', locked_by_digitrans: false }]);
   });
+  // 58. Captions renamed by a drop: the old wording is replaced, a caption the client changed is kept (setup only tops up missing ones)
+  RENAMED_CAPTIONS_.forEach(function (c) {
+    var key = c[0] === 'ui_action' ? 'action' : 'key', f = c[0] === 'ui_action' ? ['caption_en', 'caption_hi', 'caption_ml'] : ['en', 'hi', 'ml'];
+    tab('cfg', c[0]).rows.filter(function (r) { return r[key] === c[1]; }).forEach(function (r) {
+      var ch = {}; f.forEach(function (k, i) { if (String(r[k] || '') === c[2][i]) ch[k] = c[3][i]; });
+      if (Object.keys(ch).length) { upd('cfg', c[0], r, ch); log.push('Caption renamed: ' + c[1]); }
+    });
+  });
 }
+/** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
+var RENAMED_CAPTIONS_ = [
+  ['ui_action', 'verify_parties', ['Verify parties', 'पार्टी सत्यापन', 'പാർട്ടി പരിശോധന'], ['Verify', 'सत्यापन', 'പരിശോധന']],   // Drop 17.5
+  ['ui_text', 'page.verify_parties', ['Verify parties', 'पार्टी सत्यापन', 'പാർട്ടി പരിശോധന'], ['Verify', 'सत्यापन', 'പരിശോധന']]
+];
 /** Drops 14 to 16 (step 55). settings [key, value, module]; series [document type, pattern]; ledgers [code, name, group, type, Schedule III line, setting, module, 'no' = no vouchers]. */
 var DROP14_ = {
   settings: [
