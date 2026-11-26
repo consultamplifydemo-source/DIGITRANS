@@ -303,6 +303,7 @@ function dtEnsureTriggers_() {
 function jobDispatcher() {
   var user = Jobs.sysUser(); if (!user) return;
   Jobs.run('recovery', function () { return dtRecoverTx_(user); });
+  if (typeof dtDocReadJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('doc_read' + sfx, function () { return dtDocReadJob_(u); }); });   // Drop 17.3
 }
 /** Nightly (1 am): rates and settings dated today take effect; purchase, lab, scoring, job work and cheque follow-ups; reminders;
  *  the integrity check and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */

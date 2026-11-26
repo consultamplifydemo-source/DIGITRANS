@@ -1062,6 +1062,9 @@ var DROP14_ = {
     ['parties.expired_docs', 'warn', 'CORE'],   // Drop 17.2
     ['parties.expiry_remind_days', '30', 'CORE'],
     ['parties.expiry_exception_levels', 'L1,L2', 'CORE'],
+    ['parties.strict_ids', 'yes', 'CORE'],   // Drop 17.3 (hidden: the tests switch it off)
+    ['parties.verify_checklist', 'yes', 'CORE'],
+    ['parties.read_documents', 'yes', 'CORE'],
     ['pdf.footer', 'none', 'CORE'],
     ['pdf.show_bank', 'yes', 'CORE'],
     ['pdf.invoice_copies', 'original', 'CORE'],

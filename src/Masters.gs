@@ -130,6 +130,10 @@ function apiPartyGet_(p, user) {
     vendor: v ? { id: v.id, version: v.version, vendor_category: v.vendor_category, status: v.status, payment_term_id: v.payment_term_id, tds_section: v.tds_section, tds_tax_code_id: v.tds_tax_code_id || '',
       tds_lower_rate: v.tds_lower_rate === '' || v.tds_lower_rate == null ? '' : dtNum_(v.tds_lower_rate), tds_lower_cert_no: v.tds_lower_cert_no || '', tds_lower_valid_to: v.tds_lower_valid_to || '' } : null
   };
+  if (typeof dtBanksOut_ === 'function') {   // Drop 17.3
+    out.party.banks = dtBanksOut_(pt.id, user); out.party.returnedReason = pt.verification === 'returned' ? pt.returned_reason || '' : ''; out.party.history = dtVerifyHistory_(pt.id);
+    out.party.canBanks = user.can('mdm.party.edit'); out.party.checklist = Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist');
+  }
   return out;
 }
 
@@ -188,6 +192,12 @@ function apiPartySave_(p, user) {
     else { if (!pan) pan = gst.substr(2, 10); if (a.state_code && a.state_code !== gst.substr(0, 2)) errs.push({ field: 'state_code', message: 'State must match the GST number (' + gst.substr(0, 2) + ')' }); }
   }
   if (pan && !PAN_RE.test(pan)) errs.push({ field: 'pan', message: 'PAN looks like ABCDE1234F' });
+  // Drop 17.3: the GSTIN's check character, the PAN's holder letter against the party type, the typed PAN inside the GSTIN
+  var panTyped = String(p.pan || '').toUpperCase().trim(); if (panTyped.indexOf('******') === 0) panTyped = '';
+  var panFor = pan || (before && before.pan ? String(Crypto.dec(before.pan)).toUpperCase() : '');
+  if (typeof dtIdChecks_ === 'function') dtIdChecks_(user, { gst: gst, pan: panFor, panTyped: panTyped, type: p.party_type || 'proprietorship' }, errs);
+  // Drop 17.3: bank accounts (on a new party, or by those who change identity)
+  var banks = typeof dtBanksIn_ === 'function' && p.banks && (!before || user.can('mdm.party.edit')) ? dtBanksIn_(p.banks, errs, india) : null;
   var reg = !india ? 'overseas' : gst ? (['regular', 'composition', 'sez'].indexOf(p.gst_registration) >= 0 ? p.gst_registration : 'regular') : (p.party_type === 'individual' ? 'consumer' : 'unregistered');
 
   // address
@@ -239,6 +249,10 @@ function apiPartySave_(p, user) {
   if (p.isVendor && !oldV && L.vendorCategories.indexOf(v.vendor_category) < 0) errs.push({ field: 'vendor_category', message: 'msg.required' });
   // Drop 7.1: documents filed with the party (GST certificate or no-GST declaration, PAN card, cancelled cheque for vendors)
   var newDocs = typeof dtDocsIn_ === 'function' ? dtDocsIn_(p.documents, errs, true) : [];
+  if (newDocs.length && typeof dtDocNoCheck_ === 'function') {   // Drop 17.3: the number on each document against the party
+    var newMain = (banks || []).filter(function (b) { return !b.remove && b.is_primary && b.account_no; })[0], oldMain = before ? dtBankMain_(before.id) : null;
+    dtDocNoCheck_(user, newDocs, { gst: gst, pan: panFor, bankNo: newMain ? dtDigits_(newMain.account_no) : (oldMain ? dtDigits_(Crypto.dec(oldMain.account_no)) : '') }, errs);
+  }
   // Drop 7.2: a document the party does not have: ask for a waiver with a reason (top management decides)
   var waiverAsks = typeof dtWaiversIn_ === 'function' ? dtWaiversIn_(p.waivers, errs).filter(function (w) { return !newDocs.some(function (d) { return d.kind === w.kind; }); }) : [];
   if (!before && !p.fromImport && typeof dtDocsRequired_ === 'function' && dtDocsRequiredOn_(user)) {
@@ -256,7 +270,7 @@ function apiPartySave_(p, user) {
   }
   var immediate = Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId && Number(t.days) === 0; })[0];
   var primaryPhone = points.filter(function (x) { return x.channel !== 'email' && x.is_primary; })[0], primaryMail = points.filter(function (x) { return x.channel === 'email' && x.is_primary; })[0];
-  var res = {}, filed = [];
+  var res = {}, filed = [], filedIds = [];
   if (newDocs.length) filed = dtDocsToDrive_(newDocs, String(p.name).trim());
   try {
   Tx.run(before ? 'party_edit' : 'party_create', user, function (tx) {
@@ -332,11 +346,14 @@ function apiPartySave_(p, user) {
       }
     }
     res.id = party.id;
-    if (filed.length) dtDocsRecord_(tx, user, party.id, filed);
+    if (banks && dtBanksWrite_(tx, user, party.id, banks) && before && before.verification === 'verified') tx.update('mdm.party', party.id, { verification: 'unverified' });   // Drop 17.3
+    if (before && typeof dtPartyResubmit_ === 'function') dtPartyResubmit_(tx, user, before);
+    if (filed.length) filedIds = dtDocsRecord_(tx, user, party.id, filed);
     if (waiverAsks.length) dtWaiversRecord_(tx, user, Object.assign({}, party, { id: party.id, name: String(p.name).trim() }), waiverAsks);
     if (!before) dtUsersWith_(user, 'mdm.party.verify').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'New party to verify: ' + String(p.name).trim() + ' (added by ' + user.name + ')', 'verify_parties|mdm.party|' + party.id); });
   });
   } catch (e) { dtDocsTrash_(filed); throw e; }
+  if (filedIds && filedIds.length && typeof dtDocReadNow_ === 'function') dtDocReadNow_(user, filedIds, 8000);   // Drop 17.3: read the files after the save
   return apiPartyGet_({ id: res.id }, user);
 }
 
@@ -383,7 +400,11 @@ function apiPartyVerify_(p, user) {
       throw new DtError('invalid', 'invalid', [{ field: 'documents', message: 'Before verifying, ' + [a.length ? 'attach: ' + a.map(function (k) { return DOC_KIND_LABEL_[k]; }).join(', ') : '', w.length ? 'the waiver for ' + w.map(function (k) { return DOC_KIND_LABEL_[k]; }).join(', ') + ' must be approved by top management' : ''].filter(String).join('; ') }]);
     }
   }
-  Tx.run('party_verify', user, function (tx) { tx.update('mdm.party', pt.id, { verification: 'verified', verified_by: user.id, verified_on: new Date() }, p.version); });
+  var rec = typeof dtVerifyCheck_ === 'function' ? dtVerifyCheck_(user, pt, p.checks) : null;   // Drop 17.3: Accounts' checklist
+  Tx.run('party_verify', user, function (tx) {
+    tx.update('mdm.party', pt.id, { verification: 'verified', verified_by: user.id, verified_on: new Date(), returned_reason: '' }, p.version);
+    if (rec) tx.insert('mdm.party_verification', { party_id: pt.id, outcome: 'verified', checks: JSON.stringify(rec), note: String(p.note || '').slice(0, 500) });
+  });
   return apiPartyGet_({ id: p.id }, user);
 }
 

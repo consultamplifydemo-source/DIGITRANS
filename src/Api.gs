@@ -241,6 +241,7 @@ function api(action, payload, token) {
       (typeof RECORDS_ACTIONS !== 'undefined' && RECORDS_ACTIONS[action]) ||
       (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
       (typeof DOC_EXPIRY_ACTIONS !== 'undefined' && DOC_EXPIRY_ACTIONS[action]) ||
+      (typeof VERIFY_ACTIONS !== 'undefined' && VERIFY_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||

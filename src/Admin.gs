@@ -277,6 +277,7 @@ var SETTING_SPEC = {
   'parties.expired_docs': { group: 'general', kind: 'choice', choices: ['block', 'warn', 'off'], label: 'When a party\'s document has expired: block = no new orders, quotations, purchase orders or RFQs with them until it is renewed (business already agreed carries on); warn = a warning only; off = nothing' },
   'parties.expiry_remind_days': { group: 'general', kind: 'int', min: 0, max: 180, label: 'Days before a document expires to remind the party and the staff (0 = only on the day)' },
   'parties.expiry_exception_levels': { group: 'general', kind: 'list', choices: ['L1', 'L2', 'L3'], label: 'Levels that may let business with a party carry on although a document has expired (people with the right to decide it)' },
+  'parties.read_documents': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account' },
   'home.grouping': { group: 'general', kind: 'choice', choices: ['flat', 'grouped'], label: 'Home screen: all icons, or grouped by department (each person can change their own)' },
   'freight.cash_limit': { group: 'purchase', kind: 'amount', label: 'Cash to one transporter in a day, at most (₹; Income Tax s.40A(3A))' },
   'att.route_regularisation': { group: 'attendance', kind: 'choice', choices: ['line', 'line_hr', 'hr'], label: 'Attendance corrections are decided by: the line manager; the line manager, then HR; or HR' },

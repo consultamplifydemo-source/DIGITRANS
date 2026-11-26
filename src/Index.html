@@ -864,6 +864,7 @@ function openParty(id, arch) {
     x.isVendor = !!x.vendor || (!d.party && d.can.vendor && !d.can.customer);
     x.customer = x.customer || { segment: '', status: 'active', credit_limit: 0, credit_status: 'open' };
     x.vendor = x.vendor || { vendor_category: '', status: 'active' };
+    x.banks = (x.banks || []).map(function (b) { b._was = b.account_no; return b; });
     S.pf = x; S.pfDocs = {}; S.wv = {}; S.pdocs = null; S.pdocsFor = null; go('partyForm');
   });
 }
@@ -880,6 +881,7 @@ function pfCollect() {
   if ($('#ct_mc')) c.mobile.country_code = v('ct_mc'); if ($('#ct_mv')) c.mobile.value = v('ct_mv'); if ($('#ct_em')) c.email.value = v('ct_em');
   ['segment', 'price_list_id', 'salesperson_employee_id', 'status', 'credit_limit', 'payment_term_id', 'credit_status', 'min_shelf_life_pct'].forEach(function (f) { if ($('#cu_' + f)) x.customer[f] = v('cu_' + f); });
   ['vendor_category', 'status', 'payment_term_id', 'tds_section', 'tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'].forEach(function (f) { if ($('#ve_' + f)) x.vendor[f] = v('ve_' + f); });
+  bkCollect(x);
   return x;
 }
 function pfRedraw() { pfCollect(); var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y); }
@@ -914,8 +916,9 @@ PAGES.partyForm = function () {
       (cro ? '' : '<button type="button" class="iconbtn" style="color:#9A3412;width:40px;height:40px" aria-label="' + esc(I('cancel').caption) + '" onclick="ptDel(' + i + ')">' + ms('delete') + '</button>') + '</div></div>';
   };
   var html = bar(isNew ? I('new').caption + ' · ' + I('party').caption : x.name, 'groups', true) + '<main>';
-  if (!isNew) html += '<div class="banner ' + (x.verification === 'verified' ? 'good' : '') + '">' + ms(x.verification === 'verified' ? 'verified' : 'hourglass_top', 'font-size:28px') +
-    '<span class="grow"><b>' + (x.verification === 'verified' ? 'Verified by Accounts' : 'Waiting for Accounts to verify') + '</b></span>' +
+  if (!isNew && x.verification === 'returned') html += '<div class="banner bad">' + ms('assignment_return', 'font-size:28px') + '<span class="grow" style="flex:1 1 220px;min-width:0"><b>' + esc(T('pv.returned', 'Sent back for correction')) + '</b><br>' + esc(x.returnedReason || '') + '<br><span class="muted">' + esc(T('pv.returned_hint', 'Correct it and save the party: it goes back to Accounts.')) + '</span></span></div>';
+  else if (!isNew) html += '<div class="banner ' + (x.verification === 'verified' ? 'good' : '') + '">' + ms(x.verification === 'verified' ? 'verified' : 'hourglass_top', 'font-size:28px') +
+    '<span class="grow"><b>' + (x.verification === 'verified' ? 'Verified by Accounts' : 'Waiting for Accounts to verify') + '</b>' + (x.history && x.history[0] && x.verification === 'verified' ? '<br><span class="muted">' + esc(x.history[0].by) + ' · ' + fdate(x.history[0].at) + '</span>' : '') + '</span>' +
     (x.verification !== 'verified' && can.verify && !x.createdByMe ? '<button class="btn" style="min-height:44px" onclick="verifyParty()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>';
   // roles
   html += '<div class="card"><b>' + esc(T('field.roles', 'This party is')) + '</b><div class="rolegrid" data-f="roles">' +
@@ -941,6 +944,7 @@ PAGES.partyForm = function () {
     fld('p_gstin', T('field.gstin', 'GST number'), x.gstin, ' autocapitalize="characters" maxlength="15" oninput="pfGst()"' + ro, 'gstin') +
     fld('p_pan', T('field.pan', 'PAN'), x.pan, ' autocapitalize="characters" maxlength="10"' + ro, 'pan') +
     sel('p_msme_category', T('field.msme', 'MSME'), opts(d.msme), x.msme_category, 'msme_category', ro) + '</div>';
+  html += bkCard(x, india, isNew ? '' : (x.canBanks ? '' : ' disabled'));   // Drop 17.3
   // phones and emails
   html += '<div class="card" data-f="points"><b class="row">' + ms('contact_phone') + esc(T('field.phones', 'Phones and emails')) + (cro ? ' <span class="chip">' + ms('lock', 'font-size:16px') + ' ' + esc(T('feature.contacts', 'Save contacts')) + '</span>' : '') + '</b>' + x.points.map(pointRow).join('') +
     (cro ? '' : '<div class="row"><button class="btn ghost grow" onclick="ptAdd(\'mobile\')">' + ms('add_call') + esc(T('field.add_phone', 'Add phone')) + '</button><button class="btn ghost grow" onclick="ptAdd(\'email\')">' + ms('alternate_email') + esc(T('field.add_email', 'Add email')) + '</button></div>') + '</div>';
@@ -1018,6 +1022,7 @@ function saveParty(ignoreDup) {
   var p = { id: x.id || null, version: x.version, ignoreDuplicates: !!ignoreDup,
     name: x.name, legal_name: x.legal_name, party_type: x.party_type, business_category_id: x.business_category_id, gstin: x.gstin, pan: x.pan, msme_category: x.msme_category,
     isCustomer: x.isCustomer, isVendor: x.isVendor, address: x.address, points: x.points, contact: x.contact.name ? x.contact : null, customer: x.customer, vendor: x.vendor };
+  if (isNewOrBanks(x)) p.banks = bkSend(x);
   if (!x.id) { p.documents = docSlots(!!x.isVendor, x.gstin).map(function (k) { return (S.pfDocs || {})[k]; }).filter(Boolean); p.waivers = collectWaivers('pf', docSlots(!!x.isVendor, x.gstin), S.pfDocs || {}); }
   call('parties.save', p, function (d) {
     if (d.duplicates) {
@@ -1031,7 +1036,7 @@ function saveParty(ignoreDup) {
     openParty(d.party.id);
   });
 }
-function verifyParty() { call('parties.verify', { id: S.pf.id, version: S.pf.version }, function () { toast(T('msg.approved', 'Approved')); openParty(S.pf.id); }); }
+function verifyParty() { if (S.pf.checklist) { S.vpFocus = S.pf.id; go('verifyParties'); return; } call('parties.verify', { id: S.pf.id, version: S.pf.version }, function () { toast(T('msg.approved', 'Approved')); openParty(S.pf.id); }); }
 
 /* ---------------- items ---------------- */
 PAGES.items = function () {
@@ -4014,7 +4019,7 @@ function drawPartyDocs() {
     (d.missing.length ? '<div class="banner bad">' + ms('error') + '<span>' + esc(T('msg.docs_missing', 'Missing')) + ': ' + d.missing.map(function (k) { return esc(opt(k)); }).join(', ') + '</span></div>' : '') +
     (d.documents.length ? '<div class="list">' + d.documents.map(function (f) {
       return '<div class="item">' + ms(f.noFile ? 'draft' : /pdf$/i.test(f.name) ? 'picture_as_pdf' : 'image', 'color:#4D5450') + '<span class="grow"><b>' + esc(f.title || opt(f.kind)) + '</b>' + (f.no ? ' · ' + esc(f.no) : '') + '<br><span class="muted">' + esc(f.by || '') + ' · ' + fdate(f.at) + '</span>' +
-        (f.expires ? '<br>' + dxChip(f) : '') + (f.noFile ? ' <span class="chip">' + esc(T('dx.no_file', 'No file yet')) + '</span>' : '') + '</span>' +
+        (f.expires ? '<br>' + dxChip(f) : '') + (f.noFile ? ' <span class="chip">' + esc(T('dx.no_file', 'No file yet')) + '</span>' : '') + pvRead(f) + '</span>' +
         (S.pd && S.pd.can && (S.pd.can.party || S.pd.can.create || S.pd.can.customer || S.pd.can.vendor || S.pd.can.verify) ? '<button class="mini" onclick="dxEdit(\'' + f.id + '\')">' + ms('event', 'font-size:18px') + esc(T('dx.expires_on', 'Valid until')) + '</button>' : '') +
         (d.canRetrieve && !f.noFile ? '<button class="mini" onclick="viewDoc(\'' + f.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>';
     }).join('') + '</div>' : '') +
@@ -4058,6 +4063,7 @@ function viewDoc(id, action) {
 PAGES.verifyParties = function () { call('parties.unverified', {}, function (d) { S.vpl = d; drawVerifyParties(); }); };
 function drawVerifyParties() {
   var d = S.vpl;
+  if (d.checklist) { drawVerifyChecklist(); return; }
   $('#app').innerHTML = bar(T('page.verify_parties', 'Verify parties'), 'how_to_reg', true) + '<main>' +
     (d.parties.length ? d.parties.map(function (x, i) {
       return '<div class="card"><div class="row">' + ms(x.vendor ? 'inventory' : 'storefront', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(x.name) + '</b><br><span class="muted">' +
@@ -4072,6 +4078,99 @@ function drawVerifyParties() {
         (x.mine ? '<span class="muted grow">' + esc(T('msg.not_own', 'Someone else verifies a party you added')) + '</span>' :
           '<button class="btn grow" onclick="call(\'parties.verify\',{id:\'' + x.id + '\',version:' + x.version + '},function(){toast(T(\'msg.approved\',\'Verified\'),\'verified\');PAGES.verifyParties();})">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>') + '</div></div>';
     }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')) + '</main>';
+}
+
+/* ---------------- Drop 17.3: bank accounts, what a file was read to show, Accounts' checklist ---------------- */
+function isNewOrBanks(x) { return !x.id || x.canBanks; }
+function bkCollect(x) {
+  (x.banks || []).forEach(function (b, i) {
+    [['holder', 'holder_name'], ['acc', 'account_no'], ['again', 'account_no_confirm'], ['ifsc', 'ifsc'], ['bank', 'bank_name'], ['branch', 'branch_name']].forEach(function (k) { if ($('#bk_' + k[0] + i)) b[k[1]] = v('bk_' + k[0] + i); });
+  });
+}
+function bkSend(x) { return (x.banks || []).filter(function (b) { return b.id || String(b.account_no || '').trim(); }).map(function (b) { return { id: b.id || '', version: b.version, remove: !!b.remove, holder_name: b.holder_name, account_no: b.id && b.account_no === b._was ? '******' : b.account_no, account_no_confirm: b.account_no_confirm || '', ifsc: b.ifsc, bank_name: b.bank_name, branch_name: b.branch_name, is_primary: !!b.is_primary }; }); }
+function bkCard(x, india, dis) {
+  var n = -1, rows = (x.banks || []).map(function (b, i) {
+    if (b.remove) return '';
+    n++; var f = 'bank' + n, changed = !b.id || String(b.account_no || '').indexOf('******') !== 0 && b.account_no !== b._was;
+    return '<div class="line" data-f="' + f + '">' + fld('bk_holder' + i, T('pv.holder', "Account holder's name"), b.holder_name, dis, f + '_holder') +
+      '<div class="form2">' + fld('bk_acc' + i, T('pv.account', 'Account number'), b.account_no, ' inputmode="numeric" autocomplete="off"' + (b.id ? ' onchange="pfRedraw()"' : '') + dis, f + '_account') +
+      (changed ? fld('bk_again' + i, T('pv.account_again', 'Account number again'), b.account_no_confirm || '', ' inputmode="numeric" autocomplete="off" onpaste="return false"' + dis, f + '_again') : '') +
+      fld('bk_ifsc' + i, T('pv.ifsc', 'IFSC'), b.ifsc, ' autocapitalize="characters" maxlength="11"' + dis, f + '_ifsc') +
+      fld('bk_bank' + i, T('pv.bank', 'Bank'), b.bank_name, dis, f + '_bank') + fld('bk_branch' + i, T('pv.branch', 'Branch'), b.branch_name, dis, f + '_branch') + '</div>' +
+      '<div class="row"><span class="grow"></span><button type="button" class="mini' + (b.is_primary ? ' on' : '') + '" aria-pressed="' + !!b.is_primary + '" onclick="bkMain(' + i + ')"' + dis + '>' + ms(b.is_primary ? 'star' : 'star_outline', 'font-size:18px') + ' ' + esc(T('pv.main', 'Main account')) + '</button>' +
+      (dis ? '' : '<button type="button" class="iconbtn" style="color:#9A3412;width:40px;height:40px" aria-label="' + esc(T('pv.remove', 'Remove')) + '" onclick="bkDel(' + i + ')">' + ms('delete') + '</button>') + '</div></div>';
+  }).join('');
+  return '<div class="card" data-f="banks"><b class="row">' + ms('account_balance') + esc(T('pv.banks', 'Bank accounts')) + '</b>' + (n < 0 ? '<span class="muted">' + esc(T('pv.no_bank', 'No bank account entered yet')) + '</span>' : rows) +
+    (dis ? '' : '<button class="btn ghost" onclick="bkAdd()">' + ms('add_card') + esc(T('pv.add_bank', 'Add a bank account')) + '</button>') + '</div>';
+}
+function bkAdd() { pfCollect(); var live = S.pf.banks.filter(function (b) { return !b.remove; }); S.pf.banks.push({ holder_name: S.pf.legal_name || S.pf.name || '', account_no: '', account_no_confirm: '', ifsc: '', bank_name: '', branch_name: '', is_primary: !live.length }); pfRedraw(); var el = $('#bk_acc' + (S.pf.banks.length - 1)); if (el) el.focus(); }
+function bkDel(i) { pfCollect(); var b = S.pf.banks[i]; if (b.id) b.remove = true; else S.pf.banks.splice(i, 1); if (b.is_primary) { var nx = S.pf.banks.filter(function (z) { return !z.remove; })[0]; if (nx) nx.is_primary = true; } pfRedraw(); }
+function bkMain(i) { pfCollect(); S.pf.banks.forEach(function (b, j) { b.is_primary = j === i; }); pfRedraw(); }
+var PV_STATE_ = { match: ['check_circle', '#2F6B27', 'pv.matches', 'matches'], differs: ['cancel', '#9A3412', 'pv.differs', 'does not match'], not_found: ['help', '#6B6F6C', 'pv.not_found', 'not found on the file'] };
+var PV_WHAT_ = { number: ['pv.f_number', 'Number'], ifsc: ['pv.f_ifsc', 'IFSC'], name: ['pv.f_name', 'Legal name'], date: ['pv.f_date', 'Valid until date'] };
+function pvRead(f) {
+  var r = f && f.read; if (!r || !r.status || r.status === 'off') return '';
+  var out = '';
+  if (r.status === 'pending') out = '<br><span class="chip">' + ms('hourglass_top', 'font-size:16px') + ' ' + esc(T('pv.read_wait', 'Not read yet')) + '</span>';
+  else if (r.status === 'unreadable') out = '<br><span class="chip" style="background:#FFF4E0;color:#8A4B06">' + ms('visibility_off', 'font-size:16px') + ' ' + esc(T('pv.unreadable', 'Could not be read: check it by eye')) + '</span>';
+  else if (r.found) out = '<br><span class="muted">' + esc(T('pv.found', 'The file shows')) + ':</span> ' + Object.keys(r.found).map(function (k) {
+    var s = r.found[k], st = PV_STATE_[s.state] || PV_STATE_.not_found, w = PV_WHAT_[k] || [k, k];
+    return '<span class="chip" style="color:' + st[1] + '">' + ms(st[0], 'font-size:16px') + ' ' + esc(T(w[0], w[1])) + ' ' + esc(T(st[2], st[3])) + (s.state === 'differs' && s.found && s.found.length ? ': ' + esc(s.found.join(', ')) : '') + '</span>';
+  }).join(' ');
+  if (r.sameAs && r.sameAs.length) out += '<br><span class="chip" style="background:#FFF4E0;color:#8A4B06">' + ms('content_copy', 'font-size:16px') + ' ' + esc(T('pv.same_file', 'The same file is filed for')) + ' ' + esc(r.sameAs.join(', ')) + '</span>';
+  return out;
+}
+var PV_ITEMS_ = { details: ['pv.c_details', 'Name, type and address match the documents'], name: ['pv.c_name', 'The name on it is the legal name'], genuine: ['pv.c_genuine', 'Right document, readable, not altered'],
+  number: ['pv.c_number', 'The number on it matches'], valid: ['pv.c_valid', 'The valid until date matches'], portal: ['pv.c_portal', 'Checked on the GST portal: registration active'], bank: ['pv.c_bank', 'Account number and IFSC match the bank details'] };
+/** A check is ticked in advance when the file was read to show the same thing; a person still looks. */
+function pvPre(f, k) {
+  var x = f && f.read && f.read.found; if (!x) return false;
+  var m = function (key) { return x[key] && x[key].state === 'match'; };
+  return k === 'name' ? m('name') : k === 'number' ? m('number') : k === 'valid' ? m('date') : k === 'bank' ? m('number') && (!x.ifsc || m('ifsc')) : false;
+}
+function pvBox(pi, doc, k, pre) { return '<label class="row" style="min-height:44px;gap:10px"><input type="checkbox" class="pvck" data-p="' + pi + '" data-doc="' + doc + '" data-k="' + k + '" style="width:24px;height:24px"' + (pre ? ' checked' : '') + '><span class="grow">' + esc(T(PV_ITEMS_[k][0], PV_ITEMS_[k][1])) + '</span></label>'; }
+function drawVerifyChecklist() {
+  var d = S.vpl, list = d.parties.slice();
+  if (S.vpFocus) list.sort(function (a, b) { return (b.id === S.vpFocus) - (a.id === S.vpFocus); });
+  $('#app').innerHTML = bar(T('page.verify_parties', 'Verify parties'), 'how_to_reg', true) + '<main>' + (list.length ? list.map(function (x) {
+    var pi = d.parties.indexOf(x), docs = {}; x.documents.forEach(function (f) { docs[f.id] = f; });
+    var head = '<div class="row">' + ms(x.vendor ? 'inventory' : 'storefront', 'color:var(--brand-text)') + '<span class="grow" style="min-width:0;overflow-wrap:anywhere"><b>' + esc(x.name) + '</b>' + (x.legal && x.legal !== x.name ? '<br>' + esc(x.legal) : '') + '<br><span class="muted">' +
+      [x.customer ? I('customer').caption : '', x.vendor ? I('vendor').caption : '', opt(x.partyType)].filter(Boolean).map(esc).join(' · ') + (x.gstin ? ' · GSTIN ' + esc(x.gstin) : ' · ' + esc(T('msg.no_gst', 'No GST'))) + (x.pan ? ' · PAN ' + esc(x.pan) : '') +
+      '<br>' + esc(T('field.by', 'Added by')) + ' ' + esc(x.by) + ' · ' + fdate(x.at) + '</span></span></div>';
+    if (x.returned) return '<div class="card">' + head + '<div class="banner bad">' + ms('assignment_return') + '<span class="grow" style="flex:1 1 220px;min-width:0"><b>' + esc(T('pv.returned', 'Sent back for correction')) + '</b><br>' + esc(x.returnedReason) + '</span></div>' +
+      '<button class="btn ghost" onclick="openParty(\'' + x.id + '\')">' + ms('open_in_new') + esc(T('action.open', 'Open')) + '</button></div>';
+    var banks = x.banks.length ? x.banks.map(function (b) { return '<div class="item">' + ms('account_balance', 'color:#4D5450') + '<span class="grow" style="min-width:0;overflow-wrap:anywhere"><b>' + esc(b.account_no) + '</b>' + (b.is_primary ? ' ★' : '') + '<br><span class="muted">' + esc([b.holder_name, b.ifsc, b.bank_name, b.branch_name].filter(Boolean).join(' · ')) + '</span></span></div>'; }).join('')
+      : '<span class="muted">' + esc(T('pv.no_bank', 'No bank account entered yet')) + '</span>';
+    var docRows = x.items.documents.map(function (it) {
+      var f = docs[it.id] || {};
+      return '<div class="line"><div class="row">' + ms(/pdf$/i.test(f.name || '') ? 'picture_as_pdf' : 'image', 'color:#4D5450') + '<span class="grow" style="min-width:0"><b>' + esc(f.title || opt(it.kind)) + '</b>' + (f.no ? ' · ' + esc(f.no) : '') + (f.expires ? '<br>' + dxChip(f) : '') + pvRead(f) + '</span>' +
+        (d.canRetrieve ? '<button class="mini" onclick="viewDoc(\'' + it.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>' +
+        it.items.map(function (k) { return pvBox(pi, it.id, k, pvPre(f, k)); }).join('') + '</div>';
+    }).join('');
+    return '<div class="card"' + (x.id === S.vpFocus ? ' style="outline:2px solid var(--brand)"' : '') + '>' + head +
+      (x.missing.length ? '<div class="banner bad">' + ms('error') + '<span>' + esc(T('msg.docs_missing', 'Missing')) + ': ' + x.missing.map(function (k) { return esc(opt(k)); }).join(', ') + '</span></div>' : '') +
+      '<b class="row">' + ms('fact_check') + esc(T('pv.checks', 'Check before verifying')) + '</b>' +
+      '<div class="line"><b>' + esc(T('pv.party', 'The party')) + '</b>' + x.items.party.map(function (k) { return pvBox(pi, '', k, false); }).join('') + '</div>' +
+      '<div class="line"><b class="row">' + ms('account_balance') + esc(T('pv.banks', 'Bank accounts')) + '</b><div class="list">' + banks + '</div></div>' + docRows + waiverRows(x.waivers) +
+      '<div class="row wrap"><button class="btn ghost grow" onclick="openParty(\'' + x.id + '\')">' + ms('open_in_new') + esc(T('action.open', 'Open')) + '</button>' +
+      (x.mine ? '<span class="muted grow">' + esc(T('msg.not_own', 'Someone else verifies a party you added')) + '</span>' :
+        '<button class="btn ghost grow" onclick="pvBack(' + pi + ')">' + ms('assignment_return') + esc(T('pv.send_back', 'Send back')) + '</button>' +
+        '<button class="btn grow" onclick="pvVerify(' + pi + ')">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>') + '</div></div>';
+  }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')) + '</main>';
+}
+function pvChecks(pi) {
+  var out = { party: [], documents: {} };
+  document.querySelectorAll('.pvck[data-p="' + pi + '"]').forEach(function (c) { if (!c.checked) return; if (!c.dataset.doc) out.party.push(c.dataset.k); else (out.documents[c.dataset.doc] = out.documents[c.dataset.doc] || []).push(c.dataset.k); });
+  return out;
+}
+function pvVerify(pi) {
+  var x = S.vpl.parties[pi], all = document.querySelectorAll('.pvck[data-p="' + pi + '"]'), left = [].filter.call(all, function (c) { return !c.checked; });
+  if (left.length) { toast(T('pv.tick_all', 'Tick every check to verify') + ' (' + left.length + ')', 'error'); left[0].focus(); return; }
+  call('parties.verify', { id: x.id, version: x.version, checks: pvChecks(pi) }, function () { toast(T('msg.approved', 'Verified'), 'verified'); S.vpFocus = null; PAGES.verifyParties(); });
+}
+function pvBack(pi) {
+  var x = S.vpl.parties[pi], why = ask(T('pv.why_back', 'What needs correcting')); if (!why) return;
+  call('parties.sendBack', { id: x.id, version: x.version, reason: why, checks: pvChecks(pi) }, function () { toast(T('pv.returned', 'Sent back for correction'), 'assignment_return'); PAGES.verifyParties(); });
 }
 
 /* ---------------- a save button that has done its job goes grey until something changes ---------------- */

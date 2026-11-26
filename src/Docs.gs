@@ -100,7 +100,7 @@ function dtDocsIn_(list, errs, party) {   // party: a party document (Drop 17.2:
     var bytes = Utilities.base64Decode(m[2]), kb = Math.ceil(bytes.length / 1024);
     if (kb > DOC_MAX_KB_) { errs.push({ field: field, message: 'The file is ' + Math.round(kb / 1024) + ' MB: at most 5 MB' }); return null; }
     var dx = party && typeof dtDocExpiryIn_ === 'function' ? dtDocExpiryIn_(d, errs, d.kind, false) : {};   // Drop 17.2: label of an other document, expiry
-    return { kind: d.kind, mime: m[1].toLowerCase(), ext: DOC_MIMES_[m[1].toLowerCase()], bytes: bytes, kb: kb, fileName: String(d.fileName || ''), doc_no: String(d.doc_no || '').trim().toUpperCase(), dx: dx };
+    return { kind: d.kind, mime: m[1].toLowerCase(), ext: DOC_MIMES_[m[1].toLowerCase()], bytes: bytes, kb: kb, fileName: String(d.fileName || ''), doc_no: String(d.doc_no || '').trim().toUpperCase(), dx: dx, hash: party && typeof dtFileHash_ === 'function' ? dtFileHash_(bytes) : '' };
   }).filter(Boolean);
 }
 
@@ -119,19 +119,22 @@ function dtDocsToDrive_(docs, partyName) {
     var label = partyName + ' - ' + String((d.dx && d.dx.label) || DOC_KIND_LABEL_[d.kind]).replace(/[\\\/:*?"<>|]/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }) + ' - ' + stamp + '.' + d.ext;
     var f = folder.createFile(Utilities.newBlob(d.bytes, d.mime, label));
     try { f.setDescription('DigiTrans · ' + DOC_KIND_LABEL_[d.kind] + (d.doc_no ? ' · ' + d.doc_no : '') + (d.fileName ? ' · uploaded as ' + d.fileName : '')); } catch (e) { /* not essential */ }
-    return { kind: d.kind, fileId: f.getId(), name: label, mime: d.mime, kb: d.kb, doc_no: d.doc_no, dx: d.dx || {} };
+    return { kind: d.kind, fileId: f.getId(), name: label, mime: d.mime, kb: d.kb, doc_no: d.doc_no, dx: d.dx || {}, hash: d.hash || '' };
   });
 }
 function dtDocsTrash_(filed) { (filed || []).forEach(function (f) { try { DriveApp.getFileById(f.fileId).setTrashed(true); } catch (e) { /* already gone */ } }); }
-function dtDocsRecord_(tx, user, partyId, filed) {
-  filed.forEach(function (f) {
+function dtDocsRecord_(tx, user, partyId, filed) {   // returns the new rows' ids
+  var reading = typeof dtPvOn_ === 'function' && Config.has('mdm.party_bank_account') ? (dtPvOn_(user, 'parties.read_documents') ? 'pending' : 'off') : '';
+  return filed.map(function (f) {
     // a newer file replaces the one of the same kind; other documents only the one with the same label (Drop 17.2)
     var same = function (d) { return d.doc_kind === f.kind && (f.kind !== 'other' || String(d.label || '').toLowerCase() === String(f.dx.label || '').toLowerCase()); };
     Store.find('mdm.party_document', function (d) { return d.party_id === partyId && same(d) && ['active', 'waiver_requested', 'waived', 'waiver_refused'].indexOf(d.status) >= 0; })
       .forEach(function (d) { tx.update('mdm.party_document', d.id, { status: 'replaced' }); if (d.status === 'waiver_requested') dtWaiverWithdraw_(tx, d.id); });
-    var row = tx.insert('mdm.party_document', Object.assign({ party_id: partyId, doc_kind: f.kind, doc_no: f.doc_no, file_ref: f.fileId, file_name: f.name, mime_type: f.mime, size_kb: f.kb, uploaded_by: user.id, uploaded_at: new Date(), status: 'active' }, f.dx || {}));
+    var extra = reading ? { file_hash: f.hash || '', read_status: reading, read_tries: 0 } : {};
+    var row = tx.insert('mdm.party_document', Object.assign({ party_id: partyId, doc_kind: f.kind, doc_no: f.doc_no, file_ref: f.fileId, file_name: f.name, mime_type: f.mime, size_kb: f.kb, uploaded_by: user.id, uploaded_at: new Date(), status: 'active' }, f.dx || {}, extra));
+    if (reading && f.hash) { var same = dtSameFile_({ file_hash: f.hash, party_id: partyId }); if (same.length) dtNote_('The same ' + (f.dx && f.dx.label || DOC_KIND_LABEL_[f.kind]) + ' file is filed for ' + same.join(', ') + '. Check it belongs to this party.'); }
     tx.log('mdm.party', partyId, 'update', 'Document filed: ' + (f.dx && f.dx.label || DOC_KIND_LABEL_[f.kind]) + ' (' + f.name + ')' + (f.dx && f.dx.expires ? ', valid until ' + dtYmd_(f.dx.expires_on) : ''));
-    return row;
+    return row.id;
   });
 }
 
@@ -140,7 +143,8 @@ function dtDocsOut_(partyId, user) {
   var today = dtDay_(), remind = typeof dtDxRemindDays_ === 'function' ? dtDxRemindDays_(user) : 30;
   return Store.find('mdm.party_document', function (d) { return d.party_id === partyId && d.status === 'active'; }).map(function (d) {
     return { id: d.id, kind: d.doc_kind, label: DOC_KIND_LABEL_[d.doc_kind], title: d.label || '', no: d.doc_no || '', name: d.file_name, kb: dtNum_(d.size_kb), by: names[d.uploaded_by], at: d.uploaded_at,
-      noFile: !d.file_ref, expires: dtBool_(d.expires), expiresOn: d.expires_on ? dtYmd_(d.expires_on) : '', state: typeof dtDocState_ === 'function' ? dtDocState_(d, today, remind) : '' };
+      noFile: !d.file_ref, expires: dtBool_(d.expires), expiresOn: d.expires_on ? dtYmd_(d.expires_on) : '', state: typeof dtDocState_ === 'function' ? dtDocState_(d, today, remind) : '',
+      read: typeof dtDocReadOut_ === 'function' && d.file_ref ? dtDocReadOut_(d) : null };
   });
 }
 
@@ -157,9 +161,11 @@ function apiPartyDocAdd_(p, user) {
   var pt = Store.get('mdm.party', p.partyId); if (!pt) throw new DtError('not_found', 'Not found');
   var errs = [], docs = dtDocsIn_(p.documents, errs, true);
   if (!docs.length && !errs.length) errs.push({ field: 'documents', message: 'Attach a file' });
+  if (docs.length && typeof dtDocNoCheck_ === 'function') dtDocNoCheck_(user, docs, dtPartyIds_(pt), errs);   // Drop 17.3
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var filed = dtDocsToDrive_(docs, pt.name);
-  try { Tx.run('party_documents', user, function (tx) { dtDocsRecord_(tx, user, pt.id, filed); }); } catch (e) { dtDocsTrash_(filed); throw e; }
+  var filed = dtDocsToDrive_(docs, pt.name), ids = [];
+  try { Tx.run('party_documents', user, function (tx) { ids = dtDocsRecord_(tx, user, pt.id, filed); if (typeof dtPartyResubmit_ === 'function') dtPartyResubmit_(tx, user, pt); }); } catch (e) { dtDocsTrash_(filed); throw e; }
+  if (ids.length && typeof dtDocReadNow_ === 'function') dtDocReadNow_(user, ids, 8000);
   return apiPartyDocs_({ partyId: pt.id }, user);
 }
 
@@ -181,6 +187,9 @@ function apiPartiesUnverified_(p, user) {
     parties: Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.verification !== 'verified' && x.status === 'active' && !x.merged_into_party_id; })
       .sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); }).map(function (x) {
         return { id: x.id, version: x.version, name: x.name, gstin: x.gstin || '', pan: x.pan_last4 ? '******' + x.pan_last4 : '', customer: dtBool_(x.is_customer), vendor: dtBool_(x.is_vendor),
-          by: names[x.created_by] || '', at: x.created_at, mine: x.created_by === user.id, documents: dtDocsOut_(x.id, user), waivers: dtWaiversOut_(x.id), missing: on ? dtDocsMissing_(x) : [] };
-      }) };
+          by: names[x.created_by] || '', at: x.created_at, mine: x.created_by === user.id, documents: dtDocsOut_(x.id, user), waivers: dtWaiversOut_(x.id), missing: on ? dtDocsMissing_(x) : [],
+          // Drop 17.3: the checklist, the bank accounts in full, sent back
+          legal: dtPartyLegal_(x), partyType: x.party_type, returned: x.verification === 'returned', returnedReason: x.returned_reason || '',
+          items: typeof dtVerifyItems_ === 'function' ? dtVerifyItems_(x) : null, banks: typeof dtBanksOut_ === 'function' ? dtBanksOut_(x.id, user) : [], history: typeof dtVerifyHistory_ === 'function' ? dtVerifyHistory_(x.id) : [] };
+      }), checklist: typeof dtPvOn_ === 'function' && Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist') };
 }

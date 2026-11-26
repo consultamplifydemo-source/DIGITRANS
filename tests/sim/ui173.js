@@ -1,0 +1,63 @@
+const { signInAs } = require('./lib.js');
+const fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const OUT = process.env.SHOTS || __dirname;
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+(async () => {
+  const dt = signInAs('digitrans.admin', '246810', '730519');
+  const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
+  const b = await chromium.launch(), results = [], errors = [], expect = (n, c) => results.push((c ? 'PASS ' : 'FAIL ') + n), finish = () => { results.forEach(r => console.log(r)); console.log('page errors:', errors.length ? errors : 'none'); };
+  process.on('unhandledRejection', e => { finish(); console.log(e.message.split('\n').slice(0, 3).join(' ')); console.log('UI FAILED'); process.exit(1); });
+  const html = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8').replace('<script>', `<script>
+  window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`);
+  const file = path.join(OUT, 'page' + path.basename(__filename, '.js') + '.html'); fs.writeFileSync(file, html);
+  const p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', e => errors.push(e.message)); await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t))));
+  const wait = (ms = 900) => p.waitForTimeout(ms), fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), main = () => p.innerText('main'), shot = n => p.screenshot({ path: path.join(OUT, path.basename(__filename, '.js') + '-' + n + '.png'), fullPage: true });
+  const signIn = async (login, pin) => { await p.goto('file://' + file); await p.evaluate(() => { sessionStorage.clear(); }); await p.goto('file://' + file); await wait(); await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin); await p.keyboard.press('Enter'); await wait(1000); };
+  const end = async () => { await b.close(); finish(); console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED'); };
+  // Drop 17.3: bank accounts on the party form, the read results on documents, Accounts' checklist with Send back; phone; Malayalam.
+  const on = (k, v) => { const s = Store.find('cfg.settings', x => x.key === k)[0]; Store.apply('cfg.settings', [], [{ id: s.id, row: Object.assign({}, s, { value: v }) }]); Store._memo = {}; };
+  ['parties.strict_ids', 'parties.verify_checklist', 'parties.read_documents'].forEach(k => on(k, 'yes'));
+  const { party } = require('./lib.js');
+  const buyer = user('Pooja', 'pooja@demo.in', ['PURCHASE_EXEC'], '704153'), acc = user('Bindu', 'bindu@demo.in', ['ACC_MGR'], '704154');
+  await signIn('pooja@demo.in', '704153'); await p.evaluate(() => go('parties')); await wait(); await p.evaluate(() => openParty()); await wait();
+  let t = await main();
+  expect('the new party form has a Bank accounts card', t.includes('Bank accounts') && t.includes('No bank account entered yet'));
+  await p.click('button:has-text("Add a bank account")'); await wait(400);
+  expect('adding one asks for the number twice and the IFSC', await p.isVisible('#bk_acc0') && await p.isVisible('#bk_again0') && await p.isVisible('#bk_ifsc0'));
+  expect('form fits the phone', await fits()); await shot('1');
+  const g = 'AAAFM1234K', G = '32' + g + '1Z' + dtGstinCheck_('32' + g + '1Z');
+  const scanOf = (text) => ({ dataUrl: 'data:application/pdf;base64,' + Buffer.from(text).toString('base64'), fileName: 'scan.pdf' });
+  const r = api('parties.save', Object.assign(party({ name: 'Malabar Traders', party_type: 'partnership', gstin: G, phone: '9847066610', customer: false, vendor: true }), {
+    banks: [{ holder_name: 'Malabar Traders', account_no: '50100012345678', account_no_confirm: '50100012345678', ifsc: 'HDFC0001234', bank_name: 'HDFC Bank', is_primary: true }],
+    documents: [Object.assign(scanOf('GSTIN ' + G + ' MALABAR TRADERS'), { kind: 'gst_certificate' }), Object.assign(scanOf('MALABAR TRADERS 50100012345678 HDFC0001234'), { kind: 'cancelled_cheque' })] }), buyer);
+  const mt = ok(r, 'mt').party;
+  await p.evaluate(id => openParty(id), mt.id); await wait(1500); t = await main();
+  expect('the saved account shows masked to the buyer', await p.inputValue('#bk_acc0') === '******5678' && !(await p.isVisible('#bk_again0')));
+  expect('documents show what the file was read to show', (await p.innerText('#pdocs')).includes('The file shows') && (await p.innerText('#pdocs')).includes('Number matches'));
+  await shot('2');
+  await signIn('bindu@demo.in', '704154'); await p.evaluate(() => go('verifyParties')); await wait(1500); t = await main();
+  expect('Accounts sees the checklist', t.includes('Check before verifying') && t.includes('Checked on the GST portal: registration active') && t.includes('Account number and IFSC match the bank details'));
+  expect('…with the bank account in full', t.includes('50100012345678'));
+  const pre = await p.$$eval('.pvck', a => a.filter(c => c.checked).map(c => c.dataset.k));
+  expect('what the file showed is ticked in advance', pre.includes('number') && pre.includes('bank') && pre.includes('name') && !pre.includes('portal') && !pre.includes('details'));
+  expect('checklist fits the phone', await fits()); await shot('3');
+  await p.click('main button:has-text("Verify")'); await wait(600);
+  expect('Verify with checks left is stopped on the screen', Store.get('mdm.party', mt.id).verification === 'unverified');
+  p.once('dialog', dlg => dlg.accept('Cheque copy is blurred'));
+  await p.click('button:has-text("Send back")'); await wait(1200); t = await main();
+  expect('Send back marks it in the list', Store.get('mdm.party', mt.id).verification === 'returned' && t.includes('Sent back for correction') && t.includes('Cheque copy is blurred')); await shot('4');
+  await signIn('pooja@demo.in', '704153'); await p.evaluate(id => openParty(id), mt.id); await wait(1500); t = await main();
+  expect('the buyer sees why on the party', t.includes('Sent back for correction') && t.includes('Cheque copy is blurred') && t.includes('goes back to Accounts'));
+  ok(api('parties.docAdd', { partyId: mt.id, documents: [Object.assign(scanOf('MALABAR TRADERS 50100012345678 HDFC0001234 clear'), { kind: 'cancelled_cheque' })] }, buyer), 'new cheque');
+  expect('a clear cheque uploaded sends it back to Accounts', Store.get('mdm.party', mt.id).verification === 'unverified');
+  await signIn('bindu@demo.in', '704154'); await p.evaluate(() => go('verifyParties')); await wait(1500);
+  for (const c of await p.$$('.pvck')) if (!(await c.isChecked())) await c.check();
+  await p.click('main button:has-text("Verify")'); await wait(1500);
+  expect('every check ticked: verified', Store.get('mdm.party', mt.id).verification === 'verified');
+  ok(api('user.language', { lang: 'ml' }, acc), 'ml');
+  ok(api('parties.save', Object.assign(party({ name: 'Cochin Tools', party_type: 'partnership', gstin: '32AAAFC2222K1Z' + dtGstinCheck_('32AAAFC2222K1Z'), phone: '9847066620', customer: false, vendor: true }), { documents: [Object.assign(scanOf('x'), { kind: 'cancelled_cheque' })] }), buyer), 'o');
+  await signIn('bindu@demo.in', '704154'); await p.evaluate(() => go('verifyParties')); await wait(1500); t = await main();
+  expect('Malayalam', t.includes('സ്ഥിരീകരിക്കുന്നതിന് മുമ്പ് പരിശോധിക്കുക') && t.includes('തിരിച്ചയക്കുക')); expect('fits ml', await fits()); await shot('5');
+  await end();
+})();

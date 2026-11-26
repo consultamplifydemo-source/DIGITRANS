@@ -60,6 +60,10 @@ function fileObj(id) { if (!files[id]) throw new Error('No item with the given I
     files[k] = { name, mime: src.mime, parent: folder ? folder.getId() : src.parent, ss, bytes: src.bytes, created: new Date() }; return fileObj(k); } }; }
 folders.root = { name: 'My Drive', parent: null };
 global.DriveApp = { getRootFolder: () => folderObj('root'), getFileById: fileObj, getFolderById: folderObj };
+// Drop 17.3: Drive's conversion to a Google Doc (OCR). The simulator's "text" of a file is its bytes read as UTF-8; global.__OCR_FAIL makes it throw.
+global.Drive = { Files: { create: (res, blob, opt) => { if (global.__OCR_FAIL) throw new Error('Conversion failed'); const k = nid(); global.__OCR_CALLS = (global.__OCR_CALLS || 0) + 1;
+  files[k] = { name: res.name, mime: res.mimeType, parent: 'root', bytes: blob.getBytes(), text: Buffer.from((blob.getBytes() || []).map(b => b & 255)).toString('utf8') }; return { id: k }; } } };
+global.DocumentApp = { openById: id => { if (!files[id] || files[id].text == null) throw new Error('Not a document'); return { getBody: () => ({ getText: () => files[id].text }) }; } };
 global.MimeType = { GOOGLE_SHEETS: 'sheet' };
 global.SpreadsheetApp = {
   create: n => { const s = new SS(n); files[s.id] = { name: n, mime: 'sheet', parent: 'root', ss: s }; return s; },

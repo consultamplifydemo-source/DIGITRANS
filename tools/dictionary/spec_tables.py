@@ -316,7 +316,8 @@ t("mdm","party","Party","D2","CORE",True,False,"none","","company",True,[
  "udyam_no|varchar(19)||||||Required when MSME",
  "primary_phone|text|||||||computed|Copy of the primary phone in +<dial code><number> form, from mdm.party_contact_point",
  "primary_email|text|||||||computed|Copy of the primary email, from mdm.party_contact_point",
- "verification|text|Y||unverified,verified|||",
+ "verification|text|Y||unverified,verified,returned|||Drop 17.3: returned = sent back by Accounts for correction; the next save puts it back to unverified",
+ "returned_reason|text||||||Drop 17.3: what Accounts asked to be corrected",
  "verified_by|uuid||mdm.user||||Must differ from the creator",
  "verified_on|date||||||",
  "is_customer|boolean|Y|||||computed",
@@ -410,6 +411,11 @@ t("mdm","party_document","Party document","D2","CORE",True,False,"none","","comp
  "expires_on|date||||||Drop 17.2: last day it is valid; from the next day it has expired",
  "expiry_warned_on|date||||||Drop 17.2: when the party was last reminded before the expiry",
  "expiry_told_on|date||||||Drop 17.2: when the party was told it had expired",
+ "file_hash|text||||||Drop 17.3: SHA-256 of the file, to find the same file filed for another party",
+ "read_status|text|||pending,read,unreadable,off|||Drop 17.3: reading the file's text (Drive's own conversion)",
+ "read_at|timestamptz||||||",
+ "read_tries|integer||||||",
+ "read_found|jsonb||||||Drop 17.3: what the file was found to show: number, name, date (not the whole text)",
  "waiver_reason|text||||||Why the party cannot give this document",
  "decided_by|uuid||mdm.user||||Who approved or refused the waiver",
  "decided_at|timestamptz||||||",
@@ -424,6 +430,24 @@ t("mdm","party_doc_exception","Expired documents: carry on","D1","CORE",True,Fal
  "decided_by|uuid||mdm.user||||Holder of mdm.party.expiry_exception at a level named in parties.expiry_exception_levels; never the asker",
  "decided_at|timestamptz||||||",
  "note|text||||||",
+])
+t("mdm","party_bank_account","Party bank account","D2","CORE",True,False,"none","","company",False,[
+ "party_id|uuid|Y|mdm.party||||",
+ "holder_name|text|Y|||||Name on the account",
+ "account_no|text|Y||||encrypt|",
+ "account_no_last4|char(4)||||||computed",
+ "account_hash|text||||||computed|Keyed hash: the same account on another party",
+ "ifsc|char(11)||||||Indian accounts; 4 letters, 0, 6 letters or digits",
+ "bank_name|text||||||",
+ "branch_name|text||||||",
+ "is_primary|boolean|Y|||||One main account per party",
+ "status|text|Y||active,closed|||",
+])
+t("mdm","party_verification","Party verification record","D2","CORE",True,False,"none","","company",False,[
+ "party_id|uuid|Y|mdm.party||||",
+ "outcome|text|Y||verified,sent_back|||",
+ "checks|jsonb||||||What was ticked: {party: [...], documents: {id: [...]}}",
+ "note|text||||||The reason when sent back",
 ])
 t("mdm","vendor_document","Vendor document (not used since Drop 17.2: folded into party documents)","D4","C4",True,False,"none","","company",True,[
  "vendor_party_id|uuid|Y|mdm.party||||",

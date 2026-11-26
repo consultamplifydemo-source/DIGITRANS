@@ -1749,12 +1749,13 @@ var HELP_TOPICS = [
     sum: 'Accounts checks every new party\'s details and documents before it is used.',
     steps: [
       ['Open the list', 'Tap Verify parties. Parties waiting are listed with who added them and any missing documents.'],
-      ['Check the documents', 'Open each document with Retrieve and compare it with the details.'],
-      ['Verify', 'Tap Verify. A vendor can then be ordered from once Purchase approves it.']
+      ['Check the documents', 'Open each document with Retrieve and compare it with the details. Under each, The file shows what was read from it; tick each check: the name, the right document, the number, the GST portal, the bank details. What the file showed already is ticked: still look.'],
+      ['Verify', 'Tap Verify once every check is ticked. A vendor can then be ordered from once Purchase approves it.']
     ],
     ifs: [
       ['A document is missing', 'The party cannot be verified until it is added, or a waiver is approved by top management.'],
-      ['I added this party', 'Someone else must verify a party you added.']
+      ['I added this party', 'Someone else must verify a party you added.'],
+      ['Something does not match', 'Tap Send back and say what needs correcting. The person who added the party is told; once they correct it and save, or upload the right document, it comes back to you.']
     ],
     rel: ['party', 'vendors'] },
 
@@ -1774,7 +1775,8 @@ var HELP_TOPICS = [
       ['A party with the same details exists', 'Use that one, unless it really is a separate business.'],
       ['Credit limit, payment days, TDS', 'These are set by Accounts.'],
       ['I can change only the phones and emails', 'Your access allows saving contacts only.'],
-      ['A document has expired', 'Mark a document that runs out with This document expires and its Valid until date. The party is e-mailed before and on that date. Once it has expired, new orders, quotations, purchase orders and RFQs with them are stopped or only warned, as Settings says; what is already agreed carries on. Upload the renewed document to start again, or tap Ask to carry on: a manager allowed by Settings decides in Approvals.']
+      ['A document has expired', 'Mark a document that runs out with This document expires and its Valid until date. The party is e-mailed before and on that date. Once it has expired, new orders, quotations, purchase orders and RFQs with them are stopped or only warned, as Settings says; what is already agreed carries on. Upload the renewed document to start again, or tap Ask to carry on: a manager allowed by Settings decides in Approvals.'],
+      ['Bank account, and the checks at entry', 'Add the party\'s bank account under Bank accounts, typing the number twice. The GST number, the PAN against the legal form, and the numbers on the GST certificate, PAN card and cheque are checked as you save. Files are read to see that they show the same; a difference is a warning. If Accounts sends the party back, the reason shows at the top: correct it and save.']
     ],
     rel: ['verify_parties', 'vendors', 'imports'] },
 
