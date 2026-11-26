@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DigiTrans remaining tasks</title><style>*{box-sizing:border-box}body{margin:0;background:#fff;color:#1d2733;font:16px/1.55 "Segoe UI",system-ui,sans-serif}main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:1.9rem;line-height:1.2;margin:0}h2{font-size:1.3rem;margin:44px 0 12px;padding-bottom:6px;border-bottom:2px solid #0b5c6b;break-after:avoid}h3{font-size:1rem;margin:22px 0 6px;color:#0b5c6b;break-after:avoid}
+.sub{color:#556;margin:6px 0 20px}nav a{display:inline-block;margin:0 16px 6px 0;color:#0b5c6b}.lead{background:#eef5f6;padding:14px 16px;border-radius:6px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid #d8dee4}th{font-size:.88rem;color:#556}tr{break-inside:avoid}
+li{margin:5px 0}code{font-size:.9em;background:#f0f2f4;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}.id{color:#0b5c6b}@media print{nav{display:none}main{padding:0;max-width:none}body{font-size:11pt}}</style></head><body><main><h1>DigiTrans: remaining tasks</h1><p class="sub">As of 26 November 2026, after Drop 17.1 (deployment @70, dictionary dd-1.66)</p><nav><a href="#A">A. To do on the live system (no coding)</a><a href="#B">B. Assumptions that need validating</a><a href="#C">C. Questions to be answered</a><a href="#D">D. Pending features</a><a href="#E">E. Suggested order</a></nav><p class=lead><b>Main finding:</b> since Drop 12.6 the largest gaps are built: leads and quotations (C9, C3), tasks, messages and announcements (X5, X8), production, MRP and serial numbers, tickets, service jobs, warranty and visits, project billing, timesheets, agreements and recurring bills, counter sale, commission, documents and licences. About 25 of the 61 modules still have nothing of their own; each is a default in three business profiles or fewer. The new modules have run only in the simulator: section A comes first.</p>
+<h2 id="A">A. To do on the live system (no coding)</h2>
+<div class="tw"><table><thead><tr><th scope="col">#</th><th scope="col">Task</th><th scope="col">Who</th></tr></thead><tbody><tr><td>A1</td><td>Walk through every department's work with real users. Tests ran in the simulator and the page, so speed and Google limits are unproven live</td><td>You, each department</td></tr><tr><td>A2</td><td>Speed with real volumes (target under 10 s a call, 30 runs at once). The page itself is now about 1.3 MB</td><td>Us</td></tr><tr><td>A3</td><td>Confirm the nightly, hourly and 15-minute triggers run, within 90 minutes a day</td><td>Us</td></tr><tr><td>A4</td><td>Check that <code>BACKUP_FOLDER_ID</code> is set, then try restoring a backup</td><td>Us</td></tr><tr><td>A5</td><td>Copy tool: one blank copy on the real Drive. Reset: first on that copy, never first on live</td><td>DigiTrans</td></tr><tr><td>A6</td><td>Candidate and outside-interviewer links: the project is set to allow anyone; check one link signed out. Fill the offer letter signatory</td><td>HR</td></tr><tr><td>A7</td><td>Complete the company record (PAN, logo), parties' kind of business, verified HSN rates, opening balances</td><td>Client</td></tr><tr><td>A8</td><td>Switch on only the modules bought: EXIM, X2, and the new X5, X8, PRD, MRP, SER, TKT, SVC, WAR, FLD, PRJ, TMS, X6, SUB, POS, COM, C11, LIC. Leave TCS, e-invoice, quarterly GST and bonus off until confirmed</td><td>DigiTrans</td></tr><tr><td>A9</td><td>Update the claude.ai Project documents and the deck to dd-1.66 (new schema <code>ops</code>, 274 tables). I can't see them from here</td><td>Vandana, us</td></tr><tr><td>A10</td><td>Move from the demo account to one Gmail per client</td><td>DigiTrans</td></tr><tr><td>A11</td><td>Try one counter sale live: it writes the order, delivery, bill and receipt in one save, a few seconds on Apps Script. If it is slow, the counter suits low volumes only</td><td>Us, a shop client</td></tr><tr><td>A12</td><td>Try one work order end to end, a recurring bill, and attachments filed in Drive under documents › work</td><td>Us</td></tr><tr><td>A13</td><td>Open one PDF of each kind live (bill, purchase order, statement): Apps Script draws them, not the simulator. Set the bank for receipts, terms and footer under Settings › Documents; check the logo prints</td><td>Us, Accounts</td></tr></tbody></table></div>
+<h2 id="B">B. Assumptions that need validating</h2>
+<h3>Accounts and tax (CA)</h3>
+<ul>
+<li><b class="id">B1</b> Vendor TDS: section 393 rows, rates and limits; payment codes must be entered from the official list. Loan interest is seeded at 10 % above ₹10,000.</li>
+<li><b class="id">B2</b> TCS: scrap at 2 % comes from secondary sources. Late interest of 1.5 % (TDS) and 1 % (TCS) a month.</li>
+<li><b class="id">B3</b> GST: input credit only if in GSTR-2B; ₹1 tolerance; B2C large bills at ₹1,00,000; e-way bill at ₹50,000; set-off order; due dates (Kerala on the 22nd).</li>
+<li><b class="id">B4</b> GST file layouts. The correction fields come from an unofficial note. IRN, e-way bill and 2B files are untried on the portals.</li>
+<li><b class="id">B5</b> Schedule III mapping of every ledger, deposits shown as investments, and cash flow groupings.</li>
+<li><b class="id">B6</b> Fixed assets: useful lives, income-tax blocks and rates, and the first year's figures.</li>
+<li><b class="id">B7</b> Audit: Form 26 and CARO figures, and scrutiny limits (₹10,000 cash paid, ₹2 lakh received).</li>
+<li><b class="id">B8</b> Cash limits: ₹1,99,999 received and ₹10,000 paid per party per day; ₹35,000 for transporters; ₹20,000 for loans.</li>
+<li><b class="id">B9</b> Foreign currency: rate-difference method and nine months to realise export money.</li>
+<li><b class="id">B10</b> Consolidation: goodwill, minority interest and profit-in-stock methods.</li>
+<li><b class="id">B23</b> Production: work in progress, output at material plus conversion cost, rejected pieces making good ones dearer (normal loss), and the variance on closing early.</li>
+<li><b class="id">B24</b> Warranty parts booked to the warranty ledger; commission booked as an expense and paid by bank, not with salary; counter-sale postings.</li>
+</ul>
+<h3>Payroll and HR (CA, labour consultant)</h3>
+<ul>
+<li><b class="id">B11</b> Wages under the Labour Codes: which allowances count, and the 50 % rule.</li>
+<li><b class="id">B12</b> PF ceiling ₹25,000 from 17 Sep 2026; ESI 0.75 / 3.25 % up to ₹21,000, calculated on code wages; Kerala professional tax.</li>
+<li><b class="id">B13</b> Income-tax slabs, surcharge bands (15, 25 and 37 % not confirmed on an official page), and Form 39 relief.</li>
+<li><b class="id">B14</b> Gratuity, bonus, notice and settlement in two working days; subsistence kept outside PF and ESI.</li>
+<li><b class="id">B15</b> Overtime at twice the rate, with quarterly caps of 75 and 50 hours.</li>
+<li><b class="id">B16</b> ECR, ESI, Form 138 and Form 130 layouts.</li>
+<li><b class="id">B17</b> Leave rules: one seeded set; state rules are not built in.</li>
+</ul>
+<h3>Business defaults (client, Vandana)</h3>
+<ul>
+<li><b class="id">B18</b> Discount limits of 2, 5 and 10 %; purchase approvals at ₹50,000 and ₹2,00,000; voucher approvals at ₹50,000 and ₹2,00,000.</li>
+<li><b class="id">B19</b> Stock: earliest expiry first but not forced; storage check advises only; ABC at 80 / 95; counts every 30, 90 and 180 days.</li>
+<li><b class="id">B20</b> Claims: ₹5 a km, bills above ₹200, within 60 days.</li>
+<li><b class="id">B21</b> Kept documents: candidate data and attendance photographs are deleted after set periods. Check against the data protection law.</li>
+<li><b class="id">B22</b> The reporting tables were designed without the Reporting Schema document.</li>
+<li><b class="id">B25</b> Ticket answer and solve times (for example 4 and 27 working hours for normal), serial numbers registered after receipt, recurring bills made only as draft orders.</li>
+</ul>
+<h2 id="C">C. Questions to be answered</h2>
+<h3>Vandana / DigiTrans</h3>
+<ol start="1">
+<li>What are the comments on the sales module?</li>
+<li>Can I have the Reporting Schema document?</li>
+<li>Does the separate Purchase system (from dd-1.20) rejoin this one, and when? This one has moved on 38 versions. HR was to be its next stage.</li>
+<li>Which business profiles are the first real clients? This decides section D.</li>
+<li>Should modules with nothing built be hidden or marked "coming" so they can't be sold?</li>
+<li>At what size does a client outgrow Sheets, and what is the next platform?</li>
+</ol>
+<h3>CA</h3>
+<ol start="7">
+<li>Is GST charged on cheque-bounce charges? Today none is charged on them.</li>
+<li>Who signs off B1–B16, B23 and B24, and by when?</li>
+<li>Do any clients have SEZ, imports, exempt sales (rule 42/43), or an ISD registration?</li>
+<li>Are ageing and Schedule III layouts acceptable for a first audit?</li>
+</ol>
+<h3>Client</h3>
+<ol start="11">
+<li>One GSTIN or several, and monthly or quarterly filing?</li>
+<li>Is e-invoicing required, and is a paid GSP link wanted instead of file uploads?</li>
+<li>Which bank statement and salary payment file formats are used?</li>
+<li>Which weighing, barcode, biometric or label devices must connect?</li>
+<li>Is data to be brought over from Tally or another system?</li>
+</ol>
+<h3>Others</h3>
+<ol start="16">
+<li>Native Hindi and Malayalam speakers: captions and Help.</li>
+<li>Labour consultant: the states beyond Kerala.</li>
+<li>Lawyer: wording of letters, consent and confidentiality.</li>
+</ol>
+<h2 id="D">D. Pending features</h2>
+<h3>D1. Gaps in what is built</h3>
+<div class="tw"><table><thead><tr><th scope="col">Area</th><th scope="col">Not yet there</th></tr></thead><tbody><tr><td>GST</td><td>SEZ, imports, rule 42/43, large B2C corrections, value or tax corrections, IFF ₹50 lakh check, credit on bank charges and claims</td></tr><tr><td>TDS / TCS</td><td>Filing utility's own file, corrections, payments abroad, TCS on credit notes</td></tr><tr><td>Accounts</td><td>Part sale and revaluation of assets, deferred tax, dividends, previous-year cash flow, EPS, Form AOC-1</td></tr><tr><td>Bank</td><td>Direct bank feeds, PDF statements, overdraft and cash credit limits</td></tr><tr><td>Foreign currency</td><td>Currency bank accounts and loans, quotes in a currency, shipping bill, BRC and 15CA</td></tr><tr><td>Sales</td><td>Quotations in a currency, optional items, leads from a website or Excel, campaigns; at the counter: thermal printer layout, cash drawer, credit, loyalty; commission of agents, by item, or with salary</td></tr><tr><td>Purchase</td><td>Vendor advances, as far as the notes show; purchase budget check on changed orders</td></tr><tr><td>Stores</td><td>Serials on printed bills, debit notes and counts; stock reserved while picking, wave picking, direct label printing, several barcodes per unit, logger links</td></tr><tr><td>Production</td><td>Routings and machine loading, by-products, quality checks on output, subcontracting inside a work order, planning in time buckets</td></tr><tr><td>Service</td><td>Customer portal, tickets from e-mail, route maps, return of spare parts, claims on the maker</td></tr><tr><td>Projects</td><td>Retention and advances, project cost and profit, rental with returns (RNT), bills confirmed by themselves</td></tr><tr><td>Work</td><td>Push or e-mail per message, calendar and meetings, task dependencies, messages to customers or vendors, signing of documents</td></tr><tr><td>Payroll</td><td>State leave rules, age slabs, relief on gratuity and on years before 2023-24, netting claims against travel advances</td></tr><tr><td>Group</td><td>Refunds and bounces between companies, per-company access overrides, per-company profit and cash in the group report</td></tr><tr><td>Platform</td><td>E-invoice QR image and digital signatures on PDFs, documents in Hindi or Malayalam, e-mails in three languages, outside-system API, SMS or WhatsApp sent automatically</td></tr></tbody></table></div>
+<p><b>D2. Modules with nothing of their own built</b> (number of the 50 profiles that include each by default). Built since 12.6: C9, C3, X8, X5, X6, PRJ, PRD, COM, POS, MRP, TMS, SER, SVC, WAR, SUB, TKT, FLD, LIC, C11.</p>
+<ul>
+<li><b>All 50:</b> Expenses (C6) and Credit and collections (X10) have no tables of their own; expense bills, claims, credit holds and reminders already cover much of them.</li>
+<li>Vendor management (X9) is largely covered under Purchase.</li>
+<li><b>3:</b> Online store.</li>
+<li><b>2 each:</b> Batch and formula, Loyalty, Franchise, Site staffing, Reservations, Appointments.</li>
+<li><b>1 each:</b> Distributor schemes (one unused table), Rental, Marketplace, Fleet, Client warehousing, Kitchen, Patients, Enrolment, Events, Lending, Property, Waste, Grants, Crops.</li>
+<li><b>No profile default:</b> Support (X3), Marketing (X4).</li>
+</ul>
+<p><b>Clean-up:</b> two dictionary tables aren't used by name in the code: <code>mdm.scheme</code> and <code>cfg.profile_module</code>.</p>
+<h2 id="E">E. Suggested order</h2>
+<ol start="1">
+<li><b>Live trial of the new modules</b> (A11, A12) with one shop and one manufacturing client.</li>
+<li><b>GST leftovers:</b> after the CA answers question 9.</li>
+<li><b>The profile modules of the first clients:</b> online store, loyalty, appointments or rental, decided by question 4.</li>
+</ol>
+<p>If a client is about to go live, do section A and the CA review first. They carry more risk than any missing feature.</p></main></body></html>

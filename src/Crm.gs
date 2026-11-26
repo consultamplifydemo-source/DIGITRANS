@@ -340,16 +340,9 @@ var QUOTE_SOURCE_ = {
     return { status: decision === 'approve' ? 'approved' : 'draft', no: dtQuoteNo_(q) };
   }
 };
-function dtQuoteHtml_(q, user) {
-  var d = apiQuoteGet_({ id: q.id, noLookups: true }, user).quote, e = dtHtmlEsc_, m = dtMoney_, td = '<td style="border:1px solid #ccc;padding:5px';
-  return '<div style="font-family:Arial,sans-serif;font-size:12px"><h2 style="margin:0">' + e(d.seller.name) + '</h2><div>' + e(d.seller.address) + (d.seller.gstin ? '<br>GSTIN ' + e(d.seller.gstin) : '') + '</div><h3 style="text-align:center">QUOTATION</h3>' +
-    '<table style="width:100%"><tr><td style="vertical-align:top"><b>To</b><br>' + e(d.to.name) + (d.to.contact ? '<br>' + e(d.to.contact) : '') + '<br>' + e(d.to.address) + (d.to.gstin ? '<br>GSTIN ' + e(d.to.gstin) : '') + '</td><td style="text-align:right;vertical-align:top"><b>No.</b> ' + e(d.no) + '<br><b>Date</b> ' + e(d.date) + '<br><b>Valid until</b> ' + e(d.valid) + '</td></tr></table><br>' +
-    '<table style="width:100%;border-collapse:collapse"><tr>' + ['#', 'Item', 'HSN/SAC', 'Quantity', 'Rate', 'Taxable', 'GST', 'Amount'].map(function (h) { return '<th style="border:1px solid #ccc;padding:5px;text-align:left">' + h + '</th>'; }).join('') + '</tr>' +
-    d.lines.map(function (l, i) { return '<tr>' + td + '">' + (i + 1) + '</td>' + td + '">' + e(l.item) + (l.note ? '<br><span style="color:#555">' + e(l.note) + '</span>' : '') + '</td>' + td + '">' + e(l.hsn) + '</td>' + td + '">' + l.qty + ' ' + e(l.uom) + '</td>' + td + ';text-align:right">' + m(l.net_rate) + '</td>' + td + ';text-align:right">' + m(l.taxable) + '</td>' + td + '">' + l.gst + '%</td>' + td + ';text-align:right">' + m(Ledger.r2(l.taxable + l.tax)) + '</td></tr>'; }).join('') + '</table>' +
-    '<p style="text-align:right">Taxable ' + m(d.taxable) + '<br>GST ' + m(d.tax) + '<br><b>Total ' + m(d.total) + '</b></p><p>' + e(d.words) + '</p>' + (d.terms ? '<p><b>Terms</b><br>' + e(d.terms).replace(/\n/g, '<br>') + '</p>' : '') + '<p>For ' + e(d.seller.legal) + '</p></div>';
-}
-function dtQuoteFile_(q) { return 'Quotation ' + dtQuoteNo_(q).replace(/[\/\\]/g, '-') + '.pdf'; }
-function dtQuoteBlob_(q, user) { var n = dtQuoteFile_(q), b = Utilities.newBlob(dtQuoteHtml_(q, user), 'text/html', n.replace('.pdf', '.html')).getAs('application/pdf'); b.setName(n); return b; }
+/** Drop 17.1: the quotation's PDF comes from the document engine (Documents.gs). */
+function dtQuoteBlob_(q, user) { return dtPdfBlob_(dtPdfModel_({ kind: 'quotation', id: q.id }, user)); }
+function dtQuoteFile_(q) { return 'Quotation ' + dtQuoteNo_(q).replace(/[\/\\:*?"<>|]+/g, '-') + '.pdf'; }
 function apiQuotePdf_(p, user) { var q = dtQuoteOf_(p.id, user); return { name: dtQuoteFile_(q), dataUrl: 'data:application/pdf;base64,' + Utilities.base64Encode(dtQuoteBlob_(q, user).getBytes()) }; }
 /** cq.send {id, version, how: email | whatsapp | print}. E-mail goes out here with the PDF; WhatsApp and print only record it. */
 function apiQuoteSend_(p, user) {
@@ -364,6 +357,7 @@ function apiQuoteSend_(p, user) {
   }
   Tx.run('quote_send', user, function (tx) {
     tx.update('sales.quotation', q.id, { status: 'quote_sent', sent_on: dtDay_(), sent_how: p.how }, p.version); tx.log('sales.quotation', q.id, 'dispatch', no + ' · ' + p.how);
+    if (Config.has('wf.outgoing_document')) tx.insert('wf.outgoing_document', { kind: 'quotation', source_table: 'sales.quotation', source_id: q.id, document_no: no, party_id: q.customer_party_id || '', how: p.how === 'print' ? 'printed' : p.how, sent_to: p.how === 'email' ? to.email : '', subject: p.how === 'email' ? 'Quotation ' + no : '', drive_file: '', file_name: '', source_version: dtNum_(q.version) + 1 });
     if (l && ['new', 'contacted', 'qualified'].indexOf(l.stage) >= 0) dtCrmSetStage_(tx, user, l, 'quoted');
     // the e-mail goes last, so a refused save sends nothing
     if (p.how === 'email') { var s = dtQuoteSeller_(q); MailApp.sendEmail({ to: to.email, subject: 'Quotation ' + no + ' · ' + s.name, htmlBody: '<p>Dear ' + dtHtmlEsc_(to.contact || to.name) + ',</p><p>Please find attached our quotation ' + dtHtmlEsc_(no) + ' for ₹' + dtMoney_(q.total_value).replace('₹', '') + ', valid until ' + dtYmd_(q.valid_until) + '.</p><p>' + dtHtmlEsc_(s.name) + '</p>', name: s.name || 'DigiTrans', attachments: [dtQuoteBlob_(q, user)] }); }

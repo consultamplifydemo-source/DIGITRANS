@@ -1040,6 +1040,11 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 /** Drops 14 to 16 (step 55). settings [key, value, module]; series [document type, pattern]; ledgers [code, name, group, type, Schedule III line, setting, module, 'no' = no vouchers]. */
 var DROP14_ = {
   settings: [
+    ['pdf.footer', 'none', 'CORE'],
+    ['pdf.show_bank', 'yes', 'CORE'],
+    ['pdf.invoice_copies', 'original', 'CORE'],
+    ['pdf.terms_sales', 'none', 'CORE'],
+    ['pdf.terms_purchase', 'none', 'CORE'],
     ['pos.customer', 'none', 'POS'],
     ['pos.location', 'none', 'POS'],
     ['commission.who', 'maker', 'COM'],

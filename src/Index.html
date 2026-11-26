@@ -1526,7 +1526,7 @@ function drawDeliver() {
 function sendDelivery(i) {
   var o = S.dpend[i];
   var lines = o.lines.map(function (l, j) { return Object.assign({ soLineId: l.soLineId, qty: Number(v('dq' + i + '_' + j)) || 0 }, lotSent('dl' + i + '_' + j)); });
-  call('deliveries.create', { orderId: o.id, lines: lines, vehicle_no: v('dv' + i), checks: (o.checks || []).map(function (c, k) { var a = checkAnswers(c, 'dc' + i + '_' + k + '_'); a.item_id = c.forItem; return a; }) }, function (d) { S.lotPick = {}; S.dpend = d.pending; drawDeliver(); toast(d.no + ' · ' + T('msg.saved', 'Saved'), 'local_shipping'); });
+  call('deliveries.create', { orderId: o.id, lines: lines, vehicle_no: v('dv' + i), checks: (o.checks || []).map(function (c, k) { var a = checkAnswers(c, 'dc' + i + '_' + k + '_'); a.item_id = c.forItem; return a; }) }, function (d) { S.lotPick = {}; S.dpend = d.pending; drawDeliver(); toast(d.no + ' · ' + T('msg.saved', 'Saved'), 'local_shipping'); if (d.id) pdfOpen('delivery_challan', d.id); });
 }
 
 /* ---------------- bills ---------------- */
@@ -1647,7 +1647,7 @@ function saveReceipt() {
   call('receipts.create', { partyId: s.partyId, amount: s.amount, mode: s.mode, instrument_no: s.ref, bank_account_id: v('r_bank'), tds: s.tds || '', billIds: s.ticks, advance: !!s.advance, advance_tax_code_id: s.advance ? v('r_gst') : '' }, function (r) {
     if (s.advance) { call('receipts.voucher', { id: r.id }, function (vch) { S.vch = vch; go('voucher'); }); return; }
     var msg = r.no + ' · ' + T('msg.saved', 'Saved') + (r.allocated.length ? ' · ' + r.allocated.map(function (a) { return a.no; }).join(', ') : '') + (r.onAccount ? ' · on account ' + money(r.onAccount) : '');
-    toast(msg, 'payments'); PAGES.collect();
+    toast(msg, 'payments'); PAGES.collect(); if (r.id) pdfOpen('receipt', r.id);
   });
 }
 
@@ -2088,7 +2088,7 @@ function tickPay(id, on) {
 function savePay() {
   var s = S.py; keepPy();
   call('payments.create', { partyId: s.partyId, amount: s.amount, mode: s.mode, instrument_no: s.ref, bank_account_id: v('p_bank'), billIds: s.ticks }, function (r) {
-    toast(r.no + ' · ' + T('msg.saved', 'Saved') + (r.advance ? ' · ' + money(r.advance) : ''), 'currency_rupee'); PAGES.pay();
+    toast(r.no + ' · ' + T('msg.saved', 'Saved') + (r.advance ? ' · ' + money(r.advance) : ''), 'currency_rupee'); PAGES.pay(); if (r.id) pdfOpen('payment_advice', r.id);
   });
 }
 
@@ -2158,7 +2158,7 @@ function saveAccess() {
 }
 
 /* ---------------- settings and approval limits ---------------- */
-var SETTING_GROUPS = [['attendance', 'fingerprint', 'Attendance'], ['leave', 'event_busy', 'Leave'], ['payroll', 'payments', 'Payroll'], ['recruitment', 'person_search', 'Recruitment'], ['purchase', 'shopping_bag', 'Purchase'], ['indenting', 'add_task', 'Asking to buy'], ['receiving', 'inventory', 'Receiving'], ['sampling', 'science', 'Lab sampling'], ['stock', 'checklist', 'Day-end stock'], ['scoring', 'leaderboard', 'Vendor scores'], ['tds', 'percent', 'TDS'], ['jobwork', 'precision_manufacturing', 'Job work'], ['receivables', 'account_balance_wallet', 'Customer payments'], ['matching', 'rule', 'Bill matching'], ['payments', 'payments', 'Payments'], ['sales', 'storefront', 'Sales'], ['returns', 'recycling', 'Returned goods and checks'], ['general', 'tune', 'General']];
+var SETTING_GROUPS = [['documents', 'picture_as_pdf', 'Documents'], ['attendance', 'fingerprint', 'Attendance'], ['leave', 'event_busy', 'Leave'], ['payroll', 'payments', 'Payroll'], ['recruitment', 'person_search', 'Recruitment'], ['purchase', 'shopping_bag', 'Purchase'], ['indenting', 'add_task', 'Asking to buy'], ['receiving', 'inventory', 'Receiving'], ['sampling', 'science', 'Lab sampling'], ['stock', 'checklist', 'Day-end stock'], ['scoring', 'leaderboard', 'Vendor scores'], ['tds', 'percent', 'TDS'], ['jobwork', 'precision_manufacturing', 'Job work'], ['receivables', 'account_balance_wallet', 'Customer payments'], ['matching', 'rule', 'Bill matching'], ['payments', 'payments', 'Payments'], ['sales', 'storefront', 'Sales'], ['returns', 'recycling', 'Returned goods and checks'], ['general', 'tune', 'General']];
 PAGES.settings = function () {
   S.set = null; S.lim = null;
   call('settings.list', {}, function (d) { S.set = d; drawSettings(); if (d.canLimits) call('limits.list', {}, function (l) { S.lim = l; drawSettings(); }); },
@@ -4964,7 +4964,7 @@ function deliverPicked(pkId) {
   var i = -1; S.dpend.forEach(function (o, n) { if ((o.picked || []).some(function (x) { return x.id === pkId; })) i = n; });
   var o = S.dpend[i]; if (!o) return;
   call('deliveries.create', { orderId: o.id, pickListId: pkId, vehicle_no: v('dv' + i), checks: (o.checks || []).map(function (c, k) { var a = checkAnswers(c, 'dc' + i + '_' + k + '_'); a.item_id = c.forItem; return a; }) },
-    function (d) { S.dpend = d.pending; drawDeliver(); toast(d.no + ' · ' + T('msg.saved', 'Saved'), 'local_shipping'); });
+    function (d) { S.dpend = d.pending; drawDeliver(); toast(d.no + ' · ' + T('msg.saved', 'Saved'), 'local_shipping'); if (d.id) pdfOpen('delivery_challan', d.id); });
 }
 function givePicked(pkId) {
   var r = (S.iss || []).filter(function (x) { return (x.picked || []).some(function (y) { return y.id === pkId; }); })[0]; if (!r) return;
@@ -10142,6 +10142,107 @@ function saveLic() { var f = S.lf3, p = { id: f.id, version: f.version, files: S
 PAGES.licenceView = function () { var l = S.lv2.licence; $('#app').innerHTML = bar(l.name, 'workspace_premium', true) + '<main><div class="card list"><div class="row"><b class="grow">' + esc(l.authority) + '</b>' + stChip(l.state) + '</div>' + (l.no ? kv(rdT('no', 'Number'), esc(l.no)) : '') + (l.branch ? kv(T('field.branch', 'Branch'), esc(l.branch)) : '') + (l.from ? kv(tkT('start_on', 'From'), fdate(l.from)) : '') + kv(bgT('until', 'Until'), l.to ? fdate(l.to) : esc(bgT('no_end', 'no end'))) + kv(svT('who', 'Who looks after it'), esc(l.who)) + (l.fee !== '' ? kv(rdT('fee', 'Fee'), money(l.fee)) : '') + (l.note ? '<span style="white-space:pre-wrap">' + esc(l.note) + '</span>' : '') + wkFileLinks(l.files, 'lic.file', { id: l.id }) + '</div>' + (l.canEdit ? '<div class="row wrap noprint"><button class="btn grow" onclick="licEv(\'renewed\')">' + ms('autorenew') + esc(opt('renewed')) + '</button><button class="btn ghost grow" onclick="licEv(\'\')">' + ms('edit_note') + esc(rdT('event', 'Record something')) + '</button><button class="btn ghost grow" onclick="licEdit()">' + ms('edit') + esc(I('edit').caption) + '</button></div>' : '') + '<div class="card list"><b>' + esc(srT('history', 'History')) + '</b>' + (l.events.map(function (e) { return '<div class="item" style="flex-direction:column;align-items:stretch;gap:2px"><span><b>' + esc(opt(e.kind)) + '</b> <span class="muted">' + wkTime(e.at) + ' · ' + esc(e.by) + '</span></span><span>' + esc(e.note) + '</span>' + wkFileLinks(e.files, 'lic.file', { id: l.id }) + '</div>'; }).join('') || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>'; };
 function licEv(k) { S.licK = k; openModal(k ? opt('renewed') : rdT('event', 'Record something'), 'edit_note', (k ? fld('le_t', bgT('until', 'Until'), '', ' type="date"', 'to') + fld('le_no', rdT('no_new', 'New number, if it changed'), '', '', 'no') : sel('le_k', svT('kind', 'Kind'), opts(['applied', 'inspected', 'noted', 'closed']), 'noted', 'kind')) + fld('le_n', T('field.note', 'Note'), '', '', 'note') + '<div class="row">' + wkFileBox() + '</div><button class="btn" onclick="saveLicEv()">' + ms('save') + esc(I('save').caption) + '</button>'); }
 function saveLicEv() { call('lic.event', { id: S.lv2.licence.id, version: S.lv2.licence.version, kind: S.licK || v('le_k'), to: $('#le_t') ? v('le_t') : '', no: $('#le_no') ? v('le_no') : '', note: v('le_n'), files: S.wkF }, function (d) { closeModal(); S.lv2 = d; PAGES.licenceView(); toast(T('msg.saved', 'Saved'), 'workspace_premium'); }); }
+
+/* ---------------------------------------------------------------- Drop 17.1: documents as PDF files */
+function pdT(k, d) { return T('pdf.' + k, d); }
+var PDF_TITLES = { quotation: 'Quotation', sales_order: 'Order confirmation', proforma: 'Proforma invoice', delivery_challan: 'Delivery challan', tax_invoice: 'Tax invoice', credit_note: 'Credit note', receipt: 'Receipt', refund_voucher: 'Refund voucher', statement: 'Statement of account', purchase_order: 'Purchase order', rfq: 'Request for quotation', return_note: 'Return note', debit_note: 'Debit note', payment_advice: 'Payment advice', job_work_challan: 'Job work challan', transfer_challan: 'Delivery challan', service_job: 'Job card' };
+var PDF_ICONS = { quotation: 'request_quote', sales_order: 'add_shopping_cart', proforma: 'description', delivery_challan: 'local_shipping', tax_invoice: 'receipt_long', credit_note: 'receipt_long', receipt: 'payments', refund_voucher: 'currency_exchange', statement: 'account_balance_wallet', purchase_order: 'shopping_bag', rfq: 'contract_edit', return_note: 'assignment_return', debit_note: 'request_page', payment_advice: 'currency_rupee', job_work_challan: 'precision_manufacturing', transfer_challan: 'swap_horiz', service_job: 'home_repair_service' };
+function pdKind(k) { return pdT('k_' + k, PDF_TITLES[k] || k); }
+/** The document each screen shows, for its PDF button: [kind, id, extra]. */
+var PDF_PAGES = {
+  billView: function () { return S.billDoc && ['tax_invoice', S.billDoc.id]; },
+  poView: function () { return S.po && S.po.order && S.po.order.id && ['purchase_order', S.po.order.id]; },
+  rfqView: function () { return S.rfq && S.rfq.id && S.rfq.status !== 'draft' && !S.rfq.draft && ['rfq', S.rfq.id]; },
+  returnView: function () { return S.rn && ['return_note', S.rn.id]; },
+  debitView: function () { return S.dn && ['debit_note', S.dn.id]; },
+  jobView: function () { return S.jw && ['job_work_challan', S.jw.id]; },
+  creditView: function () { return S.cn && ['credit_note', S.cn.id]; },
+  refundView: function () { return S.rv && ['refund_voucher', S.rv.id]; },
+  transferView: function () { return S.trv && S.trv.id && ['transfer_challan', S.trv.id]; },
+  voucher: function () { return S.vch && S.vch.id && ['receipt', S.vch.id]; },
+  orderForm: function () { var o = S.ord && S.ord.order; return o && o.id && o.status !== 'draft' && ['sales_order', o.id]; },
+  quoteView: function () { return S.qt && S.qt.id && ['quotation', S.qt.id]; },
+  jobView2: function () { return S.jb && S.jb.job && S.jb.job.id && ['service_job', S.jb.job.id]; },
+  statements: function () { var r = S.pst && S.pst.res; return r && r.party && document.querySelector('#app .bill') && ['statement', r.party.id, { side: r.side, from: r.from, to: r.to }]; }
+};
+function pdfBtnHtml(r) { return '<button class="btn ghost grow noprint pdfbtn" onclick="pdfFromPage()">' + ms('picture_as_pdf') + esc(pdT('pdf', 'PDF and send')) + '</button>'; }
+function pdfFromPage() { var r = PDF_PAGES[S.page] && PDF_PAGES[S.page](); if (r) pdfOpen(r[0], r[1], r[2]); }
+/** Puts a PDF button beside the screen's Print button, or at the top of the screen. */
+function pdfDecorate() {
+  var app = $('#app'); if (!app || !S.token || !PDF_PAGES[S.page] || app.querySelector('.pdfbtn')) return;
+  var r; try { r = PDF_PAGES[S.page](); } catch (e) { r = null; } if (!r || !r[1]) return;
+  var pr = app.querySelector('button[onclick="window.print()"]'), q = app.querySelector('button[onclick="qtPdf()"],a[onclick="qtPdf()"]');
+  var b = document.createElement('span'); b.innerHTML = pdfBtnHtml(r); b = b.firstChild;
+  if (q) { q.replaceWith(b); return; }
+  if (pr) { pr.insertAdjacentElement('afterend', b); return; }
+  var main = app.querySelector('main'); if (main) { var row = document.createElement('div'); row.className = 'row noprint'; row.appendChild(b); main.insertBefore(row, main.firstChild); }
+}
+(function () { var t = null; new MutationObserver(function () { if (t) return; t = setTimeout(function () { t = null; pdfDecorate(); }, 0); }).observe(document.body, { childList: true, subtree: true }); })();
+
+function pdfArgs() { var s = S.pd; return Object.assign({ kind: s.kind, id: s.id }, s.extra || {}); }
+function pdfOpen(kind, id, extra) { S.pd = { kind: kind, id: id, extra: extra || {} }; call('pdf.info', pdfArgs(), function (d) { S.pd.info = d; if (d.vendorId) S.pd.extra.vendorId = d.vendorId; drawPdf(); }); }
+function drawPdf() {
+  var s = S.pd, d = s.info, share = !!(navigator.canShare && window.File), hows = [['whatsapp', 'chat', pdT('by_whatsapp', 'Given by WhatsApp')], ['by_hand', 'front_hand', pdT('by_hand', 'Given by hand')], ['printed', 'print', pdT('printed', 'Printed and sent')]];
+  var h = '<div class="row"><span class="grow"><b>' + esc(pdKind(s.kind)) + (d.no ? ' ' + esc(d.no) : '') + '</b>' + (d.party ? '<br><span class="muted">' + esc(d.party) + '</span>' : '') + '</span></div>';
+  if (d.variants) h += '<div class="modes" role="group">' + d.variants.map(function (k) { return '<button class="' + (s.kind === k ? 'on' : '') + '" aria-pressed="' + (s.kind === k) + '" onclick="pdfOpen(\'' + k + '\',S.pd.id)">' + ms(PDF_ICONS[k]) + esc(pdKind(k)) + '</button>'; }).join('') + '</div>';
+  if (d.vendors && d.vendors.length) h += sel('pd_v', T('field.vendor', 'Vendor'), d.vendors.map(function (x) { return [x.id, x.name]; }), s.extra.vendorId || '', 'vendorId', ' onchange="S.pd.extra.vendorId=this.value;pdfOpen(S.pd.kind,S.pd.id,S.pd.extra)"');
+  if (d.stop) h += '<div class="banner">' + ms('info') + '<span>' + esc(d.stop) + '. ' + esc(pdT('not_final', 'The PDF is marked Not final and cannot be sent yet.')) + '</span></div>';
+  h += '<div class="row wrap"><button class="btn grow" onclick="pdfGet(\'dl\')">' + ms('download') + esc(pdT('download', 'Download')) + '</button>' +
+    (share ? '<button class="btn ghost grow" onclick="pdfGet(\'share\')">' + ms('share') + esc(pdT('share', 'Share')) + '</button>' : '') +
+    '<button class="btn ghost grow" onclick="pdfGet(\'open\')">' + ms('open_in_new') + esc(pdT('open', 'Open to print')) + '</button></div>';
+  if (d.canSend && !d.stop) {
+    h += '<div class="card"><b class="row">' + ms('mail') + esc(pdT('email', 'Send by e-mail')) + '</b>' +
+      (d.emails.length ? d.emails.map(function (x, i) { return '<label class="row" style="cursor:pointer"><input type="checkbox" class="pd_em" value="' + esc(x.email) + '"' + (x.main ? ' checked' : '') + ' style="width:22px;height:22px"><span class="grow">' + esc(x.email) + (x.who ? ' <span class="muted">· ' + esc(x.who) + '</span>' : '') + '</span></label>'; }).join('') : '<span class="muted">' + esc(pdT('no_email', 'No e-mail address is kept for this party. Type one below.')) + '</span>') +
+      fld('pd_more', pdT('more', 'Other addresses (comma between them)'), '', ' inputmode="email" autocomplete="off"', 'emails') +
+      '<label class="f"><span>' + esc(pdT('message', 'Message (optional)')) + '</span><textarea id="pd_msg" rows="3"></textarea></label>' +
+      (d.mailLeft && d.mailLeft <= 20 ? '<span class="muted">' + esc(pdT('mail_low', "Today's e-mails are nearly used up: send it tomorrow or share it.")) + '</span>' : '<button class="btn" onclick="pdfSend()">' + ms('send') + esc(pdT('send', 'Send')) + '</button>') + '</div>' +
+      '<div class="card"><b>' + esc(pdT('given', 'Or record how it was given')) + '</b><div class="row wrap">' + (d.whatsapp ? '<button class="btn ghost grow" onclick="pdfWa()">' + ms('chat') + 'WhatsApp</button>' : '') +
+      hows.map(function (x) { return '<button class="mini" onclick="pdfMark(\'' + x[0] + '\')">' + ms(x[1], 'font-size:18px') + esc(x[2]) + '</button>'; }).join('') + '</div></div>';
+  }
+  if (d.sent && d.sent.length) h += '<div class="card"><b>' + esc(pdT('sent_before', 'Sent before')) + '</b>' + d.sent.map(function (x) { return '<div class="row"><span class="grow">' + esc(pdKind(x.kind)) + ' · ' + esc(opt(x.how)) + (x.to ? ' · ' + esc(x.to) : '') + '<br><span class="muted">' + fdate(x.at) + ' · ' + esc(x.by) + '</span></span></div>'; }).join('') + '</div>';
+  openModal(pdKind(s.kind), 'picture_as_pdf', h);
+}
+function pdfBytes(dataUrl) { var b = atob(dataUrl.split(',')[1]), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: 'application/pdf' }); }
+function pdfGet(mode) {
+  var win = mode === 'open' ? window.open('', '_blank') : null;
+  call('pdf.get', pdfArgs(), function (x) {
+    if (mode === 'dl') { pFile(x.name, x.dataUrl); return; }
+    var blob = pdfBytes(x.dataUrl);
+    if (mode === 'share') { var f = new File([blob], x.name, { type: 'application/pdf' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: x.name }).catch(function () {}); } else pFile(x.name, x.dataUrl); return; }
+    var url = URL.createObjectURL(blob); if (win) win.location = url; else window.open(url, '_blank');
+  });
+}
+function pdfSend() {
+  var em = [].map.call(document.querySelectorAll('.pd_em:checked'), function (x) { return x.value; }).concat(String(v('pd_more') || '').split(/[\s,;]+/).filter(Boolean));
+  call('pdf.send', Object.assign(pdfArgs(), { emails: em, message: v('pd_msg') }), function (r) { toast(pdT('sent', 'Sent to') + ' ' + r.sent.join(', '), 'mail'); pdfAfter(); });
+}
+function pdfMark(how) { call('pdf.mark', Object.assign(pdfArgs(), { how: how }), function () { toast(T('msg.saved', 'Saved'), 'task_alt'); pdfAfter(); }); }
+function pdfWa() {
+  var d = S.pd.info; window.open('https://wa.me/' + d.whatsapp + '?text=' + encodeURIComponent(pdKind(S.pd.kind) + (d.no ? ' ' + d.no : '') + '\n' + ((S.me && S.me.companyName) || '')), '_blank');
+  pdfGet(navigator.canShare ? 'share' : 'dl'); pdfMark('whatsapp');
+}
+/** After sending: the pop-up again, and the screen behind it when it shows the document's state. */
+function pdfAfter() {
+  var k = S.pd.kind;
+  pdfOpen(S.pd.kind, S.pd.id, S.pd.extra);
+  if (k === 'quotation' && S.page === 'quoteView') qtOpen(S.qt.id);
+  if (k === 'purchase_order' && S.page === 'poView') openPo(S.po.order.id);
+  if (S.page === 'sendDocs') sdLoad();
+}
+
+/* Send documents: recent documents of every kind the person may see. */
+PAGES.sendDocs = function () { S.sd = S.sd || { kind: '', q: '' }; sdLoad(); };
+function sdLoad() { call('pdf.list', { kind: S.sd.kind, q: S.sd.q }, function (d) { S.sd.d = d; drawSd(); }); }
+function drawSd() {
+  var s = S.sd, d = s.d;
+  $('#app').innerHTML = bar(I('send_docs').caption, 'forward_to_inbox', true) + '<main><div class="card">' +
+    '<div class="row wrap"><label class="f grow"><span>' + esc(T('field.search', 'Search')) + '</span><input id="sd_q" value="' + esc(s.q) + '" placeholder="' + esc(pdT('search', 'Number or name')) + '" onkeydown="if(event.key===\'Enter\'){S.sd.q=this.value;sdLoad()}"></label>' +
+    sel('sd_k', pdT('kind', 'Document'), [['', pdT('all', 'All documents')]].concat(d.kinds.map(function (k) { return [k, pdKind(k)]; })), s.kind, 'kind', ' onchange="S.sd.kind=this.value;S.sd.q=v(\'sd_q\');sdLoad()"') + '</div></div>' +
+    '<div class="list">' + (d.rows.length ? d.rows.map(function (r) {
+      return rowBtn('pdfOpen(\'' + r.kind + '\',\'' + r.id + '\')', PDF_ICONS[r.kind] || 'description', '#E6F2F3', '#0B5C6B', '<b>' + esc(pdKind(r.kind)) + ' ' + esc(r.no) + '</b><br><span class="muted">' + esc(r.party || '') + (r.party ? ' · ' : '') + fdate(r.date) + '</span><br>' + stChip(r.status) + (r.sent ? ' <span class="chip">' + ms('mark_email_read', 'font-size:16px') + ' ' + r.sent + '</span>' : '') + (r.stop ? ' <span class="chip">' + esc(pdT('not_yet', 'Not ready to send')) + '</span>' : ''),
+        r.total !== null && r.total !== undefined ? '<b>' + money(r.total) + '</b>' : '');
+    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
+}
 </script>
 </body>
 </html>

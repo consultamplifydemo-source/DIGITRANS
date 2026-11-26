@@ -3189,6 +3189,19 @@ t("mdm","licence_event","Licence event","D1","LIC",True,False,"none","","company
  "note|text||||||",
  "attachments|jsonb||||||",
 ])
+t("wf","outgoing_document","Document sent","D1","CORE",True,False,"none","","company",False,[
+ "kind|text|Y||quotation,sales_order,proforma,delivery_challan,tax_invoice,credit_note,receipt,refund_voucher,statement,purchase_order,rfq,return_note,debit_note,payment_advice,job_work_challan,transfer_challan,service_job|||Drop 17.1" ,
+ "source_table|text|Y|||||",
+ "source_id|uuid|Y|||||",
+ "document_no|text||||||",
+ "party_id|uuid||mdm.party||||",
+ "how|text|Y||email,whatsapp,by_hand,printed|||",
+ "sent_to|text||||||E-mail addresses",
+ "subject|text||||||",
+ "drive_file|text||||||Copy in Drive, documents › sent",
+ "file_name|text||||||",
+ "source_version|integer||||||The document as it was sent",
+])
 t("rpt","monthly_fact","Monthly figure","D1","C10",True,False,"none","","company",False,[
  "period|char(7)|Y|||||YYYY-MM. Drop 12.1",
  "measure|text|Y||sales,orders,margin,purchases,received,paid,income,expense,profit,receivable,overdue,payable,stock,headcount,payroll|||",

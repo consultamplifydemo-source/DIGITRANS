@@ -1384,6 +1384,25 @@ var HELP_TOPICS = [
     tips: ['Ask to confirm only what people must really know.'],
     rel: ['messages', 'notices'] },
 
+  { id: 'send_docs', g: 'mywork', tiles: ['send_docs'], icon: 'forward_to_inbox', pages: ['sendDocs'], t: 'Send documents as PDF', by: ['wf.outgoing_document.create'],
+    kw: 'pdf send email e-mail share whatsapp print invoice bill order quotation purchase order rfq challan receipt statement debit credit note letterhead',
+    sum: 'Every document for a customer, vendor or job worker as a PDF on the company letterhead: download it, share it, or e-mail it from DigiTrans.',
+    steps: [
+      ['Open the document', 'On a bill, order, purchase order, note, challan or receipt, tap PDF and send. Or open Send documents and pick it from the list.'],
+      ['Look at it', 'Tap Download, or Open to print. On a phone, Share sends the file to WhatsApp or any app.'],
+      ['E-mail it', 'The party\'s main e-mail is ticked. Tick others or type more, add a message if you like, and tap Send. A copy is kept in Drive.'],
+      ['Given another way', 'If you gave it by WhatsApp, by hand or by post, tap that button so it is recorded.'],
+      ['See what went out', 'Sent before lists when, how, to whom and by whom.']
+    ],
+    ifs: [
+      ['It says Not final', 'A draft, an order not yet approved or a cancelled document can be downloaded, marked Not final, but not sent.'],
+      ['There is no e-mail address', 'Type one, or add it to the party under Parties so it is offered next time.'],
+      ['An order confirmation or a proforma?', 'On a customer order, pick Order confirmation or Proforma invoice at the top of the pop-up.'],
+      ['A request for quotation', 'Pick the vendor at the top: each vendor gets a letter of their own.']
+    ],
+    tips: ['A quotation e-mailed here counts as sent, and a purchase order as dispatched.', 'Footer, bank details, invoice copies and standard terms are under Settings, Documents.'],
+    rel: ['bill', 'buy', 'quotes'] },
+
   { id: 'records', g: 'mywork', tiles: ['records', 'licences'], icon: 'folder_open', pages: ['records', 'recordView', 'recordForm', 'licences', 'licenceView', 'licenceForm'], t: 'Documents and licences', by: ['wf.record_doc.create', 'mdm.licence.create'],
     kw: 'document record policy procedure version file licence permit renew expiry certificate',
     sum: 'The company\'s documents with their versions, and its licences with their last days.',

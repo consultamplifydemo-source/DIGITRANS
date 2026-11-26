@@ -79,7 +79,7 @@ function apiReceiptVoucher_(p, user) {
   var pt = dtParty_(rc.party_id), addr = dtBillAddr_(pt.id) || {}, co = Store.get('mdm.company', rc.company_id) || {}, br = Store.get('mdm.branch', rc.branch_id) || {};
   var states = {}; Store.all('mdm.gst_state').forEach(function (s) { states[s.code] = s.name; });
   var pos = dtPos_(user, addr, pt), tc = dtTaxCode_(rc.advance_tax_code_id), intra = pos === dtBranchState_(user), tax = dtNum_(rc.advance_tax);
-  return { no: rc.receipt_no, date: rc.receipt_date, advance: dtBool_(rc.is_advance), status: rc.status, mode: rc.mode, instrument: rc.instrument_no, amount: dtNum_(rc.amount),
+  return { id: rc.id, no: rc.receipt_no, date: rc.receipt_date, advance: dtBool_(rc.is_advance), status: rc.status, mode: rc.mode, instrument: rc.instrument_no, amount: dtNum_(rc.amount),
     taxable: dtNum_(rc.advance_taxable), rate: dtNum_(tc.gst_rate), cgst: intra ? Ledger.r2(tax / 2) : 0, sgst: intra ? Ledger.r2(tax - Ledger.r2(tax / 2)) : 0, igst: intra ? 0 : tax,
     pos: pos, posName: states[pos], words: dtRupeesInWords_(dtNum_(rc.amount)),
     seller: { name: co.legal_name || co.name, gstin: br.gstin || '', addr: [br.address_line1 || co.address_line1, br.city || co.city, br.pin_code || co.pin_code].filter(Boolean).join(', ') },

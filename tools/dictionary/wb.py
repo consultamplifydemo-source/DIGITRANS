@@ -33,7 +33,7 @@ DEPT_ROLES = {"D1":{"L1":"OWNER","L2":"GM"},"D2":{"L2":"ACC_MGR","L3":"ACCOUNTAN
               "D4":{"L2":"STORE_MGR","L3":"STOREKEEPER"},"D5":{"L3":"PROD_SUP"},"D6":{"L2":"HR_MGR","L3":"HR_EXEC"}}
 
 # ---------------- permissions ----------------
-SYSTEM_WRITTEN = {"sales.commission_line","wf.record_version","mdm.licence_event","ops.milestone","ops.project_rate","sales.contract_line","sales.contract_bill","ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
+SYSTEM_WRITTEN = {"wf.outgoing_document","sales.commission_line","wf.record_version","mdm.licence_event","ops.milestone","ops.project_rate","sales.contract_line","sales.contract_bill","ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
                   "fin.open_item","wf.audit_log","wf.audit_heartbeat","wf.notification","wf.approval_step","wf.project","wf.task_note","wf.conversation","wf.conversation_member","wf.announcement_read","sales.delivery_line",
                   "sales.invoice_line","sales.so_line","wf.approval_request",
                   "purchase.purchase_request_line","purchase.supplier_quote_line","purchase.po_line","purchase.grn_line","purchase.bill_line",
@@ -120,6 +120,7 @@ EXTRA = [
  ("sales.pos_session.approve","POS","approve","Set up the counter and see every counter","D3"),
  ("sales.commission_run.approve","COM","approve","Approve a month's commission (not one you worked out)","D3"),
  ("wf.record_doc.manage","C11","approve","Change any document, not only your own","D6"),
+ ("wf.outgoing_document.create","CORE","create","Send documents as PDF by e-mail, or record them given","D1"),
  ("sales.lead.view_all","C9","approve","See everyone's leads and give them out","D3"),
  ("fin.borrowing.approve","C1","approve","Approve a loan taken (not one you entered)","D1"),
  ("fin.borrowing_txn.post","C1","approve","Post a loan entry (not one you raised), or undo the last one","D2"),
@@ -245,6 +246,9 @@ def grants(role):
         if tbl in ("mdm.licence","mdm.licence_event"):
             if act == "view" and role in ("OWNER","GM","ACC_MGR","ACCOUNTANT","HR_MGR","STORE_MGR"): out.add(code)
             if code in ("mdm.licence.create","mdm.licence.edit") and role in ("OWNER","GM","ACC_MGR","HR_MGR"): out.add(code)
+            continue
+        if tbl == "wf.outgoing_document":   # Drop 17.1
+            if role not in ("STAT_AUDITOR", "STAFF"): out.add(code)
             continue
         if code == "mdm.company.create": continue   # Drop 8.6.1: only the two Super admins add a group company
         if code.startswith('cfg.'):
@@ -566,7 +570,7 @@ def basic_job():
     for code, mod, act, desc, dept in perms:
         t = tbl_of(code)
         if act == "view" and ((t.startswith("mdm.") and t not in SENSITIVE_TBL) or t in ("wf.approval_request","wf.approval_step","wf.notification","wf.delegation","wf.alert_rule","purchase.purchase_request","purchase.purchase_request_line")): out.add(code)
-        if code in ("wf.task.view","wf.task.create","wf.message.view","wf.message.create","wf.announcement.view","ops.timesheet.view","ops.timesheet.create","wf.record_doc.view","wf.record_doc.create","wf.approval_request.cancel","wf.check_record.create","wf.check_record.view","wf.check_record_line.view","purchase.purchase_request.create","purchase.purchase_request.edit","purchase.purchase_request.cancel"): out.add(code)
+        if code in ("wf.task.view","wf.task.create","wf.message.view","wf.message.create","wf.announcement.view","ops.timesheet.view","ops.timesheet.create","wf.record_doc.view","wf.record_doc.create","wf.outgoing_document.view","wf.outgoing_document.create","wf.approval_request.cancel","wf.check_record.create","wf.check_record.view","wf.check_record_line.view","purchase.purchase_request.create","purchase.purchase_request.edit","purchase.purchase_request.cancel"): out.add(code)
     return out
 BASIC_JOB = basic_job()
 def job_grants(j):
@@ -731,6 +735,7 @@ UI_ACTION = [
  ("commission","percent","COM","Commission","कमीशन","കമ്മീഷൻ"),
  ("records","folder_open","C11","Documents","दस्तावेज़","രേഖകൾ"),
  ("licences","workspace_premium","LIC","Licences","लाइसेंस","ലൈസൻസുകൾ"),
+ ("send_docs","forward_to_inbox","CORE","Send documents","दस्तावेज़ भेजें","രേഖകൾ അയയ്ക്കുക"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
  ("tds_returns","content_cut","C2","TDS and TCS","TDS और TCS","TDS, TCS"),
@@ -4080,6 +4085,46 @@ UI_TEXT = [
  ("opt.renew_now", "To be renewed", "नवीनीकरण करना है", "പുതുക്കണം"),
  ("opt.renewed", "Renewed", "नवीनीकृत", "പുതുക്കി"),
  ("opt.noted", "Note", "नोट", "കുറിപ്പ്"),
+ ("pdf.pdf", "PDF and send", "PDF और भेजें", "PDF, അയയ്ക്കൽ"),
+ ("pdf.not_final", "The PDF is marked Not final and cannot be sent yet.", "PDF पर 'अंतिम नहीं' लिखा है और अभी भेजा नहीं जा सकता।", "PDF-ൽ 'അന്തിമമല്ല' എന്ന് അടയാളപ്പെടുത്തിയിരിക്കുന്നു, ഇപ്പോൾ അയയ്ക്കാനാവില്ല."),
+ ("pdf.download", "Download", "डाउनलोड करें", "ഡൗൺലോഡ് ചെയ്യുക"),
+ ("pdf.share", "Share", "साझा करें", "പങ്കിടുക"),
+ ("pdf.open", "Open to print", "छापने के लिए खोलें", "അച്ചടിക്കാൻ തുറക്കുക"),
+ ("pdf.email", "Send by e-mail", "ई-मेल से भेजें", "ഇ-മെയിലായി അയയ്ക്കുക"),
+ ("pdf.no_email", "No e-mail address is kept for this party. Type one below.", "इस पार्टी का कोई ई-मेल पता नहीं है। नीचे लिखें।", "ഈ കക്ഷിയുടെ ഇ-മെയിൽ വിലാസം സൂക്ഷിച്ചിട്ടില്ല. താഴെ എഴുതുക."),
+ ("pdf.more", "Other addresses (comma between them)", "अन्य पते (बीच में कॉमा)", "മറ്റ് വിലാസങ്ങൾ (ഇടയിൽ കോമ)"),
+ ("pdf.message", "Message (optional)", "संदेश (वैकल्पिक)", "സന്ദേശം (ഐച്ഛികം)"),
+ ("pdf.mail_low", "Today's e-mails are nearly used up: send it tomorrow or share it.", "आज के ई-मेल लगभग खत्म हैं: कल भेजें या साझा करें।", "ഇന്നത്തെ ഇ-മെയിലുകൾ ഏതാണ്ട് തീർന്നു: നാളെ അയയ്ക്കുക അല്ലെങ്കിൽ പങ്കിടുക."),
+ ("pdf.send", "Send", "भेजें", "അയയ്ക്കുക"),
+ ("pdf.given", "Or record how it was given", "या दर्ज करें कि कैसे दिया गया", "അല്ലെങ്കിൽ എങ്ങനെ നൽകി എന്ന് രേഖപ്പെടുത്തുക"),
+ ("pdf.by_whatsapp", "Given by WhatsApp", "WhatsApp से दिया", "WhatsApp വഴി നൽകി"),
+ ("pdf.by_hand", "Given by hand", "हाथ से दिया", "കൈയിൽ നൽകി"),
+ ("pdf.printed", "Printed and sent", "छापकर भेजा", "അച്ചടിച്ച് അയച്ചു"),
+ ("pdf.sent_before", "Sent before", "पहले भेजा गया", "മുമ്പ് അയച്ചത്"),
+ ("pdf.sent", "Sent to", "भेजा गया", "അയച്ചത്"),
+ ("pdf.search", "Number or name", "नंबर या नाम", "നമ്പർ അല്ലെങ്കിൽ പേര്"),
+ ("pdf.kind", "Document", "दस्तावेज़", "രേഖ"),
+ ("pdf.all", "All documents", "सभी दस्तावेज़", "എല്ലാ രേഖകളും"),
+ ("pdf.not_yet", "Not ready to send", "भेजने के लिए तैयार नहीं", "അയയ്ക്കാൻ തയ്യാറല്ല"),
+ ("pdf.k_quotation", "Quotation", "कोटेशन", "ക്വട്ടേഷൻ"),
+ ("pdf.k_sales_order", "Order confirmation", "ऑर्डर पुष्टि", "ഓർഡർ സ്ഥിരീകരണം"),
+ ("pdf.k_proforma", "Proforma invoice", "प्रोफॉर्मा इनवॉइस", "പ്രൊഫോർമ ഇൻവോയ്സ്"),
+ ("pdf.k_delivery_challan", "Delivery challan", "डिलीवरी चालान", "ഡെലിവറി ചലാൻ"),
+ ("pdf.k_tax_invoice", "Tax invoice", "टैक्स इनवॉइस", "ടാക്സ് ഇൻവോയ്സ്"),
+ ("pdf.k_credit_note", "Credit note", "क्रेडिट नोट", "ക്രെഡിറ്റ് നോട്ട്"),
+ ("pdf.k_receipt", "Receipt", "रसीद", "രസീത്"),
+ ("pdf.k_refund_voucher", "Refund voucher", "रिफंड वाउचर", "റീഫണ്ട് വൗച്ചർ"),
+ ("pdf.k_statement", "Statement of account", "खाता विवरण", "അക്കൗണ്ട് സ്റ്റേറ്റ്മെന്റ്"),
+ ("pdf.k_purchase_order", "Purchase order", "खरीद आदेश", "പർച്ചേസ് ഓർഡർ"),
+ ("pdf.k_rfq", "Request for quotation", "कोटेशन का अनुरोध", "ക്വട്ടേഷൻ അഭ്യർത്ഥന"),
+ ("pdf.k_return_note", "Return note", "वापसी नोट", "റിട്ടേൺ നോട്ട്"),
+ ("pdf.k_debit_note", "Debit note", "डेबिट नोट", "ഡെബിറ്റ് നോട്ട്"),
+ ("pdf.k_payment_advice", "Payment advice", "भुगतान सूचना", "പേയ്മെന്റ് അറിയിപ്പ്"),
+ ("pdf.k_job_work_challan", "Job work challan", "जॉब वर्क चालान", "ജോബ് വർക്ക് ചലാൻ"),
+ ("pdf.k_transfer_challan", "Transfer challan", "स्थानांतरण चालान", "ട്രാൻസ്ഫർ ചലാൻ"),
+ ("pdf.k_service_job", "Job card", "जॉब कार्ड", "ജോബ് കാർഡ്"),
+ ("opt.by_hand", "By hand", "हाथ से", "കൈയിൽ"),
+ ("opt.printed", "Printed", "छापा गया", "അച്ചടിച്ചു"),
  ("icn.from_group", "From group companies", "समूह की कंपनियों से", "ഗ്രൂപ്പ് കമ്പനികളിൽ നിന്ന്"),
  ("icn.take", "Take it in", "इसे लें", "ഇത് എടുക്കുക"),
  ("icn.their_note", "Their note", "उनका नोट", "അവരുടെ നോട്ട്"),
