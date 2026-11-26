@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DigiTrans Permission Matrix</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#1d2433;--muted:#5d6678;--line:#dde1e8;--line2:#eef0f4;--brand:#1f5fbf;--brand-soft:#e7eefb;
+  --yes:#1f7a4d;--emp:#8a5a00;--hl:#fff4c2;--grp:#eef2f8;--off:#9aa3b2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151b;--panel:#1a1f27;--ink:#e6e9ef;--muted:#9aa3b2;--line:#2c333f;--line2:#232a34;
+  --brand:#7aa7ff;--brand-soft:#1f2a3d;--yes:#4cc38a;--emp:#e0b050;--hl:#3a3418;--grp:#20262f;--off:#6b7383}}
+:root[data-theme="dark"]{--bg:#12151b;--panel:#1a1f27;--ink:#e6e9ef;--muted:#9aa3b2;--line:#2c333f;--line2:#232a34;
+  --brand:#7aa7ff;--brand-soft:#1f2a3d;--yes:#4cc38a;--emp:#e0b050;--hl:#3a3418;--grp:#20262f;--off:#6b7383}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:12.5px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:8px}
+.bar label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+select,input[type=search]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;max-width:260px}
+button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:6px 12px}
+.seg button.on{background:var(--brand);color:#fff}
+.zoom{display:flex;gap:4px;align-items:center}
+.zoom input{width:110px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+.y{color:var(--yes);font-weight:700}.e{color:var(--emp);font-weight:700}
+main{padding:12px 16px 40px}
+#wrap{overflow:auto;max-height:calc(100vh - 24px);border:1px solid var(--line);background:var(--panel);border-radius:8px}
+#zoomer{width:max-content}
+table.mx{border-collapse:separate;border-spacing:0;font-size:12px}
+.mx th,.mx td{border-right:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.mx thead{position:sticky;top:0;z-index:6}
+.mx thead th{background:var(--panel)}
+.mx thead tr.dep th{height:26px;font-size:11.5px;color:var(--muted);text-align:center;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0}
+.mx thead tr.nm th{height:230px;vertical-align:bottom;padding:4px 0;cursor:pointer}
+.mx thead tr.nm th:not(.rh) span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;display:inline-block;font-weight:600}
+.mx thead tr.nm th:not(.rh) em{font-style:normal;font-weight:400;color:var(--muted)}
+.mx thead tr.nm th.off span{color:var(--off)}
+.mx thead tr.nm th:hover span{color:var(--brand)}
+.mx thead tr.ct th{font-size:10.5px;color:var(--muted);font-weight:400;height:20px;border-bottom:1px solid var(--line)}
+.mx .rh{position:sticky;left:0;z-index:4;background:var(--panel);text-align:left;font-weight:400;min-width:330px;max-width:330px;padding:3px 8px;border-right:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx thead .rh{position:sticky;left:0;z-index:7}
+.mx .rh code{color:var(--muted);font-size:10.5px;margin-left:6px}
+.mx td{width:24px;min-width:24px;height:22px;text-align:center;padding:0}
+.mx td.y::after{content:"\25CF"}
+.mx td.e::after{content:"\25CB"}
+.mx tr.g td{background:var(--grp);font-weight:700;text-align:left;padding:5px 8px;position:sticky;left:0;height:auto;font-size:12.5px}
+.mx tr.g td.rh{z-index:4}
+.mx tbody tr:hover td:not(.g),.mx tbody tr:hover .rh{background:var(--hl)}
+.mx col.hc{background:var(--hl)}
+#tip{position:fixed;pointer-events:none;z-index:50;background:var(--ink);color:var(--panel);padding:6px 9px;border-radius:6px;font-size:12px;max-width:340px;display:none}
+/* one designation */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.card h2{margin:0 0 4px;font-size:20px}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:13px;margin-top:6px}
+.facts b{color:var(--ink);font-weight:600}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--brand-soft);color:var(--brand);font-size:11.5px;font-weight:600}
+.chip.off{background:var(--line2);color:var(--off)}
+.mods{columns:2 460px;column-gap:14px}
+.mod{break-inside:avoid;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin:0 0 12px;padding:10px 12px}
+.mod h3{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.mod h3 small{color:var(--muted);font-weight:400}
+.rt{display:grid;grid-template-columns:22px 1fr auto;gap:6px;padding:3px 0;border-top:1px solid var(--line2);font-size:13px;align-items:baseline}
+.rt.no{color:var(--off)}
+.rt code{font-size:10.5px;color:var(--muted)}
+.act{font-size:11px;color:var(--muted);white-space:nowrap}
+.empty{color:var(--muted);padding:30px;text-align:center}
+@media print{header{position:static}#wrap{max-height:none;overflow:visible}}
+@media (max-width:640px){.mx .rh{min-width:200px;max-width:200px}select,input[type=search]{max-width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>DigiTrans permission matrix</h1>
+  <div class="sub" id="sub"></div>
+  <div class="bar">
+    <div class="seg" role="tablist"><button id="vAll" class="on" onclick="setView('all')">All designations</button><button id="vOne" onclick="setView('one')">One designation</button></div>
+    <label id="lOne" hidden>Designation <select id="one" onchange="draw()"></select></label>
+    <label id="lDept">Department <select id="dept" onchange="draw()"></select></label>
+    <label id="lKind">Show <select id="kind" onchange="draw()"><option value="">Designations and system roles</option><option value="job">Designations only</option><option value="system">System roles only</option></select></label>
+    <label>Module <select id="mod" onchange="draw()"></select></label>
+    <label><input type="search" id="q" placeholder="Search rights" oninput="draw()"></label>
+    <label title="When a person is given access from their designation, they also get the Employee role"><input type="checkbox" id="emp" checked onchange="draw()"> Add Employee rights</label>
+    <label id="lHide"><input type="checkbox" id="hide" checked onchange="draw()"> Hide rights nobody shown has</label>
+    <label id="lMiss" hidden><input type="checkbox" id="miss" onchange="draw()"> Show rights it does not have</label>
+    <div class="zoom" title="Zoom (Ctrl + mouse wheel also works)"><button onclick="zoomBy(-.1)" aria-label="Zoom out">&minus;</button><input type="range" id="zr" min="30" max="250" value="100" oninput="setZoom(this.value/100)"><button onclick="zoomBy(.1)" aria-label="Zoom in">+</button><button onclick="setZoom(1)">100%</button><span id="zv" class="sub">100%</span></div>
+  </div>
+  <div class="legend"><span><span class="y">&#9679;</span> from the designation's role</span><span><span class="e">&#9675;</span> from the Employee role every person with access gets</span><span>blank: not given by default (an override on Users &rsaquo; Access can still allow it)</span><span><span class="chip off">off</span> job role switched off until the company turns it on</span></div>
+</header>
+<main><div id="out"></div></main>
+<div id="tip"></div>
+<script>
+const D = /*DATA*/null;
+const ACT = {view:'See',create:'Create',edit:'Change',view_sensitive:'See private fields',cancel:'Cancel',approve:'Approve',export:'Export',switch:'Switch'};
+const MO = Object.keys(D.mods), R = D.roles, P = D.perms.map((p, i) => [p, i]).sort((a, b) => (MO.indexOf(a[0][1]) - MO.indexOf(b[0][1])) || a[1] - b[1]).map(x => x[0]), STAFF = R.findIndex(r => r.c === 'STAFF');
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const deptName = c => D.depts[c] || c;
+const modName = c => (D.mods[c] || c);
+const roleOf = c => R.find(r => r.c === c);
+let view = 'all', zoom = 1;
+
+// a cell: 2 = from the role, 1 = from Employee only, 0 = none
+function has(p, i) { if (p[4][i] === '1') return 2; if ($('emp').checked && i !== STAFF && R[i].c !== 'DT_SUPER' && R[i].c !== 'CLIENT_SUPER' && p[4][STAFF] === '1') return 1; return 0; }
+function label(r) { return r.k === 'job' ? r.n : r.n + ' (system role)'; }
+
+function init() {
+  const n = R.length, jobs = R.filter(r => r.k === 'job').length;
+  $('sub').textContent = `Dictionary dd-${D.ver} · ${jobs} designations (job roles) and ${n - jobs} system roles · ${P.length} rights · what each has by default, before any person's override`;
+  const depts = [...new Set(R.map(r => r.d))].sort();
+  $('dept').innerHTML = '<option value="">All departments</option>' + depts.map(d => `<option value="${d}">${esc(deptName(d))}</option>`).join('');
+  $('one').innerHTML = depts.map(d => `<optgroup label="${esc(deptName(d))}">` + R.map((r, i) => [r, i]).filter(([r]) => r.d === d).sort((a, b) => a[0].n.localeCompare(b[0].n)).map(([r, i]) => `<option value="${i}">${esc(label(r))}</option>`).join('') + '</optgroup>').join('');
+  const mods = [...new Set(P.map(p => p[1]))];
+  $('mod').innerHTML = '<option value="">All modules</option>' + mods.map(m => `<option value="${m}">${esc(m + ' · ' + modName(m))}</option>`).join('');
+  const h = location.hash.slice(1); if (h) { const i = R.findIndex(r => r.c === decodeURIComponent(h)); if (i >= 0) { $('one').value = i; view = 'one'; } }
+  setView(view);
+}
+
+function setView(v) {
+  view = v; $('vAll').classList.toggle('on', v === 'all'); $('vOne').classList.toggle('on', v === 'one');
+  $('lOne').hidden = v !== 'one'; $('lMiss').hidden = v !== 'one';
+  ['lDept', 'lKind', 'lHide'].forEach(id => $(id).hidden = v === 'one');
+  draw();
+}
+function openOne(i) { $('one').value = i; setView('one'); window.scrollTo(0, 0); }
+
+function rightsShown() {
+  const m = $('mod').value, q = $('q').value.trim().toLowerCase();
+  return P.filter(p => (!m || p[1] === m) && (!q || (p[0] + ' ' + p[3] + ' ' + modName(p[1])).toLowerCase().includes(q)));
+}
+
+function draw() {
+  if (view === 'one') { drawOne(); try { location.hash = R[$('one').value].c; } catch (e) {} } else { drawAll(); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  applyZoom();
+}
+
+function drawAll() {
+  const dp = $('dept').value, kd = $('kind').value;
+  const cols = R.map((r, i) => i).filter(i => (!dp || R[i].d === dp) && (!kd || R[i].k === kd))
+    .sort((a, b) => (R[a].d || 'D0').localeCompare(R[b].d || 'D0') || (R[a].k === R[b].k ? 0 : R[a].k === 'system' ? -1 : 1) || (R[a].l || 'L9').localeCompare(R[b].l || 'L9') || R[a].n.localeCompare(R[b].n));
+  let rights = rightsShown();
+  if ($('hide').checked) rights = rights.filter(p => cols.some(i => has(p, i)));
+  if (!cols.length || !rights.length) { $('out').innerHTML = '<div class="empty">Nothing matches these filters.</div>'; return; }
+  const count = cols.map(i => rights.filter(p => has(p, i)).length);
+  let h = '<div id="wrap"><div id="zoomer"><table class="mx"><colgroup><col>' + cols.map(() => '<col>').join('') + '</colgroup><thead><tr class="dep"><th class="rh"></th>';
+  for (let k = 0; k < cols.length;) { let j = k; while (j < cols.length && R[cols[j]].d === R[cols[k]].d) j++; h += `<th colspan="${j - k}" title="${esc(deptName(R[cols[k]].d))}">${esc(deptName(R[cols[k]].d))}</th>`; k = j; }
+  h += '</tr><tr class="nm"><th class="rh" style="vertical-align:bottom">Right &darr; &nbsp; Designation &rarr; <br><span class="sub">Click a name to see it alone</span></th>';
+  h += cols.map(i => { const r = R[i]; return `<th class="${r.st === 'inactive' ? 'off' : ''}" onclick="openOne(${i})" data-c="${i}" title="${esc(label(r))}"><span>${esc(r.n)} <em>${esc((r.k === 'system' ? 'system · ' : '') + (r.l || ''))}${r.st === 'inactive' ? ' · off' : ''}</em></span></th>`; }).join('');
+  h += '</tr><tr class="ct"><th class="rh">Rights given</th>' + count.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+  let mod = null;
+  rights.forEach(p => {
+    if (p[1] !== mod) { mod = p[1]; h += `<tr class="g"><td class="rh" colspan="1">${esc(mod + ' · ' + modName(mod))}</td><td colspan="${cols.length}"></td></tr>`; }
+    h += `<tr data-p="${P.indexOf(p)}"><th class="rh" title="${esc(p[3] + ' (' + p[0] + ')')}">${esc(p[3])}<code>${esc(p[0])}</code></th>` + cols.map(i => { const v = has(p, i); return `<td data-c="${i}"${v === 2 ? ' class="y"' : v === 1 ? ' class="e"' : ''}></td>`; }).join('') + '</tr>';
+  });
+  h += '</tbody></table></div></div>';
+  $('out').innerHTML = h;
+  const tbl = $('out').querySelector('table'), colEls = tbl.querySelectorAll('col'), tip = $('tip');
+  let last = null;
+  tbl.addEventListener('mouseover', e => {
+    const td = e.target.closest('td[data-c],th[data-c]'); if (last) last.classList.remove('hc'); last = null;
+    if (!td) { tip.style.display = 'none'; return; }
+    const ci = cols.indexOf(+td.dataset.c); last = colEls[ci + 1]; last.classList.add('hc');
+    const tr = td.closest('tr[data-p]'); if (!tr) { tip.style.display = 'none'; return; }
+    const p = P[+tr.dataset.p], r = R[+td.dataset.c], v = has(p, +td.dataset.c);
+    tip.innerHTML = `<b>${esc(r.n)}</b><br>${esc(p[3])}<br>${v === 2 ? '● Yes, from its role' : v === 1 ? '○ Yes, from the Employee role' : 'Not by default'}`;
+    tip.style.display = 'block';
+  });
+  tbl.addEventListener('mousemove', e => { tip.style.left = Math.min(e.clientX + 14, innerWidth - 360) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; });
+  tbl.addEventListener('mouseleave', () => { tip.style.display = 'none'; if (last) last.classList.remove('hc'); });
+}
+
+function drawOne() {
+  const i = +$('one').value, r = R[i], miss = $('miss').checked, rights = rightsShown();
+  const got = rights.filter(p => has(p, i)), fromRole = got.filter(p => has(p, i) === 2).length;
+  const boss = r.to && roleOf(r.to);
+  const others = R.map((x, k) => k).filter(k => R[k].d === r.d).sort((a, b) => R[a].n.localeCompare(R[b].n)), pos = others.indexOf(i);
+  let h = `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h2>${esc(r.n)} ${r.st === 'inactive' ? '<span class="chip off">off</span>' : '<span class="chip">on</span>'}</h2>
+    <div class="facts"><span>Code <b>${esc(r.k === 'job' ? 'JR-' + r.c : r.c)}</b></span><span>Department <b>${esc(deptName(r.d))}</b></span><span>Level <b>${esc(r.l || '–')}</b></span>
+    <span>Kind <b>${r.k === 'job' ? 'Designation (job role)' : 'System role'}</b></span>${r.m ? `<span>Module <b>${esc(r.m + ' · ' + modName(r.m))}</b></span>` : ''}${boss ? `<span>Reports to <b>${esc(boss.n)}</b></span>` : ''}</div>
+    ${r.note ? `<div class="sub" style="margin-top:6px">${esc(r.note)}</div>` : ''}</div>
+    <div style="display:flex;gap:6px;align-items:flex-start"><button onclick="openOne(${others[(pos - 1 + others.length) % others.length]})">&larr; Previous</button><button onclick="openOne(${others[(pos + 1) % others.length]})">Next &rarr;</button><button onclick="window.print()">Print</button></div></div>
+    <div class="facts" style="margin-top:10px"><span><b>${got.length}</b> of ${rights.length} rights shown</span><span><span class="y">&#9679;</span> <b>${fromRole}</b> from its role</span><span><span class="e">&#9675;</span> <b>${got.length - fromRole}</b> from Employee</span></div></div>`;
+  const list = miss ? rights : got;
+  if (!list.length) { $('out').innerHTML = h + '<div class="empty">No rights here with these filters.</div>'; return; }
+  const by = {}; list.forEach(p => (by[p[1]] = by[p[1]] || []).push(p));
+  h += '<div class="mods">' + Object.keys(by).map(m => {
+    const ps = by[m], n = ps.filter(p => has(p, i)).length;
+    return `<section class="mod"><h3><span>${esc(m + ' · ' + modName(m))}</span><small>${n} of ${P.filter(p => p[1] === m).length}</small></h3>` + ps.map(p => { const v = has(p, i);
+      return `<div class="rt${v ? '' : ' no'}"><span class="${v === 2 ? 'y' : v === 1 ? 'e' : ''}">${v === 2 ? '&#9679;' : v === 1 ? '&#9675;' : '&ndash;'}</span><span>${esc(p[3])} <code>${esc(p[0])}</code></span><span class="act">${esc(ACT[p[2]] || p[2])}</span></div>`; }).join('') + '</section>';
+  }).join('') + '</div>';
+  $('out').innerHTML = h;
+}
+
+function applyZoom() { const z = view === 'all' ? $('zoomer') : $('out'); $('out').style.zoom = ''; if (z) z.style.zoom = zoom; $('zr').value = Math.round(zoom * 100); $('zv').textContent = Math.round(zoom * 100) + '%'; }
+function setZoom(z) { zoom = Math.max(.3, Math.min(2.5, z)); applyZoom(); }
+function zoomBy(d) { setZoom(Math.round((zoom + d) * 10) / 10); }
+init();
+</script>
+</body>
+</html>
