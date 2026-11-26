@@ -239,7 +239,7 @@ function api(action, payload, token) {
       (typeof BILLING_ACTIONS !== 'undefined' && BILLING_ACTIONS[action]) ||
       (typeof POS_ACTIONS !== 'undefined' && POS_ACTIONS[action]) ||
       (typeof RECORDS_ACTIONS !== 'undefined' && RECORDS_ACTIONS[action]) ||
-      (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
+      (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||

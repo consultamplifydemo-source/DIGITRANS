@@ -39,9 +39,9 @@ check('every screen opens Help at a topic (' + (missing.join(', ') || 'all cover
 // ---- no two functions share a name (a later one would silently replace the earlier one)
 const gsNames = {}, dupGs = [];
 fs.readdirSync(path.join(__dirname, '../../src')).filter(f => f.endsWith('.gs')).forEach(f => {
-  [...fs.readFileSync(path.join(__dirname, '../../src', f), 'utf8').matchAll(/^function ([A-Za-z0-9_$]+)\(/gm)].forEach(m => { if (gsNames[m[1]]) dupGs.push(m[1] + ' (' + gsNames[m[1]] + ', ' + f + ')'); gsNames[m[1]] = f; });
+  [...fs.readFileSync(path.join(__dirname, '../../src', f), 'utf8').matchAll(/^(?:function ([A-Za-z0-9_$]+)\(|var ([A-Za-z0-9_$]+) =)/gm)].forEach(m => { const n = m[1] || m[2]; if (gsNames[n]) dupGs.push(n + ' (' + gsNames[n] + ', ' + f + ')'); gsNames[n] = f; });
 });
-check('server: every function name is used once (' + (dupGs.join('; ') || 'none twice') + ')', !dupGs.length);
+check('server: every function and top-level name is used once (' + (dupGs.join('; ') || 'none twice') + ')', !dupGs.length);
 const pgNames = [...html.matchAll(/^function ([A-Za-z0-9_$]+)\(/gm)].map(m => m[1]), dupPg = pgNames.filter((n, i) => pgNames.indexOf(n) !== i);
 check('page: every function name is used once (' + (dupPg.join(', ') || 'none twice') + ')', !dupPg.length);
 

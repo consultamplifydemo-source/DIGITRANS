@@ -5,7 +5,7 @@
  * pdf.info (what can be done, who to send to, what went before), pdf.get (the file), pdf.send (e-mail, a copy in Drive, a row in
  * wf.outgoing_document), pdf.mark (given by WhatsApp, by hand, printed), pdf.list (the Send documents screen).
  */
-var DOC_ACTIONS = {
+var PDF_ACTIONS = {
   'pdf.info': { fn: function (p, u) { return apiPdfInfo_(p, u); } },
   'pdf.get': { fn: function (p, u) { return apiPdfGet_(p, u); } },
   'pdf.send': { p: 'wf.outgoing_document.create', fn: function (p, u) { return apiPdfSend_(p, u); } },
