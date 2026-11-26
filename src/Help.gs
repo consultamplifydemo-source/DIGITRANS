@@ -1760,11 +1760,11 @@ var HELP_TOPICS = [
 
   /* ---------------- masters ---------------- */
   { id: 'party', g: 'masters', tiles: ['party'], icon: 'groups', pages: ['parties', 'partyForm'], t: 'Parties (customers and vendors)', flow: 'party',
-    kw: 'party customer vendor gst pan address phone email contact credit limit payment days tds msme documents waiver duplicate',
+    kw: 'party trade name legal name customer vendor gst pan address phone email contact credit limit payment days tds msme documents waiver duplicate',
     sum: 'One record for every business you deal with. A party can be a customer, a vendor or both.',
     steps: [
       ['Start', 'Tap Parties, then New. Say whether it is a customer, a vendor or both.'],
-      ['Enter the details', 'Name, legal form, GST registration and number, PAN and their business.'],
+      ['Enter the details', 'Trade name (as they are known) and legal name (as on their GST or PAN; printed on documents), legal form, GST registration and number, PAN and their business.'],
       ['Address and contacts', 'Choose the country first: it sets the dialling code and address format. Add phones and emails, and a contact person.'],
       ['Attach the documents', 'GST certificate (or no-GST declaration), PAN card and, for vendors, a cancelled cheque. PDF or photo, up to 5 MB each.'],
       ['Save', 'Duplicates are checked by GST number, PAN, phone and email. Then Accounts verifies it.']

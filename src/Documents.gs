@@ -106,6 +106,7 @@ function dtPdfModel_(p, user) {
   var k = dtPdfKind_(p.kind, user), fn = PDF_BUILD_[p.kind];
   var m = fn(p, user, k);
   m.kind = p.kind; m.title = m.title || k.title;
+  if (m.partyId && m.to) { var tp = Store.get('mdm.party', m.partyId); if (tp) { m.to.name = dtPartyLegal_(tp); m.to.trade = dtPartyTrade_(tp); } }   // legal name, and the trade name when it differs
   m.file = (m.title + ' ' + (m.no || '')).trim().replace(/[\/\\:*?"<>|]+/g, '-') + (m.fileExtra ? ' ' + m.fileExtra : '') + '.pdf';
   m.footer = m.footer === undefined ? dtPdfSet_(user, 'pdf.footer') : m.footer;
   return m;
@@ -310,7 +311,7 @@ function dtPdfHtml_(m) {
       '<td class="tt"><div class="ti">' + e(m.title.toUpperCase()) + '</div>' + (copy ? '<div class="cp">' + e(copy) + '</div>' : '') +
       (m.no ? '<div><b>No.</b> ' + e(m.no) + '</div>' : '') + (m.date ? '<div><b>Date</b> ' + e(dtPdfDate_(m.date)) + '</div>' : '') + '</td></tr></table>' +
       (m.mark ? '<div class="mk">' + e(m.mark) + '</div>' : '');
-    h += '<table class="pt"><tr><td><div class="lb">' + e(m.to.label || 'To') + '</div><b>' + e(m.to.name) + '</b><br>' + br(m.to.address || '') + (m.to.gstin ? '<br>GSTIN ' + e(m.to.gstin) : '') + (m.to.extra ? '<br>' + e(m.to.extra) : '') + '</td>' +
+    h += '<table class="pt"><tr><td><div class="lb">' + e(m.to.label || 'To') + '</div><b>' + e(m.to.name) + '</b>' + (m.to.trade ? '<br>Trading as ' + e(m.to.trade) : '') + '<br>' + br(m.to.address || '') + (m.to.gstin ? '<br>GSTIN ' + e(m.to.gstin) : '') + (m.to.extra ? '<br>' + e(m.to.extra) : '') + '</td>' +
       (m.ship ? '<td><div class="lb">' + e(m.ship.label) + '</div>' + br(m.ship.address || '') + '</td>' : '') +
       (meta.length ? '<td><table class="mt">' + meta.map(function (x) { return '<tr><td class="ml">' + e(x[0]) + '</td><td>' + br(x[1]) + '</td></tr>'; }).join('') + '</table></td>' : '') + '</tr></table>';
     if (m.intro) h += '<p>' + br(m.intro) + '</p>';

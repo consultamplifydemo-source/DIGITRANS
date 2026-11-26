@@ -843,7 +843,7 @@ function loadParties() {
       var roles = (x.isCustomer ? '<span class="chip">' + ms('storefront', 'font-size:16px') + ' ' + esc(I('customer').caption) + '</span> ' : '') +
         (x.isVendor ? '<span class="chip">' + ms('inventory', 'font-size:16px') + ' ' + esc(I('vendor').caption) + '</span> ' : '');
       return rowBtn('openParty(\'' + x.id + '\'' + (x.archived ? ',true' : '') + ')', x.archived ? 'inventory_2' : x.isVendor && !x.isCustomer ? 'inventory' : 'storefront', x.archived ? '#ECEDE8' : '#FCEBDD', x.archived ? '#3A3F3C' : '#8A3B0B',
-        archChip(x.archived) + '<b>' + esc(x.name) + '</b><br><span class="muted">' + esc([x.city, x.country, x.phone, x.gstin].filter(Boolean).join(' · ')) + '</span><br>' + roles +
+        archChip(x.archived) + '<b>' + esc(x.name) + '</b>' + (x.legal ? ' <span class="muted">' + esc(x.legal) + '</span>' : '') + '<br><span class="muted">' + esc([x.city, x.country, x.phone, x.gstin].filter(Boolean).join(' · ')) + '</span><br>' + roles +
         (x.verified ? '<span class="chip on">' + ms('verified', 'font-size:16px') + '</span> ' : '<span class="chip">' + ms('hourglass_top', 'font-size:16px') + '</span> ') +
         (x.credit && x.credit !== 'open' ? '<span class="chip" style="background:#FDECE3;color:#9A3412">' + ms('credit_card_off', 'font-size:16px') + ' ' + esc(opt(x.credit)) + '</span>' : ''),
         x.due ? '<b>' + money(x.due) + '</b>' : '');
@@ -921,7 +921,9 @@ PAGES.partyForm = function () {
     (can.vendorModule ? roleBtn('isVendor', 'inventory', I('vendor').caption, can.vendor, !!x.vendor.id) : '') + '</div></div>';
   // who they are
   html += '<div class="card"><b class="row">' + ms('badge') + esc(T('field.name', 'Name')) + '</b>' +
-    fld('p_name', T('field.name', 'Name'), x.name, ro, 'name') +
+    fld('p_name', T('co.trade', 'Trade name'), x.name, ro, 'name') +
+    fld('p_legal_name', T('co.legal', 'Legal name'), x.legal_name || '', ro, 'legal_name') +
+    '<span class="muted">' + esc(T('msg.party_names', 'Trade name: as they are known, shown in lists. Legal name: as on their GST or PAN, printed on documents. Left blank, the trade name is used.')) + '</span>' +
     selGroups('p_business_category_id', T('field.business', 'Their business'), d.categories, x.business_category_id, 'business_category_id', ro) +
     sel('p_party_type', T('field.legal_form', 'Legal form'), opts(d.partyTypes), x.party_type, 'party_type', ro) + '</div>';
   // address: country first
@@ -1565,7 +1567,7 @@ PAGES.billView = function () {
     (b.type === 'export' ? '<br><span style="font-size:12px">' + (b.lut ? 'Supply meant for export under LUT without payment of IGST' : 'Supply meant for export with payment of IGST') + '</span>' : '') + '</div>' +
     gsBillIrn(b) +
     '<h2>' + esc(b.seller.trade || b.seller.name) + '</h2><div>' + esc(b.seller.name) + '<br>' + esc(b.seller.address) + '<br>' + esc(b.seller.state || '') + (b.seller.gstin ? ' · GSTIN ' + esc(b.seller.gstin) : '') + '</div>' +
-    '<div class="two"><div><b>Bill to</b><br>' + esc(b.buyer.name) + '<br>' + esc(b.buyer.address) + '<br>' + esc(b.buyer.state || '') + (b.buyer.gstin ? '<br>GSTIN ' + esc(b.buyer.gstin) : '') + '</div>' +
+    '<div class="two"><div><b>Bill to</b><br>' + esc(b.buyer.name) + (b.buyer.trade ? '<br>' + esc(T('field.trading_as', 'Trading as')) + ' ' + esc(b.buyer.trade) : '') + '<br>' + esc(b.buyer.address) + '<br>' + esc(b.buyer.state || '') + (b.buyer.gstin ? '<br>GSTIN ' + esc(b.buyer.gstin) : '') + '</div>' +
     '<div><b>Invoice no.</b> ' + esc(b.no) + '<br><b>Date</b> ' + fdate(b.date) + '<br><b>Order</b> ' + esc(b.orderNo || '') + '<br><b>Place of supply</b> ' + esc(b.pos) + ' · ' + esc(b.posName || '') + (b.buyer.shipTo ? '<br><b>Ship to</b> ' + esc(b.buyer.shipTo) : '') + '</div></div>' +
     (b.fx ? '<table><thead><tr><th>#</th><th>Item</th><th>HSN/SAC</th><th class="n">Qty</th><th class="n">Rate ' + esc(b.fx.cur) + '</th><th class="n">Amount ' + esc(b.fx.cur) + '</th></tr></thead><tbody>' + b.lines.map(function (l) { return '<tr><td>' + l.n + '</td><td>' + esc(l.item) + '</td><td class="hsn">' + esc(l.hsn) + '</td><td class="n">' + l.qty + ' ' + esc(l.uom) + '</td><td class="n">' + r4(l.fx / l.qty) + '</td><td class="n">' + l.fx.toFixed(2) + '</td></tr>'; }).join('') + '</tbody></table><div class="sum" style="margin-top:8px"><span class="big">Total ' + esc(b.fx.cur) + '</span><span class="big">' + b.fx.total.toFixed(2) + '</span></div><div class="muted">1 ' + esc(b.fx.cur) + ' = ₹' + b.fx.rate + '. In rupees:</div>' : '') +
     '<table><thead><tr><th>#</th><th>Item</th><th>HSN/SAC<br>GST%</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Disc.</th><th class="n">Taxable</th></tr></thead><tbody>' +
@@ -3948,7 +3950,7 @@ function quickParty(role, done) {
   call('parties.get', {}, function (d) {
     S.qpL = d;
     openModal(I('new').caption + ' · ' + I(role).caption, role === 'vendor' ? 'inventory' : 'storefront',
-      fld('qp_name', T('field.name', 'Name'), '', '', 'name') +
+      fld('qp_name', T('co.trade', 'Trade name'), '', '', 'name') + fld('qp_legal', T('co.legal', 'Legal name'), '', '', 'legal_name') +
       selGroups('qp_cat', T('field.business', 'Their business'), d.categories, '', 'business_category_id') +
       sel('qp_type', T('field.legal_form', 'Legal form'), opts(d.partyTypes), 'proprietorship', 'party_type') +
       fld('qp_mobile', T('field.mobile', 'Mobile'), '', ' inputmode="tel"', 'point0') +
@@ -3983,7 +3985,7 @@ function readDoc(file, kind, prefix) {
 function drawQuickDocs() { var el = $('#qp_docs'); if (el) el.innerHTML = docInputs('qp', docSlots(S.qpRole === 'vendor', v('qp_gst')), S.qpDocs, S.qpL.docsRequired); }
 function saveQuickParty(ignoreDup) {
   var role = S.qpRole, gst = v('qp_gst').toUpperCase();
-  var p = { name: v('qp_name'), party_type: v('qp_type'), business_category_id: v('qp_cat'), gstin: gst, pan: v('qp_pan').toUpperCase(), msme_category: 'none', ignoreDuplicates: !!ignoreDup,
+  var p = { name: v('qp_name'), legal_name: v('qp_legal'), party_type: v('qp_type'), business_category_id: v('qp_cat'), gstin: gst, pan: v('qp_pan').toUpperCase(), msme_category: 'none', ignoreDuplicates: !!ignoreDup,
     isCustomer: role === 'customer', isVendor: role === 'vendor', address: { country_code: 'IN', address_line1: v('qp_a1'), city: v('qp_city'), state_code: v('qp_state'), pin_code: v('qp_pin') },
     points: [{ channel: 'mobile', country_code: 'IN', value: v('qp_mobile'), label: 'office', is_primary: true }], contact: null,
     customer: { segment: v('qp_seg') }, vendor: { vendor_category: v('qp_vcat') },

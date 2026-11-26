@@ -610,7 +610,7 @@ function dtEinvOne_(user, cx, d) {
   });
   var sum = r2(tot.ass + tot.c + tot.s + tot.i + tot.cs), j = { Version: '1.1', TranDtls: { TaxSch: 'GST', SupTyp: d.exp ? (dtBool_(i.export_under_lut) ? 'EXPWOP' : 'EXPWP') : 'B2B', RegRev: 'N', IgstOnIntra: 'N' }, DocDtls: { Typ: d.t === 'sales.invoice' ? 'INV' : 'CRN', No: String(d.no), Dt: dtGstDmy_(d.date, '/') },
     SellerDtls: { Gstin: cx.gstin, LglNm: co.legal_name || '', TrdNm: co.trade_name || co.legal_name || '', Addr1: String(br.address_line1 || co.address_line1 || '').slice(0, 100), Loc: String(br.city || co.city || '').slice(0, 50), Pin: sPin, Stcd: cx.state },
-    BuyerDtls: { Gstin: d.exp ? 'URP' : i.billing_gstin, LglNm: pt.legal_name || pt.name, Pos: String(i.place_of_supply), Addr1: String(a.address_line1 || '').slice(0, 100), Loc: String(a.city || '').slice(0, 50), Pin: bPin, Stcd: d.exp ? '96' : String(i.billing_gstin || '').slice(0, 2) },
+    BuyerDtls: { Gstin: d.exp ? 'URP' : i.billing_gstin, LglNm: dtPartyLegal_(pt), Pos: String(i.place_of_supply), Addr1: String(a.address_line1 || '').slice(0, 100), Loc: String(a.city || '').slice(0, 50), Pin: bPin, Stcd: d.exp ? '96' : String(i.billing_gstin || '').slice(0, 2) },
     ItemList: items, ValDtls: { AssVal: tot.ass, CgstVal: tot.c, SgstVal: tot.s, IgstVal: tot.i, CesVal: tot.cs, OthChrg: d.t === 'sales.invoice' ? dtNum_(d.row.tcs_amount) : 0, RndOffAmt: r2(d.total - sum - (d.t === 'sales.invoice' ? dtNum_(d.row.tcs_amount) : 0)), TotInvVal: d.total } };
   if (d.exp) j.ExpDtls = { ForCur: i.currency_code && i.currency_code !== 'INR' ? i.currency_code : 'INR', CntCode: String(a.country_code || '') };   // Drop 11.4
   if (d.exp && d.t === 'sales.invoice' && dtNum_(i.fx_total)) j.ValDtls.TotInvValFc = dtNum_(i.fx_total);

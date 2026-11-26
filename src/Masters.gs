@@ -53,6 +53,10 @@ function dtIntlPhone_(countryCode, raw, countries) {
   return { value: d, e164: '+' + dial + d };
 }
 
+/** A party's two names: trade (as it is known, `name`, in lists) and legal (as registered, `legal_name`, on documents; blank = the trade name). */
+function dtPartyLegal_(pt) { return pt ? String(pt.legal_name || pt.name || '') : ''; }
+function dtPartyTrade_(pt) { var t = pt ? String(pt.name || '') : ''; return t && t !== dtPartyLegal_(pt) ? t : ''; }
+
 function apiParties_(p, user) {
   var q = String(p.q || '').toLowerCase().trim(), role = p.role || '';
   var cust = {}, vend = {}, addr = {}, open = {};
@@ -63,12 +67,12 @@ function apiParties_(p, user) {
   var countries = dtCountries_();
   return Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status !== 'merged'; }).map(function (x) {
     var a = addr[x.id] || {}, c = cust[x.id], v = vend[x.id];
-    return { id: x.id, name: x.name, phone: x.primary_phone, email: x.primary_email, gstin: x.gstin, city: a.city, country: a.country_code && a.country_code !== 'IN' ? (countries[a.country_code] || {}).name : '',
+    return { id: x.id, name: x.name, legal: x.legal_name && x.legal_name !== x.name ? x.legal_name : '', phone: x.primary_phone, email: x.primary_email, gstin: x.gstin, city: a.city, country: a.country_code && a.country_code !== 'IN' ? (countries[a.country_code] || {}).name : '',
       isCustomer: !!c, isVendor: !!v, customerId: c ? c.id : null, vendorId: v ? v.id : null, credit: c ? c.credit_status : '', verified: x.verification === 'verified', due: Ledger.r2(open[x.id] || 0), archived: !!x._archived };
   }).filter(function (r) {
     if (role === 'customer' && !r.isCustomer) return false;
     if (role === 'vendor' && !r.isVendor) return false;
-    return !q || [r.name, r.phone, r.email, r.gstin, r.city, r.country].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
+    return !q || [r.name, r.legal, r.phone, r.email, r.gstin, r.city, r.country].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
   }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, 200);
 }
 
@@ -112,7 +116,7 @@ function apiPartyGet_(p, user) {
   var mine = function (x) { return dtPick_(x, ['id', 'version', 'channel', 'label', 'country_code', 'value', 'e164', 'has_whatsapp', 'is_primary']); };
   var c = Store.find('mdm.customer', function (k) { return k.party_id === pt.id; })[0], v = Store.find('mdm.vendor', function (k) { return k.party_id === pt.id; })[0];
   out.party = {
-    id: pt.id, version: pt.version, name: pt.name, legal_name: pt.legal_name, party_type: pt.party_type, business_category_id: pt.business_category_id,
+    id: pt.id, version: pt.version, name: pt.name, legal_name: dtPartyLegal_(pt), party_type: pt.party_type, business_category_id: pt.business_category_id,
     gst_registration: pt.gst_registration, gstin: pt.gstin, pan: pt.pan_last4 ? '******' + pt.pan_last4 : '', msme_category: pt.msme_category, udyam_no: pt.udyam_no,
     verification: pt.verification, archived: !!pt._archived, createdByMe: pt.created_by === user.id, phone: pt.primary_phone, email: pt.primary_email,
     address: dtPick_(bill, ['id', 'version', 'country_code', 'address_line1', 'address_line2', 'city', 'district', 'state_code', 'region', 'pin_code']),
@@ -256,14 +260,14 @@ function apiPartySave_(p, user) {
   if (newDocs.length) filed = dtDocsToDrive_(newDocs, String(p.name).trim());
   try {
   Tx.run(before ? 'party_edit' : 'party_create', user, function (tx) {
-    var ch = { name: String(p.name).trim(), legal_name: p.legal_name || '', party_type: p.party_type || 'proprietorship', business_category_id: p.business_category_id,
+    var ch = { name: String(p.name).trim(), legal_name: String(p.legal_name || '').trim() || String(p.name).trim(), party_type: p.party_type || 'proprietorship', business_category_id: p.business_category_id,
       gst_registration: reg, gstin: gst, msme_category: L.msme.indexOf(p.msme_category) >= 0 ? p.msme_category : 'none', udyam_no: p.udyam_no || '',
       primary_phone: primaryPhone ? primaryPhone.e164 : '', primary_email: primaryMail ? primaryMail.value : '' };
     if (pan) { ch.pan = Crypto.enc(pan); ch.pan_last4 = pan.slice(-4); ch.pan_hash = dtKeyHash_(pan); }
     var party;
     if (contactsOnly) party = { id: before.id };
     else if (before) {
-      if (before.verification === 'verified' && (before.gstin !== gst || (pan && before.pan_hash !== ch.pan_hash) || before.name !== ch.name)) ch.verification = 'unverified';
+      if (before.verification === 'verified' && (before.gstin !== gst || (pan && before.pan_hash !== ch.pan_hash) || before.name !== ch.name || dtPartyLegal_(before) !== ch.legal_name)) ch.verification = 'unverified';
       if (!user.can('mdm.party.edit')) ch = dtPick_(ch, ['primary_phone', 'primary_email', 'business_category_id']);   // identity stays with Accounts and Sales managers
       party = tx.update('mdm.party', before.id, ch, p.version);
       party.id = before.id;

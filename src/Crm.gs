@@ -275,7 +275,7 @@ function apiQuoteGet_(p, user) {
 }
 function dtQuoteTo_(q) {
   var st = function (c) { return (Store.find('mdm.gst_state', function (s) { return String(s.code) === String(c); })[0] || {}).name || ''; };
-  if (q.customer_party_id) { var pt = dtParty_(q.customer_party_id), a = dtBillAddr_(pt.id) || {}, c = dtPartyContacts_(pt.id); return { name: pt.name, gstin: pt.gstin || '', address: [a.address_line1, a.address_line2, a.city, a.pin_code, st(a.state_code)].filter(Boolean).join(', '), email: c.email, phone: c.whatsapp || String(pt.primary_phone || '').replace(/\D/g, '') }; }
+  if (q.customer_party_id) { var pt = dtParty_(q.customer_party_id), a = dtBillAddr_(pt.id) || {}, c = dtPartyContacts_(pt.id); return { name: dtPartyLegal_(pt), trade: dtPartyTrade_(pt), gstin: pt.gstin || '', address: [a.address_line1, a.address_line2, a.city, a.pin_code, st(a.state_code)].filter(Boolean).join(', '), email: c.email, phone: c.whatsapp || String(pt.primary_phone || '').replace(/\D/g, '') }; }
   var l = Store.get('sales.lead', q.lead_id) || {};
   return { name: l.name || '', contact: l.contact_person || '', gstin: '', address: [l.city, String(l.state_code) === '96' ? '' : st(l.state_code)].filter(Boolean).join(', '), email: l.email || '', phone: String(l.phone_e164 || '').replace(/\D/g, '') };
 }

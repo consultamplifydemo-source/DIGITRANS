@@ -422,7 +422,7 @@ function apiReturnGet_(p, user) {
   var g = Store.get('purchase.goods_receipt', r.goods_receipt_id) || {}, o = Store.get('purchase.purchase_order', g.purchase_order_id) || {}, items = dtItemsById_(), co = Store.get('mdm.company', user.companyId) || {};
   var pt = dtParty_(r.vendor_party_id), addr = dtBillAddr_(r.vendor_party_id) || {};
   return { id: r.id, version: r.version, no: r.return_no, date: r.return_date, status: r.status, grn: g.grn_no, grnDate: g.received_on, po: o.po_no, challan: g.vendor_challan_no || '', vehicle: g.vehicle_no || '',
-    vendor: { name: pt.name, gstin: pt.gstin || '', addr: [addr.address_line1, addr.city].filter(Boolean).join(', ') },
+    vendor: { name: dtPartyLegal_(pt), trade: dtPartyTrade_(pt), gstin: pt.gstin || '', addr: [addr.address_line1, addr.city].filter(Boolean).join(', ') },
     company: { name: co.trade_name || co.legal_name, addr: [co.address_line1, co.city, co.pin_code].filter(Boolean).join(', '), gstin: (Store.find('mdm.branch', function (b) { return b.company_id === co.id; })[0] || {}).gstin || '' },
     lines: Store.find('purchase.return_note_line', function (l) { return l.return_note_id === r.id; }).map(function (l) { var it = items[l.item_id] || {}; return { item: it.name, uom: it.base_uom, qty: dtNum_(l.qty), reason: l.reason, findings: l.findings || '' }; }) };
 }

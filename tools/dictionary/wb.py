@@ -2387,6 +2387,8 @@ UI_TEXT = [
  ("co.add_hint", "The new company gets the chart of accounts, settings, number formats, rules and set-up of the company you are in, with numbers starting from 1. Its books, stock, people and documents stay apart.", "नई कंपनी को उसी कंपनी का खाता-ढाँचा, सेटिंग्स, नंबर प्रारूप, नियम और व्यवस्था मिलती है जिसमें आप हैं, नंबर 1 से शुरू। उसके खाते, स्टॉक, लोग और दस्तावेज़ अलग रहते हैं।", "നിങ്ങൾ ഇപ്പോഴുള്ള കമ്പനിയുടെ അക്കൗണ്ട് ഘടന, ക്രമീകരണങ്ങൾ, നമ്പർ രീതികൾ, നിയമങ്ങൾ എന്നിവ പുതിയ കമ്പനിക്ക് ലഭിക്കും, നമ്പറുകൾ 1 മുതൽ. അതിന്റെ കണക്കുകൾ, സ്റ്റോക്ക്, ആളുകൾ, രേഖകൾ വേറിട്ടുനിൽക്കും."),
  ("co.legal", "Legal name", "कानूनी नाम", "നിയമപരമായ പേര്"),
  ("co.trade", "Trade name", "व्यापारिक नाम", "വ്യാപാര നാമം"),
+ ("msg.party_names", "Trade name: as they are known, shown in lists. Legal name: as on their GST or PAN, printed on documents. Left blank, the trade name is used.", "व्यापारिक नाम: जिस नाम से वे जाने जाते हैं, सूचियों में दिखता है। कानूनी नाम: जैसा उनके GST या PAN पर है, दस्तावेज़ों पर छपता है। खाली छोड़ने पर व्यापारिक नाम लिया जाता है।", "വ്യാപാര നാമം: അവർ അറിയപ്പെടുന്ന പേര്, പട്ടികകളിൽ കാണിക്കുന്നു. നിയമപരമായ പേര്: അവരുടെ GST അല്ലെങ്കിൽ PAN-ൽ ഉള്ളതുപോലെ, രേഖകളിൽ അച്ചടിക്കുന്നു. ഒഴിച്ചിട്ടാൽ വ്യാപാര നാമം എടുക്കും."),
+ ("field.trading_as", "Trading as", "व्यापारिक नाम", "വ്യാപാര നാമം"),
  ("co.state", "State", "राज्य", "സംസ്ഥാനം"),
  ("co.added", "Company added. Switch to it and complete its Company page.", "कंपनी जोड़ी गई। उस पर जाएँ और उसका कंपनी पेज पूरा करें।", "കമ്പനി ചേർത്തു. അതിലേക്ക് മാറി അതിന്റെ കമ്പനി പേജ് പൂർത്തിയാക്കുക."),
  ("co.go", "Work in this company", "इस कंपनी में काम करें", "ഈ കമ്പനിയിൽ ജോലി ചെയ്യുക"),
