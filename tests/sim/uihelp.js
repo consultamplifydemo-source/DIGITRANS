@@ -49,7 +49,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('Help opens at the topic for this screen', (await help(p)).includes('Customer orders') && (await p.$eval('.htab.on', x => x.textContent)).includes('This screen'));
   expect('the topic says who does it', (await help(p)).includes('Sales Executive'));
   await p.fill('#hq', 'zzz'); await p.fill('#hq', ''); await wait(p, 300);
-  await p.click('.hbtn.sm'); await wait(p, 200);
+  await p.click('.hsec h3 .hbtn.sm'); await wait(p, 200);
   expect('Guide me shows one step at a time', (await help(p)).includes('Step 1 of 6'));
   await p.click('.hgnav .hbtn.pri'); await p.click('.hgnav .hbtn.pri'); await wait(p, 200);
   expect('Next moves on; earlier steps are ticked', (await help(p)).includes('Step 3 of 6') && (await p.$$('.hmini button.past')).length === 2);

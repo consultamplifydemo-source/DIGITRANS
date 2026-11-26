@@ -116,6 +116,10 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Will closing Help lose what I typed?', 'No. Help opens over your screen and closes back to it, with everything as you left it.']
+    ],
+    tips: [
+      'Terms explains the business words: what each means and why it exists. A topic often starts with What it means, and words in the text that are underlined open their meaning.',
+      'On a computer, tap the arrows at the top of Help to fill the whole screen; it shows more side by side and stays that way until you tap them again.'
     ] },
 
   /* ---------------- my work ---------------- */
@@ -2515,14 +2519,30 @@ function apiHelp_(p, user) {
           mine: !!(t && seen[t.id] && !t.all) || (n[1] === 'auto' ? false : !!(t && t.all)) };
       }) };
   });
-  return { version: HELP_VERSION, lang: user.lang || 'en', groups: dtHelpGroups_(tr), topics: topics, flows: flows };
+  return { version: HELP_VERSION, lang: user.lang || 'en', groups: dtHelpGroups_(tr), topics: topics, flows: flows, terms: dtHelpTerms_(user.lang, seen) };
+}
+
+/**
+ * Drop 17.6: the glossary (Glossary.gs) in the person's language: every term, with the topics it leads and comes up in that this
+ * person may open. A term not translated stays in English (en). aka: the other words linked in the text (in English, the short
+ * forms in capitals are kept for the other languages too).
+ */
+function dtHelpTerms_(lang, seen) {
+  if (typeof HELP_TERMS === 'undefined') return [];
+  var tr = lang === 'hi' && typeof GLOSSARY_TR_HI_ !== 'undefined' ? GLOSSARY_TR_HI_ : lang === 'ml' && typeof GLOSSARY_TR_ML_ !== 'undefined' ? GLOSSARY_TR_ML_ : null;
+  var mine = function (ids) { return (ids || []).filter(function (x) { return seen[x]; }); };
+  return HELP_TERMS.map(function (t) {
+    var x = tr && tr[t.id], caps = (t.aka || []).filter(function (w) { return /^[A-Z0-9&-]{2,}$/.test(w); });
+    return { id: t.id, g: t.g, t: x ? x.t : t.t, aka: x ? (x.aka || []).concat(caps.filter(function (w) { return (x.aka || []).indexOf(w) < 0; })) : t.aka || [],
+      def: x ? x.def : t.def, why: x ? x.why : t.why, lead: mine(t.lead), rel: mine(t.rel), en: !!(tr && !x) };
+  });
 }
 
 /** help.public: what the sign-in screen may show before anyone signs in. */
 function apiHelpPublic_(p) {
   var lang = ['hi', 'ml'].indexOf(p && p.lang) >= 0 ? p.lang : 'en', tr = dtHelpTr_(lang);
   return { version: HELP_VERSION, lang: lang, groups: dtHelpGroups_(tr, function (g) { return g.g === 'start'; }),
-    topics: HELP_TOPICS.filter(function (t) { return t.pub; }).map(function (t) { return dtHelpTopicOut_(t, {}, {}, tr); }), flows: [] };
+    topics: HELP_TOPICS.filter(function (t) { return t.pub; }).map(function (t) { return dtHelpTopicOut_(t, {}, {}, tr); }), flows: [], terms: [] };
 }
 
 var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true } };
