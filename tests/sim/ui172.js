@@ -32,5 +32,22 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('the quick-add pop-up asks for both too', await p.isVisible('#qp_name') && await p.isVisible('#qp_legal')); await p.click('#modal button[aria-label]'); await wait(300);
   ok(api('user.language', { lang: 'ml' }, mgr), 'ml'); await signIn('ravi@demo.in', '704152'); await p.evaluate(() => openParty()); await wait(); t = await main();
   expect('Malayalam', t.includes('വ്യാപാര നാമം') && t.includes('നിയമപരമായ പേര്') && t.includes('രേഖകളിൽ അച്ചടിക്കുന്നു')); expect('fits ml', await fits()); expect('no raw codes', !/(msg|field|co)\.[a-z_]+/.test(t)); await shot('3');
+  // Drop 17.2: documents that expire
+  ok(api('user.language', { lang: 'en' }, mgr), 'en');
+  const pdf = n => ({ dataUrl: 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 ' + n).toString('base64'), fileName: n + '.pdf' });
+  const ymd = n => new Date(Date.now() + 5.5 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+  let dd = ok(api('parties.docAdd', { partyId: pt.id, documents: [Object.assign({ kind: 'other', label: 'Factory licence', expires: true, expires_on: ymd(20) }, pdf('fl'))] }, mgr), 'fl');
+  ok(api('parties.docExpiry', { id: dd.documents.find(x => x.title === 'Factory licence').id, label: 'Factory licence', expires: true, expires_on: ymd(-1) }, mgr), 'past');
+  await signIn('ravi@demo.in', '704152'); await p.evaluate(id => openParty(id), pt.id); await wait(1500); t = await main();
+  expect('the party shows the expired document in a banner, with Ask to carry on', t.includes('Documents expired') && t.includes('Factory licence') && await p.isVisible('#pdocs button:has-text("Ask to carry on")'));
+  expect('the document line shows Expired with its date', (await p.innerText('#pdocs .list')).includes('Expired'));
+  await p.selectOption('#pd_kind', 'other'); await wait(200);
+  expect('choosing Other asks what the document is', await p.isVisible('#pd_label'));
+  await p.check('#pd_exp'); await wait(200); expect('ticking This document expires asks for the date', await p.isVisible('#pd_expon'));
+  expect('fits the phone', await fits()); await shot('4');
+  await p.click('#pdocs button:has-text("Ask to carry on")'); await wait(); await p.fill('#dxa_reason', 'Renewal applied, receipt seen'); await p.click('#modal button:has-text("Send")'); await wait(1200);
+  t = await main(); expect('after asking, the banner says it waits for a decision', t.includes('Waiting for a decision to carry on')); await shot('5');
+  ok(api('user.language', { lang: 'ml' }, mgr), 'ml2'); await signIn('ravi@demo.in', '704152'); await p.evaluate(id => openParty(id), pt.id); await wait(1500); t = await main();
+  expect('Malayalam banner', t.includes('രേഖകളുടെ കാലാവധി കഴിഞ്ഞു') && t.includes('തുടരാനുള്ള തീരുമാനത്തിനായി')); expect('fits ml', await fits()); expect('no raw codes ml', !/(dx|msg|field)\.[a-z_]+/.test(t)); await shot('6');
   await end();
 })();

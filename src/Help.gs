@@ -1773,7 +1773,8 @@ var HELP_TOPICS = [
       ['The party has no PAN or another document', 'Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals.'],
       ['A party with the same details exists', 'Use that one, unless it really is a separate business.'],
       ['Credit limit, payment days, TDS', 'These are set by Accounts.'],
-      ['I can change only the phones and emails', 'Your access allows saving contacts only.']
+      ['I can change only the phones and emails', 'Your access allows saving contacts only.'],
+      ['A document has expired', 'Mark a document that runs out with This document expires and its Valid until date. The party is e-mailed before and on that date. Once it has expired, new orders, quotations, purchase orders and RFQs with them are stopped or only warned, as Settings says; what is already agreed carries on. Upload the renewed document to start again, or tap Ask to carry on: a manager allowed by Settings decides in Approvals.']
     ],
     rel: ['verify_parties', 'vendors', 'imports'] },
 

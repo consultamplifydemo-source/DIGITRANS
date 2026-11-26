@@ -291,6 +291,7 @@ function apiCqSave_(p, user) {
   var cust = p.customerId ? Store.get('mdm.customer', p.customerId) : l && l.party_id ? dtCustomerByParty_(l.party_id) : null;
   if (cust && (cust.company_id !== user.companyId || cust.status === 'inactive')) cust = null;
   if (!cust && !l) errs.push({ field: 'customerId', message: 'Pick a customer or a lead' });
+  if (!q && cust && typeof dtDocGate_ === 'function') dtDocGate_(user, cust.party_id, 'a new quotation');   // Drop 17.2
   if (!cust && l && !l.state_code) errs.push({ field: 'leadId', message: 'Enter the state of the lead first: GST depends on it' });
   if (cust && l && l.party_id && l.party_id !== cust.party_id) errs.push({ field: 'customerId', message: 'This lead is another customer' });
   if (cust && l && !l.party_id) errs.push({ field: 'customerId', message: 'Pick a customer or a lead' });

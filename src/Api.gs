@@ -61,7 +61,7 @@ var TILES = [
   { a: 'labels', p: 'mdm.location.label', mod: 'X1', g: 'stores', page: 'labels' },
   { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'storesDash' },
   { a: 'env_log', any: ['purchase.environment_reading.create', 'purchase.environment_reading.view'], mod: 'X1', g: 'stores', page: 'envLog', test: function (u) { return typeof dtEnvTile_ === 'function' && dtEnvTile_(u); } },
-  { a: 'approve', p: 'wf.approval_request.approve', g: 'top', page: 'approvals' },
+  { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || (typeof dtDxDecider_ === 'function' && dtDxDecider_(u)); }, g: 'top', page: 'approvals' },
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
   { a: 'hsn', p: 'mdm.item.tax.edit', g: 'masters', page: 'hsn' },
   { a: 'settings', any: ['cfg.settings.edit', 'mdm.authority_rule.edit'], g: 'admin', page: 'settings' },
@@ -240,6 +240,7 @@ function api(action, payload, token) {
       (typeof POS_ACTIONS !== 'undefined' && POS_ACTIONS[action]) ||
       (typeof RECORDS_ACTIONS !== 'undefined' && RECORDS_ACTIONS[action]) ||
       (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
+      (typeof DOC_EXPIRY_ACTIONS !== 'undefined' && DOC_EXPIRY_ACTIONS[action]) ||
       (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
       (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
       (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||
@@ -258,8 +259,10 @@ function api(action, payload, token) {
     if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     var run = function () { return dtStampTimes_(dtJsonSafe_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user))); };
+    DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
     var data = typeof dtAsideWants_ === 'function' && dtAsideWants_(payload) ? Store.withAside(run) : run();   // Drop 12.4: an old date reads the old years
-    return { ok: true, data: data };
+    var res = { ok: true, data: data }; if (DT_NOTES_.length) res.notes = DT_NOTES_; DT_NOTES_ = null;
+    return res;
   } catch (e) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: e.errors.length ? e.errors : [{ code: e.code, message: e.message }] };
     console.error(e && e.stack || e);

@@ -59,6 +59,7 @@ function apiPosSell_(p, user) {
   if (p.token) { var done = Store.find('sales.pos_bill', function (b) { return b.pos_session_id === s.id && b.sale_token === String(p.token); })[0]; if (done) return dtPosOut_(done, user); }
   if (user.modules.C5 === false) throw new DtError('module_off', 'msg.module_off');
   var cust = p.customerId ? Store.get('mdm.customer', p.customerId) : dtPosWalkIn_(user), walk = dtPosWalkIn_(user); if (!cust || cust.company_id !== user.companyId || cust.status !== 'active' || cust.credit_status === 'blocked') throw new DtError('invalid', 'invalid', [{ field: 'customerId', message: 'Pick a customer' }]);
+  if (p.customerId && typeof dtDocGate_ === 'function') dtDocGate_(user, cust.party_id, 'a sale');   // Drop 17.2
   var pt = dtParty_(cust.party_id), bill = dtBillAddr_(cust.party_id), state = dtBranchState_(user), date = dtDay_(), loc = dtPosLoc_(user), raw = (p.lines || []).filter(function (l) { return l.item_id && dtPrNo_(l.qty) > 0; }); if (!bill) throw new DtError('invalid', 'This customer has no address');
   var priced = dtPriceOrder_(user, cust, state, raw.map(function (l) { return { item_id: l.item_id, qty: dtPrNo_(l.qty), manual_discount_pct: dtPrNo_(l.disc) }; }), true, date), rule = dtDiscountRule_(user);
   if (priced.maxPct > 0 && priced.maxPct > rule.limit + 1e-9) errs.push({ field: 'lines', message: 'Your discount limit is ' + rule.limit + ' %' }); if (priced.belowFloor && LEVELS_.indexOf(user.level) > LEVELS_.indexOf('L2')) errs.push({ field: 'lines', message: 'A price is below the lowest price' });

@@ -396,7 +396,7 @@ t("mdm","vendor_item","Vendor item","D4","C4",True,False,"none","","company",Tru
 ], unique="company_id,vendor_party_id,item_id")
 t("mdm","party_document","Party document","D2","CORE",True,False,"none","","company",False,[
  "party_id|uuid|Y|mdm.party||||",
- "doc_kind|text|Y||gst_certificate,no_gst_declaration,pan_card,cancelled_cheque,other|||gst_certificate or no_gst_declaration, pan_card and (vendors) cancelled_cheque are required when the setting parties.require_documents is yes",
+ "doc_kind|text|Y||gst_certificate,no_gst_declaration,pan_card,cancelled_cheque,msme_udyam,fssai,drug_licence,pollution_consent,trade_licence,iso_certificate,agreement,other|||gst_certificate or no_gst_declaration, pan_card and (vendors) cancelled_cheque are required when the setting parties.require_documents is yes",
  "doc_no|text||||||GSTIN, PAN or account number shown on it",
  "file_ref|text||||||Drive file id (documents › parties › the party); blank on a waiver",
  "file_name|text||||||",
@@ -405,12 +405,27 @@ t("mdm","party_document","Party document","D2","CORE",True,False,"none","","comp
  "uploaded_by|uuid|Y|mdm.user||||",
  "uploaded_at|timestamptz|Y|||||",
  "status|text|Y||active,replaced,waiver_requested,waived,waiver_refused|||A newer file of the same kind replaces the older one, which stays in Drive. Drop 7.2: a document the party does not have can be waived: the person entering asks (reason), top management (Owner/MD, GM) decides",
+ "label|text||||||Drop 17.2: the name of an other document, e.g. Factory licence; a newer file with the same kind and label replaces it",
+ "expires|boolean||||||Drop 17.2: the document runs out on expires_on and must be renewed",
+ "expires_on|date||||||Drop 17.2: last day it is valid; from the next day it has expired",
+ "expiry_warned_on|date||||||Drop 17.2: when the party was last reminded before the expiry",
+ "expiry_told_on|date||||||Drop 17.2: when the party was told it had expired",
  "waiver_reason|text||||||Why the party cannot give this document",
  "decided_by|uuid||mdm.user||||Who approved or refused the waiver",
  "decided_at|timestamptz||||||",
  "decision_note|text||||||",
 ])
-t("mdm","vendor_document","Vendor document","D4","C4",True,False,"none","","company",True,[
+t("mdm","party_doc_exception","Expired documents: carry on","D1","CORE",True,False,"none","","company",False,[
+ "party_id|uuid|Y|mdm.party||||",
+ "until_on|date|Y|||||New business with the party may carry on through this day although a document has expired",
+ "reason|text|Y|||||",
+ "asked_by|uuid|Y|mdm.user||||",
+ "status|text|Y||waiting,approved,refused,ended|||",
+ "decided_by|uuid||mdm.user||||Holder of mdm.party.expiry_exception at a level named in parties.expiry_exception_levels; never the asker",
+ "decided_at|timestamptz||||||",
+ "note|text||||||",
+])
+t("mdm","vendor_document","Vendor document (not used since Drop 17.2: folded into party documents)","D4","C4",True,False,"none","","company",True,[
  "vendor_party_id|uuid|Y|mdm.party||||",
  "doc_kind|text|Y||gst_certificate,pan,msme_udyam,fssai,drug_licence,pollution_consent,trade_licence,iso_certificate,cancelled_cheque,agreement,other|||",
  "doc_no|text||||||",

@@ -12,7 +12,7 @@ var SALES_ACTIONS = {
   'orders.confirm': { p: 'sales.sales_order.confirm', fn: apiOrderConfirm_ },
   'orders.cancel': { p: 'sales.sales_order.cancel', fn: apiOrderCancel_ },
   'approvals.list': { p: 'wf.approval_request.view', fn: apiApprovals_ },
-  'approvals.decide': { p: 'wf.approval_request.approve', fn: apiApprovalDecide_ },
+  'approvals.decide': { any: ['wf.approval_request.approve', 'mdm.party.expiry_exception'], fn: apiApprovalDecide_ },   // the step's assignee is checked
   'deliveries.pending': { p: 'sales.delivery.create', fn: apiDeliveriesPending_ },
   'deliveries.create': { p: 'sales.delivery.create', fn: apiDeliveryCreate_ },
   'invoices.pending': { p: 'sales.invoice.create', fn: apiInvoicesPending_ },
@@ -246,6 +246,7 @@ function apiOrderSave_(p, user) {
   var cust = Store.get('mdm.customer', p.customerId);
   if (!cust || cust.status !== 'active') throw new DtError('invalid', 'invalid', [{ field: 'customerId', message: 'Pick a customer' }]);
   if (cust.credit_status === 'blocked') throw new DtError('invalid', 'invalid', [{ field: 'customerId', message: 'This customer is blocked by Accounts' }]);
+  if (!p.id && !p._agreed && typeof dtDocGate_ === 'function') dtDocGate_(user, cust.party_id, 'a new order');   // Drop 17.2: expired documents
   var before = p.id ? Store.get('sales.sales_order', p.id) : null;
   if (before && !user.can('sales.sales_order.edit')) throw new DtError('no_access', 'msg.no_access');
   if (before && before.status !== 'draft') throw new DtError('invalid', 'Only a draft order can be changed');
@@ -308,6 +309,7 @@ function dtOrderLines_(orderId) { return Store.find('sales.so_line', function (l
 function apiOrderConfirm_(p, user) {
   var o = Store.get('sales.sales_order', p.id); if (!o) throw new DtError('not_found', 'Not found');
   if (o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + o.status.replace('_', ' '));
+  if (typeof dtDocGate_ === 'function' && !dtOrderFromAgreement_(o)) dtDocGate_(user, o.customer_party_id, 'confirming an order');
   var out = {};
   Tx.run('order_confirm', user, function (tx) { out.result = dtConfirmStep_(tx, user, o, 'discount'); });
   var r = apiOrderGet_({ id: o.id }, user);
@@ -395,7 +397,7 @@ function dtCreditCheck_(user, o) {
  * for a decision type, people holding the decision permission. Never the person who raised it. Falls back to L1.
  */
 /** The right that decides each kind of approval (others: wf.approval_request.approve). */
-var APPROVAL_RIGHT_ = { credit_hold_release: 'sales.sales_order.credit_release', document_waiver: 'mdm.party.waive', stock_adjustment: 'purchase.inventory_adjustment.approve' };
+var APPROVAL_RIGHT_ = { credit_hold_release: 'sales.sales_order.credit_release', document_waiver: 'mdm.party.waive', document_expiry: 'mdm.party.expiry_exception', stock_adjustment: 'purchase.inventory_adjustment.approve' };
 function dtApprovers_(user, tt, need, dept) {
   var company = Store.get('mdm.company', user.companyId);
   var people = Store.find('mdm.user', function (u) { return u.status === 'active' && u.id !== user.id; }).map(function (u) { return { u: u, c: Auth.context(u, company, '') }; });
@@ -408,6 +410,7 @@ function dtApprovers_(user, tt, need, dept) {
     if (String(need).indexOf('U:') === 0) return x.u.id === need.slice(2);                  // a named person, such as a department head
     return LEVELS_.indexOf(x.c.level) <= LEVELS_.indexOf(need) && x.c.roles.some(function (r) { return depOf[r] === dept; });
   });
+  if (tt.code === 'document_expiry') { var lv = dtDxLevels_(user); ok = ok.filter(function (x) { return lv.indexOf(x.c.level) >= 0; }); }   // Drop 17.2: levels named in the setting
   if (!ok.length) ok = people.filter(function (x) { return x.c.level === 'L1' && x.c.can(tt.code === 'credit_hold_release' ? 'wf.approval_request.approve' : perm); });
   // the DigiTrans account only steps in when nobody at the client can
   var client = ok.filter(function (x) { return !x.c.isDigiTrans; });

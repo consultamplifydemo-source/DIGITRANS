@@ -33,7 +33,7 @@ DEPT_ROLES = {"D1":{"L1":"OWNER","L2":"GM"},"D2":{"L2":"ACC_MGR","L3":"ACCOUNTAN
               "D4":{"L2":"STORE_MGR","L3":"STOREKEEPER"},"D5":{"L3":"PROD_SUP"},"D6":{"L2":"HR_MGR","L3":"HR_EXEC"}}
 
 # ---------------- permissions ----------------
-SYSTEM_WRITTEN = {"wf.outgoing_document","sales.commission_line","wf.record_version","mdm.licence_event","ops.milestone","ops.project_rate","sales.contract_line","sales.contract_bill","ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
+SYSTEM_WRITTEN = {"mdm.party_doc_exception","wf.outgoing_document","sales.commission_line","wf.record_version","mdm.licence_event","ops.milestone","ops.project_rate","sales.contract_line","sales.contract_bill","ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
                   "fin.open_item","wf.audit_log","wf.audit_heartbeat","wf.notification","wf.approval_step","wf.project","wf.task_note","wf.conversation","wf.conversation_member","wf.announcement_read","sales.delivery_line",
                   "sales.invoice_line","sales.so_line","wf.approval_request",
                   "purchase.purchase_request_line","purchase.supplier_quote_line","purchase.po_line","purchase.grn_line","purchase.bill_line",
@@ -62,6 +62,7 @@ EXTRA = [
  ("mdm.item.floor_price.edit","C3","edit","Set the floor price","D3"),
  ("mdm.party.verify","CORE","approve","Verify a party's identity (not one you created)","D2"),
  ("mdm.party.waive","CORE","approve","Approve a waiver for a party document the party cannot give (top management)","D1"),
+ ("mdm.party.expiry_exception","CORE","approve","Let new business with a party carry on although one of its documents has expired (levels named in the setting)","D1"),
  ("purchase.stock_balance.report","X1","view","See the stock reports and the Stores dashboard, with stock values and costs","D4"),
  ("mdm.group.view","CORE","view","See the group report: every group company in this DigiTrans side by side, with trading between them taken out of the total","D1"),
  ("mdm.party.documents","CORE","view","Open the documents filed with a party (GST certificate, PAN card, cancelled cheque)","D2"),
@@ -343,6 +344,9 @@ def grants(role):
         if code == "mdm.party.waive":
             if role in ("OWNER","GM"): out.add(code)
             continue
+        if code == "mdm.party.expiry_exception":   # Drop 17.2: every level from L1 to L3; the setting parties.expiry_exception_levels narrows it
+            if lvl in ("L1","L2","L3") and role != "STAT_AUDITOR": out.add(code)
+            continue
         if code == "purchase.stock_balance.report":   # Drop 9.6: stock values and costs are not for sales
             if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT","STORE_MGR","STOREKEEPER","PURCHASE_EXEC"): out.add(code)
             continue
@@ -585,6 +589,7 @@ def job_grants(j):
         hit = fnmatch.filter(allc, pat); assert hit or '*' in pat, ('unknown right', code, pat); out |= set(hit)
     for pat in [x for x in drop.split(',') if x]: out -= set(fnmatch.filter(allc, pat))
     out.discard("cfg.module_switch.switch")
+    if lvl in ("L1","L2","L3"): out.add("mdm.party.expiry_exception")   # Drop 17.2
     return out
 for j in JOB_ROLES: G[j[0]] = job_grants(j)
 
@@ -2387,6 +2392,32 @@ UI_TEXT = [
  ("co.add_hint", "The new company gets the chart of accounts, settings, number formats, rules and set-up of the company you are in, with numbers starting from 1. Its books, stock, people and documents stay apart.", "नई कंपनी को उसी कंपनी का खाता-ढाँचा, सेटिंग्स, नंबर प्रारूप, नियम और व्यवस्था मिलती है जिसमें आप हैं, नंबर 1 से शुरू। उसके खाते, स्टॉक, लोग और दस्तावेज़ अलग रहते हैं।", "നിങ്ങൾ ഇപ്പോഴുള്ള കമ്പനിയുടെ അക്കൗണ്ട് ഘടന, ക്രമീകരണങ്ങൾ, നമ്പർ രീതികൾ, നിയമങ്ങൾ എന്നിവ പുതിയ കമ്പനിക്ക് ലഭിക്കും, നമ്പറുകൾ 1 മുതൽ. അതിന്റെ കണക്കുകൾ, സ്റ്റോക്ക്, ആളുകൾ, രേഖകൾ വേറിട്ടുനിൽക്കും."),
  ("co.legal", "Legal name", "कानूनी नाम", "നിയമപരമായ പേര്"),
  ("co.trade", "Trade name", "व्यापारिक नाम", "വ്യാപാര നാമം"),
+ ("opt.msme_udyam", "Udyam (MSME) certificate", "उद्यम (MSME) प्रमाणपत्र", "ഉദ്യം (MSME) സർട്ടിഫിക്കറ്റ്"),
+ ("opt.fssai", "FSSAI licence", "FSSAI लाइसेंस", "FSSAI ലൈസൻസ്"),
+ ("opt.drug_licence", "Drug licence", "ड्रग लाइसेंस", "ഡ്രഗ് ലൈസൻസ്"),
+ ("opt.pollution_consent", "Pollution control consent", "प्रदूषण नियंत्रण सहमति", "മലിനീകരണ നിയന്ത്രണ അനുമതി"),
+ ("opt.trade_licence", "Trade licence", "व्यापार लाइसेंस", "വ്യാപാര ലൈസൻസ്"),
+ ("opt.iso_certificate", "ISO certificate", "ISO प्रमाणपत्र", "ISO സർട്ടിഫിക്കറ്റ്"),
+ ("opt.agreement", "Agreement", "अनुबंध", "കരാർ"),
+ ("dx.label", "What the document is", "यह कौन-सा दस्तावेज़ है", "ഇത് ഏത് രേഖയാണ്"),
+ ("dx.expires", "This document expires", "यह दस्तावेज़ समाप्त होता है", "ഈ രേഖയ്ക്ക് കാലാവധിയുണ്ട്"),
+ ("dx.expires_on", "Valid until", "कब तक मान्य", "സാധുതയുള്ളത് വരെ"),
+ ("dx.expired", "Expired", "समाप्त", "കാലാവധി കഴിഞ്ഞു"),
+ ("dx.soon", "Expires soon", "जल्द समाप्त", "ഉടൻ കാലാവധി തീരും"),
+ ("dx.no_file", "No file yet", "अभी फ़ाइल नहीं", "ഇതുവരെ ഫയലില്ല"),
+ ("dx.banner", "Documents expired", "दस्तावेज़ समाप्त", "രേഖകളുടെ കാലാവധി കഴിഞ്ഞു"),
+ ("dx.blocked", "New business with this party is stopped until the expired documents are replaced.", "समाप्त दस्तावेज़ बदले जाने तक इस पार्टी के साथ नया कारोबार रुका है।", "കാലാവധി കഴിഞ്ഞ രേഖകൾ മാറ്റുന്നത് വരെ ഈ പാർട്ടിയുമായുള്ള പുതിയ ഇടപാട് നിർത്തിയിരിക്കുന്നു."),
+ ("dx.warned", "These documents have expired. Ask the party for the renewed ones.", "ये दस्तावेज़ समाप्त हो गए हैं। पार्टी से नवीनीकृत दस्तावेज़ माँगें।", "ഈ രേഖകളുടെ കാലാവധി കഴിഞ്ഞു. പുതുക്കിയവ പാർട്ടിയോട് ചോദിക്കുക."),
+ ("dx.ask", "Ask to carry on", "जारी रखने की अनुमति माँगें", "തുടരാൻ അനുമതി ചോദിക്കുക"),
+ ("dx.until", "Carry on until", "कब तक जारी रखें", "എന്ന് വരെ തുടരാം"),
+ ("dx.allowed", "Allowed to carry on until", "जारी रखने की अनुमति इस तारीख तक", "തുടരാൻ അനുമതി ഈ തീയതി വരെ"),
+ ("dx.waiting", "Waiting for a decision to carry on", "जारी रखने के निर्णय की प्रतीक्षा", "തുടരാനുള്ള തീരുമാനത്തിനായി കാത്തിരിക്കുന്നു"),
+ ("dx.upload", "Upload the new document", "नया दस्तावेज़ अपलोड करें", "പുതിയ രേഖ അപ്‌ലോഡ് ചെയ്യുക"),
+ ("dx.open_party", "Open the party", "पार्टी खोलें", "പാർട്ടി തുറക്കുക"),
+ ("dx.asked", "Sent for a decision", "निर्णय के लिए भेजा गया", "തീരുമാനത്തിനായി അയച്ചു"),
+ ("dx.add", "Add a document", "दस्तावेज़ जोड़ें", "രേഖ ചേർക്കുക"),
+ ("dx.label_eg", "e.g. Factory licence", "जैसे फ़ैक्टरी लाइसेंस", "ഉദാ. ഫാക്ടറി ലൈസൻസ്"),
+ ("dx.renew_hint", "Upload the renewed document here: it replaces the expired one and new business starts again.", "नवीनीकृत दस्तावेज़ यहाँ अपलोड करें: यह समाप्त दस्तावेज़ की जगह लेगा और नया कारोबार फिर शुरू होगा।", "പുതുക്കിയ രേഖ ഇവിടെ അപ്‌ലോഡ് ചെയ്യുക: അത് കാലാവധി കഴിഞ്ഞതിന് പകരമാകും, പുതിയ ഇടപാട് വീണ്ടും തുടങ്ങും."),
  ("msg.party_names", "Trade name: as they are known, shown in lists. Legal name: as on their GST or PAN, printed on documents. Left blank, the trade name is used.", "व्यापारिक नाम: जिस नाम से वे जाने जाते हैं, सूचियों में दिखता है। कानूनी नाम: जैसा उनके GST या PAN पर है, दस्तावेज़ों पर छपता है। खाली छोड़ने पर व्यापारिक नाम लिया जाता है।", "വ്യാപാര നാമം: അവർ അറിയപ്പെടുന്ന പേര്, പട്ടികകളിൽ കാണിക്കുന്നു. നിയമപരമായ പേര്: അവരുടെ GST അല്ലെങ്കിൽ PAN-ൽ ഉള്ളതുപോലെ, രേഖകളിൽ അച്ചടിക്കുന്നു. ഒഴിച്ചിട്ടാൽ വ്യാപാര നാമം എടുക്കും."),
  ("field.trading_as", "Trading as", "व्यापारिक नाम", "വ്യാപാര നാമം"),
  ("co.state", "State", "राज्य", "സംസ്ഥാനം"),

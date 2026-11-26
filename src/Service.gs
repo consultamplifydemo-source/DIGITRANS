@@ -249,7 +249,7 @@ function apiJobMove_(p, user) {
 function apiJobOrder_(p, user) {
   var j = dtJobOf_(p.id, user), parts = dtJobParts_(j.id).filter(function (x) { return !dtBool_(x.free); }), cu = dtCustomerByParty_(j.party_id);
   if (j.sales_order_id) throw new DtError('invalid', 'This job already has an order'); if (['done', 'handed_over'].indexOf(j.status) < 0) throw new DtError('invalid', 'Finish the work first'); if (!parts.length) throw new DtError('invalid', 'Nothing on this job is charged'); if (!cu) throw new DtError('invalid', 'Pick a customer');
-  var r = apiOrderSave_({ customerId: cu.id, customer_po_no: j.job_no, lines: parts.map(function (x) { return { item_id: x.item_id, qty: dtNum_(x.qty), uom: (Store.get('mdm.item', x.item_id) || {}).base_uom, price: dtNum_(x.rate) }; }) }, user);
+  var r = apiOrderSave_({ _agreed: true, customerId: cu.id, customer_po_no: j.job_no, lines: parts.map(function (x) { return { item_id: x.item_id, qty: dtNum_(x.qty), uom: (Store.get('mdm.item', x.item_id) || {}).base_uom, price: dtNum_(x.rate) }; }) }, user);
   Tx.run('job_order', user, function (tx) { tx.update('ops.service_job', j.id, { sales_order_id: r.order.id }); });
   return { orderId: r.order.id, orderNo: r.order.no };
 }

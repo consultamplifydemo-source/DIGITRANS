@@ -63,6 +63,7 @@ function apiContractSave_(p, user) {
   if (c && c.status !== 'draft') throw new DtError('invalid', 'Only a draft contract can be changed; enter a new contract for new rates');
   var errs = [], v = dtVendorByParty_(p.vendorPartyId), items = dtItemsById_();
   if (!v) errs.push({ field: 'vendor', message: 'Pick a vendor' });
+  if (v && !c && typeof dtDocGate_ === 'function') dtDocGate_(user, v.party_id, 'a new rate contract');   // Drop 17.2
   if (!p.valid_from || !p.valid_to || dtDay_(p.valid_to) < dtDay_(p.valid_from)) errs.push({ field: 'valid_to', message: 'Give the period: from and to' });
   var lines = (p.lines || []).filter(function (l) { return l.item_id; });
   if (!lines.length) errs.push({ field: 'lines', message: 'Add at least one item' });
@@ -152,6 +153,7 @@ function apiRfqIssue_(p, user) {
   var ids = JSON.parse(x.vendor_party_ids || '[]'), min = dtPSetting_(user, 'purchase.rfq_min_vendors', 3);
   if (ids.length < min) throw new DtError('invalid', 'invalid', [{ field: 'vendors', message: 'Invite at least ' + min + ' vendors' }]);
   if (!x.reply_by || dtDay_(x.reply_by) < dtDay_()) throw new DtError('invalid', 'invalid', [{ field: 'reply_by', message: 'Give the date quotes are due' }]);
+  if (typeof dtDocGate_ === 'function') ids.forEach(function (id) { dtDocGate_(user, id, 'an invitation to quote'); });   // Drop 17.2
   Tx.run('rfq_issue', user, function (tx) { tx.update('purchase.rfq', x.id, { status: 'issued', issued_on: dtDay_() }, p.version); tx.log('purchase.rfq', x.id, 'dispatch', ids.length + ' vendors'); });
   return apiRfqGet_({ id: x.id }, user);
 }
@@ -200,9 +202,9 @@ var VENDOR_STEPS_ = {
 function apiVendors_(p, user) {
   var today = dtDay_(), warn = dtPSetting_(user, 'purchase.document_alert_days', 30);
   return Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && (!p.status || v.status === p.status); }).map(function (v) {
-    var pt = dtParty_(v.party_id), docs = Store.find('mdm.vendor_document', function (d) { return d.vendor_party_id === v.party_id; });
+    var pt = dtParty_(v.party_id), docs = Store.find('mdm.party_document', function (d) { return d.party_id === v.party_id && d.status === 'active' && dtBool_(d.expires) && d.expires_on; });   // Drop 17.2: the party's documents
     return { partyId: v.party_id, name: pt.name, category: v.vendor_category, status: v.status, verified: pt.verification === 'verified',
-      docsDue: docs.filter(function (d) { return d.valid_to && dtDay_(d.valid_to) <= dtAddDays_(today, warn); }).length };
+      docsDue: docs.filter(function (d) { return dtDay_(d.expires_on) <= dtAddDays_(today, warn); }).length };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 function apiVendorGet_(p, user) {
@@ -212,13 +214,15 @@ function apiVendorGet_(p, user) {
   return { partyId: pt.id, version: v.version, name: pt.name, gstin: pt.gstin || '', verified: pt.verification === 'verified', category: v.vendor_category, status: v.status, reason: v.status_reason || '',
     changedBy: names[v.status_changed_by] || '', changedOn: v.status_changed_on || '', reviewedBy: names[v.reviewed_by] || '', activatedBy: names[v.activated_by] || '',
     twoLevel: String(Config.setting(user.companyId, 'purchase.vendor_approval', 'simple')) === 'two_level', steps: steps, canEdit: user.can('mdm.vendor.edit'),
-    documents: Store.find('mdm.vendor_document', function (d) { return d.vendor_party_id === pt.id; }).map(function (d) {
-      return { id: d.id, kind: d.doc_kind, no: d.doc_no, from: d.valid_from, to: d.valid_to, lapsing: !!(d.valid_to && dtDay_(d.valid_to) <= dtAddDays_(today, warn)), lapsed: !!(d.valid_to && dtDay_(d.valid_to) < today), verifiedBy: names[d.verified_by] || '' };
+    // Drop 17.2: the vendor's documents are the party's documents (one list); files are added on the party
+    documents: Store.find('mdm.party_document', function (d) { return d.party_id === pt.id && d.status === 'active'; }).map(function (d) {
+      var to = d.expires_on && dtBool_(d.expires) ? dtDay_(d.expires_on) : null;
+      return { id: d.id, kind: d.doc_kind, title: dtDocName_(d), no: d.doc_no || '', to: to ? dtYmd_(to) : '', lapsing: !!(to && to <= dtAddDays_(today, warn)), lapsed: !!(to && to < today), noFile: !d.file_ref, by: names[d.uploaded_by] || '' };
     }),
     items: Store.find('mdm.vendor_item', function (x) { return x.vendor_party_id === pt.id; }).sort(function (a, b) { return dtNum_(a.preference) - dtNum_(b.preference); })
       .map(function (x) { return { item_id: x.item_id, item: (items[x.item_id] || {}).name, preference: dtNum_(x.preference), lead: x.lead_time_days, moq: x.min_order_qty }; }),
     allItems: dtRequestLookups_(user).items.map(function (i) { return { id: i.id, name: i.name }; }),
-    docKinds: (Config.table('mdm.vendor_document').cols.filter(function (c) { return c.n === 'doc_kind'; })[0] || { ch: '' }).ch.split(',').filter(String) };
+    docKinds: Object.keys(DOC_KIND_LABEL_) };
 }
 /** Move a vendor along its lifecycle. The final approval (active) is by someone other than the reviewer. */
 function apiVendorStatus_(p, user) {
@@ -247,17 +251,25 @@ function apiVendorStatus_(p, user) {
   });
   return apiVendorGet_({ partyId: v.party_id }, user);
 }
-/** Add or change a vendor document (licences, certificates) with its validity. p: {partyId, id?, doc_kind, doc_no, valid_from, valid_to, file_ref, verify?, remove?} */
+/**
+ * Record a vendor document (licences, certificates) with its validity, without a file. p: {partyId, id?, doc_kind, label?, doc_no, valid_to, remove?}
+ * Drop 17.2: kept in the party's documents (mdm.party_document); the scan is added on the party, which replaces this record.
+ */
 function apiVendorDocument_(p, user) {
   var v = dtVendorByParty_(p.partyId); if (!v) throw new DtError('not_found', 'Not found');
-  var d = p.id ? Store.get('mdm.vendor_document', p.id) : null;
-  if (!p.remove && !p.doc_kind) throw new DtError('invalid', 'invalid', [{ field: 'doc_kind', message: 'Pick the document' }]);
-  if (p.valid_from && p.valid_to && dtDay_(p.valid_to) < dtDay_(p.valid_from)) throw new DtError('invalid', 'invalid', [{ field: 'valid_to', message: 'Ends before it starts' }]);
+  var d = p.id ? Store.get('mdm.party_document', p.id) : null;
+  if (d && d.party_id !== v.party_id) throw new DtError('not_found', 'Not found');
+  if (!p.remove && !DOC_KIND_LABEL_[p.doc_kind]) throw new DtError('invalid', 'invalid', [{ field: 'doc_kind', message: 'Pick the document' }]);
+  var errs = [], dx = p.remove ? {} : dtDocExpiryIn_({ label: p.label, expires: !!p.valid_to, expires_on: p.valid_to }, errs, p.doc_kind, true);
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
   Tx.run('vendor_document', user, function (tx) {
-    if (p.remove && d) { tx.update('mdm.vendor_document', d.id, { deleted_at: new Date() }); return; }
-    var row = { vendor_party_id: v.party_id, doc_kind: p.doc_kind, doc_no: p.doc_no || '', valid_from: p.valid_from ? dtDay_(p.valid_from) : '', valid_to: p.valid_to ? dtDay_(p.valid_to) : '', file_ref: p.file_ref || '' };
-    if (p.verify) { row.verified_by = user.id; row.verified_on = dtDay_(); }
-    if (d) tx.update('mdm.vendor_document', d.id, row); else tx.insert('mdm.vendor_document', row);
+    if (p.remove && d) { tx.update('mdm.party_document', d.id, { status: 'replaced' }); tx.log('mdm.party', v.party_id, 'update', 'Document removed: ' + dtDocName_(d)); return; }
+    var row = Object.assign({ doc_kind: p.doc_kind, doc_no: String(p.doc_no || '').trim().toUpperCase() }, dx);
+    if (d) { tx.update('mdm.party_document', d.id, row); return; }
+    var same = function (x) { return x.doc_kind === row.doc_kind && (row.doc_kind !== 'other' || String(x.label || '').toLowerCase() === String(row.label || '').toLowerCase()); };
+    Store.find('mdm.party_document', function (x) { return x.party_id === v.party_id && x.status === 'active' && same(x); }).forEach(function (x) { tx.update('mdm.party_document', x.id, { status: 'replaced' }); });
+    tx.insert('mdm.party_document', Object.assign({ party_id: v.party_id, file_ref: '', file_name: '', mime_type: '', size_kb: '', uploaded_by: user.id, uploaded_at: new Date(), status: 'active' }, row));
+    tx.log('mdm.party', v.party_id, 'update', 'Document recorded without a file: ' + dtDocName_(row) + (row.expires ? ', valid until ' + dtYmd_(row.expires_on) : ''));
   });
   return apiVendorGet_({ partyId: v.party_id }, user);
 }
@@ -403,7 +415,7 @@ function dtSourcingNightly_(user) {
   });
   var ended = Store.find('purchase.vendor_contract', function (c) { return c.status === 'active' && dtDay_(c.valid_to) < today; });
   var lapsing = Store.find('purchase.vendor_contract', function (c) { return c.status === 'active' && dtDay_(c.valid_to) >= today && dtDay_(c.valid_to).getTime() === dtAddDays_(today, cWarn).getTime(); });
-  var docs = Store.find('mdm.vendor_document', function (d) { return d.valid_to && dtDay_(d.valid_to).getTime() === dtAddDays_(today, dWarn).getTime(); });
+  var docs = [];   // Drop 17.2: document expiry is the nightly job documents (DocExpiry.gs)
   var late = Store.find('purchase.purchase_order', function (o) { return o.written_approval_due && new Date(o.written_approval_due) < new Date(); });
   if (!ended.length && !lapsing.length && !docs.length && !late.length) return 0;
   Tx.run('sourcing_nightly', user, function (tx) {

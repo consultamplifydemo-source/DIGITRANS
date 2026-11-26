@@ -238,7 +238,7 @@ function apiPartySave_(p, user) {
   if (wantC && c.segment && L.segments.indexOf(c.segment) < 0) errs.push({ field: 'segment', message: 'Pick one of the listed values' });
   if (p.isVendor && !oldV && L.vendorCategories.indexOf(v.vendor_category) < 0) errs.push({ field: 'vendor_category', message: 'msg.required' });
   // Drop 7.1: documents filed with the party (GST certificate or no-GST declaration, PAN card, cancelled cheque for vendors)
-  var newDocs = typeof dtDocsIn_ === 'function' ? dtDocsIn_(p.documents, errs) : [];
+  var newDocs = typeof dtDocsIn_ === 'function' ? dtDocsIn_(p.documents, errs, true) : [];
   // Drop 7.2: a document the party does not have: ask for a waiver with a reason (top management decides)
   var waiverAsks = typeof dtWaiversIn_ === 'function' ? dtWaiversIn_(p.waivers, errs).filter(function (w) { return !newDocs.some(function (d) { return d.kind === w.kind; }); }) : [];
   if (!before && !p.fromImport && typeof dtDocsRequired_ === 'function' && dtDocsRequiredOn_(user)) {

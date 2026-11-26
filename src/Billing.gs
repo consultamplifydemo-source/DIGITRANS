@@ -78,7 +78,7 @@ function apiPbOrder_(p, user) {
     hrs = Store.find('ops.timesheet', function (t) { return t.project_id === x.id && t.status === 'approved' && dtBool_(t.billable) && !t.sales_order_id; }); var by = {}; hrs.forEach(function (t) { var r = rates[t.user_id] || dtNum_(d.default_rate); by[r] = (by[r] || 0) + dtNum_(t.hours); }); lines = Object.keys(by).map(function (r) { return { item_id: it.id, qty: dtR4_(by[r]), uom: it.sales_uom || it.base_uom, price: Number(r) }; }); if (!lines.length) throw new DtError('invalid', 'No approved hours to bill');
     if (!dtWholeOk_(it.sales_uom || it.base_uom, 0.5) && lines.some(function (l) { return Math.abs(l.qty - Math.round(l.qty)) > 1e-9; })) throw new DtError('invalid', it.name + ' is counted in whole numbers: use an item in hours');
   }
-  var r = apiOrderSave_({ customerId: cu.id, customer_po_no: d.customer_po || x.name, lines: lines }, user);
+  var r = apiOrderSave_({ customerId: cu.id, customer_po_no: d.customer_po || x.name, lines: lines, _agreed: true }, user);
   Tx.run('project_order', user, function (tx) { if (m) tx.update('ops.milestone', m.id, { sales_order_id: r.order.id, status: 'ordered' }); hrs.forEach(function (t) { tx.update('ops.timesheet', t.id, { sales_order_id: r.order.id }); }); });
   return { orderId: r.order.id, orderNo: r.order.no };
 }
@@ -162,7 +162,7 @@ function dtCtBillOne_(c, user) {
   var every = CT_EVERY_[c.bill_every], cu = dtCustomerByParty_(c.party_id); if (!every || !c.next_bill_on || !cu) return '';
   var from = dtDay_(c.period_from), day = dtDay_(c.start_on).getDate(), to = dtAddDays_(dtCtMonths_(from, every, day), -1); if (c.end_on && from > dtDay_(c.end_on)) return '';
   var full = Math.round((to - from) / 864e5) + 1, cut = c.end_on && dtDay_(c.end_on) < to ? dtDay_(c.end_on) : null, share = cut ? (Math.round((cut - from) / 864e5) + 1) / full : 1, made = Store.find('sales.contract_bill', function (b) { return b.contract_id === c.id && dtYmd_(b.period_from) === dtYmd_(from); })[0], oid = made ? made.sales_order_id : '', no = '';
-  if (!oid) { var r = apiOrderSave_({ customerId: cu.id, customer_po_no: c.contract_no + ' ' + dtYmd_(from) + '/' + dtYmd_(cut || to), lines: dtCtLines_(c.id).map(function (l) { return { item_id: l.item_id, qty: dtNum_(l.qty), uom: l.uom_code, amount: Ledger.r2(dtNum_(l.qty) * dtNum_(l.price) * share) }; }) }, user); oid = r.order.id; no = r.order.no; }
+  if (!oid) { var r = apiOrderSave_({ _agreed: true, customerId: cu.id, customer_po_no: c.contract_no + ' ' + dtYmd_(from) + '/' + dtYmd_(cut || to), lines: dtCtLines_(c.id).map(function (l) { return { item_id: l.item_id, qty: dtNum_(l.qty), uom: l.uom_code, amount: Ledger.r2(dtNum_(l.qty) * dtNum_(l.price) * share) }; }) }, user); oid = r.order.id; no = r.order.no; }
   var nf = dtCtMonths_(from, every, day), nb = dtBool_(c.in_arrears) ? dtAddDays_(dtCtMonths_(nf, every, day), -1) : nf; if (c.end_on) { if (nf > dtDay_(c.end_on)) nb = ''; else if (dtBool_(c.in_arrears) && nb > dtDay_(c.end_on)) nb = dtDay_(c.end_on); }
   Tx.run('contract_bill', user, function (tx) { if (!made) tx.insert('sales.contract_bill', { contract_id: c.id, period_from: from, period_to: cut || to, sales_order_id: oid }); tx.update('sales.contract', c.id, { period_from: nf, next_bill_on: nb, last_problem: '' }); if (c.owner_user_id && c.owner_user_id !== user.id) dtNotify_(tx, c.owner_user_id, 'Order made for contract ' + c.contract_no + ' · ' + (dtParty_(c.party_id).name || '') + ': confirm and bill it', 'contracts2|sales.contract|' + c.id); });
   return no;

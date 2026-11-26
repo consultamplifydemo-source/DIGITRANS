@@ -15,7 +15,8 @@ var DOC_ACTIONS = {
   'parties.waiverAsk': { fn: function (p, u) { return apiPartyWaiverAsk_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit'] }
 };
 
-var DOC_KIND_LABEL_ = { gst_certificate: 'GST registration certificate', no_gst_declaration: 'declaration of no GST registration', pan_card: 'PAN card copy', cancelled_cheque: 'cancelled cheque', other: 'document' };
+var DOC_KIND_LABEL_ = { gst_certificate: 'GST registration certificate', no_gst_declaration: 'declaration of no GST registration', pan_card: 'PAN card copy', cancelled_cheque: 'cancelled cheque',
+  msme_udyam: 'Udyam (MSME) certificate', fssai: 'FSSAI licence', drug_licence: 'drug licence', pollution_consent: 'pollution control consent', trade_licence: 'trade licence', iso_certificate: 'ISO certificate', agreement: 'agreement', other: 'document' };
 var DOC_MIMES_ = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 var DOC_MAX_KB_ = 5120;
 
@@ -91,14 +92,15 @@ function dtWaiversOut_(partyId) {
 }
 
 /** Check files sent from the screen: [{kind, dataUrl, fileName, doc_no}] → [{kind, mime, bytes, ext, fileName, doc_no, kb}]. */
-function dtDocsIn_(list, errs) {
+function dtDocsIn_(list, errs, party) {   // party: a party document (Drop 17.2: label and expiry); others only check the file
   return (list || []).filter(function (d) { return d && d.dataUrl; }).map(function (d) {
     var m = /^data:([a-z\/+.-]+);base64,(.+)$/i.exec(String(d.dataUrl)), field = 'doc_' + d.kind;
     if (!DOC_KIND_LABEL_[d.kind]) { errs.push({ field: field, message: 'Pick what the document is' }); return null; }
     if (!m || !DOC_MIMES_[m[1].toLowerCase()]) { errs.push({ field: field, message: 'Attach a PDF or a photo (JPG, PNG)' }); return null; }
     var bytes = Utilities.base64Decode(m[2]), kb = Math.ceil(bytes.length / 1024);
     if (kb > DOC_MAX_KB_) { errs.push({ field: field, message: 'The file is ' + Math.round(kb / 1024) + ' MB: at most 5 MB' }); return null; }
-    return { kind: d.kind, mime: m[1].toLowerCase(), ext: DOC_MIMES_[m[1].toLowerCase()], bytes: bytes, kb: kb, fileName: String(d.fileName || ''), doc_no: String(d.doc_no || '').trim().toUpperCase() };
+    var dx = party && typeof dtDocExpiryIn_ === 'function' ? dtDocExpiryIn_(d, errs, d.kind, false) : {};   // Drop 17.2: label of an other document, expiry
+    return { kind: d.kind, mime: m[1].toLowerCase(), ext: DOC_MIMES_[m[1].toLowerCase()], bytes: bytes, kb: kb, fileName: String(d.fileName || ''), doc_no: String(d.doc_no || '').trim().toUpperCase(), dx: dx };
   }).filter(Boolean);
 }
 
@@ -114,40 +116,46 @@ function dtPartyFolder_(name) {
 function dtDocsToDrive_(docs, partyName) {
   var folder = dtPartyFolder_(partyName), stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HHmm');
   return docs.map(function (d) {
-    var label = partyName + ' - ' + DOC_KIND_LABEL_[d.kind].replace(/^./, function (c) { return c.toUpperCase(); }) + ' - ' + stamp + '.' + d.ext;
+    var label = partyName + ' - ' + String((d.dx && d.dx.label) || DOC_KIND_LABEL_[d.kind]).replace(/[\\\/:*?"<>|]/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }) + ' - ' + stamp + '.' + d.ext;
     var f = folder.createFile(Utilities.newBlob(d.bytes, d.mime, label));
     try { f.setDescription('DigiTrans · ' + DOC_KIND_LABEL_[d.kind] + (d.doc_no ? ' · ' + d.doc_no : '') + (d.fileName ? ' · uploaded as ' + d.fileName : '')); } catch (e) { /* not essential */ }
-    return { kind: d.kind, fileId: f.getId(), name: label, mime: d.mime, kb: d.kb, doc_no: d.doc_no };
+    return { kind: d.kind, fileId: f.getId(), name: label, mime: d.mime, kb: d.kb, doc_no: d.doc_no, dx: d.dx || {} };
   });
 }
 function dtDocsTrash_(filed) { (filed || []).forEach(function (f) { try { DriveApp.getFileById(f.fileId).setTrashed(true); } catch (e) { /* already gone */ } }); }
 function dtDocsRecord_(tx, user, partyId, filed) {
   filed.forEach(function (f) {
-    Store.find('mdm.party_document', function (d) { return d.party_id === partyId && d.doc_kind === f.kind && ['active', 'waiver_requested', 'waived', 'waiver_refused'].indexOf(d.status) >= 0; })
+    // a newer file replaces the one of the same kind; other documents only the one with the same label (Drop 17.2)
+    var same = function (d) { return d.doc_kind === f.kind && (f.kind !== 'other' || String(d.label || '').toLowerCase() === String(f.dx.label || '').toLowerCase()); };
+    Store.find('mdm.party_document', function (d) { return d.party_id === partyId && same(d) && ['active', 'waiver_requested', 'waived', 'waiver_refused'].indexOf(d.status) >= 0; })
       .forEach(function (d) { tx.update('mdm.party_document', d.id, { status: 'replaced' }); if (d.status === 'waiver_requested') dtWaiverWithdraw_(tx, d.id); });
-    var row = tx.insert('mdm.party_document', { party_id: partyId, doc_kind: f.kind, doc_no: f.doc_no, file_ref: f.fileId, file_name: f.name, mime_type: f.mime, size_kb: f.kb, uploaded_by: user.id, uploaded_at: new Date(), status: 'active' });
-    tx.log('mdm.party', partyId, 'update', 'Document filed: ' + DOC_KIND_LABEL_[f.kind] + ' (' + f.name + ')');
+    var row = tx.insert('mdm.party_document', Object.assign({ party_id: partyId, doc_kind: f.kind, doc_no: f.doc_no, file_ref: f.fileId, file_name: f.name, mime_type: f.mime, size_kb: f.kb, uploaded_by: user.id, uploaded_at: new Date(), status: 'active' }, f.dx || {}));
+    tx.log('mdm.party', partyId, 'update', 'Document filed: ' + (f.dx && f.dx.label || DOC_KIND_LABEL_[f.kind]) + ' (' + f.name + ')' + (f.dx && f.dx.expires ? ', valid until ' + dtYmd_(f.dx.expires_on) : ''));
     return row;
   });
 }
 
 function dtDocsOut_(partyId, user) {
   var names = dtNames_();
+  var today = dtDay_(), remind = typeof dtDxRemindDays_ === 'function' ? dtDxRemindDays_(user) : 30;
   return Store.find('mdm.party_document', function (d) { return d.party_id === partyId && d.status === 'active'; }).map(function (d) {
-    return { id: d.id, kind: d.doc_kind, label: DOC_KIND_LABEL_[d.doc_kind], no: d.doc_no || '', name: d.file_name, kb: dtNum_(d.size_kb), by: names[d.uploaded_by], at: d.uploaded_at };
+    return { id: d.id, kind: d.doc_kind, label: DOC_KIND_LABEL_[d.doc_kind], title: d.label || '', no: d.doc_no || '', name: d.file_name, kb: dtNum_(d.size_kb), by: names[d.uploaded_by], at: d.uploaded_at,
+      noFile: !d.file_ref, expires: dtBool_(d.expires), expiresOn: d.expires_on ? dtYmd_(d.expires_on) : '', state: typeof dtDocState_ === 'function' ? dtDocState_(d, today, remind) : '' };
   });
 }
 
 function apiPartyDocs_(p, user) {
   var pt = Store.get('mdm.party', p.partyId); if (!pt) throw new DtError('not_found', 'Not found');
+  var dx = typeof dtDocExpired_ === 'function' && Config.has('mdm.party_doc_exception');
   return { documents: dtDocsOut_(pt.id, user), waivers: dtWaiversOut_(pt.id), required: dtDocsRequired_({ gstin: pt.gstin, isVendor: dtBool_(pt.is_vendor) }), missing: dtDocsRequiredOn_(user) ? dtDocsMissing_(pt) : [],
-    canRetrieve: user.can('mdm.party.documents'), mandatory: dtDocsRequiredOn_(user) };
+    canRetrieve: user.can('mdm.party.documents'), mandatory: dtDocsRequiredOn_(user), kinds: Object.keys(DOC_KIND_LABEL_),
+    expired: dx ? dtDocExpired_(pt.id) : [], exception: dx ? dtDocException_(pt.id) : null, expiryMode: dx ? dtDxMode_(user) : 'off' };
 }
 
 /** Add or replace one or more documents of an existing party: {partyId, documents:[{kind, dataUrl, fileName, doc_no}]}. */
 function apiPartyDocAdd_(p, user) {
   var pt = Store.get('mdm.party', p.partyId); if (!pt) throw new DtError('not_found', 'Not found');
-  var errs = [], docs = dtDocsIn_(p.documents, errs);
+  var errs = [], docs = dtDocsIn_(p.documents, errs, true);
   if (!docs.length && !errs.length) errs.push({ field: 'documents', message: 'Attach a file' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var filed = dtDocsToDrive_(docs, pt.name);
@@ -159,6 +167,7 @@ function apiPartyDocAdd_(p, user) {
 function apiPartyDocGet_(p, user) {
   var d = Store.get('mdm.party_document', p.id); if (!d) throw new DtError('not_found', 'Not found');
   var f;
+  if (!d.file_ref) throw new DtError('not_found', 'No file was filed for this document yet');
   try { f = DriveApp.getFileById(d.file_ref); } catch (e) { throw new DtError('not_found', 'The file is no longer in Drive'); }
   var blob = f.getBlob();
   Tx.run('party_document_open', user, function (tx) { tx.log('mdm.party', d.party_id, 'export', 'Document opened: ' + d.file_name); });

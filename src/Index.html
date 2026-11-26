@@ -358,10 +358,10 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 function ms(name, extra) { return '<span class="ms" aria-hidden="true"' + (extra ? ' style="' + extra + '"' : '') + '>' + esc(name) + '</span>'; }
 function $(sel) { return document.querySelector(sel); }
 function busy(on) { $('#busy').hidden = !on; }
-function toast(msg, icon) {
+function toast(msg, icon, ms_) {
   var d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
   d.innerHTML = ms(icon || 'check_circle') + '<span>' + esc(msg) + '</span>'; document.body.appendChild(d);
-  setTimeout(function () { d.remove(); }, 2600);
+  setTimeout(function () { d.remove(); }, ms_ || 2600);
 }
 function call(action, payload, done, fail) {
   busy(true);
@@ -374,11 +374,13 @@ function call(action, payload, done, fail) {
       (fail || showErrors)(r.errors || [], r); return;
     }
     if (fired) gateDone();
+    (r.notes || []).forEach(function (n) { toast(n, 'warning', 8000); });   // Drop 17.2: warnings that did not stop the save
     done && done(r.data);
     if (fired) armGates();
   }).withFailureHandler(function (e) { busy(false); showErrors([{ message: (e && e.message) || 'No connection' }]); }).api(action, payload || {}, S.token);
 }
 function showErrors(errs) {
+  var dx = errs.filter(function (e) { return e.docExpired; })[0]; if (dx) { dxPop(dx.docExpired, dx.message); return; }   // Drop 17.2
   document.querySelectorAll('.err').forEach(function (e) { e.remove(); });
   var shown = false;
   errs.forEach(function (e) {
@@ -1486,8 +1488,8 @@ function drawApprovals() {
   $('#app').innerHTML = bar(T('page.approvals', 'Waiting for you'), 'thumb_up', true) + '<main>' + (rows.length ? rows.map(function (a, i) {
     return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.title) + '</b><br><span class="muted">' + esc(a.waiver ? opt(a.order.kind || '') || a.order.no : a.order.no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
       '<div class="row">' + ms('storefront', 'color:#8A3B0B') + '<b>' + esc(a.order.customer) + '</b></div>' +
-      (a.reason ? '<div class="banner bad">' + ms(a.waiver ? 'gpp_maybe' : 'credit_card_off') + '<span>' + esc(a.reason) + '</span></div>' : '') +
-      (a.waiver ? '<button class="linkbtn" onclick="openParty(\'' + a.party.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + ' · ' + esc(a.order.customer) + '</button>' : '') +
+      (a.reason ? '<div class="banner bad">' + ms(a.waiver ? 'gpp_maybe' : a.expiry ? 'event_busy' : 'credit_card_off') + '<span>' + esc(a.reason) + '</span></div>' : '') +
+      ((a.waiver || a.expiry) ? '<button class="linkbtn" onclick="openParty(\'' + a.party.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + ' · ' + esc(a.order.customer) + '</button>' : '') +
       '<div class="list">' + a.lines.map(function (l) { return '<div class="item"><span class="grow">' + esc(l.item) + '<br><span class="muted">' + l.qty + ' × ' + money(l.list) + '</span></span>' + (l.pct ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">−' + l.pct + '%</span>' : '') + '<b>' + money(l.net) + '</b></div>'; }).join('') + '</div>' +
       fld('ac' + i, T('field.comment', 'Comment'), '', '', 'comment') +
       '<div class="row"><button class="btn ghost grow" style="color:#9A3412" onclick="decide(' + i + ',\'reject\')">' + ms('thumb_down') + esc(I('reject').caption) + '</button>' +
@@ -2474,14 +2476,14 @@ PAGES.vendorView = function () {
     '<button class="btn ghost" onclick="openParty(\'' + d.partyId + '\')">' + ms('badge') + esc(I('party').caption) + '</button></div>';
   // documents
   html += '<div class="card"><b class="row">' + ms('description') + esc(T('field.documents', 'Documents')) + '</b><div class="list">' + d.documents.map(function (x) {
-    return '<div class="item"><span class="grow"><b>' + esc(opt(x.kind)) + '</b> ' + esc(x.no) + '<br><span class="muted">' + (x.from ? fdate(x.from) : '') + (x.to ? ' – ' + fdate(x.to) : '') + (x.verifiedBy ? ' · ' + ms('verified', 'font-size:14px') + ' ' + esc(x.verifiedBy) : '') + '</span></span>' +
+    return '<div class="item"><span class="grow"><b>' + esc(x.title || opt(x.kind)) + '</b> ' + esc(x.no) + '<br><span class="muted">' + (x.to ? esc(T('dx.expires_on', 'Valid until')) + ' ' + fdate(x.to) : '') + (x.by ? ' · ' + esc(x.by) : '') + '</span>' + (x.noFile ? ' <span class="chip">' + esc(T('dx.no_file', 'No file yet')) + '</span>' : '') + '</span>' +
       (x.lapsed ? '<span class="chip" style="background:#FDE2E1;color:#9A1C1C">' + esc(opt('expired')) + '</span>' : x.lapsing ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('field.ending', 'Ending soon')) + '</span>' : '') +
       (d.canEdit ? '<button class="iconbtn" aria-label="' + esc(I('cancel').caption) + '" onclick="vendorDocDel(\'' + x.id + '\')">' + ms('delete', 'color:#9A3412') + '</button>' : '') + '</div>';
   }).join('') + '</div>' +
-    (d.canEdit ? '<div class="line">' + sel('vd_kind', T('field.document', 'Document'), [['', '—']].concat(d.docKinds.map(function (k) { return [k, opt(k)]; })), '', 'doc_kind') + fld('vd_no', T('field.number', 'Number'), '', '', 'doc_no') +
-      '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('settings.from', 'From')) + '<input id="vd_from" type="date"></label><label>' + esc(T('field.to', 'To')) + '<input id="vd_to" type="date" data-f="valid_to"></label></div>' +
-      '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="vd_ok" style="width:24px;height:24px">' + esc(T('field.seen_original', 'I have seen the original')) + '</label>' +
-      '<button class="btn" onclick="vendorDoc()">' + ms('add') + esc(I('save').caption) + '</button></div>' : '') + '</div>';
+    (d.canEdit ? '<div class="line">' + sel('vd_kind', T('field.document', 'Document'), [['', '—']].concat(d.docKinds.map(function (k) { return [k, opt(k)]; })), '', 'doc_kind') + fld('vd_label', T('dx.label', 'What the document is'), '', '', 'label_other') + fld('vd_no', T('field.number', 'Number'), '', '', 'doc_no') +
+      '<label class="f">' + esc(T('dx.expires_on', 'Valid until')) + '<input id="vd_to" type="date" data-f="expires_on_' + 'other"></label>' +
+      '<button class="btn" onclick="vendorDoc()">' + ms('add') + esc(I('save').caption) + '</button></div>' : '') +
+    '<button class="btn ghost" onclick="openParty(\'' + d.partyId + '\')">' + ms('folder_open') + esc(T('dx.upload', 'Upload the new document')) + '</button></div>';
   // items
   html += '<div class="card"><b class="row">' + ms('inventory_2') + esc(T('field.supplies', 'Items this vendor may supply')) + '</b><div id="vitems" class="list"></div>' +
     (d.canEdit ? '<select style="min-height:48px;border-radius:12px;font:inherit" onchange="if(this.value){S.vItems.push({item_id:this.value,preference:S.vItems.length+1});drawVItems();}this.value=\'\'">' + itemOpts(d.allItems, '+ ' + I('item').caption) + '</select><button class="btn" onclick="vendorItems()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>';
@@ -2503,7 +2505,7 @@ function vendorStep(to) {
   if (['suspended', 'blacklisted', 'watch', 'temporary'].indexOf(to) >= 0 || (to === 'active' && S.vd.status === 'suspended')) { p.reason = ask(T('field.reason', 'Why')); if (p.reason === null) return; }
   call('vendors.status', p, function (d) { S.vd = d; PAGES.vendorView(); toast(stText(d.status), 'storefront'); });
 }
-function vendorDoc() { call('vendors.document', { partyId: S.vd.partyId, doc_kind: v('vd_kind'), doc_no: v('vd_no'), valid_from: v('vd_from'), valid_to: v('vd_to'), verify: $('#vd_ok').checked }, function (d) { S.vd = d; PAGES.vendorView(); toast(T('msg.saved', 'Saved')); }); }
+function vendorDoc() { call('vendors.document', { partyId: S.vd.partyId, doc_kind: v('vd_kind'), label: v('vd_label'), doc_no: v('vd_no'), valid_to: v('vd_to') }, function (d) { S.vd = d; PAGES.vendorView(); toast(T('msg.saved', 'Saved')); }); }
 function vendorDocDel(id) { if (!confirm(T('msg.remove', 'Remove?'))) return; call('vendors.document', { partyId: S.vd.partyId, id: id, remove: true }, function (d) { S.vd = d; PAGES.vendorView(); }); }
 function vendorItems() { call('vendors.items', { partyId: S.vd.partyId, items: S.vItems }, function (d) { S.vd = d; S.vItems = d.items.map(function (x) { return { item_id: x.item_id, preference: x.preference, lead_time_days: x.lead, min_order_qty: x.moq }; }); PAGES.vendorView(); toast(T('msg.saved', 'Saved')); }); }
 
@@ -4008,11 +4010,13 @@ function drawPartyDocs() {
   var x = S.pf, d = S.pdocs;
   if (!x.id) { el.innerHTML = docInputs('pf', docSlots(!!x.isVendor, v('p_gstin') || x.gstin), S.pfDocs, S.pd.docsRequired); return; }
   if (!d) { el.innerHTML = '<span class="muted">…</span>'; return; }
-  el.innerHTML = '<b class="row">' + ms('folder_open') + esc(T('field.documents', 'Documents')) + '</b>' +
+  el.innerHTML = '<b class="row">' + ms('folder_open') + esc(T('field.documents', 'Documents')) + '</b>' + dxBanner(d, x.id) +
     (d.missing.length ? '<div class="banner bad">' + ms('error') + '<span>' + esc(T('msg.docs_missing', 'Missing')) + ': ' + d.missing.map(function (k) { return esc(opt(k)); }).join(', ') + '</span></div>' : '') +
     (d.documents.length ? '<div class="list">' + d.documents.map(function (f) {
-      return '<div class="item">' + ms(/pdf$/i.test(f.name) ? 'picture_as_pdf' : 'image', 'color:#4D5450') + '<span class="grow"><b>' + esc(opt(f.kind)) + '</b>' + (f.no ? ' · ' + esc(f.no) : '') + '<br><span class="muted">' + esc(f.by || '') + ' · ' + fdate(f.at) + '</span></span>' +
-        (d.canRetrieve ? '<button class="mini" onclick="viewDoc(\'' + f.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>';
+      return '<div class="item">' + ms(f.noFile ? 'draft' : /pdf$/i.test(f.name) ? 'picture_as_pdf' : 'image', 'color:#4D5450') + '<span class="grow"><b>' + esc(f.title || opt(f.kind)) + '</b>' + (f.no ? ' · ' + esc(f.no) : '') + '<br><span class="muted">' + esc(f.by || '') + ' · ' + fdate(f.at) + '</span>' +
+        (f.expires ? '<br>' + dxChip(f) : '') + (f.noFile ? ' <span class="chip">' + esc(T('dx.no_file', 'No file yet')) + '</span>' : '') + '</span>' +
+        (S.pd && S.pd.can && (S.pd.can.party || S.pd.can.create || S.pd.can.customer || S.pd.can.vendor || S.pd.can.verify) ? '<button class="mini" onclick="dxEdit(\'' + f.id + '\')">' + ms('event', 'font-size:18px') + esc(T('dx.expires_on', 'Valid until')) + '</button>' : '') +
+        (d.canRetrieve && !f.noFile ? '<button class="mini" onclick="viewDoc(\'' + f.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>';
     }).join('') + '</div>' : '') +
     waiverRows(d.waivers) + (function () {
       var pend = {}; (d.waivers || []).forEach(function (w) { if (w.status === 'waiver_requested') pend[w.kind] = true; });
@@ -4022,12 +4026,17 @@ function drawPartyDocs() {
         '<label class="f">' + esc(T('field.waiver_reason', 'Why the party cannot give it')) + '<input id="pw_reason" data-f="waiver_' + can[0] + '"></label>' +
         '<button class="btn ghost" onclick="sendWaiver()">' + ms('send') + esc(I('send').caption) + '</button></div>' : '';
     })() +
-    '<label class="f" data-f="documents">' + esc(T('action.attach', 'Attach')) + '<span class="row"><select id="pd_kind" class="grow">' + ['gst_certificate', 'no_gst_declaration', 'pan_card', 'cancelled_cheque', 'other'].map(function (k) { return '<option value="' + k + '"' + (d.missing[0] === k ? ' selected' : '') + '>' + esc(opt(k)) + '</option>'; }).join('') + '</select></span>' +
-    '<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onchange="S.addDocs={};S.addKind=v(\'pd_kind\');readDoc(this.files[0],v(\'pd_kind\'),\'ad\')"></label>';
+    '<div class="line"><b class="row">' + ms('upload_file') + esc(T('dx.add', 'Add a document')) + '</b>' +
+    '<label class="f">' + esc(T('field.document', 'Document')) + '<select id="pd_kind" onchange="dxKind()">' + (d.kinds || ['gst_certificate', 'no_gst_declaration', 'pan_card', 'cancelled_cheque', 'other']).map(function (k) { return '<option value="' + k + '"' + (d.missing[0] === k ? ' selected' : '') + '>' + esc(opt(k)) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f" id="pd_labelf" data-f="label_other" hidden>' + esc(T('dx.label', 'What the document is')) + '<input id="pd_label" placeholder="' + esc(T('dx.label_eg', 'e.g. Factory licence')) + '"></label>' +
+    dxExpiryInputs('pd', false, '') +
+    '<label class="f" data-f="documents">' + esc(T('action.attach', 'Attach')) + '<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onchange="S.addDocs={};S.addKind=v(\'pd_kind\');readDoc(this.files[0],v(\'pd_kind\'),\'ad\')"></label>' +
+    (d.expired && d.expired.length ? '<span class="muted">' + esc(T('dx.renew_hint', 'Upload the renewed document here: it replaces the expired one and new business starts again.')) + '</span>' : '') + '</div>';
+  dxKind();
 }
 function loadPartyDocs() { if (!S.pf || !S.pf.id) { drawPartyDocs(); return; } call('parties.docs', { partyId: S.pf.id }, function (d) { S.pdocs = d; drawPartyDocs(); }, function () { var el = $('#pdocs'); if (el) el.remove(); }); }
 function sendAddDocs() {
-  var docs = Object.keys(S.addDocs).map(function (k) { return S.addDocs[k]; });
+  var docs = Object.keys(S.addDocs).map(function (k) { var x = S.addDocs[k]; if ($('#pd_kind')) Object.assign(x, { label: v('pd_label'), expires: !!($('#pd_exp') && $('#pd_exp').checked), expires_on: v('pd_expon') }); return x; });
   call('parties.docAdd', { partyId: (S.vp && S.vp.partyId) || S.pf.id, documents: docs }, function (d) {
     toast(T('msg.saved', 'Saved'), 'folder_open');
     if (S.vp && S.vp.partyId) { S.vp = null; PAGES.verifyParties(); } else { S.pdocs = d; drawPartyDocs(); }
@@ -10144,6 +10153,58 @@ function saveLic() { var f = S.lf3, p = { id: f.id, version: f.version, files: S
 PAGES.licenceView = function () { var l = S.lv2.licence; $('#app').innerHTML = bar(l.name, 'workspace_premium', true) + '<main><div class="card list"><div class="row"><b class="grow">' + esc(l.authority) + '</b>' + stChip(l.state) + '</div>' + (l.no ? kv(rdT('no', 'Number'), esc(l.no)) : '') + (l.branch ? kv(T('field.branch', 'Branch'), esc(l.branch)) : '') + (l.from ? kv(tkT('start_on', 'From'), fdate(l.from)) : '') + kv(bgT('until', 'Until'), l.to ? fdate(l.to) : esc(bgT('no_end', 'no end'))) + kv(svT('who', 'Who looks after it'), esc(l.who)) + (l.fee !== '' ? kv(rdT('fee', 'Fee'), money(l.fee)) : '') + (l.note ? '<span style="white-space:pre-wrap">' + esc(l.note) + '</span>' : '') + wkFileLinks(l.files, 'lic.file', { id: l.id }) + '</div>' + (l.canEdit ? '<div class="row wrap noprint"><button class="btn grow" onclick="licEv(\'renewed\')">' + ms('autorenew') + esc(opt('renewed')) + '</button><button class="btn ghost grow" onclick="licEv(\'\')">' + ms('edit_note') + esc(rdT('event', 'Record something')) + '</button><button class="btn ghost grow" onclick="licEdit()">' + ms('edit') + esc(I('edit').caption) + '</button></div>' : '') + '<div class="card list"><b>' + esc(srT('history', 'History')) + '</b>' + (l.events.map(function (e) { return '<div class="item" style="flex-direction:column;align-items:stretch;gap:2px"><span><b>' + esc(opt(e.kind)) + '</b> <span class="muted">' + wkTime(e.at) + ' · ' + esc(e.by) + '</span></span><span>' + esc(e.note) + '</span>' + wkFileLinks(e.files, 'lic.file', { id: l.id }) + '</div>'; }).join('') || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>'; };
 function licEv(k) { S.licK = k; openModal(k ? opt('renewed') : rdT('event', 'Record something'), 'edit_note', (k ? fld('le_t', bgT('until', 'Until'), '', ' type="date"', 'to') + fld('le_no', rdT('no_new', 'New number, if it changed'), '', '', 'no') : sel('le_k', svT('kind', 'Kind'), opts(['applied', 'inspected', 'noted', 'closed']), 'noted', 'kind')) + fld('le_n', T('field.note', 'Note'), '', '', 'note') + '<div class="row">' + wkFileBox() + '</div><button class="btn" onclick="saveLicEv()">' + ms('save') + esc(I('save').caption) + '</button>'); }
 function saveLicEv() { call('lic.event', { id: S.lv2.licence.id, version: S.lv2.licence.version, kind: S.licK || v('le_k'), to: $('#le_t') ? v('le_t') : '', no: $('#le_no') ? v('le_no') : '', note: v('le_n'), files: S.wkF }, function (d) { closeModal(); S.lv2 = d; PAGES.licenceView(); toast(T('msg.saved', 'Saved'), 'workspace_premium'); }); }
+
+/* ---------------------------------------------------------------- Drop 17.2: party documents that expire */
+function dxChip(f) {
+  var st = f.state, c = st === 'expired' ? 'background:#FDE2E1;color:#9A1C1C' : st === 'soon' ? 'background:#FFF4E0;color:#8A4B06' : 'background:#E5F2E3;color:#2F6B27';
+  return '<span class="chip" style="' + c + '">' + ms(st === 'expired' ? 'event_busy' : st === 'soon' ? 'schedule' : 'event_available', 'font-size:14px') + ' ' +
+    esc(st === 'expired' ? T('dx.expired', 'Expired') : st === 'soon' ? T('dx.soon', 'Expires soon') : T('dx.expires_on', 'Valid until')) + ' · ' + fdate(f.expiresOn) + '</span>';
+}
+function dxExpiryInputs(prefix, on, date) {
+  return '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="' + prefix + '_exp" style="width:24px;height:24px"' + (on ? ' checked' : '') +
+    ' onchange="var f=$(\'#' + prefix + '_expf\');if(f)f.hidden=!this.checked">' + esc(T('dx.expires', 'This document expires')) + '</label>' +
+    '<label class="f" id="' + prefix + '_expf" data-f="expires_on_' + (prefix === 'pd' ? (v('pd_kind') || 'other') : 'x') + '"' + (on ? '' : ' hidden') + '>' + esc(T('dx.expires_on', 'Valid until')) + '<input id="' + prefix + '_expon" type="date" value="' + esc(date || '') + '"></label>';
+}
+function dxKind() {
+  var k = v('pd_kind'), f = $('#pd_labelf'); if (f) f.hidden = k !== 'other';
+  var e = $('#pd_expf'); if (e) e.setAttribute('data-f', 'expires_on_' + k); if (f) f.setAttribute('data-f', 'label_' + k);
+}
+function dxBanner(d, partyId) {
+  if (!d.expired || !d.expired.length) return '';
+  var ex = d.exception, stop = d.expiryMode === 'block' && !(ex && ex.running);
+  return '<div class="banner ' + (stop ? 'bad' : 'warn') + '" style="flex-wrap:wrap">' + ms('event_busy') + '<span style="flex:1 1 220px;min-width:0"><b>' + esc(T('dx.banner', 'Documents expired')) + ':</b> ' +
+    d.expired.map(function (x) { return esc(x.name) + ' (' + fdate(x.expiresOn) + ')'; }).join(', ') + '<br>' +
+    esc(stop ? T('dx.blocked', 'New business with this party is stopped until the expired documents are replaced.') : T('dx.warned', 'These documents have expired. Ask the party for the renewed ones.')) +
+    (ex ? '<br><b>' + esc(ex.running ? T('dx.allowed', 'Allowed to carry on until') + ' ' + fdate(ex.until) : T('dx.waiting', 'Waiting for a decision to carry on')) + '</b>' + (ex.decidedBy ? ' · ' + esc(ex.decidedBy) : '') : '') + '</span>' +
+    (!ex && d.expiryMode !== 'off' ? '<button class="btn ghost" onclick="dxAsk(\'' + partyId + '\')">' + ms('forward_to_inbox') + esc(T('dx.ask', 'Ask to carry on')) + '</button>' : '') + '</div>';
+}
+function dxEdit(id) {
+  var f = ((S.pdocs || {}).documents || []).filter(function (x) { return x.id === id; })[0]; if (!f) return;
+  openModal(f.title || opt(f.kind), 'event', (f.kind === 'other' ? fld('dxe_label', T('dx.label', 'What the document is'), f.title || '', '', 'label_other') : '') + dxExpiryInputs('dxe', f.expires, f.expiresOn) +
+    '<button class="btn" onclick="dxSaveEdit(\'' + id + '\')">' + ms('save') + esc(I('save').caption) + '</button>');
+}
+function dxSaveEdit(id) {
+  call('parties.docExpiry', { id: id, label: v('dxe_label'), expires: $('#dxe_exp').checked, expires_on: v('dxe_expon') }, function (d) { closeModal(); S.pdocs = d; drawPartyDocs(); toast(T('msg.saved', 'Saved')); });
+}
+/* A save stopped because the party's documents have expired: what expired, upload, or ask to carry on. */
+function dxPop(x, msg) {
+  openModal(T('dx.banner', 'Documents expired'), 'event_busy', '<p><b>' + esc(x.name) + '</b></p><div class="list">' + x.docs.map(function (dd) { return '<div class="item">' + ms('event_busy', 'color:#9A1C1C') + '<span class="grow"><b>' + esc(dd.name) + '</b><br><span class="muted">' + esc(T('dx.expires_on', 'Valid until')) + ' ' + fdate(dd.expiresOn) + '</span></span></div>'; }).join('') + '</div>' +
+    '<p>' + esc(T('dx.blocked', 'New business with this party is stopped until the expired documents are replaced.')) + '</p>' +
+    (x.waiting ? '<div class="banner warn">' + ms('hourglass_top') + '<span>' + esc(T('dx.waiting', 'Waiting for a decision to carry on')) + '</span></div>' : '<button class="btn" onclick="dxAsk(\'' + x.partyId + '\')">' + ms('forward_to_inbox') + esc(T('dx.ask', 'Ask to carry on')) + '</button>') +
+    '<button class="btn ghost" onclick="closeModal();openParty(\'' + x.partyId + '\')">' + ms('upload_file') + esc(T('dx.upload', 'Upload the new document')) + '</button>');
+}
+function dxAsk(partyId) {
+  var t = new Date(); t.setDate(t.getDate() + 7); var d7 = t.toISOString().slice(0, 10);
+  openModal(T('dx.ask', 'Ask to carry on'), 'forward_to_inbox', '<label class="f" data-f="until">' + esc(T('dx.until', 'Carry on until')) + '<input id="dxa_until" type="date" value="' + d7 + '"></label>' +
+    '<label class="f" data-f="reason">' + esc(T('field.reason', 'Reason')) + '<textarea id="dxa_reason" rows="3"></textarea></label>' +
+    '<button class="btn" onclick="dxSendAsk(\'' + partyId + '\')">' + ms('send') + esc(I('send').caption) + '</button>');
+}
+function dxSendAsk(partyId) {
+  call('parties.expiryAsk', { partyId: partyId, until: v('dxa_until'), reason: $('#dxa_reason').value }, function (r) {
+    closeModal(); toast(T('dx.asked', 'Sent for a decision') + (r.sentTo && r.sentTo.length ? ': ' + r.sentTo.join(', ') : ''), 'send', 5000);
+    if (S.pf && S.pf.id === partyId && $('#pdocs')) { S.pdocs = r.docs; drawPartyDocs(); }
+  });
+}
 
 /* ---------------------------------------------------------------- Drop 17.1: documents as PDF files */
 function pdT(k, d) { return T('pdf.' + k, d); }

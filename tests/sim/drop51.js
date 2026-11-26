@@ -233,7 +233,7 @@ check('the reviewer cannot give the final approval', !r.ok, r);
 vg = ok(api('vendors.status', { partyId: nv2.id, to: 'active' }, gm), 'activate');
 check('GM gives the final approval: active', vg.status === 'active' && vg.activatedBy === 'George GM');
 vg = ok(api('vendors.document', { partyId: nv2.id, doc_kind: 'gst_certificate', doc_no: '32AAACP5555F1Z5', valid_from: '2024-01-01', valid_to: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), verify: true }, pexec), 'doc');
-check('documents with expiry: lapsing within 30 days is flagged', vg.documents[0].lapsing && !vg.documents[0].lapsed && vg.documents[0].verifiedBy === 'Priya Purchase');
+check('documents with expiry: lapsing within 30 days is flagged (Drop 17.2: kept with the party documents)', (d => d && d.lapsing && !d.lapsed && d.by === 'Priya Purchase' && d.noFile)(vg.documents.find(d => d.kind === 'gst_certificate')));
 vg = ok(api('vendors.items', { partyId: nv2.id, items: [{ item_id: phenyl.id, preference: 1, lead_time_days: 3 }] }, pexec), 'vitems');
 check('items the vendor may supply', vg.items.length === 1 && vg.items[0].item === 'Phenyl 5L');
 ok(api('settings.save', { key: 'purchase.enforce_vendor_items', version: ok(api('settings.list', {}, sup), 's').settings.find(x => x.key === 'purchase.enforce_vendor_items').version, value: 'yes' }, sup), 'enforce');

@@ -589,6 +589,7 @@ function apiPoSave_(p, user) {
   var o = p.id ? Store.get('purchase.purchase_order', p.id) : null;
   if (p.id && !o) throw new DtError('not_found', 'Not found');
   if (o && o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + o.status.replace('_', ' '));
+  if (!o && typeof dtDocGate_ === 'function') dtDocGate_(user, p.quoteId ? (Store.get('purchase.supplier_quote', p.quoteId) || {}).vendor_party_id : p.vendorPartyId, 'a new purchase order');   // Drop 17.2
   var items = dtItemsById_(), errs = [], date = dtDay_(p.po_date), quote = null, req = null;
   if (p.quoteId) {
     quote = Store.get('purchase.supplier_quote', p.quoteId); if (!quote) throw new DtError('not_found', 'Quote not found');
@@ -720,6 +721,7 @@ function apiPoSave_(p, user) {
 function apiPoSubmit_(p, user) {
   var o = Store.get('purchase.purchase_order', p.id); if (!o) throw new DtError('not_found', 'Not found');
   if (o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + o.status.replace('_', ' '));
+  if (typeof dtDocGate_ === 'function') dtDocGate_(user, o.vendor_party_id, 'a purchase order');   // Drop 17.2
   var lines = dtPoLines_(o.id), total = dtNum_(o.total_value), exception = [], track = o.track || 'direct', notes = [];
   // quotes on the request(s) this order serves; an order combining several requests counts each vendor once
   var reqIds = {}; if (o.purchase_request_id) reqIds[o.purchase_request_id] = 1;
@@ -925,6 +927,7 @@ function dtApprovalSource_(table) {
     }
   };
   if (table === 'mdm.party_document') return WAIVER_SOURCE_;
+  if (table === 'mdm.party_doc_exception') return EXPIRY_SOURCE_;   // Drop 17.2
   if (table === 'purchase.inventory_adjustment') return ADJUST_SOURCE_;   // Drop 9.1
   if (table === 'fin.voucher' && typeof VOUCHER_SOURCE_ !== 'undefined') return VOUCHER_SOURCE_;   // Drop 10.1
   throw new DtError('setup', 'No approval handler for ' + table);

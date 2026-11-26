@@ -1036,10 +1036,32 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var fy55 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
     if (fy55) DROP14_.series.forEach(function (n) { if (!tab('mdm', 'number_series').rows.some(function (z) { return z.company_id === company.id && z.document_type === n[0]; })) add('mdm', 'number_series', [{ company_id: company.id, document_type: n[0], fiscal_year_id: fy55.id, pattern: n[1], next_number: 1 }]); });
   });
+  // 56. Drop 17.2: expired documents. The approval type for carrying on, and the vendor documents folded into the party documents once per company.
+  var tt56 = tab('mdm', 'transaction_type').rows.some(function (t) { return t.code === 'document_expiry'; });
+  if (!tt56 && company) add('mdm', 'transaction_type', [{ code: 'document_expiry', name: 'Carry on with expired documents', kind: 'decision', category: 'governance', department_code: 'D1', source_table: 'mdm.party_doc_exception',
+    limit_unit: '', self_authorise: false, response_hours: 24, budget_check: 'off', approval_fields: '[]', module: 'CORE' }]);
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (co) {
+    if (tab('cfg', 'settings').rows.some(function (x) { return x.company_id === co.id && x.key === 'docs.vendor_folded'; })) return;
+    var KINDS56 = { gst_certificate: 1, pan_card: 1, cancelled_cheque: 1, msme_udyam: 1, fssai: 1, drug_licence: 1, pollution_consent: 1, trade_licence: 1, iso_certificate: 1, agreement: 1 }, n56 = 0;
+    tab('mdm', 'vendor_document').rows.filter(function (v) { return v.company_id === co.id && !v.deleted_at; }).forEach(function (v) {
+      var kind = v.doc_kind === 'pan' ? 'pan_card' : KINDS56[v.doc_kind] ? v.doc_kind : 'other', label = kind === 'other' ? String(v.doc_kind || 'Document').replace(/_/g, ' ') : '';
+      var on = v.valid_to ? dtDay_(v.valid_to) : null;
+      var have = tab('mdm', 'party_document').rows.filter(function (d) { return d.party_id === v.vendor_party_id && d.status === 'active' && d.doc_kind === kind && (kind !== 'other' || String(d.label || '').toLowerCase() === label.toLowerCase()); })[0];
+      if (have) { if (on && !have.expires_on) upd('mdm', 'party_document', have, { expires: true, expires_on: on, doc_no: have.doc_no || v.doc_no || '' }); return; }   // the file is there already: it takes the date
+      add('mdm', 'party_document', [{ company_id: co.id, party_id: v.vendor_party_id, doc_kind: kind, label: label, doc_no: v.doc_no || '', file_ref: '', file_name: '', mime_type: '', size_kb: '',
+        uploaded_by: v.verified_by || v.created_by || ((tab('mdm', 'user').rows.filter(function (u) { return dtBool_(u.is_protected); })[0] || {}).id || ''), uploaded_at: v.created_at || new Date(), status: 'active', expires: !!on, expires_on: on || '' }]);
+      n56++;
+    });
+    add('cfg', 'settings', [{ company_id: co.id, key: 'docs.vendor_folded', value: 'yes', module: 'CORE', locked_by_digitrans: false }]);
+    if (n56) log.push('Vendor documents moved to the party documents: ' + n56);
+  });
 }
 /** Drops 14 to 16 (step 55). settings [key, value, module]; series [document type, pattern]; ledgers [code, name, group, type, Schedule III line, setting, module, 'no' = no vouchers]. */
 var DROP14_ = {
   settings: [
+    ['parties.expired_docs', 'warn', 'CORE'],   // Drop 17.2
+    ['parties.expiry_remind_days', '30', 'CORE'],
+    ['parties.expiry_exception_levels', 'L1,L2', 'CORE'],
     ['pdf.footer', 'none', 'CORE'],
     ['pdf.show_bank', 'yes', 'CORE'],
     ['pdf.invoice_copies', 'original', 'CORE'],
