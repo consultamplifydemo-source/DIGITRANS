@@ -1106,8 +1106,8 @@ PAGES.itemForm = function () {
     (!i.archived && (isNew || d.canEdit || d.canTax || d.canPrice) ? '<button class="btn grow" onclick="saveItem()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' +
     (!isNew && !i.archived && d.canEdit ? archButton('mdm.item', i.id) : '') + '</div>' +
     (!isNew && !i.archived && d.stockOn && i.is_stocked ? '<div class="card"><b class="row">' + ms('warehouse') + esc(I('stock').caption) + ': ' + i.onHand + ' ' + esc(i.base_uom) + '</b>' +
-      (i.canOpen && d.canEdit ? '<span class="muted">Opening stock (once per item)</span>' + fld('o_qty', T('field.qty', 'Quantity'), '', ' inputmode="decimal"', 'qty') +
-        fld('o_cost', 'Cost per unit (₹)', '', ' inputmode="decimal"', 'unit_cost') + (i.tracking && i.tracking !== 'none' ? openLotRows(i, d) : '') +
+      (i.canOpen && d.canEdit ? '<span class="muted">' + esc(T('os.title', 'Opening stock (once per item)')) + '</span>' + fld('o_qty', T('field.qty', 'Quantity'), '', ' inputmode="decimal"', 'qty') +
+        fld('o_cost', T('os.cost', 'Cost per unit, before GST (₹)'), '', ' inputmode="decimal"', 'unit_cost') + '<span class="muted">' + esc(T('os.hint', 'Leave GST out: it was claimed back as input credit. Add it only where it could not be claimed (bought before registering or under composition, blocked credit).')) + '</span>' + (i.tracking && i.tracking !== 'none' ? openLotRows(i, d) : '') +
         (d.locations.length > 1 ? sel('o_loc', T('field.from_store', 'Store'), d.locations.map(function (l) { return [l.id, l.name]; }), '', 'location_id') : '') +
         '<button class="btn" onclick="openingStock()">' + ms('add_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' : '') + '</main>';
 };
