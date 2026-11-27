@@ -1,6 +1,6 @@
 # Drop 13.2: tasks and projects (X5), messages and announcements (X8)
 
-Started 26 Nov 2026 on "start the tasks and communication build". These are the choices made; Vandana can change any of them.
+Started 26 Nov 2026 on "start the tasks and communication build". These are the choices made; Amplify Consulting can change any of them.
 
 ## Why
 X8 is on by default in all 50 profiles and has no screens. X5 is on by default in services profiles. `wf.task` was in the dictionary and never used.

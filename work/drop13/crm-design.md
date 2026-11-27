@@ -1,6 +1,6 @@
 # Drop 13.1: customer quotations (C3) and leads (CRM, C9)
 
-Started 26 Nov 2026 on "start the CRM and quotations build". These are the choices made; Vandana can change any of them.
+Started 26 Nov 2026 on "start the CRM and quotations build". These are the choices made; Amplify Consulting can change any of them.
 
 ## Why
 CRM (C9) is on by default in all 50 business profiles and has no screens; orders name a quotation that cannot be made.

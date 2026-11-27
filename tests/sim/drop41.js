@@ -1,4 +1,4 @@
-// Drop 4.1: Vandana's review — international parties, several phones and emails, vendors, business types,
+// Drop 4.1: the review — international parties, several phones and emails, vendors, business types,
 // Super admin naming, hidden DigiTrans account, modules switched by DigiTrans only, logo, option labels, exports.
 const { check, signInAs, addUser, cat, party, editParty, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 400)); return r.data; };

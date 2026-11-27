@@ -19,7 +19,7 @@ The design documents live in the claude.ai Project "DigiTrans Agent" (register: 
 3. **One write path.** Every change goes through `Tx.run(name, user, fn)` in `Core.gs` (its `tx_log.plan` keeps a redo log up to `DT.REDO_LIMIT` so a cut-off save can be finished). `Store.apply` writes by each tab's own header row (hotfix 7.0.1), never by dictionary position. Never change a row read from `Store.find`/`get` before `tx.update`: work on a copy, or the change is lost. It runs under `LockService`, checks rules (`Rules.check`), writes a pending marker to `cfg.tx_log`, writes rows, then appends the hash-chained `wf.audit_log`. Pages call only `api(action, payload, token)` in `Api.gs`. Nothing else touches a sheet.
 4. **Data tabs hold values only:** no formulas, no hand edits. Standard columns on every row: `id` (text UUID, column A), `company_id`, `branch_id`, `version`, `created_by/at`, `updated_by/at`, `deleted_at`, `tx_id`. Soft delete only.
 5. **Sign-in is DigiTrans's own.** The client is on a free Google account, so `Session.getActiveUser()` is empty. Login is a mobile number or email plus a 6-digit PIN or a password, stored as a salted, repeated SHA-256. Sessions are random tokens in `CacheService` plus `cfg.session`, with an idle timeout. Five failures lock the login for 15 minutes. An optional TOTP second step is required for L1 and L2 roles.
-6. **Two Super admins.** `DT_SUPER` belongs to DigiTrans (Vandana) and is permanent and protected (`mdm.user.is_protected`). It alone switches modules. `CLIENT_SUPER` is shown to the client simply as **Super admin**: users, roles, company settings and logo. The client never sees the DigiTrans account: not in users, roles or approver lists, and its edit-log rows show as "System".
+6. **Two Super admins.** `DT_SUPER` belongs to DigiTrans (Amplify Consulting, which owns the product) and is permanent and protected (`mdm.user.is_protected`). It alone switches modules. `CLIENT_SUPER` is shown to the client simply as **Super admin**: users, roles, company settings and logo. The client never sees the DigiTrans account: not in users, roles or approver lists, and its edit-log rows show as "System".
 7. **Free-account quotas:**
    - 6 min per run, 30 simultaneous executions shared by all users, 90 min/day of triggers, 100 emails/day (capped at 80).
    - Keep calls under 10 s, read whole tabs once per call, write with one `setValues` per tab.
@@ -286,12 +286,11 @@ The design documents live in the claude.ai Project "DigiTrans Agent" (register: 
   - vendor TDS: have the CA check the section 393 rows and limits;
   - payroll: have the CA check the surcharge and the relief for arrears (Drop 12.5), the rates, the components counted as wages, ESI on code wages, and subsistence outside PF/ESI;
   - the copy tool (Drop 12.2) should be tried once on a real Drive with a blank copy; the reset tool (Drop 12.3) has never been run on a real system;
-  - Vandana's comments on the sales module (to come);
   - the Reporting (`rpt`) tables (Drop 12.1) should be compared with the Reporting Schema document in the claude.ai Project;
   - GST on bounce charges (open question).
 - **Translations** in `ui_text` and `ui_action` are drafts, to be checked by native Hindi and Malayalam speakers.
 
-## Working agreements with Vandana
+## Working agreements with Amplify Consulting
 - After every new document or change, revise the earlier documents and the deck so everything stays consistent.
 - Keep the simplicity: one place per fact, one owner per table, `<table>_id` naming with role prefixes (`customer_party_id`, `vendor_party_id`).
 - The audience is small businesses with limited staff education. Prefer icons, plain words, few choices per screen.
