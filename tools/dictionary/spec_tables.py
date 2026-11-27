@@ -89,7 +89,7 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "reopen_reason|text||||||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
- "document_type|text|Y||sales_order,contract,ticket,service_job,work_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset,borrowing,investment|||More types added per phase",
+ "document_type|text|Y||sales_order,contract,ticket,service_job,work_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset,borrowing,investment,transfer_invoice|||More types added per phase",
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
  "pattern|text|Y|||||The company's own format, e.g. INV/{FY}/#### . Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY}, {YY}, {MM}; # marks the running number and its digits",
  "next_number|integer|Y|||||Read and incremented inside the lock; restarts with each financial year's series",
@@ -1435,6 +1435,7 @@ t("purchase","stock_transfer","Stock transfer","D4","X1",True,True,"none","trans
  "received_by|uuid||mdm.user||||Not the person who sent the goods",
  "received_at|timestamptz||||||",
  "journal_entry_id|uuid||fin.journal_entry||C1||computed: shortage written off",
+ "itc_reversed|numeric(18,2)||||C2||computed: Drop 17.7, input GST taken back on goods short",
 ], unique="company_id,transfer_no")
 t("purchase","stock_transfer_line","Stock transfer line","D4","X1",True,True,"none","","branch",False,[
  "stock_transfer_id|uuid|Y|purchase.stock_transfer||||",
@@ -1452,6 +1453,26 @@ t("purchase","stock_transfer_line","Stock transfer line","D4","X1",True,True,"no
  "out_ledger_id|uuid||purchase.stock_ledger||||computed",
  "in_ledger_id|uuid||purchase.stock_ledger||||computed",
 ])
+t("purchase","transfer_invoice","Branch transfer invoice","D2","C2",True,True,"none","invoice_no","branch",False,[
+ "stock_transfer_id|uuid|Y|purchase.stock_transfer||||Drop 17.7: goods sent to a branch with another GSTIN, a supply",
+ "invoice_no|text|Y|||||From number_series (transfer_invoice)",
+ "invoice_date|date|Y|||||",
+ "from_branch_id|uuid|Y|mdm.branch||||",
+ "to_branch_id|uuid|Y|mdm.branch||||",
+ "from_gstin|varchar(15)|Y|||||",
+ "to_gstin|varchar(15)|Y|||||",
+ "place_of_supply|char(2)||mdm.gst_state||||",
+ "taxable_value|numeric(18,2)|Y|||||computed: the value of the goods sent (rule 28: what is declared, the receiver taking the whole credit)",
+ "igst|numeric(18,2)|Y|||||computed",
+ "cgst|numeric(18,2)|Y|||||computed",
+ "sgst|numeric(18,2)|Y|||||computed",
+ "cess|numeric(18,2)|Y|||||computed",
+ "tax_total|numeric(18,2)|Y|||||computed",
+ "total_value|numeric(18,2)|Y|||||computed",
+ "lines|jsonb|Y|||||Item, HSN, quantity, value, rate and tax per line",
+ "journal_entry_id|uuid||fin.journal_entry||||Output GST for the sending GSTIN, input GST for the receiving one",
+ "status|text|Y||issued,cancelled|||cancelled with the transfer while the goods are on the way",
+], unique="company_id,invoice_no")
 t("purchase","batch_recall","Batch recall","D4","X1",True,False,"none","recall_no","company",False,[
  "recall_no|text|Y|||||From number_series",
  "recall_date|date|Y|||||",
@@ -1610,6 +1631,7 @@ t("purchase","inventory_adjustment","Stock adjustment","D4","X1",True,True,"none
  "decision_note|text||||||",
  "journal_entry_id|uuid||fin.journal_entry||C1||computed",
  "physical_count_id|uuid||purchase.physical_count||||Drop 9.4: the stock count whose differences it posts",
+ "itc_reversed|numeric(18,2)||||C2||computed: Drop 17.7, input GST taken back on goods lost or written off (section 17(5)(h))",
 ], unique="company_id,adj_no")
 t("purchase","inventory_adjustment_line","Stock adjustment line","D4","X1",True,True,"none","","branch",False,[
  "inventory_adjustment_id|uuid|Y|purchase.inventory_adjustment||||",
@@ -1861,7 +1883,7 @@ t("fin","journal_tax_line","Journal tax line","D2","C2",True,True,"fy","","compa
  "journal_line_id|uuid|Y|fin.journal_line||||The tax ledger line",
  "tax_code_id|uuid|Y|mdm.tax_code||||",
  "component|text|Y||cgst,sgst,igst,cess,tds,tcs|||",
- "direction|text|Y||output,input,deducted_by_us,deducted_from_us,collected,reverse_charge|||reverse_charge: GST we owe on a supply taxed in our hands (e.g. goods transport agency)",
+ "direction|text|Y||output,input,deducted_by_us,deducted_from_us,collected,reverse_charge,reversal,reclaim|||reverse_charge: GST we owe on a supply taxed in our hands (e.g. goods transport agency); reversal / reclaim (Drop 17.7): input credit taken back or brought back, party_gstin = our GSTIN whose credit changes",
  "taxable_value|numeric(18,2)|Y|||||",
  "rate|numeric(9,4)|Y|||||",
  "tax_amount|numeric(18,2)|Y|||||",
@@ -1888,6 +1910,24 @@ t("fin","open_item","Open item","D2","C1",True,True,"none","","company",False,[
  "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit",
  "fx_amount|numeric(18,2)||||EXIM||Signed as the amount",
  "fx_balance|numeric(18,2)||||EXIM||computed",
+])
+t("fin","itc_reversal","Input GST held back","D2","C2",True,True,"none","","company",False,[
+ "kind|text|Y||rule37_reverse,rule37_reclaim|||Drop 17.7: held back on a bill unpaid 180 days after its date (rule 37), or brought back as it is paid",
+ "open_item_id|uuid|Y|fin.open_item||||The bill",
+ "party_id|uuid||mdm.party||||",
+ "document_no|text|Y|||||",
+ "document_date|date|Y|||||",
+ "source_table|text||||||The bill's own record",
+ "source_id|text||||||",
+ "gstin|varchar(15)||||||Our GSTIN whose credit changes",
+ "igst|numeric(18,2)|Y|||||",
+ "cgst|numeric(18,2)|Y|||||",
+ "sgst|numeric(18,2)|Y|||||",
+ "cess|numeric(18,2)|Y|||||",
+ "amount|numeric(18,2)||||||computed",
+ "unpaid_share|numeric(9,4)||||||computed: what was unpaid of the bill, blank when written off",
+ "journal_entry_id|uuid||fin.journal_entry||||",
+ "status|text|Y||posted|||",
 ])
 t("fin","receipt","Receipt","D2","C5",True,True,"none","receipt_no","branch",False,[
  "receipt_no|text|Y|||||",
@@ -3344,6 +3384,20 @@ t("fin","stock_nrv_line","Closing stock line","D2","C1",True,False,"none","","co
  "nrv_rate|numeric(18,4)|Y|||||What one stock unit would fetch, less the cost to sell it",
  "write_down|numeric(18,2)|Y|||||computed",
  "reason|text||||||",
+])
+t("fin","provision_run","Provision worked out","D2","C1",True,False,"none","","company",False,[
+ "kind|text|Y||gratuity|||Drop 17.7: the gratuity provision (AS 15)",
+ "as_on|date|Y|||||",
+ "liability|numeric(18,2)|Y|||||computed: what is owed to everyone still working",
+ "standing|numeric(18,2)|Y|||||computed: the provision in the books that day",
+ "change_amount|numeric(18,2)|Y|||||computed: posted",
+ "people|integer|Y|||||computed",
+ "lines|jsonb|Y||||||Per person: service, wages, amount (seen only with payroll rights)",
+ "raised_by|uuid|Y|mdm.user||||",
+ "posted_by|uuid||mdm.user||||Not the person who raised it",
+ "posted_at|timestamptz||||||",
+ "journal_entry_id|uuid||fin.journal_entry||||",
+ "status|text|Y||draft,posted,cancelled|||",
 ])
 t("mdm","it_block","Income-tax block","D2","X2",True,False,"none","","company",True,[
  "name|text|Y|||||Drop 10.7",

@@ -365,7 +365,7 @@ function apiTransferSave_(p, user) {
     var total = 0;
     lines.forEach(function (x, i) {
       var mv = dtMovePair_(tx, user, x.it.id, from.id, dest, x.q, date, t.id, false, x.lotId ? [{ lot_id: x.lotId, qty: x.q }] : null);
-      total += mv.value;
+      total += mv.value; x.value = mv.value;
       tx.insert('purchase.stock_transfer_line', { stock_transfer_id: t.id, line_no: i + 1, item_id: x.it.id, from_location_id: from.id, to_location_id: to.id, qty: x.q, lot_id: x.lotId || '',
         received_qty: kind === 'in_branch' ? x.q : '', short_qty: kind === 'in_branch' ? 0 : '', unit_cost: mv.unit, value: mv.value, out_ledger_id: mv.out.id, in_ledger_id: kind === 'in_branch' ? mv.inn.id : '', branch_id: from.branch_id });
     });
@@ -373,6 +373,7 @@ function apiTransferSave_(p, user) {
     if (kind === 'to_branch' && limit > 0 && total > limit && !String(p.eway_bill_no || '').trim())
       throw new DtError('invalid', 'invalid', [{ field: 'eway_bill_no', message: 'The goods are worth ₹' + total.toFixed(2) + ', above ₹' + limit + ': enter the e-way bill number' }]);
     tx.update('purchase.stock_transfer', t.id, { total_value: total });
+    if (cross && typeof dtTransferInvoice_ === 'function') dtTransferInvoice_(tx, user, t, fb, tb, lines, date);   // Drop 17.7: a supply between two GSTINs
     if (gate.rows.length) dtStorageRecord_(tx, user, gate, 'purchase.stock_transfer', t.id, t.transfer_no);
     tx.log('purchase.stock_transfer', t.id, kind === 'in_branch' ? 'transfer' : 'dispatch', dtLocPath_(from.id) + ' → ' + dtLocPath_(to.id) + ' · ₹' + total.toFixed(2));
     if (kind === 'to_branch') dtUsersWith_(user, 'purchase.stock_transfer.receive').forEach(function (u) {
@@ -408,7 +409,8 @@ function apiTransferGet_(p, user) {
     dispatchedBy: names[t.dispatched_by] || '', dispatchedAt: t.dispatched_at || '', receivedBy: names[t.received_by] || '', receivedAt: t.received_at || '', mine: t.dispatched_by === user.id,
     canReceive: t.status === 'in_transit' && user.can('purchase.stock_transfer.receive') && t.dispatched_by !== user.id, canCancel: t.status === 'in_transit' && user.can('purchase.stock_transfer.create'),
     company: co.trade_name || co.legal_name || '', fromBranch: { name: fb.name || '', gstin: fb.gstin || '', address: addr(fb), state: fb.state_code || '' },
-    toBranch2: { name: tb.name || '', gstin: tb.gstin || '', address: addr(tb), state: tb.state_code || '' }, lines: lines });
+    toBranch2: { name: tb.name || '', gstin: tb.gstin || '', address: addr(tb), state: tb.state_code || '' }, lines: lines,
+    taxInvoice: typeof dtTransferInvoiceOf_ === 'function' ? dtTransferInvoiceOf_(t) : null, itcReversed: dtNum_(t.itc_reversed) });
 }
 
 /** p: {id, lines: [{lineId, received_qty, short_reason}]} */
@@ -428,7 +430,8 @@ function apiTransferReceive_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var items = dtItemsById_(), res = {};
   Tx.run('stock_transfer_receive', user, function (tx) {
-    var date = dtDay_(), shortV = 0, byLedger = {}, shortNames = [], pool = dtTransitLots_(t);
+    var date = dtDay_(), shortV = 0, byLedger = {}, shortNames = [], pool = dtTransitLots_(t), losses = [];
+    var tinv = typeof dtTransferInvoiceOf_ === 'function' ? dtTransferInvoiceOf_(t) : null, tIgst = tinv && tinv.status === 'issued' ? tinv.igst > 0 : undefined;
     lines.forEach(function (l) {
       var x = got[l.id], rq = Number(x.received_qty), sent = dtNum_(l.qty), it = items[l.item_id];
       // Drop 9.2: out of transit batch by batch as sent; what arrived goes in with its batches (the last batches are the ones short)
@@ -436,7 +439,7 @@ function apiTransferReceive_(p, user) {
       var value = Ledger.r2(-Number(out.value)), inn = null, inV = 0;
       if (rq > 0) { inn = Stock.follow(tx, user, out, { movement_type: 'transfer_in', date: date, item_id: l.item_id, location_id: t.to_location_id, source_table: 'purchase.stock_transfer', source_id: t.id }, rq); inV = Ledger.r2(Number(inn.value)); }
       var sv = Ledger.r2(value - inV);
-      if (sv > 0) { shortV += sv; var led = dtStockLedger_(user, it); byLedger[led] = Ledger.r2((byLedger[led] || 0) + sv); shortNames.push(it.name + ' ' + Ledger.r2(sent - rq)); }
+      if (sv > 0) { shortV += sv; var led = dtStockLedger_(user, it); byLedger[led] = Ledger.r2((byLedger[led] || 0) + sv); shortNames.push(it.name + ' ' + Ledger.r2(sent - rq)); losses.push({ it: it, value: sv, reason: 'lost', branchId: t.to_branch_id, igst: tIgst, inv: tIgst === undefined ? null : (tinv.lines.filter(function (z) { return z.item_id === it.id; })[0] || null) }); }
       tx.update('purchase.stock_transfer_line', l.id, { received_qty: rq, short_qty: Ledger.r2(sent - rq), short_reason: String(x.short_reason || '').trim(), in_ledger_id: inn ? inn.id : '' });
     });
     shortV = Ledger.r2(shortV);
@@ -444,6 +447,7 @@ function apiTransferReceive_(p, user) {
     if (shortV > 0) {
       var jl = [{ ledger_id: Ledger.setting(user, 'ledger.stock_writeoff'), debit: shortV, line_narration: 'Short on arrival' }];
       Object.keys(byLedger).forEach(function (k) { jl.push({ ledger_id: k, credit: byLedger[k] }); });
+      if (typeof dtLossItcLines_ === 'function') { var itc = dtLossItcLines_(user, losses, date); jl = jl.concat(itc.lines); ch.itc_reversed = itc.total; }   // Drop 17.7
       ch.journal_entry_id = Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.stock_transfer', sourceId: t.id, module: 'X1', narration: 'Goods short on transfer ' + t.transfer_no + ': ' + shortNames.join(', '), lines: jl }).id;
     }
     tx.update('purchase.stock_transfer', t.id, ch, p.version);
@@ -466,6 +470,7 @@ function apiTransferCancel_(p, user) {
     var pool = dtTransitLots_(t);
     lines.forEach(function (l) { dtMovePair_(tx, user, l.item_id, t.transit_location_id, t.from_location_id, dtNum_(l.qty), date, t.id, true, dtTakeLots_(pool[l.item_id], dtNum_(l.qty))); });
     tx.update('purchase.stock_transfer', t.id, { status: 'cancelled' }, p.version);
+    if (typeof dtTransferInvoiceCancel_ === 'function') dtTransferInvoiceCancel_(tx, user, t);   // Drop 17.7
     tx.log('purchase.stock_transfer', t.id, 'cancel', p.reason);
   });
   return apiTransferGet_({ id: t.id }, user);
@@ -572,12 +577,12 @@ function apiAdjustSave_(p, user) {
 
 /** Move the stock and post the journal of an adjustment. */
 function dtAdjPost_(tx, user, a, rows) {
-  var date = dtDay_(), loss = 0, gain = 0, cr = {}, dr = {}, items = dtItemsById_();
+  var date = dtDay_(), loss = 0, gain = 0, cr = {}, dr = {}, items = dtItemsById_(), losses = [];
   rows.forEach(function (l) {
     var it = items[l.item_id], q = dtNum_(l.qty), led = dtStockLedger_(user, it), mv;
     if (l.direction === 'out') {
       mv = Stock.move(tx, user, [{ movement_type: 'adjustment', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: q, exact: !!a.physical_count_id, noLots: !!a.physical_count_id, source_table: 'purchase.inventory_adjustment', source_id: a.id }])[0];
-      var v = Ledger.r2(-Number(mv.value)); loss += v; cr[led] = Ledger.r2((cr[led] || 0) + v);
+      var v = Ledger.r2(-Number(mv.value)); loss += v; cr[led] = Ledger.r2((cr[led] || 0) + v); losses.push({ it: it, value: v, reason: l.reason, branchId: l.branch_id });
       tx.update('purchase.inventory_adjustment_line', l.id, { unit_cost: q ? Math.round(v / q * 1e6) / 1e6 : 0, value: -v, stock_ledger_id: mv.id });
     } else {
       var unit = dtNum_(l.unit_cost) || dtAdjUnit_(user, it, l.location_id, '');
@@ -592,6 +597,7 @@ function dtAdjPost_(tx, user, a, rows) {
   if (loss > 0) { jl.push({ ledger_id: Ledger.setting(user, 'ledger.stock_writeoff'), debit: loss, line_narration: 'Stock taken out' }); Object.keys(cr).forEach(function (k) { if (cr[k]) jl.push({ ledger_id: k, credit: cr[k] }); }); }
   if (gain > 0) { Object.keys(dr).forEach(function (k) { if (dr[k]) jl.push({ ledger_id: k, debit: dr[k] }); }); jl.push({ ledger_id: Ledger.setting(user, 'ledger.stock_gain'), credit: gain, line_narration: 'Stock found' }); }
   var ch = { status: 'posted', loss_value: loss, gain_value: gain };
+  if (loss > 0 && typeof dtLossItcLines_ === 'function') { var itc = dtLossItcLines_(user, losses, date); jl = jl.concat(itc.lines); ch.itc_reversed = itc.total; }   // Drop 17.7: section 17(5)(h)
   if (jl.length) ch.journal_entry_id = Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.inventory_adjustment', sourceId: a.id, module: 'X1', narration: 'Stock adjustment ' + a.adj_no + ': ' + (a.note || ''), lines: jl }).id;
   tx.update('purchase.inventory_adjustment', a.id, ch);
   return ch;
@@ -600,7 +606,7 @@ function dtAdjPost_(tx, user, a, rows) {
 function apiAdjustGet_(p, user) {
   var a = Store.get('purchase.inventory_adjustment', p.id); if (!a) throw new DtError('not_found', 'Not found');
   var names = dtNames_(), items = dtItemsById_();
-  return Object.assign(dtAdjRow_(a, names), { version: a.version, evidence: a.evidence_ref || '', decisionNote: a.decision_note || '', decidedAt: a.decided_at || '',
+  return Object.assign(dtAdjRow_(a, names), { version: a.version, itcReversed: dtNum_(a.itc_reversed), evidence: a.evidence_ref || '', decisionNote: a.decision_note || '', decidedAt: a.decided_at || '',
     canCancel: a.status === 'pending' && (a.requested_by === user.id || user.can('purchase.inventory_adjustment.approve')),
     lines: Store.find('purchase.inventory_adjustment_line', function (l) { return l.inventory_adjustment_id === a.id; }).sort(function (x, y) { return dtNum_(x.line_no) - dtNum_(y.line_no); }).map(function (l) {
       var it = items[l.item_id] || {};

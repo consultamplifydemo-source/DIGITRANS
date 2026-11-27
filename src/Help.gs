@@ -1038,7 +1038,7 @@ var HELP_TOPICS = [
     ifs: [
       ['Goods arrive short', 'Enter what arrived and say why it is short. The shortage is written off and the sender is told.'],
       ['The goods are worth more than the e-way bill limit', 'Enter the e-way bill number before sending.'],
-      ['The branches have different GSTINs', 'This is a taxable supply and needs a tax invoice, so it is refused unless your settings allow it (then it is flagged).'],
+      ['The branches have different GSTINs', 'This is a supply between two GSTINs, so it is refused unless your settings allow it. When allowed, a tax invoice with its own number is made with the challan: GST for the sending GSTIN, input credit for the receiving one once it is in GSTR-2B. Goods short on arrival take that credit back.'],
       ['The goods should not go', 'While they are on the way, the sender can call them back with a reason.']
     ],
     rel: ['locations', 'putaway', 'adjustments'] },
@@ -1055,7 +1055,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Waiting for approval', 'Someone with the right to approve adjustments decides in Approvals; never the person who asked. You can withdraw it until then.'],
       ['Approved', 'The stock moves and the loss or gain is posted to the accounts.'],
-      ['Stock changed meanwhile', 'If the stock is no longer there when it is approved, the approval is refused and the adjustment stays waiting.']
+      ['Stock changed meanwhile', 'If the stock is no longer there when it is approved, the approval is refused and the adjustment stays waiting.'],
+      ['Goods damaged, lost or written off', 'The input GST taken on them is taken back in the same entry (section 17(5)(h)) and shows in GSTR-3B. Spillage, and goods never bought on a bill with GST, take nothing back.']
     ],
     rel: ['transfers', 'approve', 'stock', 'batches'] },
 
@@ -1520,7 +1521,8 @@ var HELP_TOPICS = [
       ['A filed return had a wrong GSTIN', 'Open Corrections in a month not filed yet, pick the document and enter the right one. A wrong value or tax needs a credit note instead.'], ['You file every quarter', 'Set the first month under Settings, Payments. The two first months then show the IFF file and PMT-06; the set-off is in the last.'], ['A bill is not in GSTR-2B', 'Its credit is held back. Ask the supplier to file it; it matches when a later GSTR-2B has it.'],
       ['The books differ from the return', 'Find a hand entry on a GST ledger, or a document dated in another month.'],
       ['Something changed after the set-off', 'Before filing, undo the set-off and post it again. After filing, correct it in a later month.'],
-      ['The portal refuses the file', 'Note the line it names, correct the party, HSN or number, and make the file again.']
+      ['The portal refuses the file', 'Note the line it names, correct the party, HSN or number, and make the file again.'],
+      ['A bill is still unpaid 180 days after its date', 'Each night the input GST on the unpaid part is held back (rule 37) and shows in GSTR-3B; it comes back as the bill is paid. Interest is not worked out: ask your CA.']
     ],
     tips: ['Have your CA check the first month before filing.'],
     rel: ['bank_recon', 'expense_bills', 'finals'] },
@@ -1579,7 +1581,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The app has become slow after some years', 'On Year end, set aside a closed year that ended more than a year ago. Nothing is deleted and old reports still open; Bring the old years back undoes it.'], ['An entry was forgotten in a locked month', 'The Accounts Manager opens the month again with a reason, and locks it after.'],
       ['The auditor wants a change after closing', 'Management opens the year again with a reason; make the entry, lock and close again.'],
-      ['A recurring voucher was not made', 'The reason is shown beside it and sent to Accounts. Put it right and tap Start again.']
+      ['A recurring voucher was not made', 'The reason is shown beside it and sent to Accounts. Put it right and tap Start again.'],
+      ['The year carries no gratuity cost', 'Open Gratuity, pick the last day and tap Bring the provision up to date. Someone else in Accounts posts it; only the change is posted.']
     ],
     tips: ['The new year and its files are made by themselves. Work goes on from 1 April while last year is still being finished.'],
     rel: ['vouchers', 'finals', 'fixed_assets'] },

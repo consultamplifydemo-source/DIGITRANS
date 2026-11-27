@@ -1105,12 +1105,16 @@ var DROP14_ = {
     ['ticket.close_days', '3', 'TKT'],
     ['prod.over_pct', '10', 'PRD'],
     ['mrp.buy_days', '7', 'MRP'],
+    ['gst.rule37', 'yes', 'C2'],   // Drop 17.7
+    ['gst.reverse_on_loss', 'yes', 'C2'],
+    ['gst.loss_reasons', 'damaged,expired,lost,theft,write_off,sample,count_correction', 'C2'],
   ],
   series: [
     ['contract', 'CT/{FY}/####'],
     ['ticket', 'TK/{FY}/####'],
     ['service_job', 'SJ/{FY}/####'],
     ['work_order', 'WO/{FY}/####'],
+    ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [
     ['5975', 'Counter cash short or over', 'Indirect expenses', 'general', '', 'ledger.pos_difference', 'POS'],
@@ -1120,6 +1124,8 @@ var DROP14_ = {
     ['1466', 'Work in progress', 'Stock in hand', 'general', 'inventories', 'ledger.wip', 'PRD', 'no'],
     ['5230', 'Production costs absorbed', 'Direct expenses', 'general', '', 'ledger.production_absorbed', 'PRD'],
     ['5235', 'Production differences', 'Direct expenses', 'general', '', 'ledger.production_variance', 'PRD'],
+    ['1497', 'Input GST held back (180 days)', 'Current assets', 'general', 'other_current_assets', 'ledger.itc_held', 'C2', 'no'],   // Drop 17.7
+    ['2465', 'Provision for gratuity', 'Current liabilities', 'general', 'lt_provisions', 'ledger.gratuity_liability', 'C8', 'no'],
   ]
 };
 /** Drop 12.5 (step 52): [scheme, from, to, %, valid from, valid to]. */

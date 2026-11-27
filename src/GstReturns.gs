@@ -155,6 +155,16 @@ function dtGstR1_(user, cx, period, plain) {
     if (k === 'b2b' && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(d.gstin)) r.problems.push(i.invoice_no + ': the buyer\'s GSTIN ' + d.gstin + ' is not in the right form');
     ls.forEach(function (l) { if (String(l.hsn_sac || '').length < 4) r.problems.push(i.invoice_no + ': ' + l.description + ' has no HSN of at least 4 digits'); });
   });
+  // Drop 17.7: goods sent to our own branch under another GSTIN, a supply in B2B
+  var tinvs = Config.has('purchase.transfer_invoice') ? Store.find('purchase.transfer_invoice', function (x) { return x.company_id === user.companyId && cx.mine(x.from_branch_id) && inM(x.invoice_date); }) : [];
+  tinvs.filter(function (x) { return x.status === 'issued'; }).sort(function (a, b) { return String(a.invoice_no).localeCompare(String(b.invoice_no)); }).forEach(function (x) {
+    var ls = dtPayJson_(x.lines, []).map(function (l) { return { tax_code_id: l.tax_code_id, taxable_value: l.taxable, igst: l.igst, cgst: l.cgst, sgst: l.sgst, cess: 0, hsn_sac: l.hsn, qty: l.qty, uom_code: l.uom }; }), rr = rates(ls);
+    ls.forEach(function (l) { hsn('b2b', l, l.hsn_sac, 1, dtNum_(l.qty), l.uom_code); });
+    var d = { id: x.id, no: x.invoice_no, date: dtYmd_(x.invoice_date), value: dtNum_(x.total_value), pos: String(x.place_of_supply || ''), party: dtBranchName_(x.to_branch_id) || '', gstin: String(x.to_gstin || ''), items: rr.items, irn: '', lut: false, transfer: true };
+    if (rr.nil) nilAdd(true, d.pos, rr.nil);
+    if (!rr.items.length) return;
+    r.b2b.push(d); rr.items.forEach(function (it) { dtGstAdd_(r.total, it); });
+  });
   var cLines = {}; Store.find('sales.credit_note_line', function () { return true; }).forEach(function (l) { (cLines[l.credit_note_id] = cLines[l.credit_note_id] || []).push(l); });
   var notes = Store.find('sales.credit_note', function (c) { return c.company_id === user.companyId && cx.mine(c.branch_id) && inM(c.credit_date) && c.status === 'posted'; });
   notes.filter(function (c) { return dtBool_(c.reduce_gst); }).sort(function (a, b) { return String(a.credit_no).localeCompare(String(b.credit_no)); }).forEach(function (c) {
@@ -215,6 +225,7 @@ function dtGstR1_(user, cx, period, plain) {
   };
   docs(1, 'Bills', invs.filter(function (i) { return i.status !== 'draft'; }).map(function (i) { return { no: i.invoice_no, cancelled: i.status === 'cancelled' }; }));
   docs(5, 'Credit notes', notes.map(function (c) { return { no: c.credit_no }; }));
+  if (tinvs.length) docs(1, 'Branch transfer invoices', tinvs.map(function (x) { return { no: x.invoice_no, cancelled: x.status === 'cancelled' }; }));
   docs(6, 'Receipt vouchers', Store.find('fin.receipt', function (x) { return dtBool_(x.is_advance) && x.advance_tax_code_id && cx.mine(x.branch_id) && inM(x.receipt_date); }).map(function (x) { return { no: x.receipt_no }; }).slice(0));
   docs(8, 'Refund vouchers', Store.find('fin.refund_voucher', function (x) { return x.status === 'posted' && cx.mine(x.branch_id) && inM(x.refund_date) && dtNum_(x.refund_tax) > 0; }).map(function (x) { return { no: x.refund_no }; }));
   // receipts share one series with ordinary receipts: gaps there are not missing documents
@@ -273,11 +284,12 @@ function dtGstInward_(user, cx) {
     });
   });
   return Object.keys(by).map(function (k) {
-    var x = by[k], st = String(x.e.source_table || ''), row = null; try { row = x.e.source_id ? Store.get(st, x.e.source_id) : null; } catch (err) { row = null; }
+    var x = by[k], st = String(x.e.source_table || '').replace(/\.cancel$/, ''), row = null; try { row = x.e.source_id ? Store.get(st, x.e.source_id) : null; } catch (err) { row = null; }   // Drop 17.7: a cancelled transfer invoice's reversal
     row = row || {}; x.rcm = x.rcm || !!fpRcm[x.id]; x.kind = st === 'purchase.debit_note' ? 'credit_note' : 'invoice';
     x.no = String(row.vendor_bill_no || row.vendor_credit_note_no || row.debit_no || row.freight_no || x.e.voucher_no); x.ours = String(row.bill_no || row.voucher_no || row.lc_no || row.freight_no || row.debit_no || x.e.voucher_no);
     var pid = row.vendor_party_id || row.party_id || row.charge_party_id || row.transporter_party_id || '', pt = pid ? dtParty_(pid) : {};
     x.party = pt.name || row.transporter_name || ''; x.gstin = x.gstin || pt.gstin || ''; x.date = dtYmd_(row.vendor_bill_date || row.vendor_credit_note_date || x.e.posting_date); x.month = dtGstMonth_(x.e.posting_date); x.branch = row.branch_id;
+    if (st === 'purchase.transfer_invoice') { x.branch = row.to_branch_id; x.no = x.ours = String(row.invoice_no || ''); x.party = 'Goods from ' + (dtBranchName_(row.from_branch_id) || 'branch'); x.gstin = String(row.from_gstin || ''); x.date = dtYmd_(row.invoice_date); }   // Drop 17.7
     x.tax = Ledger.r2(x.igst + x.cgst + x.sgst + x.cess);
     x.full = dtGstAdd_(dtGstZero_(), x); if (x.blk) dtGstAdd_(x.full, x.blk); x.blocked = x.blk ? dtGstTax_(x.blk) : 0;
     return x;
@@ -308,7 +320,10 @@ function dtGstItc_(user, cx, period) {
     else if (!x.claim && x.month <= period) dtGstAdd_(o.held, x);
   });
   o.blocked = dtGstBlocked_(user, cx, period);
-  o.net = dtGstAdd_(dtGstAdd_(dtGstZero_(), o.rcm), o.other);
+  // Drop 17.7: credit taken back (goods lost, 4(B)(1); unpaid after 180 days, 4(B)(2)) and brought back when paid (4(A)(5), 4(D)(1))
+  var adj = typeof dtGstAdjust_ === 'function' ? dtGstAdjust_(user, cx, period) : { loss: dtGstZero_(), rule37: dtGstZero_(), reclaim: dtGstZero_(), list: [] };
+  o.revLoss = adj.loss; o.rev37 = adj.rule37; o.reclaim = adj.reclaim; o.adjList = adj.list;
+  o.net = dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstZero_(), o.rcm), o.other), o.reclaim), o.rev37, -1), o.revLoss, -1);
   return o;
 }
 
@@ -319,7 +334,7 @@ function dtGstBooks_(user, cx, period) {
   var inMonths = cx.months(period); Store.find('fin.journal_entry', function (e) { return inMonths.indexOf(dtGstMonth_(e.posting_date)) >= 0; }).forEach(function (e) { je[e.id] = e; });
   Store.find('fin.journal_line', function (l) { return !!je[l.journal_entry_id]; }).forEach(function (l) { jl[l.id] = l; });
   Store.find('fin.journal_tax_line', function (t) { return jl[t.journal_line_id] && (t.direction === 'output' || t.direction === 'reverse_charge') && GST_HEADS_.indexOf(t.component) >= 0; }).forEach(function (t) {
-    var l = jl[t.journal_line_id], e = je[l.journal_entry_id], row = null; try { row = e.source_id ? Store.get(e.source_table, e.source_id) : null; } catch (x) { row = null; }
+    var l = jl[t.journal_line_id], e = je[l.journal_entry_id], row = null; try { row = e.source_id ? Store.get(String(e.source_table).replace(/\.cancel$/, ''), e.source_id) : null; } catch (x) { row = null; }
     if (!cx.mine((row || {}).branch_id)) return;
     var box = t.direction === 'output' ? out : rcm, amt = Ledger.r2(dtNum_(l.credit) - dtNum_(l.debit));
     box[t.component] = Ledger.r2(box[t.component] + amt);
@@ -368,7 +383,7 @@ function dtGstSetoff_(tax, credit, want) {
 }
 function dtGst3b_(user, cx, period, p) {
   var r1 = dtGstR1_(user, cx, period), itc = dtGstItc_(user, cx, period), books = dtGstBooks_(user, cx, period), rets = dtGstReturns_(cx);
-  var fwd = dtGstCreditFwd_(user, cx, period, rets), credit = {}, tax = {}, f = { outward: dtGstAdd_(dtGstZero_(), r1.total), zero: r1.zero, nil: r1.nilTotal, rcm: books.rcm, unreg: r1.unreg, itcRcm: itc.rcm, itcOther: itc.other, blockedRcm: itc.blocked.rcm, blockedOther: itc.blocked.other, held: itc.held, net: itc.net };
+  var fwd = dtGstCreditFwd_(user, cx, period, rets), credit = {}, tax = {}, f = { outward: dtGstAdd_(dtGstZero_(), r1.total), zero: r1.zero, nil: r1.nilTotal, rcm: books.rcm, unreg: r1.unreg, itcRcm: itc.rcm, itcOther: itc.other, revLoss: itc.revLoss, rev37: itc.rev37, reclaim: itc.reclaim, blockedRcm: itc.blocked.rcm, blockedOther: itc.blocked.other, held: itc.held, net: itc.net };
   GST_HEADS_.forEach(function (h) { tax[h] = Ledger.r2(r1.total[h] + r1.zero[h]); credit[h] = Ledger.r2(fwd[h] + itc.net[h]); });
   var so = dtGstSetoff_(tax, credit, p && p.toCgst), cash = {}, have = dtGstCash_(cx, rets), short = {}, total = 0;
   GST_HEADS_.forEach(function (h) { cash[h] = Ledger.r2(so.cash[h] + Math.max(0, books.rcm[h])); }); cash.interest = Ledger.r2(Math.max(0, dtNum_(p && p.interest))); cash.late_fee = Ledger.r2(Math.max(0, dtNum_(p && p.lateFee)));

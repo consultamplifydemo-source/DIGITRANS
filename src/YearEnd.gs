@@ -24,6 +24,10 @@ var PERIOD_ACTIONS = {
   'pe.stockSave': { p: 'fin.stock_nrv.create', fn: function (p, u) { return apiPeStockSave_(p, u); } },
   'pe.stockPost': { p: 'fin.stock_nrv.post', fn: function (p, u) { return apiPeStockPost_(p, u); } },
   'pe.stockDrop': { any: ['fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeStockDrop_(p, u); } },
+  'pe.gratuity': { any: ['fin.stock_nrv.view', 'fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeGratuity_(p, u); } },   // Drop 17.7
+  'pe.gratuitySave': { p: 'fin.stock_nrv.create', fn: function (p, u) { return apiPeGratuitySave_(p, u); } },
+  'pe.gratuityPost': { p: 'fin.stock_nrv.post', fn: function (p, u) { return apiPeGratuityPost_(p, u); } },
+  'pe.gratuityDrop': { any: ['fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeGratuityDrop_(p, u); } },
   'pe.years': { p: 'fin.period_lock.view', fn: function (p, u) { return apiPeYears_(p, u); } },
   'pe.newYear': { p: 'mdm.fiscal_year.lock', fn: function (p, u) { return apiPeNewYear_(p, u); } },
   'pe.yearLock': { p: 'mdm.fiscal_year.lock', fn: function (p, u) { return apiPeYearLock_(p, u); } },
@@ -94,7 +98,7 @@ function apiPeGet_(p, user) {
     var m = d.getMonth() + 1; out.push({ period: dtYmd_(d).slice(0, 7), locks: locks.filter(function (l) { return dtNum_(l.period) === m; }).map(function (l) { return { id: l.id, version: l.version, area: l.module, on: dtYmd_(l.locked_on), by: names[l.locked_by] || '' }; }) });
   }
   return { yearId: y.id, year: y.name, status: y.status, months: out.reverse(), years: dtPeYearRows_(user).filter(function (x) { return dtDay_(x.start_date) <= today; }).map(function (x) { return { start: dtYmd_(x.start_date), name: x.name }; }).reverse(), today: dtYmd_(today),
-    can: { lock: user.can('fin.period_lock.edit'), recur: user.can('fin.recurring_voucher.create'), recurEdit: user.can('fin.recurring_voucher.edit'), stock: user.can('fin.stock_nrv.create'), stockView: user.can('fin.stock_nrv.view'), recurView: user.can('fin.recurring_voucher.view'), stockPost: user.can('fin.stock_nrv.post'), yearLock: user.can('mdm.fiscal_year.lock'), yearClose: user.can('mdm.fiscal_year.close') } };
+    can: { lock: user.can('fin.period_lock.edit'), recur: user.can('fin.recurring_voucher.create'), recurEdit: user.can('fin.recurring_voucher.edit'), stock: user.can('fin.stock_nrv.create'), stockView: user.can('fin.stock_nrv.view'), gratView: !!(user.modules && user.modules.C8) && (user.can('fin.stock_nrv.view') || user.can('fin.stock_nrv.create')), recurView: user.can('fin.recurring_voucher.view'), stockPost: user.can('fin.stock_nrv.post'), yearLock: user.can('mdm.fiscal_year.lock'), yearClose: user.can('mdm.fiscal_year.close') } };
 }
 /** What is still to do for a span of days: [{key, done, count, amount, must}]. */
 function dtPeChecks_(user, from, to, year) {
@@ -116,6 +120,7 @@ function dtPeChecks_(user, from, to, year) {
     var periods = [], d = new Date(from.getFullYear(), from.getMonth(), 1); while (d <= to) { periods.push(dtYmd_(d).slice(0, 7)); d = new Date(d.getFullYear(), d.getMonth() + 1, 1); }
     var emp = Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status !== 'exited'; }).length, runs = {}; Store.find('hr.payroll_run', function (r) { return r.run_kind === 'regular' && (r.status === 'posted' || r.status === 'paid'); }).forEach(function (r) { runs[r.period] = true; });
     var miss = emp ? periods.filter(function (x) { return !runs[x]; }).length : 0; add('c_payroll', !miss, miss, 0, false, 'payroll');
+    if (year && emp && typeof dtGratDoneBy_ === 'function' && Config.has('fin.provision_run')) add('c_gratuity', dtGratDoneBy_(user, to), 0, 0, false, '');   // Drop 17.7
   }
   var gst = {}; Store.find('fin.gst_return', function (r) { return r.company_id === user.companyId && r.journal_entry_id; }).forEach(function (r) { (typeof dtGstQ_ === 'function' ? dtGstQ_(user, String(r.period)).months : [r.period]).forEach(function (m) { gst[m] = true; }); });   // Drop 12.6: a quarter's set-off is for its three months
   var gp = [], g = new Date(from.getFullYear(), from.getMonth(), 1), used = {}; Store.find('fin.journal_tax_line', function (t) { return ['cgst', 'sgst', 'igst', 'cess'].indexOf(t.component) >= 0; }).forEach(function (t) { var e = bal.lineEntry[t.journal_line_id]; if (e) used[dtYmd_(e.posting_date).slice(0, 7)] = true; });
