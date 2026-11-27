@@ -111,7 +111,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.click('main .btn:has-text("New")'); await wait(500);
   expect('desktop: the form sits in two columns', await p.evaluate(() => getComputedStyle(document.querySelector('main .card')).gridTemplateColumns.split(' ').length === 2));
   await p.fill('#ce_name', 'Dispatch: cartons'); await p.selectOption('#ce_kind', 'dispatch');
-  await p.fill('#cp0', 'Cartons sealed'); await p.selectOption('#cc0', 'critical');
+  await p.fill('#cp0', 'Cartons sealed'); await p.selectOption('#cc0', 'yes');
   await shot('d7-6-checklist-desktop');
   await p.click('main .btn:has-text("Save")'); await wait(900);
   expect('checklist saved for dispatch, for everything', Store.find('mdm.item_checklist', c => c.name === 'Dispatch: cartons' && c.kind === 'dispatch' && c.scope === 'all').length === 1 && (await main()).includes('Dispatch: cartons'));

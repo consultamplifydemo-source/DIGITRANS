@@ -88,10 +88,13 @@ function dtImportSpec_(user) {
     checklists: { perm: 'mdm.item_checklist.create', label: 'Checklists', cols: [['checklist', 'Checklist name', true, null, 'Rows with the same name make one checklist'],
       ['event', 'When it is used', true, CHECK_KINDS_.filter(function (k) { return k !== 'lab'; }), ''], ['applies_to', 'Applies to', true, ['item', 'category', 'party', 'all'], ''],
       ['applies_to_name', 'Which item, category or party', false, null, 'Blank when it applies to everything'], ['required', 'Must be filled', false, YN_, ''],
-      ['parameter', 'What is checked', true, null, ''], ['value_kind', 'Answer', true, ch('mdm.item_check_param', 'value_kind'), ''], ['min', 'Minimum', false, null, 'Numbers only'], ['max', 'Maximum', false, null, ''],
-      ['unit', 'Unit', false, null, ''], ['method', 'How it is checked', false, null, ''], ['criticality', 'If it fails', true, ['critical', 'major', 'minor'], 'critical = stop; major = needs a decision; minor = noted'],
+      ['parameter', 'What is checked', true, null, 'One row per parameter; all rows of a checklist are answered together'], ['value_kind', 'Answer', true, ch('mdm.item_check_param', 'value_kind'), 'grade = the checker picks good, acceptable or rejected'],
+      ['mandatory', 'Mandatory', true, YN_, 'yes = rejected on this rejects the whole quantity; no = optional, may be left blank, a rejection is only noted'],
+      ['min', 'Minimum', false, null, 'Numbers: below this is rejected'], ['max', 'Maximum', false, null, 'Numbers: above this is rejected'],
+      ['good_min', 'Good from', false, null, 'Numbers: good from here; between the minimum and this is acceptable (blank = the minimum)'], ['good_max', 'Good up to', false, null, 'Numbers: good up to here (blank = the maximum)'],
+      ['unit', 'Unit', false, null, ''], ['method', 'How it is checked', false, null, ''],
       ['evidence', 'Photo or document', false, ['none', 'optional', 'required'], '']],
-      example: { checklist: 'Dispatch: export cartons', event: 'dispatch', applies_to: 'all', required: 'yes', parameter: 'Cartons sealed and labelled', value_kind: 'yes_no', criticality: 'critical', evidence: 'optional' } },
+      example: { checklist: 'Steel rods: receiving', event: 'receiving', applies_to: 'all', required: 'yes', parameter: 'Diameter', value_kind: 'number', mandatory: 'yes', min: '11.8', max: '12.2', good_min: '11.9', good_max: '12.1', unit: 'mm', evidence: 'none' } },
     // Drop 8: HR masters, in this order: designations, work sites, positions, employees
     designations: { perm: 'mdm.designation.create', label: 'Designations', cols: [['title', 'Designation', true, null, ''], ['code', 'Code', false, null, 'Optional short code'],
       ['department', 'Department', true, Store.all('mdm.department').map(function (d) { return d.code + ' ' + d.name; }), 'Code or name, e.g. D5'], ['level', 'Authority level', true, ['L1', 'L2', 'L3', 'L4'], 'L1 = owner level'],
@@ -312,7 +315,9 @@ function dtImportPrepare_(kind, r, user, ctx) {
       if (sc === 'category') { var cc = dtByName_(Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }), target); if (!cc) errs.push({ field: 'applies_to_name', message: 'Category "' + target + '" is not known' }); else g.item_category_id = cc.id; }
       if (sc === 'party') { var pp = dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId; }), target); if (!pp) errs.push({ field: 'applies_to_name', message: 'Party "' + target + '" is not in the party list' }); else g.party_id = pp.id; }
     }
-    g.params.push({ parameter: dtCell_(r.parameter), kind: lc('value_kind'), min: dtCell_(r.min), max: dtCell_(r.max), unit: dtCell_(r.unit), method: dtCell_(r.method), criticality: lc('criticality'), evidence: lc('evidence') });
+    if (dtCell_(r.mandatory) && !/^(yes|no|y|n)$/i.test(dtCell_(r.mandatory))) errs.push({ field: 'mandatory', message: 'Mandatory: yes or no' });
+    g.params.push({ parameter: dtCell_(r.parameter), kind: lc('value_kind'), mandatory: dtCell_(r.mandatory) ? dtYes_(r.mandatory) : undefined, min: dtCell_(r.min), max: dtCell_(r.max), goodMin: dtCell_(r.good_min), goodMax: dtCell_(r.good_max),
+      unit: dtCell_(r.unit), method: dtCell_(r.method), evidence: lc('evidence') });
     var pin = dtCheckParamsIn_([g.params[g.params.length - 1]]); errs = errs.concat(pin.errs);
     return { errs: errs, group: g, run: null };
   }

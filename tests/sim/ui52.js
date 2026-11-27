@@ -62,13 +62,15 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.click('button:has-text("Add a check")'); await wait(300);
   await p.fill(`${row(1)} input.inl`, 'Contamination'); await p.dispatchEvent(`${row(1)} input.inl`, 'input');
   await p.selectOption(`${row(1)} label:has-text("Value") select`, 'pass_fail'); await wait(200);
-  await p.selectOption(`${row(1)} label:has-text("If out of range") select`, 'critical');
+  await p.selectOption(`${row(1)} label:has-text("Mandatory or optional") select`, 'yes');
   await p.selectOption(`${row(1)} label:has-text("Evidence") select`, 'required');
   await shot('d52-1-checklist');
   expect('checklist editor fits a phone', await fits());
   await p.click('main .btn:has-text("Save")'); await wait(800);
   const rc = Store.find('mdm.item_checklist', c => c.item_id === resin.id && c.kind === 'receiving');
-  expect('receiving checklist v1 saved with 2 checks', rc.length === 1 && Store.find('mdm.item_check_param', x => x.item_checklist_id === rc[0].id).length === 2);
+  expect('receiving checklist v1 saved with 2 checks, both mandatory (Drop 17.9)', rc.length === 1 && Store.find('mdm.item_check_param', x => x.item_checklist_id === rc[0].id).length === 2 && Store.find('mdm.item_check_param', x => x.item_checklist_id === rc[0].id).every(x => dtBool_(x.mandatory)));
+  // the steps below walk a checklist saved before Drop 17.9 (critical / major / minor, deviations), which keeps working as it did
+  ok(api('checklists.save', { itemId: resin.id, kind: 'receiving', effective_from: yesterday, params: [{ parameter: 'Moisture', kind: 'number', min: 25, max: 35, criticality: 'major' }, { parameter: 'Contamination', kind: 'pass_fail', criticality: 'critical', evidence: 'required' }] }, tok.pexec), 'old-style');
 
   // 2. the receiver logs the arrival at the gate
   const po1 = mkPo([{ item_id: resin.id, qty: 100, rate: 200 }]);

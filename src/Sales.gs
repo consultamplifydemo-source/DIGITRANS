@@ -621,7 +621,7 @@ function apiDeliveryCreate_(p, user) {
     tx.update('sales.sales_order', o.id, { status: done ? 'delivered' : 'part_delivered' });
     checks.forEach(function (c) {
       var w = dtWriteCheck_(tx, user, { checklist_id: c.checklist_id, kind: 'dispatch', ref_table: 'sales.delivery', ref_id: d.id, ref_no: d.delivery_no, party_id: custParty, item_id: c.item_id || '', answers: c.answers, note: c.note });
-      if (w.result === 'fail') throw new DtError('invalid', 'invalid', [{ field: 'checks', message: 'The dispatch check failed on a critical point: the goods cannot go' }]);
+      if (w.result === 'fail') throw new DtError('invalid', 'invalid', [{ field: 'checks', message: 'The dispatch check failed on a critical or mandatory point: the goods cannot go' }]);
       if (w.result === 'deviation') dtUsersInRole_('STORE_MGR').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Delivery ' + d.delivery_no + ' went with a deviation on its dispatch check', 'checks'); });
     });
     if (pk) dtPickPosted_(tx, user, pk, d.id);

@@ -597,11 +597,14 @@ t("mdm","item_check_param","Checklist parameter","D4","CORE",True,False,"none","
  "parameter|text|Y|||||e.g. Moisture",
  "method|text||||||How it is checked",
  "unit|text||||||",
- "value_kind|text|Y||number,pass_fail,yes_no,text,document|||document = a file or photo must be attached",
+ "value_kind|text|Y||number,pass_fail,yes_no,text,document,grade|||document = a file or photo must be attached; grade = the checker picks good, acceptable or rejected",
  "min_value|numeric(18,4)||||||",
  "max_value|numeric(18,4)||||||",
  "target|numeric(18,4)||||||Ideal value, for trends",
- "criticality|text|Y||critical,major,minor|||critical = reject; major = Purchase head may accept with a deviation; minor = noted",
+ "criticality|text|Y||critical,major,minor|||critical = reject; major = Purchase head may accept with a deviation; minor = noted. Drop 17.9: used only while mandatory is blank (parameters saved before)",
+ "mandatory|boolean||||||Drop 17.9: yes = rejected on this rejects the whole delivery, whatever the other checks say; no = optional, may be left blank, a rejection is noted. Blank on parameters saved before 17.9 (they follow criticality)",
+ "good_min|numeric(18,4)||||||Drop 17.9: a number between min and max is good from here (blank = min); inside min–max but outside the good band = acceptable",
+ "good_max|numeric(18,4)||||||Drop 17.9: good up to here (blank = max)",
  "sample_size|text||||||How many units or points to check",
  "evidence|text|Y||none,optional,required|||Photo or reading reference",
 ])
@@ -1201,6 +1204,7 @@ t("purchase","grn_line","Goods received line","D4","C4",True,True,"none","","bra
  "challan_qty|numeric(18,4)||||||As written on the vendor's challan",
  "checklist_id|uuid||mdm.item_checklist||QC||computed: the checklist version used",
  "outcome|text|||accept,accept_deviation,partial_reject,full_reject|QC||computed",
+ "check_grade|text|||good,acceptable,rejected|QC||computed: Drop 17.9, the worst grade of its checks",
  "deviation_reason|text||||QC||Why a major deviation was accepted",
  "deviation_by|uuid||mdm.user||QC||Purchase head who decided the deviation",
  "batch_no|text||||||Vendor's batch or lot",
@@ -1298,6 +1302,7 @@ t("purchase","grn_check","Receiving check result","D4","QC",True,True,"none","",
  "parameter|text|Y|||||",
  "observed|text|Y|||||",
  "result|text|Y||ok,minor,major,critical|||computed against the range",
+ "grade|text|||good,acceptable,rejected|||computed: Drop 17.9",
  "evidence_ref|text||||||",
 ])
 t("purchase","return_note","Return note","D4","C4",True,True,"none","return_no","branch",False,[
@@ -1351,6 +1356,7 @@ t("purchase","lab_result","Lab result","D4","QC",True,True,"none","","branch",Fa
  "parameter|text|Y|||||",
  "observed|text|Y|||||",
  "result|text|Y||ok,minor,major,critical|||computed",
+ "grade|text|||good,acceptable,rejected|||computed: Drop 17.9",
 ])
 t("purchase","quality_claim","Quality claim","D4","C4",True,True,"none","claim_no","branch",False,[
  "claim_no|text|Y|||||From number_series",
@@ -2613,6 +2619,7 @@ t("wf","check_record_line","Check record line","D4","CORE",True,True,"none","","
  "parameter|text|Y|||||computed: copied from the checklist",
  "observed|text||||||Reading, yes/no, pass/fail or text",
  "result|text|Y||ok,minor,major,critical,na|||computed",
+ "grade|text|||good,acceptable,rejected|||computed: Drop 17.9",
  "evidence_ref|text||||||Drive file id of the photo or document",
 ])
 t("purchase","freight_payment","Freight paid on arrival","D4","C4",True,True,"none","freight_no","branch",False,[

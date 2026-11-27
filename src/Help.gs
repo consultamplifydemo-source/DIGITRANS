@@ -1127,16 +1127,17 @@ var HELP_TOPICS = [
 
   /* ---------------- quality ---------------- */
   { id: 'inspect', g: 'quality', tiles: ['inspect'], icon: 'fact_check', pages: ['inspect'], t: 'Inspect goods', flow: 'grn',
-    kw: 'inspection quality check accept reject deviation checklist critical major minor',
+    kw: 'inspection quality check accept reject deviation checklist critical major minor mandatory optional good acceptable rejected grade',
     sum: 'Check received goods against the item\'s checklist before they go into stock.',
     steps: [
       ['Open Inspect', 'Goods waiting for inspection are listed.'],
-      ['Fill in the checklist', 'Enter each reading or pass/fail, with a photo or reading reference where required.'],
+      ['Fill in the checklist', 'Enter each reading, pass/fail or grade (good, acceptable, rejected), with a photo or reading reference where required. Each point shows its grade as you go; an optional point may be left blank.'],
       ['Decide', 'Enter the accepted and rejected quantities, with the reason for any rejection.'],
       ['Save', 'Accepted goods go into stock. Rejected goods get a return note.']
     ],
     ifs: [
       ['It says I received these goods', 'The receiver cannot inspect the same goods. Someone else must.'],
+      ['A mandatory point is rejected', 'The whole quantity is rejected and goes on the return note, however good the other points are. A rejected optional point, or one graded acceptable, is accepted and noted.'],
       ['A major check is out of range', 'Reject it, or tap Ask the Purchase head to accept. The Purchase head accepts the deviation or not.'],
       ['Deviations to decide (Purchase head)', 'Open each and choose Accept the deviation, or reject.']
     ],
@@ -1181,12 +1182,16 @@ var HELP_TOPICS = [
     rel: ['checklists'] },
 
   { id: 'checklists', g: 'quality', tiles: ['checklists'], icon: 'rule', pages: ['checklistsAll', 'checklistEdit', 'checklists'], t: 'Checklists', flow: 'grn',
-    kw: 'checklist parameter range critical major minor evidence version lab',
+    kw: 'checklist parameter range critical major minor evidence version lab mandatory optional good acceptable rejected grade',
     sum: 'Write the points to check for an item, category, party or event.',
     steps: [
       ['Start', 'Tap Checklists, then New, and choose what it applies to and when.'],
-      ['Add the points', 'For each point: what is checked, how, the range or pass/fail, what happens if it fails (critical, major, minor) and whether a photo or document is needed.'],
+      ['Add the points', 'For each point: what is checked, how, the answer (a number, pass/fail or good / acceptable / rejected), whether it is mandatory or optional, and whether a photo or document is needed. For a number give the minimum and maximum, and where it is good inside them.'],
       ['Save', 'Save it. To change one in use, save it as a new version from a date.']
+    ],
+    ifs: [
+      ['How a number is graded', 'Outside the minimum and maximum it is rejected. Inside the good band it is good; between the limits and the good band it is acceptable. Leave Good from and Good up to blank when anything within the limits is good.'],
+      ['Many points for one item', 'Add them all to the same checklist (or give them the same checklist name in the Excel file). They are answered together when the goods arrive; one rejected mandatory point rejects the delivery.']
     ],
     rel: ['inspect', 'checks'] },
 

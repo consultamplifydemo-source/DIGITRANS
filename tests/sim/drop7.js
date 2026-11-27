@@ -263,9 +263,9 @@ check('opening dues: a customer\'s old bill becomes an open item a receipt can s
 const menon = Store.find('mdm.party', p => p.name === 'Menon Stores')[0];
 check('the receipt screen offers the old bill', ok(api('receipts.open', { partyId: menon.id }, acct), 'ro').bills.some(b => b.no === 'OLD/101' || b.document_no === 'OLD/101'));
 run = ok(api('imports.run', { kind: 'checklists', rows: [
-  { checklist: 'Gate out: vehicles', event: 'gate_out', applies_to: 'all', required: 'yes', parameter: 'Gate pass matches the load', value_kind: 'yes_no', criticality: 'critical' },
-  { checklist: 'Gate out: vehicles', event: 'gate_out', applies_to: 'all', parameter: 'Seal number', value_kind: 'text', criticality: 'minor' },
-  { checklist: 'Lab: bolts', event: 'receiving', applies_to: 'item', applies_to_name: 'Hex nut M8', parameter: 'Hardness', value_kind: 'number', criticality: 'major' }] }, sup), 'cl');
+  { checklist: 'Gate out: vehicles', event: 'gate_out', applies_to: 'all', required: 'yes', parameter: 'Gate pass matches the load', value_kind: 'yes_no', mandatory: 'yes' },
+  { checklist: 'Gate out: vehicles', event: 'gate_out', applies_to: 'all', parameter: 'Seal number', value_kind: 'text', mandatory: 'no' },
+  { checklist: 'Lab: bolts', event: 'receiving', applies_to: 'item', applies_to_name: 'Hex nut M8', parameter: 'Hardness', value_kind: 'number', mandatory: 'yes' }] }, sup), 'cl');
 const gate = Store.find('mdm.item_checklist', c => c.name === 'Gate out: vehicles')[0];
 check('checklists from Excel: rows with the same name make one checklist; a number without a range is reported', run.ok === 2 && !!gate && dtCheckParams_(gate.id).length === 2 && dtBool_(gate.required) && /minimum, a maximum/.test(JSON.stringify(run.errors)), run.errors);
 check('the new receiving checklist (by item) is used for that item', !dtChecklistFor_(Store.find('mdm.item', i => i.name === 'Hex nut M8')[0].id, 'receiving', new Date()));
