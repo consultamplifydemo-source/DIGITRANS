@@ -853,7 +853,7 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['It says I raised this order', 'The person who raised an order cannot receive it. Someone else must.'],
-      ['A check failed', 'A critical failure must be rejected. A major one is rejected or sent to the Purchase head as a deviation. A minor one is accepted and noted.'],
+      ['A check failed', 'A rejected mandatory point rejects the whole quantity, which goes on the return note. A rejected optional point, or one graded acceptable, is accepted and noted.'],
       ['It says Selected for lab sampling', 'Draw and seal a sample for the lab. See Lab samples.'],
       ['Freight paid to the driver', 'Record it under Freight paid.']
     ],
@@ -1127,7 +1127,7 @@ var HELP_TOPICS = [
 
   /* ---------------- quality ---------------- */
   { id: 'inspect', g: 'quality', tiles: ['inspect'], icon: 'fact_check', pages: ['inspect'], t: 'Inspect goods', flow: 'grn',
-    kw: 'inspection quality check accept reject deviation checklist critical major minor mandatory optional good acceptable rejected grade',
+    kw: 'inspection quality check accept reject deviation checklist mandatory optional good acceptable rejected grade',
     sum: 'Check received goods against the item\'s checklist before they go into stock.',
     steps: [
       ['Open Inspect', 'Goods waiting for inspection are listed.'],
@@ -1138,8 +1138,8 @@ var HELP_TOPICS = [
     ifs: [
       ['It says I received these goods', 'The receiver cannot inspect the same goods. Someone else must.'],
       ['A mandatory point is rejected', 'The whole quantity is rejected and goes on the return note, however good the other points are. A rejected optional point, or one graded acceptable, is accepted and noted.'],
-      ['A major check is out of range', 'Reject it, or tap Ask the Purchase head to accept. The Purchase head accepts the deviation or not.'],
-      ['Deviations to decide (Purchase head)', 'Open each and choose Accept the deviation, or reject.']
+      ['Some goods are bad, though every point passed', 'Enter the quantity you reject and why. The rest is accepted.'],
+      ['Deviations to decide (Purchase head)', 'Only deliveries checked before mandatory and optional points came in can wait here. Open each and choose Accept the deviation, or reject.']
     ],
     rel: ['receive', 'returns', 'checklists', 'claims'] },
 
@@ -1182,7 +1182,7 @@ var HELP_TOPICS = [
     rel: ['checklists'] },
 
   { id: 'checklists', g: 'quality', tiles: ['checklists'], icon: 'rule', pages: ['checklistsAll', 'checklistEdit', 'checklists'], t: 'Checklists', flow: 'grn',
-    kw: 'checklist parameter range critical major minor evidence version lab mandatory optional good acceptable rejected grade',
+    kw: 'checklist parameter range evidence version lab mandatory optional good acceptable rejected grade',
     sum: 'Write the points to check for an item, category, party or event.',
     steps: [
       ['Start', 'Tap Checklists, then New, and choose what it applies to and when.'],
@@ -2207,7 +2207,7 @@ var HELP_FLOWS = [
       ['m', 'm2', '', 'dash'], ['m', 'n']] },
 
   { id: 'grn', t: 'Receiving and quality', icon: 'inventory',
-    sum: 'From the vehicle at the gate to the goods in stock, with inspection, deviations, rejections and lab samples.',
+    sum: 'From the vehicle at the gate to the goods in stock, with inspection, rejections and lab samples.',
     nodes: [
       ['a', 'start', 2, 0, 'Vehicle at the gate', 'gate'],
       ['b', 'decision', 2, 1, 'Valid open order?', 'gate'],
@@ -2218,7 +2218,6 @@ var HELP_FLOWS = [
       ['d', 'decision', 2, 3, 'Inspect on arrival?', 'inspect'],
       ['e', 'step', 3, 3, 'Inspect with the checklist', 'inspect'],
       ['f', 'decision', 3, 4, 'Result?', 'inspect'],
-      ['f2', 'step', 3, 5, 'Major: Purchase head decides deviation', 'inspect'],
       ['g', 'step', 4, 5, 'Rejected: return note', 'returns'],
       ['g2', 'step', 4, 6, 'Quality claim / debit note', 'claims'],
       ['h', 'auto', 2, 6, 'Accepted goods into stock; bill pending', ''],
@@ -2230,7 +2229,7 @@ var HELP_FLOWS = [
       ['j', 'link', 2, 9, 'Supplier bill and payment', 'flow:p2p']
     ],
     edges: [['a', 'b'], ['b', 'c', 'Yes'], ['b', 'b2', 'No'], ['b2', 'c', 'Released'], ['b2', 'b3', 'Turned away'], ['c', 'c2', '', 'dash'], ['c', 'd'], ['d', 'e', 'Yes'], ['d', 'h', 'No'],
-      ['e', 'f'], ['f', 'h', 'Pass / minor'], ['f', 'f2', 'Major'], ['f', 'g', 'Critical'], ['f2', 'h', 'Accepted'], ['f2', 'g', 'Refused'], ['g', 'g2'],
+      ['e', 'f'], ['f', 'h', 'Good / acceptable'], ['f', 'g', 'Mandatory rejected'], ['g', 'g2'],
       ['h', 'i'], ['i', 'i2', 'Yes'], ['i', 'k', 'No'], ['i2', 'i3'], ['i3', 'j', 'Pass'], ['i3', 'i4', 'Fail'], ['h', 'j', 'bill']] },
   { id: 'party', t: 'Parties: onboarding and verification', icon: 'groups',
     sum: 'A new customer or vendor, from entry to ready for business.',

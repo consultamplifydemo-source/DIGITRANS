@@ -1,5 +1,5 @@
-// Drop 5.2 in the real page: a checklist written on the item, an arrival at the gate, receiving with the checklist (live result, critical reject,
-// return note), a deviation the Purchase head accepts, a lab sample drawn and sent, the blind lab's report, the claim it raises,
+// Drop 5.2 in the real page: a checklist written on the item (mandatory and optional points, Drop 17.9), an arrival at the gate, receiving with
+// the checklist (live grades, a part rejected, return note), a lab sample drawn and sent, the blind lab's report, the claim it raises,
 // a bill dispute resolved by credit note, the payment queue, the day-end count, vendor scores and a register.
 const { signInAs, party } = require('./lib.js');
 const fs = require('fs'), path = require('path');
@@ -62,15 +62,14 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.click('button:has-text("Add a check")'); await wait(300);
   await p.fill(`${row(1)} input.inl`, 'Contamination'); await p.dispatchEvent(`${row(1)} input.inl`, 'input');
   await p.selectOption(`${row(1)} label:has-text("Value") select`, 'pass_fail'); await wait(200);
-  await p.selectOption(`${row(1)} label:has-text("Mandatory or optional") select`, 'yes');
+  await p.selectOption(`${row(1)} label:has-text("Mandatory or optional") select`, 'no');
   await p.selectOption(`${row(1)} label:has-text("Evidence") select`, 'required');
   await shot('d52-1-checklist');
   expect('checklist editor fits a phone', await fits());
   await p.click('main .btn:has-text("Save")'); await wait(800);
   const rc = Store.find('mdm.item_checklist', c => c.item_id === resin.id && c.kind === 'receiving');
-  expect('receiving checklist v1 saved with 2 checks, both mandatory (Drop 17.9)', rc.length === 1 && Store.find('mdm.item_check_param', x => x.item_checklist_id === rc[0].id).length === 2 && Store.find('mdm.item_check_param', x => x.item_checklist_id === rc[0].id).every(x => dtBool_(x.mandatory)));
-  // the steps below walk a checklist saved before Drop 17.9 (critical / major / minor, deviations), which keeps working as it did
-  ok(api('checklists.save', { itemId: resin.id, kind: 'receiving', effective_from: yesterday, params: [{ parameter: 'Moisture', kind: 'number', min: 25, max: 35, criticality: 'major' }, { parameter: 'Contamination', kind: 'pass_fail', criticality: 'critical', evidence: 'required' }] }, tok.pexec), 'old-style');
+  const rcp = () => Store.find('mdm.item_check_param', x => x.item_checklist_id === rc[0].id).sort((a, b) => a.seq - b.seq);
+  expect('receiving checklist v1 saved with 2 checks: moisture mandatory, contamination optional', rc.length === 1 && rcp().length === 2 && dtBool_(rcp()[0].mandatory) && !dtBool_(rcp()[1].mandatory));
 
   // 2. the receiver logs the arrival at the gate
   const po1 = mkPo([{ item_id: resin.id, qty: 100, rate: 200 }]);
@@ -84,18 +83,16 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('arrival logged against the order', Store.find('purchase.gate_entry', e => e.purchase_order_id === po1.id && e.status === 'arrived').length === 1);
   await shot('d52-2-gate');
 
-  // 3. receive with the checklist: moisture out of range shows live; a contamination fail needs a reject
+  // 3. receive with the checklist: grades show live; moisture out of range (mandatory) would reject it all; contamination (optional) is noted
   DT_RANDOM_ = () => 0;   // the lab draw picks this delivery
   await as('chandran@demo.in', '583920'); await tile('Receive goods');
   expect('receive: gate entry picked, checklist shown', (await p.$('#gg0')) && (await main()).includes('Moisture') && (await main()).includes('Contamination'));
   await p.fill('#ck0_0_0', '38'); await wait(200);
-  expect('moisture 38 shows major and the deviation choice', (await p.textContent('#ck0_0_0_r')).includes('Major') && await p.isVisible('#ck0_0_dev'));
+  expect('moisture 38 shows Rejected and that the whole quantity would be rejected', (await p.textContent('#ck0_0_0_r')).includes('Rejected') && (await p.textContent('#ck0_0_sum')).includes('whole quantity'));
   await p.fill('#ck0_0_0', '30'); await wait(200);
   await p.click('#ck0_0_1 button:has-text("Fail")'); await wait(200);
-  expect('contamination fail: critical banner asks for a reject', (await p.textContent('#ck0_0_sum')).includes('critical'));
+  expect('contamination fail (optional): accepted and noted', (await p.textContent('#ck0_0_sum')).includes('accepted and noted'));
   await p.fill('#ck0_0_1_e', 'Photo 114');
-  await p.click('main .btn:has-text("Save")'); await wait(800);
-  expect('without a reject quantity it is refused', Store.find('purchase.goods_receipt', g => g.purchase_order_id === po1.id).length === 0);
   await p.fill('#gr0_0', '10'); await p.fill('#gw0_0', 'Bags with foreign matter'); await p.fill('#gx0_0', '100'); await p.fill('#gb0_0', 'LOT-77');
   await shot('d52-3-receive');
   expect('receive screen fits a phone', await fits());

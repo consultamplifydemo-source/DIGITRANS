@@ -1,6 +1,7 @@
 // Drop 17.9: checklist parameters graded good / acceptable / rejected and marked mandatory or optional. A rejected mandatory
 // parameter rejects the whole quantity, whatever the other parameters say; an optional one may be left blank and a rejection is noted.
-// Checklists saved before keep critical / major / minor (drop52 covers them). Also the Checks page, the lab and the Excel template.
+// Drop 17.9.1: checklists saved before are converted (critical and major mandatory, minor optional) by seed step 59; no deviations
+// arise from a checklist any more. Also the Checks page, documents and yes / no answers, the lab and the Excel template.
 const { check, signInAs, addUser, party, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
 const err = r => (r.errors || []).map(e => e.message).join(' | ');
@@ -29,12 +30,13 @@ const cl = ok(api('checklists.save', { itemId: rod.id, kind: 'receiving', params
   { parameter: 'Rust', kind: 'grade', mandatory: true },
   { parameter: 'Paint marking', kind: 'pass_fail', mandatory: false }] }, pexec), 'cl');
 const cur = cl.receiving.find(v => v.current), P = n => cur.params.find(p => p.parameter === n);
-check('saved: two mandatory, one optional, graded', cur.params.length === 3 && P('Diameter').graded && P('Diameter').mandatory && P('Rust').mandatory && P('Paint marking').graded && !P('Paint marking').mandatory);
+check('saved: two mandatory, one optional', cur.params.length === 3 && P('Diameter').mandatory && P('Rust').mandatory && !P('Paint marking').mandatory);
 check('the range says where good lies', /11\.8 – 12\.2 mm \(good 11\.9 – 12\.1\)/.test(P('Diameter').range) && /Good, acceptable or rejected/.test(P('Rust').range), P('Diameter').range);
 check('stored on the parameter: mandatory, good band; criticality follows (critical / minor)', (() => { const x = Store.get('mdm.item_check_param', P('Diameter').id), y = Store.get('mdm.item_check_param', P('Paint marking').id); return dtBool_(x.mandatory) && Number(x.good_min) === 11.9 && Number(x.good_max) === 12.1 && x.criticality === 'critical' && !dtBool_(y.mandatory) && y.criticality === 'minor'; })());
 
 // ================= receiving and inspecting
-const mkPo = qty => { const o = ok(api('po.save', { vendorPartyId: v1.id, expected_date: today, lines: [{ item_id: rod.id, qty, rate: 55 }] }, pexec), 'po').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub').order; };
+const mkPoFor = (it, qty) => { const o = ok(api('po.save', { vendorPartyId: v1.id, expected_date: today, lines: [{ item_id: it.id, qty, rate: 55 }] }, pexec), 'po').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub').order; };
+const mkPo = qty => mkPoFor(rod, qty);
 const receive = qty => { const o = mkPo(qty); const g = ok(api('grn.create', { poId: o.id, lines: [{ poLineId: o.lines[0].id, qty }] }, store), 'grn').result; return g; };
 const pend = no => ok(api('inspect.pending', {}, prod), 'ip').pending.find(x => x.grn === no);
 const answers = (d, rust, paint) => [{ paramId: P('Diameter').id, observed: d }, { paramId: P('Rust').id, observed: rust }, { paramId: P('Paint marking').id, observed: paint }];
@@ -98,4 +100,48 @@ run = ok(api('imports.run', { kind: 'checklists', firstRow: 3, fileName: 'old.xl
 check('an old template without Mandatory is reported, not saved', run.ok === 0 && /Mandatory/.test(JSON.stringify(run.errors)), run.errors);
 run = ok(api('imports.run', { kind: 'checklists', firstRow: 3, fileName: 'bad.xlsx', rows: [row('Weight', 'number', 'yes', { min: '1', max: '2', good_min: '3' })] }, sup), 'bad');
 check('a good band outside the limits in the file is reported', run.ok === 0 && /good band must lie inside/.test(JSON.stringify(run.errors)), run.errors);
+
+// ================= gaps found on review (the inspector checks again)
+const sv2 = ok(api('settings.list', {}, sup), 's2').settings.find(x => x.key === 'purchase.inspection_by');
+ok(api('settings.save', { key: sv2.key, version: sv2.version, value: 'inspector' }, sup), 'set2');
+// a receiving checklist for everything with yes / no, a document and a note (from the Checklists page or the Excel file)
+const pipe = mkItem({ name: 'GI pipe', hsn_sac: '7306', rate: 300, base_uom: 'NOS' });
+ok(api('checklists.saveAny', { name: 'All goods in', kind: 'receiving', scope: 'all', params: [{ parameter: 'Packing intact', kind: 'yes_no', mandatory: true },
+  { parameter: 'Test certificate', kind: 'document', mandatory: true }, { parameter: 'Remarks', kind: 'text', mandatory: false }] }, pexec), 'all');
+const recvPipe = qty => { const o = mkPoFor(pipe, qty); return ok(api('grn.create', { poId: o.id, lines: [{ poLineId: o.lines[0].id, qty }] }, store), 'gp').result; };
+let og = recvPipe(10);
+const pp = pend(og.no), PP = n => pp.checklist.params.find(x => x.parameter === n).id;
+check('yes / no, a document and a note reach the inspector from a checklist for everything', pp.checklist.params.map(x => x.kind).join() === 'yes_no,document,text');
+const pa = (pk, doc, ev, note) => [{ paramId: PP('Packing intact'), observed: pk }, { paramId: PP('Test certificate'), observed: doc, evidence: ev }, { paramId: PP('Remarks'), observed: note || '' }];
+r = inspect(og.no, { checks: pa('maybe', 'yes', 'TC-1') });
+check('an answer that is neither yes nor no is not taken as a rejection', !r.ok && /enter Packing intact/.test(err(r)), err(r));
+r = inspect(og.no, { checks: pa('yes', 'yes', '') });
+check('a document point needs its file or reference', !r.ok && /Test certificate needs a photo/.test(err(r)), err(r));
+r = inspect(og.no, { checks: pa('yes', 'yes', 'TC-1'), rejected: 2 });
+check('every point passed, 2 rejected by hand without a reason: refused', !r.ok && /say why it was rejected/.test(err(r)), err(r));
+ok(inspect(og.no, { checks: pa('yes', 'yes', 'TC-1', 'Two dented'), rejected: 2, reason: 'Dented' }), 'manual');
+check('…with a reason: 8 accepted, 2 on the return note, the line good', Number(line(og.no).accepted_qty) === 8 && Number(line(og.no).rejected_qty) === 2 && line(og.no).outcome === 'partial_reject' && line(og.no).check_grade === 'good' && line(og.no).reject_reason === 'Dented');
+og = recvPipe(10);
+ok(inspect(og.no, { checks: pa('yes', 'no', '') }), 'doc no');
+check('a mandatory document answered no rejects the delivery (it was taken as good before)', Number(line(og.no).rejected_qty) === 10 && line(og.no).check_grade === 'rejected');
+r = api('checks.record', { kind: 'document_in', ref_id: v1.id, checklist_id: dcl.id, answers: [{ paramId: dp('GST certificate legible'), observed: 'maybe' }] }, store);
+check('Checks page: an answer that is neither yes nor no is asked again', !r.ok && /GST certificate legible: answer this/.test(err(r)), err(r));
+
+const ireg = ok(api('registers.run', { id: 'inspection' }, sup), 'ireg');
+check('inspection register: each line graded, acceptable points listed too', ireg.rows.some(x => x.grade === 'Acceptable' && x.failed.includes("Diameter 11.85 (acceptable)")) && ireg.rows.some(x => x.grade === 'Rejected') && ireg.columns.some(c => c.k === 'grade'), ireg.rows.map(x => [x.grade, x.failed]).slice(0, 6));
+
+// ================= conversion of checklists saved before Drop 17.9 (seed step 59)
+const old = ok(api('checklists.saveAny', { name: 'Old dispatch', kind: 'dispatch', scope: 'all', params: [{ parameter: 'A', kind: 'yes_no', criticality: 'critical' },
+  { parameter: 'B', kind: 'yes_no', criticality: 'major' }, { parameter: 'C', kind: 'yes_no', criticality: 'minor' }] }, pexec), 'old');
+check('an older caller sending criticality: critical and major mandatory, minor optional', old.params.map(x => x.mandatory).join() === 'true,true,false', old.params);
+const rows = Store.find('mdm.item_check_param', x => x.item_checklist_id === old.id);
+Store.apply('mdm.item_check_param', [], rows.map(x => ({ id: x.id, row: Object.assign({}, x, { mandatory: '', criticality: x.parameter === 'B' ? 'major' : x.criticality }) })));
+Store._memo = {}; Store.forget('mdm.item_check_param');
+check('before the upgrade a blank mark is read from criticality', dtMandatory_(Store.find('mdm.item_check_param', x => x.item_checklist_id === old.id && x.parameter === 'B')[0]) === true);
+setupAll(); Store._memo = {}; Store.forget('mdm.item_check_param');
+const conv = () => Store.find('mdm.item_check_param', x => x.item_checklist_id === old.id).sort((a, b) => a.seq - b.seq);
+check('setupAll converts them: A and B mandatory (critical), C optional (minor)', conv().map(x => String(dtBool_(x.mandatory)) + '/' + x.criticality).join() === 'true/critical,true/critical,false/minor', conv().map(x => [x.mandatory, x.criticality]));
+check('every parameter now carries its mark', Store.all('mdm.item_check_param').every(x => x.mandatory !== '' && x.mandatory != null));
+const vers = conv().map(x => x.version).join(); setupAll(); Store._memo = {}; Store.forget('mdm.item_check_param');
+check('a second run changes nothing', conv().map(x => x.version).join() === vers);
 done();

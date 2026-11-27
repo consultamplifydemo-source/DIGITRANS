@@ -2612,39 +2612,36 @@ function vendorItems() { call('vendors.items', { partyId: S.vd.partyId, items: S
 
 /* ================= Drop 5.2 ================= */
 function chk(id, label, on, ro) { return '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="' + id + '" style="width:24px;height:24px"' + (on ? ' checked' : '') + (ro || '') + '><span>' + esc(label) + '</span></label>'; }
-var RES_STYLE = { ok: ['#E5F2E3', '#2F6B27', 'check_circle'], minor: ['#FFF4E0', '#8A4B06', 'info'], major: ['#FDE8E8', '#9A3412', 'warning'], critical: ['#FDE2E1', '#9A1C1C', 'dangerous'] };
-function resChip(r) { var c = RES_STYLE[r] || RES_STYLE.ok; return '<span class="chip" style="background:' + c[0] + ';color:' + c[1] + '">' + ms(c[2], 'font-size:16px') + ' ' + esc(opt(r)) + '</span>'; }
 /* Drop 17.9: graded parameters (mandatory / optional; good / acceptable / rejected) */
 var GRADE_STYLE = { good: ['#E5F2E3', '#2F6B27', 'check_circle'], acceptable: ['#FFF4E0', '#8A4B06', 'info'], rejected: ['#FDE2E1', '#9A1C1C', 'dangerous'] };
 function gradeChip(g) { var c = GRADE_STYLE[g] || GRADE_STYLE.good; return '<span class="chip" style="background:' + c[0] + ';color:' + c[1] + '">' + ms(c[2], 'font-size:16px') + ' ' + esc(T('grade.' + g, sentence(g))) + '</span>'; }
-function needChip(p) { return '<span class="chip" style="font-size:12px">' + esc(p.graded ? opt(p.mandatory ? 'mandatory' : 'optional') : opt(p.criticality)) + '</span>'; }
-function lineChip(c) { return c.grade ? gradeChip(c.grade) : resChip(c.result); }
-/** Client-side copy of the server's grading (dtCheckGrade_ / dtCheckResult_), for live feedback: graded parameters give good / acceptable / rejected, older ones ok or their criticality. */
+function needChip(p) { return '<span class="chip" style="font-size:12px">' + esc(opt(p.mandatory ? 'mandatory' : 'optional')) + '</span>'; }
+/** A recorded check: its grade (rows before Drop 17.9 have only a result). */
+function lineChip(c) { return gradeChip(c.grade || (c.result === 'ok' ? 'good' : c.result === 'minor' ? 'acceptable' : 'rejected')); }
+/** Client-side copy of the server's grading (dtCheckGrade_): good / acceptable / rejected, or null while not answered. */
 function evalParam(p, v) {
-  if (v === '' || v == null) return null;
-  var s = String(v).trim().toLowerCase();
-  if (p.kind === 'grade') return ['good', 'acceptable', 'rejected'].indexOf(s) < 0 ? null : p.graded ? s : s === 'rejected' ? p.criticality : 'ok';
-  if (p.kind === 'pass_fail' || p.kind === 'yes_no') { var good = /^(pass|ok|yes|1|true|good)$/.test(s); return p.graded ? (good ? 'good' : 'rejected') : good ? 'ok' : p.criticality; }
-  if (p.kind === 'text' || p.kind === 'document') return p.graded ? 'good' : 'ok';
-  var n = Number(v); if (isNaN(n)) return null;
-  var num = function (x, d) { return x === '' || x == null ? d : Number(x); }, lo = num(p.min, -Infinity), hi = num(p.max, Infinity), inR = n >= lo - 1e-9 && n <= hi + 1e-9;
-  if (!p.graded) return inR ? 'ok' : p.criticality;
-  if (!inR) return 'rejected';
+  var s = String(v == null ? '' : v).trim().toLowerCase(); if (!s) return null;
+  if (p.kind === 'grade') return ['good', 'acceptable', 'rejected'].indexOf(s) < 0 ? null : s;
+  if (p.kind === 'pass_fail' || p.kind === 'yes_no' || p.kind === 'document') return /^(pass|ok|yes|y|good)$/.test(s) ? 'good' : /^(fail|no|n|rejected)$/.test(s) ? 'rejected' : p.kind === 'document' ? 'good' : null;
+  if (p.kind === 'text') return 'good';
+  var n = Number(s); if (isNaN(n)) return null;
+  var num = function (x, d) { return x === '' || x == null ? d : Number(x); }, lo = num(p.min, -Infinity), hi = num(p.max, Infinity);
+  if (n < lo - 1e-9 || n > hi + 1e-9) return 'rejected';
   return n >= num(p.goodMin, lo) - 1e-9 && n <= num(p.goodMax, hi) + 1e-9 ? 'good' : 'acceptable';
 }
-function evalChip(p, r) { return p.graded ? gradeChip(r) : resChip(r); }
-/** Choice buttons for pass / fail or the three grades. */
-function pfChips(id, list) { return '<span class="chips" role="group" id="' + id + '" data-v="">' + list.map(function (x) { return '<button type="button" data-x="' + x + '" onclick="setPF(\'' + id + '\',\'' + x + '\')">' + esc(x === 'pass' || x === 'fail' ? opt(x) : T('grade.' + x, sentence(x))) + '</button>'; }).join('') + '</span>'; }
+/** Choice buttons for pass / fail, yes / no or the three grades. */
+var PF_LABEL = { pass: function () { return opt('pass'); }, fail: function () { return opt('fail'); }, yes: function () { return T('opt.yes', 'Yes'); }, no: function () { return T('opt.no', 'No'); } };
+function pfChips(id, list) { return '<span class="chips" role="group" id="' + id + '" data-v="">' + list.map(function (x) { return '<button type="button" data-x="' + x + '" onclick="setPF(\'' + id + '\',\'' + x + '\')">' + esc(PF_LABEL[x] ? PF_LABEL[x]() : T('grade.' + x, sentence(x))) + '</button>'; }).join('') + '</span>'; }
 /** Inputs for a checklist: one row per parameter, with its range and a live result. key prefixes the ids. */
 function checklistInputs(key, params) {
   return '<div class="list" style="gap:6px">' + params.map(function (p, k) {
     var id = key + '_' + k;
     return '<div class="item" style="flex-wrap:wrap;gap:8px" data-f="check_' + p.id + '"><span style="flex:1 1 100%"><b>' + esc(p.parameter) + '</b> <span class="muted">' + esc(p.range) + (p.method ? ' · ' + esc(p.method) : '') + (p.sample ? ' · ' + esc(p.sample) : '') + '</span>' +
       ' ' + needChip(p) + '</span>' +
-      (p.kind === 'pass_fail' ? pfChips(id, ['pass', 'fail']) : p.kind === 'grade' ? pfChips(id, ['good', 'acceptable', 'rejected'])
-        : '<input id="' + id + '" inputmode="decimal" class="in" style="width:120px" aria-label="' + esc(p.parameter) + '" oninput="liveCheck(\'' + key + '\')">') +
+      (p.kind === 'pass_fail' ? pfChips(id, ['pass', 'fail']) : p.kind === 'grade' ? pfChips(id, ['good', 'acceptable', 'rejected']) : p.kind === 'yes_no' || p.kind === 'document' ? pfChips(id, ['yes', 'no'])
+        : '<input id="' + id + '"' + (p.kind === 'text' ? ' style="flex:1 1 200px"' : ' inputmode="decimal" style="width:120px"') + ' class="in" aria-label="' + esc(p.parameter) + '" oninput="liveCheck(\'' + key + '\')">') +
       '<span id="' + id + '_r"></span>' +
-      (p.evidence !== 'none' ? '<input id="' + id + '_e" placeholder="' + esc(T('field.evidence', 'Photo or reading ref')) + (p.evidence === 'required' ? ' *' : '') + '" class="in" style="flex-basis:100%">' : '') + '</div>';
+      (p.evidence !== 'none' ? '<input id="' + id + '_e" placeholder="' + esc(p.kind === 'document' ? T('field.document_ref', 'Document (file or reference)') : T('field.evidence', 'Photo or reading ref')) + (p.evidence === 'required' ? ' *' : '') + '" class="in" style="flex-basis:100%">' : '') + '</div>';
   }).join('') + '</div><div id="' + key + '_sum"></div>';
 }
 function setPF(id, val) { var g = $('#' + id); g.setAttribute('data-v', val); [].forEach.call(g.children, function (b) { b.classList.toggle('on', b.getAttribute('data-x') === val); }); liveCheck(id.replace(/_\d+$/, '')); }
@@ -2654,23 +2651,16 @@ function checkValues(key, params) {
 var LIVE_PARAMS = {};
 function liveCheck(key) {
   var params = LIVE_PARAMS[key]; if (!params) return;
-  var worst = 'ok', any = false, mand = false, optRej = false, accp = false;
+  var mand = false, optRej = false, accp = false;
   checkValues(key, params).forEach(function (c, k) {
     var p = params[k], r = evalParam(p, c.observed), out = $('#' + key + '_' + k + '_r');
-    if (out) out.innerHTML = r ? evalChip(p, r) : '';
-    if (!r) return;
-    any = true;
-    if (p.graded) { if (r === 'rejected') { if (p.mandatory) mand = true; else optRej = true; } else if (r === 'acceptable') accp = true; return; }
-    if (['ok', 'minor', 'major', 'critical'].indexOf(r) > ['ok', 'minor', 'major', 'critical'].indexOf(worst)) worst = r;
+    if (out) out.innerHTML = r ? gradeChip(r) : '';
+    if (r === 'rejected') { if (p.mandatory) mand = true; else optRej = true; } else if (r === 'acceptable') accp = true;
   });
   var sum = $('#' + key + '_sum'); if (!sum) return;
-  if (mand) worst = 'mandatory';
-  sum.innerHTML = !any ? '' : mand ? '<div class="banner bad">' + ms('dangerous', 'font-size:26px') + '<span>' + esc(T('msg.mandatory_failed', 'A mandatory check is rejected: the whole quantity will be rejected')) + '</span></div>' : worst === 'critical' ? '<div class="banner bad">' + ms('dangerous', 'font-size:26px') + '<span>' + esc(T('msg.critical_reject', 'A critical check failed: reject the affected quantity')) + '</span></div>'
-    : worst === 'major' ? '<div class="banner bad">' + ms('warning', 'font-size:26px') + '<span class="grow">' + esc(T('msg.major_choice', 'Out of range: reject it, or ask the Purchase head to accept the deviation')) + '</span></div>'
-    : worst === 'minor' ? '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(T('msg.minor_noted', 'Minor: accepted and noted')) + '</span>'
-    : optRej ? '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(T('msg.optional_rejected', 'An optional check is rejected: accepted and noted')) + '</span>'
-    : accp ? '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(T('msg.grade_acceptable', 'Acceptable: accepted and noted')) + '</span>' : '';
-  var dv = $('#' + key + '_dev'); if (dv) dv.style.display = worst === 'major' ? 'flex' : 'none';
+  var note = function (k, d) { return '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(T(k, d)) + '</span>'; };
+  sum.innerHTML = mand ? '<div class="banner bad">' + ms('dangerous', 'font-size:26px') + '<span>' + esc(T('msg.mandatory_failed', 'A mandatory check is rejected: the whole quantity will be rejected')) + '</span></div>'
+    : optRej ? note('msg.optional_rejected', 'An optional check is rejected: accepted and noted') : accp ? note('msg.grade_acceptable', 'Acceptable: accepted and noted') : '';
 }
 
 /* ---------------- receive goods: gate entry, challan, batch, CoA, checklist ---------------- */
@@ -2694,8 +2684,7 @@ function drawReceive() {
             (l.expiry ? '<label>' + esc(T('field.mfg_date', 'Made on')) + '<input id="gm' + i + '_' + j + '" type="date"></label>' : '') +
             (l.expiry ? '<label>' + esc(T('field.expiry', 'Expiry')) + (l.shelfLife ? '' : ' *') + '<input id="ge' + i + '_' + j + '" type="date"></label>' : '') +
             (l.coa ? '<label>' + esc(T('field.coa_ref', 'CoA reference')) + '<input id="gc' + i + '_' + j + '"></label>' : '') + '</div>' : '') +
-          (l.checklist ? '<b class="row" style="margin-top:6px">' + ms('checklist') + esc(T('field.checklist', 'Checklist')) + '</b>' + checklistInputs(key, l.checklist.params) +
-            '<label class="check" id="' + key + '_dev" style="display:none;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="gd' + i + '_' + j + '" style="width:24px;height:24px"><span>' + esc(T('action.ask_deviation', 'Ask the Purchase head to accept')) + '</span></label>' : '') +
+          (l.checklist ? '<b class="row" style="margin-top:6px">' + ms('checklist') + esc(T('field.checklist', 'Checklist')) + '</b>' + checklistInputs(key, l.checklist.params) : '') +
           fld('gw' + i + '_' + j, T('field.reason', 'Why rejected'), '', '', 'reason') + '</div>';
       }).join('') + fld('gc' + i, T('field.challan', 'Challan number'), '', '', 'vendor_challan_no') + fld('gv' + i, T('field.vehicle', 'Vehicle number'), '', ' autocapitalize="characters"', 'vehicle_no') +
       '<button class="btn" onclick="receiveGoods(' + i + ')">' + ms('inventory') + esc(I('save').caption) + '</button>') + '</div>';
@@ -2706,13 +2695,12 @@ function receiveGoods(i) {
   call('grn.create', { poId: o.id, gateEntryId: v('gg' + i) || undefined, vendor_challan_no: v('gc' + i), vehicle_no: v('gv' + i), lines: o.lines.map(function (l, j) {
     var key = 'ck' + i + '_' + j;
     return { poLineId: l.poLineId, qty: Number(v('gq' + i + '_' + j)) || 0, challan_qty: v('gx' + i + '_' + j), rejected: v('gr' + i + '_' + j), reason: v('gw' + i + '_' + j), batch_no: v('gb' + i + '_' + j),
-      expiry_date: v('ge' + i + '_' + j), mfg_date: v('gm' + i + '_' + j), coa_ref: v('gc' + i + '_' + j), deviation: $('#gd' + i + '_' + j) ? $('#gd' + i + '_' + j).checked : false, checks: l.checklist ? checkValues(key, l.checklist.params) : undefined };
+      expiry_date: v('ge' + i + '_' + j), mfg_date: v('gm' + i + '_' + j), coa_ref: v('gc' + i + '_' + j), checks: l.checklist ? checkValues(key, l.checklist.params) : undefined };
   }) }, function (d) {
     S.grn = d.pending; drawReceive();
     var r = d.result, picked = (r.samples || []).filter(function (s) { return s.selected; });
     $('#grnres').innerHTML = '<div class="card" style="border:2px solid var(--brand)"><b class="row">' + ms('task_alt', 'color:#2F6B27') + esc(r.no) + '</b>' +
       (r.returnNo ? '<span>' + ms('assignment_return', 'font-size:18px') + ' ' + esc(I('returns').caption) + ': <b>' + esc(r.returnNo) + '</b></span>' : '') +
-      (r.deviation ? '<span>' + ms('hourglass_top', 'font-size:18px') + ' ' + esc(T('opt.deviation', 'Waiting for deviation decision')) + '</span>' : '') +
       (r.inspection ? '<span>' + ms('fact_check', 'font-size:18px') + ' ' + esc(I('inspect').caption) + ': ' + r.inspection + '</span>' : '') +
       (picked.length ? '<div class="banner">' + ms('science', 'font-size:28px') + '<span class="grow"><b>' + esc(T('msg.sample_selected', 'Selected for lab sampling')) + '</b><br>' + picked.map(function (s) { return esc(s.item) + ': ' + esc(s.code); }).join(', ') + '</span><button class="btn" style="min-height:44px" onclick="go(\'lab\')">' + esc(I('lab').caption) + '</button></div>'
         : (r.samples || []).length ? '<span class="muted">' + ms('science', 'font-size:16px') + ' ' + esc(T('msg.no_sample', 'Not selected for the lab this time')) + '</span>' : '') + '</div>';
@@ -2736,7 +2724,6 @@ function drawInspect() {
     return '<div class="card" data-f="ins' + i + '"><div class="row">' + ms('fact_check', 'color:#2F6B27') + '<span class="grow"><b>' + esc(x.item) + '</b><br><span class="muted">' + esc(x.grn) + ' · ' + esc(x.vendor) + ' · ' + esc(x.receivedBy) + '</span></span><b>' + x.qty + '</b></div>' +
       (x.mine ? '<div class="banner">' + ms('front_hand') + '<span>' + esc(T('msg.not_own_receipt', 'You received these goods: someone else must inspect them')) + '</span></div>' : !d.canInspect ? '' :
       (x.checklist ? '<b class="row">' + ms('checklist') + esc(T('field.checklist', 'Checklist')) + ' v' + x.checklist.version + '</b>' + checklistInputs(key, x.checklist.params) +
-        '<label class="check" id="' + key + '_dev" style="display:none;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="idv' + i + '" style="width:24px;height:24px"><span>' + esc(T('action.ask_deviation', 'Ask the Purchase head to accept')) + '</span></label>' +
         '<div class="prices" style="grid-template-columns:1fr"><label>' + esc(T('field.rejected', 'Rejected')) + '<input id="ir' + i + '" inputmode="decimal" value="0"></label></div>'
       : (x.plan.length ? '<div class="list">' + x.plan.map(function (c) { return '<label class="item"><input type="checkbox" style="width:24px;height:24px"><span>' + esc(c.check || c) + '</span></label>'; }).join('') + '</div>' : '') +
         '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.accepted', 'Accepted')) + '<input id="ia' + i + '" inputmode="decimal" value="' + x.qty + '" oninput="$(\'#ir' + i + '\').value=r2(' + x.qty + '-(Number(this.value)||0))"></label>' +
@@ -2748,7 +2735,7 @@ function drawInspect() {
 }
 function saveInspect(i) {
   var x = S.insp.pending[i], p = { id: x.id, version: x.version, rejected: v('ir' + i), reason: v('iw' + i) };
-  if (x.checklist) { p.checks = checkValues('ik' + i, x.checklist.params); p.deviation = $('#idv' + i) ? $('#idv' + i).checked : false; } else p.accepted = v('ia' + i);
+  if (x.checklist) p.checks = checkValues('ik' + i, x.checklist.params); else p.accepted = v('ia' + i);
   call('inspect.save', p, function (d) { S.insp = d; drawInspect(); toast(T('msg.saved', 'Saved') + (d.result && d.result.returnNo ? ' · ' + d.result.returnNo : ''), 'fact_check'); });
 }
 function decideDeviation(i, decision) {
@@ -3098,7 +3085,7 @@ PAGES.checklists = function () {
     html += vers.length ? vers.map(function (x) {
       return '<div class="card"><div class="row"><b class="grow">v' + x.version + ' · ' + esc(T('settings.from', 'From')) + ' ' + fdate(x.from) + '</b>' + (x.current ? '<span class="chip on">' + esc(T('field.in_force', 'In force')) + '</span>' : stChip(x.status === 'active' && new Date(x.from) > new Date() ? 'scheduled' : x.status)) + '</div>' +
         '<div style="overflow-x:auto"><table class="rg"><thead><tr><th>' + esc(T('field.parameter', 'Check')) + '</th><th>' + esc(T('field.range', 'Range')) + '</th><th>' + esc(T('field.mandatory_q', 'Mandatory or optional')) + '</th><th>' + esc(T('field.method', 'Method')) + '</th></tr></thead><tbody>' +
-        x.params.map(function (p) { return '<tr><td>' + esc(p.parameter) + '</td><td>' + esc(p.range) + '</td><td>' + esc(p.graded ? opt(p.mandatory ? 'mandatory' : 'optional') : opt(p.criticality)) + '</td><td>' + esc([p.method, p.sample, p.evidence !== 'none' ? opt(p.evidence) + ' ' + T('field.evidence_short', 'evidence') : ''].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+        x.params.map(function (p) { return '<tr><td>' + esc(p.parameter) + '</td><td>' + esc(p.range) + '</td><td>' + esc(opt(p.mandatory ? 'mandatory' : 'optional')) + '</td><td>' + esc([p.method, p.sample, p.evidence !== 'none' ? opt(p.evidence) + ' ' + T('field.evidence_short', 'evidence') : ''].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     }).join('') : emptyCard('checklist', 'msg.none', 'Nothing yet');
     if (d.canEdit) html += '<button class="btn" onclick="editChecklist()">' + ms('add_circle') + esc(T('field.new_version', 'New version')) + '</button>';
     $('#app').innerHTML = html + '</main>'; return;
@@ -3532,10 +3519,10 @@ function checkFields(cl, prefix) {
   return '<div class="line"><b class="row">' + ms('fact_check') + esc(cl.name) + (cl.required ? ' <span class="chip">' + esc(T('opt.required', 'Must be filled')) + '</span>' : '') + '</b>' + cl.params.map(function (p, j) {
     var id = prefix + j, input;
     if (p.kind === 'pass_fail') input = '<select id="' + id + '"><option value=""></option><option value="pass">' + esc(opt('pass')) + '</option><option value="fail">' + esc(opt('fail')) + '</option><option value="na">' + esc(opt('na')) + '</option></select>';
-    else if (p.kind === 'grade') input = '<select id="' + id + '"><option value=""></option>' + ['good', 'acceptable', 'rejected'].map(function (g) { return '<option value="' + g + '">' + esc(T('grade.' + g, sentence(g))) + '</option>'; }).join('') + (p.graded && p.mandatory ? '' : '<option value="na">' + esc(opt('na')) + '</option>') + '</select>';
+    else if (p.kind === 'grade') input = '<select id="' + id + '"><option value=""></option>' + ['good', 'acceptable', 'rejected'].map(function (g) { return '<option value="' + g + '">' + esc(T('grade.' + g, sentence(g))) + '</option>'; }).join('') + (p.mandatory ? '' : '<option value="na">' + esc(opt('na')) + '</option>') + '</select>';
     else if (p.kind === 'yes_no' || p.kind === 'document') input = '<select id="' + id + '"><option value=""></option><option value="yes">' + esc(T('opt.yes', 'Yes')) + '</option><option value="no">' + esc(T('opt.no', 'No')) + '</option><option value="na">' + esc(opt('na')) + '</option></select>';
     else input = '<input id="' + id + '"' + (p.kind === 'number' ? ' inputmode="decimal"' : '') + '>';
-    return '<div class="prices" style="grid-template-columns:1fr 1fr" data-f="chk_' + p.id + '"><label>' + esc(p.parameter) + ' <span class="muted">' + esc(p.range || '') + ' · ' + esc(p.graded ? opt(p.mandatory ? 'mandatory' : 'optional') : opt(p.criticality)) + '</span>' + input + '</label>' +
+    return '<div class="prices" style="grid-template-columns:1fr 1fr" data-f="chk_' + p.id + '"><label>' + esc(p.parameter) + ' <span class="muted">' + esc(p.range || '') + ' · ' + esc(opt(p.mandatory ? 'mandatory' : 'optional')) + '</span>' + input + '</label>' +
       (p.evidence !== 'none' || p.kind === 'document' ? '<label>' + esc(p.kind === 'document' ? T('field.document_ref', 'Document (file or reference)') : T('field.photo_ref', 'Photo or reference')) + '<input id="' + id + 'e"></label>' : '<span></span>') + '</div>';
   }).join('') + '</div>';
 }
@@ -3677,7 +3664,7 @@ PAGES.checkView = function () {
   var c = S.ck;
   $('#app').innerHTML = bar(c.checklist + ' v' + c.version, 'fact_check', true) + '<main><div class="card"><div class="row"><span class="grow"><b>' + esc(c.refNo) + '</b>' + (c.party ? ' · ' + esc(c.party) : '') + '<br><span class="muted">' + esc(opt(c.kind)) + ' · ' + esc(c.by) + ' · ' + fdate(c.at) + '</span></span>' + stChip(c.result) + '</div>' +
     '<table class="rg"><thead><tr><th>' + esc(T('field.parameter', 'Checked')) + '</th><th>' + esc(T('field.range', 'Expected')) + '</th><th>' + esc(T('field.observed', 'Found')) + '</th><th>' + esc(T('field.result', 'Result')) + '</th></tr></thead><tbody>' +
-    c.lines.map(function (l) { return '<tr><td>' + esc(l.parameter) + '</td><td>' + esc(l.range) + '</td><td>' + esc(l.observed) + (l.evidence ? '<br><span class="muted">' + esc(l.evidence) + '</span>' : '') + '</td><td>' + stChip(l.result) + '</td></tr>'; }).join('') + '</tbody></table>' +
+    c.lines.map(function (l) { return '<tr><td>' + esc(l.parameter) + '</td><td>' + esc(l.range) + '</td><td>' + esc(l.observed) + (l.evidence ? '<br><span class="muted">' + esc(l.evidence) + '</span>' : '') + '</td><td>' + (l.result === 'na' ? stChip('na') : lineChip(l)) + '</td></tr>'; }).join('') + '</tbody></table>' +
     (c.note ? '<span class="muted">' + esc(c.note) + '</span>' : '') + '</div><button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></main>';
 };
 

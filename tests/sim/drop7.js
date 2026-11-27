@@ -82,7 +82,7 @@ ok(api('parties.verify', { id: vend.id, version: Store.get('mdm.party', vend.id)
 // ================= 4. dispatch checklist (required) and the record of every check
 let cl = ok(api('checklists.saveAny', { kind: 'dispatch', scope: 'all', name: 'Dispatch: every consignment', required: true, params: [
   { parameter: 'Quantity matches the invoice', kind: 'yes_no', criticality: 'critical' },
-  { parameter: 'Packing undamaged', kind: 'pass_fail', criticality: 'major' },
+  { parameter: 'Packing undamaged', kind: 'pass_fail', mandatory: false },
   { parameter: 'E-way bill copy handed to driver', kind: 'document', criticality: 'minor' },
   { parameter: 'Remarks', kind: 'text', criticality: 'minor' }] }, smgr), 'cl');
 check('a checklist for any event: dispatch, for everything, version 1', cl.kind === 'dispatch' && cl.scope === 'all' && cl.version === 1 && cl.params.length === 4 && cl.params[2].evidence === 'required');
@@ -99,11 +99,11 @@ const ans = (ys, pk, ev) => ({ checklist_id: cl.id, answers: [{ paramId: cl.para
 r = s1.deliver([ans('yes', 'pass', '')]);
 check('a document point needs the attachment', !r.ok && /attach the document/.test(err(r)), r);
 r = s1.deliver([ans('no', 'pass', 'drive:ewb1')]);
-check('a critical "no" stops the goods', !r.ok && /cannot go/.test(err(r)) && onHand(bolt.id) === 100, r);
+check('a mandatory "no" stops the goods', !r.ok && /cannot go/.test(err(r)) && onHand(bolt.id) === 100, r);
 let dl = ok(s1.deliver([ans('yes', 'fail', 'drive:ewb1')]), 'deliver');
 const rec1 = Store.find('wf.check_record', x => x.ref_id === dl.id)[0];
-check('delivered; the check is kept with the delivery, a major failure as a deviation', !!rec1 && rec1.result === 'deviation' && rec1.ref_table === 'sales.delivery' && Store.find('wf.check_record_line', l => l.check_record_id === rec1.id).length === 4);
-check('the Stores head is told of the deviation', notes(smgr, /deviation on its dispatch check/).length === 1);
+check('delivered; the check is kept with the delivery, an optional point rejected and noted', !!rec1 && rec1.result === 'pass' && rec1.ref_table === 'sales.delivery' && Store.find('wf.check_record_line', l => l.check_record_id === rec1.id).length === 4
+  && Store.find('wf.check_record_line', l => l.check_record_id === rec1.id && l.parameter === 'Packing undamaged')[0].grade === 'rejected');
 const inv1 = ok(api('invoices.create', { orderId: s1.o.id }, exec), 'inv');
 // a standalone check: documents received from a vendor
 const kyc = ok(api('checklists.saveAny', { kind: 'document_in', scope: 'all', name: 'Vendor KYC', params: [{ parameter: 'GST certificate', kind: 'document', criticality: 'major' }, { parameter: 'Cancelled cheque', kind: 'document', criticality: 'major' }] }, smgr), 'kyc');

@@ -66,13 +66,13 @@ function dtChecklistFor_(itemId, kind, date, partyId) {
 function dtCheckParams_(clId) { return Store.find('mdm.item_check_param', function (x) { return x.item_checklist_id === clId; }).sort(function (a, b) { return a.seq - b.seq; }); }
 function dtParamOut_(x) {
   return { id: x.id, parameter: x.parameter, method: x.method || '', unit: x.unit || '', kind: x.value_kind, min: x.min_value === '' ? null : x.min_value, max: x.max_value === '' ? null : x.max_value,
-    target: x.target === '' ? null : x.target, criticality: x.criticality, sample: x.sample_size || '', evidence: x.evidence || 'none',
-    graded: dtGraded_(x), mandatory: dtGraded_(x) ? dtBool_(x.mandatory) : x.criticality !== 'minor', goodMin: x.good_min === '' || x.good_min == null ? null : x.good_min, goodMax: x.good_max === '' || x.good_max == null ? null : x.good_max,
+    target: x.target === '' ? null : x.target, sample: x.sample_size || '', evidence: x.evidence || 'none',
+    mandatory: dtMandatory_(x), goodMin: x.good_min === '' || x.good_min == null ? null : x.good_min, goodMax: x.good_max === '' || x.good_max == null ? null : x.good_max,
     range: x.value_kind === 'pass_fail' ? 'Pass' : x.value_kind === 'yes_no' ? 'Yes' : x.value_kind === 'text' ? 'Note it' : x.value_kind === 'document' ? 'Attach it' : x.value_kind === 'grade' ? 'Good, acceptable or rejected' : dtRangeText_(x) + dtGoodText_(x) };
 }
 /** Drop 17.9: the good band of a graded number, e.g. " (good 11.9 – 12.1)". */
 function dtGoodText_(x) {
-  if (!dtGraded_(x) || x.value_kind !== 'number') return '';
+  if (x.value_kind !== 'number') return '';
   var g = dtRangeText_({ min_value: x.good_min === '' || x.good_min == null ? x.min_value : x.good_min, max_value: x.good_max === '' || x.good_max == null ? x.max_value : x.good_max, unit: '' });
   var all = dtRangeText_({ min_value: x.min_value, max_value: x.max_value, unit: '' });
   return g && g !== all ? ' (good ' + g + ')' : '';
@@ -96,36 +96,20 @@ function apiChecklistGet_(p, user) {
   return out;
 }
 
-/** p: {itemId, kind, effective_from, note, params:[{parameter, method, unit, kind, min, max, target, criticality, sample, evidence}]}. Saves a new version; deliveries keep the version they were checked with. */
+/** p: {itemId, kind, effective_from, note, params:[{parameter, method, unit, kind, min, max, target, mandatory, goodMin, goodMax, sample, evidence}]}. Saves a new version; deliveries keep the version they were checked with. */
 function apiChecklistSave_(p, user) {
   var it = Store.get('mdm.item', p.itemId); if (!it) throw new DtError('not_found', 'Not found');
-  var kind = p.kind === 'lab' ? 'lab' : 'receiving', errs = [], from = p.effective_from ? dtDay_(p.effective_from) : dtDay_();
-  var params = (p.params || []).filter(function (x) { return String(x.parameter || '').trim(); });
-  if (!params.length) errs.push({ field: 'params', message: 'Add at least one thing to check' });
-  params.forEach(function (x, i) {
-    var vk = ['pass_fail', 'grade'].indexOf(x.kind) >= 0 ? x.kind : 'number'; x.kind = vk;
-    if (vk === 'number') {
-      var mn = x.min === '' || x.min == null ? null : Number(x.min), mx = x.max === '' || x.max == null ? null : Number(x.max);
-      if (mn === null && mx === null) errs.push({ field: 'p' + i, message: x.parameter + ': give a minimum, a maximum or both' });
-      if ((mn !== null && isNaN(mn)) || (mx !== null && isNaN(mx))) errs.push({ field: 'p' + i, message: x.parameter + ': the range must be numbers' });
-      if (mn !== null && mx !== null && mn > mx) errs.push({ field: 'p' + i, message: x.parameter + ': the minimum is above the maximum' });
-    }
-    dtGradeIn_(x, vk, errs, 'p' + i, x.parameter);   // Drop 17.9
-  });
-  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var kind = p.kind === 'lab' ? 'lab' : 'receiving', from = p.effective_from ? dtDay_(p.effective_from) : dtDay_();
+  (p.params || []).forEach(function (x) { if (['pass_fail', 'grade'].indexOf(x.kind) < 0) x.kind = 'number'; });   // an item's own checklist: numbers, pass / fail, grades
+  var pin = dtCheckParamsIn_(p.params), params = pin.params;
+  if (pin.errs.length) throw new DtError('invalid', 'invalid', pin.errs);
   var prior = Store.find('mdm.item_checklist', function (c) { return c.item_id === it.id && c.kind === kind && (!c.scope || c.scope === 'item'); });
   var next = prior.reduce(function (m, c) { return Math.max(m, dtNum_(c.version_no)); }, 0) + 1;
   Tx.run('checklist_save', user, function (tx) {
     // a version starting on or after the new date is replaced by it
     prior.forEach(function (c) { if (c.status === 'active' && dtDay_(c.effective_from) >= from) tx.update('mdm.item_checklist', c.id, { status: 'retired' }); });
     var cl = tx.insert('mdm.item_checklist', { item_id: it.id, scope: 'item', name: it.name, kind: kind, version_no: next, effective_from: from, status: 'active', note: p.note || '' });
-    params.forEach(function (x, i) {
-      var vk = x.kind;
-      tx.insert('mdm.item_check_param', { item_checklist_id: cl.id, seq: i + 1, parameter: String(x.parameter).trim(), method: x.method || '', unit: x.unit || '', value_kind: vk,
-        min_value: vk === 'number' && x.min !== '' && x.min != null ? Number(x.min) : '', max_value: vk === 'number' && x.max !== '' && x.max != null ? Number(x.max) : '',
-        target: x.target !== '' && x.target != null ? Number(x.target) : '', criticality: x.criticality, sample_size: x.sample || '', evidence: ['optional', 'required'].indexOf(x.evidence) >= 0 ? x.evidence : 'none',
-        mandatory: x.graded ? !!x.mandatory : '', good_min: x.graded && vk === 'number' && x.goodMin !== '' && x.goodMin != null ? Number(x.goodMin) : '', good_max: x.graded && vk === 'number' && x.goodMax !== '' && x.goodMax != null ? Number(x.goodMax) : '' });
-    });
+    params.forEach(function (x, i) { tx.insert('mdm.item_check_param', dtParamRow_(cl.id, i, x)); });
     if (p.item) {   // lab fields kept on the item record
       var ch = {};
       if (p.item.labTestable !== undefined) ch.lab_testable = !!p.item.labTestable;
@@ -139,81 +123,55 @@ function apiChecklistSave_(p, user) {
 }
 
 /**
- * Drop 17.9: graded parameters. A parameter saved with `mandatory` set is graded good / acceptable / rejected:
- * a number is rejected outside min–max, good inside the good band (good_min–good_max, blank = the limits), acceptable between;
- * pass / yes = good, fail / no = rejected; kind grade = the checker's pick; text and documents are good once given.
- * A rejected mandatory parameter rejects the whole quantity (dtJudge_); a rejected optional one is noted.
- * Parameters saved before (mandatory blank) keep critical / major / minor.
+ * Drop 17.9: every parameter is graded good / acceptable / rejected and is mandatory or optional.
+ * A number is rejected outside min–max, good inside the good band (good_min–good_max, blank = the limits), acceptable between;
+ * pass / yes = good, fail / no = rejected (a document answered no, too); kind grade = the checker's pick; text is good once given.
+ * A rejected mandatory parameter rejects the whole quantity (dtJudge_) and fails a check record; a rejected optional one is noted.
+ * Parameters saved before 17.9 were converted by seed step 59 (critical and major = mandatory, minor = optional); until then the same rule is read from criticality.
  */
-function dtGraded_(pp) { return pp.mandatory === true || pp.mandatory === false || /^(true|false)$/i.test(String(pp.mandatory == null ? '' : pp.mandatory)); }
+function dtMandatory_(pp) { var m = pp.mandatory; return m === '' || m == null ? pp.criticality !== 'minor' : dtBool_(m); }
 function dtCheckGrade_(pp, observed) {
   if (observed === undefined || observed === null || String(observed).trim() === '') return null;
   var o = String(observed).trim().toLowerCase();
-  if (pp.value_kind === 'grade') return ['good', 'acceptable', 'rejected'].indexOf(o) >= 0 ? o : null;
-  if (pp.value_kind === 'pass_fail' || pp.value_kind === 'yes_no') return /^(pass|ok|yes|y|1|true|good)$/.test(o) ? 'good' : 'rejected';
-  if (pp.value_kind === 'text' || pp.value_kind === 'document') return 'good';
+  if (pp.value_kind === 'grade') return GRADES_.indexOf(o) >= 0 ? o : null;
+  if (pp.value_kind === 'pass_fail' || pp.value_kind === 'yes_no' || pp.value_kind === 'document') return /^(pass|ok|yes|y|good)$/.test(o) ? 'good' : /^(fail|no|n|rejected)$/.test(o) ? 'rejected' : pp.value_kind === 'document' ? 'good' : null;
+  if (pp.value_kind === 'text') return 'good';
   var v = Number(observed); if (isNaN(v)) return null;
   var num = function (x, d) { return x === '' || x == null ? d : Number(x); };
   var lo = num(pp.min_value, -Infinity), hi = num(pp.max_value, Infinity);
   if (v < lo - 1e-9 || v > hi + 1e-9) return 'rejected';
   return v >= num(pp.good_min, lo) - 1e-9 && v <= num(pp.good_max, hi) + 1e-9 ? 'good' : 'acceptable';
 }
-/** The grade of an older (critical / major / minor) result, for lists that show grades. */
-function dtGradeOf_(pp, result) { return result === 'ok' ? 'good' : result === 'minor' ? 'acceptable' : 'rejected'; }
 var GRADES_ = ['good', 'acceptable', 'rejected'];
 function dtWorseGrade_(a, b) { return GRADES_.indexOf(b) > GRADES_.indexOf(a) ? b : a; }
 
-/** Evaluate one observed value. Returns 'ok' or the parameter's criticality (graded: rejected mandatory = critical, rejected optional = minor). */
-function dtCheckResult_(param, observed) {
-  if (observed === undefined || observed === null || String(observed).trim() === '') return null;
-  if (dtGraded_(param)) { var gr = dtCheckGrade_(param, observed); return gr === null ? null : gr === 'rejected' ? (dtBool_(param.mandatory) ? 'critical' : 'minor') : 'ok'; }
-  if (param.value_kind === 'grade') { var g0 = String(observed).trim().toLowerCase(); return g0 === 'rejected' ? param.criticality : GRADES_.indexOf(g0) >= 0 ? 'ok' : null; }
-  if (param.value_kind === 'pass_fail' || param.value_kind === 'yes_no') return /^(pass|ok|yes|y|1|true)$/i.test(String(observed).trim()) ? 'ok' : param.criticality;
-  if (param.value_kind === 'text' || param.value_kind === 'document') return 'ok';
-  var v = Number(observed);
-  if (String(observed).trim() === '' || isNaN(v)) return null;
-  var lo = param.min_value === '' || param.min_value == null ? -Infinity : Number(param.min_value), hi = param.max_value === '' || param.max_value == null ? Infinity : Number(param.max_value);
-  return v >= lo - 1e-9 && v <= hi + 1e-9 ? 'ok' : param.criticality;
-}
+/** One observed value: null (not answered), 'ok', or for a rejection 'critical' (mandatory) or 'minor' (optional); kept on the check rows for scoring. */
+function dtCheckResult_(pp, observed) { var g = dtCheckGrade_(pp, observed); return g === null ? null : g !== 'rejected' ? 'ok' : dtMandatory_(pp) ? 'critical' : 'minor'; }
 
 /**
- * Judge one received line against its checklist.
- * x: {checks:[{paramId, observed, evidence}], rejected, reason, deviation}. Returns {accepted, rejected, outcome, inspection, results, worst, reason, errors}.
- * Critical: the affected quantity must be rejected. Major: reject it, or ask the Purchase head to accept the deviation. Minor: noted.
+ * Judge one received line against its checklist. x: {checks:[{paramId, observed, evidence}], rejected, reason}.
+ * Every mandatory parameter must be answered; an optional one may be left blank. A rejected mandatory parameter rejects the whole quantity;
+ * otherwise the checker may still reject some or all of it with a reason. Returns {accepted, rejected, outcome, inspection, grade, results, findings, reason, errors}.
  */
 function dtJudge_(params, x, received, itemName) {
-  var errors = [], results = [], worst = 'ok', byId = {};
+  var errors = [], results = [], byId = {}, grade = 'good', mandFail = false;
   (x.checks || []).forEach(function (c) { byId[c.paramId] = c; });
-  var grade = 'good', mandFail = [];
   params.forEach(function (pp) {
-    var c = byId[pp.id] || {}, obs = c.observed === undefined ? '' : c.observed, res = dtCheckResult_(pp, obs), graded = dtGraded_(pp);
-    if (res === null) {
-      if (graded && !dtBool_(pp.mandatory) && String(obs).trim() === '') return;   // Drop 17.9: an optional check may be left blank
-      errors.push({ field: 'check_' + pp.id, message: itemName + ': enter ' + pp.parameter }); return;
-    }
-    if (pp.evidence === 'required' && !String(c.evidence || '').trim()) errors.push({ field: 'evidence_' + pp.id, message: itemName + ': ' + pp.parameter + ' needs a photo or reading reference' });
-    var gr = graded ? dtCheckGrade_(pp, obs) : dtGradeOf_(pp, res);
-    results.push({ param: pp, observed: String(obs), result: res, grade: gr, evidence: c.evidence || '' });
-    worst = dtWorse_(worst, res); grade = dtWorseGrade_(grade, gr === 'rejected' && graded && !dtBool_(pp.mandatory) ? 'acceptable' : gr);   // an optional rejection leaves the line acceptable
-    if (graded && dtBool_(pp.mandatory) && gr === 'rejected') mandFail.push(pp.parameter);
+    var c = byId[pp.id] || {}, obs = c.observed == null ? '' : String(c.observed).trim(), gr = dtCheckGrade_(pp, obs), mand = dtMandatory_(pp);
+    if (gr === null) { if (mand || obs !== '') errors.push({ field: 'check_' + pp.id, message: itemName + ': enter ' + pp.parameter }); return; }
+    if (pp.evidence === 'required' && gr !== 'rejected' && !String(c.evidence || '').trim()) errors.push({ field: 'evidence_' + pp.id, message: itemName + ': ' + pp.parameter + ' needs a photo or reading reference' });
+    results.push({ param: pp, observed: obs, grade: gr, result: dtCheckResult_(pp, obs), evidence: c.evidence || '' });
+    if (gr === 'rejected' && mand) mandFail = true;
+    grade = dtWorseGrade_(grade, gr === 'rejected' && !mand ? 'acceptable' : gr);   // an optional rejection leaves the line acceptable
   });
-  var rej = Math.max(0, dtNum_(x.rejected)), findings = results.filter(function (r) { return r.grade !== 'good'; }).map(function (r) {
-    return r.param.parameter + ' ' + r.observed + (r.param.unit ? ' ' + r.param.unit : '') + ' (' + dtParamOut_(r.param).range + ', ' + (dtGraded_(r.param) ? r.grade + (r.grade === 'rejected' ? (dtBool_(r.param.mandatory) ? ', mandatory' : ', optional') : '') : r.result) + ')';
+  var findings = results.filter(function (r) { return r.grade !== 'good'; }).map(function (r) {
+    return r.param.parameter + ' ' + r.observed + (r.param.unit ? ' ' + r.param.unit : '') + ' (' + dtParamOut_(r.param).range + ', ' + r.grade + (r.grade === 'rejected' ? (dtMandatory_(r.param) ? ', mandatory' : ', optional') : '') + ')';
   }).join('; ');
+  var typed = String(x.reason || '').trim(), rej = mandFail ? received : Math.max(0, dtNum_(x.rejected));
   if (rej > received + 1e-9) errors.push({ field: 'rejected', message: itemName + ': more rejected than received' });
-  var reason = String(x.reason || '').trim() || findings;
-  if (mandFail.length) {   // Drop 17.9: a rejected mandatory check rejects the whole quantity, whatever the other checks say
-    var out0 = { results: results, worst: 'critical', grade: 'rejected', findings: findings, reason: String(x.reason || '').trim() || 'Mandatory check rejected: ' + findings, errors: errors.filter(function (e) { return e.field !== 'rejected'; }),
-      rejected: received, accepted: 0, inspection: 'done', outcome: 'full_reject', mandatoryFailed: mandFail };
-    return out0;
-  }
-  var out = { results: results, worst: worst, grade: rej >= received - 1e-9 && rej > 0 ? 'rejected' : grade, findings: findings, reason: reason, errors: errors, rejected: rej, accepted: received - rej, inspection: 'done' };
-  if (worst === 'critical' && rej <= 0) errors.push({ field: 'rejected', message: itemName + ': a critical check failed (' + findings + '). Reject the affected quantity.' });
-  if (worst === 'major' && rej < received - 1e-9 && !x.deviation) errors.push({ field: 'rejected', message: itemName + ': ' + findings + '. Reject the quantity, or ask the Purchase head to accept the deviation.' });
-  if (rej > 0 && !reason) errors.push({ field: 'reason', message: itemName + ': say why it was rejected' });
-  if (worst === 'major' && x.deviation && rej < received - 1e-9) { out.inspection = 'deviation'; out.accepted = 0; out.outcome = ''; }
-  else out.outcome = rej <= 0 ? 'accept' : rej >= received - 1e-9 ? 'full_reject' : 'partial_reject';
-  return out;
+  if (rej > 0 && !mandFail && !typed && !findings) errors.push({ field: 'reason', message: itemName + ': say why it was rejected' });
+  return { results: results, grade: mandFail || (rej > 0 && rej >= received - 1e-9) ? 'rejected' : grade, findings: findings, errors: errors, rejected: rej, accepted: received - rej, inspection: 'done',
+    reason: typed || (mandFail ? 'Mandatory check rejected: ' : '') + findings, outcome: rej <= 0 ? 'accept' : rej >= received - 1e-9 ? 'full_reject' : 'partial_reject' };
 }
 
 // ---------------------------------------------------------------- gate
@@ -325,17 +283,16 @@ function apiGrnCreate_(p, user) {
     var post = [], rejects = [], state = {};
     want.forEach(function (w) {
       var j = w.j || { accepted: 0, rejected: 0, inspection: 'pending', outcome: '', results: [] };
-      var gl = tx.insert('purchase.grn_line', { goods_receipt_id: g.id, po_line_id: w.l.id, item_id: w.it.id, received_qty: w.q, accepted_qty: j.inspection === 'deviation' ? 0 : j.accepted, rejected_qty: j.rejected,
+      var gl = tx.insert('purchase.grn_line', { goods_receipt_id: g.id, po_line_id: w.l.id, item_id: w.it.id, received_qty: w.q, accepted_qty: j.accepted, rejected_qty: j.rejected,
         inspection: j.inspection, inspected_by: w.j && j.inspection !== 'not_needed' ? user.id : '', inspected_at: w.j && j.inspection !== 'not_needed' ? new Date() : '', reject_reason: j.rejected > 0 ? j.reason : '',
         unit_cost: dtNum_(w.l.net_rate), challan_qty: w.x.challan_qty === '' || w.x.challan_qty == null ? '' : dtNum_(w.x.challan_qty), checklist_id: w.cl ? w.cl.cl.id : '', outcome: j.outcome || '', check_grade: j.grade || '',
         batch_no: Stock.tracked(w.it) ? dtLotNo_(w.x.batch_no) : w.x.batch_no || '', expiry_date: w.x.expiry_date || '', mfg_date: w.x.mfg_date || '', coa_ref: w.x.coa_ref || '' });
       dtWriteChecks_(tx, gl.id, j.results);
-      var acc = j.inspection === 'deviation' ? 0 : j.accepted;
+      var acc = j.accepted;
       w.l.received_qty = dtNum_(w.l.received_qty) + w.q; w.l.accepted_qty = dtNum_(w.l.accepted_qty) + acc; w.l.rejected_qty = dtNum_(w.l.rejected_qty) + j.rejected;
       tx.update('purchase.po_line', w.l.id, { received_qty: w.l.received_qty, accepted_qty: w.l.accepted_qty, rejected_qty: w.l.rejected_qty });
       if (acc > 0) post.push({ q: acc, pl: w.l, it: w.it, gl: gl });
       if (j.rejected > 0) rejects.push({ gl: gl, it: w.it, q: j.rejected, reason: j.reason, findings: j.findings });
-      if (j.inspection === 'deviation') dtAskDeviation_(tx, user, g, gl, w.it, j);
       state[gl.id] = { inspection: j.inspection, accepted: acc, rejected: j.rejected };
     });
     var je = dtPostAccepted_(tx, user, g, post, 'purchase.goods_receipt', g.id, date);
@@ -344,7 +301,7 @@ function apiGrnCreate_(p, user) {
     tx.update('purchase.goods_receipt', g.id, { status: st.status, delivery_status: st.delivery, journal_entry_id: je ? je.id : '' });
     if (gate) tx.update('purchase.gate_entry', gate.id, { status: 'received', goods_receipt_id: g.id });
     dtPoReceiptStatus_(tx, o, lines);
-    res.id = g.id; res.no = g.grn_no; res.inspection = want.filter(function (w) { return w.pending; }).length; res.deviation = want.filter(function (w) { return w.j && w.j.inspection === 'deviation'; }).length;
+    res.id = g.id; res.no = g.grn_no; res.inspection = want.filter(function (w) { return w.pending; }).length;
   });
   res.samples = dtGrnSettle_(user, res.id);
   return { result: res, pending: apiGrnPending_({}, user) };
@@ -359,11 +316,6 @@ function dtGrnState_(g, state) {
   var pending = mine.some(function (x) { return x.inspection === 'pending'; }), dev = mine.some(function (x) { return x.inspection === 'deviation'; });
   var allRej = mine.every(function (x) { return dtNum_(x.accepted_qty) <= 0 && x.inspection !== 'pending' && x.inspection !== 'deviation'; }), anyRej = mine.some(function (x) { return dtNum_(x.rejected_qty) > 0; });
   return { status: pending || dev ? 'in_inspection' : allRej ? 'rejected' : anyRej ? 'part_rejected' : 'accepted', delivery: pending ? 'arrived' : dev ? 'inspected' : 'grn_posted', settled: !pending && !dev };
-}
-function dtAskDeviation_(tx, user, g, gl, it, j) {
-  dtUsersWith_(user, 'purchase.goods_receipt.deviation').filter(function (u) { return u.id !== user.id; }).forEach(function (u) {
-    dtNotify_(tx, u.id, 'Deviation to decide: ' + g.grn_no + ' · ' + it.name + ' · ' + j.findings, 'inspect');
-  });
 }
 function dtReturnNote_(tx, user, g, rejects) {
   var rn = tx.insert('purchase.return_note', { return_no: Numbers.next(tx, user, 'return_note', dtDay_()), goods_receipt_id: g.id, vendor_party_id: g.vendor_party_id, return_date: dtDay_(), status: 'issued' });
@@ -387,7 +339,7 @@ function apiInspectPending_(p, user) {
     deviations: Store.find('purchase.grn_line', function (l) { return l.inspection === 'deviation'; }).map(line), canDeviation: user.can('purchase.goods_receipt.deviation'), canInspect: user.can('purchase.goods_receipt.inspect') };
 }
 
-/** The inspector's decision. p: {id, version, checks, rejected, reason, deviation} or, for items without a checklist, {accepted, rejected, reason}. */
+/** The inspector's decision. p: {id, version, checks, rejected, reason} or, for items without a checklist, {accepted, rejected, reason}. */
 function apiInspectSave_(p, user) {
   var gl = Store.get('purchase.grn_line', p.id); if (!gl) throw new DtError('not_found', 'Not found');
   if (gl.inspection !== 'pending') throw new DtError('invalid', 'Already inspected');
@@ -407,15 +359,14 @@ function apiInspectSave_(p, user) {
   var o = Store.get('purchase.purchase_order', g.purchase_order_id), lines = dtPoLines_(o.id), pl = lines.filter(function (l) { return l.id === gl.po_line_id; })[0];
   var res = {};
   Tx.run('inspect', user, function (tx) {
-    var acc = j.inspection === 'deviation' ? 0 : j.accepted;
+    var acc = j.accepted;
     tx.update('purchase.grn_line', gl.id, { accepted_qty: acc, rejected_qty: j.rejected, inspection: j.inspection, inspected_by: user.id, inspected_at: new Date(), reject_reason: j.rejected > 0 ? j.reason : '', outcome: j.outcome || '', check_grade: j.grade || '' }, p.version);
     dtWriteChecks_(tx, gl.id, j.results);
     pl.accepted_qty = dtNum_(pl.accepted_qty) + acc; pl.rejected_qty = dtNum_(pl.rejected_qty) + j.rejected;
     tx.update('purchase.po_line', pl.id, { accepted_qty: pl.accepted_qty, rejected_qty: pl.rejected_qty });
     if (acc > 0) dtPostAccepted_(tx, user, g, [{ q: acc, pl: pl, it: it, gl: gl }], 'purchase.grn_line', gl.id, dtDay_());
-    if (j.inspection !== 'deviation') dtChargeSettle_(tx, user, g, gl, acc, dtDay_());   // Drop 7.3
+    dtChargeSettle_(tx, user, g, gl, acc, dtDay_());   // Drop 7.3
     if (j.rejected > 0) res.returnNo = dtReturnNote_(tx, user, g, [{ gl: gl, it: it, q: j.rejected, reason: j.reason, findings: j.findings }]).return_no;
-    if (j.inspection === 'deviation') dtAskDeviation_(tx, user, g, gl, it, j);
     var st = {}; st[gl.id] = { inspection: j.inspection, accepted: acc, rejected: j.rejected };
     var s2 = dtGrnState_(g, st);
     tx.update('purchase.goods_receipt', g.id, { status: s2.status, delivery_status: s2.delivery });
@@ -425,7 +376,8 @@ function apiInspectSave_(p, user) {
   var out = apiInspectPending_({}, user); out.result = res; return out;
 }
 
-/** The Purchase head accepts a major deviation (the goods go into stock) or rejects them. p: {id, version, decision: 'accept'|'reject', reason}. */
+/** The Purchase head accepts a major deviation (the goods go into stock) or rejects them. p: {id, version, decision: 'accept'|'reject', reason}.
+ *  Drop 17.9: checklists no longer raise deviations (an acceptable grade is accepted and noted); this decides the lines that were waiting before. */
 function apiDeviationDecide_(p, user) {
   var gl = Store.get('purchase.grn_line', p.id); if (!gl) throw new DtError('not_found', 'Not found');
   if (gl.inspection !== 'deviation') throw new DtError('invalid', 'Nothing to decide');
@@ -617,9 +569,9 @@ function apiLabReport_(p, user) {
   if (spec) {
     var by = {}; (p.results || []).forEach(function (r) { by[r.paramId] = r; });
     spec.params.forEach(function (pp) {
-      var r = by[pp.id] || {}, obs = r.observed === undefined ? '' : r.observed, res = dtCheckResult_(pp, obs);
-      if (res === null) { if (dtGraded_(pp) && !dtBool_(pp.mandatory) && String(obs).trim() === '') return; errs.push({ field: 'result_' + pp.id, message: 'Enter ' + pp.parameter }); return; }
-      results.push({ param: pp, observed: String(obs), result: res, grade: dtGraded_(pp) ? dtCheckGrade_(pp, obs) : dtGradeOf_(pp, res) }); worst = dtWorse_(worst, res);
+      var r = by[pp.id] || {}, obs = r.observed == null ? '' : String(r.observed).trim(), res = dtCheckResult_(pp, obs);
+      if (res === null) { if (dtMandatory_(pp) || obs !== '') errs.push({ field: 'result_' + pp.id, message: 'Enter ' + pp.parameter }); return; }
+      results.push({ param: pp, observed: obs, result: res, grade: dtCheckGrade_(pp, obs) }); worst = dtWorse_(worst, res);
     });
   } else {
     if (['pass', 'fail'].indexOf(p.verdict) < 0) errs.push({ field: 'verdict', message: 'Pick pass or fail' });
@@ -635,7 +587,7 @@ function apiLabReport_(p, user) {
     tx.log('purchase.lab_sample', s.id, 'report', s.sample_code + ': ' + verdict + (worst !== 'ok' ? ' (' + worst + ')' : '') + ' · ' + p.report_ref);
     if (verdict === 'fail') {
       var bill = Store.find('purchase.bill_line', function (b) { return b.po_line_id === (Store.get('purchase.grn_line', s.grn_line_id) || {}).po_line_id; })[0];
-      var findings = results.filter(function (r) { return r.result !== 'ok'; }).map(function (r) { return r.param.parameter + ' ' + r.observed + (r.param.unit ? ' ' + r.param.unit : '') + ' (' + dtParamOut_(r.param).range + ')'; }).join('; ') || (p.remarks || 'Failed');
+      var findings = results.filter(function (r) { return r.grade === 'rejected'; }).map(function (r) { return r.param.parameter + ' ' + r.observed + (r.param.unit ? ' ' + r.param.unit : '') + ' (' + dtParamOut_(r.param).range + ')'; }).join('; ') || (p.remarks || 'Failed');
       var c = tx.insert('purchase.quality_claim', { claim_no: Numbers.next(tx, user, 'quality_claim', dtDay_()), vendor_party_id: s.vendor_party_id, goods_receipt_id: g.id, grn_line_id: s.grn_line_id, lab_sample_id: s.id,
         supplier_bill_id: bill ? bill.supplier_bill_id : '', kind: 'lab_failure', qty: dtNum_((Store.get('purchase.grn_line', s.grn_line_id) || {}).accepted_qty), amount: '', description: 'Lab failure on ' + g.grn_no + ' · ' + it.name + ': ' + findings, status: 'open' });
       res.claim = c.claim_no;

@@ -1072,6 +1072,13 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
       if (Object.keys(ch).length) { upd('cfg', c[0], r, ch); log.push('Caption renamed: ' + c[1]); }
     });
   });
+  // 59. Drop 17.9.1: every checklist parameter graded; critical and major become mandatory, minor optional (only rows not yet marked)
+  var cp59 = tab('mdm', 'item_check_param');
+  if (cp59.rows.length && cp59.rows[0].hasOwnProperty('mandatory')) {
+    var n59 = 0;
+    cp59.rows.forEach(function (x) { if (x.mandatory === '' || x.mandatory == null) { var m = x.criticality !== 'minor'; upd('mdm', 'item_check_param', x, { mandatory: m, criticality: m ? 'critical' : 'minor' }); n59++; } });
+    if (n59) log.push('Checklist parameters graded: ' + n59 + ' (critical and major mandatory, minor optional)');
+  }
 }
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [

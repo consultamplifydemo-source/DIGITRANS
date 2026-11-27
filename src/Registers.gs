@@ -231,12 +231,12 @@ var REGISTER_FN_ = {
     Store.find('purchase.goods_receipt', function (g) { return f.inP(g.received_on) && (!f.vendor || g.vendor_party_id === f.vendor); }).forEach(function (g) {
       Store.find('purchase.grn_line', function (l) { return l.goods_receipt_id === g.id && (l.checklist_id || l.outcome || dtNum_(l.rejected_qty) > 0); }).forEach(function (l) {
         var cl = l.checklist_id ? Store.get('mdm.item_checklist', l.checklist_id) : null;
-        var bad = Store.find('purchase.grn_check', function (c) { return c.grn_line_id === l.id && c.result !== 'ok'; });
-        rows.push({ grn: g.grn_no, date: g.received_on, vendor: dtParty_(g.vendor_party_id).name, item: (items[l.item_id] || {}).name, version: cl ? 'v' + cl.version_no : '', outcome: l.outcome || l.inspection,
-          failed: bad.map(function (c) { return c.parameter + ' ' + c.observed + ' (' + c.result + ')'; }).join('; '), rejected: dtNum_(l.rejected_qty), deviation: l.deviation_reason ? l.deviation_reason + ' · ' + dtUserName_(l.deviation_by) : '' });
+        var bad = Store.find('purchase.grn_check', function (c) { return c.grn_line_id === l.id && (c.grade ? c.grade !== 'good' : c.result !== 'ok'); });   // Drop 17.9: acceptable and rejected points
+        rows.push({ grn: g.grn_no, date: g.received_on, vendor: dtParty_(g.vendor_party_id).name, item: (items[l.item_id] || {}).name, version: cl ? 'v' + cl.version_no : '', outcome: l.outcome || l.inspection, grade: { good: 'Good', acceptable: 'Acceptable', rejected: 'Rejected' }[l.check_grade] || '',
+          failed: bad.map(function (c) { return c.parameter + ' ' + c.observed + ' (' + (c.grade || c.result) + ')'; }).join('; '), rejected: dtNum_(l.rejected_qty), deviation: l.deviation_reason ? l.deviation_reason + ' · ' + dtUserName_(l.deviation_by) : '' });
       });
     });
-    return { columns: [C_('grn', 'Received note'), C_('date', 'Date', 'date'), C_('vendor', 'Vendor'), C_('item', 'Item'), C_('version', 'Checklist'), C_('outcome', 'Outcome', 'status'), C_('failed', 'Out of range'), C_('rejected', 'Rejected', 'num'), C_('deviation', 'Deviation accepted')], rows: rows };
+    return { columns: [C_('grn', 'Received note'), C_('date', 'Date', 'date'), C_('vendor', 'Vendor'), C_('item', 'Item'), C_('version', 'Checklist'), C_('outcome', 'Outcome', 'status'), C_('grade', 'Grade'), C_('failed', 'Not good'), C_('rejected', 'Rejected', 'num'), C_('deviation', 'Deviation accepted')], rows: rows };
   },
   sampling: function (f) {
     var items = dtItemsById_();

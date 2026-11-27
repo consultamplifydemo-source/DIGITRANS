@@ -83,24 +83,26 @@ r = grn(po1, 0, { qty: 100, checks: [{ paramId: P('Moisture'), observed: '30' }]
 check('every parameter needs a value', !r.ok && /enter Contamination/.test(err(r)), r);
 r = grn(po1, 0, { qty: 100, checks: checks('30', 'pass', 'pass', '') }, ge1);
 check('evidence required for contamination', !r.ok && /photo or reading/.test(err(r)), r);
-r = grn(po1, 0, { qty: 100, checks: checks('38', 'pass', 'pass') }, ge1);
-check('major out of range: reject or ask for a deviation', !r.ok && /Moisture 38 % \(25 – 35 %, major\)/.test(err(r)), err(r));
-r = grn(po1, 0, { qty: 100, checks: checks('30', 'fail', 'pass') }, ge1);
-check('critical failure: the quantity must be rejected', !r.ok && /critical check failed/.test(err(r)), r);
+check('Drop 17.9: the major and critical points became mandatory, the minor one optional', prm.map(x => x.parameter + ':' + x.mandatory).join() === 'Moisture:true,Contamination:true,Colour:false', prm);
 DT_RANDOM_ = () => 0.99;   // the random draw never picks: only the rules do
 let g1 = ok(grn(po1, 0, { qty: 100, challan_qty: 102, batch_no: 'B-77', coa_ref: 'COA-1', checks: checks('30', 'pass', 'fail') }, ge1), 'g1').result;
 const gl1 = Store.find('purchase.grn_line', l => l.goods_receipt_id === g1.id)[0];
-check('minor out of range: accepted, noted; checklist version, batch and CoA kept', gl1.outcome === 'accept' && Number(gl1.accepted_qty) === 100 && gl1.batch_no === 'B-77' && gl1.coa_ref === 'COA-1' && Store.get('mdm.item_checklist', gl1.checklist_id).version_no == 1
+check('optional point rejected: accepted, noted; checklist version, batch and CoA kept', gl1.outcome === 'accept' && Number(gl1.accepted_qty) === 100 && gl1.batch_no === 'B-77' && gl1.coa_ref === 'COA-1' && Store.get('mdm.item_checklist', gl1.checklist_id).version_no == 1
   && Store.find('purchase.grn_check', c => c.grn_line_id === gl1.id && c.result === 'minor').length === 1);
 check('gate entry closed against the receipt', Store.get('purchase.gate_entry', ge1).status === 'received' && Store.get('purchase.gate_entry', ge1).goods_receipt_id === g1.id);
 check('new vendor: the first delivery is always sampled; the receiver is told after posting', g1.samples.length === 1 && g1.samples[0].selected && g1.samples[0].decision === 'mandatory' && /New vendor/.test(g1.samples[0].reason), g1.samples);
 check('delivery record: lab pending', Store.get('purchase.goods_receipt', g1.id).delivery_status === 'lab_pending');
 
-// deviation
-setS('purchase.gate_entry_required', 'no');
+// a deviation waiting from before Drop 17.9 (checklists no longer raise them): the Purchase head still decides it
+setS('purchase.gate_entry_required', 'no'); setS('purchase.inspection_by', 'inspector');
 const po2 = mkPo(v1.id, [{ item_id: resin.id, qty: 50, rate: 200 }]);
-let g2 = ok(grn(po2, 0, { qty: 50, checks: checks('38', 'pass', 'pass'), deviation: true }), 'g2').result;
-check('major deviation: waits for the Purchase head, nothing in stock yet', g2.deviation === 1 && Store.get('purchase.goods_receipt', g2.id).delivery_status === 'inspected' && notes(smgr, /Deviation to decide/).length === 1);
+let g2 = ok(grn(po2, 0, { qty: 50 }), 'g2').result;
+setS('purchase.inspection_by', 'receiver');
+const gl2w = Store.find('purchase.grn_line', l => l.goods_receipt_id === g2.id)[0];
+Tx.run('t', sys, tx => { tx.update('purchase.grn_line', gl2w.id, { inspection: 'deviation', inspected_by: uid('suresh@demo.in'), inspected_at: new Date() });
+  tx.insert('purchase.grn_check', { grn_line_id: gl2w.id, item_check_param_id: P('Moisture'), parameter: 'Moisture', observed: '38', result: 'major' });
+  tx.update('purchase.goods_receipt', g2.id, { status: 'in_inspection', delivery_status: 'inspected' }); });
+check('a deviation from before waits for the Purchase head, nothing in stock yet', Store.get('purchase.goods_receipt', g2.id).delivery_status === 'inspected' && Number(Store.get('purchase.grn_line', gl2w.id).accepted_qty) === 0);
 let ins = ok(api('inspect.pending', {}, smgr), 'ip');
 const dv = ins.deviations[0];
 check('the deviation shows the failed check', dv && dv.checks.some(c => c.parameter === 'Moisture' && c.result === 'major'), dv);
@@ -110,13 +112,13 @@ ins = ok(api('inspect.deviation', { id: dv.id, version: dv.version, decision: 'a
 const gl2 = Store.find('purchase.grn_line', l => l.goods_receipt_id === g2.id)[0];
 check('accepted with deviation: stock in, reason and approver recorded; then sampled (new vendor, 2nd delivery)', gl2.outcome === 'accept_deviation' && Number(gl2.accepted_qty) === 50 && gl2.deviation_by === uid('mohan@demo.in') && ins.result.samples.length === 1 && ins.result.samples[0].selected);
 
-// critical failure: partial rejection with a return note
+// part rejected by hand, with an optional point rejected: a return note (a rejected mandatory point would send back all of it: drop179)
 const po3 = mkPo(v1.id, [{ item_id: resin.id, qty: 100, rate: 200 }]);
-let g3 = ok(grn(po3, 0, { qty: 100, rejected: 40, checks: checks('30', 'fail', 'pass') }), 'g3').result;
+let g3 = ok(grn(po3, 0, { qty: 100, rejected: 40, reason: 'Bags with foreign matter', checks: checks('30', 'pass', 'fail') }), 'g3').result;
 const gl3 = Store.find('purchase.grn_line', l => l.goods_receipt_id === g3.id)[0];
-check('critical failure: 40 rejected, 60 accepted, return note issued', gl3.outcome === 'partial_reject' && Number(gl3.accepted_qty) === 60 && Number(gl3.rejected_qty) === 40 && /^RN\//.test(g3.returnNo));
+check('40 rejected, 60 accepted, return note issued', gl3.outcome === 'partial_reject' && Number(gl3.accepted_qty) === 60 && Number(gl3.rejected_qty) === 40 && /^RN\//.test(g3.returnNo));
 const rn = ok(api('returns.get', { id: Store.find('purchase.return_note', x => x.return_no === g3.returnNo)[0].id }, store), 'rn');
-check('return note: vendor, receipt, quantity and the failed check', rn.vendor.name === 'Kerala Polymers' && rn.lines[0].qty === 40 && /Contamination fail/.test(rn.lines[0].findings) && rn.grn === g3.no);
+check('return note: vendor, receipt, quantity and the failed check', rn.vendor.name === 'Kerala Polymers' && rn.lines[0].qty === 40 && /Colour fail/.test(rn.lines[0].findings) && rn.grn === g3.no);
 check('third delivery of a new vendor still mandatory', g3.samples[0] && g3.samples[0].decision === 'mandatory');
 
 // ================= 4. the lab, blind
@@ -309,7 +311,7 @@ check('every register runs', !bad.length, bad);
 const rg = ok(api('registers.run', { id: 'grn' }, owner), 'grnreg');
 check('goods received summary: rows and totals', rg.rows.length >= 8 && rg.columns.find(c => c.k === 'value').total > 0);
 const insp = ok(api('registers.run', { id: 'inspection' }, owner), 'insp');
-check('inspection report shows the deviation and the rejection by parameter', insp.rows.some(x => /Dried in-house/.test(x.deviation)) && insp.rows.some(x => /Contamination fail/.test(x.failed)));
+check('inspection report shows the deviation and the rejection by parameter', insp.rows.some(x => /Dried in-house/.test(x.deviation)) && insp.rows.some(x => /Colour fail/.test(x.failed)));
 const samp = ok(api('registers.run', { id: 'sampling' }, owner), 'samp');
 check('sampling register: decisions incl. forced, skipped, deferred', ['forced', 'skipped', 'deferred', 'mandatory', 'not_selected'].every(d => samp.rows.some(x => x.decision === d)));
 const comp = ok(api('registers.run', { id: 'count_compliance', from: new Date(Date.now() + 19800000).toISOString().slice(0, 10) }, owner), 'comp');

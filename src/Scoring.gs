@@ -43,7 +43,7 @@ function dtVendorKpis_(user, vid, period) {
       if (checks.length) {
         chk++;
         var worst = checks.reduce(function (w, c) { return dtWorse_(w, c.result); }, 'ok');
-        chkScore += worst === 'ok' ? 1 : worst === 'minor' ? 0.75 : l.outcome === 'accept_deviation' ? 0.5 : 0;
+        chkScore += l.check_grade ? { good: 1, acceptable: 0.75, rejected: 0 }[l.check_grade] : worst === 'ok' ? 1 : worst === 'minor' ? 0.75 : l.outcome === 'accept_deviation' ? 0.5 : 0;   // Drop 17.9: by grade
       }
     });
   });

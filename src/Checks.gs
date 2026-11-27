@@ -48,22 +48,13 @@ function apiChecklistsAll_(p, user) {
 }
 
 /**
- * Drop 17.9: a parameter sent with `mandatory` (true / false, yes / no) is graded: good / acceptable / rejected, with an optional
- * good band (goodMin, goodMax) inside min–max for numbers. Without it the parameter keeps critical / major / minor as before.
- * Sets x.graded, x.mandatory, x.criticality (critical for mandatory, minor for optional: kept for the lists that read it).
+ * Drop 17.9: mandatory or optional, and the good band (goodMin, goodMax) inside min–max for numbers.
+ * `mandatory` true / false (yes / no); when it is not sent, an older caller's criticality decides (minor = optional, else mandatory).
+ * criticality is kept in step (critical / minor) for the lists that read it.
  */
 function dtGradeIn_(x, vk, errs, field, label) {
   var m = x.mandatory;
-  x.graded = m === true || m === false || /^(true|false|yes|no|y|n|1|0)$/i.test(String(m == null ? '' : m));
-  if (!x.graded) {
-    if (vk === 'grade') { x.graded = true; m = true; }
-    else {
-      if (!x.criticality) x.criticality = 'major';
-      if (['critical', 'major', 'minor'].indexOf(x.criticality) < 0) errs.push({ field: field, message: label + ': pick critical, major or minor' });
-      return;
-    }
-  }
-  x.mandatory = m === true || /^(true|yes|y|1)$/i.test(String(m));
+  x.mandatory = m === true || m === false ? m : /^(true|yes|y|1)$/i.test(String(m == null ? '' : m)) ? true : /^(false|no|n|0)$/i.test(String(m == null ? '' : m)) ? false : x.criticality !== 'minor';
   x.criticality = x.mandatory ? 'critical' : 'minor';
   if (vk !== 'number') { x.goodMin = ''; x.goodMax = ''; return; }
   var n = function (v) { return v === '' || v == null ? null : Number(v); };
@@ -72,7 +63,14 @@ function dtGradeIn_(x, vk, errs, field, label) {
   if (gmin !== null && gmax !== null && gmin > gmax) errs.push({ field: field, message: label + ': good from is above good up to' });
   if ((gmin !== null && ((mn !== null && gmin < mn) || (mx !== null && gmin > mx))) || (gmax !== null && ((mx !== null && gmax > mx) || (mn !== null && gmax < mn)))) errs.push({ field: field, message: label + ': the good band must lie inside the minimum and maximum' });
 }
-/** Validate checklist parameters (shared with the Excel import). Returns {params, errs}. */
+/** The row of one validated parameter (shared by both checklist saves). */
+function dtParamRow_(clId, i, x) {
+  var n = function (v) { return v !== '' && v != null ? Number(v) : ''; }, num = x.kind === 'number';
+  return { item_checklist_id: clId, seq: i + 1, parameter: String(x.parameter).trim(), method: x.method || '', unit: x.unit || '', value_kind: x.kind,
+    min_value: num ? n(x.min) : '', max_value: num ? n(x.max) : '', good_min: num ? n(x.goodMin) : '', good_max: num ? n(x.goodMax) : '', target: n(x.target),
+    mandatory: !!x.mandatory, criticality: x.criticality, sample_size: x.sample || '', evidence: ['optional', 'required'].indexOf(x.evidence) >= 0 ? x.evidence : 'none' };
+}
+/** Validate checklist parameters (shared with the item checklist and the Excel import). Returns {params, errs}. */
 function dtCheckParamsIn_(list, prefix) {
   var errs = [], kinds = dtChoices_('mdm.item_check_param', 'value_kind');
   var params = (list || []).filter(function (x) { return String(x.parameter || '').trim(); });
@@ -115,12 +113,7 @@ function apiChecklistSaveAny_(p, user, txOuter) {
   var write = function (tx) {
     prior.forEach(function (c) { if (c.status === 'active' && dtDay_(c.effective_from) >= from) tx.update('mdm.item_checklist', c.id, { status: 'retired' }); });
     var cl = tx.insert('mdm.item_checklist', Object.assign({ name: name, kind: kind, scope: scope, required: !!p.required, version_no: next, effective_from: from, status: 'active', note: p.note || '' }, key));
-    pin.params.forEach(function (x, i) {
-      tx.insert('mdm.item_check_param', { item_checklist_id: cl.id, seq: i + 1, parameter: String(x.parameter).trim(), method: x.method || '', unit: x.unit || '', value_kind: x.kind,
-        min_value: x.kind === 'number' && x.min !== '' && x.min != null ? Number(x.min) : '', max_value: x.kind === 'number' && x.max !== '' && x.max != null ? Number(x.max) : '',
-        target: x.target !== '' && x.target != null ? Number(x.target) : '', criticality: x.criticality, sample_size: x.sample || '', evidence: ['optional', 'required'].indexOf(x.evidence) >= 0 ? x.evidence : 'none',
-        mandatory: x.graded ? !!x.mandatory : '', good_min: x.graded && x.kind === 'number' && x.goodMin !== '' && x.goodMin != null ? Number(x.goodMin) : '', good_max: x.graded && x.kind === 'number' && x.goodMax !== '' && x.goodMax != null ? Number(x.goodMax) : '' });
-    });
+    pin.params.forEach(function (x, i) { tx.insert('mdm.item_check_param', dtParamRow_(cl.id, i, x)); });
     tx.log('mdm.item_checklist', cl.id, 'insert', name + ' v' + next + ' (' + kind + ', ' + scope + ') from ' + dtFmt_(from));
     res.id = cl.id;
   };
@@ -160,36 +153,35 @@ function apiCheckRefs_(p, user) {
 
 /**
  * Write one check inside a save. a: {checklist_id, kind, ref_table, ref_id, ref_no, party_id, item_id, answers:[{paramId, observed, evidence}], note}.
- * Every point needs an answer (or "na" for a non-critical one); required evidence must be attached. Returns {record, result, worst}.
+ * Every mandatory point needs an answer; an optional one may be blank or "na". Required evidence is attached unless the point is rejected.
+ * A rejected mandatory point fails the check. Returns {record, result: pass | fail}.
  */
 function dtWriteCheck_(tx, user, a) {
   var cl = Store.get('mdm.item_checklist', a.checklist_id); if (!cl) throw new DtError('invalid', 'That checklist is not found');
-  var params = dtCheckParams_(cl.id), got = {}, errs = [], worst = 'ok', lines = [];
+  var params = dtCheckParams_(cl.id), got = {}, errs = [], failed = false, lines = [];
   (a.answers || []).forEach(function (x) { got[x.paramId] = x; });
   params.forEach(function (pp) {
-    var x = got[pp.id] || {}, obs = x.observed, ev = String(x.evidence || '').trim(), res, graded = dtGraded_(pp);
-    if (graded && !dtBool_(pp.mandatory) && String(obs == null ? '' : obs).trim() === '') obs = 'na';   // Drop 17.9: an optional point may be left blank
-    if (String(obs == null ? '' : obs).toLowerCase() === 'na') {
-      if (graded ? dtBool_(pp.mandatory) : pp.criticality === 'critical') errs.push({ field: 'chk_' + pp.id, message: pp.parameter + (graded ? ': a mandatory point cannot be skipped' : ': a critical point cannot be skipped') });
-      res = 'na';
+    var x = got[pp.id] || {}, obs = String(x.observed == null ? '' : x.observed).trim(), ev = String(x.evidence || '').trim(), mand = dtMandatory_(pp), gr = null;
+    if (obs === '' || obs.toLowerCase() === 'na') {   // not answered or not applicable: only an optional point
+      if (mand) errs.push({ field: 'chk_' + pp.id, message: pp.parameter + (obs ? ': a mandatory point cannot be skipped' : ': answer this') });
+      obs = 'na';
     } else {
-      res = dtCheckResult_(pp, obs);
-      if (res === null) errs.push({ field: 'chk_' + pp.id, message: pp.parameter + ': answer this' });
-      if (pp.value_kind === 'document' && !ev) errs.push({ field: 'chk_' + pp.id, message: pp.parameter + ': attach the document' });
-      if (pp.evidence === 'required' && !ev && pp.value_kind !== 'document') errs.push({ field: 'chk_' + pp.id, message: pp.parameter + ': add the photo or reference' });
+      gr = dtCheckGrade_(pp, obs);
+      if (gr === null) errs.push({ field: 'chk_' + pp.id, message: pp.parameter + ': answer this' });
+      else if (pp.evidence === 'required' && !ev && gr !== 'rejected') errs.push({ field: 'chk_' + pp.id, message: pp.parameter + (pp.value_kind === 'document' ? ': attach the document' : ': add the photo or reference') });
+      if (gr === 'rejected' && mand) failed = true;
     }
-    if (res && res !== 'na') worst = dtWorse_(worst, res);
-    lines.push({ pp: pp, obs: obs, ev: ev, res: res || 'ok', grade: res && res !== 'na' ? (graded ? dtCheckGrade_(pp, obs) : dtGradeOf_(pp, res)) : '' });
+    lines.push({ pp: pp, obs: obs, ev: ev, res: gr === null ? 'na' : dtCheckResult_(pp, obs), grade: gr || '' });
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var result = worst === 'critical' ? 'fail' : worst === 'major' ? 'deviation' : 'pass';
+  var result = failed ? 'fail' : 'pass';
   var rec = tx.insert('wf.check_record', { item_checklist_id: cl.id, kind: a.kind || cl.kind, ref_table: a.ref_table, ref_id: a.ref_id, ref_no: a.ref_no || '', party_id: a.party_id || '', item_id: a.item_id || '',
     done_by: user.id, done_at: new Date(), result: result, note: a.note || '' });
   lines.forEach(function (l) {
-    tx.insert('wf.check_record_line', { check_record_id: rec.id, item_check_param_id: l.pp.id, parameter: l.pp.parameter, observed: l.obs == null ? '' : String(l.obs), result: l.res, grade: l.grade || '', evidence_ref: l.ev });
+    tx.insert('wf.check_record_line', { check_record_id: rec.id, item_check_param_id: l.pp.id, parameter: l.pp.parameter, observed: l.obs, result: l.res, grade: l.grade || '', evidence_ref: l.ev });
   });
   tx.log('wf.check_record', rec.id, 'insert', (cl.name || cl.kind) + ' · ' + (a.ref_no || '') + ' · ' + result);
-  return { record: rec, result: result, worst: worst };
+  return { record: rec, result: result };
 }
 
 /** A required checklist must have been answered before the event finishes. Returns the spec or null. */
@@ -208,7 +200,7 @@ function apiCheckRecord_(p, user) {
     res.id = w.record.id;
     if (w.result !== 'pass') {
       var who = dtUsersInRole_(p.kind === 'document_in' || p.kind === 'document_out' ? 'ACC_MGR' : 'STORE_MGR');
-      who.forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, (w.result === 'fail' ? 'Check failed: ' : 'Check with a deviation: ') + r[4].toLowerCase() + ' ' + doc[r[1]] + ' (by ' + user.name + ')', 'checks'); });
+      who.forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Check failed: ' + r[4].toLowerCase() + ' ' + doc[r[1]] + ' (by ' + user.name + ')', 'checks'); });
     }
   });
   return apiCheckGet_({ id: res.id }, user);
@@ -231,6 +223,6 @@ function apiCheckGet_(p, user) {
     item: c.item_id ? (Store.get('mdm.item', c.item_id) || {}).name : '', by: names[c.done_by], at: c.done_at, result: c.result, note: c.note || '',
     lines: Store.find('wf.check_record_line', function (l) { return l.check_record_id === c.id; }).map(function (l) {
       var pp = pars[l.item_check_param_id] || {};
-      return { parameter: l.parameter, observed: l.observed, result: l.result, grade: l.grade || '', mandatory: pp.id ? dtParamOut_(pp).mandatory : null, evidence: l.evidence_ref || '', range: pp.id ? dtParamOut_(pp).range : '', criticality: pp.criticality || '' };
+      return { parameter: l.parameter, observed: l.observed, result: l.result, grade: l.grade || '', mandatory: pp.id ? dtParamOut_(pp).mandatory : null, evidence: l.evidence_ref || '', range: pp.id ? dtParamOut_(pp).range : '' };
     }) };
 }
