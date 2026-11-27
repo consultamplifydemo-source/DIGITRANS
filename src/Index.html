@@ -67,7 +67,7 @@ label.f input:focus,label.f select:focus{outline:none;border-color:var(--brand);
 .rolegrid{display:flex;flex-wrap:wrap;gap:8px}
 .rolegrid button{min-height:44px;border-radius:22px;border:1.5px solid #B9BEB7;background:#fff;padding:0 14px;font-size:var(--fs-md);font-weight:600;color:var(--ink)}
 .rolegrid button.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-text)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;display:flex;gap:8px;align-items:center;z-index:9;max-width:92vw}
+#toasts{position:fixed;left:50%;top:64px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:9;width:max-content;max-width:92vw;pointer-events:none}.toast{background:var(--ink);color:#fff;padding:10px 8px 10px 16px;border-radius:14px;font-weight:600;display:flex;gap:8px;align-items:center;cursor:pointer;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,.25)}.toast.bad{background:var(--bad)}.toast.warn{background:#92400E}.toast .tx{background:none;border:0;color:inherit;min-width:40px;min-height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center}input.bad,select.bad,textarea.bad{border-color:var(--bad)!important;outline:2px solid var(--bad);background:#FEF2F2}
 .busy{position:fixed;inset:0;background:rgba(244,245,241,.6);display:flex;align-items:center;justify-content:center;z-index:8}
 .spin{width:44px;height:44px;border-radius:22px;border:4px solid var(--brand-ring);border-top-color:var(--brand);animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
@@ -376,10 +376,15 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 function ms(name, extra) { return '<span class="ms" aria-hidden="true"' + (extra ? ' style="' + extra + '"' : '') + '>' + esc(name) + '</span>'; }
 function $(sel) { return document.querySelector(sel); }
 function busy(on) { $('#busy').hidden = !on; }
+/* Messages stay on the screen until they are tapped (Drop 17.8): nothing flashes and disappears. The newest is first;
+   at most four are kept, the oldest going first. They sit at the top, under the header, so they never cover a form's buttons. Errors and warnings are red or amber; the third argument (once a time) is not used. */
 function toast(msg, icon, ms_) {
-  var d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
-  d.innerHTML = ms(icon || 'check_circle') + '<span>' + esc(msg) + '</span>'; document.body.appendChild(d);
-  setTimeout(function () { d.remove(); }, ms_ || 2600);
+  var box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+  var kind = icon === 'error' || icon === 'block' ? 'bad' : icon === 'warning' || icon === 'pan_tool' ? 'warn' : '';
+  var d = document.createElement('div'); d.className = 'toast' + (kind ? ' ' + kind : ''); d.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+  d.innerHTML = ms(icon || 'check_circle') + '<span class="grow">' + esc(msg) + '</span><button class="tx" aria-label="' + esc(T('msg.close', 'Close')) + '">' + ms('close', 'font-size:20px') + '</button>';
+  d.onclick = function () { d.remove(); };
+  box.insertBefore(d, box.firstChild); while (box.children.length > 4) box.removeChild(box.lastChild);   // the newest on top, under the header, clear of the buttons below
 }
 function call(action, payload, done, fail) {
   busy(true);
@@ -397,16 +402,28 @@ function call(action, payload, done, fail) {
     if (fired) armGates();
   }).withFailureHandler(function (e) { busy(false); showErrors([{ message: (e && e.message) || 'No connection' }]); }).api(action, payload || {}, S.token);
 }
+/** The caption of a field the server named (field.<name>, else the name in sentence case): so a message is never just "This is needed". */
+function fieldName(f) {
+  var el = document.querySelector('[data-f="' + f + '"]'), lab = el && el.closest('label');   // the label the screen shows, when the field is on it
+  if (lab && lab.firstChild && lab.firstChild.nodeType === 3 && lab.firstChild.textContent.trim()) return lab.firstChild.textContent.trim();
+  return T('field.' + f, T('col.' + f, sentence(String(f).replace(/_id$/, ''))));
+}
+/** A field in red until it is changed. */
+function markBad(el) {
+  var box = el.matches('input,select,textarea') ? el : el.querySelector('input,select,textarea') || el;
+  box.classList.add('bad'); var off = function () { box.classList.remove('bad'); var m = box.parentNode && box.parentNode.querySelector('.err'); if (m) m.remove(); box.removeEventListener('input', off); box.removeEventListener('change', off); };
+  box.addEventListener('input', off); box.addEventListener('change', off);
+}
 function showErrors(errs) {
   var dx = errs.filter(function (e) { return e.docExpired; })[0]; if (dx) { dxPop(dx.docExpired, dx.message); return; }   // Drop 17.2
-  document.querySelectorAll('.err').forEach(function (e) { e.remove(); });
+  document.querySelectorAll('.err').forEach(function (e) { e.remove(); }); document.querySelectorAll('.bad').forEach(function (e) { e.classList.remove('bad'); });
   var shown = false;
   errs.forEach(function (e) {
     var el = e.field && document.querySelector('[data-f="' + e.field + '"]');
     var msg = T(e.message, e.message);
     var div = document.createElement('div'); div.className = 'err'; div.innerHTML = ms('error', 'font-size:20px') + '<span>' + esc(msg) + '</span>';
-    if (el) { el.parentNode.appendChild(div); shown = true; }
-    else if (!shown) { toast(msg, 'error'); shown = true; }
+    if (el) { markBad(el); el.parentNode.appendChild(div); if (!shown) { try { el.scrollIntoView({ block: 'center' }); } catch (x) {} } shown = true; }
+    else if (!shown) { toast((e.field ? fieldName(e.field) + ': ' : '') + msg, 'error'); shown = true; }
   });
 }
 function signOutLocal() { if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); } catch (e) {} go('signin', true); }
@@ -855,9 +872,50 @@ var PARTY_FILTERS = [['', 'groups', 'filter.all'], ['customer', 'storefront', 'f
 PAGES.parties = function () {
   $('#app').innerHTML = bar(I('party').caption, 'groups', true) + '<main>' + searchBar('pq', 'debounce(loadParties)', 'openParty()') +
     '<div class="chips" role="group">' + PARTY_FILTERS.map(function (f) { return '<button class="' + (S.pFilter === f[0] ? 'on' : '') + '" onclick="S.pFilter=\'' + f[0] + '\';PAGES.parties()">' + ms(f[1], 'font-size:20px') + esc(T(f[2], f[0] || 'All')) + '</button>'; }).join('') +
-    '</div>' + archToggle('pArch', 'loadParties()') + '<div class="card list" id="plist"><span class="muted">…</span></div></main>';
+    '</div>' + (S.me && S.me.creditGroups ? '<button class="btn ghost" onclick="openCreditGroups()">' + ms('account_tree') + esc(T('cg.title', 'Shared credit limits')) + '</button>' : '') +
+    archToggle('pArch', 'loadParties()') + '<div class="card list" id="plist"><span class="muted">…</span></div></main>';
   loadParties();
 };
+/* ---- Drop 17.8: shared credit limits: one limit for several customers together ---- */
+function openCreditGroups() { call('creditgroups.list', {}, function (d) { S.cg = d; go('creditGroups'); }); }
+PAGES.creditGroups = function () {
+  var d = S.cg;
+  $('#app').innerHTML = bar(T('cg.title', 'Shared credit limits'), 'account_tree', true) + '<main><p class="muted">' + esc(T('cg.note', '')) + '</p>' +
+    (d.canEdit ? '<button class="btn" onclick="cgForm()">' + ms('add') + esc(T('cg.new', 'New shared limit')) + '</button>' : '') +
+    (d.groups.length ? d.groups.map(function (g, i) {
+      return '<div class="card"><div class="row"><b class="grow">' + esc(g.name) + (g.status === 'inactive' ? ' <span class="chip">' + esc(opt('inactive')) + '</span>' : '') + '</b>' +
+        (d.canEdit ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="cgForm(' + i + ')">' + ms('edit') + '</button>' : '') + '</div>' +
+        '<div class="sum"><span>' + esc(T('field.credit_limit', 'Credit limit')) + '</span><b>' + money(g.limit) + '</b><span>' + esc(T('cg.used', 'Owed and on order')) + '</span><b>' + money(g.used) + '</b>' +
+        '<span>' + esc(T('cg.left', 'Left')) + '</span><b' + (g.left < 0 ? ' style="color:var(--bad)"' : '') + '>' + money(g.left) + '</b></div>' +
+        '<b>' + esc(T('cg.members', 'Customers in it')) + '</b>' + (g.members.length ? g.members.map(function (m) {
+          return '<div class="row"><span class="grow">' + esc(m.name) + '<br><span class="muted">' + esc(T('cg.own', 'Own limit')) + ' ' + (m.ownLimit ? money(m.ownLimit) : esc(T('cg.only_shared', 'Only the shared limit'))) + '</span></span><b>' + money(r2(m.due + m.unbilled)) + '</b></div>';
+        }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + (g.note ? '<span class="muted">' + esc(g.note) + '</span>' : '') + '</div>';
+    }).join('') : '<div class="card"><span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span></div>') + '</main>';
+};
+function cgForm(i) {
+  var d = S.cg, g = i == null ? { name: '', limit: '', status: 'active', note: '', members: [] } : d.groups[i];
+  S.cgEdit = { g: g, m: g.members.map(function (m) { return m.customerId; }) };
+  var opts2 = d.customers.filter(function (c) { return !c.groupId || c.groupId === g.id; });
+  openModal(g.id ? g.name : T('cg.new', 'New shared limit'), 'account_tree',
+    fld('cg_name', T('field.name', 'Name'), g.name, '', 'name') + fld('cg_limit', T('field.credit_limit', 'Credit limit') + ' (₹)', g.limit, ' inputmode="decimal"', 'credit_limit') +
+    (g.id ? sel('cg_status', T('field.status', 'Status'), opts(['active', 'inactive']), g.status, 'status') : '') +
+    '<b>' + esc(T('cg.members', 'Customers in it')) + '</b><div id="cg_m" data-f="members"></div>' +
+    '<label class="f">' + esc(T('cg.add', 'Add a customer')) + '<select id="cg_add" onchange="if(this.value){S.cgEdit.m.push(this.value);cgDraw()}"></select></label>' +
+    fld('cg_note', T('field.note', 'Note'), g.note, '', 'note') +
+    '<div class="row"><button class="btn ghost grow" onclick="closeModal()">' + ms('cancel') + esc(I('cancel').caption) + '</button><button class="btn grow" onclick="saveCreditGroup()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>');
+  S.cgOpts = opts2; cgDraw();
+}
+function cgDraw() {
+  var e = S.cgEdit, name = function (id) { return (S.cgOpts.filter(function (c) { return c.customerId === id; })[0] || {}).name || ''; };
+  $('#cg_m').innerHTML = e.m.length ? e.m.map(function (id, k) { return '<div class="row"><span class="grow">' + esc(name(id)) + '</span><button class="iconbtn" aria-label="' + esc(I('cancel').caption) + '" onclick="gateTouch(this);S.cgEdit.m.splice(' + k + ',1);cgDraw()">' + ms('delete', 'color:#9A3412') + '</button></div>'; }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
+  $('#cg_add').innerHTML = '<option value="">—</option>' + S.cgOpts.filter(function (c) { return e.m.indexOf(c.customerId) < 0; }).map(function (c) { return '<option value="' + c.customerId + '">' + esc(c.name) + '</option>'; }).join('');
+}
+function saveCreditGroup() {
+  var g = S.cgEdit.g;
+  call('creditgroups.save', { id: g.id || null, version: g.version, name: v('cg_name'), credit_limit: v('cg_limit'), status: $('#cg_status') ? v('cg_status') : 'active', note: v('cg_note'), members: S.cgEdit.m }, function (d) {
+    S.cg = d; closeModal(); toast(T('msg.saved', 'Saved')); render();
+  });
+}
 function loadParties() {
   call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch }, function (rows) {
     $('#plist').innerHTML = rows.length ? rows.map(function (x) {
@@ -901,7 +959,7 @@ function pfCollect() {
     if ($('#cp_name' + i)) k.name = v('cp_name' + i); if ($('#cp_des' + i)) k.designation = v('cp_des' + i); if ($('#cp_pur' + i)) k.purpose = v('cp_pur' + i);
     if ($('#cp_mc' + i)) k.mobile.country_code = v('cp_mc' + i); if ($('#cp_mv' + i)) k.mobile.value = v('cp_mv' + i); if ($('#cp_em' + i)) k.email.value = v('cp_em' + i);
   });
-  ['segment', 'price_list_id', 'salesperson_employee_id', 'status', 'credit_limit', 'payment_term_id', 'credit_status', 'min_shelf_life_pct'].forEach(function (f) { if ($('#cu_' + f)) x.customer[f] = v('cu_' + f); });
+  ['segment', 'price_list_id', 'salesperson_employee_id', 'status', 'credit_limit', 'credit_group_id', 'payment_term_id', 'credit_status', 'min_shelf_life_pct'].forEach(function (f) { if ($('#cu_' + f)) x.customer[f] = v('cu_' + f); });
   ['vendor_category', 'status', 'payment_term_id', 'tds_section', 'tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'].forEach(function (f) { if ($('#ve_' + f)) x.vendor[f] = v('ve_' + f); });
   bkCollect(x);
   return x;
@@ -983,6 +1041,7 @@ PAGES.partyForm = function () {
       (d.expOn ? fld('cu_min_shelf_life_pct', T('field.min_shelf_life_pct', 'Least shelf life left (%)'), cu.min_shelf_life_pct, ' inputmode="decimal"' + ro, 'min_shelf_life_pct') : '') +
       '<b class="row">' + ms('credit_score') + esc(T('field.credit_limit', 'Credit limit')) + (can.credit ? '' : ' <span class="chip">' + ms('lock', 'font-size:16px') + ' Accounts</span>') + '</b>' +
       fld('cu_credit_limit', T('field.credit_limit', 'Credit limit'), cu.credit_limit, ' inputmode="decimal"' + (can.credit ? '' : ' disabled'), 'credit_limit') +
+      ((d.creditGroups || []).length || cu.credit_group_id ? sel('cu_credit_group_id', T('field.credit_group', 'Shared credit limit'), [['', T('cg.none', 'Not in a shared limit')]].concat((d.creditGroups || []).map(function (g) { return [g.id, g.name + ' · ' + money(g.limit)]; })), cu.credit_group_id || '', 'credit_group_id', can.credit ? '' : ' disabled') : '') +   // Drop 17.8
       sel('cu_payment_term_id', T('field.payment_term', 'Payment days'), d.terms.map(function (t) { return [t.id, t.name]; }), cu.payment_term_id, 'payment_term_id', can.credit ? '' : ' disabled') + (can.credit && d.can.term ? '<button type="button" class="mini" onclick="ptAddOpen(\'cu_payment_term_id\')">' + ms('add', 'font-size:18px') + esc(T('pt.add', 'Add a payment term')) + '</button>' : '') +
       sel('cu_credit_status', T('field.status', 'Status'), opts(d.creditStatus), cu.credit_status, 'credit_status', can.credit ? '' : ' disabled') + '</div>';
   }
@@ -1006,7 +1065,7 @@ PAGES.partyForm = function () {
   html += '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' +
     (isNew ? (can.create ? '<button class="btn grow" onclick="saveParty()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '')
       : (!ro || !cro || can.credit || can.vendorAccounts ? '<button class="btn grow" onclick="saveParty()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '')) + '</div>' +
-    (!isNew && can.party ? archButton('mdm.party', x.id) : '') + '</main>';
+    (!isNew && can.party ? archButton('mdm.party', x.id, (x.isCustomer && x.customer && x.customer.status === 'active') || (x.isVendor && x.vendor && x.vendor.status === 'active') ? T('msg.arch_party_active', 'Set the customer and vendor status to inactive first') : '') : '') + '</main>';
   $('#app').innerHTML = html;
   S.pfDocs = S.pfDocs || {};
   if (isNew) drawPartyDocs(); else if (!S.pdocs || S.pdocsFor !== x.id) { S.pdocsFor = x.id; S.pdocs = null; loadPartyDocs(); } else drawPartyDocs();
@@ -1123,7 +1182,7 @@ PAGES.itemForm = function () {
         (!isNew ? '<button class="btn ghost" onclick="openChecklists(\'' + i.id + '\')">' + ms('checklist') + esc(T('field.checklist', 'Checklist')) + (i.checklists && i.checklists.receiving ? ' ✓' : '') + (i.checklists && i.checklists.lab ? ' · ' + esc(opt('lab')) + ' ✓' : '') + '</button>' : '') : '') + '</details>' : '') +
     '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' +
     (!i.archived && (isNew || d.canEdit || d.canTax || d.canPrice) ? '<button class="btn grow" onclick="saveItem()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' +
-    (!isNew && !i.archived && d.canEdit ? archButton('mdm.item', i.id) : '') + '</div>' +
+    (!isNew && !i.archived && d.canEdit ? archButton('mdm.item', i.id, i.status === 'active' ? T('msg.arch_item_active', 'Set the item to inactive first') : '') : '') + '</div>' +
     (!isNew && !i.archived && d.stockOn && i.is_stocked ? '<div class="card"><b class="row">' + ms('warehouse') + esc(I('stock').caption) + ': ' + i.onHand + ' ' + esc(i.base_uom) + '</b>' +
       (i.canOpen && d.canEdit ? '<span class="muted">' + esc(T('os.title', 'Opening stock (once per item)')) + '</span>' + fld('o_qty', T('field.qty', 'Quantity'), '', ' inputmode="decimal"', 'qty') +
         fld('o_cost', T('os.cost', 'Cost per unit, before GST (₹)'), '', ' inputmode="decimal"', 'unit_cost') + '<span class="muted">' + esc(T('os.hint', 'Leave GST out: it was claimed back as input credit. Add it only where it could not be claimed (bought before registering or under composition, blocked credit).')) + '</span>' + (i.tracking && i.tracking !== 'none' ? openLotRows(i, d) : '') +
@@ -1172,9 +1231,20 @@ function saveItem() {
   var i = S.item.item || {};
   var p = Object.assign({ id: i.id || null, version: i.version, kind: i.kind || 'goods' }, collectItem());
   if (!$('#t_rate')) delete p.rate;
+  // Drop 17.8: the fields an item cannot do without are checked here first and shown in red; nothing is sent until they are filled
+  var need = [['t_name', 'name'], ['t_uom', 'base_uom'], ['t_hsn', 'hsn_sac'], ['t_tax', 'tax_code_id'], ['t_cat', 'item_category_id']].filter(function (x) { var e = $('#' + x[0]); return e && !e.disabled && !String(e.value || '').trim(); });
+  if (need.length) { showErrors(need.map(function (x) { return { field: x[1], message: T('msg.required', 'This is needed') }; })); toast(T('msg.fill_red', 'Fill in the fields marked in red') + ': ' + need.map(function (x) { return fieldName(x[1]); }).join(', '), 'error'); return; }
   call('items.save', p, function (d) { S.item = d; toast(T('msg.saved', 'Saved')); render(); lockSaved(document.querySelector('main .btn[onclick="saveItem()"]')); });
 }
-function verifyTax() { var i = S.item.item; call('items.verifyTax', { id: i.id, version: i.version }, function (d) { S.item = d; render(); toast(T('msg.approved', 'Approved')); }); }
+function verifyTax() {
+  var i = S.item.item;
+  call('items.verifyTax', { id: i.id, version: i.version }, function (d) { S.item = d; render(); toast(T('msg.approved', 'Approved')); }, function (errs) {
+    showErrors(errs);   // the missing fields are marked in red on the form; the message names them and stays until tapped
+    var named = errs.filter(function (e) { return e.field; }).map(function (e) { return fieldName(e.field); });
+    var locked = errs.some(function (e) { var el = e.field && document.querySelector('[data-f="' + e.field + '"]'); return el && el.disabled; });
+    if (named.length) toast(T('msg.fill_red', 'Fill in the fields marked in red') + ': ' + named.join(', ') + (locked ? '. ' + T('msg.item_owner_fills', 'Someone who keeps the items must fill them in first') : ''), 'error');
+  });
+}
 function openingStock() {
   var p = { id: S.item.item.id, qty: v('o_qty'), unit_cost: v('o_cost'), location_id: v('o_loc') };
   if ($('#ob_0')) p.batches = (S.openLots || [1]).map(function (x, k) { return { batch_no: v('ob_' + k), mfg_date: v('om_' + k), expiry_date: v('oe_' + k), qty: v('oq_' + k) }; });
@@ -1240,7 +1310,10 @@ function archBanner(table, id, canRestore) {
   return '<div class="banner">' + ms('inventory_2', 'font-size:28px') + '<span class="grow"><b>' + esc(T('msg.archived', 'In the archive')) + '</b></span>' +
     (canRestore ? '<button class="btn" style="min-height:44px" onclick="archRestore(\'' + table + '\',\'' + id + '\')">' + ms('unarchive') + esc(I('restore').caption) + '</button>' : '') + '</div>';
 }
-function archButton(table, id) { return '<button class="btn ghost" onclick="archMove(\'' + table + '\',\'' + id + '\')">' + ms('archive') + esc(I('to_archive').caption) + '</button>'; }
+/* why: when it cannot be archived yet, the button stays grey with the reason under it (Drop 17.8) */
+function archButton(table, id, why) {
+  return '<button class="btn ghost" onclick="archMove(\'' + table + '\',\'' + id + '\')"' + (why ? ' disabled title="' + esc(why) + '"' : '') + '>' + ms('archive') + esc(I('to_archive').caption) + '</button>' + (why ? '<span class="muted hint">' + ms('info', 'font-size:16px') + ' ' + esc(why) + '</span>' : '');
+}
 function archMove(table, id) {
   if (!confirm(I('to_archive').caption + '?')) return;
   call('archive.record', { table: table, id: id }, function () { toast(I('to_archive').caption, 'inventory_2'); back(); });
@@ -1789,7 +1862,7 @@ function drawRequestView() {
     html += '<button class="btn ghost" onclick="cancelRequest()">' + ms('cancel') + esc(r.byMe ? T('action.withdraw', 'Withdraw') : I('cancel').caption) + '</button>';
   $('#app').innerHTML = html + '</main>';
 }
-function cancelRequest() { var r = S.rq.request, why = prompt(T('field.reason', 'Why')); if (why === null) return; call('requests.cancel', { id: r.id, version: r.version, reason: why }, function (d) { S.rq = d; drawRequestView(); }); }
+function cancelRequest() { var r = S.rq.request, why = ask(T('field.reason', 'Why')); if (why === null) return; call('requests.cancel', { id: r.id, version: r.version, reason: why }, function (d) { S.rq = d; drawRequestView(); }); }
 function newQuote() {
   call('po.get', {}, function (p) {
     var r = S.rq.request, lines = r.lines.filter(function (l) { return l.toBuy > 0; });
@@ -1809,7 +1882,7 @@ function saveQuote() {
 }
 function poFromQuote(i) {
   var q = S.rq.request.quotes[i], note = '';
-  if (!q.lowest) { note = prompt(T('field.choice_reason', 'Why not the lowest')); if (note === null) return; }
+  if (!q.lowest) { note = ask(T('field.choice_reason', 'Why not the lowest')); if (note === null) return; }
   call('po.save', { quoteId: q.id, quotes_note: note, submit: true }, function (d) { S.po = d; go('poView'); budPo(d); });
 }
 function poFromRequest() {
@@ -1988,7 +2061,7 @@ PAGES.poView = function () {
     (d.canCancel && ['draft', 'awaiting_approval', 'approved'].indexOf(o.status) >= 0 && !o.lines.some(function (l) { return l.received; }) ? '<button class="btn ghost grow" onclick="poAct(\'po.cancel\')">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') +
     (d.canShortClose && ['part_received'].indexOf(o.status) >= 0 ? '<button class="btn ghost grow" onclick="poAct(\'po.shortClose\')">' + ms('block') + esc(T('action.short_close', 'Close short')) + '</button>' : '') + '</div></main>';
 };
-function poAct(action) { var o = S.po.order, why = prompt(T('field.reason', 'Why')); if (why === null) return; call(action, { id: o.id, version: o.version, reason: why }, function (d) { S.po = d; PAGES.poView(); }); }
+function poAct(action) { var o = S.po.order, why = ask(T('field.reason', 'Why')); if (why === null) return; call(action, { id: o.id, version: o.version, reason: why }, function (d) { S.po = d; PAGES.poView(); }); }
 
 /* ---------- receive goods ---------- */
 PAGES.receive = function () { call('grn.pending', {}, function (rows) { S.grn = rows; drawReceive(); }); };
@@ -2050,19 +2123,18 @@ PAGES.pbillForm = function () {
     '<div class="card"><b>' + esc(T('field.as_billed', 'As on the bill')) + '</b>' + o.lines.map(function (l, j) {
       return '<div class="line" data-f="bl' + j + '"><b>' + esc(l.item) + '</b><span class="muted">' + esc(T('field.accepted', 'Accepted')) + ' ' + l.qty + ' ' + esc(l.uom) + ' @ ' + (o.currency ? esc(fxMoney(o.currency, l.rate)) : money(l.rate)) + (o.currency ? '' : ' · GST ' + l.gst + '%') + '</span>' +
         '<div class="prices"><label>' + esc(T('field.qty', 'Quantity')) + '<input id="bq' + j + '" inputmode="decimal" value="' + l.qty + '"></label><label>' + esc(T('field.rate_before_gst', 'Rate before GST')) + '<input id="br' + j + '" inputmode="decimal" value="' + l.rate + '"></label>' +
-        (o.currency ? '<input id="bg' + j + '" type="hidden" value="' + l.gst + '">' : '<label>GST %<input id="bg' + j + '" inputmode="decimal" value="' + l.gst + '"></label>') + '</div></div>';
+        '</div></div>';   // the GST rate is the item master's: shown above, never typed
     }).join('') + '</div>' +
     '<button class="btn" onclick="savePBill()">' + ms('check_circle') + esc(I('save').caption) + '</button></main>';
 };
 function savePBill() {
   var o = S.pbNew;
-  call('items.get', {}, function (lk) {
-    var tc = function (rate) { var t = lk.taxes.filter(function (x) { return Number(x.rate) === Number(rate); })[0]; return t ? t.id : ''; };
+  (function () {
     call('pbills.create', { poId: o.id, vendor_bill_no: v('pb_no'), vendor_bill_date: v('pb_date'), vendor_gstin: $('#pb_gst') ? v('pb_gst') : '', fx_rate: $('#pb_fx') ? v('pb_fx') : '',
-      lines: o.lines.map(function (l, j) { return { poLineId: l.poLineId, qty: Number(v('bq' + j)) || 0, rate: v('br' + j), tax_code_id: Number(v('bg' + j)) === l.gst ? l.tax_code_id : tc(v('bg' + j)) }; }) }, function (b) {
+      lines: o.lines.map(function (l, j) { return { poLineId: l.poLineId, qty: Number(v('bq' + j)) || 0, rate: v('br' + j) }; }) }, function (b) {
       S.pb = b; toast(b.status === 'posted' ? T('opt.posted', 'Posted') : T('msg.bill_on_hold', 'On hold'), b.status === 'posted' ? 'check_circle' : 'pan_tool'); S.stack.pop(); go('pbillView');
     });
-  });
+  })();
 }
 function openPBill(id, arch) { call('pbills.get', { id: id, archived: !!arch }, function (b) { S.pb = b; go('pbillView'); }); }
 PAGES.pbillView = function () {
@@ -2082,7 +2154,7 @@ PAGES.pbillView = function () {
     (b.canRelease ? '<div class="card">' + fld('pb_why', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn" onclick="pbAct(\'pbills.release\')">' + ms('verified') + esc(T('action.release', 'Accept the difference')) + '</button></div>' : '') +
     (b.canCancel ? '<button class="btn ghost" onclick="pbAct(\'pbills.cancel\', true)">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') + '</main>';
 };
-function pbAct(action, ask) { var b = S.pb, why = ask ? prompt(T('field.reason', 'Why')) : v('pb_why'); if (why === null) return; call(action, { id: b.id, version: b.version, reason: why }, function (d) { S.pb = d; PAGES.pbillView(); toast(stText(d.status)); }); }
+function pbAct(action, byBox) { var b = S.pb, why = byBox ? ask(T('field.reason', 'Why')) : v('pb_why'); if (why === null) return; call(action, { id: b.id, version: b.version, reason: why }, function (d) { S.pb = d; PAGES.pbillView(); toast(stText(d.status)); }); }
 
 /* ---------- pay vendors ---------- */
 var PAY_MODES = [['neft_rtgs', 'account_balance', 'field.mode.bank'], ['upi', 'qr_code_2', 'field.mode.upi'], ['cheque', 'money', 'field.mode.cheque'], ['cash', 'payments', 'field.mode.cash']];
@@ -2123,7 +2195,13 @@ function today() { return isoDay(new Date()); }
 function chipOn(on, label, onclick, extra) { return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + !!on + '" onclick="' + onclick + '"' + (extra || '') + '>' + esc(label) + '</button>'; }
 function urgChip(u) { return u && u !== 'routine' ? '<span class="chip" style="background:' + (u === 'critical' ? '#FDE2E1;color:#9A1C1C' : '#FFF4E0;color:#8A4B06') + '">' + ms(u === 'critical' ? 'emergency_home' : 'bolt', 'font-size:16px') + ' ' + esc(opt(u)) + '</span>' : ''; }
 function trackChip(t) { return t && t !== 'direct' ? '<span class="chip">' + ms({ standard: 'handshake', rfq: 'contract_edit', spot: 'bolt', emergency: 'emergency_home' }[t] || 'route', 'font-size:16px') + ' ' + esc(opt(t)) + '</span>' : ''; }
-function ask(label, dflt) { var x = prompt(label, dflt || ''); return x === null ? null : x.trim(); }
+/* A question in a box. Drop 17.8: an answer is needed unless the question passes '' as its starting answer (optional): an empty answer
+   sends nothing and says what was needed, so no button acts with its reason missing. */
+function ask(label, dflt) {
+  var optional = arguments.length > 1 && dflt === '', x = prompt(label, dflt || ''); if (x === null) return null; x = x.trim();
+  if (!x && !optional) { toast(T('msg.required', 'This is needed') + ': ' + label, 'error'); return null; }
+  return x;
+}
 
 /* ---------------- access: what one person can see and do ---------------- */
 function openAccess(id) { S.acc = null; S.accPend = { ch: {}, hide: {}, show: {} }; call('access.get', { userId: id }, function (d) { S.acc = d; go('access'); }); }
@@ -2783,7 +2861,7 @@ function drawClaims() {
       return '<div class="card" data-f="claim' + i + '"><div class="row">' + ms(c.kind === 'lab_failure' ? 'science' : 'report', 'color:#9A3412;font-size:28px') + '<span class="grow"><b>' + esc(c.no) + '</b> · ' + esc(c.vendor) + '<br><span class="muted">' + esc(opt(c.kind)) + ' · ' + esc(c.grn) + (c.sample ? ' · ' + esc(c.sample) : '') + (c.bill ? ' · ' + esc(c.bill) : '') + '</span></span>' + stChip(c.status) + '</div>' +
         '<span>' + esc(c.description) + '</span>' + (c.amount ? '<b>' + money(c.amount) + '</b>' : '') + (c.resolution ? '<span class="muted">' + esc(opt(c.resolution)) + ' · ' + esc(c.note) + '</span>' : '') +
         (['open', 'sent'].indexOf(c.status) >= 0 ? '<div class="row wrap">' + (c.status === 'open' ? '<button class="btn grow" onclick="claimAct(' + i + ',\'send\')">' + ms('send') + esc(T('action.send_vendor', 'Send to vendor')) + '</button>' : '') +
-          (hasTile('debit_notes') && c.amount ? '<button class="btn grow" onclick="debitFromClaim(' + i + ')">' + ms('request_page') + esc(T('action.debit_note', 'Debit note')) + '</button>' : '') +
+          (hasTile('debit_notes') && c.amount ? '<button class="btn grow" onclick="debitFromClaim(' + i + ')"' + (c.billed === false ? ' disabled title="' + esc(T('msg.claim_not_billed', 'Not billed yet: the debit note can be made once the bill is entered')) + '"' : '') + '>' + ms('request_page') + esc(T('action.debit_note', 'Debit note')) + '</button>' : '') +
           '<button class="btn ghost grow" onclick="claimAct(' + i + ',\'settle\')">' + ms('task_alt') + esc(opt('settled')) + '</button><button class="btn ghost grow" onclick="claimAct(' + i + ',\'withdraw\')">' + ms('undo') + esc(opt('withdrawn')) + '</button></div>' : '') + '</div>';
     }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing yet')) + '</main>';
 }
@@ -4360,7 +4438,17 @@ function gateScope(el) {
   return sheet || el.closest('main') || document.body;
 }
 function gateKey(sc) { return sc.classList && sc.classList.contains('card') ? 'c' + [].indexOf.call(document.querySelectorAll('.card'), sc) : sc.classList && sc.classList.contains('sheet') ? 'sheet' : 'main'; }
+/* Drop 17.8: a button that needs an answer on the screen first (data-needs="id id2": a reason, a note) stays grey until each is filled. */
+function needsArm() {
+  document.querySelectorAll('button[data-needs]').forEach(function (b) {
+    var empty = b.getAttribute('data-needs').split(/\s+/).filter(function (id) { var e = document.getElementById(id); return e && !String(e.value || '').trim(); });
+    b.disabled = empty.length > 0;
+    if (empty.length) b.title = T('msg.fill_first', 'Fill in first') + ': ' + empty.map(function (id) { var l = document.getElementById(id).closest('label'); return l ? l.firstChild.textContent.trim() : id; }).join(', '); else b.removeAttribute('title');
+  });
+}
+document.addEventListener('input', function () { needsArm(); }, true);
 function armGates() {
+  needsArm();
   if (!S.token || S.page === 'signin' || S.page === 'change') return;
   document.querySelectorAll('button.btn').forEach(function (b) {
     var on = b.getAttribute('onclick') || '';
@@ -5631,7 +5719,7 @@ function batchAsk(kind) {
   var label = { release: T('bt.release', 'Release'), hold: T('bt.hold', 'Hold'), reject: T('bt.reject', 'Reject'), retest: T('bt.retest', 'Retest'), dates: T('bt.edit_dates', 'Change dates'), recall: T('bt.recall_title', 'Recall this batch') }[kind];
   var icon = { release: 'lock_open', hold: 'pause_circle', reject: 'block', retest: 'science', dates: 'edit_calendar', recall: 'campaign' }[kind];
   S.btKind = kind; S.btRes = '';
-  openModal(label + ' · ' + b.no, icon, body + '<button class="btn"' + (kind === 'reject' || kind === 'recall' ? ' style="background:var(--bad)"' : '') + ' onclick="' + (kind === 'dates' ? 'saveBatchDates()' : 'doBatch()') + '">' + ms(icon) + esc(label) + '</button>');
+  openModal(label + ' · ' + b.no, icon, body + '<button class="btn"' + (kind === 'hold' || kind === 'reject' || kind === 'recall' ? ' data-needs="bt_reason"' : '') + (kind === 'reject' || kind === 'recall' ? ' style="background:var(--bad)"' : '') + ' onclick="' + (kind === 'dates' ? 'saveBatchDates()' : 'doBatch()') + '">' + ms(icon) + esc(label) + '</button>');
 }
 function btRes(r) { S.btRes = r; [].forEach.call(document.querySelectorAll('#modal .chips button'), function (b, i) { var on = (i === 0 ? 'pass' : 'fail') === r; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on); }); }
 function btDone(d) { closeModal(); S.bt = d; drawBatch(); toast(T('msg.saved', 'Saved'), 'batch_prediction'); }
@@ -6890,7 +6978,7 @@ function otForm(empId, date, hours, attId) {
     '<button class="btn" onclick="saveOvertime(\'' + (attId || '') + '\')">' + ms('check_circle') + esc(I('save').caption) + '</button>');
 }
 function saveOvertime(attId) { call('ot.save', { employeeId: v('ot_emp'), date: v('ot_date'), hours: v('ot_hours'), note: v('ot_note'), attendanceId: attId || '' }, function (d) { S.ot = d; closeModal(); toast(T('msg.saved', 'Saved')); drawOvertime(); }); }
-function otDecide(id, version, decision) { var note = decision === 'reject' ? prompt(T('field.why', 'Why')) : ''; if (note === null) return; call('ot.decide', { id: id, version: version, decision: decision, note: note }, function (d) { S.ot = d; drawOvertime(); }); }
+function otDecide(id, version, decision) { var note = decision === 'reject' ? ask(T('field.why', 'Why')) : ''; if (note === null) return; call('ot.decide', { id: id, version: version, decision: decision, note: note }, function (d) { S.ot = d; drawOvertime(); }); }
 function otCancel(id, version) { if (!confirm(I('cancel').caption + '?')) return; call('ot.cancel', { id: id, version: version }, function (d) { S.ot = d; drawOvertime(); }); }
 
 /* Drop 8.5: exits (separation, clearance, settlement), Resign, statutory returns and bonus */
@@ -7188,7 +7276,7 @@ function recReqForm() {
     '<button class="btn" onclick="sendRequisition()">' + ms('send') + esc(T('action.send', 'Send for approval')) + '</button>');
 }
 function sendRequisition() { call('rec.reqSave', { positionId: v('rq_pos'), headcount: v('rq_n'), reason: v('rq_reason'), type: v('rq_type'), ctcMin: v('rq_min'), ctcMax: v('rq_max'), target: v('rq_target'), justification: v('rq_why'), criteria: v('rq_crit') }, function (d) { S.rec = d; S.recTab = 'requisitions'; closeModal(); toast(T('msg.sent', 'Sent')); drawRec(); }); }
-function recReqDecide(id, version, decision) { var note = decision === 'reject' ? prompt(T('field.why', 'Why')) : ''; if (note === null) return; call('rec.reqDecide', { id: id, version: version, decision: decision, note: note }, function (d) { S.rec = d; drawRec(); }); }
+function recReqDecide(id, version, decision) { var note = decision === 'reject' ? ask(T('field.why', 'Why')) : ''; if (note === null) return; call('rec.reqDecide', { id: id, version: version, decision: decision, note: note }, function (d) { S.rec = d; drawRec(); }); }
 function recReqClose(id, version) { var note = prompt(T('field.why', 'Why')); if (!note) return; call('rec.reqClose', { id: id, version: version, note: note }, function (d) { S.rec = d; drawRec(); }); }
 function recCandForm(id) {
   var d = S.rec, c = id && S.rc && S.rc.id === id ? S.rc : { source: 'walk_in' }, reqs = d.requisitions.filter(function (r) { return r.status === 'approved' && r.open > 0; });
@@ -7288,7 +7376,7 @@ function recRejectForm() {
     '<button class="btn" onclick="recRejectDo()">' + ms('block') + esc(rT('reject', 'Reject')) + '</button>');
 }
 function recRejectDo() { call('rec.close', { id: S.rc.id, version: S.rc.version, action: 'reject', reason: v('rj_reason'), note: v('rj_note') }, recReload); }
-function recCloseDo(action) { var note = action === 'hold' || action === 'unhold' ? '' : prompt(T('field.why', 'Why')); if (note === null) return; call('rec.close', { id: S.rc.id, version: S.rc.version, action: action, note: note }, recReload); }
+function recCloseDo(action) { var note = action === 'hold' || action === 'unhold' ? '' : ask(T('field.why', 'Why')); if (note === null) return; call('rec.close', { id: S.rc.id, version: S.rc.version, action: action, note: note }, recReload); }
 function recScoreForm() {
   var c = S.rc, mine = c.scorecards.filter(function (s) { return s.mine && s.stage === c.stage; })[0] || { scores: {} };
   openModal(rT('scorecard', 'Scorecard') + ': ' + c.name, 'rate_review', '<span class="muted">' + esc(rStage(c.stage) + ' · ' + T('msg.score_hint', '1 = poor, 5 = excellent')) + '</span>' + c.criteria.map(function (k, i) {
@@ -7348,7 +7436,7 @@ function recEstimate(fit) {
   });
 }
 function sendOffer() { call('rec.offerIssue', { candidateId: S.rc.id, components: recComps(), offerDate: v('of_date'), expiresOn: v('of_exp'), proposedJoin: v('of_join'), type: v('of_type'), probationDays: v('of_prob'), notice: v('of_notice'), regime: v('of_regime'), pfMember: v('of_pf') !== 'no' }, function (c) { recReload(c); toast(T('msg.saved', 'Saved')); }); }
-function recOfferDecide(id, version, decision) { var note = decision === 'reject' ? prompt(T('field.why', 'Why')) : ''; if (note === null) return; call('rec.offerDecide', { id: id, version: version, decision: decision, note: note }, function (d) { S.rec = d; recOpen(S.rc.id); }); }
+function recOfferDecide(id, version, decision) { var note = decision === 'reject' ? ask(T('field.why', 'Why')) : ''; if (note === null) return; call('rec.offerDecide', { id: id, version: version, decision: decision, note: note }, function (d) { S.rec = d; recOpen(S.rc.id); }); }
 function recOfferRevoke(id, version) { var note = prompt(T('field.why', 'Why')); if (!note) return; call('rec.offerRevoke', { id: id, version: version, note: note }, recReload); }
 function recOfferPdf(id) { call('rec.offerPdf', { id: id }, function (f) { pFile(f.name, f.dataUrl); }); }
 function recRespondForm(id, version) {

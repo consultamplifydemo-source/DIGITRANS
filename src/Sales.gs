@@ -375,16 +375,19 @@ function dtCreditCheck_(user, o) {
   if (cust.credit_status === 'on_hold' || cust.credit_status === 'blocked') return 'Customer is ' + cust.credit_status.replace('_', ' ') + ' by Accounts';
   var term = Store.get('mdm.payment_term', cust.payment_term_id) || { days: 0 };
   var limit = dtNum_(cust.credit_limit);
-  var open = Store.find('fin.open_item', function (x) { return x.party_id === o.customer_party_id && x.side === 'receivable' && x.status !== 'settled' && x.status !== 'written_off'; });
-  var due = open.reduce(function (s, x) { return s + dtNum_(x.balance); }, 0);
   // orders confirmed but not yet billed also use up the limit
-  var unbilled = Store.find('sales.sales_order', function (x) { return x.customer_party_id === o.customer_party_id && x.id !== o.id && ['confirmed', 'part_delivered', 'delivered'].indexOf(x.status) >= 0; })
-    .reduce(function (s, x) {
-      return s + dtOrderLines_(x.id).reduce(function (t, l) { return t + (dtNum_(l.qty) - dtNum_(l.invoiced_qty)) * dtNum_(l.net_rate); }, 0) * (dtNum_(x.taxable_value) ? dtNum_(x.total_value) / dtNum_(x.taxable_value) : 1);
-    }, 0);
+  var ex = dtCustExposure_(o.customer_party_id, o.id), open = ex.open, due = ex.due, unbilled = ex.unbilled;
   var exposure = Ledger.r2(due + unbilled + dtNum_(o.total_value));
-  if (!limit && dtNum_(term.days) === 0 && due <= 0.005) return null;   // cash customer with nothing outstanding
-  if (exposure > limit + 0.005) return 'Over the credit limit: ₹' + exposure.toFixed(2) + ' against ₹' + limit.toFixed(2);
+  // Drop 17.8: a shared credit limit covers all its customers together; the customer's own limit counts too when it has one
+  var grp = dtCreditGroupOf_(cust);
+  if (grp) {
+    var gl = dtNum_(grp.credit_limit), gx = Ledger.r2(dtCreditGroupUsed_(grp.id, o.id).used + dtNum_(o.total_value));
+    if (gx > gl + 0.005) return 'Over the shared credit limit of ' + grp.name + ': ₹' + gx.toFixed(2) + ' against ₹' + gl.toFixed(2);
+    if (limit && exposure > limit + 0.005) return 'Over the credit limit: ₹' + exposure.toFixed(2) + ' against ₹' + limit.toFixed(2);
+  } else {
+    if (!limit && dtNum_(term.days) === 0 && due <= 0.005) return null;   // cash customer with nothing outstanding
+    if (exposure > limit + 0.005) return 'Over the credit limit: ₹' + exposure.toFixed(2) + ' against ₹' + limit.toFixed(2);
+  }
   var company = Store.get('mdm.company', user.companyId) || {};
   var grace = dtNum_(company.credit_grace_days), today = dtDay_();
   var late = open.filter(function (x) { return dtNum_(x.balance) > 0.005 && dtAddDays_(x.due_date, grace) < today; });

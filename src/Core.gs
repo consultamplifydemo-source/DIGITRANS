@@ -218,7 +218,7 @@ var Rules = {
   /** Drop 8.6.2: references that point into another group company on purpose (a person's record where they came from or went). */
   CROSS_REFS: { 'mdm.employee.previous_employee_id': true, 'hr.separation.joined_employee_id': true, 'purchase.ic_bill.invoice_id': true, 'sales.sales_order.ic_po_id': true },
   FIELD_PERM: {
-    'mdm.customer': { credit_limit: 'credit', payment_term_id: 'credit', credit_status: 'credit', receivable_ledger_id: 'credit', tcs_applicable: 'credit' },
+    'mdm.customer': { credit_limit: 'credit', credit_group_id: 'credit', payment_term_id: 'credit', credit_status: 'credit', receivable_ledger_id: 'credit', tcs_applicable: 'credit' },
     'mdm.vendor': { payment_term_id: 'accounts', payable_ledger_id: 'accounts', tds_section: 'accounts' },
     'mdm.item': { hsn_sac: 'tax', tax_code_id: 'tax', tax_status: 'tax', tax_verified_by: 'tax', tax_verified_on: 'tax',
       valuation_method: 'accounts', inventory_ledger_id: 'accounts', cogs_ledger_id: 'accounts', income_ledger_id: 'accounts', expense_ledger_id: 'accounts', floor_price: 'floor_price' }

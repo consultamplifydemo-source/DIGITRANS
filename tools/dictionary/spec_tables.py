@@ -364,6 +364,7 @@ t("mdm","customer","Customer role","D3","C3",True,False,"none","","branch",True,
  "since|date|Y|||||",
  "status|text|Y||prospect,active,inactive|||",
  "credit_limit|numeric(18,2)|Y|||X10|D2||0 = cash only",
+ "credit_group_id|uuid||mdm.credit_group||X10|D2||Shared credit limit: the group's limit covers what all its customers owe and have on order (Drop 17.8)",
  "payment_term_id|uuid|Y|mdm.payment_term|||D2|",
  "credit_status|text|Y||open,on_hold,blocked|X10|D2|",
  "receivable_ledger_id|uuid|Y|mdm.ledger||C1|D2||Ledger of type receivable_control",
@@ -424,6 +425,12 @@ t("mdm","party_document","Party document","D2","CORE",True,False,"none","","comp
  "decided_at|timestamptz||||||",
  "decision_note|text||||||",
 ])
+t("mdm","credit_group","Shared credit limit","D2","X10",True,False,"none","","company",False,[
+ "name|text|Y|||||Such as the customer group or the head office the branches buy under",
+ "credit_limit|numeric(18,2)|Y|||||One limit for everything the customers in the group owe and have on order, together",
+ "status|text|Y||active,inactive|||",
+ "note|text||||||",
+], unique="company_id,name")
 t("mdm","party_doc_exception","Expired documents: carry on","D1","CORE",True,False,"none","","company",False,[
  "party_id|uuid|Y|mdm.party||||",
  "until_on|date|Y|||||New business with the party may carry on through this day although a document has expired",

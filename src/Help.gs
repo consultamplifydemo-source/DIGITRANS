@@ -1767,7 +1767,7 @@ var HELP_TOPICS = [
     rel: ['party', 'vendors'] },
 
   /* ---------------- masters ---------------- */
-  { id: 'party', g: 'masters', tiles: ['party'], icon: 'groups', pages: ['parties', 'partyForm'], t: 'Parties (customers and vendors)', flow: 'party',
+  { id: 'party', g: 'masters', tiles: ['party'], icon: 'groups', pages: ['parties', 'partyForm', 'creditGroups'], t: 'Parties (customers and vendors)', flow: 'party',
     kw: 'party trade name legal name customer vendor gst pan address phone email contact credit limit payment days tds msme documents waiver duplicate',
     sum: 'One record for every business you deal with. A party can be a customer, a vendor or both.',
     steps: [
@@ -1781,6 +1781,7 @@ var HELP_TOPICS = [
       ['The party has no PAN or another document', 'Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals.'],
       ['A party with the same details exists', 'Use that one, unless it really is a separate business.'],
       ['Credit limit, payment days, TDS', 'These are set by Accounts.'],
+      ['Group companies or branches should share one limit', 'Accounts makes one under Parties › Shared credit limits and adds the customers. Each order is checked against what all of them owe and have on order together, and against the customer’s own limit when it has one.'],
       ['I can change only the phones and emails', 'Your access allows saving contacts only.'],
       ['A document has expired', 'Mark a document that runs out with This document expires and its Valid until date. The party is e-mailed before and on that date. Once it has expired, new orders, quotations, purchase orders and RFQs with them are stopped or only warned, as Settings says; what is already agreed carries on. Upload the renewed document to start again, or tap Ask to carry on: a manager allowed by Settings decides in Approvals.'],
       ['Bank account, and the checks at entry', 'Add the party\'s bank account under Bank accounts, typing the number twice. The GST number, the PAN against the legal form, and the numbers on the GST certificate, PAN card and cheque are checked as you save. Files are read to see that they show the same; a difference is a warning. If Accounts sends the party back, the reason shows at the top: correct it and save.']

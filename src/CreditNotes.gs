@@ -173,7 +173,7 @@ function apiCreditGet_(p, user) {
     raisedBy: names[c.created_by], receivedBy: names[c.received_by], postedBy: names[c.posted_by], mine: c.created_by === user.id,
     canReceive: c.status === 'draft' && c.goods_status === 'awaited' && user.can('sales.credit_note.receive'),
     canPost: c.status === 'draft' && c.goods_status !== 'awaited' && user.can('sales.credit_note.post') && c.created_by !== user.id,
-    canCancel: c.status === 'draft' && (user.can('sales.credit_note.edit') || user.can('sales.credit_note.post')),
+    canCancel: c.status === 'draft' && (user.can('sales.credit_note.edit') || user.can('sales.credit_note.post')) && !dtCreditLines_(c.id).some(function (l) { return !l.deleted_at && l.stock_ledger_id; }),   // Drop 17.8: not once the goods are in quarantine
     seller: { name: co.legal_name || co.name, gstin: br.gstin || '', addr: [br.address_line1 || co.address_line1, br.city || co.city].filter(Boolean).join(', ') },
     buyer: { name: pt.legal_name || pt.name, gstin: inv.billing_gstin || pt.gstin || '', addr: [addr.address_line1, addr.city, addr.pin_code].filter(Boolean).join(', ') },
     locations: c.goods_status === 'awaited' ? Store.find('mdm.location', function (l) { return dtBool_(l.holds_stock) && l.location_type !== 'job_worker'; }).map(function (l) { return { id: l.id, name: l.name }; }) : [],

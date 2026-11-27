@@ -105,8 +105,8 @@ function apiDebitSave_(p, user) {
 }
 
 /** A draft debit note from a quality claim: the claimed quantity of the claimed line, at the claim's value. */
-function apiDebitFromClaim_(p, user) {
-  var c = Store.get('purchase.quality_claim', p.claimId); if (!c) throw new DtError('not_found', 'Not found');
+/** The posted supplier bill (and its line) that carries a claim's goods, or null while they are not billed yet. */
+function dtClaimBill_(c) {
   var gl = c.grn_line_id ? Store.get('purchase.grn_line', c.grn_line_id) : null;
   var bills = Store.find('purchase.supplier_bill', function (b) { return b.vendor_party_id === c.vendor_party_id && b.status === 'posted' && (!c.supplier_bill_id || b.id === c.supplier_bill_id); });
   var hit = null;
@@ -115,6 +115,11 @@ function apiDebitFromClaim_(p, user) {
     if (l) hit = { b: b, l: l };
     return !!l;
   });
+  return hit;
+}
+function apiDebitFromClaim_(p, user) {
+  var c = Store.get('purchase.quality_claim', p.claimId); if (!c) throw new DtError('not_found', 'Not found');
+  var gl = c.grn_line_id ? Store.get('purchase.grn_line', c.grn_line_id) : null, hit = dtClaimBill_(c);
   if (!hit) throw new DtError('invalid', 'The goods of this claim are not billed yet: the claim can be set off when the bill is entered');
   var qty = dtNum_(c.qty) || dtNum_(hit.l.qty), rate = dtNum_(c.amount) && qty ? Ledger.r2(dtNum_(c.amount) / qty) : dtNum_(hit.l.rate);
   return apiDebitSave_({ supplier_bill_id: hit.b.id, reason_kind: 'quality_claim', quality_claim_id: c.id, note: c.claim_no + ': ' + c.description, debit_date: new Date(),

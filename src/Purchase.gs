@@ -119,8 +119,9 @@ function dtRequestLookups_(user) {
   var bal = {}; Store.find('purchase.stock_balance', dtInTreeFn_(loc)).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
   return {
     items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status !== 'inactive'; }).map(function (i) {
+      var tf = Tax.forItem(i, dtDay_());   // the item master's rate (its HSN code's, or its own exception): the only source of a line's GST
       return { id: i.id, name: i.name, code: i.code, uom: i.base_uom, buyIn: i.purchase_uom || '', units: dtItemUnits_(i), kind: i.kind, stocked: dtBool_(i.is_stocked), available: dtBool_(i.is_stocked) ? Ledger.r2(bal[i.id] || 0) : null, rate: dtNum_(i.last_purchase_rate) || dtNum_(i.purchase_rate),
-        lastRate: dtNum_(i.last_purchase_rate) || null, stdRate: i.purchase_rate === '' || i.purchase_rate == null ? null : dtNum_(i.purchase_rate), gst: i.tax_code_id ? dtNum_((Store.get('mdm.tax_code', i.tax_code_id) || {}).gst_rate) : null, taxOk: i.tax_status === 'verified' };
+        lastRate: dtNum_(i.last_purchase_rate) || null, stdRate: i.purchase_rate === '' || i.purchase_rate == null ? null : dtNum_(i.purchase_rate), gst: tf.tc ? dtNum_(tf.tc.gst_rate) : null, taxOk: !tf.error };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); }),
     departments: Store.all('mdm.department').map(function (d) { return { code: d.code, name: d.name }; }),
     myDept: dtUserDept_(user)
@@ -1042,8 +1043,9 @@ function apiPBillCreate_(p, user) {
     var rate = fx ? dtR4_(fxp * fx.rate) : x.rate === '' || x.rate === undefined ? dtNum_(l.net_rate) : dtNum_(x.rate);
     if (fx) { if (fxp - dtNum_(l.fx_net) > Math.max(dtNum_(l.fx_net) * pct / 100, amtTol / fx.rate) + 1e-9) issues.push(['rate_over', 'Rate ' + fxp + ' ' + fx.cur + ' against ' + dtNum_(l.fx_net) + ' on the order']); }
     else if (rate - dtNum_(l.net_rate) > Math.max(dtNum_(l.net_rate) * pct / 100, amtTol) + 1e-9) issues.push(['rate_over', 'Rate ' + rate + ' against ' + dtNum_(l.net_rate) + ' on the order']);
-    var tc = x.tax_code_id || l.tax_code_id;
-    if (tc !== l.tax_code_id) issues.push(['tax_differs', 'GST ' + dtNum_(dtTaxCode_(tc).gst_rate) + '% against ' + dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) + '% on the order']);
+    // the GST rate comes only from the item master on the bill's date (its HSN code's rate, or its own exception), never typed on the bill
+    var tf = Tax.forItem(it, date); if (tf.error && !tf.tc) { errs.push({ field: 'lines', message: tf.error }); return null; }
+    var tc = tf.tc ? tf.tc.id : l.tax_code_id;
     return { l: l, it: it, q: q, rate: rate, fxp: fxp, tc: dtTaxCode_(tc), issues: issues };
   }).filter(Boolean);
   if (!want.length) errs.push({ field: 'lines', message: 'Enter at least one line of the bill' });

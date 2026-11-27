@@ -670,7 +670,7 @@ function apiSamplingCategorySave_(p, user) {
 // ---------------------------------------------------------------- quality claims
 function dtClaimOut_(c) {
   var g = Store.get('purchase.goods_receipt', c.goods_receipt_id) || {}, b = c.supplier_bill_id ? Store.get('purchase.supplier_bill', c.supplier_bill_id) : null, s = c.lab_sample_id ? Store.get('purchase.lab_sample', c.lab_sample_id) : null;
-  return { id: c.id, version: c.version, no: c.claim_no, date: c.created_at, vendor: dtParty_(c.vendor_party_id).name, grn: g.grn_no, bill: b ? b.vendor_bill_no + ' (' + b.bill_no + ')' : '', sample: s ? s.sample_code : '',
+  return { billed: typeof dtClaimBill_ === 'function' ? !!dtClaimBill_(c) : true, id: c.id, version: c.version, no: c.claim_no, date: c.created_at, vendor: dtParty_(c.vendor_party_id).name, grn: g.grn_no, bill: b ? b.vendor_bill_no + ' (' + b.bill_no + ')' : '', sample: s ? s.sample_code : '',
     kind: c.kind, qty: c.qty === '' ? null : dtNum_(c.qty), amount: c.amount === '' ? null : dtNum_(c.amount), description: c.description, status: c.status, resolution: c.resolution || '', note: c.resolution_note || '', settledOn: c.settled_on || '' };
 }
 function apiClaims_(p, user) {
