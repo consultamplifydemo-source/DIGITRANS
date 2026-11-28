@@ -128,7 +128,7 @@ var PDF_BUILD_ = {
     var ship = o.shipping_address_id ? Store.get('mdm.party_address', o.shipping_address_id) : null, rows = [], total = 0;
     Store.find('sales.delivery_line', function (x) { return x.delivery_id === dl.id; }).forEach(function (x, i) {
       var sl = Store.get('sales.so_line', x.so_line_id) || {}, it = dtPdfItem_(x.item_id), lot = x.lot_id ? Store.get('purchase.stock_lot', x.lot_id) : null, val = dtR2_(dtNum_(x.qty) * dtNum_(sl.net_rate));
-      total += val; rows.push([i + 1, (it.name || '') + (lot ? '\nBatch ' + lot.lot_no + (lot.expiry_date ? ', expiry ' + dtPdfDate_(lot.expiry_date) : '') : ''), it.hsn_sac || '', dtPdfQty_(x.qty, sl.uom_code || it.base_uom), dtPdfN_(sl.net_rate), dtPdfN_(val)]);
+      total += val; rows.push([i + 1, (it.name || '') + (lot ? (Stock.serial(Store.get('mdm.item', x.item_id) || {}) ? '\nS/N ' : '\nBatch ') + lot.lot_no + (lot.expiry_date ? ', expiry ' + dtPdfDate_(lot.expiry_date) : '') : ''), it.hsn_sac || '', dtPdfQty_(x.qty, sl.uom_code || it.base_uom), dtPdfN_(sl.net_rate), dtPdfN_(val)]);
     });
     var tr = dl.transporter_party_id ? dtPdfParty_(dl.transporter_party_id).name : '';
     return { row: dl, no: dl.delivery_no, date: dl.dispatched_at, seller: seller, partyId: o.customer_party_id, to: { label: 'Customer', name: cust.name, address: cust.address, gstin: cust.gstin }, ship: ship ? { label: 'Deliver to', address: dtPdfAddrText_(ship) } : null,
@@ -149,7 +149,7 @@ var PDF_BUILD_ = {
       to: { label: 'Bill to', name: b.buyer.name, address: b.buyer.address + (b.buyer.state ? ', ' + b.buyer.state : ''), gstin: b.buyer.gstin }, ship: b.buyer.shipTo && b.buyer.shipTo !== b.buyer.address ? { label: 'Ship to', address: b.buyer.shipTo } : null,
       meta: [['Order', b.orderNo || ''], ['Place of supply', b.pos + (b.posName ? ' · ' + b.posName : '')], ['Due by', b.dueDate ? dtPdfDate_(b.dueDate) : ''], ['E-way bill', b.ewayNo || ''], ['Reverse charge', 'No']],
       cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['Rate', 'r'], ['Discount', 'r'], ['Taxable', 'r'], ['GST %', 'r']],
-      rows: b.lines.map(function (l) { return [l.n, l.item, l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.rate), l.discount ? dtPdfN_(l.discount) : '', dtPdfN_(l.taxable), l.gst]; }),
+      rows: b.lines.map(function (l) { return [l.n, l.item + (l.serials && l.serials.length ? '\nS/N ' + l.serials.join(', ') : ''), l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.rate), l.discount ? dtPdfN_(l.discount) : '', dtPdfN_(l.taxable), l.gst]; }),
       tax: { cols: [['HSN/SAC', 'l'], ['Taxable', 'r']].concat(tcols.map(function (c) { return [c[0], 'r']; })), rows: b.taxSummary.map(function (t) { return [t.hsn + ' @ ' + t.rate + '%', dtPdfN_(t.taxable)].concat(tcols.map(function (c) { return dtPdfN_(t[c[1]]); })); }) },
       totals: [['Taxable value', b.taxable]].concat(dtPdfTaxRows_(b.tax, intra)).concat(b.tcs ? [['TCS', b.tcs]] : []).concat(b.roundOff ? [['Round off', b.roundOff]] : []).concat([['Total', b.total, true]]),
       words: b.words, notes: notes, bank: dtPdfBank_(user), sign: true };

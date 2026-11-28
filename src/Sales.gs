@@ -746,7 +746,7 @@ function apiInvoices_(p, user) {
 function apiInvoiceGet_(p, user) {
   var i = Store.get('sales.invoice', p.id); if (!i) throw new DtError('not_found', 'Not found');
   var co = Store.get('mdm.company', i.company_id) || {}, br = Store.get('mdm.branch', i.branch_id) || {}, pt = dtParty_(i.customer_party_id);
-  var o = Store.get('sales.sales_order', i.sales_order_id) || {};
+  var o = Store.get('sales.sales_order', i.sales_order_id) || {}, sers = typeof dtInvoiceSerials_ === 'function' ? dtInvoiceSerials_(i) : {};   // Drop 19.3
   var bill = dtBillAddr_(pt.id) || {}, ship = Store.get('mdm.party_address', o.shipping_address_id) || bill;
   var states = {}; Store.all('mdm.gst_state').forEach(function (s) { states[s.code] = s.name; });
   var countries = {}; Store.all('mdm.country').forEach(function (x) { countries[x.code] = x.name; });
@@ -765,7 +765,7 @@ function apiInvoiceGet_(p, user) {
     buyer: { name: dtPartyLegal_(pt), trade: dtPartyTrade_(pt), gstin: i.billing_gstin, address: [bill.address_line1, bill.address_line2, bill.city, bill.pin_code].filter(Boolean).join(', '), state: place(bill),
       shipTo: [ship.address_line1, ship.city, ship.pin_code, ship.country_code && ship.country_code !== 'IN' ? countries[ship.country_code] : ''].filter(Boolean).join(', ') },
     lut: dtBool_(i.export_under_lut), irn: i.irn || '', ackNo: i.ack_no || '', ackDate: i.ack_date ? dtYmd_(i.ack_date) : '', qr: i.signed_qr || '', ewayNo: i.eway_bill_no || '',
-    lines: lines.map(function (l) { return { n: l.line_no, item: l.description, hsn: l.hsn_sac, qty: dtNum_(l.qty), uom: l.uom_code, rate: dtNum_(l.rate), discount: dtNum_(l.discount), taxable: dtNum_(l.taxable_value), fx: l.fx_amount === '' || l.fx_amount == null ? null : dtNum_(l.fx_amount), cgst: dtNum_(l.cgst), sgst: dtNum_(l.sgst), igst: dtNum_(l.igst), cess: dtNum_(l.cess), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) }; }),
+    lines: lines.map(function (l) { return { n: l.line_no, serials: sers[l.so_line_id] || [], item: l.description, hsn: l.hsn_sac, qty: dtNum_(l.qty), uom: l.uom_code, rate: dtNum_(l.rate), discount: dtNum_(l.discount), taxable: dtNum_(l.taxable_value), fx: l.fx_amount === '' || l.fx_amount == null ? null : dtNum_(l.fx_amount), cgst: dtNum_(l.cgst), sgst: dtNum_(l.sgst), igst: dtNum_(l.igst), cess: dtNum_(l.cess), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) }; }),
     taxSummary: Object.keys(taxSum).map(function (k) { return taxSum[k]; }),
     tcs: dtNum_(i.tcs_amount), taxable: dtNum_(i.taxable_value), tax: dtNum_(i.tax_total), roundOff: dtNum_(i.round_off), total: dtNum_(i.grand_total), words: dtRupeesInWords_(dtNum_(i.grand_total)),
     balance: oi.balance === undefined ? null : dtNum_(oi.balance), dueDate: oi.due_date,

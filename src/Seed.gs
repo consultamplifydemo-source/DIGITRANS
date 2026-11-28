@@ -1101,6 +1101,7 @@ var DROP14_ = {
     ['pdf.terms_purchase', 'none', 'CORE'],
     ['pos.customer', 'none', 'POS'],
     ['pos.location', 'none', 'POS'],
+    ['pos.receipt_width', '80', 'POS'],   // Drop 19.2: thermal receipt paper, 58 or 80 mm
     ['commission.who', 'maker', 'COM'],
     ['sla.urgent', '1/4', 'TKT'],
     ['sla.high', '2/9', 'TKT'],

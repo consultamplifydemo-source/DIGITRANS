@@ -4221,6 +4221,11 @@ UI_TEXT = [
  ("ps.given", "Cash given", "दिया गया नकद", "നൽകിയ പണം"),
  ("ps.change", "Give back", "वापस दें", "തിരികെ നൽകേണ്ടത്"),
  ("ps.print", "Print the bill", "बिल छापें", "ബിൽ അച്ചടിക്കുക"),
+ # Drop 19.2: the counter receipt for thermal printers
+ ("ps.receipt", "Print the receipt", "रसीद छापें", "രസീത് അച്ചടിക്കുക"),
+ ("ps.thanks", "Thank you. Please come again.", "धन्यवाद। फिर आइए।", "നന്ദി. വീണ്ടും വരിക."),
+ ("field.taxable", "Taxable value", "कर योग्य मूल्य", "നികുതി വിധേയ മൂല്യം"),
+ ("field.round_off", "Round off", "पूर्णांकन", "റൗണ്ട് ഓഫ്"),
  ("ps.next", "Next customer", "अगला ग्राहक", "അടുത്ത ഉപഭോക്താവ്"),
  ("ps.walkin", "Customer for sales without a name", "बिना नाम की बिक्री का ग्राहक", "പേരില്ലാത്ത വിൽപ്പനയുടെ ഉപഭോക്താവ്"),
  ("ps.walkin_note", "Make a customer such as Counter sales under Parties, without a GST number.", "पार्टियों में काउंटर बिक्री जैसा ग्राहक बनाएँ, बिना GST नंबर।", "കക്ഷികളിൽ കൗണ്ടർ വിൽപ്പന പോലെ GST നമ്പറില്ലാത്ത ഉപഭോക്താവിനെ ഉണ്ടാക്കുക."),

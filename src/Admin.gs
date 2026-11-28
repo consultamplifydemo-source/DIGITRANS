@@ -140,6 +140,7 @@ var SETTING_SPEC = {
   'cash.payment_limit': { group: 'payments', kind: 'amount', label: 'Cash payment limit to one party in a day (₹)' },
   'prod.over_pct': { group: 'stock', kind: 'int', min: 0, max: 100, label: 'Production: output may be more than planned by (%)' },
   'mrp.buy_days': { group: 'stock', kind: 'int', min: 0, max: 180, label: 'Material planning: days to buy an item whose vendor has no days set' },
+  'pos.receipt_width': { group: 'sales', kind: 'choice', choices: ['58', '80'], label: 'Counter: receipt paper width (mm) for thermal printers' },   // Drop 19.2
   'sla.urgent': { group: 'sales', kind: 'text', label: 'Tickets: answer / solve in working hours, urgent (1/4)' },
   'sla.high': { group: 'sales', kind: 'text', label: 'Tickets: answer / solve, high' },
   'sla.normal': { group: 'sales', kind: 'text', label: 'Tickets: answer / solve, normal' },

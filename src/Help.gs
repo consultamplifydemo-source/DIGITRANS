@@ -419,7 +419,7 @@ var HELP_TOPICS = [
     rel: ['team_attendance', 'work_sites', 'employees', 'settings'] },
 
   /* ---------------- sales ---------------- */
-  { id: 'pos', g: 'sales', tiles: ['pos'], icon: 'point_of_sale', pages: ['pos', 'posSessions'], t: 'Counter sale', by: ['sales.pos_bill.create'],
+  { id: 'pos', g: 'sales', tiles: ['pos'], icon: 'point_of_sale', pages: ['pos', 'posSessions', 'posReceipt'], t: 'Counter sale', by: ['sales.pos_bill.create'],
     kw: 'pos counter shop retail sale cash upi card bill cashier drawer close',
     sum: 'Sell over the counter: scan, take the money, print the bill, and count the cash at the end.',
     steps: [
@@ -434,7 +434,8 @@ var HELP_TOPICS = [
       ['Paid in two ways', 'Enter the second way and its amount there.'],
       ['Goods come back', 'Make a credit note from the bill, as for any bill.'],
       ['The discount is refused', 'It is above your limit. Ask the manager to make the sale.'],
-      ['"Set up the counter" is missing', 'Only the manager who looks after the counter sets it up. Ask your manager.', ['*right', 'pos:x.setup']]
+      ['"Set up the counter" is missing', 'Only the manager who looks after the counter sets it up. Ask your manager.', ['*right', 'pos:x.setup']],
+      ['A small receipt for the counter printer', 'After the sale tap Print the receipt: a narrow receipt for a thermal printer, with the tax, the total, the cash given and the change. The paper width (58 or 80 mm) is set by the manager in Settings › sales. Print the bill still gives the full A4 invoice.', []]
     ],
     tips: ['Prices are with tax. A sale takes a few seconds to save: tap Finish once.'],
     rel: ['bill', 'stock', 'credit_notes'] },
@@ -713,7 +714,8 @@ var HELP_TOPICS = [
     ifs: [
       ['A piece came back', 'It is in store without its number. Enter the same number again.'],
       ['A number was typed wrong', 'Open it and tap Correct the number.'],
-      ['A button is missing', 'Enter numbers and Correct the number show only for people allowed to register serial numbers. Ask whoever looks after users (your Super admin) if you need them.', ['*right', 'serialView:x.rename']]
+      ['A button is missing', 'Enter numbers and Correct the number show only for people allowed to register serial numbers. Ask whoever looks after users (your Super admin) if you need them.', ['*right', 'serialView:x.rename']],
+      ['Where the serial numbers are printed', 'The bill lists the serial numbers of each line under the item, on screen, on its PDF and on the counter receipt; the delivery challan prints S/N for each piece. A bill shows only the pieces of its own deliveries: when an order is billed in parts, each bill lists its own.', []]
     ],
     tips: ['Material given inside the company goes out oldest first unless you choose the numbers.'],
     rel: ['deliver', 'batches', 'stock'] },
@@ -2755,7 +2757,8 @@ var HELP_HOWTO = [
   { id: 'h_send_pdf', topic: 'send_docs', step: 'Open the document', q: 'How do I send a bill or order as a PDF?', kw: 'pdf send email whatsapp document' },
   { id: 'h_task', topic: 'tasks', step: 'Give a task', q: 'How do I give someone a task?', kw: 'task assign work to do' },
   { id: 'h_announce', topic: 'announcements', step: 'Make one', q: 'How do I tell everyone something?', kw: 'announcement notice everyone tell' },
-  { id: 'h_switch_co', topic: 'group_entities', step: 'Switch company', q: 'How do I work in another group company?', kw: 'switch company group other' }
+  { id: 'h_switch_co', topic: 'group_entities', step: 'Switch company', q: 'How do I work in another group company?', kw: 'switch company group other' },
+  { id: 'h_receipt', topic: 'pos', step: 'A small receipt for the counter printer', q: 'How do I print a small receipt at the counter?', kw: 'receipt thermal printer slip counter' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

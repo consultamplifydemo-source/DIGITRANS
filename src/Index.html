@@ -46,7 +46,7 @@ label.f select{max-width:100%;min-width:0}
 label.f input,label.f select{min-height:48px;border:1.5px solid #B9BEB7;border-radius:12px;padding:0 12px;font:inherit;font-size:var(--fs-input);background:#fff;color:var(--ink)}
 label.f input:focus,label.f select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
 .err{color:var(--bad);font-size:var(--fs-md);font-weight:600;display:flex;gap:6px;align-items:center}
-.btn{min-height:56px;border-radius:16px;border:0;background:var(--brand);color:var(--on-brand);font-size:var(--fs-input);font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 18px}
+.btn{min-height:56px;border-radius:16px;border:0;background:var(--brand);color:var(--on-brand);font-size:var(--fs-input);font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 18px;text-align:center;line-height:1.25;overflow-wrap:break-word}   /* Drop 19.1: long captions wrap between words inside the button */
 .btn.ghost{background:#fff;color:var(--quiet);border:1.5px solid #B9BEB7}
 .btn.warn{background:var(--warn)}
 .btn[disabled]{opacity:.55}
@@ -64,6 +64,7 @@ label.f input:focus,label.f select:focus{outline:none;border-color:var(--brand);
 .switch[disabled]{opacity:.5}
 .list .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .list .item:last-child{border-bottom:0}
+.list .item>.grow{min-width:6em}.list .item>b{min-width:0;overflow-wrap:anywhere;text-align:right}   /* Drop 19.1: a long value wraps instead of covering its label */
 .rolegrid{display:flex;flex-wrap:wrap;gap:8px}
 .rolegrid button{min-height:44px;border-radius:22px;border:1.5px solid #B9BEB7;background:#fff;padding:0 14px;font-size:var(--fs-md);font-weight:600;color:var(--ink)}
 .rolegrid button.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-text)}
@@ -77,6 +78,7 @@ label.f input:focus,label.f select:focus{outline:none;border-color:var(--brand);
 select.inl,input.inl{min-height:48px;border:1.5px solid #B9BEB7;border-radius:12px;font:inherit;padding:0 10px;background:#fff;color:var(--ink);min-width:0}
 select.dial{width:118px;flex:none}
 .line .row.wrap,.row.wrap{flex-wrap:wrap;row-gap:8px}
+.row.wrap>.btn.grow{flex:1 1 9em}   /* Drop 19.1: a button takes a line of its own before it gets too narrow for its words */
 .line select.lbl{width:132px;flex:none}
 button.mini{min-height:40px;border-radius:20px;border:1.5px solid #B9BEB7;background:#fff;padding:0 10px;font-size:var(--fs-sm);font-weight:600;color:var(--ink);display:inline-flex;align-items:center;gap:4px}
 button.mini.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-text)}
@@ -300,6 +302,10 @@ mark{background:#FDE68A;color:inherit;border-radius:3px;padding:0 1px}
 .s50x25 .lbl{width:50mm;height:25mm}.s100x50 .lbl{width:100mm;height:50mm;padding:3mm}.s100x50 .lt{font-size:3.6mm}.s100x50 .lt b{font-size:5mm}.s100x50 .code{font-size:4.2mm}
 .sa4{gap:0}.sa4 .lbl{width:70mm;height:37mm;border-color:#ddd}
 .lbl .noqr{flex:none;width:18mm;display:flex;align-items:center;justify-content:center;border:1px solid #000;font-size:2.4mm;text-align:center}
+/* Drop 19.2: the counter receipt for thermal printers */
+.thermal{margin:12px auto;background:#fff;color:#000;font-size:12px;line-height:1.35;padding:8px;border:1px dashed #999;font-variant-numeric:tabular-nums}
+.thermal .ctr{text-align:center}.thermal .rule{border-top:1px dashed #000;margin:6px 0;padding-top:4px}.thermal .tr{display:flex;justify-content:space-between;gap:8px}.thermal .tr span:last-child{text-align:right;white-space:nowrap}.thermal .tr.big{font-size:14px}.thermal .li{margin-top:4px}
+@media print{.thermal{margin:0;border:0;padding:0}}
 @media print{.lbl{border-color:transparent}@page{margin:5mm}}
 /* Drop 17.6: Help full screen (the choice is kept on this device) and the glossary */
 .hlp.max{padding:0}.hlp.max .hlp-in{max-width:none;height:100%;border-radius:0}
@@ -1657,6 +1663,8 @@ function icInvoiceBanner(x) {
   return '<div class="banner noprint' + (x.status === 'declined' ? ' bad' : x.status === 'posted' ? ' good' : '') + '">' + ms('domain') + '<span class="grow"><b>' + esc(x.company) + '</b><br>' + esc(t) + (x.status === 'waiting' && x.problem ? '<br><span class="muted">' + esc(x.problem) + '</span>' : '') + '</span></div>';
 }
 function openBill(id, arch) { call('invoices.get', { id: id, archived: !!arch }, function (b) { S.billDoc = b; go('billView'); }); }
+/* Drop 19.3: serial numbers under a bill's line */
+function billSn(l) { return l.serials && l.serials.length ? '<br><span style="font-size:12px">S/N ' + esc(l.serials.join(', ')) + '</span>' : ''; }
 PAGES.billView = function () {
   var b = S.billDoc;
   var tax = b.lines.some(function (l) { return l.igst; }) ? ['igst'] : ['cgst', 'sgst'];
@@ -1667,9 +1675,9 @@ PAGES.billView = function () {
     '<h2>' + esc(b.seller.trade || b.seller.name) + '</h2><div>' + esc(b.seller.name) + '<br>' + esc(b.seller.address) + '<br>' + esc(b.seller.state || '') + (b.seller.gstin ? ' · GSTIN ' + esc(b.seller.gstin) : '') + '</div>' +
     '<div class="two"><div><b>Bill to</b><br>' + esc(b.buyer.name) + (b.buyer.trade ? '<br>' + esc(T('field.trading_as', 'Trading as')) + ' ' + esc(b.buyer.trade) : '') + '<br>' + esc(b.buyer.address) + '<br>' + esc(b.buyer.state || '') + (b.buyer.gstin ? '<br>GSTIN ' + esc(b.buyer.gstin) : '') + '</div>' +
     '<div><b>Invoice no.</b> ' + esc(b.no) + '<br><b>Date</b> ' + fdate(b.date) + '<br><b>Order</b> ' + esc(b.orderNo || '') + '<br><b>Place of supply</b> ' + esc(b.pos) + ' · ' + esc(b.posName || '') + (b.buyer.shipTo ? '<br><b>Ship to</b> ' + esc(b.buyer.shipTo) : '') + '</div></div>' +
-    (b.fx ? '<table><thead><tr><th>#</th><th>Item</th><th>HSN/SAC</th><th class="n">Qty</th><th class="n">Rate ' + esc(b.fx.cur) + '</th><th class="n">Amount ' + esc(b.fx.cur) + '</th></tr></thead><tbody>' + b.lines.map(function (l) { return '<tr><td>' + l.n + '</td><td>' + esc(l.item) + '</td><td class="hsn">' + esc(l.hsn) + '</td><td class="n">' + l.qty + ' ' + esc(l.uom) + '</td><td class="n">' + r4(l.fx / l.qty) + '</td><td class="n">' + l.fx.toFixed(2) + '</td></tr>'; }).join('') + '</tbody></table><div class="sum" style="margin-top:8px"><span class="big">Total ' + esc(b.fx.cur) + '</span><span class="big">' + b.fx.total.toFixed(2) + '</span></div><div class="muted">1 ' + esc(b.fx.cur) + ' = ₹' + b.fx.rate + '. In rupees:</div>' : '') +
+    (b.fx ? '<table><thead><tr><th>#</th><th>Item</th><th>HSN/SAC</th><th class="n">Qty</th><th class="n">Rate ' + esc(b.fx.cur) + '</th><th class="n">Amount ' + esc(b.fx.cur) + '</th></tr></thead><tbody>' + b.lines.map(function (l) { return '<tr><td>' + l.n + '</td><td>' + esc(l.item) + billSn(l) + '</td><td class="hsn">' + esc(l.hsn) + '</td><td class="n">' + l.qty + ' ' + esc(l.uom) + '</td><td class="n">' + r4(l.fx / l.qty) + '</td><td class="n">' + l.fx.toFixed(2) + '</td></tr>'; }).join('') + '</tbody></table><div class="sum" style="margin-top:8px"><span class="big">Total ' + esc(b.fx.cur) + '</span><span class="big">' + b.fx.total.toFixed(2) + '</span></div><div class="muted">1 ' + esc(b.fx.cur) + ' = ₹' + b.fx.rate + '. In rupees:</div>' : '') +
     '<table><thead><tr><th>#</th><th>Item</th><th>HSN/SAC<br>GST%</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Disc.</th><th class="n">Taxable</th></tr></thead><tbody>' +
-    b.lines.map(function (l) { return '<tr><td>' + l.n + '</td><td>' + esc(l.item) + '</td><td class="hsn">' + esc(l.hsn) + '<br>' + l.gst + '%</td><td class="n">' + l.qty + ' ' + esc(l.uom) + '</td><td class="n">' + l.rate.toFixed(2) + '</td><td class="n">' + l.discount.toFixed(2) + '</td><td class="n">' + l.taxable.toFixed(2) + '</td></tr>'; }).join('') +
+    b.lines.map(function (l) { return '<tr><td>' + l.n + '</td><td>' + esc(l.item) + billSn(l) + '</td><td class="hsn">' + esc(l.hsn) + '<br>' + l.gst + '%</td><td class="n">' + l.qty + ' ' + esc(l.uom) + '</td><td class="n">' + l.rate.toFixed(2) + '</td><td class="n">' + l.discount.toFixed(2) + '</td><td class="n">' + l.taxable.toFixed(2) + '</td></tr>'; }).join('') +
     '</tbody></table><br><table><thead><tr><th>HSN/SAC</th><th class="n">Taxable</th>' + tax.map(function (t) { return '<th class="n">' + t.toUpperCase() + '</th>'; }).join('') + '</tr></thead><tbody>' +
     b.taxSummary.map(function (t) { return '<tr><td>' + esc(t.hsn) + ' @ ' + t.rate + '%</td><td class="n">' + t.taxable.toFixed(2) + '</td>' + tax.map(function (k) { return '<td class="n">' + t[k].toFixed(2) + '</td>'; }).join('') + '</tr>'; }).join('') +
     '</tbody></table><div class="sum" style="margin-top:8px"><span>Taxable value</span><b>' + b.taxable.toFixed(2) + '</b><span>GST</span><b>' + b.tax.toFixed(2) + '</b>' + (b.tcs ? '<span>TCS</span><b>' + b.tcs.toFixed(2) + '</b>' : '') + (b.roundOff ? '<span>Round off</span><b>' + b.roundOff.toFixed(2) + '</b>' : '') +
@@ -10563,9 +10571,28 @@ function psMode(m) { S.psP.mode = m; [].forEach.call(document.querySelectorAll('
 function psChange() { var g = Number(v('ps_got')) || 0, due = psTotal() - (Number(v('ps_a2')) || 0); $('#ps_chg').textContent = g >= due ? psT('change', 'Give back') + ' ' + money(r2(g - due)) : ''; }
 function psSell() {
   var t = psTotal(), a2 = v('ps_m2') ? Number(v('ps_a2')) || 0 : 0, pays = [{ mode: S.psP.mode, amount: r2(t - a2), ref: $('#ps_ref') ? v('ps_ref') : '' }]; if (a2) pays.push({ mode: v('ps_m2'), amount: a2, ref: v('ps_r2') }); var b = $('#ps_ok'); if (b) b.disabled = true;
-  call('pos.sell', { token: S.ps.token, customerId: v('ps_cust'), buyer: v('ps_buyer'), phone: v('ps_phone'), payments: pays, lines: S.ps.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, disc: l.disc, serials: l.serials }; }) }, function (d) { S.ps.lines.forEach(function (l) { var it = psItem(l.item_id); if (it && it.free != null) it.free = r4(it.free - l.qty); }); S.ps.d.session = d.session; S.ps.lines = []; S.ps.token = psTok(); var dig = String(d.phone).replace(/\D/g, ''); openModal(d.no, 'check_circle', '<div class="sum"><span class="big">' + esc(T('field.total', 'Total with tax')) + '</span><span class="big">' + money(d.total) + '</span></div><button class="btn" onclick="closeModal();openBill(\'' + d.invoiceId + '\')">' + ms('print') + esc(psT('print', 'Print the bill')) + '</button>' + (dig.length === 10 ? '<a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/91' + dig + '?text=' + encodeURIComponent(d.no + ' · ' + money(d.total) + ' · ' + (S.me.company || '')) + '">' + ms('chat') + 'WhatsApp</a>' : '') + '<button class="btn ghost" onclick="closeModal()">' + ms('add_shopping_cart') + esc(psT('next', 'Next customer')) + '</button>'); drawPos(); },
+  S.psLast = { pays: pays, got: S.psP.mode === 'cash' && $('#ps_got') ? Number(v('ps_got')) || 0 : 0 };   /* Drop 19.2: for the receipt */
+  call('pos.sell', { token: S.ps.token, customerId: v('ps_cust'), buyer: v('ps_buyer'), phone: v('ps_phone'), payments: pays, lines: S.ps.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, disc: l.disc, serials: l.serials }; }) }, function (d) { S.ps.lines.forEach(function (l) { var it = psItem(l.item_id); if (it && it.free != null) it.free = r4(it.free - l.qty); }); S.ps.d.session = d.session; S.ps.lines = []; S.ps.token = psTok(); var dig = String(d.phone).replace(/\D/g, ''); openModal(d.no, 'check_circle', '<div class="sum"><span class="big">' + esc(T('field.total', 'Total with tax')) + '</span><span class="big">' + money(d.total) + '</span></div><button class="btn" onclick="closeModal();openBill(\'' + d.invoiceId + '\')">' + ms('print') + esc(psT('print', 'Print the bill')) + '</button><button class="btn ghost" onclick="closeModal();psReceipt(\'' + d.invoiceId + '\')">' + ms('receipt') + esc(psT('receipt', 'Print the receipt')) + '</button>' + (dig.length === 10 ? '<a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/91' + dig + '?text=' + encodeURIComponent(d.no + ' · ' + money(d.total) + ' · ' + (S.me.company || '')) + '">' + ms('chat') + 'WhatsApp</a>' : '') + '<button class="btn ghost" onclick="closeModal()">' + ms('add_shopping_cart') + esc(psT('next', 'Next customer')) + '</button>'); drawPos(); },
     function (errs) { if ($('#ps_ok')) $('#ps_ok').disabled = false; showErrors(errs); });
 }
+/* Drop 19.2: a receipt for a thermal printer (58 or 80 mm, setting pos.receipt_width), from the same bill as the A4 invoice */
+function psReceipt(id) { call('invoices.get', { id: id }, function (b) { S.prc = { b: b, pay: S.psLast || { pays: [], got: 0 }, w: (S.ps && S.ps.d && S.ps.d.receipt) || '80' }; go('posReceipt'); }); }
+PAGES.posReceipt = function () {
+  var x = S.prc, b = x.b, w = x.w === '58' ? 58 : 80, f2 = function (n) { return (Number(n) || 0).toFixed(2); }, tax = {}, paid = 0;
+  b.lines.forEach(function (l) { ['cgst', 'sgst', 'igst', 'cess'].forEach(function (k) { if (l[k]) tax[k] = (tax[k] || 0) + l[k]; }); });
+  var row = function (a, c, cls) { return '<div class="tr' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + c + '</span></div>'; };
+  var body = '<div class="ctr"><b>' + esc(b.seller.trade || b.seller.name) + '</b><br>' + (b.seller.trade && b.seller.trade !== b.seller.name ? esc(b.seller.name) + '<br>' : '') + esc(b.seller.address) + (b.seller.gstin ? '<br>GSTIN ' + esc(b.seller.gstin) : '') + '</div>' +
+    '<div class="ctr rule"><b>' + (b.type === 'bill_of_supply' ? 'BILL OF SUPPLY' : 'TAX INVOICE') + '</b></div>' +
+    row(esc(b.no), fdate(b.date)) + (b.buyer && b.buyer.gstin ? '<div>' + esc(b.buyer.name) + '<br>GSTIN ' + esc(b.buyer.gstin) + '</div>' : '') + '<div class="rule"></div>' +
+    b.lines.map(function (l) { return '<div class="li">' + esc(l.item) + (l.serials && l.serials.length ? '<br>S/N ' + esc(l.serials.join(', ')) : '') + '</div>' + row(l.qty + ' ' + esc(l.uom) + ' × ' + f2(l.rate) + (l.gst ? ' · ' + l.gst + '%' : ''), f2(l.taxable)); }).join('') + '<div class="rule"></div>' +
+    row(esc(T('field.taxable', 'Taxable value')), f2(b.taxable)) + Object.keys(tax).map(function (k) { return row(k.toUpperCase(), f2(tax[k])); }).join('') + (b.roundOff ? row(esc(T('field.round_off', 'Round off')), f2(b.roundOff)) : '') +
+    row('<b>' + esc(T('field.total', 'Total with tax')) + '</b>', '<b>₹ ' + f2(b.total) + '</b>', 'big') + '<div class="rule"></div>' +
+    x.pay.pays.map(function (p) { paid += Number(p.amount) || 0; return row(esc(T('field.mode.' + (p.mode === 'neft_rtgs' ? 'bank' : p.mode), opt(p.mode))), f2(p.amount)); }).join('') +
+    (x.pay.got > paid ? row(esc(psT('given', 'Cash given')), f2(x.pay.got)) + row(esc(psT('change', 'Give back')), f2(x.pay.got - paid)) : '') +
+    '<div class="ctr rule">' + esc(psT('thanks', 'Thank you. Please come again.')) + '</div>';
+  $('#app').innerHTML = bar(b.no, 'receipt', true) + '<main><div class="row noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button><button class="btn ghost grow" onclick="openBill(\'' + b.id + '\')">' + ms('description') + esc(psT('print', 'Print the bill')) + '</button></div>' +
+    '<div class="thermal" style="width:' + (w - 8) + 'mm">' + body + '</div><style media="print">@page{size:' + w + 'mm auto;margin:2mm 4mm}</style></main>';
+};
 function submitPosOpen() { call('pos.open', { float: v('ps_float') }, function () { PAGES.pos(); }); }
 function psSetup() { call('pos.home', { setup: true }, function (d) { openModal(psT('setup', 'Set up the counter'), 'settings', sel('pq_c', psT('walkin', 'Customer for sales without a name'), [['', '—']].concat(d.customers.map(function (c) { return [c.id, c.name]; })), d.walkIn ? d.walkIn.id : '', 'customerId') + sel('pq_l', psT('place', 'Goods come from'), d.places.map(function (x) { return [x.id, x.name]; }), d.placeId, 'locationId') + '<span class="muted">' + esc(psT('walkin_note', 'Make a customer such as Counter sales under Parties, without a GST number.')) + '</span><button class="btn" onclick="savePosSetup()">' + ms('save') + esc(I('save').caption) + '</button>'); }); }
 function savePosSetup() { call('pos.setup', { customerId: v('pq_c'), locationId: v('pq_l') }, function () { closeModal(); PAGES.pos(); toast(T('msg.saved', 'Saved'), 'settings'); }); }

@@ -47,6 +47,24 @@ function dtSerialWhere_(lot) {
   var b = Store.find('purchase.stock_balance', function (x) { return x.lot_id === lot.id && dtNum_(x.on_hand) > 1e-9; })[0]; if (b) return { state: lot.status === 'available' || !lot.status ? 'in_stock' : lot.status, place: (Store.get('mdm.location', b.location_id) || {}).name || '' };
   var s = dtSerialSale_(lot); return s ? { state: 'sold', place: s.customer } : { state: 'gone', place: '' };
 }
+/**
+ * Drop 19.3: the serial numbers a bill covers, by order line: {so_line_id: ['SN1', …]}. A bill stores every delivery of its order made
+ * so far, so the deliveries an earlier bill of the same order already covered are left out (an order billed in parts).
+ */
+function dtInvoiceSerials_(inv) {
+  var ids = dtWkJson_(inv.delivery_ids), before = {}, out = {}, items = {};
+  Store.find('sales.invoice', function (x) { return x.sales_order_id === inv.sales_order_id && x.id !== inv.id && x.status !== 'cancelled' && new Date(x.created_at) < new Date(inv.created_at); })
+    .forEach(function (x) { dtWkJson_(x.delivery_ids).forEach(function (d) { before[d] = true; }); });
+  ids = ids.filter(function (d) { return !before[d]; }); if (!ids.length) return out;
+  var mine = {}; ids.forEach(function (d) { mine[d] = true; });
+  Store.find('sales.delivery_line', function (l) { return mine[l.delivery_id] && l.lot_id; }).forEach(function (l) {
+    if (items[l.item_id] === undefined) items[l.item_id] = Stock.serial(Store.get('mdm.item', l.item_id) || {});
+    if (!items[l.item_id]) return; var lot = Store.get('purchase.stock_lot', l.lot_id); if (!lot) return;
+    (out[l.so_line_id] = out[l.so_line_id] || []).push(lot.lot_no);
+  });
+  Object.keys(out).forEach(function (k) { out[k].sort(); });
+  return out;
+}
 /** The last delivery of a piece: {date, customer, partyId, deliveryNo, orderId}. */
 function dtSerialSale_(lot) {
   var m = Store.find('purchase.stock_ledger', function (r) { return r.lot_id === lot.id && r.movement_type === 'dispatch' && r.source_table === 'sales.delivery'; }).sort(function (a, b) { return new Date(b.posted_at) - new Date(a.posted_at); })[0]; if (!m) return null;
