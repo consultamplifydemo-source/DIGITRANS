@@ -1909,7 +1909,8 @@ var HELP_TOPICS = [
       ['The item has its own GST rate', 'Untick Take the GST rate from the HSN code and give its rate.', ['itemForm:field.tax_follows_hsn']],
       ['Ordering in bags, keeping stock in kg', 'Orders, receipts, bills and deliveries can be in bags; stock, issues and counts stay in kg. The screen shows how many kg each line is. Rates, the MRP and the lowest price on the item are per stock unit.'],
       ['The bag now holds a different amount', 'Change the number on the item. Orders already made keep the amount they were made with.'],
-      ['Some boxes are missing or greyed', 'Tax boxes are for Accounts and price boxes for people who set prices; others see them greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services.', ['itemForm:field.rate', 'itemForm:field.warranty_months', 'itemForm:field.reorder_level', 'itemForm:field.shelf_life_days', 'itemForm:field.inspect_on_arrival', 'itemForm:field.count_method', 'itemForm:field.lab_testable', 'itemForm:field.mfg_date']]
+      ['Some boxes are missing or greyed', 'Tax boxes are for Accounts and price boxes for people who set prices; others see them greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services.', ['itemForm:field.rate', 'itemForm:field.warranty_months', 'itemForm:field.reorder_level', 'itemForm:field.shelf_life_days', 'itemForm:field.inspect_on_arrival', 'itemForm:field.count_method', 'itemForm:field.lab_testable', 'itemForm:field.mfg_date']],
+      ['The item has more than one barcode', 'Enter the main Barcode, and any more under Other barcodes, separated by commas: a box, a pack, the maker\'s new code. Scanning any of them finds the item, at the store and at the counter. A barcode can belong to one item only: the save says which item already has it.', []]
     ],
     rel: ['hsn', 'categories', 'stock_alerts'] },
 

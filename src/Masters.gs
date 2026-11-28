@@ -502,7 +502,7 @@ function apiItemGet_(p, user) {
   var sp = dtStdPrice_(user, i.id);
   var hasMoves = Store.find('purchase.stock_ledger', function (m) { return m.item_id === i.id; }).length > 0;
   out.item = dtPick_(i, ['id', 'version', 'code', 'name', 'description', 'kind', 'item_type', 'item_category_id', 'base_uom', 'sales_uom', 'hsn_sac', 'tax_code_id',
-    'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'floor_price', 'barcode', 'status', 'packaging_form', 'qty_tolerance_pct', 'last_purchase_rate', 'purchase_rate']);
+    'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'floor_price', 'barcode', 'other_barcodes', 'status', 'packaging_form', 'qty_tolerance_pct', 'last_purchase_rate', 'purchase_rate']);
   out.item.inspection_required = dtBool_(i.inspection_required);
   ['is_critical', 'coa_required', 'lab_testable'].forEach(function (k) { out.item[k] = dtBool_(i[k]); });
   ['safety_stock', 'max_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status', 'shelf_life_days', 'retest_interval_days', 'warranty_months', 'pick_rule'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
@@ -542,6 +542,12 @@ function apiItemSave_(p, user) {
   // MRP is printed on the pack and includes all taxes: the rate plus GST may not go above it (Legal Metrology)
   if (tc && p.mrp && p.rate && Ledger.r2(Number(p.rate) * (1 + (Number(tc.gst_rate || 0) + Number(tc.cess_rate || 0)) / 100)) > Number(p.mrp) + 0.005)
     errs.push({ field: 'mrp', message: 'The rate with GST (₹' + Ledger.r2(Number(p.rate) * (1 + Number(tc.gst_rate || 0) / 100)).toFixed(2) + ') is above the MRP' });
+  // Drop 19.14: several barcodes; every one belongs to this item only
+  var bOld = p.id ? Store.get('mdm.item', p.id) : null, bMain = p.barcode === undefined && bOld ? String(bOld.barcode || '') : String(p.barcode || '').trim();
+  var bMore = p.other_barcodes === undefined ? (bOld ? dtItemBarcodes_({ other_barcodes: bOld.other_barcodes }) : []) : String(p.other_barcodes || '').split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  var bAll = (bMain ? [bMain] : []).concat(bMore), bSeen = {};
+  bAll.forEach(function (c) { if (bSeen[c]) errs.push({ field: 'other_barcodes', message: 'Barcode ' + c + ' is on this item twice' }); bSeen[c] = true; });
+  if (bAll.length) Store.find('mdm.item', function (x) { return x.company_id === user.companyId && x.id !== p.id && !x.deleted_at; }).forEach(function (x) { dtItemBarcodes_(x).forEach(function (c) { if (bSeen[c]) errs.push({ field: bMain === c ? 'barcode' : 'other_barcodes', message: 'Barcode ' + c + ' is already on ' + x.name }); }); });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var service = p.kind === 'service' || /^99/.test(hsn);
   var res = {}, before0 = p.id ? Store.get('mdm.item', p.id) : null;
@@ -552,8 +558,9 @@ function apiItemSave_(p, user) {
     var cat = p.item_category_id || (before0 && before0.item_category_id) || (Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && c.name === (service ? 'Services' : 'General goods'); })[0] || {}).id;
     if (!cat) throw new DtError('invalid', 'invalid', [{ field: 'item_category_id', message: 'Pick a category' }]);
     var ch = { name: String(p.name).trim(), description: p.description || '', kind: service ? 'service' : 'goods', item_type: service ? 'service' : (p.item_type || 'trading_good'),
-      item_category_id: cat, base_uom: p.base_uom, barcode: p.barcode || '', reorder_level: p.reorder_level || '', status: p.status || 'active',
+      item_category_id: cat, base_uom: p.base_uom, barcode: p.barcode === undefined && before0 ? (before0.barcode || '') : String(p.barcode || '').trim(), reorder_level: p.reorder_level || '', status: p.status || 'active',   // Drop 19.14: kept when not sent
       is_sold: true, is_purchased: true, is_stocked: !service && user.modules.X1 !== false };
+    ch.other_barcodes = bMore.join(',');   // Drop 19.14
     var before = p.id ? Store.get('mdm.item', p.id) : null;
     var units = dtUnitsIn_(p, before);   // Drop 9.2.1: other units, Buy in and Sell in
     ch.purchase_uom = units.buy; ch.sales_uom = units.sell;
@@ -652,6 +659,8 @@ function dtLineUnit_(item, asked, dflt) {
  * x: {qty, uom} or {parts: [{qty, uom}]}. Returns {base, as, uom, qty}: base in the stock unit; as = how it was given ('' when in the
  * stock unit alone); uom and qty when given in one unit. Returns null after adding errors; base null when nothing was given.
  */
+/** Drop 19.14: every barcode of an item, the main one first. */
+function dtItemBarcodes_(i) { return [String(i.barcode || '').trim()].concat(String(i.other_barcodes || '').split(',').map(function (x) { return x.trim(); })).filter(Boolean); }
 function dtQtyIn_(item, x, field, errs) {
   var parts = Array.isArray(x.parts) ? x.parts.filter(function (p) { return p && p.qty !== '' && p.qty != null; }) : (x.qty === '' || x.qty == null ? [] : [{ qty: x.qty, uom: x.uom }]);
   if (!parts.length) return { base: null, as: '', uom: item.base_uom, qty: null };

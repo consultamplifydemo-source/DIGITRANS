@@ -818,6 +818,8 @@ UI_TEXT = [
  ("field.payment_term","Payment days","भुगतान के दिन","പണമടയ്ക്കാനുള്ള ദിവസങ്ങൾ"),
  ("field.item","Item","सामान","ഇനം"),
  ("field.item_code","Item code","सामान कोड","ഇനം കോഡ്"),
+ ("field.barcode", "Barcode", "बारकोड", "ബാർകോഡ്"),   # Drop 19.14
+ ("field.other_barcodes", "Other barcodes (a box, a pack)", "अन्य बारकोड (डिब्बा, पैक)", "മറ്റ് ബാർകോഡുകൾ (പെട്ടി, പായ്ക്ക്)"),
  ("field.unit","Unit","इकाई","യൂണിറ്റ്"),
  ("field.hsn","HSN/SAC code","एचएसएन/एसएसी कोड","എച്ച്എസ്എൻ/എസ്എസി കോഡ്"),
  ("field.tax","Tax","टैक्स","നികുതി"),

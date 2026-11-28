@@ -430,7 +430,7 @@ function apiScanResolve_(p, user) {
   var up = code.toUpperCase();
   Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtLocActive_(l) && l.code && String(l.code).toUpperCase() === up; }).forEach(function (l) { out.push(place(l)); });
   Store.find('purchase.stock_lot', function (b) { return String(b.lot_no || '').toUpperCase() === up; }).forEach(function (b) { out.push(batch(b)); });
-  Store.find('mdm.item', function (i) { return i.company_id === user.companyId && ((i.code && String(i.code).toUpperCase() === up) || (i.barcode && String(i.barcode) === code)); }).forEach(function (i) { out.push(item(i)); });
+  Store.find('mdm.item', function (i) { return i.company_id === user.companyId && ((i.code && String(i.code).toUpperCase() === up) || dtItemBarcodes_(i).indexOf(code) >= 0); }).forEach(function (i) { out.push(item(i)); });   // Drop 19.14: any barcode of the item
   if (user.can('mdm.asset.view')) Store.find('mdm.asset', function (a) { return a.company_id === user.companyId && a.status === 'in_use' && String(a.asset_no).toUpperCase() === up; }).forEach(function (a) { out.push(asset(a)); });
   return { matches: out };
 }

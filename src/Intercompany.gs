@@ -51,7 +51,8 @@ function dtIcItemMatch_(their, ours) {
   var norm = function (s) { return String(s || '').trim().toLowerCase(); };
   var act = ours.filter(function (i) { return i.status !== 'inactive'; });
   var by = function (k) { var v = norm(their[k]); return v ? act.filter(function (i) { return norm(i[k]) === v; })[0] : null; };
-  return by('barcode') || by('name') || by('code') || null;
+  var bc = dtItemBarcodes_(their).map(norm), byBc = bc.length ? act.filter(function (i) { return dtItemBarcodes_(i).some(function (c) { return bc.indexOf(norm(c)) >= 0; }); })[0] : null;   // Drop 19.14
+  return byBc || by('name') || by('code') || null;
 }
 function dtIcNotLinked_(otherName) { return (otherName ? otherName + ': n' : 'N') + 'ot linked. On Group companies, pick it as the company in this DigiTrans and the party it trades as.'; }
 

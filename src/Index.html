@@ -1153,7 +1153,7 @@ PAGES.itemForm = function () {
     '<div class="card"><div class="rolegrid" role="group" aria-label="Kind">' +
     '<button type="button" class="' + (i.kind !== 'service' ? 'on' : '') + '" onclick="setKind(\'goods\')"' + ro + '>' + ms('inventory_2', 'font-size:20px') + ' ' + esc(opt('goods')) + '</button>' +
     '<button type="button" class="' + (i.kind === 'service' ? 'on' : '') + '" onclick="setKind(\'service\')"' + ro + '>' + ms('handyman', 'font-size:20px') + ' ' + esc(opt('service')) + '</button></div>' +
-    fld('t_name', T('field.name', 'Name'), i.name, ro, 'name') + fld('t_code', T('field.item_code', 'Item code'), i.code, isNew ? ' placeholder="auto"' : ' disabled', 'code') +
+    fld('t_name', T('field.name', 'Name'), i.name, ro, 'name') + fld('t_code', T('field.item_code', 'Item code'), i.code, isNew ? ' placeholder="auto"' : ' disabled', 'code') + '<div class="form2">' + fld('t_bar', T('field.barcode', 'Barcode'), i.barcode || '', ro + ' inputmode="numeric"', 'barcode') + fld('t_bar2', T('field.other_barcodes', 'Other barcodes (a box, a pack)'), i.other_barcodes || '', ro + ' placeholder="8901234500028, 8901234500035"', 'other_barcodes') + '</div>' +   /* Drop 19.14 */
     sel('t_uom', T('field.base_unit', 'Stock unit'), d.uoms.map(function (u) { return [u.code, u.code + ' · ' + u.name]; }), i.base_uom, 'base_uom', ro + ' onchange="itemUnitsKeep()"') + hint('un.base_hint') +
     itemUnitsHtml(i, d, ro) +
     sel('t_cat', T('field.category', 'Category'), [['', '—']].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), i.item_category_id || '', 'item_category_id', ro + ' onchange="itemUnitsKeep()"') +
@@ -1198,7 +1198,7 @@ PAGES.itemForm = function () {
 };
 function setKind(k) { S.item.item = Object.assign(S.item.item || {}, collectItem(), { kind: k }); render(); }
 function collectItem() {
-  var o = { name: v('t_name'), code: v('t_code'), base_uom: v('t_uom'), hsn_sac: v('t_hsn'), tax_code_id: v('t_tax'), rate: v('t_rate'), mrp: v('t_mrp'), floor_price: v('t_floor'), reorder_level: v('t_reorder'), purchase_rate: v('t_prate') };
+  var o = { name: v('t_name'), code: v('t_code'), barcode: $('#t_bar') ? v('t_bar') : undefined, other_barcodes: $('#t_bar2') ? v('t_bar2') : undefined, base_uom: v('t_uom'), hsn_sac: v('t_hsn'), tax_code_id: v('t_tax'), rate: v('t_rate'), mrp: v('t_mrp'), floor_price: v('t_floor'), reorder_level: v('t_reorder'), purchase_rate: v('t_prate') };
   if ($('#t_cat') && v('t_cat')) o.item_category_id = v('t_cat');
   if ($('#t_follow')) o.tax_follows_hsn = $('#t_follow').checked;
   o.reorder_qty = v('t_reorder_qty'); if ($('#t_max')) o.max_stock = v('t_max'); o.qty_tolerance_pct = v('t_tol'); o.inspection_required = $('#t_insp') ? $('#t_insp').checked : !!(S.item.item && S.item.item.inspection_required);
@@ -10628,7 +10628,7 @@ function drawPos() {
   psDraw(); psFind();
 }
 function psFind() { var s = S.ps, q = v('ps_q').toLowerCase(), el = $('#ps_hits'); s.q = v('ps_q'); if (!el) return; var hits = q.length < 2 ? [] : s.d.items.filter(function (i) { return (i.name + ' ' + i.code + ' ' + i.barcode).toLowerCase().indexOf(q) >= 0; }).slice(0, 6); el.innerHTML = hits.map(function (i) { return rowBtn('psAdd(\'' + i.id + '\')', 'add_circle', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(i.name) + '</b><br><span class="muted">' + (i.free == null ? '' : esc(psT('left', 'In store')) + ' ' + i.free + ' ' + esc(i.uom)) + '</span>', '<b>' + money(i.price) + '</b>'); }).join(''); }
-function psEnter() { var q = v('ps_q').toLowerCase(), it = S.ps.d.items.filter(function (i) { return i.barcode.toLowerCase() === q || i.code.toLowerCase() === q; })[0]; if (!it) { var h = S.ps.d.items.filter(function (i) { return i.name.toLowerCase().indexOf(q) >= 0; }); if (h.length === 1) it = h[0]; } if (it) psAdd(it.id); else toast(psT('not_found', 'Not found'), 'error'); }
+function psEnter() { var q = v('ps_q').toLowerCase(), it = S.ps.d.items.filter(function (i) { return (i.barcodes || [i.barcode]).some(function (c) { return String(c).toLowerCase() === q; }) || i.code.toLowerCase() === q; })[0];   /* Drop 19.14: any barcode */ if (!it) { var h = S.ps.d.items.filter(function (i) { return i.name.toLowerCase().indexOf(q) >= 0; }); if (h.length === 1) it = h[0]; } if (it) psAdd(it.id); else toast(psT('not_found', 'Not found'), 'error'); }
 function psScan() { scanOpen('', function (txt) { closeModal(); var id = String(txt).replace(/^DT:I:/, ''); if (psItem(id)) { psAdd(id); return; } $('#ps_q').value = id; psEnter(); }); }
 function psAdd(id) { var s = S.ps, it = psItem(id), ex = s.lines.filter(function (l) { return l.item_id === id && !it.serial; })[0]; if (ex) ex.qty = r4(Number(ex.qty) + 1); else s.lines.push({ item_id: id, qty: 1, disc: '', serials: '' }); s.q = ''; $('#ps_q').value = ''; psFind(); psDraw(); $('#ps_q').focus(); }
 function psQty(i, n) { var l = S.ps.lines[i]; l.qty = Math.max(0, r4(n)); if (!l.qty) S.ps.lines.splice(i, 1); psDraw(); }

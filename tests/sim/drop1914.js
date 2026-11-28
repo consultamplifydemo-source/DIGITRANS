@@ -17,7 +17,7 @@ r = save({ name: 'Coffee', barcode: '8901234500042', other_barcodes: '8901234500
 check('…nor among its other barcodes', !r.ok && /Tea/.test(err(r)), err(r));
 r = save({ name: 'Sugar', other_barcodes: '8901234500050, 8901234500050' });
 check('the same barcode twice on one item is refused', !r.ok && /twice/.test(err(r)), err(r));
-check('scanning any of them finds Tea', ['8901234500011', '8901234500028', '8901234500035'].every(c => { const x = api('scan.resolve', { code: c }, store); return x.ok && x.data.kind === 'item' && x.data.id === tea.id; }));
+check('scanning any of them finds Tea', ['8901234500011', '8901234500028', '8901234500035'].every(c => { const x = api('scan.resolve', { code: c }, store); return x.ok && (x.data.matches || []).some(m => m.kind === 'item' && m.id === tea.id); }));
 const it = Store.get('mdm.item', tea.id);
 ok(api('items.verifyTax', { id: tea.id, version: it.version }, acct), 'v');
 const t2 = ok(api('items.get', { id: tea.id }, dt), 'g2').item;

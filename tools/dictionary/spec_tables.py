@@ -505,6 +505,7 @@ t("mdm","item","Item","D4","CORE",True,False,"none","","company",True,[
  "lead_time_days|smallint||||C4||",
  "preferred_vendor_party_id|uuid||mdm.vendor||X9||",
  "barcode|text||||||Unique per company",
+ "other_barcodes|text||||||Drop 19.14: more barcodes of the item (a box, a pack), comma-separated; unique per company with the main one",
  "hsn_sac|varchar(8)|Y|mdm.hsn_sac||C2|D2|",
  "tax_code_id|uuid|Y|mdm.tax_code||C2|D2|",
  "tax_follows_hsn|boolean|Y||||C2|D2|When true the rate comes from mdm.hsn_sac; false for items whose rate depends on description or value",

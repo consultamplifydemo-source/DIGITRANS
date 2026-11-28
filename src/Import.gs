@@ -55,7 +55,7 @@ function dtImportSpec_(user) {
       ['reorder_level', 'Reorder level', false, null, ''], ['reorder_qty', 'Reorder quantity', false, null, ''], ['safety_stock', 'Safety stock', false, null, ''],
       ['is_critical', 'Critical item', false, YN_, ''], ['inspection_required', 'Inspect on arrival', false, YN_, ''],
       // Drop 17.8: the item's newer fields
-      ['code', 'Item code', false, null, 'Blank = the next number'], ['barcode', 'Barcode', false, null, ''], ['purchase_rate', 'Purchase rate', false, null, 'Before GST, per stock unit'],
+      ['code', 'Item code', false, null, 'Blank = the next number'], ['barcode', 'Barcode', false, null, ''], ['other_barcodes', 'Other barcodes', false, null, 'Comma-separated: a box, a pack'], ['purchase_rate', 'Purchase rate', false, null, 'Before GST, per stock unit'],
       ['max_stock', 'Most to keep', false, null, 'Above the reorder level'], ['tracking', 'Batches', false, ['none', 'batch', 'batch_expiry', 'serial'], 'none, batch, batch with expiry (module EXP) or serial numbers (module SER)'],
       ['shelf_life_days', 'Shelf life (days)', false, null, 'For batches with expiry'], ['retest_interval_days', 'Retest every (days)', false, null, ''], ['pick_rule', 'Take out first', false, ['fefo', 'fifo'], 'fefo = earliest expiry; fifo = oldest received'],
       ['unit2', 'Other unit 1', false, L.uoms, 'e.g. BAG'], ['unit2_factor', 'Stock units in one', false, null, 'e.g. 50 (1 BAG = 50 KGS)'], ['unit3', 'Other unit 2', false, L.uoms, ''], ['unit3_factor', 'Stock units in one (unit 2)', false, null, ''],
