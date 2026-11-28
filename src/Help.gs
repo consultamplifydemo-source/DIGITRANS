@@ -420,7 +420,8 @@ var HELP_TOPICS = [
       ['The customer wants a GST bill', 'Open Customer and second way of paying, and pick the customer with the GST number.'],
       ['Paid in two ways', 'Enter the second way and its amount there.'],
       ['Goods come back', 'Make a credit note from the bill, as for any bill.'],
-      ['The discount is refused', 'It is above your limit. Ask the manager to make the sale.']
+      ['The discount is refused', 'It is above your limit. Ask the manager to make the sale.'],
+      ['"Set up the counter" is missing', 'Only the manager who looks after the counter sets it up. Ask your manager.', ['*right', 'pos:x.setup']]
     ],
     tips: ['Prices are with tax. A sale takes a few seconds to save: tap Finish once.'],
     rel: ['bill', 'stock', 'credit_notes'] },
@@ -436,7 +437,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['I want to see mine', 'Commission shows this month so far and the months approved.'],
-      ['A person changed plans', 'End the old plan on a day and start the new one the day after.']
+      ['A person changed plans', 'End the old plan on a day and start the new one the day after.'],
+      ['A button is missing', 'New shows only for people who set commission plans. Work out again and Cancel show while the month is not approved, to people who work it out. Approve shows to someone else. Record the payment shows to Accounts once it is approved. Ask your manager.', ['*right', 'commissionRun:x.pay', 'commissionRun:x.again']]
     ],
     tips: ['A sale belongs to who made the order, or to the customer\'s salesperson: Settings, Sales.'],
     rel: ['order', 'bill', 'collect'] },
@@ -452,10 +454,11 @@ var HELP_TOPICS = [
       ['Look at the results', 'Report shows how many came, won and lost, from where, by whom and why.']
     ],
     ifs: [
-      ['The same phone is already here', 'The lead or party is shown. Open it, or tap Save anyway.'],
-      ['They did not buy', 'Tap Mark as lost and say why. Open again brings it back.'],
-      ['I cannot see a lead', 'You see your own, those you entered and those nobody has. The Sales manager sees all and gives them out.'],
-      ['An old customer calls', 'Open Customer history, pick the customer and record the contact, or add a lead.']
+      ['The same phone is already here', 'The lead or party is shown. Open it, or tap Save anyway.', ['leadForm:action.open']],
+      ['They did not buy', 'Tap Mark as lost and say why. Open again brings it back.', ['leadView:x.lost', 'leadView:x.reopen']],
+      ['I cannot see a lead', 'You see your own, those you entered and those nobody has. The Sales manager sees all and gives them out.', ['leads:x.owner', 'leadView:x.give', 'leadForm:x.owner']],
+      ['An old customer calls', 'Open Customer history, pick the customer and record the contact, or add a lead.'],
+      ['A button is missing on a lead', 'Record a contact and Make a quotation show while the lead is open, for people allowed to follow up and to quote. Make a customer shows until the lead is a customer, and Add as a new customer needs the right to add customers; otherwise pick the customer they already are. Ask whoever looks after users (your Super admin).', ['*right', 'leadView:x.record', 'leadView:x.offer', 'leadView:x.make_customer', 'leadView:x.new_customer', 'custView:x.record', 'custView:x.new', 'custView:x.offer']]
     ],
     tips: ['Not touched lists leads with nothing planned and no contact for some days.'],
     rel: ['quotes', 'order', 'party'] },
@@ -473,7 +476,7 @@ var HELP_TOPICS = [
     ifs: [
       ['They ask for a better price', 'Tap Make a revision. It keeps the number with R1, R2 and so on; the old one is kept.'],
       ['Its last day has passed', 'It expires by itself. Make a revision.'],
-      ['It is for a lead', 'Make the lead a customer first, then Make the order.'],
+      ['It is for a lead', 'Make the lead a customer first, then Make the order.', ['quoteView:x.order']],
       ['The discount was approved already', 'The order does not ask again while the price is not lower and the quantity not smaller.'],
       ['The order is cancelled', 'The quotation is open again.']
     ],
@@ -496,7 +499,10 @@ var HELP_TOPICS = [
       ['The customer is over the credit limit or has overdue bills', 'The order goes On credit hold and Accounts is asked to release it.'],
       ['The item is not in the list', 'An item is listed for sale only after Accounts checks its GST rate and a selling rate is set.'],
       ['The rate is refused against MRP', 'The rate plus GST may not be more than the item\'s MRP. Correct the price.'],
-      ['The order must be cancelled', 'Cancel asks why; the reason is kept with the order.']
+      ['The order must be cancelled', 'Cancel asks why; the reason is kept with the order.'],
+      ['Selling in another currency', 'For an export, pick the currency and give the rupees for one unit of it in Rupees for one. The currency choice shows only when your company buys and sells in other currencies; ask your manager.', ['orderForm:x.rate']],
+      ['Adding a customer or an item from the order', 'Tap Customer not in the list? Add it, or Item not in the list? Add it, and fill the short form. The Selling rate box shows only for people allowed to set prices; leave it for them. Accounts checks a new item\'s GST before it can be sold.', ['orderForm:field.supplies_as', 'orderForm:field.rate']],
+      ['An order from a group company', 'When a group company sends us its purchase order, it shows under Orders from group companies. Tap Make the sales order: a draft opens with their items and prices. Check it and send it as any order. This shows only when your company has group companies linked.', ['orders:ic.make_order']]
     ],
     rel: ['deliver', 'bill', 'approve', 'party'] },
 
@@ -514,7 +520,8 @@ var HELP_TOPICS = [
     ifs: [
       ['It ends inside a period', 'The last bill is for the days until the end.'],
       ['The order was not made', 'The managers are told why. Put it right and tap Make the order now.'],
-      ['A price above or below the list', 'The order asks for approval as any order does.']
+      ['A price above or below the list', 'The order asks for approval as any order does.'],
+      ['A button is missing', 'New agreement shows only for people allowed to make agreements. On project billing, Billing agreement, Hours and Reached show to people who look after the project\'s billing, and Make the order to people who may make orders. Ask your manager.', ['*right', 'projectBill:x.reach', 'projectBill:x.order', 'projectBill:x.hours', 'projectBill:x.deal']]
     ],
     tips: ['Bills a month at the top counts quarterly and yearly bills by the month.'],
     rel: ['order', 'bill', 'tasks', 'timesheets'] },
@@ -532,7 +539,8 @@ var HELP_TOPICS = [
       ['The customer must do something', 'Tap Waiting for the customer. The clock stops till you tap Go on.'],
       ['It came back', 'Tap Open again with the reason. The time to solve starts again.'],
       ['It needs a repair', 'Tap Make a service job.'],
-      ['It is late', 'It turns red and the person and the manager are told once.']
+      ['It is late', 'It turns red and the person and the manager are told once.'],
+      ['A button is missing', 'New ticket shows only for people allowed to open tickets. Who looks after it shows when opening a ticket, to the manager who gives tickets out; otherwise tap Take it later. Ask your manager.', ['*right', 'ticketForm:x.who']]
     ],
     tips: ['Only working hours count. The hours for each urgency are under Settings, Sales.'],
     rel: ['service_jobs', 'leads', 'party'] },
@@ -549,8 +557,9 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['It is under warranty', 'Parts are free by themselves. Their cost is booked as warranty.'],
-      ['It is not under warranty but free', 'Tick Free and say why.'],
-      ['The customer does not agree', 'Tap Cancel with the reason and hand the thing back.']
+      ['It is not under warranty but free', 'Tick Free and say why.', ['jobWork2:x.free_why']],
+      ['The customer does not agree', 'Tap Cancel with the reason and hand the thing back.'],
+      ['"New service job" is missing', 'It shows only for people allowed to take in service jobs. Ask your manager.', ['*right']]
     ],
     tips: ['Visits lists the visits by day and time.'],
     rel: ['tickets', 'serials', 'order'] },
@@ -642,8 +651,9 @@ var HELP_TOPICS = [
       ['Post', 'Someone other than the person who raised it posts the note. The customer\'s balance goes down.']
     ],
     ifs: [
-      ['It says the GST time limit has passed', 'GST can be reduced only until 30 November after the end of the bill\'s financial year. After that, the note reduces the value only.'],
-      ['A debit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft credit note is made against our bill, with the goods awaited if they come back. Someone else posts it. Turn it down with a reason if it is wrong.']
+      ['It says the GST time limit has passed', 'GST can be reduced only until 30 November after the end of the bill\'s financial year. After that, the note reduces the value only.', ['creditForm:msg.reduce_gst']],
+      ['A debit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft credit note is made against our bill, with the goods awaited if they come back. Someone else posts it. Turn it down with a reason if it is wrong.', ['creditView:icn.their_note']],
+      ['A button is missing', 'New shows to people who take orders, make bills or collect payments. Post shows on a draft to someone other than the person who raised it, once returned goods are counted in, for people allowed to post credit notes (usually Accounts). Ask your manager.', ['*right', 'creditNotes:action.new', 'creditView:action.post']]
     ],
     rel: ['dispose', 'bill', 'group_balances'] },
 
@@ -2629,7 +2639,20 @@ var HELP_HOWTO = [
   { id: 'h_place', topic: 'locations', step: 'Add the places inside it', q: 'How do I add a rack or a bin?', kw: 'rack bin shelf place location add' },
   { id: 'h_label', topic: 'labels', step: 'Pick what to label', q: 'How do I print labels with a QR code?', kw: 'label print qr sticker' },
   { id: 'h_reorder', topic: 'stock_alerts', step: 'Set the levels', q: 'How do I set when an item should be reordered?', kw: 'reorder level minimum set' },
-  { id: 'h_returned', topic: 'dispose', step: 'Open Returned goods', q: 'A customer returned goods: what do we do with them?', kw: 'returned goods customer restock scrap' }
+  { id: 'h_returned', topic: 'dispose', step: 'Open Returned goods', q: 'A customer returned goods: what do we do with them?', kw: 'returned goods customer restock scrap' },
+  { id: 'h_new_order', topic: 'order', step: 'Start an order', q: 'How do I take a customer\'s order?', kw: 'order customer new sale' },
+  { id: 'h_order_wait', topic: 'order', step: 'The discount is above my limit, or the price is below the floor', q: 'My order is waiting for approval', kw: 'approval waiting discount stuck' },
+  { id: 'h_credit_hold', topic: 'order', step: 'The customer is over the credit limit or has overdue bills', q: 'Why is my order on credit hold?', kw: 'credit hold limit overdue' },
+  { id: 'h_quote', topic: 'quotes', step: 'Start', q: 'How do I send a quotation?', kw: 'quotation quote price offer send' },
+  { id: 'h_better_price', topic: 'quotes', step: 'They ask for a better price', q: 'The customer wants a better price on a quotation', kw: 'better price revision revise' },
+  { id: 'h_lead', topic: 'leads', step: 'Add a lead', q: 'Someone asked about our products: where do I note it?', kw: 'enquiry lead prospect inquiry' },
+  { id: 'h_deliver', topic: 'deliver', step: 'Open Deliver', q: 'How do I send goods to a customer?', kw: 'deliver dispatch send goods vehicle' },
+  { id: 'h_bill', topic: 'bill', step: 'Open Bill', q: 'How do I make a bill for goods sent?', kw: 'bill invoice tax invoice' },
+  { id: 'h_wrong_bill', topic: 'bill', step: 'The bill is wrong', q: 'A bill was made wrongly', kw: 'wrong bill mistake correct invoice' },
+  { id: 'h_return_in', topic: 'credit_notes', step: 'Start a note', q: 'A customer sent goods back', kw: 'return customer goods back credit note' },
+  { id: 'h_counter', topic: 'pos', step: 'Sell', q: 'How do I sell at the counter?', kw: 'counter shop cash sale pos' },
+  { id: 'h_complaint', topic: 'tickets', step: 'Open a ticket', q: 'A customer has a complaint', kw: 'complaint problem ticket customer' },
+  { id: 'h_repair', topic: 'service_jobs', step: 'Receive it', q: 'A customer brought something to repair', kw: 'repair service fix warranty' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
@@ -2642,6 +2665,7 @@ function dtHelpHowto_(lang, seen) {
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
 var HELP_AUDIT_DONE = ['request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
-  'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp'];
+  'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
+  'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver'];
 
 var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true }, 'help.topic': { fn: apiHelpTopic_, allowMustChange: true } };

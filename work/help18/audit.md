@@ -158,104 +158,104 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `attSetup:x.holidays` Holidays | right | `d.can` | — |
 | `attSetup:field.status` Status | other | `id` | — |
 
-## pos (Counter sale)
+## pos (Counter sale) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `pos:x.setup` Set up the counter | setting | `d.canSetup` | — |
-| `pos:x.number` Serial number | other | `it.serial` | — |
+| `pos:x.setup` Set up the counter | setting | `d.canSetup` | entry |
+| `pos:x.number` Serial number | other | `it.serial` | allowed: asked only for items kept by serial number |
 
-## commission (Commission)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `commission:action.new` new | right | `d.can.plan` | — |
-| `commissionRun:x.pay` Record the payment | setting | `c.edit` | — |
-| `commissionRun:x.again` Work out again | setting | `c.edit` | — |
-
-## leads (Leads and follow-ups)
+## commission (Commission) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `leads:x.owner` Looked after by | setting | `d.all` | — |
-| `leadView:x.won_value` Worth won | other | `l.partyId` | — |
-| `leadView:x.record` Record a contact | other | `l.open && d.can.act` | — |
-| `leadView:x.offer` Make a quotation | other | `l.open && d.can.quote` | — |
-| `leadView:x.make_customer` Make a customer | other | `l.canEdit && !l.partyId` | — |
-| `leadView:msg.none` Nothing yet | setting | `a.status === 'planned' && (a.mine // d.all)` | — |
-| `leadView:x.lost` Mark as lost | other | `l.open && l.partyId` | — |
-| `leadView:x.reopen` Open again | other | `l.stage === 'lost'` | — |
-| `leadView:x.give` Give to | setting | `d.all && l.open` | — |
-| `leadView:x.new_customer` Add as a new customer | right | `d.can.party` | — |
-| `leadView:x.late` Late | other | `list` | — |
-| `leadView:field.supplies_as` Supplies us as | other | `role === 'vendor'` | — |
-| `leadForm:field.state` State | other | `india` | — |
-| `leadForm:x.owner` Looked after by | setting | `!f.id && d.all` | — |
-| `leadForm:action.open` Open | record | `x.id` | — |
-| `custView:x.record` Record a contact | right | `d.can.act` | — |
-| `custView:x.new` Add a lead | right | `d.can.create` | — |
-| `custView:x.offer` Make a quotation | right | `d.can.quote` | — |
-| `custView:x.late` Late | other | `list` | — |
+| `commission:action.new` new | right | `d.can.plan` | rights entry |
+| `commissionRun:x.pay` Record the payment | setting | `c.edit` | entry |
+| `commissionRun:x.again` Work out again | setting | `c.edit` | entry |
 
-## quotes (Quotations)
+## leads (Leads and follow-ups) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `quoteView:x.order` Make the order | other | `q.leadOpen` | — |
-| `quoteForm:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | — |
-| `quoteForm:x.line_note` Note under this item (printed) | other | `S.page === 'quoteForm'` | — |
+| `leads:x.owner` Looked after by | setting | `d.all` | entry |
+| `leadView:x.won_value` Worth won | other | `l.partyId` | allowed: shown once a lead is won |
+| `leadView:x.record` Record a contact | other | `l.open && d.can.act` | entry |
+| `leadView:x.offer` Make a quotation | other | `l.open && d.can.quote` | entry |
+| `leadView:x.make_customer` Make a customer | other | `l.canEdit && !l.partyId` | entry |
+| `leadView:msg.none` Nothing yet | setting | `a.status === 'planned' && (a.mine // d.all)` | allowed: a note on a planned follow-up with nothing written yet |
+| `leadView:x.lost` Mark as lost | other | `l.open && l.partyId` | entry |
+| `leadView:x.reopen` Open again | other | `l.stage === 'lost'` | entry |
+| `leadView:x.give` Give to | setting | `d.all && l.open` | entry |
+| `leadView:x.new_customer` Add as a new customer | right | `d.can.party` | entry |
+| `leadView:x.late` Late | other | `list` | allowed: a mark on follow-ups past their day |
+| `leadView:field.supplies_as` Supplies us as | other | `role === 'vendor'` | allowed: asked only when the new party is a vendor too |
+| `leadForm:field.state` State | other | `india` | allowed: asked for addresses in India (the step Add a lead names it) |
+| `leadForm:x.owner` Looked after by | setting | `!f.id && d.all` | entry |
+| `leadForm:action.open` Open | record | `x.id` | entry |
+| `custView:x.record` Record a contact | right | `d.can.act` | entry |
+| `custView:x.new` Add a lead | right | `d.can.create` | entry |
+| `custView:x.offer` Make a quotation | right | `d.can.quote` | entry |
+| `custView:x.late` Late | other | `list` | allowed: a mark on follow-ups past their day |
 
-## order (Customer orders)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `orders:ic.make_order` Make the sales order | other | `o.order` | — |
-| `orderForm:field.customer` Customer | record | `'credit_hold'].indexOf(o.status) >= 0` | — |
-| `orderForm:msg.archived` In the archive | setting | `d.canConfirm` | — |
-| `orderForm:x.from` From quotation | other | `canRestore` | — |
-| `orderForm:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | — |
-| `orderForm:x.line_note` Note under this item (printed) | other | `S.page === 'quoteForm'` | — |
-| `orderForm:x.rate` Rupees for one | other | `cur` | — |
-| `orderForm:field.supplies_as` Supplies us as | other | `role === 'vendor'` | — |
-| `orderForm:field.rate` Selling rate | setting | `d.canPrice` | — |
-
-## contracts2 (Agreements and project billing)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `contracts2:x.new_ct` New contract | right | `d.can.create` | — |
-| `contractView2:x.raise` Raise prices at renewal by % | setting | `c.every` | — |
-| `contractForm2:x.raise` Raise prices at renewal by % | other | `f.every` | — |
-| `contractForm2:x.arrears` Bill at the end of each period | other | `f.every` | — |
-| `projectBill:x.reach` Reached | record | `m.status === 'planned' && d.can.edit` | — |
-| `projectBill:x.order` Make the order | right | `d.can.order` | — |
-| `projectBill:x.hours` Hours | right | `d.can.edit` | — |
-| `projectBill:x.deal` Billing agreement | right | `d.can.edit` | — |
-| `projectBillForm:x.value` Agreed price, before tax | other | `fix` | — |
-
-## tickets (Tickets)
+## quotes (Quotations) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `tickets:x.new_ticket` New ticket | right | `d.can.create` | — |
-| `ticketForm:x.who` Who looks after it | record | `!f.id && d.can.assign` | — |
+| `quoteView:x.order` Make the order | other | `q.leadOpen` | entry |
+| `quoteForm:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | allowed: asked only for items with more than one unit |
+| `quoteForm:x.line_note` Note under this item (printed) | other | `S.page === 'quoteForm'` | allowed: the step Add the items names it |
 
-## service_jobs (Service jobs)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `serviceJobs:x.new_job` New service job | right | `d.can.create` | — |
-| `jobView2:x.ok_by` Who agreed to the estimate | other | `to === 'in_work'` | — |
-| `jobView2:x.got_by` Received by | other | `to === 'handed_over'` | — |
-| `jobForm2:x.visit` Visit on | other | `site` | — |
-| `jobForm2:field.address` Address | other | `site` | — |
-| `jobWork2:x.free_why` Why is it free | other | `f.parts.some(function (x) { return x.free; }) && d.job.warranty === 'no_warranty'` | — |
-
-## deliver (Deliver goods)
+## order (Customer orders) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `deliver:field.document_ref` Document (file or reference) | other | `p.evidence !== 'none' // p.kind === 'document'` | — |
+| `orders:ic.make_order` Make the sales order | other | `o.order` | entry |
+| `orderForm:field.customer` Customer | record | `'credit_hold'].indexOf(o.status) >= 0` | allowed: the customer can be changed only while the order can be edited (draft or sent back) |
+| `orderForm:msg.archived` In the archive | setting | `d.canConfirm` | allowed: the archive banner on archived orders (Archive topic) |
+| `orderForm:x.from` From quotation | other | `canRestore` | allowed: a link back to the quotation on orders made from one |
+| `orderForm:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | allowed: asked only for items with more than one unit |
+| `orderForm:x.line_note` Note under this item (printed) | other | `S.page === 'quoteForm'` | allowed: drawn on the quotation form only, never on an order |
+| `orderForm:x.rate` Rupees for one | other | `cur` | entry |
+| `orderForm:field.supplies_as` Supplies us as | other | `role === 'vendor'` | entry |
+| `orderForm:field.rate` Selling rate | setting | `d.canPrice` | entry |
+
+## contracts2 (Agreements and project billing) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `contracts2:x.new_ct` New contract | right | `d.can.create` | rights entry |
+| `contractView2:x.raise` Raise prices at renewal by % | setting | `c.every` | allowed: shown only for agreements that bill again and again |
+| `contractForm2:x.raise` Raise prices at renewal by % | other | `f.every` | allowed: asked only for agreements that bill again and again |
+| `contractForm2:x.arrears` Bill at the end of each period | other | `f.every` | allowed: asked only for agreements that bill again and again |
+| `projectBill:x.reach` Reached | record | `m.status === 'planned' && d.can.edit` | entry |
+| `projectBill:x.order` Make the order | right | `d.can.order` | entry |
+| `projectBill:x.hours` Hours | right | `d.can.edit` | entry |
+| `projectBill:x.deal` Billing agreement | right | `d.can.edit` | entry |
+| `projectBillForm:x.value` Agreed price, before tax | other | `fix` | allowed: asked only for a fixed price |
+
+## tickets (Tickets) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `tickets:x.new_ticket` New ticket | right | `d.can.create` | rights entry |
+| `ticketForm:x.who` Who looks after it | record | `!f.id && d.can.assign` | entry |
+
+## service_jobs (Service jobs) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `serviceJobs:x.new_job` New service job | right | `d.can.create` | rights entry |
+| `jobView2:x.ok_by` Who agreed to the estimate | other | `to === 'in_work'` | allowed: asked when starting the work (the step Look and estimate names it) |
+| `jobView2:x.got_by` Received by | other | `to === 'handed_over'` | allowed: asked when handing over (the step Bill and hand over names it) |
+| `jobForm2:x.visit` Visit on | other | `site` | allowed: asked only for work at the customer's place (the step Plan names it) |
+| `jobForm2:field.address` Address | other | `site` | allowed: asked only for work at the customer's place |
+| `jobWork2:x.free_why` Why is it free | other | `f.parts.some(function (x) { return x.free; }) && d.job.warranty === 'no_warranty'` | entry |
+
+## deliver (Deliver goods) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `deliver:field.document_ref` Document (file or reference) | other | `p.evidence !== 'none' // p.kind === 'document'` | allowed: asked only for checklist points that need a document or photo |
 
 ## collect (Collect payments)
 
@@ -270,16 +270,16 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `bounces:action.bounce` Returned unpaid | setting | `d.canBounce` | — |
 
-## credit_notes (Credit notes and sales returns)
+## credit_notes (Credit notes and sales returns) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `creditNotes:action.new` new | other | `hasTile('order') // hasTile('bill') // hasTile('collect')` | — |
-| `creditForm:field.bill` Bill | setting | `x.party` | — |
-| `creditForm:msg.reduce_gst` Reduce output GST (the customer reverses the input tax) | other | `b.gstOk` | — |
-| `creditView:field.goes_to` Goes to | other | `d.holdMode === 'choose'` | — |
-| `creditView:action.post` Post | right | `d.canPost` | — |
-| `creditView:icn.their_note` Their note | setting | `d.canCancel` | — |
+| `creditNotes:action.new` new | other | `hasTile('order') // hasTile('bill') // hasTile('collect')` | entry |
+| `creditForm:field.bill` Bill | setting | `x.party` | allowed: asked once the customer is picked |
+| `creditForm:msg.reduce_gst` Reduce output GST (the customer reverses the input tax) | other | `b.gstOk` | entry |
+| `creditView:field.goes_to` Goes to | other | `d.holdMode === 'choose'` | allowed: asked of the store when the company lets returned goods go straight back to stock; otherwise they wait in quarantine (the step Store counts the goods in) |
+| `creditView:action.post` Post | right | `d.canPost` | entry |
+| `creditView:icn.their_note` Their note | setting | `d.canCancel` | entry |
 
 ## buy (Purchase orders) — done
 
