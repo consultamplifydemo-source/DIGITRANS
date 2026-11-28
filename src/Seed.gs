@@ -1104,7 +1104,8 @@ var DROP14_ = {
     ['pos.receipt_width', '80', 'POS'],   // Drop 19.2: thermal receipt paper, 58 or 80 mm
     ['pos.credit_sales', 'no', 'POS'],   // Drop 19.9: a named customer may pay later at the counter
     ['bank.overdraw', 'warn', 'C5'],
-    ['count.recount_other', 'no', 'X1'],   // Drop 19.23: a line sent back for a recount is counted by someone else   // Drop 19.13: a payment beyond a bank account's limit (or below nil): off, warn, block
+    ['count.recount_other', 'no', 'X1'],
+    ['purchase.receive_own_order', 'no', 'C4'],   // Drop 19.31: the person who raised an order may receive its goods (small firms)   // Drop 19.23: a line sent back for a recount is counted by someone else   // Drop 19.13: a payment beyond a bank account's limit (or below nil): off, warn, block
     ['rfq.weight_delivery', '40', 'C4'], ['rfq.weight_payment', '20', 'C4'], ['rfq.weight_vendor', '40', 'C4'],   // Drop 19.11: the secondary score of quotes
     ['commission.who', 'maker', 'COM'],
     ['sla.urgent', '1/4', 'TKT'],

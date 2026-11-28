@@ -972,7 +972,7 @@ function apiGrnPending_(p, user) {
   return Store.find('purchase.purchase_order', function (o) { return ['approved', 'part_received'].indexOf(o.status) >= 0; }).map(function (o) {
     var lines = dtPoLines_(o.id).filter(function (l) { return dtToReceive_(l) > 0; });
     var gates = Store.find('purchase.gate_entry', function (e) { return e.purchase_order_id === o.id && e.status === 'arrived'; }).map(function (e) { return { id: e.id, no: e.entry_no, vehicle: e.vehicle_no || '', challan: e.challan_no || '', at: e.arrived_at }; });
-    return { id: o.id, no: o.po_no, date: o.po_date, expected: o.expected_date, overdue: !!o.expected_date && dtDay_(o.expected_date) < today, vendor: dtParty_(o.vendor_party_id).name, type: o.po_type, mine: o.created_by === user.id, by: names[o.created_by],
+    return { id: o.id, no: o.po_no, date: o.po_date, expected: o.expected_date, overdue: !!o.expected_date && dtDay_(o.expected_date) < today, vendor: dtParty_(o.vendor_party_id).name, type: o.po_type, mine: o.created_by === user.id && dtSetting_(user, 'purchase.receive_own_order', 'no') !== 'yes', by: names[o.created_by],
       gates: gates, gateRequired: gateReq && o.po_type !== 'service',
       lines: lines.map(function (l) {
         var it = items[l.item_id] || {}, cl = qc && it.kind !== 'service' ? dtChecklistFor_(it.id, 'receiving', today) : null;

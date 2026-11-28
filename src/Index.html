@@ -388,8 +388,11 @@ function busy(on) { $('#busy').hidden = !on; }
 function toast(msg, icon, ms_) {
   var box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
   var kind = icon === 'error' || icon === 'block' ? 'bad' : icon === 'warning' || icon === 'pan_tool' ? 'warn' : '';
-  var d = document.createElement('div'); d.className = 'toast' + (kind ? ' ' + kind : ''); d.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
-  d.innerHTML = ms(icon || 'check_circle') + '<span class="grow">' + esc(msg) + '</span><button class="tx" aria-label="' + esc(T('msg.close', 'Close')) + '">' + ms('close', 'font-size:20px') + '</button>';
+  // Drop 19.30: the same message again is not stacked: it comes to the top with how many times (the camera message stacked twice)
+  var same = [].filter.call(box.children, function (x) { return x.getAttribute('data-msg') === kind + '|' + msg; })[0];
+  if (same) { var n = (Number(same.getAttribute('data-n')) || 1) + 1; same.setAttribute('data-n', n); var c = same.querySelector('.tn'); if (c) c.textContent = '×' + n; box.insertBefore(same, box.firstChild); return; }
+  var d = document.createElement('div'); d.setAttribute('data-msg', kind + '|' + msg); d.innerHTML = ''; d.className = 'toast' + (kind ? ' ' + kind : ''); d.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+  d.innerHTML = ms(icon || 'check_circle') + '<span class="grow">' + esc(msg) + '</span><b class="tn" aria-hidden="true"></b><button class="tx" aria-label="' + esc(T('msg.close', 'Close')) + '">' + ms('close', 'font-size:20px') + '</button>';
   d.onclick = function () { d.remove(); };
   box.insertBefore(d, box.firstChild); while (box.children.length > 4) box.removeChild(box.lastChild);   // the newest on top, under the header, clear of the buttons below
 }

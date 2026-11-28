@@ -84,7 +84,8 @@ var HELP_TOPICS = [
       ['The button stays grey', 'Change a value in that form first. If nothing needs to change, the action is not needed.'],
       ['It says someone else must do this', 'Some steps need a second person. For example, whoever raised an order cannot receive its goods, and whoever added a party cannot verify it. This keeps the records honest.'],
       ['Two people changed the same record', 'The second save is refused with a message, so no change is lost without notice. Open the record again and repeat your change.'],
-      ['A record shows In the archive', 'Older finished records are moved to the archive. Tick Include archived to see them. They can be brought back if needed.']
+      ['A record shows In the archive', 'Older finished records are moved to the archive. Tick Include archived to see them. They can be brought back if needed.'],
+      ['The same message shows ×2', 'A message that comes again while it is still on screen is not shown twice: it moves to the top with how many times it came. Tap it to close it.', []]
     ],
     tips: ['Every change is recorded in the Edit log with who made it and when.'],
     rel: ['start', 'archive', 'edit_log'] },
@@ -918,7 +919,8 @@ var HELP_TOPICS = [
       ['It says I raised this order', 'The person who raised an order cannot receive it. Someone else must.'],
       ['A check failed', 'A rejected mandatory point rejects the whole quantity, which goes on the return note. A rejected optional point, or one graded acceptable, is accepted and noted.'],
       ['It says Selected for lab sampling', 'Draw and seal a sample for the lab. See Lab samples.'],
-      ['Freight paid to the driver', 'Record it under Freight paid.']
+      ['Freight paid to the driver', 'Record it under Freight paid.'],
+      ['One person buys and receives', 'Normally the person who raised a purchase order cannot receive its goods, so two people see every delivery. A small firm where one person does both can allow it under Settings › receiving › the person who raised a purchase order may receive its goods. The receipt\'s edit log then says it was received by that person. Entering the supplier\'s bill still needs someone else.', []]
     ],
     rel: ['gate', 'inspect', 'lab', 'returns', 'freight'] },
 

@@ -245,7 +245,8 @@ function apiGateDecide_(p, user) {
 function apiGrnCreate_(p, user) {
   var o = Store.get('purchase.purchase_order', p.poId); if (!o) throw new DtError('not_found', 'Not found');
   if (['approved', 'part_received'].indexOf(o.status) < 0) throw new DtError('invalid', o.status === 'awaiting_approval' || o.status === 'draft' ? 'No approved order, no receipt: this order is not approved yet' : 'This order is ' + o.status.replace('_', ' '));
-  if (o.created_by === user.id) throw new DtError('sod', 'You raised this order, so someone else must receive the goods');
+  var ownOk = dtSetting_(user, 'purchase.receive_own_order', 'no') === 'yes';   // Drop 19.31
+  if (o.created_by === user.id && !ownOk) throw new DtError('sod', 'You raised this order, so someone else must receive the goods');
   var items = dtItemsById_(), lines = dtPoLines_(o.id), errs = [];
   var requesters = {};
   lines.forEach(function (l) { var x = l.request_line_id && Store.get('purchase.purchase_request_line', l.request_line_id), r = x && Store.get('purchase.purchase_request', x.purchase_request_id); if (r) requesters[r.requested_by] = true; });
@@ -280,6 +281,7 @@ function apiGrnCreate_(p, user) {
     var g = tx.insert('purchase.goods_receipt', { grn_no: Numbers.next(tx, user, 'goods_receipt', date), purchase_order_id: o.id, vendor_party_id: o.vendor_party_id, received_on: date, received_by: user.id,
       location_id: o.deliver_to_location_id || dtMainStore_(user), receipt_kind: o.po_type === 'service' ? 'service_confirmation' : 'goods', gate_entry_id: gate ? gate.id : '',
       vendor_invoice_no: p.vendor_invoice_no || '', vendor_challan_no: p.vendor_challan_no || (gate ? gate.challan_no : '') || '', vehicle_no: p.vehicle_no || (gate ? gate.vehicle_no : '') || '', status: 'accepted', delivery_status: 'arrived' });
+    if (o.created_by === user.id) tx.log('purchase.goods_receipt', g.id, 'receive', 'Received by the person who raised the order (allowed by the setting purchase.receive_own_order)');   // Drop 19.31
     var post = [], rejects = [], state = {};
     want.forEach(function (w) {
       var j = w.j || { accepted: 0, rejected: 0, inspection: 'pending', outcome: '', results: [] };

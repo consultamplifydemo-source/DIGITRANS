@@ -168,6 +168,7 @@ var SETTING_SPEC = {
   'email.daily_cap': { group: 'general', kind: 'int', min: 0, max: 1500, label: 'Emails a day at most' },
   'ui.languages': { group: 'general', kind: 'text', label: 'Languages offered (en, hi, ml)' },
   'purchase.top_tier_recommend': { group: 'purchase', kind: 'choice', choices: ['no', 'yes'], label: 'Above the last approval tier, the General Manager recommends before the owner decides' },
+  'purchase.receive_own_order': { group: 'receiving', kind: 'choice', choices: ['no', 'yes'], label: 'The person who raised a purchase order may receive its goods (for a small firm with one person buying and receiving; logged on the receipt)' },   // Drop 19.31
   'purchase.inspection_by': { group: 'receiving', kind: 'choice', choices: ['inspector', 'receiver'], label: 'Who fills the receiving checklist' },
   'purchase.gate_entry_required': { group: 'receiving', kind: 'choice', choices: ['no', 'yes'], label: 'Log every delivery at the gate before receiving it' },
   'purchase.short_supply_pct': { group: 'receiving', kind: 'int', min: 50, max: 100, label: 'Short supply when accepted is below (% of challan)' },
