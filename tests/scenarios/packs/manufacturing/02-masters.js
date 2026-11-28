@@ -16,7 +16,7 @@ module.exports = [
   step('unchecked', 'acct', '@count', { table: 'mdm.item', field: 'tax_status', value: 'proposed' }, { label: 'Count items whose tax is still unchecked', keep: { unchecked: 'count' }, working: 'Every item follows its HSN code, and every code is now checked: 0 left.', expect: { vars: { unchecked: 0 } } }),
   ...importRows('vendors', 'dt', 'vendors', D.vendors, 'Import the 15 vendors'),
   ...importRows('customers', 'dt', 'customers', D.customers, 'Import the 25 customers with their credit limits and payment terms'),
-  step('parties', 'accm', 'parties.list', {}, { label: 'Accounts lists the parties to verify', keep: Object.assign({}, ...D.vendors.concat(D.customers).map(p => ({ ['p_' + D.slug(p.name)]: '[name=' + p.name + '].id' }))) }),
+  step('parties', 'accm', 'parties.list', {}, { label: 'Accounts lists the parties to verify', keep: Object.assign({}, ...D.vendors.concat(D.customers).map(p => ({ ['p_' + D.slug(p.name)]: '[name=' + p.name + '].id' })), ...D.customers.map(p => ({ ['c_' + D.slug(p.name)]: '[name=' + p.name + '].customerId' }))) }),
   ...D.vendors.concat(D.customers).map(p => step('verify-' + D.slug(p.name), 'accm', 'parties.verify', { id: '$p_' + D.slug(p.name), checks: { party: ['details'] } }, { label: 'Accounts verifies ' + p.name })),
   ...importRows('opening', 'dt', 'opening_stock', opening, 'Import the opening stock (' + opening.length + ' items, at cost)'),
   ...importRows('dues', 'dt', 'opening_dues', [
