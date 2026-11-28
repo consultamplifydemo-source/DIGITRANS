@@ -559,7 +559,7 @@ function dtPoQuoteCheck_(user, o) {
 }
 function apiPoGet_(p, user) {
   var tracks = dtTracks_(user);
-  var out = { fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null, jobOn: user.modules.JOB !== false, vendors: apiVendorList_(user), items: dtRequestLookups_(user).items, canNewItem: user.can('mdm.item.create'), canNewVendor: user.can('mdm.party.create') && user.can('mdm.vendor.create'), canCreate: user.can('purchase.purchase_order.create'), canCancel: user.can('purchase.purchase_order.cancel'),
+  var out = { canCreate: user.can('purchase.purchase_order.create'), fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null, jobOn: user.modules.JOB !== false, vendors: apiVendorList_(user), items: dtRequestLookups_(user).items, canNewItem: user.can('mdm.item.create'), canNewVendor: user.can('mdm.party.create') && user.can('mdm.vendor.create'), canCreate: user.can('purchase.purchase_order.create'), canCancel: user.can('purchase.purchase_order.cancel'),
     canShortClose: user.can('purchase.purchase_order.short_close'), canEdit: user.can('purchase.purchase_order.edit') || user.can('purchase.purchase_order.create'),
     terms: Store.all('mdm.payment_term').map(function (t) { return { id: t.id, name: t.name, days: dtNum_(t.days) }; }),
     quotesAbove: dtPSetting_(user, 'purchase.quotes_above', 50000), minQuotes: dtPSetting_(user, 'purchase.min_quotes', 3), spotQuotes: dtPSetting_(user, 'purchase.spot_min_quotes', 3),

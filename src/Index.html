@@ -1482,6 +1482,7 @@ PAGES.orderForm = function () {
           '<span class="muted">' + ms('lock', 'font-size:16px') + ' ' + l.reserved + ' · ' + ms('local_shipping', 'font-size:16px') + ' ' + l.delivered + ' · ' + ms('receipt_long', 'font-size:16px') + ' ' + l.invoiced + '</span></span><b>' + money(l.line_amount !== '' && l.line_amount != null ? l.line_amount : r2(l.qty * l.net_rate)) + '</b></div>';
       }).join('') + (o.taxInclusive ? '<span class="chip on">' + ms('check_box', 'font-size:16px') + ' ' + esc(T('field.tax_inclusive', 'Include taxes in the final amount')) + '</span>' : '') + '</div>' + sumCard(o.taxable, o.tax, o.total) + (o.currency ? '<div class="card list">' + kv(o.currency + ' @ ' + o.fxRate, esc(fxMoney(o.currency, o.fxTotal))) + '</div>' : '') +
       (!o.archived && d.canCancel && ['awaiting_approval', 'confirmed', 'credit_hold'].indexOf(o.status) >= 0 ? '<button class="btn ghost" onclick="cancelOrder()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') +
+      (d.canCreate && o.status !== 'draft' && !o.currency ? '<button class="btn ghost noprint" onclick="soAgain()">' + ms('replay') + esc(T('so.again', 'Order again')) + '</button>' : '') +   /* Drop 19.33 */
       (!o.archived && o.canArchive && ['invoiced', 'closed', 'cancelled'].indexOf(o.status) >= 0 ? archButton('sales.sales_order', o.id) : '') + '</main>';
     return;
   }
@@ -1502,6 +1503,8 @@ PAGES.orderForm = function () {
     (d.canConfirm ? '<button class="btn grow" onclick="saveOrder(true)">' + ms('send') + esc(I('send').caption) + '</button>' : '') + '</div></main>';
   drawOrderLines();
 };
+/** Drop 19.33: a new draft order for the same customer with the same items and quantities, at today's prices (no discounts carried). */
+function soAgain() { var o = S.ord.order; call('orders.get', { id: null }, function (d) { S.ord = d; S.ordPo = null; S.ordFx = null; S.ordInc = !!d.inclusiveDefault; S.ordCust = o.customerId; S.ordLines = o.lines.filter(function (l) { return d.items.some(function (i) { return i.id === l.item_id && i.taxOk && i.rate != null; }); }).map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, manual_discount_pct: 0 }; }); S.ordLastFor = null; go('orderForm'); toast(T('so.again_made', 'A new draft with the same items: check the prices and send it'), 'replay'); }); }
 function addLine(id) { if (!id) return; var it = itemOf(id) || {}, ex = S.ordLines.filter(function (l) { return l.item_id === id && (l.uom || it.uom) === it.uom; })[0]; if (ex) ex.qty += 1; else S.ordLines.push({ item_id: id, qty: 1, uom: it.uom, manual_discount_pct: 0 }); $('#o_add').value = ''; drawOrderLines(); }
 /* Drop 9.2.1: a sales line's unit: its rate, MRP, lowest price and stock in that unit */
 function soU(l) {
@@ -2003,6 +2006,8 @@ function loadPos() {
     $('#polist').innerHTML = rows.length ? rows.map(function (o) { return rowBtn('openPo(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', 'shopping_bag', '#E4ECF8', '#1D4E89', archChip(o.archived) + '<b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status), '<b>' + money(o.total) + '</b>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
+/** Drop 19.34: a new draft purchase order to the same vendor with the same items, quantities and rates (rates can be changed). */
+function poAgain() { var o = S.po.order; call('po.get', {}, function (d) { S.po = d; S.poDraft = { vendorPartyId: o.vendorId, lines: o.lines.filter(function (l) { return l.item_id && d.items.some(function (i) { return i.id === l.item_id; }); }).map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, rate: l.rate, discount_pct: l.discount_pct || 0 }; }) }; S.poLastFor = null; go('poForm'); toast(T('so.again_made', 'A new draft with the same items: check the prices and send it'), 'replay'); }); }
 function newPo() { call('po.get', {}, function (d) { S.po = d; S.poDraft = { lines: [] }; go('poForm'); }); }
 function openPo(id, arch) { call('po.get', { id: id, archived: !!arch }, function (d) { S.po = d; if (d.order.status === 'draft' && d.order.createdByMe) { S.gateNext = 'send'; S.poDraft = { currency: d.order.currency || '', fxRate: d.order.fxRate || '', po_type: d.order.type === 'job_work' ? 'job_work' : '', id: d.order.id, version: d.order.version, requestId: d.order.requestId, quoteId: d.order.quoteId, vendorPartyId: d.order.vendorId, expected: d.order.expected, note: d.order.note, track: d.order.track, track_reason: d.order.trackReason,
       fromRequests: d.order.lines.some(function (l) { return l.request_line_id; }), lines: d.order.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, service_basis: l.basis, rate_override_reason: l.override, delivery_date: l.delivery }; }) }; go('poForm'); } else go('poView'); }); }
@@ -2117,6 +2122,7 @@ PAGES.poView = function () {
         (!o.ackOn ? '<button class="btn ghost grow" onclick="poAck()">' + ms('done_all') + esc(T('action.vendor_ack', 'Vendor acknowledged')) + '</button>' : '') +
         '<button class="btn ghost grow" onclick="poFollow()">' + ms('support_agent') + esc(T('action.follow_up', 'Log a follow-up')) + '</button>' +
         '<button class="btn ghost grow" onclick="poAmendForm()">' + ms('edit_note') + esc(T('action.amend', 'Amend')) + '</button></div>' : '') +
+      (S.po.canCreate && o.status !== 'draft' && !o.currency && o.type !== 'job_work' ? '<button class="btn ghost noprint" onclick="poAgain()">' + ms('replay') + esc(T('so.again', 'Order again')) + '</button>' : '') +   /* Drop 19.34 */
       (o.followups.length ? '<div class="list">' + o.followups.map(function (f) { return '<div class="item">' + ms('support_agent', 'color:#4D5450') + '<span class="grow">' + esc(f.note) + '<br><span class="muted">' + fdate(f.on) + ' · ' + esc(f.by) + (f.next ? ' · ' + esc(T('field.next', 'next')) + ' ' + fdate(f.next) : '') + '</span></span></div>'; }).join('') + '</div>' : '') +
       (o.amendments.length ? '<div class="list">' + o.amendments.map(function (a) { return '<div class="item">' + ms('edit_note', 'color:#4D5450') + '<span class="grow">' + a.no + ' · ' + esc(a.reason) + '<br><span class="muted">' + money(a.before) + ' → ' + money(a.after) + '</span></span>' + stChip(a.status) + '</div>'; }).join('') + '</div>' : '') +
       '<div id="amend"></div></div>' : '') +

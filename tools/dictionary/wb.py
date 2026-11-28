@@ -3975,6 +3975,8 @@ UI_TEXT = [
  ("ev.rule", "Landed cost decides; the secondary score is shown beside it. Choosing another quote needs a reason.", "पहुँच लागत निर्णय करती है; द्वितीयक अंक साथ में दिखते हैं। दूसरा कोटेशन चुनने पर कारण चाहिए।", "ലാൻഡഡ് കോസ്റ്റ് തീരുമാനിക്കുന്നു; രണ്ടാം സ്കോർ അതിനടുത്ത് കാണിക്കുന്നു. മറ്റൊരു ക്വോട്ട് തിരഞ്ഞെടുക്കാൻ കാരണം വേണം."),
  ("ap.tick", "Approve with the others ticked", "टिक किए गए दूसरों के साथ स्वीकृत करें", "ടിക്ക് ചെയ്ത മറ്റുള്ളവയോടൊപ്പം അംഗീകരിക്കുക"),
  ("ap.bulk", "Approve the ticked", "टिक किए गए स्वीकृत करें", "ടിക്ക് ചെയ്തവ അംഗീകരിക്കുക"),
+ ("so.again", "Order again", "फिर से ऑर्डर करें", "വീണ്ടും ഓർഡർ ചെയ്യുക"),
+ ("so.again_made", "A new draft with the same items: check the prices and send it", "उन्हीं सामानों के साथ नया ड्राफ़्ट: दाम जाँचकर भेजें", "അതേ ഇനങ്ങളോടെ പുതിയ ഡ്രാഫ്റ്റ്: വില പരിശോധിച്ച് അയയ്ക്കുക"),
  ("tk.need_check", "I check it before it is closed", "बंद होने से पहले मैं जाँचूँगा/जाँचूँगी", "അടയ്ക്കും മുമ്പ് ഞാൻ പരിശോധിക്കും"),
  ("tk.watchers", "Also tell", "इन्हें भी बताएँ", "ഇവരെയും അറിയിക്കുക"),
  ("tk.checklist", "Checklist, one point on each line", "जाँच सूची, हर पंक्ति में एक बात", "ചെക്ക്‌ലിസ്റ്റ്, ഓരോ വരിയിലും ഒന്ന്"),
