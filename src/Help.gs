@@ -607,7 +607,7 @@ var HELP_TOPICS = [
     ifs: [
       ['A group company paid us', 'It shows at the bottom under Payments from group companies, with the bills it paid. Open it, pick the bank account and tap Record the receipt. A receipt you recorded with the same amount and reference is linked by itself; if yours has another reference, tap Match beside it instead. Turn it down with a reason if the money did not come.'],
       ['Cash above the limit', 'Cash from one customer is limited to ₹1,99,999 a day (Income-tax section 269ST). Take the rest by bank.'],
-      ['An advance before the bill', 'Tick Advance before the bill. For a service, give the GST rate and a receipt voucher is made. Advances for goods carry no GST.'],
+      ['An advance before the bill', 'Tick Advance before the bill. For a service, give the GST rate and a receipt voucher is made. Advances for goods carry no GST.', ['collect:field.advance_gst']],
       ['The cheque came back unpaid', 'Record it under Cheques returned.'],
       ['The advance is to be paid back', 'Use Refunds.']
     ],
@@ -624,7 +624,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['The same customer\'s cheques keep coming back', 'After the number of returns your company has set, the customer goes on credit hold. New orders then need a credit release.'],
-      ['The customer pays again', 'Record the new payment under Collect.']
+      ['The customer pays again', 'Record the new payment under Collect.'],
+      ['"Returned unpaid" is missing', 'Only people allowed to record bounced cheques see it, usually Accounts. Tell them what the bank says.', ['bounces:action.bounce']]
     ],
     rel: ['collect'] },
 
@@ -809,7 +810,8 @@ var HELP_TOPICS = [
       ['Post', 'Someone else in Accounts posts it. It is set against the named bill, then the oldest.']
     ],
     ifs: [
-      ['A credit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft debit note is made against the supplier bill it reduces (pick the store when goods went back). Someone else posts it. Turn it down with a reason if it is wrong.']
+      ['A credit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft debit note is made against the supplier bill it reduces (pick the store when goods went back). Someone else posts it. Turn it down with a reason if it is wrong.', ['debitView:icn.their_note']],
+      ['"Post" is missing', 'Post shows on a draft to someone other than the person who raised it, for people allowed to post debit notes (usually Accounts). Ask them to post it.', ['*right', 'debitView:action.post']]
     ],
     rel: ['claims', 'returns', 'disputes', 'group_balances'] },
 
@@ -833,6 +835,9 @@ var HELP_TOPICS = [
       ['Open Vendor scores', 'The scores are worked out on the 1st for the previous month. Tap Work out scores to do it at another time.'],
       ['Read a score', 'Each column is the share that went right: on time, rejection, short supply, bills matched, certificates, checks and lab results.'],
       ['Handle a review', 'A vendor below the watch level goes on watch and a review opens. Agree the corrective action and close the review with its outcome.']
+    ],
+    ifs: [
+      ['"Work out scores" is missing', 'Scores are worked out by themselves on the 1st of each month for the month before. The button to work them out now shows only to people who handle vendor reviews, usually the Purchase head.', ['scores:action.compute_scores']]
     ],
     rel: ['vendors'] },
 
@@ -1240,9 +1245,10 @@ var HELP_TOPICS = [
       ['Clean match', 'It posts, with TDS deducted where it applies, and becomes payable.']
     ],
     ifs: [
-      ['It shows On hold', 'Something does not match. A dispute opens. The Purchase or Accounts manager may accept a rate difference.'],
+      ['It shows On hold', 'Something does not match. A dispute opens. The Purchase or Accounts manager may accept a rate difference.', ['pbillView:action.release']],
       ['The bill number was already used', 'A vendor\'s bill number can be used only once in a year.'],
-      ['It says someone else must enter it', 'The buyer who placed the order cannot enter its bill.']
+      ['It says someone else must enter it', 'The buyer who placed the order cannot enter its bill.'],
+      ['The bill is in another currency', 'For an order in another currency, enter the amounts As on the bill, in that currency. The rupees are worked out at the bill day\'s rate; there is no GST on an import bill.', ['pbillForm:field.as_billed']]
     ],
     rel: ['disputes', 'pay'] },
 
@@ -1297,7 +1303,8 @@ var HELP_TOPICS = [
       ['Post', 'Tap Post the opening balances. The difference must come to nil; until it does, what is left sits in the Opening balances ledger.']
     ],
     ifs: [
-      ['A figure was wrong', 'Correct it and post again: only the change is posted, as a new opening voucher.']
+      ['A figure was wrong', 'Correct it and post again: only the change is posted, as a new opening voucher.'],
+      ['"Post the opening balances" is missing', 'Only the Accounts Manager posts the opening balances. Anyone in Accounts can enter them and save.', ['*right', 'opening:x.post_opening']]
     ],
     rel: ['coa', 'imports'] },
 
@@ -1313,7 +1320,9 @@ var HELP_TOPICS = [
     ifs: [
       ['A ledger is not in the list', 'Vouchers do not post to the customers, vendors, stock or GST ledgers: those come from their documents.'],
       ['A posted voucher was wrong', 'Open it and tap Reverse: a new draft journal with the sides swapped, posted like any other.'],
-      ['A draft is not needed', 'Tap Cancel and say why.']
+      ['A draft is not needed', 'Tap Cancel and say why.'],
+      ['A button is missing', 'Edit and Cancel show on a draft to the person who made it. Post shows to someone else allowed to post, usually the Accounts Manager or the owner. Reverse and Repeat every month show on a posted journal, contra, payment or receipt.', ['*right', 'voucherView:x.post', 'voucherView:x.repeat', 'voucherView:action.reverse', 'voucherView:action.cancel']],
+      ['It says it is over the budget', 'If your company keeps budgets, posting a voucher that goes over its budget shows a note. When the company only warns, tap Go ahead and say why. When it stops spending, tap Ask for it to be allowed: the owner or GM decides.', ['voucherView:x.why', 'voucherView:x.go_ahead', 'voucherView:x.ask_allow']]
     ],
     rel: ['expense_bills', 'coa', 'approve'] },
 
@@ -1359,7 +1368,7 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A micro or small vendor is marked MSME', 'Their bill is older than 45 days. Pay it: the law requires it, and an amount still unpaid at the year end is not allowed as an expense that year.'],
-      ['The party has no e-mail', 'Add one on the party\'s card, or send the statement by WhatsApp or on paper.']
+      ['The party has no e-mail', 'Add one on the party\'s card, or send the statement by WhatsApp or on paper.', ['statements:x.email']]
     ],
     rel: ['collect', 'pay', 'party'] },
 
@@ -1373,7 +1382,8 @@ var HELP_TOPICS = [
       ['Top up', 'Accounts taps Top up: a draft contra from the bank for what was spent since the last top-up, which is posted as usual.']
     ],
     ifs: [
-      ['The box has less than the screen shows', 'A payment has not been entered, or one is still a draft. Check the list under the account.']
+      ['The box has less than the screen shows', 'A payment has not been entered, or one is still a draft. Check the list under the account.'],
+      ['A button is missing', 'Pay from petty cash shows to the person who keeps the box and to Accounts. Top up shows to Accounts once something has been spent. Set up shows to people who look after bank and cash accounts.', ['pettyCash:x.pay', 'pettyCash:x.top_up', 'pettyCash:x.set_up']]
     ],
     rel: ['vouchers', 'books'] },
 
@@ -1508,7 +1518,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The balance sheet does not balance', 'A difference is shown in red. Check the trial balance and the opening balances; every document posts both sides.'],
       ['A ledger is listed with no Schedule III line', 'It is shown on the nearest line of its kind. Put it, or its group, on a line in the Chart of accounts.'],
-      ['The profit appears under other equity', 'The profit of the year so far stays there until the year is closed.']
+      ['The profit appears under other equity', 'The profit of the year so far stays there until the year is closed.'],
+      ['"Last year\'s figures" cannot be changed', 'Only people in Accounts who look after the ledgers can enter or change last year\'s figures. Others see them beside this year.', ['*right', 'finals:x.prior', 'priorYear:x.save_prior']]
     ],
     rel: ['coa', 'opening', 'books'] },
 
@@ -1540,7 +1551,8 @@ var HELP_TOPICS = [
       ['Given back or cancelled', 'Tap Given back or Cancel the cheque and say why.']
     ],
     ifs: [
-      ['A cheque came back unpaid', 'Record it under Cheques returned.']
+      ['A cheque came back unpaid', 'Record it under Cheques returned.'],
+      ['A button is missing', 'Add a post-dated cheque shows to people who keep cheques, such as the cashier and Accounts. When its date comes, Enter the payment shows to people who record receipts (cheques received) or payments (cheques we gave).', ['*right', 'cheques:x.new', 'cheques:x.hand_over']]
     ],
     rel: ['bank_recon', 'bounces', 'collect'] },
 
@@ -1661,7 +1673,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The plan changes', 'Open the approved budget and tap Revise. The revision takes its place when approved.'],
       ['It was allowed', 'Open the request, order or voucher and send it again.'],
-      ['A department head wants to see', 'They see the cost centres of their own department.']
+      ['A department head wants to see', 'They see the cost centres of their own department.'],
+      ['A button is missing', 'New budget, Send for approval and Cancel show to people who prepare budgets. Add a cost centre shows to people who keep cost centres. Revise shows to the approver, the owner or GM.', ['*right', 'budgets:x.new', 'budgets:x.add_cc', 'budgetView:x.send', 'budgetView:x.revise', 'budgetView:action.cancel']]
     ],
     tips: ['Off, warn or refuse, the year or up to the month, and the tolerance are under Settings, Budget.'],
     rel: ['finals', 'vouchers', 'request'] },
@@ -1681,7 +1694,8 @@ var HELP_TOPICS = [
       ['The loan is older than DigiTrans', 'Tick We had this loan before DigiTrans. Nothing is posted: enter the same amount under Opening balances.'],
       ['A wrong entry was posted', 'Open the loan and tap Undo the last entry; give the reason.'],
       ['We gave the loan', 'Tap Given at the top. It works the same way round the other side: enter the TDS the borrower kept back; Write off what will not come back.'],
-      ['The lender is a director or another person', 'Add them as a vendor with the PAN and pick the TDS on interest.']
+      ['The lender is a director or another person', 'Add them as a vendor with the PAN and pick the TDS on interest.'],
+      ['A button is missing', 'The entry buttons (Loan received or given out, Instalment received, Interest, Write off) show on an approved loan to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'borView:x.give', 'borView:x.get_in', 'borView:x.write_off', 'borView:x.interest', 'borView:x.entries', 'borView:action.post', 'borView:x.undo']]
     ],
     tips: ['Overdraft and cash credit are bank accounts; their interest comes from the bank statement.', 'Loans of ₹20,000 or more are not taken or paid back in cash.'],
     rel: ['finals', 'period_end', 'tds_returns'] },
@@ -1700,7 +1714,8 @@ var HELP_TOPICS = [
     ifs: [
       ['We had it before DigiTrans', 'Tick We had this before DigiTrans. Nothing is posted: enter the same cost under Opening balances.'],
       ['The deposit was broken early', 'Redeem it with the interest the bank paid. What was booked too much is taken back by itself.'],
-      ['TDS was kept without any payment', 'Enter Interest received with the same amount as interest and as TDS.']
+      ['TDS was kept without any payment', 'Enter Interest received with the same amount as interest and as TDS.'],
+      ['A button is missing', 'Buy and the other entries show on an approved investment to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'ivView:x.buy', 'ivView:x.entries', 'ivView:action.post', 'ivView:x.undo']]
     ],
     tips: ['TDS kept back is matched with the tax statement under TDS and TCS.'],
     rel: ['borrowings', 'finals', 'period_end'] },
@@ -1737,7 +1752,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Group balances do not agree', 'The difference is shown. Settle it under Group balances; it stays in other current assets or liabilities.'],
       ['A company is not in DigiTrans', 'It is not in these accounts. Add its figures outside, or keep it here as a company.'],
-      ['Our share changes', 'Change the company under Set-up and have it approved again. Ask the auditor how to show the change.']
+      ['Our share changes', 'Change the company under Set-up and have it approved again. Ask the auditor how to show the change.'],
+      ['A button is missing', 'Add a company and Add an adjustment show to the Accounts Manager. A draft adjustment is changed by them and approved by the owner or GM, who see the approve button.', ['*right', 'consol:x.add', 'consol:x.new_adj', 'consol:action.edit', 'consol:action.cancel', 'consol:icon.check_circle:csApprove']]
     ],
     tips: ['Nothing is posted: the statements are worked out each time.'],
     rel: ['finals', 'group_balances', 'group_report'] },
@@ -1803,7 +1819,8 @@ var HELP_TOPICS = [
     ifs: [
       ['A document is missing', 'The party cannot be verified until it is added, or a waiver is approved by top management.'],
       ['I added this party', 'Someone else must verify a party you added.'],
-      ['Something does not match', 'Tap Send back and say what needs correcting. The person who added the party is told; once they correct it and save, or upload the right document, it comes back to you.']
+      ['Something does not match', 'Tap Send back and say what needs correcting. The person who added the party is told; once they correct it and save, or upload the right document, it comes back to you.'],
+      ['"Retrieve" is missing', 'Opening a party\'s file needs the right to see party documents. Ask whoever looks after users (your Super admin).', ['verifyParties:action.retrieve']]
     ],
     rel: ['party', 'vendors'] },
 
@@ -2074,7 +2091,8 @@ var HELP_TOPICS = [
       ['An item is not found', 'Each company keeps its own items. Give ours the same name, code or barcode as theirs, or ask them to correct the bill.'],
       ['It says Not linked', 'Link the company on Group companies on both sides: the company in this DigiTrans and the party it trades as.'],
       ['A difference with nothing listed', 'A receipt was entered here with no payment from them, or an entry was made by hand on one side only. Enter it on the other side.'],
-      ['Credit and debit notes', 'A credit or debit note on a bill between group companies reaches the other company too: they take it in under Debit notes or Credit notes › From group companies and post it. Until then it explains the difference here.']
+      ['Credit and debit notes', 'A credit or debit note on a bill between group companies reaches the other company too: they take it in under Debit notes or Credit notes › From group companies and post it. Until then it explains the difference here.'],
+      ['"Record a settlement" is missing', 'It shows to people in Accounts allowed to record settlements, and only while one side owes the other.', ['groupBalances:ic.settle']]
     ],
     tips: ['Prices between group companies are related-party transactions: keep them at arm\'s length, as for an outside buyer. They show in the related-party register (12.02).'] }
   ,{ id: 'stores_dash', g: 'stores', tiles: ['stores_dash'], icon: 'dashboard', pages: ['storesDash'], t: 'Stores dashboard and stock reports',
@@ -2652,7 +2670,21 @@ var HELP_HOWTO = [
   { id: 'h_return_in', topic: 'credit_notes', step: 'Start a note', q: 'A customer sent goods back', kw: 'return customer goods back credit note' },
   { id: 'h_counter', topic: 'pos', step: 'Sell', q: 'How do I sell at the counter?', kw: 'counter shop cash sale pos' },
   { id: 'h_complaint', topic: 'tickets', step: 'Open a ticket', q: 'A customer has a complaint', kw: 'complaint problem ticket customer' },
-  { id: 'h_repair', topic: 'service_jobs', step: 'Receive it', q: 'A customer brought something to repair', kw: 'repair service fix warranty' }
+  { id: 'h_repair', topic: 'service_jobs', step: 'Receive it', q: 'A customer brought something to repair', kw: 'repair service fix warranty' },
+  { id: 'h_collect', topic: 'collect', step: 'Open Collect', q: 'A customer paid us: how do I record it?', kw: 'collect receipt payment received customer' },
+  { id: 'h_bounce', topic: 'bounces', step: 'Open Cheques returned', q: 'A customer\'s cheque bounced', kw: 'cheque bounce returned unpaid' },
+  { id: 'h_pay_vendor', topic: 'pay', step: 'Pick the vendor', q: 'How do I record a payment to a vendor?', kw: 'pay vendor supplier payment' },
+  { id: 'h_supp_bill', topic: 'supplier_bill', step: 'Pick the receipt', q: 'How do I enter a supplier\'s bill?', kw: 'supplier bill vendor invoice purchase bill' },
+  { id: 'h_bill_hold', topic: 'supplier_bill', step: 'It shows On hold', q: 'Why is a supplier bill on hold?', kw: 'on hold mismatch rate quantity' },
+  { id: 'h_expense', topic: 'expense_bills', step: 'Start', q: 'How do I enter a bill for rent, phone or other expenses?', kw: 'expense bill rent electricity phone' },
+  { id: 'h_entry_wrong', topic: 'vouchers', step: 'A posted voucher was wrong', q: 'A posted entry was wrong', kw: 'wrong entry mistake reverse voucher' },
+  { id: 'h_statement', topic: 'statements', step: 'Statement', q: 'How do I send a customer their statement?', kw: 'statement account ledger customer send' },
+  { id: 'h_petty', topic: 'petty_cash', step: 'Pay from it', q: 'How do I pay a small expense in cash?', kw: 'petty cash small expense' },
+  { id: 'h_bank_match', topic: 'bank_recon', step: 'Bring in a statement', q: 'How do I match the bank statement with our books?', kw: 'bank reconciliation statement match' },
+  { id: 'h_pdc', topic: 'cheques', step: 'Keep a post-dated cheque', q: 'Someone gave us a cheque with a later date', kw: 'post dated cheque pdc later date' },
+  { id: 'h_goods_back', topic: 'debit_notes', step: 'Start a note', q: 'We sent goods back to a vendor', kw: 'debit note return vendor goods back' },
+  { id: 'h_gst_return', topic: 'gst_returns', step: 'Pick the month', q: 'How do I prepare the GST returns?', kw: 'gst return gstr-1 gstr-3b filing' },
+  { id: 'h_pl_bs', topic: 'finals', step: 'Pick the period', q: 'How do I see the profit and loss and the balance sheet?', kw: 'profit loss balance sheet final accounts' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
@@ -2666,6 +2698,9 @@ function dtHelpHowto_(lang, seen) {
 var HELP_AUDIT_DONE = ['request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
-  'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver'];
+  'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
+  'collect', 'bounces', 'refunds', 'supplier_bill', 'pay', 'queue', 'coa', 'opening', 'vouchers', 'expense_bills', 'books', 'statements', 'petty_cash', 'finals',
+  'bank_recon', 'cheques', 'gst_returns', 'tds_returns', 'fixed_assets', 'period_end', 'audit_room', 'budgets', 'borrowings', 'investments', 'forex', 'consol',
+  'landed', 'verify_parties', 'group_balances', 'disputes', 'debit_notes', 'jobwork', 'scores'];
 
 var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true }, 'help.topic': { fn: apiHelpTopic_, allowMustChange: true } };

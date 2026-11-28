@@ -257,18 +257,18 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `deliver:field.document_ref` Document (file or reference) | other | `p.evidence !== 'none' // p.kind === 'document'` | allowed: asked only for checklist points that need a document or photo |
 
-## collect (Collect payments)
+## collect (Collect payments) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `collect:field.advance_gst` For a service at GST (blank for goods: no GST on advances) | setting | `s.advance` | — |
-| `collect:field.into` Into | record | `banks.length > 1` | — |
+| `collect:field.advance_gst` For a service at GST (blank for goods: no GST on advances) | setting | `s.advance` | entry |
+| `collect:field.into` Into | record | `banks.length > 1` | allowed: asked only when there is more than one bank or cash account |
 
-## bounces (Cheques returned)
+## bounces (Cheques returned) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `bounces:action.bounce` Returned unpaid | setting | `d.canBounce` | — |
+| `bounces:action.bounce` Returned unpaid | setting | `d.canBounce` | entry |
 
 ## credit_notes (Credit notes and sales returns) — done
 
@@ -348,28 +348,28 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `vendorView:field.reason` Why | right | `d.canEdit` | rights entry |
 | `vendorView:msg.none` Nothing yet | right | `d.canEdit` | rights entry |
 
-## debit_notes (Debit notes)
+## debit_notes (Debit notes) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `debitNotes:msg.none` Nothing yet | other | `true` | — |
-| `debitForm:msg.claims_open` Open claims: raise them from Quality claims | setting | `x.partyId` | — |
-| `debitForm:msg.goods_back` The goods go back to the vendor from stock | setting | `d.stockOn && l.stocked && x.kind !== 'rate_difference'` | — |
-| `debitView:action.post` Post | right | `d.canPost` | — |
-| `debitView:icn.their_note` Their note | setting | `d.canCancel` | — |
+| `debitNotes:msg.none` Nothing yet | other | `true` | allowed: a note on an empty list |
+| `debitForm:msg.claims_open` Open claims: raise them from Quality claims | setting | `x.partyId` | allowed: a note shown when the vendor has open quality claims |
+| `debitForm:msg.goods_back` The goods go back to the vendor from stock | setting | `d.stockOn && l.stocked && x.kind !== 'rate_difference'` | allowed: a note on lines of stocked goods going back (the step Goods back or not names it) |
+| `debitView:action.post` Post | right | `d.canPost` | entry |
+| `debitView:icn.their_note` Their note | setting | `d.canCancel` | entry |
 
-## jobwork (Job work)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `jobwork:action.send_material` Send material | other | `hasTile('jobwork')` | — |
-| `jobForm:field.job_order` Job work order | record | `orders.length` | — |
-
-## scores (Vendor scores)
+## jobwork (Job work) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `scores:action.compute_scores` Work out scores | setting | `d.canCompute` | — |
+| `jobwork:action.send_material` Send material | other | `hasTile('jobwork')` | allowed: shown to everyone who has the Job work tile (the step Send material) |
+| `jobForm:field.job_order` Job work order | record | `orders.length` | allowed: asked once the vendor has job work orders |
+
+## scores (Vendor scores) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `scores:action.compute_scores` Work out scores | setting | `d.canCompute` | entry |
 
 ## issue (Give from store) — done
 
@@ -521,60 +521,60 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `checklistEdit:field.party` Party | other | `x.scope === 'party'` | allowed: shown once a party is picked as the scope |
 | `checklistEdit:action.retire` Retire | record | `x.id` | allowed: offered on a saved checklist only |
 
-## supplier_bill (Supplier bills)
+## supplier_bill (Supplier bills) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `pbillForm:field.as_billed` As on the bill | other | `o.currency` | — |
-| `pbillView:action.release` Accept the difference | other | `b.dispute` | — |
-| `pbillView:field.reason` Why | other | `b.canCancel` | — |
+| `pbillForm:field.as_billed` As on the bill | other | `o.currency` | entry |
+| `pbillView:action.release` Accept the difference | other | `b.dispute` | entry |
+| `pbillView:field.reason` Why | other | `b.canCancel` | allowed: the reason asked with Cancel |
 
-## pay (Pay vendors)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `pay:field.from` From | record | `banks.length > 1` | — |
-
-## queue (Payment queue)
+## pay (Pay vendors) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `queue:field.bank` Bank | record | `d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1` | — |
+| `pay:field.from` From | record | `banks.length > 1` | allowed: asked only when there is more than one bank or cash account |
 
-## opening (Opening balances)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `opening:x.post_opening` Post the opening balances | right | `d.canPost` | — |
-
-## vouchers (Vouchers)
+## queue (Payment queue) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `voucherForm:field.amount` Amount | other | `f.kind === 'contra'` | — |
-| `voucherForm:field.as_vendor` As the vendor | other | `lk.tdsOn` | — |
-| `voucherForm:x.reverse_on` Reverse by itself on | other | `f.kind === 'journal'` | — |
-| `voucherView:x.post` Post | right | `d.canEdit` | — |
-| `voucherView:x.repeat` Repeat every month | setting | `d.canRepeat` | — |
-| `voucherView:action.reverse` Reverse | setting | `d.canReverse` | — |
-| `voucherView:action.cancel` cancel | setting | `d.canCancel` | — |
-| `voucherView:x.why` Why is it needed? | setting | `c.canGo // c.canAsk` | — |
-| `voucherView:x.go_ahead` Go ahead | setting | `c.canGo` | — |
-| `voucherView:x.ask_allow` Ask for it to be allowed | setting | `c.canAsk` | — |
+| `queue:field.bank` Bank | record | `d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1` | allowed: asked only when there is more than one bank account |
 
-## statements (Statements and ageing)
+## opening (Opening balances) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `statements:x.email` Send by e-mail | setting | `r.canEmail` | — |
+| `opening:x.post_opening` Post the opening balances | right | `d.canPost` | entry |
 
-## petty_cash (Petty cash)
+## vouchers (Vouchers) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `pettyCash:x.pay` Pay from petty cash | setting | `a.mine // d.canTopUp` | — |
-| `pettyCash:x.top_up` Top up | setting | `d.canTopUp && a.float && a.spent > 0` | — |
-| `pettyCash:x.set_up` Set up | setting | `d.canSetUp` | — |
+| `voucherForm:field.amount` Amount | other | `f.kind === 'contra'` | allowed: asked for a contra (money moved between cash and bank) |
+| `voucherForm:field.as_vendor` As the vendor | other | `lk.tdsOn` | allowed: asked when TDS is kept on an expense bill |
+| `voucherForm:x.reverse_on` Reverse by itself on | other | `f.kind === 'journal'` | allowed: offered on journals only |
+| `voucherView:x.post` Post | right | `d.canEdit` | entry |
+| `voucherView:x.repeat` Repeat every month | setting | `d.canRepeat` | entry |
+| `voucherView:action.reverse` Reverse | setting | `d.canReverse` | entry |
+| `voucherView:action.cancel` cancel | setting | `d.canCancel` | entry |
+| `voucherView:x.why` Why is it needed? | setting | `c.canGo // c.canAsk` | entry |
+| `voucherView:x.go_ahead` Go ahead | setting | `c.canGo` | entry |
+| `voucherView:x.ask_allow` Ask for it to be allowed | setting | `c.canAsk` | entry |
+
+## statements (Statements and ageing) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `statements:x.email` Send by e-mail | setting | `r.canEmail` | entry |
+
+## petty_cash (Petty cash) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `pettyCash:x.pay` Pay from petty cash | setting | `a.mine // d.canTopUp` | entry |
+| `pettyCash:x.top_up` Top up | setting | `d.canTopUp && a.float && a.spent > 0` | entry |
+| `pettyCash:x.set_up` Set up | setting | `d.canSetUp` | entry |
 
 ## tasks (Tasks and projects)
 
@@ -634,83 +634,83 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `expClaimForm:x.bill` Bill | other | `!own` | — |
 | `expClaimView:x.withdraw` Withdraw | right | `c.canEdit` | — |
 
-## finals (Final statements)
+## finals (Final statements) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `finals:x.prior` Last year's figures | right | `d.prior.canEdit` | — |
-| `priorYear:x.save_prior` Save last year's figures | right | `d.canEdit` | — |
+| `finals:x.prior` Last year's figures | right | `d.prior.canEdit` | entry |
+| `priorYear:x.save_prior` Save last year's figures | right | `d.canEdit` | entry |
 
-## bank_recon (Bank reconciliation)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `brcImport:x.bring_anyway` Bring in anyway | setting | `r.count && !r.problems.length && !r.needOpening` | — |
-
-## cheques (Cheque register)
+## bank_recon (Bank reconciliation) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `cheques:x.new` Add a post-dated cheque | right | `d.can.add` | — |
-| `cheques:x.hand_over` Cheque date reached: enter the payment | setting | `x.due && (x.direction === 'issued' ? d.can.payment : d.can.receipt)` | — |
-| `cheques:x.give_back` Given back | other | `x.direction === 'received'` | — |
+| `brcImport:x.bring_anyway` Bring in anyway | setting | `r.count && !r.problems.length && !r.needOpening` | allowed: offered once the file is read without problems; it says Bring in anyway when the screen shows warnings first |
 
-## budgets (Budgets)
+## cheques (Cheque register) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `budgets:x.new` New budget | right | `d.can.edit` | — |
-| `budgets:x.add_cc` Add a cost centre | right | `c.canEdit` | — |
-| `budgetView:x.send` Send for approval | right | `b.canEdit` | — |
-| `budgetView:x.revise` Revise | right | `b.canDecide` | — |
-| `budgetView:action.cancel` cancel | right | `b.canEdit` | — |
+| `cheques:x.new` Add a post-dated cheque | right | `d.can.add` | entry |
+| `cheques:x.hand_over` Cheque date reached: enter the payment | setting | `x.due && (x.direction === 'issued' ? d.can.payment : d.can.receipt)` | entry |
+| `cheques:x.give_back` Given back | other | `x.direction === 'received'` | allowed: offered on cheques we received |
 
-## borrowings (Loans)
+## budgets (Budgets) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `borView:x.give` Loan given out | right | `b.canEdit` | — |
-| `borView:x.get_in` Instalment received | other | `act && b.can.entry && !wait && b.owed > 0` | — |
-| `borView:x.write_off` Write off | other | `gv` | — |
-| `borView:x.interest` Interest | other | `b.accrued > 0.005` | — |
-| `borView:x.entries` Entries | record | `(b.status === 'draft' // b.status === 'approved') && (b.can.create // b.can.approve)` | — |
-| `borView:action.post` Post | other | `t.canDrop` | — |
-| `borView:x.undo` Undo the last entry | other | `b.canUndo` | — |
-| `borView:x.principal` Principal | other | `money2` | — |
-| `borView:x.charges` Charges | other | `money2` | — |
-| `borView:x.tds_kept` TDS kept back | other | `kind === 'repayment' && gv` | — |
-| `borView:x.rate` Interest % a year | other | `kind === 'rate_change'` | — |
-| `borView:x.keep` What stays the same | other | `(kind === 'rate_change' // kind === 'prepayment') && b.method === 'emi'` | — |
-| `borForm:x.tds` TDS on interest | setting | `d.tdsOn` | — |
-| `borForm:x.emi` Instalment (blank = worked out) | other | `f.method === 'emi'` | — |
-| `borForm:x.principal` Principal | other | `money2` | — |
-| `borForm:x.interest` Interest | other | `kind === 'repayment'` | — |
-| `borForm:x.charges` Charges | other | `money2` | — |
-| `borForm:x.tds_kept` TDS kept back | other | `kind === 'repayment' && gv` | — |
-| `borForm:x.rate` Interest % a year | other | `kind === 'rate_change'` | — |
-| `borForm:x.keep` What stays the same | other | `(kind === 'rate_change' // kind === 'prepayment') && b.method === 'emi'` | — |
+| `budgets:x.new` New budget | right | `d.can.edit` | entry |
+| `budgets:x.add_cc` Add a cost centre | right | `c.canEdit` | entry |
+| `budgetView:x.send` Send for approval | right | `b.canEdit` | entry |
+| `budgetView:x.revise` Revise | right | `b.canDecide` | entry |
+| `budgetView:action.cancel` cancel | right | `b.canEdit` | entry |
 
-## investments (Investments)
+## borrowings (Loans) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `ivView:x.buy` Buy | right | `b.canEdit` | — |
-| `ivView:x.entries` Entries | other | `b.canCancel` | — |
-| `ivView:action.post` Post | other | `t.canDrop` | — |
-| `ivView:x.undo` Undo the last entry | other | `b.canUndo` | — |
-| `ivView:x.permanent` The fall is not temporary | other | `k === 'price' && !b.current` | — |
-| `ivForm:x.rate` Interest % a year | other | `earns` | — |
-| `ivForm:x.op_interest` Interest to receive that day | other | `earns` | — |
+| `borView:x.give` Loan given out | right | `b.canEdit` | entry |
+| `borView:x.get_in` Instalment received | other | `act && b.can.entry && !wait && b.owed > 0` | entry |
+| `borView:x.write_off` Write off | other | `gv` | entry |
+| `borView:x.interest` Interest | other | `b.accrued > 0.005` | entry |
+| `borView:x.entries` Entries | record | `(b.status === 'draft' // b.status === 'approved') && (b.can.create // b.can.approve)` | entry |
+| `borView:action.post` Post | other | `t.canDrop` | entry |
+| `borView:x.undo` Undo the last entry | other | `b.canUndo` | entry |
+| `borView:x.principal` Principal | other | `money2` | allowed: asked for that kind of entry |
+| `borView:x.charges` Charges | other | `money2` | allowed: asked for that kind of entry |
+| `borView:x.tds_kept` TDS kept back | other | `kind === 'repayment' && gv` | allowed: asked on a repayment of a loan we gave |
+| `borView:x.rate` Interest % a year | other | `kind === 'rate_change'` | allowed: asked for a change of rate |
+| `borView:x.keep` What stays the same | other | `(kind === 'rate_change' // kind === 'prepayment') && b.method === 'emi'` | allowed: asked for a change of rate or an early payment on an EMI loan |
+| `borForm:x.tds` TDS on interest | setting | `d.tdsOn` | allowed: asked when TDS is switched on |
+| `borForm:x.emi` Instalment (blank = worked out) | other | `f.method === 'emi'` | allowed: asked for EMI loans |
+| `borForm:x.principal` Principal | other | `money2` | allowed: asked for that kind of entry |
+| `borForm:x.interest` Interest | other | `kind === 'repayment'` | allowed: asked on a repayment |
+| `borForm:x.charges` Charges | other | `money2` | allowed: asked for that kind of entry |
+| `borForm:x.tds_kept` TDS kept back | other | `kind === 'repayment' && gv` | allowed: asked on a repayment of a loan we gave |
+| `borForm:x.rate` Interest % a year | other | `kind === 'rate_change'` | allowed: asked for a change of rate |
+| `borForm:x.keep` What stays the same | other | `(kind === 'rate_change' // kind === 'prepayment') && b.method === 'emi'` | allowed: asked for a change of rate or an early payment on an EMI loan |
 
-## consol (Consolidated accounts)
+## investments (Investments) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `consol:x.add` Add a company | right | `x.can.edit` | — |
-| `consol:x.new_adj` Add an adjustment | right | `x.can.edit` | — |
-| `consol:action.edit` edit | record | `a.status === 'draft' && x.can.adj` | — |
-| `consol:action.cancel` cancel | right | `x.can.adj // x.can.approve` | — |
-| `consol:icon.check_circle:csApprove` check_circle csApprove | right | `a.canApprove` | — |
+| `ivView:x.buy` Buy | right | `b.canEdit` | entry |
+| `ivView:x.entries` Entries | other | `b.canCancel` | entry |
+| `ivView:action.post` Post | other | `t.canDrop` | entry |
+| `ivView:x.undo` Undo the last entry | other | `b.canUndo` | entry |
+| `ivView:x.permanent` The fall is not temporary | other | `k === 'price' && !b.current` | allowed: asked with a market price below cost on a long-term investment |
+| `ivForm:x.rate` Interest % a year | other | `earns` | allowed: asked for investments that earn interest |
+| `ivForm:x.op_interest` Interest to receive that day | other | `earns` | allowed: asked for investments that earn interest |
+
+## consol (Consolidated accounts) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `consol:x.add` Add a company | right | `x.can.edit` | entry |
+| `consol:x.new_adj` Add an adjustment | right | `x.can.edit` | entry |
+| `consol:action.edit` edit | record | `a.status === 'draft' && x.can.adj` | entry |
+| `consol:action.cancel` cancel | right | `x.can.adj // x.can.approve` | entry |
+| `consol:icon.check_circle:csApprove` check_circle csApprove | right | `a.canApprove` | entry |
 
 ## mis (Management reports)
 
@@ -719,19 +719,19 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `mis:x.split` Split by | record | `x.splits.length` | — |
 | `mis:msg.none` Nothing yet | record | `w.mine` | — |
 
-## verify_parties (Verify)
+## verify_parties (Verify) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `verifyParties:action.retrieve` Retrieve | setting | `d.canRetrieve` | — |
-| `verifyParties:action.move` Move | right | `can.move` | — |
-| `verifyParties:action.record_exit` Record exit | right | `can.exit` | — |
-| `verifyParties:field.position` Position | record | `isNew` | — |
-| `verifyParties:action.verify_bank` Bank details checked | right | `can.bank` | — |
-| `verifyParties:field.sign_in` Signing in | record | `e.status !== 'exited' && (isNew ? can.create : can.edit)` | — |
-| `verifyParties:action.new_secrets` New one-time PIN and password | record | `can.access && e.status !== 'exited'` | — |
-| `verifyParties:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | — |
-| `verifyParties:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | — |
+| `verifyParties:action.retrieve` Retrieve | setting | `d.canRetrieve` | entry |
+| `verifyParties:action.move` Move | right | `can.move` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
+| `verifyParties:action.record_exit` Record exit | right | `can.exit` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
+| `verifyParties:field.position` Position | record | `isNew` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
+| `verifyParties:action.verify_bank` Bank details checked | right | `can.bank` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
+| `verifyParties:field.sign_in` Signing in | record | `e.status !== 'exited' && (isNew ? can.create : can.edit)` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
+| `verifyParties:action.new_secrets` New one-time PIN and password | record | `can.access && e.status !== 'exited'` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
+| `verifyParties:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
+| `verifyParties:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
 
 ## party (Parties (customers and vendors))
 
@@ -886,11 +886,11 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `groups:co.go` Work in this company | setting | `!x.current && x.canWork` | — |
 | `branches:field.name` Name | right | `d.canEdit` | — |
 
-## group_balances (Trading with group companies and group balances)
+## group_balances (Trading with group companies and group balances) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `groupBalances:ic.settle` Record a settlement | setting | `d.canSettle && (g.weOwe > 0.005 // g.theyOwe > 0.005)` | — |
+| `groupBalances:ic.settle` Record a settlement | setting | `d.canSettle && (g.weOwe > 0.005 // g.theyOwe > 0.005)` | entry |
 
 ## stores_dash (Stores dashboard and stock reports) — done
 
