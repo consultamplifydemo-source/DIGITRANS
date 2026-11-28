@@ -3944,6 +3944,8 @@ PAGES.groupReport = function () { call('group.report', S.grQ || {}, function (d)
 function grRows(f, tot) {
   var ic = function (k) { var v = tot ? f.takenOut && f.takenOut[k] : f['ic' + k.charAt(0).toUpperCase() + k.slice(1)]; return v ? '<br><span class="muted" style="font-weight:400">' + (tot ? '− ' + money(v) + ' ' + esc(T('gr.within', 'within the group')) : esc(T('gr.of_which_ic', 'of which with group companies')) + ' ' + money(v)) + '</span>' : ''; };
   return '<div class="list">' + kv(T('gr.sales', 'Sales'), money(f.sales) + ic('sales')) + kv(T('gr.purchases', 'Purchases'), money(f.purchases) + ic('purchases')) +
+    (f.profit != null ? kv(T('gr.profit', 'Profit for the period'), '<b' + (f.profit < 0 ? ' style="color:#9A3412"' : '') + '>' + money(f.profit) + '</b>' + (tot ? '<br><span class="muted" style="font-weight:400">' + esc(T('gr.profit_note', 'Profit is each company\'s own: margin on goods sold within the group and still in stock is not taken out')) + '</span>' : '')) : '') +
+    (f.cash != null ? kv(T('gr.cash', 'Cash and bank'), money(f.cash)) : '') +
     kv(T('gr.payroll', 'Payroll cost'), money(f.payroll)) + kv(T('gr.stock', 'Stock value'), money(f.stock)) +
     kv(T('gr.receivables', 'To receive'), money(f.receivables) + ic('receivables')) + kv(T('gr.payables', 'To pay'), money(f.payables) + ic('payables')) +
     kv(T('gr.headcount', 'People'), String(f.headcount)) +

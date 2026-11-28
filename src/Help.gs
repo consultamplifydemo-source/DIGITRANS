@@ -2180,7 +2180,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A red note says they do not match', 'One company has billed another and the other has not posted the bill yet. Their Accounts posts it under Supplier bills; Group balances lists it.'],
-      ['Stock looks high', 'Stock bought from a group company is counted at what was paid for it, which includes the selling company margin.']
+      ['Stock looks high', 'Stock bought from a group company is counted at what was paid for it, which includes the selling company margin.'],
+      ['Profit and cash of each company', 'Each company shows the profit of its own profit and loss for the period, and its cash and bank as of today; the group total adds them. Profit within the group is not taken out: when goods sold by one group company to another are still in stock, the seller\'s margin on them is in the total. Consolidated accounts take it out.', []]
     ] }
   ,{ id: 'exits', g: 'hr', tiles: ['exits'], icon: 'logout', pages: ['exits', 'exitDetail'], t: 'Exits: separation, clearance and the full and final settlement', flow: 'exit',
     kw: 'exit leaving separation transfer group company resignation resign retirement end of contract termination dismissal retrenchment death absconding notice period last working day clearance assets return recover waive full and final settlement f&f gratuity leave encashment notice pay recovery bonus relieving letter experience letter exit interview rehire',

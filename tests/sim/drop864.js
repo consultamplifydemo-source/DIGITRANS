@@ -92,6 +92,15 @@ check('both sides now match', rep.mismatch === false);
 check('the owner can open A (works there) but not B (no role there)', a.canOpen && a.current && !b.canOpen, [a.canOpen, b.canOpen]);
 check('B\'s owner sees the same report from B', (x => x.total.sales === 1000 && x.rows.find(r => r.id === B.id).current)(ok(api('group.report', {}, ownerB), 'B report')));
 
+// ================= Drop 19.18: profit and cash by company
+const own = (co, fn) => dtConsIn_(co, fn);
+const pA = own(A.id, u => apiFsGet_({ from: rep.from, to: rep.to }, u).pl.cur.profit), pB = own(B.id, u => apiFsGet_({ from: rep.from, to: rep.to }, u).pl.cur.profit);
+check('19.18: each company shows the profit of its own profit and loss for the period', a.f.profit === Math.round(pA * 100) / 100 && b.f.profit === Math.round(pB * 100) / 100, [a.f.profit, pA, b.f.profit, pB]);
+check('19.18: by hand, A made ₹600 (₹4,000 sold less ₹2,400 cost of the 60 kg and ₹1,000 gratuity carried; the payroll rows here have no journal), B nothing (its sugar is in stock)', a.f.profit === 600 && b.f.profit === 0, [a.f.profit, b.f.profit]);
+check('19.18: the group profit is the two added', T.profit === Math.round((a.f.profit + b.f.profit) * 100) / 100, T.profit);
+const cashOf = co => across(() => { const ids = {}; Store.find('mdm.bank_account', x => x.company_id === co && !x.deleted_at).forEach(x => ids[x.ledger_id] = 1); return Math.round(Store.find('fin.journal_line', l => ids[l.ledger_id] && !l.deleted_at).reduce((t, l) => t + Number(l.debit || 0) - Number(l.credit || 0), 0) * 100) / 100; });
+check('19.18: cash and bank of each company and the group', a.f.cash === cashOf(A.id) && b.f.cash === cashOf(B.id) && T.cash === Math.round((a.f.cash + b.f.cash) * 100) / 100, [a.f.cash, b.f.cash, T.cash]);
+
 // ================= 4. the period
 const y = dtYmd_(dtAddDays_(new Date(), -1));
 rep = ok(api('group.report', { from: y, to: y }, owner), 'yesterday');

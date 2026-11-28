@@ -233,12 +233,15 @@ function apiGroupReport_(p, user) {
       };
       f.dueFrom = r2(bal('ledger.group_receivable')); f.dueTo = r2(-bal('ledger.group_payable'));
       Object.keys(f).forEach(function (k) { if (k !== 'headcount') f[k] = r2(f[k]); });
+      var cashIds = {}; Store.find('mdm.bank_account', own).forEach(function (b) { if (b.ledger_id) cashIds[b.ledger_id] = true; });   // Drop 19.18
+      f.cash = r2(Store.find('fin.journal_line', function (l) { return cashIds[l.ledger_id] && !l.deleted_at; }).reduce(function (s, l) { return s + dtNum_(l.debit) - dtNum_(l.credit); }, 0));
       return { id: co, name: dtCoName_(c), current: co === user.companyId, canOpen: mine.indexOf(co) >= 0, f: f };
     });
   });
+  rows.forEach(function (x) { try { x.f.profit = r2(dtConsIn_(x.id, function (u) { return apiFsGet_({ from: from, to: to }, u).pl.cur.profit; })); } catch (e) { x.f.profit = 0; x.f.profitMissing = true; } });   // Drop 19.18: each company's own profit and loss
   var sum = function (k) { return r2(rows.reduce(function (s, x) { return s + x.f[k]; }, 0)); };
   var total = { sales: r2(sum('sales') - sum('icSales')), purchases: r2(sum('purchases') - sum('icPurchases')), stock: sum('stock'),
-    receivables: r2(sum('receivables') - sum('icReceivables')), payables: r2(sum('payables') - sum('icPayables')), headcount: sum('headcount'), payroll: sum('payroll'),
+    receivables: r2(sum('receivables') - sum('icReceivables')), payables: r2(sum('payables') - sum('icPayables')), headcount: sum('headcount'), payroll: sum('payroll'), profit: sum('profit'), cash: sum('cash'),
     takenOut: { sales: sum('icSales'), purchases: sum('icPurchases'), receivables: sum('icReceivables'), payables: sum('icPayables'), dueFrom: sum('dueFrom'), dueTo: sum('dueTo') } };
   return { from: from, to: to, rows: rows, total: total, mismatch: Math.abs(total.takenOut.sales - total.takenOut.purchases) > 0.5 };
 }
