@@ -208,6 +208,7 @@ var SETTING_SPEC = {
   'storage.hold_on_breach': { group: 'stock', kind: 'choice', choices: ['no', 'yes'], label: 'Put batches on hold when a storage reading is out of range'},
   'count.blind': { group: 'stock', kind: 'choice', choices: ['yes', 'no'], label: 'Stock counts are blind: the people counting do not see the book quantity' },
   'count.freeze_full': { group: 'stock', kind: 'choice', choices: ['yes', 'no'], label: 'A full count stops goods moving in the places being counted until it is sent' },
+  'count.recount_other': { group: 'stock', kind: 'choice', choices: ['no', 'yes'], label: 'Stock counts: a line sent back for a recount must be counted by someone other than the first counter' },   // Drop 19.23
   'count.recount_above_pct': { group: 'stock', kind: 'int', min: 0, max: 100, label: 'Mark a counted line to check when it differs from the book by more than this %' },
   'count.abc_a_pct': { group: 'stock', kind: 'int', min: 1, max: 99, label: 'Class A: the items making up this % of the usage value' },
   'count.abc_b_pct': { group: 'stock', kind: 'int', min: 1, max: 100, label: 'Class B: up to this % of the usage value (the rest are C)' },

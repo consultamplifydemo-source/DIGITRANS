@@ -1016,7 +1016,8 @@ var HELP_TOPICS = [
       ['The adjustment is rejected or withdrawn', 'The count comes back to be checked: ask for a recount or close it again.'],
       ['Goods must move during a full count', 'Send the count first, or count a smaller place (an area or a rack) at a time.'],
       ['How the classes are worked out', 'From the value of goods used this year: the items making up most of it are A (counted most often), the next are B, the rest C. They are worked out on the 1st of each month, or with Work out ABC now.'],
-      ['A button is missing', 'Count today\'s items shows when today\'s cycle plan has items and you may start counts. Work out ABC now and Ask to count again show only to the person who checks counts, usually the store manager. Ask your store manager.', ['counts:x.today', 'counts:x.abc_now', 'countView:x.ask_recount']]
+      ['A button is missing', 'Count today\'s items shows when today\'s cycle plan has items and you may start counts. Work out ABC now and Ask to count again show only to the person who checks counts, usually the store manager. Ask your store manager.', ['counts:x.today', 'counts:x.abc_now', 'countView:x.ask_recount']],
+      ['A recount by someone else', 'When the reviewer asks for a line to be counted again, the first count and who made it are kept, and shown beside the new count. With Settings › stock › a recount by someone other than the first counter set to yes, the person who counted it first cannot enter the recount: another storekeeper counts it.', []]
     ],
     rel: ['adjustments', 'locations', 'batches', 'approve'] },
   { id: 'picks', g: 'stores', tiles: ['picks'], icon: 'checklist', pages: ['picks', 'pickView'], t: 'Pick lists', flow: 'warehouse',

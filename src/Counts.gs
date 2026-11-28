@@ -220,7 +220,7 @@ function apiPcGet_(p, user) {
     if (l.status === 'recount' && !rev) o.counted = '';
     if (!hide) {
       o.book = dtNum_(l.book_qty); o.diff = l.status === 'counted' ? d : null; o.flag = l.status === 'counted' && dtPcFlag_(user, l);
-      if (l.first_qty !== '' && l.first_qty != null) o.first = dtNum_(l.first_qty);
+      if (l.first_qty !== '' && l.first_qty != null) { o.first = dtNum_(l.first_qty); o.firstBy = names[l.first_counted_by] || ''; }   // Drop 19.23
       if (rev && o.diff) { var unit = dtNum_(l.unit_cost) || dtAdjUnit_(user, it, l.location_id, ''); o.value = Ledger.r2(o.diff * unit); }
     }
     return o;
@@ -258,6 +258,7 @@ function apiPcSave_(p, user) {
     var q = Number(x.qty);
     if (isNaN(q) || q < 0) { errs.push({ field: 'l_' + l.id, message: (items[l.item_id] || {}).name + ': enter the quantity counted (0 when there is none)' }); return; }
     if (l.status === 'counted' && dtNum_(l.counted_qty) === q && String(x.note || '') === String(l.note || '') && String(l.counted_as || '') === as) return;
+    if (l.status === 'recount' && l.first_counted_by === user.id && dtSetting_(user, 'count.recount_other', 'no') === 'yes') { errs.push({ field: 'l_' + l.id, message: (items[l.item_id] || {}).name + ': you counted this first, so someone else counts it again' }); return; }   // Drop 19.23
     ups.push({ l: l, q: q, note: String(x.note || '').trim(), as: as });
   });
   (p.add || []).forEach(function (x, i) {
@@ -314,7 +315,7 @@ function apiPcRecount_(p, user) {
   var lines = dtPcLines_(c).filter(function (l) { return ids[l.id]; });
   if (!lines.length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Tick the lines to count again' }]);
   Tx.run('count_recount', user, function (tx) {
-    lines.forEach(function (l) { tx.update('purchase.physical_count_line', l.id, { first_qty: l.first_qty !== '' && l.first_qty != null ? l.first_qty : l.counted_qty, counted_qty: '', counted_by: '', counted_at: '', status: 'recount' }); });
+    lines.forEach(function (l) { tx.update('purchase.physical_count_line', l.id, { first_qty: l.first_qty !== '' && l.first_qty != null ? l.first_qty : l.counted_qty, first_counted_by: l.first_counted_by || l.counted_by || '', counted_qty: '', counted_by: '', counted_at: '', status: 'recount' }); });
     tx.update('purchase.physical_count', c.id, { status: 'counting', submitted_by: '', submitted_at: '' }, p.version);
     tx.log('purchase.physical_count', c.id, 'count', 'Count again: ' + lines.length + ' lines' + (p.note ? ' · ' + p.note : ''));
     if (c.submitted_by && c.submitted_by !== user.id) dtNotify_(tx, c.submitted_by, 'Stock count ' + c.count_no + ': count ' + lines.length + ' lines again', 'counts|purchase.physical_count|' + c.id);

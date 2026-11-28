@@ -4983,7 +4983,7 @@ function pcLinesHtml(c) {
       var l = x[0], j = x[1];
       return '<div class="item" style="flex-wrap:wrap' + (l.flag ? ';border-left:4px solid #B54708' : '') + '">' + (rev ? '<input type="checkbox" id="pc_rc' + j + '" aria-label="' + esc(pcT('ask_recount', 'Ask to count again')) + '" style="width:24px;height:24px"' + (l.flag ? ' checked' : '') + '>' : '') +
         '<span class="grow">' + pcLineHead(l) + '<br><span class="muted">' + (l.book !== undefined ? esc(pcT('book', 'Book')) + ' ' + pcNum(l.book) + ' · ' : '') + esc(pcT('counted', 'Counted')) + ' ' + (l.counted === '' ? '—' : pcNum(l.counted)) + ' ' + esc(l.uom) + (l.countedAs ? ' (' + esc(l.countedAs) + ')' : '') +
-        (l.first !== undefined ? ' · ' + esc(pcT('first', 'First count')) + ' ' + pcNum(l.first) : '') + (l.by ? ' · ' + esc(l.by) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</span></span>' +
+        (l.first !== undefined ? ' · ' + esc(pcT('first', 'First count')) + ' ' + pcNum(l.first) + (l.firstBy ? ' (' + esc(l.firstBy) + ')' : '') : '') + (l.by ? ' · ' + esc(l.by) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</span></span>' +
         '<span style="text-align:right">' + pcDiff(l.diff) + (l.flag ? '<br><span class="chip" style="background:#FEF0C7;color:#93370D">' + ms('flag', 'font-size:16px') + esc(pcT('flag', 'Check this')) + '</span>' : '') +
         (l.value ? '<br><span class="muted">' + (l.value < 0 ? '−' : '+') + money(Math.abs(l.value)) + '</span>' : '') + '</span></div>';
     }).join('') + '</div>';

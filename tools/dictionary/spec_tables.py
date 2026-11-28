@@ -1571,6 +1571,7 @@ t("purchase","physical_count_line","Stock count line","D4","X1",True,True,"none"
  "counted_qty|numeric(18,4)||||||Base unit",
  "counted_as|text||||||Drop 9.2.2: as counted, when not in the stock unit alone (3 BAG + 12 KGS)",
  "first_qty|numeric(18,4)||||||The first count, kept when a recount was asked",
+ "first_counted_by|uuid||mdm.user||||Drop 19.23: who counted it first",
  "counted_by|uuid||mdm.user||||",
  "counted_at|timestamptz||||||",
  "found|boolean|Y|||||Added by the counter: not on the list",
