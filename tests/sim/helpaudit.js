@@ -50,10 +50,14 @@ function audit() {
   const fnBody = {}; blocks.filter(b => b.fn).forEach(b => { fnBody[b.fn] = b.body; });
   const calls = body => { const out = new Set(), cre = /\b([a-zA-Z_$][\w$]*)(?:\(|(?=\s*[,)]))/g; let c;   /* Drop 18.7: a function passed as a callback, call('x', p, gsSet), counts as called */ while ((c = cre.exec(body))) if (fnBody[c[1]]) out.add(c[1]); return out; };
   // a page owns the functions it calls (directly or in an onclick), three levels deep; helpers called by many pages are shared, not owned
-  const pages = blocks.filter(b => b.page), reach = {};
-  pages.forEach(p => { const own = new Set(); let front = [...calls(p.body)];
-    for (let d = 0; d < 3 && front.length; d++) { const next = []; front.forEach(f => { if (own.has(f)) return; own.add(f); calls(fnBody[f]).forEach(g => next.push(g)); }); front = next; }
-    reach[p.page] = own; });
+  // Drop 18.8: DEPTH levels (nothing new is found beyond six); a function belongs to the pages that reach it in the fewest calls, so a screen's own drawing code is not
+  // credited to the screens that open it further down (My pay does not take Payroll's buttons)
+  const DEPTH = 8, pages = blocks.filter(b => b.page), dist = {};
+  pages.forEach(p => { const at = {}; let front = [...calls(p.body)];
+    for (let d = 1; d <= DEPTH && front.length; d++) { const next = []; front.forEach(f => { if (at[f]) return; at[f] = d; calls(fnBody[f]).forEach(g => next.push(g)); }); front = next; }
+    dist[p.page] = at; });
+  const best = {}; Object.values(dist).forEach(at => Object.keys(at).forEach(f => { best[f] = Math.min(best[f] || 99, at[f]); }));
+  const reach = {}; pages.forEach(p => { reach[p.page] = new Set(Object.keys(dist[p.page]).filter(f => dist[p.page][f] === best[f])); });
   const users = {}; Object.values(reach).forEach(s => s.forEach(f => { users[f] = (users[f] || 0) + 1; }));
   const starts = pages.map(p => ({ page: p.page, body: p.body + [...reach[p.page]].filter(f => users[f] <= 6).map(f => fnBody[f]).join('') }));
   const out = [], seen = {};

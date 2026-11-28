@@ -7,6 +7,48 @@
   "cond": "S.pwMode"
  },
  {
+  "page": "signin",
+  "key": "signin:x.next",
+  "kind": "other",
+  "label": "Next",
+  "cond": "HELP.step < n - 1"
+ },
+ {
+  "page": "signin",
+  "key": "signin:x.terms_here",
+  "kind": "other",
+  "label": "Terms used here",
+  "cond": "x"
+ },
+ {
+  "page": "signin",
+  "key": "signin:x.open_flow",
+  "kind": "other",
+  "label": "Open this flowchart",
+  "cond": "t"
+ },
+ {
+  "page": "home",
+  "key": "home:x.next",
+  "kind": "other",
+  "label": "Next",
+  "cond": "HELP.step < n - 1"
+ },
+ {
+  "page": "home",
+  "key": "home:x.terms_here",
+  "kind": "other",
+  "label": "Terms used here",
+  "cond": "x"
+ },
+ {
+  "page": "home",
+  "key": "home:x.open_flow",
+  "kind": "other",
+  "label": "Open this flowchart",
+  "cond": "t"
+ },
+ {
   "page": "modules",
   "key": "modules:field.always_on",
   "kind": "setting",
@@ -392,6 +434,20 @@
   "cond": "p.evidence !== 'none' || p.kind === 'document'"
  },
  {
+  "page": "deliver",
+  "key": "deliver:x.share",
+  "kind": "other",
+  "label": "Share",
+  "cond": "share"
+ },
+ {
+  "page": "deliver",
+  "key": "deliver:x.sent_before",
+  "kind": "setting",
+  "label": "Sent before",
+  "cond": "d.whatsapp"
+ },
+ {
   "page": "collect",
   "key": "collect:field.advance_gst",
   "kind": "setting",
@@ -404,6 +460,20 @@
   "kind": "record",
   "label": "Into",
   "cond": "banks.length > 1"
+ },
+ {
+  "page": "collect",
+  "key": "collect:x.share",
+  "kind": "other",
+  "label": "Share",
+  "cond": "share"
+ },
+ {
+  "page": "collect",
+  "key": "collect:x.sent_before",
+  "kind": "setting",
+  "label": "Sent before",
+  "cond": "d.whatsapp"
  },
  {
   "page": "requestForm",
@@ -539,27 +609,6 @@
   "cond": "d.canPrice"
  },
  {
-  "page": "poForm",
-  "key": "poForm:x.why",
-  "kind": "setting",
-  "label": "Why is it needed?",
-  "cond": "c.canGo || c.canAsk"
- },
- {
-  "page": "poForm",
-  "key": "poForm:x.go_ahead",
-  "kind": "setting",
-  "label": "Go ahead",
-  "cond": "c.canGo"
- },
- {
-  "page": "poForm",
-  "key": "poForm:x.ask_allow",
-  "kind": "setting",
-  "label": "Ask for it to be allowed",
-  "cond": "c.canAsk"
- },
- {
   "page": "poView",
   "key": "poView:action.dispatch",
   "kind": "other",
@@ -638,9 +687,9 @@
  },
  {
   "page": "pbillView",
-  "key": "pbillView:field.reason",
+  "key": "pbillView:field.amount",
   "kind": "other",
-  "label": "Why",
+  "label": "Amount",
   "cond": "b.canCancel"
  },
  {
@@ -649,6 +698,20 @@
   "kind": "record",
   "label": "From",
   "cond": "banks.length > 1"
+ },
+ {
+  "page": "pay",
+  "key": "pay:x.share",
+  "kind": "other",
+  "label": "Share",
+  "cond": "share"
+ },
+ {
+  "page": "pay",
+  "key": "pay:x.sent_before",
+  "kind": "setting",
+  "label": "Sent before",
+  "cond": "d.whatsapp"
  },
  {
   "page": "notices",
@@ -959,13 +1022,6 @@
   "cond": "r.action === 'return_to_vendor'"
  },
  {
-  "page": "dispose",
-  "key": "dispose:field.document_ref",
-  "kind": "other",
-  "label": "Document (file or reference)",
-  "cond": "p.evidence !== 'none' || p.kind === 'document'"
- },
- {
   "page": "checklistsAll",
   "key": "checklistsAll:action.imports",
   "kind": "other",
@@ -1083,62 +1139,6 @@
   "kind": "setting",
   "label": "Retrieve",
   "cond": "d.canRetrieve"
- },
- {
-  "page": "verifyParties",
-  "key": "verifyParties:action.move",
-  "kind": "right",
-  "label": "Move",
-  "cond": "can.move"
- },
- {
-  "page": "verifyParties",
-  "key": "verifyParties:action.record_exit",
-  "kind": "right",
-  "label": "Record exit",
-  "cond": "can.exit"
- },
- {
-  "page": "verifyParties",
-  "key": "verifyParties:field.position",
-  "kind": "record",
-  "label": "Position",
-  "cond": "isNew"
- },
- {
-  "page": "verifyParties",
-  "key": "verifyParties:action.verify_bank",
-  "kind": "right",
-  "label": "Bank details checked",
-  "cond": "can.bank"
- },
- {
-  "page": "verifyParties",
-  "key": "verifyParties:field.sign_in",
-  "kind": "record",
-  "label": "Signing in",
-  "cond": "e.status !== 'exited' && (isNew ? can.create : can.edit)"
- },
- {
-  "page": "verifyParties",
-  "key": "verifyParties:action.new_secrets",
-  "kind": "record",
-  "label": "New one-time PIN and password",
-  "cond": "can.access && e.status !== 'exited'"
- },
- {
-  "page": "verifyParties",
-  "key": "verifyParties:action.nominees",
-  "kind": "record",
-  "label": "Nominees",
-  "cond": "can.edit && e.status !== 'exited'"
- },
- {
-  "page": "verifyParties",
-  "key": "verifyParties:action.issue_asset",
-  "kind": "record",
-  "label": "Issue",
-  "cond": "can.assets && e.status !== 'exited'"
  },
  {
   "page": "stockAlerts",
@@ -1324,13 +1324,6 @@
  },
  {
   "page": "adjustments",
-  "key": "adjustments:field.reason",
-  "kind": "other",
-  "label": "Why",
-  "cond": "a.canCancel"
- },
- {
-  "page": "adjustments",
   "key": "adjustments:sc.reason",
   "kind": "other",
   "label": "Why place them here?",
@@ -1512,6 +1505,13 @@
   "cond": "canReturn && on"
  },
  {
+  "page": "employeeForm",
+  "key": "employeeForm:field.comment",
+  "kind": "right",
+  "label": "Comment",
+  "cond": "s.canDecide"
+ },
+ {
   "page": "orgChart",
   "key": "orgChart:field.hide_off_jobs",
   "kind": "right",
@@ -1545,62 +1545,6 @@
   "kind": "setting",
   "label": "Salary band from (CTC a year)",
   "cond": "x.canBand"
- },
- {
-  "page": "orgChart",
-  "key": "orgChart:action.move",
-  "kind": "right",
-  "label": "Move",
-  "cond": "can.move"
- },
- {
-  "page": "orgChart",
-  "key": "orgChart:action.record_exit",
-  "kind": "right",
-  "label": "Record exit",
-  "cond": "can.exit"
- },
- {
-  "page": "orgChart",
-  "key": "orgChart:field.position",
-  "kind": "record",
-  "label": "Position",
-  "cond": "isNew"
- },
- {
-  "page": "orgChart",
-  "key": "orgChart:action.verify_bank",
-  "kind": "right",
-  "label": "Bank details checked",
-  "cond": "can.bank"
- },
- {
-  "page": "orgChart",
-  "key": "orgChart:field.sign_in",
-  "kind": "record",
-  "label": "Signing in",
-  "cond": "e.status !== 'exited' && (isNew ? can.create : can.edit)"
- },
- {
-  "page": "orgChart",
-  "key": "orgChart:action.new_secrets",
-  "kind": "record",
-  "label": "New one-time PIN and password",
-  "cond": "can.access && e.status !== 'exited'"
- },
- {
-  "page": "orgChart",
-  "key": "orgChart:action.nominees",
-  "kind": "record",
-  "label": "Nominees",
-  "cond": "can.edit && e.status !== 'exited'"
- },
- {
-  "page": "orgChart",
-  "key": "orgChart:action.issue_asset",
-  "kind": "record",
-  "label": "Issue",
-  "cond": "can.assets && e.status !== 'exited'"
  },
  {
   "page": "workSites",
@@ -2359,6 +2303,13 @@
   "cond": "d.finished && d.can.finish"
  },
  {
+  "page": "bankRecon",
+  "key": "bankRecon:x.done",
+  "kind": "right",
+  "label": "Matched",
+  "cond": "S.brc.d.can.match"
+ },
+ {
   "page": "brcImport",
   "key": "brcImport:x.bring_anyway",
   "kind": "setting",
@@ -2392,6 +2343,216 @@
   "kind": "record",
   "label": "Our GSTIN",
   "cond": "d.gstins.length > 1"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.json",
+  "kind": "setting",
+  "label": "File for the portal",
+  "cond": "d.gstin"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.filed",
+  "kind": "setting",
+  "label": "Mark filed",
+  "cond": "d.can.post && d.gstin && !(d.ret && d.ret.r1Arn)"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.bring_2b",
+  "kind": "setting",
+  "label": "Bring in GSTR-2B (JSON file)",
+  "cond": "can.bring && d.gstin"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.match_2b",
+  "kind": "right",
+  "label": "Match again",
+  "cond": "can.match"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.link",
+  "kind": "other",
+  "label": "Match with our bill",
+  "cond": "can.match && l.available"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.unmatch",
+  "kind": "other",
+  "label": "Take the match off",
+  "cond": "can.match && !l.fixed"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.igst_to_cgst",
+  "kind": "other",
+  "label": "IGST credit used for CGST",
+  "cond": "d.so.range.to > d.so.range.from"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.post_setoff",
+  "kind": "setting",
+  "label": "Post the set-off",
+  "cond": "!done && d.can.post && !(d.q && d.q.on && d.q.close !== d.period)"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.am_new",
+  "kind": "right",
+  "label": "Correct a document",
+  "cond": "a.can"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:msg.none",
+  "kind": "setting",
+  "label": "Nothing yet",
+  "cond": "x.canDrop"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.transfer",
+  "kind": "setting",
+  "label": "Transfer",
+  "cond": "x.can && ((d.need && !d.irn) || (d.eway && !d.ewayNo))"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.irn",
+  "kind": "setting",
+  "label": "E-invoice number (IRN)",
+  "cond": "x.can && d.need && !d.irn"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.eway_no",
+  "kind": "setting",
+  "label": "E-way bill number",
+  "cond": "x.can && d.eway && !d.ewayNo"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.einv_file",
+  "kind": "record",
+  "label": "File for the e-invoice portal",
+  "cond": "need.length"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.eway_file",
+  "kind": "other",
+  "label": "File for the e-way bill portal",
+  "cond": "docs.some(function (p) { return p[0].eway && !p[0].ewayNo; })"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:field.document",
+  "kind": "record",
+  "label": "Document",
+  "cond": "list.length"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.use_this",
+  "kind": "other",
+  "label": "Use this",
+  "cond": "d.can.post && x.total > 0"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.am_sb",
+  "kind": "other",
+  "label": "Shipping bill number",
+  "cond": "k === 'shipping'"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:x.record",
+  "kind": "right",
+  "label": "Record a challan",
+  "cond": "d.can.challan"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:x.cancel",
+  "kind": "record",
+  "label": "Cancel this challan",
+  "cond": "c.status === 'posted' && d.can.cancel"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:x.give",
+  "kind": "other",
+  "label": "Certificate given",
+  "cond": "d.can.cert && p.partyId"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:x.filed",
+  "kind": "other",
+  "label": "Mark filed",
+  "cond": "!f.filed && !f.open"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:x.match",
+  "kind": "right",
+  "label": "Match",
+  "cond": "d.can.link"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:x.unmatch",
+  "kind": "right",
+  "label": "Take the match off",
+  "cond": "d.can.link"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:ecl.remove",
+  "kind": "right",
+  "label": "Remove",
+  "cond": "can"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:field.item",
+  "kind": "right",
+  "label": "Item",
+  "cond": "can"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:field.customer",
+  "kind": "right",
+  "label": "Customer",
+  "cond": "can"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:x.quarter",
+  "kind": "other",
+  "label": "Quarter",
+  "cond": "q"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:field.rate",
+  "kind": "other",
+  "label": "Rate",
+  "cond": "c.kind === 'tcs'"
+ },
+ {
+  "page": "tdsReturns",
+  "key": "tdsReturns:field.document",
+  "kind": "record",
+  "label": "Document",
+  "cond": "list.length"
  },
  {
   "page": "fixedAssets",
@@ -2471,6 +2632,153 @@
   "cond": "d.can.cls"
  },
  {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.post_all",
+  "kind": "record",
+  "label": "Post all",
+  "cond": "t.mine || d.can.post"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.labels",
+  "kind": "other",
+  "label": "Tags to print",
+  "cond": "S.fa.d.can.edit && st === 'in_use'"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.unlock",
+  "kind": "record",
+  "label": "Open again",
+  "cond": "d.can.lock && d.status === 'open'"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.lock",
+  "kind": "record",
+  "label": "Lock",
+  "cond": "d.can.lock && d.status === 'open'"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.spread",
+  "kind": "setting",
+  "label": "Spread a prepaid expense",
+  "cond": "c.recur"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.stop",
+  "kind": "setting",
+  "label": "Stop",
+  "cond": "c.recurEdit && x.status !== 'finished'"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.post",
+  "kind": "record",
+  "label": "Post",
+  "cond": "s.can.post && !s.draft.mine"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:field.date",
+  "kind": "record",
+  "label": "Date",
+  "cond": "s.draft.mine || s.can.post"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.new_year",
+  "kind": "right",
+  "label": "Open the new year",
+  "cond": "s.can.save"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.close_go",
+  "kind": "other",
+  "label": "Close the year",
+  "cond": "x.can.close && !y.mineLock"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.unlock_year",
+  "kind": "right",
+  "label": "Take the lock off",
+  "cond": "x.can.lock"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.reopen",
+  "kind": "record",
+  "label": "Open the year again",
+  "cond": "y.status === 'closed' && x.can.close"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.aside_back",
+  "kind": "other",
+  "label": "Bring the old years back",
+  "cond": "y.fy === x.aside && x.can.close"
+ },
+ {
+  "page": "periodEnd",
+  "key": "periodEnd:x.grat_save",
+  "kind": "other",
+  "label": "Bring the provision up to date",
+  "cond": "g.can.save && Math.abs(g.change) >= 0.5"
+ },
+ {
+  "page": "auditRoom",
+  "key": "auditRoom:x.open_entry",
+  "kind": "other",
+  "label": "Open the entry",
+  "cond": "q.entryId"
+ },
+ {
+  "page": "auditRoom",
+  "key": "auditRoom:x.close",
+  "kind": "other",
+  "label": "Close the query",
+  "cond": "q.canClose"
+ },
+ {
+  "page": "auditRoom",
+  "key": "auditRoom:x.ask",
+  "kind": "right",
+  "label": "Raise a query",
+  "cond": "d.can.ask"
+ },
+ {
+  "page": "auditRoom",
+  "key": "auditRoom:fs.total",
+  "kind": "setting",
+  "label": "Total",
+  "cond": "x.canExport"
+ },
+ {
+  "page": "auditRoom",
+  "key": "auditRoom:x.their",
+  "kind": "setting",
+  "label": "Their balance",
+  "cond": "c.confEdit"
+ },
+ {
+  "page": "auditRoom",
+  "key": "auditRoom:x.reply",
+  "kind": "setting",
+  "label": "Record the reply",
+  "cond": "c.confEdit && r.id && r.status !== 'to_send'"
+ },
+ {
+  "page": "auditRoom",
+  "key": "auditRoom:x.pack_note",
+  "kind": "setting",
+  "label": "One Excel file for the auditor.",
+  "cond": "c.note || c.remark"
+ },
+ {
   "page": "budgets",
   "key": "budgets:x.new",
   "kind": "right",
@@ -2511,6 +2819,20 @@
   "kind": "other",
   "label": "Post all",
   "cond": "d.can.post && d.waiting.some(function (t) { return t.kind === 'interest' && t.canPost; })"
+ },
+ {
+  "page": "borrowings",
+  "key": "borrowings:x.new",
+  "kind": "right",
+  "label": "Add a loan",
+  "cond": "d.can.create"
+ },
+ {
+  "page": "borrowings",
+  "key": "borrowings:x.int_make",
+  "kind": "setting",
+  "label": "Book this interest",
+  "cond": "x.can.entry && x.total"
  },
  {
   "page": "borView",
@@ -2560,41 +2882,6 @@
   "kind": "other",
   "label": "Undo the last entry",
   "cond": "b.canUndo"
- },
- {
-  "page": "borView",
-  "key": "borView:x.principal",
-  "kind": "other",
-  "label": "Principal",
-  "cond": "money2"
- },
- {
-  "page": "borView",
-  "key": "borView:x.charges",
-  "kind": "other",
-  "label": "Charges",
-  "cond": "money2"
- },
- {
-  "page": "borView",
-  "key": "borView:x.tds_kept",
-  "kind": "other",
-  "label": "TDS kept back",
-  "cond": "kind === 'repayment' && gv"
- },
- {
-  "page": "borView",
-  "key": "borView:x.rate",
-  "kind": "other",
-  "label": "Interest % a year",
-  "cond": "kind === 'rate_change'"
- },
- {
-  "page": "borView",
-  "key": "borView:x.keep",
-  "kind": "other",
-  "label": "What stays the same",
-  "cond": "(kind === 'rate_change' || kind === 'prepayment') && b.method === 'emi'"
  },
  {
   "page": "borForm",
@@ -2660,6 +2947,20 @@
   "cond": "d.can.post && d.waiting.some(function (t) { return t.kind === 'interest' && t.canPost; })"
  },
  {
+  "page": "investments",
+  "key": "investments:x.new",
+  "kind": "right",
+  "label": "Add an investment",
+  "cond": "d.can.create"
+ },
+ {
+  "page": "investments",
+  "key": "investments:x.int_make",
+  "kind": "setting",
+  "label": "Book this interest",
+  "cond": "x.canBook && x.total"
+ },
+ {
   "page": "ivView",
   "key": "ivView:x.buy",
   "kind": "right",
@@ -2707,6 +3008,27 @@
   "kind": "other",
   "label": "Interest to receive that day",
   "cond": "earns"
+ },
+ {
+  "page": "forex",
+  "key": "forex:x.receive",
+  "kind": "right",
+  "label": "Money received",
+  "cond": "d.can.receive"
+ },
+ {
+  "page": "forex",
+  "key": "forex:x.pay",
+  "kind": "right",
+  "label": "Money paid",
+  "cond": "d.can.pay"
+ },
+ {
+  "page": "forex",
+  "key": "forex:x.reval_make",
+  "kind": "other",
+  "label": "Make the journal",
+  "cond": "x.can && Math.abs(x.gain) >= 0.01 && !x.missing.length"
  },
  {
   "page": "consol",
@@ -2861,13 +3183,6 @@
   "kind": "other",
   "label": "Late",
   "cond": "list"
- },
- {
-  "page": "leadView",
-  "key": "leadView:field.supplies_as",
-  "kind": "other",
-  "label": "Supplies us as",
-  "cond": "role === 'vendor'"
  },
  {
   "page": "custView",
@@ -3262,6 +3577,13 @@
   "cond": "it.serial"
  },
  {
+  "page": "pos",
+  "key": "pos:x.given",
+  "kind": "other",
+  "label": "Cash given",
+  "cond": "m === 'cash'"
+ },
+ {
   "page": "commission",
   "key": "commission:action.new",
   "kind": "right",
@@ -3316,5 +3638,19 @@
   "kind": "other",
   "label": "Until",
   "cond": "k"
+ },
+ {
+  "page": "sendDocs",
+  "key": "sendDocs:x.share",
+  "kind": "other",
+  "label": "Share",
+  "cond": "share"
+ },
+ {
+  "page": "sendDocs",
+  "key": "sendDocs:x.sent_before",
+  "kind": "setting",
+  "label": "Sent before",
+  "cond": "d.whatsapp"
  }
 ]

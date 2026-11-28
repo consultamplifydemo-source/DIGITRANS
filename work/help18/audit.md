@@ -1,12 +1,23 @@
 # Help audit
 
-Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 101, module 0, setting 120, record 63, other 190.
+Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 112, module 0, setting 137, record 63, other 210.
+
+## start (Getting started) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `home:x.next` Next | other | `HELP.step < n - 1` | allowed: a button of Help itself (Guide me, the terms, the flowcharts), explained in the topic Using Help |
+| `home:x.terms_here` Terms used here | other | `x` | allowed: a button of Help itself (Guide me, the terms, the flowcharts), explained in the topic Using Help |
+| `home:x.open_flow` Open this flowchart | other | `t` | allowed: a button of Help itself (Guide me, the terms, the flowcharts), explained in the topic Using Help |
 
 ## signin (Signing in: PIN and password) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `signin:signin.password` Password | other | `S.pwMode` | allowed: the step Or use your password names it |
+| `signin:x.next` Next | other | `HELP.step < n - 1` | allowed: a button of Help itself (Guide me, the terms, the flowcharts), explained in the topic Using Help |
+| `signin:x.terms_here` Terms used here | other | `x` | allowed: a button of Help itself (Guide me, the terms, the flowcharts), explained in the topic Using Help |
+| `signin:x.open_flow` Open this flowchart | other | `t` | allowed: a button of Help itself (Guide me, the terms, the flowcharts), explained in the topic Using Help |
 
 ## notices (Notices) — done
 
@@ -164,6 +175,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `pos:x.setup` Set up the counter | setting | `d.canSetup` | entry |
 | `pos:x.number` Serial number | other | `it.serial` | allowed: asked only for items kept by serial number |
+| `pos:x.given` Cash given | other | `m === 'cash'` | allowed: asked for cash, to work out the change (the step Take the money) |
 
 ## commission (Commission) — done
 
@@ -188,7 +200,6 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `leadView:x.give` Give to | setting | `d.all && l.open` | entry |
 | `leadView:x.new_customer` Add as a new customer | right | `d.can.party` | entry |
 | `leadView:x.late` Late | other | `list` | allowed: a mark on follow-ups past their day |
-| `leadView:field.supplies_as` Supplies us as | other | `role === 'vendor'` | allowed: asked only when the new party is a vendor too |
 | `leadForm:field.state` State | other | `india` | allowed: asked for addresses in India (the step Add a lead names it) |
 | `leadForm:x.owner` Looked after by | setting | `!f.id && d.all` | entry |
 | `leadForm:action.open` Open | record | `x.id` | entry |
@@ -256,6 +267,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `deliver:field.document_ref` Document (file or reference) | other | `p.evidence !== 'none' // p.kind === 'document'` | allowed: asked only for checklist points that need a document or photo |
+| `deliver:x.share` Share | other | `share` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
+| `deliver:x.sent_before` Sent before | setting | `d.whatsapp` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
 
 ## collect (Collect payments) — done
 
@@ -263,6 +276,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `collect:field.advance_gst` For a service at GST (blank for goods: no GST on advances) | setting | `s.advance` | entry |
 | `collect:field.into` Into | record | `banks.length > 1` | allowed: asked only when there is more than one bank or cash account |
+| `collect:x.share` Share | other | `share` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
+| `collect:x.sent_before` Sent before | setting | `d.whatsapp` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
 
 ## bounces (Cheques returned) — done
 
@@ -294,9 +309,6 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `poForm:msg.rate_differs` Why this rate differs from the contract | other | `differs // l.rate_override_reason` | entry |
 | `poForm:field.supplies_as` Supplies us as | other | `role === 'vendor'` | entry |
 | `poForm:field.rate` Selling rate | setting | `d.canPrice` | entry |
-| `poForm:x.why` Why is it needed? | setting | `c.canGo // c.canAsk` | entry |
-| `poForm:x.go_ahead` Go ahead | setting | `c.canGo` | entry |
-| `poForm:x.ask_allow` Ask for it to be allowed | setting | `c.canAsk` | entry |
 | `poView:action.dispatch` Mark as sent | other | `!o.sentAt` | allowed: the step 'Send it to the vendor' says to tap Mark as sent; the button goes once the order is marked sent |
 | `poView:action.vendor_ack` Vendor acknowledged | other | `!o.ackOn` | allowed: the step 'Follow it up' says to record when the vendor acknowledged; the button goes once it is recorded |
 | `poView:action.short_close` Close short | other | `'approved'].indexOf(o.status) >= 0 && !o.lines.some(function (l) { return l.received; })` | entry |
@@ -458,7 +470,6 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `adjustments:field.unit_cost` Cost of one (blank: the average) | other | `l.dir === 'in'` | allowed: asked only for goods found (stock coming in) |
 | `adjustments:field.mfg_date` Made on | other | `it.expiry` | allowed: asked only for items kept with an expiry date, for goods found |
-| `adjustments:field.reason` Why | other | `a.canCancel` | allowed: the reason asked with Cancel |
 | `adjustments:sc.reason` Why place them here? | other | `sc.canPlace` | allowed: asked only when the storage check lets the goods be placed anyway |
 
 ## batches (Batches) — done
@@ -484,7 +495,6 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `dispose:action.decide` Decide | right | `d.canDecide` | rights entry |
 | `dispose:field.store` Store | other | `r.action === 'restock'` | allowed: asked only when the goods go back to stock |
 | `dispose:field.new_value` Lower value per unit | other | `r.action === 'return_to_vendor'` | allowed: asked only when the goods go back to the vendor |
-| `dispose:field.document_ref` Document (file or reference) | other | `p.evidence !== 'none' // p.kind === 'document'` | allowed: asked only for checklist points that need a document or photo |
 
 ## inspect (Inspect goods) — done
 
@@ -527,13 +537,15 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `pbillForm:field.as_billed` As on the bill | other | `o.currency` | entry |
 | `pbillView:action.release` Accept the difference | other | `b.dispute` | entry |
-| `pbillView:field.reason` Why | other | `b.canCancel` | allowed: the reason asked with Cancel |
+| `pbillView:field.amount` Amount | other | `b.canCancel` | allowed: part of the pop-up of a held bill's difference |
 
 ## pay (Pay vendors) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `pay:field.from` From | record | `banks.length > 1` | allowed: asked only when there is more than one bank or cash account |
+| `pay:x.share` Share | other | `share` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
+| `pay:x.sent_before` Sent before | setting | `d.whatsapp` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
 
 ## queue (Payment queue) — done
 
@@ -609,6 +621,13 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `annView:x.confirm` I have read and understood | other | `a.canConfirm` | allowed: shown on announcements that ask everyone to confirm |
 | `annView:x.withdraw` Withdraw | other | `a.canWithdraw` | entry |
 
+## send_docs (Send documents as PDF) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `sendDocs:x.share` Share | other | `share` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
+| `sendDocs:x.sent_before` Sent before | setting | `d.whatsapp` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
+
 ## records (Documents and licences) — done
 
 | Control | Kind | Condition | Help |
@@ -654,6 +673,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `bankRecon:x.unmatch` Take the match off | right | `d.can.mark` | entry |
 | `bankRecon:x.finish` Finish the reconciliation | setting | `x.canFinish && !x.beyond` | entry |
 | `bankRecon:x.reopen` Reopen | setting | `d.finished && d.can.finish` | entry |
+| `bankRecon:x.done` Matched | right | `S.brc.d.can.match` | rights entry |
 | `brcImport:x.bring_anyway` Bring in anyway | setting | `r.count && !r.problems.length && !r.needOpening` | allowed: offered once the file is read without problems; it says Bring in anyway when the screen shows warnings first |
 
 ## cheques (Cheque register) — done
@@ -669,6 +689,41 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `gstReturns:x.gstin` Our GSTIN | record | `d.gstins.length > 1` | allowed: asked only when the company has more than one GSTIN |
+| `gstReturns:x.json` File for the portal | setting | `d.gstin` | entry |
+| `gstReturns:x.filed` Mark filed | setting | `d.can.post && d.gstin && !(d.ret && d.ret.r1Arn)` | entry |
+| `gstReturns:x.bring_2b` Bring in GSTR-2B (JSON file) | setting | `can.bring && d.gstin` | entry |
+| `gstReturns:x.match_2b` Match again | right | `can.match` | entry |
+| `gstReturns:x.link` Match with our bill | other | `can.match && l.available` | entry |
+| `gstReturns:x.unmatch` Take the match off | other | `can.match && !l.fixed` | entry |
+| `gstReturns:x.igst_to_cgst` IGST credit used for CGST | other | `d.so.range.to > d.so.range.from` | allowed: offered when IGST credit can go to CGST or SGST either way |
+| `gstReturns:x.post_setoff` Post the set-off | setting | `!done && d.can.post && !(d.q && d.q.on && d.q.close !== d.period)` | entry |
+| `gstReturns:x.am_new` Correct a document | right | `a.can` | entry |
+| `gstReturns:msg.none` Nothing yet | setting | `x.canDrop` | allowed: a note on an empty list of corrections |
+| `gstReturns:x.transfer` Transfer | setting | `x.can && ((d.need && !d.irn) // (d.eway && !d.ewayNo))` | entry |
+| `gstReturns:x.irn` E-invoice number (IRN) | setting | `x.can && d.need && !d.irn` | entry |
+| `gstReturns:x.eway_no` E-way bill number | setting | `x.can && d.eway && !d.ewayNo` | entry |
+| `gstReturns:x.einv_file` File for the e-invoice portal | record | `need.length` | entry |
+| `gstReturns:x.eway_file` File for the e-way bill portal | other | `docs.some(function (p) { return p[0].eway && !p[0].ewayNo; })` | entry |
+| `gstReturns:field.document` Document | record | `list.length` | allowed: asked once there are documents to correct |
+| `gstReturns:x.use_this` Use this | other | `d.can.post && x.total > 0` | entry |
+| `gstReturns:x.am_sb` Shipping bill number | other | `k === 'shipping'` | allowed: asked when correcting an export's shipping bill |
+
+## tds_returns (TDS and TCS) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `tdsReturns:x.record` Record a challan | right | `d.can.challan` | entry |
+| `tdsReturns:x.cancel` Cancel this challan | record | `c.status === 'posted' && d.can.cancel` | entry |
+| `tdsReturns:x.give` Certificate given | other | `d.can.cert && p.partyId` | entry |
+| `tdsReturns:x.filed` Mark filed | other | `!f.filed && !f.open` | allowed: offered on a quarter whose challans are all in (the step Quarterly return) |
+| `tdsReturns:x.match` Match | right | `d.can.link` | entry |
+| `tdsReturns:x.unmatch` Take the match off | right | `d.can.link` | entry |
+| `tdsReturns:ecl.remove` Remove | right | `can` | entry |
+| `tdsReturns:field.item` Item | right | `can` | entry |
+| `tdsReturns:field.customer` Customer | right | `can` | entry |
+| `tdsReturns:x.quarter` Quarter | other | `q` | allowed: asked on the quarterly return |
+| `tdsReturns:field.rate` Rate | other | `c.kind === 'tcs'` | allowed: asked for TCS codes |
+| `tdsReturns:field.document` Document | record | `list.length` | allowed: asked once there are documents to match |
 
 ## fixed_assets (Fixed assets) — done
 
@@ -685,6 +740,37 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `fixedAssets:x.new_check` Start a check | right | `d.can.check` | entry |
 | `fixedAssets:x.add_class` Add a class | right | `d.can.cls` | entry |
 | `fixedAssets:x.add` Add | right | `d.can.cls` | entry |
+| `fixedAssets:x.post_all` Post all | record | `t.mine // d.can.post` | entry |
+| `fixedAssets:x.labels` Tags to print | other | `S.fa.d.can.edit && st === 'in_use'` | allowed: offered on assets in use, to people who keep assets (the step Asset checks) |
+
+## period_end (Month and year end) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `periodEnd:x.unlock` Open again | record | `d.can.lock && d.status === 'open'` | entry |
+| `periodEnd:x.lock` Lock | record | `d.can.lock && d.status === 'open'` | entry |
+| `periodEnd:x.spread` Spread a prepaid expense | setting | `c.recur` | entry |
+| `periodEnd:x.stop` Stop | setting | `c.recurEdit && x.status !== 'finished'` | entry |
+| `periodEnd:x.post` Post | record | `s.can.post && !s.draft.mine` | entry |
+| `periodEnd:field.date` Date | record | `s.draft.mine // s.can.post` | allowed: asked on a draft that can be changed |
+| `periodEnd:x.new_year` Open the new year | right | `s.can.save` | entry |
+| `periodEnd:x.close_go` Close the year | other | `x.can.close && !y.mineLock` | entry |
+| `periodEnd:x.unlock_year` Take the lock off | right | `x.can.lock` | entry |
+| `periodEnd:x.reopen` Open the year again | record | `y.status === 'closed' && x.can.close` | entry |
+| `periodEnd:x.aside_back` Bring the old years back | other | `y.fy === x.aside && x.can.close` | entry |
+| `periodEnd:x.grat_save` Bring the provision up to date | other | `g.can.save && Math.abs(g.change) >= 0.5` | allowed: shown when the provision differs from the books (Staff provisions) |
+
+## audit_room (Audit) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `auditRoom:x.open_entry` Open the entry | other | `q.entryId` | allowed: shown on queries about an entry |
+| `auditRoom:x.close` Close the query | other | `q.canClose` | entry |
+| `auditRoom:x.ask` Raise a query | right | `d.can.ask` | entry |
+| `auditRoom:fs.total` Total | setting | `x.canExport` | allowed: a total row on the audit data |
+| `auditRoom:x.their` Their balance | setting | `c.confEdit` | entry |
+| `auditRoom:x.reply` Record the reply | setting | `c.confEdit && r.id && r.status !== 'to_send'` | entry |
+| `auditRoom:x.pack_note` One Excel file for the auditor. | setting | `c.note // c.remark` | allowed: a note on the audit pack |
 
 ## budgets (Budgets) — done
 
@@ -701,6 +787,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `borrowings:x.post_all` Post all | other | `d.can.post && d.waiting.some(function (t) { return t.kind === 'interest' && t.canPost; })` | entry |
+| `borrowings:x.new` Add a loan | right | `d.can.create` | rights entry |
+| `borrowings:x.int_make` Book this interest | setting | `x.can.entry && x.total` | entry |
 | `borView:x.give` Loan given out | right | `b.canEdit` | entry |
 | `borView:x.get_in` Instalment received | other | `act && b.can.entry && !wait && b.owed > 0` | entry |
 | `borView:x.write_off` Write off | other | `gv` | entry |
@@ -708,11 +796,6 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `borView:x.entries` Entries | record | `(b.status === 'draft' // b.status === 'approved') && (b.can.create // b.can.approve)` | entry |
 | `borView:action.post` Post | other | `t.canDrop` | entry |
 | `borView:x.undo` Undo the last entry | other | `b.canUndo` | entry |
-| `borView:x.principal` Principal | other | `money2` | allowed: asked for that kind of entry |
-| `borView:x.charges` Charges | other | `money2` | allowed: asked for that kind of entry |
-| `borView:x.tds_kept` TDS kept back | other | `kind === 'repayment' && gv` | allowed: asked on a repayment of a loan we gave |
-| `borView:x.rate` Interest % a year | other | `kind === 'rate_change'` | allowed: asked for a change of rate |
-| `borView:x.keep` What stays the same | other | `(kind === 'rate_change' // kind === 'prepayment') && b.method === 'emi'` | allowed: asked for a change of rate or an early payment on an EMI loan |
 | `borForm:x.tds` TDS on interest | setting | `d.tdsOn` | allowed: asked when TDS is switched on |
 | `borForm:x.emi` Instalment (blank = worked out) | other | `f.method === 'emi'` | allowed: asked for EMI loans |
 | `borForm:x.principal` Principal | other | `money2` | allowed: asked for that kind of entry |
@@ -727,6 +810,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `investments:x.post_all` Post all | other | `d.can.post && d.waiting.some(function (t) { return t.kind === 'interest' && t.canPost; })` | entry |
+| `investments:x.new` Add an investment | right | `d.can.create` | rights entry |
+| `investments:x.int_make` Book this interest | setting | `x.canBook && x.total` | entry |
 | `ivView:x.buy` Buy | right | `b.canEdit` | entry |
 | `ivView:x.entries` Entries | other | `b.canCancel` | entry |
 | `ivView:action.post` Post | other | `t.canDrop` | entry |
@@ -734,6 +819,14 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `ivView:x.permanent` The fall is not temporary | other | `k === 'price' && !b.current` | allowed: asked with a market price below cost on a long-term investment |
 | `ivForm:x.rate` Interest % a year | other | `earns` | allowed: asked for investments that earn interest |
 | `ivForm:x.op_interest` Interest to receive that day | other | `earns` | allowed: asked for investments that earn interest |
+
+## forex (Foreign currency) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `forex:x.receive` Money received | right | `d.can.receive` | entry |
+| `forex:x.pay` Money paid | right | `d.can.pay` | entry |
+| `forex:x.reval_make` Make the journal | other | `x.can && Math.abs(x.gain) >= 0.01 && !x.missing.length` | entry |
 
 ## consol (Consolidated accounts) — done
 
@@ -763,14 +856,6 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `verifyParties:action.retrieve` Retrieve | setting | `d.canRetrieve` | entry |
-| `verifyParties:action.move` Move | right | `can.move` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
-| `verifyParties:action.record_exit` Record exit | right | `can.exit` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
-| `verifyParties:field.position` Position | record | `isNew` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
-| `verifyParties:action.verify_bank` Bank details checked | right | `can.bank` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
-| `verifyParties:field.sign_in` Signing in | record | `e.status !== 'exited' && (isNew ? can.create : can.edit)` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
-| `verifyParties:action.new_secrets` New one-time PIN and password | record | `can.access && e.status !== 'exited'` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
-| `verifyParties:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
-| `verifyParties:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
 
 ## party (Parties (customers and vendors)) — done
 
@@ -859,6 +944,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `employeeForm:action.retrieve` Retrieve | other | `canOpen` | allowed: shown on documents you may open |
 | `employeeForm:field.access` Who can see it | other | `showAccess` | allowed: shown on documents HR shares |
 | `employeeForm:action.return_asset` Returned | other | `canReturn && on` | allowed: shown on assets still with the person |
+| `employeeForm:field.comment` Comment | right | `s.canDecide` | rights entry |
 
 ## org_chart (Org chart, designations and positions) — done
 
@@ -869,14 +955,6 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `orgChart:action.new_position` New position | right | `d.canEdit` | entry |
 | `orgChart:field.status` Status | other | `id` | allowed: asked when changing a saved row |
 | `orgChart:field.band_min` Salary band from (CTC a year) | setting | `x.canBand` | entry |
-| `orgChart:action.move` Move | right | `can.move` | rights entry |
-| `orgChart:action.record_exit` Record exit | right | `can.exit` | rights entry |
-| `orgChart:field.position` Position | record | `isNew` | allowed: the employee form, opened from the org chart; explained under Employees |
-| `orgChart:action.verify_bank` Bank details checked | right | `can.bank` | rights entry |
-| `orgChart:field.sign_in` Signing in | record | `e.status !== 'exited' && (isNew ? can.create : can.edit)` | allowed: the employee form, opened from the org chart; explained under Employees |
-| `orgChart:action.new_secrets` New one-time PIN and password | record | `can.access && e.status !== 'exited'` | allowed: the employee form, opened from the org chart; explained under Employees |
-| `orgChart:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | allowed: the employee form, opened from the org chart; explained under Employees |
-| `orgChart:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | allowed: the employee form, opened from the org chart; explained under Employees |
 
 ## work_sites (Work sites) — done
 

@@ -695,7 +695,7 @@ var HELP_TOPICS = [
       ['The vendor is not in the list', 'Add it from the order with Vendor not in the list? Add it. It can be ordered from once it is verified and approved (a temporary vendor is allowed only on an emergency order).'],
       ['"Purchase track" is missing', 'It shows only when your company uses more than one way of buying, and not on an order made from a quote. Otherwise every order goes the usual way. If you need spot or emergency buying, ask your manager or the Super admin.', ['poForm:field.track']],
       ['Ordering job work', 'When your company sends goods out for processing (job work), the order form says the line is the processed item you get back. If you never see this, job work is not switched on for your company; ask your manager.', ['poForm:msg.po_job_work']],
-      ['It says it is over the budget', 'If your company keeps budgets, an order that goes over its budget shows a note when you send it. When the company only warns, tap Go ahead and say why. When it stops spending, tap Ask for it to be allowed: the owner or GM decides.', ['poForm:x.why', 'poForm:x.go_ahead', 'poForm:x.ask_allow']],
+      ['It says it is over the budget', 'If your company keeps budgets, an order that goes over its budget shows a note when you send it. When the company only warns, tap Go ahead and say why. When it stops spending, tap Ask for it to be allowed: the owner or GM decides.'],
       ['Ordering in another currency', 'For an import, pick the currency and give the rupees for one unit of it in Rupees for one. The currency choice shows only when your company buys and sells in other currencies; ask your manager.', ['poForm:x.rate']],
       ['Adding a vendor or an item from the order', 'Tap Vendor not in the list? Add it, or Item not in the list? Add it, and fill the short form. The Selling rate box shows only for people allowed to set prices; leave it for them. Accounts checks a new vendor and the item\'s GST before it can be ordered.', ['poForm:field.supplies_as', 'poForm:field.rate']]
     ],
@@ -1587,12 +1587,15 @@ var HELP_TOPICS = [
       ['E-invoice and e-way bill', 'Tick the bills, make the file, upload it on the portal, and bring back its answer. The number and QR are printed on the bill.']
     ],
     ifs: [
-      ['A filed return had a wrong GSTIN', 'Open Corrections in a month not filed yet, pick the document and enter the right one. A wrong value or tax needs a credit note instead.'], ['You file every quarter', 'Set the first month under Settings, Payments. The two first months then show the IFF file and PMT-06; the set-off is in the last.'], ['A bill is not in GSTR-2B', 'Its credit is held back. Ask the supplier to file it; it matches when a later GSTR-2B has it.'],
+      ['A filed return had a wrong GSTIN', 'Open Corrections in a month not filed yet, pick the document and enter the right one. A wrong value or tax needs a credit note instead.'],
+      ['You file every quarter', 'Set the first month under Settings, Payments. The two first months then show the IFF file and PMT-06; the set-off is in the last.'],
+      ['A bill is not in GSTR-2B', 'Its credit is held back. Ask the supplier to file it; it matches when a later GSTR-2B has it.'],
       ['The books differ from the return', 'Find a hand entry on a GST ledger, or a document dated in another month.'],
       ['Something changed after the set-off', 'Before filing, undo the set-off and post it again. After filing, correct it in a later month.'],
       ['The portal refuses the file', 'Note the line it names, correct the party, HSN or number, and make the file again.'],
-      ['A bill is still unpaid 180 days after its date', 'Each night the input GST on the unpaid part is held back (rule 37) and shows in GSTR-3B; it comes back as the bill is paid. The interest on it is worked out on the GSTR-3B set-off: check it, tap Use this, or type the figure your CA gives in Interest.'],
-      ['Goods sent to a branch with another GSTIN need an e-invoice', 'Their tax invoice (TI) is listed on E-invoice and e-way bill beside the bills, marked Transfer: the receiving branch is the buyer. Put it in the file for the portal and bring the answer back as for a bill; the IRN then shows on the transfer. If the transfer is cancelled, cancel the IRN on the portal within 24 hours.']
+      ['A bill is still unpaid 180 days after its date', 'Each night the input GST on the unpaid part is held back (rule 37) and shows in GSTR-3B; it comes back as the bill is paid. The interest on it is worked out on the GSTR-3B set-off: check it, tap Use this, or type the figure your CA gives in Interest.', ['gstReturns:x.use_this']],
+      ['Goods sent to a branch with another GSTIN need an e-invoice', 'Their tax invoice (TI) is listed on E-invoice and e-way bill beside the bills, marked Transfer: the receiving branch is the buyer. Put it in the file for the portal and bring the answer back as for a bill; the IRN then shows on the transfer. If the transfer is cancelled, cancel the IRN on the portal within 24 hours.'],
+      ['A button is missing', 'Bring in GSTR-2B, Match again, Match with our bill and Take the match off show to people who match the input credit. Post the set-off, Mark filed and Correct a document show only to the person allowed to post returns, usually the Accounts Manager; a quarterly filer posts the set-off in the quarter\'s last month. The e-invoice buttons (IRN, e-way bill number, the portal files) show to people who prepare e-invoices. The portal files need the branch\'s GSTIN.', ['*right', 'gstReturns:x.json', 'gstReturns:x.filed', 'gstReturns:x.bring_2b', 'gstReturns:x.match_2b', 'gstReturns:x.link', 'gstReturns:x.unmatch', 'gstReturns:x.post_setoff', 'gstReturns:x.am_new', 'gstReturns:x.transfer', 'gstReturns:x.irn', 'gstReturns:x.eway_no', 'gstReturns:x.einv_file', 'gstReturns:x.eway_file']]
     ],
     tips: ['Have your CA check the first month before filing.'],
     rel: ['bank_recon', 'expense_bills', 'finals'] },
@@ -1611,7 +1614,8 @@ var HELP_TOPICS = [
     ifs: [
       ['A challan was recorded wrongly', 'The Accounts Manager cancels it with a reason, as long as the quarter is not filed.'],
       ['A customer kept TDS back but it is not in the statement', 'Ask them for the challan and the certificate; they may have used a wrong PAN.'],
-      ['The payment code is missing', 'Take it from the official list and enter it under Sections and payment codes.']
+      ['The payment code is missing', 'Take it from the official list and enter it under Sections and payment codes.'],
+      ['A button is missing', 'Record a challan, Match and Take the match off show to people in Accounts who look after TDS. Cancel this challan shows only to the Accounts Manager, not the Accountant. Certificate given shows to people who issue certificates. The TCS set-up (items and customers) is changed only by those allowed to keep it.', ['*right', 'tdsReturns:x.record', 'tdsReturns:x.cancel', 'tdsReturns:x.give', 'tdsReturns:x.match', 'tdsReturns:x.unmatch', 'tdsReturns:ecl.remove', 'tdsReturns:field.item', 'tdsReturns:field.customer']]
     ],
     tips: ['Salary TDS is paid from Payroll and returned under Statutory returns.'],
     rel: ['expense_bills', 'collect', 'statutory'] },
@@ -1633,7 +1637,7 @@ var HELP_TOPICS = [
       ['A part was added to a machine', 'Tick its bill under To capitalise and tap Add to an asset.'],
       ['The useful life changed', 'Open the asset, tap Change life or method. It counts from the day you give; what is already posted stays.'],
       ['The register and the ledgers differ', 'An old asset is missing here or in Opening balances, or a voucher was made to the ledger directly.'],
-      ['A button is missing', 'Add an asset we already had, Add a class, Save the run and Start a check show to people in Accounts allowed to keep assets. Post shows on a depreciation run to someone other than the person who saved it; Cancel this run on a draft, or on the latest posted run for the person who posts. Found and Scan a tag show to the people doing an open asset check.', ['*right', 'fixedAssets:x.add_opening', 'fixedAssets:x.save_run', 'fixedAssets:x.post', 'fixedAssets:x.cancel_run', 'fixedAssets:x.scan_found', 'fixedAssets:x.found', 'fixedAssets:x.new_check', 'fixedAssets:x.add_class', 'fixedAssets:x.add']]
+      ['A button is missing', 'Add an asset we already had, Add a class, Save the run and Start a check show to people in Accounts allowed to keep assets. Post shows on a depreciation run to someone other than the person who saved it; Cancel this run on a draft, or on the latest posted run for the person who posts. Found and Scan a tag show to the people doing an open asset check.', ['*right', 'fixedAssets:x.add_opening', 'fixedAssets:x.save_run', 'fixedAssets:x.post', 'fixedAssets:x.cancel_run', 'fixedAssets:x.scan_found', 'fixedAssets:x.found', 'fixedAssets:x.new_check', 'fixedAssets:x.add_class', 'fixedAssets:x.add', 'fixedAssets:x.post_all']]
     ],
     tips: ['An asset kept by a person shows in their clearance when they leave.'],
     rel: ['opening', 'vouchers', 'finals'] },
@@ -1650,11 +1654,13 @@ var HELP_TOPICS = [
       ['Year end', 'When the year is over and the list is done, the Accounts Manager locks the year. Then someone in management closes it.']
     ],
     ifs: [
-      ['The app has become slow after some years', 'On Year end, set aside a closed year that ended more than a year ago. Nothing is deleted and old reports still open; Bring the old years back undoes it.'], ['An entry was forgotten in a locked month', 'The Accounts Manager opens the month again with a reason, and locks it after.'],
+      ['The app has become slow after some years', 'On Year end, set aside a closed year that ended more than a year ago. Nothing is deleted and old reports still open; Bring the old years back undoes it.'],
+      ['An entry was forgotten in a locked month', 'The Accounts Manager opens the month again with a reason, and locks it after.'],
       ['The auditor wants a change after closing', 'Management opens the year again with a reason; make the entry, lock and close again.'],
       ['A recurring voucher was not made', 'The reason is shown beside it and sent to Accounts. Put it right and tap Start again.'],
       ['The year carries no gratuity cost', 'Open Staff provisions, pick the last day under Gratuity and tap Bring the provision up to date. Someone else in Accounts posts it; only the change is posted.'],
-      ['Earned leave not yet taken is not in the books', 'Open Staff provisions and bring Leave encashment up to date for the last day. It counts earned leave and leave marked encashable, at the day\'s wages (wages ÷ 26, or ÷ 30 on calendar days); someone else in Accounts posts it, and only the change is posted.']
+      ['Earned leave not yet taken is not in the books', 'Open Staff provisions and bring Leave encashment up to date for the last day. It counts earned leave and leave marked encashable, at the day\'s wages (wages ÷ 26, or ÷ 30 on calendar days); someone else in Accounts posts it, and only the change is posted.'],
+      ['A button is missing', 'Lock and Open again show to the Accounts Manager and the owner. Close the year, Open the year again and Bring the old years back show to the owner or GM; the person who locked the year does not close it. Spread a prepaid expense and Stop show to people who keep recurring vouchers; Post shows on a draft made by someone else. Open the new year shows to people allowed to set up years.', ['*right', 'periodEnd:x.unlock', 'periodEnd:x.lock', 'periodEnd:x.spread', 'periodEnd:x.stop', 'periodEnd:x.post', 'periodEnd:x.new_year', 'periodEnd:x.close_go', 'periodEnd:x.unlock_year', 'periodEnd:x.reopen', 'periodEnd:x.aside_back']]
     ],
     tips: ['The new year and its files are made by themselves. Work goes on from 1 April while last year is still being finished.'],
     rel: ['vouchers', 'finals', 'fixed_assets'] },
@@ -1673,7 +1679,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The audit takes longer', 'Change the end date, or give the access again after it ended.'],
       ['The auditor must see one more screen', 'Show it to them: their access is fixed, so that it stays read-only.'],
-      ['A party has no e-mail', 'Print its letter, or add the e-mail under Parties first.']
+      ['A party has no e-mail', 'Print its letter, or add the e-mail under Parties first.'],
+      ['A button is missing', 'Raise a query shows to the auditor and to Accounts. Close the query shows to the person who raised it and to the auditor. On balance confirmations, Their balance and Record the reply show to Accounts once a confirmation has been sent.', ['*right', 'auditRoom:x.ask', 'auditRoom:x.close', 'auditRoom:x.their', 'auditRoom:x.reply']]
     ],
     tips: ['The limits of the scrutiny are under Settings, Audit.'],
     rel: ['finals', 'books', 'period_end'] },
@@ -1714,7 +1721,7 @@ var HELP_TOPICS = [
       ['A wrong entry was posted', 'Open the loan and tap Undo the last entry; give the reason.'],
       ['We gave the loan', 'Tap Given at the top. It works the same way round the other side: enter the TDS the borrower kept back; Write off what will not come back.'],
       ['The lender is a director or another person', 'Add them as a vendor with the PAN and pick the TDS on interest.'],
-      ['A button is missing', 'The entry buttons (Loan received or given out, Instalment received, Interest, Write off) show on an approved loan to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'borView:x.give', 'borView:x.get_in', 'borView:x.write_off', 'borView:x.interest', 'borView:x.entries', 'borView:action.post', 'borView:x.undo', 'borrowings:x.post_all']]
+      ['A button is missing', 'The entry buttons (Loan received or given out, Instalment received, Interest, Write off) show on an approved loan to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'borView:x.give', 'borView:x.get_in', 'borView:x.write_off', 'borView:x.interest', 'borView:x.entries', 'borView:action.post', 'borView:x.undo', 'borrowings:x.post_all', 'borrowings:x.int_make']]
     ],
     tips: ['Overdraft and cash credit are bank accounts; their interest comes from the bank statement.', 'Loans of ₹20,000 or more are not taken or paid back in cash.'],
     rel: ['finals', 'period_end', 'tds_returns'] },
@@ -1734,7 +1741,7 @@ var HELP_TOPICS = [
       ['We had it before DigiTrans', 'Tick We had this before DigiTrans. Nothing is posted: enter the same cost under Opening balances.'],
       ['The deposit was broken early', 'Redeem it with the interest the bank paid. What was booked too much is taken back by itself.'],
       ['TDS was kept without any payment', 'Enter Interest received with the same amount as interest and as TDS.'],
-      ['A button is missing', 'Buy and the other entries show on an approved investment to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'ivView:x.buy', 'ivView:x.entries', 'ivView:action.post', 'ivView:x.undo', 'investments:x.post_all']]
+      ['A button is missing', 'Buy and the other entries show on an approved investment to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'ivView:x.buy', 'ivView:x.entries', 'ivView:action.post', 'ivView:x.undo', 'investments:x.post_all', 'investments:x.int_make']]
     ],
     tips: ['TDS kept back is matched with the tax statement under TDS and TCS.'],
     rel: ['borrowings', 'finals', 'period_end'] },
@@ -1752,7 +1759,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The money is more than the bills', 'The rest waits on account and the next bill in that currency takes it.'],
       ['Bringing the money in is late', 'The bill is marked. The number of months is under Settings, Payments.'],
-      ['A purchase order in a currency changes', 'It is not amended: close it short and make a new one.']
+      ['A purchase order in a currency changes', 'It is not amended: close it short and make a new one.'],
+      ['A button is missing', 'Money received shows to people who record receipts and Money paid to people who record payments. At month end, Make the journal shows to Accounts once every currency has a rate for the day and there is a gain or loss to book.', ['*right', 'forex:x.receive', 'forex:x.pay', 'forex:x.reval_make']]
     ],
     tips: ['Rupee receipts and payments do not touch these bills.'],
     rel: ['order', 'buy', 'finals'] },
