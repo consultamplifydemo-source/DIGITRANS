@@ -103,6 +103,11 @@ if (require.main === module) {
     if (miss.length) bad(id + ': ' + miss.length + ' control(s) not explained: ' + miss.map(x => x.key + ' [' + x.kind + ']').join(', ')); else ok(id + ': all ' + xs.length + ' conditional controls explained');
     (t.ifs || []).forEach(f => (f[2] || []).forEach(k => { if (k !== '*right' && !keysAll.has(k)) bad(id + ': the entry "' + f[0] + '" names ' + k + ', which is not on its screens any more'); }));
   });
+  // Drop 18.6: every topic is checked, and every screen with conditional controls belongs to a topic
+  const notDone = topics.filter(t => !ctx.HELP_AUDIT_DONE.includes(t.id)).map(t => t.id);
+  if (notDone.length) bad('topics not checked (add them to HELP_AUDIT_DONE once their controls are explained): ' + notDone.join(', ')); else ok('every one of the ' + topics.length + ' topics is checked');
+  const owned = new Set(topics.flatMap(t => t.pages || [])), orphan = Object.keys(byPage).filter(p => !owned.has(p));
+  if (orphan.length) bad('screens with conditional controls that no topic opens (add the page to a topic\'s pages): ' + orphan.join(', ')); else ok('every screen with conditional controls belongs to a topic');
   const titles = t => (t.steps || []).concat(t.ifs || []).map(x => x[0]);
   ctx.HELP_HOWTO.forEach(h => {
     const t = topics.find(x => x.id === h.topic);

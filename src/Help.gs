@@ -1414,7 +1414,8 @@ var HELP_TOPICS = [
       ['I cannot go on', 'Tap Waiting for something and say what. The giver is told.'],
       ['It is not for me', 'Tap Pass on, pick the person and say why.'],
       ['It comes every month', 'Pick how it repeats. The next one is made when you finish this one.'],
-      ['Who sees my tasks', 'You, the giver, those told, the project, your line manager, the owner and GM. A task you give yourself, outside a project, only you see.']
+      ['Who sees my tasks', 'You, the giver, those told, the project, your line manager, the owner and GM. A task you give yourself, outside a project, only you see.', ['taskView:x.private']],
+      ['A button is missing', 'New task and New project show to people allowed to give tasks. Billing and Project finished show on a project to its leader and to the people who look after its billing.', ['*right', 'tasks:x.new_project', 'tasks:x.new', 'projectView:x.new', 'projectView:x.billing', 'projectView:x.close_project']]
     ],
     tips: ['Each morning one notice says what is due, late or to be checked.'],
     rel: ['messages', 'approve', 'notices'] },
@@ -1429,9 +1430,9 @@ var HELP_TOPICS = [
       ['See new ones', 'Home shows how many conversations have something new. An open one looks again every minute; Look again does it now.']
     ],
     ifs: [
-      ['I sent it by mistake', 'Tap the back arrow under it within 15 minutes.'],
-      ['It is work to be done', 'Tap the task sign under the message: it becomes a task.'],
-      ['Who can read it', 'A message to a person or group: only the people in it, here. One about a record: everyone who may see that record.']
+      ['I sent it by mistake', 'Tap the back arrow under it within 15 minutes.', ['talkView:x.take_back']],
+      ['It is work to be done', 'Tap the task sign under the message: it becomes a task.', ['talkView:x.make_task']],
+      ['Who can read it', 'A message to a person or group: only the people in it, here. One about a record: everyone who may see that record.', ['talkView:x.members']]
     ],
     tips: ['It is not instant like a phone chat. For something urgent, call.'],
     rel: ['tasks', 'announcements'] },
@@ -1445,8 +1446,9 @@ var HELP_TOPICS = [
       ['See who read it', 'Open it: those who have not read it are listed first.']
     ],
     ifs: [
-      ['It has a mistake', 'Tap Withdraw and make a new one. A published one is not changed.'],
-      ['It is only for some days', 'Enter the last day under Show until.']
+      ['It has a mistake', 'Tap Withdraw and make a new one. A published one is not changed.', ['annView:x.withdraw']],
+      ['It is only for some days', 'Enter the last day under Show until.'],
+      ['"New announcement" is missing', 'Only the owner, the General Manager and HR make announcements. Ask one of them.', ['*right', 'announcements:x.new']]
     ],
     tips: ['Ask to confirm only what people must really know.'],
     rel: ['messages', 'notices'] },
@@ -1482,7 +1484,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['It is no longer used', 'Tap Put away with the reason. It can be brought back.'],
-      ['A licence turns red', 'It is to be renewed, or has lapsed.']
+      ['A licence turns red', 'It is to be renewed, or has lapsed.'],
+      ['A button is missing', 'Add a document, New version, Add a licence and Bring back show only to people who manage the company\'s documents. Ask your manager.', ['*right', 'records:x.new', 'recordView:x.new_ver', 'recordView:x.back', 'licences:x.new_lic']]
     ],
     tips: ['Everyone can add documents. Only the owner, GM and HR change those of others.'],
     rel: ['announcements', 'tasks'] },
@@ -1852,11 +1855,11 @@ var HELP_TOPICS = [
     ifs: [
       ['The party has no PAN or another document', 'Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals.'],
       ['A party with the same details exists', 'Use that one, unless it really is a separate business.'],
-      ['Credit limit, payment days, TDS', 'These are set by Accounts.'],
-      ['Group companies or branches should share one limit', 'Accounts makes one under Parties › Shared credit limits and adds the customers. Each order is checked against what all of them owe and have on order together, and against the customer’s own limit when it has one.'],
+      ['Credit limit, payment days, TDS', 'These are set by Accounts.', ['partyForm:pt.add']],
+      ['Group companies or branches should share one limit', 'Accounts makes one under Parties › Shared credit limits and adds the customers. Each order is checked against what all of them owe and have on order together, and against the customer’s own limit when it has one.', ['parties:cg.title', 'partyForm:field.credit_group', 'creditGroups:cg.new', 'creditGroups:field.credit_limit']],
       ['I can change only the phones and emails', 'Your access allows saving contacts only.'],
-      ['A document has expired', 'Mark a document that runs out with This document expires and its Valid until date. The party is e-mailed before and on that date. Once it has expired, new orders, quotations, purchase orders and RFQs with them are stopped or only warned, as Settings says; what is already agreed carries on. Upload the renewed document to start again, or tap Ask to carry on: a manager allowed by Settings decides in Approvals.'],
-      ['Bank account, and the checks at entry', 'Add the party\'s bank account under Bank accounts, typing the number twice. The GST number, the PAN against the legal form, and the numbers on the GST certificate, PAN card and cheque are checked as you save. Files are read to see that they show the same; a difference is a warning. If Accounts sends the party back, the reason shows at the top: correct it and save.']
+      ['A document has expired', 'Mark a document that runs out with This document expires and its Valid until date. The party is e-mailed before and on that date. Once it has expired, new orders, quotations, purchase orders and RFQs with them are stopped or only warned, as Settings says; what is already agreed carries on. Upload the renewed document to start again, or tap Ask to carry on: a manager allowed by Settings decides in Approvals.', ['partyForm:dx.expires_on', 'partyForm:dx.ask']],
+      ['Bank account, and the checks at entry', 'Add the party\'s bank account under Bank accounts, typing the number twice. The GST number, the PAN against the legal form, and the numbers on the GST certificate, PAN card and cheque are checked as you save. Files are read to see that they show the same; a difference is a warning. If Accounts sends the party back, the reason shows at the top: correct it and save.', ['partyForm:pv.account_again']]
     ],
     rel: ['verify_parties', 'vendors', 'imports'] },
 
@@ -1876,9 +1879,10 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['The critical reorder alert', 'Tick Critical reorder alert on and set the level for items whose purchase cannot wait. The alert blinks.'],
-      ['The item has its own GST rate', 'Untick Take the GST rate from the HSN code and give its rate.'],
+      ['The item has its own GST rate', 'Untick Take the GST rate from the HSN code and give its rate.', ['itemForm:field.tax_follows_hsn']],
       ['Ordering in bags, keeping stock in kg', 'Orders, receipts, bills and deliveries can be in bags; stock, issues and counts stay in kg. The screen shows how many kg each line is. Rates, the MRP and the lowest price on the item are per stock unit.'],
-      ['The bag now holds a different amount', 'Change the number on the item. Orders already made keep the amount they were made with.']
+      ['The bag now holds a different amount', 'Change the number on the item. Orders already made keep the amount they were made with.'],
+      ['Some boxes are missing or greyed', 'Tax boxes are for Accounts and price boxes for people who set prices; others see them greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services.', ['itemForm:field.rate', 'itemForm:field.warranty_months', 'itemForm:field.reorder_level', 'itemForm:field.shelf_life_days', 'itemForm:field.inspect_on_arrival', 'itemForm:field.count_method', 'itemForm:field.lab_testable', 'itemForm:field.mfg_date']]
     ],
     rel: ['hsn', 'categories', 'stock_alerts'] },
 
@@ -1905,7 +1909,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A category under another', 'It carries the details of the category above it as well as its own.'],
-      ['A detail is no longer needed', 'Take it off. Items stop showing it; what was already filled in is kept.']
+      ['A detail is no longer needed', 'Take it off. Items stop showing it; what was already filled in is kept.'],
+      ['Nothing can be changed', 'Only people who keep the items add or change categories. Others see them read-only.', ['*right', 'categories:field.name']]
     ],
     rel: ['item', 'departments'] },
 
@@ -2028,7 +2033,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['I cannot change my own access', 'Nobody changes their own access.'],
-      ['I cannot allow a feature', 'You can only allow what you can do yourself.']
+      ['I cannot allow a feature', 'You can only allow what you can do yourself.'],
+      ['A button is missing', 'New and edit show only to people who look after users, usually your Super admin. People in other group companies shows to people who give access, once there is more than one company.', ['*right', 'users:action.new', 'users:action.edit', 'users:co.others']]
     ],
     rel: ['signin', 'employees'] },
 
@@ -2095,7 +2101,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Someone should not see the other company', 'Give them no role there. A person sees only the companies where they hold a role.'],
-      ['The GST rates or kinds of business', 'These are kept for the whole group, so a change shows in every company.']
+      ['The GST rates or kinds of business', 'These are kept for the whole group, so a change shows in every company.'],
+      ['A button is missing', 'Add a group company here and the company link show to people who keep the group companies. Add as a company here shows to the two Super admins only. Work in this company shows only for companies where you have a role.', ['*right', 'groups:co.add_as', 'groups:co.add', 'groups:ic.company_here', 'groups:co.go', 'branches:field.name']]
     ] }
   ,{ id: 'group_balances', g: 'accounts', tiles: ['group_balances'], icon: 'sync_alt', pages: ['groupBalances'], t: 'Trading with group companies and group balances',
     kw: 'inter-company intercompany group company balance reconcile reconciliation due to due from settle settlement transfer gratuity bill from group company order from group company arms length',
@@ -2723,7 +2730,22 @@ var HELP_HOWTO = [
   { id: 'h_new_emp', topic: 'employees', step: 'Add an employee', q: 'How do I add a new employee?', kw: 'new employee joining staff add' },
   { id: 'h_run_payroll', topic: 'payroll', step: 'Calculate', q: 'How do I run this month\'s payroll?', kw: 'payroll salary run month' },
   { id: 'h_team_requests', topic: 'team_attendance', step: 'Requests', q: 'Where do I approve my team\'s requests?', kw: 'approve team requests leave correction' },
-  { id: 'h_hire', topic: 'recruitment', step: 'Ask to hire', q: 'I need a new person in my team', kw: 'hire recruit vacancy new person' }
+  { id: 'h_hire', topic: 'recruitment', step: 'Ask to hire', q: 'I need a new person in my team', kw: 'hire recruit vacancy new person' },
+  { id: 'h_forgot_pin', topic: 'signin', step: 'I forgot my PIN and password', q: 'I forgot my PIN', kw: 'forgot pin password sign in' },
+  { id: 'h_pin_refused', topic: 'signin', step: 'I typed the wrong PIN', q: 'My PIN is not accepted', kw: 'wrong pin locked sign in' },
+  { id: 'h_approve', topic: 'approve', step: 'Open the list', q: 'Where do I approve requests?', kw: 'approve approval request decide' },
+  { id: 'h_new_party', topic: 'party', step: 'Start', q: 'How do I add a new customer or vendor?', kw: 'new customer vendor supplier party add' },
+  { id: 'h_new_item', topic: 'item', step: 'Start', q: 'How do I add a new item?', kw: 'new item product material add' },
+  { id: 'h_gst_rate', topic: 'hsn', step: 'Set or check a rate', q: 'How do I set the GST rate of an item?', kw: 'gst rate hsn sac tax' },
+  { id: 'h_import', topic: 'imports', step: 'Download the format', q: 'How do I bring masters in from Excel?', kw: 'import excel upload masters' },
+  { id: 'h_new_user', topic: 'users', step: 'Add a user', q: 'How do I give someone a sign-in?', kw: 'user sign in access new login' },
+  { id: 'h_reset_user', topic: 'users', step: 'Reset', q: 'Someone forgot their PIN: how do I reset it?', kw: 'reset pin forgot user' },
+  { id: 'h_logo', topic: 'company', step: 'Logo and colours', q: 'How do I put our logo on documents?', kw: 'logo colours brand company' },
+  { id: 'h_numbers', topic: 'numbers', step: 'Pick a document', q: 'How do I change how bill numbers look?', kw: 'number format series bill number' },
+  { id: 'h_send_pdf', topic: 'send_docs', step: 'Open the document', q: 'How do I send a bill or order as a PDF?', kw: 'pdf send email whatsapp document' },
+  { id: 'h_task', topic: 'tasks', step: 'Give a task', q: 'How do I give someone a task?', kw: 'task assign work to do' },
+  { id: 'h_announce', topic: 'announcements', step: 'Make one', q: 'How do I tell everyone something?', kw: 'announcement notice everyone tell' },
+  { id: 'h_switch_co', topic: 'group_entities', step: 'Switch company', q: 'How do I work in another group company?', kw: 'switch company group other' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
@@ -2742,6 +2764,9 @@ var HELP_AUDIT_DONE = ['request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'bank_recon', 'cheques', 'gst_returns', 'tds_returns', 'fixed_assets', 'period_end', 'audit_room', 'budgets', 'borrowings', 'investments', 'forex', 'consol',
   'landed', 'verify_parties', 'group_balances', 'disputes', 'debit_notes', 'jobwork', 'scores',
   'payroll', 'overtime', 'recruitment', 'recruitment_outside', 'recruitment_setup', 'pay_setup', 'team_attendance', 'att_setup', 'employees', 'org_chart',
-  'work_sites', 'profile_changes', 'exits', 'statutory', 'my_profile', 'my_attendance', 'my_leave', 'my_pay', 'my_exit', 'exp_claims', 'timesheets'];
+  'work_sites', 'profile_changes', 'exits', 'statutory', 'my_profile', 'my_attendance', 'my_leave', 'my_pay', 'my_exit', 'exp_claims', 'timesheets',
+  'start', 'signin', 'screens', 'notices', 'help', 'approve', 'tasks', 'messages', 'announcements', 'send_docs', 'records', 'party', 'item', 'hsn',
+  'categories', 'imports', 'mis', 'registers', 'group_report', 'copy_system', 'reset_system', 'company', 'job_roles', 'users', 'settings', 'departments',
+  'numbers', 'archive', 'switches', 'edit_log', 'group_entities'];
 
 var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true }, 'help.topic': { fn: apiHelpTopic_, allowMustChange: true } };

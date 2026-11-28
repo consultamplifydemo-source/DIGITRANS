@@ -1,0 +1,136 @@
+// Drop 18.6 Help content: masters, admin, reports and the everyday topics (sign-in, notices, approvals, tasks, messages,
+// announcements, documents). The last group: with it every topic is checked. Kept here as the record of what was written and why.
+const E = (en, hi, ml, keys) => ({ en, hi, ml, keys });
+const ARCH = 'the archive banner or button (Archive topic)';
+module.exports = {
+  topics: {
+    tasks: {
+      keys: { 'Who sees my tasks': ['taskView:x.private'] },
+      add: [E(
+        ['A button is missing', 'New task and New project show to people allowed to give tasks. Billing and Project finished show on a project to its leader and to the people who look after its billing.'],
+        ['कोई बटन नहीं दिख रहा', 'नया काम और नया प्रोजेक्ट उन्हें दिखते हैं जिन्हें काम देने की अनुमति है। बिलिंग और प्रोजेक्ट पूरा प्रोजेक्ट पर उसके प्रमुख और उसकी बिलिंग देखने वालों को दिखते हैं।'],
+        ['ഒരു ബട്ടൺ കാണുന്നില്ല', 'പുതിയ ജോലി, പുതിയ പ്രോജക്ട് എന്നിവ ജോലി ഏൽപ്പിക്കാൻ അനുമതിയുള്ളവർക്ക് കാണും. ബില്ലിങ്, പ്രോജക്ട് പൂർത്തിയായി എന്നിവ പ്രോജക്ടിൽ അതിന്റെ നേതാവിനും ബില്ലിങ് നോക്കുന്നവർക്കും കാണും.'],
+        ['*right', 'tasks:x.new_project', 'tasks:x.new', 'projectView:x.new', 'projectView:x.billing', 'projectView:x.close_project'])] },
+    messages: { keys: {
+      'I sent it by mistake': ['talkView:x.take_back'],
+      'It is work to be done': ['talkView:x.make_task'],
+      'Who can read it': ['talkView:x.members']
+    } },
+    announcements: {
+      keys: { 'It has a mistake': ['annView:x.withdraw'] },
+      add: [E(
+        ['"New announcement" is missing', 'Only the owner, the General Manager and HR make announcements. Ask one of them.'],
+        ['"नई घोषणा" नहीं दिख रहा', 'घोषणाएँ केवल मालिक, महाप्रबंधक और HR बनाते हैं। उनमें से किसी से कहें।'],
+        ['"പുതിയ അറിയിപ്പ്" കാണുന്നില്ല', 'ഉടമയും ജനറൽ മാനേജരും HR-ഉം മാത്രമേ അറിയിപ്പുകൾ ഉണ്ടാക്കൂ. അവരിൽ ഒരാളോട് പറയുക.'],
+        ['*right', 'announcements:x.new'])] },
+    records: { add: [E(
+      ['A button is missing', 'Add a document, New version, Add a licence and Bring back show only to people who manage the company\'s documents. Ask your manager.'],
+      ['कोई बटन नहीं दिख रहा', 'दस्तावेज़ जोड़ें, नया संस्करण, लाइसेंस जोड़ें और वापस लाएँ केवल उन्हें दिखते हैं जो कंपनी के दस्तावेज़ सँभालते हैं। अपने मैनेजर से पूछें।'],
+      ['ഒരു ബട്ടൺ കാണുന്നില്ല', 'രേഖ ചേർക്കുക, പുതിയ പതിപ്പ്, ലൈസൻസ് ചേർക്കുക, തിരികെ കൊണ്ടുവരിക എന്നിവ കമ്പനിയുടെ രേഖകൾ കൈകാര്യം ചെയ്യുന്നവർക്ക് മാത്രമേ കാണൂ. മാനേജരോട് ചോദിക്കുക.'],
+      ['*right', 'records:x.new', 'recordView:x.new_ver', 'recordView:x.back', 'licences:x.new_lic'])] },
+    party: { keys: {
+      'Group companies or branches should share one limit': ['parties:cg.title', 'partyForm:field.credit_group', 'creditGroups:cg.new', 'creditGroups:field.credit_limit'],
+      'Credit limit, payment days, TDS': ['partyForm:pt.add'],
+      'Bank account, and the checks at entry': ['partyForm:pv.account_again'],
+      'A document has expired': ['partyForm:dx.expires_on', 'partyForm:dx.ask']
+    } },
+    item: {
+      keys: { 'The item has its own GST rate': ['itemForm:field.tax_follows_hsn'] },
+      add: [E(
+        ['Some boxes are missing or greyed', 'Tax boxes are for Accounts and price boxes for people who set prices; others see them greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services.'],
+        ['कुछ बॉक्स नहीं दिख रहे या धूसर हैं', 'कर के बॉक्स लेखा विभाग के लिए हैं और दाम के बॉक्स दाम तय करने वालों के लिए; बाकी को वे धूसर दिखते हैं। स्टॉक, गुणवत्ता, लैब और समाप्ति के बॉक्स तभी दिखते हैं जब आपकी कंपनी DigiTrans के वे हिस्से उपयोग करती है, और सेवाओं के लिए नहीं।'],
+        ['ചില ബോക്സുകൾ കാണുന്നില്ല അല്ലെങ്കിൽ മങ്ങിയിരിക്കുന്നു', 'നികുതി ബോക്സുകൾ അക്കൗണ്ട്സിനും വില ബോക്സുകൾ വില നിശ്ചയിക്കുന്നവർക്കുമാണ്; മറ്റുള്ളവർക്ക് അവ മങ്ങിയതായി കാണും. സ്റ്റോക്ക്, ഗുണനിലവാരം, ലാബ്, കാലാവധി ബോക്സുകൾ നിങ്ങളുടെ കമ്പനി DigiTrans-ന്റെ ആ ഭാഗങ്ങൾ ഉപയോഗിക്കുമ്പോൾ മാത്രമേ കാണൂ, സേവനങ്ങൾക്ക് കാണില്ല.'],
+        ['itemForm:field.rate', 'itemForm:field.warranty_months', 'itemForm:field.reorder_level', 'itemForm:field.shelf_life_days', 'itemForm:field.inspect_on_arrival', 'itemForm:field.count_method', 'itemForm:field.lab_testable', 'itemForm:field.mfg_date'])] },
+    categories: { add: [E(
+      ['Nothing can be changed', 'Only people who keep the items add or change categories. Others see them read-only.'],
+      ['कुछ बदला नहीं जा सकता', 'श्रेणियाँ केवल वे लोग जोड़ते या बदलते हैं जो वस्तुएँ रखते हैं। बाकी लोग उन्हें केवल देख सकते हैं।'],
+      ['ഒന്നും മാറ്റാനാവുന്നില്ല', 'ഇനങ്ങൾ സൂക്ഷിക്കുന്നവർക്ക് മാത്രമേ വിഭാഗങ്ങൾ ചേർക്കാനോ മാറ്റാനോ കഴിയൂ. മറ്റുള്ളവർക്ക് കാണാൻ മാത്രം.'],
+      ['*right', 'categories:field.name'])] },
+    users: { add: [E(
+      ['A button is missing', 'New and edit show only to people who look after users, usually your Super admin. People in other group companies shows to people who give access, once there is more than one company.'],
+      ['कोई बटन नहीं दिख रहा', 'नया और बदलें केवल उपयोगकर्ता देखने वालों को दिखते हैं, आमतौर पर आपके सुपर एडमिन। दूसरी समूह कंपनियों के लोग पहुँच देने वालों को दिखता है, जब एक से ज़्यादा कंपनी हो।'],
+      ['ഒരു ബട്ടൺ കാണുന്നില്ല', 'പുതിയത്, തിരുത്തുക എന്നിവ ഉപയോക്താക്കളെ നോക്കുന്നവർക്ക്, സാധാരണ സൂപ്പർ അഡ്മിന്, മാത്രമേ കാണൂ. ഒന്നിലധികം കമ്പനികൾ ഉണ്ടെങ്കിൽ, മറ്റ് ഗ്രൂപ്പ് കമ്പനികളിലെ ആളുകൾ എന്നത് പ്രവേശനം നൽകുന്നവർക്ക് കാണും.'],
+      ['*right', 'users:action.new', 'users:action.edit', 'users:co.others'])] },
+    group_entities: { add: [E(
+      ['A button is missing', 'Add a group company here and the company link show to people who keep the group companies. Add as a company here shows to the two Super admins only. Work in this company shows only for companies where you have a role.'],
+      ['कोई बटन नहीं दिख रहा', 'यहाँ समूह कंपनी जोड़ें और कंपनी का लिंक उन्हें दिखते हैं जो समूह कंपनियाँ रखते हैं। यहाँ कंपनी के रूप में जोड़ें केवल दोनों सुपर एडमिन को दिखता है। इस कंपनी में काम करें केवल उन कंपनियों के लिए दिखता है जहाँ आपकी भूमिका है।'],
+      ['ഒരു ബട്ടൺ കാണുന്നില്ല', 'ഇവിടെ ഗ്രൂപ്പ് കമ്പനി ചേർക്കുക, കമ്പനി ബന്ധം എന്നിവ ഗ്രൂപ്പ് കമ്പനികൾ സൂക്ഷിക്കുന്നവർക്ക് കാണും. ഇവിടെ കമ്പനിയായി ചേർക്കുക രണ്ട് സൂപ്പർ അഡ്മിൻമാർക്ക് മാത്രമേ കാണൂ. ഈ കമ്പനിയിൽ ജോലി ചെയ്യുക നിങ്ങൾക്ക് റോളുള്ള കമ്പനികൾക്ക് മാത്രമേ കാണൂ.'],
+      ['*right', 'groups:co.add_as', 'groups:co.add', 'groups:ic.company_here', 'groups:co.go', 'branches:field.name'])] }
+  },
+  howto: [
+    ['h_forgot_pin', 'signin', 'I forgot my PIN and password', 'I forgot my PIN', 'forgot pin password sign in',
+      'मैं अपना PIN भूल गया', 'PIN भूल गया', 'എന്റെ PIN മറന്നുപോയി', 'PIN മറന്നു'],
+    ['h_pin_refused', 'signin', 'I typed the wrong PIN', 'My PIN is not accepted', 'wrong pin locked sign in',
+      'मेरा PIN स्वीकार नहीं हो रहा', 'गलत PIN', 'എന്റെ PIN സ്വീകരിക്കുന്നില്ല', 'തെറ്റായ PIN'],
+    ['h_approve', 'approve', 'Open the list', 'Where do I approve requests?', 'approve approval request decide',
+      'अनुरोध कहाँ मंज़ूर करूँ?', 'मंज़ूरी अनुरोध', 'അപേക്ഷകൾ എവിടെ അംഗീകരിക്കാം?', 'അംഗീകാരം അപേക്ഷ'],
+    ['h_new_party', 'party', 'Start', 'How do I add a new customer or vendor?', 'new customer vendor supplier party add',
+      'नया ग्राहक या विक्रेता कैसे जोड़ूँ?', 'नया ग्राहक विक्रेता', 'പുതിയ ഉപഭോക്താവിനെയോ വെണ്ടറെയോ എങ്ങനെ ചേർക്കാം?', 'പുതിയ ഉപഭോക്താവ് വെണ്ടർ'],
+    ['h_new_item', 'item', 'Start', 'How do I add a new item?', 'new item product material add',
+      'नई वस्तु कैसे जोड़ूँ?', 'नई वस्तु', 'പുതിയ ഇനം എങ്ങനെ ചേർക്കാം?', 'പുതിയ ഇനം'],
+    ['h_gst_rate', 'hsn', 'Set or check a rate', 'How do I set the GST rate of an item?', 'gst rate hsn sac tax',
+      'वस्तु की GST दर कैसे तय करूँ?', 'GST दर HSN', 'ഒരു ഇനത്തിന്റെ GST നിരക്ക് എങ്ങനെ നിശ്ചയിക്കാം?', 'GST നിരക്ക് HSN'],
+    ['h_import', 'imports', 'Download the format', 'How do I bring masters in from Excel?', 'import excel upload masters',
+      'Excel से मास्टर कैसे लाऊँ?', 'आयात Excel', 'Excel-ൽ നിന്ന് മാസ്റ്ററുകൾ എങ്ങനെ കൊണ്ടുവരാം?', 'ഇറക്കുമതി Excel'],
+    ['h_new_user', 'users', 'Add a user', 'How do I give someone a sign-in?', 'user sign in access new login',
+      'किसी को साइन-इन कैसे दूँ?', 'उपयोगकर्ता साइन-इन', 'ഒരാൾക്ക് സൈൻ-ഇൻ എങ്ങനെ നൽകാം?', 'ഉപയോക്താവ് സൈൻ-ഇൻ'],
+    ['h_reset_user', 'users', 'Reset', 'Someone forgot their PIN: how do I reset it?', 'reset pin forgot user',
+      'किसी का PIN भूल गया: कैसे रीसेट करूँ?', 'PIN रीसेट', 'ഒരാൾ PIN മറന്നു: എങ്ങനെ റീസെറ്റ് ചെയ്യാം?', 'PIN റീസെറ്റ്'],
+    ['h_logo', 'company', 'Logo and colours', 'How do I put our logo on documents?', 'logo colours brand company',
+      'दस्तावेज़ों पर अपना लोगो कैसे लगाऊँ?', 'लोगो रंग', 'രേഖകളിൽ നമ്മുടെ ലോഗോ എങ്ങനെ ചേർക്കാം?', 'ലോഗോ നിറങ്ങൾ'],
+    ['h_numbers', 'numbers', 'Pick a document', 'How do I change how bill numbers look?', 'number format series bill number',
+      'बिल नंबर कैसे दिखें, यह कैसे बदलूँ?', 'नंबर प्रारूप', 'ബിൽ നമ്പറുകൾ കാണുന്ന രീതി എങ്ങനെ മാറ്റാം?', 'നമ്പർ രൂപം'],
+    ['h_send_pdf', 'send_docs', 'Open the document', 'How do I send a bill or order as a PDF?', 'pdf send email whatsapp document',
+      'बिल या ऑर्डर PDF के रूप में कैसे भेजूँ?', 'PDF भेजें', 'ബില്ലോ ഓർഡറോ PDF ആയി എങ്ങനെ അയയ്ക്കാം?', 'PDF അയയ്ക്കുക'],
+    ['h_task', 'tasks', 'Give a task', 'How do I give someone a task?', 'task assign work to do',
+      'किसी को काम कैसे दूँ?', 'काम सौंपें', 'ഒരാൾക്ക് ജോലി എങ്ങനെ ഏൽപ്പിക്കാം?', 'ജോലി ഏൽപ്പിക്കുക'],
+    ['h_announce', 'announcements', 'Make one', 'How do I tell everyone something?', 'announcement notice everyone tell',
+      'सबको कुछ कैसे बताऊँ?', 'घोषणा सबको', 'എല്ലാവരോടും ഒരു കാര്യം എങ്ങനെ അറിയിക്കാം?', 'അറിയിപ്പ് എല്ലാവരും'],
+    ['h_switch_co', 'group_entities', 'Switch company', 'How do I work in another group company?', 'switch company group other',
+      'दूसरी समूह कंपनी में कैसे काम करूँ?', 'कंपनी बदलें', 'മറ്റൊരു ഗ്രൂപ്പ് കമ്പനിയിൽ എങ്ങനെ ജോലി ചെയ്യാം?', 'കമ്പനി മാറ്റുക']
+  ],
+  allow: {
+    'signin:signin.password': 'the step Or use your password names it',
+    'notices:action.mark_read': 'shown while some notices are unread (the step Clear the list)',
+    'notices:action.open': 'shown on notices about a record',
+    'notices:action.go_list': 'shown on notices about a list',
+    'approvals:action.open': 'opens the party for document waivers and expiry exceptions',
+    'taskForm:x.project': 'asked once there are projects',
+    'talkView:x.older': 'offered when there are older messages',
+    'talkView:x.group_name': 'asked for groups only (the step Make a group)',
+    'talkView:x.leave': 'offered in groups only',
+    'annView:x.confirm': 'shown on announcements that ask everyone to confirm',
+    'licenceView:x.until': 'asked with a renewal (the step Renew)',
+    'mis:x.split': 'offered on figures that can be split',
+    'mis:msg.none': 'a note when nothing is saved yet',
+    'partyForm:field.email': 'asked for e-mail contacts',
+    'partyForm:field.whatsapp': 'asked for mobile numbers',
+    'partyForm:field.roles': 'shown while the party waits for verification, to people who verify it',
+    'partyForm:field.state': 'asked for addresses in India',
+    'partyForm:field.tds': 'asked for vendors in India (Credit limit, payment days, TDS)',
+    'partyForm:field.salesperson': 'asked once there is more than one price list',
+    'partyForm:field.status': 'asked once the customer is saved',
+    'partyForm:field.min_shelf_life_pct': 'asked when batches and expiry are switched on',
+    'partyForm:msg.arch_party_active': ARCH,
+    'partyForm:action.restore': ARCH,
+    'partyForm:action.retrieve': 'shown on documents with a file, to people who may open party files',
+    'partyForm:dx.label': 'asked for documents of the kind Other',
+    'creditGroups:field.status': 'asked when changing a saved limit',
+    'itemForm:field.checklist': 'shown once the item is saved',
+    'itemForm:msg.arch_item_active': ARCH,
+    'itemForm:field.from_store': 'asked when there is more than one store',
+    'itemForm:msg.approved': ARCH,
+    'itemForm:field.expiry': 'asked for items kept with an expiry date',
+    'hsn:msg.none': 'a note on an empty list',
+    'categories:sc.attr_title': 'shown once the category is saved (the step Details for this category)',
+    'catDetails:sc.attr_choices': 'asked for details of the kind Choice',
+    'imports:action.import_rows': 'the step Correct or import names it',
+    'company:action.remove_logo': 'shown once a logo is uploaded (the step Logo and colours)',
+    'company:action.logo_colours': 'shown once a logo is uploaded (the step Logo and colours)',
+    'users:field.status': 'asked when changing a saved user',
+    'numbers:msg.saved': 'a note after saving',
+    'modules:field.always_on': 'shown to DigiTrans, who switch modules on and off',
+    'groups:msg.none': 'a note on an empty list',
+    'groupReport:gr.open': 'shown on companies where you also work (the step Each company)'
+  }
+};

@@ -2,19 +2,19 @@
 
 Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 92, module 0, setting 115, record 61, other 182.
 
-## signin (Signing in: PIN and password)
+## signin (Signing in: PIN and password) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `signin:signin.password` Password | other | `S.pwMode` | — |
+| `signin:signin.password` Password | other | `S.pwMode` | allowed: the step Or use your password names it |
 
-## notices (Notices)
+## notices (Notices) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `notices:action.mark_read` Mark all as read | other | `rows.some(function (n) { return n.unread; })` | — |
-| `notices:action.open` Open | other | `opener` | — |
-| `notices:action.go_list` Go to the list | other | `page` | — |
+| `notices:action.mark_read` Mark all as read | other | `rows.some(function (n) { return n.unread; })` | allowed: shown while some notices are unread (the step Clear the list) |
+| `notices:action.open` Open | other | `opener` | allowed: shown on notices about a record |
+| `notices:action.go_list` Go to the list | other | `page` | allowed: shown on notices about a list |
 
 ## my_profile (My profile) — done
 
@@ -40,11 +40,11 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `requestForm:x.go_ahead` Go ahead | setting | `c.canGo` | entry |
 | `requestForm:x.ask_allow` Ask for it to be allowed | setting | `c.canAsk` | entry |
 
-## approve (Approvals: Waiting for you)
+## approve (Approvals: Waiting for you) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `approvals:action.open` Open | other | `(a.waiver // a.expiry)` | — |
+| `approvals:action.open` Open | other | `(a.waiver // a.expiry)` | allowed: opens the party for document waivers and expiry exceptions |
 
 ## my_attendance (Attendance: check in and out) — done
 
@@ -576,46 +576,46 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `pettyCash:x.top_up` Top up | setting | `d.canTopUp && a.float && a.spent > 0` | entry |
 | `pettyCash:x.set_up` Set up | setting | `d.canSetUp` | entry |
 
-## tasks (Tasks and projects)
+## tasks (Tasks and projects) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `tasks:x.new_project` New project | right | `d.can.create` | — |
-| `tasks:x.new` New task | right | `d.can.create` | — |
-| `taskView:x.private` Only you see this | other | `t.record` | — |
-| `taskForm:x.project` Project | record | `pj.length` | — |
-| `projectView:x.new` New task | record | `x.status === 'active' && d.can.create` | — |
-| `projectView:x.billing` Billing | setting | `x.canBill` | — |
-| `projectView:x.close_project` Project finished | right | `x.canEdit` | — |
+| `tasks:x.new_project` New project | right | `d.can.create` | entry |
+| `tasks:x.new` New task | right | `d.can.create` | entry |
+| `taskView:x.private` Only you see this | other | `t.record` | entry |
+| `taskForm:x.project` Project | record | `pj.length` | allowed: asked once there are projects |
+| `projectView:x.new` New task | record | `x.status === 'active' && d.can.create` | entry |
+| `projectView:x.billing` Billing | setting | `x.canBill` | entry |
+| `projectView:x.close_project` Project finished | right | `x.canEdit` | entry |
 
-## messages (Messages)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `talkView:x.members` People | other | `t.record` | — |
-| `talkView:x.older` Show older messages | other | `t.more` | — |
-| `talkView:x.take_back` Take back | other | `m.canTakeBack` | — |
-| `talkView:x.make_task` Make a task | other | `!m.gone && m.text && wkHas('tasks')` | — |
-| `talkView:x.group_name` Name of the group | other | `t.kind === 'group'` | — |
-| `talkView:x.leave` Leave the group | other | `t.kind === 'group'` | — |
-
-## announcements (Announcements)
+## messages (Messages) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `announcements:x.new` New announcement | right | `d.can` | — |
-| `annView:x.confirm` I have read and understood | other | `a.canConfirm` | — |
-| `annView:x.withdraw` Withdraw | other | `a.canWithdraw` | — |
+| `talkView:x.members` People | other | `t.record` | entry |
+| `talkView:x.older` Show older messages | other | `t.more` | allowed: offered when there are older messages |
+| `talkView:x.take_back` Take back | other | `m.canTakeBack` | entry |
+| `talkView:x.make_task` Make a task | other | `!m.gone && m.text && wkHas('tasks')` | entry |
+| `talkView:x.group_name` Name of the group | other | `t.kind === 'group'` | allowed: asked for groups only (the step Make a group) |
+| `talkView:x.leave` Leave the group | other | `t.kind === 'group'` | allowed: offered in groups only |
 
-## records (Documents and licences)
+## announcements (Announcements) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `records:x.new` Add a document | right | `d.can.create` | — |
-| `recordView:x.new_ver` New version | right | `x.canEdit` | — |
-| `recordView:x.back` Bring back | setting | `x.canArchive` | — |
-| `licences:x.new_lic` Add a licence | right | `d.can.create` | — |
-| `licenceView:x.until` Until | other | `k` | — |
+| `announcements:x.new` New announcement | right | `d.can` | entry |
+| `annView:x.confirm` I have read and understood | other | `a.canConfirm` | allowed: shown on announcements that ask everyone to confirm |
+| `annView:x.withdraw` Withdraw | other | `a.canWithdraw` | entry |
+
+## records (Documents and licences) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `records:x.new` Add a document | right | `d.can.create` | entry |
+| `recordView:x.new_ver` New version | right | `x.canEdit` | entry |
+| `recordView:x.back` Bring back | setting | `x.canArchive` | entry |
+| `licences:x.new_lic` Add a licence | right | `d.can.create` | entry |
+| `licenceView:x.until` Until | other | `k` | allowed: asked with a renewal (the step Renew) |
 
 ## timesheets (Timesheets) — done
 
@@ -712,12 +712,12 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `consol:action.cancel` cancel | right | `x.can.adj // x.can.approve` | entry |
 | `consol:icon.check_circle:csApprove` check_circle csApprove | right | `a.canApprove` | entry |
 
-## mis (Management reports)
+## mis (Management reports) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `mis:x.split` Split by | record | `x.splits.length` | — |
-| `mis:msg.none` Nothing yet | record | `w.mine` | — |
+| `mis:x.split` Split by | record | `x.splits.length` | allowed: offered on figures that can be split |
+| `mis:msg.none` Nothing yet | record | `w.mine` | allowed: a note when nothing is saved yet |
 
 ## verify_parties (Verify) — done
 
@@ -733,70 +733,70 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `verifyParties:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
 | `verifyParties:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | allowed: the employee form, opened from Verify for a bank check; explained under Employees |
 
-## party (Parties (customers and vendors))
+## party (Parties (customers and vendors)) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `parties:cg.title` Shared credit limits | other | `S.me && S.me.creditGroups` | — |
-| `partyForm:field.email` Email | other | `isMail` | — |
-| `partyForm:field.whatsapp` WhatsApp | other | `pt.channel === 'mobile'` | — |
-| `partyForm:field.roles` This party is | setting | `x.verification !== 'verified' && can.verify && !x.createdByMe` | — |
-| `partyForm:field.state` State | other | `india` | — |
-| `partyForm:field.salesperson` Salesperson | record | `d.priceLists.length > 1` | — |
-| `partyForm:field.status` Status | record | `cu.id` | — |
-| `partyForm:field.min_shelf_life_pct` Least shelf life left (%) | setting | `d.expOn` | — |
-| `partyForm:field.credit_group` Shared credit limit | setting | `(d.creditGroups // []).length // cu.credit_group_id` | — |
-| `partyForm:pt.add` Add a payment term | right | `can.credit && d.can.term` | — |
-| `partyForm:field.tds` TDS section | other | `india` | — |
-| `partyForm:msg.arch_party_active` Set the customer and vendor status to inactive first | right | `can.create` | — |
-| `partyForm:pv.account_again` Account number again | other | `changed` | — |
-| `partyForm:action.restore` restore | other | `canRestore` | — |
-| `partyForm:dx.expires_on` Valid until | other | `S.pd && S.pd.can && (S.pd.can.party // S.pd.can.create // S.pd.can.customer // S.pd.can.vendor // S.pd.can.verify)` | — |
-| `partyForm:action.retrieve` Retrieve | setting | `d.canRetrieve && !f.noFile` | — |
-| `partyForm:dx.ask` Ask to carry on | other | `!ex && d.expiryMode !== 'off'` | — |
-| `partyForm:dx.label` What the document is | other | `f.kind === 'other'` | — |
-| `creditGroups:cg.new` New shared limit | right | `d.canEdit` | — |
-| `creditGroups:field.credit_limit` Credit limit | right | `d.canEdit` | — |
-| `creditGroups:field.status` Status | record | `g.id` | — |
+| `parties:cg.title` Shared credit limits | other | `S.me && S.me.creditGroups` | entry |
+| `partyForm:field.email` Email | other | `isMail` | allowed: asked for e-mail contacts |
+| `partyForm:field.whatsapp` WhatsApp | other | `pt.channel === 'mobile'` | allowed: asked for mobile numbers |
+| `partyForm:field.roles` This party is | setting | `x.verification !== 'verified' && can.verify && !x.createdByMe` | allowed: shown while the party waits for verification, to people who verify it |
+| `partyForm:field.state` State | other | `india` | allowed: asked for addresses in India |
+| `partyForm:field.salesperson` Salesperson | record | `d.priceLists.length > 1` | allowed: asked once there is more than one price list |
+| `partyForm:field.status` Status | record | `cu.id` | allowed: asked once the customer is saved |
+| `partyForm:field.min_shelf_life_pct` Least shelf life left (%) | setting | `d.expOn` | allowed: asked when batches and expiry are switched on |
+| `partyForm:field.credit_group` Shared credit limit | setting | `(d.creditGroups // []).length // cu.credit_group_id` | entry |
+| `partyForm:pt.add` Add a payment term | right | `can.credit && d.can.term` | entry |
+| `partyForm:field.tds` TDS section | other | `india` | allowed: asked for vendors in India (Credit limit, payment days, TDS) |
+| `partyForm:msg.arch_party_active` Set the customer and vendor status to inactive first | right | `can.create` | allowed: the archive banner or button (Archive topic) |
+| `partyForm:pv.account_again` Account number again | other | `changed` | entry |
+| `partyForm:action.restore` restore | other | `canRestore` | allowed: the archive banner or button (Archive topic) |
+| `partyForm:dx.expires_on` Valid until | other | `S.pd && S.pd.can && (S.pd.can.party // S.pd.can.create // S.pd.can.customer // S.pd.can.vendor // S.pd.can.verify)` | entry |
+| `partyForm:action.retrieve` Retrieve | setting | `d.canRetrieve && !f.noFile` | allowed: shown on documents with a file, to people who may open party files |
+| `partyForm:dx.ask` Ask to carry on | other | `!ex && d.expiryMode !== 'off'` | entry |
+| `partyForm:dx.label` What the document is | other | `f.kind === 'other'` | allowed: asked for documents of the kind Other |
+| `creditGroups:cg.new` New shared limit | right | `d.canEdit` | entry |
+| `creditGroups:field.credit_limit` Credit limit | right | `d.canEdit` | entry |
+| `creditGroups:field.status` Status | record | `g.id` | allowed: asked when changing a saved limit |
 
-## item (Items)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `itemForm:field.tax_follows_hsn` Take the GST rate from the HSN code | setting | `!isNew && d.canTax` | — |
-| `itemForm:field.rate` Rate | setting | `d.canPrice` | — |
-| `itemForm:field.warranty_months` Warranty (months) | setting | `d.canFloor // isNew` | — |
-| `itemForm:field.reorder_level` Reorder when stock falls to | setting | `d.stockOn && i.kind !== 'service'` | — |
-| `itemForm:field.shelf_life_days` Shelf life (days) | setting | `d.expOn` | — |
-| `itemForm:field.inspect_on_arrival` Inspect on arrival | setting | `d.qcOn && i.kind !== 'service'` | — |
-| `itemForm:field.count_method` Day-end count by | setting | `d.stockOn` | — |
-| `itemForm:field.lab_testable` Can be sent to the lab | setting | `d.qcOn` | — |
-| `itemForm:field.checklist` Checklist | record | `!isNew` | — |
-| `itemForm:msg.arch_item_active` Set the item to inactive first | setting | `!i.archived && (isNew // d.canEdit // d.canTax // d.canPrice)` | — |
-| `itemForm:field.from_store` Store | record | `d.locations.length > 1` | — |
-| `itemForm:msg.approved` Approved | other | `canRestore` | — |
-| `itemForm:field.mfg_date` Made on | setting | `d.expOn` | — |
-| `itemForm:field.expiry` Expiry | other | `exp` | — |
-
-## hsn (GST rates)
+## item (Items) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `hsn:msg.none` Nothing yet | right | `d.canEdit` | — |
+| `itemForm:field.tax_follows_hsn` Take the GST rate from the HSN code | setting | `!isNew && d.canTax` | entry |
+| `itemForm:field.rate` Rate | setting | `d.canPrice` | entry |
+| `itemForm:field.warranty_months` Warranty (months) | setting | `d.canFloor // isNew` | entry |
+| `itemForm:field.reorder_level` Reorder when stock falls to | setting | `d.stockOn && i.kind !== 'service'` | entry |
+| `itemForm:field.shelf_life_days` Shelf life (days) | setting | `d.expOn` | entry |
+| `itemForm:field.inspect_on_arrival` Inspect on arrival | setting | `d.qcOn && i.kind !== 'service'` | entry |
+| `itemForm:field.count_method` Day-end count by | setting | `d.stockOn` | entry |
+| `itemForm:field.lab_testable` Can be sent to the lab | setting | `d.qcOn` | entry |
+| `itemForm:field.checklist` Checklist | record | `!isNew` | allowed: shown once the item is saved |
+| `itemForm:msg.arch_item_active` Set the item to inactive first | setting | `!i.archived && (isNew // d.canEdit // d.canTax // d.canPrice)` | allowed: the archive banner or button (Archive topic) |
+| `itemForm:field.from_store` Store | record | `d.locations.length > 1` | allowed: asked when there is more than one store |
+| `itemForm:msg.approved` Approved | other | `canRestore` | allowed: the archive banner or button (Archive topic) |
+| `itemForm:field.mfg_date` Made on | setting | `d.expOn` | entry |
+| `itemForm:field.expiry` Expiry | other | `exp` | allowed: asked for items kept with an expiry date |
 
-## categories (Item categories)
+## hsn (GST rates) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `categories:field.name` Name | right | `d.canEdit` | — |
-| `categories:sc.attr_title` Details for this category | record | `c.id` | — |
-| `catDetails:sc.attr_choices` Choices (comma-separated) | other | `x.kind === 'choice'` | — |
+| `hsn:msg.none` Nothing yet | right | `d.canEdit` | allowed: a note on an empty list |
 
-## imports (Import from Excel)
+## categories (Item categories) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `imports:action.import_rows` Import the correct rows | other | `res.checked && res.ok` | — |
+| `categories:field.name` Name | right | `d.canEdit` | entry |
+| `categories:sc.attr_title` Details for this category | record | `c.id` | allowed: shown once the category is saved (the step Details for this category) |
+| `catDetails:sc.attr_choices` Choices (comma-separated) | other | `x.kind === 'choice'` | allowed: asked for details of the kind Choice |
+
+## imports (Import from Excel) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `imports:action.import_rows` Import the correct rows | other | `res.checked && res.ok` | allowed: the step Correct or import names it |
 
 ## employees (Employees) — done
 
@@ -847,44 +847,44 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `workSites:field.work_site` Work site | right | `d.canEdit` | entry |
 | `workSites:field.status` Status | other | `id` | allowed: asked when changing a saved site |
 
-## company (Company)
+## company (Company) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `company:action.remove_logo` Remove logo | other | `S.me.logo` | — |
-| `company:action.logo_colours` Use the logo's colours | other | `S.me.logo` | — |
+| `company:action.remove_logo` Remove logo | other | `S.me.logo` | allowed: shown once a logo is uploaded (the step Logo and colours) |
+| `company:action.logo_colours` Use the logo's colours | other | `S.me.logo` | allowed: shown once a logo is uploaded (the step Logo and colours) |
 
-## users (Users and access)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `users:action.new` new | right | `d.canEdit` | — |
-| `users:action.edit` edit | right | `d.canEdit` | — |
-| `users:co.others` People in other group companies | setting | `d.canAccess && !u.protected && u.id !== d.me` | — |
-| `users:field.status` Status | other | `id` | — |
-
-## numbers (Document numbers)
+## users (Users and access) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `numbers:msg.saved` Saved | right | `d.canEdit` | — |
+| `users:action.new` new | right | `d.canEdit` | entry |
+| `users:action.edit` edit | right | `d.canEdit` | entry |
+| `users:co.others` People in other group companies | setting | `d.canAccess && !u.protected && u.id !== d.me` | entry |
+| `users:field.status` Status | other | `id` | allowed: asked when changing a saved user |
 
-## switches (Modules)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `modules:field.always_on` Always on | setting | `d.canSwitch` | — |
-
-## group_entities (Group companies and branches)
+## numbers (Document numbers) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `groups:co.add_as` Add as a company here | other | `S.cod && S.cod.canAdd` | — |
-| `groups:msg.none` Nothing yet | right | `d.canEdit` | — |
-| `groups:co.add` Add a group company here | right | `d.canEdit` | — |
-| `groups:ic.company_here` Company in this DigiTrans | setting | `d.companies && d.companies.length` | — |
-| `groups:co.go` Work in this company | setting | `!x.current && x.canWork` | — |
-| `branches:field.name` Name | right | `d.canEdit` | — |
+| `numbers:msg.saved` Saved | right | `d.canEdit` | allowed: a note after saving |
+
+## switches (Modules) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `modules:field.always_on` Always on | setting | `d.canSwitch` | allowed: shown to DigiTrans, who switch modules on and off |
+
+## group_entities (Group companies and branches) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `groups:co.add_as` Add as a company here | other | `S.cod && S.cod.canAdd` | entry |
+| `groups:msg.none` Nothing yet | right | `d.canEdit` | rights entry |
+| `groups:co.add` Add a group company here | right | `d.canEdit` | entry |
+| `groups:ic.company_here` Company in this DigiTrans | setting | `d.companies && d.companies.length` | entry |
+| `groups:co.go` Work in this company | setting | `!x.current && x.canWork` | entry |
+| `branches:field.name` Name | right | `d.canEdit` | entry |
 
 ## group_balances (Trading with group companies and group balances) — done
 
@@ -898,11 +898,11 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `storesDash:sd.reports` Stock reports | other | `hasTile('registers')` | entry |
 
-## group_report (Group report)
+## group_report (Group report) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `groupReport:gr.open` Open this company | setting | `c.canOpen && !c.current` | — |
+| `groupReport:gr.open` Open this company | setting | `c.canOpen && !c.current` | allowed: shown on companies where you also work (the step Each company) |
 
 ## exits (Exits: separation, clearance and the full and final settlement) — done
 
