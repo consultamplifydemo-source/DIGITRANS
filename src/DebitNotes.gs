@@ -43,7 +43,7 @@ function apiDebitSources_(p, user) {
     return { id: b.id, no: b.vendor_bill_no + ' (' + b.bill_no + ')', date: b.vendor_bill_date, total: dtNum_(b.total_value),
       lines: Store.find('purchase.bill_line', function (l) { return l.supplier_bill_id === b.id; }).map(function (l) {
         var it = items[l.item_id] || {}, left = Math.max(0, dtNum_(l.qty) - dtDebitedQty_(b.id, l.po_line_id));
-        return { poLineId: l.po_line_id, itemId: l.item_id, item: it.name, qty: left, rate: dtNum_(l.rate), taxCodeId: l.tax_code_id, gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate), stocked: dtBool_(it.is_stocked) };
+        return { poLineId: l.po_line_id, itemId: l.item_id, item: it.name, qty: left, rate: dtNum_(l.rate), taxCodeId: l.tax_code_id, gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate), stocked: dtBool_(it.is_stocked), serial: Stock.serial(it) };
       }).filter(function (l) { return l.qty > 0; }) };
   }).filter(function (b) { return b.lines.length; });
   out.claims = Store.find('purchase.quality_claim', function (c) { return c.vendor_party_id === p.partyId && (c.status === 'open' || c.status === 'sent'); }).map(function (c) { return { id: c.id, no: c.claim_no, amount: dtNum_(c.amount), qty: dtNum_(c.qty), billId: c.supplier_bill_id || '' }; });
@@ -79,7 +79,18 @@ function apiDebitSave_(p, user) {
       if (x.lot_id) { var lt = Store.get('purchase.stock_lot', x.lot_id); if (!lt || lt.item_id !== it.id) errs.push({ field: 'lot_' + i, message: it.name + ': not a batch of this item' }); else lotId = lt.id; }
       else lotId = dtLotHolding_(it.id, x.location_id, q * dtLineF_(Store.get('purchase.po_line', l.po_line_id)), Store.find('purchase.grn_line', function (g) { return g.po_line_id === l.po_line_id && g.lot_id; }).map(function (g) { return g.lot_id; }).reverse());
     }
-    return { l: l, it: it, q: q, r: r, ret: ret, loc: ret ? x.location_id : '', lot: lotId };
+    var lotIds = [];   // Drop 19.24: an item kept by serial number: the pieces going back, when named
+    if (ret && Stock.serial(it) && String(x.serials || '').trim()) {
+      var nos = String(x.serials).toUpperCase().split(/[\s,;]+/).filter(Boolean), want = q * dtLineF_(Store.get('purchase.po_line', l.po_line_id)), here = dtInTreeFn_(x.location_id, true), seen = {};
+      if (nos.length !== want) errs.push({ field: 'serials_' + i, message: it.name + ': name ' + want + ' serial number' + (want === 1 ? '' : 's') + ' (' + nos.length + ' given)' });
+      nos.forEach(function (no) {
+        if (seen[no]) { errs.push({ field: 'serials_' + i, message: no + ' is there twice' }); return; } seen[no] = true;
+        var lt = Store.find('purchase.stock_lot', function (z) { return z.item_id === it.id && String(z.lot_no).toUpperCase() === no && !z.deleted_at; })[0];
+        var held = lt && Store.find('purchase.stock_balance', function (b) { return b.lot_id === lt.id && dtNum_(b.on_hand) > 0 && here(b); }).length;
+        if (!held) errs.push({ field: 'serials_' + i, message: it.name + ' ' + no + ' is not in that store' }); else lotIds.push(lt.id);
+      });
+    }
+    return { l: l, it: it, q: q, r: r, ret: ret, loc: ret ? x.location_id : '', lot: lotId, lots: lotIds };
   }).filter(Boolean);
   if (!lines.length) errs.push({ field: 'lines', message: 'Enter at least one line' });
   if (p.reason_kind === 'goods_return' && !lines.some(function (x) { return x.ret; })) errs.push({ field: 'lines', message: 'Goods sent back: tick the lines that leave stock' });
@@ -97,7 +108,7 @@ function apiDebitSave_(p, user) {
     else { head.debit_no = Numbers.next(tx, user, 'debit_note', date); d = tx.insert('purchase.debit_note', head); if (typeof dtIcNoteTaken_ === 'function') { var icn = dtIcNoteTaken_(tx, user, d.id); if (icn) { tx.update('purchase.debit_note', d.id, { ic_note_id: icn }); d.ic_note_id = icn; } } }
     lines.forEach(function (x, i) {
       tx.insert('purchase.debit_note_line', { debit_note_id: d.id, line_no: i + 1, item_id: x.it.id, po_line_id: x.l.po_line_id, qty: x.q, rate: x.r, taxable_value: x.taxable, tax_code_id: x.l.tax_code_id,
-        cgst: x.g.cgst, sgst: x.g.sgst, igst: x.g.igst, return_stock: x.ret, location_id: x.loc, lot_id: x.lot || '' });
+        cgst: x.g.cgst, sgst: x.g.sgst, igst: x.g.igst, return_stock: x.ret, location_id: x.loc, lot_id: x.lot || '', lot_ids: x.lots || [] });
     });
     res.id = d.id;
   });
@@ -160,7 +171,7 @@ function apiDebitPost_(p, user) {
     lines.forEach(function (l) {
       var it = items[l.item_id] || {}, taxable = dtNum_(l.taxable_value);
       if (dtBool_(l.return_stock)) {
-        var mv = Stock.move(tx, user, [{ movement_type: 'return_out', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: l.lot_id || '', qty_out: dtNum_(l.qty) * dtLineF_(Store.get('purchase.po_line', l.po_line_id)), source_table: 'purchase.debit_note', source_id: d.id }])[0];   // in the order's unit: base = × factor
+        var named = dtWkJson_(l.lot_ids), mvs = Stock.move(tx, user, [Object.assign({ movement_type: 'return_out', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: named.length ? '' : l.lot_id || '', qty_out: dtNum_(l.qty) * dtLineF_(Store.get('purchase.po_line', l.po_line_id)), source_table: 'purchase.debit_note', source_id: d.id }, named.length ? { lots: named.map(function (z) { return { lot_id: z, qty: 1 }; }) } : {})]), mv = Object.assign({}, mvs[0], { value: mvs.reduce(function (s, m) { return s + dtNum_(m.value); }, 0) });   // Drop 19.24: serials named; every row counted   // in the order's unit: base = × factor
         tx.update('purchase.debit_note_line', l.id, { stock_ledger_id: mv.id });
         var sv = -dtNum_(mv.value);
         add(dtStockLedger_(user, it), sv);

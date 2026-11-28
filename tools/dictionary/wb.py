@@ -3946,6 +3946,7 @@ UI_TEXT = [
  ("tg.set", "Set the targets", "लक्ष्य तय करें", "ലക്ഷ്യങ്ങൾ നിശ്ചയിക്കുക"),
  ("tg.billed", "Billed", "बिल किया", "ബിൽ ചെയ്തത്"),
  ("tg.month", "Month", "महीना", "മാസം"),
+ ("dn.serials", "Serial numbers going back", "वापस जाने वाले सीरियल नंबर", "തിരിച്ചയയ്ക്കുന്ന സീരിയൽ നമ്പറുകൾ"),
  ("tk.need_check", "I check it before it is closed", "बंद होने से पहले मैं जाँचूँगा/जाँचूँगी", "അടയ്ക്കും മുമ്പ് ഞാൻ പരിശോധിക്കും"),
  ("tk.watchers", "Also tell", "इन्हें भी बताएँ", "ഇവരെയും അറിയിക്കുക"),
  ("tk.checklist", "Checklist, one point on each line", "जाँच सूची, हर पंक्ति में एक बात", "ചെക്ക്‌ലിസ്റ്റ്, ഓരോ വരിയിലും ഒന്ന്"),

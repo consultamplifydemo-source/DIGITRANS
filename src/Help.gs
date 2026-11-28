@@ -841,7 +841,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A credit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft debit note is made against the supplier bill it reduces (pick the store when goods went back). Someone else posts it. Turn it down with a reason if it is wrong.', ['debitView:icn.their_note']],
-      ['"Post" is missing', 'Post shows on a draft to someone other than the person who raised it, for people allowed to post debit notes (usually Accounts). Ask them to post it.', ['*right', 'debitView:action.post']]
+      ['"Post" is missing', 'Post shows on a draft to someone other than the person who raised it, for people allowed to post debit notes (usually Accounts). Ask them to post it.', ['*right', 'debitView:action.post']],
+      ['Sending back items with serial numbers', 'For an item kept by serial number, a line whose goods go back has a box for the serial numbers going back: one number for each piece, separated by commas. Each must be in the store picked. Those pieces leave stock when the note is posted; the others stay. Leave the box empty and the system picks the pieces itself.', ['debitForm:dn.serials']]
     ],
     rel: ['claims', 'returns', 'disputes', 'group_balances'] },
 

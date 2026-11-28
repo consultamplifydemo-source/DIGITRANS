@@ -3215,7 +3215,7 @@ PAGES.debitForm = function () {
         '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.qty', 'Quantity')) + '<input id="dq' + i + '" inputmode="decimal" data-f="qty_' + i + '" value="' + esc(y.qty || '') + '"></label>' +
         '<label>' + esc(T('field.rate', 'Rate')) + '<input id="dr' + i + '" inputmode="decimal" data-f="rate_' + i + '" value="' + esc(y.rate != null ? y.rate : (x.kind === 'rate_difference' ? '' : l.rate)) + '" placeholder="' + esc(x.kind === 'rate_difference' ? T('msg.rate_diff', 'Difference per unit') : '') + '"></label></div>' +
         (d.stockOn && l.stocked && x.kind !== 'rate_difference' ? chk('dk' + i, T('msg.goods_back', 'The goods go back to the vendor from stock'), y.back || x.kind === 'goods_return', '') +
-          sel('dl' + i, T('field.store', 'Store'), d.locations.map(function (z) { return [z.id, z.name]; }), y.loc || (d.locations[0] || {}).id, 'location_' + i) : '') + '</div>';
+          sel('dl' + i, T('field.store', 'Store'), d.locations.map(function (z) { return [z.id, z.name]; }), y.loc || (d.locations[0] || {}).id, 'location_' + i) + (l.serial ? fld('ds' + i, T('dn.serials', 'Serial numbers going back'), y.serials || '', ' autocapitalize="characters" placeholder="A1, A2"', 'serials_' + i) : '') : '') + '</div>';
     }).join('') + '</div><div class="card">' + fld('dn_note', T('field.reason', 'Why'), x.note || '', '', 'note') +
       '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.vendor_cn', 'Vendor\'s credit note')) + '<input id="dn_cn" value="' + esc(x.cn || '') + '"></label><label>' + esc(T('field.date', 'Date')) + '<input id="dn_cnd" type="date" value="' + esc(x.cnd || '') + '"></label></div>' +
       chk('dn_gst', T('msg.reverse_gst', 'Reduce input GST with the value'), x.gst !== false, '') +
@@ -3224,13 +3224,13 @@ PAGES.debitForm = function () {
 function dnKeep() {
   var x = S.dnd, b = (S.dns.bills || []).filter(function (z) { return z.id === x.billId; })[0];
   if ($('#dn_note')) { x.note = v('dn_note'); x.cn = v('dn_cn'); x.cnd = v('dn_cnd'); x.gst = $('#dn_gst').checked; }
-  if (b) b.lines.forEach(function (l, i) { if ($('#dq' + i)) x.lines[l.poLineId] = { qty: v('dq' + i), rate: v('dr' + i), back: $('#dk' + i) ? $('#dk' + i).checked : false, loc: v('dl' + i) }; });
+  if (b) b.lines.forEach(function (l, i) { if ($('#dq' + i)) x.lines[l.poLineId] = { qty: v('dq' + i), rate: v('dr' + i), back: $('#dk' + i) ? $('#dk' + i).checked : false, loc: v('dl' + i), serials: $('#ds' + i) ? v('ds' + i) : '' }; });
 }
 function dnPick(id) { dnKeep(); call('debit.sources', { partyId: id }, function (d) { S.dns = d; S.dnd.partyId = id; S.dnd.billId = ''; S.dnd.lines = {}; PAGES.debitForm(); }); }
 function saveDebit() {
   dnKeep(); var x = S.dnd, b = S.dns.bills.filter(function (z) { return z.id === x.billId; })[0];
   call('debit.save', { supplier_bill_id: x.billId, reason_kind: x.kind, note: x.note, vendor_credit_note_no: x.cn, vendor_credit_note_date: x.cnd, reverse_gst: x.gst !== false,
-    lines: b.lines.map(function (l) { var y = x.lines[l.poLineId] || {}; return { poLineId: l.poLineId, qty: y.qty, rate: y.rate, return_stock: y.back, location_id: y.loc }; }).filter(function (l) { return Number(l.qty) > 0; }) },
+    lines: b.lines.map(function (l) { var y = x.lines[l.poLineId] || {}; return { poLineId: l.poLineId, qty: y.qty, rate: y.rate, return_stock: y.back, location_id: y.loc, serials: y.serials || '' }; }).filter(function (l) { return Number(l.qty) > 0; }) },
     function (d) { S.dn = d; go('debitView'); toast(d.no, 'request_page'); });
 }
 function icNoteBanner(ic, kind) {

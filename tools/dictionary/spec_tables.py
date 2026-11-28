@@ -1743,6 +1743,7 @@ t("purchase","debit_note_line","Debit note line","D2","C4",True,True,"none","","
  "location_id|uuid||mdm.location||X1||Where the returned goods leave from",
  "lot_id|uuid||purchase.stock_lot||X1||Drop 9.2: the batch going back",
  "stock_ledger_id|uuid||purchase.stock_ledger||X1||computed",
+ "lot_ids|jsonb||||||Drop 19.24: the pieces going back, for an item kept by serial number (one batch row a piece)",
 ])
 t("purchase","landed_cost","Landed cost","D4","C4",True,True,"none","lc_no","branch",False,[
  "lc_no|text|Y|||||From number_series",
