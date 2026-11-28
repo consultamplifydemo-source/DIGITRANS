@@ -2177,6 +2177,20 @@
   "cond": "f.kind === 'journal'"
  },
  {
+  "page": "voucherForm",
+  "key": "voucherForm:field.itc",
+  "kind": "other",
+  "label": "Input credit",
+  "cond": "bill"
+ },
+ {
+  "page": "voucherForm",
+  "key": "voucherForm:field.cost_centre",
+  "kind": "other",
+  "label": "Cost centre",
+  "cond": "led.costCentre || lk.costCentres.length"
+ },
+ {
   "page": "voucherView",
   "key": "voucherView:x.post",
   "kind": "right",
@@ -2296,6 +2310,55 @@
   "cond": "d.canEdit"
  },
  {
+  "page": "bankRecon",
+  "key": "bankRecon:x.import",
+  "kind": "right",
+  "label": "Bring in a statement",
+  "cond": "d.can.bring"
+ },
+ {
+  "page": "bankRecon",
+  "key": "bankRecon:x.auto",
+  "kind": "setting",
+  "label": "Match automatically",
+  "cond": "d.can.match && d.openCount"
+ },
+ {
+  "page": "bankRecon",
+  "key": "bankRecon:x.waiting_post",
+  "kind": "other",
+  "label": "Entered, waiting to be posted",
+  "cond": "can.match && !l.voucher"
+ },
+ {
+  "page": "bankRecon",
+  "key": "bankRecon:x.enter",
+  "kind": "right",
+  "label": "Enter in the books",
+  "cond": "can.mark"
+ },
+ {
+  "page": "bankRecon",
+  "key": "bankRecon:x.unmatch",
+  "kind": "right",
+  "label": "Take the match off",
+  "cond": "d.can.mark"
+ },
+ {
+  "page": "bankRecon",
+  "key": "bankRecon:x.finish",
+  "kind": "setting",
+  "label": "Finish the reconciliation",
+  "cond": "x.canFinish && !x.beyond"
+ },
+ {
+  "page": "bankRecon",
+  "key": "bankRecon:x.reopen",
+  "kind": "setting",
+  "label": "Reopen",
+  "cond": "d.finished && d.can.finish"
+ },
+ {
   "page": "brcImport",
   "key": "brcImport:x.bring_anyway",
   "kind": "setting",
@@ -2322,6 +2385,90 @@
   "kind": "other",
   "label": "Given back",
   "cond": "x.direction === 'received'"
+ },
+ {
+  "page": "gstReturns",
+  "key": "gstReturns:x.gstin",
+  "kind": "record",
+  "label": "Our GSTIN",
+  "cond": "d.gstins.length > 1"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.transfer",
+  "kind": "other",
+  "label": "Move",
+  "cond": "live"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.add_opening",
+  "kind": "right",
+  "label": "Add an asset we already had",
+  "cond": "d.can.create"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:field.amount",
+  "kind": "right",
+  "label": "Amount",
+  "cond": "d.can.create"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.save_run",
+  "kind": "right",
+  "label": "Save the run",
+  "cond": "d.can.run"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.post",
+  "kind": "record",
+  "label": "Post",
+  "cond": "d.can.runPost && !r.mine"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.cancel_run",
+  "kind": "other",
+  "label": "Cancel this run",
+  "cond": "(r.status === 'draft' && (r.mine || d.can.runPost)) || (r.status === 'posted' && i === 0 && d.can.runPost)"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.scan_found",
+  "kind": "setting",
+  "label": "Scan a tag",
+  "cond": "c.canMark"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.found",
+  "kind": "setting",
+  "label": "Found",
+  "cond": "c.canMark"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.new_check",
+  "kind": "right",
+  "label": "Start a check",
+  "cond": "d.can.check"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.add_class",
+  "kind": "right",
+  "label": "Add a class",
+  "cond": "d.can.cls"
+ },
+ {
+  "page": "fixedAssets",
+  "key": "fixedAssets:x.add",
+  "kind": "right",
+  "label": "Add",
+  "cond": "d.can.cls"
  },
  {
   "page": "budgets",
@@ -2357,6 +2504,13 @@
   "kind": "right",
   "label": "cancel",
   "cond": "b.canEdit"
+ },
+ {
+  "page": "borrowings",
+  "key": "borrowings:x.post_all",
+  "kind": "other",
+  "label": "Post all",
+  "cond": "d.can.post && d.waiting.some(function (t) { return t.kind === 'interest' && t.canPost; })"
  },
  {
   "page": "borView",
@@ -2499,6 +2653,13 @@
   "cond": "(kind === 'rate_change' || kind === 'prepayment') && b.method === 'emi'"
  },
  {
+  "page": "investments",
+  "key": "investments:x.post_all",
+  "kind": "other",
+  "label": "Post all",
+  "cond": "d.can.post && d.waiting.some(function (t) { return t.kind === 'interest' && t.canPost; })"
+ },
+ {
   "page": "ivView",
   "key": "ivView:x.buy",
   "kind": "right",
@@ -2595,6 +2756,13 @@
   "kind": "record",
   "label": "Nothing yet",
   "cond": "w.mine"
+ },
+ {
+  "page": "resetSystem",
+  "key": "resetSystem:x.drop",
+  "kind": "other",
+  "label": "Do not reset",
+  "cond": "t"
  },
  {
   "page": "leads",

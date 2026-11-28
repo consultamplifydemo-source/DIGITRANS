@@ -48,7 +48,7 @@ function audit() {
   while ((m = bre.exec(src))) blocks.push({ page: m[1] || '', fn: m[2] || '', at: m.index });
   blocks.forEach((b, i) => { b.body = src.slice(b.at, i + 1 < blocks.length ? blocks[i + 1].at : src.length); });
   const fnBody = {}; blocks.filter(b => b.fn).forEach(b => { fnBody[b.fn] = b.body; });
-  const calls = body => { const out = new Set(), cre = /\b([a-zA-Z_$][\w$]*)\(/g; let c; while ((c = cre.exec(body))) if (fnBody[c[1]]) out.add(c[1]); return out; };
+  const calls = body => { const out = new Set(), cre = /\b([a-zA-Z_$][\w$]*)(?:\(|(?=\s*[,)]))/g; let c;   /* Drop 18.7: a function passed as a callback, call('x', p, gsSet), counts as called */ while ((c = cre.exec(body))) if (fnBody[c[1]]) out.add(c[1]); return out; };
   // a page owns the functions it calls (directly or in an onclick), three levels deep; helpers called by many pages are shared, not owned
   const pages = blocks.filter(b => b.page), reach = {};
   pages.forEach(p => { const own = new Set(); let front = [...calls(p.body)];

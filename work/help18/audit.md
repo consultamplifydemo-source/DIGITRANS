@@ -1,6 +1,6 @@
 # Help audit
 
-Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 92, module 0, setting 115, record 61, other 182.
+Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 101, module 0, setting 120, record 63, other 190.
 
 ## signin (Signing in: PIN and password) — done
 
@@ -554,6 +554,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `voucherForm:field.amount` Amount | other | `f.kind === 'contra'` | allowed: asked for a contra (money moved between cash and bank) |
 | `voucherForm:field.as_vendor` As the vendor | other | `lk.tdsOn` | allowed: asked when TDS is kept on an expense bill |
 | `voucherForm:x.reverse_on` Reverse by itself on | other | `f.kind === 'journal'` | allowed: offered on journals only |
+| `voucherForm:field.itc` Input credit | other | `bill` | allowed: asked on expense bills, per line with GST |
+| `voucherForm:field.cost_centre` Cost centre | other | `led.costCentre // lk.costCentres.length` | allowed: asked once the company keeps cost centres, or the ledger needs one |
 | `voucherView:x.post` Post | right | `d.canEdit` | entry |
 | `voucherView:x.repeat` Repeat every month | setting | `d.canRepeat` | entry |
 | `voucherView:action.reverse` Reverse | setting | `d.canReverse` | entry |
@@ -645,6 +647,13 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `bankRecon:x.import` Bring in a statement | right | `d.can.bring` | entry |
+| `bankRecon:x.auto` Match automatically | setting | `d.can.match && d.openCount` | entry |
+| `bankRecon:x.waiting_post` Entered, waiting to be posted | other | `can.match && !l.voucher` | allowed: a note on lines entered in the books whose voucher is not yet posted |
+| `bankRecon:x.enter` Enter in the books | right | `can.mark` | entry |
+| `bankRecon:x.unmatch` Take the match off | right | `d.can.mark` | entry |
+| `bankRecon:x.finish` Finish the reconciliation | setting | `x.canFinish && !x.beyond` | entry |
+| `bankRecon:x.reopen` Reopen | setting | `d.finished && d.can.finish` | entry |
 | `brcImport:x.bring_anyway` Bring in anyway | setting | `r.count && !r.problems.length && !r.needOpening` | allowed: offered once the file is read without problems; it says Bring in anyway when the screen shows warnings first |
 
 ## cheques (Cheque register) — done
@@ -654,6 +663,28 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `cheques:x.new` Add a post-dated cheque | right | `d.can.add` | entry |
 | `cheques:x.hand_over` Cheque date reached: enter the payment | setting | `x.due && (x.direction === 'issued' ? d.can.payment : d.can.receipt)` | entry |
 | `cheques:x.give_back` Given back | other | `x.direction === 'received'` | allowed: offered on cheques we received |
+
+## gst_returns (GST returns) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `gstReturns:x.gstin` Our GSTIN | record | `d.gstins.length > 1` | allowed: asked only when the company has more than one GSTIN |
+
+## fixed_assets (Fixed assets) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `fixedAssets:x.transfer` Move | other | `live` | allowed: offered on assets in use |
+| `fixedAssets:x.add_opening` Add an asset we already had | right | `d.can.create` | entry |
+| `fixedAssets:field.amount` Amount | right | `d.can.create` | rights entry |
+| `fixedAssets:x.save_run` Save the run | right | `d.can.run` | entry |
+| `fixedAssets:x.post` Post | record | `d.can.runPost && !r.mine` | entry |
+| `fixedAssets:x.cancel_run` Cancel this run | other | `(r.status === 'draft' && (r.mine // d.can.runPost)) // (r.status === 'posted' && i === 0 && d.can.runPost)` | entry |
+| `fixedAssets:x.scan_found` Scan a tag | setting | `c.canMark` | entry |
+| `fixedAssets:x.found` Found | setting | `c.canMark` | entry |
+| `fixedAssets:x.new_check` Start a check | right | `d.can.check` | entry |
+| `fixedAssets:x.add_class` Add a class | right | `d.can.cls` | entry |
+| `fixedAssets:x.add` Add | right | `d.can.cls` | entry |
 
 ## budgets (Budgets) — done
 
@@ -669,6 +700,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `borrowings:x.post_all` Post all | other | `d.can.post && d.waiting.some(function (t) { return t.kind === 'interest' && t.canPost; })` | entry |
 | `borView:x.give` Loan given out | right | `b.canEdit` | entry |
 | `borView:x.get_in` Instalment received | other | `act && b.can.entry && !wait && b.owed > 0` | entry |
 | `borView:x.write_off` Write off | other | `gv` | entry |
@@ -694,6 +726,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `investments:x.post_all` Post all | other | `d.can.post && d.waiting.some(function (t) { return t.kind === 'interest' && t.canPost; })` | entry |
 | `ivView:x.buy` Buy | right | `b.canEdit` | entry |
 | `ivView:x.entries` Entries | other | `b.canCancel` | entry |
 | `ivView:action.post` Post | other | `t.canDrop` | entry |
@@ -718,6 +751,12 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `mis:x.split` Split by | record | `x.splits.length` | allowed: offered on figures that can be split |
 | `mis:msg.none` Nothing yet | record | `w.mine` | allowed: a note when nothing is saved yet |
+
+## reset_system (Reset to blank) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `resetSystem:x.drop` Do not reset | other | `t` | allowed: offered once the backup is made, to stop the reset |
 
 ## verify_parties (Verify) — done
 

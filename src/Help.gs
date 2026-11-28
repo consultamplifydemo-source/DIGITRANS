@@ -1554,7 +1554,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The file says a balance does not follow', 'A row was changed or is missing. Download the statement again; bring it in anyway only when the bank itself printed it so.'],
       ['A line clears something from before we started', 'Match it with the earlier entry, or if that is inside the opening balance, tap Enter in the books, then It was before we started.'],
-      ['Something was matched wrongly', 'Under Matched, tap Take the match off. After finishing, the Accounts Manager reopens it first, with a reason.']
+      ['Something was matched wrongly', 'Under Matched, tap Take the match off. After finishing, the Accounts Manager reopens it first, with a reason.'],
+      ['A button is missing', 'Bring in a statement, Match automatically, Enter in the books and Take the match off show to people in Accounts who reconcile the bank. Finish the reconciliation and Reopen show only to the person allowed to finish it, usually the Accounts Manager, not the Accountant.', ['*right', 'bankRecon:x.import', 'bankRecon:x.auto', 'bankRecon:x.enter', 'bankRecon:x.unmatch', 'bankRecon:x.finish', 'bankRecon:x.reopen']]
     ],
     rel: ['cheques', 'books', 'vouchers'] },
 
@@ -1631,7 +1632,8 @@ var HELP_TOPICS = [
       ['A run was posted wrongly', 'The Accounts Manager cancels the last run with a reason; a reversing entry is made. Then work it out again.'],
       ['A part was added to a machine', 'Tick its bill under To capitalise and tap Add to an asset.'],
       ['The useful life changed', 'Open the asset, tap Change life or method. It counts from the day you give; what is already posted stays.'],
-      ['The register and the ledgers differ', 'An old asset is missing here or in Opening balances, or a voucher was made to the ledger directly.']
+      ['The register and the ledgers differ', 'An old asset is missing here or in Opening balances, or a voucher was made to the ledger directly.'],
+      ['A button is missing', 'Add an asset we already had, Add a class, Save the run and Start a check show to people in Accounts allowed to keep assets. Post shows on a depreciation run to someone other than the person who saved it; Cancel this run on a draft, or on the latest posted run for the person who posts. Found and Scan a tag show to the people doing an open asset check.', ['*right', 'fixedAssets:x.add_opening', 'fixedAssets:x.save_run', 'fixedAssets:x.post', 'fixedAssets:x.cancel_run', 'fixedAssets:x.scan_found', 'fixedAssets:x.found', 'fixedAssets:x.new_check', 'fixedAssets:x.add_class', 'fixedAssets:x.add']]
     ],
     tips: ['An asset kept by a person shows in their clearance when they leave.'],
     rel: ['opening', 'vouchers', 'finals'] },
@@ -1712,7 +1714,7 @@ var HELP_TOPICS = [
       ['A wrong entry was posted', 'Open the loan and tap Undo the last entry; give the reason.'],
       ['We gave the loan', 'Tap Given at the top. It works the same way round the other side: enter the TDS the borrower kept back; Write off what will not come back.'],
       ['The lender is a director or another person', 'Add them as a vendor with the PAN and pick the TDS on interest.'],
-      ['A button is missing', 'The entry buttons (Loan received or given out, Instalment received, Interest, Write off) show on an approved loan to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'borView:x.give', 'borView:x.get_in', 'borView:x.write_off', 'borView:x.interest', 'borView:x.entries', 'borView:action.post', 'borView:x.undo']]
+      ['A button is missing', 'The entry buttons (Loan received or given out, Instalment received, Interest, Write off) show on an approved loan to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'borView:x.give', 'borView:x.get_in', 'borView:x.write_off', 'borView:x.interest', 'borView:x.entries', 'borView:action.post', 'borView:x.undo', 'borrowings:x.post_all']]
     ],
     tips: ['Overdraft and cash credit are bank accounts; their interest comes from the bank statement.', 'Loans of ₹20,000 or more are not taken or paid back in cash.'],
     rel: ['finals', 'period_end', 'tds_returns'] },
@@ -1732,7 +1734,7 @@ var HELP_TOPICS = [
       ['We had it before DigiTrans', 'Tick We had this before DigiTrans. Nothing is posted: enter the same cost under Opening balances.'],
       ['The deposit was broken early', 'Redeem it with the interest the bank paid. What was booked too much is taken back by itself.'],
       ['TDS was kept without any payment', 'Enter Interest received with the same amount as interest and as TDS.'],
-      ['A button is missing', 'Buy and the other entries show on an approved investment to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'ivView:x.buy', 'ivView:x.entries', 'ivView:action.post', 'ivView:x.undo']]
+      ['A button is missing', 'Buy and the other entries show on an approved investment to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'ivView:x.buy', 'ivView:x.entries', 'ivView:action.post', 'ivView:x.undo', 'investments:x.post_all']]
     ],
     tips: ['TDS kept back is matched with the tax statement under TDS and TCS.'],
     rel: ['borrowings', 'finals', 'period_end'] },

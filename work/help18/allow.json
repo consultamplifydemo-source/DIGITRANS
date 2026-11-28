@@ -213,5 +213,11 @@
   "numbers:msg.saved": "a note after saving",
   "modules:field.always_on": "shown to DigiTrans, who switch modules on and off",
   "groups:msg.none": "a note on an empty list",
-  "groupReport:gr.open": "shown on companies where you also work (the step Each company)"
+  "groupReport:gr.open": "shown on companies where you also work (the step Each company)",
+  "voucherForm:field.itc": "asked on expense bills, per line with GST",
+  "voucherForm:field.cost_centre": "asked once the company keeps cost centres, or the ledger needs one",
+  "bankRecon:x.waiting_post": "a note on lines entered in the books whose voucher is not yet posted",
+  "gstReturns:x.gstin": "asked only when the company has more than one GSTIN",
+  "fixedAssets:x.transfer": "offered on assets in use",
+  "resetSystem:x.drop": "offered once the backup is made, to stop the reset"
 }
