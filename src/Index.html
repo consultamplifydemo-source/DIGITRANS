@@ -1114,7 +1114,7 @@ function saveParty(ignoreDup) {
   if (!x.id) { p.documents = docSlots(!!x.isVendor, x.gstin).map(function (k) { return (S.pfDocs || {})[k]; }).filter(Boolean); p.waivers = collectWaivers('pf', docSlots(!!x.isVendor, x.gstin), S.pfDocs || {}); }
   call('parties.save', p, function (d) {
     if (d.duplicates) {
-      var m = d.duplicates[0], why = { gstin: 'GST number', pan: 'PAN', phone: 'phone number', email: 'email' }[m.why] || m.why;
+      var m = d.duplicates[0], why = { gstin: 'GST number', pan: 'PAN', phone: 'phone number', email: 'email', name: 'name' }[m.why] || m.why;   /* Drop 19.46: name */
       var msg = 'A party with the same ' + why + ' already exists:\n\n' + m.name + (m.phone ? ' · ' + m.phone : '') + '\n\n';
       if (confirm(msg + 'Open that party instead (you can add the customer or vendor role there)?')) { openParty(m.partyId); return; }
       if (confirm('Create a separate new party anyway?')) saveParty(true);

@@ -5,7 +5,7 @@ var MASTER_ACTIONS = {
   'parties.list': { p: 'mdm.party.view', fn: apiParties_ },
   'parties.get': { p: 'mdm.party.view', fn: apiPartyGet_ },
   'parties.check': { p: 'mdm.party.create', fn: apiPartyCheck_ },
-  'parties.save': { p: 'mdm.party.view', fn: apiPartySave_ },        // finer checks inside: party, customer, vendor and finance rights
+  'parties.save': { p: 'mdm.party.view', fn: function (p, u) { p._askSame = true; return apiPartySave_(p, u); } },   // Drop 19.46: the screen is asked about a party with the same name        // finer checks inside: party, customer, vendor and finance rights
   'parties.verify': { p: 'mdm.party.verify', fn: apiPartyVerify_ },
   'items.list': { p: 'mdm.item.view', fn: apiItems_ },
   'items.reprice': { any: ['mdm.price_list_item.create', 'mdm.price_list_item.edit'], fn: function (p, u) { return apiItemsReprice_(p, u); } },
@@ -291,6 +291,12 @@ function apiPartySave_(p, user) {
     var dups = apiPartyCheck_({ gstin: gst, pan: pan, e164: points.map(function (x) { return x.e164; }).concat(liveCt.filter(function (k) { return k.mobile; }).map(function (k) { return k.mobile.e164; })),
       emails: points.filter(function (x) { return x.channel === 'email'; }).map(function (x) { return x.value; }).concat(liveCt.filter(function (k) { return k.email; }).map(function (k) { return k.email; })) }, user);
     if (dups.length) return { duplicates: dups };
+    // Drop 19.46: from the screen, a new party named like one there (trade or legal name, letters and digits, any case) is asked about too
+    if (p._askSame && String(p.name || '').trim()) {
+      var nm46 = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9ऀ-ൿ]+/g, ''); }, w46 = [nm46(p.name), nm46(p.legal_name)].filter(Boolean);
+      var same46 = Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status !== 'archived' && (w46.indexOf(nm46(x.name)) >= 0 || w46.indexOf(nm46(x.legal_name)) >= 0); });
+      if (same46.length) return { duplicates: same46.slice(0, 3).map(function (x) { return { partyId: x.id, name: x.name, why: 'name', phone: x.primary_phone || '' }; }) };
+    }
   }
   var immediate = Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId && Number(t.days) === 0; })[0];
   var primaryPhone = points.filter(function (x) { return x.channel !== 'email' && x.is_primary; })[0], primaryMail = points.filter(function (x) { return x.channel === 'email' && x.is_primary; })[0];
