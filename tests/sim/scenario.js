@@ -37,6 +37,11 @@ const none = run({ runId: rid(), steps: [{ id: 'n', as: 'dt', do: '@none', with:
 check('@none stops the run when the row is there already', none.results[0].ok === false && /Already there/.test(none.results[0].errors[0].message) && none.next === 0, none.results[0]);
 const u = run({ runId: rid(), steps: [{ id: 'mk', as: 'dt', do: 'users.save', with: { name: 'Scenario Storekeeper', login: 'sk@scenario.test', roles: ['STOREKEEPER'] } }, { id: 'me', as: 'sk@scenario.test', do: 'me', with: {}, keep: { myName: 'name' } }] });
 check('a new user signs in (PIN changed for them)', u.results[1].ok && u.results[1].kept.myName === 'Scenario Storekeeper', u.results[1]);
+const R3 = rid(), two = [{ id: 'a', as: 'sk@scenario.test', do: 'me', with: {} }, { id: 'b', as: 'sk@scenario.test', do: 'me', with: {}, keep: { again: 'name' } }];
+run({ runId: R3, steps: two.slice(0, 1), base: 0, from: 0 });
+Auth.endSessions(Auth.find('sk@scenario.test').user.id, 'timeout');
+const later = run({ runId: R3, steps: two.slice(1), base: 1, from: 1 });
+check('a session that ended mid-run (idle, as for a person) is opened again', later.results[0].ok && later.results[0].kept.again === 'Scenario Storekeeper', later.results[0]);
 const nouser = run({ runId: rid(), steps: [{ id: 'z', as: 'nobody@scenario.test', do: 'me', with: {} }] });
 check('an unknown login is named', /No active user nobody@scenario.test/.test(nouser.results[0].errors[0].message), nouser.results[0]);
 done();

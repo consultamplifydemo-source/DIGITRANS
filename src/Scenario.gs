@@ -61,7 +61,7 @@ function scenarioRun(batch) {
 
 /** A session for a login, made once a batch run and kept in tokens; a person who must change their PIN gets a random one. */
 function scToken_(login, tokens) {
-  if (tokens[login] && Auth.user(tokens[login])) return tokens[login];
+  if (tokens[login]) { try { if (Auth.user(tokens[login])) return tokens[login]; } catch (e) { /* ended or idle too long, as for a person: sign in again */ } }
   Store.scope(null);
   var u = login === 'dt' ? Store.find('mdm.user', function (x) { return dtBool_(x.is_protected); })[0] : (Auth.find(login) || {}).user;
   if (!u || u.status !== 'active') throw new Error('No active user ' + login);
