@@ -43,11 +43,13 @@ const QR_STUB = 'window.qrcode=function(){var d="";return{addData:function(x){d=
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept('ok'));
   await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t))));
   const wait = (ms = 500) => p.waitForTimeout(ms);
+  // messages stay until tapped (Drop 17.8) and can sit over the tabs: tap them away before each click, as a person would
+  const click0 = p.click.bind(p); p.click = async (sel, o) => { await p.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; }); return click0(sel, o); };
   const as = async login => { await p.goto('file://' + file); await p.evaluate(() => sessionStorage.clear()); await p.goto('file://' + file); await wait(600);
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(900); };
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const text = () => p.textContent('main');
-  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
+  const tile = async name => { await p.evaluate(() => { if (typeof closeModal === 'function') closeModal(); go('home', true); }); await wait(600); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
   const shot = n => p.screenshot({ path: path.join(OUT, 'a95-' + n + '.png'), fullPage: true });
   const scanType = async code => { await wait(300); await p.fill('#sc_code', code); await p.press('#sc_code', 'Enter'); await wait(800); };
   const li = async (item, place) => p.evaluate(([i, pl]) => S.pkv.lines.findIndex(l => l.item === i && l.place.endsWith(pl)), [item, place]);

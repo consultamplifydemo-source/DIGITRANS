@@ -29,6 +29,8 @@ const ymd = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + 
   const p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.type() === 'prompt' ? d.accept(d.defaultValue()) : d.accept());
   await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t))));
   const wait = (ms = 700) => p.waitForTimeout(ms);
+  // messages stay until tapped (Drop 17.8) and can sit over the tabs: tap them away before each click, as a person would
+  const click0 = p.click.bind(p); p.click = async (sel, o) => { await p.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; }); return click0(sel, o); };
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const shot = n => p.screenshot({ path: path.join(OUT, 'a114-' + n + '.png'), fullPage: true });
   const signIn = async (login, pin) => { await p.goto('file://' + file); await p.evaluate(() => { sessionStorage.clear(); }); await p.goto('file://' + file); await wait();
