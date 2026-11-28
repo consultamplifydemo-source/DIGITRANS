@@ -613,7 +613,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['The customer is abroad', 'The place of supply is 96 (foreign country). IGST is charged, or none if the company exports under LUT (set on the Company page).'],
-      ['The bill is wrong', 'A bill is not changed once made. Raise a credit note for the difference, or a sales return.']
+      ['The bill is wrong', 'A bill is not changed once made. Raise a credit note for the difference, or a sales return.'],
+      ['A QR code to pay by UPI', 'When the bank account printed on bills has a UPI id (Chart of accounts › Bank and cash accounts), a bill with money still due shows Scan to pay by UPI: a QR code for what is due, to that UPI id, with the bill number in the note. The customer scans it with any UPI app. The QR is on the bill screen and its print; it goes once the bill is paid, and bills in another currency have none. The payment is still recorded under Collect.', []]
     ],
     rel: ['collect', 'credit_notes'] },
 
@@ -2798,7 +2799,8 @@ var HELP_HOWTO = [
   { id: 'h_bud_move', topic: 'budgets', step: 'Moving budget from one ledger to another', q: 'How do I move budget from one expense to another?', kw: 'budget move transfer reallocate ledger shift' },
   { id: 'h_pod', topic: 'deliver', step: 'Did the goods reach the customer?', q: 'How do I record that the customer received the goods?', kw: 'delivered received proof pod signed challan photo' },
   { id: 'h_targets', topic: 'order', step: 'Sales targets', q: 'How do I set monthly sales targets?', kw: 'target sales month salesperson goal achievement' },
-  { id: 'h_reprice', topic: 'item', step: 'Changing many prices at once', q: 'How do I raise all prices by a few per cent?', kw: 'price increase decrease percent all items category bulk rate change' }
+  { id: 'h_reprice', topic: 'item', step: 'Changing many prices at once', q: 'How do I raise all prices by a few per cent?', kw: 'price increase decrease percent all items category bulk rate change' },
+  { id: 'h_bill_upi', topic: 'bill', step: 'A QR code to pay by UPI', q: 'How do I put a UPI QR code on my bills?', kw: 'upi qr code pay scan bill gpay phonepe paytm' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

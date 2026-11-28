@@ -3954,6 +3954,7 @@ UI_TEXT = [
  ("rp.preview", "See the new prices", "नए दाम देखें", "പുതിയ വിലകൾ കാണുക"),
  ("rp.apply", "Change these prices", "ये दाम बदलें", "ഈ വിലകൾ മാറ്റുക"),
  ("rp.left", "Left as they are", "जैसे हैं वैसे छोड़े", "അതുപോലെ വിട്ടു"),
+ ("bill.upi_scan", "Scan to pay by UPI", "UPI से भुगतान के लिए स्कैन करें", "UPI വഴി പണമടയ്ക്കാൻ സ്കാൻ ചെയ്യുക"),
  ("tk.need_check", "I check it before it is closed", "बंद होने से पहले मैं जाँचूँगा/जाँचूँगी", "അടയ്ക്കും മുമ്പ് ഞാൻ പരിശോധിക്കും"),
  ("tk.watchers", "Also tell", "इन्हें भी बताएँ", "ഇവരെയും അറിയിക്കുക"),
  ("tk.checklist", "Checklist, one point on each line", "जाँच सूची, हर पंक्ति में एक बात", "ചെക്ക്‌ലിസ്റ്റ്, ഓരോ വരിയിലും ഒന്ന്"),

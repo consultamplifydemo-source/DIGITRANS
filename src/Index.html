@@ -1706,7 +1706,8 @@ PAGES.billView = function () {
     b.taxSummary.map(function (t) { return '<tr><td>' + esc(t.hsn) + ' @ ' + t.rate + '%</td><td class="n">' + t.taxable.toFixed(2) + '</td>' + tax.map(function (k) { return '<td class="n">' + t[k].toFixed(2) + '</td>'; }).join('') + '</tr>'; }).join('') +
     '</tbody></table><div class="sum" style="margin-top:8px"><span>Taxable value</span><b>' + b.taxable.toFixed(2) + '</b><span>GST</span><b>' + b.tax.toFixed(2) + '</b>' + (b.tcs ? '<span>TCS</span><b>' + b.tcs.toFixed(2) + '</b>' : '') + (b.roundOff ? '<span>Round off</span><b>' + b.roundOff.toFixed(2) + '</b>' : '') +
     '<span class="big">Total ₹</span><span class="big">' + b.total.toFixed(2) + '</span></div><div><b>' + esc(b.words) + '</b></div>' +
-    (b.dueDate ? '<div class="muted">Due by ' + fdate(b.dueDate) + '</div>' : '') + '<div style="text-align:right;margin-top:32px">For ' + esc(b.seller.name) + '<br><br>Authorised signatory</div></div></main>';
+    (b.dueDate ? '<div class="muted">Due by ' + fdate(b.dueDate) + '</div>' : '') + (b.upi ? '<div class="row" style="gap:12px;align-items:center;margin-top:12px"><div id="bill_qr" style="width:112px;height:112px"></div><div><b>' + esc(T('bill.upi_scan', 'Scan to pay by UPI')) + '</b><br>' + money(b.upi.amount) + '<br><span class="muted">' + esc(b.upi.id) + '</span></div></div>' : '') + '<div style="text-align:right;margin-top:32px">For ' + esc(b.seller.name) + '<br><br>Authorised signatory</div></div></main>';
+  if (b.upi) withQr(function () { var el = $('#bill_qr'); if (el) el.innerHTML = qrSvg(b.upi.link); });   /* Drop 19.26 */
 };
 
 /* ---------------- collect ---------------- */

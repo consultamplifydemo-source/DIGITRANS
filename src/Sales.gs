@@ -783,6 +783,16 @@ function apiInvoices_(p, user) {
 }
 
 /** Everything the printable bill needs. */
+/**
+ * Drop 19.26: the UPI payment link printed as a QR on a bill: the UPI id of the bank account printed on bills (is_default_receipt), the
+ * company's name, what is still due on the bill and the bill number. Only for a bill in rupees with something due and not cancelled.
+ */
+function dtBillUpi_(user, i, oi) {
+  if (i.status === 'cancelled' || (i.currency_code && i.currency_code !== 'INR') || !(dtNum_(oi.balance) > 0)) return null;
+  var ba = Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId && dtBool_(b.is_default_receipt) && String(b.upi_id || '').trim() && b.status !== 'stopped' && !b.deleted_at; })[0]; if (!ba) return null;
+  var co = Store.get('mdm.company', user.companyId) || {}, name = String(co.trade_name || co.legal_name || '').slice(0, 40), amt = Ledger.r2(dtNum_(oi.balance)).toFixed(2), id = String(ba.upi_id).trim();
+  return { id: id, amount: Number(amt), link: 'upi://pay?pa=' + encodeURIComponent(id) + '&pn=' + encodeURIComponent(name) + '&am=' + amt + '&cu=INR&tn=' + encodeURIComponent('Bill ' + i.invoice_no) };
+}
 function apiInvoiceGet_(p, user) {
   var i = Store.get('sales.invoice', p.id); if (!i) throw new DtError('not_found', 'Not found');
   var co = Store.get('mdm.company', i.company_id) || {}, br = Store.get('mdm.branch', i.branch_id) || {}, pt = dtParty_(i.customer_party_id);
@@ -809,7 +819,8 @@ function apiInvoiceGet_(p, user) {
     taxSummary: Object.keys(taxSum).map(function (k) { return taxSum[k]; }),
     tcs: dtNum_(i.tcs_amount), taxable: dtNum_(i.taxable_value), tax: dtNum_(i.tax_total), roundOff: dtNum_(i.round_off), total: dtNum_(i.grand_total), words: dtRupeesInWords_(dtNum_(i.grand_total)),
     balance: oi.balance === undefined ? null : dtNum_(oi.balance), dueDate: oi.due_date,
-    ic: typeof dtIcInvoiceInfo_ === 'function' ? dtIcInvoiceInfo_(i) : null
+    ic: typeof dtIcInvoiceInfo_ === 'function' ? dtIcInvoiceInfo_(i) : null,
+    upi: dtBillUpi_(user, i, oi)   // Drop 19.26
   };
 }
 
