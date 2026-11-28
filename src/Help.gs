@@ -1289,7 +1289,10 @@ var HELP_TOPICS = [
       ['Open the queue', 'Bills due now and overdue are listed.'],
       ['Confirm paid', 'After paying in the bank, tap Confirm paid and enter the date, how it was paid and the reference.']
     ],
-    ifs: [['A bill is held', 'A bill is held while a sample from that delivery is at the lab. Open claims are shown.']],
+    ifs: [
+      ['A bill is held', 'A bill is held while a sample from that delivery is at the lab. Open claims are shown.'],
+      ['Paying many vendors at once through the bank', 'Tick the bills, tap Bank file and upload the file in your bank\'s bulk payment page. Each vendor is one row, paid to its main bank account, with the bills as narration. A vendor with no bank account, or not yet verified, is listed apart: pay it another way. When the bank has paid, confirm each bill with the bank\'s reference. The tick boxes show to Accounts, not on bills held for the lab.', ['queue:pq.tick']]
+    ],
     rel: ['pay'] },
 
   { id: 'coa', g: 'accounts', tiles: ['coa'], icon: 'account_tree', pages: ['coa'], t: 'Chart of accounts', by: ['mdm.ledger.edit'],
@@ -2758,7 +2761,8 @@ var HELP_HOWTO = [
   { id: 'h_task', topic: 'tasks', step: 'Give a task', q: 'How do I give someone a task?', kw: 'task assign work to do' },
   { id: 'h_announce', topic: 'announcements', step: 'Make one', q: 'How do I tell everyone something?', kw: 'announcement notice everyone tell' },
   { id: 'h_switch_co', topic: 'group_entities', step: 'Switch company', q: 'How do I work in another group company?', kw: 'switch company group other' },
-  { id: 'h_receipt', topic: 'pos', step: 'A small receipt for the counter printer', q: 'How do I print a small receipt at the counter?', kw: 'receipt thermal printer slip counter' }
+  { id: 'h_receipt', topic: 'pos', step: 'A small receipt for the counter printer', q: 'How do I print a small receipt at the counter?', kw: 'receipt thermal printer slip counter' },
+  { id: 'h_bank_file', topic: 'queue', step: 'Paying many vendors at once through the bank', q: 'How do I pay many vendors at once through the bank?', kw: 'bank file bulk payment neft upload vendors' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

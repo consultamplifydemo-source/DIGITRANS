@@ -10,7 +10,8 @@ var PAYABLES_ACTIONS = {
   'disputes.note': { fn: function (p, u) { return apiDisputeNote_(p, u); }, any: ['purchase.bill_dispute.edit', 'purchase.bill_dispute.resolve'] },
   'disputes.resolve': { fn: function (p, u) { return apiDisputeResolve_(p, u); }, p: 'purchase.bill_dispute.resolve' },
   'payments.queue': { fn: function (p, u) { return apiPaymentQueue_(p, u); }, any: ['fin.payment.create', 'fin.payment.view'] },
-  'payments.confirm': { fn: function (p, u) { return apiPaymentConfirm_(p, u); }, p: 'fin.payment.create' }
+  'payments.confirm': { fn: function (p, u) { return apiPaymentConfirm_(p, u); }, p: 'fin.payment.create' },
+  'payments.bankFile': { fn: function (p, u) { return apiPaymentBankFile_(p, u); }, p: 'fin.payment.create' }   // Drop 19.4
 };
 
 /** Variance of a held bill: by type and value. lines: the bill lines being written (with issues). */
@@ -124,6 +125,31 @@ function apiPaymentQueue_(p, user) {
     dueNow: Ledger.r2(rows.filter(function (r) { return dtDay_(r.due) <= today && !r.held; }).reduce(function (s, r) { return s + r.balance; }, 0)), canPay: user.can('fin.payment.create') };
 }
 /** Accounts confirms a payment made (in DigiTrans or outside it): the reference closes the purchase cycle. p: {id, amount?, mode, reference, paid_on, bank_account_id}. */
+/**
+ * Drop 19.4: payments.bankFile {ids}: the ticked bills of the queue as one row per vendor for the bank's bulk upload (CSV): the main
+ * active bank account of a verified party (a changed account sends the party back for verification, Drop 17.3), the bills' balances
+ * added up, the bill numbers as narration. Vendors without one are listed apart. Logged as an export; payments are confirmed as before.
+ */
+function apiPaymentBankFile_(p, user) {
+  var ids = (p.ids || []).filter(function (x) { return typeof x === 'string'; }), by = {}, order = [];
+  if (!ids.length) throw new DtError('invalid', 'Tick the bills to pay', [{ field: 'ids', message: 'Tick the bills to pay' }]);
+  ids.forEach(function (id) {
+    var x = Store.get('fin.open_item', id); if (!x || x.company_id !== user.companyId || x.side !== 'payable' || dtNum_(x.balance) <= 0.005 || dtIsFx_(x)) return;
+    if (!by[x.party_id]) { by[x.party_id] = { amount: 0, bills: [] }; order.push(x.party_id); }
+    by[x.party_id].amount = Ledger.r2(by[x.party_id].amount + dtNum_(x.balance)); by[x.party_id].bills.push(String(x.document_no || '').split(' (')[0]);
+  });
+  var rows = [['Beneficiary name', 'Account number', 'IFSC', 'Amount', 'Narration']], missing = [], total = 0;
+  order.forEach(function (pid) {
+    var g = by[pid], pt = Store.get('mdm.party', pid) || {}, name = dtPartyLegal_(pt);
+    var acc = dtBanks_(pid).sort(function (a, b) { return (dtBool_(b.is_primary) ? 1 : 0) - (dtBool_(a.is_primary) ? 1 : 0); })[0];
+    var why = pt.verification !== 'verified' ? 'The party is not verified' : !acc ? 'No bank account on the party' : !acc.ifsc ? 'No IFSC' : '';
+    if (why) { missing.push({ vendor: name, amount: g.amount, why: why }); return; }
+    rows.push([acc.holder_name || name, "'" + Crypto.dec(acc.account_no), acc.ifsc, g.amount.toFixed(2), ('Bills ' + g.bills.join(', ')).slice(0, 60)]); total = Ledger.r2(total + g.amount);
+  });
+  Tx.run('payment_bank_file', user, function (tx) { tx.log('fin.payment', user.companyId, 'export', 'Vendor bank file made (' + (rows.length - 1) + ' vendors, ' + total.toFixed(2) + ')'); });
+  var csv = rows.map(function (x) { return x.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
+  return { fileName: 'vendor-payments-' + dtYmd_(dtDay_()) + '.csv', csv: csv, count: rows.length - 1, total: total, missing: missing };
+}
 function apiPaymentConfirm_(p, user) {
   var x = Store.get('fin.open_item', p.id); if (!x || x.side !== 'payable' || x.kind !== 'bill' || dtIsFx_(x)) throw new DtError('not_found', 'Not found');
   if (dtNum_(x.balance) <= 0.005) throw new DtError('invalid', 'Already paid');

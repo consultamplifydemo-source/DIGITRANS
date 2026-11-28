@@ -1,6 +1,6 @@
 # Help audit
 
-Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 112, module 0, setting 137, record 63, other 210.
+Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 112, module 0, setting 138, record 63, other 210.
 
 ## start (Getting started) — done
 
@@ -551,6 +551,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `queue:pq.tick` Pay through the bank file | setting | `d.canPay && !r.held` | entry |
 | `queue:field.bank` Bank | record | `d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1` | allowed: asked only when there is more than one bank account |
 
 ## opening (Opening balances) — done

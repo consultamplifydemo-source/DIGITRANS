@@ -862,6 +862,13 @@
  },
  {
   "page": "queue",
+  "key": "queue:pq.tick",
+  "kind": "setting",
+  "label": "Pay through the bank file",
+  "cond": "d.canPay && !r.held"
+ },
+ {
+  "page": "queue",
   "key": "queue:field.bank",
   "kind": "record",
   "label": "Bank",

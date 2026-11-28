@@ -2934,9 +2934,10 @@ PAGES.queue = function () { call('payments.queue', {}, function (d) { S.pq = d; 
 function drawQueue() {
   var d = S.pq;
   $('#app').innerHTML = bar(T('page.queue', 'Payment queue'), 'pending_actions', true) + '<main><div class="card"><div class="row wrap" style="gap:24px"><span><span class="muted">' + esc(T('field.due_now', 'Due now')) + '</span><br><b style="font-size:22px">' + money(d.dueNow) + '</b></span>' +
-    '<span><span class="muted">' + esc(T('field.all_open', 'All open')) + '</span><br><b style="font-size:22px">' + money(d.total) + '</b></span></div></div>' +
+    '<span><span class="muted">' + esc(T('field.all_open', 'All open')) + '</span><br><b style="font-size:22px">' + money(d.total) + '</b></span></div>' +
+    (d.canPay && d.rows.some(function (r) { return !r.held; }) ? '<div class="row wrap noprint"><span class="muted grow" id="pq_sel">' + esc(T('pq.tick_note', 'Tick the bills to pay through the bank, then make the bank file.')) + '</span><button class="btn ghost grow" id="pq_file" disabled onclick="pqBankFile()">' + ms('download') + esc(T('pq.bank_file', 'Bank file')) + '</button></div>' : '') + '</div>' +
     (d.rows.length ? d.rows.map(function (r, i) {
-      return '<div class="card" data-f="q' + i + '"><div class="row"><span class="grow"><b>' + esc(r.vendor) + '</b><br><span class="muted">' + esc(r.bill) + (r.po ? ' · ' + esc(r.po) : '') + ' · ' + esc(T('field.due', 'Due')) + ' ' + fdate(r.due) + (r.term ? ' · ' + esc(r.term) : '') + (r.tds ? ' · TDS ' + esc(r.tds) : '') + '</span></span><b style="font-size:20px">' + money(r.balance) + '</b></div>' +
+      return '<div class="card" data-f="q' + i + '"><div class="row">' + (d.canPay && !r.held ? '<input type="checkbox" class="noprint" id="qk' + i + '" aria-label="' + esc(T('pq.tick', 'Pay through the bank file')) + '" style="width:24px;height:24px" onchange="pqTick()">' : '') + '<span class="grow"><b>' + esc(r.vendor) + '</b><br><span class="muted">' + esc(r.bill) + (r.po ? ' · ' + esc(r.po) : '') + ' · ' + esc(T('field.due', 'Due')) + ' ' + fdate(r.due) + (r.term ? ' · ' + esc(r.term) : '') + (r.tds ? ' · TDS ' + esc(r.tds) : '') + '</span></span><b style="font-size:20px">' + money(r.balance) + '</b></div>' +
         (r.late ? '<span class="chip" style="background:#FDE8E8;color:#9A3412">' + esc(T('field.overdue', 'Overdue')) + '</span>' : '') + (r.held ? '<div class="banner bad">' + ms('science', 'font-size:24px') + '<span>' + esc(r.held) + '</span></div>' : '') +
         (r.claim ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + ms('report', 'font-size:16px') + ' ' + esc(T('field.open_claims', 'Open claims')) + ' ' + money(r.claim) + '</span>' : '') +
         (d.canPay && !r.held ? '<details><summary class="btn ghost" style="list-style:none">' + ms('task_alt') + esc(T('action.confirm_paid', 'Confirm paid')) + '</summary>' +
@@ -2946,6 +2947,16 @@ function drawQueue() {
           (d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1 ? sel('qb' + i, T('field.bank', 'Bank'), d.banks.filter(function (b) { return b.kind !== 'cash'; }).map(function (b) { return [b.id, b.name]; }), '', 'bank_account_id') : '') +
           '<button class="btn" onclick="confirmPaid(' + i + ')">' + ms('task_alt') + esc(T('action.confirm_paid', 'Confirm paid')) + '</button></details>' : '') + '</div>';
     }).join('') : emptyCard('task_alt', 'msg.nothing_due', 'Nothing due')) + '</main>';
+}
+/* Drop 19.4: the bank file for the ticked bills: one row per vendor, its verified bank account */
+function pqTicked() { return S.pq.rows.map(function (r, i) { return $('#qk' + i) && $('#qk' + i).checked ? r : null; }).filter(Boolean); }
+function pqTick() { var t = pqTicked(), sum = t.reduce(function (s, r) { return s + r.balance; }, 0); $('#pq_file').disabled = !t.length; $('#pq_sel').textContent = t.length ? t.length + ' · ' + money(sum) : T('pq.tick_note', 'Tick the bills to pay through the bank, then make the bank file.'); }
+function pqBankFile() {
+  call('payments.bankFile', { ids: pqTicked().map(function (r) { return r.id; }) }, function (x) {
+    if (x.count) pFile(x.fileName, x.csv, 'text/csv');
+    openModal(T('pq.bank_file', 'Bank file'), 'download', '<p>' + esc(x.count + ' · ' + money(x.total)) + '</p><p class="muted">' + esc(T('pq.after', 'Upload it in your bank\'s bulk payment page. When the bank has paid, confirm each bill here with the bank\'s reference.')) + '</p>' +
+      (x.missing.length ? '<div class="banner">' + ms('warning') + '<span class="grow">' + esc(T('pq.missing', 'Not in the file: pay them another way, or add and verify their bank account on the party.')) + '</span></div><div class="list">' + x.missing.map(function (m) { return kv(m.vendor + ' · ' + m.why, money(m.amount)); }).join('') + '</div>' : ''));
+  });
 }
 function confirmPaid(i) { var r = S.pq.rows[i]; call('payments.confirm', { id: r.id, reference: v('qr' + i), amount: v('qa' + i), mode: v('qm' + i), paid_on: v('qd' + i), bank_account_id: v('qb' + i) || undefined }, function (d) { S.pq = d; drawQueue(); toast(d.result.no, 'task_alt'); }); }
 
