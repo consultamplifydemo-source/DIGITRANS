@@ -461,9 +461,11 @@ function apiToBuy_(p, user) {
 }
 
 function apiVendorList_(user) {
+  var rating = {};   // Drop 19.43: each vendor's latest monthly rating, read once
+  Store.find('purchase.vendor_score', function (s) { return s.composite !== '' && s.composite != null; }).forEach(function (s) { var r = rating[s.vendor_party_id]; if (!r || String(s.period) > r.p) rating[s.vendor_party_id] = { p: String(s.period), v: Math.round(dtNum_(s.composite)) }; });
   return Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId; }).map(function (v) {
     var pt = dtParty_(v.party_id);
-    return { id: pt.id, name: pt.name, city: (dtBillAddr_(pt.id) || {}).city || '', status: v.status, verified: pt.verification === 'verified', gstin: pt.gstin || '' };
+    return { id: pt.id, name: pt.name, city: (dtBillAddr_(pt.id) || {}).city || '', status: v.status, verified: pt.verification === 'verified', gstin: pt.gstin || '', rating: rating[v.party_id] ? rating[v.party_id].v : null };
   }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
 }
 
