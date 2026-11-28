@@ -949,7 +949,8 @@ var HELP_TOPICS = [
       ['Spot low stock', 'Items at or below their reorder level carry a warning sign and a reorder label.']
     ],
     ifs: [
-      ['Stock never goes below zero', 'The system refuses to issue or deliver more than is in stock.']
+      ['Stock never goes below zero', 'The system refuses to issue or deliver more than is in stock.'],
+      ['Finding an item by its label', 'Tap Scan on the Stock list and photograph the item\'s label or bar code (or a batch label): the item\'s name goes in the search and its stock is listed. A hand-held scanner types the code for you.', []]
     ],
     rel: ['stock_alerts', 'count'] },
 

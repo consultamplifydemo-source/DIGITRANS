@@ -1291,9 +1291,11 @@ function addOpenLot() {
 
 /* ---------------- stock ---------------- */
 PAGES.stock = function () {
-  $('#app').innerHTML = bar(I('stock').caption, 'warehouse', true) + '<main>' + searchBar('sq', 'debounce(loadStock)') + '<div class="card list" id="slist"><span class="muted">…</span></div></main>';
+  $('#app').innerHTML = bar(I('stock').caption, 'warehouse', true) + '<main>' + searchBar('sq', 'debounce(loadStock)') + (typeof scanBtn === 'function' ? scanBtn('stockScan()') : '') + '<div class="card list" id="slist"><span class="muted">…</span></div></main>';
   loadStock();
 };
+/** Drop 19.42: scan an item's label or bar code (or a batch's) to see its stock: the item's name goes in the search. */
+function stockScan() { scanOpen('', function (m) { var x = m.filter(function (y) { return y.kind === 'item' || y.kind === 'batch'; })[0] || m[0]; if (!x) return; $('#sq').value = x.item || x.name || x.label || ''; loadStock(); }); }
 function loadStock() {
   call('stock.list', { q: v('sq') }, function (rows) {
     $('#slist').innerHTML = rows.length ? rows.map(function (s) {
