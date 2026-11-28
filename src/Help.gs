@@ -137,7 +137,7 @@ var HELP_TOPICS = [
     ifs: [
       ['It says a change is waiting for HR', 'You can send another change once HR has decided the waiting one.'],
       ['My Aadhaar or bank number shows only the last digits', 'Sensitive numbers are stored sealed and shown masked, for your protection.'],
-      ['An asset listed is not with me', 'Tell HR. Assets are issued and returned by HR, and the list shows what is recorded against you.']
+      ['An asset listed is not with me', 'Tell HR. Assets are issued and returned by HR, and the list shows what is recorded against you.', ['myProfile:action.return_asset']]
     ],
     rel: ['signin', 'profile_changes'] },
 
@@ -203,10 +203,12 @@ var HELP_TOPICS = [
       ['The camera does not open', 'Allow the camera for this app in your phone\'s settings. You can also pick a photograph you take at that moment.'],
       ['I forgot to check in or check out', 'Tap Ask for a correction, give the date, the times, the reason and what happened. Your line manager (and HR, if your company says so) decides. You may ask a few times a month only.'],
       ['I checked out by mistake', 'Ask HR to void the check-out. Then check out again at the right time.'],
-      ['I need to step out for an hour, or leave early', 'Tap Short permission before the day. Once approved, on the day tap Leaving now when you go and Back now when you return. If you are not back in time, the day becomes a half day.'],
+      ['I need to step out for an hour, or leave early', 'Tap Short permission before the day. Once approved, on the day tap Leaving now when you go and Back now when you return. If you are not back in time, the day becomes a half day.', ['attendance:x.leaving_now', 'attendance:x.back_now']],
       ['I need to work from home', 'If your company allows it for you, tap Work from home, choose the dates and say why. On an approved day you check in from home with a photograph, and the day shows as work from home.'],
       ['I am on a night shift', 'Check in before the shift starts. Your check-out next morning closes the same night\'s shift.'],
-      ['I was late', 'Late counts after the shift start plus the grace minutes (usually 10). Repeated late marks may be counted in your pay, as your company\'s rule says.']
+      ['I was late', 'Late counts after the shift start plus the grace minutes (usually 10). Repeated late marks may be counted in your pay, as your company\'s rule says.'],
+      ['"Withdraw" is missing', 'Withdraw shows on your own request while it waits, or once approved for a day still to come. After that, ask your line manager or HR.', ['attendance:action.withdraw']],
+      ['Photo and Void', 'HR sees the check-in photograph and can void a wrong record or a wrong check-out, with a reason. Staff do not see these buttons.', ['attendance:x.photo', 'attendance:x.void', 'attendance:x.void_out']]
     ],
     tips: ['Your photographs are kept only for the number of days your company sets, and only HR and your line manager can open them.'],
     rel: ['team_attendance', 'my_profile'] },
@@ -230,7 +232,8 @@ var HELP_TOPICS = [
       ['What happens at the year end?', 'Earned leave is carried into the next year up to 30 days; above that it is paid (encashed). Casual and sick leave not taken lapse.'],
       ['I worked on a holiday', 'Your company may give a compensatory off day for it. Use it within the days shown, or it lapses.'],
       ['I am on notice', 'During the notice period only notice-period leave can be asked for. HR decides whether those days are unpaid or your notice period is extended by them. Casual and sick leave balances end when the notice starts; earned leave is paid when you leave.'],
-      ['I was ill and could not ask before', 'You can ask for leave a few days back (your company sets how many). A day already marked absent becomes leave once approved.']
+      ['I was ill and could not ask before', 'You can ask for leave a few days back (your company sets how many). A day already marked absent becomes leave once approved.'],
+      ['"Withdraw" or "Cancel this leave" is missing', 'Withdraw shows while your request waits. Cancel this leave shows on approved leave that has not started. Once it has started, ask HR.', ['leave:x.withdraw', 'leave:x.cancel_leave']]
     ],
     tips: ['Leave you asked for and were refused is carried forward even beyond the 30-day limit, as the Labour Codes say.'],
     rel: ['my_attendance', 'team_attendance'] },
@@ -246,11 +249,13 @@ var HELP_TOPICS = [
       ['Choose your tax regime', 'Under Tax declaration pick the new regime (the default) or the old one. For the old regime enter your deductions and house rent exemption. HR checks the proofs before payroll uses the amounts.']
     ],
     ifs: [
-      ['You got arrears of earlier years', 'In the tax declaration, add the year, its taxable income and the arrears. After HR checks it, payroll gives the relief (Form 39).'], ['I cannot see this month\'s payslip', 'Payslips are shown only after HR releases them, once the payroll is checked and approved.'],
+      ['You got arrears of earlier years', 'In the tax declaration, add the year, its taxable income and the arrears. After HR checks it, payroll gives the relief (Form 39).'],
+      ['I cannot see this month\'s payslip', 'Payslips are shown only after HR releases them, once the payroll is checked and approved.'],
       ['Why is professional tax different each month?', 'In Kerala it is charged for each half-year (April–September, October–March) on the half-year\'s pay and spread over its months, so the half-year adds up to the right slab.'],
       ['Why did my tax change?', 'Tax is worked out on your pay for the whole tax year (April to March). A rise, arrears or overtime changes the year\'s tax, which is spread over the months left.'],
       ['Where is my PF going?', 'Your 12 % goes to your provident fund account (UAN on the payslip). The employer adds 12 %: part to your pension and the rest to your provident fund.'],
-      ['An instalment was smaller this month', 'Deductions never take more than half of your pay; the rest of an instalment moves to the end.']
+      ['An instalment was smaller this month', 'Deductions never take more than half of your pay; the rest of an instalment moves to the end.'],
+      ['"Ask for a loan or advance" is missing', 'It shows once you have an approved salary. Until then, ask HR.', ['myPay:x.ask_loan']]
     ],
     tips: ['Check your UAN and bank details on My profile: payslips and salary transfers use them.'],
     rel: ['payroll', 'my_profile'] },
@@ -273,9 +278,10 @@ var HELP_TOPICS = [
       ['Someone was paid wrongly last month', 'A posted month is never reopened. Correct the salary from the right date (it is paid as arrears next month), or recover an overpayment through a recovery.'],
       ['A salary revision reaches back', 'Enter it with its real start date. Once approved, the next payroll pays the difference for each month already paid, once.'],
       ['Someone is suspended', 'The owner or GM suspends from a date (employee, Payroll card). Payroll pays subsistence allowance: half of pay for the first 90 days, then three quarters (Settings › Payroll).'],
-      ['A loan needs paying out', 'Under Loans and advances, Accounts pays out sanctioned requests; the instalments start from the month after.'],
+      ['A loan needs paying out', 'Under Loans and advances, Accounts pays out sanctioned requests; the instalments start from the month after.', ['myPay:action.pay_out', 'myPay:action.skip', 'myPay:action.waive']],
       ['Recover a uniform or damage', 'After the show-cause process, HR enters a recovery on Loans and advances (or the employee\'s Payroll card). It is taken in instalments within the deductions limit.'],
-      ['The law changed', 'Add the new rate in Salary set-up with the date it applies from. Earlier months keep their old rates.']
+      ['The law changed', 'Add the new rate in Salary set-up with the date it applies from. Earlier months keep their old rates.'],
+      ['A button is missing', 'Each step shows only to the person allowed to do it, in order: Calculate again and Points to check while the run is not approved, Approve payroll to the approver, Release payslips to the person who releases them, Post to accounts to Accounts, then Bank file and Record salary paid, and Pay dues for PF, ESI, tax and the rest. Ask your manager who holds which step.', ['payroll:x.recalculate', 'payroll:x.approve', 'payroll:x.authorise', 'payroll:x.post', 'payroll:x.bank_file', 'payroll:x.mark_paid', 'payroll:x.checks', 'payroll:x.pay_dues']]
     ],
     tips: ['Have your CA check the statutory rates, the components counted as wages and the tax working before the first live payroll.'],
     rel: ['my_pay', 'overtime', 'pay_setup'] },
@@ -291,7 +297,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['It says the quarter\'s limit is passed', 'Each work rule has the most overtime a person may work in a quarter (75 hours in a factory, 50 in an office by default). Records beyond it are refused.'],
-      ['How is it paid?', 'At least twice the ordinary rate (basic pay and DA for a day\'s hours), in the month\'s payroll. It counts for ESI and professional tax under the old practice and for income tax, but not for PF.']
+      ['How is it paid?', 'At least twice the ordinary rate (basic pay and DA for a day\'s hours), in the month\'s payroll. It counts for ESI and professional tax under the old practice and for income tax, but not for PF.'],
+      ['"Record overtime" is missing', 'It shows to line managers for the people under them and to HR for everyone. Tell your line manager about the hours.', ['*right', 'overtime:x.record_ot']]
     ],
     rel: ['team_attendance', 'payroll'] },
 
@@ -315,7 +322,8 @@ var HELP_TOPICS = [
       ['Nobody answered the offer', 'An offer not answered by its date expires overnight and the candidacy closes. Reopen it (with a reason) to try again.'],
       ['Someone turned down earlier applies again', 'They can be added; the screen shows the earlier application and the waiting period (6 months by default, Settings › Recruitment).'],
       ['What does the candidate see?', 'Only their name, the position, the stage in plain words, their offer letter and answer, their interview preferences and CV. Never notes, scorecards or salary figures other than their own letter.'],
-      ['How long are details kept?', 'For candidates not taken, the name, phone, email, CV and notes are removed after 6 months (Settings › Recruitment). A coded form of the phone stays so a repeat application is still noticed.']
+      ['How long are details kept?', 'For candidates not taken, the name, phone, email, CV and notes are removed after 6 months (Settings › Recruitment). A coded form of the phone stays so a repeat application is still noticed.'],
+      ['A button is missing', 'Ask to hire shows to HR and to line managers. Add candidate, Make an offer and Joined: make the employee show to HR. Scorecard shows to the interview panel. Approve shows on an offer waiting for approval to the person who approves offers. The stage buttons change with the candidate\'s stage.', ['*right', 'recruitment:x.new_requisition', 'recruitment:x.new_candidate', 'recCand:x.scorecard', 'recCand:x.make_offer', 'recCand:x.join', 'recCand:action.approve']]
     ],
     tips: ['Messages go out as WhatsApp links you send yourself; the record says you opened or copied the message, never that it was delivered.', 'Have your CA check the offer figures for anyone above the ESI limit or with other income.'],
     rel: ['recruitment_outside', 'recruitment_setup', 'payroll'] },
@@ -346,6 +354,9 @@ var HELP_TOPICS = [
       ['Settings', 'Settings › Recruitment: waiting period after a rejection, how long links and offers stay open, when an offer needs approval, interview criteria, whether gratuity counts in cost to company, how long to keep details, and the name and title signing offer letters.'],
       ['Hiring report', 'How far candidates got at each stage, the average days at each, why candidates were turned down, and which sources gave candidates who reached an interview or joined.']
     ],
+    ifs: [
+      ['A button is missing', 'Only HR who look after recruitment change the messages, the letter and the joining checklist. Others can read them.', ['*right']]
+    ],
     rel: ['recruitment'] },
 
   { id: 'pay_setup', g: 'hr', tiles: ['pay_setup'], icon: 'tune', pages: ['paySetup'], t: 'Salary set-up: components and statutory rates', flow: 'payroll',
@@ -358,7 +369,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['What is the 50% rule?', 'Under the Labour Codes, allowances outside wages (house rent, conveyance and a few others) may be at most half of all pay. Anything above half counts as wages for PF and gratuity. Payroll does this every month.'],
-      ['We are not in Kerala', 'Add your state\'s professional tax slabs with its state code and whether income is measured monthly or half-yearly.']
+      ['We are not in Kerala', 'Add your state\'s professional tax slabs with its state code and whether income is measured monthly or half-yearly.'],
+      ['Nothing can be changed', 'Components and statutory rates are changed only by the people who look after payroll set-up. Others see them read-only.', ['*right']]
     ],
     tips: ['The seeded rates are those in force on 15 November 2026, including the PF wage ceiling of ₹25,000 from 17 September 2026. Have your CA check them.'],
     rel: ['payroll'] },
@@ -383,7 +395,7 @@ var HELP_TOPICS = [
       ['Someone could not check in at all (HR)', 'Open the day and tap Mark attendance. Give the times and the reason; the day shows as entered by HR.'],
       ['Nobody is shown', 'You see only the people under you on the org chart. HR sees everyone.'],
       ['HR staff asked for leave', 'Their leave goes to their line manager and then the General Manager or owner, not to HR (a setting).'],
-      ['Cancel someone\'s leave (HR)', 'On the Leave tab tap the cancel icon on the leave and give the reason. The days go back to the balance; days already marked as leave become absent for you to correct.']
+      ['Cancel someone\'s leave (HR)', 'On the Leave tab tap the cancel icon on the leave and give the reason. The days go back to the balance; days already marked as leave become absent for you to correct.', ['teamAttendance:x.cancel_leave']]
     ],
     rel: ['my_attendance', 'my_leave', 'att_setup', 'org_chart'] },
 
@@ -401,7 +413,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Where check-in is accepted', 'Main work site only; any of the person\'s sites; the site of the kind the day\'s shift needs (roster-linked); anywhere with the location recorded (field staff); or attendance not kept (for example the owner).'],
-      ['A holiday is added late', 'Days already marked are not changed. Correct a day through a correction or HR\'s Mark attendance.']
+      ['A holiday is added late', 'Days already marked are not changed. Correct a day through a correction or HR\'s Mark attendance.'],
+      ['A button is missing', 'Work rules, shifts and holidays are changed only by HR who look after attendance. Others see them read-only.', ['*right']]
     ],
     rel: ['team_attendance', 'work_sites', 'employees', 'settings'] },
 
@@ -1484,7 +1497,7 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['My project is not listed', 'Ask its lead to add you under People.'],
-      ['They came back', 'Change them and send again.']
+      ['They came back', 'Change them and send again.', ['timesheets:x.send']]
     ],
     tips: ['Hours not for the customer: take the tick off To be billed.'],
     rel: ['tasks', 'contracts2'] },
@@ -1501,7 +1514,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['It was sent back', 'Read the note, tap Edit, correct it and send it again. It goes through the checks once more.'],
-      ['You spent it long ago', 'Claims are taken only within the days set by Accounts. Ask Accounts.']
+      ['You spent it long ago', 'Claims are taken only within the days set by Accounts. Ask Accounts.'],
+      ['"New claim" is missing', 'Only people with an employee record can claim expenses. Ask HR to add you as an employee.', ['*right', 'expClaims:x.new']]
     ],
     tips: ['Claim soon after each trip, with the bills: it is checked faster.'],
     rel: ['my_pay', 'petty_cash'] },
@@ -1921,7 +1935,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['The employee forgot their PIN', 'Open the employee and issue a new one-time PIN and password.'],
-      ['No sign-in yet', 'Give sign-in access from the employee\'s record.']
+      ['No sign-in yet', 'Give sign-in access from the employee\'s record.', ['employeeForm:field.sign_in']],
+      ['A button is missing on the employee form', 'Move and Record exit show to HR. Bank details checked shows to the person who checks bank details, never the one who entered them. Salary, Canteen and facilities, Recovery and Suspend show to the people who look after pay. New one-time PIN and password shows to people who give sign-in access. An employee who has left shows none of them.', ['*right', 'employeeForm:action.move', 'employeeForm:action.record_exit', 'employeeForm:action.verify_bank', 'employeeForm:action.new_secrets', 'employeeForm:action.nominees', 'employeeForm:action.issue_asset', 'employeeForm:x.salary', 'employeeForm:x.canteen', 'employeeForm:action.recovery_short', 'employeeForm:x.suspend', 'employeeForm:x.reinstate']]
     ],
     rel: ['org_chart', 'profile_changes', 'my_profile'] },
 
@@ -1934,6 +1949,9 @@ var HELP_TOPICS = [
       ['Approval', 'A new position added by HR waits for the Owner or GM to open it.'],
       ['Vacant and acting', 'A vacant position can be covered by someone with an acting charge.']
     ],
+    ifs: [
+      ['A button is missing', 'New position, edit and the switch for job-role designations show to HR who keep the chart. Salary bands show only to people allowed to see them.', ['*right', 'orgChart:field.hide_off_jobs', 'orgChart:action.edit', 'orgChart:action.new_position', 'orgChart:field.band_min']]
+    ],
     rel: ['employees', 'work_sites'] },
 
   { id: 'work_sites', g: 'hr', tiles: ['work_sites'], icon: 'location_on', pages: ['workSites'], t: 'Work sites', flow: 'people',
@@ -1943,6 +1961,9 @@ var HELP_TOPICS = [
       ['Start', 'Tap Work sites, then New. Give the name, kind and address.'],
       ['Set the location', 'Stand at the site and tap Use where I am now, or type latitude and longitude.'],
       ['Set the radius', 'Check-in radius in metres.']
+    ],
+    ifs: [
+      ['Nothing can be changed', 'Work sites and who works at each are changed only by HR. Others see them read-only.', ['*right', 'workSites:field.people', 'workSites:field.work_site']]
     ],
     rel: ['org_chart'] },
 
@@ -2140,10 +2161,11 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Leave taken during notice', 'HR taps Extend the notice with the days and the reason; the last working day moves on.'],
-      ['The person changes their mind', 'Before approval they (or HR) withdraw it. After approval, before the last day, the approver can cancel it; leave given up on going on notice is not given back by itself.'],
+      ['The person changes their mind', 'Before approval they (or HR) withdraw it. After approval, before the last day, the approver can cancel it; leave given up on going on notice is not given back by itself.', ['exitDetail:x.withdraw']],
       ['Something is not returned', 'Mark the row Recover with its value: it is taken from the settlement. If the settlement is not enough, the rest stays owed and is shown.'],
       ['Gratuity is not due', 'Under five years of continuous service (one year for fixed-term staff) gratuity is not paid, except on death. A part-year over six months counts as a year.'],
-      ['The regular payroll already has them', 'Working out the settlement takes the person out of that month\'s unposted payroll, which goes back for approval.']
+      ['The regular payroll already has them', 'Working out the settlement takes the person out of that month\'s unposted payroll, which goes back for approval.'],
+      ['A button is missing', 'Each step shows to its own person: Accept to the line manager; Approve and set the last day, Extend the notice and Cancel the separation to HR approvers (some kinds to the top approver only); Work out the settlement to the people who look after pay; Exit interview and the letters to HR once their time comes.', ['exitDetail:x.accept', 'exitDetail:x.approve', 'exitDetail:x.extend', 'exitDetail:x.revoke', 'exitDetail:x.calculate', 'exitDetail:x.interview', 'exitDetail:tr.letter', 'exitDetail:x.relieving', 'exitDetail:x.experience']]
     ],
     tips: ['Have your CA check the first few settlements: gratuity wages, the bonus and the tax on payments on leaving.', 'Fill in the signatory under Settings › Recruitment so letters are signed.'],
     rel: ['my_exit', 'payroll', 'employees'] },
@@ -2158,7 +2180,10 @@ var HELP_TOPICS = [
       ['Hand over', 'Return what the company gave you (phone, laptop, tools) before your last day; anything not returned is recovered from your settlement.'],
       ['Settlement and letters', 'Your full and final settlement is paid within two working days of your last day. Then download your relieving and experience letters here.']
     ],
-    ifs: [['You asked for an earlier last day', 'Notice not served may be recovered from your settlement unless the company waives it.']],
+    ifs: [
+      ['You asked for an earlier last day', 'Notice not served may be recovered from your settlement unless the company waives it.'],
+      ['"Withdraw" or the letters are missing', 'Withdraw the resignation shows until HR approves it. The relieving and experience letters show after your last day, once HR has issued them.', ['*right', 'myExit:x.withdraw', 'myExit:x.relieving', 'myExit:x.experience']]
+    ],
     tips: ['Your sign-in ends on your last day: download your payslips from My pay before then.'],
     rel: ['my_pay'] },
 
@@ -2684,7 +2709,21 @@ var HELP_HOWTO = [
   { id: 'h_pdc', topic: 'cheques', step: 'Keep a post-dated cheque', q: 'Someone gave us a cheque with a later date', kw: 'post dated cheque pdc later date' },
   { id: 'h_goods_back', topic: 'debit_notes', step: 'Start a note', q: 'We sent goods back to a vendor', kw: 'debit note return vendor goods back' },
   { id: 'h_gst_return', topic: 'gst_returns', step: 'Pick the month', q: 'How do I prepare the GST returns?', kw: 'gst return gstr-1 gstr-3b filing' },
-  { id: 'h_pl_bs', topic: 'finals', step: 'Pick the period', q: 'How do I see the profit and loss and the balance sheet?', kw: 'profit loss balance sheet final accounts' }
+  { id: 'h_pl_bs', topic: 'finals', step: 'Pick the period', q: 'How do I see the profit and loss and the balance sheet?', kw: 'profit loss balance sheet final accounts' },
+  { id: 'h_check_in', topic: 'my_attendance', step: 'Check in', q: 'How do I mark my attendance?', kw: 'attendance check in punch present' },
+  { id: 'h_forgot_punch', topic: 'my_attendance', step: 'I forgot to check in or check out', q: 'I forgot to check in or out', kw: 'forgot missed check out regularise' },
+  { id: 'h_too_far', topic: 'my_attendance', step: 'It says I am too far from my work site', q: 'It says I am too far to check in', kw: 'location far site radius' },
+  { id: 'h_leave', topic: 'my_leave', step: 'Ask for leave', q: 'How do I ask for leave?', kw: 'leave holiday off apply' },
+  { id: 'h_leave_short', topic: 'my_leave', step: 'It says not enough days', q: 'It says I do not have enough leave', kw: 'balance not enough days' },
+  { id: 'h_payslip', topic: 'my_pay', step: 'Read a payslip', q: 'Where is my payslip?', kw: 'payslip salary slip pay' },
+  { id: 'h_advance', topic: 'my_pay', step: 'Ask for an advance or a loan', q: 'How do I ask for a salary advance?', kw: 'advance loan salary' },
+  { id: 'h_claim', topic: 'exp_claims', step: 'Start', q: 'I spent my own money on work: how do I claim it?', kw: 'claim expense reimbursement travel' },
+  { id: 'h_resign', topic: 'my_exit', step: 'Resign', q: 'How do I resign?', kw: 'resign resignation leave job notice' },
+  { id: 'h_pin', topic: 'my_profile', step: 'Change your PIN or password', q: 'How do I change my PIN?', kw: 'pin password change' },
+  { id: 'h_new_emp', topic: 'employees', step: 'Add an employee', q: 'How do I add a new employee?', kw: 'new employee joining staff add' },
+  { id: 'h_run_payroll', topic: 'payroll', step: 'Calculate', q: 'How do I run this month\'s payroll?', kw: 'payroll salary run month' },
+  { id: 'h_team_requests', topic: 'team_attendance', step: 'Requests', q: 'Where do I approve my team\'s requests?', kw: 'approve team requests leave correction' },
+  { id: 'h_hire', topic: 'recruitment', step: 'Ask to hire', q: 'I need a new person in my team', kw: 'hire recruit vacancy new person' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
@@ -2701,6 +2740,8 @@ var HELP_AUDIT_DONE = ['request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
   'collect', 'bounces', 'refunds', 'supplier_bill', 'pay', 'queue', 'coa', 'opening', 'vouchers', 'expense_bills', 'books', 'statements', 'petty_cash', 'finals',
   'bank_recon', 'cheques', 'gst_returns', 'tds_returns', 'fixed_assets', 'period_end', 'audit_room', 'budgets', 'borrowings', 'investments', 'forex', 'consol',
-  'landed', 'verify_parties', 'group_balances', 'disputes', 'debit_notes', 'jobwork', 'scores'];
+  'landed', 'verify_parties', 'group_balances', 'disputes', 'debit_notes', 'jobwork', 'scores',
+  'payroll', 'overtime', 'recruitment', 'recruitment_outside', 'recruitment_setup', 'pay_setup', 'team_attendance', 'att_setup', 'employees', 'org_chart',
+  'work_sites', 'profile_changes', 'exits', 'statutory', 'my_profile', 'my_attendance', 'my_leave', 'my_pay', 'my_exit', 'exp_claims', 'timesheets'];
 
 var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true }, 'help.topic': { fn: apiHelpTopic_, allowMustChange: true } };

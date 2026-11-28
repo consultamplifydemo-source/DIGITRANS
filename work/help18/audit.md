@@ -16,15 +16,15 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `notices:action.open` Open | other | `opener` | — |
 | `notices:action.go_list` Go to the list | other | `page` | — |
 
-## my_profile (My profile)
+## my_profile (My profile) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `myProfile:action.nominees` Nominees | record | `!locked` | — |
-| `myProfile:signin.new_pin` New PIN (6 digits) | other | `kind === 'pin'` | — |
-| `myProfile:action.retrieve` Retrieve | other | `canOpen` | — |
-| `myProfile:field.access` Who can see it | other | `showAccess` | — |
-| `myProfile:action.return_asset` Returned | other | `canReturn && on` | — |
+| `myProfile:action.nominees` Nominees | record | `!locked` | allowed: shown until the profile is sent to HR (the step Add nominees) |
+| `myProfile:signin.new_pin` New PIN (6 digits) | other | `kind === 'pin'` | allowed: the step Change your PIN or password names it |
+| `myProfile:action.retrieve` Retrieve | other | `canOpen` | allowed: shown on documents you may open |
+| `myProfile:field.access` Who can see it | other | `showAccess` | allowed: shown on documents HR shares with you |
+| `myProfile:action.return_asset` Returned | other | `canReturn && on` | entry |
 
 ## request (Ask to buy) — done
 
@@ -46,117 +46,117 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `approvals:action.open` Open | other | `(a.waiver // a.expiry)` | — |
 
-## my_attendance (Attendance: check in and out)
+## my_attendance (Attendance: check in and out) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `attendance:x.leaving_now` Leaving now | other | `pm.window === 'mid_day' && !pm.out` | — |
-| `attendance:x.back_now` Back now | other | `pm.window === 'mid_day' && pm.out && !pm.back` | — |
-| `attendance:action.withdraw` Withdraw | other | `mine && (q.status === 'pending' // (q.status === 'approved' && q.from > S.att.today))` | — |
-| `attendance:x.photo` Photo | setting | `r.inPhoto` | — |
-| `attendance:x.void_out` Void the check-out | setting | `d.canVoid && !r.voided && r.out` | — |
-| `attendance:x.void` Void | setting | `d.canVoid && !r.voided` | — |
+| `attendance:x.leaving_now` Leaving now | other | `pm.window === 'mid_day' && !pm.out` | entry |
+| `attendance:x.back_now` Back now | other | `pm.window === 'mid_day' && pm.out && !pm.back` | entry |
+| `attendance:action.withdraw` Withdraw | other | `mine && (q.status === 'pending' // (q.status === 'approved' && q.from > S.att.today))` | entry |
+| `attendance:x.photo` Photo | setting | `r.inPhoto` | entry |
+| `attendance:x.void_out` Void the check-out | setting | `d.canVoid && !r.voided && r.out` | entry |
+| `attendance:x.void` Void | setting | `d.canVoid && !r.voided` | entry |
 
-## my_leave (Leave: ask for days off)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `leave:x.withdraw` Withdraw | other | `canWithdraw` | — |
-| `leave:x.cancel_leave` Cancel this leave | other | `canCancel` | — |
-| `leave:field.employee` Employee | other | `forEmp === true` | — |
-
-## my_pay (My pay: payslips, loans and tax)
+## my_leave (Leave: ask for days off) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `myPay:x.ask_loan` Ask for a loan or advance | setting | `d.salary` | — |
-| `myPay:action.skip` Skip | other | `hrView && can.skip && i.status === 'scheduled'` | — |
-| `myPay:action.pay_out` Pay out | other | `hrView && can.pay && a.status === 'sanctioned'` | — |
-| `myPay:action.waive` Waive | other | `hrView && can.waive && a.status === 'running'` | — |
-| `myPay:x.withdraw` Withdraw | other | `!hrView && !decide && a.status === 'pending'` | — |
+| `leave:x.withdraw` Withdraw | other | `canWithdraw` | entry |
+| `leave:x.cancel_leave` Cancel this leave | other | `canCancel` | entry |
+| `leave:field.employee` Employee | other | `forEmp === true` | allowed: asked when HR asks leave for someone (Team attendance › Leave) |
 
-## payroll (Payroll: run, check, release, post and pay)
+## my_pay (My pay: payslips, loans and tax) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `payroll:x.recalculate` Calculate again | setting | `c.calc` | — |
-| `payroll:x.approve` Approve payroll | setting | `c.approve` | — |
-| `payroll:x.authorise` Release payslips | setting | `c.authorise` | — |
-| `payroll:x.post` Post to accounts | setting | `c.post` | — |
-| `payroll:x.bank_file` Bank file | setting | `'paid'].indexOf(r.status) >= 0 && (c.pay // c.dues)` | — |
-| `payroll:x.mark_paid` Record salary paid | setting | `c.pay` | — |
-| `payroll:x.checks` Points to check | setting | `c.cancel` | — |
-| `payroll:x.pay_dues` Pay dues | setting | `!x.paid && c.dues` | — |
-| `payroll:action.verify` Verify | record | `t.status === 'submitted'` | — |
+| `myPay:x.ask_loan` Ask for a loan or advance | setting | `d.salary` | entry |
+| `myPay:action.skip` Skip | other | `hrView && can.skip && i.status === 'scheduled'` | allowed: HR's view of a person's loan; explained under Payroll (A loan needs paying out) |
+| `myPay:action.pay_out` Pay out | other | `hrView && can.pay && a.status === 'sanctioned'` | allowed: HR's view of a person's loan; explained under Payroll (A loan needs paying out) |
+| `myPay:action.waive` Waive | other | `hrView && can.waive && a.status === 'running'` | allowed: HR's view of a person's loan; explained under Payroll (A loan needs paying out) |
+| `myPay:x.withdraw` Withdraw | other | `!hrView && !decide && a.status === 'pending'` | allowed: shown on your own request while it waits |
 
-## overtime (Overtime)
+## payroll (Payroll: run, check, release, post and pay) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `overtime:x.record_ot` Record overtime | right | `d.can.record` | — |
-| `overtime:msg.none` Nothing yet | record | `!o.paid && o.status !== 'rejected'` | — |
+| `payroll:x.recalculate` Calculate again | setting | `c.calc` | entry |
+| `payroll:x.approve` Approve payroll | setting | `c.approve` | entry |
+| `payroll:x.authorise` Release payslips | setting | `c.authorise` | entry |
+| `payroll:x.post` Post to accounts | setting | `c.post` | entry |
+| `payroll:x.bank_file` Bank file | setting | `'paid'].indexOf(r.status) >= 0 && (c.pay // c.dues)` | entry |
+| `payroll:x.mark_paid` Record salary paid | setting | `c.pay` | entry |
+| `payroll:x.checks` Points to check | setting | `c.cancel` | entry |
+| `payroll:x.pay_dues` Pay dues | setting | `!x.paid && c.dues` | entry |
+| `payroll:action.verify` Verify | record | `t.status === 'submitted'` | allowed: shown on tax declarations waiting to be checked |
 
-## recruitment (Recruitment: from a vacancy to the first day)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `recruitment:x.new_requisition` Ask to hire | right | `d.can.raise` | — |
-| `recruitment:action.close` Close | record | `(r.status === 'pending' // r.status === 'approved') && (r.mine // d.can.candidates)` | — |
-| `recruitment:x.new_candidate` Add candidate | right | `d.can.add` | — |
-| `recCand:x.next_stage` Next stage | other | `manual && c.status === 'active'` | — |
-| `recCand:x.back_stage` Back a stage | other | `at > 0 && at <= REC_STAGES.indexOf('offer_discussion')` | — |
-| `recCand:x.no_show` Did not come | record | `c.status === 'active'` | — |
-| `recCand:x.hold` Put on hold | record | `c.status === 'active'` | — |
-| `recCand:action.resume` Resume | record | `c.status === 'on_hold'` | — |
-| `recCand:action.upload` Upload | setting | `c.cv` | — |
-| `recCand:x.scorecard` Scorecard | right | `c.can.score` | — |
-| `recCand:x.make_offer` Make an offer | right | `c.can.offer` | — |
-| `recCand:x.join` Joined: make the employee | right | `c.can.join` | — |
-| `recCand:action.answer` Record the answer | other | `o.letter` | — |
-| `recCand:action.approve` Approve | other | `S.rec && S.rec.can.offerApprove && o.status === 'pending_approval'` | — |
-| `recCand:action.withdraw` Withdraw | other | `'accepted'].indexOf(o.status) >= 0 && c.status !== 'joined' && c.can.edit !== false && c.access === 'hr'` | — |
-| `recCand:field.status` Status | other | `hr` | — |
-| `recCand:action.open_whatsapp` Open WhatsApp | setting | `d.link` | — |
-
-## recruitment_outside (Outside interviewers)
+## overtime (Overtime) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `recExt:action.link` Link | record | `x.status === 'active'` | — |
+| `overtime:x.record_ot` Record overtime | right | `d.can.record` | entry |
+| `overtime:msg.none` Nothing yet | record | `!o.paid && o.status !== 'rejected'` | allowed: a note on overtime not yet paid |
 
-## recruitment_setup (Recruitment set-up and the hiring report)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `recTemplates:action.new` new | right | `d.can.onboarding` | — |
-
-## pay_setup (Salary set-up: components and statutory rates)
+## recruitment (Recruitment: from a vacancy to the first day) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `paySetup:field.in_wages` counts as wages (PF, gratuity) | right | `d.can.components` | — |
-| `paySetup:field.from` From | right | `d.can.rates` | — |
+| `recruitment:x.new_requisition` Ask to hire | right | `d.can.raise` | entry |
+| `recruitment:action.close` Close | record | `(r.status === 'pending' // r.status === 'approved') && (r.mine // d.can.candidates)` | allowed: shown at the stage where it applies (the steps name each stage) |
+| `recruitment:x.new_candidate` Add candidate | right | `d.can.add` | entry |
+| `recCand:x.next_stage` Next stage | other | `manual && c.status === 'active'` | allowed: shown at the stage where it applies (the steps name each stage) |
+| `recCand:x.back_stage` Back a stage | other | `at > 0 && at <= REC_STAGES.indexOf('offer_discussion')` | allowed: shown at the stage where it applies (the steps name each stage) |
+| `recCand:x.no_show` Did not come | record | `c.status === 'active'` | allowed: shown at the stage where it applies (the steps name each stage) |
+| `recCand:x.hold` Put on hold | record | `c.status === 'active'` | allowed: shown at the stage where it applies (the steps name each stage) |
+| `recCand:action.resume` Resume | record | `c.status === 'on_hold'` | allowed: shown at the stage where it applies (the steps name each stage) |
+| `recCand:action.upload` Upload | setting | `c.cv` | allowed: offered once a CV is asked for |
+| `recCand:x.scorecard` Scorecard | right | `c.can.score` | entry |
+| `recCand:x.make_offer` Make an offer | right | `c.can.offer` | entry |
+| `recCand:x.join` Joined: make the employee | right | `c.can.join` | entry |
+| `recCand:action.answer` Record the answer | other | `o.letter` | allowed: shown at the stage where it applies (the steps name each stage) |
+| `recCand:action.approve` Approve | other | `S.rec && S.rec.can.offerApprove && o.status === 'pending_approval'` | entry |
+| `recCand:action.withdraw` Withdraw | other | `'accepted'].indexOf(o.status) >= 0 && c.status !== 'joined' && c.can.edit !== false && c.access === 'hr'` | allowed: shown at the stage where it applies (the steps name each stage) |
+| `recCand:field.status` Status | other | `hr` | allowed: shown to HR only (the step Move through the stages) |
+| `recCand:action.open_whatsapp` Open WhatsApp | setting | `d.link` | allowed: offered once a message is ready to send |
 
-## team_attendance (Team attendance)
+## recruitment_outside (Outside interviewers) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `teamAttendance:x.document` Supporting document | other | `q.document` | — |
-| `teamAttendance:x.notice_choice` Notice-period leave | setting | `q.noticeLeave && d.canAsk` | — |
-| `teamAttendance:x.cancel_leave` Cancel this leave | other | `cancel && q.status === 'approved'` | — |
-| `teamAttendance:x.apply` Ask for leave | setting | `d.canAsk` | — |
+| `recExt:action.link` Link | record | `x.status === 'active'` | allowed: offered while the outside interviewer is active (the step Send the link) |
 
-## att_setup (Shifts, work rules, holidays and leave types)
+## recruitment_setup (Recruitment set-up and the hiring report) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `attSetup:field.grace` grace | right | `d.can.rule` | — |
-| `attSetup:action.edit` edit | right | `d.can.rule` | — |
-| `attSetup:action.new` new | right | `d.can.shift` | — |
-| `attSetup:action.previous` Previous | right | `d.can.shift` | — |
-| `attSetup:field.days` days | right | `d.can` | — |
-| `attSetup:x.holidays` Holidays | right | `d.can` | — |
-| `attSetup:field.status` Status | other | `id` | — |
+| `recTemplates:action.new` new | right | `d.can.onboarding` | rights entry |
+
+## pay_setup (Salary set-up: components and statutory rates) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `paySetup:field.in_wages` counts as wages (PF, gratuity) | right | `d.can.components` | rights entry |
+| `paySetup:field.from` From | right | `d.can.rates` | rights entry |
+
+## team_attendance (Team attendance) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `teamAttendance:x.document` Supporting document | other | `q.document` | allowed: shown when the request carries a document |
+| `teamAttendance:x.notice_choice` Notice-period leave | setting | `q.noticeLeave && d.canAsk` | allowed: asked for leave during notice (the step Notice-period leave) |
+| `teamAttendance:x.cancel_leave` Cancel this leave | other | `cancel && q.status === 'approved'` | entry |
+| `teamAttendance:x.apply` Ask for leave | setting | `d.canAsk` | allowed: the step Leave names it |
+
+## att_setup (Shifts, work rules, holidays and leave types) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `attSetup:field.grace` grace | right | `d.can.rule` | rights entry |
+| `attSetup:action.edit` edit | right | `d.can.rule` | rights entry |
+| `attSetup:action.new` new | right | `d.can.shift` | rights entry |
+| `attSetup:action.previous` Previous | right | `d.can.shift` | rights entry |
+| `attSetup:field.days` days | right | `d.can` | rights entry |
+| `attSetup:x.holidays` Holidays | right | `d.can` | rights entry |
+| `attSetup:field.status` Status | other | `id` | allowed: asked when changing a saved row |
 
 ## pos (Counter sale) — done
 
@@ -617,22 +617,22 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `licences:x.new_lic` Add a licence | right | `d.can.create` | — |
 | `licenceView:x.until` Until | other | `k` | — |
 
-## timesheets (Timesheets)
+## timesheets (Timesheets) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `timesheets:x.not_billed` Not billed | other | `x.date <= d.today && d.projects.length` | — |
-| `timesheets:x.send` Send these hours | record | `r.status === 'draft' // r.status === 'rejected'` | — |
-| `timesheets:msg.saved` Saved | record | `r.id` | — |
+| `timesheets:x.not_billed` Not billed | other | `x.date <= d.today && d.projects.length` | allowed: a mark on hours of projects not yet billed |
+| `timesheets:x.send` Send these hours | record | `r.status === 'draft' // r.status === 'rejected'` | entry |
+| `timesheets:msg.saved` Saved | record | `r.id` | allowed: a note on a saved draft |
 
-## exp_claims (Expense claims)
+## exp_claims (Expense claims) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `expClaims:x.new` New claim | setting | `d.isEmployee` | — |
-| `expClaimForm:x.remove` Remove | record | `f.lines.length > 1` | — |
-| `expClaimForm:x.bill` Bill | other | `!own` | — |
-| `expClaimView:x.withdraw` Withdraw | right | `c.canEdit` | — |
+| `expClaims:x.new` New claim | setting | `d.isEmployee` | entry |
+| `expClaimForm:x.remove` Remove | record | `f.lines.length > 1` | allowed: offered when a claim has more than one line |
+| `expClaimForm:x.bill` Bill | other | `!own` | allowed: asked for each line except your own vehicle |
+| `expClaimView:x.withdraw` Withdraw | right | `c.canEdit` | rights entry |
 
 ## finals (Final statements) — done
 
@@ -798,54 +798,54 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `imports:action.import_rows` Import the correct rows | other | `res.checked && res.ok` | — |
 
-## employees (Employees)
+## employees (Employees) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `employees:tr.complete` Complete the joining | other | `!t.joinedId` | — |
-| `employees:tr.take_over` Take over leave, loans and gratuity | other | `t.settled` | — |
-| `employeeForm:action.move` Move | right | `can.move` | — |
-| `employeeForm:action.record_exit` Record exit | right | `can.exit` | — |
-| `employeeForm:field.position` Position | record | `isNew` | — |
-| `employeeForm:action.verify_bank` Bank details checked | right | `can.bank` | — |
-| `employeeForm:field.sign_in` Signing in | record | `e.status !== 'exited' && (isNew ? can.create : can.edit)` | — |
-| `employeeForm:action.new_secrets` New one-time PIN and password | record | `can.access && e.status !== 'exited'` | — |
-| `employeeForm:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | — |
-| `employeeForm:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | — |
-| `employeeForm:x.salary` Salary | right | `can.salary` | — |
-| `employeeForm:x.canteen` Canteen and facilities | right | `can.facility` | — |
-| `employeeForm:action.recovery_short` Recovery | record | `can.recover && e.status !== 'exited'` | — |
-| `employeeForm:x.suspend` Suspend | record | `can.suspend && e.status === 'active'` | — |
-| `employeeForm:x.reinstate` End suspension | record | `can.suspend && e.status === 'suspended'` | — |
-| `employeeForm:action.retrieve` Retrieve | other | `canOpen` | — |
-| `employeeForm:field.access` Who can see it | other | `showAccess` | — |
-| `employeeForm:action.return_asset` Returned | other | `canReturn && on` | — |
+| `employees:tr.complete` Complete the joining | other | `!t.joinedId` | allowed: the step Joining from a group company names it |
+| `employees:tr.take_over` Take over leave, loans and gratuity | other | `t.settled` | allowed: the step Joining from a group company names it |
+| `employeeForm:action.move` Move | right | `can.move` | entry |
+| `employeeForm:action.record_exit` Record exit | right | `can.exit` | entry |
+| `employeeForm:field.position` Position | record | `isNew` | allowed: asked when adding an employee |
+| `employeeForm:action.verify_bank` Bank details checked | right | `can.bank` | entry |
+| `employeeForm:field.sign_in` Signing in | record | `e.status !== 'exited' && (isNew ? can.create : can.edit)` | entry |
+| `employeeForm:action.new_secrets` New one-time PIN and password | record | `can.access && e.status !== 'exited'` | entry |
+| `employeeForm:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | entry |
+| `employeeForm:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | entry |
+| `employeeForm:x.salary` Salary | right | `can.salary` | entry |
+| `employeeForm:x.canteen` Canteen and facilities | right | `can.facility` | entry |
+| `employeeForm:action.recovery_short` Recovery | record | `can.recover && e.status !== 'exited'` | entry |
+| `employeeForm:x.suspend` Suspend | record | `can.suspend && e.status === 'active'` | entry |
+| `employeeForm:x.reinstate` End suspension | record | `can.suspend && e.status === 'suspended'` | entry |
+| `employeeForm:action.retrieve` Retrieve | other | `canOpen` | allowed: shown on documents you may open |
+| `employeeForm:field.access` Who can see it | other | `showAccess` | allowed: shown on documents HR shares |
+| `employeeForm:action.return_asset` Returned | other | `canReturn && on` | allowed: shown on assets still with the person |
 
-## org_chart (Org chart, designations and positions)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `orgChart:field.hide_off_jobs` Hide job-role designations that are off | right | `x.canEdit` | — |
-| `orgChart:action.edit` edit | right | `x.canEdit` | — |
-| `orgChart:action.new_position` New position | right | `d.canEdit` | — |
-| `orgChart:field.status` Status | other | `id` | — |
-| `orgChart:field.band_min` Salary band from (CTC a year) | setting | `x.canBand` | — |
-| `orgChart:action.move` Move | right | `can.move` | — |
-| `orgChart:action.record_exit` Record exit | right | `can.exit` | — |
-| `orgChart:field.position` Position | record | `isNew` | — |
-| `orgChart:action.verify_bank` Bank details checked | right | `can.bank` | — |
-| `orgChart:field.sign_in` Signing in | record | `e.status !== 'exited' && (isNew ? can.create : can.edit)` | — |
-| `orgChart:action.new_secrets` New one-time PIN and password | record | `can.access && e.status !== 'exited'` | — |
-| `orgChart:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | — |
-| `orgChart:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | — |
-
-## work_sites (Work sites)
+## org_chart (Org chart, designations and positions) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `workSites:field.people` people | right | `d.canEdit` | — |
-| `workSites:field.work_site` Work site | right | `d.canEdit` | — |
-| `workSites:field.status` Status | other | `id` | — |
+| `orgChart:field.hide_off_jobs` Hide job-role designations that are off | right | `x.canEdit` | entry |
+| `orgChart:action.edit` edit | right | `x.canEdit` | entry |
+| `orgChart:action.new_position` New position | right | `d.canEdit` | entry |
+| `orgChart:field.status` Status | other | `id` | allowed: asked when changing a saved row |
+| `orgChart:field.band_min` Salary band from (CTC a year) | setting | `x.canBand` | entry |
+| `orgChart:action.move` Move | right | `can.move` | rights entry |
+| `orgChart:action.record_exit` Record exit | right | `can.exit` | rights entry |
+| `orgChart:field.position` Position | record | `isNew` | allowed: the employee form, opened from the org chart; explained under Employees |
+| `orgChart:action.verify_bank` Bank details checked | right | `can.bank` | rights entry |
+| `orgChart:field.sign_in` Signing in | record | `e.status !== 'exited' && (isNew ? can.create : can.edit)` | allowed: the employee form, opened from the org chart; explained under Employees |
+| `orgChart:action.new_secrets` New one-time PIN and password | record | `can.access && e.status !== 'exited'` | allowed: the employee form, opened from the org chart; explained under Employees |
+| `orgChart:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | allowed: the employee form, opened from the org chart; explained under Employees |
+| `orgChart:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | allowed: the employee form, opened from the org chart; explained under Employees |
+
+## work_sites (Work sites) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `workSites:field.people` people | right | `d.canEdit` | entry |
+| `workSites:field.work_site` Work site | right | `d.canEdit` | entry |
+| `workSites:field.status` Status | other | `id` | allowed: asked when changing a saved site |
 
 ## company (Company)
 
@@ -904,38 +904,38 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `groupReport:gr.open` Open this company | setting | `c.canOpen && !c.current` | — |
 
-## exits (Exits: separation, clearance and the full and final settlement)
+## exits (Exits: separation, clearance and the full and final settlement) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `exitDetail:x.accept` Accept | setting | `c.accept` | — |
-| `exitDetail:x.approve` Approve and set the last day | setting | `c.decide` | — |
-| `exitDetail:x.extend` Extend the notice | setting | `c.extend` | — |
-| `exitDetail:x.withdraw` Withdraw the resignation | setting | `c.withdraw` | — |
-| `exitDetail:x.revoke` Cancel the separation | setting | `c.revoke` | — |
-| `exitDetail:x.calculate` Work out the settlement | setting | `c.settle` | — |
-| `exitDetail:x.settlement` Full and final settlement | setting | `s.runId` | — |
-| `exitDetail:x.clear` Cleared | record | `r.mine` | — |
-| `exitDetail:action.new` new | setting | `c.decide // (S.me && S.me.can && S.me.can.waive)` | — |
-| `exitDetail:x.interview` Exit interview | setting | `c.addItem` | — |
-| `exitDetail:tr.letter` Transfer letter | setting | `c.transfer` | — |
-| `exitDetail:x.relieving` Relieving letter | setting | `c.letters` | — |
-| `exitDetail:x.experience` Experience letter | setting | `c.experience` | — |
-| `exitDetail:x.shortfall` Notice not served | other | `s.route === 'notice' && s.kind !== 'transfer'` | — |
+| `exitDetail:x.accept` Accept | setting | `c.accept` | entry |
+| `exitDetail:x.approve` Approve and set the last day | setting | `c.decide` | entry |
+| `exitDetail:x.extend` Extend the notice | setting | `c.extend` | entry |
+| `exitDetail:x.withdraw` Withdraw the resignation | setting | `c.withdraw` | entry |
+| `exitDetail:x.revoke` Cancel the separation | setting | `c.revoke` | entry |
+| `exitDetail:x.calculate` Work out the settlement | setting | `c.settle` | entry |
+| `exitDetail:x.settlement` Full and final settlement | setting | `s.runId` | allowed: a link to the settlement once it is worked out |
+| `exitDetail:x.clear` Cleared | record | `r.mine` | allowed: shown on clearance rows of your own department (the step Clearance) |
+| `exitDetail:action.new` new | setting | `c.decide // (S.me && S.me.can && S.me.can.waive)` | allowed: adding a clearance row, shown to HR (the step Clearance) |
+| `exitDetail:x.interview` Exit interview | setting | `c.addItem` | entry |
+| `exitDetail:tr.letter` Transfer letter | setting | `c.transfer` | entry |
+| `exitDetail:x.relieving` Relieving letter | setting | `c.letters` | entry |
+| `exitDetail:x.experience` Experience letter | setting | `c.experience` | entry |
+| `exitDetail:x.shortfall` Notice not served | other | `s.route === 'notice' && s.kind !== 'transfer'` | allowed: shown when notice was not served in full (the step Notice or at once) |
 
-## my_exit (Resign)
-
-| Control | Kind | Condition | Help |
-| --- | --- | --- | --- |
-| `myExit:x.withdraw` Withdraw the resignation | right | `g.can.withdraw` | — |
-| `myExit:x.relieving` Relieving letter | right | `g.can.letters` | — |
-| `myExit:x.experience` Experience letter | right | `g.can.experience` | — |
-
-## statutory (Statutory returns and bonus)
+## my_exit (Resign) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `statutory:x.bonus_calc` Work out the bonus | other | `b.run` | — |
+| `myExit:x.withdraw` Withdraw the resignation | right | `g.can.withdraw` | entry |
+| `myExit:x.relieving` Relieving letter | right | `g.can.letters` | entry |
+| `myExit:x.experience` Experience letter | right | `g.can.experience` | entry |
+
+## statutory (Statutory returns and bonus) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `statutory:x.bonus_calc` Work out the bonus | other | `b.run` | allowed: offered once a bonus run exists (the step Bonus) |
 
 ## Pages no topic names
 
