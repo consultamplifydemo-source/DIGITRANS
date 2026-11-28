@@ -525,16 +525,33 @@ var Auth = {
     cache.put(key, JSON.stringify(sess), 21600);
     return Auth.context(u, company, Auth._h(token).slice(0, 12));
   },
+  /**
+   * Drop 19.29: the role and permission tables indexed once and kept while those tables are unchanged (a save drops a table's memo,
+   * so the index is built again) and the company in scope is the same. Finding who holds a right (approvers, notices) built every
+   * user's rights from whole-table scans, 20–40 scans a save, growing with the number of users.
+   */
+  _idx: null,
+  _index: function () {
+    var T = ['mdm.user_role', 'mdm.role_permission', 'mdm.user_permission', 'mdm.permission'];
+    T.forEach(function (t) { if (!Store._memo[t]) Store.all(t, true); });   // loaded once a call; no copy when it is there
+    var key = T.map(function (t) { return Store._memo[t]; }).concat([Store._co || '']), i = Auth._idx;
+    if (i && i.key.length === key.length && i.key.every(function (k, j) { return k === key[j]; })) return i;
+    i = { key: key, roles: {}, rolePerm: {}, userPerm: {}, perm: {} };
+    Store.all('mdm.permission').forEach(function (p) { i.perm[p.id] = p; });
+    Store.all('mdm.user_role').forEach(function (r) { (i.roles[r.user_id] = i.roles[r.user_id] || []).push(r); });
+    Store.all('mdm.role_permission').forEach(function (rp) { (i.rolePerm[rp.role_id] = i.rolePerm[rp.role_id] || []).push(rp.permission_id); });
+    Store.all('mdm.user_permission').forEach(function (x) { (i.userPerm[x.user_id] = i.userPerm[x.user_id] || []).push(x); });
+    Auth._idx = i; return i;
+  },
   context: function (u, company, sessionRef) {
-    var today = new Date();
-    var roles = Store.find('mdm.user_role', function (r) { return r.user_id === u.id && dtRoleCurrent_(r, today); });
+    var today = new Date(), ix = Auth._index();
+    var roles = (ix.roles[u.id] || []).filter(function (r) { return dtRoleCurrent_(r, today); });
     // a job role switched off (Job roles screen) gives nothing, to anyone, until it is switched on again
     var roleRows = roles.map(function (r) { return Store.get('mdm.role', r.role_id); }).filter(function (r) { return r && dtRoleOn_(r); });
-    var permById = {}; Store.all('mdm.permission').forEach(function (p) { permById[p.id] = p; });
+    var permById = ix.perm;
     var codes = {};
-    var roleIds = roleRows.map(function (r) { return r.id; });
-    Store.find('mdm.role_permission', function (rp) { return roleIds.indexOf(rp.role_id) >= 0; }).forEach(function (rp) { var p = permById[rp.permission_id]; if (p) codes[p.code] = p.module; });
-    Store.find('mdm.user_permission', function (x) { return x.user_id === u.id && (!x.valid_to || dtDay_(x.valid_to) >= dtDay_(today)); }).forEach(function (x) {
+    roleRows.forEach(function (r) { (ix.rolePerm[r.id] || []).forEach(function (pid) { var p = permById[pid]; if (p) codes[p.code] = p.module; }); });
+    (ix.userPerm[u.id] || []).filter(function (x) { return !x.valid_to || dtDay_(x.valid_to) >= dtDay_(today); }).forEach(function (x) {
       var p = permById[x.permission_id]; if (!p) return;
       if (x.effect === 'deny') delete codes[p.code]; else codes[p.code] = p.module;
     });

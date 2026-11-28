@@ -489,6 +489,7 @@ function dtStdPrice_(user, itemId) {
  * only the list is sent back.
  */
 function apiItemsReprice_(p, user) {
+  if (p.probe) return { categories: Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }) };   // Drop 19.29: the button and its categories, nothing else
   var pct = Number(p.pct), step = Number(p.roundTo || 1), errs = [];
   if (isNaN(pct) || !pct || pct < -50 || pct > 100) errs.push({ field: 'pct', message: 'Between −50 and +100, not 0' });
   if ([0.01, 1, 5, 10].indexOf(step) < 0) errs.push({ field: 'roundTo', message: 'msg.required' });

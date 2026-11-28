@@ -151,9 +151,11 @@ function dtTgSetter_(user) { return user.can('sales.sales_target.create') || use
 /** targets.get {period}: each seller's target and what they billed that month (before tax, less credit notes, by the commission rule of who sold). */
 function apiTgGet_(p, user) {
   var now = dtYmd_(dtDay_()).slice(0, 7), per = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.period || '')) ? String(p.period) : now, set = dtTgSetter_(user), names = dtNames_();
-  var got = dtComBase_(user, per, 'billed'), tg = {}; Store.find('sales.sales_target', function (x) { return x.company_id === user.companyId && x.period === per; }).forEach(function (x) { tg[x.user_id] = x; });
+  var tg = {}; Store.find('sales.sales_target', function (x) { return x.company_id === user.companyId && x.period === per; }).forEach(function (x) { tg[x.user_id] = x; });
+  if (p.mine && !tg[user.id]) return { period: per, now: now, canSet: set, me: user.id, rows: [] };   // Drop 19.29: the Orders card asks for my target only; no sums when I have none
+  var got = dtComBase_(user, per, 'billed');
   var people = dtUsersWith_(user, 'sales.sales_order.create').map(function (u) { return u.id; }); Object.keys(tg).concat(Object.keys(got)).forEach(function (k) { if (people.indexOf(k) < 0 && names[k]) people.push(k); });
-  var rows = people.filter(function (k) { return set || k === user.id; }).map(function (k) { var t = tg[k] ? dtNum_(tg[k].amount) : 0, a = got[k] || 0; return { userId: k, name: names[k] || '', target: t, achieved: Ledger.r2(a), pct: t ? Math.round(a * 100 / t) : null, version: tg[k] ? tg[k].version : null, note: tg[k] ? tg[k].note || '' : '' }; })
+  var rows = people.filter(function (k) { return (set && !p.mine) || k === user.id; }).map(function (k) { var t = tg[k] ? dtNum_(tg[k].amount) : 0, a = got[k] || 0; return { userId: k, name: names[k] || '', target: t, achieved: Ledger.r2(a), pct: t ? Math.round(a * 100 / t) : null, version: tg[k] ? tg[k].version : null, note: tg[k] ? tg[k].note || '' : '' }; })
     .sort(function (a, b) { return a.name.localeCompare(b.name); });
   return { period: per, now: now, canSet: set, me: user.id, rows: rows };
 }

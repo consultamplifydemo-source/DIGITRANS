@@ -7,7 +7,8 @@ function doGet(e) {
     var t = HtmlService.createTemplateFromFile('Portal'); t.kind = q.c ? 'c' : 'x'; t.token = String(q.c || q.x).replace(/[^A-Za-z0-9_\-=]/g, '');
     return t.evaluate().setTitle('Application').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
   }
-  return HtmlService.createTemplateFromFile('Index').evaluate()
+  // Drop 19.29: the page has no template tags, so it is served as it is (the template engine went through all 1.6 MB on every open)
+  return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('DigiTrans')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
@@ -328,7 +329,7 @@ function apiMe_(p, user) {
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
 }
 /** Drop 7.2: unread critical stock notices (they blink). */
-function dtCritUnread_(user) { return Store.find('wf.notification', function (n) { return n.recipient_id === user.id && !n.read_at && n.template === 'stock_critical'; }).length; }
+function dtCritUnread_(user) { return dtMyNotices_(user).filter(function (n) { return !n.read_at && n.template === 'stock_critical'; }).length; }
 
 /**
  * Set a new PIN and/or password. {secret, confirm} sets whichever it is (6 digits = PIN, otherwise a password);

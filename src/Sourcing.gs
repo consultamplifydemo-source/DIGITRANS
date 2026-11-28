@@ -33,7 +33,8 @@ var SOURCING_ACTIONS = {
   'po.followup': { p: 'purchase.purchase_order.create', fn: apiPoFollowup_ },
   'po.amend': { p: 'purchase.purchase_order.create', fn: apiPoAmend_ },
   'notices.list': { fn: apiNotices_ },
-  'notices.read': { fn: apiNoticesRead_ }
+  'notices.read': { fn: apiNoticesRead_ },
+  'notices.ref': { fn: function (p) { return { ref: dtNoticeRef_(String(p.no || '')) }; } }
 };
 
 function dtFmt_(d) { return d ? Utilities.formatDate(dtDay_(d), 'Asia/Kolkata', 'dd-MM-yyyy') : ''; }
@@ -461,12 +462,22 @@ function dtApplyAmendment_(tx, user, o, a) {
 }
 
 // ---------------------------------------------------------------- notices
+/**
+ * Drop 19.29: a person's notices from the latest rows of the notices tab only (it only grows: every page open read the whole year to
+ * count the unread). The latest NOTICE_TAIL_ rows of the company hold weeks of notices; older ones are kept, just not listed.
+ */
+var NOTICE_TAIL_ = 3000;
+function dtMyNotices_(user) {
+  var mine = function (n) { return n.recipient_kind === 'user' && n.recipient_id === user.id && n.channel === 'in_app'; };
+  try { return Store.tail('wf.notification', NOTICE_TAIL_).filter(mine); } catch (e) { return Store.find('wf.notification', mine); }
+}
 function apiNotices_(p, user) {
-  return Store.find('wf.notification', function (n) { return n.recipient_kind === 'user' && n.recipient_id === user.id && n.channel === 'in_app'; })
+  return dtMyNotices_(user)
     .sort(function (a, b) { return new Date(b.sent_at || b.created_at) - new Date(a.sent_at || a.created_at); }).slice(0, 100)
     .map(function (n) {
-      var parts = String(n.link || '').split('|'), ref = parts.length === 3 ? { table: parts[1], id: parts[2] } : dtNoticeRef_(n.body);
-      return { id: n.id, body: n.body, link: parts[0], ref: ref, at: n.sent_at || n.created_at, unread: !n.read_at, read: n.read_at || '', kind: n.template || '' };
+      // Drop 19.29: a document number in the text is looked up when the notice is opened (notices.ref), not for every notice listed (it read ~30 tabs a list)
+      var parts = String(n.link || '').split('|'), ref = parts.length === 3 ? { table: parts[1], id: parts[2] } : null, no = ref ? '' : (String(n.body || '').match(/[A-Z]{1,6}\/[0-9A-Z-]+\/[0-9]{1,6}/) || [''])[0];
+      return { id: n.id, body: n.body, link: parts[0], ref: ref, refNo: no, at: n.sent_at || n.created_at, unread: !n.read_at, read: n.read_at || '', kind: n.template || '' };
     });
 }
 /** Drop 7.1: a notice that names a document number ("PO/26-27/0007") opens that document. */
@@ -484,11 +495,11 @@ function dtNoticeRef_(body) {
   return null;
 }
 function apiNoticesRead_(p, user) {
-  var mine = Store.find('wf.notification', function (n) { return n.recipient_id === user.id && !n.read_at && (!p.ids || p.ids.indexOf(n.id) >= 0); });
+  var mine = dtMyNotices_(user).filter(function (n) { return !n.read_at && (!p.ids || p.ids.indexOf(n.id) >= 0); });
   if (mine.length) Tx.run('notices_read', user, function (tx) { var now = new Date(); mine.forEach(function (n) { tx.update('wf.notification', n.id, { read_at: now }); }); });
   return apiNotices_({}, user);
 }
-function dtUnread_(user) { return Store.find('wf.notification', function (n) { return n.recipient_id === user.id && n.channel === 'in_app' && !n.read_at; }).length; }
+function dtUnread_(user) { return dtMyNotices_(user).filter(function (n) { return !n.read_at; }).length; }
 
 // ---------------------------------------------------------------- nightly checks
 /** Contracts that ended, documents and contracts about to lapse, written emergency approvals that are late. */
