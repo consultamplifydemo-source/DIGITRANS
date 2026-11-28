@@ -1920,8 +1920,11 @@ function drawRequestView() {
   if (r.orders.length) html += '<div class="card list"><b>' + esc(I('buy').caption) + '</b>' + r.orders.map(function (o) { return rowBtn(d.canBuy ? 'openPo(\'' + o.id + '\')' : '', 'shopping_bag', '#E4ECF8', '#1D4E89', '<b>' + esc(o.no) + '</b> · ' + esc(o.vendor) + '<br>' + stChip(o.status), '<b>' + money(o.total) + '</b>'); }).join('') + '</div>';
   if (['draft', 'awaiting_approval', 'approved', 'acknowledged', 'deferred'].indexOf(r.status) >= 0 && (r.byMe || d.canBuy) && !r.lines.some(function (l) { return l.ordered || l.issued; }))
     html += '<button class="btn ghost" onclick="cancelRequest()">' + ms('cancel') + esc(r.byMe ? T('action.withdraw', 'Withdraw') : I('cancel').caption) + '</button>';
+  if (r.byMe && r.status !== 'draft') html += '<button class="btn ghost" onclick="rqAgain()">' + ms('replay') + esc(T('rq.again', 'Ask again')) + '</button>';   /* Drop 19.41 */
   $('#app').innerHTML = html + '</main>';
 }
+/** Drop 19.41: a new draft request with the same lines (items, quantities, units, rates, purposes); nothing is sent until it is. */
+function rqAgain() { var r = S.rq.request; call('requests.get', { id: null }, function (d) { S.rq = d; S.gateNext = ''; S.rqLines = r.lines.map(function (l) { return { item_id: l.item_id || '', qty: l.asUom ? l.asQty : l.qty, uom: l.asUom || '', rate: l.asUom ? l.asRate : l.rate, purpose: l.purpose, description: l.description, line_kind: l.kind }; }); go('requestForm'); toast(T('rq.again_made', 'A new request with the same lines: check it and send it'), 'replay'); }); }
 function cancelRequest() { var r = S.rq.request, why = ask(T('field.reason', 'Why')); if (why === null) return; call('requests.cancel', { id: r.id, version: r.version, reason: why }, function (d) { S.rq = d; drawRequestView(); }); }
 function newQuote() {
   call('po.get', {}, function (p) {

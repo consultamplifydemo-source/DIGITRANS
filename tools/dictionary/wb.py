@@ -3983,6 +3983,8 @@ UI_TEXT = [
  ("bill.remind_upi", "Pay by UPI: {link}", "UPI से भुगतान: {link}", "UPI വഴി പണമടയ്ക്കുക: {link}"),
  ("msg.item_same", "There is already an item with this name:", "इस नाम का सामान पहले से है:", "ഈ പേരിൽ ഒരു ഇനം ഇതിനകം ഉണ്ട്:"),
  ("msg.item_same_ok", "Add this one as well?", "यह भी जोड़ें?", "ഇതും ചേർക്കണോ?"),
+ ("rq.again", "Ask again", "फिर से माँगें", "വീണ്ടും ആവശ്യപ്പെടുക"),
+ ("rq.again_made", "A new request with the same lines: check it and send it", "उन्हीं पंक्तियों के साथ नया अनुरोध: जाँचकर भेजें", "അതേ വരികളോടെ പുതിയ അഭ്യർത്ഥന: പരിശോധിച്ച് അയയ്ക്കുക"),
  ("tk.need_check", "I check it before it is closed", "बंद होने से पहले मैं जाँचूँगा/जाँचूँगी", "അടയ്ക്കും മുമ്പ് ഞാൻ പരിശോധിക്കും"),
  ("tk.watchers", "Also tell", "इन्हें भी बताएँ", "ഇവരെയും അറിയിക്കുക"),
  ("tk.checklist", "Checklist, one point on each line", "जाँच सूची, हर पंक्ति में एक बात", "ചെക്ക്‌ലിസ്റ്റ്, ഓരോ വരിയിലും ഒന്ന്"),

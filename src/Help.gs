@@ -165,7 +165,8 @@ var HELP_TOPICS = [
       ['"Confirm service done" is missing', 'It shows on a service line once it has been ordered, and only to the person who asked for it or the store. If the work is not finished yet, wait; if someone else asked, they confirm it.', ['requestForm:action.confirm_service']],
       ['Purchase acknowledges your request', 'Once your request is approved, Purchase taps Acknowledge to say they have it, and you get a notice. Only Purchase sees that button, and only on approved requests.', ['requestForm:action.acknowledge']],
       ['"Add a quote" and "RFQ" are for Purchase', 'Purchase collects vendors\' quotes on the request, or sends a request for quotation (RFQ). Only Purchase sees these buttons, while the request is open.', ['requestForm:action.add_quote', 'requestForm:action.rfq']],
-      ['It says it is over the budget', 'If your company keeps budgets, a request that goes over its budget shows a note. When the company only warns, tap Go ahead and say why it is needed. When it stops spending, tap Ask for it to be allowed: the owner or GM decides. If neither button shows, ask your manager.', ['requestForm:x.why', 'requestForm:x.go_ahead', 'requestForm:x.ask_allow']]
+      ['It says it is over the budget', 'If your company keeps budgets, a request that goes over its budget shows a note. When the company only warns, tap Go ahead and say why it is needed. When it stops spending, tap Ask for it to be allowed: the owner or GM decides. If neither button shows, ask your manager.', ['requestForm:x.why', 'requestForm:x.go_ahead', 'requestForm:x.ask_allow']],
+      ['Asking for the same things again', 'On a request you sent, Ask again makes a new draft with the same lines: items, quantities, units, rates and purposes. Change what you need and send it; nothing goes to the store or Purchase until you do.', []]
     ],
     rel: ['issue', 'buy', 'stock_alerts'] },
 
