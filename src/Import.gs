@@ -78,7 +78,8 @@ function dtImportSpec_(user) {
       ['qty', 'Quantity', true, null, ''], ['unit_cost', 'Cost per unit', true, null, 'Before GST']],
       example: { item: 'Steel bolt M8', qty: '500', unit_cost: '7.5' } },
     opening_dues: { perm: 'fin.open_item.view', label: 'Opening dues', cols: [['party', 'Party', true, null, 'Name as in the party list'], ['side', 'They owe us, or we owe them', true, ['receivable', 'payable'], ''],
-      ['document_no', 'Bill number', true, null, ''], ['document_date', 'Bill date', true, null, 'dd-mm-yyyy'], ['due_date', 'Due date', false, null, 'Blank = bill date'], ['amount', 'Amount due', true, null, 'Still unpaid, with GST']],
+      ['document_no', 'Bill number', true, null, ''], ['document_date', 'Bill date', true, null, 'dd-mm-yyyy'], ['due_date', 'Due date', false, null, 'Blank = bill date'], ['amount', 'Amount due', true, null, 'Still unpaid, with GST; in the currency when one is given'],
+      ['currency', 'Currency', false, typeof FX_CURRENCIES_ !== 'undefined' ? FX_CURRENCIES_.map(function (c) { return c[0]; }) : null, 'Blank = rupees; e.g. USD (module EXIM)'], ['rate', 'Rate', false, null, 'Rupees for one unit; blank = the rate on the bill date']],
       example: { party: 'Sharma Traders', side: 'receivable', document_no: 'INV/24-25/0412', document_date: '15-03-2026', amount: '23600' } },
     // Drop 10.7: assets already in the books, as drafts someone else posts on Fixed assets
     fixed_assets: { perm: 'mdm.asset.create', label: 'Fixed assets already had', cols: [['name', 'Asset', true, null, ''], ['class', 'Class', true, Config.table('mdm.asset_class') ? Store.find('mdm.asset_class', function (c) { return c.company_id === user.companyId && c.status !== 'stopped'; }).map(function (c) { return c.name; }) : [], ''],
@@ -309,7 +310,17 @@ function dtImportPrepare_(kind, r, user, ctx) {
     if (dd === 'bad' || (dtCell_(r.document_date) && !dd)) errs.push({ field: 'document_date', message: 'Bill date: use dd-mm-yyyy' });
     if (due === 'bad') errs.push({ field: 'due_date', message: 'Due date: use dd-mm-yyyy' });
     if (!(amt > 0)) errs.push({ field: 'amount', message: 'Amount: a number above 0' });
-    return { errs: errs, run: function () { return dtOpeningDue_(user, pt, lc('side'), dtCell_(r.document_no), dd, due && due !== 'bad' ? due : dd, amt); } };
+    var cur = dtCell_(r.currency).toUpperCase(), fx = null;   // Drop 19.10: a due in a currency
+    if (cur && cur !== 'INR') {
+      if (typeof dtFxOn_ !== 'function' || !dtFxOn_(user)) errs.push({ field: 'currency', message: 'Currency: dues in a currency need foreign currency (module EXIM) switched on' });
+      else if (!dtFxOk_(cur)) errs.push({ field: 'currency', message: 'Currency: "' + cur + '" is not known' });
+      else {
+        var rt = dtCell_(r.rate) ? Number(dtCell_(r.rate).replace(/,/g, '')) : (dd && dd !== 'bad' ? dtFxRate_(user, cur, dd) : 0);
+        if (!(rt > 0)) errs.push({ field: 'rate', message: 'Rate: enter the rupees for one ' + cur + ' (no rate is kept for the bill date)' });
+        else fx = { cur: cur, rate: dtFx6_(rt), amount: Ledger.r2(amt) };
+      }
+    }
+    return { errs: errs, run: function () { return dtOpeningDue_(user, pt, lc('side'), dtCell_(r.document_no), dd, due && due !== 'bad' ? due : dd, fx ? Ledger.r2(fx.amount * fx.rate) : amt, fx); } };
   }
   if (kind === 'fixed_assets') {
     var ac = dtByName_(Store.find('mdm.asset_class', function (c) { return c.company_id === user.companyId; }), r['class']), pd = dtDateCell_(r.put), aq = dtDateCell_(r.acquired), num = function (k) { return Number(dtCell_(r[k]).replace(/,/g, '')) || 0; };
@@ -418,7 +429,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
 }
 
 /** Opening dues: what a party owed us (or we owed them) when the books moved here. */
-function dtOpeningDue_(user, pt, side, no, date, due, amt) {
+function dtOpeningDue_(user, pt, side, no, date, due, amt, fx) {   // Drop 19.10: fx {cur, rate, amount} for a due in a currency
   var cust = side === 'receivable' ? dtCustomerByParty_(pt.id) : null, ven = side === 'payable' ? dtVendorByParty_(pt.id) : null;
   if (side === 'receivable' && !cust) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a customer' }]);
   if (side === 'payable' && !ven) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a vendor' }]);
@@ -430,7 +441,8 @@ function dtOpeningDue_(user, pt, side, no, date, due, amt) {
       : [{ ledger_id: Ledger.setting(user, 'ledger.opening'), debit: amt }, { ledger_id: ctl, credit: amt, party_id: pt.id, _p: true }];
     var src = Utilities.getUuid(), fy = Ledger.year(user, new Date()), start = dtDay_(fy.start_date), jd = date < start ? start : date;   // the bill may be from an earlier year: the entry opens this year's books
     var je = Ledger.post(tx, user, { voucherType: 'opening', date: jd, documentDate: date, sourceTable: 'fin.open_item', sourceId: src, module: 'C5', narration: 'Opening due: ' + pt.name + ' · ' + no, lines: jl });
-    res.oi = tx.insert('fin.open_item', { id: src, party_id: pt.id, side: side, kind: 'opening', journal_line_id: je._lines.filter(function (l) { return l._p; })[0]._line.id, document_no: no, document_date: date, due_date: due, amount: amt, balance: amt, status: 'open' });
+    res.oi = tx.insert('fin.open_item', Object.assign({ id: src, party_id: pt.id, side: side, kind: 'opening', journal_line_id: je._lines.filter(function (l) { return l._p; })[0]._line.id, document_no: no, document_date: date, due_date: due, amount: amt, balance: amt, status: 'open' },
+      fx ? { currency_code: fx.cur, fx_rate: fx.rate, fx_amount: fx.amount, fx_balance: fx.amount } : {}));
   });
   return res.oi;
 }

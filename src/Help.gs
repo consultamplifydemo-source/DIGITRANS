@@ -1769,7 +1769,8 @@ var HELP_TOPICS = [
       ['The money is more than the bills', 'The rest waits on account and the next bill in that currency takes it.'],
       ['Bringing the money in is late', 'The bill is marked. The number of months is under Settings, Payments.'],
       ['A purchase order in a currency changes', 'It is not amended: close it short and make a new one.'],
-      ['A button is missing', 'Money received shows to people who record receipts and Money paid to people who record payments. At month end, Make the journal shows to Accounts once every currency has a rate for the day and there is a gain or loss to book.', ['*right', 'forex:x.receive', 'forex:x.pay', 'forex:x.reval_make']]
+      ['A button is missing', 'Money received shows to people who record receipts and Money paid to people who record payments. At month end, Make the journal shows to Accounts once every currency has a rate for the day and there is a gain or loss to book.', ['*right', 'forex:x.receive', 'forex:x.pay', 'forex:x.reval_make']],
+      ['Dues in a currency from before DigiTrans', 'Bring them in with Import from Excel, Opening dues: give the Currency (e.g. USD) and the amount still due in it. The Rate is the rupees for one unit; left blank, the rate kept for the bill date is used. They then show among the open bills and are settled in the currency like any bill, the difference going to exchange gain or loss.', []]
     ],
     tips: ['Rupee receipts and payments do not touch these bills.'],
     rel: ['order', 'buy', 'finals'] },
