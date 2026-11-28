@@ -1912,9 +1912,9 @@ function drawIssue() {
         r.lines.map(function (l, j) {
           return '<div class="line"><div class="row"><b class="grow">' + esc(l.item) + '</b><span class="muted">' + esc(T('field.in_stock', 'In stock')) + ' ' + l.available + '</span></div>' +
             (l.askedAs ? '<span class="muted">' + esc(T('field.asked', 'Asked')) + ' ' + esc(l.askedAs) + '</span>' : '') +
-            '<div class="row">' + qtyBox('iq' + i + '_' + j, l.canGive) + (!l.batch && l.units && l.units.length > 1 ? '<select id="iu' + i + '_' + j + '" aria-label="' + esc(T('field.unit', 'Unit')) + '" style="min-height:44px;border-radius:10px;font:inherit" onchange="issueUnit(' + i + ',' + j + ',this.value)">' +
+            '<div class="row">' + qtyBox('iq' + i + '_' + j, l.canGive) + (l.units && l.units.length > 1 ? '<select id="iu' + i + '_' + j + '" aria-label="' + esc(T('field.unit', 'Unit')) + '" style="min-height:44px;border-radius:10px;font:inherit" onchange="issueUnit(' + i + ',' + j + ',this.value)">' +
               l.units.map(function (u) { return '<option value="' + esc(u.uom) + '"' + (u.uom === (l._u || l.uom) ? ' selected' : '') + '>' + esc(u.uom) + '</option>'; }).join('') + '</select>' : '') + '<span class="muted grow">/ ' + l.left + ' ' + esc(l.uom) + '</span>' + (l.canGive < l.left ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('field.to_buy', 'To buy')) + ' ' + r2(l.left - l.canGive) + '</span>' : '') + '</div>' +
-            (l.batch ? lotLine('is' + i + '_' + j, l.itemId, '', 'iq' + i + '_' + j, '') : '') + '</div>';
+            (l.batch ? lotLine('is' + i + '_' + j, l.itemId, '', 'iq' + i + '_' + j, '', unitF(l, l._u || l.uom)) : '')   /* Drop 19.8: batches are picked in the stock unit */ + '</div>';
         }).join('') + '<button class="btn" onclick="giveIssue(' + i + ')">' + ms('move_item') + esc(T('field.give', 'Give')) + '</button></div>';
     }).join('') : emptyCard('task_alt', 'msg.nothing_waiting', 'Nothing waiting')) + '</main>';
 }
@@ -1922,6 +1922,7 @@ function drawIssue() {
 function issueUnit(i, j, u) {
   var l = S.iss[i].lines[j], f0 = unitF(l, l._u || l.uom), f1 = unitF(l, u), q = Number(v('iq' + i + '_' + j)) || 0;
   l._u = u; $('#iq' + i + '_' + j).value = r4(q * f0 / f1);
+  if (l.batch && $('#lp_is' + i + '_' + j)) $('#lp_is' + i + '_' + j).parentNode.outerHTML = lotLine('is' + i + '_' + j, l.itemId, '', 'iq' + i + '_' + j, '', f1);   /* Drop 19.8: the batch picker follows the unit */
 }
 function giveIssue(i) {
   var r = S.iss[i];

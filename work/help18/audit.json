@@ -543,7 +543,7 @@
   "key": "issue:field.unit",
   "kind": "other",
   "label": "Unit",
-  "cond": "!l.batch && l.units && l.units.length > 1"
+  "cond": "l.units && l.units.length > 1"
  },
  {
   "page": "poForm",

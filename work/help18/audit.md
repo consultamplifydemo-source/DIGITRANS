@@ -388,7 +388,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `issue:field.unit` Unit | other | `!l.batch && l.units && l.units.length > 1` | entry |
+| `issue:field.unit` Unit | other | `l.units && l.units.length > 1` | entry |
 
 ## receive (Receive goods) — done
 

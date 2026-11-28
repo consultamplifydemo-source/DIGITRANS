@@ -1,0 +1,46 @@
+// Drop 19.8 on screen, phone width, Malayalam: Give from store for sugar kept by batch: the unit picker shows; 100 kg becomes 2 bags;
+// Choose batches then asks for 100 kg (the stock unit).
+const { signInAs, addUser } = require('./lib.js');
+const fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const OUT = process.env.SHOTS || __dirname;
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+(async () => {
+  const dt = signInAs('digitrans.admin', '246810', '730519');
+  const store = signInAs('kumar198u@demo.in', ok(api('users.save', { name: 'Kumar', login: 'kumar198u@demo.in', roles: ['STOREKEEPER'] }, dt), 'u').tempPin, '583920');
+  const acct = addUser(dt, 'Biju Accounts', 'biju198u@demo.in', ['ACCOUNTANT']);
+  const prod = addUser(dt, 'Prakash Production', 'prakash198u@demo.in', ['PROD_SUP']);
+  const g5 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 5).id;
+  const ig = ok(api('items.save', { name: 'Sugar', base_uom: 'KGS', hsn_sac: '1701', kind: 'goods', tax_code_id: g5, rate: 50, tracking: 'batch', conversions: [{ uom: 'BAG', factor: 50 }] }, dt), 'item').item;
+  ok(api('items.verifyTax', { id: ig.id, version: ig.version }, acct), 'tax');
+  ok(api('items.opening', { id: ig.id, qty: 140, unit_cost: 40, batches: [{ batch_no: 'A', qty: 60 }, { batch_no: 'B', qty: 80 }] }, dt), 'opening');
+  ok(api('requests.save', { source: 'production_store', reason: 'Batch 9', lines: [{ item_id: ig.id, qty: 100 }], submit: true }, prod), 'req');
+  ok(api('user.language', { lang: 'ml' }, store), 'ml');
+  const b = await chromium.launch();
+  const results = [], errors = [];
+  const expect = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') + name + (cond || extra === undefined ? '' : '  ' + JSON.stringify(extra))); };
+  const finish = () => { results.forEach(r => console.log(r)); console.log('page errors:', errors.length ? errors : 'none'); };
+  process.on('unhandledRejection', e => { finish(); console.log(e.message.split('\n').slice(0, 3).join(' ')); console.log('UI FAILED'); process.exit(1); });
+  const src = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8');
+  const html = src.replace('<script>', `<script>
+  window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`);
+  const file = path.join(OUT, 'page198.html'); fs.writeFileSync(file, html);
+  const p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', e => errors.push(e.message));
+  await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t))));
+  const wait = (ms = 600) => p.waitForTimeout(ms);
+  const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await p.goto('file://' + file); await p.evaluate(() => sessionStorage.clear()); await p.goto('file://' + file); await wait(700);
+  await p.fill('#login', 'kumar198u@demo.in'); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(1000);
+  await p.evaluate(() => go('issue')); await wait(1200);
+  expect('the unit picker shows for the batch item', !!(await p.$('#iu0_0')));
+  await p.selectOption('#iu0_0', 'BAG'); await wait(400);
+  expect('100 kg shows as 2 bags', (await p.inputValue('#iq0_0')) === '2', await p.inputValue('#iq0_0'));
+  expect('fits a phone', await fits()); await p.screenshot({ path: path.join(OUT, 'a198-1-issue.png') });
+  await p.click('[data-f="lots"] button'); await wait(1000);
+  const asked = await p.evaluate(() => S.lpCtx && S.lpCtx.qty);
+  expect('Choose batches asks for 100 kg (the stock unit)', asked === 100, asked);
+  await p.screenshot({ path: path.join(OUT, 'a198-2-batches.png') });
+  finish(); await b.close();
+  const failed = results.filter(r => r.startsWith('FAIL')).length + errors.length;
+  console.log(failed ? 'UI FAILED' : 'UI PASSED'); process.exit(failed ? 1 : 0);
+})();

@@ -870,7 +870,7 @@ var HELP_TOPICS = [
       ['The rest goes to Purchase', 'What you could not give appears on Purchase\'s To buy list.']
     ],
     ifs: [
-      ['Giving in bags or boxes', 'Pick the unit next to the quantity: the box shows the same amount in that unit. Stock goes out in the stock unit. The unit picker shows only for items kept in more than one unit, and not for items kept by batch: give those in the stock unit.', ['issue:field.unit']],
+      ['Giving in bags or boxes', 'Pick the unit next to the quantity: the box shows the same amount in that unit. Stock goes out in the stock unit. The unit picker shows only for items kept in more than one unit. For an item kept by batch, Choose batches works in the stock unit: 2 bags of 50 kg are 100 kg of batches.', ['issue:field.unit']],
       ['Checking reorder levels', 'Tap Check reorder levels. It makes a draft request for items at or below their reorder level; check it and send it. Nothing is bought until someone sends a request.']
     ],
     rel: ['request', 'stock_alerts', 'stock'] },
