@@ -852,14 +852,16 @@ function saveCompany() {
 }
 
 /* ---------------- edit log ---------------- */
-PAGES.editlog = function () {
-  call('editlog.list', {}, function (rows) {
-    $('#app').innerHTML = bar(I('edit_log').caption, 'history', true) + '<main><div class="card list log">' + (rows.length ? rows.map(function (r) {
+PAGES.editlog = function () { S.elq = S.elq || ''; $('#app').innerHTML = bar(I('edit_log').caption, 'history', true) + '<main>' + searchBar('elq', 'debounce(elFind)') + '<div id="ellist"></div></main>'; $('#elq').value = S.elq; elLoad(); };   /* Drop 19.37: search */
+function elFind() { S.elq = v('elq'); elLoad(); }
+function elLoad() {
+  call('editlog.list', { q: S.elq }, function (rows) {
+    var el = $('#ellist'); if (!el) return; el.innerHTML = '<div class="card list log">' + (rows.length ? rows.map(function (r) {
       return '<div class="item">' + ms('history', 'font-size:22px;color:#4D5450') + '<span class="grow"><b>#' + r.seq + ' · ' + esc(r.action) + '</b> · ' + esc(r.table) + '<br><span class="muted">' + esc(new Date(r.at).toLocaleString('en-IN')) + ' · ' + esc(r.system ? T('who.system', 'System') : r.who) + '</span>' +
         (r.after ? '<div class="mono">' + esc(r.after).slice(0, 300) + '</div>' : '') + (r.reason ? '<div class="muted">' + esc(r.reason) + '</div>' : '') + '</span></div>';
-    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
+    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
   });
-};
+}
 
 /* ---------------- shared form helpers ---------------- */
 function fld(id, label, val, extra, f) { return '<label class="f">' + esc(label) + '<input id="' + id + '" data-f="' + (f || id) + '" value="' + esc(val == null ? '' : val) + '"' + (extra || '') + '></label>'; }

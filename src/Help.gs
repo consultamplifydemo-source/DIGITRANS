@@ -2139,7 +2139,10 @@ var HELP_TOPICS = [
   { id: 'edit_log', g: 'admin', tiles: ['edit_log'], icon: 'history', pages: ['editlog'], t: 'Edit log',
     kw: 'audit edit log history who changed',
     sum: 'Every change: who, when, what.',
-    steps: [['Search', 'Tap Edit log and search by record, person or date.']] },
+    steps: [['Search', 'Tap Edit log and search by record, person or date.']],
+    ifs: [
+      ['Finding the changes to one document', 'Type a document number, a name or a few words in the search box: the entries whose record, action, reason or person hold every word are listed, newest first. The search looks through the latest 5,000 entries; with nothing typed, the latest 200 are shown.', []]
+    ] },
 
   { id: 'group_entities', g: 'admin', tiles: ['group_entities'], icon: 'account_tree', pages: ['groups', 'branches'], t: 'Group companies and branches',
     kw: 'group company subsidiary holding related party branch switch company add company another company sister concern inter-company link trade',

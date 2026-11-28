@@ -644,10 +644,14 @@ function dtBrand_() {
   return { name: c.trade_name || c.legal_name || 'DigiTrans', logo: c.id ? dtLogo_(c.id) : '', colours: c.id ? dtColours_(c.id) : {} };
 }
 
+/** Drop 19.37: editlog.list {q}: the latest 200 entries, or with q those among the latest EDITLOG_TAIL_ whose document, table, action,
+ * reason or person holds every word (the log only grows: it read the whole year to show 200). */
+var EDITLOG_TAIL_ = 5000;
 function apiEditLog_(p, user) {
-  var rows = Store.all('wf.audit_log').slice(-200).reverse();
-  var names = {}, hidden = {};
+  var names = {}, hidden = {}, q = String(p.q || '').toLowerCase().split(/\s+/).filter(Boolean);
   Store.all('mdm.user', true).forEach(function (u) { names[u.id] = u.display_name; if (dtBool_(u.is_protected) && !user.isDigiTrans) hidden[u.id] = true; });
+  var all; try { all = Store.tail('wf.audit_log', q.length ? EDITLOG_TAIL_ : 200); } catch (e) { all = Store.all('wf.audit_log').slice(q.length ? -EDITLOG_TAIL_ : -200); }
+  var rows = all.filter(function (r) { if (!q.length) return true; var t = [r.schema_table, r.action, r.after, r.before, r.reason, hidden[r.user_id] ? 'system' : names[r.user_id] || r.job_name].join(' ').toLowerCase(); return q.every(function (w) { return t.indexOf(w) >= 0; }); }).reverse().slice(0, 200);
   return rows.map(function (r) {
     // the client never sees the DigiTrans account by name: its changes show as "System"
     return { seq: r.seq, at: r.logged_at, who: hidden[r.user_id] ? '' : (names[r.user_id] || r.job_name || ''), system: !!hidden[r.user_id] || (!r.user_id && !!r.job_name),
