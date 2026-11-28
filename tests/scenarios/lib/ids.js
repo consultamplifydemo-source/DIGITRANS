@@ -1,7 +1,7 @@
 // Made-up identity numbers in valid formats (never real ones): PAN with the right holder letter, GSTIN with its check digit,
 // Indian mobiles. Deterministic: the same seed gives the same number, so a pack run twice meets its own parties again.
 const B36 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const HOLDER = { individual: 'P', proprietorship: 'P', partnership: 'F', llp: 'E', company: 'C' };
+const HOLDER = { individual: 'P', proprietorship: 'P', partnership: 'F', llp: 'E', company: 'C', nbfc: 'C', government: 'G', trust_society: 'T', bank: 'C' };
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
 function pan(seed, type) {
   let h = hash(seed); const L = () => { const c = AZ[h % 26]; h = Math.floor(h / 26) || hash(seed + h); return c; };

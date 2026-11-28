@@ -44,8 +44,9 @@ function write(run) {
     L.push('', '- **Who:** ' + (s.as === 'dt' || !s.as ? 'the DigiTrans account' : s.as));
     L.push('- **Did:** `' + s.do + '` with `' + short(s.with || {}, 300) + '`');
     L.push('- **Answer:** ' + (r.ok ? (String(s.do).charAt(0) === '@' ? 'read' : 'done') : 'refused — ' + errText(r.errors)) + ' (' + r.ms + ' ms)');
-    if (Object.keys(r.kept || {}).length) L.push('- **Kept:** ' + Object.entries(r.kept).map(([k, v]) => k + ' = `' + short(v, 120) + '`').join(', '));
-    if (r.audit && r.audit.length) L.push('- **Edit log:** ' + r.audit.map(a => a.table + ' ' + a.action + ' (' + String(a.record || '').slice(0, 8) + ')').join('; '));
+    const kept = Object.entries(r.kept || {});
+    if (kept.length) L.push('- **Kept:** ' + kept.slice(0, 8).map(([k, v]) => k + ' = `' + short(v, 160) + '`').join(', ') + (kept.length > 8 ? ' and ' + (kept.length - 8) + ' more' : ''));
+    if (r.audit && r.audit.length) { const ent = r.audit.map(a => a.table + ' ' + a.action + ' (' + String(a.record || '').slice(0, 8) + ')'); L.push('- **Edit log:** ' + ent.slice(0, 12).join('; ') + (ent.length > 12 ? '; and ' + (ent.length - 12) + ' more entries' : '')); }
     else if (r.txIds && r.txIds.length) L.push('- **Edit log:** none found for ' + r.txIds.length + ' save(s) ✗');
     if (s.working) L.push('- **Worked by hand:** ' + s.working);
     if (s.expect) L.push('- **Expected:** ' + short(s.expect, 300) + (wrong ? ' — **not met: ' + wrong + '**' : ' — met'));

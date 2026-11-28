@@ -70,12 +70,13 @@ function scResolve_(v, vars) {
   return v;
 }
 
-/** 'a.b.0.c' and 'list[k=v].id' (the first row whose k is v). */
+/** 'a.b.0.c' and 'list[k=v].id' (the first row whose k is v); k may be a path itself ('order.no'), and '[a=1&b=2]' needs both. */
 function scPath_(obj, path) {
-  var re = /([^.[\]]+)|\[([^\]=]+)=([^\]]*)\]/g, m, cur = obj;
+  var re = /\[([^\]]*)\]|([^.[\]]+)/g, m, cur = obj;
   while ((m = re.exec(path)) && cur != null) {
-    if (m[1] !== undefined) cur = cur[m[1]];
-    else cur = (cur || []).filter(function (x) { return x && String(x[m[2]]) === m[3]; })[0];
+    if (m[2] !== undefined) { cur = cur[m[2]]; continue; }
+    var conds = m[1].split('&').map(function (c) { var i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; });
+    cur = (Array.isArray(cur) ? cur : []).filter(function (x) { return x && conds.every(function (c) { var v = scPath_(x, c[0]); return v !== null && String(v) === c[1]; }); })[0];
   }
   return cur === undefined ? null : cur;
 }
