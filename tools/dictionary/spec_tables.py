@@ -1064,14 +1064,17 @@ t("purchase","supplier_quote","Supplier quote","D4","C4",True,True,"none","","br
  "landed_value|numeric(18,2)|Y|||||computed: value + freight, the figure quotes are ranked by",
  "status|text|Y||received,chosen,not_chosen,withdrawn|||",
  "choice_reason|text||||||Needed when a quote other than the lowest is chosen",
+ "currency_code|char(3)||||EXIM||Drop 19.12: blank = INR",
+ "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit; the values above stay in rupees",
 ])
 t("purchase","supplier_quote_line","Supplier quote line","D4","C4",True,True,"none","","branch",False,[
  "supplier_quote_id|uuid|Y|purchase.supplier_quote||||",
  "request_line_id|uuid|Y|purchase.purchase_request_line||||",
  "item_id|uuid|Y|mdm.item||||",
  "qty|numeric(18,4)|Y|||||",
- "rate|numeric(18,4)|Y|||||Before GST",
+ "rate|numeric(18,4)|Y|||||Before GST, in rupees",
  "discount_pct|numeric(9,4)|Y|||||",
+ "fx_price|numeric(18,4)||||EXIM||Drop 19.12: the rate in the quote's currency",
 ])
 t("purchase","purchase_order","Purchase order","D4","C4",True,True,"none","po_no","branch",False,[
  "po_no|text|Y|||||From number_series",

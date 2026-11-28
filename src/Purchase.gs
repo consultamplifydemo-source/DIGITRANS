@@ -161,8 +161,8 @@ function apiRequestGet_(p, user) {
     quotes: quotes.map(function (q) {
       var ql = Store.find('purchase.supplier_quote_line', function (x) { return x.supplier_quote_id === q.id; });
       return { id: q.id, vendor: dtParty_(q.vendor_party_id).name, vendorId: q.vendor_party_id, ref: q.quote_ref, date: q.quote_date, validUntil: q.valid_until, days: q.delivery_days,
-        freight: dtNum_(q.freight), value: dtNum_(q.taxable_value), landed: dtNum_(q.landed_value), lowest: dtNum_(q.landed_value) === low, status: q.status, reason: q.choice_reason, score: sc ? sc[q.id] : null,
-        lines: ql.map(function (x) { return { request_line_id: x.request_line_id, item_id: x.item_id, item: (items[x.item_id] || {}).name, qty: dtNum_(x.qty), rate: dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct) }; }) };
+        freight: dtNum_(q.freight), value: dtNum_(q.taxable_value), landed: dtNum_(q.landed_value), lowest: dtNum_(q.landed_value) === low, status: q.status, reason: q.choice_reason, score: sc ? sc[q.id] : null, currency: q.currency_code && q.currency_code !== 'INR' ? q.currency_code : '', fxRate: dtNum_(q.fx_rate),
+        lines: ql.map(function (x) { return { request_line_id: x.request_line_id, item_id: x.item_id, item: (items[x.item_id] || {}).name, qty: dtNum_(x.qty), rate: dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct), fxPrice: x.fx_price === '' || x.fx_price == null ? null : dtNum_(x.fx_price) }; }) };
     }).sort(function (a, b) { return a.landed - b.landed; }),
     orders: Store.find('purchase.purchase_order', function (o) { return o.purchase_request_id === r.id; }).map(function (o) { return { id: o.id, no: o.po_no, vendor: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status }; })
   };
@@ -473,19 +473,22 @@ function apiQuoteSave_(p, user) {
   var rl = {}; dtReqLines_(r.id).forEach(function (l) { rl[l.id] = l; });
   var lines = (p.lines || []).filter(function (l) { return rl[l.request_line_id] && dtNum_(l.rate) > 0; });
   if (!lines.length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Enter the rate for at least one item' }]);
+  // Drop 19.12: a quote in a currency: its rates are kept in it and worked in rupees at the quote's rate; landed cost stays in rupees
+  var fx = typeof dtFxIn_ === 'function' ? dtFxIn_(user, p, p.quote_date ? dtDay_(p.quote_date) : dtDay_()) : null;
+  if (fx) lines = lines.map(function (l) { return Object.assign({}, l, { _fx: dtR4_(l.rate), rate: dtR4_(dtNum_(l.rate) * fx.rate) }); });
   var res = {};
   Tx.run('quote_save', user, function (tx) {
     var taxable = Ledger.r2(lines.reduce(function (s, l) { var q = dtNum_(l.qty) || dtToBuy_(rl[l.request_line_id]); return s + Ledger.r2(q * dtNum_(l.rate) * (1 - dtNum_(l.discount_pct) / 100)); }, 0));
     var head = { purchase_request_id: r.id, vendor_party_id: p.vendorPartyId, quote_ref: p.quote_ref || '', quote_date: dtDay_(p.quote_date), valid_until: p.valid_until || '',
       delivery_days: p.delivery_days || '', freight: dtNum_(p.freight), payment_term_id: p.payment_term_id || v.payment_term_id || '', taxable_value: taxable,
-      landed_value: Ledger.r2(taxable + dtNum_(p.freight)), status: 'received', choice_reason: '', rfq_id: rfq ? rfq.id : '' };
+      landed_value: Ledger.r2(taxable + dtNum_(p.freight)), status: 'received', choice_reason: '', rfq_id: rfq ? rfq.id : '', currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '' };
     if (rfq && rfq.status === 'issued') tx.update('purchase.rfq', rfq.id, { status: 'evaluation' });
     var q;
     if (p.id) { q = Store.get('purchase.supplier_quote', p.id); tx.update('purchase.supplier_quote', q.id, head); Store.find('purchase.supplier_quote_line', function (x) { return x.supplier_quote_id === q.id; }).forEach(function (x) { tx.update('purchase.supplier_quote_line', x.id, { deleted_at: new Date() }); }); }
     else q = tx.insert('purchase.supplier_quote', head);
     lines.forEach(function (l) {
       var x = rl[l.request_line_id];
-      tx.insert('purchase.supplier_quote_line', { supplier_quote_id: q.id, request_line_id: x.id, item_id: x.item_id, qty: dtNum_(l.qty) || dtToBuy_(x), rate: dtNum_(l.rate), discount_pct: dtNum_(l.discount_pct) });
+      tx.insert('purchase.supplier_quote_line', { supplier_quote_id: q.id, request_line_id: x.id, item_id: x.item_id, qty: dtNum_(l.qty) || dtToBuy_(x), rate: dtNum_(l.rate), discount_pct: dtNum_(l.discount_pct), fx_price: fx ? l._fx : '' });
     });
     res.id = q.id;
   });
@@ -606,13 +609,14 @@ function apiPoSave_(p, user) {
     quote = Store.get('purchase.supplier_quote', p.quoteId); if (!quote) throw new DtError('not_found', 'Quote not found');
     p.vendorPartyId = quote.vendor_party_id; p.requestId = quote.purchase_request_id;
     if (!p.lines || !p.lines.length) p.lines = Store.find('purchase.supplier_quote_line', function (x) { return x.supplier_quote_id === quote.id; })
-      .map(function (x) { return { item_id: x.item_id, qty: dtNum_(x.qty), uom: (items[x.item_id] || {}).base_uom, rate: dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct), request_line_id: x.request_line_id }; });   // a quote is in base units
+      .map(function (x) { return { item_id: x.item_id, qty: dtNum_(x.qty), uom: (items[x.item_id] || {}).base_uom, rate: quote.currency_code && x.fx_price !== '' && x.fx_price != null ? dtNum_(x.fx_price) : dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct), request_line_id: x.request_line_id }; });   // a quote is in base units
+    if (quote.currency_code && quote.currency_code !== 'INR') { p.currency = quote.currency_code; p.fx_rate = dtNum_(quote.fx_rate); }   // Drop 19.12
   }
   var tracks = dtTracks_(user), track = p.track || (quote && quote.rfq_id ? 'rfq' : o && o.track ? o.track : tracks.dflt);
   if (tracks.allowed.indexOf(track) < 0) errs.push({ field: 'track', message: 'The ' + track + ' track is not used here' });
   // Drop 11.4: rates entered in a currency; everything else works in rupees at the order's rate
   var fx = typeof dtFxIn_ === 'function' ? dtFxIn_(user, p, date) : null;
-  if (fx && (quote || track === 'standard' || track === 'rfq')) errs.push({ field: 'currency', message: 'Quotes, rate contracts and RFQs are in rupees: use another track for an order in ' + fx.cur });
+  if (fx && ((quote && quote.currency_code !== fx.cur) || track === 'standard' || (track === 'rfq' && !quote))) errs.push({ field: 'currency', message: 'Rate contracts and rupee quotes are in rupees: use another track for an order in ' + fx.cur });   // Drop 19.12: a quote in a currency makes an order in it
   else if (fx) p = Object.assign({}, p, { lines: (p.lines || []).map(function (l) { return Object.assign({}, l, { _fx: dtR4_(l.rate), rate: dtR4_(dtNum_(l.rate) * fx.rate) }); }) });
   var rfq = null;
   if (track === 'rfq') {

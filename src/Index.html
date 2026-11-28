@@ -1858,7 +1858,7 @@ function drawRequestView() {
       (open && r.value > d.quotesAbove && r.quotes.length < d.minQuotes ? '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + d.minQuotes + ' ' + esc(I('quote').caption).toLowerCase() + ' > ' + money(d.quotesAbove) + '</span>' : '') +
       '<div class="list">' + r.quotes.map(function (q, i) {
         return '<div class="item" data-f="quote' + i + '"><span class="grow"><b>' + esc(q.vendor) + '</b> ' + (q.lowest ? '<span class="chip on">' + esc(T('field.lowest', 'Lowest')) + '</span>' : '') + (q.status === 'chosen' ? ' ' + stChip('chosen') : '') + '<br><span class="muted">' +
-          q.lines.map(function (l) { return esc(l.item) + ' ' + money(l.rate) + (l.discount_pct ? ' −' + l.discount_pct + '%' : ''); }).join(', ') + (q.freight ? ' · ' + esc(T('field.freight', 'Freight')) + ' ' + money(q.freight) : '') + (q.days ? ' · ' + q.days + 'd' : '') + (q.score ? '<br>' + esc(T('rfq.secondary', 'Secondary score')) + ' ' + esc(qScore(q.score)) + ' (' + esc(qParts(q.score)) + ')' : '') + '</span></span>' +
+          q.lines.map(function (l) { return esc(l.item) + ' ' + qRate(q, l) + (l.discount_pct ? ' −' + l.discount_pct + '%' : ''); }).join(', ') + (q.freight ? ' · ' + esc(T('field.freight', 'Freight')) + ' ' + money(q.freight) : '') + (q.days ? ' · ' + q.days + 'd' : '') + (q.score ? '<br>' + esc(T('rfq.secondary', 'Secondary score')) + ' ' + esc(qScore(q.score)) + ' (' + esc(qParts(q.score)) + ')' : '') + '</span></span>' +
           '<b>' + money(q.landed) + '</b>' + (open && d.canBuy && q.status === 'received' ? '<button class="btn" style="min-height:44px" onclick="poFromQuote(' + i + ')">' + ms('shopping_bag') + '</button>' : '') + '</div>';
       }).join('') + '</div>' +
       (open && d.canQuote ? '<button class="btn ghost" onclick="newQuote()">' + ms('add') + esc(T('action.add_quote', 'Add a quote')) + '</button>' : '') + '</div><div id="qform"></div>';
@@ -1877,17 +1877,22 @@ function newQuote() {
     var r = S.rq.request, lines = r.lines.filter(function (l) { return l.toBuy > 0; });
     S.qLines = lines;
     $('#qform').innerHTML = '<div class="card">' + sel('q_vendor', T('field.vendor', 'Vendor'), [['', '—']].concat(p.vendors.filter(function (x) { return x.status === 'active'; }).map(function (x) { return [x.id, x.name + (x.city ? ' · ' + x.city : '')]; })), '', 'vendor') +
-      fld('q_ref', T('field.reference', 'Reference number'), '', '', 'quote_ref') +
+      fld('q_ref', T('field.reference', 'Reference number'), '', '', 'quote_ref') + qCurBox('q', p.fx) +
       lines.map(function (l, i) { return '<div class="prices" style="grid-template-columns:2fr 1fr 1fr" data-f="ql' + i + '"><label>' + esc(l.item) + ' × ' + l.toBuy + '<input id="q_r' + i + '" inputmode="decimal" placeholder="' + esc(T('field.rate_before_gst', 'Rate before GST')) + '" aria-label="' + esc(T('field.rate_before_gst', 'Rate before GST')) + '"></label><label>%<input id="q_d' + i + '" inputmode="decimal" placeholder="0"></label><label>' + esc(T('field.days', 'Days')) + '<input id="q_days' + i + '" inputmode="numeric"></label></div>'; }).join('') +
       fld('q_freight', T('field.freight', 'Freight') + ' (₹)', '', ' inputmode="decimal"', 'freight') +
       '<button class="btn" onclick="saveQuote()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>';
     $('#q_vendor').focus();
   });
 }
+/* Drop 19.12: a vendor's quote in a currency: the rates are entered in it; today's rate fills in and can be changed */
+function qCurBox(pre, fx) { S.qFx = fx; if (!fx) return ''; return '<div class="form2">' + sel(pre + '_cur', fxT('currency', 'Currency'), [['', fxT('inr', 'Rupees (INR)')]].concat(fx.currencies.map(function (c) { return [c[0], c[0] + ' · ' + c[1]]; })), '', 'currency', ' onchange="qCurSet(\'' + pre + '\')"') + '<div id="' + pre + '_ratebox" hidden>' + fld(pre + '_rate', fxT('rate', 'Rupees for one'), '', ' inputmode="decimal"', 'fx_rate') + '</div></div>'; }
+function qCurSet(pre) { var c = v(pre + '_cur'), b = document.getElementById(pre + '_ratebox'); if (b) b.hidden = !c; if (c && S.qFx) $('#' + pre + '_rate').value = S.qFx.rates[c] || ''; }
+function qCurSent(pre) { return $('#' + pre + '_cur') && v(pre + '_cur') ? { currency: v(pre + '_cur'), fx_rate: v(pre + '_rate') } : {}; }
+function qRate(q, l) { return q.currency && l.fxPrice != null ? fxMoney(q.currency, l.fxPrice) : money(l.rate); }
 function saveQuote() {
   var r = S.rq.request;
-  call('quotes.save', { requestId: r.id, vendorPartyId: v('q_vendor'), quote_ref: v('q_ref'), freight: v('q_freight'), delivery_days: v('q_days0'),
-    lines: S.qLines.map(function (l, i) { return { request_line_id: l.id, rate: v('q_r' + i), discount_pct: v('q_d' + i) }; }) }, function (d) { S.rq = d; drawRequestView(); toast(T('msg.saved', 'Saved'), 'format_quote'); });
+  call('quotes.save', Object.assign({ requestId: r.id, vendorPartyId: v('q_vendor'), quote_ref: v('q_ref'), freight: v('q_freight'), delivery_days: v('q_days0'),
+    lines: S.qLines.map(function (l, i) { return { request_line_id: l.id, rate: v('q_r' + i), discount_pct: v('q_d' + i) }; }) }, qCurSent('q')), function (d) { S.rq = d; drawRequestView(); toast(T('msg.saved', 'Saved'), 'format_quote'); });
 }
 function poFromQuote(i) {
   var q = S.rq.request.quotes[i], note = '';
@@ -2486,7 +2491,7 @@ PAGES.rfqView = function () {
       x.quotes.slice().sort(function (a, b) { return a.landed - b.landed; }).map(function (q) {
         var qi = x.quotes.indexOf(q);
         return '<tr' + (q.lowest ? ' style="background:#E5F2E3"' : '') + '><td><b>' + esc(q.vendor) + '</b>' + (q.status === 'chosen' ? ' ' + stChip('chosen') : '') + '</td>' +
-          x.request.lines.filter(function (l) { return x.quotes.some(function (qq) { return qq.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { var ql = q.lines.filter(function (y) { return y.request_line_id === l.id; })[0]; return '<td>' + (ql ? money(ql.rate) + (ql.discount_pct ? ' −' + ql.discount_pct + '%' : '') : '—') + '</td>'; }).join('') +
+          x.request.lines.filter(function (l) { return x.quotes.some(function (qq) { return qq.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { var ql = q.lines.filter(function (y) { return y.request_line_id === l.id; })[0]; return '<td>' + (ql ? qRate(q, ql) + (ql.discount_pct ? ' −' + ql.discount_pct + '%' : '') : '—') + '</td>'; }).join('') +
           '<td>' + money(q.freight) + '</td><td><b>' + money(q.landed) + '</b></td>' + (x.quotes.some(function (z) { return z.score; }) ? '<td>' + esc(qScore(q.score)) + '<br><span class="muted" style="font-size:var(--fs-xs)">' + esc(qParts(q.score)) + '</span></td>' : '') + '<td>' + (open ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(T('action.award', 'Award')) + ' ' + esc(q.vendor) + '" title="' + esc(T('action.award', 'Award')) + '" onclick="awardRfq(' + qi + ')">' + ms('emoji_events') + '</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div><span class="muted">' + ms('emoji_events', 'font-size:16px') + ' ' + esc(T('action.award', 'Award')) + '</span>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') +
     (open ? '<div class="row wrap">' + x.vendors.filter(function (z) { return !z.quoted; }).map(function (z) { return '<button class="btn ghost" onclick="rfqQuote(\'' + z.id + '\')">' + ms('add') + esc(z.name) + '</button>'; }).join('') + '</div><div id="rfqq"></div>' : '') + '</div>';
@@ -2503,7 +2508,7 @@ function saveRfq(issue) {
 function rfqQuote(vendorId) {
   var x = S.rfq, lines = x.request.lines.filter(function (l) { return l.toBuy > 0; }), z = x.vendors.filter(function (q) { return q.id === vendorId; })[0];
   S.rfqQLines = lines; S.rfqQV = vendorId;
-  $('#rfqq').innerHTML = '<div class="card"><b>' + esc(z.name) + '</b>' + fld('rq_ref', T('field.reference', 'Reference number'), '', '', 'quote_ref') +
+  $('#rfqq').innerHTML = '<div class="card"><b>' + esc(z.name) + '</b>' + fld('rq_ref', T('field.reference', 'Reference number'), '', '', 'quote_ref') + qCurBox('rq', x.fx) +
     lines.map(function (l, i) { return '<div class="prices" style="grid-template-columns:2fr 1fr" data-f="ql' + i + '"><label>' + esc(l.item) + ' × ' + l.toBuy + '<input id="rqr' + i + '" inputmode="decimal" placeholder="' + esc(T('field.rate_before_gst', 'Rate before GST')) + '"></label><label>%<input id="rqd' + i + '" inputmode="decimal" placeholder="0"></label></div>'; }).join('') +
     fld('rq_fr', T('field.freight', 'Freight') + ' (₹)', '', ' inputmode="decimal"', 'freight') + fld('rq_days', T('field.days', 'Days'), '', ' inputmode="numeric"', 'delivery_days') +
     '<button class="btn" onclick="saveRfqQuote()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>';
@@ -2511,8 +2516,8 @@ function rfqQuote(vendorId) {
 }
 function saveRfqQuote() {
   var x = S.rfq;
-  call('quotes.save', { requestId: x.request.id, rfqId: x.id, vendorPartyId: S.rfqQV, quote_ref: v('rq_ref'), freight: v('rq_fr'), delivery_days: v('rq_days'),
-    lines: S.rfqQLines.map(function (l, i) { return { request_line_id: l.id, rate: v('rqr' + i), discount_pct: v('rqd' + i) }; }) }, function () { openRfq(x.id); toast(T('msg.saved', 'Saved'), 'format_quote'); });
+  call('quotes.save', Object.assign({ requestId: x.request.id, rfqId: x.id, vendorPartyId: S.rfqQV, quote_ref: v('rq_ref'), freight: v('rq_fr'), delivery_days: v('rq_days'),
+    lines: S.rfqQLines.map(function (l, i) { return { request_line_id: l.id, rate: v('rqr' + i), discount_pct: v('rqd' + i) }; }) }, qCurSent('rq')), function () { openRfq(x.id); toast(T('msg.saved', 'Saved'), 'format_quote'); });
 }
 /* Drop 19.11: the secondary score beside landed cost (never the rank) */
 function qScore(s) { return s && s.score !== null && s.score !== undefined ? String(s.score) : '—'; }

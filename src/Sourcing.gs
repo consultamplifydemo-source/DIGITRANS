@@ -163,7 +163,7 @@ function apiRfqGet_(p, user) {
     awardedQuoteId: x.awarded_quote_id, request: r, quotes: quotes, minVendors: dtPSetting_(user, 'purchase.rfq_min_vendors', 3),
     company: { name: co.trade_name || co.legal_name, addr: [br.address_line1, br.city, br.pin_code].filter(Boolean).join(', '), gstin: br.gstin || '' },
     vendors: invited.map(function (id) { var pt = dtParty_(id), a = dtBillAddr_(id) || {}; return { id: id, name: pt.name, city: a.city || '', email: pt.primary_email || '', phone: pt.primary_phone || '', quoted: quotes.some(function (q) { return q.vendorId === id; }) }; }),
-    allVendors: apiVendorList_(user).filter(function (v) { return ['active', 'watch'].indexOf(v.status) >= 0; }) };
+    allVendors: apiVendorList_(user).filter(function (v) { return ['active', 'watch'].indexOf(v.status) >= 0; }), fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null };   // Drop 19.12
 }
 /** p: {id?, requestId, vendorPartyIds, reply_by, terms} */
 function apiRfqSave_(p, user) {
@@ -199,6 +199,7 @@ function apiRfqAward_(p, user) {
   var low = Math.min.apply(null, quotes.map(function (y) { return dtNum_(y.landed_value); }));
   if (dtNum_(q.landed_value) > low + 0.005 && !String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'This is not the lowest landed cost (₹' + low.toFixed(2) + '): say why' }]);
   var as = p.as === 'rate_contract' ? 'rate_contract' : 'purchase_order';
+  if (as === 'rate_contract' && q.currency_code && q.currency_code !== 'INR') throw new DtError('invalid', 'A quote in ' + q.currency_code + ' becomes a purchase order: rate contracts are in rupees');   // Drop 19.12
   Tx.run('rfq_award', user, function (tx) {
     tx.update('purchase.rfq', x.id, { status: 'awarded', awarded_quote_id: q.id, award_reason: p.reason || '', awarded_as: as }, p.version);
     quotes.forEach(function (y) { tx.update('purchase.supplier_quote', y.id, { status: y.id === q.id ? 'chosen' : 'not_chosen', choice_reason: y.id === q.id ? (p.reason || '') : '' }); });

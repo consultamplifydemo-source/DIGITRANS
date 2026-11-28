@@ -1,0 +1,52 @@
+// Drop 19.12 on screen, phone width, Malayalam: on an RFQ, Kerala's quote entered in USD: picking USD fills today's rate (80); USD 2.30
+// a kg is saved as ₹184 and the comparison shows USD 2.30 on Kerala's line with ₹18,400 landed.
+const { signInAs, addUser, party } = require('./lib.js');
+const fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const OUT = process.env.SHOTS || __dirname;
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+(async () => {
+  const dt = signInAs('digitrans.admin', '246810', '730519');
+  const pexec = signInAs('priya1912u@demo.in', ok(api('users.save', { name: 'Priya Purchase', login: 'priya1912u@demo.in', roles: ['PURCHASE_EXEC'] }, dt), 'u').tempPin, '583920'), prod = addUser(dt, 'Suresh Production', 'suresh1912u@demo.in', ['PROD_SUP']);
+  const acct = addUser(dt, 'Biju Accounts', 'biju1912u@demo.in', ['ACCOUNTANT']), accMgr = addUser(dt, 'Meera Accounts Manager', 'meera1912u@demo.in', ['ACC_MGR']);
+  const today = dtYmd_(dtDay_()), g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
+  ok(api('modules.apply', { changes: [{ code: 'EXIM', on: true }] }, dt), 'EXIM on');
+  ok(api('fx.rateSave', { currency: 'USD', date: today, rate: 80, source: 'FBIL' }, acct), 'rate');
+  const it = ok(api('items.save', { name: 'Resin', hsn_sac: '3907', base_uom: 'KGS', rate: 200, tax_code_id: g18 }, dt), 'item').item; ok(api('items.verifyTax', { id: it.id, version: it.version }, acct), 'v');
+  const vend = (name, gstin, ph) => { const v = ok(api('parties.save', party({ name, gstin, phone: ph, customer: false, vendor: true }), pexec), 'v').party; ok(api('parties.verify', { id: v.id, version: Store.get('mdm.party', v.id).version }, accMgr), 'ver'); return v; };
+  const A = vend('Kerala Polymers', '32AAACK1111F1Z1', '9847191201'), B = vend('Cochin Chemicals', '32AAACC2222F1Z2', '9847191202'), C = vend('Malabar Resins', '32AAACM3333F1Z3', '9847191203');
+  const req = ok(api('requests.save', { source: 'production_store', lines: [{ item_id: it.id, qty: 100 }], submit: true, confirmDuplicate: true }, prod), 'req').request;
+  let rfq = ok(api('rfq.save', { requestId: req.id, vendorPartyIds: [A.id, B.id, C.id], reply_by: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10) }, pexec), 'rfq');
+  rfq = ok(api('rfq.issue', { id: rfq.id, version: rfq.version }, pexec), 'issue');
+  ok(api('user.language', { lang: 'ml' }, pexec), 'ml');
+  const b = await chromium.launch();
+  const results = [], errors = [];
+  const expect = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') + name + (cond || extra === undefined ? '' : '  ' + JSON.stringify(extra))); };
+  const finish = () => { results.forEach(r => console.log(r)); console.log('page errors:', errors.length ? errors : 'none'); };
+  process.on('unhandledRejection', e => { finish(); console.log(e.message.split('\n').slice(0, 3).join(' ')); console.log('UI FAILED'); process.exit(1); });
+  const src = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8');
+  const html = src.replace('<script>', `<script>
+  window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`);
+  const file = path.join(OUT, 'page1912.html'); fs.writeFileSync(file, html);
+  const p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', e => errors.push(e.message));
+  await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t))));
+  const wait = (ms = 600) => p.waitForTimeout(ms);
+  const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await p.goto('file://' + file); await p.evaluate(() => sessionStorage.clear()); await p.goto('file://' + file); await wait(700);
+  await p.fill('#login', 'priya1912u@demo.in'); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(1000);
+  await p.evaluate(id => openRfq(id), rfq.id); await wait(1500);
+  await p.evaluate(id => rfqQuote(id), A.id); await wait(500);
+  expect('the quote form offers the currency', !!(await p.$('#rq_cur')));
+  await p.selectOption('#rq_cur', 'USD'); await wait(300);
+  expect('picking USD shows the rate, filled with today\'s 80', !(await p.$eval('#rq_ratebox', e => e.hidden)) && (await p.inputValue('#rq_rate')) === '80');
+  await p.fill('#rqr0', '2.30'); expect('fits a phone', await fits()); await p.screenshot({ path: path.join(OUT, 'a1912-1-quote.png'), fullPage: true });
+  await p.evaluate(() => saveRfqQuote()); await wait(1500);
+  const q = Store.find('purchase.supplier_quote', x => x.vendor_party_id === A.id)[0];
+  expect('saved in USD at 80: ₹184 a kg, ₹18,400 landed', q && q.currency_code === 'USD' && Number(q.fx_rate) === 80 && Number(q.landed_value) === 18400, q && [q.currency_code, q.fx_rate, q.landed_value]);
+  const t = await p.$$eval('table.bt', ts => ts[ts.length - 1].textContent);
+  expect('the comparison shows USD 2.30 on Kerala\'s line', /USD 2\.30/.test(t) && /18,400/.test(t), t.slice(0, 300));
+  await p.screenshot({ path: path.join(OUT, 'a1912-2-rfq.png'), fullPage: true });
+  finish(); await b.close();
+  const failed = results.filter(r => r.startsWith('FAIL')).length + errors.length;
+  console.log(failed ? 'UI FAILED' : 'UI PASSED'); process.exit(failed ? 1 : 0);
+})();
