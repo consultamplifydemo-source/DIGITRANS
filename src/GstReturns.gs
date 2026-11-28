@@ -403,6 +403,7 @@ function apiGstGet_(p, user) {
   var only = lines.filter(function (l) { return !l.journal_entry_id && l.period <= period && dtBool_(l.reverse_charge) === false; });
   return {
     q: { on: q.quarterly, close: q.close, months: q.all, due: dtGstDue_(cx, period, q), pmt: q.quarterly && q.close !== period ? dtGstPmt_(user, cx, period, q, b.rets) : null }, amend: Config.has('fin.gst_amendment') ? dtGstAmOut_(user, cx, period, b.rets) : null,
+    int37: dtGst37Interest_(user, cx, period),   // Drop 17.12
     gstins: cx.gstins, gstin: cx.gstin, period: period, today: dtYmd_(dtDay_()), states: names, r1: b.r1, r3: b.figures, tax: b.tax, fwd: b.fwd, credit: b.credit, so: b.so, cash: b.cash, have: b.have, short: b.short, shortTotal: b.shortTotal, booksDiff: b.booksDiff, negative: b.negative,
     ret: ret ? { id: ret.id, version: ret.version, status: ret.status, r1Arn: ret.gstr1_arn || '', r1On: dtYmd_(ret.gstr1_filed_on), r3Arn: ret.gstr3b_arn || '', r3On: dtYmd_(ret.gstr3b_filed_on), setoff: snap, changed: !!snap && snap.key !== dtGstKey_(b) } : null,
     earlier: Object.keys(b.rets).length > 0 && Object.keys(b.rets).some(function (k) { return k > period && dtGstClosed_(b.rets[k]); }),

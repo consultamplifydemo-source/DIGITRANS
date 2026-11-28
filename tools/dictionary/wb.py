@@ -1360,6 +1360,13 @@ UI_TEXT = [
  ("gst.itc_reclaim", "Credit brought back: bills now paid", "वापस मिला क्रेडिट: अब भुगतान हुए बिल", "തിരികെ കിട്ടിയ ക്രെഡിറ്റ്: ഇപ്പോൾ പണം നൽകിയ ബില്ലുകൾ"),
  ("gst.itc_rev_loss", "Less: goods lost or written off (section 17(5)(h))", "घटाएँ: खोया या बट्टे खाते डाला माल (धारा 17(5)(h))", "കുറയ്ക്കുക: നഷ്ടപ്പെട്ടതോ എഴുതിത്തള്ളിയതോ ആയ സാധനങ്ങൾ (വകുപ്പ് 17(5)(h))"),
  ("gst.itc_rev_180", "Less: bills unpaid after 180 days (rule 37)", "घटाएँ: 180 दिन बाद भी बकाया बिल (नियम 37)", "കുറയ്ക്കുക: 180 ദിവസം കഴിഞ്ഞും അടയ്ക്കാത്ത ബില്ലുകൾ (ചട്ടം 37)"),
+ # Drop 17.12: interest on the credit held back, offered on the set-off
+ ("gst.int37_title", "Interest on credit held back (rule 37)", "रोके गए क्रेडिट पर ब्याज (नियम 37)", "മാറ്റിവച്ച ക്രെഡിറ്റിന്റെ പലിശ (ചട്ടം 37)"),
+ ("gst.int37_note", "Worked out from the GSTR-3B due date of each bill's month to the day the credit was held back. Check it with your CA: credit never used carries none.", "हर बिल के महीने की GSTR-3B देय तारीख से क्रेडिट रोके जाने के दिन तक निकाला गया। अपने CA से जाँचें: जो क्रेडिट कभी उपयोग नहीं हुआ उस पर ब्याज नहीं।", "ഓരോ ബില്ലിന്റെയും മാസത്തെ GSTR-3B അവസാന തീയതി മുതൽ ക്രെഡിറ്റ് മാറ്റിവച്ച ദിവസം വരെ കണക്കാക്കിയത്. CA-യുമായി പരിശോധിക്കുക: ഒരിക്കലും ഉപയോഗിക്കാത്ത ക്രെഡിറ്റിന് പലിശയില്ല."),
+ ("gst.int37_from", "Credit used on", "क्रेडिट उपयोग हुआ", "ക്രെഡിറ്റ് ഉപയോഗിച്ചത്"),
+ ("gst.int37_to", "Held back on", "रोका गया", "മാറ്റിവച്ചത്"),
+ ("gst.days", "Days", "दिन", "ദിവസം"),
+ ("gst.use_this", "Use this", "यही लें", "ഇത് ഉപയോഗിക്കുക"),
  ("msg.transfer_invoice", "The branches have different GSTINs, so this is a supply: a tax invoice was made with the challan", "शाखाओं के GSTIN अलग हैं, इसलिए यह आपूर्ति है: चालान के साथ कर बीजक बनाया गया", "ശാഖകളുടെ GSTIN വ്യത്യസ്തമാണ്, അതിനാൽ ഇത് വിതരണമാണ്: ചലാനോടൊപ്പം ടാക്സ് ഇൻവോയ്സ് ഉണ്ടാക്കി"),
  ("msg.transfer_invoice_note", "Goods of the same company sent to its branch with another GSTIN, at their value (rule 28). Delivery challan", "उसी कंपनी का माल, दूसरे GSTIN वाली उसकी शाखा को, उसके मूल्य पर भेजा गया (नियम 28)। डिलीवरी चालान", "ഒരേ കമ്പനിയുടെ സാധനങ്ങൾ, മറ്റൊരു GSTIN ഉള്ള അതിന്റെ ശാഖയിലേക്ക്, അവയുടെ മൂല്യത്തിൽ അയച്ചത് (ചട്ടം 28). ഡെലിവറി ചലാൻ"),
  ("msg.tax_invoice", "TAX INVOICE", "कर बीजक", "ടാക്സ് ഇൻവോയ്സ്"),

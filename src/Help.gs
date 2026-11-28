@@ -1590,7 +1590,7 @@ var HELP_TOPICS = [
       ['The books differ from the return', 'Find a hand entry on a GST ledger, or a document dated in another month.'],
       ['Something changed after the set-off', 'Before filing, undo the set-off and post it again. After filing, correct it in a later month.'],
       ['The portal refuses the file', 'Note the line it names, correct the party, HSN or number, and make the file again.'],
-      ['A bill is still unpaid 180 days after its date', 'Each night the input GST on the unpaid part is held back (rule 37) and shows in GSTR-3B; it comes back as the bill is paid. Interest is not worked out: ask your CA.'],
+      ['A bill is still unpaid 180 days after its date', 'Each night the input GST on the unpaid part is held back (rule 37) and shows in GSTR-3B; it comes back as the bill is paid. The interest on it is worked out on the GSTR-3B set-off: check it, tap Use this, or type the figure your CA gives in Interest.'],
       ['Goods sent to a branch with another GSTIN need an e-invoice', 'Their tax invoice (TI) is listed on E-invoice and e-way bill beside the bills, marked Transfer: the receiving branch is the buyer. Put it in the file for the portal and bring the answer back as for a bill; the IRN then shows on the transfer. If the transfer is cancelled, cancel the IRN on the portal within 24 hours.']
     ],
     tips: ['Have your CA check the first month before filing.'],
