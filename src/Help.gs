@@ -602,7 +602,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Not enough stock', 'Send what is there. The rest stays due on the order, and the store can ask to buy the shortage.'],
       ['An order is missing from the list', 'Orders appear only once they are confirmed: approved where needed and cleared for credit.'],
-      ['Did the goods reach the customer?', 'Deliveries sent are listed under Sent, to confirm delivered. When the goods reach the customer, tap Delivered, enter who received them and the day, and attach a photo of the challan they signed. The delivery is then shown as delivered for a week here, and the photo can be opened again by sales. A delivery cannot be confirmed before the day it was sent, or twice.', []]
+      ['Did the goods reach the customer?', 'Deliveries sent are listed under Sent, to confirm delivered. When the goods reach the customer, tap Delivered, enter who received them and the day, and attach a photo of the challan they signed. The delivery is then shown as delivered for a week here, and the photo can be opened again by sales. A delivery cannot be confirmed before the day it was sent, or twice.', []],
+      ['Telling the customer the goods are on the way', 'Beside each delivery under Sent, to confirm delivered, the chat button opens WhatsApp with a message to the customer: the challan number, the order and the vehicle. It shows when the customer has a mobile number. Check it and send it from WhatsApp.', []]
     ],
     rel: ['order', 'bill', 'stock'] },
 
