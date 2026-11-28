@@ -1191,7 +1191,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['How a number is graded', 'Outside the minimum and maximum it is rejected. Inside the good band it is good; between the limits and the good band it is acceptable. Leave Good from and Good up to blank when anything within the limits is good.'],
-      ['Many points for one item', 'Add them all to the same checklist (or give them the same checklist name in the Excel file). They are answered together when the goods arrive; one rejected mandatory point rejects the delivery.']
+      ['Many points for one item', 'Add them all to the same checklist (or give them the same checklist name in the Excel file). They are answered together when the goods arrive; one rejected mandatory point rejects the delivery.'],
+      ['Setting it up from Excel', 'Each row is one point; the settings (when it is used, applies to, must be filled, applies from) come from the first row of the checklist, and later rows may leave them blank. A different value on a later row is refused. Applies from starts the new version on that day. Target and sample size are optional; a lab checklist is for an item or a category and takes numbers, pass / fail or grades.']
     ],
     rel: ['inspect', 'checks'] },
 

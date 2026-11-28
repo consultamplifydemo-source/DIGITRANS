@@ -86,12 +86,14 @@ function dtImportSpec_(user) {
       ['serial', 'Serial number', false, null, ''], ['place', 'Place', false, null, ''], ['bill', 'Bill number', false, null, '']],
       example: { name: 'Lathe machine', 'class': 'Plant and machinery', put: '01-07-2022', cost: '450000', dep: '115000', place: 'Workshop' } },
     checklists: { perm: 'mdm.item_checklist.create', label: 'Checklists', cols: [['checklist', 'Checklist name', true, null, 'Rows with the same name make one checklist'],
-      ['event', 'When it is used', true, CHECK_KINDS_.filter(function (k) { return k !== 'lab'; }), ''], ['applies_to', 'Applies to', true, ['item', 'category', 'party', 'all'], ''],
+      ['event', 'When it is used', true, CHECK_KINDS_, 'lab = tests done by the lab, for an item or a category'], ['applies_to', 'Applies to', true, ['item', 'category', 'party', 'all'], ''],
       ['applies_to_name', 'Which item, category or party', false, null, 'Blank when it applies to everything'], ['required', 'Must be filled', false, YN_, ''],
+      ['effective_from', 'Applies from', false, null, 'dd-mm-yyyy; blank = today. The settings of a checklist are read from its first row; later rows may leave them blank'],
       ['parameter', 'What is checked', true, null, 'One row per parameter; all rows of a checklist are answered together'], ['value_kind', 'Answer', true, ch('mdm.item_check_param', 'value_kind'), 'grade = the checker picks good, acceptable or rejected'],
       ['mandatory', 'Mandatory', true, YN_, 'yes = rejected on this rejects the whole quantity; no = optional, may be left blank, a rejection is only noted'],
       ['min', 'Minimum', false, null, 'Numbers: below this is rejected'], ['max', 'Maximum', false, null, 'Numbers: above this is rejected'],
       ['good_min', 'Good from', false, null, 'Numbers: good from here; between the minimum and this is acceptable (blank = the minimum)'], ['good_max', 'Good up to', false, null, 'Numbers: good up to here (blank = the maximum)'],
+      ['target', 'Target', false, null, 'Numbers: the value aimed at, inside the minimum and maximum'], ['sample_size', 'Sample size', false, null, 'How many pieces or points are checked, e.g. 5 pieces'],
       ['unit', 'Unit', false, null, ''], ['method', 'How it is checked', false, null, ''],
       ['evidence', 'Photo or document', false, ['none', 'optional', 'required'], '']],
       example: { checklist: 'Steel rods: receiving', event: 'receiving', applies_to: 'all', required: 'yes', parameter: 'Diameter', value_kind: 'number', mandatory: 'yes', min: '11.8', max: '12.2', good_min: '11.9', good_max: '12.1', unit: 'mm', evidence: 'none' } },
@@ -218,8 +220,10 @@ function dtImportItemMore_(r, ib, errs) {
 function dtImportPrepare_(kind, r, user, ctx) {
   var errs = [], need = function (k, msg) { if (!dtCell_(r[k])) errs.push({ field: k, message: msg || 'Fill this' }); };
   var spec = dtImportSpec_(user)[kind];
+  // Drop 17.9.2: a later row of a checklist already started may leave the checklist's own settings blank
+  var later = kind === 'checklists' && !!ctx.groups[dtCell_(r.checklist).toLowerCase()], own = ['event', 'applies_to'];
   spec.cols.forEach(function (c) {
-    if (c[2] && !dtCell_(r[c[0]])) errs.push({ field: c[0], message: c[1] + ': fill this' });
+    if (c[2] && !dtCell_(r[c[0]]) && !(later && own.indexOf(c[0]) >= 0)) errs.push({ field: c[0], message: c[1] + ': fill this' });
     if (c[3] && dtCell_(r[c[0]]) && c[0] !== 'state' && c[0] !== 'parent' && c[0] !== 'location' && c[0] !== 'department' && c[0] !== 'payment_terms' && c[0] !== 'work_rule' && c[0] !== 'shift' && c[0] !== 'shared_credit_limit' && c[0] !== 'tds_code' && c[3].map(function (x) { return String(x).toLowerCase(); }).indexOf(dtCell_(r[c[0]]).toLowerCase()) < 0)
       errs.push({ field: c[0], message: c[1] + ': "' + dtCell_(r[c[0]]) + '" is not one of the choices' });
   });
@@ -308,16 +312,27 @@ function dtImportPrepare_(kind, r, user, ctx) {
   }
   if (kind === 'checklists') {
     var nm = dtCell_(r.checklist), g = ctx.groups[nm.toLowerCase()];
+    var from = dtDateCell_(r.effective_from), fromYmd = from && from !== 'bad' ? dtYmd_(from) : '';
+    if (from === 'bad') errs.push({ field: 'effective_from', message: 'Applies from: use dd-mm-yyyy' });
+    if (g) {   // Drop 17.9.2: a later row may leave the checklist's settings blank; a different value is refused
+      [['event', g.kind, 'When it is used'], ['applies_to', g.scope, 'Applies to'], ['applies_to_name', g.target, 'Which item, category or party'], ['required', g.reqText, 'Must be filled'], ['effective_from', g.fromYmd, 'Applies from']].forEach(function (c) {
+        var v = c[0] === 'effective_from' ? fromYmd : c[0] === 'applies_to_name' ? dtCell_(r[c[0]]).toLowerCase() : c[0] === 'required' ? (dtCell_(r.required) ? (dtYes_(r.required) ? 'yes' : 'no') : '') : lc(c[0]);
+        if (v && v !== String(c[1] || '').toLowerCase()) errs.push({ field: c[0], message: c[2] + ': differs from row ' + g.firstRow + ' of ' + nm + ' (leave it blank, or the same)' });
+      });
+    }
     if (!g) {
-      g = ctx.groups[nm.toLowerCase()] = { name: nm, kind: lc('event'), scope: lc('applies_to') || 'all', required: dtYes_(r.required), params: [], firstRow: ctx.rowNo };
+      g = ctx.groups[nm.toLowerCase()] = { name: nm, kind: lc('event'), scope: lc('applies_to') || 'all', required: dtYes_(r.required), params: [], firstRow: ctx.rowNo,
+        target: dtCell_(r.applies_to_name), reqText: dtCell_(r.required) ? (dtYes_(r.required) ? 'yes' : 'no') : 'no', fromYmd: fromYmd, effective_from: fromYmd };
+      if (g.kind === 'lab' && ['item', 'category'].indexOf(g.scope) < 0) errs.push({ field: 'applies_to', message: 'A lab checklist applies to an item or a category' });
       var sc = g.scope, target = dtCell_(r.applies_to_name);
       if (sc === 'item') { var ii = dtByName_(Store.find('mdm.item', function (i) { return i.company_id === user.companyId; }), target); if (!ii) errs.push({ field: 'applies_to_name', message: 'Item "' + target + '" is not in the item list' }); else g.item_id = ii.id; }
       if (sc === 'category') { var cc = dtByName_(Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }), target); if (!cc) errs.push({ field: 'applies_to_name', message: 'Category "' + target + '" is not known' }); else g.item_category_id = cc.id; }
       if (sc === 'party') { var pp = dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId; }), target); if (!pp) errs.push({ field: 'applies_to_name', message: 'Party "' + target + '" is not in the party list' }); else g.party_id = pp.id; }
     }
     if (dtCell_(r.mandatory) && !/^(yes|no|y|n)$/i.test(dtCell_(r.mandatory))) errs.push({ field: 'mandatory', message: 'Mandatory: yes or no' });
+    if (g.kind === 'lab' && ['number', 'pass_fail', 'grade'].indexOf(lc('value_kind')) < 0) errs.push({ field: 'value_kind', message: 'Answer: the lab reads number, pass_fail or grade' });
     g.params.push({ parameter: dtCell_(r.parameter), kind: lc('value_kind'), mandatory: dtCell_(r.mandatory) ? dtYes_(r.mandatory) : undefined, min: dtCell_(r.min), max: dtCell_(r.max), goodMin: dtCell_(r.good_min), goodMax: dtCell_(r.good_max),
-      unit: dtCell_(r.unit), method: dtCell_(r.method), evidence: lc('evidence') });
+      target: dtCell_(r.target), sample: dtCell_(r.sample_size), unit: dtCell_(r.unit), method: dtCell_(r.method), evidence: lc('evidence') });
     var pin = dtCheckParamsIn_([g.params[g.params.length - 1]]); errs = errs.concat(pin.errs);
     return { errs: errs, group: g, run: null };
   }
@@ -427,7 +442,7 @@ function apiImportRows_(p, user, check) {
   });
   groups.forEach(function (g) {   // a checklist is saved whole, from all its rows
     if (g.bad) return;
-    var errs = attempt(function () { apiChecklistSaveAny_({ name: g.name, kind: g.kind, scope: g.scope, item_id: g.item_id, item_category_id: g.item_category_id, party_id: g.party_id, required: g.required, params: g.params }, user); });
+    var errs = attempt(function () { apiChecklistSaveAny_({ name: g.name, kind: g.kind, scope: g.scope, item_id: g.item_id, item_category_id: g.item_category_id, party_id: g.party_id, required: g.required, effective_from: g.effective_from, params: g.params }, user); });
     if (errs && errs.length) out.push({ row: g.firstRow, errors: errs.map(function (e) { return { field: e.field || '', message: g.name + ': ' + e.message }; }) });
     else okCount += g.rows.length;
   });

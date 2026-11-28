@@ -3687,14 +3687,15 @@ PAGES.checklistEdit = function () {
     (x.scope === 'item' ? sel('ce_item', I('item').caption, [['', '']].concat(d.items.map(function (i) { return [i.id, i.name]; })), x.item_id, 'item_id') : '') +
     (x.scope === 'category' ? sel('ce_cat', T('field.category', 'Category'), [['', '']].concat(d.categories.map(function (i) { return [i.id, i.name]; })), x.item_category_id, 'item_category_id') : '') +
     (x.scope === 'party' ? sel('ce_party', T('field.party', 'Party'), [['', '']].concat(d.parties.map(function (i) { return [i.id, i.name]; })), x.party_id, 'party_id') : '') +
-    chk('ce_req', T('opt.required', 'Must be filled before the step finishes'), x.required) + '</div>' +
+    chk('ce_req', T('opt.required', 'Must be filled before the step finishes'), x.required) + fld('ce_from', T('field.effective_from', 'From'), x.effective_from || isoDay(new Date()), ' type="date"', 'effective_from') + '</div>' +
     '<div class="card"><b style="grid-column:1/-1">' + esc(T('field.points', 'What is checked')) + '</b><div id="ce_params" data-f="params" style="grid-column:1/-1;display:flex;flex-direction:column;gap:10px">' + x.params.map(function (p, j) {
       return '<div class="line" data-f="p' + j + '"><div class="prices" style="grid-template-columns:2fr 1fr 1fr"><label>' + esc(T('field.parameter', 'Checked')) + '<input id="cp' + j + '" style="text-align:left" value="' + esc(p.parameter || '') + '"></label>' +
         '<label>' + esc(T('field.answer', 'Answer')) + '<select id="ck' + j + '" onchange="clKeep();PAGES.checklistEdit()">' + d.valueKinds.map(function (k) { return '<option value="' + k + '"' + (p.kind === k ? ' selected' : '') + '>' + esc(opt(k)) + '</option>'; }).join('') + '</select></label>' +
         needPick(p.mandatory !== false, '', 'cc' + j) + '</div>' +
         (p.kind === 'number' ? '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>Min<input id="cmn' + j + '" inputmode="decimal" value="' + esc(p.min == null ? '' : p.min) + '"></label><label>Max<input id="cmx' + j + '" inputmode="decimal" value="' + esc(p.max == null ? '' : p.max) + '"></label><label>' + esc(T('field.unit', 'Unit')) + '<input id="cu' + j + '" value="' + esc(p.unit || '') + '"></label>' +
-          '<label>' + esc(T('field.good_from', 'Good from')) + '<input id="cgn' + j + '" inputmode="decimal" value="' + esc(p.goodMin == null ? '' : p.goodMin) + '"></label><label>' + esc(T('field.good_to', 'Good up to')) + '<input id="cgx' + j + '" inputmode="decimal" value="' + esc(p.goodMax == null ? '' : p.goodMax) + '"></label></div>' : '') +
-        '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.method', 'How it is checked')) + '<input id="cm' + j + '" value="' + esc(p.method || '') + '"></label><label>' + esc(T('field.evidence', 'Photo or document')) + '<select id="ce' + j + '">' +
+          '<label>' + esc(T('field.good_from', 'Good from')) + '<input id="cgn' + j + '" inputmode="decimal" value="' + esc(p.goodMin == null ? '' : p.goodMin) + '"></label><label>' + esc(T('field.good_to', 'Good up to')) + '<input id="cgx' + j + '" inputmode="decimal" value="' + esc(p.goodMax == null ? '' : p.goodMax) + '"></label>' +
+          '<label>' + esc(T('field.target', 'Target')) + '<input id="ctg' + j + '" inputmode="decimal" value="' + esc(p.target == null ? '' : p.target) + '"></label></div>' : '') +
+        '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>' + esc(T('field.method', 'How it is checked')) + '<input id="cm' + j + '" value="' + esc(p.method || '') + '"></label><label>' + esc(T('field.sample_size', 'Sample size')) + '<input id="csm' + j + '" value="' + esc(p.sample == null ? '' : p.sample) + '"></label><label>' + esc(T('field.evidence', 'Photo or document')) + '<select id="ce' + j + '">' +
         [['none', T('opt.evidence_none', 'Not needed')], ['optional', T('opt.optional', 'Optional')], ['required', T('opt.required_short', 'Required')]].map(function (k) { return '<option value="' + k[0] + '"' + ((p.evidence || 'none') === k[0] ? ' selected' : '') + '>' + esc(k[1]) + '</option>'; }).join('') + '</select></label></div></div>';
     }).join('') + '</div><button class="btn ghost" style="grid-column:1/-1" onclick="clKeep();S.clEd.params.push({mandatory:true,kind:\'yes_no\'});PAGES.checklistEdit()">' + ms('add') + esc(T('action.add_point', 'Add a point')) + '</button></div>' +
     (d.canEdit ? '<div class="row">' + (x.id ? '<button class="btn ghost grow" onclick="call(\'checklists.retire\',{id:S.clEd.id},function(r){S.cla=r;S.stack.pop();go(\'checklistsAll\')})">' + ms('archive') + esc(T('action.retire', 'Retire')) + '</button>' : '') +
@@ -3702,12 +3703,12 @@ PAGES.checklistEdit = function () {
 };
 function clKeep() {
   var x = S.clEd; x.name = v('ce_name'); x.kind = v('ce_kind') || x.kind; x.required = !!($('#ce_req') || {}).checked;
-  x.item_id = v('ce_item') || x.item_id; x.item_category_id = v('ce_cat') || x.item_category_id; x.party_id = v('ce_party') || x.party_id;
-  x.params = x.params.map(function (p, j) { return { parameter: v('cp' + j), kind: v('ck' + j) || p.kind, mandatory: v('cc' + j) ? v('cc' + j) === 'yes' : p.mandatory !== false, min: v('cmn' + j), max: v('cmx' + j), goodMin: v('cgn' + j), goodMax: v('cgx' + j), unit: v('cu' + j), method: v('cm' + j), evidence: v('ce' + j) || p.evidence }; });
+  x.item_id = v('ce_item') || x.item_id; x.item_category_id = v('ce_cat') || x.item_category_id; x.party_id = v('ce_party') || x.party_id; x.effective_from = v('ce_from') || x.effective_from;
+  x.params = x.params.map(function (p, j) { return { parameter: v('cp' + j), kind: v('ck' + j) || p.kind, mandatory: v('cc' + j) ? v('cc' + j) === 'yes' : p.mandatory !== false, min: v('cmn' + j), max: v('cmx' + j), goodMin: v('cgn' + j), goodMax: v('cgx' + j), target: v('ctg' + j), sample: v('csm' + j), unit: v('cu' + j), method: v('cm' + j), evidence: v('ce' + j) || p.evidence }; });
 }
 function saveChecklistAny() {
   clKeep(); var x = S.clEd;
-  call('checklists.saveAny', { name: x.name, kind: x.kind, scope: x.scope, item_id: x.item_id, item_category_id: x.item_category_id, party_id: x.party_id, required: x.required, params: x.params }, function () { toast(T('msg.saved', 'Saved'), 'rule'); S.stack.pop(); go('checklistsAll'); });
+  call('checklists.saveAny', { name: x.name, kind: x.kind, scope: x.scope, item_id: x.item_id, item_category_id: x.item_category_id, party_id: x.party_id, required: x.required, effective_from: x.effective_from, params: x.params }, function () { toast(T('msg.saved', 'Saved'), 'rule'); S.stack.pop(); go('checklistsAll'); });
 }
 
 /* ---------------- item categories and purchase classes ---------------- */

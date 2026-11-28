@@ -85,6 +85,10 @@ function dtCheckParamsIn_(list, prefix) {
       if (mn !== null && mx !== null && mn > mx) errs.push({ field: 'p' + i, message: (prefix || '') + x.parameter + ': the minimum is above the maximum' });
     }
     dtGradeIn_(x, vk, errs, 'p' + i, (prefix || '') + x.parameter);
+    // Drop 17.9.2: a target lies inside the limits (numbers only); the sample size stays as written (e.g. 5 pieces, 3 points)
+    var tg = x.target === '' || x.target == null ? null : Number(x.target);
+    if (vk !== 'number') x.target = '';
+    else if (tg !== null && (isNaN(tg) || (mn !== null && tg < mn) || (mx !== null && tg > mx))) errs.push({ field: 'p' + i, message: (prefix || '') + x.parameter + ': the target must be a number between the minimum and the maximum' });
     if (vk === 'document') x.evidence = 'required';
   });
   return { params: params, errs: errs };
