@@ -285,11 +285,14 @@ var VENDOR_STEPS_ = {
   temporary: [['applied', 'under_review'], 'purchase.purchase_order.emergency']
 };
 function apiVendors_(p, user) {
-  var today = dtDay_(), warn = dtPSetting_(user, 'purchase.document_alert_days', 30);
+  var today = dtDay_(), warn = dtPSetting_(user, 'purchase.document_alert_days', 30), due = {}, rating = {};
+  // Drop 19.38: documents and ratings read once for the list (each vendor scanned the documents table before), and the latest rating shown
+  Store.find('mdm.party_document', function (d) { return d.status === 'active' && dtBool_(d.expires) && d.expires_on && dtDay_(d.expires_on) <= dtAddDays_(today, warn); }).forEach(function (d) { due[d.party_id] = (due[d.party_id] || 0) + 1; });
+  Store.find('purchase.vendor_score', function (s) { return s.composite !== '' && s.composite != null; }).forEach(function (s) { var r = rating[s.vendor_party_id]; if (!r || String(s.period) > r.period) rating[s.vendor_party_id] = { period: String(s.period), score: Math.round(dtNum_(s.composite)) }; });
   return Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && (!p.status || v.status === p.status); }).map(function (v) {
-    var pt = dtParty_(v.party_id), docs = Store.find('mdm.party_document', function (d) { return d.party_id === v.party_id && d.status === 'active' && dtBool_(d.expires) && d.expires_on; });   // Drop 17.2: the party's documents
+    var pt = dtParty_(v.party_id);
     return { partyId: v.party_id, name: pt.name, category: v.vendor_category, status: v.status, verified: pt.verification === 'verified',
-      docsDue: docs.filter(function (d) { return dtDay_(d.expires_on) <= dtAddDays_(today, warn); }).length };
+      docsDue: due[v.party_id] || 0, rating: rating[v.party_id] ? rating[v.party_id].score : null, ratedFor: rating[v.party_id] ? rating[v.party_id].period : '' };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 function apiVendorGet_(p, user) {

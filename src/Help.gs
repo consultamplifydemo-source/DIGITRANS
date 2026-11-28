@@ -819,7 +819,8 @@ var HELP_TOPICS = [
       ['The vendor is on watch', 'A low monthly score puts a vendor on watch and opens a review. More of their deliveries may be sent to the lab.'],
       ['The vendor must be stopped', 'Suspend or blacklist the vendor. No new orders can be placed.'],
       ['One urgent order from an unknown vendor', 'Use a temporary vendor, allowed for one emergency order only.'],
-      ['A button is missing', 'Adding a vendor\'s documents and the items they may supply shows only for people allowed to change vendors. Ask whoever looks after users (your Super admin) if you need it.', ['*right']]
+      ['A button is missing', 'Adding a vendor\'s documents and the items they may supply shows only for people allowed to change vendors. Ask whoever looks after users (your Super admin) if you need it.', ['*right']],
+      ['The star beside a vendor', 'The star and number on the Vendors list is the vendor\'s latest monthly rating out of 100 (on-time delivery, rejections, short supply, bills matched and lab results, weighted as set under Settings). It is worked out on the 1st for the month before; a vendor with no deliveries yet has none.', []]
     ],
     rel: ['party', 'verify_parties', 'scores'] },
 
