@@ -2097,6 +2097,9 @@ var HELP_TOPICS = [
       ['Approval limits', 'Under Approval limits, set tiers per kind of approval: up to what amount each level or role approves. Add a tier as needed.'],
       ['Save', 'Tap Save.']
     ],
+    ifs: [
+      ['Finding a setting', 'Type a word in the search box at the top of Settings: only the settings whose wording has it stay on screen, and typing a group\'s name (receiving, payments, stock) shows that whole group. Values you have already changed stay as they are while you search.', []]
+    ],
     rel: ['approve', 'departments'] },
 
   { id: 'departments', g: 'admin', tiles: ['departments'], icon: 'corporate_fare', pages: ['departments'], t: 'Departments',

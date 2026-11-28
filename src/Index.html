@@ -2343,8 +2343,18 @@ PAGES.settings = function () {
   call('settings.list', {}, function (d) { S.set = d; drawSettings(); if (d.canLimits) call('limits.list', {}, function (l) { S.lim = l; drawSettings(); }); },
     function () { call('limits.list', {}, function (l) { S.set = { settings: [], canLimits: true }; S.lim = l; drawSettings(); }); });
 };
+/** Drop 19.36: find a setting by any word of its label, key or group; the others are hidden, not redrawn (values typed stay). */
+function setFind() {
+  var q = v('setq').toLowerCase().trim();
+  [].forEach.call(document.querySelectorAll('#app main .card'), function (c) {
+    var lines = c.querySelectorAll('.line[data-f]'), head = c.querySelector('b.row'); if (!lines.length) return;
+    var groupHit = !!q && !!head && head.textContent.toLowerCase().indexOf(q) >= 0, any = false;   // the group's name shows all its settings
+    [].forEach.call(lines, function (l) { var hit = !q || groupHit || (l.textContent + ' ' + l.getAttribute('data-f')).toLowerCase().indexOf(q) >= 0; l.hidden = !hit; any = any || hit; });
+    c.hidden = !any;
+  });
+}
 function drawSettings() {
-  var d = S.set, html = bar(I('settings').caption, 'tune', true) + '<main><div class="banner">' + ms('info', 'font-size:26px') + '<span>' + esc(T('settings.help', 'Change how the app behaves without changing code. Each change is logged; a future date makes it take effect later.')) + '</span></div>';
+  var d = S.set, html = bar(I('settings').caption, 'tune', true) + '<main><div class="banner">' + ms('info', 'font-size:26px') + '<span>' + esc(T('settings.help', 'Change how the app behaves without changing code. Each change is logged; a future date makes it take effect later.')) + '</span></div>'; html += searchBar('setq', 'setFind()');   /* Drop 19.36 */
   var groups = SETTING_GROUPS.slice(); d.settings.forEach(function (x) { if (!groups.some(function (g) { return g[0] === x.group; })) groups.push([x.group, 'tune', sentence(x.group)]); });
   groups.forEach(function (g) {
     var rows = d.settings.filter(function (x) { return x.group === g[0]; }); if (!rows.length) return;
