@@ -111,6 +111,39 @@ function apiContractCancel_(p, user) {
   return apiContractGet_({ id: c.id }, user);
 }
 
+// ---------------------------------------------------------------- Drop 19.11: the secondary score of quotes
+/**
+ * A secondary score, 0–100, for quotes compared together (supplier_quote rows of one request or RFQ). Landed cost stays the deciding
+ * rank; this is only shown beside it. Parts, each 0–100 within these quotes: delivery (fewest days 100, most 0), payment terms (most days
+ * of credit 100, fewest 0; the quote's term, else the vendor's), the vendor's latest monthly composite score as it is. The score is the
+ * weighted average of the parts a quote has (weights rfq.weight_delivery / _payment / _vendor); a quote with none of them weighted has
+ * none. Returns {quoteId: {score, delivery, payment, vendor, newVendor}}, or null when every weight is 0.
+ */
+function dtQuoteScores_(user, rows) {
+  var w = { delivery: dtNum_(dtSetting_(user, 'rfq.weight_delivery', '40')), payment: dtNum_(dtSetting_(user, 'rfq.weight_payment', '20')), vendor: dtNum_(dtSetting_(user, 'rfq.weight_vendor', '40')) };
+  if (!(w.delivery > 0) && !(w.payment > 0) && !(w.vendor > 0)) return null;
+  var days = {}, terms = {}, rec = {}, out = {};
+  rows.forEach(function (q) {
+    var d = String(q.delivery_days == null ? '' : q.delivery_days).trim(); days[q.id] = d === '' ? null : dtNum_(d);
+    var v = dtVendorByParty_(q.vendor_party_id) || {}, t = Store.get('mdm.payment_term', q.payment_term_id || v.payment_term_id); terms[q.id] = t ? dtNum_(t.days) : 0;
+    if (rec[q.vendor_party_id] === undefined) {
+      var last = Store.find('purchase.vendor_score', function (s) { return s.vendor_party_id === q.vendor_party_id && s.composite !== '' && s.composite != null; }).sort(function (a, b) { return String(b.period).localeCompare(String(a.period)); })[0];
+      rec[q.vendor_party_id] = last ? dtNum_(last.composite) : null;
+    }
+  });
+  var scale = function (vals, id, high) {
+    var xs = Object.keys(vals).map(function (k) { return vals[k]; }).filter(function (x) { return x !== null; }); if (vals[id] === null) return null;
+    var lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs); if (hi === lo) return 100;
+    return Math.round((high ? (vals[id] - lo) : (hi - vals[id])) / (hi - lo) * 100);
+  };
+  rows.forEach(function (q) {
+    var parts = { delivery: scale(days, q.id, false), payment: scale(terms, q.id, true), vendor: rec[q.vendor_party_id] === null ? null : Math.round(rec[q.vendor_party_id]) }, sum = 0, wt = 0;
+    Object.keys(parts).forEach(function (k) { if (parts[k] !== null && w[k] > 0) { sum += parts[k] * w[k]; wt += w[k]; } });
+    out[q.id] = { score: wt ? Math.round(sum / wt) : null, delivery: parts.delivery, payment: parts.payment, vendor: parts.vendor, newVendor: rec[q.vendor_party_id] === null };
+  });
+  return out;
+}
+
 // ---------------------------------------------------------------- RFQs
 function apiRfqs_(p, user) {
   return Store.find('purchase.rfq', function (x) { return x.company_id === user.companyId && (!p.status || x.status === p.status); }).map(function (x) {
@@ -169,7 +202,8 @@ function apiRfqAward_(p, user) {
   Tx.run('rfq_award', user, function (tx) {
     tx.update('purchase.rfq', x.id, { status: 'awarded', awarded_quote_id: q.id, award_reason: p.reason || '', awarded_as: as }, p.version);
     quotes.forEach(function (y) { tx.update('purchase.supplier_quote', y.id, { status: y.id === q.id ? 'chosen' : 'not_chosen', choice_reason: y.id === q.id ? (p.reason || '') : '' }); });
-    tx.log('purchase.rfq', x.id, 'award', dtParty_(q.vendor_party_id).name + (p.reason ? ': ' + p.reason : ''));
+    var sc = dtQuoteScores_(user, quotes), lowQ = quotes.filter(function (y) { return dtNum_(y.landed_value) <= low + 0.005; })[0], sx = function (y) { return sc && sc[y.id] && sc[y.id].score !== null ? String(sc[y.id].score) : 'none'; };   // Drop 19.11
+    tx.log('purchase.rfq', x.id, 'award', dtParty_(q.vendor_party_id).name + (p.reason ? ': ' + p.reason : '') + (sc ? ' · secondary ' + sx(q) + (lowQ && lowQ.id !== q.id ? ' against ' + sx(lowQ) + ' for the lowest' : '') : ''));
   });
   var ql = Store.find('purchase.supplier_quote_line', function (l) { return l.supplier_quote_id === q.id; });
   if (as === 'rate_contract') {

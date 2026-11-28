@@ -1858,7 +1858,7 @@ function drawRequestView() {
       (open && r.value > d.quotesAbove && r.quotes.length < d.minQuotes ? '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + d.minQuotes + ' ' + esc(I('quote').caption).toLowerCase() + ' > ' + money(d.quotesAbove) + '</span>' : '') +
       '<div class="list">' + r.quotes.map(function (q, i) {
         return '<div class="item" data-f="quote' + i + '"><span class="grow"><b>' + esc(q.vendor) + '</b> ' + (q.lowest ? '<span class="chip on">' + esc(T('field.lowest', 'Lowest')) + '</span>' : '') + (q.status === 'chosen' ? ' ' + stChip('chosen') : '') + '<br><span class="muted">' +
-          q.lines.map(function (l) { return esc(l.item) + ' ' + money(l.rate) + (l.discount_pct ? ' −' + l.discount_pct + '%' : ''); }).join(', ') + (q.freight ? ' · ' + esc(T('field.freight', 'Freight')) + ' ' + money(q.freight) : '') + (q.days ? ' · ' + q.days + 'd' : '') + '</span></span>' +
+          q.lines.map(function (l) { return esc(l.item) + ' ' + money(l.rate) + (l.discount_pct ? ' −' + l.discount_pct + '%' : ''); }).join(', ') + (q.freight ? ' · ' + esc(T('field.freight', 'Freight')) + ' ' + money(q.freight) : '') + (q.days ? ' · ' + q.days + 'd' : '') + (q.score ? '<br>' + esc(T('rfq.secondary', 'Secondary score')) + ' ' + esc(qScore(q.score)) + ' (' + esc(qParts(q.score)) + ')' : '') + '</span></span>' +
           '<b>' + money(q.landed) + '</b>' + (open && d.canBuy && q.status === 'received' ? '<button class="btn" style="min-height:44px" onclick="poFromQuote(' + i + ')">' + ms('shopping_bag') + '</button>' : '') + '</div>';
       }).join('') + '</div>' +
       (open && d.canQuote ? '<button class="btn ghost" onclick="newQuote()">' + ms('add') + esc(T('action.add_quote', 'Add a quote')) + '</button>' : '') + '</div><div id="qform"></div>';
@@ -1891,7 +1891,7 @@ function saveQuote() {
 }
 function poFromQuote(i) {
   var q = S.rq.request.quotes[i], note = '';
-  if (!q.lowest) { note = ask(T('field.choice_reason', 'Why not the lowest')); if (note === null) return; }
+  if (!q.lowest) { note = ask(qVs(S.rq.request.quotes, q) + T('field.choice_reason', 'Why not the lowest')); if (note === null) return; }
   call('po.save', { quoteId: q.id, quotes_note: note, submit: true }, function (d) { S.po = d; go('poView'); budPo(d); });
 }
 function poFromRequest() {
@@ -2037,11 +2037,19 @@ function savePo(submit) {
     S.po = d; S.stack.pop(); go('poView'); budPo(d);
   });
 }
+/* Drop 19.11: an order from a quote, against the lowest: landed cost decides; the secondary score is shown beside it */
+function poQuoteCheck(c) {
+  if (!c || c.quotes < 2) return '';
+  var row = function (lab, z) { return '<div class="item"><span class="grow"><b>' + esc(lab) + '</b><br><span class="muted">' + esc(z.vendor) + (z.days !== null ? ' · ' + z.days + 'd' : '') + '</span></span><span style="text-align:right"><b>' + money(z.landed) + '</b>' + (c.scored ? '<br><span class="muted">' + esc(T('rfq.secondary', 'Secondary score')) + ' ' + (z.score !== null ? z.score : '—') + '</span>' : '') + '</span></div>'; };
+  return '<div class="card noprint"><b class="row">' + ms('compare_arrows') + esc(T('rfq.quote_check', 'Quotes compared')) + ' <span class="muted">(' + c.quotes + ')</span></b><div class="list">' + row(T('rfq.chosen', 'Chosen'), c.chosen) + (c.isLowest ? '' : row(T('field.lowest', 'Lowest'), c.lowest)) + '</div>' +
+    '<span class="muted">' + esc(c.isLowest ? T('rfq.is_lowest', 'The chosen quote is the lowest landed cost.') : T('rfq.not_lowest', 'Landed cost decides; the secondary score only informs the reason given.')) + '</span></div>';
+}
 PAGES.poView = function () {
   var d = S.po, o = d.order;
   $('#app').innerHTML = bar(o.no, 'shopping_bag', true) + '<main>' +
     (o.waitingFor.length ? '<div class="banner">' + ms('hourglass_top', 'font-size:28px') + '<span>' + esc(I('waiting').caption) + ': ' + esc(o.waitingFor.join(', ')) + '</span></div>' : '') +
     (o.approval === 'rejected' || o.approval === 'returned' ? '<div class="banner bad">' + ms('undo', 'font-size:28px') + '<span>' + esc(stText(o.approval)) + '</span></div>' : '') +
+    poQuoteCheck(o.quoteCheck) +   /* Drop 19.11 */
     '<div class="bill po">' +
       '<div class="billhead"><b>' + esc(o.company.name) + '</b><span>' + esc(o.company.addr) + '</span>' + (o.company.gstin ? '<span>GSTIN ' + esc(o.company.gstin) + '</span>' : '') + '</div>' +
       '<h2 style="text-align:center;margin:8px 0">' + esc(T('opt.purchase_order', 'Purchase order').toUpperCase()) + '</h2>' +
@@ -2474,12 +2482,12 @@ PAGES.rfqView = function () {
     '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>';
   // comparative statement
   html += '<div class="card noprint"><b class="row">' + ms('compare_arrows') + esc(T('field.comparative', 'Comparison by landed cost')) + '</b>' +
-    (x.quotes.length ? '<div style="overflow-x:auto"><table class="bt"><thead><tr><th>' + esc(T('field.vendor', 'Vendor')) + '</th>' + x.request.lines.filter(function (l) { return x.quotes.some(function (q) { return q.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { return '<th>' + esc(l.item) + '</th>'; }).join('') + '<th>' + esc(T('field.freight', 'Freight')) + '</th><th>' + esc(T('field.landed', 'Landed')) + '</th><th></th></tr></thead><tbody>' +
+    (x.quotes.length ? '<div style="overflow-x:auto"><table class="bt"><thead><tr><th>' + esc(T('field.vendor', 'Vendor')) + '</th>' + x.request.lines.filter(function (l) { return x.quotes.some(function (q) { return q.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { return '<th>' + esc(l.item) + '</th>'; }).join('') + '<th>' + esc(T('field.freight', 'Freight')) + '</th><th>' + esc(T('field.landed', 'Landed')) + '</th>' + (x.quotes.some(function (q) { return q.score; }) ? '<th>' + esc(T('rfq.secondary', 'Secondary score')) + '</th>' : '') + '<th></th></tr></thead><tbody>' +
       x.quotes.slice().sort(function (a, b) { return a.landed - b.landed; }).map(function (q) {
         var qi = x.quotes.indexOf(q);
         return '<tr' + (q.lowest ? ' style="background:#E5F2E3"' : '') + '><td><b>' + esc(q.vendor) + '</b>' + (q.status === 'chosen' ? ' ' + stChip('chosen') : '') + '</td>' +
           x.request.lines.filter(function (l) { return x.quotes.some(function (qq) { return qq.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { var ql = q.lines.filter(function (y) { return y.request_line_id === l.id; })[0]; return '<td>' + (ql ? money(ql.rate) + (ql.discount_pct ? ' −' + ql.discount_pct + '%' : '') : '—') + '</td>'; }).join('') +
-          '<td>' + money(q.freight) + '</td><td><b>' + money(q.landed) + '</b></td><td>' + (open ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(T('action.award', 'Award')) + ' ' + esc(q.vendor) + '" title="' + esc(T('action.award', 'Award')) + '" onclick="awardRfq(' + qi + ')">' + ms('emoji_events') + '</button>' : '') + '</td></tr>';
+          '<td>' + money(q.freight) + '</td><td><b>' + money(q.landed) + '</b></td>' + (x.quotes.some(function (z) { return z.score; }) ? '<td>' + esc(qScore(q.score)) + '<br><span class="muted" style="font-size:var(--fs-xs)">' + esc(qParts(q.score)) + '</span></td>' : '') + '<td>' + (open ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(T('action.award', 'Award')) + ' ' + esc(q.vendor) + '" title="' + esc(T('action.award', 'Award')) + '" onclick="awardRfq(' + qi + ')">' + ms('emoji_events') + '</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div><span class="muted">' + ms('emoji_events', 'font-size:16px') + ' ' + esc(T('action.award', 'Award')) + '</span>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') +
     (open ? '<div class="row wrap">' + x.vendors.filter(function (z) { return !z.quoted; }).map(function (z) { return '<button class="btn ghost" onclick="rfqQuote(\'' + z.id + '\')">' + ms('add') + esc(z.name) + '</button>'; }).join('') + '</div><div id="rfqq"></div>' : '') + '</div>';
   if (open || x.status === 'draft') html += '<button class="btn ghost noprint" onclick="cancelRfq()">' + ms('cancel') + esc(I('cancel').caption) + '</button>';
@@ -2506,9 +2514,13 @@ function saveRfqQuote() {
   call('quotes.save', { requestId: x.request.id, rfqId: x.id, vendorPartyId: S.rfqQV, quote_ref: v('rq_ref'), freight: v('rq_fr'), delivery_days: v('rq_days'),
     lines: S.rfqQLines.map(function (l, i) { return { request_line_id: l.id, rate: v('rqr' + i), discount_pct: v('rqd' + i) }; }) }, function () { openRfq(x.id); toast(T('msg.saved', 'Saved'), 'format_quote'); });
 }
+/* Drop 19.11: the secondary score beside landed cost (never the rank) */
+function qScore(s) { return s && s.score !== null && s.score !== undefined ? String(s.score) : '—'; }
+function qParts(s) { if (!s) return ''; var p = []; if (s.delivery !== null) p.push(T('rfq.p_delivery', 'Delivery') + ' ' + s.delivery); if (s.payment !== null) p.push(T('rfq.p_payment', 'Terms') + ' ' + s.payment); p.push(s.vendor !== null ? T('rfq.p_vendor', 'Record') + ' ' + s.vendor : T('rfq.new_vendor', 'New vendor')); return p.join(' · '); }
+function qVs(qs, q) { var low = qs.filter(function (x) { return x.lowest; })[0], line = function (z) { return z.vendor + ' ' + money(z.landed) + (z.score ? ' · ' + T('rfq.secondary', 'Secondary score') + ' ' + qScore(z.score) : ''); }; return low && low !== q ? T('field.lowest', 'Lowest') + ': ' + line(low) + '\n' + line(q) + '\n\n' : ''; }
 function awardRfq(qi) {
   var x = S.rfq, q = x.quotes[qi], reason = '';
-  if (!q.lowest) { reason = ask(T('field.choice_reason', 'Why not the lowest')); if (reason === null) return; }
+  if (!q.lowest) { reason = ask(qVs(x.quotes, q) + T('field.choice_reason', 'Why not the lowest')); if (reason === null) return; }
   var asContract = confirm(T('msg.award_as', 'OK: make a rate contract with this vendor.\nCancel: make a purchase order now.'));
   call('rfq.award', { id: x.id, version: x.version, quoteId: q.id, reason: reason, as: asContract ? 'rate_contract' : 'purchase_order' }, function (d) {
     toast(T('action.award', 'Award') + ' · ' + q.vendor, 'emoji_events');

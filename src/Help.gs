@@ -702,7 +702,8 @@ var HELP_TOPICS = [
       ['Ordering job work', 'When your company sends goods out for processing (job work), the order form says the line is the processed item you get back. If you never see this, job work is not switched on for your company; ask your manager.', ['poForm:msg.po_job_work']],
       ['It says it is over the budget', 'If your company keeps budgets, an order that goes over its budget shows a note when you send it. When the company only warns, tap Go ahead and say why. When it stops spending, tap Ask for it to be allowed: the owner or GM decides.'],
       ['Ordering in another currency', 'For an import, pick the currency and give the rupees for one unit of it in Rupees for one. The currency choice shows only when your company buys and sells in other currencies; ask your manager.', ['poForm:x.rate']],
-      ['Adding a vendor or an item from the order', 'Tap Vendor not in the list? Add it, or Item not in the list? Add it, and fill the short form. The Selling rate box shows only for people allowed to set prices; leave it for them. Accounts checks a new vendor and the item\'s GST before it can be ordered.', ['poForm:field.supplies_as', 'poForm:field.rate']]
+      ['Adding a vendor or an item from the order', 'Tap Vendor not in the list? Add it, or Item not in the list? Add it, and fill the short form. The Selling rate box shows only for people allowed to set prices; leave it for them. Accounts checks a new vendor and the item\'s GST before it can be ordered.', ['poForm:field.supplies_as', 'poForm:field.rate']],
+      ['What the secondary score means', 'Quotes are ranked by landed cost (price after discount plus freight), and the lowest is marked: that decides. Beside it the Secondary score, 0–100, weighs delivery time (fewest days best), payment terms (most days of credit best) and the vendor\'s monthly score; a new vendor has no record yet. It never changes the order of the list. When you choose a quote that is not the lowest, it is shown with the lowest so your reason can refer to it, and the approver sees both on the order. The weights are under Settings › purchase.', []]
     ],
     rel: ['request', 'rfq', 'contracts', 'vendors', 'receive'] },
 
@@ -768,6 +769,9 @@ var HELP_TOPICS = [
       ['Enter the quotes', 'As quotes arrive, enter each vendor\'s rate before GST and freight.'],
       ['Compare', 'The comparison ranks the quotes by landed cost (value plus freight).'],
       ['Award', 'Award to a vendor. Choosing one that is not the lowest needs a reason. Then make a purchase order now, or a rate contract with the vendor.']
+    ],
+    ifs: [
+      ['What the secondary score means', 'Quotes are ranked by landed cost (price after discount plus freight), and the lowest is marked: that decides. Beside it the Secondary score, 0–100, weighs delivery time (fewest days best), payment terms (most days of credit best) and the vendor\'s monthly score; a new vendor has no record yet. It never changes the order of the list. When you choose a quote that is not the lowest, it is shown with the lowest so your reason can refer to it, and the approver sees both on the order. The weights are under Settings › purchase.', []]
     ],
     rel: ['buy', 'contracts'] },
 
@@ -2771,7 +2775,8 @@ var HELP_HOWTO = [
   { id: 'h_leads_excel', topic: 'leads', step: 'A list of leads from an exhibition or a website', q: 'How do I bring in a list of leads from Excel?', kw: 'leads excel import list exhibition' },
   { id: 'h_quote_fx', topic: 'quotes', step: 'A quotation in another currency', q: 'How do I quote a buyer abroad in dollars?', kw: 'quotation dollar currency export foreign usd' },
   { id: 'h_quote_optional', topic: 'quotes', step: 'Offering an item as an option', q: 'How do I offer an item as an option in a quotation?', kw: 'optional item quotation extra add-on' },
-  { id: 'h_counter_credit', topic: 'pos', step: 'A regular customer pays later', q: 'A regular customer will pay later: how do I sell at the counter?', kw: 'credit counter pay later udhaar regular customer' }
+  { id: 'h_counter_credit', topic: 'pos', step: 'A regular customer pays later', q: 'A regular customer will pay later: how do I sell at the counter?', kw: 'credit counter pay later udhaar regular customer' },
+  { id: 'h_secondary', topic: 'rfq', step: 'What the secondary score means', q: 'What is the secondary score on quotes?', kw: 'secondary score quotes delivery payment terms vendor record compare' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

@@ -4233,6 +4233,16 @@ UI_TEXT = [
  ("pq.after", "Upload it in your bank's bulk payment page. When the bank has paid, confirm each bill here with the bank's reference.", "इसे अपने बैंक के बल्क भुगतान पेज पर अपलोड करें। बैंक के भुगतान करने पर हर बिल यहाँ बैंक के संदर्भ के साथ पुष्टि करें।", "നിങ്ങളുടെ ബാങ്കിന്റെ ബൾക്ക് പേയ്മെന്റ് പേജിൽ ഇത് അപ്‌ലോഡ് ചെയ്യുക. ബാങ്ക് പണം നൽകിയാൽ ഓരോ ബില്ലും ബാങ്കിന്റെ റഫറൻസ് സഹിതം ഇവിടെ സ്ഥിരീകരിക്കുക."),
  ("pq.missing", "Not in the file: pay them another way, or add and verify their bank account on the party.", "फ़ाइल में नहीं: इन्हें दूसरे तरीके से चुकाएँ, या पार्टी पर उनका बैंक खाता जोड़कर सत्यापित करें।", "ഫയലിൽ ഇല്ല: ഇവർക്ക് മറ്റൊരു വഴിയിൽ പണം നൽകുക, അല്ലെങ്കിൽ പാർട്ടിയിൽ അവരുടെ ബാങ്ക് അക്കൗണ്ട് ചേർത്ത് പരിശോധിക്കുക."),
  # Drop 19.2: the counter receipt for thermal printers
+ # Drop 19.11: the secondary score of quotes (landed cost still decides)
+ ("rfq.secondary", "Secondary score", "द्वितीयक अंक", "രണ്ടാം സ്കോർ"),
+ ("rfq.p_delivery", "Delivery", "डिलीवरी", "ഡെലിവറി"),
+ ("rfq.p_payment", "Terms", "भुगतान शर्तें", "പണമടവ് വ്യവസ്ഥ"),
+ ("rfq.p_vendor", "Record", "रिकॉर्ड", "മുൻ പ്രകടനം"),
+ ("rfq.new_vendor", "New vendor", "नया विक्रेता", "പുതിയ വെണ്ടർ"),
+ ("rfq.quote_check", "Quotes compared", "तुलना किए गए कोटेशन", "താരതമ്യം ചെയ്ത ക്വട്ടേഷനുകൾ"),
+ ("rfq.chosen", "Chosen", "चुना गया", "തിരഞ്ഞെടുത്തത്"),
+ ("rfq.is_lowest", "The chosen quote is the lowest landed cost.", "चुना गया कोटेशन सबसे कम पहुँच लागत वाला है।", "തിരഞ്ഞെടുത്ത ക്വട്ടേഷൻ ഏറ്റവും കുറഞ്ഞ ലാൻഡഡ് ചെലവുള്ളതാണ്."),
+ ("rfq.not_lowest", "Landed cost decides; the secondary score only informs the reason given.", "पहुँच लागत तय करती है; द्वितीयक अंक केवल दिए गए कारण को समझाता है।", "ലാൻഡഡ് ചെലവാണ് തീരുമാനിക്കുന്നത്; രണ്ടാം സ്കോർ നൽകിയ കാരണത്തെ വിശദീകരിക്കുന്നു മാത്രം."),
  # Drop 19.9: selling on credit at the counter
  ("ps.on_credit", "On credit: this customer pays later", "उधार: यह ग्राहक बाद में चुकाएगा", "കടമായി: ഈ ഉപഭോക്താവ് പിന്നീട് പണം നൽകും"),
  ("ps.paid_now", "Paid now (the rest on credit)", "अभी चुकाया (बाकी उधार)", "ഇപ്പോൾ നൽകിയത് (ബാക്കി കടമായി)"),

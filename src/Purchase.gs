@@ -142,6 +142,7 @@ function apiRequestGet_(p, user) {
   var lines = dtReqLines_(r.id);
   var quotes = Store.find('purchase.supplier_quote', function (q) { return q.purchase_request_id === r.id && q.status !== 'withdrawn'; });
   var low = quotes.reduce(function (m, q) { return m === null || dtNum_(q.landed_value) < m ? dtNum_(q.landed_value) : m; }, null);
+  var sc = typeof dtQuoteScores_ === 'function' ? dtQuoteScores_(user, quotes) : null;   // Drop 19.11: the secondary score
   var appr = r.approval_id ? Store.get('wf.approval_request', r.approval_id) : null;
   out.request = {
     id: r.id, version: r.version, no: r.pr_no, date: r.request_date, by: names[r.requested_by], byMe: r.requested_by === user.id, dept: r.department_code, source: r.source,
@@ -160,7 +161,7 @@ function apiRequestGet_(p, user) {
     quotes: quotes.map(function (q) {
       var ql = Store.find('purchase.supplier_quote_line', function (x) { return x.supplier_quote_id === q.id; });
       return { id: q.id, vendor: dtParty_(q.vendor_party_id).name, vendorId: q.vendor_party_id, ref: q.quote_ref, date: q.quote_date, validUntil: q.valid_until, days: q.delivery_days,
-        freight: dtNum_(q.freight), value: dtNum_(q.taxable_value), landed: dtNum_(q.landed_value), lowest: dtNum_(q.landed_value) === low, status: q.status, reason: q.choice_reason,
+        freight: dtNum_(q.freight), value: dtNum_(q.taxable_value), landed: dtNum_(q.landed_value), lowest: dtNum_(q.landed_value) === low, status: q.status, reason: q.choice_reason, score: sc ? sc[q.id] : null,
         lines: ql.map(function (x) { return { request_line_id: x.request_line_id, item_id: x.item_id, item: (items[x.item_id] || {}).name, qty: dtNum_(x.qty), rate: dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct) }; }) };
     }).sort(function (a, b) { return a.landed - b.landed; }),
     orders: Store.find('purchase.purchase_order', function (o) { return o.purchase_request_id === r.id; }).map(function (o) { return { id: o.id, no: o.po_no, vendor: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status }; })
@@ -532,6 +533,14 @@ function dtVendorUsable_(v, track, poId) {
   return 'This vendor is ' + String(v.status).replace('_', ' ');
 }
 
+/** Drop 19.11: an order made from a quote, against the lowest quote of the same request: landed cost and the secondary score of each. */
+function dtPoQuoteCheck_(user, o) {
+  var mine = o.supplier_quote_id ? Store.get('purchase.supplier_quote', o.supplier_quote_id) : null; if (!mine) return null;
+  var all = Store.find('purchase.supplier_quote', function (q) { return q.purchase_request_id === mine.purchase_request_id && (!mine.rfq_id || q.rfq_id === mine.rfq_id) && q.status !== 'withdrawn'; });
+  var low = all.slice().sort(function (a, b) { return dtNum_(a.landed_value) - dtNum_(b.landed_value); })[0], sc = typeof dtQuoteScores_ === 'function' ? dtQuoteScores_(user, all) : null;
+  var one = function (q) { return { vendor: dtParty_(q.vendor_party_id).name, landed: dtNum_(q.landed_value), score: sc && sc[q.id] ? sc[q.id].score : null, days: q.delivery_days === '' || q.delivery_days == null ? null : dtNum_(q.delivery_days) }; };
+  return { chosen: one(mine), lowest: one(low), isLowest: dtNum_(mine.landed_value) <= dtNum_(low.landed_value) + 0.005, quotes: all.length, scored: !!sc };
+}
 function apiPoGet_(p, user) {
   var tracks = dtTracks_(user);
   var out = { fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null, jobOn: user.modules.JOB !== false, vendors: apiVendorList_(user), items: dtRequestLookups_(user).items, canNewItem: user.can('mdm.item.create'), canNewVendor: user.can('mdm.party.create') && user.can('mdm.vendor.create'), canCreate: user.can('purchase.purchase_order.create'), canCancel: user.can('purchase.purchase_order.cancel'),
@@ -558,6 +567,7 @@ function apiPoGet_(p, user) {
   var amend = Store.find('purchase.po_amendment', function (a) { return a.purchase_order_id === o.id; }).sort(function (a, b) { return a.amendment_no - b.amendment_no; });
   out.order = { id: o.id, version: o.version, no: o.po_no, date: o.po_date, type: o.po_type, vendor: pt.name, vendorId: pt.id, vendorGstin: pt.gstin || '', vendorAddr: dtBillAddr_(pt.id) || {},
     requestId: o.purchase_request_id, quoteId: o.supplier_quote_id, expected: o.expected_date, taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), currency: o.currency_code || '', fxRate: dtNum_(o.fx_rate), fxTotal: dtNum_(o.fx_total),
+    quoteCheck: dtPoQuoteCheck_(user, o),   // Drop 19.11
     note: o.quotes_note, freight_terms: o.freight_terms || '', freight_estimate: o.freight_estimate === '' ? '' : dtNum_(o.freight_estimate), status: o.status, archived: !!o._archived, createdByMe: o.created_by === user.id, by: names[o.created_by],
     track: o.track || 'direct', trackReason: o.track_reason || '', oralBy: names[o.oral_approved_by] || '', writtenDue: o.written_approval_due || '',
     sentAt: o.sent_at || '', sentMethod: o.sent_method || '', ackOn: o.vendor_ack_on || '', ackRef: o.vendor_ack_ref || '', amendmentNo: dtNum_(o.amendment_no),

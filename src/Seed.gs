@@ -1103,6 +1103,7 @@ var DROP14_ = {
     ['pos.location', 'none', 'POS'],
     ['pos.receipt_width', '80', 'POS'],   // Drop 19.2: thermal receipt paper, 58 or 80 mm
     ['pos.credit_sales', 'no', 'POS'],   // Drop 19.9: a named customer may pay later at the counter
+    ['rfq.weight_delivery', '40', 'C4'], ['rfq.weight_payment', '20', 'C4'], ['rfq.weight_vendor', '40', 'C4'],   // Drop 19.11: the secondary score of quotes
     ['commission.who', 'maker', 'COM'],
     ['sla.urgent', '1/4', 'TKT'],
     ['sla.high', '2/9', 'TKT'],
