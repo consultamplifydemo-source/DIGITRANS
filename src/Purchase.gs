@@ -23,6 +23,7 @@ var PURCHASE_ACTIONS = {
   'quotes.save': { p: 'purchase.supplier_quote.create', fn: apiQuoteSave_ },
   'po.list': { p: 'purchase.purchase_order.view', fn: apiPos_ },
   'po.get': { p: 'purchase.purchase_order.view', fn: apiPoGet_ },
+  'po.lastRates': { p: 'purchase.purchase_order.view', fn: function (p, u) { return apiPoLastRates_(p, u); } },
   'po.save': { p: 'purchase.purchase_order.create', fn: apiPoSave_ },
   'po.submit': { p: 'purchase.purchase_order.create', fn: apiPoSubmit_ },
   'po.cancel': { p: 'purchase.purchase_order.cancel', fn: apiPoCancel_ },
@@ -98,6 +99,18 @@ function dtReqOpen_(r) {
 function dtNotify_(tx, userId, body, link) {
   if (!userId) return;
   tx.insert('wf.notification', { recipient_kind: 'user', recipient_id: userId, channel: 'in_app', template: 'notice', body: body, link: link || '', delivery_status: 'sent', sent_at: new Date() });
+}
+/**
+ * Drop 19.20: what each item was last ordered at from this vendor (po.lastRates {vendorPartyId}): the net rate before GST in the
+ * order's unit, from approved orders (approved, part received, received, closed), with the order's number and date. The latest wins.
+ */
+function apiPoLastRates_(p, user) {
+  var out = {}, pos = {}; if (!p.vendorPartyId) return { items: out };
+  Store.find('purchase.purchase_order', function (x) { return x.vendor_party_id === p.vendorPartyId && x.company_id === user.companyId && ['approved', 'part_received', 'received', 'closed'].indexOf(x.status) >= 0; }).forEach(function (x) { pos[x.id] = x; });
+  var lines = Store.find('purchase.po_line', function (l) { return pos[l.purchase_order_id] && !l.deleted_at && dtNum_(l.qty) > 0; });
+  lines.sort(function (a, b) { var x = pos[a.purchase_order_id], y = pos[b.purchase_order_id]; return dtYmd_(y.po_date).localeCompare(dtYmd_(x.po_date)) || String(y.po_no).localeCompare(String(x.po_no)); });
+  lines.forEach(function (l) { if (out[l.item_id]) return; var x = pos[l.purchase_order_id]; out[l.item_id] = { rate: dtR4_(dtNum_(l.net_rate)), uom: l.uom_code, qty: dtNum_(l.qty), date: dtYmd_(x.po_date), no: x.po_no }; });
+  return { items: out };
 }
 function dtToBuy_(l) { return Math.max(0, dtNum_(l.qty) - dtNum_(l.issued_qty) - dtNum_(l.ordered_qty) - dtNum_(l.closed_qty)); }
 function dtReqDone_(l) { return dtToBuy_(l) <= 1e-9; }

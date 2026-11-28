@@ -2012,12 +2012,14 @@ function poUnit(i, u) {
   var l = S.poDraft.lines[i], it = poItem(l.item_id), f0 = unitF(it, l.uom || it.uom), f1 = unitF(it, u);
   l.qty = r4((Number(l.qty) || 0) * f0 / f1); if (l.rate !== '' && l.rate != null) l.rate = r4(Number(l.rate) / f0 * f1); l.uom = u; drawPoLines();
 }
+/* Drop 19.20: the last rate ordered from this vendor, under each line (asked again when the vendor changes) */
+function poLastLoad(vend) { if (vend === S.poLastFor) return; S.poLastFor = vend; S.poLast = {}; if (vend) quietCall('po.lastRates', { vendorPartyId: vend }, function (d) { if (S.poLastFor !== vend) return; S.poLast = d.items || {}; if ($('#polines') && Object.keys(S.poLast).length) drawPoLines(); }); }
 function drawPoLines() {
-  var x = S.poDraft, vend = v('po_vendor') || x.vendorPartyId;
+  var x = S.poDraft, vend = v('po_vendor') || x.vendorPartyId; poLastLoad(vend || '');
   $('#polines').innerHTML = x.lines.map(function (l, i) {
     var it = poItem(l.item_id), lf = unitF(it, l.uom || it.uom), c = x.track === 'standard' ? poContract(vend, l.item_id) : null, differs = c && l.rate !== '' && Math.abs(Number(l.rate) - r4(c.rate * lf)) > 1e-9;
     return '<div class="line" data-f="line' + i + '"><div class="row"><b class="grow">' + esc(it.name) + (l.from ? ' <span class="muted">' + esc(l.from) + '</span>' : '') +
-      '<br><span class="muted" style="font-weight:400">' + [it.gst != null ? 'GST ' + it.gst + '%' : T('msg.no_gst_rate', 'GST rate not set'), it.lastRate ? T('field.last_rate', 'Last bought') + ' ' + money(it.lastRate) : '', it.stdRate != null ? T('field.item_rate', 'Item master') + ' ' + money(it.stdRate) : '', it.taxOk === false ? T('msg.gst_unchecked', 'GST not yet checked by Accounts') : ''].filter(Boolean).map(esc).join(' · ') + '</span></b>' +
+      '<br><span class="muted" style="font-weight:400">' + [it.gst != null ? 'GST ' + it.gst + '%' : T('msg.no_gst_rate', 'GST rate not set'), it.lastRate ? T('field.last_rate', 'Last bought') + ' ' + money(it.lastRate) : '', (S.poLast || {})[l.item_id] ? T('po.last_from', 'Last from this vendor') + ' ' + money(S.poLast[l.item_id].rate) + ' / ' + S.poLast[l.item_id].uom + ' · ' + fdate(S.poLast[l.item_id].date) + ' · ' + S.poLast[l.item_id].no : '', it.stdRate != null ? T('field.item_rate', 'Item master') + ' ' + money(it.stdRate) : '', it.taxOk === false ? T('msg.gst_unchecked', 'GST not yet checked by Accounts') : ''].filter(Boolean).map(esc).join(' · ') + '</span></b>' +
       (c ? '<span class="chip">' + ms('handshake', 'font-size:16px') + ' ' + money(r4(c.rate * lf)) + '</span>' : x.track === 'standard' ? '<span class="chip" style="background:#FDE2E1;color:#9A1C1C">' + esc(T('msg.no_contract', 'No contract')) + '</span>' : '') +
       (x.requestId && !x.fromRequests ? '' : '<button class="iconbtn" aria-label="' + esc(I('cancel').caption) + '" onclick="S.poDraft.lines.splice(' + i + ',1);drawPoLines()">' + ms('delete', 'color:#9A3412') + '</button>') + '</div>' +
       '<div class="prices"><label>' + esc(T('field.qty', 'Quantity')) + '<input inputmode="decimal" value="' + l.qty + '" oninput="S.poDraft.lines[' + i + '].qty=Number(this.value)||0;drawPoSum();poBase(this,' + i + ')"></label>' +
