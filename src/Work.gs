@@ -99,8 +99,12 @@ function dtTkOwns_(user, t, sc) { return t.given_by === user.id || (t.project_id
 function dtTkRow_(t, names, sc) {
   var ticks = dtWkJson_(t.checklist), today = dtDay_(), due = t.due_on ? dtDay_(t.due_on) : null, open = TK_OPEN_.indexOf(t.status) >= 0;
   return { id: t.id, version: t.version, title: t.title, status: t.status, urgent: dtBool_(t.urgent), due: due ? dtYmd_(due) : '', late: open && !!due && due < today, today: open && !!due && due.getTime() === today.getTime(), who: names[t.assignee_user_id] || '', whoId: t.assignee_user_id, by: names[t.given_by] || '', byId: t.given_by,
-    project: t.project_id && sc.projects[t.project_id] ? sc.projects[t.project_id].name : '', projectId: t.project_id || '', about: t.source_label || '', table: t.source_table || '', sourceId: t.source_id || '', ticks: ticks.length, ticked: ticks.filter(function (x) { return x.done; }).length, repeat: t.repeat_every || '' };
+    project: t.project_id && sc.projects[t.project_id] ? sc.projects[t.project_id].name : '', projectId: t.project_id || '', about: t.source_label || '', table: t.source_table || '', sourceId: t.source_id || '', ticks: ticks.length, ticked: ticks.filter(function (x) { return x.done; }).length, repeat: t.repeat_every || '', blocked: open ? dtTkBlockers_(t).length : 0 };
 }
+/** Drop 19.15: the tasks this one starts after that are not yet done (a cancelled one no longer holds it). */
+function dtTkBlockers_(t) { return dtWkJson_(t.after_ids).map(function (id) { return Store.get('wf.task', id); }).filter(function (x) { return x && !x.deleted_at && TK_OPEN_.indexOf(x.status) >= 0; }); }
+/** Would `id` starting after `after` make a loop? */
+function dtTkLoop_(id, after) { var seen = {}, stack = after.slice(); while (stack.length) { var x = stack.pop(); if (x === id) return true; if (seen[x]) continue; seen[x] = true; var r = Store.get('wf.task', x); if (r) stack = stack.concat(dtWkJson_(r.after_ids)); } return false; }
 function dtTkOrder_(a, b) { if (a.urgent !== b.urgent) return a.urgent ? -1 : 1; if (a.due !== b.due) return !a.due ? 1 : !b.due ? -1 : a.due < b.due ? -1 : 1; return a.title < b.title ? -1 : 1; }
 function dtTkCan_(user) { return { create: user.can('wf.task.create'), all: user.can('wf.task.view_all') }; }
 /** tasks.home {tab: mine | given | team | projects, done, q, who}. */
@@ -127,9 +131,12 @@ function dtPjRow_(x, names) {
 function apiTkGet_(p, user) {
   var sc = dtTkScope_(user), names = dtNames_(), out = { people: dtWkPeople_(user, 'wf.task.view'), can: dtTkCan_(user), today: dtYmd_(dtDay_()), me: user.id, repeats: TK_REPEAT_,
     projects: Object.keys(sc.projects).map(function (k) { return sc.projects[k]; }).filter(function (x) { return x.status === 'active' && (sc.all || dtPjIn_(x, user)); }).map(function (x) { return { id: x.id, name: x.name }; }), task: null };
+  out.projectTasks = {};   // Drop 19.15: what a task can start after
+  out.projects.forEach(function (x) { out.projectTasks[x.id] = Store.find('wf.task', function (t) { return t.project_id === x.id && t.status !== 'cancelled' && !t.deleted_at; }).slice(0, 150).map(function (t) { return { id: t.id, name: t.title }; }); });
   if (!p.id) { if (p.table) out.about = dtWkRecord_(p.table, p.sourceId, user); return out; }
   var t = dtTkOf_(p.id, user, sc), open = TK_OPEN_.indexOf(t.status) >= 0, mine = t.assignee_user_id === user.id, owns = dtTkOwns_(user, t, sc), rec = t.source_table ? dtWkMaySee_(t.source_table, t.source_id, user) : null;
   out.task = Object.assign(dtTkRow_(t, names, sc), { details: t.details || '', needsCheck: dtBool_(t.needs_check), checklist: dtWkJson_(t.checklist), watchers: dtWkJson_(t.watcher_ids).map(function (x) { return { id: x, name: names[x] || '' }; }), waitNote: t.wait_note || '', closedAt: t.closed_at ? dtYmd_(t.closed_at) : '', closedBy: names[t.closed_by] || '',
+    after: dtWkJson_(t.after_ids).map(function (id) { var x = Store.get('wf.task', id); return x ? { id: id, title: x.title, status: x.status, who: names[x.assignee_user_id] || '' } : null; }).filter(Boolean), waitsFor: open ? dtTkBlockers_(t).map(function (x) { return x.title; }) : [],
     record: rec, files: dtWkFilesShow_(t.attachments), canEdit: owns && open, canWork: mine && open && t.status !== 'to_check', canCheck: owns && t.status === 'to_check' && !mine, canCancel: owns && open, canReopen: owns && !open, canTick: open && (mine || owns),
     notes: Store.find('wf.task_note', function (n) { return n.task_id === t.id; }).sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); }).map(function (n) { return { kind: n.kind, body: n.body, by: names[n.created_by] || '', at: n.created_at, files: dtWkFilesShow_(n.attachments) }; }) });
   return out;
@@ -144,11 +151,15 @@ function apiTkSave_(p, user) {
   if (due === 'bad' || (due && due < dtDay_() && (!t || !t.due_on || dtYmd_(t.due_on) !== dtYmd_(due)))) errs.push({ field: 'due', message: 'This day has passed' });
   if (p.repeat && TK_REPEAT_.indexOf(p.repeat) < 0) errs.push({ field: 'repeat', message: 'msg.required' }); else if (p.repeat && !due) errs.push({ field: 'due', message: 'A repeating task needs a date' });
   if (p.projectId && !(t && t.project_id === p.projectId) && (!sc.projects[p.projectId] || sc.projects[p.projectId].status !== 'active' || !(sc.all || dtPjIn_(sc.projects[p.projectId], user)))) errs.push({ field: 'projectId', message: 'Pick a project' });
+  var after = p.after === undefined ? (t ? dtWkJson_(t.after_ids) : []) : (p.after || []).map(String).filter(function (x, i, a) { return x && a.indexOf(x) === i; });   // Drop 19.15
+  if (!p.projectId) after = [];
+  after.forEach(function (x) { var r = Store.get('wf.task', x); if (!r || r.deleted_at || r.project_id !== p.projectId || r.status === 'cancelled' || (t && x === t.id)) errs.push({ field: 'after', message: 'Pick tasks of the same project' }); });
+  if (t && after.length && dtTkLoop_(t.id, after)) errs.push({ field: 'after', message: 'That would make a loop: one of these waits for this task' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var rec = t ? null : p.table ? dtWkRecord_(p.table, p.sourceId, user) : null, watch = dtWkIds_(p.watchers, people).filter(function (x) { return x !== who; }), made = dtWkFiles_(p.files), id;
   dtWkSave_(made, function () {
     Tx.run(t ? 'task_edit' : 'task_create', user, function (tx) {
-      var ch = { title: String(p.title).trim().slice(0, 200), details: String(p.details || '').trim(), assignee_user_id: who, due_on: due || '', urgent: !!p.urgent, project_id: p.projectId || '', watcher_ids: watch, checklist: dtTkClean_(p.checklist), needs_check: !!p.needsCheck && who !== (t ? t.given_by : user.id), repeat_every: p.repeat || '', attachments: (t ? dtWkJson_(t.attachments) : []).concat(made) };
+      var ch = { title: String(p.title).trim().slice(0, 200), details: String(p.details || '').trim(), assignee_user_id: who, due_on: due || '', urgent: !!p.urgent, project_id: p.projectId || '', watcher_ids: watch, checklist: dtTkClean_(p.checklist), needs_check: !!p.needsCheck && who !== (t ? t.given_by : user.id), repeat_every: p.repeat || '', after_ids: after, attachments: (t ? dtWkJson_(t.attachments) : []).concat(made) };
       if (t) { if (who !== t.assignee_user_id) { ch.status = 'open'; ch.wait_note = ''; } tx.update('wf.task', t.id, ch, p.version); id = t.id; }
       else id = tx.insert('wf.task', Object.assign(ch, { given_by: user.id, status: 'open', source_table: rec ? rec.table : '', source_id: rec ? rec.id : '', source_label: rec ? rec.label : '' })).id;
       if (who !== user.id && (!t || t.assignee_user_id !== who)) dtNotify_(tx, who, 'Task for you: ' + ch.title + (due ? ' (by ' + dtYmd_(due) + ')' : ''), 'tasks|wf.task|' + id);
@@ -170,6 +181,8 @@ function apiTkMove_(p, user) {
   if (!ok) throw new DtError('no_access', 'msg.no_access');
   if (!note && (to === 'waiting' || to === 'cancelled' || (to === 'open' && t.status === 'to_check'))) errs.push({ field: 'note', message: 'Say why' });
   if (to === 'done' && dtWkJson_(t.checklist).some(function (x) { return !x.done; })) errs.push({ field: 'checklist', message: 'Tick every point of the checklist first' });
+  var holds = (to === 'in_progress' || to === 'done') && t.status !== 'to_check' ? dtTkBlockers_(t) : [];   // Drop 19.15
+  if (holds.length) errs.push({ field: 'after', message: 'This starts after: ' + holds.map(function (x) { return x.title; }).join(', ') });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var st = to === 'done' && t.status !== 'to_check' && mine && dtBool_(t.needs_check) && t.given_by !== user.id ? 'to_check' : to, closed = st === 'done' || st === 'cancelled', nextId = '';
   Tx.run('task_move', user, function (tx) {
@@ -177,6 +190,9 @@ function apiTkMove_(p, user) {
     dtTkSay_(tx, t, 'change', st + (note ? ': ' + note : ''));
     if (st !== 'in_progress') dtTkTell_(tx, user, t, { waiting: 'Task waiting: ', to_check: 'Task to check: ', done: 'Task done: ', cancelled: 'Task cancelled: ', open: 'Task open again: ' }[st] + t.title + (note ? ' · ' + note : ''));
     if (st === 'done' && t.repeat_every) nextId = dtTkNext_(tx, user, t);
+    if (closed && t.project_id) Store.find('wf.task', function (x) { return x.project_id === t.project_id && TK_OPEN_.indexOf(x.status) >= 0 && dtWkJson_(x.after_ids).indexOf(t.id) >= 0; }).forEach(function (x) {   // Drop 19.15
+      if (!dtTkBlockers_(x).filter(function (b) { return b.id !== t.id; }).length) dtNotify_(tx, x.assignee_user_id, 'You can start now: ' + x.title, 'tasks|wf.task|' + x.id);
+    });
   });
   var out = apiTkGet_({ id: t.id }, user); out.nextId = nextId; return out;
 }

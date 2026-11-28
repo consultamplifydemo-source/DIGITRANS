@@ -1431,7 +1431,8 @@ var HELP_TOPICS = [
       ['It is not for me', 'Tap Pass on, pick the person and say why.'],
       ['It comes every month', 'Pick how it repeats. The next one is made when you finish this one.'],
       ['Who sees my tasks', 'You, the giver, those told, the project, your line manager, the owner and GM. A task you give yourself, outside a project, only you see.', ['taskView:x.private']],
-      ['A button is missing', 'New task and New project show to people allowed to give tasks. Billing and Project finished show on a project to its leader and to the people who look after its billing.', ['*right', 'tasks:x.new_project', 'tasks:x.new', 'projectView:x.new', 'projectView:x.billing', 'projectView:x.close_project']]
+      ['A button is missing', 'New task and New project show to people allowed to give tasks. Billing and Project finished show on a project to its leader and to the people who look after its billing.', ['*right', 'tasks:x.new_project', 'tasks:x.new', 'projectView:x.new', 'projectView:x.billing', 'projectView:x.close_project']],
+      ['A task that waits for another', 'In a project, a task can start after other tasks of the same project: tick them under Starts after these are done. Until they are done the task shows Waits for, and Start and Done are not offered. When the last of them is done (or cancelled), the person doing the task is told they can start. A task cannot wait for itself, for a task of another project, or for a task that already waits for it.', []]
     ],
     tips: ['Each morning one notice says what is due, late or to be checked.'],
     rel: ['messages', 'approve', 'notices'] },
@@ -2781,7 +2782,8 @@ var HELP_HOWTO = [
   { id: 'h_quote_optional', topic: 'quotes', step: 'Offering an item as an option', q: 'How do I offer an item as an option in a quotation?', kw: 'optional item quotation extra add-on' },
   { id: 'h_counter_credit', topic: 'pos', step: 'A regular customer pays later', q: 'A regular customer will pay later: how do I sell at the counter?', kw: 'credit counter pay later udhaar regular customer' },
   { id: 'h_secondary', topic: 'rfq', step: 'What the secondary score means', q: 'What is the secondary score on quotes?', kw: 'secondary score quotes delivery payment terms vendor record compare' },
-  { id: 'h_add_bank', topic: 'coa', step: 'Adding a bank account, and overdraft or cash credit limits', q: 'How do I add a new bank account?', kw: 'bank account add overdraft cash credit limit ifsc' }
+  { id: 'h_add_bank', topic: 'coa', step: 'Adding a bank account, and overdraft or cash credit limits', q: 'How do I add a new bank account?', kw: 'bank account add overdraft cash credit limit ifsc' },
+  { id: 'h_task_after', topic: 'tasks', step: 'A task that waits for another', q: 'How do I make a task start only after another is done?', kw: 'task after depends wait before order sequence project' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

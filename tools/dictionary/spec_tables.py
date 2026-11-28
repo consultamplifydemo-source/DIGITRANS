@@ -2214,6 +2214,7 @@ t("wf","task","Task","D6","X5",True,False,"none","","own_or_approver",False,[
  "repeat_from_id|uuid||wf.task||||computed: made when this one was done",
  "attachments|jsonb||||||Files in Drive, work folder",
  "wait_note|text||||||What it waits for",
+ "after_ids|jsonb||||||Drop 19.15: tasks of the same project to be done before this one can start",
  "status|text|Y||open,in_progress,waiting,to_check,done,cancelled|||",
  "closed_at|timestamptz||||||",
  "closed_by|uuid||mdm.user||||",

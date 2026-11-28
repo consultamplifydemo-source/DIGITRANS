@@ -3920,6 +3920,8 @@ UI_TEXT = [
  ("tk.project", "Project", "परियोजना", "പ്രോജക്ട്"),
  ("tk.repeat", "Repeats", "दोहराएँ", "ആവർത്തനം"),
  ("tk.no_repeat", "Does not repeat", "नहीं दोहराना", "ആവർത്തിക്കില്ല"),
+ ("tk.after", "Starts after these are done", "इनके पूरे होने के बाद शुरू", "ഇവ കഴിഞ്ഞ ശേഷം തുടങ്ങും"),
+ ("tk.waits_for", "Waits for", "इनका इंतज़ार", "ഇവയ്ക്കായി കാത്തിരിക്കുന്നു"),
  ("tk.need_check", "I check it before it is closed", "बंद होने से पहले मैं जाँचूँगा/जाँचूँगी", "അടയ്ക്കും മുമ്പ് ഞാൻ പരിശോധിക്കും"),
  ("tk.watchers", "Also tell", "इन्हें भी बताएँ", "ഇവരെയും അറിയിക്കുക"),
  ("tk.checklist", "Checklist, one point on each line", "जाँच सूची, हर पंक्ति में एक बात", "ചെക്ക്‌ലിസ്റ്റ്, ഓരോ വരിയിലും ഒന്ന്"),
