@@ -66,7 +66,7 @@ fs.mkdirSync(outDir, { recursive: true });
 while (i < steps.length) {
   let end = steps.length;   // the simulator takes everything at once; the test copy what fits one command line
   if (target === 'test') { end = i + 1; while (end < steps.length && JSON.stringify(wired.slice(i, end + 1)).length < LIMIT) end++; }
-  const ans = callEngine({ steps: wired.slice(0, end), from: i, vars, tokens });
+  const ans = callEngine({ steps: wired.slice(i, end), base: i, from: i, vars, tokens });
   if (!ans.ok) { console.log('The engine refused: ' + ans.error); process.exit(1); }
   ans.results.forEach(r => { results[r.i] = r; process.stdout.write(r.ok ? '.' : (steps[r.i].mayFail ? 'x' : 'X')); });
   vars = ans.vars; tokens = ans.tokens;

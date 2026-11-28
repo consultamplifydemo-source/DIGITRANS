@@ -25,6 +25,8 @@ check('an unknown value is named', bad.results[0].ok === false && /\$nothing/.te
 const refused = run({ steps: [{ id: 'y', as: 'dt', do: 'items.save', with: { name: '' } }], tokens: r.tokens });
 check('a refusal comes back with its errors, the token reused', refused.results[0].ok === false && refused.results[0].errors.length > 0 && refused.tokens.dt === r.tokens.dt, refused.results[0]);
 const from = run({ steps, from: 4, vars: r.vars, tokens: r.tokens });
+const sl = run({ steps: steps.slice(4), base: 4, from: 4, vars: r.vars, tokens: r.tokens });
+check('a slice runs with its own numbers', sl.results.length === 2 && sl.results[0].i === 4 && sl.next === null, sl.results.map(x => x.i));
 check('from skips earlier steps', from.results.length === 2 && from.results[0].i === 4, from.results.map(x => x.i));
 const u = run({ steps: [{ id: 'mk', as: 'dt', do: 'users.save', with: { name: 'Scenario Storekeeper', login: 'sk@scenario.test', roles: ['STOREKEEPER'] } }, { id: 'me', as: 'sk@scenario.test', do: 'me', with: {}, keep: { myName: 'name' } }], tokens: r.tokens });
 check('a new user signs in (PIN changed for them)', u.results[1].ok && u.results[1].kept.myName === 'Scenario Storekeeper', u.results[1]);

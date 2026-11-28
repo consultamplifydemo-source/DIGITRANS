@@ -3,7 +3,7 @@
  * (tests/scenarios/run.js), in the simulator or in a test copy through `clasp run`. It never touches a sheet itself.
  * Guarded: only with script property ALLOW_SCENARIOS = yes, and never on the demo (except inside the simulator, DT_SIM_).
  *
- * batch = { steps: [{ id, as, do, with, keep }], from, vars, tokens }. `as` is a login or `dt` (the DigiTrans account); the engine
+ * batch = { steps: [{ id, as, do, with, keep }], base, from, vars, tokens } (steps from number base on; run from number from). `as` is a login or `dt` (the DigiTrans account); the engine
  * signs people in itself (a session as Auth.signIn makes, logged "Signed in by the scenario runner"). `do` is an api() action or a
  * read: @row {table, id}, @stock {itemId}, @ledger {key}, @count {table, field, value}, @integrity. In `with`, "$name" is the value
  * an earlier step kept and "${name}" is put inside a longer text; `keep: { name: 'a.b.0.c' }` with filters `list[k=v].id`.
@@ -17,9 +17,10 @@ function scenarioRun(batch) {
   if (dtClient_() === DT.CLIENT && typeof DT_SIM_ === 'undefined') return out({ ok: false, error: 'Scenarios never run on the demo.' });
   batch = typeof batch === 'string' ? JSON.parse(batch) : (batch || {});
   var steps = batch.steps || [], vars = batch.vars || {}, tokens = batch.tokens || {}, started = Date.now(), results = [], next = null;
-  for (var i = Number(batch.from || 0); i < steps.length; i++) {
+  var base = Number(batch.base || 0);   // steps may be a slice of the scenario starting at step number base
+  for (var i = Number(batch.from || 0); i < base + steps.length; i++) {
     if (Date.now() - started > SCENARIO_STOP_MS_) { next = i; break; }
-    var s = steps[i], t0 = Date.now(), res = { i: i, id: s.id || '', ok: false, errors: [], kept: {}, txIds: [], audit: [], ms: 0 };
+    var s = steps[i - base], t0 = Date.now(), res = { i: i, id: s.id || '', ok: false, errors: [], kept: {}, txIds: [], audit: [], ms: 0 };
     try {
       var tok = scToken_(s.as || 'dt', tokens);   // signing in is not part of the step's own saves
       Tx.trace = [];
