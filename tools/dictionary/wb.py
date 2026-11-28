@@ -3633,6 +3633,7 @@ UI_TEXT = [
  ("fx.on_account", "On account", "खाते में", "അക്കൗണ്ടിൽ"),
  ("fx.tick", "Tick the bills it settles; else the oldest first.", "जिन बिलों का भुगतान है चुनें; नहीं तो पुराने पहले।", "തീർക്കുന്ന ബില്ലുകൾ ടിക്ക് ചെയ്യുക; ഇല്ലെങ്കിൽ പഴയത് ആദ്യം."),
  ("fx.inr", "Rupees (INR)", "रुपये (INR)", "രൂപ (INR)"),
+ ("fx.total_in", "Total in", "कुल", "ആകെ"),   # Drop 19.6: a quotation in a currency
  ("fx.bill_rate", "Rupees for one, on the bill's day", "बिल के दिन एक के रुपये", "ബിൽ ദിവസം ഒന്നിന് രൂപ"),
  ("opt.exchange", "Exchange difference", "विनिमय अंतर", "വിനിമയ വ്യത്യാസം"),
  ("opt.forex", "Foreign currency", "विदेशी मुद्रा", "വിദേശ കറൻസി"),

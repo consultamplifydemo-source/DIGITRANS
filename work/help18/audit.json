@@ -3234,6 +3234,13 @@
   "cond": "S.page === 'quoteForm'"
  },
  {
+  "page": "quoteForm",
+  "key": "quoteForm:x.rate",
+  "kind": "other",
+  "label": "Rupees for one",
+  "cond": "cur"
+ },
+ {
   "page": "quoteView",
   "key": "quoteView:x.order",
   "kind": "other",

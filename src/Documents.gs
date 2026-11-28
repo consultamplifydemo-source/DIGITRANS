@@ -115,10 +115,10 @@ var PDF_BUILD_ = {
   quotation: function (p, user, k) {
     var q = dtPdfRow_(k, p, user), d = apiQuoteGet_({ id: q.id, noLookups: true }, user).quote, intra = d.intra;
     return { row: q, no: d.no, date: d.date, seller: dtPdfCo_(q.company_id, q.branch_id), partyId: q.customer_party_id || '', to: { label: 'To', name: d.to.name, address: d.to.address, gstin: d.to.gstin, extra: d.to.contact || '' },
-      meta: [['Valid until', dtPdfDate_(d.valid)], ['Prices', d.taxInclusive ? 'Tax included' : 'Before tax']],
-      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Disc. %', 'r'], ['Rate', 'r'], ['Taxable', 'r'], ['GST %', 'r'], ['Amount', 'r']],
-      rows: d.lines.map(function (l, i) { return [i + 1, l.item + (l.note ? '\n' + l.note : ''), l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.list_rate), l.manual_discount_pct ? String(l.manual_discount_pct) : '', dtPdfN_(l.net_rate), dtPdfN_(l.taxable), l.gst, dtPdfN_(dtR2_(l.taxable + l.tax))]; }),
-      totals: [['Taxable value', d.taxable]].concat(dtPdfTaxRows_(d.tax, intra)).concat([['Total', d.total, true]]), words: d.words,
+      meta: [['Valid until', dtPdfDate_(d.valid)], ['Prices', d.taxInclusive ? 'Tax included' : 'Before tax']].concat(d.currency ? [['Currency', d.currency + ' at ' + d.fxRate + ' a ' + d.currency]] : []),   // Drop 19.6
+      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Disc. %', 'r'], ['Rate', 'r'], ['Taxable', 'r'], ['GST %', 'r'], ['Amount', 'r']].concat(d.currency ? [['Amount ' + d.currency, 'r']] : []),
+      rows: d.lines.map(function (l, i) { return [i + 1, l.item + (l.note ? '\n' + l.note : ''), l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.list_rate), l.manual_discount_pct ? String(l.manual_discount_pct) : '', dtPdfN_(l.net_rate), dtPdfN_(l.taxable), l.gst, dtPdfN_(dtR2_(l.taxable + l.tax))].concat(d.currency ? [l.fx_amount == null ? '' : dtPdfN_(l.fx_amount)] : []); }),
+      totals: [['Taxable value', d.taxable]].concat(dtPdfTaxRows_(d.tax, intra)).concat([['Total', d.total, true]]).concat(d.currency ? [['Total in ' + d.currency + ' (with tax at the rate)', d.fxTotal, true]] : []), words: d.words,
       notes: d.terms ? [['Terms', d.terms]] : [], sign: true, sendTo: d.to };
   },
   sales_order: function (p, user, k) { return dtPdfOrder_(p, user, k, false); },

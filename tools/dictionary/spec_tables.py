@@ -866,6 +866,9 @@ t("sales","quotation","Quotation","D3","C3",True,False,"none","quote_no","compan
  "terms|text||||||Printed",
  "note|text||||||For us, not printed",
  "approval_id|uuid||wf.approval_request||||When a discount was above the limit",
+ "currency_code|char(3)||||EXIM||Drop 19.6: blank = INR",
+ "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit",
+ "fx_total|numeric(18,2)||||EXIM||computed: total in the currency",
  "sent_on|date||||||",
  "sent_how|text|||email,whatsapp,print|||",
  "sales_order_id|uuid||sales.sales_order||||The order made from it",
@@ -890,6 +893,7 @@ t("sales","quotation_line","Quotation line","D3","C3",True,False,"none","","comp
  "taxable_value|numeric(18,2)|Y|||||computed",
  "tax_amount|numeric(18,2)|Y|||||computed",
  "note|text||||||Printed under the item",
+ "fx_amount|numeric(18,2)||||EXIM||Drop 19.6: the agreed line amount in the currency",
 ])
 t("sales","delivery","Delivery","D3","X1",True,True,"none","delivery_no","branch",False,[
  "delivery_no|text|Y|||||",

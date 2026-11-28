@@ -1,6 +1,6 @@
 # Help audit
 
-Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 112, module 0, setting 138, record 63, other 210.
+Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 112, module 0, setting 138, record 63, other 211.
 
 ## start (Getting started) — done
 
@@ -215,6 +215,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `quoteView:x.order` Make the order | other | `q.leadOpen` | entry |
 | `quoteForm:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | allowed: asked only for items with more than one unit |
 | `quoteForm:x.line_note` Note under this item (printed) | other | `S.page === 'quoteForm'` | allowed: the step Add the items names it |
+| `quoteForm:x.rate` Rupees for one | other | `cur` | entry |
 
 ## order (Customer orders) — done
 

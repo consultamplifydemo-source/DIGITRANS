@@ -266,11 +266,12 @@ function apiQuoteGet_(p, user) {
   Store.all('mdm.item').forEach(function (i) { items[i.id] = i; });
   var ed = user.can('sales.quotation.edit') || user.can('sales.quotation.create'), live = QUOTE_LIVE_.indexOf(q.status) >= 0, past = dtDay_(q.valid_until) < dtDay_();
   out.quote = { id: q.id, version: q.version, no: dtQuoteNo_(q), date: dtYmd_(q.quote_date), valid: dtYmd_(q.valid_until), past: past, status: q.status, leadId: q.lead_id || '', lead: l ? l.lead_no : '', customerId: cu ? cu.id : '', name: dtQuoteName_(q), to: dtQuoteTo_(q), taxInclusive: dtBool_(q.tax_inclusive), taxable: dtNum_(q.taxable_value), tax: dtNum_(q.tax_total), total: dtNum_(q.total_value), words: dtRupeesInWords_(dtNum_(q.total_value)), intra: String(q.place_of_supply) === dtBranchState_(user),
+    currency: q.currency_code && q.currency_code !== 'INR' ? q.currency_code : '', fxRate: dtNum_(q.fx_rate), fxTotal: dtNum_(q.fx_total),   // Drop 19.6
     terms: q.terms || '', note: q.note || '', by: names[q.created_by] || '', sentOn: q.sent_on ? dtYmd_(q.sent_on) : '', sentHow: q.sent_how || '', lost: q.lost_reason || '', lostNote: q.lost_note || '', orderId: o ? o.id : '', orderNo: o ? o.so_no : '', leadOpen: !!l && dtCrmSees_(user, l) && user.can('sales.lead.view'),
     waitingFor: q.status === 'awaiting_approval' && req ? Store.find('wf.approval_step', function (s) { return s.approval_request_id === req.id && !s.decision; }).map(function (s) { return names[s.assignee_user_id]; }) : [], approval: req ? req.status : '',
     seller: dtQuoteSeller_(q), canEdit: user.can('sales.quotation.edit') && (q.status === 'draft' || q.status === 'approved'), canSend: ed && live && !past, canOrder: live && !past && !!cu && user.can('sales.sales_order.create'), needsCustomer: live && !past && !cu, canRevise: user.can('sales.quotation.create') && ['quote_sent', 'expired', 'lost'].indexOf(q.status) >= 0,
     canLose: ed && ['approved', 'quote_sent', 'expired'].indexOf(q.status) >= 0, canCancel: ed && ['draft', 'approved'].indexOf(q.status) >= 0, canTakeBack: ed && q.status === 'awaiting_approval',
-    lines: dtQuoteLines_(q.id).map(function (x) { var it = items[x.item_id] || {}; return { item_id: x.item_id, item: it.name, note: x.note || '', hsn: it.hsn_sac || '', qty: dtNum_(x.qty), uom: x.uom_code, list_rate: dtNum_(x.list_rate), manual_discount_pct: dtNum_(x.manual_discount_pct), net_rate: dtNum_(x.net_rate), entered_price: dtNum_(x.entered_price), line_amount: dtNum_(x.line_amount), taxable: dtNum_(x.taxable_value), tax: dtNum_(x.tax_amount), gst: dtNum_(dtTaxCode_(x.tax_code_id).gst_rate) }; }) };
+    lines: dtQuoteLines_(q.id).map(function (x) { var it = items[x.item_id] || {}; return { item_id: x.item_id, item: it.name, note: x.note || '', hsn: it.hsn_sac || '', qty: dtNum_(x.qty), uom: x.uom_code, list_rate: dtNum_(x.list_rate), manual_discount_pct: dtNum_(x.manual_discount_pct), net_rate: dtNum_(x.net_rate), entered_price: dtNum_(x.entered_price), line_amount: dtNum_(x.line_amount), fx_amount: x.fx_amount === '' || x.fx_amount == null ? null : dtNum_(x.fx_amount), taxable: dtNum_(x.taxable_value), tax: dtNum_(x.tax_amount), gst: dtNum_(dtTaxCode_(x.tax_code_id).gst_rate) }; }) };
   return out;
 }
 function dtQuoteTo_(q) {
@@ -299,13 +300,26 @@ function apiCqSave_(p, user) {
   if (date === 'bad' || date > dtDay_()) errs.push({ field: 'quote_date', message: 'A day up to today' });
   if (valid === 'bad' || valid < dtDay_()) errs.push({ field: 'valid_until', message: 'This day has passed' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  // Drop 19.6: prices entered in a currency are worked in rupees at the quotation's rate, as on orders (Drop 11.4); the amounts agreed in it are kept
+  var fx = typeof dtFxIn_ === 'function' ? dtFxIn_(user, p, date) : null, fxAmt = [];
+  if (fx) {
+    if (p.tax_inclusive) throw new DtError('invalid', 'invalid', [{ field: 'currency', message: 'Prices in a currency are before tax' }]);
+    p = Object.assign({}, p, { lines: (p.lines || []).map(function (x, i) {
+      var has = function (v) { return v !== undefined && v !== null && v !== ''; }, o = Object.assign({}, x);
+      if (has(x.amount)) { fxAmt[i] = Ledger.r2(x.amount); o.amount = Ledger.r2(fxAmt[i] * fx.rate); }
+      else if (has(x.price)) { fxAmt[i] = Ledger.r2(dtR4_(x.price) * dtNum_(x.qty)); o.amount = Ledger.r2(fxAmt[i] * fx.rate); }
+      return o;
+    }) });
+  }
   var priced = dtPriceOrder_(user, cust || { party_id: '' }, cust ? null : String(l.state_code), p.lines, !!p.tax_inclusive, date), id = q ? q.id : '', out = {};
+  if (fx) priced.lines.forEach(function (x, i) { if (fxAmt[i] === undefined) fxAmt[i] = Ledger.r2(x.amount / fx.rate); });
   Tx.run(q ? 'quote_edit' : 'quote_create', user, function (tx) {
-    var ch = { quote_date: date, valid_until: valid, lead_id: l ? l.id : '', customer_party_id: cust ? cust.party_id : '', tax_inclusive: !!p.tax_inclusive, place_of_supply: priced.pos, taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, terms: String(p.terms || '').trim(), note: String(p.note || '').trim(), status: 'draft', approval_id: '' }, row;
+    var ch = { quote_date: date, valid_until: valid, lead_id: l ? l.id : '', customer_party_id: cust ? cust.party_id : '', tax_inclusive: !!p.tax_inclusive, place_of_supply: priced.pos, taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, terms: String(p.terms || '').trim(), note: String(p.note || '').trim(), status: 'draft', approval_id: '',
+      currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(fxAmt.reduce(function (t, x) { return t + x; }, 0) + priced.tax / fx.rate) : '' }, row;   // Drop 19.6
     if (q) { row = tx.update('sales.quotation', q.id, ch, p.version); dtQuoteLines_(q.id).forEach(function (x) { tx.update('sales.quotation_line', x.id, { deleted_at: new Date() }); }); }
     else row = tx.insert('sales.quotation', Object.assign(ch, { quote_no: Numbers.next(tx, user, 'quotation', date), revision: 0 }));
     id = row.id;
-    var lines = priced.lines.map(function (x, i) { return tx.insert('sales.quotation_line', { quotation_id: id, line_no: i + 1, item_id: x.item.id, qty: x.qty, uom_code: x.uom, factor: x.factor, list_rate: x.list_rate, manual_discount_pct: x.pct, entered_price: x.entered, line_amount: x.amount, net_rate: x.net, tax_code_id: x.tax_code_id, taxable_value: x.taxable, tax_amount: x.gst.total, note: String((p.lines[i] || {}).note || '').trim() }); });
+    var lines = priced.lines.map(function (x, i) { return tx.insert('sales.quotation_line', { quotation_id: id, line_no: i + 1, item_id: x.item.id, qty: x.qty, uom_code: x.uom, factor: x.factor, list_rate: x.list_rate, manual_discount_pct: x.pct, entered_price: x.entered, line_amount: x.amount, net_rate: x.net, tax_code_id: x.tax_code_id, taxable_value: x.taxable, tax_amount: x.gst.total, note: String((p.lines[i] || {}).note || '').trim(), fx_amount: fx ? fxAmt[i] : '' }); });
     if (p.ready) out = dtQuoteReady_(tx, user, Object.assign({}, q || {}, row, ch, { id: id }), lines, priced);
   });
   var r = apiQuoteGet_({ id: id }, user); r.result = out; return r;
@@ -399,7 +413,10 @@ function apiQuoteClose_(p, user) {
 function apiQuoteOrder_(p, user) {
   var q = dtQuoteOf_(p.id, user), cu = q.customer_party_id ? dtCustomerByParty_(q.customer_party_id) : null;
   if (!cu) throw new DtError('invalid', 'Make the lead a customer first');
-  var r = apiOrderSave_({ customerId: cu.id, quotationId: q.id, tax_inclusive: dtBool_(q.tax_inclusive), lines: dtQuoteLines_(q.id).map(function (l) { return { item_id: l.item_id, qty: dtNum_(l.qty), uom: l.uom_code, amount: dtNum_(l.line_amount) }; }) }, user);
+  // Drop 19.6: a quotation in a currency makes an order in the same currency, at the same rate, with the same amounts in it
+  var fxq = q.currency_code && q.currency_code !== 'INR';
+  var r = apiOrderSave_({ customerId: cu.id, quotationId: q.id, tax_inclusive: dtBool_(q.tax_inclusive), currency: fxq ? q.currency_code : '', fx_rate: fxq ? dtNum_(q.fx_rate) : '',
+    lines: dtQuoteLines_(q.id).map(function (l) { return { item_id: l.item_id, qty: dtNum_(l.qty), uom: l.uom_code, amount: fxq ? dtNum_(l.fx_amount) : dtNum_(l.line_amount) }; }) }, user);
   return { orderId: r.order.id, orderNo: r.order.no };
 }
 /** Checked when an order made from a quotation is first saved (Sales.gs). */
