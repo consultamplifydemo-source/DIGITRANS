@@ -31,7 +31,7 @@ const rl = req.lines[0].id;
 rfq = ok(api('rfq.get', { id: rfq.id }, pexec), 'rg');
 const by = n => rfq.quotes.find(q => q.vendor === n);
 check('landed cost still ranks: Kerala ₹19,000 lowest, then Cochin ₹19,300, Malabar ₹19,500', rfq.quotes.map(q => q.vendor).join() === 'Kerala Polymers,Cochin Chemicals,Malabar Resins' && by('Kerala Polymers').lowest && by('Kerala Polymers').landed === 19000, rfq.quotes.map(q => [q.vendor, q.landed]));
-check('Kerala: delivery 100, payment 0, record 90 → 76', JSON.stringify(by('Kerala Polymers').score) === JSON.stringify({ score: 76, delivery: 100, payment: 0, vendor: 90, newVendor: false }), by('Kerala Polymers').score);
+check('Kerala: delivery 100, payment 0, record 90 → 76', JSON.stringify((({ score, delivery, payment, vendor, newVendor }) => ({ score, delivery, payment, vendor, newVendor }))(by('Kerala Polymers').score || {})) === JSON.stringify({ score: 76, delivery: 100, payment: 0, vendor: 90, newVendor: false }), by('Kerala Polymers').score);
 check('Cochin: 50, 50, 60 → 54', by('Cochin Chemicals').score.score === 54 && by('Cochin Chemicals').score.delivery === 50 && by('Cochin Chemicals').score.payment === 50 && by('Cochin Chemicals').score.vendor === 60, by('Cochin Chemicals').score);
 check('Malabar: 0, 100, no record (new vendor) → 33', by('Malabar Resins').score.score === 33 && by('Malabar Resins').score.vendor === null && by('Malabar Resins').score.newVendor === true, by('Malabar Resins').score);
 check('the request screen shows the same scores', ok(api('requests.get', { id: req.id }, pexec), 'rq').request.quotes.find(q => q.vendor === 'Kerala Polymers').score.score === 76);

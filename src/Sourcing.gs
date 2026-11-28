@@ -20,6 +20,8 @@ var SOURCING_ACTIONS = {
   'rfq.save': { p: 'purchase.rfq.create', fn: apiRfqSave_ },
   'rfq.issue': { p: 'purchase.rfq.create', fn: apiRfqIssue_ },
   'rfq.award': { p: 'purchase.rfq.create', fn: apiRfqAward_ },
+  'rfq.evaluate': { p: 'purchase.rfq.view', fn: function (p, u) { return apiRfqEvaluate_(p, u); } },
+  'rfq.weights': { p: 'purchase.rfq.create', fn: function (p, u) { return apiRfqWeights_(p, u); } },
   'rfq.cancel': { p: 'purchase.rfq.cancel', fn: apiRfqCancel_ },
   'vendors.list': { p: 'mdm.vendor.view', fn: apiVendors_ },
   'vendors.get': { p: 'mdm.vendor.view', fn: apiVendorGet_ },
@@ -119,8 +121,10 @@ function apiContractCancel_(p, user) {
  * weighted average of the parts a quote has (weights rfq.weight_delivery / _payment / _vendor); a quote with none of them weighted has
  * none. Returns {quoteId: {score, delivery, payment, vendor, newVendor}}, or null when every weight is 0.
  */
-function dtQuoteScores_(user, rows) {
-  var w = { delivery: dtNum_(dtSetting_(user, 'rfq.weight_delivery', '40')), payment: dtNum_(dtSetting_(user, 'rfq.weight_payment', '20')), vendor: dtNum_(dtSetting_(user, 'rfq.weight_vendor', '40')) };
+/** Drop 19.28: the weights an RFQ uses: its own when set, else the settings. */
+function dtRfqWeights_(user, x) { var o = null; if (x && x.weights) { if (typeof x.weights === 'string') { try { o = JSON.parse(x.weights); } catch (e) { o = null; } } else o = x.weights; } if (o && typeof o === 'object' && !Array.isArray(o) && ['delivery', 'payment', 'vendor'].every(function (k) { return o[k] !== undefined; })) return { delivery: dtNum_(o.delivery), payment: dtNum_(o.payment), vendor: dtNum_(o.vendor), own: true }; return { delivery: dtNum_(dtSetting_(user, 'rfq.weight_delivery', '40')), payment: dtNum_(dtSetting_(user, 'rfq.weight_payment', '20')), vendor: dtNum_(dtSetting_(user, 'rfq.weight_vendor', '40')), own: false }; }
+function dtQuoteScores_(user, rows, wIn) {
+  var w = wIn || dtRfqWeights_(user, null);
   if (!(w.delivery > 0) && !(w.payment > 0) && !(w.vendor > 0)) return null;
   var days = {}, terms = {}, rec = {}, out = {};
   rows.forEach(function (q) {
@@ -139,7 +143,8 @@ function dtQuoteScores_(user, rows) {
   rows.forEach(function (q) {
     var parts = { delivery: scale(days, q.id, false), payment: scale(terms, q.id, true), vendor: rec[q.vendor_party_id] === null ? null : Math.round(rec[q.vendor_party_id]) }, sum = 0, wt = 0;
     Object.keys(parts).forEach(function (k) { if (parts[k] !== null && w[k] > 0) { sum += parts[k] * w[k]; wt += w[k]; } });
-    out[q.id] = { score: wt ? Math.round(sum / wt) : null, delivery: parts.delivery, payment: parts.payment, vendor: parts.vendor, newVendor: rec[q.vendor_party_id] === null };
+    out[q.id] = { score: wt ? Math.round(sum / wt) : null, delivery: parts.delivery, payment: parts.payment, vendor: parts.vendor, newVendor: rec[q.vendor_party_id] === null,
+      raw: { days: days[q.id], termDays: terms[q.id], vendor: rec[q.vendor_party_id] }, weightUsed: wt };   // Drop 19.28: the values behind the scores
   });
   return out;
 }
@@ -159,11 +164,55 @@ function apiRfqGet_(p, user) {
   var quotes = r ? r.quotes.filter(function (q) { return Store.get('purchase.supplier_quote', q.id).rfq_id === x.id; }) : [];
   var low = quotes.reduce(function (m, q) { return m === null || q.landed < m ? q.landed : m; }, null);
   quotes.forEach(function (q) { q.lowest = q.landed === low; });
-  return { id: x.id, version: x.version, no: x.rfq_no, status: x.status, issuedOn: x.issued_on, replyBy: x.reply_by, terms: x.terms, awardReason: x.award_reason, awardedAs: x.awarded_as,
+  var w19 = dtRfqWeights_(user, x), sc19 = quotes.length ? dtQuoteScores_(user, quotes.map(function (q) { return Store.get('purchase.supplier_quote', q.id); }), w19) : null; quotes.forEach(function (q) { q.score = sc19 ? sc19[q.id] : null; });   // Drop 19.28
+  return { weights: w19, id: x.id, version: x.version, no: x.rfq_no, status: x.status, issuedOn: x.issued_on, replyBy: x.reply_by, terms: x.terms, awardReason: x.award_reason, awardedAs: x.awarded_as,
     awardedQuoteId: x.awarded_quote_id, request: r, quotes: quotes, minVendors: dtPSetting_(user, 'purchase.rfq_min_vendors', 3),
     company: { name: co.trade_name || co.legal_name, addr: [br.address_line1, br.city, br.pin_code].filter(Boolean).join(', '), gstin: br.gstin || '' },
     vendors: invited.map(function (id) { var pt = dtParty_(id), a = dtBillAddr_(id) || {}; return { id: id, name: pt.name, city: a.city || '', email: pt.primary_email || '', phone: pt.primary_phone || '', quoted: quotes.some(function (q) { return q.vendorId === id; }) }; }),
     allVendors: apiVendorList_(user).filter(function (v) { return ['active', 'watch'].indexOf(v.status) >= 0; }), fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null };   // Drop 19.12
+}
+/**
+ * Drop 19.28: rfq.evaluate {id, itemLineId?, weights?}: the evaluation sheet. For each quote: landed cost and its rank (deciding), and
+ * each parameter's raw value (delivery days, days of credit, vendor rating), its 0–100 score, its share of the weights and the points it
+ * gives; the secondary score is the points added up. With itemLineId: that item's rate, discount, net rate and value per vendor, the
+ * lowest marked. weights (not saved) try other weights.
+ */
+function apiRfqEvaluate_(p, user) {
+  var x = Store.get('purchase.rfq', p.id); if (!x || x.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
+  var rows = Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === x.id && q.status !== 'withdrawn'; }), w = dtRfqWeights_(user, x);
+  if (p.weights) w = { delivery: Math.max(0, dtNum_(p.weights.delivery)), payment: Math.max(0, dtNum_(p.weights.payment)), vendor: Math.max(0, dtNum_(p.weights.vendor)), own: true, trial: true };
+  var tot = w.delivery + w.payment + w.vendor, sc = rows.length && tot > 0 ? dtQuoteScores_(user, rows, w) : null, items = {}, reqLines = {};
+  if (x.purchase_request_id) Store.find('purchase.purchase_request_line', function (l) { return l.purchase_request_id === x.purchase_request_id; }).forEach(function (l) { reqLines[l.id] = l; });
+  var byLanded = rows.slice().sort(function (a, b) { return dtNum_(a.landed_value) - dtNum_(b.landed_value); }), low = byLanded.length ? dtNum_(byLanded[0].landed_value) : 0;
+  var bySec = rows.filter(function (q) { return sc && sc[q.id] && sc[q.id].score !== null; }).sort(function (a, b) { return sc[b.id].score - sc[a.id].score; });
+  var share = function (k) { return tot > 0 ? Math.round(w[k] * 1000 / tot) / 10 : 0; };
+  var quotes = rows.map(function (q) {
+    var s = sc ? sc[q.id] : null, v = dtVendorByParty_(q.vendor_party_id) || {}, t = Store.get('mdm.payment_term', q.payment_term_id || v.payment_term_id), lines = {};
+    Store.find('purchase.supplier_quote_line', function (l) { return l.supplier_quote_id === q.id; }).forEach(function (l) {
+      var key = l.request_line_id || l.item_id, net = dtR4_(dtNum_(l.rate) * (1 - dtNum_(l.discount_pct) / 100));
+      lines[key] = { qty: dtNum_(l.qty), rate: dtNum_(l.rate), disc: dtNum_(l.discount_pct), net: net, value: Ledger.r2(net * dtNum_(l.qty)), fxPrice: l.fx_price === '' || l.fx_price == null ? null : dtNum_(l.fx_price) };
+      if (!items[key]) { var it = Store.get('mdm.item', l.item_id) || {}, rl = reqLines[l.request_line_id] || {}; items[key] = { key: key, item: it.name || rl.description || '', uom: it.base_uom || rl.uom_code || '', qty: dtNum_(rl.qty || l.qty) }; }
+    });
+    var part = function (k) { var sv = s ? s[k] : null; return { score: sv, weight: share(k), points: sv === null || !(w[k] > 0) || !s || !s.weightUsed ? null : Math.round(sv * w[k] / s.weightUsed * 10) / 10 }; };
+    return { id: q.id, vendor: dtParty_(q.vendor_party_id).name, vendorId: q.vendor_party_id, ref: q.quote_ref || '', status: q.status, currency: q.currency_code && q.currency_code !== 'INR' ? q.currency_code : '',
+      landed: dtNum_(q.landed_value), freight: dtNum_(q.freight), value: dtNum_(q.taxable_value), lowest: dtNum_(q.landed_value) <= low + 0.005, rank: byLanded.indexOf(q) + 1, aboveLowest: Ledger.r2(dtNum_(q.landed_value) - low),
+      days: s ? s.raw.days : (q.delivery_days === '' || q.delivery_days == null ? null : dtNum_(q.delivery_days)), termDays: s ? s.raw.termDays : (t ? dtNum_(t.days) : 0), term: t ? t.name || (dtNum_(t.days) + ' days') : '', vendorRating: s ? s.raw.vendor : null, newVendor: s ? s.newVendor : false,
+      delivery: part('delivery'), payment: part('payment'), vendorPart: part('vendor'), score: s ? s.score : null, secRank: bySec.indexOf(q) >= 0 ? bySec.indexOf(q) + 1 : null, lines: lines };
+  }).sort(function (a, b) { return a.rank - b.rank; });
+  var list = Object.keys(items).map(function (k) { var it = items[k], nets = quotes.filter(function (q) { return q.lines[k]; }).map(function (q) { return q.lines[k].net; }); it.lowest = nets.length ? Math.min.apply(null, nets) : null; it.quotes = nets.length; return it; });
+  return { id: x.id, version: x.version, no: x.rfq_no, status: x.status, weights: { delivery: w.delivery, payment: w.payment, vendor: w.vendor, own: !!w.own, trial: !!w.trial, total: tot, share: { delivery: share('delivery'), payment: share('payment'), vendor: share('vendor') } },
+    items: list, quotes: quotes, open: ['issued', 'evaluation'].indexOf(x.status) >= 0, canWeights: user.can('purchase.rfq.create') && ['issued', 'evaluation', 'draft'].indexOf(x.status) >= 0, awardedQuoteId: x.awarded_quote_id || '', awardReason: x.award_reason || '' };
+}
+/** rfq.weights {id, version, weights: {delivery, payment, vendor}}: this RFQ's weights (whole numbers 0–100, not all 0); logged. */
+function apiRfqWeights_(p, user) {
+  var x = Store.get('purchase.rfq', p.id); if (!x || x.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
+  if (['draft', 'issued', 'evaluation'].indexOf(x.status) < 0) throw new DtError('invalid', 'This RFQ is ' + x.status);
+  var w = p.weights || {}, out = {}, errs = [];
+  ['delivery', 'payment', 'vendor'].forEach(function (k) { var n = Number(w[k]); if (isNaN(n) || n < 0 || n > 100 || Math.round(n) !== n) errs.push({ field: 'w_' + k, message: 'A whole number from 0 to 100' }); else out[k] = n; });
+  if (!errs.length && !(out.delivery + out.payment + out.vendor > 0)) errs.push({ field: 'w_delivery', message: 'Give at least one parameter a weight' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  Tx.run('rfq_weights', user, function (tx) { tx.update('purchase.rfq', x.id, { weights: out }, p.version); tx.log('purchase.rfq', x.id, 'update', 'Weights: delivery ' + out.delivery + ', credit ' + out.payment + ', vendor ' + out.vendor); });
+  return apiRfqEvaluate_({ id: x.id }, user);
 }
 /** p: {id?, requestId, vendorPartyIds, reply_by, terms} */
 function apiRfqSave_(p, user) {
@@ -203,8 +252,8 @@ function apiRfqAward_(p, user) {
   Tx.run('rfq_award', user, function (tx) {
     tx.update('purchase.rfq', x.id, { status: 'awarded', awarded_quote_id: q.id, award_reason: p.reason || '', awarded_as: as }, p.version);
     quotes.forEach(function (y) { tx.update('purchase.supplier_quote', y.id, { status: y.id === q.id ? 'chosen' : 'not_chosen', choice_reason: y.id === q.id ? (p.reason || '') : '' }); });
-    var sc = dtQuoteScores_(user, quotes), lowQ = quotes.filter(function (y) { return dtNum_(y.landed_value) <= low + 0.005; })[0], sx = function (y) { return sc && sc[y.id] && sc[y.id].score !== null ? String(sc[y.id].score) : 'none'; };   // Drop 19.11
-    tx.log('purchase.rfq', x.id, 'award', dtParty_(q.vendor_party_id).name + (p.reason ? ': ' + p.reason : '') + (sc ? ' · secondary ' + sx(q) + (lowQ && lowQ.id !== q.id ? ' against ' + sx(lowQ) + ' for the lowest' : '') : ''));
+    var wA = dtRfqWeights_(user, x), sc = dtQuoteScores_(user, quotes, wA), lowQ = quotes.filter(function (y) { return dtNum_(y.landed_value) <= low + 0.005; })[0], sx = function (y) { return sc && sc[y.id] && sc[y.id].score !== null ? String(sc[y.id].score) : 'none'; };   // Drop 19.11
+    tx.log('purchase.rfq', x.id, 'award', dtParty_(q.vendor_party_id).name + (p.reason ? ': ' + p.reason : '') + (sc ? ' · secondary ' + sx(q) + (lowQ && lowQ.id !== q.id ? ' against ' + sx(lowQ) + ' for the lowest' : '') + ' (weights delivery ' + wA.delivery + ', credit ' + wA.payment + ', vendor ' + wA.vendor + ')' : ''));
   });
   var ql = Store.find('purchase.supplier_quote_line', function (l) { return l.supplier_quote_id === q.id; });
   if (as === 'rate_contract') {

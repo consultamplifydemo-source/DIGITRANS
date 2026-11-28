@@ -1186,6 +1186,7 @@ t("purchase","rfq","Request for quotation","D4","C4",True,True,"none","rfq_no","
  "award_reason|text||||||Needed when not the lowest landed cost",
  "awarded_as|text|||purchase_order,rate_contract|||",
  "status|text|Y||draft,issued,evaluation,awarded,cancelled|||",
+ "weights|jsonb||||||Drop 19.28: {delivery, payment, vendor} for this RFQ; blank = the settings rfq.weight_*",
 ], unique="company_id,rfq_no")
 t("purchase","goods_receipt","Goods received note","D4","C4",True,True,"none","grn_no","branch",False,[
  "grn_no|text|Y|||||From number_series",

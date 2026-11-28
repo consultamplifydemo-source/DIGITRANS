@@ -766,7 +766,7 @@ var HELP_TOPICS = [
     tips: ['Orders without a promised day count as needed today.'],
     rel: ['production', 'request', 'order'] },
 
-  { id: 'rfq', g: 'purchase', by: ['purchase.rfq.create'], tiles: ['rfq'], icon: 'contract_edit', pages: ['rfqs', 'rfqView'], t: 'Requests for quotation (RFQ)', flow: 'p2p',
+  { id: 'rfq', g: 'purchase', by: ['purchase.rfq.create'], tiles: ['rfq'], icon: 'contract_edit', pages: ['rfqs', 'rfqView', 'rfqEval'], t: 'Requests for quotation (RFQ)', flow: 'p2p',
     kw: 'rfq quotation quote invite vendors compare landed cost award lowest letter',
     sum: 'Ask several vendors for prices, compare them by landed cost and award the best.',
     steps: [
@@ -779,7 +779,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['What the secondary score means', 'Quotes are ranked by landed cost (price after discount plus freight), and the lowest is marked: that decides. Beside it the Secondary score, 0–100, weighs delivery time (fewest days best), payment terms (most days of credit best) and the vendor\'s monthly score; a new vendor has no record yet. It never changes the order of the list. When you choose a quote that is not the lowest, it is shown with the lowest so your reason can refer to it, and the approver sees both on the order. The weights are under Settings › purchase.', []],
-      ['A vendor quotes in another currency', 'When entering the quote, pick its currency: today\'s rate fills in (change it to the rate agreed). Enter the rates as quoted; freight stays in rupees. Quotes are compared in rupees, so a dollar quote and a rupee quote line up; the line shows the rate in the currency. The order made from it is in the same currency at the same rate. Such a quote cannot become a rate contract: contracts are in rupees. The currency shows only when your company buys and sells in other currencies.', []]
+      ['A vendor quotes in another currency', 'When entering the quote, pick its currency: today\'s rate fills in (change it to the rate agreed). Enter the rates as quoted; freight stays in rupees. Quotes are compared in rupees, so a dollar quote and a rupee quote line up; the line shows the rate in the currency. The order made from it is in the same currency at the same rate. Such a quote cannot become a rate contract: contracts are in rupees. The currency shows only when your company buys and sells in other currencies.', []],
+      ['Comparing the quotes and choosing one', 'Once quotes are in, tap Compare and choose on the RFQ. Each vendor has a column. Landed cost comes first with its rank: it decides. For one item, its rate, discount and value are shown, the lowest in green. Then each parameter: delivery days, days of credit and the vendor rating, with its score out of 100, its weight and the points it gives; the points add up to the secondary score. Change the weights to see the effect at once, and Use these weights to keep them for this RFQ. Award from the sheet: a quote that is not the lowest landed cost needs a reason, and the weights used are recorded.', ['rfqView:ev.title', 'rfqEval:ev.save_weights']]
     ],
     rel: ['buy', 'contracts'] },
 
@@ -2804,7 +2805,8 @@ var HELP_HOWTO = [
   { id: 'h_pod', topic: 'deliver', step: 'Did the goods reach the customer?', q: 'How do I record that the customer received the goods?', kw: 'delivered received proof pod signed challan photo' },
   { id: 'h_targets', topic: 'order', step: 'Sales targets', q: 'How do I set monthly sales targets?', kw: 'target sales month salesperson goal achievement' },
   { id: 'h_reprice', topic: 'item', step: 'Changing many prices at once', q: 'How do I raise all prices by a few per cent?', kw: 'price increase decrease percent all items category bulk rate change' },
-  { id: 'h_bill_upi', topic: 'bill', step: 'A QR code to pay by UPI', q: 'How do I put a UPI QR code on my bills?', kw: 'upi qr code pay scan bill gpay phonepe paytm' }
+  { id: 'h_bill_upi', topic: 'bill', step: 'A QR code to pay by UPI', q: 'How do I put a UPI QR code on my bills?', kw: 'upi qr code pay scan bill gpay phonepe paytm' },
+  { id: 'h_rfq_compare', topic: 'rfq', step: 'Comparing the quotes and choosing one', q: 'How do I compare the quotes for an RFQ and choose one?', kw: 'compare quotes rfq choose award weight weightage parameter score evaluation' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

@@ -2513,7 +2513,7 @@ PAGES.rfqView = function () {
     (x.terms ? '<p><b>' + esc(T('field.terms', 'Terms')) + ':</b> ' + esc(x.terms) + '</p>' : '') + '<p>' + esc(T('field.reply_by', 'Quotes due by')) + ' <b>' + fdate(x.replyBy) + '</b></p></div>' +
     '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>';
   // comparative statement
-  html += '<div class="card noprint"><b class="row">' + ms('compare_arrows') + esc(T('field.comparative', 'Comparison by landed cost')) + '</b>' +
+  html += (x.quotes.length ? '<button class="btn noprint" onclick="evOpen(S.rfq.id)">' + ms('balance') + esc(T('ev.title', 'Compare and choose')) + '</button>' : '') + '<div class="card noprint"><b class="row">' + ms('compare_arrows') + esc(T('field.comparative', 'Comparison by landed cost')) + '</b>' +
     (x.quotes.length ? '<div style="overflow-x:auto"><table class="bt"><thead><tr><th>' + esc(T('field.vendor', 'Vendor')) + '</th>' + x.request.lines.filter(function (l) { return x.quotes.some(function (q) { return q.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { return '<th>' + esc(l.item) + '</th>'; }).join('') + '<th>' + esc(T('field.freight', 'Freight')) + '</th><th>' + esc(T('field.landed', 'Landed')) + '</th>' + (x.quotes.some(function (q) { return q.score; }) ? '<th>' + esc(T('rfq.secondary', 'Secondary score')) + '</th>' : '') + '<th></th></tr></thead><tbody>' +
       x.quotes.slice().sort(function (a, b) { return a.landed - b.landed; }).map(function (q) {
         var qi = x.quotes.indexOf(q);
@@ -2550,6 +2550,36 @@ function saveRfqQuote() {
 function qScore(s) { return s && s.score !== null && s.score !== undefined ? String(s.score) : '—'; }
 function qParts(s) { if (!s) return ''; var p = []; if (s.delivery !== null) p.push(T('rfq.p_delivery', 'Delivery') + ' ' + s.delivery); if (s.payment !== null) p.push(T('rfq.p_payment', 'Terms') + ' ' + s.payment); p.push(s.vendor !== null ? T('rfq.p_vendor', 'Record') + ' ' + s.vendor : T('rfq.new_vendor', 'New vendor')); return p.join(' · '); }
 function qVs(qs, q) { var low = qs.filter(function (x) { return x.lowest; })[0], line = function (z) { return z.vendor + ' ' + money(z.landed) + (z.score ? ' · ' + T('rfq.secondary', 'Secondary score') + ' ' + qScore(z.score) : ''); }; return low && low !== q ? T('field.lowest', 'Lowest') + ': ' + line(low) + '\n' + line(q) + '\n\n' : ''; }
+/* Drop 19.28: the evaluation sheet: parameters, weights and points per vendor, for all items or one */
+function evOpen(id) { call('rfq.evaluate', { id: id }, function (d) { S.ev = { d: d, item: '' }; go('rfqEval'); }); }
+function evNum(x, f) { return x === null || x === undefined ? '—' : f ? f(x) : String(x); }
+PAGES.rfqEval = function () {
+  var e = S.ev, d = e.d, w = d.weights, qs = d.quotes, best = qs.filter(function (q) { return q.secRank === 1; })[0];
+  var head = '<tr><th>' + esc(T('ev.parameter', 'Parameter')) + '</th><th>' + esc(T('ev.weight', 'Weight')) + '</th>' + qs.map(function (q) { return '<th' + (q.lowest ? ' style="background:var(--brand-tint)"' : '') + '>' + esc(q.vendor) + (q.lowest ? '<br>' + ms('emoji_events', 'font-size:16px') : '') + '</th>'; }).join('') + '</tr>';
+  var row = function (label, wt, cell) { return '<tr><th style="text-align:left">' + label + '</th><td>' + wt + '</td>' + qs.map(function (q) { return '<td' + (q.lowest ? ' style="background:var(--brand-tint)"' : '') + '>' + cell(q) + '</td>'; }).join('') + '</tr>'; };
+  var par = function (p, raw) { return function (q) { var x = q[p]; return '<b>' + raw(q) + '</b><br><span class="muted">' + evNum(x.score) + '/100' + (x.points === null ? '' : ' → ' + x.points) + '</span>'; }; };
+  var it = e.item ? d.items.filter(function (i) { return i.key === e.item; })[0] : null;
+  var body = row('<b>' + esc(T('ev.landed', 'Landed cost (decides)')) + '</b>', '', function (q) { return '<b>' + money(q.landed) + '</b><br><span class="muted">' + esc(T('ev.rank', 'Rank')) + ' ' + q.rank + (q.aboveLowest ? ' · +' + money(q.aboveLowest) : '') + '</span>'; }) +
+    (it ? row(esc(it.item) + '<br><span class="muted">' + it.qty + ' ' + esc(it.uom) + '</span>', '', function (q) { var l = q.lines[it.key]; return l ? '<b' + (l.net === it.lowest ? ' style="color:#2F6B27"' : '') + '>' + money(l.net) + '</b><br><span class="muted">' + money(l.rate) + (l.disc ? ' −' + l.disc + '%' : '') + ' · ' + money(l.value) + '</span>' : '<span class="muted">—</span>'; }) : '') +
+    row(esc(T('ev.delivery', 'Delivery (days)')), w.share.delivery + '%', par('delivery', function (q) { return evNum(q.days); })) +
+    row(esc(T('ev.payment', 'Credit (days to pay)')), w.share.payment + '%', par('payment', function (q) { return evNum(q.termDays); })) +
+    row(esc(T('ev.vendor', 'Vendor rating')), w.share.vendor + '%', function (q) { return (q.newVendor ? '<b>' + esc(T('rfq.new_vendor', 'New vendor')) + '</b>' : '<b>' + evNum(q.vendorRating) + '</b>') + '<br><span class="muted">' + evNum(q.vendorPart.score) + '/100' + (q.vendorPart.points === null ? '' : ' → ' + q.vendorPart.points) + '</span>'; }) +
+    row('<b>' + esc(T('ev.total', 'Secondary score')) + '</b>', '100%', function (q) { return '<b' + (q.secRank === 1 ? ' style="color:#2F6B27"' : '') + '>' + evNum(q.score) + '</b>' + (q.secRank ? '<br><span class="muted">' + esc(T('ev.rank', 'Rank')) + ' ' + q.secRank + '</span>' : ''); }) +
+    (d.open ? row('', '', function (q) { return '<button class="btn ' + (q.lowest ? '' : 'ghost') + '" style="min-height:40px;padding:0 10px" onclick="evAward(\'' + q.id + '\')">' + ms('emoji_events') + esc(T('action.award', 'Award')) + '</button>'; }) : '');
+  $('#app').innerHTML = bar(d.no + ' · ' + T('ev.title', 'Compare and choose'), 'balance', true) + '<main>' +
+    '<div class="banner">' + ms('info') + '<span>' + esc(T('ev.rule', 'Landed cost decides; the secondary score is shown beside it. Choosing another quote needs a reason.')) + '</span></div>' +
+    '<div class="card"><b class="row">' + ms('tune') + esc(T('ev.weights', 'Weightage of the parameters')) + '</b><div class="form2">' + [['delivery', 'ev.delivery', 'Delivery (days)'], ['payment', 'ev.payment', 'Credit (days to pay)'], ['vendor', 'ev.vendor', 'Vendor rating']].map(function (k) { return fld('w_' + k[0], T(k[1], k[2]) + ' · ' + w.share[k[0]] + '%', w[k[0]], ' type="number" min="0" max="100" step="1" inputmode="numeric"' + (d.canWeights ? ' oninput="debounce(evTry)"' : ' disabled'), 'w_' + k[0]); }).join('') + '</div>' +
+    (d.canWeights ? '<button class="btn ghost" onclick="evSave()"' + (w.trial ? '' : ' disabled') + '>' + ms('save') + esc(T('ev.save_weights', 'Use these weights')) + '</button>' : '') + '</div>' +
+    (d.items.length > 1 ? '<div class="chips" role="group"><button class="' + (e.item ? '' : 'on') + '" onclick="S.ev.item=\'\';PAGES.rfqEval()">' + esc(T('ev.all_items', 'All items')) + '</button>' + d.items.map(function (i) { return '<button class="' + (e.item === i.key ? 'on' : '') + '" onclick="S.ev.item=\'' + i.key + '\';PAGES.rfqEval()">' + esc(i.item) + '</button>'; }).join('') + '</div>' : '') +
+    '<div class="card" style="padding:0"><div class="tablewrap" style="overflow-x:auto"><table class="ptable" style="min-width:' + (220 + qs.length * 130) + 'px"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></div>' +
+    (best && !best.lowest ? '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(best.vendor) + ': ' + esc(T('ev.total', 'Secondary score')) + ' ' + best.score + '</span>' : '') +
+    (d.awardReason ? '<span class="muted">' + esc(d.awardReason) + '</span>' : '') + '</main>';
+  if (d.items.length === 1 && !e.item) { S.ev.item = d.items[0].key; PAGES.rfqEval(); }
+};
+function evW() { return { delivery: v('w_delivery'), payment: v('w_payment'), vendor: v('w_vendor') }; }
+function evTry() { var f = document.activeElement && document.activeElement.id; quietCall('rfq.evaluate', { id: S.ev.d.id, weights: evW() }, function (d) { S.ev.d = d; PAGES.rfqEval(); if (f && $('#' + f)) { $('#' + f).focus(); } }); }
+function evSave() { call('rfq.weights', { id: S.ev.d.id, version: S.ev.d.version, weights: evW() }, function (d) { S.ev.d = d; PAGES.rfqEval(); toast(T('msg.saved', 'Saved'), 'tune'); }); }
+function evAward(qid) { call('rfq.get', { id: S.ev.d.id }, function (x) { S.rfq = x; S.rfq.ticks = S.rfq.ticks || {}; var qi = x.quotes.map(function (q) { return q.id; }).indexOf(qid); if (qi >= 0) awardRfq(qi); }); }
 function awardRfq(qi) {
   var x = S.rfq, q = x.quotes[qi], reason = '';
   if (!q.lowest) { reason = ask(qVs(x.quotes, q) + T('field.choice_reason', 'Why not the lowest')); if (reason === null) return; }
