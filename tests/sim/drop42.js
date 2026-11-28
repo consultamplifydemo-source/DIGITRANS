@@ -56,10 +56,10 @@ let hl = ok(api('hsn.list', {}, acct), 'hl');
 const row = hl.rows.find(x => x.code === '3209');
 check('rate book lists the code with its 2 items', row && row.items === 2 && row.verified && row.rate === 'GST 18%', row);
 r = api('hsn.save', { id: row.id, version: row.version, description: 'Paints and varnishes', tax_code_id: g18, next_tax_code_id: g5, next_effective_from: '2020-01-01' }, acct);
-check('a new rate must start after today', !r.ok && r.errors[0].field === 'next_effective_from', r);
+check('Drop 19.27: a new rate from a day already come becomes the current rate at once', r.ok && r.data.applied && r.data.rows.find(x => x.code === '3209').rate === 'GST 5%' && !r.data.rows.find(x => x.code === '3209').next, r);
 check('sales cannot change rates', !api('hsn.save', { id: row.id, version: row.version, tax_code_id: g5, description: 'x' }, exec).ok);
 const future = new Date(Date.now() + 10 * 86400000), fd = future.toISOString().slice(0, 10);
-ok(api('hsn.save', { id: row.id, version: row.version, description: 'Paints and varnishes', tax_code_id: g18, next_tax_code_id: g5, next_effective_from: fd, rate_note: 'Notification 9/2026' }, acct), 'next');
+ok(api('hsn.save', { id: row.id, version: Store.find('mdm.hsn_sac', x => x.id === row.id)[0].version, description: 'Paints and varnishes', tax_code_id: g18, next_tax_code_id: g5, next_effective_from: fd, rate_note: 'Notification 9/2026' }, acct), 'next');
 const paintRow = Store.get('mdm.item', paint.id);
 check('today the item is still 18%', Tax.forItem(paintRow, new Date()).tc.id === g18);
 check('from the notified date it is 5%, with nobody touching the item', Tax.forItem(paintRow, new Date(future.getTime() + 86400000)).tc.id === g5);
@@ -67,7 +67,7 @@ check('nightly promotion does nothing before the date', dtHsnPromote_(Auth.conte
 // an ended rate stops billing until Accounts acts
 const tc12 = Store.find('mdm.tax_code', t => Number(t.gst_rate) === 12)[0];
 check('fresh install has no 12% rate at all', !tc12);
-const own = ok(api('items.save', { id: primer.id, version: primer.version, name: 'Primer 1L', hsn_sac: '3209', tax_code_id: g40, tax_follows_hsn: false, base_uom: 'NOS', rate: 80, kind: 'goods' }, acct), 'own').item;
+const own = ok(api('items.save', { id: primer.id, version: Store.get('mdm.item', primer.id).version, name: 'Primer 1L', hsn_sac: '3209', tax_code_id: g40, tax_follows_hsn: false, base_uom: 'NOS', rate: 80, kind: 'goods' }, acct), 'own').item;
 check('Accounts can give one item its own rate (not following the code)', own.tax_follows_hsn === false && own.tax_code_id === g40, own);
 ok(api('items.verifyTax', { id: own.id, version: own.version }, accMgr), 'v40');
 check('the rate book counts it as an exception', ok(api('hsn.list', { q: '3209' }, acct), 'h').rows[0].exceptions === 1);

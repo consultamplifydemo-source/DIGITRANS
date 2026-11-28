@@ -774,7 +774,8 @@ function apiHsnSave_(p, user) {
   if (!now) errs.push({ field: 'tax_code_id', message: 'msg.required' });
   var from = p.next_effective_from ? dtDay_(p.next_effective_from) : null;
   if (nx && !from) errs.push({ field: 'next_effective_from', message: 'Give the date the new rate applies from' });
-  if (nx && from && from <= dtDay_()) errs.push({ field: 'next_effective_from', message: 'A rate that applies today or earlier is the current rate: set it above' });
+  // Drop 19.27: a new rate from today or earlier is the current rate now (it was refused); the same rate as now is no change
+  var applied = false; if (nx && from && from <= dtDay_()) { now = nx; nx = null; from = null; applied = true; } else if (nx && now && nx.id === now.id) { nx = null; from = null; }
   if (!String(p.description || '').trim()) errs.push({ field: 'description', message: 'msg.required' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var moved = 0;
@@ -783,7 +784,7 @@ function apiHsnSave_(p, user) {
       next_tax_code_id: nx ? nx.id : '', next_effective_from: nx ? from : '', rate_note: p.rate_note || '' }, p.version);
     moved = dtHsnToItems_(tx, user, h.code, now.id);
   });
-  var out = apiHsnList_({ q: p.code }, user); out.moved = moved;
+  var out = apiHsnList_({ q: p.code }, user); out.moved = moved; out.applied = applied;
   return out;
 }
 /** Every item following an HSN code takes its rate, verified. */

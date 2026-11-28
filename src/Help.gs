@@ -1056,7 +1056,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The camera does not open', 'Allow the camera for this page in the browser, or type the code in the box.'],
       ['The QR codes do not show', 'The labels need the internet to draw the codes. Without it they show the code in letters only.'],
-      ['A label is for something else', 'The screen says so and nothing changes.']
+      ['A label is for something else', 'The screen says so and nothing changes.'],
+      ['The camera takes a photo instead of a live view', 'On a phone, Use the camera opens the phone\'s own camera: take a photo of the label or bar code, close and straight, and the code is read from the photo. If it cannot be read, the scanner says so: take it again, or type the code. A hand-held scanner still types the code for you.', []]
     ],
     rel: ['picks', 'locations', 'batches', 'counts'] },
   { id: 'env_log', g: 'stores', tiles: ['env_log'], icon: 'thermostat', pages: ['envLog'], t: 'Storage readings', flow: 'warehouse',
@@ -1933,7 +1934,10 @@ var HELP_TOPICS = [
       ['Set or check a rate', 'Enter the rate and save. Check it on the GST portal.'],
       ['A notified change', 'Enter the new rate, the From date and the notification. It applies on that date.']
     ],
-    ifs: [['It says Rate ended: set the new rate', 'The rate is no longer valid. Set the new one; items with that code cannot be billed until you do.']],
+    ifs: [
+      ['It says Rate ended: set the new rate', 'The rate is no longer valid. Set the new one; items with that code cannot be billed until you do.'],
+      ['The new rate applies from today or a day already past', 'Enter it as the New rate with that day and Save: it becomes the current rate at once and every item following the code takes it. Bills made before keep the rate they had; correct one with a credit note if it was wrong. A date to come keeps it as the next rate until that day.', []]
+    ],
     rel: ['item'] },
 
   { id: 'categories', g: 'masters', tiles: ['categories'], icon: 'category', pages: ['categories', 'catDetails'], t: 'Item categories',

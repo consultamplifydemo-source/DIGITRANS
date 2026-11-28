@@ -1365,7 +1365,7 @@ function drawHsn() {
 function saveHsn(i) {
   var h = S.hsn.rows[i];
   call('hsn.save', { id: h.id, version: h.version, code: h.code, description: v('hd' + i), tax_code_id: v('hr' + i), next_tax_code_id: v('hn' + i), next_effective_from: v('hf' + i), rate_note: v('hm' + i) }, function (d) {
-    toast(T('msg.saved', 'Saved') + (d.moved ? ' · ' + d.moved + ' ' + T('field.items_count', 'Items') : '')); loadHsn();
+    toast(T('msg.saved', 'Saved') + (d.moved ? ' · ' + d.moved + ' ' + T('field.items_count', 'Items') : '') + (d.applied ? '. ' + T('hsn.now_applied', 'The new rate applies from a day already come, so it is now the current rate. Bills made before keep the rate they had.') : '')); loadHsn();
   });
 }
 
@@ -5030,13 +5030,14 @@ function pkNum(n) { return n == null || n === '' ? '' : String(Math.round(Number
 var JSQR_URL = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
 function withJsQr(done) {
   if (window.jsQR) return done();
-  var s = document.createElement('script'); s.src = JSQR_URL; s.onload = done; s.onerror = function () { toast(pkT('no_reader', 'The camera reader could not load: type the code'), 'error'); }; document.head.appendChild(s);
+  var s = document.createElement('script'); s.src = JSQR_URL; s.onload = done; s.onerror = function () { scanSay(pkT('no_reader', 'The camera reader could not load: type the code'), true); done(); }; document.head.appendChild(s);
 }
 function scanOpen(title, cb) {
   S.scanCb = cb;
   openModal(title || I('scan').caption, 'qr_code_scanner', '<video id="scv" playsinline muted style="width:100%;max-height:45vh;background:#000;border-radius:12px;display:none"></video>' +
     '<span class="muted" id="scmsg">' + esc(pkT('scan_hint', 'Point the camera at the label, or type the code. A hand-held scanner types it for you.')) + '</span>' +
     '<label class="f">' + esc(pkT('code', 'Code')) + '<input id="sc_code" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key===\'Enter\'){event.preventDefault();scanTyped()}"></label>' +
+    '<input type="file" id="sc_photo" accept="image/*" capture="environment" hidden onchange="scanPhoto(this)">' +
     '<div class="row"><button class="btn ghost grow" onclick="scanCamera()">' + ms('photo_camera') + esc(pkT('camera', 'Use the camera')) + '</button>' +
     '<button class="btn grow" onclick="scanTyped()">' + ms('search') + esc(pkT('find', 'Find')) + '</button></div>');
 }
@@ -5053,9 +5054,28 @@ function scanGot(code) {
     closeModal(); if (cb) cb(d.matches, code);
   });
 }
+/* Drop 19.27: inside Google's frame (the web app) the live camera is not allowed, so the phone's own camera takes a photo of the code */
+function scanSay(t, bad) { var m = $('#scmsg'); if (m) { m.textContent = t; m.style.color = bad ? '#B42318' : ''; } }
+function scanFramed() { try { return window.self !== window.top; } catch (e) { return true; } }
+function scanAskPhoto() { var f = $('#sc_photo'); if (f) { f.value = ''; f.click(); } }
+var ZXING_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js';
+function withZxing(done) { if (window.ZXing) return done(); var s = document.createElement('script'); s.src = ZXING_URL; s.onload = done; s.onerror = done; document.head.appendChild(s); }
+/** Read a code from a photo: the browser's own reader, else jsQR (QR labels), else ZXing (bar codes). */
+function scanPhoto(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return; scanSay(pkT('reading', 'Reading the code…'));
+  var url = URL.createObjectURL(f), img = new Image(), fail = function () { URL.revokeObjectURL(url); scanSay(pkT('no_read', 'The code could not be read from the photo: take it closer and straight, or type the code'), true); };
+  var done = function (c) { URL.revokeObjectURL(url); if (c) scanGot(String(c)); else fail(); };
+  var viaZxing = function () { withZxing(function () { if (!window.ZXing || !ZXing.BrowserMultiFormatReader) return fail(); try { new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(url).then(function (r) { done(r && r.getText()); }, fail); } catch (e) { fail(); } }); };
+  var viaJsQr = function () { withJsQr(function () { if (!window.jsQR) return viaZxing(); var w = Math.min(1200, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth), cv = document.createElement('canvas'); cv.width = w; cv.height = h; var cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, w, h); var r = window.jsQR(cx.getImageData(0, 0, w, h).data, w, h); if (r && r.data) done(r.data); else viaZxing(); }); };
+  img.onload = function () {
+    if (window.BarcodeDetector) { var det; try { det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'code_39', 'upc_a'] }); } catch (e) { det = new BarcodeDetector(); } det.detect(img).then(function (r) { if (r && r.length) done(r[0].rawValue); else viaJsQr(); }, viaJsQr); }
+    else viaJsQr();
+  };
+  img.onerror = fail; img.src = url;
+}
 function scanCamera() {
   var vid = $('#scv');
-  if (!vid || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { toast(pkT('no_camera', 'No camera here: type the code'), 'error'); return; }
+  if (!vid || scanFramed() || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { scanAskPhoto(); return; }   /* Drop 19.27 */
   navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (stream) {
     if (!$('#scv')) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
     vid.srcObject = stream; vid.style.display = 'block'; try { vid.play(); } catch (e) {}
@@ -5070,12 +5090,12 @@ function scanCamera() {
       var cv = document.createElement('canvas'), cx = cv.getContext('2d');
       var tick = function () {
         if (!live) return;
-        if (vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; cx.drawImage(vid, 0, 0); var im = cx.getImageData(0, 0, cv.width, cv.height), r = window.jsQR(im.data, im.width, im.height); if (r && r.data) { found(r.data); return; } }
+        if (vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; cx.drawImage(vid, 0, 0); var im = cx.getImageData(0, 0, cv.width, cv.height), r = window.jsQR ? window.jsQR(im.data, im.width, im.height) : null; if (r && r.data) { found(r.data); return; } }
         timer = setTimeout(tick, 300);
       };
       tick();
     });
-  }, function () { toast(pkT('no_camera', 'No camera here: type the code'), 'error'); });
+  }, function () { scanSay(pkT('no_camera', 'No camera here: type the code'), true); var r = $('#scmsg'); if (r) r.insertAdjacentHTML('afterend', '<button class="btn ghost" onclick="scanAskPhoto()">' + ms('add_a_photo') + esc(pkT('photo', 'Take a photo of the code')) + '</button>'); });
 }
 function scanBtn(onclick, label) { return '<button class="btn ghost noprint" onclick="' + onclick + '">' + ms('qr_code_scanner') + esc(label || I('scan').caption) + '</button>'; }
 function scanFlash(el) { if (!el) return; el.scrollIntoView({ block: 'center' }); el.style.outline = '3px solid var(--brand)'; setTimeout(function () { el.style.outline = ''; }, 1800); var f = el.querySelector('input'); if (f) f.focus(); }
