@@ -51,7 +51,7 @@ if (target === 'sim') {
 const LIMIT = 12000, started = nowIst();
 const stateFile = path.join(outDir, path.basename(file, '.js') + '-' + target + '.state.json');
 const wired = steps.map(wire);
-let results = [], runId = path.basename(file, '.js').replace(/[^w-]/g, '') + '-' + stamp() + '-' + Math.random().toString(36).slice(2, 8), i = 0, stoppedAt = null;
+let results = [], runId = path.basename(file, '.js').replace(/[^\w-]/g, '') + '-' + stamp() + '-' + Math.random().toString(36).slice(2, 8), i = 0, stoppedAt = null;
 if (opt('resume')) {
   if (target === 'sim') { console.log('The simulator starts empty each run: --resume is for the test copy.'); process.exit(2); }
   const st = JSON.parse(fs.readFileSync(stateFile, 'utf8')); results = st.results; runId = st.runId; i = st.next;
