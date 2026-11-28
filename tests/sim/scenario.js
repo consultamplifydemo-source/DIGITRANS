@@ -1,6 +1,6 @@
 // The scenario engine (src/Scenario.gs): runs steps through api() for the scenario runner, guarded so it never runs on the demo,
 // only for the script's owner, with the run's state kept inside the script so a resumed run repeats no save.
-const { check, done } = require('./lib.js');
+const { check, signInAs, done } = require('./lib.js');
 const run = b => JSON.parse(scenarioRun(b));
 let n = 0; const rid = () => 'test-run-' + (++n);
 const steps = [
@@ -15,6 +15,10 @@ check('refused without ALLOW_SCENARIOS', !run({ runId: rid(), steps }).ok);
 PropertiesService.getScriptProperties().setProperty('ALLOW_SCENARIOS', 'yes');
 check('refused on the demo outside the simulator (no owner calling)', !run({ runId: rid(), steps }).ok);
 global.DT_SIM_ = true;
+const dtUser = () => Store.find('mdm.user', u => u.login === 'digitrans.admin')[0], hashBefore = dtUser().pin_hash;
+const fresh = run({ runId: rid(), steps: [{ id: 'm', as: 'dt', do: 'me', with: {} }] });
+check('the DigiTrans account on its one-time PIN is refused, its PIN left alone', fresh.results[0].ok === false && /one-time PIN/.test(fresh.results[0].errors[0].message) && dtUser().pin_hash === hashBefore && dtBool_(dtUser().must_change_secret), fresh.results[0]);
+signInAs('digitrans.admin', '246810', '730519');   // as a person does on the screen
 check('a run needs an id', /runId/.test(run({ steps }).error));
 const R1 = rid(); let r = run({ runId: R1, steps }), res = r.results || [];
 check('every step ran', res.length === 6 && res.every(x => x.ok) && r.next === null && r.done === 5, r);

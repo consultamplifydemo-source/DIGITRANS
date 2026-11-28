@@ -23,7 +23,8 @@ let callEngine, where = null;
 if (target === 'sim') {
   const log = console.log, argv = process.argv; console.log = () => {}; process.argv = argv.slice(0, 2);   // run.js reads extra arguments as source files
   process.env.DT_DOCS = '1'; process.env.DT_PV = '1';   // keep the party settings as a real system has them
-  require('../sim/lib.js');   // a fresh simulated system: setupAll twice, every library file and the engine
+  const { signInAs } = require('../sim/lib.js');   // a fresh simulated system: setupAll twice, every library file and the engine
+  signInAs('digitrans.admin', '246810', '730519');   // the DigiTrans account sets its own PIN first, as a person does
   console.log = log; process.argv = argv;
   global.DT_SIM_ = true; PropertiesService.getScriptProperties().setProperty('ALLOW_SCENARIOS', 'yes');
   where = { client: 'simulator', dd: DT.DD_VERSION };

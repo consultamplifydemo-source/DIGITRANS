@@ -65,6 +65,8 @@ function scToken_(login, tokens) {
   Store.scope(null);
   var u = login === 'dt' ? Store.find('mdm.user', function (x) { return dtBool_(x.is_protected); })[0] : (Auth.find(login) || {}).user;
   if (!u || u.status !== 'active') throw new Error('No active user ' + login);
+  // the DigiTrans account belongs to a person: its PIN is never set by the runner (a one-time PIN would be replaced by one nobody knows)
+  if (dtBool_(u.is_protected) && dtBool_(u.must_change_secret)) throw new Error('The DigiTrans account here still has its one-time PIN: sign in once on the screen and set your own PIN, then run again.');
   var co = Auth.pick(u, '') || {};
   var who = { id: u.id, companyId: co.id || '', branchId: u.default_branch_id || u.branch_id, modules: { CORE: true }, sessionRef: '', can: function () { return false; } };
   Tx.run('sign_in', who, function (tx) { tx.update('mdm.user', u.id, { last_login_at: new Date() }); tx.log('mdm.user', u.id, 'sign_in', 'Signed in by the scenario runner'); });
