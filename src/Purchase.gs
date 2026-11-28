@@ -564,10 +564,10 @@ function apiPoGet_(p, user) {
     terms: Store.all('mdm.payment_term').map(function (t) { return { id: t.id, name: t.name, days: dtNum_(t.days) }; }),
     quotesAbove: dtPSetting_(user, 'purchase.quotes_above', 50000), minQuotes: dtPSetting_(user, 'purchase.min_quotes', 3), spotQuotes: dtPSetting_(user, 'purchase.spot_min_quotes', 3),
     tracks: tracks.allowed, defaultTrack: tracks.dflt,
-    contracts: Store.find('purchase.vendor_contract', function (c) { return c.status === 'active' && dtDay_(c.valid_to) >= dtDay_(); }).reduce(function (a, c) {
-      Store.find('purchase.rate_contract_line', function (l) { return l.vendor_contract_id === c.id; }).forEach(function (l) { a.push({ vendorId: c.vendor_party_id, itemId: l.item_id, rate: dtNum_(l.rate), no: c.contract_no }); });
-      return a;
-    }, []),
+    contracts: (function () {   // Drop 19.40: the contract lines read once (each active contract scanned them before)
+      var live = {}; Store.find('purchase.vendor_contract', function (c) { return c.status === 'active' && dtDay_(c.valid_to) >= dtDay_(); }).forEach(function (c) { live[c.id] = c; });
+      return Store.find('purchase.rate_contract_line', function (l) { return !!live[l.vendor_contract_id]; }).map(function (l) { var c = live[l.vendor_contract_id]; return { vendorId: c.vendor_party_id, itemId: l.item_id, rate: dtNum_(l.rate), no: c.contract_no }; });
+    })(),
     vendorItems: Store.all('mdm.vendor_item').map(function (x) { return { vendorId: x.vendor_party_id, itemId: x.item_id, preference: dtNum_(x.preference) }; }),
     emergencyApprovers: Store.find('mdm.user', function (u) { return u.status === 'active' && !dtBool_(u.is_protected) && u.id !== user.id; }).filter(function (u) {
       return Auth.context(u, Store.get('mdm.company', user.companyId), '').can('purchase.purchase_order.emergency');

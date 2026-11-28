@@ -152,10 +152,11 @@ function dtQuoteScores_(user, rows, wIn) {
 
 // ---------------------------------------------------------------- RFQs
 function apiRfqs_(p, user) {
+  var nq = {}; Store.find('purchase.supplier_quote', function (q) { return q.rfq_id && q.status !== 'withdrawn'; }).forEach(function (q) { nq[q.rfq_id] = (nq[q.rfq_id] || 0) + 1; });   // Drop 19.40: counted once, not per RFQ
   return Store.find('purchase.rfq', function (x) { return x.company_id === user.companyId && (!p.status || x.status === p.status); }).map(function (x) {
     var r = x.purchase_request_id ? Store.get('purchase.purchase_request', x.purchase_request_id) : null;
     return { id: x.id, no: x.rfq_no, request: r ? r.pr_no : '', replyBy: x.reply_by, vendors: JSON.parse(x.vendor_party_ids || '[]').length,
-      quotes: Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === x.id && q.status !== 'withdrawn'; }).length, status: x.status };
+      quotes: nq[x.id] || 0, status: x.status };
   }).sort(function (a, b) { return String(b.no).localeCompare(String(a.no)); });
 }
 function apiRfqGet_(p, user) {
