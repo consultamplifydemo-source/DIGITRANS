@@ -16,6 +16,9 @@ var SALES_ACTIONS = {
   'approvals.decide': { any: ['wf.approval_request.approve', 'mdm.party.expiry_exception'], fn: apiApprovalDecide_ },   // the step's assignee is checked
   'deliveries.pending': { p: 'sales.delivery.create', fn: apiDeliveriesPending_ },
   'deliveries.create': { p: 'sales.delivery.create', fn: apiDeliveryCreate_ },
+  'deliveries.sent': { p: 'sales.delivery.create', fn: function (p, u) { return apiDeliveriesSent_(p, u); } },
+  'deliveries.confirm': { p: 'sales.delivery.create', fn: function (p, u) { return apiDeliveryConfirm_(p, u); } },
+  'deliveries.podFile': { any: ['sales.delivery.create', 'sales.sales_order.view'], fn: function (p, u) { var d = Store.get('sales.delivery', p.id); if (!d || d.company_id !== u.companyId) throw new DtError('not_found', 'Not found'); return dtWkFileOut_(dtWkJson_(d.pod_files), p.fileId); } },
   'invoices.pending': { p: 'sales.invoice.create', fn: apiInvoicesPending_ },
   'invoices.create': { p: 'sales.invoice.issue', fn: apiInvoiceCreate_ },
   'invoices.list': { p: 'sales.invoice.view', fn: apiInvoices_ },
@@ -551,6 +554,28 @@ function apiApprovalDecide_(p, user) {
 }
 
 // ---------------------------------------------------------------- deliveries
+/* ---------------------------------------------------------------- Drop 19.21: confirming that goods reached the customer */
+/** Deliveries sent and not yet confirmed (counter sales are handed over at once, so they are left out), and those confirmed in the last 7 days. */
+function apiDeliveriesSent_(p, user) {
+  if (user.modules.X1 === false) throw new DtError('module_off', 'msg.module_off');
+  var pos = {}; if (Config.has('sales.pos_bill')) Store.find('sales.pos_bill', function (b) { return b.company_id === user.companyId; }).forEach(function (b) { var iv = Store.get('sales.invoice', b.invoice_id); if (iv && iv.sales_order_id) pos[iv.sales_order_id] = true; });
+  var since = dtAddDays_(dtDay_(), -7), names = dtNames_(), row = function (d) { var o = Store.get('sales.sales_order', d.sales_order_id) || {}; return { id: d.id, version: d.version, no: d.delivery_no, date: d.dispatched_at, orderNo: o.so_no || '', customer: o.customer_party_id ? dtParty_(o.customer_party_id).name : '', vehicle: d.vehicle_no || '', status: d.status, deliveredOn: d.delivered_on ? dtYmd_(d.delivered_on) : '', receivedBy: d.received_by || '', by: names[d.delivered_confirmed_by] || '', files: dtWkFilesShow_(d.pod_files) }; };
+  var mine = Store.find('sales.delivery', function (d) { return d.company_id === user.companyId && d.delivery_kind === 'goods' && !pos[d.sales_order_id]; });
+  return { sent: mine.filter(function (d) { return d.status === 'dispatched'; }).sort(function (a, b) { return new Date(b.dispatched_at) - new Date(a.dispatched_at); }).slice(0, 100).map(row),
+    done: mine.filter(function (d) { return d.status === 'delivered' && d.delivered_on && dtDay_(d.delivered_on) >= since; }).sort(function (a, b) { return new Date(b.delivered_on) - new Date(a.delivered_on); }).slice(0, 30).map(row), today: dtYmd_(dtDay_()) };
+}
+/** deliveries.confirm {id, version, receivedBy, date, files}: the goods reached the customer; the signed challan's photo is kept. */
+function apiDeliveryConfirm_(p, user) {
+  var d = Store.get('sales.delivery', p.id), errs = []; if (!d || d.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
+  if (d.status !== 'dispatched') throw new DtError('invalid', 'This delivery is already ' + dtOptLabel_(d.status).toLowerCase());
+  var on = p.date ? dtDateIn_(p.date) : dtDay_(), who = String(p.receivedBy || '').trim();
+  if (!on || on === 'bad' || on > dtDay_()) errs.push({ field: 'date', message: 'A day up to today' }); else if (d.dispatched_at && on < dtDay_(d.dispatched_at)) errs.push({ field: 'date', message: 'Not before it was sent' });
+  if (!who) errs.push({ field: 'receivedBy', message: 'msg.required' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var made = dtWkFiles_(p.files);
+  dtWkSave_(made, function () { Tx.run('delivery_confirm', user, function (tx) { tx.update('sales.delivery', d.id, { status: 'delivered', delivered_on: on, received_by: who.slice(0, 120), pod_files: made, delivered_confirmed_by: user.id }, p.version); }); });
+  return apiDeliveriesSent_({}, user);
+}
 function apiDeliveriesPending_(p, user) {
   if (user.modules.X1 === false) throw new DtError('module_off', 'msg.module_off');
   var items = {}; Store.all('mdm.item').forEach(function (i) { items[i.id] = i; });

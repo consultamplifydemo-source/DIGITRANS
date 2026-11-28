@@ -909,8 +909,11 @@ t("sales","delivery","Delivery","D3","X1",True,True,"none","delivery_no","branch
  "lr_no|text||||||",
  "eway_bill_no|text||||C2||Required above the limit",
  "delivery_kind|text|Y||goods,service_completion,milestone,job_work_return|||",
- "proof_of_delivery_document_id|uuid||hr.document||C11||",
+ "proof_of_delivery_document_id|uuid||hr.document||C11||Not used: see pod_files",
  "delivered_on|date||||||",
+ "received_by|text||||||Drop 19.21: who took the goods at the customer's",
+ "pod_files|jsonb||||||Drop 19.21: photos of the signed challan [{fileId, name, mime, kb}]",
+ "delivered_confirmed_by|uuid||mdm.user||||Drop 19.21",
  "status|text|Y||picked,dispatched,delivered,returned|||",
 ], unique="company_id,delivery_no")
 t("sales","delivery_line","Delivery line","D3","X1",True,True,"none","","branch",False,[

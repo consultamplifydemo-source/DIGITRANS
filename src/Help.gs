@@ -596,7 +596,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Not enough stock', 'Send what is there. The rest stays due on the order, and the store can ask to buy the shortage.'],
-      ['An order is missing from the list', 'Orders appear only once they are confirmed: approved where needed and cleared for credit.']
+      ['An order is missing from the list', 'Orders appear only once they are confirmed: approved where needed and cleared for credit.'],
+      ['Did the goods reach the customer?', 'Deliveries sent are listed under Sent, to confirm delivered. When the goods reach the customer, tap Delivered, enter who received them and the day, and attach a photo of the challan they signed. The delivery is then shown as delivered for a week here, and the photo can be opened again by sales. A delivery cannot be confirmed before the day it was sent, or twice.', []]
     ],
     rel: ['order', 'bill', 'stock'] },
 
@@ -2790,7 +2791,8 @@ var HELP_HOWTO = [
   { id: 'h_add_bank', topic: 'coa', step: 'Adding a bank account, and overdraft or cash credit limits', q: 'How do I add a new bank account?', kw: 'bank account add overdraft cash credit limit ifsc' },
   { id: 'h_task_after', topic: 'tasks', step: 'A task that waits for another', q: 'How do I make a task start only after another is done?', kw: 'task after depends wait before order sequence project' },
   { id: 'h_pos_park', topic: 'pos', step: 'A customer steps aside before paying', q: 'How do I keep a sale aside and serve the next customer?', kw: 'park hold pause aside next customer counter' },
-  { id: 'h_bud_move', topic: 'budgets', step: 'Moving budget from one ledger to another', q: 'How do I move budget from one expense to another?', kw: 'budget move transfer reallocate ledger shift' }
+  { id: 'h_bud_move', topic: 'budgets', step: 'Moving budget from one ledger to another', q: 'How do I move budget from one expense to another?', kw: 'budget move transfer reallocate ledger shift' },
+  { id: 'h_pod', topic: 'deliver', step: 'Did the goods reach the customer?', q: 'How do I record that the customer received the goods?', kw: 'delivered received proof pod signed challan photo' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

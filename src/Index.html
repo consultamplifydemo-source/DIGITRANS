@@ -1612,7 +1612,13 @@ function decide(i, decision) {
 }
 
 /* ---------------- deliver ---------------- */
-PAGES.deliver = function () { call('deliveries.pending', {}, function (rows) { S.dpend = rows; drawDeliver(); }); };
+PAGES.deliver = function () { call('deliveries.pending', {}, function (rows) { S.dpend = rows; drawDeliver(); dvSentLoad(); }); };
+/* Drop 19.21: deliveries sent, to confirm as delivered with who took them and a photo of the signed challan */
+function dvSentLoad() { quietCall('deliveries.sent', {}, function (d) { S.dvs = d; dvSentDraw(); }); }
+function dvSentDraw() { var d = S.dvs, box = $('#dv_sent'); if (!box || !d) return; box.innerHTML = (d.sent.length ? '<div class="card list"><b class="row">' + ms('local_shipping') + '<span class="grow">' + esc(T('dv.sent', 'Sent, to confirm delivered')) + '</span><span class="chip">' + d.sent.length + '</span></b>' + d.sent.map(function (x, i) { return '<div class="item"><span class="grow"><b>' + esc(x.customer) + '</b><br><span class="muted">' + esc(x.no) + ' · ' + esc(x.orderNo) + ' · ' + fdate(x.date) + (x.vehicle ? ' · ' + esc(x.vehicle) : '') + '</span></span><button class="btn ghost" onclick="dvConfirm(' + i + ')">' + ms('task_alt') + esc(T('dv.delivered', 'Delivered')) + '</button></div>'; }).join('') + '</div>' : '') +
+  (d.done.length ? '<div class="card list"><b>' + esc(stText('delivered')) + '</b>' + d.done.map(function (x) { return '<div class="item" style="flex-direction:column;align-items:stretch"><span><b>' + esc(x.customer) + '</b> · ' + esc(x.no) + '</span><span class="muted">' + fdate(x.deliveredOn) + ' · ' + esc(T('dv.received_by', 'Received by')) + ' ' + esc(x.receivedBy) + ' · ' + esc(x.by) + '</span>' + wkFileLinks(x.files, 'deliveries.podFile', { id: x.id }) + '</div>'; }).join('') + '</div>' : ''); }
+function dvConfirm(i) { var x = S.dvs.sent[i]; S.dvI = i; openModal(x.customer + ' · ' + x.no, 'task_alt', fld('dv_who', T('dv.received_by', 'Received by'), '', '', 'receivedBy') + fld('dv_on', T('field.date', 'Date'), S.dvs.today, ' type="date" max="' + S.dvs.today + '"', 'date') + '<b>' + esc(T('dv.pod', 'Photo of the signed challan')) + '</b><div class="row">' + wkFileBox() + '</div><button class="btn" onclick="saveDvConfirm()">' + ms('task_alt') + esc(T('dv.delivered', 'Delivered')) + '</button>'); }
+function saveDvConfirm() { var x = S.dvs.sent[S.dvI]; call('deliveries.confirm', { id: x.id, version: x.version, receivedBy: v('dv_who'), date: v('dv_on'), files: S.wkF }, function (d) { closeModal(); S.dvs = d; dvSentDraw(); toast(T('msg.saved', 'Saved'), 'task_alt'); }); }
 function drawDeliver() {
   var rows = S.dpend;
   $('#app').innerHTML = bar(I('deliver').caption, 'local_shipping', true) + '<main>' + (rows.length ? rows.map(function (o, i) {
@@ -1625,7 +1631,7 @@ function drawDeliver() {
           (l.batch ? lotLine('dl' + i + '_' + j, l.itemId, o.loc, 'dq' + i + '_' + j, o.customerId, l.factor) + (o.minLife ? '<span class="muted">' + ms('event_available', 'font-size:16px') + ' ' + esc(T('field.min_shelf_life_pct', 'Least shelf life left (%)')) + ': ' + o.minLife + ' %</span>' : '') : '') + '</div>';
       }).join('') + fld('dv' + i, T('field.vehicle', 'Vehicle number'), '', ' autocapitalize="characters"', 'vehicle_no') + '<div id="dck' + i + '" data-f="checks"></div>' +
       '<button class="btn" onclick="sendDelivery(' + i + ')">' + ms('local_shipping') + esc(I('send').caption) + '</button></div>';
-  }).join('') : '<div class="card" style="align-items:center;padding:32px">' + ms('task_alt', 'font-size:56px;color:#2F6B27') + '<b>' + esc(T('msg.nothing_to_send', 'Nothing to send')) + '</b></div>') + '</main>';
+  }).join('') : '<div class="card" style="align-items:center;padding:32px">' + ms('task_alt', 'font-size:56px;color:#2F6B27') + '<b>' + esc(T('msg.nothing_to_send', 'Nothing to send')) + '</b></div>') + '<div id="dv_sent"></div></main>'; dvSentDraw();
   // dispatch checklists in force for each order (Drop 7)
   rows.forEach(function (o, i) {
     call('checks.for', { kind: 'dispatch', itemIds: o.lines.map(function (l) { return l.itemId; }).filter(Boolean), partyId: o.partyId || '' }, function (r) {
