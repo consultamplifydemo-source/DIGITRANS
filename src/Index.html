@@ -1253,7 +1253,9 @@ function saveItem() {
   // Drop 17.8: the fields an item cannot do without are checked here first and shown in red; nothing is sent until they are filled
   var need = [['t_name', 'name'], ['t_uom', 'base_uom'], ['t_hsn', 'hsn_sac'], ['t_tax', 'tax_code_id'], ['t_cat', 'item_category_id']].filter(function (x) { var e = $('#' + x[0]); return e && !e.disabled && !String(e.value || '').trim(); });
   if (need.length) { showErrors(need.map(function (x) { return { field: x[1], message: T('msg.required', 'This is needed') }; })); toast(T('msg.fill_red', 'Fill in the fields marked in red') + ': ' + need.map(function (x) { return fieldName(x[1]); }).join(', '), 'error'); return; }
-  call('items.save', p, function (d) { S.item = d; toast(T('msg.saved', 'Saved')); render(); lockSaved(document.querySelector('main .btn[onclick="saveItem()"]')); });
+  call('items.save', p, function (d) {
+    if (d.same) { if (confirm(T('msg.item_same', 'There is already an item with this name:') + '\n\n' + d.same.map(function (x) { return x.name + (x.code ? ' (' + x.code + ')' : '') + ' · ' + opt(x.status); }).join('\n') + '\n\n' + T('msg.item_same_ok', 'Add this one as well?'))) { p.confirmSame = true; call('items.save', p, function (d2) { S.item = d2; toast(T('msg.saved', 'Saved')); render(); }); } return; }   /* Drop 19.39 */
+    S.item = d; toast(T('msg.saved', 'Saved')); render(); lockSaved(document.querySelector('main .btn[onclick="saveItem()"]')); });
 }
 function verifyTax() {
   var i = S.item.item;
@@ -4186,10 +4188,14 @@ function saveQuickItem() {
   var p = { kind: $('#qi_s').classList.contains('on') ? 'service' : 'goods', name: v('qi_name'), item_category_id: v('qi_cat'), base_uom: v('qi_uom'), hsn_sac: v('qi_hsn'), tax_code_id: v('qi_tax'), purchase_rate: v('qi_prate') };
   if ($('#qi_rate')) p.rate = v('qi_rate');
   call('items.save', p, function (d) {
-    var i = d.item, tax = (S.qiL.taxes.filter(function (t) { return t.id === i.tax_code_id; })[0] || {});
-    closeModal(); toast(T('msg.saved', 'Saved') + ': ' + i.name, 'inventory_2');
-    S.qiDone && S.qiDone({ id: i.id, name: i.name, code: i.code, uom: i.base_uom, kind: i.kind, rate: Number(i.purchase_rate) || null, stdRate: Number(i.purchase_rate) || null, gst: tax.rate != null ? tax.rate : null, taxOk: i.tax_status === 'verified', sellRate: i.rate });
+    if (d.same) { if (confirm(T('msg.item_same', 'There is already an item with this name:') + '\n\n' + d.same.map(function (x) { return x.name + (x.code ? ' (' + x.code + ')' : ''); }).join('\n') + '\n\n' + T('msg.item_same_ok', 'Add this one as well?'))) { p.confirmSame = true; call('items.save', p, quickItemSaved); } return; }   /* Drop 19.39 */
+    quickItemSaved(d);
   });
+}
+function quickItemSaved(d) {
+  var i = d.item, tax = (S.qiL.taxes.filter(function (t) { return t.id === i.tax_code_id; })[0] || {});
+  closeModal(); toast(T('msg.saved', 'Saved') + ': ' + i.name, 'inventory_2');
+  S.qiDone && S.qiDone({ id: i.id, name: i.name, code: i.code, uom: i.base_uom, kind: i.kind, rate: Number(i.purchase_rate) || null, stdRate: Number(i.purchase_rate) || null, gst: tax.rate != null ? tax.rate : null, taxOk: i.tax_status === 'verified', sellRate: i.rate });
 }
 
 /* A new customer or vendor from inside an order, with the documents the company needs. role: 'customer' | 'vendor'. */

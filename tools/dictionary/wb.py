@@ -3981,6 +3981,8 @@ UI_TEXT = [
  ("bill.remind_text", "Bill {no} of {date}: {due} is due{by}. Thank you.", "बिल {no}, {date}: {due} बाकी है{by}। धन्यवाद।", "ബിൽ {no}, {date}: {due} ബാക്കിയുണ്ട്{by}. നന്ദി."),
  ("bill.remind_by", " by {date}", " ({date} तक)", " ({date} വരെ)"),
  ("bill.remind_upi", "Pay by UPI: {link}", "UPI से भुगतान: {link}", "UPI വഴി പണമടയ്ക്കുക: {link}"),
+ ("msg.item_same", "There is already an item with this name:", "इस नाम का सामान पहले से है:", "ഈ പേരിൽ ഒരു ഇനം ഇതിനകം ഉണ്ട്:"),
+ ("msg.item_same_ok", "Add this one as well?", "यह भी जोड़ें?", "ഇതും ചേർക്കണോ?"),
  ("tk.need_check", "I check it before it is closed", "बंद होने से पहले मैं जाँचूँगा/जाँचूँगी", "അടയ്ക്കും മുമ്പ് ഞാൻ പരിശോധിക്കും"),
  ("tk.watchers", "Also tell", "इन्हें भी बताएँ", "ഇവരെയും അറിയിക്കുക"),
  ("tk.checklist", "Checklist, one point on each line", "जाँच सूची, हर पंक्ति में एक बात", "ചെക്ക്‌ലിസ്റ്റ്, ഓരോ വരിയിലും ഒന്ന്"),

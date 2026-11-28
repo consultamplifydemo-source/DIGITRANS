@@ -10,7 +10,7 @@ var MASTER_ACTIONS = {
   'items.list': { p: 'mdm.item.view', fn: apiItems_ },
   'items.reprice': { any: ['mdm.price_list_item.create', 'mdm.price_list_item.edit'], fn: function (p, u) { return apiItemsReprice_(p, u); } },
   'items.get': { p: 'mdm.item.view', fn: apiItemGet_ },
-  'items.save': { fn: apiItemSave_ },   // create, edit, or (Accounts) tax only: checked inside
+  'items.save': { fn: function (p, u) { p._askSame = true; return apiItemSave_(p, u); } },   // Drop 19.39: from the screen, a new item with an existing name is asked about first   // create, edit, or (Accounts) tax only: checked inside
   'hsn.list': { p: 'mdm.hsn_sac.view', fn: apiHsnList_ },
   'hsn.save': { p: 'mdm.item.tax.edit', fn: apiHsnSave_ },
   'items.verifyTax': { p: 'mdm.item.tax.edit', fn: apiItemVerifyTax_ },
@@ -554,6 +554,12 @@ function apiItemGet_(p, user) {
 function apiItemSave_(p, user) {
   var taxOnly = !!p.id && !user.can('mdm.item.edit') && user.can('mdm.item.tax.edit');
   if (p.id ? !user.can('mdm.item.edit') && !taxOnly : !user.can('mdm.item.create')) throw new DtError('no_access', 'msg.no_access');
+  // Drop 19.39: a new item named like one there already (letters and digits only, any case) is not saved until the person says so
+  if (p._askSame && !p.id && !p.confirmSame && String(p.name || '').trim()) {
+    var nm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9ऀ-ൿ]+/g, ''); }, want = nm(p.name);
+    var same = want ? Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status !== 'archived' && nm(i.name) === want; }) : [];
+    if (same.length) return { same: same.slice(0, 5).map(function (i) { return { id: i.id, name: i.name, code: i.code || '', status: i.status }; }) };
+  }
   var errs = [], hsn = String(p.hsn_sac || '').replace(/\s/g, '');
   if (!p.name || !String(p.name).trim()) errs.push({ field: 'name', message: 'msg.required' });
   if (!/^\d{4}(\d{2})?(\d{2})?$/.test(hsn)) errs.push({ field: 'hsn_sac', message: 'HSN/SAC is 4, 6 or 8 digits' });
