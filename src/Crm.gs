@@ -271,7 +271,7 @@ function apiQuoteGet_(p, user) {
     waitingFor: q.status === 'awaiting_approval' && req ? Store.find('wf.approval_step', function (s) { return s.approval_request_id === req.id && !s.decision; }).map(function (s) { return names[s.assignee_user_id]; }) : [], approval: req ? req.status : '',
     seller: dtQuoteSeller_(q), canEdit: user.can('sales.quotation.edit') && (q.status === 'draft' || q.status === 'approved'), canSend: ed && live && !past, canOrder: live && !past && !!cu && user.can('sales.sales_order.create'), needsCustomer: live && !past && !cu, canRevise: user.can('sales.quotation.create') && ['quote_sent', 'expired', 'lost'].indexOf(q.status) >= 0,
     canLose: ed && ['approved', 'quote_sent', 'expired'].indexOf(q.status) >= 0, canCancel: ed && ['draft', 'approved'].indexOf(q.status) >= 0, canTakeBack: ed && q.status === 'awaiting_approval',
-    lines: dtQuoteLines_(q.id).map(function (x) { var it = items[x.item_id] || {}; return { item_id: x.item_id, item: it.name, note: x.note || '', hsn: it.hsn_sac || '', qty: dtNum_(x.qty), uom: x.uom_code, list_rate: dtNum_(x.list_rate), manual_discount_pct: dtNum_(x.manual_discount_pct), net_rate: dtNum_(x.net_rate), entered_price: dtNum_(x.entered_price), line_amount: dtNum_(x.line_amount), fx_amount: x.fx_amount === '' || x.fx_amount == null ? null : dtNum_(x.fx_amount), taxable: dtNum_(x.taxable_value), tax: dtNum_(x.tax_amount), gst: dtNum_(dtTaxCode_(x.tax_code_id).gst_rate) }; }) };
+    lines: dtQuoteLines_(q.id).map(function (x) { var it = items[x.item_id] || {}; return { id: x.id, optional: dtBool_(x.optional), item_id: x.item_id, item: it.name, note: x.note || '', hsn: it.hsn_sac || '', qty: dtNum_(x.qty), uom: x.uom_code, list_rate: dtNum_(x.list_rate), manual_discount_pct: dtNum_(x.manual_discount_pct), net_rate: dtNum_(x.net_rate), entered_price: dtNum_(x.entered_price), line_amount: dtNum_(x.line_amount), fx_amount: x.fx_amount === '' || x.fx_amount == null ? null : dtNum_(x.fx_amount), taxable: dtNum_(x.taxable_value), tax: dtNum_(x.tax_amount), gst: dtNum_(dtTaxCode_(x.tax_code_id).gst_rate) }; }) };
   return out;
 }
 function dtQuoteTo_(q) {
@@ -313,13 +313,17 @@ function apiCqSave_(p, user) {
   }
   var priced = dtPriceOrder_(user, cust || { party_id: '' }, cust ? null : String(l.state_code), p.lines, !!p.tax_inclusive, date), id = q ? q.id : '', out = {};
   if (fx) priced.lines.forEach(function (x, i) { if (fxAmt[i] === undefined) fxAmt[i] = Ledger.r2(x.amount / fx.rate); });
+  // Drop 19.7: an optional line is priced and printed but not in the totals (the discount check still counts it)
+  var opt = (p.lines || []).map(function (x) { return !!(x && x.optional); });
+  if (opt.length && opt.every(Boolean)) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'At least one item must be firm: not every line can be optional' }]);
+  if (opt.some(Boolean)) { priced.taxable = 0; priced.tax = 0; priced.lines.forEach(function (x, i) { if (opt[i]) return; priced.taxable += x.taxable; priced.tax += x.gst.total; }); priced.taxable = Ledger.r2(priced.taxable); priced.tax = Ledger.r2(priced.tax); priced.total = Ledger.r2(priced.taxable + priced.tax); }
   Tx.run(q ? 'quote_edit' : 'quote_create', user, function (tx) {
     var ch = { quote_date: date, valid_until: valid, lead_id: l ? l.id : '', customer_party_id: cust ? cust.party_id : '', tax_inclusive: !!p.tax_inclusive, place_of_supply: priced.pos, taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, terms: String(p.terms || '').trim(), note: String(p.note || '').trim(), status: 'draft', approval_id: '',
-      currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(fxAmt.reduce(function (t, x) { return t + x; }, 0) + priced.tax / fx.rate) : '' }, row;   // Drop 19.6
+      currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(fxAmt.reduce(function (t, x, i) { return opt[i] ? t : t + x; }, 0) + priced.tax / fx.rate) : '' }, row;   // Drop 19.6
     if (q) { row = tx.update('sales.quotation', q.id, ch, p.version); dtQuoteLines_(q.id).forEach(function (x) { tx.update('sales.quotation_line', x.id, { deleted_at: new Date() }); }); }
     else row = tx.insert('sales.quotation', Object.assign(ch, { quote_no: Numbers.next(tx, user, 'quotation', date), revision: 0 }));
     id = row.id;
-    var lines = priced.lines.map(function (x, i) { return tx.insert('sales.quotation_line', { quotation_id: id, line_no: i + 1, item_id: x.item.id, qty: x.qty, uom_code: x.uom, factor: x.factor, list_rate: x.list_rate, manual_discount_pct: x.pct, entered_price: x.entered, line_amount: x.amount, net_rate: x.net, tax_code_id: x.tax_code_id, taxable_value: x.taxable, tax_amount: x.gst.total, note: String((p.lines[i] || {}).note || '').trim(), fx_amount: fx ? fxAmt[i] : '' }); });
+    var lines = priced.lines.map(function (x, i) { return tx.insert('sales.quotation_line', { quotation_id: id, line_no: i + 1, item_id: x.item.id, qty: x.qty, uom_code: x.uom, factor: x.factor, list_rate: x.list_rate, manual_discount_pct: x.pct, entered_price: x.entered, line_amount: x.amount, net_rate: x.net, tax_code_id: x.tax_code_id, taxable_value: x.taxable, tax_amount: x.gst.total, note: String((p.lines[i] || {}).note || '').trim(), fx_amount: fx ? fxAmt[i] : '', optional: !!opt[i] }); });
     if (p.ready) out = dtQuoteReady_(tx, user, Object.assign({}, q || {}, row, ch, { id: id }), lines, priced);
   });
   var r = apiQuoteGet_({ id: id }, user); r.result = out; return r;
@@ -416,7 +420,7 @@ function apiQuoteOrder_(p, user) {
   // Drop 19.6: a quotation in a currency makes an order in the same currency, at the same rate, with the same amounts in it
   var fxq = q.currency_code && q.currency_code !== 'INR';
   var r = apiOrderSave_({ customerId: cu.id, quotationId: q.id, tax_inclusive: dtBool_(q.tax_inclusive), currency: fxq ? q.currency_code : '', fx_rate: fxq ? dtNum_(q.fx_rate) : '',
-    lines: dtQuoteLines_(q.id).map(function (l) { return { item_id: l.item_id, qty: dtNum_(l.qty), uom: l.uom_code, amount: fxq ? dtNum_(l.fx_amount) : dtNum_(l.line_amount) }; }) }, user);
+    lines: dtQuoteLines_(q.id).filter(function (l) { return !dtBool_(l.optional) || (p.optional || []).indexOf(l.id) >= 0; }).map(function (l) { return { item_id: l.item_id, qty: dtNum_(l.qty), uom: l.uom_code, amount: fxq ? dtNum_(l.fx_amount) : dtNum_(l.line_amount) }; }) }, user);   // Drop 19.7: optional lines only when chosen
   return { orderId: r.order.id, orderNo: r.order.no };
 }
 /** Checked when an order made from a quotation is first saved (Sales.gs). */

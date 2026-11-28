@@ -494,7 +494,8 @@ var HELP_TOPICS = [
       ['It is for a lead', 'Make the lead a customer first, then Make the order.', ['quoteView:x.order']],
       ['The discount was approved already', 'The order does not ask again while the price is not lower and the quantity not smaller.'],
       ['The order is cancelled', 'The quotation is open again.'],
-      ['A quotation in another currency', 'For a buyer abroad, pick the currency at the top: today\'s rate fills in (change it if agreed). Enter prices or amounts in that currency; they are before tax. The quotation and its PDF show the amounts in the currency and in rupees, and Make the order keeps the same currency, rate and amounts. The currency shows only when your company buys and sells in other currencies.', ['quoteForm:x.rate']]
+      ['A quotation in another currency', 'For a buyer abroad, pick the currency at the top: today\'s rate fills in (change it if agreed). Enter prices or amounts in that currency; they are before tax. The quotation and its PDF show the amounts in the currency and in rupees, and Make the order keeps the same currency, rate and amounts. The currency shows only when your company buys and sells in other currencies.', ['quoteForm:x.rate']],
+      ['Offering an item as an option', 'Tick Optional on a line: it is priced and printed, marked "Optional: not in the total", and the total leaves it out. When the customer accepts, Make the order asks which optional items they took; only those go on the order. At least one line must be firm.', []]
     ],
     tips: ['The days of validity and the printed terms are under Settings, Sales.'],
     rel: ['leads', 'order', 'approve'] },
@@ -2766,7 +2767,8 @@ var HELP_HOWTO = [
   { id: 'h_receipt', topic: 'pos', step: 'A small receipt for the counter printer', q: 'How do I print a small receipt at the counter?', kw: 'receipt thermal printer slip counter' },
   { id: 'h_bank_file', topic: 'queue', step: 'Paying many vendors at once through the bank', q: 'How do I pay many vendors at once through the bank?', kw: 'bank file bulk payment neft upload vendors' },
   { id: 'h_leads_excel', topic: 'leads', step: 'A list of leads from an exhibition or a website', q: 'How do I bring in a list of leads from Excel?', kw: 'leads excel import list exhibition' },
-  { id: 'h_quote_fx', topic: 'quotes', step: 'A quotation in another currency', q: 'How do I quote a buyer abroad in dollars?', kw: 'quotation dollar currency export foreign usd' }
+  { id: 'h_quote_fx', topic: 'quotes', step: 'A quotation in another currency', q: 'How do I quote a buyer abroad in dollars?', kw: 'quotation dollar currency export foreign usd' },
+  { id: 'h_quote_optional', topic: 'quotes', step: 'Offering an item as an option', q: 'How do I offer an item as an option in a quotation?', kw: 'optional item quotation extra add-on' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

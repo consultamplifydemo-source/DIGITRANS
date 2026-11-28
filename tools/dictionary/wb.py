@@ -3845,6 +3845,10 @@ UI_TEXT = [
  ("qt.terms", "Terms (printed)", "शर्तें (छपेंगी)", "വ്യവസ്ഥകൾ (അച്ചടിക്കും)"),
  ("qt.note", "Note for us (not printed)", "हमारे लिए नोट (नहीं छपेगा)", "നമുക്കുള്ള കുറിപ്പ് (അച്ചടിക്കില്ല)"),
  ("qt.line_note", "Note under this item (printed)", "इस आइटम के नीचे नोट (छपेगा)", "ഈ ഇനത്തിന് താഴെ കുറിപ്പ് (അച്ചടിക്കും)"),
+ # Drop 19.7: optional items on quotations
+ ("qt.optional", "Optional: offered, not in the total", "वैकल्पिक: पेश किया, कुल में नहीं", "ഐച്ഛികം: വാഗ്ദാനം, ആകെയിൽ ഇല്ല"),
+ ("qt.optional_short", "Optional: not in the total", "वैकल्पिक: कुल में नहीं", "ഐച്ഛികം: ആകെയിൽ ഇല്ല"),
+ ("qt.which_optional", "Which optional items did the customer take?", "ग्राहक ने कौन सी वैकल्पिक वस्तुएँ लीं?", "ഉപഭോക്താവ് ഏതെല്ലാം ഐച്ഛിക ഇനങ്ങൾ എടുത്തു?"),
  ("qt.ready", "Ready to send", "भेजने को तैयार", "അയയ്ക്കാൻ തയ്യാർ"),
  ("qt.email", "Send by e-mail", "ई-मेल से भेजें", "ഇ-മെയിലിൽ അയയ്ക്കുക"),
  ("qt.whatsapp", "WhatsApp", "WhatsApp", "WhatsApp"),

@@ -894,6 +894,7 @@ t("sales","quotation_line","Quotation line","D3","C3",True,False,"none","","comp
  "tax_amount|numeric(18,2)|Y|||||computed",
  "note|text||||||Printed under the item",
  "fx_amount|numeric(18,2)||||EXIM||Drop 19.6: the agreed line amount in the currency",
+ "optional|boolean||||||Drop 19.7: offered as an option: priced and printed, not in the total",
 ])
 t("sales","delivery","Delivery","D3","X1",True,True,"none","delivery_no","branch",False,[
  "delivery_no|text|Y|||||",

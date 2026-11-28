@@ -1,0 +1,55 @@
+// Drop 19.7 on screen, phone width, Hindi: a quotation with an optional line: ticking Optional takes it out of the total (₹14,160
+// instead of ₹15,340); the quotation marks it; Make the order asks which optional items the customer took.
+const { signInAs, addUser, party, editParty } = require('./lib.js');
+const fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const OUT = process.env.SHOTS || __dirname;
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+(async () => {
+  const dt = signInAs('digitrans.admin', '246810', '730519');
+  const acc = addUser(dt, 'Meera Accounts Manager', 'meera197u@demo.in', ['ACC_MGR']), acct = addUser(dt, 'Biju Accountant', 'biju197u@demo.in', ['ACCOUNTANT']);
+  const mgr = signInAs('anil197u@demo.in', ok(api('users.save', { name: 'Anil', login: 'anil197u@demo.in', roles: ['SALES_MGR'] }, dt), 'u').tempPin, '583920');
+  const g18 = Store.find('mdm.tax_code', t => Number(t.gst_rate) === 18)[0].id;
+  const item = (name, rate) => { const i = ok(api('items.save', { name, hsn_sac: '9403', tax_code_id: g18, base_uom: 'NOS', rate }, dt), name).item; ok(api('items.verifyTax', { id: i.id, version: i.version }, acct), 'v'); return i; };
+  const rack = item('Steel rack', 1000), lamp = item('Desk lamp', 500), desk = item('Office desk', 2000);
+  const cp = ok(api('parties.save', party({ name: 'Kochi Offices', phone: '9847019701' }), mgr), 'cust').party, cust = Store.find('mdm.customer', c => c.party_id === cp.id)[0];
+  ok(editParty(acc, cp.id, b => { b.customer.credit_limit = 1000000; b.customer.credit_status = 'open'; }), 'limit');
+  ok(api('user.language', { lang: 'hi' }, mgr), 'hi');
+  const b = await chromium.launch();
+  const results = [], errors = [];
+  const expect = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') + name + (cond || extra === undefined ? '' : '  ' + JSON.stringify(extra))); };
+  const finish = () => { results.forEach(r => console.log(r)); console.log('page errors:', errors.length ? errors : 'none'); };
+  process.on('unhandledRejection', e => { finish(); console.log(e.message.split('\n').slice(0, 3).join(' ')); console.log('UI FAILED'); process.exit(1); });
+  const src = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8');
+  const html = src.replace('<script>', `<script>
+  window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`);
+  const file = path.join(OUT, 'page197.html'); fs.writeFileSync(file, html);
+  const p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', e => errors.push(e.message));
+  await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t))));
+  const wait = (ms = 600) => p.waitForTimeout(ms);
+  const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await p.goto('file://' + file); await p.evaluate(() => sessionStorage.clear()); await p.goto('file://' + file); await wait(700);
+  await p.fill('#login', 'anil197u@demo.in'); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(1000);
+  await p.evaluate(() => qtNew()); await wait(1200);
+  await p.selectOption('#qf_pick', 'c:' + cust.id); await wait(500);
+  await p.evaluate(ids => { ids.forEach(x => addLine(x[0])); S.ordLines.forEach((l, i) => { l.qty = ids[i][1]; }); drawOrderLines(); }, [[rack.id, 10], [lamp.id, 2], [desk.id, 1]]); await wait(600);
+  let sum = await p.textContent('#osum');
+  expect('all three in the total: ₹15,340', /15,340/.test(sum), sum.slice(0, 200));
+  expect('each line has an Optional box, in Hindi', (await p.$$('input[id^="lo"]')).length === 3 && (await p.textContent('#olines')).indexOf('वैकल्पिक') >= 0);
+  await p.check('#lo1'); await wait(400); sum = await p.textContent('#osum');
+  expect('ticked Optional on the lamps: the total is ₹14,160', /14,160/.test(sum), sum.slice(0, 200));
+  expect('fits a phone', await fits()); await p.screenshot({ path: path.join(OUT, 'a197-1-form.png'), fullPage: true });
+  await p.evaluate(() => saveQt(true)); await wait(1500);
+  let t = await p.textContent('#app');
+  expect('the quotation marks the lamps optional', t.indexOf('वैकल्पिक: कुल में नहीं') >= 0, t.slice(0, 300));
+  await p.evaluate(() => qtOrder()); await wait(700);
+  t = await p.textContent('#modal');
+  expect('Make the order asks which optional items were taken', t.indexOf('ग्राहक ने कौन सी वैकल्पिक वस्तुएँ लीं?') >= 0 && t.indexOf('Desk lamp') >= 0, t.slice(0, 300));
+  await p.screenshot({ path: path.join(OUT, 'a197-2-order.png') });
+  await p.check('#modal input[type=checkbox]'); await p.click('#modal button.btn'); await wait(1800);
+  const so = Store.find('sales.sales_order', x => x.customer_party_id === cp.id)[0];
+  expect('the order has the lamps: ₹15,340', so && Number(so.total_value) === 15340, so && so.total_value);
+  finish(); await b.close();
+  const failed = results.filter(r => r.startsWith('FAIL')).length + errors.length;
+  console.log(failed ? 'UI FAILED' : 'UI PASSED'); process.exit(failed ? 1 : 0);
+})();
