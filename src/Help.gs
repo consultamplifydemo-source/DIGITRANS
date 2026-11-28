@@ -1588,7 +1588,8 @@ var HELP_TOPICS = [
       ['The app has become slow after some years', 'On Year end, set aside a closed year that ended more than a year ago. Nothing is deleted and old reports still open; Bring the old years back undoes it.'], ['An entry was forgotten in a locked month', 'The Accounts Manager opens the month again with a reason, and locks it after.'],
       ['The auditor wants a change after closing', 'Management opens the year again with a reason; make the entry, lock and close again.'],
       ['A recurring voucher was not made', 'The reason is shown beside it and sent to Accounts. Put it right and tap Start again.'],
-      ['The year carries no gratuity cost', 'Open Gratuity, pick the last day and tap Bring the provision up to date. Someone else in Accounts posts it; only the change is posted.']
+      ['The year carries no gratuity cost', 'Open Staff provisions, pick the last day under Gratuity and tap Bring the provision up to date. Someone else in Accounts posts it; only the change is posted.'],
+      ['Earned leave not yet taken is not in the books', 'Open Staff provisions and bring Leave encashment up to date for the last day. It counts earned leave and leave marked encashable, at the day\'s wages (wages ÷ 26, or ÷ 30 on calendar days); someone else in Accounts posts it, and only the change is posted.']
     ],
     tips: ['The new year and its files are made by themselves. Work goes on from 1 April while last year is still being finished.'],
     rel: ['vouchers', 'finals', 'fixed_assets'] },

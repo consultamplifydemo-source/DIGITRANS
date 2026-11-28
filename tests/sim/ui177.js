@@ -68,17 +68,17 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('GSTR-3B shows the credit taken back on goods lost', t.includes('Less: goods lost or written off'));
   expect('…and no line for bills unpaid 180 days while there are none', !t.includes('bills unpaid after 180 days'));
   expect('fits on GSTR-3B', await fits()); await p.screenshot({ path: path.join(OUT, 'a177-3-gstr3b.png'), fullPage: true });
-  await p.evaluate(() => { S.pe = { tab: 'gratuity' }; go('periodEnd'); }); await wait(900);
+  await p.evaluate(() => { S.pe = { tab: 'provisions' }; go('periodEnd'); }); await wait(900);
   t = await txt();
-  expect('Month and year end has a Gratuity tab with the working', (await p.$$eval('main .chips button', x => x.map(b => b.textContent))).includes('Gratuity') && t.includes('Owed to everyone still working') && t.includes('Provision in the books'));
+  expect('Month and year end has a Staff provisions tab with the working', (await p.$$eval('main .chips button', x => x.map(b => b.textContent))).includes('Staff provisions') && t.includes('Owed to everyone still working') && t.includes('Provision in the books'));
   expect('fits on Gratuity', await fits()); await p.screenshot({ path: path.join(OUT, 'a177-4-gratuity.png') });
 
   // ---------- Malayalam
   await p.evaluate(() => new Promise(res => call('user.language', { lang: 'ml' }, res)));
   await signIn('meera177u@demo.in', '583920');
-  await p.evaluate(() => { S.pe = { tab: 'gratuity' }; go('periodEnd'); }); await wait(900);
+  await p.evaluate(() => { S.pe = { tab: 'provisions' }; go('periodEnd'); }); await wait(900);
   t = await txt();
-  expect('Malayalam: the Gratuity tab in Malayalam', t.includes('ഗ്രാറ്റുവിറ്റി') && t.includes('ഇപ്പോൾ ജോലി ചെയ്യുന്ന എല്ലാവർക്കും നൽകേണ്ടത്'));
+  expect('Malayalam: Staff provisions in Malayalam', t.includes('ഗ്രാറ്റുവിറ്റി') && t.includes('ജീവനക്കാരുടെ കരുതലുകൾ') && t.includes('അവധി പണമാക്കൽ') && t.includes('ഇപ്പോൾ ജോലി ചെയ്യുന്ന എല്ലാവർക്കും നൽകേണ്ടത്'));
   expect('fits ml', await fits()); await p.screenshot({ path: path.join(OUT, 'a177-5-ml.png') });
 
   await b.close(); finish();

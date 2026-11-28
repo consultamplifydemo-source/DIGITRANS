@@ -3400,13 +3400,13 @@ t("fin","stock_nrv_line","Closing stock line","D2","C1",True,False,"none","","co
  "reason|text||||||",
 ])
 t("fin","provision_run","Provision worked out","D2","C1",True,False,"none","","company",False,[
- "kind|text|Y||gratuity|||Drop 17.7: the gratuity provision (AS 15)",
+ "kind|text|Y||gratuity,leave_encash|||Drop 17.7: the gratuity provision (AS 15); Drop 17.10: leave encashment",
  "as_on|date|Y|||||",
  "liability|numeric(18,2)|Y|||||computed: what is owed to everyone still working",
  "standing|numeric(18,2)|Y|||||computed: the provision in the books that day",
  "change_amount|numeric(18,2)|Y|||||computed: posted",
  "people|integer|Y|||||computed",
- "lines|jsonb|Y||||||Per person: service, wages, amount (seen only with payroll rights)",
+ "lines|jsonb|Y||||||Per person: service or leave days, wages, amount (seen only with payroll rights)",
  "raised_by|uuid|Y|mdm.user||||",
  "posted_by|uuid||mdm.user||||Not the person who raised it",
  "posted_at|timestamptz||||||",

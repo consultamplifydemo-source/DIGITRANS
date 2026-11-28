@@ -1133,6 +1133,8 @@ var DROP14_ = {
     ['5235', 'Production differences', 'Direct expenses', 'general', '', 'ledger.production_variance', 'PRD'],
     ['1497', 'Input GST held back (180 days)', 'Current assets', 'general', 'other_current_assets', 'ledger.itc_held', 'C2', 'no'],   // Drop 17.7
     ['2465', 'Provision for gratuity', 'Current liabilities', 'general', 'lt_provisions', 'ledger.gratuity_liability', 'C8', 'no'],
+    ['2475', 'Provision for leave encashment', 'Current liabilities', 'general', 'st_provisions', 'ledger.leave_liability', 'C8', 'no'],   // Drop 17.10
+    ['5425', 'Leave encashment', 'Indirect expenses', 'general', 'employee_benefits', 'ledger.leave_encash', 'C8'],
   ]
 };
 /** Drop 12.5 (step 52): [scheme, from, to, %, valid from, valid to]. */
