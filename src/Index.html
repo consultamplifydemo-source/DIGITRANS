@@ -1608,17 +1608,29 @@ function cancelOrder() {
 PAGES.approvals = function () { call('approvals.list', {}, function (rows) { S.appr = rows; drawApprovals(); }); };
 function drawApprovals() {
   var rows = S.appr;
-  $('#app').innerHTML = bar(T('page.approvals', 'Waiting for you'), 'thumb_up', true) + '<main>' + (rows.length ? rows.map(function (a, i) {
+  var bulk = rows.filter(function (a) { return !a.recommend; }).length > 1;   /* Drop 19.32 */
+  $('#app').innerHTML = bar(T('page.approvals', 'Waiting for you'), 'thumb_up', true) + '<main>' + (bulk ? '<button class="btn" id="ap_bulk" onclick="apBulk()" disabled>' + ms('done_all') + esc(T('ap.bulk', 'Approve the ticked')) + ' <span id="ap_n"></span></button>' : '') + (rows.length ? rows.map(function (a, i) {
     return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.title) + '</b><br><span class="muted">' + esc(a.waiver ? opt(a.order.kind || '') || a.order.no : a.order.no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
       '<div class="row">' + ms('storefront', 'color:#8A3B0B') + '<b>' + esc(a.order.customer) + '</b></div>' +
       (a.reason ? '<div class="banner bad">' + ms(a.waiver ? 'gpp_maybe' : a.expiry ? 'event_busy' : 'credit_card_off') + '<span>' + esc(a.reason) + '</span></div>' : '') +
       ((a.waiver || a.expiry) ? '<button class="linkbtn" onclick="openParty(\'' + a.party.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + ' · ' + esc(a.order.customer) + '</button>' : '') +
       '<div class="list">' + a.lines.map(function (l) { return '<div class="item"><span class="grow">' + esc(l.item) + '<br><span class="muted">' + l.qty + ' × ' + money(l.list) + '</span></span>' + (l.pct ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">−' + l.pct + '%</span>' : '') + '<b>' + money(l.net) + '</b></div>'; }).join('') + '</div>' +
-      fld('ac' + i, T('field.comment', 'Comment'), '', '', 'comment') +
+      fld('ac' + i, T('field.comment', 'Comment'), '', '', 'comment') + (bulk && !a.recommend ? chk('ab' + i, T('ap.tick', 'Approve with the others ticked'), false, ' onchange="apTicked()"') : '') +
       '<div class="row"><button class="btn ghost grow" style="color:#9A3412" onclick="decide(' + i + ',\'reject\')">' + ms('thumb_down') + esc(I('reject').caption) + '</button>' +
       '<button class="btn ghost grow" onclick="decide(' + i + ',\'return\')">' + ms('undo') + esc(T('action.send_back', 'Send back')) + '</button></div>' +
       '<button class="btn" onclick="decide(' + i + ',\'approve\')">' + ms(a.recommend ? 'recommend' : 'thumb_up') + esc(a.recommend ? T('action.recommend', 'Recommend to the owner') : I('approve').caption) + '</button></div>';
   }).join('') : '<div class="card" style="align-items:center;padding:32px">' + ms('task_alt', 'font-size:56px;color:#2F6B27') + '<b>' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</b></div>') + '</main>';
+}
+/* Drop 19.32: approve several at once: each ticked request in turn, as if its own Approve was tapped (comments typed go with it); one refused stops the rest */
+function apTicked() { var n = S.appr.filter(function (a, i) { return $('#ab' + i) && $('#ab' + i).checked; }).length, b = $('#ap_bulk'); if (b) { b.disabled = !n; $('#ap_n').textContent = n ? '(' + n + ')' : ''; } }
+function apBulk() {
+  var todo = S.appr.map(function (a, i) { return $('#ab' + i) && $('#ab' + i).checked ? { stepId: a.stepId, comment: v('ac' + i) } : null; }).filter(Boolean), done = 0;
+  var next = function () {
+    var t = todo.shift(); if (!t) { drawApprovals(); toast(T('msg.approved', 'Approved') + ' · ' + done, 'thumb_up'); return; }
+    var a = S.appr.filter(function (x) { return x.stepId === t.stepId; })[0]; if (!a) return next();
+    call('approvals.decide', { stepId: a.stepId, version: a.version, decision: 'approve', comment: t.comment }, function (d) { S.appr = d.waiting; if (S.me) S.me.waiting = d.waiting.length; done++; next(); }, function (errs) { drawApprovals(); showErrors(errs); });
+  };
+  next();
 }
 function decide(i, decision) {
   var a = S.appr[i];

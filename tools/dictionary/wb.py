@@ -3973,6 +3973,8 @@ UI_TEXT = [
  ("ev.rank", "Rank", "क्रम", "സ്ഥാനം"),
  ("ev.save_weights", "Use these weights", "ये भार लगाएँ", "ഈ വെയ്റ്റുകൾ ഉപയോഗിക്കുക"),
  ("ev.rule", "Landed cost decides; the secondary score is shown beside it. Choosing another quote needs a reason.", "पहुँच लागत निर्णय करती है; द्वितीयक अंक साथ में दिखते हैं। दूसरा कोटेशन चुनने पर कारण चाहिए।", "ലാൻഡഡ് കോസ്റ്റ് തീരുമാനിക്കുന്നു; രണ്ടാം സ്കോർ അതിനടുത്ത് കാണിക്കുന്നു. മറ്റൊരു ക്വോട്ട് തിരഞ്ഞെടുക്കാൻ കാരണം വേണം."),
+ ("ap.tick", "Approve with the others ticked", "टिक किए गए दूसरों के साथ स्वीकृत करें", "ടിക്ക് ചെയ്ത മറ്റുള്ളവയോടൊപ്പം അംഗീകരിക്കുക"),
+ ("ap.bulk", "Approve the ticked", "टिक किए गए स्वीकृत करें", "ടിക്ക് ചെയ്തവ അംഗീകരിക്കുക"),
  ("tk.need_check", "I check it before it is closed", "बंद होने से पहले मैं जाँचूँगा/जाँचूँगी", "അടയ്ക്കും മുമ്പ് ഞാൻ പരിശോധിക്കും"),
  ("tk.watchers", "Also tell", "इन्हें भी बताएँ", "ഇവരെയും അറിയിക്കുക"),
  ("tk.checklist", "Checklist, one point on each line", "जाँच सूची, हर पंक्ति में एक बात", "ചെക്ക്‌ലിസ്റ്റ്, ഓരോ വരിയിലും ഒന്ന്"),
