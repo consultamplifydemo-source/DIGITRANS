@@ -43,12 +43,23 @@ function condBefore(s, end) {
 }
 function audit() {
   const src = fs.readFileSync(path.join(ROOT, 'src/Index.html'), 'utf8');
-  const starts = []; const re = /PAGES\.([a-zA-Z0-9_]+) = function/g; let m;
-  while ((m = re.exec(src))) starts.push({ page: m[1], at: m.index });
+  // top-level blocks: each `PAGES.x = function` and each `function name(` at the start of a line, up to the next one
+  const blocks = [], bre = /^(?:PAGES\.([a-zA-Z0-9_]+) = function|function ([a-zA-Z0-9_$]+)\()/gm; let m;
+  while ((m = bre.exec(src))) blocks.push({ page: m[1] || '', fn: m[2] || '', at: m.index });
+  blocks.forEach((b, i) => { b.body = src.slice(b.at, i + 1 < blocks.length ? blocks[i + 1].at : src.length); });
+  const fnBody = {}; blocks.filter(b => b.fn).forEach(b => { fnBody[b.fn] = b.body; });
+  const calls = body => { const out = new Set(), cre = /\b([a-zA-Z_$][\w$]*)\(/g; let c; while ((c = cre.exec(body))) if (fnBody[c[1]]) out.add(c[1]); return out; };
+  // a page owns the functions it calls (directly or in an onclick), three levels deep; helpers called by many pages are shared, not owned
+  const pages = blocks.filter(b => b.page), reach = {};
+  pages.forEach(p => { const own = new Set(); let front = [...calls(p.body)];
+    for (let d = 0; d < 3 && front.length; d++) { const next = []; front.forEach(f => { if (own.has(f)) return; own.add(f); calls(fnBody[f]).forEach(g => next.push(g)); }); front = next; }
+    reach[p.page] = own; });
+  const users = {}; Object.values(reach).forEach(s => s.forEach(f => { users[f] = (users[f] || 0) + 1; }));
+  const starts = pages.map(p => ({ page: p.page, body: p.body + [...reach[p.page]].filter(f => users[f] <= 6).map(f => fnBody[f]).join('') }));
   const out = [], seen = {};
-  starts.forEach((p, i) => {
-    const body = src.slice(p.at, i + 1 < starts.length ? starts[i + 1].at : src.length);
-    const cre = /\s\?\s*('<button|'<label class="check|fld\(|chk\(|sel\(|dateFld\(|'<select|'<input)/g; let c;
+  starts.forEach(p => {
+    const body = p.body;
+    const cre = /\s\?\s*('<button|'<label|fld\(|chk\(|sel\(|dateFld\(|'<select|'<input|'<textarea)/g; let c;
     while ((c = cre.exec(body))) {
       const cond = condBefore(body, c.index); if (!cond || /^\d|^typeof|^S\.lang|^lang\b|^[ijn]\b/.test(cond)) continue;
       const cap = captionIn(body.slice(c.index + c[0].length - c[1].length, c.index + c[0].length + 700)); if (!cap) continue;

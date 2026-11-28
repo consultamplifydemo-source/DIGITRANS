@@ -163,7 +163,8 @@ var HELP_TOPICS = [
       ['Purchase links what you described to an item', 'When you describe something that is not in the list, Purchase picks the matching item (Pick the item) before ordering. You need do nothing; only Purchase sees that button.', ['requestForm:field.pick_item']],
       ['"Confirm service done" is missing', 'It shows on a service line once it has been ordered, and only to the person who asked for it or the store. If the work is not finished yet, wait; if someone else asked, they confirm it.', ['requestForm:action.confirm_service']],
       ['Purchase acknowledges your request', 'Once your request is approved, Purchase taps Acknowledge to say they have it, and you get a notice. Only Purchase sees that button, and only on approved requests.', ['requestForm:action.acknowledge']],
-      ['"Add a quote" and "RFQ" are for Purchase', 'Purchase collects vendors\' quotes on the request, or sends a request for quotation (RFQ). Only Purchase sees these buttons, while the request is open.', ['requestForm:action.add_quote', 'requestForm:action.rfq']]
+      ['"Add a quote" and "RFQ" are for Purchase', 'Purchase collects vendors\' quotes on the request, or sends a request for quotation (RFQ). Only Purchase sees these buttons, while the request is open.', ['requestForm:action.add_quote', 'requestForm:action.rfq']],
+      ['It says it is over the budget', 'If your company keeps budgets, a request that goes over its budget shows a note. When the company only warns, tap Go ahead and say why it is needed. When it stops spending, tap Ask for it to be allowed: the owner or GM decides. If neither button shows, ask your manager.', ['requestForm:x.why', 'requestForm:x.go_ahead', 'requestForm:x.ask_allow']]
     ],
     rel: ['issue', 'buy', 'stock_alerts'] },
 
@@ -663,13 +664,16 @@ var HELP_TOPICS = [
     ifs: [
       ['Spot purchase', 'Needs a justification and quotes, and goes one level higher for approval. Say in What happens if this is not bought now why it cannot wait.', ['poForm:field.emergency_consequence']],
       ['Emergency purchase', 'Name the GM or owner who approved it orally. It goes ahead at once, and they confirm it in writing within the set hours.', ['poForm:field.emergency_consequence', 'poForm:field.oral_by']],
-      ['A rate differs from the contract', 'Give the reason. The contract ceiling is checked.'],
+      ['A rate differs from the contract', 'Give the reason. The contract ceiling is checked.', ['poForm:msg.rate_differs']],
       ['It says GST not yet checked by Accounts', 'Accounts must check the item\'s GST rate before it can be ordered.'],
       ['An approved order must change', 'Amend it. A lower quantity or a later date applies at once; a higher value or a new rate is approved by someone above you, and the order is sent again.'],
       ['The rest will not come', 'Close short to stop waiting for it. It shows only on an approved order with something still to come.', ['poView:action.short_close']],
       ['The vendor is not in the list', 'Add it from the order with Vendor not in the list? Add it. It can be ordered from once it is verified and approved (a temporary vendor is allowed only on an emergency order).'],
       ['"Purchase track" is missing', 'It shows only when your company uses more than one way of buying, and not on an order made from a quote. Otherwise every order goes the usual way. If you need spot or emergency buying, ask your manager or the Super admin.', ['poForm:field.track']],
-      ['Ordering job work', 'When your company sends goods out for processing (job work), the order form says the line is the processed item you get back. If you never see this, job work is not switched on for your company; ask your manager.', ['poForm:msg.po_job_work']]
+      ['Ordering job work', 'When your company sends goods out for processing (job work), the order form says the line is the processed item you get back. If you never see this, job work is not switched on for your company; ask your manager.', ['poForm:msg.po_job_work']],
+      ['It says it is over the budget', 'If your company keeps budgets, an order that goes over its budget shows a note when you send it. When the company only warns, tap Go ahead and say why. When it stops spending, tap Ask for it to be allowed: the owner or GM decides.', ['poForm:x.why', 'poForm:x.go_ahead', 'poForm:x.ask_allow']],
+      ['Ordering in another currency', 'For an import, pick the currency and give the rupees for one unit of it in Rupees for one. The currency choice shows only when your company buys and sells in other currencies; ask your manager.', ['poForm:x.rate']],
+      ['Adding a vendor or an item from the order', 'Tap Vendor not in the list? Add it, or Item not in the list? Add it, and fill the short form. The Selling rate box shows only for people allowed to set prices; leave it for them. Accounts checks a new vendor and the item\'s GST before it can be ordered.', ['poForm:field.supplies_as', 'poForm:field.rate']]
     ],
     rel: ['request', 'rfq', 'contracts', 'vendors', 'receive'] },
 
@@ -684,7 +688,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A piece came back', 'It is in store without its number. Enter the same number again.'],
-      ['A number was typed wrong', 'Open it and tap Correct the number.']
+      ['A number was typed wrong', 'Open it and tap Correct the number.'],
+      ['A button is missing', 'Enter numbers and Correct the number show only for people allowed to register serial numbers. Ask whoever looks after users (your Super admin) if you need them.', ['*right', 'serialView:x.rename']]
     ],
     tips: ['Material given inside the company goes out oldest first unless you choose the numbers.'],
     rel: ['deliver', 'batches', 'stock'] },
@@ -702,7 +707,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Less was used', 'Tap Material back before the last output.'],
       ['Work stops for good', 'Tap Close early. The cost still in the work is booked as a production difference.'],
-      ['The recipe changed', 'Open the bill, tap New version and have it approved. Work orders already made keep theirs.']
+      ['The recipe changed', 'Open the bill, tap New version and have it approved. Work orders already made keep theirs.'],
+      ['A button is missing', 'New work order, New bill of material and New version show only for people allowed to plan production or approve recipes. A draft recipe can be cancelled only by the person who wrote it or an approver. Ask whoever looks after users (your Super admin) if you need them.', ['*right', 'bomView:action.cancel']]
     ],
     tips: ['The cost of the goods is the material really used and the cost of work in the bill. Rejected pieces make the good ones cost more.'],
     rel: ['mrp', 'stock', 'issue'] },
@@ -902,7 +908,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Reorder level', 'The normal point at which to buy more. A notice goes to the store and Purchase.'],
       ['Critical level', 'The purchase cannot wait. The alert blinks, and Production and the GM are told too.'],
-      ['Set the levels', 'Levels are set on each item under Stock, quality and lab. The critical alert is switched on item by item.']
+      ['Set the levels', 'Levels are set on each item under Stock, quality and lab. The critical alert is switched on item by item.'],
+      ['"Ask to buy" is missing', 'Ask to buy and Most to keep show only for people who may ask to buy. Ask whoever looks after users (your Super admin), or tell the store. Most to keep does not show on a line already above it.', ['stockAlerts:action.ask_to_buy', 'stockAlerts:field.max_stock']]
     ],
     rel: ['request', 'item'] },
 
@@ -922,7 +929,8 @@ var HELP_TOPICS = [
       ['Goods are taken from a store with bins', 'They come from the store itself first, then from its bins in code order. Nobody needs to name the bin to give material or deliver.'],
       ['A quarantine or rejection area', 'Goods kept there are never given out, delivered or counted as usable stock until they are moved out.'],
       ['A place is no longer used', 'Set it to Inactive. This is refused while stock is in it or in the places inside it.'],
-      ['Items in another unit', 'Capacity counts items through their unit conversion; items without one are shown as not counted.']
+      ['Items in another unit', 'Capacity counts items through their unit conversion; items without one are shown as not counted.'],
+      ['"Add a place" is missing', 'Add a place and Add inside show only for people allowed to set up places, usually the store manager. A bin, a place the system made, or a stopped place takes nothing inside it.', ['*right', 'locations:action.add_inside', 'locations:action.add_place']]
     ],
     tips: ['Keep codes short and in order (WH1-A-R01-B1): they decide the order bins are used in and are printed on labels.'],
     rel: ['putaway', 'transfers', 'stock', 'storage_check', 'env_log'] },
@@ -962,7 +970,8 @@ var HELP_TOPICS = [
       ['There are differences', 'They go to one stock adjustment as counting mistakes. Within the approval limit it posts at once; above it, it waits in Approvals for someone other than the person who closed the count.'],
       ['The adjustment is rejected or withdrawn', 'The count comes back to be checked: ask for a recount or close it again.'],
       ['Goods must move during a full count', 'Send the count first, or count a smaller place (an area or a rack) at a time.'],
-      ['How the classes are worked out', 'From the value of goods used this year: the items making up most of it are A (counted most often), the next are B, the rest C. They are worked out on the 1st of each month, or with Work out ABC now.']
+      ['How the classes are worked out', 'From the value of goods used this year: the items making up most of it are A (counted most often), the next are B, the rest C. They are worked out on the 1st of each month, or with Work out ABC now.'],
+      ['A button is missing', 'Count today\'s items shows when today\'s cycle plan has items and you may start counts. Work out ABC now and Ask to count again show only to the person who checks counts, usually the store manager. Ask your store manager.', ['counts:x.today', 'counts:x.abc_now', 'countView:x.ask_recount']]
     ],
     rel: ['adjustments', 'locations', 'batches', 'approve'] },
   { id: 'picks', g: 'stores', tiles: ['picks'], icon: 'checklist', pages: ['picks', 'pickView'], t: 'Pick lists', flow: 'warehouse',
@@ -1086,7 +1095,8 @@ var HELP_TOPICS = [
       ['A batch expired', 'Each night batches past their expiry are marked expired and the store is told. Write them off in Stock adjustments by naming the batch, or send them back with a debit note.'],
       ['Retest due', 'Past its retest date a batch goes on hold until the retest is recorded: passed sets the next date, failed rejects it.'],
       ['New batches wait in quarantine', 'If the company set it, a new batch waits in quarantine until someone releases it.'],
-      ['Strict order', 'If the company made the order strict, only the store manager may take another batch than the one due first.']
+      ['Strict order', 'If the company made the order strict, only the store manager may take another batch than the one due first.'],
+      ['Recall buttons are missing', 'Told and Close the recall show only to people allowed to run recalls: the store manager, owner or GM. A closed recall cannot be changed.', ['batchView:bt.contacted', 'batchView:bt.close_recall']]
     ],
     rel: ['receive', 'issue', 'deliver', 'adjustments', 'transfers'] },
 
@@ -1102,7 +1112,8 @@ var HELP_TOPICS = [
       ['Commit', 'Committing posts the difference and locks the day. Commit by the cut-off time, or it is marked late.']
     ],
     ifs: [
-      ['A committed count was wrong', 'Use Correct this count. The correction is approved before it posts.']
+      ['A committed count was wrong', 'Use Correct this count. The correction is approved before it posts.'],
+      ['"Open today\'s sheet" is missing', 'It shows only to the people who do the day-end count, from the opening time. Correct this count shows on a committed sheet, for lines that were counted. Ask your store manager.', ['count:action.open_sheet', 'count:field.correct']]
     ],
     rel: ['stock', 'stock_alerts'] },
 
@@ -1115,7 +1126,8 @@ var HELP_TOPICS = [
       ['Decide', 'Restock, rework, return to the vendor (this makes a draft debit note), sell as seconds at a lower value, or scrap. Split the quantity if parts go different ways.']
     ],
     ifs: [
-      ['Scrap above the set value', 'Scrap above the amount set by the company needs approval by a second person.']
+      ['Scrap above the set value', 'Scrap above the amount set by the company needs approval by a second person.'],
+      ['A button is missing', 'Decide shows only to people allowed to decide what happens to returned goods. Approve, for scrap above the set value, shows to a second person, never the one who decided. Ask your store manager.', ['*right', 'dispose:action.approve']]
     ],
     rel: ['credit_notes', 'debit_notes'] },
 
@@ -1148,7 +1160,7 @@ var HELP_TOPICS = [
       ['It says I received these goods', 'The receiver cannot inspect the same goods. Someone else must.'],
       ['A mandatory point is rejected', 'The whole quantity is rejected and goes on the return note, however good the other points are. A rejected optional point, or one graded acceptable, is accepted and noted.'],
       ['Some goods are bad, though every point passed', 'Enter the quantity you reject and why. The rest is accepted.'],
-      ['Deviations to decide (Purchase head)', 'Only deliveries checked before mandatory and optional points came in can wait here. Open each and choose Accept the deviation, or reject.']
+      ['Deviations to decide (Purchase head)', 'Only deliveries checked before mandatory and optional points came in can wait here. Open each and choose Accept the deviation, or reject.', ['inspect:field.reason']]
     ],
     rel: ['receive', 'returns', 'checklists', 'claims'] },
 
@@ -1164,7 +1176,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The sample fails', 'A quality claim opens and Purchase and Accounts are told. Payment for that delivery may be held.'],
       ['The sample is damaged or lost', 'Cancel it. You may sample the next delivery of the item from this vendor instead.'],
-      ['Why was this delivery picked?', 'The chance depends on the item, category and vendor: new vendors, vendors on watch, recent failures and high value raise it.']
+      ['Why was this delivery picked?', 'The chance depends on the item, category and vendor: new vendors, vendors on watch, recent failures and high value raise it.'],
+      ['"Skip this sample" is missing', 'Only people allowed to change sampling, such as the quality head, see Skip this sample and Send to the lab. Damaged or lost shows to them and to the lab. Ask your quality head.', ['lab:action.skip_sample', 'lab:field.sample_lost', 'lab:action.force_sample']]
     ],
     rel: ['claims', 'receive'] },
 
@@ -1201,7 +1214,8 @@ var HELP_TOPICS = [
     ifs: [
       ['How a number is graded', 'Outside the minimum and maximum it is rejected. Inside the good band it is good; between the limits and the good band it is acceptable. Leave Good from and Good up to blank when anything within the limits is good.'],
       ['Many points for one item', 'Add them all to the same checklist (or give them the same checklist name in the Excel file). They are answered together when the goods arrive; one rejected mandatory point rejects the delivery.'],
-      ['Setting it up from Excel', 'Each row is one point; the settings (when it is used, applies to, must be filled, applies from) come from the first row of the checklist, and later rows may leave them blank. A different value on a later row is refused. Applies from starts the new version on that day. Target and sample size are optional; a lab checklist is for an item or a category and takes numbers, pass / fail or grades.']
+      ['Setting it up from Excel', 'Each row is one point; the settings (when it is used, applies to, must be filled, applies from) come from the first row of the checklist, and later rows may leave them blank. A different value on a later row is refused. Applies from starts the new version on that day. Target and sample size are optional; a lab checklist is for an item or a category and takes numbers, pass / fail or grades.'],
+      ['A button is missing', 'Import from Excel shows only to people who bring masters in from Excel. Ask whoever looks after users (your Super admin), or send them the file.', ['checklistsAll:action.imports']]
     ],
     rel: ['inspect', 'checks'] },
 
@@ -2065,7 +2079,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Nobody gets the e-mail', 'The people need an e-mail address: their sign-in, or the work e-mail on their employee record. At most 80 e-mails go out a day.'],
-      ['ABC and XYZ', 'A: the few items that make most of the usage value; C: the many that make little. X: used steadily every month; Z: used now and then. AX items need the closest watch.']
+      ['ABC and XYZ', 'A: the few items that make most of the usage value; C: the many that make little. X: used steadily every month; Z: used now and then. AX items need the closest watch.'],
+      ['"Stock reports" is missing', 'The stock reports open only for people who may see the registers. Ask whoever looks after users (your Super admin).', ['storesDash:sd.reports']]
     ] }
   ,{ id: 'group_report', g: 'reports', tiles: ['group_report'], icon: 'monitoring', pages: ['groupReport'], t: 'Group report',
     kw: 'group report consolidated consolidation all companies total group total sales purchases stock receivables payables headcount payroll owner general manager',
@@ -2604,7 +2619,17 @@ var HELP_HOWTO = [
   { id: 'h_urgent', topic: 'buy', step: 'Emergency purchase', q: 'I need to buy something urgently', kw: 'urgent emergency breakdown now' },
   { id: 'h_new_vendor', topic: 'buy', step: 'The vendor is not in the list', q: 'The vendor I want isn\'t in the list', kw: 'new vendor supplier missing add' },
   { id: 'h_quotes', topic: 'rfq', step: 'Invite vendors', q: 'How do I get quotes from several vendors?', kw: 'quotes compare rfq several vendors cheapest' },
-  { id: 'h_stop_vendor', topic: 'vendors', step: 'The vendor must be stopped', q: 'How do I stop ordering from a vendor?', kw: 'stop block suspend blacklist vendor' }
+  { id: 'h_stop_vendor', topic: 'vendors', step: 'The vendor must be stopped', q: 'How do I stop ordering from a vendor?', kw: 'stop block suspend blacklist vendor' },
+  { id: 'h_receive', topic: 'receive', step: 'Pick the order', q: 'How do I receive goods that have arrived?', kw: 'receive goods arrived delivery grn' },
+  { id: 'h_inspect', topic: 'inspect', step: 'Decide', q: 'A delivery is bad: how do I reject it?', kw: 'reject bad quality inspect return' },
+  { id: 'h_move', topic: 'transfers', step: 'Pick the kind', q: 'How do I move stock to another store or branch?', kw: 'move transfer branch store' },
+  { id: 'h_damaged', topic: 'adjustments', step: 'Say what happened', q: 'Goods are damaged or missing in the store', kw: 'damaged lost missing write off adjust' },
+  { id: 'h_count', topic: 'counts', step: 'Start a count', q: 'The stock on paper is different from the shelf', kw: 'count difference physical shelf' },
+  { id: 'h_expiry', topic: 'batches', step: 'A batch expired', q: 'Some goods have expired', kw: 'expired expiry batch old' },
+  { id: 'h_place', topic: 'locations', step: 'Add the places inside it', q: 'How do I add a rack or a bin?', kw: 'rack bin shelf place location add' },
+  { id: 'h_label', topic: 'labels', step: 'Pick what to label', q: 'How do I print labels with a QR code?', kw: 'label print qr sticker' },
+  { id: 'h_reorder', topic: 'stock_alerts', step: 'Set the levels', q: 'How do I set when an item should be reordered?', kw: 'reorder level minimum set' },
+  { id: 'h_returned', topic: 'dispose', step: 'Open Returned goods', q: 'A customer returned goods: what do we do with them?', kw: 'returned goods customer restock scrap' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
@@ -2615,6 +2640,8 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['request', 'issue', 'buy', 'rfq', 'contracts', 'vendors'];
+var HELP_AUDIT_DONE = ['request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+  'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
+  'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp'];
 
 var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true }, 'help.topic': { fn: apiHelpTopic_, allowMustChange: true } };
