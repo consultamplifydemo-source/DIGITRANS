@@ -4233,6 +4233,11 @@ UI_TEXT = [
  ("pq.after", "Upload it in your bank's bulk payment page. When the bank has paid, confirm each bill here with the bank's reference.", "इसे अपने बैंक के बल्क भुगतान पेज पर अपलोड करें। बैंक के भुगतान करने पर हर बिल यहाँ बैंक के संदर्भ के साथ पुष्टि करें।", "നിങ്ങളുടെ ബാങ്കിന്റെ ബൾക്ക് പേയ്മെന്റ് പേജിൽ ഇത് അപ്‌ലോഡ് ചെയ്യുക. ബാങ്ക് പണം നൽകിയാൽ ഓരോ ബില്ലും ബാങ്കിന്റെ റഫറൻസ് സഹിതം ഇവിടെ സ്ഥിരീകരിക്കുക."),
  ("pq.missing", "Not in the file: pay them another way, or add and verify their bank account on the party.", "फ़ाइल में नहीं: इन्हें दूसरे तरीके से चुकाएँ, या पार्टी पर उनका बैंक खाता जोड़कर सत्यापित करें।", "ഫയലിൽ ഇല്ല: ഇവർക്ക് മറ്റൊരു വഴിയിൽ പണം നൽകുക, അല്ലെങ്കിൽ പാർട്ടിയിൽ അവരുടെ ബാങ്ക് അക്കൗണ്ട് ചേർത്ത് പരിശോധിക്കുക."),
  # Drop 19.2: the counter receipt for thermal printers
+ # Drop 19.9: selling on credit at the counter
+ ("ps.on_credit", "On credit: this customer pays later", "उधार: यह ग्राहक बाद में चुकाएगा", "കടമായി: ഈ ഉപഭോക്താവ് പിന്നീട് പണം നൽകും"),
+ ("ps.paid_now", "Paid now (the rest on credit)", "अभी चुकाया (बाकी उधार)", "ഇപ്പോൾ നൽകിയത് (ബാക്കി കടമായി)"),
+ ("ps.on_credit_short", "On credit", "उधार", "കടമായി"),
+ ("ps.credit_sales", "Sold on credit (not in the drawer)", "उधार बिक्री (दराज़ में नहीं)", "കടമായി വിറ്റത് (ഡ്രോയറിൽ ഇല്ല)"),
  ("ps.receipt", "Print the receipt", "रसीद छापें", "രസീത് അച്ചടിക്കുക"),
  ("ps.thanks", "Thank you. Please come again.", "धन्यवाद। फिर आइए।", "നന്ദി. വീണ്ടും വരിക."),
  ("field.taxable", "Taxable value", "कर योग्य मूल्य", "നികുതി വിധേയ മൂല്യം"),

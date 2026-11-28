@@ -3592,6 +3592,13 @@
  },
  {
   "page": "pos",
+  "key": "pos:x.on_credit",
+  "kind": "other",
+  "label": "On credit: this customer pays later",
+  "cond": "S.ps.d.credit"
+ },
+ {
+  "page": "pos",
   "key": "pos:x.given",
   "kind": "other",
   "label": "Cash given",

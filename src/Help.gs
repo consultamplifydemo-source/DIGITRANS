@@ -435,7 +435,8 @@ var HELP_TOPICS = [
       ['Goods come back', 'Make a credit note from the bill, as for any bill.'],
       ['The discount is refused', 'It is above your limit. Ask the manager to make the sale.'],
       ['"Set up the counter" is missing', 'Only the manager who looks after the counter sets it up. Ask your manager.', ['*right', 'pos:x.setup']],
-      ['A small receipt for the counter printer', 'After the sale tap Print the receipt: a narrow receipt for a thermal printer, with the tax, the total, the cash given and the change. The paper width (58 or 80 mm) is set by the manager in Settings › sales. Print the bill still gives the full A4 invoice.', []]
+      ['A small receipt for the counter printer', 'After the sale tap Print the receipt: a narrow receipt for a thermal printer, with the tax, the total, the cash given and the change. The paper width (58 or 80 mm) is set by the manager in Settings › sales. Print the bill still gives the full A4 invoice.', []],
+      ['A regular customer pays later', 'Under Customer and second way of paying, pick the customer, tick On credit and enter what is paid now (0 for nothing). The rest stays due on the bill by the customer\'s payment terms and is collected as any bill. Only a named customer with a credit limit, within it; not the walk-in customer. On credit shows only when the manager has switched it on in Settings › sales. At closing, credit sales are listed apart: they are not in the drawer.', ['pos:x.on_credit']]
     ],
     tips: ['Prices are with tax. A sale takes a few seconds to save: tap Finish once.'],
     rel: ['bill', 'stock', 'credit_notes'] },
@@ -2768,7 +2769,8 @@ var HELP_HOWTO = [
   { id: 'h_bank_file', topic: 'queue', step: 'Paying many vendors at once through the bank', q: 'How do I pay many vendors at once through the bank?', kw: 'bank file bulk payment neft upload vendors' },
   { id: 'h_leads_excel', topic: 'leads', step: 'A list of leads from an exhibition or a website', q: 'How do I bring in a list of leads from Excel?', kw: 'leads excel import list exhibition' },
   { id: 'h_quote_fx', topic: 'quotes', step: 'A quotation in another currency', q: 'How do I quote a buyer abroad in dollars?', kw: 'quotation dollar currency export foreign usd' },
-  { id: 'h_quote_optional', topic: 'quotes', step: 'Offering an item as an option', q: 'How do I offer an item as an option in a quotation?', kw: 'optional item quotation extra add-on' }
+  { id: 'h_quote_optional', topic: 'quotes', step: 'Offering an item as an option', q: 'How do I offer an item as an option in a quotation?', kw: 'optional item quotation extra add-on' },
+  { id: 'h_counter_credit', topic: 'pos', step: 'A regular customer pays later', q: 'A regular customer will pay later: how do I sell at the counter?', kw: 'credit counter pay later udhaar regular customer' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

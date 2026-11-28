@@ -1,6 +1,6 @@
 # Help audit
 
-Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 112, module 0, setting 138, record 63, other 211.
+Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 112, module 0, setting 138, record 63, other 212.
 
 ## start (Getting started) — done
 
@@ -175,6 +175,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `pos:x.setup` Set up the counter | setting | `d.canSetup` | entry |
 | `pos:x.number` Serial number | other | `it.serial` | allowed: asked only for items kept by serial number |
+| `pos:x.on_credit` On credit: this customer pays later | other | `S.ps.d.credit` | entry |
 | `pos:x.given` Cash given | other | `m === 'cash'` | allowed: asked for cash, to work out the change (the step Take the money) |
 
 ## commission (Commission) — done
