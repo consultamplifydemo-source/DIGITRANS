@@ -2816,6 +2816,20 @@ t("fin","budget_exception","Spending over a budget","D2","X7",True,False,"none",
  "decision_note|text||||||",
  "status|text|Y||asked,allowed,refused,used,warned|||warned: went ahead after the warning; used: the document went ahead",
 ])
+t("fin","budget_transfer","Budget moved between ledgers","D2","X7",True,False,"none","","company",False,[
+ "budget_id|uuid|Y|fin.budget||||Drop 19.17: an approved budget",
+ "from_ledger_id|uuid|Y|mdm.ledger||||",
+ "to_ledger_id|uuid|Y|mdm.ledger||||Of the same kind (income, expense or fixed assets)",
+ "from_month|smallint|Y|||||1 = the first month of the year: taken from this month on, month by month",
+ "amount|numeric(18,2)|Y|||||",
+ "months|jsonb||||||computed: [12] what moves in each month",
+ "reason|text|Y|||||",
+ "asked_by|uuid|Y|mdm.user||||",
+ "decided_by|uuid||mdm.user||||",
+ "decided_at|timestamptz||||||",
+ "decision_note|text||||||",
+ "status|text|Y||asked,approved,refused,cancelled|||",
+])
 t("fin","borrowing","Loan taken","D2","C1",True,False,"none","loan_no","company",False,[
  "loan_no|text|Y|||||From number_series. Drop 11.2",
  "name|text|Y|||||",

@@ -26,6 +26,8 @@ var BUDGET_ACTIONS = {
   'bud.revise': { any: ['fin.budget.create', 'fin.budget.edit'], fn: function (p, u) { return apiBudRevise_(p, u); } },
   'bud.overList': { fn: function (p, u) { return apiBudOver_(p, u); } },
   'bud.overDecide': { p: 'fin.budget_exception.approve', fn: function (p, u) { return apiBudOverDecide_(p, u); } },
+  'bud.move': { any: ['fin.budget.create', 'fin.budget.edit'], fn: function (p, u) { return apiBudMove_(p, u); } },
+  'bud.moveDecide': { p: 'fin.budget.approve', fn: function (p, u) { return apiBudMoveDecide_(p, u); } },
   'cc.list': { any: ['mdm.cost_centre.view', 'mdm.cost_centre.edit'], fn: function (p, u) { return apiCcList_(p, u); } },
   'cc.save': { any: ['mdm.cost_centre.create', 'mdm.cost_centre.edit'], fn: function (p, u) { return apiCcSave_(p, u); } }
 };
@@ -177,6 +179,12 @@ function apiBudGet_(p, user) {
   out.canEdit = b.status === 'draft' && (user.can('fin.budget.create') || user.can('fin.budget.edit'));
   out.canDecide = b.status === 'awaiting_approval' && b.prepared_by !== user.id && user.can('fin.budget.approve');
   out.canRevise = b.status === 'approved' && (user.can('fin.budget.create') || user.can('fin.budget.edit'));
+  out.canMove = out.canRevise && Config.has('fin.budget_transfer');   // Drop 19.17
+  var names = dtNames_();
+  out.moves = Config.has('fin.budget_transfer') ? Store.find('fin.budget_transfer', function (x) { return x.budget_id === b.id && x.status !== 'cancelled'; }).sort(function (x, y) { return new Date(y.created_at) - new Date(x.created_at); }).map(function (x) {
+    return { id: x.id, version: x.version, from: (L[x.from_ledger_id] || {}).name || '', to: (L[x.to_ledger_id] || {}).name || '', fromMonth: dtNum_(x.from_month), amount: dtNum_(x.amount), reason: x.reason || '', by: names[x.asked_by] || '', status: x.status, decidedBy: names[x.decided_by] || '', note: x.decision_note || '',
+      canDecide: x.status === 'asked' && b.status === 'approved' && x.asked_by !== user.id && user.can('fin.budget.approve'), canCancel: x.status === 'asked' && x.asked_by === user.id };
+  }) : [];
   return out;
 }
 /** Lines to begin with (nothing saved): from = blank | actual | budget, changed by a percentage. */
@@ -254,6 +262,61 @@ function apiBudRevise_(p, user) {
     id = n.id;
   });
   return apiBudGet_({ id: id }, user);
+}
+
+/* ---------------------------------------------------------------- Drop 19.17: moving budget between ledgers */
+/** What moves each month: taken from from_month on, as much as each month of the line holds, until the amount is covered. */
+function dtBudMovePlan_(line, fromMonth, amount) {
+  var left = Ledger.r2(amount), out = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (var i = fromMonth - 1; i < 12 && left > 0; i++) { var take = Math.min(dtNum_(line[BUD_M_[i]]), left); out[i] = Ledger.r2(take); left = Ledger.r2(left - take); }
+  return left > 0 ? null : out;
+}
+/** bud.move {id, fromLedgerId, toLedgerId, fromMonth (1–12), amount, reason}: asked by whoever prepares budgets, approved by someone else. Also {cancelId}. */
+function apiBudMove_(p, user) {
+  dtBudNeed_(user);
+  if (p.cancelId) { var c = Store.get('fin.budget_transfer', p.cancelId); if (!c || c.company_id !== user.companyId || c.status !== 'asked' || c.asked_by !== user.id) throw new DtError('changed', 'msg.record_changed'); Tx.run('budget_move_cancel', user, function (tx) { tx.update('fin.budget_transfer', c.id, { status: 'cancelled' }, p.version); }); return apiBudGet_({ id: c.budget_id }, user); }
+  var b = dtBudRow_(p.id, user), L = dtBudLedgers_(user), errs = [], amt = Ledger.r2(dtNum_(p.amount)), m = Math.round(dtNum_(p.fromMonth)), reason = String(p.reason || '').trim();
+  if (b.status !== 'approved') throw new DtError('invalid', 'Only an approved budget can have amounts moved: a draft is changed directly');
+  var line = dtBudLines_(b.id).filter(function (l) { return l.ledger_id === p.fromLedgerId; })[0], from = L[p.fromLedgerId], to = L[p.toLedgerId];
+  if (!line || !from) errs.push({ field: 'fromLedgerId', message: 'Pick a ledger of this budget' });
+  if (!to || to.stopped) errs.push({ field: 'toLedgerId', message: 'Pick an income, expense or fixed asset ledger' });
+  else if (from && to.id === from.id) errs.push({ field: 'toLedgerId', message: 'Pick another ledger' });
+  else if (from && to.kind !== from.kind) errs.push({ field: 'toLedgerId', message: 'Move between ledgers of the same kind: ' + dtOptLabel_(from.kind).toLowerCase() });
+  if (!(m >= 1 && m <= 12)) errs.push({ field: 'fromMonth', message: 'msg.required' });
+  if (!(amt > 0)) errs.push({ field: 'amount', message: 'Enter the amount' });
+  if (!reason) errs.push({ field: 'reason', message: 'Say why' });
+  var plan = !errs.length ? dtBudMovePlan_(line, m, amt) : null;
+  if (!errs.length && !plan) { var have = 0; for (var i = m - 1; i < 12; i++) have += dtNum_(line[BUD_M_[i]]); errs.push({ field: 'amount', message: from.name + ' has ' + dtMoney_(Ledger.r2(have)) + ' left from that month' }); }
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var to2 = dtUsersWith_(user, 'fin.budget.approve').filter(function (u) { return u.id !== user.id; });
+  if (!to2.length) throw new DtError('invalid', 'Nobody else may approve a budget yet: give the owner or the General Manager a sign-in');
+  Tx.run('budget_move', user, function (tx) {
+    var x = tx.insert('fin.budget_transfer', { budget_id: b.id, from_ledger_id: from.id, to_ledger_id: to.id, from_month: m, amount: amt, months: plan, reason: reason, asked_by: user.id, status: 'asked' });
+    to2.forEach(function (u) { dtNotify_(tx, u.id, 'Budget ' + b.name + ': move ' + dtMoney_(amt) + ' from ' + from.name + ' to ' + to.name + ' waits for your approval', 'budgets|fin.budget|' + b.id); });
+  });
+  return apiBudGet_({ id: b.id }, user);
+}
+/** bud.moveDecide {id, version, decision: approve | refuse, note}. The plan is worked out again on the lines as they are now. */
+function apiBudMoveDecide_(p, user) {
+  dtBudNeed_(user); var x = Store.get('fin.budget_transfer', p.id), ok = p.decision === 'approve', note = String(p.note || '').trim();
+  if (!x || x.company_id !== user.companyId || x.status !== 'asked') throw new DtError('changed', 'msg.record_changed');
+  if (x.asked_by === user.id) throw new DtError('sod', 'You asked for this, so someone else must approve it');
+  var b = dtBudRow_(x.budget_id, user); if (b.status !== 'approved') throw new DtError('invalid', 'The budget is no longer the approved one');
+  if (!ok && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]);
+  var lines = dtBudLines_(b.id), from = lines.filter(function (l) { return l.ledger_id === x.from_ledger_id; })[0], to = lines.filter(function (l) { return l.ledger_id === x.to_ledger_id; })[0], plan = ok && from ? dtBudMovePlan_(from, dtNum_(x.from_month), dtNum_(x.amount)) : null;
+  if (ok && !plan) throw new DtError('invalid', 'The budget line no longer has that much left from that month');
+  var L = dtBudLedgers_(user);
+  Tx.run('budget_move_decide', user, function (tx) {
+    tx.update('fin.budget_transfer', x.id, { status: ok ? 'approved' : 'refused', months: plan || x.months, decided_by: user.id, decided_at: new Date(), decision_note: note }, p.version);
+    if (ok) {
+      var fch = {}, tch = {}; BUD_M_.forEach(function (k, i) { fch[k] = Ledger.r2(dtNum_(from[k]) - plan[i]); tch[k] = Ledger.r2((to ? dtNum_(to[k]) : 0) + plan[i]); });
+      tx.update('fin.budget_line', from.id, fch);
+      if (to) tx.update('fin.budget_line', to.id, Object.assign(tch, { alerted_pct: 0 })); else tx.insert('fin.budget_line', Object.assign({ budget_id: b.id, ledger_id: x.to_ledger_id, note: '', alerted_pct: 0 }, tch));
+      tx.log('fin.budget', b.id, 'approve', 'Moved ' + dtMoney_(dtNum_(x.amount)) + ' from ' + ((L[x.from_ledger_id] || {}).name || '') + ' to ' + ((L[x.to_ledger_id] || {}).name || '') + ': ' + x.reason);
+    }
+    dtNotify_(tx, x.asked_by, 'Budget ' + b.name + ': the move of ' + dtMoney_(dtNum_(x.amount)) + (ok ? ' is approved' : ' was refused: ' + note), 'budgets|fin.budget|' + b.id);
+  });
+  return apiBudGet_({ id: b.id }, user);
 }
 
 /* ---------------------------------------------------------------- budget and actual */

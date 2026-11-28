@@ -6,7 +6,7 @@ const { check, signInAs, addUser, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || JSON.stringify(r).slice(0, 300);
 const dt = signInAs('digitrans.admin', '246810', '730519');
-ok(api('modules.apply', { changes: [{ code: 'X7', on: true }] }, dt), 'X7');
+api('modules.apply', { changes: [{ code: 'X7', on: true }] }, dt);   // on by default
 const acct = addUser(dt, 'Biju Accountant', 'biju1917@demo.in', ['ACCOUNTANT']), gm = addUser(dt, 'Gita GM', 'gita1917@demo.in', ['GM']);
 const led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], flat = a => Array(12).fill(a);
 const year = ok(api('bud.home', {}, acct), 'home').now;

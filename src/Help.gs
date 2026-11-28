@@ -1718,7 +1718,8 @@ var HELP_TOPICS = [
       ['The plan changes', 'Open the approved budget and tap Revise. The revision takes its place when approved.'],
       ['It was allowed', 'Open the request, order or voucher and send it again.'],
       ['A department head wants to see', 'They see the cost centres of their own department.'],
-      ['A button is missing', 'New budget, Send for approval and Cancel show to people who prepare budgets. Add a cost centre shows to people who keep cost centres. Revise shows to the approver, the owner or GM.', ['*right', 'budgets:x.new', 'budgets:x.add_cc', 'budgetView:x.send', 'budgetView:x.revise', 'budgetView:action.cancel']]
+      ['A button is missing', 'New budget, Send for approval and Cancel show to people who prepare budgets. Add a cost centre shows to people who keep cost centres. Revise shows to the approver, the owner or GM.', ['*right', 'budgets:x.new', 'budgets:x.add_cc', 'budgetView:x.send', 'budgetView:x.revise', 'budgetView:action.cancel']],
+      ['Moving budget from one ledger to another', 'On an approved budget, Move between ledgers takes an amount from one ledger, from a month you pick, month by month as far as each month holds, and gives the same months to another ledger of the same kind (expenses to expenses, income to income). Say why. The owner or General Manager approves it on the budget; until then nothing changes. The year\'s total stays the same, and every move stays listed on the budget and in the edit log. For bigger changes, Revise the budget instead.', ['budgetView:x.move']]
     ],
     tips: ['Off, warn or refuse, the year or up to the month, and the tolerance are under Settings, Budget.'],
     rel: ['finals', 'vouchers', 'request'] },
@@ -2785,7 +2786,8 @@ var HELP_HOWTO = [
   { id: 'h_secondary', topic: 'rfq', step: 'What the secondary score means', q: 'What is the secondary score on quotes?', kw: 'secondary score quotes delivery payment terms vendor record compare' },
   { id: 'h_add_bank', topic: 'coa', step: 'Adding a bank account, and overdraft or cash credit limits', q: 'How do I add a new bank account?', kw: 'bank account add overdraft cash credit limit ifsc' },
   { id: 'h_task_after', topic: 'tasks', step: 'A task that waits for another', q: 'How do I make a task start only after another is done?', kw: 'task after depends wait before order sequence project' },
-  { id: 'h_pos_park', topic: 'pos', step: 'A customer steps aside before paying', q: 'How do I keep a sale aside and serve the next customer?', kw: 'park hold pause aside next customer counter' }
+  { id: 'h_pos_park', topic: 'pos', step: 'A customer steps aside before paying', q: 'How do I keep a sale aside and serve the next customer?', kw: 'park hold pause aside next customer counter' },
+  { id: 'h_bud_move', topic: 'budgets', step: 'Moving budget from one ledger to another', q: 'How do I move budget from one expense to another?', kw: 'budget move transfer reallocate ledger shift' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
