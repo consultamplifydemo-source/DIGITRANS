@@ -521,7 +521,8 @@ var HELP_TOPICS = [
       ['The order must be cancelled', 'Cancel asks why; the reason is kept with the order.'],
       ['Selling in another currency', 'For an export, pick the currency and give the rupees for one unit of it in Rupees for one. The currency choice shows only when your company buys and sells in other currencies; ask your manager.', ['orderForm:x.rate']],
       ['Adding a customer or an item from the order', 'Tap Customer not in the list? Add it, or Item not in the list? Add it, and fill the short form. The Selling rate box shows only for people allowed to set prices; leave it for them. Accounts checks a new item\'s GST before it can be sold.', ['orderForm:field.supplies_as', 'orderForm:field.rate']],
-      ['An order from a group company', 'When a group company sends us its purchase order, it shows under Orders from group companies. Tap Make the sales order: a draft opens with their items and prices. Check it and send it as any order. This shows only when your company has group companies linked.', ['orders:ic.make_order']]
+      ['An order from a group company', 'When a group company sends us its purchase order, it shows under Orders from group companies. Tap Make the sales order: a draft opens with their items and prices. Check it and send it as any order. This shows only when your company has group companies linked.', ['orders:ic.make_order']],
+      ['What did this customer pay last time?', 'Once the customer is picked, each line shows Last to this customer: the price per unit before tax, after discount, of the last bill to this customer for that item, with the bill date and number. A cancelled bill does not count. It is shown to help, not applied: the price on the order still comes from the price list.', []]
     ],
     rel: ['deliver', 'bill', 'approve', 'party'] },
 

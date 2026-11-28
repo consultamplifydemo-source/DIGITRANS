@@ -3934,6 +3934,7 @@ UI_TEXT = [
  ("gr.profit", "Profit for the period", "अवधि का लाभ", "കാലയളവിലെ ലാഭം"),
  ("gr.cash", "Cash and bank", "नकद और बैंक", "പണവും ബാങ്കും"),
  ("gr.profit_note", "Profit is each company's own: margin on goods sold within the group and still in stock is not taken out", "लाभ हर कंपनी का अपना है: समूह के अंदर बेचे गए और अभी स्टॉक में पड़े माल का मार्जिन नहीं घटाया गया", "ലാഭം ഓരോ കമ്പനിയുടേതുമാണ്: ഗ്രൂപ്പിനുള്ളിൽ വിറ്റ് ഇപ്പോഴും സ്റ്റോക്കിലുള്ള സാധനങ്ങളുടെ മാർജിൻ കുറച്ചിട്ടില്ല"),
+ ("so.last_to", "Last to this customer", "इस ग्राहक को पिछली बार", "ഈ ഉപഭോക്താവിന് കഴിഞ്ഞ തവണ"),
  ("tk.need_check", "I check it before it is closed", "बंद होने से पहले मैं जाँचूँगा/जाँचूँगी", "അടയ്ക്കും മുമ്പ് ഞാൻ പരിശോധിക്കും"),
  ("tk.watchers", "Also tell", "इन्हें भी बताएँ", "ഇവരെയും അറിയിക്കുക"),
  ("tk.checklist", "Checklist, one point on each line", "जाँच सूची, हर पंक्ति में एक बात", "ചെക്ക്‌ലിസ്റ്റ്, ഓരോ വരിയിലും ഒന്ന്"),

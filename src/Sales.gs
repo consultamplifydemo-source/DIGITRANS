@@ -8,6 +8,7 @@
 var SALES_ACTIONS = {
   'orders.list': { p: 'sales.sales_order.view', fn: apiOrders_ },
   'orders.get': { p: 'sales.sales_order.view', fn: apiOrderGet_ },
+  'orders.lastPrices': { p: 'sales.sales_order.view', fn: function (p, u) { return apiOrderLastPrices_(p, u); } },
   'orders.save': { p: 'sales.sales_order.create', fn: apiOrderSave_ },
   'orders.confirm': { p: 'sales.sales_order.confirm', fn: apiOrderConfirm_ },
   'orders.cancel': { p: 'sales.sales_order.cancel', fn: apiOrderCancel_ },
@@ -164,6 +165,18 @@ function dtOrderLookups_(user) {
   };
 }
 
+/**
+ * Drop 19.19: what each item was last billed at to this customer (orders.lastPrices {customerId}): the rate before tax and after
+ * discount (taxable ÷ quantity) in the bill's unit, with the bill's number and date. Bills not cancelled; the latest bill wins.
+ */
+function apiOrderLastPrices_(p, user) {
+  var cu = p.customerId ? Store.get('mdm.customer', p.customerId) : null, out = {}; if (!cu || cu.company_id !== user.companyId) return { items: out };
+  var bills = {}; Store.find('sales.invoice', function (x) { return x.customer_party_id === cu.party_id && x.company_id === user.companyId && x.status !== 'cancelled' && x.status !== 'draft'; }).forEach(function (x) { bills[x.id] = x; });
+  var lines = Store.find('sales.invoice_line', function (l) { return bills[l.invoice_id] && !l.deleted_at && dtNum_(l.qty) > 0; });
+  lines.sort(function (a, b) { var x = bills[a.invoice_id], y = bills[b.invoice_id]; return dtYmd_(y.invoice_date).localeCompare(dtYmd_(x.invoice_date)) || String(y.invoice_no).localeCompare(String(x.invoice_no)); });
+  lines.forEach(function (l) { if (out[l.item_id]) return; var x = bills[l.invoice_id]; out[l.item_id] = { rate: Ledger.r2(dtNum_(l.taxable_value) / dtNum_(l.qty)), uom: l.uom_code, qty: dtNum_(l.qty), date: dtYmd_(x.invoice_date), no: x.invoice_no }; });
+  return { items: out };
+}
 function apiOrderGet_(p, user) {
   var out = p.noLookups ? {} : dtOrderLookups_(user);
   if (!p.id) { out.order = null; return out; }

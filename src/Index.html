@@ -1525,6 +1525,9 @@ function lineCalc(l) {
   return { it: it, su: su, net: net, entered: entered, amount: amount, taxable: taxable, tax: tax, pct: pct,
     floor: su.floor != null && net < su.floor - 1e-9, overMrp: su.mrp != null && l.qty && (taxable + tax) / l.qty > su.mrp + 0.005 };
 }
+/* Drop 19.19: the last price billed to this customer, under each line (asked again when the customer changes) */
+function soLastLoad() { var cid = S.ordCust || (S.ord && S.ord.order && S.ord.order.customerId) || ''; if (cid === S.ordLastFor) return; S.ordLastFor = cid; S.ordLast = {}; if (cid) quietCall('orders.lastPrices', { customerId: cid }, function (d) { if (S.ordLastFor !== cid) return; S.ordLast = d.items || {}; if ($('#olines') && Object.keys(S.ordLast).length) drawOrderLines(); }); }
+function soLastText(l) { var x = (S.ordLast || {})[l.item_id]; return x ? '<span class="muted" style="display:block">' + ms('history', 'font-size:16px') + ' ' + esc(T('so.last_to', 'Last to this customer')) + ': ' + money(x.rate) + ' / ' + esc(x.uom) + ' · ' + fdate(x.date) + ' · ' + esc(x.no) + '</span>' : ''; }
 function lineText(i) {
   var c = lineCalc(S.ordLines[i]);
   return (S.ordInc ? esc(T('field.amount', 'Amount')) + ' ' + money(c.taxable) + ' + GST ' + money(c.tax) : fxMoney(ordCur(), r2(c.net)) + ' × ' + S.ordLines[i].qty + ' = ' + fxMoney(ordCur(), c.taxable)) +
@@ -1532,6 +1535,7 @@ function lineText(i) {
 }
 function drawOrderLines() {
   if (!$('#olines')) return;
+  soLastLoad();   /* Drop 19.19 */
   if ($('#o_inc_hint')) $('#o_inc_hint').hidden = !S.ordInc;
   $('#olines').innerHTML = S.ordLines.map(function (l, i) {
     var c = lineCalc(l);
@@ -1547,7 +1551,7 @@ function drawOrderLines() {
         '<label>' + esc(T('field.price', 'Price')) + '<input id="lp' + i + '" inputmode="decimal" aria-label="Price" value="' + r2(c.entered) + '" oninput="setPrice(' + i + ',this.value)"></label>' +
         '<label>' + esc(T('field.line_amount', 'Amount')) + '<input id="la' + i + '" inputmode="decimal" aria-label="Amount" value="' + c.amount + '" oninput="setAmount(' + i + ',this.value)"></label></div>' +
       (S.page === 'quoteForm' ? fld('ln' + i, qtT('line_note', 'Note under this item (printed)'), l.note, ' oninput="S.ordLines[' + i + '].note=this.value"') + chk('lo' + i, qtT('optional', 'Optional: offered, not in the total'), l.optional, ' onchange="S.ordLines[' + i + '].optional=this.checked;drawOrderSum()"') : '') +   /* Drop 19.7 */
-      '<div class="row"><span class="muted grow" style="text-align:right" id="lt' + i + '">' + lineText(i) + '</span>' + (c.su.available != null && l.qty > c.su.available ? '<span class="chip" style="background:#FFF4E0;color:#B45309">' + ms('warning', 'font-size:16px') + ' ' + c.su.available + '</span>' : '') + '</div></div>';
+      soLastText(l) + '<div class="row"><span class="muted grow" style="text-align:right" id="lt' + i + '">' + lineText(i) + '</span>' + (c.su.available != null && l.qty > c.su.available ? '<span class="chip" style="background:#FFF4E0;color:#B45309">' + ms('warning', 'font-size:16px') + ' ' + c.su.available + '</span>' : '') + '</div></div>';
   }).join('');
   drawOrderSum();
 }
