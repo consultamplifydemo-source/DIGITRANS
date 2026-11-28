@@ -35,48 +35,46 @@ if (target === 'sim') {
     if (r.status !== 0) { console.log(label + ' failed:\n' + (r.stdout || '') + (r.stderr || '')); process.exit(1); }
     return (r.stdout || '').trim();
   };
-  const parse = (text, label) => {   // clasp prints a returned string quoted, an object as JavaScript
-    const t = text.trim();
-    try { return JSON.parse(t); } catch (e) { /* not plain JSON */ }
-    try { const v = JSON.parse(t); if (typeof v === 'string') return JSON.parse(v); } catch (e) { /* not a JSON string */ }
-    try { return JSON.parse((0, eval)('(' + t + ')')); } catch (e) { /* not a quoted JavaScript string */ }
-    try { return (0, eval)('(' + t + ')'); } catch (e) { console.log(label + ': not an answer from the engine:\n' + t); process.exit(1); }
+  const parse = (text, label) => {   // the engine answers a JSON string, which clasp prints as it is
+    try { return JSON.parse(text.trim()); } catch (e) { console.log(label + ': not an answer from the engine; stopping.\n' + text); process.exit(1); }
   };
   if (opt('push')) { console.log('Pushing the code to the test copy…'); clasp(['push', '-f'], 'Push'); }
   where = parse(clasp(['run', 'whereAmI'], 'whereAmI'), 'whereAmI');
   if (!where || !where.client || where.client === 'demo') { console.log('Refused: the test copy answered as ' + JSON.stringify(where)); process.exit(1); }
-  callEngine = batch => {
-    const r = parse(clasp(['run', 'scenarioRun', '-p', JSON.stringify([JSON.stringify(batch)])], 'scenarioRun'), 'scenarioRun');
-    return typeof r === 'string' ? JSON.parse(r) : r;
-  };
+  callEngine = batch => parse(clasp(['run', 'scenarioRun', '-p', JSON.stringify([JSON.stringify(batch)])], 'scenarioRun'), 'scenarioRun');
 }
 
 /* ------------------------------------------------------------ run in batches */
-// After each batch the state is saved; --resume carries on from it (a run cut off by the time limit repeats no save).
+// The engine keeps the run's state (values, sessions, the last step finished) inside the script under the run id, saved after
+// every step; the state file here keeps the run id and the answers. --resume carries on after the last step the engine finished,
+// so a batch cut off, or whose answer was lost on the way back, repeats no save. Sessions never come back here.
 const LIMIT = 24000, started = nowIst();
 const stateFile = path.join(outDir, path.basename(file, '.js') + '-' + target + '.state.json');
 const wired = steps.map(wire);
-let results = [], vars = sc.vars || {}, tokens = {}, i = 0, stoppedAt = null;
+let results = [], runId = path.basename(file, '.js').replace(/[^w-]/g, '') + '-' + stamp() + '-' + Math.random().toString(36).slice(2, 8), i = 0, stoppedAt = null;
 if (opt('resume')) {
   if (target === 'sim') { console.log('The simulator starts empty each run: --resume is for the test copy.'); process.exit(2); }
-  const st = JSON.parse(fs.readFileSync(stateFile, 'utf8')); results = st.results; vars = st.vars; tokens = st.tokens; i = st.next;
-  console.log('Resuming at step ' + (i + 1) + ' of ' + steps.length + '.');
+  const st = JSON.parse(fs.readFileSync(stateFile, 'utf8')); results = st.results; runId = st.runId; i = st.next;
+  console.log('Resuming run ' + runId + ' from step ' + (i + 1) + ' of ' + steps.length + ' (steps the engine finished already are not run again).');
 }
 fs.mkdirSync(outDir, { recursive: true });
+const keepState = next => fs.writeFileSync(stateFile, JSON.stringify({ runId, next, results }));
+keepState(i);
 while (i < steps.length) {
   let end = steps.length;   // the simulator takes everything at once; the test copy what fits one command line
   if (target === 'test') { end = i + 1; while (end < steps.length && JSON.stringify(wired.slice(i, end + 1)).length < LIMIT) end++; }
-  const ans = callEngine({ steps: wired.slice(i, end), base: i, from: i, vars, tokens });
-  if (!ans.ok) { console.log('The engine refused: ' + ans.error); process.exit(1); }
+  const ans = callEngine({ runId, steps: wired.slice(i, end), base: i, from: i, vars: sc.vars || {} });
+  if (!ans || !ans.ok) { console.log('The engine refused: ' + (ans && ans.error)); process.exit(1); }
   ans.results.forEach(r => { results[r.i] = r; process.stdout.write(r.ok ? '.' : (steps[r.i].mayFail ? 'x' : 'X')); });
-  vars = ans.vars; tokens = ans.tokens;
+  for (let k = i; k <= ans.done; k++) if (!results[k]) results[k] = { i: k, id: steps[k].id, ok: true, lost: true, errors: [], kept: {}, txIds: [], audit: [], ms: 0 };
   const next = ans.next === null ? end : ans.next;
-  fs.writeFileSync(stateFile, JSON.stringify({ next, vars, tokens, results }));
+  keepState(next);
   if (ans.next === null) { i = end; continue; }
   if (results[ans.next] && !results[ans.next].ok) { stoppedAt = ans.next; break; }   // refused where it should not have been
   if (!ans.results.length) { stoppedAt = i; break; }
-  i = ans.next;   // the 4-minute stop: carry on with the next call
+  i = ans.next;   // the engine's time limit: carry on with the next call
 }
+
 process.stdout.write('\n');
 
 /* ------------------------------------------------------------ the report */

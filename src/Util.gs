@@ -20,7 +20,11 @@ function dtClient_() { if (!DT_CLIENT_) { var c = ''; try { c = dtProps_().getPr
 function dtRootPath_() { return dtClient_() === DT.CLIENT ? DT.ROOT_PATH : [DT.ROOT_PATH[0], dtClient_()]; }
 function dtConfigName_() { return dtClient_() === DT.CLIENT ? DT.CONFIG_NAME : dtClient_() + '_config'; }
 /** Which system this script is, read only: the scenario runner calls it through `clasp run` before anything else. */
-function whereAmI() { return { client: dtClient_(), config: dtConfigName_(), folder: dtRootPath_().join('/'), dd: DT.DD_VERSION, user: Session.getEffectiveUser().getEmail() }; }
+function whereAmI() {
+  var me = Session.getEffectiveUser().getEmail(), caller = ''; try { caller = Session.getActiveUser().getEmail(); } catch (e) { caller = ''; }
+  if (!caller || caller !== me) throw new Error('Only the owner of this script may ask');   // a web app visitor reaching it through google.script.run
+  return JSON.stringify({ client: dtClient_(), config: dtConfigName_(), folder: dtRootPath_().join('/'), dd: DT.DD_VERSION, user: me });
+}
 
 function dtUuid_() { return Utilities.getUuid(); }
 

@@ -6,9 +6,11 @@ const errText = es => (es || []).map(e => (e.field ? e.field + ': ' : '') + (e.m
 function judge(step, res) {
   const x = step.expect || {};
   if (!res) return 'did not run';
-  if (x.okOrDuplicate) return res.ok || /duplicate|already|same|nothing to change/i.test(errText(res.errors)) ? '' : 'refused: ' + errText(res.errors);
+  const mine = (res.errors || []).some(e => e.code === 'scenario');   // the engine's own error is never the refusal expected of the app
+  if (x.okOrDuplicate) return res.ok || (!mine && /duplicate|already|nothing to change/i.test(errText(res.errors))) ? '' : 'refused: ' + errText(res.errors);
   if (x.ok === false) {
     if (res.ok) return 'expected a refusal, it was saved';
+    if (mine) return 'expected the app to refuse, but the step itself failed: ' + errText(res.errors);
     if (x.field && !(res.errors || []).some(e => e.field === x.field)) return 'refused, but not on ' + x.field + ': ' + errText(res.errors);
     if (x.message && !new RegExp(x.message, 'i').test(errText(res.errors))) return 'refused, but not saying "' + x.message + '": ' + errText(res.errors);
     return '';
@@ -36,6 +38,7 @@ function write(run) {
   steps.forEach((s, i) => {
     const r = R[i];
     if (!r) return;
+    if (r.lost) { L.push('### ' + (i + 1) + '. ' + (s.label || s.id) + ' — done', '', '- Finished by the engine in a call whose answer was lost; it was not run again, so its details are not in this report.', ''); return; }
     const wrong = judge(s, r);
     if (wrong && firstBad < 0) firstBad = i;
     if (wrong) problems.push({ i, s, wrong });

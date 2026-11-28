@@ -159,7 +159,7 @@ function startCopy() {
   if (props.getProperty('CLIENT_CODE') === code) throw new Error('This copy was started already: run setupAll if it did not finish.');
   var cf = folder.getFoldersByName('config'), f = cf.hasNext() ? dtFindSheetFile_(cf.next(), code + '_config') : null; if (!f) throw new Error('There is no ' + code + '_config in the config folder.');
   var note = ''; try { note = String(f.getDescription() || ''); } catch (e) { note = ''; }
-  ['CONFIG_ID', 'ROOT_ID', 'DOCS_FOLDER_ID', 'BACKUP_FOLDER_ID', 'DD_VERSION', 'SETUP_TABS', 'SETUP_DONE_AT', 'ENC_KEY'].forEach(function (k) { props.setProperty(k, ''); });
+  ['CONFIG_ID', 'ROOT_ID', 'DOCS_FOLDER_ID', 'BACKUP_FOLDER_ID', 'DD_VERSION', 'SETUP_TABS', 'SETUP_DONE_AT', 'ENC_KEY', 'ALLOW_SCENARIOS', 'ALLOW_RESET'].forEach(function (k) { props.setProperty(k, ''); });   // a copy starts with scenarios and the reset off
   props.setProperty('CLIENT_CODE', code); props.setProperty('COPY_KIND', note.indexOf(COPY_NOTE_) === 0 ? note.slice(COPY_NOTE_.length) : ''); DT_CLIENT_ = null;
   return setupAll();
 }
