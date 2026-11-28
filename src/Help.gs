@@ -158,7 +158,12 @@ var HELP_TOPICS = [
       ['The store has it', 'The store gives it to you from stock. Purchase is not involved.'],
       ['It was deferred', 'Purchase has set a later date. The notice tells you the date.'],
       ['It was turned down', 'The notice gives the reason. Send a new request if it is still needed.'],
-      ['The item category is not allowed', 'Each department may ask only for certain item categories. Ask your department head.']
+      ['The item category is not allowed', 'Each department may ask only for certain item categories. Ask your department head.'],
+      ['"Not in the list" is missing', 'It shows only when your department may ask for things that are not in the item list. Ask your department head or the Super admin to allow it for your department, or ask the store to add the item to the list first, then pick it here.', ['requestForm:field.non_catalogue']],
+      ['Purchase links what you described to an item', 'When you describe something that is not in the list, Purchase picks the matching item (Pick the item) before ordering. You need do nothing; only Purchase sees that button.', ['requestForm:field.pick_item']],
+      ['"Confirm service done" is missing', 'It shows on a service line once it has been ordered, and only to the person who asked for it or the store. If the work is not finished yet, wait; if someone else asked, they confirm it.', ['requestForm:action.confirm_service']],
+      ['Purchase acknowledges your request', 'Once your request is approved, Purchase taps Acknowledge to say they have it, and you get a notice. Only Purchase sees that button, and only on approved requests.', ['requestForm:action.acknowledge']],
+      ['"Add a quote" and "RFQ" are for Purchase', 'Purchase collects vendors\' quotes on the request, or sends a request for quotation (RFQ). Only Purchase sees these buttons, while the request is open.', ['requestForm:action.add_quote', 'requestForm:action.rfq']]
     ],
     rel: ['issue', 'buy', 'stock_alerts'] },
 
@@ -656,13 +661,15 @@ var HELP_TOPICS = [
       ['Follow it up', 'Log a follow-up with what the vendor said, and record when the vendor acknowledged.']
     ],
     ifs: [
-      ['Spot purchase', 'Needs a justification and quotes, and goes one level higher for approval.'],
-      ['Emergency purchase', 'Name the GM or owner who approved it orally. It goes ahead at once, and they confirm it in writing within the set hours.'],
+      ['Spot purchase', 'Needs a justification and quotes, and goes one level higher for approval. Say in What happens if this is not bought now why it cannot wait.', ['poForm:field.emergency_consequence']],
+      ['Emergency purchase', 'Name the GM or owner who approved it orally. It goes ahead at once, and they confirm it in writing within the set hours.', ['poForm:field.emergency_consequence', 'poForm:field.oral_by']],
       ['A rate differs from the contract', 'Give the reason. The contract ceiling is checked.'],
       ['It says GST not yet checked by Accounts', 'Accounts must check the item\'s GST rate before it can be ordered.'],
       ['An approved order must change', 'Amend it. A lower quantity or a later date applies at once; a higher value or a new rate is approved by someone above you, and the order is sent again.'],
-      ['The rest will not come', 'Close short to stop waiting for it.'],
-      ['The vendor is not in the list', 'Add it from the order with Vendor not in the list? Add it. It can be ordered from once it is verified and approved (a temporary vendor is allowed only on an emergency order).']
+      ['The rest will not come', 'Close short to stop waiting for it. It shows only on an approved order with something still to come.', ['poView:action.short_close']],
+      ['The vendor is not in the list', 'Add it from the order with Vendor not in the list? Add it. It can be ordered from once it is verified and approved (a temporary vendor is allowed only on an emergency order).'],
+      ['"Purchase track" is missing', 'It shows only when your company uses more than one way of buying, and not on an order made from a quote. Otherwise every order goes the usual way. If you need spot or emergency buying, ask your manager or the Super admin.', ['poForm:field.track']],
+      ['Ordering job work', 'When your company sends goods out for processing (job work), the order form says the line is the processed item you get back. If you never see this, job work is not switched on for your company; ask your manager.', ['poForm:msg.po_job_work']]
     ],
     rel: ['request', 'rfq', 'contracts', 'vendors', 'receive'] },
 
@@ -740,7 +747,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Contracts overlap', 'An older contract for the same vendor and item ends when the new one starts.'],
-      ['A contract is ending soon', 'It appears under Ending soon, and Purchase is told before it expires.']
+      ['A contract is ending soon', 'It appears under Ending soon, and Purchase is told before it expires.'],
+      ['"Activate" is missing', 'Only a draft can be activated, and not by the person who wrote it. Ask the Purchase head to activate it. An active contract cannot be changed: write a new one.', ['contractForm:action.activate', 'contractForm:field.rate_before_gst']]
     ],
     rel: ['buy', 'rfq'] },
 
@@ -756,7 +764,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The vendor is on watch', 'A low monthly score puts a vendor on watch and opens a review. More of their deliveries may be sent to the lab.'],
       ['The vendor must be stopped', 'Suspend or blacklist the vendor. No new orders can be placed.'],
-      ['One urgent order from an unknown vendor', 'Use a temporary vendor, allowed for one emergency order only.']
+      ['One urgent order from an unknown vendor', 'Use a temporary vendor, allowed for one emergency order only.'],
+      ['A button is missing', 'Adding a vendor\'s documents and the items they may supply shows only for people allowed to change vendors. Ask whoever looks after users (your Super admin) if you need it.', ['*right']]
     ],
     rel: ['party', 'verify_parties', 'scores'] },
 
@@ -822,7 +831,7 @@ var HELP_TOPICS = [
       ['The rest goes to Purchase', 'What you could not give appears on Purchase\'s To buy list.']
     ],
     ifs: [
-      ['Giving in bags or boxes', 'Pick the unit next to the quantity: the box shows the same amount in that unit. Stock goes out in the stock unit. Items kept by batch are given in the stock unit.'],
+      ['Giving in bags or boxes', 'Pick the unit next to the quantity: the box shows the same amount in that unit. Stock goes out in the stock unit. The unit picker shows only for items kept in more than one unit, and not for items kept by batch: give those in the stock unit.', ['issue:field.unit']],
       ['Checking reorder levels', 'Tap Check reorder levels. It makes a draft request for items at or below their reorder level; check it and send it. Nothing is bought until someone sends a request.']
     ],
     rel: ['request', 'stock_alerts', 'stock'] },
@@ -2501,7 +2510,7 @@ function dtHelpTopicOut_(t, who, mine, tr) {
   var open = (t.tiles || []).map(function (a) { return mine[a]; }).filter(Boolean)[0] || (t.emp && mine.my_profile) || null;
   var x = dtHelpTopicTr_(t, tr);
   return { id: t.id, g: t.g, t: x ? x.t : t.t, icon: t.icon, pages: t.pages || [], kw: (t.kw || '') + (x ? ' ' + (x.kw || '') + ' ' + x.t : ''), sum: x ? x.sum : t.sum,
-    steps: x ? x.steps : t.steps || [], ifs: x ? x.ifs || [] : t.ifs || [], tips: x ? x.tips || [] : t.tips || [],
+    steps: x ? x.steps : t.steps || [], ifs: (x ? x.ifs || [] : t.ifs || []).map(function (f) { return [f[0], f[1]]; }), tips: x ? x.tips || [] : t.tips || [],   // Drop 18.1: a what-if's third element (the controls it explains) stays here
     rel: t.rel || [], flow: t.flow || '', who: dtHelpWhoTr_(names, tr), open: open ? { page: open.page, a: open.a } : null, en: !!(tr && !x) };
 }
 function dtHelpGroups_(tr, only) {
@@ -2514,9 +2523,9 @@ function apiHelp_(p, user) {
   var mine = {}; dtMyTiles_(user, emp).forEach(function (t) { mine[t.a] = t; });
   var who = dtHelpWho_(user), all = !!user.isDigiTrans, tr = dtHelpTr_(user.lang);
   var seen = {}, topics = HELP_TOPICS.filter(function (t) {
-    var ok = all || t.all || (t.emp && !!emp) || (t.tiles || []).some(function (a) { return !!mine[a]; });
+    var ok = dtHelpMayOpen_(t, all, emp, mine);
     if (ok) seen[t.id] = true; return ok;
-  }).map(function (t) { return dtHelpTopicOut_(t, who, mine, tr); });
+  }).map(function (t) { return dtHelpSlim_(dtHelpTopicOut_(t, who, mine, tr)); });
   topics.forEach(function (t) { t.rel = t.rel.filter(function (r) { return seen[r]; }); });
   var byId = {}; HELP_TOPICS.forEach(function (t) { byId[t.id] = t; });
   var flows = HELP_FLOWS.map(function (f) {
@@ -2530,7 +2539,29 @@ function apiHelp_(p, user) {
           mine: !!(t && seen[t.id] && !t.all) || (n[1] === 'auto' ? false : !!(t && t.all)) };
       }) };
   });
-  return { version: HELP_VERSION, lang: user.lang || 'en', groups: dtHelpGroups_(tr), topics: topics, flows: flows, terms: dtHelpTerms_(user.lang, seen) };
+  return { version: HELP_VERSION, lang: user.lang || 'en', groups: dtHelpGroups_(tr), topics: topics, flows: flows, terms: dtHelpTerms_(user.lang, seen), howto: dtHelpHowto_(user.lang, seen) };
+}
+/** Drop 18.1: may this person open a topic (the guide's own rule). */
+function dtHelpMayOpen_(t, all, emp, mine) { return all || t.all || (t.emp && !!emp) || (t.tiles || []).some(function (a) { return !!mine[a]; }); }
+/** Drop 18.1: a topic without its text, for the guide: the titles of its steps and what-ifs and the words in its text, so search still finds them. */
+function dtHelpSlim_(o) {
+  var text = o.steps.map(function (s) { return s[1]; }).concat(o.ifs.map(function (s) { return s[1]; }), o.tips).join(' ').toLowerCase(), seen = {}, words = [];
+  text.split(/[^0-9a-z\u0900-\u0d7f]+/).forEach(function (w) { if (w.length > 3 && !seen[w]) { seen[w] = true; words.push(w); } });
+  var out = {}; Object.keys(o).forEach(function (k) { if (k !== 'steps' && k !== 'ifs' && k !== 'tips') out[k] = o[k]; });
+  out.heads = { steps: o.steps.map(function (s) { return s[0]; }), ifs: o.ifs.map(function (s) { return s[0]; }) }; out.words = words.join(' ');
+  return out;
+}
+/** Drop 18.1: help.topic {id}: one topic's text in the person's language; before sign-in only the sign-in topics. */
+function apiHelpTopic_(p, user) {
+  var t = HELP_TOPICS.filter(function (x) { return x.id === (p && p.id); })[0]; if (!t) throw new DtError('not_found', 'Not found');
+  var tr, who = {}, mine = {};
+  if (!user) { if (!t.pub) throw new DtError('no_access', 'msg.no_access'); tr = dtHelpTr_(['hi', 'ml'].indexOf(p.lang) >= 0 ? p.lang : 'en'); }
+  else {
+    var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null; dtMyTiles_(user, emp).forEach(function (x) { mine[x.a] = x; });
+    if (!dtHelpMayOpen_(t, !!user.isDigiTrans, emp, mine)) throw new DtError('no_access', 'msg.no_access');
+    tr = dtHelpTr_(user.lang);
+  }
+  var o = dtHelpTopicOut_(t, who, mine, tr); return { id: o.id, steps: o.steps, ifs: o.ifs, tips: o.tips, en: o.en };
 }
 
 /**
@@ -2553,7 +2584,37 @@ function dtHelpTerms_(lang, seen) {
 function apiHelpPublic_(p) {
   var lang = ['hi', 'ml'].indexOf(p && p.lang) >= 0 ? p.lang : 'en', tr = dtHelpTr_(lang);
   return { version: HELP_VERSION, lang: lang, groups: dtHelpGroups_(tr, function (g) { return g.g === 'start'; }),
-    topics: HELP_TOPICS.filter(function (t) { return t.pub; }).map(function (t) { return dtHelpTopicOut_(t, {}, {}, tr); }), flows: [], terms: [] };
+    topics: HELP_TOPICS.filter(function (t) { return t.pub; }).map(function (t) { return dtHelpSlim_(dtHelpTopicOut_(t, {}, {}, tr)); }), flows: [], terms: [], howto: [] };
 }
 
-var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true } };
+/**
+ * Drop 18.1: How do I… — questions as staff would ask them, each opening a topic at a step or what-if (`step`: its English title).
+ * Translations by id in HELPHOWTO_TR_HI_ / _ML_ ({q, kw}); an untranslated question shows in English (en).
+ */
+var HELP_HOWTO = [
+  { id: 'h_not_in_list', topic: 'request', step: '"Not in the list" is missing', q: 'I need something that isn\'t in the item list', kw: 'not listed missing new item describe free text non catalogue' },
+  { id: 'h_ask_buy', topic: 'request', step: 'Add what you need', q: 'How do I ask for material or a tool?', kw: 'request indent need ask buy' },
+  { id: 'h_req_status', topic: 'request', step: 'Follow it', q: 'Has my request been ordered?', kw: 'status where ordered acknowledged deferred notice' },
+  { id: 'h_req_cancel', topic: 'request', step: 'Follow it', q: 'I don\'t need what I asked for any more', kw: 'cancel withdraw no longer needed' },
+  { id: 'h_service', topic: 'request', step: '"Confirm service done" is missing', q: 'How do I confirm a repair or service was done?', kw: 'service repair confirm done finished' },
+  { id: 'h_give', topic: 'issue', step: 'Enter what you give', q: 'How do I give material to someone who asked?', kw: 'give issue store hand over' },
+  { id: 'h_not_enough', topic: 'issue', step: 'The rest goes to Purchase', q: 'The store doesn\'t have enough to give', kw: 'short not enough stock rest purchase' },
+  { id: 'h_low_stock', topic: 'issue', step: 'Checking reorder levels', q: 'Something is running low in the store', kw: 'low reorder level running out' },
+  { id: 'h_make_po', topic: 'buy', step: 'Tick the lines', q: 'How do I make a purchase order?', kw: 'purchase order po buy order vendor' },
+  { id: 'h_urgent', topic: 'buy', step: 'Emergency purchase', q: 'I need to buy something urgently', kw: 'urgent emergency breakdown now' },
+  { id: 'h_new_vendor', topic: 'buy', step: 'The vendor is not in the list', q: 'The vendor I want isn\'t in the list', kw: 'new vendor supplier missing add' },
+  { id: 'h_quotes', topic: 'rfq', step: 'Invite vendors', q: 'How do I get quotes from several vendors?', kw: 'quotes compare rfq several vendors cheapest' },
+  { id: 'h_stop_vendor', topic: 'vendors', step: 'The vendor must be stopped', q: 'How do I stop ordering from a vendor?', kw: 'stop block suspend blacklist vendor' }
+];
+function dtHelpHowto_(lang, seen) {
+  var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
+  var byId = {}; HELP_TOPICS.forEach(function (t) { byId[t.id] = t; });
+  return HELP_HOWTO.filter(function (h) { return seen[h.topic]; }).map(function (h) {
+    var t = byId[h.topic], x = tr && tr[h.id], si = (t.steps || []).map(function (q) { return q[0]; }).indexOf(h.step), ii = (t.ifs || []).map(function (q) { return q[0]; }).indexOf(h.step);
+    return { id: h.id, q: x ? x.q : h.q, kw: (h.kw || '') + (x ? ' ' + (x.kw || '') : ''), topic: h.topic, at: si >= 0 ? 's' + si : ii >= 0 ? 'i' + ii : '', en: !!(tr && !x) };
+  });
+}
+/** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
+var HELP_AUDIT_DONE = ['request', 'issue', 'buy', 'rfq', 'contracts', 'vendors'];
+
+var HELP_ACTIONS = { 'help.guide': { fn: apiHelp_, allowMustChange: true }, 'help.topic': { fn: apiHelpTopic_, allowMustChange: true } };

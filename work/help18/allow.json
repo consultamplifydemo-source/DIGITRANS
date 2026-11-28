@@ -1,1 +1,7 @@
-{}
+{
+  "poView:action.dispatch": "the step 'Send it to the vendor' says to tap Mark as sent; the button goes once the order is marked sent",
+  "poView:action.vendor_ack": "the step 'Follow it up' says to record when the vendor acknowledged; the button goes once it is recorded",
+  "rfqView:action.award": "the step 'Award' is done while the RFQ is open; an awarded or closed RFQ has nothing to award",
+  "vendorView:field.document_ref": "not on the Vendors screen: the audit picks up the receiving checklist helper written after it (shown on Receive goods, Drop 18.2)",
+  "vendorView:msg.gate_first": "not on the Vendors screen: the audit picks up the gate helper written after it (shown on Receive goods, Drop 18.2)"
+}

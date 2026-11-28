@@ -177,6 +177,7 @@ function api(action, payload, token) {
     if (action === 'ui.texts') return { ok: true, data: uiBundle_(payload && payload.lang) };
     if (action === 'brand') return { ok: true, data: dtBrand_() };
     if (action === 'help.public') return { ok: true, data: apiHelpPublic_(payload) };
+    if (action === 'help.topic' && !token) return { ok: true, data: apiHelpTopic_(payload, null) };   // Drop 18.1: the sign-in topics before sign-in
     if (String(action).indexOf('portal.') === 0) return { ok: true, data: dtJsonSafe_(dtPortalApi_(action, payload)) };   // invitation links: the token decides
     if (typeof Archive !== 'undefined') Archive._memo = {};
     if (typeof DT_ASIDE_ !== 'undefined') { DT_ASIDE_ = null; Store._old = null; Store._whole = false; }
