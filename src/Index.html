@@ -1123,9 +1123,16 @@ function verifyParty() { if (S.pf.checklist) { S.vpFocus = S.pf.id; go('verifyPa
 
 /* ---------------- items ---------------- */
 PAGES.items = function () {
-  $('#app').innerHTML = bar(I('item').caption, 'inventory_2', true) + '<main>' + searchBar('iq', 'debounce(loadItems)', 'openItem()') + archToggle('iArch', 'loadItems()') + '<div class="card list" id="ilist"><span class="muted">…</span></div></main>';
-  loadItems();
+  $('#app').innerHTML = bar(I('item').caption, 'inventory_2', true) + '<main>' + searchBar('iq', 'debounce(loadItems)', 'openItem()') + archToggle('iArch', 'loadItems()') + '<div id="irp"></div><div class="card list" id="ilist"><span class="muted">…</span></div></main>';
+  loadItems(); rpButton();
 };
+/* Drop 19.25: change selling prices together (Standard list), with a preview */
+function rpButton() { quietCall('items.get', {}, function (d) { S.rpLk = d; if (d.canPrice && $('#irp')) $('#irp').innerHTML = '<button class="btn ghost" onclick="rpOpen()">' + ms('sell') + esc(T('rp.title', 'Change prices')) + '</button>'; }); }
+function rpOpen() { var d = S.rpLk || {}; openModal(T('rp.title', 'Change prices'), 'sell', sel('rp_cat', T('field.category', 'Category'), [['', T('rp.all', 'Every category')]].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), '', 'categoryId') + '<div class="form2">' + fld('rp_pct', T('rp.pct', 'Up or down by %'), '', ' inputmode="decimal" placeholder="5 or -5"', 'pct') + sel('rp_rnd', T('rp.round', 'Round to'), [['1', '₹1'], ['5', '₹5'], ['10', '₹10'], ['0.01', '₹0.01']], '1', 'roundTo') + '</div><button class="btn ghost" onclick="rpGo(false)">' + ms('visibility') + esc(T('rp.preview', 'See the new prices')) + '</button><div id="rp_out"></div>'); }
+function rpGo(apply) { call('items.reprice', { categoryId: v('rp_cat'), pct: v('rp_pct'), roundTo: v('rp_rnd'), apply: apply }, function (d) {
+  if (apply) { closeModal(); loadItems(); toast(T('msg.saved', 'Saved') + ' · ' + d.changed, 'sell'); return; }
+  var ch = d.rows.filter(function (r) { return !r.why; }), left = d.rows.filter(function (r) { return r.why; });
+  $('#rp_out').innerHTML = '<div class="list">' + ch.map(function (r) { return '<div class="item"><span class="grow">' + esc(r.item) + ' <span class="muted">' + esc(r.uom) + '</span></span><span class="muted">' + money(r.old) + ' → </span><b>' + money(r.newRate) + '</b></div>'; }).join('') + '</div>' + (left.length ? '<b>' + esc(T('rp.left', 'Left as they are')) + '</b><div class="list">' + left.map(function (r) { return '<div class="item"><span class="grow">' + esc(r.item) + '<br><span class="muted">' + esc(r.why) + '</span></span><span>' + money(r.old) + '</span></div>'; }).join('') + '</div>' : '') + (ch.length ? '<button class="btn" onclick="rpGo(true)">' + ms('check_circle') + esc(T('rp.apply', 'Change these prices')) + ' (' + ch.length + ')</button>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'); }); }
 function loadItems() {
   call('items.list', { q: v('iq'), archived: !!S.iArch }, function (rows) {
     $('#ilist').innerHTML = rows.length ? rows.map(function (i) {

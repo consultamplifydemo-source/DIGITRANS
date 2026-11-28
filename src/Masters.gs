@@ -8,6 +8,7 @@ var MASTER_ACTIONS = {
   'parties.save': { p: 'mdm.party.view', fn: apiPartySave_ },        // finer checks inside: party, customer, vendor and finance rights
   'parties.verify': { p: 'mdm.party.verify', fn: apiPartyVerify_ },
   'items.list': { p: 'mdm.item.view', fn: apiItems_ },
+  'items.reprice': { any: ['mdm.price_list_item.create', 'mdm.price_list_item.edit'], fn: function (p, u) { return apiItemsReprice_(p, u); } },
   'items.get': { p: 'mdm.item.view', fn: apiItemGet_ },
   'items.save': { fn: apiItemSave_ },   // create, edit, or (Accounts) tax only: checked inside
   'hsn.list': { p: 'mdm.hsn_sac.view', fn: apiHsnList_ },
@@ -481,6 +482,36 @@ function dtStdPrice_(user, itemId) {
   return { pl: pl, row: Store.find('mdm.price_list_item', function (x) { return x.price_list_id === pl.id && x.item_id === itemId && Number(x.min_qty) <= 1; })[0] || null };
 }
 
+/**
+ * Drop 19.25: items.reprice {categoryId ('' = every category), pct (−50 to +100), roundTo (0.01, 1, 5 or 10), apply}: the selling rate of
+ * each active item in the Standard list (the base row, quantity 1, each unit) up or down by the percentage, rounded. An item whose new
+ * rate would fall below its lowest price, or whose rate with GST would pass its MRP, is left as it is and listed. Without apply,
+ * only the list is sent back.
+ */
+function apiItemsReprice_(p, user) {
+  var pct = Number(p.pct), step = Number(p.roundTo || 1), errs = [];
+  if (isNaN(pct) || !pct || pct < -50 || pct > 100) errs.push({ field: 'pct', message: 'Between −50 and +100, not 0' });
+  if ([0.01, 1, 5, 10].indexOf(step) < 0) errs.push({ field: 'roundTo', message: 'msg.required' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var sp = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0]; if (!sp) throw new DtError('invalid', 'There is no price list yet');
+  var items = {}; Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active' && !i.deleted_at && (!p.categoryId || i.item_category_id === p.categoryId); }).forEach(function (i) { items[i.id] = i; });
+  var tax = {}; Store.all('mdm.tax_code').forEach(function (t) { tax[t.id] = t; }), rows = [];
+  Store.find('mdm.price_list_item', function (x) { return x.price_list_id === sp.id && items[x.item_id] && Number(x.min_qty) <= 1 && !x.deleted_at && dtNum_(x.rate) > 0; }).forEach(function (x) {
+    var it = items[x.item_id], old = dtNum_(x.rate), nw = Ledger.r2(Math.round(old * (1 + pct / 100) / step) * step), why = '', t = tax[it.tax_code_id] || {};
+    if (nw <= 0) why = 'Would be nil';
+    else if (dtNum_(it.floor_price) && nw < dtNum_(it.floor_price) - 0.004) why = 'Below the lowest price ₹' + dtNum_(it.floor_price);
+    else if (dtNum_(x.mrp) && Ledger.r2(nw * (1 + (dtNum_(t.gst_rate) + dtNum_(t.cess_rate)) / 100)) > dtNum_(x.mrp) + 0.005) why = 'With GST above the MRP ₹' + dtNum_(x.mrp);
+    if (nw === old && !why) return;
+    rows.push({ id: x.id, itemId: it.id, item: it.name, uom: x.uom_code, old: old, rate: why ? old : nw, newRate: nw, why: why });
+  });
+  rows.sort(function (a, b) { return (a.why ? 1 : 0) - (b.why ? 1 : 0) || a.item.localeCompare(b.item); });
+  var change = rows.filter(function (r) { return !r.why; });
+  if (p.apply) {
+    if (!change.length) throw new DtError('invalid', 'No price changes');
+    Tx.run('reprice', user, function (tx) { change.forEach(function (r) { tx.update('mdm.price_list_item', r.id, { rate: r.newRate }); }); tx.log('mdm.price_list', sp.id, 'update', (pct > 0 ? '+' : '') + pct + '%, rounded to ' + step + ': ' + change.length + ' price' + (change.length === 1 ? '' : 's')); });
+  }
+  return { pct: pct, roundTo: step, applied: !!p.apply, changed: change.length, rows: rows.slice(0, 500) };
+}
 function apiItems_(p, user) {
   var q = String(p.q || '').toLowerCase().trim();
   var bal = {}; Store.all('purchase.stock_balance').forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + Number(b.on_hand || 0); });
