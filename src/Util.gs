@@ -19,6 +19,8 @@ var DT_CLIENT_ = null;
 function dtClient_() { if (!DT_CLIENT_) { var c = ''; try { c = dtProps_().getProperty('CLIENT_CODE') || ''; } catch (e) { c = ''; } DT_CLIENT_ = c || DT.CLIENT; } return DT_CLIENT_; }
 function dtRootPath_() { return dtClient_() === DT.CLIENT ? DT.ROOT_PATH : [DT.ROOT_PATH[0], dtClient_()]; }
 function dtConfigName_() { return dtClient_() === DT.CLIENT ? DT.CONFIG_NAME : dtClient_() + '_config'; }
+/** Which system this script is, read only: the scenario runner calls it through `clasp run` before anything else. */
+function whereAmI() { return { client: dtClient_(), config: dtConfigName_(), folder: dtRootPath_().join('/'), dd: DT.DD_VERSION, user: Session.getEffectiveUser().getEmail() }; }
 
 function dtUuid_() { return Utilities.getUuid(); }
 

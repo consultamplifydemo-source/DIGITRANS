@@ -328,6 +328,7 @@ var Tx = {
       tables.forEach(function (f) { Store.apply(f, tx.ins[f] || [], tx.upd[f] || []); });
       Audit.append(tx, user);
       Tx._finish(tx.id, 'done');
+      if (Tx.trace) Tx.trace.push(tx.id);   // the scenario engine names each step's saves
       return result;
     } finally { lock.releaseLock(); }
   },
