@@ -1375,6 +1375,8 @@ UI_TEXT = [
  ("pe.grat_years", "years", "वर्ष", "വർഷം"),
  ("pe.grat_no_salary", "Without an approved salary, so counted at nil", "स्वीकृत वेतन नहीं, इसलिए शून्य गिना", "അംഗീകരിച്ച ശമ്പളമില്ല, അതിനാൽ പൂജ്യമായി കണക്കാക്കി"),
  ("pe.grat_save", "Bring the provision up to date", "प्रावधान अद्यतन करें", "കരുതൽ പുതുക്കുക"),
+ ("gst.transfer", "Transfer", "स्थानांतरण", "കൈമാറ്റം"),
+ ("gst.irn_cancel", "Cancel this e-invoice number on the portal within 24 hours", "इस ई-इनवॉइस नंबर को 24 घंटे के भीतर पोर्टल पर रद्द करें", "ഈ ഇ-ഇൻവോയ്സ് നമ്പർ 24 മണിക്കൂറിനുള്ളിൽ പോർട്ടലിൽ റദ്ദാക്കുക"),
  ("pe.provisions", "Staff provisions", "कर्मचारी प्रावधान", "ജീവനക്കാരുടെ കരുതലുകൾ"),
  ("pe.leave", "Leave encashment", "छुट्टी नकदीकरण", "അവധി പണമാക്കൽ"),
  ("pe.c_leave", "Leave encashment provision up to date", "छुट्टी नकदीकरण प्रावधान अद्यतन", "അവധി പണമാക്കൽ കരുതൽ പുതുക്കി"),

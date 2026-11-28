@@ -1485,6 +1485,10 @@ t("purchase","transfer_invoice","Branch transfer invoice","D2","C2",True,True,"n
  "lines|jsonb|Y|||||Item, HSN, quantity, value, rate and tax per line",
  "journal_entry_id|uuid||fin.journal_entry||||Output GST for the sending GSTIN, input GST for the receiving one",
  "status|text|Y||issued,cancelled|||cancelled with the transfer while the goods are on the way",
+ "irn|text||||C2||Drop 17.11: the e-invoice number when the company e-invoices",
+ "ack_no|text||||C2||",
+ "ack_date|timestamptz||||C2||",
+ "signed_qr|text||||C2||",
 ], unique="company_id,invoice_no")
 t("purchase","batch_recall","Batch recall","D4","X1",True,False,"none","recall_no","company",False,[
  "recall_no|text|Y|||||From number_series",

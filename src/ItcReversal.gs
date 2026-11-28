@@ -215,5 +215,6 @@ function dtTransferInvoiceOf_(t) {
   var inv = Store.find('purchase.transfer_invoice', function (x) { return x.stock_transfer_id === t.id; }).sort(function (a, b) { return a.status === 'issued' ? -1 : 1; })[0];
   if (!inv) return null;
   return { no: inv.invoice_no, date: dtYmd_(inv.invoice_date), status: inv.status, fromGstin: inv.from_gstin, toGstin: inv.to_gstin, pos: inv.place_of_supply, taxable: dtNum_(inv.taxable_value),
-    igst: dtNum_(inv.igst), cgst: dtNum_(inv.cgst), sgst: dtNum_(inv.sgst), tax: dtNum_(inv.tax_total), total: dtNum_(inv.total_value), lines: dtPayJson_(inv.lines, []) };
+    igst: dtNum_(inv.igst), cgst: dtNum_(inv.cgst), sgst: dtNum_(inv.sgst), tax: dtNum_(inv.tax_total), total: dtNum_(inv.total_value), lines: dtPayJson_(inv.lines, []),
+    irn: inv.irn || '', ackNo: inv.ack_no || '', ackDate: inv.ack_date ? dtYmd_(inv.ack_date) : '', qr: inv.signed_qr || '' };   // Drop 17.11
 }

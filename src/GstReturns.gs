@@ -609,10 +609,15 @@ function dtEinvDocs_(user, cx, period) {
     var i = Store.get('sales.invoice', c.invoice_id) || {}, exp = String(i.place_of_supply) === '96' || i.invoice_type === 'export';
     out.push({ t: 'sales.credit_note', row: c, inv: i, no: c.credit_no, date: c.credit_date, total: dtNum_(c.total_value), lines: Store.find('sales.credit_note_line', function (l) { return l.credit_note_id === c.id && dtNum_(l.qty) > 0; }), exp: exp, need: on && i.invoice_type !== 'bill_of_supply' && (exp || !!i.billing_gstin), eway: false });
   });
+  // Drop 17.11: tax invoices for goods sent to a branch with another GSTIN (Drop 17.7); the receiver is always registered
+  if (Config.has('purchase.transfer_invoice')) Store.find('purchase.transfer_invoice', function (t) { return t.company_id === user.companyId && cx.mine(t.from_branch_id) && t.status === 'issued' && dtGstMonth_(t.invoice_date) === period; }).forEach(function (t) {
+    out.push({ t: 'purchase.transfer_invoice', row: t, no: t.invoice_no, date: t.invoice_date, total: dtNum_(t.total_value), lines: dtPayJson_(t.lines, []), exp: false, need: on, eway: false });
+  });
   return out;
 }
 /** One document as the e-invoice portal wants it, with what is missing. */
 function dtEinvOne_(user, cx, d) {
+  if (d.t === 'purchase.transfer_invoice') return dtEinvTransfer_(user, cx, d);
   var i = d.t === 'sales.invoice' ? d.row : d.inv, pt = dtParty_(i.customer_party_id), o = Store.get('sales.sales_order', i.sales_order_id) || {}, a = dtBillAddr_(pt.id) || {}, sh = Store.get('mdm.party_address', o.shipping_address_id) || a, co = dtCompanyNow_(), br = cx.branch || {}, bad = [], r2 = Ledger.r2;
   var sPin = Number(br.pin_code || co.pin_code) || 0, bPin = d.exp ? 999999 : Number(a.pin_code) || 0;
   if (!cx.gstin) bad.push('our GSTIN'); if (!String(br.address_line1 || co.address_line1 || '').trim() || String(br.address_line1 || co.address_line1).indexOf('[') === 0) bad.push('our address'); if (!(sPin >= 100000)) bad.push('our PIN code');
@@ -632,11 +637,30 @@ function dtEinvOne_(user, cx, d) {
   if (d.t === 'sales.credit_note') j.RefDtls = { PrecDocDtls: [{ InvNo: i.invoice_no, InvDt: dtGstDmy_(i.invoice_date, '/') }] };
   return { json: j, bad: bad.filter(function (x, n, all) { return all.indexOf(x) === n; }), party: pt, addr: a, ship: sh, branch: br, co: co, order: o, inv: i };
 }
+/** Drop 17.11: a transfer invoice as an e-invoice: seller the sending branch, buyer the receiving branch (the same company, its own GSTIN). */
+function dtEinvTransfer_(user, cx, d) {
+  var t = d.row, co = dtCompanyNow_(), br = cx.branch || {}, tb = Store.get('mdm.branch', t.to_branch_id) || {}, bad = [], r2 = Ledger.r2;
+  var sPin = Number(br.pin_code || co.pin_code) || 0, bPin = Number(tb.pin_code) || 0;
+  if (!cx.gstin) bad.push('our GSTIN'); if (!String(br.address_line1 || co.address_line1 || '').trim() || String(br.address_line1 || co.address_line1).indexOf('[') === 0) bad.push('our address'); if (!(sPin >= 100000)) bad.push('our PIN code');
+  if (!String(tb.address_line1 || '').trim() || String(tb.address_line1).indexOf('[') === 0) bad.push('the receiving branch\'s address'); if (!(bPin >= 100000)) bad.push('the receiving branch\'s PIN code'); if (String(d.no).length > 16) bad.push('a number of at most 16 characters');
+  var items = d.lines.map(function (l, n) {
+    var hsn = String(l.hsn || ''), svc = /^99/.test(hsn), u = Store.find('mdm.uom', function (x) { return x.code === l.uom; })[0] || {}, q = dtNum_(l.qty), ass = dtNum_(l.taxable);
+    if (hsn.length < 4) bad.push('HSN of ' + (l.item || n + 1));
+    return { SlNo: String(n + 1), PrdDesc: String(l.item || '').slice(0, 300), IsServc: svc ? 'Y' : 'N', HsnCd: hsn, Qty: q, Unit: svc ? 'OTH' : String(u.gst_uqc || 'OTH'), UnitPrice: q ? Math.round(ass / q * 1000) / 1000 : 0, TotAmt: ass, Discount: 0, AssAmt: ass, GstRt: dtNum_(l.rate),
+      IgstAmt: dtNum_(l.igst), CgstAmt: dtNum_(l.cgst), SgstAmt: dtNum_(l.sgst), CesRt: 0, CesAmt: 0, TotItemVal: r2(ass + dtNum_(l.igst) + dtNum_(l.cgst) + dtNum_(l.sgst)) };
+  });
+  var sum = r2(dtNum_(t.taxable_value) + dtNum_(t.igst) + dtNum_(t.cgst) + dtNum_(t.sgst) + dtNum_(t.cess)), addr = { address_line1: tb.address_line1 || '', city: tb.city || '', pin_code: tb.pin_code || '', state_code: String(t.to_gstin).slice(0, 2) };
+  var j = { Version: '1.1', TranDtls: { TaxSch: 'GST', SupTyp: 'B2B', RegRev: 'N', IgstOnIntra: 'N' }, DocDtls: { Typ: 'INV', No: String(d.no), Dt: dtGstDmy_(d.date, '/') },
+    SellerDtls: { Gstin: cx.gstin, LglNm: co.legal_name || '', TrdNm: co.trade_name || co.legal_name || '', Addr1: String(br.address_line1 || co.address_line1 || '').slice(0, 100), Loc: String(br.city || co.city || '').slice(0, 50), Pin: sPin, Stcd: cx.state },
+    BuyerDtls: { Gstin: t.to_gstin, LglNm: co.legal_name || '', TrdNm: tb.name || co.trade_name || '', Pos: String(t.place_of_supply), Addr1: String(tb.address_line1 || '').slice(0, 100), Loc: String(tb.city || '').slice(0, 50), Pin: bPin, Stcd: String(t.to_gstin).slice(0, 2) },
+    ItemList: items, ValDtls: { AssVal: dtNum_(t.taxable_value), CgstVal: dtNum_(t.cgst), SgstVal: dtNum_(t.sgst), IgstVal: dtNum_(t.igst), CesVal: dtNum_(t.cess), OthChrg: 0, RndOffAmt: r2(d.total - sum), TotInvVal: d.total } };
+  return { json: j, bad: bad.filter(function (x, n, all) { return all.indexOf(x) === n; }), party: { name: tb.name || 'Branch' }, addr: addr, ship: addr, branch: br, co: co, order: {}, inv: t };
+}
 function apiEinvList_(p, user) {
   var cx = dtGstCtx_(user, p), period = dtGstOk_(p.period), today = dtDay_();
   return { gstin: cx.gstin, period: period, on: dtSetting_(user, 'gst.einvoice', 'no') === 'yes', docs: dtEinvDocs_(user, cx, period).map(function (d) {
     var x = dtEinvOne_(user, cx, d);
-    return { table: d.t, id: d.row.id, version: d.row.version, no: d.no, date: dtYmd_(d.date), party: x.party.name, total: d.total, need: d.need, irn: d.row.irn || '', ack: d.row.ack_no || '', eway: d.eway, ewayNo: d.row.eway_bill_no || '', bad: x.bad, days: Math.floor((today - dtDay_(d.date)) / 864e5) };
+    return { table: d.t, kind: d.t === 'purchase.transfer_invoice' ? 'transfer' : '', id: d.row.id, version: d.row.version, no: d.no, date: dtYmd_(d.date), party: x.party.name, total: d.total, need: d.need, irn: d.row.irn || '', ack: d.row.ack_no || '', eway: d.eway, ewayNo: d.row.eway_bill_no || '', bad: x.bad, days: Math.floor((today - dtDay_(d.date)) / 864e5) };
   }).sort(function (a, b) { return String(b.no).localeCompare(String(a.no)); }), can: user.can('fin.gst_return.create') };
 }
 function dtEinvPick_(user, cx, p) { var ids = p.ids || []; return dtEinvDocs_(user, cx, dtGstOk_(p.period)).filter(function (d) { return ids.indexOf(d.row.id) >= 0; }); }
@@ -663,7 +687,7 @@ function apiEinvSave_(p, user) {
 function apiEinvBring_(p, user) {
   var cx = dtGstCtx_(user, p), list; try { list = JSON.parse(String(p.text || '')); } catch (e) { throw new DtError('invalid', 'invalid', [{ field: 'file', message: 'This is not the portal\'s JSON file' }]); }
   if (!Array.isArray(list)) list = list.data || list.Data || [list];
-  var by = {}; dtEinvDocs_(user, cx, dtGstOk_(p.period)).forEach(function (d) { by[(d.t === 'sales.invoice' ? 'INV' : 'CRN') + '|' + String(d.no).toUpperCase()] = d; });
+  var by = {}; dtEinvDocs_(user, cx, dtGstOk_(p.period)).forEach(function (d) { by[(d.t === 'sales.credit_note' ? 'CRN' : 'INV') + '|' + String(d.no).toUpperCase()] = d; });
   var n = 0, left = [];
   Tx.run('einvoice_bring', user, function (tx) {
     list.forEach(function (x) {
