@@ -1707,10 +1707,14 @@ function icInvoiceBanner(x) {
 function openBill(id, arch) { call('invoices.get', { id: id, archived: !!arch }, function (b) { S.billDoc = b; go('billView'); }); }
 /* Drop 19.3: serial numbers under a bill's line */
 function billSn(l) { return l.serials && l.serials.length ? '<br><span style="font-size:12px">S/N ' + esc(l.serials.join(', ')) + '</span>' : ''; }
+/** Drop 19.35: the WhatsApp reminder for what is still due on a bill, with the UPI link when the bill has one. */
+function billRemind(b) { var ph = b.phone.length === 10 ? '91' + b.phone : b.phone, t = T('bill.remind_text', 'Bill {no} of {date}: {due} is due{by}. Thank you.').replace('{no}', b.no).replace('{date}', fdate(b.date)).replace('{due}', money(b.balance)).replace('{by}', b.dueDate ? T('bill.remind_by', ' by {date}').replace('{date}', fdate(b.dueDate)) : '');
+  if (b.upi) t += '\n' + T('bill.remind_upi', 'Pay by UPI: {link}').replace('{link}', b.upi.link);
+  return 'https://wa.me/' + ph + '?text=' + encodeURIComponent(t + '\n' + (S.me && S.me.company || '')); }
 PAGES.billView = function () {
   var b = S.billDoc;
   var tax = b.lines.some(function (l) { return l.igst; }) ? ['igst'] : ['cgst', 'sgst'];
-  $('#app').innerHTML = bar(b.no, 'receipt_long', true) + '<main><div class="row noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' + icInvoiceBanner(b.ic) +
+  $('#app').innerHTML = bar(b.no, 'receipt_long', true) + '<main><div class="row wrap noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' + (b.balance > 0 && b.phone && b.phone.length >= 10 && !b.fx ? '<a class="btn ghost grow" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(billRemind(b)) + '">' + ms('chat') + esc(T('bill.remind', 'Remind on WhatsApp')) + '</a>' : '') + '</div>' + icInvoiceBanner(b.ic) +
     '<div class="bill"><div style="text-align:center"><b>' + (b.type === 'export' ? 'EXPORT INVOICE' : b.type === 'bill_of_supply' ? 'BILL OF SUPPLY' : 'TAX INVOICE') + '</b>' +
     (b.type === 'export' ? '<br><span style="font-size:12px">' + (b.lut ? 'Supply meant for export under LUT without payment of IGST' : 'Supply meant for export with payment of IGST') + '</span>' : '') + '</div>' +
     gsBillIrn(b) +

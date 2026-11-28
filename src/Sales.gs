@@ -820,7 +820,8 @@ function apiInvoiceGet_(p, user) {
     tcs: dtNum_(i.tcs_amount), taxable: dtNum_(i.taxable_value), tax: dtNum_(i.tax_total), roundOff: dtNum_(i.round_off), total: dtNum_(i.grand_total), words: dtRupeesInWords_(dtNum_(i.grand_total)),
     balance: oi.balance === undefined ? null : dtNum_(oi.balance), dueDate: oi.due_date,
     ic: typeof dtIcInvoiceInfo_ === 'function' ? dtIcInvoiceInfo_(i) : null,
-    upi: dtBillUpi_(user, i, oi)   // Drop 19.26
+    upi: dtBillUpi_(user, i, oi),   // Drop 19.26
+    phone: String(pt.primary_phone || '').replace(/\D/g, '')   // Drop 19.35: for the WhatsApp reminder
   };
 }
 

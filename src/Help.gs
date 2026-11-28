@@ -617,7 +617,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The customer is abroad', 'The place of supply is 96 (foreign country). IGST is charged, or none if the company exports under LUT (set on the Company page).'],
       ['The bill is wrong', 'A bill is not changed once made. Raise a credit note for the difference, or a sales return.'],
-      ['A QR code to pay by UPI', 'When the bank account printed on bills has a UPI id (Chart of accounts › Bank and cash accounts), a bill with money still due shows Scan to pay by UPI: a QR code for what is due, to that UPI id, with the bill number in the note. The customer scans it with any UPI app. The QR is on the bill screen and its print; it goes once the bill is paid, and bills in another currency have none. The payment is still recorded under Collect.', []]
+      ['A QR code to pay by UPI', 'When the bank account printed on bills has a UPI id (Chart of accounts › Bank and cash accounts), a bill with money still due shows Scan to pay by UPI: a QR code for what is due, to that UPI id, with the bill number in the note. The customer scans it with any UPI app. The QR is on the bill screen and its print; it goes once the bill is paid, and bills in another currency have none. The payment is still recorded under Collect.', []],
+      ['Reminding a customer to pay', 'A bill with money still due shows Remind on WhatsApp when the customer has a mobile number. It opens WhatsApp with a message naming the bill, its date, what is due and by when, and the UPI link to pay when the bill has one. Check it and send it from WhatsApp. Bills in another currency do not show it.', []]
     ],
     rel: ['collect', 'credit_notes'] },
 
@@ -2812,7 +2813,8 @@ var HELP_HOWTO = [
   { id: 'h_reprice', topic: 'item', step: 'Changing many prices at once', q: 'How do I raise all prices by a few per cent?', kw: 'price increase decrease percent all items category bulk rate change' },
   { id: 'h_bill_upi', topic: 'bill', step: 'A QR code to pay by UPI', q: 'How do I put a UPI QR code on my bills?', kw: 'upi qr code pay scan bill gpay phonepe paytm' },
   { id: 'h_rfq_compare', topic: 'rfq', step: 'Comparing the quotes and choosing one', q: 'How do I compare the quotes for an RFQ and choose one?', kw: 'compare quotes rfq choose award weight weightage parameter score evaluation' },
-  { id: 'h_order_again', topic: 'order', step: 'Ordering the same again', q: 'How do I repeat an earlier order?', kw: 'repeat order again copy same reorder previous' }
+  { id: 'h_order_again', topic: 'order', step: 'Ordering the same again', q: 'How do I repeat an earlier order?', kw: 'repeat order again copy same reorder previous' },
+  { id: 'h_bill_remind', topic: 'bill', step: 'Reminding a customer to pay', q: 'How do I remind a customer to pay a bill?', kw: 'remind payment whatsapp due customer pay reminder' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
