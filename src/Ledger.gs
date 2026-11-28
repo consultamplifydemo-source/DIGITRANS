@@ -114,6 +114,7 @@ var Ledger = {
     });
     if (!j.lines.length) throw new DtError('posting', 'Nothing to post');
     if (Math.round(dr * 100) !== Math.round(cr * 100)) throw new DtError('posting', 'Journal does not balance: ' + dr.toFixed(2) + ' / ' + cr.toFixed(2));
+    if (typeof dtBankLimitCheck_ === 'function' && ['opening', 'closing'].indexOf(j.voucherType) < 0 && !j.closing) dtBankLimitCheck_(user, j.lines);   // Drop 19.13
     var dup = Store.find('fin.journal_entry', function (e) { return e.source_table === j.sourceTable && e.source_id === j.sourceId && !e.reverses_entry_id && !dtBool_(e.is_reversed); });
     if (dup.length) throw new DtError('posting', 'Already posted');
     var je = tx.insert('fin.journal_entry', {

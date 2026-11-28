@@ -23,8 +23,8 @@ check('added: its own ledger of type bank under the bank group, a free code; the
 check('…its limit ₹1,00,000, balance nil, ₹1,00,000 available', cc.limit === 100000 && cc.balance === 0 && cc.available === 100000, cc);
 check('a limit is only for overdraft and cash credit accounts', /limit/.test(err(api('banks.save', { name: 'HDFC current', kind: 'current', limit_amount: 5000 }, acc))));
 const exp = Store.find('mdm.ledger', l => l.code === '5530')[0] || Store.find('mdm.ledger', l => l.ledger_type === 'general' && /expense/i.test(l.name))[0];
-const pay = (bankId, amt) => api('vouchers.save', { kind: 'payment', voucher_date: dtYmd_(dtDay_()), bank_account_id: bankId, narration: 'Rent', lines: [{ ledger_id: exp.id, debit: amt }] }, acct);
-let p1 = pay(cc.id, 60000); const v1 = (p1.data.voucher || p1.data); const post1 = api('vouchers.post', { id: v1.id, version: Store.get('fin.voucher', v1.id).version }, acc);
+const pay = (bankId, amt) => api('vouchers.save', { kind: 'payment', voucher_date: dtYmd_(dtDay_()), bank_account_id: bankId, narration: 'Rent', lines: [{ ledger_id: exp.id, amount: amt }] }, acct);
+let p1 = pay(cc.id, 60000); if (!p1.ok) console.log('P1', JSON.stringify(p1).slice(0, 600)); const v1 = (p1.data.voucher || p1.data); const post1 = api('vouchers.post', { id: v1.id, version: Store.get('fin.voucher', v1.id).version }, acc);
 check('₹60,000 paid from it: within the limit, no note', post1.ok && !(post1.notes || []).some(n => /limit/.test(n)), post1);
 coa = ok(api('coa.get', {}, acc), 'coa2'); check('…balance −₹60,000, ₹40,000 available', coa.banks.find(b => b.id === cc.id).balance === -60000 && coa.banks.find(b => b.id === cc.id).available === 40000);
 let p2 = pay(cc.id, 50000); const v2 = (p2.data.voucher || p2.data); let post2 = api('vouchers.post', { id: v2.id, version: Store.get('fin.voucher', v2.id).version }, acc);

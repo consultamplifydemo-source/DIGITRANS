@@ -8063,7 +8063,36 @@ function drawCoa() {
   $('#app').innerHTML = bar(I('coa').caption, 'account_tree', true) + '<main>' +
     (d.canEdit ? '<div class="row"><button class="btn ghost grow" onclick="coaGroup(\'\')">' + ms('create_new_folder') + esc(acT('add_group', 'Add a group')) + '</button><button class="btn grow" onclick="coaLedger(\'\')">' + ms('add_circle') + esc(acT('add_ledger', 'Add a ledger')) + '</button></div>' : '') +
     (unmapped ? '<div class="banner">' + ms('warning') + '<span>' + unmapped + ' · ' + esc(acT('not_mapped', 'Not on a Schedule III line yet')) + '</span></div>' : '') +
+    coaBanks(d) +   /* Drop 19.13 */
     roots.map(function (g) { return '<div class="card list">' + tree(g, 0) + '</div>'; }).join('') + '</main>';
+}
+/* Drop 19.13: bank and cash accounts, with overdraft and cash credit limits */
+var BANK_KINDS = ['current', 'savings', 'overdraft', 'cash_credit', 'cash', 'upi_wallet'];
+function coaBanks(d) {
+  if (!d.banks) return '';
+  return '<div class="card"><b class="row">' + ms('account_balance') + '<span class="grow">' + esc(acT('banks', 'Bank and cash accounts')) + '</span>' + (d.canBank ? '<button class="btn ghost" style="min-height:44px;width:auto;padding:0 14px" onclick="bankForm(\'\')">' + ms('add') + esc(acT('add_bank', 'Add a bank account')) + '</button>' : '') + '</b><div class="list">' +
+    d.banks.map(function (b) {
+      var lim = b.limit ? ' · ' + acT('limit', 'Limit') + ' ' + money(b.limit) + ' · ' + acT('available', 'Available') + ' ' + money(b.available) : '';
+      return '<button class="item" style="width:100%;text-align:left" onclick="' + (d.canBank ? 'bankForm(\'' + b.id + '\')' : '') + '">' + ms(b.kind === 'cash' ? 'payments' : 'account_balance', 'color:var(--brand)') + '<span class="grow"><b>' + esc(b.code + ' · ' + b.name) + '</b><br><span class="muted">' + esc(opt(b.kind)) + (b.last4 ? ' · ****' + esc(b.last4) : '') + (b.ifsc ? ' · ' + esc(b.ifsc) : '') + esc(lim) + (b.defaultReceipt ? ' · ' + esc(acT('on_bills', 'Printed on bills')) : '') + '</span></span><b' + (b.limit && b.available < 0 || !b.limit && b.balance < 0 ? ' style="color:#9A3412"' : '') + '>' + esc(drcr(b.balance)) + '</b></button>';
+    }).join('') + '</div></div>';
+}
+function bankForm(id) {
+  var b = S.coa.banks.filter(function (x) { return x.id === id; })[0] || { name: '', kind: 'current', bankName: '', branch: '', last4: '', ifsc: '', upi: '', defaultReceipt: false, limit: 0 };
+  S.bankF = b;
+  openModal(id ? b.name : acT('add_bank', 'Add a bank account'), 'account_balance',
+    fld('bk_name', T('field.name', 'Name'), b.name, '', 'name') + sel('bk_kind', T('field.kind', 'Kind'), BANK_KINDS.filter(function (k) { return !id || (k === 'cash') === (b.kind === 'cash'); }).map(function (k) { return [k, opt(k)]; }), b.kind, 'kind', ' onchange="bankKind()"') +
+    '<div id="bk_bankbox"' + (b.kind === 'cash' ? ' hidden' : '') + '>' + '<div class="form2">' + fld('bk_bank', T('field.bank', 'Bank'), b.bankName, '', 'bank_name') + fld('bk_branch', T('field.branch', 'Branch'), b.branch, '', 'branch_name') + '</div>' +
+    '<div class="form2">' + fld('bk_acc', T('field.account_no', 'Account number') + (b.last4 ? ' (****' + b.last4 + ')' : ''), '', ' inputmode="numeric" autocomplete="off"', 'account_no') + fld('bk_acc2', T('field.account_again', 'Account number again'), '', ' inputmode="numeric" autocomplete="off"', 'account_no_confirm') + '</div>' +
+    '<div class="form2">' + fld('bk_ifsc', 'IFSC', b.ifsc, ' autocapitalize="characters"', 'ifsc') + fld('bk_upi', 'UPI', b.upi, '', 'upi_id') + '</div>' +
+    chk('bk_def', acT('on_bills', 'Printed on bills'), b.defaultReceipt) + '</div>' +
+    '<div id="bk_limbox"' + (['overdraft', 'cash_credit'].indexOf(b.kind) < 0 ? ' hidden' : '') + '>' + fld('bk_lim', acT('limit_q', 'Sanctioned limit (₹)'), b.limit || '', ' inputmode="decimal"', 'limit_amount') + '</div>' +
+    '<button class="btn" onclick="bankSave()">' + ms('save') + esc(I('save').caption) + '</button>');
+}
+function bankKind() { var k = v('bk_kind'); $('#bk_bankbox').hidden = k === 'cash'; $('#bk_limbox').hidden = ['overdraft', 'cash_credit'].indexOf(k) < 0; }
+function bankSave() {
+  var b = S.bankF, k = v('bk_kind'), lim = ['overdraft', 'cash_credit'].indexOf(k) >= 0;
+  call('banks.save', { id: b.id || null, version: b.version, name: v('bk_name'), kind: k, bank_name: v('bk_bank'), branch_name: v('bk_branch'), account_no: v('bk_acc'), account_no_confirm: v('bk_acc2'), ifsc: v('bk_ifsc'), upi_id: v('bk_upi'), is_default_receipt: $('#bk_def').checked, limit_amount: lim ? v('bk_lim') : '' },
+    function (d) { closeModal(); S.coa = d; drawCoa(); toast(T('msg.saved', 'Saved'), 'account_balance'); });
 }
 function coaLineOpts(nature, blankLabel) { return [['', blankLabel]].concat((S.coa.lines[nature] || []).map(function (c) { return [c, opt(c)]; })); }
 function coaGroup(id) {

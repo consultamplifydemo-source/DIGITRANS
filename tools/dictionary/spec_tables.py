@@ -731,6 +731,7 @@ t("mdm","bank_account","Bank and cash account","D2","C5",True,True,"none","","co
  "statement_map|jsonb||||||Drop 10.4: which column of the bank's statement is what",
  "recon_from|date||||||Drop 10.4: the first day of the first statement; entries before it are in the opening balance",
  "recon_opening|numeric(18,2)||||||Drop 10.4: the bank's own balance at the start of that day",
+ "limit_amount|numeric(18,2)||||||Drop 19.13: the sanctioned overdraft or cash credit limit",
 ])
 
 # ---------------- mdm: pricing ----------------

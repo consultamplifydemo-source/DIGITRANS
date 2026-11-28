@@ -14,6 +14,7 @@ var ACCOUNTS_ACTIONS = {
   'coa.get': { any: ['mdm.ledger.edit', 'mdm.ledger.create', 'fin.voucher.create', 'fin.voucher.post', 'fin.voucher.view'], fn: function (p, u) { return apiCoaGet_(p, u); } },
   'coa.groupSave': { any: ['mdm.ledger_group.create', 'mdm.ledger_group.edit'], fn: function (p, u) { return apiCoaGroupSave_(p, u); } },
   'coa.ledgerSave': { any: ['mdm.ledger.create', 'mdm.ledger.edit'], fn: function (p, u) { return apiCoaLedgerSave_(p, u); } },
+  'banks.save': { any: ['mdm.bank_account.create', 'mdm.bank_account.edit'], fn: function (p, u) { return apiBankSave_(p, u); } },   // Drop 19.13
   'opening.get': { any: ['fin.voucher.post', 'fin.voucher.view'], fn: function (p, u) { return apiOpeningGet_(p, u); } },
   'opening.save': { p: 'fin.voucher.post', fn: function (p, u) { return apiOpeningSave_(p, u); } },
   'vouchers.list': { any: ['fin.voucher.view', 'fin.voucher.create', 'fin.voucher.post'], fn: function (p, u) { return apiVoucherList_(p, u); } },
@@ -81,8 +82,66 @@ function apiCoaGet_(p, user) {
         sch3Eff: l.sch3_line || dtGroupLine_(byG, l.ledger_group_id), manual: !control && dtBool_(l.allow_manual_posting), control: control, kept: !!refs[l.id],
         costCentre: dtBool_(l.cost_centre_required), status: l.status || 'active', note: l.note || '', balance: bal[l.id] || 0 };
     }),
-    lines: SCH3_BY_NATURE_, canEdit: user.can('mdm.ledger.edit') || user.can('mdm.ledger.create')
+    lines: SCH3_BY_NATURE_, canEdit: user.can('mdm.ledger.edit') || user.can('mdm.ledger.create'),
+    banks: dtBankRows_(user, bal), canBank: user.can('mdm.bank_account.create') || user.can('mdm.bank_account.edit')   // Drop 19.13
   };
+}
+
+/* ---------------------------------------------------------------- Drop 19.13: bank and cash accounts */
+var BANK_KINDS_ = ['current', 'savings', 'overdraft', 'cash_credit', 'cash', 'upi_wallet'], BANK_LIMITED_ = ['overdraft', 'cash_credit'];
+/** The accounts with their balance and what is left: for an overdraft or cash credit the limit plus the balance, else the balance. */
+function dtBankRows_(user, bal) {
+  return Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).map(function (b) {
+    var l = Store.get('mdm.ledger', b.ledger_id) || {}, lim = BANK_LIMITED_.indexOf(b.account_kind) >= 0 ? dtNum_(b.limit_amount) : 0, bl = Ledger.r2(bal[b.ledger_id] || 0);
+    return { id: b.id, version: b.version, name: l.name || b.bank_name || '', code: l.code || '', kind: b.account_kind, bankName: b.bank_name || '', branch: b.branch_name || '', last4: b.account_no_last4 || '', ifsc: b.ifsc || '', upi: b.upi_id || '',
+      defaultReceipt: dtBool_(b.is_default_receipt), limit: lim, balance: bl, available: Ledger.r2(lim + bl) };
+  }).sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
+}
+/** banks.save {id?, version, name, kind, bank_name, branch_name, account_no, account_no_confirm, ifsc, upi_id, is_default_receipt, limit_amount}: a new one gets its own ledger. */
+function apiBankSave_(p, user) {
+  var old = p.id ? Store.get('mdm.bank_account', p.id) : null; if (p.id && (!old || old.company_id !== user.companyId)) throw new DtError('not_found', 'Not found');
+  if (!user.can(old ? 'mdm.bank_account.edit' : 'mdm.bank_account.create')) throw new DtError('no_access', 'msg.no_access');
+  var errs = [], name = String(p.name || '').trim(), kind = old ? (p.kind || old.account_kind) : p.kind, lim = dtNum_(p.limit_amount), ifsc = String(p.ifsc || '').toUpperCase().replace(/\s+/g, ''), acc = String(p.account_no || '').replace(/[\s-]/g, '').toUpperCase();
+  if (!name) errs.push({ field: 'name', message: 'msg.required' });
+  if (BANK_KINDS_.indexOf(kind) < 0) errs.push({ field: 'kind', message: 'Pick the kind of account' });
+  if (old && (old.account_kind === 'cash') !== (kind === 'cash')) errs.push({ field: 'kind', message: 'A cash account stays cash, a bank account stays a bank account' });
+  if (lim < 0) errs.push({ field: 'limit_amount', message: 'Enter the limit as a positive amount' }); else if (lim > 0 && BANK_LIMITED_.indexOf(kind) < 0) errs.push({ field: 'limit_amount', message: 'A limit is only for overdraft and cash credit accounts' });
+  if (ifsc && !IFSC_RE.test(ifsc)) errs.push({ field: 'ifsc', message: 'Check the IFSC: 4 letters, 0, then 6 letters or digits' });
+  if (acc && acc.indexOf('*') < 0) { if (!/^[A-Z0-9]{6,20}$/.test(acc)) errs.push({ field: 'account_no', message: 'Check the account number' }); else if (String(p.account_no_confirm || '').replace(/[\s-]/g, '').toUpperCase() !== acc) errs.push({ field: 'account_no_confirm', message: 'The two account numbers are not the same' }); } else acc = '';
+  var dupName = Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId && String(l.name).toLowerCase() === name.toLowerCase() && (!old || l.id !== old.ledger_id); }).length; if (name && dupName) errs.push({ field: 'name', message: 'A ledger with this name exists' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var row = { account_kind: kind, bank_name: String(p.bank_name || '').trim(), branch_name: String(p.branch_name || '').trim(), ifsc: ifsc, upi_id: String(p.upi_id || '').trim(), is_default_receipt: kind !== 'cash' && !!p.is_default_receipt, limit_amount: BANK_LIMITED_.indexOf(kind) >= 0 ? lim : '' };
+  if (acc) { row.account_no = Crypto.enc(acc); row.account_no_last4 = acc.slice(-4); }
+  Tx.run(old ? 'bank_edit' : 'bank_create', user, function (tx) {
+    if (row.is_default_receipt) Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId && dtBool_(b.is_default_receipt) && (!old || b.id !== old.id); }).forEach(function (b) { tx.update('mdm.bank_account', b.id, { is_default_receipt: false }); });
+    if (old) { var l = Store.get('mdm.ledger', old.ledger_id); if (l && l.name !== name) tx.update('mdm.ledger', l.id, { name: name }); tx.update('mdm.bank_account', old.id, row, p.version); return; }
+    var type = kind === 'cash' ? 'cash' : 'bank', same = Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId && l.ledger_type === type; }).sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); })[0]
+      || Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId && (l.ledger_type === 'bank' || l.ledger_type === 'cash'); })[0];
+    if (!same) throw new DtError('invalid', 'There is no bank or cash group in the Chart of accounts');
+    var taken = {}; Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId; }).forEach(function (l) { taken[String(l.code)] = true; });
+    var code = Number(same.code) || 1210; do { code++; } while (taken[String(code)]);
+    var led = tx.insert('mdm.ledger', { code: String(code), name: name, ledger_group_id: same.ledger_group_id, ledger_type: type, sch3_line: same.sch3_line || '', cost_centre_required: false, allow_manual_posting: true, status: 'active', note: '' });
+    tx.insert('mdm.bank_account', Object.assign({ ledger_id: led.id }, row));
+  });
+  return apiCoaGet_({}, user);
+}
+/**
+ * Inside Ledger.post: money going out of a bank or cash account beyond its overdraft or cash credit limit (or below nil when it has none).
+ * Setting bank.overdraw: off; warn (a note with the save); block (refused). The balance is what is posted so far plus this entry.
+ */
+function dtBankLimitCheck_(user, lines) {
+  var mode = dtSetting_(user, 'bank.overdraw', 'warn'); if (mode === 'off' || !Config.has('mdm.bank_account')) return;
+  var net = {}; lines.forEach(function (l) { net[l.ledger_id] = Ledger.r2((net[l.ledger_id] || 0) + dtNum_(l.credit) - dtNum_(l.debit)); });
+  Object.keys(net).forEach(function (lid) {
+    if (!(net[lid] > 0.005)) return;
+    var b = Store.find('mdm.bank_account', function (x) { return x.ledger_id === lid; })[0]; if (!b) return;
+    var bal = Store.find('fin.journal_line', function (x) { return x.ledger_id === lid; }).reduce(function (s, x) { return s + dtNum_(x.debit) - dtNum_(x.credit); }, 0);
+    var lim = BANK_LIMITED_.indexOf(b.account_kind) >= 0 ? dtNum_(b.limit_amount) : 0, after = Ledger.r2(bal - net[lid]); if (after >= -lim - 0.005) return;
+    var nm = (Store.get('mdm.ledger', lid) || {}).name || b.bank_name, over = Ledger.r2(-lim - after), amt = '₹' + over.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    var msg = lim ? nm + ' goes ' + amt + ' beyond its limit of ₹' + lim.toLocaleString('en-IN') : nm + ' goes below nil by ' + amt;
+    if (mode === 'block') throw new DtError('invalid', 'invalid', [{ field: 'bank_account_id', message: msg + ': not saved. Bring money in first, or ask Accounts' }]);
+    dtNote_(msg + '. Check the account.');
+  });
 }
 
 /** p: {id?, version, name, parent_id, sch3_line}. A group takes its parent's nature; the five main groups stay at the top. */

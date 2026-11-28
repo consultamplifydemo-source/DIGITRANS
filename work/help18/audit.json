@@ -2100,6 +2100,13 @@
   "cond": "d.can.onboarding"
  },
  {
+  "page": "coa",
+  "key": "coa:x.add_bank",
+  "kind": "setting",
+  "label": "Add a bank account",
+  "cond": "d.canBank"
+ },
+ {
   "page": "opening",
   "key": "opening:x.post_opening",
   "kind": "right",

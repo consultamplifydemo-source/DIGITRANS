@@ -1317,7 +1317,8 @@ var HELP_TOPICS = [
     ifs: [
       ['A ledger shows a lock', 'Documents post to it by themselves (customers, vendors, stock, GST). It can be renamed, but no voucher posts to it.'],
       ['It says not on a Schedule III line yet', 'Pick a line for the ledger or its group, so the balance sheet puts it in the right place.'],
-      ['A ledger is no longer used', 'Bring its balance to nil, then set it to Stopped. Ledgers the documents use cannot be stopped.']
+      ['A ledger is no longer used', 'Bring its balance to nil, then set it to Stopped. Ledgers the documents use cannot be stopped.'],
+      ['Adding a bank account, and overdraft or cash credit limits', 'Bank and cash accounts are listed on the Chart of accounts. Add a bank account makes the account and its ledger; the account number is typed twice and kept hidden. For an overdraft or cash credit account, enter the sanctioned limit: the list shows what is still available. When a payment would take an account beyond its limit (or below nil when it has none), the save shows a warning, or is refused, as set in Settings › payments. Only people who look after bank accounts see Add a bank account.', ['coa:x.add_bank']]
     ],
     rel: ['opening', 'vouchers'] },
 
@@ -2778,7 +2779,8 @@ var HELP_HOWTO = [
   { id: 'h_quote_fx', topic: 'quotes', step: 'A quotation in another currency', q: 'How do I quote a buyer abroad in dollars?', kw: 'quotation dollar currency export foreign usd' },
   { id: 'h_quote_optional', topic: 'quotes', step: 'Offering an item as an option', q: 'How do I offer an item as an option in a quotation?', kw: 'optional item quotation extra add-on' },
   { id: 'h_counter_credit', topic: 'pos', step: 'A regular customer pays later', q: 'A regular customer will pay later: how do I sell at the counter?', kw: 'credit counter pay later udhaar regular customer' },
-  { id: 'h_secondary', topic: 'rfq', step: 'What the secondary score means', q: 'What is the secondary score on quotes?', kw: 'secondary score quotes delivery payment terms vendor record compare' }
+  { id: 'h_secondary', topic: 'rfq', step: 'What the secondary score means', q: 'What is the secondary score on quotes?', kw: 'secondary score quotes delivery payment terms vendor record compare' },
+  { id: 'h_add_bank', topic: 'coa', step: 'Adding a bank account, and overdraft or cash credit limits', q: 'How do I add a new bank account?', kw: 'bank account add overdraft cash credit limit ifsc' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
