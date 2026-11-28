@@ -522,7 +522,8 @@ var HELP_TOPICS = [
       ['Selling in another currency', 'For an export, pick the currency and give the rupees for one unit of it in Rupees for one. The currency choice shows only when your company buys and sells in other currencies; ask your manager.', ['orderForm:x.rate']],
       ['Adding a customer or an item from the order', 'Tap Customer not in the list? Add it, or Item not in the list? Add it, and fill the short form. The Selling rate box shows only for people allowed to set prices; leave it for them. Accounts checks a new item\'s GST before it can be sold.', ['orderForm:field.supplies_as', 'orderForm:field.rate']],
       ['An order from a group company', 'When a group company sends us its purchase order, it shows under Orders from group companies. Tap Make the sales order: a draft opens with their items and prices. Check it and send it as any order. This shows only when your company has group companies linked.', ['orders:ic.make_order']],
-      ['What did this customer pay last time?', 'Once the customer is picked, each line shows Last to this customer: the price per unit before tax, after discount, of the last bill to this customer for that item, with the bill date and number. A cancelled bill does not count. It is shown to help, not applied: the price on the order still comes from the price list.', []]
+      ['What did this customer pay last time?', 'Once the customer is picked, each line shows Last to this customer: the price per unit before tax, after discount, of the last bill to this customer for that item, with the bill date and number. A cancelled bill does not count. It is shown to help, not applied: the price on the order still comes from the price list.', []],
+      ['Sales targets', 'The sales manager taps Set the targets on Orders and enters each person\'s target for this month or the next ones; 0 takes one off, and a month that is over keeps its targets. Each person then sees My sales this month on Orders: what they billed before tax, less credit notes, against their target. Sales count for the person the commission setting names (who made the order, or its salesperson).', ['orders:tg.set']]
     ],
     rel: ['deliver', 'bill', 'approve', 'party'] },
 
@@ -2792,7 +2793,8 @@ var HELP_HOWTO = [
   { id: 'h_task_after', topic: 'tasks', step: 'A task that waits for another', q: 'How do I make a task start only after another is done?', kw: 'task after depends wait before order sequence project' },
   { id: 'h_pos_park', topic: 'pos', step: 'A customer steps aside before paying', q: 'How do I keep a sale aside and serve the next customer?', kw: 'park hold pause aside next customer counter' },
   { id: 'h_bud_move', topic: 'budgets', step: 'Moving budget from one ledger to another', q: 'How do I move budget from one expense to another?', kw: 'budget move transfer reallocate ledger shift' },
-  { id: 'h_pod', topic: 'deliver', step: 'Did the goods reach the customer?', q: 'How do I record that the customer received the goods?', kw: 'delivered received proof pod signed challan photo' }
+  { id: 'h_pod', topic: 'deliver', step: 'Did the goods reach the customer?', q: 'How do I record that the customer received the goods?', kw: 'delivered received proof pod signed challan photo' },
+  { id: 'h_targets', topic: 'order', step: 'Sales targets', q: 'How do I set monthly sales targets?', kw: 'target sales month salesperson goal achievement' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

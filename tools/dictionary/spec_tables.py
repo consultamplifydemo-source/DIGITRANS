@@ -3237,6 +3237,12 @@ t("sales","pos_session","Counter","D3","POS",True,False,"none","","own_or_approv
  "note|text||||||",
  "status|text|Y||open,closed|||",
 ])
+t("sales","sales_target","Sales target","D3","C3",True,False,"none","","company",False,[
+ "user_id|uuid|Y|mdm.user||||Drop 19.22: the person who sells",
+ "period|text|Y|||||YYYY-MM",
+ "amount|numeric(18,2)|Y|||||Billed before tax, less credit notes, as commission counts it",
+ "note|text||||||",
+], unique="company_id,user_id,period")
 t("sales","pos_bill","Counter sale","D3","POS",True,False,"none","","company",False,[
  "pos_session_id|uuid|Y|sales.pos_session||||",
  "invoice_id|uuid|Y|sales.invoice||||",

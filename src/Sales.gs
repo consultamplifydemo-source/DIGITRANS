@@ -8,6 +8,8 @@
 var SALES_ACTIONS = {
   'orders.list': { p: 'sales.sales_order.view', fn: apiOrders_ },
   'orders.get': { p: 'sales.sales_order.view', fn: apiOrderGet_ },
+  'targets.get': { p: 'sales.sales_order.view', fn: function (p, u) { return apiTgGet_(p, u); } },
+  'targets.save': { any: ['sales.sales_target.create', 'sales.sales_target.edit'], fn: function (p, u) { return apiTgSave_(p, u); } },
   'orders.lastPrices': { p: 'sales.sales_order.view', fn: function (p, u) { return apiOrderLastPrices_(p, u); } },
   'orders.save': { p: 'sales.sales_order.create', fn: apiOrderSave_ },
   'orders.confirm': { p: 'sales.sales_order.confirm', fn: apiOrderConfirm_ },

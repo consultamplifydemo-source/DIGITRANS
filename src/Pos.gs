@@ -146,6 +146,32 @@ function apiComPlan_(p, user) {
 function dtComAmount_(base, slabs, way) { if (base <= 0) return 0; if (way === 'whole') { var s = slabs.filter(function (z) { return base >= z.from; }).pop(); return s ? Ledger.r2(base * s.pct / 100) : 0; } var t = 0; slabs.forEach(function (z, i) { var hi = i + 1 < slabs.length ? slabs[i + 1].from : Infinity, part = Math.min(base, hi) - z.from; if (part > 0) t += part * z.pct / 100; }); return Ledger.r2(t); }
 /** Whose sale an order is: setting commission.who = maker (who made the order) or salesperson (of the customer, else the maker). */
 function dtComWho_(user) { var sp = dtSetting_(user, 'commission.who', 'maker') === 'salesperson', emp = {}; if (sp) Store.find('mdm.user', function (u) { return u.employee_id; }).forEach(function (u) { emp[u.employee_id] = u.id; }); return function (o) { return (sp && o.salesperson_employee_id && emp[o.salesperson_employee_id]) || o.created_by; }; }
+/* ---------------------------------------------------------------- Drop 19.22: sales targets */
+function dtTgSetter_(user) { return user.can('sales.sales_target.create') || user.can('sales.sales_target.edit'); }
+/** targets.get {period}: each seller's target and what they billed that month (before tax, less credit notes, by the commission rule of who sold). */
+function apiTgGet_(p, user) {
+  var now = dtYmd_(dtDay_()).slice(0, 7), per = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.period || '')) ? String(p.period) : now, set = dtTgSetter_(user), names = dtNames_();
+  var got = dtComBase_(user, per, 'billed'), tg = {}; Store.find('sales.sales_target', function (x) { return x.company_id === user.companyId && x.period === per; }).forEach(function (x) { tg[x.user_id] = x; });
+  var people = dtUsersWith_(user, 'sales.sales_order.create').map(function (u) { return u.id; }); Object.keys(tg).concat(Object.keys(got)).forEach(function (k) { if (people.indexOf(k) < 0 && names[k]) people.push(k); });
+  var rows = people.filter(function (k) { return set || k === user.id; }).map(function (k) { var t = tg[k] ? dtNum_(tg[k].amount) : 0, a = got[k] || 0; return { userId: k, name: names[k] || '', target: t, achieved: Ledger.r2(a), pct: t ? Math.round(a * 100 / t) : null, version: tg[k] ? tg[k].version : null, note: tg[k] ? tg[k].note || '' : '' }; })
+    .sort(function (a, b) { return a.name.localeCompare(b.name); });
+  return { period: per, now: now, canSet: set, me: user.id, rows: rows };
+}
+/** targets.save {period, rows: [{userId, amount, note}]}: this month or one to come; 0 clears a target. */
+function apiTgSave_(p, user) {
+  if (!dtTgSetter_(user)) throw new DtError('no_access', 'msg.no_access');
+  var per = String(p.period || ''), now = dtYmd_(dtDay_()).slice(0, 7), errs = [], names = dtNames_();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(per)) errs.push({ field: 'period', message: 'msg.required' }); else if (per < now) errs.push({ field: 'period', message: 'A month that is over keeps its targets' });
+  (p.rows || []).forEach(function (r, i) { var a = dtNum_(r.amount); if (!names[r.userId]) errs.push({ field: 't' + i, message: 'Pick a person' }); else if (isNaN(a) || a < 0) errs.push({ field: 't' + i, message: 'No minus amounts' }); });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var old = {}; Store.find('sales.sales_target', function (x) { return x.company_id === user.companyId && x.period === per; }).forEach(function (x) { old[x.user_id] = x; });
+  Tx.run('sales_target', user, function (tx) {
+    (p.rows || []).forEach(function (r) { var a = Ledger.r2(dtNum_(r.amount)), o = old[r.userId], note = String(r.note || '').trim();
+      if (o) { if (dtNum_(o.amount) !== a || (o.note || '') !== note) tx.update('sales.sales_target', o.id, a ? { amount: a, note: note } : { deleted_at: new Date() }); }
+      else if (a) tx.insert('sales.sales_target', { user_id: r.userId, period: per, amount: a, note: note }); });
+  });
+  return apiTgGet_({ period: per }, user);
+}
 /** {userId: base before tax} of a month: billed less credit notes, or collected (what was set against the bills, without its tax). */
 function dtComBase_(user, period, basis) {
   var who = dtComWho_(user), inv = {}, out = {}, inM = function (d) { return d && dtYmd_(dtDay_(d)).slice(0, 7) === period; }, add = function (i, v) { var o = Store.get('sales.sales_order', i.sales_order_id), w = o ? who(o) : ''; if (w) out[w] = Ledger.r2((out[w] || 0) + v); };
