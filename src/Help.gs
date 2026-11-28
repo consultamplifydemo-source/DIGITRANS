@@ -436,7 +436,8 @@ var HELP_TOPICS = [
       ['The discount is refused', 'It is above your limit. Ask the manager to make the sale.'],
       ['"Set up the counter" is missing', 'Only the manager who looks after the counter sets it up. Ask your manager.', ['*right', 'pos:x.setup']],
       ['A small receipt for the counter printer', 'After the sale tap Print the receipt: a narrow receipt for a thermal printer, with the tax, the total, the cash given and the change. The paper width (58 or 80 mm) is set by the manager in Settings › sales. Print the bill still gives the full A4 invoice.', []],
-      ['A regular customer pays later', 'Under Customer and second way of paying, pick the customer, tick On credit and enter what is paid now (0 for nothing). The rest stays due on the bill by the customer\'s payment terms and is collected as any bill. Only a named customer with a credit limit, within it; not the walk-in customer. On credit shows only when the manager has switched it on in Settings › sales. At closing, credit sales are listed apart: they are not in the drawer.', ['pos:x.on_credit']]
+      ['A regular customer pays later', 'Under Customer and second way of paying, pick the customer, tick On credit and enter what is paid now (0 for nothing). The rest stays due on the bill by the customer\'s payment terms and is collected as any bill. Only a named customer with a credit limit, within it; not the walk-in customer. On credit shows only when the manager has switched it on in Settings › sales. At closing, credit sales are listed apart: they are not in the drawer.', ['pos:x.on_credit']],
+      ['A customer steps aside before paying', 'Tap the pause button beside Pay: the sale is parked and the screen is free for the next customer. Parked sales show as chips above the items with their total and time; tap one to bring it back (a sale on screen is parked in its place). At most five are kept, on this phone or computer only, and they are dropped when the counter closes. Nothing is billed or taken from stock until the sale is finished.', []]
     ],
     tips: ['Prices are with tax. A sale takes a few seconds to save: tap Finish once.'],
     rel: ['bill', 'stock', 'credit_notes'] },
@@ -2783,7 +2784,8 @@ var HELP_HOWTO = [
   { id: 'h_counter_credit', topic: 'pos', step: 'A regular customer pays later', q: 'A regular customer will pay later: how do I sell at the counter?', kw: 'credit counter pay later udhaar regular customer' },
   { id: 'h_secondary', topic: 'rfq', step: 'What the secondary score means', q: 'What is the secondary score on quotes?', kw: 'secondary score quotes delivery payment terms vendor record compare' },
   { id: 'h_add_bank', topic: 'coa', step: 'Adding a bank account, and overdraft or cash credit limits', q: 'How do I add a new bank account?', kw: 'bank account add overdraft cash credit limit ifsc' },
-  { id: 'h_task_after', topic: 'tasks', step: 'A task that waits for another', q: 'How do I make a task start only after another is done?', kw: 'task after depends wait before order sequence project' }
+  { id: 'h_task_after', topic: 'tasks', step: 'A task that waits for another', q: 'How do I make a task start only after another is done?', kw: 'task after depends wait before order sequence project' },
+  { id: 'h_pos_park', topic: 'pos', step: 'A customer steps aside before paying', q: 'How do I keep a sale aside and serve the next customer?', kw: 'park hold pause aside next customer counter' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
