@@ -257,7 +257,7 @@ def grants(role):
             if role in ("OWNER","SYS_ADMIN") and code.startswith("cfg.archive_policy."): out.add(code)
             if role in ("OWNER","SYS_ADMIN") and code == "cfg.settings.edit": out.add(code)
             if role == "ACC_MGR" and code == "cfg.archive_policy.view": out.add(code)
-            if role in ("OWNER","SYS_ADMIN","ACC_MGR","STORE_MGR","HR_MGR") and code == "cfg.import.run": out.add(code)
+            if role in ("OWNER","SYS_ADMIN","ACC_MGR","STORE_MGR","HR_MGR","SALES_MGR") and code == "cfg.import.run": out.add(code)   # Drop 19.5: the Sales manager imports leads
             continue
         if role == "LAB": 
             if code in ("purchase.lab_sample.report","purchase.lab_sample.view","purchase.lab_result.view","mdm.item_checklist.view","mdm.item_check_param.view","mdm.item.view","mdm.uom.view"): out.add(code)

@@ -97,6 +97,13 @@ function dtImportSpec_(user) {
       ['unit', 'Unit', false, null, ''], ['method', 'How it is checked', false, null, ''],
       ['evidence', 'Photo or document', false, ['none', 'optional', 'required'], '']],
       example: { checklist: 'Steel rods: receiving', event: 'receiving', applies_to: 'all', required: 'yes', parameter: 'Diameter', value_kind: 'number', mandatory: 'yes', min: '11.8', max: '12.2', good_min: '11.9', good_max: '12.1', unit: 'mm', evidence: 'none' } },
+    // Drop 19.5: leads from a list (an exhibition, a website export, an old notebook)
+    leads: { perm: 'sales.lead.create', label: 'Leads', cols: [['name', 'Name', true, null, 'The business or the person'], ['contact', 'Contact person', false, null, ''],
+      ['phone', 'Mobile or phone', false, null, 'A phone or an e-mail is needed; Indian numbers as 10 digits'], ['email', 'E-mail', false, null, ''], ['city', 'City', false, null, ''],
+      ['state', 'State', false, L.states, 'Code or name, e.g. 32 or Kerala'], ['source', 'How they came', true, CRM_SOURCES_, 'e.g. exhibition, website, referral'],
+      ['interest', 'What they want', false, null, ''], ['value', 'Expected value (₹)', false, null, ''], ['priority', 'Priority', false, CRM_PRIORITY_, 'hot, warm or cold'],
+      ['follow_up', 'First follow-up on', false, null, 'dd-mm-yyyy; a call is planned that day'], ['looked_after_by', 'Looked after by', false, null, 'Login or name; only the Sales manager gives leads to others']],
+      example: { name: 'Sree Hardware', contact: 'Anil', phone: '9847012345', email: 'anil@sreehardware.in', city: 'Thrissur', state: '32', source: 'exhibition', interest: 'Steel racks for the new godown', value: '150000', priority: 'warm', follow_up: '05-12-2026', looked_after_by: '' } },
     // Drop 8: HR masters, in this order: designations, work sites, positions, employees
     designations: { perm: 'mdm.designation.create', label: 'Designations', cols: [['title', 'Designation', true, null, ''], ['code', 'Code', false, null, 'Optional short code'],
       ['department', 'Department', true, Store.all('mdm.department').map(function (d) { return d.code + ' ' + d.name; }), 'Code or name, e.g. D5'], ['level', 'Authority level', true, ['L1', 'L2', 'L3', 'L4'], 'L1 = owner level'],
@@ -346,6 +353,24 @@ function dtImportPrepare_(kind, r, user, ctx) {
     return { errs: errs, run: function () {
       var up2 = upD || (dtCell_(r.reports_to) ? dtByName_(Store.find('mdm.designation', function (d) { return d.company_id === user.companyId; }), r.reports_to, 'title') : null);
       return apiDesignationSave_({ title: dtCell_(r.title), code: dtCell_(r.code), dept: dep ? dep.code : '', level: dtCell_(r.level).toUpperCase(), grade: dtCell_(r.grade), reportsTo: up2 ? up2.id : '', head: dtYes_(r.department_head) }, user);
+    } };
+  }
+  if (kind === 'leads') {   // Drop 19.5: through the lead screen's own save (duplicates by phone or e-mail are refused, not saved twice)
+    var lst = dtCell_(r.state) ? dtStateCell_(r.state) : '', fu = dtDateCell_(r.follow_up), own = null, key = [dtCell_(r.phone).replace(/\D/g, '').slice(-10), lc('email')];
+    if (dtCell_(r.state) && !lst) errs.push({ field: 'state', message: 'State: "' + dtCell_(r.state) + '" is not known' });
+    if (fu === 'bad') errs.push({ field: 'follow_up', message: 'First follow-up on: use dd-mm-yyyy' });
+    if (dtCell_(r.looked_after_by)) {
+      var who = lc('looked_after_by'); own = dtUsersWith_(user, 'sales.lead.view').filter(function (u) { return String(u.login || '').toLowerCase() === who || String(u.display_name || '').toLowerCase() === who; })[0] || null;
+      if (!own) errs.push({ field: 'looked_after_by', message: 'Looked after by: "' + dtCell_(r.looked_after_by) + '" is not someone who handles leads' });
+      else if (own.id !== user.id && !user.can('sales.lead.view_all')) errs.push({ field: 'looked_after_by', message: 'Looked after by: only the Sales manager gives leads to others' });
+    }
+    ctx.seenLead = ctx.seenLead || {};
+    key.forEach(function (k) { if (!k) return; if (ctx.seenLead[k]) errs.push({ field: 'phone', message: 'The same phone or e-mail is on row ' + ctx.seenLead[k] + ' too' }); else ctx.seenLead[k] = ctx.rowNo; });
+    return { errs: errs, run: function () {
+      var res = apiCrmLeadSave_({ name: dtCell_(r.name), contact: dtCell_(r.contact), phone: dtCell_(r.phone), email: dtCell_(r.email), city: dtCell_(r.city), state: lst, source: lc('source'), interest: dtCell_(r.interest),
+        value: dtCell_(r.value), priority: lc('priority'), ownerId: own ? own.id : undefined, next: fu ? { on: fu, kind: 'call', note: 'Follow up the lead brought in from Excel' } : null }, user);
+      if (res && res.duplicates) throw new DtError('invalid', 'invalid', [{ field: 'phone', message: 'Already here: ' + res.duplicates.map(function (d) { return d.name; }).join(', ') }]);
+      return res;
     } };
   }
   if (kind === 'work_sites') {

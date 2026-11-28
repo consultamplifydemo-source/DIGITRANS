@@ -472,7 +472,8 @@ var HELP_TOPICS = [
       ['They did not buy', 'Tap Mark as lost and say why. Open again brings it back.', ['leadView:x.lost', 'leadView:x.reopen']],
       ['I cannot see a lead', 'You see your own, those you entered and those nobody has. The Sales manager sees all and gives them out.', ['leads:x.owner', 'leadView:x.give', 'leadForm:x.owner']],
       ['An old customer calls', 'Open Customer history, pick the customer and record the contact, or add a lead.'],
-      ['A button is missing on a lead', 'Record a contact and Make a quotation show while the lead is open, for people allowed to follow up and to quote. Make a customer shows until the lead is a customer, and Add as a new customer needs the right to add customers; otherwise pick the customer they already are. Ask whoever looks after users (your Super admin).', ['*right', 'leadView:x.record', 'leadView:x.offer', 'leadView:x.make_customer', 'leadView:x.new_customer', 'custView:x.record', 'custView:x.new', 'custView:x.offer']]
+      ['A button is missing on a lead', 'Record a contact and Make a quotation show while the lead is open, for people allowed to follow up and to quote. Make a customer shows until the lead is a customer, and Add as a new customer needs the right to add customers; otherwise pick the customer they already are. Ask whoever looks after users (your Super admin).', ['*right', 'leadView:x.record', 'leadView:x.offer', 'leadView:x.make_customer', 'leadView:x.new_customer', 'custView:x.record', 'custView:x.new', 'custView:x.offer']],
+      ['A list of leads from an exhibition or a website', 'The Sales manager brings them in from Excel: Import from Excel, Leads, download the format, fill one row a lead (name, a phone or an e-mail, how they came) and attach it. Check first: rows with a mistake, or a phone or e-mail already on a lead or party, are shown and not saved. A first follow-up date plans a call; Looked after by gives the lead to that person.', []]
     ],
     tips: ['Not touched lists leads with nothing planned and no contact for some days.'],
     rel: ['quotes', 'order', 'party'] },
@@ -2762,7 +2763,8 @@ var HELP_HOWTO = [
   { id: 'h_announce', topic: 'announcements', step: 'Make one', q: 'How do I tell everyone something?', kw: 'announcement notice everyone tell' },
   { id: 'h_switch_co', topic: 'group_entities', step: 'Switch company', q: 'How do I work in another group company?', kw: 'switch company group other' },
   { id: 'h_receipt', topic: 'pos', step: 'A small receipt for the counter printer', q: 'How do I print a small receipt at the counter?', kw: 'receipt thermal printer slip counter' },
-  { id: 'h_bank_file', topic: 'queue', step: 'Paying many vendors at once through the bank', q: 'How do I pay many vendors at once through the bank?', kw: 'bank file bulk payment neft upload vendors' }
+  { id: 'h_bank_file', topic: 'queue', step: 'Paying many vendors at once through the bank', q: 'How do I pay many vendors at once through the bank?', kw: 'bank file bulk payment neft upload vendors' },
+  { id: 'h_leads_excel', topic: 'leads', step: 'A list of leads from an exhibition or a website', q: 'How do I bring in a list of leads from Excel?', kw: 'leads excel import list exhibition' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

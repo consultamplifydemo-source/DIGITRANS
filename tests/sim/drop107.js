@@ -151,4 +151,7 @@ r = api('fa.classSave', { id: pm.id, version: pm.version, name: pm.name, method:
 d = ok(api('fa.classSave', { name: 'Dies and moulds', method: 'slm', life: 96, residualPct: 5, assetLedgerId: pm.assetLedgerId, accLedgerId: pm.accLedgerId, blockId: blk('Plant') }, acc), 'cls');
 check('a class may be added', d.classes.some(c => c.name === 'Dies and moulds'));
 check('edit log chain', Audit.verify ? (Audit.verify().ok !== false) : true);
+// Drop 19.5: the run itself (the import log refused the kind fixed_assets until dd-1.83)
+const impRun = api('imports.run', { kind: 'fixed_assets', rows: [{ name: 'Old drill', class: 'Plant and machinery', put: '01-07-2022', cost: '45000', dep: '11500' }], firstRow: 3, fileName: 'assets.xlsx' }, sup);
+check('assets from Excel: the run saves the row and logs the import', impRun.ok && impRun.data.ok === 1 && Store.find('mdm.asset', a => a.name === 'Old drill').length === 1, impRun);
 done();

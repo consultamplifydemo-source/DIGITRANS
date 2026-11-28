@@ -2672,7 +2672,7 @@ t("fin","refund_voucher","Refund voucher","D2","C5",True,True,"none","refund_no"
  "status|text|Y||posted,cancelled|||",
 ], unique="company_id,refund_no")
 t("cfg","import_batch","Import log","SA","CORE",True,False,"none","","company",False,[
- "kind|text|Y||customers,vendors,items,item_categories,locations,branches,opening_stock,opening_dues,checklists,designations,work_sites,positions,employees|||",
+ "kind|text|Y||customers,vendors,items,item_categories,locations,branches,opening_stock,opening_dues,fixed_assets,checklists,leads,designations,work_sites,positions,employees|||",
  "file_name|text||||||",
  "rows_total|integer|Y|||||",
  "rows_ok|integer|Y|||||",
