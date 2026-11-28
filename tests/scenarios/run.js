@@ -32,7 +32,7 @@ if (target === 'sim') {
   const claspJs = path.join(cp.execSync('npm root -g').toString().trim(), '@google', 'clasp', 'build', 'src', 'index.js');
   const clasp = (fnArgs, label) => {
     const r = cp.spawnSync(process.execPath, [claspJs, '-u', 'test', '-P', '.clasp.test.json'].concat(fnArgs), { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    if (r.status !== 0) { console.log(label + ' failed:\n' + (r.stdout || '') + (r.stderr || '')); process.exit(1); }
+    if (r.status !== 0) { console.log(label + ' failed:\n' + (r.error ? String(r.error) + '\n' : '') + (r.stdout || '') + (r.stderr || '')); process.exit(1); }
     return (r.stdout || '').trim();
   };
   const parse = (text, label) => {   // the engine answers a JSON string, which clasp prints as it is
@@ -48,7 +48,7 @@ if (target === 'sim') {
 // The engine keeps the run's state (values, sessions, the last step finished) inside the script under the run id, saved after
 // every step; the state file here keeps the run id and the answers. --resume carries on after the last step the engine finished,
 // so a batch cut off, or whose answer was lost on the way back, repeats no save. Sessions never come back here.
-const LIMIT = 24000, started = nowIst();
+const LIMIT = 12000, started = nowIst();
 const stateFile = path.join(outDir, path.basename(file, '.js') + '-' + target + '.state.json');
 const wired = steps.map(wire);
 let results = [], runId = path.basename(file, '.js').replace(/[^w-]/g, '') + '-' + stamp() + '-' + Math.random().toString(36).slice(2, 8), i = 0, stoppedAt = null;
@@ -62,7 +62,7 @@ const keepState = next => fs.writeFileSync(stateFile, JSON.stringify({ runId, ne
 keepState(i);
 while (i < steps.length) {
   let end = steps.length;   // the simulator takes everything at once; the test copy what fits one command line
-  if (target === 'test') { end = i + 1; while (end < steps.length && JSON.stringify(wired.slice(i, end + 1)).length < LIMIT) end++; }
+  if (target === 'test') { const size = n => JSON.stringify([JSON.stringify({ runId, steps: wired.slice(i, n), base: i, from: i, vars: {} })]).length; end = i + 1; while (end < steps.length && size(end + 1) < LIMIT) end++; if (size(end) >= LIMIT * 2) { console.log('Step ' + (i + 1) + ' is too long for one call (' + size(end) + ' characters): split it.'); process.exit(1); } }
   const ans = callEngine({ runId, steps: wired.slice(i, end), base: i, from: i, vars: sc.vars || {} });
   if (!ans || !ans.ok) { console.log('The engine refused: ' + (ans && ans.error)); process.exit(1); }
   ans.results.forEach(r => { results[r.i] = r; process.stdout.write(r.ok ? '.' : (steps[r.i].mayFail ? 'x' : 'X')); });
