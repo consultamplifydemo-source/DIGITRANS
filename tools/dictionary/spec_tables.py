@@ -4165,6 +4165,39 @@ t("ops","warehouse_bill","Warehouse bill","D4","WMS",True,False,"none","","compa
  "lines|jsonb||||||[{item, unit days, storage, in, out, handling, amount}]",
  "sales_order_id|uuid||sales.sales_order||||",
 ], unique="customer_party_id,period")
+t("ops","recipe","Recipe","D5","KOT",True,False,"none","","company",True,[
+ "dish_item_id|uuid|Y|mdm.item||||Drop 21.5: the dish sold",
+ "yield_qty|numeric(10,2)|Y|||||Dishes the ingredients make",
+ "note|text||||||",
+ "status|text|Y||active,inactive|||",
+], unique="company_id,dish_item_id")
+t("ops","recipe_line","Recipe line","D5","KOT",True,False,"none","","company",False,[
+ "recipe_id|uuid|Y|ops.recipe||||Drop 21.5",
+ "item_id|uuid|Y|mdm.item||||An ingredient kept in stock",
+ "qty|numeric(18,4)|Y|||||For the recipe's yield, in the stock unit",
+])
+t("ops","dining_table","Dining table","D5","KOT",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.5: e.g. T4, Garden 2",
+ "area|text||||||",
+ "seats|smallint||||||",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","kitchen_order","Kitchen order","D5","KOT",True,False,"none","kot_no","company",False,[
+ "kot_no|text|Y|||||Drop 21.5",
+ "table_id|uuid|Y|ops.dining_table||||",
+ "guests|smallint||||||",
+ "note|text||||||",
+ "pos_bill_id|uuid||sales.pos_bill||||The counter bill it was paid on",
+ "status|text|Y||open,billed,cancelled|||",
+])
+t("ops","kitchen_order_line","Kitchen order line","D5","KOT",True,False,"none","","company",False,[
+ "kitchen_order_id|uuid|Y|ops.kitchen_order||||Drop 21.5",
+ "item_id|uuid|Y|mdm.item||||",
+ "qty|numeric(10,2)|Y|||||",
+ "note|text||||||e.g. less spicy",
+ "status|text|Y||new,cooking,ready,served,cancelled|||",
+ "cancel_reason|text||||||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

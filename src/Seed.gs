@@ -1139,6 +1139,7 @@ var DROP14_ = {
     ['trip', 'TRP/{FY}/####'],   // Drop 21.3
     ['warehouse_inward', 'WIN/{FY}/####'],   // Drop 21.4
     ['warehouse_outward', 'WOT/{FY}/####'],
+    ['kitchen_order', 'KOT/{FY}/####'],   // Drop 21.5
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [

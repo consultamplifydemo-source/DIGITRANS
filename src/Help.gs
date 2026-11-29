@@ -1692,6 +1692,25 @@ var HELP_TOPICS = [
     tips: ['Use the place for the bay or rack, so Held now tells the store where to pick.'],
     rel: ['stock', 'order'] },
 
+  { id: 'kitchen', g: 'sales', tiles: ['kitchen'], icon: 'restaurant', pages: ['kitchen', 'kotTable'], t: 'Kitchen orders', by: ['ops.kitchen_order.create', 'ops.kitchen_order_line.edit'],
+    kw: 'restaurant hotel cafe kot kitchen order ticket table waiter chef dish menu recipe ingredients serve bill table',
+    sum: 'Orders taken at the tables go to the kitchen screen; once served, the table is billed at the counter and the ingredients leave the store by recipe.',
+    steps: [
+      ['Set up tables and recipes', 'Under Tables, tap Add a table. Under Recipes, tap Add a recipe: the dish, how many it makes, and each ingredient with its quantity in its stock unit.'],
+      ['Take the order', 'Tap a table, then Order dishes: each dish, how many and a note for the kitchen, and Send to the kitchen. Order again for the same table as often as needed.'],
+      ['Cook and serve', 'The Kitchen tab lists every dish waiting, oldest first. Tap Start cooking, Ready, then Served as each moves on.'],
+      ['Bill the table', 'With the counter open (Counter sale), tap Bill the table once every dish is served: one counter bill for all its orders, paid by cash, UPI or card. The table is free again.']
+    ],
+    ifs: [
+      ['Bill the table is missing', 'It shows once every dish of the table is served or cancelled, to people who sell at the counter; open the counter first.', ['kotTable:kot.bill', '*right']],
+      ['A dish was ordered by mistake', 'On the table, cancel it with a reason while the kitchen has not started it.', ['kotTable:kot.cancel_dish']],
+      ['The store did not hold enough', 'The bill is made anyway: what the store held leaves stock, and the store manager is told what ran short, to check the count or the recipe.'],
+      ['A dish has no recipe', 'It is billed as usual and nothing leaves the store for it.'],
+      ['Start cooking, Add a table or Add a recipe is missing', 'The kitchen steps show to kitchen staff and the floor; tables to sales managers and the GM; recipes to them and the store manager.', ['kitchen:kot.new_table', 'kitchen:kot.new_recipe', 'kotTable:kot.add_dishes']]
+    ],
+    tips: ['Keep dishes as service items with the restaurant SAC, so their GST follows the restaurant rate.'],
+    rel: ['pos', 'stock'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3014,7 +3033,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
