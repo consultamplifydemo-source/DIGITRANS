@@ -1975,6 +1975,24 @@ var HELP_TOPICS = [
     tips: ['Weigh the empty vehicle once each day and use it as the tare.'],
     rel: ['buy', 'receive', 'order', 'stock'] },
 
+  { id: 'formulas', g: 'stores', tiles: ['formulas'], icon: 'science', pages: ['formulas', 'formulaView', 'batchRecord'], t: 'Formulas and batches', by: ['ops.formula.create', 'ops.batch_record.edit'],
+    kw: 'formula recipe percentage batch size scale chemical paint food pharma version batch record step reading ph work order',
+    sum: 'A product\'s formula by percentage of a standard batch, with versions; scaled to any batch size into a work order, with a batch record of each step.',
+    steps: [
+      ['Write the formula', 'Tap Add a formula: the product, the standard batch, each ingredient\'s % (they add up to 100) and the steps of the batch record, with the reading each step needs, if any.'],
+      ['Approve it', 'Someone other than who prepared it taps Approve this version: the product\'s bill of material is made from it and the version before is retired. To change it later, Make a new version.'],
+      ['Work out any size', 'On the formula, type a batch size to see each ingredient\'s quantity for it.'],
+      ['Make a batch', 'Tap Make a batch with its size, the day and the stores: a planned work order (release it and give material under Production) and its batch record.'],
+      ['Keep the batch record', 'Under Batch records, tap Done on each step in order, typing the reading where asked; who and when are kept. The record closes with its last step.']
+    ],
+    ifs: [
+      ['Approve is refused', 'The person who prepared a version cannot approve it.', ['formulaView:bat.edit', 'formulas:bat.new']],
+      ['Make a batch is missing', 'It shows on an approved version, to people who make work orders. Production must be on.', ['formulaView:bat.make', 'formulaView:bat.new_version', '*right']],
+      ['A step will not tick', 'Steps are done in order, and a step with a reading needs it typed first.', ['batchRecord:bat.done', 'batchRecord:bat.open_wo']]
+    ],
+    tips: ['Keep the standard batch to the size you usually make, so the bill of material reads naturally.'],
+    rel: ['production', 'mrp'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3297,7 +3315,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['weighing', 'farm', 'funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['formulas', 'weighing', 'farm', 'funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

@@ -4600,6 +4600,29 @@ t("ops","weighing","Weighing ticket","D5","WST",True,False,"none","ticket_no","c
  "weighed_on|date|Y|||||",
  "status|text|Y||weighed,cancelled|||",
 ])
+t("ops","formula","Formula","D5","BAT",True,False,"none","","company",False,[
+ "product_item_id|uuid|Y|mdm.item||||Drop 21.21: what the formula makes",
+ "version_no|smallint|Y|||||",
+ "batch_size|numeric(18,3)|Y|||||The standard batch, in the product's unit",
+ "steps|jsonb||||||[{text, check}]: the batch record's steps; check = what to measure",
+ "note|text||||||",
+ "prepared_by|uuid||mdm.user||||",
+ "approved_by|uuid||mdm.user||||",
+ "bom_id|uuid||ops.bom||||The bill of material made from it",
+ "status|text|Y||draft,active,replaced|||",
+])
+t("ops","formula_line","Formula line","D5","BAT",True,False,"none","","company",False,[
+ "formula_id|uuid|Y|ops.formula||||Drop 21.21",
+ "item_id|uuid|Y|mdm.item||||",
+ "pct|numeric(9,4)|Y|||||Of the batch; the lines add up to 100",
+])
+t("ops","batch_record","Batch record","D5","BAT",True,False,"none","","company",False,[
+ "work_order_id|uuid|Y|ops.work_order||||Drop 21.21",
+ "formula_id|uuid|Y|ops.formula||||",
+ "batch_size|numeric(18,3)|Y|||||",
+ "steps|jsonb|Y|||||[{text, check, value, done, by, at}]",
+ "status|text|Y||open,done|||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

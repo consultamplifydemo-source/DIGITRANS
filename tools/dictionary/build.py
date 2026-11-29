@@ -12,7 +12,7 @@ SYS, MODS, PROFILES = deck['SYS'], deck['MODULES'], deck['PROFILES']
 DEPT_OF_SYS = {"C1":"D2","C2":"D2","C3":"D3","C4":"D4","C5":"D2","C6":"D2","C7":"D6","C8":"D6","C9":"D3","C10":"D1","C11":"D6","C12":"D6",
                "X1":"D4","X2":"D2","X3":"D5","X4":"D3","X5":"D5","X6":"D3","X7":"D1","X8":"D6","X9":"D4","X10":"D2"}
 MANDATORY = {"CORE","C1","C2","C12"}
-DEPENDS = {"X10":["C3"],"C9":["C3"],"X4":["C3"],"X1":[],"C5":["C1"],"EXP":["X1"],"SER":["X1"],"BAT":["X1"],"JOB":["X1","C4"],
+DEPENDS = {"X10":["C3"],"C9":["C3"],"X4":["C3"],"X1":[],"C5":["C1"],"EXP":["X1"],"SER":["X1"],"BAT":["X1","PRD"],"JOB":["X1","C4"],
            "WMS":["X1"],"PRD":["X1"],"MRP":["PRD"],"QC":["X1"],"POS":["C3","C5"],"DMS":["C3"],"EXIM":["C3","C4"],"KOT":["X1","POS"],
            "PAT":["APT"],"SVC":["X3"],"FLD":["X3"],"TKT":["X3"],"PRJ":["X5"],"TMS":["X5"],"PRF":["C7"],"TRN":["C7"],"WFP":["C7"],"FBK":["C7"]}
 modules = [("CORE","Platform core: company, people, parties, items, workflow, edit log","platform","",True,[])]
