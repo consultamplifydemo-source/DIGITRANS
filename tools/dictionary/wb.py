@@ -3988,6 +3988,7 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("pb.msme", "MSME: pay within 45 days", "MSME: 45 दिन में भुगतान करें", "MSME: 45 ദിവസത്തിനകം പണം നൽകുക"),
  ("hm.this_week", "Coming up for people this week", "इस सप्ताह लोगों के लिए आगे", "ഈ ആഴ്ച ആളുകൾക്ക് വരാനുള്ളത്"),
  ("hm.years", "{n} years with us", "हमारे साथ {n} वर्ष", "ഞങ്ങളോടൊപ്പം {n} വർഷം"),
  ("hm.year", "1 year with us", "हमारे साथ 1 वर्ष", "ഞങ്ങളോടൊപ്പം 1 വർഷം"),

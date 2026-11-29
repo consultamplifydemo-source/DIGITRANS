@@ -1303,7 +1303,8 @@ var HELP_TOPICS = [
       ['It shows On hold', 'Something does not match. A dispute opens. The Purchase or Accounts manager may accept a rate difference.', ['pbillView:action.release']],
       ['The bill number was already used', 'A vendor\'s bill number can be used only once in a year.'],
       ['It says someone else must enter it', 'The buyer who placed the order cannot enter its bill.'],
-      ['The bill is in another currency', 'For an order in another currency, enter the amounts As on the bill, in that currency. The rupees are worked out at the bill day\'s rate; there is no GST on an import bill.', ['pbillForm:field.as_billed']]
+      ['The bill is in another currency', 'For an order in another currency, enter the amounts As on the bill, in that currency. The rupees are worked out at the bill day\'s rate; there is no GST on an import bill.', ['pbillForm:field.as_billed']],
+      ['Which supplier bills are overdue', 'On Supplier bills, tap Overdue: only bills with something still to pay after their due date stay, with how many days late and the total at the top. Bills of MSME vendors come first and are marked: the law expects them paid within 45 days, and what is paid late cannot be claimed as an expense for the year.', []]
     ],
     rel: ['disputes', 'pay'] },
 

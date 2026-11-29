@@ -2216,7 +2216,7 @@ PAGES.receive = function () { call('grn.pending', {}, function (rows) { S.grn = 
 /* ---------- supplier bills ---------- */
 PAGES.pbills = function () {
   var canMake = S.me && S.me.can && S.me.can.pbill;
-  $('#app').innerHTML = bar(I('supplier_bill').caption, 'request_quote', true) + '<main><div id="icbills"></div><div id="pbpend"></div>' + searchBar('pbq', 'debounce(loadPBills)') + archToggle('pbArch', 'loadPBills()') + '<div class="card list" id="pblist"><span class="muted">…</span></div></main>';
+  $('#app').innerHTML = bar(I('supplier_bill').caption, 'request_quote', true) + '<main><div id="icbills"></div><div id="pbpend"></div>' + searchBar('pbq', 'debounce(loadPBills)') + '<div class="chips" role="group"><button class="' + (S.pbOver ? '' : 'on') + '" onclick="S.pbOver=false;PAGES.pbills()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.pbOver ? 'on' : '') + '" onclick="S.pbOver=true;PAGES.pbills()">' + ms('schedule', 'font-size:20px') + esc(T('bl.overdue', 'Overdue')) + '</button></div>' + archToggle('pbArch', 'loadPBills()') + '<div class="card list" id="pblist"><span class="muted">…</span></div></main>';
   loadPBills(); loadIcBills();
   call('pbills.pending', {}, function (rows) {
     S.pbp = rows;
@@ -2226,11 +2226,12 @@ PAGES.pbills = function () {
   }, function () {});
 };
 function loadPBills() {
-  call('pbills.list', { q: v('pbq'), archived: !!S.pbArch }, function (rows) {
-    $('#pblist').innerHTML = rows.length ? rows.map(function (b) {
+  call('pbills.list', { q: v('pbq'), archived: !!S.pbArch, overdue: !!S.pbOver }, function (rows) {
+    var msmeT = T('pb.msme', 'MSME: pay within 45 days');
+    $('#pblist').innerHTML = (S.pbOver && rows.length ? '<div class="banner bad"><b class="grow">' + esc(T('bl.overdue', 'Overdue')) + ': ' + rows.length + '</b><b>' + money(rows.reduce(function (t, b) { return t + (b.balance || 0); }, 0)) + '</b></div>' : '') + (rows.length ? rows.map(function (b) {
       return rowBtn('openPBill(\'' + b.id + '\'' + (b.archived ? ',true' : '') + ')', b.status === 'on_hold' ? 'pan_tool' : 'request_quote', b.status === 'on_hold' ? '#FDE8E8' : '#F1E8F7', b.status === 'on_hold' ? '#9A3412' : '#5B2C83',
-        archChip(b.archived) + '<b>' + esc(b.vendor) + '</b><br><span class="muted">' + esc(b.vendorNo) + ' · ' + esc(b.no) + ' · ' + fdate(b.date) + '</span><br>' + stChip(b.status), '<b>' + money(b.total) + '</b>' + (b.balance ? '<br><span class="muted">' + money(b.balance) + '</span>' : ''));
-    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
+        archChip(b.archived) + '<b>' + esc(b.vendor) + '</b><br><span class="muted">' + esc(b.vendorNo) + ' · ' + esc(b.no) + ' · ' + fdate(b.date) + '</span><br>' + stChip(b.status) + (b.overdueDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(daysLate(b.overdueDays)) + '</span>' : '') + (b.msme && b.overdueDays ? ' <span class="chip">' + esc(msmeT) + '</span>' : ''), '<b>' + money(b.total) + '</b>' + (b.balance ? '<br><span class="muted">' + money(b.balance) + '</span>' : ''));
+    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>');
   });
 }
 function newPBill(i) { S.pbNew = S.pbp[i]; go('pbillForm'); }
