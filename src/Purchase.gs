@@ -598,6 +598,7 @@ function apiPoGet_(p, user) {
   var co = Store.get('mdm.company', user.companyId) || {}, br = Store.get('mdm.branch', o.branch_id) || Store.all('mdm.branch')[0] || {};
   var amend = Store.find('purchase.po_amendment', function (a) { return a.purchase_order_id === o.id; }).sort(function (a, b) { return a.amendment_no - b.amendment_no; });
   out.order = { id: o.id, version: o.version, no: o.po_no, date: o.po_date, type: o.po_type, vendor: pt.name, vendorId: pt.id, vendorGstin: pt.gstin || '', vendorAddr: dtBillAddr_(pt.id) || {},
+    vendorPhone: String(pt.primary_phone || '').replace(/[^0-9]/g, ''), lateDays: dtPoLate_([o])[o.id] || 0,   // Drop 19.64: follow up a late order on WhatsApp
     requestId: o.purchase_request_id, quoteId: o.supplier_quote_id, expected: o.expected_date, taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), currency: o.currency_code || '', fxRate: dtNum_(o.fx_rate), fxTotal: dtNum_(o.fx_total),
     quoteCheck: dtPoQuoteCheck_(user, o),   // Drop 19.11
     note: o.quotes_note, freight_terms: o.freight_terms || '', freight_estimate: o.freight_estimate === '' ? '' : dtNum_(o.freight_estimate), status: o.status, archived: !!o._archived, createdByMe: o.created_by === user.id, by: names[o.created_by],
