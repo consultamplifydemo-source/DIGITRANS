@@ -4225,6 +4225,35 @@ t("ops","booking","Booking","D5","RES",True,False,"none","booking_no","company",
  "cancel_reason|text||||||",
  "status|text|Y||booked,checked_in,checked_out,cancelled,no_show|||",
 ])
+t("ops","provider","Provider","D5","APT",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.7: the person who gives the service",
+ "employee_id|uuid||mdm.employee||||",
+ "days|text|Y|||||Days worked: mon,tue,wed,thu,fri,sat,sun",
+ "start_time|char(5)|Y|||||HH:MM",
+ "end_time|char(5)|Y|||||HH:MM",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","appt_service","Appointment service","D5","APT",True,False,"none","","company",True,[
+ "item_id|uuid|Y|mdm.item||||Drop 21.7: the service billed",
+ "minutes|smallint|Y|||||How long it takes",
+ "price|numeric(18,2)|Y|||||Before GST",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","appointment","Appointment","D5","APT",True,False,"none","appt_no","company",False,[
+ "appt_no|text|Y|||||Drop 21.7",
+ "provider_id|uuid|Y|ops.provider||||",
+ "service_id|uuid|Y|ops.appt_service||||",
+ "customer_party_id|uuid|Y|mdm.party||||",
+ "phone|text||||||",
+ "appt_on|date|Y|||||",
+ "start_time|char(5)|Y|||||HH:MM",
+ "minutes|smallint|Y|||||",
+ "price|numeric(18,2)|Y|||||",
+ "sales_order_id|uuid||sales.sales_order||||",
+ "note|text||||||",
+ "cancel_reason|text||||||",
+ "status|text|Y||booked,arrived,done,no_show,cancelled|||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

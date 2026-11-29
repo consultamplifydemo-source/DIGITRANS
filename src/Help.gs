@@ -1729,6 +1729,24 @@ var HELP_TOPICS = [
     tips: ['The calendar shows booked days light and stays dark; tap one to open it.'],
     rel: ['order', 'collect'] },
 
+  { id: 'appointments', g: 'sales', tiles: ['appointments'], icon: 'event', pages: ['appointments', 'apptView'], t: 'Appointments', by: ['ops.appointment.create', 'ops.appointment.edit'],
+    kw: 'appointment slot clinic doctor salon spa parlour consultation booking time schedule reminder whatsapp no show',
+    sum: 'People who give services, with their days and hours; appointments booked in free slots, reminded on WhatsApp, and billed once done.',
+    steps: [
+      ['Set up people and services', 'Under People and services, tap Add a person (the days and hours they work) and Add a service (how many minutes it takes and its price).'],
+      ['Book a slot', 'Tap New appointment: the customer, the service, with whom and the day. Only free times are offered, 15 minutes apart; pick one.'],
+      ['Remind them', 'On the appointment, Remind on WhatsApp opens a message with the service, day and time.'],
+      ['On the day', 'Tap Arrived when they come, and Done and bill when it is over: the service is billed as a draft order.']
+    ],
+    ifs: [
+      ['A time is not offered', 'It is outside the person\'s hours, on a day they do not work, already past today, or runs into another appointment of theirs.'],
+      ['They did not come, or cancelled', 'Open the appointment and tap Did not come or Cancel with a reason; the time is free again.', ['apptView:apt.edit']],
+      ['Arrived or Done is missing', 'They show from the appointment\'s day, to people who handle appointments; Remind shows while it is booked and has a mobile.', ['apptView:apt.arrived', 'apptView:apt.done', '*right']],
+      ['New appointment or Add a person is missing', 'Booking shows once there is a person and a service; setting them up to sales managers and the GM.', ['appointments:apt.new']]
+    ],
+    tips: ['Change the time from the appointment while it is still booked: it keeps its number.'],
+    rel: ['order', 'collect'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3051,7 +3069,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
