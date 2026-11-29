@@ -255,5 +255,6 @@
   "reviewView:x.strengths": "Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill)",
   "workforce:field.department": "Shown only to people who plan more than one department (HR and management), to pick which",
   "workforce:field.note": "The plan note, asked only while the plan can be changed (step 4)",
-  "feedback:x.answer": "The answer box under feedback not yet closed, for the people it was sent to (step 3)"
+  "feedback:x.answer": "The answer box under feedback not yet closed, for the people it was sent to (step 3)",
+  "rentalView:action.open": "Opens the order a bill was made as; shown only beside a bill"
 }

@@ -89,7 +89,7 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "reopen_reason|text||||||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
- "document_type|text|Y||sales_order,contract,ticket,service_job,work_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset,borrowing,investment,transfer_invoice|||More types added per phase",
+ "document_type|text|Y||sales_order,contract,ticket,service_job,work_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,expense_claim,post_dated_cheque,fixed_asset,borrowing,investment,transfer_invoice,rental,trip,warehouse_inward,warehouse_outward,kitchen_order,booking,appointment,patient_visit,enrolment,event,membership,online_order,settlement,lease,donation,crop_cycle,weighing|||More types added per phase",
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
  "pattern|text|Y|||||The company's own format, e.g. INV/{FY}/#### . Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY}, {YY}, {MM}; # marks the running number and its digits",
  "next_number|integer|Y|||||Read and incremented inside the lock; restarts with each financial year's series",
@@ -4027,6 +4027,45 @@ t("hr","award","Award","D6","PRF",True,False,"none","","company",False,[
  "payslip_id|uuid||hr.payslip||||Paid with the salary",
  "voucher_id|uuid||fin.voucher||||Paid by bank",
  "on_letter|boolean|Y|||||Listed on the experience letter",
+])
+t("ops","rental_item","Rental item","D3","RNT",True,False,"none","","company",True,[
+ "item_id|uuid|Y|mdm.item||||Drop 21.1: the goods rented out",
+ "rent_item_id|uuid|Y|mdm.item||||The service billed for the rent (its SAC and GST)",
+ "rate_day|numeric(18,2)||||||",
+ "rate_week|numeric(18,2)||||||",
+ "rate_month|numeric(18,2)||||||",
+ "deposit|numeric(18,2)||||||Asked for each piece",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","rental","Rental","D3","RNT",True,False,"none","rental_no","company",False,[
+ "rental_no|text|Y|||||Drop 21.1",
+ "customer_party_id|uuid|Y|mdm.party||||",
+ "from_on|date|Y|||||",
+ "to_on|date||||||Expected back",
+ "location_id|uuid|Y|mdm.location||||The store it goes out from",
+ "site_location_id|uuid||mdm.location||||Where it sits while rented",
+ "deposit|numeric(18,2)||||||",
+ "billed_to|date||||||Billed up to this day",
+ "note|text||||||",
+ "status|text|Y||draft,out,returned,closed,cancelled|||",
+])
+t("ops","rental_line","Rental line","D3","RNT",True,False,"none","","company",False,[
+ "rental_id|uuid|Y|ops.rental||||Drop 21.1",
+ "rental_item_id|uuid|Y|ops.rental_item||||",
+ "qty|numeric(18,3)|Y|||||",
+ "basis|text|Y||day,week,month|||",
+ "rate|numeric(18,2)|Y|||||",
+ "out_qty|numeric(18,3)|Y|||||",
+ "returned_qty|numeric(18,3)|Y|||||",
+ "damage_amount|numeric(18,2)||||||",
+ "damage_note|text||||||",
+])
+t("ops","rental_bill","Rental bill","D3","RNT",True,False,"none","","company",False,[
+ "rental_id|uuid|Y|ops.rental||||Drop 21.1",
+ "period_from|date|Y|||||",
+ "period_to|date|Y|||||",
+ "amount|numeric(18,2)|Y|||||",
+ "sales_order_id|uuid||sales.sales_order||||",
 ])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",

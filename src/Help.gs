@@ -1623,6 +1623,23 @@ var HELP_TOPICS = [
     tips: ['In a small department, people may guess who sent something even without a name.', 'Department heads see the results of surveys of their department.'],
     rel: ['workforce', 'reviews', 'announcements'] },
 
+  { id: 'rentals', g: 'sales', tiles: ['rentals'], icon: 'handshake', pages: ['rentals', 'rentalForm', 'rentalView'], t: 'Rentals', by: ['ops.rental.create', 'ops.rental.handover'],
+    kw: 'rent rental hire lease equipment scaffolding deposit return damage day week month',
+    sum: 'Goods you rent out: a rate a day, a week or a month, handed over to the customer, billed for the days so far, taken back with any damage.',
+    steps: [
+      ['Set up an item for rent', 'Under Items for rent, pick the goods, the service the rent is billed as (with its SAC and GST), the rates and the deposit for each.'],
+      ['Make a rental', 'Tap New rental: the customer, the day it starts and is expected back, the store, and the items with how many and whether by the day, week or month.'],
+      ['Hand it over', 'The store taps Hand it over: the goods leave the store for the customer\'s site, and stay in your stock there.'],
+      ['Bill', 'Tap Bill up to today: a draft order for the rent since the last bill. A week or month begun counts whole. Confirm and bill it as usual.'],
+      ['Take it back', 'When goods come back, enter how many and any damage with what was damaged, and tap Take it back: the days up to then and the damage are billed, and the goods go back to the store.']
+    ],
+    ifs: [
+      ['A button is missing', 'Hand it over and Take it back show to the store; New rental, Bill up to today and changing the rental to sales; Set up an item for rent to the sales manager.', ['*right']],
+      ['The deposit', 'The deposit is noted on the rental. Take it under Collect as an advance from the customer, and give it back as a refund.']
+    ],
+    tips: ['Not back yet in red means the expected day has passed.'],
+    rel: ['order', 'bill', 'stock'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -2945,7 +2962,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

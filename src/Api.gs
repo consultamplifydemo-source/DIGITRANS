@@ -129,6 +129,7 @@ var TILES = [
   { a: 'licences', p: 'mdm.licence.view', mod: 'LIC', g: 'admin', page: 'licences' },
   { a: 'training', mod: 'TRN', test: function (u) { return typeof dtTrTile_ === 'function' && dtTrTile_(u); }, g: 'mywork', page: 'training' },   // Drop 20.4
   { a: 'workforce', mod: 'WFP', test: function (u) { return typeof dtWfTile_ === 'function' && dtWfTile_(u); }, g: 'hr', page: 'workforce' },   // Drop 20.5
+  { a: 'rentals', p: 'ops.rental.view', mod: 'RNT', g: 'sales', page: 'rentals' },   // Drop 21.1
   { a: 'feedback', mod: 'FBK', test: function (u) { return typeof dtFbTile_ === 'function' && dtFbTile_(u); }, g: 'mywork', page: 'feedback' },   // Drop 20.6
   { a: 'reviews', mod: 'PRF', test: function (u) { return typeof dtRvTile_ === 'function' && dtRvTile_(u); }, g: 'mywork', page: 'reviews' },   // Drop 20.2
   { a: 'send_docs', p: 'wf.outgoing_document.create', test: function (u) { return typeof dtPdfTile_ === 'function' && dtPdfTile_(u); }, g: 'mywork', page: 'sendDocs' },   // Drop 17.1
@@ -246,6 +247,7 @@ function api(action, payload, token) {
       (typeof POS_ACTIONS !== 'undefined' && POS_ACTIONS[action]) ||
       (typeof RECORDS_ACTIONS !== 'undefined' && RECORDS_ACTIONS[action]) ||
       (typeof PEOPLE_ACTIONS !== 'undefined' && PEOPLE_ACTIONS[action]) ||
+      (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS[action]) ||
       (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
       (typeof DOC_EXPIRY_ACTIONS !== 'undefined' && DOC_EXPIRY_ACTIONS[action]) ||
       (typeof VERIFY_ACTIONS !== 'undefined' && VERIFY_ACTIONS[action]) ||

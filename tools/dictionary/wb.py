@@ -183,6 +183,7 @@ EXTRA = [
  ("hr.review_cycle.open","PRF","approve","Open and close review cycles","D6"),   # Drop 20.2
  ("hr.review.finalise","PRF","approve","Finalise reviews: band, increment and reward","D6"),
  ("hr.award.approve","PRF","approve","Decide awards and spot bonuses, and pick campaign winners","D1"),   # Drop 20.7
+ ("ops.rental.handover","RNT","approve","Hand rented goods over and take them back","D4"),   # Drop 21.1
  ("hr.workforce_plan.approve","WFP","approve","Approve the departments' workforce plans","D1"),   # Drop 20.5
  ("hr.feedback.management","FBK","view","Read the feedback staff send to management","D1"),   # Drop 20.6
 ]
@@ -190,6 +191,17 @@ for e in EXTRA: P(*e)
 codes = [p[0] for p in perms]
 assert len(codes) == len(set(codes))
 
+# Drop 21: industry module tables → (roles that see, roles that work); extra rights → roles. Job roles get them through their module recipes.
+SALES_SEE = ("OWNER","GM","SALES_MGR","SALES_EXEC","ACC_MGR","ACCOUNTANT")
+IND_TABLES = {
+  "ops.rental_item": (SALES_SEE + ("STORE_MGR","STOREKEEPER"), ("SALES_MGR",)),
+  "ops.rental": (SALES_SEE + ("STORE_MGR","STOREKEEPER"), ("SALES_MGR","SALES_EXEC")),
+  "ops.rental_line": (SALES_SEE + ("STORE_MGR","STOREKEEPER"), ("SALES_MGR","SALES_EXEC")),
+  "ops.rental_bill": (SALES_SEE, ("SALES_MGR","SALES_EXEC")),
+}
+IND_EXTRA = {
+  "ops.rental.handover": ("STORE_MGR","STOREKEEPER"),
+}
 def grants(role):
     out = set()
     lvl = dict((r[0], r[3]) for r in ROLES)[role]
@@ -203,6 +215,12 @@ def grants(role):
             if act == "view" and mod in ("C1","C2","C3","C4","C5","X1","X2","X7","X10","QC","JOB") and not code.startswith(("hr.","mdm.employee","cfg.","wf.")) and not code.endswith(".label"): out.add(code)
             if act == "view" and tbl in ("mdm.company","mdm.branch","mdm.fiscal_year","mdm.party","mdm.item","mdm.item_category","mdm.uom","mdm.department","mdm.customer","mdm.vendor","mdm.group_entity"): out.add(code)
             if code in ("wf.audit_log.view","wf.audit_log.export","purchase.registers.view","fin.audit_query.create","fin.audit_query.close","fin.audit_note.remark"): out.add(code)
+            continue
+        if tbl in IND_TABLES:   # Drop 21: the industry modules — who sees and who works each table
+            vw, wk = IND_TABLES[tbl]
+            if act == "view" and role in vw + wk: out.add(code)
+            if act in ("create","edit") and role in wk: out.add(code)
+            if code in IND_EXTRA and role in IND_EXTRA[code]: out.add(code)
             continue
         if tbl in ("wf.project","wf.task","wf.task_note","wf.conversation","wf.conversation_member","wf.message","wf.announcement","wf.announcement_read"):   # Drop 13.2
             if code in ("wf.task.view","wf.task.create","wf.message.view","wf.message.create","wf.announcement.view"): out.add(code)
@@ -780,6 +798,7 @@ UI_ACTION = [
  ("workforce","groups_3","WFP","Workforce plan","कार्यबल योजना","തൊഴിൽശക്തി പദ്ധതി"),   # Drop 20.5
  ("my_department","domain","WFP","My department","मेरा विभाग","എന്റെ വകുപ്പ്"),
  ("feedback","forum","FBK","Feedback","प्रतिक्रिया","അഭിപ്രായം"),   # Drop 20.6
+ ("rentals","handshake","RNT","Rentals","किराया","വാടക"),   # Drop 21.1
  ("send_docs","forward_to_inbox","CORE","Send documents","दस्तावेज़ भेजें","രേഖകൾ അയയ്ക്കുക"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
@@ -4028,6 +4047,47 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("rnt.rentals", "Rentals", "किराये", "വാടകകൾ"),
+ ("rnt.items", "Items for rent", "किराये की वस्तुएँ", "വാടകയ്ക്കുള്ള ഇനങ്ങൾ"),
+ ("rnt.new", "New rental", "नया किराया", "പുതിയ വാടക"),
+ ("rnt.new_item", "Set up an item for rent", "किराये के लिए वस्तु जोड़ें", "വാടകയ്ക്ക് ഒരു ഇനം സജ്ജമാക്കുക"),
+ ("rnt.no_items", "Nothing set up for rent yet", "अभी किराये के लिए कुछ नहीं", "വാടകയ്ക്ക് ഇതുവരെ ഒന്നുമില്ല"),
+ ("rnt.show_all", "Show closed and cancelled too", "बंद और रद्द भी दिखाएँ", "അടച്ചതും റദ്ദാക്കിയതും കാണിക്കുക"),
+ ("rnt.pieces", "pieces", "नग", "എണ്ണം"),
+ ("rnt.late", "Not back yet", "अभी वापस नहीं", "ഇതുവരെ തിരിച്ചെത്തിയില്ല"),
+ ("rnt.billed_to", "Billed to", "बिल किया गया तक", "ബിൽ ചെയ്തത് വരെ"),
+ ("rnt.day", "day", "दिन", "ദിവസം"),
+ ("rnt.week", "week", "सप्ताह", "ആഴ്ച"),
+ ("rnt.month", "month", "महीना", "മാസം"),
+ ("rnt.deposit", "Deposit", "जमा", "നിക്ഷേപം"),
+ ("rnt.deposit_each", "Deposit for each (₹)", "हर एक की जमा (₹)", "ഓരോന്നിനും നിക്ഷേപം (₹)"),
+ ("rnt.goods", "Goods rented out", "किराये पर दी वस्तु", "വാടകയ്ക്ക് നൽകുന്ന സാധനം"),
+ ("rnt.service", "Billed as (a service item)", "बिल में (एक सेवा वस्तु)", "ബില്ലിൽ (ഒരു സേവന ഇനം)"),
+ ("rnt.rate_day", "Rent a day (₹)", "प्रतिदिन किराया (₹)", "ദിവസ വാടക (₹)"),
+ ("rnt.rate_week", "Rent a week (₹)", "प्रति सप्ताह किराया (₹)", "ആഴ്ച വാടക (₹)"),
+ ("rnt.rate_month", "Rent a month (₹)", "प्रति माह किराया (₹)", "മാസ വാടക (₹)"),
+ ("rnt.from", "From", "से", "മുതൽ"),
+ ("rnt.to", "Expected back", "वापसी की तारीख", "തിരിച്ചെത്തേണ്ട തീയതി"),
+ ("rnt.store", "Goes out from", "कहाँ से जाता है", "എവിടെ നിന്ന് പോകുന്നു"),
+ ("rnt.what", "What is rented", "क्या किराये पर है", "വാടകയ്ക്കുള്ളത്"),
+ ("rnt.basis", "Charged by", "किस हिसाब से", "എങ്ങനെ ഈടാക്കുന്നു"),
+ ("rnt.remove", "Take this off", "इसे हटाएँ", "ഇത് നീക്കുക"),
+ ("rnt.add", "Add an item", "वस्तु जोड़ें", "ഒരു ഇനം ചേർക്കുക"),
+ ("rnt.out", "Out", "बाहर", "പുറത്ത്"),
+ ("rnt.back_n", "Back", "वापस", "തിരിച്ചെത്തി"),
+ ("rnt.damage", "Damage", "नुकसान", "കേടുപാട്"),
+ ("rnt.what_damage", "What was damaged", "क्या ख़राब हुआ", "എന്താണ് കേടായത്"),
+ ("rnt.bills", "Billed", "बिल किया", "ബിൽ ചെയ്തത്"),
+ ("rnt.edit", "Change the rental", "किराया बदलें", "വാടക മാറ്റുക"),
+ ("rnt.hand_over", "Hand it over", "सौंपें", "കൈമാറുക"),
+ ("rnt.bill", "Bill up to today", "आज तक का बिल", "ഇന്നുവരെ ബിൽ ചെയ്യുക"),
+ ("rnt.take_back", "Take it back", "वापस लें", "തിരിച്ചെടുക്കുക"),
+ ("rnt.cancel", "Cancel the rental", "किराया रद्द करें", "വാടക റദ്ദാക്കുക"),
+ ("rnt.out_sure", "Hand these goods over? They leave the store for the customer.", "ये वस्तुएँ सौंपें? ये स्टोर से ग्राहक के पास जाएँगी।", "ഈ സാധനങ്ങൾ കൈമാറണോ? അവ സ്റ്റോറിൽ നിന്ന് ഉപഭോക്താവിന്റെ അടുത്തേക്ക് പോകും."),
+ ("rnt.handed", "Handed over", "सौंप दिया", "കൈമാറി"),
+ ("rnt.billed", "Order made for the rent", "किराये का ऑर्डर बना", "വാടകയ്ക്കുള്ള ഓർഡർ ഉണ്ടാക്കി"),
+ ("rnt.taken_back", "Taken back", "वापस लिया", "തിരിച്ചെടുത്തു"),
+ ("status.out", "Out", "बाहर", "പുറത്ത്"),
  ("aw.tab", "Awards", "पुरस्कार", "പുരസ്കാരങ്ങൾ"),
  ("aw.nominate", "Put someone forward", "किसी को नामित करें", "ഒരാളെ നാമനിർദ്ദേശം ചെയ്യുക"),
  ("aw.nominate_for", "Put someone forward for this", "इसके लिए किसी को नामित करें", "ഇതിനായി ഒരാളെ നാമനിർദ്ദേശം ചെയ്യുക"),

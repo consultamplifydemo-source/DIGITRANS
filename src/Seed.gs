@@ -1134,6 +1134,7 @@ var DROP14_ = {
     ['ticket', 'TK/{FY}/####'],
     ['service_job', 'SJ/{FY}/####'],
     ['work_order', 'WO/{FY}/####'],
+    ['rental', 'RNT/{FY}/####'],   // Drop 21.1
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [
