@@ -1784,6 +1784,24 @@ var HELP_TOPICS = [
     tips: ['People who enrol students are told each night the fee orders made, to confirm and bill them.'],
     rel: ['order', 'collect'] },
 
+  { id: 'events', g: 'sales', tiles: ['events'], icon: 'celebration', pages: ['events', 'eventView'], t: 'Events', by: ['ops.event.create', 'ops.event_cost.create'],
+    kw: 'event wedding reception party conference venue guests vendor decoration catering checklist billing stage advance balance profit',
+    sum: 'An event for a client with its checklist, what is bought from vendors for it, the stages it is billed in, and its profit.',
+    steps: [
+      ['Plan the event', 'Tap New event: the client, what it is, the date, venue and guests, and a checklist, one line each.'],
+      ['Add what is bought', 'On the event, tap Add from a vendor for each thing: the vendor, what, how many and the rate. Purchase then taps Order from (the vendor) to make one draft purchase order of that vendor\'s lines.'],
+      ['Bill the client', 'Tap Add a billing stage (advance, balance…) with the amount and day; tap Make the order on a stage when it is due: a draft order to the client.'],
+      ['Follow it through', 'Tick the checklist as things are done (who ticked is kept). The profit shows what is billed less what is bought, before GST. Mark it done after the day.']
+    ],
+    ifs: [
+      ['Order from is missing', 'It shows to people who make purchase orders, for each vendor with lines not yet ordered.', ['eventView:evt.add_cost', '*right']],
+      ['Make the order is missing on a stage', 'A stage billed already shows its order number instead.', ['eventView:evt.bill_now', 'eventView:evt.add_stage']],
+      ['The event was cancelled', 'Tap Cancel the event with a reason; orders made already stay, to be cancelled in Orders and Purchase orders if needed.'],
+      ['New event is missing', 'Events are planned by sales managers, the sales team and the GM; purchase sees them and adds what is bought.', ['events:evt.new']]
+    ],
+    tips: ['Keep each vendor\'s lines together so Purchase sends one order to each.'],
+    rel: ['order', 'buy'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3106,7 +3124,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

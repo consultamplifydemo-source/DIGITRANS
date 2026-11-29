@@ -4302,6 +4302,35 @@ t("ops","class_attendance","Class attendance","D5","ENR",True,False,"none","","c
  "session_on|date|Y|||||",
  "present_ids|text||||||Enrolments present, comma-separated",
 ], unique="batch_id,session_on")
+t("ops","event","Event","D5","EVT",True,False,"none","event_no","company",False,[
+ "event_no|text|Y|||||Drop 21.10",
+ "customer_party_id|uuid|Y|mdm.party||||The client",
+ "title|text|Y|||||e.g. Wedding reception",
+ "event_on|date|Y|||||",
+ "venue|text||||||",
+ "guests|integer||||||",
+ "checklist|jsonb||||||[{text, done, by, at}]",
+ "note|text||||||",
+ "cancel_reason|text||||||",
+ "status|text|Y||planned,done,cancelled|||",
+])
+t("ops","event_cost","Event cost","D5","EVT",True,False,"none","","company",False,[
+ "event_id|uuid|Y|ops.event||||Drop 21.10",
+ "vendor_party_id|uuid|Y|mdm.party||||",
+ "item_id|uuid|Y|mdm.item||||What is bought (goods or a service)",
+ "qty|numeric(18,3)|Y|||||",
+ "rate|numeric(18,2)|Y|||||Before GST",
+ "purchase_order_id|uuid||purchase.purchase_order||||",
+ "note|text||||||",
+])
+t("ops","event_bill","Event billing stage","D5","EVT",True,False,"none","","company",False,[
+ "event_id|uuid|Y|ops.event||||Drop 21.10",
+ "label|text|Y|||||e.g. Advance, Balance",
+ "item_id|uuid|Y|mdm.item||||The service billed",
+ "amount|numeric(18,2)|Y|||||Before GST",
+ "due_on|date||||||",
+ "sales_order_id|uuid||sales.sales_order||||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",
