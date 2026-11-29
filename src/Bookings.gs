@@ -10,6 +10,7 @@ var BOOKING_ACTIONS = {
   'res.get': { p: 'ops.booking.view', fn: function (p, u) { return apiResGet_(p, u); } },
   'res.move': { p: 'ops.booking.edit', fn: function (p, u) { return apiResMove_(p, u); } }
 };
+var INDUSTRY_ACTIONS = (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS) || {};   // files load in name order on Apps Script
 Object.keys(BOOKING_ACTIONS).forEach(function (k) { INDUSTRY_ACTIONS[k] = BOOKING_ACTIONS[k]; });
 function dtResOn_(user) { dtIndOn_(user, 'RES', 'ops.booking'); }
 /** The days a booking holds its unit: [first, last] (a night basis frees the check-out day). */

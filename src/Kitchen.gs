@@ -13,6 +13,7 @@ var KITCHEN_ACTIONS = {
   'kot.table': { p: 'ops.kitchen_order.view', fn: function (p, u) { return apiKotTable_(p, u); } },
   'kot.bill': { p: 'sales.pos_bill.create', fn: function (p, u) { return apiKotBill_(p, u); } }
 };
+var INDUSTRY_ACTIONS = (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS) || {};   // files load in name order on Apps Script
 Object.keys(KITCHEN_ACTIONS).forEach(function (k) { INDUSTRY_ACTIONS[k] = KITCHEN_ACTIONS[k]; });
 var KOT_STEPS_ = { new: 'cooking', cooking: 'ready', ready: 'served' };
 function dtKotOn_(user) { dtIndOn_(user, 'KOT', 'ops.kitchen_order'); }

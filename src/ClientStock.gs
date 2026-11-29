@@ -12,6 +12,7 @@ var CLIENT_STOCK_ACTIONS = {
   'cs.preview': { p: 'ops.warehouse_bill.view', fn: function (p, u) { return apiCsPreview_(p, u); } },
   'cs.bill': { p: 'ops.warehouse_bill.create', fn: function (p, u) { return apiCsBill_(p, u); } }
 };
+var INDUSTRY_ACTIONS = (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS) || {};   // files load in name order on Apps Script
 Object.keys(CLIENT_STOCK_ACTIONS).forEach(function (k) { INDUSTRY_ACTIONS[k] = CLIENT_STOCK_ACTIONS[k]; });
 function dtCsOn_(user) { dtIndOn_(user, 'WMS', 'ops.warehouse_move'); }
 function dtCsMoves_(user, f) { return Store.find('ops.warehouse_move', function (m) { return m.company_id === user.companyId && m.status === 'posted' && (!f || f(m)); }); }

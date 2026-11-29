@@ -3,7 +3,7 @@
  * Each module ends in the books the app already has: a draft sales order for what is billed, stock moves for goods,
  * receipts and vouchers for money.
  */
-var INDUSTRY_ACTIONS = {};
+var INDUSTRY_ACTIONS = (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS) || {};   // module files that load before this one (Apps Script loads in name order) have added theirs already
 /** The module is on and its tables are there; else module_off. */
 function dtIndOn_(user, mod, table) { if (user.modules[mod] === false || !Config.has(table)) throw new DtError('module_off', 'msg.module_off'); }
 /** A draft sales order for a customer (party) with lines [{item_id, qty, amount}], marked with a reference; returns {id, no}. */

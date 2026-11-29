@@ -11,6 +11,7 @@ var PATIENT_ACTIONS = {
   'pat.visit': { any: ['ops.patient_visit.create', 'ops.patient_visit.edit'], fn: function (p, u) { return apiPatVisit_(p, u); } },
   'pat.visitGet': { p: 'ops.patient_visit.view', fn: function (p, u) { return apiPatVisitGet_(p, u); } }
 };
+var INDUSTRY_ACTIONS = (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS) || {};   // files load in name order on Apps Script
 Object.keys(PATIENT_ACTIONS).forEach(function (k) { INDUSTRY_ACTIONS[k] = PATIENT_ACTIONS[k]; });
 var PAT_BLOOD_ = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 function dtPatOn_(user) { dtIndOn_(user, 'PAT', 'ops.patient'); }
