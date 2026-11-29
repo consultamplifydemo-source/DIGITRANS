@@ -1206,12 +1206,15 @@ PAGES.itemForm = function () {
     (!i.archived && (isNew || d.canEdit || d.canTax || d.canPrice) ? '<button class="btn grow" onclick="saveItem()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' +
     (!isNew && !i.archived && d.canEdit ? '<button class="btn ghost" onclick="itCopy()">' + ms('content_copy') + esc(T('it.copy', 'Copy as a new item')) + '</button>' : '') +
     (!isNew && !i.archived && d.canEdit ? archButton('mdm.item', i.id, i.status === 'active' ? T('msg.arch_item_active', 'Set the item to inactive first') : '') : '') + '</div>' +
+    (!isNew && i.usedIn && i.usedIn.length ? itemUsedIn(i) : '') +
     (!isNew && !i.archived && d.stockOn && i.is_stocked ? '<div class="card"><b class="row">' + ms('warehouse') + esc(I('stock').caption) + ': ' + i.onHand + ' ' + esc(i.base_uom) + '</b>' +
       (i.canOpen && d.canEdit ? '<span class="muted">' + esc(T('os.title', 'Opening stock (once per item)')) + '</span>' + fld('o_qty', T('field.qty', 'Quantity'), '', ' inputmode="decimal"', 'qty') +
         fld('o_cost', T('os.cost', 'Cost per unit, before GST (₹)'), '', ' inputmode="decimal"', 'unit_cost') + '<span class="muted">' + esc(T('os.hint', 'Leave GST out: it was claimed back as input credit. Add it only where it could not be claimed (bought before registering or under composition, blocked credit).')) + '</span>' + (i.tracking && i.tracking !== 'none' ? openLotRows(i, d) : '') +
         (d.locations.length > 1 ? sel('o_loc', T('field.from_store', 'Store'), d.locations.map(function (l) { return [l.id, l.name]; }), '', 'location_id') : '') +
         '<button class="btn" onclick="openingStock()">' + ms('add_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' : '') + '</main>';
 };
+/** Drop 19.57: where the item is used: the bills of material that need it, each opening its bill of material. */
+function itemUsedIn(i) { var mk = T('it.makes', 'for {n} {u}'); return '<div class="card list"><b class="row">' + ms('account_tree') + esc(T('it.used_in', 'Used to make')) + '</b>' + i.usedIn.map(function (u) { return rowBtn('bomOpen(\'' + u.bomId + '\')', 'precision_manufacturing', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(u.product) + '</b>' + (u.status === 'draft' ? ' ' + stChip('draft') : '') + '<br><span class="muted">' + r4(u.qty) + ' ' + esc(i.base_uom) + ' ' + esc(mk.replace('{n}', r4(u.makes)).replace('{u}', u.uom)) + (u.waste ? ' · +' + u.waste + '%' : '') + '</span>'); }).join('') + '</div>'; }
 /** Drop 19.48: a new item filled from this one (category, units, HSN and GST, prices, stock and quality settings); name, code and barcodes are typed again. */
 function itCopy() {
   var i = Object.assign({}, S.item.item, collectItem()), drop = ['id', 'version', 'code', 'barcode', 'other_barcodes', 'tax_status', 'tax_verified_by', 'tax_verified_on', 'taxError', 'createdByMe', 'onHand', 'canOpen', 'checklists', 'archived', 'is_stocked', 'last_purchase_rate', 'abc_class', 'abc_value', 'last_counted_on'];

@@ -554,7 +554,17 @@ function apiItemGet_(p, user) {
   out.item.taxNow = tx0.tc ? { id: tx0.tc.id, name: tx0.tc.name, rate: Number(tx0.tc.gst_rate || 0) } : null; out.item.taxError = tx0.error || '';
   out.item.archived = !!i._archived; out.item.createdByMe = i.created_by === user.id; out.item.canOpen = dtBool_(i.is_stocked) && !hasMoves;
   out.item.onHand = Store.find('purchase.stock_balance', function (b) { return b.item_id === i.id; }).reduce(function (s, b) { return s + Number(b.on_hand || 0); }, 0);
+  out.item.usedIn = dtItemUsedIn_(user, i.id);   // Drop 19.57
   return out;
+}
+/** Drop 19.57: the bills of material that use an item (active and draft ones), with the product, how much each makes needs and the status. */
+function dtItemUsedIn_(user, itemId) {
+  if (user.modules.PRD === false || !Config.has('ops.bom') || !user.can('ops.bom.view')) return null;
+  var boms = {}; Store.find('ops.bom', function (b) { return b.company_id === user.companyId && (b.status === 'active' || b.status === 'draft'); }).forEach(function (b) { boms[b.id] = b; });
+  return Store.find('ops.bom_line', function (l) { return l.item_id === itemId && boms[l.bom_id] && !l.deleted_at; }).map(function (l) {
+    var b = boms[l.bom_id], it = Store.get('mdm.item', b.item_id) || {};
+    return { bomId: b.id, product: it.name || '', makes: dtNum_(b.output_qty), uom: it.base_uom || '', qty: dtNum_(l.qty), waste: dtNum_(l.waste_pct), status: b.status, versionNo: b.version_no };
+  }).sort(function (a, b) { return a.product.localeCompare(b.product); });
 }
 
 function apiItemSave_(p, user) {

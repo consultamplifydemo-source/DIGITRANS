@@ -3988,6 +3988,8 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("it.used_in", "Used to make", "इसमें लगता है", "ഇത് ഉപയോഗിച്ച് നിർമ്മിക്കുന്നത്"),
+ ("it.makes", "for {n} {u}", "{n} {u} के लिए", "{n} {u}-ന്"),
  ("crm.bought", "What they bought, before tax", "उन्होंने क्या खरीदा, टैक्स से पहले", "അവർ വാങ്ങിയത്, നികുതിക്ക് മുമ്പ്"),
  ("crm.this_fy", "This year so far", "इस वर्ष अब तक", "ഈ വർഷം ഇതുവരെ"),
  ("crm.last_fy_same", "Same months last year", "पिछले वर्ष के यही महीने", "കഴിഞ്ഞ വർഷത്തെ അതേ മാസങ്ങൾ"),
