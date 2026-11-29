@@ -4067,6 +4067,31 @@ t("ops","rental_bill","Rental bill","D3","RNT",True,False,"none","","company",Fa
  "amount|numeric(18,2)|Y|||||",
  "sales_order_id|uuid||sales.sales_order||||",
 ])
+t("ops","client_site","Client site","D5","CTR",True,False,"none","","company",True,[
+ "customer_party_id|uuid|Y|mdm.party||||Drop 21.2",
+ "name|text|Y|||||e.g. Lulu Mall, Edappally",
+ "city|text||||||",
+ "work_site_id|uuid||mdm.work_site||||Attendance at this work site counts as days on the site",
+ "service_item_id|uuid|Y|mdm.item||||The service billed (its SAC and GST)",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","deployment","Deployment","D5","CTR",True,False,"none","","company",False,[
+ "client_site_id|uuid|Y|ops.client_site||||Drop 21.2",
+ "employee_id|uuid|Y|mdm.employee||||",
+ "role_title|text|Y|||||e.g. Security guard",
+ "from_on|date|Y|||||",
+ "to_on|date||||||",
+ "bill_basis|text|Y||day,month|||",
+ "bill_rate|numeric(18,2)|Y|||||",
+ "status|text|Y||active,ended|||",
+])
+t("ops","deployment_bill","Deployment bill","D5","CTR",True,False,"none","","company",False,[
+ "client_site_id|uuid|Y|ops.client_site||||Drop 21.2",
+ "period|char(7)|Y|||||YYYY-MM",
+ "amount|numeric(18,2)|Y|||||",
+ "lines|jsonb||||||[{employee, days, rate, amount}]",
+ "sales_order_id|uuid||sales.sales_order||||",
+], unique="client_site_id,period")
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

@@ -1640,6 +1640,22 @@ var HELP_TOPICS = [
     tips: ['Not back yet in red means the expected day has passed.'],
     rel: ['order', 'bill', 'stock'] },
 
+  { id: 'deployments', g: 'sales', tiles: ['deployments'], icon: 'badge', pages: ['deployments'], t: 'Staff at client sites', by: ['ops.deployment.create', 'ops.deployment_bill.create'],
+    kw: 'manpower deployment security housekeeping guard client site bill rate staffing outsourcing',
+    sum: 'Your people working at clients\' sites, and each site\'s monthly bill from the days they were there.',
+    steps: [
+      ['Add a client site', 'Under Client sites, add the client, the site, the service it is billed as and, to count days from attendance, the work site people check in at.'],
+      ['Deploy someone', 'Under People on sites, tap Deploy someone: who, which site, as what, from and until, and the bill rate by the day or the month. A person is on one site at a time.'],
+      ['Bill the month', 'Under Monthly bill, pick the site and the month: each person\'s days are worked out (attendance at the site\'s work site, half days as half; or the days deployed). Change a day count if needed and tap Make the order for this month.']
+    ],
+    ifs: [
+      ['How the amount is worked out', 'By the day: the rate × days present at the site. By the month: the rate × the share of the month deployed (15 of 30 days = half).'],
+      ['A button is missing', 'Adding sites and billing show to sales managers and the GM; deploying also to HR.', ['*right']],
+      ['Make the order is missing', 'It shows once the month has an amount and the site has not been billed for it; a billed month shows its order number instead.', ['deployments:ctr.make_bill']]
+    ],
+    tips: ['Each site is billed once a month; the order is a draft to confirm and bill as usual.'],
+    rel: ['order', 'team_attendance', 'employees'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -2962,7 +2978,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
