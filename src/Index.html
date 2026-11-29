@@ -6407,14 +6407,17 @@ function editPosition(id) {
     sel('op_des', T('field.designation', 'Designation'), pickOpts(d.designations, function (x) { return x.title + ' · ' + x.dept; }), n.designationId, 'designation_id') +
     fld('op_title', T('field.chart_title', 'Title on the chart (if different)'), n.ownTitle, '', 'title') +
     sel('op_rep', T('field.reports_to', 'Reports to'), [['', T('msg.usual_line', '— the usual line —')]].concat(others.map(function (x) { return [x.id, x.title + ' · ' + x.deptName]; })), n.reportsTo, 'reports_to_position_id') +
+    // the Owner or GM can put a position above the one at the top now (e.g. a Director added later)
+    (d.canApprove && others.length && (!id || n.reportsTo) ? '<label class="f row" style="gap:8px;align-items:center"><input type="checkbox" id="op_top" onchange="var r=$(\'#op_rep\');if(r){r.disabled=this.checked;}"> <span>' + esc(T('oc.put_on_top', 'Put it at the top of the chart')) + '<br><span class="muted">' + esc(T('oc.put_on_top_hint', 'The position at the top now will report to it')) + '</span></span></label>' : '') +
     fld('op_hc', T('field.headcount', 'Headcount'), n.headcount, ' inputmode="numeric"', 'headcount') + sel('op_site', T('field.work_site', 'Work site'), pickOpts(d.sites, function (s) { return s.name; }), n.site, 'work_site_id') +
     sel('op_cov', T('field.covered_by', 'Covered by (while nobody is hired)'), [['', '—']].concat(others.map(function (x) { return [x.id, x.title]; })), n.coveredBy, 'held_by_position_id') +
     (id ? sel('op_st', T('field.status', 'Status'), opts(['draft', 'open', 'frozen', 'abolished']), n.status, 'status') : '') +
     '<button class="btn" onclick="savePosition(\'' + (id || '') + '\',' + (n.version || 0) + ')">' + ms('check_circle') + esc(I('save').caption) + '</button>');
 }
 function savePosition(id, version) {
-  call('positions.save', { id: id || null, version: version, designationId: v('op_des'), title: v('op_title'), reportsTo: v('op_rep'), headcount: v('op_hc'), siteId: v('op_site'), coveredBy: v('op_cov'), status: v('op_st') || undefined }, function (d) {
-    S.oc = d; closeModal(); drawOrgChart(); toast(d.saved && d.saved.waiting ? T('msg.waits_owner', 'Saved; waits for the Owner or GM to open it') : T('msg.saved', 'Saved'));
+  var top = !!($('#op_top') && $('#op_top').checked);
+  call('positions.save', { id: id || null, version: version, designationId: v('op_des'), title: v('op_title'), reportsTo: top ? '' : v('op_rep'), top: top, headcount: v('op_hc'), siteId: v('op_site'), coveredBy: v('op_cov'), status: v('op_st') || undefined }, function (d) {
+    S.oc = d; closeModal(); drawOrgChart(); toast(d.saved && d.saved.waiting ? T('msg.waits_owner', 'Saved; waits for the Owner or GM to open it') : top ? T('oc.on_top_done', 'Saved at the top of the chart') : T('msg.saved', 'Saved'));
   });
 }
 function editDesignation(id) {

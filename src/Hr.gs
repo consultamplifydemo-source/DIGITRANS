@@ -237,8 +237,14 @@ function apiPositionSave_(p, user) {
   var des = Store.get('mdm.designation', p.designationId);
   if (!des) errs.push({ field: 'designation_id', message: 'Pick the designation' });
   var hc = Number(p.headcount); if (!(hc >= 1) || Math.floor(hc) !== hc) errs.push({ field: 'headcount', message: 'A whole number, 1 or more' });
-  var reports = p.reportsTo || '';
-  if (!reports && des && des.reports_to_designation_id) {   // the usual line proposes the manager position
+  var reports = p.reportsTo || '', top = !!p.top, oldTops = [];
+  if (top) {   // put this position at the top: the position(s) at the top now report to it, in the same save
+    if (!user.can('mdm.position.approve')) throw new DtError('no_access', 'Only the Owner or GM can put a position at the top of the chart');
+    if (before && before.status === 'abolished') errs.push({ field: 'status', message: 'An abolished position cannot go on top' });
+    reports = '';
+    oldTops = Store.find('mdm.position', function (x) { return x.company_id === user.companyId && !x.reports_to_position_id && x.status !== 'abolished' && (!before || x.id !== before.id); });
+  }
+  if (!top && !reports && des && des.reports_to_designation_id) {   // the usual line proposes the manager position
     var up = Store.find('mdm.position', function (x) { return x.designation_id === des.reports_to_designation_id && x.status !== 'abolished'; });
     if (up.length === 1) reports = up[0].id;
   }
@@ -246,8 +252,8 @@ function apiPositionSave_(p, user) {
     var seen = {}, x = Store.get('mdm.position', reports);
     if (!x) errs.push({ field: 'reports_to_position_id', message: 'Not found' });
     while (x && !seen[x.id]) { if (before && x.id === before.id) { errs.push({ field: 'reports_to_position_id', message: 'This would make a loop' }); break; } seen[x.id] = true; x = x.reports_to_position_id ? Store.get('mdm.position', x.reports_to_position_id) : null; }
-  } else if (Store.find('mdm.position', function (x) { return x.company_id === user.companyId && !x.reports_to_position_id && x.status !== 'abolished' && (!before || x.id !== before.id); }).length)
-    errs.push({ field: 'reports_to_position_id', message: 'Pick who this position reports to (only the top of the chart reports to nobody)' });
+  } else if (!top && Store.find('mdm.position', function (x) { return x.company_id === user.companyId && !x.reports_to_position_id && x.status !== 'abolished' && (!before || x.id !== before.id); }).length)
+    errs.push({ field: 'reports_to_position_id', message: 'Pick who this position reports to, or tick Put it at the top of the chart' });
   if (before) {
     var filled = Store.find('mdm.employee', function (e) { return e.position_id === before.id && dtActiveEmp_(e); }).length;
     if (hc < filled) errs.push({ field: 'headcount', message: filled + ' people hold this position now' });
@@ -270,9 +276,26 @@ function apiPositionSave_(p, user) {
       row.status = canApprove ? 'open' : 'draft'; if (canApprove) row.approved_by = user.id;
       out.id = tx.insert('mdm.position', row).id; out.waiting = !canApprove;
     }
+    if (top) dtPutOnTop_(tx, user, des, out.id, oldTops, out);
     if (out.waiting) dtUsersWith_(user, 'mdm.position.approve').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Position ' + (p.status === 'abolished' ? 'to abolish' : 'to open') + ': ' + (row.title || des.title) + ' (by ' + user.name + ')', 'org_chart|mdm.position|' + out.id); });
   });
   var chart = apiOrgChart_({}, user); chart.saved = out; return chart;
+}
+/** The position just saved goes on top: the positions at the top before report to it, and so does the usual line of their
+ *  designations (when they reported to nobody); its own designation then reports to nobody. Only the Owner or GM gets here. */
+function dtPutOnTop_(tx, user, des, posId, oldTops, out) {
+  var title = des.title;
+  oldTops.forEach(function (x) {
+    tx.update('mdm.position', x.id, { reports_to_position_id: posId });
+    tx.log('mdm.position', x.id, 'update', 'Now reports to ' + title + ' (put at the top of the chart)');
+  });
+  out.movedUnder = oldTops.length;
+  var fresh = Store.get('mdm.designation', des.id) || des;
+  oldTops.forEach(function (x) {
+    var d = Store.get('mdm.designation', x.designation_id);
+    if (d && d.id !== des.id && !d.reports_to_designation_id) tx.update('mdm.designation', d.id, { reports_to_designation_id: des.id });
+  });
+  if (fresh.reports_to_designation_id) tx.update('mdm.designation', des.id, { reports_to_designation_id: '' });
 }
 function apiPositionApprove_(p, user) {
   var x = Store.get('mdm.position', p.id); if (!x) throw new DtError('not_found', 'Not found');
