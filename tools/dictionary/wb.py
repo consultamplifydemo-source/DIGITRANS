@@ -3988,6 +3988,8 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("sk.to_reorder", "To reorder", "फिर से मँगाना है", "വീണ്ടും വാങ്ങേണ്ടത്"),
+ ("sk.reorder_at", "Reorder: {t} of {r}", "फिर मँगाएँ: {r} में से {t}", "വീണ്ടും വാങ്ങുക: {r}-ൽ {t}"),
  ("el.who", "Who", "किसने", "ആര്"),
  ("el.table", "Record", "रिकॉर्ड", "റെക്കോർഡ്"),
  ("el.action", "What was done", "क्या किया गया", "എന്ത് ചെയ്തു"),

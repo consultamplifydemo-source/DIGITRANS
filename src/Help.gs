@@ -959,7 +959,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Stock never goes below zero', 'The system refuses to issue or deliver more than is in stock.'],
       ['Finding an item by its label', 'Tap Scan on the Stock list and photograph the item\'s label or bar code (or a batch label): the item\'s name goes in the search and its stock is listed. A hand-held scanner types the code for you.', []],
-      ['Taking the list to Excel', 'Download for Excel (CSV) saves the stock, place by place and batch by batch you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []]
+      ['Taking the list to Excel', 'Download for Excel (CSV) saves the stock, place by place and batch by batch you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []],
+      ['Which items need buying again', 'On Stock, tap To reorder: only items whose stock in every place together has fallen to their reorder level stay, each marked Reorder: 15 of 20 (what there is, and the level). An item kept in two stores is low only when both together are low. Ask to buy from Stock alerts, or make a request.', []]
     ],
     rel: ['stock_alerts', 'count'] },
 

@@ -901,12 +901,14 @@ function apiStock_(p, user) {
   var items = {}; Store.all('mdm.item').forEach(function (i) { items[i.id] = i; });
   var locs = {}; Store.all('mdm.location').forEach(function (l) { locs[l.id] = l; });
   var q = String(p.q || '').toLowerCase();
-  var day = dtDay_();
-  return Store.find('purchase.stock_balance', function (b) { return b.company_id === user.companyId && (Math.abs(dtNum_(b.on_hand)) > 1e-9 || dtNum_(b.reserved) > 1e-9 || !b.lot_id); }).map(function (b) {
+  var day = dtDay_(), bals = Store.find('purchase.stock_balance', function (b) { return b.company_id === user.companyId && (Math.abs(dtNum_(b.on_hand)) > 1e-9 || dtNum_(b.reserved) > 1e-9 || !b.lot_id); });
+  var tot = {}; bals.forEach(function (b) { tot[b.item_id] = (tot[b.item_id] || 0) + dtNum_(b.available); });   // Drop 19.60: an item is low on its stock in every place together
+  var low = function (i) { return i.reorder_level !== '' && i.reorder_level != null && (tot[i.id] || 0) <= dtNum_(i.reorder_level); };
+  return bals.map(function (b) {
     var i = items[b.item_id] || {}, lot = b.lot_id ? Store.get('purchase.stock_lot', b.lot_id) : null;
     return { item: i.name, code: i.code, uom: i.base_uom, location: (locs[b.location_id] || {}).name, onHand: Number(b.on_hand), reserved: Number(b.reserved), available: Number(b.available),
       batch: lot ? lot.lot_no : '', lotId: lot ? lot.id : '', expiry: lot && lot.expiry_date ? dtYmd_(lot.expiry_date) : '', usable: Stock.lotUsable(b.lot_id, day), lotStatus: lot ? lot.status : '',
-      value: user.can('fin.journal_entry.view') ? Number(b.value) : null, low: i.reorder_level !== '' && Number(b.available) <= Number(i.reorder_level) };
-  }).filter(function (r) { return !q || String(r.item + ' ' + r.code).toLowerCase().indexOf(q) >= 0; })
+      value: user.can('fin.journal_entry.view') ? Number(b.value) : null, low: low(i), total: Ledger.r2(tot[b.item_id] || 0), reorderAt: i.reorder_level === '' || i.reorder_level == null ? null : dtNum_(i.reorder_level) };
+  }).filter(function (r) { return (!q || String(r.item + ' ' + r.code).toLowerCase().indexOf(q) >= 0) && (!p.low || r.low); })
     .sort(function (a, b) { return String(a.item).localeCompare(String(b.item)); });
 }

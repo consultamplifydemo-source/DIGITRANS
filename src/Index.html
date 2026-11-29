@@ -884,7 +884,7 @@ function csvDownload(name, head, rows) {
 function csvBtn(fn) { return '<button class="btn ghost" onclick="' + fn + '">' + ms('download') + esc(T('action.csv', 'Download for Excel (CSV)')) + '</button>'; }
 function partiesCsv() { call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch, all: true }, function (rows) { csvDownload('parties', [T('field.name', 'Name'), T('field.legal_name', 'Legal name'), T('filter.customers', 'Customers'), T('filter.vendors', 'Vendors'), T('field.phone', 'Phone'), T('field.email', 'E-mail'), 'GSTIN', T('field.city', 'City'), T('field.country', 'Country')], rows.map(function (x) { return [x.name, x.legal || x.name, x.isCustomer ? 'yes' : '', x.isVendor ? 'yes' : '', x.phone, x.email, x.gstin, x.city, x.country || 'India']; })); }); }
 function itemsCsv() { call('items.list', { q: v('iq'), archived: !!S.iArch, all: true }, function (rows) { csvDownload('items', [T('field.item_code', 'Item code'), T('field.name', 'Name'), T('field.base_unit', 'Stock unit'), 'GST %', T('field.rate', 'Rate'), I('stock').caption, T('field.status', 'Status')], rows.map(function (i) { return [i.code, i.name, i.uom, i.gst, i.rate, i.stock, opt(i.status)]; })); }); }
-function stockCsv() { call('stock.list', { q: v('sq'), all: true }, function (rows) { csvDownload('stock', [T('field.item_code', 'Item code'), T('field.name', 'Name'), T('field.from_store', 'Store'), T('field.batch', 'Batch or lot'), T('field.expiry', 'Expiry'), T('field.on_hand', 'On hand'), T('field.reserved', 'Reserved'), T('field.available', 'Available'), T('field.unit', 'Unit'), T('field.value', 'Value')], rows.map(function (x) { return [x.code, x.item, x.location, x.batch || '', x.expiry ? isoDay(x.expiry) : '', x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; })); }); }
+function stockCsv() { call('stock.list', { q: v('sq'), low: !!S.sLow, all: true }, function (rows) { csvDownload('stock', [T('field.item_code', 'Item code'), T('field.name', 'Name'), T('field.from_store', 'Store'), T('field.batch', 'Batch or lot'), T('field.expiry', 'Expiry'), T('field.on_hand', 'On hand'), T('field.reserved', 'Reserved'), T('field.available', 'Available'), T('field.unit', 'Unit'), T('field.value', 'Value')], rows.map(function (x) { return [x.code, x.item, x.location, x.batch || '', x.expiry ? isoDay(x.expiry) : '', x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; })); }); }
 function searchBar(id, onInput, newAction) {
   return '<div class="row"><label class="f grow" style="flex-direction:row;align-items:center;gap:8px">' + ms('search', 'color:#4D5450') +
     '<input id="' + id + '" style="flex:1" placeholder="' + esc(I('find').caption) + '" oninput="' + onInput + '"></label>' +
@@ -1317,17 +1317,18 @@ function addOpenLot() {
 
 /* ---------------- stock ---------------- */
 PAGES.stock = function () {
-  $('#app').innerHTML = bar(I('stock').caption, 'warehouse', true) + '<main>' + searchBar('sq', 'debounce(loadStock)') + (typeof scanBtn === 'function' ? scanBtn('stockScan()') : '') + csvBtn('stockCsv()') + '<div class="card list" id="slist"><span class="muted">…</span></div></main>';
+  $('#app').innerHTML = bar(I('stock').caption, 'warehouse', true) + '<main>' + searchBar('sq', 'debounce(loadStock)') + (typeof scanBtn === 'function' ? scanBtn('stockScan()') : '') + csvBtn('stockCsv()') +
+    '<div class="chips" role="group"><button class="' + (S.sLow ? '' : 'on') + '" onclick="S.sLow=false;PAGES.stock()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.sLow ? 'on' : '') + '" onclick="S.sLow=true;PAGES.stock()">' + ms('warning', 'font-size:20px') + esc(T('sk.to_reorder', 'To reorder')) + '</button></div>' + '<div class="card list" id="slist"><span class="muted">…</span></div></main>';
   loadStock();
 };
 /** Drop 19.42: scan an item's label or bar code (or a batch's) to see its stock: the item's name goes in the search. */
 function stockScan() { scanOpen('', function (m) { var x = m.filter(function (y) { return y.kind === 'item' || y.kind === 'batch'; })[0] || m[0]; if (!x) return; $('#sq').value = x.item || x.name || x.label || ''; loadStock(); }); }
 function loadStock() {
-  call('stock.list', { q: v('sq') }, function (rows) {
+  call('stock.list', { q: v('sq'), low: !!S.sLow }, function (rows) {
     $('#slist').innerHTML = rows.length ? rows.map(function (s) {
       return '<div class="item"><span style="width:44px;height:44px;border-radius:12px;background:' + (s.low ? '#FFF4E0' : '#ECEDE8') + ';color:' + (s.low ? '#B45309' : '#3A3F3C') + ';display:flex;align-items:center;justify-content:center">' + ms(s.low ? 'warning' : 'inventory_2') + '</span>' +
         '<span class="grow"><b>' + esc(s.item) + '</b><br><span class="muted">' + esc(s.code) + ' · ' + esc(s.location) + (s.reserved ? ' · reserved ' + s.reserved : '') +
-          (s.batch ? ' · ' + esc(T('field.batch', 'Batch or lot')) + ' ' + esc(s.batch) + (s.expiry ? ' · ' + esc(T('field.expiry', 'Expiry')) + ' ' + fdate(s.expiry) : '') : '') + '</span>' + (s.low ? '<br><span class="chip" style="background:#FFF4E0;color:#B45309">reorder</span>' : '') +
+          (s.batch ? ' · ' + esc(T('field.batch', 'Batch or lot')) + ' ' + esc(s.batch) + (s.expiry ? ' · ' + esc(T('field.expiry', 'Expiry')) + ' ' + fdate(s.expiry) : '') : '') + '</span>' + (s.low ? '<br><span class="chip" style="background:#FFF4E0;color:#B45309">' + esc(T('sk.reorder_at', 'Reorder: {t} of {r}').replace('{t}', s.total).replace('{r}', s.reorderAt)) + '</span>' : '') +
           (s.batch && !s.usable ? '<br>' + stChip(s.lotStatus === 'available' ? 'expired' : s.lotStatus) : '') + '</span>' +
         '<span style="text-align:right"><b style="font-size:20px">' + s.available + '</b> <span class="muted">' + esc(s.uom) + '</span>' + (s.value != null ? '<br><span class="muted">' + money(s.value) + '</span>' : '') + '</span></div>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
