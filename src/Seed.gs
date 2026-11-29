@@ -1147,9 +1147,12 @@ var DROP14_ = {
     ['event', 'EVT/{FY}/####'],   // Drop 21.10
     ['membership', 'MEM/{FY}/####'],   // Drop 21.11
     ['online_order', 'ONL/{FY}/####'],   // Drop 21.14
+    ['settlement', 'STL/{FY}/####'],   // Drop 21.15
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [
+    ['5345', 'Marketplace commission and fees', 'Indirect expenses', 'general', '', 'ledger.marketplace_fees', 'MKP'],   // Drop 21.15
+    ['1496', 'TCS collected by marketplaces', 'Current assets', 'general', 'other_current_assets', 'ledger.tcs_collected', 'MKP'],
     ['5340', 'Vehicle running expenses', 'Direct expenses', 'general', '', 'ledger.vehicle_running', 'FLT'],   // Drop 21.3
     ['5435', 'Staff awards and incentives', 'Indirect expenses', 'general', 'employee_benefits', 'ledger.staff_awards', 'PRF'],   // Drop 20.7
     ['5975', 'Counter cash short or over', 'Indirect expenses', 'general', '', 'ledger.pos_difference', 'POS'],

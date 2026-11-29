@@ -235,6 +235,7 @@ IND_TABLES = {
   "ops.franchise": (SALES_SEE, ("GM","SALES_MGR")),
   "ops.franchise_report": (SALES_SEE, ("GM","SALES_MGR","ACC_MGR","ACCOUNTANT")),
   "ops.online_order": (SALES_SEE + ("STORE_MGR","STOREKEEPER","CASHIER"), ("GM","SALES_MGR","SALES_EXEC","STORE_MGR","STOREKEEPER")),
+  "ops.mkp_settlement": (SALES_SEE, ("ACC_MGR","ACCOUNTANT")),
   "ops.trip_expense": (SALES_SEE + ("STORE_MGR","STOREKEEPER"), ("GM","STORE_MGR","STOREKEEPER","ACC_MGR","ACCOUNTANT")),
 }
 IND_EXTRA = {
@@ -851,6 +852,7 @@ UI_ACTION = [
  ("beats","route","DMS","Beats and schemes","बीट और स्कीम","ബീറ്റുകളും സ്കീമുകളും"),   # Drop 21.12
  ("franchise","storefront","FRN","Franchisees","फ़्रैंचाइज़ी","ഫ്രാഞ്ചൈസികൾ"),   # Drop 21.13
  ("online","shopping_cart_checkout","ECM","Online orders","ऑनलाइन ऑर्डर","ഓൺലൈൻ ഓർഡറുകൾ"),   # Drop 21.14
+ ("settlements","account_balance_wallet","MKP","Marketplace payouts","मार्केटप्लेस भुगतान","മാർക്കറ്റ്പ്ലേസ് പേഔട്ടുകൾ"),   # Drop 21.15
  ("send_docs","forward_to_inbox","CORE","Send documents","दस्तावेज़ भेजें","രേഖകൾ അയയ്ക്കുക"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
@@ -4099,6 +4101,23 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("mkp.new", "Bring in a settlement", "सेटलमेंट लाएँ", "സെറ്റിൽമെന്റ് കൊണ്ടുവരിക"),
+ ("mkp.orders", "orders", "ऑर्डर", "ഓർഡറുകൾ"),
+ ("mkp.sale", "Sale", "बिक्री", "വിൽപ്പന"),
+ ("mkp.fees", "Fees", "फ़ीस", "ഫീസ്"),
+ ("mkp.none", "No settlements yet", "अभी कोई सेटलमेंट नहीं", "ഇതുവരെ സെറ്റിൽമെന്റുകളില്ല"),
+ ("mkp.market", "Marketplace", "मार्केटप्लेस", "മാർക്കറ്റ്പ്ലേസ്"),
+ ("mkp.customer", "Our bills are to", "हमारे बिल किसे", "നമ്മുടെ ബില്ലുകൾ ആർക്ക്"),
+ ("mkp.bank", "Paid into", "किस खाते में", "ഏത് അക്കൗണ്ടിലേക്ക്"),
+ ("mkp.on", "Paid on", "भुगतान तारीख", "പണം വന്ന ദിവസം"),
+ ("mkp.ref", "Payout reference", "भुगतान संदर्भ", "പേഔട്ട് റഫറൻസ്"),
+ ("mkp.file", "The settlement file (CSV)", "सेटलमेंट फ़ाइल (CSV)", "സെറ്റിൽമെന്റ് ഫയൽ (CSV)"),
+ ("mkp.cols", "Columns: order (the order reference), sale, fees, tcs, tds, payout.", "कॉलम: order (ऑर्डर संदर्भ), sale, fees, tcs, tds, payout।", "കോളങ്ങൾ: order (ഓർഡർ റഫറൻസ്), sale, fees, tcs, tds, payout."),
+ ("mkp.matched", "Matched", "मिलान हुआ", "ഒത്തുവന്നത്"),
+ ("mkp.payout", "Payout", "भुगतान", "പേഔട്ട്"),
+ ("mkp.post", "Post the matched orders", "मिलान हुए ऑर्डर पोस्ट करें", "ഒത്തുവന്ന ഓർഡറുകൾ പോസ്റ്റ് ചെയ്യുക"),
+ ("mkp.left", "left out: post them once their bills are made", "छोड़े गए: बिल बनने पर पोस्ट करें", "ഒഴിവാക്കി: ബില്ലുകൾ ഉണ്ടായാൽ പോസ്റ്റ് ചെയ്യുക"),
+ ("mkp.posted", "Posted", "पोस्ट हुआ", "പോസ്റ്റ് ചെയ്തു"),
  ("ecm.p_prepaid", "Paid online", "ऑनलाइन भुगतान", "ഓൺലൈനായി പണമടച്ചു"),
  ("ecm.p_cod", "Cash on delivery", "डिलीवरी पर नकद", "ഡെലിവറിയിൽ പണം"),
  ("ecm.delivered", "Delivered", "पहुँच गया", "ഡെലിവർ ചെയ്തു"),

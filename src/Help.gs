@@ -1872,6 +1872,22 @@ var HELP_TOPICS = [
     tips: ['Make one customer for each store\'s buyers, so the courier\'s money is set off on that account.'],
     rel: ['order', 'deliver', 'collect'] },
 
+  { id: 'settlements', g: 'accounts', tiles: ['settlements'], icon: 'account_balance_wallet', pages: ['settlements'], t: 'Marketplace payouts', by: ['ops.mkp_settlement.create'],
+    kw: 'marketplace amazon flipkart meesho settlement payout commission fees tcs tds reconciliation order reference',
+    sum: 'A marketplace\'s settlement file matched to our bills; the payout posted as a receipt and the fees and TCS as a payment voucher.',
+    steps: [
+      ['Bring in the file', 'Tap Bring in a settlement: the marketplace, the customer our bills to it are made to, the bank it was paid into, the day and the payout reference, then pick the settlement file (CSV).'],
+      ['Check the match', 'Each order reference is matched to our bill (its order\'s PO number or the bill number). Lines with no bill, settled before, or whose sale less fees, TCS and TDS is not the payout are shown in red.'],
+      ['Post', 'Tap Post the matched orders: a receipt of the sale less TDS (TDS kept back) settles those bills, and a draft payment voucher takes the fees and TCS out of the bank, for Accounts to post. The bank then shows the payout.']
+    ],
+    ifs: [
+      ['Lines were left out', 'Post them from a later file once their bills are made; a line is never settled twice.', ['settlements:mkp.post']],
+      ['Where the fees and TCS go', 'Fees to Marketplace commission and fees (5345), TCS to TCS collected by marketplaces (1496), to claim in the GST return.'],
+      ['Bring in a settlement is missing', 'Settlements are posted by the Accounts Manager and the Accountant.', ['*right', 'settlements:mkp.new']]
+    ],
+    tips: ['Put the marketplace\'s order number in the order\'s PO number (Online orders does this) so the file matches by itself.'],
+    rel: ['collect', 'vouchers', 'online'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3194,7 +3210,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

@@ -4423,6 +4423,23 @@ t("ops","online_order","Online order","D3","ECM",True,False,"none","online_no","
  "note|text||||||",
  "status|text|Y||ordered,shipped,delivered,returned,cancelled|||",
 ], unique="company_id,channel,ext_order_no")
+t("ops","mkp_settlement","Marketplace settlement","D2","MKP",True,False,"none","settle_no","company",False,[
+ "settle_no|text|Y|||||Drop 21.15",
+ "marketplace|text|Y|||||e.g. Amazon, Flipkart",
+ "customer_party_id|uuid|Y|mdm.party||||The customer our marketplace bills are made to",
+ "settle_on|date|Y|||||The day the payout reached the bank",
+ "bank_account_id|uuid|Y|mdm.bank_account||||",
+ "payout_ref|text||||||",
+ "sale|numeric(18,2)|Y|||||",
+ "fees|numeric(18,2)|Y|||||Commission and other fees, with their GST",
+ "tcs|numeric(18,2)|Y|||||",
+ "tds|numeric(18,2)|Y|||||",
+ "payout|numeric(18,2)|Y|||||",
+ "lines|jsonb|Y|||||[{ref, sale, fees, tcs, tds, payout, invoiceId, invoiceNo}]",
+ "receipt_id|uuid||fin.receipt||||",
+ "voucher_id|uuid||fin.voucher||||Draft payment voucher: the fees and TCS out of the bank",
+ "status|text|Y||draft,posted|||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",
