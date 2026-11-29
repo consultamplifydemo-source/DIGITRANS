@@ -299,7 +299,7 @@ var SETTING_SPEC = {
   'att.missed_out_hours': { group: 'attendance', kind: 'int', min: 1, max: 12, label: 'Hours after the shift end with no check-out before it is marked "No check-out"' },
   'att.photo_keep_days': { group: 'attendance', kind: 'int', min: 7, max: 400, label: 'Keep check-in photographs for (days)' },
   'rec.requisition_route': { group: 'recruitment', kind: 'choice', choices: ['top', 'head_top', 'head_hr_top'], label: 'Hiring requests are decided by: management; the department head, then management; or the department head, HR, then management' },   // Drop 20.3
-  'fund.reg_80g': { group: 'payments', kind: 'text', label: 'Donations: our 80G registration number, printed on receipts' },   // Drop 21.18
+  'fund.reg_80g': { group: 'payments', kind: 'text', label: 'Donations: our 80G registration number, printed on receipts (none = not printed)' },   // Drop 21.18
   'loan.renew_days': { group: 'payments', kind: 'number', min: 1, max: 120, label: 'Insurance policies: days before renewal to remind' },   // Drop 21.16
   'fleet.remind_days': { group: 'stock', kind: 'number', min: 1, max: 90, label: 'Fleet: days before a vehicle insurance, permit, fitness, pollution certificate or road tax runs out to remind' },   // Drop 21.3
   'review.method': { group: 'reviews', kind: 'choice', choices: ['simple', 'scorecard'], label: 'Reviews: one overall rating, or a scorecard of the KRAs of the designation' },   // Drop 20.2

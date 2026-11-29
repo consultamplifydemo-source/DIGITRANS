@@ -65,7 +65,7 @@ function apiFundDonate_(p, user) {
 function apiFundReceipt_(p, user) {
   dtFundOn_(user); var d = Store.get('ops.donation', p.id); if (!d || d.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
   var co = dtCompanyNow_(), f = Store.get('ops.fund', d.fund_id) || {};
-  return { no: d.donation_no, on: dtYmd_(d.donation_on), donor: dtParty_(d.donor_party_id).name || '', pan: d.pan || '', address: d.address || '', amount: dtNum_(d.amount), words: dtRupeesInWords_(dtNum_(d.amount)), mode: d.mode, reference: d.reference || '', fund: f.name || '', kind: d.kind, eligible: !(d.mode === 'cash' && dtNum_(d.amount) > 2000), org: co.legal_name || co.name || '', orgPan: typeof dtCompanyPan_ === 'function' ? dtCompanyPan_() : '', reg80g: dtSetting_(user, 'fund.reg_80g', '') };
+  return { no: d.donation_no, on: dtYmd_(d.donation_on), donor: dtParty_(d.donor_party_id).name || '', pan: d.pan || '', address: d.address || '', amount: dtNum_(d.amount), words: dtRupeesInWords_(dtNum_(d.amount)), mode: d.mode, reference: d.reference || '', fund: f.name || '', kind: d.kind, eligible: !(d.mode === 'cash' && dtNum_(d.amount) > 2000), org: co.legal_name || co.name || '', orgPan: typeof dtCompanyPan_ === 'function' ? dtCompanyPan_() : '', reg80g: (function (r) { return r === 'none' ? '' : r; })(String(dtSetting_(user, 'fund.reg_80g', '') || '')) };
 }
 /** fund.form10bd {fy: 'YYYY-YY'}: every donation of the financial year with what Form 10BD asks, for the CSV. */
 function apiFund10bd_(p, user) {

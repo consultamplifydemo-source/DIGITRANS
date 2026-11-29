@@ -1127,7 +1127,7 @@ var DROP14_ = {
     ['gst.rule37', 'yes', 'C2'],   // Drop 17.7
     ['fleet.remind_days', '15', 'FLT'],   // Drop 21.3
     ['loan.renew_days', '30', 'LOAN'],   // Drop 21.16
-    ['fund.reg_80g', '', 'FUND'],   // Drop 21.18: the 80G registration number printed on receipts
+    ['fund.reg_80g', 'none', 'FUND'],   // Drop 21.18: the 80G registration number printed on receipts
     ['gst.rule37_interest_pct', '18', 'C2'],   // Drop 17.12: section 50(3)
     ['gst.reverse_on_loss', 'yes', 'C2'],
     ['gst.loss_reasons', 'damaged,expired,lost,theft,write_off,sample,count_correction', 'C2'],
