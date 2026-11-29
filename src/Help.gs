@@ -502,7 +502,8 @@ var HELP_TOPICS = [
       ['The discount was approved already', 'The order does not ask again while the price is not lower and the quantity not smaller.'],
       ['The order is cancelled', 'The quotation is open again.'],
       ['A quotation in another currency', 'For a buyer abroad, pick the currency at the top: today\'s rate fills in (change it if agreed). Enter prices or amounts in that currency; they are before tax. The quotation and its PDF show the amounts in the currency and in rupees, and Make the order keeps the same currency, rate and amounts. The currency shows only when your company buys and sells in other currencies.', ['quoteForm:x.rate']],
-      ['Offering an item as an option', 'Tick Optional on a line: it is priced and printed, marked "Optional: not in the total", and the total leaves it out. When the customer accepts, Make the order asks which optional items they took; only those go on the order. At least one line must be firm.', []]
+      ['Offering an item as an option', 'Tick Optional on a line: it is priced and printed, marked "Optional: not in the total", and the total leaves it out. When the customer accepts, Make the order asks which optional items they took; only those go on the order. At least one line must be firm.', []],
+      ['Which quotations are about to run out', 'On Quotations, tap Ending soon: approved or sent quotations whose last valid day is within a week stay, the soonest first, each marked Ends today, Ends tomorrow or Ends in 3 days. Call the customer before it runs out, or make a new version with a later date.', []]
     ],
     tips: ['The days of validity and the printed terms are under Settings, Sales.'],
     rel: ['leads', 'order', 'approve'] },

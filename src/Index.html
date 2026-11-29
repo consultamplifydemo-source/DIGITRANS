@@ -10367,13 +10367,13 @@ PAGES.custView = function () {
 };
 
 /* ---------------------------------------------------------------- Drop 13.1: quotations */
-var QT_FILTERS = [['open', 'draft,awaiting_approval,approved,quote_sent'], ['quote_sent', 'quote_sent'], ['ordered', 'ordered'], ['lost', 'lost,expired,cancelled'], ['all', '']];
-function qtRow(q) { return rowBtn('qtOpen(\'' + q.id + '\')', 'request_quote', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(q.name) + '</b><br><span class="muted">' + esc(q.no) + ' · ' + fdate(q.date) + '</span><br>' + stChip(q.status) + ' <span class="muted">' + esc(qtT('valid', 'Valid until')) + ' ' + fdate(q.valid) + '</span>', '<b>' + money(q.total) + '</b>'); }
+var QT_FILTERS = [['open', 'draft,awaiting_approval,approved,quote_sent'], ['quote_sent', 'quote_sent'], ['ending', 'approved,quote_sent'], ['ordered', 'ordered'],   /* Drop 19.65: ending */ ['lost', 'lost,expired,cancelled'], ['all', '']];
+function qtRow(q) { return rowBtn('qtOpen(\'' + q.id + '\')', 'request_quote', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(q.name) + '</b><br><span class="muted">' + esc(q.no) + ' · ' + fdate(q.date) + '</span><br>' + stChip(q.status) + (q.daysLeft != null ? ' <span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(q.daysLeft === 0 ? qtT('ends_today', 'Ends today') : q.daysLeft === 1 ? qtT('ends_1', 'Ends tomorrow') : qtT('ends_in', 'Ends in {n} days').replace('{n}', q.daysLeft)) + '</span>' : '')  + ' <span class="muted">' + esc(qtT('valid', 'Valid until')) + ' ' + fdate(q.valid) + '</span>', '<b>' + money(q.total) + '</b>'); }
 PAGES.quotes = function () {
   S.qtF = S.qtF || 'open';
   $('#app').innerHTML = bar(I('quotes').caption, 'request_quote', true) + '<main>' + searchBar('qtq', 'debounce(loadQuotes)', 'qtNew()') + '<div class="chips" role="group">' + QT_FILTERS.map(function (f) { return '<button class="' + (S.qtF === f[0] ? 'on' : '') + '" onclick="S.qtF=\'' + f[0] + '\';PAGES.quotes()">' + esc(f[0] === 'open' ? crT('open', 'Open') : f[0] === 'all' ? T('filter.all', 'All') : stText(f[0])) + '</button>'; }).join('') + '</div><div class="card list" id="qtlist"></div></main>'; loadQuotes();
 };
-function loadQuotes() { call('cq.list', { q: v('qtq'), status: QT_FILTERS.filter(function (f) { return f[0] === S.qtF; })[0][1] }, function (d) { if (!$('#qtlist')) return; if (!d.canCreate) { var nb = document.querySelector('main .row .btn'); if (nb) nb.remove(); } $('#qtlist').innerHTML = d.rows.length ? d.rows.map(qtRow).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'; }); }
+function loadQuotes() { call('cq.list', { q: v('qtq'), status: QT_FILTERS.filter(function (f) { return f[0] === S.qtF; })[0][1], ending: S.qtF === 'ending' }, function (d) { if (!$('#qtlist')) return; if (!d.canCreate) { var nb = document.querySelector('main .row .btn'); if (nb) nb.remove(); } $('#qtlist').innerHTML = d.rows.length ? d.rows.map(qtRow).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'; }); }
 function qtSet(d) { S.ord = d; S.qt = d.quote; S.ordFx = null; S.ordPo = null; }
 function qtNew(ref) {
   call('cq.get', {}, function (d) {

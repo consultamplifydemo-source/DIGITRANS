@@ -268,7 +268,11 @@ function dtQuoteOf_(id, user) { var q = Store.get('sales.quotation', id); if (!q
 function dtQuoteHash_(q, lines) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify([q.customer_party_id || q.lead_id, dtNum_(q.total_value).toFixed(2), dtBool_(q.tax_inclusive), lines.map(function (l) { return [l.item_id, dtNum_(l.qty), l.uom_code, dtNum_(l.net_rate), dtNum_(l.line_amount)]; })]), Utilities.Charset.UTF_8)); }
 function apiQuotes_(p, user) {
   var q = String(p.q || '').toLowerCase().trim(), st = p.status ? String(p.status).split(',') : null;
-  return { canCreate: user.can('sales.quotation.create'), rows: Store.find('sales.quotation', function (x) { return x.company_id === user.companyId && (st ? st.indexOf(x.status) >= 0 : x.status !== 'revised'); }).map(dtQuoteRow_).filter(function (r) { return !q || (r.no + ' ' + r.name).toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return b.no.localeCompare(a.no); }).slice(0, 200) };
+  var today = dtYmd_(dtDay_()), soon = dtYmd_(dtAddDays_(dtDay_(), 7));   // Drop 19.65: quotations whose validity ends within a week
+  var rows = Store.find('sales.quotation', function (x) { return x.company_id === user.companyId && (st ? st.indexOf(x.status) >= 0 : x.status !== 'revised'); }).map(dtQuoteRow_).map(function (r) {
+    if (r.valid && ['approved', 'quote_sent'].indexOf(r.status) >= 0 && r.valid >= today && r.valid <= soon) r.daysLeft = Math.round((dtDay_(r.valid) - dtDay_()) / 864e5); return r;
+  }).filter(function (r) { return (!q || (r.no + ' ' + r.name).toLowerCase().indexOf(q) >= 0) && (!p.ending || r.daysLeft != null); });
+  return { canCreate: user.can('sales.quotation.create'), rows: rows.sort(function (a, b) { return p.ending ? a.daysLeft - b.daysLeft : b.no.localeCompare(a.no); }).slice(0, 200) };
 }
 function apiQuoteGet_(p, user) {
   var out = p.noLookups ? {} : dtOrderLookups_(user), days = dtNum_(dtSetting_(user, 'quote.valid_days', '15')), terms = dtSetting_(user, 'quote.terms', 'none');
