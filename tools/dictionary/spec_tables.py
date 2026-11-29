@@ -4133,6 +4133,38 @@ t("ops","trip_expense","Trip expense","D4","FLT",True,False,"none","","company",
  "voucher_id|uuid||fin.voucher||||The draft payment voucher",
  "note|text||||||",
 ])
+t("ops","client_stock_item","Client stock item","D4","WMS",True,False,"none","","company",True,[
+ "customer_party_id|uuid|Y|mdm.party||||Drop 21.4: the client whose goods these are",
+ "name|text|Y|||||",
+ "code|text||||||The client's own code",
+ "uom|text|Y|||||e.g. pallet, carton, bag",
+ "storage_rate|numeric(18,4)||||||A unit a day",
+ "in_rate|numeric(18,2)||||||Handling, a unit received",
+ "out_rate|numeric(18,2)||||||Handling, a unit sent out",
+ "service_item_id|uuid|Y|mdm.item||||The service billed (its SAC and GST)",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","warehouse_move","Warehouse movement","D4","WMS",True,False,"none","move_no","company",False,[
+ "move_no|text|Y|||||Drop 21.4",
+ "kind|text|Y||in,out|||",
+ "customer_party_id|uuid|Y|mdm.party||||",
+ "client_item_id|uuid|Y|ops.client_stock_item||||",
+ "qty|numeric(18,3)|Y|||||",
+ "move_on|date|Y|||||",
+ "place|text||||||Where in our warehouse",
+ "client_ref|text||||||The client's instruction or delivery note",
+ "vehicle_no|text||||||",
+ "note|text||||||",
+ "cancel_reason|text||||||",
+ "status|text|Y||posted,cancelled|||",
+])
+t("ops","warehouse_bill","Warehouse bill","D4","WMS",True,False,"none","","company",False,[
+ "customer_party_id|uuid|Y|mdm.party||||Drop 21.4",
+ "period|char(7)|Y|||||YYYY-MM",
+ "amount|numeric(18,2)|Y|||||",
+ "lines|jsonb||||||[{item, unit days, storage, in, out, handling, amount}]",
+ "sales_order_id|uuid||sales.sales_order||||",
+], unique="customer_party_id,period")
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

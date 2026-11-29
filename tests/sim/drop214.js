@@ -1,0 +1,45 @@
+// Drop 21.4: client stock. Milma stores butter cartons with us at ₹2 a carton a day, handling ₹5 in and ₹4 out. On 10 October 100
+// come in at Bay A; on 21 October 40 go out on instruction INS-1. October: 11 days × 100 + 11 days × 60 = 1,760 carton days, ₹3,520;
+// handling 100 × ₹5 + 40 × ₹4 = ₹660; ₹4,180, a draft order, once. 70 more cannot go out (60 held). None of it is in our stock.
+const { check, signInAs, party, done } = require('./lib.js');
+const hr20 = require('./hr20.js');
+const uikit = require('./uikit.js');
+(async () => {
+  const t = hr20('214'), { ok } = t, err = r => (r.errors || []).map(e => e.message).join(' | ');
+  check('off until DigiTrans switches the module on', !api('cs.home', {}, t.T.sm).ok);
+  t.mods(['WMS']);
+  const su = ok(api('users.save', { name: 'Ravi Sales', login: 'ravi214@demo.in', roles: ['SALES_MGR'] }, t.dt), 's'), sm = signInAs('ravi214@demo.in', su.tempPin, '693214');
+  const au = ok(api('users.save', { name: 'Biju Acc', login: 'biju214@demo.in', roles: ['ACCOUNTANT'] }, t.dt), 'a'), acct = signInAs('biju214@demo.in', au.tempPin, '582214');
+  const cu = ok(api('parties.save', party({ name: 'Milma', phone: '9847321401' }), sm), 'c').party;
+  const g18 = ok(api('items.get', {}, t.dt), 'tx').taxes.find(x => x.rate === 18).id;
+  const svc = ok(api('items.save', { kind: 'service', base_uom: 'NOS', tax_code_id: g18, name: 'Warehousing services', hsn_sac: '996729', rate: 1 }, t.dt), 'svc').item;
+  ok(api('items.verifyTax', { id: svc.id, version: Store.get('mdm.item', svc.id).version }, acct), 'v');
+  let h = ok(api('cs.itemSave', { partyId: cu.id, name: 'Butter cartons', uom: 'carton', storage: 2, inRate: 5, outRate: 4, serviceItemId: svc.id }, sm), 'item');
+  const it = h.items[0];
+  const ledgerRows = Store.all('purchase.stock_ledger').length;
+  ok(api('cs.move', { kind: 'in', itemId: it.id, qty: 100, on: '2026-10-10', place: 'Bay A', ref: 'DN-77' }, t.T.sm), 'in');
+  let r = api('cs.move', { kind: 'out', itemId: it.id, qty: 40, on: '2026-10-21', place: 'Bay A' }, t.T.sm);
+  check('goods out need the client\'s instruction', !r.ok && /instruction/.test(err(r)), err(r));
+  h = ok(api('cs.move', { kind: 'out', itemId: it.id, qty: 40, on: '2026-10-21', place: 'Bay A', ref: 'INS-1' }, t.T.sm), 'out');
+  check('held now: 60 cartons at Bay A', h.balances.length === 1 && h.balances[0].qty === 60 && h.balances[0].place === 'Bay A', h.balances);
+  r = api('cs.move', { kind: 'out', itemId: it.id, qty: 70, place: 'Bay A', ref: 'INS-2' }, t.T.sm);
+  check('70 more cannot go out: 60 held', !r.ok && /Only 60/.test(err(r)), err(r));
+  check('none of it is in our stock ledger', Store.all('purchase.stock_ledger').length === ledgerRows);
+  let pv = ok(api('cs.preview', { partyId: cu.id, period: '2026-10' }, sm), 'pv');
+  const l = pv.lines[0];
+  check('October: 1,760 carton days ₹3,520, handling ₹660, ₹4,180', l.unitDays === 1760 && l.storage === 3520 && l.handling === 660 && pv.amount === 4180 && pv.complete, l);
+  check('November is not over: not billed yet', !api('cs.bill', { partyId: cu.id, period: '2026-11' }, sm).ok);
+  check('a storekeeper\'s manager cannot bill it', !api('cs.bill', { partyId: cu.id, period: '2026-10' }, t.T.sm).ok);
+  pv = ok(api('cs.bill', { partyId: cu.id, period: '2026-10' }, sm), 'bill');
+  const so = Store.get('sales.sales_order', pv.order.id);
+  check('a draft order of ₹4,180 to Milma, once', so.status === 'draft' && Number(so.taxable_value) === 4180 && !api('cs.bill', { partyId: cu.id, period: '2026-10' }, sm).ok, so.taxable_value);
+  const mv = h.moves.find(m => m.kind === 'in');
+  check('a billed month\'s movement cannot be cancelled', !api('cs.cancel', { id: mv.id, version: mv.version, reason: 'x' }, t.T.sm).ok);
+  const k = await uikit('214');
+  ok(api('user.language', { lang: 'hi' }, t.T.sm), 'hi');
+  await k.signIn(t.L.sm, t.PIN.sm); await k.go('clientStock', 1500);
+  const txt = await k.text();
+  check('Held now (Hindi): butter cartons, 60 at Bay A', txt.includes('अभी रखा') && txt.includes('Butter cartons') && txt.includes('60'), txt.slice(0, 400));
+  check('fits a phone', await k.fits()); await k.shot('1-held');
+  done(); process.exit(process.exitCode || 0);
+})();

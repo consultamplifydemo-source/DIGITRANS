@@ -1675,6 +1675,23 @@ var HELP_TOPICS = [
     tips: ['km a litre is worked out from finished trips and the fuel put in on them.'],
     rel: ['order', 'vouchers', 'deliver'] },
 
+  { id: 'client_stock', g: 'stores', tiles: ['client_stock'], icon: 'warehouse', pages: ['clientStock'], t: 'Client stock', by: ['ops.warehouse_move.create', 'ops.warehouse_bill.create'],
+    kw: 'warehousing storage godown client goods third party pallet carton handling rent space inward outward',
+    sum: 'Goods clients store with us: kept apart from our own stock, moved in and out on their instructions, and billed each month for the days held and the handling.',
+    steps: [
+      ['Add the client\'s goods', 'Under Goods and rates, tap Add a client\'s goods: the client, what it is, what it is counted in, the storage rate a unit a day, the handling rates in and out, and the service it is billed as.'],
+      ['Goods in and out', 'Under In and out, tap Goods in or Goods out: the goods, the quantity, the day and the place in our warehouse. Goods out need the client\'s instruction number and never more than is held there.'],
+      ['See what is held', 'Held now shows every client\'s goods by place.'],
+      ['Bill the month', 'Under Monthly bill, pick the client and the month: storage is each day\'s closing quantity × the rate, plus the handling. Once the month is over, tap Make the order for this month.']
+    ],
+    ifs: [
+      ['Is it in our stock or books?', 'No. Client goods have no value in our books and never show in our stock, stock counts or reports.'],
+      ['A movement was entered by mistake', 'Cancel it from In and out with a reason, while its month is not billed and the goods are still there.', ['clientStock:cs.cancel']],
+      ['Monthly bill or a button is missing', 'Billing shows to sales managers, the GM and the Accounts Manager; goods in and out to the store; the bill is made once a client and month, after the month ends.', ['*right', 'clientStock:cs.make_bill', 'clientStock:cs.goods_in']]
+    ],
+    tips: ['Use the place for the bay or rack, so Held now tells the store where to pick.'],
+    rel: ['stock', 'order'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -2997,7 +3014,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
