@@ -8596,6 +8596,8 @@ function drawExpClaims() {
     }).join('') + '</div>' : emptyCard('receipt', 'ecl.none', 'No claims yet')) + '</main>';
 }
 function eclNew() { S.ecf = { purpose: '', lines: [{ expense_date: isoDay(new Date()), kind: 'travel', description: '', amount: '', km: '', files: [], keep: [] }] }; go('expClaimForm'); }
+/** Drop 19.49: a new claim with the same purpose and lines (kinds, words, amounts or km), dated today; bills are attached again. */
+function eclAgain() { var c = S.ecv, today = isoDay(new Date()); S.ecf = { purpose: c.purpose, lines: c.lines.map(function (l) { return { expense_date: today, kind: l.kind, description: l.description, amount: l.kind === 'own_vehicle' ? '' : l.amount, km: l.km, files: [], keep: [] }; }) }; go('expClaimForm'); toast(eT('again_made', 'A new claim with the same lines, dated today: change the dates, attach the bills and send it'), 'content_copy'); }
 function eclEdit() {
   var c = S.ecv; S.ecf = { id: c.id, version: c.version, purpose: c.purpose, lines: c.lines.map(function (l) { return { expense_date: l.date, kind: l.kind, description: l.description, amount: l.kind === 'own_vehicle' ? '' : l.amount, km: l.km, files: [], keep: l.files.slice() }; }) };
   go('expClaimForm');
@@ -8653,6 +8655,7 @@ PAGES.expClaimView = function () {
       '<span class="muted">' + esc(eT('with_salary_note', 'Added to the next payroll, outside the salary: no tax, PF or ESI on it.')) + '</span></div>' : '') +
     '<div class="row wrap">' + (c.canEdit ? '<button class="btn grow" onclick="eclEdit()">' + ms('edit') + esc(I('edit').caption) + '</button>' : '') +
     (c.canWithdraw ? '<button class="btn ghost grow" onclick="eclWithdraw()">' + ms('close') + esc(eT('withdraw', 'Withdraw')) + '</button>' : '') + '</div>' +
+    (c.mine && c.status !== 'draft' ? '<button class="btn ghost" onclick="eclAgain()">' + ms('content_copy') + esc(eT('again', 'Claim again')) + '</button>' : '') +
     (c.history.length ? '<details><summary>' + esc(eT('history', 'Decisions')) + '</summary><div class="list">' + c.history.map(function (h) { return kv(fdate(h.at) + ' · ' + h.name, esc(opt(h.decision === 'resubmitted' ? 'returned' : h.decision === 'approve' ? 'approved' : h.decision === 'return' ? 'returned' : 'rejected')) + (h.note ? ' · ' + esc(h.note) : '')); }).join('') + '</div></details>' : '') + '</main>';
 };
 function eclFileOpen(fid) { call('expclaims.file', { id: S.ecv.id, fileId: fid }, function (x) { var w = window.open(); if (w) w.document.write('<iframe src="' + x.dataUrl + '" style="border:0;width:100%;height:100%"></iframe>'); }); }

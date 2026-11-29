@@ -3988,6 +3988,8 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("ecl.again", "Claim again", "फिर से दावा करें", "വീണ്ടും ക്ലെയിം ചെയ്യുക"),
+ ("ecl.again_made", "A new claim with the same lines, dated today: change the dates, attach the bills and send it", "उन्हीं पंक्तियों के साथ आज की तारीख का नया दावा: तारीखें बदलें, बिल लगाएँ और भेजें", "അതേ വരികളോടെ ഇന്നത്തെ തീയതിയിൽ പുതിയ ക്ലെയിം: തീയതികൾ മാറ്റി, ബില്ലുകൾ ചേർത്ത് അയയ്ക്കുക"),
  ("it.copy", "Copy as a new item", "नए आइटम के रूप में कॉपी करें", "പുതിയ ഇനമായി പകർത്തുക"),
  ("it.copied", "A new item filled from the one you were on: give it a name and save it", "जिस आइटम पर थे उससे भरा नया आइटम: इसे नाम दें और सहेजें", "നിങ്ങൾ കണ്ടിരുന്ന ഇനത്തിൽ നിന്ന് നിറച്ച പുതിയ ഇനം: ഇതിന് പേര് നൽകി സേവ് ചെയ്യുക"),
  ("us.last_seen", "Last signed in", "पिछली बार साइन इन", "അവസാനം സൈൻ ഇൻ ചെയ്തത്"),

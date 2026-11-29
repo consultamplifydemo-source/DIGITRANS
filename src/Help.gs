@@ -1556,7 +1556,8 @@ var HELP_TOPICS = [
     ifs: [
       ['It was sent back', 'Read the note, tap Edit, correct it and send it again. It goes through the checks once more.'],
       ['You spent it long ago', 'Claims are taken only within the days set by Accounts. Ask Accounts.'],
-      ['"New claim" is missing', 'Only people with an employee record can claim expenses. Ask HR to add you as an employee.', ['*right', 'expClaims:x.new']]
+      ['"New claim" is missing', 'Only people with an employee record can claim expenses. Ask HR to add you as an employee.', ['*right', 'expClaims:x.new']],
+      ['Claiming the same again', 'Open one of your own claims and tap Claim again: a new claim with the same purpose and lines (kind, words, amount or km) opens, dated today. Change the dates and amounts that differ, attach the bills again and send it. The earlier claim is not changed.', ['expClaimView:x.again']]
     ],
     tips: ['Claim soon after each trip, with the bills: it is checked faster.'],
     rel: ['my_pay', 'petty_cash'] },
