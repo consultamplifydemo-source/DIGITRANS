@@ -353,11 +353,12 @@ var SETTING_SPEC = {
 var SETTING_HIDDEN_ = /^(brand\.|ledger\.|stock\.auto_indent$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests
 
 function apiSettings_(p, user) {
-  var names = {}; Store.all('mdm.user', true).forEach(function (x) { names[x.id] = x.display_name; });
+  var names = {}, people = {}; Store.all('mdm.user', true).forEach(function (x) { names[x.id] = x.display_name; if (!dtBool_(x.is_protected)) people[x.id] = true; });
   var rows = Store.find('cfg.settings', function (x) { return x.company_id === user.companyId && !SETTING_HIDDEN_.test(x.key); }).map(function (x) {
+    var by = Number(x.version) > 1 && people[x.updated_by] ? x.updated_by : '';   // Drop 19.54: last changed by a person here (not an upgrade or the DigiTrans account)
     var sp = SETTING_SPEC[x.key] || { group: String(x.key).split('.')[0], kind: 'text', label: x.key };
     return { key: x.key, version: x.version, value: x.value, next: x.next_value || '', from: x.next_effective_from || '', group: sp.group, kind: sp.kind, choices: sp.choices || null, label: sp.label,
-      locked: dtBool_(x.locked_by_digitrans) && !user.isDigiTrans };
+      locked: dtBool_(x.locked_by_digitrans) && !user.isDigiTrans, changedBy: by ? names[by] : '', changedAt: by ? x.updated_at : '' };
   }).sort(function (a, b) { return a.group.localeCompare(b.group) || a.label.localeCompare(b.label); });
   return { settings: rows, canLimits: user.can('mdm.authority_rule.edit') };
 }

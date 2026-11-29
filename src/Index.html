@@ -2378,12 +2378,14 @@ function setFind() {
   [].forEach.call(document.querySelectorAll('#app main .card'), function (c) {
     var lines = c.querySelectorAll('.line[data-f]'), head = c.querySelector('b.row'); if (!lines.length) return;
     var groupHit = !!q && !!head && head.textContent.toLowerCase().indexOf(q) >= 0, any = false;   // the group's name shows all its settings
-    [].forEach.call(lines, function (l) { var hit = !q || groupHit || (l.textContent + ' ' + l.getAttribute('data-f')).toLowerCase().indexOf(q) >= 0; l.hidden = !hit; any = any || hit; });
+    [].forEach.call(lines, function (l) { var hit = (!q || groupHit || (l.textContent + ' ' + l.getAttribute('data-f')).toLowerCase().indexOf(q) >= 0) && (!S.setCh || l.getAttribute('data-ch') === '1'); l.hidden = !hit; any = any || hit; });
     c.hidden = !any;
   });
 }
 function drawSettings() {
   var d = S.set, html = bar(I('settings').caption, 'tune', true) + '<main><div class="banner">' + ms('info', 'font-size:26px') + '<span>' + esc(T('settings.help', 'Change how the app behaves without changing code. Each change is logged; a future date makes it take effect later.')) + '</span></div>'; html += searchBar('setq', 'setFind()');   /* Drop 19.36 */
+  var chT = T('settings.changed_by', 'Changed by {who}, {when}'), nCh = d.settings.filter(function (x) { return x.changedBy; }).length;
+  html += nCh ? '<label class="check"><input type="checkbox" id="set_ch"' + (S.setCh ? ' checked' : '') + ' onchange="S.setCh=this.checked;setFind()">' + ms('edit_note', 'font-size:20px') + '<span>' + esc(T('settings.only_changed', 'Only the ones changed here')) + ' (' + nCh + ')</span></label>' : '';   /* Drop 19.54 */
   var groups = SETTING_GROUPS.slice(); d.settings.forEach(function (x) { if (!groups.some(function (g) { return g[0] === x.group; })) groups.push([x.group, 'tune', sentence(x.group)]); });
   groups.forEach(function (g) {
     var rows = d.settings.filter(function (x) { return x.group === g[0]; }); if (!rows.length) return;
@@ -2392,7 +2394,8 @@ function drawSettings() {
       if (x.kind === 'choice') input = '<select id="sv' + i + '"' + dis + '>' + x.choices.map(function (c) { return '<option value="' + c + '"' + (c === x.value ? ' selected' : '') + '>' + esc(opt(c)) + '</option>'; }).join('') + '</select>';
       else if (x.kind === 'list') { var cur = String(x.value).split(','); input = '<span class="chips" id="sv' + i + '" role="group">' + x.choices.map(function (c) { return '<button type="button" data-v="' + c + '" class="' + (cur.indexOf(c) >= 0 ? 'on' : '') + '" onclick="this.classList.toggle(\'on\')"' + dis + '>' + esc(opt(c)) + '</button>'; }).join('') + '</span>'; }
       else input = '<input id="sv' + i + '" value="' + esc(x.value) + '"' + (x.kind === 'time' ? ' type="time"' : x.kind === 'text' ? '' : ' inputmode="decimal"') + dis + '>';
-      return '<div class="line" data-f="' + esc(x.key) + '"><label class="f">' + esc(x.label) + (x.locked ? ' ' + ms('lock', 'font-size:16px') : '') + input + '</label>' +
+      return '<div class="line" data-f="' + esc(x.key) + '"' + (x.changedBy ? ' data-ch="1"' : '') + '><label class="f">' + esc(x.label) + (x.locked ? ' ' + ms('lock', 'font-size:16px') : '') + input + '</label>' +
+        (x.changedBy ? '<span class="muted">' + ms('edit_note', 'font-size:16px') + ' ' + esc(chT.replace('{who}', x.changedBy).replace('{when}', fdate(x.changedAt))) + '</span>' : '') +
         (x.next ? '<span class="chip on">' + ms('schedule', 'font-size:16px') + ' ' + esc(x.next) + ' · ' + esc(T('settings.from', 'From')) + ' ' + fdate(x.from) + '</span>' : '') +
         (x.locked ? '' : '<div class="row"><label class="f grow" style="flex-direction:row;align-items:center;gap:8px"><span class="muted">' + esc(T('settings.from', 'From')) + '</span><input id="sf' + i + '" type="date" min="' + today() + '" style="flex:1"></label>' +
           '<button class="btn" style="min-height:44px" onclick="saveSetting(' + i + ')">' + ms('check_circle') + esc(I('save').caption) + '</button></div>') + '</div>';
@@ -2401,6 +2404,7 @@ function drawSettings() {
   if (d.settings.some(function (x) { return x.group === 'sampling'; })) html += '<div id="scat"></div>';
   if (S.lim) html += drawLimits();
   $('#app').innerHTML = html + '</main>';
+  if (S.setCh) setFind();
   if ($('#scat')) drawSamplingCategories();
 }
 function saveSetting(i) {

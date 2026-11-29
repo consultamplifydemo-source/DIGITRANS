@@ -2112,7 +2112,8 @@ var HELP_TOPICS = [
       ['Save', 'Tap Save.']
     ],
     ifs: [
-      ['Finding a setting', 'Type a word in the search box at the top of Settings: only the settings whose wording has it stay on screen, and typing a group\'s name (receiving, payments, stock) shows that whole group. Values you have already changed stay as they are while you search.', []]
+      ['Finding a setting', 'Type a word in the search box at the top of Settings: only the settings whose wording has it stay on screen, and typing a group\'s name (receiving, payments, stock) shows that whole group. Values you have already changed stay as they are while you search.', []],
+      ['Who changed a setting', 'A setting someone here has changed shows who changed it last and when. Tick Only the ones changed here to see just those: the rest still have the values DigiTrans set up. The edit log has every change with the value before and after.', ['settings:settings.only_changed']]
     ],
     rel: ['approve', 'departments'] },
 

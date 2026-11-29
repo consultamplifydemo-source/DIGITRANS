@@ -3988,6 +3988,8 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("settings.changed_by", "Changed by {who}, {when}", "{who} ने बदला, {when}", "{who} മാറ്റി, {when}"),
+ ("settings.only_changed", "Only the ones changed here", "केवल यहाँ बदली गई", "ഇവിടെ മാറ്റിയവ മാത്രം"),
  ("bl.day_late", "1 day late", "1 दिन देर", "1 ദിവസം വൈകി"),
  ("ap.waiting_day", "Waiting 1 day", "1 दिन से इंतज़ार", "1 ദിവസമായി കാത്തിരിക്കുന്നു"),
  ("ap.waiting_days", "Waiting {n} days", "{n} दिन से इंतज़ार", "{n} ദിവസമായി കാത്തിരിക്കുന്നു"),
