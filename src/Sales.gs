@@ -867,6 +867,14 @@ function dtRupeesInWords_(n) {
 }
 
 // ---------------------------------------------------------------- receipts
+/** Drop 19.61: money received today (receipts dated today, not bounced or cancelled): the total, by way paid, and what this person took. */
+function dtReceivedToday_(user) {
+  var today = dtYmd_(dtDay_()), by = {}, total = 0, mine = 0, n = 0;
+  Store.find('fin.receipt', function (r) { return r.company_id === user.companyId && r.receipt_date && dtYmd_(r.receipt_date) === today && r.status !== 'bounced' && r.status !== 'cancelled' && !r.deleted_at; }).forEach(function (r) {
+    var a = dtNum_(r.amount); n++; total += a; by[r.mode || 'other'] = (by[r.mode || 'other'] || 0) + a; if (r.received_by === user.id) mine += a;
+  });
+  return { n: n, total: Ledger.r2(total), mine: Ledger.r2(mine), byMode: Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).map(function (k) { return { mode: k, amount: Ledger.r2(by[k]) }; }) };
+}
 function apiReceiptsOpen_(p, user) {
   var parties = {}; Store.all('mdm.party').forEach(function (x) { parties[x.id] = x; });
   var open = Store.find('fin.open_item', function (x) { return x.side === 'receivable' && x.status !== 'settled' && x.status !== 'written_off' && !dtIsFx_(x); });   // Drop 11.4: bills in a currency are settled under Foreign currency
@@ -878,6 +886,7 @@ function apiReceiptsOpen_(p, user) {
     allCustomers: Store.find('mdm.customer', function (c) { return c.company_id === user.companyId && c.status !== 'inactive'; }).map(function (c) { return { partyId: c.party_id, name: (parties[c.party_id] || {}).name, due: due[c.party_id] || 0 }; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }),
     gstRates: Store.find('mdm.tax_code', function (t) { return t.kind === 'gst' && dtNum_(t.gst_rate) > 0 && (!t.valid_to || dtDay_(t.valid_to) >= dtDay_()); }).map(function (t) { return { id: t.id, name: t.name, rate: dtNum_(t.gst_rate) }; }).sort(function (a, b) { return a.rate - b.rate; })
   };
+  out.today = dtReceivedToday_(user);   // Drop 19.61
   if (p.partyId) out.bills = open.filter(function (x) { return x.party_id === p.partyId && (x.kind === 'invoice' || x.kind === 'charge' || x.kind === 'opening'); }).sort(function (a, b) { return new Date(a.document_date) - new Date(b.document_date); })
     .map(function (x) { return { id: x.id, no: x.document_no, date: x.document_date, due: x.due_date, amount: dtNum_(x.amount), balance: dtNum_(x.balance), late: new Date(x.due_date) < dtDay_() }; });
   return out;

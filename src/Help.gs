@@ -643,7 +643,8 @@ var HELP_TOPICS = [
       ['Cash above the limit', 'Cash from one customer is limited to ₹1,99,999 a day (Income-tax section 269ST). Take the rest by bank.'],
       ['An advance before the bill', 'Tick Advance before the bill. For a service, give the GST rate and a receipt voucher is made. Advances for goods carry no GST.', ['collect:field.advance_gst']],
       ['The cheque came back unpaid', 'Record it under Cheques returned.'],
-      ['The advance is to be paid back', 'Use Refunds.']
+      ['The advance is to be paid back', 'Use Refunds.'],
+      ['How much came in today', 'Once something has been received today, Collect shows Received today with the total; open it to see it by way paid (cash, UPI, bank transfer, cheque), what you took yourself and how many receipts. A bounced cheque does not count. Count the cash in the drawer against the cash line at the end of the day.', []]
     ],
     rel: ['bill', 'bounces', 'refunds'] },
 

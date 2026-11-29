@@ -1788,10 +1788,16 @@ PAGES.billView = function () {
 /* ---------------- collect ---------------- */
 var MODES = [['cash', 'payments', 'field.mode.cash'], ['upi', 'qr_code_2', 'field.mode.upi'], ['neft_rtgs', 'account_balance', 'field.mode.bank'], ['cheque', 'money', 'field.mode.cheque'], ['card', 'credit_card', 'field.mode.card']];
 PAGES.collect = function () { S.rc = { mode: 'cash', partyId: '', ticks: [] }; call('receipts.open', {}, function (d) { S.rcd = d; drawCollect(); }); };
+/** Drop 19.61: what was received today, by way paid, and what I took myself. */
+function rcToday(t) {
+  if (!t || !t.n) return '';
+  return '<details class="card"><summary class="row" style="min-height:44px;cursor:pointer">' + ms('today') + '<b class="grow">' + esc(T('rc.today', 'Received today')) + '</b><b>' + money(t.total) + '</b></summary><div class="list">' +
+    t.byMode.map(function (m) { return kv(opt(m.mode), money(m.amount)); }).join('') + kv(T('rc.by_me', 'Taken by me'), money(t.mine)) + kv(T('rc.receipts', 'Receipts'), String(t.n)) + '</div></details>';
+}
 function drawCollect() {
   var d = S.rcd, s = S.rc;
   var banks = d.banks.filter(function (b) { return s.mode === 'cash' ? b.kind === 'cash' : b.kind !== 'cash'; });
-  $('#app').innerHTML = bar(I('collect').caption, 'payments', true) + '<main><div class="card">' +
+  $('#app').innerHTML = bar(I('collect').caption, 'payments', true) + '<main>' + rcToday(d.today) + '<div class="card">' +
     chk('r_adv', T('field.advance', 'Advance before the bill'), s.advance, ' onchange="keepRc();S.rc.advance=this.checked;S.rc.ticks=[];drawCollect()"') +
     sel('r_party', T('field.customer', 'Customer'), [['', '—']].concat((s.advance ? d.allCustomers || d.customers : d.customers).map(function (c) { return [c.partyId, c.name + ' · ' + T('field.due', 'Due') + ' ' + money(c.due)]; })), s.partyId, 'partyId', ' onchange="pickPayer(this.value)"') +
     (s.advance ? sel('r_gst', T('field.advance_gst', 'For a service at GST (blank for goods: no GST on advances)'), [['', '—']].concat((d.gstRates || []).map(function (t) { return [t.id, t.name]; })), s.gst || '', 'advance_tax_code_id', ' onchange="S.rc.gst=this.value"') : '') +
