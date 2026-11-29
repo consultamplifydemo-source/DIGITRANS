@@ -32,7 +32,7 @@ var REC_STAGE_LABEL_ = { applied: 'Application received', screening: 'Screening'
 var RECRUIT_ACTIONS = {
   'rec.home': { fn: function (p, u) { return apiRecHome_(p, u); }, self: true },
   'rec.reqSave': { fn: function (p, u) { return apiRecReqSave_(p, u); }, self: true },
-  'rec.reqDecide': { fn: function (p, u) { return apiRecReqDecide_(p, u); }, p: 'hr.requisition.approve' },
+  'rec.reqDecide': { fn: function (p, u) { return apiRecReqDecide_(p, u); } },   // Drop 20.3: the department head, HR or management, by the request's stage
   'rec.reqClose': { fn: function (p, u) { return apiRecReqClose_(p, u); }, self: true },
   'rec.check': { fn: function (p, u) { return apiRecCheck_(p, u); }, p: 'hr.candidate.create' },
   'rec.candSave': { fn: function (p, u) { return apiRecCandSave_(p, u); }, any: ['hr.candidate.create', 'hr.candidate.edit'] },
@@ -72,7 +72,9 @@ function dtRecTile_(u) {
   if (Store.find('hr.requisition', function (r) { return r.raised_by === u.id; }).length) return true;
   var me = dtEmpOf_(u); if (!me) return false;
   if (Store.find('hr.candidate_stage_log', function (l) { return l.interviewer_employee_id === me.id; }).length) return true;
-  return !!me.position_id && Store.find('mdm.position', function (pos) { return pos.reports_to_position_id === me.position_id && pos.status === 'open'; }).length > 0;
+  if (!!me.position_id && Store.find('mdm.position', function (pos) { return pos.reports_to_position_id === me.position_id && pos.status === 'open'; }).length > 0) return true;
+  var md = me.position_id && Store.get('mdm.designation', (Store.get('mdm.position', me.position_id) || {}).designation_id);   // Drop 20.3: a department head
+  return !!(md && dtBool_(md.is_department_head));
 }
 function dtRecStage_(s) { return REC_STAGES_.indexOf(s); }
 function dtRecLabel_(s) { return REC_STAGE_LABEL_[s] || s; }
@@ -121,12 +123,53 @@ function dtRecReqOut_(r, user) {
   return { id: r.id, version: r.version, no: r.requisition_no, positionId: r.position_id, position: p.title, department: dtRecDeptName_(p.dept), reason: r.reason, justification: r.justification, headcount: dtNum_(r.headcount),
     joined: joined, open: Math.max(0, dtNum_(r.headcount) - joined), type: r.employment_type, ctcMin: sens ? dtUnseal_(r.ctc_min) : '', ctcMax: sens ? dtUnseal_(r.ctc_max) : '', target: dtYmd_(r.target_join_date),
     criteria: r.criteria || '', status: r.status, raisedBy: dtRecUser_(r.raised_by), raisedById: r.raised_by, decidedBy: dtRecUser_(r.decided_by), decisionNote: r.decision_note || '',
-    candidates: Store.find('hr.candidate', function (c) { return c.requisition_id === r.id; }).length, mine: user && r.raised_by === user.id };
+    candidates: Store.find('hr.candidate', function (c) { return c.requisition_id === r.id; }).length, mine: user && r.raised_by === user.id,
+    stage: r.status === 'pending' ? r.stage || 'top' : '', waitsOnMe: !!user && dtReqWaitsOn_(r, user), log: (dtPdJson_(r.stage_log) || []).map(function (x) { return { stage: x.stage, by: dtRecUser_(x.by), at: x.at, decision: x.decision, note: x.note || '' }; }) };
 }
 function dtRecCandRow_(c) {
   var req = Store.get('hr.requisition', c.requisition_id) || {}, p = req.id ? dtRecPos_(req) : { title: '' };
   return { id: c.id, version: c.version, no: c.candidate_no, name: c.full_name, phone: c.phone, email: c.email || '', position: p.title, requisitionId: c.requisition_id, requisitionNo: req.requisition_no || '',
     stage: c.stage, stageLabel: dtRecLabel_(c.stage), status: c.status, source: c.source, noShows: dtNum_(c.no_show_count), updated: c.updated_at || c.created_at };
+}
+/* ---------------------------------------------------------------- Drop 20.3: the hiring route */
+/** Setting rec.requisition_route: top (management decides), head_top (the department head, then management), head_hr_top (head, HR, management). */
+function dtReqRoute_(user) { var r = String(Config.setting(user.companyId, 'rec.requisition_route', 'top')); return ['top', 'head_top', 'head_hr_top'].indexOf(r) >= 0 ? r : 'top'; }
+/** Is this person the head of the position's department: they hold a department-head designation of that department, or its head position. */
+function dtRecIsDeptHead_(user, pos) {
+  var me = dtEmpOf_(user), des = pos && Store.get('mdm.designation', pos.designation_id); if (!me || !des || !me.position_id) return false;
+  var mine = Store.get('mdm.position', me.position_id), md = mine && Store.get('mdm.designation', mine.designation_id);
+  if (md && dtBool_(md.is_department_head) && md.department_code === des.department_code) return true;
+  var dept = Store.find('mdm.department', function (x) { return x.code === des.department_code; })[0];
+  return !!(dept && dept.head_position_id && dept.head_position_id === me.position_id);
+}
+/** Does the department of a position have a head who is not the raiser. */
+function dtRecHasHead_(pos, raiserId) {
+  var des = Store.get('mdm.designation', pos.designation_id); if (!des) return false;
+  return Store.find('mdm.position', function (x) { var d = Store.get('mdm.designation', x.designation_id); return d && dtBool_(d.is_department_head) && d.department_code === des.department_code && x.status !== 'abolished'; })
+    .some(function (x) { return dtPosHolders_(x.id).some(function (e) { var u = dtUserOfEmp_(e); return u && u.id !== raiserId; }); });
+}
+/** The stage after this one on the route (head skipped when the raiser is the head or there is none; HR skipped when HR raised it). */
+function dtReqNext_(user, pos, raiser, from) {
+  var route = dtReqRoute_(user), order = route === 'top' ? ['top'] : route === 'head_top' ? ['head', 'top'] : ['head', 'hr', 'top'];
+  var i = from ? order.indexOf(from) + 1 : 0;
+  for (; i < order.length; i++) {
+    if (order[i] === 'head' && (dtRecIsDeptHead_(raiser, pos) || !dtRecHasHead_(pos, raiser.id))) continue;
+    if (order[i] === 'hr' && raiser.can('hr.requisition.create')) continue;
+    return order[i];
+  }
+  return '';
+}
+/** Does this request wait for this person now. */
+function dtReqWaitsOn_(r, user) {
+  if (r.status !== 'pending' || r.raised_by === user.id) return false;
+  var st = r.stage || 'top', pos = Store.get('mdm.position', r.position_id);
+  return st === 'head' ? dtRecIsDeptHead_(user, pos) : st === 'hr' ? user.can('hr.requisition.create') : user.can('hr.requisition.approve');
+}
+/** The people who decide a request at a stage. */
+function dtReqDeciders_(user, r, st) {
+  var pos = Store.get('mdm.position', r.position_id);
+  var list = st === 'head' ? Store.find('mdm.user', function (u) { return u.status === 'active' && dtRecIsDeptHead_({ id: u.id }, pos); }) : dtUsersWith_(user, st === 'hr' ? 'hr.requisition.create' : 'hr.requisition.approve');
+  return list.filter(function (u) { return u.id !== r.raised_by; });
 }
 function apiRecHome_(p, user) {
   var me = dtEmpOf_(user), hr = user.can('hr.candidate.view'), out = { can: {
@@ -134,12 +177,13 @@ function apiRecHome_(p, user) {
     offer: user.can('hr.offer.create'), offerApprove: user.can('hr.offer.approve'), join: user.can('hr.candidate.join'), external: user.can('hr.external_interviewer.view'),
     templates: user.can('mdm.message_template.view'), report: hr } };
   // requisitions: HR and approvers see all; a line manager sees the ones they raised
-  out.requisitions = Store.find('hr.requisition', function (r) { return hr || out.can.approve || r.raised_by === user.id; })
+  out.requisitions = Store.find('hr.requisition', function (r) { return hr || out.can.approve || r.raised_by === user.id || dtReqWaitsOn_(r, user) || dtRecIsDeptHead_(user, Store.get('mdm.position', r.position_id)); })
     .sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); }).map(function (r) { return dtRecReqOut_(r, user); });
-  out.waitingRequisitions = out.can.approve ? out.requisitions.filter(function (r) { return r.status === 'pending' && r.raisedById !== user.id; }) : [];
+  out.waitingRequisitions = out.requisitions.filter(function (r) { return r.waitsOnMe; });
+  out.route = dtReqRoute_(user);
   out.waitingOffers = out.can.offerApprove ? Store.find('hr.offer', function (o) { return o.status === 'pending_approval' && o.issued_by !== user.id; }).map(function (o) { var c = Store.get('hr.candidate', o.candidate_id) || {}; return { id: o.id, candidateId: c.id, name: c.full_name, rowVersion: o.version, version: dtNum_(o.offer_version) }; }) : [];
   // positions this user may raise a requisition for
-  out.positions = Store.find('mdm.position', function (pos) { return pos.status === 'open' && (out.can.raise || dtRecIsLineManager_(user, pos)); })
+  out.positions = Store.find('mdm.position', function (pos) { return pos.status === 'open' && (out.can.raise || dtRecIsLineManager_(user, pos) || dtRecIsDeptHead_(user, pos)); })
     .map(function (pos) { return { id: pos.id, title: dtPosTitle_(pos), vacancies: dtPosVacancies_(pos) }; }).filter(function (x) { return x.vacancies > 0; });
   out.can.raise = out.can.raise || out.positions.length > 0;
   if (hr) out.candidates = Store.find('hr.candidate', function (c) { return !c.anonymised_at && (p.all || REC_CLOSED_.indexOf(c.status) < 0 || c.status === 'joined' && Store.find('hr.onboarding_task', function (t) { return t.candidate_id === c.id && t.status === 'pending' && dtBool_(t.required); }).length); })
@@ -159,10 +203,11 @@ function apiRecHome_(p, user) {
 
 /* ---------------------------------------------------------------- requisitions */
 function apiRecReqSave_(p, user) {
+  var old = p.id ? Store.get('hr.requisition', p.id) : null; if (p.id && (!old || old.status !== 'returned' || old.raised_by !== user.id)) throw new DtError('invalid', 'Only a request sent back to you can be sent again');
   var pos = Store.get('mdm.position', p.positionId), errs = [];
   if (!pos || pos.status !== 'open') throw new DtError('invalid', 'invalid', [{ field: 'positionId', message: 'Pick an open position' }]);
-  if (!user.can('hr.requisition.create') && !dtRecIsLineManager_(user, pos)) throw new DtError('no_access', 'Only HR or the line manager of the position can ask to hire for it');
-  var n = Math.round(Number(p.headcount)), vac = dtPosVacancies_(pos);
+  if (!user.can('hr.requisition.create') && !dtRecIsLineManager_(user, pos) && !dtRecIsDeptHead_(user, pos)) throw new DtError('no_access', 'Only HR, the line manager of the position or the department head can ask to hire for it');
+  var n = Math.round(Number(p.headcount)), vac = dtPosVacancies_(pos, old ? old.id : undefined);
   if (!(n >= 1)) errs.push({ field: 'headcount', message: 'At least 1' }); else if (n > vac) errs.push({ field: 'headcount', message: vac ? 'The position has ' + vac + ' vacancy(ies)' : 'The position has no vacancy: its headcount is full or already being hired for' });
   if (['new', 'replacement', 'backfill'].indexOf(p.reason) < 0) errs.push({ field: 'reason', message: 'Pick the reason' });
   if (!String(p.justification || '').trim()) errs.push({ field: 'justification', message: 'Say why the person is needed' });
@@ -171,11 +216,13 @@ function apiRecReqSave_(p, user) {
   if ((mn !== '' && (isNaN(mn) || mn < 0)) || (mx !== '' && (isNaN(mx) || mx < 0)) || (mn !== '' && mx !== '' && mx < mn)) errs.push({ field: 'ctcMax', message: 'Check the range' });
   var tgt = p.target ? dtDateIn_(p.target) : ''; if (tgt === 'bad') errs.push({ field: 'target', message: 'Check the date' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var saved;
-  Tx.run('requisition_raise', user, function (tx) {
-    saved = tx.insert('hr.requisition', { requisition_no: Numbers.next(tx, user, 'requisition'), position_id: pos.id, reason: p.reason, justification: String(p.justification).trim(), headcount: n, employment_type: p.type,
-      ctc_min: mn === '' ? '' : Crypto.enc(String(mn)), ctc_max: mx === '' ? '' : Crypto.enc(String(mx)), target_join_date: tgt || '', criteria: String(p.criteria || '').trim(), raised_by: user.id, status: 'pending' });
-    dtUsersWith_(user, 'hr.requisition.approve').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, (user.name || '') + ' asks to hire ' + n + ' ' + dtPosTitle_(pos) + ' (' + saved.requisition_no + '). Please decide.', 'recruitment'); });
+  var saved, stage = dtReqNext_(user, pos, user, '') || 'top';
+  Tx.run(old ? 'requisition_resend' : 'requisition_raise', user, function (tx) {
+    var row = { position_id: pos.id, reason: p.reason, justification: String(p.justification).trim(), headcount: n, employment_type: p.type,
+      ctc_min: mn === '' ? '' : Crypto.enc(String(mn)), ctc_max: mx === '' ? '' : Crypto.enc(String(mx)), target_join_date: tgt || '', criteria: String(p.criteria || '').trim(), status: 'pending', stage: stage };
+    if (old) { tx.update('hr.requisition', old.id, Object.assign(row, { stage_log: (dtPdJson_(old.stage_log) || []).concat([{ stage: 'raised', by: user.id, at: new Date().toISOString(), decision: 'resent', note: '' }]) }), p.version); saved = Object.assign({}, old, row); }
+    else saved = tx.insert('hr.requisition', Object.assign(row, { requisition_no: Numbers.next(tx, user, 'requisition'), raised_by: user.id, stage_log: [] }));
+    dtReqDeciders_(user, saved, stage).forEach(function (u) { dtNotify_(tx, u.id, (user.name || '') + ' asks to hire ' + n + ' ' + dtPosTitle_(pos) + ' (' + saved.requisition_no + '). Please decide.', 'recruitment'); });
   });
   return apiRecHome_({}, user);
 }
@@ -183,13 +230,24 @@ function apiRecReqDecide_(p, user) {
   var r = Store.get('hr.requisition', p.id), note = String(p.note || '').trim();
   if (!r || r.status !== 'pending') throw new DtError('not_found', 'Nothing waiting');
   if (r.raised_by === user.id) throw new DtError('no_access', 'Someone other than the person who raised it must approve the requisition');
-  if (p.decision !== 'approve' && p.decision !== 'reject') throw new DtError('invalid', 'Approve or turn down');
-  if (p.decision === 'reject' && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]);
-  if (p.decision === 'approve') { var pos = Store.get('mdm.position', r.position_id); if (dtNum_(r.headcount) > dtPosVacancies_(pos, r.id)) throw new DtError('invalid', 'The position no longer has that many vacancies'); }
+  if (!dtReqWaitsOn_(r, user)) throw new DtError('no_access', 'msg.no_access');
+  if (['approve', 'reject', 'return'].indexOf(p.decision) < 0) throw new DtError('invalid', 'Approve, send back or turn down');
+  if (p.decision !== 'approve' && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]);
+  var pos = Store.get('mdm.position', r.position_id), ru = Store.get('mdm.user', r.raised_by), raiser = ru ? Auth.context(ru, Store.get('mdm.company', user.companyId)) : null, st = r.stage || 'top';
+  var next = p.decision === 'approve' ? dtReqNext_(user, pos, raiser || { id: r.raised_by, can: function () { return false; } }, st) : '';
+  if (p.decision === 'approve' && !next && dtNum_(r.headcount) > dtPosVacancies_(pos, r.id)) throw new DtError('invalid', 'The position no longer has that many vacancies');
   Tx.run('requisition_decide', user, function (tx) {
-    tx.update('hr.requisition', r.id, { status: p.decision === 'approve' ? 'approved' : 'rejected', decided_by: user.id, decided_at: new Date(), decision_note: note }, p.version);
-    dtNotify_(tx, r.raised_by, 'Requisition ' + r.requisition_no + (p.decision === 'approve' ? ' approved: recruitment can start.' : ' turned down: ' + note), 'recruitment');
-    if (p.decision === 'approve') dtUsersWith_(user, 'hr.candidate.create').forEach(function (u) { if (u.id !== r.raised_by && u.id !== user.id) dtNotify_(tx, u.id, 'Requisition ' + r.requisition_no + ' approved: add candidates.', 'recruitment'); });
+    var log = (dtPdJson_(r.stage_log) || []).concat([{ stage: st, by: user.id, at: new Date().toISOString(), decision: p.decision, note: note }]);
+    if (p.decision === 'approve' && next) {
+      tx.update('hr.requisition', r.id, { stage: next, stage_log: log }, p.version);
+      dtReqDeciders_(user, r, next).forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Requisition ' + r.requisition_no + ' (' + dtPosTitle_(pos) + ') waits for you.', 'recruitment'); });
+      dtNotify_(tx, r.raised_by, 'Requisition ' + r.requisition_no + ' agreed by ' + (user.name || '') + ', now with ' + (next === 'hr' ? 'HR' : 'management') + '.', 'recruitment');
+      return;
+    }
+    var status = p.decision === 'approve' ? 'approved' : p.decision === 'return' ? 'returned' : 'rejected';
+    tx.update('hr.requisition', r.id, { status: status, stage: '', stage_log: log, decided_by: user.id, decided_at: new Date(), decision_note: note }, p.version);
+    dtNotify_(tx, r.raised_by, 'Requisition ' + r.requisition_no + (status === 'approved' ? ' approved: recruitment can start.' : status === 'returned' ? ' sent back to you: ' + note : ' turned down: ' + note), 'recruitment');
+    if (status === 'approved') dtUsersWith_(user, 'hr.candidate.create').forEach(function (u) { if (u.id !== r.raised_by && u.id !== user.id) dtNotify_(tx, u.id, 'Requisition ' + r.requisition_no + ' approved: add candidates.', 'recruitment'); });
   });
   return apiRecHome_({}, user);
 }

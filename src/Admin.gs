@@ -298,6 +298,7 @@ var SETTING_SPEC = {
   'att.mark_absent': { group: 'attendance', kind: 'choice', choices: ['yes', 'no'], label: 'Each night, mark the day for everyone with no record: absent, weekly off or holiday' },
   'att.missed_out_hours': { group: 'attendance', kind: 'int', min: 1, max: 12, label: 'Hours after the shift end with no check-out before it is marked "No check-out"' },
   'att.photo_keep_days': { group: 'attendance', kind: 'int', min: 7, max: 400, label: 'Keep check-in photographs for (days)' },
+  'rec.requisition_route': { group: 'recruitment', kind: 'choice', choices: ['top', 'head_top', 'head_hr_top'], label: 'Hiring requests are decided by: management; the department head, then management; or the department head, HR, then management' },   // Drop 20.3
   'review.method': { group: 'reviews', kind: 'choice', choices: ['simple', 'scorecard'], label: 'Reviews: one overall rating, or a scorecard of the KRAs of the designation' },   // Drop 20.2
   'review.self': { group: 'reviews', kind: 'choice', choices: ['yes', 'no'], label: 'Reviews: people rate themselves first' },
   'review.second_level': { group: 'reviews', kind: 'choice', choices: ['yes', 'no'], label: 'Reviews: the manager of the reviewer agrees or changes the ratings' },
