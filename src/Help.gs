@@ -1656,6 +1656,25 @@ var HELP_TOPICS = [
     tips: ['Each site is billed once a month; the order is a draft to confirm and bill as usual.'],
     rel: ['order', 'team_attendance', 'employees'] },
 
+  { id: 'fleet', g: 'stores', tiles: ['fleet'], icon: 'local_shipping', pages: ['fleet', 'tripView'], t: 'Fleet and trips', by: ['ops.trip.create', 'ops.trip.bill'],
+    kw: 'vehicle lorry truck tempo trip driver fuel diesel toll odometer mileage freight transport insurance permit fitness pollution road tax',
+    sum: 'Your vehicles and their papers, each trip with its driver and odometer, what was paid on the way, and the freight billed to the customer.',
+    steps: [
+      ['Add the vehicles', 'Under Vehicles, tap Add a vehicle: the registration number, our own or hired (and its owner), and the day each paper runs out: insurance, permit, fitness, pollution certificate and road tax.'],
+      ['Start a trip', 'Under Trips, tap Start a trip: the vehicle, the driver, from and to, the day and the odometer. For a customer\'s goods add the customer, the freight and the service it is billed as.'],
+      ['Record what was paid', 'On the trip, tap Add what was paid: fuel with its litres, toll, driver allowance, loading or a repair, and where it was paid from. Each makes a draft payment voucher for Accounts to post.'],
+      ['Finish and bill', 'Tap Trip done with the day and the odometer at the end. Then Bill the freight makes a draft order to the customer, to confirm and bill as usual.']
+    ],
+    ifs: [
+      ['A paper is about to run out', 'Vehicles shows it in amber (red once past), and the people who keep the vehicles are told once, the number of days ahead set in Settings › stock.'],
+      ['The odometer is refused', 'A trip starts at or above the reading the vehicle ended its last trip on, and ends above where it started. A hired vehicle may leave it blank.', ['tripView:flt.odo_end']],
+      ['Start a trip is missing, or a vehicle is not in the list', 'Add an active vehicle first; a vehicle already on a trip is left out until that trip is done.', ['fleet:flt.new_trip']],
+      ['Bill the freight is missing', 'It shows once the trip is done and has freight and a customer, to sales managers, the GM and the store manager. A billed trip shows its order.', ['tripView:flt.bill', '*right']],
+      ['Cancel the trip is missing', 'Only a trip under way with nothing paid can be cancelled; once money is paid, finish it.', ['tripView:flt.cancel', 'tripView:flt.end', 'tripView:flt.add_expense']]
+    ],
+    tips: ['km a litre is worked out from finished trips and the fuel put in on them.'],
+    rel: ['order', 'vouchers', 'deliver'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -2978,7 +2997,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

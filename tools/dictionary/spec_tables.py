@@ -4092,6 +4092,47 @@ t("ops","deployment_bill","Deployment bill","D5","CTR",True,False,"none","","com
  "lines|jsonb||||||[{employee, days, rate, amount}]",
  "sales_order_id|uuid||sales.sales_order||||",
 ], unique="client_site_id,period")
+t("ops","vehicle","Vehicle","D4","FLT",True,False,"none","","company",True,[
+ "reg_no|text|Y|||||Drop 21.3: registration number, in capitals",
+ "name|text||||||e.g. Tata 407",
+ "ownership|text|Y||own,hired|||",
+ "owner_party_id|uuid||mdm.party||||A hired vehicle's owner",
+ "insurance_until|date||||||",
+ "permit_until|date||||||",
+ "fitness_until|date||||||",
+ "puc_until|date||||||Pollution under control certificate",
+ "tax_until|date||||||Road tax",
+ "warned|jsonb||||||{insurance: date warned for}",
+ "status|text|Y||active,inactive|||",
+], unique="company_id,reg_no")
+t("ops","trip","Trip","D4","FLT",True,False,"none","trip_no","company",False,[
+ "trip_no|text|Y|||||Drop 21.3",
+ "vehicle_id|uuid|Y|ops.vehicle||||",
+ "driver_employee_id|uuid||mdm.employee||||",
+ "driver_name|text||||||A driver who is not an employee",
+ "customer_party_id|uuid||mdm.party||||Blank for our own goods",
+ "from_place|text|Y|||||",
+ "to_place|text|Y|||||",
+ "start_on|date|Y|||||",
+ "end_on|date||||||",
+ "odo_start|numeric(12,1)||||||",
+ "odo_end|numeric(12,1)||||||",
+ "freight_amount|numeric(18,2)||||||Billed to the customer, before GST",
+ "freight_item_id|uuid||mdm.item||||The service billed (its SAC and GST)",
+ "sales_order_id|uuid||sales.sales_order||||",
+ "note|text||||||",
+ "cancel_reason|text||||||",
+ "status|text|Y||open,done,billed,cancelled|||",
+])
+t("ops","trip_expense","Trip expense","D4","FLT",True,False,"none","","company",False,[
+ "trip_id|uuid|Y|ops.trip||||Drop 21.3",
+ "kind|text|Y||fuel,toll,driver_allowance,loading,repair,other|||",
+ "amount|numeric(18,2)|Y|||||",
+ "litres|numeric(10,2)||||||Fuel",
+ "bank_account_id|uuid|Y|mdm.bank_account||||Paid from",
+ "voucher_id|uuid||fin.voucher||||The draft payment voucher",
+ "note|text||||||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

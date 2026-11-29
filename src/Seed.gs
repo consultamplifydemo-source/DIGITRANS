@@ -1125,6 +1125,7 @@ var DROP14_ = {
     ['prod.over_pct', '10', 'PRD'],
     ['mrp.buy_days', '7', 'MRP'],
     ['gst.rule37', 'yes', 'C2'],   // Drop 17.7
+    ['fleet.remind_days', '15', 'FLT'],   // Drop 21.3
     ['gst.rule37_interest_pct', '18', 'C2'],   // Drop 17.12: section 50(3)
     ['gst.reverse_on_loss', 'yes', 'C2'],
     ['gst.loss_reasons', 'damaged,expired,lost,theft,write_off,sample,count_correction', 'C2'],
@@ -1135,9 +1136,11 @@ var DROP14_ = {
     ['service_job', 'SJ/{FY}/####'],
     ['work_order', 'WO/{FY}/####'],
     ['rental', 'RNT/{FY}/####'],   // Drop 21.1
+    ['trip', 'TRP/{FY}/####'],   // Drop 21.3
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [
+    ['5340', 'Vehicle running expenses', 'Direct expenses', 'general', '', 'ledger.vehicle_running', 'FLT'],   // Drop 21.3
     ['5435', 'Staff awards and incentives', 'Indirect expenses', 'general', 'employee_benefits', 'ledger.staff_awards', 'PRF'],   // Drop 20.7
     ['5975', 'Counter cash short or over', 'Indirect expenses', 'general', '', 'ledger.pos_difference', 'POS'],
     ['5985', 'Sales commission', 'Indirect expenses', 'general', '', 'ledger.commission', 'COM'],

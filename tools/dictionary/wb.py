@@ -184,6 +184,7 @@ EXTRA = [
  ("hr.review.finalise","PRF","approve","Finalise reviews: band, increment and reward","D6"),
  ("hr.award.approve","PRF","approve","Decide awards and spot bonuses, and pick campaign winners","D1"),   # Drop 20.7
  ("ops.rental.handover","RNT","approve","Hand rented goods over and take them back","D4"),   # Drop 21.1
+ ("ops.trip.bill","FLT","create","Bill a trip's freight to the customer","D4"),   # Drop 21.3
  ("hr.workforce_plan.approve","WFP","approve","Approve the departments' workforce plans","D1"),   # Drop 20.5
  ("hr.feedback.management","FBK","view","Read the feedback staff send to management","D1"),   # Drop 20.6
 ]
@@ -201,9 +202,13 @@ IND_TABLES = {
   "ops.client_site": (SALES_SEE + ("HR_MGR","HR_EXEC"), ("SALES_MGR","GM")),
   "ops.deployment": (SALES_SEE + ("HR_MGR","HR_EXEC"), ("SALES_MGR","GM","HR_MGR","HR_EXEC")),
   "ops.deployment_bill": (SALES_SEE, ("SALES_MGR","GM")),
+  "ops.vehicle": (SALES_SEE + ("STORE_MGR","STOREKEEPER"), ("GM","STORE_MGR")),
+  "ops.trip": (SALES_SEE + ("STORE_MGR","STOREKEEPER"), ("GM","STORE_MGR","STOREKEEPER","SALES_MGR")),
+  "ops.trip_expense": (SALES_SEE + ("STORE_MGR","STOREKEEPER"), ("GM","STORE_MGR","STOREKEEPER","ACC_MGR","ACCOUNTANT")),
 }
 IND_EXTRA = {
   "ops.rental.handover": ("STORE_MGR","STOREKEEPER"),
+  "ops.trip.bill": ("SALES_MGR","GM","STORE_MGR","ACC_MGR"),
 }
 def grants(role):
     out = set()
@@ -803,6 +808,7 @@ UI_ACTION = [
  ("feedback","forum","FBK","Feedback","प्रतिक्रिया","അഭിപ്രായം"),   # Drop 20.6
  ("rentals","handshake","RNT","Rentals","किराया","വാടക"),   # Drop 21.1
  ("deployments","badge","CTR","Staff at client sites","क्लाइंट साइट पर स्टाफ","ക്ലയന്റ് സൈറ്റുകളിലെ ജീവനക്കാർ"),   # Drop 21.2
+ ("fleet","local_shipping","FLT","Fleet and trips","वाहन और ट्रिप","വാഹനങ്ങളും ട്രിപ്പുകളും"),   # Drop 21.3
  ("send_docs","forward_to_inbox","CORE","Send documents","दस्तावेज़ भेजें","രേഖകൾ അയയ്ക്കുക"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
@@ -4051,6 +4057,68 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("status.billed", "Billed", "बिल हुआ", "ബിൽ ചെയ്തു"),
+ ("flt.add_expense", "Add what was paid", "खर्च जोड़ें", "ചെലവ് ചേർക്കുക"),
+ ("flt.amount", "Amount (₹)", "राशि (₹)", "തുക (₹)"),
+ ("flt.bill", "Bill the freight", "भाड़े का बिल बनाएँ", "കൂലി ബിൽ ചെയ്യുക"),
+ ("flt.billed", "Order made", "ऑर्डर बना", "ഓർഡർ ഉണ്ടാക്കി"),
+ ("flt.billed_as", "Billed as (a service item)", "बिल में (एक सेवा वस्तु)", "ബില്ലിൽ (ഒരു സേവന ഇനം)"),
+ ("flt.cancel", "Cancel the trip", "ट्रिप रद्द करें", "ട്രിപ്പ് റദ്ദാക്കുക"),
+ ("flt.customer", "Customer (blank for our own goods)", "ग्राहक (अपने माल के लिए खाली)", "ഉപഭോക്താവ് (സ്വന്തം സാധനത്തിന് ഒഴിച്ചിടുക)"),
+ ("flt.customer_b", "Customer", "ग्राहक", "ഉപഭോക്താവ്"),
+ ("flt.driver", "Driver", "ड्राइवर", "ഡ്രൈവർ"),
+ ("flt.driver_name", "Driver's name", "ड्राइवर का नाम", "ഡ്രൈവറുടെ പേര്"),
+ ("flt.edit", "Change the trip", "ट्रिप बदलें", "ട്രിപ്പ് മാറ്റുക"),
+ ("flt.end", "Trip done", "ट्रिप पूरी", "ട്രിപ്പ് കഴിഞ്ഞു"),
+ ("flt.end_on", "Ended on", "समाप्त", "അവസാനിച്ചത്"),
+ ("flt.expenses", "Paid for the trip", "ट्रिप पर खर्च", "ട്രിപ്പിന് ചെലവായത്"),
+ ("flt.freight", "Freight to bill (₹, before GST)", "बिल करने का भाड़ा (₹, GST से पहले)", "ബിൽ ചെയ്യേണ്ട കൂലി (₹, GST-ക്ക് മുമ്പ്)"),
+ ("flt.freight_b", "Freight", "भाड़ा", "കൂലി"),
+ ("flt.from", "From", "से", "എവിടെ നിന്ന്"),
+ ("flt.to", "To", "तक", "എവിടേക്ക്"),
+ ("flt.hired", "Hired", "किराये का", "വാടകയ്ക്ക്"),
+ ("flt.kind", "What for", "किस लिए", "എന്തിന്"),
+ ("flt.kmpl", "km a litre", "किमी प्रति लीटर", "ലിറ്ററിന് കി.മീ."),
+ ("flt.litres", "Litres", "लीटर", "ലിറ്റർ"),
+ ("flt.new_trip", "Start a trip", "ट्रिप शुरू करें", "ട്രിപ്പ് തുടങ്ങുക"),
+ ("flt.new_vehicle", "Add a vehicle", "वाहन जोड़ें", "വാഹനം ചേർക്കുക"),
+ ("flt.no_vehicles", "No vehicles yet", "अभी कोई वाहन नहीं", "ഇതുവരെ വാഹനങ്ങളില്ല"),
+ ("flt.not_staff", "Not on our staff: type the name", "हमारे स्टाफ़ में नहीं: नाम लिखें", "നമ്മുടെ ജീവനക്കാരനല്ല: പേര് എഴുതുക"),
+ ("flt.odo_end", "Odometer at the end", "अंत में ओडोमीटर", "അവസാനം ഓഡോമീറ്റർ"),
+ ("flt.odo_start", "Odometer at the start", "शुरू में ओडोमीटर", "തുടക്കത്തിൽ ഓഡോമീറ്റർ"),
+ ("flt.odometer", "Odometer", "ओडोमीटर", "ഓഡോമീറ്റർ"),
+ ("flt.on_trip", "On a trip", "ट्रिप पर", "ട്രിപ്പിലാണ്"),
+ ("flt.order", "Order", "ऑर्डर", "ഓർഡർ"),
+ ("flt.own", "Our own", "अपना", "സ്വന്തം"),
+ ("flt.owner", "Owner", "मालिक", "ഉടമ"),
+ ("flt.ownership", "Owned or hired", "अपना या किराये का", "സ്വന്തമോ വാടകയോ"),
+ ("flt.paid_from", "Paid from", "कहाँ से भुगतान", "എവിടെ നിന്ന് നൽകി"),
+ ("flt.reg_no", "Registration number", "रजिस्ट्रेशन नंबर", "രജിസ്ട്രേഷൻ നമ്പർ"),
+ ("flt.show_all", "Show billed and cancelled trips too", "बिल हुई और रद्द ट्रिप भी दिखाएँ", "ബിൽ ചെയ്തതും റദ്ദാക്കിയതുമായ ട്രിപ്പുകളും കാണിക്കുക"),
+ ("flt.spent", "Spent", "खर्च", "ചെലവ്"),
+ ("flt.start_on", "Started on", "शुरू", "തുടങ്ങിയത്"),
+ ("flt.trips", "Trips", "ट्रिप", "ട്രിപ്പുകൾ"),
+ ("flt.vehicle", "Vehicle", "वाहन", "വാഹനം"),
+ ("flt.vehicle_name", "Make and model", "कंपनी और मॉडल", "കമ്പനിയും മോഡലും"),
+ ("flt.vehicles", "Vehicles", "वाहन", "വാഹനങ്ങൾ"),
+ ("flt.voucher_note", "A draft payment voucher is made for Accounts to post.", "लेखा विभाग के पोस्ट करने के लिए एक ड्राफ़्ट भुगतान वाउचर बनता है।", "അക്കൗണ്ട്സ് പോസ്റ്റ് ചെയ്യാൻ ഒരു ഡ്രാഫ്റ്റ് പേയ്മെന്റ് വൗച്ചർ ഉണ്ടാകും."),
+ ("flt.why_cancel", "Why is the trip cancelled?", "ट्रिप क्यों रद्द है?", "ട്രിപ്പ് എന്തിന് റദ്ദാക്കുന്നു?"),
+ ("flt.doc_insurance", "Insurance", "बीमा", "ഇൻഷുറൻസ്"),
+ ("flt.doc_permit", "Permit", "परमिट", "പെർമിറ്റ്"),
+ ("flt.doc_fitness", "Fitness", "फ़िटनेस", "ഫിറ്റ്നസ്"),
+ ("flt.doc_puc", "Pollution certificate", "प्रदूषण प्रमाणपत्र", "മലിനീകരണ സർട്ടിഫിക്കറ്റ്"),
+ ("flt.doc_road_tax", "Road tax", "रोड टैक्स", "റോഡ് ടാക്സ്"),
+ ("flt.until_insurance", "Insurance valid until", "बीमा कब तक", "ഇൻഷുറൻസ് വരെ"),
+ ("flt.until_permit", "Permit valid until", "परमिट कब तक", "പെർമിറ്റ് വരെ"),
+ ("flt.until_fitness", "Fitness valid until", "फ़िटनेस कब तक", "ഫിറ്റ്നസ് വരെ"),
+ ("flt.until_puc", "Pollution certificate valid until", "प्रदूषण प्रमाणपत्र कब तक", "മലിനീകരണ സർട്ടിഫിക്കറ്റ് വരെ"),
+ ("flt.until_road_tax", "Road tax paid until", "रोड टैक्स कब तक", "റോഡ് ടാക്സ് വരെ"),
+ ("flt.k_fuel", "Fuel", "ईंधन", "ഇന്ധനം"),
+ ("flt.k_toll", "Toll", "टोल", "ടോൾ"),
+ ("flt.k_driver_allowance", "Driver allowance", "ड्राइवर भत्ता", "ഡ്രൈവർ ബത്ത"),
+ ("flt.k_loading", "Loading and unloading", "लदाई-उतराई", "കയറ്റിറക്ക്"),
+ ("flt.k_repair", "Repair on the way", "रास्ते में मरम्मत", "വഴിയിൽ റിപ്പയർ"),
+ ("flt.k_other", "Other", "अन्य", "മറ്റുള്ളവ"),
  ("ctr.people", "People on sites", "साइट पर लोग", "സൈറ്റുകളിലെ ആളുകൾ"),
  ("ctr.sites", "Client sites", "क्लाइंट साइटें", "ക്ലയന്റ് സൈറ്റുകൾ"),
  ("ctr.bill", "Monthly bill", "मासिक बिल", "മാസ ബിൽ"),
