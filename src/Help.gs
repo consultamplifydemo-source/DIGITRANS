@@ -1888,6 +1888,23 @@ var HELP_TOPICS = [
     tips: ['Put the marketplace\'s order number in the order\'s PO number (Online orders does this) so the file matches by itself.'],
     rel: ['collect', 'vouchers', 'online'] },
 
+  { id: 'collections', g: 'accounts', tiles: ['collections'], icon: 'request_page', pages: ['collections', 'loanCollect'], t: 'Collections and policies', by: ['ops.collection_note.create', 'fin.borrowing_txn.create'],
+    kw: 'loan given recovery collection overdue days past due dpd bucket promise to pay follow up insurance policy renewal premium commission',
+    sum: 'Loans given, by how late they are, with calls, promises and collections; and a register of insurance policies with renewal reminders.',
+    steps: [
+      ['See what is late', 'Loans to collect shows every active loan given by days past due (not due, 1–30, 31–60, 61–90, over 90), the latest first, with what is overdue.'],
+      ['Follow up', 'Open a loan and tap Note a call or promise. A promise needs the day and the amount; a new promise replaces an open one.'],
+      ['Record money collected', 'Tap Money collected with the principal and interest: a draft loan entry that Accounts posts, as any loan entry. A promise is kept when that much is posted by its day; otherwise the night marks it broken.'],
+      ['Keep the policies', 'Under Policies, tap Add a policy: policyholder, insurer and number, kind, premium, sum insured, our commission and the renewal day. Renew makes next year\'s policy; you are told before the renewal day.']
+    ],
+    ifs: [
+      ['Money collected is missing', 'It shows to Accounts, and not while another entry of the loan waits to be posted.', ['loanCollect:lend.collect', 'loanCollect:lend.add_note', '*right']],
+      ['Where the loans come from', 'Loans given are made under Loans (given) and approved there; this screen follows them up.'],
+      ['When renewals are told', 'The days ahead are in Settings › payments; each renewal day is told once to the people who keep the policies.', ['collections:lend.new_policy']]
+    ],
+    tips: ['Note every call: the latest note shows beside the loan for whoever calls next.'],
+    rel: ['borrowings'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3210,7 +3227,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

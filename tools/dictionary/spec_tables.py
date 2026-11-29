@@ -4440,6 +4440,29 @@ t("ops","mkp_settlement","Marketplace settlement","D2","MKP",True,False,"none","
  "voucher_id|uuid||fin.voucher||||Draft payment voucher: the fees and TCS out of the bank",
  "status|text|Y||draft,posted|||",
 ])
+t("ops","collection_note","Collection note","D2","LOAN",True,False,"none","","company",False,[
+ "borrowing_id|uuid|Y|fin.borrowing||||Drop 21.16: a loan given",
+ "kind|text|Y||call,visit,promise,other|||",
+ "note|text||||||",
+ "promise_on|date||||||Promise to pay by",
+ "promise_amount|numeric(18,2)||||||",
+ "promise_status|text||||open,kept,broken|||",
+])
+t("ops","policy","Insurance policy","D2","LOAN",True,False,"none","","company",False,[
+ "policy_no|text|Y|||||Drop 21.16: the insurer's number",
+ "holder_party_id|uuid|Y|mdm.party||||The policyholder",
+ "insurer|text|Y|||||",
+ "kind|text|Y||life,health,motor,property,other|||",
+ "premium|numeric(18,2)|Y|||||",
+ "sum_insured|numeric(18,2)||||||",
+ "start_on|date|Y|||||",
+ "renew_on|date|Y|||||",
+ "commission_pct|numeric(5,2)||||||",
+ "reminded_on|date||||||The renewal day last reminded for",
+ "renewed_to_id|uuid||ops.policy||||",
+ "note|text||||||",
+ "status|text|Y||active,renewed,lapsed|||",
+], unique="company_id,insurer,policy_no")
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",
