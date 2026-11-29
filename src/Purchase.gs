@@ -520,10 +520,24 @@ function apiPos_(p, user) {
   var rows = Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId; });
   if (p.status === 'open') rows = rows.filter(function (o) { return ['draft', 'awaiting_approval', 'approved', 'part_received'].indexOf(o.status) >= 0; });
   else if (p.status) rows = rows.filter(function (o) { return o.status === p.status; });
-  var q = String(p.q || '').toLowerCase();
-  return rows.map(function (o) { return { id: o.id, no: o.po_no, date: o.po_date, vendor: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status, archived: !!o._archived }; })
-    .filter(function (o) { return !q || (o.no + ' ' + o.vendor).toLowerCase().indexOf(q) >= 0; })
-    .sort(function (a, b) { return String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
+  var q = String(p.q || '').toLowerCase(), late = dtPoLate_(rows);
+  return rows.map(function (o) { return { id: o.id, no: o.po_no, date: o.po_date, vendor: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status, archived: !!o._archived, lateDays: late[o.id] || 0 }; })
+    .filter(function (o) { return (!q || (o.no + ' ' + o.vendor).toLowerCase().indexOf(q) >= 0) && (!p.late || o.lateDays > 0); })
+    .sort(function (a, b) { return p.late ? b.lateDays - a.lateDays : String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
+}
+/**
+ * Drop 19.51: approved or part-received orders with goods still to come after the day they were due: per order the days since the
+ * earliest such line's delivery date (else the order's expected date). One pass over the order lines.
+ */
+function dtPoLate_(orders) {
+  var today = dtDay_(), want = {}, out = {};
+  orders.forEach(function (o) { if (o.status === 'approved' || o.status === 'part_received') want[o.id] = o; });
+  if (!Object.keys(want).length) return out;
+  Store.find('purchase.po_line', function (l) { return want[l.purchase_order_id] && !l.deleted_at && dtNum_(l.received_qty) < dtNum_(l.qty) - 1e-9; }).forEach(function (l) {
+    var due = l.delivery_date || want[l.purchase_order_id].expected_date; if (!due) return;
+    var d = Math.round((today - dtDay_(due)) / 864e5); if (d > 0 && d > (out[l.purchase_order_id] || 0)) out[l.purchase_order_id] = d;
+  });
+  return out;
 }
 
 var TRACK_NAMES_ = { direct: 'Direct', standard: 'Contract rate', rfq: 'RFQ', spot: 'Spot purchase', emergency: 'Emergency' };

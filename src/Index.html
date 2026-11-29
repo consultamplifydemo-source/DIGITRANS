@@ -2009,7 +2009,7 @@ function giveIssue(i) {
 function runReorder() { call('requests.reorder', {}, function (d) { if (d.none) toast(T('msg.reorder_none', 'Nothing is below its reorder level'), 'check'); else { S.rq = d; S.rqLines = d.request.lines.map(function (l) { return { item_id: l.item_id || '', qty: l.qty, rate: l.rate, purpose: l.purpose, description: l.description, line_kind: l.kind }; }); S.gateNext = 'send'; toast(d.request.no + ': ' + T('msg.check_and_send', 'check it and send it'), 'autorenew'); go('requestForm'); } }); }
 
 /* ---------- purchase orders ---------- */
-var PO_FILTERS = [['open', 'pending_actions', 'open'], ['all', 'list', '']];
+var PO_FILTERS = [['open', 'pending_actions', 'open'], ['late', 'schedule', 'late'], ['all', 'list', '']];   // Drop 19.51: late
 PAGES.buy = function () {
   S.poFilter = S.poFilter || 'open';
   var f = PO_FILTERS.map(function (x) { return '<button class="' + (S.poFilter === x[0] ? 'on' : '') + '" onclick="S.poFilter=\'' + x[0] + '\';PAGES.buy()">' + ms(x[1], 'font-size:20px') + esc(T('filter.' + x[0], x[0])) + '</button>'; }).join('');
@@ -2031,8 +2031,9 @@ PAGES.buy = function () {
   }, function () {});
 };
 function loadPos() {
-  call('po.list', { q: v('poq'), status: S.poFilter === 'open' ? 'open' : '', archived: !!S.poArch }, function (rows) {
-    $('#polist').innerHTML = rows.length ? rows.map(function (o) { return rowBtn('openPo(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', 'shopping_bag', '#E4ECF8', '#1D4E89', archChip(o.archived) + '<b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status), '<b>' + money(o.total) + '</b>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
+  call('po.list', { q: v('poq'), status: S.poFilter === 'open' ? 'open' : '', late: S.poFilter === 'late', archived: !!S.poArch }, function (rows) {
+    var lateT = T('bl.days_late', '{n} days late');
+    $('#polist').innerHTML = rows.length ? rows.map(function (o) { return rowBtn('openPo(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', 'shopping_bag', '#E4ECF8', '#1D4E89', archChip(o.archived) + '<b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status) + (o.lateDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(lateT.replace('{n}', o.lateDays)) + '</span>' : ''), '<b>' + money(o.total) + '</b>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
 /** Drop 19.34: a new draft purchase order to the same vendor with the same items, quantities and rates (rates can be changed). */
