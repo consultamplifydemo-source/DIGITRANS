@@ -1765,6 +1765,25 @@ var HELP_TOPICS = [
     tips: ['Give the Doctor and Nurse job roles only to the people who treat patients.'],
     rel: ['appointments'] },
 
+  { id: 'courses', g: 'sales', tiles: ['courses'], icon: 'school', pages: ['courses', 'enrBatchView', 'enrCert'], t: 'Courses and students', by: ['ops.enrolment.create', 'ops.class_attendance.create'],
+    kw: 'course batch student enrolment admission fee instalment class attendance trainer tuition coaching institute certificate',
+    sum: 'Courses and their batches, students enrolled with the fee in monthly parts billed as each falls due, attendance by class, and a certificate at the end.',
+    steps: [
+      ['Set up the course', 'Under Courses, tap Add a course: its name, the service the fee is billed as, the fee, how many monthly parts and how many classes.'],
+      ['Start a batch', 'Under Batches, tap Start a batch: the course, a name, the start, the class days and time, the trainer and the places.'],
+      ['Enrol students', 'Open the batch and tap Enrol a student: the student (a customer), the fee if it differs, and when the first part is due. A part due already is billed at once; each later one is billed the night it falls due, as a draft order.'],
+      ['Mark the classes', 'Tap Mark a class, pick the day and tick who came. Each student shows how many classes they attended.'],
+      ['Finish', 'Tap Completed for a student who finishes (Certificate prints theirs), or Left with a reason: the parts not yet billed are dropped.']
+    ],
+    ifs: [
+      ['Enrol a student is missing', 'It shows while the batch is open and has a place left, to sales and the counter.', ['enrBatchView:enr.enrol', '*right']],
+      ['A fee does not divide evenly', 'The parts are equal to the paisa and the last one takes what is left, so they add up to the fee.'],
+      ['A class was marked wrong', 'Mark the same day again: it replaces what was marked.', ['enrBatchView:enr.mark']],
+      ['Completed, Left or Certificate is missing', 'Completed and Left show for a student still enrolled; Certificate once they have completed.', ['enrBatchView:enr.complete', 'enrBatchView:enr.certificate', 'courses:enr.new_batch']]
+    ],
+    tips: ['People who enrol students are told each night the fee orders made, to confirm and bill them.'],
+    rel: ['order', 'collect'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3087,7 +3106,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

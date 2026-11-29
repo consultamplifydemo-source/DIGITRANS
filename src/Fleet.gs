@@ -14,8 +14,7 @@ var FLEET_ACTIONS = {
   'flt.bill': { p: 'ops.trip.bill', fn: function (p, u) { return apiFltBill_(p, u); } },
   'flt.cancel': { p: 'ops.trip.edit', fn: function (p, u) { return apiFltCancel_(p, u); } }
 };
-var INDUSTRY_ACTIONS = (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS) || {};   // files load in name order on Apps Script
-Object.keys(FLEET_ACTIONS).forEach(function (k) { INDUSTRY_ACTIONS[k] = FLEET_ACTIONS[k]; });
+dtIndRegister_(FLEET_ACTIONS);
 var FLT_DOCS_ = [['insurance_until', 'insurance'], ['permit_until', 'permit'], ['fitness_until', 'fitness'], ['puc_until', 'puc'], ['tax_until', 'road_tax']];
 function dtFltOn_(user) { dtIndOn_(user, 'FLT', 'ops.trip'); }
 function dtFltOdoLast_(vehicleId, notTrip) { return Store.find('ops.trip', function (t) { return t.vehicle_id === vehicleId && t.id !== notTrip && t.status !== 'cancelled'; }).reduce(function (m, t) { return Math.max(m, dtNum_(t.odo_end), dtNum_(t.odo_start)); }, 0); }

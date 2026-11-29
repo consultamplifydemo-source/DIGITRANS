@@ -12,8 +12,7 @@ var RENTAL_ACTIONS = {
   'rnt.back': { p: 'ops.rental.handover', fn: function (p, u) { return apiRntBack_(p, u); } },
   'rnt.cancel': { any: ['ops.rental.create', 'ops.rental.edit'], fn: function (p, u) { return apiRntCancel_(p, u); } }
 };
-var INDUSTRY_ACTIONS = (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS) || {};   // files load in name order on Apps Script
-Object.keys(RENTAL_ACTIONS).forEach(function (k) { INDUSTRY_ACTIONS[k] = RENTAL_ACTIONS[k]; });
+dtIndRegister_(RENTAL_ACTIONS);
 function dtRntOn_(user) { dtIndOn_(user, 'RNT', 'ops.rental'); }
 function dtRntItems_(user) { return Store.find('ops.rental_item', function (x) { return x.company_id === user.companyId; }).map(function (x) { var i = Store.get('mdm.item', x.item_id) || {}, s = Store.get('mdm.item', x.rent_item_id) || {}; return { id: x.id, version: x.version, itemId: i.id, item: i.name, uom: i.base_uom, rentItemId: s.id, rentItem: s.name, day: x.rate_day === '' ? null : dtNum_(x.rate_day), week: x.rate_week === '' ? null : dtNum_(x.rate_week), month: x.rate_month === '' ? null : dtNum_(x.rate_month), deposit: x.deposit === '' ? null : dtNum_(x.deposit), status: x.status }; }).sort(function (a, b) { return String(a.item).localeCompare(String(b.item)); }); }
 function dtRntRow_(r) { var lines = Store.find('ops.rental_line', function (l) { return l.rental_id === r.id; }); return { id: r.id, no: r.rental_no, customer: dtParty_(r.customer_party_id).name || '', from: dtYmd_(r.from_on), to: r.to_on ? dtYmd_(r.to_on) : '', status: r.status, billedTo: r.billed_to ? dtYmd_(r.billed_to) : '', late: r.status === 'out' && r.to_on && dtDay_(r.to_on) < dtDay_(), pieces: lines.reduce(function (s, l) { return s + dtNum_(l.qty); }, 0) }; }

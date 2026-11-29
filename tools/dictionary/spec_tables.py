@@ -4269,6 +4269,39 @@ t("ops","patient_visit","Patient visit","D5","PAT",True,False,"none","visit_no",
  "sealed|text||||||Sealed: vitals, complaint, notes, diagnosis, prescription",
  "status|text|Y||open,closed|||",
 ])
+t("ops","course","Course","D5","ENR",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.9",
+ "service_item_id|uuid|Y|mdm.item||||The fee billed as (its SAC and GST)",
+ "fee|numeric(18,2)|Y|||||Before GST",
+ "instalments|smallint|Y|||||Paid in this many monthly parts",
+ "sessions|smallint||||||Classes in the course",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","course_batch","Course batch","D5","ENR",True,False,"none","","company",False,[
+ "course_id|uuid|Y|ops.course||||Drop 21.9",
+ "name|text|Y|||||e.g. January morning",
+ "start_on|date|Y|||||",
+ "days|text||||||mon,wed,fri",
+ "class_time|char(5)||||||HH:MM",
+ "trainer|text||||||",
+ "places|smallint|Y|||||",
+ "status|text|Y||open,done,cancelled|||",
+])
+t("ops","enrolment","Enrolment","D5","ENR",True,False,"none","enrol_no","company",False,[
+ "enrol_no|text|Y|||||Drop 21.9",
+ "batch_id|uuid|Y|ops.course_batch||||",
+ "student_party_id|uuid|Y|mdm.party||||",
+ "fee|numeric(18,2)|Y|||||",
+ "plan|jsonb|Y|||||[{due, amount, orderId}]",
+ "completed_on|date||||||",
+ "drop_reason|text||||||",
+ "status|text|Y||active,completed,dropped|||",
+])
+t("ops","class_attendance","Class attendance","D5","ENR",True,False,"none","","company",False,[
+ "batch_id|uuid|Y|ops.course_batch||||Drop 21.9",
+ "session_on|date|Y|||||",
+ "present_ids|text||||||Enrolments present, comma-separated",
+], unique="batch_id,session_on")
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

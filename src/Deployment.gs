@@ -9,8 +9,7 @@ var DEPLOY_ACTIONS = {
   'ctr.preview': { p: 'ops.deployment_bill.view', fn: function (p, u) { return apiCtrPreview_(p, u); } },
   'ctr.bill': { p: 'ops.deployment_bill.create', fn: function (p, u) { return apiCtrBill_(p, u); } }
 };
-var INDUSTRY_ACTIONS = (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS) || {};   // files load in name order on Apps Script
-Object.keys(DEPLOY_ACTIONS).forEach(function (k) { INDUSTRY_ACTIONS[k] = DEPLOY_ACTIONS[k]; });
+dtIndRegister_(DEPLOY_ACTIONS);
 function dtCtrOn_(user) { dtIndOn_(user, 'CTR', 'ops.deployment'); }
 function dtCtrSites_(user) { return Store.find('ops.client_site', function (x) { return x.company_id === user.companyId; }).map(function (x) { return { id: x.id, version: x.version, partyId: x.customer_party_id, customer: dtParty_(x.customer_party_id).name || '', name: x.name, city: x.city || '', workSiteId: x.work_site_id || '', serviceItemId: x.service_item_id, service: (Store.get('mdm.item', x.service_item_id) || {}).name || '', status: x.status }; }).sort(function (a, b) { return (a.customer + a.name).localeCompare(b.customer + b.name); }); }
 function apiCtrHome_(p, user) {

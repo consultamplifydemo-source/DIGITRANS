@@ -1143,6 +1143,7 @@ var DROP14_ = {
     ['booking', 'BKG/{FY}/####'],   // Drop 21.6
     ['appointment', 'APT/{FY}/####'],   // Drop 21.7
     ['patient_visit', 'PV/{FY}/####'],   // Drop 21.8
+    ['enrolment', 'ENR/{FY}/####'],   // Drop 21.9
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [

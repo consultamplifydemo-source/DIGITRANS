@@ -11,8 +11,7 @@ var APPT_ACTIONS = {
   'apt.book': { p: 'ops.appointment.create', fn: function (p, u) { return apiAptBook_(p, u); } },
   'apt.move': { p: 'ops.appointment.edit', fn: function (p, u) { return apiAptMove_(p, u); } }
 };
-var INDUSTRY_ACTIONS = (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS) || {};   // files load in name order on Apps Script
-Object.keys(APPT_ACTIONS).forEach(function (k) { INDUSTRY_ACTIONS[k] = APPT_ACTIONS[k]; });
+dtIndRegister_(APPT_ACTIONS);
 var APT_DAYS_ = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 function dtAptOn_(user) { dtIndOn_(user, 'APT', 'ops.appointment'); }
 function dtAptMin_(hm) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(hm || '')); return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? Number(m[1]) * 60 + Number(m[2]) : null; }
