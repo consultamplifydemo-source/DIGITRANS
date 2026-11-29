@@ -855,11 +855,13 @@ function saveCompany() {
 }
 
 /* ---------------- edit log ---------------- */
-PAGES.editlog = function () { S.elq = S.elq || ''; $('#app').innerHTML = bar(I('edit_log').caption, 'history', true) + '<main>' + searchBar('elq', 'debounce(elFind)') + '<div id="ellist"></div></main>'; $('#elq').value = S.elq; elLoad(); };   /* Drop 19.37: search */
+PAGES.editlog = function () { S.elq = S.elq || ''; $('#app').innerHTML = bar(I('edit_log').caption, 'history', true) + '<main>' + searchBar('elq', 'debounce(elFind)') + csvBtn('elCsv()') + '<div id="ellist"></div></main>'; $('#elq').value = S.elq; elLoad(); };   /* Drop 19.37: search */
 function elFind() { S.elq = v('elq'); elLoad(); }
+/** Drop 19.59: the entries shown (the search's, newest first, up to 200) for Excel, with what was there before and after. */
+function elCsv() { var sys = T('who.system', 'System'); csvDownload('edit-log', ['#', T('field.date', 'Date'), T('el.who', 'Who'), T('el.table', 'Record'), T('el.action', 'What was done'), T('el.before', 'Before'), T('el.after', 'After'), T('field.reason', 'Why')], (S.elRows || []).map(function (r) { return [r.seq, new Date(r.at).toLocaleString('en-IN'), r.system ? sys : r.who, r.table, r.action, r.before || '', r.after || '', r.reason || '']; })); }
 function elLoad() {
   call('editlog.list', { q: S.elq }, function (rows) {
-    var el = $('#ellist'); if (!el) return; el.innerHTML = '<div class="card list log">' + (rows.length ? rows.map(function (r) {
+    S.elRows = rows; var el = $('#ellist'); if (!el) return; el.innerHTML = '<div class="card list log">' + (rows.length ? rows.map(function (r) {
       return '<div class="item">' + ms('history', 'font-size:22px;color:#4D5450') + '<span class="grow"><b>#' + r.seq + ' · ' + esc(r.action) + '</b> · ' + esc(r.table) + '<br><span class="muted">' + esc(new Date(r.at).toLocaleString('en-IN')) + ' · ' + esc(r.system ? T('who.system', 'System') : r.who) + '</span>' +
         (r.after ? '<div class="mono">' + esc(r.after).slice(0, 300) + '</div>' : '') + (r.reason ? '<div class="muted">' + esc(r.reason) + '</div>' : '') + '</span></div>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
