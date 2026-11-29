@@ -3988,6 +3988,8 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("us.last_seen", "Last signed in", "पिछली बार साइन इन", "അവസാനം സൈൻ ഇൻ ചെയ്തത്"),
+ ("us.never", "Not signed in yet", "अभी तक साइन इन नहीं किया", "ഇതുവരെ സൈൻ ഇൻ ചെയ്തിട്ടില്ല"),
  ("tk.need_check", "I check it before it is closed", "बंद होने से पहले मैं जाँचूँगा/जाँचूँगी", "അടയ്ക്കും മുമ്പ് ഞാൻ പരിശോധിക്കും"),
  ("tk.watchers", "Also tell", "इन्हें भी बताएँ", "ഇവരെയും അറിയിക്കുക"),
  ("tk.checklist", "Checklist, one point on each line", "जाँच सूची, हर पंक्ति में एक बात", "ചെക്ക്‌ലിസ്റ്റ്, ഓരോ വരിയിലും ഒന്ന്"),

@@ -720,11 +720,12 @@ function applyModules(confirmed) {
 /* ---------------- users ---------------- */
 PAGES.users = function () { call('users.list', {}, function (d) { S.users = d; drawUsers(); }); };
 function drawUsers() {
-  var d = S.users;
+  var d = S.users, seenT = T('us.last_seen', 'Last signed in'), neverT = T('us.never', 'Not signed in yet');
   $('#app').innerHTML = bar(I('users').caption, 'group', true) + '<main>' +
+    searchBar('uq', 'usFind()') +
     (d.canEdit ? '<button class="btn" onclick="editUser()">' + ms('person_add') + '<span>' + esc(I('new').caption) + '</span></button>' : '') +
-    '<div class="card list">' + d.users.map(function (u) {
-      return '<div class="item">' + ms(u.protected ? 'shield_person' : 'person', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(u.name) + '</b><br><span class="muted">' + esc(u.login) + '</span><br>' +
+    '<div class="card list" id="ulist">' + d.users.map(function (u) {
+      return '<div class="item" data-q="' + esc((u.name + ' ' + u.login + ' ' + u.roles.join(' ')).toLowerCase()) + '">' + ms(u.protected ? 'shield_person' : 'person', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(u.name) + '</b><br><span class="muted">' + esc(u.login) + '</span><br><span class="muted">' + esc(u.lastSeen ? seenT + ' ' + fdate(u.lastSeen) : neverT) + '</span><br>' +
         u.roles.map(function (r) { var rn = d.roles.filter(function (x) { return x.code === r; })[0]; return '<span class="chip">' + esc(rn ? rn.name : sentence(r.toLowerCase())) + '</span>'; }).join(' ') + (u.status !== 'active' ? ' <span class="chip">' + esc(u.status) + '</span>' : '') + '</span>' +
         (d.canEdit ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(I('edit').caption) + '" onclick="editUser(\'' + u.id + '\')">' + ms('edit') + '</button>' : '') +
         (d.canAccess && !u.protected && u.id !== d.me ? '<button class="iconbtn" style="color:#5B2C83" aria-label="' + esc(I('access').caption) + '" title="' + esc(I('access').caption) + '" onclick="openAccess(\'' + u.id + '\')">' + ms('manage_accounts') + '</button>' : '') +
@@ -735,6 +736,8 @@ function drawUsers() {
         '<button class="mini" onclick="editOther(\'' + u.id + '\')">' + ms('person_add', 'font-size:18px') + esc(T('co.give_roles', 'Give roles here')) + '</button></div>';
     }).join('') + '</div>' : '') + '</main>';
 }
+/** Drop 19.47: find a person by name, sign-in or role code; the others are hidden. */
+function usFind() { var q = v('uq').toLowerCase().trim(); [].forEach.call(document.querySelectorAll('#ulist .item'), function (r) { var t = r.getAttribute('data-q') + ' ' + r.textContent.toLowerCase(); r.hidden = !!q && q.split(/\s+/).some(function (w) { return t.indexOf(w) < 0; }); }); }
 /** Drop 8.6.1: give a person of another group company roles in this one (same sign-in). */
 function editOther(id) {
   var o = S.users.others.filter(function (x) { return x.id === id; })[0]; if (!o) return;
