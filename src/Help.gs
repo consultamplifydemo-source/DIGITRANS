@@ -1802,6 +1802,24 @@ var HELP_TOPICS = [
     tips: ['Keep each vendor\'s lines together so Purchase sends one order to each.'],
     rel: ['order', 'buy'] },
 
+  { id: 'members', g: 'sales', tiles: ['members'], icon: 'loyalty', pages: ['members', 'memberView'], t: 'Members and points', by: ['ops.member.create', 'ops.points_ledger.create'],
+    kw: 'membership loyalty points reward card member discount plan gold silver redeem earn lapse club',
+    sum: 'Membership plans with a fee, a discount and points; points earned on bills and used as a discount on a later order.',
+    steps: [
+      ['Set up a plan', 'Under Plans, tap Add a plan: the fee (0 if free), how many days it lasts, the discount on orders, points for each ₹100 billed, what a point is worth and how long points last.'],
+      ['Make a member', 'Tap Make a member: the customer, the plan and the start. A fee is billed as a draft order.'],
+      ['Earn points', 'Every bill issued to the member while the membership lasts earns points, once. They come in each night, or at once with Bring points up to date.'],
+      ['Use them', 'On the member, tap Use on an order, pick a draft order and the points: each line loses the plan\'s discount and the points\' value. Then confirm and bill the order as usual.']
+    ],
+    ifs: [
+      ['Points lapsed', 'Points last the plan\'s days from the bill they were earned on; the oldest are used first, and what is left of an earning lapses when its days run out.'],
+      ['Use on an order is missing', 'It shows while the membership is active and the member has a draft order (prices before tax) that has not used points yet.', ['memberView:loy.apply', '*right']],
+      ['The order asks for approval', 'The member discount counts like any discount: above your limit the order goes for approval when confirmed.'],
+      ['Make a member is missing', 'It shows to sales and the counter once there is an active plan.', ['members:loy.join']]
+    ],
+    tips: ['A membership past its last day ends by itself; make them a member again to start a new year.'],
+    rel: ['order', 'pos'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3124,7 +3142,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

@@ -4331,6 +4331,37 @@ t("ops","event_bill","Event billing stage","D5","EVT",True,False,"none","","comp
  "due_on|date||||||",
  "sales_order_id|uuid||sales.sales_order||||",
 ])
+t("ops","member_plan","Membership plan","D3","LOY",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.11: e.g. Gold",
+ "fee|numeric(18,2)||||||Before GST; 0 = free",
+ "service_item_id|uuid||mdm.item||||The fee billed as",
+ "valid_days|smallint|Y|||||",
+ "discount_pct|numeric(5,2)||||||On orders, before tax",
+ "points_per_100|numeric(9,2)||||||Points earned for each ₹100 billed before tax",
+ "point_value|numeric(9,2)||||||₹ a point when used",
+ "points_valid_days|smallint||||||Points lapse after this many days; blank = never",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","member","Member","D3","LOY",True,False,"none","member_no","company",False,[
+ "member_no|text|Y|||||Drop 21.11",
+ "customer_party_id|uuid|Y|mdm.party||||",
+ "plan_id|uuid|Y|ops.member_plan||||",
+ "from_on|date|Y|||||",
+ "to_on|date|Y|||||",
+ "fee_order_id|uuid||sales.sales_order||||",
+ "status|text|Y||active,expired,cancelled|||",
+])
+t("ops","points_ledger","Loyalty points","D3","LOY",True,False,"none","","company",False,[
+ "member_id|uuid|Y|ops.member||||Drop 21.11",
+ "kind|text|Y||earn,use,expire,adjust|||",
+ "points|numeric(12,2)|Y|||||Earned +, used or lapsed -",
+ "entry_on|date|Y|||||",
+ "expires_on|date||||||Earned points",
+ "invoice_id|uuid||sales.invoice||||Earned on this bill",
+ "sales_order_id|uuid||sales.sales_order||||Used on this order",
+ "earn_id|uuid||ops.points_ledger||||Lapsed: the earning",
+ "note|text||||||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

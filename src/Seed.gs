@@ -1145,6 +1145,7 @@ var DROP14_ = {
     ['patient_visit', 'PV/{FY}/####'],   // Drop 21.8
     ['enrolment', 'ENR/{FY}/####'],   // Drop 21.9
     ['event', 'EVT/{FY}/####'],   // Drop 21.10
+    ['membership', 'MEM/{FY}/####'],   // Drop 21.11
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [

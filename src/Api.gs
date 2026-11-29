@@ -139,6 +139,7 @@ var TILES = [
   { a: 'patients', p: 'ops.patient.view', mod: 'PAT', g: 'sales', page: 'patients' },   // Drop 21.8
   { a: 'courses', p: 'ops.enrolment.view', mod: 'ENR', g: 'sales', page: 'courses' },   // Drop 21.9
   { a: 'events', p: 'ops.event.view', mod: 'EVT', g: 'sales', page: 'events' },   // Drop 21.10
+  { a: 'members', p: 'ops.member.view', mod: 'LOY', g: 'sales', page: 'members' },   // Drop 21.11
   { a: 'feedback', mod: 'FBK', test: function (u) { return typeof dtFbTile_ === 'function' && dtFbTile_(u); }, g: 'mywork', page: 'feedback' },   // Drop 20.6
   { a: 'reviews', mod: 'PRF', test: function (u) { return typeof dtRvTile_ === 'function' && dtRvTile_(u); }, g: 'mywork', page: 'reviews' },   // Drop 20.2
   { a: 'send_docs', p: 'wf.outgoing_document.create', test: function (u) { return typeof dtPdfTile_ === 'function' && dtPdfTile_(u); }, g: 'mywork', page: 'sendDocs' },   // Drop 17.1

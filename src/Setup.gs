@@ -349,6 +349,7 @@ function jobNightlyFor_(user, sfx, started) {
   if (typeof dtTrNightly_ === 'function') run('transfers', function () { return dtTrNightly_(user); });
   if (typeof dtFltNightly_ === 'function') run('fleet', function () { return dtFltNightly_(user); });   // Drop 21.3
   if (typeof dtEnrNightly_ === 'function') run('fees', function () { return dtEnrNightly_(user); });   // Drop 21.9
+  if (typeof dtLoyNightly_ === 'function') run('loyalty', function () { return dtLoyNightly_(user); });   // Drop 21.11
   run('reminders', function () { return dtReminders_(user); });
   run('integrity', function () { return dtIntegrityCheck_(user); });
   run('archive', function () { return dtArchiveNightly_(user, started); });
