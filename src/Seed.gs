@@ -1153,6 +1153,7 @@ var DROP14_ = {
     ['lease', 'LSE/{FY}/####'],   // Drop 21.17
     ['donation', 'DON/{FY}/####'],   // Drop 21.18
     ['crop_cycle', 'CYC/{FY}/####'],   // Drop 21.19
+    ['weighing', 'WT/{FY}/####'],   // Drop 21.20
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [

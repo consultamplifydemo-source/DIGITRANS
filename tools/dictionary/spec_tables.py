@@ -4567,6 +4567,39 @@ t("ops","cycle_entry","Cycle entry","D5","CRP",True,False,"none","","company",Fa
  "stock_ledger_id|uuid||purchase.stock_ledger||||",
  "note|text||||||",
 ])
+t("ops","collection_point","Collection point","D5","WST",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.20: e.g. Lulu Mall back gate",
+ "party_id|uuid|Y|mdm.party||||Who gives the material",
+ "route|text|Y|||||",
+ "mode|text|Y||buy,service|||Buy: we pay for the material; service: we bill for collecting it",
+ "service_item_id|uuid||mdm.item||||Service mode: the collection billed as",
+ "service_rate|numeric(18,2)||||||Service mode: ₹ a kg",
+ "address|text||||||",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","collection_round","Collection round","D5","WST",True,False,"none","","company",False,[
+ "route|text|Y|||||Drop 21.20",
+ "round_on|date|Y|||||",
+ "vehicle_no|text||||||",
+ "driver|text||||||",
+ "status|text|Y||open,closed|||",
+])
+t("ops","weighing","Weighing ticket","D5","WST",True,False,"none","ticket_no","company",False,[
+ "ticket_no|text|Y|||||Drop 21.20",
+ "round_id|uuid||ops.collection_round||||",
+ "point_id|uuid|Y|ops.collection_point||||",
+ "item_id|uuid|Y|mdm.item||||The material and grade",
+ "gross_kg|numeric(12,3)|Y|||||",
+ "tare_kg|numeric(12,3)|Y|||||",
+ "net_kg|numeric(12,3)|Y|||||",
+ "rate|numeric(18,4)|Y|||||Buy: ₹ a kg paid; service: ₹ a kg billed",
+ "location_id|uuid|Y|mdm.location||||Where it is stocked",
+ "purchase_order_id|uuid||purchase.purchase_order||||",
+ "sales_order_id|uuid||sales.sales_order||||",
+ "stock_ledger_id|uuid||purchase.stock_ledger||||Service mode: taken into stock at no cost",
+ "weighed_on|date|Y|||||",
+ "status|text|Y||weighed,cancelled|||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

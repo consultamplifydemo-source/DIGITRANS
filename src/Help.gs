@@ -1958,6 +1958,23 @@ var HELP_TOPICS = [
     tips: ['One cycle a plot at a time: harvest or end it before starting the next season.'],
     rel: ['stock', 'production'] },
 
+  { id: 'weighing', g: 'stores', tiles: ['weighing'], icon: 'scale', pages: ['weighing'], t: 'Collection and weighing', by: ['ops.weighing.create'],
+    kw: 'waste recycling scrap collection route round vehicle weighbridge weighing ticket gross tare net kg material grade pet cardboard',
+    sum: 'Collection points on routes, rounds out with a vehicle, and weighing tickets that buy the material or bill for collecting it.',
+    steps: [
+      ['Add the collection points', 'Under Collection points, tap Add a collection point: its name and route, who it is, and whether we buy the material (a vendor) or bill for collecting it (a customer, with ₹ a kg).'],
+      ['Send out a round', 'Under Weighing, tap Send out a round: the route, vehicle and driver. Tap Back when it returns.'],
+      ['Weigh each load', 'Tap Weigh a load: the point, the material and grade, gross and tare (the net is worked out), the rate when buying, and the store.'],
+      ['What follows', 'A bought load becomes a draft purchase order at that rate: purchase sends it and the store receives the goods as usual. A collected load becomes a draft order for the collection, and the material goes into stock at no cost.']
+    ],
+    ifs: [
+      ['Stock by grade', 'Each grade is an item counted in kg; Stock by grade shows what is held of each.'],
+      ['A point is refused', 'A buying point must be a vendor, a billing point a customer with a service and a rate a kg.'],
+      ['A button is missing', 'Points are set up by the store manager, sales managers and the GM; rounds and weighing by the store.', ['*right', 'weighing:wst.new_point', 'weighing:wst.weigh', 'weighing:wst.new_round', 'weighing:wst.back', 'weighing:wst.round', 'weighing:wst.rounds']]
+    ],
+    tips: ['Weigh the empty vehicle once each day and use it as the tare.'],
+    rel: ['buy', 'receive', 'order', 'stock'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3280,7 +3297,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['farm', 'funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['weighing', 'farm', 'funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
