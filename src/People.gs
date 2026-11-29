@@ -264,3 +264,146 @@ function apiRvHistory_(p, user) {
   if (!user.can('hr.review.view') && !above && !(me && me.id === e.id)) return { rows: null };
   var cycles = {}; return { rows: Store.find('hr.review', function (r) { return r.employee_id === e.id && r.status === 'done'; }).map(function (r) { return dtRvRow_(r, {}, cycles); }).sort(function (a, b) { return b.period.localeCompare(a.period); }) };
 }
+
+/* ---------------------------------------------------------------- 20.4 training and development (TRN) */
+var TRAINING_ACTIONS = {
+  'tr.home': { fn: function (p, u) { return apiTrHome_(p, u); } },
+  'tr.programSave': { any: ['hr.training_program.create', 'hr.training_program.edit'], fn: function (p, u) { return apiTrProgramSave_(p, u); } },
+  'tr.sessionSave': { any: ['hr.training_session.create', 'hr.training_session.edit'], fn: function (p, u) { return apiTrSessionSave_(p, u); } },
+  'tr.session': { fn: function (p, u) { return apiTrSession_(p, u); } },
+  'tr.nominate': { fn: function (p, u) { return apiTrNominate_(p, u); } },
+  'tr.mark': { p: 'hr.training_session.edit', fn: function (p, u) { return apiTrMark_(p, u); } },
+  'tr.cancel': { p: 'hr.training_session.edit', fn: function (p, u) { return apiTrCancel_(p, u); } },
+  'tr.feedback': { fn: function (p, u) { return apiTrFeedback_(p, u); } },
+  'tr.history': { fn: function (p, u) { return apiTrHistory_(p, u); } }
+};
+Object.keys(TRAINING_ACTIONS).forEach(function (k) { PEOPLE_ACTIONS[k] = TRAINING_ACTIONS[k]; });
+var TR_KINDS_ = ['induction', 'safety', 'skill', 'compliance', 'soft_skill', 'other'], TR_MODES_ = ['classroom', 'on_the_job', 'online', 'external'];
+function dtTrTile_(user) { return Config.has('hr.training_session') && (user.can('hr.training_session.view') || !!dtEmpOf_(user)); }
+function dtTrOn_(user) { if (user.modules.TRN === false || !Config.has('hr.training_session')) throw new DtError('module_off', 'msg.module_off'); }
+/** The people who report to me (directly), still working. */
+function dtMyTeam_(user) { var me = dtEmpOf_(user); if (!me) return []; return Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && dtActiveEmp_(e) && e.id !== me.id && dtLineManagers_(e).some(function (m) { return m.id === me.id; }); }); }
+function dtTrMay_(user, emp) { return user.can('hr.training_session.edit') || dtMyTeam_(user).some(function (e) { return e.id === emp.id; }); }
+function dtTrPrograms_(user) { return Store.find('hr.training_program', function (x) { return x.company_id === user.companyId && !x.deleted_at; }); }
+/** Training an employee must have and has not (or not within the refresher months): mandatory programmes for their designation. */
+function dtTrDue_(user, emp, progs, att) {
+  var des = dtEmpDesignation_(emp); if (!des) return [];
+  var today = dtDay_();
+  return progs.filter(function (pr) { return pr.status === 'active' && dtBool_(pr.mandatory) && (dtPdJson_(pr.designation_ids) || []).indexOf(des.id) >= 0; }).map(function (pr) {
+    var last = att.filter(function (a) { return a.emp === emp.id && a.prog === pr.id; }).sort(function (a, b) { return b.on.localeCompare(a.on); })[0];
+    var m = dtNum_(pr.refresh_months), dueOn = !last ? '' : m ? dtYmd_(new Date(dtDay_(last.on).getFullYear(), dtDay_(last.on).getMonth() + m, dtDay_(last.on).getDate())) : null;
+    if (last && (dueOn === null || dtDay_(dueOn) > today)) return null;
+    return { employeeId: emp.id, employee: dtEmpName_(emp), programId: pr.id, program: pr.title, last: last ? last.on : '', dueOn: dueOn || '' };
+  }).filter(Boolean);
+}
+/** Attendance passed, by employee and programme: [{emp, prog, on}]. */
+function dtTrAttended_(user) {
+  var ses = {}; Store.find('hr.training_session', function (s) { return s.company_id === user.companyId && s.status === 'done'; }).forEach(function (s) { ses[s.id] = s; });
+  return Store.find('hr.training_attendee', function (a) { return ses[a.training_session_id] && a.status === 'attended' && a.passed !== false && String(a.passed) !== 'false'; }).map(function (a) { var s = ses[a.training_session_id]; return { emp: a.employee_id, prog: s.training_program_id || '', on: dtYmd_(s.end_on || s.start_on) }; });
+}
+function dtTrSesRow_(s, att) {
+  var list = att.filter(function (a) { return a.training_session_id === s.id && a.status !== 'cancelled'; });
+  return { id: s.id, title: s.title, programId: s.training_program_id || '', start: dtYmd_(s.start_on), end: dtYmd_(s.end_on), time: s.time_from || '', place: s.place || '', trainer: s.trainer || '', capacity: s.capacity === '' || s.capacity == null ? null : dtNum_(s.capacity), status: s.status, nominated: list.length };
+}
+function apiTrHome_(p, user) {
+  dtTrOn_(user);
+  var me = dtEmpOf_(user), hr = user.can('hr.training_session.view'), year = Number(p.year) || dtDay_().getFullYear(), from = year + '-01-01', to = year + '-12-31';
+  var team = dtMyTeam_(user), teamIds = {}; team.forEach(function (e) { teamIds[e.id] = true; });
+  var att = Store.find('hr.training_attendee', function (a) { return a.company_id === user.companyId; });
+  var mineIds = {}; att.forEach(function (a) { if ((me && a.employee_id === me.id) || teamIds[a.employee_id]) mineIds[a.training_session_id] = true; });
+  var sessions = Store.find('hr.training_session', function (s) { var d = dtYmd_(s.start_on); return s.company_id === user.companyId && d >= from && d <= to && (hr || mineIds[s.id] || (team.length && s.status === 'planned')); })
+    .map(function (s) { return dtTrSesRow_(s, att); }).sort(function (a, b) { return a.start.localeCompare(b.start); });
+  var progs = dtTrPrograms_(user), done = dtTrAttended_(user), due = [];
+  (hr ? Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && dtActiveEmp_(e); }) : team.concat(me ? [me] : [])).forEach(function (e) { due = due.concat(dtTrDue_(user, e, progs, done)); });
+  var mine = me ? att.filter(function (a) { return a.employee_id === me.id && a.status !== 'cancelled'; }).map(function (a) { var s = Store.get('hr.training_session', a.training_session_id) || {}; return { attendeeId: a.id, version: a.version, sessionId: s.id, title: s.title, start: dtYmd_(s.start_on), status: a.status, sessionStatus: s.status, score: a.score === '' ? null : dtNum_(a.score), passed: a.passed === '' ? null : dtBool_(a.passed), rating: a.rating === '' ? null : dtNum_(a.rating) }; }).sort(function (a, b) { return b.start.localeCompare(a.start); }) : [];
+  return { year: year, sessions: sessions, due: due.sort(function (a, b) { return a.employee.localeCompare(b.employee) || a.program.localeCompare(b.program); }), mine: mine,
+    programs: hr ? progs.map(function (x) { return { id: x.id, version: x.version, title: x.title, kind: x.kind, mode: x.mode, provider: x.provider || '', hours: x.hours === '' ? '' : dtNum_(x.hours), skills: x.skills || '', designations: dtPdJson_(x.designation_ids) || [], mandatory: dtBool_(x.mandatory), refresh: x.refresh_months === '' ? '' : dtNum_(x.refresh_months), status: x.status }; }).sort(function (a, b) { return a.title.localeCompare(b.title); }) : progs.filter(function (x) { return x.status === 'active'; }).map(function (x) { return { id: x.id, title: x.title }; }),
+    designations: hr ? Store.find('mdm.designation', function (d) { return d.company_id === user.companyId && d.status === 'active'; }).map(function (d) { return { id: d.id, title: d.title }; }).sort(function (a, b) { return a.title.localeCompare(b.title); }) : [],
+    kinds: TR_KINDS_, modes: TR_MODES_, can: { manage: user.can('hr.training_session.edit'), programs: user.can('hr.training_program.create'), nominate: user.can('hr.training_session.edit') || team.length > 0 } };
+}
+/** tr.programSave {id, version, title, kind, mode, provider, hours, skills, designations, mandatory, refresh, status}. */
+function apiTrProgramSave_(p, user) {
+  dtTrOn_(user); var x = p.id ? Store.get('hr.training_program', p.id) : null, errs = []; if (p.id && (!x || x.company_id !== user.companyId)) throw new DtError('not_found', 'Not found');
+  if (!String(p.title || '').trim()) errs.push({ field: 'title', message: 'msg.required' }); if (TR_KINDS_.indexOf(p.kind) < 0) errs.push({ field: 'kind', message: 'msg.required' }); if (TR_MODES_.indexOf(p.mode) < 0) errs.push({ field: 'mode', message: 'msg.required' });
+  var rm = p.refresh === '' || p.refresh == null ? '' : Math.round(dtPrNo_(p.refresh)); if (rm !== '' && (rm < 1 || rm > 120)) errs.push({ field: 'refresh', message: '1 to 120 months' });
+  if (dtBool_(p.mandatory) && !(p.designations || []).length) errs.push({ field: 'designations', message: 'Pick the designations that must have it' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var row = { title: String(p.title).trim().slice(0, 120), kind: p.kind, mode: p.mode, provider: String(p.provider || '').trim(), hours: p.hours === '' || p.hours == null ? '' : Ledger.r2(dtPrNo_(p.hours)), skills: String(p.skills || '').trim(), designation_ids: (p.designations || []).filter(function (id) { var d = Store.get('mdm.designation', id); return d && d.company_id === user.companyId; }), mandatory: dtBool_(p.mandatory), refresh_months: rm, status: p.status === 'retired' ? 'retired' : 'active' };
+  Tx.run(x ? 'training_program_edit' : 'training_program_create', user, function (tx) { if (x) tx.update('hr.training_program', x.id, row, p.version); else tx.insert('hr.training_program', row); });
+  return apiTrHome_({ year: p.year }, user);
+}
+/** tr.sessionSave {id, version, programId, title, start, end, time, place, trainer, capacity, cost, note}. */
+function apiTrSessionSave_(p, user) {
+  dtTrOn_(user); var s = p.id ? Store.get('hr.training_session', p.id) : null, errs = [], a = dtDateIn_(p.start), b = p.end ? dtDateIn_(p.end) : a;
+  if (p.id && (!s || s.company_id !== user.companyId)) throw new DtError('not_found', 'Not found'); if (s && s.status !== 'planned') throw new DtError('invalid', 'Only a planned session can be changed');
+  var pr = p.programId ? Store.get('hr.training_program', p.programId) : null; if (p.programId && (!pr || pr.company_id !== user.companyId)) errs.push({ field: 'programId', message: 'Pick a programme' });
+  var title = String(p.title || '').trim() || (pr ? pr.title : ''); if (!title) errs.push({ field: 'title', message: 'Name the session or pick a programme' });
+  if (!a || a === 'bad') errs.push({ field: 'start', message: 'Pick a date' }); if (!b || b === 'bad' || (a && a !== 'bad' && b < a)) errs.push({ field: 'end', message: 'On or after the first day' });
+  if (p.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(p.time))) errs.push({ field: 'time', message: 'HH:MM' });
+  var cap = p.capacity === '' || p.capacity == null ? '' : Math.round(dtPrNo_(p.capacity)); if (cap !== '' && cap < 1) errs.push({ field: 'capacity', message: 'At least 1' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var row = { training_program_id: pr ? pr.id : '', title: title.slice(0, 120), start_on: a, end_on: b, time_from: String(p.time || ''), place: String(p.place || '').trim(), trainer: String(p.trainer || '').trim(), capacity: cap, cost: p.cost === '' || p.cost == null ? '' : Ledger.r2(dtPrNo_(p.cost)), note: String(p.note || '').trim() }, id;
+  Tx.run(s ? 'training_session_edit' : 'training_session_create', user, function (tx) { if (s) { tx.update('hr.training_session', s.id, row, p.version); id = s.id; } else id = tx.insert('hr.training_session', Object.assign(row, { status: 'planned' })).id; });
+  return apiTrSession_({ id: id }, user);
+}
+function dtTrSesOf_(id, user) { var s = Store.get('hr.training_session', id); if (!s || s.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); return s; }
+/** One session with who is in it: HR sees everyone; a manager their own people; an employee themselves. */
+function apiTrSession_(p, user) {
+  dtTrOn_(user); var s = dtTrSesOf_(p.id, user), hr = user.can('hr.training_session.view'), me = dtEmpOf_(user), team = dtMyTeam_(user), ids = {}; team.forEach(function (e) { ids[e.id] = true; });
+  var all = Store.find('hr.training_attendee', function (a) { return a.training_session_id === s.id && a.status !== 'cancelled'; });
+  var mine = all.filter(function (a) { return me && a.employee_id === me.id; })[0];
+  if (!hr && !mine && !team.length) throw new DtError('not_found', 'Not found');
+  var seen = all.filter(function (a) { return hr || ids[a.employee_id] || (me && a.employee_id === me.id); });
+  var pr = s.training_program_id ? Store.get('hr.training_program', s.training_program_id) : null;
+  return { session: Object.assign(dtTrSesRow_(s, all), { version: s.version, cost: hr && s.cost !== '' ? dtNum_(s.cost) : null, note: s.note || '', program: pr ? pr.title : '', kind: pr ? pr.kind : '', mode: pr ? pr.mode : '', hours: pr && pr.hours !== '' ? dtNum_(pr.hours) : null }),
+    attendees: seen.map(function (a) { var e = Store.get('mdm.employee', a.employee_id) || {}; return { id: a.id, version: a.version, employeeId: e.id, name: dtEmpName_(e), status: a.status, score: a.score === '' ? null : dtNum_(a.score), passed: a.passed === '' || a.passed == null ? null : dtBool_(a.passed), rating: a.rating === '' ? null : dtNum_(a.rating), comment: hr ? a.comment || '' : '' }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }),
+    canPick: s.status === 'planned' ? (hr && user.can('hr.training_session.edit') ? Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && dtActiveEmp_(e); }) : team).filter(function (e) { return !all.some(function (a) { return a.employee_id === e.id; }); }).map(function (e) { return { id: e.id, name: dtEmpName_(e) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) : [],
+    mine: mine ? { id: mine.id, version: mine.version, status: mine.status, rating: mine.rating === '' ? null : dtNum_(mine.rating) } : null,
+    can: { manage: user.can('hr.training_session.edit'), rate: !!mine && s.status === 'done' && mine.status === 'attended' && (mine.rating === '' || mine.rating == null) } };
+}
+/** tr.nominate {sessionId, employeeIds}: HR anyone, a manager their own people; within the capacity; each person is told. */
+function apiTrNominate_(p, user) {
+  dtTrOn_(user); var s = dtTrSesOf_(p.sessionId, user); if (s.status !== 'planned') throw new DtError('invalid', 'Only a planned session takes people');
+  var ids = (p.employeeIds || []).filter(function (x, i, a) { return a.indexOf(x) === i; }), errs = [];
+  var have = Store.find('hr.training_attendee', function (a) { return a.training_session_id === s.id && a.status !== 'cancelled'; });
+  var emps = ids.map(function (id) { var e = Store.get('mdm.employee', id); if (!e || e.company_id !== user.companyId || !dtActiveEmp_(e)) errs.push({ field: 'employeeIds', message: 'Not found' }); else if (!dtTrMay_(user, e)) errs.push({ field: 'employeeIds', message: dtEmpName_(e) + ' is not in your team' }); return e; }).filter(function (e) { return e && !have.some(function (a) { return a.employee_id === e.id; }); });
+  if (!ids.length) errs.push({ field: 'employeeIds', message: 'Pick the people' });
+  if (s.capacity !== '' && s.capacity != null && have.length + emps.length > dtNum_(s.capacity)) errs.push({ field: 'employeeIds', message: 'Only ' + Math.max(0, dtNum_(s.capacity) - have.length) + ' places left' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  Tx.run('training_nominate', user, function (tx) { emps.forEach(function (e) { tx.insert('hr.training_attendee', { training_session_id: s.id, employee_id: e.id, nominated_by: user.id, status: 'nominated' }); var u = dtRvUserOf_(e.id); if (u && u !== user.id) dtNotify_(tx, u, 'Training: ' + s.title + ' on ' + dtYmd_(s.start_on) + (s.place ? ', ' + s.place : ''), 'training|hr.training_session|' + s.id); }); });
+  return apiTrSession_({ id: s.id }, user);
+}
+/** tr.mark {sessionId, version, rows: [{id, status: attended | absent, score, passed}], done}: attendance and results; done closes the session. */
+function apiTrMark_(p, user) {
+  dtTrOn_(user); var s = dtTrSesOf_(p.sessionId, user); if (s.status !== 'planned') throw new DtError('invalid', 'This session is already closed');
+  var errs = [], rows = (p.rows || []).map(function (r) { var a = Store.get('hr.training_attendee', r.id); if (!a || a.training_session_id !== s.id) errs.push({ field: 'rows', message: 'Not found' }); if (['attended', 'absent', 'nominated'].indexOf(r.status) < 0) errs.push({ field: 'st_' + r.id, message: 'Attended or absent' }); var sc = r.score === '' || r.score == null ? '' : dtPrNo_(r.score); if (sc !== '' && (sc < 0 || sc > 100)) errs.push({ field: 'sc_' + r.id, message: '0 to 100' }); return { a: a, r: r, sc: sc }; });
+  if (p.done && rows.some(function (x) { return x.r.status === 'nominated'; })) errs.push({ field: 'rows', message: 'Mark everyone attended or absent first' });
+  if (p.done && dtDay_(s.start_on) > dtDay_()) errs.push({ field: 'rows', message: 'The session has not started yet' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  Tx.run(p.done ? 'training_done' : 'training_mark', user, function (tx) {
+    rows.forEach(function (x) { tx.update('hr.training_attendee', x.a.id, { status: x.r.status, score: x.r.status === 'attended' ? x.sc : '', passed: x.r.status === 'attended' ? (x.r.passed === false || x.r.passed === 'no' ? false : true) : '' }); });
+    if (p.done) { tx.update('hr.training_session', s.id, { status: 'done' }, p.version); rows.forEach(function (x) { if (x.r.status === 'attended') { var u = dtRvUserOf_(x.a.employee_id); if (u) dtNotify_(tx, u, 'How was the training ' + s.title + '? Rate it in Training.', 'training|hr.training_session|' + s.id); } }); }
+  });
+  return apiTrSession_({ id: s.id }, user);
+}
+function apiTrCancel_(p, user) {
+  dtTrOn_(user); var s = dtTrSesOf_(p.sessionId, user), note = String(p.note || '').trim(); if (s.status !== 'planned') throw new DtError('invalid', 'Only a planned session can be cancelled'); if (!note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]);
+  var att = Store.find('hr.training_attendee', function (a) { return a.training_session_id === s.id && a.status === 'nominated'; });
+  Tx.run('training_cancel', user, function (tx) { tx.update('hr.training_session', s.id, { status: 'cancelled', note: (s.note ? s.note + ' · ' : '') + note }, p.version); att.forEach(function (a) { tx.update('hr.training_attendee', a.id, { status: 'cancelled' }); var u = dtRvUserOf_(a.employee_id); if (u) dtNotify_(tx, u, 'Training cancelled: ' + s.title + ' (' + note + ')', 'training'); }); });
+  return apiTrSession_({ id: s.id }, user);
+}
+/** tr.feedback {id, version, rating 1-5, comment}: the attendee rates a session they attended. */
+function apiTrFeedback_(p, user) {
+  dtTrOn_(user); var a = Store.get('hr.training_attendee', p.id), me = dtEmpOf_(user); if (!a || !me || a.employee_id !== me.id || a.status !== 'attended') throw new DtError('no_access', 'msg.no_access');
+  var n = Math.round(Number(p.rating)); if (!(n >= 1 && n <= 5)) throw new DtError('invalid', 'invalid', [{ field: 'rating', message: '1 to 5' }]);
+  Tx.run('training_feedback', user, function (tx) { tx.update('hr.training_attendee', a.id, { rating: n, comment: String(p.comment || '').trim() }, p.version); });
+  return apiTrSession_({ id: a.training_session_id }, user);
+}
+/** tr.history {employeeId}: sessions a person attended, and what is due, for HR, their managers and themselves. */
+function apiTrHistory_(p, user) {
+  if (user.modules.TRN === false || !Config.has('hr.training_session')) return { rows: null };
+  var e = Store.get('mdm.employee', p.employeeId); if (!e || e.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
+  var me = dtEmpOf_(user); if (!user.can('hr.training_session.view') && !(me && me.id === e.id) && !dtLineManagers_(e).some(function (m) { return me && m.id === me.id; })) return { rows: null };
+  var rows = Store.find('hr.training_attendee', function (a) { return a.employee_id === e.id && (a.status === 'attended' || a.status === 'absent'); }).map(function (a) { var s = Store.get('hr.training_session', a.training_session_id) || {}; return { sessionId: s.id, title: s.title, start: dtYmd_(s.start_on), status: a.status, score: a.score === '' ? null : dtNum_(a.score), passed: a.passed === '' || a.passed == null ? null : dtBool_(a.passed) }; }).sort(function (a, b) { return b.start.localeCompare(a.start); });
+  return { rows: rows, due: dtTrDue_(user, e, dtTrPrograms_(user), dtTrAttended_(user)) };
+}

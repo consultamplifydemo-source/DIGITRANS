@@ -127,6 +127,7 @@ var TILES = [
   { a: 'commission', mod: 'COM', test: function (u) { return typeof dtComTile_ === 'function' && dtComTile_(u); }, g: 'sales', page: 'commission' },   // Drop 16.3
   { a: 'records', p: 'wf.record_doc.view', mod: 'C11', g: 'mywork', page: 'records' },   // Drop 16.4
   { a: 'licences', p: 'mdm.licence.view', mod: 'LIC', g: 'admin', page: 'licences' },
+  { a: 'training', mod: 'TRN', test: function (u) { return typeof dtTrTile_ === 'function' && dtTrTile_(u); }, g: 'mywork', page: 'training' },   // Drop 20.4
   { a: 'reviews', mod: 'PRF', test: function (u) { return typeof dtRvTile_ === 'function' && dtRvTile_(u); }, g: 'mywork', page: 'reviews' },   // Drop 20.2
   { a: 'send_docs', p: 'wf.outgoing_document.create', test: function (u) { return typeof dtPdfTile_ === 'function' && dtPdfTile_(u); }, g: 'mywork', page: 'sendDocs' },   // Drop 17.1
   { a: 'budgets', mod: 'X7', test: function (u) { return typeof dtBudSees_ === 'function' && dtBudOn_(u) && dtBudSees_(u); }, g: 'accounts', page: 'budgets' },   // Drop 11.1

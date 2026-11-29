@@ -1565,6 +1565,25 @@ var HELP_TOPICS = [
     tips: ['Fill in the actuals of each KPI: they are what the manager rates.', 'A salary increase from a review is made by HR on Salary set-up, with its usual approval.'],
     rel: ['my_profile', 'org_chart', 'employees'] },
 
+  { id: 'training', g: 'mywork', tiles: ['training'], icon: 'school', pages: ['training', 'trainingSession'], t: 'Training', by: ['hr.training_session.create', 'hr.training_program.create'],
+    kw: 'training course session programme induction safety skill calendar attendance certificate due refresher',
+    sum: 'The year\'s training calendar, who goes to which session, attendance and results, what each job must have, and everyone\'s history.',
+    steps: [
+      ['Set up programmes', 'HR (or the training coordinator) adds the programmes under Programmes: title, kind, how it is given, hours, and the designations that must have it, with a refresher after so many months.'],
+      ['Plan a session', 'On the Calendar, tap Plan a session: the programme (or a one-off title), the days, time, place, trainer and places.'],
+      ['Put people in', 'Open the session and tick people under Put people in it. Managers may put in their own team. Each person is told.'],
+      ['Mark attendance', 'After the session, mark each person attended or absent, with a score and passed. Tap The session is done.'],
+      ['Rate it', 'People who attended rate the session 1 to 5 under My training.'],
+      ['What is due', 'Training due lists who has not had a programme their designation must have, or whose refresher is due.']
+    ],
+    ifs: [
+      ['A button is missing', 'Plan a session, Programmes, Save attendance, The session is done, Change and Cancel the session show to HR and the training coordinator. Put people in it shows to them and to managers, for their own team, while the session is planned. How was it? shows once you attended a finished session.', ['training:x.new_session']],
+      ['Someone failed', 'Untick Passed: the programme stays due for them.'],
+      ['The session is full', 'Only as many people as its places can be put in. Change the session to add places.']
+    ],
+    tips: ['Training history shows on each employee\'s page.', 'Reviews and training go together: what to improve in a review is a good reason to nominate someone.'],
+    rel: ['reviews', 'employees', 'my_profile'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -2885,7 +2904,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
