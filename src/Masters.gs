@@ -74,7 +74,7 @@ function apiParties_(p, user) {
     if (role === 'customer' && !r.isCustomer) return false;
     if (role === 'vendor' && !r.isVendor) return false;
     return !q || [r.name, r.legal, r.phone, r.email, r.gstin, r.city, r.country].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
-  }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, 200);
+  }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, p.all ? 100000 : 200);
 }
 
 function dtPartyLookups_(user) {
@@ -529,7 +529,7 @@ function apiItems_(p, user) {
     return { id: i.id, code: i.code, name: i.name, kind: i.kind, uom: i.base_uom, gst: tax[i.tax_code_id] ? Number(tax[i.tax_code_id].gst_rate) : null,
       taxVerified: i.tax_status === 'verified', stock: dtBool_(i.is_stocked) ? (bal[i.id] || 0) : null, rate: price[i.id] == null ? null : price[i.id], status: i.status, archived: !!i._archived };
   }).filter(function (r) { return !q || [r.code, r.name].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; }); })
-    .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, 300);
+    .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, p.all ? 100000 : 300);
 }
 
 function apiItemGet_(p, user) {

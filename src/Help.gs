@@ -958,7 +958,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Stock never goes below zero', 'The system refuses to issue or deliver more than is in stock.'],
-      ['Finding an item by its label', 'Tap Scan on the Stock list and photograph the item\'s label or bar code (or a batch label): the item\'s name goes in the search and its stock is listed. A hand-held scanner types the code for you.', []]
+      ['Finding an item by its label', 'Tap Scan on the Stock list and photograph the item\'s label or bar code (or a batch label): the item\'s name goes in the search and its stock is listed. A hand-held scanner types the code for you.', []],
+      ['Taking the list to Excel', 'Download for Excel (CSV) saves the stock, place by place and batch by batch you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []]
     ],
     rel: ['stock_alerts', 'count'] },
 
@@ -1917,7 +1918,8 @@ var HELP_TOPICS = [
       ['I can change only the phones and emails', 'Your access allows saving contacts only.'],
       ['A document has expired', 'Mark a document that runs out with This document expires and its Valid until date. The party is e-mailed before and on that date. Once it has expired, new orders, quotations, purchase orders and RFQs with them are stopped or only warned, as Settings says; what is already agreed carries on. Upload the renewed document to start again, or tap Ask to carry on: a manager allowed by Settings decides in Approvals.', ['partyForm:dx.expires_on', 'partyForm:dx.ask']],
       ['Bank account, and the checks at entry', 'Add the party\'s bank account under Bank accounts, typing the number twice. The GST number, the PAN against the legal form, and the numbers on the GST certificate, PAN card and cheque are checked as you save. Files are read to see that they show the same; a difference is a warning. If Accounts sends the party back, the reason shows at the top: correct it and save.', ['partyForm:pv.account_again']],
-      ['It says a party with the same name already exists', 'A new customer or vendor whose trade or legal name matches a party already there (ignoring capitals, spaces and punctuation) is not saved at once: open that party instead (and add the customer or vendor role there), or say it is a different business and a separate party is made. Two parties with the same name are easy to mix up on orders and payments, so add the town to the name if they really differ.', []]
+      ['It says a party with the same name already exists', 'A new customer or vendor whose trade or legal name matches a party already there (ignoring capitals, spaces and punctuation) is not saved at once: open that party instead (and add the customer or vendor role there), or say it is a different business and a separate party is made. Two parties with the same name are easy to mix up on orders and payments, so add the town to the name if they really differ.', []],
+      ['Taking the list to Excel', 'Download for Excel (CSV) saves the parties you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []]
     ],
     rel: ['verify_parties', 'vendors', 'imports'] },
 
@@ -1945,7 +1947,8 @@ var HELP_TOPICS = [
       ['Changing many prices at once', 'On Items, Change prices raises or lowers the selling rate of every active item in a category (or every category) by a percentage, rounded to ₹1, ₹5, ₹10 or to the paisa. See the new prices first: an item whose new rate would fall below its lowest price, or whose rate with GST would pass its MRP, is left as it is and listed with the reason. Then Change these prices. Only people who keep the price list see the button; the change is in the edit log.', ['items:rp.apply']],
       ['It says there is already an item with this name', 'A new item whose name matches one already in the list (ignoring capitals, spaces and punctuation) is not saved at once: the app shows the item there so you can use it instead. If it really is a different item, say so and it is added. Two items with the same name are hard to tell apart on orders, so give it a clearer name if you can.', []],
       ['Adding an item like one already there', 'Open the item that is most like the new one and tap Copy as a new item. The form fills with its category, units, HSN code and GST, prices (when you keep prices), stock and quality settings. Give it its own name (and barcode) and save: it is a new item, and the one you copied from is not changed. Accounts checks the tax of the new item as usual. The button shows for people who keep the items.', ['itemForm:it.copy']],
-      ['Which products use this item', 'With production on, an item that goes into a bill of material shows Used to make: each product, how much of the item it needs for how many made, the waste allowed, and Draft when that bill of material is not approved yet. Tap one to open its bill of material. Check it before you stop buying an item or change it.', []]
+      ['Which products use this item', 'With production on, an item that goes into a bill of material shows Used to make: each product, how much of the item it needs for how many made, the waste allowed, and Draft when that bill of material is not approved yet. Tap one to open its bill of material. Check it before you stop buying an item or change it.', []],
+      ['Taking the list to Excel', 'Download for Excel (CSV) saves the items, with their GST, rate and stock you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []]
     ],
     rel: ['hsn', 'categories', 'stock_alerts'] },
 

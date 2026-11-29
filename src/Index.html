@@ -873,6 +873,16 @@ function sel(id, label, opts, val, f, extra) {
     return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val == null ? '' : val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
 }
 function v(id) { var e = $('#' + id); return e ? e.value.trim() : ''; }
+/** Drop 19.58: a list saved as a CSV file Excel opens (with the byte-order mark so Indian scripts show). */
+function csvDownload(name, head, rows) {
+  var q = function (x) { x = x == null ? '' : String(x); return /[",;\r\n]/.test(x) || /^[=+@-]/.test(x) ? '"' + (/^[=+@-]/.test(x) ? "'" : '') + x.replace(/"/g, '""') + '"' : x; };
+  var nl = String.fromCharCode(13, 10), csv = [head.map(q).join(',')].concat(rows.map(function (r) { return r.map(q).join(','); })).join(nl);
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([String.fromCharCode(0xFEFF) + csv], { type: 'text/csv' })); a.download = name + '-' + isoDay(new Date()) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+function csvBtn(fn) { return '<button class="btn ghost" onclick="' + fn + '">' + ms('download') + esc(T('action.csv', 'Download for Excel (CSV)')) + '</button>'; }
+function partiesCsv() { call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch, all: true }, function (rows) { csvDownload('parties', [T('field.name', 'Name'), T('field.legal_name', 'Legal name'), T('filter.customers', 'Customers'), T('filter.vendors', 'Vendors'), T('field.phone', 'Phone'), T('field.email', 'E-mail'), 'GSTIN', T('field.city', 'City'), T('field.country', 'Country')], rows.map(function (x) { return [x.name, x.legal || x.name, x.isCustomer ? 'yes' : '', x.isVendor ? 'yes' : '', x.phone, x.email, x.gstin, x.city, x.country || 'India']; })); }); }
+function itemsCsv() { call('items.list', { q: v('iq'), archived: !!S.iArch, all: true }, function (rows) { csvDownload('items', [T('field.item_code', 'Item code'), T('field.name', 'Name'), T('field.base_unit', 'Stock unit'), 'GST %', T('field.rate', 'Rate'), I('stock').caption, T('field.status', 'Status')], rows.map(function (i) { return [i.code, i.name, i.uom, i.gst, i.rate, i.stock, opt(i.status)]; })); }); }
+function stockCsv() { call('stock.list', { q: v('sq'), all: true }, function (rows) { csvDownload('stock', [T('field.item_code', 'Item code'), T('field.name', 'Name'), T('field.from_store', 'Store'), T('field.batch', 'Batch or lot'), T('field.expiry', 'Expiry'), T('field.on_hand', 'On hand'), T('field.reserved', 'Reserved'), T('field.available', 'Available'), T('field.unit', 'Unit'), T('field.value', 'Value')], rows.map(function (x) { return [x.code, x.item, x.location, x.batch || '', x.expiry ? isoDay(x.expiry) : '', x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; })); }); }
 function searchBar(id, onInput, newAction) {
   return '<div class="row"><label class="f grow" style="flex-direction:row;align-items:center;gap:8px">' + ms('search', 'color:#4D5450') +
     '<input id="' + id + '" style="flex:1" placeholder="' + esc(I('find').caption) + '" oninput="' + onInput + '"></label>' +
@@ -888,7 +898,7 @@ PAGES.parties = function () {
   $('#app').innerHTML = bar(I('party').caption, 'groups', true) + '<main>' + searchBar('pq', 'debounce(loadParties)', 'openParty()') +
     '<div class="chips" role="group">' + PARTY_FILTERS.map(function (f) { return '<button class="' + (S.pFilter === f[0] ? 'on' : '') + '" onclick="S.pFilter=\'' + f[0] + '\';PAGES.parties()">' + ms(f[1], 'font-size:20px') + esc(T(f[2], f[0] || 'All')) + '</button>'; }).join('') +
     '</div>' + (S.me && S.me.creditGroups ? '<button class="btn ghost" onclick="openCreditGroups()">' + ms('account_tree') + esc(T('cg.title', 'Shared credit limits')) + '</button>' : '') +
-    archToggle('pArch', 'loadParties()') + '<div class="card list" id="plist"><span class="muted">…</span></div></main>';
+    archToggle('pArch', 'loadParties()') + csvBtn('partiesCsv()') + '<div class="card list" id="plist"><span class="muted">…</span></div></main>';
   loadParties();
 };
 /* ---- Drop 17.8: shared credit limits: one limit for several customers together ---- */
@@ -1131,7 +1141,7 @@ function verifyParty() { if (S.pf.checklist) { S.vpFocus = S.pf.id; go('verifyPa
 
 /* ---------------- items ---------------- */
 PAGES.items = function () {
-  $('#app').innerHTML = bar(I('item').caption, 'inventory_2', true) + '<main>' + searchBar('iq', 'debounce(loadItems)', 'openItem()') + archToggle('iArch', 'loadItems()') + '<div id="irp"></div><div class="card list" id="ilist"><span class="muted">…</span></div></main>';
+  $('#app').innerHTML = bar(I('item').caption, 'inventory_2', true) + '<main>' + searchBar('iq', 'debounce(loadItems)', 'openItem()') + archToggle('iArch', 'loadItems()') + '<div class="row wrap"><span id="irp"></span>' + csvBtn('itemsCsv()') + '</div><div class="card list" id="ilist"><span class="muted">…</span></div></main>';
   loadItems(); rpButton();
 };
 /* Drop 19.25: change selling prices together (Standard list), with a preview */
@@ -1305,7 +1315,7 @@ function addOpenLot() {
 
 /* ---------------- stock ---------------- */
 PAGES.stock = function () {
-  $('#app').innerHTML = bar(I('stock').caption, 'warehouse', true) + '<main>' + searchBar('sq', 'debounce(loadStock)') + (typeof scanBtn === 'function' ? scanBtn('stockScan()') : '') + '<div class="card list" id="slist"><span class="muted">…</span></div></main>';
+  $('#app').innerHTML = bar(I('stock').caption, 'warehouse', true) + '<main>' + searchBar('sq', 'debounce(loadStock)') + (typeof scanBtn === 'function' ? scanBtn('stockScan()') : '') + csvBtn('stockCsv()') + '<div class="card list" id="slist"><span class="muted">…</span></div></main>';
   loadStock();
 };
 /** Drop 19.42: scan an item's label or bar code (or a batch's) to see its stock: the item's name goes in the search. */
