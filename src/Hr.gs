@@ -24,6 +24,7 @@ var HR_ACTIONS = {
   'worksites.list': { fn: function (p, u) { return apiWorkSites_(p, u); }, p: 'mdm.work_site.view' },
   'worksites.save': { fn: function (p, u) { return apiWorkSiteSave_(p, u); }, any: ['mdm.work_site.create', 'mdm.work_site.edit'] },
   'employees.list': { fn: function (p, u) { return apiEmployees_(p, u); }, p: 'mdm.employee.view' },
+  'employees.coming': { fn: function (p, u) { return apiEmpComing_(p, u); }, p: 'mdm.employee.view' },   // Drop 19.62
   'employees.get': { fn: function (p, u) { return apiEmployeeGet_(p, u); }, p: 'mdm.employee.view' },
   'employees.save': { fn: function (p, u) { return apiEmployeeSave_(p, u); }, any: ['mdm.employee.create', 'mdm.employee.edit'] },
   'employees.access': { fn: function (p, u) { return apiEmployeeAccess_(p, u); }, p: 'mdm.employee.access' },
@@ -58,6 +59,21 @@ function dtUserOfEmp_(e) {
   return next ? dtUserOfEmp_(next) : null;
 }
 function dtEmpName_(e) { return e ? (e.display_name || [e.first_name, e.last_name].filter(Boolean).join(' ')) : ''; }
+/**
+ * Drop 19.62: what comes up for people in the next 7 days (today included): work anniversaries (a whole year since service_from or
+ * joining), probation ending, fixed terms ending. People who have left are not listed. For Home, quietly.
+ */
+function apiEmpComing_(p, user) {
+  var today = dtDay_(), end = dtAddDays_(today, 6), out = [];
+  var inWeek = function (d) { return d >= today && d <= end; };
+  Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && dtActiveEmp_(e); }).forEach(function (e) {
+    var name = dtEmpName_(e), from = e.service_from || e.join_date;
+    if (from) { var f = dtDay_(from); for (var y = today.getFullYear(); y <= end.getFullYear(); y++) { var d = new Date(y, f.getMonth(), f.getDate()), n = y - f.getFullYear(); if (n >= 1 && inWeek(d)) out.push({ kind: 'anniversary', id: e.id, name: name, on: dtYmd_(d), years: n }); } }
+    if (e.probation_end_date && !e.confirmation_date && inWeek(dtDay_(e.probation_end_date))) out.push({ kind: 'probation', id: e.id, name: name, on: dtYmd_(e.probation_end_date) });
+    if (e.fixed_term_end_date && inWeek(dtDay_(e.fixed_term_end_date))) out.push({ kind: 'term', id: e.id, name: name, on: dtYmd_(e.fixed_term_end_date) });
+  });
+  return { rows: out.sort(function (a, b) { return a.on.localeCompare(b.on) || a.name.localeCompare(b.name); }) };
+}
 function dtActiveEmp_(e) { return e && !e.deleted_at && e.status !== 'exited'; }
 function dtPosTitle_(pos) { if (!pos) return ''; var d = Store.get('mdm.designation', pos.designation_id) || {}; return pos.title || d.title || ''; }
 /** Who sits in a position now: its holders, else its acting holder, else the holders of the position that covers it. */

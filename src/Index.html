@@ -583,12 +583,22 @@ PAGES.home = function () {
     (me.stockAlerts && (me.stockAlerts.critical || me.stockAlerts.reorder) ? '<div class="banner' + (me.stockAlerts.critical ? ' blink' : '') + '" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'stockAlerts\')">' + ms('notification_important', 'font-size:30px;color:#B42318') + '<span class="grow"><b>' + esc(T('page.stock_alerts', 'Stock alerts')) + '</b><br>' +
       [me.stockAlerts.critical ? me.stockAlerts.critical + ' ' + esc(opt('critical')) : '', me.stockAlerts.reorder ? me.stockAlerts.reorder + ' ' + esc(opt('reorder')) : ''].filter(Boolean).join(' · ') + '</span></div>' : '') +
     (me.unread ? '<div class="banner' + (me.critUnread ? ' blink' : '') + '" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'notices\')">' + ms('notifications', 'font-size:30px;color:var(--brand-text)') + '<span class="grow"><b>' + esc(T('page.notices', 'Notices')) + '</b></span><span class="chip" style="background:var(--brand);color:#fff">' + me.unread + '</span></div>' : '') +
-    '<div id="homework"></div><div class="grid">' + tiles + '</div>' +
+    '<div id="homework"></div><div id="homepeople"></div><div class="grid">' + tiles + '</div>' +
     '<button class="btn ghost" style="margin-top:12px" onclick="go(\'notices\')">' + ms('notifications') + esc(T('page.notices', 'Notices')) + '</button>' +
     '<button class="btn ghost" style="margin-top:8px" onclick="helpOpen()">' + ms('help') + esc(I('help').caption) + '</button>' + layoutSwitch() + '</main>';
   if (typeof drawSide === 'function') drawSide();
-  homeWork();
+  homeWork(); homePeople();
 };
+/** Drop 19.62: for HR, what comes up for people this week: work anniversaries, probation and fixed terms ending. */
+function homePeople() {
+  if (!S.me.tiles.some(function (t) { return t.a === 'employees'; })) return;
+  quietCall('employees.coming', {}, function (d) {
+    var el = $('#homepeople'); if (!el || S.page !== 'home' || !d.rows.length) return;
+    var yrT = T('hm.years', '{n} years with us'), yr1 = T('hm.year', '1 year with us'), lbl = { probation: T('hm.probation', 'Probation ends'), term: T('hm.term', 'Fixed term ends') };
+    el.innerHTML = '<details class="card"><summary class="row" style="min-height:44px;cursor:pointer">' + ms('celebration', 'color:#B45309') + '<b class="grow">' + esc(T('hm.this_week', 'Coming up for people this week')) + '</b><span class="chip">' + d.rows.length + '</span></summary><div class="list">' +
+      d.rows.map(function (r) { return rowBtn('openEmployee(\'' + r.id + '\')', r.kind === 'anniversary' ? 'cake' : r.kind === 'probation' ? 'how_to_reg' : 'event_busy', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(r.name) + '</b><br><span class="muted">' + fdate(r.on) + ' · ' + esc(r.kind === 'anniversary' ? (r.years === 1 ? yr1 : yrT.replace('{n}', r.years)) : lbl[r.kind]) + '</span>'); }).join('') + '</div></details>';
+  });
+}
 PAGES.soon = function (a) {
   var ic = I(a || 'help');
   $('#app').innerHTML = bar(ic.caption, ic.icon, true) + '<main><div class="card" style="align-items:center;text-align:center;padding:32px 16px">' +
