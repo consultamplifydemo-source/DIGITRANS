@@ -407,3 +407,98 @@ function apiTrHistory_(p, user) {
   var rows = Store.find('hr.training_attendee', function (a) { return a.employee_id === e.id && (a.status === 'attended' || a.status === 'absent'); }).map(function (a) { var s = Store.get('hr.training_session', a.training_session_id) || {}; return { sessionId: s.id, title: s.title, start: dtYmd_(s.start_on), status: a.status, score: a.score === '' ? null : dtNum_(a.score), passed: a.passed === '' || a.passed == null ? null : dtBool_(a.passed) }; }).sort(function (a, b) { return b.start.localeCompare(a.start); });
   return { rows: rows, due: dtTrDue_(user, e, dtTrPrograms_(user), dtTrAttended_(user)) };
 }
+
+/* ---------------------------------------------------------------- 20.5 workforce planning (WFP) */
+var WORKFORCE_ACTIONS = {
+  'wf.home': { fn: function (p, u) { return apiWfHome_(p, u); } },
+  'wf.save': { fn: function (p, u) { return apiWfSave_(p, u); } },
+  'wf.decide': { p: 'hr.workforce_plan.approve', fn: function (p, u) { return apiWfDecide_(p, u); } }
+};
+Object.keys(WORKFORCE_ACTIONS).forEach(function (k) { PEOPLE_ACTIONS[k] = WORKFORCE_ACTIONS[k]; });
+function dtWfOn_(user) { if (user.modules.WFP === false || !Config.has('hr.workforce_plan')) throw new DtError('module_off', 'msg.module_off'); }
+/** Departments I head (a department-head designation, or a department's head position). */
+function dtMyDepts_(user) {
+  var me = dtEmpOf_(user); if (!me || !me.position_id) return [];
+  var pos = Store.get('mdm.position', me.position_id), des = pos && Store.get('mdm.designation', pos.designation_id), out = {};
+  if (des && dtBool_(des.is_department_head)) out[des.department_code] = true;
+  Store.all('mdm.department').forEach(function (d) { if (d.head_position_id && d.head_position_id === me.position_id) out[d.code] = true; });
+  return Object.keys(out);
+}
+function dtWfTile_(user) { return Config.has('hr.workforce_plan') && (user.can('hr.workforce_plan.view') || user.can('hr.workforce_plan.approve') || dtMyDepts_(user).length > 0); }
+function dtWfDepts_(user) { var all = Store.all('mdm.department'); return user.can('hr.workforce_plan.view') || user.can('hr.workforce_plan.approve') ? all : all.filter(function (d) { return dtMyDepts_(user).indexOf(d.code) >= 0; }); }
+function dtFyOf_(d) { var y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; return y + '-' + String(y + 1).slice(2); }
+function dtFyStart_(fy) { return new Date(Number(String(fy).slice(0, 4)), 3, 1); }
+/** People of a department now and over the last 12 months, by designation; vacancies, people leaving within the year, attrition. */
+function dtWfFacts_(user, dept, fy) {
+  var today = dtDay_(), from = dtFyStart_(fy), to = new Date(from.getFullYear() + 1, 2, 31), yearAgo = dtAddDays_(today, -365), by = {};
+  var des = Store.find('mdm.designation', function (d) { return d.company_id === user.companyId && d.department_code === dept && d.status === 'active'; });
+  des.forEach(function (d) { by[d.id] = { designationId: d.id, title: d.title, now: 0, vacant: 0, leaving: 0, band: user.can('mdm.designation.view_sensitive') && d.salary_band_min && d.salary_band_max ? Math.round((Number(dtUnseal_(d.salary_band_min)) + Number(dtUnseal_(d.salary_band_max))) / 2 / 12) : null }; });
+  Store.find('mdm.position', function (x) { return by[x.designation_id] && x.status !== 'abolished'; }).forEach(function (x) { var h = dtPosHolders_(x.id).length; by[x.designation_id].now += h; if (x.status === 'open') by[x.designation_id].vacant += Math.max(0, dtNum_(x.headcount) - h); });
+  var left = 0;
+  Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.position_id; }).forEach(function (e) {
+    var pos = Store.get('mdm.position', e.position_id), d = pos && by[pos.designation_id]; if (!d) return;
+    var ex = e.exit_date ? dtDay_(e.exit_date) : null, ft = e.fixed_term_end_date ? dtDay_(e.fixed_term_end_date) : null;
+    if (e.status === 'exited') { if (ex && ex >= yearAgo) left++; return; }
+    if ((ex && ex >= today && ex <= to) || (ft && ft >= today && ft <= to)) d.leaving++;
+  });
+  var rows = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.title.localeCompare(b.title); });
+  var now = rows.reduce(function (s, r) { return s + r.now; }, 0), avg = (now + now + left) / 2;
+  return { rows: rows, now: now, leftYear: left, attrition: avg > 0 ? Math.round(left / avg * 1000) / 10 : 0 };
+}
+/** The department head's page: today's people, vacancies, hiring asked, attendance, leave and overtime this month. */
+function dtWfPage_(user, dept, facts) {
+  var today = dtDay_(), m0 = new Date(today.getFullYear(), today.getMonth(), 1), ym = dtYmd_(today).slice(0, 7), emps = {};
+  Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && dtActiveEmp_(e) && dtEmpDept_(e).dept === dept; }).forEach(function (e) { emps[e.id] = e; });
+  var att = Store.find('hr.attendance', function (a) { return emps[a.employee_id] && String(dtYmd_(a.attendance_date)).slice(0, 7) === ym && !a.voided_at; });
+  var work = att.filter(function (a) { return ['present', 'half_day', 'absent', 'on_duty', 'wfh'].indexOf(a.status) >= 0; }), absent = work.filter(function (a) { return a.status === 'absent'; }).length;
+  var leave = Store.find('hr.leave_request', function (l) { return emps[l.employee_id] && l.status === 'approved' && dtDay_(l.to_date) >= m0 && dtDay_(l.from_date) <= today; }).reduce(function (s, l) { return s + dtNum_(l.days_charged || l.days_asked); }, 0);
+  var ot = Store.find('hr.overtime_record', function (o) { return emps[o.employee_id] && o.status === 'approved' && String(dtYmd_(o.ot_date)).slice(0, 7) === ym; }).reduce(function (s, o) { return s + dtNum_(o.hours); }, 0);
+  var reqs = Store.find('hr.requisition', function (r) { var pos = Store.get('mdm.position', r.position_id), d = pos && Store.get('mdm.designation', pos.designation_id); return d && d.department_code === dept && (r.status === 'pending' || r.status === 'approved'); });
+  return { people: Object.keys(emps).length, vacant: facts.rows.reduce(function (s, r) { return s + r.vacant; }, 0), leaving: facts.rows.reduce(function (s, r) { return s + r.leaving; }, 0), attrition: facts.attrition, leftYear: facts.leftYear,
+    present: work.length ? Math.round((work.length - absent) / work.length * 1000) / 10 : null, absentDays: absent, leaveDays: Ledger.r2(leave), otHours: Ledger.r2(ot), hiring: reqs.map(function (r) { return { no: r.requisition_no, position: dtPosTitle_(Store.get('mdm.position', r.position_id)), headcount: dtNum_(r.headcount), status: r.status, stage: r.stage || '' }; }) };
+}
+function dtWfPlan_(user, dept, fy) { return Store.find('hr.workforce_plan', function (x) { return x.company_id === user.companyId && x.department_code === dept && x.fiscal_year === fy; })[0] || null; }
+/** wf.home {dept, fy}: the department page, the plan for the year with the forecast beside each designation. */
+function apiWfHome_(p, user) {
+  dtWfOn_(user); var depts = dtWfDepts_(user); if (!depts.length) throw new DtError('no_access', 'msg.no_access');
+  var dept = depts.some(function (d) { return d.code === p.dept; }) ? p.dept : depts[0].code, nowFy = dtFyOf_(dtDay_()), nextFy = dtFyOf_(new Date(dtDay_().getFullYear() + 1, dtDay_().getMonth(), 1));
+  var fy = [nowFy, nextFy].indexOf(p.fy) >= 0 ? p.fy : nextFy, facts = dtWfFacts_(user, dept, fy), plan = dtWfPlan_(user, dept, fy), names = dtNames_();
+  var lines = plan ? Store.find('hr.workforce_plan_line', function (l) { return l.workforce_plan_id === plan.id && !l.deleted_at; }) : [];
+  var rows = facts.rows.map(function (r) {
+    var l = lines.filter(function (x) { return x.designation_id === r.designationId; })[0], planned = l ? dtNum_(l.planned) : r.now + r.vacant, fromM = l && l.from_month !== '' ? dtNum_(l.from_month) : 1, cost = l && l.monthly_cost !== '' ? dtNum_(l.monthly_cost) : r.band;
+    var expected = Math.round(facts.attrition / 100 * Math.max(0, r.now - r.leaving)), hires = Math.max(0, planned - r.now + r.leaving + expected);
+    return Object.assign({}, r, { planned: planned, fromMonth: fromM, monthlyCost: cost == null ? '' : cost, reason: l ? l.reason || '' : '', expected: expected, hires: hires, yearCost: cost == null ? null : Math.round(planned * cost * (13 - fromM)) });
+  });
+  var mayEdit = (user.can('hr.workforce_plan.edit') || dtMyDepts_(user).indexOf(dept) >= 0) && (!plan || plan.status === 'draft' || plan.status === 'returned');
+  return { depts: depts.map(function (d) { return { id: d.code, name: d.name }; }), dept: dept, fy: fy, years: [nowFy, nextFy], page: dtWfPage_(user, dept, facts), rows: rows,
+    total: { now: facts.now, planned: rows.reduce(function (s, r) { return s + r.planned; }, 0), hires: rows.reduce(function (s, r) { return s + r.hires; }, 0), cost: rows.some(function (r) { return r.yearCost == null; }) ? null : rows.reduce(function (s, r) { return s + r.yearCost; }, 0) },
+    plan: plan ? { id: plan.id, version: plan.version, status: plan.status, note: plan.note || '', by: names[plan.prepared_by] || '', decidedBy: names[plan.decided_by] || '', decisionNote: plan.decision_note || '', mine: plan.prepared_by === user.id } : null,
+    can: { edit: mayEdit, decide: !!plan && plan.status === 'submitted' && user.can('hr.workforce_plan.approve') && plan.prepared_by !== user.id } };
+}
+/** wf.save {dept, fy, version, lines: [{designationId, planned, fromMonth, monthlyCost, reason}], note, submit}. */
+function apiWfSave_(p, user) {
+  dtWfOn_(user); var h = apiWfHome_({ dept: p.dept, fy: p.fy }, user); if (h.dept !== p.dept || h.fy !== p.fy || !h.can.edit) throw new DtError('no_access', 'msg.no_access');
+  var plan = dtWfPlan_(user, p.dept, p.fy), errs = [], ok = {}; h.rows.forEach(function (r) { ok[r.designationId] = r; });
+  var lines = (p.lines || []).filter(function (l) { return ok[l.designationId]; }).map(function (l, i) {
+    var n = Math.round(dtPrNo_(l.planned)), m = l.fromMonth === '' || l.fromMonth == null ? 1 : Math.round(dtPrNo_(l.fromMonth)), c = l.monthlyCost === '' || l.monthlyCost == null ? '' : Ledger.r2(dtPrNo_(l.monthlyCost));
+    if (n < 0 || n > 9999) errs.push({ field: 'pl_' + l.designationId, message: '0 to 9999' }); if (m < 1 || m > 12) errs.push({ field: 'fm_' + l.designationId, message: '1 (April) to 12 (March)' }); if (c !== '' && c < 0) errs.push({ field: 'mc_' + l.designationId, message: 'Not below 0' });
+    if (n !== ok[l.designationId].now && !String(l.reason || '').trim()) errs.push({ field: 'rs_' + l.designationId, message: 'Say why the number changes' });
+    return { designation_id: l.designationId, now_count: ok[l.designationId].now, planned: n, from_month: m, monthly_cost: c, reason: String(l.reason || '').trim() };
+  });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  Tx.run(p.submit ? 'workforce_submit' : 'workforce_save', user, function (tx) {
+    var id; if (plan) { tx.update('hr.workforce_plan', plan.id, { status: p.submit ? 'submitted' : 'draft', note: String(p.note || '').trim(), prepared_by: user.id, submitted_at: p.submit ? new Date() : plan.submitted_at || '' }, p.version); id = plan.id; Store.find('hr.workforce_plan_line', function (l) { return l.workforce_plan_id === id && !l.deleted_at; }).forEach(function (l) { tx.update('hr.workforce_plan_line', l.id, { deleted_at: new Date() }); }); }
+    else id = tx.insert('hr.workforce_plan', { fiscal_year: p.fy, department_code: p.dept, status: p.submit ? 'submitted' : 'draft', prepared_by: user.id, submitted_at: p.submit ? new Date() : '', note: String(p.note || '').trim() }).id;
+    lines.forEach(function (l) { tx.insert('hr.workforce_plan_line', Object.assign({ workforce_plan_id: id }, l)); });
+    if (p.submit) dtUsersWith_(user, 'hr.workforce_plan.approve').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Workforce plan ' + p.fy + ' for ' + ((Store.find('mdm.department', function (d) { return d.code === p.dept; })[0] || {}).name || p.dept) + ' waits for you.', 'workforce'); });
+  });
+  return apiWfHome_({ dept: p.dept, fy: p.fy }, user);
+}
+/** wf.decide {id, version, decision: approve | return, note}: management, never the preparer. */
+function apiWfDecide_(p, user) {
+  dtWfOn_(user); var x = Store.get('hr.workforce_plan', p.id), note = String(p.note || '').trim(); if (!x || x.company_id !== user.companyId || x.status !== 'submitted') throw new DtError('not_found', 'Nothing waiting');
+  if (x.prepared_by === user.id) throw new DtError('no_access', 'Someone other than the person who prepared it must decide');
+  if (['approve', 'return'].indexOf(p.decision) < 0) throw new DtError('invalid', 'Approve or send back'); if (p.decision === 'return' && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]);
+  Tx.run('workforce_decide', user, function (tx) { tx.update('hr.workforce_plan', x.id, { status: p.decision === 'approve' ? 'approved' : 'returned', decided_by: user.id, decided_at: new Date(), decision_note: note }, p.version); dtNotify_(tx, x.prepared_by, 'Workforce plan ' + x.fiscal_year + (p.decision === 'approve' ? ' approved.' : ' sent back: ' + note), 'workforce'); });
+  return apiWfHome_({ dept: x.department_code, fy: x.fiscal_year }, user);
+}

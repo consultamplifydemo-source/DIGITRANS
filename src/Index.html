@@ -2531,7 +2531,7 @@ function drawNotices() {
         ms('chevron_right', 'color:var(--quiet)') + '</div>';
     }).join('') + '</div>' : emptyCard('notifications', 'msg.none', 'Nothing yet')) + '</main>';
 }
-var NOTICE_PAGE = { reviews: 'reviews', training: 'training', batches: 'batches', transfers: 'transfers', adjustments: 'adjustments', credit_notes: 'creditNotes', debit_notes: 'debitNotes', request: 'requests', contracts: 'contracts', vendors: 'vendors', buy: 'buy', supplier_bill: 'pbills', dispute: 'disputes', payment: 'queue', returns: 'returns', dispose: 'dispose', checks: 'checks', approvals: 'approvals', verify_parties: 'verifyParties', stock_alerts: 'stockAlerts', employees: 'employees', org_chart: 'orgChart', profile_changes: 'profileChanges', my_profile: 'myProfile', my_attendance: 'attendance', team_attendance: 'teamAttendance', att_setup: 'attSetup', my_leave: 'leave', exits: 'exits', my_exit: 'myExit', payroll: 'payroll', my_pay: 'myPay' };
+var NOTICE_PAGE = { reviews: 'reviews', training: 'training', workforce: 'workforce', batches: 'batches', transfers: 'transfers', adjustments: 'adjustments', credit_notes: 'creditNotes', debit_notes: 'debitNotes', request: 'requests', contracts: 'contracts', vendors: 'vendors', buy: 'buy', supplier_bill: 'pbills', dispute: 'disputes', payment: 'queue', returns: 'returns', dispose: 'dispose', checks: 'checks', approvals: 'approvals', verify_parties: 'verifyParties', stock_alerts: 'stockAlerts', employees: 'employees', org_chart: 'orgChart', profile_changes: 'profileChanges', my_profile: 'myProfile', my_attendance: 'attendance', team_attendance: 'teamAttendance', att_setup: 'attSetup', my_leave: 'leave', exits: 'exits', my_exit: 'myExit', payroll: 'payroll', my_pay: 'myPay' };
 
 /* ---------------- request additions: urgency, non-catalogue lines, Purchase's actions ---------------- */
 function addFreeLine() { S.rqLines.push({ item_id: '', description: '', qty: 1, rate: '', line_kind: 'non_catalogue' }); drawReqLines(); var e = $('#rl_d' + (S.rqLines.length - 1)); if (e) e.focus(); }
@@ -6653,6 +6653,47 @@ function tnCancel() { var note = ask(T('field.why', 'Why'), ''); if (note === nu
 function tnFeedback() { var m = S.trs.mine; call('tr.feedback', { id: m.id, version: m.version, rating: S.rvRate && S.rvRate.trs, comment: v('tf_c') }, function (y) { S.trs = y; PAGES.trainingSession(); toast(T('msg.saved', 'Saved'), 'star'); }); }
 /** The training a person attended and what is due, on the employee page. */
 function tnHistoryLoad(id) { quietCall('tr.history', { employeeId: id }, function (d) { var el = $('#ef_people'); if (!el || !d.rows || (!d.rows.length && !d.due.length)) return; el.insertAdjacentHTML('beforeend', '<div class="card list"><b class="row">' + ms('school') + esc(I('training').caption) + '</b>' + d.due.map(function (x) { return kv(x.program, '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(tnT('due_short', 'Due')) + '</span>'); }).join('') + d.rows.map(function (x) { return kv(x.title + ' · ' + fdate(x.start), esc(stText(x.status)) + (x.score != null ? ' · ' + x.score : '') + (x.passed === false ? ' · ' + esc(tnT('not_passed', 'Not passed')) : '')); }).join('') + '</div>'); }); }
+/* ---------------- Drop 20.5: workforce plan and the department page ---------------- */
+function wpT(k, d) { return T('wp.' + k, d); }
+PAGES.workforce = function () { call('wf.home', { dept: S.wpDept || '', fy: S.wpFy || '' }, function (d) { S.wp = d; S.wpDept = d.dept; S.wpFy = d.fy; S.wpTab = S.wpTab || 'dept'; drawWorkforce(); }); };
+var WP_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
+function wpStat(icon, label, value, warn) { return '<div class="card" style="min-width:140px;flex:1"><span class="muted">' + ms(icon, 'font-size:18px') + ' ' + esc(label) + '</span><b style="font-size:22px' + (warn ? ';color:#9F1D1D' : '') + '">' + value + '</b></div>'; }
+function drawWorkforce() {
+  var d = S.wp, pg = d.page, t = S.wpTab, body = '';
+  var pick = (d.depts.length > 1 ? sel('wp_dept', T('field.department', 'Department'), d.depts.map(function (x) { return [x.id, x.name]; }), d.dept, 'dept', ' onchange="S.wpDept=this.value;PAGES.workforce()"') : '');
+  if (t === 'dept') body = '<div class="row wrap">' + wpStat('groups', wpT('people', 'People'), pg.people) + wpStat('person_add', wpT('vacant', 'Vacant places'), pg.vacant) + wpStat('logout', wpT('leaving', 'Leaving this year'), pg.leaving, pg.leaving > 0) +
+      wpStat('trending_down', wpT('attrition', 'Left in 12 months'), pg.leftYear + ' · ' + pg.attrition + '%', pg.attrition >= 15) + wpStat('fingerprint', wpT('present', 'Present this month'), pg.present == null ? '—' : pg.present + '%', pg.present != null && pg.present < 90) +
+      wpStat('event_busy', wpT('leave_days', 'Leave days this month'), pg.leaveDays) + wpStat('more_time', wpT('ot_hours', 'Overtime hours this month'), pg.otHours) + '</div>' +
+    '<div class="card list"><b class="row">' + ms('assignment') + esc(wpT('hiring', 'Hiring asked')) + '</b>' + (pg.hiring.length ? pg.hiring.map(function (r) { return kv(r.no + ' · ' + r.headcount + ' × ' + r.position, esc(stText(r.status)) + (r.stage ? ' · ' + esc(T('rec.waits_' + r.stage, r.stage)) : '')); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
+  else {
+    var p = d.plan, edit = d.can.edit;
+    body = sel('wp_fy', wpT('year', 'Year'), d.years.map(function (y) { return [y, y]; }), d.fy, 'fy', ' onchange="S.wpFy=this.value;PAGES.workforce()"') +
+      (p ? '<div class="banner' + (p.status === 'approved' ? ' good' : p.status === 'returned' ? ' bad' : '') + '">' + ms(p.status === 'approved' ? 'verified' : p.status === 'submitted' ? 'hourglass_top' : 'edit_note') + '<span class="grow"><b>' + esc(stText(p.status)) + '</b>' + (p.by ? ' · ' + esc(p.by) : '') + (p.decisionNote ? '<br>' + esc(p.decisionNote) : '') + '</span></div>' : '<span class="muted">' + esc(wpT('start_hint', 'Start from today: change the numbers you plan for the year and say why.')) + '</span>') +
+      d.rows.map(function (r) {
+        return '<div class="card" data-f="pl_' + r.designationId + '"><div class="row"><b class="grow">' + esc(r.title) + '</b><span class="chip">' + esc(wpT('now', 'Now')) + ' ' + r.now + '</span></div><span class="muted">' + esc(wpT('vacant', 'Vacant places')) + ' ' + r.vacant + ' · ' + esc(wpT('leaving', 'Leaving this year')) + ' ' + r.leaving + ' · ' + esc(wpT('expected', 'Expected to leave')) + ' ' + r.expected + '</span>' +
+          '<div class="form2">' + fld('pl_' + r.designationId, wpT('planned', 'At the end of the year'), r.planned, ' inputmode="numeric" oninput="wpLive()"' + (edit ? '' : ' disabled'), 'pl_' + r.designationId) +
+          sel('fm_' + r.designationId, wpT('from_month', 'From'), WP_MONTHS.map(function (m, i) { return [String(i + 1), m]; }), String(r.fromMonth), 'fm_' + r.designationId, (edit ? '' : ' disabled') + ' onchange="wpLive()"') +
+          fld('mc_' + r.designationId, wpT('monthly_cost', 'Cost a month per person (₹)'), r.monthlyCost, ' inputmode="decimal" oninput="wpLive()"' + (edit ? '' : ' disabled'), 'mc_' + r.designationId) + fld('rs_' + r.designationId, wpT('reason', 'Why'), r.reason, edit ? '' : ' disabled', 'rs_' + r.designationId) + '</div>' +
+          '<b id="wph_' + r.designationId + '"></b></div>';
+      }).join('') + '<div class="card list" id="wp_total"></div>' +
+      (edit ? fld('wp_note', T('field.note', 'Note'), p ? p.note : '', '', 'note') + '<div class="row wrap"><button class="btn ghost grow" onclick="wpSave(false)">' + ms('save') + esc(wpT('save', 'Save the plan')) + '</button><button class="btn grow" onclick="wpSave(true)">' + ms('send') + esc(wpT('submit', 'Send for approval')) + '</button></div>' : '') +
+      (d.can.decide ? '<div class="row wrap"><button class="btn ghost grow" onclick="wpDecide(\'return\')">' + ms('undo') + esc(wpT('send_back', 'Send back')) + '</button><button class="btn grow" onclick="wpDecide(\'approve\')">' + ms('verified') + esc(wpT('approve', 'Approve the plan')) + '</button></div>' : '');
+  }
+  $('#app').innerHTML = bar(I('workforce').caption, 'groups_3', true) + '<main>' + pick + '<div class="chips" role="group">' + [['dept', 'domain', wpT('dept', 'My department')], ['plan', 'groups_3', wpT('plan', 'Plan for the year')]].map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="S.wpTab=\'' + x[0] + '\';drawWorkforce()">' + ms(x[1], 'font-size:20px') + esc(x[2]) + '</button>'; }).join('') + '</div>' + body + '</main>';
+  if (t === 'plan') wpLive();
+}
+/** Hires needed and the year's cost, as the numbers are typed. */
+function wpLive() {
+  var d = S.wp, tp = 0, th = 0, tc = 0, noCost = false;
+  d.rows.forEach(function (r) { var n = Number(v('pl_' + r.designationId)) || 0, m = Number(v('fm_' + r.designationId)) || 1, c = v('mc_' + r.designationId), hires = Math.max(0, n - r.now + r.leaving + r.expected), yc = c === '' ? null : Math.round(n * Number(c) * (13 - m)); tp += n; th += hires; if (yc == null) noCost = true; else tc += yc;
+    var el = $('#wph_' + r.designationId); if (el) el.innerHTML = esc(wpT('hires', 'Hires needed')) + ' ' + hires + (yc == null ? '' : ' · ' + esc(wpT('year_cost', 'Cost for the year')) + ' ' + money(yc)); });
+  var t = $('#wp_total'); if (t) t.innerHTML = kv(wpT('now', 'Now'), String(d.total.now)) + kv(wpT('planned', 'At the end of the year'), String(tp)) + kv(wpT('hires', 'Hires needed'), String(th)) + kv(wpT('year_cost', 'Cost for the year'), noCost ? '—' : money(tc));
+}
+function wpSave(submit) {
+  var d = S.wp; if (submit && !confirm(wpT('submit_sure', 'Send the plan for approval?'))) return;
+  call('wf.save', { dept: d.dept, fy: d.fy, version: d.plan ? d.plan.version : undefined, note: v('wp_note'), submit: submit, lines: d.rows.map(function (r) { return { designationId: r.designationId, planned: v('pl_' + r.designationId), fromMonth: v('fm_' + r.designationId), monthlyCost: v('mc_' + r.designationId), reason: v('rs_' + r.designationId) }; }) }, function (x) { S.wp = x; drawWorkforce(); toast(submit ? wpT('sent', 'Sent for approval') : T('msg.saved', 'Saved'), 'groups_3'); });
+}
+function wpDecide(decision) { var note = decision === 'return' ? ask(T('field.why', 'Why'), '') : ''; if (note === null) return; call('wf.decide', { id: S.wp.plan.id, version: S.wp.plan.version, decision: decision, note: note }, function (x) { S.wp = x; drawWorkforce(); toast(T('msg.saved', 'Saved'), 'verified'); }); }
 /* ---------------- work sites ---------------- */
 PAGES.workSites = function () { call('worksites.list', {}, function (d) { S.ws = d; drawWorkSites(); }); };
 function drawWorkSites() {

@@ -1584,6 +1584,24 @@ var HELP_TOPICS = [
     tips: ['Training history shows on each employee\'s page.', 'Reviews and training go together: what to improve in a review is a good reason to nominate someone.'],
     rel: ['reviews', 'employees', 'my_profile'] },
 
+  { id: 'workforce', g: 'hr', tiles: ['workforce'], icon: 'groups_3', pages: ['workforce'], t: 'Workforce plan', by: ['hr.workforce_plan.approve'],
+    kw: 'workforce headcount plan forecast attrition vacancy hiring department head manpower budget cost',
+    sum: 'For each department head: how the department stands today, and how many people it needs next year, with what it will cost.',
+    steps: [
+      ['My department', 'See today\'s people, vacant places, who is leaving this year (notice or a fixed term ending), how many left in the last 12 months, attendance, leave and overtime this month, and the hiring asked.'],
+      ['Plan for the year', 'Pick the year. For each designation the plan starts from today; change At the end of the year, the month it starts and the cost a month per person, and say why.'],
+      ['Read the forecast', 'Hires needed = planned − today + people leaving + those expected to leave at last year\'s rate. The cost for the year adds up as you type.'],
+      ['Send for approval', 'Tap Send for approval. The owner or the General Manager approves it or sends it back with a reason.'],
+      ['Hire', 'Once approved, ask to hire under Recruitment for the positions you planned.']
+    ],
+    ifs: [
+      ['I cannot see the Workforce plan tile', 'It shows to department heads (for their own department), HR and management, once DigiTrans has switched workforce planning on.'],
+      ['The cost is blank', 'The cost a month comes from the middle of the designation\'s salary band, for people who may see salary bands. Type it in otherwise.'],
+      ['A button is missing', 'Save the plan and Send for approval show to the department head and HR while the plan is a draft or sent back. Approve and Send back show to the owner and the General Manager while it waits, never to the person who prepared it.', ['*right']]
+    ],
+    tips: ['A high number left in 12 months is worth asking about: staff feedback and exit interviews say why.'],
+    rel: ['recruitment', 'org_chart', 'team_attendance'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -2904,7 +2922,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
