@@ -184,7 +184,8 @@ var HELP_TOPICS = [
       ['What comes here?', 'Discounts above a limit, prices below the floor, credit releases, requests and purchase orders above an amount, order amendments, emergency purchases recorded afterwards, stock count corrections, scrap, document waivers for parties, and new positions.'],
       ['The document was changed after I was asked', 'The change cancels the request, and a new one is raised for the changed document.'],
       ['I was away', 'A request that waits too long sends reminders and then moves to the next level.'],
-      ['Approving several at once', 'When more than one request waits, each has a tick box: tick the ones you are happy with and tap Approve the ticked. They are approved one after another, each with the same checks as its own Approve button and with any comment you typed under it. If one cannot be approved, the rest stop and the reason is shown. Rejecting and sending back are still done one at a time.', ['approvals:ap.bulk', 'approvals:ap.tick']]
+      ['Approving several at once', 'When more than one request waits, each has a tick box: tick the ones you are happy with and tap Approve the ticked. They are approved one after another, each with the same checks as its own Approve button and with any comment you typed under it. If one cannot be approved, the rest stop and the reason is shown. Rejecting and sending back are still done one at a time.', ['approvals:ap.bulk', 'approvals:ap.tick']],
+      ['Which request has waited longest', 'Requests waiting for you come the oldest first, each marked with how long it has waited (Since today, Waiting 1 day, Waiting 3 days). Overdue in red means its reminder time has passed: it may go up to the next person soon, so decide it first.', []]
     ],
     rel: ['settings', 'order', 'buy'] },
 

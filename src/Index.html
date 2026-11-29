@@ -1327,6 +1327,8 @@ function rowBtn(onclick, iconName, bg, fg, body, right) {
     '<span style="width:44px;height:44px;border-radius:12px;background:' + bg + ';color:' + fg + ';display:flex;align-items:center;justify-content:center;flex:none">' + ms(iconName) + '</span>' +
     '<span class="grow">' + body + '</span>' + (right || '') + '</button>';
 }
+/** Drop 19.50: '1 day late', '6 days late' */
+function daysLate(n) { return n === 1 ? T('bl.day_late', '1 day late') : T('bl.days_late', '{n} days late').replace('{n}', n); }
 function isoDay(d) { var x = new Date(d); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
 /* A date with the time of the event; a calendar date (midnight) shows as a date. */
 function fdate(d) {
@@ -1469,9 +1471,8 @@ function loadOrders() {
   var st = ORDER_FILTERS.filter(function (x) { return x[0] === S.oFilter; })[0][2];
   document.querySelectorAll('.chips button').forEach(function (b, i) { b.className = ORDER_FILTERS[i][0] === S.oFilter ? 'on' : ''; });
   call('orders.list', { q: v('oq'), status: st, late: S.oFilter === 'late', archived: !!S.oArch }, function (rows) {
-    var lateT = T('bl.days_late', '{n} days late');
     $('#olist').innerHTML = rows.length ? rows.map(function (o) {
-      return rowBtn('openOrder(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', o.archived ? 'inventory_2' : 'receipt', o.archived ? '#ECEDE8' : 'var(--brand-tint)', o.archived ? '#3A3F3C' : 'var(--brand)', archChip(o.archived) + '<b>' + esc(o.customer) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status) + (o.lateDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(lateT.replace('{n}', o.lateDays)) + '</span>' : ''), '<b>' + money(o.total) + '</b>');
+      return rowBtn('openOrder(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', o.archived ? 'inventory_2' : 'receipt', o.archived ? '#ECEDE8' : 'var(--brand-tint)', o.archived ? '#3A3F3C' : 'var(--brand)', archChip(o.archived) + '<b>' + esc(o.customer) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status) + (o.lateDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(daysLate(o.lateDays)) + '</span>' : ''), '<b>' + money(o.total) + '</b>');
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
@@ -1631,8 +1632,10 @@ PAGES.approvals = function () { call('approvals.list', {}, function (rows) { S.a
 function drawApprovals() {
   var rows = S.appr;
   var bulk = rows.filter(function (a) { return !a.recommend; }).length > 1;   /* Drop 19.32 */
+  var waitT = T('ap.waiting_days', 'Waiting {n} days'), todayT = T('ap.waiting_today', 'Since today'), lateT = T('ap.past_due', 'overdue');   /* Drop 19.53 */
+  var waitChip = function (a) { return ' <span class="chip"' + (a.pastDue ? ' style="background:#FDECEA;color:#9F1D1D"' : '') + '>' + ms('schedule', 'font-size:16px') + esc((a.waitDays === 1 ? T('ap.waiting_day', 'Waiting 1 day') : a.waitDays ? waitT.replace('{n}', a.waitDays) : todayT) + (a.pastDue ? ' · ' + lateT : '')) + '</span>'; };
   $('#app').innerHTML = bar(T('page.approvals', 'Waiting for you'), 'thumb_up', true) + '<main>' + (bulk ? '<button class="btn" id="ap_bulk" onclick="apBulk()" disabled>' + ms('done_all') + esc(T('ap.bulk', 'Approve the ticked')) + ' <span id="ap_n"></span></button>' : '') + (rows.length ? rows.map(function (a, i) {
-    return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.title) + '</b><br><span class="muted">' + esc(a.waiver ? opt(a.order.kind || '') || a.order.no : a.order.no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
+    return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.title) + '</b>' + waitChip(a) + '<br><span class="muted">' + esc(a.waiver ? opt(a.order.kind || '') || a.order.no : a.order.no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
       '<div class="row">' + ms('storefront', 'color:#8A3B0B') + '<b>' + esc(a.order.customer) + '</b></div>' +
       (a.reason ? '<div class="banner bad">' + ms(a.waiver ? 'gpp_maybe' : a.expiry ? 'event_busy' : 'credit_card_off') + '<span>' + esc(a.reason) + '</span></div>' : '') +
       ((a.waiver || a.expiry) ? '<button class="linkbtn" onclick="openParty(\'' + a.party.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + ' · ' + esc(a.order.customer) + '</button>' : '') +
@@ -1714,9 +1717,8 @@ PAGES.bills = function () {
 };
 function loadBills() {
   call('invoices.list', { q: v('bq'), archived: !!S.bArch, overdue: !!S.bOver }, function (rows) {
-    var lateT = T('bl.days_late', '{n} days late');
     $('#blist').innerHTML = (S.bOver && rows.length ? '<div class="banner bad"><b class="grow">' + esc(T('bl.overdue', 'Overdue')) + ': ' + rows.length + '</b><b>' + money(rows.reduce(function (t, b) { return t + (b.balance || 0); }, 0)) + '</b></div>' : '') + (rows.length ? rows.map(function (b) {
-      return rowBtn('openBill(\'' + b.id + '\'' + (b.archived ? ',true' : '') + ')', 'receipt_long', '#F1E8F7', '#5B2C83', archChip(b.archived) + '<b>' + esc(b.customer) + '</b><br><span class="muted">' + esc(b.no) + ' · ' + fdate(b.date) + '</span><br>' + stChip(b.paid === 'settled' ? 'settled' : b.status) + (b.overdueDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(lateT.replace('{n}', b.overdueDays)) + '</span>' : ''),
+      return rowBtn('openBill(\'' + b.id + '\'' + (b.archived ? ',true' : '') + ')', 'receipt_long', '#F1E8F7', '#5B2C83', archChip(b.archived) + '<b>' + esc(b.customer) + '</b><br><span class="muted">' + esc(b.no) + ' · ' + fdate(b.date) + '</span><br>' + stChip(b.paid === 'settled' ? 'settled' : b.status) + (b.overdueDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(daysLate(b.overdueDays)) + '</span>' : ''),
         '<span style="text-align:right"><b>' + money(b.total) + '</b>' + (b.balance ? '<br><span class="muted">' + esc(T('field.due', 'Due')) + ' ' + money(b.balance) + '</span>' : '') + '</span>');
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>');
   });
@@ -2034,8 +2036,7 @@ PAGES.buy = function () {
 };
 function loadPos() {
   call('po.list', { q: v('poq'), status: S.poFilter === 'open' ? 'open' : '', late: S.poFilter === 'late', archived: !!S.poArch }, function (rows) {
-    var lateT = T('bl.days_late', '{n} days late');
-    $('#polist').innerHTML = rows.length ? rows.map(function (o) { return rowBtn('openPo(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', 'shopping_bag', '#E4ECF8', '#1D4E89', archChip(o.archived) + '<b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status) + (o.lateDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(lateT.replace('{n}', o.lateDays)) + '</span>' : ''), '<b>' + money(o.total) + '</b>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
+    $('#polist').innerHTML = rows.length ? rows.map(function (o) { return rowBtn('openPo(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', 'shopping_bag', '#E4ECF8', '#1D4E89', archChip(o.archived) + '<b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status) + (o.lateDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(daysLate(o.lateDays)) + '</span>' : ''), '<b>' + money(o.total) + '</b>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
 /** Drop 19.34: a new draft purchase order to the same vendor with the same items, quantities and rates (rates can be changed). */

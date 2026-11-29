@@ -505,7 +505,9 @@ function apiApprovals_(p, user) {
       order: { id: o.id, no: o.so_no, customer: dtParty_(o.customer_party_id).name, total: dtNum_(o.total_value), status: o.status },
       reason: tt.code === 'credit_hold_release' ? dtCreditCheck_(user, Object.assign({}, o, { credit_check: '' })) : null,
       lines: lines.map(function (l) { return { item: (items[l.item_id] || {}).name, qty: dtNum_(l.qty), list: dtNum_(l.list_rate), pct: dtNum_(l.manual_discount_pct), net: dtNum_(l.net_rate) }; }) };
-  }).filter(function (x) { return ['submitted', 'in_review'].indexOf((Store.get('wf.approval_request', Store.get('wf.approval_step', x.stepId).approval_request_id) || {}).status) >= 0; });
+  }).filter(function (x) { return ['submitted', 'in_review'].indexOf((Store.get('wf.approval_request', Store.get('wf.approval_step', x.stepId).approval_request_id) || {}).status) >= 0; })
+    .map(function (x) { var now = new Date(); x.waitDays = x.at ? Math.max(0, Math.floor((now - new Date(x.at)) / 864e5)) : 0; x.pastDue = !!(x.due && new Date(x.due) < now); return x; })   // Drop 19.53: how long it has waited
+    .sort(function (a, b) { return new Date(a.at || 0) - new Date(b.at || 0); });   // the oldest first
 }
 
 function apiApprovalDecide_(p, user) {
