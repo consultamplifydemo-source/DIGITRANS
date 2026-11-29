@@ -1435,7 +1435,7 @@ function archiveNow(i) {
 
 /* ---------------- orders ---------------- */
 S.oFilter = 'open';
-var ORDER_FILTERS = [['open', 'pending_actions', 'draft,awaiting_approval,credit_hold,confirmed,part_delivered,delivered'], ['waiting', 'hourglass_top', 'awaiting_approval,credit_hold'], ['done', 'task_alt', 'invoiced,closed'], ['all', 'list', '']];
+var ORDER_FILTERS = [['open', 'pending_actions', 'draft,awaiting_approval,credit_hold,confirmed,part_delivered,delivered'], ['waiting', 'hourglass_top', 'awaiting_approval,credit_hold'], ['late', 'schedule', 'confirmed,part_delivered'], ['done', 'task_alt', 'invoiced,closed'], ['all', 'list', '']];   // Drop 19.52: late
 PAGES.orders = function () {
   var f = ORDER_FILTERS.map(function (x) { return '<button class="' + (S.oFilter === x[0] ? 'on' : '') + '" onclick="S.oFilter=\'' + x[0] + '\';loadOrders()">' + ms(x[1], 'font-size:20px') + esc(x[0] === 'waiting' ? I('waiting').caption : T('filter.' + x[0], x[0])) + '</button>'; }).join('');
   $('#app').innerHTML = bar(I('order').caption, 'add_shopping_cart', true) + '<main><div id="icord"></div><div id="otarget"></div>' + searchBar('oq', 'debounce(loadOrders)', 'openOrder()') +
@@ -1468,15 +1468,16 @@ function icOrderBanner(o) {
 function loadOrders() {
   var st = ORDER_FILTERS.filter(function (x) { return x[0] === S.oFilter; })[0][2];
   document.querySelectorAll('.chips button').forEach(function (b, i) { b.className = ORDER_FILTERS[i][0] === S.oFilter ? 'on' : ''; });
-  call('orders.list', { q: v('oq'), status: st, archived: !!S.oArch }, function (rows) {
+  call('orders.list', { q: v('oq'), status: st, late: S.oFilter === 'late', archived: !!S.oArch }, function (rows) {
+    var lateT = T('bl.days_late', '{n} days late');
     $('#olist').innerHTML = rows.length ? rows.map(function (o) {
-      return rowBtn('openOrder(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', o.archived ? 'inventory_2' : 'receipt', o.archived ? '#ECEDE8' : 'var(--brand-tint)', o.archived ? '#3A3F3C' : 'var(--brand)', archChip(o.archived) + '<b>' + esc(o.customer) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status), '<b>' + money(o.total) + '</b>');
+      return rowBtn('openOrder(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', o.archived ? 'inventory_2' : 'receipt', o.archived ? '#ECEDE8' : 'var(--brand-tint)', o.archived ? '#3A3F3C' : 'var(--brand)', archChip(o.archived) + '<b>' + esc(o.customer) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status) + (o.lateDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(lateT.replace('{n}', o.lateDays)) + '</span>' : ''), '<b>' + money(o.total) + '</b>');
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
 function openOrder(id, arch) {
   call('orders.get', { id: id || null, archived: !!arch }, function (d) {
-    S.ord = d; S.ordPo = null; S.ordFx = d.order && d.order.currency ? { cur: d.order.currency, rate: d.order.fxRate } : null; S.ordInc = d.order ? !!d.order.taxInclusive : !!d.inclusiveDefault; S.gateNext = d.order && d.order.status === 'draft' ? 'send' : '';
+    S.ord = d; S.ordPo = null; S.ordBy = null; S.ordFx = d.order && d.order.currency ? { cur: d.order.currency, rate: d.order.fxRate } : null; S.ordInc = d.order ? !!d.order.taxInclusive : !!d.inclusiveDefault; S.gateNext = d.order && d.order.status === 'draft' ? 'send' : '';
     S.ordLines = d.order ? d.order.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, manual_discount_pct: l.manual_discount_pct, price: l.fxAmount == null && l.entered_price !== '' && l.entered_price != null ? Number(l.entered_price) : undefined, amount: l.fxAmount != null ? l.fxAmount : undefined }; }) : [];
     go('orderForm');
   });
@@ -1493,7 +1494,7 @@ PAGES.orderForm = function () {
   else if (o && o.approval === 'rejected' && o.status === 'draft') banner = '<div class="banner bad">' + ms('thumb_down', 'font-size:28px') + '<span class="grow"><b>' + esc(T('msg.rejected', 'Rejected')) + '</b></span></div>';
   else if (o && ['confirmed', 'part_delivered', 'delivered', 'invoiced'].indexOf(o.status) >= 0) banner = '<div class="banner good">' + ms('check_circle', 'font-size:28px') + '<span class="grow"><b>' + esc(T('status.' + o.status, o.status)) + '</b></span>' + stChip(o.credit === 'overridden' ? 'credit_hold' : o.status) + '</div>';
   if (!edit) {
-    $('#app').innerHTML = head + banner + icOrderBanner(o) + '<div class="card"><div class="row">' + ms('storefront') + '<b class="grow">' + esc(o.customer) + '</b>' + stChip(o.status) + '</div><span class="muted">' + fdate(o.date) + (o.po ? ' · PO ' + esc(o.po) : '') + '</span></div>' +
+    $('#app').innerHTML = head + banner + icOrderBanner(o) + '<div class="card"><div class="row">' + ms('storefront') + '<b class="grow">' + esc(o.customer) + '</b>' + stChip(o.status) + '</div><span class="muted">' + fdate(o.date) + (o.po ? ' · PO ' + esc(o.po) : '') + (o.lines[0] && o.lines[0].promised_date ? ' · ' + esc(T('so.deliver_by', 'Deliver by')) + ' ' + fdate(isoDay(o.lines[0].promised_date)) : '') + '</span></div>' +
       '<div class="card list">' + o.lines.map(function (l) {
         return '<div class="item">' + ms('inventory_2', 'color:#3A3F3C') + '<span class="grow"><b>' + esc(l.item) + '</b><br><span class="muted">' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? ' (= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + ')' : '') + ' × ' + money(l.net_rate) + (l.manual_discount_pct ? ' (−' + l.manual_discount_pct + '%)' : '') + ' · GST ' + l.gst + '%</span><br>' +
           '<span class="muted">' + ms('lock', 'font-size:16px') + ' ' + l.reserved + ' · ' + ms('local_shipping', 'font-size:16px') + ' ' + l.delivered + ' · ' + ms('receipt_long', 'font-size:16px') + ' ' + l.invoiced + '</span></span><b>' + money(l.line_amount !== '' && l.line_amount != null ? l.line_amount : r2(l.qty * l.net_rate)) + '</b></div>';
@@ -1507,7 +1508,8 @@ PAGES.orderForm = function () {
   $('#app').innerHTML = head + banner + icOrderBanner(o) + '<div class="card">' +
     sel('o_cust', T('field.customer', 'Customer'), [['', '—']].concat(d.customers.map(function (c) { return [c.id, c.name + (c.city ? ' · ' + c.city : '') + (c.credit !== 'open' ? ' ⚠' : '')]; })), cid, 'customerId', ' onchange="S.ordCust=this.value;drawOrderLines()"') +
     (d.canNewCustomer ? addLink('person_add', T('action.new_customer', 'Customer not in the list? Add it'), 'soQuickCustomer()') : '') +
-    fld('o_po', T('field.customer_po', 'Customer PO number'), S.ordPo != null ? S.ordPo : o ? o.po : '', '', 'customer_po_no') + fxPick('o', d.fx, ordCur(), S.ordFx ? S.ordFx.rate : '', 'ordFxSet') + '</div>' +
+    fld('o_po', T('field.customer_po', 'Customer PO number'), S.ordPo != null ? S.ordPo : o ? o.po : '', '', 'customer_po_no') +
+    fld('o_by', T('so.deliver_by', 'Deliver by'), S.ordBy != null ? S.ordBy : o && o.lines && o.lines[0] && o.lines[0].promised_date ? isoDay(o.lines[0].promised_date) : '', ' type="date"', 'promised_date') +   /* Drop 19.52 */ fxPick('o', d.fx, ordCur(), S.ordFx ? S.ordFx.rate : '', 'ordFxSet') + '</div>' +
     (d.items.some(function (i) { return !(i.taxOk && i.rate != null); }) ? '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(T('msg.not_sellable', 'Not listed until Accounts checks the GST rate and a selling rate is set')) + ': ' + esc(d.items.filter(function (i) { return !(i.taxOk && i.rate != null); }).map(function (i) { return i.name; }).slice(0, 8).join(', ')) + '</span>' : '') +
     '<div class="card"><b class="row">' + ms('inventory_2') + esc(I('item').caption) + (d.myLimit != null ? '<span class="grow"></span><span class="chip">' + ms('sell', 'font-size:16px') + ' ≤ ' + d.myLimit + '%</span>' : '') + '</b>' +
     '<label class="check" style="display:' + (ordCur() ? 'none' : 'flex') + ';gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="o_inc" style="width:24px;height:24px"' + (S.ordInc ? ' checked' : '') + ' onchange="S.ordInc=this.checked;drawOrderLines()"><span>' + esc(T('field.tax_inclusive', 'Include taxes in the final amount')) + '</span></label>' +
@@ -1607,10 +1609,10 @@ function sumCard(taxable, tax, total, inter, cur) {
 function saveOrder(confirmIt) {
   var o = S.ord.order || {};
   var p = { id: o.id || null, version: o.version, customerId: v('o_cust'), customer_po_no: v('o_po'), tax_inclusive: !!S.ordInc && !ordCur(), currency: ordCur(), fx_rate: S.ordFx ? S.ordFx.rate : '', confirm: !!confirmIt,
-    lines: S.ordLines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || (itemOf(l.item_id) || {}).uom, manual_discount_pct: l.manual_discount_pct || 0, price: l.price != null ? l.price : '', amount: l.amount != null ? l.amount : '' }; }) };
+    lines: S.ordLines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || (itemOf(l.item_id) || {}).uom, manual_discount_pct: l.manual_discount_pct || 0, price: l.price != null ? l.price : '', amount: l.amount != null ? l.amount : '', promised_date: $('#o_by') ? v('o_by') : '' }; }) };
   call('orders.save', p, function (d) {
     var keep = { customers: S.ord.customers, items: S.ord.items, branchState: S.ord.branchState, myLimit: S.ord.myLimit, canCreate: S.ord.canCreate, canConfirm: S.ord.canConfirm, canCancel: S.ord.canCancel, lut: S.ord.lut, fx: S.ord.fx, inclusiveDefault: S.ord.inclusiveDefault };
-    S.ord = Object.assign(d, keep); S.ordCust = null; S.ordPo = null;
+    S.ord = Object.assign(d, keep); S.ordCust = null; S.ordPo = null; S.ordBy = null;
     var res = d.result || {};
     if (res.status === 'awaiting_approval') toast(msgN('msg.discount_approval', res.n), 'hourglass_top');
     else if (res.status === 'credit_hold') toast(T('msg.over_credit', 'On credit hold'), 'credit_card_off');
@@ -9967,7 +9969,7 @@ function fxPick(pre, fx, cur, rate, change) {
   return '<div class="form2">' + sel(pre + '_cur', fxT('currency', 'Currency'), [['', fxT('inr', 'Rupees (INR)')]].concat(fx.currencies.map(function (c) { return [c[0], c[0] + ' · ' + c[1]]; })), cur || '', 'currency', ' onchange="' + change + '(true)"') + (cur ? fld(pre + '_rate', fxT('rate', 'Rupees for one') + ' ' + cur, rate || '', ' inputmode="decimal" onchange="' + change + '(false)"', 'fx_rate') : '') + '</div>';
 }
 function ordFxSet(picked) {
-  var c = v('o_cur'), old = S.ordFx; S.ordPo = v('o_po');
+  var c = v('o_cur'), old = S.ordFx; S.ordPo = v('o_po'); if ($('#o_by')) S.ordBy = v('o_by');
   S.ordFx = c ? { cur: c, rate: picked ? (S.ord.fx.rates[c] || '') : Number(v('o_rate')) || '' } : null;
   if (picked) { S.ordInc = false; S.ordLines.forEach(function (l) { delete l.price; delete l.amount; }); }   // prices of one currency mean nothing in another
   if (picked && c && !S.ordFx.rate && old === undefined) toast(fxT('no_rate', 'Enter a rate first'), 'currency_exchange');

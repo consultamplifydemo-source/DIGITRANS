@@ -3988,6 +3988,7 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("so.deliver_by", "Deliver by", "डिलीवरी इस तारीख तक", "ഈ തീയതിക്കകം എത്തിക്കുക"),
  ("filter.late", "Late", "देर से", "വൈകിയവ"),
  ("bl.overdue", "Overdue", "बकाया समय पार", "കാലാവധി കഴിഞ്ഞത്"),
  ("bl.days_late", "{n} days late", "{n} दिन देर", "{n} ദിവസം വൈകി"),

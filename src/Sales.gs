@@ -135,11 +135,21 @@ function dtLevelFor_(rules, pct) {
 function apiOrders_(p, user) {
   var q = String(p.q || '').toLowerCase().trim();
   var parties = {}; Store.all('mdm.party').forEach(function (x) { parties[x.id] = x; });
-  return Store.find('sales.sales_order', function (o) { return o.company_id === user.companyId && (!p.status || String(p.status).split(',').indexOf(o.status) >= 0); })
-    .map(function (o) {
-      return { id: o.id, no: o.so_no, date: o.order_date, customer: (parties[o.customer_party_id] || {}).name, total: dtNum_(o.total_value), status: o.status, credit: o.credit_check, archived: !!o._archived };
-    }).filter(function (r) { return !q || [r.no, r.customer].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; }); })
-    .sort(function (a, b) { return String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
+  var rows = Store.find('sales.sales_order', function (o) { return o.company_id === user.companyId && (!p.status || String(p.status).split(',').indexOf(o.status) >= 0); }), late = dtSoLate_(rows);
+  return rows.map(function (o) {
+      return { id: o.id, no: o.so_no, date: o.order_date, customer: (parties[o.customer_party_id] || {}).name, total: dtNum_(o.total_value), status: o.status, credit: o.credit_check, archived: !!o._archived, lateDays: late[o.id] || 0 };
+    }).filter(function (r) { return (!q || [r.no, r.customer].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; })) && (!p.late || r.lateDays > 0); })
+    .sort(function (a, b) { return p.late ? b.lateDays - a.lateDays : String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
+}
+/** Drop 19.52: confirmed or part-delivered orders with goods still to send after the day promised: days since the earliest such line's date. */
+function dtSoLate_(orders) {
+  var today = dtDay_(), want = {}, out = {};
+  orders.forEach(function (o) { if (o.status === 'confirmed' || o.status === 'part_delivered') want[o.id] = o; });
+  if (!Object.keys(want).length) return out;
+  Store.find('sales.so_line', function (l) { return want[l.sales_order_id] && !l.deleted_at && l.promised_date && dtNum_(l.delivered_qty) < dtNum_(l.qty) - 1e-9; }).forEach(function (l) {
+    var d = Math.round((today - dtDay_(l.promised_date)) / 864e5); if (d > 0 && d > (out[l.sales_order_id] || 0)) out[l.sales_order_id] = d;
+  });
+  return out;
 }
 
 function dtOrderLookups_(user) {
