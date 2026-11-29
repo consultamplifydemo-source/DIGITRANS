@@ -1,0 +1,43 @@
+// Drop 21.8: patient records. The Doctor and Nurse job roles are switched on; Dr Anita is a doctor and Rani a nurse. Rani adds Sharma
+// (born 10 May 1980, O+, allergic to penicillin): the sheet and the edit log hold none of it in plain text. Rani records the vitals;
+// Dr Anita writes the diagnosis and two medicines and closes the visit; a closed visit cannot change. Asha in sales sees nothing.
+const { check, signInAs, done } = require('./lib.js');
+const sales19 = require('./sales19.js');
+const uikit = require('./uikit.js');
+(async () => {
+  const s = sales19('218'), { ok, tok, dt } = s;
+  ok(api('modules.apply', { changes: ['APT', 'PAT'].map(c => ({ code: c, on: true })) }, dt), 'mods');
+  ok(api('jobroles.apply', { changes: [{ code: 'DOCTOR', on: true }, { code: 'NURSE', on: true }], reason: 'Clinic opens' }, dt), 'jr');
+  const mk = (name, login, role, pin) => { const u = ok(api('users.save', { name, login, roles: [role] }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
+  const doc = mk('Dr Anita', 'anita218@demo.in', 'DOCTOR', '602218'), nurse = mk('Rani', 'rani218@demo.in', 'NURSE', '613218');
+  check('sales cannot open patient records', !api('pat.home', {}, tok.exec).ok);
+  let r = ok(api('pat.save', { partyId: s.cust.partyId, sex: 'male', dob: '1980-05-10', blood: 'O+', allergies: 'Penicillin', conditions: 'Diabetes' }, nurse), 'p');
+  check('the record: 46 years, O+, allergic to penicillin', r.age === 46 && r.blood === 'O+' && r.allergies === 'Penicillin' && r.conditions === 'Diabetes', r);
+  const row = Store.get('ops.patient', r.id), plain = JSON.stringify(row) + JSON.stringify(Store.all('wf.audit_log'));
+  check('sealed: the sheet and the edit log hold none of it in plain text', /^enc1:/.test(row.sealed) && plain.indexOf('Penicillin') < 0 && plain.indexOf('1980-05-10') < 0);
+  let v = ok(api('pat.visit', { patientId: r.id }, nurse), 'v');
+  v = ok(api('pat.visit', { id: v.id, version: Store.get('ops.patient_visit', v.id).version, vitals: { bp: '130/85', pulse: '78', temp: '99.1' }, complaint: 'Fever for two days' }, nurse), 'v2');
+  check('the nurse records the vitals', v.vitals.bp === '130/85' && v.complaint === 'Fever for two days' && v.status === 'open');
+  const base = { id: v.id, vitals: v.vitals, complaint: v.complaint };
+  check('a visit is not closed without a diagnosis', !api('pat.visit', Object.assign({ version: Store.get('ops.patient_visit', v.id).version, close: true }, base), doc).ok);
+  v = ok(api('pat.visit', Object.assign({ version: Store.get('ops.patient_visit', v.id).version, notes: 'Throat red', diagnosis: 'Viral fever', prescription: [{ medicine: 'Paracetamol 650', dose: '1-0-1 after food', days: '3' }, { medicine: 'ORS', dose: 'as needed', days: '2' }, { medicine: '' }], close: true }, base), doc), 'v3');
+  check('Dr Anita closes it: viral fever, two medicines', v.status === 'closed' && v.diagnosis === 'Viral fever' && v.prescription.length === 2 && v.by === 'Dr Anita');
+  check('a closed visit cannot change', !api('pat.visit', Object.assign({ version: Store.get('ops.patient_visit', v.id).version, diagnosis: 'x' }, base), doc).ok);
+  check('the visit is sealed too', Store.get('ops.patient_visit', v.id).sealed.indexOf('Viral') < 0);
+  r = ok(api('pat.get', { id: r.id }, doc), 'g');
+  check('the history shows it', r.visits.length === 1 && r.visits[0].diagnosis === 'Viral fever' && r.visits[0].medicines === 2);
+  const n = s.customer('Nair', '9847218002');
+  const v2 = ok(api('pat.visit', { partyId: n.partyId }, doc), 'walkin');
+  check('a customer walking in becomes a patient with the visit', v2.patient.name === 'Nair' && Store.find('ops.patient', x => x.party_id === n.partyId).length === 1);
+  const k = await uikit('218');
+  ok(api('user.language', { lang: 'hi' }, doc), 'hi');
+  await k.signIn('anita218@demo.in', '602218'); await k.go('patients', 1500);
+  let txt = await k.text();
+  check('Patients (Hindi): Sharma, 46, O+, the allergy shown', txt.includes('मरीज़ जोड़ें') && txt.includes('Sharma') && txt.includes('O+') && txt.includes('Penicillin'), txt.slice(0, 400));
+  check('fits a phone', await k.fits()); await k.shot('1-patients');
+  await k.p.evaluate(id => patVisitOpen(id), v.id); await k.p.waitForTimeout(800);
+  const vals = await k.p.evaluate(() => [v('rx_m0'), v('pv_diag'), document.getElementById('pv_diag').disabled]);
+  check('the closed visit shows its prescription, read-only', vals[0] === 'Paracetamol 650' && vals[1] === 'Viral fever' && vals[2] === true, vals);
+  check('fits a phone (visit)', await k.fits()); await k.shot('2-visit');
+  done(); process.exit(process.exitCode || 0);
+})();

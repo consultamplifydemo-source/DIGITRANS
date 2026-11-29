@@ -136,6 +136,7 @@ var TILES = [
   { a: 'kitchen', p: 'ops.kitchen_order.view', mod: 'KOT', g: 'sales', page: 'kitchen' },   // Drop 21.5
   { a: 'bookings', p: 'ops.booking.view', mod: 'RES', g: 'sales', page: 'bookings' },   // Drop 21.6
   { a: 'appointments', p: 'ops.appointment.view', mod: 'APT', g: 'sales', page: 'appointments' },   // Drop 21.7
+  { a: 'patients', p: 'ops.patient.view', mod: 'PAT', g: 'sales', page: 'patients' },   // Drop 21.8
   { a: 'feedback', mod: 'FBK', test: function (u) { return typeof dtFbTile_ === 'function' && dtFbTile_(u); }, g: 'mywork', page: 'feedback' },   // Drop 20.6
   { a: 'reviews', mod: 'PRF', test: function (u) { return typeof dtRvTile_ === 'function' && dtRvTile_(u); }, g: 'mywork', page: 'reviews' },   // Drop 20.2
   { a: 'send_docs', p: 'wf.outgoing_document.create', test: function (u) { return typeof dtPdfTile_ === 'function' && dtPdfTile_(u); }, g: 'mywork', page: 'sendDocs' },   // Drop 17.1

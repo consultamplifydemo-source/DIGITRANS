@@ -4254,6 +4254,21 @@ t("ops","appointment","Appointment","D5","APT",True,False,"none","appt_no","comp
  "cancel_reason|text||||||",
  "status|text|Y||booked,arrived,done,no_show,cancelled|||",
 ])
+t("ops","patient","Patient","D5","PAT",True,False,"none","","company",True,[
+ "party_id|uuid|Y|mdm.party||||Drop 21.8: the patient as a customer",
+ "sex|text||||female,male,other|||",
+ "sealed|text||||||Sealed: date of birth, blood group, allergies, long-term conditions",
+ "status|text|Y||active,inactive|||",
+], unique="company_id,party_id")
+t("ops","patient_visit","Patient visit","D5","PAT",True,False,"none","visit_no","company",False,[
+ "visit_no|text|Y|||||Drop 21.8",
+ "patient_id|uuid|Y|ops.patient||||",
+ "appointment_id|uuid||ops.appointment||||",
+ "visit_on|date|Y|||||",
+ "seen_by|uuid||mdm.user||||",
+ "sealed|text||||||Sealed: vitals, complaint, notes, diagnosis, prescription",
+ "status|text|Y||open,closed|||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

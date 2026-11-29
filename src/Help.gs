@@ -1747,6 +1747,24 @@ var HELP_TOPICS = [
     tips: ['Change the time from the appointment while it is still booked: it keeps its number.'],
     rel: ['order', 'collect'] },
 
+  { id: 'patients', g: 'sales', tiles: ['patients'], icon: 'clinical_notes', pages: ['patients', 'patientView', 'visitForm', 'rxPrint'], t: 'Patients', by: ['ops.patient_visit.create'],
+    kw: 'patient clinic hospital doctor nurse visit consultation vitals blood pressure diagnosis prescription medicine allergy history record',
+    sum: 'Each patient\'s record and visits: vitals, notes, diagnosis and a printable prescription, kept sealed for doctors and nurses only.',
+    steps: [
+      ['Add the patient', 'Tap Add a patient and pick them from the customers: sex, date of birth, blood group, allergies and long-term conditions.'],
+      ['Start the visit', 'From Today\'s appointments tap Start the visit, or open the patient and tap New visit. A customer who walks in becomes a patient with the visit.'],
+      ['Write it up', 'Fill the vitals and what they came with; the doctor adds notes, the diagnosis and each medicine with how to take it and for how many days. Save as you go.'],
+      ['Close and print', 'Tap Save and close the visit (a diagnosis is needed), then Print the prescription. History lists every visit, newest first.']
+    ],
+    ifs: [
+      ['Who can see these records?', 'Only people with the Doctor or Nurse job role (and the Super admins). The values are sealed: the sheet and the edit log never hold them in plain text.'],
+      ['A closed visit has a mistake', 'A closed visit cannot be changed; start a new visit with the correction.'],
+      ['Start the visit is missing for an appointment', 'Today\'s appointments show when appointments are on; one already visited shows Done.', ['patients:pat.start', 'patients:pat.new', '*right']],
+      ['The allergy warning', 'An allergy on the record shows in red on the patient, the visit and the prescription.', ['patientView:pat.new_visit', 'patientView:pat.edit']]
+    ],
+    tips: ['Give the Doctor and Nurse job roles only to the people who treat patients.'],
+    rel: ['appointments'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3069,7 +3087,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
