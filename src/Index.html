@@ -1566,7 +1566,8 @@ function lineCalc(l) {
     floor: su.floor != null && net < su.floor - 1e-9, overMrp: su.mrp != null && l.qty && (taxable + tax) / l.qty > su.mrp + 0.005 };
 }
 /* Drop 19.19: the last price billed to this customer, under each line (asked again when the customer changes) */
-function soLastLoad() { var cid = S.ordCust || (S.ord && S.ord.order && S.ord.order.customerId) || ''; if (cid === S.ordLastFor) return; S.ordLastFor = cid; S.ordLast = {}; if (cid) quietCall('orders.lastPrices', { customerId: cid }, function (d) { if (S.ordLastFor !== cid) return; S.ordLast = d.items || {}; if ($('#olines') && Object.keys(S.ordLast).length) drawOrderLines(); }); }
+function soLastLoad() { var cid = S.ordCust || (S.ord && S.ord.order && S.ord.order.customerId) || ''; if (cid === S.ordLastFor) return; S.ordLastFor = cid; S.ordLast = {}; S.ordCredit = null;
+  if (cid) quietCall('orders.credit', { customerId: cid, orderId: S.ord && S.ord.order ? S.ord.order.id : '' }, function (d) { if (S.ordLastFor !== cid) return; S.ordCredit = d.credit; if ($('#osum')) drawOrderSum(); });   /* Drop 19.55 */ if (cid) quietCall('orders.lastPrices', { customerId: cid }, function (d) { if (S.ordLastFor !== cid) return; S.ordLast = d.items || {}; if ($('#olines') && Object.keys(S.ordLast).length) drawOrderLines(); }); }
 function soLastText(l) { var x = (S.ordLast || {})[l.item_id]; return x ? '<span class="muted" style="display:block">' + ms('history', 'font-size:16px') + ' ' + esc(T('so.last_to', 'Last to this customer')) + ': ' + money(x.rate) + ' / ' + esc(x.uom) + ' · ' + fdate(x.date) + ' · ' + esc(x.no) + '</span>' : ''; }
 function lineText(i) {
   var c = lineCalc(S.ordLines[i]);
@@ -1600,7 +1601,17 @@ function drawOrderSum() {
   S.ordLines.forEach(function (l) { var c = lineCalc(l); if (!l.optional) { taxable += c.taxable; tax += c.tax; } maxPct = Math.max(maxPct, c.pct); floor = floor || c.floor; });   /* Drop 19.7: optional lines are not in the total */
   var warn = (d.myLimit != null && maxPct > d.myLimit) || floor ? '<div class="banner">' + ms('hourglass_top', 'font-size:26px') + '<span>' + esc(msgN('msg.discount_approval', d.myLimit)) + '</span></div>' : '';
   var inter = cu && cu.state && cu.state !== d.branchState;
-  $('#osum').innerHTML = warn + sumCard(r2(taxable), r2(tax), r2(taxable + tax), inter, ordCur()) + (ordCur() && S.ordFx.rate ? '<span class="muted">= ' + money(r2((taxable + tax) * S.ordFx.rate)) + ' @ ' + S.ordFx.rate + '</span>' : '');
+  $('#osum').innerHTML = warn + soCreditCard(r2((taxable + tax) * (ordCur() && S.ordFx && S.ordFx.rate ? S.ordFx.rate : 1))) + sumCard(r2(taxable), r2(tax), r2(taxable + tax), inter, ordCur()) + (ordCur() && S.ordFx.rate ? '<span class="muted">= ' + money(r2((taxable + tax) * S.ordFx.rate)) + ' @ ' + S.ordFx.rate + '</span>' : '');
+}
+/** Drop 19.55: the customer's credit beside the order: limit, owed and on order, left; a warning when this order goes over it. */
+function soCreditCard(total) {
+  var c = S.ordCredit; if (!c || c.cash) return '';
+  var over = (c.left != null && total > c.left + 0.005) || (c.group && total > c.group.left + 0.005), hold = c.status === 'on_hold' || c.status === 'blocked';
+  return '<div class="card list"><b class="row">' + ms('credit_score') + esc(T('so.credit', 'Credit')) + '</b>' +
+    (c.limit ? kv(T('field.credit_limit', 'Credit limit'), money(c.limit)) : '') + kv(T('cg.used', 'Owed and on order'), money(c.used)) + (c.left != null ? kv(T('so.credit_left', 'Left'), '<b>' + money(c.left) + '</b>') : '') +
+    (c.group ? kv(c.group.name, money(c.group.left) + ' ' + esc(T('so.credit_left_of', 'left of')) + ' ' + money(c.group.limit)) : '') +
+    (c.overdue ? '<span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(T('so.credit_overdue', 'Bills overdue: {n}').replace('{n}', c.overdue)) + '</span>' : '') +
+    (hold ? '<div class="banner bad">' + ms('credit_card_off') + '<span>' + esc(opt(c.status)) + '</span></div>' : over ? '<div class="banner bad">' + ms('credit_card_off') + '<span>' + esc(T('so.credit_over', 'This order goes over the credit left: it will wait for Accounts to release it.')) + '</span></div>' : '') + '</div>';
 }
 function sumCard(taxable, tax, total, inter, cur) {
   var money = cur ? function (n) { return esc(fxMoney(cur, n)); } : window.money;

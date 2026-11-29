@@ -11,6 +11,7 @@ var SALES_ACTIONS = {
   'targets.get': { p: 'sales.sales_order.view', fn: function (p, u) { return apiTgGet_(p, u); } },
   'targets.save': { any: ['sales.sales_target.create', 'sales.sales_target.edit'], fn: function (p, u) { return apiTgSave_(p, u); } },
   'orders.lastPrices': { p: 'sales.sales_order.view', fn: function (p, u) { return apiOrderLastPrices_(p, u); } },
+  'orders.credit': { p: 'sales.sales_order.view', fn: function (p, u) { return apiOrderCredit_(p, u); } },   // Drop 19.55
   'orders.save': { p: 'sales.sales_order.create', fn: apiOrderSave_ },
   'orders.confirm': { p: 'sales.sales_order.confirm', fn: apiOrderConfirm_ },
   'orders.cancel': { p: 'sales.sales_order.cancel', fn: apiOrderCancel_ },
@@ -184,6 +185,21 @@ function dtOrderLookups_(user) {
  * Drop 19.19: what each item was last billed at to this customer (orders.lastPrices {customerId}): the rate before tax and after
  * discount (taxable ÷ quantity) in the bill's unit, with the bill's number and date. Bills not cancelled; the latest bill wins.
  */
+/**
+ * Drop 19.55: the customer's credit while an order is made: its limit, what it owes and has on order (as the credit check counts it,
+ * leaving out the order being edited), what is left, bills overdue beyond the grace days, and the shared limit when it has one.
+ * Null when credit is not checked; cash = no limit and no credit days.
+ */
+function apiOrderCredit_(p, user) {
+  if (user.modules.X10 === false || Config.setting(user.companyId, 'credit.check', 'enforce') === 'off') return { credit: null };
+  var cu = p.customerId ? Store.get('mdm.customer', p.customerId) : null; if (!cu || cu.company_id !== user.companyId) return { credit: null };
+  var term = Store.get('mdm.payment_term', cu.payment_term_id) || { days: 0 }, limit = dtNum_(cu.credit_limit), ex = dtCustExposure_(cu.party_id, p.orderId || null), used = Ledger.r2(ex.due + ex.unbilled);
+  var co = Store.get('mdm.company', user.companyId) || {}, grace = dtNum_(co.credit_grace_days), today = dtDay_();
+  var late = ex.open.filter(function (x) { return dtNum_(x.balance) > 0.005 && x.due_date && dtAddDays_(x.due_date, grace) < today; }).length;
+  var grp = dtCreditGroupOf_(cu), g = null;
+  if (grp) { var gu = dtCreditGroupUsed_(grp.id, p.orderId || null).used, gl = dtNum_(grp.credit_limit); g = { name: grp.name, limit: gl, used: gu, left: Ledger.r2(gl - gu) }; }
+  return { credit: { status: cu.credit_status || 'open', limit: limit, used: used, left: limit ? Ledger.r2(limit - used) : null, overdue: late, cash: !limit && !g && dtNum_(term.days) === 0, group: g } };
+}
 function apiOrderLastPrices_(p, user) {
   var cu = p.customerId ? Store.get('mdm.customer', p.customerId) : null, out = {}; if (!cu || cu.company_id !== user.companyId) return { items: out };
   var bills = {}; Store.find('sales.invoice', function (x) { return x.customer_party_id === cu.party_id && x.company_id === user.companyId && x.status !== 'cancelled' && x.status !== 'draft'; }).forEach(function (x) { bills[x.id] = x; });
