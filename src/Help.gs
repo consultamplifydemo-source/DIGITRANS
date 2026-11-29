@@ -1940,6 +1940,24 @@ var HELP_TOPICS = [
     tips: ['Ask for the donor\'s PAN: Form 10BD rows without an ID are listed apart.'],
     rel: ['vouchers', 'budgets'] },
 
+  { id: 'farm', g: 'stores', tiles: ['farm'], icon: 'agriculture', pages: ['farm', 'cycleView'], t: 'Crops and livestock', by: ['ops.crop_cycle.create', 'ops.cycle_entry.create'],
+    kw: 'farm agriculture crop paddy season sowing harvest field plot fertiliser seed livestock poultry dairy broiler shed feed mortality yield cost per acre',
+    sum: 'Plots and the cycles on them: a crop or a batch of animals, what goes into it, what it yields, and the harvest into stock at its cost.',
+    steps: [
+      ['Add the plots', 'Under Plots, tap Add a plot: a field, shed, pond or greenhouse, with its area.'],
+      ['Start a cycle', 'Under Cycles, tap Start a cycle: a crop or animals, the plot, the name and season, when it was sown or placed (and how many animals), what is harvested and the store.'],
+      ['Record what goes in', 'On the cycle, tap Input from stock for seed, fertiliser or feed (taken from the store at its cost), Labour and Other cost for the rest; for animals, Deaths and Yield too.'],
+      ['Harvest', 'Tap Harvest into stock with the quantity: it goes into stock at the cycle\'s cost so far, and the cycle ends. The cost an acre and a unit are shown.']
+    ],
+    ifs: [
+      ['How the cost is booked', 'Inputs move from stock to work in progress; at the harvest the stock is valued at the whole cost, taking the inputs out of work in progress and the labour and other costs (paid through payroll or vouchers) into production costs absorbed.'],
+      ['A cycle ends without a harvest', 'Tap End without a harvest with a reason; Accounts is told to write off what is left in work in progress.', ['cycleView:crp.close']],
+      ['The boxes change with what is recorded', 'An input asks what was used and how much; labour and other costs ask the cost; deaths, yield and the harvest ask the quantity.', ['cycleView:crp.input', 'cycleView:crp.qty', 'cycleView:crp.cost']],
+      ['A button is missing', 'Cycles are run by the GM, the production supervisor and the store; entries are added while a cycle runs.', ['*right', 'farm:crp.start', 'farm:crp.new_plot']]
+    ],
+    tips: ['One cycle a plot at a time: harvest or end it before starting the next season.'],
+    rel: ['stock', 'production'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3262,7 +3280,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['farm', 'funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

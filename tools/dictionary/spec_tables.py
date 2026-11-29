@@ -4536,6 +4536,37 @@ t("ops","donation","Donation","D2","FUND",True,False,"none","donation_no","compa
  "journal_entry_id|uuid||fin.journal_entry||||",
  "status|text|Y||posted,cancelled|||",
 ])
+t("ops","plot","Plot","D5","CRP",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.19: e.g. North field, Shed 2",
+ "kind|text|Y||field,shed,pond,greenhouse,other|||",
+ "area_acres|numeric(10,2)||||||",
+ "location|text||||||",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","crop_cycle","Crop or livestock cycle","D5","CRP",True,False,"none","cycle_no","company",False,[
+ "cycle_no|text|Y|||||Drop 21.19",
+ "kind|text|Y||crop,livestock|||",
+ "plot_id|uuid|Y|ops.plot||||",
+ "name|text|Y|||||Crop or animals, e.g. Paddy, Broilers",
+ "season|text||||||e.g. Kharif 2026",
+ "area_acres|numeric(10,2)||||||Crops",
+ "head_count|integer||||||Livestock at the start",
+ "started_on|date|Y|||||Sowing or placing",
+ "ended_on|date||||||",
+ "output_item_id|uuid||mdm.item||||What is harvested into stock",
+ "location_id|uuid||mdm.location||||The store inputs come from and the harvest goes to",
+ "status|text|Y||running,harvested,closed|||",
+])
+t("ops","cycle_entry","Cycle entry","D5","CRP",True,False,"none","","company",False,[
+ "cycle_id|uuid|Y|ops.crop_cycle||||Drop 21.19",
+ "kind|text|Y||input,labour,other_cost,death,yield,harvest|||",
+ "entry_on|date|Y|||||",
+ "item_id|uuid||mdm.item||||Input taken from stock, or the harvest",
+ "qty|numeric(18,3)||||||",
+ "amount|numeric(18,2)||||||Cost (an input's at average cost)",
+ "stock_ledger_id|uuid||purchase.stock_ledger||||",
+ "note|text||||||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",
