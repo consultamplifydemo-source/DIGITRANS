@@ -4463,6 +4463,54 @@ t("ops","policy","Insurance policy","D2","LOAN",True,False,"none","","company",F
  "note|text||||||",
  "status|text|Y||active,renewed,lapsed|||",
 ], unique="company_id,insurer,policy_no")
+t("ops","property","Property","D3","PRP",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.17: e.g. Marine Drive flat 4B",
+ "kind|text|Y||flat,house,shop,office,land,warehouse,other|||",
+ "owner_party_id|uuid||mdm.party||||Blank = ours",
+ "address|text||||||",
+ "area_sqft|numeric(12,2)||||||",
+ "status|text|Y||active,sold,inactive|||",
+])
+t("ops","listing","Listing","D3","PRP",True,False,"none","","company",False,[
+ "property_id|uuid|Y|ops.property||||Drop 21.17",
+ "purpose|text|Y||sale,rent|||",
+ "price|numeric(18,2)|Y|||||Asking price, or rent a month",
+ "deal_party_id|uuid||mdm.party||||Who took it",
+ "deal_on|date||||||",
+ "deal_value|numeric(18,2)||||||",
+ "brokerage|numeric(18,2)||||||Before GST",
+ "brokerage_order_id|uuid||sales.sales_order||||",
+ "status|text|Y||open,deal,withdrawn|||",
+])
+t("ops","lease","Lease","D3","PRP",True,False,"none","lease_no","company",False,[
+ "lease_no|text|Y|||||Drop 21.17",
+ "property_id|uuid|Y|ops.property||||",
+ "tenant_party_id|uuid|Y|mdm.party||||",
+ "start_on|date|Y|||||",
+ "end_on|date||||||",
+ "rent|numeric(18,2)|Y|||||A month, before GST, in the first year",
+ "increase_pct|numeric(5,2)||||||Each year from the start",
+ "deposit|numeric(18,2)||||||",
+ "due_day|smallint|Y|||||Billed on this day of each month",
+ "service_item_id|uuid|Y|mdm.item||||The rent billed as",
+ "status|text|Y||active,ended|||",
+])
+t("ops","lease_bill","Rent bill","D3","PRP",True,False,"none","","company",False,[
+ "lease_id|uuid|Y|ops.lease||||Drop 21.17",
+ "period|char(7)|Y|||||YYYY-MM",
+ "amount|numeric(18,2)|Y|||||",
+ "sales_order_id|uuid||sales.sales_order||||",
+], unique="lease_id,period")
+t("ops","maintenance","Maintenance request","D3","PRP",True,False,"none","","company",False,[
+ "property_id|uuid|Y|ops.property||||Drop 21.17",
+ "lease_id|uuid||ops.lease||||",
+ "issue|text|Y|||||",
+ "raised_on|date|Y|||||",
+ "done_on|date||||||",
+ "cost|numeric(18,2)||||||",
+ "note|text||||||",
+ "status|text|Y||open,done|||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

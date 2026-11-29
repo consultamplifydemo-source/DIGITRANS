@@ -1149,6 +1149,7 @@ var DROP14_ = {
     ['membership', 'MEM/{FY}/####'],   // Drop 21.11
     ['online_order', 'ONL/{FY}/####'],   // Drop 21.14
     ['settlement', 'STL/{FY}/####'],   // Drop 21.15
+    ['lease', 'LSE/{FY}/####'],   // Drop 21.17
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [

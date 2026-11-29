@@ -1905,6 +1905,24 @@ var HELP_TOPICS = [
     tips: ['Note every call: the latest note shows beside the loan for whoever calls next.'],
     rel: ['borrowings'] },
 
+  { id: 'properties', g: 'sales', tiles: ['properties'], icon: 'apartment', pages: ['properties'], t: 'Properties and rent', by: ['ops.lease.create', 'ops.listing.create'],
+    kw: 'property real estate flat house shop office land lease rent tenant deposit increase listing sale brokerage maintenance repair',
+    sum: 'Properties, ours or an owner\'s; leases billed each month; listings and the brokerage on a deal; repairs.',
+    steps: [
+      ['Add the properties', 'Under Properties, tap Add a property: its name, kind, area and the owner when it is not ours.'],
+      ['Let a property', 'Under Leases, tap Let a property: the tenant, from and until, the rent a month, the yearly increase, the deposit, the day it is billed and the service it is billed as.'],
+      ['Rent each month', 'Each night the rent due by that day is made into a draft order, each month once; Bill the rent due does it at once. The rent rises by the increase at each full year from the start.'],
+      ['Listings and deals', 'Under Listings, tap List a property for sale or rent; when it is taken, tap Deal done with who took it, the value and our brokerage, which is billed as a draft order.'],
+      ['Repairs', 'Tap the spanner on a property to note something to repair; tap Done with what it cost.']
+    ],
+    ifs: [
+      ['The first month', 'It is billed from the day the lease starts, then every month on its day.'],
+      ['A property is let already', 'One active lease a property: end the old lease first.'],
+      ['A button is missing', 'Properties and leases are kept by sales managers and the GM; listings and repairs by sales too; rent is billed by them and Accounts.', ['*right', 'properties:prp.new_lease', 'properties:prp.bill', 'properties:prp.deal', 'properties:prp.new_listing', 'properties:prp.fixed', 'properties:prp.new', 'properties:prp.fix']]
+    ],
+    tips: ['Take the deposit under Collect as an advance from the tenant.'],
+    rel: ['order', 'collect'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3227,7 +3245,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
