@@ -1,6 +1,6 @@
 # Help audit
 
-Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 113, module 0, setting 141, record 66, other 218.
+Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 119, module 0, setting 145, record 77, other 225.
 
 ## start (Getting started) — done
 
@@ -114,6 +114,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `recruitment:x.new_requisition` Ask to hire | right | `d.can.raise` | entry |
+| `recruitment:x.resend` Change and send again | record | `r.status === 'returned' && r.mine` | entry |
 | `recruitment:action.close` Close | record | `(r.status === 'pending' // r.status === 'approved') && (r.mine // d.can.candidates)` | allowed: shown at the stage where it applies (the steps name each stage) |
 | `recruitment:x.new_candidate` Add candidate | right | `d.can.add` | entry |
 | `recCand:x.next_stage` Next stage | other | `manual && c.status === 'active'` | allowed: shown at the stage where it applies (the steps name each stage) |
@@ -654,6 +655,52 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `licences:x.new_lic` Add a licence | right | `d.can.create` | entry |
 | `licenceView:x.until` Until | other | `k` | allowed: asked with a renewal (the step Renew) |
 
+## reviews (Performance reviews) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `reviews:x.new_cycle` New review cycle | right | `d.can.create` | entry |
+| `reviews:x.edit_cycle` Change the cycle | record | `c.status === 'draft' && d.can.create` | entry |
+| `reviews:x.open_cycle` Open: make the reviews | record | `c.status === 'draft' && d.can.open` | entry |
+| `reviews:x.close_cycle` Close the cycle | record | `c.status === 'open' && d.can.open` | entry |
+| `reviews:x.nominate` Put someone forward | right | `d.can.nominate` | entry |
+| `reviews:x.new_campaign` New campaign | right | `d.can.campaigns` | entry |
+| `reviews:x.pick` Winner | record | `c.status === 'open' && d.can.approve && a.status === 'nominated'` | entry |
+| `reviews:x.edit_campaign` Change the campaign | record | `c.status === 'draft' && d.can.campaigns` | entry |
+| `reviews:x.nominate_for` Put someone forward for this | record | `c.status === 'open' && d.can.nominate` | entry |
+| `reviews:x.pick_go` Choose the winners | record | `c.status === 'open' && d.can.approve && noms.length` | entry |
+| `reviews:x.close_campaign` Close the campaign | record | `(c.status === 'open' // c.status === 'decided') && d.can.campaigns` | entry |
+| `reviews:x.certificate` Certificate | record | `a.status !== 'nominated'` | entry |
+| `reviews:x.pay_how` Pay it | other | `(c ? c.prize === 'cash' : true)` | — |
+| `reviewView:x.actual` Actual | other | `edit` | allowed: Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill) |
+| `reviewView:x.comment` Comment | other | `edit` | allowed: Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill) |
+| `reviewView:x.strengths` Strengths | other | `a === 'manager'` | allowed: Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill) |
+| `reviewView:x.save_draft` Save for later | other | `a !== 'hr'` | entry |
+| `reviewView:x.back` Send back to the reviewer | setting | `r.canBack` | entry |
+
+## training (Training) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `training:x.new_session` Plan a session | right | `d.can.manage` | entry |
+
+## workforce (Workforce plan) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `workforce:field.department` Department | record | `d.depts.length > 1` | allowed: Shown only to people who plan more than one department (HR and management), to pick which |
+| `workforce:field.note` Note | other | `edit` | allowed: The plan note, asked only while the plan can be changed (step 4) |
+
+## feedback (Feedback and surveys) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `feedback:x.new_survey` New survey | right | `d.can.survey` | entry |
+| `feedback:x.answer` Your answer | other | `inbox && f.status !== 'closed'` | allowed: The answer box under feedback not yet closed, for the people it was sent to (step 3) |
+| `surveyView:x.edit_survey` Change the survey | right | `s.canEdit` | entry |
+| `surveyView:x.open_survey` Open it: tell everyone | setting | `s.canOpen` | entry |
+| `surveyView:x.close_survey` Close the survey | setting | `s.canClose` | entry |
+
 ## timesheets (Timesheets) — done
 
 | Control | Kind | Condition | Help |
@@ -963,6 +1010,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `employeeForm:action.retrieve` Retrieve | other | `canOpen` | allowed: shown on documents you may open |
 | `employeeForm:field.access` Who can see it | other | `showAccess` | allowed: shown on documents HR shares |
 | `employeeForm:action.return_asset` Returned | other | `canReturn && on` | allowed: shown on assets still with the person |
+| `employeeForm:x.on_letter` On the experience letter | setting | `d.canLetter` | entry |
 | `employeeForm:field.comment` Comment | right | `s.canDecide` | rights entry |
 
 ## org_chart (Org chart, designations and positions) — done
@@ -974,7 +1022,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `orgChart:action.new_position` New position | right | `d.canEdit` | entry |
 | `orgChart:field.status` Status | other | `id` | allowed: asked when changing a saved row |
 | `orgChart:field.band_min` Salary band from (CTC a year) | setting | `x.canBand` | entry |
-| `jdView:field.department` Department | right | `d.canEdit` | rights entry |
+| `jdView:jd.edit` Edit the job description | right | `d.canEdit` | entry |
 
 ## work_sites (Work sites) — done
 

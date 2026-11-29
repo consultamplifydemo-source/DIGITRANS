@@ -1543,7 +1543,7 @@ var HELP_TOPICS = [
     tips: ['Everyone can add documents. Only the owner, GM and HR change those of others.'],
     rel: ['announcements', 'tasks'] },
 
-  { id: 'reviews', g: 'mywork', tiles: ['reviews'], icon: 'military_tech', pages: ['reviews', 'reviewView'], t: 'Performance reviews', by: ['hr.review_cycle.open', 'hr.review.finalise'],
+  { id: 'reviews', g: 'mywork', tiles: ['reviews'], icon: 'military_tech', pages: ['reviews', 'reviewView', 'awardCert'], t: 'Performance reviews', by: ['hr.review_cycle.open', 'hr.review.finalise'],
     kw: 'review appraisal performance rating score kra kpi band increment bonus promotion reward self manager',
     sum: 'Reviews in cycles: you rate yourself, your manager rates you, their manager agrees, HR decides the band and the reward.',
     steps: [
@@ -1560,7 +1560,9 @@ var HELP_TOPICS = [
       ['I cannot see my manager\'s ratings', 'They show once HR has finalised the review.'],
       ['There is no review for me', 'HR opens the cycle for some departments only, and only for people in a position. Ask HR.'],
       ['A button is missing', 'New review cycle, Change the cycle, Open and Close show to HR. Save for later and Send it on show to whoever the review waits for; Finalise to HR; Send back to the second reviewer and HR; I have seen my review to you once it is finished.', ['reviews:x.new_cycle', 'reviews:x.edit_cycle', 'reviews:x.open_cycle', 'reviews:x.close_cycle', 'reviewView:x.save_draft', 'reviewView:x.back']],
-      ['HR changed my band', 'HR may change the band worked out, with a reason that is shown to you.']
+      ['HR changed my band', 'HR may change the band worked out, with a reason that is shown to you.'],
+      ['Awards and campaigns', 'Under Reviews › Awards, HR makes a campaign (Employee of the Month, an outstanding performance award…): the period, the departments, what the winner gets (cash, a gift, a certificate or recognition), how many winners, when nominations close, and whether everyone is told. Open for nominations asks the managers. Managers put forward people of their own team, HR anyone; the owner or the General Manager ticks the winners and taps Choose the winners, never someone they put forward. A spot or special award is put forward on its own and approved the same way. Each winner can print a certificate.', ['reviews:x.nominate', 'reviews:x.new_campaign', 'reviews:x.edit_campaign', 'reviews:x.nominate_for', 'reviews:x.pick_go', 'reviews:x.close_campaign', 'reviews:x.pick', 'reviews:x.certificate']],
+      ['How a cash award is paid', 'Each cash award is paid one of two ways, chosen when it is put forward. With the salary: it goes on the next payslip as Awards and incentives, income tax is worked out on it, and it stays outside PF and ESI wages. By bank: a draft payment voucher waits for Accounts to post, and the amount is counted in the year\'s taxable salary from the next payslip. A gift, a certificate or recognition is only recorded.', ['reviews:x.pay_how']]
     ],
     tips: ['Fill in the actuals of each KPI: they are what the manager rates.', 'A salary increase from a review is made by HR on Salary set-up, with its usual approval.'],
     rel: ['my_profile', 'org_chart', 'employees'] },
@@ -2097,7 +2099,8 @@ var HELP_TOPICS = [
       ['The employee forgot their PIN', 'Open the employee and issue a new one-time PIN and password.'],
       ['No sign-in yet', 'Give sign-in access from the employee\'s record.', ['employeeForm:field.sign_in']],
       ['A button is missing on the employee form', 'Move and Record exit show to HR. Bank details checked shows to the person who checks bank details, never the one who entered them. Salary, Canteen and facilities, Recovery and Suspend show to the people who look after pay. New one-time PIN and password shows to people who give sign-in access. An employee who has left shows none of them.', ['*right', 'employeeForm:action.move', 'employeeForm:action.record_exit', 'employeeForm:action.verify_bank', 'employeeForm:action.new_secrets', 'employeeForm:action.nominees', 'employeeForm:action.issue_asset', 'employeeForm:x.salary', 'employeeForm:x.canteen', 'employeeForm:action.recovery_short', 'employeeForm:x.suspend', 'employeeForm:x.reinstate']],
-      ['Anniversaries and probation coming up', 'People who keep the employees see Coming up for people this week on Home: work anniversaries (years with us, counted from service with the group when they moved from a group company), probation ending (confirm them or extend it in time) and fixed terms ending. Tap a name to open the person. Birthdays are not shown: the date of birth is kept sealed.', []]
+      ['Anniversaries and probation coming up', 'People who keep the employees see Coming up for people this week on Home: work anniversaries (years with us, counted from service with the group when they moved from a group company), probation ending (confirm them or extend it in time) and fixed terms ending. Tap a name to open the person. Birthdays are not shown: the date of birth is kept sealed.', []],
+      ['Awards on the service record', 'The employee page lists the person\'s awards and recognition, each with a certificate to print. HR can untick On the experience letter for any win that should not be listed when the person leaves.', ['employeeForm:x.on_letter']]
     ],
     rel: ['org_chart', 'profile_changes', 'my_profile'] },
 
@@ -2339,7 +2342,8 @@ var HELP_TOPICS = [
       ['Something is not returned', 'Mark the row Recover with its value: it is taken from the settlement. If the settlement is not enough, the rest stays owed and is shown.'],
       ['Gratuity is not due', 'Under five years of continuous service (one year for fixed-term staff) gratuity is not paid, except on death. A part-year over six months counts as a year.'],
       ['The regular payroll already has them', 'Working out the settlement takes the person out of that month\'s unposted payroll, which goes back for approval.'],
-      ['A button is missing', 'Each step shows to its own person: Accept to the line manager; Approve and set the last day, Extend the notice and Cancel the separation to HR approvers (some kinds to the top approver only); Work out the settlement to the people who look after pay; Exit interview and the letters to HR once their time comes.', ['exitDetail:x.accept', 'exitDetail:x.approve', 'exitDetail:x.extend', 'exitDetail:x.revoke', 'exitDetail:x.calculate', 'exitDetail:x.interview', 'exitDetail:tr.letter', 'exitDetail:x.relieving', 'exitDetail:x.experience']]
+      ['A button is missing', 'Each step shows to its own person: Accept to the line manager; Approve and set the last day, Extend the notice and Cancel the separation to HR approvers (some kinds to the top approver only); Work out the settlement to the people who look after pay; Exit interview and the letters to HR once their time comes.', ['exitDetail:x.accept', 'exitDetail:x.approve', 'exitDetail:x.extend', 'exitDetail:x.revoke', 'exitDetail:x.calculate', 'exitDetail:x.interview', 'exitDetail:tr.letter', 'exitDetail:x.relieving', 'exitDetail:x.experience']],
+      ['Awards on the experience letter', 'The experience letter lists the person\'s awards (During their service they received: …) through {{RECOGNITION}} in the letter\'s template. A company that wrote its own letter adds {{RECOGNITION}} where the line should go. HR leaves out a win from the employee page.', []]
     ],
     tips: ['Have your CA check the first few settlements: gratuity wages, the bonus and the tax on payments on leaving.', 'Fill in the signatory under Settings › Recruitment so letters are signed.'],
     rel: ['my_exit', 'payroll', 'employees'] },

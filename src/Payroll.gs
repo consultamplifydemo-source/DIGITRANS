@@ -265,7 +265,10 @@ function dtPayCalc_(emp, ctx) {
   var encDays = 0; enc.forEach(function (l) { encDays += Math.abs(dtNum_(l.days)); });
   var encAmt = dtR0_(encDays * wagesMonthly / B);
   if (encAmt) { gross += encAmt; taxable += encAmt; }
-  var otherPay = otAmt + encAmt;   // outside wages under the Code
+  // Drop 20.7: awards to be paid with the salary: taxable, outside PF, ESI and Labour Code wages (as a bonus), on their own ledger
+  var aw = typeof dtAwForPay_ === 'function' ? dtAwForPay_(emp, range.to, ctx.ownSlips || {}) : { amount: 0, ids: [] }, awAmt = dtR0_(aw.amount);
+  if (awAmt) { gross += awAmt; taxable += awAmt; earnings.push({ code: 'AWARD', name: 'Awards and incentives' + (aw.titles && aw.titles.length ? ' (' + aw.titles.join(', ') + ')' : ''), monthly: 0, amount: awAmt, extra: 'ledger.staff_awards' }); }
+  var otherPay = otAmt + encAmt + awAmt;   // outside wages under the Code
   // wages under the Labour Codes (the 50% rule): allowances outside wages may be at most half of all pay; the excess counts as wages
   var allPay = inWages + excl, deemed = Math.max(0, excl - allPay / 2), codeWages = dtR0_(inWages + deemed);
   // ---- PF
@@ -326,7 +329,8 @@ function dtPayCalc_(emp, ctx) {
   hist.forEach(function (h) { if (h.period >= tyStart && h.period < period) { ytdTax += dtNum_(h.data.taxable); ytdTds += dtNum_((h.data.tax || {}).amount); ytdPt += dtNum_((h.data.pt || {}).amount); } });
   var regular = 0; earnings.forEach(function (e) { var c = compBy[e.code]; if (c && dtBool_(c.taxable)) regular += dtNum_(e.monthly); });
   var monthsLeft = 0; for (var q = dtPeriodAdd_(period, 1); q <= tyEnd; q = dtPeriodAdd_(q, 1)) { if (exit && q > exit.slice(0, 7)) break; monthsLeft++; }
-  var curTaxable = dtR0_(taxable + otAmt), projectedIncome = ytdTax + curTaxable + regular * monthsLeft + (ver ? dtNum_(decl.prev_employer_income) + dtNum_(decl.other_income) : 0);
+  var awBank = typeof dtAwBankInYear_ === 'function' ? dtR0_(dtAwBankInYear_(emp, tyStart, tyEnd)) : 0;   // Drop 20.7: awards paid by bank are salary for the year too
+  var curTaxable = dtR0_(taxable + otAmt), projectedIncome = ytdTax + curTaxable + regular * monthsLeft + awBank + (ver ? dtNum_(decl.prev_employer_income) + dtNum_(decl.other_income) : 0);
   var std = dtPayNum_(user, regime === 'old' ? 'pay.std_deduction_old' : 'pay.std_deduction_new', regime === 'old' ? 50000 : 75000);
   var ded = std + (regime === 'old' ? (ver ? dtNum_(decl.deductions) + dtNum_(decl.hra_exemption) : 0) + ytdPt + pt.amount * (monthsLeft + 1) : 0);
   var taxableIncome = Math.max(0, Math.round((projectedIncome - ded) / 10) * 10), it = dtIncomeTax_(user, taxableIncome, regime, range.to);
@@ -380,7 +384,7 @@ function dtPayCalc_(emp, ctx) {
   return {
     period: period, emp: dtPayEmpInfo_(emp), basis: basis, basisDays: B, dim: range.dim, employedDays: employed, salaryDays: salDays, lopDays: dtR2_(lop),
     lateMarks: lateMarks, lateDays: dtR2_(lateDays), suspendedDays: susp, paidDays: paidDays, onPremisesDays: onPremises,
-    earnings: earnings, subsistence: subsistence, ot: { hours: dtR2_(otHours), rate: otRate, multiplier: mult, amount: otAmt, ids: otRecs.map(function (o) { return o.id; }) },
+    earnings: earnings, awards: { amount: awAmt, ids: aw.ids, bank: awBank }, subsistence: subsistence, ot: { hours: dtR2_(otHours), rate: otRate, multiplier: mult, amount: otAmt, ids: otRecs.map(function (o) { return o.id; }) },
     arrears: arrears, arrearsFor: arrearsFor, encash: { ids: enc.map(function (l) { return l.id; }), days: encDays, amount: encAmt },
     gross: grossAll, taxable: dtR0_(taxable + otAmt), ptGross: ptGross,
     wages: { inWages: dtR0_(inWages), excluded: dtR0_(excl), deemed: dtR0_(deemed), codeWages: codeWages, outside: dtR0_(otherPay) },
@@ -554,6 +558,7 @@ function apiPayPost_(p, user) {
       (d.ot && d.ot.ids || []).forEach(function (id) { tx.update('hr.overtime_record', id, { payslip_id: s.row.id }); });
       if (d.ff && typeof dtExitOnPost_ === 'function') dtExitOnPost_(tx, user, r, s.row, d);
       if (typeof dtEclPaid_ === 'function') dtEclPaid_(tx, d, s.row.id, date, je.id);
+      if (typeof dtAwPaid_ === 'function') dtAwPaid_(tx, d, s.row.id);   // Drop 20.7
     });
     // the month's attendance is closed for payroll: later corrections are paid or recovered as arrears
     var inRun = {}; slips.forEach(function (s) { inRun[s.row.employee_id] = true; });

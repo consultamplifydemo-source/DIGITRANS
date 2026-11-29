@@ -1079,6 +1079,9 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     cp59.rows.forEach(function (x) { if (x.mandatory === '' || x.mandatory == null) { var m = x.criticality !== 'minor'; upd('mdm', 'item_check_param', x, { mandatory: m, criticality: m ? 'critical' : 'minor' }); n59++; } });
     if (n59) log.push('Checklist parameters graded: ' + n59 + ' (critical and major mandatory, minor optional)');
   }
+  // 60. Drop 20.7: the experience letter lists awards ({{RECOGNITION}}) where the company has not changed the seeded wording
+  var nt60 = DROP85_TEMPLATES_.filter(function (x) { return x[0] === 'EXPERIENCE_LETTER'; })[0];
+  tab('mdm', 'message_template').rows.forEach(function (x) { if (x.code === 'EXPERIENCE_LETTER' && String(x.body).replace(/\r/g, '') === EXP_LETTER_OLD_ && nt60) { upd('mdm', 'message_template', x, { body: nt60[2] }); log.push('Experience letter: awards added'); } });
 }
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [
@@ -1134,6 +1137,7 @@ var DROP14_ = {
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [
+    ['5435', 'Staff awards and incentives', 'Indirect expenses', 'general', 'employee_benefits', 'ledger.staff_awards', 'PRF'],   // Drop 20.7
     ['5975', 'Counter cash short or over', 'Indirect expenses', 'general', '', 'ledger.pos_difference', 'POS'],
     ['5985', 'Sales commission', 'Indirect expenses', 'general', '', 'ledger.commission', 'COM'],
     ['2485', 'Commission payable', 'Current liabilities', 'general', 'other_current_liabilities', 'ledger.commission_payable', 'COM'],
@@ -1253,9 +1257,11 @@ var DROP85_SETTINGS_ = [['exit.notice_days', '30', 'C7'], ['exit.settle_working_
 var DROP85_REASONS_ = [['better_job', 'A better job elsewhere'], ['pay', 'Pay and benefits'], ['growth', 'Growth and learning'], ['relocation', 'Moving to another place'],
   ['studies', 'Higher studies'], ['family', 'Family or personal reasons'], ['health', 'Health'], ['work_environment', 'Work environment or manager'], ['retirement', 'Retirement'],
   ['contract_end', 'Contract ended'], ['performance', 'Performance'], ['misconduct', 'Misconduct'], ['redundancy', 'Role no longer needed'], ['other', 'Other']];
+/** Drop 20.7: the experience letter as first seeded; step 60 brings a template still worded so up to the one with {{RECOGNITION}}. */
+var EXP_LETTER_OLD_ = '{{LETTER_DATE}}\n\nTO WHOM IT MAY CONCERN\n\nThis is to certify that {{EMPLOYEE_NAME}} worked with {{COMPANY}} from {{JOIN_DATE}} to {{LAST_DAY}}, last as {{POSITION}} in {{DEPARTMENT}}.\n\nWe wish them every success.\n\n{{SIGNATORY_NAME}}\n{{SIGNATORY_TITLE}}';
 var DROP85_TEMPLATES_ = [
   ['RELIEVING_LETTER', 'Relieving letter', '{{LETTER_DATE}}\n\nDear {{EMPLOYEE_NAME}} ({{EMPLOYEE_CODE}}),\n\nThis is to confirm that you have been relieved of your duties as {{POSITION}} in {{DEPARTMENT}} at {{COMPANY}} at the close of work on {{LAST_DAY}}. Your full and final settlement has been paid and there are no dues between us.\n\nWe thank you for your service and wish you well.\n\nYours sincerely,\n\n{{SIGNATORY_NAME}}\n{{SIGNATORY_TITLE}}'],
-  ['EXPERIENCE_LETTER', 'Experience letter', '{{LETTER_DATE}}\n\nTO WHOM IT MAY CONCERN\n\nThis is to certify that {{EMPLOYEE_NAME}} worked with {{COMPANY}} from {{JOIN_DATE}} to {{LAST_DAY}}, last as {{POSITION}} in {{DEPARTMENT}}.\n\nWe wish them every success.\n\n{{SIGNATORY_NAME}}\n{{SIGNATORY_TITLE}}']
+  ['EXPERIENCE_LETTER', 'Experience letter', '{{LETTER_DATE}}\n\nTO WHOM IT MAY CONCERN\n\nThis is to certify that {{EMPLOYEE_NAME}} worked with {{COMPANY}} from {{JOIN_DATE}} to {{LAST_DAY}}, last as {{POSITION}} in {{DEPARTMENT}}.\n\n{{RECOGNITION}}\n\nWe wish them every success.\n\n{{SIGNATORY_NAME}}\n{{SIGNATORY_TITLE}}']
 ];
 /** Drop 8.4: the HRMS's rejection reasons. */
 var DROP84_REJECTIONS_ = [['experience', 'Not enough relevant experience'], ['salary', 'Salary expectation does not match'], ['assessment', 'Did not clear the assessment'],

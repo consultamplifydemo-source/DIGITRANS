@@ -3996,6 +3996,38 @@ t("hr","survey_answer","Survey answer","D6","FBK",True,False,"none","","company"
  "department_code|char(2)||||||",
  "answers|jsonb|Y|||||",
 ])
+t("hr","award_campaign","Award campaign","D6","PRF",True,False,"none","","company",False,[
+ "name|text|Y|||||Drop 20.7; e.g. Employee of the Month, March 2027",
+ "kind|text|Y||employee_of_month,employee_of_quarter,employee_of_year,performance_award,special,other|||",
+ "period_from|date|Y|||||",
+ "period_to|date|Y|||||",
+ "departments|jsonb||||||Department codes; blank = everyone",
+ "prize_kind|text|Y||cash,gift,certificate,recognition|||",
+ "prize_amount|numeric(18,2)||||C8||Default for each winner",
+ "winners|smallint|Y|||||How many may win",
+ "nominate_by|date||||||Nominations close",
+ "announce|boolean|Y|||||Tell everyone who won",
+ "note|text||||||",
+ "status|text|Y||draft,open,decided,closed|||",
+])
+t("hr","award","Award","D6","PRF",True,False,"none","","company",False,[
+ "employee_id|uuid|Y|mdm.employee||||Drop 20.7",
+ "award_campaign_id|uuid||hr.award_campaign||||Blank for a spot or special award",
+ "title|text|Y|||||e.g. Employee of the Month, Spot award",
+ "citation|text|Y|||||Why",
+ "prize_kind|text|Y||cash,gift,certificate,recognition|||",
+ "amount|numeric(18,2)||||C8||",
+ "pay_how|text|Y||salary,bank,none|||",
+ "award_date|date|Y|||||",
+ "nominated_by|uuid|Y|mdm.user||||",
+ "decided_by|uuid||mdm.user||||Never the person who nominated",
+ "decided_at|timestamptz||||||",
+ "decision_note|text||||||",
+ "status|text|Y||nominated,approved,not_chosen,rejected,paid,cancelled|||",
+ "payslip_id|uuid||hr.payslip||||Paid with the salary",
+ "voucher_id|uuid||fin.voucher||||Paid by bank",
+ "on_letter|boolean|Y|||||Listed on the experience letter",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

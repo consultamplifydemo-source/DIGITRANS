@@ -1576,6 +1576,13 @@
  },
  {
   "page": "employeeForm",
+  "key": "employeeForm:x.on_letter",
+  "kind": "setting",
+  "label": "On the experience letter",
+  "cond": "d.canLetter"
+ },
+ {
+  "page": "employeeForm",
   "key": "employeeForm:field.comment",
   "kind": "right",
   "label": "Comment",
@@ -1618,10 +1625,192 @@
  },
  {
   "page": "jdView",
-  "key": "jdView:field.department",
+  "key": "jdView:jd.edit",
   "kind": "right",
-  "label": "Department",
+  "label": "Edit the job description",
   "cond": "d.canEdit"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.new_cycle",
+  "kind": "right",
+  "label": "New review cycle",
+  "cond": "d.can.create"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.edit_cycle",
+  "kind": "record",
+  "label": "Change the cycle",
+  "cond": "c.status === 'draft' && d.can.create"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.open_cycle",
+  "kind": "record",
+  "label": "Open: make the reviews",
+  "cond": "c.status === 'draft' && d.can.open"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.close_cycle",
+  "kind": "record",
+  "label": "Close the cycle",
+  "cond": "c.status === 'open' && d.can.open"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.nominate",
+  "kind": "right",
+  "label": "Put someone forward",
+  "cond": "d.can.nominate"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.new_campaign",
+  "kind": "right",
+  "label": "New campaign",
+  "cond": "d.can.campaigns"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.pick",
+  "kind": "record",
+  "label": "Winner",
+  "cond": "c.status === 'open' && d.can.approve && a.status === 'nominated'"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.edit_campaign",
+  "kind": "record",
+  "label": "Change the campaign",
+  "cond": "c.status === 'draft' && d.can.campaigns"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.nominate_for",
+  "kind": "record",
+  "label": "Put someone forward for this",
+  "cond": "c.status === 'open' && d.can.nominate"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.pick_go",
+  "kind": "record",
+  "label": "Choose the winners",
+  "cond": "c.status === 'open' && d.can.approve && noms.length"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.close_campaign",
+  "kind": "record",
+  "label": "Close the campaign",
+  "cond": "(c.status === 'open' || c.status === 'decided') && d.can.campaigns"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.certificate",
+  "kind": "record",
+  "label": "Certificate",
+  "cond": "a.status !== 'nominated'"
+ },
+ {
+  "page": "reviews",
+  "key": "reviews:x.pay_how",
+  "kind": "other",
+  "label": "Pay it",
+  "cond": "(c ? c.prize === 'cash' : true)"
+ },
+ {
+  "page": "reviewView",
+  "key": "reviewView:x.actual",
+  "kind": "other",
+  "label": "Actual",
+  "cond": "edit"
+ },
+ {
+  "page": "reviewView",
+  "key": "reviewView:x.comment",
+  "kind": "other",
+  "label": "Comment",
+  "cond": "edit"
+ },
+ {
+  "page": "reviewView",
+  "key": "reviewView:x.strengths",
+  "kind": "other",
+  "label": "Strengths",
+  "cond": "a === 'manager'"
+ },
+ {
+  "page": "reviewView",
+  "key": "reviewView:x.save_draft",
+  "kind": "other",
+  "label": "Save for later",
+  "cond": "a !== 'hr'"
+ },
+ {
+  "page": "reviewView",
+  "key": "reviewView:x.back",
+  "kind": "setting",
+  "label": "Send back to the reviewer",
+  "cond": "r.canBack"
+ },
+ {
+  "page": "training",
+  "key": "training:x.new_session",
+  "kind": "right",
+  "label": "Plan a session",
+  "cond": "d.can.manage"
+ },
+ {
+  "page": "workforce",
+  "key": "workforce:field.department",
+  "kind": "record",
+  "label": "Department",
+  "cond": "d.depts.length > 1"
+ },
+ {
+  "page": "workforce",
+  "key": "workforce:field.note",
+  "kind": "other",
+  "label": "Note",
+  "cond": "edit"
+ },
+ {
+  "page": "feedback",
+  "key": "feedback:x.new_survey",
+  "kind": "right",
+  "label": "New survey",
+  "cond": "d.can.survey"
+ },
+ {
+  "page": "feedback",
+  "key": "feedback:x.answer",
+  "kind": "other",
+  "label": "Your answer",
+  "cond": "inbox && f.status !== 'closed'"
+ },
+ {
+  "page": "surveyView",
+  "key": "surveyView:x.edit_survey",
+  "kind": "right",
+  "label": "Change the survey",
+  "cond": "s.canEdit"
+ },
+ {
+  "page": "surveyView",
+  "key": "surveyView:x.open_survey",
+  "kind": "setting",
+  "label": "Open it: tell everyone",
+  "cond": "s.canOpen"
+ },
+ {
+  "page": "surveyView",
+  "key": "surveyView:x.close_survey",
+  "kind": "setting",
+  "label": "Close the survey",
+  "cond": "s.canClose"
  },
  {
   "page": "workSites",
@@ -2042,6 +2231,13 @@
   "kind": "right",
   "label": "Ask to hire",
   "cond": "d.can.raise"
+ },
+ {
+  "page": "recruitment",
+  "key": "recruitment:x.resend",
+  "kind": "record",
+  "label": "Change and send again",
+  "cond": "r.status === 'returned' && r.mine"
  },
  {
   "page": "recruitment",

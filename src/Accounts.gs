@@ -463,6 +463,7 @@ function dtVoucherPost_(tx, user, v, version) {
     }
   }
   tx.update('fin.voucher', v.id, Object.assign({ status: 'posted', posted_by: user.id, posted_at: new Date(), journal_entry_id: je.id }, extra), version);
+  if (Config.has('hr.award')) Store.find('hr.award', function (w) { return w.voucher_id === v.id && w.status === 'approved'; }).forEach(function (w) { tx.update('hr.award', w.id, { status: 'paid' }); });   // Drop 20.7: an award paid by bank
   if (typeof dtBrcPosted_ === 'function') dtBrcPosted_(tx, v, je);   // Drop 10.4
   tx.log('fin.voucher', v.id, 'post', v.voucher_no + ' ₹' + dtNum_(v.total_value).toFixed(2));
   if (v.created_by && v.created_by !== user.id) dtNotify_(tx, v.created_by, (v.kind === 'expense_bill' ? 'Expense bill ' : 'Voucher ') + v.voucher_no + ' posted', v.kind === 'expense_bill' ? 'expense_bills' : 'vouchers');

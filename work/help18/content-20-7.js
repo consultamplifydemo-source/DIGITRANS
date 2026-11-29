@@ -1,0 +1,27 @@
+// Drop 20.7 Help content: awards, campaigns and spot bonuses.
+const E = (en, hi, ml, keys) => ({ en, hi, ml, keys });
+module.exports = {
+  topics: {
+    reviews: { add: [
+      E(['Awards and campaigns', 'Under Reviews › Awards, HR makes a campaign (Employee of the Month, an outstanding performance award…): the period, the departments, what the winner gets (cash, a gift, a certificate or recognition), how many winners, when nominations close, and whether everyone is told. Open for nominations asks the managers. Managers put forward people of their own team, HR anyone; the owner or the General Manager ticks the winners and taps Choose the winners, never someone they put forward. A spot or special award is put forward on its own and approved the same way. Each winner can print a certificate.'],
+        ['पुरस्कार और अभियान', 'समीक्षा › पुरस्कार में HR अभियान बनाता है (महीने का कर्मचारी, उत्कृष्ट प्रदर्शन पुरस्कार…): अवधि, विभाग, विजेता को क्या मिलेगा (नकद, उपहार, प्रमाणपत्र या सम्मान), कितने विजेता, नामांकन कब तक, और सबको बताना है या नहीं। नामांकन के लिए खोलें प्रबंधकों से कहता है। प्रबंधक अपनी टीम के लोगों को नामित करते हैं, HR किसी को भी; मालिक या महाप्रबंधक विजेताओं पर टिक करके विजेता चुनें दबाते हैं, अपने नामित को कभी नहीं। तुरंत या विशेष पुरस्कार अलग से नामित होता है और उसी तरह मंज़ूर होता है। हर विजेता प्रमाणपत्र छाप सकता है।'],
+        ['പുരസ്കാരങ്ങളും കാമ്പെയ്നുകളും', 'വിലയിരുത്തലുകൾ › പുരസ്കാരങ്ങൾ എന്നതിൽ HR ഒരു കാമ്പെയ്ൻ ഉണ്ടാക്കുന്നു (മാസത്തെ ജീവനക്കാരൻ, മികച്ച പ്രകടന പുരസ്കാരം…): കാലയളവ്, വകുപ്പുകൾ, വിജയിക്ക് ലഭിക്കുന്നത് (പണം, സമ്മാനം, സർട്ടിഫിക്കറ്റ് അല്ലെങ്കിൽ അംഗീകാരം), എത്ര വിജയികൾ, നാമനിർദ്ദേശം എന്നുവരെ, എല്ലാവരെയും അറിയിക്കണോ എന്നിവ. നാമനിർദ്ദേശത്തിനായി തുറക്കുക മാനേജർമാരോട് ആവശ്യപ്പെടും. മാനേജർമാർ സ്വന്തം ടീമിലുള്ളവരെ, HR ആരെയും നാമനിർദ്ദേശം ചെയ്യുന്നു; ഉടമയോ ജനറൽ മാനേജറോ വിജയികളെ ടിക്ക് ചെയ്ത് വിജയികളെ തിരഞ്ഞെടുക്കുക അമർത്തുന്നു, സ്വയം നാമനിർദ്ദേശം ചെയ്തവരെ ഒരിക്കലുമല്ല. ഉടനടി അല്ലെങ്കിൽ പ്രത്യേക പുരസ്കാരം വെവ്വേറെ നാമനിർദ്ദേശം ചെയ്ത് അതേപോലെ അംഗീകരിക്കും. ഓരോ വിജയിക്കും സർട്ടിഫിക്കറ്റ് പ്രിന്റ് ചെയ്യാം.'],
+        ['reviews:x.nominate', 'reviews:x.new_campaign', 'reviews:x.edit_campaign', 'reviews:x.open_campaign', 'reviews:x.nominate_for', 'reviews:x.pick_go', 'reviews:x.close_campaign', 'reviews:x.approve', 'reviews:x.pick', 'reviews:x.certificate']),
+      E(['How a cash award is paid', 'Each cash award is paid one of two ways, chosen when it is put forward. With the salary: it goes on the next payslip as Awards and incentives, income tax is worked out on it, and it stays outside PF and ESI wages. By bank: a draft payment voucher waits for Accounts to post, and the amount is counted in the year\'s taxable salary from the next payslip. A gift, a certificate or recognition is only recorded.'],
+        ['नकद पुरस्कार कैसे दिया जाता है', 'हर नकद पुरस्कार दो में से एक तरह से दिया जाता है, जो नामांकन के समय चुना जाता है। वेतन के साथ: यह अगली वेतन पर्ची पर पुरस्कार और प्रोत्साहन के रूप में आता है, इस पर आयकर निकलता है, और यह PF और ESI वेतन से बाहर रहता है। बैंक से: एक ड्राफ़्ट भुगतान वाउचर लेखा के पोस्ट करने तक रुकता है, और राशि अगली वेतन पर्ची से वर्ष के कर योग्य वेतन में गिनी जाती है। उपहार, प्रमाणपत्र या सम्मान केवल दर्ज होता है।'],
+        ['പണ പുരസ്കാരം എങ്ങനെ നൽകുന്നു', 'ഓരോ പണ പുരസ്കാരവും നാമനിർദ്ദേശം ചെയ്യുമ്പോൾ തിരഞ്ഞെടുക്കുന്ന രണ്ടിൽ ഒരു വിധത്തിൽ നൽകും. ശമ്പളത്തോടൊപ്പം: അടുത്ത പേസ്ലിപ്പിൽ പുരസ്കാരങ്ങളും പ്രോത്സാഹനങ്ങളും എന്നായി വരും, ആദായനികുതി കണക്കാക്കും, PF, ESI വേതനത്തിന് പുറത്തായിരിക്കും. ബാങ്ക് വഴി: അക്കൗണ്ട്സ് പോസ്റ്റ് ചെയ്യാൻ ഒരു ഡ്രാഫ്റ്റ് പേയ്മെന്റ് വൗച്ചർ കാത്തിരിക്കും, അടുത്ത പേസ്ലിപ്പ് മുതൽ തുക വർഷത്തെ നികുതി ബാധകമായ ശമ്പളത്തിൽ കണക്കാക്കും. സമ്മാനം, സർട്ടിഫിക്കറ്റ്, അംഗീകാരം എന്നിവ രേഖപ്പെടുത്തുക മാത്രം.'],
+        [])
+    ] },
+    employees: { add: [E(
+      ['Awards on the service record', 'The employee page lists the person\'s awards and recognition, each with a certificate to print. HR can untick On the experience letter for any win that should not be listed when the person leaves.'],
+      ['सेवा रिकॉर्ड पर पुरस्कार', 'कर्मचारी पन्ने पर व्यक्ति के पुरस्कार और सम्मान दिखते हैं, हर एक के साथ छापने के लिए प्रमाणपत्र। जो जीत जाते समय सूची में नहीं होनी चाहिए उसके लिए HR अनुभव पत्र पर का टिक हटा सकता है।'],
+      ['സേവന രേഖയിലെ പുരസ്കാരങ്ങൾ', 'ജീവനക്കാരുടെ പേജിൽ ആളുടെ പുരസ്കാരങ്ങളും അംഗീകാരവും, ഓരോന്നിനും പ്രിന്റ് ചെയ്യാൻ സർട്ടിഫിക്കറ്റോടെ കാണും. പോകുമ്പോൾ പട്ടികയിൽ വേണ്ടാത്ത വിജയത്തിന് HR-ന് എക്സ്പീരിയൻസ് ലെറ്ററിൽ എന്നതിലെ ടിക്ക് മാറ്റാം.'],
+      [])] },
+    exits: { add: [E(
+      ['Awards on the experience letter', 'The experience letter lists the person\'s awards (During their service they received: …) through {{RECOGNITION}} in the letter\'s template. A company that wrote its own letter adds {{RECOGNITION}} where the line should go. HR leaves out a win from the employee page.'],
+      ['अनुभव पत्र पर पुरस्कार', 'अनुभव पत्र व्यक्ति के पुरस्कारों की सूची देता है (सेवा के दौरान उन्हें मिला: …), पत्र के टेम्पलेट में {{RECOGNITION}} के ज़रिए। जिस कंपनी ने अपना पत्र लिखा है वह जहाँ पंक्ति चाहिए वहाँ {{RECOGNITION}} जोड़े। HR कर्मचारी पन्ने से कोई जीत हटाता है।'],
+      ['എക്സ്പീരിയൻസ് ലെറ്ററിലെ പുരസ്കാരങ്ങൾ', 'കത്തിന്റെ ടെംപ്ലേറ്റിലെ {{RECOGNITION}} വഴി എക്സ്പീരിയൻസ് ലെറ്റർ ആളുടെ പുരസ്കാരങ്ങൾ പട്ടികപ്പെടുത്തും (സേവനകാലത്ത് അവർക്ക് ലഭിച്ചത്: …). സ്വന്തം കത്ത് എഴുതിയ കമ്പനി വരി വേണ്ടിടത്ത് {{RECOGNITION}} ചേർക്കുക. HR ജീവനക്കാരുടെ പേജിൽ നിന്ന് ഒരു വിജയം ഒഴിവാക്കുന്നു.'],
+      [])] }
+  },
+  howto: [], allow: {}
+};

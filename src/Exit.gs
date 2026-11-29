@@ -676,8 +676,8 @@ function apiExitLetter_(p, user) {
     var df = function (ymd) { return ymd ? Utilities.formatDate(dtYmdDate_(ymd), 'Asia/Kolkata', 'dd MMMM yyyy') : ''; };
     var vals = { EMPLOYEE_NAME: dtEmpName_(e), EMPLOYEE_CODE: e.employee_code, POSITION: dtPosTitle_(pos), DEPARTMENT: dept ? dept.name : '', COMPANY: dtRecCompany_(), JOIN_DATE: df(dtYmd_(e.join_date)),
       LAST_DAY: df(dtYmd_(s.approved_last_day)), LETTER_DATE: df(dtExitToday_()), TO_COMPANY: s.to_company_id ? dtCoName_(Store.get('mdm.company', s.to_company_id)) : '', JOIN_DAY: s.approved_last_day ? df(dtYmdAdd_(dtYmd_(s.approved_last_day), 1)) : '',
-      TERMS: s.kind === 'transfer' ? dtTrTerms_(s) : '', SIGNATORY_NAME: dtSetting_(user, 'rec.signatory_name', '') || '', SIGNATORY_TITLE: dtSetting_(user, 'rec.signatory_title', '') || '' };
-    var body = dtHtmlEsc_(tpl ? tpl.body : '').replace(/\{\{([A-Z_]+)\}\}/g, function (m, k) { return vals[k] !== undefined ? dtHtmlEsc_(vals[k]) : m; }).replace(/\\n|\n/g, '<br>');
+      TERMS: s.kind === 'transfer' ? dtTrTerms_(s) : '', RECOGNITION: typeof dtAwRecognition_ === 'function' ? dtAwRecognition_(e) : '', SIGNATORY_NAME: dtSetting_(user, 'rec.signatory_name', '') || '', SIGNATORY_TITLE: dtSetting_(user, 'rec.signatory_title', '') || '' };
+    var body = dtHtmlEsc_(tpl ? tpl.body : '').replace(/\{\{([A-Z_]+)\}\}/g, function (m, k) { return vals[k] !== undefined ? dtHtmlEsc_(vals[k]) : m; }).replace(/\\n|\n/g, '<br>').replace(/(<br>){3,}/g, '<br><br>');   // Drop 20.7: an empty recognition line leaves no gap
     var css = 'body{font-family:Arial,sans-serif;font-size:12px;color:#222;margin:40px;line-height:1.6}h1{font-size:16px}';
     var html = '<html><head><meta charset="utf-8"><style>' + css + '</style></head><body><h1>' + dtHtmlEsc_(dtRecCompany_()) + '</h1>' + body + '</body></html>';
     var name = e.employee_code + ' ' + kind + ' letter.pdf', blob = Utilities.newBlob(html, 'text/html', name.replace('.pdf', '.html')).getAs('application/pdf'); blob.setName(name);

@@ -182,6 +182,7 @@ EXTRA = [
  ("hr.statutory.export","C8","export","Make PF, ESI, professional tax and TDS return files and record filings","D2"),
  ("hr.review_cycle.open","PRF","approve","Open and close review cycles","D6"),   # Drop 20.2
  ("hr.review.finalise","PRF","approve","Finalise reviews: band, increment and reward","D6"),
+ ("hr.award.approve","PRF","approve","Decide awards and spot bonuses, and pick campaign winners","D1"),   # Drop 20.7
  ("hr.workforce_plan.approve","WFP","approve","Approve the departments' workforce plans","D1"),   # Drop 20.5
  ("hr.feedback.management","FBK","view","Read the feedback staff send to management","D1"),   # Drop 20.6
 ]
@@ -263,6 +264,11 @@ def grants(role):
             if role in ("OWNER","HR_MGR"): out.add(code); continue
             if role == "GM" and (act == "view" or code == "hr.review.finalise"): out.add(code)
             if role == "HR_EXEC" and act in ("view","create","edit"): out.add(code)
+            continue
+        if tbl in ("hr.award_campaign","hr.award"):   # Drop 20.7: managers nominate through the org chart
+            if act == "view" and role in ("OWNER","GM","HR_MGR","HR_EXEC","ACC_MGR"): out.add(code)
+            if act in ("create","edit") and role in ("HR_MGR","HR_EXEC"): out.add(code)
+            if code == "hr.award.approve" and role in ("OWNER","GM"): out.add(code)
             continue
         if tbl in ("hr.training_program","hr.training_session","hr.training_attendee"):   # Drop 20.4
             if act == "view" and role in ("OWNER","GM","HR_MGR","HR_EXEC"): out.add(code)
@@ -592,7 +598,7 @@ JOB_ROLES = [
 JOB_CODES = [j[0] for j in JOB_ROLES]
 assert len(JOB_CODES) == len(set(JOB_CODES)) and not set(JOB_CODES) & set(r[0] for r in ROLES)
 import fnmatch
-SENSITIVE_TBL = ("hr.review","hr.review_line","hr.review_cycle","hr.feedback","hr.survey_answer","mdm.licence","mdm.licence_event","hr.separation","hr.exit_clearance","hr.statutory_filing","hr.candidate","hr.offer","hr.interview","hr.external_interviewer","hr.salary_structure","hr.payslip","hr.payroll_run","hr.employee_account","hr.recovery_instalment","hr.tax_declaration","mdm.user","mdm.role","mdm.permission","mdm.role_permission","mdm.user_role","mdm.user_permission","mdm.user_module",
+SENSITIVE_TBL = ("hr.award","hr.award_campaign","hr.review","hr.review_line","hr.review_cycle","hr.feedback","hr.survey_answer","mdm.licence","mdm.licence_event","hr.separation","hr.exit_clearance","hr.statutory_filing","hr.candidate","hr.offer","hr.interview","hr.external_interviewer","hr.salary_structure","hr.payslip","hr.payroll_run","hr.employee_account","hr.recovery_instalment","hr.tax_declaration","mdm.user","mdm.role","mdm.permission","mdm.role_permission","mdm.user_role","mdm.user_permission","mdm.user_module",
                  "mdm.employee","hr.document","hr.nominee","hr.profile_change","hr.asset_issue","hr.position_history",
                  "hr.attendance","hr.attendance_request","hr.roster","hr.leave_request","hr.leave_ledger","wf.audit_log","wf.audit_heartbeat")
 LEVEL_ACTS = {"view": {"view"}, "work": {"view","create","edit"}, "full": {"view","create","edit","cancel","approve","export"}}
@@ -4022,6 +4028,66 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("aw.tab", "Awards", "पुरस्कार", "പുരസ്കാരങ്ങൾ"),
+ ("aw.nominate", "Put someone forward", "किसी को नामित करें", "ഒരാളെ നാമനിർദ്ദേശം ചെയ്യുക"),
+ ("aw.nominate_for", "Put someone forward for this", "इसके लिए किसी को नामित करें", "ഇതിനായി ഒരാളെ നാമനിർദ്ദേശം ചെയ്യുക"),
+ ("aw.new_campaign", "New campaign", "नया अभियान", "പുതിയ കാമ്പെയ്ൻ"),
+ ("aw.edit_campaign", "Change the campaign", "अभियान बदलें", "കാമ്പെയ്ൻ മാറ്റുക"),
+ ("aw.open_campaign", "Open for nominations", "नामांकन के लिए खोलें", "നാമനിർദ്ദേശത്തിനായി തുറക്കുക"),
+ ("aw.close_campaign", "Close the campaign", "अभियान बंद करें", "കാമ്പെയ്ൻ അടയ്ക്കുക"),
+ ("aw.pick", "Winner", "विजेता", "വിജയി"),
+ ("aw.pick_go", "Choose the winners", "विजेता चुनें", "വിജയികളെ തിരഞ്ഞെടുക്കുക"),
+ ("aw.picked", "Winners chosen", "विजेता चुने गए", "വിജയികളെ തിരഞ്ഞെടുത്തു"),
+ ("aw.waiting", "Waiting for you", "आपके लिए रुके", "നിങ്ങൾക്കായി കാത്തിരിക്കുന്നവ"),
+ ("aw.approve", "Approve", "मंज़ूर करें", "അംഗീകരിക്കുക"),
+ ("aw.reject", "Turn down", "अस्वीकार करें", "നിരസിക്കുക"),
+ ("aw.by", "Put forward by", "नामित करने वाले", "നാമനിർദ്ദേശം ചെയ്തത്"),
+ ("aw.nominate_by", "Put forward by", "नामांकन इस तारीख तक", "നാമനിർദ്ദേശം ഈ തീയതിക്കകം"),
+ ("aw.winners", "winner(s)", "विजेता", "വിജയി(കൾ)"),
+ ("aw.winners_n", "How many winners", "कितने विजेता", "എത്ര വിജയികൾ"),
+ ("aw.awarded", "Awards given", "दिए गए पुरस्कार", "നൽകിയ പുരസ്കാരങ്ങൾ"),
+ ("aw.mine", "My awards", "मेरे पुरस्कार", "എന്റെ പുരസ്കാരങ്ങൾ"),
+ ("aw.certificate", "Certificate", "प्रमाणपत्र", "സർട്ടിഫിക്കറ്റ്"),
+ ("aw.none", "No awards yet", "अभी कोई पुरस्कार नहीं", "ഇതുവരെ പുരസ്കാരങ്ങളില്ല"),
+ ("aw.name", "Name", "नाम", "പേര്"),
+ ("aw.name_eg", "Employee of the Month, March 2027", "महीने का कर्मचारी, मार्च 2027", "മാസത്തെ ജീവനക്കാരൻ, മാർച്ച് 2027"),
+ ("aw.kind", "Kind", "प्रकार", "തരം"),
+ ("aw.kind_employee_of_month", "Employee of the Month", "महीने का कर्मचारी", "മാസത്തെ ജീവനക്കാരൻ"),
+ ("aw.kind_employee_of_quarter", "Employee of the Quarter", "तिमाही का कर्मचारी", "ത്രൈമാസത്തെ ജീവനക്കാരൻ"),
+ ("aw.kind_employee_of_year", "Employee of the Year", "वर्ष का कर्मचारी", "വർഷത്തെ ജീവനക്കാരൻ"),
+ ("aw.kind_performance_award", "Outstanding performance award", "उत्कृष्ट प्रदर्शन पुरस्कार", "മികച്ച പ്രകടന പുരസ്കാരം"),
+ ("aw.kind_special", "Special award", "विशेष पुरस्कार", "പ്രത്യേക പുരസ്കാരം"),
+ ("aw.kind_other", "Other", "अन्य", "മറ്റുള്ളവ"),
+ ("aw.prize", "The winner gets", "विजेता को मिलता है", "വിജയിക്ക് ലഭിക്കുന്നത്"),
+ ("aw.prize_cash", "Cash", "नकद", "പണം"),
+ ("aw.prize_gift", "A gift", "उपहार", "സമ്മാനം"),
+ ("aw.prize_certificate", "A certificate", "प्रमाणपत्र", "സർട്ടിഫിക്കറ്റ്"),
+ ("aw.prize_recognition", "Recognition", "सम्मान", "അംഗീകാരം"),
+ ("aw.amount", "Amount (₹), for cash", "राशि (₹), नकद के लिए", "തുക (₹), പണത്തിന്"),
+ ("aw.from", "For the period from", "अवधि से", "കാലയളവ് മുതൽ"),
+ ("aw.to", "to", "तक", "വരെ"),
+ ("aw.departments", "Departments (none ticked = everyone)", "विभाग (कोई न चुनें = सभी)", "വകുപ്പുകൾ (ഒന്നും തിരഞ്ഞെടുത്തില്ലെങ്കിൽ എല്ലാവരും)"),
+ ("aw.announce", "Tell everyone who won", "सबको बताएँ कौन जीता", "ആര് വിജയിച്ചുവെന്ന് എല്ലാവരെയും അറിയിക്കുക"),
+ ("aw.open_sure", "Open it and ask the managers to put people forward?", "खोलें और प्रबंधकों से नामांकन माँगें?", "തുറന്ന് നാമനിർദ്ദേശം ചെയ്യാൻ മാനേജർമാരോട് ആവശ്യപ്പെടണോ?"),
+ ("aw.close_sure", "Close the campaign? Anyone not chosen stays not chosen.", "अभियान बंद करें? जो नहीं चुने गए वे नहीं चुने रहेंगे।", "കാമ്പെയ്ൻ അടയ്ക്കണോ? തിരഞ്ഞെടുക്കാത്തവർ അങ്ങനെ തുടരും."),
+ ("aw.spot", "A spot or special award", "तुरंत या विशेष पुरस्कार", "ഉടനടി അല്ലെങ്കിൽ പ്രത്യേക പുരസ്കാരം"),
+ ("aw.who", "Who", "कौन", "ആര്"),
+ ("aw.title", "Award", "पुरस्कार", "പുരസ്കാരം"),
+ ("aw.title_eg", "Spot award for the Diwali rush", "दिवाली की भीड़ के लिए तुरंत पुरस्कार", "ദീപാവലി തിരക്കിനുള്ള ഉടനടി പുരസ്കാരം"),
+ ("aw.pay_how", "Pay it", "भुगतान", "പണം നൽകുന്നത്"),
+ ("aw.pay_salary", "With the salary", "वेतन के साथ", "ശമ്പളത്തോടൊപ്പം"),
+ ("aw.pay_bank", "By bank", "बैंक से", "ബാങ്ക് വഴി"),
+ ("aw.pay_none", "Not cash", "नकद नहीं", "പണമല്ല"),
+ ("aw.citation", "Why (shown on the certificate and the letter)", "क्यों (प्रमाणपत्र और पत्र पर दिखेगा)", "എന്തുകൊണ്ട് (സർട്ടിഫിക്കറ്റിലും കത്തിലും കാണിക്കും)"),
+ ("aw.send", "Put forward", "नामित करें", "നാമനിർദ്ദേശം ചെയ്യുക"),
+ ("aw.sent", "Put forward", "नामित किया", "നാമനിർദ്ദേശം ചെയ്തു"),
+ ("aw.announce_q", "Tell everyone? (Cancel = tell only the winner)", "सबको बताएँ? (रद्द = केवल विजेता को)", "എല്ലാവരെയും അറിയിക്കണോ? (റദ്ദാക്കുക = വിജയിയെ മാത്രം)"),
+ ("aw.cert_this", "This certificate is presented to", "यह प्रमाणपत्र प्रदान किया जाता है", "ഈ സർട്ടിഫിക്കറ്റ് സമ്മാനിക്കുന്നത്"),
+ ("aw.records", "Awards and recognition", "पुरस्कार और सम्मान", "പുരസ്കാരങ്ങളും അംഗീകാരവും"),
+ ("aw.on_letter", "On the experience letter", "अनुभव पत्र पर", "എക്സ്പീരിയൻസ് ലെറ്ററിൽ"),
+ ("aw.in_period", "Awards in this period", "इस अवधि के पुरस्कार", "ഈ കാലയളവിലെ പുരസ്കാരങ്ങൾ"),
+ ("status.not_chosen", "Not chosen", "नहीं चुना गया", "തിരഞ്ഞെടുത്തില്ല"),
+ ("status.decided", "Decided", "तय", "തീരുമാനിച്ചു"),
  ("fb.give", "Give feedback", "प्रतिक्रिया दें", "അഭിപ്രായം നൽകുക"),
  ("fb.mine", "What I sent", "मैंने क्या भेजा", "ഞാൻ അയച്ചത്"),
  ("fb.inbox", "Sent to me", "मुझे भेजी गई", "എനിക്ക് അയച്ചത്"),

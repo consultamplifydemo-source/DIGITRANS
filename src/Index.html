@@ -6510,9 +6510,10 @@ function rvRow(r) {
     r.band ? '<b>' + esc(rvT('band_' + r.band, sentence(r.band))) + '</b>' + (r.score != null ? '<br><span class="muted">' + r.score + ' / 5</span>' : '') : '');
 }
 function drawReviews() {
-  var d = S.rv, tabs = [['todo', 'pending_actions', rvT('todo', 'Waiting for me'), d.todo.length], ['mine', 'person', rvT('mine', 'My reviews'), d.mine.length], ['team', 'groups', rvT('team', 'My team'), d.team.length]].concat(d.can.hr ? [['cycles', 'event_repeat', rvT('cycles', 'Review cycles'), d.cycles.length]] : []);
+  var d = S.rv, tabs = [['todo', 'pending_actions', rvT('todo', 'Waiting for me'), d.todo.length], ['mine', 'person', rvT('mine', 'My reviews'), d.mine.length], ['team', 'groups', rvT('team', 'My team'), d.team.length]].concat(d.can.hr ? [['cycles', 'event_repeat', rvT('cycles', 'Review cycles'), d.cycles.length]] : []).concat([['awards', 'emoji_events', T('aw.tab', 'Awards')]]);   /* Drop 20.7 */
   var t = S.rvTab, body;
-  if (t === 'cycles') body = (d.can.create ? '<button class="btn" onclick="rvCycleForm()">' + ms('add_circle') + esc(rvT('new_cycle', 'New review cycle')) + '</button>' : '') + (d.cycles.length ? d.cycles.map(function (c, i) {
+  if (t === 'awards') body = '<div id="rv_aw"><span class="muted">…</span></div>';
+  else if (t === 'cycles') body = (d.can.create ? '<button class="btn" onclick="rvCycleForm()">' + ms('add_circle') + esc(rvT('new_cycle', 'New review cycle')) + '</button>' : '') + (d.cycles.length ? d.cycles.map(function (c, i) {
     return '<div class="card"><div class="row"><b class="grow">' + esc(c.name) + '</b>' + stChip(c.status) + '</div><span class="muted">' + esc(rvT('kind_' + c.kind, sentence(c.kind))) + ' · ' + fdate(c.from) + ' – ' + fdate(c.to) + ' · ' + esc(rvT('method_' + c.method, c.method)) + (c.departments.length ? ' · ' + esc(c.departments.join(', ')) : '') + '</span>' +
       (c.count ? '<div class="chips">' + Object.keys(c.by).map(function (k) { return '<span class="chip">' + esc(k === 'done' ? stText('done') : rvT('stage_' + k, k)) + ' ' + c.by[k] + '</span>'; }).join('') + '</div>' : '') +
       '<div class="row wrap">' + (c.status === 'draft' && d.can.create ? '<button class="btn ghost" onclick="rvCycleForm(' + i + ')">' + ms('edit') + esc(rvT('edit_cycle', 'Change the cycle')) + '</button>' : '') +
@@ -6521,6 +6522,7 @@ function drawReviews() {
   }).join('') : emptyCard('event_repeat', 'rv.no_cycles', 'No review cycles yet'));
   else { var rows = t === 'todo' ? d.todo : t === 'mine' ? d.mine : d.team; body = rows.length ? '<div class="card list">' + rows.map(rvRow).join('') + '</div>' : emptyCard('military_tech', 'msg.none', 'Nothing yet'); }
   $('#app').innerHTML = bar(I('reviews').caption, 'military_tech', true) + '<main><div class="chips" role="group">' + tabs.map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="S.rvTab=\'' + x[0] + '\';drawReviews()">' + ms(x[1], 'font-size:20px') + esc(x[2]) + (x[3] ? ' ' + x[3] : '') + '</button>'; }).join('') + '</div>' + body + '</main>';
+  if (t === 'awards') awLoad();
 }
 function rvCycleForm(i) {
   var d = S.rv, c = i == null ? { name: '', kind: 'annual', from: '', to: '', departments: [], selfDue: '', managerDue: '' } : d.cycles[i]; S.rvCi = i;
@@ -6560,6 +6562,7 @@ PAGES.reviewView = function () {
   var fin = r.acts && a === 'hr';
   $('#app').innerHTML = bar(r.employee, 'military_tech', true) + '<main><div class="card list"><div class="row"><span class="grow"><b>' + esc(r.employee) + '</b> · ' + esc(r.designation) + '<br><span class="muted">' + esc(r.cycle) + ' · ' + esc(r.period) + '</span></span>' + rvStage(r.stage, r.status) + '</div>' +
       (r.reviewer ? kv(rvT('reviewer', 'Reviewer'), esc(r.reviewer)) : '') + (r.second ? kv(rvT('stage_second', 'Second review'), esc(r.second)) : '') + '</div>' +
+    ((r.awards || []).length ? '<div class="card list"><b class="row">' + ms('emoji_events') + esc(T('aw.in_period', 'Awards in this period')) + '</b>' + r.awards.map(function (w) { return kv(w.title + ' · ' + fdate(w.date), esc(w.citation)); }).join('') + '</div>' : '') +   /* Drop 20.7 */
     (r.score != null || r.status === 'done' ? '<div class="card list"><b class="row">' + ms('insights') + esc(rvT('result', 'Result')) + '</b>' + (r.score != null ? kv(rvT('score', 'Score'), r.score + ' / 5') : '') + (r.band ? kv(rvT('band', 'Band worked out'), esc(rvT('band_' + r.band, sentence(r.band)))) : '') +
       (r.finalBand ? kv(rvT('final_band', 'Final band'), '<b>' + esc(rvT('band_' + r.finalBand, sentence(r.finalBand))) + '</b>') : '') + (r.increment != null ? kv(rvT('increment', 'Increment'), r.increment + '%') : '') + (r.rewardKind && r.rewardKind !== 'none' ? kv(rvT('reward', 'Reward'), esc(rvT('reward_' + r.rewardKind, sentence(r.rewardKind))) + (r.rewardAmount ? ' · ' + money(r.rewardAmount) : '')) : '') +
       (r.rewardNote ? '<span class="muted">' + esc(r.rewardNote) + '</span>' : '') + (r.strengths ? kv(rvT('strengths', 'Strengths'), esc(r.strengths)) : '') + (r.toImprove ? kv(rvT('to_improve', 'To improve'), esc(r.toImprove)) : '') + (r.managerComment ? kv(rvT('stage_manager', 'Manager'), esc(r.managerComment)) : '') + (r.secondComment ? kv(rvT('stage_second', 'Second review'), esc(r.secondComment)) : '') +
@@ -6590,6 +6593,7 @@ function rvAck() { call('rv.ack', { id: S.rvr.id, version: S.rvr.version, commen
 function efPeople(id) {
   quietCall('rv.history', { employeeId: id }, function (d) { var el = $('#ef_people'); if (!el || !d.rows || !d.rows.length) return; el.insertAdjacentHTML('beforeend', '<div class="card list"><b class="row">' + ms('military_tech') + esc(I('reviews').caption) + '</b>' + d.rows.map(rvRow).join('') + '</div>'); });
   if (typeof tnHistoryLoad === 'function') tnHistoryLoad(id);
+  if (typeof awHistoryLoad === 'function') awHistoryLoad(id);   /* Drop 20.7 */
 }
 /* ---------------- Drop 20.4: training and development ---------------- */
 function tnT(k, d) { return T('tn.' + k, d); }
@@ -6755,6 +6759,62 @@ function svAnswer() {
   var s = S.sv, ans = s.questions.map(function (q, i) { if (q.kind === 'rating') return S.rvRate && S.rvRate['sv' + i] || ''; if (q.kind === 'yes_no') { var b = document.querySelector('#syn_' + i + ' button.on'); return b ? b.getAttribute('data-v') : ''; } return v('stx_' + i); });
   call('sv.answer', { id: s.id, answers: ans }, function (d) { S.sv = d; S.rvRate = {}; PAGES.surveyView(); toast(fbT('thanks', 'Thank you for answering'), 'ballot'); });
 }
+/* ---------------- Drop 20.7: awards, campaigns and spot bonuses ---------------- */
+function awT(k, d) { return T('aw.' + k, d); }
+function awLoad() { call('aw.home', {}, function (d) { S.aw = d; drawAwards(); }); }
+function awRow(a) {
+  return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:60%">' + ms('emoji_events', 'color:#B45309') + ' <b>' + esc(a.employee) + '</b> · ' + esc(a.title) + '<br><span class="muted">' + esc(a.citation) + '</span><br><span class="muted">' + fdate(a.date) + (a.by ? ' · ' + esc(awT('by', 'Put forward by')) + ' ' + esc(a.by) : '') + '</span></span>' +
+    '<span style="text-align:right">' + (a.status === 'nominated' ? '<span class="chip">' + esc(awT('sent', 'Put forward')) + '</span>' : stChip(a.status)) + (a.amount != null && a.prize === 'cash' ? '<br><b>' + money(a.amount) + '</b><br><span class="muted">' + esc(awT('pay_' + a.payHow, a.payHow)) + '</span>' : '<br><span class="muted">' + esc(awT('prize_' + a.prize, a.prize)) + '</span>') + '</span></div>';
+}
+function drawAwards() {
+  var d = S.aw, el = $('#rv_aw'); if (!el) return;
+  el.innerHTML = (d.can.nominate ? '<button class="btn" onclick="awNominate()">' + ms('emoji_events') + esc(awT('nominate', 'Put someone forward')) + '</button>' : '') +
+    (d.can.campaigns ? '<button class="btn ghost" onclick="awCampaignForm()">' + ms('add_circle') + esc(awT('new_campaign', 'New campaign')) + '</button>' : '') +
+    (d.waiting.length ? '<div class="card list"><b class="row">' + ms('pending_actions') + esc(awT('waiting', 'Waiting for you')) + '</b>' + d.waiting.map(function (a) { return awRow(a) + '<div class="row wrap"><button class="mini" onclick="awDecide(\'' + a.id + '\',' + a.version + ',\'approve\')">' + ms('thumb_up', 'font-size:18px') + esc(awT('approve', 'Approve')) + '</button><button class="mini" onclick="awDecide(\'' + a.id + '\',' + a.version + ',\'reject\')">' + ms('thumb_down', 'font-size:18px') + esc(awT('reject', 'Turn down')) + '</button></div>'; }).join('') + '</div>' : '') +
+    d.campaigns.map(function (c, i) {
+      var noms = c.nominations.filter(function (a) { return a.status === 'nominated'; });
+      return '<div class="card"><div class="row"><b class="grow">' + ms('campaign', 'font-size:20px') + ' ' + esc(c.name) + '</b>' + stChip(c.status) + '</div><span class="muted">' + esc(awT('kind_' + c.kind, sentence(c.kind))) + ' · ' + fdate(c.from) + ' – ' + fdate(c.to) + ' · ' + esc(awT('prize_' + c.prize, c.prize)) + (c.amount != null ? ' ' + money(c.amount) : '') + ' · ' + c.winners + ' ' + esc(awT('winners', 'winner(s)')) + (c.nominateBy ? ' · ' + esc(awT('nominate_by', 'Put forward by')) + ' ' + fdate(c.nominateBy) : '') + '</span>' +
+        (c.nominations.length ? '<div class="list">' + c.nominations.map(function (a) { return (c.status === 'open' && d.can.approve && a.status === 'nominated' ? '<label class="check"><input type="checkbox" class="aw_pick_' + i + '" value="' + a.id + '">' + esc(awT('pick', 'Winner')) + '</label>' : '') + awRow(a); }).join('') + '</div>' : '') +
+        '<div class="row wrap">' + (c.status === 'draft' && d.can.campaigns ? '<button class="btn ghost" onclick="awCampaignForm(' + i + ')">' + ms('edit') + esc(awT('edit_campaign', 'Change the campaign')) + '</button><button class="btn" onclick="awCampaignStatus(' + i + ',\'open\')">' + ms('play_arrow') + esc(awT('open_campaign', 'Open for nominations')) + '</button>' : '') +
+        (c.status === 'open' && d.can.nominate ? '<button class="btn ghost" onclick="awNominate(\'' + c.id + '\')">' + ms('emoji_events') + esc(awT('nominate_for', 'Put someone forward for this')) + '</button>' : '') +
+        (c.status === 'open' && d.can.approve && noms.length ? '<button class="btn" onclick="awPick(' + i + ')">' + ms('workspace_premium') + esc(awT('pick_go', 'Choose the winners')) + '</button>' : '') +
+        ((c.status === 'open' || c.status === 'decided') && d.can.campaigns ? '<button class="btn ghost" onclick="awCampaignStatus(' + i + ',\'closed\')">' + ms('lock') + esc(awT('close_campaign', 'Close the campaign')) + '</button>' : '') + '</div></div>';
+    }).join('') +
+    (d.mine.length ? '<div class="card list"><b class="row">' + ms('military_tech') + esc(awT('mine', 'My awards')) + '</b>' + d.mine.map(function (a) { return awRow(a) + '<button class="mini" onclick="awCert(\'' + a.id + '\')">' + ms('print', 'font-size:18px') + esc(awT('certificate', 'Certificate')) + '</button>'; }).join('') + '</div>' : '') +
+    (d.awards.length ? '<div class="card list"><b class="row">' + ms('emoji_events') + esc(awT('awarded', 'Awards given')) + '</b>' + d.awards.map(function (a) { return awRow(a) + (a.status !== 'nominated' ? '<button class="mini" onclick="awCert(\'' + a.id + '\')">' + ms('print', 'font-size:18px') + esc(awT('certificate', 'Certificate')) + '</button>' : ''); }).join('') + '</div>' : (!d.campaigns.length && !d.waiting.length ? emptyCard('emoji_events', 'aw.none', 'No awards yet') : ''));
+}
+function awCampaignForm(i) {
+  var d = S.aw, c = i == null ? { name: '', kind: 'employee_of_month', from: '', to: '', departments: [], prize: 'cash', amount: '', winners: 1, nominateBy: '', announce: true, note: '' } : d.campaigns[i]; S.awCi = i;
+  openModal(i == null ? awT('new_campaign', 'New campaign') : c.name, 'campaign', fld('ac_name', awT('name', 'Name'), c.name, ' placeholder="' + esc(awT('name_eg', 'Employee of the Month, March 2027')) + '"', 'name') + '<div class="form2">' +
+    sel('ac_kind', awT('kind', 'Kind'), d.kinds.map(function (k) { return [k, awT('kind_' + k, sentence(k))]; }), c.kind, 'kind') + sel('ac_prize', awT('prize', 'The winner gets'), d.prizes.map(function (k) { return [k, awT('prize_' + k, sentence(k))]; }), c.prize, 'prize') +
+    fld('ac_amt', awT('amount', 'Amount (₹), for cash'), c.amount == null ? '' : c.amount, ' inputmode="decimal"', 'amount') + fld('ac_win', awT('winners_n', 'How many winners'), c.winners, ' inputmode="numeric"', 'winners') +
+    fld('ac_from', awT('from', 'For the period from'), c.from, ' type="date"', 'from') + fld('ac_to', awT('to', 'to'), c.to, ' type="date"', 'to') + fld('ac_nb', awT('nominate_by', 'Put forward by'), c.nominateBy, ' type="date"', 'nominateBy') + '</div>' +
+    '<b>' + esc(awT('departments', 'Departments (none ticked = everyone)')) + '</b><div class="chips" id="ac_depts">' + d.departments.map(function (x) { var on = c.departments.indexOf(x.id) >= 0; return '<button type="button" data-v="' + x.id + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '" onclick="this.classList.toggle(\'on\');this.setAttribute(\'aria-pressed\',this.classList.contains(\'on\'))">' + esc(x.name) + '</button>'; }).join('') + '</div>' +
+    chk('ac_ann', awT('announce', 'Tell everyone who won'), c.announce) + fld('ac_note', T('field.note', 'Note'), c.note, '', 'note') + '<button class="btn" onclick="awCampaignSave()">' + ms('check_circle') + esc(I('save').caption) + '</button>');
+}
+function awCampaignSave() { var i = S.awCi, c = i == null ? {} : S.aw.campaigns[i]; call('aw.campaignSave', { id: c.id || null, version: c.version, name: v('ac_name'), kind: v('ac_kind'), prize: v('ac_prize'), amount: v('ac_amt'), winners: v('ac_win'), from: v('ac_from'), to: v('ac_to'), nominateBy: v('ac_nb'), announce: $('#ac_ann').checked, note: v('ac_note'), departments: [].slice.call(document.querySelectorAll('#ac_depts button.on')).map(function (b) { return b.getAttribute('data-v'); }) }, function (d) { closeModal(); S.aw = d; drawAwards(); toast(T('msg.saved', 'Saved'), 'campaign'); }); }
+function awCampaignStatus(i, to) { var c = S.aw.campaigns[i]; if (!confirm(to === 'open' ? awT('open_sure', 'Open it and ask the managers to put people forward?') : awT('close_sure', 'Close the campaign? Anyone not chosen stays not chosen.'))) return; call('aw.campaignStatus', { id: c.id, version: c.version, to: to }, function (d) { S.aw = d; drawAwards(); toast(T('msg.saved', 'Saved'), 'campaign'); }); }
+function awNominate(campaignId) {
+  var d = S.aw, c = campaignId ? d.campaigns.filter(function (x) { return x.id === campaignId; })[0] : null; S.awFor = campaignId || '';
+  openModal(c ? c.name : awT('spot', 'A spot or special award'), 'emoji_events', sel('an_emp', awT('who', 'Who'), [['', '—']].concat(d.canPick.map(function (e) { return [e.id, e.name]; })), '', 'employeeId') +
+    (c ? '' : fld('an_title', awT('title', 'Award'), '', ' placeholder="' + esc(awT('title_eg', 'Spot award for the Diwali rush')) + '"', 'title') + '<div class="form2">' + sel('an_prize', awT('prize', 'The winner gets'), d.prizes.map(function (k) { return [k, awT('prize_' + k, sentence(k))]; }), 'cash', 'prize') + fld('an_amt', awT('amount', 'Amount (₹), for cash'), '', ' inputmode="decimal"', 'amount') + '</div>') +
+    ((c ? c.prize === 'cash' : true) ? sel('an_how', awT('pay_how', 'Pay it'), [['salary', awT('pay_salary', 'With the salary')], ['bank', awT('pay_bank', 'By bank')]], 'salary', 'payHow') : '') +
+    '<label class="f" data-f="citation">' + esc(awT('citation', 'Why (shown on the certificate and the letter)')) + '<textarea id="an_cit" rows="3"></textarea></label>' + '<button class="btn" onclick="awNominateSave()">' + ms('send') + esc(awT('send', 'Put forward')) + '</button>');
+}
+function awNominateSave() { call('aw.nominate', { campaignId: S.awFor || null, employeeId: v('an_emp'), title: v('an_title'), prize: v('an_prize'), amount: v('an_amt'), payHow: v('an_how'), citation: v('an_cit') }, function (d) { closeModal(); S.aw = d; drawAwards(); toast(awT('sent', 'Put forward'), 'emoji_events'); }); }
+function awDecide(id, version, decision) { var note = decision === 'reject' ? ask(T('field.why', 'Why'), '') : ''; if (note === null) return; var ann = decision === 'approve' && confirm(awT('announce_q', 'Tell everyone? (Cancel = tell only the winner)')); call('aw.decide', { id: id, version: version, decision: decision, note: note, announce: ann }, function (d) { S.aw = d; drawAwards(); toast(T('msg.saved', 'Saved'), 'emoji_events'); }); }
+function awPick(i) { var c = S.aw.campaigns[i], ids = [].slice.call(document.querySelectorAll('.aw_pick_' + i + ':checked')).map(function (x) { return x.value; }); call('aw.pick', { campaignId: c.id, version: c.version, winners: ids }, function (d) { S.aw = d; drawAwards(); toast(awT('picked', 'Winners chosen'), 'workspace_premium'); }); }
+/** A printable certificate for one award. */
+function awCert(id) { var a = (S.aw ? S.aw.awards.concat(S.aw.mine) : []).concat(S.awHist || []).filter(function (x) { return x.id === id; })[0]; if (!a) return; S.awc = a; go('awardCert'); }
+PAGES.awardCert = function () {
+  var a = S.awc;
+  $('#app').innerHTML = bar(a.title, 'workspace_premium', true) + '<main><div class="card" style="text-align:center;padding:32px;border:3px double var(--brand)">' + (logoImg() || '') + '<b style="font-size:20px">' + esc(S.me.company) + '</b><span class="muted" style="margin-top:12px">' + esc(awT('cert_this', 'This certificate is presented to')) + '</span>' +
+    '<b style="font-size:28px;margin:8px 0">' + esc(a.employee) + '</b><b style="font-size:20px;color:var(--brand-text)">' + esc(a.title) + '</b><p style="margin:12px 0">' + esc(a.citation) + '</p><span class="muted">' + fdate(a.date) + '</span></div>' +
+    '<button class="btn noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></main>';
+};
+/** Awards and recognition on the employee page; HR leaves a win off the experience letter. */
+function awHistoryLoad(id) { quietCall('aw.history', { employeeId: id }, function (d) { var el = $('#ef_people'); if (!el || !d.rows || !d.rows.length) return; S.awHist = d.rows; el.insertAdjacentHTML('beforeend', '<div class="card list"><b class="row">' + ms('emoji_events') + esc(awT('records', 'Awards and recognition')) + '</b>' + d.rows.map(function (a) { return awRow(a) + '<div class="row wrap"><button class="mini" onclick="awCert(\'' + a.id + '\')">' + ms('print', 'font-size:18px') + esc(awT('certificate', 'Certificate')) + '</button>' + (d.canLetter ? '<label class="check"><input type="checkbox"' + (a.onLetter ? ' checked' : '') + ' onchange="awLetter(\'' + a.id + '\',' + a.version + ',this.checked)">' + esc(awT('on_letter', 'On the experience letter')) + '</label>' : '') + '</div>'; }).join('') + '</div>'); }); }
+function awLetter(id, version, on) { call('aw.letter', { id: id, version: version, on: on }, function (d) { S.awHist = d.rows; toast(T('msg.saved', 'Saved'), 'emoji_events'); }); }
 /* ---------------- work sites ---------------- */
 PAGES.workSites = function () { call('worksites.list', {}, function (d) { S.ws = d; drawWorkSites(); }); };
 function drawWorkSites() {
