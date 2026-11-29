@@ -1699,7 +1699,9 @@ function sendDelivery(i) {
 /* ---------------- bills ---------------- */
 PAGES.bills = function () {
   $('#app').innerHTML = bar(I('bill').caption, 'receipt_long', true) + '<main><div class="card list" id="bpend"><span class="muted">…</span></div>' +
-    searchBar('bq', 'debounce(loadBills)') + archToggle('bArch', 'loadBills()') + '<div class="card list" id="blist"></div></main>';
+    searchBar('bq', 'debounce(loadBills)') +
+    '<div class="chips" role="group"><button class="' + (S.bOver ? '' : 'on') + '" onclick="S.bOver=false;PAGES.bills()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.bOver ? 'on' : '') + '" onclick="S.bOver=true;PAGES.bills()">' + ms('schedule', 'font-size:20px') + esc(T('bl.overdue', 'Overdue')) + '</button></div>' +
+    archToggle('bArch', 'loadBills()') + '<div class="card list" id="blist"></div></main>';
   if (S.me.tiles.some(function (t) { return t.a === 'bill'; })) call('invoices.pending', {}, function (rows) {
     $('#bpend').innerHTML = '<b class="row">' + ms('pending_actions') + esc(I('waiting').caption) + '</b>' + (rows.length ? rows.map(function (o) {
       return '<div class="item">' + ms('receipt', 'color:#5B2C83') + '<span class="grow"><b>' + esc(o.customer) + '</b><br><span class="muted">' + esc(o.no) + '</span><br>' + stChip(o.status) + '</span>' +
@@ -1709,11 +1711,12 @@ PAGES.bills = function () {
   loadBills();
 };
 function loadBills() {
-  call('invoices.list', { q: v('bq'), archived: !!S.bArch }, function (rows) {
-    $('#blist').innerHTML = rows.length ? rows.map(function (b) {
-      return rowBtn('openBill(\'' + b.id + '\'' + (b.archived ? ',true' : '') + ')', 'receipt_long', '#F1E8F7', '#5B2C83', archChip(b.archived) + '<b>' + esc(b.customer) + '</b><br><span class="muted">' + esc(b.no) + ' · ' + fdate(b.date) + '</span><br>' + stChip(b.paid === 'settled' ? 'settled' : b.status),
+  call('invoices.list', { q: v('bq'), archived: !!S.bArch, overdue: !!S.bOver }, function (rows) {
+    var lateT = T('bl.days_late', '{n} days late');
+    $('#blist').innerHTML = (S.bOver && rows.length ? '<div class="banner bad"><b class="grow">' + esc(T('bl.overdue', 'Overdue')) + ': ' + rows.length + '</b><b>' + money(rows.reduce(function (t, b) { return t + (b.balance || 0); }, 0)) + '</b></div>' : '') + (rows.length ? rows.map(function (b) {
+      return rowBtn('openBill(\'' + b.id + '\'' + (b.archived ? ',true' : '') + ')', 'receipt_long', '#F1E8F7', '#5B2C83', archChip(b.archived) + '<b>' + esc(b.customer) + '</b><br><span class="muted">' + esc(b.no) + ' · ' + fdate(b.date) + '</span><br>' + stChip(b.paid === 'settled' ? 'settled' : b.status) + (b.overdueDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(lateT.replace('{n}', b.overdueDays)) + '</span>' : ''),
         '<span style="text-align:right"><b>' + money(b.total) + '</b>' + (b.balance ? '<br><span class="muted">' + esc(T('field.due', 'Due')) + ' ' + money(b.balance) + '</span>' : '') + '</span>');
-    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
+    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>');
   });
 }
 function makeBill(orderId, cur, rate) { var r = ''; if (cur) { r = ask(fxT('bill_rate', "Rupees for one, on the bill's day") + ' · ' + cur, String(rate || '')); if (r === null) return; } else if (!confirm(T('msg.make_bill', 'Make the bill now?'))) return; call('invoices.create', { orderId: orderId, fx_rate: r }, function (b) { S.billDoc = b; toast(b.no + ' · ' + T('msg.saved', 'Saved')); go('billView'); }); }

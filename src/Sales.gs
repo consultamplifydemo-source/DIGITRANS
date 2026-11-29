@@ -774,12 +774,13 @@ function apiInvoiceCreate_(p, user) {
 
 function apiInvoices_(p, user) {
   var q = String(p.q || '').toLowerCase().trim();
-  var open = {}; Store.find('fin.open_item', function (x) { return x.kind === 'invoice'; }).forEach(function (x) { open[x.document_no] = x; });
+  var open = {}, today = dtDay_(); Store.find('fin.open_item', function (x) { return x.kind === 'invoice'; }).forEach(function (x) { open[x.document_no] = x; });
   return Store.find('sales.invoice', function (i) { return i.company_id === user.companyId; }).map(function (i) {
     var oi = open[i.invoice_no] || {};
-    return { id: i.id, no: i.invoice_no, date: i.invoice_date, customer: dtParty_(i.customer_party_id).name, total: dtNum_(i.grand_total), balance: oi.balance === undefined ? null : dtNum_(oi.balance), status: i.status, paid: oi.status, archived: !!i._archived };
-  }).filter(function (r) { return !q || [r.no, r.customer].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; }); })
-    .sort(function (a, b) { return String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
+    var late = oi.due_date && dtNum_(oi.balance) > 0 && i.status !== 'cancelled' ? Math.round((today - dtDay_(oi.due_date)) / 864e5) : 0;   // Drop 19.50: days past the due date
+    return { id: i.id, no: i.invoice_no, date: i.invoice_date, customer: dtParty_(i.customer_party_id).name, total: dtNum_(i.grand_total), balance: oi.balance === undefined ? null : dtNum_(oi.balance), status: i.status, paid: oi.status, archived: !!i._archived, dueDate: oi.due_date || '', overdueDays: late > 0 ? late : 0 };
+  }).filter(function (r) { return (!q || [r.no, r.customer].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; })) && (!p.overdue || r.overdueDays > 0); })
+    .sort(function (a, b) { return p.overdue ? b.overdueDays - a.overdueDays : String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
 }
 
 /** Everything the printable bill needs. */
