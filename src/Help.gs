@@ -1711,6 +1711,24 @@ var HELP_TOPICS = [
     tips: ['Keep dishes as service items with the restaurant SAC, so their GST follows the restaurant rate.'],
     rel: ['pos', 'stock'] },
 
+  { id: 'bookings', g: 'sales', tiles: ['bookings'], icon: 'hotel', pages: ['bookings', 'bookingView'], t: 'Bookings', by: ['ops.booking.create', 'ops.booking.edit'],
+    kw: 'reservation room hotel homestay resort hall banquet table booking check in check out advance stay night guest availability calendar',
+    sum: 'Rooms, tables, halls or vehicles booked by date, with an advance; check-in, and check-out that bills the stay.',
+    steps: [
+      ['Add what can be booked', 'Under Rooms and halls, tap Add a room, table or hall: its name, whether it is charged a night or a day, the rate, how many people it takes and the service it is billed as.'],
+      ['Book it', 'Tap New booking, or an empty day on the calendar: what, who pays, the guest, the dates and any advance taken. Something already booked for those days is refused.'],
+      ['Check in', 'On the day, open the booking and tap Check in.'],
+      ['Check out and bill', 'Tap Check out and bill with the day they left: the nights or days at the agreed rate become a draft order; the advance is set off against the bill.']
+    ],
+    ifs: [
+      ['Nights or days?', 'A room charged a night counts the nights: the check-out day is free for the next guest. A hall charged a day counts every day booked.'],
+      ['The guest did not come, or cancelled', 'Open the booking and tap Did not come or Cancel the booking with a reason. An advance taken stays on the customer\'s account to refund or use.', ['bookingView:res.edit']],
+      ['Check in is missing', 'It shows from the booking\'s first day, to people who handle bookings; Check out shows once they are staying.', ['bookingView:res.check_in', 'bookingView:res.check_out', '*right']],
+      ['New booking or Add a room is missing', 'Booking shows to sales and the counter once something can be booked; adding rooms to sales managers and the GM.', ['bookings:res.new', 'bookings:res.new_unit', 'bookings:res.book']]
+    ],
+    tips: ['The calendar shows booked days light and stays dark; tap one to open it.'],
+    rel: ['order', 'collect'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3033,7 +3051,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

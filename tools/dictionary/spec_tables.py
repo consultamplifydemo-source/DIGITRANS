@@ -4198,6 +4198,33 @@ t("ops","kitchen_order_line","Kitchen order line","D5","KOT",True,False,"none","
  "status|text|Y||new,cooking,ready,served,cancelled|||",
  "cancel_reason|text||||||",
 ])
+t("ops","bookable_unit","Bookable unit","D5","RES",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.6: e.g. Room 101, Banquet hall",
+ "kind|text|Y||room,table,hall,vehicle,other|||",
+ "basis|text|Y||night,day|||A night: check-out day not counted; a day: every day counted",
+ "rate|numeric(18,2)|Y|||||",
+ "capacity|smallint||||||",
+ "service_item_id|uuid|Y|mdm.item||||The service billed (its SAC and GST)",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","booking","Booking","D5","RES",True,False,"none","booking_no","company",False,[
+ "booking_no|text|Y|||||Drop 21.6",
+ "unit_id|uuid|Y|ops.bookable_unit||||",
+ "customer_party_id|uuid|Y|mdm.party||||Who pays",
+ "guest_name|text||||||",
+ "phone|text||||||",
+ "guests|smallint||||||",
+ "from_on|date|Y|||||",
+ "to_on|date|Y|||||Check-out day (night), or the last day (day)",
+ "rate|numeric(18,2)|Y|||||Agreed, a night or a day",
+ "advance_receipt_id|uuid||fin.receipt||||",
+ "checked_in_at|timestamptz||||||",
+ "checked_out_at|timestamptz||||||",
+ "sales_order_id|uuid||sales.sales_order||||",
+ "note|text||||||",
+ "cancel_reason|text||||||",
+ "status|text|Y||booked,checked_in,checked_out,cancelled,no_show|||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",
