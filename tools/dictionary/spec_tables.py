@@ -4382,6 +4382,26 @@ t("ops","beat_visit","Beat visit","D3","DMS",True,False,"none","","company",Fals
  "sales_order_id|uuid||sales.sales_order||||",
  "note|text||||||",
 ])
+t("ops","franchise","Franchisee","D3","FRN",True,False,"none","","company",True,[
+ "party_id|uuid|Y|mdm.party||||Drop 21.13: the franchisee (a customer)",
+ "territory|text||||||",
+ "royalty_pct|numeric(5,2)||||||Of the month's sales they report",
+ "fixed_fee|numeric(18,2)||||||A month, before GST",
+ "service_item_id|uuid|Y|mdm.item||||The royalty billed as",
+ "from_on|date|Y|||||",
+ "to_on|date||||||",
+ "status|text|Y||active,ended|||",
+], unique="company_id,party_id")
+t("ops","franchise_report","Franchise sales report","D3","FRN",True,False,"none","","company",False,[
+ "franchise_id|uuid|Y|ops.franchise||||Drop 21.13",
+ "period|char(7)|Y|||||YYYY-MM",
+ "sales_amount|numeric(18,2)|Y|||||Their sales that month, before GST",
+ "royalty|numeric(18,2)|Y|||||",
+ "fixed_fee|numeric(18,2)|Y|||||",
+ "amount|numeric(18,2)|Y|||||",
+ "sales_order_id|uuid||sales.sales_order||||",
+ "note|text||||||",
+], unique="franchise_id,period")
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",

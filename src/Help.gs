@@ -1839,6 +1839,22 @@ var HELP_TOPICS = [
     tips: ['Put the customers in walking order: Today lists them as numbered.'],
     rel: ['order', 'leads'] },
 
+  { id: 'franchise', g: 'sales', tiles: ['franchise'], icon: 'storefront', pages: ['franchise', 'franchiseView'], t: 'Franchisees', by: ['ops.franchise.create', 'ops.franchise_report.create'],
+    kw: 'franchise franchisee royalty fee territory outlet brand monthly sales report agreement',
+    sum: 'Franchisees with their agreement, the sales they report each month and the royalty billed on it.',
+    steps: [
+      ['Add a franchisee', 'Tap Add a franchisee: the customer, the territory, the royalty % of their sales and any fixed monthly fee, from when, and the service the royalty is billed as.'],
+      ['Enter the month\'s sales', 'Open the franchisee once a month is over and tap Enter a month\'s sales: the month and their sales before GST. The royalty and fee are worked out.'],
+      ['Bill it', 'Tap Make the order beside the month: a draft order to the franchisee, to confirm and bill as usual.']
+    ],
+    ifs: [
+      ['The sales figure was wrong', 'Enter the month again before it is billed: the figure is replaced. A billed month stays as billed.', ['franchiseView:frn.bill']],
+      ['Goods we supply to them', 'Sell them as to any customer under Orders; only the royalty is billed here.'],
+      ['A button is missing', 'Agreements are kept by sales managers and the GM; months are entered and billed by them and Accounts.', ['*right', 'franchiseView:frn.report', 'franchise:frn.new', 'franchiseView:frn.edit', 'franchiseView:field.status']]
+    ],
+    tips: ['Ask franchisees for their month\'s sales in the first week, so the royalty is billed on time.'],
+    rel: ['order'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3161,7 +3177,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

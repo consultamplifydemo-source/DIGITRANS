@@ -232,6 +232,8 @@ IND_TABLES = {
   "mdm.scheme": (SALES_SEE, ("GM","SALES_MGR")),
   "ops.beat": (SALES_SEE, ("GM","SALES_MGR")),
   "ops.beat_visit": (SALES_SEE, ("GM","SALES_MGR","SALES_EXEC")),
+  "ops.franchise": (SALES_SEE, ("GM","SALES_MGR")),
+  "ops.franchise_report": (SALES_SEE, ("GM","SALES_MGR","ACC_MGR","ACCOUNTANT")),
   "ops.trip_expense": (SALES_SEE + ("STORE_MGR","STOREKEEPER"), ("GM","STORE_MGR","STOREKEEPER","ACC_MGR","ACCOUNTANT")),
 }
 IND_EXTRA = {
@@ -846,6 +848,7 @@ UI_ACTION = [
  ("events","celebration","EVT","Events","इवेंट","ഇവന്റുകൾ"),   # Drop 21.10
  ("members","loyalty","LOY","Members and points","सदस्य और पॉइंट","അംഗങ്ങളും പോയിന്റുകളും"),   # Drop 21.11
  ("beats","route","DMS","Beats and schemes","बीट और स्कीम","ബീറ്റുകളും സ്കീമുകളും"),   # Drop 21.12
+ ("franchise","storefront","FRN","Franchisees","फ़्रैंचाइज़ी","ഫ്രാഞ്ചൈസികൾ"),   # Drop 21.13
  ("send_docs","forward_to_inbox","CORE","Send documents","दस्तावेज़ भेजें","രേഖകൾ അയയ്ക്കുക"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
@@ -4094,6 +4097,29 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("frn.new", "Add a franchisee", "फ़्रैंचाइज़ी जोड़ें", "ഫ്രാഞ്ചൈസി ചേർക്കുക"),
+ ("frn.of_sales", "of sales", "बिक्री का", "വിൽപ്പനയുടെ"),
+ ("frn.a_month", "a month", "प्रति माह", "മാസം"),
+ ("frn.none", "No franchisees yet", "अभी कोई फ़्रैंचाइज़ी नहीं", "ഇതുവരെ ഫ്രാഞ്ചൈസികളില്ല"),
+ ("frn.who", "Franchisee (a customer)", "फ़्रैंचाइज़ी (एक ग्राहक)", "ഫ്രാഞ്ചൈസി (ഒരു ഉപഭോക്താവ്)"),
+ ("frn.territory", "Territory", "क्षेत्र", "പ്രദേശം"),
+ ("frn.pct", "Royalty (% of their sales)", "रॉयल्टी (उनकी बिक्री का %)", "റോയൽറ്റി (അവരുടെ വിൽപ്പനയുടെ %)"),
+ ("frn.fixed", "Fixed fee a month (₹)", "मासिक तय फ़ीस (₹)", "മാസ സ്ഥിര ഫീസ് (₹)"),
+ ("frn.from", "From", "से", "മുതൽ"),
+ ("frn.to", "Until (blank = open)", "तक (खाली = खुला)", "വരെ (ഒഴിച്ചിട്ടാൽ തുറന്നത്)"),
+ ("frn.billed_as", "Royalty billed as (a service item)", "रॉयल्टी बिल में (एक सेवा वस्तु)", "റോയൽറ്റി ബില്ലിൽ (ഒരു സേവന ഇനം)"),
+ ("frn.ended", "Ended", "समाप्त", "അവസാനിച്ചു"),
+ ("frn.terms", "Agreement", "अनुबंध", "കരാർ"),
+ ("frn.billed", "Billed so far", "अब तक बिल", "ഇതുവരെ ബിൽ ചെയ്തത്"),
+ ("frn.report", "Enter a month's sales", "महीने की बिक्री दर्ज करें", "ഒരു മാസത്തെ വിൽപ്പന നൽകുക"),
+ ("frn.edit", "Change the agreement", "अनुबंध बदलें", "കരാർ മാറ്റുക"),
+ ("frn.sales", "Sales", "बिक्री", "വിൽപ്പന"),
+ ("frn.bill", "Make the order", "ऑर्डर बनाएँ", "ഓർഡർ ഉണ്ടാക്കുക"),
+ ("frn.no_reports", "No months reported yet", "अभी कोई महीना दर्ज नहीं", "ഇതുവരെ മാസങ്ങളൊന്നും നൽകിയിട്ടില്ല"),
+ ("frn.month", "Month", "महीना", "മാസം"),
+ ("frn.sales_in", "Their sales (₹, before GST)", "उनकी बिक्री (₹, GST से पहले)", "അവരുടെ വിൽപ്പന (₹, GST-ക്ക് മുമ്പ്)"),
+ ("frn.billed_t", "Order made", "ऑर्डर बना", "ഓർഡർ ഉണ്ടാക്കി"),
+ ("status.ended", "Ended", "समाप्त", "അവസാനിച്ചു"),
  ("dms.new_beat", "Add a beat", "बीट जोड़ें", "ബീറ്റ് ചേർക്കുക"),
  ("dms.shops", "customers", "ग्राहक", "ഉപഭോക്താക്കൾ"),
  ("dms.no_beats", "No beats yet", "अभी कोई बीट नहीं", "ഇതുവരെ ബീറ്റുകളില്ല"),
