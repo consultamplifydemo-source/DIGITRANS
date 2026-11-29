@@ -502,3 +502,131 @@ function apiWfDecide_(p, user) {
   Tx.run('workforce_decide', user, function (tx) { tx.update('hr.workforce_plan', x.id, { status: p.decision === 'approve' ? 'approved' : 'returned', decided_by: user.id, decided_at: new Date(), decision_note: note }, p.version); dtNotify_(tx, x.prepared_by, 'Workforce plan ' + x.fiscal_year + (p.decision === 'approve' ? ' approved.' : ' sent back: ' + note), 'workforce'); });
   return apiWfHome_({ dept: x.department_code, fy: x.fiscal_year }, user);
 }
+
+/* ---------------------------------------------------------------- 20.6 staff feedback and surveys (FBK) */
+var FEEDBACK_ACTIONS = {
+  'fb.home': { fn: function (p, u) { return apiFbHome_(p, u); } },
+  'fb.send': { fn: function (p, u) { return apiFbSend_(p, u); } },
+  'fb.reply': { fn: function (p, u) { return apiFbReply_(p, u); } },
+  'sv.save': { any: ['hr.survey.create', 'hr.survey.edit'], fn: function (p, u) { return apiSvSave_(p, u); } },
+  'sv.status': { any: ['hr.survey.create', 'hr.survey.edit'], fn: function (p, u) { return apiSvStatus_(p, u); } },
+  'sv.get': { fn: function (p, u) { return apiSvGet_(p, u); } },
+  'sv.answer': { fn: function (p, u) { return apiSvAnswer_(p, u); } },
+  'sv.results': { fn: function (p, u) { return apiSvResults_(p, u); } }
+};
+Object.keys(FEEDBACK_ACTIONS).forEach(function (k) { PEOPLE_ACTIONS[k] = FEEDBACK_ACTIONS[k]; });
+var FB_KINDS_ = ['suggestion', 'concern', 'praise', 'idea'], SV_KINDS_ = ['rating', 'yes_no', 'text'];
+function dtFbOn_(user) { if (user.modules.FBK === false || !Config.has('hr.feedback')) throw new DtError('module_off', 'msg.module_off'); }
+function dtFbTile_(user) { return Config.has('hr.feedback') && (!!dtEmpOf_(user) || user.can('hr.feedback.view') || user.can('hr.feedback.management') || user.can('hr.survey.view')); }
+/** A keyed hash of a person for one purpose: it lets a person find their own anonymous rows; the rows hold no user. */
+function dtFbKey_(userId, scope) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'dtfb|' + (Crypto._key() || '') + '|' + userId + '|' + scope, Utilities.Charset.UTF_8)); }
+/** Who reads feedback sent to a place: the department head(s) of the giver's department, HR, or management. */
+function dtFbReads_(f, user) {
+  if (f.company_id !== user.companyId) return false;
+  if (f.to_whom === 'hr') return user.can('hr.feedback.view');
+  if (f.to_whom === 'management') return user.can('hr.feedback.management');
+  return dtMyDepts_(user).indexOf(f.department_code) >= 0;
+}
+function dtFbRow_(f, names, mine) {
+  return { id: f.id, version: f.version, to: f.to_whom, kind: f.kind, text: f.text, anonymous: dtBool_(f.anonymous), from: dtBool_(f.anonymous) ? '' : names[f.giver_user_id] || '', dept: f.department_code || '', status: f.status, reply: f.reply || '', repliedBy: f.reply ? (mine && dtBool_(f.anonymous) ? '' : names[f.replied_by] || '') : '', at: new Date(f.created_at).toISOString() };
+}
+function dtSvFor_(s, emp) { if (s.audience !== 'departments') return true; var d = dtEmpDept_(emp).dept; return (dtPdJson_(s.departments) || []).indexOf(d) >= 0; }
+function apiFbHome_(p, user) {
+  dtFbOn_(user); var me = dtEmpOf_(user), names = dtNames_(), key = dtFbKey_(user.id, 'feedback');
+  var all = Store.find('hr.feedback', function (f) { return f.company_id === user.companyId; });
+  var mine = all.filter(function (f) { return f.giver_user_id === user.id || f.giver_key === key; }).map(function (f) { return dtFbRow_(f, names, true); });
+  var inbox = all.filter(function (f) { return dtFbReads_(f, user); }).map(function (f) { return dtFbRow_(f, names, false); });
+  var sort = function (a, b) { return b.at.localeCompare(a.at); }; mine.sort(sort); inbox.sort(sort);
+  var today = dtYmd_(dtDay_()), surveys = Store.find('hr.survey', function (s) { return s.company_id === user.companyId; });
+  var answered = {}; Store.find('hr.survey_answer', function (a) { return a.company_id === user.companyId; }).forEach(function (a) { answered[a.survey_id + '|' + a.respondent_key] = true; });
+  var open = me ? surveys.filter(function (s) { return s.status === 'open' && dtYmd_(s.opens_on) <= today && dtYmd_(s.closes_on) >= today && dtSvFor_(s, me) && !answered[s.id + '|' + dtFbKey_(user.id, 'survey|' + s.id)]; }).map(function (s) { return { id: s.id, title: s.title, closes: dtYmd_(s.closes_on), anonymous: dtBool_(s.anonymous), questions: (dtPdJson_(s.questions) || []).length }; }) : [];
+  var hrs = user.can('hr.survey.view') || dtMyDepts_(user).length ? surveys.filter(function (s) { return user.can('hr.survey.view') || s.audience !== 'departments' || (dtPdJson_(s.departments) || []).some(function (d) { return dtMyDepts_(user).indexOf(d) >= 0; }); }).map(function (s) { return { id: s.id, version: s.version, title: s.title, status: s.status, opens: dtYmd_(s.opens_on), closes: dtYmd_(s.closes_on), anonymous: dtBool_(s.anonymous), answers: Store.find('hr.survey_answer', function (a) { return a.survey_id === s.id; }).length, minAnswers: dtNum_(s.min_answers) }; }).sort(function (a, b) { return b.opens.localeCompare(a.opens); }) : [];
+  var heads = me ? dtDeptHeads_(me) : [];
+  return { mine: mine, inbox: inbox, open: open, surveys: hrs, departments: Store.all('mdm.department').map(function (d) { return { id: d.code, name: d.name }; }),
+    can: { give: !!me, head: heads.length > 0, survey: user.can('hr.survey.create'), inbox: inbox.length > 0 || user.can('hr.feedback.view') || user.can('hr.feedback.management') || dtMyDepts_(user).length > 0 } };
+}
+/** fb.send {to: head | hr | management, kind, text, anonymous}: from a person with an employee record; anonymous is written as the system user. */
+function apiFbSend_(p, user) {
+  dtFbOn_(user); var me = dtEmpOf_(user), errs = []; if (!me) throw new DtError('no_access', 'Only staff with an employee record can send feedback');
+  if (['head', 'hr', 'management'].indexOf(p.to) < 0) errs.push({ field: 'to', message: 'Pick who it is for' }); if (FB_KINDS_.indexOf(p.kind) < 0) errs.push({ field: 'kind', message: 'Pick one' });
+  var text = String(p.text || '').trim(); if (text.length < 5) errs.push({ field: 'text', message: 'Write what you want to say' });
+  var heads = dtDeptHeads_(me); if (p.to === 'head' && !heads.length) errs.push({ field: 'to', message: 'Your department has no head on the chart: send it to HR or management' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var anon = dtBool_(p.anonymous), dept = dtEmpDept_(me).dept, as = anon ? Jobs.sysUser(user.companyId) : user; if (!as) throw new DtError('invalid', 'Anonymous feedback cannot be saved now');
+  var to = p.to === 'head' ? heads.map(function (e) { return dtUserOfEmp_(e); }).filter(Boolean) : dtUsersWith_(user, p.to === 'hr' ? 'hr.feedback.view' : 'hr.feedback.management');
+  Tx.run('feedback_send', as, function (tx) {
+    var f = tx.insert('hr.feedback', { to_whom: p.to, kind: p.kind, text: text.slice(0, 2000), anonymous: anon, giver_user_id: anon ? '' : user.id, giver_key: anon ? dtFbKey_(user.id, 'feedback') : '', department_code: dept, status: 'new' });
+    to.forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, (anon ? 'Feedback (anonymous): ' : 'Feedback from ' + (user.name || '') + ': ') + text.slice(0, 80), 'feedback|hr.feedback|' + f.id); });
+  });
+  return apiFbHome_({}, user);
+}
+/** fb.reply {id, version, reply, close}: the people it was sent to answer it; the giver sees the answer under Mine. */
+function apiFbReply_(p, user) {
+  dtFbOn_(user); var f = Store.get('hr.feedback', p.id); if (!f || !dtFbReads_(f, user)) throw new DtError('not_found', 'Not found');
+  var reply = String(p.reply || '').trim(); if (!reply && !p.close) throw new DtError('invalid', 'invalid', [{ field: 'reply', message: 'Write the answer' }]);
+  Tx.run('feedback_reply', user, function (tx) {
+    var ch = { status: p.close ? 'closed' : 'answered' }; if (reply) { ch.reply = reply; ch.replied_by = user.id; ch.replied_at = new Date(); }
+    tx.update('hr.feedback', f.id, ch, p.version);
+    if (reply && f.giver_user_id) dtNotify_(tx, f.giver_user_id, 'Answer to your feedback: ' + reply.slice(0, 80), 'feedback|hr.feedback|' + f.id);
+  });
+  return apiFbHome_({}, user);
+}
+function dtSvOf_(id, user) { var s = Store.get('hr.survey', id); if (!s || s.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); return s; }
+/** sv.save {id, version, title, questions: [{q, kind}], audience, departments, anonymous, opens, closes, minAnswers}: a draft. */
+function apiSvSave_(p, user) {
+  dtFbOn_(user); var s = p.id ? dtSvOf_(p.id, user) : null, errs = []; if (s && s.status !== 'draft') throw new DtError('invalid', 'Only a draft survey can be changed');
+  if (!String(p.title || '').trim()) errs.push({ field: 'title', message: 'msg.required' });
+  var qs = (p.questions || []).filter(function (q) { return String(q.q || '').trim(); }).map(function (q) { return { q: String(q.q).trim().slice(0, 300), kind: SV_KINDS_.indexOf(q.kind) >= 0 ? q.kind : 'rating' }; });
+  if (!qs.length) errs.push({ field: 'questions', message: 'Add at least one question' }); if (qs.length > 30) errs.push({ field: 'questions', message: 'At most 30 questions' });
+  var a = dtDateIn_(p.opens), b = dtDateIn_(p.closes); if (!a || a === 'bad') errs.push({ field: 'opens', message: 'Pick a date' }); if (!b || b === 'bad' || (a && a !== 'bad' && b < a)) errs.push({ field: 'closes', message: 'On or after the first day' });
+  var depts = p.audience === 'departments' ? (p.departments || []).filter(function (x) { return Store.find('mdm.department', function (d) { return d.code === x; }).length; }) : [];
+  if (p.audience === 'departments' && !depts.length) errs.push({ field: 'departments', message: 'Pick the departments' });
+  var min = p.minAnswers === '' || p.minAnswers == null ? 5 : Math.round(dtPrNo_(p.minAnswers)); if (min < 1 || min > 500) errs.push({ field: 'minAnswers', message: '1 to 500' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var row = { title: String(p.title).trim().slice(0, 150), questions: qs, audience: p.audience === 'departments' ? 'departments' : 'everyone', departments: depts, anonymous: dtBool_(p.anonymous), opens_on: a, closes_on: b, min_answers: min }, id;
+  Tx.run(s ? 'survey_edit' : 'survey_create', user, function (tx) { if (s) { tx.update('hr.survey', s.id, row, p.version); id = s.id; } else id = tx.insert('hr.survey', Object.assign(row, { status: 'draft' })).id; });
+  return apiSvGet_({ id: id }, user);
+}
+/** sv.status {id, version, to: open | closed}: opening tells everyone in the audience. */
+function apiSvStatus_(p, user) {
+  dtFbOn_(user); var s = dtSvOf_(p.id, user); if (!((p.to === 'open' && s.status === 'draft') || (p.to === 'closed' && s.status === 'open'))) throw new DtError('invalid', 'Not now');
+  Tx.run('survey_' + p.to, user, function (tx) {
+    tx.update('hr.survey', s.id, { status: p.to }, p.version);
+    if (p.to === 'open') Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && dtActiveEmp_(e) && dtSvFor_(s, e); }).forEach(function (e) { var u = dtUserOfEmp_(e); if (u && u.id !== user.id) dtNotify_(tx, u.id, 'Survey: ' + s.title + ' (until ' + dtYmd_(s.closes_on) + ')' + (dtBool_(s.anonymous) ? ', anonymous' : ''), 'feedback|hr.survey|' + s.id); });
+  });
+  return apiSvGet_({ id: s.id }, user);
+}
+function apiSvGet_(p, user) {
+  dtFbOn_(user); var s = dtSvOf_(p.id, user), me = dtEmpOf_(user), today = dtYmd_(dtDay_());
+  var mayEdit = user.can('hr.survey.create') || user.can('hr.survey.edit'), done = Store.find('hr.survey_answer', function (a) { return a.survey_id === s.id && a.respondent_key === dtFbKey_(user.id, 'survey|' + s.id); }).length > 0;
+  if (!mayEdit && !(me && dtSvFor_(s, me) && s.status !== 'draft')) throw new DtError('not_found', 'Not found');
+  return { id: s.id, version: s.version, title: s.title, questions: dtPdJson_(s.questions) || [], audience: s.audience, departments: dtPdJson_(s.departments) || [], anonymous: dtBool_(s.anonymous), opens: dtYmd_(s.opens_on), closes: dtYmd_(s.closes_on), minAnswers: dtNum_(s.min_answers), status: s.status,
+    answered: done, canAnswer: !!me && !done && s.status === 'open' && dtYmd_(s.opens_on) <= today && dtYmd_(s.closes_on) >= today && dtSvFor_(s, me), canEdit: mayEdit && s.status === 'draft', canOpen: mayEdit && s.status === 'draft', canClose: mayEdit && s.status === 'open',
+    departmentsAll: Store.all('mdm.department').map(function (d) { return { id: d.code, name: d.name }; }) };
+}
+/** sv.answer {id, answers: [..]}: once a person; anonymous is written as the system user. */
+function apiSvAnswer_(p, user) {
+  dtFbOn_(user); var g = apiSvGet_({ id: p.id }, user); if (!g.canAnswer) throw new DtError('invalid', g.answered ? 'You have answered this survey' : 'This survey is not open for you');
+  var me = dtEmpOf_(user), errs = [], ans = g.questions.map(function (q, i) { var x = (p.answers || [])[i]; if (q.kind === 'rating') { var n = Math.round(Number(x)); if (!(n >= 1 && n <= 5)) errs.push({ field: 'q' + i, message: '1 to 5' }); return n; } if (q.kind === 'yes_no') { if (x !== 'yes' && x !== 'no') errs.push({ field: 'q' + i, message: 'Yes or no' }); return x; } return String(x || '').trim().slice(0, 1000); });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var as = g.anonymous ? Jobs.sysUser(user.companyId) : user; if (!as) throw new DtError('invalid', 'Cannot be saved now');
+  Tx.run('survey_answer', as, function (tx) { tx.insert('hr.survey_answer', { survey_id: g.id, respondent_key: dtFbKey_(user.id, 'survey|' + g.id), department_code: dtEmpDept_(me).dept, answers: ans }); });
+  return apiSvGet_({ id: g.id }, user);
+}
+/**
+ * sv.results {id}: HR, and department heads for surveys of their department: averages of ratings, yes %, the written answers;
+ * nothing until the least number of answers is in; a department shown apart only when it has that many.
+ */
+function apiSvResults_(p, user) {
+  dtFbOn_(user); var s = dtSvOf_(p.id, user), mine = dtMyDepts_(user);
+  var aud = s.audience === 'departments' ? dtPdJson_(s.departments) || [] : null;
+  if (!user.can('hr.survey.view') && !(mine.length && (!aud || aud.some(function (d) { return mine.indexOf(d) >= 0; })))) throw new DtError('no_access', 'msg.no_access');
+  var qs = dtPdJson_(s.questions) || [], min = dtNum_(s.min_answers) || 5, rows = Store.find('hr.survey_answer', function (a) { return a.survey_id === s.id; }).map(function (a) { return { dept: a.department_code || '', ans: dtPdJson_(a.answers) || [] }; });
+  if (!user.can('hr.survey.view')) rows = rows.filter(function (r) { return mine.indexOf(r.dept) >= 0; });
+  var sum = function (list) { return qs.map(function (q, i) { var v = list.map(function (r) { return r.ans[i]; }).filter(function (x) { return x !== '' && x != null; });
+    return q.kind === 'rating' ? { q: q.q, kind: q.kind, avg: v.length ? Math.round(v.reduce(function (t, x) { return t + Number(x); }, 0) / v.length * 10) / 10 : null, n: v.length } : q.kind === 'yes_no' ? { q: q.q, kind: q.kind, yes: v.length ? Math.round(v.filter(function (x) { return x === 'yes'; }).length / v.length * 100) : null, n: v.length } : { q: q.q, kind: q.kind, texts: v.filter(String).slice(0, 200), n: v.length }; }); };
+  if (rows.length < min) return { id: s.id, title: s.title, answers: rows.length, minAnswers: min, hidden: true };
+  var by = {}; rows.forEach(function (r) { (by[r.dept] = by[r.dept] || []).push(r); });
+  var depts = Object.keys(by).filter(function (d) { return d && by[d].length >= min; }).map(function (d) { return { dept: d, name: ((Store.find('mdm.department', function (x) { return x.code === d; })[0]) || {}).name || d, answers: by[d].length, questions: sum(by[d]).map(function (x) { return x.kind === 'text' ? { q: x.q, kind: x.kind, n: x.n } : x; }) }; });
+  return { id: s.id, title: s.title, answers: rows.length, minAnswers: min, hidden: false, questions: sum(rows), departments: depts };
+}

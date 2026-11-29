@@ -1602,6 +1602,25 @@ var HELP_TOPICS = [
     tips: ['A high number left in 12 months is worth asking about: staff feedback and exit interviews say why.'],
     rel: ['recruitment', 'org_chart', 'team_attendance'] },
 
+  { id: 'feedback', g: 'mywork', tiles: ['feedback'], icon: 'forum', pages: ['feedback', 'surveyForm', 'surveyView'], t: 'Feedback and surveys', by: ['hr.survey.create', 'hr.feedback.view'],
+    kw: 'feedback suggestion concern complaint praise idea anonymous survey questionnaire staff opinion department head',
+    sum: 'Tell your department head, HR or management what you think, with or without your name, and answer staff surveys.',
+    steps: [
+      ['Give feedback', 'Under Give feedback, pick who it is for (your department head, HR or management) and what it is (a suggestion, a concern, praise or an idea), write it and tap Send.'],
+      ['Without your name', 'Tick Send it without my name: nobody can see who sent it, not even in the edit log. You can still read the answer under What I sent.'],
+      ['Answer it', 'Department heads, HR and management read what was sent to them under Sent to me, write an answer and send it, or close it.'],
+      ['Answer a survey', 'Open surveys you are asked to answer are under Surveys. Answer each question (1 to 5, yes or no, or in words) and send your answers once.'],
+      ['Run a survey', 'HR taps New survey: the questions, who answers, the days it is open, whether it is anonymous, and from how many answers the results show. Then Open it: tell everyone.'],
+      ['See the results', 'Averages, yes %, and what people wrote, shown once enough people have answered; each department apart only when it has that many.']
+    ],
+    ifs: [
+      ['My department head is not offered', 'Your department has no head on the org chart. Send it to HR or management.'],
+      ['The results are hidden', 'They show once the least number of answers set for the survey is in, so that nobody can be picked out.'],
+      ['A button is missing', 'New survey, Change the survey, Open it and Close the survey show to HR. Sent to me shows to department heads, HR and management. Give feedback shows to people with an employee record.', ['feedback:x.new_survey', 'surveyView:x.edit_survey', 'surveyView:x.open_survey', 'surveyView:x.close_survey']]
+    ],
+    tips: ['In a small department, people may guess who sent something even without a name.', 'Department heads see the results of surveys of their department.'],
+    rel: ['workforce', 'reviews', 'announcements'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -2922,7 +2941,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
