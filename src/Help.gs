@@ -1542,6 +1542,28 @@ var HELP_TOPICS = [
     tips: ['Everyone can add documents. Only the owner, GM and HR change those of others.'],
     rel: ['announcements', 'tasks'] },
 
+  { id: 'reviews', g: 'mywork', tiles: ['reviews'], icon: 'military_tech', pages: ['reviews', 'reviewView'], t: 'Performance reviews', by: ['hr.review_cycle.open', 'hr.review.finalise'],
+    kw: 'review appraisal performance rating score kra kpi band increment bonus promotion reward self manager',
+    sum: 'Reviews in cycles: you rate yourself, your manager rates you, their manager agrees, HR decides the band and the reward.',
+    steps: [
+      ['HR opens a cycle', 'Under Review cycles, HR makes a cycle (name, period, departments, due dates) and taps Open: make the reviews. Everyone in it gets a review and is told.'],
+      ['Rate yourself', 'Open your review under Waiting for me. For each line tap 1 to 5 (5 is best), fill in what you achieved against each KPI and a comment, then Send it on.'],
+      ['The manager rates', 'Your line manager sees your ratings, gives their own, writes strengths and what to improve, and sends it on. The score is worked out as they rate.'],
+      ['The second review', 'Their own manager agrees, or changes a rating, and sends it on.'],
+      ['HR finalises', 'HR picks the final band, the increment and the reward (increment, bonus, promotion or a letter) and finalises. Payroll is told of an increment or bonus.'],
+      ['See your result', 'Open it under My reviews: the score, the band, the reward and the comments. Tap I have seen my review.']
+    ],
+    ifs: [
+      ['How the score is worked out', 'Each line\'s rating times its weight, added up and divided by 100: 0.7 × 4 + 0.3 × 3 = 3.7. The second review\'s rating counts where given. The band comes from the score (Settings › Reviews), and the band suggests an increment.'],
+      ['One overall rating or a scorecard', 'Settings › Reviews › method. With one overall rating, or for a designation without KRAs, the review has a single line, Overall. With the scorecard, the lines are the designation\'s KRAs.'],
+      ['I cannot see my manager\'s ratings', 'They show once HR has finalised the review.'],
+      ['There is no review for me', 'HR opens the cycle for some departments only, and only for people in a position. Ask HR.'],
+      ['A button is missing', 'New review cycle, Change the cycle, Open and Close show to HR. Save for later and Send it on show to whoever the review waits for; Finalise to HR; Send back to the second reviewer and HR; I have seen my review to you once it is finished.', ['reviews:x.new_cycle', 'reviews:x.edit_cycle', 'reviews:x.open_cycle', 'reviews:x.close_cycle', 'reviewView:x.save_draft', 'reviewView:x.back']],
+      ['HR changed my band', 'HR may change the band worked out, with a reason that is shown to you.']
+    ],
+    tips: ['Fill in the actuals of each KPI: they are what the manager rates.', 'A salary increase from a review is made by HR on Salary set-up, with its usual approval.'],
+    rel: ['my_profile', 'org_chart', 'employees'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -2862,7 +2884,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

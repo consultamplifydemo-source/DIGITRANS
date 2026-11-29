@@ -249,5 +249,8 @@
   "auditRoom:x.open_entry": "shown on queries about an entry",
   "auditRoom:fs.total": "a total row on the audit data",
   "auditRoom:x.pack_note": "a note on the audit pack",
-  "gstReturns:x.am_sb": "asked when correcting an export's shipping bill"
+  "gstReturns:x.am_sb": "asked when correcting an export's shipping bill",
+  "reviewView:x.actual": "Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill)",
+  "reviewView:x.comment": "Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill)",
+  "reviewView:x.strengths": "Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill)"
 }

@@ -2424,7 +2424,7 @@ function saveAccess() {
 }
 
 /* ---------------- settings and approval limits ---------------- */
-var SETTING_GROUPS = [['documents', 'picture_as_pdf', 'Documents'], ['attendance', 'fingerprint', 'Attendance'], ['leave', 'event_busy', 'Leave'], ['payroll', 'payments', 'Payroll'], ['recruitment', 'person_search', 'Recruitment'], ['purchase', 'shopping_bag', 'Purchase'], ['indenting', 'add_task', 'Asking to buy'], ['receiving', 'inventory', 'Receiving'], ['sampling', 'science', 'Lab sampling'], ['stock', 'checklist', 'Day-end stock'], ['scoring', 'leaderboard', 'Vendor scores'], ['tds', 'percent', 'TDS'], ['jobwork', 'precision_manufacturing', 'Job work'], ['receivables', 'account_balance_wallet', 'Customer payments'], ['matching', 'rule', 'Bill matching'], ['payments', 'payments', 'Payments'], ['sales', 'storefront', 'Sales'], ['returns', 'recycling', 'Returned goods and checks'], ['general', 'tune', 'General']];
+var SETTING_GROUPS = [['documents', 'picture_as_pdf', 'Documents'], ['reviews', 'military_tech', 'Reviews'], ['attendance', 'fingerprint', 'Attendance'], ['leave', 'event_busy', 'Leave'], ['payroll', 'payments', 'Payroll'], ['recruitment', 'person_search', 'Recruitment'], ['purchase', 'shopping_bag', 'Purchase'], ['indenting', 'add_task', 'Asking to buy'], ['receiving', 'inventory', 'Receiving'], ['sampling', 'science', 'Lab sampling'], ['stock', 'checklist', 'Day-end stock'], ['scoring', 'leaderboard', 'Vendor scores'], ['tds', 'percent', 'TDS'], ['jobwork', 'precision_manufacturing', 'Job work'], ['receivables', 'account_balance_wallet', 'Customer payments'], ['matching', 'rule', 'Bill matching'], ['payments', 'payments', 'Payments'], ['sales', 'storefront', 'Sales'], ['returns', 'recycling', 'Returned goods and checks'], ['general', 'tune', 'General']];
 PAGES.settings = function () {
   S.set = null; S.lim = null;
   call('settings.list', {}, function (d) { S.set = d; drawSettings(); if (d.canLimits) call('limits.list', {}, function (l) { S.lim = l; drawSettings(); }); },
@@ -2531,7 +2531,7 @@ function drawNotices() {
         ms('chevron_right', 'color:var(--quiet)') + '</div>';
     }).join('') + '</div>' : emptyCard('notifications', 'msg.none', 'Nothing yet')) + '</main>';
 }
-var NOTICE_PAGE = { batches: 'batches', transfers: 'transfers', adjustments: 'adjustments', credit_notes: 'creditNotes', debit_notes: 'debitNotes', request: 'requests', contracts: 'contracts', vendors: 'vendors', buy: 'buy', supplier_bill: 'pbills', dispute: 'disputes', payment: 'queue', returns: 'returns', dispose: 'dispose', checks: 'checks', approvals: 'approvals', verify_parties: 'verifyParties', stock_alerts: 'stockAlerts', employees: 'employees', org_chart: 'orgChart', profile_changes: 'profileChanges', my_profile: 'myProfile', my_attendance: 'attendance', team_attendance: 'teamAttendance', att_setup: 'attSetup', my_leave: 'leave', exits: 'exits', my_exit: 'myExit', payroll: 'payroll', my_pay: 'myPay' };
+var NOTICE_PAGE = { reviews: 'reviews', batches: 'batches', transfers: 'transfers', adjustments: 'adjustments', credit_notes: 'creditNotes', debit_notes: 'debitNotes', request: 'requests', contracts: 'contracts', vendors: 'vendors', buy: 'buy', supplier_bill: 'pbills', dispute: 'disputes', payment: 'queue', returns: 'returns', dispose: 'dispose', checks: 'checks', approvals: 'approvals', verify_parties: 'verifyParties', stock_alerts: 'stockAlerts', employees: 'employees', org_chart: 'orgChart', profile_changes: 'profileChanges', my_profile: 'myProfile', my_attendance: 'attendance', team_attendance: 'teamAttendance', att_setup: 'attSetup', my_leave: 'leave', exits: 'exits', my_exit: 'myExit', payroll: 'payroll', my_pay: 'myPay' };
 
 /* ---------------- request additions: urgency, non-catalogue lines, Purchase's actions ---------------- */
 function addFreeLine() { S.rqLines.push({ item_id: '', description: '', qty: 1, rate: '', line_kind: 'non_catalogue' }); drawReqLines(); var e = $('#rl_d' + (S.rqLines.length - 1)); if (e) e.focus(); }
@@ -4988,6 +4988,7 @@ function uploadReadings(input) {
 
 /* ================= Drop 9.4: stock counts ================= */
 REF_OPEN['purchase.physical_count'] = 'openCount';
+REF_OPEN['hr.review'] = 'rvOpen';   /* Drop 20.2 */
 NOTICE_ICON.counts = 'fact_check'; NOTICE_PAGE.counts = 'counts';
 function pcT(k, d) { return T('pc.' + k, d); }
 function pcNum(n) { return n == null || n === '' ? '' : String(Math.round(Number(n) * 10000) / 10000); }
@@ -6263,9 +6264,9 @@ function drawEmployeeForm() {
       '<div class="card"><b>' + esc(T('field.history', 'Moves')) + '</b>' + (e.history.length ? '<div class="list">' + e.history.map(function (h) {
         return '<div class="item">' + ms('move_up', 'color:#4D5450') + '<span class="grow"><b>' + esc(opt(h.kind)) + '</b> · ' + fdate(h.date) + (h.until ? ' → ' + fdate(h.until) : '') + '<br><span class="muted">' + esc(h.from ? h.from + ' → ' : '') + esc(h.to) + (h.toSite && h.toSite !== h.fromSite ? ' · ' + esc(h.toSite) : '') + (h.reason ? ' · ' + esc(h.reason) : '') + '</span></span><span class="chip">' + esc(opt(h.status)) + '</span></div>';
       }).join('') + '</div>' : '') + '</div>' +
-      (e.changes.length ? '<div class="card"><b>' + esc(T('page.profile_changes', 'Profile changes')) + '</b>' + changeRows(e.changes, false) + '</div>' : '') + '</main>';
+      (e.changes.length ? '<div class="card"><b>' + esc(T('page.profile_changes', 'Profile changes')) + '</b>' + changeRows(e.changes, false) + '</div>' : '') + '<div id="ef_people"></div></main>';
   } else html += '</main>';
-  $('#app').innerHTML = html;
+  $('#app').innerHTML = html; if (e && e.id && $('#ef_people')) efPeople(e.id);   /* Drop 20.2, 20.4: reviews and training */
 }
 function efPosPicked() { var p = (S.efL.positions || []).filter(function (x) { return x.id === v('ef_pos'); })[0]; if (p && p.site && $('#ef_site')) $('#ef_site').value = p.site; }
 function saveEmployee() {
@@ -6497,6 +6498,97 @@ function jdSave() {
 }
 /** My job: the description and KRAs of my own designation. */
 PAGES.myJob = function () { call('jd.mine', {}, function (d) { $('#app').innerHTML = bar(jdT('mine', 'My job'), 'badge', true) + '<main>' + (d.none ? emptyCard('person_off', 'msg.no_employee', 'Your sign-in is not linked to an employee record') : d.noDesignation ? emptyCard('badge', 'jd.no_position', 'You are not in a position yet') : jdBody(d)) + '</main>'; }); };
+/* ---------------- Drop 20.2: performance reviews and rewards ---------------- */
+function rvT(k, d) { return T('rv.' + k, d); }
+var RV_STAGE_ICON = { self: 'person', manager: 'supervisor_account', second: 'verified_user', hr: 'badge', done: 'task_alt' };
+PAGES.reviews = function () { call('rv.home', {}, function (d) { S.rv = d; S.rvTab = S.rvTab || (d.todo.length ? 'todo' : d.mine.length ? 'mine' : d.can.hr ? 'cycles' : 'todo'); drawReviews(); }); };
+function rvStage(st, status) { return status === 'done' ? stChip('done') : status === 'cancelled' ? stChip('cancelled') : '<span class="chip">' + ms(RV_STAGE_ICON[st] || 'pending', 'font-size:16px') + ' ' + esc(rvT('stage_' + st, st)) + '</span>'; }
+function rvRow(r) {
+  return rowBtn('rvOpen(\'' + r.id + '\')', 'military_tech', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(r.employee) + '</b> · ' + esc(r.designation) + '<br><span class="muted">' + esc(r.cycle) + ' · ' + esc(r.period) + '</span><br>' + rvStage(r.stage, r.status) + (r.due ? ' <span class="muted">' + esc(rvT('due', 'Due')) + ' ' + fdate(r.due) + '</span>' : ''),
+    r.band ? '<b>' + esc(rvT('band_' + r.band, sentence(r.band))) + '</b>' + (r.score != null ? '<br><span class="muted">' + r.score + ' / 5</span>' : '') : '');
+}
+function drawReviews() {
+  var d = S.rv, tabs = [['todo', 'pending_actions', rvT('todo', 'Waiting for me'), d.todo.length], ['mine', 'person', rvT('mine', 'My reviews'), d.mine.length], ['team', 'groups', rvT('team', 'My team'), d.team.length]].concat(d.can.hr ? [['cycles', 'event_repeat', rvT('cycles', 'Review cycles'), d.cycles.length]] : []);
+  var t = S.rvTab, body;
+  if (t === 'cycles') body = (d.can.create ? '<button class="btn" onclick="rvCycleForm()">' + ms('add_circle') + esc(rvT('new_cycle', 'New review cycle')) + '</button>' : '') + (d.cycles.length ? d.cycles.map(function (c, i) {
+    return '<div class="card"><div class="row"><b class="grow">' + esc(c.name) + '</b>' + stChip(c.status) + '</div><span class="muted">' + esc(rvT('kind_' + c.kind, sentence(c.kind))) + ' · ' + fdate(c.from) + ' – ' + fdate(c.to) + ' · ' + esc(rvT('method_' + c.method, c.method)) + (c.departments.length ? ' · ' + esc(c.departments.join(', ')) : '') + '</span>' +
+      (c.count ? '<div class="chips">' + Object.keys(c.by).map(function (k) { return '<span class="chip">' + esc(k === 'done' ? stText('done') : rvT('stage_' + k, k)) + ' ' + c.by[k] + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="row wrap">' + (c.status === 'draft' && d.can.create ? '<button class="btn ghost" onclick="rvCycleForm(' + i + ')">' + ms('edit') + esc(rvT('edit_cycle', 'Change the cycle')) + '</button>' : '') +
+      (c.status === 'draft' && d.can.open ? '<button class="btn" onclick="rvCycleOpen(' + i + ')">' + ms('play_arrow') + esc(rvT('open_cycle', 'Open: make the reviews')) + '</button>' : '') +
+      (c.status === 'open' && d.can.open ? '<button class="btn ghost" onclick="rvCycleClose(' + i + ')">' + ms('lock') + esc(rvT('close_cycle', 'Close the cycle')) + '</button>' : '') + '</div></div>';
+  }).join('') : emptyCard('event_repeat', 'rv.no_cycles', 'No review cycles yet'));
+  else { var rows = t === 'todo' ? d.todo : t === 'mine' ? d.mine : d.team; body = rows.length ? '<div class="card list">' + rows.map(rvRow).join('') + '</div>' : emptyCard('military_tech', 'msg.none', 'Nothing yet'); }
+  $('#app').innerHTML = bar(I('reviews').caption, 'military_tech', true) + '<main><div class="chips" role="group">' + tabs.map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="S.rvTab=\'' + x[0] + '\';drawReviews()">' + ms(x[1], 'font-size:20px') + esc(x[2]) + (x[3] ? ' ' + x[3] : '') + '</button>'; }).join('') + '</div>' + body + '</main>';
+}
+function rvCycleForm(i) {
+  var d = S.rv, c = i == null ? { name: '', kind: 'annual', from: '', to: '', departments: [], selfDue: '', managerDue: '' } : d.cycles[i]; S.rvCi = i;
+  openModal(i == null ? rvT('new_cycle', 'New review cycle') : c.name, 'event_repeat', fld('rc_name', rvT('cycle_name', 'Name'), c.name, ' placeholder="' + esc(rvT('cycle_eg', 'Annual review 2026-27')) + '"', 'name') +
+    sel('rc_kind', rvT('kind', 'Kind'), ['annual', 'half_yearly', 'quarterly', 'probation'].map(function (k) { return [k, rvT('kind_' + k, sentence(k))]; }), c.kind, 'kind') +
+    '<div class="form2">' + fld('rc_from', rvT('from', 'Period from'), c.from, ' type="date"', 'from') + fld('rc_to', rvT('to', 'to'), c.to, ' type="date"', 'to') +
+    fld('rc_sd', rvT('self_due', 'Self review by'), c.selfDue, ' type="date"', 'selfDue') + fld('rc_md', rvT('manager_due', 'Manager review by'), c.managerDue, ' type="date"', 'managerDue') + '</div>' +
+    '<b>' + esc(rvT('departments', 'Departments (none ticked = everyone)')) + '</b><div class="chips" id="rc_depts">' + d.departments.map(function (x) { return '<button type="button" data-v="' + esc(x.id) + '" class="' + (c.departments.indexOf(x.id) >= 0 ? 'on' : '') + '" aria-pressed="' + (c.departments.indexOf(x.id) >= 0) + '" onclick="this.classList.toggle(\'on\');this.setAttribute(\'aria-pressed\',this.classList.contains(\'on\'))">' + esc(x.name) + '</button>'; }).join('') + '</div>' +
+    '<span class="muted">' + esc(rvT('method_now', 'Method') + ': ' + rvT('method_' + d.method, d.method)) + '</span><button class="btn" onclick="rvCycleSave()">' + ms('check_circle') + esc(I('save').caption) + '</button>');
+}
+function rvCycleSave() { var i = S.rvCi, c = i == null ? {} : S.rv.cycles[i]; call('rv.cycleSave', { id: c.id || null, version: c.version, name: v('rc_name'), kind: v('rc_kind'), from: v('rc_from'), to: v('rc_to'), selfDue: v('rc_sd'), managerDue: v('rc_md'), departments: [].slice.call(document.querySelectorAll('#rc_depts button.on')).map(function (b) { return b.getAttribute('data-v'); }) }, function (d) { closeModal(); S.rv = d; S.rvTab = 'cycles'; drawReviews(); toast(T('msg.saved', 'Saved'), 'event_repeat'); }); }
+function rvCycleOpen(i) { var c = S.rv.cycles[i]; if (!confirm(rvT('open_sure', 'Make a review for every person in the cycle and tell them?'))) return; call('rv.cycleOpen', { id: c.id, version: c.version }, function (d) { S.rv = d; drawReviews(); toast(rvT('made', 'Reviews made') + ': ' + d.made, 'military_tech'); }); }
+function rvCycleClose(i) { var c = S.rv.cycles[i], left = c.count - (c.by.done || 0), note = left ? ask(rvT('close_why', 'Reviews not finished are cancelled. Why close now?'), '') : ''; if (note === null) return; call('rv.cycleClose', { id: c.id, version: c.version, note: note }, function (d) { S.rv = d; drawReviews(); toast(T('msg.saved', 'Saved'), 'lock'); }); }
+
+function rvOpen(id) { call('rv.get', { id: id }, function (d) { S.rvr = d; S.rvRate = {}; go('reviewView'); }); }
+/** Rating buttons 1 to 5 for one line; the one chosen is pressed. */
+function rvStars(id, val) { return '<div class="chips" role="group" data-f="r_' + id + '" aria-label="' + esc(rvT('rating', 'Rating')) + '">' + [1, 2, 3, 4, 5].map(function (n) { var on = Number(val) === n; return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '" onclick="rvRate(\'' + id + '\',' + n + ')">' + n + '</button>'; }).join('') + '</div>'; }
+function rvRate(id, n) { S.rvRate[id] = n; var box = document.querySelector('[data-f="r_' + id + '"]'); if (box) [].forEach.call(box.querySelectorAll('button'), function (b, i) { b.className = i + 1 === n ? 'on' : ''; b.setAttribute('aria-pressed', i + 1 === n); }); rvLive(); }
+function rvMine(l) { var r = S.rvr; return S.rvRate[l.id] != null ? S.rvRate[l.id] : r.as === 'self' ? l.self : r.as === 'manager' ? l.manager : r.as === 'second' ? l.second : null; }
+/** The score as it stands, while the reviewer rates. */
+function rvLive() {
+  var r = S.rvr, el = $('#rv_live'); if (!el || (r.as !== 'manager' && r.as !== 'second')) return; var w = 0, s = 0, miss = false;
+  r.lines.forEach(function (l) { var x = r.as === 'second' ? (rvMine(l) != null ? rvMine(l) : l.manager) : rvMine(l); if (x == null) { miss = true; return; } w += l.weight; s += l.weight * x; });
+  el.innerHTML = miss || !w ? esc(rvT('rate_all', 'Rate every line to see the score')) : '<b>' + (Math.round(s / w * 100) / 100) + ' / 5</b>';
+}
+PAGES.reviewView = function () {
+  var r = S.rvr, a = r.as, edit = r.acts && (a === 'self' || a === 'manager');
+  var ratingTxt = function (lab, x) { return x == null ? '' : '<span class="chip">' + esc(lab) + ' ' + x + '</span> '; };
+  var lines = r.lines.map(function (l) {
+    return '<div class="card"><div class="row"><b class="grow">' + esc(l.kra === 'Overall' ? rvT('overall', 'Overall') : l.kra) + '</b><span class="chip on">' + l.weight + '%</span></div>' +
+      (l.kpis.length ? '<div class="list">' + l.kpis.map(function (k, j) { return '<div class="item"><span class="grow">' + esc(k.name) + '<br><span class="muted">' + esc(rvT('target', 'Target')) + ' ' + (k.target === '' ? '—' : esc(String(k.target)) + ' ' + esc(k.unit || '')) + ' ' + ms(k.better === 'lower' ? 'south' : 'north', 'font-size:14px') + '</span></span>' + (edit ? '<input id="ra_' + l.id + '_' + j + '" inputmode="decimal" aria-label="' + esc(rvT('actual', 'Actual')) + '" placeholder="' + esc(rvT('actual', 'Actual')) + '" value="' + esc(k.actual === '' || k.actual == null ? '' : String(k.actual)) + '" style="width:84px;min-height:44px">' : '<b>' + (k.actual === '' || k.actual == null ? '—' : esc(String(k.actual))) + '</b>') + '</div>'; }).join('') + '</div>' : '') +
+      '<div>' + ratingTxt(rvT('stage_self', 'Self'), a === 'self' ? null : l.self) + ratingTxt(rvT('stage_manager', 'Manager'), a === 'manager' ? null : l.manager) + ratingTxt(rvT('stage_second', 'Second review'), a === 'second' ? null : l.second) + '</div>' +
+      (l.selfComment && a !== 'self' ? '<span class="muted">' + esc(rvT('stage_self', 'Self')) + ': ' + esc(l.selfComment) + '</span>' : '') + (l.managerComment && a !== 'manager' ? '<span class="muted">' + esc(rvT('stage_manager', 'Manager')) + ': ' + esc(l.managerComment) + '</span>' : '') +
+      (r.acts && a !== 'hr' ? '<b>' + esc(a === 'second' ? rvT('your_rating_second', 'Your rating (blank = agree with the manager)') : rvT('your_rating', 'Your rating')) + '</b>' + rvStars(l.id, rvMine(l)) : '') +
+      (edit ? fld('rc_' + l.id, rvT('comment', 'Comment'), a === 'self' ? l.selfComment : l.managerComment, '', 'c_' + l.id) : '') + '</div>';
+  }).join('');
+  var fin = r.acts && a === 'hr';
+  $('#app').innerHTML = bar(r.employee, 'military_tech', true) + '<main><div class="card list"><div class="row"><span class="grow"><b>' + esc(r.employee) + '</b> · ' + esc(r.designation) + '<br><span class="muted">' + esc(r.cycle) + ' · ' + esc(r.period) + '</span></span>' + rvStage(r.stage, r.status) + '</div>' +
+      (r.reviewer ? kv(rvT('reviewer', 'Reviewer'), esc(r.reviewer)) : '') + (r.second ? kv(rvT('stage_second', 'Second review'), esc(r.second)) : '') + '</div>' +
+    (r.score != null || r.status === 'done' ? '<div class="card list"><b class="row">' + ms('insights') + esc(rvT('result', 'Result')) + '</b>' + (r.score != null ? kv(rvT('score', 'Score'), r.score + ' / 5') : '') + (r.band ? kv(rvT('band', 'Band worked out'), esc(rvT('band_' + r.band, sentence(r.band)))) : '') +
+      (r.finalBand ? kv(rvT('final_band', 'Final band'), '<b>' + esc(rvT('band_' + r.finalBand, sentence(r.finalBand))) + '</b>') : '') + (r.increment != null ? kv(rvT('increment', 'Increment'), r.increment + '%') : '') + (r.rewardKind && r.rewardKind !== 'none' ? kv(rvT('reward', 'Reward'), esc(rvT('reward_' + r.rewardKind, sentence(r.rewardKind))) + (r.rewardAmount ? ' · ' + money(r.rewardAmount) : '')) : '') +
+      (r.rewardNote ? '<span class="muted">' + esc(r.rewardNote) + '</span>' : '') + (r.strengths ? kv(rvT('strengths', 'Strengths'), esc(r.strengths)) : '') + (r.toImprove ? kv(rvT('to_improve', 'To improve'), esc(r.toImprove)) : '') + (r.managerComment ? kv(rvT('stage_manager', 'Manager'), esc(r.managerComment)) : '') + (r.secondComment ? kv(rvT('stage_second', 'Second review'), esc(r.secondComment)) : '') +
+      (r.acked ? kv(rvT('acked', 'Seen by the employee'), fdate(r.acked) + (r.employeeComment ? ' · ' + esc(r.employeeComment) : '')) : '') + '</div>' : '') + lines +
+    (r.acts && (a === 'manager' || a === 'second') ? '<div class="card"><span id="rv_live" class="muted"></span>' + (a === 'manager' ? '<label class="f">' + esc(rvT('strengths', 'Strengths')) + '<textarea id="rv_str" rows="2">' + esc(r.strengths) + '</textarea></label><label class="f">' + esc(rvT('to_improve', 'To improve')) + '<textarea id="rv_imp" rows="2">' + esc(r.toImprove) + '</textarea></label>' : '') +
+      '<label class="f">' + esc(rvT('comment', 'Comment')) + '<textarea id="rv_cm" rows="2">' + esc(a === 'manager' ? r.managerComment : r.secondComment) + '</textarea></label></div>' : '') +
+    (fin ? '<div class="card"><b class="row">' + ms('badge') + esc(rvT('finalise', 'Finalise')) + '</b>' + sel('rv_band', rvT('final_band', 'Final band'), r.bands.map(function (b) { return [b, rvT('band_' + b, sentence(b))]; }), r.finalBand || r.band, 'band', ' onchange="rvBandSet()"') +
+      fld('rv_inc', rvT('increment', 'Increment') + ' %', r.increment != null ? r.increment : r.suggested != null ? r.suggested : '', ' inputmode="decimal"', 'increment') +
+      sel('rv_kind', rvT('reward', 'Reward'), ['none', 'increment', 'bonus', 'promotion', 'letter'].map(function (k) { return [k, rvT('reward_' + k, sentence(k))]; }), r.rewardKind || 'increment', 'kind') +
+      fld('rv_amt', rvT('bonus_amount', 'Bonus amount (₹), for a bonus'), r.rewardAmount != null ? r.rewardAmount : '', ' inputmode="decimal"', 'amount') + fld('rv_note', rvT('final_note', 'Note (needed when the band changes)'), r.rewardNote, '', 'note') + '</div>' : '') +
+    (r.acts ? '<div class="row wrap">' + (a !== 'hr' ? '<button class="btn ghost grow" onclick="rvSave(false)">' + ms('save') + esc(rvT('save_draft', 'Save for later')) + '</button>' : '') + '<button class="btn grow" onclick="rvSave(true)">' + ms(a === 'hr' ? 'task_alt' : 'send') + esc(a === 'hr' ? rvT('finalise', 'Finalise') : rvT('submit', 'Send it on')) + '</button></div>' : '') +
+    (r.canBack ? '<button class="btn ghost" onclick="rvBack()">' + ms('undo') + esc(rvT('back', 'Send back to the reviewer')) + '</button>' : '') +
+    (r.canAck ? '<div class="card">' + fld('rv_ack', rvT('your_comment', 'Your comment (optional)'), '', '', 'comment') + '<button class="btn" onclick="rvAck()">' + ms('done_all') + esc(rvT('ack', 'I have seen my review')) + '</button></div>' : '') + '</main>';
+  rvLive();
+};
+function rvBandSet() { var b = v('rv_band'), x = S.rvr.incr[b]; if (x != null && $('#rv_inc')) $('#rv_inc').value = x; }
+function rvSave(submit) {
+  var r = S.rvr, a = r.as, p = { id: r.id, version: r.version, submit: submit, lines: r.lines.map(function (l) { return { id: l.id, rating: rvMine(l) == null ? '' : rvMine(l), comment: $('#rc_' + l.id) ? v('rc_' + l.id) : '', actuals: l.kpis.map(function (k, j) { return $('#ra_' + l.id + '_' + j) ? v('ra_' + l.id + '_' + j) : k.actual; }) }; }) };
+  if (a === 'manager') { p.strengths = v('rv_str'); p.toImprove = v('rv_imp'); }
+  if (a === 'manager' || a === 'second') p.comment = v('rv_cm');
+  if (a === 'hr') p.final = { band: v('rv_band'), increment: v('rv_inc'), kind: v('rv_kind'), amount: v('rv_amt'), note: v('rv_note') };
+  if (submit && !confirm(a === 'hr' ? rvT('final_sure', 'Finalise this review? The employee is told.') : rvT('submit_sure', 'Send it on? You cannot change it after.'))) return;
+  call('rv.save', p, function (d) { S.rvr = d; S.rvRate = {}; PAGES.reviewView(); toast(submit ? rvT('sent', 'Sent on') : T('msg.saved', 'Saved'), 'military_tech'); });
+}
+function rvBack() { var note = ask(rvT('back_why', 'What should the reviewer look at again?'), ''); if (note === null) return; call('rv.back', { id: S.rvr.id, version: S.rvr.version, note: note }, function (d) { S.rvr = d; PAGES.reviewView(); toast(rvT('sent_back', 'Sent back'), 'undo'); }); }
+function rvAck() { call('rv.ack', { id: S.rvr.id, version: S.rvr.version, comment: v('rv_ack') }, function (d) { S.rvr = d; PAGES.reviewView(); toast(T('msg.saved', 'Saved'), 'done_all'); }); }
+/** Drop 20.2, 20.4: past reviews (and training) on the employee page, asked quietly. */
+function efPeople(id) {
+  quietCall('rv.history', { employeeId: id }, function (d) { var el = $('#ef_people'); if (!el || !d.rows || !d.rows.length) return; el.insertAdjacentHTML('beforeend', '<div class="card list"><b class="row">' + ms('military_tech') + esc(I('reviews').caption) + '</b>' + d.rows.map(rvRow).join('') + '</div>'); });
+  if (typeof trHistoryLoad === 'function') trHistoryLoad(id);
+}
 /* ---------------- work sites ---------------- */
 PAGES.workSites = function () { call('worksites.list', {}, function (d) { S.ws = d; drawWorkSites(); }); };
 function drawWorkSites() {

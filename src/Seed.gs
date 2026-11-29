@@ -1099,6 +1099,8 @@ var DROP14_ = {
     ['pdf.invoice_copies', 'original', 'CORE'],
     ['pdf.terms_sales', 'none', 'CORE'],
     ['pdf.terms_purchase', 'none', 'CORE'],
+    ['review.method', 'simple', 'PRF'], ['review.self', 'yes', 'PRF'], ['review.second_level', 'yes', 'PRF'],   // Drop 20.2
+    ['review.bands', '4.5:outstanding,3.5:exceeds,2.5:meets,1.5:below,0:improve', 'PRF'], ['review.increment', 'outstanding:12,exceeds:9,meets:6,below:3,improve:0', 'PRF'],
     ['pos.customer', 'none', 'POS'],
     ['pos.location', 'none', 'POS'],
     ['pos.receipt_width', '80', 'POS'],   // Drop 19.2: thermal receipt paper, 58 or 80 mm

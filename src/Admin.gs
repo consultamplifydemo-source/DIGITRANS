@@ -298,6 +298,11 @@ var SETTING_SPEC = {
   'att.mark_absent': { group: 'attendance', kind: 'choice', choices: ['yes', 'no'], label: 'Each night, mark the day for everyone with no record: absent, weekly off or holiday' },
   'att.missed_out_hours': { group: 'attendance', kind: 'int', min: 1, max: 12, label: 'Hours after the shift end with no check-out before it is marked "No check-out"' },
   'att.photo_keep_days': { group: 'attendance', kind: 'int', min: 7, max: 400, label: 'Keep check-in photographs for (days)' },
+  'review.method': { group: 'reviews', kind: 'choice', choices: ['simple', 'scorecard'], label: 'Reviews: one overall rating, or a scorecard of the KRAs of the designation' },   // Drop 20.2
+  'review.self': { group: 'reviews', kind: 'choice', choices: ['yes', 'no'], label: 'Reviews: people rate themselves first' },
+  'review.second_level': { group: 'reviews', kind: 'choice', choices: ['yes', 'no'], label: 'Reviews: the manager of the reviewer agrees or changes the ratings' },
+  'review.bands': { group: 'reviews', kind: 'text', label: 'Reviews: bands, lowest score for each (e.g. 4.5:outstanding,3.5:exceeds,2.5:meets,1.5:below,0:improve)' },
+  'review.increment': { group: 'reviews', kind: 'text', label: 'Reviews: increment % suggested for each band (e.g. outstanding:12,exceeds:9,meets:6,below:3,improve:0)' },
   'leave.route': { group: 'leave', kind: 'choice', choices: ['line', 'line_hr', 'hr', 'line_hr_top'], label: 'Leave is decided by: the line manager; the line manager, then HR; HR; or the line manager, HR, then the General Manager or owner' },
   'leave.hr_own_route': { group: 'leave', kind: 'choice', choices: ['top', 'hr'], label: 'Leave of HR staff goes to: the General Manager or owner in place of HR; or another HR person' },
   'leave.year_start_month': { group: 'leave', kind: 'int', min: 1, max: 12, label: 'The leave year starts in month (1 = January, as the Labour Codes count annual leave by calendar year)' },
