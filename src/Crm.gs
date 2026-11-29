@@ -225,9 +225,23 @@ function apiCrmCustomer_(p, user) {
     Store.find('sales.so_line', function (l) { return !!by[l.sales_order_id]; }).forEach(function (l) { var t = top[l.item_id] = top[l.item_id] || { n: 0, last: '' }, d = dtYmd_(by[l.sales_order_id].order_date); t.n++; if (d > t.last) t.last = d; });
     out.items = Object.keys(top).sort(function (a, b) { return top[b].n - top[a].n; }).slice(0, 5).map(function (k) { return { item: (Store.get('mdm.item', k) || {}).name, n: top[k].n, last: top[k].last }; });
   }
+  if (user.can('sales.invoice.view')) out.trend = dtCustTrend_(pt.id);   // Drop 19.56
   if (user.can('sales.invoice.view')) { var inv = Store.find('sales.invoice', function (i) { return i.customer_party_id === pt.id && i.status === 'issued'; }); out.billed = Ledger.r2(inv.reduce(function (s, i) { return s + dtNum_(i.grand_total); }, 0)); out.lastBill = inv.reduce(function (m, i) { var d = dtYmd_(i.invoice_date); return d > m ? d : m; }, ''); }
   if (user.can('fin.open_item.view')) { var oi = Store.find('fin.open_item', function (x) { return x.side === 'receivable' && x.party_id === pt.id && ['settled', 'written_off'].indexOf(x.status) < 0; }); out.due = Ledger.r2(oi.reduce(function (s, x) { return s + dtNum_(x.balance); }, 0)); out.late = Ledger.r2(oi.filter(function (x) { return dtNum_(x.balance) > 0 && x.due_date && dtDay_(x.due_date) < dtDay_(); }).reduce(function (s, x) { return s + dtNum_(x.balance); }, 0)); }
   return out;
+}
+/**
+ * Drop 19.56: what a customer bought, before tax, less credit notes: the last 12 months one by one, this financial year so far and the
+ * same months of last year.
+ */
+function dtCustTrend_(partyId) {
+  var today = dtDay_(), ym = function (d) { return dtYmd_(d).slice(0, 7); }, m = {}, months = [];
+  for (var k = 11; k >= 0; k--) { var x = new Date(today.getFullYear(), today.getMonth() - k, 1); months.push(ym(x)); }
+  var fy = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1, from = dtYmd_(new Date(fy, 3, 1)), lastFrom = dtYmd_(new Date(fy - 1, 3, 1)), lastTo = dtYmd_(new Date(today.getFullYear() - 1, today.getMonth(), today.getDate()));
+  var now = 0, last = 0, add = function (d, v) { var day = dtYmd_(d), k = day.slice(0, 7); m[k] = (m[k] || 0) + v; if (day >= from) now += v; else if (day >= lastFrom && day <= lastTo) last += v; };
+  Store.find('sales.invoice', function (i) { return i.customer_party_id === partyId && i.status !== 'cancelled' && i.status !== 'draft'; }).forEach(function (i) { add(i.invoice_date, dtNum_(i.taxable_value)); });
+  if (Config.has('sales.credit_note')) Store.find('sales.credit_note', function (c) { return c.customer_party_id === partyId && c.status === 'posted'; }).forEach(function (c) { add(c.credit_date || c.created_at, -dtNum_(c.taxable_value)); });
+  return { months: months.map(function (k) { return { m: k, v: Ledger.r2(m[k] || 0) }; }), thisYear: Ledger.r2(now), lastYear: Ledger.r2(last), fy: fy + '-' + String(fy + 1).slice(2) };
 }
 /** Leads that came in a period: by source and by person, won, lost and why. */
 function apiCrmReport_(p, user) {
