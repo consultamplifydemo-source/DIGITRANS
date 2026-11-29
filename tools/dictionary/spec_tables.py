@@ -768,7 +768,8 @@ t("mdm","scheme","Scheme","D3","DMS",True,False,"none","","company",True,[
  "valid_from|date|Y|||||",
  "valid_to|date|Y|||||",
  "budget|numeric(18,2)||||||",
- "approval_id|uuid|Y|wf.approval_request||||",
+ "approval_id|uuid||wf.approval_request||||",
+ "status|text|Y||active,inactive|||Drop 21.12: percent_off and free_qty are applied to draft orders",
 ])
 
 # ---------------- sales ----------------
@@ -4360,6 +4361,25 @@ t("ops","points_ledger","Loyalty points","D3","LOY",True,False,"none","","compan
  "invoice_id|uuid||sales.invoice||||Earned on this bill",
  "sales_order_id|uuid||sales.sales_order||||Used on this order",
  "earn_id|uuid||ops.points_ledger||||Lapsed: the earning",
+ "note|text||||||",
+])
+t("ops","beat","Beat","D3","DMS",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.12: e.g. Aluva Monday",
+ "user_id|uuid|Y|mdm.user||||The salesperson",
+ "weekday|text|Y||mon,tue,wed,thu,fri,sat,sun|||",
+ "party_ids|text||||||Customers on the beat, in visiting order, comma-separated",
+ "status|text|Y||active,inactive|||",
+])
+t("ops","beat_visit","Beat visit","D3","DMS",True,False,"none","","company",False,[
+ "beat_id|uuid||ops.beat||||Drop 21.12",
+ "user_id|uuid|Y|mdm.user||||",
+ "customer_party_id|uuid|Y|mdm.party||||",
+ "visit_on|date|Y|||||",
+ "checked_in_at|timestamptz|Y|||||",
+ "lat|numeric(10,6)||||||",
+ "lng|numeric(10,6)||||||",
+ "outcome|text|Y||ordered,no_order,shop_closed|||",
+ "sales_order_id|uuid||sales.sales_order||||",
  "note|text||||||",
 ])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[

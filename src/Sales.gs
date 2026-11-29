@@ -230,7 +230,7 @@ function apiOrderGet_(p, user) {
     lines: Store.find('sales.so_line', function (l) { return l.sales_order_id === o.id; }).sort(function (a, b) { return a.line_no - b.line_no; }).map(function (l) {
       var it = items[l.item_id] || {};
       return { id: l.id, item_id: l.item_id, item: it.name, code: it.code, uom: l.uom_code, factor: dtLineF_(l), base: it.base_uom, qty: dtNum_(l.qty), list_rate: dtNum_(l.list_rate), manual_discount_pct: dtNum_(l.manual_discount_pct),
-        net_rate: dtNum_(l.net_rate), entered_price: dtNum_(l.entered_price), line_amount: dtNum_(l.line_amount), fxAmount: l.fx_amount === '' || l.fx_amount == null ? null : dtNum_(l.fx_amount), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate),
+        net_rate: dtNum_(l.net_rate), entered_price: dtNum_(l.entered_price), line_amount: dtNum_(l.line_amount), schemeId: l.scheme_id || '', schemeOff: dtNum_(l.scheme_discount), fxAmount: l.fx_amount === '' || l.fx_amount == null ? null : dtNum_(l.fx_amount), gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate),
         reserved: dtNum_(l.reserved_qty), delivered: dtNum_(l.delivered_qty), invoiced: dtNum_(l.invoiced_qty), promised_date: l.promised_date };
     })
   };

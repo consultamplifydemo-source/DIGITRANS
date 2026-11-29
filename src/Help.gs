@@ -534,7 +534,8 @@ var HELP_TOPICS = [
       ['Sales targets', 'The sales manager taps Set the targets on Orders and enters each person\'s target for this month or the next ones; 0 takes one off, and a month that is over keeps its targets. Each person then sees My sales this month on Orders: what they billed before tax, less credit notes, against their target. Sales count for the person the commission setting names (who made the order, or its salesperson).', ['orders:tg.set']],
       ['Ordering the same again', 'On an order that has been sent, Order again makes a new draft for the same customer, at today\'s prices (discounts are not carried) with the same items and quantities. Check the prices and quantities, change what you need and send it as usual: nothing is sent until you do.', ['orderForm:so.again']],
       ['Promising a day, and which orders are late', 'Fill Deliver by on the order with the day you promised the customer: it is kept on every line and shown on the order. On Orders, tap Late: only confirmed or part-delivered orders with goods still to send after that day stay, the most late first, each with how many days late. An order without a Deliver by date is never late.', []],
-      ['How much credit the customer has left', 'Once you pick the customer, the order shows their credit: the limit, what they owe and have on order, and what is left (and a shared limit when they have one), with any bills overdue. When this order goes over what is left, it says so: the order will wait for Accounts to release it. Nothing shows for a cash customer.', []]
+      ['How much credit the customer has left', 'Once you pick the customer, the order shows their credit: the limit, what they owe and have on order, and what is left (and a shared limit when they have one), with any bills overdue. When this order goes over what is left, it says so: the order will wait for Accounts to release it. Nothing shows for a cash customer.', []],
+      ['Apply the schemes', 'With beats and schemes on, a saved draft order (prices before tax) can take the schemes in force: tap Apply the schemes; see Beats and schemes.', ['orderForm:dms.apply']]
     ],
     rel: ['deliver', 'bill', 'approve', 'party'] },
 
@@ -1819,6 +1820,24 @@ var HELP_TOPICS = [
     ],
     tips: ['A membership past its last day ends by itself; make them a member again to start a new year.'],
     rel: ['order', 'pos'] },
+
+  { id: 'beats', g: 'sales', tiles: ['beats'], icon: 'route', pages: ['beats'], t: 'Beats and schemes', by: ['ops.beat_visit.create', 'mdm.scheme.create'],
+    kw: 'beat route salesman distributor retailer visit check in scheme free goods buy get free percent off trade promotion',
+    sum: 'The customers each salesperson visits on each day, check-in at every one, and schemes put on orders.',
+    steps: [
+      ['Make the beats', 'Under Beats, tap Add a beat: a name, the salesperson, the weekday and the customers in the order they are visited.'],
+      ['Visit the beat', 'Today lists your beat. Take any order under Orders first, then tap Check in at the customer and say what came of it: an order taken (it is linked), no order, or shop closed. The phone\'s place is kept when it allows.'],
+      ['Set up schemes', 'Under Schemes, tap Add a scheme: buy so many and get some free, or a % off from a quantity, for one item and dates.'],
+      ['Put them on an order', 'Open a saved draft order and tap Apply the schemes: each line takes its best scheme; free pieces go on the line at no charge.']
+    ],
+    ifs: [
+      ['Apply the schemes is missing', 'It shows on a saved draft order with prices before tax that has no schemes yet.', ['*right']],
+      ['The order then asks for approval', 'A scheme counts as a discount; above your limit the order goes for approval when confirmed, as any discount.'],
+      ['Check in as ordered is refused', 'Make the order for that customer today first; it is linked to the visit.'],
+      ['Beats tab is missing', 'Beats are made by sales managers and the GM; salespeople see only today\'s beat and the schemes.']
+    ],
+    tips: ['Put the customers in walking order: Today lists them as numbered.'],
+    rel: ['order', 'leads'] },
 
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
@@ -3142,7 +3161,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

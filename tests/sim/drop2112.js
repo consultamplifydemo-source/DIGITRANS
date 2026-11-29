@@ -1,0 +1,48 @@
+// Drop 21.12: beats and schemes. Rope at ₹100: buy 10 get 1 free, and 5 % off from 50. A draft order of 10: 11 pieces for ₹1,000
+// (₹100 off). An order of 60: the free pieces (66 for ₹6,000, ₹600 off) beat 5 % off (₹300). Asha's beat today: Sharma then Nair;
+// she checks in at Sharma as ordered (the order she made is linked) and at Nair as shop closed; a second check-in is refused.
+const { check, done } = require('./lib.js');
+const sales19 = require('./sales19.js');
+const uikit = require('./uikit.js');
+(async () => {
+  const s = sales19('2112'), { ok, tok, dt } = s, err = r => (r.errors || []).map(e => e.message).join(' | ');
+  check('off until DigiTrans switches the module on', !api('dms.home', {}, tok.exec).ok);
+  ok(api('modules.apply', { changes: [{ code: 'DMS', on: true }] }, dt), 'mods');
+  const today = dtYmd_(dtDay_()), later = dtYmd_(new Date(dtDay_().getTime() + 30 * 864e5));
+  ok(api('dms.schemeSave', { name: '10 + 1', kind: 'free_qty', itemId: s.rope.id, min: 10, value: 1, from: today, to: later }, tok.exec), 'sc1');
+  let h = ok(api('dms.schemeSave', { name: 'Bulk 5%', kind: 'percent_off', itemId: s.rope.id, min: 50, value: 5, from: today, to: later }, tok.exec), 'sc2');
+  check('two schemes', h.schemes.length === 2);
+  const draft = qty => ok(api('orders.save', { customerId: s.cust.id, lines: [{ item_id: s.rope.id, qty }] }, tok.exec), 'so').order;
+  const o1 = draft(10);
+  let r = ok(api('dms.apply', { orderId: o1.id }, tok.exec), 'a1');
+  let line = Store.find('sales.so_line', l => l.sales_order_id === o1.id)[0];
+  check('10 bought: 11 pieces for ₹1,000, ₹100 off, the scheme kept on the line', Number(line.qty) === 11 && r.taxable === 1000 && Number(line.scheme_discount) === 100 && line.scheme_id, [line.qty, r.taxable, line.scheme_discount]);
+  check('applied once', !api('dms.apply', { orderId: o1.id }, tok.exec).ok);
+  const o2 = draft(60);
+  r = ok(api('dms.apply', { orderId: o2.id }, tok.exec), 'a2');
+  line = Store.find('sales.so_line', l => l.sales_order_id === o2.id)[0];
+  check('60 bought: 66 for ₹6,000 (₹600 off) beats 5 % off (₹300)', Number(line.qty) === 66 && r.taxable === 6000 && r.applied[0].scheme === '10 + 1', [line.qty, r.taxable]);
+  check('below every scheme: nothing to apply', !api('dms.apply', { orderId: draft(5).id }, tok.exec).ok);
+  const nair = s.customer('Nair', '9847211202');
+  const asha = Store.find('mdm.user', u => u.login === s.login('exec'))[0];
+  h = ok(api('dms.beatSave', { name: 'Aluva', userId: asha.id, weekday: DMS_DAYS_[dtDay_().getDay()], partyIds: [s.cust.partyId, nair.partyId] }, tok.exec), 'beat');
+  check('today\'s beat: Sharma then Nair', h.plan.map(x => x.name).join() === 'Sharma,Nair' && h.done === 0, h.plan);
+  r = api('dms.visit', { beatId: h.plan[1].beatId, partyId: nair.partyId, outcome: 'ordered' }, tok.exec);
+  check('ordered without an order is refused', !r.ok && /Take the order first/.test(err(r)), err(r));
+  h = ok(api('dms.visit', { beatId: h.plan[0].beatId, partyId: s.cust.partyId, outcome: 'ordered', lat: 10.1, lng: 76.35 }, tok.exec), 'v1');
+  check('Sharma: ordered, the order linked', h.plan[0].visited.outcome === 'ordered' && /SO/.test(h.plan[0].visited.orderNo), h.plan[0]);
+  h = ok(api('dms.visit', { beatId: h.plan[1].beatId, partyId: nair.partyId, outcome: 'shop_closed' }, tok.exec), 'v2');
+  check('2 of 2 visited', h.done === 2);
+  check('a second check-in is refused', !api('dms.visit', { partyId: nair.partyId, outcome: 'no_order' }, tok.exec).ok);
+  const k = await uikit('2112');
+  ok(api('user.language', { lang: 'hi' }, tok.exec), 'hi');
+  await k.signIn(s.login('exec'), s.pin.exec); await k.go('beats', 1500);
+  let txt = await k.text();
+  check('Today (Hindi): Sharma ordered, Nair shop closed', txt.includes('आज की बीट') && txt.includes('ऑर्डर मिला') && txt.includes('दुकान बंद'), txt.slice(0, 400));
+  check('fits a phone', await k.fits()); await k.shot('1-today');
+  const o3 = draft(20);
+  await k.p.evaluate(id => openOrder(id), o3.id); await k.p.waitForTimeout(1200);
+  txt = await k.text();
+  check('a draft order offers Apply the schemes', txt.includes('स्कीम लगाएँ'), txt.slice(0, 300));
+  done(); process.exit(process.exitCode || 0);
+})();
