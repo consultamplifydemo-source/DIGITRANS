@@ -1923,6 +1923,23 @@ var HELP_TOPICS = [
     tips: ['Take the deposit under Collect as an advance from the tenant.'],
     rel: ['order', 'collect'] },
 
+  { id: 'funds', g: 'accounts', tiles: ['funds'], icon: 'volunteer_activism', pages: ['funds', 'donationReceipt'], t: 'Donations and funds', by: ['ops.donation.create', 'ops.fund.create'],
+    kw: 'ngo trust society non profit donation donor 80g receipt fund grant csr restricted corpus form 10bd cost centre',
+    sum: 'Funds and grants, donations received with their 80G receipt, what each fund has spent, and the data for Form 10BD.',
+    steps: [
+      ['Set up the funds', 'Under Funds, tap Add a fund: general (income), for a purpose or a grant (held for it), who gave it, a budget and dates. Each fund gets its own cost centre.'],
+      ['Record a donation', 'Tap Record a donation: the donor (a customer), the fund, the amount, how it was given and its reference, where it went, the kind for Form 10BD, and the donor\'s PAN and address. It is posted at once and its receipt opens to print.'],
+      ['Spend from a fund', 'Tag the expense lines of vouchers and expense bills with the fund\'s cost centre: the fund shows what is received, spent and left, and how much of the budget is used.'],
+      ['Form 10BD', 'Under Form 10BD, give the financial year and download the year\'s donations to upload on the income tax portal.']
+    ],
+    ifs: [
+      ['No 80G on a receipt', 'Cash above ₹2,000 is not deductible under section 80G; the receipt says so. Our 80G registration number is set in Settings › payments.'],
+      ['Where the money goes in the books', 'A general fund\'s gifts are income (Donations received); a fund for a purpose and a grant are held as Restricted funds and grants received until spent.'],
+      ['A button is missing', 'Funds are set up by the Accounts Manager and the GM; donations are recorded by Accounts and the cashier.', ['*right', 'funds:fund.new', 'funds:fund.donate', 'funds:fund.fy']]
+    ],
+    tips: ['Ask for the donor\'s PAN: Form 10BD rows without an ID are listed apart.'],
+    rel: ['vouchers', 'budgets'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3245,7 +3262,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

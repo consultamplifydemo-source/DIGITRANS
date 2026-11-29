@@ -1127,6 +1127,7 @@ var DROP14_ = {
     ['gst.rule37', 'yes', 'C2'],   // Drop 17.7
     ['fleet.remind_days', '15', 'FLT'],   // Drop 21.3
     ['loan.renew_days', '30', 'LOAN'],   // Drop 21.16
+    ['fund.reg_80g', '', 'FUND'],   // Drop 21.18: the 80G registration number printed on receipts
     ['gst.rule37_interest_pct', '18', 'C2'],   // Drop 17.12: section 50(3)
     ['gst.reverse_on_loss', 'yes', 'C2'],
     ['gst.loss_reasons', 'damaged,expired,lost,theft,write_off,sample,count_correction', 'C2'],
@@ -1150,9 +1151,12 @@ var DROP14_ = {
     ['online_order', 'ONL/{FY}/####'],   // Drop 21.14
     ['settlement', 'STL/{FY}/####'],   // Drop 21.15
     ['lease', 'LSE/{FY}/####'],   // Drop 21.17
+    ['donation', 'DON/{FY}/####'],   // Drop 21.18
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [
+    ['4965', 'Donations received', 'Indirect income', 'general', '', 'ledger.donations', 'FUND'],   // Drop 21.18
+    ['2496', 'Restricted funds and grants received', 'Current liabilities', 'general', 'other_current_liabilities', 'ledger.restricted_funds', 'FUND'],
     ['5345', 'Marketplace commission and fees', 'Indirect expenses', 'general', '', 'ledger.marketplace_fees', 'MKP'],   // Drop 21.15
     ['1496', 'TCS collected by marketplaces', 'Current assets', 'general', 'other_current_assets', 'ledger.tcs_collected', 'MKP'],
     ['5340', 'Vehicle running expenses', 'Direct expenses', 'general', '', 'ledger.vehicle_running', 'FLT'],   // Drop 21.3

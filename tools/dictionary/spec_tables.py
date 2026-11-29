@@ -4511,6 +4511,31 @@ t("ops","maintenance","Maintenance request","D3","PRP",True,False,"none","","com
  "note|text||||||",
  "status|text|Y||open,done|||",
 ])
+t("ops","fund","Fund","D2","FUND",True,False,"none","","company",True,[
+ "name|text|Y|||||Drop 21.18: e.g. Flood relief 2026, CSR grant",
+ "kind|text|Y||general,restricted,grant|||General: income; restricted and grants: held for their purpose",
+ "grantor|text||||||",
+ "budget|numeric(18,2)||||||",
+ "cost_centre_id|uuid|Y|mdm.cost_centre||||Expenses for the fund are tagged with it",
+ "from_on|date||||||",
+ "to_on|date||||||",
+ "status|text|Y||active,closed|||",
+])
+t("ops","donation","Donation","D2","FUND",True,False,"none","donation_no","company",False,[
+ "donation_no|text|Y|||||Drop 21.18: also the 80G receipt number",
+ "donor_party_id|uuid|Y|mdm.party||||",
+ "fund_id|uuid|Y|ops.fund||||",
+ "donation_on|date|Y|||||",
+ "amount|numeric(18,2)|Y|||||",
+ "mode|text|Y||cash,cheque,neft_rtgs,upi,card|||Cash above ₹2,000 gets no 80G deduction",
+ "reference|text||||||",
+ "kind|text|Y||corpus,specific,others|||As Form 10BD asks",
+ "pan|text||||||The donor's PAN, or another ID",
+ "address|text||||||",
+ "bank_account_id|uuid|Y|mdm.bank_account||||",
+ "journal_entry_id|uuid||fin.journal_entry||||",
+ "status|text|Y||posted,cancelled|||",
+])
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",
