@@ -1855,6 +1855,23 @@ var HELP_TOPICS = [
     tips: ['Ask franchisees for their month\'s sales in the first week, so the royalty is billed on time.'],
     rel: ['order'] },
 
+  { id: 'online', g: 'sales', tiles: ['online'], icon: 'shopping_cart_checkout', pages: ['online'], t: 'Online orders', by: ['ops.online_order.create', 'ops.online_order.edit'],
+    kw: 'online store ecommerce shopify woocommerce website csv courier awb waybill shipped delivered returned cod cash on delivery remittance',
+    sum: 'Orders from an online store brought in from its file, shipped with a courier, and the courier\'s cash on delivery matched.',
+    steps: [
+      ['Bring in the orders', 'Tap Bring in orders: the store\'s name, the customer its buyers are billed to, and the orders file (CSV). Each order number becomes a draft sales order with GST included; one brought in before is skipped.'],
+      ['Ship them', 'Under To ship, tap Shipped with the courier and the waybill number; deliver and bill the order as usual.'],
+      ['Follow them', 'Under On the way, tap Delivered, or Came back with a reason.'],
+      ['Cash on delivery', 'Under Cash on delivery, tick the orders the courier has paid for and tap The courier paid these: one receipt, set off against the bills.']
+    ],
+    ifs: [
+      ['An order was left out', 'The message names it and why: an item not found (match the item\'s code, barcode or name), or a quantity or price missing.'],
+      ['Which columns the file needs', 'order, date, buyer, phone, address, item (code or name), qty, price with GST and pay (prepaid or COD); Shopify\'s own column names are read too.'],
+      ['A button is missing', 'Bringing in and shipping show to sales and the store; recording the courier\'s money to people who take receipts.', ['*right', 'online:ecm.import', 'online:ecm.ship', 'online:ecm.remit', 'online:ecm.delivered']]
+    ],
+    tips: ['Make one customer for each store\'s buyers, so the courier\'s money is set off on that account.'],
+    rel: ['order', 'deliver', 'collect'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3177,7 +3194,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

@@ -4402,6 +4402,27 @@ t("ops","franchise_report","Franchise sales report","D3","FRN",True,False,"none"
  "sales_order_id|uuid||sales.sales_order||||",
  "note|text||||||",
 ], unique="franchise_id,period")
+t("ops","online_order","Online order","D3","ECM",True,False,"none","online_no","company",False,[
+ "online_no|text|Y|||||Drop 21.14",
+ "channel|text|Y|||||e.g. Shopify, WooCommerce, own website",
+ "ext_order_no|text|Y|||||The store's own order number",
+ "order_on|date|Y|||||",
+ "customer_party_id|uuid|Y|mdm.party||||The customer billed (one for the channel's buyers, or the buyer)",
+ "buyer_name|text||||||",
+ "buyer_phone|text||||||",
+ "ship_to|text||||||",
+ "pay_mode|text|Y||prepaid,cod|||",
+ "amount|numeric(18,2)|Y|||||With GST, as the store charged",
+ "sales_order_id|uuid||sales.sales_order||||",
+ "courier|text||||||",
+ "awb|text||||||The courier's waybill number",
+ "shipped_on|date||||||",
+ "delivered_on|date||||||",
+ "returned_on|date||||||",
+ "cod_receipt_id|uuid||fin.receipt||||The courier's remittance",
+ "note|text||||||",
+ "status|text|Y||ordered,shipped,delivered,returned,cancelled|||",
+], unique="company_id,channel,ext_order_no")
 t("hr","requisition","Requisition","D6","C7",True,False,"none","requisition_no","company",False,[
  "requisition_no|text|Y|||||REQ/2026-27/001",
  "position_id|uuid|Y|mdm.position||||An open position with a vacancy",
