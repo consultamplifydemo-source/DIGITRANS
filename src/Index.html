@@ -1204,6 +1204,7 @@ PAGES.itemForm = function () {
         (!isNew ? '<button class="btn ghost" onclick="openChecklists(\'' + i.id + '\')">' + ms('checklist') + esc(T('field.checklist', 'Checklist')) + (i.checklists && i.checklists.receiving ? ' ✓' : '') + (i.checklists && i.checklists.lab ? ' · ' + esc(opt('lab')) + ' ✓' : '') + '</button>' : '') : '') + '</details>' : '') +
     '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' +
     (!i.archived && (isNew || d.canEdit || d.canTax || d.canPrice) ? '<button class="btn grow" onclick="saveItem()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' +
+    (!isNew && !i.archived && d.canEdit ? '<button class="btn ghost" onclick="itCopy()">' + ms('content_copy') + esc(T('it.copy', 'Copy as a new item')) + '</button>' : '') +
     (!isNew && !i.archived && d.canEdit ? archButton('mdm.item', i.id, i.status === 'active' ? T('msg.arch_item_active', 'Set the item to inactive first') : '') : '') + '</div>' +
     (!isNew && !i.archived && d.stockOn && i.is_stocked ? '<div class="card"><b class="row">' + ms('warehouse') + esc(I('stock').caption) + ': ' + i.onHand + ' ' + esc(i.base_uom) + '</b>' +
       (i.canOpen && d.canEdit ? '<span class="muted">' + esc(T('os.title', 'Opening stock (once per item)')) + '</span>' + fld('o_qty', T('field.qty', 'Quantity'), '', ' inputmode="decimal"', 'qty') +
@@ -1211,6 +1212,13 @@ PAGES.itemForm = function () {
         (d.locations.length > 1 ? sel('o_loc', T('field.from_store', 'Store'), d.locations.map(function (l) { return [l.id, l.name]; }), '', 'location_id') : '') +
         '<button class="btn" onclick="openingStock()">' + ms('add_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' : '') + '</main>';
 };
+/** Drop 19.48: a new item filled from this one (category, units, HSN and GST, prices, stock and quality settings); name, code and barcodes are typed again. */
+function itCopy() {
+  var i = Object.assign({}, S.item.item, collectItem()), drop = ['id', 'version', 'code', 'barcode', 'other_barcodes', 'tax_status', 'tax_verified_by', 'tax_verified_on', 'taxError', 'createdByMe', 'onHand', 'canOpen', 'checklists', 'archived', 'is_stocked', 'last_purchase_rate', 'abc_class', 'abc_value', 'last_counted_on'];
+  drop.forEach(function (k) { delete i[k]; }); i.conversions = (i.conversions || []).map(function (c) { return { uom: c.uom, factor: c.factor }; }); i.status = 'active'; i.name = '';
+  S.item = Object.assign({}, S.item, { item: i }); render(); window.scrollTo(0, 0); var n = $('#t_name'); if (n) n.focus();
+  toast(T('it.copied', 'A new item filled from the one you were on: give it a name and save it'), 'content_copy');
+}
 function setKind(k) { S.item.item = Object.assign(S.item.item || {}, collectItem(), { kind: k }); render(); }
 function collectItem() {
   var o = { name: v('t_name'), code: v('t_code'), barcode: $('#t_bar') ? v('t_bar') : undefined, other_barcodes: $('#t_bar2') ? v('t_bar2') : undefined, base_uom: v('t_uom'), hsn_sac: v('t_hsn'), tax_code_id: v('t_tax'), rate: v('t_rate'), mrp: v('t_mrp'), floor_price: v('t_floor'), reorder_level: v('t_reorder'), purchase_rate: v('t_prate') };
