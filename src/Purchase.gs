@@ -1248,7 +1248,13 @@ function apiPaymentsOpen_(p, user) {
   var by = {};
   open.forEach(function (x) { (by[x.party_id] = by[x.party_id] || []).push(x); });
   var banks = Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).map(function (b) { var l = Store.get('mdm.ledger', b.ledger_id) || {}; return { id: b.id, kind: b.account_kind, name: l.name || b.bank_name }; });
-  return { banks: banks, cashLimit: dtPSetting_(user, 'cash.payment_limit', 10000), vendors: Object.keys(by).map(function (pid) {
+  // Drop 19.66: what is overdue, and what falls due in the next 7 days, by vendor (MSME vendors marked)
+  var today0 = dtDay_(), wk = dtAddDays_(today0, 7), sum = { late: 0, week: 0, vendors: [] }, vs = {};
+  open.forEach(function (x) { var d = x.due_date ? dtDay_(x.due_date) : today0, b = dtNum_(x.balance), k = d < today0 ? 'late' : d <= wk ? 'week' : ''; if (!k) return; sum[k] += b; var v = vs[x.party_id] = vs[x.party_id] || { partyId: x.party_id, late: 0, week: 0 }; v[k] += b; });
+  sum.vendors = Object.keys(vs).map(function (k) { var v = vs[k], pt = dtParty_(k); return { partyId: k, name: pt.name, late: Ledger.r2(v.late), week: Ledger.r2(v.week), msme: !!pt.msme_category && pt.msme_category !== 'none' }; })
+    .sort(function (a, b) { return (b.msme - a.msme) || (b.late - a.late) || (b.week - a.week); });
+  sum.late = Ledger.r2(sum.late); sum.week = Ledger.r2(sum.week);
+  return { banks: banks, cashLimit: dtPSetting_(user, 'cash.payment_limit', 10000), soon: sum, vendors: Object.keys(by).map(function (pid) {
     var pt = dtParty_(pid), today = dtDay_();
     return { partyId: pid, name: pt.name, due: Ledger.r2(by[pid].reduce(function (s, x) { return s + dtNum_(x.balance); }, 0)),
       bills: by[pid].sort(function (a, b) { return new Date(a.due_date) - new Date(b.due_date); }).map(function (x) { return { id: x.id, no: x.document_no, date: x.document_date, due: x.due_date, balance: dtNum_(x.balance), late: dtDay_(x.due_date) < today }; }) };

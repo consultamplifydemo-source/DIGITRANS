@@ -1321,7 +1321,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Cash limit', 'Cash to one party is limited to ₹10,000 a day (Income-tax section 40A(3)).'],
-      ['Who to pay first', 'Reminders list bills due, with MSME vendors first.']
+      ['Who to pay first', 'Reminders list bills due, with MSME vendors first.'],
+      ['What has to be paid this week', 'Pay vendors starts with what is overdue (in red) and what falls due in the next 7 days, vendor by vendor, MSME vendors first. Tap a vendor to pick them and tick the bills to pay.', []]
     ],
     rel: ['supplier_bill', 'queue'] },
 

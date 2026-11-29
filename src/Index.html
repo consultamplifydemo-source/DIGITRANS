@@ -2314,10 +2314,17 @@ function pbAct(action, byBox) { var b = S.pb, why = byBox ? ask(T('field.reason'
 /* ---------- pay vendors ---------- */
 var PAY_MODES = [['neft_rtgs', 'account_balance', 'field.mode.bank'], ['upi', 'qr_code_2', 'field.mode.upi'], ['cheque', 'money', 'field.mode.cheque'], ['cash', 'payments', 'field.mode.cash']];
 PAGES.pay = function () { S.py = { mode: 'neft_rtgs', partyId: '', ticks: [] }; call('payments.open', {}, function (d) { S.pyd = d; drawPay(); }); };
+/** Drop 19.66: what is overdue and what falls due to vendors in the next 7 days; tap a vendor to pay them. */
+function paySoon(x) {
+  if (!x || (!x.late && !x.week)) return '';
+  var lateT = T('bl.overdue', 'Overdue'), weekT = T('py.week', 'Due in 7 days');
+  return '<details class="card"' + (x.late ? ' open' : '') + '><summary class="row" style="min-height:44px;cursor:pointer">' + ms('event_upcoming') + '<span class="grow">' + (x.late ? '<b style="color:#9F1D1D">' + esc(lateT) + ' ' + money(x.late) + '</b> · ' : '') + esc(weekT) + ' <b>' + money(x.week) + '</b></span></summary><div class="list">' +
+    x.vendors.map(function (v) { return '<button class="item" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;font:inherit;color:inherit" onclick="keepPy();S.py.partyId=\'' + v.partyId + '\';S.py.ticks=[];drawPay()"><span class="grow"><b>' + esc(v.name) + '</b>' + (v.msme ? ' <span class="chip">MSME</span>' : '') + '</span>' + (v.late ? '<b style="color:#9F1D1D">' + money(v.late) + '</b> ' : '') + (v.week ? '<span class="muted">' + money(v.week) + '</span>' : '') + '</button>'; }).join('') + '</div></details>';
+}
 function drawPay() {
   var d = S.pyd, s = S.py, vend = d.vendors.filter(function (x) { return x.partyId === s.partyId; })[0];
   var banks = d.banks.filter(function (b) { return s.mode === 'cash' ? b.kind === 'cash' : b.kind !== 'cash'; });
-  $('#app').innerHTML = bar(I('pay').caption, 'currency_rupee', true) + '<main>' + (d.vendors.length ? '<div class="card">' +
+  $('#app').innerHTML = bar(I('pay').caption, 'currency_rupee', true) + '<main>' + paySoon(d.soon) + (d.vendors.length ? '<div class="card">' +
     sel('p_party', T('field.vendor', 'Vendor'), [['', '—']].concat(d.vendors.map(function (x) { return [x.partyId, x.name + ' · ' + T('field.due', 'Due') + ' ' + money(x.due)]; })), s.partyId, 'partyId', ' onchange="keepPy();S.py.partyId=this.value;S.py.ticks=[];drawPay()"') +
     (vend ? '<div class="list">' + vend.bills.map(function (b) {
       var on = s.ticks.indexOf(b.id) >= 0;
