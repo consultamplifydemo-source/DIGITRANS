@@ -180,6 +180,10 @@ EXTRA = [
  ("mdm.location.label","X1","view","Print QR labels for places, batches, items and packages","D4"),
  ("purchase.physical_count.review","X1","approve","Check a stock count: ask for a recount and close it, sending the differences as a stock adjustment","D4"),
  ("hr.statutory.export","C8","export","Make PF, ESI, professional tax and TDS return files and record filings","D2"),
+ ("hr.review_cycle.open","PRF","approve","Open and close review cycles","D6"),   # Drop 20.2
+ ("hr.review.finalise","PRF","approve","Finalise reviews: band, increment and reward","D6"),
+ ("hr.workforce_plan.approve","WFP","approve","Approve the departments' workforce plans","D1"),   # Drop 20.5
+ ("hr.feedback.management","FBK","view","Read the feedback staff send to management","D1"),   # Drop 20.6
 ]
 for e in EXTRA: P(*e)
 codes = [p[0] for p in perms]
@@ -250,6 +254,31 @@ def grants(role):
             continue
         if tbl == "wf.outgoing_document":   # Drop 17.1
             if role not in ("STAT_AUDITOR", "STAFF"): out.add(code)
+            continue
+        if tbl == "mdm.designation_kra":   # Drop 20.1: kept with the designation (jd.save checks mdm.designation.edit)
+            if act == "view" and role in ("OWNER","GM","HR_MGR","HR_EXEC"): out.add(code)
+            if act in ("create","edit") and role in ("HR_MGR","HR_EXEC"): out.add(code)
+            continue
+        if tbl in ("hr.review_cycle","hr.review","hr.review_line"):   # Drop 20.2: reviewers act through the org chart
+            if role in ("OWNER","HR_MGR"): out.add(code); continue
+            if role == "GM" and (act == "view" or code == "hr.review.finalise"): out.add(code)
+            if role == "HR_EXEC" and act in ("view","create","edit"): out.add(code)
+            continue
+        if tbl in ("hr.training_program","hr.training_session","hr.training_attendee"):   # Drop 20.4
+            if act == "view" and role in ("OWNER","GM","HR_MGR","HR_EXEC"): out.add(code)
+            if act in ("create","edit") and role in ("HR_MGR","HR_EXEC"): out.add(code)
+            continue
+        if tbl in ("hr.workforce_plan","hr.workforce_plan_line"):   # Drop 20.5: department heads act through the org chart
+            if act == "view" and role in ("OWNER","GM","HR_MGR","HR_EXEC","ACC_MGR"): out.add(code)
+            if act in ("create","edit") and role in ("HR_MGR","HR_EXEC"): out.add(code)
+            if code == "hr.workforce_plan.approve" and role in ("OWNER","GM"): out.add(code)
+            continue
+        if tbl in ("hr.feedback","hr.survey","hr.survey_answer"):   # Drop 20.6
+            if code == "hr.feedback.view" and role in ("HR_MGR",): out.add(code)
+            if code == "hr.feedback.edit" and role in ("HR_MGR",): out.add(code)
+            if code == "hr.feedback.management" and role in ("OWNER","GM"): out.add(code)
+            if tbl == "hr.survey" and act == "view" and role in ("OWNER","GM","HR_MGR","HR_EXEC"): out.add(code)
+            if tbl == "hr.survey" and act in ("create","edit") and role in ("HR_MGR","HR_EXEC"): out.add(code)
             continue
         if code == "mdm.company.create": continue   # Drop 8.6.1: only the two Super admins add a group company
         if code.startswith('cfg.'):
@@ -558,12 +587,12 @@ JOB_ROLES = [
  ("ADMIN_OFFICER","Admin & Facilities Officer","D6","L3","C11","HR_MGR","","C11:view", "hr.asset_issue.view,hr.asset_issue.create,hr.asset_issue.edit,mdm.work_site.view,mdm.work_site.create,mdm.work_site.edit", "", "Offices, facilities and assets given to staff"),
  ("DOC_CONTROLLER","Document Controller","D6","L3","C11","HR_MGR","","C11:full", "", "", "Keeps documents and records filed and current"),
  ("IT_ADMIN","IT Administrator","D6","L2","C12","GM","SYS_ADMIN","", "", "mdm.company.edit,mdm.group_entity.create,mdm.group_entity.edit", "Users and sign-in; no company records or business documents"),
- ("TRAINING_COORD","Training Coordinator","D6","L3","C7","HR_MGR","","", "mdm.employee.view,mdm.designation.view", "", "Plans and records staff training (screens arrive with later HR drops)"),
+ ("TRAINING_COORD","Training Coordinator","D6","L3","TRN","HR_MGR","","TRN:full", "mdm.employee.view,mdm.designation.view", "", "Plans training: programmes, the calendar, nominations, attendance and results"),
 ]
 JOB_CODES = [j[0] for j in JOB_ROLES]
 assert len(JOB_CODES) == len(set(JOB_CODES)) and not set(JOB_CODES) & set(r[0] for r in ROLES)
 import fnmatch
-SENSITIVE_TBL = ("mdm.licence","mdm.licence_event","hr.separation","hr.exit_clearance","hr.statutory_filing","hr.candidate","hr.offer","hr.interview","hr.external_interviewer","hr.salary_structure","hr.payslip","hr.payroll_run","hr.employee_account","hr.recovery_instalment","hr.tax_declaration","mdm.user","mdm.role","mdm.permission","mdm.role_permission","mdm.user_role","mdm.user_permission","mdm.user_module",
+SENSITIVE_TBL = ("hr.review","hr.review_line","hr.review_cycle","hr.feedback","hr.survey_answer","mdm.licence","mdm.licence_event","hr.separation","hr.exit_clearance","hr.statutory_filing","hr.candidate","hr.offer","hr.interview","hr.external_interviewer","hr.salary_structure","hr.payslip","hr.payroll_run","hr.employee_account","hr.recovery_instalment","hr.tax_declaration","mdm.user","mdm.role","mdm.permission","mdm.role_permission","mdm.user_role","mdm.user_permission","mdm.user_module",
                  "mdm.employee","hr.document","hr.nominee","hr.profile_change","hr.asset_issue","hr.position_history",
                  "hr.attendance","hr.attendance_request","hr.roster","hr.leave_request","hr.leave_ledger","wf.audit_log","wf.audit_heartbeat")
 LEVEL_ACTS = {"view": {"view"}, "work": {"view","create","edit"}, "full": {"view","create","edit","cancel","approve","export"}}
@@ -3988,6 +4017,30 @@ UI_TEXT = [
  ("dv.tell", "Tell the customer", "ग्राहक को बताएँ", "ഉപഭോക്താവിനെ അറിയിക്കുക"),
  ("dv.tell_text", "Your goods are on the way: challan {no} for order {order}{vehicle}.", "आपका सामान रास्ते में है: ऑर्डर {order} का चालान {no}{vehicle}।", "നിങ്ങളുടെ സാധനങ്ങൾ വഴിയിലാണ്: ഓർഡർ {order}-ന്റെ ചലാൻ {no}{vehicle}."),
  ("dv.tell_vehicle", ", vehicle {v}", ", वाहन {v}", ", വാഹനം {v}"),
+ ("jd.edit", "Edit the job description", "कार्य विवरण बदलें", "ജോലി വിവരണം മാറ്റുക"),
+ ("jd.title", "Job description", "कार्य विवरण", "ജോലി വിവരണം"),
+ ("jd.duties", "What the job does", "काम क्या करता है", "ജോലിയിൽ ചെയ്യുന്നത്"),
+ ("jd.duties_one", "What the job does, one on each line", "काम क्या करता है, हर पंक्ति में एक", "ജോലിയിൽ ചെയ്യുന്നത്, ഓരോ വരിയിലും ഒന്ന്"),
+ ("jd.purpose", "Why the job exists", "यह काम क्यों है", "ഈ ജോലി എന്തിന്"),
+ ("jd.qualification", "Qualification", "योग्यता", "യോഗ്യത"),
+ ("jd.experience", "Experience", "अनुभव", "പരിചയം"),
+ ("jd.skills", "Skills", "कौशल", "കഴിവുകൾ"),
+ ("jd.none", "No job description yet", "अभी कोई कार्य विवरण नहीं", "ഇതുവരെ ജോലി വിവരണമില്ല"),
+ ("jd.kras", "Key result areas (KRAs)", "मुख्य परिणाम क्षेत्र (KRA)", "പ്രധാന ഫല മേഖലകൾ (KRA)"),
+ ("jd.kras_hint", "Weights add up to 100%. Leave them out to review this job by one overall rating.", "भार मिलाकर 100% हों। इस काम की समीक्षा एक कुल रेटिंग से करनी हो तो इन्हें छोड़ दें।", "ഭാരങ്ങൾ ചേർന്ന് 100% ആകണം. ഒരു മൊത്തം റേറ്റിംഗ് കൊണ്ട് ഈ ജോലി വിലയിരുത്താൻ ഇവ ഒഴിവാക്കുക."),
+ ("jd.add_kra", "Add a KRA", "KRA जोड़ें", "KRA ചേർക്കുക"),
+ ("jd.kra_name", "What the job must achieve", "काम को क्या हासिल करना है", "ജോലി നേടേണ്ടത്"),
+ ("jd.weight", "Weight %", "भार %", "ഭാരം %"),
+ ("jd.remove", "Take this off", "इसे हटाएँ", "ഇത് നീക്കുക"),
+ ("jd.kra_desc", "In a few words (optional)", "कुछ शब्दों में (वैकल्पिक)", "കുറച്ച് വാക്കുകളിൽ (ഐച്ഛികം)"),
+ ("jd.kpis", "How it is measured (KPIs)", "कैसे मापा जाता है (KPI)", "എങ്ങനെ അളക്കുന്നു (KPI)"),
+ ("jd.kpi_name", "Measure", "माप", "അളവ്"),
+ ("jd.target", "Target", "लक्ष्य", "ലക്ഷ്യം"),
+ ("jd.unit", "Unit", "इकाई", "യൂണിറ്റ്"),
+ ("jd.better", "Better when", "कब बेहतर", "എപ്പോൾ മെച്ചം"),
+ ("jd.add_kpi", "Add a KPI", "KPI जोड़ें", "KPI ചേർക്കുക"),
+ ("jd.mine", "My job", "मेरा काम", "എന്റെ ജോലി"),
+ ("jd.no_position", "You are not in a position yet", "आप अभी किसी पद पर नहीं हैं", "നിങ്ങൾ ഇതുവരെ ഒരു തസ്തികയിലില്ല"),
  ("py.week", "Due in 7 days", "7 दिन में देय", "7 ദിവസത്തിനകം നൽകേണ്ടത്"),
  ("status.ending", "Ending soon", "जल्द समाप्त", "ഉടൻ അവസാനിക്കുന്നവ"),
  ("qt.ends_today", "Ends today", "आज समाप्त", "ഇന്ന് അവസാനിക്കും"),

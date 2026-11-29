@@ -124,7 +124,7 @@ var HELP_TOPICS = [
     ] },
 
   /* ---------------- my work ---------------- */
-  { id: 'my_profile', g: 'mywork', emp: true, icon: 'person', pages: ['myProfile'], t: 'My profile',
+  { id: 'my_profile', g: 'mywork', emp: true, icon: 'person', pages: ['myProfile', 'myJob'], t: 'My profile',
     kw: 'profile personal details bank aadhaar pan nominee asset document change pin password emergency contact',
     sum: 'Your own employee record: personal details, identity and bank details, nominees, documents and the company assets with you.',
     steps: [
@@ -138,7 +138,8 @@ var HELP_TOPICS = [
     ifs: [
       ['It says a change is waiting for HR', 'You can send another change once HR has decided the waiting one.'],
       ['My Aadhaar or bank number shows only the last digits', 'Sensitive numbers are stored sealed and shown masked, for your protection.'],
-      ['An asset listed is not with me', 'Tell HR. Assets are issued and returned by HR, and the list shows what is recorded against you.', ['myProfile:action.return_asset']]
+      ['An asset listed is not with me', 'Tell HR. Assets are issued and returned by HR, and the list shows what is recorded against you.', ['myProfile:action.return_asset']],
+      ['What is expected of me', 'My job on My profile shows your designation\'s job description and its KRAs with their weights and KPIs: what your reviews will look at. Ask HR if it is missing or out of date.', []]
     ],
     rel: ['signin', 'profile_changes'] },
 
@@ -2021,7 +2022,7 @@ var HELP_TOPICS = [
     ],
     rel: ['org_chart', 'profile_changes', 'my_profile'] },
 
-  { id: 'org_chart', g: 'hr', by: ['mdm.position.create', 'mdm.position.approve'], tiles: ['org_chart'], icon: 'account_tree', pages: ['orgChart'], t: 'Org chart, designations and positions', flow: 'people',
+  { id: 'org_chart', g: 'hr', by: ['mdm.position.create', 'mdm.position.approve'], tiles: ['org_chart'], icon: 'account_tree', pages: ['orgChart', 'jdView', 'jdForm'], t: 'Org chart, designations and positions', flow: 'people',
     kw: 'org chart designation position reports to grade headcount vacant acting department head role',
     sum: 'Designations describe jobs; positions are the seats on the chart that people fill.',
     steps: [
@@ -2031,7 +2032,8 @@ var HELP_TOPICS = [
       ['Vacant and acting', 'A vacant position can be covered by someone with an acting charge.']
     ],
     ifs: [
-      ['A button is missing', 'New position, edit and the switch for job-role designations show to HR who keep the chart. Salary bands show only to people allowed to see them.', ['*right', 'orgChart:field.hide_off_jobs', 'orgChart:action.edit', 'orgChart:action.new_position', 'orgChart:field.band_min']]
+      ['A button is missing', 'New position, edit and the switch for job-role designations show to HR who keep the chart. Salary bands show only to people allowed to see them.', ['*right', 'orgChart:field.hide_off_jobs', 'orgChart:action.edit', 'orgChart:action.new_position', 'orgChart:field.band_min']],
+      ['Writing a job description and KRAs', 'On Designations, the page button opens the designation\'s job description. HR taps Edit: why the job exists, what it does (one on each line), qualification, experience, skills, and its key result areas (KRAs), each with a weight and the KPIs that measure it (a target, a unit and whether higher or lower is better). The weights must make 100%; the editor adds them up as you type. A KRA taken off is kept for past reviews. Leave the KRAs out to review the job by one overall rating. Edit shows for people who may change designations.', ['jdView:jd.edit']]
     ],
     rel: ['employees', 'work_sites'] },
 

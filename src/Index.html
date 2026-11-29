@@ -6095,6 +6095,7 @@ function drawMyProfile() {
     '<div class="card"><b>' + ms('key', 'font-size:20px') + ' ' + esc(T('field.sign_in', 'Signing in')) + '</b><div class="list">' +
       kv(T('field.employee_code', 'Employee ID'), '<span class="mono">' + esc(d.employee.signIn.code) + '</span>') + kv(T('signin.login', 'Mobile number or email'), '<span class="mono">' + esc(d.employee.signIn.login) + '</span>') +
       kv(T('signin.pin', 'PIN'), d.employee.signIn.hasPin ? ms('check_circle', 'color:#2F6B27') : esc(T('msg.not_set', 'Not set'))) + kv(T('signin.password', 'Password'), d.employee.signIn.hasPassword ? ms('check_circle', 'color:#2F6B27') : esc(T('msg.not_set', 'Not set'))) + '</div>' +
+      '<button class="btn ghost" onclick="go(\'myJob\')">' + ms('badge') + esc(T('jd.mine', 'My job')) + '</button>' +
       '<div class="row"><button class="btn ghost grow" onclick="changeOwnSecret(\'pin\')">' + ms('pin') + esc(T('signin.change_pin2', 'Change PIN')) + '</button><button class="btn ghost grow" onclick="changeOwnSecret(\'password\')">' + ms('password') + esc(d.employee.signIn.hasPassword ? T('signin.change_password', 'Change password') : T('signin.set_password', 'Set a password too')) + '</button></div></div>' +
     '<div class="card"><b>' + esc(T('field.personal', 'Personal details')) + '</b>' + (locked ? '<div class="list">' +
         kv(T('field.date_of_birth', 'Date of birth'), fdate(e.dob)) + kv(T('field.gender', 'Gender'), esc(opt(e.gender || ''))) + kv(T('field.blood_group', 'Blood group'), esc(e.blood ? opt(e.blood) : '')) +
@@ -6354,7 +6355,7 @@ function drawOrgChart() {
       '<div class="card list cols2">' + rowsShown.map(function (r) {
       return '<div class="item">' + ms('workspace_premium', 'color:#5B2C83') + '<span class="grow"><b>' + esc(r.title) + '</b>' + (r.code ? ' <span class="mono muted">' + esc(r.code) + '</span>' : '') + '<br><span class="muted">' + esc(r.dept) + ' · ' + esc(r.level) + (r.grade ? ' · ' + esc(T('field.grade', 'Grade')) + ' ' + r.grade : '') +
         (r.reportsTo && byId[r.reportsTo] ? ' · ' + esc(T('field.reports_to', 'Reports to')) + ' ' + esc(byId[r.reportsTo].title) : '') + (r.head ? ' · ' + esc(T('field.department_head', 'Department head')) : '') + ' · ' + r.positions + ' ' + esc(T('field.positions', 'positions')) + '</span>' +
-        (r.status !== 'active' ? ' <span class="chip">' + esc(opt(r.status)) + '</span>' : '') + (/^JR-/.test(r.code) ? ' <span class="chip">' + esc(opt('job')) + '</span>' : '') + '</span>' + (x.canEdit ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="editDesignation(\'' + r.id + '\')">' + ms('edit') + '</button>' : '') + '</div>';
+        (r.status !== 'active' ? ' <span class="chip">' + esc(opt(r.status)) + '</span>' : '') + (/^JR-/.test(r.code) ? ' <span class="chip">' + esc(opt('job')) + '</span>' : '') + '</span>' + '<button class="iconbtn" aria-label="' + esc(T('jd.title', 'Job description')) + '" title="' + esc(T('jd.title', 'Job description')) + '" onclick="jdOpen(\'' + r.id + '\')">' + ms('description') + '</button>' + (x.canEdit ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="editDesignation(\'' + r.id + '\')">' + ms('edit') + '</button>' : '') + '</div>';
     }).join('') + '</div>';
   } else {
     var kids = {}, roots = [];
@@ -6430,6 +6431,72 @@ function saveDesignation(id, version) {
   call('designations.save', p, function (x) { S.dsg = x; closeModal(); drawOrgChart(); toast(T('msg.saved', 'Saved')); });
 }
 
+/* ---------------- Drop 20.1: job descriptions, KRAs and KPIs on designations ---------------- */
+function jdT(k, d) { return T('jd.' + k, d); }
+function jdOpen(id) { call('jd.get', { designationId: id }, function (d) { S.jd = d; go('jdView'); }); }
+/** The job description and KRAs, read only; shared by the designation's page and My job. */
+function jdBody(d) {
+  var lines = function (t) { return String(t || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
+  var duties = lines(d.duties), total = d.kras.reduce(function (t, k) { return t + k.weight; }, 0);
+  return '<div class="card list"><b class="row">' + ms('badge') + esc(d.title) + '</b>' + kv(T('field.department', 'Department'), esc(d.deptName)) + kv(T('field.level', 'Authority level'), esc(d.level)) + (d.reportsTo ? kv(T('field.reports_to', 'Reports to'), esc(d.reportsTo)) : '') + '</div>' +
+    (d.purpose || duties.length || d.qualification || d.experience || d.skills ? '<div class="card"><b class="row">' + ms('description') + esc(jdT('title', 'Job description')) + '</b>' +
+      (d.purpose ? '<p>' + esc(d.purpose) + '</p>' : '') +
+      (duties.length ? '<b>' + esc(jdT('duties', 'What the job does')) + '</b><ul style="margin:4px 0 8px 18px;padding:0">' + duties.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+      '<div class="list">' + (d.qualification ? kv(jdT('qualification', 'Qualification'), esc(d.qualification)) : '') + (d.experience ? kv(jdT('experience', 'Experience'), esc(d.experience)) : '') + (d.skills ? kv(jdT('skills', 'Skills'), esc(d.skills)) : '') + '</div></div>'
+      : emptyCard('description', 'jd.none', 'No job description yet')) +
+    (d.kras.length ? '<div class="card"><b class="row">' + ms('target') + '<span class="grow">' + esc(jdT('kras', 'Key result areas (KRAs)')) + '</span><span class="chip">' + Math.round(total) + '%</span></b>' + d.kras.map(function (k) {
+      return '<div class="item" style="flex-direction:column;align-items:stretch;gap:4px"><div class="row"><b class="grow">' + esc(k.title) + '</b><span class="chip on">' + k.weight + '%</span></div>' + (k.description ? '<span class="muted">' + esc(k.description) + '</span>' : '') +
+        (k.kpis.length ? '<div class="list">' + k.kpis.map(function (x) { return kv(x.name, (x.target === '' ? '—' : esc(String(x.target)) + (x.unit ? ' ' + esc(x.unit) : '')) + ' ' + ms(x.better === 'lower' ? 'south' : 'north', 'font-size:16px')); }).join('') + '</div>' : '') + '</div>';
+    }).join('') + '</div>' : '');
+}
+PAGES.jdView = function () {
+  var d = S.jd;
+  $('#app').innerHTML = bar(jdT('title', 'Job description'), 'description', true) + '<main>' + jdBody(d) +
+    '<div class="row wrap noprint">' + (d.canEdit ? '<button class="btn grow" onclick="go(\'jdForm\')">' + ms('edit') + esc(T('jd.edit', 'Edit the job description')) + '</button>' : '') +
+    '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div></main>';
+};
+PAGES.jdForm = function () {
+  var d = S.jd; S.jdK = S.jdK || d.kras.map(function (k) { return { id: k.id, title: k.title, weight: k.weight, description: k.description, kpis: k.kpis.map(function (x) { return Object.assign({}, x); }) }; });
+  $('#app').innerHTML = bar(d.title, 'description', true) + '<main><div class="card"><b class="row">' + ms('description') + esc(jdT('title', 'Job description')) + '</b>' +
+    fld('jd_purpose', jdT('purpose', 'Why the job exists'), d.purpose, '', 'purpose') +
+    '<label class="f" data-f="duties">' + esc(jdT('duties_one', 'What the job does, one on each line')) + '<textarea id="jd_duties" rows="6">' + esc(d.duties) + '</textarea></label>' +
+    '<div class="form2">' + fld('jd_qual', jdT('qualification', 'Qualification'), d.qualification, '', 'qualification') + fld('jd_exp', jdT('experience', 'Experience'), d.experience, '', 'experience') + '</div>' +
+    fld('jd_skills', jdT('skills', 'Skills'), d.skills, '', 'skills') + '</div>' +
+    '<div class="card" data-f="kras"><b class="row">' + ms('target') + '<span class="grow">' + esc(jdT('kras', 'Key result areas (KRAs)')) + '</span><span class="chip" id="jd_total"></span></b><span class="muted hint">' + esc(jdT('kras_hint', 'Weights add up to 100%. Leave them out to review this job by one overall rating.')) + '</span><div id="jd_kras"></div>' +
+    '<button class="btn ghost" onclick="jdKraAdd()">' + ms('add') + esc(jdT('add_kra', 'Add a KRA')) + '</button></div>' +
+    '<div class="row"><button class="btn ghost grow" onclick="S.jdK=null;back()">' + ms('cancel') + esc(I('cancel').caption) + '</button><button class="btn grow" onclick="jdSave()">' + ms('check_circle') + esc(I('save').caption) + '</button></div></main>';
+  jdKrasDraw();
+};
+function jdKrasDraw() {
+  var ks = S.jdK, box = $('#jd_kras'); if (!box) return;
+  box.innerHTML = ks.map(function (k, i) {
+    return '<div class="card" data-f="kra' + i + '_title" style="margin:8px 0"><div class="row" style="gap:6px"><input id="kt' + i + '" class="grow" placeholder="' + esc(jdT('kra_name', 'What the job must achieve')) + '" value="' + esc(k.title) + '" oninput="jdKeep()" style="min-height:44px">' +
+      '<input id="kw' + i + '" inputmode="decimal" aria-label="' + esc(jdT('weight', 'Weight %')) + '" value="' + esc(k.weight === '' ? '' : String(k.weight)) + '" oninput="jdKeep()" style="width:64px;min-height:44px" data-f="kra' + i + '_weight"><span>%</span>' +
+      '<button class="iconbtn" aria-label="' + esc(jdT('remove', 'Take this off')) + '" onclick="jdKraDel(' + i + ')">' + ms('delete', 'color:#9A3412') + '</button></div>' +
+      '<input id="kd' + i + '" placeholder="' + esc(jdT('kra_desc', 'In a few words (optional)')) + '" value="' + esc(k.description) + '" oninput="jdKeep()" style="min-height:44px;margin-top:6px">' +
+      '<b class="muted" style="margin-top:6px">' + esc(jdT('kpis', 'How it is measured (KPIs)')) + '</b>' + k.kpis.map(function (x, j) {
+        return '<div class="row" style="gap:6px;margin-top:4px" data-f="kra' + i + '_kpi' + j + '"><input id="kn' + i + '_' + j + '" class="grow" placeholder="' + esc(jdT('kpi_name', 'Measure')) + '" value="' + esc(x.name) + '" oninput="jdKeep()" style="min-height:44px;min-width:0">' +
+          '<input id="kg' + i + '_' + j + '" inputmode="decimal" placeholder="' + esc(jdT('target', 'Target')) + '" value="' + esc(String(x.target)) + '" oninput="jdKeep()" style="width:72px;min-height:44px">' +
+          '<input id="ku' + i + '_' + j + '" placeholder="' + esc(jdT('unit', 'Unit')) + '" value="' + esc(x.unit) + '" oninput="jdKeep()" style="width:56px;min-height:44px">' +
+          '<select id="kb' + i + '_' + j + '" aria-label="' + esc(jdT('better', 'Better when')) + '" onchange="jdKeep()" style="min-height:44px"><option value="higher"' + (x.better !== 'lower' ? ' selected' : '') + '>↑</option><option value="lower"' + (x.better === 'lower' ? ' selected' : '') + '>↓</option></select></div>';
+      }).join('') + '<button class="mini" onclick="jdKpiAdd(' + i + ')">' + ms('add', 'font-size:18px') + esc(jdT('add_kpi', 'Add a KPI')) + '</button></div>';
+  }).join('');
+  jdTotal();
+}
+function jdKeep() {
+  S.jdK.forEach(function (k, i) { if (!$('#kt' + i)) return; k.title = v('kt' + i); k.weight = v('kw' + i); k.description = v('kd' + i); k.kpis.forEach(function (x, j) { x.name = v('kn' + i + '_' + j); x.target = v('kg' + i + '_' + j); x.unit = v('ku' + i + '_' + j); x.better = v('kb' + i + '_' + j); }); });
+  jdTotal();
+}
+function jdTotal() { var t = S.jdK.reduce(function (s, k) { return s + (Number(k.weight) || 0); }, 0), el = $('#jd_total'); if (el) { el.textContent = Math.round(t * 100) / 100 + '%'; el.className = 'chip' + (S.jdK.length && Math.abs(t - 100) > 0.001 ? ' crit' : ' on'); } }
+function jdKraAdd() { jdKeep(); S.jdK.push({ title: '', weight: '', description: '', kpis: [{ name: '', target: '', unit: '', better: 'higher' }] }); jdKrasDraw(); var e = $('#kt' + (S.jdK.length - 1)); if (e) e.focus(); }
+function jdKraDel(i) { jdKeep(); S.jdK.splice(i, 1); jdKrasDraw(); }
+function jdKpiAdd(i) { jdKeep(); S.jdK[i].kpis.push({ name: '', target: '', unit: '', better: 'higher' }); jdKrasDraw(); }
+function jdSave() {
+  jdKeep(); var d = S.jd;
+  call('jd.save', { designationId: d.id, version: d.version, purpose: v('jd_purpose'), duties: v('jd_duties'), qualification: v('jd_qual'), experience: v('jd_exp'), skills: v('jd_skills'), kras: S.jdK }, function (x) { S.jd = x; S.jdK = null; toast(T('msg.saved', 'Saved'), 'description'); go('jdView'); });
+}
+/** My job: the description and KRAs of my own designation. */
+PAGES.myJob = function () { call('jd.mine', {}, function (d) { $('#app').innerHTML = bar(jdT('mine', 'My job'), 'badge', true) + '<main>' + (d.none ? emptyCard('person_off', 'msg.no_employee', 'Your sign-in is not linked to an employee record') : d.noDesignation ? emptyCard('badge', 'jd.no_position', 'You are not in a position yet') : jdBody(d)) + '</main>'; }); };
 /* ---------------- work sites ---------------- */
 PAGES.workSites = function () { call('worksites.list', {}, function (d) { S.ws = d; drawWorkSites(); }); };
 function drawWorkSites() {

@@ -1,6 +1,6 @@
 # Help audit
 
-Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 112, module 0, setting 139, record 63, other 212.
+Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 113, module 0, setting 141, record 66, other 218.
 
 ## start (Getting started) — done
 
@@ -55,7 +55,9 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `approvals:ap.bulk` Approve the ticked | other | `bulk` | entry |
 | `approvals:action.open` Open | other | `(a.waiver // a.expiry)` | allowed: opens the party for document waivers and expiry exceptions |
+| `approvals:ap.tick` Approve with the others ticked | other | `bulk && !a.recommend` | entry |
 
 ## my_attendance (Attendance: check in and out) — done
 
@@ -223,7 +225,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `orders:ic.make_order` Make the sales order | other | `o.order` | entry |
-| `orderForm:field.customer` Customer | record | `'credit_hold'].indexOf(o.status) >= 0` | allowed: the customer can be changed only while the order can be edited (draft or sent back) |
+| `orders:tg.set` Set the targets | setting | `d.canSet` | entry |
+| `orderForm:so.again` Order again | record | `'credit_hold'].indexOf(o.status) >= 0` | entry |
 | `orderForm:msg.archived` In the archive | setting | `d.canConfirm` | allowed: the archive banner on archived orders (Archive topic) |
 | `orderForm:x.from` From quotation | other | `canRestore` | allowed: a link back to the quotation on orders made from one |
 | `orderForm:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | allowed: asked only for items with more than one unit |
@@ -313,6 +316,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `poForm:field.rate` Selling rate | setting | `d.canPrice` | entry |
 | `poView:action.dispatch` Mark as sent | other | `!o.sentAt` | allowed: the step 'Send it to the vendor' says to tap Mark as sent; the button goes once the order is marked sent |
 | `poView:action.vendor_ack` Vendor acknowledged | other | `!o.ackOn` | allowed: the step 'Follow it up' says to record when the vendor acknowledged; the button goes once it is recorded |
+| `poView:so.again` Order again | other | `S.po.canCreate && o.status !== 'draft' && !o.currency && o.type !== 'job_work'` | entry |
 | `poView:action.short_close` Close short | other | `'approved'].indexOf(o.status) >= 0 && !o.lines.some(function (l) { return l.received; })` | entry |
 
 ## serials (Serial numbers) — done
@@ -345,7 +349,9 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `rfqView:ev.title` Compare and choose | record | `x.quotes.length` | entry |
 | `rfqView:action.award` Award | other | `open` | allowed: the step 'Award' is done while the RFQ is open; an awarded or closed RFQ has nothing to award |
+| `rfqEval:ev.save_weights` Use these weights | setting | `d.canWeights` | entry |
 
 ## contracts (Rate contracts) — done
 
@@ -369,6 +375,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `debitNotes:msg.none` Nothing yet | other | `true` | allowed: a note on an empty list |
 | `debitForm:msg.claims_open` Open claims: raise them from Quality claims | setting | `x.partyId` | allowed: a note shown when the vendor has open quality claims |
 | `debitForm:msg.goods_back` The goods go back to the vendor from stock | setting | `d.stockOn && l.stocked && x.kind !== 'rate_difference'` | allowed: a note on lines of stocked goods going back (the step Goods back or not names it) |
+| `debitForm:dn.serials` Serial numbers going back | other | `l.serial` | entry |
 | `debitView:action.post` Post | right | `d.canPost` | entry |
 | `debitView:icn.their_note` Their note | setting | `d.canCancel` | entry |
 
@@ -663,6 +670,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `expClaimForm:x.remove` Remove | record | `f.lines.length > 1` | allowed: offered when a claim has more than one line |
 | `expClaimForm:x.bill` Bill | other | `!own` | allowed: asked for each line except your own vehicle |
 | `expClaimView:x.withdraw` Withdraw | right | `c.canEdit` | rights entry |
+| `expClaimView:x.again` Claim again | record | `c.mine && c.status !== 'draft'` | entry |
 
 ## finals (Final statements) — done
 
@@ -789,6 +797,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `budgets:x.add_cc` Add a cost centre | right | `c.canEdit` | entry |
 | `budgetView:x.send` Send for approval | right | `b.canEdit` | entry |
 | `budgetView:x.revise` Revise | right | `b.canDecide` | entry |
+| `budgetView:x.move` Move between ledgers | other | `b.canMove` | entry |
 | `budgetView:action.cancel` cancel | right | `b.canEdit` | entry |
 
 ## borrowings (Loans) — done
@@ -896,6 +905,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `items:rp.apply` Change these prices | record | `ch.length` | entry |
 | `itemForm:field.tax_follows_hsn` Take the GST rate from the HSN code | setting | `!isNew && d.canTax` | entry |
 | `itemForm:field.rate` Rate | setting | `d.canPrice` | entry |
 | `itemForm:field.warranty_months` Warranty (months) | setting | `d.canFloor // isNew` | entry |
@@ -905,7 +915,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `itemForm:field.count_method` Day-end count by | setting | `d.stockOn` | entry |
 | `itemForm:field.lab_testable` Can be sent to the lab | setting | `d.qcOn` | entry |
 | `itemForm:field.checklist` Checklist | record | `!isNew` | allowed: shown once the item is saved |
-| `itemForm:msg.arch_item_active` Set the item to inactive first | setting | `!i.archived && (isNew // d.canEdit // d.canTax // d.canPrice)` | allowed: the archive banner or button (Archive topic) |
+| `itemForm:it.copy` Copy as a new item | setting | `!i.archived && (isNew // d.canEdit // d.canTax // d.canPrice)` | entry |
 | `itemForm:field.from_store` Store | record | `d.locations.length > 1` | allowed: asked when there is more than one store |
 | `itemForm:msg.approved` Approved | other | `canRestore` | allowed: the archive banner or button (Archive topic) |
 | `itemForm:field.mfg_date` Made on | setting | `d.expOn` | entry |
@@ -964,6 +974,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `orgChart:action.new_position` New position | right | `d.canEdit` | entry |
 | `orgChart:field.status` Status | other | `id` | allowed: asked when changing a saved row |
 | `orgChart:field.band_min` Salary band from (CTC a year) | setting | `x.canBand` | entry |
+| `jdView:field.department` Department | right | `d.canEdit` | rights entry |
 
 ## work_sites (Work sites) — done
 
@@ -988,6 +999,12 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `users:action.edit` edit | right | `d.canEdit` | entry |
 | `users:co.others` People in other group companies | setting | `d.canAccess && !u.protected && u.id !== d.me` | entry |
 | `users:field.status` Status | other | `id` | allowed: asked when changing a saved user |
+
+## settings (Settings and approval limits) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `settings:settings.only_changed` Only the ones changed here | other | `nCh` | entry |
 
 ## numbers (Document numbers) — done
 

@@ -245,6 +245,13 @@
   "cond": "f.kind === 'other'"
  },
  {
+  "page": "items",
+  "key": "items:rp.apply",
+  "kind": "record",
+  "label": "Change these prices",
+  "cond": "ch.length"
+ },
+ {
   "page": "itemForm",
   "key": "itemForm:field.tax_follows_hsn",
   "kind": "setting",
@@ -309,9 +316,9 @@
  },
  {
   "page": "itemForm",
-  "key": "itemForm:msg.arch_item_active",
+  "key": "itemForm:it.copy",
   "kind": "setting",
-  "label": "Set the item to inactive first",
+  "label": "Copy as a new item",
   "cond": "!i.archived && (isNew || d.canEdit || d.canTax || d.canPrice)"
  },
  {
@@ -364,10 +371,17 @@
   "cond": "o.order"
  },
  {
+  "page": "orders",
+  "key": "orders:tg.set",
+  "kind": "setting",
+  "label": "Set the targets",
+  "cond": "d.canSet"
+ },
+ {
   "page": "orderForm",
-  "key": "orderForm:field.customer",
+  "key": "orderForm:so.again",
   "kind": "record",
-  "label": "Customer",
+  "label": "Order again",
   "cond": "'credit_hold'].indexOf(o.status) >= 0"
  },
  {
@@ -421,10 +435,24 @@
  },
  {
   "page": "approvals",
+  "key": "approvals:ap.bulk",
+  "kind": "other",
+  "label": "Approve the ticked",
+  "cond": "bulk"
+ },
+ {
+  "page": "approvals",
   "key": "approvals:action.open",
   "kind": "other",
   "label": "Open",
   "cond": "(a.waiver || a.expiry)"
+ },
+ {
+  "page": "approvals",
+  "key": "approvals:ap.tick",
+  "kind": "other",
+  "label": "Approve with the others ticked",
+  "cond": "bulk && !a.recommend"
  },
  {
   "page": "deliver",
@@ -624,6 +652,13 @@
  },
  {
   "page": "poView",
+  "key": "poView:so.again",
+  "kind": "other",
+  "label": "Order again",
+  "cond": "S.po.canCreate && o.status !== 'draft' && !o.currency && o.type !== 'job_work'"
+ },
+ {
+  "page": "poView",
   "key": "poView:action.short_close",
   "kind": "other",
   "label": "Close short",
@@ -714,6 +749,13 @@
   "cond": "d.whatsapp"
  },
  {
+  "page": "settings",
+  "key": "settings:settings.only_changed",
+  "kind": "other",
+  "label": "Only the ones changed here",
+  "cond": "nCh"
+ },
+ {
   "page": "notices",
   "key": "notices:action.mark_read",
   "kind": "other",
@@ -736,10 +778,24 @@
  },
  {
   "page": "rfqView",
+  "key": "rfqView:ev.title",
+  "kind": "record",
+  "label": "Compare and choose",
+  "cond": "x.quotes.length"
+ },
+ {
+  "page": "rfqView",
   "key": "rfqView:action.award",
   "kind": "other",
   "label": "Award",
   "cond": "open"
+ },
+ {
+  "page": "rfqEval",
+  "key": "rfqEval:ev.save_weights",
+  "kind": "setting",
+  "label": "Use these weights",
+  "cond": "d.canWeights"
  },
  {
   "page": "contractForm",
@@ -922,6 +978,13 @@
   "kind": "setting",
   "label": "The goods go back to the vendor from stock",
   "cond": "d.stockOn && l.stocked && x.kind !== 'rate_difference'"
+ },
+ {
+  "page": "debitForm",
+  "key": "debitForm:dn.serials",
+  "kind": "other",
+  "label": "Serial numbers going back",
+  "cond": "l.serial"
  },
  {
   "page": "debitView",
@@ -1552,6 +1615,13 @@
   "kind": "setting",
   "label": "Salary band from (CTC a year)",
   "cond": "x.canBand"
+ },
+ {
+  "page": "jdView",
+  "key": "jdView:field.department",
+  "kind": "right",
+  "label": "Department",
+  "cond": "d.canEdit"
  },
  {
   "page": "workSites",
@@ -2254,6 +2324,13 @@
   "cond": "c.canEdit"
  },
  {
+  "page": "expClaimView",
+  "key": "expClaimView:x.again",
+  "kind": "record",
+  "label": "Claim again",
+  "cond": "c.mine && c.status !== 'draft'"
+ },
+ {
   "page": "finals",
   "key": "finals:x.prior",
   "kind": "right",
@@ -2819,6 +2896,13 @@
   "kind": "right",
   "label": "Revise",
   "cond": "b.canDecide"
+ },
+ {
+  "page": "budgetView",
+  "key": "budgetView:x.move",
+  "kind": "other",
+  "label": "Move between ledgers",
+  "cond": "b.canMove"
  },
  {
   "page": "budgetView",
