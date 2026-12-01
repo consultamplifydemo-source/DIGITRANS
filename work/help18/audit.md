@@ -1,6 +1,6 @@
 # Help audit
 
-Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 119, module 0, setting 145, record 77, other 225.
+Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 155, module 0, setting 206, record 87, other 239.
 
 ## start (Getting started) — done
 
@@ -185,8 +185,9 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `commission:action.new` new | right | `d.can.plan` | rights entry |
-| `commissionRun:x.pay` Record the payment | setting | `c.edit` | entry |
+| `commission:x.agent` agent | right | `d.can.plan` | rights entry |
+| `commissionRun:cm.agent_bills` Make the agents' bills | setting | `c.edit` | entry |
+| `commissionRun:x.pay` Record the payment | setting | `c.pay` | entry |
 | `commissionRun:x.again` Work out again | setting | `c.edit` | entry |
 
 ## leads (Leads and follow-ups) — done
@@ -228,13 +229,13 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `orders:ic.make_order` Make the sales order | other | `o.order` | entry |
 | `orders:tg.set` Set the targets | setting | `d.canSet` | entry |
 | `orderForm:so.again` Order again | record | `'credit_hold'].indexOf(o.status) >= 0` | entry |
-| `orderForm:msg.archived` In the archive | setting | `d.canConfirm` | allowed: the archive banner on archived orders (Archive topic) |
+| `orderForm:dms.apply` Apply the schemes | setting | `d.canConfirm` | entry |
 | `orderForm:x.from` From quotation | other | `canRestore` | allowed: a link back to the quotation on orders made from one |
 | `orderForm:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | allowed: asked only for items with more than one unit |
 | `orderForm:x.line_note` Note under this item (printed) | other | `S.page === 'quoteForm'` | allowed: drawn on the quotation form only, never on an order |
 | `orderForm:x.rate` Rupees for one | other | `cur` | entry |
 | `orderForm:field.supplies_as` Supplies us as | other | `role === 'vendor'` | entry |
-| `orderForm:field.rate` Selling rate | setting | `d.canPrice` | entry |
+| `orderForm:field.selling_rate` Selling rate | setting | `d.canPrice` | entry |
 
 ## contracts2 (Agreements and project billing) — done
 
@@ -314,7 +315,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `poForm:field.service_basis` Charged | other | `it.kind === 'service'` | allowed: asked for service lines only |
 | `poForm:msg.rate_differs` Why this rate differs from the contract | other | `differs // l.rate_override_reason` | entry |
 | `poForm:field.supplies_as` Supplies us as | other | `role === 'vendor'` | entry |
-| `poForm:field.rate` Selling rate | setting | `d.canPrice` | entry |
+| `poForm:field.selling_rate` Selling rate | setting | `d.canPrice` | entry |
 | `poView:action.dispatch` Mark as sent | other | `!o.sentAt` | allowed: the step 'Send it to the vendor' says to tap Mark as sent; the button goes once the order is marked sent |
 | `poView:action.vendor_ack` Vendor acknowledged | other | `!o.ackOn` | allowed: the step 'Follow it up' says to record when the vendor acknowledged; the button goes once it is recorded |
 | `poView:so.again` Order again | other | `S.po.canCreate && o.status !== 'draft' && !o.currency && o.type !== 'job_work'` | entry |
@@ -420,7 +421,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
-| `stockAlerts:field.max_stock` Most to keep | setting | `d.canAsk && x.level !== 'over'` | entry |
+| `stockAlerts:alert.critical` Critical: buy now | setting | `d.canAsk && x.level !== 'over'` | entry |
 | `stockAlerts:action.ask_to_buy` Ask to buy | setting | `d.canAsk` | entry |
 
 ## locations (Locations) — done
@@ -437,7 +438,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `counts:x.which` Which items | other | `x.kind === 'cycle_count'` | allowed: the cycle count's own choices, shown once Cycle count is picked |
-| `counts:field.category` Category | other | `x.kind === 'cycle_count' && x.by === 'category'` | allowed: the cycle count's own choices, shown once By category is picked |
+| `counts:field.category_name` Category | other | `x.kind === 'cycle_count' && x.by === 'category'` | allowed: the cycle count's own choices, shown once By category is picked |
 | `counts:x.class` Class | other | `x.kind === 'cycle_count' && x.by === 'class'` | allowed: the cycle count's own choices, shown once By class is picked |
 | `counts:x.today` Count today's items | setting | `d.canStart && d.today.length` | entry |
 | `counts:x.abc_now` Work out ABC now | setting | `d.canAbc` | entry |
@@ -518,7 +519,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `lab:field.condition` Condition on arrival | record | `s.status === 'dispatched'` | allowed: the lab's steps: asked when the sample arrives |
-| `lab:field.reference` Report number | record | `s.status === 'at_lab'` | allowed: the lab's steps: asked when the report is entered |
+| `lab:field.report_no` Report number | record | `s.status === 'at_lab'` | allowed: the lab's steps: asked when the report is entered |
 | `lab:field.verdict` Verdict | other | `p.kind === 'number' // !p.kind` | allowed: the lab's steps: one per test |
 | `lab:field.dispatch_note` Dispatch note | record | `s.status !== 'to_collect'` | allowed: the lab's steps: shown once the sample has been collected |
 | `lab:action.skip_sample` Skip this sample | setting | `d.canOverride && s.status === 'to_collect'` | entry |
@@ -537,7 +538,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `checklistsAll:action.imports` imports | other | `hasTile('imports')` | entry |
-| `checklistEdit:field.category` Category | other | `x.scope === 'item'` | allowed: shown once a category is picked as the scope |
+| `checklistEdit:field.category_name` Category | other | `x.scope === 'item'` | allowed: shown once a category is picked as the scope |
 | `checklistEdit:field.party` Party | other | `x.scope === 'party'` | allowed: shown once a party is picked as the scope |
 | `checklistEdit:action.retire` Retire | record | `x.id` | allowed: offered on a saved checklist only |
 
@@ -554,6 +555,9 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `pay:field.from` From | record | `banks.length > 1` | allowed: asked only when there is more than one bank or cash account |
+| `pay:vm.record_refund` Record a refund | setting | `d.canAct` | entry |
+| `pay:action.bounce` Returned unpaid | setting | `d.canAct` | entry |
+| `pay:field.into` Into | record | `banks.length > 1` | entry |
 | `pay:x.share` Share | other | `share` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
 | `pay:x.sent_before` Sent before | setting | `d.whatsapp` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
 
@@ -561,6 +565,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `queue:field.from` From | record | `d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1` | entry |
 | `queue:pq.tick` Pay through the bank file | setting | `d.canPay && !r.held` | entry |
 | `queue:field.bank` Bank | record | `d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1` | allowed: asked only when there is more than one bank account |
 
@@ -569,6 +574,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `coa:x.add_bank` Add a bank account | setting | `d.canBank` | entry |
+| `coa:bf.title` Bank file layout | other | `id && b.kind !== 'cash' && b.layout` | entry |
+| `coa:bf.standard` Use the standard layout | setting | `s.custom` | entry |
 
 ## opening (Opening balances) — done
 
@@ -671,7 +678,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `reviews:x.pick_go` Choose the winners | record | `c.status === 'open' && d.can.approve && noms.length` | entry |
 | `reviews:x.close_campaign` Close the campaign | record | `(c.status === 'open' // c.status === 'decided') && d.can.campaigns` | entry |
 | `reviews:x.certificate` Certificate | record | `a.status !== 'nominated'` | entry |
-| `reviews:x.pay_how` Pay it | other | `(c ? c.prize === 'cash' : true)` | — |
+| `reviews:x.pay_how` Pay it | other | `(c ? c.prize === 'cash' : true)` | entry |
 | `reviewView:x.actual` Actual | other | `edit` | allowed: Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill) |
 | `reviewView:x.comment` Comment | other | `edit` | allowed: Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill) |
 | `reviewView:x.strengths` Strengths | other | `a === 'manager'` | allowed: Asked only of the person the review waits for, at their own stage (steps 2 and 3 say what to fill) |
@@ -700,6 +707,217 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `surveyView:x.edit_survey` Change the survey | right | `s.canEdit` | entry |
 | `surveyView:x.open_survey` Open it: tell everyone | setting | `s.canOpen` | entry |
 | `surveyView:x.close_survey` Close the survey | setting | `s.canClose` | entry |
+
+## rentals (Rentals) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `rentals:x.new_item` Set up an item for rent | right | `d.can.items` | rights entry |
+| `rentals:x.new` New rental | right | `d.can.items` | rights entry |
+| `rentalView:action.open` Open | other | `b.orderId` | allowed: Opens the order a bill was made as; shown only beside a bill |
+| `rentalView:x.edit` Change the rental | right | `r.can.edit` | rights entry |
+| `rentalView:x.hand_over` Hand it over | right | `r.can.out` | rights entry |
+| `rentalView:x.bill` Bill up to today | right | `r.can.bill` | rights entry |
+| `rentalView:x.take_back` Take it back | right | `r.can.back` | rights entry |
+| `rentalView:x.cancel` Cancel the rental | right | `r.can.cancel` | rights entry |
+
+## deployments (Staff at client sites) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `deployments:x.new_site` Add a client site | right | `d.can.sites` | rights entry |
+| `deployments:x.site` Site | right | `d.can.sites` | rights entry |
+| `deployments:x.deploy` Deploy someone | right | `d.can.deploy` | rights entry |
+| `deployments:x.people` People on sites | right | `d.can.deploy` | rights entry |
+| `deployments:ctr.make_bill` Make the order for this month | other | `x.amount > 0` | entry |
+
+## fleet (Fleet and trips) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `fleet:flt.new_vehicle` Add a vehicle | right | `d.can.vehicles` | rights entry |
+| `fleet:flt.new_trip` Start a trip | right | `d.can.vehicles` | entry |
+| `tripView:flt.add_expense` Add what was paid | setting | `c.expense && r.status !== 'cancelled'` | entry |
+| `tripView:flt.end` Trip done | setting | `c.trips && r.status === 'open'` | entry |
+| `tripView:flt.bill` Bill the freight | setting | `c.bill && r.status === 'done' && r.freight > 0` | entry |
+| `tripView:flt.cancel` Cancel the trip | setting | `c.trips && r.status === 'open' && !x.expenses.length` | entry |
+| `tripView:flt.odo_end` Odometer at the end | other | `r.odoStart !== ''` | entry |
+
+## client_stock (Client stock) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `clientStock:cs.new_item` Add a client's goods | right | `d.can.items` | rights entry |
+| `clientStock:cs.goods_in` Goods in | right | `d.can.items` | entry |
+| `clientStock:cs.cancel` Cancel this movement | record | `d.can.cancel && m.status === 'posted'` | entry |
+| `clientStock:cs.make_bill` Make the order for this month | other | `x.amount > 0` | entry |
+
+## kitchen (Kitchen orders) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `kitchen:kot.new_recipe` Add a recipe | right | `d.can.cook` | entry |
+| `kitchen:kot.new_table` Add a table | right | `d.can.recipes` | entry |
+| `kotTable:kot.cancel_dish` Cancel this dish | setting | `c.order && l.status === 'new'` | entry |
+| `kotTable:kot.add_dishes` Order dishes | setting | `c.order` | entry |
+| `kotTable:kot.bill` Bill the table | setting | `c.bill && x.allServed` | entry |
+
+## bookings (Bookings) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `bookings:res.new_unit` Add a room, table or hall | right | `d.can.units` | entry |
+| `bookings:res.show_all` Show finished and cancelled too | right | `d.can.units` | rights entry |
+| `bookings:res.book` Book | other | `c` | entry |
+| `bookings:res.new` New booking | other | `d.can.book && d.units.some(function (u) { return u.status === 'active'; }) && t !== 'units'` | entry |
+| `bookingView:res.check_in` Check in | other | `b.status === 'booked' && b.from <= today` | entry |
+| `bookingView:res.check_out` Check out and bill | record | `b.status === 'checked_in'` | entry |
+| `bookingView:res.edit` Change the booking | record | `b.status === 'booked'` | entry |
+
+## appointments (Appointments) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `appointments:msg.none` Nothing yet | right | `d.can.setup` | rights entry |
+| `appointments:apt.new` New appointment | record | `d.can.book && d.providers.length && d.services.length` | entry |
+| `apptView:apt.arrived` Arrived | setting | `c.move && a.status === 'booked' && a.on <= today` | entry |
+| `apptView:apt.done` Done and bill | setting | `'arrived'].indexOf(a.status) >= 0 && a.on <= today` | entry |
+| `apptView:apt.edit` Change the time | setting | `c.move && a.status === 'booked'` | entry |
+
+## patients (Patients) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `patients:pat.start` Start the visit | right | `d.can.visit` | entry |
+| `patients:pat.new` Add a patient | right | `d.can.add` | entry |
+| `patientView:pat.new_visit` New visit | setting | `c.visit` | entry |
+| `patientView:pat.edit` Change the record | setting | `c.add` | entry |
+
+## courses (Courses and students) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `courses:enr.new_course` Add a course | right | `d.can.setup` | rights entry |
+| `courses:enr.new_batch` Start a batch | right | `d.can.setup` | entry |
+| `enrBatchView:enr.enrol` Enrol a student | setting | `c.enrol && b.status === 'open' && act.length < b.places` | entry |
+| `enrBatchView:enr.mark` Mark a class | setting | `c.attend && act.length` | entry |
+| `enrBatchView:enr.complete` Completed | setting | `c.finish && s.status === 'active'` | entry |
+| `enrBatchView:enr.certificate` Certificate | record | `s.status === 'completed'` | entry |
+
+## events (Events) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `events:evt.new` New event | right | `d.can.create` | entry |
+| `eventView:evt.add_cost` Add from a vendor | setting | `c.cost && open` | entry |
+| `eventView:evt.bill_now` Make the order | setting | `c.bill && open && !x.orderNo` | entry |
+| `eventView:evt.add_stage` Add a billing stage | setting | `c.bill && open` | entry |
+
+## members (Members and points) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `members:loy.new_plan` Add a plan | right | `d.can.plans` | rights entry |
+| `members:loy.find` Find a member | right | `d.can.plans` | rights entry |
+| `members:loy.join` Make a member | record | `d.can.join && d.plans.some(function (x) { return x.status === 'active'; })` | entry |
+| `memberView:loy.apply` Use on an order | record | `m.orders.length` | entry |
+
+## beats (Beats and schemes) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `beats:dms.new_beat` Add a beat | right | `d.can.beats` | rights entry |
+| `beats:dms.new_scheme` Add a scheme | right | `d.can.beats` | rights entry |
+| `beats:dms.today` Today's beat | right | `d.can.schemes` | rights entry |
+| `beats:dms.check_in` Check in | right | `d.can.visit` | rights entry |
+
+## franchise (Franchisees) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `franchise:frn.new` Add a franchisee | right | `d.can.edit` | entry |
+| `franchiseView:frn.report` Enter a month's sales | setting | `c.report && f.status === 'active'` | entry |
+| `franchiseView:frn.edit` Change the agreement | setting | `c.edit` | entry |
+| `franchiseView:frn.bill` Make the order | setting | `c.report && !r.orderNo && r.amount > 0` | entry |
+| `franchiseView:field.status` Status | other | `f` | entry |
+
+## online (Online orders) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `online:ecm.delivered` Delivered | setting | `c.ship` | entry |
+| `online:ecm.remit` The courier paid these | setting | `c.remit` | entry |
+| `online:ecm.import` Bring in orders | setting | `c.add` | entry |
+| `online:ecm.ship` Shipped | setting | `c.ship` | entry |
+
+## settlements (Marketplace payouts) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `settlements:mkp.new` Bring in a settlement | right | `d.can.post` | entry |
+| `settlements:mkp.post` Post the matched orders | setting | `c.matched` | entry |
+
+## collections (Collections and policies) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `collections:lend.new_policy` Add a policy | right | `d.can.policies` | entry |
+| `collections:lend.renew` Renew | right | `d.can.policies` | rights entry |
+| `loanCollect:lend.add_note` Note a call or promise | setting | `c.note` | entry |
+| `loanCollect:lend.collect` Money collected | setting | `c.collect && !l.draft` | entry |
+
+## properties (Properties and rent) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `properties:prp.new` Add a property | setting | `c.edit` | entry |
+| `properties:prp.fix` Something to repair | setting | `c.edit` | entry |
+| `properties:prp.new_listing` List a property | setting | `c.list && d.properties.length` | entry |
+| `properties:prp.deal` Deal done | setting | `c.list && x.status === 'open'` | entry |
+| `properties:prp.fixed` Done | setting | `c.fix` | entry |
+| `properties:prp.new_lease` Let a property | setting | `c.lease && d.properties.length` | entry |
+| `properties:prp.bill` Bill the rent due | setting | `c.bill && l.toBill` | entry |
+
+## funds (Donations and funds) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `funds:fund.new` Add a fund | setting | `c.funds` | entry |
+| `funds:fund.fy` Financial year (e.g. 2026-27) | setting | `c.funds` | entry |
+| `funds:fund.donate` Record a donation | setting | `c.donate && d.funds.some(function (f) { return f.status === 'active'; })` | entry |
+
+## farm (Crops and livestock) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `farm:crp.new_plot` Add a plot | setting | `c.plots` | entry |
+| `farm:crp.start` Start a cycle | setting | `c.plots` | entry |
+| `cycleView:crp.close` End without a harvest | setting | `c.close && run` | entry |
+| `cycleView:crp.input` What was used | other | `kind === 'input'` | entry |
+| `cycleView:crp.qty` Quantity | other | `'other_cost'].indexOf(kind) < 0` | entry |
+| `cycleView:crp.cost` Cost (₹) | other | `'other_cost'].indexOf(kind) >= 0` | entry |
+
+## weighing (Collection and weighing) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `weighing:wst.new_point` Add a collection point | setting | `c.points` | entry |
+| `weighing:wst.rounds` Rounds out today | setting | `c.points` | entry |
+| `weighing:wst.back` Back | setting | `c.round` | entry |
+| `weighing:wst.new_round` Send out a round | setting | `c.round && d.routes.length` | entry |
+| `weighing:wst.weigh` Weigh a load | setting | `c.weigh && d.points.length` | entry |
+| `weighing:wst.round` Round | record | `d.rounds.length` | entry |
+
+## formulas (Formulas and batches) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `formulas:bat.new` Add a formula | setting | `c.edit` | entry |
+| `formulaView:bat.edit` Change the draft | setting | `c.edit && f.status === 'draft'` | entry |
+| `formulaView:bat.new_version` Make a new version | setting | `c.edit && f.status === 'active'` | entry |
+| `formulaView:bat.make` Make a batch | setting | `c.make && f.status === 'active'` | entry |
+| `batchRecord:bat.done` Done | setting | `s.check` | entry |
+| `batchRecord:bat.open_wo` Open the work order | setting | `r.woId` | entry |
 
 ## timesheets (Timesheets) — done
 
@@ -932,6 +1150,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `partyForm:field.roles` This party is | setting | `x.verification !== 'verified' && can.verify && !x.createdByMe` | allowed: shown while the party waits for verification, to people who verify it |
 | `partyForm:field.state` State | other | `india` | allowed: asked for addresses in India |
 | `partyForm:field.salesperson` Salesperson | record | `d.priceLists.length > 1` | allowed: asked once there is more than one price list |
+| `partyForm:field.agent` Agent (who brought the customer) | setting | `d.agents && d.agents.length` | entry |
 | `partyForm:field.status` Status | record | `cu.id` | allowed: asked once the customer is saved |
 | `partyForm:field.min_shelf_life_pct` Least shelf life left (%) | setting | `d.expOn` | allowed: asked when batches and expiry are switched on |
 | `partyForm:field.credit_group` Shared credit limit | setting | `(d.creditGroups // []).length // cu.credit_group_id` | entry |
@@ -965,6 +1184,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `itemForm:it.copy` Copy as a new item | setting | `!i.archived && (isNew // d.canEdit // d.canTax // d.canPrice)` | entry |
 | `itemForm:field.from_store` Store | record | `d.locations.length > 1` | allowed: asked when there is more than one store |
 | `itemForm:msg.approved` Approved | other | `canRestore` | allowed: the archive banner or button (Archive topic) |
+| `itemForm:vi.move_up` Move up | other | `can && k > 0` | entry |
+| `itemForm:vi.none_yet` No vendor is linked to this item yet | right | `can` | entry |
 | `itemForm:field.mfg_date` Made on | setting | `d.expOn` | entry |
 | `itemForm:field.expiry` Expiry | other | `exp` | allowed: asked for items kept with an expiry date |
 
@@ -1000,6 +1221,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `employeeForm:action.verify_bank` Bank details checked | right | `can.bank` | entry |
 | `employeeForm:field.sign_in` Signing in | record | `e.status !== 'exited' && (isNew ? can.create : can.edit)` | entry |
 | `employeeForm:action.new_secrets` New one-time PIN and password | record | `can.access && e.status !== 'exited'` | entry |
+| `employeeForm:lk.link` Link a sign-in that exists | setting | `can.access && !e.access && (e.linkable // []).length` | entry |
+| `employeeForm:lk.unlink` Unlink the sign-in | setting | `can.access && e.access && e.status !== 'exited'` | entry |
 | `employeeForm:action.nominees` Nominees | record | `can.edit && e.status !== 'exited'` | entry |
 | `employeeForm:action.issue_asset` Issue | record | `can.assets && e.status !== 'exited'` | entry |
 | `employeeForm:x.salary` Salary | right | `can.salary` | entry |
@@ -1022,6 +1245,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `orgChart:action.new_position` New position | right | `d.canEdit` | entry |
 | `orgChart:field.status` Status | other | `id` | allowed: asked when changing a saved row |
 | `orgChart:field.band_min` Salary band from (CTC a year) | setting | `x.canBand` | entry |
+| `orgChart:oc.put_on_top` Put it at the top of the chart | other | `d.canApprove && others.length && (!id // n.reportsTo)` | entry |
 | `jdView:jd.edit` Edit the job description | right | `d.canEdit` | entry |
 
 ## work_sites (Work sites) — done
@@ -1047,6 +1271,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `users:action.edit` edit | right | `d.canEdit` | entry |
 | `users:co.others` People in other group companies | setting | `d.canAccess && !u.protected && u.id !== d.me` | entry |
 | `users:field.status` Status | other | `id` | allowed: asked when changing a saved user |
+| `users:lk.pick_emp` Employee with no sign-in | setting | `(d.noSignIn // []).length` | entry |
+| `users:lk.make` Make an employee record | setting | `d.canMakeEmployee` | entry |
 
 ## settings (Settings and approval limits) — done
 
