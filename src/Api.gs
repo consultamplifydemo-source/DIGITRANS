@@ -7,6 +7,10 @@ function doGet(e) {
     var t = HtmlService.createTemplateFromFile('Portal'); t.kind = q.c ? 'c' : q.x ? 'x' : q.v ? 'v' : 'vr'; t.token = String(q.c || q.x || q.v || q.vr).replace(/[^A-Za-z0-9_\-=]/g, '');
     return t.evaluate().setTitle('Application').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
   }
+  if (q.book || q.bs) {   // Drop 19.77: the online booking page (?book=<the company's link>) and a request's status (?bs=<its own link>)
+    var b = HtmlService.createTemplateFromFile('Booking'); b.kind = q.bs ? 'bs' : 'book'; b.token = String(q.bs || q.book).replace(/[^A-Za-z0-9_\-=]/g, '');
+    return b.evaluate().setTitle(q.bs ? 'Your booking' : 'Book online').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  }
   // Drop 19.29: the page has no template tags, so it is served as it is (the template engine went through all 1.6 MB on every open)
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('DigiTrans')

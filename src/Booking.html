@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+<style>
+  /* Drop 19.77: the online booking page (?book=<link>) and a request's status (?bs=<status link>). No sign-in. */
+  :root { --brand: #1B6B4A; --brand-tint: #E6F2EC; --text: #1F2421; --muted: #5B635F; --line: #DDE2DF; --warn: #B26A00; --crit: #B3261E; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Malayalam', sans-serif; color: var(--text); background: #F6F8F7; font-size: 16px; line-height: 1.45; }
+  header { background: var(--brand); color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+  header img { height: 36px; width: auto; border-radius: 6px; background: #fff; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  header select { font-size: 14px; padding: 4px; border-radius: 6px; width: auto; min-height: 36px; flex: none; }
+  main { max-width: 640px; margin: 0 auto; padding: 12px 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 10px 0; }
+  .ms { font-family: 'Material Symbols Outlined'; font-size: 22px; vertical-align: middle; }
+  .muted { color: var(--muted); font-size: 14px; }
+  h2 { font-size: 16px; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--brand); color: #fff; font-size: 16px; cursor: pointer; margin: 4px 4px 4px 0; }
+  .btn.ghost { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+  .btn.big { width: 100%; min-height: 64px; font-size: 18px; justify-content: flex-start; }
+  .btn:disabled { opacity: .5; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 44px; min-width: 64px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font: inherit; cursor: pointer; color: var(--text); text-align: left; }
+  .chip.on { border: 2px solid var(--brand); background: var(--brand-tint); color: var(--brand); font-weight: 600; }
+  .chip small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
+  .chip:disabled { opacity: .35; cursor: default; text-decoration: line-through; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal .chip { min-width: 0; padding: 6px 0; text-align: center; }
+  .cal .chip.mid { background: var(--brand-tint); border-color: var(--brand); }
+  label.f { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 14px; color: var(--muted); }
+  input, select, textarea { font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; color: var(--text); width: 100%; }
+  .phone { display: flex; gap: 6px; align-items: center; } .phone span { padding: 10px; background: #EEF1EF; border-radius: 8px; }
+  .err { color: var(--crit); font-size: 14px; margin-top: 4px; }
+  .note { background: #FFF8E6; border-color: #F1D9A5; }
+  .ok { background: var(--brand-tint); border-color: var(--brand); }
+  .state { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 14px; font-weight: 600; }
+  .state.provisional { background: #FFF1D6; color: #7A4A00; } .state.confirmed { background: var(--brand-tint); color: var(--brand); } .state.declined, .state.cancelled { background: #FCE8E6; color: var(--crit); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .link { word-break: break-all; font-size: 13px; background: #F6F8F7; padding: 8px; border-radius: 8px; }
+  #busy { position: fixed; inset: 0; background: rgba(255,255,255,.6); display: none; align-items: center; justify-content: center; font-size: 18px; }
+</style>
+</head>
+<body>
+<header><span id="logo"><span class="ms" aria-hidden="true">event_available</span></span><h1 id="title">…</h1>
+  <select id="lang" aria-label="Language" onchange="setLang(this.value)"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option></select></header>
+<main id="app"></main>
+<div id="busy">…</div>
+<script>
+var KIND = '<?= kind ?>', TOKEN = '<?= token ?>', D = null, S = {}, LANG = 'en';
+try { LANG = localStorage.getItem('dt_lang') || (navigator.language || 'en').slice(0, 2); } catch (e) {}
+if (['en', 'hi', 'ml'].indexOf(LANG) < 0) LANG = 'en';
+document.getElementById('lang').value = LANG;
+var TX = {
+  book: ['Book online', 'ऑनलाइन बुक करें', 'ഓൺലൈനായി ബുക്ക് ചെയ്യുക'],
+  your_request: ['Your request', 'आपका अनुरोध', 'നിങ്ങളുടെ അഭ്യർത്ഥന'],
+  appt: ['An appointment', 'अपॉइंटमेंट', 'ഒരു അപ്പോയിന്റ്മെന്റ്'],
+  stay: ['A room, hall or table', 'कमरा, हॉल या टेबल', 'മുറി, ഹാൾ അല്ലെങ്കിൽ ടേബിൾ'],
+  what_book: ['What would you like to book?', 'आप क्या बुक करना चाहेंगे?', 'നിങ്ങൾ എന്താണ് ബുക്ക് ചെയ്യേണ്ടത്?'],
+  service: ['What for', 'किसलिए', 'എന്തിന്'],
+  who: ['With whom', 'किसके साथ', 'ആരുമായി'],
+  day: ['Day', 'दिन', 'ദിവസം'],
+  time: ['Time', 'समय', 'സമയം'],
+  no_times: ['No free time that day: pick another day', 'उस दिन कोई समय खाली नहीं: दूसरा दिन चुनें', 'അന്ന് ഒഴിവുള്ള സമയമില്ല: മറ്റൊരു ദിവസം തിരഞ്ഞെടുക്കുക'],
+  min: ['min', 'मिनट', 'മിനിറ്റ്'],
+  plus_gst: ['+ GST', '+ जीएसटी', '+ ജിഎസ്ടി'],
+  unit: ['What', 'क्या', 'എന്ത്'],
+  a_night: ['a night', 'प्रति रात', 'ഒരു രാത്രിക്ക്'],
+  a_day: ['a day', 'प्रति दिन', 'ഒരു ദിവസത്തിന്'],
+  takes: ['up to', 'अधिकतम', 'പരമാവധി'],
+  people: ['people', 'लोग', 'ആളുകൾ'],
+  pick_from: ['Tap the first day', 'पहला दिन चुनें', 'ആദ്യ ദിവസം തൊടുക'],
+  pick_to_n: ['Now tap the day you leave', 'अब जाने का दिन चुनें', 'ഇനി പോകുന്ന ദിവസം തൊടുക'],
+  pick_to_d: ['Now tap the last day', 'अब आखिरी दिन चुनें', 'ഇനി അവസാന ദിവസം തൊടുക'],
+  from: ['From', 'से', 'മുതൽ'], to: ['To', 'तक', 'വരെ'],
+  guests: ['How many people', 'कितने लोग', 'എത്ര പേർ'],
+  prev: ['Earlier month', 'पिछला महीना', 'മുൻ മാസം'], next: ['Next month', 'अगला महीना', 'അടുത്ത മാസം'],
+  you: ['About you', 'आपके बारे में', 'നിങ്ങളെക്കുറിച്ച്'],
+  name: ['Your name', 'आपका नाम', 'നിങ്ങളുടെ പേര്'],
+  mobile: ['Mobile number', 'मोबाइल नंबर', 'മൊബൈൽ നമ്പർ'],
+  email: ['E-mail (if you like)', 'ई-मेल (वैकल्पिक)', 'ഇ-മെയിൽ (വേണമെങ്കിൽ)'],
+  note: ['Anything we should know (if you like)', 'कुछ बताना चाहें (वैकल्पिक)', 'ഞങ്ങൾ അറിയേണ്ട എന്തെങ്കിലും (വേണമെങ്കിൽ)'],
+  send: ['Send the request', 'अनुरोध भेजें', 'അഭ്യർത്ഥന അയയ്ക്കുക'],
+  pick_all: ['Pick what, when and give your name and mobile', 'क्या, कब चुनें और अपना नाम व मोबाइल दें', 'എന്ത്, എപ്പോൾ എന്ന് തിരഞ്ഞെടുത്ത് പേരും മൊബൈലും നൽകുക'],
+  sent_title: ['Request sent', 'अनुरोध भेजा गया', 'അഭ്യർത്ഥന അയച്ചു'],
+  sent_text: ['It is held for you until the business confirms it. Keep this link to see when it is confirmed:', 'व्यवसाय की पुष्टि तक यह आपके लिए रखा गया है। पुष्टि देखने के लिए यह लिंक रखें:', 'സ്ഥാപനം ഉറപ്പിക്കുന്നതുവരെ ഇത് നിങ്ങൾക്കായി മാറ്റിവച്ചിരിക്കുന്നു. ഉറപ്പായോ എന്നറിയാൻ ഈ ലിങ്ക് സൂക്ഷിക്കുക:'],
+  open_status: ['See the status', 'स्थिति देखें', 'നില കാണുക'],
+  copy: ['Copy the link', 'लिंक कॉपी करें', 'ലിങ്ക് പകർത്തുക'], copied: ['Copied', 'कॉपी हो गया', 'പകർത്തി'],
+  another: ['Book another', 'एक और बुक करें', 'മറ്റൊന്ന് ബുക്ക് ചെയ്യുക'],
+  ref: ['Reference', 'संदर्भ', 'റഫറൻസ്'],
+  st_provisional: ['Waiting for confirmation', 'पुष्टि की प्रतीक्षा', 'സ്ഥിരീകരണത്തിനായി കാത്തിരിക്കുന്നു'],
+  st_confirmed: ['Confirmed', 'पुष्टि हो गई', 'സ്ഥിരീകരിച്ചു'],
+  st_declined: ['Not possible', 'संभव नहीं', 'സാധ്യമല്ല'],
+  st_cancelled: ['Cancelled', 'रद्द', 'റദ്ദാക്കി'],
+  reason: ['Reason', 'कारण', 'കാരണം'],
+  st_hint: ['Open this link again later to see if it is confirmed.', 'पुष्टि देखने के लिए यह लिंक बाद में फिर खोलें।', 'ഉറപ്പായോ എന്നറിയാൻ ഈ ലിങ്ക് പിന്നീട് വീണ്ടും തുറക്കുക.'],
+  reload: ['Check again', 'फिर से देखें', 'വീണ്ടും നോക്കുക'],
+  gone: ['This link is not working. Please ask the business for its booking link, or call them.', 'यह लिंक काम नहीं कर रहा। व्यवसाय से बुकिंग लिंक मांगें या उन्हें फोन करें।', 'ഈ ലിങ്ക് പ്രവർത്തിക്കുന്നില്ല. സ്ഥാപനത്തോട് ബുക്കിംഗ് ലിങ്ക് ചോദിക്കുക, അല്ലെങ്കിൽ വിളിക്കുക.'],
+  nothing: ['Nothing can be booked online at present. Please call the business.', 'अभी ऑनलाइन कुछ बुक नहीं हो सकता। कृपया व्यवसाय को फोन करें।', 'ഇപ്പോൾ ഓൺലൈനായി ഒന്നും ബുക്ക് ചെയ്യാനാവില്ല. ദയവായി സ്ഥാപനത്തെ വിളിക്കുക.'],
+  required: ['Needed', 'आवश्यक', 'ആവശ്യമാണ്']
+};
+var DOW = { en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'], ml: ['ഞാ', 'തി', 'ചൊ', 'ബു', 'വ്യാ', 'വെ', 'ശ'] };
+var DCODE = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+function t(k) { var r = TX[k]; return r ? r[{ en: 0, hi: 1, ml: 2 }[LANG]] || r[0] : k; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function ms(n) { return '<span class="ms" aria-hidden="true">' + n + '</span>'; }
+function $(id) { return document.getElementById(id); }
+function v(id) { var e = $(id); return e ? e.value.trim() : ''; }
+function loc() { return LANG === 'en' ? 'en-IN' : LANG + '-IN'; }
+function dd(ymd) { var x = new Date(ymd + 'T12:00:00'); return x; }
+function addD(ymd, n) { var x = dd(ymd); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+function d8(ymd) { if (!ymd) return ''; var x = dd(String(ymd).slice(0, 10)); return isNaN(x) ? ymd : x.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'long' }); }
+function money(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
+function setLang(l) { LANG = l; try { localStorage.setItem('dt_lang', l); } catch (e) {} draw(); }
+function call(action, payload, done) {
+  $('busy').style.display = 'flex'; payload = payload || {}; payload.token = TOKEN;
+  google.script.run.withSuccessHandler(function (r) {
+    $('busy').style.display = 'none';
+    document.querySelectorAll('.err').forEach(function (e) { e.remove(); });
+    if (!r.ok) {
+      var e0 = (r.errors || [])[0] || {};
+      if (e0.code === 'link' || !D) { D = { gone: e0.message || t('gone') }; draw(); return; }
+      (r.errors || []).forEach(function (er) { var el = er.field && document.querySelector('[data-f="' + er.field + '"]'); var div = document.createElement('div'); div.className = 'err'; div.setAttribute('role', 'alert'); div.textContent = er.message === 'msg.required' ? t('required') : er.message; if (el) el.parentNode.appendChild(div); else { var at = $('send_err'); if (at) at.appendChild(div); else alert(er.message); } });
+      return;
+    }
+    done(r.data);
+  }).withFailureHandler(function (e) { $('busy').style.display = 'none'; alert((e && e.message) || 'No connection'); }).api(action, payload, '');
+}
+function brand() {
+  var c = D && D.colours || {}; if (c.primary) document.documentElement.style.setProperty('--brand', c.primary);
+  if (D && D.logo) $('logo').innerHTML = '<img src="' + esc(D.logo) + '" alt="">';
+}
+function load() {
+  if (KIND === 'bs') call('portal.b.status', {}, function (d) { D = d; draw(); });
+  else call('portal.b.home', {}, function (d) { D = d; S = { kind: d.appointments && !d.stays ? 'appt' : d.stays && !d.appointments ? 'stay' : '' }; brand(); draw(); });
+}
+function draw() {
+  $('title').textContent = (D && D.company ? D.company + ' · ' : '') + t(KIND === 'bs' ? 'your_request' : 'book');
+  if (!D) return;
+  if (D.gone) { $('app').innerHTML = '<div class="card note">' + ms('link_off') + ' ' + esc(D.gone) + '</div>'; return; }
+  $('app').innerHTML = KIND === 'bs' ? drawStatus() : S.sent ? drawSent() : drawBook();
+}
+/* ---- the status of a request ---- */
+function stateChip(st) { return '<span class="state ' + esc(st) + '">' + ms({ provisional: 'hourglass_top', confirmed: 'check_circle', declined: 'block', cancelled: 'cancel' }[st] || 'info') + esc(t('st_' + st)) + '</span>'; }
+function drawStatus() {
+  return '<div class="card"><div class="muted">' + esc(t('ref')) + ' ' + esc(D.no) + '</div><h2>' + ms(D.kind === 'stay' ? 'hotel' : 'event') + esc(D.what) + '</h2><div>' + esc(whenText(D.when)) + '</div><p>' + stateChip(D.status) + '</p>' +
+    (D.reason ? '<div class="card note">' + esc(t('reason')) + ': ' + esc(D.reason) + '</div>' : '') +
+    (D.status === 'provisional' ? '<p class="muted">' + esc(t('st_hint')) + '</p><button class="btn ghost" onclick="load()">' + ms('refresh') + esc(t('reload')) + '</button>' : '') + '</div>';
+}
+function whenText(w) { var m = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?(?: to (\d{4}-\d{2}-\d{2}))?$/.exec(String(w || '')); if (!m) return w; return d8(m[1]) + (m[2] ? ', ' + m[2] : '') + (m[3] ? ' → ' + d8(m[3]) : ''); }
+/* ---- booking ---- */
+function drawBook() {
+  var h = D.terms ? '<div class="card note">' + esc(D.terms) + '</div>' : '';
+  if (!D.appointments && !D.stays) return h + '<div class="card note">' + esc(t('nothing')) + '</div>';
+  if (D.appointments && D.stays) h += '<div class="card"><h2>' + esc(t('what_book')) + '</h2><div class="chips">' +
+    '<button class="chip' + (S.kind === 'appt' ? ' on' : '') + '" aria-pressed="' + (S.kind === 'appt') + '" onclick="S={kind:\'appt\'};draw()">' + ms('event') + ' ' + esc(t('appt')) + '</button>' +
+    '<button class="chip' + (S.kind === 'stay' ? ' on' : '') + '" aria-pressed="' + (S.kind === 'stay') + '" onclick="S={kind:\'stay\'};draw()">' + ms('hotel') + ' ' + esc(t('stay')) + '</button></div></div>';
+  if (S.kind === 'appt') h += drawAppt(); else if (S.kind === 'stay') h += drawStay();
+  if (S.kind && ((S.kind === 'appt' && S.at) || (S.kind === 'stay' && S.from && S.to))) h += drawYou();
+  return h;
+}
+function chip(on, label, sub, click, dis) { return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '"' + (dis ? ' disabled' : '') + ' onclick="' + click + '">' + esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>'; }
+function drawAppt() {
+  var A = D.appointments, h = '<div class="card"><h2>' + ms('medical_services') + esc(t('service')) + '</h2><div class="chips">' +
+    A.services.map(function (x) { return chip(S.serviceId === x.id, x.name, x.minutes + ' ' + t('min') + ' · ' + money(x.price) + ' ' + t('plus_gst'), "S.serviceId='" + x.id + "';S.at='';slots()"); }).join('') + '</div></div>';
+  if (!S.serviceId) return h;
+  if (A.providers.length === 1) S.providerId = A.providers[0].id;
+  h += '<div class="card"><h2>' + ms('person') + esc(t('who')) + '</h2><div class="chips">' + A.providers.map(function (x) { return chip(S.providerId === x.id, x.name, '', "S.providerId='" + x.id + "';S.at='';slots()"); }).join('') + '</div></div>';
+  if (!S.providerId) return h;
+  var pv = A.providers.filter(function (x) { return x.id === S.providerId; })[0] || { days: [] }, days = [];
+  for (var i = 0; i <= Math.min(D.daysAhead, 27); i++) { var y = addD(D.today, i); if (pv.days.indexOf(DCODE[dd(y).getDay()]) >= 0) days.push(y); }
+  if (!S.on || days.indexOf(S.on) < 0) S.on = days[0] || '';
+  h += '<div class="card"><h2>' + ms('calendar_month') + esc(t('day')) + '</h2><div class="chips">' + days.map(function (y) { var x = dd(y); return chip(S.on === y, DOW[LANG][x.getDay()] + ' ' + x.getDate(), x.toLocaleDateString(loc(), { month: 'short' }), "S.on='" + y + "';S.at='';slots()"); }).join('') + '</div></div>';
+  h += '<div class="card"><h2>' + ms('schedule') + esc(t('time')) + '</h2>' + (S.slots == null ? '…' : S.slots.length ? '<div class="chips">' + S.slots.map(function (x) { return chip(S.at === x, x, '', "S.at='" + x + "';draw()"); }).join('') + '</div>' : '<div class="muted">' + esc(t('no_times')) + '</div>') + '</div>';
+  if (S.slots == null && S.on && !S.asked) { S.asked = true; setTimeout(slots, 0); }
+  return h;
+}
+function slots() {
+  if (!S.serviceId || !S.providerId) { draw(); return; }
+  if (!S.on) { S.slots = null; draw(); if (!S.on) return; }
+  S.slots = null; S.asked = true; draw();
+  call('portal.b.slots', { serviceId: S.serviceId, providerId: S.providerId, on: S.on }, function (d) { S.slots = d.slots; S.asked = false; draw(); });
+}
+function drawStay() {
+  var U = D.stays.units, h = '<div class="card"><h2>' + ms('hotel') + esc(t('unit')) + '</h2><div class="chips">' +
+    U.map(function (x) { return chip(S.unitId === x.id, x.name, money(x.rate) + ' ' + t(x.basis === 'night' ? 'a_night' : 'a_day') + ' ' + t('plus_gst') + (x.capacity ? ' · ' + t('takes') + ' ' + x.capacity + ' ' + t('people') : ''), "pickUnit('" + x.id + "')"); }).join('') + '</div></div>';
+  if (!S.unitId) return h;
+  var u = U.filter(function (x) { return x.id === S.unitId; })[0], m = S.month || D.today.slice(0, 7), y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)), first = new Date(y, mo - 1, 1, 12), n = new Date(y, mo, 0).getDate(), last = addD(D.today, D.daysAhead);
+  h += '<div class="card"><h2>' + ms('calendar_month') + esc(first.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })) + '</h2>' +
+    '<div class="muted">' + esc(!S.from ? t('pick_from') : !S.to ? t(u.basis === 'night' ? 'pick_to_n' : 'pick_to_d') : d8(S.from) + ' → ' + d8(S.to)) + '</div><div class="cal" style="margin-top:8px">' +
+    DOW[LANG].map(function (d) { return '<div class="muted" style="text-align:center">' + esc(d) + '</div>'; }).join('') + new Array(first.getDay() + 1).join('<div></div>');
+  for (var i = 1; i <= n; i++) {
+    var ymd = m + '-' + String(i).padStart(2, '0'), free = S.free && S.free.indexOf(ymd) >= 0, end = S.from && !S.to && ymd > S.from && ymd <= last && stayOk(S.from, ymd, u);
+    var dis = !(free || end || (S.to === ymd)), on = ymd === S.from || ymd === S.to, mid = S.from && S.to && ymd > S.from && ymd < S.to;
+    h += '<button class="chip' + (on ? ' on' : mid ? ' mid' : '') + '"' + (dis && !on ? ' disabled' : '') + ' aria-pressed="' + !!on + '" onclick="pickDay(\'' + ymd + '\')">' + i + '</button>';
+  }
+  h += '</div><div class="row" style="margin-top:8px"><button class="btn ghost" ' + (m <= D.today.slice(0, 7) ? 'disabled ' : '') + 'onclick="month(-1)">' + ms('chevron_left') + esc(t('prev')) + '</button><button class="btn ghost" ' + (m >= last.slice(0, 7) ? 'disabled ' : '') + 'onclick="month(1)">' + esc(t('next')) + ms('chevron_right') + '</button></div>';
+  if (S.from && S.to) h += '<label class="f">' + esc(t('guests')) + '<input id="b_guests" data-f="guests" type="number" inputmode="numeric" min="1"' + (u.capacity ? ' max="' + u.capacity + '"' : '') + ' value="' + esc(S.guests || '') + '" oninput="S.guests=this.value"></label>';
+  return h + '</div>';
+}
+function stayOk(a, b, u) { for (var d = a; d < b; d = addD(d, 1)) if (S.free.indexOf(d) < 0) return false; return u.basis === 'night' || S.free.indexOf(b) >= 0; }
+function pickUnit(id) { S.unitId = id; S.from = S.to = ''; S.free = []; days(); }
+function month(n) { var m = S.month || D.today.slice(0, 7), x = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1); S.month = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); days(); }
+function days() { var mon = S.month || D.today.slice(0, 7); call('portal.b.days', { unitId: S.unitId, month: mon }, function (d) { S.free = (S.free || []).filter(function (x) { return x.slice(0, 7) !== mon; }).concat(d.free); draw(); }); }
+function pickDay(ymd) { if (!S.from || S.to || ymd <= S.from) { S.from = ymd; S.to = ''; } else S.to = ymd; draw(); }
+function drawYou() {
+  return '<div class="card"><h2>' + ms('badge') + esc(t('you')) + '</h2><label class="f">' + esc(t('name')) + '<input id="b_name" data-f="name" maxlength="80" autocomplete="name" value="' + esc(S.name || '') + '" oninput="S.name=this.value"></label>' +
+    '<label class="f">' + esc(t('mobile')) + '<span class="phone"><span>+91</span><input id="b_phone" data-f="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="14" value="' + esc(S.phone || '') + '" oninput="S.phone=this.value"></span></label>' +
+    '<label class="f">' + esc(t('email')) + '<input id="b_email" data-f="email" type="email" inputmode="email" autocomplete="email" value="' + esc(S.email || '') + '" oninput="S.email=this.value"></label>' +
+    '<label class="f">' + esc(t('note')) + '<textarea id="b_note" maxlength="300" rows="2" oninput="S.note=this.value">' + esc(S.note || '') + '</textarea></label>' +
+    '<div id="send_err" data-f="at"></div><button class="btn big" id="b_send" onclick="send()">' + ms('send') + esc(t('send')) + '</button></div>';
+}
+function send() {
+  var p = { kind: S.kind, name: v('b_name'), phone: v('b_phone'), email: v('b_email'), note: v('b_note'), lang: LANG };
+  if (S.kind === 'appt') { p.serviceId = S.serviceId; p.providerId = S.providerId; p.on = S.on; p.at = S.at; }
+  else { p.unitId = S.unitId; p.from = S.from; p.to = S.to; p.guests = v('b_guests'); }
+  call('portal.b.request', p, function (d) { S = { kind: S.kind, sent: d, name: S.name, phone: S.phone, email: S.email }; draw(); });
+}
+function drawSent() {
+  var d = S.sent;
+  return '<div class="card ok"><h2>' + ms('check_circle') + esc(t('sent_title')) + '</h2><div class="muted">' + esc(t('ref')) + ' ' + esc(d.no) + '</div><p>' + stateChip('provisional') + '</p><p>' + esc(t('sent_text')) + '</p>' +
+    '<div class="link" id="b_link">' + esc(d.statusUrl) + '</div><div class="row"><a class="btn" href="' + esc(d.statusUrl) + '" target="_blank" rel="noopener">' + ms('open_in_new') + esc(t('open_status')) + '</a>' +
+    '<button class="btn ghost" onclick="copyLink()">' + ms('content_copy') + esc(t('copy')) + '</button></div></div>' +
+    '<button class="btn ghost" onclick="S={kind:\'' + (D.appointments && D.stays ? '' : S.kind) + '\',name:S.name,phone:S.phone,email:S.email};draw()">' + ms('add') + esc(t('another')) + '</button>';
+}
+function copyLink() { try { navigator.clipboard.writeText(S.sent.statusUrl).then(function () { alert(t('copied')); }); } catch (e) { var r = document.createRange(); r.selectNode($('b_link')); getSelection().addRange(r); } }
+
+draw(); load();
+</script>
+</body>
+</html>
