@@ -9,7 +9,9 @@
 var BOOK_PORTAL_ACTIONS = {
   'book.setup': { any: ['ops.appointment.confirm', 'ops.booking.confirm'], fn: function (p, u) { return apiBookSetup_(p, u); } },
   'book.link': { any: ['ops.appointment.confirm', 'ops.booking.confirm'], fn: function (p, u) { return apiBookLink_(p, u); } },
-  'book.customerSave': { any: ['ops.appointment.confirm', 'ops.booking.confirm'], fn: function (p, u) { return apiBookCustomerSave_(p, u); } }
+  'book.customerSave': { any: ['ops.appointment.confirm', 'ops.booking.confirm'], fn: function (p, u) { return apiBookCustomerSave_(p, u); } },
+  'book.list': { any: ['ops.appointment.confirm', 'ops.booking.confirm'], fn: function (p, u) { return apiBookList_(p, u); } },
+  'book.decide': { any: ['ops.appointment.confirm', 'ops.booking.confirm'], fn: function (p, u) { return apiBookDecide_(p, u); } }
 };
 dtIndRegister_(BOOK_PORTAL_ACTIONS);
 var BOOK_CLOSED_ = 'This business is not taking bookings online at present. Please call them.';
@@ -43,7 +45,7 @@ function apiBookLink_(p, user) {
 function apiBookCustomerSave_(p, user) {
   dtBookOn_(user); var c = p.customerId ? Store.get('mdm.customer', p.customerId) : null;
   if (p.customerId && (!c || c.company_id !== user.companyId || c.status === 'inactive')) throw new DtError('invalid', 'invalid', [{ field: 'customerId', message: 'Pick one of our customers' }]);
-  dtSettingPut_(user, 'book.customer', c ? c.id : '');
+  dtSettingPut_(user, 'book.customer', c ? c.id : 'none');
   return apiBookSetup_({}, user);
 }
 
@@ -183,4 +185,59 @@ function dtBookTell_(tx, user, full, r, level, moved) {
   var lv = dtBookLevels_(user, full); if (!lv.length) return;
   var w = dtBookWhat_(full, r), no = r.booking_no || r.appt_no, page = full === 'ops.booking' ? 'bookings' : 'appointments';
   lv[Math.min(level, lv.length) - 1].forEach(function (u) { dtNotify_(tx, u.id, no + ': ' + (moved ? 'still waiting for confirmation, now with you: ' : 'asked for online: ') + w.what + ', ' + w.when + ' (' + r.requested_name + ')', page); });
+}
+
+// ---------------- staff: waiting for confirmation, confirm, decline ----------------
+var BOOK_TABLES_ = ['ops.appointment', 'ops.booking'];
+function dtBookRight_(full) { return full === 'ops.booking' ? 'ops.booking.confirm' : 'ops.appointment.confirm'; }
+/** A customer of ours with that mobile (then that e-mail), or null. */
+function dtBookMatch_(user, phone, email) {
+  var cust = function (partyId) { var c = dtCustomerByParty_(partyId); return c && c.company_id === user.companyId && c.status !== 'inactive' ? c : null; };
+  var by = function (test) { var hit = null; Store.find('mdm.party_contact_point', test).some(function (x) { hit = cust(x.party_id); return !!hit; }); return hit; };
+  var c = phone ? by(function (x) { return x.e164 === phone; }) : null;
+  if (!c && email) c = by(function (x) { return x.channel === 'email' && String(x.value || '').toLowerCase() === email; });
+  return c;
+}
+function dtBookCust_(c) { return c ? { id: c.id, partyId: c.party_id, name: dtParty_(c.party_id).name || '' } : null; }
+/** book.list {}: requests waiting for confirmation that this person may decide, the oldest first. */
+function apiBookList_(p, user) {
+  var on = dtBookOn_(user), now = (typeof dtAttNow_ === 'function' ? dtAttNow_() : new Date()).getTime(), walk = dtBookCust_(dtBookWalkIn_(user)), out = [];
+  BOOK_TABLES_.forEach(function (full) {
+    if ((full === 'ops.booking' ? !on.res : !on.apt) || !user.can(dtBookRight_(full))) return;
+    Store.find(full, function (x) { return x.company_id === user.companyId && x.status === 'provisional'; }).forEach(function (r) {
+      var w = dtBookWhat_(full, r), lv = dtBookLevels_(user, full).length;
+      out.push({ table: full, id: r.id, version: r.version, no: r.booking_no || r.appt_no, kind: full === 'ops.booking' ? 'stay' : 'appt', what: w.what, when: w.when, start: full === 'ops.booking' ? dtYmd_(r.from_on) : dtYmd_(r.appt_on) + ' ' + r.start_time,
+        name: r.requested_name || '', phone: r.requested_phone || '', email: r.requested_email || '', note: r.request_note || '', guests: dtNum_(r.guests) || '',
+        level: Number(r.esc_level) || 1, top: (Number(r.esc_level) || 1) >= lv, waited: r.requested_at ? Math.max(0, Math.round((now - new Date(r.requested_at).getTime()) / 6e4)) : 0,
+        passed: (full === 'ops.booking' ? dtYmd_(r.from_on) : dtYmd_(r.appt_on) + ' ' + r.start_time) < dtBookNowStr_().slice(0, full === 'ops.booking' ? 10 : 16),
+        match: dtBookCust_(dtBookMatch_(user, r.requested_phone, r.requested_email)), walkIn: walk });
+    });
+  });
+  return { items: out.sort(function (a, b) { return a.start.localeCompare(b.start); }), walkIn: walk };
+}
+/** book.decide {table, id, decision: confirm | decline, partyId, reason}: the first decision wins (checked inside the lock). */
+function apiBookDecide_(p, user) {
+  var on = dtBookOn_(user), full = BOOK_TABLES_.indexOf(p.table) >= 0 ? p.table : null;
+  if (!full || (full === 'ops.booking' ? !on.res : !on.apt)) throw new DtError('not_found', 'Not found');
+  if (!user.can(dtBookRight_(full))) throw new DtError('no_access', 'msg.no_access');
+  var r = Store.get(full, p.id); if (!r || r.company_id !== user.companyId || r.request_source !== 'online') throw new DtError('not_found', 'Not found');
+  var ch;
+  if (p.decision === 'decline') {
+    var why = String(p.reason || '').trim(); if (!why) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why: the customer sees it' }]);
+    ch = { status: 'cancelled', decline_reason: why.slice(0, 300), cancel_reason: 'Declined: ' + why.slice(0, 280) };
+  } else if (p.decision === 'confirm') {
+    var c = null;
+    if (p.partyId) { c = dtCustomerByParty_(p.partyId); if (!c || c.company_id !== user.companyId || c.status === 'inactive') throw new DtError('invalid', 'invalid', [{ field: 'partyId', message: 'Pick one of our customers' }]); }
+    c = c || dtBookMatch_(user, r.requested_phone, r.requested_email) || dtBookWalkIn_(user);
+    if (!c) throw new DtError('invalid', 'invalid', [{ field: 'partyId', message: 'Pick or make the customer' }]);
+    ch = { status: 'booked', customer_party_id: c.party_id };
+  } else throw new DtError('invalid', 'Pick what to do');
+  ch.decided_by = user.id; ch.decided_at = new Date();
+  Tx.run('booking_' + (p.decision === 'confirm' ? 'confirm' : 'decline'), user, function (tx) {
+    var now = Store.get(full, r.id);
+    if (!now || now.status !== 'provisional') throw new DtError('invalid', 'Already decided' + (now && now.decided_by ? ' by ' + dtRecUser_(now.decided_by) : '') + ': this request is ' + (now && now.decline_reason ? 'declined' : 'confirmed'));
+    tx.update(full, r.id, ch);
+  });
+  var x = Store.get(full, r.id);
+  return { status: x.status, no: x.booking_no || x.appt_no, phone: x.requested_phone || '', name: x.requested_name || '', what: dtBookWhat_(full, x).what, when: dtBookWhat_(full, x).when, reason: x.decline_reason || '' };
 }

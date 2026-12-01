@@ -121,4 +121,38 @@ check('the status link: its own request, waiting', stat.no === q1.no && stat.sta
 check('the status link shows no one else', !/Joseph|Sharma/.test(JSON.stringify(stat)));
 check('a wrong status link shows nothing', !api('portal.b.status', { token: 'zzz' }).ok && !api('portal.b.status', { token }).ok);
 
+// ---------- Task 4: confirm and decline
+const priya = s.customer('Priya Menon', '9847977101');
+let wl = ok(api('book.list', {}, tok.cash), 'list');
+const item = no => wl.items.find(x => x.no === no);
+check('waiting for confirmation: the three online requests and the two set by hand', wl.items.length === 5 && item(q1.no).kind === 'appt' && item(q3.no).kind === 'stay', wl.items.map(x => x.no));
+check('each shows what the customer typed, the level and the customer found', item(q1.no).name === 'Priya Menon' && item(q1.no).phone === '+919847977101' && item(q1.no).note === 'First visit' && item(q1.no).level === 1 && item(q1.no).match && item(q1.no).match.name === 'Priya Menon' && item(q3.no).match === null && item(q3.no).walkIn.name === 'Walk-in online', item(q1.no));
+check('the accountant may not decide', !api('book.decide', { table: 'ops.appointment', id: item(q1.no).id, version: item(q1.no).version, decision: 'confirm' }, tok.acct).ok);
+const v1 = item(q1.no).version;
+let dcs = ok(api('book.decide', { table: 'ops.appointment', id: item(q1.no).id, version: v1, decision: 'confirm' }, tok.cash), 'confirm q1');
+let row1 = Store.get('ops.appointment', item(q1.no).id);
+check('confirmed: booked to Priya (found by her mobile), decided by the cashier', row1.status === 'booked' && row1.customer_party_id === priya.partyId && row1.decided_by === uCash.id && !!row1.decided_at, row1);
+r = api('book.decide', { table: 'ops.appointment', id: row1.id, version: v1, decision: 'decline', reason: 'Full' }, tok.exec);
+check('whoever acts first decides: the second is told it was decided', !r.ok && /already decided/i.test(err(r)) && Store.get('ops.appointment', row1.id).status === 'booked', err(r));
+check('the customer sees Confirmed', ok(api('portal.b.status', { token: stTok }), 's').status === 'confirmed');
+ok(api('book.decide', { table: 'ops.booking', id: item(q3.no).id, version: item(q3.no).version, decision: 'confirm' }, tok.exec), 'confirm q3');
+const row3 = Store.get('ops.booking', item(q3.no).id);
+check('no customer with that mobile: booked to the online walk-in customer; the name stays on the booking', row3.status === 'booked' && row3.customer_party_id === walk.partyId && row3.requested_name === 'Joseph K' && row3.guest_name === 'Joseph K', row3);
+r = api('book.decide', { table: 'ops.appointment', id: item(q2.no).id, version: item(q2.no).version, decision: 'confirm', partyId: 'not-a-customer' }, tok.exec);
+check('a party that is not our customer is refused', !r.ok, err(r));
+ok(api('book.decide', { table: 'ops.appointment', id: item(q2.no).id, version: item(q2.no).version, decision: 'confirm', partyId: s.cust.partyId }, tok.exec), 'confirm q2 to Sharma');
+check('staff may pick another customer', Store.get('ops.appointment', item(q2.no).id).customer_party_id === s.cust.partyId);
+ok(api('book.customerSave', { customerId: '' }, tok.exec), 'no walk-in');
+wl = ok(api('book.list', {}, tok.exec), 'list2');
+const t1 = wl.items.find(x => x.kind === 'appt');
+r = api('book.decide', { table: 'ops.appointment', id: t1.id, version: t1.version, decision: 'confirm' }, tok.exec);
+check('no customer found and no walk-in customer: pick or make one', !r.ok && /pick or make/i.test(err(r)), err(r));
+r = api('book.decide', { table: 'ops.appointment', id: t1.id, version: t1.version, decision: 'decline' }, tok.exec);
+check('declining needs a reason', !r.ok, err(r));
+ok(api('book.decide', { table: 'ops.appointment', id: t1.id, version: t1.version, decision: 'decline', reason: 'Doctor on leave' }, tok.exec), 'decline');
+const rt = Store.get('ops.appointment', t1.id);
+check('declined: cancelled with the reason; the time is free again', rt.status === 'cancelled' && rt.decline_reason === 'Doctor on leave' && rt.decided_by === uMgr.id && ok(api('apt.slots', { providerId: pv.id, serviceId: sv.id, on: '2026-12-01' }, tok.exec), 's').slots.includes('10:00'), rt);
+check('only one is still waiting', ok(api('book.list', {}, tok.exec), 'l3').items.length === 1);
+ok(api('book.customerSave', { customerId: walk.id }, tok.exec), 'walk again');
+
 done(); process.exit(process.exitCode || 0);
