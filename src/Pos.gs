@@ -23,6 +23,7 @@ var POS_ACTIONS = {
   'comm.approve': { p: 'sales.commission_run.approve', fn: function (p, u) { return apiComApprove_(p, u); } },
   'comm.drop': { p: 'sales.commission_run.create', fn: function (p, u) { return apiComDrop_(p, u); } },
   'comm.pay': { p: 'fin.payment.create', fn: function (p, u) { return apiComPay_(p, u); } },
+  'comm.agentBills': { p: 'fin.voucher.create', fn: function (p, u) { return apiComAgentBillsMake_(p, u); } },   // Drop 19.71
   'comm.mine': { fn: function (p, u) { return apiComMine_(p, u); } }
 };
 var POS_MODES_ = ['cash', 'upi', 'card'];
@@ -129,19 +130,51 @@ function apiPosSessions_(p, user) {
 
 /* ---------------------------------------------------------------- commission */
 function dtComUsers_(user) { return dtUsersWith_(user, 'sales.sales_order.create').map(function (u) { return { id: u.id, name: u.display_name }; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }); }
-function dtComPlanOut_(x, names) { return { id: x.id, version: x.version, name: x.name, basis: x.basis, way: x.slab_way, from: dtYmd_(x.valid_from), to: x.valid_to ? dtYmd_(x.valid_to) : '', people: dtWkJson_(x.user_ids).map(function (u) { return { id: u, name: names[u] || '' }; }), slabs: dtComSlabs_(x) }; }
+function dtComPlanOut_(x, names) {
+  return { id: x.id, version: x.version, name: x.name, basis: x.basis, way: x.slab_way, from: dtYmd_(x.valid_from), to: x.valid_to ? dtYmd_(x.valid_to) : '',
+    people: dtWkJson_(x.user_ids).map(function (u) { return { id: u, name: names[u] || '' }; }), slabs: dtComSlabs_(x),
+    agents: dtWkJson_(x.agent_party_ids).map(function (a) { return { id: a, name: dtParty_(a).name || '' }; }),   // Drop 19.71
+    itemRates: dtComRates_(x).map(function (r) { return { kind: r.kind, id: r.id, pct: r.pct, name: ((r.kind === 'item' ? Store.get('mdm.item', r.id) : Store.get('mdm.item_category', r.id)) || {}).name || '' }; }) };
+}
 function dtComSlabs_(x) { var v = x.slabs; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = []; } } return (v || []).map(function (s) { return { from: dtNum_(s.from), pct: dtNum_(s.pct) }; }).sort(function (a, b) { return a.from - b.from; }); }
 function apiComHome_(p, user) {
-  var names = dtNames_(); return { plans: Store.find('sales.commission_plan', function (x) { return x.company_id === user.companyId; }).map(function (x) { return dtComPlanOut_(x, names); }), runs: Store.find('sales.commission_run', function (r) { return r.company_id === user.companyId && r.status !== 'cancelled'; }).sort(function (a, b) { return a.period < b.period ? 1 : -1; }).map(function (r) { return { id: r.id, period: r.period, total: dtNum_(r.total), status: r.status, by: names[r.created_by] || '' }; }), people: dtComUsers_(user), today: dtYmd_(dtDay_()), can: { plan: user.can('sales.commission_plan.create'), run: user.can('sales.commission_run.create') } };
+  var names = dtNames_(); return { plans: Store.find('sales.commission_plan', function (x) { return x.company_id === user.companyId; }).map(function (x) { return dtComPlanOut_(x, names); }), runs: Store.find('sales.commission_run', function (r) { return r.company_id === user.companyId && r.status !== 'cancelled'; }).sort(function (a, b) { return a.period < b.period ? 1 : -1; }).map(function (r) { return { id: r.id, period: r.period, total: dtNum_(r.total), status: r.status, by: names[r.created_by] || '' }; }), people: dtComUsers_(user), agents: dtComAgents_(user), items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active'; }).map(function (i) { return { id: i.id, name: i.name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }).slice(0, 2000), categories: Store.find('mdm.item_category', function (k) { return k.company_id === user.companyId; }).map(function (k) { return { id: k.id, name: k.name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }), today: dtYmd_(dtDay_()), can: { plan: user.can('sales.commission_plan.create'), run: user.can('sales.commission_run.create') } };
 }
-/** comm.plan {id, version, name, people, basis: billed | collected, way: whole | parts, from, to, slabs: [{from, pct}]}. A person is in one plan at a time. */
+/**
+ * comm.plan {id, version, name, people, agents, basis: billed | collected, way: whole | parts, from, to, slabs: [{from, pct}], itemRates: [{kind: item | category, id, pct}]}.
+ * A person or an agent is in one plan at a time. Drop 19.71: agents (vendors) earn on the orders of their customers; an item or category
+ * with its own rate earns that rate, the rest goes through the slabs (a plan of item rates alone needs no slabs).
+ */
 function apiComPlan_(p, user) {
-  var x = p.id ? Store.get('sales.commission_plan', p.id) : null, errs = [], a = dtDateIn_(p.from), b = p.to ? dtDateIn_(p.to) : '', ok = {}, sl = (p.slabs || []).filter(function (s) { return String(s.pct === undefined ? '' : s.pct) !== ''; }).map(function (s) { return { from: Ledger.r2(dtPrNo_(s.from)), pct: dtPrNo_(s.pct) }; }).sort(function (m, n) { return m.from - n.from; }), seen = {}; if (p.id && (!x || x.company_id !== user.companyId)) throw new DtError('not_found', 'Not found'); dtComUsers_(user).forEach(function (u) { ok[u.id] = u.name; });
-  var ids = (p.people || []).filter(function (u) { return ok[u]; }); if (!String(p.name || '').trim()) errs.push({ field: 'name', message: 'msg.required' }); if (!ids.length) errs.push({ field: 'people', message: 'Pick a person' }); if (['billed', 'collected'].indexOf(p.basis) < 0) errs.push({ field: 'basis', message: 'msg.required' }); if (['whole', 'parts'].indexOf(p.way) < 0) errs.push({ field: 'way', message: 'msg.required' }); if (!a || a === 'bad') errs.push({ field: 'from', message: 'Pick a date' }); if (b === 'bad' || (b && a && a !== 'bad' && b < a)) errs.push({ field: 'to', message: 'Pick a date' });
-  if (!sl.length) errs.push({ field: 'slabs', message: 'Enter a rate' }); sl.forEach(function (s) { if (s.pct < 0 || s.pct > 50 || s.from < 0 || seen[s.from]) errs.push({ field: 'slabs', message: 'Each amount once, rates 0 to 50 %' }); seen[s.from] = true; });
-  if (!errs.length) Store.find('sales.commission_plan', function (z) { return z.company_id === user.companyId && z.id !== (x && x.id); }).forEach(function (z) { if ((z.valid_to && dtDay_(z.valid_to) < a) || (b && dtDay_(z.valid_from) > b)) return; dtWkJson_(z.user_ids).forEach(function (u) { if (ids.indexOf(u) >= 0) errs.push({ field: 'people', message: ok[u] + ' is already in ' + z.name }); }); });
+  var x = p.id ? Store.get('sales.commission_plan', p.id) : null, errs = [], a = dtDateIn_(p.from), b = p.to ? dtDateIn_(p.to) : '', ok = {}, okA = {}, seen = {};
+  if (p.id && (!x || x.company_id !== user.companyId)) throw new DtError('not_found', 'Not found');
+  var sl = (p.slabs || []).filter(function (s) { return String(s.pct === undefined || s.pct === null ? '' : s.pct) !== ''; }).map(function (s) { return { from: Ledger.r2(dtPrNo_(s.from)), pct: dtPrNo_(s.pct) }; }).sort(function (m, n) { return m.from - n.from; });
+  dtComUsers_(user).forEach(function (u) { ok[u.id] = u.name; }); dtComAgents_(user).forEach(function (u) { okA[u.id] = u.name; });
+  var ids = (p.people || []).filter(function (u) { return ok[u]; }), ags = (p.agents || []).filter(function (u) { return okA[u]; }), rs = [], rseen = {};
+  (p.itemRates || []).forEach(function (r, i) {
+    var kind = r.kind === 'category' ? 'category' : 'item', pct = dtPrNo_(r.pct), row = r.id ? Store.get(kind === 'item' ? 'mdm.item' : 'mdm.item_category', r.id) : null;
+    if (!r.id && String(r.pct === undefined ? '' : r.pct) === '') return;
+    if (!row || row.company_id !== user.companyId) errs.push({ field: 'rate' + i, message: 'Pick the item or category' });
+    else if (rseen[kind + r.id]) errs.push({ field: 'rate' + i, message: row.name + ' is there twice' });
+    else if (!(pct >= 0 && pct <= 50) || String(r.pct) === '') errs.push({ field: 'rate' + i, message: row.name + ': a rate of 0 to 50 %' });
+    else { rseen[kind + r.id] = 1; rs.push({ kind: kind, id: r.id, pct: pct }); }
+  });
+  if (!String(p.name || '').trim()) errs.push({ field: 'name', message: 'msg.required' });
+  if (!ids.length && !ags.length) errs.push({ field: 'people', message: 'Pick a person or an agent' });
+  if (['billed', 'collected'].indexOf(p.basis) < 0) errs.push({ field: 'basis', message: 'msg.required' });
+  if (['whole', 'parts'].indexOf(p.way) < 0) errs.push({ field: 'way', message: 'msg.required' });
+  if (!a || a === 'bad') errs.push({ field: 'from', message: 'Pick a date' });
+  if (b === 'bad' || (b && a && a !== 'bad' && b < a)) errs.push({ field: 'to', message: 'On or after the start' });
+  if (!sl.length && !rs.length) errs.push({ field: 'slabs', message: 'Enter a rate' });
+  sl.forEach(function (s) { if (s.pct < 0 || s.pct > 50 || s.from < 0 || seen[s.from]) errs.push({ field: 'slabs', message: 'Each amount once, rates 0 to 50 %' }); seen[s.from] = true; });
+  if (!errs.length) Store.find('sales.commission_plan', function (z) { return z.company_id === user.companyId && z.id !== (x && x.id); }).forEach(function (z) {
+    if ((z.valid_to && dtDay_(z.valid_to) < a) || (b && dtDay_(z.valid_from) > b)) return;
+    dtWkJson_(z.user_ids).forEach(function (u) { if (ids.indexOf(u) >= 0) errs.push({ field: 'people', message: ok[u] + ' is already in ' + z.name }); });
+    dtWkJson_(z.agent_party_ids).forEach(function (u) { if (ags.indexOf(u) >= 0) errs.push({ field: 'agents', message: okA[u] + ' is already in ' + z.name }); });
+  });
   if (errs.length) throw new DtError('invalid', 'invalid', errs.slice(0, 5));
-  Tx.run('commission_plan', user, function (tx) { var ch = { name: String(p.name).trim(), user_ids: ids, basis: p.basis, slab_way: p.way, valid_from: a, valid_to: b || '', slabs: sl }; if (x) tx.update('sales.commission_plan', x.id, ch, p.version); else tx.insert('sales.commission_plan', ch); }); return apiComHome_({}, user);
+  Tx.run('commission_plan', user, function (tx) { var ch = { name: String(p.name).trim(), user_ids: ids, agent_party_ids: ags, item_rates: rs, basis: p.basis, slab_way: p.way, valid_from: a, valid_to: b || '', slabs: sl }; if (x) tx.update('sales.commission_plan', x.id, ch, p.version); else tx.insert('sales.commission_plan', ch); });
+  return apiComHome_({}, user);
 }
 function dtComAmount_(base, slabs, way) { if (base <= 0) return 0; if (way === 'whole') { var s = slabs.filter(function (z) { return base >= z.from; }).pop(); return s ? Ledger.r2(base * s.pct / 100) : 0; } var t = 0; slabs.forEach(function (z, i) { var hi = i + 1 < slabs.length ? slabs[i + 1].from : Infinity, part = Math.min(base, hi) - z.from; if (part > 0) t += part * z.pct / 100; }); return Ledger.r2(t); }
 /** Whose sale an order is: setting commission.who = maker (who made the order) or salesperson (of the customer, else the maker). */
@@ -183,28 +216,60 @@ function dtComBase_(user, period, basis) {
   var from = {}; Store.find('fin.open_item', function (x) { return x.kind === 'receipt'; }).forEach(function (x) { from[x.id] = true; });
   Store.find('fin.allocation', function (a) { return oi[a.to_open_item_id] && from[a.from_open_item_id] && inM(a.allocated_on); }).forEach(function (a) { var i = oi[a.to_open_item_id]; add(i, dtNum_(i.grand_total) ? dtNum_(a.amount) * dtNum_(i.taxable_value) / dtNum_(i.grand_total) : 0); }); return out;
 }
-/** comm.calc {period}: the month's run, worked out again while it is a draft. Adjustments by hand stay. */
+/** comm.calc {period}: the month's run, worked out again while it is a draft. Adjustments by hand stay. Drop 19.71: agents and item rates. */
 function apiComCalc_(p, user) {
   var per = String(p.period || ''), now = dtYmd_(dtDay_()).slice(0, 7); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(per) || per >= now) throw new DtError('invalid', 'invalid', [{ field: 'period', message: 'Pick a month that is over' }]);
   var r = Store.find('sales.commission_run', function (x) { return x.company_id === user.companyId && x.period === per && x.status !== 'cancelled'; })[0]; if (r && r.status !== 'draft') throw new DtError('invalid', 'This month is already ' + r.status);
-  var y = Number(per.slice(0, 4)), m = Number(per.slice(5)), a = new Date(y, m - 1, 1), z = new Date(y, m, 0), rows = [], cache = {}; Store.find('sales.commission_plan', function (x) { return x.company_id === user.companyId && dtDay_(x.valid_from) <= z && (!x.valid_to || dtDay_(x.valid_to) >= a); }).forEach(function (x) { var base = cache[x.basis] = cache[x.basis] || dtComBase_(user, per, x.basis); dtWkJson_(x.user_ids).forEach(function (u) { rows.push({ user_id: u, plan_id: x.id, base: base[u] || 0, amount: dtComAmount_(base[u] || 0, dtComSlabs_(x), x.slab_way) }); }); }); if (!rows.length) throw new DtError('invalid', 'No plan for this month'); var id;
-  Tx.run('commission_calc', user, function (tx) { var old = {}; if (r) Store.find('sales.commission_line', function (l) { return l.commission_run_id === r.id; }).forEach(function (l) { old[l.user_id] = l; tx.update('sales.commission_line', l.id, { deleted_at: new Date() }); }); var tot = 0; id = r ? r.id : tx.insert('sales.commission_run', { period: per, status: 'draft', total: 0 }).id; rows.forEach(function (x) { var o = old[x.user_id], adj = o ? dtNum_(o.adjust) : 0; tot = Ledger.r2(tot + x.amount + adj); tx.insert('sales.commission_line', { commission_run_id: id, user_id: x.user_id, commission_plan_id: x.plan_id, base: x.base, amount: x.amount, adjust: adj, adjust_note: o ? o.adjust_note || '' : '' }); }); tx.update('sales.commission_run', id, { total: tot, worked_by: user.id }); });
+  var y = Number(per.slice(0, 4)), m = Number(per.slice(5)), a = new Date(y, m - 1, 1), z = new Date(y, m, 0), rows = [], who = dtComWho_(user), byAgent = function (o) { return o.agent_party_id || ''; };
+  Store.find('sales.commission_plan', function (x) { return x.company_id === user.companyId && dtDay_(x.valid_from) <= z && (!x.valid_to || dtDay_(x.valid_to) >= a); }).forEach(function (x) {
+    var rateOf = dtComRateOf_(dtComRates_(x)), users = dtWkJson_(x.user_ids), ags = dtWkJson_(x.agent_party_ids);
+    if (users.length) { var bu = dtComBase2_(user, per, x.basis, who, rateOf); users.forEach(function (u) { var c = dtComOf_(bu[u], x); rows.push({ key: u, user_id: u, agent: '', plan_id: x.id, c: c }); }); }
+    if (ags.length) { var ba = dtComBase2_(user, per, x.basis, byAgent, rateOf); ags.forEach(function (g) { var c = dtComOf_(ba[g], x); rows.push({ key: 'a:' + g, user_id: '', agent: g, plan_id: x.id, c: c }); }); }
+  });
+  if (!rows.length) throw new DtError('invalid', 'No plan for this month'); var id;
+  Tx.run('commission_calc', user, function (tx) {
+    var old = {}; if (r) Store.find('sales.commission_line', function (l) { return l.commission_run_id === r.id; }).forEach(function (l) { old[l.agent_party_id ? 'a:' + l.agent_party_id : l.user_id] = l; tx.update('sales.commission_line', l.id, { deleted_at: new Date() }); });
+    var tot = 0, ag = 0; id = r ? r.id : tx.insert('sales.commission_run', { period: per, status: 'draft', total: 0, agent_total: 0 }).id;
+    rows.forEach(function (x) {
+      var o = old[x.key], adj = o ? dtNum_(o.adjust) : 0, t = Ledger.r2(x.c.amount + adj); tot = Ledger.r2(tot + t); if (x.agent) ag = Ledger.r2(ag + t);
+      tx.insert('sales.commission_line', { commission_run_id: id, user_id: x.user_id, agent_party_id: x.agent, commission_plan_id: x.plan_id, base: x.c.base, item_base: x.c.itemBase, item_amount: x.c.itemAmt, amount: x.c.amount, adjust: adj, adjust_note: o ? o.adjust_note || '' : '' });
+    });
+    tx.update('sales.commission_run', id, { total: tot, agent_total: ag, worked_by: user.id });
+  });
   return apiComRun_({ id: id }, user);
 }
 function dtComRunOf_(id, user) { var r = Store.get('sales.commission_run', id); if (!r || r.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); return r; }
 function apiComRun_(p, user) {
   var r = dtComRunOf_(p.id, user), names = dtNames_(), banks = user.can('fin.payment.create') ? Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).map(function (b) { return { id: b.id, name: (Store.get('mdm.ledger', b.ledger_id) || {}).name || b.bank_name }; }) : [];
-  return { id: r.id, version: r.version, period: r.period, status: r.status, total: dtNum_(r.total), by: names[r.worked_by] || '', approvedBy: names[r.approved_by] || '', paidOn: r.paid_on ? dtYmd_(r.paid_on) : '', banks: banks, today: dtYmd_(dtDay_()), lines: Store.find('sales.commission_line', function (l) { return l.commission_run_id === r.id; }).map(function (l) { return { id: l.id, who: names[l.user_id] || '', plan: (Store.get('sales.commission_plan', l.commission_plan_id) || {}).name || '', base: dtNum_(l.base), amount: dtNum_(l.amount), adjust: dtNum_(l.adjust), note: l.adjust_note || '', total: Ledger.r2(dtNum_(l.amount) + dtNum_(l.adjust)) }; }).sort(function (a, b) { return a.who.localeCompare(b.who); }), can: { edit: r.status === 'draft' && user.can('sales.commission_run.create'), approve: r.status === 'draft' && user.can('sales.commission_run.approve') && r.worked_by !== user.id, pay: r.status === 'approved' && user.can('fin.payment.create') } };
+  var lines = Store.find('sales.commission_line', function (l) { return l.commission_run_id === r.id; }).map(function (l) {
+    var vo = l.voucher_id ? Store.get('fin.voucher', l.voucher_id) : null;
+    return { id: l.id, who: l.agent_party_id ? dtParty_(l.agent_party_id).name || '' : names[l.user_id] || '', agent: !!l.agent_party_id, plan: (Store.get('sales.commission_plan', l.commission_plan_id) || {}).name || '',
+      base: dtNum_(l.base), itemBase: dtNum_(l.item_base), itemAmount: dtNum_(l.item_amount), amount: dtNum_(l.amount), adjust: dtNum_(l.adjust), note: l.adjust_note || '', total: Ledger.r2(dtNum_(l.amount) + dtNum_(l.adjust)),
+      voucher: vo ? { id: vo.id, no: vo.voucher_no, status: vo.status } : null };
+  }).sort(function (a, b) { return (a.agent ? 1 : 0) - (b.agent ? 1 : 0) || a.who.localeCompare(b.who); });
+  var agentTotal = dtNum_(r.agent_total);
+  return { id: r.id, version: r.version, period: r.period, status: r.status, total: dtNum_(r.total), agentTotal: agentTotal, staffTotal: Ledger.r2(dtNum_(r.total) - agentTotal), by: names[r.worked_by] || '', approvedBy: names[r.approved_by] || '', paidOn: r.paid_on ? dtYmd_(r.paid_on) : '', banks: banks, today: dtYmd_(dtDay_()), lines: lines,
+    can: { edit: r.status === 'draft' && user.can('sales.commission_run.create'), approve: r.status === 'draft' && user.can('sales.commission_run.approve') && r.worked_by !== user.id, pay: r.status === 'approved' && user.can('fin.payment.create') && Ledger.r2(dtNum_(r.total) - agentTotal) > 0,
+      bills: r.status !== 'draft' && r.status !== 'cancelled' && lines.some(function (l) { return l.agent && !l.voucher && l.total > 0; }) && user.can('fin.voucher.create') } };
 }
-function apiComAdjust_(p, user) { var l = Store.get('sales.commission_line', p.lineId), r = l ? dtComRunOf_(l.commission_run_id, user) : null, v = Ledger.r2(dtPrNo_(p.adjust)), note = String(p.note || '').trim(); if (!r || r.status !== 'draft') throw new DtError('invalid', 'This month is not a draft'); if (v && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]); if (dtNum_(l.amount) + v < 0) throw new DtError('invalid', 'invalid', [{ field: 'adjust', message: 'It can\'t go below 0' }]); Tx.run('commission_adjust', user, function (tx) { tx.update('sales.commission_line', l.id, { adjust: v, adjust_note: v ? note : '' }); tx.update('sales.commission_run', r.id, { total: Ledger.r2(dtNum_(r.total) - dtNum_(l.adjust) + v), worked_by: user.id }, p.version); }); return apiComRun_({ id: r.id }, user); }
+function apiComAdjust_(p, user) { var l = Store.get('sales.commission_line', p.lineId), r = l ? dtComRunOf_(l.commission_run_id, user) : null, v = Ledger.r2(dtPrNo_(p.adjust)), note = String(p.note || '').trim(); if (!r || r.status !== 'draft') throw new DtError('invalid', 'This month is not a draft'); if (v && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]); if (dtNum_(l.amount) + v < 0) throw new DtError('invalid', 'invalid', [{ field: 'adjust', message: 'It can\'t go below 0' }]); Tx.run('commission_adjust', user, function (tx) { tx.update('sales.commission_line', l.id, { adjust: v, adjust_note: v ? note : '' }); var ch = { total: Ledger.r2(dtNum_(r.total) - dtNum_(l.adjust) + v), worked_by: user.id }; if (l.agent_party_id) ch.agent_total = Ledger.r2(dtNum_(r.agent_total) - dtNum_(l.adjust) + v); tx.update('sales.commission_run', r.id, ch, p.version); }); return apiComRun_({ id: r.id }, user); }
 function apiComApprove_(p, user) {
-  var r = dtComRunOf_(p.id, user), t = dtNum_(r.total); if (r.status !== 'draft') throw new DtError('invalid', 'This month is already ' + r.status); if (r.worked_by === user.id) throw new DtError('sod', 'Someone else approves it');
-  Tx.run('commission_approve', user, function (tx) { var ch = { status: 'approved', approved_by: user.id, approved_at: new Date() }; if (t > 0) ch.journal_entry_id = Ledger.post(tx, user, { voucherType: 'journal', date: dtDay_(), sourceTable: 'sales.commission_run', sourceId: r.id, module: 'C1', narration: 'Commission ' + r.period, lines: [{ ledger_id: Ledger.setting(user, 'ledger.commission'), debit: t }, { ledger_id: Ledger.setting(user, 'ledger.commission_payable'), credit: t }] }).id; tx.update('sales.commission_run', r.id, ch, p.version); tx.log('sales.commission_run', r.id, 'approve', ''); Store.find('sales.commission_line', function (l) { return l.commission_run_id === r.id; }).forEach(function (l) { dtNotify_(tx, l.user_id, 'Your commission for ' + r.period + ' is approved: ₹' + Ledger.r2(dtNum_(l.amount) + dtNum_(l.adjust)).toFixed(2), 'commission'); }); });
-  return apiComRun_({ id: r.id }, user);
+  var r = dtComRunOf_(p.id, user), t = Ledger.r2(dtNum_(r.total) - dtNum_(r.agent_total)); if (r.status !== 'draft') throw new DtError('invalid', 'This month is already ' + r.status); if (r.worked_by === user.id) throw new DtError('sod', 'Someone else approves it');
+  Tx.run('commission_approve', user, function (tx) {
+    var ch = { status: 'approved', approved_by: user.id, approved_at: new Date() };
+    if (t > 0) ch.journal_entry_id = Ledger.post(tx, user, { voucherType: 'journal', date: dtDay_(), sourceTable: 'sales.commission_run', sourceId: r.id, module: 'C1', narration: 'Commission ' + r.period, lines: [{ ledger_id: Ledger.setting(user, 'ledger.commission'), debit: t }, { ledger_id: Ledger.setting(user, 'ledger.commission_payable'), credit: t }] }).id;
+    tx.update('sales.commission_run', r.id, ch, p.version); tx.log('sales.commission_run', r.id, 'approve', '');
+    Store.find('sales.commission_line', function (l) { return l.commission_run_id === r.id && l.user_id; }).forEach(function (l) { dtNotify_(tx, l.user_id, 'Your commission for ' + r.period + ' is approved: ₹' + Ledger.r2(dtNum_(l.amount) + dtNum_(l.adjust)).toFixed(2), 'commission'); });
+  });
+  var out = apiComRun_({ id: r.id }, user);
+  if (dtNum_(r.agent_total) > 0 && user.can('fin.voucher.create')) { out.agentBills = dtComAgentBills_(Store.get('sales.commission_run', r.id), user); out = Object.assign(apiComRun_({ id: r.id }, user), { agentBills: out.agentBills }); }
+  return out;
 }
+/** comm.agentBills {id}: the agents' draft expense bills of an approved month (when the approver could not make them). */
+function apiComAgentBillsMake_(p, user) { var r = dtComRunOf_(p.id, user); if (['approved', 'paid'].indexOf(r.status) < 0) throw new DtError('invalid', 'This month is ' + r.status); var b = dtComAgentBills_(r, user); return Object.assign(apiComRun_({ id: r.id }, user), { agentBills: b }); }
 function apiComDrop_(p, user) { var r = dtComRunOf_(p.id, user); if (r.status !== 'draft') throw new DtError('invalid', 'This month is already ' + r.status); Tx.run('commission_drop', user, function (tx) { tx.update('sales.commission_run', r.id, { status: 'cancelled' }, p.version); }); return apiComHome_({}, user); }
 function apiComPay_(p, user) {
-  var r = dtComRunOf_(p.id, user), b = Store.get('mdm.bank_account', p.bankId), d = p.date ? dtDateIn_(p.date) : dtDay_(), errs = [], t = dtNum_(r.total); if (r.status !== 'approved') throw new DtError('invalid', 'This month is ' + r.status); if (!b || b.company_id !== user.companyId) errs.push({ field: 'bankId', message: 'Pick a bank account' }); if (d === 'bad' || d > dtDay_()) errs.push({ field: 'date', message: 'A day up to today' }); if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var r = dtComRunOf_(p.id, user), b = Store.get('mdm.bank_account', p.bankId), d = p.date ? dtDateIn_(p.date) : dtDay_(), errs = [], t = Ledger.r2(dtNum_(r.total) - dtNum_(r.agent_total));   // agents are paid through their expense bills if (r.status !== 'approved') throw new DtError('invalid', 'This month is ' + r.status); if (!b || b.company_id !== user.companyId) errs.push({ field: 'bankId', message: 'Pick a bank account' }); if (d === 'bad' || d > dtDay_()) errs.push({ field: 'date', message: 'A day up to today' }); if (errs.length) throw new DtError('invalid', 'invalid', errs);
   Tx.run('commission_pay', user, function (tx) { var ch = { status: 'paid', paid_on: d, pay_reference: String(p.ref || '').trim() }; if (t > 0) ch.pay_journal_id = Ledger.post(tx, user, { voucherType: 'payment', date: d, sourceTable: 'sales.commission_run.paid', sourceId: r.id, module: 'C5', narration: 'Commission paid ' + r.period + (p.ref ? ' · ' + p.ref : ''), lines: [{ ledger_id: Ledger.setting(user, 'ledger.commission_payable'), debit: t }, { ledger_id: b.ledger_id, credit: t }] }).id; tx.update('sales.commission_run', r.id, ch, p.version); });
   return apiComRun_({ id: r.id }, user);
 }
@@ -212,7 +277,81 @@ function apiComPay_(p, user) {
 function apiComMine_(p, user) {
   var per = dtYmd_(dtDay_()).slice(0, 7), out = { rows: [], now: null }; if (!Config.has('sales.commission_plan') || (user.modules && user.modules.COM === false)) return out;
   Store.find('sales.commission_line', function (l) { return l.user_id === user.id; }).forEach(function (l) { var r = Store.get('sales.commission_run', l.commission_run_id) || {}; if (['approved', 'paid'].indexOf(r.status) >= 0) out.rows.push({ period: r.period, base: dtNum_(l.base), total: Ledger.r2(dtNum_(l.amount) + dtNum_(l.adjust)), status: r.status, note: l.adjust_note || '' }); }); out.rows.sort(function (a, b) { return a.period < b.period ? 1 : -1; });
-  var x = Store.find('sales.commission_plan', function (z) { return z.company_id === user.companyId && dtWkJson_(z.user_ids).indexOf(user.id) >= 0 && dtDay_(z.valid_from) <= dtDay_() && (!z.valid_to || dtDay_(z.valid_to) >= dtDay_()); })[0]; if (x) { var base = dtComBase_(user, per, x.basis)[user.id] || 0; out.now = { period: per, basis: x.basis, way: x.slab_way, slabs: dtComSlabs_(x), base: base, amount: dtComAmount_(base, dtComSlabs_(x), x.slab_way) }; }
+  var x = Store.find('sales.commission_plan', function (z) { return z.company_id === user.companyId && dtWkJson_(z.user_ids).indexOf(user.id) >= 0 && dtDay_(z.valid_from) <= dtDay_() && (!z.valid_to || dtDay_(z.valid_to) >= dtDay_()); })[0]; if (x) { var cm = dtComOf_(dtComBase2_(user, per, x.basis, dtComWho_(user), dtComRateOf_(dtComRates_(x)))[user.id], x); out.now = { period: per, basis: x.basis, way: x.slab_way, slabs: dtComSlabs_(x), base: cm.base, amount: cm.amount, itemRates: dtComOf_ && dtComRates_(x).length > 0 }; }
   return out;
 }
 function dtComTile_(user) { if (user.can('sales.commission_run.view')) return true; return Config.has('sales.commission_plan') && Store.find('sales.commission_plan', function (z) { return z.company_id === user.companyId && dtWkJson_(z.user_ids).indexOf(user.id) >= 0; }).length > 0; }
+/* ---------------------------------------------------------------- Drop 19.71: outside agents and rates by item */
+/** Agents a plan may pay: parties that are vendors and not stopped. */
+function dtComAgents_(user) {
+  return Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && ['blacklisted', 'suspended', 'inactive', 'blocked'].indexOf(v.status) < 0; })
+    .map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }).filter(function (x) { return x.name; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+}
+function dtComRates_(x) { return dtWkJson_(x.item_rates).map(function (r) { return { kind: r.kind === 'category' ? 'category' : 'item', id: r.id, pct: dtNum_(r.pct) }; }); }
+/** itemId → its rate in the plan (the item's own, else its category's or a category above it), or null for the slabs. */
+function dtComRateOf_(rates) {
+  if (!rates.length) return function () { return null; };
+  var it = {}, ca = {}, memo = {}; rates.forEach(function (r) { (r.kind === 'item' ? it : ca)[r.id] = r.pct; });
+  return function (itemId) {
+    if (itemId in memo) return memo[itemId];
+    var out = null; if (it[itemId] !== undefined) out = it[itemId];
+    else { var i = Store.get('mdm.item', itemId), c = i ? i.item_category_id : '', n = 0; while (c && n++ < 12) { if (ca[c] !== undefined) { out = ca[c]; break; } c = (Store.get('mdm.item_category', c) || {}).parent_id; } }
+    return (memo[itemId] = out);
+  };
+}
+/**
+ * {key: {rest, itemBase, itemAmt}} of a month, line by line: keyOf(order) says whose sale an order is (a person, or the order's agent);
+ * a line whose item has a rate in the plan earns that rate (itemAmt); the rest goes through the slabs. Billed: bill lines less credit
+ * note lines; collected: what was set against the bills, shared over their lines before tax.
+ */
+function dtComBase2_(user, period, basis, keyOf, rateOf) {
+  var inv = {}, out = {}, inM = function (d) { return d && dtYmd_(dtDay_(d)).slice(0, 7) === period; }, lines = {}, okey = {};
+  Store.withArchive(function () {
+    Store.find('sales.invoice', function (i) { return i.company_id === user.companyId && i.status === 'issued'; }).forEach(function (i) { inv[i.id] = i; });
+    Store.find('sales.invoice_line', function (l) { return inv[l.invoice_id]; }).forEach(function (l) { (lines[l.invoice_id] = lines[l.invoice_id] || []).push(l); });
+  });
+  var keyOfInv = function (i) { if (!(i.id in okey)) { var o = Store.get('sales.sales_order', i.sales_order_id); okey[i.id] = o ? keyOf(o) || '' : ''; } return okey[i.id]; };
+  var add = function (k, t, itemId) {
+    if (!k || !t) return; var o = out[k] = out[k] || { rest: 0, itemBase: 0, itemAmt: 0 }, r = rateOf(itemId);
+    if (r === null || r === undefined) o.rest += t; else { o.itemBase += t; o.itemAmt += t * r / 100; }
+  };
+  var spread = function (i, amt) {   // amt before tax over the bill's lines by their share
+    var ls = lines[i.id] || [], tot = dtNum_(i.taxable_value); if (!ls.length || !tot) { add(keyOfInv(i), amt, ''); return; }
+    ls.forEach(function (l) { add(keyOfInv(i), amt * dtNum_(l.taxable_value) / tot, l.item_id); });
+  };
+  if (basis === 'billed') {
+    Object.keys(inv).forEach(function (k) { var i = inv[k]; if (inM(i.invoice_date)) (lines[k] || []).forEach(function (l) { add(keyOfInv(i), dtNum_(l.taxable_value), l.item_id); }); });
+    var cns = {}; Store.find('sales.credit_note', function (c) { return c.company_id === user.companyId && c.status === 'posted' && inM(c.credit_date) && inv[c.invoice_id]; }).forEach(function (c) { cns[c.id] = c; });
+    var cl = {}; Store.find('sales.credit_note_line', function (l) { return cns[l.credit_note_id]; }).forEach(function (l) { (cl[l.credit_note_id] = cl[l.credit_note_id] || []).push(l); });
+    Object.keys(cns).forEach(function (k) { var c = cns[k], i = inv[c.invoice_id]; if (cl[k] && cl[k].length) cl[k].forEach(function (l) { add(keyOfInv(i), -dtNum_(l.taxable_value), l.item_id); }); else spread(i, -dtNum_(c.taxable_value)); });
+  } else {
+    var byNo = {}, oi = {}, from = {}; Object.keys(inv).forEach(function (k) { byNo[inv[k].invoice_no] = inv[k]; });
+    Store.find('fin.open_item', function (x) { return x.company_id === user.companyId && x.kind === 'invoice' && x.side === 'receivable' && byNo[x.document_no]; }).forEach(function (x) { oi[x.id] = byNo[x.document_no]; });
+    Store.find('fin.open_item', function (x) { return x.kind === 'receipt'; }).forEach(function (x) { from[x.id] = true; });
+    Store.find('fin.allocation', function (a) { return oi[a.to_open_item_id] && from[a.from_open_item_id] && inM(a.allocated_on) && !a.deleted_at; }).forEach(function (a) { var i = oi[a.to_open_item_id]; if (dtNum_(i.grand_total)) spread(i, dtNum_(a.amount) * dtNum_(i.taxable_value) / dtNum_(i.grand_total)); });
+  }
+  Object.keys(out).forEach(function (k) { var o = out[k]; o.rest = Ledger.r2(o.rest); o.itemBase = Ledger.r2(o.itemBase); o.itemAmt = Ledger.r2(o.itemAmt); });
+  return out;
+}
+/** The amount of one person or agent on a plan: the slabs on the rest, plus the item rates. */
+function dtComOf_(b, x) { b = b || { rest: 0, itemBase: 0, itemAmt: 0 }; return { base: Ledger.r2(b.rest + b.itemBase), itemBase: b.itemBase, itemAmt: b.itemAmt, amount: Ledger.r2(dtComAmount_(b.rest, dtComSlabs_(x), x.slab_way) + b.itemAmt) }; }
+/**
+ * After a month with agents is approved: each agent's commission becomes a draft expense bill to the agent (ledger Sales commission,
+ * SAC 996111, GST 18 % when the agent has a GSTIN, the agent's TDS code), for Accounts to check and post as any expense bill.
+ */
+function dtComAgentBills_(r, user) {
+  var made = [], errs = [], gst = typeof dtGstCodeAt_ === 'function' ? dtGstCodeAt_(18) : null;
+  Store.find('sales.commission_line', function (l) { return l.commission_run_id === r.id && l.agent_party_id && !l.voucher_id; }).forEach(function (l) {
+    var t = Ledger.r2(dtNum_(l.amount) + dtNum_(l.adjust)); if (t <= 0) return;
+    var pt = dtParty_(l.agent_party_id), v = dtVendorByParty_(l.agent_party_id) || {};
+    try {
+      var vo = apiVoucherSave_({ kind: 'expense_bill', voucher_date: dtYmd_(dtDay_()), narration: 'Commission ' + r.period + ' to ' + pt.name + ' on sales to its customers', party_id: l.agent_party_id,
+        vendor_bill_no: 'COM/' + r.period, vendor_bill_date: dtYmd_(dtDay_()), tds_tax_code_id: v.tds_tax_code_id || '',
+        lines: [{ ledger_id: Ledger.setting(user, 'ledger.commission'), amount: t, tax_code_id: pt.gstin && gst ? gst.id : '', hsn_sac: '996111', narration: 'Commission ' + r.period }] }, user);
+      var id = (vo && (vo.voucher || vo).id) || '';
+      if (id) Tx.run('commission_agent_bill', user, function (tx) { tx.update('sales.commission_line', l.id, { voucher_id: id }); });
+      made.push(pt.name);
+    } catch (e) { errs.push(pt.name + ': ' + (e.errors && e.errors[0] ? e.errors[0].message : e.message)); }
+  });
+  return { made: made, errors: errs };
+}

@@ -319,7 +319,7 @@ function apiOrderSave_(p, user) {
   var res = {};
   Tx.run(before ? 'order_edit' : 'order_create', user, function (tx) {
     var ch = { order_date: date, order_type: 'standard', customer_party_id: cust.party_id, customer_po_no: p.customer_po_no || '', ship_from_location_id: dtDefaultLoc_(user),
-      shipping_address_id: (ship || bill).id, payment_term_id: cust.payment_term_id, salesperson_employee_id: cust.salesperson_employee_id || '',
+      shipping_address_id: (ship || bill).id, payment_term_id: cust.payment_term_id, salesperson_employee_id: cust.salesperson_employee_id || '', agent_party_id: cust.agent_party_id || '',
       taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, credit_check: 'not_required', status: 'draft', tax_inclusive: !!p.tax_inclusive,
       currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(fxAmt.reduce(function (s, x) { return s + x; }, 0) + priced.tax / fx.rate) : '',
       quotation_id: before ? (before.quotation_id || '') : quote ? quote.id : '', ic_po_id: before ? (before.ic_po_id || '') : icPo };

@@ -93,6 +93,7 @@ function dtPartyLookups_(user) {
     creditGroups: Config.has('mdm.credit_group') ? Store.find('mdm.credit_group', function (g) { return g.company_id === user.companyId && g.status !== 'inactive'; }).map(function (g) { return { id: g.id, name: g.name, limit: dtNum_(g.credit_limit) }; }) : [],   // Drop 17.8
     tdsCodes: dtTdsCodes_(user), tdsOn: Config.setting(user.companyId, 'tds.enabled', 'no') === 'yes', expOn: mods.EXP !== false && mods.X1 !== false,
     priceLists: Store.find('mdm.price_list', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
+    agents: user.modules && user.modules.COM === false ? [] : Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && ['blacklisted', 'suspended', 'inactive', 'blocked'].indexOf(v.status) < 0; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }).filter(function (x) { return x.name; }).sort(function (a, b) { return a.name.localeCompare(b.name); }),   // Drop 19.71
     salespeople: Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status === 'active'; }).map(function (e) { return { id: e.id, name: e.display_name }; }),
     can: {
       customer: mods.C3 !== false && (user.can('mdm.customer.create') || user.can('mdm.customer.edit')),
@@ -134,7 +135,7 @@ function apiPartyGet_(p, user) {
         mobile: mine(points.filter(function (x) { return x.party_contact_id === k.id && x.channel !== 'email'; })[0] || {}),
         email: mine(points.filter(function (x) { return x.party_contact_id === k.id && x.channel === 'email'; })[0] || {}) };
     }),
-    customer: c ? { id: c.id, version: c.version, segment: c.segment, salesperson_employee_id: c.salesperson_employee_id, price_list_id: c.price_list_id, status: c.status,
+    customer: c ? { id: c.id, version: c.version, segment: c.segment, salesperson_employee_id: c.salesperson_employee_id, agent_party_id: c.agent_party_id || '', price_list_id: c.price_list_id, status: c.status,
       credit_limit: c.credit_limit, credit_group_id: c.credit_group_id || '', payment_term_id: c.payment_term_id, credit_status: c.credit_status, min_shelf_life_pct: c.min_shelf_life_pct === undefined || c.min_shelf_life_pct === null ? '' : c.min_shelf_life_pct } : null,
     vendor: v ? { id: v.id, version: v.version, vendor_category: v.vendor_category, status: v.status, payment_term_id: v.payment_term_id, tds_section: v.tds_section, tds_tax_code_id: v.tds_tax_code_id || '',
       tds_lower_rate: v.tds_lower_rate === '' || v.tds_lower_rate == null ? '' : dtNum_(v.tds_lower_rate), tds_lower_cert_no: v.tds_lower_cert_no || '', tds_lower_valid_to: v.tds_lower_valid_to || '' } : null
@@ -359,6 +360,9 @@ function apiPartySave_(p, user) {
     // customer role
     if (wantC && (oldC || p.isCustomer)) {
       var cc = { segment: c.segment || (oldC && oldC.segment) || (india ? 'retailer' : 'overseas_buyer'), salesperson_employee_id: c.salesperson_employee_id || '', price_list_id: c.price_list_id || '', status: L.customerStatus.indexOf(c.status) >= 0 ? c.status : 'active' };
+      // Drop 19.71: the outside agent who brought the customer (a vendor, not the party itself); kept as it is unless sent
+      if (c.agent_party_id !== undefined) { var ag = String(c.agent_party_id || ''); if (ag && (!dtVendorByParty_(ag) || (party && ag === party.id))) throw new DtError('invalid', 'invalid', [{ field: 'agent_party_id', message: 'Pick an agent set up as a vendor' }]); cc.agent_party_id = ag; }
+      else if (oldC) cc.agent_party_id = oldC.agent_party_id || '';
       // Drop 9.2: the least shelf life left a delivery to this customer may have (%); kept as it is unless sent
       if (c.min_shelf_life_pct !== undefined) { var ml = c.min_shelf_life_pct === '' || c.min_shelf_life_pct == null ? '' : Number(c.min_shelf_life_pct); if (ml !== '' && !(ml >= 0 && ml <= 100)) throw new DtError('invalid', 'invalid', [{ field: 'min_shelf_life_pct', message: 'Enter a % from 0 to 100' }]); cc.min_shelf_life_pct = ml; }
       if (L.can.credit) { cc.credit_limit = Number(c.credit_limit || 0); cc.credit_status = L.creditStatus.indexOf(c.credit_status) >= 0 ? c.credit_status : 'open'; if (c.payment_term_id) cc.payment_term_id = c.payment_term_id; if (c.credit_group_id !== undefined) cc.credit_group_id = dtCreditGroupIn_(user, c.credit_group_id); }

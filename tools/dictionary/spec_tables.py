@@ -363,6 +363,7 @@ t("mdm","customer","Customer role","D3","C3",True,False,"none","","branch",True,
  "party_id|uuid|Y|mdm.party||||Also the row's key: one customer row per party",
  "segment|text|Y||end_consumer,retailer,wholesaler,distributor,dealer,stockist,institution,government,overseas_buyer,e_commerce,contractor,manufacturer|||How the customer buys from us",
  "salesperson_employee_id|uuid||mdm.employee||||",
+ "agent_party_id|uuid||mdm.party||COM||Drop 19.71: the outside agent who brought the customer; new orders take it",
  "price_list_id|uuid||mdm.price_list||||",
  "source|text||||C9||",
  "default_shipping_address_id|uuid||mdm.party_address||||",
@@ -799,6 +800,7 @@ t("sales","sales_order","Sales order","D3","C3",True,True,"none","so_no","branch
  "currency_code|char(3)||||EXIM||Drop 11.4: blank = INR",
  "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit",
  "fx_total|numeric(18,2)||||EXIM||computed: total in the currency",
+ "agent_party_id|uuid||mdm.party||COM||Drop 19.71: the agent of the sale, from the customer when the order is made",
 ], unique="company_id,so_no")
 t("sales","so_line","Sales order line","D3","C3",True,True,"none","","branch",False,[
  "sales_order_id|uuid|Y|sales.sales_order||||",
@@ -3282,10 +3284,12 @@ t("sales","pos_bill","Counter sale","D3","POS",True,False,"none","","company",Fa
 ])
 t("sales","commission_plan","Commission plan","D3","COM",True,False,"none","","company",False,[
  "name|text|Y|||||Drop 16.3",
- "user_ids|jsonb|Y|||||",
+ "user_ids|jsonb||||||People in the plan",
+ "agent_party_ids|jsonb||||||Drop 19.71: outside agents (vendors) in the plan; they earn on the orders of their customers",
+ "item_rates|jsonb||||||Drop 19.71: [{kind: item | category, id, pct}]: those lines earn this rate; the rest goes through the slabs",
  "basis|text|Y||billed,collected|||Before tax",
  "slab_way|text|Y||whole,parts|||whole: the rate reached on all of it; parts: each rate on its part",
- "slabs|jsonb|Y|||||[{from, pct}]",
+ "slabs|jsonb||||||[{from, pct}]; blank for a plan of item rates only",
  "valid_from|date|Y|||||",
  "valid_to|date||||||",
 ])
@@ -3300,15 +3304,20 @@ t("sales","commission_run","Commission of a month","D3","COM",True,False,"none",
  "pay_reference|text||||||",
  "pay_journal_id|uuid||fin.journal_entry||||computed",
  "status|text|Y||draft,approved,paid,cancelled|||",
+ "agent_total|numeric(18,2)||||||Drop 19.71: computed: the part due to agents (paid through their expense bills, not with the staff's)",
 ])
 t("sales","commission_line","Commission of a person","D3","COM",True,False,"none","","own_or_approver",False,[
  "commission_run_id|uuid|Y|sales.commission_run||||",
- "user_id|uuid|Y|mdm.user||||",
+ "user_id|uuid||mdm.user||||The person (blank for an agent)",
+ "agent_party_id|uuid||mdm.party||||Drop 19.71: the agent",
  "commission_plan_id|uuid|Y|sales.commission_plan||||",
  "base|numeric(18,2)|Y|||||computed",
  "amount|numeric(18,2)|Y|||||computed",
  "adjust|numeric(18,2)|Y|||||By hand",
  "adjust_note|text||||||",
+ "item_base|numeric(18,2)||||||Drop 19.71: computed: sales of items with their own rate",
+ "item_amount|numeric(18,2)||||||Drop 19.71: computed: commission on them",
+ "voucher_id|uuid||fin.voucher||||Drop 19.71: the agent's draft expense bill",
 ])
 t("wf","record_doc","Document","D6","C11",True,False,"none","","company",False,[
  "title|text|Y|||||Drop 16.4",
