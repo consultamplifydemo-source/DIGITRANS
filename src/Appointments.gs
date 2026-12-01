@@ -71,7 +71,7 @@ function apiAptBook_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var phone = String(p.phone || '').replace(/[^0-9+]/g, '') || ((dtParty_(p.partyId).phone || '') + '');
   var row = { provider_id: pv.id, service_id: sv.id, customer_party_id: p.partyId, phone: phone, appt_on: d, start_time: p.at, minutes: dtNum_(sv.minutes), price: dtNum_(sv.price), note: String(p.note || '').trim() }, id = x ? x.id : null;
-  Tx.run(x ? 'appt_edit' : 'appt_create', user, function (tx) { if (x) tx.update('ops.appointment', x.id, row, p.version); else id = tx.insert('ops.appointment', Object.assign(row, { appt_no: Numbers.next(tx, user, 'appointment'), status: 'booked' })).id; });
+  Tx.run(x ? 'appt_edit' : 'appt_create', user, function (tx) { dtAptGuard_(row, x && x.id); if (x) tx.update('ops.appointment', x.id, row, p.version); else id = tx.insert('ops.appointment', Object.assign(row, { appt_no: Numbers.next(tx, user, 'appointment'), status: 'booked' })).id; });
   return dtAptRow_(Store.get('ops.appointment', id));
 }
 /** apt.move {id, version, to: arrived | done | no_show | cancelled, reason}: done bills the service as a draft order. */

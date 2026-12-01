@@ -16,7 +16,9 @@ function dtResOn_(user) { dtIndOn_(user, 'RES', 'ops.booking'); }
 function dtResSpan_(unit, from, to) { return { a: dtDay_(from), b: unit.basis === 'night' ? new Date(dtDay_(to).getTime() - 864e5) : dtDay_(to) }; }
 /** Nights or days to bill between two days. */
 function dtResCount_(unit, from, to) { var d = Math.round((dtDay_(to) - dtDay_(from)) / 864e5); return unit.basis === 'night' ? Math.max(1, d) : d + 1; }
-function dtResClash_(user, unit, from, to, notId) {
+function dtResClash_(user, unit, from, to, notId) { return dtResHeld_(unit, from, to, notId); }
+/** The first booking (provisional too) holding any of those days, or undefined. */
+function dtResHeld_(unit, from, to, notId) {
   var s = dtResSpan_(unit, from, to);
   return Store.find('ops.booking', function (b) { if (b.unit_id !== unit.id || b.id === notId || ['cancelled', 'no_show'].indexOf(b.status) >= 0) return false; var t = dtResSpan_(unit, b.from_on, b.to_on); return t.a <= s.b && s.a <= t.b; })[0];
 }
@@ -66,7 +68,7 @@ function apiResSave_(p, user) {
   var recId = x ? x.advance_receipt_id || '' : '';
   if (adv > 0) recId = apiReceiptCreate_({ partyId: p.partyId, amount: adv, mode: p.mode || 'cash', instrument_no: String(p.ref || '').trim() }, user).id;
   var row = { unit_id: u.id, customer_party_id: p.partyId, guest_name: String(p.guest || '').trim(), phone: String(p.phone || '').replace(/[^0-9+]/g, ''), guests: p.guests ? Math.round(dtPrNo_(p.guests)) : '', from_on: a, to_on: b, rate: Ledger.r2(rate), advance_receipt_id: recId, note: String(p.note || '').trim() }, id = x ? x.id : null;
-  Tx.run(x ? 'booking_edit' : 'booking_create', user, function (tx) { if (x) tx.update('ops.booking', x.id, row, p.version); else id = tx.insert('ops.booking', Object.assign(row, { booking_no: Numbers.next(tx, user, 'booking'), status: 'booked' })).id; });
+  Tx.run(x ? 'booking_edit' : 'booking_create', user, function (tx) { dtResGuard_(u, a, b, x && x.id); if (x) tx.update('ops.booking', x.id, row, p.version); else id = tx.insert('ops.booking', Object.assign(row, { booking_no: Numbers.next(tx, user, 'booking'), status: 'booked' })).id; });
   return apiResGet_({ id: id }, user);
 }
 function apiResGet_(p, user) { dtResOn_(user); var b = Store.get('ops.booking', p.id); if (!b || b.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); var r = dtResRow_(b); r.amount = Ledger.r2(r.count * r.rate); return r; }

@@ -69,3 +69,15 @@ function dtPortalBook_(what, p, sys) {
   if (what === 'home') return dtPortalBookHome_(p, sys, on);
   throw new DtError('not_found', 'Not found');
 }
+
+// ---------------- no overlaps: checked again inside the lock by every save that places a booking ----------------
+var BOOK_TAKEN_ = 'That time was just taken: pick another';
+/** Inside Tx.run: the provider's time is still free (provisional bookings hold it too); else refused. */
+function dtAptGuard_(row, notId) {
+  var s = dtAptMin_(row.start_time), e = s + dtNum_(row.minutes), on = dtYmd_(row.appt_on);
+  if (dtAptBusy_(row.provider_id, on, notId).some(function (x) { return s < x[1] && x[0] < e; })) throw new DtError('invalid', 'invalid', [{ field: 'at', message: BOOK_TAKEN_ }]);
+}
+/** Inside Tx.run: the unit's days are still free; else refused. */
+function dtResGuard_(unit, from, to, notId) {
+  if (dtResHeld_(unit, from, to, notId)) throw new DtError('invalid', 'invalid', [{ field: 'from', message: BOOK_TAKEN_ }]);
+}

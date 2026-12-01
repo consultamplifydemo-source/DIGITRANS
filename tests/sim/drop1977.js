@@ -37,4 +37,37 @@ check('while Online booking is off, the page says so', !api('portal.b.home', { t
 setS('book.online', 'yes');
 check('a wrong link shows nothing', !api('portal.b.home', { token: 'abc' }).ok);
 
+// ---------- Task 2: no overlaps, inside the lock
+const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(x => x.rate === 18).id;
+const svcItem = (name, sac) => { const i = ok(api('items.save', { kind: 'service', base_uom: 'NOS', tax_code_id: g18, name, hsn_sac: sac, rate: 1 }, dt), 'svc').item; ok(api('items.verifyTax', { id: i.id, version: Store.get('mdm.item', i.id).version }, tok.acct), 'v'); return i; };
+const consult = svcItem('Consultation', '999312'), stay = svcItem('Room stay', '996311');
+ok(api('apt.providerSave', { name: 'Dr Anita', days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], start: '09:00', end: '13:00' }, tok.exec), 'p');
+let h = ok(api('apt.serviceSave', { itemId: consult.id, minutes: 30, price: 500 }, tok.exec), 's');
+const pv = h.providers[0], sv = h.services[0];
+h = ok(api('res.unitSave', { name: 'Room 101', kind: 'room', basis: 'night', rate: 2500, capacity: 2, serviceItemId: stay.id }, tok.exec), 'u');
+const room = h.units[0];
+const sys = Jobs.sysUser(uMgr.company_id || Store.get('mdm.user', uMgr.id).company_id || Store.all('mdm.company')[0].id);
+const putProv = (row) => { let id; Tx.run('test_prov', sys, tx => { id = tx.insert(row.unit_id ? 'ops.booking' : 'ops.appointment', Object.assign(row.unit_id ? { booking_no: 'BKG/T/' + Math.random().toString().slice(2, 6) } : { appt_no: 'APT/T/' + Math.random().toString().slice(2, 6) }, row, { status: 'provisional', request_source: 'online', requested_at: new Date() })).id; }); return id; };
+putProv({ provider_id: pv.id, service_id: sv.id, appt_on: dtDateIn_('2026-12-01'), start_time: '10:00', minutes: 30, price: 500, requested_name: 'Test', requested_phone: '+919847977001' });
+let sl = ok(api('apt.slots', { providerId: pv.id, serviceId: sv.id, on: '2026-12-01' }, tok.exec), 'sl').slots;
+check('a provisional appointment holds its time: 10:00 is not offered', !sl.includes('10:00') && sl.includes('10:30') && !sl.includes('09:45'), sl);
+let r = api('apt.book', { providerId: pv.id, serviceId: sv.id, partyId: s.cust.partyId, on: '2026-12-01', at: '10:00' }, tok.exec);
+check('staff cannot book over a provisional appointment', !r.ok && /not free|just taken/.test(err(r)), err(r));
+putProv({ unit_id: room.id, from_on: dtDateIn_('2026-12-05'), to_on: dtDateIn_('2026-12-07'), rate: 2500, requested_name: 'Test', requested_phone: '+919847977001' });
+r = api('res.save', { unitId: room.id, partyId: s.cust.partyId, from: '2026-12-06', to: '2026-12-08' }, tok.exec);
+check('staff cannot book a room over a provisional stay', !r.ok && /booked then|just taken/.test(err(r)), err(r));
+check('the calendar shows the provisional stay', ok(api('res.home', { month: '2026-12' }, tok.exec), 'rh').grid[0].days[5].status === 'provisional');
+// the same second: the list said free, but by the time the save holds the lock another booking has the time
+const realFree = dtAptFree_; global.dtAptFree_ = (pv2, sv2, on, notId) => ['10:00'];
+r = api('apt.book', { providerId: pv.id, serviceId: sv.id, partyId: s.cust.partyId, on: '2026-12-01', at: '10:00' }, tok.exec);
+global.dtAptFree_ = realFree;
+check('inside the lock: an appointment over one taken a moment ago is refused', !r.ok && /just taken/.test(err(r)), err(r));
+const realClash = dtResClash_; global.dtResClash_ = () => null;
+r = api('res.save', { unitId: room.id, partyId: s.cust.partyId, from: '2026-12-06', to: '2026-12-08' }, tok.exec);
+global.dtResClash_ = realClash;
+check('inside the lock: a stay over one taken a moment ago is refused', !r.ok && /just taken/.test(err(r)), err(r));
+const okA = ok(api('apt.book', { providerId: pv.id, serviceId: sv.id, partyId: s.cust.partyId, on: '2026-12-01', at: '10:30' }, tok.exec), 'free slot');
+check('a free time still books', okA.status === 'booked');
+check('changing an appointment to its own time is not a clash with itself', ok(api('apt.book', { id: okA.id, version: Store.get('ops.appointment', okA.id).version, providerId: pv.id, serviceId: sv.id, partyId: s.cust.partyId, on: '2026-12-01', at: '10:30', note: 'x' }, tok.exec), 'edit').status === 'booked');
+
 done(); process.exit(process.exitCode || 0);
