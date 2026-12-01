@@ -4382,26 +4382,38 @@ function drawImports() {
 /* The template: a Data sheet with captions (row 1) and column keys (row 2, keep as they are), a Choices sheet, an Example sheet and How to fill. */
 function downloadTemplate() {
   withXlsx(function () {
-    var sp = S.im.kinds[S.imK], wb = XLSX.utils.book_new();
-    var data = XLSX.utils.aoa_to_sheet([sp.cols.map(function (c) { return c.caption + (c.required ? ' *' : ''); }), sp.cols.map(function (c) { return c.key; })]);
+    var sp = S.im.kinds[S.imK], wb = XLSX.utils.book_new(), heads = [sp.cols.map(function (c) { return c.caption + (c.required ? ' *' : ''); }), sp.cols.map(function (c) { return c.key; })];
+    var data = XLSX.utils.aoa_to_sheet(heads);
+    // Drop 19.76: the rows to fill are text cells except numbers, so Excel keeps leading zeros (PIN, phone, account) and a date as typed
+    sp.cols.forEach(function (c, j) { if (c.type && (c.type.kind === 'number' || c.type.kind === 'int')) return; for (var i = 2; i < IMPORT_ROWS_ + 2; i++) data[XLSX.utils.encode_cell({ r: i, c: j })] = { t: 's', v: '', z: '@' }; });
+    data['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: IMPORT_ROWS_ + 1, c: Math.max(0, sp.cols.length - 1) } });
     data['!cols'] = sp.cols.map(function (c) { return { wch: Math.max(14, c.caption.length + 4) }; });
     XLSX.utils.book_append_sheet(wb, data, 'Data');
     var lists = sp.cols.filter(function (c) { return c.choices && c.choices.length; }), maxN = lists.reduce(function (m, c) { return Math.max(m, c.choices.length); }, 0), ch = [lists.map(function (c) { return c.caption; })];
     for (var i = 0; i < maxN; i++) ch.push(lists.map(function (c) { return c.choices[i] == null ? '' : c.choices[i]; }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ch), 'Choices');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([sp.cols.map(function (c) { return c.key; }), sp.cols.map(function (c) { return sp.example[c.key] == null ? '' : sp.example[c.key]; })]), 'Example');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Column', 'Key', 'Needed', 'What to enter']].concat(sp.cols.map(function (c) { return [c.caption, c.key, c.required ? 'yes' : '', c.note + (c.choices ? (c.note ? ' · ' : '') + 'one of the Choices sheet' : '')]; }))
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(heads.concat([sp.cols.map(function (c) { return sp.example[c.key] == null ? '' : String(sp.example[c.key]); })])), 'Example');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Column', 'Key', 'Needed', 'Type', 'What to enter']].concat(sp.cols.map(function (c) { return [c.caption, c.key, c.required ? 'yes' : '', importTypeText(c), c.note + (c.choices ? (c.note ? ' · ' : '') + 'one of the Choices sheet' : '')]; }))
       .concat([[], ['Fill the Data sheet from row 3. Keep row 2 (the column keys) as it is.']])), 'How to fill');
     XLSX.writeFile(wb, 'DigiTrans-' + S.imK + '.xlsx');
   });
+}
+var IMPORT_ROWS_ = 500;   // the most rows one import takes
+/** Drop 19.76: a column's type in plain words, from its database column. */
+function importTypeText(c) {
+  var t = c.type; if (c.choices) return 'One of the list';
+  if (!t) return 'Text: a name as saved';
+  return t.kind === 'number' ? 'Number' : t.kind === 'int' ? 'Whole number' : t.kind === 'date' ? 'Date, dd-mm-yyyy' : t.kind === 'yesno' ? 'yes or no' : t.max ? 'Text, at most ' + t.max + ' characters' : 'Text';
 }
 function readImport(file) {
   if (!file) return;
   withXlsx(function () {
     var r = new FileReader();
     r.onload = function (e) {
-      var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false }), ws = wb.Sheets.Data || wb.Sheets[wb.SheetNames[0]];
-      var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }), keys = (aoa[1] || []).map(function (k) { return String(k).trim(); });
+      var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false, cellNF: true }), ws = wb.Sheets.Data || wb.Sheets[wb.SheetNames[0]];
+      // Drop 19.76: a cell Excel keeps as a date is read as dd-mm-yyyy whatever its own format (dd/mm, m/d or a month name)
+      Object.keys(ws).forEach(function (a) { var c = ws[a]; if (a.charAt(0) !== '!' && c && c.t === 'n' && c.z && XLSX.SSF.is_date(c.z)) c.w = XLSX.SSF.format('dd-mm-yyyy', c.v); });
+      var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', dateNF: 'dd-mm-yyyy' }), keys = (aoa[1] || []).map(function (k) { return String(k).trim(); });
       var known = S.im.kinds[S.imK].cols.map(function (c) { return c.key; });
       if (!keys.some(function (k) { return known.indexOf(k) >= 0; })) { toast(T('msg.wrong_template', 'Row 2 must hold the column keys of this template'), 'error'); return; }
       S.imRows = aoa.slice(2).map(function (row) { var o = {}; keys.forEach(function (k, i) { if (k) o[k] = row[i] == null ? '' : String(row[i]); }); return o; })

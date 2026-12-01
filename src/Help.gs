@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-02';
+var HELP_VERSION = '2026-12-03';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -2622,7 +2622,11 @@ var HELP_TOPICS = [
       ['Correct or import', 'Rows with errors show what to correct. Tap Import the correct rows.']
     ],
     ifs: [
-      ['Which vendor supplies which item', 'Choose Vendor items (who supplies what): one row a vendor and an item, by their names (or the item code), with the preference, lead days and minimum order if you have them. A link already there is updated, not doubled. It needs the right to change vendors.', []]
+      ['Which vendor supplies which item', 'Choose Vendor items (who supplies what): one row a vendor and an item, by their names (or the item code), with the preference, lead days and minimum order if you have them. A link already there is updated, not doubled. It needs the right to change vendors.', []],
+      ['What each format carries', 'Each format has a column for every field of its screen: parties with their country, a second address line, contact people, bank account, salesperson, agent and price list (and Accounts\' payment terms, credit limit and TDS with a lower-deduction certificate); items with every stock, quality, lab and storage field; locations with code, branch, ranges and capacity; employees with notice period, blood group, home address and emergency contact. The Choices sheet lists what each column accepts, and the note under each caption says how to fill it.'],
+      ['Opening stock of an item kept by batch', 'Give one row a batch: the same item, place and cost on each row, with the batch, the day it was made and (if not worked out from the shelf life) the day it expires. The rows of one item open together, as on the item screen.'],
+      ['A party outside India', 'Fill Country (a code such as AE, or the name) and State or region outside India, with the postal code; State and PIN code are needed only in India. Give the mobile with its country code.'],
+      ['Dates, phone numbers and codes in the file', 'The How to fill sheet gives each column\'s type: number, whole number, date, yes or no, or text with the most characters it takes. The rows to fill are text cells, so a PIN code, phone or account number keeps its leading zero; type dates as dd-mm-yyyy. A date Excel has turned into a date is read correctly whatever it shows. A value that does not fit its column is reported on its row and nothing of that row is saved.']
     ],
     rel: ['party', 'item', 'employees'] },
 
