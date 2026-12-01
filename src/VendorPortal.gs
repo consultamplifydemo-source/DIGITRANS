@@ -63,6 +63,8 @@ function dtPortalVendor_(what, p, sys) {
   dtPortalSeen_(v, sys);
   if (what === 'home') return dtVpHome_(v);
   if (what === 'po') return dtVpPoOut_(v, dtVpOrder_(v, p.poId));
+  if (what === 'rfq') return dtVpRfqOut_(v, dtVpRfq_(v, p.rfqId));
+  if (what === 'quote') return dtVpQuote_(v, dtVpRfq_(v, p.rfqId), p, sys);
   throw new DtError('not_found', 'Not found');
 }
 function dtVpHome_(v) {
@@ -108,4 +110,59 @@ function dtLogMask_(user, a) {
     return typeof v === 'string' ? JSON.stringify(c) : c;
   };
   return Object.assign({}, a, { before: m(a.before), after: m(a.after) });
+}
+
+/* ---------------------------------------------------------------- replies to RFQs */
+/** A file from the portal (PDF, JPEG, PNG; at most 5 MB), filed in the party's Drive folder: {fileId, name}. */
+function dtVpFile_(v, file, what) {
+  var errs = [], d = dtDocsIn_([{ kind: 'other', dataUrl: file && file.dataUrl, fileName: file && file.fileName }], errs);
+  if (errs.length) throw new DtError('invalid', 'invalid', errs.map(function (e) { return { field: 'file', message: e.message }; }));
+  if (!/^(application\/pdf|image\/jpeg|image\/png)$/.test(d[0].mime)) throw new DtError('invalid', 'invalid', [{ field: 'file', message: 'A PDF, JPEG or PNG file' }]);
+  var name = dtParty_(v.party_id).name, f = dtPartyFolder_(name).createFile(Utilities.newBlob(d[0].bytes, d[0].mime, name + ' - ' + what + ' - ' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HHmm') + '.' + d[0].ext));
+  return { fileId: f.getId(), name: f.getName() };
+}
+function dtVpMine_(v, rfq) { return Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === rfq.id && q.vendor_party_id === v.party_id && q.status !== 'withdrawn'; })[0] || null; }
+/** portal.v.rfq: the RFQ's items and the vendor's own quote. */
+function dtVpRfqOut_(v, rfq) {
+  var its = dtItemsById_(), mine = dtVpMine_(v, rfq), term = mine && mine.payment_term_id ? Store.get('mdm.payment_term', mine.payment_term_id) : null;
+  var ml = mine ? Store.find('purchase.supplier_quote_line', function (l) { return l.supplier_quote_id === mine.id && !l.deleted_at; }) : [];
+  return { id: rfq.id, no: rfq.rfq_no, replyBy: dtYmd_(rfq.reply_by), terms: rfq.terms || '', open: !dtRfqOpen_(rfq) && ['issued', 'evaluation'].indexOf(rfq.status) >= 0,
+    items: dtReqLines_(rfq.purchase_request_id).map(function (l) { var it = its[l.item_id] || {}; return { requestLineId: l.id, item: it.name || l.description || '', qty: dtNum_(l.qty), uom: it.base_uom || l.uom_code || '', spec: l.description || l.purpose || '' }; }),
+    mine: mine ? { lines: ml.map(function (l) { return { requestLineId: l.request_line_id, rate: dtNum_(l.fx_price !== '' && l.fx_price != null ? l.fx_price : l.rate), discountPct: dtNum_(l.discount_pct) }; }), deliveryDays: mine.delivery_days === '' ? '' : dtNum_(mine.delivery_days),
+      freight: dtNum_(mine.freight), paymentTermDays: term ? dtNum_(term.days) : '', validUntil: mine.valid_until ? dtYmd_(mine.valid_until) : '', quoteRef: mine.quote_ref || '', currency: mine.currency_code || '', revision: dtNum_(mine.revision), file: !!mine.attachment_ref } : null };
+}
+/** portal.v.quote: the vendor's reply, saved as a quote of the RFQ through the usual save. */
+function dtVpQuote_(v, rfq, p, sys) {
+  if (dtRfqOpen_(rfq) || ['issued', 'evaluation'].indexOf(rfq.status) < 0) throw new DtError('invalid', 'The reply-by date has passed: quotes are no longer taken for ' + rfq.rfq_no);
+  var known = {}; dtReqLines_(rfq.purchase_request_id).forEach(function (l) { known[l.id] = l; });
+  var bad = (p.lines || []).filter(function (l) { return !known[l.requestLineId]; });
+  if (bad.length || !(p.lines || []).length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Give rates for the items of this RFQ' }]);
+  var term = p.paymentTermDays === '' || p.paymentTermDays == null ? null : Store.find('mdm.payment_term', function (t) { return t.company_id === v.company_id && dtNum_(t.days) === dtNum_(p.paymentTermDays) && String(t.name).toLowerCase().indexOf('month') < 0; })[0];
+  var mine = dtVpMine_(v, rfq), att = p.file && p.file.dataUrl ? dtVpFile_(v, p.file, 'quotation ' + rfq.rfq_no) : null;
+  try {
+    apiQuoteSave_({ id: mine ? mine.id : null, requestId: rfq.purchase_request_id, rfqId: rfq.id, vendorPartyId: v.party_id, source: 'vendor', attachment_ref: att ? att.fileId : '', quote_ref: String(p.quoteRef || '').slice(0, 60),
+      valid_until: p.validUntil || '', delivery_days: p.deliveryDays || '', freight: dtNum_(p.freight), payment_term_id: term ? term.id : '', currency: p.currency || '', fx_rate: p.fxRate || '',
+      lines: p.lines.map(function (l) { return { request_line_id: l.requestLineId, item_id: known[l.requestLineId].item_id, rate: dtNum_(l.rate), discount_pct: dtNum_(l.discountPct) }; }) }, sys);
+  } catch (e) { if (att) dtDocsTrash_([att]); throw e; }
+  if (dtSetting_(sys, 'rfq.sealed', 'yes') === 'no') {   // quotes not sealed: those allowed to see early are told at once
+    var early = dtUsersWith_(sys, 'purchase.rfq.see_sealed').filter(function (u) { return !dtBool_(u.is_protected); });
+    if (early.length) Tx.run('vendor_quote_notice', sys, function (tx) { early.forEach(function (u) { dtNotify_(tx, u.id, rfq.rfq_no + ': ' + dtParty_(v.party_id).name + (mine ? ' changed its quote' : ' sent a quote') + ' through the vendor portal', 'rfq'); }); });
+  }
+  return dtVpRfqOut_(v, rfq);
+}
+/** jobDispatcher: an RFQ whose reply-by date has passed tells its raiser how many quotes are in, once. */
+function dtVendorPortalJob_(user) {
+  var told = 0, today = dtIstYmd_(dtAttNow_());
+  var due = Store.find('purchase.rfq', function (r) { return r.company_id === user.companyId && ['issued', 'evaluation'].indexOf(r.status) >= 0 && r.reply_by && dtYmd_(r.reply_by) < today; });
+  if (!due.length) return 'none';
+  Tx.run('vendor_portal_open', user, function (tx) {
+    due.forEach(function (r) {
+      var who = r.created_by, key = ' in on ' + r.rfq_no;
+      if (!who || Store.find('wf.notification', function (n) { return n.recipient_id === who && String(n.body || '').indexOf(key) >= 0; }).length) return;
+      var n = Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === r.id && q.status !== 'withdrawn'; }).length;
+      dtNotify_(tx, who, n + (n === 1 ? ' quote' : ' quotes') + key + ' (reply-by ' + dtYmd_(r.reply_by) + '): open it to compare', 'rfq');
+      told++;
+    });
+  });
+  return told + ' told';
 }

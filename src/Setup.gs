@@ -304,6 +304,7 @@ function jobDispatcher() {
   var user = Jobs.sysUser(); if (!user) return;
   Jobs.run('recovery', function () { return dtRecoverTx_(user); });
   if (typeof dtDocReadJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('doc_read' + sfx, function () { return dtDocReadJob_(u); }); });   // Drop 17.3
+  if (typeof dtVendorPortalJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('vendor_portal' + sfx, function () { return dtVendorPortalJob_(u); }); });   // Drop 19.78: RFQs whose quotes just opened
 }
 /** Nightly (1 am): rates and settings dated today take effect; purchase, lab, scoring, job work and cheque follow-ups; reminders;
  *  the integrity check and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */
