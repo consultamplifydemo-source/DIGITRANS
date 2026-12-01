@@ -18,10 +18,11 @@ var IC_ACTIONS = {
   'ic.settle': { p: 'fin.ic_settlement.create', fn: function (p, u) { return apiIcSettle_(p, u); } },
   'ic.notes': { any: ['purchase.debit_note.create', 'sales.credit_note.create', 'purchase.debit_note.view', 'sales.credit_note.view'], fn: function (p, u) { return apiIcNotes_(p, u); } },
   'ic.noteTake': { any: ['purchase.debit_note.create', 'sales.credit_note.create'], fn: function (p, u) { return apiIcNoteTake_(p, u); } },
-  'ic.noteDecline': { any: ['purchase.debit_note.create', 'sales.credit_note.create', 'fin.receipt.create'], fn: function (p, u) { return apiIcNoteDecline_(p, u); } },
+  'ic.noteDecline': { any: ['purchase.debit_note.create', 'sales.credit_note.create', 'fin.receipt.create', 'fin.payment.create'], fn: function (p, u) { return apiIcNoteDecline_(p, u); } },
   'ic.payments': { any: ['fin.receipt.create', 'fin.receipt.view'], fn: function (p, u) { return apiIcPayments_(p, u); } },
   'ic.payTake': { p: 'fin.receipt.create', fn: function (p, u) { return apiIcPayTake_(p, u); } },
-  'ic.payMatch': { p: 'fin.receipt.create', fn: function (p, u) { return apiIcPayMatch_(p, u); } }
+  'ic.payMatch': { p: 'fin.receipt.create', fn: function (p, u) { return apiIcPayMatch_(p, u); } },
+  'ic.refundTake': { p: 'fin.payment.create', fn: function (p, u) { return apiIcRefundTake_(p, u); } }   // Drop 19.69
 };
 /** Set while a bill from a group company is being posted, so the supplier bill save marks it posted in the same save. */
 var DT_IC_POSTING_ = null;
@@ -263,8 +264,13 @@ function apiIcBalances_(p, user) {
     });
     // Drop 8.6.5: a credit note posted by the seller and not yet by the buyer lowers the difference; a debit note posted by the buyer only raises it
     dtIcAcross_(function () { return Store.find('fin.ic_note', function (x) { return (x.company_id === c.id && x.from_company_id === me) || (x.company_id === me && x.from_company_id === c.id); }); }).forEach(function (x) {
-      if (x.status === 'posted') return;
+      if (x.status === 'posted' || x.status === 'withdrawn') return;
       var amt = dtNum_(x.total_value);
+      if (x.status === 'returned') {   // Drop 19.69: returned on one side only
+        var eff = dtIcReturnedEffect_(x); if (eff === null) return;
+        items.push({ kind: x.from_company_id === me ? 'note_ours_open' : 'note_theirs_open', note: 'payment_returned', no: x.source_no, date: x.source_date, status: 'returned', amount: amt, effect: eff, noteId: '' });
+        return;
+      }
       if (x.kind === 'payment' && x.status === 'waiting' && dtIcAcross_(function () { return Store.find('fin.receipt', function (r) { return r.company_id === x.company_id && r.party_id === x.party_id && r.status === 'posted' && !r.ic_note_id && Math.abs(dtNum_(r.amount) - amt) < 0.005; }).length; })) {
         items.push({ kind: x.from_company_id === me ? 'note_ours_open' : 'note_theirs_open', note: 'payment_match', no: x.source_no, date: x.source_date, status: 'to_match', amount: amt, effect: 0, noteId: x.from_company_id === me ? '' : x.id });
         return;
@@ -471,9 +477,10 @@ function apiIcNoteDecline_(p, user) {
   Tx.run('ic_note_decline', user, function (tx) {
     tx.update('fin.ic_note', n.id, { status: 'declined', decline_reason: why, decided_by: user.id, decided_at: new Date() }, p.version);
     tx.log('fin.ic_note', n.id, 'reject', why);
-    dtTrNotifyIn_(tx, n.from_company_id, n.kind === 'credit_note' ? 'sales.credit_note.view' : n.kind === 'payment' ? 'fin.payment.create' : 'purchase.debit_note.view',
-      user.companyName + ' turned down ' + (n.kind === 'credit_note' ? 'credit note ' : n.kind === 'payment' ? 'payment ' : 'debit note ') + n.source_no + ': ' + why, n.kind === 'credit_note' ? 'credit_notes' : n.kind === 'payment' ? 'groupBalances' : 'debit_notes');
+    dtTrNotifyIn_(tx, n.from_company_id, n.kind === 'credit_note' ? 'sales.credit_note.view' : n.kind === 'payment' ? 'fin.payment.create' : n.kind === 'refund' ? 'fin.refund_voucher.view' : 'purchase.debit_note.view',
+      user.companyName + ' turned down ' + (n.kind === 'credit_note' ? 'credit note ' : n.kind === 'payment' ? 'payment ' : n.kind === 'refund' ? 'refund ' : 'debit note ') + n.source_no + ': ' + why, n.kind === 'credit_note' ? 'credit_notes' : n.kind === 'payment' || n.kind === 'refund' ? 'groupBalances' : 'debit_notes');
   });
+  if (n.kind === 'refund') return { id: n.id, status: 'declined' };
   return n.kind === 'payment' ? dtIcPayView_(Store.get('fin.ic_note', n.id), user) : dtIcNoteView_(Store.get('fin.ic_note', n.id), user);
 }
 /** For our note's screen: made from a group company's note, or what became of ours in its books. */
@@ -489,7 +496,7 @@ function dtIcNoteInfo_(kind, row) {
 }
 
 /* ---------------------------------------------------------------- Drop 8.6.6: payments between group companies */
-function dtIcNoteRight_(kind) { return kind === 'credit_note' ? 'purchase.debit_note.create' : kind === 'payment' ? 'fin.receipt.create' : 'sales.credit_note.create'; }
+function dtIcNoteRight_(kind) { return kind === 'credit_note' ? 'purchase.debit_note.create' : kind === 'payment' ? 'fin.receipt.create' : kind === 'refund' ? 'fin.payment.create' : 'sales.credit_note.create'; }
 /**
  * Called in the save that records our payment to a vendor. When the vendor is a group company here, its books get a payment from a
  * group company waiting for its Accounts, with the bills it paid (their bill numbers: our supplier bills posted from their bills).
@@ -581,4 +588,123 @@ function apiIcPayMatch_(p, user) {
     dtTrNotifyIn_(tx, n.from_company_id, 'fin.payment.create', user.companyName + ' recorded your payment ' + n.source_no + ' (receipt ' + r.receipt_no + ')', 'groupBalances');
   });
   return dtIcPayView_(Store.get('fin.ic_note', n.id), user);
+}
+
+/* ---------------------------------------------------------------- Drop 19.69: refunds and returned payments between group companies */
+/** Runs fn with the store scoped to another company (writes through tx are that company's). */
+function dtIcIn_(coId, fn) { var was = Store._co; Store.scope(coId); try { return fn(); } finally { Store.scope(was); } }
+/** Our payment's note in the receiving company's books: {status, company, reason} or null. */
+function dtIcPayNoteOf_(user, pay) {
+  var n = dtIcAcross_(function () { return Store.find('fin.ic_note', function (x) { return x.kind === 'payment' && x.from_company_id === user.companyId && x.source_id === pay.id; })[0]; });
+  return n ? { status: n.status, company: dtCoName_(dtIcCo_(n.company_id)), reason: n.decline_reason || '' } : null;
+}
+/**
+ * Called in the save that marks our payment to a vendor returned. When the vendor is a group company and our payment reached its books:
+ * still waiting there → withdrawn (nothing for them to record); already recorded as their receipt → returned, and their Accounts is told
+ * to mark that receipt returned too (Cheques returned). When they had marked it returned first, nothing more is needed.
+ */
+function dtIcPayReturned_(tx, user, pay, reason) {
+  var n = dtIcAcross_(function () { return Store.find('fin.ic_note', function (x) { return x.kind === 'payment' && x.from_company_id === user.companyId && x.source_id === pay.id; })[0]; });
+  if (!n) return null;
+  var was = n.status, body = user.companyName + '’s payment ' + pay.payment_no + ' (₹' + dtNum_(pay.amount).toLocaleString('en-IN') + ') came back unpaid: ' + reason;
+  if (was === 'returned') return 'returned';
+  dtIcIn_(n.company_id, function () {
+    if (was === 'posted') {
+      tx.update('fin.ic_note', n.id, { status: 'returned', decline_reason: reason });
+      tx.log('fin.ic_note', n.id, 'bounce', 'Their payment came back: ' + reason);
+    } else {
+      tx.update('fin.ic_note', n.id, { status: 'withdrawn', decline_reason: reason });
+      tx.log('fin.ic_note', n.id, 'withdraw', 'Their payment came back before it was recorded: ' + reason);
+    }
+  });
+  dtTrNotifyIn_(tx, n.company_id, 'fin.receipt.create', body + (was === 'posted' ? '. Mark your receipt returned under Cheques returned.' : '. Nothing to record.'), was === 'posted' ? 'bounces' : 'collect');
+  return was === 'posted' ? 'returned' : 'withdrawn';
+}
+/** Called in the save that marks our receipt returned: when it recorded a group company's payment, that company is told to mark its payment returned. */
+function dtIcReceiptReturned_(tx, user, rc, reason) {
+  var n = rc.ic_note_id ? Store.get('fin.ic_note', rc.ic_note_id) : null; if (!n || n.kind !== 'payment') return null;
+  if (n.status === 'returned') { tx.log('fin.ic_note', n.id, 'bounce', 'Our receipt ' + rc.receipt_no + ' marked returned too'); return 'both'; }
+  tx.update('fin.ic_note', n.id, { status: 'returned', decline_reason: reason });
+  tx.log('fin.ic_note', n.id, 'bounce', 'Our receipt ' + rc.receipt_no + ' came back unpaid: ' + reason);
+  dtTrNotifyIn_(tx, n.from_company_id, 'fin.payment.create', user.companyName + ' says your payment ' + n.source_no + ' (₹' + dtNum_(n.total_value).toLocaleString('en-IN') + ') came back unpaid: ' + reason + '. Mark it returned under Pay vendors › Payments made.', 'pay');
+  return 'told';
+}
+/** A receipt from a group company whose payment came back on their side: it may be marked returned whatever way it was paid. */
+function dtIcReceiptCanReturn_(rc) {
+  var n = rc.ic_note_id ? Store.get('fin.ic_note', rc.ic_note_id) : null;
+  return n && n.kind === 'payment' && n.status === 'returned' ? { company: dtCoName_(dtIcCo_(n.from_company_id)), reason: n.decline_reason || '' } : null;
+}
+/**
+ * Called in the save of our refund voucher. When the customer is a group company, its books get a refund from a group company waiting
+ * for its Accounts, pointing at its payment our receipt recorded (when it did). A refund they recorded first with the same amount and
+ * reference is linked at once.
+ */
+function dtIcRefundOut_(tx, user, rv, rc) {
+  var other = dtIcCompanyOfParty_(user.companyId, rv.party_id); if (!other) return null;
+  var party = dtIcPartyFor_(other, user.companyId), probs = [], mine = rc && rc.ic_note_id ? Store.get('fin.ic_note', rc.ic_note_id) : null, payId = mine && mine.kind === 'payment' ? mine.source_id : '';
+  if (!party) probs.push('No party stands for ' + user.companyName + ' here: link it on Group companies');
+  var head = dtIcAcross_(function () { return Store.find('mdm.branch', function (b) { return b.company_id === other && !b.deleted_at; }); })
+    .sort(function (a, b) { return (a.branch_type === 'head_office' ? 0 : 1) - (b.branch_type === 'head_office' ? 0 : 1); })[0] || {};
+  var ref = String(rv.instrument_no || '').trim().toUpperCase(), row, seen = null;
+  dtIcIn_(other, function () {
+    var pay = payId ? Store.get('fin.payment', payId) : null;
+    seen = party && ref ? Store.find('fin.vendor_refund', function (r) { return r.party_id === party && r.status === 'posted' && !r.ic_note_id && Math.abs(dtNum_(r.amount) - dtNum_(rv.amount)) < 0.005 && String(r.instrument_no || '').trim().toUpperCase() === ref; })[0] : null;
+    row = tx.insert('fin.ic_note', { company_id: other, branch_id: head.id || '', from_company_id: user.companyId, kind: 'refund', source_id: rv.id, source_no: rv.refund_no, source_date: rv.refund_date,
+      party_id: party, reason_kind: 'refund', goods_back: false, reduce_gst: false, doc_id: pay ? pay.id : '', doc_no: pay ? pay.payment_no : '', lines: '[]', taxable_value: dtNum_(rv.amount), tax_total: 0,
+      total_value: dtNum_(rv.amount), note: rv.reason || '', problem: probs.join('; '), pay_mode: rv.mode, reference: rv.instrument_no || '', status: seen ? 'posted' : 'waiting', our_note_id: seen ? seen.id : '', decided_at: seen ? new Date() : '' });
+    if (seen) { tx.update('fin.vendor_refund', seen.id, { ic_note_id: row.id }); tx.log('fin.ic_note', row.id, 'post', 'Matched to refund ' + seen.refund_no + ' (same amount and reference)'); }
+  });
+  if (!seen) dtTrNotifyIn_(tx, other, 'fin.payment.create', user.companyName + ' refunded you ₹' + dtNum_(rv.amount).toLocaleString('en-IN') + ' (' + rv.refund_no + (rv.instrument_no ? ', ' + rv.instrument_no : '') + '): record it under Pay vendors › Money back from vendors', 'pay');
+  return row;
+}
+/** Refunds group companies made to us, waiting to be recorded. */
+function apiIcRefunds_(user) {
+  return Store.find('fin.ic_note', function (n) { return n.company_id === user.companyId && n.kind === 'refund' && n.status === 'waiting'; }).map(function (n) {
+    return { id: n.id, version: n.version, from: dtCoName_(dtIcCo_(n.from_company_id)), no: n.source_no, date: n.source_date, amount: dtNum_(n.total_value), mode: n.pay_mode || '', reference: n.reference || '',
+      payment: n.doc_no || '', reason: n.note || '', problem: n.problem || '', canTake: !n.problem && user.can('fin.payment.create') };
+  });
+}
+/** The payment of ours a group company's refund pays back: the one it named while it has enough left, else our oldest with enough left. */
+function dtIcRefundPayment_(n) {
+  var amt = dtNum_(n.total_value), ok = function (pay) { if (!pay || pay.status !== 'posted' || pay.party_id !== n.party_id) return false; var d = dtVmDebit_(pay); return !!d && -dtNum_(d.balance) >= amt - 0.005; };
+  var named = n.doc_id ? Store.get('fin.payment', n.doc_id) : null;
+  if (ok(named)) return named;
+  return Store.find('fin.payment', function (x) { return ok(x); }).sort(function (a, b) { return new Date(a.payment_date) - new Date(b.payment_date); })[0] || null;
+}
+/** ic.refundTake {id, version, bank_account_id}: record a group company's refund as a refund from a vendor, same amount, day, way and reference. */
+function apiIcRefundTake_(p, user) {
+  var n = Store.get('fin.ic_note', p.id); if (!n || n.kind !== 'refund') throw new DtError('not_found', 'Not found');
+  if (n.status !== 'waiting') throw new DtError('invalid', 'This refund is ' + String(n.status).replace(/_/g, ' '));
+  if (p.version !== undefined && p.version !== null && p.version !== '' && Number(p.version) !== Number(n.version)) throw new DtError('changed', 'msg.record_changed');
+  if (!n.party_id) throw new DtError('invalid', dtIcNotLinked_(dtCoName_(dtIcCo_(n.from_company_id))));
+  var pay = dtIcRefundPayment_(n);
+  if (!pay) throw new DtError('invalid', 'No payment of ours to ' + dtParty_(n.party_id).name + ' has ₹' + dtNum_(n.total_value).toLocaleString('en-IN') + ' not yet set against bills. Turn it down with the reason.');
+  var res = apiVendorRefundCreate_({ paymentId: pay.id, amount: dtNum_(n.total_value), mode: n.pay_mode || 'neft_rtgs', instrument_no: n.reference || n.source_no, bank_account_id: p.bank_account_id || '',
+    reason: 'Refund ' + n.source_no + ' from ' + dtCoName_(dtIcCo_(n.from_company_id)) + (n.note ? ': ' + n.note : ''), date: n.source_date }, user, n);
+  return { refund: res };
+}
+/** In the save of our refund from a vendor made from a group company's refund: the note is recorded, and they are told. */
+function dtIcRefundTaken_(tx, user, n, vr) {
+  tx.update('fin.ic_note', n.id, { status: 'posted', our_note_id: vr.id, decided_by: user.id, decided_at: new Date() }, n.version);
+  tx.log('fin.ic_note', n.id, 'post', 'Recorded as refund ' + vr.refund_no);
+  dtTrNotifyIn_(tx, n.from_company_id, 'fin.refund_voucher.view', user.companyName + ' recorded your refund ' + n.source_no + ' (' + vr.refund_no + ')', 'groupBalances');
+}
+/** A refund from a vendor entered by hand: a group company's refund waiting here with the same amount and reference is linked to it. */
+function dtIcRefundAutoLink_(tx, user, vr) {
+  var ref = String(vr.instrument_no || '').trim().toUpperCase(); if (!ref) return '';
+  var n = Store.find('fin.ic_note', function (x) { return x.company_id === user.companyId && x.kind === 'refund' && x.status === 'waiting' && x.party_id === vr.party_id &&
+    Math.abs(dtNum_(x.total_value) - dtNum_(vr.amount)) < 0.005 && String(x.reference || '').trim().toUpperCase() === ref; })[0];
+  if (!n) return '';
+  dtIcRefundTaken_(tx, user, n, vr);
+  return n.id;
+}
+/**
+ * Group balances: what a returned payment explains. Seen from either company the payer's side alone lowers the difference by the amount
+ * (its payment is back, the receipt still stands) and the receiver's side alone raises it. Both returned: nothing left to explain.
+ */
+function dtIcReturnedEffect_(n) {
+  var payBack = dtIcAcross_(function () { var p = Store.get('fin.payment', n.source_id); return !!p && p.status === 'returned'; });
+  var rcBack = dtIcAcross_(function () { var r = n.our_note_id ? Store.get('fin.receipt', n.our_note_id) : null; return !!r && r.status === 'bounced'; });
+  var amt = dtNum_(n.total_value);
+  return payBack && rcBack ? null : payBack ? -amt : rcBack ? amt : null;
 }

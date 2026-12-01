@@ -117,8 +117,10 @@ function dtIntegrityCheck_(user, full) {
   var to = {}, from = {};
   Store.all('fin.allocation').forEach(function (a) { to[a.to_open_item_id] = r2((to[a.to_open_item_id] || 0) + dtNum_(a.amount) + dtNum_(a.discount_amount)); from[a.from_open_item_id] = r2((from[a.from_open_item_id] || 0) + dtNum_(a.amount)); });
   var bounced = {}; Store.find('fin.receipt', function (r) { return r.status === 'bounced'; }).forEach(function (r) { bounced[r.receipt_no] = true; });
+  var returned = {}; Store.find('fin.payment', function (r) { return r.status === 'returned'; }).forEach(function (r) { returned[r.payment_no] = true; });   // Drop 19.69
   Store.all('fin.open_item').forEach(function (x) {
     if (x.kind === 'receipt' && bounced[x.document_no]) return;   // a returned cheque's receipt is closed by its reversal
+    if (x.kind === 'payment' && x.side === 'payable' && returned[x.document_no]) return;   // so is a payment the bank gave back
     var amt = dtNum_(x.amount), expect = amt >= 0 ? r2(amt - (to[x.id] || 0) + (from[x.id] || 0)) : r2(amt + (from[x.id] || 0) - (to[x.id] || 0));
     if (Math.abs(expect - dtNum_(x.balance)) > 0.01) issues.push((x.side === 'payable' ? 'Payable ' : 'Receivable ') + x.document_no + ': balance ₹' + dtNum_(x.balance) + ', allocations say ₹' + expect);
   });

@@ -11,7 +11,10 @@ var PAYABLES_ACTIONS = {
   'disputes.resolve': { fn: function (p, u) { return apiDisputeResolve_(p, u); }, p: 'purchase.bill_dispute.resolve' },
   'payments.queue': { fn: function (p, u) { return apiPaymentQueue_(p, u); }, any: ['fin.payment.create', 'fin.payment.view'] },
   'payments.confirm': { fn: function (p, u) { return apiPaymentConfirm_(p, u); }, p: 'fin.payment.create' },
-  'payments.bankFile': { fn: function (p, u) { return apiPaymentBankFile_(p, u); }, p: 'fin.payment.create' }   // Drop 19.4
+  'payments.bankFile': { fn: function (p, u) { return apiPaymentBankFile_(p, u); }, p: 'fin.payment.create' },   // Drop 19.4
+  'payments.made': { fn: function (p, u) { return apiPaymentsMade_(p, u); }, any: ['fin.payment.create', 'fin.payment.view'] },   // Drop 19.69 (VendorMoney.gs)
+  'payments.return': { fn: function (p, u) { return apiPaymentReturn_(p, u); }, p: 'fin.payment.create' },
+  'payments.refund': { fn: function (p, u) { return apiVendorRefundCreate_(p, u); }, p: 'fin.payment.create' }
 };
 
 /** Variance of a held bill: by type and value. lines: the bill lines being written (with issues). */

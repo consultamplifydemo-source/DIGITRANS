@@ -57,6 +57,7 @@ function apiRefundCreate_(p, user) {
     }
     tx.update('fin.refund_voucher', rv.id, ch);
     tx.log('fin.refund_voucher', rv.id, 'insert', rv.refund_no + ' ₹' + amt + ' · ' + pt.name);
+    if (typeof dtIcRefundOut_ === 'function') dtIcRefundOut_(tx, user, rv, rc);   // Drop 19.69
     res.id = rv.id;
   });
   return apiRefundGet_({ id: res.id }, user);

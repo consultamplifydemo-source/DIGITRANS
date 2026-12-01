@@ -664,7 +664,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The same customer\'s cheques keep coming back', 'After the number of returns your company has set, the customer goes on credit hold. New orders then need a credit release.'],
       ['The customer pays again', 'Record the new payment under Collect.'],
-      ['"Returned unpaid" is missing', 'Only people allowed to record bounced cheques see it, usually Accounts. Tell them what the bank says.', ['bounces:action.bounce']]
+      ['"Returned unpaid" is missing', 'Only people allowed to record bounced cheques see it, usually Accounts. Tell them what the bank says.', ['bounces:action.bounce']],
+      ['A group company\'s payment came back', 'When a group company says the payment it made to us came back, our receipt of it is listed first, with their reason, whatever way it was paid. Mark it Returned unpaid: no demand notice is set and it does not count towards a credit hold. When we mark a group company\'s receipt returned first, that company is told to mark its payment returned.']
     ],
     rel: ['collect'] },
 
@@ -676,6 +677,9 @@ var HELP_TOPICS = [
       ['Pick the advance', 'Choose the advance and enter the amount paid back.'],
       ['Enter the payment', 'How it was paid, from which account, the reference, and why.'],
       ['Save and print', 'Save, then print the refund voucher. GST paid on a service advance is taken back for the amount refunded.']
+    ],
+    ifs: [
+      ['The customer is a group company', 'The refund lands in its books under Pay vendors › Money back from vendors, where its Accounts records it against the payment it made; when it turns it down you are told why.']
     ],
     rel: ['collect'] },
 
@@ -1328,7 +1332,10 @@ var HELP_TOPICS = [
     ifs: [
       ['Cash limit', 'Cash to one party is limited to ₹10,000 a day (Income-tax section 40A(3)).'],
       ['Who to pay first', 'Reminders list bills due, with MSME vendors first.'],
-      ['What has to be paid this week', 'Pay vendors starts with what is overdue (in red) and what falls due in the next 7 days, vendor by vendor, MSME vendors first. Tap a vendor to pick them and tick the bills to pay.', []]
+      ['What has to be paid this week', 'Pay vendors starts with what is overdue (in red) and what falls due in the next 7 days, vendor by vendor, MSME vendors first. Tap a vendor to pick them and tick the bills to pay.', []],
+      ['A payment came back unpaid', 'Open Payments made under the form, tap Returned unpaid on the payment and enter the bank\'s reason, the date and its charges. The money goes back into the bank and the bills it paid are open again: pay them again as usual. Only people who pay vendors see the button.', ['pay:action.bounce']],
+      ['The vendor pays money back', 'A payment not yet set against bills (an advance) is listed under Money back from vendors. Tap Record a refund and enter the amount, how it came, into which account, its reference and why. Once part of a payment has come back as a refund, that payment cannot be marked returned.', ['pay:vm.record_refund', 'pay:field.into']],
+      ['A group company refunds us, or says our payment came back', 'A refund from a group company waits at the top of Money back from vendors: open it and tap Record the refund (same amount, day, way and reference, into the account you pick), or Turn down with the reason; they are told either way. When a group company says our payment came back, it is marked in red under Payments made: tap Returned unpaid on it.']
     ],
     rel: ['supplier_bill', 'queue'] },
 
@@ -2667,7 +2674,8 @@ var HELP_TOPICS = [
       ['It says Not linked', 'Link the company on Group companies on both sides: the company in this DigiTrans and the party it trades as.'],
       ['A difference with nothing listed', 'A receipt was entered here with no payment from them, or an entry was made by hand on one side only. Enter it on the other side.'],
       ['Credit and debit notes', 'A credit or debit note on a bill between group companies reaches the other company too: they take it in under Debit notes or Credit notes › From group companies and post it. Until then it explains the difference here.'],
-      ['"Record a settlement" is missing', 'It shows to people in Accounts allowed to record settlements, and only while one side owes the other.', ['groupBalances:ic.settle']]
+      ['"Record a settlement" is missing', 'It shows to people in Accounts allowed to record settlements, and only while one side owes the other.', ['groupBalances:ic.settle']],
+      ['A payment came back on one side', 'Until both companies have marked it returned, it is listed as returned and explains the difference. A payment that came back before it was recorded is left out.']
     ],
     tips: ['Prices between group companies are related-party transactions: keep them at arm\'s length, as for an outside buyer. They show in the related-party register (12.02).'] }
   ,{ id: 'stores_dash', g: 'stores', tiles: ['stores_dash'], icon: 'dashboard', pages: ['storesDash'], t: 'Stores dashboard and stock reports',
@@ -2837,12 +2845,14 @@ var HELP_FLOWS = [
       ['l3', 'step', 4, 13, 'Credit note, revised bill or accept', 'debit_notes'],
       ['m', 'step', 2, 14, 'Pay the vendor (TDS deducted)', 'pay'],
       ['m2', 'step', 1, 14, 'or confirm in the payment queue', 'queue'],
-      ['n', 'end', 2, 15, 'Paid', '']
+      ['m3', 'decision', 2, 15, 'Bank returned it?', 'pay'],
+      ['m4', 'step', 3, 15, 'Mark it Returned unpaid: the bills are open again', 'pay'],
+      ['n', 'end', 2, 16, 'Paid', '']
     ],
     edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'Yes'], ['c', 'd', 'No'], ['c2', 'd', 'Approved'], ['c2', 'c3', 'Rejected'], ['d', 'd2', 'Yes'], ['d2', 'd3'], ['d', 'e', 'No'], ['d2', 'e', 'rest', 'dash'],
       ['e', 'f'], ['f', 'f1', 'contract'], ['f', 'f2', 'RFQ'], ['f', 'f3', 'spot'], ['f', 'f4', 'emergency'], ['f', 'g', 'direct'], ['f1', 'g'], ['f2', 'g'], ['f3', 'g'], ['f4', 'g'],
       ['g', 'g1'], ['g1', 'h', 'Yes'], ['g1', 'g1b', 'No'], ['g1b', 'g', 'linked', 'r'], ['h', 'h2', 'Yes'], ['h', 'i', 'No'], ['h2', 'i', 'Approved'], ['h2', 'g', 'Sent back', 'r'], ['i', 'j'], ['j', 'k'], ['k', 'l'], ['l', 'm', 'Yes'], ['l', 'l2', 'No'], ['l2', 'l3'], ['l3', 'm', 'settled', 'r'],
-      ['m', 'm2', '', 'dash'], ['m', 'n']] },
+      ['m', 'm2', '', 'dash'], ['m', 'm3'], ['m3', 'n', 'No'], ['m3', 'm4', 'Yes'], ['m4', 'm', 'pay again', 'r']] },
 
   { id: 'grn', t: 'Receiving and quality', icon: 'inventory',
     sum: 'From the vehicle at the gate to the goods in stock, with inspection, rejections and lab samples.',
@@ -3315,7 +3325,9 @@ var HELP_HOWTO = [
   { id: 'h_bill_upi', topic: 'bill', step: 'A QR code to pay by UPI', q: 'How do I put a UPI QR code on my bills?', kw: 'upi qr code pay scan bill gpay phonepe paytm' },
   { id: 'h_rfq_compare', topic: 'rfq', step: 'Comparing the quotes and choosing one', q: 'How do I compare the quotes for an RFQ and choose one?', kw: 'compare quotes rfq choose award weight weightage parameter score evaluation' },
   { id: 'h_order_again', topic: 'order', step: 'Ordering the same again', q: 'How do I repeat an earlier order?', kw: 'repeat order again copy same reorder previous' },
-  { id: 'h_bill_remind', topic: 'bill', step: 'Reminding a customer to pay', q: 'How do I remind a customer to pay a bill?', kw: 'remind payment whatsapp due customer pay reminder' }
+  { id: 'h_bill_remind', topic: 'bill', step: 'Reminding a customer to pay', q: 'How do I remind a customer to pay a bill?', kw: 'remind payment whatsapp due customer pay reminder' },
+  { id: 'h_pay_back', topic: 'pay', step: 'A payment came back unpaid', q: 'Our payment to a vendor came back from the bank', kw: 'payment returned bounced cheque failed transfer vendor bank' },
+  { id: 'h_vendor_refund', topic: 'pay', step: 'The vendor pays money back', q: 'A vendor paid us money back', kw: 'refund vendor money back advance return' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;

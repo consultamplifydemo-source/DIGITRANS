@@ -2380,7 +2380,7 @@ function pbAct(action, byBox) { var b = S.pb, why = byBox ? ask(T('field.reason'
 
 /* ---------- pay vendors ---------- */
 var PAY_MODES = [['neft_rtgs', 'account_balance', 'field.mode.bank'], ['upi', 'qr_code_2', 'field.mode.upi'], ['cheque', 'money', 'field.mode.cheque'], ['cash', 'payments', 'field.mode.cash']];
-PAGES.pay = function () { S.py = { mode: 'neft_rtgs', partyId: '', ticks: [] }; call('payments.open', {}, function (d) { S.pyd = d; drawPay(); }); };
+PAGES.pay = function () { S.py = { mode: 'neft_rtgs', partyId: '', ticks: [] }; S.pym = null; call('payments.open', {}, function (d) { S.pyd = d; drawPay(); }); };
 /** Drop 19.66: what is overdue and what falls due to vendors in the next 7 days; tap a vendor to pay them. */
 function paySoon(x) {
   if (!x || (!x.late && !x.week)) return '';
@@ -2404,9 +2404,95 @@ function drawPay() {
     fld('p_amt', T('field.amount', 'Amount') + ' (₹)', s.amount || '', ' inputmode="decimal" style="font-size:22px;font-weight:700"', 'amount') +
     (s.mode === 'cash' ? '<span class="muted">' + ms('info', 'font-size:18px') + ' ' + esc(T('msg.cash_pay_limit', 'Cash to one party: up to') + ' ' + money(d.cashLimit)) + '</span>' : fld('p_ref', T('field.reference', 'Reference number'), s.ref || '', '', 'instrument_no')) +
     (banks.length > 1 ? sel('p_bank', T('field.from', 'From'), banks.map(function (b) { return [b.id, b.name]; }), banks[0].id, 'bank_account_id') : '') +
-    '<button class="btn" onclick="savePay()">' + ms('currency_rupee') + esc(I('save').caption) + '</button></div>' : emptyCard('task_alt', 'msg.nothing_due', 'Nothing due')) + '</main>';
+    '<button class="btn" onclick="savePay()">' + ms('currency_rupee') + esc(I('save').caption) + '</button></div>' : emptyCard('task_alt', 'msg.nothing_due', 'Nothing due')) + '<div id="pymade"></div></main>';
+  if (S.pym) drawPayMade(); else loadPayMade();   // Drop 19.69
 }
 function keepPy() { S.py.amount = v('p_amt'); S.py.ref = v('p_ref'); }
+/* ---------------- Drop 19.69: money back from vendors, payments made and returned ---------------- */
+function loadPayMade() {
+  call('payments.made', {}, function (d) { S.pym = d; drawPayMade(); }, function () {});
+}
+function drawPayMade() {
+  var d = S.pym, el = $('#pymade'); if (!el || !d) return;
+  var h = '';
+  if (d.groupRefunds.length || d.advances.length || d.refunds.length) {
+    h += '<div class="card list"><b class="row">' + ms('undo', 'color:var(--brand)') + esc(T('vm.money_back', 'Money back from vendors')) + '</b>' +
+      d.groupRefunds.map(function (n, i) {
+        return rowBtn('vmGroupRefund(' + i + ')', 'domain', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(n.from) + '</b> · ' + esc(T('vm.refunded_you', 'refunded you')) + '<br><span class="muted">' + esc(n.no) + ' · ' + fdate(n.date) + ' · ' + esc(opt(n.mode)) + (n.reference ? ' ' + esc(n.reference) : '') +
+          (n.payment ? ' · ' + esc(T('vm.of_payment', 'of')) + ' ' + esc(n.payment) : '') + '</span>' + (n.problem ? '<br><span class="muted">' + ms('warning', 'font-size:16px;color:#B45309') + ' ' + esc(n.problem) + '</span>' : ''), '<b>' + money(n.amount) + '</b>');
+      }).join('') +
+      d.advances.map(function (a, i) {
+        return '<div class="item" style="flex-wrap:wrap"><span class="grow"><b>' + esc(a.vendor) + '</b><br><span class="muted">' + esc(a.no) + ' · ' + fdate(a.date) + ' · ' + esc(T('vm.advance_left', 'Advance not yet set against bills')) + '</span></span><b>' + money(a.left) + '</b>' +
+          (d.canAct ? '<button class="btn ghost" style="min-height:40px" onclick="vmRefundForm(' + i + ')">' + ms('undo') + esc(T('vm.record_refund', 'Record a refund')) + '</button>' : '') + '</div>';
+      }).join('') +
+      (d.refunds.length ? '<details><summary class="row" style="min-height:44px;cursor:pointer">' + ms('history') + esc(T('vm.refunds_done', 'Refunds received')) + ' (' + d.refunds.length + ')</summary>' + d.refunds.map(function (r) {
+        return '<div class="item"><span class="grow"><b>' + esc(r.vendor) + '</b>' + (r.group ? ' ' + ms('domain', 'font-size:16px') : '') + '<br><span class="muted">' + esc(r.no) + ' · ' + fdate(r.date) + ' · ' + esc(r.payment) + '</span></span><b>' + money(r.amount) + '</b></div>';
+      }).join('') + '</details>' : '') + '</div>';
+  }
+  if (d.payments.length || d.returned.length) {
+    var grp = d.payments.filter(function (x) { return x.groupReturned; }).length;
+    h += '<details class="card"' + (grp ? ' open' : '') + '><summary class="row" style="min-height:44px;cursor:pointer">' + ms('receipt_long') + '<span class="grow"><b>' + esc(T('vm.payments_made', 'Payments made')) + '</b></span>' +
+      (grp ? '<span class="chip" style="background:#FDE8E8;color:#9A3412">' + grp + ' ' + esc(T('vm.came_back', 'came back')) + '</span>' : '') + '</summary><div class="list">' +
+      d.payments.map(function (x, i) {
+        return '<div class="item" style="flex-wrap:wrap" data-f="pym' + i + '"><span class="grow"><b>' + esc(x.vendor) + '</b><br><span class="muted">' + esc(x.no) + ' · ' + fdate(x.date) + ' · ' + esc(opt(x.mode)) + (x.reference ? ' ' + esc(x.reference) : '') + '</span>' +
+          (x.groupReturned ? '<br><span class="chip" style="background:#FDE8E8;color:#9A3412">' + ms('domain', 'font-size:16px') + ' ' + esc(T('vm.returned_by', 'Came back, says') + ' ' + x.groupReturned.company) + (x.groupReturned.reason ? ': ' + esc(x.groupReturned.reason) : '') + '</span>' : '') + '</span><b>' + money(x.amount) + '</b>' +
+          (d.canAct ? '<button class="btn ghost" style="min-height:40px" onclick="vmReturnForm(' + i + ')">' + ms('money_off') + esc(T('action.bounce', 'Returned unpaid')) + '</button>' : '') + '<div id="pyr' + i + '" style="flex-basis:100%"></div></div>';
+      }).join('') +
+      (d.returned.length ? '<b>' + esc(T('field.returned', 'Returned')) + '</b>' + d.returned.map(function (x) {
+        return '<div class="item"><span class="grow"><b>' + esc(x.vendor) + '</b> · ' + esc(x.no) + '<br><span class="muted">' + fdate(x.on) + ' · ' + esc(x.reason) + '</span></span><b>' + money(x.amount) + '</b></div>';
+      }).join('') : '') + '</div></details>';
+  }
+  el.innerHTML = h;
+}
+function vmReturnForm(i) {
+  var x = S.pym.payments[i];
+  $('#pyr' + i).innerHTML = '<div class="line">' + fld('pr_why' + i, T('field.reason', 'Reason on the return memo'), x.groupReturned ? x.groupReturned.reason : '', '', 'reason') +
+    '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.date', 'Date')) + '<input id="pr_on' + i + '" type="date" value="' + isoDay(new Date()) + '"></label>' +
+    '<label>' + esc(T('field.bank_charges', 'Bank\'s charges')) + '<input id="pr_bk' + i + '" inputmode="decimal"></label></div>' +
+    '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(T('vm.return_note', 'The money goes back into the bank and the bills it paid are open again.')) + '</span>' +
+    '<button class="btn" onclick="vmReturn(' + i + ')">' + ms('money_off') + esc(I('save').caption) + '</button></div>';
+}
+function vmReturn(i) {
+  var x = S.pym.payments[i];
+  call('payments.return', { id: x.id, version: x.version, reason: v('pr_why' + i), returned_on: v('pr_on' + i), bank_charges: v('pr_bk' + i) }, function (r) {
+    toast(x.no + ' · ' + T('field.returned', 'Returned') + (r.reopened.length ? ' · ' + T('vm.open_again', 'open again') + ': ' + r.reopened.join(', ') : '') + (r.group === 'returned' ? ' · ' + T('vm.group_told', 'the group company is told') : ''), 'money_off'); PAGES.pay();
+  });
+}
+function vmModes(id, cur) { return '<div class="modes" role="group" id="' + id + '">' + PAY_MODES.map(function (m) { return '<button type="button" class="' + (cur === m[0] ? 'on' : '') + '" aria-pressed="' + (cur === m[0]) + '" onclick="S.vmMode=\'' + m[0] + '\';vmRefundForm(S.vmI)">' + ms(m[1]) + esc(T(m[2], m[0])) + '</button>'; }).join('') + '</div>'; }
+function vmRefundForm(i) {
+  var a = S.pym.advances[i], keep = $('#vr_amt') ? { amt: v('vr_amt'), ref: $('#vr_ref') ? v('vr_ref') : '', why: v('vr_why') } : { amt: a.left, ref: '', why: '' };
+  if (S.vmI !== i) S.vmMode = S.vmMode || 'neft_rtgs'; S.vmI = i;
+  var banks = S.pym.banks.filter(function (b) { return S.vmMode === 'cash' ? b.kind === 'cash' : b.kind !== 'cash'; });
+  openModal(a.vendor + ' · ' + T('vm.record_refund', 'Record a refund'), 'undo', '<div class="list">' + kv(T('field.payment', 'Payment'), esc(a.no) + ' · ' + fdate(a.date)) + kv(T('vm.advance_left', 'Advance not yet set against bills'), money(a.left)) + '</div>' +
+    vmModes('vr_mode', S.vmMode) + fld('vr_amt', T('field.amount', 'Amount') + ' (₹)', keep.amt, ' inputmode="decimal"', 'amount') +
+    (S.vmMode === 'cash' ? '' : fld('vr_ref', T('field.reference', 'Reference number'), keep.ref, '', 'instrument_no')) +
+    (banks.length > 1 ? sel('vr_bank', T('field.into', 'Into'), banks.map(function (b) { return [b.id, b.name]; }), banks[0].id, 'bank_account_id') : '<input type="hidden" id="vr_bank" value="' + esc((banks[0] || {}).id || '') + '">') +
+    fld('vr_why', T('field.reason', 'Reason'), keep.why, '', 'reason') +
+    '<button class="btn" onclick="vmRefund()">' + ms('undo') + esc(I('save').caption) + '</button>');
+}
+function vmRefund() {
+  var a = S.pym.advances[S.vmI];
+  call('payments.refund', { paymentId: a.paymentId, amount: v('vr_amt'), mode: S.vmMode, instrument_no: $('#vr_ref') ? v('vr_ref') : '', bank_account_id: v('vr_bank'), reason: v('vr_why') }, function (r) {
+    closeModal(); toast(r.no + ' · ' + T('msg.saved', 'Saved') + (r.left ? ' · ' + T('vm.advance_left', 'Advance not yet set against bills') + ' ' + money(r.left) : ''), 'undo'); loadPayMade();
+  });
+}
+function vmGroupRefund(i) {
+  var n = S.pym.groupRefunds[i], banks = S.pym.banks.filter(function (b) { return n.mode === 'cash' ? b.kind === 'cash' : b.kind !== 'cash'; }); S.vmG = i;
+  openModal(n.from + ' · ' + n.no, 'domain', '<div class="list">' + kv(T('field.amount', 'Amount'), money(n.amount)) + kv(T('field.mode', 'Paid by'), esc(opt(n.mode)) + (n.reference ? ' · ' + esc(n.reference) : '')) +
+    (n.payment ? kv(T('vm.of_our_payment', 'Of our payment'), esc(n.payment)) : '') + (n.reason ? kv(T('field.reason', 'Reason'), esc(n.reason)) : '') + '</div>' +
+    (n.problem ? '<span class="muted">' + ms('warning', 'font-size:16px;color:#B45309') + ' ' + esc(n.problem) + '</span>' : '') +
+    (n.canTake ? (banks.length > 1 ? sel('vg_bank', T('field.into', 'Into'), banks.map(function (b) { return [b.id, b.name]; }), banks[0].id, 'bank_account_id') : '') +
+      '<button class="btn" onclick="vmGroupTake()">' + ms('check_circle') + esc(T('vm.record_it', 'Record the refund')) + '</button>' : '') +
+    fld('vg_why', T('field.reason', 'Reason'), '', '', 'reason') + '<button class="btn ghost" onclick="vmGroupDecline()">' + ms('block') + esc(T('ic.decline', 'Turn down')) + '</button>');
+}
+function vmGroupTake() {
+  var n = S.pym.groupRefunds[S.vmG];
+  call('ic.refundTake', { id: n.id, version: n.version, bank_account_id: $('#vg_bank') ? v('vg_bank') : '' }, function (x) { closeModal(); toast(x.refund.no + ' · ' + T('msg.saved', 'Saved'), 'undo'); loadPayMade(); });
+}
+function vmGroupDecline() {
+  var n = S.pym.groupRefunds[S.vmG];
+  call('ic.noteDecline', { id: n.id, version: n.version, reason: v('vg_why') }, function () { closeModal(); toast(T('opt.declined', 'Declined'), 'block'); loadPayMade(); });
+}
 function tickPay(id, on) {
   keepPy(); var t = S.py.ticks, i = t.indexOf(id); if (on && i < 0) t.push(id); if (!on && i >= 0) t.splice(i, 1);
   var vend = S.pyd.vendors.filter(function (x) { return x.partyId === S.py.partyId; })[0];
@@ -3712,24 +3798,26 @@ function drawBounces() {
   var d = S.bo;
   $('#app').innerHTML = bar(T('page.bounces', 'Cheques returned'), 'money_off', true) + '<main>' +
     (d.bounced.length ? '<div class="card list"><b>' + esc(T('field.returned', 'Returned')) + '</b>' + d.bounced.map(function (b) {
-      return '<div class="item"><span class="grow"><b>' + esc(b.customer) + '</b> · ' + esc(b.cheque) + '<br><span class="muted">' + fdate(b.on) + ' · ' + esc(b.reason) + (b.charges ? ' · ' + esc(T('opt.charge', 'Charges')) + ' ' + money(b.charges) : '') + '</span><br>' +
-        '<span class="chip"' + (b.late ? ' style="background:#FDE8E8;color:#9A3412"' : '') + '>' + esc(T('field.notice_by', 'Demand notice by')) + ' ' + fdate(b.notice) + '</span></span><b>' + money(b.amount) + '</b></div>';
+      return '<div class="item"><span class="grow"><b>' + esc(b.customer) + '</b> · ' + esc(b.cheque) + '<br><span class="muted">' + fdate(b.on) + ' · ' + esc(b.reason) + (b.charges ? ' · ' + esc(T('opt.charge', 'Charges')) + ' ' + money(b.charges) : '') + '</span>' +
+        (b.notice ? '<br><span class="chip"' + (b.late ? ' style="background:#FDE8E8;color:#9A3412"' : '') + '>' + esc(T('field.notice_by', 'Demand notice by')) + ' ' + fdate(b.notice) + '</span>' : '') + '</span><b>' + money(b.amount) + '</b></div>';
     }).join('') + '</div>' : '') +
     '<div class="card list"><b>' + esc(T('field.cheques', 'Cheques received')) + '</b>' + (d.cheques.length ? d.cheques.map(function (c, i) {
-      return '<div class="item" style="flex-wrap:wrap" data-f="chq' + i + '"><span class="grow"><b>' + esc(c.customer) + '</b> · ' + esc(c.cheque) + '<br><span class="muted">' + esc(c.no) + ' · ' + fdate(c.date) + '</span></span><b>' + money(c.amount) + '</b>' +
+      return '<div class="item" style="flex-wrap:wrap" data-f="chq' + i + '"><span class="grow"><b>' + esc(c.customer) + '</b> · ' + esc(c.cheque) + '<br><span class="muted">' + esc(c.no) + ' · ' + fdate(c.date) + '</span>' +
+        (c.group ? '<br><span class="chip" style="background:#FDE8E8;color:#9A3412">' + ms('domain', 'font-size:16px') + ' ' + esc(T('vm.returned_by', 'Came back, says') + ' ' + c.group.company) + (c.group.reason ? ': ' + esc(c.group.reason) : '') + '</span>' : '') + '</span><b>' + money(c.amount) + '</b>' +
         (d.canBounce ? '<button class="btn ghost" style="min-height:40px" onclick="bounceForm(' + i + ')">' + ms('money_off') + esc(T('action.bounce', 'Returned unpaid')) + '</button>' : '') + '<div id="bf' + i + '" style="flex-basis:100%"></div></div>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
 }
 function bounceForm(i) {
-  $('#bf' + i).innerHTML = '<div class="line">' + fld('bo_why' + i, T('field.reason', 'Reason on the return memo'), '', '', 'reason') +
-    '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>' + esc(T('field.date', 'Date')) + '<input id="bo_on' + i + '" type="date" value="' + isoDay(new Date()) + '"></label>' +
-    '<label>' + esc(T('field.charge_customer', 'Charge the customer')) + '<input id="bo_ch' + i + '" inputmode="decimal"></label><label>' + esc(T('field.bank_charges', 'Bank\'s charges')) + '<input id="bo_bk' + i + '" inputmode="decimal"></label></div>' +
+  var g = S.bo.cheques[i].group;
+  $('#bf' + i).innerHTML = '<div class="line">' + fld('bo_why' + i, T('field.reason', 'Reason on the return memo'), g ? g.reason : '', '', 'reason') +
+    '<div class="prices" style="grid-template-columns:1fr 1fr' + (g ? '' : ' 1fr') + '"><label>' + esc(T('field.date', 'Date')) + '<input id="bo_on' + i + '" type="date" value="' + isoDay(new Date()) + '"></label>' +
+    (g ? '' : '<label>' + esc(T('field.charge_customer', 'Charge the customer')) + '<input id="bo_ch' + i + '" inputmode="decimal"></label>') + '<label>' + esc(T('field.bank_charges', 'Bank\'s charges')) + '<input id="bo_bk' + i + '" inputmode="decimal"></label></div>' +
     '<button class="btn" onclick="doBounce(' + i + ')">' + ms('money_off') + esc(I('save').caption) + '</button></div>';
 }
 function doBounce(i) {
   var c = S.bo.cheques[i];
-  call('receipts.bounce', { id: c.id, version: c.version, reason: v('bo_why' + i), bounced_on: v('bo_on' + i), charges: v('bo_ch' + i), bank_charges: v('bo_bk' + i) }, function (r) {
-    toast(T('field.notice_by', 'Demand notice by') + ' ' + fdate(r.notice) + (r.hold ? ' · ' + T('msg.on_hold', 'Customer on credit hold') : ''), 'money_off'); PAGES.bounces();
+  call('receipts.bounce', { id: c.id, version: c.version, reason: v('bo_why' + i), bounced_on: v('bo_on' + i), charges: $('#bo_ch' + i) ? v('bo_ch' + i) : '', bank_charges: v('bo_bk' + i) }, function (r) {
+    toast((r.notice ? T('field.notice_by', 'Demand notice by') + ' ' + fdate(r.notice) : c.no + ' · ' + T('field.returned', 'Returned') + (r.group === 'told' ? ' · ' + T('vm.group_told', 'the group company is told') : '')) + (r.hold ? ' · ' + T('msg.on_hold', 'Customer on credit hold') : ''), 'money_off'); PAGES.bounces();
   });
 }
 
@@ -6427,7 +6515,7 @@ function openProfileChanges() { go('profileChanges'); }
 PAGES.orgChart = function () { S.ocTab = S.ocTab || 'chart'; call('orgchart.get', {}, function (d) { S.oc = d; if (S.ocTab === 'des') call('designations.list', {}, function (x) { S.dsg = x; drawOrgChart(); }); else drawOrgChart(); }); };
 function ocTab(t) { S.ocTab = t; PAGES.orgChart(); }
 function drawOrgChart() {
-  var d = S.oc, tabs = '<div class="row">' + [['chart', 'account_tree', T('page.org_chart', 'Org chart')], ['struct', 'lan', T('field.structure', 'Structure')], ['des', 'workspace_premium', T('field.designations', 'Designations')]].map(function (t) {
+  var d = S.oc, tabs = '<div class="row wrap">' + [['chart', 'account_tree', T('page.org_chart', 'Org chart')], ['struct', 'lan', T('field.structure', 'Structure')], ['des', 'workspace_premium', T('field.designations', 'Designations')]].map(function (t) {
     return '<button class="btn ' + (S.ocTab === t[0] ? '' : 'ghost') + ' grow" onclick="ocTab(\'' + t[0] + '\')">' + ms(t[1]) + esc(t[2]) + '</button>'; }).join('') + '</div>';
   var body = '';
   if (S.ocTab === 'des') {

@@ -90,7 +90,8 @@ function apiReceiptVoucher_(p, user) {
 function apiReceiptBounce_(p, user) {
   var rc = Store.get('fin.receipt', p.id); if (!rc) throw new DtError('not_found', 'Not found');
   if (rc.status !== 'posted') throw new DtError('invalid', 'This receipt is ' + rc.status);
-  if (rc.mode !== 'cheque') throw new DtError('invalid', 'Only a cheque can come back unpaid');
+  var icBack = typeof dtIcReceiptCanReturn_ === 'function' ? dtIcReceiptCanReturn_(rc) : null, icRc = !!rc.ic_note_id;   // Drop 19.69
+  if (rc.mode !== 'cheque' && !icBack) throw new DtError('invalid', 'Only a cheque can come back unpaid');
   var errs = [];
   if (!String(p.reason || '').trim()) errs.push({ field: 'reason', message: 'Enter the reason on the bank\'s return memo' });
   var charges = Ledger.r2(p.charges || 0), bankCharges = Ledger.r2(p.bank_charges || 0), on = dtDay_(p.bounced_on);
@@ -120,11 +121,12 @@ function apiReceiptBounce_(p, user) {
       var cl = je._lines.filter(function (l) { return l._charge; })[0]._line;
       tx.insert('fin.open_item', { party_id: pt.id, side: 'receivable', kind: 'charge', journal_line_id: cl.id, document_no: 'Cheque ' + rc.instrument_no + ' charges', document_date: on, due_date: on, amount: charges, balance: charges, status: 'open' });
     }
-    var notice = dtAddDays_(on, dtNum_(Config.setting(user.companyId, 'cheque.notice_days', '30')));
+    var notice = icRc ? '' : dtAddDays_(on, dtNum_(Config.setting(user.companyId, 'cheque.notice_days', '30')));   // no demand notice within the group
     tx.update('fin.receipt', rc.id, { status: 'bounced', bounced_on: on, bounce_reason: String(p.reason).trim(), bounce_charges: charges, bounce_journal_id: je.id, notice_due: notice }, p.version);
     tx.log('fin.receipt', rc.id, 'bounce', p.reason);
+    if (icRc && typeof dtIcReceiptReturned_ === 'function') { res.group = dtIcReceiptReturned_(tx, user, rc, String(p.reason).trim()); res.notice = ''; res.hold = false; return; }
     // too many returns in a year: credit hold
-    var since = dtAddDays_(on, -365), n = Store.find('fin.receipt', function (r) { return r.party_id === pt.id && r.status === 'bounced' && dtDay_(r.bounced_on) >= since; }).length + 1;
+    var since = dtAddDays_(on, -365), n = Store.find('fin.receipt', function (r) { return r.party_id === pt.id && r.status === 'bounced' && !r.ic_note_id && dtDay_(r.bounced_on) >= since; }).length + 1;
     var holdAfter = dtNum_(Config.setting(user.companyId, 'cheque.hold_after', '2'));
     res.hold = false;
     res.hold = !!(cust.id && holdAfter > 0 && n >= holdAfter && cust.credit_status === 'open');
@@ -143,9 +145,11 @@ function apiReceiptBounce_(p, user) {
 
 function apiReceiptsBounced_(p, user) {
   var today = dtDay_();
-  var recent = Store.find('fin.receipt', function (r) { return r.mode === 'cheque' && r.status === 'posted' && dtDay_(r.receipt_date) >= dtAddDays_(today, -120); }).map(function (r) {
-    return { id: r.id, version: r.version, no: r.receipt_no, date: r.receipt_date, customer: dtParty_(r.party_id).name, cheque: r.instrument_no, amount: dtNum_(r.amount) };
-  }).sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
+  var back = function (r) { return typeof dtIcReceiptCanReturn_ === 'function' ? dtIcReceiptCanReturn_(r) : null; };   // Drop 19.69: a group company's payment that came back, any way paid
+  var recent = Store.find('fin.receipt', function (r) { return r.status === 'posted' && ((r.mode === 'cheque' && dtDay_(r.receipt_date) >= dtAddDays_(today, -120)) || (r.ic_note_id && back(r))); }).map(function (r) {
+    var g = r.ic_note_id ? back(r) : null;
+    return { id: r.id, version: r.version, no: r.receipt_no, date: r.receipt_date, customer: dtParty_(r.party_id).name, cheque: r.instrument_no, amount: dtNum_(r.amount), group: g };
+  }).sort(function (a, b) { return (b.group ? 1 : 0) - (a.group ? 1 : 0) || new Date(b.date) - new Date(a.date); });
   var bounced = Store.find('fin.receipt', function (r) { return r.status === 'bounced'; }).map(function (r) {
     return { id: r.id, no: r.receipt_no, customer: dtParty_(r.party_id).name, cheque: r.instrument_no, amount: dtNum_(r.amount), on: r.bounced_on, reason: r.bounce_reason, charges: dtNum_(r.bounce_charges), notice: r.notice_due, late: r.notice_due && dtDay_(r.notice_due) < today };
   }).sort(function (a, b) { return new Date(b.on) - new Date(a.on); });

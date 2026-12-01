@@ -1154,6 +1154,7 @@ var DROP14_ = {
     ['donation', 'DON/{FY}/####'],   // Drop 21.18
     ['crop_cycle', 'CYC/{FY}/####'],   // Drop 21.19
     ['weighing', 'WT/{FY}/####'],   // Drop 21.20
+    ['vendor_refund', 'VRF/{FY}/####'],   // Drop 19.69
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [

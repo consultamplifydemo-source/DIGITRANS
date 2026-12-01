@@ -32,7 +32,11 @@ const uikit = require('./uikit.js');
   await k.signIn('omana1967@demo.in', '371967'); await k.go('orgChart'); const wChart = await k.p.evaluate(() => document.documentElement.scrollWidth); await k.p.evaluate(() => editPosition()); await k.p.waitForTimeout(600);
   const txt = await k.p.textContent('body');
   check('New position shows Put it at the top (Malayalam)', txt.includes('ഇത് ചാർട്ടിൽ ഏറ്റവും മുകളിൽ വെക്കുക'), txt.slice(0, 300));
-  // the org chart page itself is 1 px over in Malayalam on the code before this drop too: the pop-up must not make it wider
   check('the pop-up adds no width', await k.p.evaluate(() => document.documentElement.scrollWidth) <= Math.max(wChart, 390), wChart); await k.shot('1-top');
+  // Drop 19.69: the tab buttons wrap, so no tab of the org chart is wider than the phone in Malayalam, and the tabs are in Malayalam
+  await k.p.evaluate(() => closeModal());
+  for (const t of ['chart', 'struct', 'des']) { await k.p.evaluate(x => ocTab(x), t); await k.p.waitForTimeout(700); check('the ' + t + ' tab fits a phone (Malayalam)', await k.fits(), await k.p.evaluate(() => document.documentElement.scrollWidth)); }
+  const tabs = await k.p.textContent('main');
+  check('Structure and Designations in Malayalam', tabs.includes('ഘടന') && tabs.includes('പദവികൾ') && !/Structure|Designations/.test(tabs), tabs.slice(0, 200));
   done(); process.exit(process.exitCode || 0);
 })();
