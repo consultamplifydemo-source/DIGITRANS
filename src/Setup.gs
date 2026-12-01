@@ -144,7 +144,7 @@ function setupAll() {
   if (props.getProperty('COPY_KIND') !== 'records') dtEnsureTriggers_();   // Drop 12.2: a copy with the records does nothing by itself
 
   props.setProperty('SETUP_DONE_AT', new Date().toISOString());
-  props.setProperty('DD_VERSION', typeof DT_DICTIONARY !== 'undefined' ? DT_DICTIONARY.version : 'dd-1.0');
+  props.setProperty('DD_VERSION', typeof DT_DICTIONARY_VERSION !== 'undefined' ? DT_DICTIONARY_VERSION : 'dd-1.0');
   Logger.log('Setup finished in ' + Math.round((Date.now() - t0) / 1000) + ' s\n' + log.join('\n'));
   return log;
 }
@@ -244,11 +244,12 @@ function dtMigrateRows_(sh, have, header, mig, mctx, full) {
  * when its version is newer than the one recorded. Returns the version written, or ''.
  */
 function dtSyncDictionary_(cfg, props) {
-  if (typeof DT_DICTIONARY === 'undefined') return '';
+  if (typeof DT_DICTIONARY_Z === 'undefined') return '';
   var have = cfg.getSheetByName('dd_table') && props.getProperty('DD_VERSION');
-  if (have === DT_DICTIONARY.version) return '';
-  Object.keys(DT_DICTIONARY.tabs).forEach(function (name) {
-    var rows = DT_DICTIONARY.tabs[name];
+  if (have === DT_DICTIONARY_VERSION) return '';
+  var DD = dtDictionary_();   // Drop 19.78: unpacked only here
+  Object.keys(DD.tabs).forEach(function (name) {
+    var rows = DD.tabs[name];
     var tab = /^dd_|^README$|^checks$/.test(name) ? name : 'dd_' + name;
     var sh = cfg.getSheetByName(tab) || cfg.insertSheet(tab);
     var w = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
@@ -259,8 +260,8 @@ function dtSyncDictionary_(cfg, props) {
     sh.getRange(1, 1, rows.length, w).setValues(rows.map(function (r) { var x = r.slice(); while (x.length < w) x.push(''); return x; }));
     sh.getRange(1, 1, 1, w).setFontWeight('bold');
   });
-  props.setProperty('DD_VERSION', DT_DICTIONARY.version);
-  return DT_DICTIONARY.version;
+  props.setProperty('DD_VERSION', DD.version);
+  return DD.version;
 }
 
 /** Insert rows into a tab during setup, filling standard columns. */

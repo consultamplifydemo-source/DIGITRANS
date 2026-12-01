@@ -90,6 +90,7 @@ const sb = b => b.map(x => x > 127 ? x - 256 : x);
 Object.assign(global.Utilities, {
   base64EncodeWebSafe: b => Buffer.from(b.map(x => x & 255)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
   base64Decode: s => sb([...Buffer.from(s, 'base64')]),
+  ungzip: blob => global.Utilities.newBlob(sb([...require('zlib').gunzipSync(Buffer.from(blob.getBytes().map(x => x & 255)))]), 'application/octet-stream'),
   sleep: () => {}, MacAlgorithm: { HMAC_SHA_1: 'sha1' },
   computeHmacSignature: (alg, msg, key) => sb([...crypto.createHmac('sha1', Buffer.from(key.map(x => x & 255))).update(Buffer.from(msg.map(x => x & 255))).digest()]),
   computeHmacSha256Signature: (v, k) => sb([...crypto.createHmac('sha256', k).update(v).digest()]),
