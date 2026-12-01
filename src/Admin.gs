@@ -142,6 +142,10 @@ var SETTING_SPEC = {
   'mrp.buy_days': { group: 'stock', kind: 'int', min: 0, max: 180, label: 'Material planning: days to buy an item whose vendor has no days set' },
   'pos.receipt_width': { group: 'sales', kind: 'choice', choices: ['58', '80'], label: 'Counter: receipt paper width (mm) for thermal printers' },   // Drop 19.2
   'bank.overdraw': { group: 'payments', kind: 'choice', choices: ['off', 'warn', 'block'], label: 'Bank and cash: a payment that takes an account beyond its overdraft or cash credit limit (or below nil when it has none)' },   // Drop 19.13
+  'rfq.sealed': { group: 'purchase', kind: 'choice', choices: ['yes', 'no'], label: 'Vendor portal: quotes stay sealed until the reply-by date of the RFQ (no = people allowed to see them early can)' },   // Drop 19.78
+  'vendor.portal_days': { group: 'purchase', kind: 'int', min: 7, max: 1095, label: 'Vendor portal: the link of a vendor works this many days' },
+  'vendor.register_on': { group: 'purchase', kind: 'choice', choices: ['no', 'yes'], label: 'Vendor portal: new vendors may register through the registration link' },
+  'vendor.register_per_hour': { group: 'purchase', kind: 'int', min: 1, max: 100, label: 'Vendor portal: at most this many registrations an hour' },
   'rfq.weight_delivery': { group: 'purchase', kind: 'number', min: 0, max: 100, label: 'Quotes, secondary score: weight of delivery time (landed cost still decides)' },   // Drop 19.11
   'rfq.weight_payment': { group: 'purchase', kind: 'number', min: 0, max: 100, label: 'Quotes, secondary score: weight of payment terms' },
   'rfq.weight_vendor': { group: 'purchase', kind: 'number', min: 0, max: 100, label: 'Quotes, secondary score: weight of the monthly vendor score (all three 0 = not shown)' },

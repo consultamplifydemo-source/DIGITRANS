@@ -397,6 +397,10 @@ t("mdm","vendor","Vendor role","D4","C4",True,False,"none","","branch",True,[
  "tds_lower_rate|numeric(9,4)||||C2|D2||Rate from the vendor's lower-deduction certificate (s.197)",
  "tds_lower_cert_no|text||||C2|D2||",
  "tds_lower_valid_to|date||||C2|D2||The certificate's end date; after it the normal rate applies",
+ "portal_token_hash|text||||C4|||Drop 19.78: the hash of the vendor portal link's token; a new link replaces it",
+ "portal_expires_on|date||||C4|||The portal link stops working after this day",
+ "portal_sent_at|timestamptz||||C4|||When the link was last made",
+ "portal_last_seen_at|timestamptz||||C4|||When the vendor last opened the portal (at most once an hour)",
 ], unique="company_id,party_id")
 t("mdm","vendor_item","Vendor item","D4","C4",True,False,"none","","company",True,[
  "vendor_party_id|uuid|Y|mdm.party||||",
@@ -1080,6 +1084,10 @@ t("purchase","supplier_quote","Supplier quote","D4","C4",True,True,"none","","br
  "choice_reason|text||||||Needed when a quote other than the lowest is chosen",
  "currency_code|char(3)||||EXIM||Drop 19.12: blank = INR",
  "fx_rate|numeric(18,6)||||EXIM||Rupees for one unit; the values above stay in rupees",
+ "source|text|||staff,vendor|C4||Drop 19.78: vendor = sent through the vendor portal; blank = entered by staff",
+ "submitted_at|timestamptz||||C4||When the vendor sent it (or last changed it)",
+ "attachment_ref|text||||C4||Drive file id of the vendor's own quotation",
+ "revision|smallint||||C4||0 first; raised each time the vendor changes the quote before the reply-by date",
 ])
 t("purchase","supplier_quote_line","Supplier quote line","D4","C4",True,True,"none","","branch",False,[
  "supplier_quote_id|uuid|Y|purchase.supplier_quote||||",
@@ -1103,6 +1111,8 @@ t("purchase","purchase_order","Purchase order","D4","C4",True,True,"none","po_no
  "sent_method|text|||email,whatsapp,courier,hand,portal|||",
  "vendor_ack_on|date||||||",
  "vendor_ack_ref|text||||||",
+ "vendor_ack_by|text|||staff,vendor|C4||Drop 19.78: who recorded the acknowledgement",
+ "vendor_ack_note|text||||C4||What the vendor wrote when acknowledging",
  "amendment_no|smallint||||||",
  "vendor_party_id|uuid|Y|mdm.vendor||||Vendor role active and party verified",
  "purchase_request_id|uuid||purchase.purchase_request||||",
@@ -1284,6 +1294,33 @@ t("purchase","ic_bill","Bill from a group company","D2","C4",True,True,"none",""
  "decided_at|timestamptz||||||",
  "decline_reason|text||||||",
  "status|text|Y||waiting,posted,declined|||Always waits for our Accounts, even when it matches",
+])
+# Drop 19.78: the vendor portal
+t("purchase","po_promise","Delivery date promised by the vendor","D4","C4",True,True,"none","","branch",False,[
+ "purchase_order_id|uuid|Y|purchase.purchase_order||||",
+ "po_line_id|uuid|Y|purchase.po_line||||",
+ "promised_on|date|Y|||||The day the vendor now promises",
+ "note|text||||||What the vendor wrote",
+ "source|text|Y||staff,vendor|||",
+ "entered_at|timestamptz|Y|||||",
+])
+t("purchase","vendor_invoice","Invoice uploaded by a vendor","D2","C4",True,True,"none","","branch",False,[
+ "vendor_party_id|uuid|Y|mdm.vendor||||",
+ "purchase_order_id|uuid||purchase.purchase_order||||The order billed",
+ "invoice_no|text|Y|||||The vendor's own bill number",
+ "invoice_date|date|Y|||||",
+ "taxable_value|numeric(18,2)||||||As on their bill",
+ "tax_total|numeric(18,2)||||||",
+ "total_value|numeric(18,2)|Y|||||",
+ "file_ref|text|Y|||||Drive file id",
+ "file_name|text||||||",
+ "note|text||||||",
+ "status|text|Y||waiting,taken,declined|||Waits for Accounts: taken into a supplier bill, or turned down",
+ "supplier_bill_id|uuid||purchase.supplier_bill||||The bill Accounts made from it",
+ "decided_by|uuid||mdm.user||||",
+ "decided_at|timestamptz||||||",
+ "decline_reason|text||||||Shown to the vendor",
+ "uploaded_at|timestamptz|Y|||||",
 ])
 t("purchase","bill_line","Supplier bill line","D2","C4",True,True,"none","","branch",False,[
  "supplier_bill_id|uuid|Y|purchase.supplier_bill||||",

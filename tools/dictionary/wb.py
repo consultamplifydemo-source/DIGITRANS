@@ -123,6 +123,9 @@ EXTRA = [
  ("wf.record_doc.manage","C11","approve","Change any document, not only your own","D6"),
  ("wf.outgoing_document.create","CORE","create","Send documents as PDF by e-mail, or record them given","D1"),
  ("sales.lead.view_all","C9","approve","See everyone's leads and give them out","D3"),
+ ("purchase.rfq.see_sealed","C4","approve","See vendors' quotes before the reply-by date, when quotes are not sealed","D4"),
+ ("mdm.vendor.portal","C4","edit","Make or replace a vendor's portal link","D4"),
+ ("purchase.vendor_invoice.take","C4","edit","Take an invoice a vendor uploaded into a supplier bill, or turn it down","D2"),
  ("fin.borrowing.approve","C1","approve","Approve a loan taken (not one you entered)","D1"),
  ("fin.borrowing_txn.post","C1","approve","Post a loan entry (not one you raised), or undo the last one","D2"),
  ("fin.investment.approve","C1","approve","Approve a new investment (not one you entered)","D1"),
@@ -570,6 +573,8 @@ def grants(role):
             if dept == "D4" or code.startswith("sales.delivery") or code.startswith("sales.package") or code in ("sales.credit_note.view","sales.credit_note_line.view") or code.startswith("purchase.bill_dispute.") or code.startswith("purchase.dispute_note.") or code in ("purchase.debit_note.create","purchase.debit_note.edit","purchase.debit_note_line.create","purchase.debit_note_line.edit","wf.approval_request.approve","purchase.supplier_bill.release","mdm.party.contacts","mdm.party.create","mdm.party.edit","mdm.party_address.create","mdm.party_address.edit","mdm.party_contact.create","mdm.party_contact.edit","mdm.party_contact_point.create","mdm.party_contact_point.edit"): out.add(code)
             continue
         if role == "PURCHASE_EXEC":
+            if code == "purchase.rfq.see_sealed": continue   # Drop 19.78: the Purchase head, owner and GM only
+            if code in ("mdm.vendor.portal","purchase.po_promise.view","purchase.po_promise.create","purchase.vendor_invoice.view"): out.add(code); continue
             if (code.startswith("purchase.purchase_order.") and code not in ("purchase.purchase_order.short_close","purchase.purchase_order.emergency")) or code.startswith("purchase.supplier_quote.") or code.startswith("purchase.rfq.") \
                or code in ("purchase.vendor_contract.create","purchase.vendor_contract.edit","purchase.purchase_request.acknowledge","mdm.party.contacts","purchase.quality_claim.create","purchase.quality_claim.edit","purchase.bill_dispute.create","purchase.bill_dispute.edit","purchase.vendor_review.create","mdm.item_checklist.create","mdm.item_checklist.edit","purchase.debit_note.create","purchase.debit_note.edit","purchase.landed_cost.create","purchase.job_work_challan.create","purchase.job_work_challan.edit") or code in ("mdm.vendor.create","mdm.vendor.edit","mdm.party.create","mdm.party_address.create","mdm.party_address.edit","mdm.party_contact.create","mdm.party_contact.edit","mdm.party_contact_point.create","mdm.party_contact_point.edit","mdm.item.create","mdm.item.edit"): out.add(code)
             continue
