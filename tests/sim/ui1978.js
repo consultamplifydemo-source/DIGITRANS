@@ -9,7 +9,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const dt = signInAs('digitrans.admin', '246810', '730519');
   const pexec = addUser(dt, 'Priya Purchase', 'priya1978u@demo.in', ['PURCHASE_EXEC']), prod = addUser(dt, 'Suresh Production', 'suresh1978u@demo.in', ['PROD_SUP']);
   const acct = addUser(dt, 'Biju Accounts', 'biju1978u@demo.in', ['ACCOUNTANT']), accMgr = addUser(dt, 'Meera Accounts', 'meera1978u@demo.in', ['ACC_MGR']);
-  const ymd = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+  const ymd = d => Utilities.formatDate(new Date(Date.now() + d * 864e5), 'Asia/Kolkata', 'yyyy-MM-dd');   // the India date, as the app counts days
   const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
   const it = ok(api('items.save', { name: 'Resin', hsn_sac: '3907', base_uom: 'KGS', rate: 200, tax_code_id: g18 }, dt), 'item').item; ok(api('items.verifyTax', { id: it.id, version: it.version }, acct), 'v');
   const vend = (name, gstin, ph) => { const v = ok(api('parties.save', party({ name, gstin, phone: ph, customer: false, vendor: true }), pexec), 'v').party; ok(api('parties.verify', { id: v.id, version: Store.get('mdm.party', v.id).version }, accMgr), 'ver'); return v; };

@@ -41,5 +41,6 @@
   "sourcing": { "topic": "contracts", "says": "expir|ends" },
   "stores_report": { "topic": "stores_dash", "says": "e mail|daily" },
   "transfers": { "topic": "exits", "says": "transfer" },
+  "vendor_portal": { "topic": "rfq", "says": "quotes are in|how many quotes" },
   "work": { "topic": "tasks", "says": "repeat|overdue|due" }
 }

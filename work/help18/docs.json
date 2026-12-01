@@ -88,6 +88,7 @@
  "purchase.supplier_bill": "supplier_bill",
  "purchase.supplier_quote": "request",
  "purchase.vendor_contract": "contracts",
+ "purchase.vendor_invoice": "supplier_bill",
  "sales.commission_run": "commission",
  "sales.contract": "contracts2",
  "sales.credit_note": "credit_notes",

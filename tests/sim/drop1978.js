@@ -30,7 +30,7 @@ const vend = (name, gstin, ph) => { const v = ok(api('parties.save', party({ nam
 const A = vend('Kerala Polymers', '32AAACK1111F1Z1', '9847197801'), B = vend('Cochin Chemicals', '32AAACC2222F1Z2', '9847197802'), C = vend('Malabar Resins', '32AAACM3333F1Z3', '9847197803');
 const D = vend('Thrissur Plastics', '32AAACT4444F1Z4', '9847197804');
 const vrow = p => Store.find('mdm.vendor', v => v.party_id === p.id)[0];
-const ymd = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+const ymd = d => Utilities.formatDate(new Date(Date.now() + d * 864e5), 'Asia/Kolkata', 'yyyy-MM-dd');   // the India date, as the app counts days
 const req = ok(api('requests.save', { source: 'production_store', lines: [{ item_id: it.id, qty: 100 }], submit: true, confirmDuplicate: true }, prod), 'req').request;
 let rfq = ok(api('rfq.save', { requestId: req.id, vendorPartyIds: [A.id, B.id, D.id], reply_by: ymd(5) }, pexec), 'rfq');
 rfq = ok(api('rfq.issue', { id: rfq.id, version: rfq.version }, pexec), 'issue');
@@ -131,6 +131,15 @@ const tokA3 = /[?&]v=([A-Za-z0-9_\-]+)/.exec(ok(api('vendors.portalLink', { part
 ok(api('portal.v.quote', { token: tokA3, rfqId: rfq.id, lines: [{ requestLineId: rl, rate: 189 }], deliveryDays: 7, freight: 0 }), 'A quotes');
 check('quotes: with sealing off, people allowed to see early are told of a vendor\'s quote at once', notes(owner).length === before + 1 && /Kerala Polymers/.test(notes(owner).slice(-1)[0].message), notes(owner).slice(-2));
 setS('rfq.sealed', 'yes');
+
+// an early award (sealing off, by someone allowed to see) opens the quotes for everyone, and the order made from it opens without error
+setS('rfq.sealed', 'no');
+r = api('rfq.award', { id: rfq.id, version: Store.get('purchase.rfq', rfq.id).version, quoteId: qOf(B).id, as: 'po' }, sup);
+setS('rfq.sealed', 'yes');
+check('sealed: an awarded RFQ\'s quotes are open to everyone with the RFQ right', r.ok && seen(ok(api('rfq.get', { id: rfq.id }, pexec), 'g').quotes) === 'Cochin Chemicals,Kerala Polymers,Thrissur Plastics', err(r));
+const awPo = Store.find('purchase.purchase_order', o => o.supplier_quote_id === qOf(B).id)[0];
+r = awPo ? api('po.get', { id: awPo.id }, pexec2) : { ok: false };
+check('sealed: the order made from the award opens, with its quote check', r.ok && !!r.data.order, err(r));
 
 // ================= acknowledgement and promised dates (order po to Kerala Polymers, 50 kg, due in 10 days)
 const pol = Store.find('purchase.po_line', l => l.purchase_order_id === po.id)[0];

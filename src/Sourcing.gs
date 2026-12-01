@@ -207,7 +207,7 @@ function apiRfqEvaluate_(p, user) {
   }).sort(function (a, b) { return a.rank - b.rank; });
   var list = Object.keys(items).map(function (k) { var it = items[k], nets = quotes.filter(function (q) { return q.lines[k]; }).map(function (q) { return q.lines[k].net; }); it.lowest = nets.length ? Math.min.apply(null, nets) : null; it.quotes = nets.length; return it; });
   return { id: x.id, version: x.version, no: x.rfq_no, status: x.status, weights: { delivery: w.delivery, payment: w.payment, vendor: w.vendor, own: !!w.own, trial: !!w.trial, total: tot, share: { delivery: share('delivery'), payment: share('payment'), vendor: share('vendor') } },
-    items: list, quotes: quotes.concat(sealedRows.map(dtSealedOut_)), sealedUntil: sealedRows.length ? dtYmd_(x.reply_by) : '', open: ['issued', 'evaluation'].indexOf(x.status) >= 0, canWeights: user.can('purchase.rfq.create') && ['issued', 'evaluation', 'draft'].indexOf(x.status) >= 0, awardedQuoteId: x.awarded_quote_id || '', awardReason: x.award_reason || '' };
+    items: list, quotes: quotes.concat(sealedRows.map(dtQuoteSealedOut_)), sealedUntil: sealedRows.length ? dtYmd_(x.reply_by) : '', open: ['issued', 'evaluation'].indexOf(x.status) >= 0, canWeights: user.can('purchase.rfq.create') && ['issued', 'evaluation', 'draft'].indexOf(x.status) >= 0, awardedQuoteId: x.awarded_quote_id || '', awardReason: x.award_reason || '' };
 }
 /** rfq.weights {id, version, weights: {delivery, payment, vendor}}: this RFQ's weights (whole numbers 0–100, not all 0); logged. */
 function apiRfqWeights_(p, user) {

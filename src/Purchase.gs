@@ -174,7 +174,7 @@ function apiRequestGet_(p, user) {
         available: avail[l.item_id], issued: dtNum_(l.issued_qty), ordered: dtNum_(l.ordered_qty), closed: dtNum_(l.closed_qty), toBuy: dtToBuy_(l) };
     }),
     quotes: quotes.map(function (q) {
-      if (sealed[q.id]) return dtSealedOut_(q);
+      if (sealed[q.id]) return dtQuoteSealedOut_(q);
       var ql = Store.find('purchase.supplier_quote_line', function (x) { return x.supplier_quote_id === q.id; });
       return { id: q.id, vendor: dtParty_(q.vendor_party_id).name, vendorId: q.vendor_party_id, ref: q.quote_ref, date: q.quote_date, validUntil: q.valid_until, days: q.delivery_days,
         freight: dtNum_(q.freight), value: dtNum_(q.taxable_value), landed: dtNum_(q.landed_value), lowest: dtNum_(q.landed_value) === low, status: q.status, source: q.source || 'staff', revision: dtNum_(q.revision), submittedAt: q.submitted_at || '', file: !!q.attachment_ref, reason: q.choice_reason, score: sc ? sc[q.id] : null, currency: q.currency_code && q.currency_code !== 'INR' ? q.currency_code : '', fxRate: dtNum_(q.fx_rate),
@@ -581,6 +581,7 @@ function dtVendorUsable_(v, track, poId) {
 function dtPoQuoteCheck_(user, o) {
   var mine = o.supplier_quote_id ? Store.get('purchase.supplier_quote', o.supplier_quote_id) : null; if (!mine) return null;
   var all = Store.find('purchase.supplier_quote', function (q) { return q.purchase_request_id === mine.purchase_request_id && (!mine.rfq_id || q.rfq_id === mine.rfq_id) && q.status !== 'withdrawn' && !(typeof dtQuoteSealed_ === 'function' && dtQuoteSealed_(user, q)); });   // Drop 19.78: sealed ones left out
+  if (!all.length) return null;   // Drop 19.78: every quote still sealed for this person
   var low = all.slice().sort(function (a, b) { return dtNum_(a.landed_value) - dtNum_(b.landed_value); })[0], sc = typeof dtQuoteScores_ === 'function' ? dtQuoteScores_(user, all) : null;
   var one = function (q) { return { vendor: dtParty_(q.vendor_party_id).name, landed: dtNum_(q.landed_value), score: sc && sc[q.id] ? sc[q.id].score : null, days: q.delivery_days === '' || q.delivery_days == null ? null : dtNum_(q.delivery_days) }; };
   return { chosen: one(mine), lowest: one(low), isLowest: dtNum_(mine.landed_value) <= dtNum_(low.landed_value) + 0.005, quotes: all.length, scored: !!sc };

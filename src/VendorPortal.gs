@@ -85,7 +85,7 @@ function dtVpHome_(v) {
 
 /* ---------------------------------------------------------------- sealed quotes (one rule, every view) */
 /** The RFQ is open for reading: its reply-by day has passed (the day itself still takes replies). */
-function dtRfqOpen_(rfq) { return !rfq || !rfq.reply_by || dtIstYmd_(dtAttNow_()) > dtYmd_(rfq.reply_by); }
+function dtRfqOpen_(rfq) { return !rfq || !rfq.reply_by || ['awarded', 'closed', 'cancelled'].indexOf(rfq.status) >= 0 || dtIstYmd_(dtAttNow_()) > dtYmd_(rfq.reply_by); }   // an award ends the sealing
 /** A quote's figures are hidden from this person: on an RFQ not yet open, unless they entered it, or quotes are not sealed and they may see early. */
 function dtQuoteSealed_(user, q) {
   if (!q || !q.rfq_id) return false;
@@ -95,7 +95,7 @@ function dtQuoteSealed_(user, q) {
   return !(user && user.can && user.can('purchase.rfq.see_sealed'));
 }
 /** What a sealed quote shows: who, that it is in, and when; no figures. */
-function dtSealedOut_(q) {
+function dtQuoteSealedOut_(q) {
   return { id: q.id, vendor: dtParty_(q.vendor_party_id).name, vendorId: q.vendor_party_id, status: q.status, sealed: true, submittedAt: q.submitted_at || q.created_at || '', source: q.source || 'staff',
     lines: [], landed: 0, value: 0, freight: 0, score: null, lowest: false };
 }
