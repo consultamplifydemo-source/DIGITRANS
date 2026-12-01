@@ -200,4 +200,33 @@ check('invoices: turning a bill down needs a reason', !r.ok, err(r));
 ok(api('vinv.decline', { id: w2.id, version: w2.version, reason: 'Total does not match the order: send a corrected bill' }, acct), 'decline');
 check('invoices: the vendor sees it turned down with the reason', ok(api('portal.v.home', { token: tokB }), 'home B').invoices.some(x => x.no === 'CC/2026/560' && x.status === 'declined' && /corrected bill/.test(x.reason)));
 
+// ================= registration through the company link
+const rlk = ok(api('vendors.registerLink', {}, sup), 'register link'), tokR = /[?&]vr=([A-Za-z0-9_\-]+)/.exec(rlk.url)[1];
+r = api('portal.vr.home', { token: tokR });
+check('register: while registration is off the link is refused', !r.ok, err(r));
+setS('vendor.register_on', 'yes'); setS('vendor.register_per_hour', '2');
+const rh = ok(api('portal.vr.home', { token: tokR }), 'reg home');
+check('register: the page gets the company, party types, vendor categories, kinds of business and states', !!rh.company && rh.partyTypes.includes('company') && rh.categories.includes('goods_supplier') && rh.businessKinds.length > 10 && rh.states.length > 30, Object.keys(rh));
+const vreg = (o) => api('portal.vr.register', Object.assign({ token: tokR, name: 'Palakkad Pigments', legal_name: 'Palakkad Pigments LLP', party_type: 'llp', business_category: rh.businessKinds[0].id, gstin: '', pan: '',
+  address: { country_code: 'IN', address_line1: 'Industrial Area', city: 'Palakkad', state_code: '32', pin_code: '678001' }, mobile: '9847197810', email: 'sales@palakkadpigments.in',
+  contact: { name: 'Ramesh', mobile: '9847197811' }, bank: { holder: 'Palakkad Pigments LLP', account: '445566778899', ifsc: 'SBIN0001234' }, vendor_category: 'goods_supplier', documents: [] }, o || {}));
+const reviewer = addUser(dt, 'Pradeep Purchase Head', 'pradeep1978@demo.in', ['OWNER']);
+const rn0 = notes(reviewer).length;
+vr = vreg();
+const pp = Store.find('mdm.party', x => x.name === 'Palakkad Pigments')[0], pv = pp && vrow(pp);
+check('register: a new vendor at Applied, registered online, with its bank account (sealed)', vr.ok && pv && pv.status === 'applied' && /Registered online/.test(pv.status_reason || '') && !!Store.find('mdm.party_bank_account', bk => bk.party_id === pp.id && bk.account_no_last4 === '8899')[0], [err(vr), pv && pv.status]);
+check('register: the people who review vendors are told', notes(reviewer).slice(rn0).some(n => /Palakkad Pigments registered as a vendor/.test(n.message)), notes(reviewer).slice(rn0));
+r = api('po.save', { vendorPartyId: pp.id, expected_date: ymd(5), lines: [{ item_id: it.id, qty: 5, rate: 100 }] }, pexec);
+check('register: nothing can be ordered from it yet', !r.ok, err(r));
+r = api('vendors.portalLink', { partyId: pp.id }, pexec);
+check('register: and it gets no portal link until approved', !r.ok, err(r));
+const parties0 = Store.all('mdm.party').length;
+vr = vreg({ name: 'Another Name', mobile: '9847197810' });
+check('register: a duplicate (same mobile) is answered as already registered, naming nothing and making nothing', vr.ok && vr.data.already === true && !JSON.stringify(vr.data).includes('Palakkad') && Store.all('mdm.party').length === parties0, vr);
+vr = vreg({ name: 'Third Firm', legal_name: '', mobile: '9847197812', email: 'x@third.in', bank: null, contact: {} });
+check('register: a second registration in the hour is taken', vr.ok && !vr.data.already, err(vr));
+vr = vreg({ name: 'Fourth Firm', legal_name: '', mobile: '9847197813', email: 'x@fourth.in', bank: null, contact: {} });
+check('register: the third in an hour (limit 2) is refused', !vr.ok && /hour/.test(err(vr)), err(vr));
+setS('vendor.register_on', 'no');
+
 done();

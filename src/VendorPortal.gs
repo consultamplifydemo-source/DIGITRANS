@@ -287,3 +287,51 @@ function dtVinvFor_(user, p, o) {
 function dtVinvTaken_(tx, user, x, billId) {
   tx.update('purchase.vendor_invoice', x.id, { status: 'taken', supplier_bill_id: billId, decided_by: user.id, decided_at: new Date() }, x.version);
 }
+
+/* ---------------------------------------------------------------- registration through the company link */
+/** The company of a registration token: {company_id}, or the link message. */
+function dtPortalRegCompany_(token) {
+  var h = token ? dtRecHash_(String(token)) : '', s = h ? Store.find('cfg.settings', function (x) { return x.key === 'vendor.register_link_hash' && x.value === h; })[0] : null;
+  if (!s) throw new DtError('link', VP_LINK_MSG_);
+  return { company_id: s.company_id };
+}
+/** portal.vr.home / portal.vr.register. */
+function dtPortalRegister_(what, p, sys) {
+  dtPortalRegCompany_(p.token);
+  if (dtSetting_(sys, 'vendor.register_on', 'no') !== 'yes') throw new DtError('link', 'Registration is closed at present. Please contact the company.');
+  if (what === 'home') return dtVrHome_(sys);
+  if (what === 'register') return dtVrRegister_(p, sys);
+  throw new DtError('not_found', 'Not found');
+}
+function dtVrHome_(sys) {
+  var co = Store.get('mdm.company', sys.companyId) || {};
+  return { company: co.legal_name || co.name || '', partyTypes: dtChoices_('mdm.party', 'party_type'), categories: dtChoices_('mdm.vendor', 'vendor_category'), msme: dtChoices_('mdm.party', 'msme_category'),
+    businessKinds: Store.find('mdm.business_category', function (b) { return dtBool_(b.is_active); }).map(function (b) { return { id: b.id, name: b.name, group: b.group_name || b.category_group || '' }; }),
+    states: Store.all('mdm.gst_state').filter(function (s) { return Number(s.code) < 90; }).map(function (s) { return { code: s.code, name: s.name }; }),
+    countries: Store.all('mdm.country').map(function (c) { return { code: c.code, name: c.name, dial: c.dial_code }; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }),
+    documents: dtSetting_(sys, 'parties.require_documents', 'no') === 'yes' ? ['gst_certificate', 'no_gst_declaration', 'pan_card', 'cancelled_cheque'] : [] };
+}
+/** A new vendor at Applied through the usual party save (duplicates, documents, bank account), limited per hour. */
+function dtVrRegister_(p, sys) {
+  var hour = new Date(dtAttNow_().getTime() - 36e5), cap = Number(dtSetting_(sys, 'vendor.register_per_hour', '10')) || 10;
+  if (Store.find('mdm.vendor', function (v) { return v.company_id === sys.companyId && /Registered online/.test(v.status_reason || '') && new Date(v.created_at) >= hour; }).length >= cap)
+    throw new DtError('invalid', 'Too many registrations in the last hour: please try again later');
+  var a = p.address || {}, cc = String(a.country_code || 'IN').toUpperCase(), points = [];
+  if (String(p.mobile || '').trim()) points.push({ channel: 'mobile', country_code: cc, value: String(p.mobile).trim(), label: 'office', is_primary: true });
+  if (String(p.email || '').trim()) points.push({ channel: 'email', country_code: cc, value: String(p.email).trim(), label: 'office', is_primary: true });
+  var k = p.contact || {}, body = { name: String(p.name || '').trim(), legal_name: String(p.legal_name || '').trim(), party_type: p.party_type, business_category_id: p.business_category, gstin: String(p.gstin || '').toUpperCase().trim(),
+    pan: String(p.pan || '').toUpperCase().trim(), msme_category: p.msme_category || 'none', udyam_no: p.udyam_no || '', isVendor: true, isCustomer: false,
+    address: { country_code: cc, address_line1: a.address_line1, address_line2: a.address_line2 || '', city: a.city, state_code: cc === 'IN' ? a.state_code : '', region: cc === 'IN' ? '' : a.region || '', pin_code: a.pin_code },
+    points: points, vendor: { vendor_category: p.vendor_category || 'goods_supplier' }, documents: p.documents || [] };
+  if (String(k.name || '').trim()) body.contacts = [{ name: String(k.name).trim(), designation: k.designation || '', purpose: 'general', is_primary: true, mobile: k.mobile ? { country_code: cc, value: String(k.mobile) } : null, email: k.email ? { value: String(k.email) } : null }];
+  var bk = p.bank || {};
+  if (String(bk.account || '').trim()) body.banks = [{ holder_name: bk.holder || body.legal_name || body.name, account_no: String(bk.account).replace(/[\s-]/g, ''), account_no_confirm: String(bk.account).replace(/[\s-]/g, ''), ifsc: String(bk.ifsc || '').toUpperCase(), bank_name: bk.bank || '', is_primary: true }];
+  var x = apiPartySave_(body, sys);
+  if (x && x.duplicates) return { already: true, message: 'You are already registered with us: please contact our Purchase team.' };
+  var pid = x.party ? x.party.id : x.id, v = dtVendorByParty_(pid);
+  Tx.run('vendor_registered', sys, function (tx) {
+    tx.update('mdm.vendor', v.id, { status: 'applied', status_reason: 'Registered online', status_changed_on: dtDay_() });
+    dtUsersWith_(sys, 'mdm.vendor.review').filter(function (u) { return !dtBool_(u.is_protected); }).forEach(function (u) { dtNotify_(tx, u.id, body.name + ' registered as a vendor through the vendor portal: review it', 'vendors'); });
+  });
+  return { registered: true, message: 'Thank you. Your registration is with our Purchase team for review.' };
+}
