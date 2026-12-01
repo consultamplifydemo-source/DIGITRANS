@@ -2286,7 +2286,7 @@ PAGES.poView = function () {
       '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><span><b>' + esc(o.no) + '</b><br>' + fdate(o.date) + '</span>' + stChip(o.status) + '</div>' +
       '<div><b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc([o.vendorAddr.address_line1, o.vendorAddr.city].filter(Boolean).join(', ')) + (o.vendorGstin ? ' · GSTIN ' + esc(o.vendorGstin) : '') + '</span></div>' +
       '<table class="bt"><thead><tr><th>' + esc(I('item').caption) + '</th><th>' + esc(T('field.qty', 'Qty')) + '</th><th>' + esc(T('field.rate', 'Rate')) + '</th><th>' + esc(T('field.amount', 'Amount')) + '</th></tr></thead><tbody>' +
-        o.lines.map(function (l) { return '<tr><td>' + esc(l.item) + '<br><small>HSN ' + esc(l.hsn || '') + ' · GST ' + l.gst + '%' + (l.accepted || l.rejected ? ' · ' + esc(T('field.accepted', 'Accepted')) + ' ' + l.accepted + (l.rejected ? ', ' + esc(T('field.rejected', 'Rejected')) + ' ' + l.rejected : '') : '') + '</small></td><td>' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? '<br><small>= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + '</small>' : '') + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, l.fxNet)) : money(l.net)) + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, r2(l.qty * l.fxNet))) : money(l.amount)) + '</td></tr>'; }).join('') +
+        o.lines.map(function (l) { return '<tr><td>' + esc(l.item) + vpPromised(l) + '<br><small>HSN ' + esc(l.hsn || '') + ' · GST ' + l.gst + '%' + (l.accepted || l.rejected ? ' · ' + esc(T('field.accepted', 'Accepted')) + ' ' + l.accepted + (l.rejected ? ', ' + esc(T('field.rejected', 'Rejected')) + ' ' + l.rejected : '') : '') + '</small></td><td>' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? '<br><small>= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + '</small>' : '') + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, l.fxNet)) : money(l.net)) + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, r2(l.qty * l.fxNet))) : money(l.amount)) + '</td></tr>'; }).join('') +
       '</tbody></table>' + (o.currency ? '<div class="sum"><span class="big">' + esc(o.currency) + '</span><span class="big">' + esc(fxMoney(o.currency, o.fxTotal)) + '</span><span>@ ' + o.fxRate + '</span><b>' + money(o.total) + '</b></div>' : sumCard(o.taxable, o.tax, o.total)) +
       (o.term ? '<span class="muted">' + esc(T('field.payment_term', 'Payment term')) + ': ' + esc(o.term) + '</span>' : '') + (o.expected ? '<span class="muted"> · ' + esc(T('field.expected', 'Expected on')) + ' ' + fdate(o.expected) + '</span>' : '') +
     '</div>' +
@@ -2295,7 +2295,7 @@ PAGES.poView = function () {
     (['approved', 'part_received', 'received'].indexOf(o.status) >= 0 ? '<div class="card noprint"><div class="row wrap">' +
       '<span class="grow">' + (o.amendmentNo ? '<span class="chip">' + esc(T('action.amend', 'Amend')) + ' ' + o.amendmentNo + '</span> ' : '') +
         (o.sentAt ? '<span class="chip on">' + ms('send', 'font-size:16px') + ' ' + esc(o.sentMethod) + ' · ' + fdate(o.sentAt) + '</span> ' : '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('msg.not_sent', 'Not sent yet')) + '</span> ') +
-        (o.ackOn ? '<span class="chip on">' + ms('done_all', 'font-size:16px') + ' ' + esc(o.ackRef || '') + ' · ' + fdate(o.ackOn) + '</span>' : '') + '</span></div>' +
+        (o.ackOn ? '<span class="chip on">' + ms('done_all', 'font-size:16px') + ' ' + esc(o.ackRef || '') + ' · ' + fdate(o.ackOn) + (o.ackBy === 'vendor' ? ' · ' + esc(T('vp.by_vendor', 'by the vendor')) : '') + '</span>' + (o.ackNote ? '<br><span class="muted">' + esc(o.ackNote) + '</span>' : '') : '') + '</span></div>' +
       (d.canCreate && o.status !== 'received' ? '<div class="row wrap">' + (!o.sentAt ? '<button class="btn grow" onclick="poDispatch()">' + ms('send') + esc(T('action.dispatch', 'Mark as sent')) + '</button>' : '') +
         (!o.ackOn ? '<button class="btn ghost grow" onclick="poAck()">' + ms('done_all') + esc(T('action.vendor_ack', 'Vendor acknowledged')) + '</button>' : '') +
         '<button class="btn ghost grow" onclick="poFollow()">' + ms('support_agent') + esc(T('action.follow_up', 'Log a follow-up')) + '</button>' +
@@ -2319,8 +2319,8 @@ PAGES.receive = function () { call('grn.pending', {}, function (rows) { S.grn = 
 /* ---------- supplier bills ---------- */
 PAGES.pbills = function () {
   var canMake = S.me && S.me.can && S.me.can.pbill;
-  $('#app').innerHTML = bar(I('supplier_bill').caption, 'request_quote', true) + '<main><div id="icbills"></div><div id="pbpend"></div>' + searchBar('pbq', 'debounce(loadPBills)') + '<div class="chips" role="group"><button class="' + (S.pbOver ? '' : 'on') + '" onclick="S.pbOver=false;PAGES.pbills()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.pbOver ? 'on' : '') + '" onclick="S.pbOver=true;PAGES.pbills()">' + ms('schedule', 'font-size:20px') + esc(T('bl.overdue', 'Overdue')) + '</button></div>' + archToggle('pbArch', 'loadPBills()') + '<div class="card list" id="pblist"><span class="muted">…</span></div></main>';
-  loadPBills(); loadIcBills();
+  $('#app').innerHTML = bar(I('supplier_bill').caption, 'request_quote', true) + '<main><div id="vinvs"></div><div id="icbills"></div><div id="pbpend"></div>' + searchBar('pbq', 'debounce(loadPBills)') + '<div class="chips" role="group"><button class="' + (S.pbOver ? '' : 'on') + '" onclick="S.pbOver=false;PAGES.pbills()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.pbOver ? 'on' : '') + '" onclick="S.pbOver=true;PAGES.pbills()">' + ms('schedule', 'font-size:20px') + esc(T('bl.overdue', 'Overdue')) + '</button></div>' + archToggle('pbArch', 'loadPBills()') + '<div class="card list" id="pblist"><span class="muted">…</span></div></main>';
+  loadPBills(); loadIcBills(); vinvLoad();
   call('pbills.pending', {}, function (rows) {
     S.pbp = rows;
     $('#pbpend').innerHTML = rows.length ? '<div class="card list"><b class="row">' + ms('pending_actions', 'color:#B45309') + esc(T('field.to_bill', 'Received, bill not entered')) + '</b>' + rows.map(function (o, i) {
@@ -2338,6 +2338,62 @@ function loadPBills() {
   });
 }
 function newPBill(i) { S.pbNew = S.pbp[i]; go('pbillForm'); }
+/* ---------------------------------------------------------------- Drop 19.78: the vendor portal, staff side */
+function vpFromVendor(q) { return q.source === 'vendor' ? ' <span class="chip" style="background:#E8F0FE;color:#1A4D8F">' + ms('cloud_upload', 'font-size:14px') + esc(T('vp.from_vendor', 'From the vendor')) + (q.revision ? ' · ' + esc(T('vp.revision', 'changed')) + ' ' + q.revision : '') + '</span>' : ''; }
+function vpSealedCard(x) {
+  var sq = x.sealedQuotes || []; if (!sq.length) return '';
+  return '<div class="card sealed"><b class="row">' + ms('lock', 'color:#5B2C83') + esc(T('vp.sealed_until', 'Quotes sealed until')) + ' ' + fdate(x.sealedUntil || x.replyBy) + '</b><span class="muted">' + esc(T('vp.sealed_hint', 'Their figures open the day after the reply-by date; nobody sees them before.')) + '</span><div class="list">' +
+    sq.map(function (q) { return '<div class="item"><span class="grow"><b>' + esc(q.vendor) + '</b><br><span class="muted">' + fdate(q.submittedAt) + '</span></span>' + vpFromVendor(q) + '</div>'; }).join('') + '</div></div>';
+}
+function vpPortalCard(d) {
+  var pt = d.portal; if (!pt) return '';
+  return '<div class="card"><b class="row">' + ms('language') + esc(T('vp.portal', 'Vendor portal')) + '</b><span class="muted">' + (pt.expires ? esc(T('vp.link_until', 'Link works until')) + ' ' + fdate(pt.expires) + (pt.lastSeen ? ' · ' + esc(T('vp.last_seen', 'Last opened')) + ' ' + fdate(pt.lastSeen) : '') : esc(T('vp.no_link', 'No link sent yet'))) + '</span>' +
+    (pt.can ? '<button class="btn ghost" id="vp_link" onclick="vpMakeLink(\'' + d.partyId + '\')">' + ms('link') + esc(pt.expires ? T('vp.new_link', 'Make a new link (the old one stops)') : T('vp.make_link', 'Make a portal link')) + '</button>' : '') + '</div>';
+}
+function vpPromised(l) {
+  if (!l.promised) return '';
+  var late = l.delivery && l.promised > String(l.delivery).slice(0, 10);
+  return ' <span class="chip" style="' + (late ? 'background:#FDE8E8;color:#9A3412' : 'background:#E8F0FE;color:#1A4D8F') + '" title="' + esc((l.promises || []).map(function (x) { return fdate(x.on) + (x.note ? ': ' + x.note : ''); }).join(' · ')) + '">' + ms('event', 'font-size:14px') + esc(T('vp.promised', 'Promised')) + ' ' + fdate(l.promised) + ((l.promises || []).length > 1 ? ' (' + l.promises.length + ')' : '') + '</span>';
+}
+function vpRegisterLink() {
+  if (!confirm(T('vp.register_q', 'A new registration link stops the one sent before. Make it?'))) return;
+  call('vendors.registerLink', {}, function (x) {
+    openModal(T('vp.register_link', 'Link for new vendors to register'), 'how_to_reg', (x.on ? '' : '<div class="banner bad">' + ms('error') + '<span>' + esc(T('vp.register_off', 'Registration is switched off in Settings › purchase: the link works once it is on.')) + '</span></div>') +
+      '<textarea readonly style="width:100%;min-height:96px">' + esc(x.url) + '</textarea>');
+  });
+}
+function vpMakeLink(partyId) {
+  if (S.vd.portal && S.vd.portal.expires && !confirm(T('vp.replace_q', 'The link the vendor has now will stop working. Make a new one?'))) return;
+  call('vendors.portalLink', { partyId: partyId }, function (x) {
+    var ph = String(S.vd.phone || '').replace(/\D/g, ''), msg = T('vp.wa_text', 'Our vendor portal: reply to RFQs, acknowledge orders and send your bills here') + ': ' + x.url;
+    openModal(T('vp.portal', 'Vendor portal'), 'link', '<p class="muted">' + esc(T('vp.link_once', 'Send this link to the vendor now; it is shown only this once.')) + '</p><textarea readonly style="width:100%;min-height:96px">' + esc(x.url) + '</textarea>' +
+      '<div class="row wrap">' + (ph ? '<a class="btn" target="_blank" href="https://wa.me/' + (ph.length === 10 ? '91' + ph : ph) + '?text=' + encodeURIComponent(msg) + '">' + ms('chat') + esc(T('vp.whatsapp', 'Send on WhatsApp')) + '</a>' : '') +
+      '<button class="btn ghost" onclick="navigator.clipboard && navigator.clipboard.writeText(' + esc(JSON.stringify(x.url)) + ');toast(T(\'msg.copied\', \'Copied\'))">' + ms('content_copy') + esc(T('vp.copy', 'Copy the link')) + '</button></div>');
+    openVendor(partyId);
+  });
+}
+function vinvLoad() {
+  call('vinv.list', {}, function (d) {
+    S.vinv = d.rows; var el = $('#vinvs'); if (!el) return;
+    el.innerHTML = d.rows.length ? '<div class="card list"><b class="row">' + ms('cloud_upload', 'color:#1A4D8F') + esc(T('vp.inbox', 'Bills from vendors (vendor portal)')) + '</b>' + d.rows.map(function (x, i) {
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow"><b>' + esc(x.vendor) + '</b> · ' + esc(x.invoiceNo) + '<br><span class="muted">' + fdate(x.date) + (x.orderNo ? ' · ' + esc(x.orderNo) : '') + ' · ' + money(x.total) + (x.note ? ' · ' + esc(x.note) : '') + '</span></span>' +
+        '<button class="mini" onclick="vinvFile(\'' + x.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('vp.open_file', 'Open the bill')) + '</button>' +
+        (x.orderId ? '<button class="mini" onclick="vinvTake(' + i + ')">' + ms('request_quote', 'font-size:18px') + esc(T('vp.make_bill', 'Make the supplier bill')) + '</button>' : '') +
+        '<button class="mini" data-vinv-decline="' + x.id + '" onclick="vinvDecline(' + i + ')">' + ms('block', 'font-size:18px;color:#9A3412') + esc(T('vp.turn_down', 'Turn down')) + '</button></div>';
+    }).join('') + '</div>' : '';
+  }, function () {});
+}
+function vinvFile(id) { call('vinv.file', { id: id }, function (f) { var a = document.createElement('a'); a.href = f.dataUrl; a.download = f.name; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); }); }
+function vinvDecline(i) { var x = S.vinv[i], why = prompt(T('vp.decline_q', 'Why? The vendor sees this.'), ''); if (!why) return; call('vinv.decline', { id: x.id, version: x.version, reason: why }, function () { toast(T('vp.declined', 'Turned down: the vendor sees why'), 'block'); vinvLoad(); }); }
+function vinvTake(i) {
+  var x = S.vinv[i];
+  call('pbills.pending', {}, function (rows) {
+    var o = rows.filter(function (r) { return r.id === x.orderId; })[0];
+    if (!o) { toast(T('vp.no_receipt', 'Nothing received on this order yet: the bill can be made once the goods are received'), 'error'); return; }
+    S.pbNew = Object.assign({}, o, { vendorInvoiceId: x.id, vendorBillNo: x.invoiceNo, vendorBillDate: x.date }); go('pbillForm');
+  });
+}
+
 /** Drop 8.6.3: bills group companies in this DigiTrans sent us; each waits for our Accounts. */
 function loadIcBills() {
   call('ic.bills', { status: 'waiting' }, function (d) {
@@ -2369,7 +2425,8 @@ function icDoDecline() {
 PAGES.pbillForm = function () {
   var o = S.pbNew;
   $('#app').innerHTML = bar(o.vendor, 'request_quote', true) + '<main><div class="card"><span class="muted">' + esc(o.no) + '</span>' +
-    fld('pb_no', T('field.vendor_bill_no', "Vendor's bill number"), '', '', 'vendor_bill_no') + fld('pb_date', T('field.vendor_bill_date', "Vendor's bill date"), isoDay(new Date()), ' type="date"', 'vendor_bill_date') +
+    (o.vendorInvoiceId ? '<div class="banner">' + ms('cloud_upload') + '<span>' + esc(T('vp.from_upload', 'From the bill the vendor uploaded')) + ' · <a href="#" onclick="vinvFile(\'' + o.vendorInvoiceId + '\');return false">' + esc(T('vp.open_file', 'Open the bill')) + '</a></span></div>' : '') +
+    fld('pb_no', T('field.vendor_bill_no', "Vendor's bill number"), o.vendorBillNo || '', '', 'vendor_bill_no') + fld('pb_date', T('field.vendor_bill_date', "Vendor's bill date"), o.vendorBillDate || isoDay(new Date()), ' type="date"', 'vendor_bill_date') +
     (o.currency ? fld('pb_fx', fxT('bill_rate', "Rupees for one, on the bill's day") + ' · ' + o.currency, o.fxRate || '', ' inputmode="decimal"', 'fx_rate') : fld('pb_gst', 'GSTIN', o.vendorGstin, ' autocapitalize="characters"', 'vendor_gstin')) + '</div>' +
     '<div class="card"><b>' + esc(T('field.as_billed', 'As on the bill')) + '</b>' + o.lines.map(function (l, j) {
       return '<div class="line" data-f="bl' + j + '"><b>' + esc(l.item) + '</b><span class="muted">' + esc(T('field.accepted', 'Accepted')) + ' ' + l.qty + ' ' + esc(l.uom) + ' @ ' + (o.currency ? esc(fxMoney(o.currency, l.rate)) : money(l.rate)) + (o.currency ? '' : ' · GST ' + l.gst + '%') + '</span>' +
@@ -2381,7 +2438,7 @@ PAGES.pbillForm = function () {
 function savePBill() {
   var o = S.pbNew;
   (function () {
-    call('pbills.create', { poId: o.id, vendor_bill_no: v('pb_no'), vendor_bill_date: v('pb_date'), vendor_gstin: $('#pb_gst') ? v('pb_gst') : '', fx_rate: $('#pb_fx') ? v('pb_fx') : '',
+    call('pbills.create', { poId: o.id, vendorInvoiceId: o.vendorInvoiceId || '', vendor_bill_no: v('pb_no'), vendor_bill_date: v('pb_date'), vendor_gstin: $('#pb_gst') ? v('pb_gst') : '', fx_rate: $('#pb_fx') ? v('pb_fx') : '',
       lines: o.lines.map(function (l, j) { return { poLineId: l.poLineId, qty: Number(v('bq' + j)) || 0, rate: v('br' + j) }; }) }, function (b) {
       S.pb = b; toast(b.status === 'posted' ? T('opt.posted', 'Posted') : T('msg.bill_on_hold', 'On hold'), b.status === 'posted' ? 'check_circle' : 'pan_tool'); S.stack.pop(); go('pbillView');
     });
@@ -2796,7 +2853,7 @@ function openRfq(id) {
     call('requests.get', { id: S.rfqNew.requestId }, function (r) { S.rfq.request = r.request; call('po.get', {}, function (d) { S.rfqVendors = d.vendors.filter(function (z) { return ['active', 'watch'].indexOf(z.status) >= 0; }); S.rfqEnf = !!d.enforceVendorItems; S.rfqLinks = viLinks(d.vendorItems); go('rfqView'); }); });
     return;
   }
-  call('rfq.get', { id: id }, function (d) { S.rfq = d; S.rfqVendors = d.allVendors; S.rfqEnf = !!d.enforceVendorItems; S.rfqLinks = viLinks(d.vendorItems); S.rfq.ticks = {}; d.vendors.forEach(function (x) { S.rfq.ticks[x.id] = true; }); go('rfqView'); });
+  call('rfq.get', { id: id }, function (d) { d.sealedQuotes = d.quotes.filter(function (q) { return q.sealed; }); d.quotes = d.quotes.filter(function (q) { return !q.sealed; }); S.rfq = d; S.rfqVendors = d.allVendors; S.rfqEnf = !!d.enforceVendorItems; S.rfqLinks = viLinks(d.vendorItems); S.rfq.ticks = {}; d.vendors.forEach(function (x) { S.rfq.ticks[x.id] = true; }); go('rfqView'); });
 }
 /** Drop 19.68: the vendors to invite; with the check on, those linked to at least one item of the request (ticked ones stay), with n/m items. */
 function rfqVendorList(x) {
@@ -2829,11 +2886,12 @@ PAGES.rfqView = function () {
     (x.terms ? '<p><b>' + esc(T('field.terms_short', 'Terms')) + ':</b> ' + esc(x.terms) + '</p>' : '') + '<p>' + esc(T('field.reply_by', 'Quotes due by')) + ' <b>' + fdate(x.replyBy) + '</b></p></div>' +
     '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>';
   // comparative statement
+  html += vpSealedCard(x);   // Drop 19.78
   html += (x.quotes.length ? '<button class="btn noprint" onclick="evOpen(S.rfq.id)">' + ms('balance') + esc(T('ev.title', 'Compare and choose')) + '</button>' : '') + '<div class="card noprint"><b class="row">' + ms('compare_arrows') + esc(T('field.comparative', 'Comparison by landed cost')) + '</b>' +
     (x.quotes.length ? '<div style="overflow-x:auto"><table class="bt"><thead><tr><th>' + esc(T('field.vendor', 'Vendor')) + '</th>' + x.request.lines.filter(function (l) { return x.quotes.some(function (q) { return q.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { return '<th>' + esc(l.item) + '</th>'; }).join('') + '<th>' + esc(T('field.freight', 'Freight')) + '</th><th>' + esc(T('field.landed', 'Landed')) + '</th>' + (x.quotes.some(function (q) { return q.score; }) ? '<th>' + esc(T('rfq.secondary', 'Secondary score')) + '</th>' : '') + '<th></th></tr></thead><tbody>' +
       x.quotes.slice().sort(function (a, b) { return a.landed - b.landed; }).map(function (q) {
         var qi = x.quotes.indexOf(q);
-        return '<tr' + (q.lowest ? ' style="background:#E5F2E3"' : '') + '><td><b>' + esc(q.vendor) + '</b>' + (q.status === 'chosen' ? ' ' + stChip('chosen') : '') + '</td>' +
+        return '<tr' + (q.lowest ? ' style="background:#E5F2E3"' : '') + '><td><b>' + esc(q.vendor) + '</b>' + (q.status === 'chosen' ? ' ' + stChip('chosen') : '') + vpFromVendor(q) + '</td>' +
           x.request.lines.filter(function (l) { return x.quotes.some(function (qq) { return qq.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { var ql = q.lines.filter(function (y) { return y.request_line_id === l.id; })[0]; return '<td>' + (ql ? qRate(q, ql) + (ql.discount_pct ? ' −' + ql.discount_pct + '%' : '') : '—') + '</td>'; }).join('') +
           '<td>' + money(q.freight) + '</td><td><b>' + money(q.landed) + '</b></td>' + (x.quotes.some(function (z) { return z.score; }) ? '<td>' + esc(qScore(q.score)) + '<br><span class="muted" style="font-size:var(--fs-xs)">' + esc(qParts(q.score)) + '</span></td>' : '') + '<td>' + (open ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(T('action.award', 'Award')) + ' ' + esc(q.vendor) + '" title="' + esc(T('action.award', 'Award')) + '" onclick="awardRfq(' + qi + ')">' + ms('emoji_events') + '</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div><span class="muted">' + ms('emoji_events', 'font-size:16px') + ' ' + esc(T('action.award', 'Award')) + '</span>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') +
@@ -2960,7 +3018,7 @@ PAGES.vendors = function () {
   S.vFilter = S.vFilter || '';
   $('#app').innerHTML = bar(I('vendors').caption, 'storefront', true) + '<main><div class="chips" role="group" style="overflow-x:auto;flex-wrap:nowrap">' +
     VENDOR_FILTERS.map(function (f) { return '<button class="' + (S.vFilter === f[0] ? 'on' : '') + '" onclick="S.vFilter=\'' + f[0] + '\';PAGES.vendors()">' + ms(f[1], 'font-size:18px') + esc(f[0] ? opt(f[0]) : T('filter.all', 'All')) + '</button>'; }).join('') +
-    '</div><div class="card list" id="vlist"><span class="muted">…</span></div></main>';
+    '</div><div class="card list" id="vlist"><span class="muted">…</span></div>' + '<button class="btn ghost" id="vr_link" onclick="vpRegisterLink()">' + ms('how_to_reg') + esc(T('vp.register_link', 'Link for new vendors to register')) + '</button></main>';
   call('vendors.list', { status: S.vFilter }, function (rows) {
     $('#vlist').innerHTML = rows.length ? rows.map(function (x) { return rowBtn('openVendor(\'' + x.partyId + '\')', 'storefront', '#FCEBDD', '#8A3B0B', '<b>' + esc(x.name) + '</b><br>' + stChip(x.status) + (x.verified ? '' : ' <span class="chip">' + esc(opt('unverified')) + '</span>') + (x.rating != null ? ' <span class="chip" title="' + esc(T('ev.vendor', 'Vendor rating') + ' ' + x.ratedFor) + '">' + ms('star', 'font-size:16px') + x.rating + '</span>' : '') + (x.docsDue ? ' <span class="chip" style="background:#FFF4E0;color:#8A4B06">' + ms('description', 'font-size:16px') + ' ' + x.docsDue + '</span>' : ''), ''); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
@@ -2974,6 +3032,7 @@ PAGES.vendorView = function () {
     (!d.verified ? '<div class="banner">' + ms('hourglass_top', 'font-size:24px') + '<span>Waiting for Accounts to verify (GST, PAN)</span></div>' : '') +
     (d.steps.length ? '<div class="row wrap">' + d.steps.map(function (s) { return '<button class="btn ' + (['suspended', 'blacklisted'].indexOf(s) >= 0 ? 'ghost' : '') + '" onclick="vendorStep(\'' + s + '\')">' + ms(VENDOR_STEP_ICON[s] || 'arrow_forward') + esc(opt(s)) + '</button>'; }).join('') + '</div>' : '') +
     '<button class="btn ghost" onclick="openParty(\'' + d.partyId + '\')">' + ms('badge') + esc(I('party').caption) + '</button></div>';
+  html += vpPortalCard(d);   // Drop 19.78
   // documents
   html += '<div class="card"><b class="row">' + ms('description') + esc(T('field.documents', 'Documents')) + '</b><div class="list">' + d.documents.map(function (x) {
     return '<div class="item"><span class="grow"><b>' + esc(x.title || opt(x.kind)) + '</b> ' + esc(x.no) + '<br><span class="muted">' + (x.to ? esc(T('dx.expires_on', 'Valid until')) + ' ' + fdate(x.to) : '') + (x.by ? ' · ' + esc(x.by) : '') + '</span>' + (x.noFile ? ' <span class="chip">' + esc(T('dx.no_file', 'No file yet')) + '</span>' : '') + '</span>' +

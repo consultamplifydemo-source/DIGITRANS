@@ -102,18 +102,18 @@ function call(action, payload, done) {
     document.querySelectorAll('.err').forEach(function (e) { e.remove(); });
     if (!r.ok) {
       var e0 = (r.errors || [])[0] || {};
-      if (e0.code === 'link' || (KIND === 'c' && !D)) { D = null; $('app').innerHTML = '<div class="card note">' + ms('link_off') + ' ' + esc(t('gone')) + '</div>'; return; }
+      if (e0.code === 'link' || (KIND !== 'x' && !D)) { D = null; $('app').innerHTML = '<div class="card note">' + ms('link_off') + ' ' + esc(t('gone')) + '</div>'; return; }
       (r.errors || []).forEach(function (er) { var el = er.field && document.querySelector('[data-f="' + er.field + '"]'); var div = document.createElement('div'); div.className = 'err'; div.textContent = er.message === 'msg.required' ? t('required') : er.message; if (el) el.parentNode.appendChild(div); else alert(er.message); });
       return;
     }
     done(r.data);
   }).withFailureHandler(function (e) { $('busy').style.display = 'none'; alert((e && e.message) || 'No connection'); }).api(action, payload, '');
 }
-function load() { call(KIND === 'c' ? 'portal.c.get' : 'portal.x.get', {}, function (d) { D = d; draw(); }); }
+function load() { call({ c: 'portal.c.get', x: 'portal.x.get', v: 'portal.v.home', vr: 'portal.vr.home' }[KIND], {}, function (d) { D = d; draw(); }); }
 function draw() {
-  $('title').textContent = (D && D.company ? D.company + ' · ' : '') + (KIND === 'c' ? t('application') : t('interviewer'));
+  $('title').textContent = (D && D.company ? D.company + ' · ' : '') + t({ c: 'application', x: 'interviewer', v: 'vportal', vr: 'vregister' }[KIND]);
   if (!D) return;
-  $('app').innerHTML = KIND === 'c' ? drawCand() : drawExt();
+  $('app').innerHTML = KIND === 'c' ? drawCand() : KIND === 'x' ? drawExt() : KIND === 'v' ? drawVendor() : drawRegister();
 }
 /* ---- candidate ---- */
 function drawCand() {
@@ -171,6 +171,118 @@ function extScore(n) {
   var c = D.candidates[n], sc = {}; c.criteria.forEach(function (k, i) { sc[k] = v('x' + n + '_' + i); });
   call('portal.x.score', { candidateId: c.id, scores: sc, recommendation: v('x' + n + '_rec'), comments: v('x' + n + '_com') }, function (d) { D = d; draw(); alert(t('sent')); });
 }
+/* ---- Drop 19.78: the vendor portal (?v=) and vendor registration (?vr=) ---- */
+var TXV = {
+  vportal: ['Vendor portal', 'विक्रेता पोर्टल', 'വെണ്ടർ പോർട്ടൽ'],
+  vregister: ['Register as a vendor', 'विक्रेता के रूप में पंजीकरण', 'വെണ്ടറായി രജിസ്റ്റർ ചെയ്യുക'],
+  rfqs: ['Requests for quotation (RFQ) to answer', 'जवाब देने के लिए कोटेशन अनुरोध (RFQ)', 'മറുപടി നൽകേണ്ട ക്വട്ടേഷൻ അഭ്യർത്ഥനകൾ (ആർഎഫ്ക്യൂ)'],
+  orders: ['Your purchase orders', 'आपके खरीद ऑर्डर', 'നിങ്ങളുടെ പർച്ചേസ് ഓർഡറുകൾ'],
+  bills: ['Your bills', 'आपके बिल', 'നിങ്ങളുടെ ബില്ലുകൾ'],
+  reply_by: ['Reply by', 'जवाब की अंतिम तारीख', 'മറുപടി നൽകേണ്ട തീയതി'],
+  quoted: ['Quoted: you can change it until then', 'कोटेशन भेजा: तब तक बदल सकते हैं', 'ക്വട്ടേഷൻ നൽകി: അതുവരെ മാറ്റാം'],
+  to_ack: ['To acknowledge', 'स्वीकृति देनी है', 'സ്വീകാര്യത അറിയിക്കണം'], acked: ['Acknowledged', 'स्वीकृत', 'സ്വീകരിച്ചു'],
+  home: ['Back', 'वापस', 'തിരികെ'], item: ['Item', 'सामान', 'ഇനം'], qty: ['Quantity', 'मात्रा', 'അളവ്'],
+  rate: ['Your rate (before GST)', 'आपकी दर (GST से पहले)', 'നിങ്ങളുടെ നിരക്ക് (GST-ക്ക് മുമ്പ്)'], disc: ['Discount %', 'छूट %', 'കിഴിവ് %'],
+  days: ['Delivery in (days)', 'डिलीवरी (दिन में)', 'ഡെലിവറി (ദിവസത്തിനുള്ളിൽ)'], freight: ['Freight (₹)', 'भाड़ा (₹)', 'ചരക്കുകൂലി (₹)'],
+  term: ['Credit (days)', 'उधार (दिन)', 'ക്രെഡിറ്റ് (ദിവസം)'], valid: ['Valid until', 'कब तक मान्य', 'വരെ സാധു'], ref: ['Your reference', 'आपका संदर्भ', 'നിങ്ങളുടെ റഫറൻസ്'],
+  qfile: ['Your quotation (PDF or photo, optional)', 'आपका कोटेशन (PDF या फ़ोटो, वैकल्पिक)', 'നിങ്ങളുടെ ക്വട്ടേഷൻ (PDF അല്ലെങ്കിൽ ഫോട്ടോ, ഐച്ഛികം)'],
+  send_quote: ['Send the quote', 'कोटेशन भेजें', 'ക്വട്ടേഷൻ അയയ്ക്കുക'], sealed_note: ['Quotes are opened only after the reply-by date. You can change yours until then.', 'कोटेशन जवाब की तारीख के बाद ही खोले जाते हैं। तब तक आप अपना बदल सकते हैं।', 'മറുപടി തീയതിക്ക് ശേഷം മാത്രമേ ക്വട്ടേഷനുകൾ തുറക്കൂ. അതുവരെ നിങ്ങളുടേത് മാറ്റാം.'],
+  closed_rfq: ['The reply-by date has passed.', 'जवाब की तारीख बीत गई।', 'മറുപടി തീയതി കഴിഞ്ഞു.'],
+  order: ['Purchase order', 'खरीद ऑर्डर', 'പർച്ചേസ് ഓർഡർ'], due: ['Due', 'देय', 'നൽകേണ്ടത്'], promised: ['You promised', 'आपका वादा', 'നിങ്ങൾ ഉറപ്പുനൽകിയത്'],
+  ack_title: ['Acknowledge this order', 'इस ऑर्डर की स्वीकृति दें', 'ഈ ഓർഡർ സ്വീകരിക്കുക'], your_ref: ['Your order or reference number', 'आपका ऑर्डर या संदर्भ नंबर', 'നിങ്ങളുടെ ഓർഡർ അല്ലെങ്കിൽ റഫറൻസ് നമ്പർ'],
+  ack: ['Acknowledge', 'स्वीकृति दें', 'സ്വീകരിക്കുക'], promise_title: ['When will you deliver?', 'आप कब डिलीवर करेंगे?', 'എപ്പോൾ ഡെലിവർ ചെയ്യും?'],
+  promise: ['Save the dates', 'तारीखें सहेजें', 'തീയതികൾ സേവ് ചെയ്യുക'], pdf: ['Download the order (PDF)', 'ऑर्डर डाउनलोड करें (PDF)', 'ഓർഡർ ഡൗൺലോഡ് ചെയ്യുക (PDF)'],
+  bill_title: ['Send your bill for this order', 'इस ऑर्डर का बिल भेजें', 'ഈ ഓർഡറിന്റെ ബിൽ അയയ്ക്കുക'], bill_no: ['Bill number', 'बिल नंबर', 'ബിൽ നമ്പർ'], bill_date: ['Bill date', 'बिल की तारीख', 'ബിൽ തീയതി'],
+  taxable: ['Value before GST', 'GST से पहले मूल्य', 'GST-ക്ക് മുമ്പുള്ള മൂല്യം'], tax: ['GST', 'GST', 'GST'], total: ['Bill total', 'बिल कुल', 'ബിൽ ആകെ'],
+  bfile: ['The bill (PDF or photo, up to 5 MB)', 'बिल (PDF या फ़ोटो, 5 MB तक)', 'ബിൽ (PDF അല്ലെങ്കിൽ ഫോട്ടോ, 5 MB വരെ)'], send_bill: ['Send the bill', 'बिल भेजें', 'ബിൽ അയയ്ക്കുക'],
+  waiting: ['With our Accounts', 'हमारे लेखा विभाग के पास', 'ഞങ്ങളുടെ അക്കൗണ്ട്സിൽ'], taken: ['Accepted', 'स्वीकृत', 'സ്വീകരിച്ചു'], declined_b: ['Turned down', 'अस्वीकृत', 'നിരസിച്ചു'],
+  done_ok: ['Sent. Thank you.', 'भेज दिया। धन्यवाद।', 'അയച്ചു. നന്ദി.'],
+  r_name: ['Name you trade under', 'व्यापारिक नाम', 'വ്യാപാര നാമം'], r_legal: ['Legal name (as registered)', 'कानूनी नाम (पंजीकृत)', 'നിയമപരമായ പേര് (രജിസ്റ്റർ ചെയ്ത)'],
+  r_type: ['Type of business', 'व्यवसाय का प्रकार', 'ബിസിനസ്സിന്റെ തരം'], r_kind: ['What you do', 'आप क्या करते हैं', 'നിങ്ങൾ ചെയ്യുന്നത്'], r_cat: ['You supply', 'आप आपूर्ति करते हैं', 'നിങ്ങൾ നൽകുന്നത്'],
+  r_gstin: ['GSTIN (blank if not registered)', 'GSTIN (पंजीकृत न हों तो खाली)', 'GSTIN (രജിസ്റ്റർ ചെയ്തിട്ടില്ലെങ്കിൽ ശൂന്യം)'], r_pan: ['PAN', 'PAN', 'PAN'],
+  r_addr: ['Address', 'पता', 'വിലാസം'], r_city: ['City', 'शहर', 'നഗരം'], r_state: ['State', 'राज्य', 'സംസ്ഥാനം'], r_pin: ['PIN code', 'पिन कोड', 'പിൻ കോഡ്'],
+  r_mobile: ['Mobile', 'मोबाइल', 'മൊബൈൽ'], r_email: ['E-mail', 'ई-मेल', 'ഇ-മെയിൽ'], r_contact: ['Contact person', 'संपर्क व्यक्ति', 'ബന്ധപ്പെടേണ്ട വ്യക്തി'],
+  r_bank: ['Bank account number', 'बैंक खाता संख्या', 'ബാങ്ക് അക്കൗണ്ട് നമ്പർ'], r_ifsc: ['IFSC', 'IFSC', 'IFSC'], r_send: ['Register', 'पंजीकरण करें', 'രജിസ്റ്റർ ചെയ്യുക'],
+  r_thanks: ['Thank you. Your registration is with our Purchase team for review.', 'धन्यवाद। आपका पंजीकरण समीक्षा के लिए हमारी खरीद टीम के पास है।', 'നന്ദി. നിങ്ങളുടെ രജിസ്ട്രേഷൻ പരിശോധനയ്ക്കായി ഞങ്ങളുടെ പർച്ചേസ് ടീമിന്റെ പക്കലാണ്.'],
+  r_already: ['You are already registered with us: please contact our Purchase team.', 'आप पहले से हमारे साथ पंजीकृत हैं: कृपया हमारी खरीद टीम से संपर्क करें।', 'നിങ്ങൾ ഇതിനകം ഞങ്ങളോടൊപ്പം രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്: ദയവായി ഞങ്ങളുടെ പർച്ചേസ് ടീമിനെ ബന്ധപ്പെടുക.']
+};
+Object.keys(TXV).forEach(function (k) { TX[k] = TXV[k]; });
+var VV = { view: 'home', id: '' };
+function readFile(id, done) { var inp = $(id), f = inp && inp.files[0]; if (!f) { done(null); return; } var r = new FileReader(); r.onload = function () { done({ dataUrl: r.result, fileName: f.name }); }; r.readAsDataURL(f); }
+function vGo(view, id) { VV = { view: view, id: id || '' }; if (view === 'home') return call('portal.v.home', {}, function (d) { D = d; draw(); }); call(view === 'rfq' ? 'portal.v.rfq' : 'portal.v.po', view === 'rfq' ? { rfqId: id } : { poId: id }, function (d) { VV.d = d; draw(); }); }
+function drawVendor() {
+  if (VV.view === 'rfq') return drawVRfq(VV.d);
+  if (VV.view === 'po') return drawVPo(VV.d);
+  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.vendor) + '</b></div>';
+  h += '<h2 style="font-size:16px">' + ms('request_quote') + ' ' + esc(t('rfqs')) + '</h2>' + (D.rfqs.length ? D.rfqs.map(function (r) {
+    return '<div class="card row"><span class="grow"><b>' + esc(r.no) + '</b><div class="muted">' + esc(t('reply_by')) + ' ' + esc(d8(r.replyBy)) + ' · ' + r.items + ' ' + esc(t('item')) + (r.quoted ? ' · ✓ ' + esc(t('quoted')) : '') + '</div></span>' +
+      '<button class="btn" data-rfq="' + r.id + '" onclick="vGo(\'rfq\', \'' + r.id + '\')">' + ms('edit_note') + esc(t('send_quote')) + '</button></div>';
+  }).join('') : '<div class="card muted">' + esc(t('none')) + '</div>');
+  h += '<h2 style="font-size:16px">' + ms('shopping_bag') + ' ' + esc(t('orders')) + '</h2>' + (D.orders.length ? D.orders.map(function (o) {
+    return '<div class="card row"><span class="grow"><b>' + esc(o.no) + '</b><div class="muted">' + esc(d8(o.date)) + ' · ' + (o.toAck ? '<b style="color:var(--warn)">' + esc(t('to_ack')) + '</b>' : esc(t('acked'))) + '</div></span>' +
+      '<button class="btn ghost" data-po="' + o.id + '" onclick="vGo(\'po\', \'' + o.id + '\')">' + ms('open_in_new') + esc(t('order')) + '</button></div>';
+  }).join('') : '<div class="card muted">' + esc(t('none')) + '</div>');
+  if (D.invoices.length) h += '<h2 style="font-size:16px">' + ms('receipt_long') + ' ' + esc(t('bills')) + '</h2><div class="card"><table>' + D.invoices.map(function (b) {
+    return '<tr><td><b>' + esc(b.no) + '</b><div class="muted">' + esc(d8(b.date)) + '</div></td><td>₹' + esc(Number(b.total).toLocaleString('en-IN')) + '</td><td>' + esc(t(b.status === 'declined' ? 'declined_b' : b.status)) + (b.reason ? '<div class="err">' + esc(b.reason) + '</div>' : '') + '</td></tr>';
+  }).join('') + '</table></div>';
+  return h;
+}
+function vBack() { return '<button class="btn ghost" id="v_home" onclick="vGo(\'home\')">' + ms('arrow_back') + esc(t('home')) + '</button>'; }
+function drawVRfq(r) {
+  var m = r.mine || { lines: [] }, mine = function (id) { return m.lines.filter(function (x) { return x.requestLineId === id; })[0] || {}; };
+  var h = vBack() + '<div class="card"><b>' + esc(r.no) + '</b><div class="muted">' + esc(t('reply_by')) + ' ' + esc(d8(r.replyBy)) + '</div>' + (r.terms ? '<p>' + esc(r.terms) + '</p>' : '') + '<p class="muted">' + ms('lock') + ' ' + esc(t('sealed_note')) + '</p></div>';
+  if (!r.open) return h + '<div class="card note">' + esc(t('closed_rfq')) + '</div>';
+  h += '<div class="card"><table>' + r.items.map(function (x, i) { var y = mine(x.requestLineId);
+    return '<tr><td><b>' + esc(x.item) + '</b><div class="muted">' + esc(x.qty) + ' ' + esc(x.uom) + (x.spec && x.spec !== x.item ? ' · ' + esc(x.spec) : '') + '</div></td><td><label class="f">' + esc(t('rate')) + '<input id="q_rate' + i + '" data-f="lines" inputmode="decimal" value="' + esc(y.rate || '') + '"></label>' +
+      '<label class="f">' + esc(t('disc')) + '<input id="q_disc' + i + '" inputmode="decimal" value="' + esc(y.discountPct || '') + '"></label></td></tr>'; }).join('') + '</table>' +
+    '<label class="f">' + esc(t('days')) + '<input id="q_days" inputmode="numeric" value="' + esc(m.deliveryDays || '') + '"></label><label class="f">' + esc(t('freight')) + '<input id="q_freight" inputmode="decimal" value="' + esc(m.freight || '') + '"></label>' +
+    '<label class="f">' + esc(t('term')) + '<input id="q_term" inputmode="numeric" value="' + esc(m.paymentTermDays || '') + '"></label><label class="f">' + esc(t('valid')) + '<input id="q_valid" type="date" value="' + esc(m.validUntil || '') + '"></label>' +
+    '<label class="f">' + esc(t('ref')) + '<input id="q_ref" maxlength="60" value="' + esc(m.quoteRef || '') + '"></label><label class="f">' + esc(t('qfile')) + '<input id="q_file" type="file" data-f="file" accept="application/pdf,image/jpeg,image/png"></label>' +
+    '<button class="btn" id="q_send" onclick="vQuote()">' + ms('send') + esc(t('send_quote')) + '</button></div>';
+  return h;
+}
+function vQuote() {
+  var r = VV.d, lines = r.items.map(function (x, i) { return { requestLineId: x.requestLineId, rate: v('q_rate' + i), discountPct: v('q_disc' + i) }; }).filter(function (l) { return Number(l.rate) > 0; });
+  readFile('q_file', function (f) { call('portal.v.quote', { rfqId: r.id, lines: lines, deliveryDays: v('q_days'), freight: v('q_freight'), paymentTermDays: v('q_term'), validUntil: v('q_valid'), quoteRef: v('q_ref'), file: f }, function (d) { VV.d = d; draw(); alert(t('done_ok')); }); });
+}
+function drawVPo(o) {
+  var h = vBack() + '<div class="card"><b>' + esc(t('order')) + ' ' + esc(o.no) + '</b><div class="muted">' + esc(d8(o.date)) + (o.terms ? ' · ' + esc(o.terms) : '') + '</div>' +
+    '<button class="btn ghost" onclick="call(\'portal.v.pdf\', { poId: \'' + o.id + '\' }, openFile)">' + ms('picture_as_pdf') + esc(t('pdf')) + '</button></div>';
+  h += '<div class="card"><table>' + o.lines.map(function (l, i) {
+    return '<tr><td><b>' + esc(l.item) + '</b><div class="muted">' + esc(l.qty) + ' ' + esc(l.uom) + ' · ' + esc(t('due')) + ' ' + esc(d8(l.due)) + (l.promised ? ' · ' + esc(t('promised')) + ' ' + esc(d8(l.promised)) : '') + '</div></td>' +
+      (l.open ? '<td><input id="pr' + i + '" type="date" data-f="date' + i + '" aria-label="' + esc(t('promised')) + '" value="' + esc(l.promised || '') + '"><input id="prn' + i + '" maxlength="300" placeholder="' + esc(t('comment')) + '"></td>' : '<td>✓</td>') + '</tr>'; }).join('') + '</table>' +
+    (o.lines.some(function (l) { return l.open; }) ? '<b>' + esc(t('promise_title')) + '</b><br><button class="btn ghost" id="pr_send" onclick="vPromise()">' + ms('event') + esc(t('promise')) + '</button>' : '') + '</div>';
+  if (!o.acknowledged) h += '<div class="card note"><b>' + ms('task_alt') + ' ' + esc(t('ack_title')) + '</b><label class="f">' + esc(t('your_ref')) + '<input id="ack_ref" maxlength="60"></label><label class="f">' + esc(t('comment')) + '<input id="ack_note" maxlength="500"></label>' +
+    '<button class="btn" id="ack_send" onclick="call(\'portal.v.ack\', { poId: \'' + o.id + '\', ref: v(\'ack_ref\'), note: v(\'ack_note\') }, function (d) { VV.d = d; draw(); })">' + ms('check_circle') + esc(t('ack')) + '</button></div>';
+  else h += '<div class="card muted">✓ ' + esc(t('acked')) + ' ' + esc(d8(o.ackOn)) + (o.ackRef ? ' · ' + esc(o.ackRef) : '') + '</div>';
+  h += '<div class="card"><b>' + ms('receipt_long') + ' ' + esc(t('bill_title')) + '</b><label class="f">' + esc(t('bill_no')) + '<input id="bi_no" data-f="invoiceNo" maxlength="40"></label><label class="f">' + esc(t('bill_date')) + '<input id="bi_date" type="date" data-f="invoiceDate"></label>' +
+    '<label class="f">' + esc(t('taxable')) + '<input id="bi_taxable" inputmode="decimal"></label><label class="f">' + esc(t('tax')) + '<input id="bi_tax" inputmode="decimal"></label><label class="f">' + esc(t('total')) + '<input id="bi_total" data-f="total" inputmode="decimal"></label>' +
+    '<label class="f">' + esc(t('bfile')) + '<input id="bi_file" type="file" data-f="file" accept="application/pdf,image/jpeg,image/png"></label><label class="f">' + esc(t('comment')) + '<input id="bi_note" maxlength="500"></label>' +
+    '<button class="btn" id="bi_send" onclick="vBill()">' + ms('upload') + esc(t('send_bill')) + '</button></div>';
+  return h;
+}
+function vPromise() { var o = VV.d, lines = []; o.lines.forEach(function (l, i) { if (l.open && v('pr' + i) && v('pr' + i) !== l.promised) lines.push({ lineId: l.id, date: v('pr' + i), note: v('prn' + i) }); }); call('portal.v.promise', { poId: o.id, lines: lines }, function (d) { VV.d = d; draw(); alert(t('done_ok')); }); }
+function vBill() { var o = VV.d; readFile('bi_file', function (f) { call('portal.v.invoice', { poId: o.id, invoiceNo: v('bi_no'), invoiceDate: v('bi_date'), taxable: v('bi_taxable'), tax: v('bi_tax'), total: v('bi_total'), note: v('bi_note'), file: f }, function () { alert(t('done_ok')); vGo('home'); }); }); }
+/* registration */
+function drawRegister() {
+  if (D.result) return '<div class="card note">' + esc(t(D.result)) + '</div>';
+  var opts = function (list, lab) { return list.map(function (x) { var val = typeof x === 'string' ? x : x.id || x.code, name = typeof x === 'string' ? x.replace(/_/g, ' ') : x.name; return '<option value="' + esc(val) + '">' + esc(name) + '</option>'; }).join(''); };
+  return '<div class="card"><label class="f">' + esc(t('r_name')) + '<input id="r_name" data-f="name" maxlength="120"></label><label class="f">' + esc(t('r_legal')) + '<input id="r_legal" maxlength="160"></label>' +
+    '<label class="f">' + esc(t('r_type')) + '<select id="r_type" data-f="party_type">' + opts(D.partyTypes) + '</select></label><label class="f">' + esc(t('r_kind')) + '<select id="r_kind" data-f="business_category_id">' + opts(D.businessKinds) + '</select></label>' +
+    '<label class="f">' + esc(t('r_cat')) + '<select id="r_cat">' + opts(D.categories) + '</select></label><label class="f">' + esc(t('r_gstin')) + '<input id="r_gstin" data-f="gstin" maxlength="15" style="text-transform:uppercase"></label>' +
+    '<label class="f">' + esc(t('r_pan')) + '<input id="r_pan" data-f="pan" maxlength="10" style="text-transform:uppercase"></label><label class="f">' + esc(t('r_addr')) + '<input id="r_addr" data-f="address_line1"></label>' +
+    '<label class="f">' + esc(t('r_city')) + '<input id="r_city" data-f="city"></label><label class="f">' + esc(t('r_state')) + '<select id="r_state" data-f="state_code">' + opts(D.states) + '</select></label>' +
+    '<label class="f">' + esc(t('r_pin')) + '<input id="r_pin" data-f="pin_code" inputmode="numeric" maxlength="6"></label><label class="f">' + esc(t('r_mobile')) + '<input id="r_mobile" data-f="points" inputmode="tel"></label>' +
+    '<label class="f">' + esc(t('r_email')) + '<input id="r_email" inputmode="email"></label><label class="f">' + esc(t('r_contact')) + '<input id="r_contact"></label>' +
+    '<label class="f">' + esc(t('r_bank')) + '<input id="r_bank" inputmode="numeric"></label><label class="f">' + esc(t('r_ifsc')) + '<input id="r_ifsc" maxlength="11" style="text-transform:uppercase"></label>' +
+    '<button class="btn" id="r_send" onclick="vRegister()">' + ms('how_to_reg') + esc(t('r_send')) + '</button></div>';
+}
+function vRegister() {
+  call('portal.vr.register', { name: v('r_name'), legal_name: v('r_legal'), party_type: v('r_type'), business_category: v('r_kind'), vendor_category: v('r_cat'), gstin: v('r_gstin'), pan: v('r_pan'),
+    address: { country_code: 'IN', address_line1: v('r_addr'), city: v('r_city'), state_code: v('r_state'), pin_code: v('r_pin') }, mobile: v('r_mobile'), email: v('r_email'),
+    contact: { name: v('r_contact') }, bank: { account: v('r_bank'), ifsc: v('r_ifsc') }, documents: [] }, function (d) { D.result = d.already ? 'r_already' : 'r_thanks'; draw(); });
+}
+
 draw(); load();
 </script>
 </body>

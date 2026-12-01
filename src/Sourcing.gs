@@ -310,7 +310,8 @@ function apiVendorGet_(p, user) {
   var v = dtVendorByParty_(p.partyId); if (!v) throw new DtError('not_found', 'Not found');
   var pt = dtParty_(v.party_id), names = dtNames_(), items = dtItemsById_(), today = dtDay_(), warn = dtPSetting_(user, 'purchase.document_alert_days', 30);
   var steps = Object.keys(VENDOR_STEPS_).filter(function (to) { var s = VENDOR_STEPS_[to]; return s[0].indexOf(v.status) >= 0 && user.can(s[1]); });
-  return { partyId: pt.id, version: v.version, name: pt.name, gstin: pt.gstin || '', verified: pt.verification === 'verified', category: v.vendor_category, status: v.status, reason: v.status_reason || '',
+  return { portal: { expires: v.portal_expires_on ? dtYmd_(v.portal_expires_on) : '', lastSeen: v.portal_last_seen_at || '', can: user.can('mdm.vendor.portal') && ['approved', 'active', 'watch', 'temporary'].indexOf(v.status) >= 0 }, phone: pt.primary_phone || '',   // Drop 19.78
+    partyId: pt.id, version: v.version, name: pt.name, gstin: pt.gstin || '', verified: pt.verification === 'verified', category: v.vendor_category, status: v.status, reason: v.status_reason || '',
     changedBy: names[v.status_changed_by] || '', changedOn: v.status_changed_on || '', reviewedBy: names[v.reviewed_by] || '', activatedBy: names[v.activated_by] || '',
     twoLevel: String(Config.setting(user.companyId, 'purchase.vendor_approval', 'simple')) === 'two_level', steps: steps, canEdit: user.can('mdm.vendor.edit'),
     // Drop 17.2: the vendor's documents are the party's documents (one list); files are added on the party
