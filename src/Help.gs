@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-04';
+var HELP_VERSION = '2026-12-03';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -1851,7 +1851,10 @@ var HELP_TOPICS = [
       ['The guest did not come, or cancelled', 'Open the booking and tap Did not come or Cancel the booking with a reason. An advance taken stays on the customer\'s account to refund or use.', ['bookingView:res.edit']],
       ['Check in is missing', 'It shows from the booking\'s first day, to people who handle bookings; Check out shows once they are staying.', ['bookingView:res.check_in', 'bookingView:res.check_out', '*right']],
       ['New booking or Add a room is missing', 'Booking shows to sales and the counter once something can be booked; adding rooms to sales managers and the GM.', ['bookings:res.new', 'bookings:res.new_unit', 'bookings:res.book']],
-      ['Change the booking', 'Before check-in, Change the booking changes the dates, the room or hall, or the guests.']
+      ['Change the booking', 'Before check-in, Change the booking changes the dates, the room or hall, or the guests.'],
+      ['Online booking: the link for customers', 'Switch it on in Settings › Sales (Online booking), then on People and services (or Rooms and halls) tap Make the booking link, and Copy the link or Share on WhatsApp: put it on WhatsApp, Google Maps or a visiting card. Customers pick a time or days and give their name and mobile, without signing in. Make a new link (the old one stops) if the link went where it should not. Settings also say how many days ahead, how soon an appointment may start, how many requests one mobile may have waiting and how many an hour.'],
+      ['Requests from the booking link: Waiting for confirmation', 'A request goes into the day or the calendar at once as Waiting for confirmation and holds that time: nobody else can take it, online or at the desk. Under Waiting for confirmation, Confirm books it to our customer with that mobile (or e-mail), else to the customer set for online requests (Online requests from someone not yet a customer go to), or pick another; Make a customer adds them first. Decline needs a reason, which the customer sees, and frees the time. After deciding, Tell on WhatsApp sends them the answer; their status link shows it too. Whoever acts first decides: the next person is told it is already decided.', ['bookings:bk.make']],
+      ['Nobody has decided: it moves up', 'Those who book are told first. If nobody decides within the minutes set in Settings (30 at first; sooner when the time is near), the request moves up to the next level (moved up to level 2, then 3, up to the owner) and they are told; at the top they are reminded. Everyone it passed can still decide. A request whose time has passed still holds: Its time has passed: decide.']
     ],
     tips: ['The calendar shows booked days light and stays dark; tap one to open it.'],
     rel: ['order', 'collect'] },
@@ -1869,7 +1872,10 @@ var HELP_TOPICS = [
       ['A time is not offered', 'It is outside the person\'s hours, on a day they do not work, already past today, or runs into another appointment of theirs.'],
       ['They did not come, or cancelled', 'Open the appointment and tap Did not come or Cancel with a reason; the time is free again.', ['apptView:apt.edit']],
       ['Arrived or Done is missing', 'They show from the appointment\'s day, to people who handle appointments; Remind shows while it is booked and has a mobile.', ['apptView:apt.arrived', 'apptView:apt.done', '*right']],
-      ['New appointment or Add a person is missing', 'Booking shows once there is a person and a service; setting them up to sales managers and the GM.', ['appointments:apt.new']]
+      ['New appointment or Add a person is missing', 'Booking shows once there is a person and a service; setting them up to sales managers and the GM.', ['appointments:apt.new']],
+      ['Online booking: the link for customers', 'Switch it on in Settings › Sales (Online booking), then on People and services (or Rooms and halls) tap Make the booking link, and Copy the link or Share on WhatsApp: put it on WhatsApp, Google Maps or a visiting card. Customers pick a time or days and give their name and mobile, without signing in. Make a new link (the old one stops) if the link went where it should not. Settings also say how many days ahead, how soon an appointment may start, how many requests one mobile may have waiting and how many an hour.'],
+      ['Requests from the booking link: Waiting for confirmation', 'A request goes into the day or the calendar at once as Waiting for confirmation and holds that time: nobody else can take it, online or at the desk. Under Waiting for confirmation, Confirm books it to our customer with that mobile (or e-mail), else to the customer set for online requests (Online requests from someone not yet a customer go to), or pick another; Make a customer adds them first. Decline needs a reason, which the customer sees, and frees the time. After deciding, Tell on WhatsApp sends them the answer; their status link shows it too. Whoever acts first decides: the next person is told it is already decided.', ['appointments:bk.make']],
+      ['Nobody has decided: it moves up', 'Those who book are told first. If nobody decides within the minutes set in Settings (30 at first; sooner when the time is near), the request moves up to the next level (moved up to level 2, then 3, up to the owner) and they are told; at the top they are reminded. Everyone it passed can still decide. A request whose time has passed still holds: Its time has passed: decide.']
     ],
     tips: ['Change the time from the appointment while it is still booked: it keeps its number.'],
     rel: ['order', 'collect'] },

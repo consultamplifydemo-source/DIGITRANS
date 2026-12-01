@@ -7312,18 +7312,18 @@ function kotCancel(i) { var l = S.kotT.lines[i], why = ask(T('kot.why_cancel', '
 function kotBillForm() { openModal(T('kot.bill', 'Bill the table'), 'point_of_sale', '<div class="card list">' + S.kotT.bill.map(function (b) { return '<div class="item"><span class="grow">' + esc(b.dish) + '</span><b>' + b.qty + '</b></div>'; }).join('') + '</div>' + sel('kb_mode', T('kot.paid_by', 'Paid by'), [['cash', opt('cash')], ['upi', opt('upi')], ['card', opt('card')]], 'cash', 'payments') + '<div class="form2">' + fld('kb_amt', T('kot.amount', 'Amount paid (₹)'), '', ' inputmode="decimal"', 'payments') + fld('kb_ref', T('kot.ref', 'Reference (UPI or card)'), '', '', 'payments') + '</div><button class="btn" onclick="kotBill()">' + ms('check_circle') + esc(T('kot.bill', 'Bill the table')) + '</button>'); S.kotTok = String(Date.now()) + Math.random().toString(36).slice(2, 8); }
 function kotBill() { call('kot.bill', { tableId: S.kotT.table.id, payments: [{ mode: v('kb_mode'), amount: v('kb_amt'), ref: v('kb_ref') }], token: S.kotTok }, function (x) { closeModal(); toast(T('kot.billed', 'Billed') + ' · ' + x.no + (x.short && x.short.length ? ' · ' + T('kot.short', 'the store is told what ran short') : ''), 'point_of_sale'); go('kitchen'); }); }
 /* ---------------- Drop 21.6: bookings ---------------- */
-PAGES.bookings = function () { call('res.home', { month: S.resMonth, all: !!S.resAll }, function (d) { S.res = d; S.resTab = S.resTab || 'calendar'; drawBookings(); bkLoad('stay', drawBookings); }); };
+PAGES.bookings = function () { call('res.home', { month: S.resMonth, all: !!S.resAll }, function (d) { S.res = d; S.resTab = S.resTab || 'calendar'; drawBookings(); olbLoad('stay', drawBookings); }); };
 function drawBookings() {
   var d = S.res, t = S.resTab, body;
-  if (t === 'units') body = bkSetupCard('stay') + (d.can.units ? '<button class="btn" onclick="resUnitForm()">' + ms('add_circle') + esc(T('res.new_unit', 'Add a room, table or hall')) + '</button>' : '') + (d.units.length ? '<div class="card list">' + d.units.map(function (u, i) { return '<div class="item"><span class="grow"><b>' + esc(u.name) + '</b> · ' + esc(T('res.k_' + u.kind, u.kind)) + (u.status !== 'active' ? ' ' + stChip(u.status) : '') + '<br><span class="muted">' + money(u.rate) + ' / ' + esc(T('res.' + u.basis, u.basis)) + (u.capacity ? ' · ' + u.capacity + ' ' + esc(T('res.people', 'people')) : '') + '</span></span>' + (d.can.units ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="resUnitForm(' + i + ')">' + ms('edit') + '</button>' : '') + '</div>'; }).join('') + '</div>' : emptyCard('hotel', 'res.no_units', 'Nothing to book yet'));
+  if (t === 'units') body = olbSetupCard('stay') + (d.can.units ? '<button class="btn" onclick="resUnitForm()">' + ms('add_circle') + esc(T('res.new_unit', 'Add a room, table or hall')) + '</button>' : '') + (d.units.length ? '<div class="card list">' + d.units.map(function (u, i) { return '<div class="item"><span class="grow"><b>' + esc(u.name) + '</b> · ' + esc(T('res.k_' + u.kind, u.kind)) + (u.status !== 'active' ? ' ' + stChip(u.status) : '') + '<br><span class="muted">' + money(u.rate) + ' / ' + esc(T('res.' + u.basis, u.basis)) + (u.capacity ? ' · ' + u.capacity + ' ' + esc(T('res.people', 'people')) : '') + '</span></span>' + (d.can.units ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="resUnitForm(' + i + ')">' + ms('edit') + '</button>' : '') + '</div>'; }).join('') + '</div>' : emptyCard('hotel', 'res.no_units', 'Nothing to book yet'));
   else if (t === 'list') body = '<label class="check"><input type="checkbox"' + (S.resAll ? ' checked' : '') + ' onchange="S.resAll=this.checked;PAGES.bookings()">' + esc(T('res.show_all', 'Show finished and cancelled too')) + '</label>' + (d.bookings.length ? '<div class="card list">' + d.bookings.map(function (b) { return rowBtn('resOpen(\'' + b.id + '\')', 'event_available', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(b.unit) + '</b> · ' + esc(b.guest || b.customer) + '<br><span class="muted">' + esc(b.no) + ' · ' + fdate(b.from) + ' – ' + fdate(b.to) + '</span><br>' + stChip(b.status), money(b.count * b.rate)); }).join('') + '</div>' : emptyCard('event_available', 'msg.none', 'Nothing yet'));
   else {
     var days = []; for (var i = 1; i <= d.daysIn; i++) days.push(i);
     body = '<div class="card">' + fld('rs_month', T('res.month', 'Month'), d.month, ' type="month" onchange="S.resMonth=this.value;PAGES.bookings()"', 'month') + (d.arriving || d.leaving ? '<p>' + (d.arriving ? '<span class="chip warn">' + d.arriving + ' ' + esc(T('res.arriving', 'to check in')) + '</span> ' : '') + (d.leaving ? '<span class="chip warn">' + d.leaving + ' ' + esc(T('res.leaving', 'to check out')) + '</span>' : '') + '</p>' : '') + '</div>' +
-      (d.grid.length ? '<div class="card" style="overflow-x:auto"><table class="ptable" style="font-size:var(--fs-xs)"><tr><th></th>' + days.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + d.grid.map(function (u) { return '<tr><th style="text-align:left;white-space:nowrap">' + esc(u.name) + '</th>' + days.map(function (x) { var c = u.days[x]; return '<td style="padding:0">' + (c ? '<button aria-label="' + esc(c.no) + '" onclick="' + (c.status === 'provisional' ? 'bkOpenRow' : 'resOpen') + '(\'' + c.id + '\')" style="width:22px;height:28px;border:0;background:' + (c.status === 'checked_in' ? 'var(--brand)' : c.status === 'provisional' ? 'var(--warn-bg);outline:1px dashed var(--warn)' : 'var(--brand-tint)') + '"></button>' : (d.can.book ? '<button aria-label="' + esc(T('res.book', 'Book')) + ' ' + esc(u.name) + ' ' + x + '" onclick="resForm(null,\'' + u.id + '\',' + x + ')" style="width:22px;height:28px;border:0;background:none"></button>' : '')) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table><p class="muted">' + esc(T('res.legend', 'Light: booked · dark: staying · tap an empty day to book')) + '</p></div>' : emptyCard('hotel', 'res.no_units', 'Nothing to book yet'));
+      (d.grid.length ? '<div class="card" style="overflow-x:auto"><table class="ptable" style="font-size:var(--fs-xs)"><tr><th></th>' + days.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + d.grid.map(function (u) { return '<tr><th style="text-align:left;white-space:nowrap">' + esc(u.name) + '</th>' + days.map(function (x) { var c = u.days[x]; return '<td style="padding:0">' + (c ? '<button aria-label="' + esc(c.no) + '" onclick="' + (c.status === 'provisional' ? 'olbOpenRow' : 'resOpen') + '(\'' + c.id + '\')" style="width:22px;height:28px;border:0;background:' + (c.status === 'checked_in' ? 'var(--brand)' : c.status === 'provisional' ? 'var(--warn-bg);outline:1px dashed var(--warn)' : 'var(--brand-tint)') + '"></button>' : (d.can.book ? '<button aria-label="' + esc(T('res.book', 'Book')) + ' ' + esc(u.name) + ' ' + x + '" onclick="resForm(null,\'' + u.id + '\',' + x + ')" style="width:22px;height:28px;border:0;background:none"></button>' : '')) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table><p class="muted">' + esc(T('res.legend', 'Light: booked · dark: staying · tap an empty day to book')) + '</p></div>' : emptyCard('hotel', 'res.no_units', 'Nothing to book yet'));
   }
   var tabs = [['calendar', 'calendar_month', T('res.calendar', 'Calendar')], ['list', 'list', T('res.list', 'Bookings')], ['units', 'hotel', T('res.units', 'Rooms and halls')]];
-  $('#app').innerHTML = bar(I('bookings').caption, 'hotel', true) + '<main><div class="chips" role="group">' + tabs.map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="S.resTab=\'' + x[0] + '\';drawBookings()">' + ms(x[1], 'font-size:20px') + esc(x[2]) + '</button>'; }).join('') + '</div>' + (t !== 'units' ? bkCard('stay') : '') + (d.can.book && d.units.some(function (u) { return u.status === 'active'; }) && t !== 'units' ? '<button class="btn" onclick="resForm()">' + ms('add_circle') + esc(T('res.new', 'New booking')) + '</button>' : '') + body + '</main>';
+  $('#app').innerHTML = bar(I('bookings').caption, 'hotel', true) + '<main><div class="chips" role="group">' + tabs.map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="S.resTab=\'' + x[0] + '\';drawBookings()">' + ms(x[1], 'font-size:20px') + esc(x[2]) + '</button>'; }).join('') + '</div>' + (t !== 'units' ? olbCard('stay') : '') + (d.can.book && d.units.some(function (u) { return u.status === 'active'; }) && t !== 'units' ? '<button class="btn" onclick="resForm()">' + ms('add_circle') + esc(T('res.new', 'New booking')) + '</button>' : '') + body + '</main>';
 }
 function resUnitForm(i) {
   var d = S.res, x = i == null ? { name: '', kind: 'room', basis: 'night', rate: '', capacity: '', serviceItemId: '', status: 'active' } : d.units[i]; S.resUi = i;
@@ -7351,83 +7351,83 @@ PAGES.bookingView = function () {
 function resMove(to, date) { var b = S.resB, why = ''; if (to === 'cancelled' || to === 'no_show') { why = ask(T('res.why', 'Why?'), ''); if (!why) return; } call('res.move', { id: b.id, version: b.version, to: to, reason: why, date: date }, function (x) { closeModal(); S.resB = x; PAGES.bookingView(); if (x.order) toast(T('res.billed', 'Order made') + ' · ' + x.order.no, 'receipt_long'); }); }
 function resOut() { openModal(T('res.check_out', 'Check out and bill'), 'logout', fld('ro_on', T('res.left_on', 'Left on'), isoDay(new Date()), ' type="date"', 'date') + '<p class="muted">' + esc(T('res.out_note', 'The stay is billed as a draft order; the advance is set off against the bill.')) + '</p><button class="btn" onclick="resMove(\'checked_out\', v(\'ro_on\'))">' + ms('check_circle') + esc(T('res.check_out', 'Check out and bill')) + '</button>'); }
 /* ---------------- Drop 19.77: online booking requests (waiting for confirmation) and the booking link ---------------- */
-function bkLoad(kind, redraw) { S.bkKind = kind; call('book.list', {}, function (d) { S.bk = d; S.bkKind = kind; redraw(); }, function () { S.bk = null; }); }
-function bkCard(kind) {
-  var L = S.bk && (S.bk.items || []).filter(function (x) { return x.kind === kind; }); if (!L || !L.length) return '';
-  return '<div class="card list" id="bk_wait" style="border-color:var(--warn)"><b class="row">' + ms('hourglass_top') + esc(T('bk.waiting', 'Waiting for confirmation')) + ' <span class="chip warn">' + L.length + '</span></b>' +
+function olbLoad(kind, redraw) { S.olbKind = kind; call('book.list', {}, function (d) { S.olb = d; S.olbKind = kind; redraw(); }, function () { S.olb = null; }); }
+function olbCard(kind) {
+  var L = S.olb && (S.olb.items || []).filter(function (x) { return x.kind === kind; }); if (!L || !L.length) return '';
+  return '<div class="card list" id="olb_wait" style="border-color:var(--warn)"><b class="row">' + ms('hourglass_top') + esc(T('bk.waiting', 'Waiting for confirmation')) + ' <span class="chip warn">' + L.length + '</span></b>' +
     L.map(function (x) {
-      var i = S.bk.items.indexOf(x);
+      var i = S.olb.items.indexOf(x);
       return '<div class="item" style="display:block"><div class="row"><b class="grow">' + esc(x.what) + '</b>' + stChip('provisional') + '</div>' +
-        '<div>' + esc(bkWhen(x)) + (x.guests ? ' · ' + x.guests + ' ' + esc(T('res.people', 'people')) : '') + '</div>' +
+        '<div>' + esc(olbWhen(x)) + (x.guests ? ' · ' + x.guests + ' ' + esc(T('res.people', 'people')) : '') + '</div>' +
         '<div>' + ms('person') + ' ' + esc(x.name) + ' · <a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a>' + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
         (x.note ? '<div class="muted">' + esc(x.note) + '</div>' : '') +
-        '<div class="muted">' + esc(x.no) + ' · ' + esc(T('bk.waited', 'waited')) + ' ' + bkMins(x.waited) + (x.level > 1 ? ' · <b style="color:var(--warn)">' + esc(T('bk.level', 'moved up to level')) + ' ' + x.level + '</b>' : '') + '</div>' +
+        '<div class="muted">' + esc(x.no) + ' · ' + esc(T('bk.waited', 'waited')) + ' ' + olbMins(x.waited) + (x.level > 1 ? ' · <b style="color:var(--warn)">' + esc(T('bk.level', 'moved up to level')) + ' ' + x.level + '</b>' : '') + '</div>' +
         (x.passed ? '<div class="chip warn">' + ms('schedule') + esc(T('bk.passed', 'Its time has passed: decide')) + '</div>' : '') +
         '<div class="muted">' + ms('storefront') + ' ' + esc(x.match ? T('bk.found', 'Our customer') + ': ' + x.match.name : x.walkIn ? T('bk.walkin', 'No customer with this mobile: books to') + ' ' + x.walkIn.name : T('bk.no_cust', 'No customer with this mobile: pick or make one')) + '</div>' +
-        '<div class="row wrap"><button class="btn" onclick="bkConfirm(' + i + ')">' + ms('check_circle') + esc(T('bk.confirm', 'Confirm')) + '</button>' +
-        (!x.match ? '<button class="btn ghost" onclick="bkMake(' + i + ')">' + ms('person_add') + esc(T('bk.make', 'Make a customer')) + '</button>' : '') +
-        '<button class="btn ghost" onclick="bkDecline(' + i + ')">' + ms('block') + esc(T('bk.decline', 'Decline')) + '</button></div></div>';
+        '<div class="row wrap"><button class="btn" onclick="olbConfirm(' + i + ')">' + ms('check_circle') + esc(T('bk.confirm', 'Confirm')) + '</button>' +
+        (!x.match ? '<button class="btn ghost" onclick="olbMake(' + i + ')">' + ms('person_add') + esc(T('bk.make', 'Make a customer')) + '</button>' : '') +
+        '<button class="btn ghost" onclick="olbDecline(' + i + ')">' + ms('block') + esc(T('bk.decline', 'Decline')) + '</button></div></div>';
     }).join('') + '</div>';
 }
-function bkMins(n) { return n < 60 ? n + ' ' + T('apt.min', 'min') : Math.floor(n / 60) + ' h ' + (n % 60) + ' ' + T('apt.min', 'min'); }
-function bkWhen(x) { var m = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?(?: to (\d{4}-\d{2}-\d{2}))?$/.exec(x.when || ''); return m ? fdate(m[1]) + (m[2] ? ' · ' + m[2] : '') + (m[3] ? ' – ' + fdate(m[3]) : '') : x.when; }
-function bkRedraw() { if (S.bkKind === 'stay') PAGES.bookings(); else PAGES.appointments(); }
-function bkOpenRow(id) { var i = S.bk ? S.bk.items.map(function (x) { return x.id; }).indexOf(id) : -1; if (i >= 0) bkConfirm(i); else toast(T('bk.not_yours', 'Waiting for confirmation by someone else'), 'hourglass_top'); }
-function bkConfirm(i) {
-  var x = S.bk.items[i], cs = (x.kind === 'stay' ? (S.res || {}).customers : (S.apt || {}).customers) || [], pick = x.match ? x.match.partyId : x.walkIn ? x.walkIn.partyId : '';
-  S.bkI = i;
-  openModal(T('bk.confirm', 'Confirm') + ' · ' + x.no, 'check_circle', '<p><b>' + esc(x.what) + '</b><br>' + esc(bkWhen(x)) + '<br>' + esc(x.name) + ' · ' + esc(x.phone) + '</p>' +
-    sel('bk_party', T('bk.customer', 'Book it to'), [['', '—']].concat(cs.map(function (c) { return [c.id, c.name]; })), pick, 'partyId') +
-    (!x.match ? '<button class="btn ghost" onclick="bkMake(' + i + ')">' + ms('person_add') + esc(T('bk.make', 'Make a customer')) + '</button>' : '') +
-    '<button class="btn" id="bk_go" onclick="bkDecide(\'confirm\')">' + ms('check_circle') + esc(T('bk.confirm', 'Confirm')) + '</button>');
+function olbMins(n) { return n < 60 ? n + ' ' + T('apt.min', 'min') : Math.floor(n / 60) + ' h ' + (n % 60) + ' ' + T('apt.min', 'min'); }
+function olbWhen(x) { var m = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?(?: to (\d{4}-\d{2}-\d{2}))?$/.exec(x.when || ''); return m ? fdate(m[1]) + (m[2] ? ' · ' + m[2] : '') + (m[3] ? ' – ' + fdate(m[3]) : '') : x.when; }
+function olbRedraw() { if (S.olbKind === 'stay') PAGES.bookings(); else PAGES.appointments(); }
+function olbOpenRow(id) { var i = S.olb ? S.olb.items.map(function (x) { return x.id; }).indexOf(id) : -1; if (i >= 0) olbConfirm(i); else toast(T('bk.not_yours', 'Waiting for confirmation by someone else'), 'hourglass_top'); }
+function olbConfirm(i) {
+  var x = S.olb.items[i], cs = (x.kind === 'stay' ? (S.res || {}).customers : (S.apt || {}).customers) || [], pick = x.match ? x.match.partyId : x.walkIn ? x.walkIn.partyId : '';
+  S.olbI = i;
+  openModal(T('bk.confirm', 'Confirm') + ' · ' + x.no, 'check_circle', '<p><b>' + esc(x.what) + '</b><br>' + esc(olbWhen(x)) + '<br>' + esc(x.name) + ' · ' + esc(x.phone) + '</p>' +
+    sel('olb_party', T('bk.customer', 'Book it to'), [['', '—']].concat(cs.map(function (c) { return [c.id, c.name]; })), pick, 'partyId') +
+    (!x.match ? '<button class="btn ghost" onclick="olbMake(' + i + ')">' + ms('person_add') + esc(T('bk.make', 'Make a customer')) + '</button>' : '') +
+    '<button class="btn" id="olb_go" onclick="olbDecide(\'confirm\')">' + ms('check_circle') + esc(T('bk.confirm', 'Confirm')) + '</button>');
 }
-function bkMake(i) {
-  var x = S.bk.items[i];
-  quickParty('customer', function (pt) { if (pt.existing || !pt.customerId) { toast(T('bk.check_cust', 'Check that the party is a customer, then confirm'), 'info'); } S.bkI = i; bkDecide('confirm', pt.id); });
+function olbMake(i) {
+  var x = S.olb.items[i];
+  quickParty('customer', function (pt) { if (pt.existing || !pt.customerId) { toast(T('bk.check_cust', 'Check that the party is a customer, then confirm'), 'info'); } S.olbI = i; olbDecide('confirm', pt.id); });
   (function fill(n) { if (!$('#qp_name')) { if (n) setTimeout(function () { fill(n - 1); }, 150); return; } $('#qp_name').value = x.name; $('#qp_mobile').value = String(x.phone || '').replace(/^\+91/, ''); })(60);
 }
-function bkDecline(i) {
-  var x = S.bk.items[i]; S.bkI = i;
-  openModal(T('bk.decline', 'Decline') + ' · ' + x.no, 'block', '<p><b>' + esc(x.what) + '</b><br>' + esc(bkWhen(x)) + '<br>' + esc(x.name) + '</p>' + fld('bk_reason', T('bk.reason', 'Why (the customer sees it)'), '', ' maxlength="300"', 'reason') +
-    '<button class="btn" id="bk_go" onclick="bkDecide(\'decline\')">' + ms('block') + esc(T('bk.decline', 'Decline')) + '</button>');
+function olbDecline(i) {
+  var x = S.olb.items[i]; S.olbI = i;
+  openModal(T('bk.decline', 'Decline') + ' · ' + x.no, 'block', '<p><b>' + esc(x.what) + '</b><br>' + esc(olbWhen(x)) + '<br>' + esc(x.name) + '</p>' + fld('olb_reason', T('bk.reason', 'Why (the customer sees it)'), '', ' maxlength="300"', 'reason') +
+    '<button class="btn" id="olb_go" onclick="olbDecide(\'decline\')">' + ms('block') + esc(T('bk.decline', 'Decline')) + '</button>');
 }
-function bkDecide(what, partyId) {
-  var x = S.bk.items[S.bkI];
-  call('book.decide', { table: x.table, id: x.id, version: x.version, decision: what, partyId: partyId || v('bk_party'), reason: v('bk_reason') }, function (r) {
+function olbDecide(what, partyId) {
+  var x = S.olb.items[S.olbI];
+  call('book.decide', { table: x.table, id: x.id, version: x.version, decision: what, partyId: partyId || v('olb_party'), reason: v('olb_reason') }, function (r) {
     closeModal(); toast(what === 'confirm' ? T('bk.confirmed', 'Confirmed') + ' · ' + r.no : T('bk.declined', 'Declined') + ' · ' + r.no, what === 'confirm' ? 'check_circle' : 'block');
     var t = what === 'confirm' ? T('bk.wa_yes', '{no}: your booking is confirmed: {what}, {when}.') : T('bk.wa_no', '{no}: sorry, we cannot take this booking: {what}, {when}. {reason}');
-    t = t.replace('{no}', r.no).replace('{what}', r.what).replace('{when}', bkWhen(r)).replace('{reason}', r.reason || '');
+    t = t.replace('{no}', r.no).replace('{what}', r.what).replace('{when}', olbWhen(r)).replace('{reason}', r.reason || '');
     var ph = String(r.phone || '').replace(/[^0-9]/g, '');
     openModal(T('bk.tell', 'Tell the customer'), 'chat', '<p>' + esc(t) + '</p>' + (ph ? '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent(t + '\n' + (S.me && S.me.company || '')) + '">' + ms('chat') + esc(T('bk.tell_wa', 'Tell on WhatsApp')) + '</a>' : '') +
       '<p class="muted">' + esc(T('bk.tell_note', 'The customer also sees it on their status link.')) + '</p><button class="btn ghost" onclick="closeModal()">' + ms('close') + esc(I('close').caption) + '</button>');
-    bkRedraw();
+    olbRedraw();
   });
 }
 /* The Online booking card on the set-up tabs: the link, and the customer online requests go to when no customer has that mobile. */
-function bkSetupCard(kind) {
-  if (S.bkSetup === false) return '';
-  if (!S.bkSetup) { S.bkSetup = false; call('book.setup', {}, function (d) { S.bkSetup = d; if (kind === 'stay') drawBookings(); else drawAppointments(); }, function () { S.bkSetup = false; }); return ''; }
-  var d = S.bkSetup;
+function olbSetupCard(kind) {
+  if (S.olbSetup === false) return '';
+  if (!S.olbSetup) { S.olbSetup = false; call('book.setup', {}, function (d) { S.olbSetup = d; if (kind === 'stay') drawBookings(); else drawAppointments(); }, function () { S.olbSetup = false; }); return ''; }
+  var d = S.olbSetup;
   return '<div class="card list"><b class="row">' + ms('public') + esc(T('bk.online', 'Online booking')) + '</b>' +
     '<div>' + (d.online ? stChip('active') + ' ' + esc(T('bk.on', 'Customers can ask from the booking link')) : stChip('inactive') + ' ' + esc(T('bk.off', 'Off: switch it on in Settings › Sales'))) + '</div>' +
-    (S.bkUrl ? '<div class="muted" style="word-break:break-all">' + esc(S.bkUrl) + '</div><div class="row wrap"><button class="btn ghost" onclick="bkCopy()">' + ms('content_copy') + esc(T('bk.copy', 'Copy the link')) + '</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(T('bk.share_text', 'Book with us online:') + ' ' + S.bkUrl) + '">' + ms('share') + esc(T('bk.share', 'Share on WhatsApp')) + '</a></div>' : '') +
-    '<button class="btn ghost" onclick="bkLink()">' + ms('link') + esc(d.link ? T('bk.new_link', 'Make a new link (the old one stops)') : T('bk.make_link', 'Make the booking link')) + '</button>' +
-    sel('bk_walk', T('bk.walk', 'Online requests from someone not yet a customer go to'), [['', '—']].concat(d.customers.map(function (c) { return [c.id, c.name]; })), d.customer ? d.customer.id : '', 'customerId') +
-    '<button class="btn" onclick="bkWalkSave()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>';
+    (S.olbUrl ? '<div class="muted" style="word-break:break-all">' + esc(S.olbUrl) + '</div><div class="row wrap"><button class="btn ghost" onclick="olbCopy()">' + ms('content_copy') + esc(T('bk.copy', 'Copy the link')) + '</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(T('bk.share_text', 'Book with us online:') + ' ' + S.olbUrl) + '">' + ms('share') + esc(T('bk.share', 'Share on WhatsApp')) + '</a></div>' : '') +
+    '<button class="btn ghost" onclick="olbLink()">' + ms('link') + esc(d.link ? T('bk.new_link', 'Make a new link (the old one stops)') : T('bk.make_link', 'Make the booking link')) + '</button>' +
+    sel('olb_walk', T('bk.walk', 'Online requests from someone not yet a customer go to'), [['', '—']].concat(d.customers.map(function (c) { return [c.id, c.name]; })), d.customer ? d.customer.id : '', 'customerId') +
+    '<button class="btn" onclick="olbWalkSave()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>';
 }
-function bkLink() { if (S.bkSetup.link && !confirm(T('bk.new_link_q', 'The link you shared stops working. Make a new one?'))) return; call('book.link', {}, function (d) { S.bkUrl = d.url; S.bkSetup.link = true; bkRedraw(); }); }
-function bkCopy() { try { navigator.clipboard.writeText(S.bkUrl); toast(T('bk.copied', 'Copied'), 'content_copy'); } catch (e) {} }
-function bkWalkSave() { call('book.customerSave', { customerId: v('bk_walk') }, function (d) { S.bkSetup = d; toast(T('msg.saved', 'Saved'), 'public'); bkRedraw(); }); }
+function olbLink() { if (S.olbSetup.link && !confirm(T('bk.new_link_q', 'The link you shared stops working. Make a new one?'))) return; call('book.link', {}, function (d) { S.olbUrl = d.url; S.olbSetup.link = true; olbRedraw(); }); }
+function olbCopy() { try { navigator.clipboard.writeText(S.olbUrl); toast(T('bk.copied', 'Copied'), 'content_copy'); } catch (e) {} }
+function olbWalkSave() { call('book.customerSave', { customerId: v('olb_walk') }, function (d) { S.olbSetup = d; toast(T('msg.saved', 'Saved'), 'public'); olbRedraw(); }); }
 /* ---------------- Drop 21.7: appointments ---------------- */
 var APT_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-PAGES.appointments = function () { call('apt.home', { on: S.aptOn }, function (d) { S.apt = d; S.aptTab = S.aptTab || 'day'; drawAppointments(); bkLoad('appt', drawAppointments); }); };
+PAGES.appointments = function () { call('apt.home', { on: S.aptOn }, function (d) { S.apt = d; S.aptTab = S.aptTab || 'day'; drawAppointments(); olbLoad('appt', drawAppointments); }); };
 function drawAppointments() {
   var d = S.apt, t = S.aptTab, body;
-  if (t === 'setup') body = bkSetupCard('appt') + (d.can.setup ? '<div class="row wrap"><button class="btn" onclick="aptProvForm()">' + ms('person_add') + esc(T('apt.new_provider', 'Add a person')) + '</button><button class="btn" onclick="aptSvcForm()">' + ms('add_circle') + esc(T('apt.new_service', 'Add a service')) + '</button></div>' : '') +
+  if (t === 'setup') body = olbSetupCard('appt') + (d.can.setup ? '<div class="row wrap"><button class="btn" onclick="aptProvForm()">' + ms('person_add') + esc(T('apt.new_provider', 'Add a person')) + '</button><button class="btn" onclick="aptSvcForm()">' + ms('add_circle') + esc(T('apt.new_service', 'Add a service')) + '</button></div>' : '') +
     '<div class="card list"><b class="row">' + ms('badge') + esc(T('apt.providers', 'Who gives the services')) + '</b>' + (d.providers.length ? d.providers.map(function (x, i) { return '<div class="item"><span class="grow"><b>' + esc(x.name) + '</b>' + (x.status !== 'active' ? ' ' + stChip(x.status) : '') + '<br><span class="muted">' + x.days.map(function (k) { return esc(T('apt.d_' + k, k)); }).join(' ') + ' · ' + esc(x.start) + '–' + esc(x.end) + '</span></span>' + (d.can.setup ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="aptProvForm(' + i + ')">' + ms('edit') + '</button>' : '') + '</div>'; }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>' +
     '<div class="card list"><b class="row">' + ms('spa') + esc(T('apt.services', 'Services')) + '</b>' + (d.services.length ? d.services.map(function (x, i) { return '<div class="item"><span class="grow"><b>' + esc(x.name) + '</b>' + (x.status !== 'active' ? ' ' + stChip(x.status) : '') + '<br><span class="muted">' + x.minutes + ' ' + esc(T('apt.min', 'min')) + ' · ' + money(x.price) + '</span></span>' + (d.can.setup ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="aptSvcForm(' + i + ')">' + ms('edit') + '</button>' : '') + '</div>'; }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
-  else body = bkCard('appt') + '<div class="card">' + fld('ap_on', T('apt.on', 'Day'), d.on, ' type="date" onchange="S.aptOn=this.value;PAGES.appointments()"', 'on') + '</div>' + (d.can.book && d.providers.length && d.services.length ? '<button class="btn" onclick="aptForm()">' + ms('add_circle') + esc(T('apt.new', 'New appointment')) + '</button>' : '') +
-    (d.appointments.length ? '<div class="card list">' + d.appointments.map(function (a) { return rowBtn((a.status === 'provisional' ? 'bkOpenRow' : 'aptOpen') + '(\'' + a.id + '\')', 'schedule', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(a.at) + '</b> · ' + esc(a.customer) + '<br><span class="muted">' + esc(a.service) + ' · ' + esc(a.provider) + ' · ' + a.minutes + ' ' + esc(T('apt.min', 'min')) + '</span><br>' + stChip(a.status), money(a.price)); }).join('') + '</div>' : emptyCard('event', 'apt.none', 'No appointments that day'));
+  else body = olbCard('appt') + '<div class="card">' + fld('ap_on', T('apt.on', 'Day'), d.on, ' type="date" onchange="S.aptOn=this.value;PAGES.appointments()"', 'on') + '</div>' + (d.can.book && d.providers.length && d.services.length ? '<button class="btn" onclick="aptForm()">' + ms('add_circle') + esc(T('apt.new', 'New appointment')) + '</button>' : '') +
+    (d.appointments.length ? '<div class="card list">' + d.appointments.map(function (a) { return rowBtn((a.status === 'provisional' ? 'olbOpenRow' : 'aptOpen') + '(\'' + a.id + '\')', 'schedule', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(a.at) + '</b> · ' + esc(a.customer) + '<br><span class="muted">' + esc(a.service) + ' · ' + esc(a.provider) + ' · ' + a.minutes + ' ' + esc(T('apt.min', 'min')) + '</span><br>' + stChip(a.status), money(a.price)); }).join('') + '</div>' : emptyCard('event', 'apt.none', 'No appointments that day'));
   $('#app').innerHTML = bar(I('appointments').caption, 'event', true) + '<main><div class="chips" role="group">' + [['day', 'today', T('apt.day', 'The day')], ['setup', 'tune', T('apt.setup', 'People and services')]].map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="S.aptTab=\'' + x[0] + '\';drawAppointments()">' + ms(x[1], 'font-size:20px') + esc(x[2]) + '</button>'; }).join('') + '</div>' + body + '</main>';
 }
 function aptProvForm(i) {
