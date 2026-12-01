@@ -67,6 +67,9 @@ function dtPortalBook_(what, p, sys) {
   if (dtSetting_(sys, 'book.online', 'no') !== 'yes') throw new DtError('link', BOOK_CLOSED_);
   var on = dtBookOn_(sys);
   if (what === 'home') return dtPortalBookHome_(p, sys, on);
+  if (what === 'slots') return dtPortalBookSlots_(p, sys, on);
+  if (what === 'days') return dtPortalBookDays_(p, sys, on);
+  if (what === 'request') return dtPortalBookRequest_(p, sys, on);
   throw new DtError('not_found', 'Not found');
 }
 
@@ -80,4 +83,104 @@ function dtAptGuard_(row, notId) {
 /** Inside Tx.run: the unit's days are still free; else refused. */
 function dtResGuard_(unit, from, to, notId) {
   if (dtResHeld_(unit, from, to, notId)) throw new DtError('invalid', 'invalid', [{ field: 'from', message: BOOK_TAKEN_ }]);
+}
+
+// ---------------- the public page: what it shows and what it takes ----------------
+function dtBookNowStr_() { return Utilities.formatDate(typeof dtAttNow_ === 'function' ? dtAttNow_() : new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm'); }
+function dtBookAddDays_(ymd, n) { var d = dtDateIn_(ymd); return dtYmd_(new Date(d.getTime() + n * 864e5 + 3 * 36e5)); }
+/** The days a customer may pick: today to today + book.days_ahead. */
+function dtBookWindow_(sys) { var today = dtBookNowStr_().slice(0, 10), n = Number(dtSetting_(sys, 'book.days_ahead', '30')) || 30; return { from: today, to: dtBookAddDays_(today, n), days: n }; }
+function dtBookInWindow_(sys, ymd) { var w = dtBookWindow_(sys); return /^\d{4}-\d{2}-\d{2}$/.test(String(ymd || '')) && ymd >= w.from && ymd <= w.to; }
+/** portal.b.home: the business, what can be booked (names, minutes, prices), the window. Never customers or bookings. */
+function dtPortalBookHome_(p, sys, on) {
+  var co = dtCompanyNow_() || {}, w = dtBookWindow_(sys), out = { company: co.trade_name || co.legal_name || '', logo: dtLogo_(sys.companyId), colours: dtColours_(sys.companyId), terms: dtSetting_(sys, 'book.terms', ''), daysAhead: w.days, today: w.from, leadMinutes: Number(dtSetting_(sys, 'book.lead_minutes', '60')) || 0, appointments: null, stays: null };
+  if (on.apt) out.appointments = {
+    services: Store.find('ops.appt_service', function (x) { return x.company_id === sys.companyId && x.status === 'active'; }).map(function (x) { return { id: x.id, name: (Store.get('mdm.item', x.item_id) || {}).name || '', minutes: dtNum_(x.minutes), price: dtNum_(x.price) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }),
+    providers: Store.find('ops.provider', function (x) { return x.company_id === sys.companyId && x.status === 'active'; }).map(function (x) { return { id: x.id, name: x.name, days: String(x.days || '').split(',').filter(Boolean) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) };
+  if (on.res) out.stays = { units: Store.find('ops.bookable_unit', function (u) { return u.company_id === sys.companyId && u.status === 'active'; }).map(function (u) { return { id: u.id, name: u.name, kind: u.kind, basis: u.basis, rate: dtNum_(u.rate), capacity: dtNum_(u.capacity) || '' }; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), undefined, { numeric: true }); }) };
+  return out;
+}
+function dtBookPvSv_(sys, p) {
+  var pv = Store.get('ops.provider', p.providerId), sv = Store.get('ops.appt_service', p.serviceId);
+  if (!pv || pv.company_id !== sys.companyId || pv.status !== 'active' || !sv || sv.company_id !== sys.companyId || sv.status !== 'active') throw new DtError('invalid', 'invalid', [{ field: 'serviceId', message: 'Pick the service and the person' }]);
+  return { pv: pv, sv: sv };
+}
+/** Free starts online: the staff rule, none sooner than book.lead_minutes from now. */
+function dtBookSlots_(sys, pv, sv, on) {
+  if (!dtBookInWindow_(sys, on)) throw new DtError('invalid', 'invalid', [{ field: 'on', message: 'Pick a day from today to ' + dtBookWindow_(sys).to }]);
+  var lead = Number(dtSetting_(sys, 'book.lead_minutes', '60')) || 0, soon = Utilities.formatDate(new Date((typeof dtAttNow_ === 'function' ? dtAttNow_() : new Date()).getTime() + lead * 6e4), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm');
+  return dtAptFree_(pv, sv, on).filter(function (t) { return on + ' ' + t >= soon; });
+}
+function dtPortalBookSlots_(p, sys, on) { if (!on.apt) throw new DtError('module_off', 'msg.module_off'); var x = dtBookPvSv_(sys, p); return { slots: dtBookSlots_(sys, x.pv, x.sv, String(p.on || '')) }; }
+function dtBookUnit_(sys, id) { var u = Store.get('ops.bookable_unit', id); if (!u || u.company_id !== sys.companyId || u.status !== 'active') throw new DtError('invalid', 'invalid', [{ field: 'unitId', message: 'Pick what to book' }]); return u; }
+/** portal.b.days {unitId, month}: the days of the month (inside the window) when the unit is free to start or stay. */
+function dtPortalBookDays_(p, sys, on) {
+  if (!on.res) throw new DtError('module_off', 'msg.module_off');
+  var u = dtBookUnit_(sys, p.unitId), month = /^\d{4}-\d{2}$/.test(String(p.month || '')) ? p.month : dtBookNowStr_().slice(0, 7), w = dtBookWindow_(sys), free = [];
+  for (var d = 1; d <= 31; d++) { var ymd = month + '-' + String(d).padStart(2, '0'); if (ymd.slice(0, 7) !== month || dtDateIn_(ymd) === 'bad' || dtYmd_(dtDateIn_(ymd)) !== ymd) continue; if (ymd < w.from || ymd > w.to) continue; var dd = dtDateIn_(ymd); if (!dtResHeld_(u, dd, u.basis === 'night' ? new Date(dd.getTime() + 864e5) : dd)) free.push(ymd); }
+  return { free: free, basis: u.basis };
+}
+/** portal.b.request: a Provisional appointment or stay holding its time; the level-1 people are told. */
+function dtPortalBookRequest_(p, sys, on) {
+  var errs = [], name = String(p.name || '').trim().slice(0, 80), ph = dtIntlPhone_(p.country || 'IN', p.phone, dtCountries_()), em = String(p.email || '').trim().toLowerCase(), note = String(p.note || '').trim().slice(0, 300);
+  if (!name) errs.push({ field: 'name', message: 'Your name, please' });
+  if (!String(p.phone || '').trim()) errs.push({ field: 'phone', message: 'Your mobile number, please' }); else if (ph.error) errs.push({ field: 'phone', message: ph.error });
+  if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) errs.push({ field: 'email', message: 'Check the e-mail' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var phone = ph.e164, hourAgo = new Date((typeof dtAttNow_ === 'function' ? dtAttNow_() : new Date()).getTime() - 36e5);
+  var mine = function (full) { return Config.has(full) ? Store.find(full, function (x) { return x.company_id === sys.companyId && x.request_source === 'online'; }) : []; };
+  var all = mine('ops.appointment').concat(mine('ops.booking')), limits = function () {
+  if (all.filter(function (x) { return x.requested_phone === phone && x.status === 'provisional'; }).length >= (Number(dtSetting_(sys, 'book.open_per_phone', '2')) || 2)) throw new DtError('invalid', 'You have requests waiting for confirmation already. Please wait for them, or call the business.');
+  if (all.filter(function (x) { return x.requested_at && new Date(x.requested_at) >= hourAgo; }).length >= (Number(dtSetting_(sys, 'book.per_hour', '30')) || 30)) throw new DtError('invalid', 'Many requests came in the last hour: please try again a little later, or call the business.');
+  };
+  var token = dtRandomToken_(), req = { requested_name: name, requested_phone: phone, requested_email: em, request_note: note, request_token_hash: dtRecHash_(token), request_source: 'online', requested_at: new Date(), esc_level: 1, esc_moved_at: new Date(), status: 'provisional' };
+  var row, full, no;
+  if (p.kind === 'stay') {
+    if (!on.res) throw new DtError('module_off', 'msg.module_off');
+    var u = dtBookUnit_(sys, p.unitId), a = String(p.from || ''), b = String(p.to || '');
+    if (!dtBookInWindow_(sys, a) || !dtBookInWindow_(sys, b)) throw new DtError('invalid', 'invalid', [{ field: 'from', message: 'Pick days from today to ' + dtBookWindow_(sys).to }]);
+    if (u.basis === 'night' ? b <= a : b < a) throw new DtError('invalid', 'invalid', [{ field: 'to', message: u.basis === 'night' ? 'Check-out comes after check-in' : 'On or after the first day' }]);
+    var g = p.guests ? Math.round(dtPrNo_(p.guests)) : ''; if (u.capacity && g && g > dtNum_(u.capacity)) throw new DtError('invalid', 'invalid', [{ field: 'guests', message: u.name + ' takes ' + u.capacity }]);
+    if (dtResHeld_(u, dtDateIn_(a), dtDateIn_(b))) throw new DtError('invalid', 'invalid', [{ field: 'from', message: u.name + ' is not free then: pick other days' }]);
+    full = 'ops.booking'; row = Object.assign({ unit_id: u.id, guest_name: name, phone: phone, guests: g, from_on: dtDateIn_(a), to_on: dtDateIn_(b), rate: dtNum_(u.rate), note: note }, req);
+  } else {
+    if (!on.apt) throw new DtError('module_off', 'msg.module_off');
+    var x = dtBookPvSv_(sys, p), day = String(p.on || '');
+    if (dtBookSlots_(sys, x.pv, x.sv, day).indexOf(String(p.at || '')) < 0) throw new DtError('invalid', 'invalid', [{ field: 'at', message: 'That time is not free: pick another' }]);
+    full = 'ops.appointment'; row = Object.assign({ provider_id: x.pv.id, service_id: x.sv.id, phone: phone, appt_on: dtDateIn_(day), start_time: p.at, minutes: dtNum_(x.sv.minutes), price: dtNum_(x.sv.price), note: note }, req);
+  }
+  limits();
+  Tx.run('booking_request', sys, function (tx) {
+    if (full === 'ops.booking') { dtResGuard_(Store.get('ops.bookable_unit', row.unit_id), row.from_on, row.to_on); row.booking_no = no = Numbers.next(tx, sys, 'booking'); }
+    else { dtAptGuard_(row); row.appt_no = no = Numbers.next(tx, sys, 'appointment'); }
+    var id = tx.insert(full, row).id;
+    dtBookTell_(tx, sys, full, row, 1, false);
+  });
+  return { no: no, kind: full === 'ops.booking' ? 'stay' : 'appt', status: 'provisional', statusUrl: dtAppUrl_(sys) + '?bs=' + token };
+}
+/** What and when, in plain words (status link, notices). */
+function dtBookWhat_(full, r) {
+  if (full === 'ops.booking') { var u = Store.get('ops.bookable_unit', r.unit_id) || {}; return { what: u.name || '', when: dtYmd_(r.from_on) + ' to ' + dtYmd_(r.to_on) }; }
+  var sv = Store.get('ops.appt_service', r.service_id) || {}, pv = Store.get('ops.provider', r.provider_id) || {};
+  return { what: ((Store.get('mdm.item', sv.item_id) || {}).name || '') + ', ' + (pv.name || ''), when: dtYmd_(r.appt_on) + ' ' + r.start_time };
+}
+/** portal.b.status {token}: only the request of that status link. */
+function dtPortalBookStatus_(p, sys) {
+  var c = dtPortalBookCompany_('portal.b.status', p.token), r = c.row, full = r.unit_id ? 'ops.booking' : 'ops.appointment', w = dtBookWhat_(full, r), co = dtCompanyNow_() || {};
+  var st = r.status === 'provisional' ? 'provisional' : r.status === 'cancelled' && r.decline_reason ? 'declined' : ['cancelled', 'no_show'].indexOf(r.status) >= 0 ? 'cancelled' : 'confirmed';
+  return { no: full === 'ops.booking' ? r.booking_no : r.appt_no, kind: full === 'ops.booking' ? 'stay' : 'appt', what: w.what, when: w.when, status: st, reason: st === 'declined' ? r.decline_reason : '', company: co.trade_name || co.legal_name || '' };
+}
+
+// ---------------- who decides: the authority levels among holders of the confirm right ----------------
+/** Holders of the confirm right grouped by level, the lowest authority first (L4 … L1); the DigiTrans account never. */
+function dtBookLevels_(user, full) {
+  var right = full === 'ops.booking' ? 'ops.booking.confirm' : 'ops.appointment.confirm', company = Store.get('mdm.company', user.companyId), by = {};
+  dtUsersWith_(user, right).forEach(function (u) { var lv = Auth.context(u, company, '').level || 'L4'; (by[lv] = by[lv] || []).push(u); });
+  return Object.keys(by).sort().reverse().map(function (k) { return by[k]; });
+}
+/** Tell the people of a level (1-based; past the top = the top) about a request. */
+function dtBookTell_(tx, user, full, r, level, moved) {
+  var lv = dtBookLevels_(user, full); if (!lv.length) return;
+  var w = dtBookWhat_(full, r), no = r.booking_no || r.appt_no, page = full === 'ops.booking' ? 'bookings' : 'appointments';
+  lv[Math.min(level, lv.length) - 1].forEach(function (u) { dtNotify_(tx, u.id, no + ': ' + (moved ? 'still waiting for confirmation, now with you: ' : 'asked for online: ') + w.what + ', ' + w.when + ' (' + r.requested_name + ')', page); });
 }

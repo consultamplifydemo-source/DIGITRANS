@@ -70,4 +70,55 @@ const okA = ok(api('apt.book', { providerId: pv.id, serviceId: sv.id, partyId: s
 check('a free time still books', okA.status === 'booked');
 check('changing an appointment to its own time is not a clash with itself', ok(api('apt.book', { id: okA.id, version: Store.get('ops.appointment', okA.id).version, providerId: pv.id, serviceId: sv.id, partyId: s.cust.partyId, on: '2026-12-01', at: '10:30', note: 'x' }, tok.exec), 'edit').status === 'booked');
 
+// ---------- Task 3: the public page
+setS('book.online', 'yes');
+at('2026-11-30', '08:30');
+let home = ok(api('portal.b.home', { token }), 'home');
+check('the page: the consultation with Dr Anita, Room 101, 30 days ahead', home.appointments.services[0].name === 'Consultation' && home.appointments.services[0].minutes === 30 && home.appointments.services[0].price === 500 && home.appointments.providers[0].name === 'Dr Anita' && home.stays.units[0].name === 'Room 101' && home.daysAhead === 30 && !!home.company, home);
+check('the page shows no customer, booking or other private data', !/Sharma|Walk-in|9847|APT\/|BKG\//.test(JSON.stringify(home)), JSON.stringify(home).slice(0, 300));
+const pslots = (on) => ok(api('portal.b.slots', { token, providerId: pv.id, serviceId: sv.id, on }), 'ps ' + on).slots;
+check('at 08:30, the soonest online is an hour away: 09:30', pslots('2026-11-30')[0] === '09:30', pslots('2026-11-30'));
+check('Sunday has none', pslots('2026-12-06').length === 0);
+check('more than 30 days ahead is refused', !api('portal.b.slots', { token, providerId: pv.id, serviceId: sv.id, on: '2027-01-05' }).ok);
+const ask = (x) => api('portal.b.request', Object.assign({ token, kind: 'appt', providerId: pv.id, serviceId: sv.id, on: '2026-11-30', name: 'Priya Menon', phone: '9847977101', email: 'priya@example.in', note: 'First visit' }, x));
+r = ask({ at: '09:00' });
+check('an hour ahead at least: 09:00 is refused at 08:30', !r.ok, err(r));
+r = ask({ at: '11:00', phone: '12345' });
+check('a wrong mobile is refused', !r.ok && /digits|number/i.test(err(r)), err(r));
+r = ask({ at: '11:00', name: ' ' });
+check('a name is needed', !r.ok, err(r));
+const q1 = ok(ask({ at: '11:00' }), 'q1');
+const a1 = Store.find('ops.appointment', x => x.appt_no === q1.no)[0];
+check('the request is in the register as Provisional, holding 11:00', a1 && a1.status === 'provisional' && a1.start_time === '11:00' && !a1.customer_party_id && a1.requested_name === 'Priya Menon' && a1.requested_phone === '+919847977101' && a1.request_source === 'online' && Number(a1.esc_level) === 1, a1);
+check('the customer gets a status link', /[?&]bs=[A-Za-z0-9_\-]+/.test(q1.statusUrl) && q1.status === 'provisional');
+check('the cashier (level 1) is told; the executive is not yet', notes(uCash).some(n => n.includes(q1.no)) && !notes(uSx).some(n => n.includes(q1.no)), notes(uCash));
+check('11:00 is no longer offered, online or to staff', !pslots('2026-11-30').includes('11:00') && !ok(api('apt.slots', { providerId: pv.id, serviceId: sv.id, on: '2026-11-30' }, tok.exec), 'sl').slots.includes('11:00'));
+r = ask({ at: '11:00', phone: '9847977102', name: 'Someone else' });
+check('a second request for 11:00 is refused', !r.ok && /not free|just taken/.test(err(r)), err(r));
+global.dtAptFree_ = () => ['11:00'];
+r = ask({ at: '11:00', phone: '9847977103', name: 'At the same second' });
+global.dtAptFree_ = realFree;
+check('two requests at the same second: the second is refused inside the lock', !r.ok && /just taken/.test(err(r)), err(r));
+const q2 = ok(ask({ at: '12:00' }), 'q2');
+r = ask({ at: '12:30' });
+check('two requests waiting from one mobile: a third is refused', !r.ok && /waiting/i.test(err(r)), err(r));
+setS('book.per_hour', '5');   // two set by hand above, two appointments asked for: the stay is the fifth
+const sstay = (x) => api('portal.b.request', Object.assign({ token, kind: 'stay', unitId: room.id, from: '2026-12-10', to: '2026-12-12', guests: 2, name: 'Joseph K', phone: '9847977201' }, x));
+r = sstay({ guests: 3 });
+check('more guests than the room takes are refused', !r.ok && /takes/.test(err(r)), err(r));
+const q3 = ok(sstay({}), 'q3');
+check('a stay request is Provisional too', Store.find('ops.booking', x => x.booking_no === q3.no)[0].status === 'provisional');
+r = sstay({ from: '2026-12-20', to: '2026-12-21', phone: '9847977202' });
+check('at most 5 requests an hour', !r.ok && /hour/i.test(err(r)), err(r));
+setS('book.per_hour', '30');
+const days = ok(api('portal.b.days', { token, unitId: room.id, month: '2026-12' }), 'days').free;
+check('free days: not 5, 6 (held), 10, 11 (asked for); 12 is free (check-out)', !days.includes('2026-12-05') && !days.includes('2026-12-06') && !days.includes('2026-12-10') && !days.includes('2026-12-11') && days.includes('2026-12-12') && days.includes('2026-12-07'), days);
+r = sstay({ from: '2026-12-11', to: '2026-12-13', phone: '9847977203' });
+check('a stay over a provisional one is refused', !r.ok && /not free|just taken|booked/i.test(err(r)), err(r));
+const stTok = /[?&]bs=([A-Za-z0-9_\-]+)/.exec(q1.statusUrl)[1];
+let stat = ok(api('portal.b.status', { token: stTok }), 'status');
+check('the status link: its own request, waiting', stat.no === q1.no && stat.status === 'provisional' && stat.when.includes('11:00') && /Consultation/.test(stat.what), stat);
+check('the status link shows no one else', !/Joseph|Sharma/.test(JSON.stringify(stat)));
+check('a wrong status link shows nothing', !api('portal.b.status', { token: 'zzz' }).ok && !api('portal.b.status', { token }).ok);
+
 done(); process.exit(process.exitCode || 0);
