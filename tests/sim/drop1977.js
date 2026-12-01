@@ -10,10 +10,12 @@ at('2026-11-30', '08:00');
 const { check, done, signInAs } = require('./lib.js');
 const sales19 = require('./sales19.js');
 const s = sales19('977'), { ok, tok, dt } = s, err = r => (r.errors || []).map(e => e.message).join(' | ') || (r.error || '') + ' ' + (r.message || '');
-const user = (k, name, roles, p) => { const login = k + '977b@demo.in', u = ok(api('users.save', { name, login, roles }, dt), 'u'); tok[k] = signInAs(login, u.tempPin, p); return Store.find('mdm.user', x => x.login === login)[0]; };
+const pins = {};
+const user = (k, name, roles, p) => { const login = k + '977b@demo.in', u = ok(api('users.save', { name, login, roles }, dt), 'u'); tok[k] = signInAs(login, u.tempPin, p); pins[k] = [login, p]; return Store.find('mdm.user', x => x.login === login)[0]; };
+const resign = () => { Object.keys(pins).forEach(k => { tok[k] = ok(api('auth.signIn', { login: pins[k][0], secret: pins[k][1] }), 'si ' + k).token; }); ['exec', 'acct', 'acc'].forEach(k => { tok[k] = ok(api('auth.signIn', { login: s.login(k), secret: s.pin[k] }), 'si ' + k).token; }); };
 const uCash = user('cash', 'Ravi', ['CASHIER'], '310977'), uSx = user('sx', 'Lekha', ['SALES_EXEC'], '320977'), uOwn = user('own', 'Thomas', ['OWNER'], '330977'), uGm = user('gm', 'Anil', ['GM'], '340977');
 const uMgr = Store.find('mdm.user', x => x.login === s.login('exec'))[0];
-const setS = (key, value) => { const x = ok(api('settings.list', {}, dt), 's').settings.find(y => y.key === key); return ok(api('settings.save', { key, version: x.version, value }, dt), 'set ' + key); };
+const setS = (key, value) => { const x = ok(api('settings.list', {}, tok.own), 's').settings.find(y => y.key === key); return ok(api('settings.save', { key, version: x.version, value }, tok.own), 'set ' + key); };
 const notes = u => Store.find('wf.notification', n => n.recipient_id === u.id).map(n => n.body);
 
 // ---------- Task 1: dictionary, settings, rights, link
@@ -154,5 +156,48 @@ const rt = Store.get('ops.appointment', t1.id);
 check('declined: cancelled with the reason; the time is free again', rt.status === 'cancelled' && rt.decline_reason === 'Doctor on leave' && rt.decided_by === uMgr.id && ok(api('apt.slots', { providerId: pv.id, serviceId: sv.id, on: '2026-12-01' }, tok.exec), 's').slots.includes('10:00'), rt);
 check('only one is still waiting', ok(api('book.list', {}, tok.exec), 'l3').items.length === 1);
 ok(api('book.customerSave', { customerId: walk.id }, tok.exec), 'walk again');
+
+// ---------- Task 5: escalation (every 15 minutes in jobDispatcher)
+const ask5 = (x) => ok(api('portal.b.request', Object.assign({ token, kind: 'appt', providerId: pv.id, serviceId: sv.id, name: 'Maya Das', phone: '9847977301' }, x)), 'ask5');
+const q5 = ask5({ on: '2026-12-02', at: '11:00' });
+const r5 = () => Store.find('ops.appointment', x => x.appt_no === q5.no)[0];
+const esc = () => { Store._memo = {}; jobDispatcher(); resign(); };
+const dtUser = Store.find('mdm.user', u => u.login === 'digitrans.admin')[0];
+at('2026-11-30', '08:50'); esc();
+check('20 minutes: still with level 1', Number(r5().esc_level) === 1);
+at('2026-11-30', '09:01'); esc();
+check('30 minutes: moved up to level 2, the executive is told', Number(r5().esc_level) === 2 && notes(uSx).some(n => n.includes(q5.no) && /now with you/.test(n)), notes(uSx));
+at('2026-11-30', '09:16'); esc();
+check('15 minutes later it stays at level 2', Number(r5().esc_level) === 2);
+at('2026-11-30', '09:32'); esc();
+check('level 3: the manager and the GM', Number(r5().esc_level) === 3 && notes(uMgr).some(n => n.includes(q5.no) && /now with you/.test(n)) && notes(uGm).some(n => n.includes(q5.no)));
+at('2026-11-30', '10:03'); esc();
+check('level 4: the owner', Number(r5().esc_level) === 4 && notes(uOwn).some(n => n.includes(q5.no)));
+const ownBefore = notes(uOwn).filter(n => n.includes(q5.no)).length;
+at('2026-11-30', '10:34'); esc();
+check('at the top it stays, and the owner is reminded', Number(r5().esc_level) === 4 && notes(uOwn).filter(n => n.includes(q5.no)).length === ownBefore + 1);
+check('the DigiTrans account is never told', !notes(dtUser).some(n => n.includes(q5.no)));
+check('level 1 keeps the right: the cashier still sees it and may decide', ok(api('book.list', {}, tok.cash), 'l').items.some(x => x.no === q5.no && x.level === 4));
+check('the edit log says it moved up', Store.find('wf.audit_log', a => a.record_id === r5().id && /esc_level/.test(JSON.stringify(a.after || ''))).length >= 3);
+// near the start it moves faster: half the time left
+setS('book.lead_minutes', '30');
+at('2026-11-30', '11:45'); resign();
+const q6 = ask5({ on: '2026-11-30', at: '12:30', phone: '9847977302', name: 'Rahul' });
+const r6 = () => Store.find('ops.appointment', x => x.appt_no === q6.no)[0];
+at('2026-11-30', '12:00'); esc();
+check('45 minutes before the start: after 15 minutes it is still level 1', Number(r6().esc_level) === 1);
+at('2026-11-30', '12:09'); esc();
+check('after half the time left (23 minutes) it moved up, before 30', Number(r6().esc_level) === 2);
+at('2026-11-30', '12:45'); resign();
+const it6 = ok(api('book.list', {}, tok.cash), 'l6').items.find(x => x.no === q6.no);
+check('its time has passed: it still holds and says so', it6 && it6.passed === true && r6().status === 'provisional');
+ok(api('book.decide', { table: 'ops.appointment', id: it6.id, version: it6.version, decision: 'decline', reason: 'Too late' }, tok.cash), 'late decline');
+ok(api('book.decide', { table: 'ops.appointment', id: r5().id, decision: 'confirm' }, tok.cash), 'q5 confirm at level 4 by the cashier');
+check('escalation does not stop the first decision', r5().status === 'booked' && r5().decided_by === uCash.id);
+setS('book.escalate_minutes', '0');
+const q7 = ask5({ on: '2026-12-03', at: '11:00', phone: '9847977303' });
+at('2026-11-30', '14:00'); esc();
+check('escalation off (0): it stays with level 1', Number(Store.find('ops.appointment', x => x.appt_no === q7.no)[0].esc_level) === 1);
+setS('book.escalate_minutes', '30'); setS('book.lead_minutes', '60');
 
 done(); process.exit(process.exitCode || 0);

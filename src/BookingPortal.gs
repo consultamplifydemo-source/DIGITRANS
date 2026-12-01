@@ -241,3 +241,33 @@ function apiBookDecide_(p, user) {
   var x = Store.get(full, r.id);
   return { status: x.status, no: x.booking_no || x.appt_no, phone: x.requested_phone || '', name: x.requested_name || '', what: dtBookWhat_(full, x).what, when: dtBookWhat_(full, x).when, reason: x.decline_reason || '' };
 }
+
+// ---------------- escalation: a request nobody decides moves up (jobDispatcher, every 15 minutes) ----------------
+/** When the request starts (IST), as a time. */
+function dtBookStartAt_(full, r) { return new Date(dtYmd_(full === 'ops.booking' ? r.from_on : r.appt_on) + 'T' + (full === 'ops.booking' ? '00:00' : r.start_time) + ':00+05:30'); }
+/** Moves each waiting request up a level after book.escalate_minutes (sooner when half the time left to its start has passed);
+ *  at the top it stays and the top level is reminded each period. Every level keeps the right to decide. */
+function dtBookEscalate_(user) {
+  var period = Number(dtSetting_(user, 'book.escalate_minutes', '30')); if (!(period > 0)) return 'off';
+  var on; try { on = dtBookOn_(user); } catch (e) { return 'off'; }
+  var now = typeof dtAttNow_ === 'function' ? dtAttNow_() : new Date(), moves = [];
+  BOOK_TABLES_.forEach(function (full) {
+    if (full === 'ops.booking' ? !on.res : !on.apt) return;
+    Store.find(full, function (x) { return x.company_id === user.companyId && x.status === 'provisional' && x.request_source === 'online'; }).forEach(function (r) {
+      var since = new Date(r.esc_moved_at || r.requested_at || r.created_at).getTime(), left = dtBookStartAt_(full, r).getTime() - since;
+      var wait = left > 0 ? Math.min(period * 6e4, left / 2) : period * 6e4;
+      if (now.getTime() - since >= wait) moves.push({ full: full, r: r });
+    });
+  });
+  if (!moves.length) return 0;
+  Tx.run('booking_escalate', user, function (tx) {
+    moves.forEach(function (m) {
+      var cur = Store.get(m.full, m.r.id); if (!cur || cur.status !== 'provisional') return;   // decided meanwhile
+      var n = dtBookLevels_(user, m.full).length; if (!n) return;
+      var lv = Math.min((Number(cur.esc_level) || 1) + 1, n);
+      tx.update(m.full, cur.id, { esc_level: lv, esc_moved_at: now });
+      dtBookTell_(tx, user, m.full, cur, lv, true);
+    });
+  });
+  return moves.length;
+}
