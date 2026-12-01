@@ -12,6 +12,7 @@ var PAYABLES_ACTIONS = {
   'payments.queue': { fn: function (p, u) { return apiPaymentQueue_(p, u); }, any: ['fin.payment.create', 'fin.payment.view'] },
   'payments.confirm': { fn: function (p, u) { return apiPaymentConfirm_(p, u); }, p: 'fin.payment.create' },
   'payments.bankFile': { fn: function (p, u) { return apiPaymentBankFile_(p, u); }, p: 'fin.payment.create' },   // Drop 19.4
+  'banks.layout': { fn: function (p, u) { return apiBankLayout_(p, u); }, p: 'mdm.bank_account.edit' },   // Drop 19.70
   'payments.made': { fn: function (p, u) { return apiPaymentsMade_(p, u); }, any: ['fin.payment.create', 'fin.payment.view'] },   // Drop 19.69 (VendorMoney.gs)
   'payments.return': { fn: function (p, u) { return apiPaymentReturn_(p, u); }, p: 'fin.payment.create' },
   'payments.refund': { fn: function (p, u) { return apiVendorRefundCreate_(p, u); }, p: 'fin.payment.create' }
@@ -141,17 +142,28 @@ function apiPaymentBankFile_(p, user) {
     if (!by[x.party_id]) { by[x.party_id] = { amount: 0, bills: [] }; order.push(x.party_id); }
     by[x.party_id].amount = Ledger.r2(by[x.party_id].amount + dtNum_(x.balance)); by[x.party_id].bills.push(String(x.document_no || '').split(' (')[0]);
   });
-  var rows = [['Beneficiary name', 'Account number', 'IFSC', 'Amount', 'Narration']], missing = [], total = 0;
+  // Drop 19.70: the file is in the layout of the bank account it is paid from (the one picked, else the one printed on bills, else the first)
+  var ourBanks = Store.find('mdm.bank_account', function (x) { return x.company_id === user.companyId && x.account_kind !== 'cash' && !x.deleted_at; });
+  var from = (p.bank_account_id && ourBanks.filter(function (x) { return x.id === p.bank_account_id; })[0]) || ourBanks.filter(function (x) { return dtBool_(x.is_default_receipt); })[0] || ourBanks[0] || null;
+  var lay = dtBankLayout_(from), ours = { account: from && from.account_no ? Crypto.dec(from.account_no) : '', ifsc: from ? from.ifsc || '' : '' };
+  var needs = function (f) { return lay.cols.some(function (c) { return c.f === f; }); };
+  if (needs('debit_account') && !ours.account) throw new DtError('invalid', 'invalid', [{ field: 'bank_account_id', message: 'The bank file needs our account number: enter it on ' + ((Store.get('mdm.ledger', from ? from.ledger_id : '') || {}).name || 'the bank account') + ' (Chart of accounts › Bank and cash accounts)' }]);
+  var lines = [], missing = [], total = 0, today = dtDay_();
   order.forEach(function (pid) {
     var g = by[pid], pt = Store.get('mdm.party', pid) || {}, name = dtPartyLegal_(pt);
     var acc = dtBanks_(pid).sort(function (a, b) { return (dtBool_(b.is_primary) ? 1 : 0) - (dtBool_(a.is_primary) ? 1 : 0); })[0];
     var why = pt.verification !== 'verified' ? 'The party is not verified' : !acc ? 'No bank account on the party' : !acc.ifsc ? 'No IFSC' : '';
     if (why) { missing.push({ vendor: name, amount: g.amount, why: why }); return; }
-    rows.push([acc.holder_name || name, "'" + Crypto.dec(acc.account_no), acc.ifsc, g.amount.toFixed(2), ('Bills ' + g.bills.join(', ')).slice(0, 60)]); total = Ledger.r2(total + g.amount);
+    var ct = (needs('email') || needs('mobile')) ? dtPartyContacts_(pid) : {};
+    lines.push({ name: acc.holder_name || name, account: Crypto.dec(acc.account_no), ifsc: acc.ifsc, amount: g.amount, bills: g.bills, email: ct.email || '', mobile: String(ct.whatsapp || '').replace(/^91(?=\d{10}$)/, ''), gstin: pt.gstin || '' });
+    total = Ledger.r2(total + g.amount);
   });
-  Tx.run('payment_bank_file', user, function (tx) { tx.log('fin.payment', user.companyId, 'export', 'Vendor bank file made (' + (rows.length - 1) + ' vendors, ' + total.toFixed(2) + ')'); });
-  var csv = rows.map(function (x) { return x.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
-  return { fileName: 'vendor-payments-' + dtYmd_(dtDay_()) + '.csv', csv: csv, count: rows.length - 1, total: total, missing: missing };
+  var rows = (lay.header ? [lay.cols.map(function (c) { return c.h || c.f; })] : []).concat(lines.map(function (ln) { return lay.cols.map(function (c) { return dtBankCell_(c, ln, lay, ours, today); }); }));
+  var quote = function (v) { v = String(v); return lay.sep === ',' && /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  Tx.run('payment_bank_file', user, function (tx) { tx.log('fin.payment', user.companyId, 'export', 'Vendor bank file made (' + lines.length + ' vendors, ' + total.toFixed(2) + ')' + (from ? ' from ' + ((Store.get('mdm.ledger', from.ledger_id) || {}).name || from.bank_name) : '')); });
+  var csv = rows.map(function (x) { return x.map(quote).join(lay.sep); }).join('\n');
+  return { fileName: 'vendor-payments-' + dtYmd_(today) + '.' + (lay.ext || 'csv'), csv: csv, mime: lay.ext === 'txt' ? 'text/plain' : 'text/csv', count: lines.length, total: total, missing: missing,
+    from: from ? from.id : '', custom: !!(from && from.payment_file_layout) };
 }
 function apiPaymentConfirm_(p, user) {
   var x = Store.get('fin.open_item', p.id); if (!x || x.side !== 'payable' || x.kind !== 'bill' || dtIsFx_(x)) throw new DtError('not_found', 'Not found');
@@ -161,4 +173,71 @@ function apiPaymentConfirm_(p, user) {
   if (!String(p.reference || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reference', message: 'The payment reference (UTR, cheque or UPI number)' }]);
   var r = apiPaymentCreate_({ partyId: x.party_id, amount: p.amount || dtNum_(x.balance), mode: p.mode || 'neft_rtgs', instrument_no: p.reference, payment_date: p.paid_on, bank_account_id: p.bank_account_id, billIds: [x.id] }, user);
   var out = apiPaymentQueue_({}, user); out.result = r; return out;
+}
+/**
+ * Drop 19.70: the bank file in the layout of each of our bank accounts (mdm.bank_account.payment_file_layout). Banks change their
+ * bulk-upload layouts and differ by product, so the layout is set once from the bank's sample file: the columns in order, their
+ * headings, separator, heading row, date format, fixed text. Without one the file stays the Drop 19.4 layout.
+ */
+var BANK_FILE_FIELDS_ = ['name', 'account', 'ifsc', 'amount', 'narration', 'bills', 'type', 'debit_account', 'debit_ifsc', 'date', 'email', 'mobile', 'gstin', 'text'];
+var BANK_FILE_SEPS_ = { ',': 'comma', '|': 'pipe', '\t': 'tab', ';': 'semicolon' };
+var BANK_FILE_DATES_ = ['dd-MM-yyyy', 'dd/MM/yyyy', 'yyyy-MM-dd', 'ddMMyyyy', 'dd-MMM-yyyy'];
+var BANK_FILE_DEFAULT_ = { sep: ',', header: true, excelText: true, date: 'dd-MM-yyyy', ext: 'csv',
+  cols: [{ f: 'name', h: 'Beneficiary name' }, { f: 'account', h: 'Account number' }, { f: 'ifsc', h: 'IFSC' }, { f: 'amount', h: 'Amount' }, { f: 'narration', h: 'Narration', max: 60 }] };
+/** The layout of one of our bank accounts, or the standard one. */
+function dtBankLayout_(acc) {
+  var x = acc && acc.payment_file_layout; if (typeof x === 'string') { try { x = x ? JSON.parse(x) : null; } catch (e) { x = null; } }
+  return x && x.cols && x.cols.length ? x : JSON.parse(JSON.stringify(BANK_FILE_DEFAULT_));
+}
+/** Checks a layout sent from the screen; null clears it (the standard layout). */
+function dtBankLayoutIn_(x) {
+  if (x === null || x === '' || x === undefined) return null;
+  var errs = [], cols = Array.isArray(x.cols) ? x.cols : [];
+  if (!BANK_FILE_SEPS_[x.sep]) errs.push({ field: 'sep', message: 'Pick the separator' });
+  if (BANK_FILE_DATES_.indexOf(x.date || 'dd-MM-yyyy') < 0) errs.push({ field: 'date', message: 'Pick the date format' });
+  if (!cols.length || cols.length > 30) errs.push({ field: 'cols', message: 'Add the columns of the bank\'s file (1 to 30)' });
+  var out = cols.map(function (c, i) {
+    var f = String(c.f || ''), h = String(c.h || '').trim().slice(0, 60), v = String(c.v || '').trim().slice(0, 60), max = Math.floor(dtNum_(c.max));
+    if (BANK_FILE_FIELDS_.indexOf(f) < 0) errs.push({ field: 'col' + i, message: 'Pick what goes in column ' + (i + 1) });
+    if (f === 'text' && !v) errs.push({ field: 'colv' + i, message: 'Enter the text for column ' + (i + 1) });
+    if (max < 0 || max > 250) errs.push({ field: 'colm' + i, message: 'Most characters: 0 to 250' });
+    var o = { f: f, h: h }; if (f === 'text') o.v = v; if (max) o.max = max; return o;
+  });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  return { sep: x.sep, header: !!x.header, excelText: !!x.excelText, date: x.date || 'dd-MM-yyyy', ext: x.ext === 'txt' ? 'txt' : 'csv', cols: out };
+}
+/** banks.layout {id, version, layout}: the bank file layout of one of our bank accounts (layout null = the standard one). */
+function apiBankLayout_(p, user) {
+  var b = Store.get('mdm.bank_account', p.id); if (!b || b.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
+  if (b.account_kind === 'cash') throw new DtError('invalid', 'A cash account has no bank file');
+  var lay = dtBankLayoutIn_(p.layout);
+  Tx.run('bank_layout', user, function (tx) {
+    tx.update('mdm.bank_account', b.id, { payment_file_layout: lay ? JSON.stringify(lay) : '' }, p.version);
+    tx.log('mdm.bank_account', b.id, 'update', lay ? 'Bank file layout: ' + lay.cols.map(function (c) { return c.h || c.f; }).join(BANK_FILE_SEPS_[lay.sep] === 'tab' ? ' / ' : lay.sep) : 'Bank file layout: standard');
+  });
+  var nb = Store.get('mdm.bank_account', b.id);
+  return { id: nb.id, version: nb.version, layout: dtBankLayout_(nb), custom: !!lay };
+}
+/** One cell of the bank file for a vendor's line. */
+function dtBankCell_(c, ln, lay, ours, today) {
+  var v = '';
+  switch (c.f) {
+    case 'name': v = ln.name; break;
+    case 'account': v = (lay.excelText ? "'" : '') + ln.account; break;
+    case 'ifsc': v = ln.ifsc; break;
+    case 'amount': v = ln.amount.toFixed(2); break;
+    case 'narration': v = 'Bills ' + ln.bills.join(', '); break;
+    case 'bills': v = ln.bills.join(' '); break;
+    case 'type': v = ln.amount >= 200000 ? 'RTGS' : 'NEFT'; break;   // RTGS from ₹2,00,000
+    case 'debit_account': v = (lay.excelText ? "'" : '') + ours.account; break;
+    case 'debit_ifsc': v = ours.ifsc; break;
+    case 'date': v = Utilities.formatDate(today, 'Asia/Kolkata', lay.date); break;
+    case 'email': v = ln.email; break;
+    case 'mobile': v = ln.mobile; break;
+    case 'gstin': v = ln.gstin; break;
+    case 'text': v = c.v || ''; break;
+  }
+  v = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ');
+  if (lay.sep !== ',') v = v.split(lay.sep).join(' ');   // the separator never inside a value
+  return c.max ? v.slice(0, c.max) : v;
 }

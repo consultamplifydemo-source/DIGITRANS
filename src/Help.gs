@@ -1348,7 +1348,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A bill is held', 'A bill is held while a sample from that delivery is at the lab. Open claims are shown.'],
-      ['Paying many vendors at once through the bank', 'Tick the bills, tap Bank file and upload the file in your bank\'s bulk payment page. Each vendor is one row, paid to its main bank account, with the bills as narration. A vendor with no bank account, or not yet verified, is listed apart: pay it another way. When the bank has paid, confirm each bill with the bank\'s reference. The tick boxes show to Accounts, not on bills held for the lab.', ['queue:pq.tick']]
+      ['Paying many vendors at once through the bank', 'Tick the bills, tap Bank file and upload the file in your bank\'s bulk payment page. Each vendor is one row, paid to its main bank account, with the bills as narration. A vendor with no bank account, or not yet verified, is listed apart: pay it another way. When the bank has paid, confirm each bill with the bank\'s reference. The tick boxes show to Accounts, not on bills held for the lab.', ['queue:pq.tick']],
+      ['The bank wants the file in its own layout', 'Set it once on Chart of accounts › Bank and cash accounts › the bank account › Bank file layout, from the bank\'s sample bulk payment file: the columns in order, their headings, the separator, the date format and fixed text such as a product code. With more than one bank account, pick under From the account that pays: the file follows that account\'s layout. NEFT or RTGS can be a column (RTGS from ₹2,00,000).', ['queue:field.from']]
     ],
     rel: ['pay'] },
 
@@ -1365,7 +1366,8 @@ var HELP_TOPICS = [
       ['A ledger shows a lock', 'Documents post to it by themselves (customers, vendors, stock, GST). It can be renamed, but no voucher posts to it.'],
       ['It says not on a Schedule III line yet', 'Pick a line for the ledger or its group, so the balance sheet puts it in the right place.'],
       ['A ledger is no longer used', 'Bring its balance to nil, then set it to Stopped. Ledgers the documents use cannot be stopped.'],
-      ['Adding a bank account, and overdraft or cash credit limits', 'Bank and cash accounts are listed on the Chart of accounts. Add a bank account makes the account and its ledger; the account number is typed twice and kept hidden. For an overdraft or cash credit account, enter the sanctioned limit: the list shows what is still available. When a payment would take an account beyond its limit (or below nil when it has none), the save shows a warning, or is refused, as set in Settings › payments. Only people who look after bank accounts see Add a bank account.', ['coa:x.add_bank']]
+      ['Adding a bank account, and overdraft or cash credit limits', 'Bank and cash accounts are listed on the Chart of accounts. Add a bank account makes the account and its ledger; the account number is typed twice and kept hidden. For an overdraft or cash credit account, enter the sanctioned limit: the list shows what is still available. When a payment would take an account beyond its limit (or below nil when it has none), the save shows a warning, or is refused, as set in Settings › payments. Only people who look after bank accounts see Add a bank account.', ['coa:x.add_bank']],
+      ['Bank file layout', 'Open a bank account and tap Bank file layout to set the columns of the bank\'s bulk payment file, as in its sample file. A line shows how the file will look. Use the standard layout goes back to the plain file. Only people who change bank accounts see it.', ['coa:bf.title', 'coa:bf.standard']]
     ],
     rel: ['opening', 'vouchers'] },
 

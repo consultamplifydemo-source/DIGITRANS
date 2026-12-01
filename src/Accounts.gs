@@ -94,7 +94,8 @@ function dtBankRows_(user, bal) {
   return Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).map(function (b) {
     var l = Store.get('mdm.ledger', b.ledger_id) || {}, lim = BANK_LIMITED_.indexOf(b.account_kind) >= 0 ? dtNum_(b.limit_amount) : 0, bl = Ledger.r2(bal[b.ledger_id] || 0);
     return { id: b.id, version: b.version, name: l.name || b.bank_name || '', code: l.code || '', kind: b.account_kind, bankName: b.bank_name || '', branch: b.branch_name || '', last4: b.account_no_last4 || '', ifsc: b.ifsc || '', upi: b.upi_id || '',
-      defaultReceipt: dtBool_(b.is_default_receipt), limit: lim, balance: bl, available: Ledger.r2(lim + bl) };
+      defaultReceipt: dtBool_(b.is_default_receipt), limit: lim, balance: bl, available: Ledger.r2(lim + bl),
+      layout: b.account_kind === 'cash' || typeof dtBankLayout_ !== 'function' ? null : dtBankLayout_(b), customLayout: !!b.payment_file_layout };   // Drop 19.70
   }).sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
 }
 /** banks.save {id?, version, name, kind, bank_name, branch_name, account_no, account_no_confirm, ifsc, upi_id, is_default_receipt, limit_amount}: a new one gets its own ledger. */

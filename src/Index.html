@@ -3297,7 +3297,7 @@ function drawQueue() {
   var d = S.pq;
   $('#app').innerHTML = bar(T('page.queue', 'Payment queue'), 'pending_actions', true) + '<main><div class="card"><div class="row wrap" style="gap:24px"><span><span class="muted">' + esc(T('field.due_now', 'Due now')) + '</span><br><b style="font-size:22px">' + money(d.dueNow) + '</b></span>' +
     '<span><span class="muted">' + esc(T('field.all_open', 'All open')) + '</span><br><b style="font-size:22px">' + money(d.total) + '</b></span></div>' +
-    (d.canPay && d.rows.some(function (r) { return !r.held; }) ? '<div class="row wrap noprint"><span class="muted grow" id="pq_sel">' + esc(T('pq.tick_note', 'Tick the bills to pay through the bank, then make the bank file.')) + '</span><button class="btn ghost grow" id="pq_file" disabled onclick="pqBankFile()">' + ms('download') + esc(T('pq.bank_file', 'Bank file')) + '</button></div>' : '') + '</div>' +
+    (d.canPay && d.rows.some(function (r) { return !r.held; }) ? '<div class="row wrap noprint"><span class="muted grow" id="pq_sel">' + esc(T('pq.tick_note', 'Tick the bills to pay through the bank, then make the bank file.')) + '</span>' + (d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1 ? sel('pq_from', T('field.from', 'From'), d.banks.filter(function (b) { return b.kind !== 'cash'; }).map(function (b) { return [b.id, b.name]; }), '', 'bank_account_id') : '') + '<button class="btn ghost grow" id="pq_file" disabled onclick="pqBankFile()">' + ms('download') + esc(T('pq.bank_file', 'Bank file')) + '</button></div>' : '') + '</div>' +
     (d.rows.length ? d.rows.map(function (r, i) {
       return '<div class="card" data-f="q' + i + '"><div class="row">' + (d.canPay && !r.held ? '<input type="checkbox" class="noprint" id="qk' + i + '" aria-label="' + esc(T('pq.tick', 'Pay through the bank file')) + '" style="width:24px;height:24px" onchange="pqTick()">' : '') + '<span class="grow"><b>' + esc(r.vendor) + '</b><br><span class="muted">' + esc(r.bill) + (r.po ? ' · ' + esc(r.po) : '') + ' · ' + esc(T('field.due', 'Due')) + ' ' + fdate(r.due) + (r.term ? ' · ' + esc(r.term) : '') + (r.tds ? ' · TDS ' + esc(r.tds) : '') + '</span></span><b style="font-size:20px">' + money(r.balance) + '</b></div>' +
         (r.late ? '<span class="chip" style="background:#FDE8E8;color:#9A3412">' + esc(T('field.overdue', 'Overdue')) + '</span>' : '') + (r.held ? '<div class="banner bad">' + ms('science', 'font-size:24px') + '<span>' + esc(r.held) + '</span></div>' : '') +
@@ -3314,8 +3314,8 @@ function drawQueue() {
 function pqTicked() { return S.pq.rows.map(function (r, i) { return $('#qk' + i) && $('#qk' + i).checked ? r : null; }).filter(Boolean); }
 function pqTick() { var t = pqTicked(), sum = t.reduce(function (s, r) { return s + r.balance; }, 0); $('#pq_file').disabled = !t.length; $('#pq_sel').textContent = t.length ? t.length + ' · ' + money(sum) : T('pq.tick_note', 'Tick the bills to pay through the bank, then make the bank file.'); }
 function pqBankFile() {
-  call('payments.bankFile', { ids: pqTicked().map(function (r) { return r.id; }) }, function (x) {
-    if (x.count) pFile(x.fileName, x.csv, 'text/csv');
+  call('payments.bankFile', { ids: pqTicked().map(function (r) { return r.id; }), bank_account_id: $('#pq_from') ? v('pq_from') : '' }, function (x) {
+    if (x.count) pFile(x.fileName, x.csv, x.mime || 'text/csv');
     openModal(T('pq.bank_file', 'Bank file'), 'download', '<p>' + esc(x.count + ' · ' + money(x.total)) + '</p><p class="muted">' + esc(T('pq.after', 'Upload it in your bank\'s bulk payment page. When the bank has paid, confirm each bill here with the bank\'s reference.')) + '</p>' +
       (x.missing.length ? '<div class="banner">' + ms('warning') + '<span class="grow">' + esc(T('pq.missing', 'Not in the file: pay them another way, or add and verify their bank account on the party.')) + '</span></div><div class="list">' + x.missing.map(function (m) { return kv(m.vendor + ' · ' + m.why, money(m.amount)); }).join('') + '</div>' : ''));
   });
@@ -9567,7 +9567,64 @@ function bankForm(id) {
     '<div class="form2">' + fld('bk_ifsc', 'IFSC', b.ifsc, ' autocapitalize="characters"', 'ifsc') + fld('bk_upi', 'UPI', b.upi, '', 'upi_id') + '</div>' +
     chk('bk_def', acT('on_bills', 'Printed on bills'), b.defaultReceipt) + '</div>' +
     '<div id="bk_limbox"' + (['overdraft', 'cash_credit'].indexOf(b.kind) < 0 ? ' hidden' : '') + '>' + fld('bk_lim', acT('limit_q', 'Sanctioned limit (₹)'), b.limit || '', ' inputmode="decimal"', 'limit_amount') + '</div>' +
-    '<button class="btn" onclick="bankSave()">' + ms('save') + esc(I('save').caption) + '</button>');
+    '<button class="btn" onclick="bankSave()">' + ms('save') + esc(I('save').caption) + '</button>' +
+    (id && b.kind !== 'cash' && b.layout ? '<button class="btn ghost" onclick="bkfOpen(\'' + id + '\')">' + ms('table_view') + esc(T('bf.title', 'Bank file layout')) + (b.customLayout ? '' : ' · ' + T('bf.standard_short', 'standard')) + '</button>' : ''));   // Drop 19.70
+}
+/* ---------------- Drop 19.70: the bank file layout of one of our bank accounts ---------------- */
+var BKF_FIELDS = [['name', 'Beneficiary name'], ['account', 'Beneficiary account number'], ['ifsc', 'Beneficiary IFSC'], ['amount', 'Amount'], ['narration', 'Narration (Bills …)'], ['bills', 'Bill numbers'],
+  ['type', 'NEFT or RTGS (RTGS from ₹2,00,000)'], ['debit_account', 'Our account number'], ['debit_ifsc', 'Our IFSC'], ['date', 'Payment date (today)'], ['email', 'Vendor e-mail'], ['mobile', 'Vendor mobile'], ['gstin', 'Vendor GSTIN'], ['text', 'Fixed text']];
+var BKF_SEPS = [[',', 'Comma ( , )'], ['|', 'Pipe ( | )'], ['\t', 'Tab'], [';', 'Semicolon ( ; )']];
+var BKF_DATES = ['dd-MM-yyyy', 'dd/MM/yyyy', 'yyyy-MM-dd', 'ddMMyyyy', 'dd-MMM-yyyy'];
+function bkfF(f) { var x = BKF_FIELDS.filter(function (y) { return y[0] === f; })[0]; return T('bf.f_' + f, x ? x[1] : f); }
+function bkfOpen(id) {
+  var b = S.coa.banks.filter(function (x) { return x.id === id; })[0]; if (!b) return;
+  S.bkf = { id: b.id, version: b.version, name: b.name, custom: b.customLayout, lay: JSON.parse(JSON.stringify(b.layout)) };
+  bkfDraw();
+}
+function bkfKeep() {
+  var l = S.bkf.lay; if (!$('#bkf_sep')) return;
+  l.sep = $('#bkf_sep').value; l.date = v('bkf_date'); l.ext = v('bkf_ext'); l.header = $('#bkf_head').checked; l.excelText = $('#bkf_xl').checked;
+  l.cols.forEach(function (c, i) { c.f = v('bkff' + i); c.h = v('bkfh' + i); c.max = Number(v('bkfm' + i)) || 0; if (c.f === 'text') c.v = $('#bkfv' + i) ? v('bkfv' + i) : (c.v || ''); else delete c.v; });
+}
+function bkfSample(c, l) {
+  var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; }, M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var date = { 'dd-MM-yyyy': p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + '-' + d.getFullYear(), 'dd/MM/yyyy': p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(), 'yyyy-MM-dd': d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()),
+    'ddMMyyyy': p2(d.getDate()) + p2(d.getMonth() + 1) + d.getFullYear(), 'dd-MMM-yyyy': p2(d.getDate()) + '-' + M[d.getMonth()] + '-' + d.getFullYear() }[l.date];
+  var x = { name: 'Sample Traders', account: (l.excelText ? "'" : '') + '123456789012', ifsc: 'SBIN0001234', amount: '25000.00', narration: 'Bills PB/2026-27/0001', bills: 'PB/2026-27/0001', type: 'NEFT',
+    debit_account: (l.excelText ? "'" : '') + '000111222333', debit_ifsc: 'HDFC0000001', date: date, email: 'accounts@sample.in', mobile: '9847000000', gstin: '32ABCDE1234F1Z5', text: c.v || '' }[c.f] || '';
+  return c.max ? String(x).slice(0, c.max) : x;
+}
+function bkfDraw() {
+  var s = S.bkf, l = s.lay, sepShow = l.sep === '\t' ? ' ⇥ ' : l.sep;
+  openModal(s.name + ' · ' + T('bf.title', 'Bank file layout'), 'table_view',
+    '<p class="muted">' + esc(T('bf.help', 'Set the columns as in your bank\'s sample bulk payment file, in the same order. The file for vendor payments from this account is made in this layout.')) + '</p>' +
+    '<div class="list">' + l.cols.map(function (c, i) {
+      return '<div class="item" style="flex-wrap:wrap;gap:6px"><b style="min-width:2em">' + (i + 1) + '</b>' +
+        '<select id="bkff' + i + '" data-f="col' + i + '" class="grow" style="min-height:44px;font:inherit" onchange="bkfKeep();bkfDraw()">' + BKF_FIELDS.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === c.f ? ' selected' : '') + '>' + esc(bkfF(f[0])) + '</option>'; }).join('') + '</select>' +
+        '<button class="iconbtn" aria-label="' + esc(T('vi.move_up', 'Move up')) + '" ' + (i ? '' : 'disabled ') + 'onclick="bkfKeep();bkfMove(' + i + ')">' + ms('arrow_upward') + '</button>' +
+        '<button class="iconbtn" aria-label="' + esc(T('action.remove', 'Remove')) + '" ' + (l.cols.length > 1 ? '' : 'disabled ') + 'onclick="bkfKeep();S.bkf.lay.cols.splice(' + i + ',1);bkfDraw()">' + ms('delete') + '</button>' +
+        '<div class="prices" style="grid-template-columns:2fr 1fr;flex-basis:100%"><label>' + esc(T('bf.heading', 'Heading in the file')) + '<input id="bkfh' + i + '" style="text-align:left" value="' + esc(c.h || '') + '"></label>' +
+        '<label>' + esc(T('bf.max', 'Most characters')) + '<input id="bkfm' + i + '" inputmode="numeric" value="' + (c.max || '') + '"></label></div>' +
+        (c.f === 'text' ? '<div style="flex-basis:100%">' + fld('bkfv' + i, T('bf.text', 'The text'), c.v || '', '', 'colv' + i) + '</div>' : '') + '</div>';
+    }).join('') + '</div>' +
+    '<button class="btn ghost" onclick="bkfKeep();S.bkf.lay.cols.push({f:\'text\',h:\'\',v:\'\'});bkfDraw()">' + ms('add') + esc(T('bf.add_col', 'Add a column')) + '</button>' +
+    '<div class="form2">' + sel('bkf_sep', T('bf.sep', 'Separator'), BKF_SEPS.map(function (x) { return [x[0], T('bf.sep_' + ({ ',': 'comma', '|': 'pipe', '\t': 'tab', ';': 'semicolon' })[x[0]], x[1])]; }), l.sep, 'sep', ' onchange="bkfKeep();bkfDraw()"') +
+    sel('bkf_date', T('bf.date', 'Date format'), BKF_DATES.map(function (x) { return [x, x]; }), l.date, 'date', ' onchange="bkfKeep();bkfDraw()"') +
+    sel('bkf_ext', T('bf.ext', 'File type'), [['csv', '.csv'], ['txt', '.txt']], l.ext || 'csv', 'ext') + '</div>' +
+    chk('bkf_head', T('bf.header', 'First line has the headings'), l.header, ' onchange="bkfKeep();bkfDraw()"') +
+    chk('bkf_xl', T('bf.excel', 'Mark account numbers as text for Excel (a \' before them)'), l.excelText, ' onchange="bkfKeep();bkfDraw()"') +
+    '<b>' + esc(T('bf.preview', 'A line will look like this')) + '</b><pre class="mono" style="white-space:pre-wrap;word-break:break-all;background:var(--tint,#F4F4F0);padding:10px;border-radius:8px;margin:0">' +
+    esc((l.header ? l.cols.map(function (c) { return c.h || c.f; }).join(sepShow) + '\n' : '') + l.cols.map(function (c) { return bkfSample(c, l); }).join(sepShow)) + '</pre>' +
+    '<button class="btn" onclick="bkfSave(false)">' + ms('save') + esc(I('save').caption) + '</button>' +
+    (s.custom ? '<button class="btn ghost" onclick="bkfSave(true)">' + ms('restart_alt') + esc(T('bf.standard', 'Use the standard layout')) + '</button>' : ''));
+}
+function bkfMove(i) { var c = S.bkf.lay.cols; var x = c[i]; c[i] = c[i - 1]; c[i - 1] = x; bkfDraw(); }
+function bkfSave(standard) {
+  if (!standard) bkfKeep();
+  call('banks.layout', { id: S.bkf.id, version: S.bkf.version, layout: standard ? null : S.bkf.lay }, function (r) {
+    var b = S.coa.banks.filter(function (x) { return x.id === r.id; })[0]; if (b) { b.version = r.version; b.layout = r.layout; b.customLayout = r.custom; }
+    closeModal(); toast(T('msg.saved', 'Saved'), 'table_view');
+  });
 }
 function bankKind() { var k = v('bk_kind'); $('#bk_bankbox').hidden = k === 'cash'; $('#bk_limbox').hidden = ['overdraft', 'cash_credit'].indexOf(k) < 0; }
 function bankSave() {
