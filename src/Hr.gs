@@ -28,6 +28,8 @@ var HR_ACTIONS = {
   'employees.get': { fn: function (p, u) { return apiEmployeeGet_(p, u); }, p: 'mdm.employee.view' },
   'employees.save': { fn: function (p, u) { return apiEmployeeSave_(p, u); }, any: ['mdm.employee.create', 'mdm.employee.edit'] },
   'employees.access': { fn: function (p, u) { return apiEmployeeAccess_(p, u); }, p: 'mdm.employee.access' },
+  'employees.link': { fn: function (p, u) { return apiEmployeeLink_(p, u); }, any: ['mdm.employee.access', 'mdm.user.edit'] },   // Drop 19.73
+  'employees.unlink': { fn: function (p, u) { return apiEmployeeUnlink_(p, u); }, p: 'mdm.employee.access' },
   'employees.verifyBank': { fn: function (p, u) { return apiEmployeeVerifyBank_(p, u); }, p: 'mdm.employee.bank_verify' },
   'employees.move': { fn: function (p, u) { return apiEmployeeMove_(p, u); }, p: 'hr.position_history.create' },
   'employees.exit': { fn: function (p, u) { return apiEmployeeExit_(p, u); }, p: 'mdm.employee.exit' },
@@ -407,6 +409,7 @@ function apiEmployeeGet_(p, user) {
   var e = Store.get('mdm.employee', p.id); if (!e || !dtCanSeeEmp_(user, e)) throw new DtError('not_found', 'Not found');
   var me = dtEmpOf_(user);
   var out = dtEmpOut_(e, user, !!(me && me.id === e.id));
+  if (!out.access && e.status !== 'exited' && user.can('mdm.employee.access')) { var sm = dtSameSignIn_(user, e); out.linkable = dtUnlinkedUsers_(user).map(function (x) { x.same = !!(sm && sm.id === x.id); return x; }).sort(function (a, b) { return (b.same ? 1 : 0) - (a.same ? 1 : 0); }); }   // Drop 19.73
   if (!user.can('mdm.employee.view')) { out.pan = ''; out.aadhaar = ''; out.bank = ''; out.dob = ''; out.uan = ''; out.esic = ''; out.ifsc = ''; out.address = null; out.nominees = []; out.changes = []; out.teamView = true; }
   return { employee: out, lookups: user.can('mdm.employee.view') ? apiHrLookups_({}, user) : null };
 }
@@ -512,7 +515,8 @@ function apiEmployeeSave_(p, user) {
       tx.log('mdm.employee', out.id, 'update', 'Bank details changed by ' + user.name);
       dtUsersWith_(user, 'mdm.employee.bank_verify').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Check the bank details of ' + row.display_name + ' (' + (before ? before.employee_code : code) + '), changed by ' + user.name, 'employees|mdm.employee|' + out.id); });
     }
-    if (!before && p.giveAccess && user.can('mdm.employee.access')) secrets = dtGiveAccess_(tx, user, Object.assign({}, row, { id: out.id, employee_code: code }), pos);
+    if (!before && p.linkUserId && (user.can('mdm.employee.access') || user.can('mdm.user.edit'))) secrets = dtLinkUser_(tx, user, Object.assign({}, row, { id: out.id, employee_code: code }), Store.get('mdm.user', p.linkUserId), pos);   // Drop 19.73
+    else if (!before && p.giveAccess && user.can('mdm.employee.access')) secrets = dtGiveAccess_(tx, user, Object.assign({}, row, { id: out.id, employee_code: code }), pos);
   });
   var res = apiEmployeeGet_({ id: out.id }, user);
   if (secrets) res.secrets = secrets;
@@ -535,6 +539,7 @@ function dtEmpAttIn_(a, errs, before) {
 /** Sign-in for an employee: login = their mobile (else work email, else employee ID); roles: Employee plus the designation's default role. */
 function dtGiveAccess_(tx, user, emp, pos) {
   if (Store.find('mdm.user', function (u) { return u.employee_id === emp.id; }).length) throw new DtError('invalid', 'This person can already sign in');
+  var same = dtSameSignIn_(user, emp); if (same) return dtLinkUser_(tx, user, emp, same, pos);   // Drop 19.73: they already sign in: linked, keeping their PIN
   var login = emp.phone || emp.work_email || String(emp.employee_code).toLowerCase();
   if (Store.find('mdm.user', function (u) { return String(u.login).toLowerCase() === String(login).toLowerCase(); }).length) login = String(emp.employee_code).toLowerCase();
   var ts = dtTempSecrets_();
@@ -834,4 +839,63 @@ function apiProfileDecide_(p, user) {
     if (u) dtNotify_(tx, u.id, 'Your profile change was ' + (apply ? 'applied' : 'refused') + (p.note ? ': ' + p.note : ''), 'my_profile');
   });
   return apiProfileChanges_({}, user);
+}
+
+/* ---------------------------------------------------------------- Drop 19.73: a sign-in that already exists, linked to an employee record */
+/** Active sign-ins of people who work in this company and have no employee record (never the DigiTrans account or an auditor). */
+function dtUnlinkedUsers_(user) {
+  var many = Store.all('mdm.company').length > 1;
+  return Store.all('mdm.user').filter(function (u) { return !u.employee_id && u.status === 'active' && !dtBool_(u.is_protected) && u.user_kind !== 'auditor' && (!many || Auth.companies(u).some(function (c) { return c.id === user.companyId; })); })
+    .map(function (u) { return { id: u.id, name: u.display_name, login: u.login }; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+}
+/** The unlinked sign-in that is plainly this person: its login is their mobile (last 10 digits) or one of their e-mails. */
+function dtSameSignIn_(user, emp) {
+  var ph = String(emp.phone || '').replace(/\D/g, '').slice(-10), mails = [emp.work_email, emp.personal_email].map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean);
+  return Store.all('mdm.user').filter(function (u) {
+    if (u.employee_id || u.status !== 'active' || dtBool_(u.is_protected) || u.user_kind === 'auditor') return false;
+    var l = String(u.login || '').trim().toLowerCase(), d = l.replace(/\D/g, '');
+    return (ph.length === 10 && /^\+?[\d\s-]+$/.test(l) && d.slice(-10) === ph) || mails.indexOf(l) >= 0;
+  })[0] || null;
+}
+/**
+ * Links a sign-in to an employee record in the save: the person keeps their login and PIN; the roles of an employee (Employee and the
+ * designation's usual role) are added when they do not hold them, so My profile, Attendance, Leave and My pay open for them.
+ */
+function dtLinkUser_(tx, user, emp, u, pos) {
+  if (!u || u.status !== 'active') throw new DtError('invalid', 'invalid', [{ field: 'userId', message: 'Pick a sign-in that is in use' }]);
+  if (dtBool_(u.is_protected) || u.user_kind === 'auditor') throw new DtError('no_access', 'msg.no_access');
+  if (u.employee_id && u.employee_id !== emp.id) throw new DtError('invalid', 'invalid', [{ field: 'userId', message: u.display_name + '’s sign-in is already linked to another employee record' }]);
+  var other = Store.find('mdm.user', function (x) { return x.employee_id === emp.id && x.id !== u.id; })[0];
+  if (other) throw new DtError('invalid', 'invalid', [{ field: 'userId', message: dtEmpName_(emp) + ' already signs in as ' + other.login }]);
+  tx.update('mdm.user', u.id, { employee_id: emp.id });
+  var roles = {}; Store.all('mdm.role').forEach(function (r) { roles[r.code] = r; });
+  var held = {}; Store.find('mdm.user_role', function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).forEach(function (x) { held[(Store.get('mdm.role', x.role_id) || {}).code] = 1; });
+  var des = pos ? Store.get('mdm.designation', pos.designation_id) : null, def = des && des.default_role_id ? Store.get('mdm.role', des.default_role_id) : null, give = ['STAFF'], added = [];
+  if (def && ['DT_SUPER', 'CLIENT_SUPER'].indexOf(def.code) < 0 && dtRoleOn_(def)) give.push(def.code);
+  give.forEach(function (c) { if (roles[c] && !held[c]) { tx.insert('mdm.user_role', { user_id: u.id, role_id: roles[c].id, branch_id: '', valid_from: new Date() }); added.push(c); } });
+  tx.log('mdm.employee', emp.id, 'update', 'Sign-in linked: ' + u.login + (added.length ? ' (roles added ' + added.join(', ') + ')' : ''));
+  tx.log('mdm.user', u.id, 'update', 'Linked to employee ' + emp.employee_code + ' ' + dtEmpName_(emp));
+  return { linked: true, login: u.login, name: u.display_name, rolesAdded: added };
+}
+/** employees.link {id, userId}: link a sign-in that exists to this employee record. */
+function apiEmployeeLink_(p, user) {
+  var e = Store.get('mdm.employee', p.id); if (!e || e.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
+  if (e.status === 'exited') throw new DtError('invalid', 'This person has left; their record is read-only');
+  var u = Store.get('mdm.user', p.userId), res;
+  if (u && Store.all('mdm.company').length > 1 && !Auth.companies(u).some(function (c) { return c.id === user.companyId; })) throw new DtError('invalid', 'invalid', [{ field: 'userId', message: 'Give them a role in this company first (Users)' }]);
+  Tx.run('employee_link', user, function (tx) { res = dtLinkUser_(tx, user, e, u, Store.get('mdm.position', e.position_id)); });
+  var out = apiEmployeeGet_({ id: e.id }, user); out.linked = res; return out;
+}
+/** employees.unlink {id, reason}: the link was a mistake. The sign-in stays as it is, roles included; only the link goes. */
+function apiEmployeeUnlink_(p, user) {
+  var e = Store.get('mdm.employee', p.id); if (!e || e.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
+  var u = Store.find('mdm.user', function (x) { return x.employee_id === e.id; })[0]; if (!u) throw new DtError('invalid', 'This person has no sign-in');
+  if (dtBool_(u.is_protected)) throw new DtError('no_access', 'msg.no_access');
+  if (u.id === user.id) throw new DtError('invalid', 'Someone else must unlink your own sign-in');
+  var why = String(p.reason || '').trim(); if (!why) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]);
+  Tx.run('employee_unlink', user, function (tx) {
+    tx.update('mdm.user', u.id, { employee_id: '' });
+    tx.log('mdm.employee', e.id, 'update', 'Sign-in unlinked: ' + u.login + ' (' + why + ')'); tx.log('mdm.user', u.id, 'update', 'Unlinked from employee ' + e.employee_code + ': ' + why);
+  });
+  return apiEmployeeGet_({ id: e.id }, user);
 }

@@ -67,7 +67,7 @@ check('steps done by the system say so', nd('e').who[0] === 'The system');
 const pub = ok(api('help.public', {}), 'public');
 check('the sign-in help is open before signing in, and nothing else', pub.topics.length === 1 && pub.topics[0].id === 'signin');
 const sz = JSON.stringify(hd).length;
-check('the whole guide is small enough to load in one call (' + Math.round(sz / 1024) + ' KB)', sz < 300000);
+check('the whole guide is small enough to load in one call (' + Math.round(sz / 1024) + ' KB)', sz < 400000);   // Drop 19.72: 300 KB before the flowcharts of every area; still one call, once a session
 // ---- Drop 17.6: the glossary
 const tIds = new Set(HELP_TOPICS.map(t => t.id)), leadOf = {};
 check('every term says what it means and why it exists', HELP_TERMS.length >= 100 && HELP_TERMS.every(t => t.id && t.t && t.def && t.why && t.g && Array.isArray(t.aka)));

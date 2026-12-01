@@ -762,10 +762,37 @@ function editUser(id) {
     '<label class="f">' + esc(T('signin.login', 'Mobile number or email')) + '<input id="u_login" data-f="login" value="' + esc(u.login) + '"></label>' +
     '<label class="f">' + esc(T('field.language', 'Language')) + '<select id="u_lang"><option value="en">English</option><option value="hi">हिंदी</option><option value="ml">മലയാളം</option></select></label>' +
     (id ? sel('u_status', T('field.status', 'Status'), opts(['active', 'disabled']), u.status, 'status') : '') +
-    '<b>Roles</b><div class="rolegrid" id="rolegrid"></div>' +
+    '<b>Roles</b><div class="rolegrid" id="rolegrid"></div>' + lkUserCard(u) +
     '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button><button class="btn grow" onclick="saveUser(\'' + (id || '') + '\',' + (u.version || 0) + ')">' + ms('check_circle') + esc(I('save').caption) + '</button></div></div></main>';
   $('#u_lang').value = u.lang || 'en'; if ($('#u_status')) $('#u_status').value = u.status;
   drawRoleGrid();
+}
+/* ---------------- Drop 19.73: a sign-in that exists, linked to an employee record ---------------- */
+function secretsOrLinked(s) { if (!s) return; if (s.linked) toast(T('lk.done', 'Linked to the sign-in') + ' ' + s.login + ' · ' + T('lk.keeps_pin', 'they keep their own PIN'), 'link'); else showSecrets(s); }
+function lkLinkOpen() {
+  var e = S.ef.employee, l = e.linkable || [];
+  openModal(T('lk.link', 'Link a sign-in that exists'), 'link', '<p class="muted">' + esc(T('lk.link_note', 'For someone who already signs in to DigiTrans: they keep their login and PIN, and get My profile, Attendance, Leave and My pay.')) + '</p>' +
+    sel('lk_user', T('field.sign_in', 'Signing in'), l.map(function (u) { return [u.id, u.name + ' · ' + u.login + (u.same ? ' · ' + T('lk.same', 'same mobile or e-mail') : '')]; }), (l[0] || {}).id, 'userId') +
+    '<button class="btn" onclick="lkLink()">' + ms('link') + esc(T('lk.link_btn', 'Link')) + '</button>');
+}
+function lkLink() { var e = S.ef.employee; call('employees.link', { id: e.id, userId: v('lk_user') }, function (d) { closeModal(); S.ef = d; S.efL = d.lookups || S.efL; drawEmployeeForm(); secretsOrLinked(d.linked); }); }
+function lkUnlink() { var e = S.ef.employee, why = ask(T('lk.unlink_why', 'Why unlink this sign-in? The person keeps signing in, without the employee screens.'), ''); if (!why) return; call('employees.unlink', { id: e.id, reason: why }, function (d) { S.ef = d; S.efL = d.lookups || S.efL; drawEmployeeForm(); toast(T('lk.unlinked', 'Unlinked'), 'link_off'); }); }
+/** On Users: the employee record of a sign-in, or link one, or make one. */
+function lkUserCard(u) {
+  var d = S.users; if (!u || !u.id) return '';
+  if (u.employee) return '<div class="card"><b>' + ms('badge', 'font-size:20px') + ' ' + esc(T('lk.employee', 'Employee record')) + '</b><div class="list">' + kv(esc(u.employee.name), '<span class="mono">' + esc(u.employee.code) + '</span>') + '</div>' +
+    '<button class="btn ghost" onclick="openEmployee(\'' + u.employee.id + '\')">' + ms('open_in_new') + esc(T('lk.open_emp', 'Open the employee record')) + '</button></div>';
+  if (u.protected || (!(d.noSignIn || []).length && !d.canMakeEmployee)) return '';
+  return '<div class="card"><b>' + ms('badge', 'font-size:20px') + ' ' + esc(T('lk.employee', 'Employee record')) + '</b><span class="muted">' + esc(T('lk.none', 'Not linked to an employee: My profile, Attendance, Leave and My pay do not open for this person.')) + '</span>' +
+    ((d.noSignIn || []).length ? sel('lk_emp', T('lk.pick_emp', 'Employee with no sign-in'), d.noSignIn.map(function (e) { return [e.id, e.name + ' · ' + e.code]; }), d.noSignIn[0].id, 'employeeId') +
+      '<button class="btn ghost" onclick="lkUserLink(\'' + u.id + '\')">' + ms('link') + esc(T('lk.link_emp', 'Link to this employee')) + '</button>' : '') +
+    (d.canMakeEmployee ? '<button class="btn ghost" onclick="lkMakeEmp(\'' + u.id + '\')">' + ms('person_add') + esc(T('lk.make', 'Make an employee record')) + '</button>' : '') + '</div>';
+}
+function lkUserLink(uid) { call('employees.link', { id: v('lk_emp'), userId: uid }, function (d) { secretsOrLinked(d.linked); PAGES.users(); }); }
+function lkMakeEmp(uid) {
+  var u = S.users.users.filter(function (x) { return x.id === uid; })[0], parts = String(u.name || '').trim().split(/\s+/), login = String(u.login || '');
+  var pre = { first: parts[0] || '', last: parts.length > 1 ? parts.slice(1).join(' ') : '', phone: /^\+?[\d\s-]{10,}$/.test(login) ? login : '', workEmail: login.indexOf('@') > 0 ? login : '' };
+  call('hr.lookups', {}, function (l) { S.efL = l; S.ef = { employee: null, lookups: l, prefill: pre, linkUser: { id: u.id, name: u.name, login: u.login } }; S.gateNext = 'all'; go('employeeForm'); });
 }
 function drawRoleGrid() {
   // only roles that are switched on can be given (Job roles screen); a role the person already holds is shown, marked, even when off
@@ -6424,13 +6451,16 @@ function drawEmployeeForm() {
       fld('ef_bank', T('field.bank_account', 'Bank account number'), e.bank, ' inputmode="numeric"' + ro, 'bank_account_no') + fld('ef_ifsc', T('field.ifsc', 'IFSC'), e.ifsc, ' maxlength="11" style="text-transform:uppercase"' + ro, 'bank_ifsc') + '</div>' +
       (!isNew && e.bankSet ? (e.bankChecked ? '<span class="chip" style="background:#E5F2E3;color:#2F6B27">' + ms('verified', 'font-size:14px') + ' ' + esc(T('msg.bank_checked', 'Bank details checked')) + ' · ' + esc(e.bankChecked.by) + ' · ' + fdate(e.bankChecked.on) + '</span>'
         : '<div class="banner bad">' + ms('warning') + '<span class="grow">' + esc(T('msg.bank_unchecked', 'Bank details not yet checked by a second person')) + '</span>' + (can.bank ? '<button class="mini" onclick="verifyBank()">' + ms('verified', 'font-size:18px') + esc(T('action.verify_bank', 'Bank details checked')) + '</button>' : '') + '</div>') : '') + '</div>' +
-    (isNew && can.access && !d.transfer ? '<div class="card">' + chk('ef_access', T('action.give_access', 'Give sign-in access') + ' · ' + T('msg.access_hint', 'a one-time PIN and password are shown once'), true) + '</div>' : '') +
+    (isNew && d.linkUser ? '<div class="banner">' + ms('link') + '<span class="grow">' + esc(T('lk.will_link', 'Will be linked to the sign-in') + ' ' + d.linkUser.name + ' · ' + d.linkUser.login) + '</span></div>' : '') +   // Drop 19.73
+    (isNew && can.access && !d.transfer && !d.linkUser ? '<div class="card">' + chk('ef_access', T('action.give_access', 'Give sign-in access') + ' · ' + T('msg.access_hint', 'a one-time PIN and password are shown once'), true) + '</div>' : '') +
     (e.status !== 'exited' && (isNew ? can.create : can.edit) ? '<button class="btn" onclick="saveEmployee()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '');
   if (!isNew) {
     html += '<div class="card"><b>' + ms('key', 'font-size:20px') + ' ' + esc(T('field.sign_in', 'Signing in')) + '</b>' + (e.access ? '<div class="list">' + kv(T('signin.login', 'Mobile number or email'), '<span class="mono">' + esc(e.access.login) + '</span>') +
         kv(T('field.employee_code', 'Employee ID'), '<span class="mono">' + esc(e.code) + '</span>') + kv(T('field.status', 'Status'), esc(opt(e.access.status)) + (e.access.mustChange ? ' · ' + esc(T('msg.first_sign_in_due', 'first sign-in not done')) : '')) +
         kv(T('field.last_login', 'Last signed in'), fdate(e.access.lastLogin)) + '</div>' : '<span class="muted">' + esc(T('msg.no_sign_in', 'No sign-in')) + '</span>') +
-      (can.access && e.status !== 'exited' ? '<button class="btn ghost" onclick="giveAccess()">' + ms(e.access ? 'lock_reset' : 'key') + esc(e.access ? T('action.new_secrets', 'New one-time PIN and password') : T('action.give_access', 'Give sign-in access')) + '</button>' : '') + '</div>' +
+      (can.access && e.status !== 'exited' ? '<button class="btn ghost" onclick="giveAccess()">' + ms(e.access ? 'lock_reset' : 'key') + esc(e.access ? T('action.new_secrets', 'New one-time PIN and password') : T('action.give_access', 'Give sign-in access')) + '</button>' : '') +
+      (can.access && !e.access && (e.linkable || []).length ? '<button class="btn ghost" onclick="lkLinkOpen()">' + ms('link') + esc(T('lk.link', 'Link a sign-in that exists')) + ((e.linkable[0] || {}).same ? ' · ' + esc(e.linkable[0].login) : '') + '</button>' : '') +
+      (can.access && e.access && e.status !== 'exited' ? '<button class="btn ghost" onclick="lkUnlink()">' + ms('link_off') + esc(T('lk.unlink', 'Unlink the sign-in')) + '</button>' : '') + '</div>' +   // Drop 19.73
       '<div class="card"><b>' + esc(T('field.documents', 'Documents')) + '</b>' + empDocList(e.documents, can.docs) + (can.docs && e.status !== 'exited' ? empDocAdder(e.id, ch.doc_kind || ['other'], true) : '') + '</div>' +
       '<div class="card"><b>' + esc(T('field.nominees', 'Nominees')) + '</b>' + nomineeList(e.nominees) + (can.edit && e.status !== 'exited' ? '<button class="btn ghost" onclick="editNominees(\'' + e.id + '\')">' + ms('group_add') + esc(T('action.nominees', 'Nominees')) + '</button>' : '') + '</div>' +
       '<div class="card"><b>' + esc(T('field.assets', 'Assets with the employee')) + '</b>' + assetList(e.assets, can.assets) + (can.assets && e.status !== 'exited' ? '<button class="btn ghost" onclick="issueAsset()">' + ms('inventory_2') + esc(T('action.issue_asset', 'Issue')) + '</button>' : '') + '</div>' +
@@ -6446,12 +6476,12 @@ function saveEmployee() {
   var e = S.ef.employee, p = { id: e ? e.id : null, version: e ? e.version : 0, code: v('ef_code').toUpperCase(), first: v('ef_first'), middle: v('ef_middle'), last: v('ef_last'), otherNames: v('ef_other'), type: v('ef_type'), joined: v('ef_join'), probationDays: v('ef_probdays'),
     fixedTermEnd: v('ef_fte'), noticeDays: v('ef_notice'), phone: v('ef_phone'), workEmail: v('ef_wemail'), aadhaar: v('ef_aadhaar'), pan: v('ef_pan').toUpperCase(), uan: v('ef_uan'), esic: v('ef_esic'), bank: v('ef_bank'), ifsc: v('ef_ifsc').toUpperCase() };
   var pers = personalOf('ef', false); Object.keys(pers).forEach(function (k) { p[k] = pers[k]; });
-  if (!e) { p.positionId = v('ef_pos'); p.siteId = v('ef_site'); p.giveAccess = !!($('#ef_access') && $('#ef_access').checked); if (S.ef.transfer) p.transferFrom = S.ef.transfer.id; }
+  if (!e) { p.positionId = v('ef_pos'); p.siteId = v('ef_site'); p.giveAccess = !!($('#ef_access') && $('#ef_access').checked); if (S.ef.transfer) p.transferFrom = S.ef.transfer.id; if (S.ef.linkUser) { p.linkUserId = S.ef.linkUser.id; p.giveAccess = false; } }
   var att = empAttOf(); if (att) p.att = att;
-  call('employees.save', p, function (d) { S.ef = d; S.efL = d.lookups || S.efL; toast(T('msg.saved', 'Saved')); drawEmployeeForm(); if (d.secrets) showSecrets(d.secrets); });
+  call('employees.save', p, function (d) { S.ef = d; S.efL = d.lookups || S.efL; toast(T('msg.saved', 'Saved')); drawEmployeeForm(); if (d.secrets) secretsOrLinked(d.secrets); });
 }
 function giveAccess() { var e = S.ef.employee; if (e.access && !confirm(T('msg.new_secrets_q', 'Issue a new one-time PIN and password? The current ones stop working and the person is signed out.'))) return;
-  call('employees.access', { id: e.id }, function (d) { S.ef = d; drawEmployeeForm(); showSecrets(d.secrets); }); }
+  call('employees.access', { id: e.id }, function (d) { S.ef = d; drawEmployeeForm(); secretsOrLinked(d.secrets); }); }
 function verifyBank() { var e = S.ef.employee; call('employees.verifyBank', { id: e.id, version: e.version }, function (d) { S.ef = d; drawEmployeeForm(); toast(T('msg.bank_checked', 'Bank details checked'), 'verified'); }); }
 function moveEmployee() {
   var L = S.efL, e = S.ef.employee;
@@ -8987,7 +9017,7 @@ function recJoinForm() {
 function recJoinDo() {
   call('rec.join', { candidateId: S.rc.id, joined: v('rj_joined'), code: v('rj_code'), giveAccess: $('#rj_access').checked }, function (c) {
     S.rc = c; drawRecCand();
-    openModal(rT('join', 'Joined'), 'how_to_reg', '<b>' + esc(c.employee ? c.employee.name + ' · ' + c.employee.code : c.name) + '</b>' + (c.secrets ? '<div class="card"><div class="list">' + kv(T('field.login', 'Sign-in name'), '<span class="mono">' + esc(c.secrets.login) + '</span>') + kv(T('field.first_pin', 'First PIN (works once)'), '<span class="mono">' + esc(c.secrets.pin) + '</span>') + '</div></div><span class="muted">' + esc(T('msg.pin_once', 'Give these to the person yourself. The PIN is shown only now and must be changed at the first sign-in.')) + '</span>' : '') +
+    openModal(rT('join', 'Joined'), 'how_to_reg', '<b>' + esc(c.employee ? c.employee.name + ' · ' + c.employee.code : c.name) + '</b>' + (c.secrets && c.secrets.linked ? '<div class="banner">' + ms('link') + '<span>' + esc(T('lk.done', 'Linked to the sign-in') + ' ' + c.secrets.login + ' · ' + T('lk.keeps_pin', 'they keep their own PIN')) + '</span></div>' : '') + (c.secrets && !c.secrets.linked ? '<div class="card"><div class="list">' + kv(T('field.login', 'Sign-in name'), '<span class="mono">' + esc(c.secrets.login) + '</span>') + kv(T('field.first_pin', 'First PIN (works once)'), '<span class="mono">' + esc(c.secrets.pin) + '</span>') + '</div></div><span class="muted">' + esc(T('msg.pin_once', 'Give these to the person yourself. The PIN is shown only now and must be changed at the first sign-in.')) + '</span>' : '') +
       '<button class="btn" onclick="closeModal()">' + ms('check_circle') + esc(T('action.ok', 'OK')) + '</button>');
   });
 }

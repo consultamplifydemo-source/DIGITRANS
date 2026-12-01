@@ -18,7 +18,7 @@ Object.keys(LANGS).forEach(lang => {
     f.nodes.forEach(n => { if (!(ft.nodes || {})[n[0]]) missingNodes.push(f.id + '.' + n[0]); });
     f.edges.forEach(e => { if (e[2] && !tr.edges[e[2]]) missingEdges.push(e[2]); });
   });
-  check(L + ': all 15 flowcharts, every box translated', HELP_FLOWS.length === 15 && !missingNodes.length, missingNodes);
+  check(L + ': all ' + HELP_FLOWS.length + ' flowcharts, every box translated', HELP_FLOWS.length >= 25 && !missingNodes.length, missingNodes);   // Drop 19.72: 25
   check(L + ': every arrow label translated', !missingEdges.length, [...new Set(missingEdges)]);
   const extra = []; HELP_FLOWS.forEach(f => Object.keys((tr.flows[f.id] || {}).nodes || {}).forEach(k => { if (!f.nodes.some(n => n[0] === k)) extra.push(f.id + '.' + k); }));
   check(L + ': no translation for a box that no longer exists', !extra.length, extra);

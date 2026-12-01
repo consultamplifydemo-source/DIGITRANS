@@ -495,10 +495,13 @@ function apiUsers_(p, user) {
   var seen = {}; Store.all('cfg.session').forEach(function (x) { var t = x.last_seen_at || x.started_at; if (t && (!seen[x.user_id] || new Date(t) > new Date(seen[x.user_id]))) seen[x.user_id] = t; });   // Drop 19.47: last signed in, one pass
   var users = Store.all('mdm.user').filter(function (u) { return here[u.id] && (!dtBool_(u.is_protected) || user.isDigiTrans); }).map(function (u) {
     return { id: u.id, version: u.version, login: u.login, name: u.display_name, kind: u.user_kind, method: u.auth_method, lang: u.ui_language,
-      status: u.status, protected: dtBool_(u.is_protected), mustChange: dtBool_(u.must_change_secret), lastSeen: seen[u.id] || '',
+      status: u.status, protected: dtBool_(u.is_protected), mustChange: dtBool_(u.must_change_secret), lastSeen: seen[u.id] || '', employee: u.employee_id && typeof dtEmpName_ === 'function' ? (function (e) { return e ? { id: e.id, code: e.employee_code, name: dtEmpName_(e), status: e.status } : null; })(Store.get('mdm.employee', u.employee_id)) : null,   // Drop 19.73
       roles: ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r ? r.code : ''; }) };
   });
-  return { users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '' }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), me: user.id, others: others };
+  // Drop 19.73: employees with no sign-in, to link a user to (for those who may link)
+  var linked = {}; Store.all('mdm.user').forEach(function (u) { if (u.employee_id) linked[u.employee_id] = 1; });
+  var noSignIn = (user.can('mdm.employee.access') || user.can('mdm.user.edit')) && Config.has('mdm.employee') && typeof dtEmpName_ === 'function' ? Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status !== 'exited' && !linked[e.id]; }).map(function (e) { return { id: e.id, code: e.employee_code, name: dtEmpName_(e) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) : [];
+  return { noSignIn: noSignIn, canMakeEmployee: user.can('mdm.employee.create'), users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '' }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), me: user.id, others: others };
 }
 
 function apiUserSave_(p, user) {

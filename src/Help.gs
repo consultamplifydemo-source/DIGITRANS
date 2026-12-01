@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-11-22';
+var HELP_VERSION = '2026-12-01';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -85,7 +85,8 @@ var HELP_TOPICS = [
       ['It says someone else must do this', 'Some steps need a second person. For example, whoever raised an order cannot receive its goods, and whoever added a party cannot verify it. This keeps the records honest.'],
       ['Two people changed the same record', 'The second save is refused with a message, so no change is lost without notice. Open the record again and repeat your change.'],
       ['A record shows In the archive', 'Older finished records are moved to the archive. Tick Include archived to see them. They can be brought back if needed.'],
-      ['The same message shows ×2', 'A message that comes again while it is still on screen is not shown twice: it moves to the top with how many times it came. Tap it to close it.', []]
+      ['The same message shows ×2', 'A message that comes again while it is still on screen is not shown twice: it moves to the top with how many times it came. Tap it to close it.', []],
+      ['Taking a list to Excel', 'Lists and reports have a Download for Excel (CSV) or Excel button: the rows shown go into a file Excel opens, in Hindi and Malayalam too. Nothing is changed by downloading.']
     ],
     tips: ['Every change is recorded in the Edit log with who made it and when.'],
     rel: ['start', 'archive', 'edit_log'] },
@@ -116,7 +117,8 @@ var HELP_TOPICS = [
       ['Go to the screen', 'Tap Open this screen to close Help and start the work.']
     ],
     ifs: [
-      ['Will closing Help lose what I typed?', 'No. Help opens over your screen and closes back to it, with everything as you left it.']
+      ['Will closing Help lose what I typed?', 'No. Help opens over your screen and closes back to it, with everything as you left it.'],
+      ['Show all steps, See it in the workflow and Open this flowchart', 'In a topic, Show all steps lists every step at once instead of one by one; See it in the workflow opens the flowchart with this topic marked; in a flowchart, a box with an arrow opens its own flowchart with Open this flowchart.']
     ],
     tips: [
       'Terms explains the business words: what each means and why it exists. A topic often starts with What it means, and words in the text that are underlined open their meaning.',
@@ -167,7 +169,8 @@ var HELP_TOPICS = [
       ['Purchase acknowledges your request', 'Once your request is approved, Purchase taps Acknowledge to say they have it, and you get a notice. Only Purchase sees that button, and only on approved requests.', ['requestForm:action.acknowledge']],
       ['"Add a quote" and "RFQ" are for Purchase', 'Purchase collects vendors\' quotes on the request, or sends a request for quotation (RFQ). Only Purchase sees these buttons, while the request is open.', ['requestForm:action.add_quote', 'requestForm:action.rfq']],
       ['It says it is over the budget', 'If your company keeps budgets, a request that goes over its budget shows a note. When the company only warns, tap Go ahead and say why it is needed. When it stops spending, tap Ask for it to be allowed: the owner or GM decides. If neither button shows, ask your manager.', ['requestForm:x.why', 'requestForm:x.go_ahead', 'requestForm:x.ask_allow']],
-      ['Asking for the same things again', 'On a request you sent, Ask again makes a new draft with the same lines: items, quantities, units, rates and purposes. Change what you need and send it; nothing goes to the store or Purchase until you do.', []]
+      ['Asking for the same things again', 'On a request you sent, Ask again makes a new draft with the same lines: items, quantities, units, rates and purposes. Change what you need and send it; nothing goes to the store or Purchase until you do.', []],
+      ['Making the purchase order from the request', 'People in Purchase see Make purchase order on a request that is approved and not given from store: it opens a new purchase order with the request\'s lines.']
     ],
     rel: ['issue', 'buy', 'stock_alerts'] },
 
@@ -213,7 +216,8 @@ var HELP_TOPICS = [
       ['I am on a night shift', 'Check in before the shift starts. Your check-out next morning closes the same night\'s shift.'],
       ['I was late', 'Late counts after the shift start plus the grace minutes (usually 10). Repeated late marks may be counted in your pay, as your company\'s rule says.'],
       ['"Withdraw" is missing', 'Withdraw shows on your own request while it waits, or once approved for a day still to come. After that, ask your line manager or HR.', ['attendance:action.withdraw']],
-      ['Photo and Void', 'HR sees the check-in photograph and can void a wrong record or a wrong check-out, with a reason. Staff do not see these buttons.', ['attendance:x.photo', 'attendance:x.void', 'attendance:x.void_out']]
+      ['Photo and Void', 'HR sees the check-in photograph and can void a wrong record or a wrong check-out, with a reason. Staff do not see these buttons.', ['attendance:x.photo', 'attendance:x.void', 'attendance:x.void_out']],
+      ['Mark attendance', 'HR sees Mark attendance to enter a day by hand for someone who could not check in (marked as entered by hand, with the reason).']
     ],
     tips: ['Your photographs are kept only for the number of days your company sets, and only HR and your line manager can open them.'],
     rel: ['team_attendance', 'my_profile'] },
@@ -260,7 +264,8 @@ var HELP_TOPICS = [
       ['Why did my tax change?', 'Tax is worked out on your pay for the whole tax year (April to March). A rise, arrears or overtime changes the year\'s tax, which is spread over the months left.'],
       ['Where is my PF going?', 'Your 12 % goes to your provident fund account (UAN on the payslip). The employer adds 12 %: part to your pension and the rest to your provident fund.'],
       ['An instalment was smaller this month', 'Deductions never take more than half of your pay; the rest of an instalment moves to the end.'],
-      ['"Ask for a loan or advance" is missing', 'It shows once you have an approved salary. Until then, ask HR.', ['myPay:x.ask_loan']]
+      ['"Ask for a loan or advance" is missing', 'It shows once you have an approved salary. Until then, ask HR.', ['myPay:x.ask_loan']],
+      ['Withdraw, Turn down and Waive on loans', 'While your own loan or advance request waits, Withdraw takes it back. People who decide loans see Turn down on a request waiting for them; whoever gives the final approval on loans can Waive what is still to be recovered, with a reason.']
     ],
     tips: ['Check your UAN and bank details on My profile: payslips and salary transfers use them.'],
     rel: ['payroll', 'my_profile'] },
@@ -329,7 +334,8 @@ var HELP_TOPICS = [
       ['What does the candidate see?', 'Only their name, the position, the stage in plain words, their offer letter and answer, their interview preferences and CV. Never notes, scorecards or salary figures other than their own letter.'],
       ['How long are details kept?', 'For candidates not taken, the name, phone, email, CV and notes are removed after 6 months (Settings › Recruitment). A coded form of the phone stays so a repeat application is still noticed.'],
       ['A button is missing', 'Ask to hire shows to HR and to line managers. Add candidate, Make an offer and Joined: make the employee show to HR. Scorecard shows to the interview panel. Approve shows on an offer waiting for approval to the person who approves offers. The stage buttons change with the candidate\'s stage.', ['*right', 'recruitment:x.new_requisition', 'recruitment:x.new_candidate', 'recCand:x.scorecard', 'recCand:x.make_offer', 'recCand:x.join', 'recCand:action.approve']],
-      ['Who decides a request to hire', 'Settings › Recruitment › hiring requests are decided by: management alone; the department head, then management; or the department head, HR, then management. A step is skipped when the person who asked is that step (a department head asking, or HR). The department head and line managers may ask for positions of their department. Each step may agree and send it on, send it back with a reason (the person who asked changes it and taps Change and send again) or turn it down. The request shows who agreed so far and with whom it waits.', ['recruitment:x.resend']]
+      ['Who decides a request to hire', 'Settings › Recruitment › hiring requests are decided by: management alone; the department head, then management; or the department head, HR, then management. A step is skipped when the person who asked is that step (a department head asking, or HR). The department head and line managers may ask for positions of their department. Each step may agree and send it on, send it back with a reason (the person who asked changes it and taps Change and send again) or turn it down. The request shows who agreed so far and with whom it waits.', ['recruitment:x.resend']],
+      ['Put on hold, Resume, Candidate withdrew and Copy', 'On a candidate, Put on hold stops the process for now and Resume carries on; Candidate withdrew closes it when the person drops out. Copy copies the candidate\'s own link (to fill details and answer the offer) to send on WhatsApp or e-mail.']
     ],
     tips: ['Messages go out as WhatsApp links you send yourself; the record says you opened or copied the message, never that it was delivered.', 'Have your CA check the offer figures for anyone above the ESI limit or with other income.'],
     rel: ['recruitment_outside', 'recruitment_setup', 'payroll'] },
@@ -346,7 +352,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['The link stopped working', 'Their last day passed, they were suspended, or a newer link was made. Give a new last day and make a new link.'],
-      ['Can they see salary?', 'No. They never see salary, HR\'s notes, other people\'s scores or other candidates.']
+      ['Can they see salary?', 'No. They never see salary, HR\'s notes, other people\'s scores or other candidates.'],
+      ['Copy the link', 'Copy copies the outside interviewer\'s link, to send it on WhatsApp or e-mail; a new link replaces the old one.']
     ],
     rel: ['recruitment'] },
 
@@ -401,7 +408,8 @@ var HELP_TOPICS = [
       ['Someone could not check in at all (HR)', 'Open the day and tap Mark attendance. Give the times and the reason; the day shows as entered by HR.'],
       ['Nobody is shown', 'You see only the people under you on the org chart. HR sees everyone.'],
       ['HR staff asked for leave', 'Their leave goes to their line manager and then the General Manager or owner, not to HR (a setting).'],
-      ['Cancel someone\'s leave (HR)', 'On the Leave tab tap the cancel icon on the leave and give the reason. The days go back to the balance; days already marked as leave become absent for you to correct.', ['teamAttendance:x.cancel_leave']]
+      ['Cancel someone\'s leave (HR)', 'On the Leave tab tap the cancel icon on the leave and give the reason. The days go back to the balance; days already marked as leave become absent for you to correct.', ['teamAttendance:x.cancel_leave']],
+      ['Supporting document on a leave request', 'When a request carries a supporting document (a medical certificate, say), Supporting document opens it before you decide.']
     ],
     rel: ['my_attendance', 'my_leave', 'att_setup', 'org_chart'] },
 
@@ -484,7 +492,8 @@ var HELP_TOPICS = [
       ['An old customer calls', 'Open Customer history, pick the customer and record the contact, or add a lead.'],
       ['A button is missing on a lead', 'Record a contact and Make a quotation show while the lead is open, for people allowed to follow up and to quote. Make a customer shows until the lead is a customer, and Add as a new customer needs the right to add customers; otherwise pick the customer they already are. Ask whoever looks after users (your Super admin).', ['*right', 'leadView:x.record', 'leadView:x.offer', 'leadView:x.make_customer', 'leadView:x.new_customer', 'custView:x.record', 'custView:x.new', 'custView:x.offer']],
       ['A list of leads from an exhibition or a website', 'The Sales manager brings them in from Excel: Import from Excel, Leads, download the format, fill one row a lead (name, a phone or an e-mail, how they came) and attach it. Check first: rows with a mistake, or a phone or e-mail already on a lead or party, are shown and not saved. A first follow-up date plans a call; Looked after by gives the lead to that person.', []],
-      ['Is the customer buying more or less', 'The customer card shows what they bought before tax, less credit notes: a bar for each of the last 12 months, this financial year so far, and the same months of last year with the change in %. It shows for people who can see bills.', []]
+      ['Is the customer buying more or less', 'The customer card shows what they bought before tax, less credit notes: a bar for each of the last 12 months, this financial year so far, and the same months of last year with the change in %. It shows for people who can see bills.', []],
+      ['Giving a lead to someone else', 'Give to hands the lead to another salesperson; they are told and see it under their leads. Only people who see every lead can give one to someone else.']
     ],
     tips: ['Not touched lists leads with nothing planned and no contact for some days.'],
     rel: ['quotes', 'order', 'party'] },
@@ -537,7 +546,8 @@ var HELP_TOPICS = [
       ['Ordering the same again', 'On an order that has been sent, Order again makes a new draft for the same customer, at today\'s prices (discounts are not carried) with the same items and quantities. Check the prices and quantities, change what you need and send it as usual: nothing is sent until you do.', ['orderForm:so.again']],
       ['Promising a day, and which orders are late', 'Fill Deliver by on the order with the day you promised the customer: it is kept on every line and shown on the order. On Orders, tap Late: only confirmed or part-delivered orders with goods still to send after that day stay, the most late first, each with how many days late. An order without a Deliver by date is never late.', []],
       ['How much credit the customer has left', 'Once you pick the customer, the order shows their credit: the limit, what they owe and have on order, and what is left (and a shared limit when they have one), with any bills overdue. When this order goes over what is left, it says so: the order will wait for Accounts to release it. Nothing shows for a cash customer.', []],
-      ['Apply the schemes', 'With beats and schemes on, a saved draft order (prices before tax) can take the schemes in force: tap Apply the schemes; see Beats and schemes.', ['orderForm:dms.apply']]
+      ['Apply the schemes', 'With beats and schemes on, a saved draft order (prices before tax) can take the schemes in force: tap Apply the schemes; see Beats and schemes.', ['orderForm:dms.apply']],
+      ['From quotation', 'An order made from a quotation shows From quotation: it opens the quotation, with its prices and what was agreed.']
     ],
     rel: ['deliver', 'bill', 'approve', 'party'] },
 
@@ -556,7 +566,8 @@ var HELP_TOPICS = [
       ['It ends inside a period', 'The last bill is for the days until the end.'],
       ['The order was not made', 'The managers are told why. Put it right and tap Make the order now.'],
       ['A price above or below the list', 'The order asks for approval as any order does.'],
-      ['A button is missing', 'New agreement shows only for people allowed to make agreements. On project billing, Billing agreement, Hours and Reached show to people who look after the project\'s billing, and Make the order to people who may make orders. Ask your manager.', ['*right', 'projectBill:x.reach', 'projectBill:x.order', 'projectBill:x.hours', 'projectBill:x.deal']]
+      ['A button is missing', 'New agreement shows only for people allowed to make agreements. On project billing, Billing agreement, Hours and Reached show to people who look after the project\'s billing, and Make the order to people who may make orders. Ask your manager.', ['*right', 'projectBill:x.reach', 'projectBill:x.order', 'projectBill:x.hours', 'projectBill:x.deal']],
+      ['New contract', 'New contract starts an agreement: the customer, what is billed and how often, the start and end, the price and any yearly increase. It is approved by someone else before it bills.']
     ],
     tips: ['Bills a month at the top counts quarterly and yearly bills by the month.'],
     rel: ['order', 'bill', 'tasks', 'timesheets'] },
@@ -613,7 +624,8 @@ var HELP_TOPICS = [
       ['Not enough stock', 'Send what is there. The rest stays due on the order, and the store can ask to buy the shortage.'],
       ['An order is missing from the list', 'Orders appear only once they are confirmed: approved where needed and cleared for credit.'],
       ['Did the goods reach the customer?', 'Deliveries sent are listed under Sent, to confirm delivered. When the goods reach the customer, tap Delivered, enter who received them and the day, and attach a photo of the challan they signed. The delivery is then shown as delivered for a week here, and the photo can be opened again by sales. A delivery cannot be confirmed before the day it was sent, or twice.', []],
-      ['Telling the customer the goods are on the way', 'Beside each delivery under Sent, to confirm delivered, the chat button opens WhatsApp with a message to the customer: the challan number, the order and the vehicle. It shows when the customer has a mobile number. Check it and send it from WhatsApp.', []]
+      ['Telling the customer the goods are on the way', 'Beside each delivery under Sent, to confirm delivered, the chat button opens WhatsApp with a message to the customer: the challan number, the order and the vehicle. It shows when the customer has a mobile number. Check it and send it from WhatsApp.', []],
+      ['Choose batches, Earliest due first and Choose serial numbers', 'For an item kept by batch, Choose batches opens the batches held; Earliest due first fills them taking the batch that runs out first (a reason is asked if you take another). For an item kept by serial number, Choose serial numbers lists the pieces in stock: tick the ones going.']
     ],
     rel: ['order', 'bill', 'stock'] },
 
@@ -808,7 +820,8 @@ var HELP_TOPICS = [
       ['What the secondary score means', 'Quotes are ranked by landed cost (price after discount plus freight), and the lowest is marked: that decides. Beside it the Secondary score, 0–100, weighs delivery time (fewest days best), payment terms (most days of credit best) and the vendor\'s monthly score; a new vendor has no record yet. It never changes the order of the list. When you choose a quote that is not the lowest, it is shown with the lowest so your reason can refer to it, and the approver sees both on the order. The weights are under Settings › purchase.', []],
       ['A vendor quotes in another currency', 'When entering the quote, pick its currency: today\'s rate fills in (change it to the rate agreed). Enter the rates as quoted; freight stays in rupees. Quotes are compared in rupees, so a dollar quote and a rupee quote line up; the line shows the rate in the currency. The order made from it is in the same currency at the same rate. Such a quote cannot become a rate contract: contracts are in rupees. The currency shows only when your company buys and sells in other currencies.', []],
       ['Comparing the quotes and choosing one', 'Once quotes are in, tap Compare and choose on the RFQ. Each vendor has a column. Landed cost comes first with its rank: it decides. For one item, its rate, discount and value are shown, the lowest in green. Then each parameter: delivery days, days of credit and the vendor rating, with its score out of 100, its weight and the points it gives; the points add up to the secondary score. Change the weights to see the effect at once, and Use these weights to keep them for this RFQ. Award from the sheet: a quote that is not the lowest landed cost needs a reason, and the weights used are recorded.', ['rfqView:ev.title', 'rfqEval:ev.save_weights']],
-      ['Only some vendors can be invited', 'When your company orders only items linked to vendors, the list shows only vendors linked to at least one item of the request, those supplying the most first; 2/3 beside a name means it supplies two of the three items. Inviting any other vendor is refused. Link more vendors on Vendors, or on the item under Supplied by.', []]
+      ['Only some vendors can be invited', 'When your company orders only items linked to vendors, the list shows only vendors linked to at least one item of the request, those supplying the most first; 2/3 beside a name means it supplies two of the three items. Inviting any other vendor is refused. Link more vendors on Vendors, or on the item under Supplied by.', []],
+      ['All items', 'On Compare and choose with several items, the chips show one item at a time; All items shows the whole comparison again.']
     ],
     rel: ['buy', 'contracts'] },
 
@@ -887,7 +900,8 @@ var HELP_TOPICS = [
       ['Take back', 'When it returns, open it and tap Take back. Record what was used, what came back unused and what was lost in process, with the reason.']
     ],
     ifs: [
-      ['Material is out too long', 'You are warned before the return-by date, and it is marked overdue after it. Inputs must come back within one year.']
+      ['Material is out too long', 'You are warned before the return-by date, and it is marked overdue after it. Inputs must come back within one year.'],
+      ['Add a line', 'Add a line adds another item to the challan: what goes to the job worker, with its quantity.']
     ],
     rel: ['buy', 'stock'] },
 
@@ -916,7 +930,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Giving in bags or boxes', 'Pick the unit next to the quantity: the box shows the same amount in that unit. Stock goes out in the stock unit. The unit picker shows only for items kept in more than one unit. For an item kept by batch, Choose batches works in the stock unit: 2 bags of 50 kg are 100 kg of batches.', ['issue:field.unit']],
-      ['Checking reorder levels', 'Tap Check reorder levels. It makes a draft request for items at or below their reorder level; check it and send it. Nothing is bought until someone sends a request.']
+      ['Checking reorder levels', 'Tap Check reorder levels. It makes a draft request for items at or below their reorder level; check it and send it. Nothing is bought until someone sends a request.'],
+      ['Earliest due first and Choose serial numbers', 'Earliest due first fills the batches of a line taking the batch that runs out first; Choose serial numbers lists the pieces of an item kept by serial number, to tick the ones given.']
     ],
     rel: ['request', 'stock_alerts', 'stock'] },
 
@@ -960,6 +975,9 @@ var HELP_TOPICS = [
       ['Open the note', 'A note is made when goods are rejected. Tap Return notes and open it.'],
       ['Print', 'Print the return note with the reason and findings.'],
       ['Hand over', 'When the vendor collects the goods, record who received them back.']
+    ],
+    ifs: [
+      ['Collected', 'When the vendor\'s vehicle takes the rejected goods away, tap Collected on the return note: the note is closed with the day.']
     ],
     rel: ['receive', 'claims', 'debit_notes'] },
 
@@ -1054,7 +1072,8 @@ var HELP_TOPICS = [
       ['Goods must move during a full count', 'Send the count first, or count a smaller place (an area or a rack) at a time.'],
       ['How the classes are worked out', 'From the value of goods used this year: the items making up most of it are A (counted most often), the next are B, the rest C. They are worked out on the 1st of each month, or with Work out ABC now.'],
       ['A button is missing', 'Count today\'s items shows when today\'s cycle plan has items and you may start counts. Work out ABC now and Ask to count again show only to the person who checks counts, usually the store manager. Ask your store manager.', ['counts:x.today', 'counts:x.abc_now', 'countView:x.ask_recount']],
-      ['A recount by someone else', 'When the reviewer asks for a line to be counted again, the first count and who made it are kept, and shown beside the new count. With Settings › stock › a recount by someone other than the first counter set to yes, the person who counted it first cannot enter the recount: another storekeeper counts it.', []]
+      ['A recount by someone else', 'When the reviewer asks for a line to be counted again, the first count and who made it are kept, and shown beside the new count. With Settings › stock › a recount by someone other than the first counter set to yes, the person who counted it first cannot enter the recount: another storekeeper counts it.', []],
+      ['Cancel the count', 'Cancel the count stops a count before it is closed (a reason is asked); nothing is posted and the places it froze are free again.']
     ],
     rel: ['adjustments', 'locations', 'batches', 'approve'] },
   { id: 'picks', g: 'stores', tiles: ['picks'], icon: 'checklist', pages: ['picks', 'pickView'], t: 'Pick lists', flow: 'warehouse',
@@ -1075,7 +1094,8 @@ var HELP_TOPICS = [
       ['The company asks for scanning', 'The setting says what must be scanned on each picked line: the place, or the place and the batch. Done picking says which lines still need it.'],
       ['Pick lists are required', 'Then Give from store and Deliver refuse goods out of a store with bins unless they come from a pick list.'],
       ['Packing is required', 'Then an order is sent only when everything picked is in a package.'],
-      ['The list is not needed any more', 'Write why and tap Cancel the pick list. The request or order can be picked again.']
+      ['The list is not needed any more', 'Write why and tap Cancel the pick list. The request or order can be picked again.'],
+      ['Take it', 'In Take from another place, pick the place (and batch) where you found the goods and tap Take it: a picked line is added from there.']
     ],
     rel: ['labels', 'issue', 'deliver', 'putaway'] },
   { id: 'labels', g: 'stores', tiles: ['labels'], icon: 'qr_code_2', pages: ['labels', 'labelSheet'], t: 'Labels', flow: 'warehouse',
@@ -1141,7 +1161,8 @@ var HELP_TOPICS = [
       ['Goods arrive short', 'Enter what arrived and say why it is short. The shortage is written off and the sender is told.'],
       ['The goods are worth more than the e-way bill limit', 'Enter the e-way bill number before sending.'],
       ['The branches have different GSTINs', 'This is a supply between two GSTINs, so it is refused unless your settings allow it. When allowed, a tax invoice with its own number is made with the challan: GST for the sending GSTIN, input credit for the receiving one once it is in GSTR-2B. Goods short on arrival take that credit back.'],
-      ['The goods should not go', 'While they are on the way, the sender can call them back with a reason.']
+      ['The goods should not go', 'While they are on the way, the sender can call them back with a reason.'],
+      ['Call the goods back', 'While goods sent to another branch are still on the way, the sender can tap Call the goods back: they come back from goods in transit to the place they left.']
     ],
     rel: ['locations', 'putaway', 'adjustments'] },
   { id: 'adjustments', g: 'stores', tiles: ['adjustments'], icon: 'edit_note', pages: ['adjustments'], t: 'Stock adjustments', flow: 'warehouse',
@@ -1261,7 +1282,8 @@ var HELP_TOPICS = [
       ['The sample fails', 'A quality claim opens and Purchase and Accounts are told. Payment for that delivery may be held.'],
       ['The sample is damaged or lost', 'Cancel it. You may sample the next delivery of the item from this vendor instead.'],
       ['Why was this delivery picked?', 'The chance depends on the item, category and vendor: new vendors, vendors on watch, recent failures and high value raise it.'],
-      ['"Skip this sample" is missing', 'Only people allowed to change sampling, such as the quality head, see Skip this sample and Send to the lab. Damaged or lost shows to them and to the lab. Ask your quality head.', ['lab:action.skip_sample', 'lab:field.sample_lost', 'lab:action.force_sample']]
+      ['"Skip this sample" is missing', 'Only people allowed to change sampling, such as the quality head, see Skip this sample and Send to the lab. Damaged or lost shows to them and to the lab. Ask your quality head.', ['lab:action.skip_sample', 'lab:field.sample_lost', 'lab:action.force_sample']],
+      ['Sample drawn and sent, Received at the lab', 'The store taps Sample drawn and sent once the sample is sealed and on its way (with the seal number); the lab taps Received at the lab when it arrives, and then enters the results.']
     ],
     rel: ['claims', 'receive'] },
 
@@ -1299,7 +1321,8 @@ var HELP_TOPICS = [
       ['How a number is graded', 'Outside the minimum and maximum it is rejected. Inside the good band it is good; between the limits and the good band it is acceptable. Leave Good from and Good up to blank when anything within the limits is good.'],
       ['Many points for one item', 'Add them all to the same checklist (or give them the same checklist name in the Excel file). They are answered together when the goods arrive; one rejected mandatory point rejects the delivery.'],
       ['Setting it up from Excel', 'Each row is one point; the settings (when it is used, applies to, must be filled, applies from) come from the first row of the checklist, and later rows may leave them blank. A different value on a later row is refused. Applies from starts the new version on that day. Target and sample size are optional; a lab checklist is for an item or a category and takes numbers, pass / fail or grades.'],
-      ['A button is missing', 'Import from Excel shows only to people who bring masters in from Excel. Ask whoever looks after users (your Super admin), or send them the file.', ['checklistsAll:action.imports']]
+      ['A button is missing', 'Import from Excel shows only to people who bring masters in from Excel. Ask whoever looks after users (your Super admin), or send them the file.', ['checklistsAll:action.imports']],
+      ['Retire', 'Retire stops a checklist that is no longer needed: it is not asked again, and checks already filled stay as they were.']
     ],
     rel: ['inspect', 'checks'] },
 
@@ -1318,7 +1341,8 @@ var HELP_TOPICS = [
       ['The bill number was already used', 'A vendor\'s bill number can be used only once in a year.'],
       ['It says someone else must enter it', 'The buyer who placed the order cannot enter its bill.'],
       ['The bill is in another currency', 'For an order in another currency, enter the amounts As on the bill, in that currency. The rupees are worked out at the bill day\'s rate; there is no GST on an import bill.', ['pbillForm:field.as_billed']],
-      ['Which supplier bills are overdue', 'On Supplier bills, tap Overdue: only bills with something still to pay after their due date stay, with how many days late and the total at the top. Bills of MSME vendors come first and are marked: the law expects them paid within 45 days, and what is paid late cannot be claimed as an expense for the year.', []]
+      ['Which supplier bills are overdue', 'On Supplier bills, tap Overdue: only bills with something still to pay after their due date stay, with how many days late and the total at the top. Bills of MSME vendors come first and are marked: the law expects them paid within 45 days, and what is paid late cannot be claimed as an expense for the year.', []],
+      ['Turn down a bill from a group company', 'A bill a group company sent can be turned down with Turn down and a reason (a wrong price, goods not ordered); the seller is told.']
     ],
     rel: ['disputes', 'pay'] },
 
@@ -1402,7 +1426,8 @@ var HELP_TOPICS = [
       ['A posted voucher was wrong', 'Open it and tap Reverse: a new draft journal with the sides swapped, posted like any other.'],
       ['A draft is not needed', 'Tap Cancel and say why.'],
       ['A button is missing', 'Edit and Cancel show on a draft to the person who made it. Post shows to someone else allowed to post, usually the Accounts Manager or the owner. Reverse and Repeat every month show on a posted journal, contra, payment or receipt.', ['*right', 'voucherView:x.post', 'voucherView:x.repeat', 'voucherView:action.reverse', 'voucherView:action.cancel']],
-      ['It says it is over the budget', 'If your company keeps budgets, posting a voucher that goes over its budget shows a note. When the company only warns, tap Go ahead and say why. When it stops spending, tap Ask for it to be allowed: the owner or GM decides.', ['voucherView:x.why', 'voucherView:x.go_ahead', 'voucherView:x.ask_allow']]
+      ['It says it is over the budget', 'If your company keeps budgets, posting a voucher that goes over its budget shows a note. When the company only warns, tap Go ahead and say why. When it stops spending, tap Ask for it to be allowed: the owner or GM decides.', ['voucherView:x.why', 'voucherView:x.go_ahead', 'voucherView:x.ask_allow']],
+      ['New expense bill', 'On Expense bills, New expense bill opens the form for a bill of rent, repairs or services: vendor, its bill number and date, lines with ledger, amount and GST, TDS. It is posted by someone else.']
     ],
     rel: ['expense_bills', 'coa', 'approve'] },
 
@@ -1483,7 +1508,8 @@ var HELP_TOPICS = [
       ['It comes every month', 'Pick how it repeats. The next one is made when you finish this one.'],
       ['Who sees my tasks', 'You, the giver, those told, the project, your line manager, the owner and GM. A task you give yourself, outside a project, only you see.', ['taskView:x.private']],
       ['A button is missing', 'New task and New project show to people allowed to give tasks. Billing and Project finished show on a project to its leader and to the people who look after its billing.', ['*right', 'tasks:x.new_project', 'tasks:x.new', 'projectView:x.new', 'projectView:x.billing', 'projectView:x.close_project']],
-      ['A task that waits for another', 'In a project, a task can start after other tasks of the same project: tick them under Starts after these are done. Until they are done the task shows Waits for, and Start and Done are not offered. When the last of them is done (or cancelled), the person doing the task is told they can start. A task cannot wait for itself, for a task of another project, or for a task that already waits for it.', []]
+      ['A task that waits for another', 'In a project, a task can start after other tasks of the same project: tick them under Starts after these are done. Until they are done the task shows Waits for, and Start and Done are not offered. When the last of them is done (or cancelled), the person doing the task is told they can start. A task cannot wait for itself, for a task of another project, or for a task that already waits for it.', []],
+      ['Finished, last 30 days and Open again', 'Finished, last 30 days shows the tasks done in the last month as well. A project that was closed can be opened again with Open again, by its owner.']
     ],
     tips: ['Each morning one notice says what is due, late or to be checked.'],
     rel: ['messages', 'approve', 'notices'] },
@@ -1500,7 +1526,8 @@ var HELP_TOPICS = [
     ifs: [
       ['I sent it by mistake', 'Tap the back arrow under it within 15 minutes.', ['talkView:x.take_back']],
       ['It is work to be done', 'Tap the task sign under the message: it becomes a task.', ['talkView:x.make_task']],
-      ['Who can read it', 'A message to a person or group: only the people in it, here. One about a record: everyone who may see that record.', ['talkView:x.members']]
+      ['Who can read it', 'A message to a person or group: only the people in it, here. One about a record: everyone who may see that record.', ['talkView:x.members']],
+      ['Show older messages and Leave the group', 'A conversation opens at its latest messages; Show older messages brings the earlier ones. In a group you were added to, Leave the group takes you out (a record\'s own conversation stays open to everyone who may see the record).']
     ],
     tips: ['It is not instant like a phone chat. For something urgent, call.'],
     rel: ['tasks', 'announcements'] },
@@ -1553,7 +1580,8 @@ var HELP_TOPICS = [
     ifs: [
       ['It is no longer used', 'Tap Put away with the reason. It can be brought back.'],
       ['A licence turns red', 'It is to be renewed, or has lapsed.'],
-      ['A button is missing', 'Add a document, New version, Add a licence and Bring back show only to people who manage the company\'s documents. Ask your manager.', ['*right', 'records:x.new', 'recordView:x.new_ver', 'recordView:x.back', 'licences:x.new_lic']]
+      ['A button is missing', 'Add a document, New version, Add a licence and Bring back show only to people who manage the company\'s documents. Ask your manager.', ['*right', 'records:x.new', 'recordView:x.new_ver', 'recordView:x.back', 'licences:x.new_lic']],
+      ['Record something on a licence', 'On a licence, Record something notes what happened: applied for renewal, inspected, a notice received, renewed with the new number and date, with files.']
     ],
     tips: ['Everyone can add documents. Only the owner, GM and HR change those of others.'],
     rel: ['announcements', 'tasks'] },
@@ -1577,7 +1605,8 @@ var HELP_TOPICS = [
       ['A button is missing', 'New review cycle, Change the cycle, Open and Close show to HR. Save for later and Send it on show to whoever the review waits for; Finalise to HR; Send back to the second reviewer and HR; I have seen my review to you once it is finished.', ['reviews:x.new_cycle', 'reviews:x.edit_cycle', 'reviews:x.open_cycle', 'reviews:x.close_cycle', 'reviewView:x.save_draft', 'reviewView:x.back']],
       ['HR changed my band', 'HR may change the band worked out, with a reason that is shown to you.'],
       ['Awards and campaigns', 'Under Reviews › Awards, HR makes a campaign (Employee of the Month, an outstanding performance award…): the period, the departments, what the winner gets (cash, a gift, a certificate or recognition), how many winners, when nominations close, and whether everyone is told. Open for nominations asks the managers. Managers put forward people of their own team, HR anyone; the owner or the General Manager ticks the winners and taps Choose the winners, never someone they put forward. A spot or special award is put forward on its own and approved the same way. Each winner can print a certificate.', ['reviews:x.nominate', 'reviews:x.new_campaign', 'reviews:x.edit_campaign', 'reviews:x.nominate_for', 'reviews:x.pick_go', 'reviews:x.close_campaign', 'reviews:x.pick', 'reviews:x.certificate']],
-      ['How a cash award is paid', 'Each cash award is paid one of two ways, chosen when it is put forward. With the salary: it goes on the next payslip as Awards and incentives, income tax is worked out on it, and it stays outside PF and ESI wages. By bank: a draft payment voucher waits for Accounts to post, and the amount is counted in the year\'s taxable salary from the next payslip. A gift, a certificate or recognition is only recorded.', ['reviews:x.pay_how']]
+      ['How a cash award is paid', 'Each cash award is paid one of two ways, chosen when it is put forward. With the salary: it goes on the next payslip as Awards and incentives, income tax is worked out on it, and it stays outside PF and ESI wages. By bank: a draft payment voucher waits for Accounts to post, and the amount is counted in the year\'s taxable salary from the next payslip. A gift, a certificate or recognition is only recorded.', ['reviews:x.pay_how']],
+      ['Close the cycle, Put someone forward and Turn down', 'HR closes a review cycle with Close the cycle once its reviews are done. On an award campaign, managers tap Put someone forward for this to nominate a person; whoever decides a spot or special award can Turn down a nomination with a reason.']
     ],
     tips: ['Fill in the actuals of each KPI: they are what the manager rates.', 'A salary increase from a review is made by HR on Salary set-up, with its usual approval.'],
     rel: ['my_profile', 'org_chart', 'employees'] },
@@ -1596,7 +1625,8 @@ var HELP_TOPICS = [
     ifs: [
       ['A button is missing', 'Plan a session, Programmes, Save attendance, The session is done, Change and Cancel the session show to HR and the training coordinator. Put people in it shows to them and to managers, for their own team, while the session is planned. How was it? shows once you attended a finished session.', ['training:x.new_session']],
       ['Someone failed', 'Untick Passed: the programme stays due for them.'],
-      ['The session is full', 'Only as many people as its places can be put in. Change the session to add places.']
+      ['The session is full', 'Only as many people as its places can be put in. Change the session to add places.'],
+      ['New programme and Send my rating', 'HR adds a course with New programme (what it covers, who it is for, how often it is due). After a session, attendees rate it and tap Send my rating.']
     ],
     tips: ['Training history shows on each employee\'s page.', 'Reviews and training go together: what to improve in a review is a good reason to nominate someone.'],
     rel: ['reviews', 'employees', 'my_profile'] },
@@ -1633,7 +1663,8 @@ var HELP_TOPICS = [
     ifs: [
       ['My department head is not offered', 'Your department has no head on the org chart. Send it to HR or management.'],
       ['The results are hidden', 'They show once the least number of answers set for the survey is in, so that nobody can be picked out.'],
-      ['A button is missing', 'New survey, Change the survey, Open it and Close the survey show to HR. Sent to me shows to department heads, HR and management. Give feedback shows to people with an employee record.', ['feedback:x.new_survey', 'surveyView:x.edit_survey', 'surveyView:x.open_survey', 'surveyView:x.close_survey']]
+      ['A button is missing', 'New survey, Change the survey, Open it and Close the survey show to HR. Sent to me shows to department heads, HR and management. Give feedback shows to people with an employee record.', ['feedback:x.new_survey', 'surveyView:x.edit_survey', 'surveyView:x.open_survey', 'surveyView:x.close_survey']],
+      ['Add a question', 'In a survey, Add a question adds one more: a rating, a choice or words.']
     ],
     tips: ['In a small department, people may guess who sent something even without a name.', 'Department heads see the results of surveys of their department.'],
     rel: ['workforce', 'reviews', 'announcements'] },
@@ -1650,7 +1681,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A button is missing', 'Hand it over and Take it back show to the store; New rental, Bill up to today and changing the rental to sales; Set up an item for rent to the sales manager.', ['*right']],
-      ['The deposit', 'The deposit is noted on the rental. Take it under Collect as an advance from the customer, and give it back as a refund.']
+      ['The deposit', 'The deposit is noted on the rental. Take it under Collect as an advance from the customer, and give it back as a refund.'],
+      ['Add an item, Change the rental and Cancel the rental', 'Add an item adds another thing to the rental. While it is a draft, Change the rental changes it and Cancel the rental drops it (a reason is asked).']
     ],
     tips: ['Not back yet in red means the expected day has passed.'],
     rel: ['order', 'bill', 'stock'] },
@@ -1685,7 +1717,8 @@ var HELP_TOPICS = [
       ['The odometer is refused', 'A trip starts at or above the reading the vehicle ended its last trip on, and ends above where it started. A hired vehicle may leave it blank.', ['tripView:flt.odo_end']],
       ['Start a trip is missing, or a vehicle is not in the list', 'Add an active vehicle first; a vehicle already on a trip is left out until that trip is done.', ['fleet:flt.new_trip']],
       ['Bill the freight is missing', 'It shows once the trip is done and has freight and a customer, to sales managers, the GM and the store manager. A billed trip shows its order.', ['tripView:flt.bill', '*right']],
-      ['Cancel the trip is missing', 'Only a trip under way with nothing paid can be cancelled; once money is paid, finish it.', ['tripView:flt.cancel', 'tripView:flt.end', 'tripView:flt.add_expense']]
+      ['Cancel the trip is missing', 'Only a trip under way with nothing paid can be cancelled; once money is paid, finish it.', ['tripView:flt.cancel', 'tripView:flt.end', 'tripView:flt.add_expense']],
+      ['Change the trip', 'Before a trip starts, Change the trip changes its vehicle, driver, places or day.']
     ],
     tips: ['km a litre is worked out from finished trips and the fuel put in on them.'],
     rel: ['order', 'vouchers', 'deliver'] },
@@ -1721,7 +1754,8 @@ var HELP_TOPICS = [
       ['A dish was ordered by mistake', 'On the table, cancel it with a reason while the kitchen has not started it.', ['kotTable:kot.cancel_dish']],
       ['The store did not hold enough', 'The bill is made anyway: what the store held leaves stock, and the store manager is told what ran short, to check the count or the recipe.'],
       ['A dish has no recipe', 'It is billed as usual and nothing leaves the store for it.'],
-      ['Start cooking, Add a table or Add a recipe is missing', 'The kitchen steps show to kitchen staff and the floor; tables to sales managers and the GM; recipes to them and the store manager.', ['kitchen:kot.new_table', 'kitchen:kot.new_recipe', 'kotTable:kot.add_dishes']]
+      ['Start cooking, Add a table or Add a recipe is missing', 'The kitchen steps show to kitchen staff and the floor; tables to sales managers and the GM; recipes to them and the store manager.', ['kitchen:kot.new_table', 'kitchen:kot.new_recipe', 'kotTable:kot.add_dishes']],
+      ['Another dish', 'Another dish adds one more line to the table\'s order before it goes to the kitchen.']
     ],
     tips: ['Keep dishes as service items with the restaurant SAC, so their GST follows the restaurant rate.'],
     rel: ['pos', 'stock'] },
@@ -1739,7 +1773,8 @@ var HELP_TOPICS = [
       ['Nights or days?', 'A room charged a night counts the nights: the check-out day is free for the next guest. A hall charged a day counts every day booked.'],
       ['The guest did not come, or cancelled', 'Open the booking and tap Did not come or Cancel the booking with a reason. An advance taken stays on the customer\'s account to refund or use.', ['bookingView:res.edit']],
       ['Check in is missing', 'It shows from the booking\'s first day, to people who handle bookings; Check out shows once they are staying.', ['bookingView:res.check_in', 'bookingView:res.check_out', '*right']],
-      ['New booking or Add a room is missing', 'Booking shows to sales and the counter once something can be booked; adding rooms to sales managers and the GM.', ['bookings:res.new', 'bookings:res.new_unit', 'bookings:res.book']]
+      ['New booking or Add a room is missing', 'Booking shows to sales and the counter once something can be booked; adding rooms to sales managers and the GM.', ['bookings:res.new', 'bookings:res.new_unit', 'bookings:res.book']],
+      ['Change the booking', 'Before check-in, Change the booking changes the dates, the room or hall, or the guests.']
     ],
     tips: ['The calendar shows booked days light and stays dark; tap one to open it.'],
     rel: ['order', 'collect'] },
@@ -1812,7 +1847,8 @@ var HELP_TOPICS = [
       ['Order from is missing', 'It shows to people who make purchase orders, for each vendor with lines not yet ordered.', ['eventView:evt.add_cost', '*right']],
       ['Make the order is missing on a stage', 'A stage billed already shows its order number instead.', ['eventView:evt.bill_now', 'eventView:evt.add_stage']],
       ['The event was cancelled', 'Tap Cancel the event with a reason; orders made already stay, to be cancelled in Orders and Purchase orders if needed.'],
-      ['New event is missing', 'Events are planned by sales managers, the sales team and the GM; purchase sees them and adds what is bought.', ['events:evt.new']]
+      ['New event is missing', 'Events are planned by sales managers, the sales team and the GM; purchase sees them and adds what is bought.', ['events:evt.new']],
+      ['Change the event', 'Change the event changes its date, place, price or billing stages while nothing has been billed for them.']
     ],
     tips: ['Keep each vendor\'s lines together so Purchase sends one order to each.'],
     rel: ['order', 'buy'] },
@@ -1864,7 +1900,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The sales figure was wrong', 'Enter the month again before it is billed: the figure is replaced. A billed month stays as billed.', ['franchiseView:frn.bill']],
       ['Goods we supply to them', 'Sell them as to any customer under Orders; only the royalty is billed here.'],
-      ['A button is missing', 'Agreements are kept by sales managers and the GM; months are entered and billed by them and Accounts.', ['*right', 'franchiseView:frn.report', 'franchise:frn.new', 'franchiseView:frn.edit', 'franchiseView:field.status']]
+      ['A button is missing', 'Agreements are kept by sales managers and the GM; months are entered and billed by them and Accounts.', ['*right', 'franchiseView:frn.report', 'franchise:frn.new', 'franchiseView:frn.edit', 'franchiseView:field.status']],
+      ['Change the agreement', 'Change the agreement changes the royalty %, the fixed fee or the dates; months already billed stay as they were.']
     ],
     tips: ['Ask franchisees for their month\'s sales in the first week, so the royalty is billed on time.'],
     rel: ['order'] },
@@ -1881,7 +1918,8 @@ var HELP_TOPICS = [
     ifs: [
       ['An order was left out', 'The message names it and why: an item not found (match the item\'s code, barcode or name), or a quantity or price missing.'],
       ['Which columns the file needs', 'order, date, buyer, phone, address, item (code or name), qty, price with GST and pay (prepaid or COD); Shopify\'s own column names are read too.'],
-      ['A button is missing', 'Bringing in and shipping show to sales and the store; recording the courier\'s money to people who take receipts.', ['*right', 'online:ecm.import', 'online:ecm.ship', 'online:ecm.remit', 'online:ecm.delivered']]
+      ['A button is missing', 'Bringing in and shipping show to sales and the store; recording the courier\'s money to people who take receipts.', ['*right', 'online:ecm.import', 'online:ecm.ship', 'online:ecm.remit', 'online:ecm.delivered']],
+      ['Cancel the order', 'An online order not yet shipped can be dropped with Cancel the order; a reason is asked.']
     ],
     tips: ['Make one customer for each store\'s buyers, so the courier\'s money is set off on that account.'],
     rel: ['order', 'deliver', 'collect'] },
@@ -2002,7 +2040,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Approve is refused', 'The person who prepared a version cannot approve it.', ['formulaView:bat.edit', 'formulas:bat.new']],
       ['Make a batch is missing', 'It shows on an approved version, to people who make work orders. Production must be on.', ['formulaView:bat.make', 'formulaView:bat.new_version', '*right']],
-      ['A step will not tick', 'Steps are done in order, and a step with a reading needs it typed first.', ['batchRecord:bat.done', 'batchRecord:bat.open_wo']]
+      ['A step will not tick', 'Steps are done in order, and a step with a reading needs it typed first.', ['batchRecord:bat.done', 'batchRecord:bat.open_wo']],
+      ['Change the draft and Open the work order', 'A formula that is still a draft can be changed with Change the draft; once approved it is fixed (make a new version). On a batch record, Open the work order opens the work order it was made under.']
     ],
     tips: ['Keep the standard batch to the size you usually make, so the bill of material reads naturally.'],
     rel: ['production', 'mrp'] },
@@ -2017,7 +2056,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['My project is not listed', 'Ask its lead to add you under People.'],
-      ['They came back', 'Change them and send again.', ['timesheets:x.send']]
+      ['They came back', 'Change them and send again.', ['timesheets:x.send']],
+      ['Tick all', 'When checking your team\'s hours, Tick all ticks every line shown, to approve them together.']
     ],
     tips: ['Hours not for the customer: take the tick off To be billed.'],
     rel: ['tasks', 'contracts2'] },
@@ -2036,7 +2076,8 @@ var HELP_TOPICS = [
       ['It was sent back', 'Read the note, tap Edit, correct it and send it again. It goes through the checks once more.'],
       ['You spent it long ago', 'Claims are taken only within the days set by Accounts. Ask Accounts.'],
       ['"New claim" is missing', 'Only people with an employee record can claim expenses. Ask HR to add you as an employee.', ['*right', 'expClaims:x.new']],
-      ['Claiming the same again', 'Open one of your own claims and tap Claim again: a new claim with the same purpose and lines (kind, words, amount or km) opens, dated today. Change the dates and amounts that differ, attach the bills again and send it. The earlier claim is not changed.', ['expClaimView:x.again']]
+      ['Claiming the same again', 'Open one of your own claims and tap Claim again: a new claim with the same purpose and lines (kind, words, amount or km) opens, dated today. Change the dates and amounts that differ, attach the bills again and send it. The earlier claim is not changed.', ['expClaimView:x.again']],
+      ['Add an expense, Approve, Turn down and Withdraw', 'Add an expense adds another line to your claim. Your line manager, then Accounts, see Approve and Turn down (a reason) on a claim waiting for them. While your claim waits, Withdraw takes it back.']
     ],
     tips: ['Claim soon after each trip, with the bills: it is checked faster.'],
     rel: ['my_pay', 'petty_cash'] },
@@ -2088,7 +2129,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A cheque came back unpaid', 'Record it under Cheques returned.'],
-      ['A button is missing', 'Add a post-dated cheque shows to people who keep cheques, such as the cashier and Accounts. When its date comes, Enter the payment shows to people who record receipts (cheques received) or payments (cheques we gave).', ['*right', 'cheques:x.new', 'cheques:x.hand_over']]
+      ['A button is missing', 'Add a post-dated cheque shows to people who keep cheques, such as the cashier and Accounts. When its date comes, Enter the payment shows to people who record receipts (cheques received) or payments (cheques we gave).', ['*right', 'cheques:x.new', 'cheques:x.hand_over']],
+      ['Cheque date reached: enter the payment', 'When a post-dated cheque\'s date comes, it shows Cheque date reached: enter the payment: tap it to record the receipt or payment with the cheque\'s details filled in.']
     ],
     rel: ['bank_recon', 'bounces', 'collect'] },
 
@@ -2133,7 +2175,8 @@ var HELP_TOPICS = [
       ['A challan was recorded wrongly', 'The Accounts Manager cancels it with a reason, as long as the quarter is not filed.'],
       ['A customer kept TDS back but it is not in the statement', 'Ask them for the challan and the certificate; they may have used a wrong PAN.'],
       ['The payment code is missing', 'Take it from the official list and enter it under Sections and payment codes.'],
-      ['A button is missing', 'Record a challan, Match and Take the match off show to people in Accounts who look after TDS. Cancel this challan shows only to the Accounts Manager, not the Accountant. Certificate given shows to people who issue certificates. The TCS set-up (items and customers) is changed only by those allowed to keep it.', ['*right', 'tdsReturns:x.record', 'tdsReturns:x.cancel', 'tdsReturns:x.give', 'tdsReturns:x.match', 'tdsReturns:x.unmatch', 'tdsReturns:ecl.remove', 'tdsReturns:field.item', 'tdsReturns:field.customer']]
+      ['A button is missing', 'Record a challan, Match and Take the match off show to people in Accounts who look after TDS. Cancel this challan shows only to the Accounts Manager, not the Accountant. Certificate given shows to people who issue certificates. The TCS set-up (items and customers) is changed only by those allowed to keep it.', ['*right', 'tdsReturns:x.record', 'tdsReturns:x.cancel', 'tdsReturns:x.give', 'tdsReturns:x.match', 'tdsReturns:x.unmatch', 'tdsReturns:ecl.remove', 'tdsReturns:field.item', 'tdsReturns:field.customer']],
+      ['Return data (Excel) and Statement for the party', 'Return data (Excel) gives the quarter\'s deductions in the layout of the return, to fill in the return utility. Statement for the party lists what was deducted from one party, to send them with the certificate.']
     ],
     tips: ['Salary TDS is paid from Payroll and returned under Statutory returns.'],
     rel: ['expense_bills', 'collect', 'statutory'] },
@@ -2155,7 +2198,8 @@ var HELP_TOPICS = [
       ['A part was added to a machine', 'Tick its bill under To capitalise and tap Add to an asset.'],
       ['The useful life changed', 'Open the asset, tap Change life or method. It counts from the day you give; what is already posted stays.'],
       ['The register and the ledgers differ', 'An old asset is missing here or in Opening balances, or a voucher was made to the ledger directly.'],
-      ['A button is missing', 'Add an asset we already had, Add a class, Save the run and Start a check show to people in Accounts allowed to keep assets. Post shows on a depreciation run to someone other than the person who saved it; Cancel this run on a draft, or on the latest posted run for the person who posts. Found and Scan a tag show to the people doing an open asset check.', ['*right', 'fixedAssets:x.add_opening', 'fixedAssets:x.save_run', 'fixedAssets:x.post', 'fixedAssets:x.cancel_run', 'fixedAssets:x.scan_found', 'fixedAssets:x.found', 'fixedAssets:x.new_check', 'fixedAssets:x.add_class', 'fixedAssets:x.add', 'fixedAssets:x.post_all']]
+      ['A button is missing', 'Add an asset we already had, Add a class, Save the run and Start a check show to people in Accounts allowed to keep assets. Post shows on a depreciation run to someone other than the person who saved it; Cancel this run on a draft, or on the latest posted run for the person who posts. Found and Scan a tag show to the people doing an open asset check.', ['*right', 'fixedAssets:x.add_opening', 'fixedAssets:x.save_run', 'fixedAssets:x.post', 'fixedAssets:x.cancel_run', 'fixedAssets:x.scan_found', 'fixedAssets:x.found', 'fixedAssets:x.new_check', 'fixedAssets:x.add_class', 'fixedAssets:x.add', 'fixedAssets:x.post_all']],
+      ['Move', 'Move records an asset going to another branch, place, department or person, kept in its history. A branch with another GSTIN is refused: that is a supply and needs a bill.']
     ],
     tips: ['An asset kept by a person shows in their clearance when they leave.'],
     rel: ['opening', 'vouchers', 'finals'] },
@@ -2178,7 +2222,8 @@ var HELP_TOPICS = [
       ['A recurring voucher was not made', 'The reason is shown beside it and sent to Accounts. Put it right and tap Start again.'],
       ['The year carries no gratuity cost', 'Open Staff provisions, pick the last day under Gratuity and tap Bring the provision up to date. Someone else in Accounts posts it; only the change is posted.'],
       ['Earned leave not yet taken is not in the books', 'Open Staff provisions and bring Leave encashment up to date for the last day. It counts earned leave and leave marked encashable, at the day\'s wages (wages ÷ 26, or ÷ 30 on calendar days); someone else in Accounts posts it, and only the change is posted.'],
-      ['A button is missing', 'Lock and Open again show to the Accounts Manager and the owner. Close the year, Open the year again and Bring the old years back show to the owner or GM; the person who locked the year does not close it. Spread a prepaid expense and Stop show to people who keep recurring vouchers; Post shows on a draft made by someone else. Open the new year shows to people allowed to set up years.', ['*right', 'periodEnd:x.unlock', 'periodEnd:x.lock', 'periodEnd:x.spread', 'periodEnd:x.stop', 'periodEnd:x.post', 'periodEnd:x.new_year', 'periodEnd:x.close_go', 'periodEnd:x.unlock_year', 'periodEnd:x.reopen', 'periodEnd:x.aside_back']]
+      ['A button is missing', 'Lock and Open again show to the Accounts Manager and the owner. Close the year, Open the year again and Bring the old years back show to the owner or GM; the person who locked the year does not close it. Spread a prepaid expense and Stop show to people who keep recurring vouchers; Post shows on a draft made by someone else. Open the new year shows to people allowed to set up years.', ['*right', 'periodEnd:x.unlock', 'periodEnd:x.lock', 'periodEnd:x.spread', 'periodEnd:x.stop', 'periodEnd:x.post', 'periodEnd:x.new_year', 'periodEnd:x.close_go', 'periodEnd:x.unlock_year', 'periodEnd:x.reopen', 'periodEnd:x.aside_back']],
+      ['All stock, Take the lock off and Set years aside', 'On Closing stock, All stock shows every item and not only those worth less than they cost. A year that was locked can be opened again with Take the lock off (a reason) by the people who lock years, usually the Accounts Manager and the owner. Once years are closed and more than a year old, Set this year and those before it aside makes the books lighter: the old files stay as they were.']
     ],
     tips: ['The new year and its files are made by themselves. Work goes on from 1 April while last year is still being finished.'],
     rel: ['vouchers', 'finals', 'fixed_assets'] },
@@ -2198,7 +2243,8 @@ var HELP_TOPICS = [
       ['The audit takes longer', 'Change the end date, or give the access again after it ended.'],
       ['The auditor must see one more screen', 'Show it to them: their access is fixed, so that it stays read-only.'],
       ['A party has no e-mail', 'Print its letter, or add the e-mail under Parties first.'],
-      ['A button is missing', 'Raise a query shows to the auditor and to Accounts. Close the query shows to the person who raised it and to the auditor. On balance confirmations, Their balance and Record the reply show to Accounts once a confirmation has been sent.', ['*right', 'auditRoom:x.ask', 'auditRoom:x.close', 'auditRoom:x.their', 'auditRoom:x.reply']]
+      ['A button is missing', 'Raise a query shows to the auditor and to Accounts. Close the query shows to the person who raised it and to the auditor. On balance confirmations, Their balance and Record the reply show to Accounts once a confirmation has been sent.', ['*right', 'auditRoom:x.ask', 'auditRoom:x.close', 'auditRoom:x.their', 'auditRoom:x.reply']],
+      ['Tick all and Send by e-mail', 'On Balance confirmations, Tick all ticks every party shown and Send by e-mail sends each its balance to confirm; parties without an e-mail get a letter to print.']
     ],
     tips: ['The limits of the scrutiny are under Settings, Audit.'],
     rel: ['finals', 'books', 'period_end'] },
@@ -2240,7 +2286,8 @@ var HELP_TOPICS = [
       ['A wrong entry was posted', 'Open the loan and tap Undo the last entry; give the reason.'],
       ['We gave the loan', 'Tap Given at the top. It works the same way round the other side: enter the TDS the borrower kept back; Write off what will not come back.'],
       ['The lender is a director or another person', 'Add them as a vendor with the PAN and pick the TDS on interest.'],
-      ['A button is missing', 'The entry buttons (Loan received or given out, Instalment received, Interest, Write off) show on an approved loan to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'borView:x.give', 'borView:x.get_in', 'borView:x.write_off', 'borView:x.interest', 'borView:x.entries', 'borView:action.post', 'borView:x.undo', 'borrowings:x.post_all', 'borrowings:x.int_make']]
+      ['A button is missing', 'The entry buttons (Loan received or given out, Instalment received, Interest, Write off) show on an approved loan to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'borView:x.give', 'borView:x.get_in', 'borView:x.write_off', 'borView:x.interest', 'borView:x.entries', 'borView:action.post', 'borView:x.undo', 'borrowings:x.post_all', 'borrowings:x.int_make']],
+      ['Post all', 'Post all posts every interest entry worked out for the month in one go; each loan\'s entry is still raised and posted by different people.']
     ],
     tips: ['Overdraft and cash credit are bank accounts; their interest comes from the bank statement.', 'Loans of ₹20,000 or more are not taken or paid back in cash.'],
     rel: ['finals', 'period_end', 'tds_returns'] },
@@ -2367,7 +2414,8 @@ var HELP_TOPICS = [
       ['A document is missing', 'The party cannot be verified until it is added, or a waiver is approved by top management.'],
       ['I added this party', 'Someone else must verify a party you added.'],
       ['Something does not match', 'Tap Send back and say what needs correcting. The person who added the party is told; once they correct it and save, or upload the right document, it comes back to you.'],
-      ['"Retrieve" is missing', 'Opening a party\'s file needs the right to see party documents. Ask whoever looks after users (your Super admin).', ['verifyParties:action.retrieve']]
+      ['"Retrieve" is missing', 'Opening a party\'s file needs the right to see party documents. Ask whoever looks after users (your Super admin).', ['verifyParties:action.retrieve']],
+      ['Tax checked', 'Under Item tax rates and GST rates, Tax checked marks an item\'s or a code\'s GST as checked by Accounts; until then it cannot be used on orders.']
     ],
     rel: ['party', 'vendors'] },
 
@@ -2392,7 +2440,8 @@ var HELP_TOPICS = [
       ['Bank account, and the checks at entry', 'Add the party\'s bank account under Bank accounts, typing the number twice. The GST number, the PAN against the legal form, and the numbers on the GST certificate, PAN card and cheque are checked as you save. Files are read to see that they show the same; a difference is a warning. If Accounts sends the party back, the reason shows at the top: correct it and save.', ['partyForm:pv.account_again']],
       ['It says a party with the same name already exists', 'A new customer or vendor whose trade or legal name matches a party already there (ignoring capitals, spaces and punctuation) is not saved at once: open that party instead (and add the customer or vendor role there), or say it is a different business and a separate party is made. Two parties with the same name are easy to mix up on orders and payments, so add the town to the name if they really differ.', []],
       ['Taking the list to Excel', 'Download for Excel (CSV) saves the parties you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []],
-      ['Agent on a customer', 'When an outside agent brought the customer, pick it as Agent (who brought the customer). It is shown when commission is switched on; the agent must be set up as a vendor. New orders of the customer carry the agent, and its commission plan pays on them.', ['partyForm:field.agent']]
+      ['Agent on a customer', 'When an outside agent brought the customer, pick it as Agent (who brought the customer). It is shown when commission is switched on; the agent must be set up as a vendor. New orders of the customer carry the agent, and its commission plan pays on them.', ['partyForm:field.agent']],
+      ['WhatsApp and Add a payment term', 'Tick WhatsApp on a mobile that has it: messages and reminders open WhatsApp on that number. Accounts can add a missing payment term with Add a payment term beside Payment days (any number of days from the bill date or month end).']
     ],
     rel: ['verify_parties', 'vendors', 'imports'] },
 
@@ -2422,7 +2471,8 @@ var HELP_TOPICS = [
       ['Adding an item like one already there', 'Open the item that is most like the new one and tap Copy as a new item. The form fills with its category, units, HSN code and GST, prices (when you keep prices), stock and quality settings. Give it its own name (and barcode) and save: it is a new item, and the one you copied from is not changed. Accounts checks the tax of the new item as usual. The button shows for people who keep the items.', ['itemForm:it.copy']],
       ['Which products use this item', 'With production on, an item that goes into a bill of material shows Used to make: each product, how much of the item it needs for how many made, the waste allowed, and Draft when that bill of material is not approved yet. Tap one to open its bill of material. Check it before you stop buying an item or change it.', []],
       ['Taking the list to Excel', 'Download for Excel (CSV) saves the items, with their GST, rate and stock you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []],
-      ['Supplied by', 'The vendors linked to the item, first choice first, with their lead days and minimum order. People who look after vendors add a vendor from the list, move one up with the arrow or remove one, then tap Keep these vendors. When none is linked yet it says so. When your company orders only linked items, purchase orders for this item go only to these vendors.', ['itemForm:vi.move_up', 'itemForm:vi.none_yet']]
+      ['Supplied by', 'The vendors linked to the item, first choice first, with their lead days and minimum order. People who look after vendors add a vendor from the list, move one up with the arrow or remove one, then tap Keep these vendors. When none is linked yet it says so. When your company orders only linked items, purchase orders for this item go only to these vendors.', ['itemForm:vi.move_up', 'itemForm:vi.none_yet']],
+      ['New batch', 'For an item kept by batch, New batch adds a batch to its opening stock: batch number, made on, expiry and quantity.']
     ],
     rel: ['hsn', 'categories', 'stock_alerts'] },
 
@@ -2489,7 +2539,10 @@ var HELP_TOPICS = [
       ['No sign-in yet', 'Give sign-in access from the employee\'s record.', ['employeeForm:field.sign_in']],
       ['A button is missing on the employee form', 'Move and Record exit show to HR. Bank details checked shows to the person who checks bank details, never the one who entered them. Salary, Canteen and facilities, Recovery and Suspend show to the people who look after pay. New one-time PIN and password shows to people who give sign-in access. An employee who has left shows none of them.', ['*right', 'employeeForm:action.move', 'employeeForm:action.record_exit', 'employeeForm:action.verify_bank', 'employeeForm:action.new_secrets', 'employeeForm:action.nominees', 'employeeForm:action.issue_asset', 'employeeForm:x.salary', 'employeeForm:x.canteen', 'employeeForm:action.recovery_short', 'employeeForm:x.suspend', 'employeeForm:x.reinstate']],
       ['Anniversaries and probation coming up', 'People who keep the employees see Coming up for people this week on Home: work anniversaries (years with us, counted from service with the group when they moved from a group company), probation ending (confirm them or extend it in time) and fixed terms ending. Tap a name to open the person. Birthdays are not shown: the date of birth is kept sealed.', []],
-      ['Awards on the service record', 'The employee page lists the person\'s awards and recognition, each with a certificate to print. HR can untick On the experience letter for any win that should not be listed when the person leaves.', ['employeeForm:x.on_letter']]
+      ['Awards on the service record', 'The employee page lists the person\'s awards and recognition, each with a certificate to print. HR can untick On the experience letter for any win that should not be listed when the person leaves.', ['employeeForm:x.on_letter']],
+      ['Balances, Nominees, Encash and Returned', 'On the employee page, Balances shows the leave left by type; Nominees records who receives PF, gratuity and dues; HR can Encash leave (paid with the next salary). When a person hands back a company asset, tap Returned on it.'],
+      ['Salary changes, End suspension and Take over', 'A salary change waits for someone allowed to approve salaries: they see Approve and Turn down on it. HR ends a suspension with End suspension. For a person joining from a group company, Take over leave, loans and gratuity brings what moved with them, once the company they left has settled.'],
+      ['Someone already signs in: Link a sign-in that exists', 'When the person already has a DigiTrans sign-in (made on Users before their employee record), tap Link a sign-in that exists and pick it: they keep their login and PIN, and My profile, Attendance, Leave and My pay open for them. Give sign-in access does this by itself when a sign-in already uses the person\'s mobile or e-mail. Unlink the sign-in undoes a wrong link (a reason is asked; nobody unlinks their own).', ['employeeForm:lk.link', 'employeeForm:lk.unlink']]
     ],
     rel: ['org_chart', 'profile_changes', 'my_profile'] },
 
@@ -2505,7 +2558,9 @@ var HELP_TOPICS = [
     ifs: [
       ['A button is missing', 'New position, edit and the switch for job-role designations show to HR who keep the chart. Salary bands show only to people allowed to see them.', ['*right', 'orgChart:field.hide_off_jobs', 'orgChart:action.edit', 'orgChart:action.new_position', 'orgChart:field.band_min']],
       ['Writing a job description and KRAs', 'On Designations, the page button opens the designation\'s job description. HR taps Edit: why the job exists, what it does (one on each line), qualification, experience, skills, and its key result areas (KRAs), each with a weight and the KPIs that measure it (a target, a unit and whether higher or lower is better). The weights must make 100%; the editor adds them up as you type. A KRA taken off is kept for past reviews. Leave the KRAs out to review the job by one overall rating. Edit shows for people who may change designations.', ['jdView:jd.edit']],
-      ['Adding a Director or anyone above the top', 'Add the designation first (under Designations; its role may need the Super admin), then New position for it and tick Put it at the top of the chart: the position at the top now will report to it, and so does the usual line of its designation. Only the Owner or GM sees the tick box. A designation with no position is not on the chart, only under Structure.', ['orgChart:oc.put_on_top']]
+      ['Adding a Director or anyone above the top', 'Add the designation first (under Designations; its role may need the Super admin), then New position for it and tick Put it at the top of the chart: the position at the top now will report to it, and so does the usual line of its designation. Only the Owner or GM sees the tick box. A designation with no position is not on the chart, only under Structure.', ['orgChart:oc.put_on_top']],
+      ['Hide job-role designations that are off', 'On Designations, the designations of job roles that are switched off are kept out of the way; Show and Hide job-role designations that are off brings them in or out.'],
+      ['Approve a new position', 'A position HR adds or abolishes waits for the owner or GM, who see the approve button on it in the chart; until then it shows as waiting.']
     ],
     rel: ['employees', 'work_sites'] },
 
@@ -2551,6 +2606,9 @@ var HELP_TOPICS = [
       ['Exports', 'Tick Exports under LUT if export bills carry no IGST.'],
       ['Logo and colours', 'Upload the logo; colours are suggested from it. The screens follow these colours.'],
       ['Save', 'Tap Save.']
+    ],
+    ifs: [
+      ['Remove logo, Use the logo\'s colours and Standard colours', 'Remove logo takes the logo off every screen and document. Use the logo\'s colours picks the corporate colours from the logo; Standard colours goes back to DigiTrans\'s own.']
     ] },
 
   { id: 'job_roles', g: 'admin', by: ['mdm.role.switch'], tiles: ['job_roles'], icon: 'badge', pages: ['jobRoles'], t: 'Job roles: switch them on and off',
@@ -2585,7 +2643,8 @@ var HELP_TOPICS = [
       ['I cannot change my own access', 'Nobody changes their own access.'],
       ['I cannot allow a feature', 'You can only allow what you can do yourself.'],
       ['A button is missing', 'New and edit show only to people who look after users, usually your Super admin. People in other group companies shows to people who give access, once there is more than one company.', ['*right', 'users:action.new', 'users:action.edit', 'users:co.others']],
-      ['Finding a person, and who has not signed in', 'Type a name, a sign-in or a role in the search box on Users: only the people it matches stay. Under each person you see when they last signed in, or Not signed in yet: give those people their one-time PIN again if they have lost it.', []]
+      ['Finding a person, and who has not signed in', 'Type a name, a sign-in or a role in the search box on Users: only the people it matches stay. Under each person you see when they last signed in, or Not signed in yet: give those people their one-time PIN again if they have lost it.', []],
+      ['A user who is also an employee', 'Open the person on Users: Employee record shows the record their sign-in is linked to (Open the employee record). Not linked? Pick an employee with no sign-in and tap Link to this employee, or tap Make an employee record: the employee form opens filled with their name and mobile or e-mail, and saving it links the sign-in. Without the link, My profile, Attendance, Leave and My pay do not open for them.', ['users:lk.pick_emp', 'users:lk.make']]
     ],
     rel: ['signin', 'employees'] },
 
@@ -2631,6 +2690,9 @@ var HELP_TOPICS = [
       ['Set a policy', 'Per area, how many days after finishing a record moves, and whether it happens every night.'],
       ['Archive now', 'Tap Archive now to move them at once.'],
       ['Bring one back', 'Open an archived record and tap Bring back.']
+    ],
+    ifs: [
+      ['Move to archive and Bring back on a record', 'A party, item or document that is finished shows Move to archive on its own screen (a party or item must be set inactive first, with no dues, open orders or stock). An archived record opens read-only with Bring back.']
     ] },
 
   { id: 'switches', g: 'admin', tiles: ['switches'], icon: 'toggle_on', pages: ['modules'], t: 'Modules',
@@ -2734,7 +2796,8 @@ var HELP_TOPICS = [
       ['Gratuity is not due', 'Under five years of continuous service (one year for fixed-term staff) gratuity is not paid, except on death. A part-year over six months counts as a year.'],
       ['The regular payroll already has them', 'Working out the settlement takes the person out of that month\'s unposted payroll, which goes back for approval.'],
       ['A button is missing', 'Each step shows to its own person: Accept to the line manager; Approve and set the last day, Extend the notice and Cancel the separation to HR approvers (some kinds to the top approver only); Work out the settlement to the people who look after pay; Exit interview and the letters to HR once their time comes.', ['exitDetail:x.accept', 'exitDetail:x.approve', 'exitDetail:x.extend', 'exitDetail:x.revoke', 'exitDetail:x.calculate', 'exitDetail:x.interview', 'exitDetail:tr.letter', 'exitDetail:x.relieving', 'exitDetail:x.experience']],
-      ['Awards on the experience letter', 'The experience letter lists the person\'s awards (During their service they received: …) through {{RECOGNITION}} in the letter\'s template. A company that wrote its own letter adds {{RECOGNITION}} where the line should go. HR leaves out a win from the employee page.', []]
+      ['Awards on the experience letter', 'The experience letter lists the person\'s awards (During their service they received: …) through {{RECOGNITION}} in the letter\'s template. A company that wrote its own letter adds {{RECOGNITION}} where the line should go. HR leaves out a win from the employee page.', []],
+      ['Withdraw the resignation', 'Until it is approved, the person (or HR for them) can take a resignation back with Withdraw the resignation.']
     ],
     tips: ['Have your CA check the first few settlements: gratuity wages, the bonus and the tax on payments on leaving.', 'Fill in the signatory under Settings › Recruitment so letters are signed.'],
     rel: ['my_exit', 'payroll', 'employees'] },
@@ -2769,7 +2832,7 @@ var HELP_TOPICS = [
       ['Annual statements', 'Pick an employee and the tax year to make their annual salary and tax statement: the working for Form 130, which itself comes from TRACES.'],
       ['Bonus', 'If the company is covered (Settings › Payroll), pick the accounting year and the rate (8.33 % to 20 %), check who gets how much, and work out the bonus. It is then approved, released, posted and paid like a payroll, within eight months of the year\'s end.']
     ],
-    ifs: [['Someone has no UAN, ESI number or PAN', 'They are listed: add the number on the employee record; the next file includes them.']],
+    ifs: [['Someone has no UAN, ESI number or PAN', 'They are listed: add the number on the employee record; the next file includes them.'], ['Preview the bonus', 'Preview works out the year\'s bonus for everyone eligible without saving anything; when it is right, work it out to make the bonus run.']],
     tips: ['Files are made only from posted payrolls, so they always agree with the books.'],
     rel: ['payroll', 'exits'] },
 ];
@@ -2790,10 +2853,20 @@ var HELP_FLOWS = [
       ['ap', 'link', 0, 4, 'Approvals across all departments', 'flow:approvals'],
       ['ar', 'step', 1, 5, 'Accounts: receivables', 'collect'],
       ['pay', 'step', 3, 5, 'Accounts: payables', 'pay'],
-      ['end', 'end', 2, 6, 'Books, GST and registers', 'registers']
+      ['end', 'end', 2, 6, 'Books, GST and registers', 'registers'],
+      ['set', 'link', 0, 0, 'Setting up the company', 'flow:setup'],
+      ['mw', 'link', 4, 1, 'Everyday work', 'flow:mywork'],
+      ['dev', 'link', 4, 2, 'People development', 'flow:develop'],
+      ['l2o', 'link', 0, 3, 'From enquiry to order', 'flow:lead2order'],
+      ['mk', 'link', 4, 3, 'Making: plan, produce, record', 'flow:make'],
+      ['ctl', 'link', 4, 4, 'Stores control and checks', 'flow:control'],
+      ['svc', 'link', 0, 5, 'After the sale: tickets and service', 'flow:service'],
+      ['r2r', 'link', 2, 7, 'Accounts: from entries to statements', 'flow:r2r'],
+      ['in1', 'link', 0, 7, 'Industry modules: services and bookings', 'flow:industry1'],
+      ['in2', 'link', 4, 7, 'Industry modules: goods, trade and money', 'flow:industry2']
     ],
     edges: [['co', 'ms'], ['co', 'hr'], ['ms', 'pv'], ['ms', 'o2c'], ['ms', 'st'], ['ms', 'p2p'], ['o2c', 'st', 'deliver'], ['st', 'p2p', 'shortage'], ['p2p', 'grn', 'goods'],
-      ['grn', 'st', 'stock in'], ['grn', 'pay', 'bill'], ['o2c', 'ar', 'bill'], ['ar', 'end'], ['pay', 'end']] },
+      ['grn', 'st', 'stock in'], ['grn', 'pay', 'bill'], ['o2c', 'ar', 'bill'], ['ar', 'end'], ['pay', 'end'], ['set', 'co'], ['co', 'mw', '', 'dash'], ['hr', 'dev'], ['l2o', 'o2c', 'order'], ['mk', 'st', 'stock in'], ['st', 'ctl', '', 'dash'], ['o2c', 'svc', '', 'dash'], ['end', 'r2r'], ['in1', 'r2r', 'bill'], ['in2', 'r2r']] },
   { id: 'o2c', t: 'Sell: order to cash', icon: 'sell',
     sum: 'From the customer\'s order to the money in the bank, with every branch on the way.',
     nodes: [
@@ -3112,6 +3185,201 @@ var HELP_FLOWS = [
       ['i', 'end', 1, 10, 'Settled: relieving and experience letters', 'exits']
     ],
     edges: [['s', 'a'], ['a', 'a2', 'Yes'], ['a2', 'b'], ['a', 'b', 'No'], ['b', 'b2', 'No'], ['b', 'c', 'Yes'], ['c', 'c1', 'Notice'], ['c', 'c2', 'At once'], ['c1', 'd'], ['c2', 'd'], ['d', 'e'], ['e', 'f'], ['f', 'g'], ['g', 'e', 'No', 'l'], ['g', 'h', 'Yes'], ['h', 'i']] }
+  ,{ id: 'setup', t: 'Setting up the company', icon: 'settings',
+    sum: 'From switching modules on to the first day of work, then what keeps running in the background.',
+    nodes: [
+      ['a', 'start', 1, 0, 'DigiTrans switches on the modules bought', 'switches'],
+      ['b', 'step', 1, 1, 'Company details, logo and colours', 'company'],
+      ['c', 'step', 0, 2, 'Job roles you use switched on', 'job_roles'],
+      ['d', 'step', 2, 2, 'Users, their roles and access', 'users'],
+      ['e', 'step', 1, 3, 'Document number formats', 'numbers'],
+      ['f', 'step', 0, 4, 'Chart of accounts and bank accounts', 'coa'],
+      ['g', 'step', 2, 4, 'GST rates of the HSN/SAC codes', 'hsn'],
+      ['h', 'step', 1, 5, 'Item categories', 'categories'],
+      ['i', 'step', 1, 6, 'Parties, items, employees and opening dues from Excel', 'imports'],
+      ['j', 'step', 0, 7, 'Opening balances on the cut-over date', 'opening'],
+      ['k', 'decision', 2, 7, 'More than one company or branch?', 'group_entities'],
+      ['k2', 'step', 3, 7, 'Group companies and branches', 'group_entities'],
+      ['l', 'end', 1, 8, 'Ready to work', ''],
+      ['m1', 'auto', 0, 9, 'Every change kept in the edit log', 'edit_log'],
+      ['m2', 'auto', 1, 9, 'Finished records moved to the archive', 'archive'],
+      ['m3', 'step', 2, 9, 'Copy this system (DigiTrans)', 'copy_system'],
+      ['m4', 'step', 3, 9, 'Reset to blank (DigiTrans)', 'reset_system']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['b', 'd'], ['c', 'd', 'roles', 'r'], ['d', 'e'], ['e', 'f'], ['e', 'g'], ['f', 'h'], ['g', 'h'], ['h', 'i'], ['i', 'j'], ['i', 'k'], ['k', 'k2', 'Yes'], ['k', 'l', 'No'], ['k2', 'l'], ['j', 'l'], ['l', 'm1', '', 'dash'], ['l', 'm2', '', 'dash'], ['l', 'm3', '', 'dash'], ['l', 'm4', '', 'dash']] }
+  ,{ id: 'r2r', t: 'Accounts: from entries to statements', icon: 'account_balance',
+    sum: 'Bills, receipts, payments and payroll post themselves; Accounts adds the rest, reconciles, files the returns and closes the month and the year.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Sales, purchase and payroll post by themselves', ''],
+      ['b', 'step', 0, 1, 'Vouchers: journal, contra, payment, receipt', 'vouchers'],
+      ['c', 'step', 1, 1, 'Expense bills: rent, repairs, services', 'expense_bills'],
+      ['c2', 'step', 2, 1, 'Freight and charges on goods', 'landed'],
+      ['d', 'step', 3, 1, 'Petty cash', 'petty_cash'],
+      ['e', 'step', 0, 2, 'Bank statement in, matched, reconciled', 'bank_recon'],
+      ['e2', 'step', 1, 2, 'Post-dated cheques', 'cheques'],
+      ['f', 'step', 2, 2, 'Books of account', 'books'],
+      ['f2', 'step', 3, 2, 'Party statements and ageing', 'statements'],
+      ['g', 'step', 0, 3, 'GST returns, set-off, e-invoice', 'gst_returns'],
+      ['g2', 'step', 1, 3, 'TDS and TCS: challans, returns, certificates', 'tds_returns'],
+      ['g3', 'step', 2, 3, 'Fixed assets and depreciation', 'fixed_assets'],
+      ['h', 'step', 3, 3, 'Loans taken and given', 'borrowings'],
+      ['h2', 'step', 3, 4, 'Investments', 'investments'],
+      ['h3', 'step', 2, 4, 'Foreign currency', 'forex'],
+      ['i', 'step', 0, 4, 'Budgets against actuals', 'budgets'],
+      ['j', 'decision', 1, 5, 'Month or year over?', 'period_end'],
+      ['j2', 'step', 1, 6, 'Month and year end: checks, provisions, lock, close', 'period_end'],
+      ['k', 'step', 1, 7, 'Final statements', 'finals'],
+      ['k2', 'step', 0, 8, 'Audit: queries, confirmations, pack', 'audit_room'],
+      ['k3', 'step', 2, 8, 'Balances with group companies', 'group_balances'],
+      ['k4', 'step', 3, 8, 'Consolidated accounts', 'consol'],
+      ['k5', 'step', 3, 9, 'Group report', 'group_report'],
+      ['l', 'end', 1, 9, 'Management reports', 'mis']
+    ],
+    edges: [['a', 'b'], ['a', 'c'], ['a', 'c2'], ['a', 'd'], ['b', 'e'], ['c', 'e2'], ['e', 'f'], ['e2', 'f'], ['f', 'f2'], ['f', 'g'], ['f', 'g2'], ['f', 'g3'], ['f', 'h'], ['h', 'h2'], ['h2', 'h3'], ['g', 'i'], ['i', 'j'], ['g2', 'j'], ['g3', 'j'], ['h3', 'j'], ['j', 'j2', 'Yes'], ['j', 'b', 'No', 'l'], ['j2', 'k'], ['k', 'k2'], ['k', 'k3'], ['k3', 'k4'], ['k4', 'k5'], ['k', 'l']] }
+  ,{ id: 'lead2order', t: 'From enquiry to order', icon: 'person_search',
+    sum: 'An enquiry becomes a lead, a quotation and an order; counter sales, agreements and project hours are billed too, and sellers earn commission.',
+    nodes: [
+      ['a', 'start', 1, 0, 'An enquiry comes in', 'leads'],
+      ['b', 'step', 1, 1, 'Lead: follow-ups and contacts', 'leads'],
+      ['c', 'decision', 1, 2, 'Interested?', 'leads'],
+      ['c2', 'end', 0, 2, 'Lost, with the reason', 'leads'],
+      ['d', 'step', 1, 3, 'Quotation: prices, options, discount approval', 'quotes'],
+      ['e', 'decision', 1, 4, 'Accepted?', 'quotes'],
+      ['e2', 'step', 2, 4, 'Revise and send again', 'quotes'],
+      ['f', 'link', 1, 5, 'Sell: order to cash', 'flow:o2c'],
+      ['g', 'step', 0, 5, 'Counter sale, paid at once', 'pos'],
+      ['h', 'step', 2, 6, 'Agreements and recurring bills', 'contracts2'],
+      ['h2', 'step', 3, 6, 'Timesheets for project billing', 'timesheets'],
+      ['i', 'auto', 1, 6, 'Documents sent as PDF', 'send_docs'],
+      ['j', 'step', 1, 7, 'Commission: work out, approve, pay', 'commission'],
+      ['k', 'end', 1, 8, 'Sold and rewarded', '']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'No'], ['c', 'd', 'Yes'], ['d', 'e'], ['e', 'e2', 'No'], ['e2', 'd', 'again', 'r'], ['e', 'f', 'Yes'], ['g', 'i'], ['f', 'i'], ['h2', 'h'], ['h', 'i'], ['i', 'j'], ['j', 'k']] }
+  ,{ id: 'service', t: 'After the sale: tickets and service', icon: 'support_agent',
+    sum: 'A customer\'s problem from the ticket to the repair, under warranty or charged.',
+    nodes: [
+      ['a', 'start', 1, 0, 'A customer reports a problem', 'tickets'],
+      ['b', 'step', 1, 1, 'Ticket: reply and solve times', 'tickets'],
+      ['s', 'auto', 2, 1, 'Serial number tells the warranty', 'serials'],
+      ['c', 'decision', 1, 2, 'Needs a visit or a repair?', 'tickets'],
+      ['c2', 'end', 0, 2, 'Solved', 'tickets'],
+      ['d', 'step', 1, 3, 'Service job: visit, parts, work done', 'service_jobs'],
+      ['e', 'decision', 1, 4, 'Under warranty?', 'service_jobs'],
+      ['e1', 'auto', 0, 5, 'Free parts leave stock', 'service_jobs'],
+      ['e2', 'step', 2, 5, 'Charged parts and work: a draft order', 'service_jobs'],
+      ['f', 'link', 2, 6, 'Sell: order to cash', 'flow:o2c'],
+      ['g', 'end', 0, 6, 'Job done', 'service_jobs']
+    ],
+    edges: [['a', 'b'], ['s', 'b', '', 'dash'], ['b', 'c'], ['c', 'c2', 'No'], ['c', 'd', 'Yes'], ['d', 'e'], ['e', 'e1', 'Yes'], ['e', 'e2', 'No'], ['e1', 'g'], ['e2', 'f']] }
+  ,{ id: 'make', t: 'Making: plan, produce, record', icon: 'precision_manufacturing',
+    sum: 'From the bill of material to finished goods in stock, with what has to be bought on the way.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Bill of material approved by someone else', 'production'],
+      ['a2', 'step', 0, 0, 'Formula approved (batch industries)', 'formulas'],
+      ['b', 'step', 1, 1, 'Material planning: what to make and buy', 'mrp'],
+      ['c', 'link', 2, 1, 'Buy: request to pay', 'flow:p2p'],
+      ['d', 'step', 1, 2, 'Work order', 'production'],
+      ['e', 'step', 1, 3, 'Material given from store', 'production'],
+      ['e2', 'step', 0, 3, 'Batch record with readings', 'formulas'],
+      ['f', 'step', 1, 4, 'Output into stock at its cost', 'production'],
+      ['g', 'decision', 1, 5, 'All made?', 'production'],
+      ['g2', 'step', 2, 5, 'Close early: the difference to variance', 'production'],
+      ['h', 'step', 1, 6, 'Serial numbers registered', 'serials'],
+      ['i', 'end', 1, 7, 'Ready to sell', '']
+    ],
+    edges: [['a2', 'a', '', 'dash'], ['a', 'b'], ['b', 'c', 'buy'], ['b', 'd', 'make'], ['d', 'e'], ['e', 'e2', '', 'dash'], ['e', 'f'], ['f', 'g'], ['g', 'g2', 'No'], ['g', 'h', 'Yes'], ['g2', 'h'], ['h', 'i']] }
+  ,{ id: 'control', t: 'Stores control and checks', icon: 'fact_check',
+    sum: 'Keeping stock right: labels, storage conditions, checklists, counts and the reports that watch them.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Goods in the warehouse', ''],
+      ['b', 'step', 0, 1, 'Labels printed; scan to find', 'labels'],
+      ['c', 'auto', 2, 1, 'Storage conditions checked at every placing', 'storage_check'],
+      ['d', 'step', 3, 1, 'Storage readings from loggers', 'env_log'],
+      ['e', 'decision', 3, 2, 'Out of range?', 'env_log'],
+      ['e2', 'auto', 3, 3, 'Store manager told; batches held if set', 'env_log'],
+      ['f', 'step', 0, 2, 'Checklists for any event', 'checklists'],
+      ['f2', 'step', 0, 3, 'Checks filled; records kept', 'checks'],
+      ['g', 'step', 1, 4, 'Stock counts: count, review, close', 'counts'],
+      ['h', 'decision', 1, 5, 'Difference?', 'counts'],
+      ['h2', 'step', 2, 5, 'Adjustment posted (approval above a limit)', 'adjustments'],
+      ['i', 'step', 1, 6, 'Stores dashboard and stock reports', 'stores_dash'],
+      ['j', 'auto', 0, 6, 'Vendor scores each month', 'scores'],
+      ['k', 'end', 1, 7, 'Stock you can trust', '']
+    ],
+    edges: [['a', 'b'], ['a', 'c'], ['a', 'd'], ['d', 'e'], ['e', 'e2', 'Yes'], ['a', 'f'], ['f', 'f2'], ['b', 'g'], ['f2', 'g'], ['c', 'g'], ['g', 'h'], ['h', 'h2', 'Yes'], ['h', 'i', 'No'], ['h2', 'i'], ['j', 'i', '', 'dash'], ['i', 'k']] }
+  ,{ id: 'mywork', t: 'Everyday work', icon: 'work',
+    sum: 'What everyone does besides their department\'s screens: tasks, messages, hours, claims, documents and feedback.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Your day', ''],
+      ['b', 'step', 0, 1, 'Tasks and projects', 'tasks'],
+      ['c', 'step', 1, 1, 'Messages on a record or in a group', 'messages'],
+      ['d', 'step', 2, 1, 'Announcements to read', 'announcements'],
+      ['e', 'step', 3, 1, 'Documents sent as PDF', 'send_docs'],
+      ['f', 'step', 0, 2, 'Timesheets', 'timesheets'],
+      ['f2', 'step', 0, 3, 'Approved by the manager', 'timesheets'],
+      ['g', 'step', 1, 2, 'Expense claims with bills', 'exp_claims'],
+      ['g2', 'decision', 1, 3, 'Line manager, then Accounts approve?', 'exp_claims'],
+      ['g3', 'end', 1, 4, 'Repaid by bank or with salary', 'exp_claims'],
+      ['g4', 'step', 2, 3, 'Sent back: change and send again', 'exp_claims'],
+      ['h', 'step', 2, 2, 'Documents and licences, with renewal reminders', 'records'],
+      ['i', 'step', 3, 2, 'Feedback and surveys', 'feedback']
+    ],
+    edges: [['a', 'b'], ['a', 'c'], ['a', 'd'], ['a', 'e'], ['b', 'f'], ['f', 'f2'], ['c', 'g'], ['g', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g4', 'g', 'again', 'r'], ['d', 'h'], ['e', 'i']] }
+  ,{ id: 'develop', t: 'People development', icon: 'trending_up',
+    sum: 'Job descriptions, reviews and rewards, training, the workforce plan and staff feedback, and the returns that follow pay.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Job descriptions and KRAs on the designations', 'org_chart'],
+      ['b', 'step', 1, 1, 'Review cycle opens', 'reviews'],
+      ['c', 'step', 1, 2, 'Self, manager, second level, HR', 'reviews'],
+      ['d', 'decision', 1, 3, 'Reward?', 'reviews'],
+      ['d2', 'step', 2, 3, 'Increment, bonus or promotion to salary approvers', 'reviews'],
+      ['d3', 'step', 3, 3, 'Awards and campaigns', 'reviews'],
+      ['e', 'step', 0, 4, 'Training due; sessions; attendance', 'training'],
+      ['f', 'step', 1, 5, 'Workforce plan for the year', 'workforce'],
+      ['f2', 'link', 2, 5, 'Recruitment', 'flow:recruitment'],
+      ['f3', 'step', 3, 5, 'Recruitment set-up and report', 'recruitment_setup'],
+      ['g', 'step', 0, 6, 'Staff feedback and surveys', 'feedback'],
+      ['h', 'step', 1, 6, 'Work sites for attendance', 'work_sites'],
+      ['i', 'link', 1, 7, 'Payroll', 'flow:payroll'],
+      ['j', 'end', 1, 8, 'Statutory returns and bonus', 'statutory']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'd2', 'Yes'], ['d2', 'd3', '', 'dash'], ['d', 'e', 'No'], ['d2', 'f'], ['e', 'f'], ['f', 'f2', 'hire'], ['f3', 'f2', '', 'dash'], ['f', 'h'], ['g', 'h', '', 'dash'], ['h', 'i'], ['i', 'j']] }
+  ,{ id: 'industry1', t: 'Industry modules: services and bookings', icon: 'storefront',
+    sum: 'Modules DigiTrans switches on for a kind of business. Each keeps its own records and bills through the usual sales, receipts and books.',
+    nodes: [
+      ['a', 'start', 2, 0, 'Modules switched on for your business', 'switches'],
+      ['r1', 'step', 0, 1, 'Rentals: out, back, billed by the day', 'rentals'],
+      ['r2', 'step', 1, 1, 'Staff at client sites, billed monthly', 'deployments'],
+      ['r3', 'step', 2, 1, 'Rooms and halls: advance, check-out bill', 'bookings'],
+      ['r4', 'step', 3, 1, 'Appointments: slots, reminders, bill when done', 'appointments'],
+      ['r5', 'step', 4, 1, 'Patients: visits, notes kept private', 'patients'],
+      ['r6', 'step', 0, 2, 'Courses: instalments billed as due', 'courses'],
+      ['r7', 'step', 1, 2, 'Events: vendor costs, billing stages', 'events'],
+      ['r8', 'step', 2, 2, 'Members and points', 'members'],
+      ['r9', 'step', 3, 2, 'Leases: rent billed on its day', 'properties'],
+      ['r10', 'step', 4, 2, 'Franchisees: royalty on reported sales', 'franchise'],
+      ['b', 'link', 2, 3, 'Sell: order to cash', 'flow:o2c']
+    ],
+    edges: [['a', 'r1'], ['a', 'r2'], ['a', 'r3'], ['a', 'r4'], ['a', 'r5'], ['r1', 'r6', '', 'dash'], ['r2', 'r7', '', 'dash'], ['r3', 'r8', '', 'dash'], ['r4', 'r9', '', 'dash'], ['r5', 'r10', '', 'dash'], ['r6', 'b', 'bill'], ['r7', 'b', 'bill'], ['r8', 'b', 'bill'], ['r9', 'b', 'bill'], ['r10', 'b', 'bill']] }
+  ,{ id: 'industry2', t: 'Industry modules: goods, trade and money', icon: 'local_shipping',
+    sum: 'More modules DigiTrans switches on for a kind of business: each ends in the usual orders, stock, receipts or vouchers.',
+    nodes: [
+      ['a', 'start', 2, 0, 'Modules switched on for your business', 'switches'],
+      ['g1', 'step', 0, 1, 'Kitchen orders: recipes, table bill', 'kitchen'],
+      ['g2', 'step', 1, 1, 'Fleet: trips, papers, expenses', 'fleet'],
+      ['g3', 'step', 2, 1, 'Client stock: storage billed by unit days', 'client_stock'],
+      ['g4', 'step', 3, 1, 'Online orders: shipping, cash on delivery', 'online'],
+      ['g5', 'step', 4, 1, 'Marketplace payouts matched', 'settlements'],
+      ['g6', 'step', 0, 2, 'Beats: visits and schemes', 'beats'],
+      ['g7', 'step', 1, 2, 'Loans given: collections and policies', 'collections'],
+      ['g8', 'step', 2, 2, 'Donations and funds, 80G', 'funds'],
+      ['g9', 'step', 3, 2, 'Crops and livestock: cost of the cycle', 'farm'],
+      ['g10', 'step', 4, 2, 'Collection points and weighing', 'weighing'],
+      ['b', 'link', 1, 3, 'Sell: order to cash', 'flow:o2c'],
+      ['c', 'link', 3, 3, 'Buy: request to pay', 'flow:p2p'],
+      ['d', 'link', 2, 4, 'Accounts: from entries to statements', 'flow:r2r']
+    ],
+    edges: [['a', 'g1'], ['a', 'g2'], ['a', 'g3'], ['a', 'g4'], ['a', 'g5'], ['g1', 'g6', '', 'dash'], ['g2', 'g7', '', 'dash'], ['g3', 'g8', '', 'dash'], ['g4', 'g9', '', 'dash'], ['g5', 'g10', '', 'dash'], ['g6', 'b', 'bill'], ['g4', 'b', 'bill'], ['g3', 'b', 'bill'], ['g1', 'b', 'bill'], ['g9', 'c', 'buy'], ['g10', 'c', 'buy'], ['g2', 'd', 'expenses'], ['g5', 'd'], ['g7', 'd'], ['g8', 'd']] }
 ];
 
 /* ---------------- the action ---------------- */
@@ -3332,7 +3600,8 @@ var HELP_HOWTO = [
   { id: 'h_order_again', topic: 'order', step: 'Ordering the same again', q: 'How do I repeat an earlier order?', kw: 'repeat order again copy same reorder previous' },
   { id: 'h_bill_remind', topic: 'bill', step: 'Reminding a customer to pay', q: 'How do I remind a customer to pay a bill?', kw: 'remind payment whatsapp due customer pay reminder' },
   { id: 'h_pay_back', topic: 'pay', step: 'A payment came back unpaid', q: 'Our payment to a vendor came back from the bank', kw: 'payment returned bounced cheque failed transfer vendor bank' },
-  { id: 'h_vendor_refund', topic: 'pay', step: 'The vendor pays money back', q: 'A vendor paid us money back', kw: 'refund vendor money back advance return' }
+  { id: 'h_vendor_refund', topic: 'pay', step: 'The vendor pays money back', q: 'A vendor paid us money back', kw: 'refund vendor money back advance return' },
+  { id: 'h_user_employee', topic: 'users', step: 'A user who is also an employee', q: 'How do I make a user an employee?', kw: 'user employee link sign-in convert attach profile attendance leave pay' }
 ];
 function dtHelpHowto_(lang, seen) {
   var tr = lang === 'hi' && typeof HELPHOWTO_TR_HI_ !== 'undefined' ? HELPHOWTO_TR_HI_ : lang === 'ml' && typeof HELPHOWTO_TR_ML_ !== 'undefined' ? HELPHOWTO_TR_ML_ : null;
