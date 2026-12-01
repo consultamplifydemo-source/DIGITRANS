@@ -377,6 +377,7 @@ function sentence(code) {
   return w.join(' ');
 }
 function opt(code) { return T('opt.' + code, sentence(code)); }
+function recSrc(c) { return c === 'direct' ? T('rec.src_direct', 'Applied directly') : opt(c); }
 function opts(list) { return list.map(function (c) { return [c, opt(c)]; }); }
 function I(a) { return (S.ui.icons && S.ui.icons[a]) || { icon: 'help', caption: a }; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -1186,7 +1187,7 @@ PAGES.items = function () {
 };
 /* Drop 19.25: change selling prices together (Standard list), with a preview */
 function rpButton() { quietCall('items.reprice', { probe: true }, function (d) { S.rpLk = d; if ($('#irp')) $('#irp').innerHTML = '<button class="btn ghost" onclick="rpOpen()">' + ms('sell') + esc(T('rp.title', 'Change prices')) + '</button>'; }); }
-function rpOpen() { var d = S.rpLk || {}; openModal(T('rp.title', 'Change prices'), 'sell', sel('rp_cat', T('field.category', 'Category'), [['', T('rp.all', 'Every category')]].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), '', 'categoryId') + '<div class="form2">' + fld('rp_pct', T('rp.pct', 'Up or down by %'), '', ' inputmode="decimal" placeholder="5 or -5"', 'pct') + sel('rp_rnd', T('rp.round', 'Round to'), [['1', '₹1'], ['5', '₹5'], ['10', '₹10'], ['0.01', '₹0.01']], '1', 'roundTo') + '</div><button class="btn ghost" onclick="rpGo(false)">' + ms('visibility') + esc(T('rp.preview', 'See the new prices')) + '</button><div id="rp_out"></div>'); }
+function rpOpen() { var d = S.rpLk || {}; openModal(T('rp.title', 'Change prices'), 'sell', sel('rp_cat', T('field.category_name', 'Category'), [['', T('rp.all', 'Every category')]].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), '', 'categoryId') + '<div class="form2">' + fld('rp_pct', T('rp.pct', 'Up or down by %'), '', ' inputmode="decimal" placeholder="5 or -5"', 'pct') + sel('rp_rnd', T('rp.round', 'Round to'), [['1', '₹1'], ['5', '₹5'], ['10', '₹10'], ['0.01', '₹0.01']], '1', 'roundTo') + '</div><button class="btn ghost" onclick="rpGo(false)">' + ms('visibility') + esc(T('rp.preview', 'See the new prices')) + '</button><div id="rp_out"></div>'); }
 function rpGo(apply) { call('items.reprice', { categoryId: v('rp_cat'), pct: v('rp_pct'), roundTo: v('rp_rnd'), apply: apply }, function (d) {
   if (apply) { closeModal(); loadItems(); toast(T('msg.saved', 'Saved') + ' · ' + d.changed, 'sell'); return; }
   var ch = d.rows.filter(function (r) { return !r.why; }), left = d.rows.filter(function (r) { return r.why; });
@@ -1221,7 +1222,7 @@ PAGES.itemForm = function () {
     fld('t_name', T('field.name', 'Name'), i.name, ro, 'name') + fld('t_code', T('field.item_code', 'Item code'), i.code, isNew ? ' placeholder="auto"' : ' disabled', 'code') + '<div class="form2">' + fld('t_bar', T('field.barcode', 'Barcode'), i.barcode || '', ro + ' inputmode="numeric"', 'barcode') + fld('t_bar2', T('field.other_barcodes', 'Other barcodes (a box, a pack)'), i.other_barcodes || '', ro + ' placeholder="8901234500028, 8901234500035"', 'other_barcodes') + '</div>' +   /* Drop 19.14 */
     sel('t_uom', T('field.base_unit', 'Stock unit'), d.uoms.map(function (u) { return [u.code, u.code + ' · ' + u.name]; }), i.base_uom, 'base_uom', ro + ' onchange="itemUnitsKeep()"') + hint('un.base_hint') +
     itemUnitsHtml(i, d, ro) +
-    sel('t_cat', T('field.category', 'Category'), [['', '—']].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), i.item_category_id || '', 'item_category_id', ro + ' onchange="itemUnitsKeep()"') +
+    sel('t_cat', T('field.category_name', 'Category'), [['', '—']].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), i.item_category_id || '', 'item_category_id', ro + ' onchange="itemUnitsKeep()"') +
     itemAttrsHtml(i, d, ro) +
     fld('t_prate', T('field.purchase_rate', 'Purchase rate') + ' (₹)', i.purchase_rate == null ? '' : i.purchase_rate, ' inputmode="decimal"' + ro, 'purchase_rate') +
     fld('t_hsn', T('field.hsn', 'HSN/SAC code'), i.hsn_sac, ' inputmode="numeric" maxlength="8"' + taxRo, 'hsn_sac') +
@@ -2474,7 +2475,7 @@ function drawPayMade() {
 }
 function vmReturnForm(i) {
   var x = S.pym.payments[i];
-  $('#pyr' + i).innerHTML = '<div class="line">' + fld('pr_why' + i, T('field.reason', 'Reason on the return memo'), x.groupReturned ? x.groupReturned.reason : '', '', 'reason') +
+  $('#pyr' + i).innerHTML = '<div class="line">' + fld('pr_why' + i, T('field.memo_reason', 'Reason on the return memo'), x.groupReturned ? x.groupReturned.reason : '', '', 'reason') +
     '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.date', 'Date')) + '<input id="pr_on' + i + '" type="date" value="' + isoDay(new Date()) + '"></label>' +
     '<label>' + esc(T('field.bank_charges', 'Bank\'s charges')) + '<input id="pr_bk' + i + '" inputmode="decimal"></label></div>' +
     '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(T('vm.return_note', 'The money goes back into the bank and the bills it paid are open again.')) + '</span>' +
@@ -2686,7 +2687,7 @@ function drawDepartments() {
     return '<div class="card" data-f="dept' + x.code + '"><b class="row">' + ms('corporate_fare') + esc(x.code) + ' · ' + esc(x.name) + '</b>' +
       sel('dh' + i, T('dept.head', 'Department head'), [['', '—']].concat(d.users.map(function (u) { return [u.id, u.name]; })), x.head, 'head') +
       sel('da' + i, T('dept.head_approval', 'Head\'s approval for requests'), opts(['always', 'above_amount', 'never']), x.approval, 'approval', ' onchange="$(\'#dab' + i + '\').hidden=this.value!==\'above_amount\'"') +
-      '<div id="dab' + i + '"' + (x.approval === 'above_amount' ? '' : ' hidden') + '>' + fld('dv' + i, T('field.above', 'Above') + ' ₹ (' + T('msg.blank_limit', 'blank: the approval limits decide') + ')', x.above, ' inputmode="decimal"', 'above') +
+      '<div id="dab' + i + '"' + (x.approval === 'above_amount' ? '' : ' hidden') + '>' + fld('dv' + i, T('field.above_cap', 'Above') + ' ₹ (' + T('msg.blank_limit', 'blank: the approval limits decide') + ')', x.above, ' inputmode="decimal"', 'above') +
         '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="ds' + i + '" style="width:24px;height:24px"' + (x.stockItems ? ' checked' : '') + '>' + esc(T('dept.stock_items', 'Also for stock items')) + '</label></div>' +
       '<b>' + esc(T('dept.categories', 'Item categories it may ask for')) + '</b><span class="muted">' + esc(T('msg.none_all', 'None ticked: any category')) + '</span><span class="chips" id="dc' + i + '" role="group">' +
         d.categories.map(function (c) { return '<button type="button" data-v="' + c.id + '" class="' + (x.categories.indexOf(c.id) >= 0 ? 'on' : '') + '" onclick="this.classList.toggle(\'on\')">' + esc(c.name) + '</button>'; }).join('') + '</span>' +
@@ -2825,7 +2826,7 @@ PAGES.rfqView = function () {
     (function () { var z = x.vendors.filter(function (q) { return q.id === (S.rfqTo || (x.vendors[0] || {}).id); })[0] || {}; return '<div><b>' + esc(z.name) + '</b><br><span class="muted">' + esc([z.city, z.phone, z.email].filter(Boolean).join(' · ')) + '</span></div>'; })() +
     '<p>' + esc(T('msg.rfq_body', 'Please quote your best rates, before GST, for the items below.')) + '</p><table class="bt"><thead><tr><th>' + esc(I('item').caption) + '</th><th>' + esc(T('field.qty', 'Qty')) + '</th></tr></thead><tbody>' +
     (x.request ? x.request.lines.filter(function (l) { return l.toBuy > 0 || l.ordered; }).map(function (l) { return '<tr><td>' + esc(l.item || l.description) + '</td><td>' + (l.toBuy || l.qty) + ' ' + esc(l.uom) + '</td></tr>'; }).join('') : '') + '</tbody></table>' +
-    (x.terms ? '<p><b>' + esc(T('field.terms', 'Terms')) + ':</b> ' + esc(x.terms) + '</p>' : '') + '<p>' + esc(T('field.reply_by', 'Quotes due by')) + ' <b>' + fdate(x.replyBy) + '</b></p></div>' +
+    (x.terms ? '<p><b>' + esc(T('field.terms_short', 'Terms')) + ':</b> ' + esc(x.terms) + '</p>' : '') + '<p>' + esc(T('field.reply_by', 'Quotes due by')) + ' <b>' + fdate(x.replyBy) + '</b></p></div>' +
     '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>';
   // comparative statement
   html += (x.quotes.length ? '<button class="btn noprint" onclick="evOpen(S.rfq.id)">' + ms('balance') + esc(T('ev.title', 'Compare and choose')) + '</button>' : '') + '<div class="card noprint"><b class="row">' + ms('compare_arrows') + esc(T('field.comparative', 'Comparison by landed cost')) + '</b>' +
@@ -2919,7 +2920,7 @@ PAGES.contractForm = function () {
   var html = bar(c.no || I('contracts').caption, 'handshake', true) + '<main>' + (c.id ? '<div class="card"><div class="row"><span class="grow">' + esc(T('field.by', 'Entered by')) + ' ' + esc(c.by) + (c.activatedBy ? '<br>' + esc(T('action.activate', 'Activate')) + ': ' + esc(c.activatedBy) : '') + '</span>' + stChip(c.status) + '</div></div>' : '') +
     '<div class="card">' + sel('ct_v', T('field.vendor', 'Vendor'), [['', '—']].concat(d.vendors.filter(function (z) { return ['active', 'watch'].indexOf(z.status) >= 0 || z.id === c.vendorId; }).map(function (z) { return [z.id, z.name]; })), c.vendorId || '', 'vendor', dis) +
     '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('settings.from', 'From')) + '<input id="ct_from" type="date" data-f="valid_from" value="' + (c.from ? isoDay(c.from) : today()) + '"' + dis + '></label><label>' + esc(T('field.to', 'To')) + '<input id="ct_to" type="date" data-f="valid_to" value="' + (c.to ? isoDay(c.to) : '') + '"' + dis + '></label></div>' +
-    fld('ct_terms', T('field.terms', 'Terms'), c.terms || '', dis, 'terms') + fld('ct_esc', T('field.escalation', 'Price change clause'), c.escalation || '', dis, 'escalation_note') + '</div>' +
+    fld('ct_terms', T('field.terms_short', 'Terms'), c.terms || '', dis, 'terms') + fld('ct_esc', T('field.escalation', 'Price change clause'), c.escalation || '', dis, 'escalation_note') + '</div>' +
     '<div class="card"><b>' + esc(I('item').caption) + '</b><div id="ctlines" style="display:flex;flex-direction:column;gap:10px"></div>' +
     (edit ? '<select style="min-height:48px;border-radius:12px;font:inherit" onchange="if(this.value){S.ctLines.push({item_id:this.value,rate:\'\',min_qty:\'\',max_qty:\'\'});drawCtLines();}this.value=\'\'">' + itemOpts(d.items, '+ ' + I('item').caption) + '</select>' : '') + '</div>';
   if (edit) html += '<button class="btn" onclick="saveContract()">' + ms('check_circle') + esc(I('save').caption) + '</button>';
@@ -3040,7 +3041,7 @@ function checklistInputs(key, params) {
       (p.kind === 'pass_fail' ? pfChips(id, ['pass', 'fail']) : p.kind === 'grade' ? pfChips(id, ['good', 'acceptable', 'rejected']) : p.kind === 'yes_no' || p.kind === 'document' ? pfChips(id, ['yes', 'no'])
         : '<input id="' + id + '"' + (p.kind === 'text' ? ' style="flex:1 1 200px"' : ' inputmode="decimal" style="width:120px"') + ' class="in" aria-label="' + esc(p.parameter) + '" oninput="liveCheck(\'' + key + '\')">') +
       '<span id="' + id + '_r"></span>' +
-      (p.evidence !== 'none' ? '<input id="' + id + '_e" placeholder="' + esc(p.kind === 'document' ? T('field.document_ref', 'Document (file or reference)') : T('field.evidence', 'Photo or reading ref')) + (p.evidence === 'required' ? ' *' : '') + '" class="in" style="flex-basis:100%">' : '') + '</div>';
+      (p.evidence !== 'none' ? '<input id="' + id + '_e" placeholder="' + esc(p.kind === 'document' ? T('field.document_ref', 'Document (file or reference)') : T('field.photo_or_reading', 'Photo or reading ref')) + (p.evidence === 'required' ? ' *' : '') + '" class="in" style="flex-basis:100%">' : '') + '</div>';
   }).join('') + '</div><div id="' + key + '_sum"></div>';
 }
 function setPF(id, val) { var g = $('#' + id); g.setAttribute('data-v', val); [].forEach.call(g.children, function (b) { b.classList.toggle('on', b.getAttribute('data-x') === val); }); liveCheck(id.replace(/_\d+$/, '')); }
@@ -3084,7 +3085,7 @@ function drawReceive() {
             (l.expiry ? '<label>' + esc(T('field.expiry', 'Expiry')) + (l.shelfLife ? '' : ' *') + '<input id="ge' + i + '_' + j + '" type="date"></label>' : '') +
             (l.coa ? '<label>' + esc(T('field.coa_ref', 'CoA reference')) + '<input id="gc' + i + '_' + j + '"></label>' : '') + '</div>' : '') +
           (l.checklist ? '<b class="row" style="margin-top:6px">' + ms('checklist') + esc(T('field.checklist', 'Checklist')) + '</b>' + checklistInputs(key, l.checklist.params) : '') +
-          fld('gw' + i + '_' + j, T('field.reason', 'Why rejected'), '', '', 'reason') + '</div>';
+          fld('gw' + i + '_' + j, T('field.why_rejected', 'Why rejected'), '', '', 'reason') + '</div>';
       }).join('') + fld('gc' + i, T('field.challan', 'Challan number'), '', '', 'vendor_challan_no') + fld('gv' + i, T('field.vehicle', 'Vehicle number'), '', ' autocapitalize="characters"', 'vehicle_no') +
       '<button class="btn" onclick="receiveGoods(' + i + ')">' + ms('inventory') + esc(I('save').caption) + '</button>') + '</div>';
   }).join('') : emptyCard('task_alt', 'msg.nothing_due', 'Nothing due')) + '<div id="grnres"></div></main>';
@@ -3209,7 +3210,7 @@ function drawLab() {
       return '<div class="card" data-f="sample' + i + '"><div class="row">' + ms('science', 'color:#1D4E89;font-size:28px') + '<span class="grow"><b style="font-size:20px">' + esc(s.code) + '</b><br>' + esc(s.item) + (s.qty ? ' · ' + esc(s.qty) : '') + '</span>' + stChip(s.status) + '</div>' +
         (s.due ? '<span class="' + (s.overdue ? 'chip' : 'muted') + '"' + (s.overdue ? ' style="background:#FDE8E8;color:#9A3412"' : '') + '>' + esc(T('field.due_on', 'Due on')) + ' ' + fdate(s.due) + '</span>' : '') +
         (s.status === 'dispatched' ? fld('lc' + i, T('field.condition', 'Condition on arrival'), 'Seal intact', '', 'condition') + '<button class="btn" onclick="labReceive(' + i + ')">' + ms('move_to_inbox') + esc(T('action.receive_sample', 'Received at the lab')) + '</button>' : '') +
-        (s.status === 'at_lab' ? fld('lr' + i, T('field.reference', 'Report number'), '', '', 'report_ref') + (s.spec.length ? '<div class="list">' + s.spec.map(function (p, k) {
+        (s.status === 'at_lab' ? fld('lr' + i, T('field.report_no', 'Report number'), '', '', 'report_ref') + (s.spec.length ? '<div class="list">' + s.spec.map(function (p, k) {
           return '<div class="item"><span class="grow"><b>' + esc(p.parameter) + '</b> <span class="muted">' + esc(p.range) + '</span> ' + needChip(p) + '</span>' + (p.kind === 'number' || !p.kind ? '<input id="lv' + i + '_' + k + '" inputmode="decimal" class="in" style="width:120px" aria-label="' + esc(p.parameter) + '">'
             : '<select id="lv' + i + '_' + k + '" aria-label="' + esc(p.parameter) + '"><option value=""></option>' + (p.kind === 'grade' ? ['good', 'acceptable', 'rejected'] : ['pass', 'fail']).map(function (g) { return '<option value="' + g + '">' + esc(g === 'pass' || g === 'fail' ? opt(g) : T('grade.' + g, sentence(g))) + '</option>'; }).join('') + '</select>') + '</div>';
         }).join('') + '</div>' : sel('lvd' + i, T('field.verdict', 'Verdict'), [['pass', opt('pass')], ['fail', opt('fail')]], 'pass', 'verdict')) +
@@ -3225,7 +3226,7 @@ function drawLab() {
     (!st.enabled ? '<span class="muted">' + esc(T('msg.sampling_off', 'Random sampling is off (Settings → Sampling)')) + '</span>' : '') + '</div>';
   html += '<b class="row">' + ms('science') + esc(T('field.open_samples', 'Open samples')) + '</b>' + (d.open.length ? d.open.map(function (s, i) {
     return '<div class="card" data-f="open' + i + '"><div class="row"><span class="grow"><b>' + esc(s.code) + '</b> · ' + esc(s.item) + '<br><span class="muted">' + esc(s.vendor) + ' · ' + esc(s.grn) + ' · ' + esc(opt(s.decision)) + (s.reason ? ': ' + esc(s.reason) : '') + '</span></span>' + stChip(s.status) + '</div>' +
-      (s.status === 'to_collect' && d.canCollect ? '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.qty', 'Quantity')) + '<input id="sq' + i + '" value="' + esc(s.qty) + '"></label><label>' + esc(T('field.method', 'Method')) + '<input id="sm' + i + '"></label>' +
+      (s.status === 'to_collect' && d.canCollect ? '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.qty', 'Quantity')) + '<input id="sq' + i + '" value="' + esc(s.qty) + '"></label><label>' + esc(T('field.method_short', 'Method')) + '<input id="sm' + i + '"></label>' +
         '<label>' + esc(T('field.seal_no', 'Seal number')) + ' *<input id="ss' + i + '" data-f="seal_no"></label><label>' + esc(T('field.witness', 'Witness')) + '<input id="sw' + i + '"></label></div>' +
         '<button class="btn" onclick="labCollect(' + i + ')">' + ms('send') + esc(T('action.collect_sample', 'Sample drawn and sent')) + '</button>' : '') +
       (s.status !== 'to_collect' ? '<button class="btn ghost" onclick="labNote(\'' + s.id + '\')">' + ms('print') + esc(T('field.dispatch_note', 'Dispatch note')) + '</button>' : '') +
@@ -3287,10 +3288,10 @@ function claimAct(i, act) {
   if (act === 'settle') {
     var box = $('[data-f="claim' + i + '"]');
     box.insertAdjacentHTML('beforeend', '<div class="line">' + sel('cs_how' + i, T('field.resolution', 'Settled by'), [['credit_note', opt('credit_note')], ['replacement', opt('replacement')], ['waived', opt('waived')]], 'credit_note', 'resolution') +
-      fld('cs_note' + i, T('field.note', 'What was agreed'), '', '', 'note') + '<button class="btn" onclick="claimSettle(' + i + ')">' + ms('task_alt') + esc(I('save').caption) + '</button></div>');
+      fld('cs_note' + i, T('field.agreed_what', 'What was agreed'), '', '', 'note') + '<button class="btn" onclick="claimSettle(' + i + ')">' + ms('task_alt') + esc(I('save').caption) + '</button></div>');
     return;
   }
-  if (act !== 'send') { var n = ask(T('field.note', 'What was agreed')); if (n === null) return; p.note = n; }
+  if (act !== 'send') { var n = ask(T('field.agreed_what', 'What was agreed')); if (n === null) return; p.note = n; }
   call('claims.act', p, function () { PAGES.claims(); });
 }
 function claimSettle(i) { var c = S.cl[i]; call('claims.act', { id: c.id, version: c.version, act: 'settle', resolution: v('cs_how' + i), note: v('cs_note' + i) }, function () { PAGES.claims(); toast(opt('settled'), 'task_alt'); }); }
@@ -3312,9 +3313,9 @@ PAGES.disputeView = function () {
     (d.status === 'resolved' ? '<div class="banner good">' + ms('verified', 'font-size:26px') + '<span>' + esc(opt(d.resolution)) + (d.creditNote ? ' ' + esc(d.creditNote) + ' · ' + money(d.creditAmount) : '') + ' · ' + esc(d.resolvedBy) + ' ' + fdate(d.resolvedOn) + '</span></div>' : '') + '</div>' +
     '<div class="card list"><b>' + esc(T('field.correspondence', 'What the vendor said')) + '</b>' + (d.notes.length ? d.notes.map(function (n) { return '<div class="item">' + ms({ phone: 'call', email: 'mail', whatsapp: 'chat', letter: 'description', meeting: 'groups' }[n.channel] || 'chat') + '<span class="grow">' + esc(n.note) + '<br><span class="muted">' + fdate(n.on) + ' · ' + esc(n.by) + '</span></span></div>'; }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') +
     (d.canNote && d.status !== 'resolved' ? '<div class="row wrap">' + sel('dn_ch', T('field.channel', 'How'), ['phone', 'email', 'whatsapp', 'letter', 'meeting'].map(function (c) { return [c, opt(c)]; }), 'phone', 'channel') + '<input id="dn_note" placeholder="' + esc(T('action.log_note', 'Log what the vendor said')) + '" class="in" style="flex:2" data-f="note"><button class="btn" style="min-height:44px" onclick="disputeNote()">' + ms('add') + '</button></div>' : '') + '</div>' +
-    (d.canResolve ? '<div class="card"><b>' + esc(T('action.resolve', 'Resolve')) + '</b>' + sel('dr_how', T('field.resolution', 'How'), [['credit_note', opt('credit_note')], ['revised_bill', opt('revised_bill')]].concat(d.qtyIssue ? [] : [['accepted', T('action.release', 'Accept the difference')]]), 'credit_note', 'resolution', ' onchange="$(\'#dr_cnw\').hidden=this.value!==\'credit_note\'"') +
+    (d.canResolve ? '<div class="card"><b>' + esc(T('action.resolve', 'Resolve')) + '</b>' + sel('dr_how', T('field.how', 'How'), [['credit_note', opt('credit_note')], ['revised_bill', opt('revised_bill')]].concat(d.qtyIssue ? [] : [['accepted', T('action.release', 'Accept the difference')]]), 'credit_note', 'resolution', ' onchange="$(\'#dr_cnw\').hidden=this.value!==\'credit_note\'"') +
       '<div id="dr_cnw">' + fld('dr_cn', T('field.credit_note_no', 'Vendor\'s credit note number'), '', '', 'credit_note_no') + '<span class="muted">' + esc(T('msg.cn_help', 'The bill is posted as it should have been: quantity no more than accepted, the order rate and GST')) + '</span></div>' +
-      fld('dr_why', T('field.reason', 'What was agreed'), '', '', 'reason') + '<button class="btn" onclick="disputeResolve()">' + ms('gavel') + esc(T('action.resolve', 'Resolve')) + '</button></div>' : '') + '</main>';
+      fld('dr_why', T('field.agreed_what', 'What was agreed'), '', '', 'reason') + '<button class="btn" onclick="disputeResolve()">' + ms('gavel') + esc(T('action.resolve', 'Resolve')) + '</button></div>' : '') + '</main>';
 };
 function disputeNote() { call('disputes.note', { id: S.dsp.id, channel: v('dn_ch'), note: v('dn_note') }, function (d) { S.dsp = d; PAGES.disputeView(); }); }
 function disputeResolve() { call('disputes.resolve', { id: S.dsp.id, version: S.dsp.version, resolution: v('dr_how'), credit_note_no: v('dr_cn'), reason: v('dr_why') }, function (d) { S.dsp = d; PAGES.disputeView(); toast(opt('resolved'), 'gavel'); }); }
@@ -3424,7 +3425,7 @@ PAGES.scoreVendor = function () {
   var d = S.scv;
   $('#app').innerHTML = bar(d.vendor, 'leaderboard', true) + '<main><div class="card"><b>' + esc(d.vendor) + '</b> ' + stChip(d.status) +
     '<div style="display:flex;align-items:flex-end;gap:6px;height:140px;margin-top:8px">' + d.history.map(function (h) { var c = h.composite || 0; return '<div style="flex:1;text-align:center"><div style="height:' + Math.max(4, c) + 'px;background:' + (c >= 90 ? '#2F6B27' : c >= 70 ? '#B45309' : '#9A1C1C') + ';border-radius:6px 6px 0 0" title="' + c + '"></div><span class="muted" style="font-size:12px">' + esc(h.period.slice(5)) + '<br>' + (h.composite == null ? '—' : Math.round(c)) + '</span></div>'; }).join('') + '</div></div>' +
-    '<div class="card list"><b>' + esc(T('field.reviews', 'Reviews')) + '</b>' + (d.reviews.length ? d.reviews.map(function (r) { return '<div class="item"><span class="grow">' + fdate(r.opened) + ' · ' + esc(r.reason) + (r.outcome ? '<br><span class="muted">' + esc(opt(r.outcome)) + ': ' + esc(r.action) + ' · ' + esc(r.closedBy) + '</span>' : '') + '</span>' + stChip(r.status) + '</div>'; }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
+    '<div class="card list"><b>' + esc(T('field.reviews_all', 'Reviews')) + '</b>' + (d.reviews.length ? d.reviews.map(function (r) { return '<div class="item"><span class="grow">' + fdate(r.opened) + ' · ' + esc(r.reason) + (r.outcome ? '<br><span class="muted">' + esc(opt(r.outcome)) + ': ' + esc(r.action) + ' · ' + esc(r.closedBy) + '</span>' : '') + '</span>' + stChip(r.status) + '</div>'; }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
 };
 
 /* ---------------- registers ---------------- */
@@ -3453,7 +3454,7 @@ function regFilters(r, d, f) {
   if (has('days')) parts.push('<label>' + esc(T('field.days', 'Days')) + '<input id="rf_days" inputmode="numeric" value="' + esc(f.days || '') + '"></label>');
   if (has('item')) parts.push(pick('rf_item', T('field.item', 'Item'), d.items || [], f.item));
   if (has('loc')) parts.push(pick('rf_loc', T('field.place', 'Place'), d.places || [], f.loc));
-  if (has('cat')) parts.push(pick('rf_cat', T('field.category', 'Category'), d.categories || [], f.cat));
+  if (has('cat')) parts.push(pick('rf_cat', T('field.category_name', 'Category'), d.categories || [], f.cat));
   return '<div class="prices" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + parts.join('') + '</div>';
 }
 function regApply() {
@@ -3494,7 +3495,7 @@ PAGES.checklists = function () {
   if (!S.cklEdit) {
     html += vers.length ? vers.map(function (x) {
       return '<div class="card"><div class="row"><b class="grow">v' + x.version + ' · ' + esc(T('settings.from', 'From')) + ' ' + fdate(x.from) + '</b>' + (x.current ? '<span class="chip on">' + esc(T('field.in_force', 'In force')) + '</span>' : stChip(x.status === 'active' && new Date(x.from) > new Date() ? 'scheduled' : x.status)) + '</div>' +
-        '<div style="overflow-x:auto"><table class="rg"><thead><tr><th>' + esc(T('field.parameter', 'Check')) + '</th><th>' + esc(T('field.range', 'Range')) + '</th><th>' + esc(T('field.mandatory_q', 'Mandatory or optional')) + '</th><th>' + esc(T('field.method', 'Method')) + '</th></tr></thead><tbody>' +
+        '<div style="overflow-x:auto"><table class="rg"><thead><tr><th>' + esc(T('field.parameter', 'Check')) + '</th><th>' + esc(T('field.range', 'Range')) + '</th><th>' + esc(T('field.mandatory_q', 'Mandatory or optional')) + '</th><th>' + esc(T('field.method_short', 'Method')) + '</th></tr></thead><tbody>' +
         x.params.map(function (p) { return '<tr><td>' + esc(p.parameter) + '</td><td>' + esc(p.range) + '</td><td>' + esc(opt(p.mandatory ? 'mandatory' : 'optional')) + '</td><td>' + esc([p.method, p.sample, p.evidence !== 'none' ? opt(p.evidence) + ' ' + T('field.evidence_short', 'evidence') : ''].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     }).join('') : emptyCard('checklist', 'msg.none', 'Nothing yet');
     if (d.canEdit) html += '<button class="btn" onclick="editChecklist()">' + ms('add_circle') + esc(T('field.new_version', 'New version')) + '</button>';
@@ -3522,7 +3523,7 @@ function drawCkRows() {
     return '<div class="line" data-f="p' + i + '"><div class="row"><input value="' + esc(p.parameter) + '" placeholder="' + esc(T('field.parameter', 'Check')) + '" aria-label="' + esc(T('field.parameter', 'Check')) + '" class="grow inl" oninput="ckSet(' + i + ',\'parameter\',this.value)">' +
       '<button class="iconbtn" aria-label="' + esc(I('cancel').caption) + '" onclick="S.cklEdit.params.splice(' + i + ',1);drawCkRows()">' + ms('delete', 'color:#9A3412') + '</button></div>' +
       '<div class="prices">' + pick('kind', T('field.value_kind', 'Value'), ['number', 'pass_fail', 'grade']) + (p.kind !== 'number' ? '' : inp('min', 'Min', ' inputmode="decimal"') + inp('max', 'Max', ' inputmode="decimal"') + inp('goodMin', T('field.good_from', 'Good from'), ' inputmode="decimal"') + inp('goodMax', T('field.good_to', 'Good up to'), ' inputmode="decimal"') + inp('target', T('field.target', 'Target'), ' inputmode="decimal"') + inp('unit', T('field.unit', 'Unit'))) +
-      needPick(p.mandatory !== false, 'ckSet(' + i + ',\'mandatory\',this.value===\'yes\')') + pick('evidence', T('field.evidence_short', 'Evidence'), ['none', 'optional', 'required']) + inp('method', T('field.method', 'Method')) + inp('sample', T('field.sample_size', 'Sample size')) + '</div></div>';
+      needPick(p.mandatory !== false, 'ckSet(' + i + ',\'mandatory\',this.value===\'yes\')') + pick('evidence', T('field.evidence_cap', 'Evidence'), ['none', 'optional', 'required']) + inp('method', T('field.method_short', 'Method')) + inp('sample', T('field.sample_size', 'Sample size')) + '</div></div>';
   }).join('');
 }
 function saveChecklist() {
@@ -3655,7 +3656,7 @@ PAGES.landedForm = function () {
   var d = S.lcs, x = S.lcd, pv = S.lcPrev;
   $('#app').innerHTML = bar(T('page.landed', 'Freight and charges'), 'price_change', true) + '<main><div class="card">' +
     sel('lc_kind', T('field.charge', 'Charge'), d.kinds.map(function (k) { return [k, opt(k)]; }), x.kind, 'charge_kind') +
-    sel('lc_party', T('field.vendor', 'Billed by'), [['', '—']].concat(d.vendors.map(function (z) { return [z.id, z.name + (z.tds ? ' · TDS' : '')]; })), x.party || '', 'charge_party_id') +
+    sel('lc_party', T('field.billed_by', 'Billed by'), [['', '—']].concat(d.vendors.map(function (z) { return [z.id, z.name + (z.tds ? ' · TDS' : '')]; })), x.party || '', 'charge_party_id') +
     '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.bill_no', 'Their bill number')) + '<input id="lc_no" data-f="vendor_bill_no" value="' + esc(x.no || '') + '"></label><label>' + esc(T('field.date', 'Date')) + '<input id="lc_date" type="date" value="' + esc(x.date || '') + '"></label>' +
     '<label>' + esc(T('field.amount', 'Amount')) + ' (₹, ' + esc(T('field.before_gst', 'before GST')) + ')<input id="lc_amount" inputmode="decimal" data-f="amount" value="' + esc(x.amount || '') + '"></label>' +
     '<label>GST<select id="lc_tax" data-f="tax_code_id">' + d.taxes.map(function (t) { return '<option value="' + t.id + '"' + (x.tax === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label></div>' +
@@ -3663,7 +3664,7 @@ PAGES.landedForm = function () {
     '<div class="card list" data-f="grnIds"><b>' + esc(T('field.for_receipts', 'For these receipts')) + '</b>' + (d.grns.length ? d.grns.map(function (g, i) {
       return '<label class="item"><input type="checkbox" id="lg' + i + '" style="width:24px;height:24px"' + (x.grns[g.id] ? ' checked' : '') + '><span class="grow"><b>' + esc(g.no) + '</b> · ' + esc(g.vendor) + '<br><span class="muted">' + fdate(g.date) + '</span></span></label>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>' +
-    '<button class="btn ghost" onclick="lcKeep();call(\'landed.preview\',lcPayload(),function(p){S.lcPrev=p;PAGES.landedForm()})">' + ms('calculate') + esc(T('action.preview', 'Work it out')) + '</button>' +
+    '<button class="btn ghost" onclick="lcKeep();call(\'landed.preview\',lcPayload(),function(p){S.lcPrev=p;PAGES.landedForm()})">' + ms('calculate') + esc(T('action.work_out', 'Work it out')) + '</button>' +
     (pv ? '<div class="card"><div style="overflow-x:auto"><table class="rg"><thead><tr><th>GRN</th><th>' + esc(I('item').caption) + '</th><th class="n">' + esc(T('field.share', 'Share')) + '</th><th class="n">' + esc(T('field.to_stock', 'To stock')) + '</th><th class="n">' + esc(T('field.to_expense', 'To expense')) + '</th>' + (pv.held ? '<th class="n">' + esc(T('field.held_inspection', 'Held until inspection')) + '</th>' : '') + '</tr></thead><tbody>' +
       pv.lines.map(function (l) { return '<tr><td>' + esc(l.grn) + '</td><td>' + esc(l.item) + '</td><td class="n">' + money(l.amount) + '</td><td class="n">' + money(l.toStock) + '</td><td class="n">' + money(l.toExpense) + '</td>' + (pv.held ? '<td class="n">' + money(l.held || 0) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' +
       (pv.held ? '<p class="muted">' + ms('hourglass_top') + esc(T('msg.held_inspection', 'Goods still waiting for inspection: their share is held and moves to stock (accepted) or to freight inward (rejected) when they are decided')) + '</p>' : '') +
@@ -3697,7 +3698,7 @@ PAGES.jobForm = function () {
   $('#app').innerHTML = bar(T('action.send_material', 'Send material'), 'precision_manufacturing', true) + '<main><div class="card">' +
     sel('jw_party', T('field.job_worker', 'Job worker'), [['', '—']].concat(d.workers.map(function (w) { return [w.id, w.name]; })), x.party || '', 'partyId', ' onchange="jwKeep();S.jwd.po=\'\';PAGES.jobForm()"') +
     (orders.length ? sel('jw_po', T('field.job_order', 'Job work order'), [['', '—']].concat(orders.map(function (z) { return [z.id, z.no]; })), x.po || '', 'poId', ' onchange="jwKeep();PAGES.jobForm()"') : '') +
-    sel('jw_from', T('field.store', 'From store'), d.stores.map(function (z) { return [z.id, z.name]; }), x.from || (d.stores[0] || {}).id, 'fromLocationId') +
+    sel('jw_from', T('field.from_store', 'From store'), d.stores.map(function (z) { return [z.id, z.name]; }), x.from || (d.stores[0] || {}).id, 'fromLocationId') +
     fld('jw_process', T('field.process', 'Work to be done'), x.process || '', '', 'process') +
     '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="jw_veh" value="' + esc(x.veh || '') + '" autocapitalize="characters"></label><label>e-way bill<input id="jw_eway" value="' + esc(x.eway || '') + '"></label></div></div>' +
     '<div class="card" data-f="lines"><b>' + esc(T('field.material', 'Material sent')) + '</b>' + x.lines.map(function (l, i) {
@@ -3726,8 +3727,8 @@ PAGES.jobView = function () {
     '<p style="margin-top:24px">' + esc(T('msg.received_by_worker', 'Received by the job worker')) + ': ____________________</p></div>' +
     '<div class="row noprint">' + stChip(d.status) + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
     (d.canTakeBack ? '<div class="card noprint"><b>' + esc(T('action.take_back', 'Take back')) + '</b>' + d.lines.filter(function (l) { return l.left > 0; }).map(function (l, i) {
-      return '<div class="line" data-f="back_' + i + '"><b>' + esc(l.item) + '</b> <span class="muted">' + esc(T('field.still_out', 'Still out')) + ' ' + l.left + '</span><div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.back_unused', 'Back unused')) + '<input id="jb' + i + '" inputmode="decimal" data-l="' + l.id + '"></label><label>' + esc(T('field.lost', 'Lost in process')) + '<input id="js' + i + '" inputmode="decimal"></label></div></div>';
-    }).join('') + fld('jb_why', T('field.reason', 'Why material was lost'), '', '', 'reason') + '<button class="btn" onclick="takeBack()">' + ms('assignment_return') + esc(I('save').caption) + '</button></div>' : '') + '</main>';
+      return '<div class="line" data-f="back_' + i + '"><b>' + esc(l.item) + '</b> <span class="muted">' + esc(T('field.still_out', 'Still out')) + ' ' + l.left + '</span><div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.back_unused', 'Back unused')) + '<input id="jb' + i + '" inputmode="decimal" data-l="' + l.id + '"></label><label>' + esc(T('field.lost_process', 'Lost in process')) + '<input id="js' + i + '" inputmode="decimal"></label></div></div>';
+    }).join('') + fld('jb_why', T('field.why_lost', 'Why material was lost'), '', '', 'reason') + '<button class="btn" onclick="takeBack()">' + ms('assignment_return') + esc(I('save').caption) + '</button></div>' : '') + '</main>';
 };
 function takeBack() {
   var d = S.jw, lines = [];
@@ -3770,7 +3771,7 @@ PAGES.creditForm = function () {
       var y = x.lines[l.id] || {};
       return '<div class="line" data-f="line' + i + '"><b>' + esc(l.item) + '</b><span class="muted">' + esc(T('field.billed', 'Billed')) + ' ' + l.qty + ' × ' + money(l.rate) + ' · GST ' + l.gst + '%</span>' +
         '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.qty', 'Quantity')) + '<input id="cq' + i + '" inputmode="decimal" data-f="qty_' + i + '" value="' + esc(y.qty || '') + '"></label>' +
-        '<label>' + esc(priceOnly ? T('msg.rate_diff', 'Less per unit') : T('field.rate', 'Rate')) + '<input id="cr' + i + '" inputmode="decimal" data-f="rate_' + i + '" value="' + esc(y.rate != null ? y.rate : (priceOnly ? '' : l.rate)) + '"></label></div></div>';
+        '<label>' + esc(priceOnly ? T('msg.less_per_unit', 'Less per unit') : T('field.rate', 'Rate')) + '<input id="cr' + i + '" inputmode="decimal" data-f="rate_' + i + '" value="' + esc(y.rate != null ? y.rate : (priceOnly ? '' : l.rate)) + '"></label></div></div>';
     }).join('') + '</div><div class="card">' + fld('cn_note', T('field.reason', 'Why'), x.note || '', '', 'note') +
       (b.gstOk ? chk('cn_gst', T('msg.reduce_gst', 'Reduce output GST (the customer reverses the input tax)'), x.gst !== false, '') : '<div class="banner">' + ms('event_busy', 'font-size:24px') + '<span>' + esc(T('msg.gst_time_barred', 'GST time limit passed for this bill: the note reduces the value only')) + ' (' + fdate(b.gstBy) + ')</span></div>') +
       '<button class="btn" onclick="saveCredit()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>' : '') + '</main>';
@@ -3787,7 +3788,7 @@ PAGES.creditView = function () {
       if (!l.back) return '';
       return '<div class="line" data-f="back_' + i + '"><b>' + esc(l.item) + '</b> <span class="muted">' + esc(T('field.expected', 'Expected')) + ' ' + l.qty + '</span>' +
         '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.received', 'Received')) + '<input id="kq' + i + '" inputmode="decimal" value="' + l.qty + '" data-f="qty_' + i + '"></label>' +
-        '<label>' + esc(T('field.condition', 'Condition')) + '<select id="kc' + i + '" data-f="condition_' + i + '"><option value="good">' + esc(opt('good')) + '</option><option value="damaged">' + esc(opt('damaged')) + '</option></select></label></div>' +
+        '<label>' + esc(T('field.condition_short', 'Condition')) + '<select id="kc' + i + '" data-f="condition_' + i + '"><option value="good">' + esc(opt('good')) + '</option><option value="damaged">' + esc(opt('damaged')) + '</option></select></label></div>' +
         (d.holdMode === 'quarantine' || (d.holdMode === 'choose' && !d.canChoose) ? '<span class="muted">' + ms('shield', 'font-size:16px') + ' ' + esc(T('msg.quarantine', 'Held in quarantine until someone decides')) + '</span>' :
         (d.holdMode === 'choose' ? sel('kh' + i, T('field.goes_to', 'Goes to'), [['quarantine', T('opt.quarantine', 'Quarantine')], ['store', T('field.store', 'Store')]], 'quarantine', 'hold_' + i) : '') +
         sel('kl' + i, T('field.store', 'Store'), d.locations.map(function (z) { return [z.id, z.name]; }), (d.locations[0] || {}).id, 'location_' + i)) + '</div>';
@@ -3798,7 +3799,7 @@ PAGES.creditView = function () {
     '<table><thead><tr><th>' + esc(I('item').caption) + '</th><th>HSN</th><th class="n">' + esc(T('field.qty', 'Qty')) + '</th><th class="n">' + esc(T('field.rate', 'Rate')) + '</th><th class="n">' + esc(T('field.value', 'Value')) + '</th><th class="n">GST</th></tr></thead><tbody>' +
     d.lines.map(function (l) { return '<tr><td>' + esc(l.item) + (l.received != null ? '<br><span class="muted">' + esc(T('field.received', 'Received')) + ' ' + l.received + (l.condition ? ' · ' + esc(opt(l.condition)) : '') + (l.location ? ' · ' + esc(l.location) : '') + '</span>' : '') + '</td><td>' + esc(l.hsn || '') + '</td><td class="n">' + l.qty + '</td><td class="n">' + money(l.rate) + '</td><td class="n">' + money(l.taxable) + '</td><td class="n">' + money(l.tax) + '</td></tr>'; }).join('') +
     '<tr class="tot"><td colspan="4"><b>' + esc(T('field.total_short', 'Total')) + '</b></td><td class="n">' + money(d.taxable) + '</td><td class="n">' + money(d.tax) + '</td></tr></tbody></table>' +
-    '<p><b>' + esc(T('field.total_short', 'Total')) + ' ' + money(d.total) + '</b> · ' + esc(d.note) + '</p><p class="muted">' + esc(T('field.raised_by', 'Raised by')) + ' ' + esc(d.raisedBy || '') + (d.receivedBy ? ' · ' + esc(T('action.count_in', 'Counted in')) + ': ' + esc(d.receivedBy) : '') + (d.postedBy ? ' · ' + esc(T('action.post', 'Post')) + ': ' + esc(d.postedBy) : '') + '</p></div>' +
+    '<p><b>' + esc(T('field.total_short', 'Total')) + ' ' + money(d.total) + '</b> · ' + esc(d.note) + '</p><p class="muted">' + esc(T('field.raised_by', 'Raised by')) + ' ' + esc(d.raisedBy || '') + (d.receivedBy ? ' · ' + esc(T('action.counted_in', 'Counted in')) + ': ' + esc(d.receivedBy) : '') + (d.postedBy ? ' · ' + esc(T('action.post', 'Post')) + ': ' + esc(d.postedBy) : '') + '</p></div>' +
     '<div class="row noprint">' + stChip(d.status) + (d.goods !== 'not_needed' && d.status === 'draft' ? '<span class="chip">' + esc(opt(d.goods)) + '</span>' : '') + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
     (d.canPost ? '<button class="btn noprint" onclick="call(\'credit.post\',{id:S.cn.id,version:S.cn.version},function(x){S.cn=x;PAGES.creditView();toast(stText(x.status),\'receipt_long\')})">' + ms('task_alt') + esc(T('action.post', 'Post')) + '</button>' : '') +
     (d.canCancel ? '<button class="btn ghost noprint" onclick="var w=ask(T(\'field.reason\',\'Why\'));if(w!==null)call(\'credit.cancel\',{id:S.cn.id,version:S.cn.version,reason:w},function(x){S.cn=x;PAGES.creditView()})">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') + '</main>';
@@ -3837,7 +3838,7 @@ function drawBounces() {
 }
 function bounceForm(i) {
   var g = S.bo.cheques[i].group;
-  $('#bf' + i).innerHTML = '<div class="line">' + fld('bo_why' + i, T('field.reason', 'Reason on the return memo'), g ? g.reason : '', '', 'reason') +
+  $('#bf' + i).innerHTML = '<div class="line">' + fld('bo_why' + i, T('field.memo_reason', 'Reason on the return memo'), g ? g.reason : '', '', 'reason') +
     '<div class="prices" style="grid-template-columns:1fr 1fr' + (g ? '' : ' 1fr') + '"><label>' + esc(T('field.date', 'Date')) + '<input id="bo_on' + i + '" type="date" value="' + isoDay(new Date()) + '"></label>' +
     (g ? '' : '<label>' + esc(T('field.charge_customer', 'Charge the customer')) + '<input id="bo_ch' + i + '" inputmode="decimal"></label>') + '<label>' + esc(T('field.bank_charges', 'Bank\'s charges')) + '<input id="bo_bk' + i + '" inputmode="decimal"></label></div>' +
     '<button class="btn" onclick="doBounce(' + i + ')">' + ms('money_off') + esc(I('save').caption) + '</button></div>';
@@ -3924,7 +3925,7 @@ function drawDispose() {
         (l.late ? '<span class="chip" style="background:var(--bad-bg);color:var(--bad)">' + esc(opt('overdue')) + '</span>' : '') + '</div>' +
         (l.inspection ? '<span class="muted">' + ms('fact_check', 'font-size:16px') + ' ' + esc(T('page.checks', 'Check')) + ': ' + esc(opt(l.inspection.result)) + ' · ' + esc(l.inspection.by) + '</span>' : '') +
         (d.canDecide ? '<button class="btn ghost" onclick="disposeForm(' + i + ')">' + ms('rule') + esc(T('action.decide', 'Decide')) + '</button><div id="dfm' + i + '"></div>' : '') + '</div>';
-    }).join('') : '<div class="card" style="align-items:center;padding:32px">' + ms('task_alt', 'font-size:56px;color:#2F6B27') + '<b>' + esc(T('msg.none', 'Nothing waiting')) + '</b></div>') + '</main>';
+    }).join('') : '<div class="card" style="align-items:center;padding:32px">' + ms('task_alt', 'font-size:56px;color:#2F6B27') + '<b>' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</b></div>') + '</main>';
 }
 function checkFields(cl, prefix) {
   if (!cl) return '';
@@ -3946,7 +3947,7 @@ function disposeForm(i) {
   S.dpRows = [{ action: 'restock', qty: l.left }];
   var draw = function () {
     $('#dfm' + i).innerHTML = (l.checklist && !l.inspection ? checkFields(l.checklist, 'rk' + i + '_') : '') + S.dpRows.map(function (r, k) {
-      return '<div class="line" data-f="action_' + k + '"><div class="prices" style="grid-template-columns:1fr 90px"><label>' + esc(T('action.decide', 'Decision')) + '<select id="da' + k + '" onchange="S.dpRows[' + k + '].action=this.value;disposeForm.redraw()">' +
+      return '<div class="line" data-f="action_' + k + '"><div class="prices" style="grid-template-columns:1fr 90px"><label>' + esc(T('field.decision', 'Decision')) + '<select id="da' + k + '" onchange="S.dpRows[' + k + '].action=this.value;disposeForm.redraw()">' +
         acts.map(function (a) { return '<option value="' + a + '"' + (r.action === a ? ' selected' : '') + '>' + esc(opt(a)) + '</option>'; }).join('') + '</select></label>' +
         '<label>' + esc(T('field.qty', 'Qty')) + '<input id="dq' + k + '" inputmode="decimal" value="' + (r.qty || '') + '" onchange="S.dpRows[' + k + '].qty=this.value"></label></div>' +
         (r.action === 'restock' ? sel('dt' + k, T('field.store', 'Store'), d.stores.map(function (s) { return [s.id, s.name]; }), r.to || (d.stores[0] || {}).id, 'to_' + k, ' onchange="S.dpRows[' + k + '].to=this.value"') : '') +
@@ -3991,7 +3992,7 @@ function drawFreightForm() {
     sel('fr_tds', 'TDS', opts(['declaration', 'deducted', 'not_applicable']), 'declaration', 'tds_mode') +
     sel('fr_mode', T('field.mode', 'Paid by'), opts(['cash', 'upi', 'neft_rtgs', 'cheque']), 'cash', 'mode') +
     sel('fr_bank', T('field.paid_from', 'Paid from'), d.banks.map(function (b) { return [b.id, b.name]; }), (d.banks.filter(function (b) { return b.kind === 'cash'; })[0] || d.banks[0] || {}).id, 'bank_account_id') +
-    fld('fr_ref', T('field.reference', 'Payment reference'), '', '', 'reference') + fld('fr_doc', T('field.receipt_photo', 'Transporter\'s receipt (file or reference)'), '', '', 'receipt_document_ref') +
+    fld('fr_ref', T('field.payment_ref', 'Payment reference'), '', '', 'reference') + fld('fr_doc', T('field.receipt_photo', 'Transporter\'s receipt (file or reference)'), '', '', 'receipt_document_ref') +
     fld('fr_note', T('field.remark', 'Remark'), '', '', 'note') +
     '<span class="muted" style="grid-column:1/-1">' + esc(T('msg.freight_cash', 'Cash to one transporter in a day: at most ')) + money(d.cashLimit) + '</span></div>' +
     '<button class="btn" onclick="doFreight()">' + ms('payments') + esc(T('action.pay_freight', 'Pay freight')) + '</button></main>';
@@ -4005,9 +4006,9 @@ function doFreight() {
 PAGES.freightView = function () {
   var f = S.fr;
   $('#app').innerHTML = bar(f.no, 'airport_shuttle', true) + '<main><div class="card"><div class="sum">' +
-    [[T('field.transporter', 'Transporter'), f.transporter], ['LR', f.lr + (f.lrDate ? ' · ' + fdate(f.lrDate) : '')], [T('field.vehicle', 'Vehicle'), f.vehicle], [I('receive').caption, f.grn + ' · ' + f.vendor], [T('field.freight_terms', 'Freight'), opt(f.terms)],
-     [T('field.freight_amount', 'Freight'), money(f.amount)], ['GST', opt(f.gstMode) + (f.gst ? ' ' + money(f.gst) : '')], ['TDS', opt(f.tdsMode) + (f.tds ? ' ' + money(f.tds) : '')], [T('field.paid', 'Paid'), money(f.paid) + ' · ' + opt(f.mode) + (f.reference ? ' ' + f.reference : '')],
-     [T('field.to_stock', 'Added to stock value'), money(f.toStock)], [T('field.to_expense', 'To freight inward'), money(f.toExpense)]].concat(f.held ? [[T('field.held_inspection', 'Held until inspection'), money(f.held)]] : []).concat([[T('field.by', 'By'), f.by]]).map(function (r) { return '<span class="muted">' + esc(r[0]) + '</span><span>' + esc(r[1] || '') + '</span>'; }).join('') +
+    [[T('field.transporter_short', 'Transporter'), f.transporter], ['LR', f.lr + (f.lrDate ? ' · ' + fdate(f.lrDate) : '')], [T('field.vehicle', 'Vehicle'), f.vehicle], [I('receive').caption, f.grn + ' · ' + f.vendor], [T('field.freight_terms', 'Freight'), opt(f.terms)],
+     [T('field.freight', 'Freight'), money(f.amount)], ['GST', opt(f.gstMode) + (f.gst ? ' ' + money(f.gst) : '')], ['TDS', opt(f.tdsMode) + (f.tds ? ' ' + money(f.tds) : '')], [T('field.paid', 'Paid'), money(f.paid) + ' · ' + opt(f.mode) + (f.reference ? ' ' + f.reference : '')],
+     [T('field.to_stock_value', 'Added to stock value'), money(f.toStock)], [T('field.to_freight_in', 'To freight inward'), money(f.toExpense)]].concat(f.held ? [[T('field.held_inspection', 'Held until inspection'), money(f.held)]] : []).concat([[T('field.by_short', 'By'), f.by]]).map(function (r) { return '<span class="muted">' + esc(r[0]) + '</span><span>' + esc(r[1] || '') + '</span>'; }).join('') +
     '</div>' + (f.held ? '<p class="muted">' + ms('hourglass_top') + esc(T('msg.held_inspection', 'Goods still waiting for inspection: their share is held and moves to stock (accepted) or to freight inward (rejected) when they are decided')) + '</p>' : '') + '</div></main>';
 };
 
@@ -4026,7 +4027,7 @@ function drawRefunds() {
 }
 function refundForm(i) {
   var x = S.rfo.open[i];
-  $('#rff' + i).innerHTML = '<div class="line">' + fld('rf_amt' + i, T('field.amount', 'Amount paid back'), x.left, ' inputmode="decimal"', 'amount') +
+  $('#rff' + i).innerHTML = '<div class="line">' + fld('rf_amt' + i, T('field.paid_back', 'Amount paid back'), x.left, ' inputmode="decimal"', 'amount') +
     sel('rf_mode' + i, T('field.mode', 'Paid by'), opts(['neft_rtgs', 'upi', 'cheque', 'cash']), 'neft_rtgs', 'mode') +
     sel('rf_bank' + i, T('field.paid_from', 'Paid from'), S.rfo.banks.map(function (b) { return [b.id, b.name]; }), (S.rfo.banks.filter(function (b) { return b.kind !== 'cash'; })[0] || S.rfo.banks[0] || {}).id, 'bank_account_id') +
     fld('rf_ref' + i, T('field.reference', 'Reference'), '', '', 'instrument_no') + fld('rf_why' + i, T('field.reason', 'Why'), '', '', 'reason') +
@@ -4036,8 +4037,8 @@ PAGES.refundView = function () {
   var d = S.rv;
   $('#app').innerHTML = bar(d.no, 'currency_exchange', true) + '<main><div class="bill"><div class="billhead"><b>' + esc(d.seller.name) + '</b><span>' + esc(d.seller.addr) + '</span>' + (d.seller.gstin ? '<span>GSTIN ' + esc(d.seller.gstin) + '</span>' : '') + '</div>' +
     '<h2 style="text-align:center">' + esc(T('msg.refund_title', 'REFUND VOUCHER')) + '</h2><div class="two"><div><b>' + esc(d.buyer.name) + '</b><br>' + esc(d.buyer.addr) + (d.buyer.gstin ? '<br>GSTIN ' + esc(d.buyer.gstin) : '') + '</div>' +
-    '<div><b>' + esc(d.no) + '</b> · ' + fdate(d.date) + '<br>' + esc(T('field.against', 'Against')) + ' ' + esc(d.receiptNo) + ' · ' + fdate(d.receiptDate) + '<br>' + esc(opt(d.mode)) + (d.instrument ? ' ' + esc(d.instrument) : '') + '</div></div>' +
-    '<table><tbody><tr><td>' + esc(T('field.amount', 'Paid back')) + '</td><td class="n">' + money(d.amount) + '</td></tr>' +
+    '<div><b>' + esc(d.no) + '</b> · ' + fdate(d.date) + '<br>' + esc(T('field.against_short', 'Against')) + ' ' + esc(d.receiptNo) + ' · ' + fdate(d.receiptDate) + '<br>' + esc(opt(d.mode)) + (d.instrument ? ' ' + esc(d.instrument) : '') + '</div></div>' +
+    '<table><tbody><tr><td>' + esc(T('field.paid_back', 'Paid back')) + '</td><td class="n">' + money(d.amount) + '</td></tr>' +
     (d.tax ? '<tr><td>' + esc(T('field.value', 'Value')) + '</td><td class="n">' + money(d.taxable) + '</td></tr>' + (d.cgst ? '<tr><td>CGST ' + d.rate / 2 + '%</td><td class="n">' + money(d.cgst) + '</td></tr><tr><td>SGST ' + d.rate / 2 + '%</td><td class="n">' + money(d.sgst) + '</td></tr>' : '<tr><td>IGST ' + d.rate + '%</td><td class="n">' + money(d.igst) + '</td></tr>') : '') +
     '</tbody></table><p><b>' + esc(d.words) + '</b></p><p class="muted">' + esc(d.reason) + ' · ' + esc(d.paidBy || '') + '</p></div><button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></main>';
 };
@@ -4075,7 +4076,7 @@ function doCheck() {
 PAGES.checkView = function () {
   var c = S.ck;
   $('#app').innerHTML = bar(c.checklist + ' v' + c.version, 'fact_check', true) + '<main><div class="card"><div class="row"><span class="grow"><b>' + esc(c.refNo) + '</b>' + (c.party ? ' · ' + esc(c.party) : '') + '<br><span class="muted">' + esc(opt(c.kind)) + ' · ' + esc(c.by) + ' · ' + fdate(c.at) + '</span></span>' + stChip(c.result) + '</div>' +
-    '<table class="rg"><thead><tr><th>' + esc(T('field.parameter', 'Checked')) + '</th><th>' + esc(T('field.range', 'Expected')) + '</th><th>' + esc(T('field.observed', 'Found')) + '</th><th>' + esc(T('field.result', 'Result')) + '</th></tr></thead><tbody>' +
+    '<table class="rg"><thead><tr><th>' + esc(T('field.parameter', 'Checked')) + '</th><th>' + esc(T('field.expected', 'Expected')) + '</th><th>' + esc(T('field.observed', 'Found')) + '</th><th>' + esc(T('field.result', 'Result')) + '</th></tr></thead><tbody>' +
     c.lines.map(function (l) { return '<tr><td>' + esc(l.parameter) + '</td><td>' + esc(l.range) + '</td><td>' + esc(l.observed) + (l.evidence ? '<br><span class="muted">' + esc(l.evidence) + '</span>' : '') + '</td><td>' + (l.result === 'na' ? stChip('na') : lineChip(l)) + '</td></tr>'; }).join('') + '</tbody></table>' +
     (c.note ? '<span class="muted">' + esc(c.note) + '</span>' : '') + '</div><button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></main>';
 };
@@ -4088,7 +4089,7 @@ function drawChecklistsAll() {
     (hasTile('imports') ? '<button class="btn ghost grow" onclick="S.imK=\'checklists\';go(\'imports\')">' + ms('upload_file') + esc(I('imports').caption) + '</button>' : '') + '</div>' : '') +
     '<div class="card list">' + (d.checklists.length ? d.checklists.map(function (c, i) {
       return '<button class="item" style="background:none;border-left:0;border-right:0;border-top:0;text-align:left;font:inherit;color:inherit" onclick="S.clEd=JSON.parse(JSON.stringify(S.cla.checklists[' + i + ']));go(\'checklistEdit\')"><span class="grow"><b>' + esc(c.name) + '</b> v' + c.version +
-        '<br><span class="muted">' + esc(opt(c.kind)) + ' · ' + esc(opt(c.scope)) + (c.appliesTo && c.scope !== 'all' ? ': ' + esc(c.appliesTo) : '') + ' · ' + c.params.length + ' ' + esc(T('field.points', 'points')) + (c.required ? ' · ' + esc(T('opt.required', 'Must be filled')) : '') + '</span></span></button>';
+        '<br><span class="muted">' + esc(opt(c.kind)) + ' · ' + esc(opt(c.scope)) + (c.appliesTo && c.scope !== 'all' ? ': ' + esc(c.appliesTo) : '') + ' · ' + c.params.length + ' ' + esc(T('field.points_n', 'points')) + (c.required ? ' · ' + esc(T('opt.required', 'Must be filled')) : '') + '</span></span></button>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
 }
 PAGES.checklistEdit = function () {
@@ -4097,7 +4098,7 @@ PAGES.checklistEdit = function () {
     fld('ce_name', T('field.name', 'Name'), x.name || '', '', 'name') + sel('ce_kind', T('field.event', 'When'), opts(d.kinds.filter(function (k) { return k !== 'lab'; })), x.kind, 'kind') +
     sel('ce_scope', T('field.applies_to', 'Applies to'), opts(d.scopes), x.scope, 'scope', ' onchange="clKeep();S.clEd.scope=this.value;PAGES.checklistEdit()"') +
     (x.scope === 'item' ? sel('ce_item', I('item').caption, [['', '']].concat(d.items.map(function (i) { return [i.id, i.name]; })), x.item_id, 'item_id') : '') +
-    (x.scope === 'category' ? sel('ce_cat', T('field.category', 'Category'), [['', '']].concat(d.categories.map(function (i) { return [i.id, i.name]; })), x.item_category_id, 'item_category_id') : '') +
+    (x.scope === 'category' ? sel('ce_cat', T('field.category_name', 'Category'), [['', '']].concat(d.categories.map(function (i) { return [i.id, i.name]; })), x.item_category_id, 'item_category_id') : '') +
     (x.scope === 'party' ? sel('ce_party', T('field.party', 'Party'), [['', '']].concat(d.parties.map(function (i) { return [i.id, i.name]; })), x.party_id, 'party_id') : '') +
     chk('ce_req', T('opt.required', 'Must be filled before the step finishes'), x.required) + fld('ce_from', T('field.effective_from', 'From'), x.effective_from || isoDay(new Date()), ' type="date"', 'effective_from') + '</div>' +
     '<div class="card"><b style="grid-column:1/-1">' + esc(T('field.points', 'What is checked')) + '</b><div id="ce_params" data-f="params" style="grid-column:1/-1;display:flex;flex-direction:column;gap:10px">' + x.params.map(function (p, j) {
@@ -4107,7 +4108,7 @@ PAGES.checklistEdit = function () {
         (p.kind === 'number' ? '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>Min<input id="cmn' + j + '" inputmode="decimal" value="' + esc(p.min == null ? '' : p.min) + '"></label><label>Max<input id="cmx' + j + '" inputmode="decimal" value="' + esc(p.max == null ? '' : p.max) + '"></label><label>' + esc(T('field.unit', 'Unit')) + '<input id="cu' + j + '" value="' + esc(p.unit || '') + '"></label>' +
           '<label>' + esc(T('field.good_from', 'Good from')) + '<input id="cgn' + j + '" inputmode="decimal" value="' + esc(p.goodMin == null ? '' : p.goodMin) + '"></label><label>' + esc(T('field.good_to', 'Good up to')) + '<input id="cgx' + j + '" inputmode="decimal" value="' + esc(p.goodMax == null ? '' : p.goodMax) + '"></label>' +
           '<label>' + esc(T('field.target', 'Target')) + '<input id="ctg' + j + '" inputmode="decimal" value="' + esc(p.target == null ? '' : p.target) + '"></label></div>' : '') +
-        '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>' + esc(T('field.method', 'How it is checked')) + '<input id="cm' + j + '" value="' + esc(p.method || '') + '"></label><label>' + esc(T('field.sample_size', 'Sample size')) + '<input id="csm' + j + '" value="' + esc(p.sample == null ? '' : p.sample) + '"></label><label>' + esc(T('field.evidence', 'Photo or document')) + '<select id="ce' + j + '">' +
+        '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>' + esc(T('field.method', 'How it is checked')) + '<input id="cm' + j + '" value="' + esc(p.method || '') + '"></label><label>' + esc(T('field.sample_size', 'Sample size')) + '<input id="csm' + j + '" value="' + esc(p.sample == null ? '' : p.sample) + '"></label><label>' + esc(T('field.photo_or_doc', 'Photo or document')) + '<select id="ce' + j + '">' +
         [['none', T('opt.evidence_none', 'Not needed')], ['optional', T('opt.optional', 'Optional')], ['required', T('opt.required_short', 'Required')]].map(function (k) { return '<option value="' + k[0] + '"' + ((p.evidence || 'none') === k[0] ? ' selected' : '') + '>' + esc(k[1]) + '</option>'; }).join('') + '</select></label></div></div>';
     }).join('') + '</div><button class="btn ghost" style="grid-column:1/-1" onclick="clKeep();S.clEd.params.push({mandatory:true,kind:\'yes_no\'});PAGES.checklistEdit()">' + ms('add') + esc(T('action.add_point', 'Add a point')) + '</button></div>' +
     (d.canEdit ? '<div class="row">' + (x.id ? '<button class="btn ghost grow" onclick="call(\'checklists.retire\',{id:S.clEd.id},function(r){S.cla=r;S.stack.pop();go(\'checklistsAll\')})">' + ms('archive') + esc(T('action.retire', 'Retire')) + '</button>' : '') +
@@ -4343,7 +4344,7 @@ function drawGroupReport() {
 PAGES.branches = function () { call('branches.list', {}, function (d) { S.brd = d; drawBranches(); }); };
 function drawBranches() {
   var d = S.brd;
-  $('#app').innerHTML = bar(T('page.branches', 'Branches'), 'store', true) + '<main><div class="muted">' + esc(d.company.name || '') + (d.company.pan ? ' · PAN ' + esc(d.company.pan) : '') + '</div><div class="card list">' + d.branches.map(function (b) {
+  $('#app').innerHTML = bar(T('page.branches_short', 'Branches'), 'store', true) + '<main><div class="muted">' + esc(d.company.name || '') + (d.company.pan ? ' · PAN ' + esc(d.company.pan) : '') + '</div><div class="card list">' + d.branches.map(function (b) {
     return '<div class="item"><span class="grow"><b>' + esc(b.name) + '</b><br><span class="muted">' + esc(opt(b.branch_type)) + ' · ' + esc(b.city) + ', ' + esc(b.stateName) + (b.gstin ? ' · GSTIN ' + esc(b.gstin) : '') + (b.closed_on ? ' · ' + esc(T('field.closed', 'Closed')) + ' ' + fdate(b.closed_on) : '') + '</span></span>' +
       (d.canEdit ? '<button class="mini" onclick="branchForm(\'' + b.id + '\')">' + ms('edit', 'font-size:18px') + esc(I('edit').caption) + '</button>' : '') + '</div>';
   }).join('') + '</div>' + (d.canEdit ? '<button class="btn" onclick="branchForm(\'\')">' + ms('add_circle') + esc(I('new').caption) + '</button>' : '') + '<div id="brf"></div></main>';
@@ -4353,7 +4354,7 @@ function branchForm(id) {
   $('#brf').innerHTML = '<div class="card">' + fld('bf_name', T('field.name', 'Name'), b.name || '', '', 'name') + sel('bf_type', T('field.type', 'Type'), opts(d.types), b.branch_type, 'branch_type') +
     fld('bf_gst', 'GSTIN', b.gstin || '', ' autocapitalize="characters"', 'gstin') + fld('bf_a1', T('field.address', 'Address'), b.address_line1 || '', '', 'address_line1') + fld('bf_city', T('field.city', 'City'), b.city || '', '', 'city') +
     sel('bf_state', T('field.state', 'State'), [['', '']].concat(d.states.map(function (s) { return [s.code, s.code + ' ' + s.name]; })), b.state_code || '', 'state_code') + fld('bf_pin', T('field.pin', 'PIN code'), b.pin_code || '', ' inputmode="numeric"', 'pin_code') +
-    fld('bf_ph', T('field.phone', 'Phone'), b.phone || '', '', 'phone') + fld('bf_em', T('field.email', 'Email'), b.email || '', '', 'email') + fld('bf_cl', T('field.closed', 'Closed on'), b.closed_on ? isoDay(b.closed_on) : '', ' type="date"', 'closed_on') +
+    fld('bf_ph', T('field.phone', 'Phone'), b.phone || '', '', 'phone') + fld('bf_em', T('field.email', 'Email'), b.email || '', '', 'email') + fld('bf_cl', T('field.closed_on', 'Closed on'), b.closed_on ? isoDay(b.closed_on) : '', ' type="date"', 'closed_on') +
     '<button class="btn" style="grid-column:1/-1" onclick="call(\'branches.save\',{id:S.brE.id||null,version:S.brE.version,name:v(\'bf_name\'),branch_type:v(\'bf_type\'),gstin:v(\'bf_gst\'),address_line1:v(\'bf_a1\'),city:v(\'bf_city\'),state_code:v(\'bf_state\'),pin_code:v(\'bf_pin\'),phone:v(\'bf_ph\'),email:v(\'bf_em\'),closed_on:v(\'bf_cl\')},function(x){S.brd=x;drawBranches();toast(T(\'msg.saved\',\'Saved\'),\'store\')})">' + ms('save') + esc(I('save').caption) + '</button></div>';
   $('#brf').scrollIntoView();
 }
@@ -4376,7 +4377,7 @@ function drawImports() {
     (res ? '<div class="card" style="display:flex"><div class="row">' + (res.checked ? ms('fact_check') : ms('task_alt', 'color:#2F6B27')) + '<b class="grow">' + (res.checked ? esc(T('msg.checked', 'Checked')) : esc(T('msg.imported', 'Imported'))) + ': ' + res.ok + ' / ' + res.rows + '</b>' + (res.failed ? '<span class="chip" style="background:var(--bad-bg);color:var(--bad)">' + res.failed + ' ' + esc(T('field.with_errors', 'with errors')) + '</span>' : '') + '</div>' +
       (res.errors.length ? '<table class="rg"><thead><tr><th>' + esc(T('field.row', 'Row')) + '</th><th>' + esc(T('field.problem', 'What to correct')) + '</th></tr></thead><tbody>' + res.errors.map(function (e) { return '<tr><td>' + e.row + '</td><td>' + e.errors.map(function (x) { return esc(x.message); }).join('<br>') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
       (res.checked && res.ok ? '<button class="btn" onclick="runImport(false)">' + ms('upload') + esc(T('action.import_rows', 'Import the correct rows')) + ' (' + res.ok + ')</button>' : '') + '</div>' : '') +
-    (d.recent.length ? '<div class="card list"><b>' + esc(T('field.recent', 'Recent imports')) + '</b>' + d.recent.map(function (b) { return '<div class="item"><span class="grow"><b>' + esc(d.kinds[b.kind] ? d.kinds[b.kind].label : b.kind) + '</b> · ' + esc(b.file || '') + '<br><span class="muted">' + esc(b.by) + ' · ' + fdate(b.at) + '</span></span><span>' + b.ok + ' / ' + b.total + '</span></div>'; }).join('') + '</div>' : '') + '</main>';
+    (d.recent.length ? '<div class="card list"><b>' + esc(T('field.recent_imports', 'Recent imports')) + '</b>' + d.recent.map(function (b) { return '<div class="item"><span class="grow"><b>' + esc(d.kinds[b.kind] ? d.kinds[b.kind].label : b.kind) + '</b> · ' + esc(b.file || '') + '<br><span class="muted">' + esc(b.by) + ' · ' + fdate(b.at) + '</span></span><span>' + b.ok + ' / ' + b.total + '</span></div>'; }).join('') + '</div>' : '') + '</main>';
 }
 /* The template: a Data sheet with captions (row 1) and column keys (row 2, keep as they are), a Choices sheet, an Example sheet and How to fill. */
 function downloadTemplate() {
@@ -4452,12 +4453,12 @@ function quickItem(done) {
       '<div class="rolegrid" role="group"><button type="button" class="on" id="qi_g" onclick="this.classList.add(\'on\');$(\'#qi_s\').classList.remove(\'on\')">' + esc(opt('goods')) + '</button>' +
       '<button type="button" id="qi_s" onclick="this.classList.add(\'on\');$(\'#qi_g\').classList.remove(\'on\')">' + esc(opt('service')) + '</button></div>' +
       fld('qi_name', T('field.name', 'Name'), '', '', 'name') +
-      sel('qi_cat', T('field.category', 'Category'), [['', '—']].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), '', 'item_category_id') +
+      sel('qi_cat', T('field.category_name', 'Category'), [['', '—']].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), '', 'item_category_id') +
       sel('qi_uom', T('field.unit', 'Unit'), d.uoms.map(function (u) { return [u.code, u.code + ' · ' + u.name]; }), 'NOS', 'base_uom') +
       fld('qi_hsn', T('field.hsn', 'HSN/SAC code'), '', ' inputmode="numeric" maxlength="8"', 'hsn_sac') +
       sel('qi_tax', T('field.tax', 'GST'), [['', '—']].concat(d.taxes.map(function (t) { return [t.id, t.name]; })), '', 'tax_code_id') +
       fld('qi_prate', T('field.purchase_rate', 'Purchase rate') + ' (₹)', '', ' inputmode="decimal"', 'purchase_rate') +
-      (d.canPrice ? fld('qi_rate', T('field.rate', 'Selling rate') + ' (₹)', '', ' inputmode="decimal"', 'rate') : '') +
+      (d.canPrice ? fld('qi_rate', T('field.selling_rate', 'Selling rate') + ' (₹)', '', ' inputmode="decimal"', 'rate') : '') +
       '<span class="muted">' + esc(T('msg.tax_check', 'Accounts checks the GST rate before the item can be billed.')) + '</span>' +
       '<div class="row"><button class="btn ghost grow" onclick="closeModal()">' + ms('cancel') + esc(I('cancel').caption) + '</button><button class="btn grow" id="qi_save" onclick="saveQuickItem()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>');
   });
@@ -4549,6 +4550,7 @@ function drawPartyDocs() {
         (S.pd && S.pd.can && (S.pd.can.party || S.pd.can.create || S.pd.can.customer || S.pd.can.vendor || S.pd.can.verify) ? '<button class="mini" onclick="dxEdit(\'' + f.id + '\')">' + ms('event', 'font-size:18px') + esc(T('dx.expires_on', 'Valid until')) + '</button>' : '') +
         (d.canRetrieve && !f.noFile ? '<button class="mini" onclick="viewDoc(\'' + f.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>';
     }).join('') + '</div>' : '') +
+    (d.documents.some(function (f) { return f.read && (f.read.status === 'pending' || f.read.status === 'unreadable'); }) ? '<button class="btn ghost" onclick="pvReadAgain()">' + ms('document_scanner') + esc(T('pv.read_again', 'Read the files again')) + '</button>' : '') +
     waiverRows(d.waivers) + (function () {
       var pend = {}; (d.waivers || []).forEach(function (w) { if (w.status === 'waiver_requested') pend[w.kind] = true; });
       var can = d.missing.filter(function (k) { return !pend[k]; });
@@ -4565,6 +4567,7 @@ function drawPartyDocs() {
     (d.expired && d.expired.length ? '<span class="muted">' + esc(T('dx.renew_hint', 'Upload the renewed document here: it replaces the expired one and new business starts again.')) + '</span>' : '') + '</div>';
   dxKind();
 }
+function pvReadAgain() { call('parties.readDocs', { partyId: S.pf.id }, function (d) { S.pdocs = d; drawPartyDocs(); toast(T('pv.read_done', 'Read again: see what each file shows'), 'document_scanner'); }); }
 function loadPartyDocs() { if (!S.pf || !S.pf.id) { drawPartyDocs(); return; } call('parties.docs', { partyId: S.pf.id }, function (d) { S.pdocs = d; drawPartyDocs(); }, function () { var el = $('#pdocs'); if (el) el.remove(); }); }
 function sendAddDocs() {
   var docs = Object.keys(S.addDocs).map(function (k) { var x = S.addDocs[k]; if ($('#pd_kind')) Object.assign(x, { label: v('pd_label'), expires: !!($('#pd_exp') && $('#pd_exp').checked), expires_on: v('pd_expon') }); return x; });
@@ -4594,7 +4597,7 @@ function drawVerifyParties() {
     (d.parties.length ? d.parties.map(function (x, i) {
       return '<div class="card"><div class="row">' + ms(x.vendor ? 'inventory' : 'storefront', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(x.name) + '</b><br><span class="muted">' +
         [x.customer ? I('customer').caption : '', x.vendor ? I('vendor').caption : ''].filter(Boolean).join(' · ') + (x.gstin ? ' · GSTIN ' + esc(x.gstin) : ' · ' + esc(T('msg.no_gst', 'No GST'))) + (x.pan ? ' · PAN ' + esc(x.pan) : '') +
-        '<br>' + esc(T('field.by', 'Added by')) + ' ' + esc(x.by) + ' · ' + fdate(x.at) + '</span></span></div>' +
+        '<br>' + esc(T('field.added_by', 'Added by')) + ' ' + esc(x.by) + ' · ' + fdate(x.at) + '</span></span></div>' +
         (x.missing.length ? '<div class="banner bad">' + ms('error') + '<span>' + esc(T('msg.docs_missing', 'Missing')) + ': ' + x.missing.map(function (k) { return esc(opt(k)); }).join(', ') + '</span></div>' : '') +
         '<div class="list">' + x.documents.map(function (f) {
           return '<div class="item">' + ms(/pdf$/i.test(f.name) ? 'picture_as_pdf' : 'image', 'color:#4D5450') + '<span class="grow"><b>' + esc(opt(f.kind)) + '</b>' + (f.no ? ' · ' + esc(f.no) : '') + '<br><span class="muted">' + fdate(f.at) + '</span></span>' +
@@ -4610,14 +4613,14 @@ function drawVerifyParties() {
 function vfHead(icon, key, en, n) { return '<h3 class="row" style="margin:18px 4px 6px">' + ms(icon) + esc(T(key, en)) + ' <span class="chip">' + n + '</span></h3>'; }
 function vfShell(partiesHtml) {
   var d = S.vf || {}, html = '', any = false;
-  if (d.parties) { any = any || d.parties.parties.length > 0; html += vfHead('groups', 'vf.parties', 'Parties', d.parties.parties.length) + (d.parties.parties.length ? partiesHtml : '<span class="muted">' + esc(T('msg.none', 'Nothing waiting')) + '</span>'); }
+  if (d.parties) { any = any || d.parties.parties.length > 0; html += vfHead('groups', 'vf.parties', 'Parties', d.parties.parties.length) + (d.parties.parties.length ? partiesHtml : '<span class="muted">' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</span>'); }
   if (d.items) {
     any = any || d.items.length > 0;
     html += vfHead('percent', 'vf.items', 'Item tax rates', d.items.length) + (d.items.length ? '<div class="card list">' + d.items.map(function (x) {
       return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:160px;overflow-wrap:anywhere"><b>' + esc(x.name) + '</b> <span class="muted">' + esc(x.code) + '</span><br><span class="muted">HSN/SAC ' + esc(x.hsn || '—') + ' · ' + (x.gst === null ? '—' : x.gst + '% GST') + (x.ended ? ' · ' + esc(T('msg.rate_ended', 'Rate ended: set the new rate')) : '') + '<br>' + esc(x.by) + ' · ' + fdate(x.at) + '</span></span>' +
         '<button class="mini" onclick="openItem(\'' + x.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + '</button>' +
         (x.mine || x.ended ? '' : '<button class="mini on" onclick="vfDo(\'items.verifyTax\',{id:\'' + x.id + '\',version:' + x.version + '})">' + ms('verified', 'font-size:18px') + esc(T('vf.check_tax', 'Tax checked')) + '</button>') + '</div>';
-    }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing waiting')) + '</span>');
+    }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</span>');
   }
   if (d.hsn && d.hsn.length) {
     any = true;
@@ -4631,18 +4634,18 @@ function vfShell(partiesHtml) {
     html += vfHead('account_balance', 'vf.banks', 'Employee bank details', d.banks.length) + (d.banks.length ? '<div class="card list">' + d.banks.map(function (b) {
       return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:160px;overflow-wrap:anywhere"><b>' + esc(b.name) + '</b> <span class="muted">' + esc(b.code) + '</span><br><span class="muted">******' + esc(b.last4) + ' · ' + esc(b.ifsc) + ' · ' + esc(b.by) + '</span></span>' +
         '<button class="mini" onclick="openEmployee(\'' + b.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + '</button></div>';
-    }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing waiting')) + '</span>');
+    }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</span>');
   }
   if (d.tax) {
     any = any || d.tax.length > 0;
     html += vfHead('receipt_long', 'vf.tax', 'Tax declarations', d.tax.length) + (d.tax.length ? '<div class="card list">' + d.tax.map(function (t) {
       return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:160px;overflow-wrap:anywhere"><b>' + esc(t.employee || '') + '</b> <span class="muted">' + esc(t.code || '') + '</span><br><span class="muted">' + esc(String(t.year || t.taxYear || '')) + '</span></span>' +
         '<button class="mini" onclick="S.prTab=\'tax\';S.prRun=null;go(\'payroll\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + '</button></div>';
-    }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing waiting')) + '</span>');
+    }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</span>');
   }
   $('#app').innerHTML = bar(T('page.verify_parties', 'Verify'), 'how_to_reg', true) + '<main>' + (any ? '' : emptyCard('task_alt', 'vf.nothing', 'Nothing waiting for you to verify')) + html + '</main>';
 }
-function vfDo(action, payload) { call(action, payload, function () { toast(T('msg.approved', 'Verified'), 'verified'); PAGES.verifyParties(); }); }
+function vfDo(action, payload) { call(action, payload, function () { toast(T('msg.verified', 'Verified'), 'verified'); PAGES.verifyParties(); }); }
 /* Drop 17.5: Accounts adds a payment term of its own number of days */
 function ptAddOpen(selId) {
   S.ptSel = selId;
@@ -4750,7 +4753,7 @@ function drawVerifyChecklist() {
     var pi = d.parties.indexOf(x), docs = {}; x.documents.forEach(function (f) { docs[f.id] = f; });
     var head = '<div class="row">' + ms(x.vendor ? 'inventory' : 'storefront', 'color:var(--brand-text)') + '<span class="grow" style="min-width:0;overflow-wrap:anywhere"><b>' + esc(x.name) + '</b>' + (x.legal && x.legal !== x.name ? '<br>' + esc(x.legal) : '') + '<br><span class="muted">' +
       [x.customer ? I('customer').caption : '', x.vendor ? I('vendor').caption : '', opt(x.partyType)].filter(Boolean).map(esc).join(' · ') + (x.gstin ? ' · GSTIN ' + esc(x.gstin) : ' · ' + esc(T('msg.no_gst', 'No GST'))) + (x.pan ? ' · PAN ' + esc(x.pan) : '') +
-      '<br>' + esc(T('field.by', 'Added by')) + ' ' + esc(x.by) + ' · ' + fdate(x.at) + '</span></span></div>';
+      '<br>' + esc(T('field.added_by', 'Added by')) + ' ' + esc(x.by) + ' · ' + fdate(x.at) + '</span></span></div>';
     if (x.returned) return '<div class="card">' + head + '<div class="banner bad">' + ms('assignment_return') + '<span class="grow" style="flex:1 1 220px;min-width:0"><b>' + esc(T('pv.returned', 'Sent back for correction')) + '</b><br>' + esc(x.returnedReason) + '</span></div>' +
       '<button class="btn ghost" onclick="openParty(\'' + x.id + '\')">' + ms('open_in_new') + esc(T('action.open', 'Open')) + '</button></div>';
     var banks = x.banks.length ? x.banks.map(function (b) { return '<div class="item">' + ms('account_balance', 'color:#4D5450') + '<span class="grow" style="min-width:0;overflow-wrap:anywhere"><b>' + esc(b.account_no) + '</b>' + (b.is_primary ? ' ★' : '') + '<br><span class="muted">' + esc([b.holder_name, b.ifsc, b.bank_name, b.branch_name].filter(Boolean).join(' · ')) + '</span></span></div>'; }).join('')
@@ -4780,7 +4783,7 @@ function pvChecks(pi) {
 function pvVerify(pi) {
   var x = S.vpl.parties[pi], all = document.querySelectorAll('.pvck[data-p="' + pi + '"]'), left = [].filter.call(all, function (c) { return !c.checked; });
   if (left.length) { toast(T('pv.tick_all', 'Tick every check to verify') + ' (' + left.length + ')', 'error'); left[0].focus(); return; }
-  call('parties.verify', { id: x.id, version: x.version, checks: pvChecks(pi) }, function () { toast(T('msg.approved', 'Verified'), 'verified'); S.vpFocus = null; PAGES.verifyParties(); });
+  call('parties.verify', { id: x.id, version: x.version, checks: pvChecks(pi) }, function () { toast(T('msg.verified', 'Verified'), 'verified'); S.vpFocus = null; PAGES.verifyParties(); });
 }
 function pvBack(pi) {
   var x = S.vpl.parties[pi], why = ask(T('pv.why_back', 'What needs correcting')); if (!why) return;
@@ -4806,7 +4809,7 @@ function openNotice(i) {
   var n0 = S.nt[i]; if (n0 && !n0.ref && n0.refNo && !n0.refAsked) { n0.refAsked = true; quietCall('notices.ref', { no: n0.refNo }, function (d) { if (d.ref) { n0.ref = d.ref; if ($('#modal') && S.nt[i] === n0) openNotice(i); } }); }   /* Drop 19.29 */
   var n = S.nt[i], page = n.link && PAGES[NOTICE_PAGE[n.link] || n.link] ? (NOTICE_PAGE[n.link] || n.link) : '', opener = n.ref && REF_OPEN[n.ref.table] && window[REF_OPEN[n.ref.table]];
   if (n.unread) { call('notices.read', { ids: [n.id] }, function (r) { S.nt = r; S.me.unread = Math.max(0, (S.me.unread || 1) - 1); if (n.kind === 'stock_critical') S.me.critUnread = Math.max(0, (S.me.critUnread || 1) - 1); drawNotices(); if (typeof drawSide === 'function') drawSide(); }); n.unread = false; }
-  openModal(T('page.notices', 'Notice'), NOTICE_ICON[n.link] || 'notifications',
+  openModal(T('page.notice', 'Notice'), NOTICE_ICON[n.link] || 'notifications',
     '<p style="font-size:17px;line-height:1.5;margin:0">' + esc(n.body) + '</p><span class="muted">' + ms('schedule', 'font-size:16px') + ' ' + fdate(n.at) + (n.read ? ' · ' + esc(T('field.read', 'Read')) + ' ' + fdate(n.read) : '') + '</span>' +
     (opener ? '<button class="btn" onclick="closeModal();' + REF_OPEN[n.ref.table] + '(\'' + n.ref.id + '\')">' + ms('open_in_new') + esc(T('action.open', 'Open')) + (n.ref.no ? ' ' + esc(n.ref.no) : '') + '</button>' : '') +
     (page ? '<button class="btn ghost" onclick="closeModal();go(\'' + page + '\')">' + ms('list') + esc(I(n.link) && I(n.link).caption !== n.link ? I(n.link).caption : T('action.go_list', 'Go to the list')) + '</button>' : ''));
@@ -4951,7 +4954,7 @@ function drawStockAlerts() {
     '<div class="banner">' + ms('info', 'font-size:28px') + '<span>' + esc(T('msg.no_auto_buy', 'Alerts only: nothing is bought until someone asks to buy.')) + '</span></div>' +
     (rows.length ? '<div class="card list">' + rows.map(function (x, i) {
       return '<div class="item' + (x.level === 'critical' ? ' blink' : '') + '">' + (d.canAsk && x.level !== 'over' ? '<input type="checkbox" id="sa' + i + '" aria-label="' + esc(x.name) + '" style="width:24px;height:24px"' + (x.level === 'critical' ? ' checked' : '') + '>' : '') +
-        '<span class="grow"><b>' + esc(x.name) + '</b> <span class="chip ' + (x.level === 'critical' ? 'crit' : x.level === 'over' ? '' : 'reo') + '">' + esc(opt(x.level)) + '</span><br><span class="muted">' + (x.max ? esc(T('field.max_stock', 'Most to keep')) + ' ' + x.max + ' · ' : '') +
+        '<span class="grow"><b>' + esc(x.name) + '</b> <span class="chip ' + (x.level === 'critical' ? 'crit' : x.level === 'over' ? '' : 'reo') + '">' + esc(x.level === 'critical' ? T('alert.critical', 'Critical: buy now') : opt(x.level)) + '</span><br><span class="muted">' + (x.max ? esc(T('field.max_stock', 'Most to keep')) + ' ' + x.max + ' · ' : '') +
         esc(T('field.in_stock', 'In stock')) + ' ' + x.qty + ' ' + esc(x.uom) + ' · ' + esc(T('field.reorder_level', 'Reorder level')) + ' ' + (x.reorder || '—') + (x.critical ? ' · ' + esc(T('field.critical_level', 'Critical reorder level')) + ' ' + x.critical : '') +
         (x.onOrder ? ' · ' + esc(T('field.on_order', 'On order')) + ' ' + x.onOrder : '') + (x.onReq ? ' · ' + esc(T('field.asked_for', 'Asked for')) + ' ' + x.onReq : '') + '</span></span>' +
         (d.canAsk && x.level !== 'over' ? '<div class="qty"><input id="saq' + i + '" inputmode="decimal" aria-label="' + esc(T('field.qty', 'Quantity')) + '" value="' + x.suggest + '"></div>' : '') +
@@ -5226,8 +5229,8 @@ function drawCounts() {
     html += '<div class="card"><b class="row">' + ms('play_circle') + esc(pcT('start', 'Start a count')) + '</b>' +
       sel('pc_kind', pcT('kind', 'What to count'), opts(['full_count', 'cycle_count', 'spot_check']), x.kind, 'kind', ' onchange="pcKind()"') +
       sel('pc_place', pcT('place', 'Place to count'), d.places.map(function (p) { return [p.id, p.name]; }), x.place, 'location_id') +
-      (x.kind === 'cycle_count' ? sel('pc_by', pcT('which', 'Which items'), [['category', T('field.category', 'Category')], ['class', pcT('class', 'Class')], ['items', pcT('chosen', 'Items chosen')]], x.by, 'by', ' onchange="pcKeep();drawCounts()"') : '') +
-      (x.kind === 'cycle_count' && x.by === 'category' ? sel('pc_cat', T('field.category', 'Category'), [['', '—']].concat(d.categories.map(function (c) { return [c.id, c.name]; })), x.cat, 'items') : '') +
+      (x.kind === 'cycle_count' ? sel('pc_by', pcT('which', 'Which items'), [['category', T('field.category_name', 'Category')], ['class', pcT('class', 'Class')], ['items', pcT('chosen', 'Items chosen')]], x.by, 'by', ' onchange="pcKeep();drawCounts()"') : '') +
+      (x.kind === 'cycle_count' && x.by === 'category' ? sel('pc_cat', T('field.category_name', 'Category'), [['', '—']].concat(d.categories.map(function (c) { return [c.id, c.name]; })), x.cat, 'items') : '') +
       (x.kind === 'cycle_count' && x.by === 'class' ? sel('pc_cls', pcT('class', 'Class'), opts(['A', 'B', 'C']), x.cls, 'items') : '') +
       (x.kind === 'spot_check' || (x.kind === 'cycle_count' && x.by === 'items') ? '<div data-f="items">' + x.items.map(function (it, j) { return sel('pc_it' + j, I('item').caption, items, it, 'item' + j); }).join('') +
         addLink('add', T('action.add_line', 'Add a line'), 'pcKeep();S.pcNew.items.push(\'\');drawCounts()') + '</div>' : '') +
@@ -6195,7 +6198,7 @@ function doBatch() {
 function saveBatchDates() { var b = S.bt; call('batches.dates', { id: b.id, version: b.version, mfg_date: v('bt_mfg'), expiry_date: v('bt_exp'), retest_date: v('bt_ret'), coa_ref: v('bt_coa'), reason: v('bt_reason') }, btDone); }
 function recallAsk(k) {
   var l = S.bt.recall.lines[k]; S.rcLine = l;
-  openModal(l.customer, 'call', '<span class="muted">' + l.qty + ' · ' + esc(l.deliveries) + '</span>' + fld('rc_note', T('field.note', 'What they were told; what comes back'), '', '', 'note') +
+  openModal(l.customer, 'call', '<span class="muted">' + l.qty + ' · ' + esc(l.deliveries) + '</span>' + fld('rc_note', T('field.told_back', 'What they were told; what comes back'), '', '', 'note') +
     '<button class="btn" onclick="doRecallContact()">' + ms('check_circle') + esc(T('bt.contacted', 'Told')) + '</button>');
 }
 function doRecallContact() { var l = S.rcLine; call('recall.contact', { lineId: l.id, version: l.version, contacted: true, note: v('rc_note') }, btDone); }
@@ -6224,14 +6227,14 @@ function viewEmpDoc(id) { viewDoc(id, 'employees.docGet'); }
 function empDocList(docs, canOpen) {
   return docs.length ? '<div class="list">' + docs.map(function (d) {
     return '<div class="item">' + ms(/pdf$/i.test(d.name) ? 'picture_as_pdf' : 'image', 'color:#4D5450') + '<span class="grow"><b>' + esc(opt(d.kind)) + '</b>' + (d.title ? ' · ' + esc(d.title) : '') + (d.no ? ' · ' + esc(d.no) : '') +
-      '<br><span class="muted">' + fdate(d.at) + ' · ' + esc(d.by) + ' · ' + esc(opt(d.access)) + (d.until ? ' · ' + esc(T('field.valid_until', 'Valid until')) + ' ' + fdate(d.until) : '') + '</span></span>' +
+      '<br><span class="muted">' + fdate(d.at) + ' · ' + esc(d.by) + ' · ' + esc(d.access === 'internal' ? T('field.access_internal', 'Also the line manager') : opt(d.access)) + (d.until ? ' · ' + esc(T('field.valid_until', 'Valid until')) + ' ' + fdate(d.until) : '') + '</span></span>' +
       (canOpen ? '<button class="mini" onclick="viewEmpDoc(\'' + d.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>';
   }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
 }
 function empDocAdder(empId, kinds, showAccess) {
   return '<div class="wv" style="border-left-color:var(--brand)"><b class="row">' + ms('upload_file') + esc(T('action.attach', 'Attach')) + '</b><div class="form2">' +
     sel('ed_kind', T('field.documents', 'Document'), opts(kinds), 'aadhaar', 'doc_kind') + fld('ed_no', T('field.doc_no', 'Number on it'), '', '', 'doc_no') +
-    (showAccess ? sel('ed_access', T('field.access', 'Who can see it'), opts(['restricted', 'internal']), 'restricted', 'access_class') : '') + dateFld('ed_until', T('field.valid_until', 'Valid until'), '', 'valid_until') + '</div>' +
+    (showAccess ? sel('ed_access', T('field.access', 'Who can see it'), [['restricted', opt('restricted')], ['internal', T('field.access_internal', 'Also the line manager')]], 'restricted', 'access_class') : '') + dateFld('ed_until', T('field.valid_until', 'Valid until'), '', 'valid_until') + '</div>' +
     '<label class="f" data-f="documents">' + esc(T('field.file', 'File (PDF or photo, at most 5 MB)')) + '<input type="file" id="ed_file" accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment"></label>' +
     '<button class="btn ghost" onclick="sendEmpDoc(\'' + empId + '\')">' + ms('upload') + esc(I('send').caption) + '</button></div>';
 }
@@ -6269,7 +6272,7 @@ function personalFields(pre, e, ch, sensitive) {
     fld(pre + '_pemail', T('field.personal_email', 'Personal email'), e.personalEmail, ' inputmode="email"', 'personal_email') + '</div>' +
     '<b>' + esc(T('field.address', 'Address')) + '</b><div class="form2">' + addrFields(pre, e.address, S.mpStates) + '</div>' +
     '<b>' + esc(T('field.emergency', 'Emergency contact')) + '</b><div class="form2">' + fld(pre + '_en', T('field.name', 'Name'), e.emergency.name, '', 'emergency_name') +
-    fld(pre + '_er', T('field.relation', 'Relationship'), e.emergency.relation, '', 'emergency_relation') + fld(pre + '_ep', T('field.phone', 'Phone'), e.emergency.phone, ' inputmode="tel"', 'emergency_phone') + '</div>' +
+    fld(pre + '_er', T('field.relationship', 'Relationship'), e.emergency.relation, '', 'emergency_relation') + fld(pre + '_ep', T('field.phone', 'Phone'), e.emergency.phone, ' inputmode="tel"', 'emergency_phone') + '</div>' +
     (sensitive ? '<b>' + esc(T('field.statutory', 'Identity and bank')) + '</b><div class="form2">' + fld(pre + '_aadhaar', T('field.aadhaar', 'Aadhaar number'), e.aadhaar, ' inputmode="numeric" maxlength="14"', 'aadhaar') +
       fld(pre + '_pan', 'PAN', e.pan, ' maxlength="10" style="text-transform:uppercase"', 'pan') + fld(pre + '_bank', T('field.bank_account', 'Bank account number'), e.bank, ' inputmode="numeric"', 'bank_account_no') +
       fld(pre + '_ifsc', T('field.ifsc', 'IFSC'), e.ifsc, ' maxlength="11" style="text-transform:uppercase"', 'bank_ifsc') + '</div>' : '');
@@ -6318,7 +6321,7 @@ function submitProfile() {
 function askProfileChange() {
   var e = S.mp.employee, ch = S.mp.choices;
   openModal(T('action.ask_change', 'Ask HR to change'), 'edit_note', '<span class="muted">' + esc(T('msg.ask_change_hint', 'Change only what is wrong; HR checks it and applies it.')) + '</span>' +
-    personalFields('pc', e, ch, true) + fld('pc_phone', T('field.mobile', 'Mobile'), '', ' inputmode="tel"', 'phone') + fld('pc_note', T('field.note', 'Note for HR'), '', '', 'note') +
+    personalFields('pc', e, ch, true) + fld('pc_phone', T('field.mobile', 'Mobile'), '', ' inputmode="tel"', 'phone') + fld('pc_note', T('field.note_hr', 'Note for HR'), '', '', 'note') +
     '<button class="btn" onclick="sendProfileChange()">' + ms('send') + esc(I('send').caption) + '</button>');
 }
 function sendProfileChange() {
@@ -6357,8 +6360,8 @@ function editNominees(empId) {
 function drawNomModal(empId, schemes) {
   openModal(T('field.nominees', 'Nominees'), 'group_add', sel('nm_scheme', T('field.scheme', 'Scheme'), opts(schemes), S.nomScheme, 'scheme', ' onchange="S.nomScheme=this.value;editNominees(\'' + empId + '\')"') +
     S.nomRows.map(function (r, i) {
-      return '<div class="wv" style="border-left-color:var(--brand)"><div class="form2">' + fld('nm_n' + i, T('field.name', 'Name'), r.name, '', 'name_' + i) + fld('nm_r' + i, T('field.relation', 'Relationship'), r.relationship, '', 'relationship_' + i) +
-        fld('nm_s' + i, T('field.share', 'Share %'), r.share, ' inputmode="decimal"', 'share_' + i) + dateFld('nm_d' + i, T('field.date_of_birth', 'Date of birth'), r.dob, 'dob_' + i) + fld('nm_g' + i, T('field.guardian', 'Guardian (for a minor)'), r.guardian, '', 'guardian_' + i) + '</div></div>';
+      return '<div class="wv" style="border-left-color:var(--brand)"><div class="form2">' + fld('nm_n' + i, T('field.name', 'Name'), r.name, '', 'name_' + i) + fld('nm_r' + i, T('field.relationship', 'Relationship'), r.relationship, '', 'relationship_' + i) +
+        fld('nm_s' + i, T('field.share_pct', 'Share %'), r.share, ' inputmode="decimal"', 'share_' + i) + dateFld('nm_d' + i, T('field.date_of_birth', 'Date of birth'), r.dob, 'dob_' + i) + fld('nm_g' + i, T('field.guardian_minor', 'Guardian (for a minor)'), r.guardian, '', 'guardian_' + i) + '</div></div>';
     }).join('') +
     '<div class="row"><button class="btn ghost grow" onclick="nomAdd(\'' + empId + '\')">' + ms('person_add') + esc(I('new').caption) + '</button><button class="btn grow" onclick="saveNominees(\'' + empId + '\')">' + ms('check_circle') + esc(I('save').caption) + '</button></div>');
   S.nomSchemes = schemes;
@@ -6485,10 +6488,10 @@ function giveAccess() { var e = S.ef.employee; if (e.access && !confirm(T('msg.n
 function verifyBank() { var e = S.ef.employee; call('employees.verifyBank', { id: e.id, version: e.version }, function (d) { S.ef = d; drawEmployeeForm(); toast(T('msg.bank_checked', 'Bank details checked'), 'verified'); }); }
 function moveEmployee() {
   var L = S.efL, e = S.ef.employee;
-  openModal(T('action.move', 'Move'), 'move_up', sel('mv_kind', T('field.kind', 'Kind of move'), opts(L.choices.change_kind.filter(function (k) { return k !== 'company_change'; })), 'transfer', 'change_kind', ' onchange="mvKind()"') +
+  openModal(T('action.move', 'Move'), 'move_up', sel('mv_kind', T('field.move_kind', 'Kind of move'), opts(L.choices.change_kind.filter(function (k) { return k !== 'company_change'; })), 'transfer', 'change_kind', ' onchange="mvKind()"') +
     '<div id="mv_pos">' + sel('mv_to', T('field.position', 'Position'), pickOpts(L.positions.filter(function (x) { return x.status === 'open' && x.id !== e.positionId; }), function (x) { return x.title + ' · ' + x.dept + ' (' + (x.headcount - x.filled) + ' ' + T('field.vacant', 'vacant') + ')'; }), '', 'to_position_id') + '</div>' +
     '<div id="mv_site" hidden>' + sel('mv_site_to', T('field.work_site', 'Work site'), pickOpts(L.sites.filter(function (s) { return s.id !== e.siteId; }), function (s) { return s.name; }), '', 'to_work_site_id') + '</div>' +
-    dateFld('mv_date', T('field.effective_from', 'From'), today(), 'effective_from') + '<div id="mv_until" hidden>' + dateFld('mv_until_d', T('field.until', 'Until'), '', 'effective_to') + '</div>' +
+    dateFld('mv_date', T('field.effective_from', 'From'), today(), 'effective_from') + '<div id="mv_until" hidden>' + dateFld('mv_until_d', T('field.until_cap', 'Until'), '', 'effective_to') + '</div>' +
     fld('mv_reason', T('field.reason', 'Reason'), '', '', 'reason') + '<button class="btn" onclick="saveMove()">' + ms('check_circle') + esc(I('save').caption) + '</button>');
 }
 function mvKind() { var k = v('mv_kind'); $('#mv_pos').hidden = k === 'site_change'; $('#mv_site').hidden = k !== 'site_change'; $('#mv_until').hidden = k !== 'acting_charge'; }
@@ -6507,10 +6510,10 @@ function exitEmployee() {
 function saveExit() { var e = S.ef.employee; call('employees.exit', { id: e.id, version: e.version, date: v('ex_date'), kind: v('ex_kind'), reason: v('ex_reason') }, function (d) { S.ef = d; closeModal(); drawEmployeeForm(); toast(T('msg.saved', 'Saved'), 'logout'); }); }
 function issueAsset() {
   var L = S.efL;
-  openModal(T('action.issue_asset', 'Issue'), 'inventory_2', '<div class="form2">' + sel('as_kind', T('field.kind', 'Kind'), opts(L.choices.asset_kind), 'mobile_phone', 'asset_kind') + fld('as_desc', T('field.description', 'What'), '', '', 'description') +
+  openModal(T('action.issue_asset', 'Issue'), 'inventory_2', '<div class="form2">' + sel('as_kind', T('field.kind', 'Kind'), opts(L.choices.asset_kind), 'mobile_phone', 'asset_kind') + fld('as_desc', T('field.what', 'What'), '', '', 'description') +
     fld('as_id', T('field.identifier', 'Tag, serial or IMEI'), '', '', 'identifier') + fld('as_qty', T('field.qty', 'Quantity'), '1', ' inputmode="decimal"', 'qty') +
-    sel('as_cond', T('field.condition', 'Condition'), opts(['new', 'good', 'fair']), 'good', 'condition_on_issue') + dateFld('as_due', T('field.return_by', 'Return by'), '', 'expected_return_on') +
-    sel('as_charge', T('field.charge', 'Cost'), opts(['company_cost', 'chargeable']), 'company_cost', 'charge_kind') + fld('as_cost', T('field.unit_cost', 'Cost per piece'), '', ' inputmode="decimal"', 'unit_cost') + '</div>' +
+    sel('as_cond', T('field.condition_short', 'Condition'), opts(['new', 'good', 'fair']), 'good', 'condition_on_issue') + dateFld('as_due', T('field.return_by', 'Return by'), '', 'expected_return_on') +
+    sel('as_charge', T('field.cost', 'Cost'), opts(['company_cost', 'chargeable']), 'company_cost', 'charge_kind') + fld('as_cost', T('field.cost_per_piece', 'Cost per piece'), '', ' inputmode="decimal"', 'unit_cost') + '</div>' +
     '<button class="btn" onclick="saveAsset()">' + ms('check_circle') + esc(T('action.issue_asset', 'Issue')) + '</button>');
 }
 function saveAsset() {
@@ -6518,7 +6521,7 @@ function saveAsset() {
   call('assets.issue', { employeeId: e.id, kind: v('as_kind'), description: v('as_desc'), identifier: v('as_id'), qty: v('as_qty'), condition: v('as_cond'), due: v('as_due'), charge: v('as_charge'), cost: v('as_cost') }, function () { closeModal(); openEmployee(e.id); toast(T('msg.saved', 'Saved'), 'inventory_2'); });
 }
 function returnAsset(id, version) {
-  openModal(T('action.return_asset', 'Returned'), 'assignment_return', sel('ar_st', T('field.status', 'Status'), opts(['returned', 'damaged', 'lost', 'written_off']), 'returned', 'status') + fld('ar_cond', T('field.condition', 'Condition'), '', '', 'condition_on_return') +
+  openModal(T('action.return_asset', 'Returned'), 'assignment_return', sel('ar_st', T('field.status', 'Status'), opts(['returned', 'damaged', 'lost', 'written_off']), 'returned', 'status') + fld('ar_cond', T('field.condition_short', 'Condition'), '', '', 'condition_on_return') +
     '<button class="btn" onclick="saveReturn(\'' + id + '\',' + version + ')">' + ms('check_circle') + esc(I('save').caption) + '</button>');
 }
 function saveReturn(id, version) { var e = S.ef.employee; call('assets.return', { id: id, version: version, status: v('ar_st'), condition: v('ar_cond') }, function () { closeModal(); openEmployee(e.id); }); }
@@ -6625,7 +6628,7 @@ function editDesignation(id) {
   if (!roles) { call('hr.lookups', {}, function (l) { S.efL = l; editDesignation(id); }); return; }
   openModal(T('field.designation', 'Designation'), 'workspace_premium', '<div class="form2">' + fld('ds_title', T('field.title', 'Title'), r.title, '', 'title') + fld('ds_code', T('field.code', 'Code'), r.code, ' style="text-transform:uppercase"', 'code') +
     sel('ds_dept', T('field.department', 'Department'), Store_depts(), r.dept, 'department_code') + sel('ds_level', T('field.level', 'Authority level'), [['L1', 'L1'], ['L2', 'L2'], ['L3', 'L3'], ['L4', 'L4']], r.level, 'authority_level') +
-    fld('ds_grade', T('field.grade', 'Grade (1 = top)'), r.grade, ' inputmode="numeric"', 'grade_level') +
+    fld('ds_grade', T('field.grade_rank', 'Grade (1 = top)'), r.grade, ' inputmode="numeric"', 'grade_level') +
     sel('ds_rep', T('field.reports_to', 'Usually reports to'), [['', '—']].concat(x.rows.filter(function (y) { return y.id !== id; }).map(function (y) { return [y.id, y.title]; })), r.reportsTo, 'reports_to_designation_id') +
     sel('ds_role', T('field.default_role', 'Role given to holders'), [['', '—']].concat(roles.filter(function (q) { return ['CLIENT_SUPER', 'STAFF'].indexOf(q.code) < 0 && (q.on !== false || q.id === r.role); }).map(function (q) { return [q.id, q.name]; })), r.role, 'default_role_id') +
     (id ? sel('ds_st', T('field.status', 'Status'), opts(['active', 'inactive']), r.status, 'status') : '') +
@@ -7914,7 +7917,7 @@ function attDay(empId, date) {
   call('att.day', { employeeId: empId, date: date }, function (d) {
     S.attDayD = d;
     var html = d.records.length ? d.records.map(function (r) {
-      return '<div class="card" style="' + (r.voided ? 'opacity:.55' : '') + '"><div class="row" style="flex-wrap:wrap">' + attStChip(r.status) + '<span class="chip">' + esc(opt(r.source)) + '</span>' + (r.voided ? '<span class="chip crit">' + esc(aT('void', 'Void')) + '</span>' : '') + (r.missedOut ? '<span class="chip reo">' + esc(aT('missed_out', 'No check-out')) + '</span>' : '') + '</div>' +
+      return '<div class="card" style="' + (r.voided ? 'opacity:.55' : '') + '"><div class="row" style="flex-wrap:wrap">' + attStChip(r.status) + '<span class="chip">' + esc(r.source === 'system' ? T('att.src_system', 'By the system') : opt(r.source)) + '</span>' + (r.voided ? '<span class="chip crit">' + esc(aT('void', 'Void')) + '</span>' : '') + (r.missedOut ? '<span class="chip reo">' + esc(aT('missed_out', 'No check-out')) + '</span>' : '') + '</div>' +
         '<div class="list">' + kv(aT('shift', 'Shift'), esc(r.shiftStart ? r.shiftStart + '–' + r.shiftEnd : '')) + kv(aT('in', 'In'), esc(hm(r.in)) + (r.late ? ' · ' + esc(aT('late_by', 'Late by {m} min').replace('{m}', r.late)) : '')) +
         kv(aT('out', 'Out'), esc(hm(r.out)) + (r.early ? ' · ' + esc(aT('early_by', 'Left {m} min early').replace('{m}', r.early)) : '')) + (r.out ? kv(aT('worked', 'Worked'), esc(mins(r.worked)) + (r.ot ? ' · OT ' + esc(mins(r.ot)) : '')) : '') +
         (r.site ? kv(T('field.work_site', 'Work site'), esc(r.site) + (r.inDist !== '' ? ' · ' + r.inDist + ' m' : '')) : '') + (r.notes ? kv(T('field.note', 'Note'), esc(r.notes)) : '') + (r.voidReason ? kv(aT('void', 'Void'), esc(r.voidReason)) : '') + (r.outVoid ? kv(aT('void_out', 'Void the check-out'), esc(r.outVoid)) : '') + '</div>' +
@@ -7993,7 +7996,7 @@ function drawTeamRequests() {
   };
   return (d.waiting.length ? '<div class="card"><b class="row">' + ms('pending_actions') + esc(T('page.waiting_for_you', 'Waiting for you')) + '</b>' + d.waiting.map(card).join('') + '</div>' : emptyCard('task_alt', 'msg.none_waiting', 'Nothing is waiting for you')) +
     (d.others.length ? '<div class="card"><b>' + esc(T('field.waiting_others', 'Waiting for others')) + '</b><div class="list">' + d.others.map(function (q) { return attReqRow(q, false); }).join('') + '</div></div>' : '') +
-    (d.recent.length ? '<div class="card"><b>' + esc(T('field.recent', 'Decided recently')) + '</b><div class="list">' + d.recent.map(function (q) { return attReqRow(q, false); }).join('') + '</div></div>' : '');
+    (d.recent.length ? '<div class="card"><b>' + esc(T('field.recent_decisions', 'Decided recently')) + '</b><div class="list">' + d.recent.map(function (q) { return attReqRow(q, false); }).join('') + '</div></div>' : '');
 }
 function attDecide(id, decision) {
   var p = { id: id, decision: decision, note: v('dq_note_' + id) }; if ($('#dq_in_' + id)) { p.in = v('dq_in_' + id); p.out = v('dq_out_' + id); }
@@ -8189,7 +8192,7 @@ function drawTeamLeave() {
   var card = function (q) {
     return '<div class="reqcard"><div class="row">' + ms('event_busy') + '<b class="grow">' + esc(q.type) + ' · ' + esc(q.employee) + ' <span class="mono muted">' + esc(q.code) + '</span></b><span class="chip">' + esc(q.stageLabel) + '</span></div>' +
       '<div class="list">' + kv(T('field.date', 'Date'), esc(lvWhen(q))) + kv(lT('days_charged', '{n} days from your balance').replace('{n}', '').replace(/^\s+/, '') || T('field.days', 'Days'), esc(lvDays(q.charged)) + (q.sandwich ? ' · ' + esc(lT('sandwich', '{n} holiday or weekly-off days counted as leave (sandwich rule)').replace('{n}', q.sandwich)) : '')) +
-      kv(T('field.why', 'Why'), esc(q.reason)) + (q.emergency ? kv(T('field.emergency_leave', 'Emergency (at short notice)'), '✓') : '') + (q.onNotice ? kv(T('field.last_day', 'Last working day'), esc(lvD(q.exitDate))) : '') +
+      kv(T('field.why', 'Why'), esc(q.reason)) + (q.emergency ? kv(T('field.emergency_leave', 'Emergency (at short notice)'), '✓') : '') + (q.onNotice ? kv(T('field.exit_date', 'Last working day'), esc(lvD(q.exitDate))) : '') +
       (q.history.length ? kv(T('field.decided', 'Decided'), esc(q.history.map(function (h) { return h.name + ' (' + opt(h.decision === 'approve' ? 'approved' : 'rejected') + ')'; }).join(', '))) : '') + '</div>' +
       (q.document ? '<button class="mini" onclick="lvDoc(\'' + q.id + '\')">' + ms('description', 'font-size:18px') + esc(lT('document', 'Supporting document')) + '</button>' : '') +
       (q.noticeLeave && d.canAsk ? sel('lq_tr_' + q.id, lT('notice_choice', 'Notice-period leave'), [['', '—'], ['loss_of_pay', opt('loss_of_pay')], ['extend_notice', opt('extend_notice')]], '', 'treatment') : '') +
@@ -8253,7 +8256,7 @@ function editLeaveType(id) {
     n('max_days_per_request', T('field.max_per_request', 'At most at a time (days)')) + n('document_after_days', T('field.doc_after', 'Document needed when longer than (days)')) +
     sel('lt_notice_rule', T('field.notice_rule', 'During the notice period'), opts(['allowed', 'not_allowed', 'notice_leave']), t.notice_rule, 'notice_rule') + sel('lt_eligible_gender', T('field.for_gender', 'Open to'), [['', T('field.everyone', 'Everyone')], ['female', opt('female')], ['male', opt('male')]], t.eligible_gender, 'eligible_gender') +
     fld('lt_colour', T('field.colour', 'Colour'), t.colour || '#8FA8DC', ' type="color"', 'colour') + n('sort_order', T('field.sort', 'Order')) + sel('lt_status', T('field.status', 'Status'), opts(['active', 'inactive']), t.status, 'status') + '</div>' +
-    chk('lt_paid', T('field.paid', 'Paid leave'), dtBoolUi(t.paid)) + chk('lt_half', T('field.half_allowed', 'May be taken as a half day'), dtBoolUi(t.half_day_allowed)) + chk('lt_sandwich', T('field.sandwich_rule', 'Sandwich rule: holidays and weekly offs inside or between leaves count as leave'), dtBoolUi(t.sandwich)) +
+    chk('lt_paid', T('field.paid_leave', 'Paid leave'), dtBoolUi(t.paid)) + chk('lt_half', T('field.half_allowed', 'May be taken as a half day'), dtBoolUi(t.half_day_allowed)) + chk('lt_sandwich', T('field.sandwich_rule', 'Sandwich rule: holidays and weekly offs inside or between leaves count as leave'), dtBoolUi(t.sandwich)) +
     chk('lt_prorate', T('field.prorate', 'Joiners get the months left of the year'), dtBoolUi(t.prorate_joiners)) + chk('lt_encash', T('field.encashable', 'May be encashed'), dtBoolUi(t.encashable)) + chk('lt_forfeit', T('field.forfeit', 'Given up when the person goes on notice'), dtBoolUi(t.forfeit_on_notice)) +
     '<button class="btn" onclick="saveLeaveType(\'' + (id || '') + '\',' + (t.version || 0) + ')">' + ms('check_circle') + esc(I('save').caption) + '</button>');
 }
@@ -8272,7 +8275,7 @@ function empAttCard(e, L, ro) {
     sel('ef_shift', T('field.default_shift', 'Usual shift'), [['', T('field.rule_default', 'The work rule\'s')]].concat((L.shifts || []).map(function (s) { return [s.id, s.code + ' · ' + s.name + ' ' + s.start + '–' + s.end]; })), a.shiftId, 'shift_id', ro) +
     sel('ef_mode', T('field.attendance_mode', 'Check-in accepted at'), opts(ch.attendance_mode || ['fixed_site']), a.mode, 'attendance_mode', ro) +
     fld('ef_woff', T('field.weekly_off_days', 'Weekly off (e.g. sun or sat,sun)'), a.weeklyOff, ' placeholder="' + esc(T('field.rule_default', 'The work rule\'s')) + '"' + ro, 'weekly_off') +
-    fld('ef_wfhcap', T('field.wfh_cap', 'Work from home days a month'), a.wfhCap, ' inputmode="numeric" placeholder="' + esc(T('field.rule_default', 'The work rule\'s')) + '"' + ro, 'wfh_monthly_cap') + '</div>' +
+    fld('ef_wfhcap', T('field.wfh_days', 'Work from home days a month'), a.wfhCap, ' inputmode="numeric" placeholder="' + esc(T('field.rule_default', 'The work rule\'s')) + '"' + ro, 'wfh_monthly_cap') + '</div>' +
     chk('ef_wfh', T('field.wfh_eligible', 'May ask to work from home'), a.wfh, ro) +
     '<span class="muted">' + esc(T('field.other_sites', 'Other work sites (multi-site and roster-linked)')) + '</span><div class="row" style="flex-wrap:wrap">' + (L.sites || []).map(function (s) {
       return '<label class="check"><input type="checkbox" class="ef_site_x" value="' + s.id + '"' + (a.sites.indexOf(s.id) >= 0 ? ' checked' : '') + ro + '><span>' + esc(s.name) + '</span></label>'; }).join('') + '</div></div>';
@@ -8333,7 +8336,7 @@ function drawPayRun() {
   var html = '<div class="card"><div class="row"><button class="iconbtn" aria-label="' + esc(I('back').caption) + '" onclick="S.prRun=null;payLoad()">' + ms('arrow_back') + '</button><b class="grow big">' + esc(r.name) + (r.kind !== 'regular' ? ' · ' + esc(opt(r.kind)) : '') + (r.employee ? ' · ' + esc(r.employee) : '') + (r.bonusYear ? ' · ' + esc(r.bonusYear + '-' + String(Number(r.bonusYear) + 1).slice(2)) : '') + '</b>' + pChip(r.status) + '</div>' + steps +
     '<div class="kpis">' + [[pT('gross', 'Gross pay'), r.gross], [pT('deductions', 'Deductions'), r.deductions], [pT('net', 'Net pay'), r.net], [pT('employer', 'Employer contributions'), r.employer]].map(function (k) { return '<div class="kpi"><span class="muted">' + esc(k[0]) + '</span><b>' + esc(pMoney(k[1])) + '</b></div>'; }).join('') + '</div>' +
     '<div class="list">' + kv(T('field.prepared_by', 'Prepared by'), esc(r.preparedBy)) + (r.approvedBy ? kv(T('field.approved_by', 'Approved by'), esc(r.approvedBy)) : '') + (r.authorisedBy ? kv(T('field.released_by', 'Payslips released by'), esc(r.authorisedBy)) : '') +
-    kv(T('field.due', 'Salaries due by'), esc(pDate(r.dueOn))) + (r.paidOn ? kv(T('field.paid_on', 'Paid on'), esc(pDate(r.paidOn)) + ' · ' + esc(r.paidRef) + (r.paidOn > r.dueOn ? ' · ' + esc(T('msg.late', 'late')) : '')) : '') + '</div>' +
+    kv(T('field.salaries_due_by', 'Salaries due by'), esc(pDate(r.dueOn))) + (r.paidOn ? kv(T('field.paid_on', 'Paid on'), esc(pDate(r.paidOn)) + ' · ' + esc(r.paidRef) + (r.paidOn > r.dueOn ? ' · ' + esc(T('msg.late', 'late')) : '')) : '') + '</div>' +
     (d.mine ? '<div class="banner">' + ms('info') + '<span class="grow">' + esc(T('msg.own_pay_in_run', 'Your own pay is in this run: someone above you approves it.')) + '</span></div>' : '') +
     '<div class="row" style="flex-wrap:wrap">' +
     (c.calc ? '<button class="btn ghost" onclick="payRecalc()">' + ms('refresh') + esc(pT('recalculate', 'Calculate again')) + '</button>' : '') +
@@ -8393,7 +8396,7 @@ function paySlipView(x) {
   var earn = (d.earnings || []).map(function (k) { return line(k.name, k.amount); }).join('') + (d.subsistence ? line(T('field.subsistence', 'Subsistence allowance') + ' (' + d.suspendedDays + ')', d.subsistence) : '') +
     (d.ot && d.ot.amount ? line(pT('overtime', 'Overtime') + ' (' + d.ot.hours + ' h × ' + d.ot.multiplier + ' × ' + pMoney(d.ot.rate) + ')', d.ot.amount) : '') +
     (d.arrears || []).map(function (a) { return line(a.name, a.amount); }).join('') + (d.encash && d.encash.amount ? line(T('field.leave_encashed', 'Leave encashed') + ' (' + d.encash.days + ')', d.encash.amount) : '');
-  var er = d.employer || {}, erl = [[T('field.employer_pf', 'Provident fund (employer)'), er.pf], [T('field.eps', 'Pension scheme'), er.eps], ['EDLI', er.edli], [T('field.admin_charges', 'PF admin charges'), er.admin], [T('field.employer_esi', 'ESI (employer)'), er.esi]].filter(function (k) { return Number(k[1]); });
+  var er = d.employer || {}, erl = [[T('field.employer_pf_long', 'Provident fund (employer)'), er.pf], [T('field.eps_long', 'Pension scheme'), er.eps], ['EDLI', er.edli], [T('field.admin_charges_long', 'PF admin charges'), er.admin], [T('field.employer_esi', 'ESI (employer)'), er.esi]].filter(function (k) { return Number(k[1]); });
   var tx = d.tax || {};
   return '<div class="list">' + kv(e.name + ' · ' + e.code, esc(e.designation) + ' · ' + esc(e.department)) + kv('UAN · ESI', esc((e.uan || '—') + ' · ' + (e.esic || '—'))) +
     kv(pT('paid_days', 'Paid days'), esc(d.paidDays + ' / ' + d.basisDays) + (d.lopDays ? ' · ' + esc(pT('lop_days', 'Unpaid days')) + ' ' + esc(d.lopDays) : '') + (d.lateDays ? ' · ' + esc(T('field.late_days', 'late-mark days')) + ' ' + esc(d.lateDays) : '')) + '</div>' +
@@ -8446,7 +8449,7 @@ function loanDecide(id, version, decision) {
 }
 function loanWithdraw(id, version) { if (!confirm(T('msg.withdraw_q', 'Withdraw this request?'))) return; call('loan.withdraw', { id: id, version: version }, function () { PAGES.myPay(); }); }
 function loanSkip(id) { var why = prompt(T('action.skip', 'Skip') + ' — ' + T('field.reason', 'Reason')); if (!why) return; call('loan.skip', { instalmentId: id, note: why }, function (d) { S.prLoans = d; drawPayroll(); }); }
-function loanWaive(id, version, owed) { var amt = prompt(T('action.waive', 'Waive') + ' (₹, ' + T('field.up_to', 'up to') + ' ' + owed + ')', owed); if (!amt) return; var why = prompt(T('field.reason', 'Reason')); if (!why) return; call('loan.waive', { id: id, version: version, amount: amt, note: why }, function (d) { S.prLoans = d; drawPayroll(); }); }
+function loanWaive(id, version, owed) { var amt = prompt(T('action.waive', 'Waive') + ' (₹, ' + T('field.up_to_low', 'up to') + ' ' + owed + ')', owed); if (!amt) return; var why = prompt(T('field.reason', 'Reason')); if (!why) return; call('loan.waive', { id: id, version: version, amount: amt, note: why }, function (d) { S.prLoans = d; drawPayroll(); }); }
 function loanPayForm(id, version) {
   payWithBanks(function () {
     openModal(T('action.pay_out', 'Pay out'), 'payments', '<div class="form2">' + payBankSel('lp_bank') + dateFld('lp_date', T('field.paid_on', 'Paid on'), today(), 'date') + fld('lp_ref', T('field.bank_ref', 'Bank reference'), '', '', 'ref') +
@@ -8468,7 +8471,7 @@ function drawTaxList() {
   return '<div class="card"><b class="row">' + ms('receipt_long') + esc(pT('tax_declaration', 'Tax declaration')) + '</b>' + (rows.length ? rows.map(function (t) {
     return '<div class="reqcard"><div class="row"><b class="grow">' + esc(t.employee) + ' <span class="mono muted">' + esc(t.code) + '</span> · ' + esc(t.year + '-' + String(t.year + 1).slice(2)) + '</b>' + pChip(t.status) + '</div><div class="form2">' +
       sel('tx_reg_' + t.id, pT('regime', 'Tax regime'), [['new', opt('new')], ['old', opt('old')]], t.regime, 'regime', ' disabled') +
-      fld('tx_ded_' + t.id, T('field.tax_deductions', 'Deductions (old regime)'), t.deductions, ' inputmode="decimal"', 'deductions') + fld('tx_hra_' + t.id, T('field.hra_exempt', 'HRA exempt (old regime)'), t.hra, ' inputmode="decimal"', 'hra') +
+      fld('tx_ded_' + t.id, T('field.tax_deductions_old', 'Deductions (old regime)'), t.deductions, ' inputmode="decimal"', 'deductions') + fld('tx_hra_' + t.id, T('field.hra_exempt', 'HRA exempt (old regime)'), t.hra, ' inputmode="decimal"', 'hra') +
       fld('tx_prev_' + t.id, T('field.prev_income', 'Salary from an earlier employer'), t.prevIncome, ' inputmode="decimal"', 'prevIncome') + fld('tx_ptds_' + t.id, T('field.prev_tds', 'Tax deducted by that employer'), t.prevTds, ' inputmode="decimal"', 'prevTds') +
       fld('tx_oth_' + t.id, T('field.other_income', 'Other income to tax through salary'), t.otherIncome, ' inputmode="decimal"', 'otherIncome') + '</div>' +
       (((t.detail || {}).relief || []).length ? '<b>' + esc(T('rel.title', 'Salary of earlier years paid this year (Form 39)')) + '</b>' + t.detail.relief.map(function (x) { return kv(x.year + '-' + String(x.year + 1).slice(2) + ' · ' + opt(x.regime) + ' · ' + pMoney(x.taxable), esc(pMoney(x.amount))); }).join('') : '') +
@@ -8491,7 +8494,7 @@ function drawMyPay() {
   if (L.waiting.length) html += '<div class="card"><b class="row">' + ms('pending_actions') + esc(T('msg.waiting_you', 'Waiting for you')) + '</b>' + L.waiting.map(function (a) { return loanCard(a, true, true, L.can); }).join('') + '</div>';
   var t = d.tax || { regime: d.salary ? d.salary.regime : 'new', deductions: 0, hra: 0, prevIncome: 0, prevTds: 0, otherIncome: 0, status: '' };
   html += '<div class="card"><b class="row">' + ms('receipt_long') + esc(pT('tax_declaration', 'Tax declaration')) + ' · ' + esc(d.taxYear + '-' + String(d.taxYear + 1).slice(2)) + (t.status ? ' ' + pChip(t.status) : '') + '</b><div class="form2">' +
-    sel('mt_reg', pT('regime', 'Tax regime'), [['new', opt('new')], ['old', opt('old')]], t.regime || 'new', 'regime') + fld('mt_ded', T('field.tax_deductions', 'Deductions (old regime)'), t.deductions || '', ' inputmode="decimal"', 'deductions') +
+    sel('mt_reg', pT('regime', 'Tax regime'), [['new', opt('new')], ['old', opt('old')]], t.regime || 'new', 'regime') + fld('mt_ded', T('field.tax_deductions_old', 'Deductions (old regime)'), t.deductions || '', ' inputmode="decimal"', 'deductions') +
     fld('mt_hra', T('field.hra_exempt', 'HRA exempt (old regime)'), t.hra || '', ' inputmode="decimal"', 'hra') + fld('mt_prev', T('field.prev_income', 'Salary from an earlier employer'), t.prevIncome || '', ' inputmode="decimal"', 'prevIncome') +
     fld('mt_ptds', T('field.prev_tds', 'Tax deducted by that employer'), t.prevTds || '', ' inputmode="decimal"', 'prevTds') + '</div>' + mtRelief(t) +
     '<span class="muted">' + esc(T('msg.tax_hint', 'The new regime applies unless you choose the old one. HR checks the proofs before payroll uses the amounts.')) + '</span>' +
@@ -8752,7 +8755,7 @@ function drawPaySetup() {
     html += '<div class="card"><div class="row"><span class="grow muted">' + esc(T('msg.rates_hint', 'Each rate has the date it applies from; a change by notification is a new row, so earlier months keep their rates. Check them with your CA before the first live payroll.')) + '</span>' + (d.can.rates ? '<button class="btn ghost" onclick="rateForm()">' + ms('add_circle') + esc(I('new').caption) + '</button>' : '') + '</div></div>';
     Object.keys(SCHEME_LABEL).filter(function (k) { return by[k]; }).forEach(function (k) {
       html += '<div class="card"><b class="row">' + esc(T('scheme.' + k, SCHEME_LABEL[k])) + '</b><div class="tablewrap"><table class="ptable"><thead><tr><th>' + esc(T('field.from', 'From')) + '</th><th>' + esc(T('field.to', 'To')) + '</th>' + (k === 'pt' ? '<th>' + esc(T('field.state', 'State')) + '</th>' : '') +
-        '<th>' + esc(T('field.slab', 'Slab')) + '</th><th>' + esc(T('field.rate', 'Rate %')) + '</th><th>' + esc(T('field.fixed', 'Amount')) + '</th><th>' + esc(T('field.ceiling', 'Ceiling')) + '</th><th>' + esc(T('field.note', 'Note')) + '</th></tr></thead><tbody>' +
+        '<th>' + esc(T('field.slab', 'Slab')) + '</th><th>' + esc(T('field.rate', 'Rate %')) + '</th><th>' + esc(T('field.fixed', 'Amount')) + '</th><th>' + esc(T('field.ceiling_short', 'Ceiling')) + '</th><th>' + esc(T('field.note', 'Note')) + '</th></tr></thead><tbody>' +
         by[k].map(function (r) { return '<tr' + (d.can.rates ? ' onclick="rateForm(\'' + r.id + '\')" style="cursor:pointer"' : '') + (r.status !== 'active' ? ' class="muted"' : '') + '><td>' + esc(pDate(r.validFrom)) + '</td><td>' + esc(r.validTo ? pDate(r.validTo) : '—') + '</td>' + (k === 'pt' ? '<td>' + esc(r.stateName || r.state) + '</td>' : '') +
           '<td>' + esc(r.from === '' && r.to === '' ? '—' : pMoney(r.from) + ' – ' + (r.to === '' ? '…' : pMoney(r.to))) + (r.period !== 'monthly' ? ' <span class="muted">' + esc(opt(r.period)) + '</span>' : '') + '</td><td>' + esc(r.rate === '' ? '' : r.rate) + '</td><td>' + esc(r.fixed === '' ? '' : pMoney(r.fixed)) + '</td><td>' + esc(r.ceiling === '' ? '' : pMoney(r.ceiling)) + '</td><td class="muted">' + esc(r.note) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     });
@@ -8763,7 +8766,7 @@ function compForm(id) {
   var c = S.ps.components.filter(function (x) { return x.id === id; })[0] || { prorate: true, taxable: true, status: 'active' };
   openModal(pT('components', 'Salary components'), 'list_alt', '<div class="form2">' + fld('sc_code', T('field.code', 'Code'), c.code, (id ? ' disabled' : '') + ' style="text-transform:uppercase"', 'code') + fld('sc_name', T('field.name', 'Name'), c.name, '', 'name') +
     fld('sc_order', T('field.order', 'Order'), c.order, ' inputmode="numeric"', 'order') + sel('sc_status', T('field.status', 'Status'), opts(['active', 'inactive']), c.status, 'status') + '</div>' +
-    chk('sc_wages', T('field.in_wages', 'counts as wages (PF, gratuity)'), c.inWages) + chk('sc_ot', T('field.in_ot', 'in the overtime rate'), c.inOtRate) + chk('sc_pro', T('field.prorate', 'cut for unpaid days'), c.prorate) + chk('sc_tax', T('field.taxable_q', 'taxable'), c.taxable) +
+    chk('sc_wages', T('field.in_wages', 'counts as wages (PF, gratuity)'), c.inWages) + chk('sc_ot', T('field.in_ot', 'in the overtime rate'), c.inOtRate) + chk('sc_pro', T('field.prorate_cut', 'cut for unpaid days'), c.prorate) + chk('sc_tax', T('field.taxable_q', 'taxable'), c.taxable) +
     '<button class="btn" onclick="saveComponent(\'' + (id || '') + '\',' + (c.version || 0) + ')">' + ms('check_circle') + esc(I('save').caption) + '</button>');
 }
 function saveComponent(id, version) { call('pay.componentSave', { id: id || null, version: version, code: v('sc_code'), name: v('sc_name'), order: v('sc_order'), status: v('sc_status'), inWages: $('#sc_wages').checked, inOtRate: $('#sc_ot').checked, prorate: $('#sc_pro').checked, taxable: $('#sc_tax').checked }, function (d) { S.ps = d; closeModal(); drawPaySetup(); toast(T('msg.saved', 'Saved')); }); }
@@ -8771,9 +8774,9 @@ function rateForm(id) {
   var r = S.ps.rates.filter(function (x) { return x.id === id; })[0] || { scheme: 'pt', state: '32', period: 'half_yearly', status: 'active', validFrom: today() };
   openModal(pT('rates', 'Statutory rates'), 'gavel', '<div class="form2">' + sel('sr_scheme', T('field.scheme', 'Scheme'), Object.keys(SCHEME_LABEL).map(function (k) { return [k, SCHEME_LABEL[k]]; }), r.scheme, 'scheme') +
     fld('sr_state', T('field.state_code', 'State code (professional tax, LWF)'), r.state, ' maxlength="2" inputmode="numeric"', 'state') + fld('sr_from', T('field.slab_from', 'Slab from (₹)'), r.from, ' inputmode="decimal"', 'from') + fld('sr_to', T('field.slab_to', 'Slab to (₹; blank = no limit)'), r.to, ' inputmode="decimal"', 'to') +
-    fld('sr_rate', T('field.rate', 'Rate %'), r.rate, ' inputmode="decimal"', 'rate') + fld('sr_fixed', T('field.fixed', 'Amount'), r.fixed, ' inputmode="decimal"', 'fixed') + fld('sr_ceiling', T('field.ceiling', 'Wage ceiling a month'), r.ceiling, ' inputmode="decimal"', 'ceiling') +
+    fld('sr_rate', T('field.rate', 'Rate %'), r.rate, ' inputmode="decimal"', 'rate') + fld('sr_fixed', T('field.fixed', 'Amount'), r.fixed, ' inputmode="decimal"', 'fixed') + fld('sr_ceiling', T('field.wage_ceiling', 'Wage ceiling a month'), r.ceiling, ' inputmode="decimal"', 'ceiling') +
     sel('sr_period', T('field.period', 'Income measured'), [['monthly', opt('monthly')], ['half_yearly', opt('half_yearly')], ['yearly', opt('yearly')]], r.period, 'period') +
-    dateFld('sr_vf', T('field.valid_from', 'Applies from'), r.validFrom, 'validFrom') + dateFld('sr_vt', T('field.valid_to', 'Until (blank = until changed)'), r.validTo, 'validTo') + fld('sr_note', T('field.note', 'Notification'), r.note, '', 'note') +
+    dateFld('sr_vf', T('field.valid_from', 'Applies from'), r.validFrom, 'validFrom') + dateFld('sr_vt', T('field.until_changed', 'Until (blank = until changed)'), r.validTo, 'validTo') + fld('sr_note', T('field.notification', 'Notification'), r.note, '', 'note') +
     sel('sr_status', T('field.status', 'Status'), opts(['active', 'inactive']), r.status, 'status') + '</div>' +
     '<button class="btn" onclick="saveRate(\'' + (id || '') + '\',' + (r.version || 0) + ')">' + ms('check_circle') + esc(I('save').caption) + '</button>');
 }
@@ -8826,18 +8829,18 @@ function recListHtml(rows) {
   var by = {}; rows.forEach(function (c) { (by[c.stage] = by[c.stage] || []).push(c); });
   return REC_STAGES.filter(function (s) { return by[s]; }).map(function (s) {
     return '<b class="row muted" style="margin-top:8px">' + esc(rStage(s)) + ' · ' + by[s].length + '</b><div class="list">' + by[s].map(function (c) {
-      return '<button class="item" onclick="recOpen(\'' + c.id + '\')"><span class="grow"><b>' + esc(c.name) + '</b> · ' + esc(c.position) + '<br><span class="muted mono">' + esc(c.no) + '</span> <span class="muted">· ' + esc(c.phone) + ' · ' + esc(opt(c.source)) + (c.noShows ? ' · ' + esc(rT('no_show', 'Did not come')) + ' ×' + c.noShows : '') + '</span></span>' + (c.status !== 'active' ? rChip(c.status) : '') + '</button>'; }).join('') + '</div>'; }).join('');
+      return '<button class="item" onclick="recOpen(\'' + c.id + '\')"><span class="grow"><b>' + esc(c.name) + '</b> · ' + esc(c.position) + '<br><span class="muted mono">' + esc(c.no) + '</span> <span class="muted">· ' + esc(c.phone) + ' · ' + esc(recSrc(c.source)) + (c.noShows ? ' · ' + esc(rT('no_show', 'Did not come')) + ' ×' + c.noShows : '') + '</span></span>' + (c.status !== 'active' ? rChip(c.status) : '') + '</button>'; }).join('') + '</div>'; }).join('');
 }
 function drawRecList() { var q = (S.recQ || '').toLowerCase(); $('#rec_list').innerHTML = recListHtml((S.rec.candidates || []).filter(function (c) { return !q || (c.name + ' ' + c.phone + ' ' + c.no + ' ' + c.position).toLowerCase().indexOf(q) >= 0; })); }
 function recReqForm(id) {
   var d = S.rec, o = id ? d.requisitions.filter(function (x) { return x.id === id; })[0] : null; S.recReqId = o ? o.id : null; S.recReqVer = o ? o.version : null;   /* Drop 20.3: a request sent back is changed and sent again */
   openModal(rT('new_requisition', 'Ask to hire'), 'assignment', '<div class="form2">' + sel('rq_pos', T('field.position', 'Position'), [['', '—']].concat(d.positions.map(function (p) { return [p.id, p.title + ' · ' + p.vacancies + ' ' + T('msg.vacant', 'vacant')]; }).concat(o && !d.positions.some(function (p) { return p.id === o.positionId; }) ? [[o.positionId, o.position]] : [])), o ? o.positionId : '', 'positionId') +
-    fld('rq_n', T('field.headcount', 'How many'), o ? o.headcount : 1, ' inputmode="numeric"', 'headcount') + sel('rq_reason', T('field.reason', 'Reason'), opts(['new', 'replacement', 'backfill']), o ? o.reason : 'new', 'reason') +
+    fld('rq_n', T('field.how_many', 'How many'), o ? o.headcount : 1, ' inputmode="numeric"', 'headcount') + sel('rq_reason', T('field.reason', 'Reason'), opts(['new', 'replacement', 'backfill']), o ? o.reason : 'new', 'reason') +
     sel('rq_type', T('field.employment_type', 'Employment type'), opts(['permanent', 'fixed_term', 'contract', 'trainee', 'consultant']), o ? o.type : 'permanent', 'type') +
     fld('rq_min', T('field.ctc_min', 'Cost to company from (₹ a year)'), o ? o.ctcMin : '', ' inputmode="numeric"', 'ctcMin') + fld('rq_max', T('field.ctc_max', 'Cost to company up to (₹ a year)'), o ? o.ctcMax : '', ' inputmode="numeric"', 'ctcMax') +
     dateFld('rq_target', T('field.target_join', 'Join by'), o ? o.target : '', 'target') + '</div>' + fld('rq_why', T('field.justification', 'Why the person is needed'), o ? o.justification : '', '', 'justification') +
     fld('rq_crit', T('field.criteria', 'Interview criteria (separate with |; blank = the usual)'), o ? o.criteria : '', '', 'criteria') +
-    '<button class="btn" onclick="sendRequisition()">' + ms('send') + esc(T('action.send', 'Send for approval')) + '</button>');
+    '<button class="btn" onclick="sendRequisition()">' + ms('send') + esc(T('action.send_approval', 'Send for approval')) + '</button>');
 }
 function sendRequisition() { call('rec.reqSave', { id: S.recReqId || null, version: S.recReqVer, positionId: v('rq_pos'), headcount: v('rq_n'), reason: v('rq_reason'), type: v('rq_type'), ctcMin: v('rq_min'), ctcMax: v('rq_max'), target: v('rq_target'), justification: v('rq_why'), criteria: v('rq_crit') }, function (d) { S.rec = d; S.recTab = 'requisitions'; closeModal(); toast(T('msg.sent', 'Sent')); drawRec(); }); }
 function recReqDecide(id, version, decision) { var note = decision !== 'approve' ? ask(T('field.why', 'Why')) : ''; if (note === null) return; call('rec.reqDecide', { id: id, version: version, decision: decision, note: note }, function (d) { S.rec = d; drawRec(); }); }
@@ -8885,7 +8888,7 @@ function drawRecCand() {
     (c.portal && c.portal.active ? '<span class="muted">' + esc(T('msg.link_until', 'Link works until') + ' ' + pDate(c.portal.expires)) + '</span>' : '') + '</div>';
   html += '</div>';
   // details
-  html += '<div class="card"><b class="row">' + ms('badge') + esc(T('section.details', 'Details')) + '</b><div class="list">' + kv(T('field.phone', 'Mobile'), esc(c.phone)) + (c.email ? kv(T('field.email', 'Email'), esc(c.email)) : '') + kv(T('field.source', 'Came through'), esc(opt(c.source) + (c.referredBy ? ' · ' + c.referredBy : '') + (c.agency ? ' · ' + c.agency : ''))) +
+  html += '<div class="card"><b class="row">' + ms('badge') + esc(T('section.details', 'Details')) + '</b><div class="list">' + kv(T('field.phone', 'Mobile'), esc(c.phone)) + (c.email ? kv(T('field.email', 'Email'), esc(c.email)) : '') + kv(T('field.source', 'Came through'), esc(recSrc(c.source) + (c.referredBy ? ' · ' + c.referredBy : '') + (c.agency ? ' · ' + c.agency : ''))) +
     (c.noticeDays !== '' ? kv(T('field.notice_days', 'Notice period (days)'), esc(c.noticeDays)) : '') + (c.location ? kv(T('field.location', 'Lives in'), esc(c.location + (c.relocation ? ' · ' + T('field.relocation', 'Will move') + ': ' + opt(c.relocation) : ''))) : '') +
     (c.currentCtc || c.expectedCtc ? kv(T('field.salary', 'Salary (a year)'), esc(pMoney(c.currentCtc) + ' → ' + pMoney(c.expectedCtc))) : '') + (c.previous ? kv(T('msg.applied_before', 'Applied before'), esc(c.previous)) : '') +
     (c.preferences && (c.preferences.timing || c.preferences.mode) ? kv(T('field.preferences', 'Interview preference'), esc([c.preferences.timing, c.preferences.mode ? opt(c.preferences.mode) : ''].filter(Boolean).join(' · '))) : '') +
@@ -9113,7 +9116,7 @@ function drawSalary() {
     sel('ss_reason', T('field.reason', 'Reason'), opts(['joining', 'annual', 'promotion', 'confirmation', 'correction', 'other']), d.salaries.length ? 'annual' : 'joining', 'reason') +
     d.components.map(function (c) { return fld('ss_c_' + c.code, c.name + (c.inWages ? '' : ' *'), cur.components[c.code] || '', ' inputmode="decimal"', 'c_' + c.code); }).join('') +
     sel('ss_regime', pT('regime', 'Tax regime'), [['new', opt('new')], ['old', opt('old')]], cur.regime || 'new', 'regime') + fld('ss_days', T('field.agreed_days', 'Agreed working days a month (if the work rule pays on them)'), cur.agreedDays || '', ' inputmode="numeric"', 'agreedDays') + '</div>' +
-    chk('ss_pf', T('field.pf_member', 'Member of the provident fund'), cur.pfMember) + chk('ss_pffull', T('field.pf_full', 'PF on full wages above the ceiling (joint option)'), cur.pfOnFull) + chk('ss_eps', T('field.eps_member', 'In the pension scheme'), cur.epsMember) + chk('ss_pt', T('field.pt_applies', 'Professional tax is deducted'), cur.ptApplicable) +
+    chk('ss_pf', T('field.pf_member', 'Member of the provident fund'), cur.pfMember) + chk('ss_pffull', T('field.pf_full_joint', 'PF on full wages above the ceiling (joint option)'), cur.pfOnFull) + chk('ss_eps', T('field.eps_member', 'In the pension scheme'), cur.epsMember) + chk('ss_pt', T('field.pt_applies', 'Professional tax is deducted'), cur.ptApplicable) +
     fld('ss_note', T('field.note', 'Note'), '', '', 'note') + '<span class="muted">* ' + esc(T('msg.outside_wages', 'outside wages under the Labour Codes')) + '. ' + esc(T('msg.salary_hint', 'A second person approves it. A date in a month already paid is paid as arrears in the next payroll.')) + '</span>' +
     '<button class="btn" onclick="saveSalary()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>' : '';
   openModal(pT('salary', 'Salary') + ' · ' + d.employee.name, 'payments', form + (list || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'));
@@ -10046,7 +10049,7 @@ function drawClaimForm() {
       var own = l.kind === 'own_vehicle';
       return '<div class="card" data-f="lines.' + i + '"><div class="row"><b class="grow">' + (i + 1) + '. ' + esc(opt(l.kind)) + '</b>' + (f.lines.length > 1 ? '<button class="btn ghost" aria-label="' + esc(eT('remove', 'Remove')) + '" onclick="eclDrop(' + i + ')">' + ms('delete') + '</button>' : '') + '</div>' +
         '<div class="form2">' + fld('ecl_d' + i, T('field.date', 'Date'), l.expense_date, ' type="date"', 'lines.' + i + '.expense_date') + sel('ecl_k' + i, T('field.kind', 'Kind'), kinds, l.kind, 'lines.' + i + '.kind', ' onchange="eclKeep();drawClaimForm()"') + '</div>' +
-        fld('ecl_t' + i, T('field.description', 'What it was'), l.description, '', 'lines.' + i + '.description') +
+        fld('ecl_t' + i, T('field.what_it_was', 'What it was'), l.description, '', 'lines.' + i + '.description') +
         (own ? '<div class="form2">' + fld('ecl_km' + i, eT('km', 'Km'), l.km, ' inputmode="decimal" oninput="eclTot()"', 'lines.' + i + '.km') + '<label class="f">' + esc(T('field.amount', 'Amount')) + '<b id="ecl_own' + i + '" style="padding:12px 0">' + money(eclLineAmt(l)) + '</b></label></div>'
           : fld('ecl_a' + i, T('field.amount', 'Amount'), l.amount, ' inputmode="decimal" oninput="eclTot()"', 'lines.' + i + '.amount')) +
         (!own ? '<label class="f" data-f="lines.' + i + '.files">' + esc(eT('bill', 'Bill')) + '<input type="file" accept="application/pdf,image/*" onchange="eclFile(' + i + ',this)"></label>' +
@@ -10283,7 +10286,7 @@ function brcEnterOpen(i) {
 function brcEnterForm() {
   var d = S.brc.d, l = d.lines[S.brc.ei], k = S.brc.ek = v('brc_kind'), pick = function (list, id, lab, f) { return sel(id, lab, [['', '—']].concat(list.map(function (x) { return [x.id, (x.code ? x.code + ' · ' : '') + x.name]; })), '', f); };
   $('#brc_ef').innerHTML = k === 'receipt' || k === 'payment' ? pick(k === 'receipt' ? d.customers : d.vendors, 'brc_party', T('field.party', 'Party'), 'partyId') +
-    sel('brc_mode', T('field.mode', 'Mode'), [['neft_rtgs', opt('neft_rtgs')], ['upi', opt('upi')], ['cheque', opt('cheque')]], 'neft_rtgs', 'mode') + fld('brc_ref', T('field.reference', 'Reference'), l.reference || l.description, '', 'instrument_no') :
+    sel('brc_mode', T('field.mode_short', 'Mode'), [['neft_rtgs', opt('neft_rtgs')], ['upi', opt('upi')], ['cheque', opt('cheque')]], 'neft_rtgs', 'mode') + fld('brc_ref', T('field.reference', 'Reference'), l.reference || l.description, '', 'instrument_no') :
     (k === 'transfer' ? pick(d.accounts, 'brc_other', brcT('account', 'Bank account'), 'otherBankId') : k === 'ledger' ? pick(d.ledgers, 'brc_led', acT('ledger', 'Ledger'), 'ledgerId') : '') + fld('brc_narr', acT('narration', 'Narration'), l.description, '', 'narration') + '<span class="muted">' + esc(acT('someone_else', 'Someone else in Accounts posts it')) + '</span>';
 }
 function brcEnterGo() {
@@ -10337,7 +10340,7 @@ function brcXls(buf) {
 function brcFile(inp) {
   var f = inp.files && inp.files[0]; if (!f) return;
   var xls = /\.xlsx?$/i.test(f.name), rd = new FileReader(), got = function (rows) { S.brci = { rows: rows, name: f.name, res: null }; brcCheck(); };
-  rd.onload = function () { if (xls) withXlsx(function () { try { got(brcXls(rd.result)); } catch (e) { toast(T('msg.no_excel', 'The file could not be read'), 'error'); } }); else got(brcCsv(rd.result)); };
+  rd.onload = function () { if (xls) withXlsx(function () { try { got(brcXls(rd.result)); } catch (e) { toast(T('msg.file_unread', 'The file could not be read'), 'error'); } }); else got(brcCsv(rd.result)); };
   if (xls) rd.readAsArrayBuffer(f); else rd.readAsText(f);
 }
 function brcArgs() {
@@ -10619,7 +10622,7 @@ function tdOurs() {
 function tdStFile(inp) {
   var f = inp.files && inp.files[0]; if (!f) return;
   var xls = /\.xlsx?$/i.test(f.name), rd = new FileReader(), got = function (rows) { call('tdsr.bring', tdArgs({ rows: rows }), function (d) { tdSet(d); toast(d.brought + ' ' + brcT('lines', 'lines') + ' · ' + d.matchedNow + ' ' + brcT('matched', 'matched'), 'download_done'); }); };
-  rd.onload = function () { if (xls) withXlsx(function () { try { got(brcXls(rd.result)); } catch (e) { toast(T('msg.no_excel', 'The file could not be read'), 'error'); } }); else got(brcCsv(rd.result)); };
+  rd.onload = function () { if (xls) withXlsx(function () { try { got(brcXls(rd.result)); } catch (e) { toast(T('msg.file_unread', 'The file could not be read'), 'error'); } }); else got(brcCsv(rd.result)); };
   if (xls) rd.readAsArrayBuffer(f); else rd.readAsText(f);
 }
 function tdLinkOpen(i) {
@@ -11170,7 +11173,7 @@ function budOutXls() {
 }
 function budInXls(inp) {
   var file = inp.files && inp.files[0]; if (!file) return; var rd = new FileReader();
-  rd.onload = function () { withXlsx(function () { try { budFill(brcXls(rd.result)); } catch (e) { toast(T('msg.no_excel', 'The file could not be read'), 'error'); } }); }; rd.readAsArrayBuffer(file); inp.value = '';
+  rd.onload = function () { withXlsx(function () { try { budFill(brcXls(rd.result)); } catch (e) { toast(T('msg.file_unread', 'The file could not be read'), 'error'); } }); }; rd.readAsArrayBuffer(file); inp.value = '';
 }
 /** Rows: code, name, then twelve months. A ledger in the file takes the file's amounts; the others stay. */
 function budFill(rows) {
@@ -12295,7 +12298,7 @@ function cmApprove() { call('comm.approve', { id: S.cr2.id, version: S.cr2.versi
 /* Drop 19.71: agents and rates by item or category */
 function cmGotBills(d) { cmGot(d); var b = d.agentBills; if (b && b.errors && b.errors.length) toast(b.errors.join(' · '), 'warning'); }
 function cmAgentBills() { call('comm.agentBills', { id: S.cr2.id }, cmGotBills); }
-function cmRateOpts(sel) { var d = S.cm.d; return '<option value="">—</option><optgroup label="' + esc(T('field.category', 'Category')) + '">' + d.categories.map(function (k) { return '<option value="category:' + k.id + '"' + (sel === 'category:' + k.id ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('') + '</optgroup><optgroup label="' + esc(T('field.item', 'Item')) + '">' + d.items.map(function (k) { return '<option value="item:' + k.id + '"' + (sel === 'item:' + k.id ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('') + '</optgroup>'; }
+function cmRateOpts(sel) { var d = S.cm.d; return '<option value="">—</option><optgroup label="' + esc(T('field.category_name', 'Category')) + '">' + d.categories.map(function (k) { return '<option value="category:' + k.id + '"' + (sel === 'category:' + k.id ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('') + '</optgroup><optgroup label="' + esc(T('field.item', 'Item')) + '">' + d.items.map(function (k) { return '<option value="item:' + k.id + '"' + (sel === 'item:' + k.id ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('') + '</optgroup>'; }
 function cmPlanMore(x) {
   var d = S.cm.d, rs = (x.itemRates || []).concat([{}, {}, {}]);
   return (d.agents && d.agents.length ? '<b>' + esc(cmT('agents', 'Agents')) + '</b><span class="muted">' + esc(cmT('agents_note', 'They earn on the orders of the customers they brought (Agent on the customer). Their commission becomes an expense bill for Accounts.')) + '</span>' + wkPick('cp_a', d.agents, (x.agents || []).map(function (z) { return z.id; }), 'agents') : '') +

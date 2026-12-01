@@ -84,6 +84,20 @@
   "cond": "id"
  },
  {
+  "page": "users",
+  "key": "users:lk.pick_emp",
+  "kind": "setting",
+  "label": "Employee with no sign-in",
+  "cond": "(d.noSignIn || []).length"
+ },
+ {
+  "page": "users",
+  "key": "users:lk.make",
+  "kind": "setting",
+  "label": "Make an employee record",
+  "cond": "d.canMakeEmployee"
+ },
+ {
   "page": "company",
   "key": "company:action.remove_logo",
   "kind": "other",
@@ -159,6 +173,13 @@
   "kind": "record",
   "label": "Salesperson",
   "cond": "d.priceLists.length > 1"
+ },
+ {
+  "page": "partyForm",
+  "key": "partyForm:field.agent",
+  "kind": "setting",
+  "label": "Agent (who brought the customer)",
+  "cond": "d.agents && d.agents.length"
  },
  {
   "page": "partyForm",
@@ -337,6 +358,20 @@
  },
  {
   "page": "itemForm",
+  "key": "itemForm:vi.move_up",
+  "kind": "other",
+  "label": "Move up",
+  "cond": "can && k > 0"
+ },
+ {
+  "page": "itemForm",
+  "key": "itemForm:vi.none_yet",
+  "kind": "right",
+  "label": "No vendor is linked to this item yet",
+  "cond": "can"
+ },
+ {
+  "page": "itemForm",
   "key": "itemForm:field.mfg_date",
   "kind": "setting",
   "label": "Made on",
@@ -386,9 +421,9 @@
  },
  {
   "page": "orderForm",
-  "key": "orderForm:msg.archived",
+  "key": "orderForm:dms.apply",
   "kind": "setting",
-  "label": "In the archive",
+  "label": "Apply the schemes",
   "cond": "d.canConfirm"
  },
  {
@@ -428,7 +463,7 @@
  },
  {
   "page": "orderForm",
-  "key": "orderForm:field.rate",
+  "key": "orderForm:field.selling_rate",
   "kind": "setting",
   "label": "Selling rate",
   "cond": "d.canPrice"
@@ -631,7 +666,7 @@
  },
  {
   "page": "poForm",
-  "key": "poForm:field.rate",
+  "key": "poForm:field.selling_rate",
   "kind": "setting",
   "label": "Selling rate",
   "cond": "d.canPrice"
@@ -732,6 +767,27 @@
   "key": "pay:field.from",
   "kind": "record",
   "label": "From",
+  "cond": "banks.length > 1"
+ },
+ {
+  "page": "pay",
+  "key": "pay:vm.record_refund",
+  "kind": "setting",
+  "label": "Record a refund",
+  "cond": "d.canAct"
+ },
+ {
+  "page": "pay",
+  "key": "pay:action.bounce",
+  "kind": "setting",
+  "label": "Returned unpaid",
+  "cond": "d.canAct"
+ },
+ {
+  "page": "pay",
+  "key": "pay:field.into",
+  "kind": "record",
+  "label": "Into",
   "cond": "banks.length > 1"
  },
  {
@@ -862,7 +918,7 @@
  },
  {
   "page": "lab",
-  "key": "lab:field.reference",
+  "key": "lab:field.report_no",
   "kind": "record",
   "label": "Report number",
   "cond": "s.status === 'at_lab'"
@@ -915,6 +971,13 @@
   "kind": "setting",
   "label": "Not billed yet: the debit note can be made once the bill is entered",
   "cond": "hasTile('debit_notes') && c.amount"
+ },
+ {
+  "page": "queue",
+  "key": "queue:field.from",
+  "kind": "record",
+  "label": "From",
+  "cond": "d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1"
  },
  {
   "page": "queue",
@@ -1100,7 +1163,7 @@
  },
  {
   "page": "checklistEdit",
-  "key": "checklistEdit:field.category",
+  "key": "checklistEdit:field.category_name",
   "kind": "other",
   "label": "Category",
   "cond": "x.scope === 'item'"
@@ -1212,9 +1275,9 @@
  },
  {
   "page": "stockAlerts",
-  "key": "stockAlerts:field.max_stock",
+  "key": "stockAlerts:alert.critical",
   "kind": "setting",
-  "label": "Most to keep",
+  "label": "Critical: buy now",
   "cond": "d.canAsk && x.level !== 'over'"
  },
  {
@@ -1240,7 +1303,7 @@
  },
  {
   "page": "counts",
-  "key": "counts:field.category",
+  "key": "counts:field.category_name",
   "kind": "other",
   "label": "Category",
   "cond": "x.kind === 'cycle_count' && x.by === 'category'"
@@ -1506,6 +1569,20 @@
  },
  {
   "page": "employeeForm",
+  "key": "employeeForm:lk.link",
+  "kind": "setting",
+  "label": "Link a sign-in that exists",
+  "cond": "can.access && !e.access && (e.linkable || []).length"
+ },
+ {
+  "page": "employeeForm",
+  "key": "employeeForm:lk.unlink",
+  "kind": "setting",
+  "label": "Unlink the sign-in",
+  "cond": "can.access && e.access && e.status !== 'exited'"
+ },
+ {
+  "page": "employeeForm",
   "key": "employeeForm:action.nominees",
   "kind": "record",
   "label": "Nominees",
@@ -1622,6 +1699,13 @@
   "kind": "setting",
   "label": "Salary band from (CTC a year)",
   "cond": "x.canBand"
+ },
+ {
+  "page": "orgChart",
+  "key": "orgChart:oc.put_on_top",
+  "kind": "other",
+  "label": "Put it at the top of the chart",
+  "cond": "d.canApprove && others.length && (!id || n.reportsTo)"
  },
  {
   "page": "jdView",
@@ -1811,6 +1895,748 @@
   "kind": "setting",
   "label": "Close the survey",
   "cond": "s.canClose"
+ },
+ {
+  "page": "rentals",
+  "key": "rentals:x.new_item",
+  "kind": "right",
+  "label": "Set up an item for rent",
+  "cond": "d.can.items"
+ },
+ {
+  "page": "rentals",
+  "key": "rentals:x.new",
+  "kind": "right",
+  "label": "New rental",
+  "cond": "d.can.items"
+ },
+ {
+  "page": "rentalView",
+  "key": "rentalView:action.open",
+  "kind": "other",
+  "label": "Open",
+  "cond": "b.orderId"
+ },
+ {
+  "page": "rentalView",
+  "key": "rentalView:x.edit",
+  "kind": "right",
+  "label": "Change the rental",
+  "cond": "r.can.edit"
+ },
+ {
+  "page": "rentalView",
+  "key": "rentalView:x.hand_over",
+  "kind": "right",
+  "label": "Hand it over",
+  "cond": "r.can.out"
+ },
+ {
+  "page": "rentalView",
+  "key": "rentalView:x.bill",
+  "kind": "right",
+  "label": "Bill up to today",
+  "cond": "r.can.bill"
+ },
+ {
+  "page": "rentalView",
+  "key": "rentalView:x.take_back",
+  "kind": "right",
+  "label": "Take it back",
+  "cond": "r.can.back"
+ },
+ {
+  "page": "rentalView",
+  "key": "rentalView:x.cancel",
+  "kind": "right",
+  "label": "Cancel the rental",
+  "cond": "r.can.cancel"
+ },
+ {
+  "page": "deployments",
+  "key": "deployments:x.new_site",
+  "kind": "right",
+  "label": "Add a client site",
+  "cond": "d.can.sites"
+ },
+ {
+  "page": "deployments",
+  "key": "deployments:x.site",
+  "kind": "right",
+  "label": "Site",
+  "cond": "d.can.sites"
+ },
+ {
+  "page": "deployments",
+  "key": "deployments:x.deploy",
+  "kind": "right",
+  "label": "Deploy someone",
+  "cond": "d.can.deploy"
+ },
+ {
+  "page": "deployments",
+  "key": "deployments:x.people",
+  "kind": "right",
+  "label": "People on sites",
+  "cond": "d.can.deploy"
+ },
+ {
+  "page": "deployments",
+  "key": "deployments:ctr.make_bill",
+  "kind": "other",
+  "label": "Make the order for this month",
+  "cond": "x.amount > 0"
+ },
+ {
+  "page": "fleet",
+  "key": "fleet:flt.new_vehicle",
+  "kind": "right",
+  "label": "Add a vehicle",
+  "cond": "d.can.vehicles"
+ },
+ {
+  "page": "fleet",
+  "key": "fleet:flt.new_trip",
+  "kind": "right",
+  "label": "Start a trip",
+  "cond": "d.can.vehicles"
+ },
+ {
+  "page": "tripView",
+  "key": "tripView:flt.add_expense",
+  "kind": "setting",
+  "label": "Add what was paid",
+  "cond": "c.expense && r.status !== 'cancelled'"
+ },
+ {
+  "page": "tripView",
+  "key": "tripView:flt.end",
+  "kind": "setting",
+  "label": "Trip done",
+  "cond": "c.trips && r.status === 'open'"
+ },
+ {
+  "page": "tripView",
+  "key": "tripView:flt.bill",
+  "kind": "setting",
+  "label": "Bill the freight",
+  "cond": "c.bill && r.status === 'done' && r.freight > 0"
+ },
+ {
+  "page": "tripView",
+  "key": "tripView:flt.cancel",
+  "kind": "setting",
+  "label": "Cancel the trip",
+  "cond": "c.trips && r.status === 'open' && !x.expenses.length"
+ },
+ {
+  "page": "tripView",
+  "key": "tripView:flt.odo_end",
+  "kind": "other",
+  "label": "Odometer at the end",
+  "cond": "r.odoStart !== ''"
+ },
+ {
+  "page": "clientStock",
+  "key": "clientStock:cs.new_item",
+  "kind": "right",
+  "label": "Add a client's goods",
+  "cond": "d.can.items"
+ },
+ {
+  "page": "clientStock",
+  "key": "clientStock:cs.goods_in",
+  "kind": "right",
+  "label": "Goods in",
+  "cond": "d.can.items"
+ },
+ {
+  "page": "clientStock",
+  "key": "clientStock:cs.cancel",
+  "kind": "record",
+  "label": "Cancel this movement",
+  "cond": "d.can.cancel && m.status === 'posted'"
+ },
+ {
+  "page": "clientStock",
+  "key": "clientStock:cs.make_bill",
+  "kind": "other",
+  "label": "Make the order for this month",
+  "cond": "x.amount > 0"
+ },
+ {
+  "page": "kitchen",
+  "key": "kitchen:kot.new_recipe",
+  "kind": "right",
+  "label": "Add a recipe",
+  "cond": "d.can.cook"
+ },
+ {
+  "page": "kitchen",
+  "key": "kitchen:kot.new_table",
+  "kind": "right",
+  "label": "Add a table",
+  "cond": "d.can.recipes"
+ },
+ {
+  "page": "kotTable",
+  "key": "kotTable:kot.cancel_dish",
+  "kind": "setting",
+  "label": "Cancel this dish",
+  "cond": "c.order && l.status === 'new'"
+ },
+ {
+  "page": "kotTable",
+  "key": "kotTable:kot.add_dishes",
+  "kind": "setting",
+  "label": "Order dishes",
+  "cond": "c.order"
+ },
+ {
+  "page": "kotTable",
+  "key": "kotTable:kot.bill",
+  "kind": "setting",
+  "label": "Bill the table",
+  "cond": "c.bill && x.allServed"
+ },
+ {
+  "page": "bookings",
+  "key": "bookings:res.new_unit",
+  "kind": "right",
+  "label": "Add a room, table or hall",
+  "cond": "d.can.units"
+ },
+ {
+  "page": "bookings",
+  "key": "bookings:res.show_all",
+  "kind": "right",
+  "label": "Show finished and cancelled too",
+  "cond": "d.can.units"
+ },
+ {
+  "page": "bookings",
+  "key": "bookings:res.book",
+  "kind": "other",
+  "label": "Book",
+  "cond": "c"
+ },
+ {
+  "page": "bookings",
+  "key": "bookings:res.new",
+  "kind": "other",
+  "label": "New booking",
+  "cond": "d.can.book && d.units.some(function (u) { return u.status === 'active'; }) && t !== 'units'"
+ },
+ {
+  "page": "bookingView",
+  "key": "bookingView:res.check_in",
+  "kind": "other",
+  "label": "Check in",
+  "cond": "b.status === 'booked' && b.from <= today"
+ },
+ {
+  "page": "bookingView",
+  "key": "bookingView:res.check_out",
+  "kind": "record",
+  "label": "Check out and bill",
+  "cond": "b.status === 'checked_in'"
+ },
+ {
+  "page": "bookingView",
+  "key": "bookingView:res.edit",
+  "kind": "record",
+  "label": "Change the booking",
+  "cond": "b.status === 'booked'"
+ },
+ {
+  "page": "appointments",
+  "key": "appointments:msg.none",
+  "kind": "right",
+  "label": "Nothing yet",
+  "cond": "d.can.setup"
+ },
+ {
+  "page": "appointments",
+  "key": "appointments:apt.new",
+  "kind": "record",
+  "label": "New appointment",
+  "cond": "d.can.book && d.providers.length && d.services.length"
+ },
+ {
+  "page": "apptView",
+  "key": "apptView:apt.arrived",
+  "kind": "setting",
+  "label": "Arrived",
+  "cond": "c.move && a.status === 'booked' && a.on <= today"
+ },
+ {
+  "page": "apptView",
+  "key": "apptView:apt.done",
+  "kind": "setting",
+  "label": "Done and bill",
+  "cond": "'arrived'].indexOf(a.status) >= 0 && a.on <= today"
+ },
+ {
+  "page": "apptView",
+  "key": "apptView:apt.edit",
+  "kind": "setting",
+  "label": "Change the time",
+  "cond": "c.move && a.status === 'booked'"
+ },
+ {
+  "page": "patients",
+  "key": "patients:pat.start",
+  "kind": "right",
+  "label": "Start the visit",
+  "cond": "d.can.visit"
+ },
+ {
+  "page": "patients",
+  "key": "patients:pat.new",
+  "kind": "right",
+  "label": "Add a patient",
+  "cond": "d.can.add"
+ },
+ {
+  "page": "patientView",
+  "key": "patientView:pat.new_visit",
+  "kind": "setting",
+  "label": "New visit",
+  "cond": "c.visit"
+ },
+ {
+  "page": "patientView",
+  "key": "patientView:pat.edit",
+  "kind": "setting",
+  "label": "Change the record",
+  "cond": "c.add"
+ },
+ {
+  "page": "courses",
+  "key": "courses:enr.new_course",
+  "kind": "right",
+  "label": "Add a course",
+  "cond": "d.can.setup"
+ },
+ {
+  "page": "courses",
+  "key": "courses:enr.new_batch",
+  "kind": "right",
+  "label": "Start a batch",
+  "cond": "d.can.setup"
+ },
+ {
+  "page": "enrBatchView",
+  "key": "enrBatchView:enr.enrol",
+  "kind": "setting",
+  "label": "Enrol a student",
+  "cond": "c.enrol && b.status === 'open' && act.length < b.places"
+ },
+ {
+  "page": "enrBatchView",
+  "key": "enrBatchView:enr.mark",
+  "kind": "setting",
+  "label": "Mark a class",
+  "cond": "c.attend && act.length"
+ },
+ {
+  "page": "enrBatchView",
+  "key": "enrBatchView:enr.complete",
+  "kind": "setting",
+  "label": "Completed",
+  "cond": "c.finish && s.status === 'active'"
+ },
+ {
+  "page": "enrBatchView",
+  "key": "enrBatchView:enr.certificate",
+  "kind": "record",
+  "label": "Certificate",
+  "cond": "s.status === 'completed'"
+ },
+ {
+  "page": "events",
+  "key": "events:evt.new",
+  "kind": "right",
+  "label": "New event",
+  "cond": "d.can.create"
+ },
+ {
+  "page": "eventView",
+  "key": "eventView:evt.add_cost",
+  "kind": "setting",
+  "label": "Add from a vendor",
+  "cond": "c.cost && open"
+ },
+ {
+  "page": "eventView",
+  "key": "eventView:evt.bill_now",
+  "kind": "setting",
+  "label": "Make the order",
+  "cond": "c.bill && open && !x.orderNo"
+ },
+ {
+  "page": "eventView",
+  "key": "eventView:evt.add_stage",
+  "kind": "setting",
+  "label": "Add a billing stage",
+  "cond": "c.bill && open"
+ },
+ {
+  "page": "members",
+  "key": "members:loy.new_plan",
+  "kind": "right",
+  "label": "Add a plan",
+  "cond": "d.can.plans"
+ },
+ {
+  "page": "members",
+  "key": "members:loy.find",
+  "kind": "right",
+  "label": "Find a member",
+  "cond": "d.can.plans"
+ },
+ {
+  "page": "members",
+  "key": "members:loy.join",
+  "kind": "record",
+  "label": "Make a member",
+  "cond": "d.can.join && d.plans.some(function (x) { return x.status === 'active'; })"
+ },
+ {
+  "page": "memberView",
+  "key": "memberView:loy.apply",
+  "kind": "record",
+  "label": "Use on an order",
+  "cond": "m.orders.length"
+ },
+ {
+  "page": "beats",
+  "key": "beats:dms.new_beat",
+  "kind": "right",
+  "label": "Add a beat",
+  "cond": "d.can.beats"
+ },
+ {
+  "page": "beats",
+  "key": "beats:dms.new_scheme",
+  "kind": "right",
+  "label": "Add a scheme",
+  "cond": "d.can.beats"
+ },
+ {
+  "page": "beats",
+  "key": "beats:dms.today",
+  "kind": "right",
+  "label": "Today's beat",
+  "cond": "d.can.schemes"
+ },
+ {
+  "page": "beats",
+  "key": "beats:dms.check_in",
+  "kind": "right",
+  "label": "Check in",
+  "cond": "d.can.visit"
+ },
+ {
+  "page": "franchise",
+  "key": "franchise:frn.new",
+  "kind": "right",
+  "label": "Add a franchisee",
+  "cond": "d.can.edit"
+ },
+ {
+  "page": "franchiseView",
+  "key": "franchiseView:frn.report",
+  "kind": "setting",
+  "label": "Enter a month's sales",
+  "cond": "c.report && f.status === 'active'"
+ },
+ {
+  "page": "franchiseView",
+  "key": "franchiseView:frn.edit",
+  "kind": "setting",
+  "label": "Change the agreement",
+  "cond": "c.edit"
+ },
+ {
+  "page": "franchiseView",
+  "key": "franchiseView:frn.bill",
+  "kind": "setting",
+  "label": "Make the order",
+  "cond": "c.report && !r.orderNo && r.amount > 0"
+ },
+ {
+  "page": "franchiseView",
+  "key": "franchiseView:field.status",
+  "kind": "other",
+  "label": "Status",
+  "cond": "f"
+ },
+ {
+  "page": "online",
+  "key": "online:ecm.delivered",
+  "kind": "setting",
+  "label": "Delivered",
+  "cond": "c.ship"
+ },
+ {
+  "page": "online",
+  "key": "online:ecm.remit",
+  "kind": "setting",
+  "label": "The courier paid these",
+  "cond": "c.remit"
+ },
+ {
+  "page": "online",
+  "key": "online:ecm.import",
+  "kind": "setting",
+  "label": "Bring in orders",
+  "cond": "c.add"
+ },
+ {
+  "page": "online",
+  "key": "online:ecm.ship",
+  "kind": "setting",
+  "label": "Shipped",
+  "cond": "c.ship"
+ },
+ {
+  "page": "settlements",
+  "key": "settlements:mkp.new",
+  "kind": "right",
+  "label": "Bring in a settlement",
+  "cond": "d.can.post"
+ },
+ {
+  "page": "settlements",
+  "key": "settlements:mkp.post",
+  "kind": "setting",
+  "label": "Post the matched orders",
+  "cond": "c.matched"
+ },
+ {
+  "page": "collections",
+  "key": "collections:lend.new_policy",
+  "kind": "right",
+  "label": "Add a policy",
+  "cond": "d.can.policies"
+ },
+ {
+  "page": "collections",
+  "key": "collections:lend.renew",
+  "kind": "right",
+  "label": "Renew",
+  "cond": "d.can.policies"
+ },
+ {
+  "page": "loanCollect",
+  "key": "loanCollect:lend.add_note",
+  "kind": "setting",
+  "label": "Note a call or promise",
+  "cond": "c.note"
+ },
+ {
+  "page": "loanCollect",
+  "key": "loanCollect:lend.collect",
+  "kind": "setting",
+  "label": "Money collected",
+  "cond": "c.collect && !l.draft"
+ },
+ {
+  "page": "properties",
+  "key": "properties:prp.new",
+  "kind": "setting",
+  "label": "Add a property",
+  "cond": "c.edit"
+ },
+ {
+  "page": "properties",
+  "key": "properties:prp.fix",
+  "kind": "setting",
+  "label": "Something to repair",
+  "cond": "c.edit"
+ },
+ {
+  "page": "properties",
+  "key": "properties:prp.new_listing",
+  "kind": "setting",
+  "label": "List a property",
+  "cond": "c.list && d.properties.length"
+ },
+ {
+  "page": "properties",
+  "key": "properties:prp.deal",
+  "kind": "setting",
+  "label": "Deal done",
+  "cond": "c.list && x.status === 'open'"
+ },
+ {
+  "page": "properties",
+  "key": "properties:prp.fixed",
+  "kind": "setting",
+  "label": "Done",
+  "cond": "c.fix"
+ },
+ {
+  "page": "properties",
+  "key": "properties:prp.new_lease",
+  "kind": "setting",
+  "label": "Let a property",
+  "cond": "c.lease && d.properties.length"
+ },
+ {
+  "page": "properties",
+  "key": "properties:prp.bill",
+  "kind": "setting",
+  "label": "Bill the rent due",
+  "cond": "c.bill && l.toBill"
+ },
+ {
+  "page": "funds",
+  "key": "funds:fund.new",
+  "kind": "setting",
+  "label": "Add a fund",
+  "cond": "c.funds"
+ },
+ {
+  "page": "funds",
+  "key": "funds:fund.fy",
+  "kind": "setting",
+  "label": "Financial year (e.g. 2026-27)",
+  "cond": "c.funds"
+ },
+ {
+  "page": "funds",
+  "key": "funds:fund.donate",
+  "kind": "setting",
+  "label": "Record a donation",
+  "cond": "c.donate && d.funds.some(function (f) { return f.status === 'active'; })"
+ },
+ {
+  "page": "farm",
+  "key": "farm:crp.new_plot",
+  "kind": "setting",
+  "label": "Add a plot",
+  "cond": "c.plots"
+ },
+ {
+  "page": "farm",
+  "key": "farm:crp.start",
+  "kind": "setting",
+  "label": "Start a cycle",
+  "cond": "c.plots"
+ },
+ {
+  "page": "cycleView",
+  "key": "cycleView:crp.close",
+  "kind": "setting",
+  "label": "End without a harvest",
+  "cond": "c.close && run"
+ },
+ {
+  "page": "cycleView",
+  "key": "cycleView:crp.input",
+  "kind": "other",
+  "label": "What was used",
+  "cond": "kind === 'input'"
+ },
+ {
+  "page": "cycleView",
+  "key": "cycleView:crp.qty",
+  "kind": "other",
+  "label": "Quantity",
+  "cond": "'other_cost'].indexOf(kind) < 0"
+ },
+ {
+  "page": "cycleView",
+  "key": "cycleView:crp.cost",
+  "kind": "other",
+  "label": "Cost (₹)",
+  "cond": "'other_cost'].indexOf(kind) >= 0"
+ },
+ {
+  "page": "weighing",
+  "key": "weighing:wst.new_point",
+  "kind": "setting",
+  "label": "Add a collection point",
+  "cond": "c.points"
+ },
+ {
+  "page": "weighing",
+  "key": "weighing:wst.rounds",
+  "kind": "setting",
+  "label": "Rounds out today",
+  "cond": "c.points"
+ },
+ {
+  "page": "weighing",
+  "key": "weighing:wst.back",
+  "kind": "setting",
+  "label": "Back",
+  "cond": "c.round"
+ },
+ {
+  "page": "weighing",
+  "key": "weighing:wst.new_round",
+  "kind": "setting",
+  "label": "Send out a round",
+  "cond": "c.round && d.routes.length"
+ },
+ {
+  "page": "weighing",
+  "key": "weighing:wst.weigh",
+  "kind": "setting",
+  "label": "Weigh a load",
+  "cond": "c.weigh && d.points.length"
+ },
+ {
+  "page": "weighing",
+  "key": "weighing:wst.round",
+  "kind": "record",
+  "label": "Round",
+  "cond": "d.rounds.length"
+ },
+ {
+  "page": "formulas",
+  "key": "formulas:bat.new",
+  "kind": "setting",
+  "label": "Add a formula",
+  "cond": "c.edit"
+ },
+ {
+  "page": "formulaView",
+  "key": "formulaView:bat.edit",
+  "kind": "setting",
+  "label": "Change the draft",
+  "cond": "c.edit && f.status === 'draft'"
+ },
+ {
+  "page": "formulaView",
+  "key": "formulaView:bat.new_version",
+  "kind": "setting",
+  "label": "Make a new version",
+  "cond": "c.edit && f.status === 'active'"
+ },
+ {
+  "page": "formulaView",
+  "key": "formulaView:bat.make",
+  "kind": "setting",
+  "label": "Make a batch",
+  "cond": "c.make && f.status === 'active'"
+ },
+ {
+  "page": "batchRecord",
+  "key": "batchRecord:bat.done",
+  "kind": "setting",
+  "label": "Done",
+  "cond": "s.check"
+ },
+ {
+  "page": "batchRecord",
+  "key": "batchRecord:bat.open_wo",
+  "kind": "setting",
+  "label": "Open the work order",
+  "cond": "r.woId"
  },
  {
   "page": "workSites",
@@ -2371,6 +3197,20 @@
   "kind": "setting",
   "label": "Add a bank account",
   "cond": "d.canBank"
+ },
+ {
+  "page": "coa",
+  "key": "coa:bf.title",
+  "kind": "other",
+  "label": "Bank file layout",
+  "cond": "id && b.kind !== 'cash' && b.layout"
+ },
+ {
+  "page": "coa",
+  "key": "coa:bf.standard",
+  "kind": "setting",
+  "label": "Use the standard layout",
+  "cond": "s.custom"
  },
  {
   "page": "opening",
@@ -3893,17 +4733,24 @@
  },
  {
   "page": "commission",
-  "key": "commission:action.new",
+  "key": "commission:x.agent",
   "kind": "right",
-  "label": "new",
+  "label": "agent",
   "cond": "d.can.plan"
+ },
+ {
+  "page": "commissionRun",
+  "key": "commissionRun:cm.agent_bills",
+  "kind": "setting",
+  "label": "Make the agents' bills",
+  "cond": "c.edit"
  },
  {
   "page": "commissionRun",
   "key": "commissionRun:x.pay",
   "kind": "setting",
   "label": "Record the payment",
-  "cond": "c.edit"
+  "cond": "c.pay"
  },
  {
   "page": "commissionRun",

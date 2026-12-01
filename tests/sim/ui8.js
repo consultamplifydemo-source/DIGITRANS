@@ -22,7 +22,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   ok(api('employees.save', { first: 'Mathew', last: 'Kurian', type: 'permanent', joined: '2026-04-01', positionId: top, phone: '9847000001' }, tok.hr), 'md');
   ok(api('employees.save', { first: 'Prakash', last: 'Nair', type: 'permanent', joined: '2026-04-01', positionId: Store.find('mdm.position', p => p.designation_id === desId('Production Manager'))[0].id, phone: '9847000003' }, tok.hr), 'pm');
 
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 } }); const click0 = p.click.bind(p); p.click = async (sel, o) => { await p.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; }); return click0(sel, o); };
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   p.on('dialog', d => d.accept());
   await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t))));

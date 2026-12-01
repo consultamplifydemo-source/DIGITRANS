@@ -64,7 +64,7 @@ function pass2() {
   // an action named in the page in any way (a quoted name, a name built as 'credit.' + kind) counts as on a screen
   const page = fs.readFileSync(path.join(ROOT, 'src/Index.html'), 'utf8');
   const named = a => { const [p, s] = a.split('.'); return page.includes(a) || page.includes("'" + p + ".' +") || page.includes("'" + p + ".'+") || (s && page.includes("'" + s + "'")); };
-  const offScreen = Object.keys(ACT).filter(a => !onScreen.has(a) && !named(a) && !/^(portal|help|scenario|auth|me$|brand|ui\.)/.test(a)).sort();
+  const offScreen = Object.keys(ACT).filter(a => !onScreen.has(a) && !named(a) && !/^(portal|help|scenario|auth|me$|brand|ui\.)/.test(a) && !allow['offscreen:' + a]).sort();
   return { lost, unsaid, offScreen };
 }
 // ---- pass 3: by itself
@@ -94,6 +94,7 @@ r1.unlisted.length ? bad('pass 1: documents with a status that no topic is named
 r1.length ? bad('pass 1: ' + r1.length + ' statuses not said: ' + r1.slice(0, 20).map(x => x.table + ':' + x.status).join(', ')) : ok('pass 1: every status of every document is said in its topics or flowcharts');
 r2.lost.length ? bad('pass 2: screens calling actions no topic opens: ' + r2.lost.join('; ')) : ok('pass 2: every action a screen calls belongs to a topic');
 r2.unsaid.length ? bad('pass 2: ' + r2.unsaid.length + ' rights not said: ' + r2.unsaid.slice(0, 20).map(x => x.topic + ':' + x.right).join(', ')) : ok('pass 2: what every right allows is said in its topic');
+r2.offScreen.length ? bad('pass 2: actions no screen calls (add a button, or list it in flow-allow.json as offscreen:<action> with the reason): ' + r2.offScreen.join(', ')) : ok('pass 2: every action is called by a screen or listed as script-only');
 r3.jobMiss.length ? bad('pass 3: jobs not said: ' + r3.jobMiss.map(x => x.job + ' (' + x.why + ')').join('; ')) : ok('pass 3: every one of the ' + r3.jobs.length + ' background jobs is said in Help');
 r3.setMiss.length ? bad('pass 3: ' + r3.setMiss.length + ' settings not said: ' + r3.setMiss.slice(0, 20).map(x => x.key).join(', ')) : ok('pass 3: every setting on the Settings page is said in Help');
 console.log(fail ? fail + ' FAILED' : 'ALL PASSED'); process.exitCode = fail ? 1 : 0;
