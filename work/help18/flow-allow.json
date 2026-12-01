@@ -1,0 +1,5 @@
+{
+ "verb:fin.receipt:cancel": "the right is in the dictionary but no screen or action uses it (receipts are reversed through Cheques returned)",
+ "verb:hr.salary_structure:view_sensitive": "the right is in the dictionary but no action checks it (salary amounts follow the payroll rights)",
+ "verb:sales.delivery:cancel": "the right is in the dictionary but no action uses it (a delivery is undone by a credit note and returned goods)"
+}

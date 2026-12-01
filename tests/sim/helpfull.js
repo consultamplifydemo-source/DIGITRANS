@@ -10,6 +10,7 @@ const src = fs.readFileSync(path.join(ROOT, 'src/Index.html'), 'utf8');
 const COMMON = new Set(['save', 'cancel', 'back', 'close', 'edit', 'new', 'print', 'delete', 'remove', 'ok', 'yes', 'no', 'search', 'home', 'help', 'next', 'previous',
   'show', 'hide', 'more', 'less', 'done', 'refresh', 'add', 'open', 'download', 'send', 'sign out', 'clear', 'apply', 'update', 'submit', 'confirm', 'skip', 'all', 'none', 'select', 'pick']);
 const norm = x => String(x || '').toLowerCase().replace(/&amp;/g, '&').replace(/[‘’]/g, "'").replace(/…|\.\.\./g, '').replace(/[^a-z0-9'%₹&+ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const BODIES = { owned: {}, all: {} };
 function pagesAndButtons() {
   const blocks = [], bre = /^(?:PAGES\.([a-zA-Z0-9_]+) = function|function ([a-zA-Z0-9_$]+)\()/gm; let m;
   while ((m = bre.exec(src))) blocks.push({ page: m[1] || '', fn: m[2] || '', at: m.index });
@@ -26,6 +27,7 @@ function pagesAndButtons() {
   const out = {};
   pages.forEach(p => {
     const body = p.body + [...reach[p.page]].filter(f => users[f] <= 6).map(f => fnBody[f]).join(''), seen = {}, list = [];
+    BODIES.owned[p.page] = body; BODIES.all[p.page] = p.body + Object.keys(dist[p.page]).map(f => fnBody[f]).join('');   // Drop 19.74: for helpflow.js
     const bre2 = /<button\b[^>]*>([\s\S]{0,600}?)<\/button>/g; let b;
     while ((b = bre2.exec(body))) {
       const inner = b[1]; let label = '', key = '';
@@ -59,7 +61,7 @@ function check() {
   flows.forEach(f => (f.nodes || []).forEach(n => { const k = n[5]; if (!k) return; if (/^flow:/.test(k) ? !fids.has(k.slice(5)) : !ids.has(k)) badNode.push(f.id + '.' + n[0] + ' → ' + k); }));
   return { miss, orphanPages, noFlow, badNode, buttons: Object.values(btn).reduce((s, l) => s + l.length, 0), topics: topics.length, flows: flows.length };
 }
-module.exports = { check };
+module.exports = { check, pageBodies: () => { pagesAndButtons(); return BODIES; }, helpData, topicText, norm };
 if (require.main === module) {
   const r = check();
   if (process.argv.includes('--report')) {

@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-01';
+var HELP_VERSION = '2026-12-02';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -86,7 +86,8 @@ var HELP_TOPICS = [
       ['Two people changed the same record', 'The second save is refused with a message, so no change is lost without notice. Open the record again and repeat your change.'],
       ['A record shows In the archive', 'Older finished records are moved to the archive. Tick Include archived to see them. They can be brought back if needed.'],
       ['The same message shows ×2', 'A message that comes again while it is still on screen is not shown twice: it moves to the top with how many times it came. Tap it to close it.', []],
-      ['Taking a list to Excel', 'Lists and reports have a Download for Excel (CSV) or Excel button: the rows shown go into a file Excel opens, in Hindi and Malayalam too. Nothing is changed by downloading.']
+      ['Taking a list to Excel', 'Lists and reports have a Download for Excel (CSV) or Excel button: the rows shown go into a file Excel opens, in Hindi and Malayalam too. Nothing is changed by downloading.'],
+      ['A save that was cut off', 'If the connection drops in the middle of a save, DigiTrans finishes it by itself from its own record within about a quarter of an hour. When it cannot, it takes back what the save had added and tells the Accounts manager what to enter again, so nothing half-made is used.']
     ],
     tips: ['Every change is recorded in the Edit log with who made it and when.'],
     rel: ['start', 'archive', 'edit_log'] },
@@ -170,7 +171,9 @@ var HELP_TOPICS = [
       ['"Add a quote" and "RFQ" are for Purchase', 'Purchase collects vendors\' quotes on the request, or sends a request for quotation (RFQ). Only Purchase sees these buttons, while the request is open.', ['requestForm:action.add_quote', 'requestForm:action.rfq']],
       ['It says it is over the budget', 'If your company keeps budgets, a request that goes over its budget shows a note. When the company only warns, tap Go ahead and say why it is needed. When it stops spending, tap Ask for it to be allowed: the owner or GM decides. If neither button shows, ask your manager.', ['requestForm:x.why', 'requestForm:x.go_ahead', 'requestForm:x.ask_allow']],
       ['Asking for the same things again', 'On a request you sent, Ask again makes a new draft with the same lines: items, quantities, units, rates and purposes. Change what you need and send it; nothing goes to the store or Purchase until you do.', []],
-      ['Making the purchase order from the request', 'People in Purchase see Make purchase order on a request that is approved and not given from store: it opens a new purchase order with the request\'s lines.']
+      ['Making the purchase order from the request', 'People in Purchase see Make purchase order on a request that is approved and not given from store: it opens a new purchase order with the request\'s lines.'],
+      ['What each status means: Request to buy', 'Draft: being prepared; nothing is posted or sent yet. Waiting for approval: waiting for someone to approve it (in Approvals). Approved: approved; it can go ahead. Acknowledged: Purchase has taken it up. Deferred: put off to a date. Part done: some given or ordered. Done: all given or ordered. Turned down: turned down, with the reason. Cancelled: stopped before it was finished; whatever it had posted is taken back. Withdrawn: taken back by the person who raised it.'],
+      ['What each status means: Vendor quote', 'Received: received. Chosen: chosen for the order. Not chosen: another quote was chosen. Withdrawn: the vendor took it back.']
     ],
     rel: ['issue', 'buy', 'stock_alerts'] },
 
@@ -189,7 +192,8 @@ var HELP_TOPICS = [
       ['The document was changed after I was asked', 'The change cancels the request, and a new one is raised for the changed document.'],
       ['I was away', 'A request that waits too long sends reminders and then moves to the next level.'],
       ['Approving several at once', 'When more than one request waits, each has a tick box: tick the ones you are happy with and tap Approve the ticked. They are approved one after another, each with the same checks as its own Approve button and with any comment you typed under it. If one cannot be approved, the rest stop and the reason is shown. Rejecting and sending back are still done one at a time.', ['approvals:ap.bulk', 'approvals:ap.tick']],
-      ['Which request has waited longest', 'Requests waiting for you come the oldest first, each marked with how long it has waited (Since today, Waiting 1 day, Waiting 3 days). Overdue in red means its reminder time has passed: it may go up to the next person soon, so decide it first.', []]
+      ['Which request has waited longest', 'Requests waiting for you come the oldest first, each marked with how long it has waited (Since today, Waiting 1 day, Waiting 3 days). Overdue in red means its reminder time has passed: it may go up to the next person soon, so decide it first.', []],
+      ['What each status means: Approval request', 'Draft: being prepared; nothing is posted or sent yet. Sent for approval: waiting for the first person who decides. Being checked: moved on to the next level. Approved: approved; it can go ahead. Turned down: turned down, with the reason. Came back: sent back to the raiser to change. Withdrawn: taken back by the person who raised it. No longer counts: the document changed after it was sent, so the request no longer counts.']
     ],
     rel: ['settings', 'order', 'buy'] },
 
@@ -217,7 +221,8 @@ var HELP_TOPICS = [
       ['I was late', 'Late counts after the shift start plus the grace minutes (usually 10). Repeated late marks may be counted in your pay, as your company\'s rule says.'],
       ['"Withdraw" is missing', 'Withdraw shows on your own request while it waits, or once approved for a day still to come. After that, ask your line manager or HR.', ['attendance:action.withdraw']],
       ['Photo and Void', 'HR sees the check-in photograph and can void a wrong record or a wrong check-out, with a reason. Staff do not see these buttons.', ['attendance:x.photo', 'attendance:x.void', 'attendance:x.void_out']],
-      ['Mark attendance', 'HR sees Mark attendance to enter a day by hand for someone who could not check in (marked as entered by hand, with the reason).']
+      ['Mark attendance', 'HR sees Mark attendance to enter a day by hand for someone who could not check in (marked as entered by hand, with the reason).'],
+      ['What each status means: Day of attendance', 'Present: checked in for the shift. Half day: worked less than the rule\'s hours for a full day. Absent: no check-in and no leave. On leave: on approved leave. Holiday: a holiday of the calendar. Weekly off: the weekly day off. On duty away: working away on approved duty. Work from home: approved work from home.']
     ],
     tips: ['Your photographs are kept only for the number of days your company sets, and only HR and your line manager can open them.'],
     rel: ['team_attendance', 'my_profile'] },
@@ -265,7 +270,8 @@ var HELP_TOPICS = [
       ['Where is my PF going?', 'Your 12 % goes to your provident fund account (UAN on the payslip). The employer adds 12 %: part to your pension and the rest to your provident fund.'],
       ['An instalment was smaller this month', 'Deductions never take more than half of your pay; the rest of an instalment moves to the end.'],
       ['"Ask for a loan or advance" is missing', 'It shows once you have an approved salary. Until then, ask HR.', ['myPay:x.ask_loan']],
-      ['Withdraw, Turn down and Waive on loans', 'While your own loan or advance request waits, Withdraw takes it back. People who decide loans see Turn down on a request waiting for them; whoever gives the final approval on loans can Waive what is still to be recovered, with a reason.']
+      ['Withdraw, Turn down and Waive on loans', 'While your own loan or advance request waits, Withdraw takes it back. People who decide loans see Turn down on a request waiting for them; whoever gives the final approval on loans can Waive what is still to be recovered, with a reason.'],
+      ['What each status means: Loan or advance to an employee', 'Waiting: asked; waiting for the stages to decide. Sanctioned, to be paid: approved; to be paid out. Running: paid out; instalments cut from salary. Closed: recovered in full. Turned down: turned down, with the reason. Withdrawn: taken back by the person who raised it. Moved to a group company: moved with the person to a group company.']
     ],
     tips: ['Check your UAN and bank details on My profile: payslips and salary transfers use them.'],
     rel: ['payroll', 'my_profile'] },
@@ -291,7 +297,8 @@ var HELP_TOPICS = [
       ['A loan needs paying out', 'Under Loans and advances, Accounts pays out sanctioned requests; the instalments start from the month after.', ['myPay:action.pay_out', 'myPay:action.skip', 'myPay:action.waive']],
       ['Recover a uniform or damage', 'After the show-cause process, HR enters a recovery on Loans and advances (or the employee\'s Payroll card). It is taken in instalments within the deductions limit.'],
       ['The law changed', 'Add the new rate in Salary set-up with the date it applies from. Earlier months keep their old rates.'],
-      ['A button is missing', 'Each step shows only to the person allowed to do it, in order: Calculate again and Points to check while the run is not approved, Approve payroll to the approver, Release payslips to the person who releases them, Post to accounts to Accounts, then Bank file and Record salary paid, and Pay dues for PF, ESI, tax and the rest. Ask your manager who holds which step.', ['payroll:x.recalculate', 'payroll:x.approve', 'payroll:x.authorise', 'payroll:x.post', 'payroll:x.bank_file', 'payroll:x.mark_paid', 'payroll:x.checks', 'payroll:x.pay_dues']]
+      ['A button is missing', 'Each step shows only to the person allowed to do it, in order: Calculate again and Points to check while the run is not approved, Approve payroll to the approver, Release payslips to the person who releases them, Post to accounts to Accounts, then Bank file and Record salary paid, and Pay dues for PF, ESI, tax and the rest. Ask your manager who holds which step.', ['payroll:x.recalculate', 'payroll:x.approve', 'payroll:x.authorise', 'payroll:x.post', 'payroll:x.bank_file', 'payroll:x.mark_paid', 'payroll:x.checks', 'payroll:x.pay_dues']],
+      ['What each status means: Payroll run', 'Calculated: worked out; can be worked out again. Approved: approved; it can go ahead. Payslips released: payslips released to employees. Posted: in the books; attendance locked. Paid: paid to the bank accounts. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Have your CA check the statutory rates, the components counted as wages and the tax working before the first live payroll.'],
     rel: ['my_pay', 'overtime', 'pay_setup'] },
@@ -308,7 +315,8 @@ var HELP_TOPICS = [
     ifs: [
       ['It says the quarter\'s limit is passed', 'Each work rule has the most overtime a person may work in a quarter (75 hours in a factory, 50 in an office by default). Records beyond it are refused.'],
       ['How is it paid?', 'At least twice the ordinary rate (basic pay and DA for a day\'s hours), in the month\'s payroll. It counts for ESI and professional tax under the old practice and for income tax, but not for PF.'],
-      ['"Record overtime" is missing', 'It shows to line managers for the people under them and to HR for everyone. Tell your line manager about the hours.', ['*right', 'overtime:x.record_ot']]
+      ['"Record overtime" is missing', 'It shows to line managers for the people under them and to HR for everyone. Tell your line manager about the hours.', ['*right', 'overtime:x.record_ot']],
+      ['What each status means: Overtime', 'Waiting: waiting for a decision. Approved: approved; paid with the month\'s salary. Turned down: turned down, with the reason. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['team_attendance', 'payroll'] },
 
@@ -335,7 +343,10 @@ var HELP_TOPICS = [
       ['How long are details kept?', 'For candidates not taken, the name, phone, email, CV and notes are removed after 6 months (Settings › Recruitment). A coded form of the phone stays so a repeat application is still noticed.'],
       ['A button is missing', 'Ask to hire shows to HR and to line managers. Add candidate, Make an offer and Joined: make the employee show to HR. Scorecard shows to the interview panel. Approve shows on an offer waiting for approval to the person who approves offers. The stage buttons change with the candidate\'s stage.', ['*right', 'recruitment:x.new_requisition', 'recruitment:x.new_candidate', 'recCand:x.scorecard', 'recCand:x.make_offer', 'recCand:x.join', 'recCand:action.approve']],
       ['Who decides a request to hire', 'Settings › Recruitment › hiring requests are decided by: management alone; the department head, then management; or the department head, HR, then management. A step is skipped when the person who asked is that step (a department head asking, or HR). The department head and line managers may ask for positions of their department. Each step may agree and send it on, send it back with a reason (the person who asked changes it and taps Change and send again) or turn it down. The request shows who agreed so far and with whom it waits.', ['recruitment:x.resend']],
-      ['Put on hold, Resume, Candidate withdrew and Copy', 'On a candidate, Put on hold stops the process for now and Resume carries on; Candidate withdrew closes it when the person drops out. Copy copies the candidate\'s own link (to fill details and answer the offer) to send on WhatsApp or e-mail.']
+      ['Put on hold, Resume, Candidate withdrew and Copy', 'On a candidate, Put on hold stops the process for now and Resume carries on; Candidate withdrew closes it when the person drops out. Copy copies the candidate\'s own link (to fill details and answer the offer) to send on WhatsApp or e-mail.'],
+      ['What each status means: Candidate', 'Active: moving through the interview stages. On hold: held; nothing moves until it is released. Turned down: turned down, with the reason. Offered: an offer was issued. Joined: joined; an employee record was made. Withdrawn: the candidate dropped out. Expired: kept past the retention time and anonymised.'],
+      ['What each status means: Offer', 'Waiting for approval: waiting for someone to approve it. Issued: sent to the candidate. Accepted: the candidate accepted. Declined: the candidate said no. Expired: not answered in time. Replaced by a newer version: a newer version of the offer was sent. Withdrawn by us: we took it back. Turned down: turned down, with the reason.'],
+      ['What each status means: Joining task', 'Waiting: waiting for a decision. Done: finished. Not applicable: does not apply to this person.']
     ],
     tips: ['Messages go out as WhatsApp links you send yourself; the record says you opened or copied the message, never that it was delivered.', 'Have your CA check the offer figures for anyone above the ESI limit or with other income.'],
     rel: ['recruitment_outside', 'recruitment_setup', 'payroll'] },
@@ -353,7 +364,8 @@ var HELP_TOPICS = [
     ifs: [
       ['The link stopped working', 'Their last day passed, they were suspended, or a newer link was made. Give a new last day and make a new link.'],
       ['Can they see salary?', 'No. They never see salary, HR\'s notes, other people\'s scores or other candidates.'],
-      ['Copy the link', 'Copy copies the outside interviewer\'s link, to send it on WhatsApp or e-mail; a new link replaces the old one.']
+      ['Copy the link', 'Copy copies the outside interviewer\'s link, to send it on WhatsApp or e-mail; a new link replaces the old one.'],
+      ['What each status means: Outside interviewer', 'Active: their link works. Suspended: stopped for now. Expired: their link has run out.']
     ],
     rel: ['recruitment'] },
 
@@ -368,7 +380,8 @@ var HELP_TOPICS = [
       ['Hiring report', 'How far candidates got at each stage, the average days at each, why candidates were turned down, and which sources gave candidates who reached an interview or joined.']
     ],
     ifs: [
-      ['A button is missing', 'Only HR who look after recruitment change the messages, the letter and the joining checklist. Others can read them.', ['*right']]
+      ['A button is missing', 'Only HR who look after recruitment change the messages, the letter and the joining checklist. Others can read them.', ['*right']],
+      ['Settings that change this', 'Settings › recruitment: "An offer needs the Owner or GM\'s approval: above the requisition\'s range; always; or never"; "Cost to company includes gratuity (15 days\' wages a year)" changes the offer\'s CTC; "Signatory\'s designation" is printed under the signatory\'s name on offer letters.']
     ],
     rel: ['recruitment'] },
 
@@ -383,7 +396,9 @@ var HELP_TOPICS = [
     ifs: [
       ['What is the 50% rule?', 'Under the Labour Codes, allowances outside wages (house rent, conveyance and a few others) may be at most half of all pay. Anything above half counts as wages for PF and gratuity. Payroll does this every month.'],
       ['We are not in Kerala', 'Add your state\'s professional tax slabs with its state code and whether income is measured monthly or half-yearly.'],
-      ['Nothing can be changed', 'Components and statutory rates are changed only by the people who look after payroll set-up. Others see them read-only.', ['*right']]
+      ['Nothing can be changed', 'Components and statutory rates are changed only by the people who look after payroll set-up. Others see them read-only.', ['*right']],
+      ['What each status means: Salary', 'Waiting: waiting for someone allowed to approve salaries. Approved: used for pay from its date. Turned down: turned down, with the reason.'],
+      ['Settings that change how pay is worked out', 'Settings › payroll: "ESI is worked out on: wages as the Labour Codes define them (after the 50% rule, without overtime); or gross pay with overtime (the old practice). Check with your CA"; "Deductions other than tax and statutory contributions may not take more than this percent of wages; loan instalments are trimmed to fit"; "New regime: no tax up to this taxable income (rebate), with marginal relief just above it" and "New regime: largest rebate"; "Old regime: rebate up to this taxable income" and "Old regime: largest rebate"; "Health and education cess on income tax (percent)"; "Largest loan (₹; 0 = no limit)"; "Gratuity after this many years of continuous service (5 under the Code on Social Security)". A change can be dated for later.']
     ],
     tips: ['The seeded rates are those in force on 15 November 2026, including the PF wage ceiling of ₹25,000 from 17 September 2026. Have your CA check them.'],
     rel: ['payroll'] },
@@ -428,7 +443,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Where check-in is accepted', 'Main work site only; any of the person\'s sites; the site of the kind the day\'s shift needs (roster-linked); anywhere with the location recorded (field staff); or attendance not kept (for example the owner).'],
       ['A holiday is added late', 'Days already marked are not changed. Correct a day through a correction or HR\'s Mark attendance.'],
-      ['A button is missing', 'Work rules, shifts and holidays are changed only by HR who look after attendance. Others see them read-only.', ['*right']]
+      ['A button is missing', 'Work rules, shifts and holidays are changed only by HR who look after attendance. Others see them read-only.', ['*right']],
+      ['Settings that change this', 'Settings › leave › "The leave year starts in month (1 = January, as the Labour Codes count annual leave by calendar year)": yearly credits, carry-forward and lapse happen when that month begins.']
     ],
     rel: ['team_attendance', 'work_sites', 'employees', 'settings'] },
 
@@ -470,7 +486,8 @@ var HELP_TOPICS = [
       ['A person changed plans', 'End the old plan on a day and start the new one the day after.'],
       ['A button is missing', 'New shows only for people who set commission plans. Work out again and Cancel show while the month is not approved, to people who work it out. Approve shows to someone else. Record the payment shows to Accounts once it is approved. Ask your manager.', ['*right', 'commissionRun:x.pay', 'commissionRun:x.again']],
       ['Commission for outside agents', 'An agent is a party set up as a vendor, picked as Agent on the customers it brought; their new orders carry it. Put the agent in a plan under Agents: it earns on those orders. When the month is approved the agents\' part is not paid with the staff: each agent\'s commission becomes a draft expense bill (Sales commission, GST 18 % when the agent has a GSTIN, its TDS) for Accounts to post and pay under Pay vendors. When the approver cannot raise vouchers, Accounts taps Make the agents\' bills.', ['commissionRun:cm.agent_bills']],
-      ['A different rate for some items', 'Under Rates by item or category, give an item or a category its own rate. Those lines earn that rate (an item\'s own rate wins over its category\'s); everything else goes through the rates above. A plan can have item rates only.']
+      ['A different rate for some items', 'Under Rates by item or category, give an item or a category its own rate. Those lines earn that rate (an item\'s own rate wins over its category\'s); everything else goes through the rates above. A plan can have item rates only.'],
+      ['What each status means: Commission of a month', 'Draft: being prepared; nothing is posted or sent yet. Approved: approved; it can go ahead. Paid: paid. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['A sale belongs to who made the order, or to the customer\'s salesperson: Settings, Sales.'],
     rel: ['order', 'bill', 'collect'] },
@@ -493,7 +510,8 @@ var HELP_TOPICS = [
       ['A button is missing on a lead', 'Record a contact and Make a quotation show while the lead is open, for people allowed to follow up and to quote. Make a customer shows until the lead is a customer, and Add as a new customer needs the right to add customers; otherwise pick the customer they already are. Ask whoever looks after users (your Super admin).', ['*right', 'leadView:x.record', 'leadView:x.offer', 'leadView:x.make_customer', 'leadView:x.new_customer', 'custView:x.record', 'custView:x.new', 'custView:x.offer']],
       ['A list of leads from an exhibition or a website', 'The Sales manager brings them in from Excel: Import from Excel, Leads, download the format, fill one row a lead (name, a phone or an e-mail, how they came) and attach it. Check first: rows with a mistake, or a phone or e-mail already on a lead or party, are shown and not saved. A first follow-up date plans a call; Looked after by gives the lead to that person.', []],
       ['Is the customer buying more or less', 'The customer card shows what they bought before tax, less credit notes: a bar for each of the last 12 months, this financial year so far, and the same months of last year with the change in %. It shows for people who can see bills.', []],
-      ['Giving a lead to someone else', 'Give to hands the lead to another salesperson; they are told and see it under their leads. Only people who see every lead can give one to someone else.']
+      ['Giving a lead to someone else', 'Give to hands the lead to another salesperson; they are told and see it under their leads. Only people who see every lead can give one to someone else.'],
+      ['What each status means: Follow-up', 'Planned: planned, not started yet. Done: finished. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Not touched lists leads with nothing planned and no contact for some days.'],
     rel: ['quotes', 'order', 'party'] },
@@ -516,7 +534,8 @@ var HELP_TOPICS = [
       ['The order is cancelled', 'The quotation is open again.'],
       ['A quotation in another currency', 'For a buyer abroad, pick the currency at the top: today\'s rate fills in (change it if agreed). Enter prices or amounts in that currency; they are before tax. The quotation and its PDF show the amounts in the currency and in rupees, and Make the order keeps the same currency, rate and amounts. The currency shows only when your company buys and sells in other currencies.', ['quoteForm:x.rate']],
       ['Offering an item as an option', 'Tick Optional on a line: it is priced and printed, marked "Optional: not in the total", and the total leaves it out. When the customer accepts, Make the order asks which optional items they took; only those go on the order. At least one line must be firm.', []],
-      ['Which quotations are about to run out', 'On Quotations, tap Ending soon: approved or sent quotations whose last valid day is within a week stay, the soonest first, each marked Ends today, Ends tomorrow or Ends in 3 days. Call the customer before it runs out, or make a new version with a later date.', []]
+      ['Which quotations are about to run out', 'On Quotations, tap Ending soon: approved or sent quotations whose last valid day is within a week stay, the soonest first, each marked Ends today, Ends tomorrow or Ends in 3 days. Call the customer before it runs out, or make a new version with a later date.', []],
+      ['What each status means: Quotation', 'Draft: being prepared; nothing is posted or sent yet. Waiting for approval: waiting for someone to approve it (in Approvals). Approved: approved; it can go ahead. Sent: sent to the customer. Ordered: an order was made from it. Lost: the customer did not buy. Expired: past its valid date. Revised: a revision (-R1, -R2) took its place. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['The days of validity and the printed terms are under Settings, Sales.'],
     rel: ['leads', 'order', 'approve'] },
@@ -547,7 +566,8 @@ var HELP_TOPICS = [
       ['Promising a day, and which orders are late', 'Fill Deliver by on the order with the day you promised the customer: it is kept on every line and shown on the order. On Orders, tap Late: only confirmed or part-delivered orders with goods still to send after that day stay, the most late first, each with how many days late. An order without a Deliver by date is never late.', []],
       ['How much credit the customer has left', 'Once you pick the customer, the order shows their credit: the limit, what they owe and have on order, and what is left (and a shared limit when they have one), with any bills overdue. When this order goes over what is left, it says so: the order will wait for Accounts to release it. Nothing shows for a cash customer.', []],
       ['Apply the schemes', 'With beats and schemes on, a saved draft order (prices before tax) can take the schemes in force: tap Apply the schemes; see Beats and schemes.', ['orderForm:dms.apply']],
-      ['From quotation', 'An order made from a quotation shows From quotation: it opens the quotation, with its prices and what was agreed.']
+      ['From quotation', 'An order made from a quotation shows From quotation: it opens the quotation, with its prices and what was agreed.'],
+      ['What each status means: Customer order', 'Draft: being prepared; nothing is posted or sent yet. Waiting for approval: waiting for someone to approve it (in Approvals). Confirmed: confirmed; stock reserved. Credit hold: held for credit: waiting for a credit release. Part delivered: some sent; the rest still to go. Delivered: all sent. Billed: billed in full. Closed: closed short; nothing more will be sent. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['deliver', 'bill', 'approve', 'party'] },
 
@@ -567,7 +587,8 @@ var HELP_TOPICS = [
       ['The order was not made', 'The managers are told why. Put it right and tap Make the order now.'],
       ['A price above or below the list', 'The order asks for approval as any order does.'],
       ['A button is missing', 'New agreement shows only for people allowed to make agreements. On project billing, Billing agreement, Hours and Reached show to people who look after the project\'s billing, and Make the order to people who may make orders. Ask your manager.', ['*right', 'projectBill:x.reach', 'projectBill:x.order', 'projectBill:x.hours', 'projectBill:x.deal']],
-      ['New contract', 'New contract starts an agreement: the customer, what is billed and how often, the start and end, the price and any yearly increase. It is approved by someone else before it bills.']
+      ['New contract', 'New contract starts an agreement: the customer, what is billed and how often, the start and end, the price and any yearly increase. It is approved by someone else before it bills.'],
+      ['What each status means: Agreement', 'Draft: being prepared; nothing is posted or sent yet. Active: bills on its days. Ended: past its end; no more bills. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Bills a month at the top counts quarterly and yearly bills by the month.'],
     rel: ['order', 'bill', 'tasks', 'timesheets'] },
@@ -586,7 +607,9 @@ var HELP_TOPICS = [
       ['It came back', 'Tap Open again with the reason. The time to solve starts again.'],
       ['It needs a repair', 'Tap Make a service job.'],
       ['It is late', 'It turns red and the person and the manager are told once.'],
-      ['A button is missing', 'New ticket shows only for people allowed to open tickets. Who looks after it shows when opening a ticket, to the manager who gives tickets out; otherwise tap Take it later. Ask your manager.', ['*right', 'ticketForm:x.who']]
+      ['A button is missing', 'New ticket shows only for people allowed to open tickets. Who looks after it shows when opening a ticket, to the manager who gives tickets out; otherwise tap Take it later. Ask your manager.', ['*right', 'ticketForm:x.who']],
+      ['What each status means: Ticket', 'Open: waiting for a reply. In progress: being worked on. Waiting for the customer: the clock stops until the customer answers. Resolved: solved; it can be opened again if the problem returns. Closed: finished; nothing more is entered on it. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['Settings that change this', 'Settings › sales › "Tickets: working days (0 Sunday to 6 Saturday)": the reply and solve times count only these days (and the working hours set beside them).']
     ],
     tips: ['Only working hours count. The hours for each urgency are under Settings, Sales.'],
     rel: ['service_jobs', 'leads', 'party'] },
@@ -605,7 +628,8 @@ var HELP_TOPICS = [
       ['It is under warranty', 'Parts are free by themselves. Their cost is booked as warranty.'],
       ['It is not under warranty but free', 'Tick Free and say why.', ['jobWork2:x.free_why']],
       ['The customer does not agree', 'Tap Cancel with the reason and hand the thing back.'],
-      ['"New service job" is missing', 'It shows only for people allowed to take in service jobs. Ask your manager.', ['*right']]
+      ['"New service job" is missing', 'It shows only for people allowed to take in service jobs. Ask your manager.', ['*right']],
+      ['What each status means: Service job', 'Received: the item is in. Looked at: looked at; the fault is written down. Customer to agree: waiting for the customer to agree the cost. In work: being repaired. Done: repaired; parts leave stock. Handed over: given back to the customer. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Visits lists the visits by day and time.'],
     rel: ['tickets', 'serials', 'order'] },
@@ -625,7 +649,8 @@ var HELP_TOPICS = [
       ['An order is missing from the list', 'Orders appear only once they are confirmed: approved where needed and cleared for credit.'],
       ['Did the goods reach the customer?', 'Deliveries sent are listed under Sent, to confirm delivered. When the goods reach the customer, tap Delivered, enter who received them and the day, and attach a photo of the challan they signed. The delivery is then shown as delivered for a week here, and the photo can be opened again by sales. A delivery cannot be confirmed before the day it was sent, or twice.', []],
       ['Telling the customer the goods are on the way', 'Beside each delivery under Sent, to confirm delivered, the chat button opens WhatsApp with a message to the customer: the challan number, the order and the vehicle. It shows when the customer has a mobile number. Check it and send it from WhatsApp.', []],
-      ['Choose batches, Earliest due first and Choose serial numbers', 'For an item kept by batch, Choose batches opens the batches held; Earliest due first fills them taking the batch that runs out first (a reason is asked if you take another). For an item kept by serial number, Choose serial numbers lists the pieces in stock: tick the ones going.']
+      ['Choose batches, Earliest due first and Choose serial numbers', 'For an item kept by batch, Choose batches opens the batches held; Earliest due first fills them taking the batch that runs out first (a reason is asked if you take another). For an item kept by serial number, Choose serial numbers lists the pieces in stock: tick the ones going.'],
+      ['What each status means: Delivery', 'Picked: picked; not sent yet. Sent: sent; to be confirmed delivered. Delivered: received by the customer. Came back: came back.']
     ],
     rel: ['order', 'bill', 'stock'] },
 
@@ -643,7 +668,8 @@ var HELP_TOPICS = [
       ['The bill is wrong', 'A bill is not changed once made. Raise a credit note for the difference, or a sales return.'],
       ['A QR code to pay by UPI', 'When the bank account printed on bills has a UPI id (Chart of accounts › Bank and cash accounts), a bill with money still due shows Scan to pay by UPI: a QR code for what is due, to that UPI id, with the bill number in the note. The customer scans it with any UPI app. The QR is on the bill screen and its print; it goes once the bill is paid, and bills in another currency have none. The payment is still recorded under Collect.', []],
       ['Reminding a customer to pay', 'A bill with money still due shows Remind on WhatsApp when the customer has a mobile number. It opens WhatsApp with a message naming the bill, its date, what is due and by when, and the UPI link to pay when the bill has one. Check it and send it from WhatsApp. Bills in another currency do not show it.', []],
-      ['Which bills are overdue', 'On Bills, tap Overdue: only bills with something still due after their due date stay, the most late first, each with how many days late it is and the total due at the top. Open a bill to remind the customer on WhatsApp or to see what was paid.', []]
+      ['Which bills are overdue', 'On Bills, tap Overdue: only bills with something still due after their due date stay, the most late first, each with how many days late it is and the total due at the top. Open a bill to remind the customer on WhatsApp or to see what was paid.', []],
+      ['What each status means: Bill', 'Draft: being prepared; nothing is posted or sent yet. Issued: given to the customer and posted. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['collect', 'credit_notes'] },
 
@@ -662,7 +688,9 @@ var HELP_TOPICS = [
       ['An advance before the bill', 'Tick Advance before the bill. For a service, give the GST rate and a receipt voucher is made. Advances for goods carry no GST.', ['collect:field.advance_gst']],
       ['The cheque came back unpaid', 'Record it under Cheques returned.'],
       ['The advance is to be paid back', 'Use Refunds.'],
-      ['How much came in today', 'Once something has been received today, Collect shows Received today with the total; open it to see it by way paid (cash, UPI, bank transfer, cheque), what you took yourself and how many receipts. A bounced cheque does not count. Count the cash in the drawer against the cash line at the end of the day.', []]
+      ['How much came in today', 'Once something has been received today, Collect shows Received today with the total; open it to see it by way paid (cash, UPI, bank transfer, cheque), what you took yourself and how many receipts. A bounced cheque does not count. Count the cash in the drawer against the cash line at the end of the day.', []],
+      ['What each status means: Receipt', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered and set against bills. Returned unpaid: the cheque or transfer came back; the bills are open again.'],
+      ['Settings that change this', 'Settings › receivables › "Day for the overdue-customers reminder (0 Sunday … 6 Saturday)": on that day each week, the Accounts manager and the Sales manager are told which customers have bills overdue.']
     ],
     rel: ['bill', 'bounces', 'refunds'] },
 
@@ -711,7 +739,8 @@ var HELP_TOPICS = [
     ifs: [
       ['It says the GST time limit has passed', 'GST can be reduced only until 30 November after the end of the bill\'s financial year. After that, the note reduces the value only.', ['creditForm:msg.reduce_gst']],
       ['A debit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft credit note is made against our bill, with the goods awaited if they come back. Someone else posts it. Turn it down with a reason if it is wrong.', ['creditView:icn.their_note']],
-      ['A button is missing', 'New shows to people who take orders, make bills or collect payments. Post shows on a draft to someone other than the person who raised it, once returned goods are counted in, for people allowed to post credit notes (usually Accounts). Ask your manager.', ['*right', 'creditNotes:action.new', 'creditView:action.post']]
+      ['A button is missing', 'New shows to people who take orders, make bills or collect payments. Post shows on a draft to someone other than the person who raised it, once returned goods are counted in, for people allowed to post credit notes (usually Accounts). Ask your manager.', ['*right', 'creditNotes:action.new', 'creditView:action.post']],
+      ['What each status means: Credit note', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['dispose', 'bill', 'group_balances'] },
 
@@ -785,7 +814,9 @@ var HELP_TOPICS = [
       ['Less was used', 'Tap Material back before the last output.'],
       ['Work stops for good', 'Tap Close early. The cost still in the work is booked as a production difference.'],
       ['The recipe changed', 'Open the bill, tap New version and have it approved. Work orders already made keep theirs.'],
-      ['A button is missing', 'New work order, New bill of material and New version show only for people allowed to plan production or approve recipes. A draft recipe can be cancelled only by the person who wrote it or an approver. Ask whoever looks after users (your Super admin) if you need them.', ['*right', 'bomView:action.cancel']]
+      ['A button is missing', 'New work order, New bill of material and New version show only for people allowed to plan production or approve recipes. A draft recipe can be cancelled only by the person who wrote it or an approver. Ask whoever looks after users (your Super admin) if you need them.', ['*right', 'bomView:action.cancel']],
+      ['What each status means: Bill of material', 'Draft: being prepared; nothing is posted or sent yet. Active: approved by someone else; work orders use it. Replaced: a newer version is in use. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['What each status means: Work order', 'Planned: planned, not started yet. Released: material can be given. In progress: material given; output being made. Completed: all made. Closed: closed; any difference went to variance. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['The cost of the goods is the material really used and the cost of work in the bill. Rejected pieces make the good ones cost more.'],
     rel: ['mrp', 'stock', 'issue'] },
@@ -821,7 +852,8 @@ var HELP_TOPICS = [
       ['A vendor quotes in another currency', 'When entering the quote, pick its currency: today\'s rate fills in (change it to the rate agreed). Enter the rates as quoted; freight stays in rupees. Quotes are compared in rupees, so a dollar quote and a rupee quote line up; the line shows the rate in the currency. The order made from it is in the same currency at the same rate. Such a quote cannot become a rate contract: contracts are in rupees. The currency shows only when your company buys and sells in other currencies.', []],
       ['Comparing the quotes and choosing one', 'Once quotes are in, tap Compare and choose on the RFQ. Each vendor has a column. Landed cost comes first with its rank: it decides. For one item, its rate, discount and value are shown, the lowest in green. Then each parameter: delivery days, days of credit and the vendor rating, with its score out of 100, its weight and the points it gives; the points add up to the secondary score. Change the weights to see the effect at once, and Use these weights to keep them for this RFQ. Award from the sheet: a quote that is not the lowest landed cost needs a reason, and the weights used are recorded.', ['rfqView:ev.title', 'rfqEval:ev.save_weights']],
       ['Only some vendors can be invited', 'When your company orders only items linked to vendors, the list shows only vendors linked to at least one item of the request, those supplying the most first; 2/3 beside a name means it supplies two of the three items. Inviting any other vendor is refused. Link more vendors on Vendors, or on the item under Supplied by.', []],
-      ['All items', 'On Compare and choose with several items, the chips show one item at a time; All items shows the whole comparison again.']
+      ['All items', 'On Compare and choose with several items, the chips show one item at a time; All items shows the whole comparison again.'],
+      ['What each status means: Request for quotation', 'Draft: being prepared; nothing is posted or sent yet. Issued: sent to the vendors; quotes coming in. Evaluation: quotes being compared. Awarded: a vendor chosen; order or contract made. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['buy', 'contracts'] },
 
@@ -838,7 +870,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Contracts overlap', 'An older contract for the same vendor and item ends when the new one starts.'],
       ['A contract is ending soon', 'It appears under Ending soon, and Purchase is told before it expires.'],
-      ['"Activate" is missing', 'Only a draft can be activated, and not by the person who wrote it. Ask the Purchase head to activate it. An active contract cannot be changed: write a new one.', ['contractForm:action.activate', 'contractForm:field.rate_before_gst']]
+      ['"Activate" is missing', 'Only a draft can be activated, and not by the person who wrote it. Ask the Purchase head to activate it. An active contract cannot be changed: write a new one.', ['contractForm:action.activate', 'contractForm:field.rate_before_gst']],
+      ['What each status means: Rate contract', 'Draft: being prepared; nothing is posted or sent yet. Active: its rates are used on orders. Expired: its last day has passed. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['buy', 'rfq'] },
 
@@ -857,7 +890,9 @@ var HELP_TOPICS = [
       ['One urgent order from an unknown vendor', 'Use a temporary vendor, allowed for one emergency order only.'],
       ['A button is missing', 'Adding a vendor\'s documents and the items they may supply shows only for people allowed to change vendors. Ask whoever looks after users (your Super admin) if you need it.', ['*right']],
       ['The star beside a vendor', 'The star and number on the Vendors list is the vendor\'s latest monthly rating out of 100 (on-time delivery, rejections, short supply, bills matched and lab results, weighted as set under Settings). It is worked out on the 1st for the month before; a vendor with no deliveries yet has none.', []],
-      ['Linking items to vendors', 'The Items card on a vendor says what it may supply; the same links show on each item as Supplied by, where the order of preference can be changed too. When Order only items linked to the vendor is yes (Settings › purchase), purchase orders, quotes and RFQ invitations go only to vendors linked to the items. For many links at once use Import from Excel, Vendor items. Material planning and the day-end count take the shortest lead days from these links.', []]
+      ['Linking items to vendors', 'The Items card on a vendor says what it may supply; the same links show on each item as Supplied by, where the order of preference can be changed too. When Order only items linked to the vendor is yes (Settings › purchase), purchase orders, quotes and RFQ invitations go only to vendors linked to the items. For many links at once use Import from Excel, Vendor items. Material planning and the day-end count take the shortest lead days from these links.', []],
+      ['What each status means: Vendor', 'Applied: asked to supply; not checked yet. Under review: being checked by Purchase. Approved: approved by the Purchase head; waiting for the GM or owner. Active: can be ordered from. Watch: a low score: orders allowed, watched. Suspended: stopped for now. Blacklisted: never ordered from again. Temporary: for one emergency order only. Inactive: no longer in use; kept for the records. Blocked: no orders or payments for now.'],
+      ['Settings that change this', 'Settings › purchase › "Vendor approval: simple (Accounts verifies) or two levels (Purchase head, then GM)": simple makes a vendor usable once Accounts verifies the party; two levels runs the Applied → Under review → Approved → Active steps.']
     ],
     rel: ['party', 'verify_parties', 'scores'] },
 
@@ -870,7 +905,8 @@ var HELP_TOPICS = [
       ['Resolve', 'The Purchase head resolves it: the vendor issues a credit note, the vendor sends a revised bill, or the company accepts the difference.']
     ],
     ifs: [
-      ['The difference is in quantity', 'A quantity difference cannot simply be accepted. The bill counts only what was accepted at the gate and inspection.']
+      ['The difference is in quantity', 'A quantity difference cannot simply be accepted. The bill counts only what was accepted at the gate and inspection.'],
+      ['What each status means: Bill dispute', 'Open: in progress. Waiting for vendor: waiting for the vendor\'s answer. Resolved: decided by the Purchase head.']
     ],
     rel: ['supplier_bill', 'debit_notes'] },
 
@@ -887,7 +923,8 @@ var HELP_TOPICS = [
     ifs: [
       ['A credit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft debit note is made against the supplier bill it reduces (pick the store when goods went back). Someone else posts it. Turn it down with a reason if it is wrong.', ['debitView:icn.their_note']],
       ['"Post" is missing', 'Post shows on a draft to someone other than the person who raised it, for people allowed to post debit notes (usually Accounts). Ask them to post it.', ['*right', 'debitView:action.post']],
-      ['Sending back items with serial numbers', 'For an item kept by serial number, a line whose goods go back has a box for the serial numbers going back: one number for each piece, separated by commas. Each must be in the store picked. Those pieces leave stock when the note is posted; the others stay. Leave the box empty and the system picks the pieces itself.', ['debitForm:dn.serials']]
+      ['Sending back items with serial numbers', 'For an item kept by serial number, a line whose goods go back has a box for the serial numbers going back: one number for each piece, separated by commas. Each must be in the store picked. Those pieces leave stock when the note is posted; the others stay. Leave the box empty and the system picks the pieces itself.', ['debitForm:dn.serials']],
+      ['What each status means: Debit note', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['claims', 'returns', 'disputes', 'group_balances'] },
 
@@ -901,7 +938,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Material is out too long', 'You are warned before the return-by date, and it is marked overdue after it. Inputs must come back within one year.'],
-      ['Add a line', 'Add a line adds another item to the challan: what goes to the job worker, with its quantity.']
+      ['Add a line', 'Add a line adds another item to the challan: what goes to the job worker, with its quantity.'],
+      ['What each status means: Job work challan', 'Sent: material is with the job worker. Partly back: some came back. Came back: all came back. Overdue: past the time allowed (one year for inputs). Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['buy', 'stock'] },
 
@@ -914,7 +952,8 @@ var HELP_TOPICS = [
       ['Handle a review', 'A vendor below the watch level goes on watch and a review opens. Agree the corrective action and close the review with its outcome.']
     ],
     ifs: [
-      ['"Work out scores" is missing', 'Scores are worked out by themselves on the 1st of each month for the month before. The button to work them out now shows only to people who handle vendor reviews, usually the Purchase head.', ['scores:action.compute_scores']]
+      ['"Work out scores" is missing', 'Scores are worked out by themselves on the 1st of each month for the month before. The button to work them out now shows only to people who handle vendor reviews, usually the Purchase head.', ['scores:action.compute_scores']],
+      ['Settings that change this', 'Settings › scoring: the weights of each part of the score, among them "Weight: bill accuracy" (bills that matched their order and receipt), add up to the vendor\'s monthly score.']
     ],
     rel: ['vendors'] },
 
@@ -964,7 +1003,9 @@ var HELP_TOPICS = [
       ['A check failed', 'A rejected mandatory point rejects the whole quantity, which goes on the return note. A rejected optional point, or one graded acceptable, is accepted and noted.'],
       ['It says Selected for lab sampling', 'Draw and seal a sample for the lab. See Lab samples.'],
       ['Freight paid to the driver', 'Record it under Freight paid.'],
-      ['One person buys and receives', 'Normally the person who raised a purchase order cannot receive its goods, so two people see every delivery. A small firm where one person does both can allow it under Settings › receiving › the person who raised a purchase order may receive its goods. The receipt\'s edit log then says it was received by that person. Entering the supplier\'s bill still needs someone else.', []]
+      ['One person buys and receives', 'Normally the person who raised a purchase order cannot receive its goods, so two people see every delivery. A small firm where one person does both can allow it under Settings › receiving › the person who raised a purchase order may receive its goods. The receipt\'s edit log then says it was received by that person. Entering the supplier\'s bill still needs someone else.', []],
+      ['What each status means: Goods received note', 'In inspection: waiting for inspection. Accepted: all accepted into stock. Part rejected: some rejected; a return note was made. Turned down: all rejected.'],
+      ['A deviation from before', 'Checklists no longer ask for deviations: a rejected mandatory check rejects the goods. A deviation asked for before that still waits for the Purchase head, who accepts the goods as they are or rejects them.']
     ],
     rel: ['gate', 'inspect', 'lab', 'returns', 'freight'] },
 
@@ -1073,7 +1114,8 @@ var HELP_TOPICS = [
       ['How the classes are worked out', 'From the value of goods used this year: the items making up most of it are A (counted most often), the next are B, the rest C. They are worked out on the 1st of each month, or with Work out ABC now.'],
       ['A button is missing', 'Count today\'s items shows when today\'s cycle plan has items and you may start counts. Work out ABC now and Ask to count again show only to the person who checks counts, usually the store manager. Ask your store manager.', ['counts:x.today', 'counts:x.abc_now', 'countView:x.ask_recount']],
       ['A recount by someone else', 'When the reviewer asks for a line to be counted again, the first count and who made it are kept, and shown beside the new count. With Settings › stock › a recount by someone other than the first counter set to yes, the person who counted it first cannot enter the recount: another storekeeper counts it.', []],
-      ['Cancel the count', 'Cancel the count stops a count before it is closed (a reason is asked); nothing is posted and the places it froze are free again.']
+      ['Cancel the count', 'Cancel the count stops a count before it is closed (a reason is asked); nothing is posted and the places it froze are free again.'],
+      ['What each status means: Stock count', 'Being counted: being counted; movements of the counted items in those places wait (if frozen). Being checked: being checked. Adjustment waiting: the differences wait in Approvals before the count closes. Closed: finished; nothing more is entered on it. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['adjustments', 'locations', 'batches', 'approve'] },
   { id: 'picks', g: 'stores', tiles: ['picks'], icon: 'checklist', pages: ['picks', 'pickView'], t: 'Pick lists', flow: 'warehouse',
@@ -1095,7 +1137,8 @@ var HELP_TOPICS = [
       ['Pick lists are required', 'Then Give from store and Deliver refuse goods out of a store with bins unless they come from a pick list.'],
       ['Packing is required', 'Then an order is sent only when everything picked is in a package.'],
       ['The list is not needed any more', 'Write why and tap Cancel the pick list. The request or order can be picked again.'],
-      ['Take it', 'In Take from another place, pick the place (and batch) where you found the goods and tap Take it: a picked line is added from there.']
+      ['Take it', 'In Take from another place, pick the place (and batch) where you found the goods and tap Take it: a picked line is added from there.'],
+      ['What each status means: Pick list', 'Open: being picked. Picked: picked; to be given or sent. Posted: given or sent from what was picked. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['labels', 'issue', 'deliver', 'putaway'] },
   { id: 'labels', g: 'stores', tiles: ['labels'], icon: 'qr_code_2', pages: ['labels', 'labelSheet'], t: 'Labels', flow: 'warehouse',
@@ -1162,7 +1205,8 @@ var HELP_TOPICS = [
       ['The goods are worth more than the e-way bill limit', 'Enter the e-way bill number before sending.'],
       ['The branches have different GSTINs', 'This is a supply between two GSTINs, so it is refused unless your settings allow it. When allowed, a tax invoice with its own number is made with the challan: GST for the sending GSTIN, input credit for the receiving one once it is in GSTR-2B. Goods short on arrival take that credit back.'],
       ['The goods should not go', 'While they are on the way, the sender can call them back with a reason.'],
-      ['Call the goods back', 'While goods sent to another branch are still on the way, the sender can tap Call the goods back: they come back from goods in transit to the place they left.']
+      ['Call the goods back', 'While goods sent to another branch are still on the way, the sender can tap Call the goods back: they come back from goods in transit to the place they left.'],
+      ['What each status means: Stock transfer', 'Draft: being prepared; nothing is posted or sent yet. On the way: on the way to the other branch. Received: received in full. Received short: received with a shortage (written off with a reason). Posted: moved inside the branch. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['locations', 'putaway', 'adjustments'] },
   { id: 'adjustments', g: 'stores', tiles: ['adjustments'], icon: 'edit_note', pages: ['adjustments'], t: 'Stock adjustments', flow: 'warehouse',
@@ -1179,7 +1223,8 @@ var HELP_TOPICS = [
       ['Waiting for approval', 'Someone with the right to approve adjustments decides in Approvals; never the person who asked. You can withdraw it until then.'],
       ['Approved', 'The stock moves and the loss or gain is posted to the accounts.'],
       ['Stock changed meanwhile', 'If the stock is no longer there when it is approved, the approval is refused and the adjustment stays waiting.'],
-      ['Goods damaged, lost or written off', 'The input GST taken on them is taken back in the same entry (section 17(5)(h)) and shows in GSTR-3B. Spillage, and goods never bought on a bill with GST, take nothing back.']
+      ['Goods damaged, lost or written off', 'The input GST taken on them is taken back in the same entry (section 17(5)(h)) and shows in GSTR-3B. Spillage, and goods never bought on a bill with GST, take nothing back.'],
+      ['What each status means: Stock adjustment', 'Waiting: above the limit: waiting in Approvals. Posted: stock and books changed. Turned down: turned down, with the reason. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['transfers', 'approve', 'stock', 'batches'] },
 
@@ -1201,7 +1246,8 @@ var HELP_TOPICS = [
       ['Retest due', 'Past its retest date a batch goes on hold until the retest is recorded: passed sets the next date, failed rejects it.'],
       ['New batches wait in quarantine', 'If the company set it, a new batch waits in quarantine until someone releases it.'],
       ['Strict order', 'If the company made the order strict, only the store manager may take another batch than the one due first.'],
-      ['Recall buttons are missing', 'Told and Close the recall show only to people allowed to run recalls: the store manager, owner or GM. A closed recall cannot be changed.', ['batchView:bt.contacted', 'batchView:bt.close_recall']]
+      ['Recall buttons are missing', 'Told and Close the recall show only to people allowed to run recalls: the store manager, owner or GM. A closed recall cannot be changed.', ['batchView:bt.contacted', 'batchView:bt.close_recall']],
+      ['What each status means: Batch or serial number', 'Available: can be given and sold. In quarantine: waiting to be released. On hold: held (retest due or a breach). Turned down: not to be used. Expired: its last day has passed. Recalled: called back from customers. Blocked: kept from use.']
     ],
     rel: ['receive', 'issue', 'deliver', 'adjustments', 'transfers'] },
 
@@ -1218,7 +1264,9 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A committed count was wrong', 'Use Correct this count. The correction is approved before it posts.'],
-      ['"Open today\'s sheet" is missing', 'It shows only to the people who do the day-end count, from the opening time. Correct this count shows on a committed sheet, for lines that were counted. Ask your store manager.', ['count:action.open_sheet', 'count:field.correct']]
+      ['"Open today\'s sheet" is missing', 'It shows only to the people who do the day-end count, from the opening time. Correct this count shows on a committed sheet, for lines that were counted. Ask your store manager.', ['count:action.open_sheet', 'count:field.correct']],
+      ['What each status means: Correction to a committed day-end count', 'Waiting: waiting for a decision. Approved: approved; it can go ahead. Turned down: turned down, with the reason.'],
+      ['What each status means: Day-end count', 'Open: being counted. Sent for approval: declared; waiting for the second check. Committed: committed; the day is locked.']
     ],
     rel: ['stock', 'stock_alerts'] },
 
@@ -1232,7 +1280,9 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Scrap above the set value', 'Scrap above the amount set by the company needs approval by a second person.'],
-      ['A button is missing', 'Decide shows only to people allowed to decide what happens to returned goods. Approve, for scrap above the set value, shows to a second person, never the one who decided. Ask your store manager.', ['*right', 'dispose:action.approve']]
+      ['A button is missing', 'Decide shows only to people allowed to decide what happens to returned goods. Approve, for scrap above the set value, shows to a second person, never the one who decided. Ask your store manager.', ['*right', 'dispose:action.approve']],
+      ['What each status means: Decision on returned goods', 'Done: carried out. Waiting for approval: scrap above the limit: waiting for a second person. Turned down: turned down, with the reason.'],
+      ['Settings that change this', 'Settings › returns › "Goods customers send back: straight to the store, always to quarantine, or the authorised person chooses": decides whether counted-in returns go back to stock at once or wait in quarantine for a decision here.']
     ],
     rel: ['credit_notes', 'debit_notes'] },
 
@@ -1283,7 +1333,10 @@ var HELP_TOPICS = [
       ['The sample is damaged or lost', 'Cancel it. You may sample the next delivery of the item from this vendor instead.'],
       ['Why was this delivery picked?', 'The chance depends on the item, category and vendor: new vendors, vendors on watch, recent failures and high value raise it.'],
       ['"Skip this sample" is missing', 'Only people allowed to change sampling, such as the quality head, see Skip this sample and Send to the lab. Damaged or lost shows to them and to the lab. Ask your quality head.', ['lab:action.skip_sample', 'lab:field.sample_lost', 'lab:action.force_sample']],
-      ['Sample drawn and sent, Received at the lab', 'The store taps Sample drawn and sent once the sample is sealed and on its way (with the seal number); the lab taps Received at the lab when it arrives, and then enters the results.']
+      ['Sample drawn and sent, Received at the lab', 'The store taps Sample drawn and sent once the sample is sealed and on its way (with the seal number); the lab taps Received at the lab when it arrives, and then enters the results.'],
+      ['What each status means: Lab sample', 'Not picked: not picked for the lab. To collect: picked: the store draws and seals it. Sent: on its way to the lab. At the lab: received at the lab. Reported: results entered. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['A report that is late', 'On the day a lab report is due, the lab is reminded. A sample at the lab longer than the escalation days set (10 to start with) is told to the role set (the GM to start with), once.'],
+      ['Settings that change the chance of a sample', 'Settings › sampling: "Chance multiplied for vendors on watch", "Chance multiplied after a lab failure" and, for high value deliveries, "…multiplied by" raise the chance that a delivery is sampled; "Never more than this many deliveries of a vendor\'s item unsampled" makes the next one sampled once that many have passed.']
     ],
     rel: ['claims', 'receive'] },
 
@@ -1295,6 +1348,9 @@ var HELP_TOPICS = [
       ['Describe it', 'Say what is wrong, the goods received, quantity and amount to recover.'],
       ['Send to vendor', 'Send it to the vendor and record what was agreed.'],
       ['Settle', 'Settle it, usually with a debit note.']
+    ],
+    ifs: [
+      ['What each status means: Quality claim', 'Open: in progress. Sent: sent to the vendor. Paid: settled by a debit note or replacement. Withdrawn: taken back by the person who raised it.']
     ],
     rel: ['debit_notes', 'lab'] },
 
@@ -1342,7 +1398,10 @@ var HELP_TOPICS = [
       ['It says someone else must enter it', 'The buyer who placed the order cannot enter its bill.'],
       ['The bill is in another currency', 'For an order in another currency, enter the amounts As on the bill, in that currency. The rupees are worked out at the bill day\'s rate; there is no GST on an import bill.', ['pbillForm:field.as_billed']],
       ['Which supplier bills are overdue', 'On Supplier bills, tap Overdue: only bills with something still to pay after their due date stay, with how many days late and the total at the top. Bills of MSME vendors come first and are marked: the law expects them paid within 45 days, and what is paid late cannot be claimed as an expense for the year.', []],
-      ['Turn down a bill from a group company', 'A bill a group company sent can be turned down with Turn down and a reason (a wrong price, goods not ordered); the seller is told.']
+      ['Turn down a bill from a group company', 'A bill a group company sent can be turned down with Turn down and a reason (a wrong price, goods not ordered); the seller is told.'],
+      ['What each status means: Bill from a group company', 'Waiting: to be posted by our Accounts. Posted: posted as our supplier bill. Declined: turned down; the seller was told why.'],
+      ['What each status means: Supplier bill', 'On hold: the match failed: a dispute is open. Posted: matched and payable. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['A bill on hold: release it or cancel it', 'A bill that does not match its order and receipt is on hold, with a bill dispute. Someone other than the person who entered it, with the right to release bills, can accept the difference: type why and tap Accept the difference; the bill is posted as it is. More billed than was received is never accepted: ask the vendor for a corrected bill and cancel this one.']
     ],
     rel: ['disputes', 'pay'] },
 
@@ -1361,7 +1420,8 @@ var HELP_TOPICS = [
       ['What has to be paid this week', 'Pay vendors starts with what is overdue (in red) and what falls due in the next 7 days, vendor by vendor, MSME vendors first. Tap a vendor to pick them and tick the bills to pay.', []],
       ['A payment came back unpaid', 'Open Payments made under the form, tap Returned unpaid on the payment and enter the bank\'s reason, the date and its charges. The money goes back into the bank and the bills it paid are open again: pay them again as usual. Only people who pay vendors see the button.', ['pay:action.bounce']],
       ['The vendor pays money back', 'A payment not yet set against bills (an advance) is listed under Money back from vendors. Tap Record a refund and enter the amount, how it came, into which account, its reference and why. Once part of a payment has come back as a refund, that payment cannot be marked returned.', ['pay:vm.record_refund', 'pay:field.into']],
-      ['A group company refunds us, or says our payment came back', 'A refund from a group company waits at the top of Money back from vendors: open it and tap Record the refund (same amount, day, way and reference, into the account you pick), or Turn down with the reason; they are told either way. When a group company says our payment came back, it is marked in red under Payments made: tap Returned unpaid on it.']
+      ['A group company refunds us, or says our payment came back', 'A refund from a group company waits at the top of Money back from vendors: open it and tap Record the refund (same amount, day, way and reference, into the account you pick), or Turn down with the reason; they are told either way. When a group company says our payment came back, it is marked in red under Payments made: tap Returned unpaid on it.'],
+      ['What each status means: Payment to a vendor', 'Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back. Came back: the bank gave it back; the bills it paid are open again.']
     ],
     rel: ['supplier_bill', 'queue'] },
 
@@ -1427,7 +1487,8 @@ var HELP_TOPICS = [
       ['A draft is not needed', 'Tap Cancel and say why.'],
       ['A button is missing', 'Edit and Cancel show on a draft to the person who made it. Post shows to someone else allowed to post, usually the Accounts Manager or the owner. Reverse and Repeat every month show on a posted journal, contra, payment or receipt.', ['*right', 'voucherView:x.post', 'voucherView:x.repeat', 'voucherView:action.reverse', 'voucherView:action.cancel']],
       ['It says it is over the budget', 'If your company keeps budgets, posting a voucher that goes over its budget shows a note. When the company only warns, tap Go ahead and say why. When it stops spending, tap Ask for it to be allowed: the owner or GM decides.', ['voucherView:x.why', 'voucherView:x.go_ahead', 'voucherView:x.ask_allow']],
-      ['New expense bill', 'On Expense bills, New expense bill opens the form for a bill of rent, repairs or services: vendor, its bill number and date, lines with ledger, amount and GST, TDS. It is posted by someone else.']
+      ['New expense bill', 'On Expense bills, New expense bill opens the form for a bill of rent, repairs or services: vendor, its bill number and date, lines with ledger, amount and GST, TDS. It is posted by someone else.'],
+      ['What each status means: Voucher', 'Draft: being prepared; nothing is posted or sent yet. Waiting for approval: waiting for someone to approve it (in Approvals). Posted: entered in the books by someone other than who raised it. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['expense_bills', 'coa', 'approve'] },
 
@@ -1473,7 +1534,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A micro or small vendor is marked MSME', 'Their bill is older than 45 days. Pay it: the law requires it, and an amount still unpaid at the year end is not allowed as an expense that year.'],
-      ['The party has no e-mail', 'Add one on the party\'s card, or send the statement by WhatsApp or on paper.', ['statements:x.email']]
+      ['The party has no e-mail', 'Add one on the party\'s card, or send the statement by WhatsApp or on paper.', ['statements:x.email']],
+      ['What each status means: Bill or receipt still open', 'Open: nothing set against it yet. Part paid: partly paid or used. Paid: paid or used in full. Written off: the rest written off.']
     ],
     rel: ['collect', 'pay', 'party'] },
 
@@ -1509,7 +1571,8 @@ var HELP_TOPICS = [
       ['Who sees my tasks', 'You, the giver, those told, the project, your line manager, the owner and GM. A task you give yourself, outside a project, only you see.', ['taskView:x.private']],
       ['A button is missing', 'New task and New project show to people allowed to give tasks. Billing and Project finished show on a project to its leader and to the people who look after its billing.', ['*right', 'tasks:x.new_project', 'tasks:x.new', 'projectView:x.new', 'projectView:x.billing', 'projectView:x.close_project']],
       ['A task that waits for another', 'In a project, a task can start after other tasks of the same project: tick them under Starts after these are done. Until they are done the task shows Waits for, and Start and Done are not offered. When the last of them is done (or cancelled), the person doing the task is told they can start. A task cannot wait for itself, for a task of another project, or for a task that already waits for it.', []],
-      ['Finished, last 30 days and Open again', 'Finished, last 30 days shows the tasks done in the last month as well. A project that was closed can be opened again with Open again, by its owner.']
+      ['Finished, last 30 days and Open again', 'Finished, last 30 days shows the tasks done in the last month as well. A project that was closed can be opened again with Open again, by its owner.'],
+      ['What each status means: Task', 'Open: in progress. In progress: being worked on. Waiting: waiting for other tasks to be done first. To be checked: done; waiting to be checked. Done: finished. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Each morning one notice says what is due, late or to be checked.'],
     rel: ['messages', 'approve', 'notices'] },
@@ -1562,7 +1625,8 @@ var HELP_TOPICS = [
       ['It says Not final', 'A draft, an order not yet approved or a cancelled document can be downloaded, marked Not final, but not sent.'],
       ['There is no e-mail address', 'Type one, or add it to the party under Parties so it is offered next time.'],
       ['An order confirmation or a proforma?', 'On a customer order, pick Order confirmation or Proforma invoice at the top of the pop-up.'],
-      ['A request for quotation', 'Pick the vendor at the top: each vendor gets a letter of their own.']
+      ['A request for quotation', 'Pick the vendor at the top: each vendor gets a letter of their own.'],
+      ['Settings that change this', 'Settings › documents › "Tax invoice PDF: original only, or original, duplicate and triplicate": with three copies, the PDF of a bill has one page for each, marked Original for recipient, Duplicate for transporter and Triplicate for supplier.']
     ],
     tips: ['A quotation e-mailed here counts as sent, and a purchase order as dispatched.', 'Footer, bank details, invoice copies and standard terms are under Settings, Documents.'],
     rel: ['bill', 'buy', 'quotes'] },
@@ -1606,7 +1670,9 @@ var HELP_TOPICS = [
       ['HR changed my band', 'HR may change the band worked out, with a reason that is shown to you.'],
       ['Awards and campaigns', 'Under Reviews › Awards, HR makes a campaign (Employee of the Month, an outstanding performance award…): the period, the departments, what the winner gets (cash, a gift, a certificate or recognition), how many winners, when nominations close, and whether everyone is told. Open for nominations asks the managers. Managers put forward people of their own team, HR anyone; the owner or the General Manager ticks the winners and taps Choose the winners, never someone they put forward. A spot or special award is put forward on its own and approved the same way. Each winner can print a certificate.', ['reviews:x.nominate', 'reviews:x.new_campaign', 'reviews:x.edit_campaign', 'reviews:x.nominate_for', 'reviews:x.pick_go', 'reviews:x.close_campaign', 'reviews:x.pick', 'reviews:x.certificate']],
       ['How a cash award is paid', 'Each cash award is paid one of two ways, chosen when it is put forward. With the salary: it goes on the next payslip as Awards and incentives, income tax is worked out on it, and it stays outside PF and ESI wages. By bank: a draft payment voucher waits for Accounts to post, and the amount is counted in the year\'s taxable salary from the next payslip. A gift, a certificate or recognition is only recorded.', ['reviews:x.pay_how']],
-      ['Close the cycle, Put someone forward and Turn down', 'HR closes a review cycle with Close the cycle once its reviews are done. On an award campaign, managers tap Put someone forward for this to nominate a person; whoever decides a spot or special award can Turn down a nomination with a reason.']
+      ['Close the cycle, Put someone forward and Turn down', 'HR closes a review cycle with Close the cycle once its reviews are done. On an award campaign, managers tap Put someone forward for this to nominate a person; whoever decides a spot or special award can Turn down a nomination with a reason.'],
+      ['What each status means: Award', 'Put in: put forward; waiting for the decision. Approved: won; to be paid. Not chosen: another person won. Turned down: turned down, with the reason. Paid: paid with salary or by bank. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['Settings that change this', 'Settings › reviews: "Reviews: bands, lowest score for each (e.g. 4.5:outstanding,3.5:exceeds,2.5:meets,1.5:below,0:improve)" turns a score into a band; "Reviews: increment % suggested for each band (e.g. outstanding:12,exceeds:9,meets:6,below:3,improve:0)" is the increment suggested to the salary approvers.']
     ],
     tips: ['Fill in the actuals of each KPI: they are what the manager rates.', 'A salary increase from a review is made by HR on Salary set-up, with its usual approval.'],
     rel: ['my_profile', 'org_chart', 'employees'] },
@@ -1626,7 +1692,8 @@ var HELP_TOPICS = [
       ['A button is missing', 'Plan a session, Programmes, Save attendance, The session is done, Change and Cancel the session show to HR and the training coordinator. Put people in it shows to them and to managers, for their own team, while the session is planned. How was it? shows once you attended a finished session.', ['training:x.new_session']],
       ['Someone failed', 'Untick Passed: the programme stays due for them.'],
       ['The session is full', 'Only as many people as its places can be put in. Change the session to add places.'],
-      ['New programme and Send my rating', 'HR adds a course with New programme (what it covers, who it is for, how often it is due). After a session, attendees rate it and tap Send my rating.']
+      ['New programme and Send my rating', 'HR adds a course with New programme (what it covers, who it is for, how often it is due). After a session, attendees rate it and tap Send my rating.'],
+      ['What each status means: Training session', 'Planned: planned, not started yet. Done: held; attendance and scores entered. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Training history shows on each employee\'s page.', 'Reviews and training go together: what to improve in a review is a good reason to nominate someone.'],
     rel: ['reviews', 'employees', 'my_profile'] },
@@ -1644,7 +1711,8 @@ var HELP_TOPICS = [
     ifs: [
       ['I cannot see the Workforce plan tile', 'It shows to department heads (for their own department), HR and management, once DigiTrans has switched workforce planning on.'],
       ['The cost is blank', 'The cost a month comes from the middle of the designation\'s salary band, for people who may see salary bands. Type it in otherwise.'],
-      ['A button is missing', 'Save the plan and Send for approval show to the department head and HR while the plan is a draft or sent back. Approve and Send back show to the owner and the General Manager while it waits, never to the person who prepared it.', ['*right']]
+      ['A button is missing', 'Save the plan and Send for approval show to the department head and HR while the plan is a draft or sent back. Approve and Send back show to the owner and the General Manager while it waits, never to the person who prepared it.', ['*right']],
+      ['What each status means: Workforce plan', 'Draft: being prepared; nothing is posted or sent yet. Sent for approval: sent to the owner or GM. Approved: approved; it can go ahead. Came back: sent back to change.']
     ],
     tips: ['A high number left in 12 months is worth asking about: staff feedback and exit interviews say why.'],
     rel: ['recruitment', 'org_chart', 'team_attendance'] },
@@ -1664,7 +1732,8 @@ var HELP_TOPICS = [
       ['My department head is not offered', 'Your department has no head on the org chart. Send it to HR or management.'],
       ['The results are hidden', 'They show once the least number of answers set for the survey is in, so that nobody can be picked out.'],
       ['A button is missing', 'New survey, Change the survey, Open it and Close the survey show to HR. Sent to me shows to department heads, HR and management. Give feedback shows to people with an employee record.', ['feedback:x.new_survey', 'surveyView:x.edit_survey', 'surveyView:x.open_survey', 'surveyView:x.close_survey']],
-      ['Add a question', 'In a survey, Add a question adds one more: a rating, a choice or words.']
+      ['Add a question', 'In a survey, Add a question adds one more: a rating, a choice or words.'],
+      ['What each status means: Staff survey', 'Draft: being prepared; nothing is posted or sent yet. Open: people can answer. Closed: no more answers; results stay.']
     ],
     tips: ['In a small department, people may guess who sent something even without a name.', 'Department heads see the results of surveys of their department.'],
     rel: ['workforce', 'reviews', 'announcements'] },
@@ -1682,7 +1751,8 @@ var HELP_TOPICS = [
     ifs: [
       ['A button is missing', 'Hand it over and Take it back show to the store; New rental, Bill up to today and changing the rental to sales; Set up an item for rent to the sales manager.', ['*right']],
       ['The deposit', 'The deposit is noted on the rental. Take it under Collect as an advance from the customer, and give it back as a refund.'],
-      ['Add an item, Change the rental and Cancel the rental', 'Add an item adds another thing to the rental. While it is a draft, Change the rental changes it and Cancel the rental drops it (a reason is asked).']
+      ['Add an item, Change the rental and Cancel the rental', 'Add an item adds another thing to the rental. While it is a draft, Change the rental changes it and Cancel the rental drops it (a reason is asked).'],
+      ['What each status means: Rental', 'Draft: being prepared; nothing is posted or sent yet. Out: with the customer; billed by the day. Came back: back; the final bill is due. Closed: billed in full. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Not back yet in red means the expected day has passed.'],
     rel: ['order', 'bill', 'stock'] },
@@ -1718,7 +1788,8 @@ var HELP_TOPICS = [
       ['Start a trip is missing, or a vehicle is not in the list', 'Add an active vehicle first; a vehicle already on a trip is left out until that trip is done.', ['fleet:flt.new_trip']],
       ['Bill the freight is missing', 'It shows once the trip is done and has freight and a customer, to sales managers, the GM and the store manager. A billed trip shows its order.', ['tripView:flt.bill', '*right']],
       ['Cancel the trip is missing', 'Only a trip under way with nothing paid can be cancelled; once money is paid, finish it.', ['tripView:flt.cancel', 'tripView:flt.end', 'tripView:flt.add_expense']],
-      ['Change the trip', 'Before a trip starts, Change the trip changes its vehicle, driver, places or day.']
+      ['Change the trip', 'Before a trip starts, Change the trip changes its vehicle, driver, places or day.'],
+      ['What each status means: Trip', 'Open: on the road. Done: finished. Billed: freight billed. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['km a litre is worked out from finished trips and the fuel put in on them.'],
     rel: ['order', 'vouchers', 'deliver'] },
@@ -1755,7 +1826,8 @@ var HELP_TOPICS = [
       ['The store did not hold enough', 'The bill is made anyway: what the store held leaves stock, and the store manager is told what ran short, to check the count or the recipe.'],
       ['A dish has no recipe', 'It is billed as usual and nothing leaves the store for it.'],
       ['Start cooking, Add a table or Add a recipe is missing', 'The kitchen steps show to kitchen staff and the floor; tables to sales managers and the GM; recipes to them and the store manager.', ['kitchen:kot.new_table', 'kitchen:kot.new_recipe', 'kotTable:kot.add_dishes']],
-      ['Another dish', 'Another dish adds one more line to the table\'s order before it goes to the kitchen.']
+      ['Another dish', 'Another dish adds one more line to the table\'s order before it goes to the kitchen.'],
+      ['What each status means: Dish on a kitchen order', 'New: sent to the kitchen. Cooking: being made. Ready: ready to serve. Served: at the table. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Keep dishes as service items with the restaurant SAC, so their GST follows the restaurant rate.'],
     rel: ['pos', 'stock'] },
@@ -1829,7 +1901,9 @@ var HELP_TOPICS = [
       ['Enrol a student is missing', 'It shows while the batch is open and has a place left, to sales and the counter.', ['enrBatchView:enr.enrol', '*right']],
       ['A fee does not divide evenly', 'The parts are equal to the paisa and the last one takes what is left, so they add up to the fee.'],
       ['A class was marked wrong', 'Mark the same day again: it replaces what was marked.', ['enrBatchView:enr.mark']],
-      ['Completed, Left or Certificate is missing', 'Completed and Left show for a student still enrolled; Certificate once they have completed.', ['enrBatchView:enr.complete', 'enrBatchView:enr.certificate', 'courses:enr.new_batch']]
+      ['Completed, Left or Certificate is missing', 'Completed and Left show for a student still enrolled; Certificate once they have completed.', ['enrBatchView:enr.complete', 'enrBatchView:enr.certificate', 'courses:enr.new_batch']],
+      ['What each status means: Course batch', 'Open: running; students can enrol. Done: finished. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['What each status means: Enrolment', 'Active: studying; instalments billed as due. Completed: completed. Left: left the course; no more instalments.']
     ],
     tips: ['People who enrol students are told each night the fee orders made, to confirm and bill them.'],
     rel: ['order', 'collect'] },
@@ -1866,7 +1940,8 @@ var HELP_TOPICS = [
       ['Points lapsed', 'Points last the plan\'s days from the bill they were earned on; the oldest are used first, and what is left of an earning lapses when its days run out.'],
       ['Use on an order is missing', 'It shows while the membership is active and the member has a draft order (prices before tax) that has not used points yet.', ['memberView:loy.apply', '*right']],
       ['The order asks for approval', 'The member discount counts like any discount: above your limit the order goes for approval when confirmed.'],
-      ['Make a member is missing', 'It shows to sales and the counter once there is an active plan.', ['members:loy.join']]
+      ['Make a member is missing', 'It shows to sales and the counter once there is an active plan.', ['members:loy.join']],
+      ['What each status means: Member', 'Active: earning and using points. Expired: its last day has passed. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['A membership past its last day ends by itself; make them a member again to start a new year.'],
     rel: ['order', 'pos'] },
@@ -1919,7 +1994,8 @@ var HELP_TOPICS = [
       ['An order was left out', 'The message names it and why: an item not found (match the item\'s code, barcode or name), or a quantity or price missing.'],
       ['Which columns the file needs', 'order, date, buyer, phone, address, item (code or name), qty, price with GST and pay (prepaid or COD); Shopify\'s own column names are read too.'],
       ['A button is missing', 'Bringing in and shipping show to sales and the store; recording the courier\'s money to people who take receipts.', ['*right', 'online:ecm.import', 'online:ecm.ship', 'online:ecm.remit', 'online:ecm.delivered']],
-      ['Cancel the order', 'An online order not yet shipped can be dropped with Cancel the order; a reason is asked.']
+      ['Cancel the order', 'An online order not yet shipped can be dropped with Cancel the order; a reason is asked.'],
+      ['What each status means: Online order', 'Ordered: to ship. On the way: with the courier. Delivered: with the buyer; cash on delivery to come from the courier. Came back: came back from the buyer. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Make one customer for each store\'s buyers, so the courier\'s money is set off on that account.'],
     rel: ['order', 'deliver', 'collect'] },
@@ -1952,7 +2028,8 @@ var HELP_TOPICS = [
     ifs: [
       ['Money collected is missing', 'It shows to Accounts, and not while another entry of the loan waits to be posted.', ['loanCollect:lend.collect', 'loanCollect:lend.add_note', '*right']],
       ['Where the loans come from', 'Loans given are made under Loans (given) and approved there; this screen follows them up.'],
-      ['When renewals are told', 'The days ahead are in Settings › payments; each renewal day is told once to the people who keep the policies.', ['collections:lend.new_policy']]
+      ['When renewals are told', 'The days ahead are in Settings › payments; each renewal day is told once to the people who keep the policies.', ['collections:lend.new_policy']],
+      ['What each status means: Insurance policy', 'Active: in force. Renewed: renewed; a new term runs. Lapsed: not renewed in time.']
     ],
     tips: ['Note every call: the latest note shows beside the loan for whoever calls next.'],
     rel: ['borrowings'] },
@@ -1970,7 +2047,9 @@ var HELP_TOPICS = [
     ifs: [
       ['The first month', 'It is billed from the day the lease starts, then every month on its day.'],
       ['A property is let already', 'One active lease a property: end the old lease first.'],
-      ['A button is missing', 'Properties and leases are kept by sales managers and the GM; listings and repairs by sales too; rent is billed by them and Accounts.', ['*right', 'properties:prp.new_lease', 'properties:prp.bill', 'properties:prp.deal', 'properties:prp.new_listing', 'properties:prp.fixed', 'properties:prp.new', 'properties:prp.fix']]
+      ['A button is missing', 'Properties and leases are kept by sales managers and the GM; listings and repairs by sales too; rent is billed by them and Accounts.', ['*right', 'properties:prp.new_lease', 'properties:prp.bill', 'properties:prp.deal', 'properties:prp.new_listing', 'properties:prp.fixed', 'properties:prp.new', 'properties:prp.fix']],
+      ['What each status means: Property listing', 'Open: looking for a buyer or tenant. Deal done: a deal was made; brokerage billed. Withdrawn: the owner took it off the market.'],
+      ['What each status means: Property', 'Active: let or listed. Sold: sold. Inactive: no longer in use; kept for the records.']
     ],
     tips: ['Take the deposit under Collect as an advance from the tenant.'],
     rel: ['order', 'collect'] },
@@ -2005,7 +2084,8 @@ var HELP_TOPICS = [
       ['How the cost is booked', 'Inputs move from stock to work in progress; at the harvest the stock is valued at the whole cost, taking the inputs out of work in progress and the labour and other costs (paid through payroll or vouchers) into production costs absorbed.'],
       ['A cycle ends without a harvest', 'Tap End without a harvest with a reason; Accounts is told to write off what is left in work in progress.', ['cycleView:crp.close']],
       ['The boxes change with what is recorded', 'An input asks what was used and how much; labour and other costs ask the cost; deaths, yield and the harvest ask the quantity.', ['cycleView:crp.input', 'cycleView:crp.qty', 'cycleView:crp.cost']],
-      ['A button is missing', 'Cycles are run by the GM, the production supervisor and the store; entries are added while a cycle runs.', ['*right', 'farm:crp.start', 'farm:crp.new_plot']]
+      ['A button is missing', 'Cycles are run by the GM, the production supervisor and the store; entries are added while a cycle runs.', ['*right', 'farm:crp.start', 'farm:crp.new_plot']],
+      ['What each status means: Crop or livestock cycle', 'Running: inputs are added to its cost. Harvested: the harvest is in stock. Closed: finished; its cost is settled.']
     ],
     tips: ['One cycle a plot at a time: harvest or end it before starting the next season.'],
     rel: ['stock', 'production'] },
@@ -2041,7 +2121,8 @@ var HELP_TOPICS = [
       ['Approve is refused', 'The person who prepared a version cannot approve it.', ['formulaView:bat.edit', 'formulas:bat.new']],
       ['Make a batch is missing', 'It shows on an approved version, to people who make work orders. Production must be on.', ['formulaView:bat.make', 'formulaView:bat.new_version', '*right']],
       ['A step will not tick', 'Steps are done in order, and a step with a reading needs it typed first.', ['batchRecord:bat.done', 'batchRecord:bat.open_wo']],
-      ['Change the draft and Open the work order', 'A formula that is still a draft can be changed with Change the draft; once approved it is fixed (make a new version). On a batch record, Open the work order opens the work order it was made under.']
+      ['Change the draft and Open the work order', 'A formula that is still a draft can be changed with Change the draft; once approved it is fixed (make a new version). On a batch record, Open the work order opens the work order it was made under.'],
+      ['What each status means: Formula', 'Draft: being prepared; nothing is posted or sent yet. Active: approved by someone else; batches use it. Replaced: a newer version is in use.']
     ],
     tips: ['Keep the standard batch to the size you usually make, so the bill of material reads naturally.'],
     rel: ['production', 'mrp'] },
@@ -2057,7 +2138,8 @@ var HELP_TOPICS = [
     ifs: [
       ['My project is not listed', 'Ask its lead to add you under People.'],
       ['They came back', 'Change them and send again.', ['timesheets:x.send']],
-      ['Tick all', 'When checking your team\'s hours, Tick all ticks every line shown, to approve them together.']
+      ['Tick all', 'When checking your team\'s hours, Tick all ticks every line shown, to approve them together.'],
+      ['What each status means: Timesheet', 'Draft: being prepared; nothing is posted or sent yet. Sent: sent to the manager to approve. Approved: approved; billable hours go to the project bill. Turned down: turned down, with the reason.']
     ],
     tips: ['Hours not for the customer: take the tick off To be billed.'],
     rel: ['tasks', 'contracts2'] },
@@ -2077,7 +2159,8 @@ var HELP_TOPICS = [
       ['You spent it long ago', 'Claims are taken only within the days set by Accounts. Ask Accounts.'],
       ['"New claim" is missing', 'Only people with an employee record can claim expenses. Ask HR to add you as an employee.', ['*right', 'expClaims:x.new']],
       ['Claiming the same again', 'Open one of your own claims and tap Claim again: a new claim with the same purpose and lines (kind, words, amount or km) opens, dated today. Change the dates and amounts that differ, attach the bills again and send it. The earlier claim is not changed.', ['expClaimView:x.again']],
-      ['Add an expense, Approve, Turn down and Withdraw', 'Add an expense adds another line to your claim. Your line manager, then Accounts, see Approve and Turn down (a reason) on a claim waiting for them. While your claim waits, Withdraw takes it back.']
+      ['Add an expense, Approve, Turn down and Withdraw', 'Add an expense adds another line to your claim. Your line manager, then Accounts, see Approve and Turn down (a reason) on a claim waiting for them. While your claim waits, Withdraw takes it back.'],
+      ['What each status means: Expense claim', 'Waiting: waiting for the line manager, then Accounts. Came back: sent back to you to change and send again. Approved: approved; to be repaid. With the next salary: to be repaid with the next salary. Paid: repaid. Turned down: turned down, with the reason. Withdrawn: taken back by the person who raised it.']
     ],
     tips: ['Claim soon after each trip, with the bills: it is checked faster.'],
     rel: ['my_pay', 'petty_cash'] },
@@ -2130,7 +2213,8 @@ var HELP_TOPICS = [
     ifs: [
       ['A cheque came back unpaid', 'Record it under Cheques returned.'],
       ['A button is missing', 'Add a post-dated cheque shows to people who keep cheques, such as the cashier and Accounts. When its date comes, Enter the payment shows to people who record receipts (cheques received) or payments (cheques we gave).', ['*right', 'cheques:x.new', 'cheques:x.hand_over']],
-      ['Cheque date reached: enter the payment', 'When a post-dated cheque\'s date comes, it shows Cheque date reached: enter the payment: tap it to record the receipt or payment with the cheque\'s details filled in.']
+      ['Cheque date reached: enter the payment', 'When a post-dated cheque\'s date comes, it shows Cheque date reached: enter the payment: tap it to record the receipt or payment with the cheque\'s details filled in.'],
+      ['What each status means: Post-dated cheque', 'Held: kept until its date. Deposited: a cheque received, entered as a receipt on its date. Paid: a cheque given, entered as a payment on its date. Came back: given back to the party. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['bank_recon', 'bounces', 'collect'] },
 
@@ -2155,7 +2239,8 @@ var HELP_TOPICS = [
       ['The portal refuses the file', 'Note the line it names, correct the party, HSN or number, and make the file again.'],
       ['A bill is still unpaid 180 days after its date', 'Each night the input GST on the unpaid part is held back (rule 37) and shows in GSTR-3B; it comes back as the bill is paid. The interest on it is worked out on the GSTR-3B set-off: check it, tap Use this, or type the figure your CA gives in Interest.', ['gstReturns:x.use_this']],
       ['Goods sent to a branch with another GSTIN need an e-invoice', 'Their tax invoice (TI) is listed on E-invoice and e-way bill beside the bills, marked Transfer: the receiving branch is the buyer. Put it in the file for the portal and bring the answer back as for a bill; the IRN then shows on the transfer. If the transfer is cancelled, cancel the IRN on the portal within 24 hours.'],
-      ['A button is missing', 'Bring in GSTR-2B, Match again, Match with our bill and Take the match off show to people who match the input credit. Post the set-off, Mark filed and Correct a document show only to the person allowed to post returns, usually the Accounts Manager; a quarterly filer posts the set-off in the quarter\'s last month. The e-invoice buttons (IRN, e-way bill number, the portal files) show to people who prepare e-invoices. The portal files need the branch\'s GSTIN.', ['*right', 'gstReturns:x.json', 'gstReturns:x.filed', 'gstReturns:x.bring_2b', 'gstReturns:x.match_2b', 'gstReturns:x.link', 'gstReturns:x.unmatch', 'gstReturns:x.post_setoff', 'gstReturns:x.am_new', 'gstReturns:x.transfer', 'gstReturns:x.irn', 'gstReturns:x.eway_no', 'gstReturns:x.einv_file', 'gstReturns:x.eway_file']]
+      ['A button is missing', 'Bring in GSTR-2B, Match again, Match with our bill and Take the match off show to people who match the input credit. Post the set-off, Mark filed and Correct a document show only to the person allowed to post returns, usually the Accounts Manager; a quarterly filer posts the set-off in the quarter\'s last month. The e-invoice buttons (IRN, e-way bill number, the portal files) show to people who prepare e-invoices. The portal files need the branch\'s GSTIN.', ['*right', 'gstReturns:x.json', 'gstReturns:x.filed', 'gstReturns:x.bring_2b', 'gstReturns:x.match_2b', 'gstReturns:x.link', 'gstReturns:x.unmatch', 'gstReturns:x.post_setoff', 'gstReturns:x.am_new', 'gstReturns:x.transfer', 'gstReturns:x.irn', 'gstReturns:x.eway_no', 'gstReturns:x.einv_file', 'gstReturns:x.eway_file']],
+      ['Settings that change this', 'Settings › payments: "GST: quarterly returns (QRMP) from this month, the first of a quarter, as 2027-01; none = monthly" files returns by quarter with IFF; "GST: bills to unregistered buyers of other states above this are listed one by one (₹)" sets the large B2C limit; "GST: e-invoices are needed (turnover above ₹5 crore)" opens the e-invoice files; "GST: take back the input credit on goods lost, stolen, destroyed or written off (section 17(5)(h))" reverses credit on such stock adjustments.']
     ],
     tips: ['Have your CA check the first month before filing.'],
     rel: ['bank_recon', 'expense_bills', 'finals'] },
@@ -2199,7 +2284,10 @@ var HELP_TOPICS = [
       ['The useful life changed', 'Open the asset, tap Change life or method. It counts from the day you give; what is already posted stays.'],
       ['The register and the ledgers differ', 'An old asset is missing here or in Opening balances, or a voucher was made to the ledger directly.'],
       ['A button is missing', 'Add an asset we already had, Add a class, Save the run and Start a check show to people in Accounts allowed to keep assets. Post shows on a depreciation run to someone other than the person who saved it; Cancel this run on a draft, or on the latest posted run for the person who posts. Found and Scan a tag show to the people doing an open asset check.', ['*right', 'fixedAssets:x.add_opening', 'fixedAssets:x.save_run', 'fixedAssets:x.post', 'fixedAssets:x.cancel_run', 'fixedAssets:x.scan_found', 'fixedAssets:x.found', 'fixedAssets:x.new_check', 'fixedAssets:x.add_class', 'fixedAssets:x.add', 'fixedAssets:x.post_all']],
-      ['Move', 'Move records an asset going to another branch, place, department or person, kept in its history. A branch with another GSTIN is refused: that is a supply and needs a bill.']
+      ['Move', 'Move records an asset going to another branch, place, department or person, kept in its history. A branch with another GSTIN is refused: that is a supply and needs a bill.'],
+      ['What each status means: Asset check', 'Open: assets are being ticked off. Closed: finished; what was not found is listed. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['What each status means: Depreciation run', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['What each status means: Fixed asset', 'Draft: entered; not capitalised yet. In use: capitalised; depreciated each run. Disposed of: sold or scrapped. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['An asset kept by a person shows in their clearance when they leave.'],
     rel: ['opening', 'vouchers', 'finals'] },
@@ -2223,7 +2311,9 @@ var HELP_TOPICS = [
       ['The year carries no gratuity cost', 'Open Staff provisions, pick the last day under Gratuity and tap Bring the provision up to date. Someone else in Accounts posts it; only the change is posted.'],
       ['Earned leave not yet taken is not in the books', 'Open Staff provisions and bring Leave encashment up to date for the last day. It counts earned leave and leave marked encashable, at the day\'s wages (wages ÷ 26, or ÷ 30 on calendar days); someone else in Accounts posts it, and only the change is posted.'],
       ['A button is missing', 'Lock and Open again show to the Accounts Manager and the owner. Close the year, Open the year again and Bring the old years back show to the owner or GM; the person who locked the year does not close it. Spread a prepaid expense and Stop show to people who keep recurring vouchers; Post shows on a draft made by someone else. Open the new year shows to people allowed to set up years.', ['*right', 'periodEnd:x.unlock', 'periodEnd:x.lock', 'periodEnd:x.spread', 'periodEnd:x.stop', 'periodEnd:x.post', 'periodEnd:x.new_year', 'periodEnd:x.close_go', 'periodEnd:x.unlock_year', 'periodEnd:x.reopen', 'periodEnd:x.aside_back']],
-      ['All stock, Take the lock off and Set years aside', 'On Closing stock, All stock shows every item and not only those worth less than they cost. A year that was locked can be opened again with Take the lock off (a reason) by the people who lock years, usually the Accounts Manager and the owner. Once years are closed and more than a year old, Set this year and those before it aside makes the books lighter: the old files stay as they were.']
+      ['All stock, Take the lock off and Set years aside', 'On Closing stock, All stock shows every item and not only those worth less than they cost. A year that was locked can be opened again with Take the lock off (a reason) by the people who lock years, usually the Accounts Manager and the owner. Once years are closed and more than a year old, Set this year and those before it aside makes the books lighter: the old files stay as they were.'],
+      ['What each status means: Recurring voucher', 'Active: a draft is made on its day each month. Stopped: stopped; nothing more happens by itself. Finished: its last month is done.'],
+      ['What each status means: Closing stock check', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['The new year and its files are made by themselves. Work goes on from 1 April while last year is still being finished.'],
     rel: ['vouchers', 'finals', 'fixed_assets'] },
@@ -2244,7 +2334,9 @@ var HELP_TOPICS = [
       ['The auditor must see one more screen', 'Show it to them: their access is fixed, so that it stays read-only.'],
       ['A party has no e-mail', 'Print its letter, or add the e-mail under Parties first.'],
       ['A button is missing', 'Raise a query shows to the auditor and to Accounts. Close the query shows to the person who raised it and to the auditor. On balance confirmations, Their balance and Record the reply show to Accounts once a confirmation has been sent.', ['*right', 'auditRoom:x.ask', 'auditRoom:x.close', 'auditRoom:x.their', 'auditRoom:x.reply']],
-      ['Tick all and Send by e-mail', 'On Balance confirmations, Tick all ticks every party shown and Send by e-mail sends each its balance to confirm; parties without an e-mail get a letter to print.']
+      ['Tick all and Send by e-mail', 'On Balance confirmations, Tick all ticks every party shown and Send by e-mail sends each its balance to confirm; parties without an e-mail get a letter to print.'],
+      ['What each status means: Balance confirmation', 'To send: not sent yet. Sent: sent; waiting for the party\'s answer. Agreed: the party agrees with our balance. Differs: the party\'s balance is different: look into it.'],
+      ['Settings that change this', 'Settings › audit › "Audit: round amounts are multiples of": entries in exact multiples of this amount are listed under Scrutiny as round amounts.']
     ],
     tips: ['The limits of the scrutiny are under Settings, Audit.'],
     rel: ['finals', 'books', 'period_end'] },
@@ -2265,7 +2357,8 @@ var HELP_TOPICS = [
       ['It was allowed', 'Open the request, order or voucher and send it again.'],
       ['A department head wants to see', 'They see the cost centres of their own department.'],
       ['A button is missing', 'New budget, Send for approval and Cancel show to people who prepare budgets. Add a cost centre shows to people who keep cost centres. Revise shows to the approver, the owner or GM.', ['*right', 'budgets:x.new', 'budgets:x.add_cc', 'budgetView:x.send', 'budgetView:x.revise', 'budgetView:action.cancel']],
-      ['Moving budget from one ledger to another', 'On an approved budget, Move between ledgers takes an amount from one ledger, from a month you pick, month by month as far as each month holds, and gives the same months to another ledger of the same kind (expenses to expenses, income to income). Say why. The owner or General Manager approves it on the budget; until then nothing changes. The year\'s total stays the same, and every move stays listed on the budget and in the edit log. For bigger changes, Revise the budget instead.', ['budgetView:x.move']]
+      ['Moving budget from one ledger to another', 'On an approved budget, Move between ledgers takes an amount from one ledger, from a month you pick, month by month as far as each month holds, and gives the same months to another ledger of the same kind (expenses to expenses, income to income). Say why. The owner or General Manager approves it on the budget; until then nothing changes. The year\'s total stays the same, and every move stays listed on the budget and in the edit log. For bigger changes, Revise the budget instead.', ['budgetView:x.move']],
+      ['What each status means: Budget', 'Draft: being prepared; nothing is posted or sent yet. Waiting for approval: waiting for someone to approve it (in Approvals). Approved: approved; spending is checked against it. Replaced: a revised budget took its place. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['Off, warn or refuse, the year or up to the month, and the tolerance are under Settings, Budget.'],
     rel: ['finals', 'vouchers', 'request'] },
@@ -2287,7 +2380,11 @@ var HELP_TOPICS = [
       ['We gave the loan', 'Tap Given at the top. It works the same way round the other side: enter the TDS the borrower kept back; Write off what will not come back.'],
       ['The lender is a director or another person', 'Add them as a vendor with the PAN and pick the TDS on interest.'],
       ['A button is missing', 'The entry buttons (Loan received or given out, Instalment received, Interest, Write off) show on an approved loan to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'borView:x.give', 'borView:x.get_in', 'borView:x.write_off', 'borView:x.interest', 'borView:x.entries', 'borView:action.post', 'borView:x.undo', 'borrowings:x.post_all', 'borrowings:x.int_make']],
-      ['Post all', 'Post all posts every interest entry worked out for the month in one go; each loan\'s entry is still raised and posted by different people.']
+      ['Post all', 'Post all posts every interest entry worked out for the month in one go; each loan\'s entry is still raised and posted by different people.'],
+      ['What each status means: Loan', 'Draft: being prepared; nothing is posted or sent yet. Approved: approved; no money drawn yet. Active: money drawn; instalments and interest running. Closed: repaid in full. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['What each status means: Loan entry', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['Reminders of instalments', 'Each night, instalments falling due within the days set (7 to start with), and any that are late, are reminded to Accounts once.'],
+      ['Settings that change this', 'Settings › payments › "Loans: no cash from this amount (Income-tax Act 2025, sections 185 and 188)": a loan taken or repaid at or above it must go through the bank.']
     ],
     tips: ['Overdraft and cash credit are bank accounts; their interest comes from the bank statement.', 'Loans of ₹20,000 or more are not taken or paid back in cash.'],
     rel: ['finals', 'period_end', 'tds_returns'] },
@@ -2307,7 +2404,9 @@ var HELP_TOPICS = [
       ['We had it before DigiTrans', 'Tick We had this before DigiTrans. Nothing is posted: enter the same cost under Opening balances.'],
       ['The deposit was broken early', 'Redeem it with the interest the bank paid. What was booked too much is taken back by itself.'],
       ['TDS was kept without any payment', 'Enter Interest received with the same amount as interest and as TDS.'],
-      ['A button is missing', 'Buy and the other entries show on an approved investment to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'ivView:x.buy', 'ivView:x.entries', 'ivView:action.post', 'ivView:x.undo', 'investments:x.post_all', 'investments:x.int_make']]
+      ['A button is missing', 'Buy and the other entries show on an approved investment to people in Accounts who make entries. Post shows to someone other than the person who made the entry. Undo the last entry shows only for the latest posted entry.', ['*right', 'ivView:x.buy', 'ivView:x.entries', 'ivView:action.post', 'ivView:x.undo', 'investments:x.post_all', 'investments:x.int_make']],
+      ['What each status means: Investment', 'Draft: being prepared; nothing is posted or sent yet. Approved: approved; not bought yet. Active: held; income and interest running. Closed: sold or matured in full. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['What each status means: Investment entry', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     tips: ['TDS kept back is matched with the tax statement under TDS and TCS.'],
     rel: ['borrowings', 'finals', 'period_end'] },
@@ -2347,7 +2446,9 @@ var HELP_TOPICS = [
       ['Group balances do not agree', 'The difference is shown. Settle it under Group balances; it stays in other current assets or liabilities.'],
       ['A company is not in DigiTrans', 'It is not in these accounts. Add its figures outside, or keep it here as a company.'],
       ['Our share changes', 'Change the company under Set-up and have it approved again. Ask the auditor how to show the change.'],
-      ['A button is missing', 'Add a company and Add an adjustment show to the Accounts Manager. A draft adjustment is changed by them and approved by the owner or GM, who see the approve button.', ['*right', 'consol:x.add', 'consol:x.new_adj', 'consol:action.edit', 'consol:action.cancel', 'consol:icon.check_circle:csApprove']]
+      ['A button is missing', 'Add a company and Add an adjustment show to the Accounts Manager. A draft adjustment is changed by them and approved by the owner or GM, who see the approve button.', ['*right', 'consol:x.add', 'consol:x.new_adj', 'consol:action.edit', 'consol:action.cancel', 'consol:icon.check_circle:csApprove']],
+      ['What each status means: Consolidation adjustment', 'Draft: being prepared; nothing is posted or sent yet. Approved: approved; it can go ahead. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['What each status means: Company in the consolidated accounts', 'Draft: being prepared; nothing is posted or sent yet. Approved: included in the consolidated accounts. Stopped: left out from now on.']
     ],
     tips: ['Nothing is posted: the statements are worked out each time.'],
     rel: ['finals', 'group_balances', 'group_report'] },
@@ -2441,7 +2542,10 @@ var HELP_TOPICS = [
       ['It says a party with the same name already exists', 'A new customer or vendor whose trade or legal name matches a party already there (ignoring capitals, spaces and punctuation) is not saved at once: open that party instead (and add the customer or vendor role there), or say it is a different business and a separate party is made. Two parties with the same name are easy to mix up on orders and payments, so add the town to the name if they really differ.', []],
       ['Taking the list to Excel', 'Download for Excel (CSV) saves the parties you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []],
       ['Agent on a customer', 'When an outside agent brought the customer, pick it as Agent (who brought the customer). It is shown when commission is switched on; the agent must be set up as a vendor. New orders of the customer carry the agent, and its commission plan pays on them.', ['partyForm:field.agent']],
-      ['WhatsApp and Add a payment term', 'Tick WhatsApp on a mobile that has it: messages and reminders open WhatsApp on that number. Accounts can add a missing payment term with Add a payment term beside Payment days (any number of days from the bill date or month end).']
+      ['WhatsApp and Add a payment term', 'Tick WhatsApp on a mobile that has it: messages and reminders open WhatsApp on that number. Accounts can add a missing payment term with Add a payment term beside Payment days (any number of days from the bill date or month end).'],
+      ['What each status means: Customer', 'Prospect: not bought yet. Active: can be sold to. Inactive: no new orders; can be archived.'],
+      ['What each status means: Party', 'Active: in use. Inactive: no longer in use; kept for the records. Merged: a duplicate set aside; it no longer shows in lists.'],
+      ['Settings that change this', 'Settings › general: "Levels that may let business with a party carry on although a document has expired (people with the right to decide it)" decides who may grant Ask to carry on; "Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account" makes the file chips (number matches, differs, not found).']
     ],
     rel: ['verify_parties', 'vendors', 'imports'] },
 
@@ -2542,7 +2646,10 @@ var HELP_TOPICS = [
       ['Awards on the service record', 'The employee page lists the person\'s awards and recognition, each with a certificate to print. HR can untick On the experience letter for any win that should not be listed when the person leaves.', ['employeeForm:x.on_letter']],
       ['Balances, Nominees, Encash and Returned', 'On the employee page, Balances shows the leave left by type; Nominees records who receives PF, gratuity and dues; HR can Encash leave (paid with the next salary). When a person hands back a company asset, tap Returned on it.'],
       ['Salary changes, End suspension and Take over', 'A salary change waits for someone allowed to approve salaries: they see Approve and Turn down on it. HR ends a suspension with End suspension. For a person joining from a group company, Take over leave, loans and gratuity brings what moved with them, once the company they left has settled.'],
-      ['Someone already signs in: Link a sign-in that exists', 'When the person already has a DigiTrans sign-in (made on Users before their employee record), tap Link a sign-in that exists and pick it: they keep their login and PIN, and My profile, Attendance, Leave and My pay open for them. Give sign-in access does this by itself when a sign-in already uses the person\'s mobile or e-mail. Unlink the sign-in undoes a wrong link (a reason is asked; nobody unlinks their own).', ['employeeForm:lk.link', 'employeeForm:lk.unlink']]
+      ['Someone already signs in: Link a sign-in that exists', 'When the person already has a DigiTrans sign-in (made on Users before their employee record), tap Link a sign-in that exists and pick it: they keep their login and PIN, and My profile, Attendance, Leave and My pay open for them. Give sign-in access does this by itself when a sign-in already uses the person\'s mobile or e-mail. Unlink the sign-in undoes a wrong link (a reason is asked; nobody unlinks their own).', ['employeeForm:lk.link', 'employeeForm:lk.unlink']],
+      ['What each status means: Company asset with an employee', 'With the employee: with the person; listed in their exit clearance. Came back: handed back. Lost: lost; recovered at exit if decided. Damaged: came back damaged. Written off: written off; nothing recovered.'],
+      ['What each status means: Employee move', 'Scheduled: takes effect on its date. Applied: has taken effect. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['What each status means: Employee', 'Active: working. Suspended: suspended; subsistence paid as set. On long leave: away on long leave. On notice: serving notice before leaving. Left: left; the record is read-only.']
     ],
     rel: ['org_chart', 'profile_changes', 'my_profile'] },
 
@@ -2560,7 +2667,8 @@ var HELP_TOPICS = [
       ['Writing a job description and KRAs', 'On Designations, the page button opens the designation\'s job description. HR taps Edit: why the job exists, what it does (one on each line), qualification, experience, skills, and its key result areas (KRAs), each with a weight and the KPIs that measure it (a target, a unit and whether higher or lower is better). The weights must make 100%; the editor adds them up as you type. A KRA taken off is kept for past reviews. Leave the KRAs out to review the job by one overall rating. Edit shows for people who may change designations.', ['jdView:jd.edit']],
       ['Adding a Director or anyone above the top', 'Add the designation first (under Designations; its role may need the Super admin), then New position for it and tick Put it at the top of the chart: the position at the top now will report to it, and so does the usual line of its designation. Only the Owner or GM sees the tick box. A designation with no position is not on the chart, only under Structure.', ['orgChart:oc.put_on_top']],
       ['Hide job-role designations that are off', 'On Designations, the designations of job roles that are switched off are kept out of the way; Show and Hide job-role designations that are off brings them in or out.'],
-      ['Approve a new position', 'A position HR adds or abolishes waits for the owner or GM, who see the approve button on it in the chart; until then it shows as waiting.']
+      ['Approve a new position', 'A position HR adds or abolishes waits for the owner or GM, who see the approve button on it in the chart; until then it shows as waiting.'],
+      ['What each status means: Position', 'Draft: waiting for the owner or GM. Open: can be filled. Frozen: kept, but not to be filled now. Abolished: no longer on the chart.']
     ],
     rel: ['employees', 'work_sites'] },
 
@@ -2585,6 +2693,9 @@ var HELP_TOPICS = [
       ['Check the change', 'Compare it with the supporting document where needed.'],
       ['Decide', 'Apply or Reject, with a note. The employee is told.']
     ],
+    ifs: [
+      ['What each status means: Profile change request', 'Waiting: waiting for HR. Applied: HR made the change. Refused: HR did not make it, with the reason. Withdrawn: taken back by the person who raised it.']
+    ],
     rel: ['my_profile', 'employees'] },
 
   /* ---------------- reports ---------------- */
@@ -2608,7 +2719,8 @@ var HELP_TOPICS = [
       ['Save', 'Tap Save.']
     ],
     ifs: [
-      ['Remove logo, Use the logo\'s colours and Standard colours', 'Remove logo takes the logo off every screen and document. Use the logo\'s colours picks the corporate colours from the logo; Standard colours goes back to DigiTrans\'s own.']
+      ['Remove logo, Use the logo\'s colours and Standard colours', 'Remove logo takes the logo off every screen and document. Use the logo\'s colours picks the corporate colours from the logo; Standard colours goes back to DigiTrans\'s own.'],
+      ['Exports under a Letter of Undertaking', 'Settings › sales › "Exports under a Letter of Undertaking (no IGST)", with the LUT on the Company page: export bills carry no IGST; otherwise IGST is charged and claimed back.']
     ] },
 
   { id: 'job_roles', g: 'admin', by: ['mdm.role.switch'], tiles: ['job_roles'], icon: 'badge', pages: ['jobRoles'], t: 'Job roles: switch them on and off',
@@ -2692,7 +2804,8 @@ var HELP_TOPICS = [
       ['Bring one back', 'Open an archived record and tap Bring back.']
     ],
     ifs: [
-      ['Move to archive and Bring back on a record', 'A party, item or document that is finished shows Move to archive on its own screen (a party or item must be set inactive first, with no dues, open orders or stock). An archived record opens read-only with Bring back.']
+      ['Move to archive and Bring back on a record', 'A party, item or document that is finished shows Move to archive on its own screen (a party or item must be set inactive first, with no dues, open orders or stock). An archived record opens read-only with Bring back.'],
+      ['Backups', 'Each night a dated backup copy of every file is made in the backup folder DigiTrans set up, and kept for the number of days set (14 to start with). A backup is for DigiTrans to restore from; it is not opened from the screens.']
     ] },
 
   { id: 'switches', g: 'admin', tiles: ['switches'], icon: 'toggle_on', pages: ['modules'], t: 'Modules',
