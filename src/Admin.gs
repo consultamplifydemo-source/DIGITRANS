@@ -155,7 +155,7 @@ var SETTING_SPEC = {
   'book.per_hour': { group: 'sales', kind: 'int', min: 1, max: 500, label: 'Online booking: at most this many requests an hour' },
   'book.escalate_minutes': { group: 'sales', kind: 'int', min: 0, max: 1440, label: 'Online booking: minutes before a request waiting for confirmation goes to the next level (0 = never)' },
   'book.lead_minutes': { group: 'sales', kind: 'int', min: 0, max: 2880, label: 'Online booking: the soonest an appointment may start, in minutes from now' },
-  'book.terms': { group: 'sales', kind: 'text', label: 'Online booking: a note shown on the booking page (blank = none)' },
+  'book.terms': { group: 'sales', kind: 'text', label: 'Online booking: a note shown on the booking page (none = no note)' },
   'pos.credit_sales': { group: 'sales', kind: 'choice', choices: ['yes', 'no'], label: 'Counter: a named customer with a credit limit may pay later (on credit)' },   // Drop 19.9
   'sla.urgent': { group: 'sales', kind: 'text', label: 'Tickets: answer / solve in working hours, urgent (1/4)' },
   'sla.high': { group: 'sales', kind: 'text', label: 'Tickets: answer / solve, high' },
