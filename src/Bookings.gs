@@ -42,6 +42,7 @@ function apiResUnitSave_(p, user) {
   else if (Store.find('ops.bookable_unit', function (u) { return u.company_id === user.companyId && u.name.toLowerCase() === name.toLowerCase() && u.id !== (x && x.id); }).length) errs.push({ field: 'name', message: name + ' is there already' });
   if (['room', 'table', 'hall', 'vehicle', 'other'].indexOf(p.kind) < 0) errs.push({ field: 'kind', message: 'Pick one' });
   if (['night', 'day'].indexOf(p.basis) < 0) errs.push({ field: 'basis', message: 'Pick one' });
+  else if (x && x.basis !== p.basis && Store.find('ops.booking', function (b) { return b.unit_id === x.id && ['provisional', 'booked', 'checked_in'].indexOf(b.status) >= 0; }).length) errs.push({ field: 'basis', message: 'It has bookings: how it is charged changes once they are over' });   // review: night to day would make back-to-back stays share a day
   if (!(dtPrNo_(p.rate) > 0)) errs.push({ field: 'rate', message: 'Enter the rate' });
   var sv = Store.get('mdm.item', p.serviceItemId); if (!sv || sv.kind !== 'service') errs.push({ field: 'serviceItemId', message: 'Pick the service billed' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
@@ -86,6 +87,6 @@ function apiResMove_(p, user) {
     out = dtIndOrder_(user, b.customer_party_id, [{ item_id: u.service_item_id, qty: n, amount: Ledger.r2(n * dtNum_(b.rate)) }], b.booking_no + ' ' + u.name + ' ' + dtYmd_(b.from_on) + ' to ' + dtYmd_(to));
     ch.to_on = to; ch.checked_out_at = new Date(); ch.sales_order_id = out.id;
   }
-  Tx.run('booking_' + p.to, user, function (tx) { tx.update('ops.booking', b.id, ch, p.version); });
+  Tx.run('booking_' + p.to, user, function (tx) { if (ch.to_on) dtResGuard_(u, b.from_on, ch.to_on, b.id); tx.update('ops.booking', b.id, ch, p.version); });   // review: a later check-out may not run into the next stay
   var r = apiResGet_({ id: b.id }, user); if (out) r.order = out; return r;
 }

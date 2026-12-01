@@ -67,7 +67,7 @@ function dtPortalBook_(what, p, sys) {
   if (what === 'status') return dtPortalBookStatus_(p, sys);
   dtPortalBookCompany_('portal.b.' + what, p.token);
   if (dtSetting_(sys, 'book.online', 'no') !== 'yes') throw new DtError('link', BOOK_CLOSED_);
-  var on = dtBookOn_(sys);
+  var on; try { on = dtBookOn_(sys); } catch (e) { throw new DtError('link', BOOK_CLOSED_); }   // rule 8: never a code on the public page
   if (what === 'home') return dtPortalBookHome_(p, sys, on);
   if (what === 'slots') return dtPortalBookSlots_(p, sys, on);
   if (what === 'days') return dtPortalBookDays_(p, sys, on);
@@ -124,7 +124,7 @@ function dtPortalBookDays_(p, sys, on) {
 }
 /** portal.b.request: a Provisional appointment or stay holding its time; the level-1 people are told. */
 function dtPortalBookRequest_(p, sys, on) {
-  var errs = [], name = String(p.name || '').trim().slice(0, 80), ph = dtIntlPhone_(p.country || 'IN', p.phone, dtCountries_()), em = String(p.email || '').trim().toLowerCase(), note = String(p.note || '').trim().slice(0, 300);
+  var errs = [], name = String(p.name || '').trim().slice(0, 80), ph = dtIntlPhone_(p.country || 'IN', p.phone, dtCountries_()), em = String(p.email || '').trim().toLowerCase().slice(0, 254), note = String(p.note || '').trim().slice(0, 300);
   if (!name) errs.push({ field: 'name', message: 'Your name, please' });
   if (!String(p.phone || '').trim()) errs.push({ field: 'phone', message: 'Your mobile number, please' }); else if (ph.error) errs.push({ field: 'phone', message: ph.error });
   if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) errs.push({ field: 'email', message: 'Check the e-mail' });
@@ -134,6 +134,7 @@ function dtPortalBookRequest_(p, sys, on) {
   var all = mine('ops.appointment').concat(mine('ops.booking')), limits = function () {
   if (all.filter(function (x) { return x.requested_phone === phone && x.status === 'provisional'; }).length >= (Number(dtSetting_(sys, 'book.open_per_phone', '2')) || 2)) throw new DtError('invalid', 'You have requests waiting for confirmation already. Please wait for them, or call the business.');
   if (all.filter(function (x) { return x.requested_at && new Date(x.requested_at) >= hourAgo; }).length >= (Number(dtSetting_(sys, 'book.per_hour', '30')) || 30)) throw new DtError('invalid', 'Many requests came in the last hour: please try again a little later, or call the business.');
+  if (all.filter(function (x) { return x.status === 'provisional'; }).length >= 2 * (Number(dtSetting_(sys, 'book.per_hour', '30')) || 30)) throw new DtError('invalid', 'Many requests are waiting for confirmation: please try again later, or call the business.');   // review: a link cannot hold every slot
   };
   var token = dtRandomToken_(), req = { requested_name: name, requested_phone: phone, requested_email: em, request_note: note, request_token_hash: dtRecHash_(token), request_source: 'online', requested_at: new Date(), esc_level: 1, esc_moved_at: new Date(), status: 'provisional' };
   var row, full, no;
@@ -151,8 +152,8 @@ function dtPortalBookRequest_(p, sys, on) {
     if (dtBookSlots_(sys, x.pv, x.sv, day).indexOf(String(p.at || '')) < 0) throw new DtError('invalid', 'invalid', [{ field: 'at', message: 'That time is not free: pick another' }]);
     full = 'ops.appointment'; row = Object.assign({ provider_id: x.pv.id, service_id: x.sv.id, phone: phone, appt_on: dtDateIn_(day), start_time: p.at, minutes: dtNum_(x.sv.minutes), price: dtNum_(x.sv.price), note: note }, req);
   }
-  limits();
   Tx.run('booking_request', sys, function (tx) {
+    all = mine('ops.appointment').concat(mine('ops.booking')); limits();   // inside the lock: parallel requests cannot pass the limits together
     if (full === 'ops.booking') { dtResGuard_(Store.get('ops.bookable_unit', row.unit_id), row.from_on, row.to_on); row.booking_no = no = Numbers.next(tx, sys, 'booking'); }
     else { dtAptGuard_(row); row.appt_no = no = Numbers.next(tx, sys, 'appointment'); }
     var id = tx.insert(full, row).id;
@@ -176,15 +177,17 @@ function dtPortalBookStatus_(p, sys) {
 // ---------------- who decides: the authority levels among holders of the confirm right ----------------
 /** Holders of the confirm right grouped by level, the lowest authority first (L4 … L1); the DigiTrans account never. */
 function dtBookLevels_(user, full) {
+  var memo = Store._memo && (Store._memo.__bookLevels = Store._memo.__bookLevels || {}); if (memo && memo[user.companyId + full]) return memo[user.companyId + full];
   var right = full === 'ops.booking' ? 'ops.booking.confirm' : 'ops.appointment.confirm', company = Store.get('mdm.company', user.companyId), by = {};
-  dtUsersWith_(user, right).forEach(function (u) { var lv = Auth.context(u, company, '').level || 'L4'; (by[lv] = by[lv] || []).push(u); });
-  return Object.keys(by).sort().reverse().map(function (k) { return by[k]; });
+  var ctx = memo ? (memo.__ctx = memo.__ctx || {}) : {};   // each person's rights built once a call, for both registers
+  Store.find('mdm.user', function (u) { return u.status === 'active' && !dtBool_(u.is_protected); }).forEach(function (u) { var c = ctx[u.id] = ctx[u.id] || Auth.context(u, company, ''); if (c.can(right)) { var lv = c.level || 'L4'; (by[lv] = by[lv] || []).push(u); } });
+  var out = Object.keys(by).sort().reverse().map(function (k) { return by[k]; }); if (memo) memo[user.companyId + full] = out; return out;
 }
 /** Tell the people of a level (1-based; past the top = the top) about a request. */
-function dtBookTell_(tx, user, full, r, level, moved) {
+function dtBookTell_(tx, user, full, r, level, moved, remind) {
   var lv = dtBookLevels_(user, full); if (!lv.length) return;
   var w = dtBookWhat_(full, r), no = r.booking_no || r.appt_no, page = full === 'ops.booking' ? 'bookings' : 'appointments';
-  lv[Math.min(level, lv.length) - 1].forEach(function (u) { dtNotify_(tx, u.id, no + ': ' + (moved ? 'still waiting for confirmation, now with you: ' : 'asked for online: ') + w.what + ', ' + w.when + ' (' + r.requested_name + ')', page); });
+  lv[Math.min(level, lv.length) - 1].forEach(function (u) { dtNotify_(tx, u.id, no + ': ' + (remind ? 'still waiting for confirmation: please decide: ' : moved ? 'still waiting for confirmation, now with you: ' : 'asked for online: ') + w.what + ', ' + w.when + ' (' + r.requested_name + ')', page); });
 }
 
 // ---------------- staff: waiting for confirmation, confirm, decline ----------------
@@ -215,6 +218,8 @@ function apiBookList_(p, user) {
   });
   return { items: out.sort(function (a, b) { return a.start.localeCompare(b.start); }), walkIn: walk };
 }
+/** Who decided, as the client sees it: the DigiTrans account is System. */
+function dtBookDecider_(id) { var u = id ? Store.get('mdm.user', id) : null; return !u ? '' : dtBool_(u.is_protected) ? 'System' : u.display_name || ''; }
 /** book.decide {table, id, decision: confirm | decline, partyId, reason}: the first decision wins (checked inside the lock). */
 function apiBookDecide_(p, user) {
   var on = dtBookOn_(user), full = BOOK_TABLES_.indexOf(p.table) >= 0 ? p.table : null;
@@ -235,7 +240,7 @@ function apiBookDecide_(p, user) {
   ch.decided_by = user.id; ch.decided_at = new Date();
   Tx.run('booking_' + (p.decision === 'confirm' ? 'confirm' : 'decline'), user, function (tx) {
     var now = Store.get(full, r.id);
-    if (!now || now.status !== 'provisional') throw new DtError('invalid', 'Already decided' + (now && now.decided_by ? ' by ' + dtRecUser_(now.decided_by) : '') + ': this request is ' + (now && now.decline_reason ? 'declined' : 'confirmed'));
+    if (!now || now.status !== 'provisional') throw new DtError('invalid', 'Already decided' + (now && now.decided_by ? ' by ' + dtBookDecider_(now.decided_by) : '') + ': this request is ' + (now && now.decline_reason ? 'declined' : 'confirmed'));
     tx.update(full, r.id, ch);
   });
   var x = Store.get(full, r.id);
@@ -254,6 +259,7 @@ function dtBookEscalate_(user) {
   BOOK_TABLES_.forEach(function (full) {
     if (full === 'ops.booking' ? !on.res : !on.apt) return;
     Store.find(full, function (x) { return x.company_id === user.companyId && x.status === 'provisional' && x.request_source === 'online'; }).forEach(function (r) {
+      if (dtBookStartAt_(full, r).getTime() <= now.getTime()) return;   // its time has passed: it shows as such on the list, no more notices
       var since = new Date(r.esc_moved_at || r.requested_at || r.created_at).getTime(), left = dtBookStartAt_(full, r).getTime() - since;
       var wait = left > 0 ? Math.min(period * 6e4, left / 2) : period * 6e4;
       if (now.getTime() - since >= wait) moves.push({ full: full, r: r });
@@ -264,9 +270,9 @@ function dtBookEscalate_(user) {
     moves.forEach(function (m) {
       var cur = Store.get(m.full, m.r.id); if (!cur || cur.status !== 'provisional') return;   // decided meanwhile
       var n = dtBookLevels_(user, m.full).length; if (!n) return;
-      var lv = Math.min((Number(cur.esc_level) || 1) + 1, n);
+      var was = Number(cur.esc_level) || 1, lv = Math.min(was + 1, n);
       tx.update(m.full, cur.id, { esc_level: lv, esc_moved_at: now });
-      dtBookTell_(tx, user, m.full, cur, lv, true);
+      dtBookTell_(tx, user, m.full, cur, lv, true, lv === was);
     });
   });
   return moves.length;

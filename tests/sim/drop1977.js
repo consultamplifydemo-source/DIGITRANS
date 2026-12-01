@@ -200,4 +200,45 @@ at('2026-11-30', '14:00'); esc();
 check('escalation off (0): it stays with level 1', Number(Store.find('ops.appointment', x => x.appt_no === q7.no)[0].esc_level) === 1);
 setS('book.escalate_minutes', '30'); setS('book.lead_minutes', '60');
 
+// ---------- Final review fixes
+// R1: the open requests of a business are capped (twice the hourly limit), so a link cannot hold every slot
+at('2026-11-30', '16:00'); resign();
+setS('book.per_hour', '1');
+const open0 = Store.find('ops.appointment', x => x.status === 'provisional').length + Store.find('ops.booking', x => x.status === 'provisional').length;
+r = api('portal.b.request', { token, kind: 'appt', providerId: pv.id, serviceId: sv.id, on: '2026-12-04', at: '11:00', name: 'Flood', phone: '9847977401' });
+check('R1: with ' + open0 + ' requests waiting and an hourly limit of 1, a new one is refused', open0 >= 2 && !r.ok && /many requests are waiting/i.test(err(r)), err(r));
+setS('book.per_hour', '30');
+// R1b: the e-mail is kept to a sane length
+const qe = api('portal.b.request', { token, kind: 'appt', providerId: pv.id, serviceId: sv.id, on: '2026-12-04', at: '11:30', name: 'Long mail', phone: '9847977402', email: 'a'.repeat(400) + '@x.in' });
+check('R1b: a very long e-mail is refused or cut, never stored whole', !qe.ok || String(Store.find('ops.appointment', x => x.appt_no === qe.data.no)[0].requested_email || '').length <= 254, err(qe));
+// R3: the levels are worked out once a call, not once a row
+const realCtx = Auth.context; let nCtx = 0; Auth.context = function () { nCtx++; return realCtx.apply(this, arguments); };
+ok(api('book.list', {}, tok.cash), 'l');
+Auth.context = realCtx;
+const nUsers = Store.find('mdm.user', u => u.status === 'active').length;
+check('R3: book.list builds each person\'s rights a bounded number of times (' + nCtx + ' for ' + nUsers + ' people)', nCtx <= 2 * nUsers + 4, nCtx);
+// R2: no reminders once a request's time has passed
+const nq = () => Store.find('wf.notification', n => String(n.body || '').includes(q7.no)).length;
+at('2026-12-03', '12:00'); esc(); const n7 = nq(); at('2026-12-03', '13:00'); esc();
+check('R2: a request whose time has passed is not reminded again and again', nq() === n7, nq() - n7);
+// R4a: checking out later than booked may not run into the next stay
+at('2026-12-14', '10:00'); resign();
+const bA = ok(api('res.save', { unitId: room.id, partyId: s.cust.partyId, from: '2026-12-14', to: '2026-12-16' }, tok.exec), 'bA');
+ok(api('res.save', { unitId: room.id, partyId: s.cust.partyId, from: '2026-12-16', to: '2026-12-18' }, tok.exec), 'bB');
+ok(api('res.move', { id: bA.id, version: Store.get('ops.booking', bA.id).version, to: 'checked_in' }, tok.exec), 'in');
+at('2026-12-17', '10:00'); resign();
+r = api('res.move', { id: bA.id, version: Store.get('ops.booking', bA.id).version, to: 'checked_out', date: '2026-12-17' }, tok.exec);
+check('R4a: a check-out that runs into the next stay is refused', !r.ok && /taken|booked/i.test(err(r)) && Store.get('ops.booking', bA.id).status === 'checked_in', err(r));
+// R4b: a unit with bookings keeps its basis
+const u0 = ok(api('res.home', {}, tok.exec), 'h').units.find(x => x.id === room.id);
+r = api('res.unitSave', Object.assign({}, u0, { basis: 'day' }), tok.exec);
+check('R4b: night to day is refused while the room has bookings', !r.ok && /basis|charged|bookings/i.test(err(r)), err(r));
+// rule 6: the DigiTrans account is shown as System
+check('the DigiTrans account is named System when it decided', dtBookDecider_(dtUser.id) === 'System' && dtBookDecider_(uCash.id) === 'Ravi');
+// rule 8: never a raw code: with both modules off the page says it is closed
+const dt2 = ok(api('auth.signIn', { login: 'digitrans.admin', secret: '730519' }), 'dt again').token;
+ok(api('modules.apply', { changes: [{ code: 'APT', on: false }, { code: 'RES', on: false }] }, dt2), 'off');
+r = api('portal.b.home', { token });
+check('rule 8: with both modules off the page says it is not taking bookings, not a code', !r.ok && /not taking bookings/.test(err(r)), err(r));
+
 done(); process.exit(process.exitCode || 0);
