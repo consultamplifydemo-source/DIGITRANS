@@ -45,7 +45,7 @@ function dtPortalSeen_(v, sys) {
 /** RFQs open to a vendor: issued, they are invited, the reply-by date not passed. */
 function dtVpRfqs_(v) {
   var today = dtIstYmd_(dtAttNow_());
-  return Store.find('purchase.rfq', function (r) { return r.company_id === v.company_id && r.status === 'issued' && dtYmd_(r.reply_by) >= today && dtJsonList_(r.vendor_party_ids).indexOf(v.party_id) >= 0; });
+  return Store.find('purchase.rfq', function (r) { return r.company_id === v.company_id && ['issued', 'evaluation'].indexOf(r.status) >= 0 && dtYmd_(r.reply_by) >= today && dtJsonList_(r.vendor_party_ids).indexOf(v.party_id) >= 0; });
 }
 function dtJsonList_(s) { try { var a = typeof s === 'string' ? JSON.parse(s || '[]') : s; return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 /** Orders of a vendor still to acknowledge or deliver. */
@@ -77,3 +77,35 @@ function dtVpHome_(v) {
       return { no: x.invoice_no, date: dtYmd_(x.invoice_date), total: dtNum_(x.total_value), status: x.status, reason: x.decline_reason || '' }; }) : [] };
 }
 function dtVpPoOut_(v, o) { return { id: o.id, no: o.po_no }; }
+
+/* ---------------------------------------------------------------- sealed quotes (one rule, every view) */
+/** The RFQ is open for reading: its reply-by day has passed (the day itself still takes replies). */
+function dtRfqOpen_(rfq) { return !rfq || !rfq.reply_by || dtIstYmd_(dtAttNow_()) > dtYmd_(rfq.reply_by); }
+/** A quote's figures are hidden from this person: on an RFQ not yet open, unless they entered it, or quotes are not sealed and they may see early. */
+function dtQuoteSealed_(user, q) {
+  if (!q || !q.rfq_id) return false;
+  if (dtRfqOpen_(Store.get('purchase.rfq', q.rfq_id))) return false;
+  if (user && q.created_by === user.id) return false;
+  if (dtSetting_(user, 'rfq.sealed', 'yes') === 'yes') return true;
+  return !(user && user.can && user.can('purchase.rfq.see_sealed'));
+}
+/** What a sealed quote shows: who, that it is in, and when; no figures. */
+function dtSealedOut_(q) {
+  return { id: q.id, vendor: dtParty_(q.vendor_party_id).name, vendorId: q.vendor_party_id, status: q.status, sealed: true, submittedAt: q.submitted_at || q.created_at || '', source: q.source || 'staff',
+    lines: [], landed: 0, value: 0, freight: 0, score: null, lowest: false };
+}
+var SEALED_LOG_KEYS_ = ['rate', 'discount_pct', 'fx_price', 'freight', 'taxable_value', 'landed_value', 'fx_rate', 'net_rate'];
+/** An edit-log row with the figures of a sealed quote replaced by ***; any other row as it is. */
+function dtLogMask_(user, a) {
+  if (!a || !/^purchase\.supplier_quote(_line)?$/.test(a.schema_table)) return a;
+  var q = a.schema_table === 'purchase.supplier_quote' ? Store.get('purchase.supplier_quote', a.record_id) : (function () { var l = Store.get('purchase.supplier_quote_line', a.record_id); return l ? Store.get('purchase.supplier_quote', l.supplier_quote_id) : null; })();
+  if (!q || !dtQuoteSealed_(user, q)) return a;
+  var m = function (v) {
+    if (v == null || v === '') return v;
+    var o; try { o = typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return '***'; }
+    if (!o || typeof o !== 'object') return v;
+    var c = {}; Object.keys(o).forEach(function (k) { c[k] = SEALED_LOG_KEYS_.indexOf(k) >= 0 ? '***' : o[k]; });
+    return typeof v === 'string' ? JSON.stringify(c) : c;
+  };
+  return Object.assign({}, a, { before: m(a.before), after: m(a.after) });
+}

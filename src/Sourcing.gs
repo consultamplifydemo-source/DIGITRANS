@@ -165,10 +165,10 @@ function apiRfqGet_(p, user) {
   var r = x.purchase_request_id ? apiRequestGet_({ id: x.purchase_request_id }, user).request : null;
   var invited = JSON.parse(x.vendor_party_ids || '[]'), co = Store.get('mdm.company', user.companyId) || {}, br = Store.all('mdm.branch')[0] || {};
   var quotes = r ? r.quotes.filter(function (q) { return Store.get('purchase.supplier_quote', q.id).rfq_id === x.id; }) : [];
-  var low = quotes.reduce(function (m, q) { return m === null || q.landed < m ? q.landed : m; }, null);
+  var low = quotes.filter(function (q) { return !q.sealed; }).reduce(function (m, q) { return m === null || q.landed < m ? q.landed : m; }, null);
   quotes.forEach(function (q) { q.lowest = q.landed === low; });
-  var w19 = dtRfqWeights_(user, x), sc19 = quotes.length ? dtQuoteScores_(user, quotes.map(function (q) { return Store.get('purchase.supplier_quote', q.id); }), w19) : null; quotes.forEach(function (q) { q.score = sc19 ? sc19[q.id] : null; });   // Drop 19.28
-  return { weights: w19, id: x.id, version: x.version, no: x.rfq_no, status: x.status, issuedOn: x.issued_on, replyBy: x.reply_by, terms: x.terms, awardReason: x.award_reason, awardedAs: x.awarded_as,
+  var w19 = dtRfqWeights_(user, x), sc19 = quotes.some(function (q) { return !q.sealed; }) ? dtQuoteScores_(user, quotes.filter(function (q) { return !q.sealed; }).map(function (q) { return Store.get('purchase.supplier_quote', q.id); }), w19) : null; quotes.forEach(function (q) { q.score = sc19 ? sc19[q.id] : null; });   // Drop 19.28
+  return { sealedUntil: quotes.some(function (q) { return q.sealed; }) ? dtYmd_(x.reply_by) : '', weights: w19, id: x.id, version: x.version, no: x.rfq_no, status: x.status, issuedOn: x.issued_on, replyBy: x.reply_by, terms: x.terms, awardReason: x.award_reason, awardedAs: x.awarded_as,
     awardedQuoteId: x.awarded_quote_id, request: r, quotes: quotes, minVendors: dtPSetting_(user, 'purchase.rfq_min_vendors', 3),
     company: { name: co.trade_name || co.legal_name, addr: [br.address_line1, br.city, br.pin_code].filter(Boolean).join(', '), gstin: br.gstin || '' },
     vendors: invited.map(function (id) { var pt = dtParty_(id), a = dtBillAddr_(id) || {}; return { id: id, name: pt.name, city: a.city || '', email: pt.primary_email || '', phone: pt.primary_phone || '', quoted: quotes.some(function (q) { return q.vendorId === id; }) }; }),
@@ -185,6 +185,7 @@ function apiRfqGet_(p, user) {
 function apiRfqEvaluate_(p, user) {
   var x = Store.get('purchase.rfq', p.id); if (!x || x.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
   var rows = Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === x.id && q.status !== 'withdrawn'; }), w = dtRfqWeights_(user, x);
+  var sealedRows = rows.filter(function (q) { return dtQuoteSealed_(user, q); }); rows = rows.filter(function (q) { return sealedRows.indexOf(q) < 0; });   // Drop 19.78
   if (p.weights) w = { delivery: Math.max(0, dtNum_(p.weights.delivery)), payment: Math.max(0, dtNum_(p.weights.payment)), vendor: Math.max(0, dtNum_(p.weights.vendor)), own: true, trial: true };
   var tot = w.delivery + w.payment + w.vendor, sc = rows.length && tot > 0 ? dtQuoteScores_(user, rows, w) : null, items = {}, reqLines = {};
   if (x.purchase_request_id) Store.find('purchase.purchase_request_line', function (l) { return l.purchase_request_id === x.purchase_request_id; }).forEach(function (l) { reqLines[l.id] = l; });
@@ -206,7 +207,7 @@ function apiRfqEvaluate_(p, user) {
   }).sort(function (a, b) { return a.rank - b.rank; });
   var list = Object.keys(items).map(function (k) { var it = items[k], nets = quotes.filter(function (q) { return q.lines[k]; }).map(function (q) { return q.lines[k].net; }); it.lowest = nets.length ? Math.min.apply(null, nets) : null; it.quotes = nets.length; return it; });
   return { id: x.id, version: x.version, no: x.rfq_no, status: x.status, weights: { delivery: w.delivery, payment: w.payment, vendor: w.vendor, own: !!w.own, trial: !!w.trial, total: tot, share: { delivery: share('delivery'), payment: share('payment'), vendor: share('vendor') } },
-    items: list, quotes: quotes, open: ['issued', 'evaluation'].indexOf(x.status) >= 0, canWeights: user.can('purchase.rfq.create') && ['issued', 'evaluation', 'draft'].indexOf(x.status) >= 0, awardedQuoteId: x.awarded_quote_id || '', awardReason: x.award_reason || '' };
+    items: list, quotes: quotes.concat(sealedRows.map(dtSealedOut_)), sealedUntil: sealedRows.length ? dtYmd_(x.reply_by) : '', open: ['issued', 'evaluation'].indexOf(x.status) >= 0, canWeights: user.can('purchase.rfq.create') && ['issued', 'evaluation', 'draft'].indexOf(x.status) >= 0, awardedQuoteId: x.awarded_quote_id || '', awardReason: x.award_reason || '' };
 }
 /** rfq.weights {id, version, weights: {delivery, payment, vendor}}: this RFQ's weights (whole numbers 0–100, not all 0); logged. */
 function apiRfqWeights_(p, user) {
@@ -255,6 +256,7 @@ function apiRfqAward_(p, user) {
   if (['issued', 'evaluation'].indexOf(x.status) < 0) throw new DtError('invalid', 'This RFQ is ' + x.status);
   var quotes = Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === x.id && q.status !== 'withdrawn'; });
   var q = quotes.filter(function (y) { return y.id === p.quoteId; })[0]; if (!q) throw new DtError('invalid', 'Pick the quote to award');
+  if (quotes.some(function (y) { return dtQuoteSealed_(user, y); })) throw new DtError('invalid', 'Quotes are sealed until ' + dtYmd_(x.reply_by) + ': award after that day');   // Drop 19.78
   var low = Math.min.apply(null, quotes.map(function (y) { return dtNum_(y.landed_value); }));
   if (dtNum_(q.landed_value) > low + 0.005 && !String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'This is not the lowest landed cost (₹' + low.toFixed(2) + '): say why' }]);
   var as = p.as === 'rate_contract' ? 'rate_contract' : 'purchase_order';

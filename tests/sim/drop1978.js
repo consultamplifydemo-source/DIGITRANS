@@ -61,4 +61,35 @@ r = api('vendors.portalLink', { partyId: B.id }, pexec);
 check('links: a blacklisted vendor gets no link', !r.ok, err(r));
 Store.apply('mdm.vendor', [], [{ id: vrow(B).id, row: Object.assign({}, vrow(B), { status: 'active' }) }]);
 
+// ================= sealed quotes
+const owner = addUser(dt, 'Omana Owner', 'omana1978@demo.in', ['OWNER']), pexec2 = addUser(dt, 'Anu Purchase', 'anu1978@demo.in', ['PURCHASE_EXEC']);
+const rl = req.lines[0].id, term30 = Store.find('mdm.payment_term', t => Number(t.days) === 30)[0].id;
+const quote = (tok, v, rate) => ok(api('quotes.save', { requestId: req.id, rfqId: rfq.id, vendorPartyId: v.id, freight: 0, delivery_days: 7, payment_term_id: term30, lines: [{ request_line_id: rl, item_id: it.id, qty: 100, rate }] }, tok), 'quote');
+quote(pexec, A, 190); quote(pexec2, B, 185); quote(pexec2, D, 199);
+const qOf = v => Store.find('purchase.supplier_quote', q => q.rfq_id === rfq.id && q.vendor_party_id === v.id)[0];
+const setS = (key, value) => { const s = ok(api('settings.list', {}, sup), 's').settings.find(x => x.key === key); return ok(api('settings.save', { key, version: s.version, value }, sup), 'set ' + key); };
+const seen = (list) => list.filter(q => !q.sealed && q.landed > 0).map(q => q.vendor).sort().join();
+let rg = ok(api('rfq.get', { id: rfq.id }, owner), 'rfq owner');
+check('sealed: while the reply-by date is ahead the owner sees that three quotes are in, and no figures', rg.quotes.length === 3 && rg.quotes.every(q => q.sealed && !q.landed && !(q.lines || []).length) && rg.sealedUntil === ymd(5), rg.quotes);
+check('sealed: the person who entered a quote still sees it, no other', seen(ok(api('rfq.get', { id: rfq.id }, pexec), 'g').quotes) === 'Kerala Polymers');
+check('sealed: the request\'s own quote list is sealed too', seen(ok(api('requests.get', { id: req.id }, owner), 'req').request.quotes) === '');
+let ev1 = ok(api('rfq.evaluate', { id: rfq.id }, owner), 'ev');
+check('sealed: the evaluation sheet shows no figures', ev1.quotes.every(q => q.sealed && !q.landed && !q.score), ev1.quotes);
+r = api('rfq.award', { id: rfq.id, version: Store.get('purchase.rfq', rfq.id).version, quoteId: qOf(B).id, as: 'po' }, sup);
+check('sealed: the award is refused until the date', !r.ok && /sealed until/.test(err(r)), err(r));
+r = api('po.save', { quoteId: qOf(B).id, vendorPartyId: B.id, requestId: req.id, lines: [{ item_id: it.id, qty: 100, rate: 185 }] }, pexec);
+check('sealed: no order can be made from a sealed quote', !r.ok && /sealed/.test(err(r)), err(r));
+const reg = ok(api('registers.run', { id: 'rfq' }, owner), 'reg');
+check('sealed: register 10.14 shows how many quotes, not the lowest', (reg.rows.find(x => x.no === Store.get('purchase.rfq', rfq.id).rfq_no) || {}).lowest === null && (reg.rows.find(x => x.no === Store.get('purchase.rfq', rfq.id).rfq_no) || {}).quotes === 3, reg.rows);
+const logRows = ok(api('editlog.list', { q: 'supplier_quote' }, owner), 'log').rows || ok(api('editlog.list', { q: 'supplier_quote' }, owner), 'log');
+check('sealed: the edit log hides the figures of a sealed quote', !JSON.stringify(logRows).includes('185') && JSON.stringify(logRows).includes('***'), JSON.stringify(logRows).slice(0, 400));
+setS('rfq.sealed', 'no');
+check('sealed: with the setting off the owner (allowed early) sees every quote', seen(ok(api('rfq.get', { id: rfq.id }, owner), 'g').quotes) === 'Cochin Chemicals,Kerala Polymers,Thrissur Plastics');
+check('sealed: …a Purchase executive still sees only their own', seen(ok(api('rfq.get', { id: rfq.id }, pexec), 'g').quotes) === 'Kerala Polymers');
+setS('rfq.sealed', 'yes');
+Store.apply('purchase.rfq', [], [{ id: rfq.id, row: Object.assign({}, Store.get('purchase.rfq', rfq.id), { reply_by: ymd(-1) }) }]);
+check('sealed: once the reply-by date has passed everyone with the RFQ right sees them', seen(ok(api('rfq.get', { id: rfq.id }, pexec), 'g').quotes) === 'Cochin Chemicals,Kerala Polymers,Thrissur Plastics');
+check('sealed: …and the edit log shows the figures', JSON.stringify(ok(api('editlog.list', { q: 'supplier_quote' }, owner), 'log')).includes('185'));
+Store.apply('purchase.rfq', [], [{ id: rfq.id, row: Object.assign({}, Store.get('purchase.rfq', rfq.id), { reply_by: ymd(5) }) }]);
+
 done();

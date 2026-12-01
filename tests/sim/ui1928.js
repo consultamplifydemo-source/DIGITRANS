@@ -26,6 +26,7 @@ const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).jo
   const rl = req.lines[0].id;
   [[A, 190, 0, 7, 30], [B, 188, 500, 14, 60], [C, 195, 0, 21, 90]].forEach(([v, rate, fr, days, t]) => ok(api('quotes.save', { requestId: req.id, rfqId: rfq.id, vendorPartyId: v.id, freight: fr, delivery_days: days, payment_term_id: term(t), lines: [{ request_line_id: rl, rate }] }, pexec), 'q'));
   
+  Store.apply('purchase.rfq', [], [{ id: rfq.id, row: Object.assign({}, Store.get('purchase.rfq', rfq.id), { reply_by: new Date(Date.now() - 864e5).toISOString().slice(0, 10) }) }]);   // Drop 19.78: quotes open once the reply-by date has passed
   const pin = ok(api('users.save', { name: 'Anu Purchase', login: 'anu1928u@demo.in', roles: ['PURCHASE_EXEC'] }, dt), 'u').tempPin; const anu = signInAs('anu1928u@demo.in', pin, '583920');
   ok(api('user.language', { lang: 'ml' }, anu), 'ml');
   const b = await chromium.launch();

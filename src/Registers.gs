@@ -71,7 +71,7 @@ function apiRegisterRun_(p, user) {
   var def = REGISTERS_.filter(function (r) { return r[1] === p.id; })[0]; if (!def) throw new DtError('not_found', 'Not found');
   if (!dtRegAllowed_(def, user)) throw new DtError('no_access', 'msg.no_access');
   var today = dtDay_(), from = p.from ? dtDay_(p.from) : new Date(today.getFullYear(), today.getMonth(), 1), to = p.to ? dtDay_(p.to) : today;
-  var f = { from: from, to: to, vendor: p.vendor || '', dept: p.dept || '', status: p.status || '', item: p.item || '', loc: p.loc || '', cat: p.cat || '', days: p.days || '', inP: function (d) { if (!d) return false; var x = dtDay_(d); return x >= from && x <= to; } };
+  var f = { user: user, from: from, to: to, vendor: p.vendor || '', dept: p.dept || '', status: p.status || '', item: p.item || '', loc: p.loc || '', cat: p.cat || '', days: p.days || '', inP: function (d) { if (!d) return false; var x = dtDay_(d); return x >= from && x <= to; } };
   var fn = REGISTER_FN_[def[1]] || (typeof STOCK_REG_FN_ !== 'undefined' && STOCK_REG_FN_[def[1]]);
   var r = fn(f, user);
   r.filters = def[5] || null;
@@ -208,7 +208,8 @@ var REGISTER_FN_ = {
   rfq: function (f) {
     var rows = Store.find('purchase.rfq', function (r) { return f.inP(r.issued_on || r.created_at) && (!f.status || r.status === f.status); }).map(function (r) {
       var req = Store.get('purchase.purchase_request', r.purchase_request_id) || {}, qs = Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === r.id; }), aw = r.awarded_quote_id ? Store.get('purchase.supplier_quote', r.awarded_quote_id) : null;
-      return { no: r.rfq_no, request: req.pr_no, issued: r.issued_on || '', invited: JSON.parse(r.vendor_party_ids || '[]').length, quotes: qs.length, lowest: qs.length ? Math.min.apply(null, qs.map(function (q) { return dtNum_(q.landed_value); })) : null,
+      return { no: r.rfq_no, request: req.pr_no, issued: r.issued_on || '', invited: JSON.parse(r.vendor_party_ids || '[]').length, quotes: qs.length, lowest: qs.length && !qs.some(function (q) { return typeof dtQuoteSealed_ === 'function' && dtQuoteSealed_(f.user, q); }) ? Math.min.apply(null, qs.map(function (q) { return dtNum_(q.landed_value); })) : null,   // Drop 19.78: none while sealed
+       
         awarded: aw ? dtParty_(aw.vendor_party_id).name : '', as: r.awarded_as || '', reason: r.award_reason || '', status: r.status };
     });
     return { columns: [C_('no', 'RFQ'), C_('request', 'Request'), C_('issued', 'Issued', 'date'), C_('invited', 'Invited', 'num'), C_('quotes', 'Quotes', 'num'), C_('lowest', 'Lowest landed', 'money'), C_('awarded', 'Awarded to'), C_('as', 'As', 'status'), C_('reason', 'Why not lowest'), C_('status', 'Status', 'status')], rows: rows };

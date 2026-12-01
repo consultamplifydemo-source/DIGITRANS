@@ -215,6 +215,7 @@ function apiAudTrail_(p, user) {
   Store.all('mdm.user', true).forEach(function (u) { if (dtBool_(u.is_protected) && !user.isDigiTrans) hidden[u.id] = true; });
   var nm = function (a) { return hidden[a.user_id] || !a.user_id ? 'System' : names[a.user_id] || ''; };
   Store.find('wf.audit_log', function (a) { var d = new Date(a.logged_at); return d >= from && d < to; }).sort(function (x, y) { return dtNum_(y.seq) - dtNum_(x.seq); }).forEach(function (a) {
+    if (typeof dtLogMask_ === 'function') a = dtLogMask_(user, a);   // Drop 19.78: a sealed quote's figures
     var w = hidden[a.user_id] ? 'system' : a.user_id || 'system'; who[w] = nm(a); tabs[a.schema_table] = true;
     if (p.userId && p.userId !== w) return; if (p.act && p.act !== a.action) return; if (p.table && p.table !== a.schema_table) return;
     n++; acts[a.action] = (acts[a.action] || 0) + 1;
