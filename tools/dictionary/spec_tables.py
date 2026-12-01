@@ -1204,6 +1204,7 @@ t("purchase","rfq","Request for quotation","D4","C4",True,True,"none","rfq_no","
  "awarded_quote_id|uuid||purchase.supplier_quote||||",
  "award_reason|text||||||Needed when not the lowest landed cost",
  "awarded_as|text|||purchase_order,rate_contract|||",
+ "opened_told_at|timestamptz||||C4||Drop 19.78: when the raiser was told the quotes are in",
  "status|text|Y||draft,issued,evaluation,awarded,cancelled|||",
  "weights|jsonb||||||Drop 19.28: {delivery, payment, vendor} for this RFQ; blank = the settings rfq.weight_*",
 ], unique="company_id,rfq_no")

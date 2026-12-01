@@ -90,7 +90,7 @@ function dtRfqOpen_(rfq) { return !rfq || !rfq.reply_by || ['awarded', 'closed',
 function dtQuoteSealed_(user, q) {
   if (!q || !q.rfq_id) return false;
   if (dtRfqOpen_(Store.get('purchase.rfq', q.rfq_id))) return false;
-  if (user && q.created_by === user.id) return false;
+  if (user && q.created_by === user.id && q.source !== 'vendor') return false;   // a quote the vendor sent or revised belongs to nobody
   if (dtSetting_(user, 'rfq.sealed', 'yes') === 'yes') return true;
   return !(user && user.can && user.can('purchase.rfq.see_sealed'));
 }
@@ -140,11 +140,16 @@ function dtVpQuote_(v, rfq, p, sys) {
   var known = {}; dtReqLines_(rfq.purchase_request_id).forEach(function (l) { known[l.id] = l; });
   var bad = (p.lines || []).filter(function (l) { return !known[l.requestLineId]; });
   if (bad.length || !(p.lines || []).length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Give rates for the items of this RFQ' }]);
+  var fe = [], num = function (x) { return x === '' || x == null ? 0 : Number(x); };   // review 1: nothing that lowers the landed cost by itself
+  p.lines.forEach(function (l, i) { if (!(num(l.rate) > 0)) fe.push({ field: 'lines', message: 'Give a rate above 0 for each item' }); var d = num(l.discountPct); if (isNaN(d) || d < 0 || d >= 100) fe.push({ field: 'lines', message: 'A discount from 0 to below 100 %' }); });
+  if (isNaN(num(p.freight)) || num(p.freight) < 0) fe.push({ field: 'freight', message: 'Freight: 0 or more' });
+  if (p.deliveryDays !== '' && p.deliveryDays != null && !(/^\d+$/.test(String(p.deliveryDays)))) fe.push({ field: 'deliveryDays', message: 'Delivery days: a whole number, 0 or more' });
+  if (fe.length) throw new DtError('invalid', 'invalid', fe);
   var term = p.paymentTermDays === '' || p.paymentTermDays == null ? null : Store.find('mdm.payment_term', function (t) { return t.company_id === v.company_id && dtNum_(t.days) === dtNum_(p.paymentTermDays) && String(t.name).toLowerCase().indexOf('month') < 0; })[0];
   var mine = dtVpMine_(v, rfq), att = p.file && p.file.dataUrl ? dtVpFile_(v, p.file, 'quotation ' + rfq.rfq_no) : null;
   try {
     apiQuoteSave_({ id: mine ? mine.id : null, requestId: rfq.purchase_request_id, rfqId: rfq.id, vendorPartyId: v.party_id, source: 'vendor', attachment_ref: att ? att.fileId : '', quote_ref: String(p.quoteRef || '').slice(0, 60),
-      valid_until: p.validUntil || '', delivery_days: p.deliveryDays || '', freight: dtNum_(p.freight), payment_term_id: term ? term.id : '', currency: p.currency || '', fx_rate: p.fxRate || '',
+      valid_until: p.validUntil || '', delivery_days: p.deliveryDays || '', freight: dtNum_(p.freight), payment_term_id: term ? term.id : '', currency: p.currency || '', fx_rate: '',   // the rate kept for the day, never the vendor's
       lines: p.lines.map(function (l) { return { request_line_id: l.requestLineId, item_id: known[l.requestLineId].item_id, rate: dtNum_(l.rate), discount_pct: dtNum_(l.discountPct) }; }) }, sys);
   } catch (e) { if (att) dtDocsTrash_([att]); throw e; }
   if (dtSetting_(sys, 'rfq.sealed', 'yes') === 'no') {   // quotes not sealed: those allowed to see early are told at once
@@ -156,12 +161,14 @@ function dtVpQuote_(v, rfq, p, sys) {
 /** jobDispatcher: an RFQ whose reply-by date has passed tells its raiser how many quotes are in, once. */
 function dtVendorPortalJob_(user) {
   var told = 0, today = dtIstYmd_(dtAttNow_());
-  var due = Store.find('purchase.rfq', function (r) { return r.company_id === user.companyId && ['issued', 'evaluation'].indexOf(r.status) >= 0 && r.reply_by && dtYmd_(r.reply_by) < today; });
+  var week = Utilities.formatDate(new Date(dtAttNow_().getTime() - 7 * 864e5), 'Asia/Kolkata', 'yyyy-MM-dd');
+  var due = Store.find('purchase.rfq', function (r) { return r.company_id === user.companyId && ['issued', 'evaluation'].indexOf(r.status) >= 0 && r.reply_by && dtYmd_(r.reply_by) < today && dtYmd_(r.reply_by) >= week && !r.opened_told_at; });   // review 7
   if (!due.length) return 'none';
   Tx.run('vendor_portal_open', user, function (tx) {
     due.forEach(function (r) {
       var who = r.created_by, key = ' in on ' + r.rfq_no;
-      if (!who || Store.find('wf.notification', function (n) { return n.recipient_id === who && String(n.body || '').indexOf(key) >= 0; }).length) return;
+      tx.update('purchase.rfq', r.id, { opened_told_at: new Date() });
+      if (!who) return;
       var n = Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === r.id && q.status !== 'withdrawn'; }).length;
       dtNotify_(tx, who, n + (n === 1 ? ' quote' : ' quotes') + key + ' (reply-by ' + dtYmd_(r.reply_by) + '): open it to compare', 'rfq');
       told++;
@@ -313,16 +320,16 @@ function dtVrHome_(sys) {
 }
 /** A new vendor at Applied through the usual party save (duplicates, documents, bank account), limited per hour. */
 function dtVrRegister_(p, sys) {
-  var hour = new Date(dtAttNow_().getTime() - 36e5), cap = Number(dtSetting_(sys, 'vendor.register_per_hour', '10')) || 10;
-  if (Store.find('mdm.vendor', function (v) { return v.company_id === sys.companyId && /Registered online/.test(v.status_reason || '') && new Date(v.created_at) >= hour; }).length >= cap)
-    throw new DtError('invalid', 'Too many registrations in the last hour: please try again later');
+  var cap = Number(dtSetting_(sys, 'vendor.register_per_hour', '10')) || 10, ck = 'vreg|' + sys.companyId + '|' + Utilities.formatDate(dtAttNow_(), 'Asia/Kolkata', 'yyyyMMddHH'), cache = CacheService.getScriptCache(), n = Number(cache.get(ck) || 0) + 1;
+  cache.put(ck, String(n), 3700);   // review 6: every try counts, a duplicate too, so the link cannot be used to look parties up
+  if (n > cap) throw new DtError('invalid', 'Too many registrations in the last hour: please try again later');
   var a = p.address || {}, cc = String(a.country_code || 'IN').toUpperCase(), points = [];
   if (String(p.mobile || '').trim()) points.push({ channel: 'mobile', country_code: cc, value: String(p.mobile).trim(), label: 'office', is_primary: true });
   if (String(p.email || '').trim()) points.push({ channel: 'email', country_code: cc, value: String(p.email).trim(), label: 'office', is_primary: true });
   var k = p.contact || {}, body = { name: String(p.name || '').trim(), legal_name: String(p.legal_name || '').trim(), party_type: p.party_type, business_category_id: p.business_category, gstin: String(p.gstin || '').toUpperCase().trim(),
     pan: String(p.pan || '').toUpperCase().trim(), msme_category: p.msme_category || 'none', udyam_no: p.udyam_no || '', isVendor: true, isCustomer: false,
     address: { country_code: cc, address_line1: a.address_line1, address_line2: a.address_line2 || '', city: a.city, state_code: cc === 'IN' ? a.state_code : '', region: cc === 'IN' ? '' : a.region || '', pin_code: a.pin_code },
-    points: points, vendor: { vendor_category: p.vendor_category || 'goods_supplier' }, documents: p.documents || [] };
+    points: points, vendor: { vendor_category: p.vendor_category || 'goods_supplier', status: 'applied' }, documents: p.documents || [] };   // review 5: never active, not even for a moment
   if (String(k.name || '').trim()) body.contacts = [{ name: String(k.name).trim(), designation: k.designation || '', purpose: 'general', is_primary: true, mobile: k.mobile ? { country_code: cc, value: String(k.mobile) } : null, email: k.email ? { value: String(k.email) } : null }];
   var bk = p.bank || {};
   if (String(bk.account || '').trim()) body.banks = [{ holder_name: bk.holder || body.legal_name || body.name, account_no: String(bk.account).replace(/[\s-]/g, ''), account_no_confirm: String(bk.account).replace(/[\s-]/g, ''), ifsc: String(bk.ifsc || '').toUpperCase(), bank_name: bk.bank || '', is_primary: true }];

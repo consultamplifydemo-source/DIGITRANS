@@ -8,7 +8,7 @@ const holds = (role, perm) => { const r = Store.find('mdm.role', x => x.code ===
 const has = (t, c) => Config.has(t) && Config.table(t).cols.some(x => x.n === c);
 
 // ================= schema
-check('dictionary dd-2.68', DT.DD_VERSION === '2.68', DT.DD_VERSION);
+check('dictionary dd-2.68 or later', Number(DT.DD_VERSION) >= 2.68, DT.DD_VERSION);
 check('vendor link columns', ['portal_token_hash', 'portal_expires_on', 'portal_sent_at', 'portal_last_seen_at'].every(c => has('mdm.vendor', c)));
 check('quote source, submitted, file and revision', ['source', 'submitted_at', 'attachment_ref', 'revision'].every(c => has('purchase.supplier_quote', c)));
 check('order acknowledged by and its note', ['vendor_ack_by', 'vendor_ack_note'].every(c => has('purchase.purchase_order', c)));
@@ -213,7 +213,7 @@ check('invoices: the vendor sees it turned down with the reason', ok(api('portal
 const rlk = ok(api('vendors.registerLink', {}, sup), 'register link'), tokR = /[?&]vr=([A-Za-z0-9_\-]+)/.exec(rlk.url)[1];
 r = api('portal.vr.home', { token: tokR });
 check('register: while registration is off the link is refused', !r.ok, err(r));
-setS('vendor.register_on', 'yes'); setS('vendor.register_per_hour', '2');
+setS('vendor.register_on', 'yes'); setS('vendor.register_per_hour', '3');
 const rh = ok(api('portal.vr.home', { token: tokR }), 'reg home');
 check('register: the page gets the company, party types, vendor categories, kinds of business and states', !!rh.company && rh.partyTypes.includes('company') && rh.categories.includes('goods_supplier') && rh.businessKinds.length > 10 && rh.states.length > 30, Object.keys(rh));
 const vreg = (o) => api('portal.vr.register', Object.assign({ token: tokR, name: 'Palakkad Pigments', legal_name: 'Palakkad Pigments LLP', party_type: 'llp', business_category: rh.businessKinds[0].id, gstin: '', pan: '',
@@ -223,6 +223,7 @@ const reviewer = addUser(dt, 'Pradeep Purchase Head', 'pradeep1978@demo.in', ['O
 const rn0 = notes(reviewer).length;
 vr = vreg();
 const pp = Store.find('mdm.party', x => x.name === 'Palakkad Pigments')[0], pv = pp && vrow(pp);
+check('review 5: the vendor is made at Applied in the save itself, never active', Store.find('wf.audit_log', a => a.schema_table === 'mdm.vendor' && a.action === 'insert' && pv && a.record_id === pv.id).every(a => /"applied"/.test(a.after)) && Store.find('wf.audit_log', a => a.schema_table === 'mdm.vendor' && a.action === 'insert' && pv && a.record_id === pv.id).length === 1);
 check('register: a new vendor at Applied, registered online, with its bank account (sealed)', vr.ok && pv && pv.status === 'applied' && /Registered online/.test(pv.status_reason || '') && !!Store.find('mdm.party_bank_account', bk => bk.party_id === pp.id && bk.account_no_last4 === '8899')[0], [err(vr), pv && pv.status]);
 check('register: the people who review vendors are told', notes(reviewer).slice(rn0).some(n => /Palakkad Pigments registered as a vendor/.test(n.message)), notes(reviewer).slice(rn0));
 r = api('po.save', { vendorPartyId: pp.id, expected_date: ymd(5), lines: [{ item_id: it.id, qty: 5, rate: 100 }] }, pexec);
@@ -235,7 +236,49 @@ check('register: a duplicate (same mobile) is answered as already registered, na
 vr = vreg({ name: 'Third Firm', legal_name: '', mobile: '9847197812', email: 'x@third.in', bank: null, contact: {} });
 check('register: a second registration in the hour is taken', vr.ok && !vr.data.already, err(vr));
 vr = vreg({ name: 'Fourth Firm', legal_name: '', mobile: '9847197813', email: 'x@fourth.in', bank: null, contact: {} });
-check('register: the third in an hour (limit 2) is refused', !vr.ok && /hour/.test(err(vr)), err(vr));
+check('review 6: every try counts towards the hour (two registrations and a duplicate, limit 3): the fourth is refused', !vr.ok && /hour/.test(err(vr)), err(vr));
 setS('vendor.register_on', 'no');
+
+// ================= review findings (Drop 19.78 final review)
+const req3 = ok(api('requests.save', { source: 'production_store', lines: [{ item_id: it.id, qty: 400 }], submit: true, confirmDuplicate: true }, prod), 'req3').request;
+let rfq3 = ok(api('rfq.save', { requestId: req3.id, vendorPartyIds: [A.id, B.id, D.id], reply_by: ymd(4) }, pexec), 'rfq3'); rfq3 = ok(api('rfq.issue', { id: rfq3.id, version: rfq3.version }, pexec), 'issue3');
+const r3l = req3.lines[0].id;
+const tokD3 = /[?&]v=([A-Za-z0-9_\-]+)/.exec(ok(api('vendors.portalLink', { partyId: D.id }, pexec), 'link D3').url)[1];
+const tokA4 = /[?&]v=([A-Za-z0-9_\-]+)/.exec(ok(api('vendors.portalLink', { partyId: A.id }, pexec), 'link A4').url)[1];
+// 1: a vendor cannot rig its landed cost
+vr = api('portal.v.quote', { token: tokA4, rfqId: rfq3.id, lines: [{ requestLineId: r3l, rate: 180 }], deliveryDays: 7, freight: -50000 });
+check('review 1: a negative freight from the portal is refused', !vr.ok && /freight/i.test(err(vr)), err(vr));
+vr = api('portal.v.quote', { token: tokA4, rfqId: rfq3.id, lines: [{ requestLineId: r3l, rate: 180, discountPct: 100 }], deliveryDays: 7, freight: 0 });
+check('review 1: a discount of 100 % or more is refused', !vr.ok && /discount/i.test(err(vr)), err(vr));
+vr = api('portal.v.quote', { token: tokA4, rfqId: rfq3.id, lines: [{ requestLineId: r3l, rate: 180 }], deliveryDays: -3, freight: 0 });
+check('review 1: negative delivery days are refused', !vr.ok && /days/i.test(err(vr)), err(vr));
+ok(api('portal.v.quote', { token: tokA4, rfqId: rfq3.id, lines: [{ requestLineId: r3l, rate: 180 }], deliveryDays: 7, freight: 0 }), 'A quotes rfq3');
+// 3: the one who typed a quote does not see a vendor's revision of it; nor does the DigiTrans account
+const quote3 = (tok, v, rate) => ok(api('quotes.save', { requestId: req3.id, rfqId: rfq3.id, vendorPartyId: v.id, freight: 0, delivery_days: 7, payment_term_id: term30, lines: [{ request_line_id: r3l, item_id: it.id, qty: 400, rate }] }, tok), 'quote3');
+quote3(pexec, D, 200);
+check('review 3: before the vendor touches it, the one who typed D\'s quote sees it', seen(ok(api('rfq.get', { id: rfq3.id }, pexec), 'g').quotes).includes('Thrissur Plastics'));
+ok(api('portal.v.quote', { token: tokD3, rfqId: rfq3.id, lines: [{ requestLineId: r3l, rate: 170 }], deliveryDays: 5, freight: 0 }), 'D revises');
+check('review 3: once the vendor revised it through the portal, the one who typed it sees no figures', !seen(ok(api('rfq.get', { id: rfq3.id }, pexec), 'g').quotes).includes('Thrissur Plastics'));
+check('review 3: the DigiTrans account sees no sealed portal quote', seen(ok(api('rfq.get', { id: rfq3.id }, dt), 'g').quotes) === '');
+// 4: staff cannot overwrite a vendor's own quote
+const q3D = Store.find('purchase.supplier_quote', q => q.rfq_id === rfq3.id && q.vendor_party_id === D.id)[0];
+r = api('quotes.save', { id: q3D.id, requestId: req3.id, rfqId: rfq3.id, vendorPartyId: D.id, freight: 0, delivery_days: 7, lines: [{ request_line_id: r3l, item_id: it.id, qty: 400, rate: 999 }] }, pexec);
+check('review 4: staff cannot change a quote the vendor sent through the portal', !r.ok && /vendor/i.test(err(r)) && Number(Store.find('purchase.supplier_quote_line', l => l.supplier_quote_id === q3D.id && !l.deleted_at)[0].rate) === 170, err(r));
+r = api('quotes.save', { id: q3D.id, requestId: req.id, vendorPartyId: D.id, freight: 0, lines: [{ request_line_id: rl, item_id: it.id, qty: 100, rate: 1 }] }, pexec);
+check('review 4: a quote id of another request is refused', !r.ok, err(r));
+// 2: an order from a direct quote does not reveal the sealed lowest when it is submitted
+const C3 = vend('Kannur Traders', '32AAACK5555F1Z5', '9847197805');
+ok(api('quotes.save', { requestId: req3.id, vendorPartyId: C3.id, freight: 0, delivery_days: 7, payment_term_id: term30, lines: [{ request_line_id: r3l, item_id: it.id, qty: 400, rate: 190 }] }, pexec2), 'direct quote');
+const qC3 = Store.find('purchase.supplier_quote', q => q.purchase_request_id === req3.id && q.vendor_party_id === C3.id)[0];
+const po3 = ok(api('po.save', { quoteId: qC3.id, requestId: req3.id, vendorPartyId: C3.id, expected_date: ymd(9), lines: [{ item_id: it.id, qty: 400, rate: 190, request_line_id: r3l }] }, pexec2), 'po3').order;
+r = api('po.submit', { id: po3.id }, pexec2);
+check('review 2: submitting it never shows the sealed lowest landed cost (₹68,000 or ₹72,000)', !/68,?000|72,?000/.test(err(r) + JSON.stringify(r.data || {})), err(r));
+// 7: the quotes-are-in job: a marker on the RFQ, and old RFQs left alone
+const old = ok(api('rfq.save', { requestId: req2.id, vendorPartyIds: [A.id, B.id, D.id], reply_by: ymd(-30) }, pexec), 'old rfq');
+Store.apply('purchase.rfq', [], [{ id: old.id, row: Object.assign({}, Store.get('purchase.rfq', old.id), { status: 'issued' }) }]);
+const oldNo = Store.get('purchase.rfq', old.id).rfq_no;
+dtVendorPortalJob_(Auth.user(sup));
+check('review 7: an RFQ whose reply-by date passed long ago is not announced', !notes(pexec).some(n => n.message.includes(oldNo + ' ')) && !notes(pexec).some(n => n.message.endsWith(oldNo)), notes(pexec).slice(-2));
+check('review 7: an announced RFQ carries its marker', !!Store.get('purchase.rfq', rfq2.id).opened_told_at);
 
 done();

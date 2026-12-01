@@ -484,6 +484,13 @@ function apiQuoteSave_(p, user) {
   var v = dtVendorByParty_(p.vendorPartyId); if (!v) throw new DtError('invalid', 'invalid', [{ field: 'vendor', message: 'Pick a vendor' }]);
   if (Store.find('purchase.supplier_quote', function (q) { return q.purchase_request_id === r.id && q.vendor_party_id === p.vendorPartyId && q.status !== 'withdrawn'; }).length && !p.id)
     throw new DtError('invalid', 'invalid', [{ field: 'vendor', message: 'This vendor already quoted on this request: change that quote instead' }]);
+  if (p.id) {   // review 4: the quote changed is this request's and vendor's, and not one the vendor sent through the portal
+    var was0 = Store.get('purchase.supplier_quote', p.id);
+    if (!was0 || was0.purchase_request_id !== r.id || was0.vendor_party_id !== p.vendorPartyId) throw new DtError('not_found', 'Not found');
+    if (was0.source === 'vendor' && p.source !== 'vendor') throw new DtError('invalid', 'This quote was sent by the vendor through the vendor portal: ask the vendor to change it there');
+  }
+  if (dtNum_(p.freight) < 0) throw new DtError('invalid', 'invalid', [{ field: 'freight', message: 'Freight: 0 or more' }]);
+  if ((p.lines || []).some(function (l) { var d = dtNum_(l.discount_pct); return d < 0 || d >= 100; })) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'A discount from 0 to below 100 %' }]);
   var rfq = p.rfqId ? Store.get('purchase.rfq', p.rfqId) : null;
   if (p.rfqId && (!rfq || rfq.purchase_request_id !== r.id)) throw new DtError('invalid', 'This RFQ is for another request');
   if (rfq && ['issued', 'evaluation'].indexOf(rfq.status) < 0) throw new DtError('invalid', 'invalid', [{ field: 'rfq', message: 'This RFQ is ' + rfq.status + ': quotes are entered once it is issued and until it is awarded' }]);
@@ -794,8 +801,9 @@ function apiPoSubmit_(p, user) {
     if (dtNum_(o.taxable_value) > above && minQ > 0) {
       if (quotes.length < minQ) exception.push('Only ' + quotes.length + ' quote(s); ' + minQ + ' are needed above ₹' + above.toLocaleString('en-IN'));
       if (o.supplier_quote_id && quotes.length) {
-        var low = Math.min.apply(null, quotes.map(function (q) { return dtNum_(q.landed_value); })), mine = Store.get('purchase.supplier_quote', o.supplier_quote_id);
-        if (mine && dtNum_(mine.landed_value) > low + 0.005) exception.push('Not the lowest quote (₹' + low.toFixed(2) + ' was lower)');
+        var seenQ = quotes.filter(function (q) { return !(typeof dtQuoteSealed_ === 'function' && dtQuoteSealed_(user, q)); });   // review 2: sealed quotes are not compared
+        var low = seenQ.length ? Math.min.apply(null, seenQ.map(function (q) { return dtNum_(q.landed_value); })) : Infinity, mine = Store.get('purchase.supplier_quote', o.supplier_quote_id);
+        if (mine && seenQ.length && dtNum_(mine.landed_value) > low + 0.005) exception.push('Not the lowest quote (₹' + low.toFixed(2) + ' was lower)');
       }
     }
     if (exception.length && !String(o.quotes_note || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'quotes_note', message: exception.join('. ') + '. Say why.' }]);
