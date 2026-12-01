@@ -28,6 +28,7 @@ var SOURCING_ACTIONS = {
   'vendors.status': { fn: apiVendorStatus_ },   // review or activate rights: checked per step
   'vendors.document': { p: 'mdm.vendor.edit', fn: apiVendorDocument_ },
   'vendors.items': { p: 'mdm.vendor.edit', fn: apiVendorItems_ },
+  'items.vendors': { p: 'mdm.vendor.edit', fn: apiItemVendors_ },   // Drop 19.68: Supplied by, from the item
   'po.dispatch': { p: 'purchase.purchase_order.create', fn: apiPoDispatch_ },
   'po.ack': { p: 'purchase.purchase_order.create', fn: apiPoAck_ },
   'po.followup': { p: 'purchase.purchase_order.create', fn: apiPoFollowup_ },
@@ -171,7 +172,9 @@ function apiRfqGet_(p, user) {
     awardedQuoteId: x.awarded_quote_id, request: r, quotes: quotes, minVendors: dtPSetting_(user, 'purchase.rfq_min_vendors', 3),
     company: { name: co.trade_name || co.legal_name, addr: [br.address_line1, br.city, br.pin_code].filter(Boolean).join(', '), gstin: br.gstin || '' },
     vendors: invited.map(function (id) { var pt = dtParty_(id), a = dtBillAddr_(id) || {}; return { id: id, name: pt.name, city: a.city || '', email: pt.primary_email || '', phone: pt.primary_phone || '', quoted: quotes.some(function (q) { return q.vendorId === id; }) }; }),
-    allVendors: apiVendorList_(user).filter(function (v) { return ['active', 'watch'].indexOf(v.status) >= 0; }), fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null };   // Drop 19.12
+    allVendors: apiVendorList_(user).filter(function (v) { return ['active', 'watch'].indexOf(v.status) >= 0; }),
+    enforceVendorItems: dtVendorItemsOn_(user), vendorItems: Store.all('mdm.vendor_item').map(function (v) { return { vendorId: v.vendor_party_id, itemId: v.item_id }; }),   // Drop 19.68
+    fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null };   // Drop 19.12
 }
 /**
  * Drop 19.28: rfq.evaluate {id, itemLineId?, weights?}: the evaluation sheet. For each quote: landed cost and its rank (deciding), and
@@ -223,6 +226,11 @@ function apiRfqSave_(p, user) {
   var r = Store.get('purchase.purchase_request', p.requestId || (x && x.purchase_request_id));
   if (!r || !dtReqOpen_(r)) throw new DtError('invalid', 'An RFQ is made for an approved request');
   var ids = (p.vendorPartyIds || []).filter(function (id, i, a) { return a.indexOf(id) === i && dtVendorByParty_(id); });
+  if (dtVendorItemsOn_(user)) {   // Drop 19.68: only vendors linked to at least one item of the request are invited
+    var its = dtReqLines_(r.id).map(function (l) { return l.item_id; }).filter(Boolean);
+    var none = its.length ? ids.filter(function (id) { var m = dtVendorLinks_(id); return !its.some(function (i) { return m[i]; }); }) : [];
+    if (none.length) throw new DtError('invalid', 'invalid', [{ field: 'vendors', message: none.map(function (id) { return dtParty_(id).name; }).join(', ') + (none.length > 1 ? ' supply' : ' supplies') + ' none of the items on this request' }]);
+  }
   var res = {};
   Tx.run('rfq_save', user, function (tx) {
     var head = { purchase_request_id: r.id, vendor_party_ids: JSON.stringify(ids), reply_by: p.reply_by ? dtDay_(p.reply_by) : '', terms: p.terms || '', status: 'draft' };
@@ -377,6 +385,38 @@ function apiVendorItems_(p, user) {
     Object.keys(cur).forEach(function (k) { if (!keep[k]) tx.update('mdm.vendor_item', cur[k].id, { deleted_at: new Date() }); });
   });
   return apiVendorGet_({ partyId: v.party_id }, user);
+}
+
+/* Drop 19.68: items linked to vendors. With purchase.enforce_vendor_items = yes, orders, quotes and RFQ invitations are only for items the vendor
+   is linked to (a temporary vendor on an emergency order excepted); the screens offer only those vendors and items. */
+function dtVendorItemsOn_(user) { return String(Config.setting(user.companyId, 'purchase.enforce_vendor_items', 'no')) === 'yes'; }
+/** {itemId: true} of the items linked to a vendor. */
+function dtVendorLinks_(vendorPartyId) { var m = {}; Store.find('mdm.vendor_item', function (x) { return x.vendor_party_id === vendorPartyId; }).forEach(function (x) { m[x.item_id] = true; }); return m; }
+/** The vendors who supply an item, in order of preference. */
+function dtItemSuppliers_(itemId) {
+  return Store.find('mdm.vendor_item', function (x) { return x.item_id === itemId; }).sort(function (a, b) { return dtNum_(a.preference) - dtNum_(b.preference); })
+    .map(function (x) { var pt = dtParty_(x.vendor_party_id) || {}, v = dtVendorByParty_(x.vendor_party_id) || {}; return { vendorId: x.vendor_party_id, name: pt.name || '', status: v.status || '', preference: dtNum_(x.preference), lead: x.lead_time_days, moq: x.min_order_qty }; });
+}
+/** The vendors who supply an item, kept from the item's side. p: {itemId, vendors: [{vendor_party_id, preference, lead_time_days, min_order_qty}]} (the whole list) */
+function apiItemVendors_(p, user) {
+  var it = Store.get('mdm.item', p.itemId); if (!it) throw new DtError('not_found', 'Not found');
+  var errs = [], seen = {};
+  var want = (p.vendors || []).filter(function (x) { return x && x.vendor_party_id; });
+  want.forEach(function (x) {
+    if (!dtVendorByParty_(x.vendor_party_id)) errs.push({ field: 'vendors', message: 'Not a vendor' });
+    if (seen[x.vendor_party_id]) errs.push({ field: 'vendors', message: (dtParty_(x.vendor_party_id) || {}).name + ' is on the list twice' }); seen[x.vendor_party_id] = true;
+  });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var cur = {}; Store.find('mdm.vendor_item', function (x) { return x.item_id === it.id; }).forEach(function (x) { cur[x.vendor_party_id] = x; });
+  Tx.run('vendor_items', user, function (tx) {
+    want.forEach(function (x, i) {
+      var row = { vendor_party_id: x.vendor_party_id, item_id: it.id, preference: dtNum_(x.preference) || i + 1, lead_time_days: x.lead_time_days || '', min_order_qty: x.min_order_qty || '' };
+      if (cur[x.vendor_party_id]) { var c = cur[x.vendor_party_id]; if (String(c.preference) !== String(row.preference) || String(c.lead_time_days || '') !== String(row.lead_time_days) || String(c.min_order_qty || '') !== String(row.min_order_qty)) tx.update('mdm.vendor_item', c.id, row); }
+      else tx.insert('mdm.vendor_item', row);
+    });
+    Object.keys(cur).forEach(function (k) { if (!seen[k]) tx.update('mdm.vendor_item', cur[k].id, { deleted_at: new Date() }); });
+  });
+  return { suppliers: dtItemSuppliers_(it.id) };
 }
 
 // ---------------------------------------------------------------- after approval: dispatch, acknowledgement, follow-up, amendment

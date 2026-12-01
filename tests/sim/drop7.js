@@ -236,7 +236,7 @@ check('the cash limit counts the day\'s earlier cash to that transporter (by PAN
 
 // ================= 9. masters from Excel
 const spec = ok(api('imports.spec', {}, sup), 'spec');
-check('templates for fourteen kinds (four HR kinds from Drop 8, leads from Drop 19.5), each with captions, keys, choices and an example', Object.keys(spec.kinds).length === 14 && spec.kinds.customers.cols.some(c => c.key === 'segment' && c.choices.includes('wholesaler')) && !!spec.kinds.items.example.hsn_sac);
+check('templates for fifteen kinds (four HR kinds from Drop 8, leads from Drop 19.5, vendor items from Drop 19.68), each with captions, keys, choices and an example', Object.keys(spec.kinds).length === 15 && spec.kinds.customers.cols.some(c => c.key === 'segment' && c.choices.includes('wholesaler')) && !!spec.kinds.items.example.hsn_sac);
 check('the store head may import items but not customers', ok(api('imports.spec', {}, smgr), 'sp2').kinds.items.allowed && !ok(api('imports.spec', {}, smgr), 'sp3').kinds.customers.allowed);
 const bcat = Store.find('mdm.business_category', b => true)[0].name;
 const custRows = [

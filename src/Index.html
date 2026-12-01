@@ -1229,6 +1229,7 @@ PAGES.itemForm = function () {
     (!isNew && !i.archived && d.canEdit ? '<button class="btn ghost" onclick="itCopy()">' + ms('content_copy') + esc(T('it.copy', 'Copy as a new item')) + '</button>' : '') +
     (!isNew && !i.archived && d.canEdit ? archButton('mdm.item', i.id, i.status === 'active' ? T('msg.arch_item_active', 'Set the item to inactive first') : '') : '') + '</div>' +
     (!isNew && i.usedIn && i.usedIn.length ? itemUsedIn(i) : '') +
+    (!isNew && !i.archived && i.suppliers && (i.suppliers.length || d.canLinkVendors) ? itemSuppliers(d) : '') +
     (!isNew && !i.archived && d.stockOn && i.is_stocked ? '<div class="card"><b class="row">' + ms('warehouse') + esc(I('stock').caption) + ': ' + i.onHand + ' ' + esc(i.base_uom) + '</b>' +
       (i.canOpen && d.canEdit ? '<span class="muted">' + esc(T('os.title', 'Opening stock (once per item)')) + '</span>' + fld('o_qty', T('field.qty', 'Quantity'), '', ' inputmode="decimal"', 'qty') +
         fld('o_cost', T('os.cost', 'Cost per unit, before GST (₹)'), '', ' inputmode="decimal"', 'unit_cost') + '<span class="muted">' + esc(T('os.hint', 'Leave GST out: it was claimed back as input credit. Add it only where it could not be claimed (bought before registering or under composition, blocked credit).')) + '</span>' + (i.tracking && i.tracking !== 'none' ? openLotRows(i, d) : '') +
@@ -1237,6 +1238,31 @@ PAGES.itemForm = function () {
 };
 /** Drop 19.57: where the item is used: the bills of material that need it, each opening its bill of material. */
 function itemUsedIn(i) { var mk = T('it.makes', 'for {n} {u}'); return '<div class="card list"><b class="row">' + ms('account_tree') + esc(T('it.used_in', 'Used to make')) + '</b>' + i.usedIn.map(function (u) { return rowBtn('bomOpen(\'' + u.bomId + '\')', 'precision_manufacturing', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(u.product) + '</b>' + (u.status === 'draft' ? ' ' + stChip('draft') : '') + '<br><span class="muted">' + r4(u.qty) + ' ' + esc(i.base_uom) + ' ' + esc(mk.replace('{n}', r4(u.makes)).replace('{u}', u.uom)) + (u.waste ? ' · +' + u.waste + '%' : '') + '</span>'); }).join('') + '</div>'; }
+/* Drop 19.68: Supplied by: the vendors linked to the item, first choice first; kept here by people who change vendors */
+function itemSuppliers(d) {
+  var i = d.item; if (S.itSupFor !== i.id) { S.itSupFor = i.id; S.itSup = i.suppliers.map(function (x) { return { vendor_party_id: x.vendorId, name: x.name, status: x.status, lead_time_days: x.lead, min_order_qty: x.moq }; }); S.itSupDirty = false; }
+  var can = d.canLinkVendors, has = {}; S.itSup.forEach(function (x) { has[x.vendor_party_id] = true; });
+  return '<div class="card list" id="itsup"><b class="row">' + ms('storefront') + esc(T('vi.supplied_by', 'Supplied by')) + '</b>' +
+    (d.enforceVendorItems ? '<span class="muted">' + esc(T('vi.enforced', 'Purchase orders for this item go only to these vendors')) + '</span>' : '') +
+    (S.itSup.length ? S.itSup.map(function (x, k) {
+      return '<div class="item"><span class="grow"><b>' + esc(x.name) + '</b>' + (x.status && x.status !== 'active' ? ' ' + stChip(x.status) : '') + '<br><span class="muted">' + esc(k === 0 ? T('vi.first_choice', 'First choice') : T('field.preference', 'Preference') + ' ' + (k + 1)) +
+        (x.lead_time_days ? ' · ' + esc(T('field.lead_days', 'Lead days')) + ' ' + x.lead_time_days : '') + (x.min_order_qty ? ' · ' + esc(T('field.moq', 'Minimum order')) + ' ' + x.min_order_qty : '') + '</span></span>' +
+        (can && k > 0 ? '<button class="iconbtn" aria-label="' + esc(T('vi.move_up', 'Move up')) + '" onclick="itSupMove(' + k + ')">' + ms('arrow_upward') + '</button>' : '') +
+        (can ? '<button class="iconbtn" aria-label="' + esc(I('cancel').caption) + '" onclick="S.itSup.splice(' + k + ',1);S.itSupDirty=true;itSupDraw()">' + ms('delete', 'color:#9A3412') + '</button>' : '') + '</div>';
+    }).join('') : '<span class="muted">' + esc(T('vi.none_yet', 'No vendor is linked to this item yet')) + '</span>') +
+    (can ? '<div class="row wrap"><select id="it_supadd" style="min-height:48px;border-radius:12px;font:inherit" onchange="itSupAdd(this.value)"><option value="">' + esc('+ ' + T('field.vendor', 'Vendor')) + '</option>' +
+      (d.vendorChoices || []).filter(function (z) { return !has[z.id]; }).map(function (z) { return '<option value="' + z.id + '">' + esc(z.name + (z.status !== 'active' ? ' · ' + opt(z.status) : '')) + '</option>'; }).join('') + '</select>' +
+      '<button class="btn grow" id="it_supkeep"' + (S.itSupDirty ? '' : ' disabled') + ' onclick="itSupKeep()">' + ms('check_circle') + esc(T('vi.keep', 'Keep these vendors')) + '</button></div>' : '') + '</div>';
+}
+function itSupDraw() { var c = $('#itsup'); if (c) c.outerHTML = itemSuppliers(S.item); }
+function itSupAdd(id) { if (!id) return; var z = (S.item.vendorChoices || []).filter(function (y) { return y.id === id; })[0]; if (!z) return; S.itSup.push({ vendor_party_id: z.id, name: z.name, status: z.status }); S.itSupDirty = true; itSupDraw(); }
+function itSupMove(k) { var a = S.itSup, t = a[k - 1]; a[k - 1] = a[k]; a[k] = t; S.itSupDirty = true; itSupDraw(); }
+function itSupKeep() {
+  var i = S.item.item;
+  call('items.vendors', { itemId: i.id, vendors: S.itSup.map(function (x, k) { return { vendor_party_id: x.vendor_party_id, preference: k + 1, lead_time_days: x.lead_time_days || '', min_order_qty: x.min_order_qty || '' }; }) }, function (r) {
+    i.suppliers = r.suppliers; S.itSupFor = null; itSupDraw(); toast(T('msg.saved', 'Saved'), 'link');
+  });
+}
 /** Drop 19.48: a new item filled from this one (category, units, HSN and GST, prices, stock and quality settings); name, code and barcodes are typed again. */
 function itCopy() {
   var i = Object.assign({}, S.item.item, collectItem()), drop = ['id', 'version', 'code', 'barcode', 'other_barcodes', 'tax_status', 'tax_verified_by', 'tax_verified_on', 'taxError', 'createdByMe', 'onHand', 'canOpen', 'checklists', 'archived', 'is_stocked', 'last_purchase_rate', 'abc_class', 'abc_value', 'last_counted_on'];
@@ -1996,7 +2022,11 @@ function newQuote() {
   call('po.get', {}, function (p) {
     var r = S.rq.request, lines = r.lines.filter(function (l) { return l.toBuy > 0; });
     S.qLines = lines;
-    $('#qform').innerHTML = '<div class="card">' + sel('q_vendor', T('field.vendor', 'Vendor'), [['', '—']].concat(p.vendors.filter(function (x) { return x.status === 'active'; }).map(function (x) { return [x.id, x.name + (x.city ? ' · ' + x.city : '')]; })), '', 'vendor') +
+    // Drop 19.68: with the check on, only vendors linked to an item of the request, and only their items take a rate
+    S.qEnf = !!p.enforceVendorItems; S.qLinks = viLinks(p.vendorItems);
+    var qits = lines.map(function (l) { return l.item_id; }).filter(Boolean), qOk = function (x) { var k = S.qLinks[x.id] || {}; return !S.qEnf || !qits.length || qits.some(function (i) { return k[i]; }); };
+    $('#qform').innerHTML = '<div class="card">' + sel('q_vendor', T('field.vendor', 'Vendor'), [['', '—']].concat(p.vendors.filter(function (x) { return x.status === 'active' && qOk(x); }).map(function (x) { return [x.id, x.name + (x.city ? ' · ' + x.city : '')]; })), '', 'vendor', ' onchange="qVendorPicked()"') +
+      (S.qEnf && qits.length ? '<span class="muted" data-vinote>' + ms('info', 'font-size:16px') + ' ' + esc(T('vi.quote_only', 'Only vendors linked to these items are listed; each quotes only for its own items')) + '</span>' : '') +
       fld('q_ref', T('field.reference', 'Reference number'), '', '', 'quote_ref') + qCurBox('q', p.fx) +
       lines.map(function (l, i) { return '<div class="prices" style="grid-template-columns:2fr 1fr 1fr" data-f="ql' + i + '"><label>' + esc(l.item) + ' × ' + l.toBuy + '<input id="q_r' + i + '" inputmode="decimal" placeholder="' + esc(T('field.rate_before_gst', 'Rate before GST')) + '" aria-label="' + esc(T('field.rate_before_gst', 'Rate before GST')) + '"></label><label>%<input id="q_d' + i + '" inputmode="decimal" placeholder="0"></label><label>' + esc(T('field.days', 'Days')) + '<input id="q_days' + i + '" inputmode="numeric"></label></div>'; }).join('') +
       fld('q_freight', T('field.freight', 'Freight') + ' (₹)', '', ' inputmode="decimal"', 'freight') +
@@ -2009,6 +2039,10 @@ function qCurBox(pre, fx) { S.qFx = fx; if (!fx) return ''; return '<div class="
 function qCurSet(pre) { var c = v(pre + '_cur'), b = document.getElementById(pre + '_ratebox'); if (b) b.hidden = !c; if (c && S.qFx) $('#' + pre + '_rate').value = S.qFx.rates[c] || ''; }
 function qCurSent(pre) { return $('#' + pre + '_cur') && v(pre + '_cur') ? { currency: v(pre + '_cur'), fx_rate: v(pre + '_rate') } : {}; }
 function qRate(q, l) { return q.currency && l.fxPrice != null ? fxMoney(q.currency, l.fxPrice) : money(l.rate); }
+function qVendorPicked() {
+  var vend = v('q_vendor'), k = S.qLinks[vend] || {};
+  S.qLines.forEach(function (l, i) { var row = document.querySelector('[data-f="ql' + i + '"]'); if (!row) return; var off = S.qEnf && vend && l.item_id && !k[l.item_id]; row.hidden = !!off; if (off) { $('#q_r' + i).value = ''; $('#q_d' + i).value = ''; } });
+}
 function saveQuote() {
   var r = S.rq.request;
   call('quotes.save', Object.assign({ requestId: r.id, vendorPartyId: v('q_vendor'), quote_ref: v('q_ref'), freight: v('q_freight'), delivery_days: v('q_days0'),
@@ -2099,11 +2133,13 @@ PAGES.poForm = function () {
   x.track = x.track || (x.quoteId ? 'direct' : d.defaultTrack || 'direct');
   var tr = x.track, vendOk = function (z) { return ['active', 'watch'].indexOf(z.status) >= 0 || (tr === 'emergency' && z.status === 'temporary'); };
   var pref = {}; (d.vendorItems || []).forEach(function (vi) { if (x.lines.some(function (l) { return l.item_id === vi.itemId; })) pref[vi.vendorId] = true; });
+  var vl19 = poVendorList(d, x, vendOk);   // Drop 19.68: vendors linked to the items on the order
   $('#app').innerHTML = bar(x.id ? S.po.order.no : T('page.buy', 'Purchase orders'), 'shopping_bag', true) + '<main><div class="card">' +
     ((d.tracks || []).length > 1 && !x.quoteId ? sel('po_track', T('field.track', 'Purchase track'), d.tracks.map(function (t) { return [t, opt(t)]; }), tr, 'track', ' onchange="poTrackChanged()"') : '') +
     (['spot', 'emergency'].indexOf(tr) >= 0 ? fld('po_reason', tr === 'emergency' ? T('field.emergency_consequence', 'What happens if this is not bought now') : T('field.track_reason', 'Justification'), x.track_reason || '', '', 'track_reason') : '') +
     (tr === 'emergency' ? sel('po_oral', T('field.oral_by', 'Approved orally by'), [['', '—']].concat((d.emergencyApprovers || []).map(function (u) { return [u.id, u.name]; })), x.oralApprovedBy || '', 'oralApprovedBy') : '') +
-    sel('po_vendor', T('field.vendor', 'Vendor'), [['', '—']].concat(d.vendors.filter(vendOk).map(function (z) { return [z.id, (pref[z.id] ? '★ ' : '') + z.name + (z.rating != null ? ' · ' + z.rating + '/100' : '') + (z.verified ? '' : ' · ' + opt('unverified')) + (z.status !== 'active' ? ' · ' + opt(z.status) : '')]; })), x.vendorPartyId || '', 'vendor',   /* Drop 19.43: the vendor rating */ (x.quoteId ? ' disabled' : '') + ' onchange="poTrackChanged()"') +
+    sel('po_vendor', T('field.vendor', 'Vendor'), [['', '—']].concat(vl19.list.map(function (z) { return [z.id, (pref[z.id] ? '★ ' : '') + z.name + (z.rating != null ? ' · ' + z.rating + '/100' : '') + (z.verified ? '' : ' · ' + opt('unverified')) + (z.status !== 'active' ? ' · ' + opt(z.status) : '') + (vl19.short[z.id] ? ' · ' + T('vi.not_all', 'not for every item') : '')]; })), x.vendorPartyId || '', 'vendor',   /* Drop 19.43: the vendor rating */ (x.quoteId ? ' disabled' : '') + ' onchange="poTrackChanged()"') +
+    (vl19.note ? '<span class="muted" data-vinote>' + ms('info', 'font-size:16px') + ' ' + esc(vl19.note) + '</span>' : '') +
     (d.canNewVendor && !x.quoteId ? addLink('person_add', T('action.new_vendor', 'Vendor not in the list? Add it'), 'poQuickVendor()') : '') +
     (x.quoteId ? '' : fxPick('po', d.fx, x.currency, x.fxRate, 'poFxSet')) +
     fld('po_exp', T('field.expected', 'Expected on'), x.expected ? isoDay(x.expected) : '', ' type="date"', 'expected_date') +
@@ -2111,7 +2147,7 @@ PAGES.poForm = function () {
     fld('po_fre', T('field.freight_estimate', 'Expected freight (₹)'), x.freight_estimate == null ? '' : x.freight_estimate, ' inputmode="decimal"', 'freight_estimate') +
     (d.jobOn ? chk('po_jw', T('msg.po_job_work', 'Job work order: the line is the processed item, the rate is the charge per unit'), x.po_type === 'job_work', ' onchange="S.poDraft.po_type=this.checked?\'job_work\':\'\'"') : '') + '</div>' +
     '<div class="card"><b>' + esc(I('item').caption) + '</b><div id="polines" style="display:flex;flex-direction:column;gap:10px"></div>' +
-    (x.requestId || x.fromRequests ? '' : '<select id="po_add" style="min-height:48px;border-radius:12px;font:inherit" onchange="addPoLine(this.value);this.value=\'\'">' + itemOpts(d.items, '+ ' + I('item').caption) + '</select>' +
+    (x.requestId || x.fromRequests ? '' : '<select id="po_add" style="min-height:48px;border-radius:12px;font:inherit" onchange="addPoLine(this.value);this.value=\'\'">' + poItemOpts(d, x) + '</select>' + poItemNote(d, x) +
       (d.canNewItem ? addLink('add_circle', T('action.new_item', 'Item not in the list? Add it'), 'poQuickItem()') : '')) + '</div>' +
     '<div class="card" id="posum"></div>' +
     fld('po_note', T('field.quotes_note', 'Note on quotes (if fewer than needed, or not the lowest)'), x.note || '', '', 'quotes_note') +
@@ -2119,6 +2155,35 @@ PAGES.poForm = function () {
   drawPoLines();
 };
 function poItem(id) { return S.po.items.filter(function (i) { return i.id === id; })[0] || {}; }
+/* Drop 19.68: items linked to vendors. {vendorId: {itemId: preference}} */
+function viLinks(list) { var m = {}; (list || []).forEach(function (x) { (m[x.vendorId] = m[x.vendorId] || {})[x.itemId] = x.preference || 1; }); return m; }
+/** The check applies: the company orders only linked items, and the vendor is not a temporary one on an emergency order. */
+function poViOn(d, x, vendId) { if (!d.enforceVendorItems) return false; var z = d.vendors.filter(function (y) { return y.id === vendId; })[0]; return !(z && z.status === 'temporary' && x.track === 'emergency'); }
+/** The vendors to offer: with the check on, those linked to every item on the order (the one picked stays, marked); otherwise all, those linked first. */
+function poVendorList(d, x, ok) {
+  var m = viLinks(d.vendorItems), its = x.lines.map(function (l) { return l.item_id; }).filter(Boolean), all = d.vendors.filter(ok), short = {};
+  var every = function (z) { var k = m[z.id] || {}; return its.every(function (i) { return k[i]; }); };
+  if (!its.length) return { list: all, short: short, note: '' };
+  if (!d.enforceVendorItems) return { list: all.filter(every).concat(all.filter(function (z) { return !every(z); })), short: short, note: '' };
+  var list = all.filter(function (z) { var keep = every(z) || (z.status === 'temporary' && x.track === 'emergency'); if (!keep && z.id === x.vendorPartyId) { short[z.id] = true; keep = true; } return keep; });
+  var none = !all.some(every);
+  return { list: list, short: short, note: none ? T('vi.no_vendor_all', 'No vendor is linked to all these items: split the order, or link the items to a vendor on Vendors') : T('vi.only_linked', 'Only vendors linked to every item on the order are listed') };
+}
+/** The items to offer: once a vendor is picked, its own items first (only those when the check is on). */
+function poItemOpts(d, x) {
+  var ph = '+ ' + I('item').caption, vend = x.vendorPartyId; if (!vend) return itemOpts(d.items, ph);
+  var m = viLinks(d.vendorItems)[vend] || {}, mine = d.items.filter(function (i) { return m[i.id]; }).sort(function (a, b) { return m[a.id] - m[b.id]; });
+  if (poViOn(d, x, vend)) return itemOpts(mine, ph);
+  if (!mine.length) return itemOpts(d.items, ph);
+  var body = function (list) { return itemOpts(list, '').replace(/^<option value="">[^<]*<\/option>/, ''); };
+  return '<option value="">' + esc(ph) + '</option><optgroup label="' + esc(T('vi.this_vendor', 'Supplied by this vendor')) + '">' + body(mine) + '</optgroup><optgroup label="' + esc(T('vi.other_items', 'Other items')) + '">' + body(d.items.filter(function (i) { return !m[i.id]; })) + '</optgroup>';
+}
+function poItemNote(d, x) {
+  var vend = x.vendorPartyId; if (!vend || !poViOn(d, x, vend)) return '';
+  var m = viLinks(d.vendorItems)[vend] || {}, any = d.items.some(function (i) { return m[i.id]; });
+  return '<span class="muted" data-vinote>' + ms('info', 'font-size:16px') + ' ' + esc(any ? T('vi.only_items', 'Only the items this vendor is linked to are listed') : T('vi.no_items', 'No items are linked to this vendor yet: link them on Vendors')) + '</span>';
+}
+function poNotLinked(itemId, vend) { var d = S.po, x = S.poDraft; if (!itemId || !vend || !poViOn(d, x, vend)) return false; return !(viLinks(d.vendorItems)[vend] || {})[itemId]; }
 function addPoLine(id) {
   if (!id) return; var it = poItem(id), x = S.poDraft, c = x.track === 'standard' ? poContract(v('po_vendor') || x.vendorPartyId, id) : null;
   var u = it.buyIn || it.uom, f = unitF(it, u);   // Drop 9.2.1: Buy in by default; rates are per base unit
@@ -2146,6 +2211,7 @@ function drawPoLines() {
       '<br><span class="muted" style="font-weight:400">' + [it.gst != null ? 'GST ' + it.gst + '%' : T('msg.no_gst_rate', 'GST rate not set'), it.lastRate ? T('field.last_rate', 'Last bought') + ' ' + money(it.lastRate) : '', (S.poLast || {})[l.item_id] ? T('po.last_from', 'Last from this vendor') + ' ' + money(S.poLast[l.item_id].rate) + ' / ' + S.poLast[l.item_id].uom + ' · ' + fdate(S.poLast[l.item_id].date) + ' · ' + S.poLast[l.item_id].no : '', it.stdRate != null ? T('field.item_rate', 'Item master') + ' ' + money(it.stdRate) : '', it.taxOk === false ? T('msg.gst_unchecked', 'GST not yet checked by Accounts') : ''].filter(Boolean).map(esc).join(' · ') + '</span></b>' +
       (c ? '<span class="chip">' + ms('handshake', 'font-size:16px') + ' ' + money(r4(c.rate * lf)) + '</span>' : x.track === 'standard' ? '<span class="chip" style="background:#FDE2E1;color:#9A1C1C">' + esc(T('msg.no_contract', 'No contract')) + '</span>' : '') +
       (x.requestId && !x.fromRequests ? '' : '<button class="iconbtn" aria-label="' + esc(I('cancel').caption) + '" onclick="S.poDraft.lines.splice(' + i + ',1);drawPoLines()">' + ms('delete', 'color:#9A3412') + '</button>') + '</div>' +
+      (poNotLinked(l.item_id, vend) ? '<span class="chip" style="align-self:flex-start;background:#FDE2E1;color:#9A1C1C">' + ms('link_off', 'font-size:16px') + ' ' + esc(T('vi.not_supplied', 'Not supplied by this vendor')) + '</span>' : '') +
       '<div class="prices"><label>' + esc(T('field.qty', 'Quantity')) + '<input inputmode="decimal" value="' + l.qty + '" oninput="S.poDraft.lines[' + i + '].qty=Number(this.value)||0;drawPoSum();poBase(this,' + i + ')"></label>' +
       unitPick(it, l.uom || it.uom, 'poUnit(' + i + ',this.value)') +
       '<label>' + esc(T('field.rate_before_gst', 'Rate before GST')) + '<input inputmode="decimal" value="' + l.rate + '" oninput="S.poDraft.lines[' + i + '].rate=this.value;drawPoSum()" onchange="if(S.poDraft.track===\'standard\')drawPoLines()"></label>' +
@@ -2612,10 +2678,17 @@ PAGES.rfqs = function () {
 function openRfq(id) {
   if (!id) {
     S.rfq = { draft: true, requestId: S.rfqNew.requestId, ticks: {}, replyBy: isoDay(Date.now() + 7 * 864e5), terms: '', minVendors: 3 };
-    call('requests.get', { id: S.rfqNew.requestId }, function (r) { S.rfq.request = r.request; call('po.get', {}, function (d) { S.rfqVendors = d.vendors.filter(function (z) { return ['active', 'watch'].indexOf(z.status) >= 0; }); go('rfqView'); }); });
+    call('requests.get', { id: S.rfqNew.requestId }, function (r) { S.rfq.request = r.request; call('po.get', {}, function (d) { S.rfqVendors = d.vendors.filter(function (z) { return ['active', 'watch'].indexOf(z.status) >= 0; }); S.rfqEnf = !!d.enforceVendorItems; S.rfqLinks = viLinks(d.vendorItems); go('rfqView'); }); });
     return;
   }
-  call('rfq.get', { id: id }, function (d) { S.rfq = d; S.rfqVendors = d.allVendors; S.rfq.ticks = {}; d.vendors.forEach(function (x) { S.rfq.ticks[x.id] = true; }); go('rfqView'); });
+  call('rfq.get', { id: id }, function (d) { S.rfq = d; S.rfqVendors = d.allVendors; S.rfqEnf = !!d.enforceVendorItems; S.rfqLinks = viLinks(d.vendorItems); S.rfq.ticks = {}; d.vendors.forEach(function (x) { S.rfq.ticks[x.id] = true; }); go('rfqView'); });
+}
+/** Drop 19.68: the vendors to invite; with the check on, those linked to at least one item of the request (ticked ones stay), with n/m items. */
+function rfqVendorList(x) {
+  var its = ((x.request || {}).lines || []).map(function (l) { return l.item_id; }).filter(function (i, k, a) { return i && a.indexOf(i) === k; });
+  if (!S.rfqEnf || !its.length) return S.rfqVendors;
+  return S.rfqVendors.map(function (z) { var k = (S.rfqLinks || {})[z.id] || {}, n = its.filter(function (i) { return k[i]; }).length; return Object.assign({}, z, { n: n, of: its.length > 1 && n ? n + '/' + its.length : '' }); })
+    .filter(function (z) { return z.n > 0 || x.ticks[z.id]; }).sort(function (a, b) { return b.n - a.n || String(a.name).localeCompare(String(b.name)); });
 }
 PAGES.rfqView = function () {
   var x = S.rfq, draft = x.draft || x.status === 'draft', html = bar(x.no || I('rfq').caption, 'contract_edit', true) + '<main>';
@@ -2623,7 +2696,8 @@ PAGES.rfqView = function () {
     html += '<div class="card">' + (x.request ? '<b>' + esc(x.request.no) + '</b><span class="muted">' + x.request.lines.map(function (l) { return esc(l.item) + ' × ' + l.toBuy + ' ' + esc(l.uom); }).join(', ') + '</span>' : '') +
       fld('rf_by', T('field.reply_by', 'Quotes due by'), x.replyBy ? isoDay(x.replyBy) : '', ' type="date"', 'reply_by') + fld('rf_terms', T('field.terms', 'Terms (delivery, payment, validity)'), x.terms || '', '', 'terms') +
       '<b>' + esc(T('field.invite', 'Invite vendors')) + '</b><span class="muted">' + esc(T('msg.min_vendors', 'At least')) + ' ' + (x.minVendors || 3) + '</span><span class="chips" role="group" id="rf_v" data-f="vendors">' +
-      S.rfqVendors.map(function (z) { return '<button type="button" class="' + (x.ticks[z.id] ? 'on' : '') + '" onclick="S.rfq.ticks[\'' + z.id + '\']=!S.rfq.ticks[\'' + z.id + '\'];this.classList.toggle(\'on\')">' + esc(z.name) + '</button>'; }).join('') + '</span>' +
+      rfqVendorList(x).map(function (z) { return '<button type="button" class="' + (x.ticks[z.id] ? 'on' : '') + '" onclick="S.rfq.ticks[\'' + z.id + '\']=!S.rfq.ticks[\'' + z.id + '\'];this.classList.toggle(\'on\')">' + esc(z.name) + (z.of ? ' · ' + z.of : '') + '</button>'; }).join('') + '</span>' +
+      (S.rfqEnf ? '<span class="muted" data-vinote>' + ms('info', 'font-size:16px') + ' ' + esc(T('vi.rfq_only', 'Only vendors linked to at least one item of the request are listed; the number is how many of its items each supplies')) + '</span>' : '') +
       '<div class="row"><button class="btn ghost grow" onclick="saveRfq(false)">' + ms('save') + esc(I('save').caption) + '</button><button class="btn grow" onclick="saveRfq(true)">' + ms('send') + esc(T('action.issue_rfq', 'Issue RFQ')) + '</button></div></div>';
     $('#app').innerHTML = html + '</main>'; return;
   }
@@ -4623,7 +4697,14 @@ function openNotice(i) {
 }
 
 /* the order forms' pop-ups */
-function poQuickItem() { quickItem(function (it) { poKeep(); if ($('#po_vendor') && v('po_vendor')) S.poDraft.vendorPartyId = v('po_vendor'); S.po.items.push(it); S.po.items.sort(function (a, b) { return a.name.localeCompare(b.name); }); addPoLine(it.id); PAGES.poForm(); }); }
+function poQuickItem() { quickItem(function (it) {
+  poKeep(); if ($('#po_vendor') && v('po_vendor')) S.poDraft.vendorPartyId = v('po_vendor'); S.po.items.push(it); S.po.items.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  var vend = S.poDraft.vendorPartyId, go1 = function () { addPoLine(it.id); PAGES.poForm(); };
+  if (!vend || !poViOn(S.po, S.poDraft, vend)) return go1();
+  // Drop 19.68: a new item is linked to the vendor on the order (by people who change vendors), else it cannot be ordered from it
+  if (!S.po.canLinkItems) { toast(T('vi.new_item_unlinked', 'Saved. Someone who looks after vendors must link it to this vendor before it can be ordered from them.'), 'info'); return PAGES.poForm(); }
+  call('items.vendors', { itemId: it.id, vendors: [{ vendor_party_id: vend, preference: 1 }] }, function () { S.po.vendorItems.push({ vendorId: vend, itemId: it.id, preference: 1 }); go1(); toast(T('vi.linked_now', 'Linked to this vendor'), 'link'); });
+}); }
 function poQuickVendor() {
   quickParty('vendor', function (p) {
     poKeep();

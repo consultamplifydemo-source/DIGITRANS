@@ -28,7 +28,7 @@ const uikit = require('./uikit.js');
   let pv = ok(api('cs.preview', { partyId: cu.id, period: '2026-10' }, sm), 'pv');
   const l = pv.lines[0];
   check('October: 1,760 carton days ₹3,520, handling ₹660, ₹4,180', l.unitDays === 1760 && l.storage === 3520 && l.handling === 660 && pv.amount === 4180 && pv.complete, l);
-  check('November is not over: not billed yet', !api('cs.bill', { partyId: cu.id, period: '2026-11' }, sm).ok);
+  check('this month is not over: not billed yet', !api('cs.bill', { partyId: cu.id, period: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM') }, sm).ok);
   check('a storekeeper\'s manager cannot bill it', !api('cs.bill', { partyId: cu.id, period: '2026-10' }, t.T.sm).ok);
   pv = ok(api('cs.bill', { partyId: cu.id, period: '2026-10' }, sm), 'bill');
   const so = Store.get('sales.sales_order', pv.order.id);

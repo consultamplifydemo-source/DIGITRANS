@@ -555,6 +555,10 @@ function apiItemGet_(p, user) {
   out.item.archived = !!i._archived; out.item.createdByMe = i.created_by === user.id; out.item.canOpen = dtBool_(i.is_stocked) && !hasMoves;
   out.item.onHand = Store.find('purchase.stock_balance', function (b) { return b.item_id === i.id; }).reduce(function (s, b) { return s + Number(b.on_hand || 0); }, 0);
   out.item.usedIn = dtItemUsedIn_(user, i.id);   // Drop 19.57
+  // Drop 19.68: Supplied by (the vendors linked to the item); kept here by people who change vendors
+  out.item.suppliers = user.can('mdm.vendor.view') || user.can('mdm.vendor.edit') ? dtItemSuppliers_(i.id) : null;
+  out.canLinkVendors = user.can('mdm.vendor.edit'); out.enforceVendorItems = dtVendorItemsOn_(user);
+  if (out.canLinkVendors) out.vendorChoices = apiVendorList_(user).filter(function (v) { return v.status !== 'blacklisted'; }).map(function (v) { return { id: v.id, name: v.name, status: v.status }; });
   return out;
 }
 /** Drop 19.57: the bills of material that use an item (active and draft ones), with the product, how much each makes needs and the status. */

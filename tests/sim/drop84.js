@@ -237,7 +237,7 @@ check('the nightly job expires the offer past its date; the candidacy expires', 
 clock('2026-12-02');
 n = dtRecNightly_(ctxU);
 check('the outside interviewer\'s access ends after its last day; the link stops', n.outside === 1 && !api('portal.x.get', { token: xtok }).ok);
-clock('2027-06-01');
+clock(new Date(Date.now() + 215 * 864e5).toISOString().slice(0, 10));   // 7 months from today: rows carry the real time of their last change
 n = dtRecNightly_(ctxU);
 const mz = Store.get('hr.candidate', meera.id);
 check('after 6 months the personal details of candidates not taken are removed', n.anonymised >= 2 && mz.full_name === 'Removed' && mz.phone === '-' && mz.anonymised_at);

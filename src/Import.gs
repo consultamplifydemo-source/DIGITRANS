@@ -105,6 +105,10 @@ function dtImportSpec_(user) {
       ['interest', 'What they want', false, null, ''], ['value', 'Expected value (₹)', false, null, ''], ['priority', 'Priority', false, CRM_PRIORITY_, 'hot, warm or cold'],
       ['follow_up', 'First follow-up on', false, null, 'dd-mm-yyyy; a call is planned that day'], ['looked_after_by', 'Looked after by', false, null, 'Login or name; only the Sales manager gives leads to others']],
       example: { name: 'Sree Hardware', contact: 'Anil', phone: '9847012345', email: 'anil@sreehardware.in', city: 'Thrissur', state: '32', source: 'exhibition', interest: 'Steel racks for the new godown', value: '150000', priority: 'warm', follow_up: '05-12-2026', looked_after_by: '' } },
+    // Drop 19.68: which vendor supplies which item (one row a link; a link already there is updated)
+    vendor_items: { perm: 'mdm.vendor.edit', label: 'Vendor items (who supplies what)', cols: [['vendor', 'Vendor', true, null, 'The vendor name as saved'], ['item', 'Item', true, null, 'The item name or code'],
+      ['preference', 'Preference', false, null, '1 = first choice; blank = after the vendors already linked'], ['lead_days', 'Lead days', false, null, 'Days from order to delivery'], ['min_order', 'Minimum order', false, null, 'In the stock unit of the item']],
+      example: { vendor: 'Kerala Steel Traders', item: 'MS rod 12 mm', preference: '1', lead_days: '7', min_order: '500' } },
     // Drop 8: HR masters, in this order: designations, work sites, positions, employees
     designations: { perm: 'mdm.designation.create', label: 'Designations', cols: [['title', 'Designation', true, null, ''], ['code', 'Code', false, null, 'Optional short code'],
       ['department', 'Department', true, Store.all('mdm.department').map(function (d) { return d.code + ' ' + d.name; }), 'Code or name, e.g. D5'], ['level', 'Authority level', true, ['L1', 'L2', 'L3', 'L4'], 'L1 = owner level'],
@@ -364,6 +368,24 @@ function dtImportPrepare_(kind, r, user, ctx) {
     return { errs: errs, run: function () {
       var up2 = upD || (dtCell_(r.reports_to) ? dtByName_(Store.find('mdm.designation', function (d) { return d.company_id === user.companyId; }), r.reports_to, 'title') : null);
       return apiDesignationSave_({ title: dtCell_(r.title), code: dtCell_(r.code), dept: dep ? dep.code : '', level: dtCell_(r.level).toUpperCase(), grade: dtCell_(r.grade), reportsTo: up2 ? up2.id : '', head: dtYes_(r.department_head) }, user);
+    } };
+  }
+  if (kind === 'vendor_items') {   // Drop 19.68
+    var vpt = dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status !== 'inactive'; }), r.vendor) || dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId; }), r.vendor, 'legal_name');
+    var vv = vpt ? dtVendorByParty_(vpt.id) : null;
+    var vits = Store.find('mdm.item', function (i) { return i.company_id === user.companyId && !i.deleted_at; }), vit = dtByName_(vits, r.item) || dtByName_(vits, r.item, 'code');
+    if (dtCell_(r.vendor) && !vv) errs.push({ field: 'vendor', message: 'Vendor: "' + dtCell_(r.vendor) + '" is not a vendor' });
+    if (dtCell_(r.item) && !vit) errs.push({ field: 'item', message: 'Item: "' + dtCell_(r.item) + '" is not in the item list' });
+    ['preference', 'lead_days', 'min_order'].forEach(function (k) { var c = dtCell_(r[k]); if (c && !(Number(c) >= 0)) errs.push({ field: k, message: k.replace('_', ' ') + ': a number' }); });
+    ctx.seenVi = ctx.seenVi || {}; var vk = (vv ? vpt.id : '') + '|' + (vit ? vit.id : '');
+    if (vv && vit) { if (ctx.seenVi[vk]) errs.push({ field: 'item', message: 'The same vendor and item are on row ' + ctx.seenVi[vk] + ' too' }); else ctx.seenVi[vk] = ctx.rowNo; }
+    return { errs: errs, run: function () {
+      var cur = Store.find('mdm.vendor_item', function (x) { return x.vendor_party_id === vpt.id && x.item_id === vit.id; })[0];
+      var pref = dtCell_(r.preference) ? Number(dtCell_(r.preference)) : cur ? dtNum_(cur.preference) : Store.find('mdm.vendor_item', function (x) { return x.item_id === vit.id; }).length + 1;
+      var row = { vendor_party_id: vpt.id, item_id: vit.id, preference: pref, lead_time_days: dtCell_(r.lead_days) || (cur ? cur.lead_time_days : ''), min_order_qty: dtCell_(r.min_order) || (cur ? cur.min_order_qty : '') };
+      var res = {};
+      Tx.run('vendor_items', user, function (tx) { res.row = cur ? tx.update('mdm.vendor_item', cur.id, row) : tx.insert('mdm.vendor_item', row); });
+      return res.row;
     } };
   }
   if (kind === 'leads') {   // Drop 19.5: through the lead screen's own save (duplicates by phone or e-mail are refused, not saved twice)

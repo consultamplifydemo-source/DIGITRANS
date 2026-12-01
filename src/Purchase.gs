@@ -488,6 +488,11 @@ function apiQuoteSave_(p, user) {
   var rl = {}; dtReqLines_(r.id).forEach(function (l) { rl[l.id] = l; });
   var lines = (p.lines || []).filter(function (l) { return rl[l.request_line_id] && dtNum_(l.rate) > 0; });
   if (!lines.length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Enter the rate for at least one item' }]);
+  if (dtVendorItemsOn_(user)) {   // Drop 19.68: a vendor quotes only for the items it is linked to
+    var vl = dtVendorLinks_(p.vendorPartyId), its = dtItemsById_();
+    var off = lines.filter(function (l) { var it = rl[l.request_line_id].item_id; return it && !vl[it]; });
+    if (off.length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: dtParty_(p.vendorPartyId).name + ' is not approved to supply ' + off.map(function (l) { return (its[rl[l.request_line_id].item_id] || {}).name; }).join(', ') }]);
+  }
   // Drop 19.12: a quote in a currency: its rates are kept in it and worked in rupees at the quote's rate; landed cost stays in rupees
   var fx = typeof dtFxIn_ === 'function' ? dtFxIn_(user, p, p.quote_date ? dtDay_(p.quote_date) : dtDay_()) : null;
   if (fx) lines = lines.map(function (l) { return Object.assign({}, l, { _fx: dtR4_(l.rate), rate: dtR4_(dtNum_(l.rate) * fx.rate) }); });
@@ -585,6 +590,7 @@ function apiPoGet_(p, user) {
       return Store.find('purchase.rate_contract_line', function (l) { return !!live[l.vendor_contract_id]; }).map(function (l) { var c = live[l.vendor_contract_id]; return { vendorId: c.vendor_party_id, itemId: l.item_id, rate: dtNum_(l.rate), no: c.contract_no }; });
     })(),
     vendorItems: Store.all('mdm.vendor_item').map(function (x) { return { vendorId: x.vendor_party_id, itemId: x.item_id, preference: dtNum_(x.preference) }; }),
+    enforceVendorItems: dtVendorItemsOn_(user), canLinkItems: user.can('mdm.vendor.edit'),   // Drop 19.68
     emergencyApprovers: Store.find('mdm.user', function (u) { return u.status === 'active' && !dtBool_(u.is_protected) && u.id !== user.id; }).filter(function (u) {
       return Auth.context(u, Store.get('mdm.company', user.companyId), '').can('purchase.purchase_order.emergency');
     }).map(function (u) { return { id: u.id, name: u.display_name }; }) };
@@ -678,7 +684,7 @@ function apiPoSave_(p, user) {
     if (!(dtReqOpen_(r) || (r.status === 'done' && Object.keys(heldBy).some(function (id) { return rl[id] && rl[id].purchase_request_id === r.id; })))) errs.push({ field: 'lines', message: r.pr_no + ' is not approved' });
   });
   if (!req && Object.keys(reqs).length) req = reqs[Object.keys(reqs)[0]];
-  var enforce = String(Config.setting(user.companyId, 'purchase.enforce_vendor_items', 'no')) === 'yes';
+  var enforce = dtVendorItemsOn_(user) && !(v && v.status === 'temporary' && track === 'emergency');   // Drop 19.68: a temporary vendor serves one emergency order and has no items linked
   var linked = {}; if (enforce && v) Store.find('mdm.vendor_item', function (x) { return x.vendor_party_id === pt.id; }).forEach(function (x) { linked[x.item_id] = true; });
   var lines = (p.lines || []).filter(function (l) { return l.item_id && dtNum_(l.qty) > 0; });
   if (!lines.length) errs.push({ field: 'lines', message: 'Add at least one item' });

@@ -704,7 +704,7 @@ var HELP_TOPICS = [
     steps: [
       ['See what to buy', 'Tap Purchase orders. The To buy list shows request lines the store could not give.'],
       ['Tick the lines', 'Tick lines from one or more requests and tap Order ticked lines to put them on one order.'],
-      ['Choose the vendor and track', 'Pick an active vendor and the purchase track: direct, rate contract, RFQ, spot or emergency.'],
+      ['Choose the vendor and track', 'Pick an active vendor and the purchase track: direct, rate contract, RFQ, spot or emergency. Vendors linked to the items on the order come first (★), and once a vendor is picked its own items come first in the item list.'],
       ['Enter rates and dates', 'Enter the rate before GST, Expected on and the expected freight. The line shows the GST %, the last rate paid and the item master rate.'],
       ['Add quotes if needed', 'Above a set value you need a minimum number of quotes. Choosing a quote that is not the lowest needs a note.'],
       ['Send for approval', 'An order above your limit goes for approval by amount.'],
@@ -730,7 +730,8 @@ var HELP_TOPICS = [
       ['Ordering the same again', 'On an order that has been sent, Order again makes a new draft to the same vendor, with the same rates (change them if they have moved) with the same items and quantities. Check the prices and quantities, change what you need and send it as usual: nothing is sent until you do.', ['poView:so.again']],
       ['The number beside a vendor\'s name', 'In the vendor list of a purchase order, 82/100 is the vendor\'s latest monthly rating, from its deliveries, rejections, bills and lab results. A vendor with no rating yet shows none. ★ in front still marks a vendor preferred for the items on the order.', []],
       ['Which orders are late', 'On Purchase orders, tap Late: only approved or part-received orders with goods still to come after the day they were due stay, the most late first, each with how many days late. The day is the line\'s delivery date, or the order\'s expected date when the line has none. Open the order to follow it up with the vendor.', []],
-      ['Chasing a late order', 'An order whose goods are late shows Ask the vendor on WhatsApp when the vendor has a mobile number: WhatsApp opens with a message naming the order, how many days late it is and what is still to come. Check it and send it; note what the vendor says as a follow-up on the order.', []]
+      ['Chasing a late order', 'An order whose goods are late shows Ask the vendor on WhatsApp when the vendor has a mobile number: WhatsApp opens with a message naming the order, how many days late it is and what is still to come. Check it and send it; note what the vendor says as a follow-up on the order.', []],
+      ['Only some vendors or items are listed', 'Your company orders only items linked to vendors (Order only items linked to the vendor, under Settings › purchase). The vendor list then shows only vendors linked to every item on the order, and once a vendor is picked the item list shows only its items. If no vendor supplies them all, split the order. A line the vendor is not linked to is marked Not supplied by this vendor, and the order cannot be sent until it goes. Quotes work the same way: only vendors linked to an item of the request are offered, each quoting for its own items. To link an item, open the vendor on Vendors, or the item and its Supplied by card. An item added from the order is linked to the vendor at once if you look after vendors. A temporary vendor on an emergency order is not checked.', []]
     ],
     rel: ['request', 'rfq', 'contracts', 'vendors', 'receive'] },
 
@@ -800,7 +801,8 @@ var HELP_TOPICS = [
     ifs: [
       ['What the secondary score means', 'Quotes are ranked by landed cost (price after discount plus freight), and the lowest is marked: that decides. Beside it the Secondary score, 0–100, weighs delivery time (fewest days best), payment terms (most days of credit best) and the vendor\'s monthly score; a new vendor has no record yet. It never changes the order of the list. When you choose a quote that is not the lowest, it is shown with the lowest so your reason can refer to it, and the approver sees both on the order. The weights are under Settings › purchase.', []],
       ['A vendor quotes in another currency', 'When entering the quote, pick its currency: today\'s rate fills in (change it to the rate agreed). Enter the rates as quoted; freight stays in rupees. Quotes are compared in rupees, so a dollar quote and a rupee quote line up; the line shows the rate in the currency. The order made from it is in the same currency at the same rate. Such a quote cannot become a rate contract: contracts are in rupees. The currency shows only when your company buys and sells in other currencies.', []],
-      ['Comparing the quotes and choosing one', 'Once quotes are in, tap Compare and choose on the RFQ. Each vendor has a column. Landed cost comes first with its rank: it decides. For one item, its rate, discount and value are shown, the lowest in green. Then each parameter: delivery days, days of credit and the vendor rating, with its score out of 100, its weight and the points it gives; the points add up to the secondary score. Change the weights to see the effect at once, and Use these weights to keep them for this RFQ. Award from the sheet: a quote that is not the lowest landed cost needs a reason, and the weights used are recorded.', ['rfqView:ev.title', 'rfqEval:ev.save_weights']]
+      ['Comparing the quotes and choosing one', 'Once quotes are in, tap Compare and choose on the RFQ. Each vendor has a column. Landed cost comes first with its rank: it decides. For one item, its rate, discount and value are shown, the lowest in green. Then each parameter: delivery days, days of credit and the vendor rating, with its score out of 100, its weight and the points it gives; the points add up to the secondary score. Change the weights to see the effect at once, and Use these weights to keep them for this RFQ. Award from the sheet: a quote that is not the lowest landed cost needs a reason, and the weights used are recorded.', ['rfqView:ev.title', 'rfqEval:ev.save_weights']],
+      ['Only some vendors can be invited', 'When your company orders only items linked to vendors, the list shows only vendors linked to at least one item of the request, those supplying the most first; 2/3 beside a name means it supplies two of the three items. Inviting any other vendor is refused. Link more vendors on Vendors, or on the item under Supplied by.', []]
     ],
     rel: ['buy', 'contracts'] },
 
@@ -826,7 +828,7 @@ var HELP_TOPICS = [
     sum: 'A vendor goes through review and approval before orders can be placed with them.',
     steps: [
       ['Open the vendor', 'Tap Vendors and pick the vendor.'],
-      ['Review', 'Check the vendor\'s documents and their expiry dates, and the items this vendor may supply.'],
+      ['Review', 'Check the vendor\'s documents and their expiry dates. Under Items, list the items this vendor may supply, first choice first, with lead days and the minimum order.'],
       ['Approve', 'The Purchase head approves the vendor after the review.'],
       ['Activate', 'The GM or owner activates the vendor. This must be someone other than the reviewer. Orders can then be placed.']
     ],
@@ -835,7 +837,8 @@ var HELP_TOPICS = [
       ['The vendor must be stopped', 'Suspend or blacklist the vendor. No new orders can be placed.'],
       ['One urgent order from an unknown vendor', 'Use a temporary vendor, allowed for one emergency order only.'],
       ['A button is missing', 'Adding a vendor\'s documents and the items they may supply shows only for people allowed to change vendors. Ask whoever looks after users (your Super admin) if you need it.', ['*right']],
-      ['The star beside a vendor', 'The star and number on the Vendors list is the vendor\'s latest monthly rating out of 100 (on-time delivery, rejections, short supply, bills matched and lab results, weighted as set under Settings). It is worked out on the 1st for the month before; a vendor with no deliveries yet has none.', []]
+      ['The star beside a vendor', 'The star and number on the Vendors list is the vendor\'s latest monthly rating out of 100 (on-time delivery, rejections, short supply, bills matched and lab results, weighted as set under Settings). It is worked out on the 1st for the month before; a vendor with no deliveries yet has none.', []],
+      ['Linking items to vendors', 'The Items card on a vendor says what it may supply; the same links show on each item as Supplied by, where the order of preference can be changed too. When Order only items linked to the vendor is yes (Settings › purchase), purchase orders, quotes and RFQ invitations go only to vendors linked to the items. For many links at once use Import from Excel, Vendor items. Material planning and the day-end count take the shortest lead days from these links.', []]
     ],
     rel: ['party', 'verify_parties', 'scores'] },
 
@@ -2406,7 +2409,8 @@ var HELP_TOPICS = [
       ['It says there is already an item with this name', 'A new item whose name matches one already in the list (ignoring capitals, spaces and punctuation) is not saved at once: the app shows the item there so you can use it instead. If it really is a different item, say so and it is added. Two items with the same name are hard to tell apart on orders, so give it a clearer name if you can.', []],
       ['Adding an item like one already there', 'Open the item that is most like the new one and tap Copy as a new item. The form fills with its category, units, HSN code and GST, prices (when you keep prices), stock and quality settings. Give it its own name (and barcode) and save: it is a new item, and the one you copied from is not changed. Accounts checks the tax of the new item as usual. The button shows for people who keep the items.', ['itemForm:it.copy']],
       ['Which products use this item', 'With production on, an item that goes into a bill of material shows Used to make: each product, how much of the item it needs for how many made, the waste allowed, and Draft when that bill of material is not approved yet. Tap one to open its bill of material. Check it before you stop buying an item or change it.', []],
-      ['Taking the list to Excel', 'Download for Excel (CSV) saves the items, with their GST, rate and stock you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []]
+      ['Taking the list to Excel', 'Download for Excel (CSV) saves the items, with their GST, rate and stock you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []],
+      ['Supplied by', 'The vendors linked to the item, first choice first, with their lead days and minimum order. People who look after vendors add a vendor from the list, move one up with the arrow or remove one, then tap Keep these vendors. When none is linked yet it says so. When your company orders only linked items, purchase orders for this item go only to these vendors.', ['itemForm:vi.move_up', 'itemForm:vi.none_yet']]
     ],
     rel: ['hsn', 'categories', 'stock_alerts'] },
 
@@ -2449,6 +2453,9 @@ var HELP_TOPICS = [
       ['Fill it in', 'One row per record. Keep row 2 (the column keys) as it is.'],
       ['Attach and check', 'Attach the filled file. Every row is checked exactly as a normal save would check it.'],
       ['Correct or import', 'Rows with errors show what to correct. Tap Import the correct rows.']
+    ],
+    ifs: [
+      ['Which vendor supplies which item', 'Choose Vendor items (who supplies what): one row a vendor and an item, by their names (or the item code), with the preference, lead days and minimum order if you have them. A link already there is updated, not doubled. It needs the right to change vendors.', []]
     ],
     rel: ['party', 'item', 'employees'] },
 
@@ -2818,21 +2825,23 @@ var HELP_FLOWS = [
       ['f3', 'step', 3, 6, 'Spot: quotes and justification', 'buy'],
       ['f4', 'step', 4, 5, 'Emergency: oral approval, recorded later', 'buy'],
       ['g', 'step', 2, 7, 'Make the purchase order', 'buy'],
-      ['h', 'decision', 2, 8, 'Above your limit?', 'buy'],
-      ['h2', 'step', 3, 8, 'Approval by amount (GM, Owner)', 'approve'],
-      ['i', 'step', 2, 9, 'Send to vendor; follow up', 'buy'],
-      ['j', 'link', 2, 10, 'Goods arrive: receiving and quality', 'flow:grn'],
-      ['k', 'step', 2, 11, 'Supplier bill: three-way match', 'supplier_bill'],
-      ['l', 'decision', 2, 12, 'Matches?', 'supplier_bill'],
-      ['l2', 'step', 3, 12, 'On hold: bill dispute', 'disputes'],
-      ['l3', 'step', 4, 12, 'Credit note, revised bill or accept', 'debit_notes'],
-      ['m', 'step', 2, 13, 'Pay the vendor (TDS deducted)', 'pay'],
-      ['m2', 'step', 1, 13, 'or confirm in the payment queue', 'queue'],
-      ['n', 'end', 2, 14, 'Paid', '']
+      ['g1', 'decision', 2, 8, 'Vendor linked to every item? (if your company requires it)', 'buy'],
+      ['g1b', 'step', 1, 8, 'Link the items on Vendors, or pick another vendor', 'vendors'],
+      ['h', 'decision', 2, 9, 'Above your limit?', 'buy'],
+      ['h2', 'step', 3, 9, 'Approval by amount (GM, Owner)', 'approve'],
+      ['i', 'step', 2, 10, 'Send to vendor; follow up', 'buy'],
+      ['j', 'link', 2, 11, 'Goods arrive: receiving and quality', 'flow:grn'],
+      ['k', 'step', 2, 12, 'Supplier bill: three-way match', 'supplier_bill'],
+      ['l', 'decision', 2, 13, 'Matches?', 'supplier_bill'],
+      ['l2', 'step', 3, 13, 'On hold: bill dispute', 'disputes'],
+      ['l3', 'step', 4, 13, 'Credit note, revised bill or accept', 'debit_notes'],
+      ['m', 'step', 2, 14, 'Pay the vendor (TDS deducted)', 'pay'],
+      ['m2', 'step', 1, 14, 'or confirm in the payment queue', 'queue'],
+      ['n', 'end', 2, 15, 'Paid', '']
     ],
     edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'Yes'], ['c', 'd', 'No'], ['c2', 'd', 'Approved'], ['c2', 'c3', 'Rejected'], ['d', 'd2', 'Yes'], ['d2', 'd3'], ['d', 'e', 'No'], ['d2', 'e', 'rest', 'dash'],
       ['e', 'f'], ['f', 'f1', 'contract'], ['f', 'f2', 'RFQ'], ['f', 'f3', 'spot'], ['f', 'f4', 'emergency'], ['f', 'g', 'direct'], ['f1', 'g'], ['f2', 'g'], ['f3', 'g'], ['f4', 'g'],
-      ['g', 'h'], ['h', 'h2', 'Yes'], ['h', 'i', 'No'], ['h2', 'i', 'Approved'], ['h2', 'g', 'Sent back', 'r'], ['i', 'j'], ['j', 'k'], ['k', 'l'], ['l', 'm', 'Yes'], ['l', 'l2', 'No'], ['l2', 'l3'], ['l3', 'm', 'settled', 'r'],
+      ['g', 'g1'], ['g1', 'h', 'Yes'], ['g1', 'g1b', 'No'], ['g1b', 'g', 'linked', 'r'], ['h', 'h2', 'Yes'], ['h', 'i', 'No'], ['h2', 'i', 'Approved'], ['h2', 'g', 'Sent back', 'r'], ['i', 'j'], ['j', 'k'], ['k', 'l'], ['l', 'm', 'Yes'], ['l', 'l2', 'No'], ['l2', 'l3'], ['l3', 'm', 'settled', 'r'],
       ['m', 'm2', '', 'dash'], ['m', 'n']] },
 
   { id: 'grn', t: 'Receiving and quality', icon: 'inventory',
@@ -2874,9 +2883,10 @@ var HELP_FLOWS = [
       ['f', 'step', 0, 6, 'Accounts sets the credit limit', 'party'],
       ['f2', 'end', 0, 7, 'Ready to sell to', ''],
       ['g', 'step', 2, 6, 'Vendor review, approval, activation', 'vendors'],
-      ['g2', 'end', 2, 7, 'Ready to buy from', '']
+      ['g3', 'step', 2, 7, 'Link the items it may supply', 'vendors'],
+      ['g2', 'end', 2, 8, 'Ready to buy from', '']
     ],
-    edges: [['a', 'b'], ['b', 'c'], ['c', 'd', 'Yes'], ['c', 'c2', 'No'], ['c2', 'c3'], ['c3', 'd', 'Waived'], ['c3', 'c4', 'Refused'], ['c4', 'd', '', 'r'], ['d', 'e'], ['e', 'f', 'customer'], ['e', 'g', 'vendor'], ['f', 'f2'], ['g', 'g2']] },
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'd', 'Yes'], ['c', 'c2', 'No'], ['c2', 'c3'], ['c3', 'd', 'Waived'], ['c3', 'c4', 'Refused'], ['c4', 'd', '', 'r'], ['d', 'e'], ['e', 'f', 'customer'], ['e', 'g', 'vendor'], ['f', 'f2'], ['g', 'g3'], ['g3', 'g2']] },
 
   { id: 'stock', t: 'Stores: stock, alerts and counts', icon: 'warehouse',
     sum: 'How stock is watched. Alerts only inform: nothing is bought until someone asks to buy.',
