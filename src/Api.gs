@@ -3,8 +3,8 @@
  */
 function doGet(e) {
   var q = (e && e.parameter) || {};
-  if (q.c || q.x) {   // an invitation link (candidate or outside interviewer): its own small page, no sign-in
-    var t = HtmlService.createTemplateFromFile('Portal'); t.kind = q.c ? 'c' : 'x'; t.token = String(q.c || q.x).replace(/[^A-Za-z0-9_\-=]/g, '');
+  if (q.c || q.x || q.v || q.vr) {   // an invitation link (candidate, outside interviewer, vendor, vendor registration): its own small page, no sign-in
+    var t = HtmlService.createTemplateFromFile('Portal'); t.kind = q.c ? 'c' : q.x ? 'x' : q.v ? 'v' : 'vr'; t.token = String(q.c || q.x || q.v || q.vr).replace(/[^A-Za-z0-9_\-=]/g, '');
     return t.evaluate().setTitle('Application').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
   }
   // Drop 19.29: the page has no template tags, so it is served as it is (the template engine went through all 1.6 MB on every open)
@@ -210,6 +210,7 @@ function api(action, payload, token) {
     var spec = ACTIONS[action] || (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) || (typeof SALES_ACTIONS !== 'undefined' && SALES_ACTIONS[action]) ||
       (typeof PURCHASE_ACTIONS !== 'undefined' && PURCHASE_ACTIONS[action]) ||
       (typeof SOURCING_ACTIONS !== 'undefined' && SOURCING_ACTIONS[action]) ||
+      (typeof VENDOR_PORTAL_ACTIONS !== 'undefined' && VENDOR_PORTAL_ACTIONS[action]) ||
       (typeof ADMIN_ACTIONS !== 'undefined' && ADMIN_ACTIONS[action]) ||
       (typeof ARCHIVE_ACTIONS !== 'undefined' && ARCHIVE_ACTIONS[action]) ||
       (typeof RECEIVING_ACTIONS !== 'undefined' && RECEIVING_ACTIONS[action]) ||
