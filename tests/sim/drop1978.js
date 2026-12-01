@@ -162,4 +162,42 @@ Store.apply('purchase.po_line', [], [{ id: pol.id, row: Object.assign({}, Store.
 const pdfOut = ok(api('portal.v.pdf', { token: tokA3, poId: po.id }), 'pdf');
 check('orders: the vendor downloads the order as a PDF', /^data:application\/pdf;base64,/.test(pdfOut.dataUrl) && /\.pdf$/.test(pdfOut.name), pdfOut.name);
 
+// ================= the invoice inbox (order poB to Cochin Chemicals: 20 kg at ₹195 + 18 % GST = ₹4,602)
+const store = addUser(dt, 'Kumar Stores', 'kumar1978@demo.in', ['STOREKEEPER']);
+const poBo = ok(api('po.get', { id: poB.id }, pexec), 'poB').order;
+ok(api('grn.create', { poId: poB.id, lines: poBo.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn B');
+const tokB = /[?&]v=([A-Za-z0-9_\-]+)/.exec(ok(api('vendors.portalLink', { partyId: B.id }, pexec), 'link B').url)[1];
+const journals = () => Store.all('fin.journal_entry').length;
+const j0 = journals();
+const inv = (no, extra) => api('portal.v.invoice', Object.assign({ token: tokB, poId: poB.id, invoiceNo: no, invoiceDate: ymd(0), taxable: 3900, tax: 702, total: 4602, file: pdf('bill ' + no), note: 'As per your order' }, extra || {}));
+vr = inv('CC/2026/551');
+const inbox = () => Store.find('purchase.vendor_invoice', x => x.vendor_party_id === B.id);
+check('invoices: the vendor uploads their bill with its file; it waits for Accounts and nothing is posted', vr.ok && inbox().length === 1 && inbox()[0].status === 'waiting' && !!inbox()[0].file_ref && Number(inbox()[0].total_value) === 4602 && journals() === j0, err(vr));
+vr = inv('CC/2026/551');
+check('invoices: the same bill number again is refused', !vr.ok && /already/.test(err(vr)), err(vr));
+vr = inv('CC/2026/552', { file: null });
+check('invoices: a bill without its file is refused', !vr.ok, err(vr));
+vr = inv('CC/2026/553', { file: { dataUrl: 'data:text/plain;base64,' + Buffer.from('hello').toString('base64'), fileName: 'bill.txt' } });
+check('invoices: a file that is not PDF, JPEG or PNG is refused', !vr.ok, err(vr));
+vr = inv('CC/2026/554', { file: { dataUrl: 'data:application/pdf;base64,' + Buffer.alloc(5.5 * 1024 * 1024, 65).toString('base64'), fileName: 'big.pdf' } });
+check('invoices: a file over 5 MB is refused', !vr.ok && /5 MB/.test(err(vr)), err(vr));
+vr = api('portal.v.invoice', { token: tokB, poId: po.id, invoiceNo: 'X1', invoiceDate: ymd(0), total: 10, file: pdf('x') });
+check('invoices: a bill against another vendor\'s order is not found', !vr.ok && /Not found/.test(err(vr)), err(vr));
+const list = ok(api('vinv.list', {}, acct), 'vinv list');
+check('invoices: Accounts see the waiting bill with its vendor, order and figures', list.rows.length === 1 && list.rows[0].vendor === 'Cochin Chemicals' && list.rows[0].orderNo === poBo.no && list.rows[0].total === 4602, list);
+r = api('vinv.list', {}, prod);
+check('invoices: someone outside Accounts and Purchase cannot open the inbox', !r.ok, err(r));
+const fileOut = ok(api('vinv.file', { id: list.rows[0].id }, acct), 'file');
+check('invoices: Accounts open the vendor\'s file', /^data:application\/pdf;base64,/.test(fileOut.dataUrl), fileOut.name);
+const bill = ok(api('pbills.create', { poId: poB.id, vendorInvoiceId: list.rows[0].id, vendor_bill_no: 'CC/2026/551', vendor_bill_date: ymd(0), lines: poBo.lines.map(l => ({ poLineId: l.id, qty: l.qty, rate: l.rate })) }, acct), 'bill');
+const sb = Store.find('purchase.supplier_bill', b => b.vendor_bill_no === 'CC/2026/551')[0];
+check('invoices: Accounts make the supplier bill from it: the usual match runs and the inbox row is taken, in one save', sb && inbox()[0].status === 'taken' && inbox()[0].supplier_bill_id === sb.id && journals() > j0, [inbox()[0].status, sb && sb.status]);
+check('invoices: the vendor sees it taken', ok(api('portal.v.home', { token: tokB }), 'home B').invoices.some(x => x.no === 'CC/2026/551' && x.status === 'taken'));
+vr = inv('CC/2026/560', { total: 999 });
+const w2 = inbox().find(x => x.invoice_no === 'CC/2026/560');
+r = api('vinv.decline', { id: w2.id, version: w2.version, reason: '' }, acct);
+check('invoices: turning a bill down needs a reason', !r.ok, err(r));
+ok(api('vinv.decline', { id: w2.id, version: w2.version, reason: 'Total does not match the order: send a corrected bill' }, acct), 'decline');
+check('invoices: the vendor sees it turned down with the reason', ok(api('portal.v.home', { token: tokB }), 'home B').invoices.some(x => x.no === 'CC/2026/560' && x.status === 'declined' && /corrected bill/.test(x.reason)));
+
 done();

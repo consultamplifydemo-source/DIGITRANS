@@ -1084,6 +1084,7 @@ function apiPBillsPending_(p, user) {
 function apiPBillCreate_(p, user) {
   var o = Store.get('purchase.purchase_order', p.poId); if (!o) throw new DtError('not_found', 'Not found');
   if (o.created_by === user.id) throw new DtError('sod', 'You raised this order, so someone else must enter its bill');
+  var vinv = p.vendorInvoiceId && typeof dtVinvFor_ === 'function' ? dtVinvFor_(user, p, o) : null;   // Drop 19.78: from a bill the vendor uploaded
   var pt = dtParty_(o.vendor_party_id), errs = [], date = dtDay_(p.vendor_bill_date), items = dtItemsById_();
   var no = String(p.vendor_bill_no || '').trim();
   var fx = o.currency_code && typeof dtFxIn_ === 'function' ? dtFxIn_(user, { currency: o.currency_code, fx_rate: p.fx_rate }, date) : null;   // Drop 11.4: the rate of the bill's day
@@ -1137,6 +1138,7 @@ function apiPBillCreate_(p, user) {
     });
     if (!reasons.length) dtPostBill_(tx, user, b, want.map(function (w) { return { pl: w.l, it: w.it, q: w.q, taxable: w.taxable, tc: w.tc, g: w.g }; }), pt, intra);
     if (typeof dtIcMarkPosted_ === 'function') dtIcMarkPosted_(tx, user, b.id);   // Drop 8.6.3: from a bill a group company sent
+    if (vinv) dtVinvTaken_(tx, user, vinv, b.id);   // Drop 19.78
     dtPoReceiptStatus_(tx, o, lines);
     res.id = b.id;
   });

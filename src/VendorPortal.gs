@@ -65,6 +65,7 @@ function dtPortalVendor_(what, p, sys) {
   if (what === 'po') return dtVpPoOut_(v, dtVpOrder_(v, p.poId));
   if (what === 'rfq') return dtVpRfqOut_(v, dtVpRfq_(v, p.rfqId));
   if (what === 'ack') return dtVpAck_(v, dtVpOrder_(v, p.poId), p, sys);
+  if (what === 'invoice') return dtVpInvoice_(v, p, sys);
   if (what === 'promise') return dtVpPromise_(v, dtVpOrder_(v, p.poId), p, sys);
   if (what === 'pdf') { var po0 = dtVpOrder_(v, p.poId); return apiPdfGet_({ kind: 'purchase_order', id: po0.id }, sys); }
   if (what === 'quote') return dtVpQuote_(v, dtVpRfq_(v, p.rfqId), p, sys);
@@ -223,4 +224,66 @@ function dtVpPromise_(v, o, p, sys) {
     if (late.length && o.created_by) dtNotify_(tx, o.created_by, o.po_no + ': ' + dtParty_(v.party_id).name + ' now promises ' + late.join(', '), 'buy');
   });
   return dtVpPoOut_(v, Store.get('purchase.purchase_order', o.id));
+}
+
+/* ---------------------------------------------------------------- the invoice inbox */
+VENDOR_PORTAL_ACTIONS['vinv.list'] = { p: 'purchase.vendor_invoice.take', fn: function (p, u) { return apiVinvList_(p, u); } };
+VENDOR_PORTAL_ACTIONS['vinv.file'] = { p: 'purchase.vendor_invoice.take', fn: function (p, u) { return apiVinvFile_(p, u); } };
+VENDOR_PORTAL_ACTIONS['vinv.decline'] = { p: 'purchase.vendor_invoice.take', fn: function (p, u) { return apiVinvDecline_(p, u); } };
+/** The financial year's start and end around a date. */
+function dtVinvYear_(d) { var y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; return { a: new Date(y, 3, 1), b: new Date(y + 1, 2, 31, 23, 59, 59) }; }
+/** portal.v.invoice {poId, invoiceNo, invoiceDate, taxable, tax, total, file, note}: waits in the inbox for Accounts; nothing is posted. */
+function dtVpInvoice_(v, p, sys) {
+  var o = p.poId ? dtVpOrder_(v, p.poId) : null, errs = [], no = String(p.invoiceNo || '').trim(), d = dtDateIn_(p.invoiceDate), total = dtNum_(p.total);
+  if (o && ['approved', 'part_received', 'received', 'closed'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + String(o.status).replace(/_/g, ' '));
+  if (!no) errs.push({ field: 'invoiceNo', message: 'Your bill number' });
+  if (!d || d === 'bad' || dtYmd_(d) > dtIstYmd_(dtAttNow_())) errs.push({ field: 'invoiceDate', message: 'The date on your bill' });
+  if (!(total > 0)) errs.push({ field: 'total', message: 'The bill total' });
+  if (!p.file || !p.file.dataUrl) errs.push({ field: 'file', message: 'Attach the bill (PDF or photo)' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var yr = dtVinvYear_(d), same = function (x) { return String(x || '').trim().toLowerCase() === no.toLowerCase(); };
+  if (Store.find('purchase.vendor_invoice', function (x) { return x.vendor_party_id === v.party_id && x.status !== 'declined' && same(x.invoice_no) && new Date(x.invoice_date) >= yr.a && new Date(x.invoice_date) <= yr.b; }).length ||
+      Store.find('purchase.supplier_bill', function (x) { return x.vendor_party_id === v.party_id && x.status !== 'cancelled' && same(x.vendor_bill_no) && new Date(x.vendor_bill_date) >= yr.a && new Date(x.vendor_bill_date) <= yr.b; }).length)
+    throw new DtError('invalid', 'invalid', [{ field: 'invoiceNo', message: 'Bill ' + no + ' is already with us for this year' }]);
+  var f = dtVpFile_(v, p.file, 'bill ' + no.replace(/[\\\/:*?"<>|]/g, '-'));
+  try {
+    Tx.run('vendor_invoice', sys, function (tx) {
+      tx.insert('purchase.vendor_invoice', { vendor_party_id: v.party_id, purchase_order_id: o ? o.id : '', invoice_no: no, invoice_date: d, taxable_value: p.taxable === '' || p.taxable == null ? '' : dtNum_(p.taxable), tax_total: p.tax === '' || p.tax == null ? '' : dtNum_(p.tax),
+        total_value: Ledger.r2(total), file_ref: f.fileId, file_name: f.name, note: String(p.note || '').slice(0, 500), status: 'waiting', uploaded_at: new Date() });
+      dtUsersWith_(sys, 'purchase.vendor_invoice.take').filter(function (u) { return !dtBool_(u.is_protected); }).forEach(function (u) {
+        dtNotify_(tx, u.id, dtParty_(v.party_id).name + ' sent bill ' + no + (o ? ' for ' + o.po_no : '') + ' (₹' + Ledger.r2(total).toLocaleString('en-IN') + ') through the vendor portal', 'supplier_bills'); });
+    });
+  } catch (e) { dtDocsTrash_([f]); throw e; }
+  return dtVpHome_(v);
+}
+/** vinv.list: bills from vendors waiting for Accounts. */
+function apiVinvList_(p, user) {
+  var rows = Store.find('purchase.vendor_invoice', function (x) { return x.company_id === user.companyId && x.status === 'waiting'; }).sort(function (a, b) { return new Date(a.uploaded_at) - new Date(b.uploaded_at); });
+  return { rows: rows.map(function (x) { var o = x.purchase_order_id ? Store.get('purchase.purchase_order', x.purchase_order_id) : null;
+    return { id: x.id, version: x.version, vendor: dtParty_(x.vendor_party_id).name, vendorId: x.vendor_party_id, orderId: o ? o.id : '', orderNo: o ? o.po_no : '', invoiceNo: x.invoice_no, date: dtYmd_(x.invoice_date),
+      taxable: x.taxable_value === '' ? null : dtNum_(x.taxable_value), tax: x.tax_total === '' ? null : dtNum_(x.tax_total), total: dtNum_(x.total_value), fileName: x.file_name || '', note: x.note || '', uploadedAt: x.uploaded_at }; }) };
+}
+function dtVinvRow_(user, id) { var x = Store.get('purchase.vendor_invoice', id); if (!x || x.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); return x; }
+/** vinv.file {id}: the vendor's file. */
+function apiVinvFile_(p, user) {
+  var x = dtVinvRow_(user, p.id), f = DriveApp.getFileById(x.file_ref), b = f.getBlob();
+  return { name: x.file_name || f.getName(), dataUrl: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) };
+}
+/** vinv.decline {id, version, reason}: turned down; the vendor sees the reason. */
+function apiVinvDecline_(p, user) {
+  var x = dtVinvRow_(user, p.id); if (x.status !== 'waiting') throw new DtError('invalid', 'This bill is ' + x.status);
+  if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why, for the vendor' }]);
+  Tx.run('vendor_invoice_decline', user, function (tx) { tx.update('purchase.vendor_invoice', x.id, { status: 'declined', decline_reason: String(p.reason).trim().slice(0, 500), decided_by: user.id, decided_at: new Date() }, p.version); });
+  return apiVinvList_({}, user);
+}
+/** pbills.create with vendorInvoiceId: the inbox row of this order's vendor, still waiting. */
+function dtVinvFor_(user, p, o) {
+  var x = dtVinvRow_(user, p.vendorInvoiceId);
+  if (x.status !== 'waiting') throw new DtError('invalid', 'This bill from the vendor is already ' + x.status);
+  if (x.vendor_party_id !== o.vendor_party_id) throw new DtError('invalid', 'This bill from the vendor is for another vendor');
+  return x;
+}
+/** In the supplier bill's own save: the inbox row is taken. */
+function dtVinvTaken_(tx, user, x, billId) {
+  tx.update('purchase.vendor_invoice', x.id, { status: 'taken', supplier_bill_id: billId, decided_by: user.id, decided_at: new Date() }, x.version);
 }
