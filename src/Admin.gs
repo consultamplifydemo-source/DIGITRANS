@@ -149,6 +149,13 @@ var SETTING_SPEC = {
   'rfq.weight_delivery': { group: 'purchase', kind: 'number', min: 0, max: 100, label: 'Quotes, secondary score: weight of delivery time (landed cost still decides)' },   // Drop 19.11
   'rfq.weight_payment': { group: 'purchase', kind: 'number', min: 0, max: 100, label: 'Quotes, secondary score: weight of payment terms' },
   'rfq.weight_vendor': { group: 'purchase', kind: 'number', min: 0, max: 100, label: 'Quotes, secondary score: weight of the monthly vendor score (all three 0 = not shown)' },
+  'book.online': { group: 'sales', kind: 'choice', choices: ['no', 'yes'], label: 'Online booking: customers may ask for appointments and stays from the booking link' },   // Drop 19.77
+  'book.days_ahead': { group: 'sales', kind: 'int', min: 1, max: 365, label: 'Online booking: how many days ahead a customer may book' },
+  'book.open_per_phone': { group: 'sales', kind: 'int', min: 1, max: 20, label: 'Online booking: requests waiting from one mobile at a time' },
+  'book.per_hour': { group: 'sales', kind: 'int', min: 1, max: 500, label: 'Online booking: at most this many requests an hour' },
+  'book.escalate_minutes': { group: 'sales', kind: 'int', min: 0, max: 1440, label: 'Online booking: minutes before a request waiting for confirmation goes to the next level (0 = never)' },
+  'book.lead_minutes': { group: 'sales', kind: 'int', min: 0, max: 2880, label: 'Online booking: the soonest an appointment may start, in minutes from now' },
+  'book.terms': { group: 'sales', kind: 'text', label: 'Online booking: a note shown on the booking page (blank = none)' },
   'pos.credit_sales': { group: 'sales', kind: 'choice', choices: ['yes', 'no'], label: 'Counter: a named customer with a credit limit may pay later (on credit)' },   // Drop 19.9
   'sla.urgent': { group: 'sales', kind: 'text', label: 'Tickets: answer / solve in working hours, urgent (1/4)' },
   'sla.high': { group: 'sales', kind: 'text', label: 'Tickets: answer / solve, high' },

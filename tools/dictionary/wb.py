@@ -125,6 +125,8 @@ EXTRA = [
  ("sales.lead.view_all","C9","approve","See everyone's leads and give them out","D3"),
  ("purchase.rfq.see_sealed","C4","approve","See vendors' quotes before the reply-by date, when quotes are not sealed","D4"),
  ("mdm.vendor.portal","C4","edit","Make or replace a vendor's portal link","D4"),
+ ("ops.appointment.confirm","APT","edit","Confirm or decline an appointment asked for online","D3"),   # Drop 19.77
+ ("ops.booking.confirm","RES","edit","Confirm or decline a booking asked for online","D3"),
  ("purchase.vendor_invoice.take","C4","edit","Take an invoice a vendor uploaded into a supplier bill, or turn it down","D2"),
  ("fin.borrowing.approve","C1","approve","Approve a loan taken (not one you entered)","D1"),
  ("fin.borrowing_txn.post","C1","approve","Post a loan entry (not one you raised), or undo the last one","D2"),
@@ -262,6 +264,8 @@ IND_TABLES = {
 IND_EXTRA = {
   "ops.rental.handover": ("STORE_MGR","STOREKEEPER"),
   "ops.trip.bill": ("SALES_MGR","GM","STORE_MGR","ACC_MGR"),
+  "ops.appointment.confirm": ("OWNER",),   # Drop 19.77: also the people who book
+  "ops.booking.confirm": ("OWNER",),
 }
 def grants(role):
     out = set()

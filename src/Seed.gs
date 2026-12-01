@@ -1111,6 +1111,7 @@ var DROP14_ = {
     ['pos.credit_sales', 'no', 'POS'],   // Drop 19.9: a named customer may pay later at the counter
     ['bank.overdraw', 'warn', 'C5'],
     ['count.recount_other', 'no', 'X1'],
+    ['book.online', 'no', 'APT'], ['book.days_ahead', '30', 'APT'], ['book.open_per_phone', '2', 'APT'], ['book.per_hour', '30', 'APT'], ['book.escalate_minutes', '30', 'APT'], ['book.lead_minutes', '60', 'APT'], ['book.terms', '', 'APT'],   // Drop 19.77: the online booking page
     ['rfq.sealed', 'yes', 'C4'], ['vendor.portal_days', '365', 'C4'], ['vendor.register_on', 'no', 'C4'], ['vendor.register_per_hour', '10', 'C4'],   // Drop 19.78: the vendor portal
     ['purchase.receive_own_order', 'no', 'C4'],   // Drop 19.31: the person who raised an order may receive its goods (small firms)   // Drop 19.23: a line sent back for a recount is counted by someone else   // Drop 19.13: a payment beyond a bank account's limit (or below nil): off, warn, block
     ['rfq.weight_delivery', '40', 'C4'], ['rfq.weight_payment', '20', 'C4'], ['rfq.weight_vendor', '40', 'C4'],   // Drop 19.11: the secondary score of quotes

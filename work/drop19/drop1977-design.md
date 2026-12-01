@@ -1,6 +1,6 @@
 # Drop 19.77 — the online booking page
 
-Status: design, for Amplify's approval (1 Dec 2026).
+Status: approved 2 Dec 2026. Decided: a request holds until staff decide; escalation moves the decision up, every level keeps the right, whoever acts first decides; customer on confirm: matched by mobile or e-mail, else the online walk-in customer, with Make a customer beside Confirm. Plan work/drop19/plan-19-77.md.
 
 ## Intent
 
