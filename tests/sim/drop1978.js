@@ -132,4 +132,34 @@ ok(api('portal.v.quote', { token: tokA3, rfqId: rfq.id, lines: [{ requestLineId:
 check('quotes: with sealing off, people allowed to see early are told of a vendor\'s quote at once', notes(owner).length === before + 1 && /Kerala Polymers/.test(notes(owner).slice(-1)[0].message), notes(owner).slice(-2));
 setS('rfq.sealed', 'yes');
 
+// ================= acknowledgement and promised dates (order po to Kerala Polymers, 50 kg, due in 10 days)
+const pol = Store.find('purchase.po_line', l => l.purchase_order_id === po.id)[0];
+let vp = ok(api('portal.v.po', { token: tokA3, poId: po.id }), 'po A');
+check('orders: the vendor sees their order: the line, its quantity and due date, not acknowledged', vp.no === Store.get('purchase.purchase_order', po.id).po_no && vp.lines.length === 1 && vp.lines[0].qty === 50 && vp.lines[0].due === ymd(10) && !vp.acknowledged, vp);
+const pexecNotes = () => notes(pexec).length;
+let n0 = pexecNotes();
+vr = api('portal.v.ack', { token: tokA3, poId: po.id, ref: 'KP/SO/4411', note: 'Will dispatch in two lots' });
+const poRow = () => Store.get('purchase.purchase_order', po.id);
+check('orders: the vendor acknowledges: date today, their reference and note, marked by the vendor; the raiser is told', vr.ok && dtYmd_(poRow().vendor_ack_on) === ymd(0) && poRow().vendor_ack_ref === 'KP/SO/4411' && poRow().vendor_ack_by === 'vendor' && poRow().vendor_ack_note === 'Will dispatch in two lots' && pexecNotes() === n0 + 1, err(vr));
+vr = api('portal.v.ack', { token: tokA3, poId: po.id, ref: 'again' });
+check('orders: a second acknowledgement is refused', !vr.ok, err(vr));
+n0 = pexecNotes();
+vr = api('portal.v.promise', { token: tokA3, poId: po.id, lines: [{ lineId: pol.id, date: ymd(8), note: 'Ready early' }] });
+const g1 = ok(api('po.get', { id: po.id }, pexec), 'po get').order;
+check('orders: a promise before the due date is kept and shown beside the line, nobody told', vr.ok && g1.lines[0].promised === ymd(8) && g1.lines[0].promises.length === 1 && pexecNotes() === n0 && g1.ackBy === 'vendor', [err(vr), g1.lines[0]]);
+vr = api('portal.v.promise', { token: tokA3, poId: po.id, lines: [{ lineId: pol.id, date: ymd(14), note: 'Raw material late' }] });
+const g2 = ok(api('po.get', { id: po.id }, pexec), 'po get').order;
+check('orders: a later promise is a second row; the latest is shown; the raiser is told it is after the due date', vr.ok && g2.lines[0].promised === ymd(14) && g2.lines[0].promises.length === 2 && pexecNotes() === n0 + 1 && Store.find('purchase.po_promise', x => x.po_line_id === pol.id).length === 2, g2.lines[0]);
+check('orders: the order\'s own date is untouched (lateness still counts from it)', dtYmd_(pol.delivery_date || poRow().expected_date) === ymd(10) && (Store.get('purchase.po_line', pol.id).delivery_date || '') === (pol.delivery_date || ''));
+vr = api('portal.v.promise', { token: tokA3, poId: po.id, lines: [{ lineId: pol.id, date: ymd(-2) }] });
+check('orders: a promise in the past is refused', !vr.ok, err(vr));
+vr = api('portal.v.promise', { token: tokA3, poId: poB.id, lines: [{ lineId: Store.find('purchase.po_line', l => l.purchase_order_id === poB.id)[0].id, date: ymd(5) }] });
+check('orders: a promise on another vendor\'s order is not found', !vr.ok && /Not found/.test(err(vr)), err(vr));
+Store.apply('purchase.po_line', [], [{ id: pol.id, row: Object.assign({}, Store.get('purchase.po_line', pol.id), { received_qty: 50 }) }]);
+vr = api('portal.v.promise', { token: tokA3, poId: po.id, lines: [{ lineId: pol.id, date: ymd(3) }] });
+check('orders: a line already received in full takes no promise', !vr.ok, err(vr));
+Store.apply('purchase.po_line', [], [{ id: pol.id, row: Object.assign({}, Store.get('purchase.po_line', pol.id), { received_qty: 0 }) }]);
+const pdfOut = ok(api('portal.v.pdf', { token: tokA3, poId: po.id }), 'pdf');
+check('orders: the vendor downloads the order as a PDF', /^data:application\/pdf;base64,/.test(pdfOut.dataUrl) && /\.pdf$/.test(pdfOut.name), pdfOut.name);
+
 done();

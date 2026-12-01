@@ -616,7 +616,7 @@ function apiPoGet_(p, user) {
     quoteCheck: dtPoQuoteCheck_(user, o),   // Drop 19.11
     note: o.quotes_note, freight_terms: o.freight_terms || '', freight_estimate: o.freight_estimate === '' ? '' : dtNum_(o.freight_estimate), status: o.status, archived: !!o._archived, createdByMe: o.created_by === user.id, by: names[o.created_by],
     track: o.track || 'direct', trackReason: o.track_reason || '', oralBy: names[o.oral_approved_by] || '', writtenDue: o.written_approval_due || '',
-    sentAt: o.sent_at || '', sentMethod: o.sent_method || '', ackOn: o.vendor_ack_on || '', ackRef: o.vendor_ack_ref || '', amendmentNo: dtNum_(o.amendment_no),
+    sentAt: o.sent_at || '', sentMethod: o.sent_method || '', ackOn: o.vendor_ack_on || '', ackRef: o.vendor_ack_ref || '', ackBy: o.vendor_ack_by || (o.vendor_ack_on ? 'staff' : ''), ackNote: o.vendor_ack_note || '', amendmentNo: dtNum_(o.amendment_no),
     amendments: amend.map(function (a) { return { no: a.amendment_no, reason: a.reason, before: dtNum_(a.value_before), after: dtNum_(a.value_after), status: a.status, at: a.created_at }; }),
     followups: Store.find('purchase.po_followup', function (f) { return f.purchase_order_id === o.id; }).sort(function (a, b) { return new Date(b.followup_on) - new Date(a.followup_on); })
       .map(function (f) { return { on: f.followup_on, note: f.note, next: f.next_on, by: names[f.created_by] }; }),
@@ -628,7 +628,8 @@ function apiPoGet_(p, user) {
       var it = items[l.item_id] || {}, tc = dtTaxCode_(l.tax_code_id);
       return { id: l.id, item_id: l.item_id, item: it.name, hsn: it.hsn_sac, uom: l.uom_code, factor: dtLineF_(l), base: it.base_uom, qty: dtNum_(l.qty), rate: dtNum_(l.rate), discount_pct: dtNum_(l.discount_pct), net: dtNum_(l.net_rate), fxPrice: dtNum_(l.fx_price), fxNet: dtNum_(l.fx_net),
         gst: dtNum_(tc.gst_rate), amount: Ledger.r2(dtNum_(l.qty) * dtNum_(l.net_rate)), received: dtNum_(l.received_qty), accepted: dtNum_(l.accepted_qty), rejected: dtNum_(l.rejected_qty), billed: dtNum_(l.billed_qty),
-        request_line_id: l.request_line_id || '', contract: !!l.rate_contract_line_id, override: l.rate_override_reason || '', delivery: l.delivery_date || '', coa: dtBool_(l.coa_required), basis: l.service_basis || '', service: (items[l.item_id] || {}).kind === 'service' };
+        request_line_id: l.request_line_id || '', contract: !!l.rate_contract_line_id, override: l.rate_override_reason || '', delivery: l.delivery_date || '', coa: dtBool_(l.coa_required), basis: l.service_basis || '', service: (items[l.item_id] || {}).kind === 'service',
+        promised: typeof dtPoPromise_ === 'function' ? (dtPoPromise_(l.id) || {}).on || '' : '', promises: typeof dtPoPromises_ === 'function' ? dtPoPromises_(l.id) : [] };   // Drop 19.78
     }),
     receipts: Store.find('purchase.goods_receipt', function (g) { return g.purchase_order_id === o.id; }).map(function (g) { return { id: g.id, no: g.grn_no, date: g.received_on, status: g.status }; }),
     bills: Store.find('purchase.supplier_bill', function (b) { return b.purchase_order_id === o.id; }).map(function (b) { return { id: b.id, no: b.bill_no, vendorNo: b.vendor_bill_no, total: dtNum_(b.total_value), status: b.status }; }) };

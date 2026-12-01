@@ -435,7 +435,7 @@ function apiPoDispatch_(p, user) {
 }
 function apiPoAck_(p, user) {
   var o = dtOpenPo_(p.id, ['approved', 'part_received', 'received']);
-  Tx.run('po_ack', user, function (tx) { tx.update('purchase.purchase_order', o.id, { vendor_ack_on: p.date ? dtDay_(p.date) : dtDay_(), vendor_ack_ref: p.ref || '' }, p.version); });
+  Tx.run('po_ack', user, function (tx) { tx.update('purchase.purchase_order', o.id, { vendor_ack_on: p.date ? dtDay_(p.date) : dtDay_(), vendor_ack_ref: p.ref || '', vendor_ack_by: 'staff' }, p.version); });
   return apiPoGet_({ id: o.id }, user);
 }
 function apiPoFollowup_(p, user) {
