@@ -624,6 +624,7 @@ function apiPoGet_(p, user) {
     requestId: o.purchase_request_id, quoteId: o.supplier_quote_id, expected: o.expected_date, taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), currency: o.currency_code || '', fxRate: dtNum_(o.fx_rate), fxTotal: dtNum_(o.fx_total),
     quoteCheck: dtPoQuoteCheck_(user, o),   // Drop 19.11
     dispatches: typeof dtDispatchesOf_ === 'function' ? dtDispatchesOf_(o.id) : [],   // Drop 19.88
+    boes: typeof dtBoesOf_ === 'function' ? dtBoesOf_(o.id) : [], canBoe: !!o.currency_code && user.modules.EXIM !== false && user.can('fin.payment.create') && ['part_received', 'received', 'closed'].indexOf(o.status) >= 0,   // Drop 19.89
     advancePct: dtNum_(o.advance_pct), advanceAllowed: dtPoAdvance_(o).allowed, advancePaid: dtPoAdvance_(o).paid,   // Drop 19.85
     canPayAdvance: user.can('fin.payment.create') && ['approved', 'part_received'].indexOf(o.status) >= 0 && dtPoAdvance_(o).allowed - dtPoAdvance_(o).paid > 0.005,
     note: o.quotes_note, freight_terms: o.freight_terms || '', freight_estimate: o.freight_estimate === '' ? '' : dtNum_(o.freight_estimate), status: o.status, archived: !!o._archived, createdByMe: o.created_by === user.id, by: names[o.created_by],

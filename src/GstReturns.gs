@@ -273,6 +273,7 @@ function dtGstInward_(user, cx) {
     x[t.component] = Ledger.r2(x[t.component] + amt);
     if (t.component === 'igst' || t.component === 'cgst') x.taxable = Ledger.r2(x.taxable + Math.abs(dtNum_(t.taxable_value)) * (amt < 0 ? -1 : 1));
     if (dtBool_(t.reverse_charge)) x.rcm = true;
+    if (dtBool_(t.imported)) x.imp = true;   // Drop 19.89: IGST paid at customs
     if (t.party_gstin) x.gstin = String(t.party_gstin);
   });
   var fpRcm = {}; Store.find('fin.journal_tax_line', function (t) { return t.direction === 'reverse_charge'; }).forEach(function (t) { var l = jl[t.journal_line_id]; if (l) fpRcm[l.journal_entry_id] = true; });
@@ -307,23 +308,23 @@ function dtGstReturns_(cx) { var m = {}; Store.find('fin.gst_return', function (
 function dtGstClosed_(r) { return !!r && (r.status === 'filed' || r.status === 'set_off'); }
 /** In which return a bill's credit is taken: '' while it waits for GSTR-2B. */
 function dtGstClaim_(user, x, link) {
-  if (x.rcm || x.kind === 'credit_note') return x.month;
+  if (x.rcm || x.imp || x.kind === 'credit_note') return x.month;   // Drop 19.89: IGST paid at customs is claimed in the bill of entry's month (GSTR-2B's import part is not read here)
   if (dtSetting_(user, 'gst.itc_2b_only', 'yes') !== 'yes') return x.month;
   return link ? String(link.claim_period || '') : '';
 }
 function dtGstItc_(user, cx, period) {
   var inw = dtGstInward_(user, cx), links = {}; Store.find('fin.gst2b_line', function (l) { return String(l.gstin) === cx.gstin && l.journal_entry_id; }).forEach(function (l) { links[l.journal_entry_id] = l; });
-  var o = { rcm: dtGstZero_(), other: dtGstZero_(), held: dtGstZero_(), list: inw, links: links };
+  var o = { rcm: dtGstZero_(), other: dtGstZero_(), imp: dtGstZero_(), held: dtGstZero_(), list: inw, links: links };
   inw.forEach(function (x) {
     x.link = links[x.id] || null; x.claim = dtGstClaim_(user, x, x.link);
-    if (cx.months(period).indexOf(x.claim) >= 0) dtGstAdd_(x.rcm ? o.rcm : o.other, x);
+    if (cx.months(period).indexOf(x.claim) >= 0) dtGstAdd_(x.rcm ? o.rcm : x.imp ? o.imp : o.other, x);   // Drop 19.89: imports in 4(A)(1)
     else if (!x.claim && x.month <= period) dtGstAdd_(o.held, x);
   });
   o.blocked = dtGstBlocked_(user, cx, period);
   // Drop 17.7: credit taken back (goods lost, 4(B)(1); unpaid after 180 days, 4(B)(2)) and brought back when paid (4(A)(5), 4(D)(1))
   var adj = typeof dtGstAdjust_ === 'function' ? dtGstAdjust_(user, cx, period) : { loss: dtGstZero_(), rule37: dtGstZero_(), reclaim: dtGstZero_(), list: [] };
   o.revLoss = adj.loss; o.rev37 = adj.rule37; o.reclaim = adj.reclaim; o.adjList = adj.list;
-  o.net = dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstZero_(), o.rcm), o.other), o.reclaim), o.rev37, -1), o.revLoss, -1);
+  o.net = dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstZero_(), o.rcm), o.other), o.imp), o.reclaim), o.rev37, -1), o.revLoss, -1);
   return o;
 }
 
@@ -383,7 +384,7 @@ function dtGstSetoff_(tax, credit, want) {
 }
 function dtGst3b_(user, cx, period, p) {
   var r1 = dtGstR1_(user, cx, period), itc = dtGstItc_(user, cx, period), books = dtGstBooks_(user, cx, period), rets = dtGstReturns_(cx);
-  var fwd = dtGstCreditFwd_(user, cx, period, rets), credit = {}, tax = {}, f = { outward: dtGstAdd_(dtGstZero_(), r1.total), zero: r1.zero, nil: r1.nilTotal, rcm: books.rcm, unreg: r1.unreg, itcRcm: itc.rcm, itcOther: itc.other, revLoss: itc.revLoss, rev37: itc.rev37, reclaim: itc.reclaim, blockedRcm: itc.blocked.rcm, blockedOther: itc.blocked.other, held: itc.held, net: itc.net };
+  var fwd = dtGstCreditFwd_(user, cx, period, rets), credit = {}, tax = {}, f = { outward: dtGstAdd_(dtGstZero_(), r1.total), zero: r1.zero, nil: r1.nilTotal, rcm: books.rcm, unreg: r1.unreg, itcRcm: itc.rcm, itcOther: itc.other, itcImport: itc.imp, revLoss: itc.revLoss, rev37: itc.rev37, reclaim: itc.reclaim, blockedRcm: itc.blocked.rcm, blockedOther: itc.blocked.other, held: itc.held, net: itc.net };
   GST_HEADS_.forEach(function (h) { tax[h] = Ledger.r2(r1.total[h] + r1.zero[h]); credit[h] = Ledger.r2(fwd[h] + itc.net[h]); });
   var so = dtGstSetoff_(tax, credit, p && p.toCgst), cash = {}, have = dtGstCash_(cx, rets), short = {}, total = 0;
   GST_HEADS_.forEach(function (h) { cash[h] = Ledger.r2(so.cash[h] + Math.max(0, books.rcm[h])); }); cash.interest = Ledger.r2(Math.max(0, dtNum_(p && p.interest))); cash.late_fee = Ledger.r2(Math.max(0, dtNum_(p && p.lateFee)));
@@ -399,7 +400,7 @@ function apiGstGet_(p, user) {
   var lines = Store.find('fin.gst2b_line', function (l) { return String(l.gstin) === cx.gstin; }), byId = {}; b.itc.list.forEach(function (x) { byId[x.id] = x; });
   var out2b = function (l) { var x = byId[l.journal_entry_id]; return { id: l.id, version: l.version, period: l.period, type: l.doc_type, gstin: l.supplier_gstin, name: l.supplier_name || '', no: l.doc_no, date: dtYmd_(l.doc_date), taxable: dtNum_(l.taxable), tax: dtGstTax_(l), available: dtBool_(l.itc_available), rcm: dtBool_(l.reverse_charge), how: l.how || '', claim: l.claim_period || '', note: l.note || '', bill: x ? { id: x.id, no: x.no, ours: x.ours, tax: x.tax, party: x.party } : null, fixed: !!l.claim_period && dtGstClosed_(b.rets[l.claim_period]) }; };
   var inOut = function (x) { return { id: x.id, no: x.no, ours: x.ours, party: x.party, gstin: x.gstin, date: x.date, month: x.month, taxable: x.taxable, tax: x.tax, blocked: x.blocked, rcm: x.rcm, kind: x.kind, claim: x.claim, source: dtJournalSource_(x.e) }; };
-  var open = b.itc.list.filter(function (x) { return !x.link && !x.rcm && x.month <= period; });
+  var open = b.itc.list.filter(function (x) { return !x.link && !x.rcm && !x.imp && x.month <= period; });
   var only = lines.filter(function (l) { return !l.journal_entry_id && l.period <= period && dtBool_(l.reverse_charge) === false; });
   return {
     q: { on: q.quarterly, close: q.close, months: q.all, due: dtGstDue_(cx, period, q), pmt: q.quarterly && q.close !== period ? dtGstPmt_(user, cx, period, q, b.rets) : null }, amend: Config.has('fin.gst_amendment') ? dtGstAmOut_(user, cx, period, b.rets) : null,

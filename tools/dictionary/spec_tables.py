@@ -1308,6 +1308,25 @@ t("purchase","po_promise","Delivery date promised by the vendor","D4","C4",True,
  "source|text|Y||staff,vendor|||",
  "entered_at|timestamptz|Y|||||",
 ])
+t("purchase","bill_of_entry","Bill of entry (goods imported)","D2","EXIM",True,True,"none","","branch",False,[
+ "boe_no|text|Y|||||Drop 19.89: the bill of entry number from customs",
+ "boe_date|date|Y|||||",
+ "port_code|text|Y|||||Six characters, e.g. INCOK1",
+ "purchase_order_id|uuid|Y|purchase.purchase_order||||The import order",
+ "goods_receipt_ids|jsonb|Y|||||The receipts the duty is for",
+ "assessable_value|numeric(18,2)|Y|||||In rupees, as on the bill of entry",
+ "basic_duty|numeric(18,2)||||||Basic customs duty",
+ "sws|numeric(18,2)||||||Social welfare surcharge",
+ "other_duty|numeric(18,2)||||||Any other duty that is a cost",
+ "igst|numeric(18,2)||||||IGST paid at customs: input credit",
+ "cess|numeric(18,2)||||||Compensation cess paid at customs: input credit",
+ "paid_by|text|Y||bank,broker|||From our bank, or by the customs broker who bills us",
+ "bank_account_id|uuid||mdm.bank_account||||",
+ "broker_party_id|uuid||mdm.party||||The customs broker, owed the duty",
+ "reference|text||||||Challan or ICEGATE reference",
+ "journal_entry_id|uuid||fin.journal_entry||||computed",
+ "status|text|Y||posted,cancelled|||",
+], unique="company_id,boe_no")
 t("purchase","dispatch_notice","Dispatch notice from a vendor","D4","C4",True,True,"none","","branch",False,[
  "purchase_order_id|uuid|Y|purchase.purchase_order||||Drop 19.88: the order the goods are for",
  "vendor_party_id|uuid|Y|mdm.party||||",
@@ -1991,6 +2010,7 @@ t("fin","journal_tax_line","Journal tax line","D2","C2",True,True,"fy","","compa
  "hsn_sac|varchar(8)||||||",
  "reverse_charge|boolean|Y|||||",
  "itc_eligibility|text|||eligible,ineligible,blocked|||Input tax only",
+ "imported|boolean||||||Drop 19.89: IGST paid at customs on goods imported (bill of entry): GSTR-3B 4(A)(1)",
 ])
 t("fin","open_item","Open item","D2","C1",True,True,"none","","company",False,[
  "party_id|uuid||mdm.party||||Empty only for employee items",

@@ -17,7 +17,7 @@ var CAPS_NAMES_ = [
   'name', 'legal_name', 'trade_name', 'display_name', 'full_name', 'first_name', 'middle_name', 'last_name', 'other_names', 'group_name',
   'requested_name', 'guest_name', 'buyer_name', 'vendor_name', 'supplier_name', 'contact_person', 'contact_name', 'holder_name',
   'emergency_name', 'emergency_relation', 'guardian_name', 'relationship', 'transporter_name', 'driver_name', 'driver', 'agency_name',
-  'organisation', 'lender', 'issuer', 'insurer', 'grantor', 'firm', 'authority', 'trainer', 'provider', 'witness', 'received_by',
+  'organisation', 'transporter', 'lender', 'issuer', 'insurer', 'grantor', 'firm', 'authority', 'trainer', 'provider', 'witness', 'received_by',
   'ok_by', 'got_by', 'deductor', 'bank_name', 'branch_name', 'drawn_on', 'designation', 'role_title', 'kra_title', 'title', 'label',
   'split_name', 'marketplace', 'channel', 'courier', 'thing', 'item', 'plan', 'uom',
   // addresses and places
@@ -64,7 +64,7 @@ var CAPS_KEEP_ = {
     'vendor_credit_note_no', 'transfer_no', 'recall_no', 'count_no', 'pick_no', 'adj_no', 'debit_no', 'lc_no', 'credit_no', 'receipt_no',
     'payment_no', 'freight_no', 'loan_no', 'inv_no', 'wo_no', 'job_no', 'pdc_no', 'rental_no', 'trip_no', 'move_no', 'kot_no', 'booking_no',
     'appt_no', 'visit_no', 'enrol_no', 'event_no', 'member_no', 'online_no', 'settle_no', 'lease_no', 'donation_no', 'cycle_no',
-    'requisition_no', 'candidate_no'],
+    'requisition_no', 'candidate_no', 'boe_no'],
   // e-mails, phones, logins, links and files
   contact: ['email', 'personal_email', 'work_email', 'primary_email', 'requested_email', 'sent_to', 'phone', 'primary_phone', 'requested_phone',
     'emergency_phone', 'buyer_phone', 'phone_e164', 'e164', 'login', 'deployment_url', 'documents_folder', 'logo_drive_file', 'drive_file',

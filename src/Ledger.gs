@@ -134,7 +134,7 @@ var Ledger = {
         var t = l.tax;
         tx.insert('fin.journal_tax_line', { journal_line_id: jl.id, tax_code_id: t.tax_code_id, component: t.component, direction: t.direction,
           taxable_value: Ledger.r2(t.taxable_value), rate: t.rate, tax_amount: Ledger.r2(l.debit || l.credit), place_of_supply: t.place_of_supply || '',
-          party_gstin: t.party_gstin || '', hsn_sac: t.hsn_sac || '', reverse_charge: !!t.reverse_charge });
+          party_gstin: t.party_gstin || '', hsn_sac: t.hsn_sac || '', reverse_charge: !!t.reverse_charge, imported: !!t.imported });
       }
       l._line = jl;
     });
