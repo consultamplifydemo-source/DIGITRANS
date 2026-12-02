@@ -122,6 +122,16 @@ function dtCapsRow_(full, obj, copy) {
   Object.keys(obj).forEach(function (k) { out[k] = cols[k] ? dtCapFirst_(obj[k]) : obj[k]; });
   return out;
 }
+/** Every live row (all companies, every year file): {table.column: [count, an example]} of values that should start with a capital and do not. */
+function dtCapsScan_() {
+  var out = {}, dd = Config.dd();
+  Store.acrossCompanies(function () { Object.keys(dd.tables).forEach(function (full) {
+    var cols = Object.keys(dtCapsCols_(full)); if (!cols.length) return;
+    var rows; try { rows = Store.all(full, true); } catch (e) { return; }
+    rows.forEach(function (r) { cols.forEach(function (c) { var v = r[c]; if (typeof v === 'string' && dtCapFirst_(v) !== v) { var k = full + '.' + c; out[k] = out[k] || [0, v.slice(0, 40)]; out[k][0]++; } }); });
+  }); });
+  return out;
+}
 /** Upgrade step 61: old rows in step, in every file of the schema (main, years, archive), one write per tab that changed. */
 function dtCapsExisting_(ctx, log) {
   var files = dtReadTab_(Config.configSS().getSheetByName('files')).rows, dd = Config.dd(), n = 0, tabs = 0, start = Date.now();

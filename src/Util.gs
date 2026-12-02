@@ -44,6 +44,7 @@ function healthCheck() {
       HEALTH_SERIES_.forEach(function (d) { var x = Store.find('mdm.number_series', function (n) { return n.document_type === d && n.company_id === co.id && !n.deleted_at; })[0]; ser[d] = x ? x.pattern || x.prefix || 'yes' : 'MISSING'; });
       out.companies.push({ name: co.trade_name || co.legal_name || co.id, settings: st, ledgers: led, series: ser });
     });
+    out.smallLetters = typeof dtCapsScan_ === 'function' ? dtCapsScan_() : null;   // Drop 19.80: text that should start with a capital and does not
     out.jobs = Store.all('cfg.job_state').map(function (j) { return { job: j.job, at: j.last_run_at ? Utilities.formatDate(new Date(j.last_run_at), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm') : '', result: String(j.last_result || '').slice(0, 160) }; }).sort(function (a, b) { return a.job < b.job ? -1 : 1; });
   });
   try { console.log(JSON.stringify(out, null, 1)); } catch (e) {}   // run from the editor: the result is in the execution log

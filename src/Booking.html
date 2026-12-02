@@ -294,12 +294,14 @@ function copyLink() { try { navigator.clipboard.writeText(S.sent.statusUrl).then
 
 /* Drop 19.80: a phone's keyboard starts typed text with a capital (the server capitalises it anyway, Caps.gs); codes, numbers,
    e-mails, phones and logins keep their own keyboard */
-var CAPS_FIELD_SKIP_ = /code|gstin|pan|ifsc|email|e_mail|login|url|link|phone|mobile|pin|pass|secret|otp|barcode|hsn|_no$|^no$|uan|esic|upi|token|vehicle|batch|lot|serial/i;
+var CAPS_FIELD_SKIP_ = ['code', 'codes', 'gstin', 'pan', 'ifsc', 'email', 'mail', 'login', 'url', 'link', 'phone', 'mobile', 'tel', 'pin', 'pass', 'password', 'secret', 'otp', 'totp',
+  'barcode', 'barcodes', 'hsn', 'sac', 'no', 'nos', 'ref', 'reference', 'registration', 'reg', 'challan', 'uan', 'esic', 'upi', 'token', 'vehicle', 'batch', 'lot', 'serial',
+  'awb', 'folio', 'irn', 'ack', 'utr', 'cheque', 'instrument', 'account', 'cin', 'llpin', 'udyam', 'tan', 'evidence', 'qty', 'quantity'];   // whole words of the field's id, name and autocomplete
 function capsField(e) {
   var x = e.target; if (!x || x.hasAttribute('autocapitalize')) return;
   if (!(x.tagName === 'TEXTAREA' || (x.tagName === 'INPUT' && ['', 'text', 'search'].indexOf((x.getAttribute('type') || '').toLowerCase()) >= 0))) return;
   if (['numeric', 'decimal', 'tel', 'email', 'url'].indexOf((x.getAttribute('inputmode') || '').toLowerCase()) >= 0) return;
-  if (CAPS_FIELD_SKIP_.test((x.id || '') + ' ' + (x.getAttribute('data-f') || '') + ' ' + (x.getAttribute('autocomplete') || ''))) return;
+  if (((x.id || '') + ' ' + (x.getAttribute('data-f') || '') + ' ' + (x.getAttribute('autocomplete') || '')).toLowerCase().split(/[^a-z]+/).some(function (w) { return CAPS_FIELD_SKIP_.indexOf(w) >= 0; })) return;
   x.setAttribute('autocapitalize', 'sentences');
 }
 document.addEventListener('focusin', capsField, true);

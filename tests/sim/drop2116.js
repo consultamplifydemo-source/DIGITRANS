@@ -38,6 +38,7 @@ const uikit = require('./uikit.js');
   const renew = dtYmd_(new Date(dtDay_().getTime() + 20 * 864e5));
   ok(api('lend.policySave', { no: 'HL-5501', partyId: s.cust.partyId, insurer: 'Star Health', kind: 'health', premium: 18000, sum: 500000, pct: 15, start: '2025-12-19', renew }, tok.exec), 'pol');
   check('the same policy twice is refused', !api('lend.policySave', { no: 'HL-5501', partyId: s.cust.partyId, insurer: 'Star Health', kind: 'health', premium: 1, start: '2025-12-19', renew }, tok.exec).ok);
+  check('the same policy typed in small letters is refused too (Drop 19.80: the insurer is saved with a capital)', !api('lend.policySave', { no: 'HL-5501', partyId: s.cust.partyId, insurer: 'star health', kind: 'health', premium: 1, start: '2025-12-19', renew }, tok.exec).ok);
   let n = dtLendNightly_(user);
   check('the night tells the policy once', /1 renewals told/.test(n) && /0 renewals told/.test(dtLendNightly_(user)), n);
   at('2026-12-06'); Store._memo = {};

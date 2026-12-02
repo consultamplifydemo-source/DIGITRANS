@@ -66,10 +66,14 @@ check('pass 3: the public booking page: name and note capitalised, e-mail and ph
 // an old row written before this drop is brought in step by upgrade step 61, once
 const old = Utilities.getUuid(), co = Store.all('mdm.company')[0].id;
 Tx._raw('mdm.party', [{ id: old, company_id: co, name: 'old trader', legal_name: 'old trader pvt ltd', party_type: 'company', status: 'active', version: 1 }]); Store.forget('mdm.party');
+let sc = dtCapsScan_();
+check('pass 6: the data scan finds an old row in small letters', sc['mdm.party.name'] && sc['mdm.party.name'][0] >= 1 && sc['mdm.party.name'][1] === 'old trader', sc);
 const log = []; const n1 = dtCapsExisting_({ userId: '' }, log); Store.forget('mdm.party');
 const op = Store.get('mdm.party', old);
 check('pass 3: upgrade step 61 brings old rows in step (version raised)', op.name === 'Old trader' && op.legal_name === 'Old trader pvt ltd' && Number(op.version) === 2 && n1 >= 1 && /Capital first letters/.test(log.join(' ')), [op.name, op.legal_name, op.version, log]);
 check('pass 3: a second run changes nothing', dtCapsExisting_({ userId: '' }, []) === 0);
+sc = dtCapsScan_();
+check('pass 6: after step 61 the scan finds nothing in any table', Object.keys(sc).length === 0, sc);
 check('pass 3: the edit log, notices and save records are never touched (the edit log is a hash chain)', ['wf.audit_log', 'wf.notification', 'cfg.tx_log'].every(f => !Object.keys(dtCapsCols_(f)).length));
 const chain = dtAuditChain_();
 check('pass 3: the edit-log chain is whole after old rows were brought in step', chain.valid, chain);

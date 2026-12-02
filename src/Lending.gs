@@ -67,7 +67,7 @@ function apiLendPolicySave_(p, user) {
   if (['life', 'health', 'motor', 'property', 'other'].indexOf(p.kind) < 0) errs.push({ field: 'kind', message: 'Pick one' });
   if (!(dtPrNo_(p.premium) > 0)) errs.push({ field: 'premium', message: 'Enter the premium' });
   var a = dtDateIn_(p.start), r = dtDateIn_(p.renew); if (!a || a === 'bad') errs.push({ field: 'start', message: 'Pick a date' }); if (!r || r === 'bad' || (a && a !== 'bad' && r <= a)) errs.push({ field: 'renew', message: 'After the start' });
-  var no = String(p.no || '').trim(); if (no && Store.find('ops.policy', function (q) { return q.company_id === user.companyId && q.insurer === String(p.insurer).trim() && q.policy_no === no && q.id !== (x && x.id); }).length) errs.push({ field: 'no', message: 'This policy is in the register already' });
+  var no = String(p.no || '').trim(); if (no && Store.find('ops.policy', function (q) { return q.company_id === user.companyId && String(q.insurer).toLowerCase() === String(p.insurer).trim().toLowerCase() && q.policy_no === no && q.id !== (x && x.id); }).length) errs.push({ field: 'no', message: 'This policy is in the register already' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var row = { policy_no: no, holder_party_id: p.partyId, insurer: String(p.insurer).trim(), kind: p.kind, premium: Ledger.r2(dtPrNo_(p.premium)), sum_insured: p.sum ? Ledger.r2(dtPrNo_(p.sum)) : '', start_on: a, renew_on: r, commission_pct: p.pct ? dtPrNo_(p.pct) : '', note: String(p.note || '').trim(), status: ['renewed', 'lapsed'].indexOf(p.status) >= 0 ? p.status : 'active' };
   var from = p.renewOf ? Store.get('ops.policy', p.renewOf) : null;
