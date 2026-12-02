@@ -507,6 +507,17 @@ document.addEventListener('keydown', function (e) {
   else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); pinKey('del'); }
   else if (e.key === 'Enter') { e.preventDefault(); pinKey('ok'); }
 });
+/* Drop 19.80: a phone's keyboard starts typed text with a capital (the server capitalises it anyway, Caps.gs); codes, numbers,
+   e-mails, phones and logins keep their own keyboard */
+var CAPS_FIELD_SKIP_ = /code|gstin|pan|ifsc|email|e_mail|login|url|link|phone|mobile|pin|pass|secret|otp|barcode|hsn|_no$|^no$|uan|esic|upi|token|vehicle|batch|lot|serial/i;
+function capsField(e) {
+  var x = e.target; if (!x || x.hasAttribute('autocapitalize')) return;
+  if (!(x.tagName === 'TEXTAREA' || (x.tagName === 'INPUT' && ['', 'text', 'search'].indexOf((x.getAttribute('type') || '').toLowerCase()) >= 0))) return;
+  if (['numeric', 'decimal', 'tel', 'email', 'url'].indexOf((x.getAttribute('inputmode') || '').toLowerCase()) >= 0) return;
+  if (CAPS_FIELD_SKIP_.test((x.id || '') + ' ' + (x.getAttribute('data-f') || '') + ' ' + (x.getAttribute('autocomplete') || ''))) return;
+  x.setAttribute('autocapitalize', 'sentences');
+}
+document.addEventListener('focusin', capsField, true);
 document.addEventListener('paste', function (e) {
   if ((S.page !== 'signin' && S.page !== 'change') || (e.target && e.target.tagName === 'INPUT')) return;
   var x = ((e.clipboardData && e.clipboardData.getData('text')) || '').replace(/\D/g, '').slice(0, 6);
@@ -2284,10 +2295,10 @@ PAGES.poView = function () {
     '<div class="bill po">' +
       '<div class="billhead"><b>' + esc(o.company.name) + '</b><span>' + esc(o.company.addr) + '</span>' + (o.company.gstin ? '<span>GSTIN ' + esc(o.company.gstin) + '</span>' : '') + '</div>' +
       '<h2 style="text-align:center;margin:8px 0">' + esc(T('opt.purchase_order', 'Purchase order').toUpperCase()) + '</h2>' +
-      '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><span><b>' + esc(o.no) + '</b><br>' + fdate(o.date) + '</span>' + stChip(o.status) + '</div>' +
+      '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><span><b>' + esc(o.no) + '</b><br>' + fdate(o.date) + '</span>' + stChip(o.status) + '<span id="po_qr" style="width:72px"></span></div>' +
       '<div><b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc([o.vendorAddr.address_line1, o.vendorAddr.city].filter(Boolean).join(', ')) + (o.vendorGstin ? ' · GSTIN ' + esc(o.vendorGstin) : '') + '</span></div>' +
       '<table class="bt"><thead><tr><th>' + esc(I('item').caption) + '</th><th>' + esc(T('field.qty', 'Qty')) + '</th><th>' + esc(T('field.rate', 'Rate')) + '</th><th>' + esc(T('field.amount', 'Amount')) + '</th></tr></thead><tbody>' +
-        o.lines.map(function (l) { return '<tr><td>' + esc(l.item) + '<br><small>HSN ' + esc(l.hsn || '') + ' · GST ' + l.gst + '%' + (l.accepted || l.rejected ? ' · ' + esc(T('field.accepted', 'Accepted')) + ' ' + l.accepted + (l.rejected ? ', ' + esc(T('field.rejected', 'Rejected')) + ' ' + l.rejected : '') : '') + '</small></td><td>' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? '<br><small>= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + '</small>' : '') + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, l.fxNet)) : money(l.net)) + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, r2(l.qty * l.fxNet))) : money(l.amount)) + '</td></tr>'; }).join('') +
+        o.lines.map(function (l) { return '<tr><td>' + esc(l.item) + vpPromised(l) + '<br><small>HSN ' + esc(l.hsn || '') + ' · GST ' + l.gst + '%' + (l.accepted || l.rejected ? ' · ' + esc(T('field.accepted', 'Accepted')) + ' ' + l.accepted + (l.rejected ? ', ' + esc(T('field.rejected', 'Rejected')) + ' ' + l.rejected : '') : '') + '</small></td><td>' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? '<br><small>= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + '</small>' : '') + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, l.fxNet)) : money(l.net)) + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, r2(l.qty * l.fxNet))) : money(l.amount)) + '</td></tr>'; }).join('') +
       '</tbody></table>' + (o.currency ? '<div class="sum"><span class="big">' + esc(o.currency) + '</span><span class="big">' + esc(fxMoney(o.currency, o.fxTotal)) + '</span><span>@ ' + o.fxRate + '</span><b>' + money(o.total) + '</b></div>' : sumCard(o.taxable, o.tax, o.total)) +
       (o.term ? '<span class="muted">' + esc(T('field.payment_term', 'Payment term')) + ': ' + esc(o.term) + '</span>' : '') + (o.expected ? '<span class="muted"> · ' + esc(T('field.expected', 'Expected on')) + ' ' + fdate(o.expected) + '</span>' : '') +
     '</div>' +
@@ -2296,7 +2307,7 @@ PAGES.poView = function () {
     (['approved', 'part_received', 'received'].indexOf(o.status) >= 0 ? '<div class="card noprint"><div class="row wrap">' +
       '<span class="grow">' + (o.amendmentNo ? '<span class="chip">' + esc(T('action.amend', 'Amend')) + ' ' + o.amendmentNo + '</span> ' : '') +
         (o.sentAt ? '<span class="chip on">' + ms('send', 'font-size:16px') + ' ' + esc(o.sentMethod) + ' · ' + fdate(o.sentAt) + '</span> ' : '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('msg.not_sent', 'Not sent yet')) + '</span> ') +
-        (o.ackOn ? '<span class="chip on">' + ms('done_all', 'font-size:16px') + ' ' + esc(o.ackRef || '') + ' · ' + fdate(o.ackOn) + '</span>' : '') + '</span></div>' +
+        (o.ackOn ? '<span class="chip on">' + ms('done_all', 'font-size:16px') + ' ' + esc(o.ackRef || '') + ' · ' + fdate(o.ackOn) + (o.ackBy === 'vendor' ? ' · ' + esc(T('vp.by_vendor', 'by the vendor')) : '') + '</span>' + (o.ackNote ? '<br><span class="muted">' + esc(o.ackNote) + '</span>' : '') : '') + '</span></div>' +
       (d.canCreate && o.status !== 'received' ? '<div class="row wrap">' + (!o.sentAt ? '<button class="btn grow" onclick="poDispatch()">' + ms('send') + esc(T('action.dispatch', 'Mark as sent')) + '</button>' : '') +
         (!o.ackOn ? '<button class="btn ghost grow" onclick="poAck()">' + ms('done_all') + esc(T('action.vendor_ack', 'Vendor acknowledged')) + '</button>' : '') +
         '<button class="btn ghost grow" onclick="poFollow()">' + ms('support_agent') + esc(T('action.follow_up', 'Log a follow-up')) + '</button>' +
@@ -2311,6 +2322,7 @@ PAGES.poView = function () {
     '<div class="row noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' +
     (d.canCancel && ['draft', 'awaiting_approval', 'approved'].indexOf(o.status) >= 0 && !o.lines.some(function (l) { return l.received; }) ? '<button class="btn ghost grow" onclick="poAct(\'po.cancel\')">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') +
     (d.canShortClose && ['part_received'].indexOf(o.status) >= 0 ? '<button class="btn ghost grow" onclick="poAct(\'po.shortClose\')">' + ms('block') + esc(T('action.short_close', 'Close short')) + '</button>' : '') + '</div></main>';
+  if (['approved', 'part_received'].indexOf(o.status) >= 0) withQr(function () { var q = $('#po_qr'); if (q && S.po && S.po.order.id === o.id) q.innerHTML = qrSvg('DT:O:' + o.id).replace('<svg ', '<svg width="72" height="72" '); });   // Drop 19.79: scanned at the gate
 };
 function poAct(action) { var o = S.po.order, why = ask(T('field.reason', 'Why')); if (why === null) return; call(action, { id: o.id, version: o.version, reason: why }, function (d) { S.po = d; PAGES.poView(); }); }
 
@@ -2320,8 +2332,8 @@ PAGES.receive = function () { call('grn.pending', {}, function (rows) { S.grn = 
 /* ---------- supplier bills ---------- */
 PAGES.pbills = function () {
   var canMake = S.me && S.me.can && S.me.can.pbill;
-  $('#app').innerHTML = bar(I('supplier_bill').caption, 'request_quote', true) + '<main><div id="icbills"></div><div id="pbpend"></div>' + searchBar('pbq', 'debounce(loadPBills)') + '<div class="chips" role="group"><button class="' + (S.pbOver ? '' : 'on') + '" onclick="S.pbOver=false;PAGES.pbills()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.pbOver ? 'on' : '') + '" onclick="S.pbOver=true;PAGES.pbills()">' + ms('schedule', 'font-size:20px') + esc(T('bl.overdue', 'Overdue')) + '</button></div>' + archToggle('pbArch', 'loadPBills()') + '<div class="card list" id="pblist"><span class="muted">…</span></div></main>';
-  loadPBills(); loadIcBills();
+  $('#app').innerHTML = bar(I('supplier_bill').caption, 'request_quote', true) + '<main><div id="vinvs"></div><div id="icbills"></div><div id="pbpend"></div>' + searchBar('pbq', 'debounce(loadPBills)') + '<div class="chips" role="group"><button class="' + (S.pbOver ? '' : 'on') + '" onclick="S.pbOver=false;PAGES.pbills()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.pbOver ? 'on' : '') + '" onclick="S.pbOver=true;PAGES.pbills()">' + ms('schedule', 'font-size:20px') + esc(T('bl.overdue', 'Overdue')) + '</button></div>' + archToggle('pbArch', 'loadPBills()') + '<div class="card list" id="pblist"><span class="muted">…</span></div></main>';
+  loadPBills(); loadIcBills(); vinvLoad();
   call('pbills.pending', {}, function (rows) {
     S.pbp = rows;
     $('#pbpend').innerHTML = rows.length ? '<div class="card list"><b class="row">' + ms('pending_actions', 'color:#B45309') + esc(T('field.to_bill', 'Received, bill not entered')) + '</b>' + rows.map(function (o, i) {
@@ -2339,6 +2351,62 @@ function loadPBills() {
   });
 }
 function newPBill(i) { S.pbNew = S.pbp[i]; go('pbillForm'); }
+/* ---------------------------------------------------------------- Drop 19.78: the vendor portal, staff side */
+function vpFromVendor(q) { return q.source === 'vendor' ? ' <span class="chip" style="background:#E8F0FE;color:#1A4D8F">' + ms('cloud_upload', 'font-size:14px') + esc(T('vp.from_vendor', 'From the vendor')) + (q.revision ? ' · ' + esc(T('vp.revision', 'changed')) + ' ' + q.revision : '') + '</span>' : ''; }
+function vpSealedCard(x) {
+  var sq = x.sealedQuotes || []; if (!sq.length) return '';
+  return '<div class="card sealed"><b class="row">' + ms('lock', 'color:#5B2C83') + esc(T('vp.sealed_until', 'Quotes sealed until')) + ' ' + fdate(x.sealedUntil || x.replyBy) + '</b><span class="muted">' + esc(T('vp.sealed_hint', 'Their figures open the day after the reply-by date; nobody sees them before.')) + '</span><div class="list">' +
+    sq.map(function (q) { return '<div class="item"><span class="grow"><b>' + esc(q.vendor) + '</b><br><span class="muted">' + fdate(q.submittedAt) + '</span></span>' + vpFromVendor(q) + '</div>'; }).join('') + '</div></div>';
+}
+function vpPortalCard(d) {
+  var pt = d.portal; if (!pt) return '';
+  return '<div class="card"><b class="row">' + ms('language') + esc(T('vp.portal', 'Vendor portal')) + '</b><span class="muted">' + (pt.expires ? esc(T('vp.link_until', 'Link works until')) + ' ' + fdate(pt.expires) + (pt.lastSeen ? ' · ' + esc(T('vp.last_seen', 'Last opened')) + ' ' + fdate(pt.lastSeen) : '') : esc(T('vp.no_link', 'No link sent yet'))) + '</span>' +
+    (pt.can ? '<button class="btn ghost" id="vp_link" onclick="vpMakeLink(\'' + d.partyId + '\')">' + ms('link') + esc(pt.expires ? T('vp.new_link', 'Make a new link (the old one stops)') : T('vp.make_link', 'Make a portal link')) + '</button>' : '') + '</div>';
+}
+function vpPromised(l) {
+  if (!l.promised) return '';
+  var late = l.delivery && l.promised > String(l.delivery).slice(0, 10);
+  return ' <span class="chip" style="' + (late ? 'background:#FDE8E8;color:#9A3412' : 'background:#E8F0FE;color:#1A4D8F') + '" title="' + esc((l.promises || []).map(function (x) { return fdate(x.on) + (x.note ? ': ' + x.note : ''); }).join(' · ')) + '">' + ms('event', 'font-size:14px') + esc(T('vp.promised', 'Promised')) + ' ' + fdate(l.promised) + ((l.promises || []).length > 1 ? ' (' + l.promises.length + ')' : '') + '</span>';
+}
+function vpRegisterLink() {
+  if (!confirm(T('vp.register_q', 'A new registration link stops the one sent before. Make it?'))) return;
+  call('vendors.registerLink', {}, function (x) {
+    openModal(T('vp.register_link', 'Link for new vendors to register'), 'how_to_reg', (x.on ? '' : '<div class="banner bad">' + ms('error') + '<span>' + esc(T('vp.register_off', 'Registration is switched off in Settings › purchase: the link works once it is on.')) + '</span></div>') +
+      '<textarea readonly style="width:100%;min-height:96px">' + esc(x.url) + '</textarea>');
+  });
+}
+function vpMakeLink(partyId) {
+  if (S.vd.portal && S.vd.portal.expires && !confirm(T('vp.replace_q', 'The link the vendor has now will stop working. Make a new one?'))) return;
+  call('vendors.portalLink', { partyId: partyId }, function (x) {
+    var ph = String(S.vd.phone || '').replace(/\D/g, ''), msg = T('vp.wa_text', 'Our vendor portal: reply to RFQs, acknowledge orders and send your bills here') + ': ' + x.url;
+    openModal(T('vp.portal', 'Vendor portal'), 'link', '<p class="muted">' + esc(T('vp.link_once', 'Send this link to the vendor now; it is shown only this once.')) + '</p><textarea readonly style="width:100%;min-height:96px">' + esc(x.url) + '</textarea>' +
+      '<div class="row wrap">' + (ph ? '<a class="btn" target="_blank" href="https://wa.me/' + (ph.length === 10 ? '91' + ph : ph) + '?text=' + encodeURIComponent(msg) + '">' + ms('chat') + esc(T('vp.whatsapp', 'Send on WhatsApp')) + '</a>' : '') +
+      '<button class="btn ghost" onclick="navigator.clipboard && navigator.clipboard.writeText(' + esc(JSON.stringify(x.url)) + ');toast(T(\'msg.copied\', \'Copied\'))">' + ms('content_copy') + esc(T('vp.copy', 'Copy the link')) + '</button></div>');
+    openVendor(partyId);
+  });
+}
+function vinvLoad() {
+  call('vinv.list', {}, function (d) {
+    S.vinv = d.rows; var el = $('#vinvs'); if (!el) return;
+    el.innerHTML = d.rows.length ? '<div class="card list"><b class="row">' + ms('cloud_upload', 'color:#1A4D8F') + esc(T('vp.inbox', 'Bills from vendors (vendor portal)')) + '</b>' + d.rows.map(function (x, i) {
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow"><b>' + esc(x.vendor) + '</b> · ' + esc(x.invoiceNo) + '<br><span class="muted">' + fdate(x.date) + (x.orderNo ? ' · ' + esc(x.orderNo) : '') + ' · ' + money(x.total) + (x.note ? ' · ' + esc(x.note) : '') + '</span></span>' +
+        '<button class="mini" onclick="vinvFile(\'' + x.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('vp.open_file', 'Open the bill')) + '</button>' +
+        (x.orderId ? '<button class="mini" onclick="vinvTake(' + i + ')">' + ms('request_quote', 'font-size:18px') + esc(T('vp.make_bill', 'Make the supplier bill')) + '</button>' : '') +
+        '<button class="mini" data-vinv-decline="' + x.id + '" onclick="vinvDecline(' + i + ')">' + ms('block', 'font-size:18px;color:#9A3412') + esc(T('vp.turn_down', 'Turn down')) + '</button></div>';
+    }).join('') + '</div>' : '';
+  }, function () {});
+}
+function vinvFile(id) { call('vinv.file', { id: id }, function (f) { var a = document.createElement('a'); a.href = f.dataUrl; a.download = f.name; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); }); }
+function vinvDecline(i) { var x = S.vinv[i], why = prompt(T('vp.decline_q', 'Why? The vendor sees this.'), ''); if (!why) return; call('vinv.decline', { id: x.id, version: x.version, reason: why }, function () { toast(T('vp.declined', 'Turned down: the vendor sees why'), 'block'); vinvLoad(); }); }
+function vinvTake(i) {
+  var x = S.vinv[i];
+  call('pbills.pending', {}, function (rows) {
+    var o = rows.filter(function (r) { return r.id === x.orderId; })[0];
+    if (!o) { toast(T('vp.no_receipt', 'Nothing received on this order yet: the bill can be made once the goods are received'), 'error'); return; }
+    S.pbNew = Object.assign({}, o, { vendorInvoiceId: x.id, vendorBillNo: x.invoiceNo, vendorBillDate: x.date }); go('pbillForm');
+  });
+}
+
 /** Drop 8.6.3: bills group companies in this DigiTrans sent us; each waits for our Accounts. */
 function loadIcBills() {
   call('ic.bills', { status: 'waiting' }, function (d) {
@@ -2370,7 +2438,8 @@ function icDoDecline() {
 PAGES.pbillForm = function () {
   var o = S.pbNew;
   $('#app').innerHTML = bar(o.vendor, 'request_quote', true) + '<main><div class="card"><span class="muted">' + esc(o.no) + '</span>' +
-    fld('pb_no', T('field.vendor_bill_no', "Vendor's bill number"), '', '', 'vendor_bill_no') + fld('pb_date', T('field.vendor_bill_date', "Vendor's bill date"), isoDay(new Date()), ' type="date"', 'vendor_bill_date') +
+    (o.vendorInvoiceId ? '<div class="banner">' + ms('cloud_upload') + '<span>' + esc(T('vp.from_upload', 'From the bill the vendor uploaded')) + ' · <a href="#" onclick="vinvFile(\'' + o.vendorInvoiceId + '\');return false">' + esc(T('vp.open_file', 'Open the bill')) + '</a></span></div>' : '') +
+    fld('pb_no', T('field.vendor_bill_no', "Vendor's bill number"), o.vendorBillNo || '', '', 'vendor_bill_no') + fld('pb_date', T('field.vendor_bill_date', "Vendor's bill date"), o.vendorBillDate || isoDay(new Date()), ' type="date"', 'vendor_bill_date') +
     (o.currency ? fld('pb_fx', fxT('bill_rate', "Rupees for one, on the bill's day") + ' · ' + o.currency, o.fxRate || '', ' inputmode="decimal"', 'fx_rate') : fld('pb_gst', 'GSTIN', o.vendorGstin, ' autocapitalize="characters"', 'vendor_gstin')) + '</div>' +
     '<div class="card"><b>' + esc(T('field.as_billed', 'As on the bill')) + '</b>' + o.lines.map(function (l, j) {
       return '<div class="line" data-f="bl' + j + '"><b>' + esc(l.item) + '</b><span class="muted">' + esc(T('field.accepted', 'Accepted')) + ' ' + l.qty + ' ' + esc(l.uom) + ' @ ' + (o.currency ? esc(fxMoney(o.currency, l.rate)) : money(l.rate)) + (o.currency ? '' : ' · GST ' + l.gst + '%') + '</span>' +
@@ -2382,7 +2451,7 @@ PAGES.pbillForm = function () {
 function savePBill() {
   var o = S.pbNew;
   (function () {
-    call('pbills.create', { poId: o.id, vendor_bill_no: v('pb_no'), vendor_bill_date: v('pb_date'), vendor_gstin: $('#pb_gst') ? v('pb_gst') : '', fx_rate: $('#pb_fx') ? v('pb_fx') : '',
+    call('pbills.create', { poId: o.id, vendorInvoiceId: o.vendorInvoiceId || '', vendor_bill_no: v('pb_no'), vendor_bill_date: v('pb_date'), vendor_gstin: $('#pb_gst') ? v('pb_gst') : '', fx_rate: $('#pb_fx') ? v('pb_fx') : '',
       lines: o.lines.map(function (l, j) { return { poLineId: l.poLineId, qty: Number(v('bq' + j)) || 0, rate: v('br' + j) }; }) }, function (b) {
       S.pb = b; toast(b.status === 'posted' ? T('opt.posted', 'Posted') : T('msg.bill_on_hold', 'On hold'), b.status === 'posted' ? 'check_circle' : 'pan_tool'); S.stack.pop(); go('pbillView');
     });
@@ -2797,7 +2866,7 @@ function openRfq(id) {
     call('requests.get', { id: S.rfqNew.requestId }, function (r) { S.rfq.request = r.request; call('po.get', {}, function (d) { S.rfqVendors = d.vendors.filter(function (z) { return ['active', 'watch'].indexOf(z.status) >= 0; }); S.rfqEnf = !!d.enforceVendorItems; S.rfqLinks = viLinks(d.vendorItems); go('rfqView'); }); });
     return;
   }
-  call('rfq.get', { id: id }, function (d) { S.rfq = d; S.rfqVendors = d.allVendors; S.rfqEnf = !!d.enforceVendorItems; S.rfqLinks = viLinks(d.vendorItems); S.rfq.ticks = {}; d.vendors.forEach(function (x) { S.rfq.ticks[x.id] = true; }); go('rfqView'); });
+  call('rfq.get', { id: id }, function (d) { d.sealedQuotes = d.quotes.filter(function (q) { return q.sealed; }); d.quotes = d.quotes.filter(function (q) { return !q.sealed; }); S.rfq = d; S.rfqVendors = d.allVendors; S.rfqEnf = !!d.enforceVendorItems; S.rfqLinks = viLinks(d.vendorItems); S.rfq.ticks = {}; d.vendors.forEach(function (x) { S.rfq.ticks[x.id] = true; }); go('rfqView'); });
 }
 /** Drop 19.68: the vendors to invite; with the check on, those linked to at least one item of the request (ticked ones stay), with n/m items. */
 function rfqVendorList(x) {
@@ -2830,11 +2899,12 @@ PAGES.rfqView = function () {
     (x.terms ? '<p><b>' + esc(T('field.terms_short', 'Terms')) + ':</b> ' + esc(x.terms) + '</p>' : '') + '<p>' + esc(T('field.reply_by', 'Quotes due by')) + ' <b>' + fdate(x.replyBy) + '</b></p></div>' +
     '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>';
   // comparative statement
+  html += vpSealedCard(x);   // Drop 19.78
   html += (x.quotes.length ? '<button class="btn noprint" onclick="evOpen(S.rfq.id)">' + ms('balance') + esc(T('ev.title', 'Compare and choose')) + '</button>' : '') + '<div class="card noprint"><b class="row">' + ms('compare_arrows') + esc(T('field.comparative', 'Comparison by landed cost')) + '</b>' +
     (x.quotes.length ? '<div style="overflow-x:auto"><table class="bt"><thead><tr><th>' + esc(T('field.vendor', 'Vendor')) + '</th>' + x.request.lines.filter(function (l) { return x.quotes.some(function (q) { return q.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { return '<th>' + esc(l.item) + '</th>'; }).join('') + '<th>' + esc(T('field.freight', 'Freight')) + '</th><th>' + esc(T('field.landed', 'Landed')) + '</th>' + (x.quotes.some(function (q) { return q.score; }) ? '<th>' + esc(T('rfq.secondary', 'Secondary score')) + '</th>' : '') + '<th></th></tr></thead><tbody>' +
       x.quotes.slice().sort(function (a, b) { return a.landed - b.landed; }).map(function (q) {
         var qi = x.quotes.indexOf(q);
-        return '<tr' + (q.lowest ? ' style="background:#E5F2E3"' : '') + '><td><b>' + esc(q.vendor) + '</b>' + (q.status === 'chosen' ? ' ' + stChip('chosen') : '') + '</td>' +
+        return '<tr' + (q.lowest ? ' style="background:#E5F2E3"' : '') + '><td><b>' + esc(q.vendor) + '</b>' + (q.status === 'chosen' ? ' ' + stChip('chosen') : '') + vpFromVendor(q) + '</td>' +
           x.request.lines.filter(function (l) { return x.quotes.some(function (qq) { return qq.lines.some(function (ql) { return ql.request_line_id === l.id; }); }); }).map(function (l) { var ql = q.lines.filter(function (y) { return y.request_line_id === l.id; })[0]; return '<td>' + (ql ? qRate(q, ql) + (ql.discount_pct ? ' −' + ql.discount_pct + '%' : '') : '—') + '</td>'; }).join('') +
           '<td>' + money(q.freight) + '</td><td><b>' + money(q.landed) + '</b></td>' + (x.quotes.some(function (z) { return z.score; }) ? '<td>' + esc(qScore(q.score)) + '<br><span class="muted" style="font-size:var(--fs-xs)">' + esc(qParts(q.score)) + '</span></td>' : '') + '<td>' + (open ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(T('action.award', 'Award')) + ' ' + esc(q.vendor) + '" title="' + esc(T('action.award', 'Award')) + '" onclick="awardRfq(' + qi + ')">' + ms('emoji_events') + '</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div><span class="muted">' + ms('emoji_events', 'font-size:16px') + ' ' + esc(T('action.award', 'Award')) + '</span>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') +
@@ -2961,7 +3031,7 @@ PAGES.vendors = function () {
   S.vFilter = S.vFilter || '';
   $('#app').innerHTML = bar(I('vendors').caption, 'storefront', true) + '<main><div class="chips" role="group" style="overflow-x:auto;flex-wrap:nowrap">' +
     VENDOR_FILTERS.map(function (f) { return '<button class="' + (S.vFilter === f[0] ? 'on' : '') + '" onclick="S.vFilter=\'' + f[0] + '\';PAGES.vendors()">' + ms(f[1], 'font-size:18px') + esc(f[0] ? opt(f[0]) : T('filter.all', 'All')) + '</button>'; }).join('') +
-    '</div><div class="card list" id="vlist"><span class="muted">…</span></div></main>';
+    '</div><div class="card list" id="vlist"><span class="muted">…</span></div>' + '<button class="btn ghost" id="vr_link" onclick="vpRegisterLink()">' + ms('how_to_reg') + esc(T('vp.register_link', 'Link for new vendors to register')) + '</button></main>';
   call('vendors.list', { status: S.vFilter }, function (rows) {
     $('#vlist').innerHTML = rows.length ? rows.map(function (x) { return rowBtn('openVendor(\'' + x.partyId + '\')', 'storefront', '#FCEBDD', '#8A3B0B', '<b>' + esc(x.name) + '</b><br>' + stChip(x.status) + (x.verified ? '' : ' <span class="chip">' + esc(opt('unverified')) + '</span>') + (x.rating != null ? ' <span class="chip" title="' + esc(T('ev.vendor', 'Vendor rating') + ' ' + x.ratedFor) + '">' + ms('star', 'font-size:16px') + x.rating + '</span>' : '') + (x.docsDue ? ' <span class="chip" style="background:#FFF4E0;color:#8A4B06">' + ms('description', 'font-size:16px') + ' ' + x.docsDue + '</span>' : ''), ''); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
@@ -2975,6 +3045,7 @@ PAGES.vendorView = function () {
     (!d.verified ? '<div class="banner">' + ms('hourglass_top', 'font-size:24px') + '<span>Waiting for Accounts to verify (GST, PAN)</span></div>' : '') +
     (d.steps.length ? '<div class="row wrap">' + d.steps.map(function (s) { return '<button class="btn ' + (['suspended', 'blacklisted'].indexOf(s) >= 0 ? 'ghost' : '') + '" onclick="vendorStep(\'' + s + '\')">' + ms(VENDOR_STEP_ICON[s] || 'arrow_forward') + esc(opt(s)) + '</button>'; }).join('') + '</div>' : '') +
     '<button class="btn ghost" onclick="openParty(\'' + d.partyId + '\')">' + ms('badge') + esc(I('party').caption) + '</button></div>';
+  html += vpPortalCard(d);   // Drop 19.78
   // documents
   html += '<div class="card"><b class="row">' + ms('description') + esc(T('field.documents', 'Documents')) + '</b><div class="list">' + d.documents.map(function (x) {
     return '<div class="item"><span class="grow"><b>' + esc(x.title || opt(x.kind)) + '</b> ' + esc(x.no) + '<br><span class="muted">' + (x.to ? esc(T('dx.expires_on', 'Valid until')) + ' ' + fdate(x.to) : '') + (x.by ? ' · ' + esc(x.by) : '') + '</span>' + (x.noFile ? ' <span class="chip">' + esc(T('dx.no_file', 'No file yet')) + '</span>' : '') + '</span>' +
@@ -3151,6 +3222,7 @@ function drawGate() {
   $('#app').innerHTML = bar(T('page.gate', 'Deliveries at the gate'), 'local_shipping', true) + '<main>' +
     (d.canLog ? '<div class="card"><b class="row">' + ms('add_circle') + esc(T('action.log_arrival', 'Log an arrival')) + '</b>' +
       sel('ga_po', T('field.order', 'Order'), [['', T('msg.no_order', 'No order / not sure')]].concat(d.orders.map(function (o) { return [o.id, o.no + ' · ' + o.vendor]; })), '', 'poId', ' onchange="$(\'#ga_vn\').hidden=!!this.value"') +
+      '<button class="btn ghost" id="ga_scan" onclick="gateScan()">' + ms('qr_code_scanner') + esc(pkT('scan_order', 'Scan the order number')) + '</button>' +
       '<div id="ga_vn">' + fld('ga_vendor', T('field.vendor', 'Vendor') + ' / ' + T('field.brought_by', 'brought by'), '', '', 'vendor_name') + '</div>' +
       '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="ga_veh" data-f="vehicle_no" autocapitalize="characters"></label><label>' + esc(T('field.challan', 'Challan number')) + '<input id="ga_ch" data-f="challan_no"></label>' +
       '<label>' + esc(T('field.weighbridge', 'Weighbridge slip')) + '<input id="ga_wb"></label><label>' + esc(T('field.net_weight', 'Net weight')) + '<input id="ga_wt" inputmode="decimal"></label></div>' +
@@ -3168,6 +3240,13 @@ function drawGate() {
       return '<div class="item"><span class="grow"><b>' + esc(o.vendor) + '</b> · ' + esc(o.no) + '<br><span class="muted">' + o.lines.map(function (l) { return esc(l.item) + ' ' + l.left + ' ' + esc(l.uom); }).join(', ') + '</span></span>' +
         (o.overdue ? '<span class="chip" style="background:#FDE8E8;color:#9A3412">' + esc(T('field.overdue', 'Overdue')) + ' ' + fdate(o.due) + '</span>' : o.today ? '<span class="chip on">' + esc(T('field.today', 'Today')) + '</span>' : o.due ? '<span class="muted">' + fdate(o.due) + '</span>' : '') + '</div>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
+}
+/* Drop 19.79: the order number on the vendor's challan, scanned or typed, picks the order */
+function gateScan() { scanOpen(T('page.gate', 'Deliveries at the gate'), gateScanGot); }
+function gateScanGot(m) {
+  var o = (m || []).filter(function (x) { return x.kind === 'order'; })[0], s = $('#ga_po');
+  if (!o || !s || !S.gate.orders.some(function (x) { return x.id === o.id; })) { toast(pkT('not_expected', 'Not an order we are waiting for'), 'error'); return; }
+  s.value = o.id; s.dispatchEvent(new Event('change')); scanFlash(s.closest('label') || s);
 }
 function logArrival() {
   call('gate.log', { poId: v('ga_po') || null, vendor_name: v('ga_vendor'), vehicle_no: v('ga_veh'), challan_no: v('ga_ch'), weighbridge_ref: v('ga_wb'), net_weight: v('ga_wt') }, function (d) {
@@ -3366,6 +3445,7 @@ function drawCount() {
   var c = d.sheet;
   if (!c) { $('#app').innerHTML = html + (d.canCount ? '<button class="btn" onclick="call(\'count.open\',{},function(x){S.cnt=x;drawCount();})">' + ms('checklist') + esc(T('action.open_sheet', 'Open today\'s sheet')) + '</button>' : '') + '</main>'; return; }
   var edit = c.status === 'open' && d.canCount;
+  if (edit) html += '<button class="btn ghost" id="cnt_scan" onclick="countScan()">' + ms('qr_code_scanner') + esc(I('scan').caption) + '</button>';   // Drop 19.79
   html += '<div class="card"><div class="row"><b class="grow">' + fdate(c.date) + (c.recount ? ' · ' + esc(T('field.recount', 'Full recount')) : '') + '</b>' + stChip(c.status) + (c.late ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('field.late', 'Late')) + '</span>' : '') + '</div>' +
     (c.submittedBy ? '<span class="muted">' + esc(c.submittedBy) + (c.verifiedBy ? ' · ' + esc(T('action.verify', 'Verify')) + ': ' + esc(c.verifiedBy) : '') + '</span>' : '') + '</div>';
   html += c.lines.map(function (l, i) {
@@ -3382,6 +3462,13 @@ function drawCount() {
     '<button class="btn grow" onclick="submitCount()">' + ms('send') + esc(I('send').caption) + '</button></div>';
   if (c.status === 'submitted' && d.canVerify && !c.mine) html += '<div class="savebar"><button class="btn ghost" onclick="verifyCount(false)">' + ms('undo') + esc(T('action.send_back', 'Send back')) + '</button><button class="btn" onclick="verifyCount(true)">' + ms('verified') + esc(T('action.verify', 'Verify')) + ' & ' + esc(T('action.commit', 'Commit')) + '</button></div>';
   $('#app').innerHTML = html + '</main>';
+}
+function countScan() { scanOpen(T('page.count', 'Day-end stock'), countScanGot); }
+function countScanGot(m) {
+  var ids = (m || []).map(function (x) { return x.kind === 'batch' ? x.itemId : x.kind === 'item' ? x.id : ''; }), j = -1;
+  S.cnt.sheet.lines.forEach(function (l, i) { if (j < 0 && ids.indexOf(l.itemId) >= 0) j = i; });
+  if (j < 0) { toast(pkT('not_counted', 'Not in this count'), 'error'); return; }
+  var f = $('#cc' + j); scanFlash(f && f.closest('.card'));
 }
 function loadCount(id) { call('count.get', { id: id }, function (c) { S.cnt.sheet = c; drawCount(); }); }
 function countUsage(i) { var l = S.cnt.sheet.lines[i], x = v('cc' + i); $('#cu' + i).textContent = x === '' ? '—' : r2(l.expected - Number(x)); }
@@ -4383,26 +4470,38 @@ function drawImports() {
 /* The template: a Data sheet with captions (row 1) and column keys (row 2, keep as they are), a Choices sheet, an Example sheet and How to fill. */
 function downloadTemplate() {
   withXlsx(function () {
-    var sp = S.im.kinds[S.imK], wb = XLSX.utils.book_new();
-    var data = XLSX.utils.aoa_to_sheet([sp.cols.map(function (c) { return c.caption + (c.required ? ' *' : ''); }), sp.cols.map(function (c) { return c.key; })]);
+    var sp = S.im.kinds[S.imK], wb = XLSX.utils.book_new(), heads = [sp.cols.map(function (c) { return c.caption + (c.required ? ' *' : ''); }), sp.cols.map(function (c) { return c.key; })];
+    var data = XLSX.utils.aoa_to_sheet(heads);
+    // Drop 19.76: the rows to fill are text cells except numbers, so Excel keeps leading zeros (PIN, phone, account) and a date as typed
+    sp.cols.forEach(function (c, j) { if (c.type && (c.type.kind === 'number' || c.type.kind === 'int')) return; for (var i = 2; i < IMPORT_ROWS_ + 2; i++) data[XLSX.utils.encode_cell({ r: i, c: j })] = { t: 's', v: '', z: '@' }; });
+    data['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: IMPORT_ROWS_ + 1, c: Math.max(0, sp.cols.length - 1) } });
     data['!cols'] = sp.cols.map(function (c) { return { wch: Math.max(14, c.caption.length + 4) }; });
     XLSX.utils.book_append_sheet(wb, data, 'Data');
     var lists = sp.cols.filter(function (c) { return c.choices && c.choices.length; }), maxN = lists.reduce(function (m, c) { return Math.max(m, c.choices.length); }, 0), ch = [lists.map(function (c) { return c.caption; })];
     for (var i = 0; i < maxN; i++) ch.push(lists.map(function (c) { return c.choices[i] == null ? '' : c.choices[i]; }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ch), 'Choices');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([sp.cols.map(function (c) { return c.key; }), sp.cols.map(function (c) { return sp.example[c.key] == null ? '' : sp.example[c.key]; })]), 'Example');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Column', 'Key', 'Needed', 'What to enter']].concat(sp.cols.map(function (c) { return [c.caption, c.key, c.required ? 'yes' : '', c.note + (c.choices ? (c.note ? ' · ' : '') + 'one of the Choices sheet' : '')]; }))
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(heads.concat([sp.cols.map(function (c) { return sp.example[c.key] == null ? '' : String(sp.example[c.key]); })])), 'Example');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Column', 'Key', 'Needed', 'Type', 'What to enter']].concat(sp.cols.map(function (c) { return [c.caption, c.key, c.required ? 'yes' : '', importTypeText(c), c.note + (c.choices ? (c.note ? ' · ' : '') + 'one of the Choices sheet' : '')]; }))
       .concat([[], ['Fill the Data sheet from row 3. Keep row 2 (the column keys) as it is.']])), 'How to fill');
     XLSX.writeFile(wb, 'DigiTrans-' + S.imK + '.xlsx');
   });
+}
+var IMPORT_ROWS_ = 500;   // the most rows one import takes
+/** Drop 19.76: a column's type in plain words, from its database column. */
+function importTypeText(c) {
+  var t = c.type; if (c.choices) return 'One of the list';
+  if (!t) return 'Text: a name as saved';
+  return t.kind === 'number' ? 'Number' : t.kind === 'int' ? 'Whole number' : t.kind === 'date' ? 'Date, dd-mm-yyyy' : t.kind === 'yesno' ? 'yes or no' : t.max ? 'Text, at most ' + t.max + ' characters' : 'Text';
 }
 function readImport(file) {
   if (!file) return;
   withXlsx(function () {
     var r = new FileReader();
     r.onload = function (e) {
-      var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false }), ws = wb.Sheets.Data || wb.Sheets[wb.SheetNames[0]];
-      var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }), keys = (aoa[1] || []).map(function (k) { return String(k).trim(); });
+      var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false, cellNF: true }), ws = wb.Sheets.Data || wb.Sheets[wb.SheetNames[0]];
+      // Drop 19.76: a cell Excel keeps as a date is read as dd-mm-yyyy whatever its own format (dd/mm, m/d or a month name)
+      Object.keys(ws).forEach(function (a) { var c = ws[a]; if (a.charAt(0) !== '!' && c && c.t === 'n' && c.z && XLSX.SSF.is_date(c.z)) c.w = XLSX.SSF.format('dd-mm-yyyy', c.v); });
+      var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', dateNF: 'dd-mm-yyyy' }), keys = (aoa[1] || []).map(function (k) { return String(k).trim(); });
       var known = S.im.kinds[S.imK].cols.map(function (c) { return c.key; });
       if (!keys.some(function (k) { return known.indexOf(k) >= 0; })) { toast(T('msg.wrong_template', 'Row 2 must hold the column keys of this template'), 'error'); return; }
       S.imRows = aoa.slice(2).map(function (row) { var o = {}; keys.forEach(function (k, i) { if (k) o[k] = row[i] == null ? '' : String(row[i]); }); return o; })
@@ -4747,6 +4846,9 @@ function pvPre(f, k) {
   return k === 'name' ? m('name') : k === 'number' ? m('number') : k === 'valid' ? m('date') : k === 'bank' ? m('number') && (!x.ifsc || m('ifsc')) : false;
 }
 function pvBox(pi, doc, k, pre) { return '<label class="row" style="min-height:44px;gap:10px"><input type="checkbox" class="pvck" data-p="' + pi + '" data-doc="' + doc + '" data-k="' + k + '" style="width:24px;height:24px"' + (pre ? ' checked' : '') + '><span class="grow">' + esc(T(PV_ITEMS_[k][0], PV_ITEMS_[k][1])) + '</span></label>'; }
+/* Drop 19.79: the GST portal's own search, with the GSTIN copied to paste in (the portal asks for a captcha, so it is looked up by a person) */
+function pvPortalLink(g) { return '<a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="https://services.gst.gov.in/services/searchtp" onclick="pvCopyGstin(\'' + esc(g) + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('pv.open_portal', 'Look it up on the GST portal (GSTIN copied)')) + '</a>'; }
+function pvCopyGstin(g) { try { navigator.clipboard.writeText(g); } catch (e) {} }
 function drawVerifyChecklist() {
   var d = S.vpl, list = d.parties.slice();
   if (S.vpFocus) list.sort(function (a, b) { return (b.id === S.vpFocus) - (a.id === S.vpFocus); });
@@ -4763,7 +4865,7 @@ function drawVerifyChecklist() {
       var f = docs[it.id] || {};
       return '<div class="line"><div class="row">' + ms(/pdf$/i.test(f.name || '') ? 'picture_as_pdf' : 'image', 'color:#4D5450') + '<span class="grow" style="min-width:0"><b>' + esc(f.title || opt(it.kind)) + '</b>' + (f.no ? ' · ' + esc(f.no) : '') + (f.expires ? '<br>' + dxChip(f) : '') + pvRead(f) + '</span>' +
         (d.canRetrieve ? '<button class="mini" onclick="viewDoc(\'' + it.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>' +
-        it.items.map(function (k) { return pvBox(pi, it.id, k, pvPre(f, k)); }).join('') + '</div>';
+        it.items.map(function (k) { return pvBox(pi, it.id, k, pvPre(f, k)) + (k === 'portal' && x.gstin ? pvPortalLink(x.gstin) : ''); }).join('') + '</div>';
     }).join('');
     return '<div class="card"' + (x.id === S.vpFocus ? ' style="outline:2px solid var(--brand)"' : '') + '>' + head +
       (x.missing.length ? '<div class="banner bad">' + ms('error') + '<span>' + esc(T('msg.docs_missing', 'Missing')) + ': ' + x.missing.map(function (k) { return esc(opt(k)); }).join(', ') + '</span></div>' : '') +
@@ -7242,18 +7344,18 @@ function kotCancel(i) { var l = S.kotT.lines[i], why = ask(T('kot.why_cancel', '
 function kotBillForm() { openModal(T('kot.bill', 'Bill the table'), 'point_of_sale', '<div class="card list">' + S.kotT.bill.map(function (b) { return '<div class="item"><span class="grow">' + esc(b.dish) + '</span><b>' + b.qty + '</b></div>'; }).join('') + '</div>' + sel('kb_mode', T('kot.paid_by', 'Paid by'), [['cash', opt('cash')], ['upi', opt('upi')], ['card', opt('card')]], 'cash', 'payments') + '<div class="form2">' + fld('kb_amt', T('kot.amount', 'Amount paid (₹)'), '', ' inputmode="decimal"', 'payments') + fld('kb_ref', T('kot.ref', 'Reference (UPI or card)'), '', '', 'payments') + '</div><button class="btn" onclick="kotBill()">' + ms('check_circle') + esc(T('kot.bill', 'Bill the table')) + '</button>'); S.kotTok = String(Date.now()) + Math.random().toString(36).slice(2, 8); }
 function kotBill() { call('kot.bill', { tableId: S.kotT.table.id, payments: [{ mode: v('kb_mode'), amount: v('kb_amt'), ref: v('kb_ref') }], token: S.kotTok }, function (x) { closeModal(); toast(T('kot.billed', 'Billed') + ' · ' + x.no + (x.short && x.short.length ? ' · ' + T('kot.short', 'the store is told what ran short') : ''), 'point_of_sale'); go('kitchen'); }); }
 /* ---------------- Drop 21.6: bookings ---------------- */
-PAGES.bookings = function () { call('res.home', { month: S.resMonth, all: !!S.resAll }, function (d) { S.res = d; S.resTab = S.resTab || 'calendar'; drawBookings(); }); };
+PAGES.bookings = function () { call('res.home', { month: S.resMonth, all: !!S.resAll }, function (d) { S.res = d; S.resTab = S.resTab || 'calendar'; drawBookings(); olbLoad('stay', drawBookings); }); };
 function drawBookings() {
   var d = S.res, t = S.resTab, body;
-  if (t === 'units') body = (d.can.units ? '<button class="btn" onclick="resUnitForm()">' + ms('add_circle') + esc(T('res.new_unit', 'Add a room, table or hall')) + '</button>' : '') + (d.units.length ? '<div class="card list">' + d.units.map(function (u, i) { return '<div class="item"><span class="grow"><b>' + esc(u.name) + '</b> · ' + esc(T('res.k_' + u.kind, u.kind)) + (u.status !== 'active' ? ' ' + stChip(u.status) : '') + '<br><span class="muted">' + money(u.rate) + ' / ' + esc(T('res.' + u.basis, u.basis)) + (u.capacity ? ' · ' + u.capacity + ' ' + esc(T('res.people', 'people')) : '') + '</span></span>' + (d.can.units ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="resUnitForm(' + i + ')">' + ms('edit') + '</button>' : '') + '</div>'; }).join('') + '</div>' : emptyCard('hotel', 'res.no_units', 'Nothing to book yet'));
+  if (t === 'units') body = olbSetupCard('stay') + (d.can.units ? '<button class="btn" onclick="resUnitForm()">' + ms('add_circle') + esc(T('res.new_unit', 'Add a room, table or hall')) + '</button>' : '') + (d.units.length ? '<div class="card list">' + d.units.map(function (u, i) { return '<div class="item"><span class="grow"><b>' + esc(u.name) + '</b> · ' + esc(T('res.k_' + u.kind, u.kind)) + (u.status !== 'active' ? ' ' + stChip(u.status) : '') + '<br><span class="muted">' + money(u.rate) + ' / ' + esc(T('res.' + u.basis, u.basis)) + (u.capacity ? ' · ' + u.capacity + ' ' + esc(T('res.people', 'people')) : '') + '</span></span>' + (d.can.units ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="resUnitForm(' + i + ')">' + ms('edit') + '</button>' : '') + '</div>'; }).join('') + '</div>' : emptyCard('hotel', 'res.no_units', 'Nothing to book yet'));
   else if (t === 'list') body = '<label class="check"><input type="checkbox"' + (S.resAll ? ' checked' : '') + ' onchange="S.resAll=this.checked;PAGES.bookings()">' + esc(T('res.show_all', 'Show finished and cancelled too')) + '</label>' + (d.bookings.length ? '<div class="card list">' + d.bookings.map(function (b) { return rowBtn('resOpen(\'' + b.id + '\')', 'event_available', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(b.unit) + '</b> · ' + esc(b.guest || b.customer) + '<br><span class="muted">' + esc(b.no) + ' · ' + fdate(b.from) + ' – ' + fdate(b.to) + '</span><br>' + stChip(b.status), money(b.count * b.rate)); }).join('') + '</div>' : emptyCard('event_available', 'msg.none', 'Nothing yet'));
   else {
     var days = []; for (var i = 1; i <= d.daysIn; i++) days.push(i);
     body = '<div class="card">' + fld('rs_month', T('res.month', 'Month'), d.month, ' type="month" onchange="S.resMonth=this.value;PAGES.bookings()"', 'month') + (d.arriving || d.leaving ? '<p>' + (d.arriving ? '<span class="chip warn">' + d.arriving + ' ' + esc(T('res.arriving', 'to check in')) + '</span> ' : '') + (d.leaving ? '<span class="chip warn">' + d.leaving + ' ' + esc(T('res.leaving', 'to check out')) + '</span>' : '') + '</p>' : '') + '</div>' +
-      (d.grid.length ? '<div class="card" style="overflow-x:auto"><table class="ptable" style="font-size:var(--fs-xs)"><tr><th></th>' + days.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + d.grid.map(function (u) { return '<tr><th style="text-align:left;white-space:nowrap">' + esc(u.name) + '</th>' + days.map(function (x) { var c = u.days[x]; return '<td style="padding:0">' + (c ? '<button aria-label="' + esc(c.no) + '" onclick="resOpen(\'' + c.id + '\')" style="width:22px;height:28px;border:0;background:' + (c.status === 'checked_in' ? 'var(--brand)' : 'var(--brand-tint)') + '"></button>' : (d.can.book ? '<button aria-label="' + esc(T('res.book', 'Book')) + ' ' + esc(u.name) + ' ' + x + '" onclick="resForm(null,\'' + u.id + '\',' + x + ')" style="width:22px;height:28px;border:0;background:none"></button>' : '')) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table><p class="muted">' + esc(T('res.legend', 'Light: booked · dark: staying · tap an empty day to book')) + '</p></div>' : emptyCard('hotel', 'res.no_units', 'Nothing to book yet'));
+      (d.grid.length ? '<div class="card" style="overflow-x:auto"><table class="ptable" style="font-size:var(--fs-xs)"><tr><th></th>' + days.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + d.grid.map(function (u) { return '<tr><th style="text-align:left;white-space:nowrap">' + esc(u.name) + '</th>' + days.map(function (x) { var c = u.days[x]; return '<td style="padding:0">' + (c ? '<button aria-label="' + esc(c.no) + '" onclick="' + (c.status === 'provisional' ? 'olbOpenRow' : 'resOpen') + '(\'' + c.id + '\')" style="width:22px;height:28px;border:0;background:' + (c.status === 'checked_in' ? 'var(--brand)' : c.status === 'provisional' ? 'var(--warn-bg);outline:1px dashed var(--warn)' : 'var(--brand-tint)') + '"></button>' : (d.can.book ? '<button aria-label="' + esc(T('res.book', 'Book')) + ' ' + esc(u.name) + ' ' + x + '" onclick="resForm(null,\'' + u.id + '\',' + x + ')" style="width:22px;height:28px;border:0;background:none"></button>' : '')) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table><p class="muted">' + esc(T('res.legend', 'Light: booked · dark: staying · tap an empty day to book')) + '</p></div>' : emptyCard('hotel', 'res.no_units', 'Nothing to book yet'));
   }
   var tabs = [['calendar', 'calendar_month', T('res.calendar', 'Calendar')], ['list', 'list', T('res.list', 'Bookings')], ['units', 'hotel', T('res.units', 'Rooms and halls')]];
-  $('#app').innerHTML = bar(I('bookings').caption, 'hotel', true) + '<main><div class="chips" role="group">' + tabs.map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="S.resTab=\'' + x[0] + '\';drawBookings()">' + ms(x[1], 'font-size:20px') + esc(x[2]) + '</button>'; }).join('') + '</div>' + (d.can.book && d.units.some(function (u) { return u.status === 'active'; }) && t !== 'units' ? '<button class="btn" onclick="resForm()">' + ms('add_circle') + esc(T('res.new', 'New booking')) + '</button>' : '') + body + '</main>';
+  $('#app').innerHTML = bar(I('bookings').caption, 'hotel', true) + '<main><div class="chips" role="group">' + tabs.map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="S.resTab=\'' + x[0] + '\';drawBookings()">' + ms(x[1], 'font-size:20px') + esc(x[2]) + '</button>'; }).join('') + '</div>' + (t !== 'units' ? olbCard('stay') : '') + (d.can.book && d.units.some(function (u) { return u.status === 'active'; }) && t !== 'units' ? '<button class="btn" onclick="resForm()">' + ms('add_circle') + esc(T('res.new', 'New booking')) + '</button>' : '') + body + '</main>';
 }
 function resUnitForm(i) {
   var d = S.res, x = i == null ? { name: '', kind: 'room', basis: 'night', rate: '', capacity: '', serviceItemId: '', status: 'active' } : d.units[i]; S.resUi = i;
@@ -7280,16 +7382,102 @@ PAGES.bookingView = function () {
 };
 function resMove(to, date) { var b = S.resB, why = ''; if (to === 'cancelled' || to === 'no_show') { why = ask(T('res.why', 'Why?'), ''); if (!why) return; } call('res.move', { id: b.id, version: b.version, to: to, reason: why, date: date }, function (x) { closeModal(); S.resB = x; PAGES.bookingView(); if (x.order) toast(T('res.billed', 'Order made') + ' · ' + x.order.no, 'receipt_long'); }); }
 function resOut() { openModal(T('res.check_out', 'Check out and bill'), 'logout', fld('ro_on', T('res.left_on', 'Left on'), isoDay(new Date()), ' type="date"', 'date') + '<p class="muted">' + esc(T('res.out_note', 'The stay is billed as a draft order; the advance is set off against the bill.')) + '</p><button class="btn" onclick="resMove(\'checked_out\', v(\'ro_on\'))">' + ms('check_circle') + esc(T('res.check_out', 'Check out and bill')) + '</button>'); }
+/* ---------------- Drop 19.77: online booking requests (waiting for confirmation) and the booking link ---------------- */
+function olbLoad(kind, redraw) { S.olbKind = kind; call('book.list', {}, function (d) { S.olb = d; S.olbKind = kind; redraw(); }, function () { S.olb = null; }); }
+function olbCard(kind) {
+  var L = S.olb && (S.olb.items || []).filter(function (x) { return x.kind === kind; }); if (!L || !L.length) return '';
+  return '<div class="card list" id="olb_wait" style="border-color:var(--warn)"><b class="row">' + ms('hourglass_top') + esc(T('bk.waiting', 'Waiting for confirmation')) + ' <span class="chip warn">' + L.length + '</span></b>' +
+    L.map(function (x) {
+      var i = S.olb.items.indexOf(x);
+      return '<div class="item" style="display:block"><div class="row">' + (L.length > 1 ? '<input type="checkbox" id="olb_t' + i + '" aria-label="' + esc(T('bk.pick', 'Pick to decline together')) + '" style="width:24px;height:24px;min-height:0" onchange="olbTicked()">' : '') + '<b class="grow">' + esc(x.what) + '</b>' + (x.changed ? '<span class="chip warn">' + esc(T('bk.changed', 'Changed online')) + '</span>' : '') + stChip('provisional') + '</div>' +
+        '<div>' + esc(olbWhen(x)) + (x.guests ? ' · ' + x.guests + ' ' + esc(T('res.people', 'people')) : '') + '</div>' +
+        '<div>' + ms('person') + ' ' + esc(x.name) + ' · <a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a>' + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
+        (x.note ? '<div class="muted">' + esc(x.note) + '</div>' : '') +
+        '<div class="muted">' + esc(x.no) + ' · ' + esc(T('bk.waited', 'waited')) + ' ' + olbMins(x.waited) + (x.level > 1 ? ' · <b style="color:var(--warn)">' + esc(T('bk.level', 'moved up to level')) + ' ' + x.level + '</b>' : '') + '</div>' +
+        (x.passed ? '<div class="chip warn">' + ms('schedule') + esc(T('bk.passed', 'Its time has passed: decide')) + '</div>' : '') +
+        '<div class="muted">' + ms('storefront') + ' ' + esc(x.match ? T('bk.found', 'Our customer') + ': ' + x.match.name : x.walkIn ? T('bk.walkin', 'No customer with this mobile: books to') + ' ' + x.walkIn.name : T('bk.no_cust', 'No customer with this mobile: pick or make one')) + '</div>' +
+        '<div class="row wrap"><button class="btn" onclick="olbConfirm(' + i + ')">' + ms('check_circle') + esc(T('bk.confirm', 'Confirm')) + '</button>' +
+        (!x.match ? '<button class="btn ghost" onclick="olbMake(' + i + ')">' + ms('person_add') + esc(T('bk.make', 'Make a customer')) + '</button>' : '') +
+        '<button class="btn ghost" onclick="olbDecline(' + i + ')">' + ms('block') + esc(T('bk.decline', 'Decline')) + '</button></div></div>';
+    }).join('') +
+    (L.length > 1 ? '<button class="btn ghost" id="olb_many" disabled onclick="olbDeclineMany()">' + ms('block') + esc(T('bk.decline_ticked', 'Decline the ticked')) + '</button>' : '') + '</div>';
+}
+/* Drop 19.79: decline several requests with one reason (each decided on its own; the first refused stops the rest) */
+function olbTickedList() { return (S.olb.items || []).map(function (x, i) { return i; }).filter(function (i) { var c = $('#olb_t' + i); return c && c.checked; }); }
+function olbTicked() { var b = $('#olb_many'); if (b) b.disabled = olbTickedList().length < 1; }
+function olbDeclineMany() {
+  var L = olbTickedList(); if (!L.length) return; S.olbMany = L;
+  openModal(T('bk.decline_ticked', 'Decline the ticked') + ' · ' + L.length, 'block', '<div class="list">' + L.map(function (i) { var x = S.olb.items[i]; return '<div class="item">' + esc(x.no) + ' · ' + esc(x.name) + ' · ' + esc(olbWhen(x)) + '</div>'; }).join('') + '</div>' +
+    fld('olb_reason', T('bk.reason', 'Why (the customer sees it)'), '', ' maxlength="300"', 'reason') + '<button class="btn" id="olb_go" onclick="olbDeclineGo()">' + ms('block') + esc(T('bk.decline', 'Decline')) + '</button>');
+}
+function olbDeclineGo() {
+  var why = v('olb_reason'), L = S.olbMany.slice(), n = 0;
+  if (!why) { showErrors([{ field: 'reason', message: T('bk.reason', 'Why (the customer sees it)') }]); return; }
+  (function next() {
+    if (!L.length) { closeModal(); toast(T('bk.declined', 'Declined') + ' · ' + n, 'block'); olbRedraw(); return; }
+    var x = S.olb.items[L.shift()];
+    call('book.decide', { table: x.table, id: x.id, version: x.version, decision: 'decline', reason: why }, function () { n++; next(); }, function (e) { closeModal(); olbRedraw(); showErrors(e); if (n) toast(T('bk.declined', 'Declined') + ' · ' + n, 'block'); });
+  })();
+}
+function olbMins(n) { return n < 60 ? n + ' ' + T('apt.min', 'min') : Math.floor(n / 60) + ' h ' + (n % 60) + ' ' + T('apt.min', 'min'); }
+function olbWhen(x) { var m = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?(?: to (\d{4}-\d{2}-\d{2}))?$/.exec(x.when || ''); return m ? fdate(m[1]) + (m[2] ? ' · ' + m[2] : '') + (m[3] ? ' – ' + fdate(m[3]) : '') : x.when; }
+function olbRedraw() { if (S.olbKind === 'stay') PAGES.bookings(); else PAGES.appointments(); }
+function olbOpenRow(id) { var i = S.olb ? S.olb.items.map(function (x) { return x.id; }).indexOf(id) : -1; if (i >= 0) olbConfirm(i); else toast(T('bk.not_yours', 'Waiting for confirmation by someone else'), 'hourglass_top'); }
+function olbConfirm(i) {
+  var x = S.olb.items[i], cs = (x.kind === 'stay' ? (S.res || {}).customers : (S.apt || {}).customers) || [], pick = x.match ? x.match.partyId : x.walkIn ? x.walkIn.partyId : '';
+  S.olbI = i;
+  openModal(T('bk.confirm', 'Confirm') + ' · ' + x.no, 'check_circle', '<p><b>' + esc(x.what) + '</b><br>' + esc(olbWhen(x)) + '<br>' + esc(x.name) + ' · ' + esc(x.phone) + '</p>' +
+    sel('olb_party', T('bk.customer', 'Book it to'), [['', '—']].concat(cs.map(function (c) { return [c.id, c.name]; })), pick, 'partyId') +
+    (!x.match ? '<button class="btn ghost" onclick="olbMake(' + i + ')">' + ms('person_add') + esc(T('bk.make', 'Make a customer')) + '</button>' : '') +
+    '<button class="btn" id="olb_go" onclick="olbDecide(\'confirm\')">' + ms('check_circle') + esc(T('bk.confirm', 'Confirm')) + '</button>');
+}
+function olbMake(i) {
+  var x = S.olb.items[i];
+  quickParty('customer', function (pt) { if (pt.existing || !pt.customerId) { toast(T('bk.check_cust', 'Check that the party is a customer, then confirm'), 'info'); } S.olbI = i; olbDecide('confirm', pt.id); });
+  (function fill(n) { if (!$('#qp_name')) { if (n) setTimeout(function () { fill(n - 1); }, 150); return; } $('#qp_name').value = x.name; $('#qp_mobile').value = String(x.phone || '').replace(/^\+91/, ''); })(60);
+}
+function olbDecline(i) {
+  var x = S.olb.items[i]; S.olbI = i;
+  openModal(T('bk.decline', 'Decline') + ' · ' + x.no, 'block', '<p><b>' + esc(x.what) + '</b><br>' + esc(olbWhen(x)) + '<br>' + esc(x.name) + '</p>' + fld('olb_reason', T('bk.reason', 'Why (the customer sees it)'), '', ' maxlength="300"', 'reason') +
+    '<button class="btn" id="olb_go" onclick="olbDecide(\'decline\')">' + ms('block') + esc(T('bk.decline', 'Decline')) + '</button>');
+}
+function olbDecide(what, partyId) {
+  var x = S.olb.items[S.olbI];
+  call('book.decide', { table: x.table, id: x.id, version: x.version, decision: what, partyId: partyId || v('olb_party'), reason: v('olb_reason') }, function (r) {
+    closeModal(); toast(what === 'confirm' ? T('bk.confirmed', 'Confirmed') + ' · ' + r.no : T('bk.declined', 'Declined') + ' · ' + r.no, what === 'confirm' ? 'check_circle' : 'block');
+    var t = what === 'confirm' ? T('bk.wa_yes', '{no}: your booking is confirmed: {what}, {when}.') : T('bk.wa_no', '{no}: sorry, we cannot take this booking: {what}, {when}. {reason}');
+    t = t.replace('{no}', r.no).replace('{what}', r.what).replace('{when}', olbWhen(r)).replace('{reason}', r.reason || '');
+    var ph = String(r.phone || '').replace(/[^0-9]/g, '');
+    openModal(T('bk.tell', 'Tell the customer'), 'chat', '<p>' + esc(t) + '</p>' + (ph ? '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent(t + '\n' + (S.me && S.me.company || '')) + '">' + ms('chat') + esc(T('bk.tell_wa', 'Tell on WhatsApp')) + '</a>' : '') +
+      '<p class="muted">' + esc(T('bk.tell_note', 'The customer also sees it on their status link.')) + '</p><button class="btn ghost" onclick="closeModal()">' + ms('close') + esc(I('close').caption) + '</button>');
+    olbRedraw();
+  });
+}
+/* The Online booking card on the set-up tabs: the link, and the customer online requests go to when no customer has that mobile. */
+function olbSetupCard(kind) {
+  if (S.olbSetup === false) return '';
+  if (!S.olbSetup) { S.olbSetup = false; call('book.setup', {}, function (d) { S.olbSetup = d; if (kind === 'stay') drawBookings(); else drawAppointments(); }, function () { S.olbSetup = false; }); return ''; }
+  var d = S.olbSetup;
+  return '<div class="card list"><b class="row">' + ms('public') + esc(T('bk.online', 'Online booking')) + '</b>' +
+    '<div>' + (d.online ? stChip('active') + ' ' + esc(T('bk.on', 'Customers can ask from the booking link')) : stChip('inactive') + ' ' + esc(T('bk.off', 'Off: switch it on in Settings › Sales'))) + '</div>' +
+    (S.olbUrl ? '<div class="muted" style="word-break:break-all">' + esc(S.olbUrl) + '</div><div class="row wrap"><button class="btn ghost" onclick="olbCopy()">' + ms('content_copy') + esc(T('bk.copy', 'Copy the link')) + '</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(T('bk.share_text', 'Book with us online:') + ' ' + S.olbUrl) + '">' + ms('share') + esc(T('bk.share', 'Share on WhatsApp')) + '</a></div>' : '') +
+    '<button class="btn ghost" onclick="olbLink()">' + ms('link') + esc(d.link ? T('bk.new_link', 'Make a new link (the old one stops)') : T('bk.make_link', 'Make the booking link')) + '</button>' +
+    sel('olb_walk', T('bk.walk', 'Online requests from someone not yet a customer go to'), [['', '—']].concat(d.customers.map(function (c) { return [c.id, c.name]; })), d.customer ? d.customer.id : '', 'customerId') +
+    '<button class="btn" onclick="olbWalkSave()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>';
+}
+function olbLink() { if (S.olbSetup.link && !confirm(T('bk.new_link_q', 'The link you shared stops working. Make a new one?'))) return; call('book.link', {}, function (d) { S.olbUrl = d.url; S.olbSetup.link = true; olbRedraw(); }); }
+function olbCopy() { try { navigator.clipboard.writeText(S.olbUrl); toast(T('bk.copied', 'Copied'), 'content_copy'); } catch (e) {} }
+function olbWalkSave() { call('book.customerSave', { customerId: v('olb_walk') }, function (d) { S.olbSetup = d; toast(T('msg.saved', 'Saved'), 'public'); olbRedraw(); }); }
 /* ---------------- Drop 21.7: appointments ---------------- */
 var APT_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-PAGES.appointments = function () { call('apt.home', { on: S.aptOn }, function (d) { S.apt = d; S.aptTab = S.aptTab || 'day'; drawAppointments(); }); };
+PAGES.appointments = function () { call('apt.home', { on: S.aptOn }, function (d) { S.apt = d; S.aptTab = S.aptTab || 'day'; drawAppointments(); olbLoad('appt', drawAppointments); }); };
 function drawAppointments() {
   var d = S.apt, t = S.aptTab, body;
-  if (t === 'setup') body = (d.can.setup ? '<div class="row wrap"><button class="btn" onclick="aptProvForm()">' + ms('person_add') + esc(T('apt.new_provider', 'Add a person')) + '</button><button class="btn" onclick="aptSvcForm()">' + ms('add_circle') + esc(T('apt.new_service', 'Add a service')) + '</button></div>' : '') +
+  if (t === 'setup') body = olbSetupCard('appt') + (d.can.setup ? '<div class="row wrap"><button class="btn" onclick="aptProvForm()">' + ms('person_add') + esc(T('apt.new_provider', 'Add a person')) + '</button><button class="btn" onclick="aptSvcForm()">' + ms('add_circle') + esc(T('apt.new_service', 'Add a service')) + '</button></div>' : '') +
     '<div class="card list"><b class="row">' + ms('badge') + esc(T('apt.providers', 'Who gives the services')) + '</b>' + (d.providers.length ? d.providers.map(function (x, i) { return '<div class="item"><span class="grow"><b>' + esc(x.name) + '</b>' + (x.status !== 'active' ? ' ' + stChip(x.status) : '') + '<br><span class="muted">' + x.days.map(function (k) { return esc(T('apt.d_' + k, k)); }).join(' ') + ' · ' + esc(x.start) + '–' + esc(x.end) + '</span></span>' + (d.can.setup ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="aptProvForm(' + i + ')">' + ms('edit') + '</button>' : '') + '</div>'; }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>' +
     '<div class="card list"><b class="row">' + ms('spa') + esc(T('apt.services', 'Services')) + '</b>' + (d.services.length ? d.services.map(function (x, i) { return '<div class="item"><span class="grow"><b>' + esc(x.name) + '</b>' + (x.status !== 'active' ? ' ' + stChip(x.status) : '') + '<br><span class="muted">' + x.minutes + ' ' + esc(T('apt.min', 'min')) + ' · ' + money(x.price) + '</span></span>' + (d.can.setup ? '<button class="iconbtn" aria-label="' + esc(I('edit').caption) + '" onclick="aptSvcForm(' + i + ')">' + ms('edit') + '</button>' : '') + '</div>'; }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
-  else body = '<div class="card">' + fld('ap_on', T('apt.on', 'Day'), d.on, ' type="date" onchange="S.aptOn=this.value;PAGES.appointments()"', 'on') + '</div>' + (d.can.book && d.providers.length && d.services.length ? '<button class="btn" onclick="aptForm()">' + ms('add_circle') + esc(T('apt.new', 'New appointment')) + '</button>' : '') +
-    (d.appointments.length ? '<div class="card list">' + d.appointments.map(function (a) { return rowBtn('aptOpen(\'' + a.id + '\')', 'schedule', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(a.at) + '</b> · ' + esc(a.customer) + '<br><span class="muted">' + esc(a.service) + ' · ' + esc(a.provider) + ' · ' + a.minutes + ' ' + esc(T('apt.min', 'min')) + '</span><br>' + stChip(a.status), money(a.price)); }).join('') + '</div>' : emptyCard('event', 'apt.none', 'No appointments that day'));
+  else body = olbCard('appt') + '<div class="card">' + fld('ap_on', T('apt.on', 'Day'), d.on, ' type="date" onchange="S.aptOn=this.value;PAGES.appointments()"', 'on') + '</div>' + (d.can.book && d.providers.length && d.services.length ? '<button class="btn" onclick="aptForm()">' + ms('add_circle') + esc(T('apt.new', 'New appointment')) + '</button>' : '') +
+    (d.appointments.length ? '<div class="card list">' + d.appointments.map(function (a) { return rowBtn((a.status === 'provisional' ? 'olbOpenRow' : 'aptOpen') + '(\'' + a.id + '\')', 'schedule', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(a.at) + '</b> · ' + esc(a.customer) + '<br><span class="muted">' + esc(a.service) + ' · ' + esc(a.provider) + ' · ' + a.minutes + ' ' + esc(T('apt.min', 'min')) + '</span><br>' + stChip(a.status), money(a.price)); }).join('') + '</div>' : emptyCard('event', 'apt.none', 'No appointments that day'));
   $('#app').innerHTML = bar(I('appointments').caption, 'event', true) + '<main><div class="chips" role="group">' + [['day', 'today', T('apt.day', 'The day')], ['setup', 'tune', T('apt.setup', 'People and services')]].map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="S.aptTab=\'' + x[0] + '\';drawAppointments()">' + ms(x[1], 'font-size:20px') + esc(x[2]) + '</button>'; }).join('') + '</div>' + body + '</main>';
 }
 function aptProvForm(i) {
