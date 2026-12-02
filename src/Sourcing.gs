@@ -469,8 +469,16 @@ function apiPoAmend_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var after = Ledger.r2(Ledger.r2(taxable) + Ledger.r2(tax)), before = dtNum_(o.total_value);
   var needsApproval = rateChanged || after > before + 0.005;
+  // Drop 19.86: a higher value is checked against the budget, as sending the order was (the order's own commitment is left out and the new lines counted)
+  var bg = null;
+  if (after > before + 0.005 && typeof dtBudRun_ === 'function') {
+    var nl = lines.map(function (l) { var x = out.filter(function (y) { return y.id === l.id; })[0]; return Object.assign({}, l, { qty: x ? x.qty : l.qty, net_rate: x ? x.net : l.net_rate }); });
+    bg = dtBudRun_(user, p, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, date: dtDay_() }, dtBudPoParts_(user, nl, false), o.track === 'emergency');
+    if (bg && bg.answer) { var bo = apiPoGet_({ id: o.id }, user); bo.budgetCheck = bg.answer.budgetCheck; return bo; }
+  }
   var res = {};
   Tx.run('po_amend', user, function (tx) {
+    if (bg && bg.record) bg.record(tx, o.id, o.po_no);
     var no = dtNum_(o.amendment_no) + 1;
     var a = tx.insert('purchase.po_amendment', { purchase_order_id: o.id, amendment_no: no, changes: JSON.stringify({ lines: out, expectedBefore: o.expected_date || '', expected: p.expected_date || o.expected_date || '' }),
       reason: reason, value_before: before, value_after: after, status: needsApproval ? 'awaiting_approval' : 'applied' });

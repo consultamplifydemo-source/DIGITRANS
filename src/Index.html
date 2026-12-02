@@ -2856,9 +2856,10 @@ function poAmendForm() {
     '<button class="btn" onclick="poAmend()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>';
   $('#a_why').focus();
 }
-function poAmend() {
+function poAmend(extra) {
   var o = S.po.order;
-  call('po.amend', { id: o.id, version: o.version, reason: v('a_why'), expected_date: v('a_exp'), lines: o.lines.map(function (l, i) { return { id: l.id, qty: v('aq' + i), rate: v('ar' + i), delivery_date: v('ad' + i) }; }) }, function (d) {
+  call('po.amend', Object.assign({ id: o.id, version: o.version, reason: v('a_why'), expected_date: v('a_exp'), lines: o.lines.map(function (l, i) { return { id: l.id, qty: v('aq' + i), rate: v('ar' + i), delivery_date: v('ad' + i) }; }) }, extra || {}), function (d) {
+    if (d.budgetCheck && !d.result) { budAsk(d.budgetCheck, function (x) { poAmend(x); }); return; }   // Drop 19.86: over the budget
     S.po = d; PAGES.poView(); toast(d.result.status === 'applied' ? T('msg.saved', 'Saved') : I('waiting').caption + ': ' + (d.result.approvers || []).join(', '), 'edit_note');
   });
 }
