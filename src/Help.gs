@@ -1307,7 +1307,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Cash limit', 'Cash to one transporter in a day is limited (Income-tax section 40A(3A)).'],
-      ['Goods still waiting for inspection', 'Their share of the freight is held (Freight on goods awaiting inspection) and moves when they are decided: the accepted part onto the stock value, the rejected part to freight inward.']
+      ['Goods still waiting for inspection', 'Their share of the freight is held (Freight on goods awaiting inspection) and moves when they are decided: the accepted part onto the stock value, the rejected part to freight inward.'],
+      ['Charges on goods kept by batch', 'For an item kept by batch, a charge for a receipt goes onto the batch that receipt brought in, not onto every batch of the item held. If that batch is used up, its share goes to the expense, as for any goods no longer held.']
     ],
     rel: ['landed', 'receive'] },
 
@@ -1413,7 +1414,8 @@ var HELP_TOPICS = [
       ['What each status means: Supplier bill', 'On hold: the match failed: a dispute is open. Posted: matched and payable. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
       ['A bill on hold: release it or cancel it', 'A bill that does not match its order and receipt is on hold, with a bill dispute. Someone other than the person who entered it, with the right to release bills, can accept the difference: type why and tap Accept the difference; the bill is posted as it is. More billed than was received is never accepted: ask the vendor for a corrected bill and cancel this one.'],
       ['Bills vendors sent through the vendor portal', 'Bills from vendors (vendor portal) lists the bills vendors uploaded, Waiting for you with their file: Open the bill to check it, then Make the supplier bill (the usual form, filled from it; the match runs as for any bill, and the upload is Taken in the same save) or Turn down with a reason the vendor sees (Declined). Nothing a vendor sends is posted by itself. The same bill number twice in a year is refused.', ['pbills:vp.make_bill']],
-      ['A bill where we pay the GST (reverse charge)', 'For some goods and services the buyer pays the GST to the government instead of the vendor (reverse charge): for example raw cashew nuts from a farmer, or road transport by a goods transport agency. When an item\'s HSN/SAC code is marked so in the GST rate book, the box Reverse charge is ticked by itself on the bill; tick or untick it for one bill when needed. The vendor is then owed the value before GST; the GST is taken as input and also shown as owed to the government in the GST return. The bill shows Reverse charge. A debit note on such a bill asks the vendor for no GST, and the GST owed comes back too.']
+      ['A bill where we pay the GST (reverse charge)', 'For some goods and services the buyer pays the GST to the government instead of the vendor (reverse charge): for example raw cashew nuts from a farmer, or road transport by a goods transport agency. When an item\'s HSN/SAC code is marked so in the GST rate book, the box Reverse charge is ticked by itself on the bill; tick or untick it for one bill when needed. The vendor is then owed the value before GST; the GST is taken as input and also shown as owed to the government in the GST return. The bill shows Reverse charge. A debit note on such a bill asks the vendor for no GST, and the GST owed comes back too.'],
+      ['A rate difference on goods partly used', 'When a bill\'s rate differs from the order and the difference is accepted (Accept the difference), the share for goods still held in their store goes into their value, so their cost per unit becomes what was really paid; the share for goods already used or sold goes to price differences. Example: 100 racks at ₹300 received, 40 used, billed at ₹310: ₹600 goes onto the 60 racks held, ₹400 to price differences.']
     ],
     rel: ['disputes', 'pay'] },
 
@@ -2522,7 +2524,8 @@ var HELP_TOPICS = [
       ['Save', 'Goods still in stock take their share; the rest goes to expense.']
     ],
     ifs: [
-      ['Goods still waiting for inspection', 'They can be picked. Their share is held and moves when they are decided: the accepted part onto the stock value, the rejected part to freight inward.']
+      ['Goods still waiting for inspection', 'They can be picked. Their share is held and moves when they are decided: the accepted part onto the stock value, the rejected part to freight inward.'],
+      ['Charges on goods kept by batch', 'For an item kept by batch, a charge for a receipt goes onto the batch that receipt brought in, not onto every batch of the item held. If that batch is used up, its share goes to the expense, as for any goods no longer held.']
     ],
     rel: ['freight', 'supplier_bill'] },
 

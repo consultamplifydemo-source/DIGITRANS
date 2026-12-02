@@ -84,7 +84,7 @@ function apiFreightPay_(p, user) {
     r.pending = 0;
     var inStock = 0;
     if (stockOn && dtBool_(r.it.is_stocked) && dtNum_(r.l.accepted_qty) > 0) {
-      var bal = Store.find('purchase.stock_balance', (function (inT) { return function (b) { return b.item_id === r.it.id && inT(b); }; })(dtInTreeFn_(g.location_id, true))).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0);
+      var bal = dtHeldOf_(r.it.id, g.location_id, r.l.lot_id);   // Drop 19.84: the batch received
       inStock = Math.max(0, Math.min(1, bal / r.q));
     }
     r.toStock = Ledger.r2(r.amount * inStock); r.toExpense = Ledger.r2(r.amount - r.toStock);
@@ -102,7 +102,7 @@ function apiFreightPay_(p, user) {
       reference: String(p.reference || '').trim(), receipt_document_ref: p.receipt_document_ref || '', paid_by: user.id, paid_at: date, landed_cost_id: lc.id, note: p.note || '', status: 'posted' });
     var dr = {}, add = function (k, a) { if (a) dr[k] = Ledger.r2((dr[k] || 0) + a); };
     rows.forEach(function (r) {
-      var mv = r.toStock ? Stock.revalue(tx, user, { item_id: r.it.id, location_id: g.location_id, value: r.toStock, date: date, source_table: 'purchase.landed_cost', source_id: lc.id }) : null;
+      var mv = r.toStock ? Stock.revalue(tx, user, { item_id: r.it.id, location_id: g.location_id, lot_id: r.l.lot_id || '', value: r.toStock, date: date, source_table: 'purchase.landed_cost', source_id: lc.id }) : null;
       add(dtStockLedger_(user, r.it), r.toStock);
       add(dtBool_(r.it.is_stocked) ? Ledger.setting(user, 'ledger.freight_inward') : dtExpenseLedger_(user, r.it), r.toExpense);
       if (r.pending) add(dtFreightPendingLedger_(user), r.pending);
@@ -161,7 +161,7 @@ function dtChargeSettle_(tx, user, g, gl, acc, date) {
     var held = dtNum_(a.pending), hq = dtNum_(a.held_qty) || dtNum_(gl.received_qty), accPart = hq > 0 ? Ledger.r2(held * Math.min(1, acc / hq)) : 0, rejPart = Ledger.r2(held - accPart), toStock = 0;
     if (accPart && stocked) toStock = accPart;   // the accepted goods went into stock in this same save
     var toExp = Ledger.r2(accPart - toStock);
-    if (toStock) { Stock.revalue(tx, user, { item_id: it.id, location_id: g.location_id, value: toStock, date: date, source_table: 'purchase.landed_cost', source_id: a.landed_cost_id }); add(dtStockLedger_(user, it), toStock); }
+    if (toStock) { Stock.revalue(tx, user, { item_id: it.id, location_id: g.location_id, lot_id: gl.lot_id || '', value: toStock, date: date, source_table: 'purchase.landed_cost', source_id: a.landed_cost_id }); add(dtStockLedger_(user, it), toStock); }
     add(stocked ? Ledger.setting(user, 'ledger.freight_inward') : dtExpenseLedger_(user, it), toExp);
     add(Ledger.setting(user, 'ledger.freight_inward'), rejPart);
     moved[a.id] = { to_stock: Ledger.r2(dtNum_(a.to_stock) + toStock), to_expense: Ledger.r2(dtNum_(a.to_expense) + toExp + rejPart) };

@@ -158,8 +158,8 @@ check('Purchase manager accepts the difference: posted', b.status === 'posted' &
 const je = Store.find('fin.journal_entry', e => e.source_id === b.id)[0], jl = Store.find('fin.journal_line', l => l.journal_entry_id === je.id);
 const led = k => Config.setting(Store.all('mdm.company')[0].id, k, '');
 const amt = (k, side) => jl.filter(l => l.ledger_id === led(k)).reduce((s, l) => s + Number(l[side] || 0), 0);
-check('journal: Dr goods received 60,000 + price difference 400 + CGST 5,436 + SGST 5,436 / Cr vendor 71,272',
-  amt('ledger.grn_clearing', 'debit') === 60000 && amt('ledger.price_variance', 'debit') === 400 && amt('ledger.cgst_input', 'debit') === 5436 && amt('ledger.sgst_input', 'debit') === 5436 && amt('ledger.payable_control', 'credit') === 71272,
+check('journal: Dr goods received 60,000 + the difference 400 onto the steel still held (Drop 19.84) + CGST 5,436 + SGST 5,436 / Cr vendor 71,272',
+  amt('ledger.grn_clearing', 'debit') === 60000 && amt('ledger.stock', 'debit') === 400 && !amt('ledger.price_variance', 'debit') && amt('ledger.cgst_input', 'debit') === 5436 && amt('ledger.sgst_input', 'debit') === 5436 && amt('ledger.payable_control', 'credit') === 71272,
   jl.map(l => [Store.get('mdm.ledger', l.ledger_id).name, l.debit, l.credit]));
 check('input GST recorded for the return (input, CGST+SGST at 9%)', Store.find('fin.journal_tax_line', t => jl.some(l => l.id === t.journal_line_id)).every(t => t.direction === 'input' && Number(t.rate) === 9));
 check('goods received, bill pending clears to the service only (5,000)', Math.round(clr()) === 5000, clr());
@@ -193,7 +193,7 @@ const payable = all.filter(l => l.ledger_id === led('ledger.payable_control')).r
 const openP = Store.find('fin.open_item', x => x.side === 'payable').reduce((s, x) => s + Number(x.balance), 0);
 check('vendor ledger = open payables (27,172)', Math.round(payable * 100) === Math.round(openP * 100) && Math.round(payable) === 27172, [payable, openP]);
 const sv = Store.find('purchase.stock_balance', x => x.item_id === steel.id)[0], sl = Store.find('purchase.stock_ledger', x => x.item_id === steel.id);
-check('stock = movements (steel 200 kg, ₹60,000)', Number(sv.on_hand) === sl.reduce((s, x) => s + Number(x.qty_in) - Number(x.qty_out), 0) && Number(sv.value) === 60000);
+check('stock = movements (steel 200 kg, ₹60,400 with the bill difference, Drop 19.84)', Number(sv.on_hand) === sl.reduce((s, x) => s + Number(x.qty_in) - Number(x.qty_out), 0) && Number(sv.value) === 60400 && Math.round(sl.reduce((s, x) => s + Number(x.value), 0)) === 60400);
 check('edit log chain intact', (() => { try { return Audit.verify ? Audit.verify().ok !== false : true; } catch (e) { return false; } })());
 
 { const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('nightly integrity check: books, stock and edit log agree', ic.issues === 0, ic); }

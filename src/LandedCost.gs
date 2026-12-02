@@ -64,7 +64,7 @@ function dtLandedPlan_(p, user) {
     r.pending = 0;
     var inStock = 0;
     if (stockOn && dtBool_(r.it.is_stocked)) {
-      var bal = Store.find('purchase.stock_balance', (function (inT) { return function (b) { return b.item_id === r.it.id && inT(b); }; })(dtInTreeFn_(r.g.location_id, true))).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0);
+      var bal = dtHeldOf_(r.it.id, r.g.location_id, r.l.lot_id);   // Drop 19.84: the batch received, when there is one
       inStock = Math.max(0, Math.min(1, bal / r.q));
     }
     r.toStock = Ledger.r2(r.amount * inStock); r.toExpense = Ledger.r2(r.amount - r.toStock);
@@ -80,6 +80,8 @@ function dtLandedPlan_(p, user) {
       lines: rows.map(function (r) { return { grn: r.g.grn_no, item: r.it.name, qty: r.q, basis: r.bv, amount: r.amount, toStock: r.toStock, toExpense: r.toExpense, held: r.pending }; }) } };
 }
 
+/** Drop 19.84: what is held of an item in a place and the places inside it; only the batch named, when one is. */
+function dtHeldOf_(itemId, locId, lotId) { var inT = dtInTreeFn_(locId, true); return Store.find('purchase.stock_balance', function (b) { return b.item_id === itemId && inT(b) && (!lotId || b.lot_id === lotId); }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0); }
 function apiLandedSave_(p, user) {
   var plan = dtLandedPlan_(p, user), no = String(p.vendor_bill_no || '').trim(), pt = plan.pt, date = plan.date;
   if (!no) throw new DtError('invalid', 'invalid', [{ field: 'vendor_bill_no', message: 'msg.required' }]);
@@ -95,7 +97,7 @@ function apiLandedSave_(p, user) {
       total_value: plan.total, to_stock: plan.preview.toStock, to_expense: plan.preview.toExpense, pending: plan.preview.held, status: 'posted' });
     var dr = {}, add = function (k, a) { if (a) dr[k] = Ledger.r2((dr[k] || 0) + a); };
     plan.rows.forEach(function (r) {
-      var mv = r.toStock ? Stock.revalue(tx, user, { item_id: r.it.id, location_id: r.g.location_id, value: r.toStock, date: date, source_table: 'purchase.landed_cost', source_id: lc.id }) : null;
+      var mv = r.toStock ? Stock.revalue(tx, user, { item_id: r.it.id, location_id: r.g.location_id, lot_id: r.l.lot_id || '', value: r.toStock, date: date, source_table: 'purchase.landed_cost', source_id: lc.id }) : null;
       add(dtStockLedger_(user, r.it), r.toStock);
       add(dtBool_(r.it.is_stocked) ? Ledger.setting(user, 'ledger.consumption') : dtExpenseLedger_(user, r.it), r.toExpense);
       if (r.pending) add(dtFreightPendingLedger_(user), r.pending);

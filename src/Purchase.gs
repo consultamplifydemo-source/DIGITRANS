@@ -1170,6 +1170,17 @@ function dtPostBill_(tx, user, b, lines, pt, intra) {
     if (fxv < 0) jl.push({ ledger_id: Ledger.setting(user, 'ledger.fx_gain'), credit: -fxv, line_narration: 'Order at ' + dtNum_(po.fx_rate) + ', bill at ' + dtNum_(b.fx_rate) });
     variance = Ledger.r2(variance - fxv);
   }
+  // Drop 19.84: the difference on goods still held goes into their value (their receipt's place and batch); the rest to price differences
+  if (!dtIsFx_(b) && user.modules.X1 !== false) lines.forEach(function (x) {
+    if (!dtBool_(x.it.is_stocked)) return;
+    var lv = Ledger.r2(x.taxable - x.q * dtNum_(x.pl.net_rate)); if (!lv) return;
+    var gl = Store.find('purchase.grn_line', function (l) { return l.po_line_id === x.pl.id && dtNum_(l.accepted_qty) > 0; }).sort(function (a, c) { return new Date(c.created_at) - new Date(a.created_at); })[0]; if (!gl) return;
+    var g = Store.get('purchase.goods_receipt', gl.goods_receipt_id) || {}, base = x.q * dtLineF_(x.pl), have = dtHeldOf_(x.it.id, g.location_id, gl.lot_id);
+    var toStock = base > 0 ? Ledger.r2(lv * Math.max(0, Math.min(1, have / base))) : 0; if (!toStock || !g.location_id) return;
+    Stock.revalue(tx, user, { item_id: x.it.id, location_id: g.location_id, lot_id: gl.lot_id || '', value: toStock, date: date, source_table: 'purchase.supplier_bill', source_id: b.id });
+    jl.push(toStock > 0 ? { ledger_id: dtStockLedger_(user, x.it), debit: toStock, line_narration: x.it.name + ': rate difference on goods held' } : { ledger_id: dtStockLedger_(user, x.it), credit: -toStock, line_narration: x.it.name + ': rate difference on goods held' });
+    variance = Ledger.r2(variance - toStock);
+  });
   if (variance > 0) jl.push({ ledger_id: Ledger.setting(user, 'ledger.price_variance'), debit: variance });
   if (variance < 0) jl.push({ ledger_id: Ledger.setting(user, 'ledger.price_variance'), credit: -variance });
   var byRate = {};
