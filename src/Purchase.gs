@@ -622,6 +622,8 @@ function apiPoGet_(p, user) {
     vendorPhone: String(pt.primary_phone || '').replace(/[^0-9]/g, ''), lateDays: dtPoLate_([o])[o.id] || 0,   // Drop 19.64: follow up a late order on WhatsApp
     requestId: o.purchase_request_id, quoteId: o.supplier_quote_id, expected: o.expected_date, taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), currency: o.currency_code || '', fxRate: dtNum_(o.fx_rate), fxTotal: dtNum_(o.fx_total),
     quoteCheck: dtPoQuoteCheck_(user, o),   // Drop 19.11
+    advancePct: dtNum_(o.advance_pct), advanceAllowed: dtPoAdvance_(o).allowed, advancePaid: dtPoAdvance_(o).paid,   // Drop 19.85
+    canPayAdvance: user.can('fin.payment.create') && ['approved', 'part_received'].indexOf(o.status) >= 0 && dtPoAdvance_(o).allowed - dtPoAdvance_(o).paid > 0.005,
     note: o.quotes_note, freight_terms: o.freight_terms || '', freight_estimate: o.freight_estimate === '' ? '' : dtNum_(o.freight_estimate), status: o.status, archived: !!o._archived, createdByMe: o.created_by === user.id, by: names[o.created_by],
     track: o.track || 'direct', trackReason: o.track_reason || '', oralBy: names[o.oral_approved_by] || '', writtenDue: o.written_approval_due || '',
     sentAt: o.sent_at || '', sentMethod: o.sent_method || '', ackOn: o.vendor_ack_on || '', ackRef: o.vendor_ack_ref || '', ackBy: o.vendor_ack_by || (o.vendor_ack_on ? 'staff' : ''), ackNote: o.vendor_ack_note || '', amendmentNo: dtNum_(o.amendment_no),
@@ -735,6 +737,8 @@ function apiPoSave_(p, user) {
     var net = dtR4_(dtNum_(l.rate) * (1 - dtNum_(l.discount_pct) / 100));
     return { l: l, it: it, tc: t.tc, net: net, taxable: Ledger.r2(dtNum_(l.qty) * net), cr: track === 'standard' ? cr : null, un: un, bq: bq };
   });
+  var adv = p.advance_pct === '' || p.advance_pct == null ? 0 : Number(p.advance_pct);   // Drop 19.85
+  if (!(adv >= 0 && adv <= 100)) errs.push({ field: 'advance_pct', message: 'An advance is 0 to 100 % of the order' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var intra = dtVendorState_(pt.id) === dtBranchState_(user) || !dtVendorState_(pt.id);
   var res = {};
@@ -746,7 +750,7 @@ function apiPoSave_(p, user) {
     var allService = calc.every(function (c) { return !dtBool_(c.it.is_stocked) && c.it.kind === 'service'; });
     var head = { po_date: date, po_type: p.po_type === 'job_work' && user.modules.JOB !== false ? 'job_work' : (allService ? 'service' : 'standard'), vendor_party_id: pt.id, purchase_request_id: req ? req.id : '', supplier_quote_id: quote ? quote.id : '',
       deliver_to_location_id: p.location_id || dtMainStore_(user), expected_date: p.expected_date || '', payment_term_id: p.payment_term_id || (quote && quote.payment_term_id) || v.payment_term_id,
-      vendor_state_code: dtVendorState_(pt.id), taxable_value: taxable, tax_total: tax, total_value: Ledger.r2(taxable + tax), quotes_note: p.quotes_note || '', freight_terms: ['included', 'extra_on_bill', 'we_pay_transporter', 'vendor_pays'].indexOf(p.freight_terms) >= 0 ? p.freight_terms : '', freight_estimate: p.freight_estimate === '' || p.freight_estimate == null ? '' : Ledger.r2(p.freight_estimate), status: 'draft',
+      vendor_state_code: dtVendorState_(pt.id), taxable_value: taxable, tax_total: tax, total_value: Ledger.r2(taxable + tax), quotes_note: p.quotes_note || '', advance_pct: dtNum_(p.advance_pct) || '', freight_terms: ['included', 'extra_on_bill', 'we_pay_transporter', 'vendor_pays'].indexOf(p.freight_terms) >= 0 ? p.freight_terms : '', freight_estimate: p.freight_estimate === '' || p.freight_estimate == null ? '' : Ledger.r2(p.freight_estimate), status: 'draft',
       track: track, track_reason: String(p.track_reason || '').trim(), rfq_id: rfq ? rfq.id : '', currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(calc.reduce(function (s, c) { return s + Ledger.r2(dtNum_(c.l.qty) * fxNet(c)); }, 0)) : '' };
     if (!o) { head.po_no = Numbers.next(tx, user, 'purchase_order', date); head.amendment_no = 0; o = tx.insert('purchase.purchase_order', head); }
     else {
@@ -1205,11 +1209,32 @@ function dtPostBill_(tx, user, b, lines, pt, intra) {
   var je = Ledger.post(tx, user, { voucherType: 'purchase', date: date, documentDate: date, sourceTable: 'purchase.supplier_bill', sourceId: b.id, module: 'C4', narration: 'Bill ' + b.vendor_bill_no + ' · ' + pt.name + ' · ' + b.bill_no, lines: jl });
   var billOi = tx.insert('fin.open_item', { party_id: pt.id, side: 'payable', kind: 'bill', journal_line_id: je._lines.filter(function (l) { return l._pay; })[0]._line.id, document_no: b.vendor_bill_no + ' (' + b.bill_no + ')',
     document_date: date, due_date: b.due_date, amount: net, balance: net, status: 'open', msme_deadline: !dtIsFx_(b) && typeof dtMsmeDeadline_ === 'function' ? dtMsmeDeadline_(pt.id, date, b.due_date) : '', currency_code: dtIsFx_(b) ? b.currency_code : '', fx_rate: dtIsFx_(b) ? b.fx_rate : '', fx_amount: dtIsFx_(b) ? dtFxOfBill_(b, net) : '', fx_balance: dtIsFx_(b) ? dtFxOfBill_(b, net) : '' });
+  if (!dtIsFx_(b)) dtUsePoAdvances_(tx, b.purchase_order_id, billOi, date);   // Drop 19.85: the order's advance first
   if (dtIsFx_(b)) dtFxUseWaiting_(tx, user, 'payable', pt.id, v.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'), billOi, date); else dtUseWaitingCredits_(tx, pt.id, billOi, date);
   tx.update('purchase.supplier_bill', b.id, Object.assign({ status: 'posted', journal_entry_id: je.id }, tds ? { tds_tax_code_id: tds.tc.id, tds_base: tds.base, tds_rate: tds.rate, tds_amount: tds.amount } : {}));
   return je;
 }
 
+/** Drop 19.85: what an order allows in advance (its share of the total) and what was paid against it, less payments returned. */
+function dtPoAdvance_(o) {
+  var allowed = Ledger.r2(dtNum_(o.total_value) * dtNum_(o.advance_pct) / 100);
+  var paid = Store.find('fin.payment', function (x) { return x.purchase_order_id === o.id && x.status === 'posted'; }).reduce(function (s, x) { return s + dtNum_(x.amount); }, 0);
+  return { allowed: allowed, paid: Ledger.r2(paid) };
+}
+/** Drop 19.85: the advances paid against the order are set against its bill. */
+function dtUsePoAdvances_(tx, poId, billItem, date) {
+  if (!poId) return;
+  var nos = {}; Store.find('fin.payment', function (x) { return x.purchase_order_id === poId && x.status === 'posted'; }).forEach(function (x) { nos[x.payment_no] = true; });
+  var bal = dtNum_(billItem.balance);
+  Store.find('fin.open_item', function (x) { return x.side === 'payable' && x.kind === 'payment' && nos[x.document_no] && dtNum_(x.balance) < -0.005; }).forEach(function (c) {
+    if (bal <= 0.005) return;
+    var take = Ledger.r2(Math.min(bal, -dtNum_(c.balance))), cb = Ledger.r2(dtNum_(c.balance) + take);
+    tx.insert('fin.allocation', { from_open_item_id: c.id, to_open_item_id: billItem.id, amount: take, allocated_on: date, discount_amount: 0 });
+    tx.update('fin.open_item', c.id, { balance: cb, status: cb >= -0.005 ? 'settled' : 'part_settled' });
+    bal = Ledger.r2(bal - take);
+  });
+  if (bal !== dtNum_(billItem.balance)) { tx.update('fin.open_item', billItem.id, { balance: bal, status: bal <= 0.005 ? 'settled' : 'part_settled' }); billItem.balance = bal; }
+}
 function apiPBills_(p, user) {
   var rows = Store.find('purchase.supplier_bill', function (b) { return b.company_id === user.companyId; });
   if (p.status) rows = rows.filter(function (b) { return b.status === p.status; });
@@ -1316,6 +1341,13 @@ function apiPaymentCreate_(p, user) {
     if (sameDay + amt > limit) errs.push({ field: 'amount', message: 'Cash payments to one party above ₹' + limit.toLocaleString('en-IN') + ' in a day are not allowed as an expense (Income Tax s.40A(3)). Pay by bank or UPI.' });
   }
   if (['cheque', 'neft_rtgs', 'upi'].indexOf(mode) >= 0 && !String(p.instrument_no || '').trim()) errs.push({ field: 'instrument_no', message: 'msg.required' });
+  var advPo = p.poId ? Store.get('purchase.purchase_order', p.poId) : null;   // Drop 19.85: an advance against an order
+  if (p.poId) {
+    var aw = advPo ? dtPoAdvance_(advPo) : null;
+    if (!advPo || advPo.vendor_party_id !== p.partyId || ['approved', 'part_received'].indexOf(advPo.status) < 0) errs.push({ field: 'poId', message: 'Pick an approved order of this vendor' });
+    else if (!(aw.allowed > 0)) errs.push({ field: 'poId', message: 'This order allows no advance' });
+    else if (amt > Ledger.r2(aw.allowed - aw.paid) + 0.005) errs.push({ field: 'amount', message: 'The order allows ₹' + Ledger.r2(aw.allowed - aw.paid).toLocaleString('en-IN') + ' more in advance' });
+  }
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var banks = Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; });
   var bank = p.bank_account_id ? banks.filter(function (b) { return b.id === p.bank_account_id; })[0] : (mode === 'cash' ? banks.filter(function (b) { return b.account_kind === 'cash'; })[0] : banks.filter(function (b) { return b.account_kind !== 'cash'; })[0]);
@@ -1323,15 +1355,15 @@ function apiPaymentCreate_(p, user) {
   if ((mode === 'cash') !== (bank.account_kind === 'cash')) throw new DtError('invalid', 'invalid', [{ field: 'bank_account_id', message: mode === 'cash' ? 'Cash comes from the cash account' : 'Pick a bank account' }]);
   var pt = dtParty_(p.partyId), res = {};
   Tx.run('payment_create', user, function (tx) {
-    var pay = tx.insert('fin.payment', { payment_no: Numbers.next(tx, user, 'payment', date), payment_date: date, party_id: pt.id, bank_account_id: bank.id, mode: mode, instrument_no: p.instrument_no || '', amount: amt, paid_by: user.id, status: 'posted' });
+    var pay = tx.insert('fin.payment', { payment_no: Numbers.next(tx, user, 'payment', date), payment_date: date, party_id: pt.id, bank_account_id: bank.id, mode: mode, instrument_no: p.instrument_no || '', amount: amt, paid_by: user.id, status: 'posted', purchase_order_id: advPo ? advPo.id : '' });
     var je = Ledger.post(tx, user, { voucherType: 'payment', date: date, sourceTable: 'fin.payment', sourceId: pay.id, module: 'C5', narration: 'Paid to ' + pt.name + ' · ' + pay.payment_no,
       lines: [{ ledger_id: v.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'), debit: amt, party_id: pt.id, _pay: true }, { ledger_id: bank.ledger_id, credit: amt }] });
     tx.update('fin.payment', pay.id, { journal_entry_id: je.id });
     if (typeof dtBrcTaken_ === 'function') { dtBrcTaken_(tx, je, bank.ledger_id); dtPdcTaken_(tx, 'payment', pay.id); }   // Drop 10.4
     var debit = tx.insert('fin.open_item', { party_id: pt.id, side: 'payable', kind: 'payment', journal_line_id: je._lines.filter(function (l) { return l._pay; })[0]._line.id,
       document_no: pay.payment_no, document_date: date, due_date: date, amount: -amt, balance: -amt, status: 'open' });
-    var left = amt, chosen = p.billIds || [];
-    var bills = Store.find('fin.open_item', function (x) { return x.party_id === pt.id && x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && !dtIsFx_(x); })
+    var left = amt, chosen = advPo ? [] : p.billIds || [];
+    var bills = advPo ? [] : Store.find('fin.open_item', function (x) { return x.party_id === pt.id && x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && !dtIsFx_(x); })
       .sort(function (a, b) { var ca = chosen.indexOf(a.id) >= 0 ? 0 : 1, cb = chosen.indexOf(b.id) >= 0 ? 0 : 1; return ca - cb || new Date(a.due_date) - new Date(b.due_date); });
     res.settled = [];
     bills.forEach(function (b) {

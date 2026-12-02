@@ -1,0 +1,8 @@
+# Drop 19.85: an advance against a purchase order. (title, text, hi title, hi text, ml title, ml text, keys)
+BUY = ("Paying an advance against the order",
+  "If the vendor wants part of the money before delivery, enter Advance allowed before delivery (%) on the order: it is approved with the order. Once approved, the order shows Advance: paid … of … and Pay an advance (for those who pay vendors): the payment is tied to the order and can never be more than the share allowed. When the order's bill is entered, the advance is set against it at once, so only the rest is left to pay; it is not used for the vendor's other bills.",
+  "ऑर्डर पर अग्रिम भुगतान",
+  "यदि विक्रेता डिलीवरी से पहले कुछ राशि चाहता है, तो ऑर्डर पर डिलीवरी से पहले अनुमत अग्रिम (%) दर्ज करें: यह ऑर्डर के साथ स्वीकृत होता है। स्वीकृति के बाद ऑर्डर पर अग्रिम: … में से … भुगतान और अग्रिम भुगतान करें (विक्रेताओं को भुगतान करने वालों के लिए) दिखता है: भुगतान ऑर्डर से जुड़ा रहता है और अनुमत हिस्से से अधिक नहीं हो सकता। ऑर्डर का बिल दर्ज होते ही अग्रिम उससे घट जाता है, इसलिए केवल बाकी राशि देनी रहती है; यह विक्रेता के दूसरे बिलों में नहीं लगता।",
+  "ഓർഡറിനെതിരെ അഡ്വാൻസ് നൽകൽ",
+  "ഡെലിവറിക്ക് മുമ്പ് വെണ്ടർക്ക് തുകയുടെ ഒരു ഭാഗം വേണമെങ്കിൽ, ഓർഡറിൽ ഡെലിവറിക്ക് മുമ്പ് അനുവദിച്ച അഡ്വാൻസ് (%) നൽകുക: അത് ഓർഡറിനൊപ്പം അംഗീകരിക്കും. അംഗീകരിച്ചശേഷം ഓർഡറിൽ അഡ്വാൻസ്: … ൽ … നൽകിയത്, അഡ്വാൻസ് നൽകുക (വെണ്ടർമാർക്ക് പണം നൽകുന്നവർക്ക്) എന്നിവ കാണിക്കും: പണമടയ്ക്കൽ ഓർഡറുമായി ബന്ധിപ്പിച്ചിരിക്കും, അനുവദിച്ച പങ്കിനേക്കാൾ കൂടില്ല. ഓർഡറിന്റെ ബിൽ രേഖപ്പെടുത്തുമ്പോൾ അഡ്വാൻസ് ഉടൻ അതിൽ നിന്ന് കുറയും, ബാക്കി മാത്രം നൽകാനുണ്ടാകും; വെണ്ടറുടെ മറ്റ് ബില്ലുകൾക്ക് ഉപയോഗിക്കില്ല.")
+IFS = {'buy': [BUY + (['poView:po.pay_advance'],)], 'pay': [BUY + ([],)]}

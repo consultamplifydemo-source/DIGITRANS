@@ -2169,7 +2169,7 @@ function poChase(o) {
 }
 function poAgain() { var o = S.po.order; call('po.get', {}, function (d) { S.po = d; S.poDraft = { vendorPartyId: o.vendorId, lines: o.lines.filter(function (l) { return l.item_id && d.items.some(function (i) { return i.id === l.item_id; }); }).map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, rate: l.rate, discount_pct: l.discount_pct || 0 }; }) }; S.poLastFor = null; go('poForm'); toast(T('so.again_made', 'A new draft with the same items: check the prices and send it'), 'replay'); }); }
 function newPo() { call('po.get', {}, function (d) { S.po = d; S.poDraft = { lines: [] }; go('poForm'); }); }
-function openPo(id, arch) { call('po.get', { id: id, archived: !!arch }, function (d) { S.po = d; if (d.order.status === 'draft' && d.order.createdByMe) { S.gateNext = 'send'; S.poDraft = { currency: d.order.currency || '', fxRate: d.order.fxRate || '', po_type: d.order.type === 'job_work' ? 'job_work' : '', id: d.order.id, version: d.order.version, requestId: d.order.requestId, quoteId: d.order.quoteId, vendorPartyId: d.order.vendorId, expected: d.order.expected, note: d.order.note, track: d.order.track, track_reason: d.order.trackReason,
+function openPo(id, arch) { call('po.get', { id: id, archived: !!arch }, function (d) { S.po = d; if (d.order.status === 'draft' && d.order.createdByMe) { S.gateNext = 'send'; S.poDraft = { currency: d.order.currency || '', fxRate: d.order.fxRate || '', po_type: d.order.type === 'job_work' ? 'job_work' : '', id: d.order.id, version: d.order.version, requestId: d.order.requestId, quoteId: d.order.quoteId, vendorPartyId: d.order.vendorId, expected: d.order.expected, note: d.order.note, track: d.order.track, track_reason: d.order.trackReason, advance_pct: d.order.advancePct || '',
       fromRequests: d.order.lines.some(function (l) { return l.request_line_id; }), lines: d.order.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, service_basis: l.basis, rate_override_reason: l.override, delivery_date: l.delivery }; }) }; go('poForm'); } else go('poView'); }); }
 PAGES.poForm = function () {
   var d = S.po, x = S.poDraft;
@@ -2188,6 +2188,7 @@ PAGES.poForm = function () {
     fld('po_exp', T('field.expected', 'Expected on'), x.expected ? isoDay(x.expected) : '', ' type="date"', 'expected_date') +
     sel('po_fr', T('field.freight_terms', 'Freight'), opts(['included', 'extra_on_bill', 'we_pay_transporter', 'vendor_pays']), x.freight_terms || 'included', 'freight_terms') +
     fld('po_fre', T('field.freight_estimate', 'Expected freight (₹)'), x.freight_estimate == null ? '' : x.freight_estimate, ' inputmode="decimal"', 'freight_estimate') +
+    fld('po_adv', T('po.adv_pct', 'Advance allowed before delivery (%)'), x.advance_pct == null || x.advance_pct === 0 ? '' : x.advance_pct, ' inputmode="decimal"', 'advance_pct') +   /* Drop 19.85 */
     (d.jobOn ? chk('po_jw', T('msg.po_job_work', 'Job work order: the line is the processed item, the rate is the charge per unit'), x.po_type === 'job_work', ' onchange="S.poDraft.po_type=this.checked?\'job_work\':\'\'"') : '') + '</div>' +
     '<div class="card"><b>' + esc(I('item').caption) + '</b><div id="polines" style="display:flex;flex-direction:column;gap:10px"></div>' +
     (x.requestId || x.fromRequests ? '' : '<select id="po_add" style="min-height:48px;border-radius:12px;font:inherit" onchange="addPoLine(this.value);this.value=\'\'">' + poItemOpts(d, x) + '</select>' + poItemNote(d, x) +
@@ -2276,7 +2277,7 @@ function drawPoSum() {
 function savePo(submit) {
   var x = S.poDraft;
   poKeep();
-  call('po.save', { id: x.id || null, version: x.version, requestId: x.requestId, quoteId: x.quoteId, vendorPartyId: v('po_vendor') || x.vendorPartyId, expected_date: v('po_exp'), quotes_note: v('po_note'), freight_terms: v('po_fr'), freight_estimate: v('po_fre'),
+  call('po.save', { id: x.id || null, version: x.version, requestId: x.requestId, quoteId: x.quoteId, vendorPartyId: v('po_vendor') || x.vendorPartyId, expected_date: v('po_exp'), quotes_note: v('po_note'), freight_terms: v('po_fr'), freight_estimate: v('po_fre'), advance_pct: $('#po_adv') ? v('po_adv') : '',
     currency: x.currency || '', fx_rate: x.fxRate || '', track: x.track, track_reason: x.track_reason, oralApprovedBy: x.oralApprovedBy, po_type: x.po_type || '', lines: x.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || poItem(l.item_id).uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, rate_override_reason: l.rate_override_reason, delivery_date: l.delivery_date, service_basis: l.service_basis || l.basis }; }), submit: submit }, function (d) {
     S.po = d; S.stack.pop(); go('poView'); budPo(d);
   });
@@ -2294,6 +2295,8 @@ PAGES.poView = function () {
     (o.waitingFor.length ? '<div class="banner">' + ms('hourglass_top', 'font-size:28px') + '<span>' + esc(I('waiting').caption) + ': ' + esc(o.waitingFor.join(', ')) + '</span></div>' : '') +
     (o.approval === 'rejected' || o.approval === 'returned' ? '<div class="banner bad">' + ms('undo', 'font-size:28px') + '<span>' + esc(stText(o.approval)) + '</span></div>' : '') +
     poQuoteCheck(o.quoteCheck) +   /* Drop 19.11 */
+    (o.advancePct ? '<div class="card noprint"><div class="row"><span class="grow">' + ms('payments') + ' ' + esc(T('po.advance', 'Advance')) + ' ' + o.advancePct + '%: ' + esc(T('po.adv_paid', 'paid')) + ' ' + money(o.advancePaid) + ' ' + esc(T('po.adv_of', 'of')) + ' ' + money(o.advanceAllowed) + '</span></div>' +   /* Drop 19.85 */
+      (o.canPayAdvance ? '<button class="btn ghost" onclick="poAdvOpen()">' + ms('payments') + esc(T('po.pay_advance', 'Pay an advance')) + '</button>' : '') + '</div>' : '') +
     '<div class="bill po">' +
       '<div class="billhead"><b>' + esc(o.company.name) + '</b><span>' + esc(o.company.addr) + '</span>' + (o.company.gstin ? '<span>GSTIN ' + esc(o.company.gstin) + '</span>' : '') + '</div>' +
       '<h2 style="text-align:center;margin:8px 0">' + esc(T('opt.purchase_order', 'Purchase order').toUpperCase()) + '</h2>' +
@@ -2326,6 +2329,15 @@ PAGES.poView = function () {
     (d.canShortClose && ['part_received'].indexOf(o.status) >= 0 ? '<button class="btn ghost grow" onclick="poAct(\'po.shortClose\')">' + ms('block') + esc(T('action.short_close', 'Close short')) + '</button>' : '') + '</div></main>';
   if (['approved', 'part_received'].indexOf(o.status) >= 0) withQr(function () { var q = $('#po_qr'); if (q && S.po && S.po.order.id === o.id) q.innerHTML = qrSvg('DT:O:' + o.id).replace('<svg ', '<svg width="72" height="72" '); });   // Drop 19.79: scanned at the gate
 };
+/* Drop 19.85: an advance against this order, within what it allows; set against its bill */
+function poAdvOpen() {
+  var o = S.po.order, left = Math.round((o.advanceAllowed - o.advancePaid) * 100) / 100;
+  openModal(T('po.pay_advance', 'Pay an advance') + ' · ' + o.no, 'payments', fld('pa_amt', T('field.amount', 'Amount'), left, ' inputmode="decimal"', 'amount') +
+    sel('pa_mode', T('field.mode', 'Paid by'), [['neft_rtgs', opt('neft_rtgs')], ['upi', opt('upi')], ['cheque', opt('cheque')], ['cash', opt('cash')]], 'neft_rtgs', 'mode') +
+    fld('pa_ref', T('field.reference', 'Reference'), '', '', 'instrument_no') + fld('pa_date', T('field.date', 'Date'), isoDay(new Date()), ' type="date"', 'payment_date') +
+    '<button class="btn" id="pa_go" onclick="poAdvPay()">' + ms('payments') + esc(T('po.pay_advance', 'Pay an advance')) + '</button>');
+}
+function poAdvPay() { var o = S.po.order; call('payments.create', { partyId: o.vendorId, poId: o.id, amount: v('pa_amt'), mode: v('pa_mode'), instrument_no: v('pa_ref'), payment_date: v('pa_date') }, function (r) { closeModal(); toast(T('po.adv_done', 'Advance paid') + ' · ' + (r.no || ''), 'payments'); openPo(o.id); }); }
 function poAct(action) { var o = S.po.order, why = ask(T('field.reason', 'Why')); if (why === null) return; call(action, { id: o.id, version: o.version, reason: why }, function (d) { S.po = d; PAGES.poView(); }); }
 
 /* ---------- receive goods ---------- */

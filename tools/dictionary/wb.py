@@ -6512,6 +6512,13 @@ UI_TEXT = [
  ("ms.past_due", "Past its day now", "अभी अंतिम तिथि पार", "ഇപ്പോൾ അവസാന ദിവസം കഴിഞ്ഞത്"),
  ("ms.booked", "Draft journal made: Accounts posts it", "ड्राफ्ट जर्नल बना: लेखा विभाग इसे पोस्ट करता है", "കരട് ജേണൽ ഉണ്ടാക്കി: അക്കൗണ്ട്സ് അത് പോസ്റ്റ് ചെയ്യും"),
  ("ms.file_by", "File it on the MCA portal by", "एमसीए पोर्टल पर इसे दाखिल करें, अंतिम तिथि", "എംസിഎ പോർട്ടലിൽ ഫയൽ ചെയ്യേണ്ട അവസാന ദിവസം"),
+ # Drop 19.85: an advance against a purchase order
+ ("po.adv_pct", "Advance allowed before delivery (%)", "डिलीवरी से पहले अनुमत अग्रिम (%)", "ഡെലിവറിക്ക് മുമ്പ് അനുവദിച്ച അഡ്വാൻസ് (%)"),
+ ("po.advance", "Advance", "अग्रिम", "അഡ്വാൻസ്"),
+ ("po.adv_paid", "paid", "भुगतान", "നൽകിയത്"),
+ ("po.adv_of", "of", "में से", "ൽ"),
+ ("po.pay_advance", "Pay an advance", "अग्रिम भुगतान करें", "അഡ്വാൻസ് നൽകുക"),
+ ("po.adv_done", "Advance paid", "अग्रिम भुगतान हुआ", "അഡ്വാൻസ് നൽകി"),
  # Drop 19.79: scanning at the gate, the GST portal look-up, declining several online requests
  ("pk.scan_order", "Scan the order number", "ऑर्डर नंबर स्कैन करें", "ഓർഡർ നമ്പർ സ്കാൻ ചെയ്യുക"),
  ("pk.not_expected", "Not an order we are waiting for", "यह ऐसा ऑर्डर नहीं जिसकी हम प्रतीक्षा कर रहे हैं", "ഞങ്ങൾ കാത്തിരിക്കുന്ന ഓർഡറല്ല"),
