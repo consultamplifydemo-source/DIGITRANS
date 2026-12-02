@@ -305,6 +305,33 @@ function capsField(e) {
   x.setAttribute('autocapitalize', 'sentences');
 }
 document.addEventListener('focusin', capsField, true);
+/* Drop 19.91: the hint above only works on phone keyboards, so the capital is also put in as one types (and when one leaves the field), by
+   the same rule the server keeps on saving (dtCapFirst_ in Caps.gs): the first small letter becomes a capital unless the next letter is a
+   capital (pH, iPhone, eBay) or the first word is an e-mail or a link. Search boxes are left as typed. */
+var CAPS_LEAD_ = ['"', "'", '\u201C', '\u2018', '(', ' ', '\t', '\n', '\r'];
+function capFirst(s) {
+  if (typeof s !== 'string' || !s) return s;
+  var i = 0; while (i < s.length && CAPS_LEAD_.indexOf(s.charAt(i)) >= 0) i++;
+  var c = s.charAt(i); if (!c || c.toUpperCase() === c || c.toLowerCase() !== c) return s;
+  var nx = s.charAt(i + 1); if (nx && nx.toUpperCase() === nx && nx.toLowerCase() !== nx) return s;
+  var word = s.slice(i).split(/\s/)[0]; if (/@|^https?:|^www\./i.test(word)) return s;
+  return s.slice(0, i) + c.toUpperCase() + s.slice(i + 1);
+}
+function capsLiveOn(x) {
+  if (!x || x.getAttribute('autocapitalize') !== 'sentences' || x.readOnly || x.disabled) return false;
+  if (/(^|[a-z_])q$|find|search|filter/i.test(x.id || '') || (x.getAttribute('enterkeyhint') || '') === 'search' || (x.getAttribute('type') || '') === 'search') return false;
+  return true;
+}
+function capsLive(e) {
+  var x = e.target; if (e.isComposing || !capsLiveOn(x)) return;
+  var v = x.value, i = 0; while (i < v.length && CAPS_LEAD_.indexOf(v.charAt(i)) >= 0) i++;
+  if (e.type === 'input' && !/[\s.,;:!?]/.test(v.slice(i)) && v.length - i < 2) return;   // wait for the second letter: it may be iPhone
+  var n = capFirst(v); if (n === v) return;
+  var a = x.selectionStart, b = x.selectionEnd; x.value = n; try { x.setSelectionRange(a, b); } catch (er) {}
+  if (e.type !== 'input') x.dispatchEvent(new Event('input', { bubbles: true }));
+}
+document.addEventListener('input', capsLive, true);
+document.addEventListener('focusout', capsLive, true);
 draw(); load();
 </script>
 </body>

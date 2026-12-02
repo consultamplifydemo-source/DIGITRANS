@@ -1,0 +1,8 @@
+# Drop 19.92: Find answers as one types; Drop 19.91: the capital shows while typing. (title, text, hi title, hi text, ml title, ml text, keys)
+FIND = ("Finding something quickly",
+  "The Find box at the top of a list answers as you type. The list is loaded once when the screen opens, and each letter narrows it at once: type any words in any order (a name and a city, a bill number, part of a mobile number with or without spaces). The closest matches appear under the box: tap one to fill it in. On a very long list, a name not among those loaded is still found after a moment. A filter chip loads the list again.",
+  "जल्दी कुछ ढूँढना",
+  "सूची के ऊपर ढूँढें बॉक्स टाइप करते ही जवाब देता है। स्क्रीन खुलने पर सूची एक बार लोड होती है, और हर अक्षर उसे तुरंत छोटा करता है: कोई भी शब्द किसी भी क्रम में लिखें (नाम और शहर, बिल नंबर, मोबाइल नंबर का हिस्सा, खाली जगह के साथ या बिना)। सबसे मिलते नतीजे बॉक्स के नीचे दिखते हैं: एक पर टैप करके भरें। बहुत लंबी सूची में, जो नाम लोड नहीं हुआ वह भी कुछ पल बाद मिल जाता है। फ़िल्टर चिप सूची फिर से लोड करती है।",
+  "വേഗം എന്തെങ്കിലും കണ്ടെത്താൻ",
+  "ലിസ്റ്റിന് മുകളിലെ തിരയൽ ബോക്സ് ടൈപ്പ് ചെയ്യുമ്പോൾ തന്നെ മറുപടി നൽകും. സ്ക്രീൻ തുറക്കുമ്പോൾ ലിസ്റ്റ് ഒരിക്കൽ ലോഡ് ചെയ്യും, ഓരോ അക്ഷരവും അതിനെ ഉടൻ ചുരുക്കും: ഏതു വാക്കും ഏതു ക്രമത്തിലും ടൈപ്പ് ചെയ്യാം (പേരും നഗരവും, ബിൽ നമ്പർ, മൊബൈൽ നമ്പറിന്റെ ഭാഗം, ഇടയിൽ സ്പേസ് ഉണ്ടെങ്കിലും ഇല്ലെങ്കിലും). ഏറ്റവും അടുത്ത പൊരുത്തങ്ങൾ ബോക്സിന് താഴെ കാണും: ഒന്ന് തൊട്ടാൽ അത് നിറയും. വളരെ നീണ്ട ലിസ്റ്റിൽ, ലോഡ് ചെയ്യാത്ത പേരും അൽപ്പം കഴിഞ്ഞ് കണ്ടെത്തും. ഫിൽട്ടർ ചിപ്പ് ലിസ്റ്റ് വീണ്ടും ലോഡ് ചെയ്യും.")
+IFS = {'screens': [FIND + ([],)]}
