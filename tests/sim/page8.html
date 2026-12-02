@@ -1008,7 +1008,7 @@ function loadParties() {
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
-function openParty(id, arch) {
+function openParty(id, arch, as) {
   call('parties.get', { id: id || null, archived: !!arch }, function (d) {
     S.pd = d;
     var x = d.party ? JSON.parse(JSON.stringify(d.party)) : { party_type: 'proprietorship', msme_category: 'none', address: { country_code: 'IN', state_code: '32' }, points: [], contact: null, customer: null, vendor: null };
@@ -1020,6 +1020,7 @@ function openParty(id, arch) {
     x.contact.email = x.contact.email || { value: '' };
     x.isCustomer = !!x.customer || (!d.party && d.can.customer && !d.can.vendor);
     x.isVendor = !!x.vendor || (!d.party && d.can.vendor && !d.can.customer);
+    if (!d.party && as === 'vendor' && d.can.vendor) { x.isVendor = true; x.isCustomer = false; }   // Drop 19.90: from Vendors › New vendor
     x.customer = x.customer || { segment: '', status: 'active', credit_limit: 0, credit_status: 'open' };
     x.vendor = x.vendor || { vendor_category: '', status: 'active' };
     x.banks = (x.banks || []).map(function (b) { b._was = b.account_no; return b; });
@@ -2313,7 +2314,7 @@ PAGES.poView = function () {
     poQuoteCheck(o.quoteCheck) +   /* Drop 19.11 */
     ((o.boes || []).length || o.canBoe ? '<div class="card list noprint"><b class="row">' + ms('assured_workload') + esc(T('boe.title', 'Bill of entry (customs)')) + '</b>' + (o.boes || []).map(function (b) { return '<div class="item"><span class="grow"><b>' + esc(b.no) + '</b> · ' + fdate(b.date) + ' · ' + esc(b.port) + '<br><span class="muted">' + esc(T('boe.duty', 'Duty')) + ' ' + money(b.duty) + ' · IGST ' + money(b.igst) + (b.cess ? ' · ' + esc(T('boe.cess', 'Cess')) + ' ' + money(b.cess) : '') + '</span></span></div>'; }).join('') +   /* Drop 19.89 */
       (o.canBoe ? '<button class="btn ghost" onclick="boeOpen()">' + ms('add') + esc(T('boe.enter', 'Enter the bill of entry')) + '</button>' : '') + '</div>' : '') +
-    ((o.dispatches || []).length ? '<div class="card list noprint"><b class="row">' + ms('local_shipping') + esc(T('ds.notices', 'Sent by the vendor')) + '</b>' + o.dispatches.map(function (x) { return '<div class="item"><span class="grow">' + fdate(x.on) + (x.vehicle ? ' · ' + esc(x.vehicle) : '') + (x.lr ? ' · LR ' + esc(x.lr) : '') + (x.transporter ? ' · ' + esc(x.transporter) : '') + '<br><span class="muted">' + x.lines.map(function (l) { return esc(l.item) + ' ' + l.qty + ' ' + esc(l.uom); }).join(', ') + (x.expected ? ' · ' + esc(T('ds.arriving', 'Arriving by')) + ' ' + fdate(x.expected) : '') + (x.note ? ' · ' + esc(x.note) : '') + '</span></span></div>'; }).join('') + '</div>' : '') +   /* Drop 19.88 */
+    ((o.dispatches || []).length ? '<div class="card list noprint"><b class="row">' + ms('local_shipping') + esc(T('ds.notices', 'Sent by the vendor')) + '</b>' + o.dispatches.map(function (x) { return '<div class="item"><span class="grow">' + fdate(x.on) + (x.vehicle ? ' · ' + esc(x.vehicle) : '') + (x.lr ? ' · LR ' + esc(x.lr) : '') + (x.transporter ? ' · ' + esc(x.transporter) : '') + '<br><span class="muted">' + x.lines.map(function (l) { return esc(l.item) + ' ' + l.qty + ' ' + esc(l.uom); }).join(', ') + (x.expected ? ' · ' + esc(T('ds.arriving', 'Arriving by')) + ' ' + fdate(x.expected) : '') + (x.note ? ' · ' + esc(x.note) : '') + (x.source === 'staff' ? ' · ' + esc(T('vp.entered_staff', 'entered by staff')) : '') + '</span></span></div>'; }).join('') + '</div>' : '') +   /* Drop 19.88 */
     (o.advancePct ? '<div class="card noprint"><div class="row"><span class="grow">' + ms('payments') + ' ' + esc(T('po.advance', 'Advance')) + ' ' + o.advancePct + '%: ' + esc(T('po.adv_paid', 'paid')) + ' ' + money(o.advancePaid) + ' ' + esc(T('po.adv_of', 'of')) + ' ' + money(o.advanceAllowed) + '</span></div>' +   /* Drop 19.85 */
       (o.canPayAdvance ? '<button class="btn ghost" onclick="poAdvOpen()">' + ms('payments') + esc(T('po.pay_advance', 'Pay an advance')) + '</button>' : '') + '</div>' : '') +
     '<div class="bill po">' +
@@ -2335,6 +2336,8 @@ PAGES.poView = function () {
       (d.canCreate && o.status !== 'received' ? '<div class="row wrap">' + (!o.sentAt ? '<button class="btn grow" onclick="poDispatch()">' + ms('send') + esc(T('action.dispatch', 'Mark as sent')) + '</button>' : '') +
         (!o.ackOn ? '<button class="btn ghost grow" onclick="poAck()">' + ms('done_all') + esc(T('action.vendor_ack', 'Vendor acknowledged')) + '</button>' : '') +
         '<button class="btn ghost grow" onclick="poFollow()">' + ms('support_agent') + esc(T('action.follow_up', 'Log a follow-up')) + '</button>' +
+        (o.status !== 'received' && o.lines.some(function (l) { return l.received < l.qty; }) ? '<button class="btn ghost grow" id="po_promise" onclick="poPromiseForm()">' + ms('event') + esc(T('vp.staff_promise', 'Date promised by the vendor')) + '</button>' +   /* Drop 19.90 */
+          '<button class="btn ghost grow" id="po_dnote" onclick="poDispNoteForm()">' + ms('local_shipping') + esc(T('vp.staff_dispatch', 'Vendor says it is dispatched')) + '</button>' : '') +
         '<button class="btn ghost grow" onclick="poAmendForm()">' + ms('edit_note') + esc(T('action.amend', 'Amend')) + '</button></div>' : '') +
       (o.lateDays && o.vendorPhone && o.vendorPhone.length >= 10 ? '<a class="btn ghost noprint" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(poChase(o)) + '">' + ms('chat') + esc(T('po.chase', 'Ask the vendor on WhatsApp')) + '</a>' : '') +   /* Drop 19.64 */
       (S.po.canCreate && o.status !== 'draft' && !o.currency && o.type !== 'job_work' ? '<button class="btn ghost noprint" onclick="poAgain()">' + ms('replay') + esc(T('so.again', 'Order again')) + '</button>' : '') +   /* Drop 19.34 */
@@ -2879,6 +2882,28 @@ function poDispatch() {
   call('po.dispatch', { id: o.id, version: o.version, method: m.toLowerCase() }, function (d) { S.po = d; PAGES.poView(); toast(T('action.dispatch', 'Mark as sent'), 'send'); });
 }
 function poAck() { var o = S.po.order, ref = ask(T('field.reference', 'Reference number')); if (ref === null) return; call('po.ack', { id: o.id, version: o.version, ref: ref }, function (d) { S.po = d; PAGES.poView(); }); }
+/* Drop 19.90: what the vendor does from the portal, staff can record from a call, an e-mail or a letter */
+function poOpenLines() { return S.po.order.lines.filter(function (l) { return l.received < l.qty; }); }
+function poPromiseForm() {
+  openModal(T('vp.staff_promise', 'Date promised by the vendor'), 'event', poOpenLines().map(function (l, i) {
+    return '<div class="line"><span class="grow"><b>' + esc(l.item) + '</b><br><span class="muted">' + r4(l.qty - l.received) + ' ' + esc(l.uom) + (l.delivery ? ' · ' + esc(T('field.due', 'Due')) + ' ' + fdate(l.delivery) : '') + '</span></span>' +
+      '<label class="f">' + esc(T('vp.promised', 'Promised')) + '<input id="pp_d' + i + '" type="date" data-f="date' + i + '" value="' + esc(l.promised || '') + '"></label></div>'; }).join('') +
+    fld('pp_note', T('vp.how_told', 'How the vendor told us (call, e-mail…)'), '', '', 'note') + '<button class="btn" onclick="poPromiseSave()">' + ms('check_circle') + esc(I('save').caption) + '</button>');
+}
+function poPromiseSave() {
+  var lines = []; poOpenLines().forEach(function (l, i) { var d = v('pp_d' + i); if (d && d !== l.promised) lines.push({ lineId: l.id, date: d, note: v('pp_note') }); });
+  call('po.promise', { id: S.po.order.id, lines: lines }, function (d) { closeModal(); S.po = d; PAGES.poView(); toast(T('msg.saved', 'Saved'), 'event'); });
+}
+function poDispNoteForm() {
+  openModal(T('vp.staff_dispatch', 'Vendor says it is dispatched'), 'local_shipping', '<div class="form2">' + fld('dn_on', T('ds.sent_on', 'Dispatched on'), isoDay(new Date()), ' type="date"', 'dispatched_on') + fld('dn_exp', T('ds.arriving', 'Arriving by'), '', ' type="date"', 'expected_on') +
+    fld('dn_veh', T('field.vehicle', 'Vehicle'), '', ' autocapitalize="characters"', 'vehicle_no') + fld('dn_lr', T('field.lr', 'LR number'), '', '', 'lr_no') + fld('dn_tr', T('field.transporter', 'Transporter'), '', '', 'transporter') + '</div>' +
+    poOpenLines().map(function (l, i) { return '<div class="line"><span class="grow"><b>' + esc(l.item) + '</b><br><span class="muted">' + esc(T('ds.still_due', 'Still to come')) + ' ' + r4(l.qty - l.received) + ' ' + esc(l.uom) + '</span></span><label class="f">' + esc(T('field.qty', 'Quantity')) + '<input id="dn_q' + i + '" inputmode="decimal" value="' + r4(l.qty - l.received) + '"></label></div>'; }).join('') +
+    fld('dn_note', T('vp.how_told', 'How the vendor told us (call, e-mail…)'), '', '', 'note') + '<button class="btn" onclick="poDispNoteSave()">' + ms('check_circle') + esc(I('save').caption) + '</button>');
+}
+function poDispNoteSave() {
+  var lines = poOpenLines().map(function (l, i) { return { poLineId: l.id, qty: v('dn_q' + i) }; }).filter(function (x) { return Number(x.qty) > 0; });
+  call('po.dispatchNote', { id: S.po.order.id, dispatched_on: v('dn_on'), expected_on: v('dn_exp'), vehicle_no: v('dn_veh'), lr_no: v('dn_lr'), transporter: v('dn_tr'), lines: lines, note: v('dn_note') }, function (d) { closeModal(); S.po = d; PAGES.poView(); toast(T('msg.saved', 'Saved'), 'local_shipping'); });
+}
 function poFollow() {
   var o = S.po.order, note = ask(T('msg.vendor_said', 'What did the vendor say?')); if (note === null) return;
   var next = ask(T('field.next_follow', 'Follow up again on (YYYY-MM-DD, optional)'), ''); if (next === null) return;
@@ -3083,8 +3108,11 @@ PAGES.vendors = function () {
   S.vFilter = S.vFilter || '';
   $('#app').innerHTML = bar(I('vendors').caption, 'storefront', true) + '<main><div class="chips" role="group" style="overflow-x:auto;flex-wrap:nowrap">' +
     VENDOR_FILTERS.map(function (f) { return '<button class="' + (S.vFilter === f[0] ? 'on' : '') + '" onclick="S.vFilter=\'' + f[0] + '\';PAGES.vendors()">' + ms(f[1], 'font-size:18px') + esc(f[0] ? opt(f[0]) : T('filter.all', 'All')) + '</button>'; }).join('') +
-    '</div><div class="card list" id="vlist"><span class="muted">…</span></div>' + '<button class="btn ghost" id="vr_link" onclick="vpRegisterLink()">' + ms('how_to_reg') + esc(T('vp.register_link', 'Link for new vendors to register')) + '</button></main>';
-  call('vendors.list', { status: S.vFilter }, function (rows) {
+    '</div><div class="row wrap" id="v_add"></div><div class="card list" id="vlist"><span class="muted">…</span></div></main>';
+  call('vendors.list', { status: S.vFilter, withCan: true }, function (d) {
+    var rows = d.rows;   /* Drop 19.90: staff add a vendor here, and vendors can register themselves from the link */
+    $('#v_add').innerHTML = (d.canNew ? '<button class="btn grow" id="v_new" onclick="openParty(null, false, \'vendor\')">' + ms('add_business') + esc(T('vp.new_vendor', 'New vendor')) + '</button>' : '') +
+      (d.canLink ? '<button class="btn ghost grow" id="vr_link" onclick="vpRegisterLink()">' + ms('how_to_reg') + esc(T('vp.register_link', 'Link for new vendors to register')) + '</button>' : '');
     $('#vlist').innerHTML = rows.length ? rows.map(function (x) { return rowBtn('openVendor(\'' + x.partyId + '\')', 'storefront', '#FCEBDD', '#8A3B0B', '<b>' + esc(x.name) + '</b><br>' + stChip(x.status) + (x.verified ? '' : ' <span class="chip">' + esc(opt('unverified')) + '</span>') + (x.rating != null ? ' <span class="chip" title="' + esc(T('ev.vendor', 'Vendor rating') + ' ' + x.ratedFor) + '">' + ms('star', 'font-size:16px') + x.rating + '</span>' : '') + (x.docsDue ? ' <span class="chip" style="background:#FFF4E0;color:#8A4B06">' + ms('description', 'font-size:16px') + ' ' + x.docsDue + '</span>' : ''), ''); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 };
@@ -9142,11 +9170,11 @@ function drawRecCand() {
     (c.noticeDays !== '' ? kv(T('field.notice_days', 'Notice period (days)'), esc(c.noticeDays)) : '') + (c.location ? kv(T('field.location', 'Lives in'), esc(c.location + (c.relocation ? ' · ' + T('field.relocation', 'Will move') + ': ' + opt(c.relocation) : ''))) : '') +
     (c.currentCtc || c.expectedCtc ? kv(T('field.salary', 'Salary (a year)'), esc(pMoney(c.currentCtc) + ' → ' + pMoney(c.expectedCtc))) : '') + (c.previous ? kv(T('msg.applied_before', 'Applied before'), esc(c.previous)) : '') +
     (c.preferences && (c.preferences.timing || c.preferences.mode) ? kv(T('field.preferences', 'Interview preference'), esc([c.preferences.timing, c.preferences.mode ? opt(c.preferences.mode) : ''].filter(Boolean).join(' · '))) : '') +
-    kv(T('field.consent', 'Agreed to the use of their details'), c.consent ? esc(fdate(c.consent)) : '—') + (c.notes ? kv(T('field.notes', 'Notes (HR only)'), esc(c.notes)) : '') +
+    kv(T('field.consent', 'Agreed to the use of their details'), c.consent ? esc(fdate(c.consent)) : '—' + (c.can.consent ? ' <button class="mini" id="rc_consent" onclick="recConsent()">' + ms('how_to_reg', 'font-size:18px') + esc(T('rec.consent_record', 'They agreed: record it')) + '</button>' : '')) + (c.notes ? kv(T('field.notes', 'Notes (HR only)'), esc(c.notes)) : '') +
     '<div class="item"><span class="grow muted">CV</span>' + (c.cv ? '<button class="mini" onclick="recCv()">' + ms('description', 'font-size:18px') + esc(c.cv.name) + '</button>' : '<span>—</span>') + (c.can.edit ? '<label class="mini" style="cursor:pointer">' + ms('upload', 'font-size:18px') + esc(T('action.upload', 'Upload')) + '<input type="file" accept=".pdf,.doc,.docx,image/*" style="display:none" onchange="recCvUp(this)"></label>' : '') + '</div></div></div>';
   // scorecards
   var mine = c.scorecards.filter(function (s) { return s.mine && s.stage === c.stage; })[0];
-  html += '<div class="card"><div class="row"><b class="grow">' + ms('fact_check') + ' ' + esc(rT('scorecard', 'Scorecards')) + '</b>' + (c.can.score ? '<button class="btn" onclick="recScoreForm()">' + ms('rate_review') + esc(mine ? I('edit').caption : rT('scorecard', 'Scorecard')) + '</button>' : '') + '</div>' +
+  html += '<div class="card"><div class="row"><b class="grow">' + ms('fact_check') + ' ' + esc(rT('scorecard', 'Scorecards')) + '</b>' + (c.can.score ? '<button class="btn" onclick="recScoreForm()">' + ms('rate_review') + esc(mine ? I('edit').caption : rT('scorecard', 'Scorecard')) + '</button>' : '') + ((c.outsideFor || []).length ? '<button class="btn ghost" id="rc_outscore" onclick="recScoreForm(true)">' + ms('person_add') + esc(T('rec.score_for', 'Enter an outside scorecard')) + '</button>' : '') + '</div>' +
     (c.scorecards.length ? '<div class="list">' + c.scorecards.map(function (s) { return '<div class="item"><span class="grow"><b>' + esc(s.who) + '</b> · ' + esc(s.stageLabel) + ' · ' + esc(opt(s.role)) + '<br><span class="muted">' + esc(Object.keys(s.scores).map(function (k) { return k + ' ' + s.scores[k]; }).join(' · ')) + (s.comments ? ' — ' + esc(s.comments) : '') + '</span></span><b>' + esc(s.average) + '</b>' + rChip(s.recommendation === 'proceed' ? 'approved' : s.recommendation === 'reject' ? 'rejected' : 'on_hold').replace(/>[^<]*</, '>' + esc(opt(s.recommendation)) + '<') + '</div>'; }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
   // offers
   if (c.offers) {
@@ -9179,6 +9207,7 @@ function recMoveForm(dir) {
     '<button class="btn" onclick="recMoveDo(\'' + dir + '\')">' + ms('check_circle') + esc(T('action.ok', 'OK')) + '</button>');
 }
 function recMoveDo(dir) { call('rec.move', { id: S.rc.id, version: S.rc.version, direction: dir, outcome: dir === 'back' ? 'passed' : v('rm_out'), notes: v('rm_note') }, recReload); }
+function recConsent() { var how = ask(T('rec.consent_how', 'How did they agree? (signed form, in person, e-mail)')); if (how === null) return; call('rec.consent', { id: S.rc.id, how: how }, function (x) { recReload(x); toast(T('msg.saved', 'Saved')); }); }
 function recNoShow() { var n = prompt(T('field.comment', 'Comment'), ''); if (n === null) return; call('rec.move', { id: S.rc.id, version: S.rc.version, outcome: 'no_show', notes: n }, recReload); }
 function recScheduleForm() {
   var c = S.rc;
@@ -9194,14 +9223,16 @@ function recRejectForm() {
 }
 function recRejectDo() { call('rec.close', { id: S.rc.id, version: S.rc.version, action: 'reject', reason: v('rj_reason'), note: v('rj_note') }, recReload); }
 function recCloseDo(action) { var note = action === 'hold' || action === 'unhold' ? '' : ask(T('field.why', 'Why')); if (note === null) return; call('rec.close', { id: S.rc.id, version: S.rc.version, action: action, note: note }, recReload); }
-function recScoreForm() {
-  var c = S.rc, mine = c.scorecards.filter(function (s) { return s.mine && s.stage === c.stage; })[0] || { scores: {} };
-  openModal(rT('scorecard', 'Scorecard') + ': ' + c.name, 'rate_review', '<span class="muted">' + esc(rStage(c.stage) + ' · ' + T('msg.score_hint', '1 = poor, 5 = excellent')) + '</span>' + c.criteria.map(function (k, i) {
+function recScoreForm(outside) {
+  var c = S.rc, mine = outside ? { scores: {} } : c.scorecards.filter(function (s) { return s.mine && s.stage === c.stage; })[0] || { scores: {} };
+  S.rcOut = !!outside;   /* Drop 19.90: HR enter an outside interviewer's scorecard sent by e-mail or on paper */
+  openModal(rT('scorecard', 'Scorecard') + ': ' + c.name, 'rate_review', (outside ? sel('sc_ext', rT('outside', 'Outside interviewer'), [['', '—']].concat(c.outsideFor.map(function (x) { return [x.id, x.name]; })), '', 'externalId') + fld('sc_how', T('rec.score_how', 'How they sent it (e-mail, paper, phone)'), '', '', 'how') : '') +
+    '<span class="muted">' + esc(rStage(c.stage) + ' · ' + T('msg.score_hint', '1 = poor, 5 = excellent')) + '</span>' + c.criteria.map(function (k, i) {
     return sel('sc_' + i, k, [['', '—'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], mine.scores[k] || '', 's_' + k); }).join('') +
     sel('sc_rec', T('field.recommendation', 'Recommendation'), [['', '—'], ['proceed', opt('proceed')], ['hold', opt('hold')], ['reject', opt('reject')]], mine.recommendation || '', 'recommendation') + fld('sc_com', T('field.comment', 'Comment'), mine.comments || '', '', 'comments') +
     '<button class="btn" onclick="sendScore()">' + ms('send') + esc(T('action.send', 'Send')) + '</button>');
 }
-function sendScore() { var c = S.rc, sc = {}; c.criteria.forEach(function (k, i) { sc[k] = v('sc_' + i); }); call('rec.score', { candidateId: c.id, scores: sc, recommendation: v('sc_rec'), comments: v('sc_com') }, function (x) { recReload(x); toast(T('msg.sent', 'Sent')); }); }
+function sendScore() { var c = S.rc, sc = {}; c.criteria.forEach(function (k, i) { sc[k] = v('sc_' + i); }); call('rec.score', { candidateId: c.id, scores: sc, recommendation: v('sc_rec'), comments: v('sc_com'), externalId: S.rcOut ? v('sc_ext') : '', how: S.rcOut ? v('sc_how') : '' }, function (x) { recReload(x); toast(T('msg.sent', 'Sent')); }); }
 function recCv() { call('rec.cvGet', { id: S.rc.id }, function (f) { pFile(f.name, f.dataUrl); }); }
 function recCvUp(inp) { var f = inp.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { call('rec.cvAdd', { id: S.rc.id, file: { name: f.name, dataUrl: r.result } }, function (c) { recReload(c); toast(T('msg.saved', 'Saved')); }); }; r.readAsDataURL(f); }
 function recLink() {
