@@ -46,6 +46,7 @@ function healthCheck() {
     });
     out.jobs = Store.all('cfg.job_state').map(function (j) { return { job: j.job, at: j.last_run_at ? Utilities.formatDate(new Date(j.last_run_at), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm') : '', result: String(j.last_result || '').slice(0, 160) }; }).sort(function (a, b) { return a.job < b.job ? -1 : 1; });
   });
+  try { console.log(JSON.stringify(out, null, 1)); } catch (e) {}   // run from the editor: the result is in the execution log
   return JSON.stringify(out);
 }
 
