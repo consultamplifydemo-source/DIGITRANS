@@ -8,7 +8,7 @@ var DT = {
   CONFIG_NAME: 'demo_config',
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
-  DD_VERSION: '2.70',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: '2.71',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
 };
@@ -24,6 +24,29 @@ function whereAmI() {
   var me = Session.getEffectiveUser().getEmail(), caller = ''; try { caller = Session.getActiveUser().getEmail(); } catch (e) { caller = ''; }
   if (!caller || caller !== me) throw new Error('Only the owner of this script may ask');   // a web app visitor reaching it through google.script.run
   return JSON.stringify({ client: dtClient_(), config: dtConfigName_(), folder: dtRootPath_().join('/'), dd: DT.DD_VERSION, user: me });
+}
+
+/** Drop 19.79: what an upgrade should have left, read without signing in (clasp run healthCheck; owner only, reads nothing private):
+ *  per company the settings, ledgers and number series named below, and every background job's last run and result. */
+var HEALTH_SETTINGS_ = ['gst.rule37', 'gst.reverse_on_loss', 'gst.loss_reasons', 'gst.rule37_interest_pct', 'book.online', 'book.per_hour'];
+var HEALTH_LEDGERS_ = ['1497', '2465', '2475', '5425'];
+var HEALTH_SERIES_ = ['transfer_invoice', 'appointment', 'booking'];
+function healthCheck() {
+  var me = Session.getEffectiveUser().getEmail(), caller = ''; try { caller = Session.getActiveUser().getEmail(); } catch (e) { caller = ''; }
+  if (!caller || caller !== me) throw new Error('Only the owner of this script may ask');
+  var out = { dd: DT.DD_VERSION, sheetDd: '', companies: [], jobs: [] };
+  try { out.sheetDd = PropertiesService.getScriptProperties().getProperty('DD_VERSION') || ''; } catch (e) {}   // the dictionary setupAll last copied in
+  Store.acrossCompanies(function () {
+    Store.all('mdm.company').forEach(function (co) {
+      var st = {}, led = {}, ser = {};
+      HEALTH_SETTINGS_.forEach(function (k) { var x = Store.find('cfg.settings', function (s) { return s.key === k && s.company_id === co.id && !s.deleted_at; })[0]; st[k] = x ? x.value : 'MISSING'; });
+      HEALTH_LEDGERS_.forEach(function (c) { var x = Store.find('mdm.ledger', function (l) { return String(l.code) === c && l.company_id === co.id && !l.deleted_at; })[0]; led[c] = x ? x.name : 'MISSING'; });
+      HEALTH_SERIES_.forEach(function (d) { var x = Store.find('mdm.number_series', function (n) { return n.document_type === d && n.company_id === co.id && !n.deleted_at; })[0]; ser[d] = x ? x.pattern || x.prefix || 'yes' : 'MISSING'; });
+      out.companies.push({ name: co.trade_name || co.legal_name || co.id, settings: st, ledgers: led, series: ser });
+    });
+    out.jobs = Store.all('cfg.job_state').map(function (j) { return { job: j.job, at: j.last_run_at ? Utilities.formatDate(new Date(j.last_run_at), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm') : '', result: String(j.last_result || '').slice(0, 160) }; }).sort(function (a, b) { return a.job < b.job ? -1 : 1; });
+  });
+  return JSON.stringify(out);
 }
 
 function dtUuid_() { return Utilities.getUuid(); }

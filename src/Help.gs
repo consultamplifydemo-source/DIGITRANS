@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-03';
+var HELP_VERSION = '2026-12-04';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -779,7 +779,8 @@ var HELP_TOPICS = [
       ['Which orders are late', 'On Purchase orders, tap Late: only approved or part-received orders with goods still to come after the day they were due stay, the most late first, each with how many days late. The day is the line\'s delivery date, or the order\'s expected date when the line has none. Open the order to follow it up with the vendor.', []],
       ['Chasing a late order', 'An order whose goods are late shows Ask the vendor on WhatsApp when the vendor has a mobile number: WhatsApp opens with a message naming the order, how many days late it is and what is still to come. Check it and send it; note what the vendor says as a follow-up on the order.', []],
       ['Only some vendors or items are listed', 'Your company orders only items linked to vendors (Order only items linked to the vendor, under Settings › purchase). The vendor list then shows only vendors linked to every item on the order, and once a vendor is picked the item list shows only its items. If no vendor supplies them all, split the order. A line the vendor is not linked to is marked Not supplied by this vendor, and the order cannot be sent until it goes. Quotes work the same way: only vendors linked to an item of the request are offered, each quoting for its own items. To link an item, open the vendor on Vendors, or the item and its Supplied by card. An item added from the order is linked to the vendor at once if you look after vendors. A temporary vendor on an emergency order is not checked.', []],
-      ['Acknowledged and promised through the vendor portal', 'A vendor with a portal link acknowledges an order with their reference (shown by the vendor) and promises a delivery date per line; the order shows Promised beside the line, red when later than the date you ordered, with every earlier promise on tap. The order\'s own date is not changed, and late lists still count from it. The order\'s raiser is told of the acknowledgement and of a later promise.']
+      ['Acknowledged and promised through the vendor portal', 'A vendor with a portal link acknowledges an order with their reference (shown by the vendor) and promises a delivery date per line; the order shows Promised beside the line, red when later than the date you ordered, with every earlier promise on tap. The order\'s own date is not changed, and late lists still count from it. The order\'s raiser is told of the acknowledgement and of a later promise.'],
+      ['The QR on the printed order', 'An approved purchase order shows a QR in its corner. Print it for the vendor: at the gate it is scanned to pick the order for the arrival.']
     ],
     rel: ['request', 'rfq', 'contracts', 'vendors', 'receive'] },
 
@@ -988,7 +989,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['There is no open order', 'Choose No order / not sure. The delivery is held and the Purchase head is told.'],
-      ['Held delivery', 'The Purchase head releases it to an order, or turns it away with a reason.']
+      ['Held delivery', 'The Purchase head releases it to an order, or turns it away with a reason.'],
+      ['Scanning the order number', 'Tap Scan the order number and scan the QR on our purchase order the vendor brought, or type the order number from their challan: the order is picked for the arrival. An order not yet approved, cancelled or fully received is not offered (Not an order we are waiting for).']
     ],
     rel: ['receive'] },
 
@@ -1270,7 +1272,8 @@ var HELP_TOPICS = [
       ['A committed count was wrong', 'Use Correct this count. The correction is approved before it posts.'],
       ['"Open today\'s sheet" is missing', 'It shows only to the people who do the day-end count, from the opening time. Correct this count shows on a committed sheet, for lines that were counted. Ask your store manager.', ['count:action.open_sheet', 'count:field.correct']],
       ['What each status means: Correction to a committed day-end count', 'Waiting: waiting for a decision. Approved: approved; it can go ahead. Turned down: turned down, with the reason.'],
-      ['What each status means: Day-end count', 'Open: being counted. Sent for approval: declared; waiting for the second check. Committed: committed; the day is locked.']
+      ['What each status means: Day-end count', 'Open: being counted. Sent for approval: declared; waiting for the second check. Committed: committed; the day is locked.'],
+      ['Scanning an item on the day-end sheet', 'On an open sheet, tap Scan and scan the item\'s label or bar code (or type its code): the page goes to that item\'s closing count box. An item not on today\'s sheet is said so (Not in this count).']
     ],
     rel: ['stock', 'stock_alerts'] },
 
@@ -1854,7 +1857,9 @@ var HELP_TOPICS = [
       ['Change the booking', 'Before check-in, Change the booking changes the dates, the room or hall, or the guests.'],
       ['Online booking: the link for customers', 'Switch it on in Settings › Sales (Online booking), then on People and services (or Rooms and halls) tap Make the booking link, and Copy the link or Share on WhatsApp: put it on WhatsApp, Google Maps or a visiting card. Customers pick a time or days and give their name and mobile, without signing in. Make a new link (the old one stops) if the link went where it should not. Settings also say how many days ahead, how soon an appointment may start, how many requests one mobile may have waiting and how many an hour.'],
       ['Requests from the booking link: Waiting for confirmation', 'A request goes into the day or the calendar at once as Waiting for confirmation and holds that time: nobody else can take it, online or at the desk. Under Waiting for confirmation, Confirm books it to our customer with that mobile (or e-mail), else to the customer set for online requests (Online requests from someone not yet a customer go to), or pick another; Make a customer adds them first. Decline needs a reason, which the customer sees, and frees the time. After deciding, Tell on WhatsApp sends them the answer; their status link shows it too. Whoever acts first decides: the next person is told it is already decided.', ['bookings:bk.make']],
-      ['Nobody has decided: it moves up', 'Those who book are told first. If nobody decides within the minutes set in Settings (30 at first; sooner when the time is near), the request moves up to the next level (moved up to level 2, then 3, up to the owner) and they are told; at the top they are reminded. Everyone it passed can still decide. A request whose time has passed still holds: Its time has passed: decide.']
+      ['Nobody has decided: it moves up', 'Those who book are told first. If nobody decides within the minutes set in Settings (30 at first; sooner when the time is near), the request moves up to the next level (moved up to level 2, then 3, up to the owner) and they are told; at the top they are reminded. Everyone it passed can still decide. A request whose time has passed still holds: Its time has passed: decide.'],
+      ['Declining several requests together', 'When more than one request waits, each has a tick box. Tick them and tap Decline the ticked, then give one reason (the customers see it): each is declined in turn. One that someone else decided meanwhile stops the rest and says so.', ['bookings:bk.pick', 'bookings:bk.decline_ticked']],
+      ['The customer changed or cancelled', 'From their status link a customer may change the time (or the days) or cancel, until it starts. A change waits for confirmation again, even one confirmed before, and shows Changed online; the old time is freed. A cancel frees the time. Whoever confirmed it and those it was put to are told. A customer abroad picks their country for the mobile. One mobile, and one phone or computer, may have only as many requests waiting as Settings allow.']
     ],
     tips: ['The calendar shows booked days light and stays dark; tap one to open it.'],
     rel: ['order', 'collect'] },
@@ -1875,7 +1880,9 @@ var HELP_TOPICS = [
       ['New appointment or Add a person is missing', 'Booking shows once there is a person and a service; setting them up to sales managers and the GM.', ['appointments:apt.new']],
       ['Online booking: the link for customers', 'Switch it on in Settings › Sales (Online booking), then on People and services (or Rooms and halls) tap Make the booking link, and Copy the link or Share on WhatsApp: put it on WhatsApp, Google Maps or a visiting card. Customers pick a time or days and give their name and mobile, without signing in. Make a new link (the old one stops) if the link went where it should not. Settings also say how many days ahead, how soon an appointment may start, how many requests one mobile may have waiting and how many an hour.'],
       ['Requests from the booking link: Waiting for confirmation', 'A request goes into the day or the calendar at once as Waiting for confirmation and holds that time: nobody else can take it, online or at the desk. Under Waiting for confirmation, Confirm books it to our customer with that mobile (or e-mail), else to the customer set for online requests (Online requests from someone not yet a customer go to), or pick another; Make a customer adds them first. Decline needs a reason, which the customer sees, and frees the time. After deciding, Tell on WhatsApp sends them the answer; their status link shows it too. Whoever acts first decides: the next person is told it is already decided.', ['appointments:bk.make']],
-      ['Nobody has decided: it moves up', 'Those who book are told first. If nobody decides within the minutes set in Settings (30 at first; sooner when the time is near), the request moves up to the next level (moved up to level 2, then 3, up to the owner) and they are told; at the top they are reminded. Everyone it passed can still decide. A request whose time has passed still holds: Its time has passed: decide.']
+      ['Nobody has decided: it moves up', 'Those who book are told first. If nobody decides within the minutes set in Settings (30 at first; sooner when the time is near), the request moves up to the next level (moved up to level 2, then 3, up to the owner) and they are told; at the top they are reminded. Everyone it passed can still decide. A request whose time has passed still holds: Its time has passed: decide.'],
+      ['Declining several requests together', 'When more than one request waits, each has a tick box. Tick them and tap Decline the ticked, then give one reason (the customers see it): each is declined in turn. One that someone else decided meanwhile stops the rest and says so.', ['appointments:bk.pick', 'appointments:bk.decline_ticked']],
+      ['The customer changed or cancelled', 'From their status link a customer may change the time (or the days) or cancel, until it starts. A change waits for confirmation again, even one confirmed before, and shows Changed online; the old time is freed. A cancel frees the time. Whoever confirmed it and those it was put to are told. A customer abroad picks their country for the mobile. One mobile, and one phone or computer, may have only as many requests waiting as Settings allow.']
     ],
     tips: ['Change the time from the appointment while it is still booked: it keeps its number.'],
     rel: ['order', 'collect'] },
@@ -2527,7 +2534,8 @@ var HELP_TOPICS = [
       ['I added this party', 'Someone else must verify a party you added.'],
       ['Something does not match', 'Tap Send back and say what needs correcting. The person who added the party is told; once they correct it and save, or upload the right document, it comes back to you.'],
       ['"Retrieve" is missing', 'Opening a party\'s file needs the right to see party documents. Ask whoever looks after users (your Super admin).', ['verifyParties:action.retrieve']],
-      ['Tax checked', 'Under Item tax rates and GST rates, Tax checked marks an item\'s or a code\'s GST as checked by Accounts; until then it cannot be used on orders.']
+      ['Tax checked', 'Under Item tax rates and GST rates, Tax checked marks an item\'s or a code\'s GST as checked by Accounts; until then it cannot be used on orders.'],
+      ['Checking the GST number on the portal', 'Beside Checked on the GST portal, Look it up on the GST portal (GSTIN copied) opens the portal\'s search with the GST number copied: paste it, type the captcha, and tick only when the registration shows Active. The portal asks for a captcha, so DigiTrans cannot look it up by itself.']
     ],
     rel: ['party', 'vendors'] },
 

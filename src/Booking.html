@@ -33,7 +33,7 @@
   .cal .chip.mid { background: var(--brand-tint); border-color: var(--brand); }
   label.f { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 14px; color: var(--muted); }
   input, select, textarea { font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; color: var(--text); width: 100%; }
-  .phone { display: flex; gap: 6px; align-items: center; } .phone span { padding: 10px; background: #EEF1EF; border-radius: 8px; }
+  .phone { display: flex; gap: 6px; align-items: center; } .phone select { width: auto; max-width: 45%; flex: none; }
   .err { color: var(--crit); font-size: 14px; margin-top: 4px; }
   .note { background: #FFF8E6; border-color: #F1D9A5; }
   .ok { background: var(--brand-tint); border-color: var(--brand); }
@@ -100,8 +100,48 @@ var TX = {
   reload: ['Check again', 'फिर से देखें', 'വീണ്ടും നോക്കുക'],
   gone: ['This link is not working. Please ask the business for its booking link, or call them.', 'यह लिंक काम नहीं कर रहा। व्यवसाय से बुकिंग लिंक मांगें या उन्हें फोन करें।', 'ഈ ലിങ്ക് പ്രവർത്തിക്കുന്നില്ല. സ്ഥാപനത്തോട് ബുക്കിംഗ് ലിങ്ക് ചോദിക്കുക, അല്ലെങ്കിൽ വിളിക്കുക.'],
   nothing: ['Nothing can be booked online at present. Please call the business.', 'अभी ऑनलाइन कुछ बुक नहीं हो सकता। कृपया व्यवसाय को फोन करें।', 'ഇപ്പോൾ ഓൺലൈനായി ഒന്നും ബുക്ക് ചെയ്യാനാവില്ല. ദയവായി സ്ഥാപനത്തെ വിളിക്കുക.'],
-  required: ['Needed', 'आवश्यक', 'ആവശ്യമാണ്']
+  required: ['Needed', 'आवश्यक', 'ആവശ്യമാണ്'],
+  country: ['Country', 'देश', 'രാജ്യം'],
+  change: ['Change the time', 'समय बदलें', 'സമയം മാറ്റുക'],
+  change_days: ['Change the days', 'दिन बदलें', 'ദിവസങ്ങൾ മാറ്റുക'],
+  cancel: ['Cancel this', 'इसे रद्द करें', 'ഇത് റദ്ദാക്കുക'],
+  cancel_q: ['Cancel this request? The time is given up.', 'यह अनुरोध रद्द करें? समय छोड़ दिया जाएगा।', 'ഈ അഭ്യർത്ഥന റദ്ദാക്കണോ? സമയം ഒഴിവാക്കും.'],
+  changing: ['Pick the new time', 'नया समय चुनें', 'പുതിയ സമയം തിരഞ്ഞെടുക്കുക'],
+  change_note: ['The new time waits for the business to confirm it again; the old time is given up.', 'नया समय फिर से व्यवसाय की पुष्टि की प्रतीक्षा करेगा; पुराना समय छोड़ दिया जाएगा।', 'പുതിയ സമയം സ്ഥാപനം വീണ്ടും ഉറപ്പിക്കാൻ കാത്തിരിക്കും; പഴയ സമയം ഒഴിവാക്കും.'],
+  save_change: ['Ask for this time', 'यह समय मांगें', 'ഈ സമയം ചോദിക്കുക'],
+  back: ['Back', 'वापस', 'തിരികെ']
 };
+/* Drop 19.79: what the server says, in Hindi and Malayalam ($1, $2 from the English; a date shown as a date) */
+var SAYS = [
+  [/^This business is not taking bookings online at present\. Please call them\.$/, 'यह व्यवसाय अभी ऑनलाइन बुकिंग नहीं ले रहा। कृपया उन्हें फोन करें।', 'ഈ സ്ഥാപനം ഇപ്പോൾ ഓൺലൈൻ ബുക്കിംഗ് എടുക്കുന്നില്ല. ദയവായി അവരെ വിളിക്കുക.'],
+  [/^This link is not known\. Please check it, or call the business\.$/, 'यह लिंक पहचाना नहीं गया। कृपया जांचें या व्यवसाय को फोन करें।', 'ഈ ലിങ്ക് അറിയില്ല. ദയവായി പരിശോധിക്കുക, അല്ലെങ്കിൽ സ്ഥാപനത്തെ വിളിക്കുക.'],
+  [/^This booking link has been replaced\. Please ask the business for the new one\.$/, 'यह बुकिंग लिंक बदल दिया गया है। कृपया व्यवसाय से नया लिंक मांगें।', 'ഈ ബുക്കിംഗ് ലിങ്ക് മാറ്റി. ദയവായി സ്ഥാപനത്തോട് പുതിയത് ചോദിക്കുക.'],
+  [/^That time was just taken: pick another$/, 'वह समय अभी-अभी ले लिया गया: दूसरा चुनें', 'ആ സമയം ഇപ്പോൾ എടുത്തുപോയി: മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക'],
+  [/^That time is not free: pick another$/, 'वह समय खाली नहीं: दूसरा चुनें', 'ആ സമയം ഒഴിവില്ല: മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക'],
+  [/^Pick a day from today to (\S+)$/, 'आज से $D1 तक कोई दिन चुनें', 'ഇന്നുമുതൽ $D1 വരെയുള്ള ഒരു ദിവസം തിരഞ്ഞെടുക്കുക'],
+  [/^Pick days from today to (\S+)$/, 'आज से $D1 तक के दिन चुनें', 'ഇന്നുമുതൽ $D1 വരെയുള്ള ദിവസങ്ങൾ തിരഞ്ഞെടുക്കുക'],
+  [/^Pick the service and the person$/, 'सेवा और व्यक्ति चुनें', 'സേവനവും ആളെയും തിരഞ്ഞെടുക്കുക'],
+  [/^Pick what to book$/, 'क्या बुक करना है चुनें', 'എന്ത് ബുക്ക് ചെയ്യണമെന്ന് തിരഞ്ഞെടുക്കുക'],
+  [/^Your name, please$/, 'कृपया अपना नाम दें', 'ദയവായി നിങ്ങളുടെ പേര് നൽകുക'],
+  [/^Your mobile number, please$/, 'कृपया अपना मोबाइल नंबर दें', 'ദയവായി നിങ്ങളുടെ മൊബൈൽ നമ്പർ നൽകുക'],
+  [/^Pick the country$/, 'देश चुनें', 'രാജ്യം തിരഞ്ഞെടുക്കുക'],
+  [/^Check the number$/, 'नंबर जांचें', 'നമ്പർ പരിശോധിക്കുക'],
+  [/^(.+) numbers have (\S+) digits after \+(\d+)$/, '$1 के नंबर में +$3 के बाद $2 अंक होते हैं', '$1 നമ്പറുകളിൽ +$3 കഴിഞ്ഞ് $2 അക്കങ്ങളുണ്ട്'],
+  [/^Check the e-mail$/, 'ई-मेल जांचें', 'ഇ-മെയിൽ പരിശോധിക്കുക'],
+  [/^You have requests waiting for confirmation already\. Please wait for them, or call the business\.$/, 'आपके अनुरोध पहले से पुष्टि की प्रतीक्षा में हैं। कृपया प्रतीक्षा करें या व्यवसाय को फोन करें।', 'നിങ്ങളുടെ അഭ്യർത്ഥനകൾ ഇതിനകം സ്ഥിരീകരണത്തിനായി കാത്തിരിക്കുന്നു. ദയവായി കാത്തിരിക്കുക, അല്ലെങ്കിൽ സ്ഥാപനത്തെ വിളിക്കുക.'],
+  [/^Many requests came in the last hour: please try again a little later, or call the business\.$/, 'पिछले घंटे में बहुत अनुरोध आए: थोड़ी देर बाद फिर कोशिश करें या व्यवसाय को फोन करें।', 'കഴിഞ്ഞ ഒരു മണിക്കൂറിൽ ധാരാളം അഭ്യർത്ഥനകൾ വന്നു: അൽപ്പം കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക, അല്ലെങ്കിൽ സ്ഥാപനത്തെ വിളിക്കുക.'],
+  [/^Many requests are waiting for confirmation: please try again later, or call the business\.$/, 'बहुत अनुरोध पुष्टि की प्रतीक्षा में हैं: बाद में कोशिश करें या व्यवसाय को फोन करें।', 'ധാരാളം അഭ്യർത്ഥനകൾ സ്ഥിരീകരണത്തിനായി കാത്തിരിക്കുന്നു: പിന്നീട് ശ്രമിക്കുക, അല്ലെങ്കിൽ സ്ഥാപനത്തെ വിളിക്കുക.'],
+  [/^Check-out comes after check-in$/, 'चेक-आउट चेक-इन के बाद होता है', 'ചെക്ക്-ഔട്ട് ചെക്ക്-ഇന്നിന് ശേഷമാണ്'],
+  [/^On or after the first day$/, 'पहले दिन या उसके बाद', 'ആദ്യ ദിവസമോ അതിനുശേഷമോ'],
+  [/^(.+) takes (\d+)$/, '$1 में अधिकतम $2 लोग', '$1-ൽ പരമാവധി $2 പേർ'],
+  [/^(.+) is not free then: pick other days$/, '$1 तब खाली नहीं: दूसरे दिन चुनें', '$1 അപ്പോൾ ഒഴിവില്ല: മറ്റ് ദിവസങ്ങൾ തിരഞ്ഞെടുക്കുക'],
+  [/^It has started or been decided: please call the business\.$/, 'यह शुरू हो चुका है या तय हो चुका है: कृपया व्यवसाय को फोन करें।', 'ഇത് തുടങ്ങി അല്ലെങ്കിൽ തീരുമാനമായി: ദയവായി സ്ഥാപനത്തെ വിളിക്കുക.']
+];
+function says(m) {
+  m = String(m || ''); if (m === 'msg.required') return t('required'); if (LANG === 'en') return m;
+  for (var i = 0; i < SAYS.length; i++) { var x = SAYS[i][0].exec(m); if (x) return SAYS[i][LANG === 'hi' ? 1 : 2].replace(/\$D1/g, d8(x[1])).replace(/\$(\d)/g, function (a, n) { return x[n] || ''; }); }
+  return m;
+}
 var DOW = { en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'], ml: ['ഞാ', 'തി', 'ചൊ', 'ബു', 'വ്യാ', 'വെ', 'ശ'] };
 var DCODE = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 function t(k) { var r = TX[k]; return r ? r[{ en: 0, hi: 1, ml: 2 }[LANG]] || r[0] : k; }
@@ -115,41 +155,61 @@ function addD(ymd, n) { var x = dd(ymd); x.setDate(x.getDate() + n); return x.ge
 function d8(ymd) { if (!ymd) return ''; var x = dd(String(ymd).slice(0, 10)); return isNaN(x) ? ymd : x.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'long' }); }
 function money(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
 function setLang(l) { LANG = l; try { localStorage.setItem('dt_lang', l); } catch (e) {} draw(); }
-function call(action, payload, done) {
+function call(action, payload, done, fail) {
   $('busy').style.display = 'flex'; payload = payload || {}; payload.token = TOKEN;
   google.script.run.withSuccessHandler(function (r) {
     $('busy').style.display = 'none';
     document.querySelectorAll('.err').forEach(function (e) { e.remove(); });
     if (!r.ok) {
       var e0 = (r.errors || [])[0] || {};
-      if (e0.code === 'link' || !D) { D = { gone: e0.message || t('gone') }; draw(); return; }
-      (r.errors || []).forEach(function (er) { var el = er.field && document.querySelector('[data-f="' + er.field + '"]'); var div = document.createElement('div'); div.className = 'err'; div.setAttribute('role', 'alert'); div.textContent = er.message === 'msg.required' ? t('required') : er.message; if (el) el.parentNode.appendChild(div); else { var at = $('send_err'); if (at) at.appendChild(div); else alert(er.message); } });
+      if (e0.code === 'link' || !D) { D = { gone: e0.message ? says(e0.message) : t('gone') }; draw(); return; }
+      if (fail) fail();
+      (r.errors || []).forEach(function (er) { var el = er.field && document.querySelector('[data-f="' + er.field + '"]'); var div = document.createElement('div'); div.className = 'err'; div.setAttribute('role', 'alert'); div.textContent = says(er.message); if (el) el.parentNode.appendChild(div); else { var at = $('send_err'); if (at) at.appendChild(div); else alert(says(er.message)); } });
       return;
     }
     done(r.data);
   }).withFailureHandler(function (e) { $('busy').style.display = 'none'; alert((e && e.message) || 'No connection'); }).api(action, payload, '');
 }
+/* Drop 19.79: a random id kept on this device, so one phone cannot hold every time with several numbers */
+function device() { var k = 'dt_dev', x = ''; try { x = localStorage.getItem(k) || ''; if (!x) { x = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); localStorage.setItem(k, x); } } catch (e) {} return x; }
 function brand() {
   var c = D && D.colours || {}; if (c.primary) document.documentElement.style.setProperty('--brand', c.primary);
   if (D && D.logo) $('logo').innerHTML = '<img src="' + esc(D.logo) + '" alt="">';
 }
 function load() {
-  if (KIND === 'bs') call('portal.b.status', {}, function (d) { D = d; draw(); });
+  if (KIND === 'bs') call('portal.b.status', {}, function (d) { D = d; S = {}; brand(); draw(); });
   else call('portal.b.home', {}, function (d) { D = d; S = { kind: d.appointments && !d.stays ? 'appt' : d.stays && !d.appointments ? 'stay' : '' }; brand(); draw(); });
 }
 function draw() {
   $('title').textContent = (D && D.company ? D.company + ' · ' : '') + t(KIND === 'bs' ? 'your_request' : 'book');
   if (!D) return;
   if (D.gone) { $('app').innerHTML = '<div class="card note">' + ms('link_off') + ' ' + esc(D.gone) + '</div>'; return; }
-  $('app').innerHTML = KIND === 'bs' ? drawStatus() : S.sent ? drawSent() : drawBook();
+  $('app').innerHTML = KIND === 'bs' ? (S.changing ? drawChange() : drawStatus()) : S.sent ? drawSent() : drawBook();
 }
 /* ---- the status of a request ---- */
 function stateChip(st) { return '<span class="state ' + esc(st) + '">' + ms({ provisional: 'hourglass_top', confirmed: 'check_circle', declined: 'block', cancelled: 'cancel' }[st] || 'info') + esc(t('st_' + st)) + '</span>'; }
 function drawStatus() {
   return '<div class="card"><div class="muted">' + esc(t('ref')) + ' ' + esc(D.no) + '</div><h2>' + ms(D.kind === 'stay' ? 'hotel' : 'event') + esc(D.what) + '</h2><div>' + esc(whenText(D.when)) + '</div><p>' + stateChip(D.status) + '</p>' +
     (D.reason ? '<div class="card note">' + esc(t('reason')) + ': ' + esc(D.reason) + '</div>' : '') +
-    (D.status === 'provisional' ? '<p class="muted">' + esc(t('st_hint')) + '</p><button class="btn ghost" onclick="load()">' + ms('refresh') + esc(t('reload')) + '</button>' : '') + '</div>';
+    (D.status === 'provisional' ? '<p class="muted">' + esc(t('st_hint')) + '</p><button class="btn ghost" onclick="load()">' + ms('refresh') + esc(t('reload')) + '</button>' : '') +
+    (D.canChange ? '<div class="row"><button class="btn ghost" id="b_change" onclick="startChange()">' + ms('edit_calendar') + esc(t(D.kind === 'stay' ? 'change_days' : 'change')) + '</button>' : '') +
+    (D.canCancel ? '<button class="btn ghost" id="b_cancel" style="color:var(--crit);border-color:var(--crit)" onclick="cancelIt()">' + ms('cancel') + esc(t('cancel')) + '</button>' : '') + (D.canChange ? '</div>' : '') + '</div>';
 }
+/* Drop 19.79: change or cancel from the status link */
+function cancelIt() { if (!confirm(t('cancel_q'))) return; call('portal.b.cancel', {}, function (d) { D = d; S = {}; draw(); }); }
+function startChange() {
+  var c = D.change; D.today = c.today; D.daysAhead = c.daysAhead;
+  if (D.kind === 'stay') { D.stays = { units: [{ id: c.unitId, name: D.what, basis: c.basis }] }; S = { changing: true, kind: 'stay', unitId: c.unitId, from: '', to: '', free: [], month: c.on.slice(0, 7) }; days(); }
+  else { D.appointments = { services: [], providers: c.providers }; S = { changing: true, kind: 'appt', serviceId: c.serviceId, providerId: c.providerId, on: c.on }; slots(); }
+}
+function drawChange() {
+  var ready = S.kind === 'stay' ? S.from && S.to : S.at;
+  return '<div class="card"><div class="muted">' + esc(t('ref')) + ' ' + esc(D.no) + '</div><h2>' + ms('edit_calendar') + esc(t('changing')) + '</h2><div>' + esc(D.what) + '</div><div class="muted">' + esc(whenText(D.when)) + '</div><p class="muted">' + esc(t('change_note')) + '</p></div>' +
+    (S.kind === 'stay' ? drawStay() : drawAppt()) +
+    '<div id="send_err" data-f="at"></div><button class="btn big" id="b_move"' + (ready ? '' : ' disabled') + ' onclick="saveChange()">' + ms('send') + esc(t('save_change')) + '</button>' +
+    '<button class="btn ghost" onclick="S={};draw()">' + ms('arrow_back') + esc(t('back')) + '</button>';
+}
+function saveChange() { var p = S.kind === 'stay' ? { from: S.from, to: S.to } : { on: S.on, at: S.at, providerId: S.providerId }; call('portal.b.move', p, function (d) { D = d; S = {}; draw(); }); }
 function whenText(w) { var m = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?(?: to (\d{4}-\d{2}-\d{2}))?$/.exec(String(w || '')); if (!m) return w; return d8(m[1]) + (m[2] ? ', ' + m[2] : '') + (m[3] ? ' → ' + d8(m[3]) : ''); }
 /* ---- booking ---- */
 function drawBook() {
@@ -164,28 +224,31 @@ function drawBook() {
 }
 function chip(on, label, sub, click, dis) { return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '"' + (dis ? ' disabled' : '') + ' onclick="' + click + '">' + esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>'; }
 function drawAppt() {
-  var A = D.appointments, h = '<div class="card"><h2>' + ms('medical_services') + esc(t('service')) + '</h2><div class="chips">' +
+  var A = D.appointments, h = S.changing ? '' : '<div class="card"><h2>' + ms('medical_services') + esc(t('service')) + '</h2><div class="chips">' +
     A.services.map(function (x) { return chip(S.serviceId === x.id, x.name, x.minutes + ' ' + t('min') + ' · ' + money(x.price) + ' ' + t('plus_gst'), "S.serviceId='" + x.id + "';S.at='';slots()"); }).join('') + '</div></div>';
   if (!S.serviceId) return h;
   if (A.providers.length === 1) S.providerId = A.providers[0].id;
   h += '<div class="card"><h2>' + ms('person') + esc(t('who')) + '</h2><div class="chips">' + A.providers.map(function (x) { return chip(S.providerId === x.id, x.name, '', "S.providerId='" + x.id + "';S.at='';slots()"); }).join('') + '</div></div>';
   if (!S.providerId) return h;
-  var pv = A.providers.filter(function (x) { return x.id === S.providerId; })[0] || { days: [] }, days = [];
-  for (var i = 0; i <= Math.min(D.daysAhead, 27); i++) { var y = addD(D.today, i); if (pv.days.indexOf(DCODE[dd(y).getDay()]) >= 0) days.push(y); }
+  var days = provDays();
   if (!S.on || days.indexOf(S.on) < 0) S.on = days[0] || '';
   h += '<div class="card"><h2>' + ms('calendar_month') + esc(t('day')) + '</h2><div class="chips">' + days.map(function (y) { var x = dd(y); return chip(S.on === y, DOW[LANG][x.getDay()] + ' ' + x.getDate(), x.toLocaleDateString(loc(), { month: 'short' }), "S.on='" + y + "';S.at='';slots()"); }).join('') + '</div></div>';
   h += '<div class="card"><h2>' + ms('schedule') + esc(t('time')) + '</h2>' + (S.slots == null ? '…' : S.slots.length ? '<div class="chips">' + S.slots.map(function (x) { return chip(S.at === x, x, '', "S.at='" + x + "';draw()"); }).join('') + '</div>' : '<div class="muted">' + esc(t('no_times')) + '</div>') + '</div>';
   if (S.slots == null && S.on && !S.asked) { S.asked = true; setTimeout(slots, 0); }
   return h;
 }
+/** The days the person works, inside the window (every day of it, not only four weeks). */
+function provDays() { var pv = D.appointments.providers.filter(function (x) { return x.id === S.providerId; })[0] || { days: [] }, out = []; for (var i = 0; i <= Math.min(D.daysAhead, 92); i++) { var y = addD(D.today, i); if (pv.days.indexOf(DCODE[dd(y).getDay()]) >= 0) out.push(y); } return out; }
 function slots() {
   if (!S.serviceId || !S.providerId) { draw(); return; }
+  var pd = provDays(); if (S.on && pd.indexOf(S.on) < 0) S.on = pd[0] || '';   // another person: their own working day
+  if (!S.on) S.on = pd[0] || '';
   if (!S.on) { S.slots = null; draw(); if (!S.on) return; }
   S.slots = null; S.asked = true; draw();
-  call('portal.b.slots', { serviceId: S.serviceId, providerId: S.providerId, on: S.on }, function (d) { S.slots = d.slots; S.asked = false; draw(); });
+  call('portal.b.slots', { serviceId: S.serviceId, providerId: S.providerId, on: S.on }, function (d) { S.slots = d.slots; S.asked = false; draw(); }, function () { S.slots = []; S.asked = false; draw(); });
 }
 function drawStay() {
-  var U = D.stays.units, h = '<div class="card"><h2>' + ms('hotel') + esc(t('unit')) + '</h2><div class="chips">' +
+  var U = D.stays.units, h = S.changing ? '' : '<div class="card"><h2>' + ms('hotel') + esc(t('unit')) + '</h2><div class="chips">' +
     U.map(function (x) { return chip(S.unitId === x.id, x.name, money(x.rate) + ' ' + t(x.basis === 'night' ? 'a_night' : 'a_day') + ' ' + t('plus_gst') + (x.capacity ? ' · ' + t('takes') + ' ' + x.capacity + ' ' + t('people') : ''), "pickUnit('" + x.id + "')"); }).join('') + '</div></div>';
   if (!S.unitId) return h;
   var u = U.filter(function (x) { return x.id === S.unitId; })[0], m = S.month || D.today.slice(0, 7), y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)), first = new Date(y, mo - 1, 1, 12), n = new Date(y, mo, 0).getDate(), last = addD(D.today, D.daysAhead);
@@ -194,11 +257,11 @@ function drawStay() {
     DOW[LANG].map(function (d) { return '<div class="muted" style="text-align:center">' + esc(d) + '</div>'; }).join('') + new Array(first.getDay() + 1).join('<div></div>');
   for (var i = 1; i <= n; i++) {
     var ymd = m + '-' + String(i).padStart(2, '0'), free = S.free && S.free.indexOf(ymd) >= 0, end = S.from && !S.to && ymd > S.from && ymd <= last && stayOk(S.from, ymd, u);
-    var dis = !(free || end || (S.to === ymd)), on = ymd === S.from || ymd === S.to, mid = S.from && S.to && ymd > S.from && ymd < S.to;
+    var picking = S.from && !S.to, dis = picking ? !(end || (ymd <= S.from && free)) :  !(free || S.to === ymd), on = ymd === S.from || ymd === S.to, mid = S.from && S.to && ymd > S.from && ymd < S.to;
     h += '<button class="chip' + (on ? ' on' : mid ? ' mid' : '') + '"' + (dis && !on ? ' disabled' : '') + ' aria-pressed="' + !!on + '" onclick="pickDay(\'' + ymd + '\')">' + i + '</button>';
   }
   h += '</div><div class="row" style="margin-top:8px"><button class="btn ghost" ' + (m <= D.today.slice(0, 7) ? 'disabled ' : '') + 'onclick="month(-1)">' + ms('chevron_left') + esc(t('prev')) + '</button><button class="btn ghost" ' + (m >= last.slice(0, 7) ? 'disabled ' : '') + 'onclick="month(1)">' + esc(t('next')) + ms('chevron_right') + '</button></div>';
-  if (S.from && S.to) h += '<label class="f">' + esc(t('guests')) + '<input id="b_guests" data-f="guests" type="number" inputmode="numeric" min="1"' + (u.capacity ? ' max="' + u.capacity + '"' : '') + ' value="' + esc(S.guests || '') + '" oninput="S.guests=this.value"></label>';
+  if (S.from && S.to && !S.changing) h += '<label class="f">' + esc(t('guests')) + '<input id="b_guests" data-f="guests" type="number" inputmode="numeric" min="1"' + (u.capacity ? ' max="' + u.capacity + '"' : '') + ' value="' + esc(S.guests || '') + '" oninput="S.guests=this.value"></label>';
   return h + '</div>';
 }
 function stayOk(a, b, u) { for (var d = a; d < b; d = addD(d, 1)) if (S.free.indexOf(d) < 0) return false; return u.basis === 'night' || S.free.indexOf(b) >= 0; }
@@ -208,23 +271,24 @@ function days() { var mon = S.month || D.today.slice(0, 7); call('portal.b.days'
 function pickDay(ymd) { if (!S.from || S.to || ymd <= S.from) { S.from = ymd; S.to = ''; } else S.to = ymd; draw(); }
 function drawYou() {
   return '<div class="card"><h2>' + ms('badge') + esc(t('you')) + '</h2><label class="f">' + esc(t('name')) + '<input id="b_name" data-f="name" maxlength="80" autocomplete="name" value="' + esc(S.name || '') + '" oninput="S.name=this.value"></label>' +
-    '<label class="f">' + esc(t('mobile')) + '<span class="phone"><span>+91</span><input id="b_phone" data-f="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="14" value="' + esc(S.phone || '') + '" oninput="S.phone=this.value"></span></label>' +
+    '<label class="f">' + esc(t('mobile')) + '<span class="phone"><select id="b_cc" aria-label="' + esc(t('country')) + '" onchange="S.country=this.value">' + (D.countries || [{ code: 'IN', name: 'India', dial: '91' }]).map(function (c) { return '<option value="' + esc(c.code) + '"' + ((S.country || 'IN') === c.code ? ' selected' : '') + '>+' + esc(c.dial) + ' ' + esc(c.name) + '</option>'; }).join('') + '</select>' +
+      '<input id="b_phone" data-f="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" value="' + esc(S.phone || '') + '" oninput="S.phone=this.value"></span></label>' +
     '<label class="f">' + esc(t('email')) + '<input id="b_email" data-f="email" type="email" inputmode="email" autocomplete="email" value="' + esc(S.email || '') + '" oninput="S.email=this.value"></label>' +
     '<label class="f">' + esc(t('note')) + '<textarea id="b_note" maxlength="300" rows="2" oninput="S.note=this.value">' + esc(S.note || '') + '</textarea></label>' +
     '<div id="send_err" data-f="at"></div><button class="btn big" id="b_send" onclick="send()">' + ms('send') + esc(t('send')) + '</button></div>';
 }
 function send() {
-  var p = { kind: S.kind, name: v('b_name'), phone: v('b_phone'), email: v('b_email'), note: v('b_note'), lang: LANG };
+  var p = { kind: S.kind, name: v('b_name'), country: v('b_cc') || 'IN', phone: v('b_phone'), email: v('b_email'), note: v('b_note'), lang: LANG, device: device() };
   if (S.kind === 'appt') { p.serviceId = S.serviceId; p.providerId = S.providerId; p.on = S.on; p.at = S.at; }
   else { p.unitId = S.unitId; p.from = S.from; p.to = S.to; p.guests = v('b_guests'); }
-  call('portal.b.request', p, function (d) { S = { kind: S.kind, sent: d, name: S.name, phone: S.phone, email: S.email }; draw(); });
+  call('portal.b.request', p, function (d) { S = { kind: S.kind, sent: d, name: S.name, phone: S.phone, email: S.email, country: S.country }; draw(); });
 }
 function drawSent() {
   var d = S.sent;
   return '<div class="card ok"><h2>' + ms('check_circle') + esc(t('sent_title')) + '</h2><div class="muted">' + esc(t('ref')) + ' ' + esc(d.no) + '</div><p>' + stateChip('provisional') + '</p><p>' + esc(t('sent_text')) + '</p>' +
     '<div class="link" id="b_link">' + esc(d.statusUrl) + '</div><div class="row"><a class="btn" href="' + esc(d.statusUrl) + '" target="_blank" rel="noopener">' + ms('open_in_new') + esc(t('open_status')) + '</a>' +
     '<button class="btn ghost" onclick="copyLink()">' + ms('content_copy') + esc(t('copy')) + '</button></div></div>' +
-    '<button class="btn ghost" onclick="S={kind:\'' + (D.appointments && D.stays ? '' : S.kind) + '\',name:S.name,phone:S.phone,email:S.email};draw()">' + ms('add') + esc(t('another')) + '</button>';
+    '<button class="btn ghost" onclick="S={kind:\'' + (D.appointments && D.stays ? '' : S.kind) + '\',name:S.name,phone:S.phone,email:S.email,country:S.country};draw()">' + ms('add') + esc(t('another')) + '</button>';
 }
 function copyLink() { try { navigator.clipboard.writeText(S.sent.statusUrl).then(function () { alert(t('copied')); }); } catch (e) { var r = document.createRange(); r.selectNode($('b_link')); getSelection().addRange(r); } }
 

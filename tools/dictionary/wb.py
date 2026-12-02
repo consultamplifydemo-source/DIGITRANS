@@ -6489,6 +6489,13 @@ UI_TEXT = [
  ("bk.new_link", "Make a new link (the old one stops)", "नया लिंक बनाएं (पुराना बंद हो जाएगा)", "പുതിയ ലിങ്ക് ഉണ്ടാക്കുക (പഴയത് നിലയ്ക്കും)"),
  ("bk.new_link_q", "The link you shared stops working. Make a new one?", "आपका साझा किया लिंक काम करना बंद कर देगा। नया बनाएं?", "നിങ്ങൾ പങ്കിട്ട ലിങ്ക് പ്രവർത്തിക്കാതാകും. പുതിയത് ഉണ്ടാക്കണോ?"),
  ("bk.walk", "Online requests from someone not yet a customer go to", "जो अभी ग्राहक नहीं हैं, उनके ऑनलाइन अनुरोध इस ग्राहक में जाएं", "ഇതുവരെ ഉപഭോക്താവല്ലാത്തവരുടെ ഓൺലൈൻ അഭ്യർത്ഥനകൾ പോകുന്നത്"),
+ # Drop 19.79: scanning at the gate, the GST portal look-up, declining several online requests
+ ("pk.scan_order", "Scan the order number", "ऑर्डर नंबर स्कैन करें", "ഓർഡർ നമ്പർ സ്കാൻ ചെയ്യുക"),
+ ("pk.not_expected", "Not an order we are waiting for", "यह ऐसा ऑर्डर नहीं जिसकी हम प्रतीक्षा कर रहे हैं", "ഞങ്ങൾ കാത്തിരിക്കുന്ന ഓർഡറല്ല"),
+ ("pv.open_portal", "Look it up on the GST portal (GSTIN copied)", "जीएसटी पोर्टल पर देखें (GSTIN कॉपी हो गया)", "ജിഎസ്ടി പോർട്ടലിൽ നോക്കുക (GSTIN പകർത്തി)"),
+ ("bk.pick", "Pick to decline together", "साथ में अस्वीकार करने के लिए चुनें", "ഒരുമിച്ച് നിരസിക്കാൻ തിരഞ്ഞെടുക്കുക"),
+ ("bk.decline_ticked", "Decline the ticked", "चुने हुए अस्वीकार करें", "തിരഞ്ഞെടുത്തവ നിരസിക്കുക"),
+ ("bk.changed", "Changed online", "ऑनलाइन बदला गया", "ഓൺലൈനായി മാറ്റി"),
  ("action.counted_in", "Counted in", "गिनकर लिया गया", "എണ്ണിയെടുത്തു"),
  ("field.decision", "Decision", "निर्णय", "തീരുമാനം"),
  ("action.send_approval", "Send for approval", "मंज़ूरी के लिए भेजें", "അംഗീകാരത്തിന് അയയ്ക്കുക"),

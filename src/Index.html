@@ -2283,7 +2283,7 @@ PAGES.poView = function () {
     '<div class="bill po">' +
       '<div class="billhead"><b>' + esc(o.company.name) + '</b><span>' + esc(o.company.addr) + '</span>' + (o.company.gstin ? '<span>GSTIN ' + esc(o.company.gstin) + '</span>' : '') + '</div>' +
       '<h2 style="text-align:center;margin:8px 0">' + esc(T('opt.purchase_order', 'Purchase order').toUpperCase()) + '</h2>' +
-      '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><span><b>' + esc(o.no) + '</b><br>' + fdate(o.date) + '</span>' + stChip(o.status) + '</div>' +
+      '<div class="row" style="justify-content:space-between;flex-wrap:wrap"><span><b>' + esc(o.no) + '</b><br>' + fdate(o.date) + '</span>' + stChip(o.status) + '<span id="po_qr" style="width:72px"></span></div>' +
       '<div><b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc([o.vendorAddr.address_line1, o.vendorAddr.city].filter(Boolean).join(', ')) + (o.vendorGstin ? ' · GSTIN ' + esc(o.vendorGstin) : '') + '</span></div>' +
       '<table class="bt"><thead><tr><th>' + esc(I('item').caption) + '</th><th>' + esc(T('field.qty', 'Qty')) + '</th><th>' + esc(T('field.rate', 'Rate')) + '</th><th>' + esc(T('field.amount', 'Amount')) + '</th></tr></thead><tbody>' +
         o.lines.map(function (l) { return '<tr><td>' + esc(l.item) + vpPromised(l) + '<br><small>HSN ' + esc(l.hsn || '') + ' · GST ' + l.gst + '%' + (l.accepted || l.rejected ? ' · ' + esc(T('field.accepted', 'Accepted')) + ' ' + l.accepted + (l.rejected ? ', ' + esc(T('field.rejected', 'Rejected')) + ' ' + l.rejected : '') : '') + '</small></td><td>' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? '<br><small>= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + '</small>' : '') + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, l.fxNet)) : money(l.net)) + '</td><td>' + (o.currency ? esc(fxMoney(o.currency, r2(l.qty * l.fxNet))) : money(l.amount)) + '</td></tr>'; }).join('') +
@@ -2310,6 +2310,7 @@ PAGES.poView = function () {
     '<div class="row noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' +
     (d.canCancel && ['draft', 'awaiting_approval', 'approved'].indexOf(o.status) >= 0 && !o.lines.some(function (l) { return l.received; }) ? '<button class="btn ghost grow" onclick="poAct(\'po.cancel\')">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') +
     (d.canShortClose && ['part_received'].indexOf(o.status) >= 0 ? '<button class="btn ghost grow" onclick="poAct(\'po.shortClose\')">' + ms('block') + esc(T('action.short_close', 'Close short')) + '</button>' : '') + '</div></main>';
+  if (['approved', 'part_received'].indexOf(o.status) >= 0) withQr(function () { var q = $('#po_qr'); if (q && S.po && S.po.order.id === o.id) q.innerHTML = qrSvg('DT:O:' + o.id).replace('<svg ', '<svg width="72" height="72" '); });   // Drop 19.79: scanned at the gate
 };
 function poAct(action) { var o = S.po.order, why = ask(T('field.reason', 'Why')); if (why === null) return; call(action, { id: o.id, version: o.version, reason: why }, function (d) { S.po = d; PAGES.poView(); }); }
 
@@ -3209,6 +3210,7 @@ function drawGate() {
   $('#app').innerHTML = bar(T('page.gate', 'Deliveries at the gate'), 'local_shipping', true) + '<main>' +
     (d.canLog ? '<div class="card"><b class="row">' + ms('add_circle') + esc(T('action.log_arrival', 'Log an arrival')) + '</b>' +
       sel('ga_po', T('field.order', 'Order'), [['', T('msg.no_order', 'No order / not sure')]].concat(d.orders.map(function (o) { return [o.id, o.no + ' · ' + o.vendor]; })), '', 'poId', ' onchange="$(\'#ga_vn\').hidden=!!this.value"') +
+      '<button class="btn ghost" id="ga_scan" onclick="gateScan()">' + ms('qr_code_scanner') + esc(pkT('scan_order', 'Scan the order number')) + '</button>' +
       '<div id="ga_vn">' + fld('ga_vendor', T('field.vendor', 'Vendor') + ' / ' + T('field.brought_by', 'brought by'), '', '', 'vendor_name') + '</div>' +
       '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="ga_veh" data-f="vehicle_no" autocapitalize="characters"></label><label>' + esc(T('field.challan', 'Challan number')) + '<input id="ga_ch" data-f="challan_no"></label>' +
       '<label>' + esc(T('field.weighbridge', 'Weighbridge slip')) + '<input id="ga_wb"></label><label>' + esc(T('field.net_weight', 'Net weight')) + '<input id="ga_wt" inputmode="decimal"></label></div>' +
@@ -3226,6 +3228,13 @@ function drawGate() {
       return '<div class="item"><span class="grow"><b>' + esc(o.vendor) + '</b> · ' + esc(o.no) + '<br><span class="muted">' + o.lines.map(function (l) { return esc(l.item) + ' ' + l.left + ' ' + esc(l.uom); }).join(', ') + '</span></span>' +
         (o.overdue ? '<span class="chip" style="background:#FDE8E8;color:#9A3412">' + esc(T('field.overdue', 'Overdue')) + ' ' + fdate(o.due) + '</span>' : o.today ? '<span class="chip on">' + esc(T('field.today', 'Today')) + '</span>' : o.due ? '<span class="muted">' + fdate(o.due) + '</span>' : '') + '</div>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
+}
+/* Drop 19.79: the order number on the vendor's challan, scanned or typed, picks the order */
+function gateScan() { scanOpen(T('page.gate', 'Deliveries at the gate'), gateScanGot); }
+function gateScanGot(m) {
+  var o = (m || []).filter(function (x) { return x.kind === 'order'; })[0], s = $('#ga_po');
+  if (!o || !s || !S.gate.orders.some(function (x) { return x.id === o.id; })) { toast(pkT('not_expected', 'Not an order we are waiting for'), 'error'); return; }
+  s.value = o.id; s.dispatchEvent(new Event('change')); scanFlash(s.closest('label') || s);
 }
 function logArrival() {
   call('gate.log', { poId: v('ga_po') || null, vendor_name: v('ga_vendor'), vehicle_no: v('ga_veh'), challan_no: v('ga_ch'), weighbridge_ref: v('ga_wb'), net_weight: v('ga_wt') }, function (d) {
@@ -3424,6 +3433,7 @@ function drawCount() {
   var c = d.sheet;
   if (!c) { $('#app').innerHTML = html + (d.canCount ? '<button class="btn" onclick="call(\'count.open\',{},function(x){S.cnt=x;drawCount();})">' + ms('checklist') + esc(T('action.open_sheet', 'Open today\'s sheet')) + '</button>' : '') + '</main>'; return; }
   var edit = c.status === 'open' && d.canCount;
+  if (edit) html += '<button class="btn ghost" id="cnt_scan" onclick="countScan()">' + ms('qr_code_scanner') + esc(I('scan').caption) + '</button>';   // Drop 19.79
   html += '<div class="card"><div class="row"><b class="grow">' + fdate(c.date) + (c.recount ? ' · ' + esc(T('field.recount', 'Full recount')) : '') + '</b>' + stChip(c.status) + (c.late ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">' + esc(T('field.late', 'Late')) + '</span>' : '') + '</div>' +
     (c.submittedBy ? '<span class="muted">' + esc(c.submittedBy) + (c.verifiedBy ? ' · ' + esc(T('action.verify', 'Verify')) + ': ' + esc(c.verifiedBy) : '') + '</span>' : '') + '</div>';
   html += c.lines.map(function (l, i) {
@@ -3440,6 +3450,13 @@ function drawCount() {
     '<button class="btn grow" onclick="submitCount()">' + ms('send') + esc(I('send').caption) + '</button></div>';
   if (c.status === 'submitted' && d.canVerify && !c.mine) html += '<div class="savebar"><button class="btn ghost" onclick="verifyCount(false)">' + ms('undo') + esc(T('action.send_back', 'Send back')) + '</button><button class="btn" onclick="verifyCount(true)">' + ms('verified') + esc(T('action.verify', 'Verify')) + ' & ' + esc(T('action.commit', 'Commit')) + '</button></div>';
   $('#app').innerHTML = html + '</main>';
+}
+function countScan() { scanOpen(T('page.count', 'Day-end stock'), countScanGot); }
+function countScanGot(m) {
+  var ids = (m || []).map(function (x) { return x.kind === 'batch' ? x.itemId : x.kind === 'item' ? x.id : ''; }), j = -1;
+  S.cnt.sheet.lines.forEach(function (l, i) { if (j < 0 && ids.indexOf(l.itemId) >= 0) j = i; });
+  if (j < 0) { toast(pkT('not_counted', 'Not in this count'), 'error'); return; }
+  var f = $('#cc' + j); scanFlash(f && f.closest('.card'));
 }
 function loadCount(id) { call('count.get', { id: id }, function (c) { S.cnt.sheet = c; drawCount(); }); }
 function countUsage(i) { var l = S.cnt.sheet.lines[i], x = v('cc' + i); $('#cu' + i).textContent = x === '' ? '—' : r2(l.expected - Number(x)); }
@@ -4817,6 +4834,9 @@ function pvPre(f, k) {
   return k === 'name' ? m('name') : k === 'number' ? m('number') : k === 'valid' ? m('date') : k === 'bank' ? m('number') && (!x.ifsc || m('ifsc')) : false;
 }
 function pvBox(pi, doc, k, pre) { return '<label class="row" style="min-height:44px;gap:10px"><input type="checkbox" class="pvck" data-p="' + pi + '" data-doc="' + doc + '" data-k="' + k + '" style="width:24px;height:24px"' + (pre ? ' checked' : '') + '><span class="grow">' + esc(T(PV_ITEMS_[k][0], PV_ITEMS_[k][1])) + '</span></label>'; }
+/* Drop 19.79: the GST portal's own search, with the GSTIN copied to paste in (the portal asks for a captcha, so it is looked up by a person) */
+function pvPortalLink(g) { return '<a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="https://services.gst.gov.in/services/searchtp" onclick="pvCopyGstin(\'' + esc(g) + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('pv.open_portal', 'Look it up on the GST portal (GSTIN copied)')) + '</a>'; }
+function pvCopyGstin(g) { try { navigator.clipboard.writeText(g); } catch (e) {} }
 function drawVerifyChecklist() {
   var d = S.vpl, list = d.parties.slice();
   if (S.vpFocus) list.sort(function (a, b) { return (b.id === S.vpFocus) - (a.id === S.vpFocus); });
@@ -4833,7 +4853,7 @@ function drawVerifyChecklist() {
       var f = docs[it.id] || {};
       return '<div class="line"><div class="row">' + ms(/pdf$/i.test(f.name || '') ? 'picture_as_pdf' : 'image', 'color:#4D5450') + '<span class="grow" style="min-width:0"><b>' + esc(f.title || opt(it.kind)) + '</b>' + (f.no ? ' · ' + esc(f.no) : '') + (f.expires ? '<br>' + dxChip(f) : '') + pvRead(f) + '</span>' +
         (d.canRetrieve ? '<button class="mini" onclick="viewDoc(\'' + it.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>' +
-        it.items.map(function (k) { return pvBox(pi, it.id, k, pvPre(f, k)); }).join('') + '</div>';
+        it.items.map(function (k) { return pvBox(pi, it.id, k, pvPre(f, k)) + (k === 'portal' && x.gstin ? pvPortalLink(x.gstin) : ''); }).join('') + '</div>';
     }).join('');
     return '<div class="card"' + (x.id === S.vpFocus ? ' style="outline:2px solid var(--brand)"' : '') + '>' + head +
       (x.missing.length ? '<div class="banner bad">' + ms('error') + '<span>' + esc(T('msg.docs_missing', 'Missing')) + ': ' + x.missing.map(function (k) { return esc(opt(k)); }).join(', ') + '</span></div>' : '') +
@@ -7357,7 +7377,7 @@ function olbCard(kind) {
   return '<div class="card list" id="olb_wait" style="border-color:var(--warn)"><b class="row">' + ms('hourglass_top') + esc(T('bk.waiting', 'Waiting for confirmation')) + ' <span class="chip warn">' + L.length + '</span></b>' +
     L.map(function (x) {
       var i = S.olb.items.indexOf(x);
-      return '<div class="item" style="display:block"><div class="row"><b class="grow">' + esc(x.what) + '</b>' + stChip('provisional') + '</div>' +
+      return '<div class="item" style="display:block"><div class="row">' + (L.length > 1 ? '<input type="checkbox" id="olb_t' + i + '" aria-label="' + esc(T('bk.pick', 'Pick to decline together')) + '" style="width:24px;height:24px;min-height:0" onchange="olbTicked()">' : '') + '<b class="grow">' + esc(x.what) + '</b>' + (x.changed ? '<span class="chip warn">' + esc(T('bk.changed', 'Changed online')) + '</span>' : '') + stChip('provisional') + '</div>' +
         '<div>' + esc(olbWhen(x)) + (x.guests ? ' · ' + x.guests + ' ' + esc(T('res.people', 'people')) : '') + '</div>' +
         '<div>' + ms('person') + ' ' + esc(x.name) + ' · <a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a>' + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
         (x.note ? '<div class="muted">' + esc(x.note) + '</div>' : '') +
@@ -7367,7 +7387,25 @@ function olbCard(kind) {
         '<div class="row wrap"><button class="btn" onclick="olbConfirm(' + i + ')">' + ms('check_circle') + esc(T('bk.confirm', 'Confirm')) + '</button>' +
         (!x.match ? '<button class="btn ghost" onclick="olbMake(' + i + ')">' + ms('person_add') + esc(T('bk.make', 'Make a customer')) + '</button>' : '') +
         '<button class="btn ghost" onclick="olbDecline(' + i + ')">' + ms('block') + esc(T('bk.decline', 'Decline')) + '</button></div></div>';
-    }).join('') + '</div>';
+    }).join('') +
+    (L.length > 1 ? '<button class="btn ghost" id="olb_many" disabled onclick="olbDeclineMany()">' + ms('block') + esc(T('bk.decline_ticked', 'Decline the ticked')) + '</button>' : '') + '</div>';
+}
+/* Drop 19.79: decline several requests with one reason (each decided on its own; the first refused stops the rest) */
+function olbTickedList() { return (S.olb.items || []).map(function (x, i) { return i; }).filter(function (i) { var c = $('#olb_t' + i); return c && c.checked; }); }
+function olbTicked() { var b = $('#olb_many'); if (b) b.disabled = olbTickedList().length < 1; }
+function olbDeclineMany() {
+  var L = olbTickedList(); if (!L.length) return; S.olbMany = L;
+  openModal(T('bk.decline_ticked', 'Decline the ticked') + ' · ' + L.length, 'block', '<div class="list">' + L.map(function (i) { var x = S.olb.items[i]; return '<div class="item">' + esc(x.no) + ' · ' + esc(x.name) + ' · ' + esc(olbWhen(x)) + '</div>'; }).join('') + '</div>' +
+    fld('olb_reason', T('bk.reason', 'Why (the customer sees it)'), '', ' maxlength="300"', 'reason') + '<button class="btn" id="olb_go" onclick="olbDeclineGo()">' + ms('block') + esc(T('bk.decline', 'Decline')) + '</button>');
+}
+function olbDeclineGo() {
+  var why = v('olb_reason'), L = S.olbMany.slice(), n = 0;
+  if (!why) { showErrors([{ field: 'reason', message: T('bk.reason', 'Why (the customer sees it)') }]); return; }
+  (function next() {
+    if (!L.length) { closeModal(); toast(T('bk.declined', 'Declined') + ' · ' + n, 'block'); olbRedraw(); return; }
+    var x = S.olb.items[L.shift()];
+    call('book.decide', { table: x.table, id: x.id, version: x.version, decision: 'decline', reason: why }, function () { n++; next(); }, function (e) { closeModal(); olbRedraw(); showErrors(e); if (n) toast(T('bk.declined', 'Declined') + ' · ' + n, 'block'); });
+  })();
 }
 function olbMins(n) { return n < 60 ? n + ' ' + T('apt.min', 'min') : Math.floor(n / 60) + ' h ' + (n % 60) + ' ' + T('apt.min', 'min'); }
 function olbWhen(x) { var m = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?(?: to (\d{4}-\d{2}-\d{2}))?$/.exec(x.when || ''); return m ? fdate(m[1]) + (m[2] ? ' · ' + m[2] : '') + (m[3] ? ' – ' + fdate(m[3]) : '') : x.when; }

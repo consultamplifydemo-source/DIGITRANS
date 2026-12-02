@@ -4303,6 +4303,9 @@ t("ops","booking","Booking","D5","RES",True,False,"none","booking_no","company",
  "decided_by|uuid||mdm.user||||",
  "decided_at|timestamptz||||||",
  "decline_reason|text||||||",
+ "request_device_hash|text||||||Drop 19.79: a keyed hash of the device that asked (the limit per device)",
+ "changed_online_at|timestamptz||||||Drop 19.79: the customer changed the time from the status link",
+ "cancelled_online_at|timestamptz||||||Drop 19.79: the customer cancelled from the status link",
  "status|text|Y||provisional,booked,checked_in,checked_out,cancelled,no_show|||provisional: an online request waiting for staff",
 ])
 t("ops","provider","Provider","D5","APT",True,False,"none","","company",True,[
@@ -4344,6 +4347,9 @@ t("ops","appointment","Appointment","D5","APT",True,False,"none","appt_no","comp
  "decided_by|uuid||mdm.user||||",
  "decided_at|timestamptz||||||",
  "decline_reason|text||||||",
+ "request_device_hash|text||||||Drop 19.79: a keyed hash of the device that asked (the limit per device)",
+ "changed_online_at|timestamptz||||||Drop 19.79: the customer changed the time from the status link",
+ "cancelled_online_at|timestamptz||||||Drop 19.79: the customer cancelled from the status link",
  "status|text|Y||provisional,booked,arrived,done,no_show,cancelled|||provisional: an online request waiting for staff",
 ])
 t("ops","patient","Patient","D5","PAT",True,False,"none","","company",True,[
