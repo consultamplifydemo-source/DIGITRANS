@@ -22,6 +22,7 @@ var PURCHASE_ACTIONS = {
   'buy.pending': { p: 'purchase.purchase_order.create', fn: apiToBuy_ },
   'quotes.save': { p: 'purchase.supplier_quote.create', fn: apiQuoteSave_ },
   'po.list': { p: 'purchase.purchase_order.view', fn: apiPos_ },
+  'po.dashboard': { p: 'purchase.purchase_order.view', fn: function (p, u) { return apiPoDashboard_(p, u); } },   // Drop 19.87
   'po.get': { p: 'purchase.purchase_order.view', fn: apiPoGet_ },
   'po.lastRates': { p: 'purchase.purchase_order.view', fn: function (p, u) { return apiPoLastRates_(p, u); } },
   'po.save': { p: 'purchase.purchase_order.create', fn: apiPoSave_ },
@@ -1215,6 +1216,34 @@ function dtPostBill_(tx, user, b, lines, pt, intra) {
   return je;
 }
 
+/** Drop 19.87: purchase at a glance: spend this month and this year (posted supplier bills before GST), the top vendors and categories,
+ *  12 months of spend, open and late orders, orders waiting for approval, bills on hold, and what is overdue or due this week to pay. */
+function apiPoDashboard_(p, user) {
+  var today = dtDay_(), fy = Ledger.year(user, today), fyStart = dtDay_(fy.start_date), month = dtYmd_(today).slice(0, 7), items = dtItemsById_(), cats = {};
+  Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).forEach(function (c) { cats[c.id] = c.name; });
+  var start12 = new Date(today.getFullYear(), today.getMonth() - 11, 1), trend = {}, byV = {}, byC = {}, mSpend = 0, ySpend = 0;
+  for (var k = 0; k < 12; k++) { var d = new Date(start12.getFullYear(), start12.getMonth() + k, 1); trend[d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')] = 0; }
+  var bills = Store.find('purchase.supplier_bill', function (b) { return b.company_id === user.companyId && b.status === 'posted'; }), billIds = {};
+  bills.forEach(function (b) {
+    var d = dtDay_(b.vendor_bill_date), ym = dtYmd_(d).slice(0, 7), v = dtNum_(b.taxable_value) * (dtIsFx_(b) ? 1 : 1);
+    if (ym in trend) trend[ym] = Ledger.r2(trend[ym] + v);
+    if (ym === month) mSpend += v;
+    if (d >= fyStart) { ySpend += v; byV[b.vendor_party_id] = (byV[b.vendor_party_id] || 0) + v; billIds[b.id] = true; }
+  });
+  Store.find('purchase.bill_line', function (l) { return billIds[l.supplier_bill_id]; }).forEach(function (l) { var c = cats[(items[l.item_id] || {}).item_category_id] || '—'; byC[c] = (byC[c] || 0) + dtNum_(l.taxable_value); });
+  var top = function (o, name, n) { return Object.keys(o).map(function (k) { return { name: name(k), amount: Ledger.r2(o[k]) }; }).sort(function (a, b) { return b.amount - a.amount; }).slice(0, n); };
+  var open = Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId && ['approved', 'part_received'].indexOf(o.status) >= 0; });
+  var openValue = open.reduce(function (s, o) { return s + dtPoLines_(o.id).reduce(function (t, l) { return t + Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)) * dtNum_(l.net_rate); }, 0); }, 0);
+  var late = dtPoLate_(open), wk = dtAddDays_(today, 7), overdue = 0, week = 0;
+  Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005; }).forEach(function (x) {
+    var due = x.due_date ? dtDay_(x.due_date) : today; if (due < today) overdue += dtNum_(x.balance); else if (due <= wk) week += dtNum_(x.balance);
+  });
+  var hold = Store.find('purchase.supplier_bill', function (b) { return b.company_id === user.companyId && b.status === 'on_hold'; });
+  return { month: Ledger.r2(mSpend), year: Ledger.r2(ySpend), fy: fy.name || '', topVendors: top(byV, function (k) { return dtParty_(k).name; }, 5), topCategories: top(byC, function (k) { return k; }, 6),
+    trend: Object.keys(trend).map(function (k) { return { month: k, amount: trend[k] }; }), openOrders: open.length, openValue: Ledger.r2(openValue), lateOrders: Object.keys(late).length,
+    waiting: Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId && o.status === 'awaiting_approval'; }).length,
+    onHold: hold.length, onHoldValue: Ledger.r2(hold.reduce(function (s, b) { return s + dtNum_(b.total_value); }, 0)), overdue: Ledger.r2(overdue), dueWeek: Ledger.r2(week), canPay: user.can('fin.payment.view') || user.can('fin.payment.create') };
+}
 /** Drop 19.85: what an order allows in advance (its share of the total) and what was paid against it, less payments returned. */
 function dtPoAdvance_(o) {
   var allowed = Ledger.r2(dtNum_(o.total_value) * dtNum_(o.advance_pct) / 100);

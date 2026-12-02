@@ -49,6 +49,7 @@ var IMPORT_DB_ = {
     mandatory: 'mdm.item_check_param.mandatory', min: 'mdm.item_check_param.min_value', max: 'mdm.item_check_param.max_value', good_min: 'mdm.item_check_param.good_min', good_max: 'mdm.item_check_param.good_max', target: 'mdm.item_check_param.target',
     sample_size: 'mdm.item_check_param.sample_size', unit: 'mdm.item_check_param.unit', method: 'mdm.item_check_param.method', evidence: 'mdm.item_check_param.evidence' }],
   leads: ['sales.lead', { name: 'name', contact: 'contact_person', phone: 'phone', email: 'email', country: 'country_code~', city: 'city', state: 'state_code~', source: 'source', interest: 'interest', value: 'expected_value', priority: 'priority', follow_up: 'sales.crm_activity.due_on', looked_after_by: 'owner_user_id~' }],
+  open_orders: ['purchase.purchase_order', { order: 'quotes_note', vendor: 'vendor_party_id~', order_date: 'po_date', expected: 'expected_date', item: 'purchase.po_line.item_id~', qty: 'purchase.po_line.qty', received: 'purchase.po_line.received_qty', rate: 'purchase.po_line.rate', discount_pct: 'purchase.po_line.discount_pct' }],   // Drop 19.87
   vendor_items: ['mdm.vendor_item', { vendor: 'vendor_party_id~', item: 'item_id~', preference: 'preference', lead_days: 'lead_time_days', min_order: 'min_order_qty' }],
   designations: ['mdm.designation', { title: 'title', code: 'code', department: 'department_code~', level: 'authority_level', grade: 'grade_level', reports_to: 'reports_to_designation_id~', department_head: 'is_department_head', role: 'default_role_id~',
     band_min: 'salary_band_min', band_max: 'salary_band_max' }],
@@ -208,6 +209,12 @@ function dtImportSpec_(user) {
       ['interest', 'What they want', false, null, ''], ['value', 'Expected value (₹)', false, null, ''], ['priority', 'Priority', false, CRM_PRIORITY_, 'hot, warm or cold'],
       ['follow_up', 'First follow-up on', false, null, 'dd-mm-yyyy; a call is planned that day'], ['looked_after_by', 'Looked after by', false, null, 'Login or name; only the Sales manager gives leads to others']],
       example: { name: 'Sree Hardware', contact: 'Anil', phone: '9847012345', email: 'anil@sreehardware.in', city: 'Thrissur', state: '32', source: 'exhibition', interest: 'Steel racks for the new godown', value: '150000', priority: 'warm', follow_up: '05-12-2026', looked_after_by: '' } },
+    // Drop 19.87: purchase orders still open at go-live (approved in the old books); what was already received is in opening stock and its bill in opening dues
+    open_orders: { perm: 'purchase.purchase_order.create', label: 'Purchase orders still open', cols: [['order', 'Order number', true, null, 'Your number in the old books; rows with the same number make one order'],
+      ['vendor', 'Vendor', true, null, 'The vendor name as saved'], ['order_date', 'Order date', true, null, 'dd-mm-yyyy'], ['expected', 'Expected by', false, null, 'dd-mm-yyyy'],
+      ['item', 'Item', true, null, 'The item name or code'], ['qty', 'Quantity ordered', true, null, 'In the stock unit of the item'], ['received', 'Already received', false, null, 'Before go-live: it is in opening stock and its bill in opening dues; blank = none'],
+      ['rate', 'Rate before GST', true, null, 'A unit'], ['discount_pct', 'Discount %', false, null, '']],
+      example: { order: 'OLD/PO/101', vendor: 'Kerala Steel Traders', order_date: '15-11-2026', expected: '20-12-2026', item: 'MS rod 12 mm', qty: '1000', received: '400', rate: '62', discount_pct: '' } },
     // Drop 19.68: which vendor supplies which item (one row a link; a link already there is updated)
     vendor_items: { perm: 'mdm.vendor.edit', label: 'Vendor items (who supplies what)', cols: [['vendor', 'Vendor', true, null, 'The vendor name as saved'], ['item', 'Item', true, null, 'The item name or code'],
       ['preference', 'Preference', false, null, '1 = first choice; blank = after the vendors already linked'], ['lead_days', 'Lead days', false, null, 'Days from order to delivery'], ['min_order', 'Minimum order', false, null, 'In the stock unit of the item']],
@@ -273,6 +280,18 @@ function dtDateCell_(v) {
   if ((m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/.exec(s))) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
   if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   return 'bad';
+}
+/** Drop 19.87: an order still open at go-live: saved as a draft by the usual save, then marked approved as it was in the old books,
+ *  with what was already received (in opening stock) taken as received, accepted and billed. No GRN, no journal. */
+function dtOpenPoSave_(user, g) {
+  var d = apiPoSave_({ vendorPartyId: g.vendor, expected_date: g.expected ? dtYmd_(g.expected) : '', quotes_note: 'Opened from the old books: ' + g.name, lines: g.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, rate: l.rate, discount_pct: l.discount_pct }; }) }, user);
+  var o = Store.get('purchase.purchase_order', d.order.id), lines = dtPoLines_(o.id), any = false;
+  Tx.run('po_opening', user, function (tx) {
+    lines.forEach(function (l, i) { var x = g.lines[i]; if (x && x.received > 0) { any = true; tx.update('purchase.po_line', l.id, { received_qty: x.received, accepted_qty: x.received, billed_qty: x.received }); } });
+    tx.update('purchase.purchase_order', o.id, { status: any ? 'part_received' : 'approved', po_date: g.date });
+    tx.log('purchase.purchase_order', o.id, 'status', 'Opened from the old books: ' + g.name + ' (approved there)');
+  });
+  return null;
 }
 function dtByName_(rows, name, field) {
   var n = dtCell_(name).toLowerCase(); if (!n) return null;
@@ -366,7 +385,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
   var errs = [], need = function (k, msg) { if (!dtCell_(r[k])) errs.push({ field: k, message: msg || 'Fill this' }); };
   var spec = dtImportSpec_(user)[kind];
   // Drop 17.9.2: a later row of a checklist already started may leave the checklist's own settings blank
-  var later = kind === 'checklists' && !!ctx.groups[dtCell_(r.checklist).toLowerCase()], own = ['event', 'applies_to'];
+  var later = (kind === 'checklists' && !!ctx.groups[dtCell_(r.checklist).toLowerCase()]) || (kind === 'open_orders' && !!ctx.groups['po:' + dtCell_(r.order).toLowerCase()]), own = kind === 'open_orders' ? ['vendor', 'order_date'] : ['event', 'applies_to'];   // Drop 19.87: an order's later rows may leave its vendor and date blank
   spec.cols.forEach(function (c) {
     if (c[2] && !dtCell_(r[c[0]]) && !(later && own.indexOf(c[0]) >= 0)) errs.push({ field: c[0], message: c[1] + ': fill this' });
     var te = dtImportTypeErr_(dtImportType_(kind, c[0]), r[c[0]]); if (te) errs.push({ field: c[0], message: c[1] + ': "' + dtCell_(r[c[0]]) + '" is not ' + te });
@@ -544,6 +563,27 @@ function dtImportPrepare_(kind, r, user, ctx) {
       return apiDesignationSave_({ title: dtCell_(r.title), code: dtCell_(r.code), dept: dep ? dep.code : '', level: dtCell_(r.level).toUpperCase(), grade: dtCell_(r.grade), reportsTo: up2 ? up2.id : '', head: dtYes_(r.department_head), role: drole ? drole.id : '',
         bandMin: dtCell_(r.band_min) ? Number(dtCell_(r.band_min).replace(/,/g, '')) : undefined, bandMax: dtCell_(r.band_max) ? Number(dtCell_(r.band_max).replace(/,/g, '')) : undefined }, user);
     } };
+  }
+  if (kind === 'open_orders') {   // Drop 19.87: rows with the same order number make one order, saved whole
+    var on = dtCell_(r.order), og = ctx.groups['po:' + on.toLowerCase()];
+    var opt0 = dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId; }), r.vendor) || dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId; }), r.vendor, 'legal_name');
+    var ov = opt0 ? dtVendorByParty_(opt0.id) : null, ois = Store.find('mdm.item', function (i) { return i.company_id === user.companyId && !i.deleted_at; }), oit = dtByName_(ois, r.item) || dtByName_(ois, r.item, 'code');
+    var odate = dtDateCell_(r.order_date), oexp = dtDateCell_(r.expected), oq = Number(dtCell_(r.qty)), orc = dtCell_(r.received) === '' ? 0 : Number(dtCell_(r.received)), orate = Number(dtCell_(r.rate)), odis = dtCell_(r.discount_pct) === '' ? 0 : Number(dtCell_(r.discount_pct));
+    if (dtCell_(r.vendor) && !ov) errs.push({ field: 'vendor', message: 'Vendor: "' + dtCell_(r.vendor) + '" is not a vendor' });
+    if (og && !dtCell_(r.order_date)) odate = og.date;
+    if (dtCell_(r.item) && !oit) errs.push({ field: 'item', message: 'Item: "' + dtCell_(r.item) + '" is not in the item list' });
+    if (!odate || odate === 'bad') errs.push({ field: 'order_date', message: 'Order date: use dd-mm-yyyy' });
+    if (oexp === 'bad') errs.push({ field: 'expected', message: 'Expected by: use dd-mm-yyyy' });
+    if (!(oq > 0)) errs.push({ field: 'qty', message: 'Quantity ordered: more than 0' });
+    if (!(orc >= 0) || orc >= oq) errs.push({ field: 'received', message: 'Already received: 0 or more, less than ordered (an order received in full is not open)' });
+    if (!(orate > 0)) errs.push({ field: 'rate', message: 'Rate before GST: more than 0' });
+    if (!(odis >= 0 && odis < 100)) errs.push({ field: 'discount_pct', message: 'Discount %: 0 to under 100' });
+    if (on && Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId && o.status !== 'cancelled' && o.quotes_note === 'Opened from the old books: ' + on; }).length) errs.push({ field: 'order', message: 'Order ' + on + ' is opened already' });
+    if (og && dtCell_(r.vendor) && ov && og.vendor !== opt0.id) errs.push({ field: 'vendor', message: 'Vendor: differs from row ' + og.firstRow + ' of order ' + on });
+    if (!og) og = ctx.groups['po:' + on.toLowerCase()] = { name: on, firstRow: ctx.rowNo, vendor: opt0 ? opt0.id : '', date: odate, expected: oexp && oexp !== 'bad' ? oexp : '', lines: [],
+      save: function () { return dtOpenPoSave_(user, og); } };
+    og.lines.push({ item_id: oit ? oit.id : '', qty: oq, received: orc, rate: orate, discount_pct: odis });
+    return { errs: errs, group: og, run: null };
   }
   if (kind === 'vendor_items') {   // Drop 19.68
     var vpt = dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status !== 'inactive'; }), r.vendor) || dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId; }), r.vendor, 'legal_name');

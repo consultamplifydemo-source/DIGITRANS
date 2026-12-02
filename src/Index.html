@@ -2138,9 +2138,10 @@ var PO_FILTERS = [['open', 'pending_actions', 'open'], ['late', 'schedule', 'lat
 PAGES.buy = function () {
   S.poFilter = S.poFilter || 'open';
   var f = PO_FILTERS.map(function (x) { return '<button class="' + (S.poFilter === x[0] ? 'on' : '') + '" onclick="S.poFilter=\'' + x[0] + '\';PAGES.buy()">' + ms(x[1], 'font-size:20px') + esc(T('filter.' + x[0], x[0])) + '</button>'; }).join('');
-  $('#app').innerHTML = bar(I('buy').caption, 'shopping_bag', true) + '<main><div id="tobuy"></div>' + searchBar('poq', 'debounce(loadPos)') +
+  $('#app').innerHTML = bar(I('buy').caption, 'shopping_bag', true) + '<main><div id="pdash"></div><div id="tobuy"></div>' + searchBar('poq', 'debounce(loadPos)') +
     '<div class="chips" role="group">' + f + '</div>' + archToggle('poArch', 'loadPos()') + '<div class="card list" id="polist"><span class="muted">…</span></div></main>';
   loadPos();
+  call('po.dashboard', {}, function (d) { var el = $('#pdash'); if (el) el.innerHTML = pdHtml(d); }, function () {});   // Drop 19.87
   call('buy.pending', {}, function (rows) {
     var nb = '<button class="btn" onclick="newPo()">' + ms('add_circle') + esc(T('action.make_po', 'Make purchase order')) + '</button>';
     S.toBuy = rows; S.buyTicks = {};
@@ -2155,6 +2156,20 @@ PAGES.buy = function () {
     }).join('') + '<button class="btn" id="consol" hidden onclick="orderTicked()">' + ms('playlist_add_check') + '<span>' + esc(T('action.order_ticked', 'Order ticked lines')) + '</span></button></div>';
   }, function () {});
 };
+/* Drop 19.87: purchase at a glance, folded by default so the list stays near the top */
+function pdHtml(d) {
+  var k = function (icon, label, value, warn, go) { return '<button class="item" style="display:flex;gap:10px;align-items:center;text-align:left;width:100%;background:none;border:0;padding:6px 0' + (go ? ';cursor:pointer' : '') + '"' + (go ? ' onclick="' + go + '"' : ' disabled') + '>' + ms(icon, 'color:' + (warn ? '#B42318' : 'var(--brand-text)')) + '<span class="grow">' + esc(label) + '</span><b' + (warn ? ' style="color:#B42318"' : '') + '>' + value + '</b></button>'; };
+  var max = Math.max.apply(null, d.trend.map(function (x) { return x.amount; }).concat([1]));
+  return '<details class="card"><summary class="row" style="cursor:pointer;min-height:44px">' + ms('insights') + '<b class="grow">' + esc(T('pd.title', 'Purchase at a glance')) + '</b><span class="muted">' + esc(T('pd.month', 'This month')) + ' ' + money(d.month) + '</span></summary>' +
+    '<div class="list">' + k('calendar_month', T('pd.month', 'This month'), money(d.month)) + k('date_range', T('pd.year', 'This year') + ' ' + d.fy, money(d.year)) +
+    k('shopping_bag', T('pd.open', 'Open orders, still to come'), d.openOrders + ' · ' + money(d.openValue), false, "S.poFilter='open';PAGES.buy()") +
+    k('schedule', T('pd.late', 'Late orders'), String(d.lateOrders), d.lateOrders > 0, "S.poFilter='late';PAGES.buy()") +
+    k('hourglass_top', T('pd.waiting', 'Waiting for approval'), String(d.waiting)) + k('pan_tool', T('pd.on_hold', 'Supplier bills on hold'), d.onHold + ' · ' + money(d.onHoldValue), d.onHold > 0, d.canPay ? "go('pbills')" : '') +
+    (d.canPay ? k('warning', T('pd.overdue', 'Overdue to pay'), money(d.overdue), d.overdue > 0, "go('pay')") + k('event_upcoming', T('pd.week', 'Due to pay this week'), money(d.dueWeek), false, "go('pay')") : '') + '</div>' +
+    '<b>' + esc(T('pd.trend', 'Spend, last 12 months')) + '</b><div style="display:flex;align-items:flex-end;gap:4px;height:90px;margin:6px 0">' + d.trend.map(function (x) { return '<div title="' + esc(x.month + ': ' + money(x.amount)) + '" style="flex:1;background:var(--brand);border-radius:3px 3px 0 0;height:' + Math.max(2, Math.round(x.amount / max * 86)) + 'px"></div>'; }).join('') + '</div>' +
+    (d.topVendors.length ? '<b>' + esc(T('pd.vendors', 'Top vendors this year')) + '</b>' + sdBars(d.topVendors, 'amount', 'name', 'var(--brand)') : '') +
+    (d.topCategories.length ? '<b>' + esc(T('pd.categories', 'Spend by category this year')) + '</b>' + sdBars(d.topCategories, 'amount', 'name', '#7A5AF8') : '') + '</details>';
+}
 function loadPos() {
   call('po.list', { q: v('poq'), status: S.poFilter === 'open' ? 'open' : '', late: S.poFilter === 'late', archived: !!S.poArch }, function (rows) {
     $('#polist').innerHTML = rows.length ? rows.map(function (o) { return rowBtn('openPo(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', 'shopping_bag', '#E4ECF8', '#1D4E89', archChip(o.archived) + '<b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status) + (o.lateDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(daysLate(o.lateDays)) + '</span>' : ''), '<b>' + money(o.total) + '</b>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
