@@ -11,13 +11,33 @@ var Cache_ = {
     map[key + ':n'] = String(n);
     c.putAll(map, secs || 21600);
   },
-  get: function (key) {
-    var c = CacheService.getScriptCache(), n = c.get(key + ':n');
-    if (!n) return null;
-    var keys = []; for (var i = 0; i < Number(n); i++) keys.push(key + ':' + i);
-    var got = c.getAll(keys), s = '';
-    for (var j = 0; j < keys.length; j++) { if (got[keys[j]] == null) return null; s += got[keys[j]]; }
-    return JSON.parse(s);
+  get: function (key) { var g = Cache_.getMany([key]); return key in g ? g[key] : null; },
+  /**
+   * Drop 19.93: several entries in one round trip. Each entry's count and first part are asked together (most entries are one
+   * part); entries in several parts take one more trip, all of them at once. `raw` keys are plain strings asked in the same trip.
+   * Returns {key: value} for the entries found whole; raw keys come back as their string (or are absent).
+   */
+  getMany: function (keys, raw) {
+    var c = CacheService.getScriptCache(), want = [], out = {}, more = [], parts = {};
+    keys.forEach(function (k) { want.push(k + ':n', k + ':0'); });
+    (raw || []).forEach(function (k) { want.push(k); });
+    if (!want.length) return out;
+    var got = c.getAll(want) || {};
+    keys.forEach(function (k) {
+      var n = Number(got[k + ':n'] || 0); if (!n || got[k + ':0'] == null) return;
+      if (n === 1) { try { out[k] = JSON.parse(got[k + ':0']); } catch (e) {} return; }
+      parts[k] = [got[k + ':0']]; for (var i = 1; i < n; i++) more.push(k + ':' + i);
+    });
+    if (more.length) {
+      var g2 = c.getAll(more) || {};
+      Object.keys(parts).forEach(function (k) {
+        var s = parts[k][0], whole = true;
+        for (var i = 1; more.indexOf(k + ':' + i) >= 0; i++) { if (g2[k + ':' + i] == null) { whole = false; break; } s += g2[k + ':' + i]; }
+        if (whole) { try { out[k] = JSON.parse(s); } catch (e) {} }
+      });
+    }
+    (raw || []).forEach(function (k) { if (got[k] != null) out[k] = got[k]; });
+    return out;
   },
   drop: function (key) { CacheService.getScriptCache().remove(key + ':n'); }
 };
@@ -93,12 +113,12 @@ var Store = {
     return function (r) { return !r.company_id || r.company_id === co; };
   },
   /** Drop 10.8: the tabs of a table split by year, oldest first (notices of last year only through April). */
-  _years: function (full) {
+  _years: function (full, withKeys) {
     var t = Config.table(full), keys = Config.yearKeys(t.schema), out = [];
     if (full === 'wf.notification' && new Date().getMonth() !== 3) keys = keys.slice(-1);
     var as = !Store._whole && typeof dtAside_ === 'function' ? dtAside_() : '';   // Drop 12.4: years set aside are read through what they carry forward
-    if (as) { keys = keys.filter(function (k) { return k.split('|')[1] > as; }); var cf = ASIDE_TABLES_.indexOf(full) >= 0 ? dtAsideFile_(t.schema) : null, cs = cf && cf.getSheetByName(t.table); if (cs) out.push(cs); }
-    keys.forEach(function (k) { var sh = Config.open(Config.files()[k]).getSheetByName(t.table); if (sh) out.push(sh); });
+    if (as) { keys = keys.filter(function (k) { return k.split('|')[1] > as; }); var cf = ASIDE_TABLES_.indexOf(full) >= 0 ? dtAsideFile_(t.schema) : null, cs = cf && cf.getSheetByName(t.table); if (cs) out.push(withKeys ? { sh: cs, key: 'carry' } : cs); }
+    keys.forEach(function (k) { var sh = Config.open(Config.files()[k]).getSheetByName(t.table); if (sh) out.push(withKeys ? { sh: sh, key: k } : sh); });
     return out;
   },
   /** Drop 12.4: run a read with the years set aside read from their own files. */
@@ -115,11 +135,25 @@ var Store = {
     if (!Store._old[full]) { var m = Store._old[full] = {}, as = dtAside_(); dtAsideSheets_(full).forEach(function (x) { if (x.fy <= as) dtReadTab_(x.sh).rows.forEach(function (r) { m[r.id] = r; }); }); }
     var r = Store._old[full][id], v = Store._vis(full); return r && (!v || v(r)) ? r : null;
   },
-  _sheet: function (full) { return Config.ssFor(full).getSheetByName(Config.table(full).table); },
+  _sheet: function (full) {
+    if (Store._shOn && Store._sh[full]) return Store._sh[full];   // Drop 19.93: inside api() a tab is looked up once a call (set-up renames tabs, so not there)
+    var sh = Config.ssFor(full).getSheetByName(Config.table(full).table);
+    if (Store._shOn && sh) Store._sh[full] = sh;
+    return sh;
+  },
+  _sh: {}, _shOn: false,
   all: function (full, withDeleted) {
     if (!Store._memo[full]) {
-      var t = Config.table(full), useCache = t.cache, rows = useCache ? Cache_.get('t' + (DT.DD_VERSION || '') + ':' + full) : null;
-      if (!rows) { rows = t.split === 'fy' ? Store._years(full).reduce(function (a, sh) { return a.concat(dtReadTab_(sh).rows); }, []) : dtReadTab_(Store._sheet(full)).rows; if (useCache) Cache_.put('t' + (DT.DD_VERSION || '') + ':' + full, rows); }
+      var t = Config.table(full), useCache = t.cache, rows = useCache ? Cache_.get(Store._tk(full)) : null;
+      Store._late[full] = true;
+      if (!rows) {
+        if (t.split === 'fy') {   // Drop 19.93: each row remembers the year file it is in, so a change is written there without reading every year again
+          rows = [];
+          Store._raw[full] = [];
+          Store._years(full, true).forEach(function (y) { var rd = dtReadTab_(y.sh); Store._meta[full + '|' + y.key] = { header: rd.header, height: rd.height }; Store._raw[full].push({ key: y.key, values: rd.values }); rd.rows.forEach(function (r) { r._ys = y.key; rows.push(r); }); });
+        } else { var rd = dtReadTab_(Store._sheet(full)); rows = rd.rows; Store._meta[full] = { header: rd.header, height: rd.height }; if (!useCache) Store._raw[full] = [{ key: '', values: rd.values }]; }
+        if (useCache) Cache_.put(Store._tk(full), rows);
+      }
       Store._memo[full] = rows;
     }
     var v = Store._vis(full);
@@ -129,8 +163,12 @@ var Store = {
   /** A row by id; an archived row is found too (marked _archived, read-only) so old documents still open. */
   get: function (full, id) {
     var k = Store._known[full]; if (k && k[id] && !Store._memo[full]) { var v0 = Store._vis(full); return !v0 || v0(k[id]) ? k[id] : null; }
-    var r = Store.all(full, true).filter(function (x) { return x.id === id; })[0];
-    if (r) return r;
+    if (!Store._memo[full]) Store.all(full, true);
+    // Drop 19.93: rows by id from an index of the table in memory (built once per read of the table), not a scan per look-up
+    var arr = Store._memo[full], ix = Store._byId[full];
+    if (!ix || ix.arr !== arr || ix.len !== arr.length) { var m = {}; for (var i = 0; i < arr.length; i++) if (arr[i].id && !(arr[i].id in m)) m[arr[i].id] = arr[i]; ix = Store._byId[full] = { arr: arr, len: arr.length, map: m }; }
+    var r = id != null && Object.prototype.hasOwnProperty.call(ix.map, id) ? ix.map[id] : null, v = r && Store._vis(full);
+    if (r && (!v || v(r))) return r;
     if (id && !Store._whole && typeof dtAside_ === 'function' && dtAside_() && ASIDE_TABLES_.indexOf(full) >= 0) { r = Store._fromOld(full, id); if (r) return r; }
     return id && typeof Archive !== 'undefined' ? Archive.get(full, id) : null;
   },
@@ -154,39 +192,133 @@ var Store = {
     return vals.map(function (v, i) { var r = { _row: start + i }; header.forEach(function (h, j) { r[h] = v[j]; }); return r; })
       .filter(function (r) { if (!r.id) return false; k[r.id] = r; var v = Store._vis(full); return !r.deleted_at && (!v || v(r)); });
   },
-  forget: function (full) { if (Store._old) delete Store._old[full]; delete Store._memo[full]; delete Store._known[full]; Cache_.drop('t' + (DT.DD_VERSION || '') + ':' + full); },
-  /** Apply buffered writes for one table: inserts appended, updates written at their row. */
-  apply: function (full, inserts, updates) {
-    var sh = Store._sheet(full), t = Config.table(full), header = t.cols.map(function (c) { return c.n; });
-    // Write by the tab's own header row, never by position: a version of the code whose dictionary is older or newer than
-    // the tab (between setupAll and a redeploy) then writes each value under its own column, and a missing column stays blank.
-    var lc = sh.getLastColumn(), own = lc ? sh.getRange(1, 1, 1, lc).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
-    if (own.length && own[0] === 'id') header = own;
-    if (updates.length && t.split === 'fy') {   // Drop 10.8: each row in the file of the year it was entered
-      var open = updates.slice(), carried = typeof dtAside_ === 'function' && dtAside_(), cw = carried && dtAsideFile_(t.schema), cv = cw && cw.getSheetByName(t.table), done = {};
-      (cv && ASIDE_TABLES_.indexOf(full) >= 0 ? [cv] : []).concat(Store.withAside(function () { return Store._years(full); }).reverse()).forEach(function (ys) {
-        if (!open.length) return;
-        var rowOf = {}, hd = ys.getRange(1, 1, 1, ys.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
-        dtReadTab_(ys).rows.forEach(function (r) { rowOf[r.id] = r._row; });
-        open = open.filter(function (u) { if (!rowOf[u.id]) return true; ys.getRange(rowOf[u.id], 1, 1, hd.length).setValues([hd.map(function (h) { return Store._cell(u.row[h]); })]); done[u.id] = true; return ys === cv; });   // a row carried forward is also changed in its own year
+  forget: function (full) {
+    if (Store._old) delete Store._old[full]; delete Store._memo[full]; delete Store._known[full]; delete Store._byId[full]; delete Store._raw[full];
+    Object.keys(Store._meta).forEach(function (k) { if (k === full || k.indexOf(full + '|') === 0) delete Store._meta[k]; });
+    // one cache trip: the cached copy is void (count 0) and the table gets a new change mark (Drop 19.93, see Tx.run)
+    var m = {}; m[Store._tk(full) + ':n'] = '0'; m[Store._vk(full)] = Utilities.getUuid();
+    try { CacheService.getScriptCache().putAll(m, 21600); } catch (e) { try { CacheService.getScriptCache().removeAll([Store._tk(full) + ':n', Store._vk(full)]); } catch (e2) {} }   // no mark: a save reads the tab again
+    if ((full === 'cfg.ui_text' || full === 'cfg.ui_action') && typeof dtUiHashKey_ === 'function') { try { CacheService.getScriptCache().removeAll(['en', 'hi', 'ml'].map(dtUiHashKey_)); } catch (e) {} }
+  },
+  /** The change mark of a table: a new value each time the table is written. A read that saw a mark can tell later whether the tab changed. */
+  _vk: function (full) { return 'v:' + full; },
+  _tok: {},
+  _byId: {},
+  /** Drop 19.93: the values each tab gave when read, so the rows can be built again untouched (Tx.run) without reading the tab. */
+  _raw: {},
+  _rebuild: function (full) {
+    var out = [];
+    (Store._raw[full] || []).forEach(function (x) { dtRowsOf_(x.values).rows.forEach(function (r) { if (x.key) r._ys = x.key; out.push(r); }); });
+    return out;
+  },
+  /** Drop 19.93: each tab read in this call: its own header row and how many rows it has (trusted for writing only under the save lock). */
+  _meta: {},
+  _locked: false,
+  _tk: function (full) { return 't' + (DT.DD_VERSION || '') + ':' + full; },
+  /**
+   * Drop 19.93: the cached tables a call is going to read, fetched from the cache together in one or two round trips instead of two
+   * trips each. `raw` keys are fetched in the same trip and returned. Tables not in the cache are read from their tab as before.
+   */
+  warm: function (tables, raw) {
+    var ok = (tables || []).filter(function (f, i, a) { return a.indexOf(f) === i && !Store._memo[f] && Config.has(f); });
+    var want = ok.filter(function (f) { return Config.table(f).cache; }), marks = ok.filter(function (f) { return !Config.table(f).cache; });
+    // tables kept in tabs only: their change marks, taken before they are read, let a save keep what it read (Tx.run)
+    var got = Cache_.getMany(want.map(Store._tk), (raw || []).concat(marks.map(Store._vk)));
+    want.forEach(function (f) { var v = got[Store._tk(f)]; if (v) { Store._memo[f] = v; Store._warmed[f] = true; } });
+    marks.forEach(function (f) { if (got[Store._vk(f)]) Store._tok[f] = got[Store._vk(f)]; });
+    return got;
+  },
+  _warmed: {},
+  /** Cached tables read in this call that were not warmed: the next call of the same action warms them too. */
+  _late: {},
+  /**
+   * Apply buffered writes for one table: inserts appended, updates written at their row. Returns {start, header}: the row the
+   * inserts begin at and the tab's header (Tx uses them to finish its save-log row in place).
+   * Drop 19.93: a tab read in this call under the save lock gives its header and row count, so nothing is read again; other
+   * updates are checked with one read of the id column instead of a read per row (or of the whole tab); rows next to each
+   * other are written together; a year-split table's row is written in the year file it was read from.
+   */
+  apply: function (full, inserts, updates, hint) {
+    hint = hint || {};
+    var t = Config.table(full), fy = t.split === 'fy', carried = fy && typeof dtAside_ === 'function' && dtAside_();
+    var cur = Store._curKey(full), m = hint.meta || (Store._locked ? Store._meta[fy ? full + '|' + cur : full] : null), sh = null, header = null;
+    var sheet = function () { return sh || (sh = Store._sheet(full)); };
+    var head = function () { return header || (header = (m && m.header && String(m.header[0]).trim() === 'id' ? m.header.map(function (h) { return String(h).trim(); }) : Store._header(sheet(), t))); };
+    if (updates.length && fy) {   // Drop 10.8: each row in the file of the year it was entered
+      var byYs = {}, rest = [];
+      updates.forEach(function (u) { if (!carried && u.ys && u.at) (byYs[u.ys] = byYs[u.ys] || []).push(u); else rest.push(u); });
+      Object.keys(byYs).forEach(function (ys) {
+        var ysh = ys === cur ? sheet() : Store._yearSheet(full, ys), ym = ys === cur ? m : (Store._locked ? Store._meta[full + '|' + ys] : null);
+        var yh = ys === cur ? head() : (ym && ym.header && String(ym.header[0]).trim() === 'id' ? ym.header.map(function (h) { return String(h).trim(); }) : (ysh && Store._header(ysh, t)));
+        if (!ysh || !Store._writeAt(ysh, yh, byYs[ys], !!ym || hint.trust)) rest = rest.concat(byYs[ys]);
       });
-      open = open.filter(function (u) { return !done[u.id]; });
-      if (open.length) throw new Error('Row vanished: ' + full + ' ' + open[0].id);
+      if (rest.length) Store._applyYears(full, rest);
     } else if (updates.length) {
-      var at = {}, known = updates.every(function (u) { return u.at && String(sh.getRange(u.at, 1).getValue()) === String(u.id); });
-      if (known) updates.forEach(function (u) { at[u.id] = u.at; });   // rows read by Store.tail: write in place without reading the whole tab
-      else dtReadTab_(sh).rows.forEach(function (r) { at[r.id] = r._row; });
-      updates.forEach(function (u) {
-        var rowNo = at[u.id]; if (!rowNo) throw new Error('Row vanished: ' + full + ' ' + u.id);
-        sh.getRange(rowNo, 1, 1, header.length).setValues([header.map(function (h) { return Store._cell(u.row[h]); })]);
-      });
+      if (!Store._writeAt(sheet(), head(), updates, !!m || hint.trust)) {
+        var at = {}; dtReadTab_(sheet()).rows.forEach(function (r) { at[r.id] = r._row; });
+        var placed = updates.map(function (u) { if (!at[u.id]) throw new Error('Row vanished: ' + full + ' ' + u.id); return { id: u.id, row: u.row, at: at[u.id] }; });
+        Store._writeAt(sheet(), head(), placed, true);
+      }
     }
+    var start = 0;
     if (inserts.length) {
-      var start = sh.getLastRow() + 1, need = start + inserts.length - 1 - sh.getMaxRows();
-      if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 200);
-      sh.getRange(start, 1, inserts.length, header.length).setValues(inserts.map(function (o) { return header.map(function (h) { return Store._cell(o[h]); }); }));
+      var hd = head(), vals = inserts.map(function (o) { return hd.map(function (h) { return Store._cell(o[h]); }); });
+      start = (m && m.height != null ? m.height : sheet().getLastRow()) + 1;
+      try { sheet().getRange(start, 1, vals.length, hd.length).setValues(vals); }
+      catch (e) {   // past the last row of the tab: add rows (asked only then, not on every save)
+        var need = start + vals.length - 1 - sheet().getMaxRows(); if (need <= 0) throw e;
+        sheet().insertRowsAfter(sheet().getMaxRows(), need + 200);
+        sheet().getRange(start, 1, vals.length, hd.length).setValues(vals);
+      }
     }
+    var out = { start: start, header: header };
     Store.forget(full);
+    return out;
+  },
+  /** The key in cfg.files of the file new rows of a table go to (as Config.ssFor picks it). */
+  _curKey: function (full) {
+    var t = Config.table(full); if (t.schema === 'cfg') return '';
+    var key = t.schema + '|' + (t.split === 'fy' ? dtFyLabel_() : '');
+    if (!Config.files()[key] && t.split === 'fy') { var ls = Config.yearKeys(t.schema); if (ls.length) key = ls[ls.length - 1]; }
+    return key;
+  },
+  _yearSheet: function (full, ys) { var id = Config.files()[ys]; return id ? Config.open(id).getSheetByName(Config.table(full).table) : null; },
+  /** The tab's own header row in one read; write by it, never by position (hotfix 7.0.1). */
+  _header: function (sh, t) {
+    var own = sh.getRange('1:1').getValues()[0].map(function (h) { return String(h).trim(); });
+    while (own.length && own[own.length - 1] === '') own.pop();
+    return own.length && own[0] === 'id' ? own : t.cols.map(function (c) { return c.n; });
+  },
+  /**
+   * Write updates at their known rows. Unless trusted (the tab was read under this save's lock), the rows are first checked with one
+   * read of the id column; when one is not where it was, nothing is written and false comes back (the caller reads the tab).
+   */
+  _writeAt: function (sh, header, ups, trust) {
+    if (!ups.length) return true;
+    if (!ups.every(function (u) { return u.at; })) return false;
+    var list = ups.slice().sort(function (a, b) { return a.at - b.at; });
+    if (!trust) {
+      var lo = list[0].at, hi = list[list.length - 1].at, ids = sh.getRange(lo, 1, hi - lo + 1, 1).getValues();
+      if (!list.every(function (u) { return String(ids[u.at - lo][0]) === String(u.id); })) return false;
+    }
+    for (var i = 0; i < list.length;) {
+      var j = i; while (j + 1 < list.length && list[j + 1].at === list[j].at + 1) j++;
+      sh.getRange(list[i].at, 1, j - i + 1, header.length).setValues(list.slice(i, j + 1).map(function (u) { return header.map(function (h) { return Store._cell(u.row[h]); }); }));
+      i = j + 1;
+    }
+    return true;
+  },
+  /** Updates of a year-split table whose year file is not known (read before 19.93, or old years set aside): every year looked through. */
+  _applyYears: function (full, updates) {
+    var t = Config.table(full), open = updates.slice(), carried = typeof dtAside_ === 'function' && dtAside_(), cw = carried && dtAsideFile_(t.schema), cv = cw && cw.getSheetByName(t.table), done = {};
+    (cv && ASIDE_TABLES_.indexOf(full) >= 0 ? [cv] : []).concat(Store.withAside(function () { return Store._years(full); }).reverse()).forEach(function (ys) {
+      if (!open.length) return;
+      var rowOf = {}, rd = dtReadTab_(ys), hd = rd.header.map(function (h) { return String(h).trim(); });
+      rd.rows.forEach(function (r) { rowOf[r.id] = r._row; });
+      open = open.filter(function (u) { if (!rowOf[u.id]) return true; ys.getRange(rowOf[u.id], 1, 1, hd.length).setValues([hd.map(function (h) { return Store._cell(u.row[h]); })]); done[u.id] = true; return ys === cv; });   // a row carried forward is also changed in its own year
+    });
+    open = open.filter(function (u) { return !done[u.id]; });
+    if (open.length) throw new Error('Row vanished: ' + full + ' ' + open[0].id);
   },
   _cell: function (v) {
     if (v === undefined || v === null) return '';
@@ -194,6 +326,38 @@ var Store = {
     return v;
   }
 };
+
+/**
+ * Drop 19.93: what a call needs from the cache, fetched in two or three round trips instead of two per table. The first trip takes the
+ * dictionary, the file list, the tables every call reads to know who is asking (DT_WARM_BASE_) and the list of other cached tables
+ * this action read last time; the second takes those tables. Called by api() before the session check.
+ */
+var DT_WARM_BASE_ = ['mdm.user', 'mdm.company', 'mdm.user_role', 'mdm.role_permission', 'mdm.user_permission', 'mdm.permission', 'mdm.role',
+  'cfg.module_switch', 'mdm.user_module', 'mdm.branch', 'mdm.employee', 'cfg.settings'];
+function dtWarmKey_(action) { return 'w' + (DT.DD_VERSION || '') + ':' + action; }
+function dtWarmCall_(action) {
+  Store._late = {}; Store._warmed = {}; Store._tok = {};
+  try {
+    var ddKey = 'dd' + (DT.DD_VERSION || ''), keys = [], lk = dtWarmKey_(action);
+    if (!Config._dd) keys.push(ddKey);
+    if (!Config._files) keys.push('files');
+    var base = DT_WARM_BASE_.filter(function (f) { return !Store._memo[f]; });
+    var got = Cache_.getMany(keys.concat(base.map(Store._tk)), [lk]);
+    if (got[ddKey] && !Config._dd) Config._dd = got[ddKey];
+    if (got.files && !Config._files) Config._files = got.files;
+    base.forEach(function (f) { var v = got[Store._tk(f)]; if (v && Config.has(f) && Config.table(f).cache) { Store._memo[f] = v; Store._warmed[f] = true; } });
+    var learned = got[lk] ? JSON.parse(got[lk]) : [];
+    if (learned.length) Store.warm(learned);
+    Store._learned = learned;
+  } catch (e) { Store._learned = []; }   // the cache is a short cut only: anything not fetched is read as before
+}
+/** After the call: remember the cached tables it read that were not fetched up front (written only when the list grows). */
+function dtWarmLearn_(action) {
+  try {
+    var had = Store._learned || [], add = Object.keys(Store._late || {}).filter(function (f) { return had.indexOf(f) < 0 && DT_WARM_BASE_.indexOf(f) < 0; });
+    if (add.length) CacheService.getScriptCache().put(dtWarmKey_(action), JSON.stringify(had.concat(add)), 21600);
+  } catch (e) {}
+}
 
 // ---------------------------------------------------------------- modules and permissions
 var Modules = {
@@ -268,8 +432,18 @@ var Tx = {
   run: function (name, user, fn) {
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(30000)) throw new DtError('busy', 'msg.busy');
+    var wasLocked = Store._locked;
     try {
-      Store._memo = {}; Store._known = {}; if (typeof Archive !== 'undefined') Archive._memo = {};
+      // Nothing read before the lock may be written back unchecked. Drop 19.93: cached tables come back in one cache trip, and a tab
+      // read before the lock is kept when its change mark is the one seen before it was read (no save wrote it since); the rest is read again.
+      var memo = Store._memo, meta = Store._meta, had = [], marked = [];
+      Object.keys(memo).forEach(function (f) { if (!Config.has(f)) return; if (Config.table(f).cache) had.push(f); else if (Store._tok[f] && Store._raw[f]) marked.push(f); });
+      var got = had.length || marked.length ? Cache_.getMany(had.map(Store._tk), marked.map(Store._vk)) : {}, keep = {}, keepMeta = {};
+      // kept rows are built again from the values the tab gave: a row a screen changed in memory before saving is not taken for the tab's
+      marked.forEach(function (f) { if (got[Store._vk(f)] === Store._tok[f]) { keep[f] = Store._rebuild(f); Object.keys(meta).forEach(function (k) { if (k === f || k.indexOf(f + '|') === 0) keepMeta[k] = meta[k]; }); } });
+      had.forEach(function (f) { var v = got[Store._tk(f)]; if (v) keep[f] = v; });
+      var keepRaw = {}; Object.keys(keep).forEach(function (f) { if (Store._raw[f]) keepRaw[f] = Store._raw[f]; });
+      Store._memo = keep; Store._known = {}; Store._meta = keepMeta; Store._raw = keepRaw; Store._locked = true; if (typeof Archive !== 'undefined') Archive._memo = {};
       var tx = { id: Utilities.getUuid(), name: name, ins: {}, upd: {}, audit: [], errors: [] };
       tx.pending = function (full, id) { return (tx.ins[full] || []).filter(function (o) { return o.id === id; })[0] || null; };
       tx.insert = function (full, obj) {
@@ -307,7 +481,7 @@ var Tx = {
         row.version = prior ? before.version : Number(before.version || 0) + 1; row.updated_by = user ? user.id : ''; row.updated_at = new Date(); row.tx_id = tx.id;
         var e = Rules.check(full, row, before, user, user ? user.modules : { CORE: true }, tx.pending);
         if (e.length) { tx.errors = tx.errors.concat(e); return row; }
-        if (prior) prior.row = row; else (tx.upd[full] = tx.upd[full] || []).push({ id: id, row: row, at: before._row || 0 });
+        if (prior) prior.row = row; else (tx.upd[full] = tx.upd[full] || []).push({ id: id, row: row, at: before._row || 0, ys: before._ys || '' });
         tx.audit.push({ table: full, id: id, action: changes.deleted_at ? 'delete' : 'update', before: Tx._loggable(full, diffB), after: Tx._loggable(full, diffA) });
         return row;
       };
@@ -324,15 +498,15 @@ var Tx = {
       var full = JSON.stringify({ counts: counts, redo: redo, audit: tx.audit });
       var plan = full.length <= DT.REDO_LIMIT ? full : JSON.stringify({ counts: counts });
       var logRow = { tx_id: tx.id, name: name, user_id: user ? user.id : '', plan: plan, status: 'pending', started_at: new Date() };
-      Tx._raw('cfg.tx_log', [logRow]);
+      var logAt = Tx._raw('cfg.tx_log', [logRow]);
       var order = ['mdm', 'purchase', 'sales', 'fin', 'wf', 'cfg'];
       tables.sort(function (a, b) { return order.indexOf(a.split('.')[0]) - order.indexOf(b.split('.')[0]); });
       tables.forEach(function (f) { Store.apply(f, tx.ins[f] || [], tx.upd[f] || []); });
       Audit.append(tx, user);
-      Tx._finish(tx.id, 'done');
+      Tx._finish(tx.id, 'done', logRow, logAt);
       if (Tx.trace) Tx.trace.push(tx.id);   // the scenario engine names each step's saves
       return result;
-    } finally { lock.releaseLock(); }
+    } finally { Store._locked = wasLocked; lock.releaseLock(); }
   },
   _loggable: function (full, obj) {
     if (!obj) return null;
@@ -347,25 +521,32 @@ var Tx = {
   _raw: function (full, objs) {
     var t = Config.table(full), now = new Date();
     objs.forEach(function (o) { o.id = o.id || Utilities.getUuid(); o.version = 1; o.created_at = now; o.updated_at = now; o.tx_id = o.tx_id || ''; });
-    Store.apply(full, objs, []);
+    return Store.apply(full, objs, []);
   },
-  _finish: function (txId, status) {
+  /** Mark a save done. Drop 19.93: the row written moments ago under the same lock is rewritten at its place (it was read whole, twice). */
+  _finish: function (txId, status, logRow, at) {
+    if (logRow && at && at.start && at.header) {
+      var done = {}; Object.keys(logRow).forEach(function (k) { done[k] = logRow[k]; });
+      done.status = status; done.finished_at = new Date(); done.version = Number(logRow.version || 1) + 1; done.updated_at = done.finished_at;
+      Store.apply('cfg.tx_log', [], [{ id: logRow.id, row: done, at: at.start }], { meta: { header: at.header }, trust: true });
+      return;
+    }
     var r = Store.find('cfg.tx_log', function (x) { return x.tx_id === txId; })[0];
     if (!r) return;
     var row = {}; Object.keys(r).forEach(function (k) { if (k !== '_row') row[k] = r[k]; });
     row.status = status; row.finished_at = new Date(); row.version = Number(r.version) + 1;
-    Store.apply('cfg.tx_log', [], [{ id: r.id, row: row }]);
+    Store.apply('cfg.tx_log', [], [{ id: r.id, row: row, at: r._row }]);
   }
 };
 
 var Audit = {
   append: function (tx, user) {
     if (!tx.audit.length) return;
-    var sh = Store._sheet('wf.audit_log'), last = sh.getLastRow(), seq = 0, prev = 'GENESIS';
+    var sh = Store._sheet('wf.audit_log'), last = sh.getLastRow(), seq = 0, prev = 'GENESIS', own = sh, ownLast = last, header = null;
     // Drop 10.8: the chain runs on from the last year's file
     if (last < 2) { var ys = Store._years('wf.audit_log').filter(function (x) { return x.getLastRow() > 1; }); if (ys.length) { sh = ys[ys.length - 1]; last = sh.getLastRow(); } }
     if (last > 1) {
-      var header = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+      header = Store._header(sh, Config.table('wf.audit_log'));   // Drop 19.93: one read for the header, one for the last row
       var lr = sh.getRange(last, 1, 1, header.length).getValues()[0];
       seq = Number(lr[header.indexOf('seq')]); prev = lr[header.indexOf('row_hash')];
     }
@@ -381,7 +562,8 @@ var Audit = {
       o.id = Utilities.getUuid(); o.version = 1; o.created_by = o.user_id; o.updated_by = o.user_id; o.created_at = now; o.updated_at = now; o.tx_id = tx.id;
       return o;
     });
-    Store.apply('wf.audit_log', rows, []);
+    // the header and last row are known when the chain runs on in this year's tab: the edit log is appended with nothing read again
+    Store.apply('wf.audit_log', rows, [], sh === own && header ? { meta: { header: header, height: ownLast } } : null);
   }
 };
 
@@ -499,7 +681,7 @@ var Auth = {
       var row = Store.find('cfg.session', function (x) { return x.token_hash === tokenHash && !x.ended_at; })[0]; if (!row) return;
       var r = {}; Object.keys(row).forEach(function (k) { if (k !== '_row') r[k] = row[k]; });
       r.last_seen_at = new Date(); if (endReason) { r.ended_at = new Date(); r.ended_reason = endReason; }
-      Store.apply('cfg.session', [], [{ id: row.id, row: r }]);
+      Store.apply('cfg.session', [], [{ id: row.id, row: r, at: row._row }]);
     } catch (e) { /* not essential: the cache still holds the session */ }
   },
   _h: function (token) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token, Utilities.Charset.UTF_8)); },

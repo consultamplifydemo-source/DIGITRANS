@@ -383,7 +383,12 @@ function I(a) { return (S.ui.icons && S.ui.icons[a]) || { icon: 'help', caption:
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function ms(name, extra) { return '<span class="ms" aria-hidden="true"' + (extra ? ' style="' + extra + '"' : '') + '>' + esc(name) + '</span>'; }
 function $(sel) { return document.querySelector(sel); }
-function busy(on) { $('#busy').hidden = !on; }
+function busy(on) { S.busyN = Math.max(0, (S.busyN || 0) + (on ? 1 : -1)); $('#busy').hidden = !S.busyN; }   // Drop 19.93: a count, so calls sent together keep it on until the last comes back
+/** Drop 19.93: calls sent together instead of one after another; done(a, b, …) runs once all came back. A failed call shows its error (or runs its own fail) and done does not run. */
+function callAll(list, done) {
+  var n = list.length, out = new Array(n), failed = false;
+  list.forEach(function (x, i) { call(x[0], x[1], function (d) { out[i] = d; if (--n === 0 && !failed) done.apply(null, out); }, function (e, r) { if (x[2]) { x[2](e, r); out[i] = undefined; if (--n === 0 && !failed) done.apply(null, out); } else { failed = true; showErrors(e || [], r); } }); });
+}
 /* Messages stay on the screen until they are tapped (Drop 17.8): nothing flashes and disappears. The newest is first;
    at most four are kept, the oldest going first. They sit at the top, under the header, so they never cover a form's buttons. Errors and warnings are red or amber; the third argument (once a time) is not used. */
 function toast(msg, icon, ms_) {
@@ -397,8 +402,17 @@ function toast(msg, icon, ms_) {
   d.onclick = function () { d.remove(); };
   box.insertBefore(d, box.firstChild); while (box.children.length > 4) box.removeChild(box.lastChild);   // the newest on top, under the header, clear of the buttons below
 }
+/* Drop 19.93: the captions are kept on this device with their fingerprint; the server sends them again only when they changed. */
+var UI_CALLS_ = { me: 'ui', 'company.switch': 'ui', 'user.language': '', 'ui.texts': '' };
+function uiHave() { try { var x = JSON.parse(localStorage.getItem('dt_ui') || 'null'); S.uiKept = x && x.h && x.b ? x : null; } catch (e) { S.uiKept = null; } return S.uiKept ? S.uiKept.h : ''; }
+function uiKeep(u) {
+  if (u && u.same) return S.uiKept && S.uiKept.h === u.h ? S.uiKept.b : u;
+  if (u && u.h) { try { localStorage.setItem('dt_ui', JSON.stringify({ h: u.h, b: u })); } catch (e) {} }
+  return u;
+}
 function call(action, payload, done, fail) {
   busy(true);
+  if (action in UI_CALLS_) payload = Object.assign({}, payload || {}, { uiv: uiHave() });
   var fired = S.gateFired; S.gateFired = null;
   google.script.run.withSuccessHandler(function (r) {
     busy(false);
@@ -408,6 +422,7 @@ function call(action, payload, done, fail) {
       (fail || showErrors)(r.errors || [], r); return;
     }
     if (fired) gateDone();
+    if (action in UI_CALLS_ && r.data) { if (UI_CALLS_[action]) r.data[UI_CALLS_[action]] = uiKeep(r.data[UI_CALLS_[action]]); else r.data = uiKeep(r.data); }
     (r.notes || []).forEach(function (n) { toast(n, 'warning', 8000); });   // Drop 17.2: warnings that did not stop the save
     done && done(r.data);
     if (fired) armGates();
@@ -1859,7 +1874,7 @@ function decide(i, decision) {
 }
 
 /* ---------------- deliver ---------------- */
-PAGES.deliver = function () { call('deliveries.pending', {}, function (rows) { S.dpend = rows; drawDeliver(); dvSentLoad(); }); };
+PAGES.deliver = function () { S.dvs = null; dvSentLoad(); call('deliveries.pending', {}, function (rows) { S.dpend = rows; drawDeliver(); dvSentDraw(); }); };   // Drop 19.93: both asked together
 /* Drop 19.21: deliveries sent, to confirm as delivered with who took them and a photo of the signed challan */
 function dvSentLoad() { quietCall('deliveries.sent', {}, function (d) { S.dvs = d; dvSentDraw(); }); }
 function dvSentDraw() { var d = S.dvs, box = $('#dv_sent'); if (!box || !d) return; box.innerHTML = (d.sent.length ? '<div class="card list"><b class="row">' + ms('local_shipping') + '<span class="grow">' + esc(T('dv.sent', 'Sent, to confirm delivered')) + '</span><span class="chip">' + d.sent.length + '</span></b>' + d.sent.map(function (x, i) { return '<div class="item"><span class="grow"><b>' + esc(x.customer) + '</b><br><span class="muted">' + esc(x.no) + ' · ' + esc(x.orderNo) + ' · ' + fdate(x.date) + (x.vehicle ? ' · ' + esc(x.vehicle) : '') + '</span></span><button class="btn ghost" onclick="dvConfirm(' + i + ')">' + ms('task_alt') + esc(T('dv.delivered', 'Delivered')) + '</button>' + (x.phone && x.phone.length >= 10 ? '<a class="iconbtn" style="text-decoration:none" target="_blank" rel="noopener" aria-label="' + esc(T('dv.tell', 'Tell the customer')) + '" title="' + esc(T('dv.tell', 'Tell the customer')) + '" href="' + esc(dvTell(x)) + '">' + ms('chat') + '</a>' : '') + '</div>'; }).join('') + '</div>' : '') +
@@ -1953,7 +1968,7 @@ PAGES.billView = function () {
 
 /* ---------------- collect ---------------- */
 var MODES = [['cash', 'payments', 'field.mode.cash'], ['upi', 'qr_code_2', 'field.mode.upi'], ['neft_rtgs', 'account_balance', 'field.mode.bank'], ['cheque', 'money', 'field.mode.cheque'], ['card', 'credit_card', 'field.mode.card']];
-PAGES.collect = function () { S.rc = { mode: 'cash', partyId: '', ticks: [] }; call('receipts.open', {}, function (d) { S.rcd = d; drawCollect(); }); };
+PAGES.collect = function () { S.rc = { mode: 'cash', partyId: '', ticks: [] }; S.icP = null; loadIcPays(true); call('receipts.open', {}, function (d) { S.rcd = d; drawCollect(); }); };
 /** Drop 19.61: what was received today, by way paid, and what I took myself. */
 function rcToday(t) {
   if (!t || !t.n) return '';
@@ -1983,14 +1998,18 @@ function drawCollect() {
   loadIcPays();
 }
 /** Drop 8.6.6: payments group companies in this DigiTrans made to us; each waits to be recorded as our receipt (or matched to one). */
-function loadIcPays() {
-  call('ic.payments', { status: 'waiting' }, function (d) {
-    S.icP = d; var el = $('#icpays'); if (!el) return;
+function loadIcPays(fetch) {   // Drop 19.93: drawn from what was fetched when the screen opened; fetched again only after a change
+  if (!fetch) { if (S.icP) drawIcPays(S.icP); return; }
+  quietCall('ic.payments', { status: 'waiting' }, function (d) { S.icP = d; drawIcPays(d); });
+}
+function drawIcPays(d) {
+  (function () {
+    var el = $('#icpays'); if (!el) return;
     el.innerHTML = d.rows.length ? '<div class="card list"><b class="row">' + ms('domain', 'color:var(--brand)') + esc(T('icn.pay_from_group', 'Payments from group companies')) + '</b>' + d.rows.map(function (n, i) {
       return rowBtn('icPayOpen(' + i + ')', 'payments', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(n.from) + '</b><br><span class="muted">' + esc(n.no) + ' · ' + fdate(n.date) + ' · ' + esc(opt(n.mode)) + (n.reference ? ' ' + esc(n.reference) : '') + '</span><br>' + stChip(n.status) +
         (n.problem ? '<br><span class="muted">' + ms('warning', 'font-size:16px;color:#B45309') + ' ' + esc(n.problem) + '</span>' : ''), '<b>' + money(n.amount) + '</b>');
     }).join('') + '</div>' : '';
-  }, function () {});
+  })();
 }
 function icPayOpen(i) {
   var n = S.icP.rows[i], banks = S.icP.banks.filter(function (b) { return n.mode === 'cash' ? b.kind === 'cash' : b.kind !== 'cash'; }); S.icPi = i;
@@ -2006,15 +2025,15 @@ function icPayOpen(i) {
 }
 function icPayTake() {
   var n = S.icP.rows[S.icPi];
-  call('ic.payTake', { id: n.id, version: n.version, bank_account_id: $('#icp_bank') ? v('icp_bank') : '' }, function (x) { closeModal(); toast(x.receipt.no + ' · ' + T('msg.saved', 'Saved'), 'payments'); loadIcPays(); });
+  call('ic.payTake', { id: n.id, version: n.version, bank_account_id: $('#icp_bank') ? v('icp_bank') : '' }, function (x) { closeModal(); toast(x.receipt.no + ' · ' + T('msg.saved', 'Saved'), 'payments'); loadIcPays(true); });
 }
 function icPayMatch(rid) {
   var n = S.icP.rows[S.icPi];
-  call('ic.payMatch', { id: n.id, version: n.version, receiptId: rid }, function () { closeModal(); toast(T('icn.match', 'Match'), 'link'); loadIcPays(); });
+  call('ic.payMatch', { id: n.id, version: n.version, receiptId: rid }, function () { closeModal(); toast(T('icn.match', 'Match'), 'link'); loadIcPays(true); });
 }
 function icPayDecline() {
   var n = S.icP.rows[S.icPi];
-  call('ic.noteDecline', { id: n.id, version: n.version, reason: v('icp_why') }, function () { closeModal(); toast(T('opt.declined', 'Declined'), 'block'); loadIcPays(); });
+  call('ic.noteDecline', { id: n.id, version: n.version, reason: v('icp_why') }, function () { closeModal(); toast(T('opt.declined', 'Declined'), 'block'); loadIcPays(true); });
 }
 function keepRc() { if ($('#r_tds')) S.rc.tds = v('r_tds'); S.rc.amount = v('r_amt'); S.rc.ref = v('r_ref'); }
 function pickPayer(pid) { keepRc(); S.rc.partyId = pid; S.rc.ticks = []; if (!pid) { S.rcd.bills = null; drawCollect(); return; } call('receipts.open', { partyId: pid }, function (d) { S.rcd = d; drawCollect(); }); }
@@ -2617,7 +2636,7 @@ function pbAct(action, byBox) { var b = S.pb, why = byBox ? ask(T('field.reason'
 
 /* ---------- pay vendors ---------- */
 var PAY_MODES = [['neft_rtgs', 'account_balance', 'field.mode.bank'], ['upi', 'qr_code_2', 'field.mode.upi'], ['cheque', 'money', 'field.mode.cheque'], ['cash', 'payments', 'field.mode.cash']];
-PAGES.pay = function () { S.py = { mode: 'neft_rtgs', partyId: '', ticks: [] }; S.pym = null; call('payments.open', {}, function (d) { S.pyd = d; drawPay(); }); };
+PAGES.pay = function () { S.py = { mode: 'neft_rtgs', partyId: '', ticks: [] }; S.pym = null; loadPayMade(); call('payments.open', {}, function (d) { S.pyd = d; drawPay(); }); };   // Drop 19.93: both asked together
 /** Drop 19.66: what is overdue and what falls due to vendors in the next 7 days; tap a vendor to pay them. */
 function paySoon(x) {
   if (!x || (!x.late && !x.week)) return '';
@@ -2642,12 +2661,13 @@ function drawPay() {
     (s.mode === 'cash' ? '<span class="muted">' + ms('info', 'font-size:18px') + ' ' + esc(T('msg.cash_pay_limit', 'Cash to one party: up to') + ' ' + money(d.cashLimit)) + '</span>' : fld('p_ref', T('field.reference', 'Reference number'), s.ref || '', '', 'instrument_no')) +
     (banks.length > 1 ? sel('p_bank', T('field.from', 'From'), banks.map(function (b) { return [b.id, b.name]; }), banks[0].id, 'bank_account_id') : '') +
     '<button class="btn" onclick="savePay()">' + ms('currency_rupee') + esc(I('save').caption) + '</button></div>' : emptyCard('task_alt', 'msg.nothing_due', 'Nothing due')) + '<div id="pymade"></div></main>';
-  if (S.pym) drawPayMade(); else loadPayMade();   // Drop 19.69
+  if (S.pym) drawPayMade(); else if (!S.pymAsked) loadPayMade();   // Drop 19.69; 19.93: asked once, not on every redraw
 }
 function keepPy() { S.py.amount = v('p_amt'); S.py.ref = v('p_ref'); }
 /* ---------------- Drop 19.69: money back from vendors, payments made and returned ---------------- */
 function loadPayMade() {
-  call('payments.made', {}, function (d) { S.pym = d; drawPayMade(); }, function () {});
+  S.pymAsked = true;
+  quietCall('payments.made', {}, function (d) { S.pym = d; drawPayMade(); });
 }
 function drawPayMade() {
   var d = S.pym, el = $('#pymade'); if (!el || !d) return;
@@ -2816,9 +2836,10 @@ function saveAccess() {
 /* ---------------- settings and approval limits ---------------- */
 var SETTING_GROUPS = [['documents', 'picture_as_pdf', 'Documents'], ['reviews', 'military_tech', 'Reviews'], ['attendance', 'fingerprint', 'Attendance'], ['leave', 'event_busy', 'Leave'], ['payroll', 'payments', 'Payroll'], ['recruitment', 'person_search', 'Recruitment'], ['purchase', 'shopping_bag', 'Purchase'], ['indenting', 'add_task', 'Asking to buy'], ['receiving', 'inventory', 'Receiving'], ['sampling', 'science', 'Lab sampling'], ['stock', 'checklist', 'Day-end stock'], ['scoring', 'leaderboard', 'Vendor scores'], ['tds', 'percent', 'TDS'], ['jobwork', 'precision_manufacturing', 'Job work'], ['receivables', 'account_balance_wallet', 'Customer payments'], ['matching', 'rule', 'Bill matching'], ['payments', 'payments', 'Payments'], ['sales', 'storefront', 'Sales'], ['returns', 'recycling', 'Returned goods and checks'], ['general', 'tune', 'General']];
 PAGES.settings = function () {
-  S.set = null; S.lim = null;
-  call('settings.list', {}, function (d) { S.set = d; drawSettings(); if (d.canLimits) call('limits.list', {}, function (l) { S.lim = l; drawSettings(); }); },
-    function () { call('limits.list', {}, function (l) { S.set = { settings: [], canLimits: true }; S.lim = l; drawSettings(); }); });
+  S.set = null; S.lim = null; S.scat = null; var setOut = false;   // Drop 19.93: the approval limits asked alongside the settings
+  quietCall('limits.list', {}, function (l) { S.lim = l; if (S.set && S.set.canLimits !== false) drawSettings(); else if (setOut) { S.set = { settings: [], canLimits: true }; drawSettings(); } });
+  call('settings.list', {}, function (d) { S.set = d; if (!d.canLimits) S.lim = null; drawSettings(); },
+    function () { setOut = true; if (S.lim) { S.set = { settings: [], canLimits: true }; drawSettings(); } });
 };
 /** Drop 19.36: find a setting by any word of its label, key or group; the others are hidden, not redrawn (values typed stay). */
 function setFind() {
@@ -2853,7 +2874,7 @@ function drawSettings() {
   if (S.lim) html += drawLimits();
   $('#app').innerHTML = html + '</main>';
   if (S.setCh) setFind();
-  if ($('#scat')) drawSamplingCategories();
+  if ($('#scat')) drawSamplingCategories(!S.scat);
 }
 function saveSetting(i) {
   var x = S.set.settings[i], el = $('#sv' + i), val = x.kind === 'list' ? [].slice.call(el.querySelectorAll('button.on')).map(function (b) { return b.getAttribute('data-v'); }).join(',') : el.value.trim();
@@ -3787,13 +3808,17 @@ function saveChecklist() {
 }
 
 /* ---------------- settings: sampling rate per category ---------------- */
-function drawSamplingCategories() {
-  call('sampling.categories', {}, function (rows) {
+function drawSamplingCategories(fetch) {   // Drop 19.93: asked once a screen (Settings redraws when its parts come in), again after a save
+  if (fetch === false) { drawScat(S.scat); return; }
+  call('sampling.categories', {}, drawScat, function () {});
+}
+function drawScat(rows) {
+  (function () {
     S.scat = rows;
     var box = $('#scat'); if (!box) return;
     box.innerHTML = '<div class="card"><b class="row">' + ms('category') + esc(T('field.category_rates', 'Lab sampling chance by item category')) + '</b><span class="muted">' + esc(T('msg.blank_base', 'Blank: the base chance; 0: never sampled')) + '</span>' +
       rows.map(function (c, i) { return '<div class="row" data-f="cat' + i + '"><span class="grow">' + esc(c.name) + '</span><input id="scr' + i + '" inputmode="decimal" value="' + (c.rate === '' ? '' : c.rate) + '" class="in" style="width:90px" aria-label="' + esc(c.name) + '"> %<button class="iconbtn" aria-label="' + esc(I('save').caption) + '" onclick="saveCatRate(' + i + ')">' + ms('check_circle', 'color:var(--brand-text)') + '</button></div>'; }).join('') + '</div>';
-  }, function () {});
+  })();
 }
 function saveCatRate(i) { var c = S.scat[i]; call('sampling.categorySave', { id: c.id, version: c.version, rate: v('scr' + i) }, function () { drawSamplingCategories(); toast(T('msg.saved', 'Saved')); }); }
 
@@ -3801,7 +3826,7 @@ function saveCatRate(i) { var c = S.scat[i]; call('sampling.categorySave', { id:
 function hasTile(a) { return !!(S.me && S.me.tiles.some(function (t) { return t.a === a; })); }
 
 /* ---------------- debit notes ---------------- */
-PAGES.debitNotes = function () { S.dnF = S.dnF || ''; call('debit.list', { status: S.dnF }, function (rows) {
+PAGES.debitNotes = function () { S.dnF = S.dnF || ''; loadIcNotes('credit_note', true); call('debit.list', { status: S.dnF }, function (rows) {
   $('#app').innerHTML = bar(T('page.debit_notes', 'Debit notes'), 'request_page', true) + '<main><div class="chips" role="group">' + ['', 'draft', 'posted', 'cancelled'].map(function (f) { return '<button class="' + (S.dnF === f ? 'on' : '') + '" onclick="S.dnF=\'' + f + '\';PAGES.debitNotes()">' + esc(f ? stText(f) : T('filter.all', 'All')) + '</button>'; }).join('') + '</div>' +
     (true ? '<button class="btn" onclick="newDebit()">' + ms('add_circle') + esc(I('new').caption) + '</button>' : '') + '<div id="icnotes"></div>' +
     '<div class="card list">' + (rows.length ? rows.map(function (d) {
@@ -3848,14 +3873,20 @@ function icNoteBanner(ic, kind) {
   return '<div class="banner noprint">' + ms('domain', 'font-size:24px') + '<span class="grow">' + esc(T('icn.sent_to', 'Sent to')) + ' ' + esc(ic.to) + ' · ' + stChip(ic.status) + (ic.theirNo ? ' ' + esc(ic.theirNo) : '') + (ic.reason ? '<br><span class="muted">' + esc(ic.reason) + '</span>' : '') + '</span></div>';
 }
 /** Drop 8.6.5: notes group companies in this DigiTrans posted to us (credit notes on Debit notes, debit notes on Credit notes). */
-function loadIcNotes(kind) {
-  call('ic.notes', { kind: kind, status: 'waiting' }, function (d) {
-    S.icN = d; S.icNk = kind; var el = $('#icnotes'); if (!el) return;
+function loadIcNotes(kind, fetch) {   // Drop 19.93: asked when the screen opens, alongside its list; the list draws what came
+  if (!fetch) { if (S.icN && S.icNk === kind) drawIcNotes(); return; }
+  S.icN = null; S.icNk = kind;
+  quietCall('ic.notes', { kind: kind, status: 'waiting' }, function (d) { if (S.icNk !== kind) return; S.icN = d; drawIcNotes(); });
+}
+function drawIcNotes() {
+  var d = S.icN, kind = S.icNk;
+  (function () {
+    var el = $('#icnotes'); if (!el || !d) return;
     el.innerHTML = d.rows.length ? '<div class="card list"><b class="row">' + ms('domain', 'color:var(--brand)') + esc(T('icn.from_group', 'From group companies')) + '</b>' + d.rows.map(function (n, i) {
       return rowBtn('icNoteOpen(' + i + ')', kind === 'credit_note' ? 'receipt_long' : 'request_page', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(n.from) + '</b><br><span class="muted">' + esc(n.no) + ' · ' + esc(opt(n.reason)) + ' · ' + fdate(n.date) + (n.doc ? ' · ' + esc(n.doc) : '') + '</span><br>' + stChip(n.status) +
         (n.goodsBack ? ' <span class="chip">' + esc(opt('goods_return')) + '</span>' : '') + (n.problem ? '<br><span class="muted">' + ms('warning', 'font-size:16px;color:#B45309') + ' ' + esc(n.problem) + '</span>' : ''), '<b>' + money(n.total) + '</b>');
     }).join('') + '</div>' : '';
-  }, function () {});
+  })();
 }
 function icNoteOpen(i) {
   var n = S.icN.rows[i]; S.icNi = i;
@@ -3878,7 +3909,7 @@ function icNoteTake() {
 }
 function icNoteDecline() {
   var n = S.icN.rows[S.icNi], k = S.icNk;
-  call('ic.noteDecline', { id: n.id, version: n.version, reason: v('icn_why') }, function () { closeModal(); toast(T('opt.declined', 'Declined'), 'block'); loadIcNotes(k); });
+  call('ic.noteDecline', { id: n.id, version: n.version, reason: v('icn_why') }, function () { closeModal(); toast(T('opt.declined', 'Declined'), 'block'); loadIcNotes(k, true); });
 }
 /* Drop 19.82: goods going back above the e-way limit: the e-way bill number and the vehicle, asked beside the button */
 function ewayBoxes(x) { if (!x.ewayNeeded || x.eway) return ''; return '<div class="card noprint"><span class="muted">' + esc(T('ew.needed', 'The goods are worth more than the e-way limit: make the e-way bill on the portal and enter its number')) + '</span>' +
@@ -4000,7 +4031,7 @@ function takeBack() {
 /* ================= Drop 6 ================= */
 /* ---------------- credit notes and sales returns ---------------- */
 PAGES.creditNotes = function () {
-  S.cnF = S.cnF || '';
+  S.cnF = S.cnF || ''; loadIcNotes('debit_note', true);
   call('credit.list', { status: S.cnF }, function (rows) {
     var awaited = rows.filter(function (c) { return c.status === 'draft' && c.goods === 'awaited'; });
     $('#app').innerHTML = bar(T('page.credit_notes', 'Credit notes and returns'), 'receipt_long', true) + '<main>' +
@@ -4455,7 +4486,7 @@ function saveCompanyAdd() {
     closeModal(); S.cod = r.list; call('me', {}, function (me) { S.me = me; PAGES.groups(); toast(T('co.added', 'Company added.'), 'add_business'); });
   });
 }
-PAGES.groups = function () { call('groups.list', {}, function (d) { S.grpd = d; call('companies.list', {}, function (c) { S.cod = c; drawGroups(); }); }); };
+PAGES.groups = function () { callAll([['groups.list', {}], ['companies.list', {}]], function (d, c) { S.grpd = d; S.cod = c; drawGroups(); }); };
 function drawGroups() {
   var d = S.grpd;
   $('#app').innerHTML = bar(T('page.group_entities', 'Group companies'), 'account_tree', true) + '<main>' +
@@ -6659,7 +6690,11 @@ function assetList(list, canReturn) {
 
 /* ---------------- Employees (HR) ---------------- */
 PAGES.employees = function () { S.empQ = S.empQ || { q: '', status: 'current', dept: '' }; loadEmployees(); };
-function loadEmployees() { call('employees.list', S.empQ, function (d) { S.emps = d; drawEmployees(); if (S.me.tiles.some(function (t) { return t.a === 'employees'; })) call('transfers.incoming', {}, function (x) { S.trIn = x.rows; drawEmployees(); }, function () { S.trIn = []; }); }); }
+function loadEmployees() {   // Drop 19.93: people joining from a group company asked alongside, not after
+  var gen = S.empGen = (S.empGen || 0) + 1;
+  if (S.me.tiles.some(function (t) { return t.a === 'employees'; })) quietCall('transfers.incoming', {}, function (x) { S.trIn = x.rows; if (S.emps && S.empGen === gen && S.page === 'employees') drawEmployees(); });
+  call('employees.list', S.empQ, function (d) { S.emps = d; drawEmployees(); });
+}
 /** Drop 8.6.2: people joining from a group company, and the balances to take over. */
 function trInCard() {
   var rows = S.trIn || []; if (!rows.length) return '';
@@ -10288,7 +10323,7 @@ function bkResHtml() {
     '<button class="btn ghost noprint" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>';
 }
 
-PAGES.statements = function () { S.pst = S.pst || { tab: 'statement', ageSide: 'receivable' }; call('statements.parties', {}, function (d) { S.pstl = d; call('books.lookups', {}, function (l) { S.pst.from = S.pst.from || l.fyStart; S.pst.to = S.pst.to || l.today; drawStatements(); }, function () { S.pst.from = S.pst.from || isoDay(new Date(new Date().getFullYear(), 3, 1)); S.pst.to = S.pst.to || isoDay(new Date()); drawStatements(); }); }); };
+PAGES.statements = function () { S.pst = S.pst || { tab: 'statement', ageSide: 'receivable' }; callAll([['statements.parties', {}], ['books.lookups', {}, function () {}]], function (d, l) { S.pstl = d; S.pst.from = S.pst.from || (l ? l.fyStart : isoDay(new Date(new Date().getFullYear(), 3, 1))); S.pst.to = S.pst.to || (l ? l.today : isoDay(new Date())); drawStatements(); }); };
 function drawStatements() {
   var s = S.pst, d = S.pstl, sides = d.sides;
   if (!sides[s.ageSide]) s.ageSide = sides.receivable ? 'receivable' : 'payable';

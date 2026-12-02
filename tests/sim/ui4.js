@@ -87,7 +87,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
 
   // 6. Malayalam order list
   await as('exec'); await p.click('.lang:has-text("മലയാളം")'); await wait(700);
-  await p.click('.tile >> nth=0'); await wait(700); await p.click('.chips button >> nth=2'); await wait(600); await shot('d4-10-orders-ml');
+  await p.click('.tile >> nth=0'); await wait(700); await p.click('.chips button >> nth=3'); await wait(600); await shot('d4-10-orders-ml');   // Done (Drop 19.52 put Late before it)
   expect('order shows as billed in Malayalam', (await p.textContent('main')).includes('ബിൽ ചെയ്തു'));
 
   results.forEach(r => console.log(r));

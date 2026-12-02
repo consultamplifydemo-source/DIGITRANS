@@ -204,7 +204,7 @@ function api(action, payload, token) {
   try {
     Store.scope(null);   // Drop 8.6.1: the company comes from the session (Auth.user), never from an earlier call
     if (action === 'auth.signIn') return Auth.signIn(payload.login, payload.secret, payload.code);
-    if (action === 'ui.texts') return { ok: true, data: uiBundle_(payload && payload.lang) };
+    if (action === 'ui.texts') return { ok: true, data: uiBundleFor_(payload && payload.lang, payload && payload.uiv) };
     if (action === 'brand') return { ok: true, data: dtBrand_() };
     if (action === 'help.public') return { ok: true, data: apiHelpPublic_(payload) };
     if (action === 'help.topic' && !token) return { ok: true, data: apiHelpTopic_(payload, null) };   // Drop 18.1: the sign-in topics before sign-in
@@ -290,8 +290,10 @@ function api(action, payload, token) {
       (typeof FINALS_ACTIONS !== 'undefined' && FINALS_ACTIONS[action]) ||
       (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
-    if (action === 'company.switch') { var cu = Auth.user(token); return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_({}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
+    if (action === 'company.switch') { var cu = Auth.user(token); return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
+    Store._sh = {}; Store._shOn = true;   // Drop 19.93: a tab found once a call
+    dtWarmCall_(action);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
     var user = Auth.user(token);
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
     if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
@@ -300,12 +302,13 @@ function api(action, payload, token) {
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
     var data = typeof dtAsideWants_ === 'function' && dtAsideWants_(payload) ? Store.withAside(run) : run();   // Drop 12.4: an old date reads the old years
     var res = { ok: true, data: data }; if (DT_NOTES_.length) res.notes = DT_NOTES_; DT_NOTES_ = null;
+    dtWarmLearn_(action);
     return res;
   } catch (e) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: e.errors.length ? e.errors : [{ code: e.code, message: e.message }] };
     console.error(e && e.stack || e);
     return { ok: false, errors: [{ code: 'server', message: 'Something went wrong: ' + (e && e.message) }] };
-  } finally { Store.scope(null); }
+  } finally { Store.scope(null); Store._shOn = false; Store._sh = {}; }
 }
 
 /** Lists and screens that can show archived records when asked (payload.archived). */
@@ -348,6 +351,23 @@ function uiBundle_(lang) {
   Store.all('cfg.ui_action').forEach(function (r) { icons[r.action] = { icon: r.icon, caption: r['caption_' + lang] || r.caption_en, module: r.module }; });
   return { lang: lang, text: text, icons: icons };
 }
+/**
+ * Drop 19.93: the captions are about 220 KB a language. The page keeps the last ones it got with their fingerprint (`h`) and sends
+ * it (`have`); when it is still right, only {same: true} goes back. The fingerprint of each language is kept in the cache until a
+ * caption is written (Store.forget) or the dictionary version changes.
+ */
+function dtUiHashKey_(lang) { return 'uih' + (DT.DD_VERSION || '') + ':' + lang; }
+function uiBundleFor_(lang, have) {
+  lang = ['en', 'hi', 'ml'].indexOf(lang) >= 0 ? lang : 'en';
+  var c = CacheService.getScriptCache(), h = null;
+  try { h = c.get(dtUiHashKey_(lang)); } catch (e) {}
+  if (h && have && h === have) return { lang: lang, same: true, h: h };
+  var b = uiBundle_(lang);
+  h = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(b), Utilities.Charset.UTF_8)).slice(0, 22);
+  try { c.put(dtUiHashKey_(lang), h, 21600); } catch (e) {}
+  if (have && have === h) return { lang: lang, same: true, h: h };
+  b.h = h; return b;
+}
 
 // ---------------------------------------------------------------- actions
 function apiMe_(p, user) {
@@ -357,7 +377,7 @@ function apiMe_(p, user) {
   var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
-    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundle_(user.lang), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
+    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
     stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), creditGroups: user.modules.X10 !== false && user.can('mdm.customer.view') && user.can('mdm.customer.credit.edit'),   // Drop 17.8: Parties › Shared credit limits
    
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
@@ -425,7 +445,7 @@ function apiSignOut_(p, user) {
 function apiLanguage_(p, user) {
   if (['en', 'hi', 'ml'].indexOf(p.lang) < 0) throw new DtError('invalid', 'invalid', [{ field: 'lang', message: 'Unknown language' }]);
   Tx.run('language', user, function (tx) { tx.update('mdm.user', user.id, { ui_language: p.lang }); });
-  return uiBundle_(p.lang);
+  return uiBundleFor_(p.lang, p.uiv);
 }
 
 function apiModules_(p, user) {

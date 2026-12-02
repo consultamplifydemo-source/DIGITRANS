@@ -99,9 +99,10 @@ function dtFindSheetFile_(folder, name) {
 }
 
 /** Read a tab into an array of objects keyed by header. */
-function dtReadTab_(sheet) {
-  var values = sheet.getDataRange().getValues();
-  if (!values.length) return { header: [], rows: [] };
+function dtReadTab_(sheet) { return dtRowsOf_(sheet.getDataRange().getValues()); }
+/** Rows (objects with _row) from a tab's values, header first. Drop 19.93: Store keeps the values to rebuild untouched rows under the save lock. */
+function dtRowsOf_(values) {
+  if (!values.length) return { header: [], rows: [], height: 0, values: values };
   var header = values[0].map(String);
   var rows = [];
   for (var r = 1; r < values.length; r++) {
@@ -111,7 +112,7 @@ function dtReadTab_(sheet) {
     for (var c = 0; c < header.length; c++) o[header[c]] = row[c];
     rows.push(o);
   }
-  return { header: header, rows: rows };
+  return { header: header, rows: rows, height: values.length, values: values };   // height: the tab's last row (Store.apply appends after it)
 }
 
 function dtBool_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }

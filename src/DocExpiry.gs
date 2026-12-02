@@ -53,11 +53,12 @@ function dtDocException_(partyId, day) {
  * The check where new business with a party starts. what = a few words for the message, e.g. 'a new order'.
  * block: throws; warn: a note for the screen (DT_NOTES_); off, nothing expired or an exception running: nothing.
  */
-function dtDocGate_(user, partyId, what) {
+function dtDocGate_(user, partyId, what, exempt) {
   if (!partyId || !Config.has('mdm.party_doc_exception')) return;
   var mode = dtDxMode_(user); if (mode === 'off') return;
   var exp = dtDocExpired_(partyId); if (!exp.length) return;
   var ex = dtDocException_(partyId); if (ex && ex.running) return;
+  if (exempt && exempt()) return;   // Drop 19.93: asked only when a document has expired (it reads four tables)
   var pt = Store.get('mdm.party', partyId) || {};
   var list = exp.map(function (d) { return d.name + ' (valid until ' + dtFmt_(d.expiresOn) + ')'; }).join(', ');
   if (mode === 'warn') { if (typeof DT_NOTES_ !== 'undefined' && DT_NOTES_) DT_NOTES_.push(pt.name + ': expired ' + list + '. Ask the party for the renewed documents.'); return; }

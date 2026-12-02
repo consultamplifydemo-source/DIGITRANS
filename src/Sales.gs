@@ -353,7 +353,7 @@ function dtOrderLines_(orderId) { return Store.find('sales.so_line', function (l
 function apiOrderConfirm_(p, user) {
   var o = Store.get('sales.sales_order', p.id); if (!o) throw new DtError('not_found', 'Not found');
   if (o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + o.status.replace('_', ' '));
-  if (typeof dtDocGate_ === 'function' && !dtOrderFromAgreement_(o)) dtDocGate_(user, o.customer_party_id, 'confirming an order');
+  if (typeof dtDocGate_ === 'function') dtDocGate_(user, o.customer_party_id, 'confirming an order', function () { return dtOrderFromAgreement_(o); });
   var out = {};
   Tx.run('order_confirm', user, function (tx) { out.result = dtConfirmStep_(tx, user, o, 'discount'); });
   var r = apiOrderGet_({ id: o.id }, user);

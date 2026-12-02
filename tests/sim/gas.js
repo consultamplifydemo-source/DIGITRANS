@@ -20,7 +20,7 @@ class Range {
 class Sheet {
   constructor(name) { this.name = name; this.data = []; this.maxC = 26; this.maxR = 1000; this.fmt = {}; this.prot = 0; }
   getName() { return this.name; } setName(n) { this.name = n; }
-  getRange(r, c, nr = 1, nc = 1) { if (r + nr - 1 > this.maxR || c + nc - 1 > this.maxC) throw new Error('Range out of bounds ' + this.name + ' rows ' + (r+nr-1) + '/' + this.maxR); return new Range(this, r, c, nr, nc); }
+  getRange(r, c, nr = 1, nc = 1) { if (typeof r === 'string') { const m = /^(\d+):(\d+)$/.exec(r); if (!m) throw new Error('A1 range not supported ' + r); return this.getRange(+m[1], 1, +m[2] - +m[1] + 1, this.maxC); } if (r + nr - 1 > this.maxR || c + nc - 1 > this.maxC) throw new Error('Range out of bounds ' + this.name + ' rows ' + (r+nr-1) + '/' + this.maxR); return new Range(this, r, c, nr, nc); }
   insertRowsAfter(a, n) { this.maxR += n; }
   getLastRow() { let l = 0; this.data.forEach((row, i) => { if (row && row.some(v => v !== '' && v !== undefined && v !== null)) l = i + 1; }); return l; }
   getLastColumn() { let l = 0; this.data.forEach(row => row && row.forEach((v, j) => { if (v !== '' && v !== undefined) l = Math.max(l, j + 1); })); return l; }
@@ -84,7 +84,7 @@ global.ScriptApp = { getScriptId: () => global.__SCRIPT || '', getService: () =>
 global.Logger = { log: m => console.log(m) };
 module.exports = { files, folders, props, calls, SS, Sheet, folderObj };
 const cache = {};
-global.CacheService = { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { if (String(v).length > 100000) throw new Error('cache value too big'); cache[k] = v; }, putAll: m => { for (const k in m) { if (String(m[k]).length > 100000) throw new Error('cache value too big ' + k); cache[k] = m[k]; } }, getAll: ks => { const o = {}; ks.forEach(k => { if (k in cache) o[k] = cache[k]; }); return o; }, remove: k => { delete cache[k]; } }) };
+global.CacheService = { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { if (String(v).length > 100000) throw new Error('cache value too big'); cache[k] = v; }, putAll: m => { for (const k in m) { if (String(m[k]).length > 100000) throw new Error('cache value too big ' + k); cache[k] = m[k]; } }, getAll: ks => { const o = {}; ks.forEach(k => { if (k in cache) o[k] = cache[k]; }); return o; }, remove: k => { delete cache[k]; }, removeAll: ks => { ks.forEach(k => { delete cache[k]; }); } }) };
 global.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) };
 const sb = b => b.map(x => x > 127 ? x - 256 : x);
 Object.assign(global.Utilities, {
