@@ -60,7 +60,7 @@ check('sent: the owner and the GM are told', b.status === 'awaiting_approval' &&
 check('Accounts cannot approve', !api('bud.decide', { id: b.id, decision: 'approve' }, acc).ok);
 check('sending back needs a reason', !api('bud.decide', { id: b.id, version: b.version, decision: 'return' }, gm).ok);
 b = ok(api('bud.decide', { id: b.id, version: b.version, decision: 'return', note: 'check income' }, gm), 'ret');
-check('sent back to draft', b.status === 'draft' && b.decisionNote === 'check income');
+check('sent back to draft', b.status === 'draft' && b.decisionNote === 'Check income');
 check('not used before approval', !ok(api('bud.report', {}, acct), 'rep0').any);
 b = ok(api('bud.submit', { id: b.id, version: b.version }, acct), 'submit2'); b = ok(api('bud.decide', { id: b.id, version: b.version, decision: 'approve' }, gm), 'ok');
 check('approved', b.status === 'approved' && b.decidedBy === 'Gita GM');

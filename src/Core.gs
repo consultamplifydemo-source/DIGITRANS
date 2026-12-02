@@ -279,6 +279,7 @@ var Tx = {
         if (t.cols.some(function (c) { return c.n === 'branch_id'; }) && !('branch_id' in obj) && user) obj.branch_id = user.branchId;
         obj.version = 1; obj.created_by = user ? user.id : ''; obj.updated_by = obj.created_by;
         obj.created_at = now; obj.updated_at = now; obj.tx_id = tx.id;
+        if (typeof dtCapsRow_ === 'function') dtCapsRow_(full, obj);   // Drop 19.80: typed text starts with a capital (Caps.gs)
         var e = Rules.check(full, obj, null, user, user ? user.modules : { CORE: true }, tx.pending);
         if (e.length) { tx.errors = tx.errors.concat(e); return obj; }
         (tx.ins[full] = tx.ins[full] || []).push(obj);
@@ -286,6 +287,7 @@ var Tx = {
         return obj;
       };
       tx.update = function (full, id, changes, expectVersion) {
+        if (typeof dtCapsRow_ === 'function') changes = dtCapsRow_(full, changes, true);   // Drop 19.80: a copy, the caller's object untouched
         // a row inserted earlier in this save: change the pending insert itself
         var ins = tx.pending(full, id);
         if (ins) { Object.keys(changes).forEach(function (k) { if (['id', 'version', 'created_by', 'created_at', 'tx_id'].indexOf(k) < 0) ins[k] = changes[k]; }); return ins; }

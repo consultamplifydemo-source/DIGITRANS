@@ -1082,6 +1082,8 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 60. Drop 20.7: the experience letter lists awards ({{RECOGNITION}}) where the company has not changed the seeded wording
   var nt60 = DROP85_TEMPLATES_.filter(function (x) { return x[0] === 'EXPERIENCE_LETTER'; })[0];
   tab('mdm', 'message_template').rows.forEach(function (x) { if (x.code === 'EXPERIENCE_LETTER' && String(x.body).replace(/\r/g, '') === EXP_LETTER_OLD_ && nt60) { upd('mdm', 'message_template', x, { body: nt60[2] }); log.push('Experience letter: awards added'); } });
+  // 61. Drop 19.80: typed text starts with a capital; old rows brought in step (Caps.gs)
+  if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } }
 }
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [
