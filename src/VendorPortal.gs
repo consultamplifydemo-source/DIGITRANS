@@ -195,12 +195,15 @@ function dtDispatchesOf_(poId) {
   if (!Config.has('purchase.dispatch_notice')) return [];
   var its = dtItemsById_(), pl = {}; dtPoLines_(poId).forEach(function (l) { pl[l.id] = l; });
   return Store.find('purchase.dispatch_notice', function (x) { return x.purchase_order_id === poId && x.status !== 'cancelled'; }).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); }).map(function (x) {
-    return { id: x.id, on: dtYmd_(x.dispatched_on), expected: x.expected_on ? dtYmd_(x.expected_on) : '', vehicle: x.vehicle_no || '', lr: x.lr_no || '', transporter: x.transporter || '', note: x.note || '', status: x.status,
+    return { id: x.id, on: dtYmd_(x.dispatched_on), expected: x.expected_on ? dtYmd_(x.expected_on) : '', vehicle: x.vehicle_no || '', lr: x.lr_no || '', transporter: x.transporter || '', note: x.note || '', status: x.status, source: x.source || 'vendor',
       lines: dtWkJson_(x.lines).map(function (l) { var y = pl[l.po_line_id] || {}; return { item: (its[y.item_id] || {}).name || '', qty: dtNum_(l.qty), uom: y.uom_code || '' }; }) };
   });
 }
 /** portal.v.dispatch {poId, dispatched_on, expected_on, vehicle_no, lr_no, transporter, lines: [{poLineId, qty}], note}: no more than still due a line. */
-function dtVpDispatch_(v, o, p, sys) {
+function dtVpDispatch_(v, o, p, sys) { dtDispatchSave_(o, v.party_id, p, 'vendor', Jobs.sysUser(o.company_id)); return dtVpPoOut_(v, Store.get('purchase.purchase_order', o.id)); }
+/** Drop 19.90: one save for a dispatch notice, whether the vendor sends it from the portal or staff record what the vendor told them. */
+function dtDispatchSave_(o, vendorPartyId, p, source, runAs) {
+  if (['approved', 'part_received'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + String(o.status).replace(/_/g, ' '));
   var on = dtDateIn_(p.dispatched_on), exp = p.expected_on ? dtDateIn_(p.expected_on) : '', errs = [], lines = dtPoLines_(o.id), want = [];
   if (!on || on === 'bad') errs.push({ field: 'dispatched_on', message: 'Pick the day the goods left' });
   if (exp === 'bad') errs.push({ field: 'expected_on', message: 'Pick a day' });
@@ -208,12 +211,11 @@ function dtVpDispatch_(v, o, p, sys) {
     var left = Ledger.r2(dtNum_(l.qty) - dtNum_(l.received_qty)); if (q > left + 1e-9) errs.push({ field: 'lines', message: 'Only ' + left + ' is still due on a line' }); else want.push({ po_line_id: l.id, qty: q }); });
   if (!want.length && !errs.length) errs.push({ field: 'lines', message: 'Enter what is sent' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var veh = String(p.vehicle_no || '').replace(/\s+/g, '').toUpperCase().slice(0, 20), sysU = Jobs.sysUser(o.company_id);
-  Tx.run('vendor_dispatch', sysU, function (tx) {
-    tx.insert('purchase.dispatch_notice', { branch_id: o.branch_id, purchase_order_id: o.id, vendor_party_id: v.party_id, dispatched_on: on, expected_on: exp || '', vehicle_no: veh, lr_no: String(p.lr_no || '').trim().slice(0, 40), transporter: String(p.transporter || '').trim().slice(0, 80), lines: want, note: String(p.note || '').trim().slice(0, 300), status: 'sent' });
-    if (o.created_by) dtNotify_(tx, o.created_by, o.po_no + ': goods dispatched by ' + dtParty_(v.party_id).name + ' on ' + dtYmd_(on) + (veh ? ', vehicle ' + veh : '') + (p.lr_no ? ', LR ' + String(p.lr_no).trim() : '') + (exp ? '; expected ' + dtYmd_(exp) : ''), 'buy');
+  var veh = String(p.vehicle_no || '').replace(/\s+/g, '').toUpperCase().slice(0, 20);
+  Tx.run('vendor_dispatch', runAs, function (tx) {
+    tx.insert('purchase.dispatch_notice', { source: source, branch_id: o.branch_id, purchase_order_id: o.id, vendor_party_id: vendorPartyId, dispatched_on: on, expected_on: exp || '', vehicle_no: veh, lr_no: String(p.lr_no || '').trim().slice(0, 40), transporter: String(p.transporter || '').trim().slice(0, 80), lines: want, note: String(p.note || '').trim().slice(0, 300), status: 'sent' });
+    if (o.created_by && o.created_by !== runAs.id) dtNotify_(tx, o.created_by, o.po_no + ': goods dispatched by ' + dtParty_(vendorPartyId).name + ' on ' + dtYmd_(on) + (veh ? ', vehicle ' + veh : '') + (p.lr_no ? ', LR ' + String(p.lr_no).trim() : '') + (exp ? '; expected ' + dtYmd_(exp) : ''), 'buy');
   });
-  return dtVpPoOut_(v, Store.get('purchase.purchase_order', o.id));
 }
 /** portal.v.statement {from, to}: the vendor's account in our books (this year unless asked): what we billed, paid and still owe them. */
 function dtVpStatement_(v, p, sys) {
@@ -243,7 +245,9 @@ function dtVpAck_(v, o, p, sys) {
   return dtVpPoOut_(v, Store.get('purchase.purchase_order', o.id));
 }
 /** portal.v.promise {lines: [{lineId, date, note}]}: a promised date per line still to come; one later than the line's due date tells the raiser. */
-function dtVpPromise_(v, o, p, sys) {
+function dtVpPromise_(v, o, p, sys) { dtPromiseSave_(o, p, 'vendor', Jobs.sysUser(o.company_id)); return dtVpPoOut_(v, Store.get('purchase.purchase_order', o.id)); }
+/** Drop 19.90: one save for promised dates, from the vendor's portal or entered by staff from a call or an e-mail. */
+function dtPromiseSave_(o, p, source, runAs) {
   if (['approved', 'part_received'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + String(o.status).replace(/_/g, ' '));
   var mine = {}; dtPoLines_(o.id).forEach(function (l) { mine[l.id] = l; });
   var today = dtIstYmd_(dtAttNow_()), errs = [], rows = [], its = dtItemsById_();
@@ -256,16 +260,21 @@ function dtVpPromise_(v, o, p, sys) {
   });
   if (!rows.length && !errs.length) errs.push({ field: 'lines', message: 'Give a date for at least one line' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  Tx.run('po_promise', sys, function (tx) {
+  Tx.run('po_promise', runAs, function (tx) {
     var late = [];
     rows.forEach(function (x) {
-      tx.insert('purchase.po_promise', { purchase_order_id: o.id, po_line_id: x.l.id, promised_on: x.d, note: x.note, source: 'vendor', entered_at: new Date() });
+      tx.insert('purchase.po_promise', { purchase_order_id: o.id, po_line_id: x.l.id, promised_on: x.d, note: x.note, source: source, entered_at: new Date() });
       if (dtYmd_(x.d) > dtPoLineDue_(o, x.l)) late.push(((its[x.l.item_id] || {}).name || 'a line') + ' on ' + dtYmd_(x.d) + ' (due ' + dtPoLineDue_(o, x.l) + ')');
     });
-    if (late.length && o.created_by) dtNotify_(tx, o.created_by, o.po_no + ': ' + dtParty_(v.party_id).name + ' now promises ' + late.join(', '), 'buy');
+    if (late.length && o.created_by && o.created_by !== runAs.id) dtNotify_(tx, o.created_by, o.po_no + ': ' + dtParty_(o.vendor_party_id).name + ' now promises ' + late.join(', '), 'buy');
   });
-  return dtVpPoOut_(v, Store.get('purchase.purchase_order', o.id));
 }
+/** Drop 19.90: staff record what the vendor told them (po.promise, po.dispatchNote) on the order screen, as the vendor would from the portal. */
+function dtPoStaffOrder_(p, user) { var o = Store.get('purchase.purchase_order', p.id); if (!o || o.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); return o; }
+function apiPoPromise_(p, user) { dtPromiseSave_(dtPoStaffOrder_(p, user), p, 'staff', user); return apiPoGet_({ id: p.id }, user); }
+function apiPoDispatchNote_(p, user) { var o = dtPoStaffOrder_(p, user); dtDispatchSave_(o, o.vendor_party_id, p, 'staff', user); return apiPoGet_({ id: p.id }, user); }
+VENDOR_PORTAL_ACTIONS['po.promise'] = { p: 'purchase.purchase_order.create', fn: function (p, u) { return apiPoPromise_(p, u); } };
+VENDOR_PORTAL_ACTIONS['po.dispatchNote'] = { p: 'purchase.purchase_order.create', fn: function (p, u) { return apiPoDispatchNote_(p, u); } };
 
 /* ---------------------------------------------------------------- the invoice inbox */
 VENDOR_PORTAL_ACTIONS['vinv.list'] = { p: 'purchase.vendor_invoice.take', fn: function (p, u) { return apiVinvList_(p, u); } };

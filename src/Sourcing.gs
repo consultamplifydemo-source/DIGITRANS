@@ -300,11 +300,14 @@ function apiVendors_(p, user) {
   // Drop 19.38: documents and ratings read once for the list (each vendor scanned the documents table before), and the latest rating shown
   Store.find('mdm.party_document', function (d) { return d.status === 'active' && dtBool_(d.expires) && d.expires_on && dtDay_(d.expires_on) <= dtAddDays_(today, warn); }).forEach(function (d) { due[d.party_id] = (due[d.party_id] || 0) + 1; });
   Store.find('purchase.vendor_score', function (s) { return s.composite !== '' && s.composite != null; }).forEach(function (s) { var r = rating[s.vendor_party_id]; if (!r || String(s.period) > r.period) rating[s.vendor_party_id] = { period: String(s.period), score: Math.round(dtNum_(s.composite)) }; });
-  return Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && (!p.status || v.status === p.status); }).map(function (v) {
+  var rows = Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && (!p.status || v.status === p.status); }).map(function (v) {
     var pt = dtParty_(v.party_id);
     return { partyId: v.party_id, name: pt.name, category: v.vendor_category, status: v.status, verified: pt.verification === 'verified',
       docsDue: due[v.party_id] || 0, rating: rating[v.party_id] ? rating[v.party_id].score : null, ratedFor: rating[v.party_id] ? rating[v.party_id].period : '' };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  // Drop 19.90: staff add vendors here as well as sending the self-registration link
+  if (!p.withCan) return rows;
+  return { rows: rows, canNew: user.can('mdm.party.create') && user.can('mdm.vendor.create') && user.modules.C4 !== false, canLink: user.can('mdm.vendor.create') && (user.can('cfg.settings.edit') || user.can('mdm.vendor.portal')) };
 }
 function apiVendorGet_(p, user) {
   var v = dtVendorByParty_(p.partyId); if (!v) throw new DtError('not_found', 'Not found');

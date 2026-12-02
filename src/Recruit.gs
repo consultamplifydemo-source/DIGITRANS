@@ -44,6 +44,7 @@ var RECRUIT_ACTIONS = {
   'rec.cvAdd': { fn: function (p, u) { return apiRecCvAdd_(p, u); }, p: 'hr.candidate.edit' },
   'rec.cvGet': { fn: function (p, u) { return apiRecCvGet_(p, u); }, self: true },
   'rec.score': { fn: function (p, u) { return apiRecScore_(p, u); }, self: true },
+  'rec.consent': { fn: function (p, u) { return apiRecConsent_(p, u); }, p: 'hr.candidate.edit' },
   'rec.extList': { fn: function (p, u) { return apiRecExtList_(p, u); }, p: 'hr.external_interviewer.view' },
   'rec.extSave': { fn: function (p, u) { return apiRecExtSave_(p, u); }, any: ['hr.external_interviewer.create', 'hr.external_interviewer.edit'] },
   'rec.extLink': { fn: function (p, u) { return apiRecExtLink_(p, u); }, p: 'hr.external_interviewer.edit' },
@@ -338,6 +339,10 @@ function apiRecCand_(p, user) {
   out.can = { edit: hr && user.can('hr.candidate.edit') && REC_CLOSED_.indexOf(c.status) < 0, reopen: hr && user.can('hr.candidate.edit') && ['rejected', 'withdrawn', 'expired'].indexOf(c.status) >= 0,
     score: REC_CLOSED_.indexOf(c.status) < 0 && (hr ? user.can('hr.interview.create') : true), offer: hr && user.can('hr.offer.create') && REC_CLOSED_.indexOf(c.status) < 0 && dtRecStage_(c.stage) >= dtRecStage_('offer_discussion') && c.stage !== 'joined',
     join: user.can('hr.candidate.join') && c.stage === 'offer_response' && c.status === 'offered' && Store.find('hr.offer', function (o) { return o.candidate_id === c.id && o.status === 'accepted'; }).length > 0, message: hr && user.can('hr.candidate.edit') };
+  // Drop 19.90: HR can do on the candidate's behalf what the outside links do: record consent given on paper, in person or by e-mail,
+  // and enter an outside interviewer's scorecard sent by e-mail or on paper
+  out.can.consent = hr && user.can('hr.candidate.edit') && !c.consent_at && REC_CLOSED_.indexOf(c.status) < 0;
+  out.outsideFor = hr && user.can('hr.interview.create') && REC_CLOSED_.indexOf(c.status) < 0 ? dtRecOutsideFor_(c) : [];
   if (out.can.offer) out.components = dtPayComponents_().map(function (x) { return { code: x.code, name: x.name, inWages: dtBool_(x.in_wages) }; });
   if (out.can.edit) { out.templates = Store.find('mdm.message_template', function (t) { return t.status === 'active' && t.audience !== 'letter'; }).map(function (t) { return { code: t.code, name: t.name, audience: t.audience }; });
     out.employees = Store.find('mdm.employee', function (e) { return dtActiveEmp_(e); }).map(function (e) { return { id: e.id, name: dtEmpName_(e) }; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -463,10 +468,23 @@ function dtRecScoreWrite_(tx, user, c, who, p, criteria) {
   }
   return false;
 }
-/** rec.score {candidateId, scores, recommendation, comments}: the interviewer's own scorecard for the current stage. */
+/** Outside interviewers given this candidate (their scorecards may be entered by HR). */
+function dtRecOutsideFor_(c) {
+  return Store.find('hr.external_interviewer', function (x) { return x.status !== 'suspended' && String(x.candidate_ids || '').split(',').indexOf(c.id) >= 0; }).map(function (x) { return { id: x.id, name: x.full_name + (x.organisation ? ' · ' + x.organisation : '') }; });
+}
+/** rec.score {candidateId, scores, recommendation, comments, externalId?, how?}: the interviewer's own scorecard for the current stage; with
+ *  externalId, HR enter an outside interviewer's scorecard they sent another way (Drop 19.90). */
 function apiRecScore_(p, user) {
   var c = dtRecCand_(p.candidateId, user), access = dtRecAccess_(user, c), me = dtEmpOf_(user), req = Store.get('hr.requisition', c.requisition_id);
   if (REC_CLOSED_.indexOf(c.status) >= 0) throw new DtError('invalid', 'This candidacy is closed');
+  if (p.externalId) {
+    if (access !== 'hr' || !user.can('hr.interview.create')) throw new DtError('no_access', 'msg.no_access');
+    var x = dtRecOutsideFor_(c).filter(function (y) { return y.id === p.externalId; })[0];
+    if (!x) throw new DtError('invalid', 'This outside interviewer has not been given this candidate');
+    var how = String(p.how || '').trim(); if (!how) throw new DtError('invalid', 'invalid', [{ field: 'how', message: 'Say how they sent it (e-mail, paper, phone)' }]);
+    Tx.run('outside_scorecard', user, function (tx) { dtRecScoreWrite_(tx, user, c, { external: p.externalId, role: 'external' }, p, dtRecCriteria_(user, req)); tx.log('hr.candidate', c.id, 'update', 'Scorecard of ' + x.name + ' entered by HR (' + how + ')'); });
+    return apiRecCand_({ id: c.id }, user);
+  }
   if (!me) throw new DtError('no_access', 'Scorecards are filled by employees (outside interviewers use their link)');
   if (access === 'hr' && !user.can('hr.interview.create') && !(req && req.raised_by === user.id)) throw new DtError('no_access', 'msg.no_access');
   var pos = req ? Store.get('mdm.position', req.position_id) : null;
@@ -475,6 +493,15 @@ function apiRecScore_(p, user) {
   return apiRecCand_({ id: c.id }, user);
 }
 
+/** rec.consent {id, how}: the candidate agreed outside the link (a signed form, in person, by e-mail); HR record it (Drop 19.90). */
+function apiRecConsent_(p, user) {
+  var c = dtRecCand_(p.id, user), how = String(p.how || '').trim();
+  if (dtRecAccess_(user, c) !== 'hr') throw new DtError('no_access', 'msg.no_access');
+  if (c.consent_at) throw new DtError('invalid', 'Their agreement is recorded already');
+  if (!how) throw new DtError('invalid', 'invalid', [{ field: 'how', message: 'Say how they agreed (signed form, in person, e-mail)' }]);
+  Tx.run('candidate_consent', user, function (tx) { tx.update('hr.candidate', c.id, { consent_at: new Date() }); dtRecLog_(tx, user, c, c.stage, 'cleared', { notes: 'Agreed to the use of their data for recruitment (' + how + '), recorded by HR' }); });
+  return apiRecCand_({ id: c.id }, user);
+}
 /* ---------------------------------------------------------------- outside interviewers */
 function dtRecExtOut_(x) {
   var ids = String(x.candidate_ids || '').split(',').filter(Boolean);

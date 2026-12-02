@@ -1338,6 +1338,7 @@ t("purchase","dispatch_notice","Dispatch notice from a vendor","D4","C4",True,Tr
  "lines|jsonb|Y|||||[{po_line_id, qty}] in the order's unit",
  "note|text||||||What the vendor wrote",
  "status|text|Y||sent,arrived,cancelled|||",
+ "source|text|||staff,vendor|||Drop 19.90: sent from the portal, or entered by staff from what the vendor told them",
 ])
 t("purchase","vendor_invoice","Invoice uploaded by a vendor","D2","C4",True,True,"none","","branch",False,[
  "vendor_party_id|uuid|Y|mdm.vendor||||",
