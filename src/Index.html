@@ -3281,7 +3281,9 @@ PAGES.returnView = function () {
     r.lines.map(function (l) { return '<tr><td>' + esc(l.item) + '</td><td class="n">' + l.qty + ' ' + esc(l.uom || '') + '</td><td>' + esc(l.reason) + '</td><td>' + esc(l.findings) + '</td></tr>'; }).join('') + '</tbody></table>' +
     '<p style="margin-top:24px">' + esc(T('msg.return_sign', 'Received back by (vendor)')) + ': ____________________</p></div>' +
     '<div class="row noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' +
-    (r.status === 'issued' ? '<button class="btn grow" onclick="call(\'returns.collected\',{id:S.rn.id,version:S.rn.version},function(d){S.rn=d;PAGES.returnView();})">' + ms('local_shipping') + esc(T('opt.collected', 'Collected')) + '</button>' : '') + '</div></main>';
+    (r.status === 'issued' ? ewayBoxes(r) : '') +
+    (r.status === 'issued' ? '<button class="btn grow" onclick="call(\'returns.collected\',ewayIn({id:S.rn.id,version:S.rn.version}),function(d){S.rn=d;PAGES.returnView();})">' + ms('local_shipping') + esc(T('opt.collected', 'Collected')) + '</button>' : '') +
+    (r.eway ? '<span class="muted">' + esc(T('ew.no', 'E-way bill number')) + ' ' + esc(r.eway) + '</span>' : '') + '</div></main>';
 };
 
 /* ---------------- lab ---------------- */
@@ -3716,6 +3718,10 @@ function icNoteDecline() {
   var n = S.icN.rows[S.icNi], k = S.icNk;
   call('ic.noteDecline', { id: n.id, version: n.version, reason: v('icn_why') }, function () { closeModal(); toast(T('opt.declined', 'Declined'), 'block'); loadIcNotes(k); });
 }
+/* Drop 19.82: goods going back above the e-way limit: the e-way bill number and the vehicle, asked beside the button */
+function ewayBoxes(x) { if (!x.ewayNeeded || x.eway) return ''; return '<div class="card noprint"><span class="muted">' + esc(T('ew.needed', 'The goods are worth more than the e-way limit: make the e-way bill on the portal and enter its number')) + '</span>' +
+  '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('ew.no', 'E-way bill number')) + '<input id="ew_no" data-f="eway_bill_no" inputmode="numeric" maxlength="14"></label><label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="ew_veh" data-f="vehicle_no" autocapitalize="characters"></label></div></div>'; }
+function ewayIn(p) { if ($('#ew_no')) { p.eway_bill_no = v('ew_no'); p.vehicle_no = v('ew_veh'); } return p; }
 PAGES.debitView = function () {
   var d = S.dn;
   $('#app').innerHTML = bar(d.no, 'request_page', true) + '<main>' + icNoteBanner(d.ic) + '<div class="bill"><div class="billhead"><b>' + esc(d.company.name) + '</b><span>' + esc(d.company.addr) + '</span>' + (d.company.gstin ? '<span>GSTIN ' + esc(d.company.gstin) + '</span>' : '') + '</div>' +
@@ -3727,7 +3733,9 @@ PAGES.debitView = function () {
     '<p><b>' + esc(T('field.total_short', 'Total')) + ' ' + money(d.total) + '</b> · ' + esc(d.note) + '</p><p class="muted">' + esc(T('field.raised_by', 'Raised by')) + ' ' + esc(d.raisedBy || '') + (d.postedBy ? ' · ' + esc(T('action.post', 'Post')) + ': ' + esc(d.postedBy) : '') + '</p></div>' +
     '<div class="row noprint">' + stChip(d.status) + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
     (d.mine && d.status === 'draft' ? '<span class="muted noprint">' + esc(T('msg.dn_other', 'Someone else in Accounts posts it')) + '</span>' : '') +
-    (d.canPost ? '<button class="btn noprint" onclick="call(\'debit.post\',{id:S.dn.id,version:S.dn.version},function(x){S.dn=x;PAGES.debitView();toast(stText(x.status),\'request_page\')})">' + ms('task_alt') + esc(T('action.post', 'Post')) + '</button>' : '') +
+    (d.eway ? '<span class="muted">' + esc(T('ew.no', 'E-way bill number')) + ' ' + esc(d.eway) + (d.vehicle ? ' · ' + esc(d.vehicle) : '') + '</span>' : '') +
+    (d.canPost ? ewayBoxes(d) : '') +
+    (d.canPost ? '<button class="btn noprint" onclick="call(\'debit.post\',ewayIn({id:S.dn.id,version:S.dn.version}),function(x){S.dn=x;PAGES.debitView();toast(stText(x.status),\'request_page\')})">' + ms('task_alt') + esc(T('action.post', 'Post')) + '</button>' : '') +
     (d.canCancel ? '<button class="btn ghost noprint" onclick="var w=ask(T(\'field.reason\',\'Why\'));if(w!==null)call(\'debit.cancel\',{id:S.dn.id,version:S.dn.version,reason:w},function(x){S.dn=x;PAGES.debitView()})">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') + '</main>';
 };
 function debitFromClaim(i) { var c = S.cl[i]; call('debit.fromClaim', { claimId: c.id }, function (d) { S.dn = d; go('debitView'); toast(d.no, 'request_page'); }); }

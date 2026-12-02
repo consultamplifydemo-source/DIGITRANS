@@ -422,14 +422,25 @@ function apiReturnGet_(p, user) {
   var r = Store.get('purchase.return_note', p.id); if (!r) throw new DtError('not_found', 'Not found');
   var g = Store.get('purchase.goods_receipt', r.goods_receipt_id) || {}, o = Store.get('purchase.purchase_order', g.purchase_order_id) || {}, items = dtItemsById_(), co = Store.get('mdm.company', user.companyId) || {};
   var pt = dtParty_(r.vendor_party_id), addr = dtBillAddr_(r.vendor_party_id) || {};
-  return { id: r.id, version: r.version, no: r.return_no, date: r.return_date, status: r.status, grn: g.grn_no, grnDate: g.received_on, po: o.po_no, challan: g.vendor_challan_no || '', vehicle: g.vehicle_no || '',
+  var value = dtReturnValue_(r);   // Drop 19.82: the goods' worth with GST, for the e-way bill
+  return { id: r.id, version: r.version, no: r.return_no, date: r.return_date, status: r.status, grn: g.grn_no, grnDate: g.received_on, po: o.po_no, challan: g.vendor_challan_no || '', vehicle: r.vehicle_no || g.vehicle_no || '',
+    value: value, ewayNeeded: dtEwayNeeded_(user, value), eway: r.eway_bill_no || '',
     vendor: { name: dtPartyLegal_(pt), trade: dtPartyTrade_(pt), gstin: pt.gstin || '', addr: [addr.address_line1, addr.city].filter(Boolean).join(', ') },
     company: { name: co.trade_name || co.legal_name, addr: [co.address_line1, co.city, co.pin_code].filter(Boolean).join(', '), gstin: (Store.find('mdm.branch', function (b) { return b.company_id === co.id; })[0] || {}).gstin || '' },
     lines: Store.find('purchase.return_note_line', function (l) { return l.return_note_id === r.id; }).map(function (l) { var it = items[l.item_id] || {}; return { item: it.name, uom: it.base_uom, qty: dtNum_(l.qty), reason: l.reason, findings: l.findings || '' }; }) };
 }
+/** The worth of the goods on a return note, at the order's rate with GST. */
+function dtReturnValue_(r) {
+  return Ledger.r2(Store.find('purchase.return_note_line', function (l) { return l.return_note_id === r.id; }).reduce(function (s, l) {
+    var gl = Store.get('purchase.grn_line', l.grn_line_id) || {}, pl = Store.get('purchase.po_line', gl.po_line_id) || {}, rate = dtNum_(pl.net_rate) / (dtNum_(pl.factor) || 1), gst = dtNum_(dtTaxCode_(pl.tax_code_id).gst_rate);
+    return s + Ledger.r2(dtNum_(l.qty) * rate * (1 + gst / 100));
+  }, 0));
+}
 function apiReturnCollected_(p, user) {
   var r = Store.get('purchase.return_note', p.id); if (!r) throw new DtError('not_found', 'Not found');
-  Tx.run('return_collected', user, function (tx) { tx.update('purchase.return_note', r.id, { status: 'collected' }, p.version); });
+  var ewNo = dtEwayIn_(p.eway_bill_no) || r.eway_bill_no || '', veh = String(p.vehicle_no || r.vehicle_no || '').replace(/\s+/g, '').toUpperCase(), value = dtReturnValue_(r);   // Drop 19.82
+  if (!ewNo && dtEwayNeeded_(user, value)) throw new DtError('invalid', 'invalid', [{ field: 'eway_bill_no', message: 'The goods are worth ₹' + value + ', above ₹' + Config.setting(user.companyId, 'gst.eway_limit', '50000') + ': enter the e-way bill number' }]);
+  Tx.run('return_collected', user, function (tx) { tx.update('purchase.return_note', r.id, { status: 'collected', eway_bill_no: ewNo, vehicle_no: veh }, p.version); });
   return apiReturnGet_({ id: r.id }, user);
 }
 

@@ -137,6 +137,10 @@ function apiDebitFromClaim_(p, user) {
     lines: [{ poLineId: hit.l.po_line_id, qty: qty, rate: rate }] }, user);
 }
 
+/** Drop 19.82: goods going back above the e-way limit (with GST) need an e-way bill: the number as 12 digits, or an error. */
+function dtEwayNeeded_(user, value) { var lim = Number(Config.setting(user.companyId, 'gst.eway_limit', '50000')) || 0; return lim > 0 && value > lim; }
+function dtEwayIn_(raw, field) { var n = String(raw || '').replace(/\D/g, ''); if (!n) return ''; if (n.length !== 12) throw new DtError('invalid', 'invalid', [{ field: field || 'eway_bill_no', message: 'An e-way bill number has 12 digits' }]); return n; }
+function dtDebitGoesBack_(d) { return dtDebitLines_(d.id).some(function (l) { return !l.deleted_at && dtBool_(l.return_stock); }); }
 function apiDebitGet_(p, user) {
   var d = Store.get('purchase.debit_note', p.id); if (!d) throw new DtError('not_found', 'Not found');
   var b = Store.get('purchase.supplier_bill', d.supplier_bill_id) || {}, items = dtItemsById_(), names = dtNames_(), pt = dtParty_(d.vendor_party_id), addr = dtBillAddr_(pt.id) || {};
@@ -145,6 +149,7 @@ function apiDebitGet_(p, user) {
   return { id: d.id, version: d.version, no: d.debit_no, date: d.debit_date, status: d.status, kind: d.reason_kind, note: d.note, reverseGst: dtBool_(d.reverse_gst),
     vendorCn: d.vendor_credit_note_no, vendorCnDate: d.vendor_credit_note_date, bill: b.vendor_bill_no ? b.vendor_bill_no + ' (' + b.bill_no + ')' : '', billDate: b.vendor_bill_date, billId: b.id,
     claim: claim ? claim.claim_no : '', taxable: dtNum_(d.taxable_value), tax: dtNum_(d.tax_total), total: dtNum_(d.total_value),
+    ewayNeeded: dtDebitGoesBack_(d) && dtEwayNeeded_(user, Ledger.r2(dtNum_(d.taxable_value) + dtNum_(d.tax_total))), eway: d.eway_bill_no || '', vehicle: d.vehicle_no || '',   // Drop 19.82
     ic: typeof dtIcNoteInfo_ === 'function' ? dtIcNoteInfo_('debit_note', d) : null,
     raisedBy: names[d.created_by], postedBy: names[d.posted_by], mine: d.created_by === user.id,
     canPost: d.status === 'draft' && user.can('purchase.debit_note.post') && d.created_by !== user.id, canCancel: d.status === 'draft' && (user.can('purchase.debit_note.edit') || user.can('purchase.debit_note.post')),
@@ -162,10 +167,13 @@ function apiDebitPost_(p, user) {
   var d = Store.get('purchase.debit_note', p.id); if (!d) throw new DtError('not_found', 'Not found');
   if (d.status !== 'draft') throw new DtError('invalid', 'This debit note is ' + d.status);
   if (d.created_by === user.id) throw new DtError('sod', 'You raised this debit note, so someone else in Accounts must post it');
+  var ewNo = dtEwayIn_(p.eway_bill_no) || d.eway_bill_no || '', veh = String(p.vehicle_no || d.vehicle_no || '').replace(/\s+/g, '').toUpperCase();   // Drop 19.82
+  if (!ewNo && dtDebitGoesBack_(d) && dtEwayNeeded_(user, Ledger.r2(dtNum_(d.taxable_value) + dtNum_(d.tax_total)))) throw new DtError('invalid', 'invalid', [{ field: 'eway_bill_no', message: 'The goods going back are worth ₹' + Ledger.r2(dtNum_(d.taxable_value) + dtNum_(d.tax_total)) + ', above ₹' + Config.setting(user.companyId, 'gst.eway_limit', '50000') + ': enter the e-way bill number' }]);
   var pt = dtParty_(d.vendor_party_id), v = dtVendorByParty_(pt.id) || {}, b = Store.get('purchase.supplier_bill', d.supplier_bill_id) || {};
   var items = dtItemsById_(), lines = dtDebitLines_(d.id).filter(function (l) { return !l.deleted_at; }), date = dtDay_(d.debit_date);
   var res = {};
   Tx.run('debit_post', user, function (tx) {
+    if (ewNo !== (d.eway_bill_no || '') || veh !== (d.vehicle_no || '')) tx.update('purchase.debit_note', d.id, { eway_bill_no: ewNo, vehicle_no: veh });
     var total = dtNum_(d.total_value), jl = [{ ledger_id: v.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'), debit: total, party_id: pt.id, _pay: true }];
     var cr = {}, add = function (led, amt) { cr[led] = Ledger.r2((cr[led] || 0) + amt); };
     lines.forEach(function (l) {

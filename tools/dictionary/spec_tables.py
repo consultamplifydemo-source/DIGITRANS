@@ -1373,6 +1373,8 @@ t("purchase","return_note","Return note","D4","C4",True,True,"none","return_no",
  "goods_receipt_id|uuid|Y|purchase.goods_receipt||||",
  "vendor_party_id|uuid|Y|mdm.party||||",
  "return_date|date|Y|||||",
+ "vehicle_no|text||||||Drop 19.82: the vehicle that took the goods back",
+ "eway_bill_no|text||||||Drop 19.82: needed above gst.eway_limit (12 digits)",
  "status|text|Y||issued,collected|||",
 ], unique="company_id,return_no")
 t("purchase","return_note_line","Return note line","D4","C4",True,True,"none","","branch",False,[
@@ -1775,6 +1777,8 @@ t("purchase","debit_note","Debit note","D2","C4",True,True,"none","debit_no","br
  "posted_by|uuid||mdm.user||||Someone other than who raised it",
  "posted_at|timestamptz||||||",
  "ic_note_id|uuid||fin.ic_note||||Drop 8.6.5: made from a group company's credit note (kept in our books)",
+ "vehicle_no|text||||||Drop 19.82: the vehicle that takes goods back",
+ "eway_bill_no|text||||||Drop 19.82: needed when goods go back above gst.eway_limit (12 digits)",
  "status|text|Y||draft,posted,cancelled|||",
 ], unique="company_id,debit_no")
 t("purchase","debit_note_line","Debit note line","D2","C4",True,True,"none","","branch",False,[

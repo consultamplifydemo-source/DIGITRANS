@@ -6493,6 +6493,9 @@ UI_TEXT = [
  ("hsn.rcm", "Reverse charge: the buyer pays the GST on this code", "रिवर्स चार्ज: इस कोड पर जीएसटी खरीदार भरता है", "റിവേഴ്സ് ചാർജ്: ഈ കോഡിലെ ജിഎസ്ടി വാങ്ങുന്നയാൾ അടയ്ക്കുന്നു"),
  ("pb.rcm", "Reverse charge: we pay the GST to the government, the vendor is paid the value before GST", "रिवर्स चार्ज: जीएसटी हम सरकार को भरते हैं, विक्रेता को जीएसटी से पहले की राशि दी जाती है", "റിവേഴ്സ് ചാർജ്: ജിഎസ്ടി ഞങ്ങൾ സർക്കാരിന് അടയ്ക്കുന്നു, വെണ്ടർക്ക് ജിഎസ്ടിക്ക് മുമ്പുള്ള തുക നൽകുന്നു"),
  ("pb.rcm_short", "Reverse charge", "रिवर्स चार्ज", "റിവേഴ്സ് ചാർജ്"),
+ # Drop 19.82: an e-way bill when goods go back to a vendor
+ ("ew.no", "E-way bill number", "ई-वे बिल नंबर", "ഇ-വേ ബിൽ നമ്പർ"),
+ ("ew.needed", "The goods are worth more than the e-way limit: make the e-way bill on the portal and enter its number", "माल का मूल्य ई-वे सीमा से अधिक है: पोर्टल पर ई-वे बिल बनाएं और उसका नंबर दर्ज करें", "സാധനങ്ങളുടെ മൂല്യം ഇ-വേ പരിധിയേക്കാൾ കൂടുതലാണ്: പോർട്ടലിൽ ഇ-വേ ബിൽ ഉണ്ടാക്കി അതിന്റെ നമ്പർ നൽകുക"),
  # Drop 19.79: scanning at the gate, the GST portal look-up, declining several online requests
  ("pk.scan_order", "Scan the order number", "ऑर्डर नंबर स्कैन करें", "ഓർഡർ നമ്പർ സ്കാൻ ചെയ്യുക"),
  ("pk.not_expected", "Not an order we are waiting for", "यह ऐसा ऑर्डर नहीं जिसकी हम प्रतीक्षा कर रहे हैं", "ഞങ്ങൾ കാത്തിരിക്കുന്ന ഓർഡറല്ല"),

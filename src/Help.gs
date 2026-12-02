@@ -930,7 +930,8 @@ var HELP_TOPICS = [
       ['A credit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft debit note is made against the supplier bill it reduces (pick the store when goods went back). Someone else posts it. Turn it down with a reason if it is wrong.', ['debitView:icn.their_note']],
       ['"Post" is missing', 'Post shows on a draft to someone other than the person who raised it, for people allowed to post debit notes (usually Accounts). Ask them to post it.', ['*right', 'debitView:action.post']],
       ['Sending back items with serial numbers', 'For an item kept by serial number, a line whose goods go back has a box for the serial numbers going back: one number for each piece, separated by commas. Each must be in the store picked. Those pieces leave stock when the note is posted; the others stay. Leave the box empty and the system picks the pieces itself.', ['debitForm:dn.serials']],
-      ['What each status means: Debit note', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
+      ['What each status means: Debit note', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
+      ['Goods going back above the e-way limit', 'When a debit note sends goods back and they are worth more than the e-way limit with GST (₹50,000 unless Settings say otherwise), make the e-way bill on the e-way bill portal first. Before Post, enter the E-way bill number (12 digits) and the Vehicle number; posting without it is refused. Both are kept on the note and shown on it. A note for a rate difference or a discount moves no goods and asks for none.']
     ],
     rel: ['claims', 'returns', 'disputes', 'group_balances'] },
 
@@ -1025,7 +1026,8 @@ var HELP_TOPICS = [
       ['Hand over', 'When the vendor collects the goods, record who received them back.']
     ],
     ifs: [
-      ['Collected', 'When the vendor\'s vehicle takes the rejected goods away, tap Collected on the return note: the note is closed with the day.']
+      ['Collected', 'When the vendor\'s vehicle takes the rejected goods away, tap Collected on the return note: the note is closed with the day.'],
+      ['The vendor collects goods worth more than the e-way limit', 'A return note shows what the goods are worth at the order\'s rate with GST. Above the e-way limit (₹50,000 unless Settings say otherwise), enter the E-way bill number and the Vehicle number before Collected; without them it is refused. Below the limit Collected needs nothing more.']
     ],
     rel: ['receive', 'claims', 'debit_notes'] },
 
