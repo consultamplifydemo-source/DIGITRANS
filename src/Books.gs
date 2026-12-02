@@ -19,6 +19,7 @@ var BOOKS_ACTIONS = {
   'statements.party': { any: ['fin.open_item.view'], fn: function (p, u) { return apiStatementParty_(p, u); } },
   'statements.send': { any: ['fin.open_item.view'], fn: function (p, u) { return apiStatementSend_(p, u); } },
   'statements.ageing': { any: ['fin.open_item.view'], fn: function (p, u) { return apiAgeing_(p, u); } },
+  'statements.match': { any: ['fin.open_item.view'], fn: function (p, u) { return apiStatementMatch_(p, u); } },   // Drop 19.88
   'petty.list': { fn: function (p, u) { return apiPettyList_(p, u); } },
   'petty.setup': { p: 'mdm.bank_account.edit', fn: function (p, u) { return apiPettySetup_(p, u); } },
   'petty.pay': { fn: function (p, u) { return apiPettyPay_(p, u); } },
@@ -125,6 +126,24 @@ function dtPartyContacts_(partyId) {
  * p: {partyId, side: receivable|payable, from, to}. The party's account: opening, every line on the control and advance ledgers with a
  * running balance (what they owe us is positive; for a vendor, what we owe them is positive), closing, and the bills still unpaid.
  */
+/** Drop 19.88: a vendor's own statement against our books. p: {partyId, rows: [{date, document, debit, credit}]} in the vendor's view
+ *  (their debit = a bill to us, their credit = what we paid). A line agrees when the amount is the same and the document number is
+ *  in ours (letters and digits, any case), or, without a number, the amount is the same within 7 days. */
+function apiStatementMatch_(p, user) {
+  var s = apiStatementParty_({ partyId: p.partyId, side: 'payable', from: p.from, to: p.to }, user), norm = function (x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  var refs = {}; Store.find('fin.payment', function (x) { return x.party_id === p.partyId; }).forEach(function (x) { refs[x.payment_no] = x.instrument_no || ''; });   // a payment is known to the vendor by its bank reference
+  var ours = s.lines.map(function (l, i) { return { i: i, date: dtYmd_(l.date), document: l.document, ref: refs[l.document] || '', amount: Ledger.r2(l.credit || l.debit), side: l.credit ? 'bill' : 'paid', used: false }; });
+  var matched = [], onlyTheirs = [], theirBal = 0;
+  (p.rows || []).forEach(function (r) {
+    var dr = Ledger.r2(dtNum_(r.debit)), cr = Ledger.r2(dtNum_(r.credit)), amt = dr || cr, side = dr ? 'bill' : 'paid', doc = norm(r.document); if (!amt) return;
+    theirBal = Ledger.r2(theirBal + dr - cr);
+    var hit = ours.filter(function (o) { return !o.used && o.side === side && Math.abs(o.amount - amt) < 0.01 && (doc ? norm(o.document).indexOf(doc) >= 0 || (o.ref && norm(o.ref) === doc) : Math.abs(dtDay_(o.date) - dtDay_(dtDateIn_(r.date) || o.date)) <= 7 * 864e5); })[0];
+    if (hit) { hit.used = true; matched.push({ theirs: r.document || '', ours: hit.document, amount: amt, date: hit.date }); } else onlyTheirs.push({ document: r.document || '', date: r.date || '', amount: amt, side: side });
+  });
+  var ourBal = Ledger.r2(s.closing - s.opening);
+  return { vendor: s.party.name, matched: matched, onlyTheirs: onlyTheirs, onlyOurs: ours.filter(function (o) { return !o.used; }).map(function (o) { return { document: o.document, date: o.date, amount: o.amount, side: o.side }; }),
+    theirBalance: theirBal, ourBalance: ourBal, difference: Ledger.r2(theirBal - ourBal) };
+}
 function apiStatementParty_(p, user) {
   var pt = Store.get('mdm.party', p.partyId); if (!pt || pt.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
   var side = p.side === 'payable' ? 'payable' : 'receivable', sides = dtSides_(user);

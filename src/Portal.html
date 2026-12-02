@@ -47,6 +47,11 @@ var TX = {
   application: ['Your application', 'आपका आवेदन', 'നിങ്ങളുടെ അപേക്ഷ'],
   interviewer: ['Interview panel', 'साक्षात्कार पैनल', 'അഭിമുഖ പാനൽ'],
   hello: ['Hello', 'नमस्ते', 'നമസ്കാരം'],
+  stmt: ['Statement of account', 'खाते का विवरण', 'അക്കൗണ്ട് സ്റ്റേറ്റ്മെന്റ്'], st_bill: ['Our bill', 'हमारा बिल', 'ഞങ്ങളുടെ ബിൽ'], st_paid: ['Paid to you', 'आपको भुगतान', 'നിങ്ങൾക്ക് നൽകിയത്'],
+  st_owed: ['We still owe you', 'हमें आपको अभी देना है', 'ഞങ്ങൾ ഇനിയും നിങ്ങൾക്ക് നൽകാനുള്ളത്'], st_unpaid: ['Bills not yet paid', 'अभी अदत्त बिल', 'ഇനിയും നൽകാത്ത ബില്ലുകൾ'], st_due: ['due', 'देय', 'അവസാന തീയതി'],
+  disp_title: ['Goods sent: tell us', 'माल भेजा: हमें बताएं', 'സാധനങ്ങൾ അയച്ചു: ഞങ്ങളെ അറിയിക്കുക'], disp_on: ['Sent on', 'भेजने की तिथि', 'അയച്ച ദിവസം'], disp_exp: ['Arriving by', 'पहुँचने की तिथि', 'എത്തുന്ന ദിവസം'],
+  disp_veh: ['Vehicle number', 'वाहन नंबर', 'വാഹന നമ്പർ'], disp_lr: ['LR or docket number', 'एलआर या डॉकेट नंबर', 'എൽആർ അല്ലെങ്കിൽ ഡോക്കറ്റ് നമ്പർ'], disp_tr: ['Transporter', 'ट्रांसपोर्टर', 'ട്രാൻസ്പോർട്ടർ'],
+  disp_qty: ['Sending now', 'अभी भेज रहे', 'ഇപ്പോൾ അയയ്ക്കുന്നത്'], disp_send: ['Send the dispatch notice', 'प्रेषण सूचना भेजें', 'ഡിസ്പാച്ച് അറിയിപ്പ് അയയ്ക്കുക'], disp_sent: ['Dispatch notices sent', 'भेजी गई प्रेषण सूचनाएं', 'അയച്ച ഡിസ്പാച്ച് അറിയിപ്പുകൾ'],
   for_pos: ['Application for', 'आवेदन:', 'അപേക്ഷ:'],
   status: ['Status', 'स्थिति', 'നില'],
   consent_title: ['Before we continue', 'आगे बढ़ने से पहले', 'തുടരുന്നതിന് മുമ്പ്'],
@@ -209,11 +214,12 @@ var TXV = {
 Object.keys(TXV).forEach(function (k) { TX[k] = TXV[k]; });
 var VV = { view: 'home', id: '' };
 function readFile(id, done) { var inp = $(id), f = inp && inp.files[0]; if (!f) { done(null); return; } var r = new FileReader(); r.onload = function () { done({ dataUrl: r.result, fileName: f.name }); }; r.readAsDataURL(f); }
-function vGo(view, id) { VV = { view: view, id: id || '' }; if (view === 'home') return call('portal.v.home', {}, function (d) { D = d; draw(); }); call(view === 'rfq' ? 'portal.v.rfq' : 'portal.v.po', view === 'rfq' ? { rfqId: id } : { poId: id }, function (d) { VV.d = d; draw(); }); }
+function vGo(view, id) { VV = { view: view, id: id || '' }; if (view === 'home') return call('portal.v.home', {}, function (d) { D = d; draw(); }); if (view === 'statement') return call('portal.v.statement', {}, function (d) { VV.d = d; draw(); }); call(view === 'rfq' ? 'portal.v.rfq' : 'portal.v.po', view === 'rfq' ? { rfqId: id } : { poId: id }, function (d) { VV.d = d; draw(); }); }
 function drawVendor() {
   if (VV.view === 'rfq') return drawVRfq(VV.d);
   if (VV.view === 'po') return drawVPo(VV.d);
-  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.vendor) + '</b></div>';
+  if (VV.view === 'statement') return drawVStatement(VV.d);   // Drop 19.88
+  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.vendor) + '</b><br><button class="btn ghost" id="v_stmt" onclick="vGo(\'statement\')">' + ms('account_balance') + esc(t('stmt')) + '</button></div>';
   h += '<h2 style="font-size:16px">' + ms('request_quote') + ' ' + esc(t('rfqs')) + '</h2>' + (D.rfqs.length ? D.rfqs.map(function (r) {
     return '<div class="card row"><span class="grow"><b>' + esc(r.no) + '</b><div class="muted">' + esc(t('reply_by')) + ' ' + esc(d8(r.replyBy)) + ' · ' + r.items + ' ' + esc(t('item')) + (r.quoted ? ' · ✓ ' + esc(t('quoted')) : '') + '</div></span>' +
       '<button class="btn" data-rfq="' + r.id + '" onclick="vGo(\'rfq\', \'' + r.id + '\')">' + ms('edit_note') + esc(t('send_quote')) + '</button></div>';
@@ -227,6 +233,25 @@ function drawVendor() {
   }).join('') + '</table></div>';
   return h;
 }
+/* Drop 19.88: the vendor's account in our books, and telling us goods are on the way */
+function drawVStatement(s) {
+  var m = function (n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); };
+  return vBack() + '<div class="card"><b>' + esc(t('stmt')) + '</b><div class="muted">' + esc(d8(s.from)) + ' – ' + esc(d8(s.to)) + '</div><table>' + s.lines.map(function (l) {
+    return '<tr><td>' + esc(d8(l.date)) + '<div class="muted">' + esc(l.document) + '</div></td><td>' + esc(t(l.credit ? 'st_bill' : 'st_paid')) + '</td><td style="text-align:right">' + m(l.credit || l.debit) + '</td></tr>'; }).join('') + '</table>' +
+    '<p><b>' + esc(t('st_owed')) + ': ' + m(s.closing) + '</b></p></div>' +
+    (s.unpaid.length ? '<div class="card"><b>' + esc(t('st_unpaid')) + '</b><table>' + s.unpaid.map(function (x) { return '<tr><td>' + esc(x.document) + '<div class="muted">' + esc(d8(x.date)) + (x.due ? ' · ' + esc(t('st_due')) + ' ' + esc(d8(x.due)) : '') + '</div></td><td style="text-align:right">' + m(x.balance) + '</td></tr>'; }).join('') + '</table></div>' : '');
+}
+function vDispatchCard(o) {
+  var open = o.lines.filter(function (l) { return l.open; }), today = new Date().toISOString().slice(0, 10);
+  var h = (o.dispatches || []).length ? '<div class="card"><b>' + ms('local_shipping') + ' ' + esc(t('disp_sent')) + '</b>' + o.dispatches.map(function (x) { return '<div class="muted">' + esc(d8(x.on)) + (x.vehicle ? ' · ' + esc(x.vehicle) : '') + (x.lr ? ' · ' + esc(x.lr) : '') + ' · ' + x.lines.map(function (l) { return esc(l.item) + ' ' + l.qty; }).join(', ') + '</div>'; }).join('') + '</div>' : '';
+  if (!open.length) return h;
+  return h + '<div class="card"><b>' + ms('local_shipping') + ' ' + esc(t('disp_title')) + '</b>' +
+    '<label class="f">' + esc(t('disp_on')) + '<input id="ds_on" type="date" data-f="dispatched_on" value="' + today + '"></label><label class="f">' + esc(t('disp_exp')) + '<input id="ds_exp" type="date" data-f="expected_on"></label>' +
+    '<label class="f">' + esc(t('disp_veh')) + '<input id="ds_veh" maxlength="20" autocapitalize="characters"></label><label class="f">' + esc(t('disp_lr')) + '<input id="ds_lr" maxlength="40"></label><label class="f">' + esc(t('disp_tr')) + '<input id="ds_tr" maxlength="80"></label>' +
+    '<table data-f="lines">' + open.map(function (l, i) { return '<tr><td><b>' + esc(l.item) + '</b><div class="muted">' + esc(l.qty - l.received) + ' ' + esc(l.uom) + '</div></td><td><label class="f">' + esc(t('disp_qty')) + '<input id="dsq' + i + '" inputmode="decimal" value="' + esc(l.qty - l.received) + '"></label></td></tr>'; }).join('') + '</table>' +
+    '<label class="f">' + esc(t('comment')) + '<input id="ds_note" maxlength="300"></label><button class="btn" id="ds_send" onclick="vDispatch()">' + ms('local_shipping') + esc(t('disp_send')) + '</button></div>';
+}
+function vDispatch() { var o = VV.d, open = o.lines.filter(function (l) { return l.open; }); call('portal.v.dispatch', { poId: o.id, dispatched_on: v('ds_on'), expected_on: v('ds_exp'), vehicle_no: v('ds_veh'), lr_no: v('ds_lr'), transporter: v('ds_tr'), note: v('ds_note'), lines: open.map(function (l, i) { return { poLineId: l.id, qty: v('dsq' + i) }; }).filter(function (x) { return Number(x.qty) > 0; }) }, function (d) { VV.d = d; draw(); alert(t('done_ok')); }); }
 function vBack() { return '<button class="btn ghost" id="v_home" onclick="vGo(\'home\')">' + ms('arrow_back') + esc(t('home')) + '</button>'; }
 function drawVRfq(r) {
   var m = r.mine || { lines: [] }, mine = function (id) { return m.lines.filter(function (x) { return x.requestLineId === id; })[0] || {}; };
@@ -255,6 +280,7 @@ function drawVPo(o) {
   if (!o.acknowledged) h += '<div class="card note"><b>' + ms('task_alt') + ' ' + esc(t('ack_title')) + '</b><label class="f">' + esc(t('your_ref')) + '<input id="ack_ref" maxlength="60"></label><label class="f">' + esc(t('comment')) + '<input id="ack_note" maxlength="500"></label>' +
     '<button class="btn" id="ack_send" onclick="call(\'portal.v.ack\', { poId: \'' + o.id + '\', ref: v(\'ack_ref\'), note: v(\'ack_note\') }, function (d) { VV.d = d; draw(); })">' + ms('check_circle') + esc(t('ack')) + '</button></div>';
   else h += '<div class="card muted">✓ ' + esc(t('acked')) + ' ' + esc(d8(o.ackOn)) + (o.ackRef ? ' · ' + esc(o.ackRef) : '') + '</div>';
+  h += vDispatchCard(o);   // Drop 19.88
   h += '<div class="card"><b>' + ms('receipt_long') + ' ' + esc(t('bill_title')) + '</b><label class="f">' + esc(t('bill_no')) + '<input id="bi_no" data-f="invoiceNo" maxlength="40"></label><label class="f">' + esc(t('bill_date')) + '<input id="bi_date" type="date" data-f="invoiceDate"></label>' +
     '<label class="f">' + esc(t('taxable')) + '<input id="bi_taxable" inputmode="decimal"></label><label class="f">' + esc(t('tax')) + '<input id="bi_tax" inputmode="decimal"></label><label class="f">' + esc(t('total')) + '<input id="bi_total" data-f="total" inputmode="decimal"></label>' +
     '<label class="f">' + esc(t('bfile')) + '<input id="bi_file" type="file" data-f="file" accept="application/pdf,image/jpeg,image/png"></label><label class="f">' + esc(t('comment')) + '<input id="bi_note" maxlength="500"></label>' +

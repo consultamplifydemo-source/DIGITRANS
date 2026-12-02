@@ -2310,6 +2310,7 @@ PAGES.poView = function () {
     (o.waitingFor.length ? '<div class="banner">' + ms('hourglass_top', 'font-size:28px') + '<span>' + esc(I('waiting').caption) + ': ' + esc(o.waitingFor.join(', ')) + '</span></div>' : '') +
     (o.approval === 'rejected' || o.approval === 'returned' ? '<div class="banner bad">' + ms('undo', 'font-size:28px') + '<span>' + esc(stText(o.approval)) + '</span></div>' : '') +
     poQuoteCheck(o.quoteCheck) +   /* Drop 19.11 */
+    ((o.dispatches || []).length ? '<div class="card list noprint"><b class="row">' + ms('local_shipping') + esc(T('ds.notices', 'Sent by the vendor')) + '</b>' + o.dispatches.map(function (x) { return '<div class="item"><span class="grow">' + fdate(x.on) + (x.vehicle ? ' · ' + esc(x.vehicle) : '') + (x.lr ? ' · LR ' + esc(x.lr) : '') + (x.transporter ? ' · ' + esc(x.transporter) : '') + '<br><span class="muted">' + x.lines.map(function (l) { return esc(l.item) + ' ' + l.qty + ' ' + esc(l.uom); }).join(', ') + (x.expected ? ' · ' + esc(T('ds.arriving', 'Arriving by')) + ' ' + fdate(x.expected) : '') + (x.note ? ' · ' + esc(x.note) : '') + '</span></span></div>'; }).join('') + '</div>' : '') +   /* Drop 19.88 */
     (o.advancePct ? '<div class="card noprint"><div class="row"><span class="grow">' + ms('payments') + ' ' + esc(T('po.advance', 'Advance')) + ' ' + o.advancePct + '%: ' + esc(T('po.adv_paid', 'paid')) + ' ' + money(o.advancePaid) + ' ' + esc(T('po.adv_of', 'of')) + ' ' + money(o.advanceAllowed) + '</span></div>' +   /* Drop 19.85 */
       (o.canPayAdvance ? '<button class="btn ghost" onclick="poAdvOpen()">' + ms('payments') + esc(T('po.pay_advance', 'Pay an advance')) + '</button>' : '') + '</div>' : '') +
     '<div class="bill po">' +
@@ -3268,7 +3269,8 @@ function drawGate() {
           '<button class="btn ghost" style="min-height:44px" onclick="gateDecide(' + i + ',\'turn_away\')">' + esc(T('action.turn_away', 'Turn away')) + '</button></div>' : '') + '</div>';
     }).join('') + '</div>' : '') +
     '<div class="card list"><b class="row">' + ms('schedule') + esc(T('field.expected', 'Expected')) + '</b>' + (d.orders.length ? d.orders.map(function (o) {
-      return '<div class="item"><span class="grow"><b>' + esc(o.vendor) + '</b> · ' + esc(o.no) + '<br><span class="muted">' + o.lines.map(function (l) { return esc(l.item) + ' ' + l.left + ' ' + esc(l.uom); }).join(', ') + '</span></span>' +
+      return '<div class="item"><span class="grow"><b>' + esc(o.vendor) + '</b> · ' + esc(o.no) + '<br><span class="muted">' + o.lines.map(function (l) { return esc(l.item) + ' ' + l.left + ' ' + esc(l.uom); }).join(', ') + '</span>' +
+        (o.dispatched ? '<br><span class="chip on">' + ms('local_shipping', 'font-size:16px') + ' ' + esc(T('ds.on_way', 'On the way')) + ' · ' + fdate(o.dispatched.on) + (o.dispatched.vehicle ? ' · ' + esc(o.dispatched.vehicle) : '') + (o.dispatched.lr ? ' · LR ' + esc(o.dispatched.lr) : '') + '</span>' : '') + '</span>' +   /* Drop 19.88 */
         (o.overdue ? '<span class="chip" style="background:#FDE8E8;color:#9A3412">' + esc(T('field.overdue', 'Overdue')) + ' ' + fdate(o.due) + '</span>' : o.today ? '<span class="chip on">' + esc(T('field.today', 'Today')) + '</span>' : o.due ? '<span class="muted">' + fdate(o.due) + '</span>' : '') + '</div>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
 }
@@ -10180,6 +10182,24 @@ function msmeHtml() {
 }
 function msmeBook() { call('msme.book', { asOn: S.pst.asOn || '' }, function (v) { toast(T('ms.booked', 'Draft journal made: Accounts posts it') + ' · ' + (v.no || ''), 'edit_note'); }); }
 function msmeForm1() { call('msme.form1', {}, function (f) { csvDownload('MSME-1 ' + f.half, ['Supplier', 'PAN', 'Udyam number', 'Bill', 'Bill date', 'Amount due', 'Due from', 'Reason for delay'], f.rows.map(function (r) { return [r.vendor, r.pan, r.udyam, r.billNo, r.billDate, r.amount, r.from, r.reason]; })); toast(f.rows.length + ' · ' + T('ms.file_by', 'File it on the MCA portal by') + ' ' + fdate(f.dueBy), 'download'); }); }
+/* Drop 19.88: a vendor's own statement against our books */
+function pstMatch(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  var rd = new FileReader(); rd.onload = function () {
+    var lines = String(rd.result).split(/\r?\n/).filter(function (x) { return x.trim(); }), split = function (x) { var out = [], cur = '', q = false; for (var i = 0; i < x.length; i++) { var c = x[i]; if (c === '"') q = !q; else if (c === ',' && !q) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(function (y) { return y.trim(); }); };
+    var head = split(lines[0] || '').map(function (h) { return h.toLowerCase(); }), at = function (k) { return head.indexOf(k); };
+    if (at('debit') < 0 || at('credit') < 0) { toast(pstT('match_hint', 'A CSV file with the columns date, document, debit, credit as the vendor sent it (their debit is a bill to us, their credit what we paid).'), 'error'); return; }
+    var num = function (s) { return Number(String(s || '').replace(/[^0-9.\-]/g, '')) || 0; };
+    var rows = lines.slice(1).map(split).map(function (c) { return { date: c[at('date')] || '', document: c[at('document')] || '', debit: num(c[at('debit')]), credit: num(c[at('credit')]) }; });
+    call('statements.match', { partyId: S.pst.res.party.id, from: S.pst.res.from, to: S.pst.res.to, rows: rows }, function (m) {
+      var li = function (x) { return '<div class="item"><span class="grow">' + esc(x.document) + '</span><b>' + money(x.amount) + '</b></div>'; };
+      $('#pst_mres').innerHTML = '<div class="list">' + kv(pstT('their_bal', 'Their balance'), money(m.theirBalance)) + kv(pstT('our_bal', 'Our balance'), money(m.ourBalance)) + kv(pstT('apart', 'Apart'), money(m.difference)) + '</div>' +
+        '<b>' + esc(pstT('matched', 'Agree')) + ' · ' + m.matched.length + '</b>' +
+        (m.onlyTheirs.length ? '<b style="color:#B42318">' + esc(pstT('only_theirs', 'Only on their statement')) + '</b><div class="list">' + m.onlyTheirs.map(li).join('') + '</div>' : '') +
+        (m.onlyOurs.length ? '<b style="color:#B45309">' + esc(pstT('only_ours', 'Only in our books')) + '</b><div class="list">' + m.onlyOurs.map(li).join('') + '</div>' : '');
+    });
+  }; rd.readAsText(f);
+}
 function pstKeep() { var s = S.pst; if ($('#pst_party')) s.partyKey = v('pst_party'); if ($('#pst_from')) { s.from = v('pst_from'); s.to = v('pst_to'); } if ($('#pst_ason')) s.asOn = v('pst_ason'); }
 function pstArgs() { var k = (S.pst.partyKey || '').split('|'); return { partyId: k[0], side: k[1], from: S.pst.from, to: S.pst.to }; }
 function pstShow() { pstKeep(); if (!S.pst.partyKey) { toast(T('msg.pick', 'Pick one first'), 'info'); return; } call('statements.party', pstArgs(), function (r) { S.pst.res = r; $('#pst_res').innerHTML = pstStatementHtml(); }); }
@@ -10192,6 +10212,7 @@ function pstStatementHtml() {
     r.lines.map(function (l) { return '<tr><td>' + fdate(l.date) + '</td><td>' + esc(l.document) + '</td><td class="n">' + (l.debit ? money(l.debit) : '') + '</td><td class="n">' + (l.credit ? money(l.credit) : '') + '</td><td class="n">' + money2(l.balance) + '</td></tr>'; }).join('') +
     '<tr class="tot"><td colspan="4"><b>' + esc(bkT('closing', 'Closing balance')) + '</b></td><td class="n"><b>' + money2(r.closing) + '</b></td></tr></tbody></table>' +
     (r.unpaid.length ? '<p><b>' + esc(pstT('unpaid', 'Unpaid bills')) + '</b></p><table><tbody>' + r.unpaid.map(function (u) { return '<tr><td>' + esc(u.document) + '</td><td>' + fdate(u.due) + (u.late ? ' · ' + u.late + ' ' + esc(pstT('days', 'days')) : '') + '</td><td class="n">' + money(u.balance) + '</td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>' +
+    (r.side === 'payable' ? '<div class="card noprint"><b>' + esc(pstT('match', 'Match the vendor\'s statement')) + '</b><span class="muted">' + esc(pstT('match_hint', 'A CSV file with the columns date, document, debit, credit as the vendor sent it (their debit is a bill to us, their credit what we paid).')) + '</span><input type="file" id="pst_mfile" accept=".csv,text/csv" onchange="pstMatch(this)"><div id="pst_mres"></div></div>' : '') +   /* Drop 19.88 */
     '<div class="row wrap noprint"><button class="btn ghost grow" style="min-width:160px" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' +
     (r.canEmail ? '<button class="btn ghost grow" style="min-width:160px" onclick="pstEmail()">' + ms('mail') + esc(pstT('email', 'Send by e-mail')) + '</button>' : '') +
     (r.party.whatsapp ? '<a class="btn ghost grow" style="min-width:160px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + esc(r.party.whatsapp) + '?text=' + encodeURIComponent(r.company.name + ': ' + pstT('statement', 'Statement') + ' ' + r.from + ' – ' + r.to + ': ' + bkT('closing', 'Closing balance') + ' ' + money(Math.abs(r.closing))) + '">' + ms('chat') + esc(pstT('whatsapp', 'WhatsApp')) + '</a>' : '') + '</div>';

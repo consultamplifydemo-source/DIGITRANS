@@ -6532,6 +6532,18 @@ UI_TEXT = [
  ("pd.trend", "Spend, last 12 months", "खर्च, पिछले 12 महीने", "ചെലവ്, കഴിഞ്ഞ 12 മാസം"),
  ("pd.vendors", "Top vendors this year", "इस वर्ष के प्रमुख विक्रेता", "ഈ വർഷത്തെ പ്രധാന വെണ്ടർമാർ"),
  ("pd.categories", "Spend by category this year", "इस वर्ष श्रेणी के अनुसार खर्च", "ഈ വർഷം വിഭാഗം തിരിച്ചുള്ള ചെലവ്"),
+ # Drop 19.88: dispatch notices and statements of vendors
+ ("ds.on_way", "On the way", "रास्ते में", "വഴിയിൽ"),
+ ("ds.notices", "Sent by the vendor", "विक्रेता द्वारा भेजा गया", "വെണ്ടർ അയച്ചത്"),
+ ("ds.arriving", "Arriving by", "पहुँचने की तिथि", "എത്തുന്ന ദിവസം"),
+ ("pst.match", "Match the vendor's statement", "विक्रेता का विवरण मिलाएं", "വെണ്ടറുടെ സ്റ്റേറ്റ്മെന്റ് ഒത്തുനോക്കുക"),
+ ("pst.match_hint", "A CSV file with the columns date, document, debit, credit as the vendor sent it (their debit is a bill to us, their credit what we paid).", "विक्रेता द्वारा भेजी गई date, document, debit, credit कॉलम वाली CSV फ़ाइल (उनका डेबिट हमें बिल, उनका क्रेडिट हमारा भुगतान)।", "വെണ്ടർ അയച്ച date, document, debit, credit കോളങ്ങളുള്ള CSV ഫയൽ (അവരുടെ ഡെബിറ്റ് ഞങ്ങൾക്കുള്ള ബിൽ, ക്രെഡിറ്റ് ഞങ്ങൾ നൽകിയത്)."),
+ ("pst.their_bal", "Their balance", "उनका शेष", "അവരുടെ ബാക്കി"),
+ ("pst.our_bal", "Our balance", "हमारा शेष", "ഞങ്ങളുടെ ബാക്കി"),
+ ("pst.apart", "Apart", "अंतर", "വ്യത്യാസം"),
+ ("pst.matched", "Agree", "मेल खाते हैं", "ഒത്തുവരുന്നവ"),
+ ("pst.only_theirs", "Only on their statement", "केवल उनके विवरण में", "അവരുടെ സ്റ്റേറ്റ്മെന്റിൽ മാത്രം"),
+ ("pst.only_ours", "Only in our books", "केवल हमारी किताबों में", "ഞങ്ങളുടെ പുസ്തകങ്ങളിൽ മാത്രം"),
  # Drop 19.79: scanning at the gate, the GST portal look-up, declining several online requests
  ("pk.scan_order", "Scan the order number", "ऑर्डर नंबर स्कैन करें", "ഓർഡർ നമ്പർ സ്കാൻ ചെയ്യുക"),
  ("pk.not_expected", "Not an order we are waiting for", "यह ऐसा ऑर्डर नहीं जिसकी हम प्रतीक्षा कर रहे हैं", "ഞങ്ങൾ കാത്തിരിക്കുന്ന ഓർഡറല്ല"),

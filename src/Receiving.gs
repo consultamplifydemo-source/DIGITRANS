@@ -181,7 +181,8 @@ function apiGateExpected_(p, user) {
     var lines = dtPoLines_(o.id).filter(function (l) { return dtToReceive_(l) > 0; });
     if (!lines.length) return null;
     var due = lines.map(function (l) { return l.delivery_date || o.expected_date; }).filter(Boolean).map(dtDay_).sort(function (a, b) { return a - b; })[0] || null;
-    return { id: o.id, no: o.po_no, vendor: dtParty_(o.vendor_party_id).name, vendorId: o.vendor_party_id, due: due, overdue: !!due && due < today, today: !!due && due.getTime() === today.getTime(),
+    var dn = typeof dtDispatchesOf_ === 'function' ? dtDispatchesOf_(o.id).filter(function (x) { return x.status === 'sent'; })[0] : null;   // Drop 19.88: on the way
+    return { id: o.id, no: o.po_no, vendor: dtParty_(o.vendor_party_id).name, vendorId: o.vendor_party_id, due: due, overdue: !!due && due < today, today: !!due && due.getTime() === today.getTime(), dispatched: dn ? { on: dn.on, expected: dn.expected, vehicle: dn.vehicle, lr: dn.lr, transporter: dn.transporter } : null,
       lines: lines.map(function (l) { return { item: (items[l.item_id] || {}).name, left: dtToReceive_(l), uom: l.uom_code }; }) };
   }).filter(Boolean).sort(function (a, b) { return (a.due ? a.due.getTime() : 9e15) - (b.due ? b.due.getTime() : 9e15); });
   var since = dtAddDays_(today, -7);
@@ -278,6 +279,7 @@ function apiGrnCreate_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var res = {};
   Tx.run('grn_create', user, function (tx) {
+    if (Config.has('purchase.dispatch_notice')) Store.find('purchase.dispatch_notice', function (x) { return x.purchase_order_id === o.id && x.status === 'sent'; }).forEach(function (x) { tx.update('purchase.dispatch_notice', x.id, { status: 'arrived' }); });   // Drop 19.88: no longer on the way
     var g = tx.insert('purchase.goods_receipt', { grn_no: Numbers.next(tx, user, 'goods_receipt', date), purchase_order_id: o.id, vendor_party_id: o.vendor_party_id, received_on: date, received_by: user.id,
       location_id: o.deliver_to_location_id || dtMainStore_(user), receipt_kind: o.po_type === 'service' ? 'service_confirmation' : 'goods', gate_entry_id: gate ? gate.id : '',
       vendor_invoice_no: p.vendor_invoice_no || '', vendor_challan_no: p.vendor_challan_no || (gate ? gate.challan_no : '') || '', vehicle_no: p.vehicle_no || (gate ? gate.vehicle_no : '') || '', status: 'accepted', delivery_status: 'arrived' });

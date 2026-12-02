@@ -1308,6 +1308,18 @@ t("purchase","po_promise","Delivery date promised by the vendor","D4","C4",True,
  "source|text|Y||staff,vendor|||",
  "entered_at|timestamptz|Y|||||",
 ])
+t("purchase","dispatch_notice","Dispatch notice from a vendor","D4","C4",True,True,"none","","branch",False,[
+ "purchase_order_id|uuid|Y|purchase.purchase_order||||Drop 19.88: the order the goods are for",
+ "vendor_party_id|uuid|Y|mdm.party||||",
+ "dispatched_on|date|Y|||||",
+ "expected_on|date||||||When the vendor expects them to arrive",
+ "vehicle_no|text||||||",
+ "lr_no|text||||||Lorry receipt or docket number",
+ "transporter|text||||||",
+ "lines|jsonb|Y|||||[{po_line_id, qty}] in the order's unit",
+ "note|text||||||What the vendor wrote",
+ "status|text|Y||sent,arrived,cancelled|||",
+])
 t("purchase","vendor_invoice","Invoice uploaded by a vendor","D2","C4",True,True,"none","","branch",False,[
  "vendor_party_id|uuid|Y|mdm.vendor||||",
  "purchase_order_id|uuid||purchase.purchase_order||||The order billed",
