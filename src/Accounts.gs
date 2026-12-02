@@ -459,7 +459,8 @@ function dtVoucherPost_(tx, user, v, version) {
     var payLine = je._lines.filter(function (l) { return l._pay; })[0], amt = dtNum_(payLine.credit);
     if (amt > 0.005) {
       var oi = tx.insert('fin.open_item', { party_id: v.party_id, side: 'payable', kind: 'bill', journal_line_id: payLine._line.id, document_no: v.vendor_bill_no + ' (' + v.voucher_no + ')',
-        document_date: dtDay_(v.vendor_bill_date), due_date: v.due_date ? dtDay_(v.due_date) : dtDay_(v.vendor_bill_date), amount: amt, balance: amt, status: 'open' });
+        document_date: dtDay_(v.vendor_bill_date), due_date: v.due_date ? dtDay_(v.due_date) : dtDay_(v.vendor_bill_date), amount: amt, balance: amt, status: 'open',
+        msme_deadline: typeof dtMsmeDeadline_ === 'function' ? dtMsmeDeadline_(v.party_id, v.vendor_bill_date, v.due_date) : '' });   // Drop 19.83
       if (typeof dtUseWaitingCredits_ === 'function') dtUseWaitingCredits_(tx, v.party_id, oi, date);
     }
   }

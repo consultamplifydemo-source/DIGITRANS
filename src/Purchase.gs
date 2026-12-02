@@ -1193,7 +1193,7 @@ function dtPostBill_(tx, user, b, lines, pt, intra) {
   if (tdsLine) jl.push(tdsLine);
   var je = Ledger.post(tx, user, { voucherType: 'purchase', date: date, documentDate: date, sourceTable: 'purchase.supplier_bill', sourceId: b.id, module: 'C4', narration: 'Bill ' + b.vendor_bill_no + ' · ' + pt.name + ' · ' + b.bill_no, lines: jl });
   var billOi = tx.insert('fin.open_item', { party_id: pt.id, side: 'payable', kind: 'bill', journal_line_id: je._lines.filter(function (l) { return l._pay; })[0]._line.id, document_no: b.vendor_bill_no + ' (' + b.bill_no + ')',
-    document_date: date, due_date: b.due_date, amount: net, balance: net, status: 'open', currency_code: dtIsFx_(b) ? b.currency_code : '', fx_rate: dtIsFx_(b) ? b.fx_rate : '', fx_amount: dtIsFx_(b) ? dtFxOfBill_(b, net) : '', fx_balance: dtIsFx_(b) ? dtFxOfBill_(b, net) : '' });
+    document_date: date, due_date: b.due_date, amount: net, balance: net, status: 'open', msme_deadline: !dtIsFx_(b) && typeof dtMsmeDeadline_ === 'function' ? dtMsmeDeadline_(pt.id, date, b.due_date) : '', currency_code: dtIsFx_(b) ? b.currency_code : '', fx_rate: dtIsFx_(b) ? b.fx_rate : '', fx_amount: dtIsFx_(b) ? dtFxOfBill_(b, net) : '', fx_balance: dtIsFx_(b) ? dtFxOfBill_(b, net) : '' });
   if (dtIsFx_(b)) dtFxUseWaiting_(tx, user, 'payable', pt.id, v.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'), billOi, date); else dtUseWaitingCredits_(tx, pt.id, billOi, date);
   tx.update('purchase.supplier_bill', b.id, Object.assign({ status: 'posted', journal_entry_id: je.id }, tds ? { tds_tax_code_id: tds.tc.id, tds_base: tds.base, tds_rate: tds.rate, tds_amount: tds.amount } : {}));
   return je;

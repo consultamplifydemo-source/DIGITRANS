@@ -255,6 +255,7 @@ function api(action, payload, token) {
       (typeof IC_ACTIONS !== 'undefined' && IC_ACTIONS[action]) ||
       (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
       (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
+      (typeof MSME_ACTIONS !== 'undefined' && MSME_ACTIONS[action]) ||   // Drop 19.83
       (typeof CLAIM_ACTIONS !== 'undefined' && CLAIM_ACTIONS[action]) ||
       (typeof INVESTMENT_ACTIONS !== 'undefined' && INVESTMENT_ACTIONS[action]) ||
       (typeof FOREX_ACTIONS !== 'undefined' && FOREX_ACTIONS[action]) ||

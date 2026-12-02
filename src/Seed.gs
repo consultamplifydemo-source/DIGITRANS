@@ -1133,6 +1133,7 @@ var DROP14_ = {
     ['loan.renew_days', '30', 'LOAN'],   // Drop 21.16
     ['fund.reg_80g', 'none', 'FUND'],   // Drop 21.18: the 80G registration number printed on receipts
     ['gst.rule37_interest_pct', '18', 'C2'],   // Drop 17.12: section 50(3)
+    ['msme.bank_rate', '5.75', 'C4'],   // Drop 19.83: the RBI bank rate; check it
     ['gst.reverse_on_loss', 'yes', 'C2'],
     ['gst.loss_reasons', 'damaged,expired,lost,theft,write_off,sample,count_correction', 'C2'],
   ],
@@ -1162,6 +1163,8 @@ var DROP14_ = {
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [
+    ['5996', 'Interest on late payments to MSME suppliers', 'Indirect expenses', 'general', '', 'ledger.msme_interest', 'C4'],   // Drop 19.83 (not deductible: MSMED Act section 23)
+    ['2488', 'Interest payable to MSME suppliers', 'Current liabilities', 'general', 'other_current_liabilities', 'ledger.msme_interest_payable', 'C4'],
     ['4965', 'Donations received', 'Indirect income', 'general', '', 'ledger.donations', 'FUND'],   // Drop 21.18
     ['2496', 'Restricted funds and grants received', 'Current liabilities', 'general', 'other_current_liabilities', 'ledger.restricted_funds', 'FUND'],
     ['5345', 'Marketplace commission and fees', 'Indirect expenses', 'general', '', 'ledger.marketplace_fees', 'MKP'],   // Drop 21.15

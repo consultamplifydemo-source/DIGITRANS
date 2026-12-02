@@ -278,6 +278,7 @@ var SETTING_SPEC = {
   'gst.einvoice': { group: 'payments', kind: 'choice', choices: ['yes', 'no'], label: 'GST: e-invoices are needed (turnover above ₹5 crore)' },
   'gst.eway_limit': { group: 'payments', kind: 'amount', label: 'GST: an e-way bill is needed for goods from (₹)' },
   'gst.rule37': { group: 'payments', kind: 'choice', choices: ['yes', 'no'], label: 'GST: hold back the input credit of bills unpaid 180 days after their date, and bring it back when paid (rule 37)' },   // Drop 17.7
+  'msme.bank_rate': { group: 'payments', kind: 'number', min: 0, max: 20, label: 'MSME: the RBI bank rate (%); a micro or small supplier paid late is owed three times this, compounded monthly' },   // Drop 19.83
   'gst.rule37_interest_pct': { group: 'payments', kind: 'number', min: 0, max: 36, label: 'GST: interest a year on credit held back after 180 days (%), offered on the GSTR-3B set-off; 0 = not worked out' },   // Drop 17.12
   'gst.reverse_on_loss': { group: 'payments', kind: 'choice', choices: ['yes', 'no'], label: 'GST: take back the input credit on goods lost, stolen, destroyed or written off (section 17(5)(h))' },
   'gst.loss_reasons': { group: 'payments', kind: 'text', label: 'GST: stock adjustment reasons that take back input credit (codes, comma-separated)' },

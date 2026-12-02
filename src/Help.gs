@@ -1547,7 +1547,8 @@ var HELP_TOPICS = [
     ifs: [
       ['A micro or small vendor is marked MSME', 'Their bill is older than 45 days. Pay it: the law requires it, and an amount still unpaid at the year end is not allowed as an expense that year.'],
       ['The party has no e-mail', 'Add one on the party\'s card, or send the statement by WhatsApp or on paper.', ['statements:x.email']],
-      ['What each status means: Bill or receipt still open', 'Open: nothing set against it yet. Part paid: partly paid or used. Paid: paid or used in full. Written off: the rest written off.']
+      ['What each status means: Bill or receipt still open', 'Open: nothing set against it yet. Part paid: partly paid or used. Paid: paid or used in full. Written off: the rest written off.'],
+      ['Micro and small suppliers paid late (MSME)', 'A supplier marked micro or small on its party must be paid within 45 days of the bill, or the days agreed if fewer (15 when nothing is agreed). The tab MSME late payments lists every such bill paid or still owed after that day, with the interest the law gives them: three times the RBI bank rate, compounded monthly (the bank rate is a setting on Settings › payments: keep it as RBI announces it). Book the interest (a draft journal) puts what is new on a journal for Accounts to post; the interest is not deductible for income tax. Income tax at the year end (43B(h)) shows what is past its day now and what must be paid by when to stay deductible this year. MSME-1 for the half-year (file) gives the list for the half-yearly MSME-1 return on the MCA portal (by 31 October and 30 April); add the reason for each delay before filing. Medium enterprises are left out.', ['statements:ms.book']]
     ],
     rel: ['collect', 'pay', 'party'] },
 

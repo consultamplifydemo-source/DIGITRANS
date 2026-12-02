@@ -10127,15 +10127,31 @@ PAGES.statements = function () { S.pst = S.pst || { tab: 'statement', ageSide: '
 function drawStatements() {
   var s = S.pst, d = S.pstl, sides = d.sides;
   if (!sides[s.ageSide]) s.ageSide = sides.receivable ? 'receivable' : 'payable';
-  var html = bar(I('statements').caption, 'contact_page', true) + '<main><div class="chips" role="group">' + [['statement', pstT('statement', 'Statement')], ['ageing', pstT('ageing', 'Ageing')]].map(function (t) {
+  var html = bar(I('statements').caption, 'contact_page', true) + '<main><div class="chips" role="group">' + [['statement', pstT('statement', 'Statement')], ['ageing', pstT('ageing', 'Ageing')]].concat(sides.payable ? [['msme', T('ms.tab', 'MSME late payments')]] : []).map(function (t) {
     return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="pstKeep();S.pst.tab=\'' + t[0] + '\';S.pst.res=null;drawStatements()">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
   if (s.tab === 'statement') html += '<div class="card">' + sel('pst_party', T('field.party', 'Party'), [['', '—']].concat(d.parties.map(function (x) { return [x.id + '|' + x.side, x.name + ' · ' + (x.side === 'receivable' ? pstT('receivable', 'To receive') : pstT('payable', 'To pay'))]; })), s.partyKey, 'partyId') +
     '<div class="form2">' + fld('pst_from', T('field.from', 'From'), s.from, ' type="date"', 'from') + fld('pst_to', T('field.to', 'To'), s.to, ' type="date"', 'to') + '</div><button class="btn" onclick="pstShow()">' + ms('search') + esc(bkT('show', 'Show')) + '</button></div>';
+  else if (s.tab === 'msme') html += '<div class="card"><span class="muted">' + esc(T('ms.hint', 'Micro and small suppliers must be paid within 45 days of the bill (or the days agreed if fewer). Paid later, they are owed interest at three times the RBI bank rate, compounded monthly.')) + '</span>' +   /* Drop 19.83 */
+    fld('pst_ason', T('field.as_on', 'As on'), s.asOn || s.to, ' type="date"', 'asOn') + '<div class="row wrap"><button class="btn" onclick="msmeShow()">' + ms('search') + esc(bkT('show', 'Show')) + '</button><button class="btn ghost" onclick="msmeForm1()">' + ms('download') + esc(T('ms.form1', 'MSME-1 for the half-year (file)')) + '</button></div></div>';
   else html += '<div class="card">' + (sides.receivable && sides.payable ? '<div class="chips" role="group">' + [['receivable', pstT('receivable', 'To receive')], ['payable', pstT('payable', 'To pay')]].map(function (t) {
     return '<button class="' + (s.ageSide === t[0] ? 'on' : '') + '" onclick="pstKeep();S.pst.ageSide=\'' + t[0] + '\';S.pst.res=null;drawStatements()">' + esc(t[1]) + '</button>'; }).join('') + '</div>' : '') +
     fld('pst_ason', T('field.as_on', 'As on'), s.asOn || s.to, ' type="date"', 'asOn') + '<button class="btn" onclick="pstAgeing()">' + ms('search') + esc(bkT('show', 'Show')) + '</button></div>';
-  $('#app').innerHTML = html + '<div id="pst_res">' + (s.res ? (s.tab === 'statement' ? pstStatementHtml() : pstAgeingHtml()) : '') + '</div></main>';
+  $('#app').innerHTML = html + '<div id="pst_res">' + (s.res ? (s.tab === 'statement' ? pstStatementHtml() : s.tab === 'msme' ? msmeHtml() : pstAgeingHtml()) : '') + '</div></main>';
 }
+/* Drop 19.83: late payments to micro and small suppliers */
+function msmeShow() { pstKeep(); call('msme.report', { asOn: S.pst.asOn || '' }, function (d) { S.pst.res = d; drawStatements(); }); }
+function msmeHtml() {
+  var d = S.pst.res, y = d.yearEnd;
+  return '<div class="card"><b>' + esc(T('ms.rate', 'Interest a year')) + ': ' + d.rate + '% (3 × ' + d.bankRate + '%)</b>' +
+    (d.rows.length ? '<div class="list">' + d.rows.map(function (r) { return '<div class="item"><span class="grow"><b>' + esc(r.vendor) + '</b> · ' + esc(opt(r.category)) + '<br><span class="muted">' + esc(r.billNo) + ' · ' + fdate(r.billDate) + ' · ' + esc(T('ms.pay_by', 'Pay by')) + ' ' + fdate(r.payBy) + ' · ' + (r.unpaid ? esc(T('ms.unpaid', 'Unpaid')) + ' ' + money(r.unpaid) : esc(T('ms.paid_on', 'Paid on')) + ' ' + fdate(r.paidOn)) + ' · ' + daysLate(r.daysLate) + '</span></span><b>' + money(r.interest) + '</b></div>'; }).join('') + '</div>' +
+      '<div class="row"><b class="grow">' + esc(T('ms.total', 'Interest owed')) + '</b><b>' + money(d.totalInterest) + '</b></div>' : '<span class="muted">' + esc(T('ms.none', 'No micro or small supplier was paid late')) + '</span>') +
+    (d.canBook && d.totalInterest > 0 ? '<button class="btn ghost" onclick="msmeBook()">' + ms('edit_note') + esc(T('ms.book', 'Book the interest (a draft journal)')) + '</button>' : '') + '</div>' +
+    '<div class="card"><b>' + esc(T('ms.year_end', 'Income tax at the year end (43B(h))')) + '</b><span class="muted">' + esc(T('ms.year_end_hint', 'What is owed to them past its day on 31 March is deductible only in the year it is paid.')) + '</span>' +
+    '<div class="row"><span class="grow">' + esc(T('ms.past_due', 'Past its day now')) + '</span><b>' + money(y.pastDue) + '</b></div>' +
+    (y.payBy.length ? '<div class="list">' + y.payBy.map(function (x) { return '<div class="item"><span class="grow">' + esc(x.vendor) + ' · ' + esc(x.billNo) + '</span><span class="muted">' + esc(T('ms.pay_by', 'Pay by')) + ' ' + fdate(x.payBy) + '</span><b>' + money(x.balance) + '</b></div>'; }).join('') + '</div>' : '') + '</div>';
+}
+function msmeBook() { call('msme.book', { asOn: S.pst.asOn || '' }, function (v) { toast(T('ms.booked', 'Draft journal made: Accounts posts it') + ' · ' + (v.no || ''), 'edit_note'); }); }
+function msmeForm1() { call('msme.form1', {}, function (f) { csvDownload('MSME-1 ' + f.half, ['Supplier', 'PAN', 'Udyam number', 'Bill', 'Bill date', 'Amount due', 'Due from', 'Reason for delay'], f.rows.map(function (r) { return [r.vendor, r.pan, r.udyam, r.billNo, r.billDate, r.amount, r.from, r.reason]; })); toast(f.rows.length + ' · ' + T('ms.file_by', 'File it on the MCA portal by') + ' ' + fdate(f.dueBy), 'download'); }); }
 function pstKeep() { var s = S.pst; if ($('#pst_party')) s.partyKey = v('pst_party'); if ($('#pst_from')) { s.from = v('pst_from'); s.to = v('pst_to'); } if ($('#pst_ason')) s.asOn = v('pst_ason'); }
 function pstArgs() { var k = (S.pst.partyKey || '').split('|'); return { partyId: k[0], side: k[1], from: S.pst.from, to: S.pst.to }; }
 function pstShow() { pstKeep(); if (!S.pst.partyKey) { toast(T('msg.pick', 'Pick one first'), 'info'); return; } call('statements.party', pstArgs(), function (r) { S.pst.res = r; $('#pst_res').innerHTML = pstStatementHtml(); }); }

@@ -6496,6 +6496,22 @@ UI_TEXT = [
  # Drop 19.82: an e-way bill when goods go back to a vendor
  ("ew.no", "E-way bill number", "ई-वे बिल नंबर", "ഇ-വേ ബിൽ നമ്പർ"),
  ("ew.needed", "The goods are worth more than the e-way limit: make the e-way bill on the portal and enter its number", "माल का मूल्य ई-वे सीमा से अधिक है: पोर्टल पर ई-वे बिल बनाएं और उसका नंबर दर्ज करें", "സാധനങ്ങളുടെ മൂല്യം ഇ-വേ പരിധിയേക്കാൾ കൂടുതലാണ്: പോർട്ടലിൽ ഇ-വേ ബിൽ ഉണ്ടാക്കി അതിന്റെ നമ്പർ നൽകുക"),
+ # Drop 19.83: late payments to micro and small suppliers
+ ("ms.tab", "MSME late payments", "एमएसएमई देर से भुगतान", "എംഎസ്എംഇ വൈകിയ പണമടയ്ക്കൽ"),
+ ("ms.hint", "Micro and small suppliers must be paid within 45 days of the bill (or the days agreed if fewer). Paid later, they are owed interest at three times the RBI bank rate, compounded monthly.", "सूक्ष्म और लघु आपूर्तिकर्ताओं को बिल के 45 दिनों के भीतर (या तय दिन, यदि कम हों) भुगतान करना होता है। देर से भुगतान पर उन्हें आरबीआई बैंक दर के तीन गुना पर मासिक चक्रवृद्धि ब्याज देय होता है।", "സൂക്ഷ്മ, ചെറുകിട വിതരണക്കാർക്ക് ബില്ലിന്റെ 45 ദിവസത്തിനകം (അല്ലെങ്കിൽ സമ്മതിച്ച ദിവസങ്ങൾ, കുറവാണെങ്കിൽ) പണം നൽകണം. വൈകിയാൽ ആർബിഐ ബാങ്ക് നിരക്കിന്റെ മൂന്നിരട്ടി, മാസംതോറും കൂട്ടുപലിശ അവർക്ക് നൽകണം."),
+ ("ms.form1", "MSME-1 for the half-year (file)", "अर्धवर्ष का एमएसएमई-1 (फ़ाइल)", "അർധവർഷത്തെ എംഎസ്എംഇ-1 (ഫയൽ)"),
+ ("ms.rate", "Interest a year", "वार्षिक ब्याज", "വാർഷിക പലിശ"),
+ ("ms.pay_by", "Pay by", "भुगतान की अंतिम तिथि", "പണം നൽകേണ്ട അവസാന ദിവസം"),
+ ("ms.unpaid", "Unpaid", "अदत्त", "നൽകാത്തത്"),
+ ("ms.paid_on", "Paid on", "भुगतान तिथि", "പണം നൽകിയ ദിവസം"),
+ ("ms.total", "Interest owed", "देय ब्याज", "നൽകേണ്ട പലിശ"),
+ ("ms.none", "No micro or small supplier was paid late", "किसी सूक्ष्म या लघु आपूर्तिकर्ता को देर से भुगतान नहीं हुआ", "ഒരു സൂക്ഷ്മ, ചെറുകിട വിതരണക്കാരനും വൈകി പണം നൽകിയിട്ടില്ല"),
+ ("ms.book", "Book the interest (a draft journal)", "ब्याज दर्ज करें (ड्राफ्ट जर्नल)", "പലിശ രേഖപ്പെടുത്തുക (കരട് ജേണൽ)"),
+ ("ms.year_end", "Income tax at the year end (43B(h))", "वर्ष के अंत में आयकर (43B(h))", "വർഷാവസാനം ആദായനികുതി (43B(h))"),
+ ("ms.year_end_hint", "What is owed to them past its day on 31 March is deductible only in the year it is paid.", "31 मार्च को अपनी तिथि से अधिक देय राशि केवल भुगतान के वर्ष में ही कटौती योग्य है।", "മാർച്ച് 31-ന് അവസാന ദിവസം കഴിഞ്ഞ് അവർക്ക് നൽകാനുള്ളത് പണം നൽകുന്ന വർഷത്തിൽ മാത്രമേ കിഴിവായി കണക്കാക്കൂ."),
+ ("ms.past_due", "Past its day now", "अभी अंतिम तिथि पार", "ഇപ്പോൾ അവസാന ദിവസം കഴിഞ്ഞത്"),
+ ("ms.booked", "Draft journal made: Accounts posts it", "ड्राफ्ट जर्नल बना: लेखा विभाग इसे पोस्ट करता है", "കരട് ജേണൽ ഉണ്ടാക്കി: അക്കൗണ്ട്സ് അത് പോസ്റ്റ് ചെയ്യും"),
+ ("ms.file_by", "File it on the MCA portal by", "एमसीए पोर्टल पर इसे दाखिल करें, अंतिम तिथि", "എംസിഎ പോർട്ടലിൽ ഫയൽ ചെയ്യേണ്ട അവസാന ദിവസം"),
  # Drop 19.79: scanning at the gate, the GST portal look-up, declining several online requests
  ("pk.scan_order", "Scan the order number", "ऑर्डर नंबर स्कैन करें", "ഓർഡർ നമ്പർ സ്കാൻ ചെയ്യുക"),
  ("pk.not_expected", "Not an order we are waiting for", "यह ऐसा ऑर्डर नहीं जिसकी हम प्रतीक्षा कर रहे हैं", "ഞങ്ങൾ കാത്തിരിക്കുന്ന ഓർഡറല്ല"),
