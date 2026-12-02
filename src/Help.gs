@@ -1410,7 +1410,8 @@ var HELP_TOPICS = [
       ['What each status means: Bill from a group company', 'Waiting: to be posted by our Accounts. Posted: posted as our supplier bill. Declined: turned down; the seller was told why.'],
       ['What each status means: Supplier bill', 'On hold: the match failed: a dispute is open. Posted: matched and payable. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
       ['A bill on hold: release it or cancel it', 'A bill that does not match its order and receipt is on hold, with a bill dispute. Someone other than the person who entered it, with the right to release bills, can accept the difference: type why and tap Accept the difference; the bill is posted as it is. More billed than was received is never accepted: ask the vendor for a corrected bill and cancel this one.'],
-      ['Bills vendors sent through the vendor portal', 'Bills from vendors (vendor portal) lists the bills vendors uploaded, Waiting for you with their file: Open the bill to check it, then Make the supplier bill (the usual form, filled from it; the match runs as for any bill, and the upload is Taken in the same save) or Turn down with a reason the vendor sees (Declined). Nothing a vendor sends is posted by itself. The same bill number twice in a year is refused.', ['pbills:vp.make_bill']]
+      ['Bills vendors sent through the vendor portal', 'Bills from vendors (vendor portal) lists the bills vendors uploaded, Waiting for you with their file: Open the bill to check it, then Make the supplier bill (the usual form, filled from it; the match runs as for any bill, and the upload is Taken in the same save) or Turn down with a reason the vendor sees (Declined). Nothing a vendor sends is posted by itself. The same bill number twice in a year is refused.', ['pbills:vp.make_bill']],
+      ['A bill where we pay the GST (reverse charge)', 'For some goods and services the buyer pays the GST to the government instead of the vendor (reverse charge): for example raw cashew nuts from a farmer, or road transport by a goods transport agency. When an item\'s HSN/SAC code is marked so in the GST rate book, the box Reverse charge is ticked by itself on the bill; tick or untick it for one bill when needed. The vendor is then owed the value before GST; the GST is taken as input and also shown as owed to the government in the GST return. The bill shows Reverse charge. A debit note on such a bill asks the vendor for no GST, and the GST owed comes back too.']
     ],
     rel: ['disputes', 'pay'] },
 
@@ -2611,7 +2612,8 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['It says Rate ended: set the new rate', 'The rate is no longer valid. Set the new one; items with that code cannot be billed until you do.'],
-      ['The new rate applies from today or a day already past', 'Enter it as the New rate with that day and Save: it becomes the current rate at once and every item following the code takes it. Bills made before keep the rate they had; correct one with a credit note if it was wrong. A date to come keeps it as the next rate until that day.', []]
+      ['The new rate applies from today or a day already past', 'Enter it as the New rate with that day and Save: it becomes the current rate at once and every item following the code takes it. Bills made before keep the rate they had; correct one with a credit note if it was wrong. A date to come keeps it as the next rate until that day.', []],
+      ['Marking a code as reverse charge', 'Tick Reverse charge: the buyer pays the GST on this code for a code notified so (for example raw cashew nuts, HSN 0801, from an agriculturist). Every supplier bill of items with this code is then reverse charge by itself; whoever enters a bill can still untick it for one bill (a registered vendor charging GST under the forward charge).']
     ],
     rel: ['item'] },
 

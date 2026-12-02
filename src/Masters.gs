@@ -792,7 +792,7 @@ function apiHsnList_(p, user) {
     var tc = tcs[h.tax_code_id] || {}, nx = tcs[h.next_tax_code_id];
     var ended = !!tc.valid_to && dtDay_(tc.valid_to) < today && !(nx && h.next_effective_from && dtDay_(h.next_effective_from) <= today);
     return { id: h.id, version: h.version, code: h.code, kind: h.kind, description: h.description, taxCodeId: h.tax_code_id || '', rate: tc.name || '', verified: h.rate_status === 'verified',
-      ended: ended, next: nx ? { taxCodeId: nx.id, rate: nx.name, from: h.next_effective_from } : null, note: h.rate_note || '', items: count[h.code] || 0, exceptions: exceptions[h.code] || 0 };
+      ended: ended, next: nx ? { taxCodeId: nx.id, rate: nx.name, from: h.next_effective_from } : null, note: h.rate_note || '', rcm: dtBool_(h.reverse_charge), items: count[h.code] || 0, exceptions: exceptions[h.code] || 0 };
   }).filter(function (r) { return r.items > 0 || p.all; })
     .filter(function (r) { return !q || [r.code, r.description, r.rate].some(function (x) { return String(x || '').toLowerCase().indexOf(q) >= 0; }); })
     .sort(function (a, b) { return (b.ended - a.ended) || (a.verified - b.verified) || String(a.code).localeCompare(String(b.code)); });
@@ -811,13 +811,15 @@ function apiHsnSave_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var moved = 0;
   Tx.run('hsn_rate', user, function (tx) {
-    tx.update('mdm.hsn_sac', h.id, { description: String(p.description).trim(), tax_code_id: now.id, rate_status: 'verified', rate_verified_by: user.id, rate_verified_on: new Date(),
-      next_tax_code_id: nx ? nx.id : '', next_effective_from: nx ? from : '', rate_note: p.rate_note || '' }, p.version);
+    tx.update('mdm.hsn_sac', h.id, Object.assign({ description: String(p.description).trim(), tax_code_id: now.id, rate_status: 'verified', rate_verified_by: user.id, rate_verified_on: new Date(),
+      next_tax_code_id: nx ? nx.id : '', next_effective_from: nx ? from : '', rate_note: p.rate_note || '' }, p.reverse_charge === undefined ? {} : { reverse_charge: !!p.reverse_charge }), p.version);
     moved = dtHsnToItems_(tx, user, h.code, now.id);
   });
   var out = apiHsnList_({ q: p.code }, user); out.moved = moved; out.applied = applied;
   return out;
 }
+/** Drop 19.81: is the item's HSN/SAC code notified for reverse charge (the buyer pays the GST)? */
+function dtHsnRcm_(code) { var h = code ? Store.find('mdm.hsn_sac', function (x) { return String(x.code) === String(code); })[0] : null; return !!h && dtBool_(h.reverse_charge); }
 /** Every item following an HSN code takes its rate, verified. */
 function dtHsnToItems_(tx, user, code, taxCodeId) {
   var n = 0;

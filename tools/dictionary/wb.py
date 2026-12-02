@@ -6489,6 +6489,10 @@ UI_TEXT = [
  ("bk.new_link", "Make a new link (the old one stops)", "नया लिंक बनाएं (पुराना बंद हो जाएगा)", "പുതിയ ലിങ്ക് ഉണ്ടാക്കുക (പഴയത് നിലയ്ക്കും)"),
  ("bk.new_link_q", "The link you shared stops working. Make a new one?", "आपका साझा किया लिंक काम करना बंद कर देगा। नया बनाएं?", "നിങ്ങൾ പങ്കിട്ട ലിങ്ക് പ്രവർത്തിക്കാതാകും. പുതിയത് ഉണ്ടാക്കണോ?"),
  ("bk.walk", "Online requests from someone not yet a customer go to", "जो अभी ग्राहक नहीं हैं, उनके ऑनलाइन अनुरोध इस ग्राहक में जाएं", "ഇതുവരെ ഉപഭോക്താവല്ലാത്തവരുടെ ഓൺലൈൻ അഭ്യർത്ഥനകൾ പോകുന്നത്"),
+ # Drop 19.81: reverse charge on supplier bills
+ ("hsn.rcm", "Reverse charge: the buyer pays the GST on this code", "रिवर्स चार्ज: इस कोड पर जीएसटी खरीदार भरता है", "റിവേഴ്സ് ചാർജ്: ഈ കോഡിലെ ജിഎസ്ടി വാങ്ങുന്നയാൾ അടയ്ക്കുന്നു"),
+ ("pb.rcm", "Reverse charge: we pay the GST to the government, the vendor is paid the value before GST", "रिवर्स चार्ज: जीएसटी हम सरकार को भरते हैं, विक्रेता को जीएसटी से पहले की राशि दी जाती है", "റിവേഴ്സ് ചാർജ്: ജിഎസ്ടി ഞങ്ങൾ സർക്കാരിന് അടയ്ക്കുന്നു, വെണ്ടർക്ക് ജിഎസ്ടിക്ക് മുമ്പുള്ള തുക നൽകുന്നു"),
+ ("pb.rcm_short", "Reverse charge", "रिवर्स चार्ज", "റിവേഴ്സ് ചാർജ്"),
  # Drop 19.79: scanning at the gate, the GST portal look-up, declining several online requests
  ("pk.scan_order", "Scan the order number", "ऑर्डर नंबर स्कैन करें", "ഓർഡർ നമ്പർ സ്കാൻ ചെയ്യുക"),
  ("pk.not_expected", "Not an order we are waiting for", "यह ऐसा ऑर्डर नहीं जिसकी हम प्रतीक्षा कर रहे हैं", "ഞങ്ങൾ കാത്തിരിക്കുന്ന ഓർഡറല്ല"),

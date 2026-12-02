@@ -1081,6 +1081,7 @@ function apiPBillsPending_(p, user) {
   return Store.find('purchase.purchase_order', function (o) { return ['approved', 'part_received', 'received'].indexOf(o.status) >= 0; }).map(function (o) {
     var lines = dtPoLines_(o.id).filter(function (l) { return dtBillable_P_(l) > 0; });
     return { id: o.id, no: o.po_no, currency: o.currency_code || '', fxRate: o.currency_code && typeof dtFxRate_ === 'function' ? dtFxRate_(user, o.currency_code, dtDay_()) || dtNum_(o.fx_rate) : 0, vendor: dtParty_(o.vendor_party_id).name, vendorGstin: dtParty_(o.vendor_party_id).gstin || '', mine: o.created_by === user.id,
+      reverseCharge: !o.currency_code && lines.some(function (l) { return dtHsnRcm_((items[l.item_id] || {}).hsn_sac); }),   // Drop 19.81
       lines: lines.map(function (l) { var it = items[l.item_id] || {}; return { poLineId: l.id, item: it.name, uom: l.uom_code, qty: dtBillable_P_(l), rate: o.currency_code ? dtNum_(l.fx_net) : dtNum_(l.net_rate), tax_code_id: l.tax_code_id, gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) }; }) };
   }).filter(function (o) { return o.lines.length; });
 }
@@ -1122,17 +1123,19 @@ function apiPBillCreate_(p, user) {
   var gst = String(p.vendor_gstin || '').trim().toUpperCase(), head = [];
   if (gst && pt.gstin && gst !== String(pt.gstin).toUpperCase()) head.push('GSTIN on the bill ' + gst + ' is not the vendor\'s ' + pt.gstin);
   var intra = dtVendorState_(pt.id) === dtBranchState_(user) || !dtVendorState_(pt.id);
+  // Drop 19.81: reverse charge (we pay the GST): as said on the form, else when an item's HSN/SAC code is notified for it; never on a bill in a currency
+  var rcm = !fx && (p.reverse_charge === undefined || p.reverse_charge === '' || p.reverse_charge === null ? want.some(function (w) { return dtHsnRcm_(w.it.hsn_sac); }) : dtBool_(p.reverse_charge));
   var res = {};
   Tx.run('pbill_create', user, function (tx) {
     var term = Store.get('mdm.payment_term', o.payment_term_id) || { days: 0 };
     var taxable = 0, sum = { cgst: 0, sgst: 0, igst: 0, cess: 0 };
     want.forEach(function (w) { w.taxable = fx ? Ledger.r2(Ledger.r2(w.q * w.fxp) * fx.rate) : Ledger.r2(w.q * w.rate); w.g = dtGst_(w.taxable, w.tc, intra, !!fx); taxable += w.taxable; ['cgst', 'sgst', 'igst', 'cess'].forEach(function (k) { sum[k] = Ledger.r2(sum[k] + w.g[k]); }); });
     taxable = Ledger.r2(taxable);
-    var tax = Ledger.r2(sum.cgst + sum.sgst + sum.igst + sum.cess), gross = Ledger.r2(taxable + tax), grand = fx ? gross : Math.round(gross);
+    var tax = Ledger.r2(sum.cgst + sum.sgst + sum.igst + sum.cess), gross = Ledger.r2(taxable + (rcm ? 0 : tax)), grand = fx ? gross : Math.round(gross);
     var reasons = head.concat(want.reduce(function (a, w) { return a.concat(w.issues.map(function (i) { return w.it.name + ': ' + i[1]; })); }, []));
     var b = tx.insert('purchase.supplier_bill', { bill_no: Numbers.next(tx, user, 'supplier_bill', date), vendor_bill_no: no, vendor_bill_date: date, vendor_party_id: pt.id, purchase_order_id: o.id,
       vendor_gstin: gst || pt.gstin || '', place_of_supply: dtBranchState_(user), taxable_value: taxable, tax_total: tax, round_off: Ledger.r2(grand - gross), total_value: grand,
-      due_date: dtAddDays_(date, dtNum_(term.days)), match_status: reasons.length ? 'on_hold' : 'matched', hold_reason: reasons.join('; '), status: 'on_hold', currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(want.reduce(function (s, w) { return s + Ledger.r2(w.q * w.fxp); }, 0)) : '' });
+      due_date: dtAddDays_(date, dtNum_(term.days)), reverse_charge: rcm, match_status: reasons.length ? 'on_hold' : 'matched', hold_reason: reasons.join('; '), status: 'on_hold', currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(want.reduce(function (s, w) { return s + Ledger.r2(w.q * w.fxp); }, 0)) : '' });
     if (reasons.length) {   // the difference becomes a dispute with the vendor
       var vr = dtBillVariance_(want), vt = vr.type || (head.length ? 'gst' : 'combined');
       tx.update('purchase.supplier_bill', b.id, { variance_type: vt, variance_amount: vr.amount });
@@ -1156,7 +1159,7 @@ function apiPBillCreate_(p, user) {
 
 /** Journal for a matched or released bill, and the payable open item. */
 function dtPostBill_(tx, user, b, lines, pt, intra) {
-  var v = dtVendorByParty_(pt.id) || {}, date = dtDay_(b.vendor_bill_date);
+  var v = dtVendorByParty_(pt.id) || {}, date = dtDay_(b.vendor_bill_date), rcm = dtBool_(b.reverse_charge);
   var atOrder = Ledger.r2(lines.reduce(function (s, x) { return s + Ledger.r2(x.q * dtNum_(x.pl.net_rate)); }, 0));
   var taxable = dtNum_(b.taxable_value), variance = Ledger.r2(taxable - atOrder), grand = dtNum_(b.total_value), round = dtNum_(b.round_off);
   var jl = [{ ledger_id: Ledger.setting(user, 'ledger.grn_clearing'), debit: atOrder, line_narration: 'Goods at order rates' }];
@@ -1178,7 +1181,9 @@ function dtPostBill_(tx, user, b, lines, pt, intra) {
     var r = byRate[k];
     [['cgst', 'ledger.cgst_input', dtNum_(r.tc.gst_rate) / 2], ['sgst', 'ledger.sgst_input', dtNum_(r.tc.gst_rate) / 2], ['igst', 'ledger.igst_input', dtNum_(r.tc.gst_rate)], ['cess', 'ledger.cess_input', dtNum_(r.tc.cess_rate)]].forEach(function (c) {
       if (!r[c[0]]) return;
-      jl.push({ ledger_id: Ledger.setting(user, c[1]), debit: r[c[0]], tax: { tax_code_id: k, component: c[0], direction: 'input', taxable_value: r.taxable, rate: c[2], place_of_supply: b.place_of_supply, party_gstin: b.vendor_gstin || '', hsn_sac: r.hsn } });
+      var tl = { tax_code_id: k, component: c[0], taxable_value: r.taxable, rate: c[2], place_of_supply: b.place_of_supply, party_gstin: b.vendor_gstin || '', hsn_sac: r.hsn, reverse_charge: rcm };
+      jl.push({ ledger_id: Ledger.setting(user, c[1]), debit: r[c[0]], tax: Object.assign({ direction: 'input' }, tl) });
+      if (rcm) jl.push({ ledger_id: Ledger.setting(user, 'ledger.gst_rcm_payable'), credit: r[c[0]], tax: Object.assign({ direction: 'reverse_charge' }, tl) });   // Drop 19.81: owed to the government, not the vendor
     });
   });
   if (round > 0) jl.push({ ledger_id: Ledger.setting(user, 'ledger.round_off'), debit: round });
@@ -1213,7 +1218,7 @@ function apiPBillGet_(p, user) {
   var items = dtItemsById_(), o = Store.get('purchase.purchase_order', b.purchase_order_id) || {}, names = dtNames_();
   var pl = {}; dtPoLines_(o.id).forEach(function (l) { pl[l.id] = l; });
   return { id: b.id, version: b.version, no: b.bill_no, vendorNo: b.vendor_bill_no, date: b.vendor_bill_date, vendor: dtParty_(b.vendor_party_id).name, gstin: b.vendor_gstin, po: o.po_no, poId: o.id,
-    taxable: dtNum_(b.taxable_value), tax: dtNum_(b.tax_total), round: dtNum_(b.round_off), total: dtNum_(b.total_value), due: b.due_date, status: b.status, match: b.match_status, hold: b.hold_reason,
+    taxable: dtNum_(b.taxable_value), tax: dtNum_(b.tax_total), round: dtNum_(b.round_off), total: dtNum_(b.total_value), reverseCharge: dtBool_(b.reverse_charge), due: b.due_date, status: b.status, match: b.match_status, hold: b.hold_reason,
     releasedBy: names[b.released_by], archived: !!b._archived, enteredByMe: b.created_by === user.id, varianceType: b.variance_type || '', varianceAmount: b.variance_amount === '' || b.variance_amount == null ? null : dtNum_(b.variance_amount),
     tds: b.tds_amount ? { section: dtTaxCode_(b.tds_tax_code_id).section, base: dtNum_(b.tds_base), rate: dtNum_(b.tds_rate), amount: dtNum_(b.tds_amount), net: Ledger.r2(dtNum_(b.total_value) - dtNum_(b.tds_amount)) } : null,
     debitNotes: Store.find('purchase.debit_note', function (d) { return d.supplier_bill_id === b.id && d.status !== 'cancelled'; }).map(function (d) { return { id: d.id, no: d.debit_no, total: dtNum_(d.total_value), status: d.status }; }),

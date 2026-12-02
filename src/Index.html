@@ -1475,12 +1475,13 @@ function drawHsn() {
         '<label>' + esc(T('field.next_rate', 'New rate')) + '<select id="hn' + i + '" data-f="next_tax_code_id"' + (d.canEdit ? '' : ' disabled') + '>' + [['', '—']].concat(taxOpts).map(function (o) { return '<option value="' + o[0] + '"' + (h.next && h.next.taxCodeId === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
         '<label>' + esc(T('field.next_from', 'From')) + '<input id="hf' + i + '" type="date" data-f="next_effective_from" value="' + (h.next && h.next.from ? isoDay(h.next.from) : '') + '"' + (d.canEdit ? '' : ' disabled') + '></label></div>' +
       fld('hm' + i, T('field.rate_note', 'Notification or note'), h.note, d.canEdit ? '' : ' disabled', 'rate_note') +
+      '<label class="check" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="hrc' + i + '" style="width:24px;height:24px"' + (h.rcm ? ' checked' : '') + (d.canEdit ? '' : ' disabled') + '><span>' + esc(T('hsn.rcm', 'Reverse charge: the buyer pays the GST on this code')) + '</span></label>' +   /* Drop 19.81 */
       (d.canEdit ? '<button class="btn" onclick="saveHsn(' + i + ')">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>';
   }).join('') : '<div class="card"><span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span></div>';
 }
 function saveHsn(i) {
   var h = S.hsn.rows[i];
-  call('hsn.save', { id: h.id, version: h.version, code: h.code, description: v('hd' + i), tax_code_id: v('hr' + i), next_tax_code_id: v('hn' + i), next_effective_from: v('hf' + i), rate_note: v('hm' + i) }, function (d) {
+  call('hsn.save', { id: h.id, version: h.version, code: h.code, description: v('hd' + i), tax_code_id: v('hr' + i), next_tax_code_id: v('hn' + i), next_effective_from: v('hf' + i), rate_note: v('hm' + i), reverse_charge: !!($('#hrc' + i) || {}).checked }, function (d) {
     toast(T('msg.saved', 'Saved') + (d.moved ? ' · ' + d.moved + ' ' + T('field.items_count', 'Items') : '') + (d.applied ? '. ' + T('hsn.now_applied', 'The new rate applies from a day already come, so it is now the current rate. Bills made before keep the rate they had.') : '')); loadHsn();
   });
 }
@@ -2447,12 +2448,13 @@ PAGES.pbillForm = function () {
         '<div class="prices"><label>' + esc(T('field.qty', 'Quantity')) + '<input id="bq' + j + '" inputmode="decimal" value="' + l.qty + '"></label><label>' + esc(T('field.rate_before_gst', 'Rate before GST')) + '<input id="br' + j + '" inputmode="decimal" value="' + l.rate + '"></label>' +
         '</div></div>';   // the GST rate is the item master's: shown above, never typed
     }).join('') + '</div>' +
+    (o.currency ? '' : '<label class="check" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pb_rcm" style="width:24px;height:24px"' + (o.reverseCharge ? ' checked' : '') + '><span>' + esc(T('pb.rcm', 'Reverse charge: we pay the GST to the government, the vendor is paid the value before GST')) + '</span></label>') +   /* Drop 19.81 */
     '<button class="btn" onclick="savePBill()">' + ms('check_circle') + esc(I('save').caption) + '</button></main>';
 };
 function savePBill() {
   var o = S.pbNew;
   (function () {
-    call('pbills.create', { poId: o.id, vendorInvoiceId: o.vendorInvoiceId || '', vendor_bill_no: v('pb_no'), vendor_bill_date: v('pb_date'), vendor_gstin: $('#pb_gst') ? v('pb_gst') : '', fx_rate: $('#pb_fx') ? v('pb_fx') : '',
+    call('pbills.create', { poId: o.id, vendorInvoiceId: o.vendorInvoiceId || '', vendor_bill_no: v('pb_no'), vendor_bill_date: v('pb_date'), vendor_gstin: $('#pb_gst') ? v('pb_gst') : '', fx_rate: $('#pb_fx') ? v('pb_fx') : '', reverse_charge: $('#pb_rcm') ? $('#pb_rcm').checked : undefined,
       lines: o.lines.map(function (l, j) { return { poLineId: l.poLineId, qty: Number(v('bq' + j)) || 0, rate: v('br' + j) }; }) }, function (b) {
       S.pb = b; toast(b.status === 'posted' ? T('opt.posted', 'Posted') : T('msg.bill_on_hold', 'On hold'), b.status === 'posted' ? 'check_circle' : 'pan_tool'); S.stack.pop(); go('pbillView');
     });
@@ -2465,7 +2467,7 @@ PAGES.pbillView = function () {
     (b.status === 'on_hold' ? '<div class="banner bad">' + ms('pan_tool', 'font-size:28px') + '<span class="grow"><b>' + esc(T('msg.bill_on_hold', 'On hold')) + '</b><br>' + esc(b.hold) + (b.varianceType ? '<br>' + esc(opt(b.varianceType)) + ' · ' + money(b.varianceAmount) : '') + '</span></div>' : '') +
     (b.dispute ? '<button class="btn ghost" onclick="openDispute(\'' + b.dispute.id + '\')">' + ms('gavel') + esc(I('disputes').caption) + ' · ' + esc(stText(b.dispute.status)) + (b.dispute.resolution ? ' · ' + esc(opt(b.dispute.resolution)) : '') + '</button>' : '') +
     (b.match === 'released' ? '<div class="banner">' + ms('verified', 'font-size:28px') + '<span>' + esc(T('action.release', 'Accept the difference')) + ': ' + esc(b.releasedBy || '') + '</span></div>' : '') +
-    '<div class="card"><div class="row"><span class="grow"><b>' + esc(b.vendor) + '</b><br><span class="muted">' + esc(b.vendorNo) + ' · ' + fdate(b.date) + ' · ' + esc(b.po) + '</span></span>' + stChip(b.status) + '</div>' +
+    '<div class="card"><div class="row"><span class="grow"><b>' + esc(b.vendor) + '</b><br><span class="muted">' + esc(b.vendorNo) + ' · ' + fdate(b.date) + ' · ' + esc(b.po) + '</span></span>' + (b.reverseCharge ? '<span class="chip warn">' + esc(T('pb.rcm_short', 'Reverse charge')) + '</span>' : '') + stChip(b.status) + '</div>' +
     '<div class="list">' + b.lines.map(function (l) {
       return '<div class="item"><span class="grow"><b>' + esc(l.item) + '</b><br><span class="muted">' + l.qty + ' × ' + money(l.rate) + (l.rate !== l.orderRate ? ' (' + esc(T('field.order', 'Order')) + ' ' + money(l.orderRate) + ')' : '') + ' · GST ' + l.gst + '%</span>' +
         (l.result !== 'ok' ? '<br><span class="chip" style="background:#FDE8E8;color:#9A3412">' + ms('error', 'font-size:16px') + ' ' + esc(l.note) + '</span>' : '<br><span class="chip on">' + ms('check', 'font-size:16px') + ' ' + esc(T('field.matched', 'Matches order and receipt')) + '</span>') + '</span><b>' + money(l.taxable) + '</b></div>';

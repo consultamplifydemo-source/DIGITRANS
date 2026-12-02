@@ -698,6 +698,7 @@ t("mdm","hsn_sac","HSN / SAC code","D2","C2",False,False,"none","","none",True,[
  "next_tax_code_id|uuid||mdm.tax_code||||A notified rate change waiting for its date",
  "next_effective_from|date||||||The date the next rate applies from; documents dated on or after it use the next rate",
  "rate_note|text||||||Notification or reason for the rate, e.g. GST 2.0 (22 Sep 2025)",
+ "reverse_charge|boolean||||||Drop 19.81: the buyer pays the GST on this code (notified for reverse charge); a supplier bill of its items is reverse charge by itself",
 ], unique="code")
 
 # ---------------- mdm: accounts ----------------
@@ -1269,6 +1270,7 @@ t("purchase","supplier_bill","Supplier bill","D2","C4",True,True,"none","bill_no
  "tds_tax_code_id|uuid||mdm.tax_code||C2|||TDS deducted on this bill",
  "tds_base|numeric(18,2)||||C2|||computed: taxable value taxed (with any earlier bills caught up when the yearly threshold is passed)",
  "tds_rate|numeric(9,4)||||C2|||computed",
+ "reverse_charge|boolean||||||Drop 19.81: we pay the GST to the government (reverse charge); the vendor is owed the value before GST",
  "tds_amount|numeric(18,2)||||C2|||computed",
  "released_by|uuid||mdm.user||||Purchase or Accounts manager who accepted a difference",
  "journal_entry_id|uuid||fin.journal_entry||||computed",

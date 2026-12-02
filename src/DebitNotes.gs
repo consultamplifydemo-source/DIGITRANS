@@ -102,7 +102,7 @@ function apiDebitSave_(p, user) {
     lines.forEach(function (x) { x.taxable = Ledger.r2(x.q * x.r); x.g = rev ? dtGst_(x.taxable, dtTaxCode_(x.l.tax_code_id), intra, false) : { cgst: 0, sgst: 0, igst: 0, cess: 0 }; taxable += x.taxable; tax += x.g.cgst + x.g.sgst + x.g.igst; });
     var head = { debit_date: date, vendor_party_id: pt.id, reason_kind: p.reason_kind, supplier_bill_id: b.id, quality_claim_id: claim ? claim.id : '', goods_receipt_id: '',
       vendor_credit_note_no: String(p.vendor_credit_note_no || '').trim(), vendor_credit_note_date: p.vendor_credit_note_date ? dtDay_(p.vendor_credit_note_date) : '', reverse_gst: rev,
-      taxable_value: Ledger.r2(taxable), tax_total: Ledger.r2(tax), total_value: Ledger.r2(taxable + tax), note: String(p.note).trim(), status: 'draft' };
+      taxable_value: Ledger.r2(taxable), tax_total: Ledger.r2(tax), total_value: Ledger.r2(taxable + (dtBool_(b.reverse_charge) ? 0 : tax)), note: String(p.note).trim(), status: 'draft' };   // Drop 19.81: no GST from the vendor on a reverse-charge bill
     var d;
     if (old) { tx.update('purchase.debit_note', old.id, head, p.version); d = Object.assign({}, old, head); dtDebitLines_(old.id).forEach(function (l) { tx.update('purchase.debit_note_line', l.id, { deleted_at: new Date() }); }); }
     else { head.debit_no = Numbers.next(tx, user, 'debit_note', date); d = tx.insert('purchase.debit_note', head); if (typeof dtIcNoteTaken_ === 'function') { var icn = dtIcNoteTaken_(tx, user, d.id); if (icn) { tx.update('purchase.debit_note', d.id, { ic_note_id: icn }); d.ic_note_id = icn; } } }
@@ -180,6 +180,7 @@ function apiDebitPost_(p, user) {
       var tc = dtTaxCode_(l.tax_code_id);
       [['cgst', 'ledger.cgst_input', dtNum_(tc.gst_rate) / 2], ['sgst', 'ledger.sgst_input', dtNum_(tc.gst_rate) / 2], ['igst', 'ledger.igst_input', dtNum_(tc.gst_rate)]].forEach(function (c) {
         var amt = dtNum_(l[c[0]]); if (!amt) return;
+        if (dtBool_(b.reverse_charge)) jl.push({ ledger_id: Ledger.setting(user, 'ledger.gst_rcm_payable'), debit: amt, tax: { tax_code_id: tc.id, component: c[0], direction: 'reverse_charge', taxable_value: taxable, rate: c[2], place_of_supply: b.place_of_supply || '', party_gstin: pt.gstin || '', hsn_sac: it.hsn_sac, reverse_charge: true } });   // Drop 19.81: the reverse charge owed comes back too
         jl.push({ ledger_id: Ledger.setting(user, c[1]), credit: amt, tax: { tax_code_id: tc.id, component: c[0], direction: 'input', taxable_value: taxable, rate: c[2], place_of_supply: b.place_of_supply || '', party_gstin: pt.gstin || '', hsn_sac: it.hsn_sac } });
       });
     });
