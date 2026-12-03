@@ -42,7 +42,7 @@ function pass1() {
   return miss;
 }
 // ---- pass 2: actions
-const VERB = { approve: 'approv', post: 'post', cancel: 'cancel', verify: 'verif', release: 'releas', reject: 'turn down|reject', bounce: 'return|bounc', recall: 'recall', retest: 'retest', receive: 'receiv|count',
+const VERB = { direct: 'without an order', approve: 'approv', post: 'post', cancel: 'cancel', verify: 'verif', release: 'releas', reject: 'turn down|reject', bounce: 'return|bounc', recall: 'recall', retest: 'retest', receive: 'receiv|count',
   pay: 'pay|paid', countersign: 'countersign', waive: 'waiv', encash: 'encash', switch: 'switch', lock: 'lock', close: 'close', reopen: 'open again|reopen', decide: 'decid|approv', decide_hr: 'hr', decide_top: 'owner|gm|top',
   override: 'override|anyway|skip|force|another batch', dispose: 'dispos|decid', label: 'label', export: 'download|excel|export|file', import: 'import|excel', invite: 'invit', assign: 'give|assign', issue: 'give|issue', output: 'output|made|finished', plan: 'plan', join: 'join',
   suspend: 'suspend', reset_secret: 'pin|reset', view_all: 'all', view_sensitive: 'sensitive|full|unmask|show', storage_override: 'anyway|override', expiry_exception: 'exception|carry on', waive_doc: 'waiv', report: 'report', unlock: 'lock', finish: 'finish', file: 'file', bulk: 'together|tick',

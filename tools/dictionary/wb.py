@@ -100,6 +100,7 @@ EXTRA = [
  ("sales.credit_note.post","C3","approve","Post a credit note to the customer's account (not one you raised)","D2"),
  ("sales.credit_note.receive","X1","edit","Count in goods a customer sends back","D4"),
  ("fin.receipt.bounce","C5","approve","Record a cheque returned unpaid","D2"),
+ ("sales.invoice.direct","C1","create","Make a bill without an order when the company has no purchase","D2"),
  ("fin.voucher.post","C1","approve","Post a voucher or expense bill (not one you raised)","D2"),
  ("fin.statement.view","C1","view","See the trial balance, profit and loss, balance sheet and cash flow","D2"),
  ("mdm.asset.post","X2","approve","Post a fixed asset, an addition or a disposal (not one you raised)","D2"),
