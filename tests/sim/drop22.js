@@ -274,6 +274,20 @@ check('bills off: vendor payment reminders (and MSME ones) are not sent', rmOff.
 setPartsOff([]);
 const rmOn = dtReminders_(sysU, today6);
 check('bills on: the same open item is reminded', rmOn.payables === 1, rmOn);
+setPartsOff(offBut(['accounts']));
+const rmAcc = dtReminders_(sysU, today6);
+check('accounts product: vendor payment and MSME reminders are still sent (expense bills are payables)', rmAcc.payables === 1, rmAcc);
+// a desk company that kept budgets from before: the budget gate stands aside (nobody there can allow or see an exception)
+{ const keepProb = global.dtBudProblems_, keepSet = global.dtSetting_;
+  global.dtBudProblems_ = () => [{ over: 100 }]; global.dtSetting_ = (u, k, d) => k === 'budget.check' ? 'block' : keepSet(u, k, d);
+  const bu = Object.assign({}, sysU, { modules: Object.assign({}, sysU.modules, { X7: true }), can: () => false });
+  setPartsOff(offBut(['desk']));
+  const gOff = dtBudGate_(bu, {}, { table: 'purchase.purchase_order', id: 'x', no: 'PO/B' }, []);
+  setPartsOff([]);
+  const gOn = dtBudGate_(bu, {}, { table: 'purchase.purchase_order', id: 'x', no: 'PO/B' }, []);
+  global.dtBudProblems_ = keepProb; global.dtSetting_ = keepSet;
+  check('desk with budgets from before: the budget gate does not stop a purchase order', gOff === null, gOff);
+  check('accounts on: the same order is stopped in block mode', !!(gOn && gOn.stop), gOn); }
 setPartsOff(offBut(['bills']));
 check('desk off: the vendor portal job and RFQ notices do nothing', dtVendorPortalJob_(sysU) === 'parts off');
 setPartsOff(offBut(['desk']));

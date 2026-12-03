@@ -196,7 +196,7 @@ function dtReminders_(user, today) {
   if (Config.setting(user.companyId, 'reminders.enabled', 'yes') !== 'yes') return 'off';
   today = dtDay_(today);
   var soon = dtAddDays_(today, dtNum_(Config.setting(user.companyId, 'reminders.payables_days', '3'))), out = { payables: 0, receivables: 0 };
-  var payOn = dtPartOn_(user.companyId, 'bills');   // Drop 22: vendor payment (and MSME) reminders belong to the bills part
+  var payOn = dtPartOn_(user.companyId, 'bills') || dtPartOn_(user.companyId, 'accounts');   // Drop 22: vendor payment (and MSME) reminders go with supplier bills or with Accounts' expense bills
   var due = !payOn ? [] : Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
     .sort(function (a, b) { return (b.msme_deadline ? 1 : 0) - (a.msme_deadline ? 1 : 0) || new Date(a.due_date) - new Date(b.due_date); });
   var late = [];

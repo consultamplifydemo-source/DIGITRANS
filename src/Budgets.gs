@@ -380,7 +380,7 @@ function dtBudProblems_(user, src, parts) {
  * soft = never stop (an emergency order): only kept.
  */
 function dtBudGate_(user, p, src, parts, soft) {
-  if (!dtBudOn_(user)) return null;
+  if (!dtBudOn_(user) || !dtPartOn_(user.companyId, 'accounts')) return null;   // Drop 22: without Accounts nobody can see or allow an exception
   var mode = dtSetting_(user, 'budget.check', 'warn'); if (mode === 'off') return null;
   var probs = dtBudProblems_(user, src, parts); if (!probs.length) return null;
   var max = probs.reduce(function (m, x) { return Math.max(m, x.over); }, 0), reason = String(p.budget_reason || '').trim(), mine = user.can('fin.budget_exception.approve');
