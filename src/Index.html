@@ -1028,6 +1028,8 @@ function sel(id, label, opts, val, f, extra) {
     return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val == null ? '' : val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
 }
 function v(id) { var e = $('#' + id); return e ? e.value.trim() : ''; }
+/** Drop 22: is a part of the system on for the person signed in (the DigiTrans account: always). Sections of shared screens follow it. */
+function partOn(code) { return !S.me || !!S.me.isDigiTrans || !(S.me.partsOff && S.me.partsOff[code]); }
 /** Drop 19.58: a list saved as a CSV file Excel opens (with the byte-order mark so Indian scripts show). */
 function csvDownload(name, head, rows) {
   var q = function (x) { x = x == null ? '' : String(x); return /[",;\r\n]/.test(x) || /^[=+@-]/.test(x) ? '"' + (/^[=+@-]/.test(x) ? "'" : '') + x.replace(/"/g, '""') + '"' : x; };
@@ -1263,7 +1265,7 @@ PAGES.partyForm = function () {
     fld('p_gstin', T('field.gstin', 'GST number'), x.gstin, ' autocapitalize="characters" maxlength="15" oninput="pfGst()"' + ro, 'gstin') +
     fld('p_pan', T('field.pan', 'PAN'), x.pan, ' autocapitalize="characters" maxlength="10"' + ro, 'pan') +
     sel('p_msme_category', T('field.msme', 'MSME'), opts(d.msme), x.msme_category, 'msme_category', ro) + '</div>';
-  html += bkCard(x, india, isNew ? '' : (x.canBanks ? '' : ' disabled'));   // Drop 17.3
+  if (partOn('accounts') || partOn('bills')) html += bkCard(x, india, isNew ? '' : (x.canBanks ? '' : ' disabled'));   // Drop 17.3; Drop 22: bank accounts are for paying, with Accounts or Supplier bills
   // phones and emails
   html += '<div class="card" data-f="points"><b class="row">' + ms('contact_phone') + esc(T('field.phones', 'Phones and emails')) + (cro ? ' <span class="chip">' + ms('lock', 'font-size:16px') + ' ' + esc(T('feature.contacts', 'Save contacts')) + '</span>' : '') + '</b>' + x.points.map(pointRow).join('') +
     (cro ? '' : '<div class="row"><button class="btn ghost grow" onclick="ptAdd(\'mobile\')">' + ms('add_call') + esc(T('field.add_phone', 'Add phone')) + '</button><button class="btn ghost grow" onclick="ptAdd(\'email\')">' + ms('alternate_email') + esc(T('field.add_email', 'Add email')) + '</button></div>') + '</div>';
@@ -1279,11 +1281,11 @@ PAGES.partyForm = function () {
       (d.agents && d.agents.length ? sel('cu_agent_party_id', T('field.agent', 'Agent (who brought the customer)'), [['', '—']].concat(d.agents.filter(function (a) { return a.id !== x.id; }).map(function (a) { return [a.id, a.name]; })), cu.agent_party_id || '', 'agent_party_id', ro) : '') +   // Drop 19.71
       (cu.id ? sel('cu_status', T('field.status', 'Status'), opts(d.customerStatus), cu.status, 'status', ro) : '') +
       (d.expOn ? fld('cu_min_shelf_life_pct', T('field.min_shelf_life_pct', 'Least shelf life left (%)'), cu.min_shelf_life_pct, ' inputmode="decimal"' + ro, 'min_shelf_life_pct') : '') +
-      '<b class="row">' + ms('credit_score') + esc(T('field.credit_limit', 'Credit limit')) + (can.credit ? '' : ' <span class="chip">' + ms('lock', 'font-size:16px') + ' Accounts</span>') + '</b>' +
+      (partOn('sales') || partOn('accounts') ? '<b class="row">' + ms('credit_score') + esc(T('field.credit_limit', 'Credit limit')) + (can.credit ? '' : ' <span class="chip">' + ms('lock', 'font-size:16px') + ' Accounts</span>') + '</b>' +
       fld('cu_credit_limit', T('field.credit_limit', 'Credit limit'), cu.credit_limit, ' inputmode="decimal"' + (can.credit ? '' : ' disabled'), 'credit_limit') +
       ((d.creditGroups || []).length || cu.credit_group_id ? sel('cu_credit_group_id', T('field.credit_group', 'Shared credit limit'), [['', T('cg.none', 'Not in a shared limit')]].concat((d.creditGroups || []).map(function (g) { return [g.id, g.name + ' · ' + money(g.limit)]; })), cu.credit_group_id || '', 'credit_group_id', can.credit ? '' : ' disabled') : '') +   // Drop 17.8
       sel('cu_payment_term_id', T('field.payment_term', 'Payment days'), d.terms.map(function (t) { return [t.id, t.name]; }), cu.payment_term_id, 'payment_term_id', can.credit ? '' : ' disabled') + (can.credit && d.can.term ? '<button type="button" class="mini" onclick="ptAddOpen(\'cu_payment_term_id\')">' + ms('add', 'font-size:18px') + esc(T('pt.add', 'Add a payment term')) + '</button>' : '') +
-      sel('cu_credit_status', T('field.status', 'Status'), opts(d.creditStatus), cu.credit_status, 'credit_status', can.credit ? '' : ' disabled') + '</div>';
+      sel('cu_credit_status', T('field.status', 'Status'), opts(d.creditStatus), cu.credit_status, 'credit_status', can.credit ? '' : ' disabled') : '') + '</div>';   // Drop 22: credit with Sales or Accounts
   }
   // vendor role
   if (x.isVendor) {
@@ -1293,7 +1295,7 @@ PAGES.partyForm = function () {
       (ve.id ? sel('ve_status', T('field.status', 'Status'), opts(d.vendorStatus), ve.status, 'status', ro) : '') +
       '<b class="row">' + ms('payments') + esc(T('field.payment_term', 'Payment days')) + (can.vendorAccounts ? '' : ' <span class="chip">' + ms('lock', 'font-size:16px') + ' Accounts</span>') + '</b>' +
       sel('ve_payment_term_id', T('field.payment_term', 'Payment days'), d.terms.map(function (t) { return [t.id, t.name]; }), ve.payment_term_id, 'payment_term_id', can.vendorAccounts ? '' : ' disabled') + (can.vendorAccounts && d.can.term ? '<button type="button" class="mini" onclick="ptAddOpen(\'ve_payment_term_id\')">' + ms('add', 'font-size:18px') + esc(T('pt.add', 'Add a payment term')) + '</button>' : '') +
-      (india ? sel('ve_tds_tax_code_id', T('field.tds', 'TDS section'), [['', T('msg.no_tds', 'No TDS')]].concat((d.tdsCodes || []).map(function (t) { return [t.id, t.name]; })), ve.tds_tax_code_id || '', 'tds_tax_code_id', can.vendorAccounts ? '' : ' disabled') +
+      (india && (partOn('accounts') || partOn('bills')) ? sel('ve_tds_tax_code_id', T('field.tds', 'TDS section'), [['', T('msg.no_tds', 'No TDS')]].concat((d.tdsCodes || []).map(function (t) { return [t.id, t.name]; })), ve.tds_tax_code_id || '', 'tds_tax_code_id', can.vendorAccounts ? '' : ' disabled') +
         (d.tdsOn ? '' : '<span class="muted">' + esc(T('msg.tds_off', 'TDS is deducted once it is switched on in Settings')) + '</span>') +
         (ve.tds_tax_code_id || ve.tds_lower_rate !== '' && ve.tds_lower_rate != null ? '<details' + (ve.tds_lower_rate !== '' && ve.tds_lower_rate != null ? ' open' : '') + '><summary class="muted">' + esc(T('field.lower_cert', 'Lower-deduction certificate (s.197)')) + '</summary><div class="prices" style="grid-template-columns:1fr 1fr 1fr">' +
           '<label>' + esc(T('field.rate', 'Rate')) + ' %<input id="ve_tds_lower_rate" inputmode="decimal" data-f="tds_lower_rate" value="' + esc(ve.tds_lower_rate == null ? '' : ve.tds_lower_rate) + '"' + (can.vendorAccounts ? '' : ' disabled') + '></label>' +
@@ -1338,7 +1340,7 @@ function saveParty(ignoreDup) {
   var p = { id: x.id || null, version: x.version, ignoreDuplicates: !!ignoreDup,
     name: x.name, legal_name: x.legal_name, party_type: x.party_type, business_category_id: x.business_category_id, gstin: x.gstin, pan: x.pan, msme_category: x.msme_category,
     isCustomer: x.isCustomer, isVendor: x.isVendor, address: x.address, points: x.points, contacts: (x.contacts || []).map(function (k) { return { id: k.id || '', version: k.version, remove: !!k.remove, name: k.name, designation: k.designation, purpose: k.purpose, is_primary: !!k.is_primary, mobile: k.mobile, email: k.email }; }), customer: x.customer, vendor: x.vendor };
-  if (isNewOrBanks(x)) p.banks = bkSend(x);
+  if (isNewOrBanks(x) && (partOn('accounts') || partOn('bills'))) p.banks = bkSend(x);
   if (!x.id) { p.documents = docSlots(!!x.isVendor, x.gstin).map(function (k) { return (S.pfDocs || {})[k]; }).filter(Boolean); p.waivers = collectWaivers('pf', docSlots(!!x.isVendor, x.gstin), S.pfDocs || {}); }
   call('parties.save', p, function (d) {
     if (d.duplicates) {
@@ -1405,7 +1407,7 @@ PAGES.itemForm = function () {
     (d.canPrice ? fld('t_rate', T('field.rate', 'Rate') + ' (₹)', i.rate, ' inputmode="decimal"' + ro, 'rate') + hint('hint.rate') + fld('t_mrp', 'MRP (₹)', i.mrp, ' inputmode="decimal"' + ro, 'mrp') + hint('hint.mrp') : (i.rate !== '' && i.rate != null ? '<div class="row">' + ms('sell') + '<b>' + money(i.rate) + '</b></div>' : '')) +
     (d.canFloor || isNew ? fld('t_floor', 'Lowest price without approval (₹)', i.floor_price, ' inputmode="decimal"' + ro, 'floor_price') + hint('hint.floor') : '') +
     (d.warOn && i.kind !== 'service' ? fld('t_warr', T('field.warranty_months', 'Warranty (months)'), i.warranty_months, ' inputmode="numeric"' + ro, 'warranty_months') : '') +
-    (d.stockOn && i.kind !== 'service' ? fld('t_reorder', T('field.reorder_level', 'Reorder when stock falls to'), i.reorder_level, ' inputmode="decimal"' + ro, 'reorder_level') + fld('t_reorder_qty', T('field.reorder_qty', 'Quantity to reorder'), i.reorder_qty, ' inputmode="decimal"' + ro, 'reorder_qty') +
+    (d.stockOn && partOn('stores') && i.kind !== 'service' ? fld('t_reorder', T('field.reorder_level', 'Reorder when stock falls to'), i.reorder_level, ' inputmode="decimal"' + ro, 'reorder_level') + fld('t_reorder_qty', T('field.reorder_qty', 'Quantity to reorder'), i.reorder_qty, ' inputmode="decimal"' + ro, 'reorder_qty') +
       fld('t_max', T('field.max_stock', 'Most to keep'), i.max_stock, ' inputmode="decimal"' + ro, 'max_stock') +
       // Drop 9.2: batches
       sel('t_track', T('field.tracking', 'Batches'), [['none', T('bt.track_none', 'No batches')], ['batch', T('bt.track_batch', 'By batch')]].concat(d.expOn ? [['batch_expiry', T('bt.track_batch_expiry', 'By batch, with expiry')]] : []).concat(d.serOn || i.tracking === 'serial' ? [['serial', T('sr.track', 'By serial number')]] : []),
@@ -1417,13 +1419,13 @@ PAGES.itemForm = function () {
       '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="t_crit" style="width:24px;height:24px"' + (i.is_critical ? ' checked' : '') + ro + ' onchange="$(\'#t_safety\').disabled=!this.checked">' + ms('notification_important', 'color:#B42318') + '<span>' + esc(T('field.critical_on', 'Critical reorder alert on')) + '</span></label>' +
       fld('t_safety', T('field.critical_level', 'Critical reorder level') + ' · ' + T('msg.critical_hint', 'the purchase cannot wait; the alert blinks'), i.safety_stock, ' inputmode="decimal"' + ro + (i.is_critical ? '' : ' disabled'), 'safety_stock') +
       '<span class="muted">' + esc(T('msg.no_auto_buy', 'Alerts only: nothing is bought until someone asks to buy.')) + '</span>' : '') +
-    (d.qcOn && i.kind !== 'service' ? '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="t_insp" style="width:24px;height:24px"' + (i.inspection_required ? ' checked' : '') + ro + '>' + ms('fact_check') + '<span>' + esc(T('field.inspect_on_arrival', 'Inspect on arrival')) + '</span></label>' : '') +
-    (i.kind !== 'service' ? fld('t_tol', T('field.qty_tolerance', 'Allowed extra on delivery (%)'), i.qty_tolerance_pct || '', ' inputmode="decimal"' + ro, 'qty_tolerance_pct') : '') +
-    (i.kind !== 'service' && d.stockOn && d.storageLk ? itemStorHtml(i, d, ro) : '') +
-    (i.kind !== 'service' ? '<details' + (i.coa_required || i.lab_testable || i.stock_count_method ? ' open' : '') + '><summary class="muted" style="min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer">' + ms('tune', 'font-size:18px') + esc(T('field.more_purchase', 'Stock, quality and lab')) + '</summary>' +
-      (d.stockOn ? sel('t_count', T('field.count_method', 'Day-end count by'), [['', '—']].concat(['weighed', 'counted', 'bags_std_weight', 'estimated'].map(function (k) { return [k, opt(k)]; })), i.stock_count_method || '', 'stock_count_method', ro) : '') +
-      chk('t_coa', T('field.coa_required', 'Certificate of Analysis with every delivery'), i.coa_required, ro) +
-      (d.qcOn ? chk('t_lab', T('field.lab_testable', 'Can be sent to the lab'), i.lab_testable, ro) +
+    (d.qcOn && partOn('receiving') && i.kind !== 'service' ? '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="t_insp" style="width:24px;height:24px"' + (i.inspection_required ? ' checked' : '') + ro + '>' + ms('fact_check') + '<span>' + esc(T('field.inspect_on_arrival', 'Inspect on arrival')) + '</span></label>' : '') +
+    (i.kind !== 'service' && partOn('receiving') ? fld('t_tol', T('field.qty_tolerance', 'Allowed extra on delivery (%)'), i.qty_tolerance_pct || '', ' inputmode="decimal"' + ro, 'qty_tolerance_pct') : '') +
+    (i.kind !== 'service' && d.stockOn && d.storageLk && partOn('stores') ? itemStorHtml(i, d, ro) : '') +
+    (i.kind !== 'service' && (partOn('receiving') || partOn('stores')) ? '<details' + (i.coa_required || i.lab_testable || i.stock_count_method ? ' open' : '') + '><summary class="muted" style="min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer">' + ms('tune', 'font-size:18px') + esc(T('field.more_purchase', 'Stock, quality and lab')) + '</summary>' +
+      (d.stockOn && partOn('stores') ? sel('t_count', T('field.count_method', 'Day-end count by'), [['', '—']].concat(['weighed', 'counted', 'bags_std_weight', 'estimated'].map(function (k) { return [k, opt(k)]; })), i.stock_count_method || '', 'stock_count_method', ro) : '') +
+      (partOn('receiving') ? chk('t_coa', T('field.coa_required', 'Certificate of Analysis with every delivery'), i.coa_required, ro) : '') +
+      (d.qcOn && partOn('receiving') ? chk('t_lab', T('field.lab_testable', 'Can be sent to the lab'), i.lab_testable, ro) +
         fld('t_srate', T('field.sampling_rate', 'Own lab sampling chance % (blank: category or base; 0: never)'), i.sampling_rate_pct, ' inputmode="decimal"' + ro, 'sampling_rate_pct') +
         fld('t_sqty', T('field.lab_sample_qty', 'Sample to draw for the lab'), i.lab_sample_qty, ro, 'lab_sample_qty') +
         (!isNew ? '<button class="btn ghost" onclick="openChecklists(\'' + i.id + '\')">' + ms('checklist') + esc(T('field.checklist', 'Checklist')) + (i.checklists && i.checklists.receiving ? ' ✓' : '') + (i.checklists && i.checklists.lab ? ' · ' + esc(opt('lab')) + ' ✓' : '') + '</button>' : '') : '') + '</details>' : '') +
@@ -1431,9 +1433,9 @@ PAGES.itemForm = function () {
     (!i.archived && (isNew || d.canEdit || d.canTax || d.canPrice) ? '<button class="btn grow" onclick="saveItem()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' +
     (!isNew && !i.archived && d.canEdit ? '<button class="btn ghost" onclick="itCopy()">' + ms('content_copy') + esc(T('it.copy', 'Copy as a new item')) + '</button>' : '') +
     (!isNew && !i.archived && d.canEdit ? archButton('mdm.item', i.id, i.status === 'active' ? T('msg.arch_item_active', 'Set the item to inactive first') : '') : '') + '</div>' +
-    (!isNew && i.usedIn && i.usedIn.length ? itemUsedIn(i) : '') +
-    (!isNew && !i.archived && i.suppliers && (i.suppliers.length || d.canLinkVendors) ? itemSuppliers(d) : '') +
-    (!isNew && !i.archived && d.stockOn && i.is_stocked ? '<div class="card"><b class="row">' + ms('warehouse') + esc(I('stock').caption) + ': ' + i.onHand + ' ' + esc(i.base_uom) + '</b>' +
+    (!isNew && i.usedIn && i.usedIn.length && partOn('ops') ? itemUsedIn(i) : '') +
+    (!isNew && !i.archived && i.suppliers && (i.suppliers.length || d.canLinkVendors) && partOn('desk') ? itemSuppliers(d) : '') +
+    (!isNew && !i.archived && d.stockOn && i.is_stocked && (partOn('stores') || partOn('onhand')) ? '<div class="card"><b class="row">' + ms('warehouse') + esc(I('stock').caption) + ': ' + i.onHand + ' ' + esc(i.base_uom) + '</b>' +
       (i.canOpen && d.canEdit ? '<span class="muted">' + esc(T('os.title', 'Opening stock (once per item)')) + '</span>' + fld('o_qty', T('field.qty', 'Quantity'), '', ' inputmode="decimal"', 'qty') +
         fld('o_cost', T('os.cost', 'Cost per unit, before GST (₹)'), '', ' inputmode="decimal"', 'unit_cost') + '<span class="muted">' + esc(T('os.hint', 'Leave GST out: it was claimed back as input credit. Add it only where it could not be claimed (bought before registering or under composition, blocked credit).')) + '</span>' + (i.tracking && i.tracking !== 'none' ? openLotRows(i, d) : '') +
         (d.locations.length > 1 ? sel('o_loc', T('field.from_store', 'Store'), d.locations.map(function (l) { return [l.id, l.name]; }), '', 'location_id') : '') +
@@ -2975,19 +2977,20 @@ function drawDepartments() {
   $('#app').innerHTML = bar(I('departments').caption, 'corporate_fare', true) + '<main>' + d.departments.map(function (x, i) {
     return '<div class="card" data-f="dept' + x.code + '"><b class="row">' + ms('corporate_fare') + esc(x.code) + ' · ' + esc(x.name) + '</b>' +
       sel('dh' + i, T('dept.head', 'Department head'), [['', '—']].concat(d.users.map(function (u) { return [u.id, u.name]; })), x.head, 'head') +
-      sel('da' + i, T('dept.head_approval', 'Head\'s approval for requests'), opts(['always', 'above_amount', 'never']), x.approval, 'approval', ' onchange="$(\'#dab' + i + '\').hidden=this.value!==\'above_amount\'"') +
+      (d.rules === false ? '' : sel('da' + i, T('dept.head_approval', 'Head\'s approval for requests'), opts(['always', 'above_amount', 'never']), x.approval, 'approval', ' onchange="$(\'#dab' + i + '\').hidden=this.value!==\'above_amount\'"') +
       '<div id="dab' + i + '"' + (x.approval === 'above_amount' ? '' : ' hidden') + '>' + fld('dv' + i, T('field.above_cap', 'Above') + ' ₹ (' + T('msg.blank_limit', 'blank: the approval limits decide') + ')', x.above, ' inputmode="decimal"', 'above') +
         '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="ds' + i + '" style="width:24px;height:24px"' + (x.stockItems ? ' checked' : '') + '>' + esc(T('dept.stock_items', 'Also for stock items')) + '</label></div>' +
       '<b>' + esc(T('dept.categories', 'Item categories it may ask for')) + '</b><span class="muted">' + esc(T('msg.none_all', 'None ticked: any category')) + '</span><span class="chips" id="dc' + i + '" role="group">' +
         d.categories.map(function (c) { return '<button type="button" data-v="' + c.id + '" class="' + (x.categories.indexOf(c.id) >= 0 ? 'on' : '') + '" onclick="this.classList.toggle(\'on\')">' + esc(c.name) + '</button>'; }).join('') + '</span>' +
-      '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="dn' + i + '" style="width:24px;height:24px"' + (x.nonCatalogue ? ' checked' : '') + '>' + esc(T('dept.non_catalogue', 'May ask for items not in the catalogue')) + '</label>' +
+      '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="dn' + i + '" style="width:24px;height:24px"' + (x.nonCatalogue ? ' checked' : '') + '>' + esc(T('dept.non_catalogue', 'May ask for items not in the catalogue')) + '</label>') +   /* Drop 22: request rules only with the purchase desk */
       '<button class="btn" onclick="saveDept(' + i + ')">' + ms('check_circle') + esc(I('save').caption) + '</button></div>';
   }).join('') + '</main>';
 }
 function saveDept(i) {
   var x = S.dep.departments[i];
-  call('departments.save', { code: x.code, version: x.version, name: x.name, head: v('dh' + i), approval: v('da' + i), above: v('dv' + i), stockItems: $('#ds' + i).checked,
-    categories: [].slice.call($('#dc' + i).querySelectorAll('button.on')).map(function (b) { return b.getAttribute('data-v'); }), nonCatalogue: $('#dn' + i).checked }, function (d) { S.dep = d; drawDepartments(); toast(T('msg.saved', 'Saved'), 'corporate_fare'); });
+  var rules = !!$('#da' + i);   // Drop 22: without the purchase desk the rules are not on the screen; the server keeps them
+  call('departments.save', { code: x.code, version: x.version, name: x.name, head: v('dh' + i), approval: rules ? v('da' + i) : x.approval, above: rules ? v('dv' + i) : x.above, stockItems: rules ? $('#ds' + i).checked : x.stockItems,
+    categories: rules ? [].slice.call($('#dc' + i).querySelectorAll('button.on')).map(function (b) { return b.getAttribute('data-v'); }) : x.categories, nonCatalogue: rules ? $('#dn' + i).checked : x.nonCatalogue }, function (d) { S.dep = d; drawDepartments(); toast(T('msg.saved', 'Saved'), 'corporate_fare'); });
 }
 
 /* ---------------- notices ---------------- */

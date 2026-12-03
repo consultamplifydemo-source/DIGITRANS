@@ -313,6 +313,8 @@ function api(action, payload, token) {
     if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     var run = function () { return dtStampTimes_(dtJsonSafe_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user))); };
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
+    // Drop 22: a save from the page keeps the columns of parts that are off (Rules.check); never an Excel import or the scenario runner
+    if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = !Tx.trace && String(action).indexOf('imports.') !== 0 && !user.isDigiTrans;
     var data = typeof dtAsideWants_ === 'function' && dtAsideWants_(payload) ? Store.withAside(run) : run();   // Drop 12.4: an old date reads the old years
     var res = { ok: true, data: data }; if (DT_NOTES_.length) res.notes = DT_NOTES_; DT_NOTES_ = null;
     dtWarmLearn_(action);
@@ -321,7 +323,7 @@ function api(action, payload, token) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: e.errors.length ? e.errors : [{ code: e.code, message: e.message }] };
     console.error(e && e.stack || e);
     return { ok: false, errors: [{ code: 'server', message: 'Something went wrong: ' + (e && e.message) }] };
-  } finally { Store.scope(null); Store._shOn = false; Store._sh = {}; }
+  } finally { Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
 }
 
 /** Lists and screens that can show archived records when asked (payload.archived). */

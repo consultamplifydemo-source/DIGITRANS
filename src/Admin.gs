@@ -378,9 +378,10 @@ function apiSettings_(p, user) {
   var rows = Store.find('cfg.settings', function (x) { return x.company_id === user.companyId && !SETTING_HIDDEN_.test(x.key); }).map(function (x) {
     var by = Number(x.version) > 1 && people[x.updated_by] ? x.updated_by : '';   // Drop 19.54: last changed by a person here (not an upgrade or the DigiTrans account)
     var sp = SETTING_SPEC[x.key] || { group: String(x.key).split('.')[0], kind: 'text', label: x.key };
+    if (dtSettingHidden_(user.partsOff, x.key, sp.group)) return null;   // Drop 22: settings of parts that are off are left out
     return { key: x.key, version: x.version, value: x.value, next: x.next_value || '', from: x.next_effective_from || '', group: sp.group, kind: sp.kind, choices: sp.choices || null, label: sp.label,
       locked: dtBool_(x.locked_by_digitrans) && !user.isDigiTrans, changedBy: by ? names[by] : '', changedAt: by ? x.updated_at : '' };
-  }).sort(function (a, b) { return a.group.localeCompare(b.group) || a.label.localeCompare(b.label); });
+  }).filter(Boolean).sort(function (a, b) { return a.group.localeCompare(b.group) || a.label.localeCompare(b.label); });
   return { settings: rows, canLimits: user.can('mdm.authority_rule.edit') };
 }
 
@@ -406,7 +407,7 @@ function dtCheckSetting_(key, value) {
 /** p: {key, version, value, from?}. A date after today stores the change to take effect then. */
 function apiSettingSave_(p, user) {
   var r = Store.find('cfg.settings', function (x) { return x.company_id === user.companyId && x.key === p.key; })[0];
-  if (!r || SETTING_HIDDEN_.test(r.key)) throw new DtError('not_found', 'Not found');
+  if (!r || SETTING_HIDDEN_.test(r.key) || dtSettingHidden_(user.partsOff, r.key, (SETTING_SPEC[r.key] || { group: String(r.key).split('.')[0] }).group)) throw new DtError('not_found', 'Not found');
   if (dtBool_(r.locked_by_digitrans) && !user.isDigiTrans) throw new DtError('no_access', 'This setting is locked by DigiTrans');
   var v = dtCheckSetting_(r.key, p.value), from = p.from ? dtDay_(p.from) : null, today = dtDay_();
   if (r.key === 'purchase.default_track') {
@@ -435,7 +436,7 @@ function dtSettingsPromote_(user) {
 function apiDepartments_(p, user) {
   var cats = Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; });
   var users = Store.find('mdm.user', function (u) { return u.status === 'active' && !dtBool_(u.is_protected); }).map(function (u) { return { id: u.id, name: u.display_name }; });
-  return { categories: cats, users: users, departments: Store.all('mdm.department').sort(function (a, b) { return a.code.localeCompare(b.code); }).map(function (d) {
+  return { rules: !dtDeptRulesHidden_(user), categories: cats, users: users, departments: Store.all('mdm.department').sort(function (a, b) { return a.code.localeCompare(b.code); }).map(function (d) {
     var allowed = []; try { allowed = d.allowed_category_ids ? JSON.parse(d.allowed_category_ids) : []; } catch (e) { allowed = []; }
     return { code: d.code, version: d.version, name: d.name, head: d.head_user_id || '', approval: d.head_approval || 'above_amount', above: d.head_approval_above === '' ? '' : dtNum_(d.head_approval_above),
       stockItems: dtBool_(d.head_approval_stock_items), categories: allowed, nonCatalogue: d.non_catalogue_allowed === '' || d.non_catalogue_allowed == null ? true : dtBool_(d.non_catalogue_allowed) };
@@ -449,17 +450,26 @@ function apiDepartmentSave_(p, user) {
   if (p.approval === 'above_amount' && p.above !== '' && p.above != null && !(Number(p.above) >= 0)) errs.push({ field: 'above', message: 'Enter an amount' });
   if (p.head && !Store.get('mdm.user', p.head)) errs.push({ field: 'head', message: 'Unknown person' });
   var cats = (p.categories || []).filter(function (id) { return Store.get('mdm.item_category', id); });
+  var rulesOff = dtDeptRulesHidden_(user);   // Drop 22: the request rules belong to the purchase desk; with it off they keep what they were
+  if (rulesOff) errs = errs.filter(function (e) { return e.field !== 'approval' && e.field !== 'above'; });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   Tx.run('department_rules', user, function (tx) {
-    tx.update('mdm.department', d.id, { name: String(p.name || d.name).trim() || d.name, head_user_id: p.head || '', head_approval: p.approval, head_approval_above: p.approval === 'above_amount' && p.above !== '' && p.above != null ? Number(p.above) : '',
-      head_approval_stock_items: !!p.stockItems, allowed_category_ids: cats.length ? JSON.stringify(cats) : '', non_catalogue_allowed: p.nonCatalogue !== false }, p.version);
+    var ch = { name: String(p.name || d.name).trim() || d.name, head_user_id: p.head || '' };
+    if (!rulesOff) Object.assign(ch, { head_approval: p.approval, head_approval_above: p.approval === 'above_amount' && p.above !== '' && p.above != null ? Number(p.above) : '',
+      head_approval_stock_items: !!p.stockItems, allowed_category_ids: cats.length ? JSON.stringify(cats) : '', non_catalogue_allowed: p.nonCatalogue !== false });
+    tx.update('mdm.department', d.id, ch, p.version);
   });
   return apiDepartments_({}, user);
 }
 
+/** Drop 22: department rules are the rules of requests to buy (purchase.purchase_request, the purchase desk). */
+function dtDeptRulesHidden_(user) { return !!(user && user.tableHidden && user.tableHidden('purchase.purchase_request')); }
+
 // ---------------------------------------------------------------- approval limits
+/** Drop 22: an approval type is hidden with the parts of its document (source_table): sales_discount sales, purchase_request and purchase_order desk, voucher accounts. */
+function dtLimitHidden_(user, t) { return !!(user && user.tableHidden && t.source_table && user.tableHidden(t.source_table)); }
 function apiLimits_(p, user) {
-  var tts = Store.find('mdm.transaction_type', function (t) { return t.kind === 'limit'; });
+  var tts = Store.find('mdm.transaction_type', function (t) { return t.kind === 'limit' && !dtLimitHidden_(user, t); });
   var today = dtDay_();
   return { levels: LEVELS_, roles: Store.all('mdm.role').filter(function (r) { return ['DT_SUPER', 'CLIENT_SUPER', 'SYS_ADMIN'].indexOf(r.code) < 0; }).map(function (r) { return { code: r.code, name: r.name, level: r.authority_level }; }),
     types: tts.map(function (t) {
@@ -471,7 +481,7 @@ function apiLimits_(p, user) {
 
 /** p: {code, rules:[{level, role, limit}]}. The current rules end today; the new ones start today. Above the highest limit the owner (L1) decides. */
 function apiLimitSave_(p, user) {
-  var tt = Store.find('mdm.transaction_type', function (t) { return t.code === p.code && t.kind === 'limit'; })[0]; if (!tt) throw new DtError('not_found', 'Not found');
+  var tt = Store.find('mdm.transaction_type', function (t) { return t.code === p.code && t.kind === 'limit'; })[0]; if (!tt || dtLimitHidden_(user, tt)) throw new DtError('not_found', 'Not found');
   var roleCodes = {}; Store.all('mdm.role').forEach(function (r) { roleCodes[r.code] = r; });
   var rules = (p.rules || []).map(function (r, i) {
     var lim = Number(r.limit);

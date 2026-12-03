@@ -5,19 +5,27 @@
 var PARTS_ = [
   { code: 'desk', modules: ['C4', 'X9'], tables: ['purchase.registers', 'mdm.vendor'], cols: {} },
   { code: 'receiving', modules: ['QC'], tables: ['purchase.goods_receipt', 'purchase.grn_line', 'purchase.gate_entry', 'purchase.return_note', 'purchase.return_note_line',
-      'purchase.quality_claim', 'purchase.bill_dispute', 'purchase.dispute_note', 'purchase.registers'], cols: {} },
+      'purchase.quality_claim', 'purchase.bill_dispute', 'purchase.dispute_note', 'purchase.registers'],
+    cols: { 'mdm.item': ['inspection_required', 'coa_required', 'lab_testable', 'sampling_rate_pct', 'lab_sample_qty', 'qty_tolerance_pct'] } },
   { code: 'bills', modules: ['JOB'], tables: ['purchase.supplier_bill', 'purchase.ic_bill', 'purchase.vendor_invoice', 'purchase.bill_line', 'purchase.debit_note',
       'purchase.debit_note_line', 'purchase.landed_cost', 'purchase.landed_cost_allocation', 'purchase.freight_payment', 'fin.payment', 'fin.vendor_refund',
-      'fin.allocation', 'purchase.registers'], cols: {} },
+      'fin.allocation', 'purchase.registers'],
+    cols: { 'mdm.vendor': ['payable_ledger_id', 'tds_section', 'tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'] } },
   { code: 'stores', modules: ['X1', 'WMS', 'EXP', 'SER', 'BAT'], tables: ['sales.delivery', 'sales.delivery_line', 'purchase.stock_balance', 'purchase.stock_ledger',
-      'purchase.inventory_adjustment', 'purchase.inventory_adjustment_line', 'sales.return_disposition', 'purchase.registers'], cols: {} },
+      'purchase.inventory_adjustment', 'purchase.inventory_adjustment_line', 'sales.return_disposition', 'purchase.registers'],
+    cols: { 'mdm.item': ['reorder_level', 'reorder_qty', 'safety_stock', 'is_critical', 'max_stock', 'store_temp_min_c', 'store_temp_max_c', 'store_rh_min_pct',
+      'store_rh_max_pct', 'storage_class_needed', 'hazard_class', 'odour', 'allergens', 'keep_away_from', 'light_sensitive', 'cold_chain', 'pest_sensitive', 'stack_limit',
+      'storage_note', 'tracking', 'shelf_life_days', 'retest_interval_days', 'pick_rule', 'abc_class', 'stock_count_method'] } },
   { code: 'onhand', modules: [], tables: ['purchase.stock_balance', 'purchase.stock_ledger', 'purchase.inventory_adjustment', 'purchase.inventory_adjustment_line'], cols: {} },
   { code: 'sales', modules: ['C3', 'C9', 'X10', 'X4', 'POS', 'COM', 'DMS', 'LOY', 'ECM', 'MKP', 'SUB', 'X6'], tables: ['sales.invoice', 'sales.invoice_line',
       'sales.credit_note', 'sales.credit_note_line', 'fin.receipt', 'fin.allocation', 'fin.refund_voucher', 'sales.delivery', 'sales.delivery_line',
-      'sales.return_disposition', 'mdm.customer', 'mdm.credit_group'], cols: {} },
+      'sales.return_disposition', 'mdm.customer', 'mdm.credit_group'],
+    cols: { 'mdm.customer': ['credit_limit', 'credit_group_id', 'credit_status'] } },
   { code: 'accounts', modules: ['C1', 'C2', 'C5', 'C6', 'C10', 'X2', 'X7', 'EXIM', 'LOAN', 'FUND'], tables: ['sales.invoice', 'sales.invoice_line', 'sales.credit_note',
       'sales.credit_note_line', 'fin.receipt', 'fin.allocation', 'fin.refund_voucher', 'fin.payment', 'fin.vendor_refund', 'fin.statement',
-      'mdm.customer', 'mdm.credit_group', 'mdm.vendor'], cols: {} },   // the Accounts product bills customers (credit limits) and pays vendors
+      'mdm.customer', 'mdm.credit_group', 'mdm.vendor'],
+    cols: { 'mdm.customer': ['credit_limit', 'credit_group_id', 'credit_status', 'receivable_ledger_id'],
+      'mdm.vendor': ['payable_ledger_id', 'tds_section', 'tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'] } },   // the Accounts product bills customers (credit limits) and pays vendors
   { code: 'people', modules: ['C7', 'C8', 'PRF', 'TRN', 'WFP', 'FBK'], tables: ['hr.statutory'], cols: {} },
   { code: 'work', modules: ['X5', 'X8', 'C11', 'LIC', 'TKT'], tables: [], cols: {} },
   { code: 'ops', modules: ['PRD', 'MRP', 'SVC', 'FLD', 'PRJ', 'TMS', 'RNT', 'CTR', 'FLT', 'KOT', 'RES', 'APT', 'PAT', 'ENR', 'EVT', 'FRN', 'PRP', 'CRP', 'WST'],
@@ -50,6 +58,38 @@ function dtTableHidden_(off, full) {
   if (!ps.length) return false;
   for (var i = 0; i < ps.length; i++) if (!off[ps[i]]) return false;
   return true;
+}
+// ---------------------------------------------------------------- columns and settings of a part (Drop 22 task 4)
+// A part's `cols` names columns of CORE tables (the item, the customer, the vendor) that belong to it; a column listed by several parts
+// is hidden only when every one of them is off. A save from a page (api() sets DT_PAGE_SAVE_) never changes a hidden column: Rules.check
+// keeps its old value, as for a switched-off module. Imports, jobs, the scenario runner and the DigiTrans account are never limited.
+var DT_PAGE_SAVE_ = false;
+var DT_PART_COLS_ = null;   // {table: {column: [parts]}}, built once
+/** {column: true} for the columns of a table whose parts are all off. */
+function dtPartCols_(off, full) {
+  var out = {};
+  if (!off || !Object.keys(off).length) return out;
+  if (!DT_PART_COLS_) {
+    DT_PART_COLS_ = {};
+    PARTS_.forEach(function (p) { Object.keys(p.cols || {}).forEach(function (t) { var m = DT_PART_COLS_[t] = DT_PART_COLS_[t] || {}; p.cols[t].forEach(function (c) { (m[c] = m[c] || []).push(p.code); }); }); });
+  }
+  var m = DT_PART_COLS_[full]; if (!m) return out;
+  Object.keys(m).forEach(function (c) { if (dtPartsAllOff_(off, m[c])) out[c] = true; });
+  return out;
+}
+/** Settings groups (SETTING_SPEC group, else the key's first word) by part; a group not listed is CORE. A key may name its own parts. */
+var SETTING_GROUP_PARTS_ = {
+  purchase: ['desk'], indenting: ['desk'], scoring: ['desk'], receiving: ['receiving'], sampling: ['receiving'], matching: ['bills'], jobwork: ['bills'],
+  payments: ['bills', 'accounts'], tds: ['bills', 'accounts'], stock: ['stores', 'onhand'], returns: ['sales', 'stores'],
+  sales: ['sales'], pos: ['sales'], receivables: ['sales', 'accounts'], cash: ['sales', 'accounts'], credit: ['sales', 'accounts'],
+  accounts: ['accounts'], audit: ['accounts'], budget: ['accounts'], fa: ['accounts'],
+  attendance: ['people'], leave: ['people'], payroll: ['people'], recruitment: ['people'], reviews: ['people'], hr: ['people']
+};
+var SETTING_KEY_PARTS_ = { 'export.under_lut': ['sales', 'accounts'] };   // LUT: both Sales and Accounts bill exports
+/** True when a setting (key, group) belongs to parts that are all off. */
+function dtSettingHidden_(off, key, group) {
+  if (!off || !Object.keys(off).length) return false;
+  return dtPartsAllOff_(off, SETTING_KEY_PARTS_[key] || SETTING_GROUP_PARTS_[group]);
 }
 // ---------------------------------------------------------------- hiding for the signed-in person (Drop 22 task 2)
 // Parts apply only to the person signed in (Auth.user, Auth.switchTo): Auth.context alone, used to find approvers and notice

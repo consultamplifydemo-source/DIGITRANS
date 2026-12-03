@@ -7,8 +7,10 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const dt = signInAs('digitrans.admin', '246810', '730519');
   const co = Store.all('mdm.company')[0].id;
   const mk = (name, login, roles, newPin) => signInAs(login, ok(api('users.save', { name, login, roles }, dt), 'u ' + login).tempPin, newPin);
-  const anu = mk('Anu Purchase', 'anu22u@demo.in', ['PURCHASE_EXEC', 'STOREKEEPER'], '583941');
+  const anu = mk('Anu Purchase', 'anu22u@demo.in', ['PURCHASE_EXEC', 'STOREKEEPER', 'STORE_MGR'], '583941');
   mk('Ravi Admin', 'ravi22u@demo.in', ['CLIENT_SUPER'], '583942');
+  const g5 = ok(api('items.get', {}, dt), 'taxes').taxes.find(t => t.rate === 5).id;
+  const item = ok(api('items.save', { name: 'Ghee Desk Test', base_uom: 'KGS', hsn_sac: '0405', kind: 'goods', tax_code_id: g5, rate: 100, item_category_id: Store.all('mdm.item_category')[0].id, reorder_level: 12, qty_tolerance_pct: 5 }, anu), 'item').item;
   ok(api('user.language', { lang: 'ml' }, dt), 'ml');
   ok(api('user.language', { lang: 'ml' }, anu), 'ml anu');
 
@@ -41,6 +43,20 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const after = await homeTiles();
   k.expect('after: Home lacks Receive goods, keeps Purchase orders', after.indexOf('receive') < 0 && after.indexOf('buy') >= 0, after);
   await k.shot('4-home');
+  // Drop 22 task 4: the item form follows the parts: no stock, quality or storage sections in Purchase desk; the DigiTrans account sees them
+  await p.evaluate(id => openItem(id), item.id); await k.wait(1500);
+  k.expect('desk: the item form has no reorder level (stores off)', !(await p.$('#t_reorder')));
+  k.expect('desk: the item form has no allowed extra on delivery (receiving off)', !(await p.$('#t_tol')));
+  k.expect('desk: the item form has no Stock, quality and lab section', !(await p.$('#t_coa')) && !(await p.$('#t_count')));
+  k.expect('desk: partOn says desk is on, stores off', await p.evaluate(() => partOn('desk') && !partOn('stores')));
+  k.expect('desk: the item form fits the phone', await k.fits()); await k.shot('6-item-desk');
+  await p.evaluate(() => { $('#t_name').value = 'Ghee Desk Tested'; saveItem(); }); await k.wait(1500);
+  k.expect('desk: the item saved from the page (its name changed)', Store.get('mdm.item', item.id).name === 'Ghee Desk Tested', Store.get('mdm.item', item.id).name);
+  k.expect('desk: saving the item from the page keeps its reorder level 12', Number(Store.get('mdm.item', item.id).reorder_level) === 12, Store.get('mdm.item', item.id).reorder_level);
+  await k.signIn('digitrans.admin', '730519');
+  await p.evaluate(id => openItem(id), item.id); await k.wait(1500);
+  k.expect('the DigiTrans account sees the reorder level', !!(await p.$('#t_reorder')));
+  await k.signIn('anu22u@demo.in', '583941');
 
   await k.signIn('ravi22u@demo.in', '583942');
   await k.go('modules', 1500);

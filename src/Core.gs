@@ -391,11 +391,14 @@ var Rules = {
   check: function (full, row, before, user, modulesOn, pending) {
     var t = Config.table(full), errs = [];
     var colIdx = {}; t.cols.forEach(function (c) { colIdx[c.n] = c; });
+    // Drop 22: a save from a page keeps the old value of columns whose parts are all off for the person (never imports, jobs, DigiTrans)
+    var partKeep = before && typeof DT_PAGE_SAVE_ !== 'undefined' && DT_PAGE_SAVE_ && user && user.partsOff && !user.isDigiTrans ? dtPartCols_(user.partsOff, full) : null;
     t.cols.forEach(function (c) {
       if (c.std || c.c) return;
       var v = row[c.n], empty = v === '' || v === null || v === undefined;
       var active = modulesOn[c.m] !== false;
       if (!active) { row[c.n] = before ? before[c.n] : ''; return; }  // fields of a switched-off module keep their old value
+      if (partKeep && partKeep[c.n]) { row[c.n] = before[c.n]; return; }   // Drop 22: columns of a part that is off keep theirs too
       if (empty) { if (c.r) errs.push({ field: c.n, code: 'required', message: 'msg.required' }); return; }
       if (c.s === 'encrypt') return;
       if (/^numeric|integer|smallint|bigint/.test(c.t) && isNaN(Number(v))) errs.push({ field: c.n, code: 'number', message: 'Enter a number' });
@@ -473,8 +476,9 @@ var Tx = {
         if (!prior && expectVersion !== undefined && expectVersion !== null && expectVersion !== '' && Number(expectVersion) !== Number(before.version)) throw new DtError('changed', 'msg.record_changed');
         var row = {}; Object.keys(before).forEach(function (k) { if (k !== '_row') row[k] = before[k]; });
         var diffB = {}, diffA = {};
+        var partKeep = typeof DT_PAGE_SAVE_ !== 'undefined' && DT_PAGE_SAVE_ && user && user.partsOff && !user.isDigiTrans ? dtPartCols_(user.partsOff, full) : null;   // Drop 22: not in the edit log either
         Object.keys(changes).forEach(function (k) {
-          if (['id', 'created_by', 'created_at', 'version', 'tx_id'].indexOf(k) >= 0) return;
+          if (['id', 'created_by', 'created_at', 'version', 'tx_id'].indexOf(k) >= 0 || (partKeep && partKeep[k])) return;
           if (String(before[k]) !== String(changes[k])) { diffB[k] = before[k]; diffA[k] = changes[k]; row[k] = changes[k]; }
         });
         if (!Object.keys(diffA).length) return row;

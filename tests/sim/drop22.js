@@ -1,7 +1,7 @@
 // Drop 22: products and parts (design work/drop22/editions-design.md).
 // Section 1: parts that are off are invisible to the signed-in person (tiles, actions, Help, registers, notices); the DigiTrans
 // account and lookups of other people (approvers, notice recipients) are not limited.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 500)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const co = Store.all('mdm.company')[0].id;
@@ -159,4 +159,82 @@ check('A on full: Bina has buy and order', tA.indexOf('buy') >= 0 && tA.indexOf(
 const swB = ok(api('company.switch', { id: B4.id }, bina), 'bina to B');
 const tB = (swB.tiles || ok(api('me', {}, bina), 'me B').tiles).map(x => x.a);
 check('company.switch to B gives B\'s tiles: order, no buy', tB.indexOf('order') >= 0 && tB.indexOf('buy') < 0, tB);
+
+// ---- 5. shared screens follow the parts (Task 4): a column of a hidden part is never changed by a save from a page (api()),
+// only by internal saves; Settings groups, approval limit types and department rules of hidden parts are left out
+setPartsOff([]);
+const smgr5 = addUser(dt, 'Suma Stores', 'suma22@demo.in', ['STORE_MGR']);
+const g5 = ok(api('items.get', {}, dt), 'taxes').taxes.find(t => t.rate === 5).id;
+const cat5 = Store.all('mdm.item_category')[0].id;
+const it5 = ok(api('items.save', { name: 'Ghee Parts Test', base_uom: 'KGS', hsn_sac: '0405', kind: 'goods', tax_code_id: g5, rate: 100, item_category_id: cat5,
+  reorder_level: 10, qty_tolerance_pct: 5, store_temp_max_c: 8 }, smgr5), 'item 5').item;
+const itRow = () => Store.get('mdm.item', it5.id);
+check('set-up: the item has reorder level 10, tolerance 5, 8 °C', Number(itRow().reorder_level) === 10 && Number(itRow().qty_tolerance_pct) === 5 && Number(itRow().store_temp_max_c) === 8, itRow());
+check('dtPartCols_: reorder_level hidden with stores off, qty_tolerance_pct with receiving off', typeof dtPartCols_ === 'function' && dtPartCols_({ stores: true }, 'mdm.item').reorder_level === true && !dtPartCols_({ stores: true }, 'mdm.item').qty_tolerance_pct && dtPartCols_({ receiving: true }, 'mdm.item').qty_tolerance_pct === true);
+check('dtPartCols_: nothing off, nothing hidden', typeof dtPartCols_ === 'function' && !Object.keys(dtPartCols_({}, 'mdm.item')).length);
+const dictCols = new Set(require('./dictionary.json').dd_column.slice(1).map(c => c[0] + '.' + c[1] + '.' + c[3]));
+const partColsMissing = []; PARTS_.forEach(pt => Object.keys(pt.cols || {}).forEach(t => pt.cols[t].forEach(c => { if (!dictCols.has(t + '.' + c)) partColsMissing.push(pt.code + ':' + t + '.' + c); })));
+check('every column a part names is in the dictionary', !partColsMissing.length, partColsMissing);
+check('the parts name columns of the item, customer and vendor', PARTS_.some(pt => (pt.cols['mdm.item'] || []).length) && PARTS_.some(pt => (pt.cols['mdm.customer'] || []).length) && PARTS_.some(pt => (pt.cols['mdm.vendor'] || []).length));
+setPartsOff(offBut(['desk']));
+const got5 = ok(api('items.get', { id: it5.id }, smgr5), 'get 5').item;
+const sv5 = api('items.save', Object.assign({}, got5, { name: 'Ghee Parts Tested', tax_code_id: g5, hsn_sac: '0405', reorder_level: 99, qty_tolerance_pct: 9, store_temp_max_c: 20 }), smgr5);
+check('desk: the item saves from the page', sv5.ok, sv5);
+check('desk: the name changed', itRow().name === 'Ghee Parts Tested', itRow().name);
+check('desk: reorder level kept at 10 (stores off)', Number(itRow().reorder_level) === 10, itRow().reorder_level);
+check('desk: tolerance kept at 5 (receiving off)', Number(itRow().qty_tolerance_pct) === 5, itRow().qty_tolerance_pct);
+check('desk: storage kept at 8 °C (stores off)', Number(itRow().store_temp_max_c) === 8, itRow().store_temp_max_c);
+check('the page-save mark is off after the call', typeof DT_PAGE_SAVE_ !== 'undefined' && DT_PAGE_SAVE_ === false);
+const smgrCtx = dtPartsApply_(Auth.context(Store.find('mdm.user', u => u.login === 'suma22@demo.in')[0], Store.get('mdm.company', co), ''));
+Tx.run('job_like', smgrCtx, tx => { tx.update('mdm.item', it5.id, { reorder_level: 99 }); });
+check('desk: the same through Tx.run (an import or a job) writes 99', Number(itRow().reorder_level) === 99, itRow().reorder_level);
+ok(api('items.save', Object.assign({}, ok(api('items.get', { id: it5.id }, dt), 'get dt').item, { tax_code_id: g5, hsn_sac: '0405', reorder_level: 77 }), dt), 'dt save');
+check('desk: the DigiTrans account is never limited: its page save writes 77', Number(itRow().reorder_level) === 77, itRow().reorder_level);
+// Settings groups
+const groups5 = t => [...new Set(ok(api('settings.list', {}, t), 'settings').settings.map(s => s.group))];
+const gDesk = groups5(csup);
+['stock', 'payroll', 'sampling', 'receiving', 'leave', 'audit'].forEach(g => check('desk: Settings has no ' + g + ' group', gDesk.indexOf(g) < 0, gDesk));
+['purchase', 'general', 'documents'].forEach(g => check('desk: Settings keeps the ' + g + ' group', gDesk.indexOf(g) >= 0, gDesk));
+check('desk: the DigiTrans account sees the stock group', groups5(dt).indexOf('stock') >= 0);
+const cb = Store.find('cfg.settings', x => x.key === 'count.blind' && x.company_id === co)[0];
+const r5 = api('settings.save', { key: 'count.blind', version: cb.version, value: 'no' }, csup);
+check('desk: settings.save refuses a stock setting', !r5.ok, r5);
+// Approval limits
+const types5 = t => ok(api('limits.list', {}, t), 'limits').types.map(x => x.code);
+const tDesk = types5(csup);
+check('desk: approval limits keep purchase_order and purchase_request', tDesk.indexOf('purchase_order') >= 0 && tDesk.indexOf('purchase_request') >= 0, tDesk);
+check('desk: approval limits leave out sales_discount and voucher', tDesk.indexOf('sales_discount') < 0 && tDesk.indexOf('voucher') < 0, tDesk);
+check('desk: limits.save refuses sales_discount', !api('limits.save', { code: 'sales_discount', rules: [{ level: 'L2', limit: 5 }] }, csup).ok);
+check('desk: the DigiTrans account sees every limit type', types5(dt).indexOf('sales_discount') >= 0);
+// Department rules
+const dl5 = ok(api('departments.list', {}, csup), 'depts');
+check('desk: department rules shown (requests are in desk)', dl5.rules === true, dl5.rules);
+setPartsOff(offBut(['sales', 'onhand']));
+const ds5 = ok(api('departments.list', {}, csup), 'depts sales');
+check('sales: department rules hidden', ds5.rules === false, ds5.rules);
+const dep5 = ds5.departments[0], depRow = () => Store.find('mdm.department', x => x.code === dep5.code)[0], wasAppr = depRow().head_approval || '';
+ok(api('departments.save', { code: dep5.code, version: dep5.version, name: dep5.name, head: dep5.head, approval: wasAppr === 'never' ? 'always' : 'never', above: '', categories: [], nonCatalogue: false }, csup), 'dept save');
+check('sales: a department save keeps its request rules', (depRow().head_approval || '') === wasAppr, depRow().head_approval);
+const tSales = types5(csup);
+check('sales: approval limits keep sales_discount, leave out purchase_order', tSales.indexOf('sales_discount') >= 0 && tSales.indexOf('purchase_order') < 0, tSales);
+const gSales = groups5(csup);
+check('sales: Settings keeps sales, leaves out purchase and payroll', gSales.indexOf('sales') >= 0 && gSales.indexOf('purchase') < 0 && gSales.indexOf('payroll') < 0, gSales);
+// party columns: a vendor's TDS (accounts and bills) kept in Purchase desk; a customer's credit limit written in the Accounts product
+const both5 = addUser(dt, 'Vinu Vendor Accounts', 'vinu22@demo.in', ['ACC_MGR', 'PURCHASE_EXEC', 'SALES_MGR']);
+setPartsOff([]);
+const vp5 = ok(api('parties.save', party({ name: 'Parts Vendor Supplies', phone: '9447005001', customer: true, vendor: true }), dt), 'vendor 5');
+const vpId = vp5.id || vp5.partyId || (vp5.party && vp5.party.id);
+const tds5 = Store.find('mdm.tax_code', t => t.kind === 'tds');
+ok(editParty(both5, vpId, b => { b.vendor.tds_tax_code_id = tds5[0].id; }), 'tds set');
+const venRow = () => Store.find('mdm.vendor', x => x.party_id === vpId)[0], cusRow = () => Store.find('mdm.customer', x => x.party_id === vpId)[0];
+check('set-up: the vendor has TDS code 1', venRow().tds_tax_code_id === tds5[0].id);
+setPartsOff(offBut(['desk']));
+const e5 = editParty(both5, vpId, b => { b.vendor.tds_tax_code_id = tds5[1].id; b.vendor.vendor_category = 'service_provider'; });
+check('desk: the party saves', e5.ok, e5);
+check('desk: the vendor TDS code kept (accounts and bills off)', venRow().tds_tax_code_id === tds5[0].id, venRow().tds_tax_code_id);
+check('desk: the vendor category changed', venRow().vendor_category === 'service_provider', venRow().vendor_category);
+setPartsOff(offBut(['accounts']));
+ok(editParty(both5, vpId, b => { b.customer.credit_limit = 12345; }), 'credit accounts');
+check('accounts: a customer credit limit is written (credit is in sales and accounts)', Number(cusRow().credit_limit) === 12345, cusRow().credit_limit);
+setPartsOff([]);
 done();
