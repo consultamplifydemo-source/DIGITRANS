@@ -817,10 +817,11 @@ function dtInvoicePost_(tx, user, h, calc) {
 
 // ---------------------------------------------------------------- Drop 22: the direct sales bill
 /**
- * A bill typed with its customer, lines and GST, with no order and no delivery: offered only while Stores and Stock on hand are both
- * off for the person (the Accounts product; the DigiTrans account keeps every part, so it never has it). It never moves stock.
+ * A bill typed with its customer, lines and GST, with no order and no delivery: offered only while the company has Stores and Stock on
+ * hand both off (the Accounts product). It follows the company, not the person, so the DigiTrans account (never limited by parts) can bill
+ * in such a company and cannot in one that keeps stock. It never moves stock, and a credit note on it takes no goods back into stock.
  */
-function dtDirectBillOn_(user) { return !dtUserPartOn_(user, 'stores') && !dtUserPartOn_(user, 'onhand'); }
+function dtDirectBillOn_(user) { return !dtPartOn_(user.companyId, 'stores') && !dtPartOn_(user.companyId, 'onhand'); }
 function dtDirectBillGate_(user) { if (!dtDirectBillOn_(user)) throw new DtError('invalid', 'bl.direct_stock'); }
 /** invoices.directLookups {probe}: customers and items for the form; probe only says it is offered (no reads). */
 function apiInvoiceDirectLookups_(p, user) {
@@ -869,7 +870,7 @@ function apiInvoiceDirect_(p, user) {
     var hasAmt = l.amount !== undefined && l.amount !== null && l.amount !== '';
     var amt = hasAmt ? Ledger.r2(l.amount) : Ledger.r2(qty * rate * (1 - disc / 100));
     if (!(amt > 0)) { errs.push({ field: f, message: it.name + ': enter a price above 0' }); return; }
-    var g = dtLineTax_(amt, inclusive, t.tc, intra, zero), full = hasAmt ? g.taxable : dtLineTax_(Ledger.r2(qty * rate), inclusive, t.tc, intra, zero).taxable;
+    var g = dtLineTax_(amt, inclusive, t.tc, intra, zero), full = rate > 0 ? Math.max(g.taxable, dtLineTax_(Ledger.r2(qty * rate), inclusive, t.tc, intra, zero).taxable) : g.taxable;   // the rate before discount, for the printed bill
     var pr = dtPriceRow_(user, cust, it, qty, dtNum_(t.tc.gst_rate) + dtNum_(t.tc.cess_rate), un.uom, un.factor);
     if (pr && pr.mrp != null && (g.taxable + g.total) / qty > pr.mrp + 0.005)
       { errs.push({ field: f, message: it.name + ': ₹' + ((g.taxable + g.total) / qty).toFixed(2) + ' with GST is above the MRP of ₹' + pr.mrp.toFixed(2) }); return; }

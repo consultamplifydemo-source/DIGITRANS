@@ -1978,7 +1978,7 @@ PAGES.bills = function () {
     searchBar('bq', 'findType(loadBills)') +
     '<div class="chips" role="group"><button class="' + (S.bOver ? '' : 'on') + '" onclick="S.bOver=false;PAGES.bills()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.bOver ? 'on' : '') + '" onclick="S.bOver=true;PAGES.bills()">' + ms('schedule', 'font-size:20px') + esc(T('bl.overdue', 'Overdue')) + '</button></div>' +
     archToggle('bArch', 'loadBills()') + '<div class="card list" id="blist"></div></main>';
-  if (!partOn('stores') && !partOn('onhand')) { $('#bpend').innerHTML = ''; quietCall('invoices.directLookups', { probe: true }, function () { if ($('#bpend')) $('#bpend').outerHTML = '<button class="btn" id="dbNew" onclick="dbOpen()">' + ms('add_circle') + esc(T('bl.direct_new', 'New bill without an order')) + '</button>'; }); }   /* Drop 22: Accounts bills without orders */
+  if (S.me.directBill) { $('#bpend').innerHTML = '';   /* follows the company's parts, so the DigiTrans account sees it too */ quietCall('invoices.directLookups', { probe: true }, function () { if ($('#bpend')) $('#bpend').outerHTML = '<button class="btn" id="dbNew" onclick="dbOpen()">' + ms('add_circle') + esc(T('bl.direct_new', 'New bill without an order')) + '</button>'; }); }   /* Drop 22: Accounts bills without orders */
   else if (S.me.tiles.some(function (t) { return t.a === 'bill'; })) call('invoices.pending', {}, function (rows) {
     $('#bpend').innerHTML = '<b class="row">' + ms('pending_actions') + esc(I('waiting').caption) + '</b>' + (rows.length ? rows.map(function (o) {
       return '<div class="item">' + ms('receipt', 'color:#5B2C83') + '<span class="grow"><b>' + esc(o.customer) + '</b><br><span class="muted">' + esc(o.no) + '</span><br>' + stChip(o.status) + '</span>' +
@@ -2013,6 +2013,7 @@ function saveDirectBill() {
   var lines = S.ordLines.map(function (l) {
     var c = lineCalc(l), p = zeroRated() ? 0 : (Number(c.it.gst) || 0) + (Number(c.it.cess) || 0), x = { itemId: l.item_id, qty: l.qty, uom: c.su.uom, description: l.description || '', rate: 0, discount: 0 };
     if (l.amount != null) x.amount = l.amount; else if (l.price != null) x.rate = l.price; else { x.rate = r4((Number(c.su.rate) || 0) * (S.ordInc ? 1 + p / 100 : 1)); x.discount = l.manual_discount_pct || 0; }
+    x.amount = c.amount;   /* the line total the screen shows, so the bill equals it to the paisa */
     return x;
   });
   call('invoices.direct', { customerId: v('db_cust'), date: v('db_date'), taxInclusive: !!S.ordInc, lines: lines }, function (r) { toast(r.no + ' · ' + T('msg.saved', 'Saved'), 'receipt_long'); S.ordLines = []; openBill(r.id); });

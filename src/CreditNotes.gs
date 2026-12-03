@@ -87,7 +87,7 @@ function apiCreditSave_(p, user) {
     if (priceOnly && q > dtNum_(il.qty) + 1e-9) errs.push({ field: 'qty_' + i, message: (il.description || it.name) + ': only ' + dtNum_(il.qty) + ' on the bill' });
     if (!(r > 0)) errs.push({ field: 'rate_' + i, message: (il.description || it.name) + ': enter ' + (priceOnly ? 'the reduction per unit' : 'the rate') });
     if (r > billRate + 0.005) errs.push({ field: 'rate_' + i, message: (il.description || it.name) + ': more than the billed rate ₹' + billRate });
-    var back = p.reason_kind === 'goods_return' && stockOn && dtBool_(it.is_stocked);
+    var back = p.reason_kind === 'goods_return' && stockOn && dtBool_(it.is_stocked) && !!inv.sales_order_id;   // Drop 22: a direct bill moved no stock, so nothing comes back into it
     return { il: il, it: it, q: q, r: r, back: back };
   }).filter(Boolean);
   if (!lines.length) errs.push({ field: 'lines', message: 'Enter at least one line' });

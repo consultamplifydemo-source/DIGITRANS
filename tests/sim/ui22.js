@@ -81,6 +81,8 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await k.signIn('lata22u@demo.in', '583943');
   await k.go('bills', 1500);
   k.expect('full system: no New bill without an order on Bills', !(await p.$('#dbNew')));
+  await k.signIn('digitrans.admin', '730519'); await k.go('bills', 1500);
+  k.expect('full system: no New bill without an order for the DigiTrans account either', !(await p.$('#dbNew')));
   ok(api('parts.apply', { product: 'accounts', reason: 'Accounts only' }, dt), 'accounts product');
   await k.signIn('lata22u@demo.in', '583943');
   await k.go('bills', 1500);
@@ -102,6 +104,8 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   k.expect('its line carries the description', (Store.find('sales.invoice_line', l => l.invoice_id === dinv.id)[0] || {}).description === 'Ghee for the bakery');
   k.expect('the bill opens after saving', await p.evaluate(() => S.page === 'billView'));
   k.expect('the bill fits the phone', await k.fits()); await k.shot('9-direct-bill-made');
+  await k.signIn('digitrans.admin', '730519'); await k.go('bills', 1500);
+  k.expect('accounts: the DigiTrans account sees New bill without an order (the company keeps no stock)', !!(await p.$('#dbNew')));
   ok(api('parts.apply', { product: 'full', reason: 'back' }, dt), 'full again');
   await k.signIn('ravi22u@demo.in', '583942');
   await k.go('modules', 1500);
