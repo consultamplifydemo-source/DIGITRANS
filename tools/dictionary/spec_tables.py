@@ -1382,6 +1382,13 @@ t("purchase","quick_purchase","Spot or emergency purchase","D4","C4",True,True,"
  "review_note|text||||||What happened and what would prevent a repeat",
  "vendor_flagged|boolean||||||The shop was flagged for registration as a vendor",
  "bill_reminded_at|timestamptz||||||When the buyer and approver were reminded that no bill is in yet (once)",
+ "accounted_by|uuid||mdm.user||||Accounts, who recorded the bill (never the buyer or the person who entered it)",
+ "accounted_at|timestamptz||||||",
+ "account_note|text||||||Accounts' note on the bill",
+ "bank_account_id|uuid||mdm.bank_account||||The bank or cash account the company paid the shop from, or repaid the buyer from",
+ "repay_reason|text||||||Why an emergency the approver turned down is repaid all the same",
+ "repay_journal_id|uuid||fin.journal_entry||||The repayment by bank, or the payroll that repaid it",
+ "payslip_id|uuid||hr.payslip||||Repaid with this salary",
 ], unique="company_id,qp_no")
 t("purchase","quick_purchase_line","Spot or emergency purchase line","D4","C4",True,True,"none","","branch",False,[
  "quick_purchase_id|uuid|Y|purchase.quick_purchase||||",
@@ -1400,6 +1407,7 @@ t("purchase","quick_purchase_line","Spot or emergency purchase line","D4","C4",T
  "taken_back_at|timestamptz||||||",
  "taken_back_loc_id|uuid||mdm.location||||",
  "ledger_id|uuid||mdm.ledger||||The ledger Accounts booked the cost to; a take-back credits it",
+ "cost|numeric(18,2)||||||What Accounts booked for the line: its value, with its share of GST when no input credit is taken",
 ])
 t("purchase","vendor_invoice","Invoice uploaded by a vendor","D2","C4",True,True,"none","","branch",False,[
  "vendor_party_id|uuid|Y|mdm.vendor||||",

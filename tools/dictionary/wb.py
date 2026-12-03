@@ -6734,6 +6734,11 @@ UI_TEXT = [
  ("field.serials", "Serial numbers", "क्रम संख्याएँ", "സീരിയൽ നമ്പറുകൾ"),
  ("field.holder_user_id", "Held by", "के पास है", "കൈവശമുള്ളയാൾ"),
  ("field.taken_back_at", "Taken back at", "वापस लेने का समय", "തിരികെ എടുത്ത സമയം"),
+ ("field.accounted_by", "Recorded by Accounts", "लेखा में दर्ज करने वाले", "അക്കൗണ്ട്സിൽ രേഖപ്പെടുത്തിയത്"),
+ ("field.accounted_at", "Recorded by Accounts at", "लेखा में दर्ज करने का समय", "അക്കൗണ്ട്സിൽ രേഖപ്പെടുത്തിയ സമയം"),
+ ("field.account_note", "Accounts' note", "लेखा की टिप्पणी", "അക്കൗണ്ട്സിന്റെ കുറിപ്പ്"),
+ ("field.repay_reason", "Why it is repaid though turned down", "अस्वीकृत होने पर भी क्यों चुकाया", "നിരസിച്ചിട്ടും തിരികെ നൽകുന്നത് എന്തുകൊണ്ട്"),
+ ("qb.purchases_repaid", "Purchases repaid", "खरीद की राशि लौटाई गई", "തിരികെ നൽകിയ വാങ്ങലുകൾ"),
 ]
 
 # ---------------- write workbook ----------------

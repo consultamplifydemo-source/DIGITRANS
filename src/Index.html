@@ -8950,6 +8950,7 @@ function paySlipView(x) {
     '<div class="form2"><div><b>' + esc(T('field.earnings', 'Earnings')) + '</b><div class="list">' + earn + '<div class="item"><b class="grow">' + esc(pT('gross', 'Gross pay')) + '</b><b>' + esc(pMoney(d.gross)) + '</b></div></div></div>' +
     '<div><b>' + esc(pT('deductions', 'Deductions')) + '</b><div class="list">' + (d.deductions || []).map(function (k) { return line(k.name, k.amount); }).join('') + '<div class="item"><b class="grow">' + esc(pT('deductions', 'Deductions')) + '</b><b>' + esc(pMoney(d.totalDeductions)) + '</b></div></div></div></div>' +
     (d.claims && Number(d.claims.amount) ? '<div class="list">' + line(T('ecl.reimbursed', 'Expense claims repaid') + ' · ' + (d.claims.nos || []).join(', '), d.claims.amount) + '</div>' : '') +
+    (d.purchases && Number(d.purchases.amount) ? '<div class="list">' + line(T('qb.purchases_repaid', 'Purchases repaid') + ' · ' + (d.purchases.nos || []).join(', '), d.purchases.amount) + '</div>' : '') +
     '<div class="banner good"><b class="grow big">' + esc(pT('net', 'Net pay')) + '</b><b class="big">' + esc(pMoney(d.net)) + '</b></div>' +
     (erl.length ? '<b>' + esc(T('msg.employer_part', 'Employer contributions — not deducted from your pay')) + '</b><div class="list">' + erl.map(function (k) { return line(k[0], k[1]); }).join('') + '</div>' : '') +
     (d.wages && d.wages.deemed ? '<span class="muted">' + esc(T('msg.deemed_wages', 'Wages for PF include allowances above half of pay (Labour Codes):') + ' ' + pMoney(d.wages.deemed)) + '</span>' : '') +

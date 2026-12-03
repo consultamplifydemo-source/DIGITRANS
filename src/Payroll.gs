@@ -373,7 +373,9 @@ function dtPayCalc_(emp, ctx) {
   var totalDed = 0; deductions.forEach(function (x) { totalDed += x.amount; });
   // Drop 10.2.1: approved expense claims repaid with the salary, outside the pay (no tax, PF or ESI)
   var claims = typeof dtEclForPay_ === 'function' ? dtEclForPay_(emp) : { ids: [], nos: [], amount: 0 };
-  var net = grossAll - totalDed + claims.amount;
+  // Drop 23: spot and emergency purchases the employee paid for, repaid with the salary the same way
+  var purchases = typeof dtQuickForPay_ === 'function' ? dtQuickForPay_(emp) : { ids: [], nos: [], amount: 0 };
+  var net = grossAll - totalDed + claims.amount + purchases.amount;
   if (net < 0) warnings.push('Deductions are more than the pay');
   var prev = hist.filter(function (h) { return h.run.run_kind === 'regular'; }).pop();
   var vp = dtPayNum_(user, 'pay.variance_pct', 25);
@@ -388,7 +390,7 @@ function dtPayCalc_(emp, ctx) {
     arrears: arrears, arrearsFor: arrearsFor, encash: { ids: enc.map(function (l) { return l.id; }), days: encDays, amount: encAmt },
     gross: grossAll, taxable: dtR0_(taxable + otAmt), ptGross: ptGross,
     wages: { inWages: dtR0_(inWages), excluded: dtR0_(excl), deemed: dtR0_(deemed), codeWages: codeWages, outside: dtR0_(otherPay) },
-    pf: pf, esi: esi, pt: pt, tax: tax, loans: loans, facilities: facilities, deductions: deductions, totalDeductions: dtR0_(totalDed), claims: claims, net: dtR2_(net),
+    pf: pf, esi: esi, pt: pt, tax: tax, loans: loans, facilities: facilities, deductions: deductions, totalDeductions: dtR0_(totalDed), claims: claims, purchases: purchases, net: dtR2_(net),
     employer: { pf: pf.employer, eps: pf.eps, edli: pf.edli, admin: pf.admin, esi: esi.employer, total: dtR0_(employerTotal) },
     structureIds: Object.keys(usedSal), suspended: susp > 0, warnings: warnings
   };
@@ -537,6 +539,7 @@ function apiPayPost_(p, user) {
     (d.loans || []).forEach(function (l) { if (l.amount) lines.push({ ledger_id: l.kind === 'recovery' ? L.employee_recoveries : L.employee_advances, credit: l.amount, employee_id: s.row.employee_id, line_narration: 'Recovered: ' + l.purpose }); });
     (d.facilities || []).forEach(function (f) { t.rec += dtNum_(f.amount); });
     if (d.claims && dtNum_(d.claims.amount)) lines.push({ ledger_id: dtPayLedger_(user, 'ledger.claims_payable'), debit: dtNum_(d.claims.amount), employee_id: s.row.employee_id, line_narration: 'Expense claims repaid ' + (d.claims.nos || []).join(', ') });
+    if (d.purchases && dtNum_(d.purchases.amount)) lines.push({ ledger_id: dtPayLedger_(user, 'ledger.employee_purchases'), debit: dtNum_(d.purchases.amount), employee_id: s.row.employee_id, line_narration: 'Purchases repaid ' + (d.purchases.nos || []).join(', ') });   // Drop 23
     if (dtNum_(d.net)) lines.push({ ledger_id: L.salaries_payable, credit: dtNum_(d.net), employee_id: s.row.employee_id, line_narration: 'Net pay ' + d.emp.code });
   });
   var date = dtYmdDate_(range.to), je;
@@ -558,6 +561,7 @@ function apiPayPost_(p, user) {
       (d.ot && d.ot.ids || []).forEach(function (id) { tx.update('hr.overtime_record', id, { payslip_id: s.row.id }); });
       if (d.ff && typeof dtExitOnPost_ === 'function') dtExitOnPost_(tx, user, r, s.row, d);
       if (typeof dtEclPaid_ === 'function') dtEclPaid_(tx, d, s.row.id, date, je.id);
+      if (typeof dtQuickPaid_ === 'function') dtQuickPaid_(tx, d, s.row.id, date, je.id);   // Drop 23
       if (typeof dtAwPaid_ === 'function') dtAwPaid_(tx, d, s.row.id);   // Drop 20.7
     });
     // the month's attendance is closed for payroll: later corrections are paid or recovered as arrears
@@ -711,6 +715,7 @@ function dtPayslipHtml_(v) {
     '<div class="g"><div><h2>Earnings</h2><table>' + rows(earn) + '<tr class="t"><td>Gross pay</td><td class="r">' + dtMoney_(d.gross) + '</td></tr></table></div>' +
     '<div><h2>Deductions</h2><table>' + rows(ded) + '<tr class="t"><td>Total deductions</td><td class="r">' + dtMoney_(d.totalDeductions) + '</td></tr></table></div></div>' +
     (d.claims && dtNum_(d.claims.amount) ? '<h2>Expense claims repaid — not part of your pay</h2><table>' + rows([[(d.claims.nos || []).join(', '), d.claims.amount]]) + '</table>' : '') +
+    (d.purchases && dtNum_(d.purchases.amount) ? '<h2>Purchases repaid — not part of your pay</h2><table>' + rows([[(d.purchases.nos || []).join(', '), d.purchases.amount]]) + '</table>' : '') +
     '<div class="net">Net pay ' + dtMoney_(d.net) + '</div>' +
     (erRows.length ? '<h2>Employer contributions — not deducted from your pay</h2><table>' + rows(erRows) + '</table>' : '') +
     (d.wages && d.wages.deemed ? '<div class="m">Wages for PF and gratuity include ' + dtMoney_(d.wages.deemed) + ' of allowances above half of pay (Labour Codes).</div>' : '') +

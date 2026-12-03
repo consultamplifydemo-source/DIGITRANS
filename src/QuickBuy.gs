@@ -6,7 +6,8 @@
  * Constants and functions only: Apps Script loads the files in name order (tests/sim/loadorder.js).
  * This file so far: the action map, quick.list (task 1 of the plan), raising and approving (task 2: quick.approvers, quick.save,
  * quick.withdraw, QUICK_SOURCE_ for Approvals), the bill, the 24-hour rule and the block (task 3: quick.bill, quick.unblock, quick.file,
- * dtQuickBlocked_, dtQuickNightly_); the store entry and holders (task 4: quick.toStore, quick.store, quick.takeBack); Accounts and the review come with the next tasks.
+ * dtQuickBlocked_, dtQuickNightly_); the store entry and holders (task 4: quick.toStore, quick.store, quick.takeBack); Accounts (task 5: quick.account,
+ * quick.repay, dtQuickForPay_ and dtQuickPaid_ for payroll); the review comes with the next task.
  */
 var QUICK_ACTIONS = {
   'quick.list': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickList_(p, u); } },
@@ -18,19 +19,22 @@ var QUICK_ACTIONS = {
   'quick.file': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickFile_(p, u); } },
   'quick.toStore': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickToStore_(p, u); } },
   'quick.store': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickStore_(p, u); } },
-  'quick.takeBack': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickTakeBack_(p, u); } }
+  'quick.takeBack': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickTakeBack_(p, u); } },
+  'quick.account': { p: 'purchase.quick_purchase.account', fn: function (p, u) { return apiQuickAccount_(p, u); } },
+  'quick.repay': { p: 'purchase.quick_purchase.account', fn: function (p, u) { return apiQuickRepay_(p, u); } }
 };
 /** One row of a list. */
 function dtQuickOut_(r) {
   return { id: r.id, qp_no: r.qp_no, kind: r.kind, status: r.status, buyer_user_id: r.buyer_user_id, buyer: dtUserName_(r.buyer_user_id),
     entered_by: r.entered_by || '', approver_user_id: r.approver_user_id, approver: dtUserName_(r.approver_user_id), purpose_kind: r.purpose_kind, reason: r.reason || '',
     vehicle: r.vehicle || '', est_amount: dtNum_(r.est_amount), amount: dtNum_(r.amount), paid_by: r.paid_by || '', late: dtBool_(r.late), blocked: dtBool_(r.blocked),
-    bill_no: r.bill_no || '', shop_name: r.shop_name || '', review_due: r.review_due ? dtYmd_(r.review_due) : '', created_at: r.created_at };
+    bill_no: r.bill_no || '', shop_name: r.shop_name || '', review_due: r.review_due ? dtYmd_(r.review_due) : '', created_at: r.created_at,
+    repay_way: r.repay_way || '', repaid: !!r.repaid_at };
 }
 /**
  * quick.list {mine?, status?, kind?}: the rows the person may see. Their own (as buyer, or entered by them), those they are the
  * approver of, for the store (`purchase.quick_purchase.store`) those waiting for the store entry (bought), for Accounts
- * (`purchase.quick_purchase.account`) those waiting for the bill to be dealt with (stored). Holders of `purchase.quick_purchase.approve`
+ * (`purchase.quick_purchase.account`) those waiting for the bill to be dealt with (stored) or the buyer to be repaid (accounted, paid by the employee). Holders of `purchase.quick_purchase.approve`
  * (Purchase head, owner, General Manager) see all. `mine` keeps only the person's own. Newest first, at most 500.
  */
 function apiQuickList_(p, user) {
@@ -43,7 +47,7 @@ function apiQuickList_(p, user) {
     if (all) return true;
     if (r.buyer_user_id === user.id || r.entered_by === user.id) return true;
     if (p.mine) return false;
-    return r.approver_user_id === user.id || (store && r.status === 'bought') || (acct && r.status === 'stored');
+    return r.approver_user_id === user.id || (store && r.status === 'bought') || (acct && (r.status === 'stored' || (r.status === 'accounted' && r.paid_by === 'employee' && !r.repay_way)));
   });
   rows.sort(function (a, b) { return String(b.qp_no).localeCompare(String(a.qp_no)); });
   return { rows: rows.slice(0, 500).map(dtQuickOut_) };
@@ -501,16 +505,199 @@ function apiQuickTakeBack_(p, user) {
   var loc = Store.get('mdm.location', p.locId);
   if (!loc || loc.company_id !== user.companyId || !dtBool_(loc.holds_stock) || loc.status === 'inactive') throw new DtError('invalid', 'invalid', [{ field: 'locId', message: 'Pick the store it goes into' }]);
   if (!l.ledger_id) throw new DtError('invalid', 'Accounts have not booked this line to a ledger yet');
-  var qty = dtNum_(l.qty), rate = dtNum_(l.rate);
+  var f = dtUomFactor_(item, l.uom_code);
+  if (!f) throw new DtError('invalid', 'invalid', [{ field: 'uom', message: item.name + ' has no unit ' + l.uom_code + ': add the unit to the item (Items › Units) first' }]);
+  // the quantity in the item's stock unit; the value is what Accounts booked for the line (its cost), so the expense nets to nil
+  var qty = Ledger.r2(dtNum_(l.qty) * f * 10000) / 10000, cost = l.cost !== '' && l.cost != null ? dtNum_(l.cost) : Ledger.r2(dtNum_(l.qty) * dtNum_(l.rate)), rate = qty ? cost / qty : 0;
   Tx.run('quick_takeback', user, function (tx) {
     var cur = Store.get('purchase.quick_purchase_line', l.id), date = dtDay_();
     if (cur.taken_back_at) throw new DtError('invalid', 'These goods were taken back already');
     var mv = Stock.move(tx, user, [{ movement_type: 'receipt', date: date, item_id: item.id, location_id: loc.id, qty_in: qty, qty_out: 0, unit_cost: rate, source_table: 'purchase.quick_purchase_line', source_id: l.id }])[0];
-    var value = Ledger.r2(Math.abs(dtNum_(mv.value)) || qty * rate);
+    var value = Ledger.r2(Math.abs(dtNum_(mv.value)) || cost);
     if (value > 0) Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.quick_purchase_line', sourceId: l.id, module: 'X1', narration: 'Taken back into the store from ' + q.qp_no,
       lines: [{ ledger_id: dtStockLedger_(user, item), debit: value, line_narration: 'Goods back in stock' }, { ledger_id: cur.ledger_id, credit: value }] });
     tx.update('purchase.quick_purchase_line', l.id, { taken_back_at: new Date(), taken_back_loc_id: loc.id });
     tx.log('purchase.quick_purchase', q.id, 'receive', 'Taken back into ' + loc.name + ': ' + qty + ' ' + (cur.description || item.name));
   });
   return { id: l.id, taken_back: true };
+}
+
+// ---------------------------------------------------------------- Task 5: Accounts record, pay and repay
+/** Is the purchase settled: paid by the company (on recording), or the buyer repaid. */
+function dtQuickSettled_(q) { return (q.paid_by === 'company' && !!q.journal_entry_id) || !!q.repaid_at; }
+/** The status after a payment or repayment (or, task 6, a review): closed once stored, recorded, settled and, for an emergency, reviewed. */
+function dtQuickNextStatus_(q) {
+  if (['accounted', 'closed'].indexOf(q.status) < 0) return q.status;
+  return dtQuickSettled_(q) && (q.kind === 'spot' || !!q.reviewed_at) ? 'closed' : 'accounted';
+}
+/** The GST tax code nearest to a rate in % (the bill gives only the amount of GST). */
+function dtQuickTaxCode_(pct) {
+  var best = null;
+  Store.find('mdm.tax_code', function (t) { return t.kind === 'gst' && dtNum_(t.gst_rate) > 0 && !t.deleted_at; }).forEach(function (t) {
+    var d = Math.abs(dtNum_(t.gst_rate) - pct); if (!best || d < best.d) best = { d: d, t: t };
+  });
+  return best ? best.t : null;
+}
+/** The employee record of a user (for payroll and the journal's employee), or null. */
+function dtQuickEmp_(userId) { var u = Store.get('mdm.user', userId); return u && u.employee_id ? Store.get('mdm.employee', u.employee_id) : null; }
+/**
+ * The journal of a stored purchase. Per line: Dr its ledger (asked for in ledgerByLine; else an employee asset of a capital-class
+ * category goes to ledger.capital_goods, an item to its expense ledger (item, then category), free text to ledger.purchase_expense)
+ * at its value, with its share of the bill's GST (shared by value) when no input credit is taken: the shop gave no GSTIN, or the
+ * item's category has its credit blocked. Input GST otherwise: CGST and SGST when the shop is in our state, else IGST, with the
+ * shop's GSTIN on the tax line (so the bill is in the input-GST list and is matched with GSTR-2B). A paisa difference to the bill
+ * total goes to round off. Cr owed to employees for purchases (paid by the employee) or the bank or cash account (by the company).
+ */
+function dtQuickAccountPlan_(user, q, lines, ledgerByLine, bank, errs) {
+  var T = 0, G = Ledger.r2(dtNum_(q.gst_amount)), A = Ledger.r2(dtNum_(q.amount)), gstin = String(q.shop_gstin || '');
+  var vals = lines.map(function (l) { var v = Ledger.r2(dtNum_(l.qty) * dtNum_(l.rate)); T = Ledger.r2(T + v); return v; });
+  var pct = T > 0 ? Ledger.r2(G / T * 100) : 0, tc = G > 0 ? dtQuickTaxCode_(pct) : null, ours = dtBranchState_(user), intra = gstin.slice(0, 2) === ours, left = G;
+  var jl = [], lineCh = [], given = ledgerByLine || {};
+  lines.forEach(function (l, i) {
+    var item = l.item_id ? Store.get('mdm.item', l.item_id) : null, share = i === lines.length - 1 ? Ledger.r2(left) : (T > 0 ? Ledger.r2(G * vals[i] / T) : 0);
+    left = Ledger.r2(left - share);
+    var led = '';
+    if (given[l.id]) {
+      var g = Store.get('mdm.ledger', given[l.id]);
+      var okType = g && (g.ledger_type === 'general' || g.id === Config.setting(user.companyId, 'ledger.capital_goods', ''));
+      if (!g || g.company_id !== user.companyId || g.deleted_at || g.status === 'inactive' || !okType)
+        errs.push({ field: 'lines[' + i + '].ledgerId', message: 'Pick an expense or asset ledger' });
+      else led = g.id;
+    } else if (item && l.outcome === 'asset' && dtPurchaseClass_(item.item_category_id) === 'capital') led = Ledger.setting(user, 'ledger.capital_goods');
+    else if (item) led = dtExpenseLedger_(user, item);
+    else led = Ledger.setting(user, 'ledger.purchase_expense');
+    var blocked = item && dtBool_(dtCategoryField_(item.item_category_id, 'itc_blocked')), credit = !!gstin && share > 0 && !blocked && !!tc;
+    var cost = Ledger.r2(vals[i] + (credit ? 0 : share)), text = String(l.description || (item ? item.name : '')) + ' · ' + q.qp_no;
+    jl.push({ ledger_id: led, debit: cost, line_narration: text });
+    if (credit) {
+      var t = { tax_code_id: tc.id, taxable_value: vals[i], place_of_supply: ours, party_gstin: gstin, hsn_sac: item ? String(item.hsn_sac || '') : '', reverse_charge: false, direction: 'input' };
+      if (intra) {
+        var c = Ledger.r2(share / 2);
+        jl.push({ ledger_id: Ledger.setting(user, 'ledger.cgst_input'), debit: c, tax: Object.assign({ component: 'cgst', rate: dtNum_(tc.gst_rate) / 2 }, t) });
+        jl.push({ ledger_id: Ledger.setting(user, 'ledger.sgst_input'), debit: Ledger.r2(share - c), tax: Object.assign({ component: 'sgst', rate: dtNum_(tc.gst_rate) / 2 }, t) });
+      } else jl.push({ ledger_id: Ledger.setting(user, 'ledger.igst_input'), debit: share, tax: Object.assign({ component: 'igst', rate: dtNum_(tc.gst_rate) }, t) });
+    }
+    lineCh.push({ id: l.id, ch: { ledger_id: led, cost: cost, tax_code_id: credit ? tc.id : (l.tax_code_id || '') } });
+  });
+  var diff = Ledger.r2(A - T - G);
+  if (diff) jl.push({ ledger_id: Ledger.setting(user, 'ledger.round_off'), debit: diff > 0 ? diff : 0, credit: diff < 0 ? -diff : 0, line_narration: 'Round off' });
+  var emp = dtQuickEmp_(q.buyer_user_id);
+  if (q.paid_by === 'company') jl.push({ ledger_id: bank ? bank.ledger_id : '', credit: A, line_narration: 'Paid to ' + q.shop_name + ', bill ' + q.bill_no });
+  else jl.push({ ledger_id: Ledger.setting(user, 'ledger.employee_purchases'), credit: A, employee_id: emp ? emp.id : '', line_narration: 'Owed to ' + dtUserName_(q.buyer_user_id) + ' for ' + q.qp_no });
+  return { lines: jl, lineCh: lineCh };
+}
+/** A bank or cash account of the company, or null. */
+function dtQuickBank_(user, id) { var b = id ? Store.get('mdm.bank_account', id) : null; return b && b.company_id === user.companyId && !b.deleted_at && b.ledger_id ? b : null; }
+/** Refuse cash above the day's limit to one payee (Income Tax s.40A(3)). */
+function dtQuickCashOk_(user, bank, amount, errs) {
+  if (bank && bank.account_kind === 'cash') {
+    var limit = dtPSetting_(user, 'cash.payment_limit', 10000);
+    if (amount > limit) errs.push({ field: 'bankAccountId', message: 'Cash above ₹' + limit.toLocaleString('en-IN') + ' to one person in a day is not allowed as an expense (Income Tax s.40A(3)): pay by bank' });
+  }
+}
+/**
+ * quick.account {id, ledgerByLine?: {lineId: ledgerId}, bankAccountId? (needed when the company paid), note?} → {id, status}.
+ * Accounts record the bill of a purchase the store has entered (status stored): one journal (dtQuickAccountPlan_), dated today with
+ * the bill's date as its document date; each line keeps the ledger and the cost booked (a take-back credits them). Paid by the
+ * company: the shop is paid from the account picked, so a spot is closed at once and an emergency waits for its review. Never by the
+ * buyer or the person who entered the purchase. An emergency the approver turned down and the company paid needs a reason.
+ */
+function apiQuickAccount_(p, user) {
+  var q = Store.get('purchase.quick_purchase', p.id);
+  if (!q || q.company_id !== user.companyId || q.deleted_at) throw new DtError('not_found', 'Not found');
+  if (q.status !== 'stored') throw new DtError('invalid', ['asked', 'approved', 'bought'].indexOf(q.status) >= 0 ? 'The store must record it first: Accounts act after the store entry' : 'Accounts have recorded this already');
+  if (q.buyer_user_id === user.id || q.entered_by === user.id) throw new DtError('no_access', 'Someone else in Accounts records your own purchase');
+  var errs = [], bank = null, note = String(p.note || '').trim(), reason = String(p.reason || '').trim();
+  if (q.paid_by === 'company') {
+    bank = dtQuickBank_(user, p.bankAccountId);
+    if (!bank) errs.push({ field: 'bankAccountId', message: 'Pick the bank or cash account the shop was paid from' });
+    dtQuickCashOk_(user, bank, dtNum_(q.amount), errs);
+    if (q.decision === 'turned_down' && !reason) errs.push({ field: 'reason', message: 'The approver turned this down: say why the company pays it all the same' });
+  }
+  var lines = dtQuickLines_(q.id), plan = dtQuickAccountPlan_(user, q, lines, p.ledgerByLine, bank, errs);
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var res = {};
+  Tx.run('quick_account', user, function (tx) {
+    var cur = Store.get('purchase.quick_purchase', q.id), now = new Date();
+    if (cur.status !== 'stored') throw new DtError('invalid', 'Accounts have recorded this already');
+    var je = Ledger.post(tx, user, { voucherType: 'purchase', date: dtDay_(), documentDate: dtDay_(cur.bill_date), sourceTable: 'purchase.quick_purchase', sourceId: cur.id, module: 'C4',
+      narration: cur.qp_no + ' · ' + cur.shop_name + ' · bill ' + cur.bill_no, lines: plan.lines });
+    plan.lineCh.forEach(function (x) { tx.update('purchase.quick_purchase_line', x.id, x.ch); });
+    var ch = { status: 'accounted', accounted_by: user.id, accounted_at: now, account_note: note, journal_entry_id: je.id };
+    if (bank) { ch.bank_account_id = bank.id; if (reason) ch.repay_reason = reason; }
+    ch.status = dtQuickNextStatus_(Object.assign({}, cur, ch));
+    tx.update('purchase.quick_purchase', cur.id, ch, p.version);
+    tx.log('purchase.quick_purchase', cur.id, 'post', 'Recorded by Accounts: ₹' + dtNum_(cur.amount) + (bank ? ', paid to the shop from ' + ((Store.get('mdm.ledger', bank.ledger_id) || {}).name || 'the bank') : ', owed to ' + dtUserName_(cur.buyer_user_id)) + (reason ? ' · ' + reason : '') + (note ? ' · ' + note : ''));
+    if (cur.paid_by !== 'company') dtNotify_(tx, cur.buyer_user_id, cur.qp_no + ' is recorded by Accounts: ₹' + dtNum_(cur.amount) + ' is owed to you and will be repaid.', 'quick');
+    res = { id: cur.id, status: ch.status, journalId: je.id };
+  });
+  return res;
+}
+/**
+ * quick.repay {ids, way: 'bank'|'salary', bankAccountId? (bank), date? (YYYY-MM-DD, bank), ref?, reason?} → {ids, way}.
+ * Repays the buyer of purchases Accounts recorded as paid by the employee. By bank (or cash): Dr owed to employees / Cr the account,
+ * one journal per purchase; with the salary: the next payroll adds it to net pay outside the pay (dtQuickForPay_) and its posting
+ * clears it (dtQuickPaid_). An emergency the approver turned down is not repaid unless a reason is given (kept and logged). Never by
+ * the buyer or the person who entered it.
+ */
+function apiQuickRepay_(p, user) {
+  var way = p.way, errs = [], reason = String(p.reason || '').trim(), ref = String(p.ref || '').trim();
+  var qs = (p.ids || []).map(function (i) { return Store.get('purchase.quick_purchase', i); });
+  if (!qs.length || qs.some(function (q) { return !q || q.company_id !== user.companyId || q.deleted_at; })) throw new DtError('not_found', 'Not found');
+  qs.forEach(function (q) {
+    if (q.buyer_user_id === user.id || q.entered_by === user.id) throw new DtError('no_access', 'Someone else in Accounts repays your own purchase');
+    if (q.paid_by !== 'employee') throw new DtError('invalid', q.qp_no + ' was paid by the company: there is nothing to repay');
+    if (['accounted', 'closed'].indexOf(q.status) < 0) throw new DtError('invalid', q.qp_no + ' must be recorded by Accounts first');
+    if (q.repay_way || q.repaid_at) throw new DtError('invalid', q.qp_no + ' is repaid already, or set to be repaid with the salary');
+    if (q.decision === 'turned_down' && !reason) errs.push({ field: 'reason', message: q.qp_no + ' was turned down by the approver: it is not repaid unless you say why' });
+  });
+  if (way !== 'bank' && way !== 'salary') errs.push({ field: 'way', message: 'By bank or with the salary' });
+  var bank = null, date = dtDay_();
+  if (way === 'bank') {
+    bank = dtQuickBank_(user, p.bankAccountId);
+    if (!bank) errs.push({ field: 'bankAccountId', message: 'Pick the bank or cash account it is paid from' });
+    if (p.date) { var d = dtDateIn_(p.date); if (!d || d === 'bad') errs.push({ field: 'date', message: 'Pick the date paid' }); else date = d; }
+    qs.forEach(function (q) { dtQuickCashOk_(user, bank, dtNum_(q.amount), errs); });
+  } else if (way === 'salary') qs.forEach(function (q) {
+    var e = dtQuickEmp_(q.buyer_user_id);
+    if (!e || e.status === 'exited' || e.company_id !== user.companyId) errs.push({ field: 'way', message: dtUserName_(q.buyer_user_id) + ' has no employee record here: repay by bank' });
+  });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var L = Ledger.setting(user, 'ledger.employee_purchases');
+  Tx.run('quick_repay', user, function (tx) {
+    qs.forEach(function (q0) {
+      var q = Store.get('purchase.quick_purchase', q0.id), amt = dtNum_(q.amount), emp = dtQuickEmp_(q.buyer_user_id);
+      if (q.repay_way || q.repaid_at) throw new DtError('invalid', q.qp_no + ' is repaid already');
+      var ch = { repay_way: way, repay_reason: reason };
+      if (way === 'bank') {
+        var je = Ledger.post(tx, user, { voucherType: 'payment', date: date, sourceTable: 'purchase.quick_purchase.repaid', sourceId: q.id, module: 'C4', narration: q.qp_no + ' repaid to ' + dtUserName_(q.buyer_user_id) + (ref ? ' ' + ref : ''),
+          lines: [{ ledger_id: L, debit: amt, employee_id: emp ? emp.id : '', line_narration: q.qp_no }, { ledger_id: bank.ledger_id, credit: amt, line_narration: ref || q.qp_no }] });
+        Object.assign(ch, { repaid_at: new Date(), bank_account_id: bank.id, repay_journal_id: je.id });
+        ch.status = dtQuickNextStatus_(Object.assign({}, q, ch));
+        dtNotify_(tx, q.buyer_user_id, q.qp_no + ': ₹' + amt + ' was repaid to you' + (ref ? ' (' + ref + ')' : '') + '.', 'quick');
+      } else dtNotify_(tx, q.buyer_user_id, q.qp_no + ': ₹' + amt + ' will be repaid with your next salary.', 'quick');
+      tx.update('purchase.quick_purchase', q.id, ch);
+      tx.log('purchase.quick_purchase', q.id, 'post', (way === 'bank' ? 'Repaid by bank ₹' + amt : 'To be repaid with the salary ₹' + amt) + (reason ? ' · turned down, repaid because: ' + reason : ''));
+    });
+  });
+  return { ids: qs.map(function (q) { return q.id; }), way: way };
+}
+/** Payroll: the purchases to repay with this employee's salary, outside the pay (no tax, PF or ESI). {ids, nos, amount}. */
+function dtQuickForPay_(emp) {
+  var out = { ids: [], nos: [], amount: 0 };
+  if (!emp || !Config.has('purchase.quick_purchase')) return out;
+  var users = {}; Store.find('mdm.user', function (u) { return u.employee_id === emp.id; }).forEach(function (u) { users[u.id] = true; });
+  Store.find('purchase.quick_purchase', function (q) { return users[q.buyer_user_id] && q.repay_way === 'salary' && !q.repaid_at && !q.payslip_id && !q.deleted_at && ['accounted', 'closed'].indexOf(q.status) >= 0; })
+    .sort(function (a, b) { return String(a.qp_no).localeCompare(String(b.qp_no)); })
+    .forEach(function (q) { out.ids.push(q.id); out.nos.push(q.qp_no); out.amount = Ledger.r2(out.amount + dtNum_(q.amount)); });
+  return out;
+}
+/** Payroll posted: the purchases it repaid are repaid with that payslip (and closed when nothing else waits). */
+function dtQuickPaid_(tx, d, slipId, date, jeId) {
+  ((d.purchases || {}).ids || []).forEach(function (id) {
+    var q = Store.get('purchase.quick_purchase', id); if (!q) return;
+    var ch = { payslip_id: slipId, repaid_at: new Date(date || new Date()), repay_journal_id: jeId };
+    ch.status = dtQuickNextStatus_(Object.assign({}, q, ch));
+    tx.update('purchase.quick_purchase', id, ch);
+  });
 }

@@ -7,7 +7,7 @@ var PARTS_ = [
   { code: 'receiving', modules: ['QC'], tables: ['purchase.goods_receipt', 'purchase.grn_line', 'purchase.gate_entry', 'purchase.return_note', 'purchase.return_note_line',
       'purchase.quality_claim', 'purchase.bill_dispute', 'purchase.dispute_note', 'purchase.registers'],
     cols: { 'mdm.item': ['inspection_required', 'coa_required', 'lab_testable', 'sampling_rate_pct', 'lab_sample_qty', 'qty_tolerance_pct'] } },
-  { code: 'bills', modules: ['JOB'], tables: ['purchase.supplier_bill', 'purchase.ic_bill', 'purchase.vendor_invoice', 'purchase.bill_line', 'purchase.debit_note',
+  { code: 'bills', modules: ['JOB'], tables: ['purchase.quick_purchase', 'purchase.quick_purchase_line', 'purchase.supplier_bill', 'purchase.ic_bill', 'purchase.vendor_invoice', 'purchase.bill_line', 'purchase.debit_note',
       'purchase.debit_note_line', 'purchase.landed_cost', 'purchase.landed_cost_allocation', 'purchase.freight_payment', 'fin.payment', 'fin.vendor_refund',
       'fin.allocation', 'purchase.registers'],
     cols: { 'mdm.vendor': ['payable_ledger_id', 'tds_section', 'tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'] } },
@@ -23,7 +23,7 @@ var PARTS_ = [
     cols: { 'mdm.customer': ['credit_limit', 'credit_group_id', 'credit_status'] } },
   { code: 'accounts', modules: ['C1', 'C2', 'C5', 'C6', 'C10', 'X2', 'X7', 'EXIM', 'LOAN', 'FUND'], tables: ['sales.invoice', 'sales.invoice_line', 'sales.credit_note',
       'sales.credit_note_line', 'fin.receipt', 'fin.allocation', 'fin.refund_voucher', 'fin.payment', 'fin.vendor_refund', 'fin.statement',
-      'mdm.customer', 'mdm.credit_group', 'mdm.vendor'],
+      'mdm.customer', 'mdm.credit_group', 'mdm.vendor', 'purchase.quick_purchase', 'purchase.quick_purchase_line'],   // Drop 23: Accounts record and repay quick purchases
     cols: { 'mdm.customer': ['credit_limit', 'credit_group_id', 'credit_status', 'receivable_ledger_id'],
       'mdm.vendor': ['payable_ledger_id', 'tds_section', 'tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'] } },   // the Accounts product bills customers (credit limits) and pays vendors
   { code: 'people', modules: ['C7', 'C8', 'PRF', 'TRN', 'WFP', 'FBK'], tables: ['hr.statutory'], cols: {} },

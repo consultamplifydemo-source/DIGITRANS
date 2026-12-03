@@ -42,7 +42,7 @@ function dtBooksPeriod_(user, p) {
 function dtJournalSource_(e) {
   var t = String(e.source_table || '').split('.').slice(0, 2).join('.'), id = e.source_id || '', no = '';   // a payroll's payment posts as hr.payroll_run.paid
   var row = null; try { row = t && id ? Store.get(t, id) : null; } catch (x) { row = null; }
-  if (row) no = row.voucher_no || row.invoice_no || row.bill_no || row.receipt_no || row.payment_no || row.credit_no || row.debit_no || row.lc_no || row.freight_no || row.adj_no || row.grn_no || row.refund_no || row.claim_no || row.reference || '';
+  if (row) no = row.qp_no || row.voucher_no || row.invoice_no || row.bill_no || row.receipt_no || row.payment_no || row.credit_no || row.debit_no || row.lc_no || row.freight_no || row.adj_no || row.grn_no || row.refund_no || row.claim_no || row.reference || '';
   return { table: t, id: id, no: no };
 }
 

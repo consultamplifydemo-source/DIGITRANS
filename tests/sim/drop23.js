@@ -95,7 +95,7 @@ check('owner, GM, Purchase executive and the Purchase head job role have approve
 check('L2 roles may unblock, L3 may not', can(boss, 'purchase.quick_purchase.unblock') && !can(buyer, 'purchase.quick_purchase.unblock'));
 
 // ---- the desk part holds the tables
-check('the tables belong to the Purchase desk part', dtPartsOfTable_('purchase.quick_purchase').join() === 'desk' && dtPartsOfTable_('purchase.quick_purchase_line').join() === 'desk');
+check('the tables belong to the Purchase desk part, and (Task 5: the Accounts step) to bills and accounts', dtPartsOfTable_('purchase.quick_purchase').join() === 'desk,bills,accounts' && dtPartsOfTable_('purchase.quick_purchase_line').join() === 'desk,bills,accounts', dtPartsOfTable_('purchase.quick_purchase'));
 // ================================================================ Task 2: raising and approving
 check('messages (X8) are on', Auth.user(H.T.sm).modules.X8 !== false);
 const staffA = addUser(dt, 'Appu Staff', 'appu23@demo.in', ['STAFF']);
@@ -396,11 +396,11 @@ check('take-back is refused until Accounts have recorded the purchase', !r.ok &&
 r = api('quick.takeBack', { lineId: L2[2].id, locId: dtDefaultLoc_(sys) }, store);
 check('only an issued line can be taken back', !r.ok);
 check('Accounts may not take goods back (store job)', !api('quick.takeBack', { lineId: L2[1].id, locId: dtDefaultLoc_(sys) }, acct).ok);
-// as if Accounts had recorded it (Task 5): the booked ledger is on the line
-const expLed = Store.find('mdm.ledger', x => x.company_id === co && x.code === '5530')[0].id;
-Store.apply('purchase.quick_purchase', [], [{ id: qS, row: Object.assign({}, qrow(qS), { status: 'accounted' }) }]);
-Store.apply('purchase.quick_purchase_line', [], [{ id: L2[1].id, row: Object.assign({}, Store.get('purchase.quick_purchase_line', L2[1].id), { ledger_id: expLed, rate: 50 }) }]);
-Store.forget('purchase.quick_purchase'); Store.forget('purchase.quick_purchase_line'); Store._memo = {};
+// Accounts record it (Task 5): the booked ledger is on each line
+r = api('quick.account', { id: qS }, acct);
+check('Accounts record the stored purchase: accounted', r.ok && qrow(qS).status === 'accounted', said(r));
+const expLed = Store.get('purchase.quick_purchase_line', L2[1].id).ledger_id;
+check('the issued gloves line is booked to an expense ledger, its cost ₹200 kept', !!expLed && dtNum_(Store.get('purchase.quick_purchase_line', L2[1].id).cost) === 200 && expLed === dtExpenseLedger_(sys, Store.get('mdm.item', gloves.id)));
 const loc4 = dtDefaultLoc_(sys);
 r = api('quick.takeBack', { lineId: L2[1].id, locId: loc4 }, store);
 const bal4 = Store.find('purchase.stock_balance', b => b.item_id === gloves.id && b.location_id === loc4).reduce((a, b) => a + dtNum_(b.on_hand), 0);
@@ -410,5 +410,146 @@ check('the line records when and where it came back', !!lT.taken_back_at && lT.t
 const jT = Store.find('fin.journal_entry', j => j.source_table === 'purchase.quick_purchase_line' && j.source_id === L2[1].id)[0];
 check('Dr stock / Cr the expense ledger: ₹200', !!jT && Store.find('fin.journal_line', x => x.journal_entry_id === jT.id).some(x => x.ledger_id === expLed && dtNum_(x.credit) === 200), jT && Store.find('fin.journal_line', x => x.journal_entry_id === jT.id).map(x => [x.ledger_id, x.debit, x.credit]));
 check('taking it back twice is refused', !api('quick.takeBack', { lineId: L2[1].id, locId: loc4 }, store).ok);
+
+// ================================================================ Task 5: Accounts record, pay and repay (figures by hand)
+const accU = Auth.user(acct), S5 = k => Config.setting(co, k, '');
+const ourSt = dtBranchState_(accU);
+const gOurs = (() => { const b = ourSt + 'ABCDE1234F1Z'; return b + dtGstinCheck_(b + '0'); })();
+const owedL = S5('ledger.employee_purchases'), purL = S5('ledger.purchase_expense'), cgL = S5('ledger.cgst_input'), sgL = S5('ledger.sgst_input'), capL = S5('ledger.capital_goods');
+const bank5 = Store.find('mdm.bank_account', b => b.company_id === co && b.account_kind !== 'cash')[0];
+const jOf = (src, i) => Store.find('fin.journal_entry', j => j.source_table === src && j.source_id === i)[0];
+const jls = je => je ? Store.find('fin.journal_line', x => x.journal_entry_id === je.id) : [];
+const amt5 = (je, led, side) => Ledger.r2(jls(je).filter(x => x.ledger_id === led).reduce((a, x) => a + dtNum_(x[side]), 0));
+const storeAll = (qid, o) => ok(api('quick.store', { id: qid, lines: lineOf(qid).map(l => sline(l, o)) }, store), 'store t5');
+const accMgr = addUser(dt, 'Mini Accounts Manager', 'mini23@demo.in', ['ACC_MGR']);
+const free5 = (desc, rate) => [{ description: desc, uom: 'NOS', qty: 1, estRate: rate }];
+const billOne = (t, qid, o) => ok(bill(t, qid, Object.assign({ amount: 1180, gstAmount: 180, lines: lineOf(qid).map(l => ({ id: l.id, rate: 1000 })) }, o || {})), 'bill t5');
+
+// ---- a ₹1,180 bill with the shop's GSTIN, 18 %: Dr expense ₹1,000, input CGST ₹90, SGST ₹90 / Cr owed to the employee ₹1,180
+const staffP = addUser(dt, 'Pinky Staff', 'pinky23@demo.in', ['STAFF']);
+const q1 = ok(save(staffP, spot(exec3, free5('Pump bearing', 1180))), 'q1').id;
+decideAs(exec3, q1, 'approve');
+billOne(staffP, q1, { shopGstin: gOurs, billNo: 'SH-501' });
+r = api('quick.account', { id: q1 }, acct);
+check('Accounts cannot record before the store entry', !r.ok && /store/i.test(said(r)) && qrow(q1).status === 'bought', said(r));
+storeAll(q1);
+check('a person without the account right is refused', !api('quick.account', { id: q1 }, store).ok);
+r = api('quick.account', { id: q1, note: 'checked with the bill photo' }, acct);
+check('recorded: status accounted, who and when kept', r.ok && qrow(q1).status === 'accounted' && qrow(q1).accounted_by === id(acct) && !!qrow(q1).accounted_at && !!qrow(q1).journal_entry_id, said(r));
+const j1 = jOf('purchase.quick_purchase', q1);
+check('Dr expense ₹1,000', amt5(j1, purL, 'debit') === 1000, jls(j1).map(x => [x.ledger_id, x.debit, x.credit]));
+check('Dr input CGST ₹90 and SGST ₹90', amt5(j1, cgL, 'debit') === 90 && amt5(j1, sgL, 'debit') === 90);
+check('Cr owed to employees for purchases ₹1,180', amt5(j1, owedL, 'credit') === 1180);
+const tl1 = Store.find('fin.journal_tax_line', t => jls(j1).some(x => x.id === t.journal_line_id));
+check('the tax lines carry the shop\'s GSTIN, input, ₹1,000 taxable, 9 % each', tl1.length === 2 && tl1.every(t => t.party_gstin === gOurs && t.direction === 'input' && dtNum_(t.taxable_value) === 1000 && dtNum_(t.rate) === 9), tl1);
+const inw = dtGstInward_(accU, dtGstCtx_(accU, {})).filter(x => x.id === j1.id)[0];
+check('listed in the input GST of the month with the shop, its GSTIN and bill number', !!inw && inw.gstin === gOurs && inw.taxable === 1000 && inw.cgst === 90 && inw.sgst === 90 && inw.no === 'SH-501' && /Sree Hardware/.test(inw.party), inw);
+check('the line keeps its ledger and cost', lineOf(q1)[0].ledger_id === purL && dtNum_(lineOf(q1)[0].cost) === 1000);
+check('recording twice is refused', !api('quick.account', { id: q1 }, acct).ok);
+
+// ---- without a GSTIN the GST is part of the cost: Dr expense ₹1,180
+const staffQ = addUser(dt, 'Queen Staff', 'queen23@demo.in', ['STAFF']);
+const q2 = ok(save(staffQ, spot(exec3, free5('Valve', 1180))), 'q2').id;
+decideAs(exec3, q2, 'approve'); billOne(staffQ, q2); storeAll(q2);
+ok(api('quick.account', { id: q2 }, acct), 'acc q2');
+const j2 = jOf('purchase.quick_purchase', q2);
+check('no GSTIN: Dr expense ₹1,180 / Cr owed ₹1,180, no input GST', amt5(j2, purL, 'debit') === 1180 && amt5(j2, owedL, 'credit') === 1180 && amt5(j2, cgL, 'debit') === 0 &&
+  !Store.find('fin.journal_tax_line', t => jls(j2).some(x => x.id === t.journal_line_id)).length, jls(j2).map(x => [x.ledger_id, x.debit, x.credit]));
+
+// ---- repay by bank: Dr owed / Cr bank
+check('the buyer may not repay', !api('quick.repay', { ids: [q1], way: 'bank', bankAccountId: bank5.id }, staffP).ok);
+check('Accounts see a recorded purchase waiting to be repaid', ok(api('quick.list', {}, acct), 'l5').rows.some(x => x.id === q1 && x.status === 'accounted' && !x.repay_way));
+check('by bank needs the bank account', !api('quick.repay', { ids: [q1], way: 'bank' }, acct).ok);
+r = api('quick.repay', { ids: [q1], way: 'bank', bankAccountId: bank5.id, ref: 'NEFT-23' }, acct);
+const jr1 = jOf('purchase.quick_purchase.repaid', q1);
+check('repaid by bank: Dr owed ₹1,180 / Cr bank ₹1,180', r.ok && amt5(jr1, owedL, 'debit') === 1180 && amt5(jr1, bank5.ledger_id, 'credit') === 1180, said(r));
+check('a spot repaid is closed; when and how kept', qrow(q1).status === 'closed' && qrow(q1).repay_way === 'bank' && !!qrow(q1).repaid_at && qrow(q1).repay_journal_id === jr1.id && qrow(q1).bank_account_id === bank5.id);
+check('the buyer is told', notes(id(staffP), qrow(q1).qp_no).some(n => /repaid/i.test(n.body)));
+check('repaying twice is refused', !api('quick.repay', { ids: [q1], way: 'bank', bankAccountId: bank5.id }, acct).ok);
+
+// ---- never on one's own purchase
+const qa = ok(save(acct, spot(boss, free5('Calculator', 500))), 'qa').id;
+decideAs(boss, qa, 'approve'); ok(bill(acct, qa), 'bill qa'); storeAll(qa);
+r = api('quick.account', { id: qa }, acct);
+check('the accountant cannot record their own purchase', !r.ok && qrow(qa).status === 'stored', said(r));
+ok(api('quick.account', { id: qa }, accMgr), 'acc qa');
+check('another Accounts person can', qrow(qa).status === 'accounted');
+check('nor repay it', !api('quick.repay', { ids: [qa], way: 'bank', bankAccountId: bank5.id }, acct).ok && api('quick.repay', { ids: [qa], way: 'bank', bankAccountId: bank5.id }, accMgr).ok);
+
+// ---- an emergency turned down after buying: the record stands; repaid only with a reason (Review Focus 4)
+const staffT = addUser(dt, 'Tara Staff', 'tara23@demo.in', ['STAFF']);
+const qt = ok(save(staffT, emg(id(exec3), free5('Battery', 3000))), 'qt').id;
+ok(bill(staffT, qt), 'bill qt');
+decideAs(exec3, qt, 'reject', 'Use the spare');
+storeAll(qt);
+ok(api('quick.account', { id: qt }, acct), 'acc qt');
+check('turned down: the record is still accounted', qrow(qt).status === 'accounted' && qrow(qt).decision === 'turned_down');
+r = api('quick.repay', { ids: [qt], way: 'bank', bankAccountId: bank5.id }, acct);
+check('not repaid without a reason', !r.ok && /reason|turned down/i.test(said(r)) && !qrow(qt).repaid_at, said(r));
+r = api('quick.repay', { ids: [qt], way: 'bank', bankAccountId: bank5.id, reason: 'The spare was dead' }, acct);
+check('with a reason it is repaid; the reason kept and logged', r.ok && !!qrow(qt).repaid_at && /spare was dead/i.test(qrow(qt).repay_reason) && Store.find('wf.audit_log', a => a.record_id === qt && /spare was dead/i.test(a.reason || a.after || '')).length > 0, said(r));
+check('an emergency repaid but not reviewed stays accounted', qrow(qt).status === 'accounted');
+
+// ---- repay with salary: the payslip shows "Purchases repaid ₹1,180" outside gross; posting clears what is owed
+const sm = id(H.T.sm);
+const qs = ok(save(H.T.sm, spot(H.T.gm, free5('Gate motor fuse box', 1180))), 'qs').id;
+decideAs(H.T.gm, qs, 'approve'); billOne(H.T.sm, qs); storeAll(qs);
+ok(api('quick.account', { id: qs }, acct), 'acc qs');
+r = api('quick.repay', { ids: [qs], way: 'salary' }, acct);
+check('to be repaid with the salary', r.ok && qrow(qs).repay_way === 'salary' && !qrow(qs).repaid_at && qrow(qs).status === 'accounted', said(r));
+check('dtQuickForPay_ finds it for Suma', dtQuickForPay_(H.E.sm).amount === 1180 && dtQuickForPay_(H.E.sm).ids.join() === qs);
+const ssal = ok(api('pay.salarySave', { employeeId: H.E.sm.id, from: '2026-04-01', components: { BASIC: 20000, HRA: 8000 }, reason: 'joining', regime: 'new' }, H.hr), 'salary').salaries[0];
+ok(api('pay.salaryDecide', { id: ssal.id, version: ssal.version, decision: 'approve' }, H.owner), 'sal approve');
+let run5 = ok(api('pay.calc', { period: '2026-11' }, H.hr), 'calc');
+const slip5 = Store.find('hr.payslip', x => x.payroll_run_id === run5.run.id && x.employee_id === H.E.sm.id)[0];
+const d5 = dtPaySealed_(slip5.data, {});
+check('the payslip: purchases ₹1,180 outside gross, added to net', d5.purchases && d5.purchases.amount === 1180 && d5.net === Ledger.r2(d5.gross - d5.totalDeductions + 1180), [d5.gross, d5.totalDeductions, d5.net, d5.purchases]);
+const html5 = dtPayslipHtml_({ data: d5, company: 'Demo', name: 'November 2026' });
+check('the printed payslip shows "Purchases repaid" apart from the pay', /Purchases repaid/.test(html5) && html5.includes(qrow(qs).qp_no));
+run5 = ok(api('pay.approve', { id: run5.run.id, version: Store.get('hr.payroll_run', run5.run.id).version }, accMgr), 'approve run');
+run5 = ok(api('pay.authorise', { id: run5.run.id, version: Store.get('hr.payroll_run', run5.run.id).version }, H.hr), 'authorise');
+run5 = ok(api('pay.post', { id: run5.run.id, version: Store.get('hr.payroll_run', run5.run.id).version }, accMgr), 'post');
+const jp = Store.get('fin.journal_entry', Store.get('hr.payroll_run', Store.find('hr.payroll_run', x => x.period === '2026-11')[0].id).journal_entry_id);
+check('payroll posting: Dr owed to employees ₹1,180', amt5(jp, owedL, 'debit') === 1180, jls(jp).map(x => [x.ledger_id, x.debit, x.credit]));
+check('the purchase is repaid with that payslip and closed', !!qrow(qs).repaid_at && qrow(qs).payslip_id === slip5.id && qrow(qs).repay_journal_id === jp.id && qrow(qs).status === 'closed');
+const owedOf = qid => { const q = qrow(qid); return Ledger.r2(Store.find('fin.journal_line', x => x.ledger_id === owedL && [q.journal_entry_id, q.repay_journal_id].indexOf(x.journal_entry_id) >= 0 && (!x.employee_id || x.employee_id === H.E.sm.id)).reduce((a, x) => a + dtNum_(x.credit) - dtNum_(x.debit), 0)); };
+check('nothing is owed to Suma for it any more', owedOf(qs) === 0, owedOf(qs));
+check('dtQuickForPay_ is empty after the posting', dtQuickForPay_(H.E.sm).amount === 0);
+check('the settlement carries purchases repaid like claims', /purchases/.test(require('fs').readFileSync(require('path').join(__dirname, '../../src/Exit.gs'), 'utf8')));
+
+// ---- company paid, a capital laptop as an employee asset: Dr capital goods, Cr bank, nothing owed; in Fixed assets › To capitalise
+H.mods(['X2']);
+const capItem = ok(api('items.save', { name: 'Laptop 23', hsn_sac: '8471', base_uom: 'NOS', rate: 40000, tax_code_id: g18, item_category_id: capCatId }, dt), 'laptop').item;
+const ql = ok(save(H.T.gm, emg(id(H.owner), [{ itemId: capItem.id, qty: 1, estRate: 47200 }], { stockReason: 'store_unreachable', stockNote: 'Not kept in the store' })), 'ql').id;
+ok(bill(H.T.gm, ql, { amount: 47200, gstAmount: 7200, shopGstin: gOurs, paidBy: 'company', lines: lineOf(ql).map(l => ({ id: l.id, rate: 40000 })) }), 'bill ql');
+storeAll(ql, { outcome: 'asset', holderId: id(H.T.gm) });
+r = api('quick.account', { id: ql }, acct);
+check('paid by the company: the bank or cash account is needed', !r.ok && /bank/i.test(said(r)), said(r));
+r = api('quick.account', { id: ql, bankAccountId: bank5.id }, acct);
+const jl5 = jOf('purchase.quick_purchase', ql);
+check('Dr capital goods ₹40,000, input CGST ₹3,600 and SGST ₹3,600 / Cr bank ₹47,200', r.ok && amt5(jl5, capL, 'debit') === 40000 && amt5(jl5, cgL, 'debit') === 3600 && amt5(jl5, sgL, 'debit') === 3600 && amt5(jl5, bank5.ledger_id, 'credit') === 47200, [said(r).slice(0, 300), jls(jl5).map(x => [x.ledger_id, x.debit, x.credit])]);
+check('nothing owed to the employee', amt5(jl5, owedL, 'credit') === 0);
+check('an emergency paid by the company stays accounted until reviewed', qrow(ql).status === 'accounted');
+check('company paid: nothing to repay', !api('quick.repay', { ids: [ql], way: 'bank', bankAccountId: bank5.id }, acct).ok);
+const fa = ok(api('fa.get', {}, acct), 'fa.get');
+check('it waits in Fixed assets › To capitalise: ₹40,000', fa.waiting.some(w => w.ledgerId === capL && w.left === 40000 && w.entryId === jl5.id), fa.waiting.map(w => [w.ledger, w.left]));
+
+// ---- taking back goods bought in another unit: the stock unit and value follow the item's conversion
+const staffU = addUser(dt, 'Uma Staff', 'uma23@demo.in', ['STAFF']);
+const qu = ok(save(staffU, spot(exec3, [{ description: 'Gloves box', uom: 'BOX', qty: 2, estRate: 600 }])), 'qu').id;
+decideAs(exec3, qu, 'approve'); ok(bill(staffU, qu), 'bill qu');
+storeAll(qu, { itemId: gloves.id, outcome: 'issued' });
+ok(api('quick.account', { id: qu }, acct), 'acc qu');
+const luId = lineOf(qu)[0].id, luLed = lineOf(qu)[0].ledger_id;
+r = api('quick.takeBack', { lineId: luId, locId: loc4 }, store);
+check('a unit the item does not have is refused', !r.ok && /unit/i.test(said(r)) && !Store.get('purchase.quick_purchase_line', luId).taken_back_at, said(r));
+Tx.run('t23 box', sys, tx => tx.insert('mdm.item_uom_conversion', { item_id: gloves.id, uom_code: 'BOX', factor: 12 }));
+const onHand = () => Store.find('purchase.stock_balance', b => b.item_id === gloves.id && b.location_id === loc4).reduce((a, b) => a + dtNum_(b.on_hand), 0);
+const oh0 = onHand();
+r = api('quick.takeBack', { lineId: luId, locId: loc4 }, store);
+const ju = jOf('purchase.quick_purchase_line', luId);
+check('2 boxes of 12 come back as 24 in the stock unit', r.ok && onHand() - oh0 === 24, [said(r).slice(0, 300), oh0, onHand()]);
+check('at the bill\'s cost: Dr stock ₹1,200 / Cr the expense ledger it was booked to ₹1,200', amt5(ju, luLed, 'credit') === 1200 && Ledger.r2(jls(ju).reduce((a, x) => a + dtNum_(x.debit), 0)) === 1200);
+{ const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('integrity check: books, stock and edit log agree', ic.issues === 0, ic); }
 
 done();

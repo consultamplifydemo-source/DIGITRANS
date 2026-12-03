@@ -290,6 +290,7 @@ function dtGstInward_(user, cx) {
     x.no = String(row.vendor_bill_no || row.vendor_credit_note_no || row.debit_no || row.freight_no || x.e.voucher_no); x.ours = String(row.bill_no || row.voucher_no || row.lc_no || row.freight_no || row.debit_no || x.e.voucher_no);
     var pid = row.vendor_party_id || row.party_id || row.charge_party_id || row.transporter_party_id || '', pt = pid ? dtParty_(pid) : {};
     x.party = pt.name || row.transporter_name || ''; x.gstin = x.gstin || pt.gstin || ''; x.date = dtYmd_(row.vendor_bill_date || row.vendor_credit_note_date || x.e.posting_date); x.month = dtGstMonth_(x.e.posting_date); x.branch = row.branch_id;
+    if (st === 'purchase.quick_purchase') { x.no = String(row.bill_no || ''); x.ours = String(row.qp_no || ''); x.party = String(row.shop_name || ''); x.date = dtYmd_(row.bill_date); }   // Drop 23: a spot or emergency purchase's shop
     if (st === 'purchase.transfer_invoice') { x.branch = row.to_branch_id; x.no = x.ours = String(row.invoice_no || ''); x.party = 'Goods from ' + (dtBranchName_(row.from_branch_id) || 'branch'); x.gstin = String(row.from_gstin || ''); x.date = dtYmd_(row.invoice_date); }   // Drop 17.7
     x.tax = Ledger.r2(x.igst + x.cgst + x.sgst + x.cess);
     x.full = dtGstAdd_(dtGstZero_(), x); if (x.blk) dtGstAdd_(x.full, x.blk); x.blocked = x.blk ? dtGstTax_(x.blk) : 0;
