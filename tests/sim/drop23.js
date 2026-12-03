@@ -599,4 +599,123 @@ r = api('quick.account', { id: qr }, acct);
 check('a ₹5 difference between the bill total and its lines with GST is refused', !r.ok && qrow(qr).status === 'stored' && /add up|round/i.test(said(r)), said(r));
 { const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('integrity check: books, stock and edit log agree', ic.issues === 0, ic); }
 
+// ================================================================ Task 6: the review, the register and shops to register
+// ---- the GST fallback (carried from Task 5): ₹0.80 GST on the bill, every line nil: shared by value into cost, the journal balances
+{
+  const qF = { qp_no: 'QP-F', gst_amount: 0.8, amount: 1000.8, shop_gstin: gOurs, tax_invoice: true, paid_by: 'employee', buyer_user_id: id(staffP), shop_name: 'Tiny GST', bill_no: 'TG-1', bill_date: new Date() };
+  const lF = [{ id: 'fa', qty: 1, rate: 500, gst_rate: 0, description: 'Nut' }, { id: 'fb', qty: 1, rate: 500, gst_rate: 0, description: 'Bolt' }];
+  const errsF = [], pF = dtQuickAccountPlan_(accU, qF, lF, {}, null, errsF);
+  const dr = Ledger.r2(pF.lines.reduce((a, x) => a + dtNum_(x.debit), 0)), cr = Ledger.r2(pF.lines.reduce((a, x) => a + dtNum_(x.credit), 0));
+  check('GST of ₹1 or less with no taxed line: the journal balances (Dr ₹1,000.80 = Cr ₹1,000.80)', !errsF.length && dr === 1000.8 && cr === 1000.8, [dr, cr, errsF]);
+  check('the ₹0.80 goes into the lines\' cost by value: ₹500.40 each, no input credit', pF.lineCh.map(x => x.ch.cost).join() === '500.4,500.4' && !pF.lines.some(x => x.tax), pF.lineCh.map(x => x.ch.cost));
+}
+// ---- the review is due 7 days after the bill; the approver's line manager reviews
+const staffR = addUser(dt, 'Ramu Staff', 'ramu23@demo.in', ['STAFF']);
+const e6 = ok(save(staffR, emg(suma, [{ description: 'Radiator hose', uom: 'NOS', qty: 1, estRate: 800 }], { vehicle: 'KL-07-CD-5678' })), 'e6').id;
+ago(e6, 26);
+ok(bill(staffR, e6, { shopName: 'Highway Spares', shopPhone: '9895033333' }), 'bill e6');
+check('a late emergency blocks its buyer', dtBool_(qrow(e6).late) && dtBool_(qrow(e6).blocked));
+check('the review is due 7 days after the bill', !!qrow(e6).review_due && ymd(new Date(qrow(e6).review_due)) === ymd(new Date(Date.now() + 7 * 864e5)), qrow(e6).review_due);
+check('quick.list shows the review due', ok(api('quick.list', { mine: true }, staffR), 'l6').rows.some(x => x.id === e6 && x.review_due && !x.reviewed));
+check('dtQuickReviewers_: the approver Suma\'s line manager George', dtQuickReviewers_(sys, qrow(e6)).join() === id(H.T.gm), dtQuickReviewers_(sys, qrow(e6)));
+check('George sees it under reviews to do', ok(api('quick.list', { review: true }, H.T.gm), 'rv').rows.some(x => x.id === e6));
+r = api('quick.review', { id: e6, note: 'Hose was old' }, staffR);
+check('the buyer may not review their own purchase', !r.ok && !qrow(e6).reviewed_at, said(r));
+r = api('quick.review', { id: e6, note: 'Hose was old' }, H.T.sm);
+check('the approver may not review it while their line manager can', !r.ok, said(r));
+r = api('quick.review', { id: e6, note: 'Hose was old' }, exec3);
+check('someone else may not review it', !r.ok, said(r));
+r = api('quick.review', { id: e6, note: '' }, H.T.gm);
+check('a review needs what happened and what would prevent a repeat', !r.ok && !qrow(e6).reviewed_at, said(r));
+// ---- the nightly job flags an overdue review and tells the reviewer once
+Store.apply('purchase.quick_purchase', [], [{ id: e6, row: Object.assign({}, qrow(e6), { review_due: new Date(Date.now() - 2 * 864e5) }) }]); Store.forget('purchase.quick_purchase'); Store._memo = {};
+const overdueTold = () => Store.find('wf.notification', n => n.recipient_id === id(H.T.gm) && n.body.indexOf(qrow(e6).qp_no) >= 0 && /review/i.test(n.body) && /overdue/i.test(n.body)).length;
+dtQuickNightly_(sys);
+check('an overdue review: the reviewer is told, the row marked', overdueTold() === 1 && !!qrow(e6).review_told_at, overdueTold());
+check('quick.list marks it overdue', ok(api('quick.list', { mine: true }, staffR), 'l6b').rows.some(x => x.id === e6 && x.review_overdue));
+dtQuickNightly_(sys);
+check('a second run tells nobody again', overdueTold() === 1);
+// ---- stored, recorded and repaid: an emergency stays accounted until the review closes it
+storeAll(e6); ok(api('quick.account', { id: e6 }, acct), 'acc e6');
+ok(api('quick.repay', { ids: [e6], way: 'bank', bankAccountId: bank5.id }, acct), 'repay e6');
+check('repaid but not reviewed: still accounted and blocked', qrow(e6).status === 'accounted' && dtBool_(qrow(e6).blocked));
+H.mods(['X5']);
+r = api('quick.review', { id: e6, note: 'Hose was ten years old; nobody checked it', action: { title: 'Check every lorry\'s hoses each month', assigneeId: suma } }, H.T.gm);
+check('George reviews it: who, when and the note kept', r.ok && qrow(e6).reviewed_by === id(H.T.gm) && !!qrow(e6).reviewed_at && /ten years/.test(qrow(e6).review_note), said(r));
+check('the review clears the block and closes the settled emergency', !dtBool_(qrow(e6).blocked) && qrow(e6).status === 'closed' && dtQuickBlocked_(id(staffR)) === null, qrow(e6).status);
+const tk6 = Store.find('wf.task', t => t.source_table === 'purchase.quick_purchase' && t.source_id === e6);
+check('the action is a task for Suma (X5 on)', tk6.length === 1 && tk6[0].assignee_user_id === suma && tk6[0].given_by === id(H.T.gm) && /hoses/.test(tk6[0].title), tk6);
+check('the buyer is told of the review', notes(id(staffR), qrow(e6).qp_no).some(n => /review/i.test(n.body)));
+check('the review is in the edit log', Store.find('wf.audit_log', a => a.record_id === e6 && /Reviewed/.test(a.reason || '')).length === 1);
+check('reviewing twice is refused', !api('quick.review', { id: e6, note: 'again' }, H.T.gm).ok);
+check('the buyer may raise again', save(staffR, emg(suma, [{ description: 'Coolant', uom: 'NOS', qty: 1, estRate: 300 }])).ok);
+// ---- a spot is not reviewed; an unbilled emergency cannot be yet
+check('a spot purchase is not reviewed', !api('quick.review', { id: q1, note: 'x' }, H.T.gm).ok);
+const staffR2 = addUser(dt, 'Reena Staff', 'reena23@demo.in', ['STAFF']);
+const e7 = ok(save(staffR2, emg(suma, [{ description: 'Fuse', uom: 'NOS', qty: 1, estRate: 50 }])), 'e7').id;
+check('an emergency without its bill cannot be reviewed yet', !api('quick.review', { id: e7, note: 'x' }, H.T.gm).ok);
+// ---- no line manager: the Purchase head job role reviews (the laptop the GM bought, approved by the owner)
+check('(set-up) the company-paid laptop waits for its review', qrow(ql).status === 'accounted' && !qrow(ql).reviewed_at);
+ok(api('jobroles.apply', { changes: [{ code: 'PURCHASE_MGR', on: true }], reason: 'Purchase head joins' }, dt), 'jr');
+const phead = addUser(dt, 'Prakash Purchase Head', 'prakash23@demo.in', ['PURCHASE_MGR']);
+check('no line manager above the owner: the Purchase head reviews', dtQuickReviewers_(sys, qrow(ql)).join() === id(phead), dtQuickReviewers_(sys, qrow(ql)).map(dtUserName_));
+check('the Purchase exec may not', !api('quick.review', { id: ql, note: 'x' }, head).ok);
+r = api('quick.review', { id: ql, note: 'Laptop died before the audit; keep a spare' }, phead);
+check('the Purchase head reviews it: the company-paid emergency closes', r.ok && qrow(ql).status === 'closed', said(r));
+// ---- the register 10.29 Quick purchases
+const regs = ok(api('registers.list', {}, head), 'regs');
+const qreg = regs.registers.find(x => x.id === 'quick');
+check('register 10.29 Quick purchases with its filters', !!qreg && qreg.no === '10.29' && ['from', 'to', 'kind', 'person', 'vehicle'].every(k => (qreg.filters || []).indexOf(k) >= 0), qreg);
+check('10.29 is the only register with that number', REGISTERS_.filter(x => x[0] === '10.29').length === 1);
+check('the registers list names the buyers for the person filter', (regs.people || []).some(x => x.id === id(staffR)));
+const from6 = ymd(new Date(Date.now() - 10 * 864e5)), to6 = ymd(new Date());
+let rg = ok(api('registers.run', { id: 'quick', from: from6, to: to6, kind: 'emergency' }, head), 'reg');
+const row6 = rg.rows.find(x => x.no === qrow(e6).qp_no);
+check('the register lists kind, vehicle, purpose, amount and late', !!row6 && row6.kind === 'emergency' && row6.vehicle === 'KL-07-CD-5678' && row6.purpose === 'repair' && row6.amount === 800 && row6.late === 'yes', row6);
+check('the kind filter keeps only emergencies', rg.rows.length > 0 && rg.rows.every(x => x.kind === 'emergency'));
+check('columns carry the amount as money with a total', rg.columns.some(c => c.k === 'amount' && c.kind === 'money' && c.total >= 800));
+rg = ok(api('registers.run', { id: 'quick', from: from6, to: to6, person: id(staffR) }, head), 'reg p');
+check('the person filter keeps the buyer\'s own', rg.rows.length >= 1 && rg.rows.every(x => x.person === dtUserName_(id(staffR))), rg.rows.map(x => x.person));
+rg = ok(api('registers.run', { id: 'quick', from: from6, to: to6, vehicle: 'cd 5678' }, head), 'reg v');
+check('the vehicle filter finds KL-07-CD-5678 however typed', rg.rows.length >= 1 && rg.rows.every(x => /CD-5678/.test(x.vehicle)), rg.rows.map(x => x.vehicle));
+check('the register as a PDF', api('registers.pdf', { id: 'quick', from: from6, to: to6, kind: 'emergency' }, head).ok);
+check('a person without the registers right cannot run it', !api('registers.run', { id: 'quick' }, staffR).ok);
+// ---- shops to register: four bills from one shop (two with its GSTIN and phone, two with only the phone) count as one shop
+const gMani = (() => { const b = '29ABCDE9876F1Z'; return b + dtGstinCheck_(b + '0'); })();
+const shopBuy = (name, desc, extra) => { const t = addUser(dt, name, name.split(' ')[0].toLowerCase() + '.shop23@demo.in', ['STAFF']); const q = ok(save(t, spot(exec3, [{ description: desc, uom: 'NOS', qty: 1, estRate: 400 }])), 'shop ' + desc).id; decideAs(exec3, q, 'approve'); ok(bill(t, q, Object.assign({ shopName: 'Mani Motors', shopPhone: '98950 44444' }, extra || {})), 'bill ' + desc); return q; };
+check('dtQuickShopKey_: GSTIN, else the phone\'s last 10 digits, else the name', dtQuickShopKey_({ shop_gstin: gMani, shop_phone: '9895044444', shop_name: 'X' }) === 'g:' + gMani
+  && dtQuickShopKey_({ shop_phone: '+91 98950-44444', shop_name: 'X' }) === 'p:9895044444' && dtQuickShopKey_({ shop_name: 'Mani  Motors.' }) === 'n:manimotors');
+const m1 = shopBuy('Mohan Staff', 'Clutch plate', { shopGstin: gMani, taxInvoice: true });
+const m2 = shopBuy('Meera Staff', 'Brake shoe', { shopGstin: gMani, taxInvoice: true });
+const m3 = shopBuy('Manu Staff', 'Head lamp', { shopName: 'MANI MOTORS' });
+const shopsNow = () => ok(api('quick.shops', {}, phead), 'shops').rows.filter(x => x.bills.some(b => [m1, m2, m3].indexOf(b) >= 0) || x.gstin === gMani);
+check('three bills (not more than quick.vendor_after) are not listed yet', shopsNow().length === 0, shopsNow());
+const reviewers = dtUsersWith_(sys, 'mdm.vendor.review').map(u => u.id);
+const shopTold = () => reviewers.map(u => Store.find('wf.notification', n => n.recipient_id === u && /Shop to register: Mani Motors/i.test(n.body)).length);
+dtQuickNightly_(sys);
+check('nobody is told at three', shopTold().every(n => n === 0));
+const m4 = shopBuy('Mini Staff', 'Fan belt 2');
+const sh = shopsNow();
+check('the fourth bill lists the shop once, all four bills in it', sh.length === 1 && [m1, m2, m3, m4].every(x => sh[0].bills.indexOf(x) >= 0) && sh[0].count === 4, sh);
+check('with a prefill for the vendor form: name, GSTIN, phone', sh[0] && sh[0].prefill.name && sh[0].prefill.gstin === gMani && sh[0].prefill.isVendor === true && sh[0].prefill.points[0].value.replace(/\D/g, '').slice(-10) === '9895044444', sh[0] && sh[0].prefill);
+check('(set-up) someone holds mdm.vendor.review', reviewers.length > 0 && reviewers.indexOf(id(phead)) >= 0);
+dtQuickNightly_(sys);
+check('the holders of mdm.vendor.review are told once each', shopTold().every(n => n === 1), shopTold());
+check('the shop\'s bills are flagged', [m1, m2, m3, m4].every(x => dtBool_(qrow(x).vendor_flagged)));
+dtQuickNightly_(sys);
+const m5 = shopBuy('Muthu Staff', 'Wiper blade 2', { shopGstin: gMani, taxInvoice: true });
+dtQuickNightly_(sys);
+check('a later run and a fifth bill tell nobody again', shopTold().every(n => n === 1), shopTold());
+check('the list says the shop was flagged', shopsNow()[0] && shopsNow()[0].flagged === true);
+check('staff without the right may not see the list', !api('quick.shops', {}, staffR).ok);
+// ---- parts: the register and the review are hidden in the Sales product, shown in the Purchase desk
+ok(api('parts.apply', { product: 'sales', reason: 'test sales only' }, dt), 'sales product');
+const tokP = phead;
+check('Sales product: 10.29 is not listed', !api('registers.list', {}, tokP).ok || !ok(api('registers.list', {}, tokP), 'rl').registers.some(x => x.no === '10.29'));
+check('Sales product: quick.shops and quick.review are refused', !api('quick.shops', {}, tokP).ok && !api('quick.review', { id: e7, note: 'x' }, H.T.gm).ok);
+ok(api('parts.apply', { product: 'desk', reason: 'test desk' }, dt), 'desk product');
+check('Purchase desk: 10.29 is listed and quick.shops answers', ok(api('registers.list', {}, tokP), 'rl2').registers.some(x => x.no === '10.29') && api('quick.shops', {}, tokP).ok);
+ok(api('parts.apply', { product: 'full', reason: 'back to all' }, dt), 'full product');
+{ const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('integrity check after the reviews', ic.issues === 0, ic); }
+
 done();

@@ -1381,6 +1381,7 @@ t("purchase","quick_purchase","Spot or emergency purchase","D4","C4",True,True,"
  "reviewed_at|timestamptz||||||",
  "review_note|text||||||What happened and what would prevent a repeat",
  "vendor_flagged|boolean||||||The shop was flagged for registration as a vendor",
+ "review_told_at|timestamptz||||||When the reviewer was told the review is overdue (once)",
  "bill_reminded_at|timestamptz||||||When the buyer and approver were reminded that no bill is in yet (once)",
  "accounted_by|uuid||mdm.user||||Accounts, who recorded the bill (never the buyer or the person who entered it)",
  "accounted_at|timestamptz||||||",

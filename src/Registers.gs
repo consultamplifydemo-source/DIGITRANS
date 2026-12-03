@@ -39,6 +39,8 @@ var REGISTERS_ = [
   ['11.02', 'bounced', 'Cheques returned', 'Returned cheques with the reason and the demand-notice date', 'fin.receipt.view'],
   ['11.03', 'advances', 'Advances and GST on advances', 'Advances received, GST paid on them and what is still to be set against bills', 'fin.receipt.view'],
   ['10.28', 'freight', 'Freight paid on arrival', 'Freight paid to transporters with the goods received: LR, GST under reverse charge, TDS and how it was paid', 'purchase.freight_payment.view'],
+  // Drop 23: spot and emergency purchases (QuickBuy.gs), with its own filters (6th element)
+  ['10.29', 'quick', 'Quick purchases', 'Spot and emergency purchases: what for, the vehicle, who bought it, the shop, the bill, late bills and reviews', 'purchase.registers.view', ['from', 'to', 'kind', 'person', 'vehicle']],
   ['11.04', 'refunds', 'Refund vouchers', 'Advances and receipts paid back, with the GST taken back (rule 51)', 'fin.refund_voucher.view'],
   ['11.05', 'dispositions', 'Returned goods decisions', 'What happened to goods returned by customers: restocked, reworked, sent back to the supplier, sold as seconds or scrapped', 'sales.return_disposition.view'],
   ['12.01', 'checks', 'Checks done', 'Every checklist filled: event, document, who, when and the result', 'wf.check_record.view'],
@@ -59,11 +61,13 @@ var REGISTERS_ = [
 function apiRegisters_(p, user) {
   var seen = {}, vendors = Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId; }).concat(user.can('sales.credit_note.view') || user.can('fin.receipt.view') ? Store.find('mdm.customer', function (c) { return c.company_id === user.companyId; }) : [])
     .filter(function (v) { if (seen[v.party_id]) return false; seen[v.party_id] = true; return true; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-  var regs = REGISTERS_.filter(function (r) { return dtRegAllowed_(r, user); }), stock = regs.some(function (r) { return r[5]; });
+  var regs = REGISTERS_.filter(function (r) { return dtRegAllowed_(r, user); }), has = function (k) { return regs.some(function (r) { return r[5] && r[5].indexOf(k) >= 0; }); };
+  var stock = has('item') || has('loc') || has('cat');
   return { registers: regs.map(function (r) { return { no: r[0], id: r[1], title: r[2], about: r[3], filters: r[5] || null }; }),
     items: stock ? Store.find('mdm.item', function (i) { return i.company_id === user.companyId && dtBool_(i.is_stocked); }).map(function (i) { return { id: i.id, name: i.name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) : [],
     places: stock ? (function () { var locs = dtSrLocs_(); return Store.find('mdm.location', function (l) { return Stock.holds(l) && l.status !== 'inactive'; }).map(function (l) { return { id: l.id, name: dtSrPath_(locs, l.id) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); })() : [],
     categories: stock ? Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }) : [],
+    people: has('person') ? dtQuickRegPeople_(user) : [],
     vendors: vendors, departments: Store.all('mdm.department').map(function (d) { return { code: d.code, name: d.name }; }) };
 }
 
@@ -75,7 +79,7 @@ function apiRegisters_(p, user) {
 var REGISTER_PARTS_ = { '10.01': ['desk'], '10.02': ['desk'], '10.03': ['receiving'], '10.04': ['bills'], '10.05': ['bills'], '10.06': ['receiving'],
   '10.07': ['desk'], '10.08': ['desk'], '10.09': ['desk'], '10.10': ['desk'], '10.11': ['stores', 'onhand'], '10.12': ['bills'],
   '10.14': ['desk'], '10.15': ['desk'], '10.16': ['desk'], '10.17': ['receiving'], '10.18': ['receiving'], '10.19': ['receiving'], '10.20': ['stores'],
-  '10.21': ['stores'], '10.22': ['desk'], '10.23': ['desk'], '10.24': ['bills'], '10.25': ['bills'], '10.26': ['bills'], '10.27': ['bills'] };
+  '10.21': ['stores'], '10.22': ['desk'], '10.23': ['desk'], '10.24': ['bills'], '10.25': ['bills'], '10.26': ['bills'], '10.27': ['bills'], '10.29': ['desk'] };
 function dtRegAllowed_(r, user) {
   if (user.partsOff && dtPartsAllOff_(user.partsOff, REGISTER_PARTS_[r[0]])) return false;
   return r[4] ? user.can(r[4]) : r[1] === 'audit' ? user.can('wf.audit_log.view') : user.can('purchase.registers.view');
@@ -84,7 +88,7 @@ function apiRegisterRun_(p, user) {
   var def = REGISTERS_.filter(function (r) { return r[1] === p.id; })[0]; if (!def) throw new DtError('not_found', 'Not found');
   if (!dtRegAllowed_(def, user)) throw new DtError('no_access', 'msg.no_access');
   var today = dtDay_(), from = p.from ? dtDay_(p.from) : new Date(today.getFullYear(), today.getMonth(), 1), to = p.to ? dtDay_(p.to) : today;
-  var f = { user: user, from: from, to: to, vendor: p.vendor || '', dept: p.dept || '', status: p.status || '', item: p.item || '', loc: p.loc || '', cat: p.cat || '', days: p.days || '', inP: function (d) { if (!d) return false; var x = dtDay_(d); return x >= from && x <= to; } };
+  var f = { user: user, from: from, to: to, vendor: p.vendor || '', dept: p.dept || '', status: p.status || '', item: p.item || '', loc: p.loc || '', cat: p.cat || '', days: p.days || '', kind: p.kind || '', person: p.person || '', vehicle: p.vehicle || '', inP: function (d) { if (!d) return false; var x = dtDay_(d); return x >= from && x <= to; } };
   var fn = REGISTER_FN_[def[1]] || (typeof STOCK_REG_FN_ !== 'undefined' && STOCK_REG_FN_[def[1]]);
   var r = fn(f, user);
   r.filters = def[5] || null;
@@ -113,7 +117,8 @@ function apiRegisterPdf_(p, user) {
     item: ['Item', function (id) { return (Store.get('mdm.item', id) || {}).name; }],
     loc: ['Place', function (id) { return dtSrPath_(dtSrLocs_(), id); }],
     cat: ['Category', function (id) { return (Store.get('mdm.item_category', id) || {}).name; }],
-    status: ['Status', sentence], days: ['Days', function (x) { return x; }] };
+    status: ['Status', sentence], days: ['Days', function (x) { return x; }],
+    kind: ['Kind', sentence], person: ['Bought by', dtUserName_], vehicle: ['Vehicle', function (x) { return x; }] };
   Object.keys(nameOf).forEach(function (k) { if (p[k]) filt.push([nameOf[k][0], nameOf[k][1](p[k]) || '']); });
   var shown = r.rows.slice(0, REG_PDF_MAX_), cut = r.rows.length > shown.length;
   var m = { kind: 'register', title: r.title, no: r.no, date: new Date(), seller: dtPdfCo_(user.companyId, ''), sign: false, footer: '',
@@ -401,6 +406,23 @@ var REGISTER_FN_ = {
     });
     return { columns: [C_('no', 'Receipt'), C_('date', 'Date', 'date'), C_('customer', 'Customer'), C_('amount', 'Advance', 'money'), C_('taxable', 'Value', 'money'), C_('tax', 'GST paid', 'money'), C_('taxLeft', 'GST still on advance', 'money'), C_('left', 'Advance not yet used', 'money'), C_('status', 'Status', 'status')], rows: rows };
   },
+  quick: function (f) {
+    var vkey = function (x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9]+/g, ''); }, want = vkey(f.vehicle), today = dtDay_();
+    var qs = Store.find('purchase.quick_purchase', function (r) {
+      return !r.deleted_at && f.inP(r.bill_date || r.created_at) && (!f.kind || r.kind === f.kind) && (!f.person || r.buyer_user_id === f.person) && (!f.status || r.status === f.status) && (!want || vkey(r.vehicle).indexOf(want) >= 0);
+    }), ids = {}, items = {};
+    qs.forEach(function (r) { ids[r.id] = true; });
+    Store.find('purchase.quick_purchase_line', function (l) { return ids[l.quick_purchase_id] && !l.deleted_at; }).forEach(function (l) {
+      (items[l.quick_purchase_id] = items[l.quick_purchase_id] || []).push(l.description || (Store.get('mdm.item', l.item_id) || {}).name || '');
+    });
+    var rows = qs.map(function (r) {
+      return { no: r.qp_no, date: r.bill_date || r.created_at, kind: r.kind, purpose: r.purpose_kind, vehicle: r.vehicle || '', person: dtUserName_(r.buyer_user_id), approver: dtUserName_(r.approver_user_id),
+        items: (items[r.id] || []).join(', '), shop: r.shop_name || '', amount: dtNum_(r.amount), late: dtBool_(r.late) ? 'yes' : 'no', status: r.status,
+        review: r.kind !== 'emergency' ? '' : r.reviewed_at ? 'Reviewed by ' + dtUserName_(r.reviewed_by) : dtQuickReviewLate_(r, today) ? 'Overdue since ' + dtYmd_(r.review_due) : r.review_due ? 'Due ' + dtYmd_(r.review_due) : '' };
+    }).sort(function (a, b) { return String(a.no).localeCompare(String(b.no)); });
+    return { columns: [C_('no', 'Number'), C_('date', 'Date', 'date'), C_('kind', 'Kind', 'status'), C_('purpose', 'What for', 'status'), C_('vehicle', 'Vehicle'), C_('person', 'Bought by'),
+      C_('approver', 'Approver'), C_('items', 'Items'), C_('shop', 'Shop'), C_('amount', 'Amount', 'money'), C_('late', 'Late bill', 'status'), C_('status', 'Status', 'status'), C_('review', 'Review')], rows: rows };
+  },
   freight: function (f) {
     var rows = Store.find('purchase.freight_payment', function (x) { return f.inP(x.paid_at) && (!f.vendor || x.transporter_party_id === f.vendor) && (!f.status || x.status === f.status); }).map(function (x) {
       return { no: x.freight_no, date: x.paid_at, transporter: x.transporter_name, lr: x.lr_no, grn: (Store.get('purchase.goods_receipt', x.goods_receipt_id) || {}).grn_no, amount: dtNum_(x.amount),
@@ -456,3 +478,10 @@ var REGISTER_FN_ = {
       C_('value', 'Value still out', 'money'), C_('due', 'Due back', 'date'), C_('days', 'Days left', 'num'), C_('status', 'Status', 'status')], rows: rows };
   }
 };
+/** Drop 23: the people who bought quick purchases, for the register's Bought by filter. */
+function dtQuickRegPeople_(user) {
+  if (!Config.has('purchase.quick_purchase')) return [];
+  var seen = {};
+  Store.find('purchase.quick_purchase', function (r) { return r.company_id === user.companyId && !r.deleted_at; }).forEach(function (r) { seen[r.buyer_user_id] = true; });
+  return Object.keys(seen).map(function (id) { return { id: id, name: dtUserName_(id) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+}

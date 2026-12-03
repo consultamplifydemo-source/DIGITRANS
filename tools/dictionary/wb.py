@@ -6730,6 +6730,7 @@ UI_TEXT = [
  ("field.reviewed_by", "Reviewed by", "समीक्षक", "അവലോകനം ചെയ്തത്"),
  ("field.reviewed_at", "Reviewed at", "समीक्षा का समय", "അവലോകനം ചെയ്ത സമയം"),
  ("field.review_note", "What would prevent a repeat", "दोबारा होने से क्या रोकेगा", "ആവർത്തനം തടയാൻ എന്ത് ചെയ്യണം"),
+ ("field.review_told_at", "Told the review is overdue", "समीक्षा में देर की सूचना दी", "അവലോകനം വൈകിയെന്ന് അറിയിച്ചു"),
  ("field.vendor_flagged", "Flagged to become a vendor", "विक्रेता बनने के लिए चिह्नित", "വെണ്ടറാക്കാൻ അടയാളപ്പെടുത്തി"),
  ("field.serials", "Serial numbers", "क्रम संख्याएँ", "സീരിയൽ നമ്പറുകൾ"),
  ("field.holder_user_id", "Held by", "के पास है", "കൈവശമുള്ളയാൾ"),

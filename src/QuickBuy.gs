@@ -7,7 +7,8 @@
  * This file so far: the action map, quick.list (task 1 of the plan), raising and approving (task 2: quick.approvers, quick.save,
  * quick.withdraw, QUICK_SOURCE_ for Approvals), the bill, the 24-hour rule and the block (task 3: quick.bill, quick.unblock, quick.file,
  * dtQuickBlocked_, dtQuickNightly_); the store entry and holders (task 4: quick.toStore, quick.store, quick.takeBack); Accounts (task 5: quick.account,
- * quick.repay, dtQuickForPay_ and dtQuickPaid_ for payroll); the review comes with the next task.
+ * quick.repay, dtQuickForPay_ and dtQuickPaid_ for payroll); the review and shops to register (task 6: quick.review, quick.shops,
+ * dtQuickReviewers_, dtQuickShopKey_, dtQuickShops_; register 10.29 in Registers.gs).
  */
 var QUICK_ACTIONS = {
   'quick.list': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickList_(p, u); } },
@@ -21,7 +22,9 @@ var QUICK_ACTIONS = {
   'quick.store': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickStore_(p, u); } },
   'quick.takeBack': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickTakeBack_(p, u); } },
   'quick.account': { p: 'purchase.quick_purchase.account', fn: function (p, u) { return apiQuickAccount_(p, u); } },
-  'quick.repay': { p: 'purchase.quick_purchase.account', fn: function (p, u) { return apiQuickRepay_(p, u); } }
+  'quick.repay': { p: 'purchase.quick_purchase.account', fn: function (p, u) { return apiQuickRepay_(p, u); } },
+  'quick.review': { any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickReview_(p, u); } },
+  'quick.shops': { any: ['mdm.vendor.review', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickShops_(p, u); } }
 };
 /** One row of a list. */
 function dtQuickOut_(r) {
@@ -29,16 +32,17 @@ function dtQuickOut_(r) {
     entered_by: r.entered_by || '', approver_user_id: r.approver_user_id, approver: dtUserName_(r.approver_user_id), purpose_kind: r.purpose_kind, reason: r.reason || '',
     vehicle: r.vehicle || '', est_amount: dtNum_(r.est_amount), amount: dtNum_(r.amount), paid_by: r.paid_by || '', late: dtBool_(r.late), blocked: dtBool_(r.blocked),
     bill_no: r.bill_no || '', shop_name: r.shop_name || '', review_due: r.review_due ? dtYmd_(r.review_due) : '', created_at: r.created_at,
-    repay_way: r.repay_way || '', repaid: !!r.repaid_at };
+    repay_way: r.repay_way || '', repaid: !!r.repaid_at, reviewed: !!r.reviewed_at, review_overdue: dtQuickReviewLate_(r, dtDay_()) };
 }
 /**
- * quick.list {mine?, status?, kind?}: the rows the person may see. Their own (as buyer, or entered by them), those they are the
+ * quick.list {mine?, status?, kind?, review?}: the rows the person may see. `review`: only the emergencies waiting for this person's review. Their own (as buyer, or entered by them), those they are the
  * approver of, for the store (`purchase.quick_purchase.store`) those waiting for the store entry (bought), for Accounts
  * (`purchase.quick_purchase.account`) those waiting for the bill to be dealt with (stored) or the buyer to be repaid (accounted, paid by the employee). Holders of `purchase.quick_purchase.approve`
  * (Purchase head, owner, General Manager) see all. `mine` keeps only the person's own. Newest first, at most 500.
  */
 function apiQuickList_(p, user) {
   p = p || {};
+  if (p.review) return { rows: dtQuickToReview_(user).map(dtQuickOut_) };
   var all = !p.mine && user.can('purchase.quick_purchase.approve'), store = !p.mine && user.can('purchase.quick_purchase.store'), acct = !p.mine && user.can('purchase.quick_purchase.account');
   var rows = Store.find('purchase.quick_purchase', function (r) {
     if (r.company_id !== user.companyId || r.deleted_at) return false;
@@ -367,6 +371,7 @@ function apiQuickBill_(p, user) {
       var hours = dtPSetting_(user, 'quick.bill_hours', 24), late = !spot && now.getTime() - new Date(cur.created_at).getTime() > hours * 3600e3;
       var ch = { status: 'bought', bill_no: billNo, bill_date: billDate, bill_entered_at: now, shop_name: shop, shop_phone: phone, shop_gstin: gstin, tax_invoice: taxInvoice, bill_files: JSON.stringify(made),
         amount: amount, gst_amount: gst, paid_by: paidBy, late: late, blocked: late };
+      if (!spot) ch.review_due = dtAddDays_(dtDay_(now), dtPSetting_(user, 'quick.review_days', 7));   // task 6: the review is due this many days after the bill
       tx.update('purchase.quick_purchase', cur.id, ch, p.version);
       plan.forEach(function (l) { tx.update('purchase.quick_purchase_line', l.id, { rate: l.rate, gst_rate: l.gst_rate, serials: l.serials }); });
       tx.log('purchase.quick_purchase', cur.id, 'update', 'Bill ' + billNo + (late ? ' (late)' : ''));
@@ -410,7 +415,9 @@ function apiQuickFile_(p, user) {
 }
 /**
  * Nightly and every 15 minutes (through Jobs.run): an emergency with no bill 20 hours after raising (`quick.bill_hours` less 4) tells the
- * buyer and the approver once (`bill_reminded_at`). Does nothing while the Purchase desk is off.
+ * buyer and the approver once (`bill_reminded_at`); an emergency whose review is overdue tells its reviewers once (`review_told_at`,
+ * task 6); a shop used more than `quick.vendor_after` times in `quick.vendor_days` is put on Shops to register and the holders of
+ * `mdm.vendor.review` are told once (its bills marked `vendor_flagged`). Does nothing while the Purchase desk is off.
  */
 function dtQuickNightly_(user) {
   if (!Config.has('purchase.quick_purchase')) return 'no table';
@@ -419,8 +426,7 @@ function dtQuickNightly_(user) {
   var due = Store.find('purchase.quick_purchase', function (r) {
     return r.company_id === user.companyId && r.kind === 'emergency' && r.status === 'asked' && !r.deleted_at && !r.bill_reminded_at && new Date(r.created_at).getTime() <= cut;
   });
-  if (!due.length) return 0;
-  Tx.run('quick_remind', user, function (tx) {
+  if (due.length) Tx.run('quick_remind', user, function (tx) {
     var now = new Date();
     due.forEach(function (r) {
       var left = Math.max(0, Math.round((new Date(r.created_at).getTime() + dtPSetting_(user, 'quick.bill_hours', 24) * 3600e3 - now.getTime()) / 36e5));
@@ -429,7 +435,7 @@ function dtQuickNightly_(user) {
       tx.update('purchase.quick_purchase', r.id, { bill_reminded_at: now });
     });
   });
-  return due.length;
+  return { reminded: due.length, overdue: dtQuickOverdueNightly_(user), shops: dtQuickShopsNightly_(user) };
 }
 
 // ---------------------------------------------------------------- Task 4: the store entry and who holds what
@@ -569,7 +575,7 @@ function dtQuickAccountPlan_(user, q, lines, ledgerByLine, bank, errs) {
   if (Math.abs(diff) > 1) errs.push({ field: 'amount', message: 'The bill total ' + dtQuickRupees_(A) + ' and its lines with GST (' + dtQuickRupees_(Ledger.r2(T + G)) + ') do not add up: more than ₹1 to round off' });
   var known = lines.every(function (l) { return l.gst_rate !== '' && l.gst_rate != null; }), S = 0, lastTaxed = -1;
   var taxes = vals.map(function (v, i) { var t = known ? Ledger.r2(v * dtNum_(lines[i].gst_rate) / 100) : 0; S = Ledger.r2(S + t); if (t > 0) lastTaxed = i; return t; });
-  var match = known && Math.abs(Ledger.r2(S - G)) <= 1;
+  var match = known && Math.abs(Ledger.r2(S - G)) <= 1 && (G <= 0 || lastTaxed >= 0);   // GST of ₹1 or less with no taxed line is shared by value, never lost
   if (match && lastTaxed >= 0) taxes[lastTaxed] = Ledger.r2(taxes[lastTaxed] + G - S);
   var billDate = q.bill_date || new Date(), taxInv = dtBool_(q.tax_invoice), creditOk = !!gstin && taxInv && match;
   var why = G <= 0 ? '' : !gstin ? 'no input GST: the shop gave no GST number' : !taxInv ? 'no input GST: the bill is not a tax invoice'
@@ -724,4 +730,178 @@ function dtQuickPaid_(tx, d, slipId, date, jeId) {
     ch.status = dtQuickNextStatus_(Object.assign({}, q, ch));
     tx.update('purchase.quick_purchase', id, ch);
   });
+}
+
+// ---------------------------------------------------------------- Task 6: the review, and shops to register
+var QUICK_REVIEWABLE_ = ['bought', 'stored', 'accounted'];
+/** Is the review of this emergency overdue on `today`: billed, not reviewed, past its review day. */
+function dtQuickReviewLate_(r, today) {
+  return r.kind === 'emergency' && !r.reviewed_at && !!r.review_due && QUICK_REVIEWABLE_.indexOf(r.status) >= 0 && dtDay_(r.review_due) < (today || dtDay_());
+}
+/**
+ * The people who review an emergency (user ids): the approver's line managers; else the holders of the Purchase head job role
+ * (PURCHASE_MGR, while switched on); else the holders of `purchase.quick_purchase.approve`, so a purchase is never left with nobody.
+ * Never the buyer; the approver only when nobody else is left. `memo` keeps the answers within one call.
+ */
+function dtQuickReviewers_(user, q, memo) {
+  memo = memo || {};
+  var key = q.approver_user_id + '|' + q.buyer_user_id;
+  if (memo[key]) return memo[key];
+  var keep = function (ids) { var seen = {}; return ids.filter(function (x) { if (!x || x === q.buyer_user_id || seen[x]) return false; seen[x] = true; return true; }); };
+  var out = keep(dtQuickLineIds_(q.approver_user_id));
+  if (!out.length) {
+    var pool = keep(dtUsersInRole_('PURCHASE_MGR').map(function (u) { return u.id; }));
+    if (!pool.length) pool = keep((memo._all = memo._all || dtUsersWith_(user, 'purchase.quick_purchase.approve')).map(function (u) { return u.id; }));
+    var others = pool.filter(function (x) { return x !== q.approver_user_id; });
+    out = others.length ? others : pool;
+  }
+  memo[key] = out;
+  return out;
+}
+/** The emergencies waiting for this person's review, the earliest due first. */
+function dtQuickToReview_(user) {
+  var memo = {};
+  return Store.find('purchase.quick_purchase', function (r) {
+    return r.company_id === user.companyId && !r.deleted_at && r.kind === 'emergency' && !r.reviewed_at && !!r.bill_entered_at && QUICK_REVIEWABLE_.indexOf(r.status) >= 0 && r.buyer_user_id !== user.id;
+  }).filter(function (r) { return dtQuickReviewers_(user, r, memo).indexOf(user.id) >= 0; })
+    .sort(function (a, b) { return String(dtYmd_(a.review_due) || '').localeCompare(String(dtYmd_(b.review_due) || '')) || String(a.qp_no).localeCompare(String(b.qp_no)); });
+}
+/**
+ * quick.review {id, note, action?: text | {title, assigneeId?, due? (YYYY-MM-DD)}} → {id, status, taskId}. The review of an emergency,
+ * any time after its bill (due `quick.review_days` after it): what happened and what would prevent a repeat. By the approver's line
+ * manager, else the Purchase head (dtQuickReviewers_); never the buyer. It lifts the block of a late bill and closes the purchase
+ * when it is settled (dtQuickNextStatus_). An action becomes a task (module X5; given to the person named, else the reviewer); with
+ * X5 off it is kept in the review note. The buyer and the approver are told.
+ */
+function apiQuickReview_(p, user) {
+  var q = Store.get('purchase.quick_purchase', p.id);
+  if (!q || q.company_id !== user.companyId || q.deleted_at) throw new DtError('not_found', 'Not found');
+  if (q.kind !== 'emergency') throw new DtError('invalid', 'Only an emergency purchase is reviewed');
+  if (q.reviewed_at) throw new DtError('invalid', 'This purchase is reviewed already');
+  if (!q.bill_entered_at || QUICK_REVIEWABLE_.indexOf(q.status) < 0) throw new DtError('invalid', 'The review follows the bill: enter the bill first');
+  if (q.buyer_user_id === user.id) throw new DtError('no_access', 'Someone else reviews your own purchase');
+  if (dtQuickReviewers_(user, q).indexOf(user.id) < 0) throw new DtError('no_access', 'The approver\'s line manager reviews this purchase (else the Purchase head)');
+  var errs = [], note = String(p.note || '').trim(), a = p.action, task = null;
+  if (!note) errs.push({ field: 'note', message: 'What happened, and what would prevent a repeat' });
+  if (a && typeof a !== 'object') a = { title: a };
+  var title = a ? String(a.title || '').trim() : '';
+  if (title) {
+    task = { title: title, assignee: a.assigneeId || user.id, due: '' };
+    var who = Store.get('mdm.user', task.assignee);
+    if (!who || who.status !== 'active' || dtBool_(who.is_protected)) errs.push({ field: 'action.assigneeId', message: 'Pick who does it' });
+    if (a.due) { var d = dtDateIn_(a.due); if (!d || d === 'bad') errs.push({ field: 'action.due', message: 'The day it is due' }); else task.due = d; }
+  }
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var x5 = !(user.modules && user.modules.X5 === false), res = {};
+  Tx.run('quick_review', user, function (tx) {
+    var cur = Store.get('purchase.quick_purchase', q.id), now = new Date();
+    if (cur.reviewed_at) throw new DtError('invalid', 'This purchase is reviewed already');
+    var ch = { reviewed_by: user.id, reviewed_at: now, review_note: note + (task && !x5 ? ' · Action: ' + task.title : '') }, lifted = dtBool_(cur.blocked);
+    if (lifted) ch.blocked = false;
+    ch.status = dtQuickNextStatus_(Object.assign({}, cur, ch));
+    tx.update('purchase.quick_purchase', cur.id, ch, p.version);
+    var taskId = '';
+    if (task && x5) {
+      taskId = tx.insert('wf.task', { title: task.title, details: 'From the review of ' + cur.qp_no + ': ' + note, assignee_user_id: task.assignee, given_by: user.id, due_on: task.due,
+        urgent: false, needs_check: false, status: 'open', source_table: 'purchase.quick_purchase', source_id: cur.id, source_label: cur.qp_no, checklist: [], watcher_ids: [], attachments: [] }).id;
+      if (task.assignee !== user.id) dtNotify_(tx, task.assignee, 'A task from the review of ' + cur.qp_no + ': ' + task.title, 'tasks|wf.task|' + taskId);
+    }
+    tx.log('purchase.quick_purchase', cur.id, 'update', 'Reviewed: ' + note + (lifted ? ' · block lifted' : '') + (task ? ' · action: ' + task.title : ''));
+    var body = cur.qp_no + ' was reviewed by ' + user.name + (lifted ? ': the block on spot and emergency purchases is lifted.' : '.');
+    [cur.buyer_user_id, cur.approver_user_id].forEach(function (id) { if (id && id !== user.id) dtNotify_(tx, id, body, 'quick'); });
+    res = { id: cur.id, status: ch.status, taskId: taskId };
+  });
+  return res;
+}
+/** Nightly: an emergency whose review is overdue tells its reviewers once (`review_told_at`). */
+function dtQuickOverdueNightly_(user) {
+  var today = dtDay_(), late = Store.find('purchase.quick_purchase', function (r) { return r.company_id === user.companyId && !r.deleted_at && !r.review_told_at && dtQuickReviewLate_(r, today); });
+  if (!late.length) return 0;
+  var memo = {};
+  Tx.run('quick_review_late', user, function (tx) {
+    var now = new Date();
+    late.forEach(function (r) {
+      var body = 'Review overdue: ' + r.qp_no + ' (' + dtUserName_(r.buyer_user_id) + ', ' + dtQuickRupees_(dtNum_(r.amount)) + ') was due for review on ' + dtYmd_(r.review_due) + ': say what happened and what would prevent a repeat.';
+      dtQuickReviewers_(user, r, memo).forEach(function (id) { dtNotify_(tx, id, body, 'quick'); });
+      tx.update('purchase.quick_purchase', r.id, { review_told_at: now });
+    });
+  });
+  return late.length;
+}
+/** A shop's name for matching: lower case, letters and digits only ("Mani  Motors." = "manimotors"). */
+function dtQuickShopName_(n) { return String(n || '').toLowerCase().replace(/[^a-z0-9ऀ-ॿഀ-ൿ]+/g, ''); }
+/** A shop's phone for matching: its last 10 digits ("+91 98950-44444" = "9895044444"), or '' for fewer than 6 digits. */
+function dtQuickShopPhone_(ph) { var d = String(ph || '').replace(/\D/g, ''); return d.length >= 6 ? d.slice(-10) : ''; }
+/** The key of the shop on a bill: its GSTIN, else its phone, else its name ('g:…', 'p:…', 'n:…'), or ''. */
+function dtQuickShopKey_(r) { return dtQuickShopKeys_(r)[0] || ''; }
+/** Every key a bill links: its GSTIN and its phone (a bill with both joins the two); the name only when it has neither. */
+function dtQuickShopKeys_(r) {
+  var g = String(r.shop_gstin || '').trim().toUpperCase(), ph = dtQuickShopPhone_(r.shop_phone), out = [];
+  if (g) out.push('g:' + g);
+  if (ph) out.push('p:' + ph);
+  if (!out.length) { var n = dtQuickShopName_(r.shop_name); if (n) out.push('n:' + n); }
+  return out;
+}
+/**
+ * The shops of the company's quick purchase bills, one entry a shop: bills are joined when they share a key, and through each other
+ * (a bill with the GSTIN and the phone joins those with only one of them), over every bill kept, so a shop flagged once stays flagged.
+ * Listed (`listed`) when more than `quick.vendor_after` of its bills are dated within `quick.vendor_days`. `registered` names the vendor
+ * party that has the shop's GSTIN or phone. Each with a `prefill` for the party form.
+ */
+function dtQuickShops_(user) {
+  var bills = Store.find('purchase.quick_purchase', function (r) { return r.company_id === user.companyId && !r.deleted_at && !!r.bill_entered_at && !!r.shop_name; });
+  var up = {}, keys = {};
+  var root = function (k) { if (!up[k]) up[k] = k; while (up[k] !== k) { up[k] = up[up[k]]; k = up[k]; } return k; };
+  bills.forEach(function (r) { var ks = keys[r.id] = dtQuickShopKeys_(r); ks.forEach(function (k) { var a = root(ks[0]), b = root(k); if (a !== b) up[b] = a; }); });
+  var days = dtPSetting_(user, 'quick.vendor_days', 90), after = dtPSetting_(user, 'quick.vendor_after', 3), since = dtDay_(dtAddDays_(dtDay_(), -days)), groups = {}, order = [];
+  bills.forEach(function (r) {
+    if (!keys[r.id].length) return;
+    var g = root(keys[r.id][0]), x = groups[g];
+    if (!x) { x = groups[g] = { all: [], recent: [], keys: {} }; order.push(g); }
+    x.all.push(r); keys[r.id].forEach(function (k) { x.keys[k] = true; });
+    if (dtDay_(r.bill_date || r.bill_entered_at) >= since) x.recent.push(r);
+  });
+  var vg = null, vp = null, out = [];
+  order.forEach(function (g) {
+    var x = groups[g], listed = x.recent.length > after;
+    if (!listed) return;
+    if (!vg) {
+      vg = {}; vp = {};
+      Store.find('mdm.party', function (pt) { return pt.company_id === user.companyId && !pt.deleted_at && dtBool_(pt.is_vendor) && pt.status !== 'merged'; }).forEach(function (pt) {
+        if (pt.gstin) vg['g:' + String(pt.gstin).toUpperCase()] = pt.id;
+        var ph = dtQuickShopPhone_(pt.primary_phone); if (ph) vp['p:' + ph] = pt.id;
+      });
+    }
+    var recent = x.recent.slice().sort(function (a, b) { return dtDay_(b.bill_date || b.bill_entered_at) - dtDay_(a.bill_date || a.bill_entered_at) || String(b.qp_no).localeCompare(String(a.qp_no)); });
+    var pick = function (f) { var r = recent.filter(function (b) { return String(b[f] || '').trim(); })[0] || x.all.filter(function (b) { return String(b[f] || '').trim(); })[0]; return r ? String(r[f]).trim() : ''; };
+    var gstin = pick('shop_gstin').toUpperCase(), phone = pick('shop_phone'), named = recent.filter(function (b) { return b.shop_gstin; })[0] || recent[0];
+    var reg = ''; Object.keys(x.keys).forEach(function (k) { reg = reg || vg[k] || vp[k] || ''; });
+    var name = String(named.shop_name).trim(), ph10 = dtQuickShopPhone_(phone);
+    out.push({ key: dtQuickShopKey_(named), name: name, phone: phone, gstin: gstin, count: recent.length, total: Ledger.r2(recent.reduce(function (s, b) { return s + dtNum_(b.amount); }, 0)),
+      last: dtYmd_(recent[0].bill_date || recent[0].bill_entered_at), nos: recent.map(function (b) { return b.qp_no; }), bills: recent.map(function (b) { return b.id; }),
+      all: x.all.map(function (b) { return b.id; }), flagged: x.all.some(function (b) { return dtBool_(b.vendor_flagged); }), registered: reg,
+      prefill: { name: name, isVendor: true, isCustomer: false, gstin: gstin, gst_registration: gstin ? 'regular' : 'unregistered',
+        points: ph10 ? [{ channel: 'mobile', country_code: 'IN', value: ph10, label: 'office', is_primary: true }] : [] } });
+  });
+  return out;
+}
+/** quick.shops → {rows, days, after}: Shops to register, the most used first; shops already a vendor are left out. */
+function apiQuickShops_(p, user) {
+  var rows = dtQuickShops_(user).filter(function (s) { return !s.registered; }).map(function (s) { var o = Object.assign({}, s); delete o.all; delete o.registered; return o; });
+  rows.sort(function (a, b) { return (b.count - a.count) || String(a.name).localeCompare(String(b.name)); });
+  return { rows: rows, days: dtPSetting_(user, 'quick.vendor_days', 90), after: dtPSetting_(user, 'quick.vendor_after', 3) };
+}
+/** Nightly: a shop newly on Shops to register tells the holders of `mdm.vendor.review` once; its bills are marked vendor_flagged. */
+function dtQuickShopsNightly_(user) {
+  var todo = dtQuickShops_(user).filter(function (s) { return !s.flagged && !s.registered; });
+  if (!todo.length) return 0;
+  var to = dtUsersWith_(user, 'mdm.vendor.review'), days = dtPSetting_(user, 'quick.vendor_days', 90);
+  Tx.run('quick_shops', user, function (tx) {
+    todo.forEach(function (s) {
+      var body = 'Shop to register: ' + s.name + (s.gstin ? ' (' + s.gstin + ')' : s.phone ? ' (' + s.phone + ')' : '') + ' was used for ' + s.count + ' spot and emergency purchases in ' + days + ' days, ' + dtQuickRupees_(s.total) + '. Make it a vendor from Shops to register.';
+      to.forEach(function (u) { dtNotify_(tx, u.id, body, 'quick'); });
+      s.all.forEach(function (id) { var r = Store.get('purchase.quick_purchase', id); if (r && !dtBool_(r.vendor_flagged)) tx.update('purchase.quick_purchase', id, { vendor_flagged: true }); });
+    });
+  });
+  return todo.length;
 }

@@ -3842,7 +3842,7 @@ PAGES.registers = function () {
 function openRegister(id, item) { if (!S.regs) { call('registers.list', {}, function (d) { S.regs = d; openRegister(id, item); }); return; } var def = (S.regs && S.regs.registers || []).filter(function (r) { return r.id === id; })[0]; S.regF = def && def.filters ? { item: item || '' } : (S.regF && !S.regF.item ? S.regF : {}); S.regId = id; runRegister(); }
 function runRegister() {
   var f = S.regF;
-  S.regP = { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, item: f.item, loc: f.loc, cat: f.cat, days: f.days };
+  S.regP = { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, item: f.item, loc: f.loc, cat: f.cat, days: f.days, kind: f.kind, person: f.person, vehicle: f.vehicle };
   call('registers.run', S.regP, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
 }
 /** The filters a register shows: the purchase ones (from, to, party, department), or those it lists (Drop 9.6 stock reports). */
@@ -3858,11 +3858,14 @@ function regFilters(r, d, f) {
   if (has('item')) parts.push(pick('rf_item', T('field.item', 'Item'), d.items || [], f.item));
   if (has('loc')) parts.push(pick('rf_loc', T('field.place', 'Place'), d.places || [], f.loc));
   if (has('cat')) parts.push(pick('rf_cat', T('field.category_name', 'Category'), d.categories || [], f.cat));
+  if (has('kind')) parts.push(pick('rf_kind', T('field.kind', 'Kind'), ['spot', 'emergency'].map(function (k) { return { id: k, name: opt(k) }; }), f.kind));   // Drop 23: register 10.29
+  if (has('person')) parts.push(pick('rf_person', T('field.buyer_user_id', 'Bought by'), d.people || [], f.person));
+  if (has('vehicle')) parts.push('<label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="rf_vehicle" value="' + esc(f.vehicle || '') + '"></label>');
   return '<div class="prices" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + parts.join('') + '</div>';
 }
 function regApply() {
   var g = function (id) { return $('#' + id) ? v(id) : ''; };
-  S.regF = { from: g('rf_from'), to: g('rf_to'), vendor: g('rf_v'), dept: g('rf_d'), item: g('rf_item'), loc: g('rf_loc'), cat: g('rf_cat'), days: g('rf_days') };
+  S.regF = { from: g('rf_from'), to: g('rf_to'), vendor: g('rf_v'), dept: g('rf_d'), item: g('rf_item'), loc: g('rf_loc'), cat: g('rf_cat'), days: g('rf_days'), kind: g('rf_kind'), person: g('rf_person'), vehicle: g('rf_vehicle') };
   runRegister();
 }
 function regCell(c, x) {
