@@ -1389,6 +1389,7 @@ t("purchase","quick_purchase","Spot or emergency purchase","D4","C4",True,True,"
  "repay_reason|text||||||Why an emergency the approver turned down is repaid all the same",
  "repay_journal_id|uuid||fin.journal_entry||||The repayment by bank, or the payroll that repaid it",
  "payslip_id|uuid||hr.payslip||||Repaid with this salary",
+ "tax_invoice|boolean||||||The bill is a tax invoice: input GST is taken only with the shop's GSTIN and a tax invoice",
 ], unique="company_id,qp_no")
 t("purchase","quick_purchase_line","Spot or emergency purchase line","D4","C4",True,True,"none","","branch",False,[
  "quick_purchase_id|uuid|Y|purchase.quick_purchase||||",
@@ -1407,6 +1408,7 @@ t("purchase","quick_purchase_line","Spot or emergency purchase line","D4","C4",T
  "taken_back_at|timestamptz||||||",
  "taken_back_loc_id|uuid||mdm.location||||",
  "ledger_id|uuid||mdm.ledger||||The ledger Accounts booked the cost to; a take-back credits it",
+ "gst_rate|numeric(9,4)||||||GST rate of the line in %: the item's rate on the bill date, or entered with the bill for free text",
  "cost|numeric(18,2)||||||What Accounts booked for the line: its value, with its share of GST when no input credit is taken",
 ])
 t("purchase","vendor_invoice","Invoice uploaded by a vendor","D2","C4",True,True,"none","","branch",False,[

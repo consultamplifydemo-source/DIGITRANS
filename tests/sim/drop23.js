@@ -268,7 +268,7 @@ check('the edit log has the bill', qf.length > 0);
 const sp2 = ok(save(staffD, spot(exec3, [{ description: 'Cable ties', uom: 'NOS', qty: 10, estRate: 20 }])), 'spot 3b');
 decideAs(exec3, sp2.id, 'approve');
 const g15 = (() => { const b = '32ABCDE1234F1Z'; return b + dtGstinCheck_(b + '0'); })();
-r = bill(exec3, sp2.id, { shopGstin: g15 });
+r = bill(exec3, sp2.id, { shopGstin: g15, taxInvoice: true });
 check('the approver may enter the bill, with a valid GSTIN', r.ok && qrow(sp2.id).shop_gstin === g15, said(r));
 
 // ---- an emergency: the bill may be dated before the record; paid_by forced above ₹10,000
@@ -423,7 +423,7 @@ const amt5 = (je, led, side) => Ledger.r2(jls(je).filter(x => x.ledger_id === le
 const storeAll = (qid, o) => ok(api('quick.store', { id: qid, lines: lineOf(qid).map(l => sline(l, o)) }, store), 'store t5');
 const accMgr = addUser(dt, 'Mini Accounts Manager', 'mini23@demo.in', ['ACC_MGR']);
 const free5 = (desc, rate) => [{ description: desc, uom: 'NOS', qty: 1, estRate: rate }];
-const billOne = (t, qid, o) => ok(bill(t, qid, Object.assign({ amount: 1180, gstAmount: 180, lines: lineOf(qid).map(l => ({ id: l.id, rate: 1000 })) }, o || {})), 'bill t5');
+const billOne = (t, qid, o) => ok(bill(t, qid, Object.assign({ amount: 1180, gstAmount: 180, taxInvoice: true, lines: lineOf(qid).map(l => ({ id: l.id, rate: 1000, gst_rate: 18 })) }, o || {})), 'bill t5');
 
 // ---- a ₹1,180 bill with the shop's GSTIN, 18 %: Dr expense ₹1,000, input CGST ₹90, SGST ₹90 / Cr owed to the employee ₹1,180
 const staffP = addUser(dt, 'Pinky Staff', 'pinky23@demo.in', ['STAFF']);
@@ -521,7 +521,7 @@ check('the settlement carries purchases repaid like claims', /purchases/.test(re
 H.mods(['X2']);
 const capItem = ok(api('items.save', { name: 'Laptop 23', hsn_sac: '8471', base_uom: 'NOS', rate: 40000, tax_code_id: g18, item_category_id: capCatId }, dt), 'laptop').item;
 const ql = ok(save(H.T.gm, emg(id(H.owner), [{ itemId: capItem.id, qty: 1, estRate: 47200 }], { stockReason: 'store_unreachable', stockNote: 'Not kept in the store' })), 'ql').id;
-ok(bill(H.T.gm, ql, { amount: 47200, gstAmount: 7200, shopGstin: gOurs, paidBy: 'company', lines: lineOf(ql).map(l => ({ id: l.id, rate: 40000 })) }), 'bill ql');
+ok(bill(H.T.gm, ql, { amount: 47200, gstAmount: 7200, shopGstin: gOurs, taxInvoice: true, paidBy: 'company', lines: lineOf(ql).map(l => ({ id: l.id, rate: 40000 })) }), 'bill ql');
 storeAll(ql, { outcome: 'asset', holderId: id(H.T.gm) });
 r = api('quick.account', { id: ql }, acct);
 check('paid by the company: the bank or cash account is needed', !r.ok && /bank/i.test(said(r)), said(r));
@@ -550,6 +550,53 @@ r = api('quick.takeBack', { lineId: luId, locId: loc4 }, store);
 const ju = jOf('purchase.quick_purchase_line', luId);
 check('2 boxes of 12 come back as 24 in the stock unit', r.ok && onHand() - oh0 === 24, [said(r).slice(0, 300), oh0, onHand()]);
 check('at the bill\'s cost: Dr stock ₹1,200 / Cr the expense ledger it was booked to ₹1,200', amt5(ju, luLed, 'credit') === 1200 && Ledger.r2(jls(ju).reduce((a, x) => a + dtNum_(x.debit), 0)) === 1200);
+
+// ================================================================ Task 5, fix round 1 (figures by hand)
+const g5 = ok(api('items.get', {}, dt), 'tx5').taxes.find(t => t.rate === 5).id;
+const rice = ok(api('items.save', { name: 'Rice 23', hsn_sac: '1006', base_uom: 'KGS', rate: 50, tax_code_id: g5, tax_follows_hsn: false }, dt), 'rice').item;
+check('(set-up) the rice is at 5 % by Tax.forItem', dtNum_((Tax.forItem(Store.get('mdm.item', rice.id), new Date()).tc || {}).gst_rate) === 5, Tax.forItem(Store.get('mdm.item', rice.id), new Date()));
+const staffV = addUser(dt, 'Vani Staff', 'vani23@demo.in', ['STAFF']), staffW = addUser(dt, 'Wilma Staff', 'wilma23@demo.in', ['STAFF']), staffX = addUser(dt, 'Xavi Staff', 'xavi23@demo.in', ['STAFF']);
+const taxOf = je => Store.find('fin.journal_tax_line', t => jls(je).some(x => x.id === t.journal_line_id));
+// a 5 % item and an 18 % free-text line: rice 2 kg × ₹500 = ₹1,000, GST 5 % = ₹50; fan 1 × ₹2,000, GST 18 % = ₹360; bill ₹3,410
+const qm = ok(save(staffV, spot(exec3, [{ itemId: rice.id, qty: 2, estRate: 500 }, { description: 'Exhaust fan', uom: 'NOS', qty: 1, estRate: 2000 }])), 'qm').id;
+decideAs(exec3, qm, 'approve');
+const lm = lineOf(qm);
+r = bill(staffV, qm, { amount: 3410, gstAmount: 410, shopGstin: gOurs, lines: [{ id: lm[0].id, rate: 500 }, { id: lm[1].id, rate: 2000 }] });
+check('a GSTIN bill must say whether it is a tax invoice; a free-text line with GST needs its rate', !r.ok && /taxInvoice/.test(said(r)) && /gst_rate/.test(said(r)), said(r));
+r = bill(staffV, qm, { amount: 3410, gstAmount: 410, shopGstin: gOurs, taxInvoice: true, lines: [{ id: lm[0].id, rate: 500 }, { id: lm[1].id, rate: 2000, gst_rate: 12 }] });
+check('a rate that is not a GST rate in force (12 %) is refused', !r.ok && /gst_rate/.test(said(r)), said(r));
+ok(bill(staffV, qm, { amount: 3410, gstAmount: 410, shopGstin: gOurs, taxInvoice: true, lines: [{ id: lm[0].id, rate: 500, gst_rate: 18 }, { id: lm[1].id, rate: 2000, gst_rate: 18 }] }), 'bill qm');
+check('the item line takes its own 5 % (a rate sent is ignored); the free-text line keeps 18 %; tax invoice kept', dtNum_(lineOf(qm)[0].gst_rate) === 5 && dtNum_(lineOf(qm)[1].gst_rate) === 18 && dtBool_(qrow(qm).tax_invoice), lineOf(qm).map(l => l.gst_rate));
+storeAll(qm); ok(api('quick.account', { id: qm }, acct), 'acc qm');
+const jm = jOf('purchase.quick_purchase', qm), tm = taxOf(jm);
+const tsum = (rate, comp) => Ledger.r2(tm.filter(t => dtNum_(t.rate) === rate && t.component === comp).reduce((a, t) => a + dtNum_(t.tax_amount), 0));
+check('rice: CGST ₹25 and SGST ₹25 at 2.5 % on ₹1,000', tsum(2.5, 'cgst') === 25 && tsum(2.5, 'sgst') === 25 && tm.filter(t => dtNum_(t.rate) === 2.5).every(t => dtNum_(t.taxable_value) === 1000), tm.map(t => [t.component, t.rate, t.taxable_value, t.tax_amount]));
+check('fan: CGST ₹180 and SGST ₹180 at 9 % on ₹2,000', tsum(9, 'cgst') === 180 && tsum(9, 'sgst') === 180 && tm.filter(t => dtNum_(t.rate) === 9).every(t => dtNum_(t.taxable_value) === 2000));
+check('Dr input CGST ₹205, SGST ₹205; Cr owed ₹3,410', amt5(jm, cgL, 'debit') === 205 && amt5(jm, sgL, 'debit') === 205 && amt5(jm, owedL, 'credit') === 3410);
+check('the lines cost ₹1,000 and ₹2,000', lineOf(qm).map(l => dtNum_(l.cost)).join() === '1000,2000');
+// a GSTIN bill whose rates do not give its GST: ₹1,000 at 18 % = ₹180, but the bill says ₹50: no credit, the ₹50 in cost
+const qn = ok(save(staffV, spot(exec3, free5('Door closer', 1050))), 'qn').id;
+decideAs(exec3, qn, 'approve');
+ok(bill(staffV, qn, { amount: 1050, gstAmount: 50, shopGstin: gOurs, taxInvoice: true, lines: lineOf(qn).map(l => ({ id: l.id, rate: 1000, gst_rate: 18 })) }), 'bill qn');
+storeAll(qn); ok(api('quick.account', { id: qn }, acct), 'acc qn');
+const jn = jOf('purchase.quick_purchase', qn);
+check('rates that do not give the GST on the bill: no input credit, Dr expense ₹1,050 / Cr owed ₹1,050', !taxOf(jn).length && amt5(jn, purL, 'debit') === 1050 && amt5(jn, owedL, 'credit') === 1050, jls(jn).map(x => [x.ledger_id, x.debit, x.credit]));
+check('the edit log says why no credit was taken', Store.find('wf.audit_log', a => a.record_id === qn && /no input GST/i.test(a.reason || '') && /180/.test(a.reason || '')).length === 1, Store.find('wf.audit_log', a => a.record_id === qn).map(a => a.reason));
+// a GSTIN bill that is not a tax invoice: no credit
+const qo = ok(save(staffW, spot(exec3, free5('Paint', 1180))), 'qo').id;
+decideAs(exec3, qo, 'approve'); billOne(staffW, qo, { shopGstin: gOurs, taxInvoice: false }); storeAll(qo);
+ok(api('quick.account', { id: qo }, acct), 'acc qo');
+const jo = jOf('purchase.quick_purchase', qo);
+check('not a tax invoice: no input credit, Dr expense ₹1,180', !dtBool_(qrow(qo).tax_invoice) && !taxOf(jo).length && amt5(jo, purL, 'debit') === 1180, jls(jo).map(x => [x.ledger_id, x.debit, x.credit]));
+// dtQuickPaid_ twice repays once
+Tx.run('t23 twice', sys, tx => dtQuickPaid_(tx, { purchases: { ids: [qs] } }, 'another-slip', new Date(), 'another-journal'));
+check('dtQuickPaid_ again leaves a repaid purchase as it was', qrow(qs).payslip_id === slip5.id && qrow(qs).repay_journal_id === jp.id);
+// a ₹5 round-off is refused by quick.account itself
+const qr = ok(save(staffX, spot(exec3, free5('Hose clip', 100))), 'qr').id;
+decideAs(exec3, qr, 'approve'); ok(bill(staffX, qr), 'bill qr'); storeAll(qr);
+Store.apply('purchase.quick_purchase', [], [{ id: qr, row: Object.assign({}, qrow(qr), { amount: 105 }) }]); Store.forget('purchase.quick_purchase'); Store._memo = {};
+r = api('quick.account', { id: qr }, acct);
+check('a ₹5 difference between the bill total and its lines with GST is refused', !r.ok && qrow(qr).status === 'stored' && /add up|round/i.test(said(r)), said(r));
 { const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('integrity check: books, stock and edit log agree', ic.issues === 0, ic); }
 
 done();

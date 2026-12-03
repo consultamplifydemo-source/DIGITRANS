@@ -6738,6 +6738,7 @@ UI_TEXT = [
  ("field.accounted_at", "Recorded by Accounts at", "लेखा में दर्ज करने का समय", "അക്കൗണ്ട്സിൽ രേഖപ്പെടുത്തിയ സമയം"),
  ("field.account_note", "Accounts' note", "लेखा की टिप्पणी", "അക്കൗണ്ട്സിന്റെ കുറിപ്പ്"),
  ("field.repay_reason", "Why it is repaid though turned down", "अस्वीकृत होने पर भी क्यों चुकाया", "നിരസിച്ചിട്ടും തിരികെ നൽകുന്നത് എന്തുകൊണ്ട്"),
+ ("field.tax_invoice", "The bill is a tax invoice", "बिल टैक्स इनवॉइस है", "ബിൽ ഒരു ടാക്സ് ഇൻവോയ്സ് ആണ്"),
  ("qb.purchases_repaid", "Purchases repaid", "खरीद की राशि लौटाई गई", "തിരികെ നൽകിയ വാങ്ങലുകൾ"),
 ]
 

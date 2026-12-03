@@ -301,10 +301,12 @@ function dtQuickBossIds_(q) {
   return ids.filter(function (x) { if (!x || seen[x]) return false; seen[x] = true; return true; });
 }
 /**
- * quick.bill {id, billNo, billDate (YYYY-MM-DD), shopName, shopPhone?, shopGstin?, amount, gstAmount?, paidBy, lines: [{id, rate, serials?}],
+ * quick.bill {id, billNo, billDate (YYYY-MM-DD), shopName, shopPhone?, shopGstin?, taxInvoice? (asked with a GSTIN), amount, gstAmount?, paidBy,
+ * lines: [{id, rate, gst_rate? (free text, with GST on the bill), serials?}],
  * files: [{dataUrl, name}]} → {id, status, late, blocked}. Entered by the buyer, the approver or the person who entered the purchase for the buyer.
  * A spot purchase takes it once approved (bill date not before the approval day); an emergency while asked, confirmed or not (the date may be
- * earlier than the record). Rates are before GST: the lines and the GST must add up to the amount (within ₹1). Above `quick.company_pays_above`
+ * earlier than the record). Rates are before GST: the lines and the GST must add up to the amount (within ₹1). Each line keeps its GST
+ * rate: an item's from Tax.forItem on the bill date (a rate sent is ignored), free text the rate given (a GST rate in force). Above `quick.company_pays_above`
  * the company pays. The files are filed in Drive before the save and binned when it fails. An emergency bill entered more than
  * `quick.bill_hours` after raising is taken, marked late and blocks the buyer; the approver and their line managers are told.
  * After the bill the holders of `purchase.quick_purchase.store` are told.
@@ -328,6 +330,9 @@ function apiQuickBill_(p, user) {
   var amount = Ledger.r2(dtNum_(p.amount)), gst = Ledger.r2(dtNum_(p.gstAmount));
   if (!(amount > 0)) errs.push({ field: 'amount', message: 'The bill total, with GST' });
   if (gst < 0 || (amount > 0 && gst >= amount)) errs.push({ field: 'gstAmount', message: 'GST on the bill, less than the total' });
+  var ti = p.taxInvoice, taxInvoice = ti === true || ti === 'yes' || ti === 'true';
+  if (gstin && ti !== true && ti !== false && ['yes', 'no', 'true', 'false'].indexOf(String(ti)) < 0) errs.push({ field: 'taxInvoice', message: 'Say whether the bill is a tax invoice' });
+  if (!gstin) taxInvoice = false;
   var paidBy = String(p.paidBy || '');
   if (['employee', 'company'].indexOf(paidBy) < 0) errs.push({ field: 'paidBy', message: 'Say who paid: the employee or the company' });
   else if (paidBy === 'employee' && amount > dtPSetting_(user, 'quick.company_pays_above', 10000)) errs.push({ field: 'paidBy', message: 'Above ' + dtQuickRupees_(dtPSetting_(user, 'quick.company_pays_above', 10000)) + ' the company pays the shop: Accounts pays it' });
@@ -337,7 +342,13 @@ function apiQuickBill_(p, user) {
     var g = given[l.id], rate = g ? dtNum_(g.rate) : NaN;
     if (!g || g.rate === '' || g.rate == null || !(rate >= 0)) { errs.push({ field: 'lines[' + i + '].rate', message: 'What the shop charged for one' }); return null; }
     sum += dtNum_(l.qty) * rate;
-    return { id: l.id, rate: rate, serials: String(g.serials || '').trim() };
+    var gr = '';
+    if (l.item_id) { var it = Store.get('mdm.item', l.item_id), ft = it && billDate ? Tax.forItem(it, billDate) : {}; if (ft.tc) gr = dtNum_(ft.tc.gst_rate); }
+    if (gr === '' && g.gst_rate !== '' && g.gst_rate != null) {
+      gr = dtNum_(g.gst_rate);
+      if (!billDate || !dtQuickGstCode_(gr, billDate)) { errs.push({ field: 'lines[' + i + '].gst_rate', message: 'Pick a GST rate in force on the bill date' }); gr = ''; }
+    } else if (gr === '' && !l.item_id && gst > 0) errs.push({ field: 'lines[' + i + '].gst_rate', message: 'The GST rate of this line' });
+    return { id: l.id, rate: rate, gst_rate: gr, serials: String(g.serials || '').trim() };
   });
   if (errs.length === 0 && Math.abs(Ledger.r2(sum) + gst - amount) > 1) errs.push({ field: 'amount', message: 'The lines (' + dtQuickRupees_(Ledger.r2(sum)) + ' before GST) and the GST do not add up to the total' });
   var files = dtVoucherFilesIn_(p.files, errs);
@@ -354,10 +365,10 @@ function apiQuickBill_(p, user) {
       var now = new Date(), cur = Store.get('purchase.quick_purchase', q.id);
       if (spot ? cur.status !== 'approved' : cur.status !== 'asked') throw new DtError('invalid', 'The bill is entered already');
       var hours = dtPSetting_(user, 'quick.bill_hours', 24), late = !spot && now.getTime() - new Date(cur.created_at).getTime() > hours * 3600e3;
-      var ch = { status: 'bought', bill_no: billNo, bill_date: billDate, bill_entered_at: now, shop_name: shop, shop_phone: phone, shop_gstin: gstin, bill_files: JSON.stringify(made),
+      var ch = { status: 'bought', bill_no: billNo, bill_date: billDate, bill_entered_at: now, shop_name: shop, shop_phone: phone, shop_gstin: gstin, tax_invoice: taxInvoice, bill_files: JSON.stringify(made),
         amount: amount, gst_amount: gst, paid_by: paidBy, late: late, blocked: late };
       tx.update('purchase.quick_purchase', cur.id, ch, p.version);
-      plan.forEach(function (l) { tx.update('purchase.quick_purchase_line', l.id, { rate: l.rate, serials: l.serials }); });
+      plan.forEach(function (l) { tx.update('purchase.quick_purchase_line', l.id, { rate: l.rate, gst_rate: l.gst_rate, serials: l.serials }); });
       tx.log('purchase.quick_purchase', cur.id, 'update', 'Bill ' + billNo + (late ? ' (late)' : ''));
       var buyerName = dtUserName_(cur.buyer_user_id);
       if (late) {
@@ -530,32 +541,46 @@ function dtQuickNextStatus_(q) {
   if (['accounted', 'closed'].indexOf(q.status) < 0) return q.status;
   return dtQuickSettled_(q) && (q.kind === 'spot' || !!q.reviewed_at) ? 'closed' : 'accounted';
 }
-/** The GST tax code nearest to a rate in % (the bill gives only the amount of GST). */
-function dtQuickTaxCode_(pct) {
-  var best = null;
-  Store.find('mdm.tax_code', function (t) { return t.kind === 'gst' && dtNum_(t.gst_rate) > 0 && !t.deleted_at; }).forEach(function (t) {
-    var d = Math.abs(dtNum_(t.gst_rate) - pct); if (!best || d < best.d) best = { d: d, t: t };
-  });
-  return best ? best.t : null;
+/** The GST tax code of a rate in % in force on a date (0 = nil rated), or null: 12 % and 28 % ended on 21 Sep 2025. */
+function dtQuickGstCode_(pct, date) {
+  var d = dtDay_(date), r = dtNum_(pct);
+  return Store.find('mdm.tax_code', function (t) {
+    return (r > 0 ? t.kind === 'gst' : (t.kind === 'gst_nil' || t.kind === 'gst')) && dtNum_(t.gst_rate) === r && !t.deleted_at
+      && (!t.valid_from || dtDay_(t.valid_from) <= d) && (!t.valid_to || dtDay_(t.valid_to) >= d);
+  })[0] || null;
 }
 /** The employee record of a user (for payroll and the journal's employee), or null. */
 function dtQuickEmp_(userId) { var u = Store.get('mdm.user', userId); return u && u.employee_id ? Store.get('mdm.employee', u.employee_id) : null; }
 /**
  * The journal of a stored purchase. Per line: Dr its ledger (asked for in ledgerByLine; else an employee asset of a capital-class
  * category goes to ledger.capital_goods, an item to its expense ledger (item, then category), free text to ledger.purchase_expense)
- * at its value, with its share of the bill's GST (shared by value) when no input credit is taken: the shop gave no GSTIN, or the
- * item's category has its credit blocked. Input GST otherwise: CGST and SGST when the shop is in our state, else IGST, with the
- * shop's GSTIN on the tax line (so the bill is in the input-GST list and is matched with GSTR-2B). A paisa difference to the bill
- * total goes to round off. Cr owed to employees for purchases (paid by the employee) or the bank or cash account (by the company).
+ * at its value. Each line's GST = value × its rate (the last taxed line takes the rounding). Input credit only when the shop gave a
+ * GSTIN, the bill is a tax invoice and the line taxes add up to the bill's GST within ₹1 (why not is returned for the edit log); a
+ * line whose category has its credit blocked takes none. With credit: CGST and SGST at half the line's rate each when the shop is in
+ * our state, else IGST, with the shop's GSTIN on the tax line (so the bill is in the input-GST list and is matched with GSTR-2B).
+ * Without: the line's GST (its share by value when the rates do not give the bill's GST) goes into its cost. A difference of up
+ * to ₹1 to the bill total goes to round off; more is refused. Cr owed to employees for purchases (paid by the employee) or the bank
+ * or cash account (by the company).
  */
 function dtQuickAccountPlan_(user, q, lines, ledgerByLine, bank, errs) {
   var T = 0, G = Ledger.r2(dtNum_(q.gst_amount)), A = Ledger.r2(dtNum_(q.amount)), gstin = String(q.shop_gstin || '');
   var vals = lines.map(function (l) { var v = Ledger.r2(dtNum_(l.qty) * dtNum_(l.rate)); T = Ledger.r2(T + v); return v; });
-  var pct = T > 0 ? Ledger.r2(G / T * 100) : 0, tc = G > 0 ? dtQuickTaxCode_(pct) : null, ours = dtBranchState_(user), intra = gstin.slice(0, 2) === ours, left = G;
+  var diff = Ledger.r2(A - T - G);
+  if (Math.abs(diff) > 1) errs.push({ field: 'amount', message: 'The bill total ' + dtQuickRupees_(A) + ' and its lines with GST (' + dtQuickRupees_(Ledger.r2(T + G)) + ') do not add up: more than ₹1 to round off' });
+  var known = lines.every(function (l) { return l.gst_rate !== '' && l.gst_rate != null; }), S = 0, lastTaxed = -1;
+  var taxes = vals.map(function (v, i) { var t = known ? Ledger.r2(v * dtNum_(lines[i].gst_rate) / 100) : 0; S = Ledger.r2(S + t); if (t > 0) lastTaxed = i; return t; });
+  var match = known && Math.abs(Ledger.r2(S - G)) <= 1;
+  if (match && lastTaxed >= 0) taxes[lastTaxed] = Ledger.r2(taxes[lastTaxed] + G - S);
+  var billDate = q.bill_date || new Date(), taxInv = dtBool_(q.tax_invoice), creditOk = !!gstin && taxInv && match;
+  var why = G <= 0 ? '' : !gstin ? 'no input GST: the shop gave no GST number' : !taxInv ? 'no input GST: the bill is not a tax invoice'
+    : !match ? 'no input GST: the line rates give ' + (known ? dtQuickRupees_(S) : 'no GST') + ', the bill ' + dtQuickRupees_(G) : '';
+  var ours = dtBranchState_(user), intra = gstin.slice(0, 2) === ours, left = G;
   var jl = [], lineCh = [], given = ledgerByLine || {};
   lines.forEach(function (l, i) {
     var item = l.item_id ? Store.get('mdm.item', l.item_id) : null, share = i === lines.length - 1 ? Ledger.r2(left) : (T > 0 ? Ledger.r2(G * vals[i] / T) : 0);
     left = Ledger.r2(left - share);
+    if (match) share = taxes[i];
+    var rate = dtNum_(l.gst_rate), tc = creditOk && share > 0 ? dtQuickGstCode_(rate, billDate) : null;
     var led = '';
     if (given[l.id]) {
       var g = Store.get('mdm.ledger', given[l.id]);
@@ -566,25 +591,24 @@ function dtQuickAccountPlan_(user, q, lines, ledgerByLine, bank, errs) {
     } else if (item && l.outcome === 'asset' && dtPurchaseClass_(item.item_category_id) === 'capital') led = Ledger.setting(user, 'ledger.capital_goods');
     else if (item) led = dtExpenseLedger_(user, item);
     else led = Ledger.setting(user, 'ledger.purchase_expense');
-    var blocked = item && dtBool_(dtCategoryField_(item.item_category_id, 'itc_blocked')), credit = !!gstin && share > 0 && !blocked && !!tc;
+    var blocked = item && dtBool_(dtCategoryField_(item.item_category_id, 'itc_blocked')), credit = creditOk && share > 0 && !blocked && !!tc;
     var cost = Ledger.r2(vals[i] + (credit ? 0 : share)), text = String(l.description || (item ? item.name : '')) + ' · ' + q.qp_no;
     jl.push({ ledger_id: led, debit: cost, line_narration: text });
     if (credit) {
       var t = { tax_code_id: tc.id, taxable_value: vals[i], place_of_supply: ours, party_gstin: gstin, hsn_sac: item ? String(item.hsn_sac || '') : '', reverse_charge: false, direction: 'input' };
       if (intra) {
         var c = Ledger.r2(share / 2);
-        jl.push({ ledger_id: Ledger.setting(user, 'ledger.cgst_input'), debit: c, tax: Object.assign({ component: 'cgst', rate: dtNum_(tc.gst_rate) / 2 }, t) });
-        jl.push({ ledger_id: Ledger.setting(user, 'ledger.sgst_input'), debit: Ledger.r2(share - c), tax: Object.assign({ component: 'sgst', rate: dtNum_(tc.gst_rate) / 2 }, t) });
-      } else jl.push({ ledger_id: Ledger.setting(user, 'ledger.igst_input'), debit: share, tax: Object.assign({ component: 'igst', rate: dtNum_(tc.gst_rate) }, t) });
+        jl.push({ ledger_id: Ledger.setting(user, 'ledger.cgst_input'), debit: c, tax: Object.assign({ component: 'cgst', rate: rate / 2 }, t) });
+        jl.push({ ledger_id: Ledger.setting(user, 'ledger.sgst_input'), debit: Ledger.r2(share - c), tax: Object.assign({ component: 'sgst', rate: rate / 2 }, t) });
+      } else jl.push({ ledger_id: Ledger.setting(user, 'ledger.igst_input'), debit: share, tax: Object.assign({ component: 'igst', rate: rate }, t) });
     }
     lineCh.push({ id: l.id, ch: { ledger_id: led, cost: cost, tax_code_id: credit ? tc.id : (l.tax_code_id || '') } });
   });
-  var diff = Ledger.r2(A - T - G);
   if (diff) jl.push({ ledger_id: Ledger.setting(user, 'ledger.round_off'), debit: diff > 0 ? diff : 0, credit: diff < 0 ? -diff : 0, line_narration: 'Round off' });
   var emp = dtQuickEmp_(q.buyer_user_id);
   if (q.paid_by === 'company') jl.push({ ledger_id: bank ? bank.ledger_id : '', credit: A, line_narration: 'Paid to ' + q.shop_name + ', bill ' + q.bill_no });
   else jl.push({ ledger_id: Ledger.setting(user, 'ledger.employee_purchases'), credit: A, employee_id: emp ? emp.id : '', line_narration: 'Owed to ' + dtUserName_(q.buyer_user_id) + ' for ' + q.qp_no });
-  return { lines: jl, lineCh: lineCh };
+  return { lines: jl, lineCh: lineCh, why: why };
 }
 /** A bank or cash account of the company, or null. */
 function dtQuickBank_(user, id) { var b = id ? Store.get('mdm.bank_account', id) : null; return b && b.company_id === user.companyId && !b.deleted_at && b.ledger_id ? b : null; }
@@ -627,7 +651,7 @@ function apiQuickAccount_(p, user) {
     if (bank) { ch.bank_account_id = bank.id; if (reason) ch.repay_reason = reason; }
     ch.status = dtQuickNextStatus_(Object.assign({}, cur, ch));
     tx.update('purchase.quick_purchase', cur.id, ch, p.version);
-    tx.log('purchase.quick_purchase', cur.id, 'post', 'Recorded by Accounts: ₹' + dtNum_(cur.amount) + (bank ? ', paid to the shop from ' + ((Store.get('mdm.ledger', bank.ledger_id) || {}).name || 'the bank') : ', owed to ' + dtUserName_(cur.buyer_user_id)) + (reason ? ' · ' + reason : '') + (note ? ' · ' + note : ''));
+    tx.log('purchase.quick_purchase', cur.id, 'post', 'Recorded by Accounts: ₹' + dtNum_(cur.amount) + (bank ? ', paid to the shop from ' + ((Store.get('mdm.ledger', bank.ledger_id) || {}).name || 'the bank') : ', owed to ' + dtUserName_(cur.buyer_user_id)) + (reason ? ' · ' + reason : '') + (note ? ' · ' + note : '') + (plan.why ? ' · ' + plan.why : ''));
     if (cur.paid_by !== 'company') dtNotify_(tx, cur.buyer_user_id, cur.qp_no + ' is recorded by Accounts: ₹' + dtNum_(cur.amount) + ' is owed to you and will be repaid.', 'quick');
     res = { id: cur.id, status: ch.status, journalId: je.id };
   });
@@ -695,7 +719,7 @@ function dtQuickForPay_(emp) {
 /** Payroll posted: the purchases it repaid are repaid with that payslip (and closed when nothing else waits). */
 function dtQuickPaid_(tx, d, slipId, date, jeId) {
   ((d.purchases || {}).ids || []).forEach(function (id) {
-    var q = Store.get('purchase.quick_purchase', id); if (!q) return;
+    var q = Store.get('purchase.quick_purchase', id); if (!q || q.repaid_at || q.payslip_id) return;
     var ch = { payslip_id: slipId, repaid_at: new Date(date || new Date()), repay_journal_id: jeId };
     ch.status = dtQuickNextStatus_(Object.assign({}, q, ch));
     tx.update('purchase.quick_purchase', id, ch);
