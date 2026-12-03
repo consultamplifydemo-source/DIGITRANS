@@ -1825,7 +1825,7 @@ function lineCalc(l) {
     floor: su.floor != null && net < su.floor - 1e-9, overMrp: su.mrp != null && l.qty && (taxable + tax) / l.qty > su.mrp + 0.005 };
 }
 /* Drop 19.19: the last price billed to this customer, under each line (asked again when the customer changes) */
-function soLastLoad() { var cid = S.ordCust || (S.ord && S.ord.order && S.ord.order.customerId) || ''; if (cid === S.ordLastFor) return; S.ordLastFor = cid; S.ordLast = {}; S.ordCredit = null;
+function soLastLoad() { if (S.page === 'directBill') return; var cid = S.ordCust || (S.ord && S.ord.order && S.ord.order.customerId) || ''; if (cid === S.ordLastFor) return; S.ordLastFor = cid; S.ordLast = {}; S.ordCredit = null;
   if (cid) quietCall('orders.credit', { customerId: cid, orderId: S.ord && S.ord.order ? S.ord.order.id : '' }, function (d) { if (S.ordLastFor !== cid) return; S.ordCredit = d.credit; if ($('#osum')) drawOrderSum(); });   /* Drop 19.55 */ if (cid) quietCall('orders.lastPrices', { customerId: cid }, function (d) { if (S.ordLastFor !== cid) return; S.ordLast = d.items || {}; if ($('#olines') && Object.keys(S.ordLast).length) drawOrderLines(); }); }
 function soLastText(l) { var x = (S.ordLast || {})[l.item_id]; return x ? '<span class="muted" style="display:block">' + ms('history', 'font-size:16px') + ' ' + esc(T('so.last_to', 'Last to this customer')) + ': ' + money(x.rate) + ' / ' + esc(x.uom) + ' · ' + fdate(x.date) + ' · ' + esc(x.no) + '</span>' : ''; }
 function lineText(i) {
@@ -1850,6 +1850,7 @@ function drawOrderLines() {
         '<label>' + esc(T('field.discount', 'Discount')) + ' %<input id="ld' + i + '" inputmode="decimal" aria-label="Discount %" value="' + (c.pct || '') + '" placeholder="0" oninput="setDisc(' + i + ',this.value)"></label>' +
         '<label>' + esc(T('field.price', 'Price')) + '<input id="lp' + i + '" inputmode="decimal" aria-label="Price" value="' + r2(c.entered) + '" oninput="setPrice(' + i + ',this.value)"></label>' +
         '<label>' + esc(T('field.line_amount', 'Amount')) + '<input id="la' + i + '" inputmode="decimal" aria-label="Amount" value="' + c.amount + '" oninput="setAmount(' + i + ',this.value)"></label></div>' +
+      (S.page === 'directBill' ? fld('ldn' + i, T('field.description', 'Description'), l.description, ' oninput="S.ordLines[' + i + '].description=this.value"') : '') +   /* Drop 22 */
       (S.page === 'quoteForm' ? fld('ln' + i, qtT('line_note', 'Note under this item (printed)'), l.note, ' oninput="S.ordLines[' + i + '].note=this.value"') + chk('lo' + i, qtT('optional', 'Optional: offered, not in the total'), l.optional, ' onchange="S.ordLines[' + i + '].optional=this.checked;drawOrderSum()"') : '') +   /* Drop 19.7 */
       soLastText(l) + '<div class="row"><span class="muted grow" style="text-align:right" id="lt' + i + '">' + lineText(i) + '</span>' + (c.su.available != null && l.qty > c.su.available ? '<span class="chip" style="background:#FFF4E0;color:#B45309">' + ms('warning', 'font-size:16px') + ' ' + c.su.available + '</span>' : '') + '</div></div>';
   }).join('');
@@ -1977,7 +1978,8 @@ PAGES.bills = function () {
     searchBar('bq', 'findType(loadBills)') +
     '<div class="chips" role="group"><button class="' + (S.bOver ? '' : 'on') + '" onclick="S.bOver=false;PAGES.bills()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.bOver ? 'on' : '') + '" onclick="S.bOver=true;PAGES.bills()">' + ms('schedule', 'font-size:20px') + esc(T('bl.overdue', 'Overdue')) + '</button></div>' +
     archToggle('bArch', 'loadBills()') + '<div class="card list" id="blist"></div></main>';
-  if (S.me.tiles.some(function (t) { return t.a === 'bill'; })) call('invoices.pending', {}, function (rows) {
+  if (!partOn('stores') && !partOn('onhand')) { $('#bpend').innerHTML = ''; quietCall('invoices.directLookups', { probe: true }, function () { if ($('#bpend')) $('#bpend').outerHTML = '<button class="btn" id="dbNew" onclick="dbOpen()">' + ms('add_circle') + esc(T('bl.direct_new', 'New bill without an order')) + '</button>'; }); }   /* Drop 22: Accounts bills without orders */
+  else if (S.me.tiles.some(function (t) { return t.a === 'bill'; })) call('invoices.pending', {}, function (rows) {
     $('#bpend').innerHTML = '<b class="row">' + ms('pending_actions') + esc(I('waiting').caption) + '</b>' + (rows.length ? rows.map(function (o) {
       return '<div class="item">' + ms('receipt', 'color:#5B2C83') + '<span class="grow"><b>' + esc(o.customer) + '</b><br><span class="muted">' + esc(o.no) + '</span><br>' + stChip(o.status) + '</span>' +
         '<span style="text-align:right"><b>' + money(o.taxable) + '</b><br><button class="btn" style="min-height:44px;margin-top:4px" onclick="makeBill(\'' + o.id + '\',\'' + (o.currency || '') + '\',' + (o.fxRate || 0) + ')">' + ms('receipt_long') + esc(I('bill').caption) + '</button></span></div>';
@@ -1992,6 +1994,28 @@ function loadBills() {
         '<span style="text-align:right"><b>' + money(b.total) + '</b>' + (b.balance ? '<br><span class="muted">' + esc(T('field.due', 'Due')) + ' ' + money(b.balance) + '</span>' : '') + '</span>');
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>');
   });
+}
+/* Drop 22: the direct sales bill (Accounts product: no stock kept): customer, date and lines typed, the order form's line block */
+function dbOpen() { call('invoices.directLookups', {}, function (d) { S.ord = d; S.ordLines = []; S.ordCust = ''; S.ordInc = !!d.inclusiveDefault; S.ordFx = null; S.ordCredit = null; S.ordLast = {}; S.dbDate = isoDay(new Date()); go('directBill'); }); }
+PAGES.directBill = function () {
+  var d = S.ord;
+  $('#app').innerHTML = bar(T('bl.direct_new', 'New bill without an order'), 'receipt_long', true) + '<main><div class="card">' +
+    sel('db_cust', T('field.customer', 'Customer'), [['', '—']].concat(d.customers.map(function (c) { return [c.id, c.name + (c.city ? ' · ' + c.city : '') + (c.credit !== 'open' ? ' ⚠' : '')]; })), S.ordCust, 'customerId', ' onchange="S.ordCust=this.value;drawOrderLines()"') +
+    fld('db_date', T('field.date', 'Date'), S.dbDate, ' type="date" onchange="S.dbDate=this.value"', 'date') + '</div>' +
+    '<div class="card"><b class="row">' + ms('inventory_2') + esc(I('item').caption) + '</b>' + chk('o_inc', T('field.tax_inclusive', 'Include taxes in the final amount'), S.ordInc, ' onchange="S.ordInc=this.checked;drawOrderLines()"') +
+    '<div id="olines" style="display:flex;flex-direction:column;gap:10px"></div>' +
+    sel('o_add', '', [['', '+ ' + I('item').caption]].concat(d.items.filter(function (i) { return i.taxOk; }).map(function (i) { return [i.id, i.name + (i.rate != null ? ' · ' + money(i.rate) : '')]; })), '', 'lines', ' onchange="addLine(this.value)"') +
+    '</div><div id="osum"></div><button class="btn noprint" id="dbSave" onclick="saveDirectBill()">' + ms('receipt_long') + esc(T('bl.direct_make', 'Make the bill')) + '</button></main>';
+  drawOrderLines();
+};
+function saveDirectBill() {
+  if (!confirm(T('msg.make_bill', 'Make the bill now?'))) return;
+  var lines = S.ordLines.map(function (l) {
+    var c = lineCalc(l), p = zeroRated() ? 0 : (Number(c.it.gst) || 0) + (Number(c.it.cess) || 0), x = { itemId: l.item_id, qty: l.qty, uom: c.su.uom, description: l.description || '', rate: 0, discount: 0 };
+    if (l.amount != null) x.amount = l.amount; else if (l.price != null) x.rate = l.price; else { x.rate = r4((Number(c.su.rate) || 0) * (S.ordInc ? 1 + p / 100 : 1)); x.discount = l.manual_discount_pct || 0; }
+    return x;
+  });
+  call('invoices.direct', { customerId: v('db_cust'), date: v('db_date'), taxInclusive: !!S.ordInc, lines: lines }, function (r) { toast(r.no + ' · ' + T('msg.saved', 'Saved'), 'receipt_long'); S.ordLines = []; openBill(r.id); });
 }
 function makeBill(orderId, cur, rate) { var r = ''; if (cur) { r = ask(fxT('bill_rate', "Rupees for one, on the bill's day") + ' · ' + cur, String(rate || '')); if (r === null) return; } else if (!confirm(T('msg.make_bill', 'Make the bill now?'))) return; call('invoices.create', { orderId: orderId, fx_rate: r }, function (b) { S.billDoc = b; toast(b.no + ' · ' + T('msg.saved', 'Saved')); go('billView'); }); }
 /** Drop 8.6.3: our bill to a group company, as it stands in its books. */

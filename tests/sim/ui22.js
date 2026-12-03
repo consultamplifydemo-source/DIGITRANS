@@ -1,6 +1,6 @@
 // Drop 22 on screen, on a phone in Malayalam. The DigiTrans account picks Purchase desk on the Modules page's Product card with a
 // reason; a purchase and stores person's Home then lacks Receive goods; the client's Super admin sees the card read-only.
-const { signInAs } = require('./lib.js');
+const { signInAs, party, editParty } = require('./lib.js');
 const uikit = require('./uikit.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 (async () => {
@@ -9,10 +9,16 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const mk = (name, login, roles, newPin) => signInAs(login, ok(api('users.save', { name, login, roles }, dt), 'u ' + login).tempPin, newPin);
   const anu = mk('Anu Purchase', 'anu22u@demo.in', ['PURCHASE_EXEC', 'STOREKEEPER', 'STORE_MGR'], '583941');
   mk('Ravi Admin', 'ravi22u@demo.in', ['CLIENT_SUPER'], '583942');
+  const lata = mk('Lata Bills', 'lata22u@demo.in', ['SALES_MGR'], '583943');
   const g5 = ok(api('items.get', {}, dt), 'taxes').taxes.find(t => t.rate === 5).id;
   const item = ok(api('items.save', { name: 'Ghee Desk Test', base_uom: 'KGS', hsn_sac: '0405', kind: 'goods', tax_code_id: g5, rate: 100, item_category_id: Store.all('mdm.item_category')[0].id, reorder_level: 12, qty_tolerance_pct: 5 }, anu), 'item').item;
   ok(api('user.language', { lang: 'ml' }, dt), 'ml');
   ok(api('user.language', { lang: 'ml' }, anu), 'ml anu');
+  ok(api('user.language', { lang: 'hi' }, lata), 'hi lata');
+  const it2 = Store.get('mdm.item', item.id); ok(api('items.verifyTax', { id: it2.id, version: it2.version }, dt), 'verify ghee');
+  const buyer = ok(api('parties.save', party({ name: 'Kochi Bakers', phone: '9847022301' }), dt), 'customer').party;
+  ok(editParty(dt, buyer.id, b => Object.assign(b.customer, { credit_limit: 50000, credit_status: 'open' })), 'credit');
+  const buyerId = Store.find('mdm.customer', c => c.party_id === buyer.id)[0].id;
 
   const k = await uikit('22'), p = k.p;
   const homeTiles = () => p.evaluate(() => S.me.tiles.map(t => t.a));
@@ -71,6 +77,31 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.evaluate(() => saveAddStock()); await k.wait(1500);
   const adjs = Store.find('purchase.inventory_adjustment', a => a.note === 'Found 6 on the shelf');
   k.expect('Add stock saved an adjustment from the page', adjs.length === 1, adjs.length);
+  // Drop 22 task 7: Accounts product: Bills › New bill without an order, on a phone in Hindi
+  await k.signIn('lata22u@demo.in', '583943');
+  await k.go('bills', 1500);
+  k.expect('full system: no New bill without an order on Bills', !(await p.$('#dbNew')));
+  ok(api('parts.apply', { product: 'accounts', reason: 'Accounts only' }, dt), 'accounts product');
+  await k.signIn('lata22u@demo.in', '583943');
+  await k.go('bills', 1500);
+  k.expect('accounts: Bills offers New bill without an order, in Hindi', !!(await p.$('#dbNew')) && (await p.textContent('#dbNew')).includes('बिना ऑर्डर नया बिल'), await p.textContent('#app'));
+  await p.click('#dbNew'); await k.wait(1500);
+  k.expect('the direct bill form opens', await p.evaluate(() => S.page === 'directBill') && !!(await p.$('#db_cust')) && !!(await p.$('#db_date')));
+  await p.selectOption('#db_cust', buyerId); await k.wait(300);
+  await p.selectOption('#o_add', item.id); await k.wait(500);
+  await p.fill('#lp0', '100'); await p.dispatchEvent('#lp0', 'input');
+  await p.evaluate(() => setQty(0, 2)); await k.wait(300);
+  await p.fill('#ldn0', 'Ghee for the bakery'); await p.dispatchEvent('#ldn0', 'input');
+  k.expect('the line has a description box', !!(await p.$('#ldn0')));
+  k.expect('the total shows ₹210 (2 × 100 + 5 %)', (await p.textContent('#osum')).replace(/[,\s]/g, '').includes('210'), await p.textContent('#osum'));
+  k.expect('the direct bill form fits the phone', await k.fits()); await k.shot('8-direct-bill');
+  p.once('dialog', d => d.accept());
+  await p.click('#dbSave'); await k.wait(2000);
+  const dinv = Store.find('sales.invoice', x => x.customer_party_id === buyer.id)[0] || {};
+  k.expect('the bill is made: ₹210, no order', Number(dinv.grand_total) === 210 && !dinv.sales_order_id, dinv);
+  k.expect('its line carries the description', (Store.find('sales.invoice_line', l => l.invoice_id === dinv.id)[0] || {}).description === 'Ghee for the bakery');
+  k.expect('the bill opens after saving', await p.evaluate(() => S.page === 'billView'));
+  k.expect('the bill fits the phone', await k.fits()); await k.shot('9-direct-bill-made');
   ok(api('parts.apply', { product: 'full', reason: 'back' }, dt), 'full again');
   await k.signIn('ravi22u@demo.in', '583942');
   await k.go('modules', 1500);
