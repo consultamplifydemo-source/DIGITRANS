@@ -487,7 +487,7 @@ function apiAdjustments_(p, user) {
   dtX1_(user);
   var names = dtNames_();
   var all = Store.find('purchase.inventory_adjustment', function (a) { return a.company_id === user.companyId; }).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
-  return { rows: all.slice(0, 80).map(function (a) { return dtAdjRow_(a, names); }), places: dtStockPlaces_(user), inReasons: ADJ_IN_REASONS_, outReasons: ADJ_OUT_REASONS_,
+  return { rows: all.slice(0, 80).map(function (a) { return dtAdjRow_(a, names); }), places: dtStockPlaces_(user), inReasons: ADJ_IN_REASONS_, outReasons: p.inOnly ? [] : ADJ_OUT_REASONS_,   // Drop 22: inOnly = the Add stock page
     limit: dtNum_(Config.setting(user.companyId, 'stock.adjust_approval_above', '0')), canCreate: user.can('purchase.inventory_adjustment.create'), canApprove: user.can('purchase.inventory_adjustment.approve'),
     items: Store.find('mdm.item', function (i) { return dtBool_(i.is_stocked) && i.status !== 'inactive'; }).map(function (i) { return { id: i.id, name: i.name, code: i.code || '', uom: i.base_uom || '', batch: Stock.tracked(i), expiry: String(i.tracking) === 'batch_expiry' && user.modules.EXP !== false }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) };
 }
@@ -514,6 +514,7 @@ function apiAdjustSave_(p, user) {
     var it = items[x.item_id], loc = Store.get('mdm.location', x.location_id), q = Number(x.qty), dir = x.direction === 'in' ? 'in' : 'out';
     if (!it || !dtBool_(it.is_stocked)) { errs.push({ field: 'line' + i, message: 'Pick a stocked item' }); return; }
     if (!loc || !dtLocActive_(loc) || !Stock.holds(loc)) { errs.push({ field: 'line' + i, message: it.name + ': pick the place' }); return; }
+    if (dir === 'out' && !fromCount && !dtUserPartOn_(user, 'stores')) throw new DtError('no_access', 'msg.no_access');   // Drop 22: Stock on hand alone only adds goods found
     if (!(q > 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter the quantity' }); return; }
     if ((dir === 'in' ? ADJ_IN_REASONS_ : ADJ_OUT_REASONS_).indexOf(x.reason) < 0) { errs.push({ field: 'line' + i, message: it.name + ': pick why' }); return; }
     if (x.unit_cost !== '' && x.unit_cost != null && !(Number(x.unit_cost) >= 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter the cost as a number' }); return; }

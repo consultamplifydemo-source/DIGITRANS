@@ -58,6 +58,20 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   k.expect('the DigiTrans account sees the reorder level', !!(await p.$('#t_reorder')));
   await k.signIn('anu22u@demo.in', '583941');
 
+  // Drop 22 task 6: the Sales product's Add stock page (goods found only; no take-out), on a phone in Malayalam
+  ok(api('parts.apply', { product: 'sales', reason: 'sold' }, dt), 'sales product');
+  await k.signIn('anu22u@demo.in', '583941');
+  const tl = await homeTiles();
+  k.expect('sales: Add stock on Home, Stock adjustments not', tl.indexOf('add_stock') >= 0 && tl.indexOf('adjustments') < 0, tl);
+  await k.go('addStock', 1500);
+  k.expect('Add stock: the page is in Malayalam', (await p.textContent('#app')).includes('സ്റ്റോക്ക് ചേർക്കുക'));
+  k.expect('Add stock: no take out choice', !(await p.$('#aj_dir0')) && !!(await p.$('#as_it')));
+  await p.selectOption('#as_it', item.id); await p.fill('#as_q', '6'); await p.fill('#as_c', '90'); await p.fill('#as_note', 'Found 6 on the shelf');
+  k.expect('Add stock fits the phone', await k.fits()); await k.shot('7-add-stock');
+  await p.evaluate(() => saveAddStock()); await k.wait(1500);
+  const adjs = Store.find('purchase.inventory_adjustment', a => a.note === 'Found 6 on the shelf');
+  k.expect('Add stock saved an adjustment from the page', adjs.length === 1, adjs.length);
+  ok(api('parts.apply', { product: 'full', reason: 'back' }, dt), 'full again');
   await k.signIn('ravi22u@demo.in', '583942');
   await k.go('modules', 1500);
   k.expect('client Super admin: the card read-only (no buttons, no switches)', !!(await p.$('#ptCard')) && !(await p.$('#ptCard button')) && !(await p.$('#ptCard [role=switch]')));

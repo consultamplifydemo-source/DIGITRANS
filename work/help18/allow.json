@@ -33,6 +33,8 @@
   "adjustments:field.mfg_date": "asked only for items kept with an expiry date, for goods found",
   "adjustments:field.reason": "the reason asked with Cancel",
   "adjustments:sc.reason": "asked only when the storage check lets the goods be placed anyway",
+  "addStock:sc.reason": "asked only when the storage check lets the goods be placed anyway",
+  "addStock:field.mfg_date": "asked only for items kept with an expiry date",
   "count:field.remark": "asked on flagged lines while the sheet is open",
   "dispose:field.store": "asked only when the goods go back to stock",
   "dispose:field.new_value": "asked only when the goods go back to the vendor",

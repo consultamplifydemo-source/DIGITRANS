@@ -60,6 +60,7 @@ var TILES = [
   { a: 'putaway', p: 'purchase.stock_transfer.create', mod: 'X1', g: 'stores', page: 'putaway', test: function (u) { return u.can('purchase.stock_transfer.create') && typeof dtHasBins_ === 'function' && dtHasBins_(u); } },
   { a: 'transfers', any: ['purchase.stock_transfer.create', 'purchase.stock_transfer.receive'], mod: 'X1', g: 'stores', page: 'transfers' },
   { a: 'adjustments', any: ['purchase.inventory_adjustment.create', 'purchase.inventory_adjustment.approve'], mod: 'X1', g: 'stores', page: 'adjustments' },
+  { a: 'add_stock', p: 'purchase.inventory_adjustment.create', mod: 'X1', g: 'stores', page: 'addStock' },   // Drop 22: goods found, for the Stock on hand part
   { a: 'batches', any: ['purchase.stock_lot.view', 'purchase.stock_lot.release', 'purchase.stock_lot.recall'], mod: 'X1', g: 'stores', page: 'batches', test: function (u) { return typeof dtBatchTile_ === 'function' && dtBatchTile_(u); } },
   { a: 'counts', any: ['purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], mod: 'X1', g: 'stores', page: 'counts' },
   { a: 'picks', any: ['purchase.pick_list.create', 'purchase.pick_list.edit'], mod: 'X1', g: 'stores', page: 'picks' },
@@ -173,10 +174,10 @@ var TILES = [
 
 /**
  * Drop 22: the parts of tiles that are not opened by a right alone (`test:` or an employee's own tile). A tile is hidden when every
- * part listed is off; a tile not listed follows the rights it tests. approve, verify_parties, send_docs, my_profile, copy_system and
+ * part listed is off (adjustments: the store's own screen, every reason; add_stock: Stock on hand); a tile not listed follows the rights it tests. approve, verify_parties, send_docs, my_profile, copy_system and
  * reset_system belong to no part; statements, consol, cheques, group_balances and group_report follow their rights.
  */
-var TILE_PARTS_ = { putaway: ['stores'], batches: ['stores'], env_log: ['stores'], serials: ['stores'],
+var TILE_PARTS_ = { putaway: ['stores'], adjustments: ['stores'], add_stock: ['onhand'], batches: ['stores'], env_log: ['stores'], serials: ['stores'],
   team_attendance: ['people'], overtime: ['people'], recruitment: ['people'], exits: ['people'], training: ['people'], workforce: ['people'],
   feedback: ['people'], reviews: ['people'], my_attendance: ['people'], my_leave: ['people'], my_pay: ['people'], my_exit: ['people'],
   petty_cash: ['accounts'], forex: ['accounts'], budgets: ['accounts'], exp_claims: ['accounts'], commission: ['sales'] };
@@ -185,7 +186,7 @@ function dtTilePart_(a) { return TILE_PARTS_[a] || []; }
 function dtMyTiles_(user, emp) {
   var off = user.partsOff;
   return TILES.filter(function (t) {
-    if (off && (t.test || t.emp) && dtPartsAllOff_(off, dtTilePart_(t.a))) return false;   // Drop 22: a part that is off
+    if (off && (t.test || t.emp || TILE_PARTS_[t.a]) && dtPartsAllOff_(off, dtTilePart_(t.a))) return false;   // Drop 22: a part that is off
     if (t.mod && user.modules && user.modules[t.mod] === false) return false;
     if (t.mod && user.hiddenModules && user.hiddenModules[t.mod]) return false;   // hidden for this person on the Access screen
     return (t.emp ? !!emp : t.test ? t.test(user, emp) : t.any ? t.any.some(function (x) { return user.can(x); }) : user.can(t.p)) && (!t.setting || Config.setting(user.companyId, t.setting[0], '') === t.setting[1]);

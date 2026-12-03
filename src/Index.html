@@ -6405,6 +6405,34 @@ function saveAdjust(ex) {
     PAGES.adjustments();
   });
 }
+/* Drop 22: Add stock (the Stock on hand part): goods found, only ever added; the adjustments screen is the store's */
+PAGES.addStock = function () { call('adjust.list', { inOnly: true }, function (d) { S.adj = d; if (!S.addNew) addReset(); drawAddStock(); }); };
+function addReset() { var d = S.adj || {}; S.addNew = { item: '', place: ((d.places || [])[0] || {}).id || '', qty: '', cost: '', reason: 'found', note: '', bno: '', mfg: '', exp: '' }; }
+function addKeep() { var x = S.addNew; if (!$('#as_note')) return; x.item = v('as_it'); x.place = v('as_pl'); x.qty = v('as_q'); x.cost = v('as_c'); x.reason = v('as_rs'); x.note = v('as_note'); x.bno = v('as_bn'); x.mfg = v('as_bm'); x.exp = v('as_be'); }
+function drawAddStock() {
+  var d = S.adj, x = S.addNew, it = (d.items || []).filter(function (i) { return i.id === x.item; })[0];
+  var html = bar(T('page.add_stock', 'Add stock'), 'add_box', true) + '<main><div class="card">' +
+    '<div class="banner">' + ms('info') + '<span>' + esc(T('msg.add_stock_hint', 'For goods that are here but not in the books. Say what, where and how many.') + (d.limit > 0 ? ' ' + T('msg.adj_limit', 'Worth more than this waits for approval:') + ' ' + money(d.limit) : ' ' + T('msg.adj_all', 'Every adjustment waits for approval'))) + '</span></div>' +
+    sel('as_it', I('item').caption, [['', '—']].concat((d.items || []).map(function (i) { return [i.id, i.name + (i.code ? ' · ' + i.code : '')]; })), x.item, 'item0', ' onchange="addKeep();drawAddStock()"') +
+    sel('as_pl', T('field.place', 'Place'), (d.places || []).map(function (p) { return [p.id, p.name]; }), x.place, 'place0') +
+    '<div class="row"><label class="grow">' + esc(T('field.qty', 'Quantity')) + (it ? ' (' + esc(it.uom) + ')' : '') + '<div class="qty"><input id="as_q" inputmode="decimal" value="' + esc(x.qty) + '"></div></label>' +
+    '<label class="grow">' + esc(T('field.unit_cost', 'Cost of one (blank: the average)')) + '<input id="as_c" inputmode="decimal" value="' + esc(x.cost) + '"></label></div>' +
+    sel('as_rs', T('field.reason', 'Why'), opts(d.inReasons.filter(function (r) { return r !== 'count_correction'; })), x.reason, 'reason0') +
+    (it && it.batch ? '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.batch', 'Batch or lot')) + ' *<input id="as_bn" autocapitalize="characters" value="' + esc(x.bno) + '"></label>' +
+      (it.expiry ? '<label>' + esc(T('field.mfg_date', 'Made on')) + '<input id="as_bm" type="date" value="' + esc(x.mfg) + '"></label><label>' + esc(T('field.expiry', 'Expiry')) + '<input id="as_be" type="date" value="' + esc(x.exp) + '"></label>' : '') + '</div>' : '') +
+    fld('as_note', T('field.what_happened', 'What happened'), x.note, '', 'note') +
+    '<button class="btn" onclick="saveAddStock()">' + ms('check_circle') + esc(T('action.add_stock_save', 'Add this stock')) + '</button></div></main>';
+  $('#app').innerHTML = html;
+}
+function saveAddStock(ex) {
+  addKeep(); var x = S.addNew;
+  call('adjust.save', Object.assign({ note: x.note, lines: [{ item_id: x.item, location_id: x.place, direction: 'in', qty: Number(x.qty) || 0, reason: x.reason, unit_cost: x.cost, batch_no: x.bno || '', mfg_date: x.mfg || '', expiry_date: x.exp || '' }] }, ex && ex.storage_ok ? ex : {}), function (a) {
+    if (a.storageCheck) { storageAsk(a.storageCheck, function (e) { saveAddStock(e); }); return; }
+    addReset(); gateDone(); toast(a.no + ' · ' + opt(a.status), 'add_box');
+    if (a.waitingFor && a.waitingFor.length) toast(T('msg.waiting_for', 'Waiting for') + ' ' + a.waitingFor.join(', '), 'hourglass_top');
+    PAGES.addStock();
+  });
+}
 function openAdjust(id) {
   call('adjust.get', { id: id }, function (a) {
     S.adjv = a;

@@ -1248,6 +1248,25 @@ var HELP_TOPICS = [
     ],
     rel: ['transfers', 'approve', 'stock', 'batches'] },
 
+  { id: 'add_stock', g: 'stores', tiles: ['add_stock'], icon: 'add_box', pages: ['addStock'], t: 'Add stock', flow: 'warehouse',
+    by: ['purchase.inventory_adjustment.create'],
+    kw: 'add stock found goods not in books on hand count add box opening increase',
+    sum: 'Add goods that are here but not in the books. It only ever adds stock; taking stock out belongs to the Stock adjustments screen of a store.',
+    steps: [
+      ['Pick the item and the place', 'Choose the item and where it is kept. Only stocked items are listed.'],
+      ['Say how many and the cost', 'Enter the quantity and the cost of one, or leave the cost blank to use the average. An item kept by batch also asks for the batch number, and its dates.'],
+      ['Say why and what happened', 'Pick Found or Other and write what happened.'],
+      ['Add this stock', 'Tap Add this stock. Within the company limit it posts at once, with the gain in the accounts; above it, it waits in Approvals.']
+    ],
+    ifs: [
+      ['Take stock out instead', 'This screen cannot take stock out. Damaged, lost or expired goods are written off on Stock adjustments, which is there only when the company has the stores part of the system.'],
+      ['Waiting for approval', 'Above the limit the stock does not move until someone with the right to approve adjustments decides in Approvals; never the person who asked.'],
+      ['Batch number is asked', 'It appears only for an item kept by batch; the made-on and expiry boxes only when the item has an expiry.'],
+      ['Place anyway', 'If the place does not suit the item (too hot, wrong class), a note says so. Place anyway shows only when the company lets such goods be placed; say why.'],
+      ['What each status means: Stock adjustment', 'Waiting: above the limit: waiting in Approvals. Posted: stock and books changed. Turned down: turned down, with the reason. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
+    ],
+    rel: ['adjustments', 'stock', 'approve'] },
+
   { id: 'batches', g: 'stores', tiles: ['batches'], icon: 'batch_prediction', pages: ['batches', 'batchView'], t: 'Batches', flow: 'batches',
     by: ['purchase.stock_lot.view', 'purchase.stock_lot.release', 'purchase.stock_lot.recall'],
     kw: 'batch lot expiry expired shelf life fefo fifo earliest first retest quarantine release hold reject recall trace customer made on',
@@ -3183,12 +3202,13 @@ var HELP_FLOWS = [
       ['g2', 'decision', 3, 5, 'Above the limit?', 'adjustments'],
       ['g3', 'step', 4, 5, 'Approved in Approvals', 'approve'],
       ['g4', 'auto', 3, 6, 'Stock and accounts posted', 'adjustments'],
+      ['g5', 'step', 4, 4, 'Add stock: goods found, only added', 'add_stock'],
       ['p', 'step', 1, 5, 'Pick list: walk the bins, scan the labels', 'picks'],
       ['p2', 'step', 1, 6, 'Pack the goods for an order', 'picks'],
       ['p3', 'auto', 1, 7, 'Given or sent exactly as picked', 'picks']
     ],
     edges: [['a', 'b'], ['b', 'c'], ['c', 'c2', 'No'], ['c', 'd', 'Yes'], ['d', 'e'], ['e', 'p', 'or', 'dash'], ['p', 'p2'], ['p2', 'p3'], ['f', 'f2'], ['f2', 'f3', 'No'], ['f2', 'f4', 'Yes'], ['f4', 'f5'], ['f5', 'f6', 'short', 'dash'],
-      ['g', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g3', 'g4']] },
+      ['g', 'g2'], ['g5', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g3', 'g4']] },
 
   { id: 'batches', t: 'Batches: from receipt to recall', icon: 'batch_prediction',
     sum: 'How a batch is made, used earliest due first, watched for expiry and retest, and recalled.',
@@ -3779,7 +3799,7 @@ function dtHelpHowto_(lang, seen) {
   });
 }
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['formulas', 'weighing', 'farm', 'funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['add_stock', 'formulas', 'weighing', 'farm', 'funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',
