@@ -285,8 +285,10 @@ function dtGstInward_(user, cx) {
     });
   });
   return Object.keys(by).map(function (k) {
-    var x = by[k], st = String(x.e.source_table || '').replace(/\.cancel$/, ''), row = null; try { row = x.e.source_id ? Store.get(st, x.e.source_id) : null; } catch (err) { row = null; }   // Drop 17.7: a cancelled transfer invoice's reversal
-    row = row || {}; x.rcm = x.rcm || !!fpRcm[x.id]; x.kind = st === 'purchase.debit_note' ? 'credit_note' : 'invoice';
+    var x = by[k], st = String(x.e.source_table || '').replace(/\.cancel$/, ''), qpBack = st === 'purchase.quick_purchase.repaid', row = null;   // Drop 23: a turned-down quick purchase not repaid takes its input GST back
+    if (qpBack) st = 'purchase.quick_purchase';
+    try { row = x.e.source_id ? Store.get(st, x.e.source_id) : null; } catch (err) { row = null; }   // Drop 17.7: a cancelled transfer invoice's reversal
+    row = row || {}; x.rcm = x.rcm || !!fpRcm[x.id]; x.kind = st === 'purchase.debit_note' || qpBack ? 'credit_note' : 'invoice';
     x.no = String(row.vendor_bill_no || row.vendor_credit_note_no || row.debit_no || row.freight_no || x.e.voucher_no); x.ours = String(row.bill_no || row.voucher_no || row.lc_no || row.freight_no || row.debit_no || x.e.voucher_no);
     var pid = row.vendor_party_id || row.party_id || row.charge_party_id || row.transporter_party_id || '', pt = pid ? dtParty_(pid) : {};
     x.party = pt.name || row.transporter_name || ''; x.gstin = x.gstin || pt.gstin || ''; x.date = dtYmd_(row.vendor_bill_date || row.vendor_credit_note_date || x.e.posting_date); x.month = dtGstMonth_(x.e.posting_date); x.branch = row.branch_id;

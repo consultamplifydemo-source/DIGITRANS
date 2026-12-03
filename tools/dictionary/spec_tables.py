@@ -1366,7 +1366,7 @@ t("purchase","quick_purchase","Spot or emergency purchase","D4","C4",True,True,"
  "amount|numeric(18,2)||||||The bill total, with GST",
  "gst_amount|numeric(18,2)||||||GST on the bill",
  "paid_by|text|||employee,company|||employee: Accounts repays the buyer; company: Accounts pays the shop",
- "repay_way|text|||bank,salary|||How the buyer is repaid",
+ "repay_way|text|||bank,salary,none|||How the buyer is repaid; none: a turned-down emergency Accounts decided not to repay (final review)",
  "late|boolean||||||An emergency bill entered after the allowed hours",
  "blocked|boolean||||||The buyer may not raise another until the review or an unblock",
  "unblocked_by|uuid||mdm.user||||",
@@ -1391,6 +1391,9 @@ t("purchase","quick_purchase","Spot or emergency purchase","D4","C4",True,True,"
  "repay_journal_id|uuid||fin.journal_entry||||The repayment by bank, or the payroll that repaid it",
  "payslip_id|uuid||hr.payslip||||Repaid with this salary",
  "tax_invoice|boolean||||||The bill is a tax invoice: input GST is taken only with the shop's GSTIN and a tax invoice",
+ "sent_back_at|timestamptz||||||Drop 23 final review: when the store or Accounts sent the bill back to the buyer to correct",
+ "sent_back_by|uuid||mdm.user||||Who sent it back (the store before its entry, Accounts before recording)",
+ "sent_back_reason|text||||||What is wrong with the bill",
 ], unique="company_id,qp_no")
 t("purchase","quick_purchase_line","Spot or emergency purchase line","D4","C4",True,True,"none","","branch",False,[
  "quick_purchase_id|uuid|Y|purchase.quick_purchase||||",

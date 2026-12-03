@@ -84,6 +84,21 @@ const say = (key, lang) => (cap[key] || {})[lang] || '';
   await p.setInputFiles('#qb_photo', { name: 'hinge.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpeghinge') }); await wait(600);
   await p.click('#qb_save'); await wait(2000);
   expect('the spot bill is saved: bought', Store.get('purchase.quick_purchase', spot.id).status === 'bought', Store.get('purchase.quick_purchase', spot.id).status);
+  // final review: Suma (the store) sends the spot's bill back (the dialog answer above is the reason); Babu finds the form filled as before and saves it again
+  await k.signIn(H.L.sm, H.PIN.sm);
+  await p.evaluate(x => qbOpen(x), spot.id); await wait(1500);
+  expect('the store sees Send back to correct the bill', !!(await p.$('#qb_back')));
+  await p.click('#qb_back'); await wait(2000);
+  expect('the spot goes back to the buyer', Store.get('purchase.quick_purchase', spot.id).status === 'approved' && Store.get('purchase.quick_purchase', spot.id).sent_back_reason === 'Bank transfer next week', Store.get('purchase.quick_purchase', spot.id).status);
+  await k.signIn(H.L.babu, H.PIN.babu);
+  await p.evaluate(x => qbOpen(x), spot.id); await wait(1500);
+  t = await k.text();
+  expect('the buyer sees why it came back', t.includes('Bank transfer next week'), t.slice(0, 400));
+  expect('the bill form opens filled', (await p.inputValue('#qb_no')) === 'HW-12' && (await p.inputValue('#qb_shop')) === 'Sree Hardware' && (await p.inputValue('#qb_amt')) === '300', [await p.inputValue('#qb_no'), await p.inputValue('#qb_amt')]);
+  expect('the sent-back bill fits a phone', await k.fits()); await k.shot('6b-sent-back');
+  await p.fill('#qb_r0', '140'); await p.fill('#qb_amt', '280');   // the save stays grey until something is corrected
+  await p.click('#qb_save'); await wait(2000);
+  expect('the corrected bill is saved: bought again at ₹280', Store.get('purchase.quick_purchase', spot.id).status === 'bought' && Number(Store.get('purchase.quick_purchase', spot.id).amount) === 280, [Store.get('purchase.quick_purchase', spot.id).status, Store.get('purchase.quick_purchase', spot.id).amount]);
   // Suma (the store manager) records it: Anu bought it, so another person must
   await k.signIn(H.L.sm, H.PIN.sm);
   await k.go('quickBuy');

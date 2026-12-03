@@ -25,7 +25,7 @@ if (target === 'sim') {
   const Real = Date; let shift = 0;
   class SimDate extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } static [Symbol.hasInstance](x) { return Object.prototype.toString.call(x) === '[object Date]'; } }
   global.Date = SimDate;
-  clock = p => { if (p.at) shift = new Real(p.at + ':00+05:30').getTime() - Real.now(); else if (p.hours) shift += p.hours * 3600000; else throw new Error('@clock needs at or hours'); return new Real(Real.now() + shift + 19800000).toISOString().slice(0, 16).replace('T', ' '); };
+  clock = p => { if (p.at) shift = new Real(p.at + ':00+05:30').getTime() - Real.now(); else if (p.hours !== undefined) shift += p.hours * 3600000; else throw new Error('@clock needs at or hours'); return new Real(Real.now() + shift + 19800000).toISOString().slice(0, 16).replace('T', ' '); };
   const log = console.log, argv = process.argv; console.log = () => {}; process.argv = argv.slice(0, 2);   // run.js reads extra arguments as source files
   process.env.DT_DOCS = '1'; process.env.DT_PV = '1';   // keep the party settings as a real system has them
   const { signInAs } = require('../sim/lib.js');   // a fresh simulated system: setupAll twice, every library file and the engine

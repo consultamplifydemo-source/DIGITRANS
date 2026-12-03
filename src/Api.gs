@@ -167,7 +167,7 @@ var TILES = [
   { a: 'bank_recon', p: 'fin.bank_statement.view', g: 'accounts', page: 'bankRecon' },   // Drop 10.4
   { a: 'cheques', any: ['fin.pdc.create', 'fin.pdc.view'], g: 'accounts', page: 'cheques', test: function (u) { return u.can('fin.pdc.view') && (u.can('fin.receipt.view') || u.can('fin.payment.view')); } },
   { a: 'finals', p: 'fin.statement.view', g: 'accounts', page: 'finals' },   // Drop 10.3
-  { a: 'quick_buy', p: 'purchase.quick_purchase.create', test: function (u) { return dtUserPartOn_(u, 'desk') ? u.can('purchase.quick_purchase.create') : u.can('purchase.quick_purchase.account'); }, g: 'mywork', page: 'quickBuy' },   // task 9: in the Accounts product, Accounts' step only   // Drop 23: spot and emergency purchases (hidden with the Purchase desk)
+  { a: 'quick_buy', p: 'purchase.quick_purchase.create', test: function (u) { return dtUserPartOn_(u, 'desk') ? u.can('purchase.quick_purchase.create') : u.can('purchase.quick_purchase.account'); }, g: 'mywork', page: 'quickBuy' },   // Drop 23: spot and emergency purchases; in the Accounts product only Accounts' step (task 9)
   { a: 'exp_claims', test: function (u) { return typeof dtEclTile_ === 'function' && dtEclTile_(u); }, g: 'mywork', page: 'expClaims' },   // Drop 10.2.1
   { a: 'group_balances', p: 'fin.ic_settlement.view', g: 'accounts', page: 'groupBalances', test: function (u) { return u.can('fin.ic_settlement.view') && Store.all('mdm.company').length > 1; } },
   { a: 'group_report', p: 'mdm.group.view', g: 'reports', page: 'groupReport', test: function (u) { return u.can('mdm.group.view') && Store.all('mdm.company').length > 1; } }

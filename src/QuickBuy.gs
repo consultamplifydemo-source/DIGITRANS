@@ -8,7 +8,8 @@
  * quick.withdraw, QUICK_SOURCE_ for Approvals), the bill, the 24-hour rule and the block (task 3: quick.bill, quick.unblock, quick.file,
  * dtQuickBlocked_, dtQuickNightly_); the store entry and holders (task 4: quick.toStore, quick.store, quick.takeBack); Accounts (task 5: quick.account,
  * quick.repay, dtQuickForPay_ and dtQuickPaid_ for payroll); the review and shops to register (task 6: quick.review, quick.shops,
- * dtQuickReviewers_, dtQuickShopKey_, dtQuickShops_; register 10.29 in Registers.gs).
+ * dtQuickReviewers_, dtQuickShopKey_, dtQuickShops_; register 10.29 in Registers.gs); after the final review: quick.sendBack (a wrong
+ * bill back to the buyer), quick.repay with way none (a turned-down emergency not repaid, dtQuickNoRepayLines_), the repeat keys dtQuickItemKeys_.
  */
 var QUICK_ACTIONS = {
   'quick.list': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickList_(p, u); } },
@@ -24,6 +25,7 @@ var QUICK_ACTIONS = {
   'quick.takeBack': { parts: ['desk'], p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickTakeBack_(p, u); } },
   'quick.account': { p: 'purchase.quick_purchase.account', fn: function (p, u) { return apiQuickAccount_(p, u); } },
   'quick.repay': { p: 'purchase.quick_purchase.account', fn: function (p, u) { return apiQuickRepay_(p, u); } },
+  'quick.sendBack': { any: ['purchase.quick_purchase.store', 'purchase.quick_purchase.account'], fn: function (p, u) { return apiQuickSendBack_(p, u); } },   // final review: a wrong bill back to the buyer
   'quick.review': { parts: ['desk'], any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickReview_(p, u); } },
   'quick.shops': { parts: ['desk'], any: ['mdm.vendor.review', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickShops_(p, u); } }
 };
@@ -114,7 +116,18 @@ function apiQuickApprovers_(p, user) {
 function dtQuickItemKey_(line) {
   var id = line.itemId || line.item_id;
   if (id) return 'i:' + id;
-  return 't:' + String(line.description || '').toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1x').replace(/[^a-z0-9ऀ-ॿഀ-ൿ]+/g, '');
+  return dtQuickWordsKey_(line.description);
+}
+function dtQuickWordsKey_(words) { return 't:' + String(words || '').toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1x').replace(/[^a-z0-9ऀ-ॿഀ-ൿ]+/g, ''); }
+/** Every key of a line for the repeat rule (final review): its item's id, and its words (the description, else the item's name), so a free-text
+ * line the store later maps to an item still matches the same words typed again, and a pick of that item matches the words. */
+function dtQuickItemKeys_(line) {
+  var id = line.itemId || line.item_id, words = String(line.description || '').trim();
+  if (!words && id) words = (Store.get('mdm.item', id) || {}).name || '';
+  var out = [];
+  if (id) out.push('i:' + id);
+  var t = dtQuickWordsKey_(words); if (t !== 't:') out.push(t);
+  return out;
 }
 /** How many spot and emergency purchases the buyer raised in the last `quick.period_days`, not withdrawn and not turned down before buying. */
 function dtQuickCount_(buyerId, now, skipId) {
@@ -123,14 +136,14 @@ function dtQuickCount_(buyerId, now, skipId) {
     return r.buyer_user_id === buyerId && r.id !== skipId && !r.deleted_at && r.status !== 'withdrawn' && r.status !== 'turned_down' && new Date(r.created_at).getTime() >= since;
   }).length;
 }
-/** The spot purchase within the period that already bought one of these items (keys {key: true}), or null. */
+/** The spot purchase within the period that already bought one of these items (keys {key: true}: any key of a line shared), or null. */
 function dtQuickRepeat_(user, keys, skipId, now) {
   var since = now.getTime() - dtPSetting_(user, 'quick.period_days', 30) * 864e5, spots = {}, n = 0;
   Store.find('purchase.quick_purchase', function (r) {
     return r.company_id === user.companyId && r.kind === 'spot' && r.id !== skipId && !r.deleted_at && r.status !== 'withdrawn' && r.status !== 'turned_down' && new Date(r.created_at).getTime() >= since;
   }).forEach(function (r) { spots[r.id] = r; n++; });
   if (!n) return null;
-  var hit = Store.find('purchase.quick_purchase_line', function (l) { return spots[l.quick_purchase_id] && !l.deleted_at && keys[dtQuickItemKey_(l)]; })[0];
+  var hit = Store.find('purchase.quick_purchase_line', function (l) { return spots[l.quick_purchase_id] && !l.deleted_at && dtQuickItemKeys_(l).some(function (k) { return keys[k]; }); })[0];
   return hit ? spots[hit.quick_purchase_id] : null;
 }
 /** May the person see this purchase: buyer, entered by, approver, holders of the approve, store or account rights, a person holding an
@@ -166,7 +179,7 @@ function apiQuickSave_(p, user) {
   if (p.id && (!old || old.company_id !== user.companyId || old.deleted_at)) throw new DtError('not_found', 'Not found');
   if (old) {
     if (old.created_by !== user.id) throw new DtError('no_access', 'msg.no_access');
-    if (old.status !== 'asked' || old.decision) throw new DtError('invalid', 'It has been decided or bought already, so it can no longer be changed');
+    if (old.status !== 'asked' || old.decision || old.bill_entered_at) throw new DtError('invalid', 'It has been decided or bought already, so it can no longer be changed');
     kind = old.kind;
   }
   if (['spot', 'emergency'].indexOf(kind) < 0) throw new DtError('invalid', 'invalid', [{ field: 'kind', message: 'Pick spot or emergency' }]);
@@ -194,7 +207,7 @@ function apiQuickSave_(p, user) {
     if (kind === 'spot' && ((item && dtPurchaseClass_(item.item_category_id) === 'capital') || l.asset === true || l.asset === 'yes'))
       errs.push({ field: f + 'itemId', message: 'A capital item (an asset) is bought through a purchase order, not as a spot purchase' });
     if (item && dtBool_(item.is_stocked)) stocked = true;
-    keys[dtQuickItemKey_({ itemId: item ? item.id : '', description: desc })] = true;
+    dtQuickItemKeys_({ itemId: item ? item.id : '', description: desc || (item ? item.name : '') }).forEach(function (k) { keys[k] = true; });
     total += qty * rate;
     return { item_id: item ? item.id : '', description: desc || (item ? item.name : ''), uom_code: item ? item.base_uom : (String(l.uom || '').trim().toUpperCase() || 'NOS'), qty: qty, est_rate: rate };
   });
@@ -214,6 +227,10 @@ function apiQuickSave_(p, user) {
   var res = {}, buyerName = buyer.display_name;
   Tx.run('quick_save', user, function (tx) {
     var now = new Date();
+    if (old) {   // final review: looked at again inside the lock (an approval or a bill may have come meanwhile)
+      var fresh = Store.get('purchase.quick_purchase', old.id);
+      if (!fresh || fresh.status !== 'asked' || fresh.decision || fresh.bill_entered_at) throw new DtError('invalid', 'It has been decided or bought already, so it can no longer be changed');
+    }
     // the limits, looked at again inside the lock
     if (dtQuickBlocked_(buyerId))
       throw new DtError('invalid', buyerName + ' may not raise another spot or emergency purchase until the late bill is reviewed');
@@ -247,15 +264,16 @@ function apiQuickSave_(p, user) {
   });
   return res;
 }
-/** quick.withdraw {id, reason}: the one who raised it (or the buyer) takes it back while asked, or approved and not yet bought. */
+/** quick.withdraw {id, reason}: the one who raised it (or the buyer) takes it back while asked, or approved and not yet bought (never once a bill was entered, even sent back). */
 function apiQuickWithdraw_(p, user) {
   var q = Store.get('purchase.quick_purchase', p.id);
   if (!q || q.company_id !== user.companyId || q.deleted_at || (q.buyer_user_id !== user.id && q.entered_by !== user.id)) throw new DtError('not_found', 'Not found');
-  if (['asked', 'approved'].indexOf(q.status) < 0) throw new DtError('invalid', 'It was bought or decided already, so it can no longer be withdrawn');
+  if (['asked', 'approved'].indexOf(q.status) < 0 || q.bill_entered_at) throw new DtError('invalid', 'It was bought or decided already, so it can no longer be withdrawn');
   var reason = String(p.reason || '').trim();
   if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
   Tx.run('quick_withdraw', user, function (tx) {
-    var now = new Date();
+    var now = new Date(), cur = Store.get('purchase.quick_purchase', q.id);   // final review: looked at again inside the lock
+    if (!cur || ['asked', 'approved'].indexOf(cur.status) < 0 || cur.bill_entered_at) throw new DtError('invalid', 'It was bought or decided already, so it can no longer be withdrawn');
     tx.update('purchase.quick_purchase', q.id, { status: 'withdrawn' }, p.version);
     Store.find('wf.approval_request', function (r) { return r.source_table === 'purchase.quick_purchase' && r.source_id === q.id && ['submitted', 'in_review'].indexOf(r.status) >= 0; })
       .forEach(function (r) { tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: now }); });
@@ -319,7 +337,8 @@ function dtQuickBossIds_(q) {
  * rate: an item's from Tax.forItem on the bill date (a rate sent is ignored), free text the rate given (a GST rate in force). Above `quick.company_pays_above`
  * the company pays. The files are filed in Drive before the save and binned when it fails. An emergency bill entered more than
  * `quick.bill_hours` after raising is taken, marked late and blocks the buyer; the approver and their line managers are told.
- * After the bill the holders of `purchase.quick_purchase.store` are told.
+ * After the bill the holders of `purchase.quick_purchase.store` are told. A bill sent back (quick.sendBack) is entered again the same way: the
+ * first bill's time counts for lateness, so a correction never makes it late; its photos are kept and new ones added (at most 5 in all).
  */
 function apiQuickBill_(p, user) {
   var q = Store.get('purchase.quick_purchase', p.id);
@@ -361,45 +380,47 @@ function apiQuickBill_(p, user) {
     return { id: l.id, rate: rate, gst_rate: gr, serials: String(g.serials || '').trim() };
   });
   if (errs.length === 0 && Math.abs(Ledger.r2(sum) + gst - amount) > 1) errs.push({ field: 'amount', message: 'The lines (' + dtQuickRupees_(Ledger.r2(sum)) + ' before GST) and the GST do not add up to the total' });
-  var files = dtVoucherFilesIn_(p.files, errs);
-  if (files.length > 5) errs.push({ field: 'files', message: 'At most 5 files' });
+  var files = dtVoucherFilesIn_(p.files, errs), had = []; try { had = JSON.parse(q.bill_files || '[]'); } catch (e) { had = []; }   // a bill sent back keeps its photos
+  if (files.length + had.length > 5) errs.push({ field: 'files', message: 'At most 5 files' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var made = [];
-  if (files.length) {
-    var folder = dtQuickFolder_(billDate);
-    made = files.map(function (f) { var file = folder.createFile(Utilities.newBlob(f.bytes, f.mime, f.name.replace(/\.[a-z0-9]+$/i, '') + '.' + f.ext)); return { fileId: file.getId(), name: file.getName(), mime: f.mime, kb: f.kb }; });
-  }
-  var res = {};
+  var made = [], res = {};
   try {
+    if (files.length) {   // final review: inside the try, so a failure on a later photo bins the ones filed before it
+      var folder = dtQuickFolder_(billDate);
+      files.forEach(function (f) { var file = folder.createFile(Utilities.newBlob(f.bytes, f.mime, f.name.replace(/\.[a-z0-9]+$/i, '') + '.' + f.ext)); made.push({ fileId: file.getId(), name: file.getName(), mime: f.mime, kb: f.kb }); });
+    }
     Tx.run('quick_bill', user, function (tx) {
       var now = new Date(), cur = Store.get('purchase.quick_purchase', q.id);
       if (spot ? cur.status !== 'approved' : cur.status !== 'asked') throw new DtError('invalid', 'The bill is entered already');
-      var hours = dtPSetting_(user, 'quick.bill_hours', 24), late = !spot && now.getTime() - new Date(cur.created_at).getTime() > hours * 3600e3;
-      var ch = { status: 'bought', bill_no: billNo, bill_date: billDate, bill_entered_at: now, shop_name: shop, shop_phone: phone, shop_gstin: gstin, tax_invoice: taxInvoice, bill_files: JSON.stringify(made),
-        amount: amount, gst_amount: gst, paid_by: paidBy, late: late, blocked: late };
-      if (!spot) ch.review_due = dtAddDays_(dtDay_(now), dtPSetting_(user, 'quick.review_days', 7));   // task 6: the review is due this many days after the bill
+      // a bill sent back (final review) is corrected: the first bill's time, lateness, block and review day stay as they were
+      var resent = !!cur.bill_entered_at, old = []; try { old = JSON.parse(cur.bill_files || '[]'); } catch (e) { old = []; }
+      var hours = dtPSetting_(user, 'quick.bill_hours', 24), late = resent ? dtBool_(cur.late) : !spot && now.getTime() - new Date(cur.created_at).getTime() > hours * 3600e3;
+      var ch = { status: 'bought', bill_no: billNo, bill_date: billDate, bill_entered_at: resent ? cur.bill_entered_at : now, shop_name: shop, shop_phone: phone, shop_gstin: gstin, tax_invoice: taxInvoice, bill_files: JSON.stringify(old.concat(made)),
+        amount: amount, gst_amount: gst, paid_by: paidBy, late: late, blocked: resent ? dtBool_(cur.blocked) : late };
+      if (!spot && !resent) ch.review_due = dtAddDays_(dtDay_(now), dtPSetting_(user, 'quick.review_days', 7));   // task 6: the review is due this many days after the bill
       tx.update('purchase.quick_purchase', cur.id, ch, p.version);
       plan.forEach(function (l) { tx.update('purchase.quick_purchase_line', l.id, { rate: l.rate, gst_rate: l.gst_rate, serials: l.serials }); });
-      tx.log('purchase.quick_purchase', cur.id, 'update', 'Bill ' + billNo + (late ? ' (late)' : ''));
+      tx.log('purchase.quick_purchase', cur.id, 'update', 'Bill ' + billNo + (resent ? ' (corrected)' : '') + (late ? ' (late)' : ''));
       var buyerName = dtUserName_(cur.buyer_user_id);
-      if (late) {
+      if (late && !resent) {
         var secs = Math.round((now.getTime() - new Date(cur.created_at).getTime()) / 36e5);
         var body = 'Late bill: ' + cur.qp_no + ' by ' + buyerName + ' was entered ' + secs + ' hours after it was raised (allowed ' + hours + '). ' + buyerName + ' may not raise another spot or emergency purchase until it is reviewed.';
         dtQuickBossIds_(cur).concat([cur.buyer_user_id]).forEach(function (id) { if (id !== user.id) dtNotify_(tx, id, body, 'quick'); });
         dtQuickTalk_(tx, user, cur, body);
       }
-      dtUsersWith_(user, 'purchase.quick_purchase.store').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'The bill for ' + cur.qp_no + ' is in (' + dtQuickRupees_(amount) + ' at ' + shop + '): record what came into the store.', 'quick'); });
-      res = { id: cur.id, status: 'bought', late: late, blocked: late };
+      dtUsersWith_(user, 'purchase.quick_purchase.store').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'The ' + (resent ? 'corrected ' : '') + 'bill for ' + cur.qp_no + ' is in (' + dtQuickRupees_(amount) + ' at ' + shop + '): record what came into the store.', 'quick'); });
+      res = { id: cur.id, status: 'bought', late: late, blocked: ch.blocked };
     });
   } catch (e) { dtDocsTrash_(made); throw e; }
   return res;
 }
-/** quick.unblock {id, reason}: an L1 or L2 person holding the right lifts the block of a late bill, with a reason; logged. */
+/** quick.unblock {id, reason}: an L1 or L2 person holding the right lifts the block of a late bill, with a reason; logged. Never the buyer or the one who entered it. */
 function apiQuickUnblock_(p, user) {
   if (['L1', 'L2'].indexOf(user.level) < 0 && !user.isDigiTrans) throw new DtError('no_access', 'msg.no_access');
   var q = Store.get('purchase.quick_purchase', p.id);
   if (!q || q.company_id !== user.companyId || q.deleted_at) throw new DtError('not_found', 'Not found');
   if (!dtBool_(q.blocked)) throw new DtError('invalid', 'This purchase does not block anyone');
+  if (q.buyer_user_id === user.id || q.entered_by === user.id) throw new DtError('no_access', 'Someone else lifts the block on your own purchase');   // final review: never one's own
   var reason = String(p.reason || '').trim();
   if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
   Tx.run('quick_unblock', user, function (tx) {
@@ -431,7 +452,7 @@ function dtQuickNightly_(user, nightly) {
   if (!dtPartOn_(user.companyId, 'desk')) return 'parts off';
   var hours = Math.max(1, dtPSetting_(user, 'quick.bill_hours', 24) - 4), cut = Date.now() - hours * 3600e3;
   var due = Store.find('purchase.quick_purchase', function (r) {
-    return r.company_id === user.companyId && r.kind === 'emergency' && r.status === 'asked' && !r.deleted_at && !r.bill_reminded_at && new Date(r.created_at).getTime() <= cut;
+    return r.company_id === user.companyId && r.kind === 'emergency' && r.status === 'asked' && !r.deleted_at && !r.bill_reminded_at && !r.bill_entered_at && new Date(r.created_at).getTime() <= cut;
   });
   if (due.length) Tx.run('quick_remind', user, function (tx) {
     var now = new Date();
@@ -479,7 +500,7 @@ function apiQuickStore_(p, user) {
     if (g.itemId) { var it = Store.get('mdm.item', g.itemId); if (!it || it.company_id !== user.companyId || it.deleted_at) { errs.push({ field: f + 'itemId', message: 'Pick an item from the list' }); return null; } }
     var holder = g.holderId || q.buyer_user_id, hu = Store.get('mdm.user', holder), emp = null;
     if (out !== 'used') {
-      if (!hu || hu.deleted_at) { errs.push({ field: f + 'holderId', message: 'Pick who holds it' }); return null; }
+      if (!hu || hu.deleted_at || dtBool_(hu.is_protected) || !Auth.companies(hu).some(function (c) { return c.id === user.companyId; })) { errs.push({ field: f + 'holderId', message: 'Pick who holds it: a person of this company' }); return null; }   // final review: never the DigiTrans account or someone of another company
       if (out === 'asset') {
         emp = hu.employee_id ? Store.get('mdm.employee', hu.employee_id) : null;
         if (!emp || emp.status === 'exited' || emp.company_id !== user.companyId) { errs.push({ field: f + 'holderId', message: 'An employee asset needs a holder with an employee record' }); return null; }
@@ -547,6 +568,52 @@ function apiQuickTakeBack_(p, user) {
   return { id: l.id, taken_back: true };
 }
 
+/**
+ * quick.sendBack {id, reason} → {id, status} (final review): a wrong bill goes back to the buyer to correct. The store may send back a purchase
+ * waiting for its entry (bought); Accounts one waiting for the store or for them (bought or stored), never once recorded. Never the buyer or
+ * the person who entered it. Back to approved (spot) or asked (emergency) with the bill kept for editing; the buyer enters it again with
+ * quick.bill. A stored one loses its store entry (each line's outcome and holder, the gate details) and the employee asset rows it made
+ * (deleted); refused when such an asset row has moved on (returned, lost, written off). Logged with the reason; the buyer, the person who
+ * entered it and the approver are told.
+ */
+function apiQuickSendBack_(p, user) {
+  var q = Store.get('purchase.quick_purchase', p.id);
+  if (!q || q.company_id !== user.companyId || q.deleted_at) throw new DtError('not_found', 'Not found');
+  if (q.buyer_user_id === user.id || q.entered_by === user.id) throw new DtError('no_access', 'Someone else sends back the bill of your own purchase');
+  var st = dtUserPartOn_(user, 'desk') && user.can('purchase.quick_purchase.store'), ac = user.can('purchase.quick_purchase.account');
+  if (!((q.status === 'bought' && (st || ac)) || (q.status === 'stored' && ac)))
+    throw new DtError('invalid', q.status === 'stored' ? 'The store has recorded it: Accounts may send it back' : ['accounted', 'closed'].indexOf(q.status) >= 0 ? 'Accounts have recorded it, so the bill can no longer be sent back' : 'Only a bill waiting for the store or for Accounts can be sent back');
+  var reason = String(p.reason || '').trim();
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say what is wrong with the bill' }]);
+  var lines = dtQuickLines_(q.id);
+  if (q.status === 'stored') lines.forEach(function (l) {
+    var a = l.asset_issue_id ? Store.get('hr.asset_issue', l.asset_issue_id) : null;
+    if (a && a.status !== 'with_employee') throw new DtError('invalid', 'The employee asset the store recorded (' + a.description + ') was returned or written off since: it can no longer be sent back');
+  });
+  var res = {};
+  Tx.run('quick_send_back', user, function (tx) {
+    var cur = Store.get('purchase.quick_purchase', q.id), now = new Date();
+    if (cur.status !== q.status) throw new DtError('invalid', 'It changed meanwhile: open it again');
+    var ch = { status: cur.kind === 'spot' ? 'approved' : 'asked', sent_back_at: now, sent_back_by: user.id, sent_back_reason: reason };
+    if (cur.status === 'stored') {
+      Object.assign(ch, { stored_by: '', stored_at: '', gate_ref: '' });
+      lines.forEach(function (l) {
+        if (l.asset_issue_id) {
+          var a = Store.get('hr.asset_issue', l.asset_issue_id);
+          if (a) { tx.update('hr.asset_issue', a.id, { deleted_at: now }); tx.log('mdm.employee', a.employee_id, 'update', 'Asset taken off: ' + a.description + ': the bill of ' + cur.qp_no + ' was sent back'); }
+        }
+        tx.update('purchase.quick_purchase_line', l.id, { outcome: '', holder_user_id: '', asset_issue_id: '' });
+      });
+    }
+    tx.update('purchase.quick_purchase', cur.id, ch, p.version);
+    tx.log('purchase.quick_purchase', cur.id, 'status', 'Bill sent back to the buyer: ' + reason);
+    var body = cur.qp_no + ': the bill was sent back by ' + user.name + ' to correct: ' + reason, seen = {};
+    [cur.buyer_user_id, cur.entered_by, cur.approver_user_id].forEach(function (u) { if (u && u !== user.id && !seen[u]) { seen[u] = true; dtNotify_(tx, u, body, 'quick'); } });
+    res = { id: cur.id, status: ch.status };
+  });
+  return res;
+}
+
 // ---------------------------------------------------------------- Task 5: Accounts record, pay and repay
 /** Is the purchase settled: paid by the company (on recording), or the buyer repaid. */
 function dtQuickSettled_(q) { return (q.paid_by === 'company' && !!q.journal_entry_id) || !!q.repaid_at; }
@@ -571,7 +638,7 @@ function dtQuickEmp_(userId) { var u = Store.get('mdm.user', userId); return u &
  * at its value. Each line's GST = value × its rate (the last taxed line takes the rounding). Input credit only when the shop gave a
  * GSTIN, the bill is a tax invoice and the line taxes add up to the bill's GST within ₹1 (why not is returned for the edit log); a
  * line whose category has its credit blocked takes none. With credit: CGST and SGST at half the line's rate each when the shop is in
- * our state, else IGST, with the shop's GSTIN on the tax line (so the bill is in the input-GST list and is matched with GSTR-2B).
+ * our state (the state of the purchase's branch, else of Accounts' branch), else IGST, with the shop's GSTIN on the tax line (so the bill is in the input-GST list and is matched with GSTR-2B).
  * Without: the line's GST (its share by value when the rates do not give the bill's GST) goes into its cost. A difference of up
  * to ₹1 to the bill total goes to round off; more is refused. Cr owed to employees for purchases (paid by the employee) or the bank
  * or cash account (by the company).
@@ -588,7 +655,7 @@ function dtQuickAccountPlan_(user, q, lines, ledgerByLine, bank, errs) {
   var billDate = q.bill_date || new Date(), taxInv = dtBool_(q.tax_invoice), creditOk = !!gstin && taxInv && match;
   var why = G <= 0 ? '' : !gstin ? 'no input GST: the shop gave no GST number' : !taxInv ? 'no input GST: the bill is not a tax invoice'
     : !match ? 'no input GST: the line rates give ' + (known ? dtQuickRupees_(S) : 'no GST') + ', the bill ' + dtQuickRupees_(G) : '';
-  var ours = dtBranchState_(user), intra = gstin.slice(0, 2) === ours, left = G;
+  var ours = dtBranchState_(q.branch_id && Store.get('mdm.branch', q.branch_id) ? { branchId: q.branch_id, companyId: user.companyId } : user), intra = gstin.slice(0, 2) === ours, left = G;   // final review: the purchase's own branch
   var jl = [], lineCh = [], given = ledgerByLine || {};
   lines.forEach(function (l, i) {
     var item = l.item_id ? Store.get('mdm.item', l.item_id) : null, share = i === lines.length - 1 ? Ledger.r2(left) : (T > 0 ? Ledger.r2(G * vals[i] / T) : 0);
@@ -666,17 +733,20 @@ function apiQuickAccount_(p, user) {
     ch.status = dtQuickNextStatus_(Object.assign({}, cur, ch));
     tx.update('purchase.quick_purchase', cur.id, ch, p.version);
     tx.log('purchase.quick_purchase', cur.id, 'post', 'Recorded by Accounts: ₹' + dtNum_(cur.amount) + (bank ? ', paid to the shop from ' + ((Store.get('mdm.ledger', bank.ledger_id) || {}).name || 'the bank') : ', owed to ' + dtUserName_(cur.buyer_user_id)) + (reason ? ' · ' + reason : '') + (note ? ' · ' + note : '') + (plan.why ? ' · ' + plan.why : ''));
-    if (cur.paid_by !== 'company') dtNotify_(tx, cur.buyer_user_id, cur.qp_no + ' is recorded by Accounts: ₹' + dtNum_(cur.amount) + ' is owed to you and will be repaid.', 'quick');
+    if (cur.paid_by !== 'company') dtNotify_(tx, cur.buyer_user_id, cur.qp_no + ' is recorded by Accounts: ₹' + dtNum_(cur.amount) + (cur.decision === 'turned_down' ? ' you paid. The approver turned it down, so Accounts will decide whether it is repaid.' : ' is owed to you and will be repaid.'), 'quick');
     res = { id: cur.id, status: ch.status, journalId: je.id };
   });
   return res;
 }
 /**
- * quick.repay {ids, way: 'bank'|'salary', bankAccountId? (bank), date? (YYYY-MM-DD, bank), ref?, reason?} → {ids, way}.
+ * quick.repay {ids, way: 'bank'|'salary'|'none', bankAccountId? (bank), date? (YYYY-MM-DD, bank), ref?, reason?} → {ids, way}.
  * Repays the buyer of purchases Accounts recorded as paid by the employee. By bank (or cash): Dr owed to employees / Cr the account,
  * one journal per purchase; with the salary: the next payroll adds it to net pay outside the pay (dtQuickForPay_) and its posting
  * clears it (dtQuickPaid_). An emergency the approver turned down is not repaid unless a reason is given (kept and logged). Never by
- * the buyer or the person who entered it.
+ * the buyer or the person who entered it. Not repaid (`none`, final review): only an emergency the approver turned down, with a reason;
+ * the bill's posting is taken back but for what is owed (dtQuickNoRepayLines_: Dr owed to employees / Cr each line's ledger at its booked
+ * cost, the input GST taken and the round off), so nothing stays owed; it is then settled and closes as a repayment does. Refused when
+ * goods of it were taken back into the store.
  */
 function apiQuickRepay_(p, user) {
   var way = p.way, errs = [], reason = String(p.reason || '').trim(), ref = String(p.ref || '').trim();
@@ -687,9 +757,14 @@ function apiQuickRepay_(p, user) {
     if (q.paid_by !== 'employee') throw new DtError('invalid', q.qp_no + ' was paid by the company: there is nothing to repay');
     if (['accounted', 'closed'].indexOf(q.status) < 0) throw new DtError('invalid', q.qp_no + ' must be recorded by Accounts first');
     if (q.repay_way || q.repaid_at) throw new DtError('invalid', q.qp_no + ' is repaid already, or set to be repaid with the salary');
-    if (q.decision === 'turned_down' && !reason) errs.push({ field: 'reason', message: q.qp_no + ' was turned down by the approver: it is not repaid unless you say why' });
+    if (way === 'none') {
+      if (q.kind !== 'emergency' || q.decision !== 'turned_down') throw new DtError('invalid', q.qp_no + ' was not turned down: only an emergency the approver turned down may be left unrepaid');
+      if (!q.journal_entry_id) throw new DtError('invalid', q.qp_no + ' must be recorded by Accounts first');
+      if (dtQuickLines_(q.id).some(function (l) { return !!l.taken_back_at; })) throw new DtError('invalid', q.qp_no + ': goods of it were taken back into the store, so it is repaid');
+      if (!reason) errs.push({ field: 'reason', message: 'Say why it is not repaid' });
+    } else if (q.decision === 'turned_down' && !reason) errs.push({ field: 'reason', message: q.qp_no + ' was turned down by the approver: it is not repaid unless you say why' });
   });
-  if (way !== 'bank' && way !== 'salary') errs.push({ field: 'way', message: 'By bank or with the salary' });
+  if (way !== 'bank' && way !== 'salary' && way !== 'none') errs.push({ field: 'way', message: 'By bank or with the salary' });
   var bank = null, date = dtDay_();
   if (way === 'bank') {
     bank = dtQuickBank_(user, p.bankAccountId);
@@ -707,6 +782,16 @@ function apiQuickRepay_(p, user) {
       var q = Store.get('purchase.quick_purchase', q0.id), amt = dtNum_(q.amount), emp = dtQuickEmp_(q.buyer_user_id);
       if (q.repay_way || q.repaid_at) throw new DtError('invalid', q.qp_no + ' is repaid already');
       var ch = { repay_way: way, repay_reason: reason };
+      if (way === 'none') {
+        var jn = Ledger.post(tx, user, { voucherType: 'journal', date: dtDay_(), sourceTable: 'purchase.quick_purchase.repaid', sourceId: q.id, module: 'C4', narration: q.qp_no + ' turned down, not repaid to ' + dtUserName_(q.buyer_user_id) + ': ' + reason,
+          lines: dtQuickNoRepayLines_(q, L, emp) });
+        Object.assign(ch, { repaid_at: new Date(), repay_journal_id: jn.id });
+        ch.status = dtQuickNextStatus_(Object.assign({}, q, ch));
+        dtNotify_(tx, q.buyer_user_id, q.qp_no + ': the approver turned it down and Accounts decided it will not be repaid: ' + reason, 'quick');
+        tx.update('purchase.quick_purchase', q.id, ch);
+        tx.log('purchase.quick_purchase', q.id, 'post', 'Not repaid ₹' + amt + ': ' + reason);
+        return;
+      }
       if (way === 'bank') {
         var je = Ledger.post(tx, user, { voucherType: 'payment', date: date, sourceTable: 'purchase.quick_purchase.repaid', sourceId: q.id, module: 'C4', narration: q.qp_no + ' repaid to ' + dtUserName_(q.buyer_user_id) + (ref ? ' ' + ref : ''),
           lines: [{ ledger_id: L, debit: amt, employee_id: emp ? emp.id : '', line_narration: q.qp_no }, { ledger_id: bank.ledger_id, credit: amt, line_narration: ref || q.qp_no }] });
@@ -719,6 +804,20 @@ function apiQuickRepay_(p, user) {
     });
   });
   return { ids: qs.map(function (q) { return q.id; }), way: way };
+}
+/** The journal of a purchase not repaid: the bill's posting turned round but for the line owed to the employee (Dr owed, the amount of
+ * the bill; Cr each line's ledger at its booked cost, Cr the input GST taken with its tax line, the round off back). */
+function dtQuickNoRepayLines_(q, owedLedger, emp) {
+  var tax = {}, out = [];
+  var jl = Store.find('fin.journal_line', function (l) { return l.journal_entry_id === q.journal_entry_id; }).sort(function (a, b) { return dtNum_(a.line_no) - dtNum_(b.line_no); });
+  Store.find('fin.journal_tax_line', function (t) { return jl.some(function (l) { return l.id === t.journal_line_id; }); }).forEach(function (t) { tax[t.journal_line_id] = t; });
+  jl.forEach(function (l) {
+    if (l.ledger_id === owedLedger && dtNum_(l.credit) > 0) { out.unshift({ ledger_id: owedLedger, debit: dtNum_(l.credit), employee_id: emp ? emp.id : (l.employee_id || ''), line_narration: 'Not repaid: ' + q.qp_no }); return; }
+    var x = { ledger_id: l.ledger_id, debit: dtNum_(l.credit), credit: dtNum_(l.debit), line_narration: 'Not repaid: ' + (l.line_narration || q.qp_no) }, t = tax[l.id];
+    if (t) x.tax = { tax_code_id: t.tax_code_id, component: t.component, direction: t.direction, taxable_value: dtNum_(t.taxable_value), rate: dtNum_(t.rate), place_of_supply: t.place_of_supply || '', party_gstin: t.party_gstin || '', hsn_sac: t.hsn_sac || '', reverse_charge: dtBool_(t.reverse_charge) };
+    out.push(x);
+  });
+  return out;
 }
 /** Payroll: the purchases to repay with this employee's salary, outside the pay (no tax, PF or ESI). {ids, nos, amount}. */
 function dtQuickForPay_(emp) {
@@ -973,6 +1072,7 @@ function apiQuickGet_(p, user) {
     stock_reason: q.stock_reason || '', stock_note: q.stock_note || '', decision_note: q.decision_note || '', approved_at: q.approved_at || '', review_note: q.review_note || '',
     reviewer: dtUserName_(q.reviewed_by), reviewed_at: q.reviewed_at || '', unblocker: dtUserName_(q.unblocked_by), unblock_reason: q.unblock_reason || '', gate_ref: q.gate_ref || '',
     account_note: q.account_note || '', repay_reason: q.repay_reason || '', repaid_at: q.repaid_at || '', bill_entered_at: q.bill_entered_at || '',
+    sent_back_reason: q.sent_back_reason || '', sent_back_at: q.sent_back_at || '', sent_back_by: dtUserName_(q.sent_back_by),
     files: files.map(function (f) { return { fileId: f.fileId, name: f.name }; }) });
   var lines = dtQuickLines_(q.id).map(function (l) {
     var it = items[l.item_id] || null;
@@ -990,7 +1090,7 @@ function apiQuickGet_(p, user) {
     decide: desk && step ? { stepId: step.id, version: step.version } : null,
     bill: desk && (mine || q.approver_user_id === user.id) && (spot ? st === 'approved' : st === 'asked'),
     withdraw: desk && mine && ['asked', 'approved'].indexOf(st) >= 0,
-    unblock: desk && dtBool_(q.blocked) && user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
+    unblock: desk && other && dtBool_(q.blocked) && user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
     review: desk && q.kind === 'emergency' && !q.reviewed_at && !!q.bill_entered_at && QUICK_REVIEWABLE_.indexOf(st) >= 0 && q.buyer_user_id !== user.id && dtQuickReviewers_(user, q).indexOf(user.id) >= 0,
     store: desk && user.can('purchase.quick_purchase.store') && st === 'bought' && other,
     account: user.can('purchase.quick_purchase.account') && st === 'stored' && other,
@@ -998,6 +1098,8 @@ function apiQuickGet_(p, user) {
     takeBack: desk && user.can('purchase.quick_purchase.store') && ['accounted', 'closed'].indexOf(st) >= 0 && lines.some(function (l) { return l.outcome === 'issued' && !l.taken_back && l.item_id && l.stocked; })
   };
   can.repaySalary = can.repay && !!dtQuickEmp_(q.buyer_user_id);   // task 9: with the salary only for someone on the payroll
+  can.sendBack = other && ((st === 'bought' && ((desk && user.can('purchase.quick_purchase.store')) || user.can('purchase.quick_purchase.account'))) || (st === 'stored' && user.can('purchase.quick_purchase.account')));   // final review
+  can.noRepay = can.repay && q.kind === 'emergency' && q.decision === 'turned_down' && !lines.some(function (l) { return l.taken_back; });   // final review: Do not repay
   var out = { q: o, lines: lines, can: can };
   if (can.bill) { out.gstRates = dtQuickGstRates_(new Date()); out.companyPaysAbove = dtPSetting_(user, 'quick.company_pays_above', 10000); }
   if (can.store) { out.people = dtQuickPeople_(user); out.items = dtQuickItems_(user); }
