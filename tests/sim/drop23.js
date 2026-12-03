@@ -224,4 +224,125 @@ const er2 = Store.get('purchase.quick_purchase', e2.id);
 check('emergency turned down after the bill: the record stands (bought), decision turned down with the note', er2.status === 'bought' && er2.decision === 'turned_down' && /phoned the store/.test(er2.decision_note) && !er2.approved_at, er2);
 check('an emergency turned down still counts towards the limit', dtQuickCount_(anu, new Date()) === 2);
 check('the edit log keeps the decisions', Store.find('wf.audit_log', a => a.record_id === e2.id && a.action === 'reject').length === 1 && Store.find('wf.audit_log', a => a.record_id === e1.id && a.action === 'approve').length === 1);
+// ================================================================ Task 3: the bill, lateness and the block
+const staffC = addUser(dt, 'Chitti Staff', 'chitti23@demo.in', ['STAFF']);
+const staffD = addUser(dt, 'Dinu Staff', 'dinu23@demo.in', ['STAFF']);
+const staffE = addUser(dt, 'Elsa Staff', 'elsa23@demo.in', ['STAFF']);
+const staffF = addUser(dt, 'Femi Staff', 'femi23@demo.in', ['STAFF']);
+const decideAs = (appr, qid, decision, comment) => { const it = ok(api('approvals.list', {}, appr), 'al').find(x => x.order && x.order.id === qid); return ok(api('approvals.decide', { stepId: it.stepId, version: it.version, decision, comment: comment || '' }, appr), 'decide'); };
+const bf = q => { try { return JSON.parse(q.bill_files || '[]'); } catch (e) { return []; } };
+const qrow = i => Store.get('purchase.quick_purchase', i);
+const ago = (i, h) => { Store.apply('purchase.quick_purchase', [], [{ id: i, row: Object.assign({}, Store.get('purchase.quick_purchase', i), { created_at: new Date(Date.now() - h * 3600e3) }) }]); Store.forget('purchase.quick_purchase'); Store._memo = {}; };
+const ymd = d => Utilities.formatDate(d, 'Asia/Kolkata', 'yyyy-MM-dd');
+const dayAgo = n => ymd(new Date(Date.now() - n * 864e5));
+const bill = (t, qid, extra) => { const lns = Store.find('purchase.quick_purchase_line', l => l.quick_purchase_id === qid && !l.deleted_at).sort((a, b) => a.line_no - b.line_no);
+  return api('quick.bill', Object.assign({ id: qid, billNo: 'B-' + qid.slice(0, 4), billDate: ymd(new Date()), shopName: 'Sree Hardware', shopPhone: '9847011111', amount: dtNum_(lns.reduce((a, l) => a + l.qty * l.est_rate, 0)), gstAmount: 0, paidBy: 'employee',
+    lines: lns.map(l => ({ id: l.id, rate: l.est_rate })) }, extra || {}), t); };
+const notes = (uid, no) => Store.find('wf.notification', n => n.recipient_id === uid && n.body.indexOf(no) >= 0);
+const pdf3 = nm => ({ dataUrl: 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 ' + nm).toString('base64'), name: nm + '.pdf' });
+
+// ---- a spot: only after the approval, never dated before it
+const sp = ok(save(staffC, spot(exec3, [{ description: 'Gate hinge', uom: 'NOS', qty: 2, estRate: 400 }])), 'spot 3a');
+check('a spot bill before the approval is refused', !bill(staffC, sp.id).ok);
+decideAs(exec3, sp.id, 'approve');
+check('a spot bill dated before the approval day is refused', !bill(staffC, sp.id, { billDate: dayAgo(1) }).ok);
+check('a bill dated in the future is refused', !bill(staffC, sp.id, { billDate: ymd(new Date(Date.now() + 3 * 864e5)) }).ok);
+check('a colleague who is neither buyer, approver nor the one who entered it is refused', !bill(staffD, sp.id).ok);
+check('missing shop, number or an amount that does not add up are refused', !bill(staffC, sp.id, { shopName: '' }).ok && !bill(staffC, sp.id, { billNo: '' }).ok && !bill(staffC, sp.id, { amount: 900 }).ok);
+check('paid_by must be employee or company', !bill(staffC, sp.id, { paidBy: 'cash' }).ok);
+check('a GSTIN that fails its check is refused', !bill(staffC, sp.id, { shopGstin: '32AAAAA0000A1Z9' }).ok);
+r = bill(staffC, sp.id, { billDate: ymd(new Date()), lines: Store.find('purchase.quick_purchase_line', l => l.quick_purchase_id === sp.id).map(l => ({ id: l.id, rate: 410, serials: 'S1, S2' })), amount: 820, files: [pdf3('hinge bill')] });
+check('a spot bill on the approval day by its buyer is taken: bought', r.ok && qrow(sp.id).status === 'bought', said(r));
+const sr = qrow(sp.id);
+check('the bill is kept: number, shop, amount, entered time, one file, not late, not blocked', sr.bill_no === 'B-' + sp.id.slice(0, 4) && sr.shop_name === 'Sree Hardware' && dtNum_(sr.amount) === 820 && !!sr.bill_entered_at && !dtBool_(sr.late) && !dtBool_(sr.blocked) && sr.paid_by === 'employee' && bf(sr).length === 1, sr);
+check('the line keeps its rate and serials', Store.find('purchase.quick_purchase_line', l => l.quick_purchase_id === sp.id).every(l => dtNum_(l.rate) === 410 && l.serials === 'S1, S2'));
+check('the store is told the bill is in', Store.find('wf.notification', n => n.recipient_id === id(store) && n.body.indexOf(sp.no) >= 0).length === 1);
+check('a second bill on the same purchase is refused', !bill(staffC, sp.id).ok);
+const fo = ok(api('quick.file', { id: sp.id, fileId: (bf(sr)[0] || {}).fileId }, staffC), 'file');
+check('the buyer opens the bill file; the approver and the store too', /^data:application\/pdf/.test(fo.dataUrl) && api('quick.file', { id: sp.id, fileId: (bf(sr)[0] || {}).fileId }, exec3).ok && api('quick.file', { id: sp.id, fileId: (bf(sr)[0] || {}).fileId }, store).ok);
+check('a stranger may not open it', !api('quick.file', { id: sp.id, fileId: (bf(sr)[0] || {}).fileId }, staffD).ok);
+const qf = Store.find('wf.audit_log', a => a.record_id === sp.id);
+check('the edit log has the bill', qf.length > 0);
+
+// ---- the approver enters the bill; GSTIN with a good check character
+const sp2 = ok(save(staffD, spot(exec3, [{ description: 'Cable ties', uom: 'NOS', qty: 10, estRate: 20 }])), 'spot 3b');
+decideAs(exec3, sp2.id, 'approve');
+const g15 = (() => { const b = '32ABCDE1234F1Z'; return b + dtGstinCheck_(b + '0'); })();
+r = bill(exec3, sp2.id, { shopGstin: g15 });
+check('the approver may enter the bill, with a valid GSTIN', r.ok && qrow(sp2.id).shop_gstin === g15, said(r));
+
+// ---- an emergency: the bill may be dated before the record; paid_by forced above ₹10,000
+const em = ok(save(staffE, emg(id(exec3), [{ description: 'Hydraulic hose', uom: 'NOS', qty: 1, estRate: 12000 }])), 'emergency 3a');
+r = bill(staffE, em.id, { paidBy: 'employee', billDate: dayAgo(1) });
+check('above ₹10,000 the bill must say the company pays', !r.ok && /company/i.test(said(r)), said(r));
+r = bill(staffE, em.id, { paidBy: 'company', billDate: dayAgo(1) });
+check('an emergency bill dated the day before raising is accepted (from asked, not yet confirmed)', r.ok && qrow(em.id).status === 'bought' && ymd(new Date(qrow(em.id).bill_date)) === dayAgo(1), said(r));
+check('within the hours: not late, not blocked; paid by the company', !dtBool_(qrow(em.id).late) && !dtBool_(qrow(em.id).blocked) && qrow(em.id).paid_by === 'company');
+
+// ---- a late emergency bill: taken, marked, the block and who is told
+const e3late = e3.id;
+ago(e3late, 25);
+const babuLine = Store.find('purchase.quick_purchase_line', l => l.quick_purchase_id === e3late)[0];
+r = api('quick.bill', { id: e3late, billNo: 'LATE-1', billDate: ymd(new Date()), shopName: 'Joy Stores', amount: 500, gstAmount: 0, paidBy: 'employee', lines: [{ id: babuLine.id, rate: 50 }] }, H.T.anu);
+check('a bill from a colleague is refused (Anu is not the buyer)', !r.ok);
+r = api('quick.bill', { id: e3late, billNo: 'LATE-1', billDate: ymd(new Date()), shopName: 'Joy Stores', amount: 500, gstAmount: 0, paidBy: 'employee', lines: [{ id: babuLine.id, rate: 50 }] }, H.T.babu);
+check('a bill 25 hours after raising is still taken', r.ok && qrow(e3late).status === 'bought', said(r));
+check('it is marked late and blocked', dtBool_(qrow(e3late).late) && dtBool_(qrow(e3late).blocked), qrow(e3late));
+check('the approver and the approver\'s line manager are told', notes(suma, qrow(e3late).qp_no).some(n => /late/i.test(n.body)) && notes(id(H.T.gm), qrow(e3late).qp_no).some(n => /late/i.test(n.body)));
+check('dtQuickBlocked_ names the row', (dtQuickBlocked_(babu) || {}).id === e3late && dtQuickBlocked_(id(staffC)) === null);
+r = save(H.T.babu, emg(suma, [{ description: 'Another belt', uom: 'NOS', qty: 1, estRate: 100 }]));
+check('the buyer\'s next purchase is refused, naming the block', !r.ok && /until the late bill is reviewed/i.test(said(r)), said(r));
+check('quick.list shows the block to the buyer', ok(api('quick.list', { mine: true }, H.T.babu), 'blk').rows.some(x => x.id === e3late && x.late && x.blocked));
+
+// ---- lifting the block
+r = api('quick.unblock', { id: e3late, reason: 'Store was shut' }, exec3);
+check('an L3 may not lift the block', !r.ok);
+r = api('quick.unblock', { id: e3late, reason: '' }, boss);
+check('an L2 needs a reason', !r.ok);
+r = api('quick.unblock', { id: e3late, reason: 'Phone was dead; bill came next morning' }, boss);
+check('an L2 with a reason lifts it; who and why are kept', r.ok && !dtBool_(qrow(e3late).blocked) && qrow(e3late).unblocked_by === id(boss) && /Phone was dead/.test(qrow(e3late).unblock_reason), said(r));
+check('the lifting is in the edit log', Store.find('wf.audit_log', a => a.record_id === e3late && a.action === 'release').length === 1);
+check('the buyer is no longer blocked', dtQuickBlocked_(babu) === null && save(H.T.babu, emg(suma, [{ description: 'Another belt', uom: 'NOS', qty: 1, estRate: 100 }])).ok);
+check('lifting a block that is not there is refused', !api('quick.unblock', { id: e3late, reason: 'again' }, boss).ok);
+
+// ---- a bill photo that fails after the save: no half-saved bill (Review Focus 3)
+const sp3 = ok(save(staffF, spot(exec3, [{ description: 'Door lock', uom: 'NOS', qty: 1, estRate: 900 }])), 'spot 3c');
+decideAs(exec3, sp3.id, 'approve');
+const quickFiles = () => { const root = dtDocsRoot_(), it = root.getFoldersByName('quick purchases'); if (!it.hasNext()) return 0; const f0 = it.next(), months = f0.getFolders(); let n = 0; while (months.hasNext()) { const fi = months.next().getFiles(); while (fi.hasNext()) { fi.next(); n++; } } return n; };
+const before = quickFiles();
+const oldNotify = dtNotify_; dtNotify_ = function () { throw new DtError('invalid', 'Drive went away'); };
+r = bill(staffF, sp3.id, { files: [pdf3('lock bill')] });
+dtNotify_ = oldNotify;
+check('a save that fails after the files were filed: refused, status still approved, no bill kept', !r.ok && qrow(sp3.id).status === 'approved' && !qrow(sp3.id).bill_no && !qrow(sp3.id).bill_files, said(r));
+check('and the filed photo was binned', quickFiles() === before, [before, quickFiles()]);
+r = bill(staffF, sp3.id, { files: [pdf3('lock bill')] });
+check('the bill then goes in once', r.ok && quickFiles() === before + 1, said(r));
+const sp4 = ok(save(staffD, spot(exec3, [{ description: 'Chalk', uom: 'NOS', qty: 1, estRate: 50 }])), 'spot 3d'); decideAs(exec3, sp4.id, 'approve');
+check('a file that is not a PDF or photo is refused', !bill(staffD, sp4.id, { files: [{ dataUrl: 'data:text/plain;base64,aGk=', name: 'x.txt' }] }).ok && qrow(sp4.id).status === 'approved');
+
+// ---- the nightly reminder at 20 hours
+const staffG = addUser(dt, 'Gopi Staff', 'gopi23@demo.in', ['STAFF']);
+const rem = ok(save(staffG, emg(id(exec3), [{ description: 'Tow rope', uom: 'NOS', qty: 1, estRate: 700 }])), 'emergency 3r');
+const fresh = ok(save(staffC, emg(id(exec3), [{ description: 'Wiper', uom: 'NOS', qty: 1, estRate: 300 }])), 'emergency 3f');
+ago(rem.id, 21);
+dtQuickNightly_(sys);
+const hear = (uid, no) => Store.find('wf.notification', n => n.recipient_id === uid && n.body.indexOf(no) >= 0 && /bill/i.test(n.body) && n.body.indexOf('entered') < 0).length;
+check('at 21 hours without a bill the buyer and the approver are told', hear(id(staffG), rem.no) === 1 && hear(id(exec3), rem.no) === 1, [hear(id(staffG), rem.no), hear(id(exec3), rem.no)]);
+check('a purchase raised minutes ago is not reminded', hear(id(staffC), fresh.no) === 0);
+check('a purchase with its bill is not reminded', hear(id(staffE), em.no) === 0);
+dtQuickNightly_(sys);
+check('a second run tells nobody again', hear(id(staffG), rem.no) === 1 && hear(id(exec3), rem.no) === 1);
+check('the nightly and the dispatcher run the step', /dtQuickNightly_/.test(require('fs').readFileSync(require('path').join(__dirname, '../../src/Setup.gs'), 'utf8')));
+
+// ---- approvals.decide: the quick right is only for quick purchases
+check('plain staff do not hold the ordinary approve right', !Auth.user(staffA).can('wf.approval_request.approve') && Auth.user(staffA).can('purchase.quick_purchase.create'));
+const staffH = addUser(dt, 'Hari Staff', 'hariq23@demo.in', ['STAFF']);
+const spH = ok(save(staffH, spot(exec3, [{ description: 'Nails', uom: 'KGS', qty: 1, estRate: 80 }])), 'spot 3h');
+const rqH = Store.find('wf.approval_request', x => x.source_id === spH.id)[0], stH = Store.find('wf.approval_step', x => x.approval_request_id === rqH.id)[0];
+Store.apply('wf.approval_request', [], [{ id: rqH.id, row: Object.assign({}, rqH, { source_table: 'purchase.purchase_request' }) }]);
+Store.apply('wf.approval_step', [], [{ id: stH.id, row: Object.assign({}, stH, { assignee_user_id: id(staffA) }) }]);
+Store.forget('wf.approval_request'); Store.forget('wf.approval_step'); Store._memo = {};
+const fake = Store.get('wf.approval_step', stH.id);
+r = api('approvals.decide', { stepId: fake.id, version: fake.version, decision: 'approve', comment: '' }, staffA);
+check('a holder of only the quick right cannot decide another document', !r.ok && /no_access|access/i.test(said(r)), said(r));
 done();

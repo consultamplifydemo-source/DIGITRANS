@@ -540,6 +540,8 @@ function apiApprovalDecide_(p, user) {
   var r = Store.get('wf.approval_request', s.approval_request_id);
   if (['submitted', 'in_review'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is already ' + r.status);
   if (r.raised_by === user.id) throw new DtError('sod', 'msg.own_approval');
+  // Drop 23: the quick-purchase right alone only decides quick purchases; every other document keeps its old rights
+  if (r.source_table !== 'purchase.quick_purchase' && !user.can('wf.approval_request.approve') && !user.can('mdm.party.expiry_exception')) throw new DtError('no_access', 'msg.no_access');
   if (['approve', 'reject', 'return'].indexOf(p.decision) < 0) throw new DtError('invalid', 'Pick approve, reject or return');
   if (p.decision !== 'approve' && !String(p.comment || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'comment', message: 'Say why, so the sender can fix it' }]);
   var tt = Store.get('mdm.transaction_type', r.transaction_type_id);

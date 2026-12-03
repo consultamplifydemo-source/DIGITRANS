@@ -307,6 +307,7 @@ function jobDispatcher() {
   if (typeof dtDocReadJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('doc_read' + sfx, function () { return dtDocReadJob_(u); }); });   // Drop 17.3
   if (typeof dtVendorPortalJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('vendor_portal' + sfx, function () { return dtVendorPortalJob_(u); }); });   // Drop 19.78: RFQs whose quotes just opened
   if (typeof dtBookEscalate_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('book_escalate' + sfx, function () { return dtBookEscalate_(u); }); });   // Drop 19.77: online requests nobody has decided move up
+  if (typeof dtQuickNightly_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('quick' + sfx, function () { return dtQuickNightly_(u); }); });   // Drop 23: an emergency with no bill after 20 hours
 }
 /** Nightly (1 am): rates and settings dated today take effect; purchase, lab, scoring, job work and cheque follow-ups; reminders;
  *  the integrity check and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */
@@ -355,6 +356,7 @@ function jobNightlyFor_(user, sfx, started) {
   if (typeof dtLoyNightly_ === 'function') run('loyalty', function () { return dtLoyNightly_(user); });   // Drop 21.11
   if (typeof dtLendNightly_ === 'function') run('lending', function () { return dtLendNightly_(user); });   // Drop 21.16
   if (typeof dtPrpNightly_ === 'function') run('rent', function () { return dtPrpNightly_(user); });   // Drop 21.17
+  if (typeof dtQuickNightly_ === 'function') run('quick', function () { return dtQuickNightly_(user); });   // Drop 23
   run('reminders', function () { return dtReminders_(user); });
   run('integrity', function () { return dtIntegrityCheck_(user); });
   run('archive', function () { return dtArchiveNightly_(user, started); });

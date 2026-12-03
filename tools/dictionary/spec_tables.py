@@ -1381,6 +1381,7 @@ t("purchase","quick_purchase","Spot or emergency purchase","D4","C4",True,True,"
  "reviewed_at|timestamptz||||||",
  "review_note|text||||||What happened and what would prevent a repeat",
  "vendor_flagged|boolean||||||The shop was flagged for registration as a vendor",
+ "bill_reminded_at|timestamptz||||||When the buyer and approver were reminded that no bill is in yet (once)",
 ], unique="company_id,qp_no")
 t("purchase","quick_purchase_line","Spot or emergency purchase line","D4","C4",True,True,"none","","branch",False,[
  "quick_purchase_id|uuid|Y|purchase.quick_purchase||||",

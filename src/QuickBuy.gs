@@ -5,13 +5,17 @@
  * `quick.bill_hours`. The store records every one and who holds the goods; Accounts repays the buyer or pays the shop.
  * Constants and functions only: Apps Script loads the files in name order (tests/sim/loadorder.js).
  * This file so far: the action map, quick.list (task 1 of the plan), raising and approving (task 2: quick.approvers, quick.save,
- * quick.withdraw, QUICK_SOURCE_ for Approvals); the bill, the store, Accounts and the review come with the next tasks.
+ * quick.withdraw, QUICK_SOURCE_ for Approvals), the bill, the 24-hour rule and the block (task 3: quick.bill, quick.unblock, quick.file,
+ * dtQuickBlocked_, dtQuickNightly_); the store, Accounts and the review come with the next tasks.
  */
 var QUICK_ACTIONS = {
   'quick.list': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickList_(p, u); } },
   'quick.approvers': { p: 'purchase.quick_purchase.create', fn: function (p, u) { return apiQuickApprovers_(p, u); } },
   'quick.save': { any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit'], fn: function (p, u) { return apiQuickSave_(p, u); } },
-  'quick.withdraw': { p: 'purchase.quick_purchase.edit', fn: function (p, u) { return apiQuickWithdraw_(p, u); } }
+  'quick.withdraw': { p: 'purchase.quick_purchase.edit', fn: function (p, u) { return apiQuickWithdraw_(p, u); } },
+  'quick.bill': { any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickBill_(p, u); } },
+  'quick.unblock': { p: 'purchase.quick_purchase.unblock', fn: function (p, u) { return apiQuickUnblock_(p, u); } },
+  'quick.file': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickFile_(p, u); } }
 };
 /** One row of a list. */
 function dtQuickOut_(r) {
@@ -194,7 +198,7 @@ function apiQuickSave_(p, user) {
   Tx.run('quick_save', user, function (tx) {
     var now = new Date();
     // the limits, looked at again inside the lock
-    if (Store.find('purchase.quick_purchase', function (r) { return r.buyer_user_id === buyerId && dtBool_(r.blocked) && !r.deleted_at; }).length)
+    if (dtQuickBlocked_(buyerId))
       throw new DtError('invalid', buyerName + ' may not raise another spot or emergency purchase until the late bill is reviewed');
     var most = dtPSetting_(user, 'quick.per_person_limit', 2), days = dtPSetting_(user, 'quick.period_days', 30);
     if (dtQuickCount_(buyerId, now, old ? old.id : '') >= most)
@@ -272,3 +276,140 @@ var QUICK_SOURCE_ = {
     return { status: ch.status || q.status, no: q.qp_no };
   }
 };
+
+// ---------------------------------------------------------------- Task 3: the bill, lateness and the block
+/** The purchase of this buyer that blocks them (a late emergency bill not yet reviewed or unblocked), or null. */
+function dtQuickBlocked_(buyerId) {
+  return Store.find('purchase.quick_purchase', function (r) { return r.buyer_user_id === buyerId && dtBool_(r.blocked) && !r.deleted_at; })[0] || null;
+}
+/** Drive folder documents › quick purchases › YYYY-MM for the bill's date. */
+function dtQuickFolder_(date) {
+  var root = dtDocsRoot_(), it = root.getFoldersByName('quick purchases'), qf = it.hasNext() ? it.next() : root.createFolder('quick purchases');
+  var ym = Utilities.formatDate(dtDay_(date), 'Asia/Kolkata', 'yyyy-MM'), m = qf.getFoldersByName(ym);
+  return m.hasNext() ? m.next() : qf.createFolder(ym);
+}
+/** The people told of a late bill besides the buyer: the approver and the approver's line managers. */
+function dtQuickBossIds_(q) {
+  var ids = [q.approver_user_id].concat(dtQuickLineIds_(q.approver_user_id)), seen = {};
+  return ids.filter(function (x) { if (!x || seen[x]) return false; seen[x] = true; return true; });
+}
+/**
+ * quick.bill {id, billNo, billDate (YYYY-MM-DD), shopName, shopPhone?, shopGstin?, amount, gstAmount?, paidBy, lines: [{id, rate, serials?}],
+ * files: [{dataUrl, name}]} → {id, status, late, blocked}. Entered by the buyer, the approver or the person who entered the purchase for the buyer.
+ * A spot purchase takes it once approved (bill date not before the approval day); an emergency while asked, confirmed or not (the date may be
+ * earlier than the record). Rates are before GST: the lines and the GST must add up to the amount (within ₹1). Above `quick.company_pays_above`
+ * the company pays. The files are filed in Drive before the save and binned when it fails. An emergency bill entered more than
+ * `quick.bill_hours` after raising is taken, marked late and blocks the buyer; the approver and their line managers are told.
+ * After the bill the holders of `purchase.quick_purchase.store` are told.
+ */
+function apiQuickBill_(p, user) {
+  var q = Store.get('purchase.quick_purchase', p.id);
+  if (!q || q.company_id !== user.companyId || q.deleted_at || (q.buyer_user_id !== user.id && q.entered_by !== user.id && q.approver_user_id !== user.id)) throw new DtError('not_found', 'Not found');
+  var spot = q.kind === 'spot';
+  if (spot ? q.status !== 'approved' : q.status !== 'asked') throw new DtError('invalid', spot && q.status === 'asked' ? 'Wait for the approval before the bill is entered' : 'The bill is entered already, or this purchase was withdrawn or turned down');
+  var errs = [], today = dtIstYmd_(new Date()), bd = String(p.billDate || '').trim(), billDate = null;
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(bd);
+  if (m) billDate = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (!m || isNaN(billDate.getTime()) || dtIstYmd_(billDate) !== bd) errs.push({ field: 'billDate', message: 'The date on the bill' });
+  else if (bd > today) errs.push({ field: 'billDate', message: 'The bill cannot be dated in the future' });
+  else if (spot && q.approved_at && bd < dtIstYmd_(new Date(q.approved_at))) errs.push({ field: 'billDate', message: 'A spot purchase must be approved before the bill: the bill is dated before the approval' });
+  var billNo = String(p.billNo || '').trim(), shop = String(p.shopName || '').trim(), phone = String(p.shopPhone || '').trim(), gstin = String(p.shopGstin || '').trim().toUpperCase();
+  if (!billNo) errs.push({ field: 'billNo', message: 'msg.required' });
+  if (!shop) errs.push({ field: 'shopName', message: 'The name of the shop' });
+  if (phone && !/^[+\d][\d\s-]{6,16}$/.test(phone)) errs.push({ field: 'shopPhone', message: 'The shop\'s phone number' });
+  if (gstin && (!GSTIN_RE.test(gstin) || dtGstinCheck_(gstin) !== gstin.charAt(14))) errs.push({ field: 'shopGstin', message: 'This GST number is not valid: check each digit against the bill' });
+  var amount = Ledger.r2(dtNum_(p.amount)), gst = Ledger.r2(dtNum_(p.gstAmount));
+  if (!(amount > 0)) errs.push({ field: 'amount', message: 'The bill total, with GST' });
+  if (gst < 0 || (amount > 0 && gst >= amount)) errs.push({ field: 'gstAmount', message: 'GST on the bill, less than the total' });
+  var paidBy = String(p.paidBy || '');
+  if (['employee', 'company'].indexOf(paidBy) < 0) errs.push({ field: 'paidBy', message: 'Say who paid: the employee or the company' });
+  else if (paidBy === 'employee' && amount > dtPSetting_(user, 'quick.company_pays_above', 10000)) errs.push({ field: 'paidBy', message: 'Above ' + dtQuickRupees_(dtPSetting_(user, 'quick.company_pays_above', 10000)) + ' the company pays the shop: Accounts pays it' });
+  var lines = dtQuickLines_(q.id), given = {}, sum = 0;
+  (p.lines || []).forEach(function (l) { given[l.id] = l; });
+  var plan = lines.map(function (l, i) {
+    var g = given[l.id], rate = g ? dtNum_(g.rate) : NaN;
+    if (!g || g.rate === '' || g.rate == null || !(rate >= 0)) { errs.push({ field: 'lines[' + i + '].rate', message: 'What the shop charged for one' }); return null; }
+    sum += dtNum_(l.qty) * rate;
+    return { id: l.id, rate: rate, serials: String(g.serials || '').trim() };
+  });
+  if (errs.length === 0 && Math.abs(Ledger.r2(sum) + gst - amount) > 1) errs.push({ field: 'amount', message: 'The lines (' + dtQuickRupees_(Ledger.r2(sum)) + ' before GST) and the GST do not add up to the total' });
+  var files = dtVoucherFilesIn_(p.files, errs);
+  if (files.length > 5) errs.push({ field: 'files', message: 'At most 5 files' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var made = [];
+  if (files.length) {
+    var folder = dtQuickFolder_(billDate);
+    made = files.map(function (f) { var file = folder.createFile(Utilities.newBlob(f.bytes, f.mime, f.name.replace(/\.[a-z0-9]+$/i, '') + '.' + f.ext)); return { fileId: file.getId(), name: file.getName(), mime: f.mime, kb: f.kb }; });
+  }
+  var res = {};
+  try {
+    Tx.run('quick_bill', user, function (tx) {
+      var now = new Date(), cur = Store.get('purchase.quick_purchase', q.id);
+      if (spot ? cur.status !== 'approved' : cur.status !== 'asked') throw new DtError('invalid', 'The bill is entered already');
+      var hours = dtPSetting_(user, 'quick.bill_hours', 24), late = !spot && now.getTime() - new Date(cur.created_at).getTime() > hours * 3600e3;
+      var ch = { status: 'bought', bill_no: billNo, bill_date: billDate, bill_entered_at: now, shop_name: shop, shop_phone: phone, shop_gstin: gstin, bill_files: JSON.stringify(made),
+        amount: amount, gst_amount: gst, paid_by: paidBy, late: late, blocked: late };
+      tx.update('purchase.quick_purchase', cur.id, ch, p.version);
+      plan.forEach(function (l) { tx.update('purchase.quick_purchase_line', l.id, { rate: l.rate, serials: l.serials }); });
+      tx.log('purchase.quick_purchase', cur.id, 'update', 'Bill ' + billNo + (late ? ' (late)' : ''));
+      var buyerName = dtUserName_(cur.buyer_user_id);
+      if (late) {
+        var secs = Math.round((now.getTime() - new Date(cur.created_at).getTime()) / 36e5);
+        var body = 'Late bill: ' + cur.qp_no + ' by ' + buyerName + ' was entered ' + secs + ' hours after it was raised (allowed ' + hours + '). ' + buyerName + ' may not raise another spot or emergency purchase until it is reviewed.';
+        dtQuickBossIds_(cur).concat([cur.buyer_user_id]).forEach(function (id) { if (id !== user.id) dtNotify_(tx, id, body, 'quick'); });
+        dtQuickTalk_(tx, user, cur, body);
+      }
+      dtUsersWith_(user, 'purchase.quick_purchase.store').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'The bill for ' + cur.qp_no + ' is in (' + dtQuickRupees_(amount) + ' at ' + shop + '): record what came into the store.', 'quick'); });
+      res = { id: cur.id, status: 'bought', late: late, blocked: late };
+    });
+  } catch (e) { dtDocsTrash_(made); throw e; }
+  return res;
+}
+/** quick.unblock {id, reason}: an L1 or L2 person holding the right lifts the block of a late bill, with a reason; logged. */
+function apiQuickUnblock_(p, user) {
+  if (['L1', 'L2'].indexOf(user.level) < 0 && !user.isDigiTrans) throw new DtError('no_access', 'msg.no_access');
+  var q = Store.get('purchase.quick_purchase', p.id);
+  if (!q || q.company_id !== user.companyId || q.deleted_at) throw new DtError('not_found', 'Not found');
+  if (!dtBool_(q.blocked)) throw new DtError('invalid', 'This purchase does not block anyone');
+  var reason = String(p.reason || '').trim();
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
+  Tx.run('quick_unblock', user, function (tx) {
+    tx.update('purchase.quick_purchase', q.id, { blocked: false, unblocked_by: user.id, unblock_reason: reason }, p.version);
+    tx.log('purchase.quick_purchase', q.id, 'release', 'Block lifted: ' + reason);
+    dtNotify_(tx, q.buyer_user_id, 'The block on spot and emergency purchases after ' + q.qp_no + ' was lifted by ' + user.name + ': ' + reason, 'quick');
+  });
+  return { id: q.id, blocked: false };
+}
+/** quick.file {id, fileId}: a bill photo, for the people who see the purchase; logged as an export. */
+function apiQuickFile_(p, user) {
+  var q = Store.get('purchase.quick_purchase', p.id);
+  if (!q || q.company_id !== user.companyId || q.deleted_at || !dtQuickSees_(user, q)) throw new DtError('not_found', 'Not found');
+  var list = []; try { list = JSON.parse(q.bill_files || '[]'); } catch (e) { list = []; }
+  var a = list.filter(function (f) { return f.fileId === p.fileId; })[0]; if (!a) throw new DtError('not_found', 'Not found');
+  var f; try { f = DriveApp.getFileById(a.fileId); } catch (e) { throw new DtError('not_found', 'The file is no longer in Drive'); }
+  Tx.run('quick_file_open', user, function (tx) { tx.log('purchase.quick_purchase', q.id, 'export', 'Bill opened: ' + a.name); });
+  return { name: a.name, mime: a.mime, dataUrl: 'data:' + a.mime + ';base64,' + Utilities.base64Encode(f.getBlob().getBytes()) };
+}
+/**
+ * Nightly and every 15 minutes (through Jobs.run): an emergency with no bill 20 hours after raising (`quick.bill_hours` less 4) tells the
+ * buyer and the approver once (`bill_reminded_at`). Does nothing while the Purchase desk is off.
+ */
+function dtQuickNightly_(user) {
+  if (!Config.has('purchase.quick_purchase')) return 'no table';
+  if (!dtPartOn_(user.companyId, 'desk')) return 'parts off';
+  var hours = Math.max(1, dtPSetting_(user, 'quick.bill_hours', 24) - 4), cut = Date.now() - hours * 3600e3;
+  var due = Store.find('purchase.quick_purchase', function (r) {
+    return r.company_id === user.companyId && r.kind === 'emergency' && r.status === 'asked' && !r.deleted_at && !r.bill_reminded_at && new Date(r.created_at).getTime() <= cut;
+  });
+  if (!due.length) return 0;
+  Tx.run('quick_remind', user, function (tx) {
+    var now = new Date();
+    due.forEach(function (r) {
+      var left = Math.max(0, Math.round((new Date(r.created_at).getTime() + dtPSetting_(user, 'quick.bill_hours', 24) * 3600e3 - now.getTime()) / 36e5));
+      var body = 'No bill yet for ' + r.qp_no + ' (' + dtUserName_(r.buyer_user_id) + '): enter it ' + (left > 0 ? 'within ' + left + ' hours' : 'now') + ', or it is late and the buyer cannot raise another until it is reviewed.';
+      [r.buyer_user_id, r.approver_user_id].forEach(function (id) { dtNotify_(tx, id, body, 'quick'); });
+      tx.update('purchase.quick_purchase', r.id, { bill_reminded_at: now });
+    });
+  });
+  return due.length;
+}
