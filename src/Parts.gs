@@ -54,6 +54,8 @@ function dtPartsOff_(companyId) {
 }
 /** True when the company has the part on (Drop 22 Task 5: used by jobs and notices, which run with no signed-in person). */
 function dtPartOn_(companyId, code) { return !dtPartsOff_(companyId)[code]; }
+/** The same for the signed-in person: their own parts (the DigiTrans account has none off), else the company's. */
+function dtUserPartOn_(user, code) { return user && user.partsOff ? !user.partsOff[code] : dtPartOn_(user && user.companyId, code); }
 /** True when the table has parts and every one of them is off. */
 function dtTableHidden_(off, full) {
   var ps = dtPartsOfTable_(full);

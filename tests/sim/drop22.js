@@ -291,6 +291,8 @@ setPartsOff(offBut(['desk']));
 const lateOff = ok(api('po.list', { late: true }, pexec), 'late off'), allOff = ok(api('po.list', {}, pexec), 'all off');
 check('desk only: po.list {late:true} is empty and no row carries lateDays', lateOff.length === 0 && allOff.every(o => !o.lateDays), [lateOff, allOff]);
 check('desk only: po.get has no lateDays', !ok(api('po.get', { id: poId6 }, pexec), 'po.get').order.lateDays);
+check('desk only: the DigiTrans account still sees the order late (never limited)', ok(api('po.list', { late: true }, dt), 'dt late').some(o => o.no === 'PO/T5' && o.lateDays === 9) && ok(api('po.get', { id: poId6 }, dt), 'dt po.get').order.lateDays === 9);
+check('desk only: po.dashboard counts no late orders', !(ok(api('po.dashboard', {}, pexec), 'dash') || {}).lateOrders);
 const html6 = require('fs').readFileSync(require('path').join(__dirname, '../../src/Index.html'), 'utf8');
 check('the page hides the Late chip and the WhatsApp lateness button without receiving', /PO_FILTERS\.filter\(function \(x\) \{ return x\[0\] !== 'late' \|\| partOn\('receiving'\)/.test(html6) && /o\.lateDays && partOn\('receiving'\)/.test(html6));
 // a request for a stock item reaches Purchase's to-buy list at once, before the store has given anything
