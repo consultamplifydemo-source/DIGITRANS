@@ -26,4 +26,8 @@ check('hidden when every part off', dtTableHidden_({ desk: false, sales: true, a
 check('visible when accounts on', dtTableHidden_({ sales: true }, 'sales.invoice') === false);
 check('CORE never hidden', dtTableHidden_({ desk: true, sales: true, accounts: true }, 'mdm.party') === false);
 check('no parts off by default', Object.keys(dtPartsOff_(Store.all('mdm.company')[0].id)).length === 0);
+const all = PRODUCTS_.full;
+const offBut = keep => { const o = {}; all.forEach(c => { if (keep.indexOf(c) < 0) o[c] = true; }); return o; };
+check('registers visible in Purchase desk', dtTableHidden_(offBut(['desk']), 'purchase.registers') === false);
+check('registers hidden in Sales product', dtTableHidden_(offBut(['sales', 'onhand']), 'purchase.registers') === true);
 done();
