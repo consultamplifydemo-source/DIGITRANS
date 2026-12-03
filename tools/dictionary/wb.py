@@ -6716,9 +6716,9 @@ UI_TEXT = [
  ("field.bill_entered_at", "Bill entered at", "बिल दर्ज करने का समय", "ബിൽ രേഖപ്പെടുത്തിയ സമയം"),
  ("field.shop_name", "Shop", "दुकान", "കട"),
  ("field.shop_phone", "Shop phone", "दुकान का फ़ोन", "കടയുടെ ഫോൺ"),
- ("field.shop_gstin", "Shop GST number", "दुकान का जीएसटी नंबर", "കടയുടെ ജിഎസ്ടി നമ്പർ"),
+ ("field.shop_gstin", "Shop GST number", "दुकान का जीएसटी नंबर", "കടയുടെ GST നമ്പർ"),
  ("field.bill_files", "Bill photos", "बिल की तस्वीरें", "ബില്ലിന്റെ ഫോട്ടോകൾ"),
- ("field.gst_amount", "GST on the bill", "बिल पर जीएसटी", "ബില്ലിലെ ജിഎസ്ടി"),
+ ("field.gst_amount", "GST on the bill", "बिल पर जीएसटी", "ബില്ലിലെ GST"),
  ("field.paid_by", "Paid by", "भुगतानकर्ता", "പണം നൽകിയത്"),
  ("field.repay_way", "Repaid by", "चुकाने का तरीका", "തിരികെ നൽകുന്ന രീതി"),
  ("field.blocked", "Blocked", "रोका गया", "തടഞ്ഞു"),
@@ -6744,6 +6744,8 @@ UI_TEXT = [
  ("qb.purchases_repaid", "Purchases repaid", "खरीद की राशि लौटाई गई", "തിരികെ നൽകിയ വാങ്ങലുകൾ"),
  ("msg.use_quick_buy", "Spot and emergency buying is no longer done on a purchase order: use Spot or emergency buy", "स्पॉट और आपात खरीद अब खरीद आदेश पर नहीं होती: स्पॉट या आपात खरीद का उपयोग करें", "സ്പോട്ട്, അടിയന്തര വാങ്ങലുകൾ ഇനി പർച്ചേസ് ഓർഡറിൽ ചെയ്യുന്നില്ല: സ്പോട്ട് അല്ലെങ്കിൽ അടിയന്തര വാങ്ങൽ ഉപയോഗിക്കുക"),   # Drop 23 task 7: the old tracks retired
  # Drop 23 task 8: the quick purchase screens
+ ("qb.ap_emergency", "Emergency: bought without waiting", "आपात: बिना रुके खरीदा गया", "അടിയന്തരം: കാത്തുനിൽക്കാതെ വാങ്ങി"),
+ ("qb.ap_spot", "Spot: buys after your approval", "स्पॉट: आपकी स्वीकृति के बाद खरीदेंगे", "സ്പോട്ട്: നിങ്ങളുടെ അംഗീകാരത്തിന് ശേഷം വാങ്ങും"),
  ("field.unblocked_by", "Block lifted by", "रोक हटाने वाले", "തടസ്സം നീക്കിയത്"),
  ("field.line_no", "Line", "पंक्ति", "വരി"),
  ("field.uom_code", "Unit", "इकाई", "യൂണിറ്റ്"),

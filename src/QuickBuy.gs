@@ -43,7 +43,7 @@ function dtQuickOut_(r) {
  */
 function apiQuickList_(p, user) {
   p = p || {};
-  if (p.review) return { rows: dtQuickToReview_(user).map(dtQuickOut_), can: dtQuickCan_(user) };
+  if (p.review) return { rows: dtQuickToReview_(user).map(dtQuickOut_), can: dtQuickCan_(user) };   // the counts come with the tile page's first call (mine)
   var all = !p.mine && user.can('purchase.quick_purchase.approve'), store = !p.mine && user.can('purchase.quick_purchase.store'), acct = !p.mine && user.can('purchase.quick_purchase.account');
   var rows = Store.find('purchase.quick_purchase', function (r) {
     if (r.company_id !== user.companyId || r.deleted_at) return false;
@@ -55,7 +55,7 @@ function apiQuickList_(p, user) {
     return r.approver_user_id === user.id || (store && r.status === 'bought') || (acct && (r.status === 'stored' || (r.status === 'accounted' && r.paid_by === 'employee' && !r.repay_way)));
   });
   rows.sort(function (a, b) { return String(b.qp_no).localeCompare(String(a.qp_no)); });
-  return { rows: rows.slice(0, 500).map(dtQuickOut_), can: dtQuickCan_(user) };
+  return { rows: rows.slice(0, 500).map(dtQuickOut_), can: dtQuickCan_(user, !!p.mine) };
 }
 
 // ---------------------------------------------------------------- Task 2: raising and approving
@@ -133,9 +133,12 @@ function dtQuickRepeat_(user, keys, skipId, now) {
   var hit = Store.find('purchase.quick_purchase_line', function (l) { return spots[l.quick_purchase_id] && !l.deleted_at && keys[dtQuickItemKey_(l)]; })[0];
   return hit ? spots[hit.quick_purchase_id] : null;
 }
-/** May the person see this purchase: buyer, entered by, approver, or holders of the approve, store or account rights. */
+/** May the person see this purchase: buyer, entered by, approver, holders of the approve, store or account rights, a person holding an
+ * open approval step on it, or (an emergency) one of its reviewers (dtQuickReviewers_: the approver's line managers, else the Purchase head). */
 function dtQuickSees_(user, r) {
-  return r.buyer_user_id === user.id || r.entered_by === user.id || r.approver_user_id === user.id || user.can('purchase.quick_purchase.approve') || user.can('purchase.quick_purchase.store') || user.can('purchase.quick_purchase.account');
+  if (r.buyer_user_id === user.id || r.entered_by === user.id || r.approver_user_id === user.id || user.can('purchase.quick_purchase.approve') || user.can('purchase.quick_purchase.store') || user.can('purchase.quick_purchase.account')) return true;
+  if (Store.find('wf.approval_step', function (s) { if (s.assignee_user_id !== user.id || s.decision) return false; var q = Store.get('wf.approval_request', s.approval_request_id); return !!q && q.source_table === 'purchase.quick_purchase' && q.source_id === r.id; }).length) return true;
+  return r.kind === 'emergency' && dtQuickReviewers_(user, r).indexOf(user.id) >= 0;
 }
 function dtQuickLines_(id) { return Store.find('purchase.quick_purchase_line', function (l) { return l.quick_purchase_id === id && !l.deleted_at; }).sort(function (a, b) { return dtNum_(a.line_no) - dtNum_(b.line_no); }); }
 /** A message in the record's own conversation (module X8), the buyer, the approver and the person entering it its members. */
@@ -271,8 +274,8 @@ var QUICK_SOURCE_ = {
   view: function (r, user) {
     var q = Store.get('purchase.quick_purchase', r.source_id) || {}, items = dtItemsById_();
     return { icon: 'bolt', quick: q.kind, order: { id: q.id, no: q.qp_no, customer: dtUserName_(q.buyer_user_id), total: dtNum_(q.est_amount), status: q.status },
-      reason: [q.kind === 'emergency' ? 'Emergency: bought without waiting' : 'Spot: buys after your approval', dtOptLabel_(q.purpose_kind), q.reason, q.vehicle,
-        q.entered_by ? 'Entered by ' + dtUserName_(q.entered_by) : '', q.stock_reason ? dtOptLabel_(q.stock_reason) + (q.stock_note ? ': ' + q.stock_note : '') : ''].filter(Boolean).join(' · ') || null,
+      reason: null,   // task 8: the page says it in the person's language from `qinfo`
+      qinfo: { kind: q.kind, purpose: q.purpose_kind || '', reason: q.reason || '', vehicle: q.vehicle || '', entered: q.entered_by ? dtUserName_(q.entered_by) : '', stockReason: q.stock_reason || '', stockNote: q.stock_note || '' },
       lines: dtQuickLines_(q.id).map(function (l) { return { item: (items[l.item_id] || {}).name || l.description, qty: dtNum_(l.qty), list: dtNum_(l.est_rate), pct: 0, net: Ledger.r2(dtNum_(l.qty) * dtNum_(l.est_rate)) }; }) };
   },
   decide: function (tx, user, r, decision, comment, now) {
@@ -915,12 +918,12 @@ function dtQuickShopsNightly_(user) {
 
 // ---------------------------------------------------------------- Task 8: what the screens need
 /** What the person may do on the Spot or emergency buy screen: raise, see all (Purchase), the store entry, Accounts, shops to register, lift a block. */
-function dtQuickCan_(user) {
+function dtQuickCan_(user, counts) {   // counts: the Approvals and review counts (full scans), only for the tile page
   return { raise: user.can('purchase.quick_purchase.create'), all: user.can('purchase.quick_purchase.approve'), store: user.can('purchase.quick_purchase.store'),
     account: user.can('purchase.quick_purchase.account'), shops: user.can('mdm.vendor.review') || user.can('purchase.quick_purchase.approve'),
     unblock: user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
-    blocked: (function () { var b = dtQuickBlocked_(user.id); return b ? b.qp_no : ''; })(), approve: dtQuickWaiting_(user),
-    review: user.can('purchase.quick_purchase.review') ? dtQuickToReview_(user).length : 0 };
+    blocked: (function () { var b = dtQuickBlocked_(user.id); return b ? b.qp_no : ''; })(), approve: counts ? dtQuickWaiting_(user) : 0,
+    review: counts ? dtQuickToReview_(user).length : 0 };
 }
 /** How many spot or emergency purchases wait for this person's decision in Approvals (the Approvals tile shows for them). */
 function dtQuickWaiting_(user) {

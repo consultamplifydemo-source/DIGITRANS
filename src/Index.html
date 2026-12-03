@@ -1945,8 +1945,9 @@ function drawApprovals() {
   var waitT = T('ap.waiting_days', 'Waiting {n} days'), todayT = T('ap.waiting_today', 'Since today'), lateT = T('ap.past_due', 'overdue');   /* Drop 19.53 */
   var waitChip = function (a) { return ' <span class="chip"' + (a.pastDue ? ' style="background:#FDECEA;color:#9F1D1D"' : '') + '>' + ms('schedule', 'font-size:16px') + esc((a.waitDays === 1 ? T('ap.waiting_day', 'Waiting 1 day') : a.waitDays ? waitT.replace('{n}', a.waitDays) : todayT) + (a.pastDue ? ' · ' + lateT : '')) + '</span>'; };
   $('#app').innerHTML = bar(T('page.approvals', 'Waiting for you'), 'thumb_up', true) + '<main>' + (bulk ? '<button class="btn" id="ap_bulk" onclick="apBulk()" disabled>' + ms('done_all') + esc(T('ap.bulk', 'Approve the ticked')) + ' <span id="ap_n"></span></button>' : '') + (rows.length ? rows.map(function (a, i) {
-    return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.title) + '</b>' + waitChip(a) + '<br><span class="muted">' + esc(a.waiver ? opt(a.order.kind || '') || a.order.no : a.order.no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
+    return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.quick ? qbKind(a.quick) : a.title) + '</b>' + waitChip(a) + '<br><span class="muted">' + esc(a.waiver ? opt(a.order.kind || '') || a.order.no : a.order.no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
       '<div class="row">' + ms('storefront', 'color:#8A3B0B') + '<b>' + esc(a.order.customer) + '</b></div>' +
+      (a.qinfo ? '<div class="banner">' + ms(qbIcon(a.qinfo.kind)) + '<span>' + esc(qbApWhy(a.qinfo)) + '</span></div>' : '') +   /* Drop 23 */
       (a.reason ? '<div class="banner bad">' + ms(a.waiver ? 'gpp_maybe' : a.expiry ? 'event_busy' : 'credit_card_off') + '<span>' + esc(a.reason) + '</span></div>' : '') +
       ((a.waiver || a.expiry) ? '<button class="linkbtn" onclick="openParty(\'' + a.party.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + ' · ' + esc(a.order.customer) + '</button>' : '') +
       '<div class="list">' + a.lines.map(function (l) { return '<div class="item"><span class="grow">' + esc(l.item) + '<br><span class="muted">' + l.qty + ' × ' + money(l.list) + '</span></span>' + (l.pct ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">−' + l.pct + '%</span>' : '') + '<b>' + money(l.net) + '</b></div>'; }).join('') + '</div>' +
@@ -13090,6 +13091,11 @@ function drawSd() {
 REF_OPEN['purchase.quick_purchase'] = 'qbOpen'; NOTICE_PAGE.quick = 'quickBuy'; NOTICE_ICON.quick = 'bolt';
 function qbIcon(k) { return k === 'emergency' ? 'emergency_home' : 'bolt'; }
 function qbKind(k) { return k === 'emergency' ? T('qb.emergency', 'Emergency purchase') : T('qb.spot', 'Spot purchase'); }
+/** Drop 23: an approval card's words for a spot or emergency purchase, in the person's language. */
+function qbApWhy(x) {
+  return [x.kind === 'emergency' ? T('qb.ap_emergency', 'Emergency: bought without waiting') : T('qb.ap_spot', 'Spot: buys after your approval'), x.purpose ? opt(x.purpose) : '', x.reason, x.vehicle,
+    x.entered ? T('field.entered_by', 'Entered by') + ': ' + x.entered : '', x.stockReason ? opt(x.stockReason) + (x.stockNote ? ': ' + x.stockNote : '') : ''].filter(Boolean).join(' · ');
+}
 function qbOpen(id) { call('quick.get', { id: id }, function (d) { S.qv = d; S.qbF = []; go('quickView'); }); }
 var QB_TABS_ = [['mine', 'qb.tab_mine', 'Mine'], ['approve', 'qb.tab_approve', 'To approve'], ['review', 'qb.tab_review', 'Reviews for me'], ['store', 'qb.tab_store', 'Quick purchases to record'],
   ['bills', 'qb.tab_bills', 'Quick purchase bills'], ['all', 'qb.tab_all', 'All quick purchases'], ['shops', 'qb.tab_shops', 'Shops to register']];

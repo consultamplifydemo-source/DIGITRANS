@@ -812,4 +812,36 @@ ok(api('parts.apply', { product: 'full', reason: 'back to all' }, dt), 'full pro
   check('task 8: and comes back with it', tilesOf(H.T.babu).indexOf('quick_buy') >= 0);
 }
 
+// ---- task 8 fix 1: a reviewer who holds no approve, store or account right opens and reviews the emergency.
+// Ravi (helper) reports to the storekeepers' position (Anu, Babu); Mini (assistant) reports to Ravi. Mini buys, Ravi approves,
+// so the reviewers are Ravi's line managers: Anu and Babu, who hold none of those rights.
+{
+  const roleOf = c => Store.find('mdm.role', x => x.code === c)[0];
+  const ho = Store.find('mdm.work_site', w => w.name === 'Head office')[0].id;
+  const desId = (title, reportsTo) => ok(api('designations.save', { title, dept: 'D4', level: 'L4', grade: 5, reportsTo }, H.hr), 'des').rows.find(x => x.title === title && !/^JR-/.test(x.code)).id;
+  const dH = desId('Store Helper', H.D.sk), dA = desId('Store Assistant Trainee', dH);
+  const pH = ok(api('positions.save', { designationId: dH, headcount: 1, siteId: ho, reportsTo: H.P.sk }, H.owner), 'pos h').saved.id;
+  const pA = ok(api('positions.save', { designationId: dA, headcount: 1, siteId: ho, reportsTo: pH }, H.owner), 'pos a').saved.id;
+  const hire = (first, positionId, phone, pin) => { const res = ok(api('employees.save', { type: 'permanent', joined: '2025-04-01', giveAccess: true, att: { mode: 'not_tracked' }, first, positionId, phone }, H.hr), 'hire ' + first); return signInAs(res.secrets.login, res.secrets.pin, pin); };
+  const ravi = hire('Ravi', pH, '9847323881', '418230'), mini = hire('Mini', pA, '9847323882', '429230');
+  const anuT = H.T.anu, anuU = Auth.user(anuT);
+  check('fix 1: Anu holds no approve, store or account right', !anuU.can('purchase.quick_purchase.approve') && !anuU.can('purchase.quick_purchase.store') && !anuU.can('purchase.quick_purchase.account'));
+  const em = ok(api('quick.save', { kind: 'emergency', approverId: id(ravi), purposeKind: 'repair', reason: 'Shutter jammed', lines: [{ description: 'Shutter spring', uom: 'NOS', qty: 1, estRate: 400 }] }, mini), 'mini emergency');
+  ok(bill(mini, em.id), 'mini bill');
+  const qe = Store.get('purchase.quick_purchase', em.id);
+  check('fix 1: Anu is a reviewer of the emergency of Mini', dtQuickReviewers_(anuU, qe).indexOf(anuU.id) >= 0, dtQuickReviewers_(anuU, qe));
+  check('fix 1: it is in Reviews for me of Anu', ok(api('quick.list', { review: true }, anuT), 'rv').rows.some(x => x.id === em.id));
+  check('fix 1: the tile page counts it for Anu', ok(api('quick.list', { mine: true }, anuT), 'mine').can.review >= 1);
+  const g = api('quick.get', { id: em.id }, anuT);
+  check('fix 1: Anu can open it, with the review card', g.ok && g.data.can.review === true, g.ok ? g.data.can : g.errors);
+  const rv = api('quick.review', { id: em.id, version: g.ok ? g.data.q.version : 0, note: 'Keep a spare spring' }, anuT);
+  check('fix 1: Anu reviews it', rv.ok && !!Store.get('purchase.quick_purchase', em.id).reviewed_at, rv);
+  check('fix 1: someone unrelated still cannot open it', !api('quick.get', { id: em.id }, addUser(dt, 'Leela Other', 'leela23x@demo.in', ['SALES_EXEC'])).ok);
+  const step = Store.find('wf.approval_step', s => { const q = Store.get('wf.approval_request', s.approval_request_id); return q && q.source_id === em.id; })[0];
+  check('fix 1: the approval step holder (Ravi) can open it', !!step && api('quick.get', { id: em.id }, ravi).ok);
+  const v = ok(api('approvals.list', {}, ravi), 'ravi list').find(x => x.order && x.order.id === em.id);
+  check('fix 1: the approval card sends codes, not English words', !!v && v.reason === null && v.qinfo && v.qinfo.kind === 'emergency' && v.qinfo.purpose === 'repair', v);
+  check('fix 4: other quick.list calls skip the counts', ok(api('quick.list', {}, anuT), 'plain').can.review === 0);
+}
+
 done();
