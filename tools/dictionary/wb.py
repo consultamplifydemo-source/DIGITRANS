@@ -288,7 +288,7 @@ def grants(role):
             continue
         if tbl in ("purchase.quick_purchase","purchase.quick_purchase_line"):   # Drop 23: any employee raises a spot or emergency purchase; the store, Accounts and the approvers act on it
             if act in ("view","create","edit") and not code.endswith((".store",".account")) and role != "SYS_ADMIN": out.add(code)
-            if code.endswith(".approve") and role in ("OWNER","GM","STORE_MGR"): out.add(code)
+            if code.endswith(".approve") and role in ("OWNER","GM","PURCHASE_EXEC"): out.add(code)   # Purchase sees all; deciding goes by seniority
             if code.endswith(".unblock") and lvl in ("L1","L2") and role != "SYS_ADMIN": out.add(code)
             if code.endswith(".store") and role in ("STORE_MGR","STOREKEEPER"): out.add(code)
             if code.endswith(".account") and role in ("ACC_MGR","ACCOUNTANT"): out.add(code)

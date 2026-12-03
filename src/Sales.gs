@@ -15,8 +15,8 @@ var SALES_ACTIONS = {
   'orders.save': { p: 'sales.sales_order.create', fn: apiOrderSave_ },
   'orders.confirm': { p: 'sales.sales_order.confirm', fn: apiOrderConfirm_ },
   'orders.cancel': { p: 'sales.sales_order.cancel', fn: apiOrderCancel_ },
-  'approvals.list': { p: 'wf.approval_request.view', fn: apiApprovals_ },
-  'approvals.decide': { any: ['wf.approval_request.approve', 'mdm.party.expiry_exception'], fn: apiApprovalDecide_ },   // the step's assignee is checked
+  'approvals.list': { any: ['wf.approval_request.view', 'purchase.quick_purchase.create'], fn: apiApprovals_ },   // Drop 23: a senior named on a spot or emergency purchase
+  'approvals.decide': { any: ['wf.approval_request.approve', 'mdm.party.expiry_exception', 'purchase.quick_purchase.create'], fn: apiApprovalDecide_ },   // the step's assignee is checked
   'deliveries.pending': { p: 'sales.delivery.create', fn: apiDeliveriesPending_ },
   'deliveries.create': { p: 'sales.delivery.create', fn: apiDeliveryCreate_ },
   'deliveries.sent': { p: 'sales.delivery.create', fn: function (p, u) { return apiDeliveriesSent_(p, u); } },
@@ -470,10 +470,15 @@ function dtRaiseApproval_(tx, user, tt, o, lines, value, need, dept, reason) {
   return dtRaiseApprovalFor_(tx, user, tt, { table: 'sales.sales_order', id: o.id, no: o.so_no, total: o.total_value, hash: dtOrderHash_(o, lines), link: 'orders' }, value, need, dept, reason);
 }
 
-/** Raise an approval for any document. doc: {table, id, no, total, hash, link}. need = the authority level required (limit types). */
+/**
+ * Raise an approval for any document. doc: {table, id, no, total, hash, link, to?}. need = the authority level required (limit types).
+ * Drop 23: doc.to = [user ids] names the approvers outright (a spot or emergency purchase goes to the one senior the buyer named),
+ * skipping the search by right and level.
+ */
 function dtRaiseApprovalFor_(tx, user, tt, doc, value, need, dept, reason) {
   if (!tt) throw new DtError('setup', 'Approval type missing');
-  var who = dtApprovers_(user, tt, need, tt.department_code || dept);
+  var company = doc.to ? Store.get('mdm.company', user.companyId) : null;
+  var who = doc.to ? doc.to.map(function (id) { var u = Store.get('mdm.user', id); return u ? { u: u, c: Auth.context(u, company, '') } : null; }).filter(Boolean) : dtApprovers_(user, tt, need, tt.department_code || dept);
   if (!who.length) throw new DtError('setup', 'Nobody can approve this yet. Ask your administrator to give someone the approve right.');
   var rule = need ? Store.find('mdm.authority_rule', function (r) { return r.transaction_type_id === tt.id && (String(need).indexOf('R:') === 0 ? r.role_code === need.slice(2) : r.authority_level === need && !r.role_code); })[0] : null;
   var req = tx.insert('wf.approval_request', { transaction_type_id: tt.id, source_table: doc.table, source_id: doc.id, document_hash: doc.hash,

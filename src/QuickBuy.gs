@@ -4,10 +4,14 @@
  * before buying; an emergency purchase is raised during or after the event and confirmed later, its bill due within
  * `quick.bill_hours`. The store records every one and who holds the goods; Accounts repays the buyer or pays the shop.
  * Constants and functions only: Apps Script loads the files in name order (tests/sim/loadorder.js).
- * This file so far: the action map and quick.list (task 1 of the plan); the rest of the actions come with the next tasks.
+ * This file so far: the action map, quick.list (task 1 of the plan), raising and approving (task 2: quick.approvers, quick.save,
+ * quick.withdraw, QUICK_SOURCE_ for Approvals); the bill, the store, Accounts and the review come with the next tasks.
  */
 var QUICK_ACTIONS = {
-  'quick.list': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickList_(p, u); } }
+  'quick.list': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickList_(p, u); } },
+  'quick.approvers': { p: 'purchase.quick_purchase.create', fn: function (p, u) { return apiQuickApprovers_(p, u); } },
+  'quick.save': { any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit'], fn: function (p, u) { return apiQuickSave_(p, u); } },
+  'quick.withdraw': { p: 'purchase.quick_purchase.edit', fn: function (p, u) { return apiQuickWithdraw_(p, u); } }
 };
 /** One row of a list. */
 function dtQuickOut_(r) {
@@ -37,3 +41,234 @@ function apiQuickList_(p, user) {
   rows.sort(function (a, b) { return String(b.qp_no).localeCompare(String(a.qp_no)); });
   return { rows: rows.slice(0, 500).map(dtQuickOut_) };
 }
+
+// ---------------------------------------------------------------- Task 2: raising and approving
+var QUICK_STOCK_REASONS_ = ['not_where_needed', 'store_unreachable'];
+/** A setting that is a comma-separated list of codes, in lower case. */
+function dtQuickCodes_(user, key, dflt) { return String(Config.setting(user.companyId, key, dflt) || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(String); }
+/** The most a spot or an emergency purchase may cost (with GST). */
+function dtQuickCap_(user, kind) { return kind === 'spot' ? dtPSetting_(user, 'quick.spot_cap', 5000) : dtPSetting_(user, 'quick.emergency_cap', 50000); }
+function dtQuickRupees_(n) { return '₹' + Number(n).toLocaleString('en-IN'); }
+/** A person as {id, level, dt}: from an Auth context, an mdm.user row or a user id. */
+function dtQuickWho_(x) {
+  if (!x) return null;
+  if (typeof x.can === 'function') return { id: x.id, level: x.level || '', dt: !!x.isDigiTrans };
+  var row = typeof x === 'string' ? Store.get('mdm.user', x) : (x.login !== undefined ? x : Store.get('mdm.user', x.id));
+  if (!row) return null;
+  var c = Auth.context(row, dtCompanyNow_(), '');
+  return { id: row.id, level: c.level || '', dt: !!c.isDigiTrans };
+}
+/** The users who are the buyer's line managers (the nearest filled position up the chart). */
+function dtQuickLineIds_(buyerId) {
+  var e = typeof dtEmpOf_ === 'function' ? dtEmpOf_({ id: buyerId }) : null;
+  if (!e || typeof dtLineManagers_ !== 'function') return [];
+  return dtLineManagers_(e).map(function (m) { var u = dtUserOfEmp_(m); return u ? u.id : ''; }).filter(String);
+}
+/** Is `person` senior to `buyer`: a higher authority level (L1 highest), or the buyer's line manager. Never the buyer. */
+function dtQuickSenior_(buyer, person, lineIds) {
+  var b = dtQuickWho_(buyer), p = dtQuickWho_(person);
+  if (!b || !p || b.id === p.id) return false;
+  var lb = LEVELS_.indexOf(b.level), lp = LEVELS_.indexOf(p.level);
+  if (lp >= 0 && (lb < 0 || lp < lb)) return true;
+  return (lineIds || dtQuickLineIds_(b.id)).indexOf(p.id) >= 0;
+}
+/**
+ * The people who may approve a purchase of this buyer: active, senior to the buyer, not the buyer and not the person asking.
+ * The DigiTrans account only when nobody at the client qualifies. [{id, name, level, line}], line managers first, then by level.
+ */
+function dtQuickApproverList_(user, buyerId) {
+  var lines = dtQuickLineIds_(buyerId), b = dtQuickWho_(buyerId), company = dtCompanyNow_();
+  var out = Store.find('mdm.user', function (u) { return u.status === 'active' && u.id !== buyerId && u.id !== user.id; }).map(function (u) {
+    var c = Auth.context(u, company, ''), who = { id: u.id, level: c.level || '', dt: !!c.isDigiTrans };
+    return dtQuickSenior_(b, who, lines) ? { id: u.id, name: u.display_name, level: who.level, line: lines.indexOf(u.id) >= 0, dt: who.dt } : null;
+  }).filter(Boolean);
+  var client = out.filter(function (x) { return !x.dt; });
+  return (client.length ? client : out).map(function (x) { return { id: x.id, name: x.name, level: x.level, line: x.line }; })
+    .sort(function (a, b) { return (b.line - a.line) || (LEVELS_.indexOf(a.level) - LEVELS_.indexOf(b.level)) || String(a.name).localeCompare(String(b.name)); });
+}
+/** quick.approvers {buyerId}: who may approve (buyer: the person asking unless named). */
+function apiQuickApprovers_(p, user) {
+  var buyerId = p.buyerId || user.id, b = Store.get('mdm.user', buyerId);
+  if (!b || b.status !== 'active') throw new DtError('not_found', 'Not found');
+  return { rows: dtQuickApproverList_(user, buyerId) };
+}
+/** The key of an item for the repeat rule: its id, else its words in lower case with only letters and digits ("Tarpaulin 10 x 12" = "tarpaulin10x12"). */
+function dtQuickItemKey_(line) {
+  var id = line.itemId || line.item_id;
+  if (id) return 'i:' + id;
+  return 't:' + String(line.description || '').toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1x').replace(/[^a-z0-9ऀ-ॿഀ-ൿ]+/g, '');
+}
+/** How many spot and emergency purchases the buyer raised in the last `quick.period_days`, not withdrawn and not turned down before buying. */
+function dtQuickCount_(buyerId, now, skipId) {
+  var co = (Store.get('mdm.user', buyerId) || {}).company_id, days = dtNum_(Config.setting(Store._co || co, 'quick.period_days', '30')) || 30, since = new Date(now || new Date()).getTime() - days * 864e5;
+  return Store.find('purchase.quick_purchase', function (r) {
+    return r.buyer_user_id === buyerId && r.id !== skipId && !r.deleted_at && r.status !== 'withdrawn' && r.status !== 'turned_down' && new Date(r.created_at).getTime() >= since;
+  }).length;
+}
+/** The spot purchase within the period that already bought one of these items (keys {key: true}), or null. */
+function dtQuickRepeat_(user, keys, skipId, now) {
+  var since = now.getTime() - dtPSetting_(user, 'quick.period_days', 30) * 864e5, spots = {}, n = 0;
+  Store.find('purchase.quick_purchase', function (r) {
+    return r.company_id === user.companyId && r.kind === 'spot' && r.id !== skipId && !r.deleted_at && r.status !== 'withdrawn' && r.status !== 'turned_down' && new Date(r.created_at).getTime() >= since;
+  }).forEach(function (r) { spots[r.id] = r; n++; });
+  if (!n) return null;
+  var hit = Store.find('purchase.quick_purchase_line', function (l) { return spots[l.quick_purchase_id] && !l.deleted_at && keys[dtQuickItemKey_(l)]; })[0];
+  return hit ? spots[hit.quick_purchase_id] : null;
+}
+/** May the person see this purchase: buyer, entered by, approver, or holders of the approve, store or account rights. */
+function dtQuickSees_(user, r) {
+  return r.buyer_user_id === user.id || r.entered_by === user.id || r.approver_user_id === user.id || user.can('purchase.quick_purchase.approve') || user.can('purchase.quick_purchase.store') || user.can('purchase.quick_purchase.account');
+}
+function dtQuickLines_(id) { return Store.find('purchase.quick_purchase_line', function (l) { return l.quick_purchase_id === id && !l.deleted_at; }).sort(function (a, b) { return dtNum_(a.line_no) - dtNum_(b.line_no); }); }
+/** A message in the record's own conversation (module X8), the buyer, the approver and the person entering it its members. */
+function dtQuickTalk_(tx, user, q, body) {
+  if (user.modules && user.modules.X8 === false) return;
+  var now = new Date(), conv = Store.find('wf.conversation', function (k) { return k.kind === 'record' && k.source_table === 'purchase.quick_purchase' && k.source_id === q.id; })[0];
+  if (conv) tx.update('wf.conversation', conv.id, { last_at: now, last_by: user.id, last_text: body.slice(0, 80) });
+  else conv = tx.insert('wf.conversation', { kind: 'record', name: '', source_table: 'purchase.quick_purchase', source_id: q.id, source_label: q.qp_no, pair_key: '', last_at: now, last_by: user.id, last_text: body.slice(0, 80) });
+  var have = {}; Store.find('wf.conversation_member', function (m) { return m.conversation_id === conv.id; }).forEach(function (m) { have[m.user_id] = true; });
+  [user.id, q.buyer_user_id, q.approver_user_id].forEach(function (u) { if (!u || have[u]) return; have[u] = true; tx.insert('wf.conversation_member', { conversation_id: conv.id, user_id: u, last_read_at: u === user.id ? now : '', left_at: '' }); });
+  tx.insert('wf.message', { conversation_id: conv.id, body: body, attachments: [], sent_at: now, taken_back_at: '' });
+}
+/**
+ * quick.save {id?, kind, buyerId?, approverId, purposeKind, reason, vehicle?, lines: [{itemId? | description, uom, qty, estRate, asset?}],
+ * stockReason?, stockNote?} → {id, no}. Raises the purchase and its approval to the one senior named.
+ * Spot: raised by the buyer; within `quick.spot_cap`; no capital item (an item of a capital category, or a free-text line marked
+ * as an asset); the same item bought as spot by anyone in the company within `quick.period_days` is refused (Ask to buy instead).
+ * Emergency: may be entered by someone else for the buyer (entered_by; the buyer told); within `quick.emergency_cap`; a stocked item
+ * needs a stock reason and a note; the approver is told at once (a notice, and a message when X8 is on); the bill may follow.
+ * Both: purposes on `quick.refused_kinds` go to expense claims; at most `quick.per_person_limit` in `quick.period_days` per buyer;
+ * a blocked buyer may raise none. Edited (id) only while asked and undecided, by the one who raised it: asked again.
+ */
+function apiQuickSave_(p, user) {
+  var kind = p.kind, old = p.id ? Store.get('purchase.quick_purchase', p.id) : null;
+  if (p.id && (!old || old.company_id !== user.companyId || old.deleted_at)) throw new DtError('not_found', 'Not found');
+  if (old) {
+    if (old.created_by !== user.id) throw new DtError('no_access', 'msg.no_access');
+    if (old.status !== 'asked' || old.decision) throw new DtError('invalid', 'It has been decided or bought already, so it can no longer be changed');
+    kind = old.kind;
+  }
+  if (['spot', 'emergency'].indexOf(kind) < 0) throw new DtError('invalid', 'invalid', [{ field: 'kind', message: 'Pick spot or emergency' }]);
+  var buyerId = old ? old.buyer_user_id : (p.buyerId || user.id), buyer = Store.get('mdm.user', buyerId);
+  if (!buyer || buyer.status !== 'active' || dtBool_(buyer.is_protected)) throw new DtError('invalid', 'invalid', [{ field: 'buyerId', message: 'Pick the person who buys' }]);
+  if (kind === 'spot' && buyerId !== user.id) throw new DtError('invalid', 'invalid', [{ field: 'buyerId', message: 'A spot purchase is raised by the person who buys it' }]);
+  var errs = [], pk = String(p.purposeKind || '').trim().toLowerCase();
+  if (!pk) errs.push({ field: 'purposeKind', message: 'msg.required' });
+  else if (dtQuickCodes_(user, 'quick.refused_kinds', 'fuel,ev_charging').indexOf(pk) >= 0) throw new DtError('invalid', 'invalid', [{ field: 'purposeKind', message: 'Fuel, charging and travel are paid back through an expense claim: use an expense claim' }]);
+  else if (dtQuickCodes_(user, 'quick.kinds', 'repair,gift,safety,other').indexOf(pk) < 0) errs.push({ field: 'purposeKind', message: 'Pick one of the purposes in the list' });
+  var reason = String(p.reason || '').trim(), vehicle = String(p.vehicle || '').trim().toUpperCase();
+  if (!reason) errs.push({ field: 'reason', message: 'msg.required' });
+  var appr = p.approverId ? Store.get('mdm.user', p.approverId) : null;
+  if (!appr || appr.status !== 'active') errs.push({ field: 'approverId', message: 'Pick the senior who approves it' });
+  else if (appr.id === buyerId || appr.id === user.id) errs.push({ field: 'approverId', message: 'Someone else approves it: pick a senior' });
+  else if (!dtQuickApproverList_(user, buyerId).some(function (x) { return x.id === appr.id; })) errs.push({ field: 'approverId', message: 'Pick someone senior to the buyer: a higher level, or their line manager' });
+  var stocked = false, keys = {}, total = 0;
+  var lines = (p.lines || []).map(function (l, i) {
+    var f = 'lines[' + i + '].', item = l.itemId ? Store.get('mdm.item', l.itemId) : null, desc = String(l.description || '').trim();
+    if (l.itemId && (!item || item.company_id !== user.companyId || item.deleted_at || item.status === 'inactive')) errs.push({ field: f + 'itemId', message: 'Not found' });
+    if (!l.itemId && !desc) errs.push({ field: f + 'description', message: 'Say what it is' });
+    var qty = dtNum_(l.qty), rate = dtNum_(l.estRate);
+    if (!(qty > 0)) errs.push({ field: f + 'qty', message: 'A quantity above 0' });
+    if (!(rate >= 0) || l.estRate === '' || l.estRate == null) errs.push({ field: f + 'estRate', message: 'What it is expected to cost' });
+    if (kind === 'spot' && ((item && dtPurchaseClass_(item.item_category_id) === 'capital') || l.asset === true || l.asset === 'yes'))
+      errs.push({ field: f + 'itemId', message: 'A capital item (an asset) is bought through a purchase order, not as a spot purchase' });
+    if (item && dtBool_(item.is_stocked)) stocked = true;
+    keys[dtQuickItemKey_({ itemId: item ? item.id : '', description: desc })] = true;
+    total += qty * rate;
+    return { item_id: item ? item.id : '', description: desc || (item ? item.name : ''), uom_code: item ? item.base_uom : (String(l.uom || '').trim().toUpperCase() || 'NOS'), qty: qty, est_rate: rate };
+  });
+  if (!lines.length) errs.push({ field: 'lines', message: 'Add what is bought' });
+  total = Ledger.r2(total);
+  var cap = dtQuickCap_(user, kind);
+  if (total > cap) errs.push({ field: 'lines', message: 'Above ' + dtQuickRupees_(cap) + ', the most a' + (kind === 'spot' ? ' spot' : 'n emergency') + ' purchase may cost: ask to buy through a purchase order' });
+  var sr = '', sn = '';
+  if (kind === 'emergency' && stocked) {
+    sr = String(p.stockReason || ''); sn = String(p.stockNote || '').trim();
+    if (QUICK_STOCK_REASONS_.indexOf(sr) < 0) errs.push({ field: 'stock_reason', message: 'The store keeps this item: say why it was not taken from the store' });
+    else if (!sn) errs.push({ field: 'stock_note', message: 'msg.required' });
+  }
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var tt = Store.find('mdm.transaction_type', function (t) { return t.code === 'quick_purchase'; })[0];
+  if (!tt) throw new DtError('setup', 'Approval type missing: run setupAll');
+  var res = {}, buyerName = buyer.display_name;
+  Tx.run('quick_save', user, function (tx) {
+    var now = new Date();
+    // the limits, looked at again inside the lock
+    if (Store.find('purchase.quick_purchase', function (r) { return r.buyer_user_id === buyerId && dtBool_(r.blocked) && !r.deleted_at; }).length)
+      throw new DtError('invalid', buyerName + ' may not raise another spot or emergency purchase until the late bill is reviewed');
+    var most = dtPSetting_(user, 'quick.per_person_limit', 2), days = dtPSetting_(user, 'quick.period_days', 30);
+    if (dtQuickCount_(buyerId, now, old ? old.id : '') >= most)
+      throw new DtError('invalid', buyerName + ' already has ' + most + ' spot or emergency purchases in the last ' + days + ' days, the most allowed: ask to buy instead');
+    if (kind === 'spot') {
+      var rep = dtQuickRepeat_(user, keys, old ? old.id : '', now);
+      if (rep) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'This was bought as a spot purchase (' + rep.qp_no + ') in the last ' + days + ' days: Ask to buy instead' }]);
+    }
+    var head = { kind: kind, buyer_user_id: buyerId, entered_by: buyerId === user.id ? '' : user.id, approver_user_id: appr.id, purpose_kind: pk, reason: reason, vehicle: vehicle,
+      stock_reason: sr, stock_note: sn, est_amount: total, status: 'asked' }, q;
+    if (old) {
+      tx.update('purchase.quick_purchase', old.id, head, p.version); q = Object.assign({}, old, head);
+      dtQuickLines_(old.id).forEach(function (l) { tx.update('purchase.quick_purchase_line', l.id, { deleted_at: now }); });
+      Store.find('wf.approval_request', function (r) { return r.source_table === 'purchase.quick_purchase' && r.source_id === old.id && ['submitted', 'in_review'].indexOf(r.status) >= 0; })
+        .forEach(function (r) { tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: now }); });
+    } else {
+      head.qp_no = Numbers.next(tx, user, 'quick_purchase', now); q = tx.insert('purchase.quick_purchase', head);
+    }
+    lines.forEach(function (l, i) { tx.insert('purchase.quick_purchase_line', Object.assign({ quick_purchase_id: q.id, line_no: i + 1 }, l)); });
+    var what = (kind === 'spot' ? 'Spot' : 'Emergency') + ' purchase', why = lines.map(function (l) { return l.description; }).join(', ') + ' · ' + reason;
+    dtRaiseApprovalFor_(tx, user, tt, { table: 'purchase.quick_purchase', id: q.id, no: q.qp_no, total: total, hash: 'qp:' + total + ':' + lines.length, link: 'quick', to: [appr.id] }, total, '', 'D4', why);
+    if (kind === 'emergency') {
+      var body = what + ' ' + q.qp_no + ' by ' + buyerName + (vehicle ? ' (' + vehicle + ')' : '') + ': ' + why + '. Bought without waiting: confirm or turn it down in Approvals.';
+      dtNotify_(tx, appr.id, body, 'approvals');
+      dtQuickTalk_(tx, user, q, body);
+    }
+    if (buyerId !== user.id) dtNotify_(tx, buyerId, user.name + ' entered ' + what.toLowerCase() + ' ' + q.qp_no + ' for you: ' + why, 'quick');
+    res = { id: q.id, no: q.qp_no };
+  });
+  return res;
+}
+/** quick.withdraw {id, reason}: the one who raised it (or the buyer) takes it back while asked, or approved and not yet bought. */
+function apiQuickWithdraw_(p, user) {
+  var q = Store.get('purchase.quick_purchase', p.id);
+  if (!q || q.company_id !== user.companyId || q.deleted_at || (q.buyer_user_id !== user.id && q.entered_by !== user.id)) throw new DtError('not_found', 'Not found');
+  if (['asked', 'approved'].indexOf(q.status) < 0) throw new DtError('invalid', 'It was bought or decided already, so it can no longer be withdrawn');
+  var reason = String(p.reason || '').trim();
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
+  Tx.run('quick_withdraw', user, function (tx) {
+    var now = new Date();
+    tx.update('purchase.quick_purchase', q.id, { status: 'withdrawn' }, p.version);
+    Store.find('wf.approval_request', function (r) { return r.source_table === 'purchase.quick_purchase' && r.source_id === q.id && ['submitted', 'in_review'].indexOf(r.status) >= 0; })
+      .forEach(function (r) { tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: now }); });
+    tx.log('purchase.quick_purchase', q.id, 'withdraw', reason);
+    if (q.approver_user_id !== user.id) dtNotify_(tx, q.approver_user_id, q.qp_no + ' was withdrawn by ' + user.name + ': ' + reason, 'approvals');
+  });
+  return { id: q.id, status: 'withdrawn' };
+}
+/**
+ * Approvals of spot and emergency purchases (plugged into dtApprovalSource_). Approving a spot lets the buyer buy (approved);
+ * turning it down ends it (turned_down). An emergency was bought already: confirming sets approved_at, turning it down keeps the
+ * purchase as it stands (its status unchanged, decision turned_down); Accounts decides later about repaying.
+ */
+var QUICK_SOURCE_ = {
+  link: 'quick',
+  view: function (r, user) {
+    var q = Store.get('purchase.quick_purchase', r.source_id) || {}, items = dtItemsById_();
+    return { icon: 'bolt', order: { id: q.id, no: q.qp_no, customer: dtUserName_(q.buyer_user_id), total: dtNum_(q.est_amount), status: q.status },
+      reason: [q.kind === 'emergency' ? 'Emergency: bought without waiting' : 'Spot: buys after your approval', dtOptLabel_(q.purpose_kind), q.reason, q.vehicle,
+        q.entered_by ? 'Entered by ' + dtUserName_(q.entered_by) : '', q.stock_reason ? dtOptLabel_(q.stock_reason) + (q.stock_note ? ': ' + q.stock_note : '') : ''].filter(Boolean).join(' · ') || null,
+      lines: dtQuickLines_(q.id).map(function (l) { return { item: (items[l.item_id] || {}).name || l.description, qty: dtNum_(l.qty), list: dtNum_(l.est_rate), pct: 0, net: Ledger.r2(dtNum_(l.qty) * dtNum_(l.est_rate)) }; }) };
+  },
+  decide: function (tx, user, r, decision, comment, now) {
+    var q = Store.get('purchase.quick_purchase', r.source_id);
+    var live = q && !q.deleted_at && !q.decision && (q.kind === 'spot' ? q.status === 'asked' : ['withdrawn', 'cancelled', 'turned_down'].indexOf(q.status) < 0);
+    if (!live) { tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: now }); return { status: q ? q.status : 'gone', no: q ? q.qp_no : '', message: 'It was withdrawn meanwhile' }; }
+    var ok = decision === 'approve', ch = { decision: ok ? 'approved' : 'turned_down', decision_note: comment || '', approved_at: ok ? now : '' };
+    if (q.kind === 'spot') ch.status = ok ? 'approved' : 'turned_down';
+    tx.update('wf.approval_request', r.id, { status: ok ? 'approved' : (decision === 'reject' ? 'rejected' : 'returned'), closed_at: now });
+    tx.update('purchase.quick_purchase', q.id, ch);
+    tx.log('purchase.quick_purchase', q.id, ok ? 'approve' : 'reject', comment || '');
+    var msg = (q.kind === 'spot' ? 'Spot purchase ' : 'Emergency purchase ') + q.qp_no + (ok ? (q.kind === 'spot' ? ' approved by ' + user.name + ': you may buy it now' : ' confirmed by ' + user.name)
+      : ' turned down by ' + user.name + (q.kind === 'emergency' ? ': the record stands; Accounts decide about repaying' : '')) + (comment ? ' · ' + comment : '');
+    if (q.buyer_user_id !== r.raised_by) dtNotify_(tx, q.buyer_user_id, msg, 'quick');   // the one who raised it hears from Approvals itself
+    return { status: ch.status || q.status, no: q.qp_no };
+  }
+};

@@ -37,7 +37,7 @@ var WORK_ACTIONS = {
 var TK_OPEN_ = ['open', 'in_progress', 'waiting', 'to_check'];
 var TK_REPEAT_ = ['every_day', 'every_week', 'every_month', 'every_quarter', 'every_year'];
 /** Records a task or a conversation can be about: table → the column that names it. */
-var WK_RECORDS_ = { 'mdm.licence': 'name', 'sales.contract': 'contract_no', 'ops.ticket': 'ticket_no', 'ops.service_job': 'job_no', 'ops.work_order': 'wo_no', 'sales.sales_order': 'so_no', 'sales.quotation': 'quote_no', 'sales.lead': 'name', 'sales.invoice': 'invoice_no', 'purchase.purchase_order': 'po_no', 'purchase.purchase_request': 'pr_no', 'purchase.supplier_bill': 'bill_no', 'mdm.party': 'name' };
+var WK_RECORDS_ = { 'mdm.licence': 'name', 'sales.contract': 'contract_no', 'ops.ticket': 'ticket_no', 'ops.service_job': 'job_no', 'ops.work_order': 'wo_no', 'sales.sales_order': 'so_no', 'sales.quotation': 'quote_no', 'sales.lead': 'name', 'sales.invoice': 'invoice_no', 'purchase.purchase_order': 'po_no', 'purchase.purchase_request': 'pr_no', 'purchase.supplier_bill': 'bill_no', 'mdm.party': 'name', 'purchase.quick_purchase': 'qp_no' };
 
 /* ---------------------------------------------------------------- shared */
 function dtWkJson_(v) { var x = v; if (typeof v === 'string') { try { x = JSON.parse(v || '[]'); } catch (e) { x = []; } } return Array.isArray(x) ? x : []; }
@@ -50,7 +50,7 @@ function dtWkPeople_(user, perm) {
 /** The record, when the person may see it: {table, id, label}. Throws otherwise. */
 function dtWkRecord_(table, id, user) {
   var col = WK_RECORDS_[table], r = col && user.can(table + '.view') && Config.has(table) ? Store.get(table, id) : null;
-  if (!r || r.company_id !== user.companyId || (table === 'sales.lead' && !dtCrmSees_(user, r))) throw new DtError('not_found', 'Not found');
+  if (!r || r.company_id !== user.companyId || (table === 'sales.lead' && !dtCrmSees_(user, r)) || (table === 'purchase.quick_purchase' && !dtQuickSees_(user, r))) throw new DtError('not_found', 'Not found');
   return { table: table, id: id, label: table === 'sales.quotation' ? dtQuoteNo_(r) : String(r[col] || '') };
 }
 function dtWkMaySee_(table, id, user) { try { return dtWkRecord_(table, id, user); } catch (e) { return null; } }

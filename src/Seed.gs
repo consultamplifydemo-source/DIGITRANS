@@ -1084,6 +1084,9 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   tab('mdm', 'message_template').rows.forEach(function (x) { if (x.code === 'EXPERIENCE_LETTER' && String(x.body).replace(/\r/g, '') === EXP_LETTER_OLD_ && nt60) { upd('mdm', 'message_template', x, { body: nt60[2] }); log.push('Experience letter: awards added'); } });
   // 61. Drop 19.80: typed text starts with a capital; old rows brought in step (Caps.gs)
   if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } }
+  // 62. Drop 23: the approval type of spot and emergency purchases (decided by the one senior the buyer names, not by a right)
+  if (company && !tab('mdm', 'transaction_type').rows.some(function (t) { return t.code === 'quick_purchase'; })) add('mdm', 'transaction_type', [{ code: 'quick_purchase', name: 'Spot or emergency purchase', kind: 'decision', category: 'financial', department_code: 'D4', source_table: 'purchase.quick_purchase',
+    limit_unit: '', self_authorise: false, response_hours: 24, budget_check: 'off', approval_fields: '[]', module: 'C4' }]);
 }
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [

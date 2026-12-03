@@ -1348,6 +1348,7 @@ t("purchase","quick_purchase","Spot or emergency purchase","D4","C4",True,True,"
  "entered_by|uuid||mdm.user||||When someone else raised it for the buyer",
  "approver_user_id|uuid|Y|mdm.user||||Senior to the buyer, never the buyer",
  "approved_at|timestamptz||||||",
+ "decision|text|||approved,turned_down|||Drop 23: the approver's decision; an emergency keeps its status when turned down",
  "decision_note|text||||||The approver's note",
  "purpose_kind|text|Y|||||One of the setting quick.kinds",
  "reason|text|Y|||||Why it could not wait for a purchase order",
