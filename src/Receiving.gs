@@ -649,6 +649,7 @@ function apiLabCancel_(p, user) {
 }
 /** Nightly: lab reports due today are reminded; reports overdue beyond the escalation days go to the configured role. */
 function dtLabNightly_(user) {
+  if (!dtPartOn_(user.companyId, 'receiving')) return 'parts off';   // Drop 22: no receiving, no lab reminders
   var today = dtDay_(), esc = dtPSetting_(user, 'sampling.escalation_days', 10), to = dtSetting_(user, 'sampling.escalate_to', 'GM');
   var due = Store.find('purchase.lab_sample', function (s) { return s.status === 'at_lab' && s.due_on && dtDay_(s.due_on).getTime() === today.getTime(); });
   var late = Store.find('purchase.lab_sample', function (s) { return s.status === 'at_lab' && !s.escalated_at && s.received_at && dtAddDays_(dtDay_(s.received_at), esc) <= today; });

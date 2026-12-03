@@ -2304,7 +2304,7 @@ function runReorder() { call('requests.reorder', {}, function (d) { if (d.none) 
 var PO_FILTERS = [['open', 'pending_actions', 'open'], ['late', 'schedule', 'late'], ['all', 'list', '']];   // Drop 19.51: late
 PAGES.buy = function () {
   S.poFilter = S.poFilter || 'open';
-  var f = PO_FILTERS.map(function (x) { return '<button class="' + (S.poFilter === x[0] ? 'on' : '') + '" onclick="S.poFilter=\'' + x[0] + '\';PAGES.buy()">' + ms(x[1], 'font-size:20px') + esc(T('filter.' + x[0], x[0])) + '</button>'; }).join('');
+  var f = PO_FILTERS.filter(function (x) { return x[0] !== 'late' || partOn('receiving'); }).map(function (x) { return '<button class="' + (S.poFilter === x[0] ? 'on' : '') + '" onclick="S.poFilter=\'' + x[0] + '\';PAGES.buy()">' + ms(x[1], 'font-size:20px') + esc(T('filter.' + x[0], x[0])) + '</button>'; }).join('');
   $('#app').innerHTML = bar(I('buy').caption, 'shopping_bag', true) + '<main><div id="pdash"></div><div id="tobuy"></div>' + searchBar('poq', 'findType(loadPos)') +
     '<div class="chips" role="group">' + f + '</div>' + archToggle('poArch', 'loadPos()') + '<div class="card list" id="polist"><span class="muted">…</span></div></main>';
   loadPos();
@@ -2330,7 +2330,7 @@ function pdHtml(d) {
   return '<details class="card"><summary class="row" style="cursor:pointer;min-height:44px">' + ms('insights') + '<b class="grow">' + esc(T('pd.title', 'Purchase at a glance')) + '</b><span class="muted">' + esc(T('pd.month', 'This month')) + ' ' + money(d.month) + '</span></summary>' +
     '<div class="list">' + k('calendar_month', T('pd.month', 'This month'), money(d.month)) + k('date_range', T('pd.year', 'This year') + ' ' + d.fy, money(d.year)) +
     k('shopping_bag', T('pd.open', 'Open orders, still to come'), d.openOrders + ' · ' + money(d.openValue), false, "S.poFilter='open';PAGES.buy()") +
-    k('schedule', T('pd.late', 'Late orders'), String(d.lateOrders), d.lateOrders > 0, "S.poFilter='late';PAGES.buy()") +
+    (partOn('receiving') ? k('schedule', T('pd.late', 'Late orders'), String(d.lateOrders), d.lateOrders > 0, "S.poFilter='late';PAGES.buy()") : '') +
     k('hourglass_top', T('pd.waiting', 'Waiting for approval'), String(d.waiting)) + k('pan_tool', T('pd.on_hold', 'Supplier bills on hold'), d.onHold + ' · ' + money(d.onHoldValue), d.onHold > 0, d.canPay ? "go('pbills')" : '') +
     (d.canPay ? k('warning', T('pd.overdue', 'Overdue to pay'), money(d.overdue), d.overdue > 0, "go('pay')") + k('event_upcoming', T('pd.week', 'Due to pay this week'), money(d.dueWeek), false, "go('pay')") : '') + '</div>' +
     '<b>' + esc(T('pd.trend', 'Spend, last 12 months')) + '</b><div style="display:flex;align-items:flex-end;gap:4px;height:90px;margin:6px 0">' + d.trend.map(function (x) { return '<div title="' + esc(x.month + ': ' + money(x.amount)) + '" style="flex:1;background:var(--brand);border-radius:3px 3px 0 0;height:' + Math.max(2, Math.round(x.amount / max * 86)) + 'px"></div>'; }).join('') + '</div>' +
@@ -2504,7 +2504,7 @@ PAGES.poView = function () {
         (o.status !== 'received' && o.lines.some(function (l) { return l.received < l.qty; }) ? '<button class="btn ghost grow" id="po_promise" onclick="poPromiseForm()">' + ms('event') + esc(T('vp.staff_promise', 'Date promised by the vendor')) + '</button>' +   /* Drop 19.90 */
           '<button class="btn ghost grow" id="po_dnote" onclick="poDispNoteForm()">' + ms('local_shipping') + esc(T('vp.staff_dispatch', 'Vendor says it is dispatched')) + '</button>' : '') +
         '<button class="btn ghost grow" onclick="poAmendForm()">' + ms('edit_note') + esc(T('action.amend', 'Amend')) + '</button></div>' : '') +
-      (o.lateDays && o.vendorPhone && o.vendorPhone.length >= 10 ? '<a class="btn ghost noprint" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(poChase(o)) + '">' + ms('chat') + esc(T('po.chase', 'Ask the vendor on WhatsApp')) + '</a>' : '') +   /* Drop 19.64 */
+      (o.lateDays && partOn('receiving') && o.vendorPhone && o.vendorPhone.length >= 10 ? '<a class="btn ghost noprint" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(poChase(o)) + '">' + ms('chat') + esc(T('po.chase', 'Ask the vendor on WhatsApp')) + '</a>' : '') +   /* Drop 19.64 */
       (S.po.canCreate && o.status !== 'draft' && !o.currency && o.type !== 'job_work' ? '<button class="btn ghost noprint" onclick="poAgain()">' + ms('replay') + esc(T('so.again', 'Order again')) + '</button>' : '') +   /* Drop 19.34 */
       (o.followups.length ? '<div class="list">' + o.followups.map(function (f) { return '<div class="item">' + ms('support_agent', 'color:#4D5450') + '<span class="grow">' + esc(f.note) + '<br><span class="muted">' + fdate(f.on) + ' · ' + esc(f.by) + (f.next ? ' · ' + esc(T('field.next', 'next')) + ' ' + fdate(f.next) : '') + '</span></span></div>'; }).join('') + '</div>' : '') +
       (o.amendments.length ? '<div class="list">' + o.amendments.map(function (a) { return '<div class="item">' + ms('edit_note', 'color:#4D5450') + '<span class="grow">' + a.no + ' · ' + esc(a.reason) + '<br><span class="muted">' + money(a.before) + ' → ' + money(a.after) + '</span></span>' + stChip(a.status) + '</div>'; }).join('') + '</div>' : '') +

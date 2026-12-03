@@ -52,6 +52,8 @@ function dtPartsOff_(companyId) {
   v.split(',').forEach(function (c) { c = c.replace(/^\s+|\s+$/g, ''); if (c && c !== 'none') off[c] = true; });
   return off;
 }
+/** True when the company has the part on (Drop 22 Task 5: used by jobs and notices, which run with no signed-in person). */
+function dtPartOn_(companyId, code) { return !dtPartsOff_(companyId)[code]; }
 /** True when the table has parts and every one of them is off. */
 function dtTableHidden_(off, full) {
   var ps = dtPartsOfTable_(full);

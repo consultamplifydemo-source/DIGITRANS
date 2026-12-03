@@ -280,6 +280,7 @@ function dtStoresRecipients_(user) {
 }
 /** Nightly (job stores_report): when stores.daily_report is yes, yesterday's report to each recipient, keeping 20 of the day's e-mails in hand. */
 function dtStoresMail_(user) {
+  if (!dtPartOn_(user.companyId, 'stores')) return 'parts off';   // Drop 22
   if (String(Config.setting(user.companyId, 'stores.daily_report', 'no')).toLowerCase() !== 'yes') return 'off';
   if (typeof MailApp === 'undefined') return 'no mail service';
   var to = dtStoresRecipients_(user); if (!to.length) return 'nobody to send to';

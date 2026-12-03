@@ -236,5 +236,66 @@ check('desk: the vendor category changed', venRow().vendor_category === 'service
 setPartsOff(offBut(['accounts']));
 ok(editParty(both5, vpId, b => { b.customer.credit_limit = 12345; }), 'credit accounts');
 check('accounts: a customer credit limit is written (credit is in sales and accounts)', Number(cusRow().credit_limit) === 12345, cusRow().credit_limit);
+
+// ---- 6. Task 5: the Purchase desk ends at the order; steps that only tell people skip when their part is off
+const gst18 = ok(api('items.get', {}, dt), 'ig').taxes.find(t => t.rate === 18).id;
+setPartsOff([]);
+const mk6 = b => { const i = ok(api('items.save', Object.assign({ base_uom: 'NOS', hsn_sac: '7318', kind: 'goods', tax_code_id: gst18 }, b), dt), 'item').item; ok(api('items.verifyTax', { id: i.id, version: i.version }, accMgr), 'v'); return Store.get('mdm.item', i.id); };
+const bolt6 = mk6({ name: 'Task5 bolt on', rate: 12, reorder_level: 100, reorder_qty: 500 }), bolt6b = mk6({ name: 'Task5 bolt off', rate: 12, reorder_level: 100, reorder_qty: 500 }), bolt6c = mk6({ name: 'Task5 bolt third', rate: 12, reorder_level: 100, reorder_qty: 500 });
+[bolt6, bolt6b, bolt6c].forEach(i => ok(api('items.opening', { id: i.id, qty: 150, unit_cost: 10 }, dt), 'open'));
+const uctx = () => Auth.context(Store.get('mdm.user', Store.find('mdm.user', u => u.login === 'asha22@demo.in')[0].id), Store.all('mdm.company')[0], '');
+const loc6 = dtMainStore_(uctx());
+const use6 = (item, qty) => Tx.run('use', uctx(), tx => Stock.move(tx, uctx(), [{ movement_type: 'issue_internal', date: new Date(), item_id: item.id, location_id: loc6, qty_out: qty, source_table: 'test', source_id: 'x' }]));
+const noticesAbout = name => Store.find('wf.notification', n => String(n.body || '').indexOf(name) >= 0 && /^stock_/.test(n.template || ''));
+check('dtPartOn_: on by default, off when the company switched it off', dtPartOn_(co, 'stores') === true && (setPartsOff(['stores']), dtPartOn_(co, 'stores') === false && dtPartOn_(co, 'desk') === true));
+setPartsOff([]);
+use6(bolt6, 60);
+check('stores and onhand on: crossing the reorder level writes stock_reorder notices', noticesAbout('Task5 bolt on').length > 0);
+setPartsOff(offBut(['desk']));
+use6(bolt6b, 60);
+check('stores and onhand off: a stock move below the reorder level writes no notice', noticesAbout('Task5 bolt off').length === 0, noticesAbout('Task5 bolt off').length);
+check('...the stock itself moved (books are untouched)', Store.find('purchase.stock_balance', b => b.item_id === bolt6b.id).reduce((s, b) => s + Number(b.on_hand), 0) === 90);
+setPartsOff(offBut(['desk', 'onhand']));
+use6(bolt6c, 60);
+check('stores off but onhand on: the alert still goes (only both off silences it)', noticesAbout('Task5 bolt third').length > 0);
+// stores daily e-mail, vendor payment reminders, the vendor portal job, the lab's late-report reminders
+global.MailApp = { sent: [], quota: 100, sendEmail(o) { this.sent.push(o); this.quota--; }, getRemainingDailyQuota() { return this.quota; } };
+const ss = Store.find('cfg.settings', x => x.key === 'stores.daily_report' && x.company_id === co)[0];
+Store.apply('cfg.settings', [], [{ id: ss.id, row: Object.assign({}, ss, { value: 'yes' }) }]); Store.forget('cfg.settings');
+setPartsOff(offBut(['desk']));
+check('stores off: the stores e-mail does nothing', dtStoresMail_(sysU) === 'parts off' && MailApp.sent.length === 0, dtStoresMail_(sysU));
+setPartsOff([]);
+check('stores on: the e-mail job goes on (not "parts off")', dtStoresMail_(sysU) !== 'parts off');
+const vend6 = Utilities.getUuid(), today6 = dtDay_();
+Tx._raw('fin.open_item', [{ company_id: co, side: 'payable', kind: 'bill', party_id: vend6, document_no: 'VB-T5', balance: 500, amount: 500, due_date: dtAddDays_(today6, -2), status: 'open' }]); Store.forget('fin.open_item');
+setPartsOff(offBut(['desk']));
+const rmOff = dtReminders_(sysU, today6);
+check('bills off: vendor payment reminders (and MSME ones) are not sent', rmOff.payables === 0, rmOff);
+setPartsOff([]);
+const rmOn = dtReminders_(sysU, today6);
+check('bills on: the same open item is reminded', rmOn.payables === 1, rmOn);
+setPartsOff(offBut(['bills']));
+check('desk off: the vendor portal job and RFQ notices do nothing', dtVendorPortalJob_(sysU) === 'parts off');
+setPartsOff(offBut(['desk']));
+check('receiving off: late lab-report reminders do nothing', dtLabNightly_(sysU) === 'parts off');
+check('books and safety always run: integrity check, backup, GST rate promotion', (() => { const ic = dtIntegrityCheck_(sysU); const bk = dtBackup_(sysU, new Date()); dtHsnPromote_(sysU); return ic && typeof ic.issues === 'number' && bk && typeof bk.copied === 'number'; })());
+// the desk product: no lateness without receiving
+const poId6 = Utilities.getUuid(), br6 = Store.all('mdm.branch')[0].id;
+Tx._raw('purchase.purchase_order', [{ id: poId6, company_id: co, branch_id: br6, po_no: 'PO/T5', po_date: dtAddDays_(today6, -20), vendor_party_id: vend6, status: 'approved', expected_date: dtAddDays_(today6, -9), total_value: 1000 }]);
+Tx._raw('purchase.po_line', [{ company_id: co, branch_id: br6, purchase_order_id: poId6, item_id: bolt6.id, qty: 5, received_qty: 0, line_no: 1 }]);
+['purchase.purchase_order', 'purchase.po_line'].forEach(t => Store.forget(t));
+setPartsOff([]);
+const lateOn = ok(api('po.list', { late: true }, pexec), 'late on');
+check('receiving on: the order is 9 days late', lateOn.some(o => o.no === 'PO/T5' && o.lateDays === 9), lateOn);
+setPartsOff(offBut(['desk']));
+const lateOff = ok(api('po.list', { late: true }, pexec), 'late off'), allOff = ok(api('po.list', {}, pexec), 'all off');
+check('desk only: po.list {late:true} is empty and no row carries lateDays', lateOff.length === 0 && allOff.every(o => !o.lateDays), [lateOff, allOff]);
+check('desk only: po.get has no lateDays', !ok(api('po.get', { id: poId6 }, pexec), 'po.get').order.lateDays);
+const html6 = require('fs').readFileSync(require('path').join(__dirname, '../../src/Index.html'), 'utf8');
+check('the page hides the Late chip and the WhatsApp lateness button without receiving', /PO_FILTERS\.filter\(function \(x\) \{ return x\[0\] !== 'late' \|\| partOn\('receiving'\)/.test(html6) && /o\.lateDays && partOn\('receiving'\)/.test(html6));
+// a request for a stock item reaches Purchase's to-buy list at once, before the store has given anything
+const rq6 = ok(api('requests.save', { reason: 'Task 5 bolts', lines: [{ item_id: bolt6.id, qty: 20 }], submit: true, confirmDuplicate: true }, pexec), 'req6').request;
+const buy6 = ok(api('buy.pending', {}, pexec), 'buy6');
+check('a stock-item request is on buy.pending at once (the store step does not hold it)', rq6.status === 'approved' && buy6.some(x => x.id === rq6.id && x.lines[0].qty === 20), [rq6.status, buy6.map(x => x.id)]);
 setPartsOff([]);
 done();

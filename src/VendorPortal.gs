@@ -162,6 +162,7 @@ function dtVpQuote_(v, rfq, p, sys) {
 }
 /** jobDispatcher: an RFQ whose reply-by date has passed tells its raiser how many quotes are in, once. */
 function dtVendorPortalJob_(user) {
+  if (!dtPartOn_(user.companyId, 'desk')) return 'parts off';   // Drop 22: the Purchase desk is off
   var told = 0, today = dtIstYmd_(dtAttNow_());
   var week = Utilities.formatDate(new Date(dtAttNow_().getTime() - 7 * 864e5), 'Asia/Kolkata', 'yyyy-MM-dd');
   var due = Store.find('purchase.rfq', function (r) { return r.company_id === user.companyId && ['issued', 'evaluation'].indexOf(r.status) >= 0 && r.reply_by && dtYmd_(r.reply_by) < today && dtYmd_(r.reply_by) >= week && !r.opened_told_at; });   // review 7

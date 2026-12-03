@@ -540,7 +540,7 @@ function apiPos_(p, user) {
   var rows = Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId; });
   if (p.status === 'open') rows = rows.filter(function (o) { return ['draft', 'awaiting_approval', 'approved', 'part_received'].indexOf(o.status) >= 0; });
   else if (p.status) rows = rows.filter(function (o) { return o.status === p.status; });
-  var q = String(p.q || '').toLowerCase(), late = dtPoLate_(rows);
+  var q = String(p.q || '').toLowerCase(), late = dtPartOn_(user.companyId, 'receiving') ? dtPoLate_(rows) : {};   // Drop 22: no lateness without receiving
   return rows.map(function (o) { return { id: o.id, no: o.po_no, date: o.po_date, vendor: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status, archived: !!o._archived, lateDays: late[o.id] || 0 }; })
     .filter(function (o) { return (!q || (o.no + ' ' + o.vendor).toLowerCase().indexOf(q) >= 0) && (!p.late || o.lateDays > 0); })
     .sort(function (a, b) { return p.late ? b.lateDays - a.lateDays : String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
@@ -620,7 +620,7 @@ function apiPoGet_(p, user) {
   var co = Store.get('mdm.company', user.companyId) || {}, br = Store.get('mdm.branch', o.branch_id) || Store.all('mdm.branch')[0] || {};
   var amend = Store.find('purchase.po_amendment', function (a) { return a.purchase_order_id === o.id; }).sort(function (a, b) { return a.amendment_no - b.amendment_no; });
   out.order = { id: o.id, version: o.version, no: o.po_no, date: o.po_date, type: o.po_type, vendor: pt.name, vendorId: pt.id, vendorGstin: pt.gstin || '', vendorAddr: dtBillAddr_(pt.id) || {},
-    vendorPhone: String(pt.primary_phone || '').replace(/[^0-9]/g, ''), lateDays: dtPoLate_([o])[o.id] || 0,   // Drop 19.64: follow up a late order on WhatsApp
+    vendorPhone: String(pt.primary_phone || '').replace(/[^0-9]/g, ''), lateDays: dtPartOn_(user.companyId, 'receiving') ? dtPoLate_([o])[o.id] || 0 : 0,   // Drop 19.64: follow up a late order on WhatsApp
     requestId: o.purchase_request_id, quoteId: o.supplier_quote_id, expected: o.expected_date, taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), currency: o.currency_code || '', fxRate: dtNum_(o.fx_rate), fxTotal: dtNum_(o.fx_total),
     quoteCheck: dtPoQuoteCheck_(user, o),   // Drop 19.11
     dispatches: typeof dtDispatchesOf_ === 'function' ? dtDispatchesOf_(o.id) : [],   // Drop 19.88
@@ -1236,7 +1236,7 @@ function apiPoDashboard_(p, user) {
   var top = function (o, name, n) { return Object.keys(o).map(function (k) { return { name: name(k), amount: Ledger.r2(o[k]) }; }).sort(function (a, b) { return b.amount - a.amount; }).slice(0, n); };
   var open = Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId && ['approved', 'part_received'].indexOf(o.status) >= 0; });
   var openValue = open.reduce(function (s, o) { return s + dtPoLines_(o.id).reduce(function (t, l) { return t + Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)) * dtNum_(l.net_rate); }, 0); }, 0);
-  var late = dtPoLate_(open), wk = dtAddDays_(today, 7), overdue = 0, week = 0;
+  var late = dtPartOn_(user.companyId, 'receiving') ? dtPoLate_(open) : {}, wk = dtAddDays_(today, 7), overdue = 0, week = 0;
   Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005; }).forEach(function (x) {
     var due = x.due_date ? dtDay_(x.due_date) : today; if (due < today) overdue += dtNum_(x.balance); else if (due <= wk) week += dtNum_(x.balance);
   });
