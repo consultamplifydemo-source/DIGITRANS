@@ -172,8 +172,20 @@ var TILES = [
 ];
 
 /** The tiles a person has (also used by `me`). */
+/**
+ * Drop 22: the parts of tiles that are not opened by a right alone (`test:` or an employee's own tile). A tile is hidden when every
+ * part listed is off; a tile not listed follows the rights it tests. approve, verify_parties, send_docs, my_profile, copy_system and
+ * reset_system belong to no part; statements, consol, cheques, group_balances and group_report follow their rights.
+ */
+var TILE_PARTS_ = { putaway: ['stores'], batches: ['stores'], env_log: ['stores'], serials: ['stores'],
+  team_attendance: ['people'], overtime: ['people'], recruitment: ['people'], exits: ['people'], training: ['people'], workforce: ['people'],
+  feedback: ['people'], reviews: ['people'], my_attendance: ['people'], my_leave: ['people'], my_pay: ['people'], my_exit: ['people'],
+  petty_cash: ['accounts'], forex: ['accounts'], budgets: ['accounts'], exp_claims: ['accounts'], commission: ['sales'] };
+function dtTilePart_(a) { return TILE_PARTS_[a] || []; }
 function dtMyTiles_(user, emp) {
+  var off = user.partsOff;
   return TILES.filter(function (t) {
+    if (off && (t.test || t.emp) && dtPartsAllOff_(off, dtTilePart_(t.a))) return false;   // Drop 22: a part that is off
     if (t.mod && user.modules && user.modules[t.mod] === false) return false;
     if (t.mod && user.hiddenModules && user.hiddenModules[t.mod]) return false;   // hidden for this person on the Access screen
     return (t.emp ? !!emp : t.test ? t.test(user, emp) : t.any ? t.any.some(function (x) { return user.can(x); }) : user.can(t.p)) && (!t.setting || Config.setting(user.companyId, t.setting[0], '') === t.setting[1]);
@@ -377,7 +389,7 @@ function apiMe_(p, user) {
   var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
-    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
+    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, partsOff: user.partsOff || {}, product: String(Config.setting(user.companyId, 'product.code', '') || 'full'), layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
     stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), creditGroups: user.modules.X10 !== false && user.can('mdm.customer.view') && user.can('mdm.customer.credit.edit'),   // Drop 17.8: Parties › Shared credit limits
    
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
@@ -496,7 +508,7 @@ function apiModuleApply_(p, user) {
       tx.log('cfg.module_switch', c.code, 'switch', (c.on ? 'on' : 'off') + (p.reason ? ': ' + p.reason : ''));
     });
   });
-  var out = apiModules_({}, Auth.context(Store.get('mdm.user', user.id), Store.get('mdm.company', user.companyId), user.sessionRef));
+  var out = apiModules_({}, dtPartsApply_(Auth.context(Store.get('mdm.user', user.id), Store.get('mdm.company', user.companyId), user.sessionRef)));
   out.applied = changes;
   return out;
 }

@@ -66,7 +66,18 @@ function apiRegisters_(p, user) {
     vendors: vendors, departments: Store.all('mdm.department').map(function (d) { return { code: d.code, name: d.name }; }) };
 }
 
-function dtRegAllowed_(r, user) { return r[4] ? user.can(r[4]) : r[1] === 'audit' ? user.can('wf.audit_log.view') : user.can('purchase.registers.view'); }
+/**
+ * Drop 22: the parts of the registers that share the right purchase.registers.view (the right's table is in desk, receiving, bills
+ * and stores, so it alone cannot tell them apart). A register is not listed when every part named is off.
+ */
+var REGISTER_PARTS_ = { '10.01': ['desk'], '10.02': ['desk'], '10.03': ['receiving'], '10.04': ['bills'], '10.05': ['bills'], '10.06': ['receiving'],
+  '10.07': ['desk'], '10.08': ['desk'], '10.09': ['desk'], '10.10': ['desk'], '10.11': ['stores', 'onhand'], '10.12': ['bills'], '10.13': ['desk'],
+  '10.14': ['desk'], '10.15': ['desk'], '10.16': ['desk'], '10.17': ['receiving'], '10.18': ['receiving'], '10.19': ['receiving'], '10.20': ['stores'],
+  '10.21': ['stores'], '10.22': ['desk'], '10.23': ['desk'], '10.24': ['bills'], '10.25': ['bills'], '10.26': ['bills'], '10.27': ['bills'] };
+function dtRegAllowed_(r, user) {
+  if (user.partsOff && dtPartsAllOff_(user.partsOff, REGISTER_PARTS_[r[0]])) return false;
+  return r[4] ? user.can(r[4]) : r[1] === 'audit' ? user.can('wf.audit_log.view') : user.can('purchase.registers.view');
+}
 function apiRegisterRun_(p, user) {
   var def = REGISTERS_.filter(function (r) { return r[1] === p.id; })[0]; if (!def) throw new DtError('not_found', 'Not found');
   if (!dtRegAllowed_(def, user)) throw new DtError('no_access', 'msg.no_access');

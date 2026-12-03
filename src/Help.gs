@@ -3596,7 +3596,7 @@ function apiHelp_(p, user) {
   var mine = {}; dtMyTiles_(user, emp).forEach(function (t) { mine[t.a] = t; });
   var who = dtHelpWho_(user), all = !!user.isDigiTrans, tr = dtHelpTr_(user.lang);
   var seen = {}, topics = HELP_TOPICS.filter(function (t) {
-    var ok = dtHelpMayOpen_(t, all, emp, mine);
+    var ok = dtHelpMayOpen_(t, all, emp, mine, user.partsOff);
     if (ok) seen[t.id] = true; return ok;
   }).map(function (t) { return dtHelpSlim_(dtHelpTopicOut_(t, who, mine, tr)); });
   topics.forEach(function (t) { t.rel = t.rel.filter(function (r) { return seen[r]; }); });
@@ -3615,7 +3615,8 @@ function apiHelp_(p, user) {
   return { version: HELP_VERSION, lang: user.lang || 'en', groups: dtHelpGroups_(tr), topics: topics, flows: flows, terms: dtHelpTerms_(user.lang, seen), howto: dtHelpHowto_(user.lang, seen) };
 }
 /** Drop 18.1: may this person open a topic (the guide's own rule). */
-function dtHelpMayOpen_(t, all, emp, mine) { return all || t.all || (t.emp && !!emp) || (t.tiles || []).some(function (a) { return !!mine[a]; }); }
+// Drop 22: an employee's own topic follows its tile's part (off = the person's parts that are off)
+function dtHelpMayOpen_(t, all, emp, mine, off) { return all || t.all || (t.emp && !!emp && !dtPartsAllOff_(off, dtTilePart_(t.id))) || (t.tiles || []).some(function (a) { return !!mine[a]; }); }
 /** Drop 18.1: a topic without its text, for the guide: the titles of its steps and what-ifs and the words in its text, so search still finds them. */
 function dtHelpSlim_(o) {
   var text = o.steps.map(function (s) { return s[1]; }).concat(o.ifs.map(function (s) { return s[1]; }), o.tips).join(' ').toLowerCase(), seen = {}, words = [];
@@ -3631,7 +3632,7 @@ function apiHelpTopic_(p, user) {
   if (!user) { if (!t.pub) throw new DtError('no_access', 'msg.no_access'); tr = dtHelpTr_(['hi', 'ml'].indexOf(p.lang) >= 0 ? p.lang : 'en'); }
   else {
     var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null; dtMyTiles_(user, emp).forEach(function (x) { mine[x.a] = x; });
-    if (!dtHelpMayOpen_(t, !!user.isDigiTrans, emp, mine)) throw new DtError('no_access', 'msg.no_access');
+    if (!dtHelpMayOpen_(t, !!user.isDigiTrans, emp, mine, user.partsOff)) throw new DtError('no_access', 'msg.no_access');
     tr = dtHelpTr_(user.lang);
   }
   var o = dtHelpTopicOut_(t, who, mine, tr); return { id: o.id, steps: o.steps, ifs: o.ifs, tips: o.tips, en: o.en };

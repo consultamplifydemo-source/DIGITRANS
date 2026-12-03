@@ -50,3 +50,28 @@ function dtTableHidden_(off, full) {
   for (var i = 0; i < ps.length; i++) if (!off[ps[i]]) return false;
   return true;
 }
+// ---------------------------------------------------------------- hiding for the signed-in person (Drop 22 task 2)
+// Parts apply only to the person signed in (Auth.user, Auth.switchTo): Auth.context alone, used to find approvers and notice
+// recipients, is left as it was, so routing never changes with the product. The DigiTrans account is never limited.
+/** The signed-in person's context with the parts that are off: ctx.partsOff, and ctx.can false for a right whose table is hidden. */
+function dtPartsApply_(ctx) {
+  if (!ctx) return ctx;
+  var off = ctx.isDigiTrans ? {} : dtPartsOff_(ctx.companyId), base = ctx.can, hid = {};
+  ctx.partsOff = off;
+  ctx.tableHidden = function (t) { if (!(t in hid)) hid[t] = dtTableHidden_(off, t); return hid[t]; };   // memo for the call
+  if (!Object.keys(off).length) { ctx.tableHidden = function () { return false; }; return ctx; }
+  ctx.can = function (code) { return base(code) && !ctx.tableHidden(String(code).split('.').slice(0, 2).join('.')); };
+  return ctx;
+}
+/** True when a list of parts is not empty and every one of them is off (a tile, a register). */
+function dtPartsAllOff_(off, parts) {
+  if (!off || !parts || !parts.length) return false;
+  for (var i = 0; i < parts.length; i++) if (!off[parts[i]]) return false;
+  return true;
+}
+/** True when a notice's link (page|table|id) names a table hidden for the person. */
+function dtNoticeHidden_(user, n) {
+  if (!user || !user.tableHidden) return false;
+  var bits = String(n.link || '').split('|');
+  return bits.length === 3 && !!bits[1] && user.tableHidden(bits[1]);
+}

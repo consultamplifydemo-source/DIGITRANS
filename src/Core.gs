@@ -640,7 +640,7 @@ var Auth = {
     Store.scope(c.id);
     var ctx = Auth.context(u, c, user.sessionRef);
     Tx.run('company_switch', ctx, function (tx) { tx.log('mdm.company', c.id, 'switch', 'Now working in ' + (c.trade_name || c.legal_name)); });
-    return ctx;
+    return dtPartsApply_(ctx);
   },
   /** Who is signing in: {user, as} — login (as stored), email, employee ID, or the last 10 digits of a mobile number. Ambiguous → nobody. */
   find: function (login) {
@@ -707,7 +707,7 @@ var Auth = {
     sess.t = Date.now();
     if (!sess.w || Date.now() - sess.w > DT.SESSION_TOUCH_MS) { Auth._touch(th); sess.w = Date.now(); }
     cache.put(key, JSON.stringify(sess), 21600);
-    return Auth.context(u, company, Auth._h(token).slice(0, 12));
+    return dtPartsApply_(Auth.context(u, company, Auth._h(token).slice(0, 12)));   // Drop 22: parts that are off are hidden from the person signed in only
   },
   /**
    * Drop 19.29: the role and permission tables indexed once and kept while those tables are unchanged (a save drops a table's memo,
