@@ -26,8 +26,8 @@ var SALES_ACTIONS = {
   'invoices.create': { p: 'sales.invoice.issue', fn: apiInvoiceCreate_ },
   'invoices.list': { p: 'sales.invoice.view', fn: apiInvoices_ },
   'invoices.get': { p: 'sales.invoice.view', fn: apiInvoiceGet_ },
-  'invoices.direct': { p: 'sales.invoice.create', fn: function (p, u) { return apiInvoiceDirect_(p, u); } },   // Drop 22: a bill without an order (Accounts)
-  'invoices.directLookups': { p: 'sales.invoice.create', fn: function (p, u) { return apiInvoiceDirectLookups_(p, u); } },
+  'invoices.direct': { any: ['sales.invoice.create', 'sales.invoice.direct'], fn: function (p, u) { return apiInvoiceDirect_(p, u); } },   // Drop 22: a bill without an order (Accounts)
+  'invoices.directLookups': { any: ['sales.invoice.create', 'sales.invoice.direct'], fn: function (p, u) { return apiInvoiceDirectLookups_(p, u); } },
   'receipts.open': { p: 'fin.receipt.create', fn: apiReceiptsOpen_ },
   'receipts.create': { p: 'fin.receipt.create', fn: apiReceiptCreate_ },
   'receipts.list': { p: 'fin.receipt.view', fn: apiReceipts_ }
@@ -829,7 +829,11 @@ function dtInvoicePost_(tx, user, h, calc) {
  * in such a company and cannot in one that keeps stock. It never moves stock, and a credit note on it takes no goods back into stock.
  */
 function dtDirectBillOn_(user) { return !dtPartOn_(user.companyId, 'stores') && !dtPartOn_(user.companyId, 'onhand'); }
-function dtDirectBillGate_(user) { if (!dtDirectBillOn_(user)) throw new DtError('invalid', 'bl.direct_stock'); }
+// Drop 22.1: the Accounts roles hold sales.invoice.direct, which counts only while purchase is not available to the client (the Purchase desk part off,
+// or the purchase module C4 switched off); the full billing right (sales.invoice.create) counts wherever stock is not kept.
+function dtPurchaseOff_(companyId) { return !dtPartOn_(companyId, 'desk') || !Modules.on(companyId).C4; }
+function dtDirectBillMay_(user) { return user.can('sales.invoice.create') || (user.can('sales.invoice.direct') && dtPurchaseOff_(user.companyId)); }
+function dtDirectBillGate_(user) { if (!dtDirectBillOn_(user)) throw new DtError('invalid', 'bl.direct_stock'); if (!dtDirectBillMay_(user)) throw new DtError('no_access', 'msg.no_access'); }
 /** invoices.directLookups {probe}: customers and items for the form; probe only says it is offered (no reads). */
 function apiInvoiceDirectLookups_(p, user) {
   dtDirectBillGate_(user);

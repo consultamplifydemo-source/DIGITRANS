@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-06';
+var HELP_VERSION = '2026-12-08';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -657,7 +657,7 @@ var HELP_TOPICS = [
     ],
     rel: ['order', 'bill', 'stock'] },
 
-  { id: 'bill', g: 'sales', by: ['sales.invoice.create'], tiles: ['bill'], icon: 'receipt_long', pages: ['bills', 'billView', 'directBill'], t: 'Bills (tax invoices)', flow: 'o2c',
+  { id: 'bill', g: 'sales', by: ['sales.invoice.create', 'sales.invoice.direct'], tiles: ['bill'], icon: 'receipt_long', pages: ['bills', 'billView', 'directBill'], t: 'Bills (tax invoices)', flow: 'o2c',
     kw: 'invoice tax invoice gst cgst sgst igst export lut place of supply print round off due',
     sum: 'Make the tax invoice for goods delivered. GST is worked out by the place of supply.',
     steps: [
@@ -672,7 +672,7 @@ var HELP_TOPICS = [
       ['A QR code to pay by UPI', 'When the bank account printed on bills has a UPI id (Chart of accounts › Bank and cash accounts), a bill with money still due shows Scan to pay by UPI: a QR code for what is due, to that UPI id, with the bill number in the note. The customer scans it with any UPI app. The QR is on the bill screen and its print; it goes once the bill is paid, and bills in another currency have none. The payment is still recorded under Collect.', []],
       ['Reminding a customer to pay', 'A bill with money still due shows Remind on WhatsApp when the customer has a mobile number. It opens WhatsApp with a message naming the bill, its date, what is due and by when, and the UPI link to pay when the bill has one. Check it and send it from WhatsApp. Bills in another currency do not show it.', []],
       ['Which bills are overdue', 'On Bills, tap Overdue: only bills with something still due after their due date stay, the most late first, each with how many days late it is and the total due at the top. Open a bill to remind the customer on WhatsApp or to see what was paid.', []],
-      ['A bill without an order', 'When the company keeps no stock in DigiTrans (Accounts only), Bills shows New bill without an order. Pick the customer and the date, add the items with their quantity and price (or a discount, or the agreed amount), a description if needed, and tap Make the bill. GST, the bill number, the due date and the books follow as for any bill, and it is in GSTR-1; no stock moves. The customer\'s credit limit and the MRP are checked first: a bill over them is refused with the reason. While the company keeps stock, sales are billed from their orders and this button is not there.'],
+      ['A bill without an order', 'When the company keeps no stock in DigiTrans (Accounts only), Bills shows New bill without an order. Pick the customer and the date, add the items with their quantity and price (or a discount, or the agreed amount), a description if needed, and tap Make the bill. GST, the bill number, the due date and the books follow as for any bill, and it is in GSTR-1; no stock moves. The customer\'s credit limit and the MRP are checked first: a bill over them is refused with the reason. While the company keeps stock, sales are billed from their orders and this button is not there. The Accounts Manager and the Accountant see it only while purchase is not available to the company (the Purchase desk is off, or purchase is switched off); people who make bills from orders see it whenever no stock is kept.'],
       ['What each status means: Bill', 'Draft: being prepared; nothing is posted or sent yet. Issued: given to the customer and posted. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['collect', 'credit_notes'] },

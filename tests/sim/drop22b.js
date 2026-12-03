@@ -109,9 +109,9 @@ check('no customer: refused', !r.ok, msg(r));
 check('nothing was billed by the refusals', nInv() === n0, nInv() - n0);
 r = bill(chennai, two, {}, dt);
 check('the DigiTrans account makes a direct bill in an Accounts-only company', r.ok && !Store.get('sales.invoice', r.data.id).sales_order_id, msg(r));
-const nDt = nInv();
 r = bill(chennai, two, {}, acct);
-check('without the right to make bills: refused', !r.ok && r.errors[0].code === 'no_access', r);
+check('the Accountant makes it too: no purchase here (Drop 22.1, sales.invoice.direct)', r.ok, msg(r));
+const nDt = nInv();
 
 // ---- stock on hand switched on: refused
 ok(api('parts.apply', { parts: { onhand: true }, reason: 'Stock on hand too' }, dt), 'onhand');
