@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-05';
+var HELP_VERSION = '2026-12-06';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -2886,7 +2886,10 @@ var HELP_TOPICS = [
     sum: 'Which parts of DigiTrans your company uses. Modules are switched on by DigiTrans after a study of your workflow.',
     steps: [['See your modules', 'Tap Modules. Each shows whether it is on.']],
     ifs: [
-      ['Products and parts', 'The Product card at the top shows which product your company has (Purchase desk, Sales, Accounts or Full system) and the parts it holds; screens of a part that is off are not shown to anyone. Only DigiTrans changes it: tap a product, or switch single parts (then the product shows as Custom), write why, then Update. Your Super admin sees the card without buttons.', ['modules:pt.update']]
+      ['Products and parts', 'The Product card at the top shows which product your company has (Purchase desk, Sales, Accounts or Full system) and the parts it holds; screens of a part that is off are not shown to anyone. Only DigiTrans changes it: tap a product, or switch single parts (then the product shows as Custom), write why, then Update. Your Super admin sees the card without buttons.', ['modules:pt.update']],
+      ['What each product shows', 'Purchase desk: requests, quotes, orders up to the approved order, vendors and their registers. Sales: customers, orders, bills, collection and stock to sell from. Accounts: books, bills, payments and returns, with direct sales bills. Full system: everything your modules allow. A product only hides screens: your books, edit log and approvals carry on underneath, and a hidden part never stops people who still work in a part that is on.', []],
+      ['Why you cannot change the parts', 'Your Super admin sees the Product card as text only. Only the DigiTrans account switches a product or a single part, after your workflow is studied, as with modules.', []],
+      ['Records of a part that is switched off', 'Nothing is deleted. The screens and their records are hidden while the part is off and come back, as they were, when it is switched on again.', []]
     ] },
 
   { id: 'edit_log', g: 'admin', tiles: ['edit_log'], icon: 'history', pages: ['editlog'], t: 'Edit log',
