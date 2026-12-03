@@ -1037,6 +1037,32 @@ function csvDownload(name, head, rows) {
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([String.fromCharCode(0xFEFF) + csv], { type: 'text/csv' })); a.download = name + '-' + isoDay(new Date()) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
 function csvBtn(fn) { return '<button class="btn ghost" onclick="' + fn + '">' + ms('download') + esc(T('action.csv', 'Download for Excel (CSV)')) + '</button>'; }
+/* Drop 22: Download menu (Excel in the browser from the rows on screen; PDF from the server only when asked). cols: [{label, kind}], rows: arrays. */
+function xlsxCell(c, v) {
+  if (v == null || v === '') return '';
+  if (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct') { var n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? String(v) : n; }
+  if (c.kind === 'date' || c.kind === 'datetime') { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(isoDay(v)); return m ? { t: 'n', v: Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 + 25569, z: 'dd-mm-yyyy' } : String(v); }
+  return String(v);
+}
+function xlsxDownload(name, cols, rows) {
+  withXlsx(function () {
+    var aoa = [cols.map(function (c) { return c.label; })].concat(rows.map(function (r) { return cols.map(function (c, i) { return xlsxCell(c, r[i]); }); }));
+    var ws = XLSX.utils.aoa_to_sheet(aoa), wb = XLSX.utils.book_new();
+    ws['!cols'] = cols.map(function (c) { return { wch: Math.max(10, Math.min(40, String(c.label).length + 2)) }; });
+    XLSX.utils.book_append_sheet(wb, ws, String(name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 30) || 'Sheet1');
+    XLSX.writeFile(wb, name + '-' + isoDay(new Date()) + '.xlsx');
+  });
+}
+function pdfSave(d) { var a = document.createElement('a'); a.href = d.dataUrl; a.download = d.name; document.body.appendChild(a); a.click(); a.remove(); }
+/** The one Download button: opens a small menu of Excel and PDF (pdf: a function, or null when the list has no PDF). */
+function exportMenu(key, name, cols, rows, pdf) {
+  S.exp = S.exp || {}; S.exp[key] = { name: name, cols: cols, rows: rows, pdf: pdf };
+  return '<span class="exwrap" style="position:relative"><button class="btn ghost" aria-haspopup="true" onclick="exportToggle(\'' + key + '\')">' + ms('download') + esc(T('action.export', 'Download')) + '</button>' +
+    '<span class="exmenu card" id="exm_' + key + '" hidden style="position:absolute;z-index:5;right:0;top:100%;display:flex;gap:6px;padding:6px"><button class="btn ghost" onclick="exportGo(\'' + key + '\',\'xlsx\')">' + ms('table_view') + esc(T('action.excel', 'Excel')) + '</button>' +
+    (pdf ? '<button class="btn ghost" onclick="exportGo(\'' + key + '\',\'pdf\')">' + ms('picture_as_pdf') + esc(T('action.pdf_report', 'PDF')) + '</button>' : '') + '</span></span>';
+}
+function exportToggle(key) { var m = $('#exm_' + key); if (m) m.hidden = !m.hidden; }
+function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else xlsxDownload(e.name, e.cols, e.rows); }
 function partiesCsv() { call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch, all: true }, function (rows) { csvDownload('parties', [T('field.name', 'Name'), T('field.legal_name', 'Legal name'), T('filter.customers', 'Customers'), T('filter.vendors', 'Vendors'), T('field.phone', 'Phone'), T('field.email', 'E-mail'), 'GSTIN', T('field.city', 'City'), T('field.country', 'Country')], rows.map(function (x) { return [x.name, x.legal || x.name, x.isCustomer ? 'yes' : '', x.isVendor ? 'yes' : '', x.phone, x.email, x.gstin, x.city, x.country || 'India']; })); }); }
 function itemsCsv() { call('items.list', { q: v('iq'), archived: !!S.iArch, all: true }, function (rows) { csvDownload('items', [T('field.item_code', 'Item code'), T('field.name', 'Name'), T('field.base_unit', 'Stock unit'), 'GST %', T('field.rate', 'Rate'), I('stock').caption, T('field.status', 'Status')], rows.map(function (i) { return [i.code, i.name, i.uom, i.gst, i.rate, i.stock, opt(i.status)]; })); }); }
 function stockCsv() { call('stock.list', { q: v('sq'), low: !!S.sLow, all: true }, function (rows) { csvDownload('stock', [T('field.item_code', 'Item code'), T('field.name', 'Name'), T('field.from_store', 'Store'), T('field.batch', 'Batch or lot'), T('field.expiry', 'Expiry'), T('field.on_hand', 'On hand'), T('field.reserved', 'Reserved'), T('field.available', 'Available'), T('field.unit', 'Unit'), T('field.value', 'Value')], rows.map(function (x) { return [x.code, x.item, x.location, x.batch || '', x.expiry ? isoDay(x.expiry) : '', x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; })); }); }
@@ -3804,7 +3830,8 @@ PAGES.registers = function () {
 function openRegister(id, item) { if (!S.regs) { call('registers.list', {}, function (d) { S.regs = d; openRegister(id, item); }); return; } var def = (S.regs && S.regs.registers || []).filter(function (r) { return r.id === id; })[0]; S.regF = def && def.filters ? { item: item || '' } : (S.regF && !S.regF.item ? S.regF : {}); S.regId = id; runRegister(); }
 function runRegister() {
   var f = S.regF;
-  call('registers.run', { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, item: f.item, loc: f.loc, cat: f.cat, days: f.days }, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
+  S.regP = { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, item: f.item, loc: f.loc, cat: f.cat, days: f.days };
+  call('registers.run', S.regP, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
 }
 /** The filters a register shows: the purchase ones (from, to, party, department), or those it lists (Drop 9.6 stock reports). */
 function regFilters(r, d, f) {
@@ -3840,16 +3867,12 @@ PAGES.register = function () {
   var r = S.reg, d = S.regs, f = S.regF;
   $('#app').innerHTML = bar(r.no + ' ' + r.title, 'summarize', true) + '<main><div class="card noprint">' + regFilters(r, d, f) +
     '<div class="row"><button class="btn grow" onclick="regApply()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
-    '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button><button class="btn ghost" onclick="regCsv()" aria-label="CSV">' + ms('download') + '</button></div></div>' +
+    '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button>' + exportMenu('reg', r.no + ' ' + r.title, r.columns, r.rows.map(function (x) { return r.columns.map(function (c) { return x[c.k]; }); }), regPdf) + '</div></div>' +
     '<div class="card"><span class="muted">' + esc(r.about) + ' · ' + fdate(r.from) + ' – ' + fdate(r.to) + ' · ' + r.count + (r.note ? ' · ' + esc(r.note) : '') + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr>' + r.columns.map(function (c) { return '<th' + (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? ' class="n"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     (r.rows.length ? r.rows.map(function (x) { return '<tr>' + r.columns.map(function (c) { return regCell(c, x); }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + r.columns.length + '" class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</td></tr>') +
     (r.columns.some(function (c) { return c.total != null; }) ? '<tr class="tot">' + r.columns.map(function (c, k) { return c.total != null ? '<td class="n"><b>' + money(c.total) + '</b></td>' : '<td>' + (k === 0 ? '<b>' + esc(T('field.total_short', 'Total')) + '</b>' : '') + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table></div></div></main>';
 };
-function regCsv() {
-  var r = S.reg, q = function (s) { s = s == null ? '' : String(s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  var csv = [r.columns.map(function (c) { return q(c.label); }).join(',')].concat(r.rows.map(function (x) { return r.columns.map(function (c) { var v = x[c.k]; return q(c.kind === 'date' && v ? isoDay(v) : v); }).join(','); })).join('\n');
-  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = r.no + ' ' + r.title + '.csv'; document.body.appendChild(a); a.click(); a.remove();
-}
+function regPdf() { call('registers.pdf', S.regP, pdfSave); }
 
 /* ---------------- checklists on an item ---------------- */
 function openChecklists(itemId) { call('checklists.get', { itemId: itemId }, function (d) { S.ckl = d; S.cklKind = S.cklKind || 'receiving'; S.cklEdit = null; go('checklists'); }); }
@@ -5252,7 +5275,7 @@ function soQuickCustomer() {
 var GATE_RX = /^\s*(save|send|submit|update|record|post|openingStock|receiveGoods|doFreight|doBounce|doDispose|runImport|applyModules|labReport|rfqQuote|poAmend\(|attAskGo|attMarkGo|vendorDoc|logArrival|labCollect|claimSettle|disputeNote|disputeResolve|confirmPaid|closeReview|doCheck|pbAct\('pbills\.release')/;
 var GATE_SEND_RX = /^\s*(send|submit)|\(\s*true\s*[,)]/;
 var GATE_READY_RX = /^\s*(sendDelivery|submitCount|sendJob|giveIssue|postWoIssue)/;          // these act on a proposal that is complete as shown
-var GATE_NAV_RX = /^\s*(open|go\(|back\(|closeModal|window\.print|viewDoc|print|load|regCsv|download|signOut|setLang|toast|decide|S\.\w+Filter|PAGES\.)/;
+var GATE_NAV_RX = /^\s*(open|go\(|back\(|closeModal|window\.print|viewDoc|print|load|download|signOut|setLang|toast|decide|S\.\w+Filter|PAGES\.)/;
 var GATE_FILTER_RX = /debounce|load|Filter|PAGES\./;
 S.dirty = {};
 function gateReset(page) {

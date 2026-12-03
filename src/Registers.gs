@@ -4,7 +4,8 @@
  */
 var REGISTER_ACTIONS = {
   'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
-  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] }
+  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
+  'registers.pdf': { fn: function (p, u) { return apiRegisterPdf_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] }
 };
 var REGISTERS_ = [
   ['10.01', 'po', 'Purchase order register', 'All orders with status, vendor, value and delivery date'],
@@ -91,6 +92,32 @@ function apiRegisterRun_(p, user) {
   (r.columns || []).forEach(function (c) { if (c.kind === 'money') c.total = Ledger.r2(r.rows.reduce(function (s, x) { return s + (Number(x[c.k]) || 0); }, 0)); });
   return r;
 }
+/**
+ * Drop 22 (task 8): a register as a PDF, asked for only when the person taps PDF. The same filters and the same checks as registers.run
+ * (the right, the parts), made on the document letterhead. Money columns are added up as on the screen.
+ */
+function apiRegisterPdf_(p, user) {
+  var r = apiRegisterRun_(p, user), cs = r.columns || [], sentence = function (v) { v = String(v).replace(/_/g, ' '); return v.charAt(0).toUpperCase() + v.slice(1); };
+  var cell = function (c, x) {
+    var v = x[c.k]; if (v === null || v === undefined || v === '') return '';
+    if (c.kind === 'money') return dtPdfN_(v);
+    if (c.kind === 'date') return dtPdfDate_(v);
+    if (c.kind === 'datetime') return dtPdfDate_(v) + ' ' + Utilities.formatDate(new Date(v), 'Asia/Kolkata', 'HH:mm');
+    if (c.kind === 'status') return sentence(v);
+    return v;
+  };
+  var filt = []; ['vendor', 'dept', 'status', 'item', 'loc', 'cat', 'days'].forEach(function (k) { if (p[k]) filt.push(['Filter ' + k, String(p[k])]); });
+  var m = { kind: 'register', title: r.title, no: r.no, date: new Date(), seller: dtPdfCo_(user.companyId, ''), sign: false, footer: '',
+    to: { label: 'Period', name: dtPdfDate_(r.from) + ' to ' + dtPdfDate_(r.to), address: r.about + (r.note ? ' - ' + r.note : '') },
+    meta: [['Rows', r.count]].concat(filt),
+    cols: cs.map(function (c) { return [c.label, c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? 'r' : 'l']; }),
+    rows: r.rows.map(function (x) { return cs.map(function (c) { return cell(c, x); }); }),
+    totals: cs.filter(function (c) { return c.total != null; }).map(function (c) { return [c.label, c.total]; }) };
+  m.file = (r.no + ' ' + r.title).replace(/[\/\:*?"<>|]+/g, '-') + '.pdf';
+  var b = dtPdfBlob_(m);
+  return { name: m.file, dataUrl: 'data:application/pdf;base64,' + Utilities.base64Encode(b.getBytes()) };
+}
+
 function C_(k, label, kind) { return { k: k, label: label, kind: kind || 'text' }; }
 function dtReqDept_(o) {
   var deps = {};

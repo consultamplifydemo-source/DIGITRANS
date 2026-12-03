@@ -22,7 +22,7 @@ process.on('beforeExit', async () => {
   });
   await p.goto('file://' + file); await p.evaluate(t => { sessionStorage.setItem('dt_token', t); }, tok); await p.goto('file://' + file); await p.waitForTimeout(900);
   const tiles = await p.evaluate(() => (S.me.tiles || []).map(t => ({ a: t.a, page: t.page })).filter(t => t.page));
-  const NAV = /^\s*(open\w*|go\(|back\(|closeModal|window\.print|print\w*|viewDoc|load\w*|regCsv|download\w*|signOut|setLang|toast|S\.\w+\s*=|PAGES\.|new\w*|edit\w*|add\w*|\w+Form\(|help\w*|scanOpen|pdf\w*|wkBtn|render\(|fsExcel|csv\w*|xls\w*|copy\w*|share\w*|wa\w*\(|call\(|this\.)/;
+  const NAV = /^\s*(open\w*|go\(|back\(|closeModal|window\.print|print\w*|viewDoc|load\w*|exportw*|download\w*|signOut|setLang|toast|S\.\w+\s*=|PAGES\.|new\w*|edit\w*|add\w*|\w+Form\(|help\w*|scanOpen|pdf\w*|wkBtn|render\(|fsExcel|csv\w*|xls\w*|copy\w*|share\w*|wa\w*\(|call\(|this\.)/;
   const found = [], seen = {};
   const screen = async (where, restore) => {
     const acts = await p.evaluate(nav => [...document.querySelectorAll('main button.btn, main button.mini')].filter(b => !b.disabled && b.offsetParent !== null)

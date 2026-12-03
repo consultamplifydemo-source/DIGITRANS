@@ -89,4 +89,23 @@ check('pass 5: the rows read from the file are saved: the date lands in the date
 const wrong = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wrong, XLSX.utils.aoa_to_sheet([['Name'], ['nothing here'], ['x']]), 'Data');
 box.toasts = []; box.read = null; vm.runInContext('readImport({ name: "w.xlsx", bytes: wbytes })', Object.assign(box, { wbytes: XLSX.write(wrong, { type: 'buffer', bookType: 'xlsx' }) }));
 check('pass 5: a file without the column keys in row 2 is turned away before anything is sent', !box.read && box.toasts.some(m => /Row 2/.test(m)), box.toasts);
+// Drop 22 task 8, pass 6: the register's Excel file (the page's own xlsxDownload): cells equal the rows, money and numbers are numbers, dates are dates
+{ box.isoDay = d => typeof d.toISOString === 'function' ? d.toISOString().slice(0, 10) : String(d).slice(0, 10); box.esc = x => String(x); box.ms = n => '[' + n + ']'; box.$ = () => null;
+vm.runInContext(fn('xlsxCell') + '\n' + fn('xlsxDownload') + '\n' + fn('exportMenu'), box);
+const cols = [{ label: 'Order', kind: 'text' }, { label: 'Date', kind: 'date' }, { label: 'Status', kind: 'status' }, { label: 'Received %', kind: 'pct' }, { label: 'Qty', kind: 'num' }, { label: 'Value', kind: 'money' }, { label: 'Note', kind: 'text' }];
+const data = [['PO/2026-27/0001', '2026-11-04', 'part_received', 62.5, 40, 1234567.5, '=SUM(A1)'], ['PO/2026-27/0002', '', 'approved', null, '', 0, 'नमस्ते']];
+box.out = null; vm.runInContext('xlsxDownload("10.01 Orders", COLS, DATA)', Object.assign(box, { COLS: cols, DATA: data }));
+check('pass 6: the register file is named <register>-<day>.xlsx', /^10\.01 Orders-\d{4}-\d\d-\d\d\.xlsx$/.test(box.out && box.out.name), box.out && box.out.name);
+const rw = XLSX.read(box.out.bytes, { type: 'buffer', cellNF: true }), ws = rw.Sheets[rw.SheetNames[0]];
+const cell = (r, c) => ws[XLSX.utils.encode_cell({ r, c })];
+check('pass 6: headings are the column labels', cols.every((c, j) => cell(0, j).v === c.label), cols.map((c, j) => cell(0, j).v));
+check('pass 6: text cells equal the rows (a formula-like text stays text)', cell(1, 0).v === 'PO/2026-27/0001' && cell(1, 6).t === 's' && cell(1, 6).v === '=SUM(A1)' && cell(2, 6).v === 'नमस्ते', [cell(1, 6)]);
+check('pass 6: money, quantity and percent are numbers', cell(1, 5).t === 'n' && cell(1, 5).v === 1234567.5 && cell(1, 4).t === 'n' && cell(1, 4).v === 40 && cell(1, 3).t === 'n' && cell(1, 3).v === 62.5 && cell(2, 5).t === 'n' && cell(2, 5).v === 0, [cell(1, 5), cell(1, 4)]);
+check('pass 6: a blank number or date stays blank', !cell(2, 3) || cell(2, 3).v === '' || cell(2, 3).t === 's' && cell(2, 3).v === '', cell(2, 3));
+const dc = cell(1, 1), dd = XLSX.SSF.parse_date_code(dc.v);
+check('pass 6: a date is a date cell (2026-11-04, dd-mm-yyyy)', dc.t === 'n' && dc.z === 'dd-mm-yyyy' && dd.y === 2026 && dd.m === 11 && dd.d === 4, dc);
+check('pass 6: the status goes in as its text', cell(1, 2).v === 'part_received', cell(1, 2));
+check('pass 6: the sheet holds nothing beyond the rows', XLSX.utils.decode_range(ws['!ref']).e.r === 2 && XLSX.utils.decode_range(ws['!ref']).e.c === 6, ws['!ref']);
+box.S.exp = null; box.S.reg = null; const menu = vm.runInContext('exportMenu("k", "n", COLS, DATA, function () {})', box), menu2 = vm.runInContext('exportMenu("k2", "n", COLS, DATA, null)', box);
+check('pass 6: one Download button with Excel and PDF in its menu (no PDF when the list has none)', /Download/.test(menu) && /Excel/.test(menu) && /PDF/.test(menu) && (menu.match(/<button/g) || []).length === 3 && !/PDF/.test(menu2), [menu.length, menu2.length]); }
 done();
