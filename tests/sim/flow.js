@@ -1,7 +1,7 @@
 require('./run.js'); // runs setup
 const G = global.__G;
 const fs = require('fs'), vm = require('vm');
-['Core.gs','Api.gs'].forEach(f => vm.runInThisContext(fs.readFileSync(__dirname + '/../../src/' + f, 'utf8')));
+['Core.gs','Api.gs','Parts.gs'].forEach(f => vm.runInThisContext(fs.readFileSync(__dirname + '/../../src/' + f, 'utf8')));
 const show = (n, r) => console.log(n, JSON.stringify(r).slice(0, 260));
 let r = api('auth.signIn', { login: 'digitrans.admin', secret: '111111' }); show('wrong pin', r);
 r = api('auth.signIn', { login: 'DigiTrans.Admin', secret: '246810' }); show('right pin', r);
