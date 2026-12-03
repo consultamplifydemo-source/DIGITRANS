@@ -84,7 +84,7 @@ var TILES = [
   { a: 'checks', p: 'wf.check_record.create', g: 'quality', page: 'checks' },
   { a: 'checklists', p: 'mdm.item_checklist.create', g: 'quality', page: 'checklistsAll' },
   { a: 'categories', any: ['mdm.item_category.create', 'mdm.item_category.edit'], g: 'masters', page: 'categories' },
-  { a: 'imports', p: 'cfg.import.run', g: 'masters', page: 'imports' },
+  { a: 'imports', p: 'cfg.import.run', g: 'masters', page: 'imports', test: function (u) { return u.can('cfg.import.run') && dtImportAny_(u); } },   // Drop 22: only when something can be imported
   { a: 'verify_parties', g: 'accounts', page: 'verifyParties', test: function (u) { return typeof dtMayVerify_ === 'function' ? dtMayVerify_(u) : u.can('mdm.party.verify'); } },   // Drop 17.5: Verify
   { a: 'employees', p: 'mdm.employee.view', g: 'hr', page: 'employees' },
   { a: 'org_chart', p: 'mdm.position.view', g: 'hr', page: 'orgChart' },
@@ -312,6 +312,7 @@ function api(action, payload, token) {
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
     if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
+    if (!spec.p && !spec.any && user.partsOff && typeof dtActionParts_ === 'function' && dtPartsAllOff_(user.partsOff, dtActionParts_(action))) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 22: an action that checks its rights inside, of a part that is off
     var run = function () { return dtStampTimes_(dtJsonSafe_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user))); };
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
     // Drop 22: a save from the page keeps the columns of parts that are off (Rules.check); never an Excel import or the scenario runner

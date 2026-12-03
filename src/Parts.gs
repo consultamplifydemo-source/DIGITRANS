@@ -36,8 +36,10 @@ var PRODUCTS_ = { desk: ['desk'], sales: ['sales', 'onhand'], accounts: ['accoun
 
 // Rule: a table with overrides takes only its overrides, never also its module's part.
 /** The parts a table belongs to ([] = CORE, always visible). A table named in any part's `tables` takes only those parts. */
+var CORE_TABLES_ = ['mdm.hsn_sac', 'mdm.tax_code', 'mdm.gst_state'];   // GST rates are CORE (design), though module C2 is in Accounts
 function dtPartsOfTable_(full) {
   var out = [], over = false, i;
+  if (CORE_TABLES_.indexOf(full) >= 0) return out;
   for (i = 0; i < PARTS_.length; i++) if (PARTS_[i].tables.indexOf(full) >= 0) { over = true; out.push(PARTS_[i].code); }
   if (over) return out;
   var mod = '';
@@ -121,3 +123,15 @@ function dtNoticeHidden_(user, n) {
   var bits = String(n.link || '').split('|');
   return bits.length === 3 && !!bits[1] && user.tableHidden(bits[1]);
 }
+// ---------------------------------------------------------------- actions that check their rights inside (Drop 22 task 10, pass 2)
+// An action with no p or any in its map decides who may call it in its own code, so the parts never reached it: an employee in a
+// Purchase desk company could still call att.punch or pay.mine directly. api() refuses such an action when every part it belongs
+// to is off. An action matching neither list belongs to no part (CORE: sign-in, notices, Help, My profile, the item save, PDFs).
+var ACTION_PARTS_ = [
+  [/^(att|leave|pay|loan|ot|rec|exit|rv|tr|wf|fb|sv|aw|jd)\./, ['people']],
+  [/^(petty|expclaims|bud)\./, ['accounts']], [/^comm\./, ['sales']], [/^talk\./, ['work']],
+  [/^grn\./, ['receiving']], [/^vendors\.status$/, ['desk']]
+];
+var ACTION_CORE_ = /^(me|auth\.\w+|user\.language|notices\.\w+|home\.layout|help\.\w+|profile\.\w+|employees\.doc(Add|Get)|nominees\.save|companies\.list|items\.save|pdf\.(info|get))$/;
+/** The parts of an action that checks its rights inside ([] = CORE). */
+function dtActionParts_(action) { for (var i = 0; i < ACTION_PARTS_.length; i++) if (ACTION_PARTS_[i][0].test(action)) return ACTION_PARTS_[i][1]; return []; }

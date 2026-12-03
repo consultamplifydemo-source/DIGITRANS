@@ -253,6 +253,13 @@ function dtImportSpec_(user) {
   };
 }
 
+// Drop 22: the right of each import kind (dtImportSpec_ reads lookups; the Import tile only asks whether any kind is open). drop22d checks it matches.
+var IMPORT_PERMS_ = { customers: 'mdm.customer.create', vendors: 'mdm.vendor.create', items: 'mdm.item.create', item_categories: 'mdm.item_category.create',
+  locations: 'mdm.location.create', branches: 'mdm.branch.create', opening_stock: 'mdm.item.edit', opening_dues: 'fin.open_item.view', fixed_assets: 'mdm.asset.create',
+  checklists: 'mdm.item_checklist.create', leads: 'sales.lead.create', open_orders: 'purchase.purchase_order.create', vendor_items: 'mdm.vendor.edit',
+  designations: 'mdm.designation.create', work_sites: 'mdm.work_site.create', positions: 'mdm.position.create', employees: 'mdm.employee.create' };
+function dtImportAny_(user) { return Object.keys(IMPORT_PERMS_).some(function (k) { return (k !== 'fixed_assets' || user.modules.X2) && user.can(IMPORT_PERMS_[k]); }); }
+
 function apiImportSpec_(p, user) {
   var spec = dtImportSpec_(user), out = {};
   Object.keys(spec).forEach(function (k) {

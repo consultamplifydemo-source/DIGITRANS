@@ -3630,8 +3630,11 @@ function apiHelp_(p, user) {
     if (ok) seen[t.id] = true; return ok;
   }).map(function (t) { return dtHelpSlim_(dtHelpTopicOut_(t, who, mine, tr)); });
   topics.forEach(function (t) { t.rel = t.rel.filter(function (r) { return seen[r]; }); });
+  if (user.partsOff && Object.keys(user.partsOff).length) { var fk = dtHelpFlowsFor_(user.partsOff, null).flows; topics.forEach(function (t) { if (t.flow && !fk[t.flow]) t.flow = ''; }); }
   var byId = {}; HELP_TOPICS.forEach(function (t) { byId[t.id] = t; });
-  var flows = HELP_FLOWS.map(function (f) {
+  var keep = dtHelpFlowsFor_(user.partsOff, byId);   // Drop 22: flowcharts and boxes of parts that are off are left out
+  var flows = HELP_FLOWS.filter(function (f) { return keep.flows[f.id]; }).map(function (f) {
+    f = { id: f.id, t: f.t, icon: f.icon, sum: f.sum, nodes: f.nodes.filter(function (n) { return !keep.drop[f.id + ':' + n[0]]; }), edges: f.edges.filter(function (e) { return !keep.drop[f.id + ':' + e[0]] && !keep.drop[f.id + ':' + e[1]]; }) };
     var ft = tr && tr.flows && tr.flows[f.id] || null, ed = tr && tr.edges || {};
     return { id: f.id, t: ft && ft.t || f.t, icon: f.icon, sum: ft && ft.sum || f.sum, edges: f.edges.map(function (e) { return e[2] && ed[e[2]] ? [e[0], e[1], ed[e[2]]].concat(e.slice(3)) : e; }),
       nodes: f.nodes.map(function (n) {
@@ -3643,6 +3646,46 @@ function apiHelp_(p, user) {
       }) };
   });
   return { version: HELP_VERSION, lang: user.lang || 'en', groups: dtHelpGroups_(tr), topics: topics, flows: flows, terms: dtHelpTerms_(user.lang, seen), howto: dtHelpHowto_(user.lang, seen) };
+}
+/**
+ * Drop 22 (pass 1 of task 10): the parts a topic belongs to, from its tiles (TILE_PARTS_, else the tables of the rights the tile
+ * asks); [] = CORE. An employee's own topic follows its tile's part.
+ */
+function dtHelpTopicParts_(t) {
+  if (!t || t.all) return [];
+  if (t.emp) return dtTilePart_(t.id);
+  var tl = {}; TILES.forEach(function (x) { tl[x.a] = x; });
+  var out = {}, core = false;
+  (t.tiles || []).forEach(function (a) {
+    var x = tl[a]; if (!x) return;
+    var ps = TILE_PARTS_[a] ? TILE_PARTS_[a].slice() : [];
+    if (!ps.length) (x.p ? [x.p] : x.any || []).forEach(function (c) { dtPartsOfTable_(String(c).split('.').slice(0, 2).join('.')).forEach(function (q) { if (ps.indexOf(q) < 0) ps.push(q); }); });
+    if (!ps.length) core = true; ps.forEach(function (q) { out[q] = true; });
+  });
+  return core ? [] : Object.keys(out);
+}
+/**
+ * Drop 22: the flowcharts a person with these parts off is shown. A flowchart whose start box is about a part that is off, or whose
+ * boxes are all about parts that are off, is left out; in the others the boxes of parts that are off (and links to flowcharts left
+ * out) go, with their arrows. Nothing off: every flowchart, as before. {flows: {id: true}, drop: {'flow:node': true}}
+ */
+function dtHelpFlowsFor_(off, byId) {
+  var all = {}, drop = {};
+  if (!off || !Object.keys(off).length) { HELP_FLOWS.forEach(function (f) { all[f.id] = true; }); return { flows: all, drop: drop }; }
+  if (!byId) { byId = {}; HELP_TOPICS.forEach(function (t) { byId[t.id] = t; }); }
+  var hid = {}, isHid = function (id) { if (!(id in hid)) hid[id] = dtPartsAllOff_(off, dtHelpTopicParts_(byId[id])); return hid[id]; };
+  var on = function (id) { var ps = dtHelpTopicParts_(byId[id]); return ps.length && !dtPartsAllOff_(off, ps); };
+  HELP_FLOWS.forEach(function (f) {
+    var tops = f.nodes.map(function (n) { return n[5]; }).filter(function (r) { return r && byId[r]; });
+    var start = f.nodes.filter(function (n) { return n[1] === 'start'; })[0];
+    var gone = (start && start[5] && byId[start[5]] && isHid(start[5])) || (tops.some(isHid) && !tops.some(on));
+    if (!gone) all[f.id] = true;
+  });
+  HELP_FLOWS.forEach(function (f) {
+    if (!all[f.id]) return;
+    f.nodes.forEach(function (n) { var r = n[5] || ''; if ((r.indexOf('flow:') === 0 && !all[r.slice(5)]) || (byId[r] && isHid(r))) drop[f.id + ':' + n[0]] = true; });
+  });
+  return { flows: all, drop: drop };
 }
 /** Drop 18.1: may this person open a topic (the guide's own rule). */
 // Drop 22: an employee's own topic follows its tile's part (off = the person's parts that are off); the lookup works because such a topic's id equals its tile's code (my_attendance, my_leave, my_pay, my_exit)

@@ -171,7 +171,7 @@ function apiRequestGet_(p, user) {
       var af = l.entered_uom ? dtUomFactor_(it, l.entered_uom) : null;
       return { id: l.id, item_id: l.item_id, item: it.name || l.description, kind: l.line_kind || 'catalogue', description: l.description || '', uom: l.uom_code, qty: dtNum_(l.qty), rate: dtNum_(l.estimated_rate), purpose: l.purpose, stocked: dtBool_(it.is_stocked),
         asUom: af ? l.entered_uom : '', asQty: af ? dtNum_(l.entered_qty) : null, asRate: af ? dtR4_(dtNum_(l.estimated_rate) * af) : null,
-        service: it.kind === 'service' || l.line_kind === 'service', toConfirm: dtServiceToConfirm_(l), confirmOn: dtServiceConfirmLine_(l),
+        service: it.kind === 'service' || l.line_kind === 'service', toConfirm: dtServiceToConfirm_(l), confirmOn: dtUserPartOn_(user, 'receiving') ? dtServiceConfirmLine_(l) : null,   // Drop 22: confirming a service makes a goods receipt (Receiving)
         available: avail[l.item_id], issued: dtNum_(l.issued_qty), ordered: dtNum_(l.ordered_qty), closed: dtNum_(l.closed_qty), toBuy: dtToBuy_(l) };
     }),
     quotes: quotes.map(function (q) {
@@ -644,8 +644,8 @@ function apiPoGet_(p, user) {
         request_line_id: l.request_line_id || '', contract: !!l.rate_contract_line_id, override: l.rate_override_reason || '', delivery: l.delivery_date || '', coa: dtBool_(l.coa_required), basis: l.service_basis || '', service: (items[l.item_id] || {}).kind === 'service',
         promised: typeof dtPoPromise_ === 'function' ? (dtPoPromise_(l.id) || {}).on || '' : '', promises: typeof dtPoPromises_ === 'function' ? dtPoPromises_(l.id) : [] };   // Drop 19.78
     }),
-    receipts: Store.find('purchase.goods_receipt', function (g) { return g.purchase_order_id === o.id; }).map(function (g) { return { id: g.id, no: g.grn_no, date: g.received_on, status: g.status }; }),
-    bills: Store.find('purchase.supplier_bill', function (b) { return b.purchase_order_id === o.id; }).map(function (b) { return { id: b.id, no: b.bill_no, vendorNo: b.vendor_bill_no, total: dtNum_(b.total_value), status: b.status }; }) };
+    receipts: user.tableHidden && user.tableHidden('purchase.goods_receipt') ? [] : Store.find('purchase.goods_receipt', function (g) { return g.purchase_order_id === o.id; }).map(function (g) { return { id: g.id, no: g.grn_no, date: g.received_on, status: g.status }; }),
+    bills: user.tableHidden && user.tableHidden('purchase.supplier_bill') ? [] : Store.find('purchase.supplier_bill', function (b) { return b.purchase_order_id === o.id; }).map(function (b) { return { id: b.id, no: b.bill_no, vendorNo: b.vendor_bill_no, total: dtNum_(b.total_value), status: b.status }; }) };
   return out;
 }
 
