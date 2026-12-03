@@ -19,6 +19,10 @@
     "topic": "hsn",
     "says": "from (its|that|the) (date|day)|notified"
   },
+  "quick": {
+    "topic": "quick_buy",
+    "says": "20 hours|review overdue|shops to register"
+  },
   "recovery": {
     "topic": "screens",
     "says": "cut off|finished by itself|completed later|interrupted"

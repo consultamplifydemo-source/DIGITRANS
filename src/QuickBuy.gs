@@ -12,6 +12,7 @@
  */
 var QUICK_ACTIONS = {
   'quick.list': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickList_(p, u); } },
+  'quick.get': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickGet_(p, u); } },   // task 8: the screen of one purchase
   'quick.approvers': { p: 'purchase.quick_purchase.create', fn: function (p, u) { return apiQuickApprovers_(p, u); } },
   'quick.save': { any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit'], fn: function (p, u) { return apiQuickSave_(p, u); } },
   'quick.withdraw': { p: 'purchase.quick_purchase.edit', fn: function (p, u) { return apiQuickWithdraw_(p, u); } },
@@ -29,7 +30,7 @@ var QUICK_ACTIONS = {
 /** One row of a list. */
 function dtQuickOut_(r) {
   return { id: r.id, qp_no: r.qp_no, kind: r.kind, status: r.status, buyer_user_id: r.buyer_user_id, buyer: dtUserName_(r.buyer_user_id),
-    entered_by: r.entered_by || '', approver_user_id: r.approver_user_id, approver: dtUserName_(r.approver_user_id), purpose_kind: r.purpose_kind, reason: r.reason || '',
+    entered_by: r.entered_by || '', entered: dtUserName_(r.entered_by), decision: r.decision || '', bill_date: r.bill_date ? dtYmd_(r.bill_date) : '', approver_user_id: r.approver_user_id, approver: dtUserName_(r.approver_user_id), purpose_kind: r.purpose_kind, reason: r.reason || '',
     vehicle: r.vehicle || '', est_amount: dtNum_(r.est_amount), amount: dtNum_(r.amount), paid_by: r.paid_by || '', late: dtBool_(r.late), blocked: dtBool_(r.blocked),
     bill_no: r.bill_no || '', shop_name: r.shop_name || '', review_due: r.review_due ? dtYmd_(r.review_due) : '', created_at: r.created_at,
     repay_way: r.repay_way || '', repaid: !!r.repaid_at, reviewed: !!r.reviewed_at, review_overdue: dtQuickReviewLate_(r, dtDay_()) };
@@ -42,7 +43,7 @@ function dtQuickOut_(r) {
  */
 function apiQuickList_(p, user) {
   p = p || {};
-  if (p.review) return { rows: dtQuickToReview_(user).map(dtQuickOut_) };
+  if (p.review) return { rows: dtQuickToReview_(user).map(dtQuickOut_), can: dtQuickCan_(user) };
   var all = !p.mine && user.can('purchase.quick_purchase.approve'), store = !p.mine && user.can('purchase.quick_purchase.store'), acct = !p.mine && user.can('purchase.quick_purchase.account');
   var rows = Store.find('purchase.quick_purchase', function (r) {
     if (r.company_id !== user.companyId || r.deleted_at) return false;
@@ -54,7 +55,7 @@ function apiQuickList_(p, user) {
     return r.approver_user_id === user.id || (store && r.status === 'bought') || (acct && (r.status === 'stored' || (r.status === 'accounted' && r.paid_by === 'employee' && !r.repay_way)));
   });
   rows.sort(function (a, b) { return String(b.qp_no).localeCompare(String(a.qp_no)); });
-  return { rows: rows.slice(0, 500).map(dtQuickOut_) };
+  return { rows: rows.slice(0, 500).map(dtQuickOut_), can: dtQuickCan_(user) };
 }
 
 // ---------------------------------------------------------------- Task 2: raising and approving
@@ -105,7 +106,9 @@ function dtQuickApproverList_(user, buyerId) {
 function apiQuickApprovers_(p, user) {
   var buyerId = p.buyerId || user.id, b = Store.get('mdm.user', buyerId);
   if (!b || b.status !== 'active') throw new DtError('not_found', 'Not found');
-  return { rows: dtQuickApproverList_(user, buyerId) };
+  var out = { rows: dtQuickApproverList_(user, buyerId) };
+  if (p.form) Object.assign(out, dtQuickFormLookups_(user));   // task 8: what the form offers
+  return out;
 }
 /** The key of an item for the repeat rule: its id, else its words in lower case with only letters and digits ("Tarpaulin 10 x 12" = "tarpaulin10x12"). */
 function dtQuickItemKey_(line) {
@@ -267,7 +270,7 @@ var QUICK_SOURCE_ = {
   link: 'quick',
   view: function (r, user) {
     var q = Store.get('purchase.quick_purchase', r.source_id) || {}, items = dtItemsById_();
-    return { icon: 'bolt', order: { id: q.id, no: q.qp_no, customer: dtUserName_(q.buyer_user_id), total: dtNum_(q.est_amount), status: q.status },
+    return { icon: 'bolt', quick: q.kind, order: { id: q.id, no: q.qp_no, customer: dtUserName_(q.buyer_user_id), total: dtNum_(q.est_amount), status: q.status },
       reason: [q.kind === 'emergency' ? 'Emergency: bought without waiting' : 'Spot: buys after your approval', dtOptLabel_(q.purpose_kind), q.reason, q.vehicle,
         q.entered_by ? 'Entered by ' + dtUserName_(q.entered_by) : '', q.stock_reason ? dtOptLabel_(q.stock_reason) + (q.stock_note ? ': ' + q.stock_note : '') : ''].filter(Boolean).join(' · ') || null,
       lines: dtQuickLines_(q.id).map(function (l) { return { item: (items[l.item_id] || {}).name || l.description, qty: dtNum_(l.qty), list: dtNum_(l.est_rate), pct: 0, net: Ledger.r2(dtNum_(l.qty) * dtNum_(l.est_rate)) }; }) };
@@ -908,4 +911,94 @@ function dtQuickShopsNightly_(user) {
     });
   });
   return todo.length;
+}
+
+// ---------------------------------------------------------------- Task 8: what the screens need
+/** What the person may do on the Spot or emergency buy screen: raise, see all (Purchase), the store entry, Accounts, shops to register, lift a block. */
+function dtQuickCan_(user) {
+  return { raise: user.can('purchase.quick_purchase.create'), all: user.can('purchase.quick_purchase.approve'), store: user.can('purchase.quick_purchase.store'),
+    account: user.can('purchase.quick_purchase.account'), shops: user.can('mdm.vendor.review') || user.can('purchase.quick_purchase.approve'),
+    unblock: user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
+    blocked: (function () { var b = dtQuickBlocked_(user.id); return b ? b.qp_no : ''; })(), approve: dtQuickWaiting_(user),
+    review: user.can('purchase.quick_purchase.review') ? dtQuickToReview_(user).length : 0 };
+}
+/** How many spot or emergency purchases wait for this person's decision in Approvals (the Approvals tile shows for them). */
+function dtQuickWaiting_(user) {
+  if (!Config.has('purchase.quick_purchase')) return 0;
+  return Store.find('wf.approval_step', function (s) {
+    if (s.assignee_user_id !== user.id || s.decision) return false;
+    var r = Store.get('wf.approval_request', s.approval_request_id);
+    return !!r && r.source_table === 'purchase.quick_purchase' && ['submitted', 'in_review'].indexOf(r.status) >= 0;
+  }).length;
+}
+/** The GST rates in force on a day (for a free-text line of a bill): [{rate, name}], 0 % (nil rated) first. */
+function dtQuickGstRates_(date) {
+  var d = dtDay_(date), seen = {}, out = [];
+  Store.find('mdm.tax_code', function (t) { return (t.kind === 'gst' || t.kind === 'gst_nil') && !t.deleted_at && (!t.valid_from || dtDay_(t.valid_from) <= d) && (!t.valid_to || dtDay_(t.valid_to) >= d); })
+    .forEach(function (t) { var r = dtNum_(t.gst_rate); if (!seen[r]) { seen[r] = true; out.push({ rate: r, name: r + ' %' }); } });
+  return out.sort(function (a, b) { return a.rate - b.rate; });
+}
+/** The people of the company who may raise one (an emergency entered for someone else; the store's holder). [{id, name}] */
+function dtQuickPeople_(user) {
+  return dtUsersWith_(user, 'purchase.quick_purchase.create').map(function (u) { return { id: u.id, name: u.display_name }; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+}
+/** The items of the company to pick from: [{id, name, uom, stocked}]. */
+function dtQuickItems_(user) {
+  return Store.find('mdm.item', function (i) { return i.company_id === user.companyId && !i.deleted_at && i.status !== 'inactive'; })
+    .map(function (i) { return { id: i.id, name: i.name, uom: i.base_uom || 'NOS', stocked: dtBool_(i.is_stocked) }; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+}
+/** quick.approvers {form: true}: what the new purchase form offers: purposes (refused ones apart), the caps, the people and the items. */
+function dtQuickFormLookups_(user) {
+  var refused = dtQuickCodes_(user, 'quick.refused_kinds', 'fuel,ev_charging');
+  return { kinds: dtQuickCodes_(user, 'quick.kinds', 'repair,gift,safety,other').filter(function (k) { return refused.indexOf(k) < 0; }), refused: refused,
+    caps: { spot: dtQuickCap_(user, 'spot'), emergency: dtQuickCap_(user, 'emergency') }, companyPaysAbove: dtPSetting_(user, 'quick.company_pays_above', 10000),
+    billHours: dtPSetting_(user, 'quick.bill_hours', 24), stockReasons: QUICK_STOCK_REASONS_, people: dtQuickPeople_(user), items: dtQuickItems_(user), me: user.id,
+    blocked: (function () { var b = dtQuickBlocked_(user.id); return b ? b.qp_no : ''; })() };
+}
+/**
+ * quick.get {id} → the purchase with its lines, its bill photos, what this person may do on it (`can`) and the lookups those need:
+ * decide (their own approval step), bill (with the GST rates in force), withdraw, unblock, review, store (people and items), account
+ * and repay (bank and cash accounts), take back (the stores).
+ */
+function apiQuickGet_(p, user) {
+  var q = Store.get('purchase.quick_purchase', p.id);
+  if (!q || q.company_id !== user.companyId || q.deleted_at || !dtQuickSees_(user, q)) throw new DtError('not_found', 'Not found');
+  var o = dtQuickOut_(q), mine = q.buyer_user_id === user.id || q.entered_by === user.id, items = dtItemsById_();
+  var files = []; try { files = JSON.parse(q.bill_files || '[]'); } catch (e) { files = []; }
+  Object.assign(o, { version: q.version, shop_phone: q.shop_phone || '', shop_gstin: q.shop_gstin || '', tax_invoice: dtBool_(q.tax_invoice), gst_amount: dtNum_(q.gst_amount),
+    stock_reason: q.stock_reason || '', stock_note: q.stock_note || '', decision_note: q.decision_note || '', approved_at: q.approved_at || '', review_note: q.review_note || '',
+    reviewer: dtUserName_(q.reviewed_by), reviewed_at: q.reviewed_at || '', unblocker: dtUserName_(q.unblocked_by), unblock_reason: q.unblock_reason || '', gate_ref: q.gate_ref || '',
+    account_note: q.account_note || '', repay_reason: q.repay_reason || '', repaid_at: q.repaid_at || '', bill_entered_at: q.bill_entered_at || '',
+    files: files.map(function (f) { return { fileId: f.fileId, name: f.name }; }) });
+  var lines = dtQuickLines_(q.id).map(function (l) {
+    var it = items[l.item_id] || null;
+    return { id: l.id, item_id: l.item_id || '', item: it ? it.name : '', description: l.description || (it ? it.name : ''), uom_code: l.uom_code, qty: dtNum_(l.qty), est_rate: dtNum_(l.est_rate),
+      rate: l.rate === '' || l.rate == null ? '' : dtNum_(l.rate), gst_rate: l.gst_rate === '' || l.gst_rate == null ? '' : dtNum_(l.gst_rate), serials: l.serials || '', outcome: l.outcome || '',
+      holder: dtUserName_(l.holder_user_id), stocked: !!(it && dtBool_(it.is_stocked)), taken_back: !!l.taken_back_at, cost: l.cost === '' || l.cost == null ? '' : dtNum_(l.cost) };
+  });
+  var step = Store.find('wf.approval_step', function (s) {
+    if (s.assignee_user_id !== user.id || s.decision) return false;
+    var r = Store.get('wf.approval_request', s.approval_request_id);
+    return !!r && r.source_table === 'purchase.quick_purchase' && r.source_id === q.id && ['submitted', 'in_review'].indexOf(r.status) >= 0;
+  })[0];
+  var spot = q.kind === 'spot', st = q.status, other = !mine;
+  var can = {
+    decide: step ? { stepId: step.id, version: step.version } : null,
+    bill: (mine || q.approver_user_id === user.id) && (spot ? st === 'approved' : st === 'asked'),
+    withdraw: mine && ['asked', 'approved'].indexOf(st) >= 0,
+    unblock: dtBool_(q.blocked) && user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
+    review: q.kind === 'emergency' && !q.reviewed_at && !!q.bill_entered_at && QUICK_REVIEWABLE_.indexOf(st) >= 0 && q.buyer_user_id !== user.id && dtQuickReviewers_(user, q).indexOf(user.id) >= 0,
+    store: user.can('purchase.quick_purchase.store') && st === 'bought' && other,
+    account: user.can('purchase.quick_purchase.account') && st === 'stored' && other,
+    repay: user.can('purchase.quick_purchase.account') && other && q.paid_by === 'employee' && ['accounted', 'closed'].indexOf(st) >= 0 && !q.repay_way && !q.repaid_at,
+    takeBack: user.can('purchase.quick_purchase.store') && ['accounted', 'closed'].indexOf(st) >= 0 && lines.some(function (l) { return l.outcome === 'issued' && !l.taken_back && l.item_id && l.stocked; })
+  };
+  var out = { q: o, lines: lines, can: can };
+  if (can.bill) { out.gstRates = dtQuickGstRates_(new Date()); out.companyPaysAbove = dtPSetting_(user, 'quick.company_pays_above', 10000); }
+  if (can.store) { out.people = dtQuickPeople_(user); out.items = dtQuickItems_(user); }
+  if (can.account || can.repay) out.banks = Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId && !b.deleted_at && b.ledger_id; })
+    .map(function (b) { var l = Store.get('mdm.ledger', b.ledger_id) || {}; return { id: b.id, name: l.name || b.bank_name, cash: b.account_kind === 'cash' }; });
+  if (can.takeBack) out.locs = Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock) && l.status !== 'inactive' && Stock.usable(l); }).map(function (l) { return { id: l.id, name: l.name }; });
+  if (can.review) out.people = out.people || dtQuickPeople_(user);
+  return out;
 }

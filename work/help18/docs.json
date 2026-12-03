@@ -80,6 +80,7 @@
  "purchase.purchase_order": "buy",
  "purchase.purchase_request": "request",
  "purchase.quality_claim": "claims",
+ "purchase.quick_purchase": "quick_buy",
  "purchase.rfq": "rfq",
  "purchase.stock_adjustment": "count",
  "purchase.stock_count": "count",

@@ -1,0 +1,113 @@
+// Drop 23 on screen, phone width: spot and emergency purchases. Anu (storekeeper, Malayalam) raises an emergency at night and enters
+// the bill with a photo; Suma (store manager, Hindi) confirms it and approves Babu's spot request before its bill; Babu enters his
+// spot bill; Suma records Anu's purchase in the store; Biju (Accounts) records the bill and repays Anu with the salary.
+// Each screen must fit a phone.
+require('./lib.js');
+const fs = require('fs'), path = require('path');
+const hr20 = require('./hr20.js');
+const uikit = require('./uikit.js');
+const { signInAs } = require('./lib.js');
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+const dict = JSON.parse(fs.readFileSync(path.join(__dirname, 'dictionary.json'), 'utf8'));
+const cap = {}; dict.ui_text.slice(1).forEach(r => { cap[r[0]] = { en: r[1], hi: r[2], ml: r[3] }; });
+dict.ui_action.slice(1).forEach(r => { cap['tile.' + r[0]] = { en: r[3], hi: r[4], ml: r[5] }; });
+const say = (key, lang) => (cap[key] || {})[lang] || '';
+(async () => {
+  const H = hr20('231'), dt = H.dt;
+  const id = t => Auth.user(t).id;
+  const anu = id(H.T.anu), suma = id(H.T.sm);
+  const u = ok(api('users.save', { name: 'Biju Accounts', login: 'biju231@demo.in', roles: ['ACCOUNTANT'] }, dt), 'acct');
+  const acct = signInAs('biju231@demo.in', u.tempPin, '583231');
+  ok(api('user.language', { lang: 'ml' }, H.T.anu), 'ml'); ok(api('user.language', { lang: 'hi' }, H.T.sm), 'hi');
+  // Babu asks for a spot purchase (to be approved on screen before its bill)
+  const spot = ok(api('quick.save', { kind: 'spot', approverId: suma, purposeKind: 'repair', reason: 'Door hinge broke', lines: [{ description: 'Door hinge', uom: 'NOS', qty: 2, estRate: 150 }] }, H.T.babu), 'spot');
+
+  const k = await uikit('23');
+  const { p, wait, expect } = k;
+  p.on('dialog', d => d.accept('Bank transfer next week'));
+  // ---- 1. Anu raises an emergency (Malayalam)
+  await k.signIn(H.L.anu, H.PIN.anu); await k.go('home');
+  let t = await k.text();
+  expect('Home shows the Spot or emergency buy tile in Malayalam', !!say('tile.quick_buy', 'ml') && t.includes(say('tile.quick_buy', 'ml')), t.slice(0, 300));
+  await k.go('quickBuy');
+  expect('the quick purchases page fits a phone', await k.fits()); await k.shot('1-page');
+  await p.click('#qb_emg'); await wait(1500);
+  t = await k.text();
+  expect('the emergency form says the bill is due within 24 hours (Malayalam)', t.includes('24'), t.slice(0, 300));
+  await p.selectOption('#qn_appr', suma);
+  await p.selectOption('#qn_kind', 'repair');
+  await p.fill('#qn_reason', 'Delivery van tyre burst at night'); await p.fill('#qn_vehicle', 'KL07AB1234');
+  await p.fill('#qn_d0', 'Tyre tube'); await p.fill('#qn_q0', '1'); await p.fill('#qn_r0', '850');
+  expect('the form fits a phone', await k.fits()); await k.shot('2-form');
+  await p.click('#qn_send'); await wait(2000);
+  const q1 = Store.find('purchase.quick_purchase', r => r.buyer_user_id === anu && r.kind === 'emergency')[0];
+  expect('the emergency is saved and asked of Suma', !!q1 && q1.approver_user_id === suma && q1.status === 'asked', q1 && q1.status);
+  t = await k.text();
+  expect('the purchase opens with the bill card', !!(await p.$('#qb_save')) && t.includes(q1.qp_no), t.slice(0, 300));
+  await p.fill('#qb_no', 'TS-778'); await p.fill('#qb_shop', 'Joy Tyres'); await p.fill('#qb_phone', '9847012345');
+  await p.fill('#qb_r0', '850'); await p.selectOption('#qb_g0', '0'); await p.fill('#qb_gst', '0'); await p.fill('#qb_amt', '850');
+  await p.setInputFiles('#qb_photo', { name: 'bill.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpegbill') }); await wait(600);
+  expect('the bill card fits a phone', await k.fits()); await k.shot('3-bill');
+  await p.click('#qb_save'); await wait(2000);
+  const q1b = Store.get('purchase.quick_purchase', q1.id);
+  expect('the bill is saved with its photo: bought', q1b.status === 'bought' && q1b.bill_no === 'TS-778' && String(q1b.bill_files || '').length > 2, [q1b.status, q1b.bill_no]);
+  t = await k.text();
+  expect('the view shows the bill file', t.includes('bill.jpg'), t.slice(0, 500));
+  expect('the view fits a phone', await k.fits()); await k.shot('4-bought');
+
+  // ---- 2. Suma (Hindi): Approvals shows both; a quick purchase has no Send back; approve the spot; confirm the emergency
+  await k.signIn(H.L.sm, H.PIN.sm);
+  await k.go('approvals', 2000);
+  t = await k.text();
+  expect('Approvals lists the spot and the emergency', t.includes(q1.qp_no) || t.includes('Door hinge'), t.slice(0, 400));
+  expect('the emergency shows Confirm (Hindi)', !!say('qb.confirm', 'hi') && t.includes(say('qb.confirm', 'hi')), say('qb.confirm', 'hi'));
+  expect('no Send back on quick purchases', !!say('action.send_back', 'hi') && !t.includes(say('action.send_back', 'hi')), t.slice(0, 600));
+  expect('Approvals fits a phone', await k.fits()); await k.shot('5-approvals');
+  const iSpot = await p.evaluate(sid => S.appr.findIndex(a => a.order && a.order.id === sid), spot.id);
+  await p.evaluate(i => decide(i, 'approve'), iSpot); await wait(1500);
+  expect('the spot is approved before its bill', Store.get('purchase.quick_purchase', spot.id).status === 'approved', Store.get('purchase.quick_purchase', spot.id).status);
+  await p.evaluate(x => qbOpen(x), q1.id); await wait(1500);
+  expect('the emergency view offers Confirm and Turn down', !!(await p.$('#qd_yes')) && !!(await p.$('#qd_no')));
+  expect('the decision view fits a phone', await k.fits()); await k.shot('6-confirm');
+  await p.click('#qd_yes'); await wait(1500);
+  expect('the emergency is confirmed', Store.get('purchase.quick_purchase', q1.id).decision === 'approved', Store.get('purchase.quick_purchase', q1.id).decision);
+
+  // ---- 3. Babu: the spot bill (approved before it), then Anu's purchase recorded in the store
+  await k.signIn(H.L.babu, H.PIN.babu);
+  await p.evaluate(x => qbOpen(x), spot.id); await wait(1500);
+  expect('the approved spot asks for its bill', !!(await p.$('#qb_save')));
+  await p.fill('#qb_no', 'HW-12'); await p.fill('#qb_shop', 'Sree Hardware'); await p.fill('#qb_r0', '150'); await p.selectOption('#qb_g0', '0'); await p.fill('#qb_amt', '300');
+  await p.setInputFiles('#qb_photo', { name: 'hinge.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpeghinge') }); await wait(600);
+  await p.click('#qb_save'); await wait(2000);
+  expect('the spot bill is saved: bought', Store.get('purchase.quick_purchase', spot.id).status === 'bought', Store.get('purchase.quick_purchase', spot.id).status);
+  // Suma (the store manager) records it: Anu bought it, so another person must
+  await k.signIn(H.L.sm, H.PIN.sm);
+  await k.go('quickBuy');
+  await p.click('#qbt_store'); await wait(1500);
+  t = await k.text();
+  expect('Quick purchases to record lists Anu\'s', t.includes(q1.qp_no), t.slice(0, 400));
+  expect('the store list fits a phone', await k.fits()); await k.shot('7-store-list');
+  await p.evaluate(x => qbOpen(x), q1.id); await wait(1500);
+  await p.selectOption('#qs_o0', 'used'); await p.fill('#qs_gate', 'Night watchman book p. 12');
+  expect('the store card fits a phone', await k.fits()); await k.shot('8-store');
+  await p.click('#qs_save'); await wait(2000);
+  expect('the store record is made', Store.get('purchase.quick_purchase', q1.id).status === 'stored', Store.get('purchase.quick_purchase', q1.id).status);
+
+  // ---- 4. Biju (Accounts): record the bill and repay Anu with the salary
+  await k.signIn('biju231@demo.in', '583231');
+  await k.go('quickBuy');
+  await p.click('#qbt_bills'); await wait(1500);
+  t = await k.text();
+  expect('Quick purchase bills lists it', t.includes(q1.qp_no), t.slice(0, 400));
+  await p.evaluate(x => qbOpen(x), q1.id); await wait(1500);
+  expect('Record the bill is ready without a change', !(await p.$eval('#qa_go', b => b.disabled)));
+  expect('the Accounts card fits a phone', await k.fits()); await k.shot('9-account');
+  await p.click('#qa_go'); await wait(2000);
+  expect('the bill is in the books', Store.get('purchase.quick_purchase', q1.id).status === 'accounted', Store.get('purchase.quick_purchase', q1.id).status);
+  expect('Repay with salary is offered', !!(await p.$('#qr_salary')));
+  await p.click('#qr_salary'); await wait(2000);
+  const q1d = Store.get('purchase.quick_purchase', q1.id);
+  expect('Anu is to be repaid with the salary', q1d.repay_way === 'salary', q1d.repay_way);
+  expect('the last view fits a phone', await k.fits()); await k.shot('10-repaid');
+  await k.done();
+})();

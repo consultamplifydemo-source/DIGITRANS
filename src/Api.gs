@@ -67,7 +67,7 @@ var TILES = [
   { a: 'labels', p: 'mdm.location.label', mod: 'X1', g: 'stores', page: 'labels' },
   { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'storesDash' },
   { a: 'env_log', any: ['purchase.environment_reading.create', 'purchase.environment_reading.view'], mod: 'X1', g: 'stores', page: 'envLog', test: function (u) { return typeof dtEnvTile_ === 'function' && dtEnvTile_(u); } },
-  { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || (typeof dtDxDecider_ === 'function' && dtDxDecider_(u)); }, g: 'top', page: 'approvals' },
+  { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || (typeof dtDxDecider_ === 'function' && dtDxDecider_(u)) || (typeof dtQuickWaiting_ === 'function' && dtQuickWaiting_(u) > 0); }, g: 'top', page: 'approvals' },   // Drop 23: a senior named on a spot or emergency purchase
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
   { a: 'hsn', p: 'mdm.item.tax.edit', g: 'masters', page: 'hsn' },
   { a: 'settings', any: ['cfg.settings.edit', 'mdm.authority_rule.edit'], g: 'admin', page: 'settings' },
@@ -167,6 +167,7 @@ var TILES = [
   { a: 'bank_recon', p: 'fin.bank_statement.view', g: 'accounts', page: 'bankRecon' },   // Drop 10.4
   { a: 'cheques', any: ['fin.pdc.create', 'fin.pdc.view'], g: 'accounts', page: 'cheques', test: function (u) { return u.can('fin.pdc.view') && (u.can('fin.receipt.view') || u.can('fin.payment.view')); } },
   { a: 'finals', p: 'fin.statement.view', g: 'accounts', page: 'finals' },   // Drop 10.3
+  { a: 'quick_buy', p: 'purchase.quick_purchase.create', g: 'mywork', page: 'quickBuy' },   // Drop 23: spot and emergency purchases (hidden with the Purchase desk)
   { a: 'exp_claims', test: function (u) { return typeof dtEclTile_ === 'function' && dtEclTile_(u); }, g: 'mywork', page: 'expClaims' },   // Drop 10.2.1
   { a: 'group_balances', p: 'fin.ic_settlement.view', g: 'accounts', page: 'groupBalances', test: function (u) { return u.can('fin.ic_settlement.view') && Store.all('mdm.company').length > 1; } },
   { a: 'group_report', p: 'mdm.group.view', g: 'reports', page: 'groupReport', test: function (u) { return u.can('mdm.group.view') && Store.all('mdm.company').length > 1; } }
@@ -180,7 +181,7 @@ var TILES = [
 var TILE_PARTS_ = { putaway: ['stores'], adjustments: ['stores'], add_stock: ['onhand'], batches: ['stores'], env_log: ['stores'], serials: ['stores'],
   team_attendance: ['people'], overtime: ['people'], recruitment: ['people'], exits: ['people'], training: ['people'], workforce: ['people'],
   feedback: ['people'], reviews: ['people'], my_attendance: ['people'], my_leave: ['people'], my_pay: ['people'], my_exit: ['people'],
-  petty_cash: ['accounts'], forex: ['accounts'], budgets: ['accounts'], exp_claims: ['accounts'], commission: ['sales'] };
+  quick_buy: ['desk'], petty_cash: ['accounts'], forex: ['accounts'], budgets: ['accounts'], exp_claims: ['accounts'], commission: ['sales'] };
 function dtTilePart_(a) { return TILE_PARTS_[a] || []; }
 /** The tiles a person has (also used by `me`). */
 function dtMyTiles_(user, emp) {

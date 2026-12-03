@@ -802,4 +802,14 @@ ok(api('parts.apply', { product: 'full', reason: 'back to all' }, dt), 'full pro
   { const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('integrity check after the old tracks', ic.issues === 0, ic); }
 }
 
+// ---- task 8: the tile shows for everyone who can raise, and goes with the Purchase desk part
+{
+  const tilesOf = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
+  check('task 8: the Spot or emergency buy tile shows for an employee who can raise', tilesOf(H.T.babu).indexOf('quick_buy') >= 0, tilesOf(H.T.babu));
+  ok(api('parts.apply', { product: 'sales', reason: 'test' }, dt), 'sales only');
+  check('task 8: the tile goes with the Purchase desk part off', tilesOf(H.T.babu).indexOf('quick_buy') < 0, tilesOf(H.T.babu));
+  ok(api('parts.apply', { product: 'full', reason: 'test' }, dt), 'full again');
+  check('task 8: and comes back with it', tilesOf(H.T.babu).indexOf('quick_buy') >= 0);
+}
+
 done();
