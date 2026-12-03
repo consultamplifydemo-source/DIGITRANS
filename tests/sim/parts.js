@@ -30,4 +30,8 @@ const all = PRODUCTS_.full;
 const offBut = keep => { const o = {}; all.forEach(c => { if (keep.indexOf(c) < 0) o[c] = true; }); return o; };
 check('registers visible in Purchase desk', dtTableHidden_(offBut(['desk']), 'purchase.registers') === false);
 check('registers hidden in Sales product', dtTableHidden_(offBut(['sales', 'onhand']), 'purchase.registers') === true);
+['mdm.customer', 'mdm.credit_group', 'mdm.vendor'].forEach(t => check(t + ' visible with only accounts on', dtTableHidden_(offBut(['accounts']), t) === false));
+check('mdm.customer and mdm.credit_group stay in sales', has('mdm.customer', 'sales') && has('mdm.credit_group', 'sales'));
+check('mdm.vendor stays in desk', has('mdm.vendor', 'desk'));
+check('mdm.vendor hidden with only sales and onhand on', dtTableHidden_(offBut(['sales', 'onhand']), 'mdm.vendor') === true);
 done();

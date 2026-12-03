@@ -3,7 +3,7 @@
 // a table may be in several parts and is hidden only when every one of them is off. CORE and C12 tables belong to no part.
 // Constants and functions only: Apps Script loads the files in name order (tests/sim/loadorder.js).
 var PARTS_ = [
-  { code: 'desk', modules: ['C4', 'X9'], tables: ['purchase.registers'], cols: {} },
+  { code: 'desk', modules: ['C4', 'X9'], tables: ['purchase.registers', 'mdm.vendor'], cols: {} },
   { code: 'receiving', modules: ['QC'], tables: ['purchase.goods_receipt', 'purchase.grn_line', 'purchase.gate_entry', 'purchase.return_note', 'purchase.return_note_line',
       'purchase.quality_claim', 'purchase.bill_dispute', 'purchase.dispute_note', 'purchase.registers'], cols: {} },
   { code: 'bills', modules: ['JOB'], tables: ['purchase.supplier_bill', 'purchase.ic_bill', 'purchase.vendor_invoice', 'purchase.bill_line', 'purchase.debit_note',
@@ -14,9 +14,10 @@ var PARTS_ = [
   { code: 'onhand', modules: [], tables: ['purchase.stock_balance', 'purchase.stock_ledger', 'purchase.inventory_adjustment', 'purchase.inventory_adjustment_line'], cols: {} },
   { code: 'sales', modules: ['C3', 'C9', 'X10', 'X4', 'POS', 'COM', 'DMS', 'LOY', 'ECM', 'MKP', 'SUB', 'X6'], tables: ['sales.invoice', 'sales.invoice_line',
       'sales.credit_note', 'sales.credit_note_line', 'fin.receipt', 'fin.allocation', 'fin.refund_voucher', 'sales.delivery', 'sales.delivery_line',
-      'sales.return_disposition'], cols: {} },
+      'sales.return_disposition', 'mdm.customer', 'mdm.credit_group'], cols: {} },
   { code: 'accounts', modules: ['C1', 'C2', 'C5', 'C6', 'C10', 'X2', 'X7', 'EXIM', 'LOAN', 'FUND'], tables: ['sales.invoice', 'sales.invoice_line', 'sales.credit_note',
-      'sales.credit_note_line', 'fin.receipt', 'fin.allocation', 'fin.refund_voucher', 'fin.payment', 'fin.vendor_refund', 'fin.statement'], cols: {} },
+      'sales.credit_note_line', 'fin.receipt', 'fin.allocation', 'fin.refund_voucher', 'fin.payment', 'fin.vendor_refund', 'fin.statement',
+      'mdm.customer', 'mdm.credit_group', 'mdm.vendor'], cols: {} },   // the Accounts product bills customers (credit limits) and pays vendors
   { code: 'people', modules: ['C7', 'C8', 'PRF', 'TRN', 'WFP', 'FBK'], tables: ['hr.statutory'], cols: {} },
   { code: 'work', modules: ['X5', 'X8', 'C11', 'LIC', 'TKT'], tables: [], cols: {} },
   { code: 'ops', modules: ['PRD', 'MRP', 'SVC', 'FLD', 'PRJ', 'TMS', 'RNT', 'CTR', 'FLT', 'KOT', 'RES', 'APT', 'PAT', 'ENR', 'EVT', 'FRN', 'PRP', 'CRP', 'WST'],

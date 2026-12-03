@@ -91,11 +91,16 @@ setPartsOff(offBut(['accounts']));
 const accOnly = bounceTwice('Bounce Accounts Traders', '9447001002');
 check('every part on: the second returned cheque puts the customer on hold', allOn.hold && allOn.status === 'on_hold', allOn);
 check('only Accounts on: the same save works and sets on_hold', accOnly.hold && accOnly.status === 'on_hold', accOnly);
-const mgrCtx = dtPartsApply_(Auth.context(Store.find('mdm.user', u => u.login === 'meera22@demo.in')[0], Store.get('mdm.company', co), ''));
-const custRow = Store.find('mdm.customer', x => x.credit_status === 'on_hold')[0];
-check('only Accounts on: the person cannot see customers (parts), but holds the credit right by role', !mgrCtx.can('mdm.customer.credit.edit') && mgrCtx.canRole('mdm.customer.credit.edit'));
-const errs = Rules.check('mdm.customer', Object.assign({}, custRow, { credit_status: 'open' }), custRow, mgrCtx, mgrCtx.modules, null);
-check('only Accounts on: Rules.check lets the credit holder change credit_status (no field_owner)', !errs.some(e => e.code === 'field_owner'), errs);
+const mgrUser = Store.find('mdm.user', u => u.login === 'meera22@demo.in')[0], mgrOf = () => dtPartsApply_(Auth.context(mgrUser, Store.get('mdm.company', co), ''));
+check('only Accounts on: the Accounts Manager keeps customer credit (customers are in accounts)', mgrOf().can('mdm.customer.credit.edit'));
+// a field-owned column of a table hidden by the parts: a vendor's TDS section in the Sales product (vendors are in desk and accounts)
+const vp = ok(api('parties.save', party({ name: 'Rule Vendor Supplies', phone: '9447001003', customer: false, vendor: true }), dt), 'vendor');
+const vRow = Store.find('mdm.vendor', x => x.party_id === (vp.id || vp.partyId || (vp.party && vp.party.id)))[0];
+setPartsOff(offBut(['sales', 'onhand']));
+const mgrCtx = mgrOf();
+check('Sales product: vendors hidden from the person, the vendor accounts right still held by role', !mgrCtx.can('mdm.vendor.accounts.edit') && mgrCtx.canRole('mdm.vendor.accounts.edit'));
+const errs = Rules.check('mdm.vendor', Object.assign({}, vRow, { tds_section: vRow.tds_section === '194C' ? '194J' : '194C' }), vRow, mgrCtx, mgrCtx.modules, null);
+check('Sales product: Rules.check lets the vendor-accounts holder change tds_section (no field_owner)', !errs.some(e => e.code === 'field_owner'), errs);
 
 // ---- 3. nothing off: as before
 setPartsOff([]);
