@@ -729,13 +729,73 @@ function jrRights(code) {
 
 /* ---------------- module switches ---------------- */
 PAGES.modules = function () {
-  S.modPend = {};
+  S.modPend = {}; S.ptOn = null; S.ptReason = '';
   call('modules.list', {}, function (d) { S.mod = d; drawModules(); });
 };
+/* ---------------- Drop 22: the product and its parts (DigiTrans switches; the client sees them read-only) ---------------- */
+var PT_PRODUCTS_ = [['desk', 'shopping_cart'], ['sales', 'point_of_sale'], ['accounts', 'account_balance'], ['full', 'apps']];
+function ptName(kind, c) {
+  var fb = kind === 'part' ? { desk: 'Purchase desk', receiving: 'Receiving and quality', bills: 'Supplier bills and payments', stores: 'Stores', onhand: 'Stock on hand', sales: 'Sales', accounts: 'Accounts', people: 'People', work: 'Work', ops: 'Operations' }
+    : { desk: 'Purchase desk', sales: 'Sales', accounts: 'Accounts', full: 'Full system', custom: 'Custom' };
+  return T(kind + '.' + c, fb[c] || c);
+}
+/** The product whose parts are exactly these, else custom (as the server works it out). */
+function ptProductOf(on) {
+  var want = Object.keys(on).filter(function (c) { return on[c]; }).sort().join(), ps = S.mod.products || {};
+  for (var k in ps) if (ps[k].slice().sort().join() === want) return k;
+  return 'custom';
+}
+function ptCard(d) {
+  if (!d.parts) return '';
+  var was = {}; d.parts.forEach(function (x) { was[x.code] = x.on; });
+  if (!d.canParts) {
+    return '<div class="card" id="ptCard"><div class="row">' + ms('inventory_2', 'font-size:30px;color:var(--brand-text)') + '<span class="grow"><b>' + esc(T('pt.title', 'Product')) + ': ' + esc(ptName('product', d.product)) + '</b><br><span class="muted">' + esc(T('pt.client_note', 'Your product, set by DigiTrans')) + '</span></span></div>' +
+      '<div class="row wrap" style="gap:6px;margin-top:8px">' + d.parts.filter(function (x) { return x.on; }).map(function (x) { return '<span class="chip on">' + ms('check', 'font-size:16px') + ' ' + esc(ptName('part', x.code)) + '</span>'; }).join('') + '</div></div>';
+  }
+  var on = S.ptOn || was, now = ptProductOf(on), changed = d.parts.some(function (x) { return !!on[x.code] !== x.on; });
+  var html = '<div class="card" id="ptCard"><b>' + esc(T('pt.title', 'Product')) + '</b><div class="row wrap" style="gap:8px;margin-top:8px">' +
+    PT_PRODUCTS_.map(function (p) {
+      var cur = now === p[0];
+      return '<button type="button" class="btn' + (cur ? '' : ' ghost') + ' grow" style="min-height:56px" aria-pressed="' + cur + '" data-product="' + p[0] + '" onclick="ptPick(\'' + p[0] + '\')">' + ms(cur ? 'check_circle' : p[1]) + esc(ptName('product', p[0])) + '</button>';
+    }).join('') + '</div>' +
+    (now === 'custom' ? '<p class="muted">' + esc(T('pt.title', 'Product')) + ': ' + esc(ptName('product', 'custom')) + '</p>' : '') +
+    '<div class="list" style="margin-top:8px"><b>' + esc(T('pt.parts', 'Parts')) + '</b>' + d.parts.map(function (x) {
+      var want = !!on[x.code], ch = want !== x.on;
+      return '<div class="item' + (ch ? ' pending' : '') + '" data-part="' + x.code + '"><span class="grow">' + esc(ptName('part', x.code)) +
+        (ch ? ' <span class="chip on">' + esc(want ? T('field.will_turn_on', 'Will turn on') : T('field.will_turn_off', 'Will turn off')) + '</span>' : '') + '</span>' +
+        '<button class="switch' + (want ? ' on' : '') + '" role="switch" aria-checked="' + want + '" aria-label="' + esc(ptName('part', x.code)) + '" onclick="ptTick(\'' + x.code + '\')"></button></div>';
+    }).join('') + '</div>';
+  if (changed) html += '<label class="f">' + esc(T('pt.reason', 'Why is the product changing? (e.g. bought Sales)')) + '<input id="pt_reason" value="' + esc(S.ptReason || '') + '" oninput="S.ptReason=this.value"></label>' +
+    '<div class="row" style="gap:8px"><button class="btn ghost" onclick="S.ptOn=null;S.ptReason=\'\';drawModules()">' + ms('undo') + esc(I('cancel').caption) + '</button>' +
+    '<button class="btn grow" id="ptApply" data-needs="pt_reason" onclick="ptApply()">' + ms('sync') + esc(T('pt.update', 'Update')) + '</button></div>';
+  return html + '</div>';
+}
+function ptRedraw() { var y = window.scrollY; drawModules(); window.scrollTo(0, y); needsArm(); }
+function ptPick(code) {
+  var on = {}; S.mod.parts.forEach(function (x) { on[x.code] = (S.mod.products[code] || []).indexOf(x.code) >= 0; });
+  S.ptOn = on; ptRedraw();
+}
+function ptTick(code) {
+  var on = {}; S.mod.parts.forEach(function (x) { on[x.code] = S.ptOn ? !!S.ptOn[x.code] : x.on; });
+  on[code] = !on[code]; S.ptOn = on; ptRedraw();
+}
+function ptApply() {
+  var reason = String(($('#pt_reason') || {}).value || '').trim();
+  if (!reason) { toast(T('msg.required', 'This is needed') + ': ' + T('pt.reason', 'Why is the product changing? (e.g. bought Sales)'), 'error'); return; }
+  var on = S.ptOn || {}, prod = ptProductOf(on), p = { reason: reason };
+  if (prod !== 'custom') p.product = prod; else { p.parts = {}; S.mod.parts.forEach(function (x) { p.parts[x.code] = !!on[x.code]; }); }
+  call('parts.apply', p, function (d) {
+    S.mod = d; S.ptOn = null; S.ptReason = ''; drawModules(); toast(T('pt.done', 'Product updated') + ': ' + ptName('product', d.product));
+  }, function (errs) {
+    if (errs.some(function (e) { return e.message === 'Nothing to change'; })) { toast(T('msg.nothing_to_change', 'Nothing to change: already as asked'), 'info'); PAGES.modules(); return; }
+    showErrors(errs);
+  });
+}
 function drawModules() {
   var d = S.mod, groups = [['platform', 'Platform'], ['system', 'Systems'], ['profile', 'Industry modules']], pend = S.modPend || (S.modPend = {});
   var html = bar(I('switches').caption, 'toggle_on', true) + '<main>' +
     (!d.canSwitch ? '<div class="banner">' + ms('info', 'font-size:28px') + '<span>' + esc(T('msg.modules_by_digitrans', 'Modules are switched on by DigiTrans after a study of your workflow.')) + '</span></div>' : '') +
+    ptCard(d) +
     '<div class="card"><div class="row">' + ms('storefront') + '<span class="grow"><b>Profiles</b><br><span class="muted">' + esc(d.profiles.join(', ')) + '</span></span></div></div>';
   groups.forEach(function (g) {
     var items = d.modules.filter(function (m) { return m.kind === g[0]; });

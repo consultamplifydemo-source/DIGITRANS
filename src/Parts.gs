@@ -38,10 +38,10 @@ function dtPartsOfTable_(full) {
   for (i = 0; i < PARTS_.length; i++) if (PARTS_[i].modules.indexOf(mod) >= 0) out.push(PARTS_[i].code);
   return out;
 }
-/** { partCode: true } for the parts a company has switched off (setting product.parts_off, comma list; blank = none). */
+/** { partCode: true } for the parts a company has switched off (setting product.parts_off, comma list; blank or 'none' = none). */
 function dtPartsOff_(companyId) {
   var off = {}, v = String(Config.setting(companyId, 'product.parts_off', '') || '');
-  v.split(',').forEach(function (c) { c = c.replace(/^\s+|\s+$/g, ''); if (c) off[c] = true; });
+  v.split(',').forEach(function (c) { c = c.replace(/^\s+|\s+$/g, ''); if (c && c !== 'none') off[c] = true; });
   return off;
 }
 /** True when the table has parts and every one of them is off. */

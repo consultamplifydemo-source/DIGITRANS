@@ -200,6 +200,7 @@ var ACTIONS = {
   'modules.list': { p: 'cfg.module_switch.view', fn: apiModules_ },
   'modules.switch': { p: 'cfg.module_switch.switch', fn: apiModuleSwitch_ },
   'modules.apply': { p: 'cfg.module_switch.switch', fn: apiModuleApply_ },
+  'parts.apply': { p: 'cfg.module_switch.view', fn: apiPartsApply_ },   // Drop 22: DigiTrans only, checked inside
   'users.list': { p: 'mdm.user.view', fn: apiUsers_ },
   'users.save': { p: 'mdm.user.edit', fn: apiUserSave_ },
   'users.resetPin': { p: 'mdm.user.reset_secret', fn: apiUserReset_ },
@@ -469,7 +470,52 @@ function apiModules_(p, user) {
     return { code: m.code, name: m.name, kind: m.kind, mandatory: dtBool_(m.mandatory), dependsOn: JSON.parse(m.depends_on || '[]'),
       on: dtBool_(s.is_on) || dtBool_(m.mandatory), id: s.id, version: s.version };
   }).filter(function (m) { return user.isDigiTrans || m.on; }),   // the client sees what it has; DigiTrans sees the whole catalogue
-  canSwitch: user.isDigiTrans && user.can('cfg.module_switch.switch') };
+  canSwitch: user.isDigiTrans && user.can('cfg.module_switch.switch'),
+  // Drop 22: the company's product and parts (the client sees them read-only; only DigiTrans changes them)
+  parts: (function (off) { return PARTS_.map(function (x) { return { code: x.code, on: !off[x.code] }; }); })(dtPartsOff_(user.companyId)),
+  product: String(Config.setting(user.companyId, 'product.code', '') || 'full'), products: PRODUCTS_, canParts: !!user.isDigiTrans };
+}
+
+/** Drop 22: the product whose parts are exactly these (on), else custom. */
+function dtProductOf_(on) {
+  var want = Object.keys(on).filter(function (c) { return on[c]; }).sort().join();
+  for (var k in PRODUCTS_) if (PRODUCTS_[k].slice().sort().join() === want) return k;
+  return 'custom';
+}
+
+/** Drop 22: p {product?, parts?: {code: bool}, reason}. DigiTrans picks the company's product or single parts; both settings in one save, one edit-log row. */
+function apiPartsApply_(p, user) {
+  if (!user.isDigiTrans) throw new DtError('no_access', 'msg.no_access');
+  var reason = String(p.reason || '').trim();
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
+  var known = {}; PARTS_.forEach(function (x) { known[x.code] = true; });
+  var offNow = dtPartsOff_(user.companyId), on = {}, was = {};
+  PARTS_.forEach(function (x) { was[x.code] = !offNow[x.code]; on[x.code] = was[x.code]; });
+  if (p.product) {
+    if (!PRODUCTS_[p.product]) throw new DtError('invalid', 'Unknown product ' + p.product);
+    PARTS_.forEach(function (x) { on[x.code] = PRODUCTS_[p.product].indexOf(x.code) >= 0; });
+  }
+  Object.keys(p.parts || {}).forEach(function (c) { if (!known[c]) throw new DtError('invalid', 'Unknown part ' + c); on[c] = !!p.parts[c]; });
+  var product = dtProductOf_(on), codeNow = String(Config.setting(user.companyId, 'product.code', '') || 'full');
+  var applied = PARTS_.filter(function (x) { return on[x.code] !== was[x.code]; }).map(function (x) { return { code: x.code, on: on[x.code] }; });
+  if (!applied.length && product === codeNow) throw new DtError('invalid', 'Nothing to change');
+  var offList = PARTS_.filter(function (x) { return !on[x.code]; }).map(function (x) { return x.code; }).join(',') || 'none';
+  var rows = {}; Store.find('cfg.settings', function (x) { return x.company_id === user.companyId && /^product\./.test(x.key); }).forEach(function (x) { rows[x.key] = x; });
+  Tx.run('parts_apply', user, function (tx) {
+    var ids = {};
+    [['product.code', product], ['product.parts_off', offList]].forEach(function (kv) {
+      var r = rows[kv[0]];
+      if (r) { tx.update('cfg.settings', r.id, { value: kv[1], next_value: '', next_effective_from: '' }); ids[kv[0]] = r.id; }
+      else ids[kv[0]] = tx.insert('cfg.settings', { key: kv[0], value: kv[1], module: 'CORE', locked_by_digitrans: true }).id;
+    });
+    // one edit-log row for the pair, with what was and what is now
+    tx.audit = tx.audit.filter(function (a) { return a.table !== 'cfg.settings'; });
+    tx.audit.push({ table: 'cfg.settings', id: ids['product.code'], action: 'switch', before: { product: codeNow, parts_off: (rows['product.parts_off'] || {}).value || 'none' }, after: { product: product, parts_off: offList },
+      reason: 'Product: ' + product + (applied.length ? '; ' + applied.map(function (a) { return a.code + (a.on ? ' on' : ' off'); }).join(', ') : '') + ': ' + reason });
+  });
+  var out = apiModules_({}, user);
+  out.applied = applied;
+  return out;
 }
 
 function apiModuleSwitch_(p, user) { return apiModuleApply_({ changes: [{ code: p.code, on: !!p.on }], reason: p.reason, confirm: p.confirm }, user); }

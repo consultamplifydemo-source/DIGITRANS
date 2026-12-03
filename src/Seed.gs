@@ -1094,6 +1094,7 @@ var RENAMED_CAPTIONS_ = [
 var DROP14_ = {
   settings: [
     ['parties.expired_docs', 'warn', 'CORE'],   // Drop 17.2
+    ['product.code', 'full', 'CORE'], ['product.parts_off', 'none', 'CORE'],   // Drop 22 (hidden: switched by DigiTrans on the Modules page; none = no part off)
     ['parties.expiry_remind_days', '30', 'CORE'],
     ['parties.expiry_exception_levels', 'L1,L2', 'CORE'],
     ['parties.strict_ids', 'yes', 'CORE'],   // Drop 17.3 (hidden: the tests switch it off)

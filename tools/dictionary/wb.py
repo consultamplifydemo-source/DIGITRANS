@@ -6645,6 +6645,28 @@ UI_TEXT = [
  ("field.admin_charges_long", "PF admin charges", "PF प्रशासन शुल्क", "PF അഡ്മിൻ ചാർജ്"),
  ("field.tax_deductions_old", "Deductions (old regime)", "कटौतियाँ (पुरानी व्यवस्था)", "കിഴിവുകൾ (പഴയ രീതി)"),
  ("field.pf_full_joint", "PF on full wages above the ceiling (joint option)", "सीमा से ऊपर पूरे वेतन पर PF (संयुक्त विकल्प)", "പരിധിക്ക് മുകളിൽ മുഴുവൻ വേതനത്തിലും PF (സംയുക്ത ഓപ്ഷൻ)"),
+# Drop 22: products and parts, switched by DigiTrans on the Modules page
+ ("part.desk", "Purchase desk", "खरीद डेस्क", "പർച്ചേസ് ഡെസ്ക്"),
+ ("part.receiving", "Receiving and quality", "माल प्राप्ति और गुणवत्ता", "സാധനം സ്വീകരിക്കലും ഗുണനിലവാരവും"),
+ ("part.bills", "Supplier bills and payments", "आपूर्तिकर्ता बिल और भुगतान", "സപ്ലയർ ബില്ലുകളും പണമടയ്ക്കലും"),
+ ("part.stores", "Stores", "भंडार", "സ്റ്റോറുകൾ"),
+ ("part.onhand", "Stock on hand", "उपलब्ध स्टॉक", "കൈവശമുള്ള സ്റ്റോക്ക്"),
+ ("part.sales", "Sales", "बिक्री", "വിൽപ്പന"),
+ ("part.accounts", "Accounts", "लेखा", "അക്കൗണ്ട്സ്"),
+ ("part.people", "People", "कर्मचारी", "ജീവനക്കാർ"),
+ ("part.work", "Work", "काम", "ജോലി"),
+ ("part.ops", "Operations", "संचालन", "പ്രവർത്തനങ്ങൾ"),
+ ("product.desk", "Purchase desk", "खरीद डेस्क", "പർച്ചേസ് ഡെസ്ക്"),
+ ("product.sales", "Sales", "बिक्री", "വിൽപ്പന"),
+ ("product.accounts", "Accounts", "लेखा", "അക്കൗണ്ട്സ്"),
+ ("product.full", "Full system", "पूरा सिस्टम", "മുഴുവൻ സിസ്റ്റം"),
+ ("product.custom", "Custom", "अपने अनुसार", "ഇഷ്ടാനുസൃതം"),
+ ("pt.title", "Product", "उत्पाद", "ഉൽപ്പന്നം"),
+ ("pt.client_note", "Your product, set by DigiTrans", "आपका उत्पाद, DigiTrans द्वारा तय", "നിങ്ങളുടെ ഉൽപ്പന്നം, DigiTrans നിശ്ചയിച്ചത്"),
+ ("pt.parts", "Parts", "भाग", "ഭാഗങ്ങൾ"),
+ ("pt.update", "Update", "अपडेट करें", "പുതുക്കുക"),
+ ("pt.reason", "Why is the product changing? (e.g. bought Sales)", "उत्पाद क्यों बदल रहा है? (जैसे बिक्री खरीदी)", "ഉൽപ്പന്നം എന്തിന് മാറ്റുന്നു? (ഉദാ. വിൽപ്പന വാങ്ങി)"),
+ ("pt.done", "Product updated", "उत्पाद अपडेट हो गया", "ഉൽപ്പന്നം പുതുക്കി"),
 ]
 
 # ---------------- write workbook ----------------

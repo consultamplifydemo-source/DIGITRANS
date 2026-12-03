@@ -2861,7 +2861,10 @@ var HELP_TOPICS = [
   { id: 'switches', g: 'admin', tiles: ['switches'], icon: 'toggle_on', pages: ['modules'], t: 'Modules',
     kw: 'modules switch on off',
     sum: 'Which parts of DigiTrans your company uses. Modules are switched on by DigiTrans after a study of your workflow.',
-    steps: [['See your modules', 'Tap Modules. Each shows whether it is on.']] },
+    steps: [['See your modules', 'Tap Modules. Each shows whether it is on.']],
+    ifs: [
+      ['Products and parts', 'The Product card at the top shows which product your company has (Purchase desk, Sales, Accounts or Full system) and the parts it holds; screens of a part that is off are not shown to anyone. Only DigiTrans changes it: tap a product, or switch single parts (then the product shows as Custom), write why, then Update. Your Super admin sees the card without buttons.', ['modules:pt.update']]
+    ] },
 
   { id: 'edit_log', g: 'admin', tiles: ['edit_log'], icon: 'history', pages: ['editlog'], t: 'Edit log',
     kw: 'audit edit log history who changed',

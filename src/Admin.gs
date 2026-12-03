@@ -371,7 +371,7 @@ var SETTING_SPEC = {
   'pay.bonus_min_wage_monthly': { group: 'payroll', kind: 'amount', label: 'Bonus: the minimum wage a month, when higher than the ceiling above (0 = not set)' },
   'pay.bonus_min_days': { group: 'payroll', kind: 'int', min: 1, max: 365, label: 'Bonus: days worked in the year to be eligible' }
 };
-var SETTING_HIDDEN_ = /^(brand\.|ledger\.|stock\.auto_indent$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests
+var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests
 
 function apiSettings_(p, user) {
   var names = {}, people = {}; Store.all('mdm.user', true).forEach(function (x) { names[x.id] = x.display_name; if (!dtBool_(x.is_protected)) people[x.id] = true; });
