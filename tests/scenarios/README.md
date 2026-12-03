@@ -21,7 +21,7 @@ A case file exports `{ title, story, target?, steps }`. Each step:
 | --- | --- |
 | `id` | short name |
 | `as` | the login who acts, or `dt` (the DigiTrans account) |
-| `do` | an `api()` action (`po.save`) or a read: `@row {table, id}`, `@stock {itemId}`, `@ledger {key}`, `@count {table, field, value}`, `@none {table, field, value}` (stops the run when such a row exists), `@integrity` |
+| `do` | an `api()` action (`po.save`) or a read: `@row {table, id}`, `@stock {itemId}`, `@ledger {key}`, `@count {table, field, value}`, `@none {table, field, value}` (stops the run when such a row exists), `@integrity`; on the simulator only, `@clock {at: 'YYYY-MM-DDTHH:MM'}` (India time) or `@clock {hours: n}` moves the clock between steps |
 | `with` | the payload; `"$name"` is a value an earlier step kept, `"${name}"` puts it inside a text; a value kept empty stops the step |
 | `keep` | `{ name: 'path' }`, paths like `order.lines.0.id`, `pending[grn=${grnNo}].id` or `[order.no=X&status=Y].stepId` |
 | `label`, `note`, `working` | what the report says: the step in plain words, why, and the figure worked out by hand |

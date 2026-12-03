@@ -28,9 +28,9 @@ function whereAmI() {
 
 /** Drop 19.79: what an upgrade should have left, read without signing in (clasp run healthCheck; owner only, reads nothing private):
  *  per company the settings, ledgers and number series named below, and every background job's last run and result. */
-var HEALTH_SETTINGS_ = ['gst.rule37', 'gst.reverse_on_loss', 'gst.loss_reasons', 'gst.rule37_interest_pct', 'book.online', 'book.per_hour'];
-var HEALTH_LEDGERS_ = ['1497', '2465', '2475', '5425'];
-var HEALTH_SERIES_ = ['transfer_invoice', 'appointment', 'booking'];
+var HEALTH_SETTINGS_ = ['gst.rule37', 'gst.reverse_on_loss', 'gst.loss_reasons', 'gst.rule37_interest_pct', 'book.online', 'book.per_hour', 'quick.spot_cap', 'quick.emergency_cap', 'quick.company_pays_above', 'quick.per_person_limit', 'quick.bill_hours', 'quick.review_days', 'purchase.allowed_tracks', 'purchase.default_track'];   // Drop 23
+var HEALTH_LEDGERS_ = ['1497', '2465', '2475', '5425', '2478'];
+var HEALTH_SERIES_ = ['transfer_invoice', 'appointment', 'booking', 'quick_purchase'];
 function healthCheck() {
   var me = Session.getEffectiveUser().getEmail(), caller = ''; try { caller = Session.getActiveUser().getEmail(); } catch (e) { caller = ''; }
   if (!caller || caller !== me) throw new Error('Only the owner of this script may ask');

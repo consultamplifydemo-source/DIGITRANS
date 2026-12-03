@@ -13,19 +13,19 @@
 var QUICK_ACTIONS = {
   'quick.list': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickList_(p, u); } },
   'quick.get': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickGet_(p, u); } },   // task 8: the screen of one purchase
-  'quick.approvers': { p: 'purchase.quick_purchase.create', fn: function (p, u) { return apiQuickApprovers_(p, u); } },
-  'quick.save': { any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit'], fn: function (p, u) { return apiQuickSave_(p, u); } },
-  'quick.withdraw': { p: 'purchase.quick_purchase.edit', fn: function (p, u) { return apiQuickWithdraw_(p, u); } },
-  'quick.bill': { any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickBill_(p, u); } },
-  'quick.unblock': { p: 'purchase.quick_purchase.unblock', fn: function (p, u) { return apiQuickUnblock_(p, u); } },
+  'quick.approvers': { parts: ['desk'], p: 'purchase.quick_purchase.create', fn: function (p, u) { return apiQuickApprovers_(p, u); } },
+  'quick.save': { parts: ['desk'], any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit'], fn: function (p, u) { return apiQuickSave_(p, u); } },
+  'quick.withdraw': { parts: ['desk'], p: 'purchase.quick_purchase.edit', fn: function (p, u) { return apiQuickWithdraw_(p, u); } },
+  'quick.bill': { parts: ['desk'], any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickBill_(p, u); } },
+  'quick.unblock': { parts: ['desk'], p: 'purchase.quick_purchase.unblock', fn: function (p, u) { return apiQuickUnblock_(p, u); } },
   'quick.file': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickFile_(p, u); } },
-  'quick.toStore': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickToStore_(p, u); } },
-  'quick.store': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickStore_(p, u); } },
-  'quick.takeBack': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickTakeBack_(p, u); } },
+  'quick.toStore': { parts: ['desk'], p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickToStore_(p, u); } },
+  'quick.store': { parts: ['desk'], p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickStore_(p, u); } },
+  'quick.takeBack': { parts: ['desk'], p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickTakeBack_(p, u); } },
   'quick.account': { p: 'purchase.quick_purchase.account', fn: function (p, u) { return apiQuickAccount_(p, u); } },
   'quick.repay': { p: 'purchase.quick_purchase.account', fn: function (p, u) { return apiQuickRepay_(p, u); } },
-  'quick.review': { any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickReview_(p, u); } },
-  'quick.shops': { any: ['mdm.vendor.review', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickShops_(p, u); } }
+  'quick.review': { parts: ['desk'], any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickReview_(p, u); } },
+  'quick.shops': { parts: ['desk'], any: ['mdm.vendor.review', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickShops_(p, u); } }
 };
 /** One row of a list. */
 function dtQuickOut_(r) {
@@ -44,7 +44,7 @@ function dtQuickOut_(r) {
 function apiQuickList_(p, user) {
   p = p || {};
   if (p.review) return { rows: dtQuickToReview_(user).map(dtQuickOut_), can: dtQuickCan_(user) };   // the counts come with the tile page's first call (mine)
-  var all = !p.mine && user.can('purchase.quick_purchase.approve'), store = !p.mine && user.can('purchase.quick_purchase.store'), acct = !p.mine && user.can('purchase.quick_purchase.account');
+  var desk = dtUserPartOn_(user, 'desk'), all = desk && !p.mine && user.can('purchase.quick_purchase.approve'), store = desk && !p.mine && user.can('purchase.quick_purchase.store'), acct = !p.mine && user.can('purchase.quick_purchase.account');
   var rows = Store.find('purchase.quick_purchase', function (r) {
     if (r.company_id !== user.companyId || r.deleted_at) return false;
     if (p.status && r.status !== p.status) return false;
@@ -542,7 +542,7 @@ function apiQuickTakeBack_(p, user) {
     if (value > 0) Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.quick_purchase_line', sourceId: l.id, module: 'X1', narration: 'Taken back into the store from ' + q.qp_no,
       lines: [{ ledger_id: dtStockLedger_(user, item), debit: value, line_narration: 'Goods back in stock' }, { ledger_id: cur.ledger_id, credit: value }] });
     tx.update('purchase.quick_purchase_line', l.id, { taken_back_at: new Date(), taken_back_loc_id: loc.id });
-    tx.log('purchase.quick_purchase', q.id, 'receive', 'Taken back into ' + loc.name + ': ' + qty + ' ' + (cur.description || item.name));
+    tx.log('purchase.quick_purchase', q.id, 'return_goods', 'Taken back into ' + loc.name + ': ' + qty + ' ' + (cur.description || item.name));
   });
   return { id: l.id, taken_back: true };
 }
@@ -919,9 +919,10 @@ function dtQuickShopsNightly_(user) {
 // ---------------------------------------------------------------- Task 8: what the screens need
 /** What the person may do on the Spot or emergency buy screen: raise, see all (Purchase), the store entry, Accounts, shops to register, lift a block. */
 function dtQuickCan_(user, counts) {   // counts: the Approvals and review counts (full scans), only for the tile page
-  return { raise: user.can('purchase.quick_purchase.create'), all: user.can('purchase.quick_purchase.approve'), store: user.can('purchase.quick_purchase.store'),
-    account: user.can('purchase.quick_purchase.account'), shops: user.can('mdm.vendor.review') || user.can('purchase.quick_purchase.approve'),
-    unblock: user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
+  var desk = dtUserPartOn_(user, 'desk');   // task 9: without the Purchase desk (the Accounts product) only Accounts' step is left
+  return { raise: desk && user.can('purchase.quick_purchase.create'), all: desk && user.can('purchase.quick_purchase.approve'), store: desk && user.can('purchase.quick_purchase.store'),
+    account: user.can('purchase.quick_purchase.account'), shops: desk && (user.can('mdm.vendor.review') || user.can('purchase.quick_purchase.approve')),
+    unblock: desk && user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
     blocked: (function () { var b = dtQuickBlocked_(user.id); return b ? b.qp_no : ''; })(), approve: counts ? dtQuickWaiting_(user) : 0,
     review: counts ? dtQuickToReview_(user).length : 0 };
 }
@@ -984,18 +985,19 @@ function apiQuickGet_(p, user) {
     var r = Store.get('wf.approval_request', s.approval_request_id);
     return !!r && r.source_table === 'purchase.quick_purchase' && r.source_id === q.id && ['submitted', 'in_review'].indexOf(r.status) >= 0;
   })[0];
-  var spot = q.kind === 'spot', st = q.status, other = !mine;
+  var spot = q.kind === 'spot', st = q.status, other = !mine, desk = dtUserPartOn_(user, 'desk');   // task 9: the Accounts product keeps Accounts' step only
   var can = {
-    decide: step ? { stepId: step.id, version: step.version } : null,
-    bill: (mine || q.approver_user_id === user.id) && (spot ? st === 'approved' : st === 'asked'),
-    withdraw: mine && ['asked', 'approved'].indexOf(st) >= 0,
-    unblock: dtBool_(q.blocked) && user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
-    review: q.kind === 'emergency' && !q.reviewed_at && !!q.bill_entered_at && QUICK_REVIEWABLE_.indexOf(st) >= 0 && q.buyer_user_id !== user.id && dtQuickReviewers_(user, q).indexOf(user.id) >= 0,
-    store: user.can('purchase.quick_purchase.store') && st === 'bought' && other,
+    decide: desk && step ? { stepId: step.id, version: step.version } : null,
+    bill: desk && (mine || q.approver_user_id === user.id) && (spot ? st === 'approved' : st === 'asked'),
+    withdraw: desk && mine && ['asked', 'approved'].indexOf(st) >= 0,
+    unblock: desk && dtBool_(q.blocked) && user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
+    review: desk && q.kind === 'emergency' && !q.reviewed_at && !!q.bill_entered_at && QUICK_REVIEWABLE_.indexOf(st) >= 0 && q.buyer_user_id !== user.id && dtQuickReviewers_(user, q).indexOf(user.id) >= 0,
+    store: desk && user.can('purchase.quick_purchase.store') && st === 'bought' && other,
     account: user.can('purchase.quick_purchase.account') && st === 'stored' && other,
     repay: user.can('purchase.quick_purchase.account') && other && q.paid_by === 'employee' && ['accounted', 'closed'].indexOf(st) >= 0 && !q.repay_way && !q.repaid_at,
-    takeBack: user.can('purchase.quick_purchase.store') && ['accounted', 'closed'].indexOf(st) >= 0 && lines.some(function (l) { return l.outcome === 'issued' && !l.taken_back && l.item_id && l.stocked; })
+    takeBack: desk && user.can('purchase.quick_purchase.store') && ['accounted', 'closed'].indexOf(st) >= 0 && lines.some(function (l) { return l.outcome === 'issued' && !l.taken_back && l.item_id && l.stocked; })
   };
+  can.repaySalary = can.repay && !!dtQuickEmp_(q.buyer_user_id);   // task 9: with the salary only for someone on the payroll
   var out = { q: o, lines: lines, can: can };
   if (can.bill) { out.gstRates = dtQuickGstRates_(new Date()); out.companyPaysAbove = dtPSetting_(user, 'quick.company_pays_above', 10000); }
   if (can.store) { out.people = dtQuickPeople_(user); out.items = dtQuickItems_(user); }

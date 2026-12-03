@@ -6744,6 +6744,7 @@ UI_TEXT = [
  ("field.tax_invoice", "The bill is a tax invoice", "बिल टैक्स इनवॉइस है", "ബിൽ ഒരു ടാക്സ് ഇൻവോയ്സ് ആണ്"),
  ("qb.purchases_repaid", "Purchases repaid", "खरीद की राशि लौटाई गई", "തിരികെ നൽകിയ വാങ്ങലുകൾ"),
  ("msg.use_quick_buy", "Spot and emergency buying is no longer done on a purchase order: use Spot or emergency buy", "स्पॉट और आपात खरीद अब खरीद आदेश पर नहीं होती: स्पॉट या आपात खरीद का उपयोग करें", "സ്പോട്ട്, അടിയന്തര വാങ്ങലുകൾ ഇനി പർച്ചേസ് ഓർഡറിൽ ചെയ്യുന്നില്ല: സ്പോട്ട് അല്ലെങ്കിൽ അടിയന്തര വാങ്ങൽ ഉപയോഗിക്കുക"),   # Drop 23 task 7: the old tracks retired
+ ("msg.retired_track", "This order is on the spot or emergency track, which is no longer used: open it, pick another track and send it again. To buy something now, use Spot or emergency buy", "यह आदेश स्पॉट या आपात मार्ग पर है, जो अब उपयोग में नहीं है: इसे खोलें, दूसरा मार्ग चुनें और फिर से भेजें। अभी कुछ खरीदने के लिए स्पॉट या आपात खरीद का उपयोग करें", "ഈ ഓർഡർ ഇനി ഉപയോഗിക്കാത്ത സ്പോട്ട് അല്ലെങ്കിൽ അടിയന്തര രീതിയിലാണ്: ഇത് തുറന്ന് മറ്റൊരു രീതി തിരഞ്ഞെടുത്ത് വീണ്ടും അയയ്ക്കുക. ഇപ്പോൾ എന്തെങ്കിലും വാങ്ങാൻ സ്പോട്ട് അല്ലെങ്കിൽ അടിയന്തര വാങ്ങൽ ഉപയോഗിക്കുക"),   # Drop 23 task 9: an old draft on a retired track
  # Drop 23 task 8: the quick purchase screens
  ("qb.ap_emergency", "Emergency: bought without waiting", "आपात: बिना रुके खरीदा गया", "അടിയന്തരം: കാത്തുനിൽക്കാതെ വാങ്ങി"),
  ("qb.ap_spot", "Spot: buys after your approval", "स्पॉट: आपकी स्वीकृति के बाद खरीदेंगे", "സ്പോട്ട്: നിങ്ങളുടെ അംഗീകാരത്തിന് ശേഷം വാങ്ങും"),

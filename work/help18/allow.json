@@ -264,5 +264,8 @@
   "workforce:field.department": "Shown only to people who plan more than one department (HR and management), to pick which",
   "workforce:field.note": "The plan note, asked only while the plan can be changed (step 4)",
   "feedback:x.answer": "The answer box under feedback not yet closed, for the people it was sent to (step 3)",
-  "rentalView:action.open": "Opens the order a bill was made as; shown only beside a bill"
+  "rentalView:action.open": "Opens the order a bill was made as; shown only beside a bill",
+  "approvals:qb.turn_down": "grey until a comment is typed: the step Add a comment says to say why when you turn down",
+  "approvals:action.send_back": "grey until a comment is typed: the step Add a comment says to say why when you send back",
+  "quickView:qb.turn_down": "grey until a comment is typed (the approver says why); the Approvals topic's step Add a comment explains it"
 }

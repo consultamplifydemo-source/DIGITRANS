@@ -792,7 +792,7 @@ function apiPoSubmit_(p, user) {
   if (o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + o.status.replace('_', ' '));
   if (typeof dtDocGate_ === 'function') dtDocGate_(user, o.vendor_party_id, 'a purchase order');   // Drop 17.2
   var lines = dtPoLines_(o.id), total = dtNum_(o.total_value), exception = [], track = o.track || 'direct', notes = [];
-  if (RETIRED_TRACKS_.indexOf(track) >= 0) throw new DtError('invalid', 'invalid', [{ field: 'track', message: 'msg.use_quick_buy' }]);   // Drop 23: an old spot or emergency draft goes to another track first
+  if (RETIRED_TRACKS_.indexOf(track) >= 0) throw new DtError('invalid', 'invalid', [{ field: 'track', message: 'msg.retired_track' }]);   // Drop 23: an old spot or emergency draft goes to another track first
   // quotes on the request(s) this order serves; an order combining several requests counts each vendor once
   var reqIds = {}; if (o.purchase_request_id) reqIds[o.purchase_request_id] = 1;
   lines.forEach(function (l) { var rl = l.request_line_id ? Store.get('purchase.purchase_request_line', l.request_line_id) : null; if (rl) reqIds[rl.purchase_request_id] = 1; });

@@ -20,7 +20,12 @@ const wire = s => ({ id: s.id, as: s.as || 'dt', do: s.do, with: s.with || {}, k
 
 /* ------------------------------------------------------------ the two ways to reach the engine */
 let callEngine, where = null;
+let clock = null;   // the simulator's clock: a step `do: '@clock'` with {at: 'YYYY-MM-DDTHH:MM'} (India time) or {hours: n} moves it (sim only)
 if (target === 'sim') {
+  const Real = Date; let shift = 0;
+  class SimDate extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } static [Symbol.hasInstance](x) { return Object.prototype.toString.call(x) === '[object Date]'; } }
+  global.Date = SimDate;
+  clock = p => { if (p.at) shift = new Real(p.at + ':00+05:30').getTime() - Real.now(); else if (p.hours) shift += p.hours * 3600000; else throw new Error('@clock needs at or hours'); return new Real(Real.now() + shift + 19800000).toISOString().slice(0, 16).replace('T', ' '); };
   const log = console.log, argv = process.argv; console.log = () => {}; process.argv = argv.slice(0, 2);   // run.js reads extra arguments as source files
   process.env.DT_DOCS = '1'; process.env.DT_PV = '1';   // keep the party settings as a real system has them
   const { signInAs } = require('../sim/lib.js');   // a fresh simulated system: setupAll twice, every library file and the engine
@@ -62,7 +67,13 @@ fs.mkdirSync(outDir, { recursive: true });
 const keepState = next => fs.writeFileSync(stateFile, JSON.stringify({ runId, next, results }));
 keepState(i);
 while (i < steps.length) {
-  let end = steps.length;   // the simulator takes everything at once; the test copy what fits one command line
+  if (steps[i].do === '@clock') {   // moved here, between the engine's calls
+    if (!clock) { console.log('Step ' + (i + 1) + ' moves the clock: the simulator only.'); process.exit(2); }
+    const now = clock(steps[i].with || {}); results[i] = { i, id: steps[i].id, ok: true, errors: [], kept: { now }, txIds: [], audit: [], ms: 0 }; process.stdout.write('.');
+    i++; keepState(i); continue;
+  }
+  let end = steps.length;   // the simulator takes everything up to the next clock step at once; the test copy what fits one command line
+  if (target === 'sim') { const c = steps.findIndex((s, k) => k > i && s.do === '@clock'); if (c > 0) end = c; }
   if (target === 'test') { const size = n => JSON.stringify([JSON.stringify({ runId, steps: wired.slice(i, n), base: i, from: i, vars: {} })]).length; end = i + 1; while (end < steps.length && size(end + 1) < LIMIT) end++; if (size(end) >= LIMIT * 2) { console.log('Step ' + (i + 1) + ' is too long for one call (' + size(end) + ' characters): split it.'); process.exit(1); } }
   const ans = callEngine({ runId, steps: wired.slice(i, end), base: i, from: i, vars: sc.vars || {} });
   if (!ans || !ans.ok) { console.log('The engine refused: ' + (ans && ans.error)); process.exit(1); }

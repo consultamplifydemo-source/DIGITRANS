@@ -410,6 +410,7 @@ check('the line records when and where it came back', !!lT.taken_back_at && lT.t
 const jT = Store.find('fin.journal_entry', j => j.source_table === 'purchase.quick_purchase_line' && j.source_id === L2[1].id)[0];
 check('Dr stock / Cr the expense ledger: ₹200', !!jT && Store.find('fin.journal_line', x => x.journal_entry_id === jT.id).some(x => x.ledger_id === expLed && dtNum_(x.credit) === 200), jT && Store.find('fin.journal_line', x => x.journal_entry_id === jT.id).map(x => [x.ledger_id, x.debit, x.credit]));
 check('taking it back twice is refused', !api('quick.takeBack', { lineId: L2[1].id, locId: loc4 }, store).ok);
+check('task 9: the take-back is in the edit log as goods returned, not as a store receipt', Store.find('wf.audit_log', a => a.record_id === qS && a.action === 'return_goods' && /Taken back/.test(a.reason || '')).length === 1 && !Store.find('wf.audit_log', a => a.record_id === qS && a.action === 'receive' && /Taken back/.test(a.reason || '')).length, Store.find('wf.audit_log', a => a.record_id === qS).map(a => a.action + ':' + a.reason));
 
 // ================================================================ Task 5: Accounts record, pay and repay (figures by hand)
 const accU = Auth.user(acct), S5 = k => Config.setting(co, k, '');
@@ -774,6 +775,7 @@ ok(api('parts.apply', { product: 'full', reason: 'back to all' }, dt), 'full pro
   const spotId = draftOn('spot', 'No contract for gloves');
   let r7 = api('po.submit', { id: spotId }, head);
   check('an old spot draft cannot be sent: it points to Spot or emergency buy', !r7.ok && /Spot or emergency buy/.test(errT(r7)), errT(r7));
+  check('task 9: ...and tells the person to open it and pick another track, in three languages', /open it, pick another track/i.test(errT(r7)) && cap7('msg.retired_track').split(' / ').length === 3 && cap7('msg.retired_track').split(' / ').every(Boolean), errT(r7));
   r7 = api('po.save', { id: spotId, version: Store.get('purchase.purchase_order', spotId).version, track: 'direct', vendorPartyId: vp.id, lines: line }, head);
   check('the caption is in three languages', /Spot or emergency buy/.test(cap7('msg.use_quick_buy')) && cap7('msg.use_quick_buy').split(' / ').length === 3 && cap7('msg.use_quick_buy').split(' / ').every(Boolean), cap7('msg.use_quick_buy'));
   check('...but it can be moved to another track', r7.ok && Store.get('purchase.purchase_order', spotId).track === 'direct', errT(r7));

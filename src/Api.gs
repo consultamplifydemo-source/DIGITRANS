@@ -167,7 +167,7 @@ var TILES = [
   { a: 'bank_recon', p: 'fin.bank_statement.view', g: 'accounts', page: 'bankRecon' },   // Drop 10.4
   { a: 'cheques', any: ['fin.pdc.create', 'fin.pdc.view'], g: 'accounts', page: 'cheques', test: function (u) { return u.can('fin.pdc.view') && (u.can('fin.receipt.view') || u.can('fin.payment.view')); } },
   { a: 'finals', p: 'fin.statement.view', g: 'accounts', page: 'finals' },   // Drop 10.3
-  { a: 'quick_buy', p: 'purchase.quick_purchase.create', g: 'mywork', page: 'quickBuy' },   // Drop 23: spot and emergency purchases (hidden with the Purchase desk)
+  { a: 'quick_buy', p: 'purchase.quick_purchase.create', test: function (u) { return dtUserPartOn_(u, 'desk') ? u.can('purchase.quick_purchase.create') : u.can('purchase.quick_purchase.account'); }, g: 'mywork', page: 'quickBuy' },   // task 9: in the Accounts product, Accounts' step only   // Drop 23: spot and emergency purchases (hidden with the Purchase desk)
   { a: 'exp_claims', test: function (u) { return typeof dtEclTile_ === 'function' && dtEclTile_(u); }, g: 'mywork', page: 'expClaims' },   // Drop 10.2.1
   { a: 'group_balances', p: 'fin.ic_settlement.view', g: 'accounts', page: 'groupBalances', test: function (u) { return u.can('fin.ic_settlement.view') && Store.all('mdm.company').length > 1; } },
   { a: 'group_report', p: 'mdm.group.view', g: 'reports', page: 'groupReport', test: function (u) { return u.can('mdm.group.view') && Store.all('mdm.company').length > 1; } }
@@ -181,7 +181,7 @@ var TILES = [
 var TILE_PARTS_ = { putaway: ['stores'], adjustments: ['stores'], add_stock: ['onhand'], batches: ['stores'], env_log: ['stores'], serials: ['stores'],
   team_attendance: ['people'], overtime: ['people'], recruitment: ['people'], exits: ['people'], training: ['people'], workforce: ['people'],
   feedback: ['people'], reviews: ['people'], my_attendance: ['people'], my_leave: ['people'], my_pay: ['people'], my_exit: ['people'],
-  quick_buy: ['desk'], petty_cash: ['accounts'], forex: ['accounts'], budgets: ['accounts'], exp_claims: ['accounts'], commission: ['sales'] };
+  quick_buy: ['desk', 'accounts'], petty_cash: ['accounts'], forex: ['accounts'], budgets: ['accounts'], exp_claims: ['accounts'], commission: ['sales'] };
 function dtTilePart_(a) { return TILE_PARTS_[a] || []; }
 /** The tiles a person has (also used by `me`). */
 function dtMyTiles_(user, emp) {
@@ -314,6 +314,7 @@ function api(action, payload, token) {
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
     if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
+    if (spec.parts && user.partsOff && dtPartsAllOff_(user.partsOff, spec.parts)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 23: an action of one part only, on a table another part shares
     if (!spec.p && !spec.any && user.partsOff && typeof dtActionParts_ === 'function' && dtPartsAllOff_(user.partsOff, dtActionParts_(action))) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 22: an action that checks its rights inside, of a part that is off
     var run = function () { return dtStampTimes_(dtJsonSafe_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user))); };
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)

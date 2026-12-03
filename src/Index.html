@@ -1952,8 +1952,8 @@ function drawApprovals() {
       ((a.waiver || a.expiry) ? '<button class="linkbtn" onclick="openParty(\'' + a.party.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + ' · ' + esc(a.order.customer) + '</button>' : '') +
       '<div class="list">' + a.lines.map(function (l) { return '<div class="item"><span class="grow">' + esc(l.item) + '<br><span class="muted">' + l.qty + ' × ' + money(l.list) + '</span></span>' + (l.pct ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">−' + l.pct + '%</span>' : '') + '<b>' + money(l.net) + '</b></div>'; }).join('') + '</div>' +
       fld('ac' + i, T('field.comment', 'Comment'), '', '', 'comment') + (bulk && !a.recommend ? chk('ab' + i, T('ap.tick', 'Approve with the others ticked'), false, ' onchange="apTicked()"') : '') +
-      '<div class="row"><button class="btn ghost grow" style="color:#9A3412" onclick="decide(' + i + ',\'reject\')">' + ms('thumb_down') + esc(a.quick ? T('qb.turn_down', 'Turn down') : I('reject').caption) + '</button>' +
-      (a.quick ? '' : '<button class="btn ghost grow" onclick="decide(' + i + ',\'return\')">' + ms('undo') + esc(T('action.send_back', 'Send back')) + '</button>') + '</div>' +   /* Drop 23: a quick purchase is approved, confirmed or turned down */
+      '<div class="row"><button class="btn ghost grow" style="color:#9A3412" data-needs="ac' + i + '" onclick="decide(' + i + ',\'reject\')">' + ms('thumb_down') + esc(a.quick ? T('qb.turn_down', 'Turn down') : I('reject').caption) + '</button>' +
+      (a.quick ? '' : '<button class="btn ghost grow" data-needs="ac' + i + '" onclick="decide(' + i + ',\'return\')">' + ms('undo') + esc(T('action.send_back', 'Send back')) + '</button>') + '</div>' +   /* Drop 23: a quick purchase is approved, confirmed or turned down */
       '<button class="btn" onclick="decide(' + i + ',\'approve\')">' + ms(a.recommend ? 'recommend' : 'thumb_up') + esc(a.recommend ? T('action.recommend', 'Recommend to the owner') : a.quick === 'emergency' ? T('qb.confirm', 'Confirm') : I('approve').caption) + '</button></div>';
   }).join('') : '<div class="card" style="align-items:center;padding:32px">' + ms('task_alt', 'font-size:56px;color:#2F6B27') + '<b>' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</b></div>') + '</main>';
 }
@@ -13229,7 +13229,7 @@ function drawQuickView() {
 function qbDecideCard() {
   var q = S.qv.q;
   return '<div class="card"><b>' + esc(q.kind === 'emergency' ? T('qb.decide_emergency', 'Bought without waiting: confirm it or turn it down') : T('qb.decide_spot', 'Approve before it is bought')) + '</b>' +
-    fld('qd_c', T('field.comment', 'Comment'), '', '', 'comment') + '<div class="row wrap"><button class="btn ghost grow" id="qd_no" style="color:#9A3412" onclick="qbDecide(\'reject\')">' + ms('thumb_down') + esc(T('qb.turn_down', 'Turn down')) + '</button>' +
+    fld('qd_c', T('field.comment', 'Comment'), '', '', 'comment') + '<div class="row wrap"><button class="btn ghost grow" id="qd_no" style="color:#9A3412" data-needs="qd_c" onclick="qbDecide(\'reject\')">' + ms('thumb_down') + esc(T('qb.turn_down', 'Turn down')) + '</button>' +
     '<button class="btn grow" id="qd_yes" onclick="qbDecide(\'approve\')">' + ms('thumb_up') + esc(q.kind === 'emergency' ? T('qb.confirm', 'Confirm') : I('approve').caption) + '</button></div></div>';
 }
 function qbDecide(decision) {
@@ -13314,8 +13314,8 @@ function qbRepayCard() {
   return '<div class="card"><b>' + ms('payments') + ' ' + esc(T('qb.repay_card', 'Repay the buyer')) + ' · ' + money(q.amount) + '</b>' +
     (q.decision === 'turned_down' ? '<span class="muted">' + esc(T('qb.repay_turned_down', 'Turned down by the approver: repaid only with a reason')) + '</span>' : '') +
     '<div class="row wrap"><button class="btn grow" id="qr_bank" onclick="qbRepayBank()">' + ms('account_balance') + esc(T('qb.repay_bank', 'Repay by bank')) + '</button>' +
-    '<button class="btn ghost grow" id="qr_salary" onclick="qbRepaySalary()">' + ms('payments') + esc(T('qb.repay_salary', 'Repay with salary')) + '</button></div>' +
-    '<span class="muted">' + esc(T('qb.salary_note', 'With the salary: added to the next payroll as Purchases repaid, outside the pay')) + '</span></div>';
+    (S.qv.can.repaySalary ? '<button class="btn ghost grow" id="qr_salary" onclick="qbRepaySalary()">' + ms('payments') + esc(T('qb.repay_salary', 'Repay with salary')) + '</button>' : '') + '</div>' +   /* task 9: only for someone on the payroll */
+    (S.qv.can.repaySalary ? '<span class="muted">' + esc(T('qb.salary_note', 'With the salary: added to the next payroll as Purchases repaid, outside the pay')) + '</span>' : '') + '</div>';
 }
 function qbRepayBank() {
   var d = S.qv, q = d.q;
