@@ -345,4 +345,70 @@ Store.forget('wf.approval_request'); Store.forget('wf.approval_step'); Store._me
 const fake = Store.get('wf.approval_step', stH.id);
 r = api('approvals.decide', { stepId: fake.id, version: fake.version, decision: 'approve', comment: '' }, staffA);
 check('a holder of only the quick right cannot decide another document', !r.ok && /no_access|access/i.test(said(r)), said(r));
+// ---- Task 4: the store entry and who holds what
+const staffS = addUser(dt, 'Sini Staff', 'sini23@demo.in', ['STAFF']);
+const spotBought = (buyerTok, lines, approver) => { const q = ok(save(buyerTok, spot(approver || exec3, lines)), 'spot t4'); decideAs(approver || exec3, q.id, 'approve'); ok(bill(buyerTok, q.id), 'bill t4'); return q.id; };
+const lineOf = qid => Store.find('purchase.quick_purchase_line', l => l.quick_purchase_id === qid && !l.deleted_at).sort((a, b) => a.line_no - b.line_no);
+const qS = spotBought(staffS, [{ description: 'Cordless drill', uom: 'NOS', qty: 1, estRate: 2500 }, { description: 'Work gloves', uom: 'NOS', qty: 4, estRate: 50 }, { description: 'Spanner', uom: 'NOS', qty: 2, estRate: 100 }]);
+const nStore = Store.find('wf.notification', n => n.recipient_id === id(store) && n.body.indexOf(qrow(qS).qp_no) >= 0).length;
+check('the store was told when the bill went in', nStore === 1, nStore);
+let ts = ok(api('quick.toStore', {}, store), 'toStore').rows.map(x => x.id);
+check('quick.toStore lists the bought purchase for the store', ts.indexOf(qS) >= 0);
+check('the buyer may not use quick.toStore', !api('quick.toStore', {}, staffS).ok);
+check('Accounts may not store', !api('quick.store', { id: qS, lines: [] }, acct).ok);
+const L = lineOf(qS), stockBefore = Store.find('purchase.stock_ledger', () => true).length;
+const sline = (l, o) => Object.assign({ id: l.id, outcome: 'used' }, o || {});
+r = api('quick.store', { id: qS, lines: [sline(L[0], { outcome: 'asset', holderId: id(H.T.anu) }), sline(L[1], { itemId: gloves.id, outcome: 'issued', holderId: id(staffS) })] }, store);
+check('every line needs an outcome: a missing line is refused', !r.ok, said(r));
+r = api('quick.store', { id: qS, lines: [sline(L[0], { outcome: 'asset', holderId: id(staffS) }), sline(L[1], { outcome: 'issued' }), sline(L[2])] }, store);
+check('an asset must be held by someone with an employee record', !r.ok && qrow(qS).status === 'bought', said(r));
+r = api('quick.store', { id: qS, lines: [sline(L[0], { outcome: 'xx', holderId: id(H.T.anu) }), sline(L[1]), sline(L[2])] }, store);
+check('an unknown outcome is refused', !r.ok && qrow(qS).status === 'bought', said(r));
+r = api('quick.store', { id: qS, gateRef: 'GATE-7', lines: [sline(L[0], { outcome: 'asset', holderId: id(H.T.anu), serials: 'DR-1001' }), sline(L[1], { itemId: gloves.id, outcome: 'issued' }), sline(L[2])] }, store);
+check('the store enters it', r.ok && qrow(qS).status === 'stored' && qrow(qS).stored_by === id(store) && !!qrow(qS).stored_at && qrow(qS).gate_ref === 'GATE-7', said(r));
+const L2 = lineOf(qS);
+check('the free-text line is mapped to the item picked', L2[1].item_id === gloves.id);
+check('an issued line with no holder named is held by the buyer', L2[1].outcome === 'issued' && L2[1].holder_user_id === id(staffS), L2[1]);
+check('a used line records only (no holder needed)', L2[2].outcome === 'used' && !L2[2].asset_issue_id);
+const ai = Store.get('hr.asset_issue', L2[0].asset_issue_id);
+check('an asset line made an HR asset row for the holder\'s employee record', !!ai && ai.employee_id === H.E.anu.id && ai.status === 'with_employee' && /Cordless drill/.test(ai.description) && ai.identifier === 'DR-1001', ai);
+check('the serial numbers are kept on the line', L2[0].serials === 'DR-1001');
+check('storing moved no stock', Store.find('purchase.stock_ledger', () => true).length === stockBefore);
+check('a purchase already stored cannot be stored again', !api('quick.store', { id: qS, lines: L2.map(l => sline(l)) }, store).ok);
+check('it no longer waits for the store', ok(api('quick.toStore', {}, store), 'toStore').rows.map(x => x.id).indexOf(qS) < 0);
+check('Accounts now see it (stored)', ok(api('quick.list', {}, acct), 'l').rows.some(x => x.id === qS));
+// the asset shows in the holder\'s exit clearance
+const sepR = api('exit.raise', { employeeId: H.E.anu.id, kind: 'resignation', reason: 'personal' }, H.hr);
+const sepId = sepR.ok && (Store.find('hr.separation', x => x.employee_id === H.E.anu.id)[0] || {}).id;
+check('(set-up) a separation is raised for the holder', !!sepId, said(sepR).slice(0, 300));
+if (sepId) {
+  const sd = Store.get('hr.separation', sepId);
+  const dec = api('exit.decide', { id: sepId, version: sd.version, decision: 'approve', lastDay: dtYmdAdd_(dtExitToday_(), 40), noticeSettlement: 'waive', note: 'ok' }, H.owner);
+  const eg = ok(api('exit.get', { id: sepId }, H.hr), 'exit.get');
+  check('the quick asset is in the holder\'s exit clearance', eg.clearance.some(c => /Cordless drill/.test(c.item)), [said(dec).slice(0, 200), eg.clearance.map(c => c.item)]);
+}
+// a not-yet-bought purchase cannot be stored
+const qNot = ok(save(staffS, spot(exec3, [{ description: 'Tape', uom: 'NOS', qty: 1, estRate: 40 }])), 'q not');
+check('an unbilled purchase cannot be stored', !api('quick.store', { id: qNot.id, lines: lineOf(qNot.id).map(l => sline(l)) }, store).ok);
+// take back
+r = api('quick.takeBack', { lineId: L2[1].id, locId: dtDefaultLoc_(sys) }, store);
+check('take-back is refused until Accounts have recorded the purchase', !r.ok && /account/i.test(said(r)) && !qrow(qS).closed_at, said(r));
+r = api('quick.takeBack', { lineId: L2[2].id, locId: dtDefaultLoc_(sys) }, store);
+check('only an issued line can be taken back', !r.ok);
+check('Accounts may not take goods back (store job)', !api('quick.takeBack', { lineId: L2[1].id, locId: dtDefaultLoc_(sys) }, acct).ok);
+// as if Accounts had recorded it (Task 5): the booked ledger is on the line
+const expLed = Store.find('mdm.ledger', x => x.company_id === co && x.code === '5530')[0].id;
+Store.apply('purchase.quick_purchase', [], [{ id: qS, row: Object.assign({}, qrow(qS), { status: 'accounted' }) }]);
+Store.apply('purchase.quick_purchase_line', [], [{ id: L2[1].id, row: Object.assign({}, Store.get('purchase.quick_purchase_line', L2[1].id), { ledger_id: expLed, rate: 50 }) }]);
+Store.forget('purchase.quick_purchase'); Store.forget('purchase.quick_purchase_line'); Store._memo = {};
+const loc4 = dtDefaultLoc_(sys);
+r = api('quick.takeBack', { lineId: L2[1].id, locId: loc4 }, store);
+const bal4 = Store.find('purchase.stock_balance', b => b.item_id === gloves.id && b.location_id === loc4).reduce((a, b) => a + dtNum_(b.on_hand), 0);
+check('take-back of an issued line moves the quantity into the store at the bill\'s rate', r.ok && bal4 === 4, [said(r).slice(0, 300), bal4]);
+const lT = Store.get('purchase.quick_purchase_line', L2[1].id);
+check('the line records when and where it came back', !!lT.taken_back_at && lT.taken_back_loc_id === loc4);
+const jT = Store.find('fin.journal_entry', j => j.source_table === 'purchase.quick_purchase_line' && j.source_id === L2[1].id)[0];
+check('Dr stock / Cr the expense ledger: ₹200', !!jT && Store.find('fin.journal_line', x => x.journal_entry_id === jT.id).some(x => x.ledger_id === expLed && dtNum_(x.credit) === 200), jT && Store.find('fin.journal_line', x => x.journal_entry_id === jT.id).map(x => [x.ledger_id, x.debit, x.credit]));
+check('taking it back twice is refused', !api('quick.takeBack', { lineId: L2[1].id, locId: loc4 }, store).ok);
+
 done();

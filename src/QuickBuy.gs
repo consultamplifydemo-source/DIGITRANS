@@ -6,7 +6,7 @@
  * Constants and functions only: Apps Script loads the files in name order (tests/sim/loadorder.js).
  * This file so far: the action map, quick.list (task 1 of the plan), raising and approving (task 2: quick.approvers, quick.save,
  * quick.withdraw, QUICK_SOURCE_ for Approvals), the bill, the 24-hour rule and the block (task 3: quick.bill, quick.unblock, quick.file,
- * dtQuickBlocked_, dtQuickNightly_); the store, Accounts and the review come with the next tasks.
+ * dtQuickBlocked_, dtQuickNightly_); the store entry and holders (task 4: quick.toStore, quick.store, quick.takeBack); Accounts and the review come with the next tasks.
  */
 var QUICK_ACTIONS = {
   'quick.list': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickList_(p, u); } },
@@ -15,7 +15,10 @@ var QUICK_ACTIONS = {
   'quick.withdraw': { p: 'purchase.quick_purchase.edit', fn: function (p, u) { return apiQuickWithdraw_(p, u); } },
   'quick.bill': { any: ['purchase.quick_purchase.create', 'purchase.quick_purchase.edit', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickBill_(p, u); } },
   'quick.unblock': { p: 'purchase.quick_purchase.unblock', fn: function (p, u) { return apiQuickUnblock_(p, u); } },
-  'quick.file': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickFile_(p, u); } }
+  'quick.file': { p: 'purchase.quick_purchase.view', fn: function (p, u) { return apiQuickFile_(p, u); } },
+  'quick.toStore': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickToStore_(p, u); } },
+  'quick.store': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickStore_(p, u); } },
+  'quick.takeBack': { p: 'purchase.quick_purchase.store', fn: function (p, u) { return apiQuickTakeBack_(p, u); } }
 };
 /** One row of a list. */
 function dtQuickOut_(r) {
@@ -412,4 +415,102 @@ function dtQuickNightly_(user) {
     });
   });
   return due.length;
+}
+
+// ---------------------------------------------------------------- Task 4: the store entry and who holds what
+/** quick.toStore: the purchases whose bill is in and that wait for the store's entry, with their lines. */
+function apiQuickToStore_(p, user) {
+  var rows = Store.find('purchase.quick_purchase', function (r) { return r.company_id === user.companyId && !r.deleted_at && r.status === 'bought'; });
+  rows.sort(function (a, b) { return String(a.qp_no).localeCompare(String(b.qp_no)); });
+  return { rows: rows.map(function (r) {
+    var o = dtQuickOut_(r);
+    o.lines = dtQuickLines_(r.id).map(function (l) { return { id: l.id, line_no: l.line_no, item_id: l.item_id || '', description: l.description || (Store.get('mdm.item', l.item_id) || {}).name || '', uom_code: l.uom_code, qty: dtNum_(l.qty), rate: dtNum_(l.rate), serials: l.serials || '' }; });
+    return o;
+  }) };
+}
+/**
+ * quick.store {id, gateRef?, lines: [{id, itemId?, outcome (issued | asset | used), holderId?, serials?}]} → {id, status: 'stored'}.
+ * The store's own entry, once the bill is in: every line says what became of the goods. Nothing goes into stock. The holder is the
+ * buyer unless another is named. An asset is put on the holder's employee record (it shows in their exit clearance); an issued line
+ * is a custody record the store can take back; a used line is recorded only. Whoever bought or entered the purchase cannot store it.
+ */
+function apiQuickStore_(p, user) {
+  var q = Store.get('purchase.quick_purchase', p.id);
+  if (!q || q.company_id !== user.companyId || q.deleted_at) throw new DtError('not_found', 'Not found');
+  if (q.status !== 'bought') throw new DtError('invalid', q.status === 'stored' || q.status === 'accounted' || q.status === 'closed' ? 'The store has recorded this already' : 'The bill must be entered first');
+  if (q.buyer_user_id === user.id || q.entered_by === user.id) throw new DtError('no_access', 'Someone else in the store records what you bought');
+  var lines = dtQuickLines_(q.id), given = {}, errs = [];
+  (p.lines || []).forEach(function (g) { given[g.id] = g; });
+  var plan = lines.map(function (l, i) {
+    var g = given[l.id], f = 'lines[' + i + '].';
+    if (!g) { errs.push({ field: f + 'outcome', message: 'Say what became of it' }); return null; }
+    var out = String(g.outcome || '');
+    if (QUICK_OUTCOMES_.indexOf(out) < 0) { errs.push({ field: f + 'outcome', message: 'Issued to a person, an employee asset, or used up' }); return null; }
+    var itemId = g.itemId || l.item_id || '';
+    if (g.itemId) { var it = Store.get('mdm.item', g.itemId); if (!it || it.company_id !== user.companyId || it.deleted_at) { errs.push({ field: f + 'itemId', message: 'Pick an item from the list' }); return null; } }
+    var holder = g.holderId || q.buyer_user_id, hu = Store.get('mdm.user', holder), emp = null;
+    if (out !== 'used') {
+      if (!hu || hu.deleted_at) { errs.push({ field: f + 'holderId', message: 'Pick who holds it' }); return null; }
+      if (out === 'asset') {
+        emp = hu.employee_id ? Store.get('mdm.employee', hu.employee_id) : null;
+        if (!emp || emp.status === 'exited' || emp.company_id !== user.companyId) { errs.push({ field: f + 'holderId', message: 'An employee asset needs a holder with an employee record' }); return null; }
+      }
+    }
+    return { l: l, out: out, itemId: itemId, holder: out === 'used' ? '' : holder, emp: emp, serials: g.serials === undefined ? (l.serials || '') : String(g.serials || '').trim() };
+  });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var gate = String(p.gateRef || '').trim(), res = {};
+  Tx.run('quick_store', user, function (tx) {
+    var cur = Store.get('purchase.quick_purchase', q.id), now = new Date();
+    if (cur.status !== 'bought') throw new DtError('invalid', 'The store has recorded this already');
+    plan.forEach(function (z) {
+      var ch = { outcome: z.out, holder_user_id: z.holder, serials: z.serials };
+      if (z.itemId && z.itemId !== z.l.item_id) ch.item_id = z.itemId;
+      if (z.out === 'asset') {
+        var a = tx.insert('hr.asset_issue', { employee_id: z.emp.id, asset_kind: 'other', description: String(z.l.description || (Store.get('mdm.item', z.itemId) || {}).name || 'Quick purchase').trim() + ' (' + q.qp_no + ')',
+          identifier: z.serials, qty: dtNum_(z.l.qty), issued_on: dtDay_(), condition_on_issue: 'good', charge_kind: 'company_cost', unit_cost: dtNum_(z.l.rate), issued_by: user.id, status: 'with_employee' });
+        ch.asset_issue_id = a.id;
+        tx.log('mdm.employee', z.emp.id, 'update', 'Asset issued: ' + z.l.description + ' from ' + q.qp_no);
+      }
+      tx.update('purchase.quick_purchase_line', z.l.id, ch);
+    });
+    tx.update('purchase.quick_purchase', cur.id, { status: 'stored', stored_by: user.id, stored_at: now, gate_ref: gate });
+    tx.log('purchase.quick_purchase', cur.id, 'receive', 'Recorded by the store' + (gate ? ' (gate ' + gate + ')' : ''));
+    var seen = {};
+    plan.forEach(function (z) { if (z.holder && z.holder !== user.id && !seen[z.holder]) { seen[z.holder] = true; dtNotify_(tx, z.holder, 'The store recorded ' + q.qp_no + ': ' + (z.out === 'asset' ? 'an employee asset is now in your name' : 'goods are held by you') + '.', 'quick'); } });
+    dtUsersWith_(user, 'purchase.quick_purchase.account').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, q.qp_no + ' is recorded by the store: record and pay or repay the bill.', 'quick'); });
+    res = { id: cur.id, status: 'stored' };
+  });
+  return res;
+}
+var QUICK_OUTCOMES_ = ['issued', 'asset', 'used'];
+/**
+ * quick.takeBack {lineId, locId}: goods issued to a person come back into the store. Only after Accounts have recorded the purchase
+ * (accounted or closed): the quantity goes into the place at the bill's rate and the cost leaves the expense ledger it was booked to
+ * (Dr stock / Cr that ledger). The line must be mapped to a stocked item.
+ */
+function apiQuickTakeBack_(p, user) {
+  var l = Store.get('purchase.quick_purchase_line', p.lineId);
+  var q = l && Store.get('purchase.quick_purchase', l.quick_purchase_id);
+  if (!l || !q || q.company_id !== user.companyId || q.deleted_at || l.deleted_at) throw new DtError('not_found', 'Not found');
+  if (l.outcome !== 'issued') throw new DtError('invalid', 'Only goods issued to a person can be taken back');
+  if (l.taken_back_at) throw new DtError('invalid', 'These goods were taken back already');
+  if (['accounted', 'closed'].indexOf(q.status) < 0) throw new DtError('invalid', 'Accounts must record the purchase before the goods can be taken back');
+  var item = l.item_id ? Store.get('mdm.item', l.item_id) : null;
+  if (!item || !dtBool_(item.is_stocked)) throw new DtError('invalid', 'invalid', [{ field: 'itemId', message: 'Map the line to a stocked item first' }]);
+  var loc = Store.get('mdm.location', p.locId);
+  if (!loc || loc.company_id !== user.companyId || !dtBool_(loc.holds_stock) || loc.status === 'inactive') throw new DtError('invalid', 'invalid', [{ field: 'locId', message: 'Pick the store it goes into' }]);
+  if (!l.ledger_id) throw new DtError('invalid', 'Accounts have not booked this line to a ledger yet');
+  var qty = dtNum_(l.qty), rate = dtNum_(l.rate);
+  Tx.run('quick_takeback', user, function (tx) {
+    var cur = Store.get('purchase.quick_purchase_line', l.id), date = dtDay_();
+    if (cur.taken_back_at) throw new DtError('invalid', 'These goods were taken back already');
+    var mv = Stock.move(tx, user, [{ movement_type: 'receipt', date: date, item_id: item.id, location_id: loc.id, qty_in: qty, qty_out: 0, unit_cost: rate, source_table: 'purchase.quick_purchase_line', source_id: l.id }])[0];
+    var value = Ledger.r2(Math.abs(dtNum_(mv.value)) || qty * rate);
+    if (value > 0) Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.quick_purchase_line', sourceId: l.id, module: 'X1', narration: 'Taken back into the store from ' + q.qp_no,
+      lines: [{ ledger_id: dtStockLedger_(user, item), debit: value, line_narration: 'Goods back in stock' }, { ledger_id: cur.ledger_id, credit: value }] });
+    tx.update('purchase.quick_purchase_line', l.id, { taken_back_at: new Date(), taken_back_loc_id: loc.id });
+    tx.log('purchase.quick_purchase', q.id, 'receive', 'Taken back into ' + loc.name + ': ' + qty + ' ' + (cur.description || item.name));
+  });
+  return { id: l.id, taken_back: true };
 }

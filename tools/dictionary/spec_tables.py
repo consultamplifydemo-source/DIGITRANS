@@ -1399,6 +1399,7 @@ t("purchase","quick_purchase_line","Spot or emergency purchase line","D4","C4",T
  "asset_issue_id|uuid||hr.asset_issue||||The employee asset row",
  "taken_back_at|timestamptz||||||",
  "taken_back_loc_id|uuid||mdm.location||||",
+ "ledger_id|uuid||mdm.ledger||||The ledger Accounts booked the cost to; a take-back credits it",
 ])
 t("purchase","vendor_invoice","Invoice uploaded by a vendor","D2","C4",True,True,"none","","branch",False,[
  "vendor_party_id|uuid|Y|mdm.vendor||||",
