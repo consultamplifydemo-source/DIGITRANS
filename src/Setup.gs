@@ -356,7 +356,7 @@ function jobNightlyFor_(user, sfx, started) {
   if (typeof dtLoyNightly_ === 'function') run('loyalty', function () { return dtLoyNightly_(user); });   // Drop 21.11
   if (typeof dtLendNightly_ === 'function') run('lending', function () { return dtLendNightly_(user); });   // Drop 21.16
   if (typeof dtPrpNightly_ === 'function') run('rent', function () { return dtPrpNightly_(user); });   // Drop 21.17
-  if (typeof dtQuickNightly_ === 'function') run('quick', function () { return dtQuickNightly_(user); });   // Drop 23
+  if (typeof dtQuickNightly_ === 'function') run('quick', function () { return dtQuickNightly_(user, true); });   // Drop 23: also overdue reviews and shops to register
   run('reminders', function () { return dtReminders_(user); });
   run('integrity', function () { return dtIntegrityCheck_(user); });
   run('archive', function () { return dtArchiveNightly_(user, started); });

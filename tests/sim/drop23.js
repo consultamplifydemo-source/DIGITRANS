@@ -631,9 +631,11 @@ check('a review needs what happened and what would prevent a repeat', !r.ok && !
 Store.apply('purchase.quick_purchase', [], [{ id: e6, row: Object.assign({}, qrow(e6), { review_due: new Date(Date.now() - 2 * 864e5) }) }]); Store.forget('purchase.quick_purchase'); Store._memo = {};
 const overdueTold = () => Store.find('wf.notification', n => n.recipient_id === id(H.T.gm) && n.body.indexOf(qrow(e6).qp_no) >= 0 && /review/i.test(n.body) && /overdue/i.test(n.body)).length;
 dtQuickNightly_(sys);
+check('the 15-minute dispatcher call does not tell of an overdue review', overdueTold() === 0 && !qrow(e6).review_told_at);
+dtQuickNightly_(sys, true);
 check('an overdue review: the reviewer is told, the row marked', overdueTold() === 1 && !!qrow(e6).review_told_at, overdueTold());
 check('quick.list marks it overdue', ok(api('quick.list', { mine: true }, staffR), 'l6b').rows.some(x => x.id === e6 && x.review_overdue));
-dtQuickNightly_(sys);
+dtQuickNightly_(sys, true);
 check('a second run tells nobody again', overdueTold() === 1);
 // ---- stored, recorded and repaid: an emergency stays accounted until the review closes it
 storeAll(e6); ok(api('quick.account', { id: e6 }, acct), 'acc e6');
@@ -692,22 +694,37 @@ const shopsNow = () => ok(api('quick.shops', {}, phead), 'shops').rows.filter(x 
 check('three bills (not more than quick.vendor_after) are not listed yet', shopsNow().length === 0, shopsNow());
 const reviewers = dtUsersWith_(sys, 'mdm.vendor.review').map(u => u.id);
 const shopTold = () => reviewers.map(u => Store.find('wf.notification', n => n.recipient_id === u && /Shop to register: Mani Motors/i.test(n.body)).length);
-dtQuickNightly_(sys);
+dtQuickNightly_(sys, true);
 check('nobody is told at three', shopTold().every(n => n === 0));
 const m4 = shopBuy('Mini Staff', 'Fan belt 2');
 const sh = shopsNow();
 check('the fourth bill lists the shop once, all four bills in it', sh.length === 1 && [m1, m2, m3, m4].every(x => sh[0].bills.indexOf(x) >= 0) && sh[0].count === 4, sh);
 check('with a prefill for the vendor form: name, GSTIN, phone', sh[0] && sh[0].prefill.name && sh[0].prefill.gstin === gMani && sh[0].prefill.isVendor === true && sh[0].prefill.points[0].value.replace(/\D/g, '').slice(-10) === '9895044444', sh[0] && sh[0].prefill);
 check('(set-up) someone holds mdm.vendor.review', reviewers.length > 0 && reviewers.indexOf(id(phead)) >= 0);
-dtQuickNightly_(sys);
+dtQuickNightly_(sys, true);
 check('the holders of mdm.vendor.review are told once each', shopTold().every(n => n === 1), shopTold());
 check('the shop\'s bills are flagged', [m1, m2, m3, m4].every(x => dtBool_(qrow(x).vendor_flagged)));
-dtQuickNightly_(sys);
+dtQuickNightly_(sys, true);
 const m5 = shopBuy('Muthu Staff', 'Wiper blade 2', { shopGstin: gMani, taxInvoice: true });
-dtQuickNightly_(sys);
+dtQuickNightly_(sys, true);
 check('a later run and a fifth bill tell nobody again', shopTold().every(n => n === 1), shopTold());
 check('the list says the shop was flagged', shopsNow()[0] && shopsNow()[0].flagged === true);
 check('staff without the right may not see the list', !api('quick.shops', {}, staffR).ok);
+// ---- fix round 1: the flag survives archiving. The shop's flagged bills leave the live tab for the archive; four new bills from it tell nobody
+{
+  const maniIds = [m1, m2, m3, m4, m5], full = 'purchase.quick_purchase';
+  const gone = maniIds.map(x => Object.assign({}, qrow(x), { _archived: true }));
+  const oldAll = Store.all, oldRows = Archive.rows;
+  Store.all = function (t) { const rows = oldAll.apply(Store, arguments); return t === full ? rows.filter(r => maniIds.indexOf(r.id) < 0) : rows; };
+  Archive.rows = function (t) { return t === full ? gone.concat(oldRows.call(Archive, t)) : oldRows.call(Archive, t); };
+  try {
+    check('(set-up) the flagged bills are out of the live tab', !Store.find(full, r => maniIds.indexOf(r.id) >= 0).length && Store.withArchive(() => Store.find(full, r => maniIds.indexOf(r.id) >= 0)).length === 5);
+    const n1 = shopBuy('Nimmi Staff', 'Air filter 2'), n2 = shopBuy('Nalini Staff', 'Oil filter 2'), n3 = shopBuy('Neha Staff', 'Spark plug 2', { shopGstin: gMani, taxInvoice: true }), n4 = shopBuy('Noor Staff', 'Horn 2');
+    dtQuickNightly_(sys, true);
+    check('four new live bills of a shop whose flagged bills were archived: nobody is told again', shopTold().every(n => n === 1), shopTold());
+    check('the live list still counts only the four live bills', (ok(api('quick.shops', {}, phead), 'shops a').rows.find(x => x.gstin === gMani) || {}).count === 4);
+  } finally { Store.all = oldAll; Archive.rows = oldRows; }
+}
 // ---- parts: the register and the review are hidden in the Sales product, shown in the Purchase desk
 ok(api('parts.apply', { product: 'sales', reason: 'test sales only' }, dt), 'sales product');
 const tokP = phead;

@@ -417,9 +417,10 @@ function apiQuickFile_(p, user) {
  * Nightly and every 15 minutes (through Jobs.run): an emergency with no bill 20 hours after raising (`quick.bill_hours` less 4) tells the
  * buyer and the approver once (`bill_reminded_at`); an emergency whose review is overdue tells its reviewers once (`review_told_at`,
  * task 6); a shop used more than `quick.vendor_after` times in `quick.vendor_days` is put on Shops to register and the holders of
- * `mdm.vendor.review` are told once (its bills marked `vendor_flagged`). Does nothing while the Purchase desk is off.
+ * `mdm.vendor.review` are told once (its bills marked `vendor_flagged`). The review and shop steps run only from the nightly job
+ * (`nightly` true); the dispatcher's call every 15 minutes does the bill reminder alone. Does nothing while the Purchase desk is off.
  */
-function dtQuickNightly_(user) {
+function dtQuickNightly_(user, nightly) {
   if (!Config.has('purchase.quick_purchase')) return 'no table';
   if (!dtPartOn_(user.companyId, 'desk')) return 'parts off';
   var hours = Math.max(1, dtPSetting_(user, 'quick.bill_hours', 24) - 4), cut = Date.now() - hours * 3600e3;
@@ -435,6 +436,7 @@ function dtQuickNightly_(user) {
       tx.update('purchase.quick_purchase', r.id, { bill_reminded_at: now });
     });
   });
+  if (!nightly) return { reminded: due.length };
   return { reminded: due.length, overdue: dtQuickOverdueNightly_(user), shops: dtQuickShopsNightly_(user) };
 }
 
@@ -846,10 +848,12 @@ function dtQuickShopKeys_(r) {
  * The shops of the company's quick purchase bills, one entry a shop: bills are joined when they share a key, and through each other
  * (a bill with the GSTIN and the phone joins those with only one of them), over every bill kept, so a shop flagged once stays flagged.
  * Listed (`listed`) when more than `quick.vendor_after` of its bills are dated within `quick.vendor_days`. `registered` names the vendor
- * party that has the shop's GSTIN or phone. Each with a `prefill` for the party form.
+ * party that has the shop's GSTIN or phone. Each with a `prefill` for the party form. `withArchive` (the nightly job) also reads archived
+ * bills, so a shop whose flagged bills were archived is still known as told; they join groups and `flagged`, never the counts in the window.
  */
-function dtQuickShops_(user) {
-  var bills = Store.find('purchase.quick_purchase', function (r) { return r.company_id === user.companyId && !r.deleted_at && !!r.bill_entered_at && !!r.shop_name; });
+function dtQuickShops_(user, withArchive) {
+  var pick = function () { return Store.find('purchase.quick_purchase', function (r) { return r.company_id === user.companyId && !r.deleted_at && !!r.bill_entered_at && !!r.shop_name; }); };
+  var bills = withArchive ? Store.withArchive(pick) : pick();
   var up = {}, keys = {};
   var root = function (k) { if (!up[k]) up[k] = k; while (up[k] !== k) { up[k] = up[up[k]]; k = up[k]; } return k; };
   bills.forEach(function (r) { var ks = keys[r.id] = dtQuickShopKeys_(r); ks.forEach(function (k) { var a = root(ks[0]), b = root(k); if (a !== b) up[b] = a; }); });
@@ -859,11 +863,11 @@ function dtQuickShops_(user) {
     var g = root(keys[r.id][0]), x = groups[g];
     if (!x) { x = groups[g] = { all: [], recent: [], keys: {} }; order.push(g); }
     x.all.push(r); keys[r.id].forEach(function (k) { x.keys[k] = true; });
-    if (dtDay_(r.bill_date || r.bill_entered_at) >= since) x.recent.push(r);
+    if (!r._archived && dtDay_(r.bill_date || r.bill_entered_at) >= since) x.recent.push(r);
   });
   var vg = null, vp = null, out = [];
   order.forEach(function (g) {
-    var x = groups[g], listed = x.recent.length > after;
+    var x = groups[g], listed = x.recent.length > after;   // recent: live bills only
     if (!listed) return;
     if (!vg) {
       vg = {}; vp = {};
@@ -893,14 +897,14 @@ function apiQuickShops_(p, user) {
 }
 /** Nightly: a shop newly on Shops to register tells the holders of `mdm.vendor.review` once; its bills are marked vendor_flagged. */
 function dtQuickShopsNightly_(user) {
-  var todo = dtQuickShops_(user).filter(function (s) { return !s.flagged && !s.registered; });
+  var todo = dtQuickShops_(user, true).filter(function (s) { return !s.flagged && !s.registered; });   // archived bills keep their flag (told once)
   if (!todo.length) return 0;
   var to = dtUsersWith_(user, 'mdm.vendor.review'), days = dtPSetting_(user, 'quick.vendor_days', 90);
   Tx.run('quick_shops', user, function (tx) {
     todo.forEach(function (s) {
       var body = 'Shop to register: ' + s.name + (s.gstin ? ' (' + s.gstin + ')' : s.phone ? ' (' + s.phone + ')' : '') + ' was used for ' + s.count + ' spot and emergency purchases in ' + days + ' days, ' + dtQuickRupees_(s.total) + '. Make it a vendor from Shops to register.';
       to.forEach(function (u) { dtNotify_(tx, u.id, body, 'quick'); });
-      s.all.forEach(function (id) { var r = Store.get('purchase.quick_purchase', id); if (r && !dtBool_(r.vendor_flagged)) tx.update('purchase.quick_purchase', id, { vendor_flagged: true }); });
+      s.all.forEach(function (id) { var r = Store.get('purchase.quick_purchase', id); if (r && !r._archived && !dtBool_(r.vendor_flagged)) tx.update('purchase.quick_purchase', id, { vendor_flagged: true }); });
     });
   });
   return todo.length;
