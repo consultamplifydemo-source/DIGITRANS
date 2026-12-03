@@ -33,7 +33,7 @@ DEPT_ROLES = {"D1":{"L1":"OWNER","L2":"GM"},"D2":{"L2":"ACC_MGR","L3":"ACCOUNTAN
               "D4":{"L2":"STORE_MGR","L3":"STOREKEEPER"},"D5":{"L3":"PROD_SUP"},"D6":{"L2":"HR_MGR","L3":"HR_EXEC"}}
 
 # ---------------- permissions ----------------
-SYSTEM_WRITTEN = {"mdm.party_doc_exception","mdm.party_bank_account","mdm.party_verification","wf.outgoing_document","sales.commission_line","wf.record_version","mdm.licence_event","ops.milestone","ops.project_rate","sales.contract_line","sales.contract_bill","ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
+SYSTEM_WRITTEN = {"purchase.quick_purchase_line","mdm.party_doc_exception","mdm.party_bank_account","mdm.party_verification","wf.outgoing_document","sales.commission_line","wf.record_version","mdm.licence_event","ops.milestone","ops.project_rate","sales.contract_line","sales.contract_bill","ops.ticket_note","ops.service_part","ops.bom_line","ops.wo_line","ops.wo_output","purchase.stock_ledger","purchase.stock_balance","fin.journal_entry","fin.journal_line","fin.journal_tax_line",
                   "fin.open_item","wf.audit_log","wf.audit_heartbeat","wf.notification","wf.approval_step","wf.project","wf.task_note","wf.conversation","wf.conversation_member","wf.announcement_read","sales.delivery_line",
                   "sales.invoice_line","sales.so_line","wf.approval_request",
                   "purchase.purchase_request_line","purchase.supplier_quote_line","purchase.po_line","purchase.grn_line","purchase.bill_line",
@@ -128,6 +128,11 @@ EXTRA = [
  ("ops.appointment.confirm","APT","edit","Confirm or decline an appointment asked for online","D3"),   # Drop 19.77
  ("ops.booking.confirm","RES","edit","Confirm or decline a booking asked for online","D3"),
  ("purchase.vendor_invoice.take","C4","edit","Take an invoice a vendor uploaded into a supplier bill, or turn it down","D2"),
+ ("purchase.quick_purchase.approve","C4","approve","See every spot and emergency purchase, and decide those you are named on","D4"),   # Drop 23
+ ("purchase.quick_purchase.unblock","C4","approve","Lift the block on a person after a late emergency bill, with a reason","D1"),
+ ("purchase.quick_purchase.store","C4","edit","Make the store entry of a spot or emergency purchase, and take the goods back","D4"),
+ ("purchase.quick_purchase.account","C4","edit","Record the bill of a spot or emergency purchase and repay or pay for it","D2"),
+ ("purchase.quick_purchase.review","C4","approve","Review an emergency purchase and say how a repeat is prevented","D4"),
  ("fin.borrowing.approve","C1","approve","Approve a loan taken (not one you entered)","D1"),
  ("fin.borrowing_txn.post","C1","approve","Post a loan entry (not one you raised), or undo the last one","D2"),
  ("fin.investment.approve","C1","approve","Approve a new investment (not one you entered)","D1"),
@@ -280,6 +285,14 @@ def grants(role):
             if act == "view" and mod in ("C1","C2","C3","C4","C5","X1","X2","X7","X10","QC","JOB") and not code.startswith(("hr.","mdm.employee","cfg.","wf.")) and not code.endswith(".label"): out.add(code)
             if act == "view" and tbl in ("mdm.company","mdm.branch","mdm.fiscal_year","mdm.party","mdm.item","mdm.item_category","mdm.uom","mdm.department","mdm.customer","mdm.vendor","mdm.group_entity"): out.add(code)
             if code in ("wf.audit_log.view","wf.audit_log.export","purchase.registers.view","fin.audit_query.create","fin.audit_query.close","fin.audit_note.remark"): out.add(code)
+            continue
+        if tbl in ("purchase.quick_purchase","purchase.quick_purchase_line"):   # Drop 23: any employee raises a spot or emergency purchase; the store, Accounts and the approvers act on it
+            if act in ("view","create","edit") and not code.endswith((".store",".account")) and role != "SYS_ADMIN": out.add(code)
+            if code.endswith(".approve") and role in ("OWNER","GM","STORE_MGR"): out.add(code)
+            if code.endswith(".unblock") and lvl in ("L1","L2") and role != "SYS_ADMIN": out.add(code)
+            if code.endswith(".store") and role in ("STORE_MGR","STOREKEEPER"): out.add(code)
+            if code.endswith(".account") and role in ("ACC_MGR","ACCOUNTANT"): out.add(code)
+            if code.endswith(".review") and role in ("OWNER","GM","STORE_MGR"): out.add(code)
             continue
         if tbl in IND_TABLES:   # Drop 21: the industry modules — who sees and who works each table
             vw, wk = IND_TABLES[tbl]
@@ -6677,6 +6690,50 @@ UI_TEXT = [
  ("pt.update", "Update", "अपडेट करें", "പുതുക്കുക"),
  ("pt.reason", "Why is the product changing? (e.g. bought Sales)", "उत्पाद क्यों बदल रहा है? (जैसे बिक्री खरीदी)", "ഉൽപ്പന്നം എന്തിന് മാറ്റുന്നു? (ഉദാ. വിൽപ്പന വാങ്ങി)"),
  ("pt.done", "Product updated", "उत्पाद अपडेट हो गया", "ഉൽപ്പന്നം പുതുക്കി"),
+ # Drop 23: spot and emergency purchases (column names and choices)
+ ("opt.bought", "Bought", "खरीदा गया", "വാങ്ങി"),
+ ("opt.stored", "In the store record", "भंडार में दर्ज", "സ്റ്റോറിൽ രേഖപ്പെടുത്തി"),
+ ("opt.accounted", "Accounts done", "लेखा हो गया", "കണക്കിൽ ചേർത്തു"),
+ ("opt.turned_down", "Turned down", "अस्वीकृत", "നിരസിച്ചു"),
+ ("opt.employee", "Employee", "कर्मचारी", "ജീവനക്കാരൻ"),
+ ("opt.gift", "Gift", "उपहार", "സമ്മാനം"),
+ ("opt.safety", "Safety", "सुरक्षा", "സുരക്ഷ"),
+ ("opt.fuel", "Fuel", "ईंधन", "ഇന്ധനം"),
+ ("opt.ev_charging", "EV charging", "ईवी चार्जिंग", "ഇവി ചാർജിംഗ്"),
+ ("opt.not_where_needed", "Not available where it is needed", "जहाँ चाहिए वहाँ उपलब्ध नहीं", "ആവശ്യമുള്ള സ്ഥലത്ത് ലഭ്യമല്ല"),
+ ("opt.store_unreachable", "The store could not be reached", "भंडार तक पहुँच नहीं हो सकी", "സ്റ്റോറിൽ എത്താൻ കഴിഞ്ഞില്ല"),
+ ("field.qp_no", "Purchase number", "खरीद संख्या", "വാങ്ങൽ നമ്പർ"),
+ ("field.buyer_user_id", "Bought by", "खरीदार", "വാങ്ങിയത്"),
+ ("field.approver_user_id", "Approver", "स्वीकृतिकर्ता", "അംഗീകരിക്കുന്നയാൾ"),
+ ("field.approved_at", "Approved at", "स्वीकृति का समय", "അംഗീകരിച്ച സമയം"),
+ ("field.decision_note", "Approver's note", "स्वीकृतिकर्ता की टिप्पणी", "അംഗീകരിക്കുന്നയാളുടെ കുറിപ്പ്"),
+ ("field.purpose_kind", "What it is for", "किसलिए", "എന്തിനുവേണ്ടി"),
+ ("field.stock_reason", "Why it was not taken from the store", "भंडार से क्यों नहीं लिया", "സ്റ്റോറിൽ നിന്ന് എടുക്കാത്തത് എന്തുകൊണ്ട്"),
+ ("field.stock_note", "Note on the stock reason", "भंडार कारण पर टिप्पणी", "സ്റ്റോക്ക് കാരണത്തിലെ കുറിപ്പ്"),
+ ("field.est_amount", "Expected cost", "अनुमानित लागत", "പ്രതീക്ഷിക്കുന്ന ചെലവ്"),
+ ("field.bill_date", "Bill date", "बिल की तारीख", "ബില്ലിന്റെ തീയതി"),
+ ("field.bill_entered_at", "Bill entered at", "बिल दर्ज करने का समय", "ബിൽ രേഖപ്പെടുത്തിയ സമയം"),
+ ("field.shop_name", "Shop", "दुकान", "കട"),
+ ("field.shop_phone", "Shop phone", "दुकान का फ़ोन", "കടയുടെ ഫോൺ"),
+ ("field.shop_gstin", "Shop GST number", "दुकान का जीएसटी नंबर", "കടയുടെ ജിഎസ്ടി നമ്പർ"),
+ ("field.bill_files", "Bill photos", "बिल की तस्वीरें", "ബില്ലിന്റെ ഫോട്ടോകൾ"),
+ ("field.gst_amount", "GST on the bill", "बिल पर जीएसटी", "ബില്ലിലെ ജിഎസ്ടി"),
+ ("field.paid_by", "Paid by", "भुगतानकर्ता", "പണം നൽകിയത്"),
+ ("field.repay_way", "Repaid by", "चुकाने का तरीका", "തിരികെ നൽകുന്ന രീതി"),
+ ("field.blocked", "Blocked", "रोका गया", "തടഞ്ഞു"),
+ ("field.unblock_reason", "Why the block was lifted", "रोक क्यों हटाई गई", "തടസ്സം നീക്കിയത് എന്തുകൊണ്ട്"),
+ ("field.stored_by", "Store entry by", "भंडार प्रविष्टि किसने की", "സ്റ്റോർ രേഖപ്പെടുത്തിയത്"),
+ ("field.stored_at", "Store entry at", "भंडार प्रविष्टि का समय", "സ്റ്റോർ രേഖപ്പെടുത്തിയ സമയം"),
+ ("field.gate_ref", "Gate entry details", "गेट प्रविष्टि विवरण", "ഗേറ്റ് എൻട്രി വിവരങ്ങൾ"),
+ ("field.repaid_at", "Repaid at", "चुकाने का समय", "തിരികെ നൽകിയ സമയം"),
+ ("field.review_due", "Review due", "समीक्षा देय", "അവലോകനം വേണ്ട തീയതി"),
+ ("field.reviewed_by", "Reviewed by", "समीक्षक", "അവലോകനം ചെയ്തത്"),
+ ("field.reviewed_at", "Reviewed at", "समीक्षा का समय", "അവലോകനം ചെയ്ത സമയം"),
+ ("field.review_note", "What would prevent a repeat", "दोबारा होने से क्या रोकेगा", "ആവർത്തനം തടയാൻ എന്ത് ചെയ്യണം"),
+ ("field.vendor_flagged", "Flagged to become a vendor", "विक्रेता बनने के लिए चिह्नित", "വെണ്ടറാക്കാൻ അടയാളപ്പെടുത്തി"),
+ ("field.serials", "Serial numbers", "क्रम संख्याएँ", "സീരിയൽ നമ്പറുകൾ"),
+ ("field.holder_user_id", "Held by", "के पास है", "കൈവശമുള്ളയാൾ"),
+ ("field.taken_back_at", "Taken back at", "वापस लेने का समय", "തിരികെ എടുത്ത സമയം"),
 ]
 
 # ---------------- write workbook ----------------

@@ -1136,6 +1136,9 @@ var DROP14_ = {
     ['gst.rule37_interest_pct', '18', 'C2'],   // Drop 17.12: section 50(3)
     ['msme.bank_rate', '5.75', 'C4'],   // Drop 19.83: the RBI bank rate; check it
     ['gst.reverse_on_loss', 'yes', 'C2'],
+    ['quick.spot_cap', '5000', 'C4'], ['quick.emergency_cap', '50000', 'C4'], ['quick.company_pays_above', '10000', 'C4'], ['quick.per_person_limit', '2', 'C4'],   // Drop 23: spot and emergency purchases
+    ['quick.period_days', '30', 'C4'], ['quick.bill_hours', '24', 'C4'], ['quick.review_days', '7', 'C4'], ['quick.vendor_after', '3', 'C4'], ['quick.vendor_days', '90', 'C4'],
+    ['quick.kinds', 'repair,gift,safety,other', 'C4'], ['quick.refused_kinds', 'fuel,ev_charging', 'C4'],
     ['gst.loss_reasons', 'damaged,expired,lost,theft,write_off,sample,count_correction', 'C2'],
   ],
   series: [
@@ -1161,9 +1164,11 @@ var DROP14_ = {
     ['crop_cycle', 'CYC/{FY}/####'],   // Drop 21.19
     ['weighing', 'WT/{FY}/####'],   // Drop 21.20
     ['vendor_refund', 'VRF/{FY}/####'],   // Drop 19.69
+    ['quick_purchase', 'QP/{FY}/####'],   // Drop 23
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
   ],
   ledgers: [
+    ['2478', 'Owed to employees for purchases', 'Current liabilities', 'general', 'other_current_liabilities', 'ledger.employee_purchases', 'C4', 'no'],   // Drop 23: spot and emergency purchases paid by an employee
     ['5996', 'Interest on late payments to MSME suppliers', 'Indirect expenses', 'general', '', 'ledger.msme_interest', 'C4'],   // Drop 19.83 (not deductible: MSMED Act section 23)
     ['2488', 'Interest payable to MSME suppliers', 'Current liabilities', 'general', 'other_current_liabilities', 'ledger.msme_interest_payable', 'C4'],
     ['4965', 'Donations received', 'Indirect income', 'general', '', 'ledger.donations', 'FUND'],   // Drop 21.18

@@ -32,7 +32,7 @@ var CAPS_NAMES_ = [
   'decision_note', 'close_note', 'closing_note', 'closed_note', 'end_note', 'lost_note', 'match_note', 'purchase_note', 'quotes_note',
   'rate_note', 'scope_note', 'wait_note', 'reject_note', 'adjust_note', 'damage_note', 'company_note', 'auditor_note', 'reason_note',
   'response_note', 'rejection_note', 'reward_note', 'resolution_note', 'escalation_note', 'vendor_ack_note',
-  'manager_comment', 'second_comment', 'employee_comment', 'self_comment',
+  'manager_comment', 'second_comment', 'employee_comment', 'self_comment', 'stock_note', 'review_note', 'unblock_reason', 'shop_name',   // Drop 23
   // reasons
   'reason', 'cancel_reason', 'decline_reason', 'reopen_reason', 'status_reason', 'pick_reason', 'hold_reason', 'switch_reason',
   'suspension_reason', 'returned_reason', 'waiver_reason', 'choice_reason', 'track_reason', 'rate_override_reason', 'award_reason',
@@ -48,7 +48,7 @@ var CAPS_KEEP_ = {
     'band', 'final_band', 'measure', 'split', 'split_key', 'segment', 'section', 'request_source', 'source', 'promise_status', 'response_by',
     'sale_token', 'session_ref', 'tx_ref', 'ref_table', 'pair_key', 'line_key', 'observed', 'criteria_scores',
     'approval_fields', 'choices', 'pattern', 'sealed', 'reason_kind', 'sex', 'tags', 'allergens', 'keep_away_from', 'common_control', 'colour',
-    'weekly_off', 'days', 'unit'],
+    'weekly_off', 'days', 'unit', 'purpose_kind'],
   // codes and document numbers people copy from paper, kept exactly
   codes: ['code', 'doc_no', 'document_no', 'invoice_no', 'vendor_bill_no', 'bill_no', 'challan_no', 'vendor_challan_no', 'vendor_invoice_no',
     'eway_bill_no', 'ack_no', 'irn', 'signed_qr', 'batch_no', 'lot_no', 'serial_no', 'serial_text', 'identifier', 'instrument_no', 'cheque_no',
@@ -64,10 +64,10 @@ var CAPS_KEEP_ = {
     'vendor_credit_note_no', 'transfer_no', 'recall_no', 'count_no', 'pick_no', 'adj_no', 'debit_no', 'lc_no', 'credit_no', 'receipt_no',
     'payment_no', 'freight_no', 'loan_no', 'inv_no', 'wo_no', 'job_no', 'pdc_no', 'rental_no', 'trip_no', 'move_no', 'kot_no', 'booking_no',
     'appt_no', 'visit_no', 'enrol_no', 'event_no', 'member_no', 'online_no', 'settle_no', 'lease_no', 'donation_no', 'cycle_no',
-    'requisition_no', 'candidate_no', 'boe_no'],
+    'requisition_no', 'candidate_no', 'boe_no', 'qp_no', 'shop_gstin', 'gate_ref', 'serials', 'vehicle'],   // Drop 23: purchase number, shop's GST number, gate reference, serial numbers, vehicle number
   // e-mails, phones, logins, links and files
   contact: ['email', 'personal_email', 'work_email', 'primary_email', 'requested_email', 'sent_to', 'phone', 'primary_phone', 'requested_phone',
-    'emergency_phone', 'buyer_phone', 'phone_e164', 'e164', 'login', 'deployment_url', 'documents_folder', 'logo_drive_file', 'drive_file',
+    'emergency_phone', 'buyer_phone', 'shop_phone', 'phone_e164', 'e164', 'login', 'deployment_url', 'documents_folder', 'logo_drive_file', 'drive_file',
     'file_name', 'file_ref', 'mime_type', 'cv_file_ref', 'cv_file_name', 'photo_file_ref', 'in_photo_ref', 'out_photo_ref', 'letter_file_ref'],
   // secrets and their fingerprints
   secret: ['portal_token_hash',

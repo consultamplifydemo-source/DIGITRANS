@@ -3,7 +3,7 @@
 // a table may be in several parts and is hidden only when every one of them is off. CORE and C12 tables belong to no part.
 // Constants and functions only: Apps Script loads the files in name order (tests/sim/loadorder.js).
 var PARTS_ = [
-  { code: 'desk', modules: ['C4', 'X9'], tables: ['purchase.registers', 'mdm.vendor'], cols: {} },
+  { code: 'desk', modules: ['C4', 'X9'], tables: ['purchase.registers', 'mdm.vendor', 'purchase.quick_purchase', 'purchase.quick_purchase_line'], cols: {} },   // Drop 23: spot and emergency purchases
   { code: 'receiving', modules: ['QC'], tables: ['purchase.goods_receipt', 'purchase.grn_line', 'purchase.gate_entry', 'purchase.return_note', 'purchase.return_note_line',
       'purchase.quality_claim', 'purchase.bill_dispute', 'purchase.dispute_note', 'purchase.registers'],
     cols: { 'mdm.item': ['inspection_required', 'coa_required', 'lab_testable', 'sampling_rate_pct', 'lab_sample_qty', 'qty_tolerance_pct'] } },
