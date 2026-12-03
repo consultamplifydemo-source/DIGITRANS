@@ -1,7 +1,7 @@
 // Drop 22: products and parts (design work/drop22/editions-design.md).
 // Section 1: parts that are off are invisible to the signed-in person (tiles, actions, Help, registers, notices); the DigiTrans
 // account and lookups of other people (approvers, notice recipients) are not limited.
-const { check, signInAs, addUser, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 500)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const co = Store.all('mdm.company')[0].id;
@@ -18,6 +18,7 @@ const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 
 const pexec = addUser(dt, 'Priya Purchase', 'priya22@demo.in', ['PURCHASE_EXEC']);
 const seller = addUser(dt, 'Asha Seller', 'asha22@demo.in', ['SALES_MGR', 'ACCOUNTANT', 'STOREKEEPER', 'PURCHASE_EXEC']);
+const accMgr = addUser(dt, 'Meera Accounts', 'meera22@demo.in', ['ACC_MGR']);
 const pexecId = Store.find('mdm.user', u => u.login === 'priya22@demo.in')[0].id;
 const sysU = Jobs.sysUser(co);
 const before = dtUsersWith_(sysU, 'purchase.goods_receipt.create').map(u => u.id).sort().join();
@@ -51,6 +52,7 @@ check('desk: help.topic receive refused', !api('help.topic', { id: 'receive' }, 
 const regs = ok(api('registers.list', {}, pexec), 'regs').registers.map(r => r.no);
 ['10.01', '10.02', '10.07', '10.08', '10.09', '10.10', '10.14', '10.15', '10.16'].forEach(n => check('desk: register ' + n + ' listed', regs.indexOf(n) >= 0, regs));
 ['10.03', '10.04', '10.05', '10.06', '10.11', '10.12', '10.17', '10.18', '10.19', '10.20', '10.21', '10.24', '10.25', '10.26', '10.27'].forEach(n => check('desk: register ' + n + ' not listed', regs.indexOf(n) < 0, regs));
+['10.22', '10.23'].forEach(n => check('desk: register ' + n + ' listed', regs.indexOf(n) >= 0, regs));
 check('desk: register 10.03 cannot be run', !api('registers.run', { id: 'grn' }, pexec).ok);
 const notes = ok(api('notices.list', {}, pexec), 'notices');
 check('desk: notice about a goods receipt not listed', !notes.some(n => /Goods received for you/.test(n.body)), notes.map(n => n.body));
@@ -63,6 +65,37 @@ setPartsOff(offBut(['sales', 'onhand']));
 const ts = tiles(seller);
 ['order', 'bill', 'collect', 'deliver', 'stock'].forEach(a => check('sales: ' + a + ' tile shown', ts.indexOf(a) >= 0, ts));
 ['buy', 'coa'].forEach(a => check('sales: ' + a + ' tile hidden', ts.indexOf(a) < 0, ts));
+
+// ---- 2b. the audit trail follows its own right in every product
+const regsOf = t => ok(api('registers.list', {}, t), 'regs').registers.map(r => r.no);
+[['sales', ['sales', 'onhand']], ['accounts', ['accounts']], ['desk', ['desk']]].forEach(([name, keep]) => {
+  setPartsOff(offBut(keep));
+  check(name + ': the audit trail (10.13) listed for a holder of wf.audit_log.view', regsOf(accMgr).indexOf('10.13') >= 0, regsOf(accMgr));
+});
+
+// ---- 2c. save rules ignore the parts: a cheque bounce that puts the customer on credit hold works with only Accounts on,
+// exactly as with every part on; Rules.check uses the role rights (canRole)
+const bounceTwice = (name, phone) => {
+  const c = ok(api('parties.save', party({ name, phone }), dt), 'party ' + name);
+  const pid = c.id || c.partyId || (c.party && c.party.id);
+  const out = [];
+  ['100' + phone.slice(-3), '200' + phone.slice(-3)].forEach(no => {
+    const rc = ok(api('receipts.create', { partyId: pid, amount: 500, mode: 'cheque', instrument_no: no }, seller), 'rc ' + no);
+    out.push(ok(api('receipts.bounce', { id: rc.id, version: Store.get('fin.receipt', rc.id).version, reason: 'Funds insufficient' }, seller), 'bounce ' + no));
+  });
+  return { hold: out[1].hold, status: Store.find('mdm.customer', x => x.party_id === pid)[0].credit_status };
+};
+setPartsOff([]);
+const allOn = bounceTwice('Bounce All Traders', '9447001001');
+setPartsOff(offBut(['accounts']));
+const accOnly = bounceTwice('Bounce Accounts Traders', '9447001002');
+check('every part on: the second returned cheque puts the customer on hold', allOn.hold && allOn.status === 'on_hold', allOn);
+check('only Accounts on: the same save works and sets on_hold', accOnly.hold && accOnly.status === 'on_hold', accOnly);
+const mgrCtx = dtPartsApply_(Auth.context(Store.find('mdm.user', u => u.login === 'meera22@demo.in')[0], Store.get('mdm.company', co), ''));
+const custRow = Store.find('mdm.customer', x => x.credit_status === 'on_hold')[0];
+check('only Accounts on: the person cannot see customers (parts), but holds the credit right by role', !mgrCtx.can('mdm.customer.credit.edit') && mgrCtx.canRole('mdm.customer.credit.edit'));
+const errs = Rules.check('mdm.customer', Object.assign({}, custRow, { credit_status: 'open' }), custRow, mgrCtx, mgrCtx.modules, null);
+check('only Accounts on: Rules.check lets the credit holder change credit_status (no field_owner)', !errs.some(e => e.code === 'field_owner'), errs);
 
 // ---- 3. nothing off: as before
 setPartsOff([]);

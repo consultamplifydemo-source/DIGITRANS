@@ -414,7 +414,7 @@ var Rules = {
       }
       if (c.fo && before && before[c.n] !== v && Rules.FIELD_PERM[full] && Rules.FIELD_PERM[full][c.n]) {
         var p = full + '.' + Rules.FIELD_PERM[full][c.n] + '.edit';
-        if (!user.can(p)) errs.push({ field: c.n, code: 'field_owner', message: 'msg.no_access' });
+        if (!(user.canRole || user.can)(p)) errs.push({ field: c.n, code: 'field_owner', message: 'msg.no_access' });   // Drop 22: role rights, never the parts
       }
     });
     if (t.unique) {

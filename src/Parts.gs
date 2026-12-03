@@ -58,6 +58,7 @@ function dtPartsApply_(ctx) {
   if (!ctx) return ctx;
   var off = ctx.isDigiTrans ? {} : dtPartsOff_(ctx.companyId), base = ctx.can, hid = {};
   ctx.partsOff = off;
+  ctx.canRole = base;   // the role rights alone, as before parts: save rules (Rules.check) use it, so a save never depends on the product
   ctx.tableHidden = function (t) { if (!(t in hid)) hid[t] = dtTableHidden_(off, t); return hid[t]; };   // memo for the call
   if (!Object.keys(off).length) { ctx.tableHidden = function () { return false; }; return ctx; }
   ctx.can = function (code) { return base(code) && !ctx.tableHidden(String(code).split('.').slice(0, 2).join('.')); };

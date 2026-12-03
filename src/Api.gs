@@ -171,7 +171,6 @@ var TILES = [
   { a: 'group_report', p: 'mdm.group.view', g: 'reports', page: 'groupReport', test: function (u) { return u.can('mdm.group.view') && Store.all('mdm.company').length > 1; } }
 ];
 
-/** The tiles a person has (also used by `me`). */
 /**
  * Drop 22: the parts of tiles that are not opened by a right alone (`test:` or an employee's own tile). A tile is hidden when every
  * part listed is off; a tile not listed follows the rights it tests. approve, verify_parties, send_docs, my_profile, copy_system and
@@ -182,6 +181,7 @@ var TILE_PARTS_ = { putaway: ['stores'], batches: ['stores'], env_log: ['stores'
   feedback: ['people'], reviews: ['people'], my_attendance: ['people'], my_leave: ['people'], my_pay: ['people'], my_exit: ['people'],
   petty_cash: ['accounts'], forex: ['accounts'], budgets: ['accounts'], exp_claims: ['accounts'], commission: ['sales'] };
 function dtTilePart_(a) { return TILE_PARTS_[a] || []; }
+/** The tiles a person has (also used by `me`). */
 function dtMyTiles_(user, emp) {
   var off = user.partsOff;
   return TILES.filter(function (t) {

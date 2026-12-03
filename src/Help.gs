@@ -3615,7 +3615,7 @@ function apiHelp_(p, user) {
   return { version: HELP_VERSION, lang: user.lang || 'en', groups: dtHelpGroups_(tr), topics: topics, flows: flows, terms: dtHelpTerms_(user.lang, seen), howto: dtHelpHowto_(user.lang, seen) };
 }
 /** Drop 18.1: may this person open a topic (the guide's own rule). */
-// Drop 22: an employee's own topic follows its tile's part (off = the person's parts that are off)
+// Drop 22: an employee's own topic follows its tile's part (off = the person's parts that are off); the lookup works because such a topic's id equals its tile's code (my_attendance, my_leave, my_pay, my_exit)
 function dtHelpMayOpen_(t, all, emp, mine, off) { return all || t.all || (t.emp && !!emp && !dtPartsAllOff_(off, dtTilePart_(t.id))) || (t.tiles || []).some(function (a) { return !!mine[a]; }); }
 /** Drop 18.1: a topic without its text, for the guide: the titles of its steps and what-ifs and the words in its text, so search still finds them. */
 function dtHelpSlim_(o) {

@@ -68,10 +68,11 @@ function apiRegisters_(p, user) {
 
 /**
  * Drop 22: the parts of the registers that share the right purchase.registers.view (the right's table is in desk, receiving, bills
- * and stores, so it alone cannot tell them apart). A register is not listed when every part named is off.
+ * and stores, so it alone cannot tell them apart). A register is not listed when every part named is off. 10.13, the audit
+ * trail, is not in the map: it follows wf.audit_log.view alone, in every product.
  */
 var REGISTER_PARTS_ = { '10.01': ['desk'], '10.02': ['desk'], '10.03': ['receiving'], '10.04': ['bills'], '10.05': ['bills'], '10.06': ['receiving'],
-  '10.07': ['desk'], '10.08': ['desk'], '10.09': ['desk'], '10.10': ['desk'], '10.11': ['stores', 'onhand'], '10.12': ['bills'], '10.13': ['desk'],
+  '10.07': ['desk'], '10.08': ['desk'], '10.09': ['desk'], '10.10': ['desk'], '10.11': ['stores', 'onhand'], '10.12': ['bills'],
   '10.14': ['desk'], '10.15': ['desk'], '10.16': ['desk'], '10.17': ['receiving'], '10.18': ['receiving'], '10.19': ['receiving'], '10.20': ['stores'],
   '10.21': ['stores'], '10.22': ['desk'], '10.23': ['desk'], '10.24': ['bills'], '10.25': ['bills'], '10.26': ['bills'], '10.27': ['bills'] };
 function dtRegAllowed_(r, user) {

@@ -35,7 +35,7 @@ var SOURCING_ACTIONS = {
   'po.amend': { p: 'purchase.purchase_order.create', fn: apiPoAmend_ },
   'notices.list': { fn: apiNotices_ },
   'notices.read': { fn: apiNoticesRead_ },
-  'notices.ref': { fn: function (p) { return { ref: dtNoticeRef_(String(p.no || '')) }; } }
+  'notices.ref': { fn: function (p, u) { var ref = dtNoticeRef_(String(p.no || '')); return { ref: ref && u.tableHidden && u.tableHidden(ref.table) ? null : ref }; } }   // Drop 22: never a document of a part that is off
 };
 
 function dtFmt_(d) { return d ? Utilities.formatDate(dtDay_(d), 'Asia/Kolkata', 'dd-MM-yyyy') : ''; }
@@ -557,6 +557,7 @@ function dtNoticeRef_(body) {
   }
   return null;
 }
+/** Marks the person's notices read; dtMyNotices_ leaves out those of a part that is off (Drop 22), so they stay as they were. */
 function apiNoticesRead_(p, user) {
   var mine = dtMyNotices_(user).filter(function (n) { return !n.read_at && (!p.ids || p.ids.indexOf(n.id) >= 0); });
   if (mine.length) Tx.run('notices_read', user, function (tx) { var now = new Date(); mine.forEach(function (n) { tx.update('wf.notification', n.id, { read_at: now }); }); });
