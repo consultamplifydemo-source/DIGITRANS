@@ -29,6 +29,18 @@ process.on('beforeExit', () => {
   check('some registers have rows (the test is not empty)', withRows >= 3, withRows);
   const grn = api('registers.pdf', { id: 'grn' }, dt); check('PDF has the letterhead (company name) and the period', grn.ok && html(grn.data).indexOf(dtHtmlEsc_(dtPdfCo_(undefined, '').name)) >= 0 && /Period|From/.test(html(grn.data)), grn.ok);
   check('an unknown register is refused', !api('registers.pdf', { id: 'nope' }, dt).ok);
+  // fix round 1: capped, filters in words
+  { const old = REG_PDF_MAX_; REG_PDF_MAX_ = 2;
+    const big = (list.data.registers || []).map(g => ({ g, run: api('registers.run', { id: g.id }, dt) })).filter(x => x.run.ok && x.run.data.rows.length > 2)[0];
+    check('a register with more than 2 rows exists for the cap test', !!big, 0);
+    if (big) { const h = html(api('registers.pdf', { id: big.g.id }, dt).data), n = (h.match(/<tr>/g) || []).length;
+      check('PDF cap: the note says first 2 rows, use Excel for all', /First 2 rows/.test(h) && /use Excel for all/.test(h), h.slice(-400));
+      check('PDF cap: only the first 2 rows are printed (' + n + ' tr)', n < (big.run.data.rows.length + 1) + 8 && h.indexOf(dtHtmlEsc_(String(big.run.data.rows[2][big.run.data.columns[0].k]))) < 0 || big.run.data.rows[2][big.run.data.columns[0].k] == null, n); }
+    REG_PDF_MAX_ = old;
+    const small = api('registers.pdf', { id: 'po' }, dt); check('no note when the register fits', small.ok && !/use Excel for all/.test(html(small.data)), 0); }
+  { const v = Store.all('mdm.party').filter(x => !x.deleted_at)[0], d = Store.all('mdm.department')[0];
+    const h = html(api('registers.pdf', { id: 'po', vendor: v.id, dept: d.code, status: 'part_received' }, dt).data);
+    check('filters are named, not ids: vendor name, department, status in words', h.indexOf(v.id) < 0 && h.indexOf(dtHtmlEsc_(dtParty_(v.id).name)) >= 0 && h.indexOf('Part received') >= 0 && h.indexOf('part_received') < 0, h.slice(0, 200)); }
   // rights
   const staff = addUser(dt, 'Plain Staff', 'plain22c@demo.in', ['STAFF']);
   const rs = api('registers.pdf', { id: 'grn' }, staff); check('no register right: refused', !rs.ok && rs.errors[0].code === 'no_access', rs);

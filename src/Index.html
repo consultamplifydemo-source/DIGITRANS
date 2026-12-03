@@ -1008,10 +1008,11 @@ function saveCompany() {
 }
 
 /* ---------------- edit log ---------------- */
-PAGES.editlog = function () { S.elq = S.elq || ''; $('#app').innerHTML = bar(I('edit_log').caption, 'history', true) + '<main>' + searchBar('elq', 'debounce(elFind)') + csvBtn('elCsv()') + '<div id="ellist"></div></main>'; $('#elq').value = S.elq; elLoad(); };   /* Drop 19.37: search */
+PAGES.editlog = function () { S.elq = S.elq || ''; $('#app').innerHTML = bar(I('edit_log').caption, 'history', true) + '<main>' + searchBar('elq', 'debounce(elFind)') + exportMenuGet('editlog', elData, null, true) + '<div id="ellist"></div></main>'; $('#elq').value = S.elq; elLoad(); };   /* Drop 19.37: search */
 function elFind() { S.elq = v('elq'); elLoad(); }
 /** Drop 19.59: the entries shown (the search's, newest first, up to 200) for Excel, with what was there before and after. */
-function elCsv() { var sys = T('who.system', 'System'); csvDownload('edit-log', ['#', T('field.date', 'Date'), T('el.who', 'Who'), T('el.table', 'Record'), T('el.action', 'What was done'), T('el.before', 'Before'), T('el.after', 'After'), T('field.reason', 'Why')], (S.elRows || []).map(function (r) { return [r.seq, new Date(r.at).toLocaleString('en-IN'), r.system ? sys : r.who, r.table, r.action, r.before || '', r.after || '', r.reason || '']; })); }
+function elData(cb) { var sys = T('who.system', 'System'); cb({ name: 'edit-log', cols: [{ label: '#', kind: 'num' }, { label: T('field.date', 'Date'), kind: 'datetime' }, { label: T('el.who', 'Who') }, { label: T('el.table', 'Record') }, { label: T('el.action', 'What was done') }, { label: T('el.before', 'Before') }, { label: T('el.after', 'After') }, { label: T('field.reason', 'Why') }], rows: (S.elRows || []).map(function (r) { return [r.seq, r.at, r.system ? sys : r.who, r.table, r.action, r.before || '', r.after || '', r.reason || '']; }) }); }
+function elCsv() { elData(csvExport); }
 function elLoad() {
   call('editlog.list', { q: S.elq }, function (rows) {
     S.elRows = rows; var el = $('#ellist'); if (!el) return; el.innerHTML = '<div class="card list log">' + (rows.length ? rows.map(function (r) {
@@ -1041,6 +1042,7 @@ function csvBtn(fn) { return '<button class="btn ghost" onclick="' + fn + '">' +
 function xlsxCell(c, v) {
   if (v == null || v === '') return '';
   if (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct') { var n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? String(v) : n; }
+  if (c.kind === 'status' || c.kind === 'choice') return opt(v);
   if (c.kind === 'date' || c.kind === 'datetime') { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(isoDay(v)); return m ? { t: 'n', v: Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 + 25569, z: 'dd-mm-yyyy' } : String(v); }
   return String(v);
 }
@@ -1055,17 +1057,26 @@ function xlsxDownload(name, cols, rows) {
 }
 function pdfSave(d) { var a = document.createElement('a'); a.href = d.dataUrl; a.download = d.name; document.body.appendChild(a); a.click(); a.remove(); }
 /** The one Download button: opens a small menu of Excel and PDF (pdf: a function, or null when the list has no PDF). */
-function exportMenu(key, name, cols, rows, pdf) {
-  S.exp = S.exp || {}; S.exp[key] = { name: name, cols: cols, rows: rows, pdf: pdf };
+function exportMenu(key, name, cols, rows, pdf) { return exportMenuGet(key, function (cb) { cb({ name: name, cols: cols, rows: rows }); }, pdf, false); }
+/** get(cb) hands over {name, cols, rows} when the person chooses (a list asks the server for every row then); csv adds the old CSV entry. */
+function exportMenuGet(key, get, pdf, csv) {
+  S.exp = S.exp || {}; S.exp[key] = { get: get, pdf: pdf, csv: csv };
+  var one = function (how, icon, cap) { return '<button class="btn ghost" onclick="exportGo(\'' + key + '\',\'' + how + '\')">' + ms(icon) + esc(cap) + '</button>'; };
   return '<span class="exwrap" style="position:relative"><button class="btn ghost" aria-haspopup="true" onclick="exportToggle(\'' + key + '\')">' + ms('download') + esc(T('action.export', 'Download')) + '</button>' +
-    '<span class="exmenu card" id="exm_' + key + '" hidden style="position:absolute;z-index:5;right:0;top:100%;display:flex;gap:6px;padding:6px"><button class="btn ghost" onclick="exportGo(\'' + key + '\',\'xlsx\')">' + ms('table_view') + esc(T('action.excel', 'Excel')) + '</button>' +
-    (pdf ? '<button class="btn ghost" onclick="exportGo(\'' + key + '\',\'pdf\')">' + ms('picture_as_pdf') + esc(T('action.pdf_report', 'PDF')) + '</button>' : '') + '</span></span>';
+    '<span class="exmenu card" id="exm_' + key + '" hidden style="position:absolute;z-index:5;right:0;top:100%;display:flex;gap:6px;padding:6px;flex-wrap:wrap">' + one('xlsx', 'table_view', T('action.excel', 'Excel')) +
+    (pdf ? one('pdf', 'picture_as_pdf', T('action.pdf_report', 'PDF')) : '') + (csv ? one('csv', 'csv', T('action.csv', 'Download for Excel (CSV)')) : '') + '</span></span>';
 }
+/** A cell as the CSV file shows it: choices in words, times as the screen shows them. */
+function csvVal(c, v) { if (v == null || v === '') return ''; if (c.kind === 'status' || c.kind === 'choice') return opt(v); if (c.kind === 'datetime') return new Date(v).toLocaleString('en-IN'); if (c.kind === 'date') return isoDay(v); return v; }
+function csvExport(d) { csvDownload(d.name, d.cols.map(function (c) { return c.label; }), d.rows.map(function (r) { return r.map(function (v, i) { return csvVal(d.cols[i], v); }); })); }
 function exportToggle(key) { var m = $('#exm_' + key); if (m) m.hidden = !m.hidden; }
-function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else xlsxDownload(e.name, e.cols, e.rows); }
-function partiesCsv() { call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch, all: true }, function (rows) { csvDownload('parties', [T('field.name', 'Name'), T('field.legal_name', 'Legal name'), T('filter.customers', 'Customers'), T('filter.vendors', 'Vendors'), T('field.phone', 'Phone'), T('field.email', 'E-mail'), 'GSTIN', T('field.city', 'City'), T('field.country', 'Country')], rows.map(function (x) { return [x.name, x.legal || x.name, x.isCustomer ? 'yes' : '', x.isVendor ? 'yes' : '', x.phone, x.email, x.gstin, x.city, x.country || 'India']; })); }); }
-function itemsCsv() { call('items.list', { q: v('iq'), archived: !!S.iArch, all: true }, function (rows) { csvDownload('items', [T('field.item_code', 'Item code'), T('field.name', 'Name'), T('field.base_unit', 'Stock unit'), 'GST %', T('field.rate', 'Rate'), I('stock').caption, T('field.status', 'Status')], rows.map(function (i) { return [i.code, i.name, i.uom, i.gst, i.rate, i.stock, opt(i.status)]; })); }); }
-function stockCsv() { call('stock.list', { q: v('sq'), low: !!S.sLow, all: true }, function (rows) { csvDownload('stock', [T('field.item_code', 'Item code'), T('field.name', 'Name'), T('field.from_store', 'Store'), T('field.batch', 'Batch or lot'), T('field.expiry', 'Expiry'), T('field.on_hand', 'On hand'), T('field.reserved', 'Reserved'), T('field.available', 'Available'), T('field.unit', 'Unit'), T('field.value', 'Value')], rows.map(function (x) { return [x.code, x.item, x.location, x.batch || '', x.expiry ? isoDay(x.expiry) : '', x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; })); }); }
+function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else e.get(function (d) { if (how === 'csv') csvExport(d); else xlsxDownload(d.name, d.cols, d.rows); }); }
+function partiesData(cb) { call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch, all: true }, function (rows) { cb({ name: 'parties', cols: [T('field.name', 'Name'), T('field.legal_name', 'Legal name'), T('filter.customers', 'Customers'), T('filter.vendors', 'Vendors'), T('field.phone', 'Phone'), T('field.email', 'E-mail'), 'GSTIN', T('field.city', 'City'), T('field.country', 'Country')].map(function (l) { return { label: l, kind: 'text' }; }), rows: rows.map(function (x) { return [x.name, x.legal || x.name, x.isCustomer ? 'yes' : '', x.isVendor ? 'yes' : '', x.phone, x.email, x.gstin, x.city, x.country || 'India']; }) }); }); }
+function partiesCsv() { partiesData(csvExport); }
+function itemsData(cb) { call('items.list', { q: v('iq'), archived: !!S.iArch, all: true }, function (rows) { cb({ name: 'items', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.base_unit', 'Stock unit') }, { label: 'GST %', kind: 'num' }, { label: T('field.rate', 'Rate'), kind: 'money' }, { label: I('stock').caption, kind: 'num' }, { label: T('field.status', 'Status'), kind: 'status' }], rows: rows.map(function (i) { return [i.code, i.name, i.uom, i.gst, i.rate, i.stock, i.status]; }) }); }); }
+function itemsCsv() { itemsData(csvExport); }
+function stockData(cb) { call('stock.list', { q: v('sq'), low: !!S.sLow, all: true }, function (rows) { cb({ name: 'stock', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.from_store', 'Store') }, { label: T('field.batch', 'Batch or lot') }, { label: T('field.expiry', 'Expiry'), kind: 'date' }, { label: T('field.on_hand', 'On hand'), kind: 'num' }, { label: T('field.reserved', 'Reserved'), kind: 'num' }, { label: T('field.available', 'Available'), kind: 'num' }, { label: T('field.unit', 'Unit') }, { label: T('field.value', 'Value'), kind: 'money' }], rows: rows.map(function (x) { return [x.code, x.item, x.location, x.batch || '', x.expiry || '', x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; }) }); }); }
+function stockCsv() { stockData(csvExport); }
 function searchBar(id, onInput, newAction) {
   return '<div class="row"><label class="f grow" style="flex-direction:row;align-items:center;gap:8px">' + ms('search', 'color:#4D5450') +
     '<input id="' + id + '" style="flex:1" placeholder="' + esc(I('find').caption) + '" oninput="' + onInput + '"></label>' +
@@ -1139,7 +1150,7 @@ PAGES.parties = function () {
   $('#app').innerHTML = bar(I('party').caption, 'groups', true) + '<main>' + searchBar('pq', 'findType(loadParties)', 'openParty()') +
     '<div class="chips" role="group">' + PARTY_FILTERS.map(function (f) { return '<button class="' + (S.pFilter === f[0] ? 'on' : '') + '" onclick="S.pFilter=\'' + f[0] + '\';PAGES.parties()">' + ms(f[1], 'font-size:20px') + esc(T(f[2], f[0] || 'All')) + '</button>'; }).join('') +
     '</div>' + (S.me && S.me.creditGroups ? '<button class="btn ghost" onclick="openCreditGroups()">' + ms('account_tree') + esc(T('cg.title', 'Shared credit limits')) + '</button>' : '') +
-    archToggle('pArch', 'loadParties()') + csvBtn('partiesCsv()') + '<div class="card list" id="plist"><span class="muted">…</span></div></main>';
+    archToggle('pArch', 'loadParties()') + exportMenuGet('parties', partiesData, null, true) + '<div class="card list" id="plist"><span class="muted">…</span></div></main>';
   loadParties();
 };
 /* ---- Drop 17.8: shared credit limits: one limit for several customers together ---- */
@@ -1384,7 +1395,7 @@ function verifyParty() { if (S.pf.checklist) { S.vpFocus = S.pf.id; go('verifyPa
 
 /* ---------------- items ---------------- */
 PAGES.items = function () {
-  $('#app').innerHTML = bar(I('item').caption, 'inventory_2', true) + '<main>' + searchBar('iq', 'findType(loadItems)', 'openItem()') + archToggle('iArch', 'loadItems()') + '<div class="row wrap"><span id="irp"></span>' + csvBtn('itemsCsv()') + '</div><div class="card list" id="ilist"><span class="muted">…</span></div></main>';
+  $('#app').innerHTML = bar(I('item').caption, 'inventory_2', true) + '<main>' + searchBar('iq', 'findType(loadItems)', 'openItem()') + archToggle('iArch', 'loadItems()') + '<div class="row wrap"><span id="irp"></span>' + exportMenuGet('items', itemsData, null, true) + '</div><div class="card list" id="ilist"><span class="muted">…</span></div></main>';
   loadItems(); rpButton();
 };
 /* Drop 19.25: change selling prices together (Standard list), with a preview */
@@ -1584,7 +1595,7 @@ function addOpenLot() {
 
 /* ---------------- stock ---------------- */
 PAGES.stock = function () {
-  $('#app').innerHTML = bar(I('stock').caption, 'warehouse', true) + '<main>' + searchBar('sq', 'findType(loadStock)') + (typeof scanBtn === 'function' ? scanBtn('stockScan()') : '') + csvBtn('stockCsv()') +
+  $('#app').innerHTML = bar(I('stock').caption, 'warehouse', true) + '<main>' + searchBar('sq', 'findType(loadStock)') + (typeof scanBtn === 'function' ? scanBtn('stockScan()') : '') + exportMenuGet('stock', stockData, null, true) +
     '<div class="chips" role="group"><button class="' + (S.sLow ? '' : 'on') + '" onclick="S.sLow=false;PAGES.stock()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.sLow ? 'on' : '') + '" onclick="S.sLow=true;PAGES.stock()">' + ms('warning', 'font-size:20px') + esc(T('sk.to_reorder', 'To reorder')) + '</button></div>' + '<div class="card list" id="slist"><span class="muted">…</span></div></main>';
   loadStock();
 };
@@ -8548,14 +8559,13 @@ function drawTeamRegister() {
     return '<tr><td><b>' + esc(r.name) + '</b> <span class="muted mono">' + esc(r.code) + '</span></td>' + r.days.map(function (c, i) { return '<td class="c-' + esc(String(c).replace(/[^A-Z]/g, '')) + '">' + esc(c) + '</td>'; }).join('') +
       '<td><b>' + r.totals.present + '</b></td><td>' + r.totals.absent + '</td><td>' + (r.totals.leave || 0) + '</td><td>' + r.totals.late + '</td><td>' + r.totals.worked + '</td><td>' + r.totals.ot + '</td></tr>';
   }).join('') + '</tbody></table></div><div class="row muted" style="font-size:13px;flex-wrap:wrap;gap:10px"><span>P* ' + esc(T('field.late', 'Late')) + '</span><span>! ' + esc(aT('missed_out', 'No check-out')) + '</span><span>– ' + esc(T('msg.no_record', 'no record')) + '</span><span>L ' + esc(opt('leave')) + '</span><span>P/L ' + esc(lT('half_day', 'Half day')) + '</span></div>' +
-    '<button class="btn ghost" onclick="attRegCsv()">' + ms('download') + esc(T('action.csv', 'Download for Excel (CSV)')) + '</button></div>';
+    exportMenuGet('attreg', attRegData, null, true) + '</div>';
 }
-function attRegCsv() {
-  var d = S.tmReg, q = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
-  var lines = [['Employee ID', 'Name'].concat(Array.apply(null, Array(d.days)).map(function (_, i) { return d.month + '-' + ('0' + (i + 1)).slice(-2); }), ['Present days', 'Absent', 'Leave days', 'Late marks', 'Hours worked', 'Overtime hours']).map(q).join(',')]
-    .concat(d.rows.map(function (r) { return [r.code, r.name].concat(r.days, [r.totals.present, r.totals.absent, r.totals.leave || 0, r.totals.late, r.totals.worked, r.totals.ot]).map(q).join(','); }));
-  var a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('﻿' + lines.join('\r\n')); a.download = 'attendance-' + d.month + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+function attRegData(cb) {
+  var d = S.tmReg, cols = [{ label: 'Employee ID' }, { label: 'Name' }].concat(Array.apply(null, Array(d.days)).map(function (_, i) { return { label: d.month + '-' + ('0' + (i + 1)).slice(-2) }; }), [{ label: 'Present days', kind: 'num' }, { label: 'Absent', kind: 'num' }, { label: 'Leave days', kind: 'num' }, { label: 'Late marks', kind: 'num' }, { label: 'Hours worked', kind: 'num' }, { label: 'Overtime hours', kind: 'num' }]);
+  cb({ name: 'attendance-' + d.month, cols: cols, rows: d.rows.map(function (r) { return [r.code, r.name].concat(r.days, [r.totals.present, r.totals.absent, r.totals.leave || 0, r.totals.late, r.totals.worked, r.totals.ot]); }) });
 }
+function attRegCsv() { attRegData(csvExport); }
 function drawTeamRoster() {
   var d = S.tmRos, n = d.days, codes = d.shifts.map(function (s) { return s.code; }).concat(['WO', 'H', 'OD']);
   var head = '<tr><th>' + esc(T('field.employee', 'Employee')) + '</th>' + Array.apply(null, Array(n)).map(function (_, i) { var dd = new Date(Number(d.month.slice(0, 4)), Number(d.month.slice(5, 7)) - 1, i + 1); return '<th>' + (i + 1) + '<br><span class="muted">' + 'SMTWTFS'[dd.getDay()] + '</span></th>'; }).join('') + '</tr>';

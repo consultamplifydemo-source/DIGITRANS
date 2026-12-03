@@ -2778,7 +2778,7 @@ var HELP_TOPICS = [
       ['Print or download', 'Print it, or tap Download and choose Excel or PDF.']
     ],
     ifs: [
-      ['Excel or PDF', 'Download opens a small menu. Excel saves the rows shown as a spreadsheet: amounts and quantities are numbers and dates are dates, so you can add them up. PDF makes the report on the company letterhead with the same filters and the totals, from the server, so it takes a moment. Both follow the dates and filters you last chose with Find.', ['register:action.pdf_report']]
+      ['Excel or PDF', 'Download opens a small menu. Excel saves the rows shown as a spreadsheet: amounts and quantities are numbers and dates are dates, so you can add them up. PDF makes the report on the company letterhead with the same filters and the totals, from the server, so it takes a moment. Both follow the dates and filters you last chose with Find.', []]
     ] },
 
   /* ---------------- admin ---------------- */

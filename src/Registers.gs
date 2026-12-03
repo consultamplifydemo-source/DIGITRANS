@@ -96,6 +96,7 @@ function apiRegisterRun_(p, user) {
  * Drop 22 (task 8): a register as a PDF, asked for only when the person taps PDF. The same filters and the same checks as registers.run
  * (the right, the parts), made on the document letterhead. Money columns are added up as on the screen.
  */
+var REG_PDF_MAX_ = 2000;   // rows a register PDF holds; Excel on the page has them all
 function apiRegisterPdf_(p, user) {
   var r = apiRegisterRun_(p, user), cs = r.columns || [], sentence = function (v) { v = String(v).replace(/_/g, ' '); return v.charAt(0).toUpperCase() + v.slice(1); };
   var cell = function (c, x) {
@@ -106,12 +107,21 @@ function apiRegisterPdf_(p, user) {
     if (c.kind === 'status') return sentence(v);
     return v;
   };
-  var filt = []; ['vendor', 'dept', 'status', 'item', 'loc', 'cat', 'days'].forEach(function (k) { if (p[k]) filt.push(['Filter ' + k, String(p[k])]); });
+  var filt = [], nameOf = {
+    vendor: ['Party', function (id) { return dtParty_(id).name; }],
+    dept: ['Department', function (c) { var d = Store.all('mdm.department').filter(function (x) { return x.code === c; })[0]; return d ? c + ' ' + d.name : c; }],
+    item: ['Item', function (id) { return (Store.get('mdm.item', id) || {}).name; }],
+    loc: ['Place', function (id) { return dtSrPath_(dtSrLocs_(), id); }],
+    cat: ['Category', function (id) { return (Store.get('mdm.item_category', id) || {}).name; }],
+    status: ['Status', sentence], days: ['Days', function (x) { return x; }] };
+  Object.keys(nameOf).forEach(function (k) { if (p[k]) filt.push([nameOf[k][0], nameOf[k][1](p[k]) || '']); });
+  var shown = r.rows.slice(0, REG_PDF_MAX_), cut = r.rows.length > shown.length;
   var m = { kind: 'register', title: r.title, no: r.no, date: new Date(), seller: dtPdfCo_(user.companyId, ''), sign: false, footer: '',
     to: { label: 'Period', name: dtPdfDate_(r.from) + ' to ' + dtPdfDate_(r.to), address: r.about + (r.note ? ' - ' + r.note : '') },
     meta: [['Rows', r.count]].concat(filt),
     cols: cs.map(function (c) { return [c.label, c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? 'r' : 'l']; }),
-    rows: r.rows.map(function (x) { return cs.map(function (c) { return cell(c, x); }); }),
+    rows: shown.map(function (x) { return cs.map(function (c) { return cell(c, x); }); }),
+    notes: cut ? [['Note', 'First ' + shown.length + ' rows of ' + r.rows.length + '; use Excel for all. The totals cover all rows.']] : [],
     totals: cs.filter(function (c) { return c.total != null; }).map(function (c) { return [c.label, c.total]; }) };
   m.file = (r.no + ' ' + r.title).replace(/[\/\:*?"<>|]+/g, '-') + '.pdf';
   var b = dtPdfBlob_(m);

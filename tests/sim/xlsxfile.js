@@ -90,8 +90,8 @@ const wrong = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wrong, XLSX.ut
 box.toasts = []; box.read = null; vm.runInContext('readImport({ name: "w.xlsx", bytes: wbytes })', Object.assign(box, { wbytes: XLSX.write(wrong, { type: 'buffer', bookType: 'xlsx' }) }));
 check('pass 5: a file without the column keys in row 2 is turned away before anything is sent', !box.read && box.toasts.some(m => /Row 2/.test(m)), box.toasts);
 // Drop 22 task 8, pass 6: the register's Excel file (the page's own xlsxDownload): cells equal the rows, money and numbers are numbers, dates are dates
-{ box.isoDay = d => typeof d.toISOString === 'function' ? d.toISOString().slice(0, 10) : String(d).slice(0, 10); box.esc = x => String(x); box.ms = n => '[' + n + ']'; box.$ = () => null;
-vm.runInContext(fn('xlsxCell') + '\n' + fn('xlsxDownload') + '\n' + fn('exportMenu'), box);
+{ box.opt = c => ({ part_received: 'Part received', active: 'Active' }[c] || c); box.isoDay = d => typeof d.toISOString === 'function' ? d.toISOString().slice(0, 10) : String(d).slice(0, 10); box.esc = x => String(x); box.ms = n => '[' + n + ']'; box.$ = () => null;
+vm.runInContext([fn('xlsxCell'), fn('xlsxDownload'), fn('exportMenu'), fn('exportMenuGet')].join(String.fromCharCode(10)), box);
 const cols = [{ label: 'Order', kind: 'text' }, { label: 'Date', kind: 'date' }, { label: 'Status', kind: 'status' }, { label: 'Received %', kind: 'pct' }, { label: 'Qty', kind: 'num' }, { label: 'Value', kind: 'money' }, { label: 'Note', kind: 'text' }];
 const data = [['PO/2026-27/0001', '2026-11-04', 'part_received', 62.5, 40, 1234567.5, '=SUM(A1)'], ['PO/2026-27/0002', '', 'approved', null, '', 0, 'नमस्ते']];
 box.out = null; vm.runInContext('xlsxDownload("10.01 Orders", COLS, DATA)', Object.assign(box, { COLS: cols, DATA: data }));
@@ -104,8 +104,28 @@ check('pass 6: money, quantity and percent are numbers', cell(1, 5).t === 'n' &&
 check('pass 6: a blank number or date stays blank', !cell(2, 3) || cell(2, 3).v === '' || cell(2, 3).t === 's' && cell(2, 3).v === '', cell(2, 3));
 const dc = cell(1, 1), dd = XLSX.SSF.parse_date_code(dc.v);
 check('pass 6: a date is a date cell (2026-11-04, dd-mm-yyyy)', dc.t === 'n' && dc.z === 'dd-mm-yyyy' && dd.y === 2026 && dd.m === 11 && dd.d === 4, dc);
-check('pass 6: the status goes in as its text', cell(1, 2).v === 'part_received', cell(1, 2));
+check('pass 6: a status goes in as the words the screen shows, not the code', cell(1, 2).v === 'Part received' && cell(2, 2).v === 'approved', [cell(1, 2), cell(2, 2)]);
 check('pass 6: the sheet holds nothing beyond the rows', XLSX.utils.decode_range(ws['!ref']).e.r === 2 && XLSX.utils.decode_range(ws['!ref']).e.c === 6, ws['!ref']);
 box.S.exp = null; box.S.reg = null; const menu = vm.runInContext('exportMenu("k", "n", COLS, DATA, function () {})', box), menu2 = vm.runInContext('exportMenu("k2", "n", COLS, DATA, null)', box);
 check('pass 6: one Download button with Excel and PDF in its menu (no PDF when the list has none)', /Download/.test(menu) && /Excel/.test(menu) && /PDF/.test(menu) && (menu.match(/<button/g) || []).length === 3 && !/PDF/.test(menu2), [menu.length, menu2.length]); }
+
+  // lists: the same menu with a CSV entry; Excel from the rows the list asks for
+  box.v = () => ''; box.I = () => ({ caption: 'Stock' }); box.S.pFilter = ''; box.S.pArch = false; box.S.iArch = false; box.S.sLow = false;
+  box.S.elRows = [{ seq: 7, at: '2026-11-04T10:00:00.000Z', who: 'Meera', table: 'mdm.item', action: 'update', before: 'a', after: 'b', reason: '' }];
+  box.call = (a, p, cb) => cb(a === 'items.list' ? [{ code: 'R1', name: 'Rope', uom: 'NOS', gst: 18, rate: 100, stock: 40, status: 'active' }] : a === 'stock.list' ? [{ code: 'R1', item: 'Rope', location: 'Main', batch: '', expiry: '2027-03-31', onHand: 40, reserved: 2, available: 38, uom: 'NOS', value: 4000 }] : [{ name: 'A', legal: 'A Ltd', isCustomer: true, phone: '9847022101', email: '', gstin: '', city: 'Kochi' }]);
+  vm.runInContext(fn('partiesData') + '\n' + fn('itemsData') + '\n' + fn('stockData') + '\n' + fn('elData') + '\n' + fn('exportMenuGet') + '\n' + fn('csvVal') + '\n' + fn('csvExport') + '\n' + fn('exportGo') + '\n' + fn('attRegData'), box);
+  box.T = (k, f) => f;
+  const lists = { items: 'itemsData', stock: 'stockData', parties: 'partiesData', editlog: 'elData' }, got6 = {};
+  Object.keys(lists).forEach(k => { box.cb = d => { got6[k] = d; }; vm.runInContext(lists[k] + '(cb)', box); });
+  check('pass 6: each list hands over typed columns and rows of the same width', Object.keys(got6).length === 4 && Object.values(got6).every(d => d.rows.every(r => r.length === d.cols.length)), Object.keys(got6));
+  box.out = null; vm.runInContext('xlsxDownload("stock", L.cols, L.rows)', Object.assign(box, { L: got6.stock }));
+  { const w = XLSX.read(box.out.bytes, { type: 'buffer', cellNF: true }).Sheets.stock; const c = (r, k) => w[XLSX.utils.encode_cell({ r, c: k })];
+    check('pass 6: stock list in Excel: quantities and value numbers, expiry a date', c(1, 5).t === 'n' && c(1, 5).v === 40 && c(1, 9).v === 4000 && c(1, 4).t === 'n' && c(1, 4).z === 'dd-mm-yyyy', [c(1, 4), c(1, 5)]); }
+  box.out = null; vm.runInContext('xlsxDownload("items", L.cols, L.rows)', Object.assign(box, { L: got6.items }));
+  { const w = XLSX.read(box.out.bytes, { type: 'buffer' }).Sheets.items, c = (r, k) => w[XLSX.utils.encode_cell({ r, c: k })];
+    check('pass 6: items list in Excel: GST and rate numbers, status in words', c(1, 3).v === 18 && c(1, 4).t === 'n' && c(1, 6).v === 'Active', [c(1, 3), c(1, 6)]); }
+  const lm = vm.runInContext('exportMenuGet("p", partiesData, null, true)', box);
+  check('pass 6: a list menu offers Excel and the CSV entry (Download for Excel (CSV)), no PDF', /Excel/.test(lm) && /\(CSV\)/.test(lm) && !/PDF/.test(lm) && (lm.match(/<button/g) || []).length === 3, lm.length);
+  const csvd = []; box.csvDownload = (n, h, r) => csvd.push([n, h, r]); vm.runInContext('csvExport(L)', Object.assign(box, { L: got6.items }));
+  check('pass 6: the CSV of a list shows the status in words too', csvd[0] && csvd[0][2][0][6] === 'Active', csvd);
 done();
