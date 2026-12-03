@@ -121,14 +121,11 @@ function apiAccessSave_(p, user) {
 // ---------------------------------------------------------------- settings (configuration sheets)
 /** How each setting is shown and checked. Settings not listed here are shown as plain text. */
 var SETTING_SPEC = {
-  'purchase.allowed_tracks': { group: 'purchase', kind: 'list', choices: ['direct', 'standard', 'rfq', 'spot', 'emergency'], label: 'Purchase tracks in use' },
-  'purchase.default_track': { group: 'purchase', kind: 'choice', choices: ['direct', 'standard', 'rfq', 'spot', 'emergency'], label: 'Track a new order starts with' },
+  'purchase.allowed_tracks': { group: 'purchase', kind: 'list', choices: ['direct', 'standard', 'rfq'], label: 'Purchase tracks in use' },   // Drop 23: spot and emergency are Spot or emergency buy (QuickBuy.gs)
+  'purchase.default_track': { group: 'purchase', kind: 'choice', choices: ['direct', 'standard', 'rfq'], label: 'Track a new order starts with' },
   'purchase.quotes_above': { group: 'purchase', kind: 'amount', label: 'Quotes needed above (₹, before GST)' },
   'purchase.min_quotes': { group: 'purchase', kind: 'int', min: 0, max: 10, label: 'Quotes needed (direct and RFQ)' },
-  'purchase.spot_min_quotes': { group: 'purchase', kind: 'int', min: 0, max: 10, label: 'Quotes needed for a spot purchase' },
   'purchase.rfq_min_vendors': { group: 'purchase', kind: 'int', min: 1, max: 20, label: 'Vendors to invite on an RFQ' },
-  'purchase.spot_repeat_limit': { group: 'purchase', kind: 'int', min: 0, max: 20, label: 'Spot buys from one vendor in 90 days before a rate contract is suggested' },
-  'purchase.emergency_record_hours': { group: 'purchase', kind: 'int', min: 1, max: 168, label: 'Hours to record an oral emergency approval in writing' },
   'purchase.vendor_approval': { group: 'purchase', kind: 'choice', choices: ['simple', 'two_level'], label: 'Vendor approval: simple (Accounts verifies) or two levels (Purchase head, then GM)' },
   'purchase.enforce_vendor_items': { group: 'purchase', kind: 'choice', choices: ['no', 'yes'], label: 'Order only items linked to the vendor' },
   'quick.spot_cap': { group: 'purchase', kind: 'amount', label: 'Spot purchase: most it may cost, with GST (₹)' },   // Drop 23
@@ -382,7 +379,7 @@ var SETTING_SPEC = {
   'pay.bonus_min_wage_monthly': { group: 'payroll', kind: 'amount', label: 'Bonus: the minimum wage a month, when higher than the ceiling above (0 = not set)' },
   'pay.bonus_min_days': { group: 'payroll', kind: 'int', min: 1, max: 365, label: 'Bonus: days worked in the year to be eligible' }
 };
-var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests
+var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$|purchase\.(spot_min_quotes|spot_repeat_limit|emergency_record_hours)$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests; Drop 23: the old spot and emergency tracks' settings (kept for orders from before)
 
 function apiSettings_(p, user) {
   var names = {}, people = {}; Store.all('mdm.user', true).forEach(function (x) { names[x.id] = x.display_name; if (!dtBool_(x.is_protected)) people[x.id] = true; });

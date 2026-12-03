@@ -185,43 +185,20 @@ const apGm = ok(api('approvals.list', {}, gm), 'al').find(a => a.order.no === p3
 ok(api('approvals.decide', { stepId: apGm.stepId, version: apGm.version, decision: 'approve' }, gm), 'gm ok');
 check('GM approves', Store.get('purchase.purchase_order', p3.id).status === 'approved');
 
-// ================= 7. spot and emergency tracks
-const sp = ok(api('requests.save', { lines: [{ item_id: phenyl.id, qty: 20, rate: 300 }], submit: true, confirmDuplicate: true }, store), 'sp').request;
-r = api('po.save', { track: 'spot', requestId: sp.id, vendorPartyId: v3.id, lines: [{ item_id: phenyl.id, qty: 20, rate: 290, request_line_id: sp.lines[0].id }] }, pexec);
-check('a spot purchase needs a justification', !r.ok && /spot purchase/.test(err(r)), r);
-let spo = ok(api('po.save', { track: 'spot', track_reason: 'No contract for phenyl; one-off for audit week', requestId: sp.id, vendorPartyId: v3.id, lines: [{ item_id: phenyl.id, qty: 20, rate: 290, request_line_id: sp.lines[0].id }] }, pexec), 'spot').order;
-r = api('po.submit', { id: spo.id }, pexec);
-check('...and 3 quotes', !r.ok && /needs 3 quotes/.test(err(r)), r);
-[[v1, 300], [v2, 295], [v3, 290]].forEach(([v, rate]) => ok(api('quotes.save', { requestId: sp.id, vendorPartyId: v.id, lines: [{ request_line_id: sp.lines[0].id, rate }] }, pexec), 'sq'));
-spo = ok(api('po.submit', { id: spo.id }, pexec), 'spot sub').order;
-check('₹6,844 spot order goes one tier above the executive (Purchase head)', spo.status === 'awaiting_approval' && spo.waitingFor.includes('Mohan Stores Manager'), spo.waitingFor);
-// vendor lifecycle with two-level approval, temporary vendor for an emergency
+// ================= 7. spot and emergency tracks: retired by Drop 23 (Spot or emergency buy replaces them). Raising, the quotes rule, the tier above,
+// the oral approval and its written record moved to drop23.js, where an order on the old tracks is made as the version before Drop 23 made it.
+r = api('po.save', { track: 'spot', track_reason: 'No contract for phenyl; one-off for audit week', vendorPartyId: v3.id, lines: [{ item_id: phenyl.id, qty: 20, rate: 290 }] }, pexec);
+check('the spot track is refused: Spot or emergency buy (Drop 23)', !r.ok && err(r) === 'msg.use_quick_buy', r);
+// vendor lifecycle with two-level approval
 st = ok(api('settings.list', {}, sup), 'st');
 ok(api('settings.save', { key: 'purchase.vendor_approval', version: sv('purchase.vendor_approval').version, value: 'two_level' }, sup), 'twolevel');
 const nv = ok(api('parties.save', party({ name: 'Quick Supplies', gstin: '32AAACQ4444F1Z4', phone: '9847100004', customer: false, vendor: true }), pexec), 'nv').party;
 check('with vendor approval on, a new vendor starts as applied', dtVendorByParty_(nv.id).status === 'applied');
 r = api('po.save', { vendorPartyId: nv.id, lines: [{ item_id: phenyl.id, qty: 1, rate: 300 }] }, pexec);
 check('no order to an applied vendor', !r.ok && /applied/.test(err(r)), r);
-r = api('vendors.status', { partyId: nv.id, to: 'temporary' }, pexec);
-check('only the GM or owner makes a temporary vendor', !r.ok);
-ok(api('vendors.status', { partyId: nv.id, to: 'temporary', reason: 'Only local source of phenyl today' }, gm), 'temp');
-const em = ok(api('requests.save', { lines: [{ item_id: phenyl.id, qty: 10, rate: 300 }], submit: true, confirmDuplicate: true, urgency: 'critical' }, store), 'em').request;
-r = api('po.save', { track: 'direct', requestId: em.id, vendorPartyId: nv.id, lines: [{ item_id: phenyl.id, qty: 10, rate: 310, request_line_id: em.lines[0].id }] }, pexec);
-check('a temporary vendor only on the emergency track', !r.ok && /emergency order/.test(err(r)), r);
-let epo = ok(api('po.save', { track: 'emergency', track_reason: 'Food-safety audit tomorrow; floor must be cleaned tonight', requestId: em.id, vendorPartyId: nv.id, lines: [{ item_id: phenyl.id, qty: 10, rate: 310, request_line_id: em.lines[0].id }] }, pexec), 'epo').order;
-r = api('po.submit', { id: epo.id }, pexec);
-check('an emergency order names who approved it orally', !r.ok && /Name who approved/.test(err(r)), r);
-const gmId = uid('george@demo.in');
-epo = ok(api('po.submit', { id: epo.id, oralApprovedBy: gmId }, pexec), 'esub').order;
-check('approved at once on the GM\'s oral approval; written record due', epo.status === 'approved' && epo.oralBy === 'George GM' && !!epo.writtenDue);
-const apE = ok(api('approvals.list', {}, gm), 'al').find(a => a.order.no === epo.no);
-check('the GM has it to record in writing', !!apE && /record it within 24 hours/.test(apE.reason || ''), apE);
-ok(api('approvals.decide', { stepId: apE.stepId, version: apE.version, decision: 'approve' }, gm), 'record');
-check('recorded: nothing overdue', !Store.get('purchase.purchase_order', epo.id).written_approval_due);
-r = api('po.save', { track: 'emergency', track_reason: 'Again', vendorPartyId: nv.id, lines: [{ item_id: phenyl.id, qty: 1, rate: 310 }] }, pexec);
-check('a temporary vendor gets only its one emergency order', !r.ok && /one emergency order/.test(err(r)), r);
+r = api('vendors.status', { partyId: nv.id, to: 'temporary', reason: 'Only local source of phenyl today' }, gm);
+check('no vendor is made temporary any more (Drop 23)', !r.ok, r);
 // lifecycle to active
-ok(api('vendors.status', { partyId: nv.id, to: 'suspended', reason: 'Registration pending' }, gm), 'susp');
 ok(api('parties.verify', { id: nv.id, version: Store.get('mdm.party', nv.id).version }, accMgr), 'verify nv');
 const nv2 = ok(api('parties.save', party({ name: 'Prime Packaging', gstin: '32AAACP5555F1Z5', phone: '9847100005', customer: false, vendor: true }), pexec), 'nv2').party;
 ok(api('parties.verify', { id: nv2.id, version: Store.get('mdm.party', nv2.id).version }, accMgr), 'v nv2');

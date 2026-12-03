@@ -106,7 +106,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   const sr = Store.all('purchase.purchase_request').slice(-1)[0];
   expect('the duplicate warning was shown and the store sent anyway', sr.id !== pq.id && sr.status === 'approved');
 
-  // 6. Purchase acknowledges, maps the free line, and orders both requests' resin on one order (spot track)
+  // 6. Purchase acknowledges, maps the free line, and orders both requests' resin on one order (direct track: Drop 23 retired spot)
   await as('priya@demo.in', '583920'); await tile('Purchase orders');
   await p.click(`#tobuy button.item:has-text("${pq.pr_no}")`); await wait(800);
   await p.click('button:has-text("Acknowledge")'); await wait(700);
@@ -119,23 +119,24 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   expect('ticking two lines offers one order', (await p.textContent('#consol')).includes('(2)'));
   await shot('d51-4-consolidate');
   await p.click('#consol'); await wait(900);
-  await p.selectOption('#po_track', 'spot'); await wait(400);
+  if (await p.$('#po_track')) { await p.selectOption('#po_track', 'direct'); await wait(400); }
   await p.selectOption('#po_vendor', { label: 'Kerala Polymers' }); await wait(400);
   await p.fill('#polines .line >> nth=0 >> input >> nth=1', '190'); await p.dispatchEvent('#polines .line >> nth=0 >> input >> nth=1', 'input');
   await p.fill('#polines .line >> nth=1 >> input >> nth=1', '190'); await p.dispatchEvent('#polines .line >> nth=1 >> input >> nth=1', 'input');
-  await p.fill('#po_reason', 'No contract for resin yet'); await p.fill('#po_note', 'Two local quotes by phone; Kerala lowest');
-  await shot('d51-5-po-spot');
+  expect('the order form offers no spot or emergency track (Drop 23)', !(await p.$('#po_track option[value="spot"]')) && !(await p.$('#po_track option[value="emergency"]')));
+  await p.fill('#po_note', 'Two local quotes by phone; Kerala lowest');
+  await shot('d51-5-po-direct');
   expect('PO form fits a phone', await fits());
   await p.click('main .btn:has-text("Save")'); await wait(900);
   const po = Store.all('purchase.purchase_order').slice(-1)[0];
-  expect('one spot order for both requests', po.track === 'spot' && Store.find('purchase.po_line', l => l.purchase_order_id === po.id).length === 2);
+  expect('one order for both requests', po.track === 'direct' && Store.find('purchase.po_line', l => l.purchase_order_id === po.id).length === 2);
   [[v1, 190], [v2, 195], [v3, 200]].forEach(([v, rate]) => ok(api('quotes.save', { requestId: sr.id, vendorPartyId: v.id, lines: [{ request_line_id: Store.find('purchase.purchase_request_line', l => l.purchase_request_id === sr.id)[0].id, rate }] }, tok.pexec), 'q'));
-  ok(api('po.submit', { id: po.id }, tok.pexec), 'submit');
+  ok(api('po.submit', { id: po.id, quotes_note: 'Two local quotes by phone; Kerala lowest' }, tok.pexec), 'submit');
   const ap = ok(api('approvals.list', {}, tok.smgr), 'al').find(a => a.order.no === po.po_no);
-  ok(api('approvals.decide', { stepId: ap.stepId, version: ap.version, decision: 'approve' }, tok.smgr), 'ok');
+  if (ap) ok(api('approvals.decide', { stepId: ap.stepId, version: ap.version, decision: 'approve' }, tok.smgr), 'ok');
   await as('priya@demo.in', '583920'); await tile('Purchase orders');
   await p.click(`#polist button.item:has-text("${po.po_no}")`); await wait(900);
-  expect('approved order shows "Not sent yet" and the spot track', (await main()).includes('Not sent yet') && (await main()).includes('Spot purchase'));
+  expect('approved order shows "Not sent yet"', (await main()).includes('Not sent yet'));
   prompts = ['whatsapp']; await p.click('button:has-text("Mark as sent")'); await wait(700);
   expect('marked as sent by WhatsApp', Store.get('purchase.purchase_order', po.id).sent_method === 'whatsapp');
   await shot('d51-6-po-sent');

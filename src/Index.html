@@ -2419,13 +2419,12 @@ function openPo(id, arch) { call('po.get', { id: id, archived: !!arch }, functio
 PAGES.poForm = function () {
   var d = S.po, x = S.poDraft;
   x.track = x.track || (x.quoteId ? 'direct' : d.defaultTrack || 'direct');
-  var tr = x.track, vendOk = function (z) { return ['active', 'watch'].indexOf(z.status) >= 0 || (tr === 'emergency' && z.status === 'temporary'); };
+  if (['spot', 'emergency'].indexOf(x.track) >= 0) x.track = d.defaultTrack || 'direct';   // Drop 23: an old draft on a retired track (Spot or emergency buy replaces them)
+  var tr = x.track, vendOk = function (z) { return ['active', 'watch'].indexOf(z.status) >= 0; };
   var pref = {}; (d.vendorItems || []).forEach(function (vi) { if (x.lines.some(function (l) { return l.item_id === vi.itemId; })) pref[vi.vendorId] = true; });
   var vl19 = poVendorList(d, x, vendOk);   // Drop 19.68: vendors linked to the items on the order
   $('#app').innerHTML = bar(x.id ? S.po.order.no : T('page.buy', 'Purchase orders'), 'shopping_bag', true) + '<main><div class="card">' +
     ((d.tracks || []).length > 1 && !x.quoteId ? sel('po_track', T('field.track', 'Purchase track'), d.tracks.map(function (t) { return [t, opt(t)]; }), tr, 'track', ' onchange="poTrackChanged()"') : '') +
-    (['spot', 'emergency'].indexOf(tr) >= 0 ? fld('po_reason', tr === 'emergency' ? T('field.emergency_consequence', 'What happens if this is not bought now') : T('field.track_reason', 'Justification'), x.track_reason || '', '', 'track_reason') : '') +
-    (tr === 'emergency' ? sel('po_oral', T('field.oral_by', 'Approved orally by'), [['', '—']].concat((d.emergencyApprovers || []).map(function (u) { return [u.id, u.name]; })), x.oralApprovedBy || '', 'oralApprovedBy') : '') +
     sel('po_vendor', T('field.vendor', 'Vendor'), [['', '—']].concat(vl19.list.map(function (z) { return [z.id, (pref[z.id] ? '★ ' : '') + z.name + (z.rating != null ? ' · ' + z.rating + '/100' : '') + (z.verified ? '' : ' · ' + opt('unverified')) + (z.status !== 'active' ? ' · ' + opt(z.status) : '') + (vl19.short[z.id] ? ' · ' + T('vi.not_all', 'not for every item') : '')]; })), x.vendorPartyId || '', 'vendor',   /* Drop 19.43: the vendor rating */ (x.quoteId ? ' disabled' : '') + ' onchange="poTrackChanged()"') +
     (vl19.note ? '<span class="muted" data-vinote>' + ms('info', 'font-size:16px') + ' ' + esc(vl19.note) + '</span>' : '') +
     (d.canNewVendor && !x.quoteId ? addLink('person_add', T('action.new_vendor', 'Vendor not in the list? Add it'), 'poQuickVendor()') : '') +
@@ -2446,15 +2445,15 @@ PAGES.poForm = function () {
 function poItem(id) { return S.po.items.filter(function (i) { return i.id === id; })[0] || {}; }
 /* Drop 19.68: items linked to vendors. {vendorId: {itemId: preference}} */
 function viLinks(list) { var m = {}; (list || []).forEach(function (x) { (m[x.vendorId] = m[x.vendorId] || {})[x.itemId] = x.preference || 1; }); return m; }
-/** The check applies: the company orders only linked items, and the vendor is not a temporary one on an emergency order. */
-function poViOn(d, x, vendId) { if (!d.enforceVendorItems) return false; var z = d.vendors.filter(function (y) { return y.id === vendId; })[0]; return !(z && z.status === 'temporary' && x.track === 'emergency'); }
+/** The check applies: the company orders only linked items. */
+function poViOn(d, x, vendId) { return !!d.enforceVendorItems; }
 /** The vendors to offer: with the check on, those linked to every item on the order (the one picked stays, marked); otherwise all, those linked first. */
 function poVendorList(d, x, ok) {
   var m = viLinks(d.vendorItems), its = x.lines.map(function (l) { return l.item_id; }).filter(Boolean), all = d.vendors.filter(ok), short = {};
   var every = function (z) { var k = m[z.id] || {}; return its.every(function (i) { return k[i]; }); };
   if (!its.length) return { list: all, short: short, note: '' };
   if (!d.enforceVendorItems) return { list: all.filter(every).concat(all.filter(function (z) { return !every(z); })), short: short, note: '' };
-  var list = all.filter(function (z) { var keep = every(z) || (z.status === 'temporary' && x.track === 'emergency'); if (!keep && z.id === x.vendorPartyId) { short[z.id] = true; keep = true; } return keep; });
+  var list = all.filter(function (z) { var keep = every(z); if (!keep && z.id === x.vendorPartyId) { short[z.id] = true; keep = true; } return keep; });
   var none = !all.some(every);
   return { list: list, short: short, note: none ? T('vi.no_vendor_all', 'No vendor is linked to all these items: split the order, or link the items to a vendor on Vendors') : T('vi.only_linked', 'Only vendors linked to every item on the order are listed') };
 }
@@ -2523,7 +2522,7 @@ function savePo(submit) {
   var x = S.poDraft;
   poKeep();
   call('po.save', { id: x.id || null, version: x.version, requestId: x.requestId, quoteId: x.quoteId, vendorPartyId: v('po_vendor') || x.vendorPartyId, expected_date: v('po_exp'), quotes_note: v('po_note'), freight_terms: v('po_fr'), freight_estimate: v('po_fre'), advance_pct: $('#po_adv') ? v('po_adv') : '',
-    currency: x.currency || '', fx_rate: x.fxRate || '', track: x.track, track_reason: x.track_reason, oralApprovedBy: x.oralApprovedBy, po_type: x.po_type || '', lines: x.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || poItem(l.item_id).uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, rate_override_reason: l.rate_override_reason, delivery_date: l.delivery_date, service_basis: l.service_basis || l.basis }; }), submit: submit }, function (d) {
+    currency: x.currency || '', fx_rate: x.fxRate || '', track: x.track, track_reason: x.track_reason, po_type: x.po_type || '', lines: x.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || poItem(l.item_id).uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, rate_override_reason: l.rate_override_reason, delivery_date: l.delivery_date, service_basis: l.service_basis || l.basis }; }), submit: submit }, function (d) {
     S.po = d; S.stack.pop(); go('poView'); budPo(d);
   });
 }
@@ -3107,7 +3106,7 @@ function poTrackChanged() {
   if (x.track === 'standard') x.lines.forEach(function (l) { var c = poContract(x.vendorPartyId, l.item_id); if (c && !l.rate_override_reason) l.rate = c.rate; });
   var y = window.scrollY; PAGES.poForm(); window.scrollTo(0, y);
 }
-function poKeep() { var x = S.poDraft; if ($('#po_reason')) x.track_reason = v('po_reason'); if ($('#po_oral')) x.oralApprovedBy = v('po_oral'); if ($('#po_exp')) x.expected = v('po_exp'); if ($('#po_note')) x.note = v('po_note'); }
+function poKeep() { var x = S.poDraft; if ($('#po_exp')) x.expected = v('po_exp'); if ($('#po_note')) x.note = v('po_note'); }
 function poDispatch() {
   var o = S.po.order, m = ask(T('msg.sent_how', 'How was it sent? email, whatsapp, courier, hand or portal'), 'email'); if (m === null) return;
   call('po.dispatch', { id: o.id, version: o.version, method: m.toLowerCase() }, function (d) { S.po = d; PAGES.poView(); toast(T('action.dispatch', 'Mark as sent'), 'send'); });

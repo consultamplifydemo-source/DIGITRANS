@@ -735,4 +735,71 @@ check('Purchase desk: 10.29 is listed and quick.shops answers', ok(api('register
 ok(api('parts.apply', { product: 'full', reason: 'back to all' }, dt), 'full product');
 { const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('integrity check after the reviews', ic.issues === 0, ic); }
 
+// ---- task 7: the old purchase-order tracks spot and emergency retired (moved here from drop51 §7)
+{
+  const { party } = require('./lib.js');
+  const cap7 = k => { const x = Store.find('cfg.ui_text', y => y.key === k)[0]; return x ? x.en + ' / ' + x.hi + ' / ' + x.ml : k; };   // a message key shown in the person's language
+  const errT = r => (r.errors || []).map(e => cap7(e.message)).join(' | ');
+  const vp = ok(api('parties.save', party({ name: 'Old Track Supplies', gstin: '32AAACO7777F1Z7', phone: '9847100077', customer: false, vendor: true }), head), 'old vendor').party;
+  Tx.run('t7', Auth.user(dt), tx => tx.update('mdm.party', vp.id, { verification: 'verified' }));
+  const vRow = () => dtVendorByParty_(vp.id);
+  if (vRow().status !== 'active') Tx.run('t7', Auth.user(dt), tx => tx.update('mdm.vendor', vRow().id, { status: 'active' }));
+  const line = [{ item_id: gloves.id, qty: 10, rate: 50 }];
+  Tx.run('t7', Auth.user(dt), tx => { tx.update('mdm.item', gloves.id, { tax_status: 'verified' }); Store.find('mdm.hsn_sac', h => h.code === '6116').forEach(h => tx.update('mdm.hsn_sac', h.id, { rate_status: 'verified' })); });   // Accounts checked the tax
+  ['spot', 'emergency'].forEach(t => {
+    const r7 = api('po.save', { track: t, track_reason: 'One-off', vendorPartyId: vp.id, lines: line }, head);
+    check('po.save on the ' + t + ' track is refused, pointing to Spot or emergency buy', !r7.ok && /Spot or emergency buy/.test(errT(r7)), errT(r7));
+  });
+  const g7 = ok(api('po.get', {}, head), 'po.get');
+  check('the order form no longer offers spot or emergency', g7.tracks.indexOf('spot') < 0 && g7.tracks.indexOf('emergency') < 0 && g7.tracks.indexOf('direct') >= 0, g7.tracks);
+  const sl7 = ok(api('settings.list', {}, sup), 'settings 7'), flat7 = JSON.stringify(sl7);
+  ['purchase.spot_min_quotes', 'purchase.spot_repeat_limit', 'purchase.emergency_record_hours'].forEach(k => check('Settings page no longer lists ' + k, flat7.indexOf('"' + k + '"') < 0));
+  check('the three rows stay in cfg.settings', ['purchase.spot_min_quotes', 'purchase.spot_repeat_limit', 'purchase.emergency_record_hours'].every(k => Store.find('cfg.settings', x => x.company_id === co && x.key === k).length === 1));
+  const at = (sl7.settings || []).find(x => x.key === 'purchase.allowed_tracks');
+  check('Purchase tracks in use offers no spot or emergency', at && (at.choices || []).indexOf('spot') < 0 && (at.choices || []).indexOf('emergency') < 0 && (at.choices || []).indexOf('rfq') >= 0, at && at.choices);
+  check('a fresh install stores the tracks without spot or emergency', !/spot|emergency/.test(String(Config.setting(co, 'purchase.allowed_tracks', ''))), Config.setting(co, 'purchase.allowed_tracks', ''));
+  // the upgrade step takes spot and emergency out of a stored value, leaving the rest; nothing left = the default
+  const setRow = k => Store.find('cfg.settings', x => x.company_id === co && x.key === k)[0];
+  const putTracks = (val, dflt) => { Tx.run('t7', Auth.user(dt), tx => { tx.update('cfg.settings', setRow('purchase.allowed_tracks').id, { value: val }); if (dflt) tx.update('cfg.settings', setRow('purchase.default_track').id, { value: dflt }); }); };
+  const rerun = () => { setupAll(); ['cfg.settings'].forEach(t => Store.forget(t)); Store._memo = {}; };
+  putTracks('direct,spot,rfq,emergency', 'spot'); rerun();
+  check('upgrade: direct,spot,rfq,emergency becomes direct,rfq', setRow('purchase.allowed_tracks').value === 'direct,rfq', setRow('purchase.allowed_tracks').value);
+  check('upgrade: a default track of spot goes back to direct', setRow('purchase.default_track').value === 'direct', setRow('purchase.default_track').value);
+  putTracks('spot,emergency'); rerun();
+  check('upgrade: only spot and emergency leaves the default tracks', setRow('purchase.allowed_tracks').value === 'direct,standard,rfq', setRow('purchase.allowed_tracks').value);
+  const v1 = setRow('purchase.allowed_tracks').version; rerun();
+  check('upgrade: a second run changes nothing', setRow('purchase.allowed_tracks').version === v1 && setRow('purchase.allowed_tracks').value === 'direct,standard,rfq');
+  // orders already on the old tracks, made the way the version before Drop 23 made them
+  const draftOn = (track, reason) => { const o = ok(api('po.save', { track: 'direct', vendorPartyId: vp.id, lines: line }, head), 'draft').order; Tx.run('t7', Auth.user(dt), tx => tx.update('purchase.purchase_order', o.id, { track, track_reason: reason })); return o.id; };
+  const spotId = draftOn('spot', 'No contract for gloves');
+  let r7 = api('po.submit', { id: spotId }, head);
+  check('an old spot draft cannot be sent: it points to Spot or emergency buy', !r7.ok && /Spot or emergency buy/.test(errT(r7)), errT(r7));
+  r7 = api('po.save', { id: spotId, version: Store.get('purchase.purchase_order', spotId).version, track: 'direct', vendorPartyId: vp.id, lines: line }, head);
+  check('the caption is in three languages', /Spot or emergency buy/.test(cap7('msg.use_quick_buy')) && cap7('msg.use_quick_buy').split(' / ').length === 3 && cap7('msg.use_quick_buy').split(' / ').every(Boolean), cap7('msg.use_quick_buy'));
+  check('...but it can be moved to another track', r7.ok && Store.get('purchase.purchase_order', spotId).track === 'direct', errT(r7));
+  const emId = draftOn('emergency', 'Line stopped without gloves'), gmU = Auth.user(H.T.gm), headU = Auth.user(head);
+  Tx.run('po_emergency', headU, tx => {
+    const o = Store.get('purchase.purchase_order', emId), lines = dtPoLines_(emId), rule = dtAmountRule_(headU, 'purchase_order');
+    tx.update('purchase.purchase_order', o.id, { oral_approved_by: gmU.id, oral_approved_at: new Date(), written_approval_due: new Date(Date.now() + 24 * 3600000) });
+    const req = dtRaiseApprovalFor_(tx, headU, rule.tt, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, total: dtNum_(o.total_value), hash: dtPoHash_(o, lines), link: 'buy' }, dtNum_(o.total_value), 'U:' + gmU.id, 'D4', 'Emergency, approved orally: record it within 24 hours · ' + o.track_reason);
+    tx.update('purchase.purchase_order', o.id, { approval_id: req.id });
+    dtPoApproved_(tx, o, lines);
+  });
+  const epo = ok(api('po.get', { id: emId }, head), 'old emergency').order;
+  check('an old emergency order still reads: approved, approved orally by the GM, written record due', epo.status === 'approved' && epo.track === 'emergency' && !!epo.oralBy && !!epo.writtenDue, [epo.status, epo.oralBy, epo.writtenDue]);
+  const apE = ok(api('approvals.list', {}, H.T.gm), 'gm list').find(a => a.order && a.order.id === emId);
+  check('the GM still has it to record in writing', !!apE && /record it within 24 hours/.test(apE.reason || ''), apE);
+  ok(api('approvals.decide', { stepId: apE.stepId, version: apE.version, decision: 'approve' }, H.T.gm), 'record');
+  check('recorded: nothing overdue, the order stays approved', !Store.get('purchase.purchase_order', emId).written_approval_due && Store.get('purchase.purchase_order', emId).status === 'approved');
+  // temporary vendors: no new ones; an existing one keeps its state
+  const vp2 = ok(api('parties.save', party({ name: 'Unknown Local Shop', gstin: '32AAACU8888F1Z8', phone: '9847100088', customer: false, vendor: true }), head), 'new vendor').party;
+  Tx.run('t7', Auth.user(dt), tx => tx.update('mdm.vendor', dtVendorByParty_(vp2.id).id, { status: 'applied' }));
+  r7 = api('vendors.status', { partyId: vp2.id, to: 'temporary', reason: 'Only local source' }, H.T.gm);
+  check('no vendor is made temporary any more', !r7.ok, errT(r7));
+  check('the vendor page offers no Temporary step', ok(api('vendors.get', { partyId: vp2.id }, H.T.gm), 'vg').steps.indexOf('temporary') < 0);
+  Tx.run('t7', Auth.user(dt), tx => tx.update('mdm.vendor', dtVendorByParty_(vp2.id).id, { status: 'temporary' }));
+  check('an existing temporary vendor stays temporary and can still be made active or suspended', ok(api('vendors.get', { partyId: vp2.id }, H.T.gm), 'vg2').steps.indexOf('suspended') >= 0 && dtVendorByParty_(vp2.id).status === 'temporary');
+  { const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('integrity check after the old tracks', ic.issues === 0, ic); }
+}
+
 done();

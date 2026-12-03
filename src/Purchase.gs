@@ -560,10 +560,13 @@ function dtPoLate_(orders) {
   return out;
 }
 
-var TRACK_NAMES_ = { direct: 'Direct', standard: 'Contract rate', rfq: 'RFQ', spot: 'Spot purchase', emergency: 'Emergency' };
+var TRACK_NAMES_ = { direct: 'Direct', standard: 'Contract rate', rfq: 'RFQ', spot: 'Spot purchase', emergency: 'Emergency' };   // spot and emergency: orders from before Drop 23 only
+/** Drop 23: tracks no new order may take; Spot or emergency buy (QuickBuy.gs) replaces them. Orders already on them stay readable. */
+var RETIRED_TRACKS_ = ['spot', 'emergency'];
 /** The tracks this company uses and the one a new order starts with (Settings). */
 function dtTracks_(user) {
-  var allowed = String(Config.setting(user.companyId, 'purchase.allowed_tracks', 'direct,standard,rfq,spot,emergency')).split(',').map(function (x) { return x.trim(); }).filter(String);
+  var allowed = String(Config.setting(user.companyId, 'purchase.allowed_tracks', 'direct,standard,rfq')).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x && RETIRED_TRACKS_.indexOf(x) < 0; });
+  if (!allowed.length) allowed = ['direct', 'standard', 'rfq'];
   var dflt = String(Config.setting(user.companyId, 'purchase.default_track', 'direct'));
   return { allowed: allowed, dflt: allowed.indexOf(dflt) >= 0 ? dflt : allowed[0] };
 }
@@ -577,11 +580,7 @@ function dtContractRate_(vendorPartyId, itemId, date) {
 }
 function dtVendorUsable_(v, track, poId) {
   if (['active', 'watch'].indexOf(v.status) >= 0) return '';
-  if (v.status === 'temporary') {
-    if (track !== 'emergency') return 'A temporary vendor can only supply an emergency order';
-    if (v.temporary_po_id && v.temporary_po_id !== poId) return 'This temporary vendor already has its one emergency order: complete the registration first';
-    return '';
-  }
+  if (v.status === 'temporary') return 'This vendor is temporary (for one emergency order, from before): complete its registration first';   // Drop 23: no new emergency orders
   return 'This vendor is ' + String(v.status).replace('_', ' ');
 }
 
@@ -599,17 +598,14 @@ function apiPoGet_(p, user) {
   var out = { canCreate: user.can('purchase.purchase_order.create'), fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null, jobOn: user.modules.JOB !== false, vendors: apiVendorList_(user), items: dtRequestLookups_(user).items, canNewItem: user.can('mdm.item.create'), canNewVendor: user.can('mdm.party.create') && user.can('mdm.vendor.create'), canCreate: user.can('purchase.purchase_order.create'), canCancel: user.can('purchase.purchase_order.cancel'),
     canShortClose: user.can('purchase.purchase_order.short_close'), canEdit: user.can('purchase.purchase_order.edit') || user.can('purchase.purchase_order.create'),
     terms: Store.all('mdm.payment_term').map(function (t) { return { id: t.id, name: t.name, days: dtNum_(t.days) }; }),
-    quotesAbove: dtPSetting_(user, 'purchase.quotes_above', 50000), minQuotes: dtPSetting_(user, 'purchase.min_quotes', 3), spotQuotes: dtPSetting_(user, 'purchase.spot_min_quotes', 3),
+    quotesAbove: dtPSetting_(user, 'purchase.quotes_above', 50000), minQuotes: dtPSetting_(user, 'purchase.min_quotes', 3),
     tracks: tracks.allowed, defaultTrack: tracks.dflt,
     contracts: (function () {   // Drop 19.40: the contract lines read once (each active contract scanned them before)
       var live = {}; Store.find('purchase.vendor_contract', function (c) { return c.status === 'active' && dtDay_(c.valid_to) >= dtDay_(); }).forEach(function (c) { live[c.id] = c; });
       return Store.find('purchase.rate_contract_line', function (l) { return !!live[l.vendor_contract_id]; }).map(function (l) { var c = live[l.vendor_contract_id]; return { vendorId: c.vendor_party_id, itemId: l.item_id, rate: dtNum_(l.rate), no: c.contract_no }; });
     })(),
     vendorItems: Store.all('mdm.vendor_item').map(function (x) { return { vendorId: x.vendor_party_id, itemId: x.item_id, preference: dtNum_(x.preference) }; }),
-    enforceVendorItems: dtVendorItemsOn_(user), canLinkItems: user.can('mdm.vendor.edit'),   // Drop 19.68
-    emergencyApprovers: Store.find('mdm.user', function (u) { return u.status === 'active' && !dtBool_(u.is_protected) && u.id !== user.id; }).filter(function (u) {
-      return Auth.context(u, Store.get('mdm.company', user.companyId), '').can('purchase.purchase_order.emergency');
-    }).map(function (u) { return { id: u.id, name: u.display_name }; }) };
+    enforceVendorItems: dtVendorItemsOn_(user), canLinkItems: user.can('mdm.vendor.edit') };   // Drop 19.68
   var rule = dtAmountRule_(user, 'purchase_order'), mine = rule.rules.filter(function (r) { return r.role_code ? user.roles.indexOf(r.role_code) >= 0 : r.authority_level === user.level; })
     .sort(function (a, b) { return dtNum_(b.limit_value) - dtNum_(a.limit_value); })[0];
   out.myLimit = user.level === 'L1' ? null : mine ? dtNum_(mine.limit_value) : 0;
@@ -652,9 +648,9 @@ function apiPoGet_(p, user) {
 /**
  * Save a draft order: from a chosen quote (vendor and rates come from it), from the lines of one or several requests (consolidation), or typed directly.
  * p: {id?, version?, track, track_reason, requestId?, quoteId?, vendorPartyId, po_type, expected_date, payment_term_id, quotes_note,
- *     lines:[{item_id, qty, rate, discount_pct, request_line_id?, rate_override_reason?, delivery_date?}], submit?, oralApprovedBy?}
- * Tracks: standard = rates from a live rate contract (a different rate needs a reason); rfq = an awarded RFQ quote; spot = a justification and quotes;
- * emergency = the consequence stated, approved orally and recorded later; direct = simple buying with the quotes limit.
+ *     lines:[{item_id, qty, rate, discount_pct, request_line_id?, rate_override_reason?, delivery_date?}], submit?}
+ * Tracks: standard = rates from a live rate contract (a different rate needs a reason); rfq = an awarded RFQ quote; direct = simple buying with the quotes limit.
+ * Drop 23: spot and emergency are refused (Spot or emergency buy, QuickBuy.gs); orders already on them stay readable.
  */
 function apiPoSave_(p, user) {
   var o = p.id ? Store.get('purchase.purchase_order', p.id) : null;
@@ -671,6 +667,7 @@ function apiPoSave_(p, user) {
     if (quote.currency_code && quote.currency_code !== 'INR') { p.currency = quote.currency_code; p.fx_rate = dtNum_(quote.fx_rate); }   // Drop 19.12
   }
   var tracks = dtTracks_(user), track = p.track || (quote && quote.rfq_id ? 'rfq' : o && o.track ? o.track : tracks.dflt);
+  if (RETIRED_TRACKS_.indexOf(track) >= 0) throw new DtError('invalid', 'invalid', [{ field: 'track', message: 'msg.use_quick_buy' }]);   // Drop 23
   if (tracks.allowed.indexOf(track) < 0) errs.push({ field: 'track', message: 'The ' + track + ' track is not used here' });
   // Drop 11.4: rates entered in a currency; everything else works in rupees at the order's rate
   var fx = typeof dtFxIn_ === 'function' ? dtFxIn_(user, p, date) : null;
@@ -681,8 +678,6 @@ function apiPoSave_(p, user) {
     rfq = quote && quote.rfq_id ? Store.get('purchase.rfq', quote.rfq_id) : (p.rfqId ? Store.get('purchase.rfq', p.rfqId) : null);
     if (!rfq || rfq.status !== 'awarded' || (quote && rfq.awarded_quote_id !== quote.id)) errs.push({ field: 'track', message: 'An RFQ order comes from the awarded quote of an RFQ' });
   }
-  if ((track === 'spot' || track === 'emergency') && !String(p.track_reason || '').trim())
-    errs.push({ field: 'track_reason', message: track === 'spot' ? 'Say why this is a spot purchase (no contract, and why the usual route will not do)' : 'Say what happens if this is not bought now' });
   var pt = dtParty_(p.vendorPartyId), v = dtVendorByParty_(p.vendorPartyId);
   if (!v) errs.push({ field: 'vendor', message: 'Pick a vendor' });
   else {
@@ -706,7 +701,7 @@ function apiPoSave_(p, user) {
     if (!(dtReqOpen_(r) || (r.status === 'done' && Object.keys(heldBy).some(function (id) { return rl[id] && rl[id].purchase_request_id === r.id; })))) errs.push({ field: 'lines', message: r.pr_no + ' is not approved' });
   });
   if (!req && Object.keys(reqs).length) req = reqs[Object.keys(reqs)[0]];
-  var enforce = dtVendorItemsOn_(user) && !(v && v.status === 'temporary' && track === 'emergency');   // Drop 19.68: a temporary vendor serves one emergency order and has no items linked
+  var enforce = dtVendorItemsOn_(user);   // Drop 19.68
   var linked = {}; if (enforce && v) Store.find('mdm.vendor_item', function (x) { return x.vendor_party_id === pt.id; }).forEach(function (x) { linked[x.item_id] = true; });
   var lines = (p.lines || []).filter(function (l) { return l.item_id && dtNum_(l.qty) > 0; });
   if (!lines.length) errs.push({ field: 'lines', message: 'Add at least one item' });
@@ -781,23 +776,23 @@ function apiPoSave_(p, user) {
         tx.update('purchase.supplier_quote', q.id, { status: q.id === quote.id ? 'chosen' : 'not_chosen', choice_reason: q.id === quote.id ? (p.quotes_note || '') : '' });
       });
     }
-    if (v.status === 'temporary') tx.update('mdm.vendor', v.id, { temporary_po_id: o.id });
     res.id = o.id;
   });
-  if (p.submit) return apiPoSubmit_({ id: res.id, oralApprovedBy: p.oralApprovedBy, budget_ok: p.budget_ok, budget_reason: p.budget_reason, budget_ask: p.budget_ask }, user);
+  if (p.submit) return apiPoSubmit_({ id: res.id, budget_ok: p.budget_ok, budget_reason: p.budget_reason, budget_ask: p.budget_ask }, user);
   return apiPoGet_({ id: res.id }, user);
 }
 
 /**
  * Send the order for approval, or approve it at once when it is within the sender's own limit.
  * Direct: above the quotes limit, fewer quotes than required or a quote other than the lowest needs a reason and at least the manager.
- * Spot: the minimum quotes, and one tier above the value. Emergency: approved now on someone's oral approval; that person records it within the set hours.
+ * Drop 23: a draft still on the spot or emergency track is refused; an emergency order approved orally before is recorded in writing through Approvals.
  */
 function apiPoSubmit_(p, user) {
   var o = Store.get('purchase.purchase_order', p.id); if (!o) throw new DtError('not_found', 'Not found');
   if (o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + o.status.replace('_', ' '));
   if (typeof dtDocGate_ === 'function') dtDocGate_(user, o.vendor_party_id, 'a purchase order');   // Drop 17.2
   var lines = dtPoLines_(o.id), total = dtNum_(o.total_value), exception = [], track = o.track || 'direct', notes = [];
+  if (RETIRED_TRACKS_.indexOf(track) >= 0) throw new DtError('invalid', 'invalid', [{ field: 'track', message: 'msg.use_quick_buy' }]);   // Drop 23: an old spot or emergency draft goes to another track first
   // quotes on the request(s) this order serves; an order combining several requests counts each vendor once
   var reqIds = {}; if (o.purchase_request_id) reqIds[o.purchase_request_id] = 1;
   lines.forEach(function (l) { var rl = l.request_line_id ? Store.get('purchase.purchase_request_line', l.request_line_id) : null; if (rl) reqIds[rl.purchase_request_id] = 1; });
@@ -815,44 +810,19 @@ function apiPoSubmit_(p, user) {
     }
     if (exception.length && !String(o.quotes_note || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'quotes_note', message: exception.join('. ') + '. Say why.' }]);
   }
-  if (track === 'spot') {
-    var minS = dtPSetting_(user, 'purchase.spot_min_quotes', 3);
-    if (quotes.length < minS) throw new DtError('invalid', 'invalid', [{ field: 'quotes', message: 'A spot purchase needs ' + minS + ' quotes; this has ' + quotes.length + '. Add them on the request.' }]);
-    var since = dtAddDays_(dtDay_(), -90), repeat = Store.find('purchase.purchase_order', function (x) { return x.vendor_party_id === o.vendor_party_id && x.track === 'spot' && x.id !== o.id && ['cancelled', 'draft'].indexOf(x.status) < 0 && dtDay_(x.po_date) >= since; }).length;
-    if (repeat + 1 >= dtPSetting_(user, 'purchase.spot_repeat_limit', 3)) notes.push((repeat + 1) + ' spot purchases from this vendor in 90 days: consider a rate contract');
-  }
-  // Drop 11.1: over the budget (an emergency order is only kept, it never waits)
-  var bg = typeof dtBudRun_ === 'function' ? dtBudRun_(user, p, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, date: o.po_date }, dtBudPoParts_(user, lines, false), track === 'emergency') : null;
+  // Drop 11.1: over the budget
+  var bg = typeof dtBudRun_ === 'function' ? dtBudRun_(user, p, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, date: o.po_date }, dtBudPoParts_(user, lines, false), false) : null;
   if (bg && bg.answer) { var bo = apiPoGet_({ id: o.id }, user); bo.budgetCheck = bg.answer.budgetCheck; return bo; }
   var rule = dtAmountRule_(user, 'purchase_order'), need = rule.need(total);
   if (exception.length) need = rule.atLeast(need, rule.manager());
-  if (track === 'spot') need = rule.above(need);
   var out = {};
-  if (track === 'emergency') {
-    var oral = p.oralApprovedBy ? Store.get('mdm.user', p.oralApprovedBy) : null, company = Store.get('mdm.company', user.companyId);
-    var selfOk = user.can('purchase.purchase_order.emergency') && user.level === 'L1';
-    if (!selfOk && (!oral || oral.id === user.id || !Auth.context(oral, company, '').can('purchase.purchase_order.emergency'))) throw new DtError('invalid', 'invalid', [{ field: 'oralApprovedBy', message: 'Name who approved this emergency purchase (General Manager or owner)' }]);
-    var tt = rule.tt, hours = dtPSetting_(user, 'purchase.emergency_record_hours', 24);
-    Tx.run('po_emergency', user, function (tx) {
-      if (bg && bg.record) bg.record(tx);
-      var due = new Date(Date.now() + hours * 3600000);
-      tx.update('purchase.purchase_order', o.id, { oral_approved_by: selfOk ? user.id : oral.id, oral_approved_at: new Date(), written_approval_due: selfOk ? '' : due });
-      if (!selfOk) {
-        var req = dtRaiseApprovalFor_(tx, user, tt, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, total: total, hash: dtPoHash_(o, lines), link: 'buy' }, total, 'U:' + oral.id, 'D4', 'Emergency, approved orally: record it within ' + hours + ' hours · ' + o.track_reason);
-        tx.update('purchase.purchase_order', o.id, { approval_id: req.id });
-      }
-      dtPoApproved_(tx, o, lines);
-      tx.log('purchase.purchase_order', o.id, 'approve', 'Emergency: oral approval by ' + (selfOk ? user.name : oral.display_name) + ' · ' + o.track_reason);
-    });
-    var r0 = apiPoGet_({ id: o.id }, user); r0.result = { status: 'approved', emergency: true }; return r0;
-  }
   // above the last tier the General Manager can be asked to recommend first; the owner then decides
   var recommend = need === 'L1' && user.level !== 'L1' && user.roles.indexOf('GM') < 0 && Config.setting(user.companyId, 'purchase.top_tier_recommend', 'no') === 'yes' && rule.tiers.indexOf('R:GM') >= 0;
   Tx.run('po_submit', user, function (tx) {
     if (bg && bg.record) bg.record(tx);
     if (!dtMayDecide_(user, need)) {
       var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, total: total, hash: dtPoHash_(o, lines), link: 'buy', part: recommend ? 'R' : 'A' }, total, recommend ? 'R:GM' : need, 'D4',
-        (recommend ? ['Recommend to the owner'] : []).concat(exception, track === 'spot' ? ['Spot purchase: ' + o.track_reason] : []).join('. '));
+        (recommend ? ['Recommend to the owner'] : []).concat(exception).join('. '));
       tx.update('purchase.purchase_order', o.id, { status: 'awaiting_approval', approval_id: req.id });
       out.result = { status: 'awaiting_approval', approvers: req._names, notes: notes };
     } else {

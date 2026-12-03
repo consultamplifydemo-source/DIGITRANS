@@ -6741,6 +6741,7 @@ UI_TEXT = [
  ("field.repay_reason", "Why it is repaid though turned down", "अस्वीकृत होने पर भी क्यों चुकाया", "നിരസിച്ചിട്ടും തിരികെ നൽകുന്നത് എന്തുകൊണ്ട്"),
  ("field.tax_invoice", "The bill is a tax invoice", "बिल टैक्स इनवॉइस है", "ബിൽ ഒരു ടാക്സ് ഇൻവോയ്സ് ആണ്"),
  ("qb.purchases_repaid", "Purchases repaid", "खरीद की राशि लौटाई गई", "തിരികെ നൽകിയ വാങ്ങലുകൾ"),
+ ("msg.use_quick_buy", "Spot and emergency buying is no longer done on a purchase order: use Spot or emergency buy", "स्पॉट और आपात खरीद अब खरीद आदेश पर नहीं होती: स्पॉट या आपात खरीद का उपयोग करें", "സ്പോട്ട്, അടിയന്തര വാങ്ങലുകൾ ഇനി പർച്ചേസ് ഓർഡറിൽ ചെയ്യുന്നില്ല: സ്പോട്ട് അല്ലെങ്കിൽ അടിയന്തര വാങ്ങൽ ഉപയോഗിക്കുക"),   # Drop 23 task 7: the old tracks retired
 ]
 
 # ---------------- write workbook ----------------

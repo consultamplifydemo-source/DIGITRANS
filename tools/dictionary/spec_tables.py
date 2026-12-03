@@ -1103,7 +1103,7 @@ t("purchase","purchase_order","Purchase order","D4","C4",True,True,"none","po_no
  "po_no|text|Y|||||From number_series",
  "po_date|date|Y|||||",
  "po_type|text|Y||standard,service,job_work|||service: received as a confirmation, no stock; job_work: the line is the processed item, the rate is the processing charge",
- "track|text|||direct,standard,rfq,spot,emergency|||standard = contract rate; rfq = awarded RFQ; spot = one-off with quotes; emergency = fast track; direct = simple buying",
+ "track|text|||direct,standard,rfq,spot,emergency|||standard = contract rate; rfq = awarded RFQ; direct = simple buying; spot and emergency only on orders from before Drop 23 (Spot or emergency buy replaces them)",
  "track_reason|text||||||Spot justification, or the emergency's consequence",
  "rfq_id|uuid||purchase.rfq||||",
  "oral_approved_by|uuid||mdm.user||||Emergency: who approved orally; the written approval follows",

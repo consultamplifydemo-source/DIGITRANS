@@ -73,8 +73,9 @@ ok(api('access.save', { userId: Store.find('mdm.user', u => u.login === 'biju@de
 check('contacts allowed for the accountant', Auth.context(Store.find('mdm.user', u => u.login === 'biju@demo.in')[0], Store.all('mdm.company')[0], '').can('mdm.party.contacts'));
 const p2 = signIn('priya@demo.in', '583920');
 const rq = ok(api('requests.save', { lines: [{ item_id: bolt.id, qty: 30, rate: 55 }], submit: true, confirmDuplicate: true }, store), 'rq').request;
-const sp = ok(api('po.save', { track: 'spot', track_reason: 'One-off', requestId: rq.id, vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty: 30, rate: 55, request_line_id: rq.lines[0].id }] }, p2), 'spot').order;
-check('a spot order on the upgraded system: PO/2026-27/0002', sp.no === 'PO/2026-27/0002' && sp.track === 'spot', [sp.no, sp.track]);
+const sp = ok(api('po.save', { track: 'direct', requestId: rq.id, vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty: 30, rate: 55, request_line_id: rq.lines[0].id }] }, p2), 'spot').order;
+check('an order on the upgraded system: PO/2026-27/0002 (Drop 23: the spot track is retired)', sp.no === 'PO/2026-27/0002' && sp.track === 'direct', [sp.no, sp.track]);
+check('the upgraded system offers no spot or emergency track', !/spot|emergency/.test(String(Config.setting(co, 'purchase.allowed_tracks', ''))), Config.setting(co, 'purchase.allowed_tracks', ''));
 const rfq = ok(api('rfq.save', { requestId: ok(api('requests.save', { lines: [{ item_id: bolt.id, qty: 500 }], submit: true, confirmDuplicate: true }, store), 'r2').request.id, vendorPartyIds: [vend.id] }, p2), 'rfq');
 check('first RFQ: RFQ/2026-27/0001', rfq.no === 'RFQ/2026-27/0001', rfq.no);
 

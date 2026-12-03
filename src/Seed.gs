@@ -395,7 +395,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   if (company) {
     var set13 = {}; tab('cfg', 'settings').rows.forEach(function (x) { set13[x.key] = true; });
     add('cfg', 'settings', [
-      ['purchase.allowed_tracks', 'direct,standard,rfq,spot,emergency'], ['purchase.default_track', 'direct'], ['purchase.spot_min_quotes', '3'], ['purchase.rfq_min_vendors', '3'],
+      ['purchase.allowed_tracks', 'direct,standard,rfq'], ['purchase.default_track', 'direct'], ['purchase.spot_min_quotes', '3'], ['purchase.rfq_min_vendors', '3'],
       ['purchase.spot_repeat_limit', '3'], ['purchase.emergency_record_hours', '24'], ['purchase.vendor_approval', 'simple'], ['purchase.enforce_vendor_items', 'no'],
       ['purchase.contract_alert_days', '30'], ['purchase.document_alert_days', '30'], ['purchase.duplicate_window_days', '7'], ['purchase.ack_hours', '24']
     ].filter(function (x) { return !set13[x[0]]; }).map(function (x) { return { key: x[0], value: x[1], module: 'C4', locked_by_digitrans: false }; }));
@@ -1087,6 +1087,20 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 62. Drop 23: the approval type of spot and emergency purchases (decided by the one senior the buyer names, not by a right)
   if (company && !tab('mdm', 'transaction_type').rows.some(function (t) { return t.code === 'quick_purchase'; })) add('mdm', 'transaction_type', [{ code: 'quick_purchase', name: 'Spot or emergency purchase', kind: 'decision', category: 'financial', department_code: 'D4', source_table: 'purchase.quick_purchase',
     limit_unit: '', self_authorise: false, response_hours: 24, budget_check: 'off', approval_fields: '[]', module: 'C4' }]);
+  // 63. Drop 23: the purchase-order tracks spot and emergency are retired (Spot or emergency buy replaces them): taken out of each company's
+  //     tracks in use (and a value waiting for a future date), leaving the rest; nothing left = the default. A default track on them goes back to direct.
+  var drop63 = function (v) { var all = String(v || '').split(',').map(function (x) { return x.trim(); }).filter(String), keep = all.filter(function (x) { return x !== 'spot' && x !== 'emergency'; }); return keep.length === all.length ? null : (keep.length ? keep.join(',') : 'direct,standard,rfq'); };
+  tab('cfg', 'settings').rows.forEach(function (x) {
+    if (x.key === 'purchase.allowed_tracks') {
+      var ch63 = {}, v63 = drop63(x.value), n63 = x.next_value ? drop63(x.next_value) : null;
+      if (v63) ch63.value = v63; if (n63) ch63.next_value = n63;
+      if (Object.keys(ch63).length) { upd('cfg', 'settings', x, ch63); log.push('Purchase tracks: spot and emergency taken out (Spot or emergency buy replaces them)'); }
+    }
+    if (x.key === 'purchase.default_track' && (x.value === 'spot' || x.value === 'emergency' || x.next_value === 'spot' || x.next_value === 'emergency')) {
+      var d63 = {}; if (x.value === 'spot' || x.value === 'emergency') d63.value = 'direct'; if (x.next_value === 'spot' || x.next_value === 'emergency') d63.next_value = 'direct';
+      upd('cfg', 'settings', x, d63); log.push('Default purchase track: back to direct');
+    }
+  });
 }
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [

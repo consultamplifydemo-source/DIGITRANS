@@ -5,7 +5,7 @@
  *  - RFQs: invite at least N vendors for a request, record their quotes, compare by landed cost, award (a reason when not the lowest),
  *    then turn the award into a purchase order or a rate contract.
  *  - Vendor lifecycle (setting purchase.vendor_approval = two_level): Applied → Under review → Approved (Purchase head) → Active (GM or owner),
- *    Watch, Suspended, Blacklisted, Temporary (one emergency order). Documents with expiry dates; items each vendor may supply.
+ *    Watch, Suspended, Blacklisted, Temporary (one emergency order; none made since Drop 23). Documents with expiry dates; items each vendor may supply.
  *  - Purchase orders after approval: dispatch, vendor acknowledgement, follow-ups, amendments (re-approved when value, rate or items change).
  *  - Notices: the in-app messages people get (approvals, request progress, arrivals, alerts).
  */
@@ -292,8 +292,8 @@ var VENDOR_STEPS_ = {
   active: [['approved', 'suspended', 'temporary', 'watch'], 'mdm.vendor.activate'],
   watch: [['active'], 'mdm.vendor.review'],
   suspended: [['active', 'watch', 'temporary'], 'mdm.vendor.activate'],
-  blacklisted: [['applied', 'under_review', 'approved', 'active', 'watch', 'suspended', 'temporary'], 'mdm.vendor.activate'],
-  temporary: [['applied', 'under_review'], 'purchase.purchase_order.emergency']
+  blacklisted: [['applied', 'under_review', 'approved', 'active', 'watch', 'suspended', 'temporary'], 'mdm.vendor.activate']
+  // Drop 23: no vendor is made temporary any more (Spot or emergency buy replaces the emergency order); a temporary one from before keeps its state
 };
 function apiVendors_(p, user) {
   var today = dtDay_(), warn = dtPSetting_(user, 'purchase.document_alert_days', 30), due = {}, rating = {};

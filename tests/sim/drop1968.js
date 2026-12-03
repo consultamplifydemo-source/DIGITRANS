@@ -1,7 +1,7 @@
 // Drop 19.68: items linked to vendors. Resin and Steel; Kerala Polymers is linked to both (from the vendor), Cochin Chemicals to Resin
 // only (from the item's Supplied by), Malabar Resins to nothing. With "Order only items linked to the vendor" on: an order of Steel from
-// Cochin is refused, from Kerala it is saved; Cochin quotes for Resin but not Steel; Malabar cannot be invited to the RFQ; a temporary
-// vendor on an emergency order is not checked. Supplied by keeps the order of preference; Vendor items come from Excel. The screens:
+// Cochin is refused, from Kerala it is saved; Cochin quotes for Resin but not Steel; Malabar cannot be invited to the RFQ; the emergency
+// track is refused (Drop 23). Supplied by keeps the order of preference; Vendor items come from Excel. The screens:
 // the purchase order's item list shows only the vendor's items, the vendor list only vendors with every item; the item shows Supplied by.
 const { check, signInAs, addUser, party, done } = require('./lib.js');
 const uikit = require('./uikit.js');
@@ -51,11 +51,9 @@ const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).jo
   const rfq = ok(api('rfq.save', { requestId: req.id, vendorPartyIds: [A.id, B.id], reply_by: due }, pexec), 'rfq');
   check('Kerala and Cochin can; rfq.get sends the links', rfq.enforceVendorItems && rfq.vendorItems.filter(x => x.vendorId === A.id).length === 2);
 
-  // a temporary vendor on an emergency order is not checked
-  Tx.run('t', Auth.user(sup), tx => tx.update('mdm.vendor', dtVendorByParty_(C.id).id, { status: 'temporary' }));
+  // Drop 23: the emergency track is retired (Spot or emergency buy), so the exception for a temporary vendor on it went with it
   r = api('po.save', { track: 'emergency', track_reason: 'Line stopped without resin', vendorPartyId: C.id, lines: [{ item_id: resin.id, qty: 5, rate: 210 }] }, pexec);
-  check('a temporary vendor on an emergency order needs no links', r.ok, err(r));
-  Tx.run('t', Auth.user(sup), tx => tx.update('mdm.vendor', dtVendorByParty_(C.id).id, { status: 'active' }));
+  check('an emergency order is refused: Spot or emergency buy (Drop 23)', !r.ok && /msg.use_quick_buy/.test(err(r)), err(r));
 
   // from Excel
   const rows = [{ vendor: 'Malabar Resins', item: 'Resin', preference: '3', lead_days: '10', min_order: '25' }, { vendor: 'Nobody Ltd', item: 'Resin' }, { vendor: 'Malabar Resins', item: 'Glass' }, { vendor: 'Malabar Resins', item: 'Resin' }];
