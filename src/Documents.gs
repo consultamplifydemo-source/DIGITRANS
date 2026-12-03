@@ -417,7 +417,7 @@ function apiPdfSend_(p, user) {
   if (MailApp.getRemainingDailyQuota() <= 20) throw new DtError('invalid', 'Today\'s e-mails are nearly used up: send it tomorrow or by WhatsApp');
   var blob = dtPdfBlob_(m), s = m.seller, subject = m.title + (m.no ? ' ' + m.no : '') + ' · ' + s.name, file = null, row = null;
   try { file = dtPdfFolder_().createFile(blob.copyBlob ? blob.copyBlob() : blob); file.setName(m.file); } catch (e) { file = null; }
-  var body = '<p>Dear ' + dtHtmlEsc_(m.to.extra && p.kind === 'quotation' ? m.to.extra : m.to.name) + ',</p>' + (msg ? '<p>' + dtHtmlEsc_(msg).replace(/\n/g, '<br>') + '</p>' : '<p>Please find attached our ' + dtHtmlEsc_(m.title.toLowerCase()) + (m.no ? ' ' + dtHtmlEsc_(m.no) : '') + '.</p>') + '<p>Regards,<br>' + dtHtmlEsc_(user.name || '') + '<br>' + dtHtmlEsc_(s.legal || s.name) + '</p>';
+  var body = '<p>Dear ' + dtHtmlEsc_(m.to.extra && p.kind === 'quotation' ? m.to.extra : m.to.name) + ',</p>' + (msg ? '<p>' + dtHtmlEsc_(msg).replace(/\n/g, '<br>') + '</p>' : '<p>Please find attached our ' + dtHtmlEsc_(m.title.toLowerCase()) + (m.no ? ' ' + dtHtmlEsc_(m.no) : '') + '.</p>') + '<p>Regards,<br>' + (user.isDigiTrans ? '' : dtHtmlEsc_(user.name || '') + '<br>') + dtHtmlEsc_(s.legal || s.name) + '</p>';
   try {
     Tx.run('pdf_send', user, function (tx) {
       row = tx.insert('wf.outgoing_document', { kind: p.kind, source_table: k.t, source_id: m.row.id, document_no: m.no || '', party_id: m.partyId || '', how: 'email', sent_to: emails.join(', '), subject: subject,

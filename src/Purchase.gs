@@ -47,7 +47,7 @@ var PURCHASE_ACTIONS = {
 // ---------------------------------------------------------------- shared
 function dtVendorByParty_(partyId) { return Store.find('mdm.vendor', function (v) { return v.party_id === partyId; })[0] || null; }
 function dtItemsById_() { var m = {}; Store.all('mdm.item').forEach(function (i) { m[i.id] = i; }); return m; }
-function dtNames_() { var m = {}; Store.all('mdm.user', true).forEach(function (u) { m[u.id] = u.display_name; }); return m; }
+function dtNames_() { var m = {}; Store.all('mdm.user', true).forEach(function (u) { m[u.id] = dtBool_(u.is_protected) && !DT_SEES_DT_ ? 'System' : u.display_name; }); return m; }   // Drop 22.2
 function dtMainStore_(user) { return dtDefaultLoc_(user); }
 /** Drop 9.1: a filter for stock balances in a place or the usable places inside it (bins). */
 function dtInTreeFn_(loc, all) { var s = {}, day = dtDay_(); s[loc] = true; Stock._inside(loc).forEach(function (id) { s[id] = true; }); return function (b) { return !!s[b.location_id] && (all || Stock.lotUsable(b.lot_id, day)); }; }   // Drop 9.2: batches that may not be used do not count (all: they do)
@@ -99,7 +99,7 @@ function dtReqOpen_(r) {
 /** An in-app notice for one person (the Notices page lists them). */
 function dtNotify_(tx, userId, body, link) {
   if (!userId) return;
-  tx.insert('wf.notification', { recipient_kind: 'user', recipient_id: userId, channel: 'in_app', template: 'notice', body: body, link: link || '', delivery_status: 'sent', sent_at: new Date() });
+  tx.insert('wf.notification', { recipient_kind: 'user', recipient_id: userId, channel: 'in_app', template: 'notice', body: dtHideDtText_(body), link: link || '', delivery_status: 'sent', sent_at: new Date() });
 }
 /**
  * Drop 19.20: what each item was last ordered at from this vendor (po.lastRates {vendorPartyId}): the net rate before GST in the

@@ -304,11 +304,11 @@ function api(action, payload, token) {
       (typeof FINALS_ACTIONS !== 'undefined' && FINALS_ACTIONS[action]) ||
       (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
-    if (action === 'company.switch') { var cu = Auth.user(token); return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
+    if (action === 'company.switch') { var cu = Auth.user(token); DT_SEES_DT_ = !!cu.isDigiTrans; return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
     Store._sh = {}; Store._shOn = true;   // Drop 19.93: a tab found once a call
     dtWarmCall_(action);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
-    var user = Auth.user(token);
+    var user = Auth.user(token); DT_SEES_DT_ = !!user.isDigiTrans;   // Drop 22.2
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
     if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
@@ -318,14 +318,14 @@ function api(action, payload, token) {
     // Drop 22: a save from the page keeps the columns of parts that are off (Rules.check); never an Excel import or the scenario runner
     if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = !Tx.trace && String(action).indexOf('imports.') !== 0 && !user.isDigiTrans;
     var data = typeof dtAsideWants_ === 'function' && dtAsideWants_(payload) ? Store.withAside(run) : run();   // Drop 12.4: an old date reads the old years
-    var res = { ok: true, data: data }; if (DT_NOTES_.length) res.notes = DT_NOTES_; DT_NOTES_ = null;
+    var res = { ok: true, data: data }; if (DT_NOTES_.length) res.notes = dtJsonSafe_(DT_NOTES_); DT_NOTES_ = null;
     dtWarmLearn_(action);
     return res;
   } catch (e) {
-    if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: e.errors.length ? e.errors : [{ code: e.code, message: e.message }] };
+    if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: dtJsonSafe_(e.errors.length ? e.errors : [{ code: e.code, message: e.message }]) };
     console.error(e && e.stack || e);
     return { ok: false, errors: [{ code: 'server', message: 'Something went wrong: ' + (e && e.message) }] };
-  } finally { Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
+  } finally { DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
 }
 
 /** Lists and screens that can show archived records when asked (payload.archived). */
@@ -359,7 +359,10 @@ function dtStampTimes_(data) {
   walk(data, 0);
   return data;
 }
-function dtJsonSafe_(v) { return JSON.parse(JSON.stringify(v, function (k, x) { return k === '_row' ? undefined : x; })); }
+function dtJsonSafe_(v) {
+  var names = DT_SEES_DT_ ? null : dtDtNames_(); if (names && !names.length) names = null;   // Drop 22.2: the DigiTrans account shows as System
+  return JSON.parse(JSON.stringify(v, function (k, x) { return k === '_row' ? undefined : names && typeof x === 'string' ? dtHideDtText_(x, names) : x; }));
+}
 
 function uiBundle_(lang) {
   lang = ['en', 'hi', 'ml'].indexOf(lang) >= 0 ? lang : 'en';
@@ -772,7 +775,7 @@ function apiEditLog_(p, user) {
   Store.all('mdm.user', true).forEach(function (u) { names[u.id] = u.display_name; if (dtBool_(u.is_protected) && !user.isDigiTrans) hidden[u.id] = true; });
   var all; try { all = Store.tail('wf.audit_log', q.length ? EDITLOG_TAIL_ : 200); } catch (e) { all = Store.all('wf.audit_log').slice(q.length ? -EDITLOG_TAIL_ : -200); }
   if (typeof dtLogMask_ === 'function') all = all.map(function (a) { return dtLogMask_(user, a); });   // Drop 19.78: a sealed quote's figures stay hidden, in the search too
-  var rows = all.filter(function (r) { if (!q.length) return true; var t = [r.schema_table, r.action, r.after, r.before, r.reason, hidden[r.user_id] ? 'system' : names[r.user_id] || r.job_name].join(' ').toLowerCase(); return q.every(function (w) { return t.indexOf(w) >= 0; }); }).reverse().slice(0, 200);
+  var rows = all.filter(function (r) { if (!q.length) return true; var t = [r.schema_table, r.action, r.after, r.before, r.reason, hidden[r.user_id] ? 'system' : names[r.user_id] || r.job_name].join(' '); if (!DT_SEES_DT_) t = dtHideDtText_(t); t = t.toLowerCase(); return q.every(function (w) { return t.indexOf(w) >= 0; }); }).reverse().slice(0, 200);
   return rows.map(function (r) {
     // the client never sees the DigiTrans account by name: its changes show as "System"
     return { seq: r.seq, at: r.logged_at, who: hidden[r.user_id] ? '' : (names[r.user_id] || r.job_name || ''), system: !!hidden[r.user_id] || (!r.user_id && !!r.job_name),
