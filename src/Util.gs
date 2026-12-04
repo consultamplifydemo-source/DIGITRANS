@@ -8,7 +8,7 @@ var DT = {
   CONFIG_NAME: 'demo_config',
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
-  DD_VERSION: '2.90',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: '2.91',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
 };
@@ -115,6 +115,19 @@ function dtRowsOf_(values) {
   return { header: header, rows: rows, height: values.length, values: values };   // height: the tab's last row (Store.apply appends after it)
 }
 
+// Drop 22.2 (CLAUDE.md rule 6): what the DigiTrans account does is seen only by DigiTrans. Every other viewer (the client's Super admin
+// included) sees "System" where its name or login would be: api() sets DT_SEES_DT_ for the call and masks every answer (dtJsonSafe_);
+// dtNames_ and notices mask at the source, for PDFs, e-mails and texts that are kept.
+var DT_SEES_DT_ = false;
+function dtDtNames_() {
+  var out = []; Store.all('mdm.user', true).forEach(function (u) { if (dtBool_(u.is_protected)) [u.display_name, u.login].forEach(function (s) { s = String(s || '').trim(); if (s.length >= 4 && out.indexOf(s) < 0) out.push(s); }); });
+  return out.sort(function (a, b) { return b.length - a.length; });
+}
+function dtHideDtText_(s, names) {
+  if (typeof s !== 'string' || !s) return s; names = names || dtDtNames_();
+  for (var i = 0; i < names.length; i++) if (s.indexOf(names[i]) >= 0) s = s.split(names[i]).join('System');
+  return s;
+}
 function dtBool_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
 
 /** One rule for every screen and check: an assigned role counts from its start until the moment it ends (valid_to is that moment:
