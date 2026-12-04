@@ -153,6 +153,32 @@ r = bill(sL, qL);
 check('fix 5: corrected 30 hours after raising, still not late (the first bill was on time)', r.ok && !dtBool_(qrow(qL).late) && !dtBool_(qrow(qL).blocked), [said(r), qrow(qL).late]);
 check('fix 5: the bill reminder skips a sent-back bill', (() => { Tx.run('t', sys, tx => tx.update('purchase.quick_purchase', qL, { status: 'asked' })); const n = dtQuickNightly_(Auth.user(acct), false).reminded; Tx.run('t', sys, tx => tx.update('purchase.quick_purchase', qL, { status: 'bought' })); return n === 0; })());
 
+// ================================================================ R. Nothing taken back after Do not repay (re-review)
+const coves = ok(api('items.save', { name: 'Gloves 23F', hsn_sac: '6116', base_uom: 'NOS', rate: 50, tax_code_id: g18 }, dt), 'gloves 23f').item;
+const sR = staff('Rani'), qR = ok(api('quick.save', emg(exec3, [{ description: 'Gloves', uom: 'NOS', qty: 4, estRate: 50 }, { description: 'Drill 23F', uom: 'NOS', qty: 1, estRate: 2000 }]), sR), 'rani').id;
+ok(bill(sR, qR), 'bill rani');
+decideAs(exec3, qR, 'reject', 'Not needed');
+const LR = lineOf(qR);
+ok(api('quick.store', { id: qR, lines: [{ id: LR[0].id, itemId: coves.id, outcome: 'issued', holderId: id(sR) }, { id: LR[1].id, outcome: 'asset', holderId: id(H.T.anu) }] }, store), 'store rani');
+ok(api('quick.account', { id: qR }, acct), 'acc rani');
+ok(api('quick.repay', { ids: [qR], way: 'none', reason: 'Bought against instructions' }, acct), 'no repay rani');
+const locR = dtDefaultLoc_(sys), jCount = () => Store.find('fin.journal_entry', j => j.source_table === 'purchase.quick_purchase_line').length, stockR = () => Store.find('purchase.stock_balance', b => b.item_id === coves.id).reduce((a, b) => a + dtNum_(b.on_hand), 0);
+const j0 = jCount(), s0 = stockR();
+check('R: quick.get offers no Take back once not repaid', ok(api('quick.get', { id: qR }, store), 'g rani').can.takeBack === false);
+r = api('quick.takeBack', { lineId: LR[0].id, locId: locR }, store);
+check('R: take-back after Do not repay is refused; books and stock unchanged', !r.ok && /not repaid/i.test(said(r)) && jCount() === j0 && stockR() === s0 && !lineOf(qR)[0].taken_back_at, [said(r), jCount() - j0, stockR() - s0]);
+const aR = Store.get('hr.asset_issue', lineOf(qR)[1].asset_issue_id);
+check('R: the asset of a not-repaid purchase is no company cost', !!aR && dtNum_(aR.unit_cost) === 0, aR && [aR.charge_kind, aR.unit_cost]);
+check('R: the screen has the not-taken-back caption', /qb\.no_take_back/.test(src('Index.html')));
+// sending back a stored purchase clears an open exit-clearance row for the asset it made
+const qC = spotBought(anu, 'Lamp 23F', 600, H.T.sm);
+ok(api('quick.store', { id: qC, lines: lineOf(qC).map(l => ({ id: l.id, outcome: 'asset', holderId: id(anu) })) }, store), 'store lamp');
+const aC = lineOf(qC)[0].asset_issue_id, clr = Utilities.getUuid(), sepC = Utilities.getUuid();
+Store.apply('hr.separation', [{ id: sepC, company_id: co, employee_id: Store.get('hr.asset_issue', aC).employee_id, status: 'approved', version: 1, created_at: new Date() }], []); Store.forget('hr.separation');   // a separation in progress, written straight in (the test needs only the row)
+Store.apply('hr.exit_clearance', [Object.assign({}, { id: clr, company_id: co, separation_id: sepC, employee_id: Store.get('hr.asset_issue', aC).employee_id, department_code: 'D6', source: 'asset', source_table: 'hr.asset_issue', source_id: aC, item: 'Lamp', status: 'open', version: 1, created_at: new Date() })], []); Store.forget('hr.exit_clearance'); Store._memo = {};
+r = api('quick.sendBack', { id: qC, reason: 'Wrong shop' }, acct);
+check('R: sending back a stored purchase clears the open clearance row of its asset', r.ok && Store.get('hr.exit_clearance', clr).status === 'cleared' && /sent back/i.test(Store.get('hr.exit_clearance', clr).note), [said(r), Store.get('hr.exit_clearance', clr)]);
+
 // ================================================================ M1. Withdraw and edit look again inside the lock
 const sM = staff('Mini'), qM = ok(api('quick.save', spot(exec3, free('Padlock 23F', 300)), sM), 'mini').id;
 const realRun = Tx.run;

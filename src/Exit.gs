@@ -416,7 +416,7 @@ function dtClearSync_(s, user) {
   var ch = [];
   Store.find('hr.exit_clearance', function (c) { return c.separation_id === s.id && (c.status === 'open' || c.status === 'recover'); }).forEach(function (c) {
     if (c.source_table === 'mdm.asset') { var fx = Store.get('mdm.asset', c.source_id); if (fx && (fx.status !== 'in_use' || fx.custodian_employee_id !== s.employee_id)) ch.push([c, { status: 'cleared', note: 'Handed over' }]); }
-    else if (c.source === 'asset') { var a = Store.get('hr.asset_issue', c.source_id); if (a && a.status === 'returned') ch.push([c, { status: 'cleared', note: 'Returned on ' + dtFmt_(a.returned_on) }]); }
+    else if (c.source === 'asset') { var a = Store.get('hr.asset_issue', c.source_id); if (a && a.status === 'returned') ch.push([c, { status: 'cleared', note: 'Returned on ' + dtFmt_(a.returned_on) }]); else if (a && a.deleted_at) ch.push([c, { status: 'cleared', note: 'The asset record was taken off' }]); }
     else if (c.source === 'loan') { var l = Store.get('hr.employee_account', c.source_id); if (l && l.status === 'closed' && c.status === 'recover') ch.push([c, { status: 'cleared', amount_recoverable: 0, note: 'Repaid' }]); }
     else if (c.source === 'access') { var e = Store.get('mdm.employee', s.employee_id); if (e && e.status === 'exited' && c.status === 'open') ch.push([c, { status: 'cleared', note: 'Ended on the last day' }]); }
   });

@@ -546,6 +546,8 @@ function apiQuickTakeBack_(p, user) {
   if (l.outcome !== 'issued') throw new DtError('invalid', 'Only goods issued to a person can be taken back');
   if (l.taken_back_at) throw new DtError('invalid', 'These goods were taken back already');
   if (['accounted', 'closed'].indexOf(q.status) < 0) throw new DtError('invalid', 'Accounts must record the purchase before the goods can be taken back');
+  // re-review: once not repaid, the expense was credited back already and the company never paid for the goods
+  if (q.repay_way === 'none') throw new DtError('invalid', 'Not repaid: the company did not pay for these goods, so they are not taken back into stock');
   var item = l.item_id ? Store.get('mdm.item', l.item_id) : null;
   if (!item || !dtBool_(item.is_stocked)) throw new DtError('invalid', 'invalid', [{ field: 'itemId', message: 'Map the line to a stocked item first' }]);
   var loc = Store.get('mdm.location', p.locId);
@@ -558,6 +560,7 @@ function apiQuickTakeBack_(p, user) {
   Tx.run('quick_takeback', user, function (tx) {
     var cur = Store.get('purchase.quick_purchase_line', l.id), date = dtDay_();
     if (cur.taken_back_at) throw new DtError('invalid', 'These goods were taken back already');
+    if (Store.get('purchase.quick_purchase', q.id).repay_way === 'none') throw new DtError('invalid', 'Not repaid: the company did not pay for these goods, so they are not taken back into stock');
     var mv = Stock.move(tx, user, [{ movement_type: 'receipt', date: date, item_id: item.id, location_id: loc.id, qty_in: qty, qty_out: 0, unit_cost: rate, source_table: 'purchase.quick_purchase_line', source_id: l.id }])[0];
     var value = Ledger.r2(Math.abs(dtNum_(mv.value)) || cost);
     if (value > 0) Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.quick_purchase_line', sourceId: l.id, module: 'X1', narration: 'Taken back into the store from ' + q.qp_no,
@@ -600,7 +603,13 @@ function apiQuickSendBack_(p, user) {
       lines.forEach(function (l) {
         if (l.asset_issue_id) {
           var a = Store.get('hr.asset_issue', l.asset_issue_id);
-          if (a) { tx.update('hr.asset_issue', a.id, { deleted_at: now }); tx.log('mdm.employee', a.employee_id, 'update', 'Asset taken off: ' + a.description + ': the bill of ' + cur.qp_no + ' was sent back'); }
+          if (a) {
+            tx.update('hr.asset_issue', a.id, { deleted_at: now }); tx.log('mdm.employee', a.employee_id, 'update', 'Asset taken off: ' + a.description + ': the bill of ' + cur.qp_no + ' was sent back');
+            // re-review: an exit clearance still waiting for this asset has nothing left to wait for
+            Store.find('hr.exit_clearance', function (c) { return c.source === 'asset' && c.source_id === a.id && (c.status === 'open' || c.status === 'recover'); }).forEach(function (c) {
+              tx.update('hr.exit_clearance', c.id, { status: 'cleared', cleared_by: user.id, cleared_at: now, amount_recoverable: '', note: 'Sent back: the bill of ' + cur.qp_no + ' was sent back to correct' });
+            });
+          }
         }
         tx.update('purchase.quick_purchase_line', l.id, { outcome: '', holder_user_id: '', asset_issue_id: '' });
       });
@@ -787,6 +796,11 @@ function apiQuickRepay_(p, user) {
           lines: dtQuickNoRepayLines_(q, L, emp) });
         Object.assign(ch, { repaid_at: new Date(), repay_journal_id: jn.id });
         ch.status = dtQuickNextStatus_(Object.assign({}, q, ch));
+        // re-review: an employee asset it made costs the company nothing now
+        Store.find('purchase.quick_purchase_line', function (l) { return l.quick_purchase_id === q.id && !l.deleted_at && l.asset_issue_id; }).forEach(function (l) {
+          var a = Store.get('hr.asset_issue', l.asset_issue_id);
+          if (a && !a.deleted_at && dtNum_(a.unit_cost) !== 0) { tx.update('hr.asset_issue', a.id, { unit_cost: 0 }); tx.log('mdm.employee', a.employee_id, 'update', 'Asset ' + a.description + ': not repaid, so no cost to the company'); }
+        });
         dtNotify_(tx, q.buyer_user_id, q.qp_no + ': the approver turned it down and Accounts decided it will not be repaid: ' + reason, 'quick');
         tx.update('purchase.quick_purchase', q.id, ch);
         tx.log('purchase.quick_purchase', q.id, 'post', 'Not repaid ₹' + amt + ': ' + reason);
@@ -1095,7 +1109,7 @@ function apiQuickGet_(p, user) {
     store: desk && user.can('purchase.quick_purchase.store') && st === 'bought' && other,
     account: user.can('purchase.quick_purchase.account') && st === 'stored' && other,
     repay: user.can('purchase.quick_purchase.account') && other && q.paid_by === 'employee' && ['accounted', 'closed'].indexOf(st) >= 0 && !q.repay_way && !q.repaid_at,
-    takeBack: desk && user.can('purchase.quick_purchase.store') && ['accounted', 'closed'].indexOf(st) >= 0 && lines.some(function (l) { return l.outcome === 'issued' && !l.taken_back && l.item_id && l.stocked; })
+    takeBack: desk && user.can('purchase.quick_purchase.store') && ['accounted', 'closed'].indexOf(st) >= 0 && q.repay_way !== 'none' && lines.some(function (l) { return l.outcome === 'issued' && !l.taken_back && l.item_id && l.stocked; })
   };
   can.repaySalary = can.repay && !!dtQuickEmp_(q.buyer_user_id);   // task 9: with the salary only for someone on the payroll
   can.sendBack = other && ((st === 'bought' && ((desk && user.can('purchase.quick_purchase.store')) || user.can('purchase.quick_purchase.account'))) || (st === 'stored' && user.can('purchase.quick_purchase.account')));   // final review

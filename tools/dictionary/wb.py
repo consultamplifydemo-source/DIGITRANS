@@ -6839,6 +6839,7 @@ UI_TEXT = [
  ("qb.you_blocked", "You may not raise another spot or emergency purchase until the late bill is reviewed", "देर वाले बिल की समीक्षा तक आप दूसरी स्पॉट या आपात खरीद नहीं कर सकते", "വൈകിയ ബിൽ അവലോകനം ചെയ്യുംവരെ മറ്റൊരു സ്പോട്ട് അല്ലെങ്കിൽ അടിയന്തര വാങ്ങൽ ചെയ്യാനാവില്ല"),
  ("qb.asset_hint", "Ticking this refuses a spot purchase: an asset is bought on a purchase order, or as an emergency if it cannot wait", "इसे चुनने पर स्पॉट खरीद नहीं होती: संपत्ति खरीद आदेश से खरीदी जाती है, या रुक न सके तो आपात खरीद से", "ഇത് ടിക്ക് ചെയ്താൽ സ്പോട്ട് വാങ്ങൽ നിരസിക്കും: ആസ്തി പർച്ചേസ് ഓർഡർ വഴിയാണ് വാങ്ങുന്നത്, കാത്തിരിക്കാനാവില്ലെങ്കിൽ അടിയന്തര വാങ്ങലായി"),
  ("qb.no_repay", "Do not repay", "न लौटाएँ", "തിരികെ നൽകേണ്ട"),
+ ("qb.no_take_back", "Not repaid: the company did not pay for it, so it is not taken back into stock", "नहीं लौटाया गया: कंपनी ने इसका भुगतान नहीं किया, इसलिए इसे स्टॉक में वापस नहीं लिया जाता", "തിരികെ നൽകിയില്ല: കമ്പനി ഇതിന് പണം നൽകിയിട്ടില്ല, അതിനാൽ ഇത് സ്റ്റോക്കിലേക്ക് തിരികെ എടുക്കില്ല"),
  ("qb.not_repaid", "Not repaid", "नहीं लौटाया गया", "തിരികെ നൽകിയില്ല"),
  ("qb.send_back", "Send back to correct the bill", "बिल सुधारने के लिए वापस भेजें", "ബിൽ തിരുത്താൻ തിരിച്ചയയ്ക്കുക"),
  ("qb.sent_back", "Sent back: correct the bill", "वापस भेजा गया: बिल सुधारें", "തിരിച്ചയച്ചു: ബിൽ തിരുത്തുക"),
