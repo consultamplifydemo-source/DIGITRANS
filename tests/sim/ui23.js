@@ -20,7 +20,7 @@ const say = (key, lang) => (cap[key] || {})[lang] || '';
   const acct = signInAs('biju231@demo.in', u.tempPin, '583231');
   ok(api('user.language', { lang: 'ml' }, H.T.anu), 'ml'); ok(api('user.language', { lang: 'hi' }, H.T.sm), 'hi');
   // Babu asks for a spot purchase (to be approved on screen before its bill)
-  const spot = ok(api('quick.save', { kind: 'spot', approverId: suma, purposeKind: 'repair', reason: 'Door hinge broke', lines: [{ description: 'Door hinge', uom: 'NOS', qty: 2, estRate: 150 }] }, H.T.babu), 'spot');
+  const spot = ok(api('quick.save', { kind: 'spot', approverId: suma, purposeKind: 'repair', assetNote: 'Site generator', reason: 'Door hinge broke', lines: [{ description: 'Door hinge', uom: 'NOS', qty: 2, estRate: 150 }] }, H.T.babu), 'spot');
 
   const k = await uikit('23');
   const { p, wait, expect } = k;
@@ -36,13 +36,17 @@ const say = (key, lang) => (cap[key] || {})[lang] || '';
   t = await k.text();
   expect('the emergency form says the bill is due within 24 hours (Malayalam)', t.includes('24'), t.slice(0, 300));
   await p.selectOption('#qn_appr', suma);
-  await p.selectOption('#qn_kind', 'repair');
-  await p.fill('#qn_reason', 'Delivery van tyre burst at night'); await p.fill('#qn_vehicle', 'KL07AB1234');
+  expect('no asset field until the purpose is Repair', !(await p.$('#qn_anote')) && !(await p.$('#qn_asset')));
+  await p.selectOption('#qn_kind', 'repair'); await wait(300);
+  await p.fill('#qn_reason', 'Delivery van tyre burst at night');
+  expect('Repair asks which asset (fixed assets off: a text box), the reason kept, no fuel note', !!(await p.$('#qn_anote')) && !(await p.$('#qn_vehicle')) && (await p.inputValue('#qn_reason')) === 'Delivery van tyre burst at night' && !(await k.text()).includes('EV'));
+  await p.fill('#qn_anote', 'Delivery van KL07AB1234');
   await p.fill('#qn_d0', 'Tyre tube'); await p.fill('#qn_q0', '1'); await p.fill('#qn_r0', '850');
   expect('the form fits a phone', await k.fits()); await k.shot('2-form');
   await p.click('#qn_send'); await wait(2000);
   const q1 = Store.find('purchase.quick_purchase', r => r.buyer_user_id === anu && r.kind === 'emergency')[0];
   expect('the emergency is saved and asked of Suma', !!q1 && q1.approver_user_id === suma && q1.status === 'asked', q1 && q1.status);
+  expect('the asset is kept on the purchase', !!q1 && q1.asset_note === 'Delivery van KL07AB1234' && !q1.asset_id, q1 && q1.asset_note);
   t = await k.text();
   expect('the purchase opens with the bill card', !!(await p.$('#qb_save')) && t.includes(q1.qp_no), t.slice(0, 300));
   await p.fill('#qb_no', 'TS-778'); await p.fill('#qb_shop', 'Joy Tyres'); await p.fill('#qb_phone', '9847012345');

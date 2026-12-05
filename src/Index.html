@@ -3843,7 +3843,7 @@ PAGES.registers = function () {
 function openRegister(id, item) { if (!S.regs) { call('registers.list', {}, function (d) { S.regs = d; openRegister(id, item); }); return; } var def = (S.regs && S.regs.registers || []).filter(function (r) { return r.id === id; })[0]; S.regF = def && def.filters ? { item: item || '' } : (S.regF && !S.regF.item ? S.regF : {}); S.regId = id; runRegister(); }
 function runRegister() {
   var f = S.regF;
-  S.regP = { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, item: f.item, loc: f.loc, cat: f.cat, days: f.days, kind: f.kind, person: f.person, vehicle: f.vehicle };
+  S.regP = { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, item: f.item, loc: f.loc, cat: f.cat, days: f.days, kind: f.kind, person: f.person, vehicle: f.vehicle, asset: f.asset };
   call('registers.run', S.regP, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
 }
 /** The filters a register shows: the purchase ones (from, to, party, department), or those it lists (Drop 9.6 stock reports). */
@@ -3861,12 +3861,13 @@ function regFilters(r, d, f) {
   if (has('cat')) parts.push(pick('rf_cat', T('field.category_name', 'Category'), d.categories || [], f.cat));
   if (has('kind')) parts.push(pick('rf_kind', T('field.kind', 'Kind'), ['spot', 'emergency'].map(function (k) { return { id: k, name: opt(k) }; }), f.kind));   // Drop 23: register 10.29
   if (has('person')) parts.push(pick('rf_person', T('field.buyer_user_id', 'Bought by'), d.people || [], f.person));
+  if (has('asset')) parts.push('<label>' + esc(T('qb.asset_reg', 'Asset repaired')) + '<input id="rf_asset" value="' + esc(f.asset || '') + '"></label>');
   if (has('vehicle')) parts.push('<label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="rf_vehicle" value="' + esc(f.vehicle || '') + '"></label>');
   return '<div class="prices" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + parts.join('') + '</div>';
 }
 function regApply() {
   var g = function (id) { return $('#' + id) ? v(id) : ''; };
-  S.regF = { from: g('rf_from'), to: g('rf_to'), vendor: g('rf_v'), dept: g('rf_d'), item: g('rf_item'), loc: g('rf_loc'), cat: g('rf_cat'), days: g('rf_days'), kind: g('rf_kind'), person: g('rf_person'), vehicle: g('rf_vehicle') };
+  S.regF = { from: g('rf_from'), to: g('rf_to'), vendor: g('rf_v'), dept: g('rf_d'), item: g('rf_item'), loc: g('rf_loc'), cat: g('rf_cat'), days: g('rf_days'), kind: g('rf_kind'), person: g('rf_person'), vehicle: g('rf_vehicle'), asset: g('rf_asset') };
   runRegister();
 }
 function regCell(c, x) {
@@ -5831,8 +5832,8 @@ function withJsQr(done) {
   if (window.jsQR) return done();
   var s = document.createElement('script'); s.src = JSQR_URL; s.onload = done; s.onerror = function () { scanSay(pkT('no_reader', 'The camera reader could not load: type the code'), true); done(); }; document.head.appendChild(s);
 }
-function scanOpen(title, cb) {
-  S.scanCb = cb;
+function scanOpen(title, cb, local) {
+  S.scanCb = cb; S.scanLocal = !!local;   // Drop 23.1: local = the code is handed back as read, the screen matches it itself
   openModal(title || I('scan').caption, 'qr_code_scanner', '<video id="scv" playsinline muted style="width:100%;max-height:45vh;background:#000;border-radius:12px;display:none"></video>' +
     '<span class="muted" id="scmsg">' + esc(pkT('scan_hint', 'Point the camera at the label, or type the code. A hand-held scanner types it for you.')) + '</span>' +
     '<label class="f">' + esc(pkT('code', 'Code')) + '<input id="sc_code" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key===\'Enter\'){event.preventDefault();scanTyped()}"></label>' +
@@ -5844,6 +5845,7 @@ function scanTyped() { var c = v('sc_code').trim(); if (c) scanGot(c); }
 function scanStop() { if (S.scStop) { try { S.scStop(); } catch (e) {} S.scStop = null; } }
 function scanGot(code) {
   scanStop(); var cb = S.scanCb;
+  if (S.scanLocal) { closeModal(); if (cb) cb([], code); return; }
   call('scan.resolve', { code: code }, function (d) {
     if (!d.matches.length) {
       var m = $('#scmsg'), t = pkT('not_found', 'Nothing has this code') + ': ' + code;
@@ -11285,7 +11287,8 @@ function faOneHtml() {
     kv(faT('method', 'Method'), esc(opt(a.method) + (a.method === 'no_dep' ? '' : ' · ' + a.life + (a.rate !== null ? ' · ' + a.rate + '%' : '')))) + (a.method === 'no_dep' ? '' : kv(faT('residual', 'Value at the end of its life'), money(a.residual) + ' · ' + fdate(a.lifeEnd))) + (a.block ? kv(faT('block', 'Income-tax block'), esc(a.block)) : '') + (a.vendor || a.bill ? kv(T('field.vendor', 'Vendor'), esc([a.vendor, a.bill].filter(Boolean).join(' · '))) : '') + (a.warranty ? kv(faT('warranty', 'Warranty until'), fdate(a.warranty)) : '') + (a.verified ? kv(faT('verified', 'Last found'), fdate(a.verified)) : '') + (a.note ? '<span class="muted">' + esc(a.note) + '</span>' : '') + '</div>' +
     (d.can.edit ? '<div class="row wrap noprint"><button class="btn ghost grow" onclick="faEditOpen()">' + ms('edit') + esc(I('edit').caption) + '</button>' + (live ? '<button class="btn ghost grow" onclick="faMoveOpen()">' + ms('move_down') + esc(faT('transfer', 'Move')) + '</button><button class="btn ghost grow" onclick="faEstOpen()">' + ms('tune') + esc(faT('estimate', 'Change life or method')) + '</button><button class="btn ghost grow" onclick="faDisposeOpen()">' + ms('sell') + esc(faT('dispose', 'Sell, scrap or write off')) + '</button>' : '') + '</div>' : '') +
     '<div class="card list"><b>' + esc(faT('history', 'History')) + '</b>' + a.txns.map(function (t) { return '<div class="item"><span class="grow" style="min-width:0;overflow-wrap:anywhere">' + fdate(t.date) + ' · ' + esc(opt(t.kind === 'disposal' ? t.disposal : t.kind)) + '<br><span class="muted">' + esc([who(t.detail), t.reason, t.by, t.status === 'draft' ? opt('draft') : ''].filter(Boolean).join(' · ')) + '</span>' + (t.gain !== null ? '<br>' + esc(t.gain < 0 ? faT('loss', 'Loss') : faT('gain', 'Profit')) + ' ' + money(Math.abs(t.gain)) : '') + '</span>' + (t.amount ? '<b>' + money(t.amount) + '</b>' : '') + '</div>'; }).join('') +
-    a.depYears.map(function (y) { return kv(faT('dep', 'Depreciation') + ' ' + y.year, money(y.amount)); }).join('') + '</div>';
+    a.depYears.map(function (y) { return kv(faT('dep', 'Depreciation') + ' ' + y.year, money(y.amount)); }).join('') + '</div>' +
+    ((a.quick || []).length ? '<div class="card list"><b class="row">' + ms('build') + esc(T('qb.asset_quick', 'Repairs bought as spot or emergency purchases')) + '</b>' + a.quick.map(function (r) { return '<div class="item"><span class="grow"><b>' + esc(r.no) + '</b> · ' + fdate(r.date) + '<br><span class="muted">' + esc(r.reason) + '</span></span><b>' + money(r.amount) + '</b></div>'; }).join('') + '</div>' : '');
 }
 /* ---- forms */
 function faSel(id, label, list, val, f) { return sel(id, label, [['', '—']].concat(list.map(function (x) { return [x.id || x.code, x.name]; })), val || '', f); }
@@ -13093,7 +13096,7 @@ function qbIcon(k) { return k === 'emergency' ? 'emergency_home' : 'bolt'; }
 function qbKind(k) { return k === 'emergency' ? T('qb.emergency', 'Emergency purchase') : T('qb.spot', 'Spot purchase'); }
 /** Drop 23: an approval card's words for a spot or emergency purchase, in the person's language. */
 function qbApWhy(x) {
-  return [x.kind === 'emergency' ? T('qb.ap_emergency', 'Emergency: bought without waiting') : T('qb.ap_spot', 'Spot: buys after your approval'), x.purpose ? opt(x.purpose) : '', x.reason, x.vehicle,
+  return [x.kind === 'emergency' ? T('qb.ap_emergency', 'Emergency: bought without waiting') : T('qb.ap_spot', 'Spot: buys after your approval'), x.purpose ? opt(x.purpose) : '', x.reason, x.asset, (x.repairs || []).length ? T('qb.asset_repairs', 'Other repairs of this asset in the last 90 days') + ': ' + x.repairs.map(function (r) { return r.no; }).join(', ') : '',
     x.entered ? T('field.entered_by', 'Entered by') + ': ' + x.entered : '', x.stockReason ? opt(x.stockReason) + (x.stockNote ? ': ' + x.stockNote : '') : ''].filter(Boolean).join(' · ');
 }
 function qbOpen(id) { call('quick.get', { id: id }, function (d) { S.qv = d; S.qbF = []; go('quickView'); }); }
@@ -13128,7 +13131,7 @@ function qbChips(r) {
 }
 function qbRow(r) {
   return rowBtn('qbOpen(\'' + r.id + '\')', qbIcon(r.kind), r.kind === 'emergency' ? '#FDECE3' : '#EEF2F8', r.kind === 'emergency' ? '#9A3412' : '#1D4E89',
-    '<b>' + esc(r.qp_no) + '</b> · ' + esc(qbKind(r.kind)) + '<br><span class="muted">' + [esc(r.reason), r.shop_name ? esc(r.shop_name) : '', r.vehicle ? esc(r.vehicle) : '', esc(r.buyer), fdate(r.created_at)].filter(Boolean).join(' · ') + '</span><br>' + qbChips(r),
+    '<b>' + esc(r.qp_no) + '</b> · ' + esc(qbKind(r.kind)) + '<br><span class="muted">' + [esc(r.reason), r.shop_name ? esc(r.shop_name) : '', r.asset ? esc(r.asset) : '', esc(r.buyer), fdate(r.created_at)].filter(Boolean).join(' · ') + '</span><br>' + qbChips(r),
     '<b>' + money(r.amount || r.est_amount) + '</b>');
 }
 function drawQuickBuy() {
@@ -13151,17 +13154,40 @@ function qbShopsHtml() {
 }
 function qbShopVendor(i) { openParty(null, false, 'vendor', S.qb.shops.rows[i].prefill); }
 /* ---- a new purchase */
-function qbNew(kind) { S.qn = { kind: kind, buyerId: '', approverId: '', purposeKind: '', reason: '', vehicle: '', stockReason: '', stockNote: '', lines: [{ itemId: '', description: '', uom: 'NOS', qty: '1', estRate: '', asset: false }] }; qbLookups('', function () { go('quickForm'); }); }
+function qbNew(kind) { S.qn = { kind: kind, buyerId: '', approverId: '', purposeKind: '', reason: '', assetId: '', assetNote: '', stockReason: '', stockNote: '', lines: [{ itemId: '', description: '', uom: 'NOS', qty: '1', estRate: '', asset: false }] }; qbLookups('', function () { go('quickForm'); }); }
 function qbLookups(buyerId, done) { call('quick.approvers', { form: true, buyerId: buyerId || null }, function (d) { S.qnL = d; done(); }); }
 PAGES.quickForm = function () { if (!S.qn || !S.qnL) return back(); drawQuickForm(); };
 function qbFormKeep() {
   var f = S.qn; if (!$('#qn_reason')) return;
-  if ($('#qn_buyer')) f.buyerId = v('qn_buyer'); f.approverId = v('qn_appr'); f.purposeKind = v('qn_kind'); f.reason = v('qn_reason'); f.vehicle = v('qn_vehicle');
+  if ($('#qn_buyer')) f.buyerId = v('qn_buyer'); f.approverId = v('qn_appr'); f.purposeKind = v('qn_kind'); f.reason = v('qn_reason'); if ($('#qn_asset')) f.assetId = v('qn_asset'); if ($('#qn_anote')) f.assetNote = v('qn_anote');
   if ($('#qn_sr')) { f.stockReason = v('qn_sr'); f.stockNote = v('qn_sn'); }
   f.lines.forEach(function (l, i) { l.itemId = v('qn_it' + i); if ($('#qn_d' + i)) { l.description = v('qn_d' + i); l.uom = v('qn_u' + i); } l.qty = v('qn_q' + i); l.estRate = v('qn_r' + i); if ($('#qn_as' + i)) l.asset = $('#qn_as' + i).checked; });
 }
 function qnItem(id) { return S.qnL.items.filter(function (x) { return x.id === id; })[0] || null; }
 function qnTotal() { var t = 0; S.qn.lines.forEach(function (l) { t += Number(l.qty || 0) * Number(l.estRate || 0); }); return Math.round(t * 100) / 100; }
+/* Drop 23.1: a repair names its asset: picked from the fixed asset register (module X2, scan its tag) or said in words */
+function qnAssetList() { return (S.qnL && S.qnL.assets) || []; }
+function qnAssetHtml(f, L) {
+  if (f.purposeKind !== 'repair') return '';
+  var list = qnAssetList(), other = !list.length || f.assetId === '_other';
+  return (list.length ? '<div class="row" style="align-items:flex-end;gap:8px"><div class="grow">' + sel('qn_asset', T('qb.asset', 'Which asset needs the repair'), [['', '—']].concat(list.map(function (a) { return [a.id, a.no + ' · ' + a.name]; })).concat([['_other', T('qb.asset_other', 'Not in the register: say which')]]), f.assetId, 'assetId', ' onchange="qbFormKeep();drawQuickForm()"') + '</div>' +
+      '<button class="iconbtn" style="margin-bottom:6px" aria-label="' + esc(T('qb.asset_scan', 'Scan the asset tag')) + '" title="' + esc(T('qb.asset_scan', 'Scan the asset tag')) + '" onclick="qnAssetScan()">' + ms('qr_code_scanner') + '</button></div>' : '') +
+    (other ? fld('qn_anote', list.length ? T('qb.asset_other', 'Not in the register: say which') : T('qb.asset', 'Which asset needs the repair'), f.assetNote, ' placeholder="' + esc(T('qb.asset_note_hint', 'A machine, vehicle or place, e.g. Press 3 motor')) + '"', 'assetNote') : '');
+}
+function qnAssetSend(f) {
+  if (f.purposeKind !== 'repair') return { id: '', note: '' };
+  var list = qnAssetList(), other = !list.length || f.assetId === '_other';
+  return other ? { id: '', note: f.assetNote || '' } : { id: f.assetId || '', note: '' };
+}
+function qnAssetScan() {
+  qbFormKeep();
+  scanOpen(T('qb.asset_scan', 'Scan the asset tag'), function (m, code) {
+    var c = String(code || '').trim(), id = /^DT:A:/i.test(c) ? c.slice(5) : '', up = c.toUpperCase();
+    var a = qnAssetList().filter(function (x) { return (id && x.id === id) || String(x.no).toUpperCase() === up; })[0];
+    if (!a) { toast(T('qb.asset_not_found', 'No asset in use has this tag') + ': ' + c, 'error'); return; }
+    S.qn.assetId = a.id; drawQuickForm();
+  }, true);
+}
 function drawQuickForm() {
   var f = S.qn, L = S.qnL, spot = f.kind === 'spot', cap = spot ? L.caps.spot : L.caps.emergency;
   var stocked = f.lines.some(function (l) { var it = qnItem(l.itemId); return it && it.stocked; });
@@ -13173,9 +13199,9 @@ function drawQuickForm() {
     '<div class="card">' +
     (!spot ? sel('qn_buyer', T('field.buyer_user_id', 'Bought by'), L.people.map(function (p) { return [p.id, p.name]; }), f.buyerId || L.me, 'buyerId', ' onchange="qnBuyer()"') : '') +
     sel('qn_appr', T('field.approver_user_id', 'Approver'), [['', '—']].concat(L.rows.map(function (a) { return [a.id, a.name + (a.line ? ' · ' + T('qb.line_manager', 'line manager') : '')]; })), f.approverId, 'approverId') +
-    sel('qn_kind', T('field.purpose_kind', 'What it is for'), [['', '—']].concat(L.kinds.map(function (k) { return [k, opt(k)]; })), f.purposeKind, 'purposeKind') +
-    '<span class="muted">' + ms('local_gas_station', 'font-size:16px') + ' ' + esc(T('qb.fuel_note', 'Fuel, EV charging and travel are paid back through an expense claim')) + '</span>' +
-    fld('qn_reason', T('field.reason', 'Why'), f.reason, '', 'reason') + fld('qn_vehicle', T('field.vehicle', 'Vehicle number'), f.vehicle, ' autocapitalize="characters"', 'vehicle') + '</div>' +
+    sel('qn_kind', T('field.purpose_kind', 'What it is for'), [['', '—']].concat(L.kinds.map(function (k) { return [k, opt(k)]; })), f.purposeKind, 'purposeKind', ' onchange="qbFormKeep();drawQuickForm()"') +
+    fld('qn_reason', T('field.reason', 'Why'), f.reason, '', 'reason') +
+    qnAssetHtml(f, L) + '</div>' +
     f.lines.map(function (l, i) {
       var it = qnItem(l.itemId);
       return '<div class="card" data-f="lines[' + i + ']"><div class="row"><b class="grow">' + (i + 1) + '.</b>' + (f.lines.length > 1 ? '<button class="btn ghost" aria-label="' + esc(T('qb.remove', 'Remove the line')) + '" onclick="qnDrop(' + i + ')">' + ms('delete') + '</button>' : '') + '</div>' +
@@ -13197,7 +13223,7 @@ function qnDrop(i) { qbFormKeep(); S.qn.lines.splice(i, 1); drawQuickForm(); }
 function qnBuyer() { qbFormKeep(); S.qn.approverId = ''; qbLookups(S.qn.buyerId, drawQuickForm); }
 function sendQuick() {
   qbFormKeep(); var f = S.qn;
-  call('quick.save', { kind: f.kind, buyerId: f.kind === 'emergency' ? f.buyerId || null : null, approverId: f.approverId, purposeKind: f.purposeKind, reason: f.reason, vehicle: f.vehicle, stockReason: f.stockReason, stockNote: f.stockNote,
+  call('quick.save', { kind: f.kind, buyerId: f.kind === 'emergency' ? f.buyerId || null : null, approverId: f.approverId, purposeKind: f.purposeKind, reason: f.reason, assetId: qnAssetSend(f).id, assetNote: qnAssetSend(f).note, assetOther: f.assetId === '_other', stockReason: f.stockReason, stockNote: f.stockNote,
     lines: f.lines.map(function (l) { return l.itemId ? { itemId: l.itemId, qty: l.qty, estRate: l.estRate } : { description: l.description, uom: l.uom, qty: l.qty, estRate: l.estRate, asset: !!l.asset }; }) },
     function (d) { toast(d.no, 'send'); S.qb = null; S.stack.pop(); qbOpen(d.id); });
 }
@@ -13210,7 +13236,8 @@ function drawQuickView() {
     '<div>' + qbChips(q) + '</div>' + (q.sent_back_reason && ['asked', 'approved'].indexOf(q.status) >= 0 ? '<div class="banner bad">' + ms('undo') + '<span>' + esc(T('qb.sent_back', 'Sent back: correct the bill')) + ' · ' + esc(q.sent_back_by) + ': ' + esc(q.sent_back_reason) + '</span></div>' : '') + '<div class="list">' + kv(T('field.buyer_user_id', 'Bought by'), esc(q.buyer)) + (q.entered ? kv(T('field.entered_by', 'Entered by'), esc(q.entered)) : '') +
     kv(T('field.approver_user_id', 'Approver'), esc(q.approver) + (q.decision ? ' · ' + esc(q.decision === 'approved' ? (q.kind === 'emergency' ? T('qb.confirmed', 'Confirmed') : opt('approved')) : opt('turned_down')) : '')) +
     (q.decision_note ? kv(T('field.decision_note', 'Approver\'s note'), esc(q.decision_note)) : '') +
-    kv(T('field.purpose_kind', 'What it is for'), esc(opt(q.purpose_kind))) + kv(T('field.reason', 'Why'), esc(q.reason)) + (q.vehicle ? kv(T('field.vehicle', 'Vehicle number'), esc(q.vehicle)) : '') +
+    kv(T('field.purpose_kind', 'What it is for'), esc(opt(q.purpose_kind))) + kv(T('field.reason', 'Why'), esc(q.reason)) + (q.asset ? kv(T('qb.asset', 'Which asset needs the repair'), esc(q.asset)) : '') +
+    ((q.repairs || []).length ? '<div class="banner">' + ms('history') + '<span>' + esc(T('qb.asset_repairs', 'Other repairs of this asset in the last 90 days')) + ': ' + q.repairs.map(function (r) { return esc(r.no) + ' (' + fdate(r.date) + ', ' + money(r.amount) + ')'; }).join(', ') + '</span></div>' : '') +
     (q.stock_reason ? kv(T('field.stock_reason', 'Why it was not taken from the store'), esc(opt(q.stock_reason)) + (q.stock_note ? ' · ' + esc(q.stock_note) : '')) : '') +
     (q.bill_no ? kv(T('field.bill_no', 'Their bill number'), esc(q.bill_no) + ' · ' + fdate(q.bill_date)) + kv(T('field.shop_name', 'Shop'), esc(q.shop_name) + (q.shop_phone ? ' · ' + esc(q.shop_phone) : '') + (q.shop_gstin ? ' · ' + esc(q.shop_gstin) : '')) +
       kv(T('field.gst_amount', 'GST on the bill'), money(q.gst_amount) + (q.shop_gstin ? ' · ' + esc(q.tax_invoice ? T('field.tax_invoice', 'The bill is a tax invoice') : T('qb.not_tax_invoice', 'Not a tax invoice')) : '')) + kv(T('field.paid_by', 'Paid by'), esc(opt(q.paid_by))) : '') +

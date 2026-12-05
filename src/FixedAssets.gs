@@ -164,6 +164,10 @@ function apiFaOne_(p, user) {
   o.block = (Store.get('mdm.it_block', a.it_block_id) || {}).name || ''; o.vendor = a.vendor_party_id ? dtParty_(a.vendor_party_id).name || '' : ''; o.rate = a.method === 'wdv' ? Ledger.r2(dtFaRate_(a) * 100) : null; o.lifeEnd = a.method === 'no_dep' ? '' : dtYmd_(dtAddDays_(dtFaLifeEnd_(a), -1));
   o.txns = Store.find('fin.asset_txn', function (t) { return t.asset_id === a.id && t.status !== 'cancelled'; }).sort(function (x, y) { return dtDay_(x.txn_date) - dtDay_(y.txn_date); }).map(function (t) { return dtFaTxOut_(t, user, names); });
   o.depYears = Object.keys(fy).sort().map(function (k) { return { year: k, amount: fy[k] }; });
+  // Drop 23.1: repairs bought as spot or emergency purchases for this asset (an expense: the asset's value is unchanged)
+  o.quick = Store.find('purchase.quick_purchase', function (r) { return r.asset_id === a.id && !r.deleted_at && ['withdrawn', 'cancelled'].indexOf(r.status) < 0; })
+    .sort(function (x, y) { return dtDay_(y.bill_date || y.created_at) - dtDay_(x.bill_date || x.created_at); })
+    .map(function (r) { return { id: r.id, no: r.qp_no, date: dtYmd_(r.bill_date || r.created_at), kind: r.kind, amount: dtNum_(r.amount) || dtNum_(r.est_amount), reason: r.reason || '', status: r.status }; });
   return o;
 }
 

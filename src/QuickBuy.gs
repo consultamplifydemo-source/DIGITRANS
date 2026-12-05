@@ -30,10 +30,31 @@ var QUICK_ACTIONS = {
   'quick.shops': { parts: ['desk'], any: ['mdm.vendor.review', 'purchase.quick_purchase.approve'], fn: function (p, u) { return apiQuickShops_(p, u); } }
 };
 /** One row of a list. */
+/** Drop 23.1: a repair names its asset: one of the fixed asset register (module X2) or said in words. */
+function dtQuickAssetsOn_(user) { return !!(user.modules && user.modules.X2); }
+function dtQuickAssets_(user) {
+  if (!dtQuickAssetsOn_(user)) return null;
+  return Store.find('mdm.asset', function (a) { return a.company_id === user.companyId && a.status === 'in_use' && !a.deleted_at; })
+    .map(function (a) { return { id: a.id, no: a.asset_no, name: a.name }; }).sort(function (a, b) { return String(a.no).localeCompare(String(b.no)); });
+}
+function dtQuickAssetLabel_(r) {
+  if (r.asset_id) { var a = Store.get('mdm.asset', r.asset_id); if (a) return a.asset_no + ' ' + a.name; }
+  return r.asset_note || '';
+}
+/** Other repairs of the same asset (the register's, or the same words) within 90 days either side of this one, for the approver and the reviewer. */
+function dtQuickAssetRepeats_(q) {
+  var key = function (r) { return r.asset_id ? 'a:' + r.asset_id : r.asset_note ? 't:' + String(r.asset_note).toUpperCase().replace(/[^A-Z0-9ऀ-ൿ]+/g, '') : ''; }, k = key(q);
+  if (!k || k === 't:') return [];
+  var at = dtDay_(q.bill_date || q.created_at), span = 90 * 86400000;
+  return Store.find('purchase.quick_purchase', function (r) {
+    return r.id !== q.id && r.company_id === q.company_id && !r.deleted_at && ['withdrawn', 'cancelled'].indexOf(r.status) < 0 && key(r) === k && Math.abs(dtDay_(r.bill_date || r.created_at) - at) <= span;
+  }).sort(function (a, b) { return dtDay_(b.bill_date || b.created_at) - dtDay_(a.bill_date || a.created_at); })
+    .map(function (r) { return { id: r.id, no: r.qp_no, date: dtYmd_(r.bill_date || r.created_at), kind: r.kind, amount: dtNum_(r.amount) || dtNum_(r.est_amount), reason: r.reason || '' }; });
+}
 function dtQuickOut_(r) {
   return { id: r.id, qp_no: r.qp_no, kind: r.kind, status: r.status, buyer_user_id: r.buyer_user_id, buyer: dtUserName_(r.buyer_user_id),
     entered_by: r.entered_by || '', entered: dtUserName_(r.entered_by), decision: r.decision || '', bill_date: r.bill_date ? dtYmd_(r.bill_date) : '', approver_user_id: r.approver_user_id, approver: dtUserName_(r.approver_user_id), purpose_kind: r.purpose_kind, reason: r.reason || '',
-    vehicle: r.vehicle || '', est_amount: dtNum_(r.est_amount), amount: dtNum_(r.amount), paid_by: r.paid_by || '', late: dtBool_(r.late), blocked: dtBool_(r.blocked),
+    asset_id: r.asset_id || '', asset: dtQuickAssetLabel_(r), est_amount: dtNum_(r.est_amount), amount: dtNum_(r.amount), paid_by: r.paid_by || '', late: dtBool_(r.late), blocked: dtBool_(r.blocked),
     bill_no: r.bill_no || '', shop_name: r.shop_name || '', review_due: r.review_due ? dtYmd_(r.review_due) : '', created_at: r.created_at,
     repay_way: r.repay_way || '', repaid: !!r.repaid_at, reviewed: !!r.reviewed_at, review_overdue: dtQuickReviewLate_(r, dtDay_()) };
 }
@@ -165,7 +186,7 @@ function dtQuickTalk_(tx, user, q, body) {
   tx.insert('wf.message', { conversation_id: conv.id, body: body, attachments: [], sent_at: now, taken_back_at: '' });
 }
 /**
- * quick.save {id?, kind, buyerId?, approverId, purposeKind, reason, vehicle?, lines: [{itemId? | description, uom, qty, estRate, asset?}],
+ * quick.save {id?, kind, buyerId?, approverId, purposeKind, reason, assetId? | assetNote? (repair: one is needed), assetOther?, lines: [{itemId? | description, uom, qty, estRate, asset?}],
  * stockReason?, stockNote?} → {id, no}. Raises the purchase and its approval to the one senior named.
  * Spot: raised by the buyer; within `quick.spot_cap`; no capital item (an item of a capital category, or a free-text line marked
  * as an asset); the same item bought as spot by anyone in the company within `quick.period_days` is refused (Ask to buy instead).
@@ -190,8 +211,18 @@ function apiQuickSave_(p, user) {
   if (!pk) errs.push({ field: 'purposeKind', message: 'msg.required' });
   else if (dtQuickCodes_(user, 'quick.refused_kinds', 'fuel,ev_charging').indexOf(pk) >= 0) throw new DtError('invalid', 'invalid', [{ field: 'purposeKind', message: 'Fuel, charging and travel are paid back through an expense claim: use an expense claim' }]);
   else if (dtQuickCodes_(user, 'quick.kinds', 'repair,gift,safety,other').indexOf(pk) < 0) errs.push({ field: 'purposeKind', message: 'Pick one of the purposes in the list' });
-  var reason = String(p.reason || '').trim(), vehicle = String(p.vehicle || '').trim().toUpperCase();
+  var reason = String(p.reason || '').trim();
   if (!reason) errs.push({ field: 'reason', message: 'msg.required' });
+  // Drop 23.1: a repair names its asset (picked from the register with module X2, or said in words); other purposes name none
+  var assetId = '', assetNote = '', listed = dtQuickAssets_(user);
+  if (pk === 'repair') {
+    assetId = String(p.assetId || '').trim(); assetNote = String(p.assetNote != null ? p.assetNote : (p.vehicle || '')).trim();
+    if (assetId) {
+      var as = listed ? Store.get('mdm.asset', assetId) : null;
+      if (!as || as.company_id !== user.companyId || as.status !== 'in_use' || as.deleted_at) errs.push({ field: 'assetId', message: 'Pick an asset in use, or Not in the register: say which' });
+      assetNote = '';
+    } else if (!assetNote) errs.push({ field: listed && listed.length && !p.assetOther ? 'assetId' : 'assetNote', message: 'Say which asset needs the repair' });
+  }
   var appr = p.approverId ? Store.get('mdm.user', p.approverId) : null;
   if (!appr || appr.status !== 'active') errs.push({ field: 'approverId', message: 'Pick the senior who approves it' });
   else if (appr.id === buyerId || appr.id === user.id) errs.push({ field: 'approverId', message: 'Someone else approves it: pick a senior' });
@@ -241,7 +272,7 @@ function apiQuickSave_(p, user) {
       var rep = dtQuickRepeat_(user, keys, old ? old.id : '', now);
       if (rep) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'This was bought as a spot purchase (' + rep.qp_no + ') in the last ' + days + ' days: Ask to buy instead' }]);
     }
-    var head = { kind: kind, buyer_user_id: buyerId, entered_by: buyerId === user.id ? '' : user.id, approver_user_id: appr.id, purpose_kind: pk, reason: reason, vehicle: vehicle,
+    var head = { kind: kind, buyer_user_id: buyerId, entered_by: buyerId === user.id ? '' : user.id, approver_user_id: appr.id, purpose_kind: pk, reason: reason, asset_id: assetId, asset_note: assetNote,
       stock_reason: sr, stock_note: sn, est_amount: total, status: 'asked' }, q;
     if (old) {
       tx.update('purchase.quick_purchase', old.id, head, p.version); q = Object.assign({}, old, head);
@@ -255,7 +286,7 @@ function apiQuickSave_(p, user) {
     var what = (kind === 'spot' ? 'Spot' : 'Emergency') + ' purchase', why = lines.map(function (l) { return l.description; }).join(', ') + ' · ' + reason;
     dtRaiseApprovalFor_(tx, user, tt, { table: 'purchase.quick_purchase', id: q.id, no: q.qp_no, total: total, hash: 'qp:' + total + ':' + lines.length, link: 'quick', to: [appr.id] }, total, '', 'D4', why);
     if (kind === 'emergency') {
-      var body = what + ' ' + q.qp_no + ' by ' + buyerName + (vehicle ? ' (' + vehicle + ')' : '') + ': ' + why + '. Bought without waiting: confirm or turn it down in Approvals.';
+      var body = what + ' ' + q.qp_no + ' by ' + buyerName + (dtQuickAssetLabel_(head) ? ' (' + dtQuickAssetLabel_(head) + ')' : '') + ': ' + why + '. Bought without waiting: confirm or turn it down in Approvals.';
       dtNotify_(tx, appr.id, body, 'approvals');
       dtQuickTalk_(tx, user, q, body);
     }
@@ -293,7 +324,7 @@ var QUICK_SOURCE_ = {
     var q = Store.get('purchase.quick_purchase', r.source_id) || {}, items = dtItemsById_();
     return { icon: 'bolt', quick: q.kind, order: { id: q.id, no: q.qp_no, customer: dtUserName_(q.buyer_user_id), total: dtNum_(q.est_amount), status: q.status },
       reason: null,   // task 8: the page says it in the person's language from `qinfo`
-      qinfo: { kind: q.kind, purpose: q.purpose_kind || '', reason: q.reason || '', vehicle: q.vehicle || '', entered: q.entered_by ? dtUserName_(q.entered_by) : '', stockReason: q.stock_reason || '', stockNote: q.stock_note || '' },
+      qinfo: { kind: q.kind, purpose: q.purpose_kind || '', reason: q.reason || '', asset: dtQuickAssetLabel_(q), repairs: dtQuickAssetRepeats_(q), entered: q.entered_by ? dtUserName_(q.entered_by) : '', stockReason: q.stock_reason || '', stockNote: q.stock_note || '' },
       lines: dtQuickLines_(q.id).map(function (l) { return { item: (items[l.item_id] || {}).name || l.description, qty: dtNum_(l.qty), list: dtNum_(l.est_rate), pct: 0, net: Ledger.r2(dtNum_(l.qty) * dtNum_(l.est_rate)) }; }) };
   },
   decide: function (tx, user, r, decision, comment, now) {
@@ -1069,7 +1100,7 @@ function dtQuickFormLookups_(user) {
   var refused = dtQuickCodes_(user, 'quick.refused_kinds', 'fuel,ev_charging');
   return { kinds: dtQuickCodes_(user, 'quick.kinds', 'repair,gift,safety,other').filter(function (k) { return refused.indexOf(k) < 0; }), refused: refused,
     caps: { spot: dtQuickCap_(user, 'spot'), emergency: dtQuickCap_(user, 'emergency') }, companyPaysAbove: dtPSetting_(user, 'quick.company_pays_above', 10000),
-    billHours: dtPSetting_(user, 'quick.bill_hours', 24), stockReasons: QUICK_STOCK_REASONS_, people: dtQuickPeople_(user), items: dtQuickItems_(user), me: user.id,
+    billHours: dtPSetting_(user, 'quick.bill_hours', 24), assets: dtQuickAssets_(user), stockReasons: QUICK_STOCK_REASONS_, people: dtQuickPeople_(user), items: dtQuickItems_(user), me: user.id,
     blocked: (function () { var b = dtQuickBlocked_(user.id); return b ? b.qp_no : ''; })() };
 }
 /**
@@ -1087,7 +1118,7 @@ function apiQuickGet_(p, user) {
     reviewer: dtUserName_(q.reviewed_by), reviewed_at: q.reviewed_at || '', unblocker: dtUserName_(q.unblocked_by), unblock_reason: q.unblock_reason || '', gate_ref: q.gate_ref || '',
     account_note: q.account_note || '', repay_reason: q.repay_reason || '', repaid_at: q.repaid_at || '', bill_entered_at: q.bill_entered_at || '',
     sent_back_reason: q.sent_back_reason || '', sent_back_at: q.sent_back_at || '', sent_back_by: dtUserName_(q.sent_back_by),
-    files: files.map(function (f) { return { fileId: f.fileId, name: f.name }; }) });
+    files: files.map(function (f) { return { fileId: f.fileId, name: f.name }; }), repairs: dtQuickAssetRepeats_(q) });
   var lines = dtQuickLines_(q.id).map(function (l) {
     var it = items[l.item_id] || null;
     return { id: l.id, item_id: l.item_id || '', item: it ? it.name : '', description: l.description || (it ? it.name : ''), uom_code: l.uom_code, qty: dtNum_(l.qty), est_rate: dtNum_(l.est_rate),

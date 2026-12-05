@@ -24,7 +24,7 @@ var CAPS_NAMES_ = [
   'address', 'address_line1', 'address_line2', 'city', 'district', 'region', 'place', 'place_seen', 'from_place', 'to_place', 'ship_to',
   'venue', 'area', 'location', 'current_location', 'territory', 'season',
   // what people write
-  'note', 'notes', 'remark', 'remarks', 'comment', 'comments', 'description', 'details', 'narration', 'line_narration', 'purpose',
+  'asset_note', 'note', 'notes', 'remark', 'remarks', 'comment', 'comments', 'description', 'details', 'narration', 'line_narration', 'purpose',
   'subject', 'body', 'text', 'reply', 'question', 'terms', 'parameter', 'method', 'process', 'issue', 'fault', 'came_with',
   'solution', 'work_done', 'finding', 'findings', 'condition', 'condition_on_return', 'security', 'interest', 'outcome', 'citation',
   'strengths', 'to_improve', 'skills', 'criteria', 'preferences', 'justification', 'corrective_action', 'storage_note', 'warranty_note',
@@ -64,7 +64,7 @@ var CAPS_KEEP_ = {
     'vendor_credit_note_no', 'transfer_no', 'recall_no', 'count_no', 'pick_no', 'adj_no', 'debit_no', 'lc_no', 'credit_no', 'receipt_no',
     'payment_no', 'freight_no', 'loan_no', 'inv_no', 'wo_no', 'job_no', 'pdc_no', 'rental_no', 'trip_no', 'move_no', 'kot_no', 'booking_no',
     'appt_no', 'visit_no', 'enrol_no', 'event_no', 'member_no', 'online_no', 'settle_no', 'lease_no', 'donation_no', 'cycle_no',
-    'requisition_no', 'candidate_no', 'boe_no', 'qp_no', 'shop_gstin', 'gate_ref', 'serials', 'vehicle'],   // Drop 23: purchase number, shop's GST number, gate reference, serial numbers, vehicle number
+    'requisition_no', 'candidate_no', 'boe_no', 'qp_no', 'shop_gstin', 'gate_ref', 'serials'],   // Drop 23: purchase number, shop's GST number, gate reference, serial numbers
   // e-mails, phones, logins, links and files
   contact: ['email', 'personal_email', 'work_email', 'primary_email', 'requested_email', 'sent_to', 'phone', 'primary_phone', 'requested_phone',
     'emergency_phone', 'buyer_phone', 'shop_phone', 'phone_e164', 'e164', 'login', 'deployment_url', 'documents_folder', 'logo_drive_file', 'drive_file',

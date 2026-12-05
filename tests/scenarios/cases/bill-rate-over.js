@@ -6,7 +6,7 @@ const user = (key, name, roles) => ({ id: 'user-' + key, as: 'dt', do: 'users.sa
 
 module.exports = {
   title: 'A supplier bills above the order rate',
-  story: 'Periyar Copper Works is ordered 100 kg of copper wire at ₹250 a kg plus 18 % GST. The goods arrive and are accepted, but the bill says ₹254 a kg. The company allows a bill rate up to 0.5 % or ₹1 a unit above the order (whichever is larger: ₹1.25 here), so ₹4 over is beyond it. The bill must be held, not posted, until the Purchase manager accepts the difference with a reason; the Accounts manager who entered it cannot. Once accepted it posts: goods at the order rate, the ₹400 difference to price differences, and the vendor owed the full bill.',
+  story: 'Periyar Copper Works is ordered 100 kg of copper wire at ₹250 a kg plus 18 % GST. The goods arrive and are accepted, but the bill says ₹254 a kg. The company allows a bill rate up to 0.5 % or ₹1 a unit above the order (whichever is larger: ₹1.25 here), so ₹4 over is beyond it. The bill must be held, not posted, until the Purchase manager accepts the difference with a reason; the Accounts manager who entered it cannot. Once accepted it posts: the copper still in stock takes the ₹400 difference (₹25,400), and the vendor is owed the full bill.',
   steps: [
     { id: 'set', as: 'dt', do: 'settings.list', with: {}, keep: { docsVer: 'settings[key=parties.require_documents].version', tolPct: 'settings[key=purchase.rate_tolerance_pct].value', tolAmt: 'settings[key=purchase.rate_tolerance_amount].value' }, label: 'Read the settings, including the bill rate tolerance',
       working: 'Seeded: Bill rate tolerance 0.5 % and ₹1 per unit.', expect: { vars: { tolPct: '0.5', tolAmt: '1' } } },
@@ -44,11 +44,11 @@ module.exports = {
       keep: { relStatus: 'status', relMatch: 'match' }, label: 'The Purchase manager accepts the ₹4 difference with a reason', expect: { vars: { relStatus: 'posted', relMatch: 'released' } } },
     { id: 'je1', as: L.acct, do: '@count', with: { table: 'fin.journal_entry', field: 'source_id', value: '$billId' }, keep: { je: 'count' }, label: 'Count journal entries for the bill', working: 'One purchase journal.', expect: { vars: { je: 1 } } },
     { id: 'clr1', as: L.acct, do: '@ledger', with: { key: 'ledger.grn_clearing' }, keep: { clr: 'balance' }, label: 'Read Goods received, bill pending', working: 'Debited 25,000 at the order rate: −25,000 + 25,000 = 0.', expect: { vars: { clr: 0 } } },
-    { id: 'pv', as: L.acct, do: '@ledger', with: { key: 'ledger.price_variance' }, keep: { pv: 'balance' }, label: 'Read Price differences', working: '(254 − 250) × 100 = 400 debit.', expect: { vars: { pv: 400 } } },
+    { id: 'pv', as: L.acct, do: '@ledger', with: { key: 'ledger.price_variance' }, keep: { pv: 'balance' }, label: 'Read Price differences', working: 'Since Drop 19.84 the difference on goods still held goes into their value: all 100 kg are in stock, so nothing here.', expect: { vars: { pv: 0 } } },
     { id: 'cgst', as: L.acct, do: '@ledger', with: { key: 'ledger.cgst_input' }, keep: { cgst: 'balance' }, label: 'Read CGST input', working: '25,400 × 9 % = 2,286.', expect: { vars: { cgst: 2286 } } },
     { id: 'sgst', as: L.acct, do: '@ledger', with: { key: 'ledger.sgst_input' }, keep: { sgst: 'balance' }, label: 'Read SGST input', working: '25,400 × 9 % = 2,286.', expect: { vars: { sgst: 2286 } } },
-    { id: 'pay1', as: L.acct, do: '@ledger', with: { key: 'ledger.payable_control' }, keep: { pay: 'balance' }, label: 'Read Vendors (payables control)', working: 'Owed the whole bill: 25,000 + 400 + 2,286 + 2,286 = 29,972 credit, so −29,972.', expect: { vars: { pay: -29972 } } },
-    { id: 'stock', as: L.store, do: '@stock', with: { itemId: '$itemId' }, keep: { qty: 'qty', value: 'value' }, label: 'Read the stock of copper wire', note: 'Accepting a rate difference sends it to price differences, not into the stock value (a known simplification since Drop 5).',
-      working: '100 kg at the order rate: 100 × 250 = 25,000.', expect: { vars: { qty: 100, value: 25000 } } }
+    { id: 'pay1', as: L.acct, do: '@ledger', with: { key: 'ledger.payable_control' }, keep: { pay: 'balance' }, label: 'Read Vendors (payables control)', working: 'Owed the whole bill: 25,400 + 2,286 + 2,286 = 29,972 credit, so −29,972.', expect: { vars: { pay: -29972 } } },
+    { id: 'stock', as: L.store, do: '@stock', with: { itemId: '$itemId' }, keep: { qty: 'qty', value: 'value' }, label: 'Read the stock of copper wire', note: 'Since Drop 19.84 an accepted rate difference goes onto the goods still held (where and in which batch it was received); only the part already used goes to price differences.',
+      working: '100 kg at the order rate plus the accepted difference: 25,000 + 400 = 25,400.', expect: { vars: { qty: 100, value: 25400 } } }
   ]
 };

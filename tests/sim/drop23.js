@@ -7,7 +7,7 @@ const dt = H.dt;
 const co = Store.all('mdm.company')[0].id;
 
 // ---- the two tabs, with the columns of the design
-const HEAD = ['qp_no', 'kind', 'status', 'buyer_user_id', 'entered_by', 'approver_user_id', 'approved_at', 'decision_note', 'purpose_kind', 'reason', 'vehicle',
+const HEAD = ['qp_no', 'kind', 'status', 'buyer_user_id', 'entered_by', 'approver_user_id', 'approved_at', 'decision_note', 'purpose_kind', 'reason', 'asset_id', 'asset_note',
   'stock_reason', 'stock_note', 'est_amount', 'bill_no', 'bill_date', 'bill_entered_at', 'shop_name', 'shop_phone', 'shop_gstin', 'bill_files', 'amount', 'gst_amount',
   'paid_by', 'repay_way', 'late', 'blocked', 'unblocked_by', 'unblock_reason', 'stored_by', 'stored_at', 'gate_ref', 'journal_entry_id', 'repaid_at', 'review_due',
   'reviewed_by', 'reviewed_at', 'review_note', 'vendor_flagged'];
@@ -111,7 +111,7 @@ const gloves = ok(api('items.save', { name: 'Gloves 23', hsn_sac: '6116', base_u
 check('the gloves are a stocked item, the drill of a capital category', dtBool_(Store.get('mdm.item', gloves.id).is_stocked) && dtPurchaseClass_(Store.get('mdm.item', drill.id).item_category_id) === 'capital');
 const save = (t, b) => api('quick.save', b, t);
 const said = r => JSON.stringify(r);
-const spot = (appr, lines, extra) => Object.assign({ kind: 'spot', approverId: id(appr), purposeKind: 'repair', reason: 'Tyre burst near Kollam', lines }, extra || {});
+const spot = (appr, lines, extra) => Object.assign({ kind: 'spot', approverId: id(appr), purposeKind: 'repair', assetNote: 'Site generator', reason: 'Tyre burst near Kollam', lines }, extra || {});
 const tarp = [{ description: 'Tarpaulin 10x12', uom: 'NOS', qty: 1, estRate: 1500 }];
 
 // ---- who may approve
@@ -186,7 +186,7 @@ check('the approver no longer sees the withdrawn one', !ok(api('approvals.list',
 
 // ---- emergency, entered by a colleague for an employee in hospital
 const anu = id(H.T.anu), babu = id(H.T.babu), suma = id(H.T.sm);
-const emg = (appr, lines, extra) => Object.assign({ kind: 'emergency', approverId: appr, purposeKind: 'repair', reason: 'Lorry broke down near Kollam', vehicle: 'KL-07-AB-1234', lines }, extra || {});
+const emg = (appr, lines, extra) => Object.assign({ kind: 'emergency', approverId: appr, purposeKind: 'repair', assetNote: 'Site generator', reason: 'Lorry broke down near Kollam', lines }, extra || {});
 r = save(H.T.babu, emg(babu, tarp, { buyerId: anu }));
 check('emergency: a peer who is not senior may not be the approver', !r.ok, said(r));
 const e1 = ok(save(H.T.babu, emg(suma, [{ description: 'Fan belt', uom: 'NOS', qty: 2, estRate: 900 }], { buyerId: anu })), 'emergency for Anu');
@@ -612,7 +612,7 @@ check('a ₹5 difference between the bill total and its lines with GST is refuse
 }
 // ---- the review is due 7 days after the bill; the approver's line manager reviews
 const staffR = addUser(dt, 'Ramu Staff', 'ramu23@demo.in', ['STAFF']);
-const e6 = ok(save(staffR, emg(suma, [{ description: 'Radiator hose', uom: 'NOS', qty: 1, estRate: 800 }], { vehicle: 'KL-07-CD-5678' })), 'e6').id;
+const e6 = ok(save(staffR, emg(suma, [{ description: 'Radiator hose', uom: 'NOS', qty: 1, estRate: 800 }], { assetNote: 'Lorry KL-07-CD-5678' })), 'e6').id;
 ago(e6, 26);
 ok(bill(staffR, e6, { shopName: 'Highway Spares', shopPhone: '9895033333' }), 'bill e6');
 check('a late emergency blocks its buyer', dtBool_(qrow(e6).late) && dtBool_(qrow(e6).blocked));
@@ -668,19 +668,19 @@ check('the Purchase head reviews it: the company-paid emergency closes', r.ok &&
 // ---- the register 10.29 Quick purchases
 const regs = ok(api('registers.list', {}, head), 'regs');
 const qreg = regs.registers.find(x => x.id === 'quick');
-check('register 10.29 Quick purchases with its filters', !!qreg && qreg.no === '10.29' && ['from', 'to', 'kind', 'person', 'vehicle'].every(k => (qreg.filters || []).indexOf(k) >= 0), qreg);
+check('register 10.29 Quick purchases with its filters', !!qreg && qreg.no === '10.29' && ['from', 'to', 'kind', 'person', 'asset'].every(k => (qreg.filters || []).indexOf(k) >= 0), qreg);
 check('10.29 is the only register with that number', REGISTERS_.filter(x => x[0] === '10.29').length === 1);
 check('the registers list names the buyers for the person filter', (regs.people || []).some(x => x.id === id(staffR)));
 const from6 = ymd(new Date(Date.now() - 10 * 864e5)), to6 = ymd(new Date());
 let rg = ok(api('registers.run', { id: 'quick', from: from6, to: to6, kind: 'emergency' }, head), 'reg');
 const row6 = rg.rows.find(x => x.no === qrow(e6).qp_no);
-check('the register lists kind, vehicle, purpose, amount and late', !!row6 && row6.kind === 'emergency' && row6.vehicle === 'KL-07-CD-5678' && row6.purpose === 'repair' && row6.amount === 800 && row6.late === 'yes', row6);
+check('the register lists kind, the asset repaired, purpose, amount and late', !!row6 && row6.kind === 'emergency' && row6.asset === 'Lorry KL-07-CD-5678' && row6.purpose === 'repair' && row6.amount === 800 && row6.late === 'yes', row6);
 check('the kind filter keeps only emergencies', rg.rows.length > 0 && rg.rows.every(x => x.kind === 'emergency'));
 check('columns carry the amount as money with a total', rg.columns.some(c => c.k === 'amount' && c.kind === 'money' && c.total >= 800));
 rg = ok(api('registers.run', { id: 'quick', from: from6, to: to6, person: id(staffR) }, head), 'reg p');
 check('the person filter keeps the buyer\'s own', rg.rows.length >= 1 && rg.rows.every(x => x.person === dtUserName_(id(staffR))), rg.rows.map(x => x.person));
-rg = ok(api('registers.run', { id: 'quick', from: from6, to: to6, vehicle: 'cd 5678' }, head), 'reg v');
-check('the vehicle filter finds KL-07-CD-5678 however typed', rg.rows.length >= 1 && rg.rows.every(x => /CD-5678/.test(x.vehicle)), rg.rows.map(x => x.vehicle));
+rg = ok(api('registers.run', { id: 'quick', from: from6, to: to6, asset: 'cd 5678' }, head), 'reg v');
+check('the asset filter finds KL-07-CD-5678 however typed', rg.rows.length >= 1 && rg.rows.every(x => /CD-5678/.test(x.asset)), rg.rows.map(x => x.asset));
 check('the register as a PDF', api('registers.pdf', { id: 'quick', from: from6, to: to6, kind: 'emergency' }, head).ok);
 check('a person without the registers right cannot run it', !api('registers.run', { id: 'quick' }, staffR).ok);
 // ---- shops to register: four bills from one shop (two with its GSTIN and phone, two with only the phone) count as one shop
@@ -828,7 +828,7 @@ ok(api('parts.apply', { product: 'full', reason: 'back to all' }, dt), 'full pro
   const ravi = hire('Ravi', pH, '9847323881', '418230'), mini = hire('Mini', pA, '9847323882', '429230');
   const anuT = H.T.anu, anuU = Auth.user(anuT);
   check('fix 1: Anu holds no approve, store or account right', !anuU.can('purchase.quick_purchase.approve') && !anuU.can('purchase.quick_purchase.store') && !anuU.can('purchase.quick_purchase.account'));
-  const em = ok(api('quick.save', { kind: 'emergency', approverId: id(ravi), purposeKind: 'repair', reason: 'Shutter jammed', lines: [{ description: 'Shutter spring', uom: 'NOS', qty: 1, estRate: 400 }] }, mini), 'mini emergency');
+  const em = ok(api('quick.save', { kind: 'emergency', approverId: id(ravi), purposeKind: 'repair', assetNote: 'Site generator', reason: 'Shutter jammed', lines: [{ description: 'Shutter spring', uom: 'NOS', qty: 1, estRate: 400 }] }, mini), 'mini emergency');
   ok(bill(mini, em.id), 'mini bill');
   const qe = Store.get('purchase.quick_purchase', em.id);
   check('fix 1: Anu is a reviewer of the emergency of Mini', dtQuickReviewers_(anuU, qe).indexOf(anuU.id) >= 0, dtQuickReviewers_(anuU, qe));

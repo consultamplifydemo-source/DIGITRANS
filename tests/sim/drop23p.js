@@ -24,7 +24,7 @@ const lineOf = q => Store.find('purchase.quick_purchase_line', l => l.quick_purc
 const qrow = q => Store.get('purchase.quick_purchase', q);
 const bank = Store.find('mdm.bank_account', b => b.company_id === co && b.account_kind !== 'cash')[0];
 const decide = (q, decision) => { const it = ok(api('approvals.list', {}, boss), 'al').find(x => x.order && x.order.id === q); return ok(api('approvals.decide', { stepId: it.stepId, version: it.version, decision, comment: '' }, boss), 'decide'); };
-const raise = (t, desc, rate) => ok(api('quick.save', { kind: 'spot', approverId: id(boss), purposeKind: 'repair', reason: 'Needed on site', lines: [{ description: desc, uom: 'NOS', qty: 1, estRate: rate }] }, t), 'raise ' + desc).id;
+const raise = (t, desc, rate) => ok(api('quick.save', { kind: 'spot', approverId: id(boss), purposeKind: 'repair', assetNote: 'Site generator', reason: 'Needed on site', lines: [{ description: desc, uom: 'NOS', qty: 1, estRate: rate }] }, t), 'raise ' + desc).id;
 const bill = (t, q, o) => ok(api('quick.bill', Object.assign({ id: q, billNo: 'B' + q.slice(0, 5).toUpperCase(), billDate: today, shopName: 'Sree Hardware', shopPhone: '9847011111', paidBy: 'employee',
   lines: lineOf(q).map(l => ({ id: l.id, rate: o.rate, gst_rate: o.gstRate })) }, o.extra), t), 'bill');
 const storeIt = q => ok(api('quick.store', { id: q, lines: lineOf(q).map(l => ({ id: l.id, outcome: 'used' })) }, store), 'store');
@@ -97,7 +97,7 @@ const p5 = raise(sC, 'Cable ties', 300); decide(p5, 'approve'); bill(sC, p5, { r
 const product = code => ok(api('parts.apply', { product: code, reason: 'Pass 4' }, dt), 'product ' + code);
 const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 const refused = r => !r.ok && (r.errors || []).some(e => e.code === 'no_access');
-const fresh = () => ({ kind: 'spot', approverId: id(boss), purposeKind: 'repair', reason: 'x', lines: [{ description: 'Hose clip ' + Math.random(), uom: 'NOS', qty: 1, estRate: 50 }] });
+const fresh = () => ({ kind: 'spot', approverId: id(boss), purposeKind: 'repair', assetNote: 'Site generator', reason: 'x', lines: [{ description: 'Hose clip ' + Math.random(), uom: 'NOS', qty: 1, estRate: 50 }] });
 
 product('accounts');
 check('Accounts product: the tile is gone for staff and the store', !tiles(sC).includes('quick_buy') && !tiles(store).includes('quick_buy'));
