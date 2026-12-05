@@ -1,0 +1,15 @@
+const { chromium } = require('playwright'); const path=require('path');
+(async()=>{ const b=await chromium.launch(); const p=await b.newPage({viewport:{width:1400,height:900}}); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+await p.goto('file://'+path.join(__dirname,'..','purchase-manual.html')); await p.waitForTimeout(800);
+const r=await p.evaluate(async()=>{ const imgs=[...document.images]; for(const i of imgs){ i.loading='eager'; } await new Promise(r=>setTimeout(r,1500));
+ const bad=imgs.filter(i=>!i.complete||i.naturalWidth===0).map(i=>i.getAttribute('src'));
+ const ids=new Set([...document.querySelectorAll('[id]')].map(e=>e.id)); const broken=[...document.querySelectorAll('a[href^="#"]')].map(a=>a.getAttribute('href').slice(1)).filter(h=>h&&!ids.has(h));
+ const dup=[...document.querySelectorAll('[id]')].map(e=>e.id).filter((x,i,a)=>a.indexOf(x)!==i);
+ const where=[...document.querySelectorAll('figure.shot')].map(f=>{const s=f.closest('section'); let h=f.parentElement; while(h&&h.previousElementSibling&&h.previousElementSibling.tagName!=='H3') h=h.previousElementSibling; const h3=h&&h.previousElementSibling; return f.id+' -> '+s.id+(h3&&h3.tagName==='H3'?' / '+h3.id:'')});
+ return {n:imgs.length,bad,broken:[...new Set(broken)],dup:[...new Set(dup)],sw:document.documentElement.scrollWidth,where}; });
+console.log(JSON.stringify({n:r.n,bad:r.bad,broken:r.broken,dup:r.dup,sw:r.sw})); console.log(r.where.join('\n'));
+await p.click('#fig-po-view .shotimg'); await p.waitForTimeout(500); await p.screenshot({path:path.join(__dirname,'check-lb.png')});
+await p.keyboard.press('Escape'); await p.evaluate(()=>document.getElementById('s-4-3').scrollIntoView()); await p.waitForTimeout(400); await p.screenshot({path:path.join(__dirname,'check-sec.png')});
+await p.evaluate(()=>document.getElementById('s-7-2').scrollIntoView()); await p.waitForTimeout(400); await p.screenshot({path:path.join(__dirname,'check-phone.png')});
+await p.setViewportSize({width:390,height:844}); await p.evaluate(()=>document.getElementById('s-1-1').scrollIntoView()); await p.waitForTimeout(500); await p.screenshot({path:path.join(__dirname,'check-mob.png')}); console.log('mobile sw', await p.evaluate(()=>document.documentElement.scrollWidth));
+console.log('errors',errs); await b.close(); })();

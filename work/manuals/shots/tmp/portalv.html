@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+<style>
+  :root { --brand: #1B6B4A; --brand-tint: #E6F2EC; --text: #1F2421; --muted: #5B635F; --line: #DDE2DF; --warn: #B26A00; --crit: #B3261E; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Malayalam', sans-serif; color: var(--text); background: #F6F8F7; font-size: 16px; line-height: 1.45; }
+  header { background: var(--brand); color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  header select { font-size: 14px; padding: 4px; border-radius: 6px; }
+  main { max-width: 640px; margin: 0 auto; padding: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 10px 0; }
+  .ms { font-family: 'Material Symbols Outlined'; font-size: 22px; vertical-align: middle; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--brand); color: #fff; font-size: 16px; cursor: pointer; margin: 4px 4px 4px 0; }
+  .btn.ghost { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+  .btn.crit { background: #fff; color: var(--crit); border: 1px solid var(--crit); }
+  .btn:disabled { opacity: .5; }
+  label.f { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 14px; color: var(--muted); }
+  input, select, textarea { font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; color: var(--text); }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .step { padding: 4px 10px; border-radius: 14px; background: #EEF1EF; font-size: 13px; }
+  .step.done { background: var(--brand-tint); color: var(--brand); font-weight: 600; }
+  .err { color: var(--crit); font-size: 14px; margin-top: 4px; }
+  .note { background: #FFF8E6; border-color: #F1D9A5; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  table { border-collapse: collapse; width: 100%; } td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  #busy { position: fixed; inset: 0; background: rgba(255,255,255,.6); display: none; align-items: center; justify-content: center; font-size: 18px; }
+</style>
+</head>
+<body>
+<header><span class="ms">work</span><h1 id="title">…</h1>
+  <select id="lang" aria-label="Language" onchange="setLang(this.value)"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option></select></header>
+<main id="app"></main>
+<div id="busy">…</div>
+<script>
+  window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};
+var KIND = 'v', TOKEN = '5d834c7f8d5c402ca65dcdb717cf3fa473ef1e7c19364b6bb6703cc26a58ffc1', D = null, LANG = 'en';
+try { LANG = localStorage.getItem('dt_lang') || (navigator.language || 'en').slice(0, 2); } catch (e) {}
+if (['en', 'hi', 'ml'].indexOf(LANG) < 0) LANG = 'en';
+document.getElementById('lang').value = LANG;
+var TX = {
+  application: ['Your application', 'आपका आवेदन', 'നിങ്ങളുടെ അപേക്ഷ'],
+  interviewer: ['Interview panel', 'साक्षात्कार पैनल', 'അഭിമുഖ പാനൽ'],
+  hello: ['Hello', 'नमस्ते', 'നമസ്കാരം'],
+  stmt: ['Statement of account', 'खाते का विवरण', 'അക്കൗണ്ട് സ്റ്റേറ്റ്മെന്റ്'], st_bill: ['Our bill', 'हमारा बिल', 'ഞങ്ങളുടെ ബിൽ'], st_paid: ['Paid to you', 'आपको भुगतान', 'നിങ്ങൾക്ക് നൽകിയത്'],
+  st_owed: ['We still owe you', 'हमें आपको अभी देना है', 'ഞങ്ങൾ ഇനിയും നിങ്ങൾക്ക് നൽകാനുള്ളത്'], st_unpaid: ['Bills not yet paid', 'अभी अदत्त बिल', 'ഇനിയും നൽകാത്ത ബില്ലുകൾ'], st_due: ['due', 'देय', 'അവസാന തീയതി'],
+  disp_title: ['Goods sent: tell us', 'माल भेजा: हमें बताएं', 'സാധനങ്ങൾ അയച്ചു: ഞങ്ങളെ അറിയിക്കുക'], disp_on: ['Sent on', 'भेजने की तिथि', 'അയച്ച ദിവസം'], disp_exp: ['Arriving by', 'पहुँचने की तिथि', 'എത്തുന്ന ദിവസം'],
+  disp_veh: ['Vehicle number', 'वाहन नंबर', 'വാഹന നമ്പർ'], disp_lr: ['LR or docket number', 'एलआर या डॉकेट नंबर', 'എൽആർ അല്ലെങ്കിൽ ഡോക്കറ്റ് നമ്പർ'], disp_tr: ['Transporter', 'ट्रांसपोर्टर', 'ട്രാൻസ്പോർട്ടർ'],
+  disp_qty: ['Sending now', 'अभी भेज रहे', 'ഇപ്പോൾ അയയ്ക്കുന്നത്'], disp_send: ['Send the dispatch notice', 'प्रेषण सूचना भेजें', 'ഡിസ്പാച്ച് അറിയിപ്പ് അയയ്ക്കുക'], disp_sent: ['Dispatch notices sent', 'भेजी गई प्रेषण सूचनाएं', 'അയച്ച ഡിസ്പാച്ച് അറിയിപ്പുകൾ'],
+  for_pos: ['Application for', 'आवेदन:', 'അപേക്ഷ:'],
+  status: ['Status', 'स्थिति', 'നില'],
+  consent_title: ['Before we continue', 'आगे बढ़ने से पहले', 'തുടരുന്നതിന് മുമ്പ്'],
+  consent_text: ['We keep your name, contact details, CV and interview notes only to consider you for this and similar positions. Details of candidates not taken are removed after a few months. Do you agree?', 'हम आपका नाम, संपर्क, सीवी और साक्षात्कार के नोट केवल इस और ऐसे पदों के लिए आप पर विचार करने हेतु रखते हैं। जिनका चयन नहीं होता, उनका विवरण कुछ महीनों बाद हटा दिया जाता है। क्या आप सहमत हैं?', 'ഈ തസ്തികയിലേക്കും സമാന തസ്തികകളിലേക്കും നിങ്ങളെ പരിഗണിക്കാൻ മാത്രമാണ് നിങ്ങളുടെ പേര്, ബന്ധപ്പെടാനുള്ള വിവരങ്ങൾ, സിവി, അഭിമുഖ കുറിപ്പുകൾ എന്നിവ സൂക്ഷിക്കുന്നത്. തിരഞ്ഞെടുക്കപ്പെടാത്തവരുടെ വിവരങ്ങൾ ഏതാനും മാസങ്ങൾക്കു ശേഷം നീക്കം ചെയ്യും. നിങ്ങൾ സമ്മതിക്കുന്നുണ്ടോ?'],
+  agree: ['I agree', 'मैं सहमत हूँ', 'ഞാൻ സമ്മതിക്കുന്നു'],
+  offer: ['Your offer', 'आपका प्रस्ताव', 'നിങ്ങളുടെ ഓഫർ'],
+  open_until: ['Open until', 'तक खुला', 'വരെ സാധുവാണ്'],
+  read_letter: ['Read the offer letter', 'प्रस्ताव पत्र पढ़ें', 'ഓഫർ കത്ത് വായിക്കുക'],
+  accept: ['Accept the offer', 'प्रस्ताव स्वीकार करें', 'ഓഫർ സ്വീകരിക്കുക'],
+  decline: ['Decline', 'अस्वीकार करें', 'നിരസിക്കുക'],
+  joining: ['The date you will join', 'जॉइन करने की तारीख', 'ചേരുന്ന തീയതി'],
+  comment: ['Anything to add (optional)', 'कुछ जोड़ना हो (वैकल्पिक)', 'കൂടുതൽ എന്തെങ്കിലും (ഐച്ഛികം)'],
+  sure_decline: ['Decline the offer? This cannot be undone here.', 'प्रस्ताव अस्वीकार करें? यहाँ इसे वापस नहीं किया जा सकता।', 'ഓഫർ നിരസിക്കണോ? ഇവിടെ ഇത് തിരുത്താൻ കഴിയില്ല.'],
+  accepted: ['You accepted. Joining on', 'आपने स्वीकार किया। जॉइनिंग:', 'നിങ്ങൾ സ്വീകരിച്ചു. ചേരുന്നത്:'],
+  declined: ['You declined this offer.', 'आपने यह प्रस्ताव अस्वीकार किया।', 'നിങ്ങൾ ഈ ഓഫർ നിരസിച്ചു.'],
+  expired: ['This offer is no longer open.', 'यह प्रस्ताव अब खुला नहीं है।', 'ഈ ഓഫർ ഇപ്പോൾ സാധുവല്ല.'],
+  prefs: ['Your details', 'आपका विवरण', 'നിങ്ങളുടെ വിവരങ്ങൾ'],
+  timing: ['Good times for an interview', 'साक्षात्कार के लिए सही समय', 'അഭിമുഖത്തിന് സൗകര്യപ്രദമായ സമയം'],
+  mode: ['Interview preferred', 'साक्षात्कार का तरीका', 'അഭിമുഖ രീതി'],
+  in_person: ['In person', 'आमने-सामने', 'നേരിട്ട്'], phone: ['By phone', 'फ़ोन पर', 'ഫോണിൽ'], video: ['Video call', 'वीडियो कॉल', 'വീഡിയോ കോൾ'],
+  notice: ['Notice period (days)', 'नोटिस अवधि (दिन)', 'നോട്ടീസ് കാലയളവ് (ദിവസം)'],
+  location: ['Where you live', 'आप कहाँ रहते हैं', 'നിങ്ങൾ താമസിക്കുന്നത്'],
+  reloc: ['Willing to move', 'स्थान बदलने को तैयार', 'സ്ഥലം മാറാൻ തയ്യാറാണോ'],
+  yes: ['Yes', 'हाँ', 'അതെ'], no: ['No', 'नहीं', 'ഇല്ല'], negotiable: ['Can discuss', 'बात कर सकते हैं', 'ചർച്ച ചെയ്യാം'],
+  save: ['Save', 'सहेजें', 'സേവ് ചെയ്യുക'], saved: ['Saved', 'सहेजा गया', 'സേവ് ചെയ്തു'],
+  cv: ['Your CV', 'आपका सीवी', 'നിങ്ങളുടെ സിവി'], upload: ['Send a CV (PDF, Word or photo, up to 5 MB)', 'सीवी भेजें (PDF, Word या फ़ोटो, 5 MB तक)', 'സിവി അയയ്ക്കുക (PDF, Word അല്ലെങ്കിൽ ഫോട്ടോ, 5 MB വരെ)'],
+  closed: ['This application is closed. Thank you for your interest.', 'यह आवेदन बंद है। आपकी रुचि के लिए धन्यवाद।', 'ഈ അപേക്ഷ അവസാനിച്ചു. താൽപ്പര്യത്തിന് നന്ദി.'],
+  link_until: ['This link works until', 'यह लिंक तक काम करेगा', 'ഈ ലിങ്ക് പ്രവർത്തിക്കുന്നത്'],
+  nda_title: ['Confidentiality', 'गोपनीयता', 'രഹസ്യാത്മകത'],
+  nda_text: ['You will see candidates\' personal details and CVs. Please use them only for this interview, do not share or keep copies, and do not contact the candidates outside the interview.', 'आप उम्मीदवारों का व्यक्तिगत विवरण और सीवी देखेंगे। इनका उपयोग केवल इस साक्षात्कार के लिए करें, साझा न करें, प्रतियाँ न रखें, और साक्षात्कार के बाहर उम्मीदवारों से संपर्क न करें।', 'ഉദ്യോഗാർത്ഥികളുടെ വ്യക്തിഗത വിവരങ്ങളും സിവിയും നിങ്ങൾ കാണും. ഈ അഭിമുഖത്തിന് മാത്രം ഉപയോഗിക്കുക; പങ്കിടുകയോ പകർപ്പ് സൂക്ഷിക്കുകയോ അരുത്; അഭിമുഖത്തിന് പുറത്ത് ഉദ്യോഗാർത്ഥികളെ ബന്ധപ്പെടരുത്.'],
+  accept_nda: ['I accept', 'मैं स्वीकार करता/करती हूँ', 'ഞാൻ അംഗീകരിക്കുന്നു'],
+  your_cands: ['Candidates for you to interview', 'आपके लिए साक्षात्कार हेतु उम्मीदवार', 'നിങ്ങൾ അഭിമുഖം നടത്തേണ്ട ഉദ്യോഗാർത്ഥികൾ'],
+  none: ['Nothing to do now.', 'अभी कुछ करना नहीं है।', 'ഇപ്പോൾ ഒന്നും ചെയ്യാനില്ല.'],
+  open_cv: ['Open CV', 'सीवी खोलें', 'സിവി തുറക്കുക'],
+  score: ['Your scorecard', 'आपका मूल्यांकन', 'നിങ്ങളുടെ സ്കോർകാർഡ്'], score_hint: ['1 = poor, 5 = excellent', '1 = कमज़ोर, 5 = उत्कृष्ट', '1 = മോശം, 5 = മികച്ചത്'],
+  recommend: ['Recommendation', 'सिफ़ारिश', 'ശുപാർശ'], proceed: ['Go ahead', 'आगे बढ़ें', 'മുന്നോട്ട്'], hold: ['Not sure yet', 'अभी तय नहीं', 'ഇപ്പോൾ ഉറപ്പില്ല'], reject: ['Do not go ahead', 'आगे न बढ़ें', 'മുന്നോട്ട് പോകേണ്ട'],
+  comments: ['Comments', 'टिप्पणी', 'അഭിപ്രായം'], send: ['Send', 'भेजें', 'അയയ്ക്കുക'], sent: ['Sent. You can correct it until the next stage.', 'भेज दिया। अगले चरण तक सुधार सकते हैं।', 'അയച്ചു. അടുത്ത ഘട്ടം വരെ തിരുത്താം.'],
+  when: ['When', 'कब', 'എപ്പോൾ'], gone: ['This link has expired or been replaced. Please ask the company for a new one.', 'यह लिंक समाप्त हो गया या बदल दिया गया है। कृपया कंपनी से नया लिंक माँगें।', 'ഈ ലിങ്ക് കാലഹരണപ്പെട്ടു അല്ലെങ്കിൽ മാറ്റി. പുതിയ ലിങ്കിനായി കമ്പനിയോട് ചോദിക്കുക.'],
+  required: ['Please fill this in', 'कृपया भरें', 'ദയവായി പൂരിപ്പിക്കുക']
+};
+function t(k) { var r = TX[k]; return r ? r[{ en: 0, hi: 1, ml: 2 }[LANG]] || r[0] : k; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function ms(n) { return '<span class="ms" aria-hidden="true">' + n + '</span>'; }
+function $(id) { return document.getElementById(id); }
+function v(id) { var e = $(id); return e ? e.value.trim() : ''; }
+function d8(ymd) { if (!ymd) return ''; var x = new Date(String(ymd).slice(0, 10) + 'T00:00'); return isNaN(x) ? ymd : x.toLocaleDateString(LANG === 'en' ? 'en-IN' : LANG + '-IN', { day: 'numeric', month: 'long', year: 'numeric' }); }
+function dt8(iso) { if (!iso) return ''; var x = new Date(iso); return x.toLocaleString(LANG === 'en' ? 'en-IN' : LANG + '-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+function setLang(l) { LANG = l; try { localStorage.setItem('dt_lang', l); } catch (e) {} draw(); }
+function call(action, payload, done) {
+  $('busy').style.display = 'flex'; payload = payload || {}; payload.token = TOKEN;
+  google.script.run.withSuccessHandler(function (r) {
+    $('busy').style.display = 'none';
+    document.querySelectorAll('.err').forEach(function (e) { e.remove(); });
+    if (!r.ok) {
+      var e0 = (r.errors || [])[0] || {};
+      if (e0.code === 'link' || (KIND !== 'x' && !D)) { D = null; $('app').innerHTML = '<div class="card note">' + ms('link_off') + ' ' + esc(t('gone')) + '</div>'; return; }
+      (r.errors || []).forEach(function (er) { var el = er.field && document.querySelector('[data-f="' + er.field + '"]'); var div = document.createElement('div'); div.className = 'err'; div.textContent = er.message === 'msg.required' ? t('required') : er.message; if (el) el.parentNode.appendChild(div); else alert(er.message); });
+      return;
+    }
+    done(r.data);
+  }).withFailureHandler(function (e) { $('busy').style.display = 'none'; alert((e && e.message) || 'No connection'); }).api(action, payload, '');
+}
+function load() { call({ c: 'portal.c.get', x: 'portal.x.get', v: 'portal.v.home', vr: 'portal.vr.home' }[KIND], {}, function (d) { D = d; draw(); }); }
+function draw() {
+  $('title').textContent = (D && D.company ? D.company + ' · ' : '') + t({ c: 'application', x: 'interviewer', v: 'vportal', vr: 'vregister' }[KIND]);
+  if (!D) return;
+  $('app').innerHTML = KIND === 'c' ? drawCand() : KIND === 'x' ? drawExt() : KIND === 'v' ? drawVendor() : drawRegister();
+}
+/* ---- candidate ---- */
+function drawCand() {
+  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.name) + '</b><div class="muted">' + esc(t('for_pos')) + ' ' + esc(D.position) + ' · ' + esc(d8(D.applied)) + '</div>' +
+    (D.stage ? '<div class="steps">' + D.steps.map(function (s) { return '<span class="step' + (s.done ? ' done' : '') + '">' + (s.done ? '✓ ' : '') + esc(s.label) + '</span>'; }).join('') + '</div><div>' + esc(t('status')) + ': <b>' + esc(D.stage) + '</b> · ' + esc(D.status) + '</div>' : '<div class="card note">' + esc(t('closed')) + '</div>') + '</div>';
+  if (!D.consent) return h + '<div class="card note"><b>' + ms('shield') + ' ' + esc(t('consent_title')) + '</b><p>' + esc(t('consent_text')) + '</p><button class="btn" onclick="call(\'portal.c.consent\', {}, function (d) { D = d; draw(); })">' + ms('check_circle') + esc(t('agree')) + '</button></div>';
+  var o = D.offer;
+  if (o) {
+    h += '<div class="card"><b>' + ms('workspace_premium') + ' ' + esc(t('offer')) + '</b>';
+    if (o.letter) h += '<div><button class="btn ghost" onclick="openLetter()">' + ms('picture_as_pdf') + esc(t('read_letter')) + '</button></div>';
+    if (o.status === 'accepted') h += '<p><b>' + esc(t('accepted')) + ' ' + esc(d8(o.joiningDate)) + '</b></p>';
+    else if (o.status === 'declined') h += '<p>' + esc(t('declined')) + '</p>';
+    else if (o.open) h += '<p class="muted">' + esc(t('open_until')) + ' ' + esc(d8(o.expires)) + '</p><label class="f">' + esc(t('joining')) + '<input type="date" id="c_join" data-f="joiningDate" value="' + esc(o.proposedJoin || '') + '"></label>' +
+      '<label class="f">' + esc(t('comment')) + '<input id="c_note" maxlength="500"></label><button class="btn" onclick="respond(\'accepted\')">' + ms('check_circle') + esc(t('accept')) + '</button><button class="btn crit" onclick="respond(\'declined\')">' + ms('cancel') + esc(t('decline')) + '</button>';
+    else h += '<p>' + esc(t('expired')) + '</p>';
+    h += '</div>';
+  }
+  if (D.stage && D.status !== 'Joined') {
+    var p = D.preferences || {};
+    h += '<div class="card"><b>' + ms('tune') + ' ' + esc(t('prefs')) + '</b><label class="f">' + esc(t('timing')) + '<input id="c_timing" maxlength="200" value="' + esc(p.timing || '') + '"></label>' +
+      '<label class="f">' + esc(t('mode')) + '<select id="c_mode"><option value="">—</option>' + ['in_person', 'phone', 'video'].map(function (m) { return '<option value="' + m + '"' + (p.mode === m ? ' selected' : '') + '>' + esc(t(m)) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f">' + esc(t('notice')) + '<input id="c_notice" data-f="noticeDays" inputmode="numeric" value="' + esc(D.noticeDays) + '"></label><label class="f">' + esc(t('location')) + '<input id="c_loc" maxlength="120" value="' + esc(D.location) + '"></label>' +
+      '<label class="f">' + esc(t('reloc')) + '<select id="c_reloc" data-f="relocation"><option value="">—</option>' + ['yes', 'no', 'negotiable'].map(function (m) { return '<option value="' + m + '"' + (D.relocation === m ? ' selected' : '') + '>' + esc(t(m)) + '</option>'; }).join('') + '</select></label>' +
+      '<button class="btn ghost" onclick="savePrefs()">' + ms('save') + esc(t('save')) + '</button></div>';
+    h += '<div class="card"><b>' + ms('description') + ' ' + esc(t('cv')) + '</b>' + (D.cv ? '<div class="muted">' + esc(D.cv) + '</div>' : '') + '<label class="f">' + esc(t('upload')) + '<input type="file" data-f="file" accept=".pdf,.doc,.docx,image/jpeg,image/png" onchange="sendCv(this)"></label></div>';
+  }
+  return h + '<p class="muted">' + esc(t('link_until')) + ' ' + esc(d8(D.expires)) + '</p>';
+}
+function respond(r) {
+  if (r === 'declined' && !confirm(t('sure_decline'))) return;
+  call('portal.c.respond', { response: r, joiningDate: v('c_join'), note: v('c_note') }, function (d) { D = d; draw(); });
+}
+function savePrefs() { call('portal.c.prefs', { timing: v('c_timing'), mode: v('c_mode'), noticeDays: v('c_notice'), location: v('c_loc'), relocation: v('c_reloc') }, function (d) { D = d; draw(); alert(t('saved')); }); }
+function sendCv(inp) { var f = inp.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { call('portal.c.cv', { file: { name: f.name, dataUrl: r.result } }, function (d) { D = d; draw(); alert(t('saved')); }); }; r.readAsDataURL(f); }
+function openLetter() { call('portal.c.offerPdf', {}, function (f) { openFile(f); }); }
+function openFile(f) { var a = document.createElement('a'); a.href = f.dataUrl; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
+/* ---- outside interviewer ---- */
+function drawExt() {
+  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.name) + '</b><div class="muted">' + esc(t('link_until')) + ' ' + esc(d8(D.expires)) + '</div></div>';
+  if (D.needNda) return h + '<div class="card note"><b>' + ms('shield') + ' ' + esc(t('nda_title')) + '</b><p>' + esc(t('nda_text')) + '</p><button class="btn" onclick="call(\'portal.x.nda\', {}, function (d) { D = d; draw(); })">' + ms('check_circle') + esc(t('accept_nda')) + '</button></div>';
+  h += '<h2 style="font-size:16px">' + esc(t('your_cands')) + '</h2>';
+  if (!D.candidates.length) return h + '<div class="card muted">' + esc(t('none')) + '</div>';
+  return h + D.candidates.map(function (c, n) {
+    var m = c.mine || { scores: {} };
+    return '<div class="card"><b>' + esc(c.name) + '</b><div class="muted">' + esc(c.position) + ' · ' + esc(c.stage) + (c.at ? ' · ' + esc(t('when')) + ': ' + esc(dt8(c.at)) : '') + (c.mode ? ' · ' + esc(t(c.mode)) : '') + (c.venue ? ' · ' + esc(c.venue) : '') + '</div>' +
+      (c.cv ? '<button class="btn ghost" onclick="extCv(\'' + c.id + '\')">' + ms('description') + esc(t('open_cv')) + '</button>' : '') +
+      '<details' + (c.mine ? '' : ' open') + '><summary style="cursor:pointer;margin:8px 0"><b>' + esc(t('score')) + '</b>' + (c.mine ? ' ✓' : '') + '</summary><div class="muted">' + esc(t('score_hint')) + '</div><table>' + c.criteria.map(function (k, i) {
+        return '<tr><td>' + esc(k) + '</td><td><select id="x' + n + '_' + i + '" data-f="s_' + esc(k) + '"><option value="">—</option>' + [1, 2, 3, 4, 5].map(function (s) { return '<option' + (m.scores[k] === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td></tr>'; }).join('') + '</table>' +
+      '<label class="f">' + esc(t('recommend')) + '<select id="x' + n + '_rec" data-f="recommendation"><option value="">—</option>' + ['proceed', 'hold', 'reject'].map(function (r) { return '<option value="' + r + '"' + (m.recommendation === r ? ' selected' : '') + '>' + esc(t(r)) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f">' + esc(t('comments')) + '<textarea id="x' + n + '_com" data-f="comments" rows="3">' + esc(m.comments || '') + '</textarea></label><button class="btn" onclick="extScore(' + n + ')">' + ms('send') + esc(t('send')) + '</button></details></div>';
+  }).join('');
+}
+function extCv(id) { call('portal.x.cv', { candidateId: id }, openFile); }
+function extScore(n) {
+  var c = D.candidates[n], sc = {}; c.criteria.forEach(function (k, i) { sc[k] = v('x' + n + '_' + i); });
+  call('portal.x.score', { candidateId: c.id, scores: sc, recommendation: v('x' + n + '_rec'), comments: v('x' + n + '_com') }, function (d) { D = d; draw(); alert(t('sent')); });
+}
+/* ---- Drop 19.78: the vendor portal (?v=) and vendor registration (?vr=) ---- */
+var TXV = {
+  vportal: ['Vendor portal', 'विक्रेता पोर्टल', 'വെണ്ടർ പോർട്ടൽ'],
+  vregister: ['Register as a vendor', 'विक्रेता के रूप में पंजीकरण', 'വെണ്ടറായി രജിസ്റ്റർ ചെയ്യുക'],
+  rfqs: ['Requests for quotation (RFQ) to answer', 'जवाब देने के लिए कोटेशन अनुरोध (RFQ)', 'മറുപടി നൽകേണ്ട ക്വട്ടേഷൻ അഭ്യർത്ഥനകൾ (ആർഎഫ്ക്യൂ)'],
+  orders: ['Your purchase orders', 'आपके खरीद ऑर्डर', 'നിങ്ങളുടെ പർച്ചേസ് ഓർഡറുകൾ'],
+  bills: ['Your bills', 'आपके बिल', 'നിങ്ങളുടെ ബില്ലുകൾ'],
+  reply_by: ['Reply by', 'जवाब की अंतिम तारीख', 'മറുപടി നൽകേണ്ട തീയതി'],
+  quoted: ['Quoted: you can change it until then', 'कोटेशन भेजा: तब तक बदल सकते हैं', 'ക്വട്ടേഷൻ നൽകി: അതുവരെ മാറ്റാം'],
+  to_ack: ['To acknowledge', 'स्वीकृति देनी है', 'സ്വീകാര്യത അറിയിക്കണം'], acked: ['Acknowledged', 'स्वीकृत', 'സ്വീകരിച്ചു'],
+  home: ['Back', 'वापस', 'തിരികെ'], item: ['Item', 'सामान', 'ഇനം'], qty: ['Quantity', 'मात्रा', 'അളവ്'],
+  rate: ['Your rate (before GST)', 'आपकी दर (GST से पहले)', 'നിങ്ങളുടെ നിരക്ക് (GST-ക്ക് മുമ്പ്)'], disc: ['Discount %', 'छूट %', 'കിഴിവ് %'],
+  days: ['Delivery in (days)', 'डिलीवरी (दिन में)', 'ഡെലിവറി (ദിവസത്തിനുള്ളിൽ)'], freight: ['Freight (₹)', 'भाड़ा (₹)', 'ചരക്കുകൂലി (₹)'],
+  term: ['Credit (days)', 'उधार (दिन)', 'ക്രെഡിറ്റ് (ദിവസം)'], valid: ['Valid until', 'कब तक मान्य', 'വരെ സാധു'], ref: ['Your reference', 'आपका संदर्भ', 'നിങ്ങളുടെ റഫറൻസ്'],
+  qfile: ['Your quotation (PDF or photo, optional)', 'आपका कोटेशन (PDF या फ़ोटो, वैकल्पिक)', 'നിങ്ങളുടെ ക്വട്ടേഷൻ (PDF അല്ലെങ്കിൽ ഫോട്ടോ, ഐച്ഛികം)'],
+  send_quote: ['Send the quote', 'कोटेशन भेजें', 'ക്വട്ടേഷൻ അയയ്ക്കുക'], sealed_note: ['Quotes are opened only after the reply-by date. You can change yours until then.', 'कोटेशन जवाब की तारीख के बाद ही खोले जाते हैं। तब तक आप अपना बदल सकते हैं।', 'മറുപടി തീയതിക്ക് ശേഷം മാത്രമേ ക്വട്ടേഷനുകൾ തുറക്കൂ. അതുവരെ നിങ്ങളുടേത് മാറ്റാം.'],
+  closed_rfq: ['The reply-by date has passed.', 'जवाब की तारीख बीत गई।', 'മറുപടി തീയതി കഴിഞ്ഞു.'],
+  order: ['Purchase order', 'खरीद ऑर्डर', 'പർച്ചേസ് ഓർഡർ'], due: ['Due', 'देय', 'നൽകേണ്ടത്'], promised: ['You promised', 'आपका वादा', 'നിങ്ങൾ ഉറപ്പുനൽകിയത്'],
+  ack_title: ['Acknowledge this order', 'इस ऑर्डर की स्वीकृति दें', 'ഈ ഓർഡർ സ്വീകരിക്കുക'], your_ref: ['Your order or reference number', 'आपका ऑर्डर या संदर्भ नंबर', 'നിങ്ങളുടെ ഓർഡർ അല്ലെങ്കിൽ റഫറൻസ് നമ്പർ'],
+  ack: ['Acknowledge', 'स्वीकृति दें', 'സ്വീകരിക്കുക'], promise_title: ['When will you deliver?', 'आप कब डिलीवर करेंगे?', 'എപ്പോൾ ഡെലിവർ ചെയ്യും?'],
+  promise: ['Save the dates', 'तारीखें सहेजें', 'തീയതികൾ സേവ് ചെയ്യുക'], pdf: ['Download the order (PDF)', 'ऑर्डर डाउनलोड करें (PDF)', 'ഓർഡർ ഡൗൺലോഡ് ചെയ്യുക (PDF)'],
+  bill_title: ['Send your bill for this order', 'इस ऑर्डर का बिल भेजें', 'ഈ ഓർഡറിന്റെ ബിൽ അയയ്ക്കുക'], bill_no: ['Bill number', 'बिल नंबर', 'ബിൽ നമ്പർ'], bill_date: ['Bill date', 'बिल की तारीख', 'ബിൽ തീയതി'],
+  taxable: ['Value before GST', 'GST से पहले मूल्य', 'GST-ക്ക് മുമ്പുള്ള മൂല്യം'], tax: ['GST', 'GST', 'GST'], total: ['Bill total', 'बिल कुल', 'ബിൽ ആകെ'],
+  bfile: ['The bill (PDF or photo, up to 5 MB)', 'बिल (PDF या फ़ोटो, 5 MB तक)', 'ബിൽ (PDF അല്ലെങ്കിൽ ഫോട്ടോ, 5 MB വരെ)'], send_bill: ['Send the bill', 'बिल भेजें', 'ബിൽ അയയ്ക്കുക'],
+  waiting: ['With our Accounts', 'हमारे लेखा विभाग के पास', 'ഞങ്ങളുടെ അക്കൗണ്ട്സിൽ'], taken: ['Accepted', 'स्वीकृत', 'സ്വീകരിച്ചു'], declined_b: ['Turned down', 'अस्वीकृत', 'നിരസിച്ചു'],
+  done_ok: ['Sent. Thank you.', 'भेज दिया। धन्यवाद।', 'അയച്ചു. നന്ദി.'],
+  r_name: ['Name you trade under', 'व्यापारिक नाम', 'വ്യാപാര നാമം'], r_legal: ['Legal name (as registered)', 'कानूनी नाम (पंजीकृत)', 'നിയമപരമായ പേര് (രജിസ്റ്റർ ചെയ്ത)'],
+  r_type: ['Type of business', 'व्यवसाय का प्रकार', 'ബിസിനസ്സിന്റെ തരം'], r_kind: ['What you do', 'आप क्या करते हैं', 'നിങ്ങൾ ചെയ്യുന്നത്'], r_cat: ['You supply', 'आप आपूर्ति करते हैं', 'നിങ്ങൾ നൽകുന്നത്'],
+  r_gstin: ['GSTIN (blank if not registered)', 'GSTIN (पंजीकृत न हों तो खाली)', 'GSTIN (രജിസ്റ്റർ ചെയ്തിട്ടില്ലെങ്കിൽ ശൂന്യം)'], r_pan: ['PAN', 'PAN', 'PAN'],
+  r_addr: ['Address', 'पता', 'വിലാസം'], r_city: ['City', 'शहर', 'നഗരം'], r_state: ['State', 'राज्य', 'സംസ്ഥാനം'], r_pin: ['PIN code', 'पिन कोड', 'പിൻ കോഡ്'],
+  r_mobile: ['Mobile', 'मोबाइल', 'മൊബൈൽ'], r_email: ['E-mail', 'ई-मेल', 'ഇ-മെയിൽ'], r_contact: ['Contact person', 'संपर्क व्यक्ति', 'ബന്ധപ്പെടേണ്ട വ്യക്തി'],
+  r_bank: ['Bank account number', 'बैंक खाता संख्या', 'ബാങ്ക് അക്കൗണ്ട് നമ്പർ'], r_ifsc: ['IFSC', 'IFSC', 'IFSC'], r_send: ['Register', 'पंजीकरण करें', 'രജിസ്റ്റർ ചെയ്യുക'],
+  r_thanks: ['Thank you. Your registration is with our Purchase team for review.', 'धन्यवाद। आपका पंजीकरण समीक्षा के लिए हमारी खरीद टीम के पास है।', 'നന്ദി. നിങ്ങളുടെ രജിസ്ട്രേഷൻ പരിശോധനയ്ക്കായി ഞങ്ങളുടെ പർച്ചേസ് ടീമിന്റെ പക്കലാണ്.'],
+  r_already: ['You are already registered with us: please contact our Purchase team.', 'आप पहले से हमारे साथ पंजीकृत हैं: कृपया हमारी खरीद टीम से संपर्क करें।', 'നിങ്ങൾ ഇതിനകം ഞങ്ങളോടൊപ്പം രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്: ദയവായി ഞങ്ങളുടെ പർച്ചേസ് ടീമിനെ ബന്ധപ്പെടുക.']
+};
+Object.keys(TXV).forEach(function (k) { TX[k] = TXV[k]; });
+var VV = { view: 'home', id: '' };
+function readFile(id, done) { var inp = $(id), f = inp && inp.files[0]; if (!f) { done(null); return; } var r = new FileReader(); r.onload = function () { done({ dataUrl: r.result, fileName: f.name }); }; r.readAsDataURL(f); }
+function vGo(view, id) { VV = { view: view, id: id || '' }; if (view === 'home') return call('portal.v.home', {}, function (d) { D = d; draw(); }); if (view === 'statement') return call('portal.v.statement', {}, function (d) { VV.d = d; draw(); }); call(view === 'rfq' ? 'portal.v.rfq' : 'portal.v.po', view === 'rfq' ? { rfqId: id } : { poId: id }, function (d) { VV.d = d; draw(); }); }
+function drawVendor() {
+  if (VV.view === 'rfq') return drawVRfq(VV.d);
+  if (VV.view === 'po') return drawVPo(VV.d);
+  if (VV.view === 'statement') return drawVStatement(VV.d);   // Drop 19.88
+  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.vendor) + '</b><br><button class="btn ghost" id="v_stmt" onclick="vGo(\'statement\')">' + ms('account_balance') + esc(t('stmt')) + '</button></div>';
+  h += '<h2 style="font-size:16px">' + ms('request_quote') + ' ' + esc(t('rfqs')) + '</h2>' + (D.rfqs.length ? D.rfqs.map(function (r) {
+    return '<div class="card row"><span class="grow"><b>' + esc(r.no) + '</b><div class="muted">' + esc(t('reply_by')) + ' ' + esc(d8(r.replyBy)) + ' · ' + r.items + ' ' + esc(t('item')) + (r.quoted ? ' · ✓ ' + esc(t('quoted')) : '') + '</div></span>' +
+      '<button class="btn" data-rfq="' + r.id + '" onclick="vGo(\'rfq\', \'' + r.id + '\')">' + ms('edit_note') + esc(t('send_quote')) + '</button></div>';
+  }).join('') : '<div class="card muted">' + esc(t('none')) + '</div>');
+  h += '<h2 style="font-size:16px">' + ms('shopping_bag') + ' ' + esc(t('orders')) + '</h2>' + (D.orders.length ? D.orders.map(function (o) {
+    return '<div class="card row"><span class="grow"><b>' + esc(o.no) + '</b><div class="muted">' + esc(d8(o.date)) + ' · ' + (o.toAck ? '<b style="color:var(--warn)">' + esc(t('to_ack')) + '</b>' : esc(t('acked'))) + '</div></span>' +
+      '<button class="btn ghost" data-po="' + o.id + '" onclick="vGo(\'po\', \'' + o.id + '\')">' + ms('open_in_new') + esc(t('order')) + '</button></div>';
+  }).join('') : '<div class="card muted">' + esc(t('none')) + '</div>');
+  if (D.invoices.length) h += '<h2 style="font-size:16px">' + ms('receipt_long') + ' ' + esc(t('bills')) + '</h2><div class="card"><table>' + D.invoices.map(function (b) {
+    return '<tr><td><b>' + esc(b.no) + '</b><div class="muted">' + esc(d8(b.date)) + '</div></td><td>₹' + esc(Number(b.total).toLocaleString('en-IN')) + '</td><td>' + esc(t(b.status === 'declined' ? 'declined_b' : b.status)) + (b.reason ? '<div class="err">' + esc(b.reason) + '</div>' : '') + '</td></tr>';
+  }).join('') + '</table></div>';
+  return h;
+}
+/* Drop 19.88: the vendor's account in our books, and telling us goods are on the way */
+function drawVStatement(s) {
+  var m = function (n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); };
+  return vBack() + '<div class="card"><b>' + esc(t('stmt')) + '</b><div class="muted">' + esc(d8(s.from)) + ' – ' + esc(d8(s.to)) + '</div><table>' + s.lines.map(function (l) {
+    return '<tr><td>' + esc(d8(l.date)) + '<div class="muted">' + esc(l.document) + '</div></td><td>' + esc(t(l.credit ? 'st_bill' : 'st_paid')) + '</td><td style="text-align:right">' + m(l.credit || l.debit) + '</td></tr>'; }).join('') + '</table>' +
+    '<p><b>' + esc(t('st_owed')) + ': ' + m(s.closing) + '</b></p></div>' +
+    (s.unpaid.length ? '<div class="card"><b>' + esc(t('st_unpaid')) + '</b><table>' + s.unpaid.map(function (x) { return '<tr><td>' + esc(x.document) + '<div class="muted">' + esc(d8(x.date)) + (x.due ? ' · ' + esc(t('st_due')) + ' ' + esc(d8(x.due)) : '') + '</div></td><td style="text-align:right">' + m(x.balance) + '</td></tr>'; }).join('') + '</table></div>' : '');
+}
+function vDispatchCard(o) {
+  var open = o.lines.filter(function (l) { return l.open; }), today = new Date().toISOString().slice(0, 10);
+  var h = (o.dispatches || []).length ? '<div class="card"><b>' + ms('local_shipping') + ' ' + esc(t('disp_sent')) + '</b>' + o.dispatches.map(function (x) { return '<div class="muted">' + esc(d8(x.on)) + (x.vehicle ? ' · ' + esc(x.vehicle) : '') + (x.lr ? ' · ' + esc(x.lr) : '') + ' · ' + x.lines.map(function (l) { return esc(l.item) + ' ' + l.qty; }).join(', ') + '</div>'; }).join('') + '</div>' : '';
+  if (!open.length) return h;
+  return h + '<div class="card"><b>' + ms('local_shipping') + ' ' + esc(t('disp_title')) + '</b>' +
+    '<label class="f">' + esc(t('disp_on')) + '<input id="ds_on" type="date" data-f="dispatched_on" value="' + today + '"></label><label class="f">' + esc(t('disp_exp')) + '<input id="ds_exp" type="date" data-f="expected_on"></label>' +
+    '<label class="f">' + esc(t('disp_veh')) + '<input id="ds_veh" maxlength="20" autocapitalize="characters"></label><label class="f">' + esc(t('disp_lr')) + '<input id="ds_lr" maxlength="40"></label><label class="f">' + esc(t('disp_tr')) + '<input id="ds_tr" maxlength="80"></label>' +
+    '<table data-f="lines">' + open.map(function (l, i) { return '<tr><td><b>' + esc(l.item) + '</b><div class="muted">' + esc(l.qty - l.received) + ' ' + esc(l.uom) + '</div></td><td><label class="f">' + esc(t('disp_qty')) + '<input id="dsq' + i + '" inputmode="decimal" value="' + esc(l.qty - l.received) + '"></label></td></tr>'; }).join('') + '</table>' +
+    '<label class="f">' + esc(t('comment')) + '<input id="ds_note" maxlength="300"></label><button class="btn" id="ds_send" onclick="vDispatch()">' + ms('local_shipping') + esc(t('disp_send')) + '</button></div>';
+}
+function vDispatch() { var o = VV.d, open = o.lines.filter(function (l) { return l.open; }); call('portal.v.dispatch', { poId: o.id, dispatched_on: v('ds_on'), expected_on: v('ds_exp'), vehicle_no: v('ds_veh'), lr_no: v('ds_lr'), transporter: v('ds_tr'), note: v('ds_note'), lines: open.map(function (l, i) { return { poLineId: l.id, qty: v('dsq' + i) }; }).filter(function (x) { return Number(x.qty) > 0; }) }, function (d) { VV.d = d; draw(); alert(t('done_ok')); }); }
+function vBack() { return '<button class="btn ghost" id="v_home" onclick="vGo(\'home\')">' + ms('arrow_back') + esc(t('home')) + '</button>'; }
+function drawVRfq(r) {
+  var m = r.mine || { lines: [] }, mine = function (id) { return m.lines.filter(function (x) { return x.requestLineId === id; })[0] || {}; };
+  var h = vBack() + '<div class="card"><b>' + esc(r.no) + '</b><div class="muted">' + esc(t('reply_by')) + ' ' + esc(d8(r.replyBy)) + '</div>' + (r.terms ? '<p>' + esc(r.terms) + '</p>' : '') + '<p class="muted">' + ms('lock') + ' ' + esc(t('sealed_note')) + '</p></div>';
+  if (!r.open) return h + '<div class="card note">' + esc(t('closed_rfq')) + '</div>';
+  h += '<div class="card"><table>' + r.items.map(function (x, i) { var y = mine(x.requestLineId);
+    return '<tr><td><b>' + esc(x.item) + '</b><div class="muted">' + esc(x.qty) + ' ' + esc(x.uom) + (x.spec && x.spec !== x.item ? ' · ' + esc(x.spec) : '') + '</div></td><td><label class="f">' + esc(t('rate')) + '<input id="q_rate' + i + '" data-f="lines" inputmode="decimal" value="' + esc(y.rate || '') + '"></label>' +
+      '<label class="f">' + esc(t('disc')) + '<input id="q_disc' + i + '" inputmode="decimal" value="' + esc(y.discountPct || '') + '"></label></td></tr>'; }).join('') + '</table>' +
+    '<label class="f">' + esc(t('days')) + '<input id="q_days" inputmode="numeric" value="' + esc(m.deliveryDays || '') + '"></label><label class="f">' + esc(t('freight')) + '<input id="q_freight" inputmode="decimal" value="' + esc(m.freight || '') + '"></label>' +
+    '<label class="f">' + esc(t('term')) + '<input id="q_term" inputmode="numeric" value="' + esc(m.paymentTermDays || '') + '"></label><label class="f">' + esc(t('valid')) + '<input id="q_valid" type="date" value="' + esc(m.validUntil || '') + '"></label>' +
+    '<label class="f">' + esc(t('ref')) + '<input id="q_ref" maxlength="60" value="' + esc(m.quoteRef || '') + '"></label><label class="f">' + esc(t('qfile')) + '<input id="q_file" type="file" data-f="file" accept="application/pdf,image/jpeg,image/png"></label>' +
+    '<button class="btn" id="q_send" onclick="vQuote()">' + ms('send') + esc(t('send_quote')) + '</button></div>';
+  return h;
+}
+function vQuote() {
+  var r = VV.d, lines = r.items.map(function (x, i) { return { requestLineId: x.requestLineId, rate: v('q_rate' + i), discountPct: v('q_disc' + i) }; }).filter(function (l) { return Number(l.rate) > 0; });
+  readFile('q_file', function (f) { call('portal.v.quote', { rfqId: r.id, lines: lines, deliveryDays: v('q_days'), freight: v('q_freight'), paymentTermDays: v('q_term'), validUntil: v('q_valid'), quoteRef: v('q_ref'), file: f }, function (d) { VV.d = d; draw(); alert(t('done_ok')); }); });
+}
+function drawVPo(o) {
+  var h = vBack() + '<div class="card"><b>' + esc(t('order')) + ' ' + esc(o.no) + '</b><div class="muted">' + esc(d8(o.date)) + (o.terms ? ' · ' + esc(o.terms) : '') + '</div>' +
+    '<button class="btn ghost" onclick="call(\'portal.v.pdf\', { poId: \'' + o.id + '\' }, openFile)">' + ms('picture_as_pdf') + esc(t('pdf')) + '</button></div>';
+  h += '<div class="card"><table>' + o.lines.map(function (l, i) {
+    return '<tr><td><b>' + esc(l.item) + '</b><div class="muted">' + esc(l.qty) + ' ' + esc(l.uom) + ' · ' + esc(t('due')) + ' ' + esc(d8(l.due)) + (l.promised ? ' · ' + esc(t('promised')) + ' ' + esc(d8(l.promised)) : '') + '</div></td>' +
+      (l.open ? '<td><input id="pr' + i + '" type="date" data-f="date' + i + '" aria-label="' + esc(t('promised')) + '" value="' + esc(l.promised || '') + '"><input id="prn' + i + '" maxlength="300" placeholder="' + esc(t('comment')) + '"></td>' : '<td>✓</td>') + '</tr>'; }).join('') + '</table>' +
+    (o.lines.some(function (l) { return l.open; }) ? '<b>' + esc(t('promise_title')) + '</b><br><button class="btn ghost" id="pr_send" onclick="vPromise()">' + ms('event') + esc(t('promise')) + '</button>' : '') + '</div>';
+  if (!o.acknowledged) h += '<div class="card note"><b>' + ms('task_alt') + ' ' + esc(t('ack_title')) + '</b><label class="f">' + esc(t('your_ref')) + '<input id="ack_ref" maxlength="60"></label><label class="f">' + esc(t('comment')) + '<input id="ack_note" maxlength="500"></label>' +
+    '<button class="btn" id="ack_send" onclick="call(\'portal.v.ack\', { poId: \'' + o.id + '\', ref: v(\'ack_ref\'), note: v(\'ack_note\') }, function (d) { VV.d = d; draw(); })">' + ms('check_circle') + esc(t('ack')) + '</button></div>';
+  else h += '<div class="card muted">✓ ' + esc(t('acked')) + ' ' + esc(d8(o.ackOn)) + (o.ackRef ? ' · ' + esc(o.ackRef) : '') + '</div>';
+  h += vDispatchCard(o);   // Drop 19.88
+  h += '<div class="card"><b>' + ms('receipt_long') + ' ' + esc(t('bill_title')) + '</b><label class="f">' + esc(t('bill_no')) + '<input id="bi_no" data-f="invoiceNo" maxlength="40"></label><label class="f">' + esc(t('bill_date')) + '<input id="bi_date" type="date" data-f="invoiceDate"></label>' +
+    '<label class="f">' + esc(t('taxable')) + '<input id="bi_taxable" inputmode="decimal"></label><label class="f">' + esc(t('tax')) + '<input id="bi_tax" inputmode="decimal"></label><label class="f">' + esc(t('total')) + '<input id="bi_total" data-f="total" inputmode="decimal"></label>' +
+    '<label class="f">' + esc(t('bfile')) + '<input id="bi_file" type="file" data-f="file" accept="application/pdf,image/jpeg,image/png"></label><label class="f">' + esc(t('comment')) + '<input id="bi_note" maxlength="500"></label>' +
+    '<button class="btn" id="bi_send" onclick="vBill()">' + ms('upload') + esc(t('send_bill')) + '</button></div>';
+  return h;
+}
+function vPromise() { var o = VV.d, lines = []; o.lines.forEach(function (l, i) { if (l.open && v('pr' + i) && v('pr' + i) !== l.promised) lines.push({ lineId: l.id, date: v('pr' + i), note: v('prn' + i) }); }); call('portal.v.promise', { poId: o.id, lines: lines }, function (d) { VV.d = d; draw(); alert(t('done_ok')); }); }
+function vBill() { var o = VV.d; readFile('bi_file', function (f) { call('portal.v.invoice', { poId: o.id, invoiceNo: v('bi_no'), invoiceDate: v('bi_date'), taxable: v('bi_taxable'), tax: v('bi_tax'), total: v('bi_total'), note: v('bi_note'), file: f }, function () { alert(t('done_ok')); vGo('home'); }); }); }
+/* registration */
+function drawRegister() {
+  if (D.result) return '<div class="card note">' + esc(t(D.result)) + '</div>';
+  var opts = function (list, lab) { return list.map(function (x) { var val = typeof x === 'string' ? x : x.id || x.code, name = typeof x === 'string' ? x.replace(/_/g, ' ') : x.name; return '<option value="' + esc(val) + '">' + esc(name) + '</option>'; }).join(''); };
+  return '<div class="card"><label class="f">' + esc(t('r_name')) + '<input id="r_name" data-f="name" maxlength="120"></label><label class="f">' + esc(t('r_legal')) + '<input id="r_legal" maxlength="160"></label>' +
+    '<label class="f">' + esc(t('r_type')) + '<select id="r_type" data-f="party_type">' + opts(D.partyTypes) + '</select></label><label class="f">' + esc(t('r_kind')) + '<select id="r_kind" data-f="business_category_id">' + opts(D.businessKinds) + '</select></label>' +
+    '<label class="f">' + esc(t('r_cat')) + '<select id="r_cat">' + opts(D.categories) + '</select></label><label class="f">' + esc(t('r_gstin')) + '<input id="r_gstin" data-f="gstin" maxlength="15" style="text-transform:uppercase"></label>' +
+    '<label class="f">' + esc(t('r_pan')) + '<input id="r_pan" data-f="pan" maxlength="10" style="text-transform:uppercase"></label><label class="f">' + esc(t('r_addr')) + '<input id="r_addr" data-f="address_line1"></label>' +
+    '<label class="f">' + esc(t('r_city')) + '<input id="r_city" data-f="city"></label><label class="f">' + esc(t('r_state')) + '<select id="r_state" data-f="state_code">' + opts(D.states) + '</select></label>' +
+    '<label class="f">' + esc(t('r_pin')) + '<input id="r_pin" data-f="pin_code" inputmode="numeric" maxlength="6"></label><label class="f">' + esc(t('r_mobile')) + '<input id="r_mobile" data-f="points" inputmode="tel"></label>' +
+    '<label class="f">' + esc(t('r_email')) + '<input id="r_email" inputmode="email"></label><label class="f">' + esc(t('r_contact')) + '<input id="r_contact"></label>' +
+    '<label class="f">' + esc(t('r_bank')) + '<input id="r_bank" inputmode="numeric"></label><label class="f">' + esc(t('r_ifsc')) + '<input id="r_ifsc" maxlength="11" style="text-transform:uppercase"></label>' +
+    '<button class="btn" id="r_send" onclick="vRegister()">' + ms('how_to_reg') + esc(t('r_send')) + '</button></div>';
+}
+function vRegister() {
+  call('portal.vr.register', { name: v('r_name'), legal_name: v('r_legal'), party_type: v('r_type'), business_category: v('r_kind'), vendor_category: v('r_cat'), gstin: v('r_gstin'), pan: v('r_pan'),
+    address: { country_code: 'IN', address_line1: v('r_addr'), city: v('r_city'), state_code: v('r_state'), pin_code: v('r_pin') }, mobile: v('r_mobile'), email: v('r_email'),
+    contact: { name: v('r_contact') }, bank: { account: v('r_bank'), ifsc: v('r_ifsc') }, documents: [] }, function (d) { D.result = d.already ? 'r_already' : 'r_thanks'; draw(); });
+}
+
+/* Drop 19.80: a phone's keyboard starts typed text with a capital (the server capitalises it anyway, Caps.gs); codes, numbers,
+   e-mails, phones and logins keep their own keyboard */
+var CAPS_FIELD_SKIP_ = ['code', 'codes', 'gstin', 'pan', 'ifsc', 'email', 'mail', 'login', 'url', 'link', 'phone', 'mobile', 'tel', 'pin', 'pass', 'password', 'secret', 'otp', 'totp',
+  'barcode', 'barcodes', 'hsn', 'sac', 'no', 'nos', 'ref', 'reference', 'registration', 'reg', 'challan', 'uan', 'esic', 'upi', 'token', 'vehicle', 'batch', 'lot', 'serial',
+  'awb', 'folio', 'irn', 'ack', 'utr', 'cheque', 'instrument', 'account', 'cin', 'llpin', 'udyam', 'tan', 'evidence', 'qty', 'quantity'];   // whole words of the field's id, name and autocomplete
+function capsField(e) {
+  var x = e.target; if (!x || x.hasAttribute('autocapitalize')) return;
+  if (!(x.tagName === 'TEXTAREA' || (x.tagName === 'INPUT' && ['', 'text', 'search'].indexOf((x.getAttribute('type') || '').toLowerCase()) >= 0))) return;
+  if (['numeric', 'decimal', 'tel', 'email', 'url'].indexOf((x.getAttribute('inputmode') || '').toLowerCase()) >= 0) return;
+  if (((x.id || '') + ' ' + (x.getAttribute('data-f') || '') + ' ' + (x.getAttribute('autocomplete') || '')).toLowerCase().split(/[^a-z]+/).some(function (w) { return CAPS_FIELD_SKIP_.indexOf(w) >= 0; })) return;
+  x.setAttribute('autocapitalize', 'sentences');
+}
+document.addEventListener('focusin', capsField, true);
+/* Drop 19.91: the hint above only works on phone keyboards, so the capital is also put in as one types (and when one leaves the field), by
+   the same rule the server keeps on saving (dtCapFirst_ in Caps.gs): the first small letter becomes a capital unless the next letter is a
+   capital (pH, iPhone, eBay) or the first word is an e-mail or a link. Search boxes are left as typed. */
+var CAPS_LEAD_ = ['"', "'", '\u201C', '\u2018', '(', ' ', '\t', '\n', '\r'];
+function capFirst(s) {
+  if (typeof s !== 'string' || !s) return s;
+  var i = 0; while (i < s.length && CAPS_LEAD_.indexOf(s.charAt(i)) >= 0) i++;
+  var c = s.charAt(i); if (!c || c.toUpperCase() === c || c.toLowerCase() !== c) return s;
+  var nx = s.charAt(i + 1); if (nx && nx.toUpperCase() === nx && nx.toLowerCase() !== nx) return s;
+  var word = s.slice(i).split(/\s/)[0]; if (/@|^https?:|^www\./i.test(word)) return s;
+  return s.slice(0, i) + c.toUpperCase() + s.slice(i + 1);
+}
+function capsLiveOn(x) {
+  if (!x || x.getAttribute('autocapitalize') !== 'sentences' || x.readOnly || x.disabled) return false;
+  if (/(^|[a-z_])q$|find|search|filter/i.test(x.id || '') || (x.getAttribute('enterkeyhint') || '') === 'search' || (x.getAttribute('type') || '') === 'search') return false;
+  return true;
+}
+function capsLive(e) {
+  var x = e.target; if (e.isComposing || !capsLiveOn(x)) return;
+  var v = x.value, i = 0; while (i < v.length && CAPS_LEAD_.indexOf(v.charAt(i)) >= 0) i++;
+  if (e.type === 'input' && !/[\s.,;:!?]/.test(v.slice(i)) && v.length - i < 2) return;   // wait for the second letter: it may be iPhone
+  var n = capFirst(v); if (n === v) return;
+  var a = x.selectionStart, b = x.selectionEnd; x.value = n; try { x.setSelectionRange(a, b); } catch (er) {}
+  if (e.type !== 'input') x.dispatchEvent(new Event('input', { bubbles: true }));
+}
+document.addEventListener('input', capsLive, true);
+document.addEventListener('focusout', capsLive, true);
+draw(); load();
+</script>
+</body>
+</html>

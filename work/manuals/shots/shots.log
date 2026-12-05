@@ -1,0 +1,842 @@
+No shifted rows found
+Setup finished in 1 s
+Dictionary updated to dd-2.91
+Created file demo_mdm
+Tab mdm.company
+Tab mdm.company_profile
+Tab mdm.department
+Tab mdm.branch
+Tab mdm.fiscal_year
+Tab mdm.number_series
+Tab mdm.transaction_type
+Tab mdm.authority_rule
+Tab mdm.decision_right
+Tab mdm.reason_code
+Tab mdm.user
+Tab mdm.role
+Tab mdm.permission
+Tab mdm.role_permission
+Tab mdm.user_role
+Tab mdm.user_permission
+Tab mdm.user_module
+Tab mdm.designation
+Tab mdm.position
+Tab mdm.work_site
+Tab mdm.employee
+Tab mdm.party
+Tab mdm.party_address
+Tab mdm.party_contact
+Tab mdm.party_contact_point
+Tab mdm.customer
+Tab mdm.vendor
+Tab mdm.vendor_item
+Tab mdm.party_document
+Tab mdm.credit_group
+Tab mdm.party_doc_exception
+Tab mdm.party_bank_account
+Tab mdm.party_verification
+Tab mdm.vendor_document
+Tab mdm.payment_term
+Tab mdm.item
+Tab mdm.item_category
+Tab mdm.attribute_def
+Tab mdm.item_attribute
+Tab mdm.item_checklist
+Tab mdm.item_check_param
+Tab mdm.uom
+Tab mdm.item_uom_conversion
+Tab mdm.location
+Tab mdm.tax_code
+Tab mdm.country
+Tab mdm.business_category
+Tab mdm.gst_state
+Tab mdm.hsn_sac
+Tab mdm.ledger_group
+Tab mdm.ledger
+Tab mdm.cost_centre
+Tab mdm.bank_account
+Tab mdm.price_list
+Tab mdm.price_list_item
+Tab mdm.scheme
+Created file demo_sales
+Tab sales.sales_order
+Tab sales.so_line
+Tab sales.lead
+Tab sales.crm_activity
+Tab sales.quotation
+Tab sales.quotation_line
+Tab sales.delivery
+Tab sales.delivery_line
+Tab sales.invoice
+Tab sales.invoice_line
+Created file demo_purchase_2026-27
+Tab purchase.stock_ledger
+Created file demo_purchase
+Tab purchase.stock_balance
+Tab purchase.stock_lot
+Tab purchase.purchase_request
+Tab purchase.purchase_request_line
+Tab purchase.supplier_quote
+Tab purchase.supplier_quote_line
+Tab purchase.purchase_order
+Tab purchase.po_line
+Tab purchase.po_followup
+Tab purchase.po_amendment
+Tab purchase.vendor_contract
+Tab purchase.rate_contract_line
+Tab purchase.rfq
+Tab purchase.goods_receipt
+Tab purchase.grn_line
+Tab purchase.supplier_bill
+Tab purchase.ic_bill
+Tab purchase.po_promise
+Tab purchase.bill_of_entry
+Tab purchase.dispatch_notice
+Tab purchase.quick_purchase
+Tab purchase.quick_purchase_line
+Tab purchase.vendor_invoice
+Tab purchase.bill_line
+Tab purchase.gate_entry
+Tab purchase.grn_check
+Tab purchase.return_note
+Tab purchase.return_note_line
+Tab purchase.lab_sample
+Tab purchase.lab_result
+Tab purchase.quality_claim
+Tab purchase.bill_dispute
+Tab purchase.dispute_note
+Tab purchase.stock_count
+Tab purchase.stock_count_line
+Tab purchase.stock_adjustment
+Tab purchase.stock_transfer
+Tab purchase.stock_transfer_line
+Tab purchase.transfer_invoice
+Tab purchase.batch_recall
+Tab purchase.storage_exception
+Tab purchase.environment_reading
+Tab purchase.physical_count
+Tab purchase.physical_count_line
+Tab purchase.pick_list
+Tab purchase.pick_list_line
+Tab sales.package
+Tab sales.package_line
+Tab purchase.batch_recall_line
+Tab purchase.inventory_adjustment
+Tab purchase.inventory_adjustment_line
+Tab purchase.vendor_score
+Tab purchase.vendor_review
+Tab purchase.debit_note
+Tab purchase.debit_note_line
+Tab purchase.landed_cost
+Tab purchase.landed_cost_allocation
+Tab purchase.job_work_challan
+Tab purchase.job_work_line
+Tab sales.credit_note
+Tab sales.credit_note_line
+Tab sales.return_disposition
+Created file demo_fin_2026-27
+Tab fin.journal_entry
+Tab fin.journal_line
+Tab fin.journal_tax_line
+Created file demo_fin
+Tab fin.open_item
+Tab fin.itc_reversal
+Tab fin.receipt
+Tab fin.payment
+Tab fin.vendor_refund
+Tab fin.ic_note
+Tab fin.ic_settlement
+Tab fin.allocation
+Tab fin.period_lock
+Tab fin.voucher
+Tab fin.voucher_line
+Created file demo_wf
+Tab wf.approval_request
+Tab wf.approval_step
+Tab wf.delegation
+Created file demo_wf_2026-27
+Tab wf.audit_log
+Tab wf.audit_heartbeat
+Tab wf.notification
+Tab wf.alert_rule
+Tab wf.project
+Tab wf.task
+Tab wf.task_note
+Tab wf.conversation
+Tab wf.conversation_member
+Tab wf.message
+Tab wf.announcement
+Tab wf.announcement_read
+Tab cfg.files
+Tab cfg.archive_policy
+Tab cfg.module
+Tab cfg.profile_module
+Tab cfg.module_switch
+Tab cfg.settings
+Tab cfg.ui_action
+Tab cfg.ui_text
+Created file demo_hr
+Tab hr.position_history
+Tab hr.document
+Tab hr.nominee
+Tab hr.asset_issue
+Tab hr.profile_change
+Tab mdm.work_rule
+Tab mdm.shift
+Tab mdm.holiday_calendar
+Tab hr.roster
+Tab hr.attendance_request
+Tab hr.attendance
+Tab mdm.leave_type
+Tab hr.leave_request
+Tab hr.leave_ledger
+Tab cfg.session
+Tab cfg.tx_log
+Tab cfg.job_state
+Tab mdm.group_entity
+Tab wf.check_record
+Tab wf.check_record_line
+Tab purchase.freight_payment
+Tab fin.refund_voucher
+Tab cfg.import_batch
+Tab mdm.salary_component
+Tab mdm.statutory_rate
+Tab hr.salary_structure
+Tab hr.overtime_record
+Tab hr.employee_account
+Tab fin.budget
+Tab fin.budget_line
+Tab fin.budget_exception
+Tab fin.budget_transfer
+Tab fin.borrowing
+Tab fin.borrowing_due
+Tab fin.borrowing_txn
+Tab fin.investment
+Tab fin.investment_txn
+Tab mdm.exchange_rate
+Tab fin.consol_entity
+Tab fin.consol_adjustment
+Tab fin.gst_amendment
+Created file demo_ops
+Tab ops.bom
+Tab ops.bom_line
+Tab ops.work_order
+Tab ops.wo_line
+Tab ops.wo_output
+Tab ops.ticket
+Tab ops.ticket_note
+Tab ops.service_job
+Tab ops.service_part
+Tab ops.project_deal
+Tab ops.milestone
+Tab ops.project_rate
+Tab ops.timesheet
+Tab sales.contract
+Tab sales.contract_line
+Tab sales.contract_bill
+Tab sales.pos_session
+Tab sales.sales_target
+Tab sales.pos_bill
+Tab sales.commission_plan
+Tab sales.commission_run
+Tab sales.commission_line
+Tab wf.record_doc
+Tab wf.record_version
+Tab mdm.licence
+Tab mdm.licence_event
+Tab wf.outgoing_document
+Created file demo_rpt
+Tab rpt.monthly_fact
+Tab rpt.saved_view
+Tab fin.audit_engagement
+Tab fin.audit_query
+Tab fin.audit_reply
+Tab fin.balance_confirmation
+Tab fin.audit_note
+Tab fin.recurring_voucher
+Tab fin.stock_nrv
+Tab fin.stock_nrv_line
+Tab fin.provision_run
+Tab mdm.it_block
+Tab mdm.asset_class
+Tab mdm.asset
+Tab fin.asset_txn
+Tab fin.asset_source
+Tab fin.depreciation_run
+Tab fin.depreciation_line
+Tab fin.it_block_year
+Tab fin.asset_check
+Tab fin.asset_check_line
+Tab fin.tds_challan
+Tab fin.tds_deposit
+Tab fin.tds_return
+Tab fin.tds_certificate
+Tab fin.tds_credit
+Tab fin.gst_return
+Tab fin.gst_challan
+Tab fin.gst2b_line
+Tab fin.bank_statement
+Tab fin.bank_line
+Tab fin.bank_match
+Tab fin.bank_recon
+Tab fin.pdc
+Tab fin.prior_balance
+Tab fin.expense_claim
+Tab fin.expense_claim_line
+Tab hr.recovery_instalment
+Tab hr.facility_subscription
+Tab hr.tax_declaration
+Tab hr.payroll_run
+Tab hr.payslip
+Tab mdm.designation_kra
+Tab hr.review_cycle
+Tab hr.review
+Tab hr.review_line
+Tab hr.training_program
+Tab hr.training_session
+Tab hr.training_attendee
+Tab hr.workforce_plan
+Tab hr.workforce_plan_line
+Tab hr.feedback
+Tab hr.survey
+Tab hr.survey_answer
+Tab hr.award_campaign
+Tab hr.award
+Tab ops.rental_item
+Tab ops.rental
+Tab ops.rental_line
+Tab ops.rental_bill
+Tab ops.client_site
+Tab ops.deployment
+Tab ops.deployment_bill
+Tab ops.vehicle
+Tab ops.trip
+Tab ops.trip_expense
+Tab ops.client_stock_item
+Tab ops.warehouse_move
+Tab ops.warehouse_bill
+Tab ops.recipe
+Tab ops.recipe_line
+Tab ops.dining_table
+Tab ops.kitchen_order
+Tab ops.kitchen_order_line
+Tab ops.bookable_unit
+Tab ops.booking
+Tab ops.provider
+Tab ops.appt_service
+Tab ops.appointment
+Tab ops.patient
+Tab ops.patient_visit
+Tab ops.course
+Tab ops.course_batch
+Tab ops.enrolment
+Tab ops.class_attendance
+Tab ops.event
+Tab ops.event_cost
+Tab ops.event_bill
+Tab ops.member_plan
+Tab ops.member
+Tab ops.points_ledger
+Tab ops.beat
+Tab ops.beat_visit
+Tab ops.franchise
+Tab ops.franchise_report
+Tab ops.online_order
+Tab ops.mkp_settlement
+Tab ops.collection_note
+Tab ops.policy
+Tab ops.property
+Tab ops.listing
+Tab ops.lease
+Tab ops.lease_bill
+Tab ops.maintenance
+Tab ops.fund
+Tab ops.donation
+Tab ops.plot
+Tab ops.crop_cycle
+Tab ops.cycle_entry
+Tab ops.collection_point
+Tab ops.collection_round
+Tab ops.weighing
+Tab ops.formula
+Tab ops.formula_line
+Tab ops.batch_record
+Tab hr.requisition
+Tab hr.candidate
+Tab hr.candidate_stage_log
+Tab hr.external_interviewer
+Tab hr.interview
+Tab hr.offer
+Tab mdm.onboarding_item
+Tab hr.onboarding_task
+Tab mdm.message_template
+Tab hr.candidate_message
+Tab hr.separation
+Tab hr.exit_clearance
+Tab hr.statutory_filing
+Seeded cfg.module (65)
+Seeded cfg.profile_module (1006)
+Seeded cfg.ui_action (191)
+Seeded cfg.ui_text (5885)
+Seeded mdm.department (6)
+Seeded mdm.gst_state (37)
+Seeded mdm.country (242)
+Seeded mdm.uom (19)
+Seeded mdm.permission (1077)
+Seeded mdm.role (94)
+Seeded mdm.role_permission (15802)
+Seeded mdm.company (1)
+Seeded mdm.branch (1)
+Seeded mdm.company_profile (1)
+Seeded mdm.business_category (111)
+Seeded mdm.fiscal_year (1)
+Seeded mdm.user (1)
+Seeded mdm.user_role (1)
+Seeded mdm.number_series (6)
+Seeded mdm.transaction_type (2)
+Seeded mdm.authority_rule (3)
+Seeded mdm.decision_right (2)
+Seeded mdm.reason_code (8)
+Seeded mdm.payment_term (4)
+Seeded mdm.ledger_group (15)
+Seeded mdm.ledger (14)
+Seeded mdm.tax_code (6)
+Seeded mdm.bank_account (2)
+Seeded cfg.settings (16)
+Seeded mdm.item_category (2)
+Seeded mdm.location (1)
+Seeded mdm.price_list (1)
+Seeded wf.alert_rule (3)
+Seeded cfg.module_switch (65)
+Added 1 to mdm.gst_state
+Added 1 to mdm.ledger
+Added 2 to cfg.settings
+Added 6 to cfg.archive_policy
+Added 8 to mdm.ledger
+Added 13 to cfg.settings
+Added 5 to mdm.number_series
+Added 2 to mdm.transaction_type
+Added 2 to mdm.authority_rule
+Added 2 to mdm.authority_rule
+Added 12 to cfg.settings
+Added 2 to mdm.number_series
+Added 38 to cfg.settings
+Added 3 to mdm.number_series
+Added 2 to mdm.ledger
+Added 6 to cfg.settings
+Added 8 to mdm.tax_code
+Added 3 to mdm.number_series
+Added 1 to mdm.ledger_group
+Added 4 to mdm.ledger
+Added 7 to cfg.settings
+Added 1 to mdm.number_series
+Added 5 to cfg.settings
+Added 1 to mdm.ledger_group
+Added 6 to mdm.ledger
+Added 11 to cfg.settings
+Item category General goods: purchase class production
+Item category Services: purchase class services
+Added 3 to mdm.item_category
+Added 2 to mdm.number_series
+Added 1 to cfg.settings
+Added 1 to mdm.transaction_type
+Added 3 to cfg.settings
+Added 4 to mdm.shift
+Added 2 to mdm.work_rule
+Added 5 to mdm.reason_code
+Added 6 to cfg.settings
+Added 7 to mdm.leave_type
+Added 7 to cfg.settings
+Added 75 to mdm.designation
+Added 10 to mdm.ledger
+Added 28 to cfg.settings
+Added 8 to mdm.salary_component
+Added 29 to mdm.statutory_rate
+Added 2 to mdm.number_series
+Added 11 to mdm.reason_code
+Added 19 to mdm.onboarding_item
+Added 9 to mdm.message_template
+Added 8 to cfg.settings
+Added 4 to mdm.ledger
+Added 19 to cfg.settings
+Added 14 to mdm.reason_code
+Added 2 to mdm.message_template
+Added 2 to mdm.number_series
+Added 1 to mdm.ledger
+Added 1 to mdm.transaction_type
+Added 5 to cfg.settings
+Added 1 to mdm.number_series
+Added 3 to cfg.settings
+Added 3 to cfg.settings
+Added 9 to cfg.settings
+Added 1 to mdm.number_series
+Added 4 to cfg.settings
+Added 1 to mdm.number_series
+Added 3 to mdm.ledger
+Added 3 to cfg.settings
+Added 1 to mdm.message_template
+Added 4 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 6 to mdm.number_series
+Added 1 to mdm.transaction_type
+Added 2 to mdm.authority_rule
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 4 to cfg.settings
+Added 1 to mdm.number_series
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 3 to cfg.settings
+Added 1 to mdm.number_series
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 5 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 3 to cfg.settings
+Added 1 to mdm.tax_code
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.number_series
+Added 1 to mdm.it_block
+Added 1 to mdm.it_block
+Added 1 to mdm.it_block
+Added 1 to mdm.it_block
+Added 1 to mdm.it_block
+Added 1 to mdm.ledger
+Added 1 to mdm.asset_class
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.asset_class
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.asset_class
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.asset_class
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.asset_class
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.asset_class
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.asset_class
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.asset_class
+Added 1 to mdm.ledger
+Added 1 to mdm.ledger
+Added 1 to mdm.asset_class
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 5 to cfg.settings
+Added 4 to cfg.settings
+Added 1 to mdm.ledger_group
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 2 to cfg.settings
+Added 1 to mdm.number_series
+Added 1 to mdm.tax_code
+Added 1 to mdm.ledger_group
+Added 1 to mdm.ledger_group
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to mdm.number_series
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 16 to mdm.statutory_rate
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.ledger
+Added 1 to cfg.settings
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.number_series
+Added 1 to mdm.transaction_type
+Added 1 to cfg.settings
+Added 1 to mdm.payment_term
+Added 1 to mdm.payment_term
+Added 1 to mdm.payment_term
+Added 1 to cfg.settings
+Capital first letters: Config is not defined
+Added 1 to mdm.transaction_type
+--- run 1: 762 steps; setValues 830
+No shifted rows found
+Setup finished in 0 s
+Capital first letters: Config is not defined
+--- run 2 changes: [ 'Capital first letters: Config is not defined' ] identical: true
+demo_config README:12 dd_table:362 dd_column:7627 dd_module:65 dd_profile_module:50 dd_permission:1077 dd_role:94 dd_role_permission:1077 dd_ui_action:191 dd_ui_text:5885 checks:11 files:12 archive_policy:6 module:65 profile_module:1006 module_switch:65 settings:379 ui_action:191 ui_text:5885 session:0 tx_log:0 job_state:0 import_batch:0
+demo_mdm company:1 company_profile:1 department:6 branch:1 fiscal_year:1 number_series:66 transaction_type:9 authority_rule:9 decision_right:2 reason_code:38 user:1 role:94 permission:1077 role_permission:15802 user_role:1 user_permission:0 user_module:0 designation:75 position:0 work_site:0 employee:0 party:0 party_address:0 party_contact:0 party_contact_point:0 customer:0 vendor:0 vendor_item:0 party_document:0 credit_group:0 party_doc_exception:0 party_bank_account:0 party_verification:0 vendor_document:0 payment_term:7 item:0 item_category:5 attribute_def:0 item_attribute:0 item_checklist:0 item_check_param:0 uom:19 item_uom_conversion:0 location:1 tax_code:16 country:242 business_category:111 gst_state:38 hsn_sac:0 ledger_group:20 ledger:132 cost_centre:0 bank_account:2 price_list:1 price_list_item:0 scheme:0 work_rule:2 shift:4 holiday_calendar:0 leave_type:7 group_entity:0 salary_component:8 statutory_rate:45 exchange_rate:0 licence:0 licence_event:0 it_block:5 asset_class:9 asset:0 designation_kra:0 onboarding_item:19 message_template:12
+demo_sales sales_order:0 so_line:0 lead:0 crm_activity:0 quotation:0 quotation_line:0 delivery:0 delivery_line:0 invoice:0 invoice_line:0 package:0 package_line:0 credit_note:0 credit_note_line:0 return_disposition:0 contract:0 contract_line:0 contract_bill:0 pos_session:0 sales_target:0 pos_bill:0 commission_plan:0 commission_run:0 commission_line:0
+demo_purchase_2026-27 stock_ledger:0
+demo_purchase stock_balance:0 stock_lot:0 purchase_request:0 purchase_request_line:0 supplier_quote:0 supplier_quote_line:0 purchase_order:0 po_line:0 po_followup:0 po_amendment:0 vendor_contract:0 rate_contract_line:0 rfq:0 goods_receipt:0 grn_line:0 supplier_bill:0 ic_bill:0 po_promise:0 bill_of_entry:0 dispatch_notice:0 quick_purchase:0 quick_purchase_line:0 vendor_invoice:0 bill_line:0 gate_entry:0 grn_check:0 return_note:0 return_note_line:0 lab_sample:0 lab_result:0 quality_claim:0 bill_dispute:0 dispute_note:0 stock_count:0 stock_count_line:0 stock_adjustment:0 stock_transfer:0 stock_transfer_line:0 transfer_invoice:0 batch_recall:0 storage_exception:0 environment_reading:0 physical_count:0 physical_count_line:0 pick_list:0 pick_list_line:0 batch_recall_line:0 inventory_adjustment:0 inventory_adjustment_line:0 vendor_score:0 vendor_review:0 debit_note:0 debit_note_line:0 landed_cost:0 landed_cost_allocation:0 job_work_challan:0 job_work_line:0 freight_payment:0
+demo_fin_2026-27 journal_entry:0 journal_line:0 journal_tax_line:0
+demo_fin open_item:0 itc_reversal:0 receipt:0 payment:0 vendor_refund:0 ic_note:0 ic_settlement:0 allocation:0 period_lock:0 voucher:0 voucher_line:0 refund_voucher:0 budget:0 budget_line:0 budget_exception:0 budget_transfer:0 borrowing:0 borrowing_due:0 borrowing_txn:0 investment:0 investment_txn:0 consol_entity:0 consol_adjustment:0 gst_amendment:0 audit_engagement:0 audit_query:0 audit_reply:0 balance_confirmation:0 audit_note:0 recurring_voucher:0 stock_nrv:0 stock_nrv_line:0 provision_run:0 asset_txn:0 asset_source:0 depreciation_run:0 depreciation_line:0 it_block_year:0 asset_check:0 asset_check_line:0 tds_challan:0 tds_deposit:0 tds_return:0 tds_certificate:0 tds_credit:0 gst_return:0 gst_challan:0 gst2b_line:0 bank_statement:0 bank_line:0 bank_match:0 bank_recon:0 pdc:0 prior_balance:0 expense_claim:0 expense_claim_line:0
+demo_wf approval_request:0 approval_step:0 delegation:0 audit_heartbeat:0 alert_rule:3 project:0 task:0 task_note:0 conversation:0 conversation_member:0 message:0 announcement:0 announcement_read:0 check_record:0 check_record_line:0 record_doc:0 record_version:0 outgoing_document:0
+demo_wf_2026-27 audit_log:0 notification:0
+demo_hr position_history:0 document:0 nominee:0 asset_issue:0 profile_change:0 roster:0 attendance_request:0 attendance:0 leave_request:0 leave_ledger:0 salary_structure:0 overtime_record:0 employee_account:0 recovery_instalment:0 facility_subscription:0 tax_declaration:0 payroll_run:0 payslip:0 review_cycle:0 review:0 review_line:0 training_program:0 training_session:0 training_attendee:0 workforce_plan:0 workforce_plan_line:0 feedback:0 survey:0 survey_answer:0 award_campaign:0 award:0 requisition:0 candidate:0 candidate_stage_log:0 external_interviewer:0 interview:0 offer:0 onboarding_task:0 candidate_message:0 separation:0 exit_clearance:0 statutory_filing:0
+demo_ops bom:0 bom_line:0 work_order:0 wo_line:0 wo_output:0 ticket:0 ticket_note:0 service_job:0 service_part:0 project_deal:0 milestone:0 project_rate:0 timesheet:0 rental_item:0 rental:0 rental_line:0 rental_bill:0 client_site:0 deployment:0 deployment_bill:0 vehicle:0 trip:0 trip_expense:0 client_stock_item:0 warehouse_move:0 warehouse_bill:0 recipe:0 recipe_line:0 dining_table:0 kitchen_order:0 kitchen_order_line:0 bookable_unit:0 booking:0 provider:0 appt_service:0 appointment:0 patient:0 patient_visit:0 course:0 course_batch:0 enrolment:0 class_attendance:0 event:0 event_cost:0 event_bill:0 member_plan:0 member:0 points_ledger:0 beat:0 beat_visit:0 franchise:0 franchise_report:0 online_order:0 mkp_settlement:0 collection_note:0 policy:0 property:0 listing:0 lease:0 lease_bill:0 maintenance:0 fund:0 donation:0 plot:0 crop_cycle:0 cycle_entry:0 collection_point:0 collection_round:0 weighing:0 formula:0 formula_line:0 batch_record:0
+demo_rpt monthly_fact:0 saved_view:0
+  no tap: Aluva Fasteners
+OK   signin
+OK   home
+OK   help
+OK   req-list
+OK   req-form
+OK   req-view
+OK   issue
+OK   buy
+OK   buy-req
+OK   po-form
+OK   po-view
+OK   po-late
+OK   approvals
+OK   rfq-list
+OK   rfq-view
+OK   rfq-eval
+OK   contracts
+OK   vendors
+OK   vendor-view
+OK   scores
+OK   gate
+OK   receive
+OK   pbills
+OK   pbill-held
+OK   disputes
+OK   pay
+OK   queue
+OK   debit
+OK   freight
+OK   landed
+OK   registers
+OK   settings
+OK   req-phone
+OK   quote-form
+OK   rfq-new
+OK   pay-pick
+OK   register-run
+OK   settings-find
+OK   verify
+OK   lab
+OK   inspect
+OK   returns
+OK   claims
+OK   debit-form
+OK   freight-form
+OK   landed-form
+OK   portal-home
+OK   qb-home
+OK   qb-spot-form
+OK   qb-emg-form
+MISS qb-approve  Turn down
+     buttons: arrow_back | help | home | logout | Spot purchase | ₹900 | Chandran K | Mohan Das · Approved | Repair | Store shutter lock broke; the store cannot be lock | Shutter padlock 65 mm | receipt_long The bill | Their bill number | Bill date | Shop | Shop phone | Shop GST number | Rate before GST | GST rate—0 %0.25 %3 %5 %18 %40 % | Serial numbers | GST on the bill | Bill total with GST | Paid byI paid (repay me)The company pays the shop | photo_cameraPhotograph the bill | receipt_longSave the bill
+MISS qb-bill  The bill @#qb_no
+     buttons: arrow_back | help | home | logout | Emergency purchase | ₹850 | Priya Menon | Anil Kumar | Repair | Delivery van tyre burst on the way back | KL07AB1234 | Tyre tube 7.50-16 | receipt_long The bill | Their bill number | Bill date | Shop | Shop phone | Shop GST number | Rate before GST | GST rate—0 %0.25 %3 %5 %18 %40 % | Serial numbers | GST on the bill | Bill total with GST | Paid byI paid (repay me)The company pays the shop | photo_cameraPhotograph the bill | receipt_longSave the bill | closeWithdraw
+OK   qb-store
+OK   qb-account
+OK   products
+OK   add-stock
+page errors: none
+UI PASSED

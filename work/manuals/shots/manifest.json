@@ -1,0 +1,750 @@
+{
+ "signin": {
+  "id": "signin",
+  "anchor": "tour-signing-in",
+  "title": "The sign-in screen",
+  "legend": [
+   "Type your mobile number, e-mail or employee ID here, then press Enter.",
+   "Tap this to sign in with a password instead of the 6-digit PIN.",
+   "Help works even before you sign in."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "home": {
+  "id": "home",
+  "anchor": "tour-home-and-the-side-menu",
+  "title": "Home: the tiles you are allowed to use",
+  "legend": [
+   "Ask to buy: anyone can ask for something to be bought.",
+   "Purchase orders: Purchase's main screen.",
+   "Requests for quotation (RFQs).",
+   "Supplier bills (Accounts).",
+   "Notices: what the app has told you.",
+   "Help: opens the guide for any screen."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "help": {
+  "id": "help",
+  "anchor": "tour-help-on-every-screen",
+  "title": "Help opens over the screen you are on",
+  "legend": [
+   "Guide me walks you through the screen one step at a time.",
+   "What if… answers the questions people ask most.",
+   "Workflow shows the flowchart, with your part marked."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "req-list": {
+  "id": "req-list",
+  "anchor": "s-1-2",
+  "title": "Ask to buy: your requests and where each one stands",
+  "legend": [
+   "New: start a request.",
+   "Open shows requests still being worked on; All shows every one.",
+   "The status of each request, in plain words.",
+   "Part done: some was given or bought, the rest is still coming."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "req-form": {
+  "id": "req-form",
+  "anchor": "s-1-1",
+  "title": "A new request with two items",
+  "legend": [
+   "Tick this when the goods are for the production floor.",
+   "The day you need it by.",
+   "Why you need it, in a few words.",
+   "Urgency: routine, urgent or critical.",
+   "Pick each item from the list; the stock in hand shows beside it.",
+   "Send gives it to Purchase (or to your head, when your department needs approval). Save keeps it as a draft."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "req-view": {
+  "id": "req-view",
+  "anchor": "s-1-2",
+  "title": "A request that was partly given from store",
+  "legend": [
+   "Part done: the store gave 40 of 60.",
+   "Ask again makes a new draft with the same lines."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "issue": {
+  "id": "issue",
+  "anchor": "s-1-4",
+  "title": "Give from store",
+  "legend": [
+   "Check reorder levels makes a draft request for items below their level.",
+   "Give: hands over what the store has against a request."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "buy": {
+  "id": "buy",
+  "anchor": "ch-4",
+  "title": "Purchase orders: the figures at the top and the To buy list",
+  "legend": [
+   "Open orders still to come, with their value.",
+   "Late orders: goods not here by the promised day.",
+   "Orders waiting for someone to approve.",
+   "Bills on hold because they do not match.",
+   "Make purchase order starts a new order.",
+   "The To buy list: tick lines from one or more requests to put them on one order."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "buy-req": {
+  "id": "buy-req",
+  "anchor": "s-2-1",
+  "title": "A request on the To buy list, as Purchase sees it",
+  "legend": [
+   "Acknowledge: tell the asker Purchase is on it.",
+   "Defer to a later date, with a note.",
+   "Turn it down, with a reason the asker sees.",
+   "Add a quote typed in from a vendor’s letter, call or e-mail.",
+   "The RFQ sent for this request.",
+   "Make purchase order from this request."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "po-form": {
+  "id": "po-form",
+  "anchor": "s-4-1",
+  "title": "A new purchase order",
+  "legend": [
+   "Pick the vendor. Its rating shows beside the name.",
+   "The day the goods should arrive.",
+   "The way you are buying: direct, contract rate, RFQ, spot or emergency.",
+   "Add each item. GST comes from the item, never typed.",
+   "Send it for approval. Save keeps a draft."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "po-view": {
+  "id": "po-view",
+  "anchor": "s-4-3",
+  "title": "An approved order: send it and follow it up",
+  "legend": [
+   "Mark as sent once the order has gone to the vendor.",
+   "Vendor acknowledged: the vendor confirmed it.",
+   "Log a follow-up after each call or message.",
+   "Date promised by the vendor.",
+   "Amend: change quantity, date or rate.",
+   "Print it, or make a PDF and send it."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "po-late": {
+  "id": "po-late",
+  "anchor": "s-4-5",
+  "title": "A late order, part received",
+  "legend": [
+   "The receipts made against this order.",
+   "The supplier bill for it, and where it stands.",
+   "Log a follow-up when you chase the rest.",
+   "Order again makes a new draft with the same lines."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "approvals": {
+  "id": "approvals",
+  "anchor": "s-4-2",
+  "title": "Approvals: what is waiting for you",
+  "legend": [
+   "Approve.",
+   "Send back for a change, with a comment.",
+   "Reject, with a comment.",
+   "Tick several and approve them together with Approve the ticked."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "rfq-list": {
+  "id": "rfq-list",
+  "anchor": "s-3-2",
+  "title": "Requests for quotation",
+  "legend": [
+   "New RFQ.",
+   "Each RFQ: vendors invited, quotes in, reply-by date and stage."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "rfq-view": {
+  "id": "rfq-view",
+  "anchor": "s-3-2",
+  "title": "One RFQ with the quotes that came in",
+  "legend": [
+   "Compare and choose opens the evaluation sheet.",
+   "Landed cost decides the rank: value plus freight.",
+   "The secondary score (delivery, payment terms, vendor rating) is shown beside it.",
+   "Print the RFQ letter for each vendor."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "rfq-eval": {
+  "id": "rfq-eval",
+  "anchor": "s-3-3",
+  "title": "The evaluation sheet",
+  "legend": [
+   "The weights of the secondary score; try others and see the scores move.",
+   "Use these weights saves them for this RFQ.",
+   "Landed cost and its rank.",
+   "Award to a vendor. Choosing anyone but the lowest asks for a reason."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "contracts": {
+  "id": "contracts",
+  "anchor": "s-3-4",
+  "title": "Rate contracts",
+  "legend": [
+   "Active: orders for these items take this rate.",
+   "The items, their rates and the quantity limits."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "vendors": {
+  "id": "vendors",
+  "anchor": "s-5-3",
+  "title": "Vendors, by where they stand",
+  "legend": [
+   "Filter by stage: applied, under review, approved, active, watch, suspended, temporary, blacklisted.",
+   "New vendor.",
+   "A link new vendors can register themselves with.",
+   "The vendor's latest monthly rating."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "vendor-view": {
+  "id": "vendor-view",
+  "anchor": "s-5-1",
+  "title": "One vendor: status, documents, items and portal link",
+  "legend": [
+   "Where the vendor stands (here: on watch after a low score).",
+   "Make a portal link for the vendor.",
+   "Documents, with their numbers and the dates they expire.",
+   "The items this vendor may supply."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "scores": {
+  "id": "scores",
+  "anchor": "s-5-6",
+  "title": "Vendor scores",
+  "legend": [
+   "Work out scores for last month now (it is also done on the 1st).",
+   "Close a review once the vendor has been talked to."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "gate": {
+  "id": "gate",
+  "anchor": "s-7-1",
+  "title": "Deliveries at the gate",
+  "legend": [
+   "Scan the order number from the vendor's challan.",
+   "Orders expected today.",
+   "Save the arrival: vehicle, challan number, weight."
+  ],
+  "note": "",
+  "phone": true,
+  "after": ""
+ },
+ "receive": {
+  "id": "receive",
+  "anchor": "s-7-2",
+  "title": "Receive goods with the checklist",
+  "legend": [
+   "The gate entry this delivery came with.",
+   "A number to measure: the grade shows as you type.",
+   "Pass or fail for yes/no points.",
+   "Save the receipt."
+  ],
+  "note": "",
+  "phone": true,
+  "after": ""
+ },
+ "pbills": {
+  "id": "pbills",
+  "anchor": "s-9-1",
+  "title": "Supplier bills",
+  "legend": [
+   "Overdue shows only bills past their due date.",
+   "On hold: the bill did not match the order or the receipt.",
+   "Posted: in the books, payable on its due date."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "pbill-held": {
+  "id": "pbill-held",
+  "anchor": "s-9-2",
+  "title": "A bill on hold, with the difference shown",
+  "legend": [
+   "Why it is on hold: the bill does not match the order or the receipt.",
+   "The dispute opened for it; the Purchase head settles it.",
+   "The lines, with the rate billed against the rate ordered."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "disputes": {
+  "id": "disputes",
+  "anchor": "s-9-3",
+  "title": "Bill disputes",
+  "legend": [
+   "Note what the vendor said, each time you talk, and how.",
+   "How it ends: credit note, revised bill, or accept the difference.",
+   "Resolve closes the dispute."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "pay": {
+  "id": "pay",
+  "anchor": "s-11-2",
+  "title": "Pay vendors",
+  "legend": [
+   "Pick the vendor: what is due shows beside it.",
+   "How it is paid.",
+   "Save the payment; it settles the ticked bills, then the oldest."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "queue": {
+  "id": "queue",
+  "anchor": "s-11-3",
+  "title": "The payment queue",
+  "legend": [
+   "Bank file: one line per vendor for your bank's upload.",
+   "Confirm paid, with the bank's reference."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "debit": {
+  "id": "debit",
+  "anchor": "s-10-1",
+  "title": "Debit notes",
+  "legend": [
+   "New debit note.",
+   "Draft, posted or cancelled."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "freight": {
+  "id": "freight",
+  "anchor": "s-10-2",
+  "title": "Freight paid on arrival",
+  "legend": [
+   "Pay freight for a delivery that just came."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "landed": {
+  "id": "landed",
+  "anchor": "s-10-3",
+  "title": "Freight and charges billed separately",
+  "legend": [
+   "New: a transporter's or agent's bill to share over the goods."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "registers": {
+  "id": "registers",
+  "anchor": "ch-12",
+  "title": "Registers",
+  "legend": [
+   "Tap a register to open it.",
+   "Goods received but not billed, and bills on hold."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "settings": {
+  "id": "settings",
+  "anchor": "ch-14",
+  "title": "Settings",
+  "legend": [
+   "Save after changing a setting; a future date applies it from that day."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "req-phone": {
+  "id": "req-phone",
+  "anchor": "s-1-1",
+  "title": "Ask to buy on a phone",
+  "legend": [
+   "Pick the item.",
+   "How many, in the unit shown.",
+   "Send."
+  ],
+  "note": "",
+  "phone": true,
+  "after": ""
+ },
+ "quote-form": {
+  "id": "quote-form",
+  "anchor": "s-3-1",
+  "title": "Add a quote to a request",
+  "legend": [
+   "The vendor who quoted.",
+   "The rate for each line, before GST.",
+   "Freight, when the vendor charges it: it counts in the landed cost.",
+   "Save the quote."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "rfq-new": {
+  "id": "rfq-new",
+  "anchor": "s-3-2",
+  "title": "Starting a new RFQ",
+  "legend": [
+   "New opens the request picker.",
+   "Pick the request: the RFQ form opens with its items, then tick the vendors and the reply-by date."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "pay-pick": {
+  "id": "pay-pick",
+  "anchor": "s-11-2",
+  "title": "Paying one vendor: tick the bills",
+  "legend": [
+   "Tick the bills this payment settles.",
+   "The amount paid.",
+   "How it was paid, and the reference.",
+   "Save the payment."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "register-run": {
+  "id": "register-run",
+  "anchor": "ch-12",
+  "title": "A register opened: 10.01 Purchase order register",
+  "legend": [
+   "Pick the dates and the filters: party, department, status.",
+   "Find shows the register.",
+   "Print it.",
+   "Download it for Excel.",
+   "Money columns are totalled at the foot."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "settings-find": {
+  "id": "settings-find",
+  "anchor": "ch-14",
+  "title": "Finding a setting",
+  "legend": [
+   "Type a word: only the settings that hold it stay on screen.",
+   "Save the change."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "verify": {
+  "id": "verify",
+  "anchor": "s-5-2",
+  "title": "Verify: a new vendor waiting for Accounts",
+  "legend": [
+   "What is waiting for you, by kind: parties, item tax rates, bank details.",
+   "The party waiting to be checked.",
+   "Open the party to look at its details and documents.",
+   "Verify once the checks are done; or send it back with a reason."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "lab": {
+  "id": "lab",
+  "anchor": "s-8-2",
+  "title": "Lab samples: a sample picked from a delivery",
+  "legend": [
+   "Samples picked from deliveries, waiting to be drawn.",
+   "Each sample has a code: the lab never sees the vendor.",
+   "The seal on the sample bag, and a witness.",
+   "Sample drawn and sent: it goes to the lab."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "inspect": {
+  "id": "inspect",
+  "anchor": "s-8-1",
+  "title": "Inspect goods",
+  "legend": [
+   "The delivery waiting for inspection.",
+   "How many are accepted…",
+   "…and how many rejected, with the reason.",
+   "Save: accepted goods go into stock; a return note is made for the rest."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "returns": {
+  "id": "returns",
+  "anchor": "s-7-4",
+  "title": "A return note for rejected goods",
+  "legend": [
+   "The return note number: give the printed note with the goods.",
+   "What went back and why.",
+   "Print it for the driver."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "claims": {
+  "id": "claims",
+  "anchor": "s-8-3",
+  "title": "Quality claims",
+  "legend": [
+   "Open claims, still with the vendor.",
+   "New claim."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "debit-form": {
+  "id": "debit-form",
+  "anchor": "s-10-1",
+  "title": "A new debit note",
+  "legend": [
+   "Pick the vendor; its bills and receipts are then listed.",
+   "Why: goods sent back, rate difference, short supply, or other."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "freight-form": {
+  "id": "freight-form",
+  "anchor": "s-10-2",
+  "title": "Pay freight on arrival",
+  "legend": [
+   "The goods receipt the freight is for.",
+   "The transporter, from the list or typed.",
+   "The freight, before GST.",
+   "TDS, or the declaration of 10 or fewer vehicles.",
+   "Pay freight."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "landed-form": {
+  "id": "landed-form",
+  "anchor": "s-10-3",
+  "title": "A transporter’s bill shared over the goods",
+  "legend": [
+   "What the bill is for: freight, insurance, customs duty, clearing and forwarding.",
+   "Share by value or by quantity.",
+   "Tick the receipts it covers.",
+   "Work it out shows each receipt’s share before you save."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "portal-home": {
+  "id": "portal-home",
+  "anchor": "s-6-2",
+  "title": "The vendor portal: what the vendor sees on their phone",
+  "legend": [
+   "The vendor’s statement of account with you.",
+   "RFQs waiting for the vendor’s quote.",
+   "Send the quote.",
+   "Orders to acknowledge, promise a date for, and bill."
+  ],
+  "note": "",
+  "phone": true,
+  "after": ""
+ },
+ "qb-home": {
+  "id": "qb-home",
+  "anchor": "ch-17",
+  "title": "Spot or emergency buy: the store’s view",
+  "legend": [
+   "Ask first: a senior approves it before you buy.",
+   "Buy now; the approver is told at once and confirms it later.",
+   "Your own spot and emergency buys.",
+   "Bills in, waiting for the store to say where each thing went."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "qb-spot-form": {
+  "id": "qb-spot-form",
+  "anchor": "s-17-2",
+  "title": "Asking for a spot purchase",
+  "legend": [
+   "The approver: only people senior to you are offered, your line manager first.",
+   "What it is for, and why it cannot wait for a purchase order.",
+   "Each thing: an item from the list, or not in the list and what it is.",
+   "The expected cost against the most a spot purchase may cost.",
+   "Ask for approval."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "qb-emg-form": {
+  "id": "qb-emg-form",
+  "anchor": "s-17-3",
+  "title": "Recording an emergency purchase on a phone",
+  "legend": [
+   "The approver, told at once.",
+   "Why it could not wait.",
+   "Tell the approver; then enter the bill within the hours shown."
+  ],
+  "note": "",
+  "phone": true,
+  "after": ""
+ },
+ "qb-approve": {
+  "id": "qb-approve",
+  "anchor": "s-17-3",
+  "title": "The approver confirms an emergency purchase",
+  "legend": [
+   "Confirm: it was needed. For a spot purchase this button is Approve, before anything is bought.",
+   "Turn down, with a comment (the button is grey until one is typed)."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "qb-bill": {
+  "id": "qb-bill",
+  "anchor": "s-17-4",
+  "title": "Entering the bill of an emergency purchase",
+  "legend": [
+   "Their bill number and date, the shop, its phone and GST number.",
+   "Rate before GST for each line.",
+   "The bill total with GST.",
+   "Photograph the bill, at the shop.",
+   "Save the bill."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "qb-store": {
+  "id": "qb-store",
+  "anchor": "s-17-5",
+  "title": "The store records where each thing went",
+  "legend": [
+   "The item it really is, or as written on the bill.",
+   "How it went: issued to a person, an employee asset in their name, or used up.",
+   "Who holds it.",
+   "Record in the store.",
+   "A wrong bill goes back to the buyer."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "qb-account": {
+  "id": "qb-account",
+  "anchor": "s-17-6",
+  "title": "Accounts record the bill",
+  "legend": [
+   "Check the bill against its photo.",
+   "Record the bill: it is owed to the buyer until repaid.",
+   "A wrong bill goes back to the buyer to correct."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "products": {
+  "id": "products",
+  "anchor": "s-18-1",
+  "title": "Modules: the Product card",
+  "legend": [
+   "The product your company has, and the parts it holds. Only DigiTrans changes it."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "add-stock": {
+  "id": "add-stock",
+  "anchor": "s-18-2",
+  "title": "Add stock",
+  "legend": [
+   "Within the company limit it posts at once; above it, it waits in Approvals."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ }
+}
