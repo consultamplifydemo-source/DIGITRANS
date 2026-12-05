@@ -125,11 +125,16 @@ function dtQuickApproverList_(user, buyerId) {
   return (client.length ? client : out).map(function (x) { return { id: x.id, name: x.name, level: x.level, line: x.line }; })
     .sort(function (a, b) { return (b.line - a.line) || (LEVELS_.indexOf(a.level) - LEVELS_.indexOf(b.level)) || String(a.name).localeCompare(String(b.name)); });
 }
-/** quick.approvers {buyerId}: who may approve (buyer: the person asking unless named). */
+/** Drop 23.2: a buyer whose level is on `quick.no_approver_levels` (L1, L2 by default; `none` = everyone needs one) buys without an approver. */
+function dtQuickSelfOk_(user, buyerId) {
+  var levels = dtQuickCodes_(user, 'quick.no_approver_levels', 'L1,L2'), b = dtQuickWho_(buyerId);
+  return !!(b && b.level && levels.indexOf(String(b.level).toLowerCase()) >= 0);
+}
+/** quick.approvers {buyerId}: who may approve (buyer: the person asking unless named); `none` when the buyer needs no approver. */
 function apiQuickApprovers_(p, user) {
   var buyerId = p.buyerId || user.id, b = Store.get('mdm.user', buyerId);
   if (!b || b.status !== 'active') throw new DtError('not_found', 'Not found');
-  var out = { rows: dtQuickApproverList_(user, buyerId) };
+  var none = dtQuickSelfOk_(user, buyerId), out = { rows: none ? [] : dtQuickApproverList_(user, buyerId), none: none };
   if (p.form) Object.assign(out, dtQuickFormLookups_(user));   // task 8: what the form offers
   return out;
 }
@@ -223,8 +228,9 @@ function apiQuickSave_(p, user) {
       assetNote = '';
     } else if (!assetNote) errs.push({ field: listed && listed.length && !p.assetOther ? 'assetId' : 'assetNote', message: 'Say which asset needs the repair' });
   }
-  var appr = p.approverId ? Store.get('mdm.user', p.approverId) : null;
-  if (!appr || appr.status !== 'active') errs.push({ field: 'approverId', message: 'Pick the senior who approves it' });
+  var selfOk = dtQuickSelfOk_(user, buyerId), appr = selfOk ? null : (p.approverId ? Store.get('mdm.user', p.approverId) : null);
+  if (selfOk) { /* Drop 23.2: L1 and L2 need no approver */ }
+  else if (!appr || appr.status !== 'active') errs.push({ field: 'approverId', message: 'Pick the senior who approves it' });
   else if (appr.id === buyerId || appr.id === user.id) errs.push({ field: 'approverId', message: 'Someone else approves it: pick a senior' });
   else if (!dtQuickApproverList_(user, buyerId).some(function (x) { return x.id === appr.id; })) errs.push({ field: 'approverId', message: 'Pick someone senior to the buyer: a higher level, or their line manager' });
   var stocked = false, keys = {}, total = 0;
@@ -272,8 +278,12 @@ function apiQuickSave_(p, user) {
       var rep = dtQuickRepeat_(user, keys, old ? old.id : '', now);
       if (rep) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'This was bought as a spot purchase (' + rep.qp_no + ') in the last ' + days + ' days: Ask to buy instead' }]);
     }
-    var head = { kind: kind, buyer_user_id: buyerId, entered_by: buyerId === user.id ? '' : user.id, approver_user_id: appr.id, purpose_kind: pk, reason: reason, asset_id: assetId, asset_note: assetNote,
+    var head = { kind: kind, buyer_user_id: buyerId, entered_by: buyerId === user.id ? '' : user.id, approver_user_id: appr ? appr.id : '', purpose_kind: pk, reason: reason, asset_id: assetId, asset_note: assetNote,
       stock_reason: sr, stock_note: sn, est_amount: total, status: 'asked' }, q;
+    if (selfOk) {   // Drop 23.2: approved as it is saved; an emergency is confirmed, and still reviewed after the bill (dtQuickReviewers_)
+      head.decision = 'approved'; head.decision_note = ''; head.approved_at = now;
+      if (kind === 'spot') head.status = 'approved';
+    }
     if (old) {
       tx.update('purchase.quick_purchase', old.id, head, p.version); q = Object.assign({}, old, head);
       dtQuickLines_(old.id).forEach(function (l) { tx.update('purchase.quick_purchase_line', l.id, { deleted_at: now }); });
@@ -284,14 +294,15 @@ function apiQuickSave_(p, user) {
     }
     lines.forEach(function (l, i) { tx.insert('purchase.quick_purchase_line', Object.assign({ quick_purchase_id: q.id, line_no: i + 1 }, l)); });
     var what = (kind === 'spot' ? 'Spot' : 'Emergency') + ' purchase', why = lines.map(function (l) { return l.description; }).join(', ') + ' · ' + reason;
-    dtRaiseApprovalFor_(tx, user, tt, { table: 'purchase.quick_purchase', id: q.id, no: q.qp_no, total: total, hash: 'qp:' + total + ':' + lines.length, link: 'quick', to: [appr.id] }, total, '', 'D4', why);
-    if (kind === 'emergency') {
+    if (selfOk) tx.log('purchase.quick_purchase', q.id, 'approve', 'No approver needed: ' + buyerName + ' is at level ' + dtQuickWho_(buyerId).level);
+    else dtRaiseApprovalFor_(tx, user, tt, { table: 'purchase.quick_purchase', id: q.id, no: q.qp_no, total: total, hash: 'qp:' + total + ':' + lines.length, link: 'quick', to: [appr.id] }, total, '', 'D4', why);
+    if (kind === 'emergency' && !selfOk) {
       var body = what + ' ' + q.qp_no + ' by ' + buyerName + (dtQuickAssetLabel_(head) ? ' (' + dtQuickAssetLabel_(head) + ')' : '') + ': ' + why + '. Bought without waiting: confirm or turn it down in Approvals.';
       dtNotify_(tx, appr.id, body, 'approvals');
       dtQuickTalk_(tx, user, q, body);
     }
     if (buyerId !== user.id) dtNotify_(tx, buyerId, user.name + ' entered ' + what.toLowerCase() + ' ' + q.qp_no + ' for you: ' + why, 'quick');
-    res = { id: q.id, no: q.qp_no };
+    res = { id: q.id, no: q.qp_no, status: head.status, selfApproved: selfOk };
   });
   return res;
 }
@@ -309,7 +320,7 @@ function apiQuickWithdraw_(p, user) {
     Store.find('wf.approval_request', function (r) { return r.source_table === 'purchase.quick_purchase' && r.source_id === q.id && ['submitted', 'in_review'].indexOf(r.status) >= 0; })
       .forEach(function (r) { tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: now }); });
     tx.log('purchase.quick_purchase', q.id, 'withdraw', reason);
-    if (q.approver_user_id !== user.id) dtNotify_(tx, q.approver_user_id, q.qp_no + ' was withdrawn by ' + user.name + ': ' + reason, 'approvals');
+    if (q.approver_user_id && q.approver_user_id !== user.id) dtNotify_(tx, q.approver_user_id, q.qp_no + ' was withdrawn by ' + user.name + ': ' + reason, 'approvals');
   });
   return { id: q.id, status: 'withdrawn' };
 }
@@ -427,7 +438,7 @@ function apiQuickBill_(p, user) {
       var resent = !!cur.bill_entered_at, old = []; try { old = JSON.parse(cur.bill_files || '[]'); } catch (e) { old = []; }
       var hours = dtPSetting_(user, 'quick.bill_hours', 24), late = resent ? dtBool_(cur.late) : !spot && now.getTime() - new Date(cur.created_at).getTime() > hours * 3600e3;
       var ch = { status: 'bought', bill_no: billNo, bill_date: billDate, bill_entered_at: resent ? cur.bill_entered_at : now, shop_name: shop, shop_phone: phone, shop_gstin: gstin, tax_invoice: taxInvoice, bill_files: JSON.stringify(old.concat(made)),
-        amount: amount, gst_amount: gst, paid_by: paidBy, late: late, blocked: resent ? dtBool_(cur.blocked) : late };
+        amount: amount, gst_amount: gst, paid_by: paidBy, late: late, blocked: resent ? dtBool_(cur.blocked) : late && !!cur.approver_user_id };   // Drop 23.2: no approver, no block
       if (!spot && !resent) ch.review_due = dtAddDays_(dtDay_(now), dtPSetting_(user, 'quick.review_days', 7));   // task 6: the review is due this many days after the bill
       tx.update('purchase.quick_purchase', cur.id, ch, p.version);
       plan.forEach(function (l) { tx.update('purchase.quick_purchase_line', l.id, { rate: l.rate, gst_rate: l.gst_rate, serials: l.serials }); });
@@ -435,8 +446,8 @@ function apiQuickBill_(p, user) {
       var buyerName = dtUserName_(cur.buyer_user_id);
       if (late && !resent) {
         var secs = Math.round((now.getTime() - new Date(cur.created_at).getTime()) / 36e5);
-        var body = 'Late bill: ' + cur.qp_no + ' by ' + buyerName + ' was entered ' + secs + ' hours after it was raised (allowed ' + hours + '). ' + buyerName + ' may not raise another spot or emergency purchase until it is reviewed.';
-        dtQuickBossIds_(cur).concat([cur.buyer_user_id]).forEach(function (id) { if (id !== user.id) dtNotify_(tx, id, body, 'quick'); });
+        var body = 'Late bill: ' + cur.qp_no + ' by ' + buyerName + ' was entered ' + secs + ' hours after it was raised (allowed ' + hours + ').' + (cur.approver_user_id ? ' ' + buyerName + ' may not raise another spot or emergency purchase until it is reviewed.' : ' It is reviewed as usual.');
+        (cur.approver_user_id ? dtQuickBossIds_(cur) : dtQuickReviewers_(user, cur)).concat([cur.buyer_user_id]).forEach(function (id) { if (id !== user.id) dtNotify_(tx, id, body, 'quick'); });
         dtQuickTalk_(tx, user, cur, body);
       }
       dtUsersWith_(user, 'purchase.quick_purchase.store').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'The ' + (resent ? 'corrected ' : '') + 'bill for ' + cur.qp_no + ' is in (' + dtQuickRupees_(amount) + ' at ' + shop + '): record what came into the store.', 'quick'); });
@@ -490,7 +501,7 @@ function dtQuickNightly_(user, nightly) {
     due.forEach(function (r) {
       var left = Math.max(0, Math.round((new Date(r.created_at).getTime() + dtPSetting_(user, 'quick.bill_hours', 24) * 3600e3 - now.getTime()) / 36e5));
       var body = 'No bill yet for ' + r.qp_no + ' (' + dtUserName_(r.buyer_user_id) + '): enter it ' + (left > 0 ? 'within ' + left + ' hours' : 'now') + ', or it is late and the buyer cannot raise another until it is reviewed.';
-      [r.buyer_user_id, r.approver_user_id].forEach(function (id) { dtNotify_(tx, id, body, 'quick'); });
+      [r.buyer_user_id, r.approver_user_id].forEach(function (id) { if (id) dtNotify_(tx, id, body, 'quick'); });
       tx.update('purchase.quick_purchase', r.id, { bill_reminded_at: now });
     });
   });
@@ -900,6 +911,12 @@ function dtQuickReviewers_(user, q, memo) {
   var key = q.approver_user_id + '|' + q.buyer_user_id;
   if (memo[key]) return memo[key];
   var keep = function (ids) { var seen = {}; return ids.filter(function (x) { if (!x || x === q.buyer_user_id || seen[x]) return false; seen[x] = true; return true; }); };
+  if (!q.approver_user_id) {   // Drop 23.2: bought with no approver (L1, L2): the Purchase head looks at it, else Accounts; a check on the books, never the buyer
+    var ph = keep(dtUsersInRole_('PURCHASE_MGR').map(function (u) { return u.id; }));
+    if (!ph.length) ph = keep((memo._acct = memo._acct || dtUsersWith_(user, 'purchase.quick_purchase.account')).filter(function (u) { return !dtBool_((Store.get('mdm.user', u.id) || {}).is_protected); }).map(function (u) { return u.id; }));
+    memo[key] = ph;
+    return ph;
+  }
   var out = keep(dtQuickLineIds_(q.approver_user_id));
   if (!out.length) {
     var pool = keep(dtUsersInRole_('PURCHASE_MGR').map(function (u) { return u.id; }));
@@ -932,7 +949,7 @@ function apiQuickReview_(p, user) {
   if (q.reviewed_at) throw new DtError('invalid', 'This purchase is reviewed already');
   if (!q.bill_entered_at || QUICK_REVIEWABLE_.indexOf(q.status) < 0) throw new DtError('invalid', 'The review follows the bill: enter the bill first');
   if (q.buyer_user_id === user.id) throw new DtError('no_access', 'Someone else reviews your own purchase');
-  if (dtQuickReviewers_(user, q).indexOf(user.id) < 0) throw new DtError('no_access', 'The approver\'s line manager reviews this purchase (else the Purchase head)');
+  if (dtQuickReviewers_(user, q).indexOf(user.id) < 0) throw new DtError('no_access', q.approver_user_id ? 'The approver\'s line manager reviews this purchase (else the Purchase head)' : 'The Purchase head reviews this purchase (else Accounts)');
   var errs = [], note = String(p.note || '').trim(), a = p.action, task = null;
   if (!note) errs.push({ field: 'note', message: 'What happened, and what would prevent a repeat' });
   if (a && typeof a !== 'object') a = { title: a };

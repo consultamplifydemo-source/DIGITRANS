@@ -1155,7 +1155,7 @@ var DROP14_ = {
     ['gst.reverse_on_loss', 'yes', 'C2'],
     ['quick.spot_cap', '5000', 'C4'], ['quick.emergency_cap', '50000', 'C4'], ['quick.company_pays_above', '10000', 'C4'], ['quick.per_person_limit', '2', 'C4'],   // Drop 23: spot and emergency purchases
     ['quick.period_days', '30', 'C4'], ['quick.bill_hours', '24', 'C4'], ['quick.review_days', '7', 'C4'], ['quick.vendor_after', '3', 'C4'], ['quick.vendor_days', '90', 'C4'],
-    ['quick.kinds', 'repair,gift,safety,other', 'C4'], ['quick.refused_kinds', 'fuel,ev_charging', 'C4'],
+    ['quick.kinds', 'repair,gift,safety,other', 'C4'], ['quick.no_approver_levels', 'L1,L2', 'C4'], ['quick.refused_kinds', 'fuel,ev_charging', 'C4'],
     ['gst.loss_reasons', 'damaged,expired,lost,theft,write_off,sample,count_correction', 'C2'],
   ],
   series: [

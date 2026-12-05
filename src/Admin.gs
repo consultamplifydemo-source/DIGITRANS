@@ -138,6 +138,7 @@ var SETTING_SPEC = {
   'quick.vendor_after': { group: 'purchase', kind: 'int', min: 1, max: 50, label: 'A shop used more than this many times in the period is flagged to become a vendor' },
   'quick.vendor_days': { group: 'purchase', kind: 'int', min: 1, max: 365, label: 'Days counted for flagging a shop as a vendor' },
   'quick.kinds': { group: 'purchase', kind: 'text', label: 'Spot and emergency purchases: what they may be for (codes, comma-separated)' },
+  'quick.no_approver_levels': { group: 'purchase', kind: 'text', label: 'Spot and emergency purchases: levels that need no approver (comma-separated, e.g. L1,L2; none = everyone needs one)' },   // Drop 23.2
   'quick.refused_kinds': { group: 'purchase', kind: 'text', label: 'Spot and emergency purchases: what is refused, use an expense claim (codes, comma-separated)' },
   'purchase.contract_alert_days': { group: 'purchase', kind: 'int', min: 0, max: 365, label: 'Warn this many days before a rate contract ends' },
   'purchase.document_alert_days': { group: 'purchase', kind: 'int', min: 0, max: 365, label: 'Warn this many days before a vendor document lapses' },

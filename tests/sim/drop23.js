@@ -5,6 +5,7 @@ const hr20 = require('./hr20.js');
 const H = hr20('230');   // task 2: a small chart (line managers)
 const dt = H.dt;
 const co = Store.all('mdm.company')[0].id;
+{ const sr = Store.find('cfg.settings', x => x.company_id === co && x.key === 'quick.no_approver_levels')[0]; Store.apply('cfg.settings', [], [{ id: sr.id, row: Object.assign({}, sr, { value: 'none' }) }]); Store.forget('cfg.settings'); Store._memo = {}; }   // Drop 23.2: these checks are of the approver's path, so every level needs one here (drop232.js tests L1 and L2 without)
 
 // ---- the two tabs, with the columns of the design
 const HEAD = ['qp_no', 'kind', 'status', 'buyer_user_id', 'entered_by', 'approver_user_id', 'approved_at', 'decision_note', 'purpose_kind', 'reason', 'asset_id', 'asset_note',

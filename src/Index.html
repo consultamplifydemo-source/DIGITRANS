@@ -13159,7 +13159,7 @@ function qbLookups(buyerId, done) { call('quick.approvers', { form: true, buyerI
 PAGES.quickForm = function () { if (!S.qn || !S.qnL) return back(); drawQuickForm(); };
 function qbFormKeep() {
   var f = S.qn; if (!$('#qn_reason')) return;
-  if ($('#qn_buyer')) f.buyerId = v('qn_buyer'); f.approverId = v('qn_appr'); f.purposeKind = v('qn_kind'); f.reason = v('qn_reason'); if ($('#qn_asset')) f.assetId = v('qn_asset'); if ($('#qn_anote')) f.assetNote = v('qn_anote');
+  if ($('#qn_buyer')) f.buyerId = v('qn_buyer'); f.approverId = $('#qn_appr') ? v('qn_appr') : ''; f.purposeKind = v('qn_kind'); f.reason = v('qn_reason'); if ($('#qn_asset')) f.assetId = v('qn_asset'); if ($('#qn_anote')) f.assetNote = v('qn_anote');
   if ($('#qn_sr')) { f.stockReason = v('qn_sr'); f.stockNote = v('qn_sn'); }
   f.lines.forEach(function (l, i) { l.itemId = v('qn_it' + i); if ($('#qn_d' + i)) { l.description = v('qn_d' + i); l.uom = v('qn_u' + i); } l.qty = v('qn_q' + i); l.estRate = v('qn_r' + i); if ($('#qn_as' + i)) l.asset = $('#qn_as' + i).checked; });
 }
@@ -13194,11 +13194,11 @@ function drawQuickForm() {
   var items = [['', T('qb.not_listed', 'Not in the list: say what it is')]].concat(L.items.map(function (x) { return [x.id, x.name + ' · ' + x.uom]; }));
   $('#app').innerHTML = bar(spot ? T('qb.new_spot', 'New spot purchase') : T('qb.new_emergency', 'New emergency purchase'), qbIcon(f.kind), true) + '<main>' +
     (L.blocked ? '<div class="banner bad">' + ms('block') + '<span>' + esc(T('qb.you_blocked', 'You may not raise another spot or emergency purchase until the late bill is reviewed')) + ': ' + esc(L.blocked) + '</span></div>' : '') +
-    '<div class="banner">' + ms('info') + '<span>' + esc(spot ? T('qb.spot_rule', 'A senior approves it before you buy. Up to {cap}.').replace('{cap}', money(cap))
+    '<div class="banner">' + ms('info') + '<span>' + esc(L.none ? T('qb.no_approver', 'No approver needed: at your level it is approved as you save it, and the Purchase head looks at an emergency afterwards') + ' · ' + money(cap) + (spot ? '' : ' · ' + L.billHours + ' h') : spot ? T('qb.spot_rule', 'A senior approves it before you buy. Up to {cap}.').replace('{cap}', money(cap))
       : T('qb.emergency_rule', 'Buy now. The senior you name is told at once and confirms later. Enter the bill within {h} hours. Up to {cap}.').replace('{h}', L.billHours).replace('{cap}', money(cap))) + '</span></div>' +
     '<div class="card">' +
     (!spot ? sel('qn_buyer', T('field.buyer_user_id', 'Bought by'), L.people.map(function (p) { return [p.id, p.name]; }), f.buyerId || L.me, 'buyerId', ' onchange="qnBuyer()"') : '') +
-    sel('qn_appr', T('field.approver_user_id', 'Approver'), [['', '—']].concat(L.rows.map(function (a) { return [a.id, a.name + (a.line ? ' · ' + T('qb.line_manager', 'line manager') : '')]; })), f.approverId, 'approverId') +
+    (L.none ? '' : sel('qn_appr', T('field.approver_user_id', 'Approver'), [['', '—']].concat(L.rows.map(function (a) { return [a.id, a.name + (a.line ? ' · ' + T('qb.line_manager', 'line manager') : '')]; })), f.approverId, 'approverId')) +
     sel('qn_kind', T('field.purpose_kind', 'What it is for'), [['', '—']].concat(L.kinds.map(function (k) { return [k, opt(k)]; })), f.purposeKind, 'purposeKind', ' onchange="qbFormKeep();drawQuickForm()"') +
     fld('qn_reason', T('field.reason', 'Why'), f.reason, '', 'reason') +
     qnAssetHtml(f, L) + '</div>' +
@@ -13215,7 +13215,7 @@ function drawQuickForm() {
       sel('qn_sr', T('field.stock_reason', 'Why it was not taken from the store'), [['', '—']].concat(L.stockReasons.map(function (k) { return [k, opt(k)]; })), f.stockReason, 'stock_reason') +
       fld('qn_sn', T('field.stock_note', 'Note on the stock reason'), f.stockNote, '', 'stock_note') + '</div>' : '') +
     '<div class="banner" data-f="lines"><b class="grow">' + esc(T('field.est_amount', 'Expected cost')) + '</b><b id="qn_tot">' + money(qnTotal()) + '</b><span class="muted">/ ' + money(cap) + '</span></div>' +
-    '<button class="btn" id="qn_send" onclick="sendQuick()">' + ms('send') + esc(spot ? T('qb.send_spot', 'Ask for approval') : T('qb.send_emergency', 'Tell the approver')) + '</button></main>';
+    '<button class="btn" id="qn_send" onclick="sendQuick()">' + ms('send') + esc(L.none ? T('qb.save_self', 'Save it') : spot ? T('qb.send_spot', 'Ask for approval') : T('qb.send_emergency', 'Tell the approver')) + '</button></main>';
 }
 function qnTot() { qbFormKeep(); if ($('#qn_tot')) $('#qn_tot').textContent = money(qnTotal()); }
 function qnAdd() { qbFormKeep(); S.qn.lines.push({ itemId: '', description: '', uom: 'NOS', qty: '1', estRate: '', asset: false }); drawQuickForm(); }
@@ -13223,7 +13223,7 @@ function qnDrop(i) { qbFormKeep(); S.qn.lines.splice(i, 1); drawQuickForm(); }
 function qnBuyer() { qbFormKeep(); S.qn.approverId = ''; qbLookups(S.qn.buyerId, drawQuickForm); }
 function sendQuick() {
   qbFormKeep(); var f = S.qn;
-  call('quick.save', { kind: f.kind, buyerId: f.kind === 'emergency' ? f.buyerId || null : null, approverId: f.approverId, purposeKind: f.purposeKind, reason: f.reason, assetId: qnAssetSend(f).id, assetNote: qnAssetSend(f).note, assetOther: f.assetId === '_other', stockReason: f.stockReason, stockNote: f.stockNote,
+  call('quick.save', { kind: f.kind, buyerId: f.kind === 'emergency' ? f.buyerId || null : null, approverId: S.qnL && S.qnL.none ? '' : f.approverId, purposeKind: f.purposeKind, reason: f.reason, assetId: qnAssetSend(f).id, assetNote: qnAssetSend(f).note, assetOther: f.assetId === '_other', stockReason: f.stockReason, stockNote: f.stockNote,
     lines: f.lines.map(function (l) { return l.itemId ? { itemId: l.itemId, qty: l.qty, estRate: l.estRate } : { description: l.description, uom: l.uom, qty: l.qty, estRate: l.estRate, asset: !!l.asset }; }) },
     function (d) { toast(d.no, 'send'); S.qb = null; S.stack.pop(); qbOpen(d.id); });
 }
@@ -13234,7 +13234,7 @@ function drawQuickView() {
   $('#app').innerHTML = bar(q.qp_no, qbIcon(q.kind), true) + '<main>' +
     '<div class="card"><div class="row">' + ms(qbIcon(q.kind), 'font-size:30px;color:' + (q.kind === 'emergency' ? '#9A3412' : '#1D4E89')) + '<span class="grow"><b>' + esc(qbKind(q.kind)) + '</b><br><span class="muted">' + fdate(q.created_at) + '</span></span><b>' + money(q.amount || q.est_amount) + '</b></div>' +
     '<div>' + qbChips(q) + '</div>' + (q.sent_back_reason && ['asked', 'approved'].indexOf(q.status) >= 0 ? '<div class="banner bad">' + ms('undo') + '<span>' + esc(T('qb.sent_back', 'Sent back: correct the bill')) + ' · ' + esc(q.sent_back_by) + ': ' + esc(q.sent_back_reason) + '</span></div>' : '') + '<div class="list">' + kv(T('field.buyer_user_id', 'Bought by'), esc(q.buyer)) + (q.entered ? kv(T('field.entered_by', 'Entered by'), esc(q.entered)) : '') +
-    kv(T('field.approver_user_id', 'Approver'), esc(q.approver) + (q.decision ? ' · ' + esc(q.decision === 'approved' ? (q.kind === 'emergency' ? T('qb.confirmed', 'Confirmed') : opt('approved')) : opt('turned_down')) : '')) +
+    kv(T('field.approver_user_id', 'Approver'), (q.approver_user_id ? esc(q.approver) : esc(T('qb.no_approver_short', 'No approver needed'))) + (q.decision && q.approver_user_id ? ' · ' + esc(q.decision === 'approved' ? (q.kind === 'emergency' ? T('qb.confirmed', 'Confirmed') : opt('approved')) : opt('turned_down')) : '')) +
     (q.decision_note ? kv(T('field.decision_note', 'Approver\'s note'), esc(q.decision_note)) : '') +
     kv(T('field.purpose_kind', 'What it is for'), esc(opt(q.purpose_kind))) + kv(T('field.reason', 'Why'), esc(q.reason)) + (q.asset ? kv(T('qb.asset', 'Which asset needs the repair'), esc(q.asset)) : '') +
     ((q.repairs || []).length ? '<div class="banner">' + ms('history') + '<span>' + esc(T('qb.asset_repairs', 'Other repairs of this asset in the last 90 days')) + ': ' + q.repairs.map(function (r) { return esc(r.no) + ' (' + fdate(r.date) + ', ' + money(r.amount) + ')'; }).join(', ') + '</span></div>' : '') +

@@ -7,6 +7,7 @@ const hr20 = require('./hr20.js');
 const H = hr20('231');
 const dt = H.dt;
 const co = Store.all('mdm.company')[0].id;
+{ const sr = Store.find('cfg.settings', x => x.company_id === co && x.key === 'quick.no_approver_levels')[0]; Store.apply('cfg.settings', [], [{ id: sr.id, row: Object.assign({}, sr, { value: 'none' }) }]); Store.forget('cfg.settings'); Store._memo = {}; }   // Drop 23.2: these checks are of the approver's path, so every level needs one here (drop232.js tests L1 and L2 without)
 const id = t => Auth.user(t).id;
 const sys = Jobs.sysUser(co);
 const ymd = d => Utilities.formatDate(d, 'Asia/Kolkata', 'yyyy-MM-dd');

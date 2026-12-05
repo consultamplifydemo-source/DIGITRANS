@@ -1346,7 +1346,7 @@ t("purchase","quick_purchase","Spot or emergency purchase","D4","C4",True,True,"
  "status|text|Y||asked,approved,bought,stored,accounted,closed,turned_down,withdrawn,cancelled|||",
  "buyer_user_id|uuid|Y|mdm.user||||The employee who buys (and is owed the money)",
  "entered_by|uuid||mdm.user||||When someone else raised it for the buyer",
- "approver_user_id|uuid|Y|mdm.user||||Senior to the buyer, never the buyer",
+ "approver_user_id|uuid||mdm.user||||Senior to the buyer, never the buyer; blank when the buyer's level needs no approver (Drop 23.2: quick.no_approver_levels)",
  "approved_at|timestamptz||||||",
  "decision|text|||approved,turned_down|||Drop 23: the approver's decision; an emergency keeps its status when turned down",
  "decision_note|text||||||The approver's note",
