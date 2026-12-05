@@ -2,3 +2,4 @@ node_modules/
 .clasprc.json
 .secrets/
 tests/scenarios/reports/
+tests/sim/page*.html
