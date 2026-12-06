@@ -57,7 +57,7 @@ check('pass 4: no column is mapped that a template does not carry', !stale.lengt
 check('pass 4: the template definition sent to the page carries each column\'s database column and type', !noType.length && sp.items.cols.find(c => c.key === 'reorder_level').type.kind === 'number' && sp.branches.cols.find(c => c.key === 'opened_on').type.kind === 'date' && sp.customers.cols.find(c => c.key === 'gstin').type.max === 15, noType);
 // choices: what a template lists is what the database column takes
 const chOut = [], chUnoffered = [];
-const FEWER = { 'locations.location_type': 'the Locations screen makes only these kinds; transit, job worker and customer places are made by their own screens',
+const FEWER = { 'items.item_type': 'service is set by Goods or service (Drop 23.3)', 'locations.location_type': 'the Locations screen makes only these kinds; transit, job worker and customer places are made by their own screens',
   'items.tracking': 'all offered', 'employees.attendance_mode': 'all offered' };
 Object.entries(sp).forEach(([kind, s]) => s.cols.forEach(c => {
   const d = dtImportDb_(kind, c.key); if (!d || !d.col || d.lookup || !d.col.ch) return;
@@ -85,7 +85,7 @@ const WHY = {
   'mdm.vendor.portal_token_hash': 'the vendor portal link, made on the vendor screen', 'mdm.vendor.portal_expires_on': 'the vendor portal link, made on the vendor screen', 'mdm.vendor.portal_sent_at': SYS, 'mdm.vendor.portal_last_seen_at': SYS,
   'mdm.party_address.party_id': SYS, 'mdm.party_address.address_kind': 'the billing address', 'mdm.party_address.label': 'the billing address', 'mdm.party_address.district': 'not on the party screen', 'mdm.party_address.gstin': 'the party\'s GSTIN column',
   'mdm.party_address.is_default': 'the billing address is the default',
-  'mdm.item.description': 'not on the item screen', 'mdm.item.photo_document_id': 'a photo is added on the item screen', 'mdm.item.item_type': 'set by the save from the kind', 'mdm.item.packaging_form': 'set by the save', 'mdm.item.supply_nature': 'set by the save',
+  'mdm.item.description': 'not on the item screen', 'mdm.item.photo_document_id': 'a photo is added on the item screen', 'mdm.item.packaging_form': 'set by the save', 'mdm.item.supply_nature': 'set by the save',
   'mdm.item.principal_item_id': 'not on the item screen', 'mdm.item.is_purchased': 'set by the save from the kind', 'mdm.item.is_sold': 'set by the save from the kind', 'mdm.item.is_stocked': 'set by the save from the kind',
   'mdm.item.lead_time_days': 'kept per vendor: Vendor items, lead days', 'mdm.item.preferred_vendor_party_id': 'kept per vendor: Vendor items, preference', 'mdm.item.tax_status': 'Accounts checks the tax after the save',
   'mdm.item.tax_verified_by': SYS, 'mdm.item.tax_verified_on': SYS, 'mdm.item.valuation_method': 'weighted average for every item', 'mdm.item.inventory_ledger_id': 'from the item category', 'mdm.item.cogs_ledger_id': 'from the item category',

@@ -467,8 +467,11 @@ function apiPartyVerify_(p, user) {
 }
 
 // ---------------------------------------------------------------- items
+/** Drop 23.3: what kind of goods an item is, in the dictionary's order (a service item is always 'service'). */
+var ITEM_TYPES_ = ['raw_material', 'component', 'packing', 'semi_finished', 'finished_good', 'repacked_good', 'kit', 'trading_good', 'consumable', 'spare', 'by_product', 'scrap'];
 function dtItemLookups_(user) {
   return {
+    itemTypes: ITEM_TYPES_.slice(),   // Drop 23.3
     uoms: Store.all('mdm.uom').map(function (u) { return { code: u.code, name: u.name, decimals: dtNum_(u.decimals) }; }),
     categories: Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }),
     taxes: dtGstCodes_(user, true),
@@ -531,8 +534,9 @@ function apiItems_(p, user) {
   var price = {}; if (pl) Store.find('mdm.price_list_item', function (x) { return x.price_list_id === pl.id; }).forEach(function (x) { price[x.item_id] = Number(x.rate); });
   return Store.find('mdm.item', function (i) { return i.company_id === user.companyId; }).map(function (i) {
     return { id: i.id, code: i.code, name: i.name, kind: i.kind, uom: i.base_uom, gst: tax[i.tax_code_id] ? Number(tax[i.tax_code_id].gst_rate) : null,
-      taxVerified: i.tax_status === 'verified', stock: dtBool_(i.is_stocked) ? (bal[i.id] || 0) : null, rate: price[i.id] == null ? null : price[i.id], status: i.status, archived: !!i._archived };
-  }).filter(function (r) { return !q || [r.code, r.name].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; }); })
+      taxVerified: i.tax_status === 'verified', stock: dtBool_(i.is_stocked) ? (bal[i.id] || 0) : null, rate: price[i.id] == null ? null : price[i.id], status: i.status, archived: !!i._archived,
+      type: i.item_type || (i.kind === 'service' ? 'service' : 'trading_good') };   // Drop 23.3
+  }).filter(function (r) { return (!p.type || r.type === p.type) && (!q || [r.code, r.name].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; })); })
     .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, p.all ? 100000 : 300);
 }
 
@@ -604,6 +608,10 @@ function apiItemSave_(p, user) {
   // MRP is printed on the pack and includes all taxes: the rate plus GST may not go above it (Legal Metrology)
   if (tc && p.mrp && p.rate && Ledger.r2(Number(p.rate) * (1 + (Number(tc.gst_rate || 0) + Number(tc.cess_rate || 0)) / 100)) > Number(p.mrp) + 0.005)
     errs.push({ field: 'mrp', message: 'The rate with GST (₹' + Ledger.r2(Number(p.rate) * (1 + Number(tc.gst_rate || 0) / 100)).toFixed(2) + ') is above the MRP' });
+  // Drop 23.3: the kind of goods; kept when not sent (a tax check, an older page); a service is always 'service'
+  var tOld = p.id ? Store.get('mdm.item', p.id) : null, isSvc = p.kind === 'service' || /^99/.test(hsn);
+  var itemType = isSvc ? 'service' : p.item_type !== undefined && p.item_type !== '' && p.item_type !== null ? String(p.item_type) : tOld && tOld.item_type && tOld.item_type !== 'service' ? tOld.item_type : 'trading_good';
+  if (!isSvc && ITEM_TYPES_.indexOf(itemType) < 0) errs.push({ field: 'item_type', message: 'Pick a type from the list' });
   // Drop 19.14: several barcodes; every one belongs to this item only
   var bOld = p.id ? Store.get('mdm.item', p.id) : null, bMain = p.barcode === undefined && bOld ? String(bOld.barcode || '') : String(p.barcode || '').trim();
   var bMore = p.other_barcodes === undefined ? (bOld ? dtItemBarcodes_({ other_barcodes: bOld.other_barcodes }) : []) : String(p.other_barcodes || '').split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
@@ -619,7 +627,7 @@ function apiItemSave_(p, user) {
     }
     var cat = p.item_category_id || (before0 && before0.item_category_id) || (Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && c.name === (service ? 'Services' : 'General goods'); })[0] || {}).id;
     if (!cat) throw new DtError('invalid', 'invalid', [{ field: 'item_category_id', message: 'Pick a category' }]);
-    var ch = { name: String(p.name).trim(), description: p.description || '', kind: service ? 'service' : 'goods', item_type: service ? 'service' : (p.item_type || 'trading_good'),
+    var ch = { name: String(p.name).trim(), description: p.description || '', kind: service ? 'service' : 'goods', item_type: itemType,
       item_category_id: cat, base_uom: p.base_uom, barcode: p.barcode === undefined && before0 ? (before0.barcode || '') : String(p.barcode || '').trim(), reorder_level: p.reorder_level || '', status: p.status || 'active',   // Drop 19.14: kept when not sent
       is_sold: true, is_purchased: true, is_stocked: !service && user.modules.X1 !== false };
     ch.other_barcodes = bMore.join(',');   // Drop 19.14
@@ -918,7 +926,8 @@ function apiStock_(p, user) {
     var i = items[b.item_id] || {}, lot = b.lot_id ? Store.get('purchase.stock_lot', b.lot_id) : null;
     return { item: i.name, code: i.code, uom: i.base_uom, location: (locs[b.location_id] || {}).name, onHand: Number(b.on_hand), reserved: Number(b.reserved), available: Number(b.available),
       batch: lot ? lot.lot_no : '', lotId: lot ? lot.id : '', expiry: lot && lot.expiry_date ? dtYmd_(lot.expiry_date) : '', usable: Stock.lotUsable(b.lot_id, day), lotStatus: lot ? lot.status : '',
-      value: user.can('fin.journal_entry.view') ? Number(b.value) : null, low: low(i), total: Ledger.r2(tot[b.item_id] || 0), reorderAt: i.reorder_level === '' || i.reorder_level == null ? null : dtNum_(i.reorder_level) };
-  }).filter(function (r) { return (!q || String(r.item + ' ' + r.code).toLowerCase().indexOf(q) >= 0) && (!p.low || r.low); })
+      value: user.can('fin.journal_entry.view') ? Number(b.value) : null, low: low(i), total: Ledger.r2(tot[b.item_id] || 0), reorderAt: i.reorder_level === '' || i.reorder_level == null ? null : dtNum_(i.reorder_level),
+      type: i.item_type || 'trading_good' };   // Drop 23.3
+  }).filter(function (r) { return (!q || String(r.item + ' ' + r.code).toLowerCase().indexOf(q) >= 0) && (!p.low || r.low) && (!p.type || r.type === p.type); })
     .sort(function (a, b) { return String(a.item).localeCompare(String(b.item)); });
 }

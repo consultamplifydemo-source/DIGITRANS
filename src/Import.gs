@@ -30,7 +30,7 @@ var IMPORT_DB_ = {
     min_shelf_life_pct: 'mdm.customer.min_shelf_life_pct', payment_terms: 'mdm.customer.payment_term_id~', credit_limit: 'mdm.customer.credit_limit', shared_credit_limit: 'mdm.customer.credit_group_id~' })],
   vendors: ['mdm.party', Object.assign({}, PARTY_DB_, { vendor_category: 'mdm.vendor.vendor_category', payment_terms: 'mdm.vendor.payment_term_id~', tds_code: 'mdm.vendor.tds_tax_code_id~',
     tds_lower_rate: 'mdm.vendor.tds_lower_rate', tds_lower_cert_no: 'mdm.vendor.tds_lower_cert_no', tds_lower_valid_to: 'mdm.vendor.tds_lower_valid_to' })],
-  items: ['mdm.item', { name: 'name', kind: 'kind', category: 'item_category_id~', hsn_sac: 'hsn_sac', gst_rate: 'tax_code_id~', base_uom: 'base_uom~', rate: 'mdm.price_list_item.rate', mrp: 'mdm.price_list_item.mrp', floor_price: 'floor_price',
+  items: ['mdm.item', { name: 'name', kind: 'kind', item_type: 'item_type', category: 'item_category_id~', hsn_sac: 'hsn_sac', gst_rate: 'tax_code_id~', base_uom: 'base_uom~', rate: 'mdm.price_list_item.rate', mrp: 'mdm.price_list_item.mrp', floor_price: 'floor_price',
     reorder_level: 'reorder_level', reorder_qty: 'reorder_qty', safety_stock: 'safety_stock', is_critical: 'is_critical', inspection_required: 'inspection_required', code: 'code', barcode: 'barcode', other_barcodes: 'other_barcodes',
     purchase_rate: 'purchase_rate', max_stock: 'max_stock', tracking: 'tracking', shelf_life_days: 'shelf_life_days', retest_interval_days: 'retest_interval_days', pick_rule: 'pick_rule',
     unit2: 'mdm.item_uom_conversion.uom_code~', unit2_factor: 'mdm.item_uom_conversion.factor', unit3: 'mdm.item_uom_conversion.uom_code~', unit3_factor: 'mdm.item_uom_conversion.factor', buy_in: 'purchase_uom~', sell_in: 'sales_uom~',
@@ -138,6 +138,7 @@ function dtImportSpec_(user) {
       ['tds_lower_valid_to', 'Certificate valid to', false, null, 'Accounts only; dd-mm-yyyy']]),
       example: { name: 'Kerala Steels', party_type: 'company', business_category: L.bcats[0] || '', gstin: '32AAACK1234A1ZJ', mobile: '9847055555', address_line1: 'Industrial Estate', city: 'Aluva', state: 'Kerala', pin_code: '683101', vendor_category: 'goods_supplier' } },
     items: { perm: 'mdm.item.create', label: 'Items', cols: [['name', 'Item name', true, null, ''], ['kind', 'Goods or service', true, ['goods', 'service'], ''],
+      ['item_type', 'Item type', false, ITEM_TYPES_, 'Goods only: raw_material, finished_good, trading_good (goods for resale) …; blank = trading_good'],   // Drop 23.3
       ['category', 'Category', true, L.icats, 'One of your item categories'], ['hsn_sac', 'HSN / SAC', true, null, '4, 6 or 8 digits'], ['gst_rate', 'GST %', true, L.rates, 'The rate for that HSN'],
       ['base_uom', 'Unit', true, L.uoms, 'GST unit code, e.g. NOS, KGS'], ['rate', 'Selling rate', false, null, 'Before GST'], ['mrp', 'MRP', false, null, ''], ['floor_price', 'Lowest price', false, null, ''],
       ['reorder_level', 'Reorder level', false, null, ''], ['reorder_qty', 'Reorder quantity', false, null, ''], ['safety_stock', 'Safety stock', false, null, ''],
@@ -435,7 +436,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
     if (dtCell_(r.gst_rate) && !tc) errs.push({ field: 'gst_rate', message: 'GST %: there is no ' + dtCell_(r.gst_rate) + '% rate' });
     if (dtByName_(Store.find('mdm.item', function (i) { return i.company_id === user.companyId && !i.deleted_at; }), r.name)) errs.push({ field: 'name', message: 'An item of this name already exists' });
     if (ctx.seen[lc('name')]) errs.push({ field: 'name', message: 'The same item is on row ' + ctx.seen[lc('name')] + ' too' }); else ctx.seen[lc('name')] = ctx.rowNo;
-    var ib = { name: dtCell_(r.name), kind: lc('kind') === 'service' ? 'service' : 'goods', item_category_id: cat ? cat.id : '', hsn_sac: dtCell_(r.hsn_sac), tax_code_id: tc ? tc.id : '', base_uom: dtCell_(r.base_uom).toUpperCase(),
+    var ib = { name: dtCell_(r.name), kind: lc('kind') === 'service' ? 'service' : 'goods', item_type: lc('item_type') || undefined, item_category_id: cat ? cat.id : '', hsn_sac: dtCell_(r.hsn_sac), tax_code_id: tc ? tc.id : '', base_uom: dtCell_(r.base_uom).toUpperCase(),
       rate: dtCell_(r.rate), mrp: dtCell_(r.mrp), floor_price: dtCell_(r.floor_price), reorder_level: dtCell_(r.reorder_level), reorder_qty: dtCell_(r.reorder_qty), safety_stock: dtCell_(r.safety_stock),
       is_critical: dtYes_(r.is_critical), inspection_required: dtYes_(r.inspection_required) };
     dtImportItemMore_(r, ib, errs);   // Drop 17.8

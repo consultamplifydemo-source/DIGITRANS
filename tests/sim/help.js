@@ -85,7 +85,7 @@ check('in Malayalam the terms come in Malayalam, short forms kept', so.t === GLO
 ok(api('user.language', { lang: 'en' }, sales), 'en');
 check('before signing in, no glossary is sent', Array.isArray(pub.terms) && pub.terms.length === 0);
 const sz2 = JSON.stringify(g(dt)).length;
-check('the guide with the glossary still loads in one call (' + Math.round(sz2 / 1024) + ' KB)', sz2 < 360000);
+check('the guide with the glossary still loads in one call (' + Math.round(sz2 / 1024) + ' KB)', sz2 < 380000);   // 360 KB until Drop 23.3 (the DigiTrans account's whole guide; it grows a little with each what-if)
 // ---- Drop 18.1: a slim guide; a topic's text when it is opened
 const gS = ok(api('help.guide', {}, store), 'guide store'), tS = gS.topics.find(t => t.id === 'issue');
 check('the guide carries titles, heads and search words, not the text', tS && !tS.steps && !tS.ifs && tS.heads.steps.length === HELP_TOPICS.find(t => t.id === 'issue').steps.length && typeof tS.words === 'string' && tS.words.length > 20, tS && Object.keys(tS));

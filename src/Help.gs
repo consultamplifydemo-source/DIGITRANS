@@ -2680,7 +2680,8 @@ var HELP_TOPICS = [
       ['Which products use this item', 'With production on, an item that goes into a bill of material shows Used to make: each product, how much of the item it needs for how many made, the waste allowed, and Draft when that bill of material is not approved yet. Tap one to open its bill of material. Check it before you stop buying an item or change it.', []],
       ['Taking the list to Excel', 'Download for Excel (CSV) saves the items, with their GST, rate and stock you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []],
       ['Supplied by', 'The vendors linked to the item, first choice first, with their lead days and minimum order. People who look after vendors add a vendor from the list, move one up with the arrow or remove one, then tap Keep these vendors. When none is linked yet it says so. When your company orders only linked items, purchase orders for this item go only to these vendors.', ['itemForm:vi.move_up', 'itemForm:vi.none_yet']],
-      ['New batch', 'For an item kept by batch, New batch adds a batch to its opening stock: batch number, made on, expiry and quantity.']
+      ['New batch', 'For an item kept by batch, New batch adds a batch to its opening stock: batch number, made on, expiry and quantity.'],
+      ['Raw material, goods for resale or finished goods', 'Pick the Item type on the item: raw material, component, packing, semi-finished, finished goods, goods for resale and more (services have none). Items and Stock have an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale). Goods made in production come into stock as production output, apart from goods received.']
     ],
     rel: ['hsn', 'categories', 'stock_alerts'] },
 
