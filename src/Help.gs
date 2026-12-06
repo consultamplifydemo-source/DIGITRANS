@@ -2624,7 +2624,7 @@ var HELP_TOPICS = [
     rel: ['party', 'vendors'] },
 
   /* ---------------- masters ---------------- */
-  { id: 'party', g: 'masters', tiles: ['party'], icon: 'groups', pages: ['parties', 'partyForm', 'creditGroups'], t: 'Parties (customers and vendors)', flow: 'party',
+  { id: 'party', g: 'masters', tiles: ['party'], icon: 'groups', pages: ['parties', 'partyForm', 'creditGroups', 'kinds'], t: 'Parties (customers and vendors)', flow: 'party',
     kw: 'party trade name legal name customer vendor gst pan address phone email contact credit limit payment days tds msme documents waiver duplicate',
     sum: 'One record for every business you deal with. A party can be a customer, a vendor or both.',
     steps: [
@@ -2649,7 +2649,8 @@ var HELP_TOPICS = [
       ['What each status means: Customer', 'Prospect: not bought yet. Active: can be sold to. Inactive: no new orders; can be archived.'],
       ['What each status means: Party', 'Active: in use. Inactive: no longer in use; kept for the records. Merged: a duplicate set aside; it no longer shows in lists.'],
       ['Settings that change this', 'Settings › general: "Levels that may let business with a party carry on although a document has expired (people with the right to decide it)" decides who may grant Ask to carry on; "Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account" makes the file chips (number matches, differs, not found).'],
-      ['A file says Not read yet or Could not be read', 'The app reads a GST certificate, PAN card or cheque by itself after it is saved; if that did not finish, the file shows Not read yet, and a poor scan shows Could not be read. Tap Read the files again under the documents to read them now. A file that still cannot be read is checked by eye: open it with Retrieve.', ['partyForm:pv.read_again']]
+      ['A file says Not read yet or Could not be read', 'The app reads a GST certificate, PAN card or cheque by itself after it is saved; if that did not finish, the file shows Not read yet, and a poor scan shows Could not be read. Tap Read the files again under the documents to read them now. A file that still cannot be read is checked by eye: open it with Retrieve.', ['partyForm:pv.read_again']],
+      ['Their kind of business is not in the list', 'The kinds of business are a starting list that comes with DigiTrans, not a government one, so add yours. On the party form (or the pop-up that adds a party from an order) tap Add a kind of business under the field, type the name and, if you like, a group (blank puts it under Our own); it is added and picked at once. Parties › Kinds of business lists them all with how many parties have each: add, rename, move to another group, or stop using one (parties that have it keep it). A name already in the list is refused. In an Excel import, a kind not in the list is added by itself when the person importing may add kinds, and the check says which. The Super admin and the Sales manager may add kinds; others through Users › Access.', ['parties:kd.title', 'kinds:kd.rename']]
     ],
     rel: ['verify_parties', 'vendors', 'imports'] },
 

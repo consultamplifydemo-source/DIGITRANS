@@ -1150,7 +1150,7 @@ var PARTY_FILTERS = [['', 'groups', 'filter.all'], ['customer', 'storefront', 'f
 PAGES.parties = function () {
   $('#app').innerHTML = bar(I('party').caption, 'groups', true) + '<main>' + searchBar('pq', 'findType(loadParties)', 'openParty()') +
     '<div class="chips" role="group">' + PARTY_FILTERS.map(function (f) { return '<button class="' + (S.pFilter === f[0] ? 'on' : '') + '" onclick="S.pFilter=\'' + f[0] + '\';PAGES.parties()">' + ms(f[1], 'font-size:20px') + esc(T(f[2], f[0] || 'All')) + '</button>'; }).join('') +
-    '</div>' + (S.me && S.me.creditGroups ? '<button class="btn ghost" onclick="openCreditGroups()">' + ms('account_tree') + esc(T('cg.title', 'Shared credit limits')) + '</button>' : '') +
+    '</div>' + (S.me && S.me.kinds ? '<button class="btn ghost" onclick="openKinds()">' + ms('category') + esc(T('kd.title', 'Kinds of business')) + '</button>' : '') + (S.me && S.me.creditGroups ? '<button class="btn ghost" onclick="openCreditGroups()">' + ms('account_tree') + esc(T('cg.title', 'Shared credit limits')) + '</button>' : '') +
     archToggle('pArch', 'loadParties()') + exportMenuGet('parties', partiesData, null, true) + '<div class="card list" id="plist"><span class="muted">…</span></div></main>';
   loadParties();
 };
@@ -1289,7 +1289,7 @@ PAGES.partyForm = function () {
     fld('p_name', T('co.trade', 'Trade name'), x.name, ro, 'name') +
     fld('p_legal_name', T('co.legal', 'Legal name'), x.legal_name || '', ro, 'legal_name') +
     '<span class="muted">' + esc(T('msg.party_names', 'Trade name: as they are known, shown in lists. Legal name: as on their GST or PAN, printed on documents. Left blank, the trade name is used.')) + '</span>' +
-    selGroups('p_business_category_id', T('field.business', 'Their business'), d.categories, x.business_category_id, 'business_category_id', ro) +
+    selGroups('p_business_category_id', T('field.business', 'Their business'), d.categories, x.business_category_id, 'business_category_id', ro) + (d.can.kind && !ro ? kindAddBtn('p_business_category_id') : '') +
     sel('p_party_type', T('field.legal_form', 'Legal form'), opts(d.partyTypes), x.party_type, 'party_type', ro) + '</div>';
   // address: country first
   html += '<div class="card"><b class="row">' + ms('location_on') + esc(T('field.address', 'Address')) + '</b>' +
@@ -4924,7 +4924,7 @@ function quickParty(role, done) {
     S.qpL = d;
     openModal(I('new').caption + ' · ' + I(role).caption, role === 'vendor' ? 'inventory' : 'storefront',
       fld('qp_name', T('co.trade', 'Trade name'), '', '', 'name') + fld('qp_legal', T('co.legal', 'Legal name'), '', '', 'legal_name') +
-      selGroups('qp_cat', T('field.business', 'Their business'), d.categories, '', 'business_category_id') +
+      selGroups('qp_cat', T('field.business', 'Their business'), d.categories, '', 'business_category_id') + (d.can.kind ? kindAddBtn('qp_cat') : '') +
       sel('qp_type', T('field.legal_form', 'Legal form'), opts(d.partyTypes), 'proprietorship', 'party_type') +
       fld('qp_mobile', T('field.mobile', 'Mobile'), '', ' inputmode="tel"', 'point0') +
       fld('qp_a1', T('field.address', 'Address'), '', '', 'address_line1') + fld('qp_city', T('field.city', 'City'), '', '', 'city') +
@@ -5099,6 +5099,65 @@ function ptAddSave() {
     var key = S.ptSel === 'cu_payment_term_id' ? 'customer' : 'vendor'; S.pf[key].payment_term_id = r.id;
     var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y); toast(T('pt.added', 'Payment term added') + ': ' + r.name, 'event_repeat');
   });
+}
+
+/* ---------------- Drop 23.5: kinds of business the client adds ---------------- */
+function kindGroups(list) { var g = []; (list || []).forEach(function (c) { if (g.indexOf(c.group) < 0) g.push(c.group); }); return g; }
+function kindGroupFld(id, groups, val) {
+  return fld(id, T('kd.group', 'Group'), val || '', ' list="' + id + '_l" placeholder="' + esc(T('kd.own', 'Our own')) + '"', 'kind_group') +
+    '<datalist id="' + id + '_l">' + groups.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>';
+}
+/* Add a kind of business, under the field it fills: a small box opens in place, so nothing typed on the form is lost. */
+function kindAddBtn(selId) {
+  return '<button type="button" class="mini" onclick="kindAddOpen(\'' + selId + '\')">' + ms('add', 'font-size:18px') + esc(T('kd.add', 'Add a kind of business')) + '</button><div id="' + selId + '_kadd"></div>';
+}
+function kindAddOpen(selId) {
+  var box = $('#' + selId + '_kadd'); if (!box) return;
+  if (box.innerHTML) { box.innerHTML = ''; return; }
+  var L = selId === 'qp_cat' ? S.qpL : S.pd;
+  box.innerHTML = '<div class="card">' + fld(selId + '_kn', T('kd.name', 'Kind of business'), '', '', 'kind_name') + kindGroupFld(selId + '_kg', kindGroups(L.categories), '') +
+    '<button type="button" class="btn" onclick="kindAddSave(\'' + selId + '\')">' + ms('add') + esc(T('kd.add', 'Add a kind of business')) + '</button></div>';
+  $('#' + selId + '_kn').focus();
+}
+function kindAddSave(selId) {
+  call('kinds.save', { name: v(selId + '_kn'), group: v(selId + '_kg') }, function (r) {
+    var c = { id: r.id, group: r.group, name: r.name };
+    toast(T('kd.added', 'Kind of business added') + ': ' + r.name, 'category');
+    if (selId === 'qp_cat') {
+      S.qpL.categories.push(c); var lab = $('#qp_cat').closest('label');
+      lab.outerHTML = selGroups('qp_cat', T('field.business', 'Their business'), S.qpL.categories, r.id, 'business_category_id');
+      $('#qp_cat_kadd').innerHTML = ''; return;
+    }
+    pfCollect(); S.pd.categories.push(c); S.pf.business_category_id = r.id;
+    var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y);
+  });
+}
+/* Parties › Kinds of business: the starter list and the client's own, by group; add, rename, move, stop using */
+function openKinds() { call('kinds.list', {}, function (d) { S.kd = d; go('kinds'); }); }
+PAGES.kinds = function () {
+  var d = S.kd, groups = d.groups.map(function (g) { return g.name; });
+  $('#app').innerHTML = bar(T('kd.title', 'Kinds of business'), 'category', true) + '<main><p class="muted">' + esc(T('kd.note', 'The kind of business each party runs. DigiTrans starts you with a list; add your own, rename them or stop using one.')) + '</p>' +
+    (d.canAdd ? '<div class="card">' + fld('kd_name', T('kd.name', 'Kind of business'), '', '', 'kind_name') + kindGroupFld('kd_group', groups, '') +
+      '<button class="btn" onclick="kindNew()">' + ms('add') + esc(T('kd.add', 'Add a kind of business')) + '</button></div>' : '') +
+    d.groups.map(function (g) {
+      return '<div class="card list"><b>' + esc(g.name) + '</b>' + g.kinds.map(function (k) {
+        return '<div class="item"><span class="grow">' + esc(k.name) + (k.active ? '' : ' <span class="chip">' + esc(T('kd.stopped', 'Not in use')) + '</span>') +
+          '<br><span class="muted">' + esc(T('kd.parties', 'Parties')) + ': ' + k.parties + '</span></span>' +
+          (d.canEdit ? '<button class="iconbtn" aria-label="' + esc(T('kd.rename', 'Rename')) + '" title="' + esc(T('kd.rename', 'Rename')) + '" onclick="kindEdit(\'' + k.id + '\',\'name\')">' + ms('edit') + '</button>' +
+            '<button class="iconbtn" aria-label="' + esc(T('kd.move', 'Move to another group')) + '" title="' + esc(T('kd.move', 'Move to another group')) + '" onclick="kindEdit(\'' + k.id + '\',\'group\')">' + ms('drive_file_move') + '</button>' +
+            '<button class="iconbtn" aria-label="' + esc(k.active ? T('kd.stop', 'Stop using') : T('kd.use', 'Use again')) + '" title="' + esc(k.active ? T('kd.stop', 'Stop using') : T('kd.use', 'Use again')) + '" onclick="kindEdit(\'' + k.id + '\',\'active\')">' + ms(k.active ? 'block' : 'check_circle') + '</button>' : '') + '</div>';
+      }).join('') + '</div>';
+    }).join('') + '</main>';
+};
+function kindFind(id) { var r = null; S.kd.groups.forEach(function (g) { g.kinds.forEach(function (k) { if (k.id === id) r = { kind: k, group: g.name }; }); }); return r; }
+function kindNew() { call('kinds.save', { name: v('kd_name'), group: v('kd_group') }, function (r) { toast(T('kd.added', 'Kind of business added') + ': ' + r.name, 'category'); openKinds(); }); }
+function kindEdit(id, what) {
+  var f = kindFind(id); if (!f) return;
+  var p = { id: id };
+  if (what === 'name') { var n = ask(T('kd.rename', 'Rename'), f.kind.name); if (n === null || n === f.kind.name) return; p.name = n; }
+  else if (what === 'group') { var g = ask(T('kd.move', 'Move to another group') + ' (' + S.kd.groups.map(function (x) { return x.name; }).join(', ') + ')', f.group); if (g === null || g === f.group) return; p.group = g; }
+  else p.active = !f.kind.active;
+  call('kinds.save', p, function () { openKinds(); });
 }
 
 /* ---------------- Drop 17.4: contact people of a party ---------------- */

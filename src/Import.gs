@@ -397,7 +397,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
   spec.cols.forEach(function (c) {
     if (c[2] && !dtCell_(r[c[0]]) && !(later && own.indexOf(c[0]) >= 0)) errs.push({ field: c[0], message: c[1] + ': fill this' });
     var te = dtImportTypeErr_(dtImportType_(kind, c[0]), r[c[0]]); if (te) errs.push({ field: c[0], message: c[1] + ': "' + dtCell_(r[c[0]]) + '" is not ' + te });
-    if (c[3] && dtCell_(r[c[0]]) && c[0] !== 'state' && c[0] !== 'parent' && c[0] !== 'location' && c[0] !== 'department' && c[0] !== 'payment_terms' && c[0] !== 'work_rule' && c[0] !== 'shift' && c[0] !== 'shared_credit_limit' && c[0] !== 'tds_code' && c[0] !== 'blood_group' && c[0] !== 'role' && c[3].map(function (x) { return String(x).toLowerCase(); }).indexOf(dtCell_(r[c[0]]).toLowerCase()) < 0)
+    if (c[3] && dtCell_(r[c[0]]) && c[0] !== 'state' && !(c[0] === 'business_category' && user.can('mdm.business_category.create')) && c[0] !== 'parent' && c[0] !== 'location' && c[0] !== 'department' && c[0] !== 'payment_terms' && c[0] !== 'work_rule' && c[0] !== 'shift' && c[0] !== 'shared_credit_limit' && c[0] !== 'tds_code' && c[0] !== 'blood_group' && c[0] !== 'role' && c[3].map(function (x) { return String(x).toLowerCase(); }).indexOf(dtCell_(r[c[0]]).toLowerCase()) < 0)
       errs.push({ field: c[0], message: c[1] + ': "' + dtCell_(r[c[0]]) + '" is not one of the choices' });
   });
   var lc = function (k) { return dtCell_(r[k]).toLowerCase(); };
@@ -426,8 +426,18 @@ function dtImportPrepare_(kind, r, user, ctx) {
       Object.assign(body.customer, { salesperson_employee_id: sp ? sp.id : '', price_list_id: plist ? plist.id : '' }, agp ? { agent_party_id: agp.party_id } : {}, msl ? { min_shelf_life_pct: Number(msl) } : {});
     }
     dtImportPartyMore_(r, user, body, errs, kind);   // Drop 17.8: contact people, bank account, Accounts' fields
-    if (dtCell_(r.business_category) && !bc) errs.push({ field: 'business_category', message: 'Kind of business: "' + dtCell_(r.business_category) + '" is not in the list' });
-    return { errs: errs, run: function () { var x = apiPartySave_(body, user); if (x && x.duplicates) throw new DtError('invalid', 'invalid', [{ field: 'name', message: 'A party with this name, phone or GSTIN already exists: ' + x.duplicates.map(function (d) { return d.name; }).join(', ') }]); return x; } };
+    // Drop 23.5: a kind of business not in the list is added when the importer may add kinds (once, however it is spelt in capitals)
+    var newKind = dtCell_(r.business_category) && !bc && user.can('mdm.business_category.create') ? dtCell_(r.business_category).replace(/\s+/g, ' ') : '';
+    if (newKind && !dtKindSame_(newKind)) { ctx.newKinds = ctx.newKinds || {}; if (!ctx.newKinds[dtKindKey_(newKind)]) ctx.newKinds[dtKindKey_(newKind)] = newKind; }
+    if (dtCell_(r.business_category) && !bc && !newKind) errs.push({ field: 'business_category', message: 'Kind of business: "' + dtCell_(r.business_category) + '" is not in the list' });
+    return { errs: errs, run: function () {
+      if (newKind) {
+        var have = dtKindSame_(newKind);
+        if (have) body.business_category_id = have.id;
+        else if (Tx._dry) body.business_category_id = (Store.find('mdm.business_category', function (b) { return dtBool_(b.is_active); })[0] || {}).id;   // checking only: the kind is added when the row is imported
+        else { body.business_category_id = apiKindSave_({ name: newKind, group: KIND_OWN_GROUP_ }, user).id; }
+      }
+      var x = apiPartySave_(body, user); if (x && x.duplicates) throw new DtError('invalid', 'invalid', [{ field: 'name', message: 'A party with this name, phone or GSTIN already exists: ' + x.duplicates.map(function (d) { return d.name; }).join(', ') }]); return x; } };
   }
   if (kind === 'items') {
     var cat = dtByName_(Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }), r.category);
@@ -742,6 +752,8 @@ function apiImportRows_(p, user, check) {
     if (errs && errs.length) out.push({ row: g.firstRow, errors: errs.map(function (e) { return { field: e.field || '', message: g.name + ': ' + e.message }; }) });
     else okCount += g.rows.length;
   });
+  var nk = Object.keys(ctx.newKinds || {}).map(function (k) { return ctx.newKinds[k]; });   // Drop 23.5
+  if (nk.length && typeof dtNote_ === 'function') dtNote_((check ? 'Kinds of business to be added (group ' + KIND_OWN_GROUP_ + '): ' : 'Kinds of business added (group ' + KIND_OWN_GROUP_ + '): ') + nk.join(', '));
   var res = { rows: rows.length, ok: okCount, failed: rows.length - okCount, errors: out.sort(function (a, b) { return a.row - b.row; }), checked: !!check };
   if (!check) {
     Tx.run('import_log', user, function (tx) {

@@ -7,6 +7,8 @@ var MASTER_ACTIONS = {
   'parties.check': { p: 'mdm.party.create', fn: apiPartyCheck_ },
   'parties.save': { p: 'mdm.party.view', fn: function (p, u) { p._askSame = true; return apiPartySave_(p, u); } },   // Drop 19.46: the screen is asked about a party with the same name        // finer checks inside: party, customer, vendor and finance rights
   'parties.verify': { p: 'mdm.party.verify', fn: apiPartyVerify_ },
+  'kinds.list': { p: 'mdm.party.view', fn: function (p, u) { return apiKindsList_(p, u); } },   // Drop 23.5: kinds of business the client adds
+  'kinds.save': { any: ['mdm.business_category.create', 'mdm.business_category.edit'], fn: function (p, u) { return apiKindSave_(p, u); } },
   'items.list': { p: 'mdm.item.view', fn: apiItems_ },
   'items.reprice': { any: ['mdm.price_list_item.create', 'mdm.price_list_item.edit'], fn: function (p, u) { return apiItemsReprice_(p, u); } },
   'items.get': { p: 'mdm.item.view', fn: apiItemGet_ },
@@ -100,7 +102,8 @@ function dtPartyLookups_(user) {
       vendor: mods.C4 !== false && (user.can('mdm.vendor.create') || user.can('mdm.vendor.edit')),
       customerModule: mods.C3 !== false, vendorModule: mods.C4 !== false,
       party: user.can('mdm.party.edit'), create: user.can('mdm.party.create'), contacts: user.can('mdm.party.contacts'),
-      credit: user.can('mdm.customer.credit.edit'), vendorAccounts: user.can('mdm.vendor.accounts.edit'), verify: user.can('mdm.party.verify'), term: user.can('mdm.payment_term.create')
+      credit: user.can('mdm.customer.credit.edit'), vendorAccounts: user.can('mdm.vendor.accounts.edit'), verify: user.can('mdm.party.verify'), term: user.can('mdm.payment_term.create'),
+      kind: user.can('mdm.business_category.create')   // Drop 23.5: Add a kind of business beside the field
     }
   };
 }
@@ -145,6 +148,60 @@ function apiPartyGet_(p, user) {
     out.party.canBanks = user.can('mdm.party.edit'); out.party.checklist = Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist');
   }
   return out;
+}
+
+/* ---------------- Drop 23.5: kinds of business the client adds ----------------
+ * The starter list (BUSINESS_CATEGORIES_ in Seed.gs) is DigiTrans's own, not a government classification, so the client may add
+ * to it, rename, regroup and stop using kinds. The list is shared by the group's companies (Store.SHARED). */
+var KIND_OWN_GROUP_ = 'Our own';
+function dtKindKey_(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9ऀ-ൿ]+/g, ''); }
+function dtKindSame_(name, exceptId) {
+  var k = dtKindKey_(name); if (!k) return null;
+  return Store.find('mdm.business_category', function (b) { return b.id !== exceptId && dtKindKey_(b.name) === k; })[0] || null;
+}
+/** The sort order for a kind placed in a group: after the group's last kind; a new group after every other group. */
+function dtKindSort_(group, exceptId) {
+  var all = Store.find('mdm.business_category', function (b) { return b.id !== exceptId; }), mine = all.filter(function (b) { return b.group_name === group; });
+  if (mine.length) return Math.max.apply(null, mine.map(function (b) { return Number(b.sort_order) || 0; })) + 1;
+  var top = Math.max.apply(null, [0].concat(all.map(function (b) { return Number(b.sort_order) || 0; })));
+  return (Math.floor(top / 100) + 1) * 100;
+}
+function apiKindsList_(p, user) {
+  var used = {}; Store.find('mdm.party', function (x) { return x.company_id === user.companyId; }).forEach(function (x) { if (x.business_category_id) used[x.business_category_id] = (used[x.business_category_id] || 0) + 1; });
+  var groups = [], by = {};
+  Store.all('mdm.business_category').slice().sort(function (a, b) { return (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0); }).forEach(function (b) {
+    if (!by[b.group_name]) { by[b.group_name] = { name: b.group_name, kinds: [] }; groups.push(by[b.group_name]); }
+    by[b.group_name].kinds.push({ id: b.id, name: b.name, active: dtBool_(b.is_active), parties: used[b.id] || 0 });
+  });
+  return { groups: groups, canAdd: user.can('mdm.business_category.create'), canEdit: user.can('mdm.business_category.edit'), ownGroup: KIND_OWN_GROUP_ };
+}
+/** kinds.save {id?, name?, group?, active?}: add a kind (name, group; blank group = Our own) or change one (rename, move, stop or use again). */
+function apiKindSave_(p, user) {
+  var before = p.id ? Store.get('mdm.business_category', p.id) : null;
+  if (p.id && !before) throw new DtError('not_found', 'Not found');
+  if (!user.can(before ? 'mdm.business_category.edit' : 'mdm.business_category.create')) throw new DtError('no_access', 'msg.no_access');
+  var name = p.name === undefined && before ? before.name : String(p.name || '').replace(/\s+/g, ' ').trim();
+  var group = p.group === undefined && before ? before.group_name : String(p.group || '').replace(/\s+/g, ' ').trim() || KIND_OWN_GROUP_;
+  var errs = [];
+  if (!name) errs.push({ field: 'kind_name', message: 'msg.required' });
+  else if (name.length > 80) errs.push({ field: 'kind_name', message: 'At most 80 characters' });
+  var same = name && dtKindSame_(name, before && before.id);
+  if (same) errs.push({ field: 'kind_name', message: 'This kind of business is already there: ' + same.name + ' (' + same.group_name + ')' });
+  if (group.length > 60) errs.push({ field: 'kind_group', message: 'At most 60 characters' });
+  if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var row;
+  Tx.run(before ? 'kind_edit' : 'kind_add', user, function (tx) {
+    if (!before) {
+      row = tx.insert('mdm.business_category', { group_name: group, name: name, sort_order: dtKindSort_(group), is_active: true });
+      tx.log('mdm.business_category', row.id, 'insert', 'Kind of business added: ' + name + ' (' + group + ')');
+      return;
+    }
+    var ch = { name: name, group_name: group };
+    if (group !== before.group_name) ch.sort_order = dtKindSort_(group, before.id);
+    if (p.active !== undefined) ch.is_active = !!p.active;
+    row = tx.update('mdm.business_category', before.id, ch);
+  });
+  return { id: row.id, name: row.name, group: row.group_name, active: dtBool_(row.is_active) };
 }
 
 /** Parties that may be the same: same GSTIN, PAN, phone (+international form) or email. */
