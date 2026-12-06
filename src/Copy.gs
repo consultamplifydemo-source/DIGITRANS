@@ -153,6 +153,24 @@ function dtCopyRecords_(files, cfg) {
 
 /* ---------------------------------------------------------------- in the copy */
 /** Run once, from the editor, in the COPY's script. It refuses in the system it was copied from. */
+/** A new system in its own Google account: the owner runs it once from the editor, the script sitting in a folder DigiTrans › <code>
+ *  with nothing in it yet. It makes the folders and an empty <code>_config, then setupAll builds the rest from the seeds. */
+function startFresh() {
+  var props = dtProps_(), me = DriveApp.getFileById(ScriptApp.getScriptId()), ps = me.getParents(), folder = ps.hasNext() ? ps.next() : null, up = folder ? folder.getParents() : null, code = folder ? folder.getName() : '';
+  if (!folder || !up.hasNext() || up.next().getName() !== DT.ROOT_PATH[0]) throw new Error('startFresh needs this script in its own folder DigiTrans › <code>.');
+  if (code === DT.CLIENT) throw new Error('startFresh is for a new system only, never the demo.');
+  if (!/^[a-z][a-z0-9]{1,15}$/.test(code)) throw new Error('The folder name is the client code: small letters and digits, starting with a letter (2 to 16).');
+  if (props.getProperty('CLIENT_CODE') || props.getProperty('CONFIG_ID')) throw new Error('This system was started already: run setupAll if it did not finish.');
+  var sub = function (name) { var it = folder.getFoldersByName(name); return it.hasNext() ? it.next() : folder.createFolder(name); };
+  var cfgIt = folder.getFoldersByName('config');
+  if (cfgIt.hasNext() && dtFindSheetFile_(cfgIt.next(), code + '_config')) throw new Error('This folder holds a copy of a system already: run startCopy instead.');
+  var cfgFolder = sub('config'); ['data', 'documents', 'backup'].forEach(sub);
+  DriveApp.getFileById(SpreadsheetApp.create(code + '_config').getId()).moveTo(cfgFolder);
+  ['CONFIG_ID', 'ROOT_ID', 'DOCS_FOLDER_ID', 'BACKUP_FOLDER_ID', 'DD_VERSION', 'SETUP_TABS', 'SETUP_DONE_AT', 'ENC_KEY', 'ALLOW_SCENARIOS', 'ALLOW_RESET', 'COPY_KIND'].forEach(function (k) { props.setProperty(k, ''); });
+  props.setProperty('CLIENT_CODE', code); DT_CLIENT_ = null;
+  return setupAll();
+}
+
 function startCopy() {
   var props = dtProps_(), me = DriveApp.getFileById(ScriptApp.getScriptId()), ps = me.getParents(), folder = ps.hasNext() ? ps.next() : null, up = folder ? folder.getParents() : null, code = folder ? folder.getName() : '';
   if (!folder || !up.hasNext() || up.next().getName() !== DT.ROOT_PATH[0] || code === DT.CLIENT) throw new Error('startCopy is for a copy only: this script must be in its own folder DigiTrans › <code>.');
