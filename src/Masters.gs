@@ -291,7 +291,13 @@ function apiPartySave_(p, user) {
   if (!before && !p.linkPartyId && !p.ignoreDuplicates) {
     var dups = apiPartyCheck_({ gstin: gst, pan: pan, e164: points.map(function (x) { return x.e164; }).concat(liveCt.filter(function (k) { return k.mobile; }).map(function (k) { return k.mobile.e164; })),
       emails: points.filter(function (x) { return x.channel === 'email'; }).map(function (x) { return x.value; }).concat(liveCt.filter(function (k) { return k.email; }).map(function (k) { return k.email; })) }, user);
-    if (dups.length) return { duplicates: dups };
+    // Drop 23.4: only the GST number makes a party unique. A match by PAN, phone or e-mail with a party that carries another GST number
+    // is a separate GST registration (one business in several states, a proprietor's other business): saved; a company or firm is warned
+    var apart = dups.filter(function (d) { return d.why !== 'gstin' && gst && d.gstin && d.gstin !== gst; });
+    if (apart.length < dups.length) return { duplicates: dups.filter(function (d) { return apart.indexOf(d) < 0; }) };
+    if (apart.length && ['individual', 'proprietorship'].indexOf(p.party_type || 'proprietorship') < 0)
+      if (typeof dtNote_ === 'function') dtNote_(String(p.name || '').trim() + ': shares its ' + (apart.some(function (d) { return d.why === 'pan'; }) ? 'PAN' : 'phone or e-mail') + ' with ' +
+        apart.map(function (d) { return d.name + ' (GSTIN ' + d.gstin + ')'; }).join(', ') + '. Saved as a separate party for its own GST number: check it is not the same one.');
     // Drop 19.46: from the screen, a new party named like one there (trade or legal name, letters and digits, any case) is asked about too
     if (p._askSame && String(p.name || '').trim()) {
       var nm46 = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9ऀ-ൿ]+/g, ''); }, w46 = [nm46(p.name), nm46(p.legal_name)].filter(Boolean);
