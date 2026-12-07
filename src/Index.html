@@ -796,7 +796,7 @@ function drawModules() {
   var html = bar(I('switches').caption, 'toggle_on', true) + '<main>' +
     (!d.canSwitch ? '<div class="banner">' + ms('info', 'font-size:28px') + '<span>' + esc(T('msg.modules_by_digitrans', 'Modules are switched on by DigiTrans after a study of your workflow.')) + '</span></div>' : '') +
     ptCard(d) +
-    '<div class="card"><div class="row">' + ms('storefront') + '<span class="grow"><b>Profiles</b><br><span class="muted">' + esc(d.profiles.join(', ')) + '</span></span></div></div>';
+    pfCard(d);
   groups.forEach(function (g) {
     var items = d.modules.filter(function (m) { return m.kind === g[0]; });
     if (!items.length) return;
@@ -820,6 +820,45 @@ function drawModules() {
       '<button class="btn" id="modApply" onclick="applyModules()">' + ms('sync') + esc(T('action.update', 'Update')) + '</button></div>';
   }
   $('#app').innerHTML = html;
+}
+/* Drop 23.6: the business profile. Everyone sees its name; DigiTrans picks another (with a reason) and can mark the modules it suggests. */
+function pfName(c) { return c ? T('prof.' + c, c) : '—'; }
+function pfCard(d) {
+  var cur = d.profile || '', html = '<div class="card" id="pfCard"><div class="row">' + ms('storefront') + '<span class="grow"><b>' + esc(T('pf.title', 'Business profile')) + '</b><br><span class="muted">' +
+    esc(pfName(cur)) + (cur ? ' · ' + esc(T('profg.' + cur.charAt(0), '')) : '') + '</span></span></div>';
+  if (!d.canSwitch || !d.profileList) return html + '</div>';
+  var pick = S.pfCode || cur, groups = {};
+  d.profileList.forEach(function (x) { (groups[x.code.charAt(0)] = groups[x.code.charAt(0)] || []).push(x.code); });
+  html += '<p class="muted">' + esc(T('pf.note', 'The profile names your business and suggests its modules; switching modules is a separate step.')) + '</p>' +
+    '<label class="f">' + esc(T('pf.pick', 'Profile')) + '<select id="pf_code" onchange="S.pfCode=this.value;var y=window.scrollY;drawModules();window.scrollTo(0,y);needsArm()">' +
+    'MTRSP'.split('').filter(function (g) { return groups[g]; }).map(function (g) {
+      return '<optgroup label="' + esc(T('profg.' + g, g)) + '">' + groups[g].map(function (c) { return '<option value="' + c + '"' + (c === pick ? ' selected' : '') + '>' + esc(pfName(c)) + '</option>'; }).join('') + '</optgroup>';
+    }).join('') + '</select></label>';
+  if (pick !== cur) html += '<label class="f">' + esc(T('pf.reason', 'Why is the profile changing?')) + '<input id="pf_reason" value="' + esc(S.pfReason || '') + '" oninput="S.pfReason=this.value"></label>';
+  html += '<div class="row wrap" style="gap:8px">' +
+    (pick !== cur ? '<button class="btn grow" id="pfSave" data-needs="pf_reason" onclick="pfSave()">' + ms('storefront') + esc(T('pf.change', 'Change the profile')) + '</button>' : '') +
+    '<button class="btn ghost grow" id="pfUse" onclick="pfUse()">' + ms('checklist') + esc(T('pf.use', "Use this profile's modules")) + '</button></div>';
+  return html + '</div>';
+}
+function pfSave() {
+  var code = S.pfCode || S.mod.profile, reason = String(($('#pf_reason') || {}).value || '').trim();
+  if (!reason) { showErrors([{ field: 'pf_reason', message: 'msg.required' }]); return; }
+  call('profile.set', { code: code, reason: reason }, function (d) {
+    S.mod = d; S.pfCode = null; S.pfReason = ''; drawModules(); toast(T('pf.done', 'Profile changed') + ': ' + pfName(d.profile));
+  });
+}
+/* Marks, as pending module changes, what differs from the picked profile's modules; nothing is saved until Update. */
+function pfUse() {
+  var d = S.mod, code = S.pfCode || d.profile, prof = (d.profileList || []).filter(function (x) { return x.code === code; })[0];
+  if (!prof) return;
+  var want = {}; prof.modules.forEach(function (c) { want[c] = true; });
+  var pend = {};
+  d.modules.forEach(function (m) { if (!m.mandatory && !!want[m.code] !== !!m.on) pend[m.code] = !!want[m.code]; });
+  S.modPend = pend;
+  var n = Object.keys(pend).length;
+  drawModules(); needsArm();
+  if (!n) toast(T('pf.same', 'Your modules already match this profile'), 'info');
+  else { toast(T('pf.use_hint', 'Marked below: check them, then Update')); var b = $('#modbar'); if (b) b.scrollIntoView({ block: 'end' }); }
 }
 /* Ticking only marks the change; nothing is saved until Update. */
 function tickModule(code) {

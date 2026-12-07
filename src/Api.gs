@@ -202,6 +202,7 @@ var ACTIONS = {
   'modules.list': { p: 'cfg.module_switch.view', fn: apiModules_ },
   'modules.switch': { p: 'cfg.module_switch.switch', fn: apiModuleSwitch_ },
   'modules.apply': { p: 'cfg.module_switch.switch', fn: apiModuleApply_ },
+  'profile.set': { p: 'cfg.module_switch.switch', fn: apiProfileSet_ },   // Drop 23.6
   'parts.apply': { p: 'cfg.module_switch.view', fn: apiPartsApply_ },   // Drop 22: DigiTrans only, checked inside
   'users.list': { p: 'mdm.user.view', fn: apiUsers_ },
   'users.save': { p: 'mdm.user.edit', fn: apiUserSave_ },
@@ -475,7 +476,12 @@ function apiModules_(p, user) {
   var cat = Store.all('cfg.module');
   var sw = {}; Store.find('cfg.module_switch', function (r) { return r.company_id === user.companyId; }).forEach(function (r) { sw[r.module_code] = r; });
   var profiles = Store.find('mdm.company_profile', function (r) { return r.company_id === user.companyId; }).map(function (r) { return r.profile_code; });
-  return { profiles: profiles, modules: cat.map(function (m) {
+  // Drop 23.6: the primary profile; DigiTrans also gets every profile with its default modules
+  var prim = Store.find('mdm.company_profile', function (r) { return r.company_id === user.companyId && dtBool_(r.is_primary); })[0];
+  var plist = null;
+  if (user.isDigiTrans) { var by = {}; Store.all('cfg.profile_module').forEach(function (r) { (by[r.profile_code] = by[r.profile_code] || []).push(r.module_code); });
+    plist = Object.keys(by).sort(dtProfileSort_).map(function (c) { return { code: c, modules: by[c] }; }); }
+  return { profile: prim ? prim.profile_code : (profiles[0] || ''), profileList: plist, profiles: profiles, modules: cat.map(function (m) {
     var s = sw[m.code] || {};
     return { code: m.code, name: m.name, kind: m.kind, mandatory: dtBool_(m.mandatory), dependsOn: JSON.parse(m.depends_on || '[]'),
       on: dtBool_(s.is_on) || dtBool_(m.mandatory), id: s.id, version: s.version };
@@ -484,6 +490,33 @@ function apiModules_(p, user) {
   // Drop 22: the company's product and parts (the client sees them read-only; only DigiTrans changes them)
   parts: (function (off) { return PARTS_.map(function (x) { return { code: x.code, on: !off[x.code] }; }); })(dtPartsOff_(user.companyId)),
   product: String(Config.setting(user.companyId, 'product.code', '') || 'full'), products: PRODUCTS_, canParts: !!user.isDigiTrans };
+}
+
+/** Drop 23.6: profiles in the dictionary's order (production, trade, retail, services, platform), then by number. */
+function dtProfileSort_(a, b) {
+  var g = 'MTRSP', d = g.indexOf(a.charAt(0)) - g.indexOf(b.charAt(0));
+  return d || (parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10));
+}
+/** Drop 23.6: p {code, reason}. DigiTrans changes the company's business profile. It only names the business and gives the modules
+ *  suggested for it (the page marks them, DigiTrans checks them and presses Update); no module is switched here. */
+function apiProfileSet_(p, user) {
+  if (!user.isDigiTrans) throw new DtError('no_access', 'msg.no_access');
+  var code = String(p.code || '').trim().toUpperCase(), reason = String(p.reason || '').trim();
+  var known = {}; Store.all('cfg.profile_module').forEach(function (r) { known[r.profile_code] = true; });
+  if (!known[code]) throw new DtError('invalid', 'invalid', [{ field: 'pf_code', message: 'Unknown profile ' + code }]);
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'pf_reason', message: 'msg.required' }]);
+  var rows = Store.find('mdm.company_profile', function (r) { return r.company_id === user.companyId; });
+  var prim = rows.filter(function (r) { return dtBool_(r.is_primary); })[0] || rows[0], same = rows.filter(function (r) { return r.profile_code === code; })[0];
+  if (prim && prim.profile_code === code && dtBool_(prim.is_primary)) throw new DtError('invalid', 'Nothing to change');
+  var was = prim ? prim.profile_code : '';
+  Tx.run('profile_set', user, function (tx) {
+    var id;
+    if (same) { tx.update('mdm.company_profile', same.id, { is_primary: true }); if (prim && prim.id !== same.id) tx.update('mdm.company_profile', prim.id, { is_primary: false }); id = same.id; }
+    else if (prim) { tx.update('mdm.company_profile', prim.id, { profile_code: code, is_primary: true, active_from: new Date() }); id = prim.id; }
+    else id = tx.insert('mdm.company_profile', { profile_code: code, is_primary: true, active_from: new Date() }).id;
+    tx.log('mdm.company_profile', id, 'switch', 'Profile ' + (was ? was + ' → ' : '') + code + ': ' + reason);
+  });
+  return apiModules_({}, user);
 }
 
 /** Drop 22: the product whose parts are exactly these (on), else custom. */
