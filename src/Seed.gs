@@ -1111,6 +1111,23 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
       keep64 = all64.filter(function (c) { return c !== 'receiving' && c !== 'onhand'; });
     if (keep64.length !== all64.length) { upd('cfg', 'settings', x, { value: keep64.length ? keep64.join(',') : 'none' }); log.push('Purchase desk: receiving and stock on hand switched on'); }
   });
+  // 65. Drop 23.9: no designation twice. A job role's switched-off designation (JR-) beside an active designation of the same name in the
+  //     same department (made on the screen before 23.9 skipped switched-off ones) is retired, when no position, KRA, review, workforce
+  //     plan or training programme uses it; designations that reported to it report to the active one. One in use is left as it is.
+  var des65 = tab('mdm', 'designation').rows.filter(function (d) { return !d.deleted_at; }), used65 = {};
+  var use65 = function (schema, name, col, many) {
+    try { tab(schema, name).rows.forEach(function (r) { if (r.deleted_at) return; if (many) String(r[col] || '').split(/[,\s"\[\]]+/).forEach(function (v) { if (v) used65[v] = true; }); else if (r[col]) used65[r[col]] = true; }); } catch (e) {}
+  };
+  use65('mdm', 'position', 'designation_id'); use65('mdm', 'designation_kra', 'designation_id'); use65('hr', 'review', 'designation_id');
+  use65('hr', 'workforce_plan_line', 'designation_id'); use65('hr', 'training_program', 'designation_ids', true);
+  des65.forEach(function (d) {
+    if (d.status !== 'inactive' || !/^JR-/.test(String(d.code || '')) || used65[d.id]) return;
+    var on65 = des65.filter(function (x) { return x.id !== d.id && !x.deleted_at && x.status === 'active' && x.company_id === d.company_id && x.department_code === d.department_code && String(x.title).toLowerCase() === String(d.title).toLowerCase(); })[0];
+    if (!on65) return;
+    des65.forEach(function (x) { if (x.id !== d.id && !x.deleted_at && x.reports_to_designation_id === d.id) { upd('mdm', 'designation', x, { reports_to_designation_id: on65.id }); x.reports_to_designation_id = on65.id; } });
+    upd('mdm', 'designation', d, { deleted_at: new Date() }); d.deleted_at = new Date();
+    log.push('Designation ' + d.title + ': the switched-off job designation ' + d.code + ' retired, the one in use kept');
+  });
 }
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [

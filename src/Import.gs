@@ -303,7 +303,8 @@ function dtOpenPoSave_(user, g) {
 }
 function dtByName_(rows, name, field) {
   var n = dtCell_(name).toLowerCase(); if (!n) return null;
-  return rows.filter(function (r) { return String(r[field || 'name'] || '').trim().toLowerCase() === n; })[0] || null;
+  var hits = rows.filter(function (r) { return String(r[field || 'name'] || '').trim().toLowerCase() === n; });
+  return hits.filter(function (r) { return r.status !== 'inactive'; })[0] || hits[0] || null;   // Drop 23.9: the one that is on first
 }
 function dtStateCell_(v) {
   var s = dtCell_(v); if (!s) return '';

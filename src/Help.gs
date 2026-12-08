@@ -2780,7 +2780,8 @@ var HELP_TOPICS = [
       ['Adding a Director or anyone above the top', 'Add the designation first (under Designations; its role may need the Super admin), then New position for it and tick Put it at the top of the chart: the position at the top now will report to it, and so does the usual line of its designation. Only the Owner or GM sees the tick box. A designation with no position is not on the chart, only under Structure.', ['orgChart:oc.put_on_top']],
       ['Hide job-role designations that are off', 'On Designations, the designations of job roles that are switched off are kept out of the way; Show and Hide job-role designations that are off brings them in or out.'],
       ['Approve a new position', 'A position HR adds or abolishes waits for the owner or GM, who see the approve button on it in the chart; until then it shows as waiting.'],
-      ['What each status means: Position', 'Draft: waiting for the owner or GM. Open: can be filled. Frozen: kept, but not to be filled now. Abolished: no longer on the chart.']
+      ['What each status means: Position', 'Draft: waiting for the owner or GM. Open: can be filled. Frozen: kept, but not to be filled now. Abolished: no longer on the chart.'],
+      ['A designation of that name is switched off', 'A new designation named like a switched-off one in the same department (often the designation of a job role that is off) does not make a second one: that one is switched on and becomes your own, with what you typed, and a message says so. While a designation of that name is on, a second one in the department is refused; another department may use the same name.']
     ],
     rel: ['employees', 'work_sites'] },
 

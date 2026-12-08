@@ -185,6 +185,11 @@ function apiDesignationSave_(p, user) {
   if (!Store.find('mdm.department', function (d) { return d.code === p.dept; }).length) errs.push({ field: 'department_code', message: 'Pick the department' });
   if (['L1', 'L2', 'L3', 'L4'].indexOf(p.level) < 0) errs.push({ field: 'authority_level', message: 'Pick the level' });
   var others = Store.find('mdm.designation', function (d) { return d.company_id === user.companyId && d.id !== p.id; });
+  // Drop 23.9: a new designation named like a switched-off one in the department (a job role's JR- designation, seeded off, or the
+  // company's own) takes that row: switched on, the company's own (no JR- code), with what was typed. Never two of one name.
+  var twin = p.id ? null : others.filter(function (d) { return d.status === 'inactive' && d.department_code === p.dept && String(d.title).toLowerCase() === title.toLowerCase(); })
+    .sort(function (a, b) { return (/^JR-/.test(String(a.code || '')) ? 1 : 0) - (/^JR-/.test(String(b.code || '')) ? 1 : 0); })[0] || null;
+  if (twin) others = others.filter(function (d) { return d.id !== twin.id; });
   if (code && others.some(function (d) { return String(d.code || '').toUpperCase() === code; })) errs.push({ field: 'code', message: 'Another designation has this code' });
   if (others.some(function (d) { return String(d.title).toLowerCase() === title.toLowerCase() && d.department_code === p.dept && d.status !== 'inactive'; })) errs.push({ field: 'title', message: 'This designation already exists in the department' });
   if (p.reportsTo) {   // no loops in the usual line
@@ -201,6 +206,11 @@ function apiDesignationSave_(p, user) {
   var out = {};
   Tx.run('designation_save', user, function (tx) {
     if (p.id) { tx.update('mdm.designation', p.id, row, p.version); out.id = p.id; }
+    else if (twin) {
+      tx.update('mdm.designation', twin.id, row, twin.version); out.id = twin.id;
+      tx.log('mdm.designation', twin.id, 'update', 'Used the switched-off designation ' + twin.title + (twin.code ? ' (' + twin.code + ')' : '') + ': switched on, not made twice');
+      if (typeof dtNote_ === 'function') dtNote_((typeof dtCapFirst_ === 'function' ? dtCapFirst_(title) : title) + ': a switched-off designation of this name was there, so it was switched on instead of making a second one.');
+    }
     else out.id = tx.insert('mdm.designation', row).id;
     if (p.id && row.title !== (Store.get('mdm.designation', p.id) || {}).title) tx.log('mdm.designation', p.id, 'update', 'Renamed: every holder now shows ' + title);
   });
