@@ -21,7 +21,7 @@ const codes = PARTS_.map(p => p.code);
 check('part codes in order', codes.join(',') === 'desk,receiving,bills,stores,onhand,sales,accounts,people,work,ops', codes);
 check('every product part exists', Object.keys(PRODUCTS_).every(k => PRODUCTS_[k].every(c => codes.indexOf(c) >= 0)));
 check('PRODUCTS_.full holds every part', PRODUCTS_.full.length === codes.length && codes.every(c => PRODUCTS_.full.indexOf(c) >= 0));
-check('products desk/sales/accounts', PRODUCTS_.desk.join() === 'desk' && PRODUCTS_.sales.join() === 'sales,onhand' && PRODUCTS_.accounts.join() === 'accounts');
+check('products desk/sales/accounts', PRODUCTS_.desk.join() === 'desk,receiving,onhand' && PRODUCTS_.sales.join() === 'sales,onhand' && PRODUCTS_.accounts.join() === 'accounts');
 check('hidden when every part off', dtTableHidden_({ desk: false, sales: true, accounts: true }, 'sales.invoice') === true);
 check('visible when accounts on', dtTableHidden_({ sales: true }, 'sales.invoice') === false);
 check('CORE never hidden', dtTableHidden_({ desk: true, sales: true, accounts: true }, 'mdm.party') === false);

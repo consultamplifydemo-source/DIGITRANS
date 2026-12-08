@@ -31,7 +31,8 @@ var PARTS_ = [
   { code: 'ops', modules: ['PRD', 'MRP', 'SVC', 'FLD', 'PRJ', 'TMS', 'RNT', 'CTR', 'FLT', 'KOT', 'RES', 'APT', 'PAT', 'ENR', 'EVT', 'FRN', 'PRP', 'CRP', 'WST'],
     tables: ['ops.mrp'], cols: {} }
 ];
-var PRODUCTS_ = { desk: ['desk'], sales: ['sales', 'onhand'], accounts: ['accounts'],
+var PRODUCTS_ = { desk: ['desk', 'receiving', 'onhand'],   // Drop 23.7: the Purchase desk receives goods and gives them from store
+  sales: ['sales', 'onhand'], accounts: ['accounts'],
   full: ['desk', 'receiving', 'bills', 'stores', 'onhand', 'sales', 'accounts', 'people', 'work', 'ops'] };
 
 // Rule: a table with overrides takes only its overrides, never also its module's part.

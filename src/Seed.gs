@@ -1101,6 +1101,16 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
       upd('cfg', 'settings', x, d63); log.push('Default purchase track: back to direct');
     }
   });
+  // 64. Drop 23.7: the Purchase desk takes in goods and gives them out (receiving and stock on hand are part of it): a company on the
+  //     Purchase desk has the two parts taken out of its parts switched off. A company with single parts switched (Custom) is left alone.
+  var desk64 = {};
+  tab('cfg', 'settings').rows.forEach(function (x) { if (x.key === 'product.code' && x.value === 'desk') desk64[x.company_id] = true; });
+  tab('cfg', 'settings').rows.forEach(function (x) {
+    if (x.key !== 'product.parts_off' || !desk64[x.company_id]) return;
+    var all64 = String(x.value || '').split(',').map(function (c) { return c.trim(); }).filter(function (c) { return c && c !== 'none'; }),
+      keep64 = all64.filter(function (c) { return c !== 'receiving' && c !== 'onhand'; });
+    if (keep64.length !== all64.length) { upd('cfg', 'settings', x, { value: keep64.length ? keep64.join(',') : 'none' }); log.push('Purchase desk: receiving and stock on hand switched on'); }
+  });
 }
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [

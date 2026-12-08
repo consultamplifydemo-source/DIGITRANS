@@ -46,8 +46,9 @@ process.on('beforeExit', () => {
   const rs = api('registers.pdf', { id: 'grn' }, staff); check('no register right: refused', !rs.ok && rs.errors[0].code === 'no_access', rs);
   const pe = addUser(dt, 'Anu Purchase', 'anu22c@demo.in', ['PURCHASE_EXEC']);
   check('purchase executive may run and PDF a purchase register', api('registers.pdf', { id: 'po' }, pe).ok);
-  // hidden part: desk product only, 10.03 (receiving) is refused, 10.01 allowed; DigiTrans never limited
+  // hidden part: desk product with receiving switched off, 10.03 (receiving) is refused, 10.01 allowed; DigiTrans never limited
   const ap = api('parts.apply', { product: 'desk', reason: 'Desk only' }, dt); check('parts.apply desk', ap.ok, ap);
+  { const rf = api('parts.apply', { parts: { receiving: false }, reason: 'No receiving' }, dt); check('receiving switched off', rf.ok, rf); }   // Drop 23.7: the Purchase desk holds receiving
   const rg = api('registers.pdf', { id: 'grn' }, pe); check('hidden part: registers.pdf of 10.03 refused', !rg.ok && rg.errors[0].code === 'no_access', rg);
   check('hidden part: a register of a shown part still works', api('registers.pdf', { id: 'po' }, pe).ok);
   check('hidden part: the DigiTrans account is never limited', api('registers.pdf', { id: 'grn' }, dt).ok);

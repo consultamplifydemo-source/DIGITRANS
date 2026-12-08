@@ -115,7 +115,7 @@ check('seeded: product.code full', setRow('product.code') && setRow('product.cod
 check('seeded: product.parts_off with nothing off', setRow('product.parts_off') && !Object.keys(dtPartsOff_(co)).length, setRow('product.parts_off'));
 const csup = addUser(dt, 'Cyril Client Super', 'cyril22@demo.in', ['CLIENT_SUPER']);
 const ml = ok(api('modules.list', {}, dt), 'modules.list');
-check('modules.list gives the parts, the product, the products and canParts', ml.parts.length === PARTS_.length && ml.parts.every(x => x.on) && ml.product === 'full' && ml.products.desk.join() === 'desk' && ml.canParts === true, ml.parts);
+check('modules.list gives the parts, the product, the products and canParts', ml.parts.length === PARTS_.length && ml.parts.every(x => x.on) && ml.product === 'full' && ml.products.desk.join() === 'desk,receiving,onhand' && ml.canParts === true, ml.parts);
 const mlc = ok(api('modules.list', {}, csup), 'modules.list client');
 check('the client Super admin sees the product read-only', mlc.product === 'full' && mlc.canParts === false && mlc.parts.length === PARTS_.length, mlc);
 const settingsKeys = ok(api('settings.list', {}, csup), 'settings').settings.map(s => s.key);
@@ -130,16 +130,17 @@ check('before: the purchase and stores user has Receive goods', tiles(seller).in
 const logBefore = Store.all('wf.audit_log').length;
 const a4 = ok(api('parts.apply', { product: 'desk', reason: 'sold' }, dt), 'apply desk');
 check('desk: product.code desk', setRow('product.code').value === 'desk' && a4.product === 'desk', setRow('product.code'));
-check('desk: every part but desk off', Object.keys(dtPartsOff_(co)).sort().join() === offBut(['desk']).sort().join(), setRow('product.parts_off').value);
-check('desk: the answer is modules.list plus applied', Array.isArray(a4.modules) && a4.parts.filter(x => x.on).map(x => x.code).join() === 'desk' && a4.applied, a4.applied);
+check('desk: every part but desk, receiving and onhand off (Drop 23.7)', Object.keys(dtPartsOff_(co)).sort().join() === offBut(['desk', 'receiving', 'onhand']).sort().join(), setRow('product.parts_off').value);
+check('desk: the answer is modules.list plus applied', Array.isArray(a4.modules) && a4.parts.filter(x => x.on).map(x => x.code).join() === 'desk,receiving,onhand' && a4.applied, a4.applied);
 const logs4 = Store.all('wf.audit_log').slice(logBefore).filter(x => x.schema_table === 'cfg.settings');
 check('desk: one edit-log row naming the product', logs4.length === 1 && /desk|Purchase desk/i.test(logs4[0].reason) && /sold/.test(logs4[0].reason), logs4.map(x => [x.action, x.reason]));
-check('desk: the purchase and stores user (same token) loses Receive goods', tiles(seller).indexOf('receive') < 0);
+check('desk: the purchase and stores user (same token) keeps Receive goods (Drop 23.7)', tiles(seller).indexOf('receive') >= 0);
+check('desk: the purchase and stores user (same token) loses Supplier bills', tiles(seller).indexOf('supplier_bill') < 0);
 r4 = api('parts.apply', { product: 'desk', reason: 'again' }, dt);
 check('nothing changed refused Nothing to change', !r4.ok && /Nothing to change/.test(JSON.stringify(r4.errors)), r4);
-ok(api('parts.apply', { parts: { receiving: true }, reason: 'gate too' }, dt), 'apply receiving');
-check('a single part: product.code custom', setRow('product.code').value === 'custom' && !dtPartsOff_(co).receiving && dtPartsOff_(co).bills, setRow('product.parts_off').value);
-check('receiving on: the purchase and stores user has Receive goods again', tiles(seller).indexOf('receive') >= 0);
+ok(api('parts.apply', { parts: { bills: true }, reason: 'bills too' }, dt), 'apply bills');
+check('a single part: product.code custom', setRow('product.code').value === 'custom' && !dtPartsOff_(co).bills && dtPartsOff_(co).sales, setRow('product.parts_off').value);
+check('bills on: the purchase and stores user has Supplier bills', tiles(seller).indexOf('supplier_bill') >= 0);
 ok(api('parts.apply', { product: 'full', reason: 'all' }, dt), 'apply full');
 check('full: nothing off, product full', !Object.keys(dtPartsOff_(co)).length && setRow('product.code').value === 'full');
 // two companies: B on Sales, A on Full

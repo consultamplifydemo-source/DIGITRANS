@@ -83,8 +83,8 @@ function pageFinds(res, co) {
   ck('page finds: drop5 has orders with receipts and supplier bills (' + pos.length + ')', pos.length > 0);
   if (!api('parts.apply', { product: 'desk', reason: 'page finds' }, dt).ok) { ck('page finds: desk applied', false); return; }
   const listed = [];
-  pos.forEach(o => people.forEach(p => { const x = api('po.get', { id: o.id }, p.tok); if (x.ok && ((x.data.order.bills || []).length || (x.data.order.receipts || []).length)) listed.push(p.u.login + " " + x.data.order.no); }));
-  ck('page finds: desk: a purchase order lists no supplier bills or goods receipts (their parts are off)', !listed.length, listed.slice(0, 4));
+  pos.forEach(o => people.forEach(p => { const x = api('po.get', { id: o.id }, p.tok); if (x.ok && (x.data.order.bills || []).length) listed.push(p.u.login + " " + x.data.order.no); }));
+  ck('page finds: desk: a purchase order lists no supplier bills (bills off; receipts stay since Drop 23.7)', !listed.length, listed.slice(0, 4));
   const d = api('po.get', { id: pos[0] && pos[0].id }, dt);
   ck('page finds: desk: the DigiTrans account still sees them', d.ok && d.data.order.bills.length > 0 && d.data.order.receipts.length > 0);
   const bad = [];
@@ -170,7 +170,7 @@ function pass4(res, co) {
       const sw = api('company.switch', { id: B.data.id }, both.tok), tilesB = sw.ok ? (api('me', {}, both.tok).data.tiles || []).map(x => x.a) : [];
       api('company.switch', { id: co }, both.tok);
       const tilesA2 = (api('me', {}, both.tok).data.tiles || []).map(x => x.a);
-      ck('pass 4: two companies: B on desk hides B\'s sales and stores for ' + both.u.login + ', A (full) unchanged after switching back', sw.ok && tilesB.indexOf('order') < 0 && tilesB.indexOf('stock') < 0 && tilesA2.join() === tilesA.join(), { sw: sw.ok ? 'ok' : sw.errors, tilesB, same: tilesA2.join() === tilesA.join() });
+      ck('pass 4: two companies: B on desk hides B\'s sales and bills for ' + both.u.login + ', A (full) unchanged after switching back', sw.ok && tilesB.indexOf('order') < 0 && tilesB.indexOf('supplier_bill') < 0 && tilesA2.join() === tilesA.join(), { sw: sw.ok ? 'ok' : sw.errors, tilesB, same: tilesA2.join() === tilesA.join() });
     } else res.push(['pass 4: (two companies: no purchase person or B not switched)', !!both, JSON.stringify(pb).slice(0, 200)]);
   } else res.push(['pass 4: second company not added', false, JSON.stringify(B).slice(0, 300)]);
 }
@@ -246,6 +246,7 @@ function main() {
   const flowIds = t => ok(api('help.guide', {}, t), 'guide').flows.map(f => f.id);
   check('full: every flowchart, as before', flowIds(pe).length === HELP_FLOWS.length, flowIds(pe));
   ok(api('parts.apply', { product: 'desk', reason: 'pass 1' }, dt), 'desk');
+  ok(api('parts.apply', { parts: { receiving: false, onhand: false }, reason: 'desk part alone' }, dt), 'desk alone');   // Drop 23.7: the Purchase desk holds receiving and onhand; these checks are of the desk part alone
   const g = ok(api('help.guide', {}, pe), 'guide desk'), ids = g.flows.map(f => f.id), seen = {}; g.topics.forEach(t => { seen[t.id] = 1; });
   ['o2c', 'payroll', 'attendance', 'leave', 'recruitment', 'exit', 'grn', 'r2r'].forEach(f => check('desk: no flowchart ' + f, ids.indexOf(f) < 0, ids));
   check('desk: the request-to-pay flowchart stays', ids.indexOf('p2p') >= 0, ids);
