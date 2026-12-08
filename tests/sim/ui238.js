@@ -1,0 +1,44 @@
+// Drop 23.8 on screen, phone width, Malayalam: the DigiTrans account adds another business profile on Modules, sees it listed,
+// marks the modules of all the profiles, swaps the main one and removes one; the client's Super admin sees them by name, without buttons.
+const { signInAs } = require('./lib.js');
+const uikit = require('./uikit.js');
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+const live = () => Store.all('mdm.company_profile').filter(r => !r.deleted_at);
+const main = () => (live().find(r => String(r.is_primary) === 'true') || {}).profile_code;
+(async () => {
+  const dt = signInAs('digitrans.admin', '246810', '730519');
+  ok(api('user.language', { lang: 'ml' }, dt), 'ml');
+  const u = ok(api('users.save', { name: 'Ravi', login: 'ravi238@demo.in', roles: ['CLIENT_SUPER'] }, dt), 'u'); signInAs('ravi238@demo.in', u.tempPin, '815238');
+  const k = await uikit('238');
+  await k.signIn('digitrans.admin', '730519');
+  await k.go('modules');
+  k.expect('no other profiles listed at first', !(await k.p.$('#pfOthers')));
+  await k.p.selectOption('#pf_code', 'R1'); await k.wait(400);
+  k.expect('a new pick offers Change and Add as another profile', !!(await k.p.$('#pfSave')) && !!(await k.p.$('#pfAdd')));
+  await k.p.fill('#pf_reason', 'A shop at the factory gate'); await k.wait(300);
+  await k.p.click('#pfAdd'); await k.wait(1500);
+  k.expect('R1 added as another profile, the main stays T1', main() === 'T1' && live().some(r => r.profile_code === 'R1' && String(r.is_primary) !== 'true'));
+  let t = await k.text();
+  k.expect('the card lists Other profiles in Malayalam', !!(await k.p.$('#pfOthers [data-pf=R1]')) && t.includes('മറ്റ് പ്രൊഫൈലുകൾ'));
+  k.expect('fits a phone with the list', await k.fits()); await k.shot('1-others');
+  const on = () => Store.all('cfg.module_switch').filter(r => String(r.is_on) === 'true').length, before = on();
+  await k.p.click('#pfUse'); await k.wait(800);
+  k.expect('Use these profiles\' modules marks changes without switching anything', (await k.p.$$('.item.pending')).length > 0 && on() === before);
+  await k.p.evaluate(() => { S.modPend = {}; drawModules(); });
+  await k.p.selectOption('#pf_code', 'R1'); await k.wait(400);
+  k.expect('picking one already held offers Make it the main profile, not Add', !!(await k.p.$('#pfSave')) && !(await k.p.$('#pfAdd')));
+  await k.p.fill('#pf_reason', 'The shop is now the main business'); await k.wait(300);
+  await k.p.click('#pfSave'); await k.wait(1500);
+  k.expect('R1 is main and T1 another profile', main() === 'R1' && !!(await k.p.$('#pfOthers [data-pf=T1]')));
+  k.p.once('dialog', d => d.accept('Trading stopped'));
+  await k.p.click('#pfOthers [data-pf=T1] button'); await k.wait(1500);
+  k.expect('the cross removes T1 (with a reason)', !live().some(r => r.profile_code === 'T1') && !(await k.p.$('#pfOthers')));
+  ok(api('profile.set', { op: 'add', code: 'M2', reason: 'Also makes manure' }, dt), 'add M2');
+  await k.signIn('ravi238@demo.in', '815238');
+  await k.go('modules');
+  t = await k.text();
+  k.expect('the Super admin sees the other profile by name', !!(await k.p.$('#pfOthers [data-pf=M2]')));
+  k.expect('… without the picker or a cross', !(await k.p.$('#pf_code')) && !(await k.p.$('#pfOthers button')));
+  k.expect('fits a phone', await k.fits()); await k.shot('2-client');
+  await k.done();
+})();

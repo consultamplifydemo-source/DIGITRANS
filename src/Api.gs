@@ -481,7 +481,9 @@ function apiModules_(p, user) {
   var plist = null;
   if (user.isDigiTrans) { var by = {}; Store.all('cfg.profile_module').forEach(function (r) { (by[r.profile_code] = by[r.profile_code] || []).push(r.module_code); });
     plist = Object.keys(by).sort(dtProfileSort_).map(function (c) { return { code: c, modules: by[c] }; }); }
-  return { profile: prim ? prim.profile_code : (profiles[0] || ''), profileList: plist, profiles: profiles, modules: cat.map(function (m) {
+  var main = prim ? prim.profile_code : (profiles[0] || '');
+  var others = profiles.filter(function (c) { return c !== main; }).sort(dtProfileSort_);   // Drop 23.8: the company's other profiles
+  return { profile: main, others: others, profileList: plist, profiles: profiles, modules: cat.map(function (m) {
     var s = sw[m.code] || {};
     return { code: m.code, name: m.name, kind: m.kind, mandatory: dtBool_(m.mandatory), dependsOn: JSON.parse(m.depends_on || '[]'),
       on: dtBool_(s.is_on) || dtBool_(m.mandatory), id: s.id, version: s.version };
@@ -497,16 +499,36 @@ function dtProfileSort_(a, b) {
   var g = 'MTRSP', d = g.indexOf(a.charAt(0)) - g.indexOf(b.charAt(0));
   return d || (parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10));
 }
-/** Drop 23.6: p {code, reason}. DigiTrans changes the company's business profile. It only names the business and gives the modules
- *  suggested for it (the page marks them, DigiTrans checks them and presses Update); no module is switched here. */
+/**
+ * Drop 23.6 / 23.8: p {code, reason, op}. DigiTrans keeps the company's business profiles: op 'main' (the default) makes the code the
+ * main profile (a code already held as another profile swaps with the main, which becomes another profile; a new code replaces the
+ * main), 'add' holds it as another profile, 'remove' drops another profile (soft delete). A profile switches no module. Logged as switch.
+ */
 function apiProfileSet_(p, user) {
   if (!user.isDigiTrans) throw new DtError('no_access', 'msg.no_access');
-  var code = String(p.code || '').trim().toUpperCase(), reason = String(p.reason || '').trim();
+  var op = String(p.op || 'main'), code = String(p.code || '').trim().toUpperCase(), reason = String(p.reason || '').trim();
+  if (['main', 'add', 'remove'].indexOf(op) < 0) throw new DtError('invalid', 'Unknown op ' + op);
   var known = {}; Store.all('cfg.profile_module').forEach(function (r) { known[r.profile_code] = true; });
   if (!known[code]) throw new DtError('invalid', 'invalid', [{ field: 'pf_code', message: 'Unknown profile ' + code }]);
   if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'pf_reason', message: 'msg.required' }]);
   var rows = Store.find('mdm.company_profile', function (r) { return r.company_id === user.companyId; });
   var prim = rows.filter(function (r) { return dtBool_(r.is_primary); })[0] || rows[0], same = rows.filter(function (r) { return r.profile_code === code; })[0];
+  if (op === 'add') {
+    if (same) throw new DtError('invalid', 'Nothing to change');
+    Tx.run('profile_set', user, function (tx) {
+      var id = tx.insert('mdm.company_profile', { profile_code: code, is_primary: !prim, active_from: new Date() }).id;
+      tx.log('mdm.company_profile', id, 'switch', (prim ? 'Other profile added: ' : 'Profile ') + code + ': ' + reason);
+    });
+    return apiModules_({}, user);
+  }
+  if (op === 'remove') {
+    if (!same || same === prim) throw new DtError('invalid', 'invalid', [{ field: 'pf_code', message: same ? 'The main profile cannot be removed' : 'Not one of the company profiles' }]);
+    Tx.run('profile_set', user, function (tx) {
+      tx.update('mdm.company_profile', same.id, { deleted_at: new Date() });
+      tx.log('mdm.company_profile', same.id, 'switch', 'Other profile removed: ' + code + ': ' + reason);
+    });
+    return apiModules_({}, user);
+  }
   if (prim && prim.profile_code === code && dtBool_(prim.is_primary)) throw new DtError('invalid', 'Nothing to change');
   var was = prim ? prim.profile_code : '';
   Tx.run('profile_set', user, function (tx) {

@@ -824,10 +824,17 @@ function drawModules() {
 /* Drop 23.6: the business profile. Everyone sees its name; DigiTrans picks another (with a reason) and can mark the modules it suggests. */
 function pfName(c) { return c ? T('prof.' + c, c) : '—'; }
 function pfCard(d) {
-  var cur = d.profile || '', html = '<div class="card" id="pfCard"><div class="row">' + ms('storefront') + '<span class="grow"><b>' + esc(T('pf.title', 'Business profile')) + '</b><br><span class="muted">' +
+  var cur = d.profile || '', others = d.others || [], dt = d.canSwitch && d.profileList;
+  var html = '<div class="card" id="pfCard"><div class="row">' + ms('storefront') + '<span class="grow"><b>' + esc(T('pf.title', 'Business profile')) + '</b><br><span class="muted">' +
     esc(pfName(cur)) + (cur ? ' · ' + esc(T('profg.' + cur.charAt(0), '')) : '') + '</span></span></div>';
-  if (!d.canSwitch || !d.profileList) return html + '</div>';
-  var pick = S.pfCode || cur, groups = {};
+  /* Drop 23.8: the company's other profiles (a trading unit, a shop) beside the main one */
+  if (others.length) html += '<div id="pfOthers"><span class="muted">' + esc(T('pf.others', 'Other profiles')) + '</span><div class="row wrap" style="gap:6px;margin-top:4px">' +
+    others.map(function (c) {
+      return '<span class="chip" data-pf="' + c + '">' + esc(pfName(c)) + (dt ? ' <button class="btn ghost" style="min-height:32px;padding:0 6px" aria-label="' +
+        esc(T('pf.remove', 'Remove this profile') + ': ' + pfName(c)) + '" onclick="pfRemove(\'' + c + '\')">' + ms('close') + '</button>' : '') + '</span>';
+    }).join('') + '</div></div>';
+  if (!dt) return html + '</div>';
+  var pick = S.pfCode || cur, groups = {}, isOther = others.indexOf(pick) >= 0;
   d.profileList.forEach(function (x) { (groups[x.code.charAt(0)] = groups[x.code.charAt(0)] || []).push(x.code); });
   html += '<p class="muted">' + esc(T('pf.note', 'The profile names your business and suggests its modules; switching modules is a separate step.')) + '</p>' +
     '<label class="f">' + esc(T('pf.pick', 'Profile')) + '<select id="pf_code" onchange="S.pfCode=this.value;var y=window.scrollY;drawModules();window.scrollTo(0,y);needsArm()">' +
@@ -836,22 +843,35 @@ function pfCard(d) {
     }).join('') + '</select></label>';
   if (pick !== cur) html += '<label class="f">' + esc(T('pf.reason', 'Why is the profile changing?')) + '<input id="pf_reason" value="' + esc(S.pfReason || '') + '" oninput="S.pfReason=this.value"></label>';
   html += '<div class="row wrap" style="gap:8px">' +
-    (pick !== cur ? '<button class="btn grow" id="pfSave" data-needs="pf_reason" onclick="pfSave()">' + ms('storefront') + esc(T('pf.change', 'Change the profile')) + '</button>' : '') +
-    '<button class="btn ghost grow" id="pfUse" onclick="pfUse()">' + ms('checklist') + esc(T('pf.use', "Use this profile's modules")) + '</button></div>';
+    (pick !== cur ? '<button class="btn grow" id="pfSave" data-needs="pf_reason" onclick="pfSave()">' + ms('storefront') +
+      esc(isOther ? T('pf.make_main', 'Make it the main profile') : T('pf.change', 'Change the profile')) + '</button>' : '') +
+    (pick !== cur && !isOther ? '<button class="btn ghost grow" id="pfAdd" data-needs="pf_reason" onclick="pfAdd()">' + ms('add') + esc(T('pf.add', 'Add as another profile')) + '</button>' : '') +
+    '<button class="btn ghost grow" id="pfUse" onclick="pfUse()">' + ms('checklist') +
+      esc(others.length || pick !== cur ? T('pf.use_all', "Use these profiles' modules") : T('pf.use', "Use this profile's modules")) + '</button></div>';
   return html + '</div>';
 }
-function pfSave() {
+function pfSave() { pfSet('main', T('pf.done', 'Profile changed')); }
+function pfAdd() { pfSet('add', T('pf.added', 'Profile added')); }
+function pfSet(op, done) {
   var code = S.pfCode || S.mod.profile, reason = String(($('#pf_reason') || {}).value || '').trim();
   if (!reason) { showErrors([{ field: 'pf_reason', message: 'msg.required' }]); return; }
-  call('profile.set', { code: code, reason: reason }, function (d) {
-    S.mod = d; S.pfCode = null; S.pfReason = ''; drawModules(); toast(T('pf.done', 'Profile changed') + ': ' + pfName(d.profile));
+  call('profile.set', { op: op, code: code, reason: reason }, function (d) {
+    S.mod = d; S.pfCode = null; S.pfReason = ''; drawModules(); toast(done + ': ' + pfName(code));
   });
 }
-/* Marks, as pending module changes, what differs from the picked profile's modules; nothing is saved until Update. */
+function pfRemove(code) {
+  var reason = ask(T('pf.remove_q', 'Why remove this profile?') + ' ' + pfName(code));
+  if (!reason) return;
+  call('profile.set', { op: 'remove', code: code, reason: reason }, function (d) {
+    S.mod = d; drawModules(); toast(T('pf.removed', 'Profile removed') + ': ' + pfName(code));
+  });
+}
+/* Marks, as pending module changes, what differs from the modules of the company's profiles (main, others, and the one picked);
+   nothing is saved until Update. */
 function pfUse() {
-  var d = S.mod, code = S.pfCode || d.profile, prof = (d.profileList || []).filter(function (x) { return x.code === code; })[0];
-  if (!prof) return;
-  var want = {}; prof.modules.forEach(function (c) { want[c] = true; });
+  var d = S.mod, codes = [d.profile].concat(d.others || []).concat(S.pfCode ? [S.pfCode] : []), want = {}, any = false;
+  (d.profileList || []).forEach(function (x) { if (codes.indexOf(x.code) >= 0) { any = true; x.modules.forEach(function (c) { want[c] = true; }); } });
+  if (!any) return;
   var pend = {};
   d.modules.forEach(function (m) { if (!m.mandatory && !!want[m.code] !== !!m.on) pend[m.code] = !!want[m.code]; });
   S.modPend = pend;
