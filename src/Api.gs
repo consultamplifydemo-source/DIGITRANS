@@ -12,10 +12,77 @@ function doGet(e) {
     return b.evaluate().setTitle(q.bs ? 'Your booking' : 'Book online').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
   }
   // Drop 19.29: the page has no template tags, so it is served as it is (the template engine went through all 1.6 MB on every open)
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('DigiTrans')
+  // Drop 23.10: the tab's name and icon are this installation's own (the page runs in Google's frame and cannot set them itself)
+  var tab = dtTabBrand_();
+  var out = HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle(tab.title)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  // Google refuses an icon address that does not end in an image type, and a refusal would stop the page: never let the icon do that
+  if (tab.icon) { try { out.setFaviconUrl(tab.icon); } catch (e) { console.warn('tab icon refused: ' + e); } }
+  return out;
+}
+
+/** Drop 23.10: the browser tab's name (setting brand.tab_title, else the first company's name) and icon (setting brand.tab_icon: a Drive
+ * file shared by link, which the browser fetches without a sign-in). Kept in the cache under tab:b2, dropped by company.tab; never
+ * stops the page from opening. */
+function dtTabBrand_() {
+  try {
+    // the cache keeps the file id, not the address, so a change to how the address is made needs no cache to run out
+    var hit = Cache_.get('tab:b2');
+    if (!hit || !hit.title) {
+      var c = Store.all('mdm.company')[0] || {};
+      hit = { title: 'DigiTrans', iconId: '' };
+      if (c.id) {
+        hit.title = dtTabSetting_(c.id, 'brand.tab_title') || c.trade_name || c.legal_name || 'DigiTrans';
+        hit.iconId = dtTabSetting_(c.id, 'brand.tab_icon');
+      }
+      Cache_.put('tab:b2', hit);
+    }
+    return { title: hit.title, icon: dtTabIconUrl_(hit.iconId) };
+  } catch (e) { return { title: 'DigiTrans', icon: '' }; }
+}
+/** A tab setting's value: 'none' (a setting cannot be blank) reads as not set. */
+function dtTabSetting_(companyId, key) { var v = String(Config.setting(companyId, key, '') || ''); return v === 'none' ? '' : v; }
+// Apps Script checks that the address ends in an image type; Drive ignores the extra &.png
+function dtTabIconUrl_(fileId) { return fileId ? 'https://drive.google.com/thumbnail?sz=w64&id=' + encodeURIComponent(fileId) + '&.png' : ''; }
+var TAB_TITLE_MAX_ = 40, TAB_ICON_MAX_ = 50 * 1024;
+/** What the Company page shows: the tab name as set ('' = the company's name, given as fallback) and the icon's link. */
+function dtTabOut_(companyId) {
+  var c = Store.get('mdm.company', companyId) || {};
+  return { title: dtTabSetting_(companyId, 'brand.tab_title'), fallback: c.trade_name || c.legal_name || 'DigiTrans', icon: dtTabIconUrl_(dtTabSetting_(companyId, 'brand.tab_icon')) };
+}
+/** company.tab {title} | {dataUrl: a PNG or JPEG made square and small in the browser} | {removeIcon: true}. */
+function apiCompanyTab_(p, user) {
+  var set = {}, made = '', old = dtTabSetting_(user.companyId, 'brand.tab_icon');
+  if (p.title !== undefined) {
+    var t = String(p.title || '').replace(/\s+/g, ' ').trim();
+    if (t.length > TAB_TITLE_MAX_) throw new DtError('invalid', 'invalid', [{ field: 'tab_title', message: 'At most ' + TAB_TITLE_MAX_ + ' characters' }]);
+    set['brand.tab_title'] = t;
+  }
+  if (p.removeIcon) set['brand.tab_icon'] = '';
+  else if (p.dataUrl !== undefined) {
+    var m = /^data:(image\/(png|jpeg));base64,([A-Za-z0-9+\/=]+)$/.exec(String(p.dataUrl || ''));
+    if (!m) throw new DtError('invalid', 'invalid', [{ field: 'tab_icon', message: 'Use a PNG or JPG picture' }]);
+    var bytes = Utilities.base64Decode(m[3]);
+    if (bytes.length > TAB_ICON_MAX_) throw new DtError('invalid', 'invalid', [{ field: 'tab_icon', message: 'The picture is too large (50 KB at most)' }]);
+    var f = dtDocsRoot_().createFile(Utilities.newBlob(bytes, m[1], 'tab-icon.' + (m[2] === 'png' ? 'png' : 'jpg')));
+    f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);   // the browser fetches the icon for the tab without a sign-in
+    made = f.getId(); set['brand.tab_icon'] = made;
+  }
+  if (!Object.keys(set).length) throw new DtError('invalid', 'Nothing to change');
+  try {
+    Tx.run('tab_brand', user, function (tx) {
+      Object.keys(set).forEach(function (k) {
+        var row = Store.find('cfg.settings', function (x) { return x.company_id === user.companyId && x.key === k; })[0], val = set[k] || 'none';
+        if (row) { if (String(row.value || '') !== val) tx.update('cfg.settings', row.id, { value: val }); }
+        else if (set[k]) tx.insert('cfg.settings', { key: k, value: val, module: 'CORE', locked_by_digitrans: false });
+      });
+    });
+  } catch (e) { if (made) { try { DriveApp.getFileById(made).setTrashed(true); } catch (x) { /* gone */ } } throw e; }
+  if (set['brand.tab_icon'] !== undefined && old && old !== set['brand.tab_icon']) { try { DriveApp.getFileById(old).setTrashed(true); } catch (e) { /* already gone */ } }
+  Cache_.drop('tab:b2');
+  return { tab: dtTabOut_(user.companyId) };
 }
 function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
@@ -211,6 +278,7 @@ var ACTIONS = {
   'company.save': { p: 'mdm.company.edit', fn: apiCompanySave_ },
   'company.logo': { p: 'mdm.company.edit', fn: apiCompanyLogo_ },
   'company.colours': { p: 'mdm.company.edit', fn: apiCompanyColours_ },
+  'company.tab': { p: 'mdm.company.edit', fn: apiCompanyTab_ },
   'numbers.list': { p: 'mdm.number_series.view', fn: apiNumbers_ },
   'numbers.save': { p: 'mdm.number_series.edit', fn: apiNumberSave_ },
   'editlog.list': { p: 'wf.audit_log.view', fn: apiEditLog_ }
@@ -721,6 +789,7 @@ function apiCompany_(p, user) {
   out.states = Store.all('mdm.gst_state').map(function (s) { return { code: s.code, name: s.name }; });
   out.constitutions = Config.table('mdm.company').cols.filter(function (x) { return x.n === 'constitution'; })[0].ch.split(',');
   out.export_under_lut = String(Config.setting(user.companyId, 'export.under_lut', 'no')) === 'yes' ? 'yes' : 'no';
+  out.tab = dtTabOut_(user.companyId);
   return out;
 }
 function apiCompanySave_(p, user) {

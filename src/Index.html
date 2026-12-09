@@ -1008,7 +1008,7 @@ function drawCompany() {
     '<input type="file" id="c_logo" accept="image/png,image/jpeg" hidden onchange="pickLogo(this)">' +
     '<div class="row"><button class="btn grow" onclick="$(\'#c_logo\').click()">' + ms('upload') + esc(T('action.upload_logo', 'Upload logo')) + '</button>' +
     (S.me.logo ? '<button class="btn ghost grow" onclick="removeLogo()">' + ms('delete') + esc(T('action.remove_logo', 'Remove logo')) + '</button>' : '') + '</div></div>' +
-    colourCard() + '</main>';
+    colourCard() + tabCard() + '</main>';
   $('#c_constitution').value = c.constitution; $('#c_state_code').value = c.state_code;
   colourNote(); colourResetState();
 }
@@ -1058,6 +1058,40 @@ function pickLogo(input) {
     img.src = rd.result;
   };
   rd.readAsDataURL(f);
+}
+/* Drop 23.10: the browser tab's name and icon for this installation (company.tab). The icon is drawn square at 64 px in the browser. */
+function tabCard() {
+  var t = S.co.tab || {};
+  return '<div class="card"><b class="row">' + ms('tab') + esc(T('tab.card', 'Browser tab')) + '</b>' +
+    '<div class="muted">' + esc(T('tab.note', 'Shown on the browser tab and in bookmarks, so each system can be told apart. Pages opened after saving show it.')) + '</div>' +
+    '<label class="f">' + esc(T('tab.title', 'Name on the browser tab')) + '<input id="c_tab_title" data-f="tab_title" maxlength="40" value="' + esc(t.title || '') + '" placeholder="' + esc(t.fallback || '') + '"></label>' +
+    '<div class="muted">' + esc(T('tab.blank', "Blank: the company's name")) + ' (' + esc(t.fallback || '') + ')</div>' +
+    '<button class="btn" id="c_tab_save" onclick="saveTabTitle()">' + ms('check_circle') + esc(I('save').caption) + '</button>' +
+    '<b class="row" style="margin-top:12px">' + esc(T('tab.icon', 'Icon on the browser tab')) + '</b>' +
+    '<div class="row" id="c_tab_icon" data-f="tab_icon">' + (t.icon ? '<img src="' + esc(t.icon) + '" alt="" width="32" height="32" style="border-radius:4px">' : '<span class="muted">' + esc(T('tab.none', "Google's icon for now")) + '</span>') + '</div>' +
+    '<input type="file" id="c_tabicon" accept="image/png,image/jpeg" hidden onchange="pickTabIcon(this)">' +
+    '<div class="row wrap"><button class="btn grow" onclick="$(\'#c_tabicon\').click()">' + ms('upload') + esc(T('tab.upload', 'Upload an icon')) + '</button>' +
+    (S.me.logo ? '<button class="btn ghost grow" id="c_tab_logo" onclick="tabIconFrom(S.me.logo)">' + ms('image') + esc(T('tab.from_logo', 'Make it from the logo')) + '</button>' : '') +
+    (t.icon ? '<button class="btn ghost grow" id="c_tab_rm" onclick="removeTabIcon()">' + ms('delete') + esc(T('tab.remove', 'Remove the icon')) + '</button>' : '') + '</div></div>';
+}
+function tabSaved(r) { S.co.tab = r.tab; drawCompany(); toast(T('msg.saved', 'Saved')); }
+function saveTabTitle() { call('company.tab', { title: v('c_tab_title') }, tabSaved); }
+function removeTabIcon() { call('company.tab', { removeIcon: true }, tabSaved); }
+function pickTabIcon(input) {
+  var f = input.files && input.files[0]; if (!f) return;
+  var rd = new FileReader(); rd.onload = function () { tabIconFrom(rd.result); }; rd.readAsDataURL(f);
+}
+/* the picture fitted inside a 64 px square on a clear background, so a wide logo is not cut */
+function tabIconFrom(src) {
+  var img = new Image();
+  img.onload = function () {
+    var n = 64, k = Math.min(n / img.width, n / img.height), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+    var cv = document.createElement('canvas'); cv.width = n; cv.height = n;
+    cv.getContext('2d').drawImage(img, Math.round((n - w) / 2), Math.round((n - h) / 2), w, h);
+    call('company.tab', { dataUrl: cv.toDataURL('image/png') }, tabSaved);
+  };
+  img.onerror = function () { toast('Use a PNG or JPG picture', 'error'); };
+  img.src = src;
 }
 function removeLogo() { call('company.logo', { remove: true }, function (r) { S.me.logo = r.logo; S.brand = null; drawCompany(); toast(T('msg.saved', 'Saved')); }); }
 function saveCompany() {

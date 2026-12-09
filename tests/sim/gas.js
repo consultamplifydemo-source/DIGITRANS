@@ -52,14 +52,14 @@ function folderObj(id) {
     getParents: () => iter(folders[id].parent ? [folderObj(folders[id].parent)] : []), getName: () => folders[id].name, setTrashed: t => { folders[id].trashed = t; }, isTrashed: () => !!folders[id].trashed,
   };
 }
-function fileObj(id) { if (!files[id]) throw new Error('No item with the given ID could be found'); return { getId: () => id, getMimeType: () => files[id].mime, isTrashed: () => !!files[id].trashed, setTrashed: t => { files[id].trashed = t; }, setName: n => { files[id].name = n; }, setDescription: d => { files[id].desc = d; }, getDescription: () => files[id].desc || null, getParents: () => iter(files[id].parent ? [folderObj(files[id].parent)] : []), moveTo: f => { files[id].parent = f.getId(); },
+function fileObj(id) { if (!files[id]) throw new Error('No item with the given ID could be found'); return { getId: () => id, getMimeType: () => files[id].mime, isTrashed: () => !!files[id].trashed, setTrashed: t => { files[id].trashed = t; }, setName: n => { files[id].name = n; }, setSharing: (a, m) => { files[id].sharing = a + '/' + m; }, get _sharing() { return files[id].sharing || null; }, setDescription: d => { files[id].desc = d; }, getDescription: () => files[id].desc || null, getParents: () => iter(files[id].parent ? [folderObj(files[id].parent)] : []), moveTo: f => { files[id].parent = f.getId(); },
   getBlob: () => ({ getBytes: () => files[id].bytes, getContentType: () => files[id].mime, getName: () => files[id].name }),
   getName: () => files[id].name, getDateCreated: () => files[id].created || new Date(0),
   makeCopy: (name, folder) => { const k = nid(), src = files[id]; let ss = null;
     if (src.ss) { ss = new SS(name); ss.id = k; ss.sheets = src.ss.sheets.map(sh => { const c = new Sheet(sh.name); c.data = sh.data.map(r => r.slice()); c.maxC = sh.maxC; c.maxR = sh.maxR; c.fmt = Object.assign({}, sh.fmt); c.dv = Object.assign({}, sh.dv); c.prot = sh.prot; return c; }); }
     files[k] = { name, mime: src.mime, parent: folder ? folder.getId() : src.parent, ss, bytes: src.bytes, created: new Date() }; return fileObj(k); } }; }
 folders.root = { name: 'My Drive', parent: null };
-global.DriveApp = { getRootFolder: () => folderObj('root'), getFileById: fileObj, getFolderById: folderObj };
+global.DriveApp = { getRootFolder: () => folderObj('root'), getFileById: fileObj, getFolderById: folderObj, Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' }, Permission: { VIEW: 'VIEW', EDIT: 'EDIT' } };
 // Drop 17.3: Drive's conversion to a Google Doc (OCR). The simulator's "text" of a file is its bytes read as UTF-8; global.__OCR_FAIL makes it throw.
 global.Drive = { Files: { create: (res, blob, opt) => { if (global.__OCR_FAIL) throw new Error('Conversion failed'); const k = nid(); global.__OCR_CALLS = (global.__OCR_CALLS || 0) + 1;
   files[k] = { name: res.name, mime: res.mimeType, parent: 'root', bytes: blob.getBytes(), text: Buffer.from((blob.getBytes() || []).map(b => b & 255)).toString('utf8') }; return { id: k }; } } };
