@@ -907,9 +907,9 @@ function apiInvoices_(p, user) {
   return Store.find('sales.invoice', function (i) { return i.company_id === user.companyId; }).map(function (i) {
     var oi = open[i.invoice_no] || {};
     var late = oi.due_date && dtNum_(oi.balance) > 0 && i.status !== 'cancelled' ? Math.round((today - dtDay_(oi.due_date)) / 864e5) : 0;   // Drop 19.50: days past the due date
-    return { id: i.id, no: i.invoice_no, date: i.invoice_date, customer: dtParty_(i.customer_party_id).name, total: dtNum_(i.grand_total), balance: oi.balance === undefined ? null : dtNum_(oi.balance), status: i.status, paid: oi.status, archived: !!i._archived, dueDate: oi.due_date || '', overdueDays: late > 0 ? late : 0 };
+    return { id: i.id, no: i.invoice_no, date: i.invoice_date, customer: dtParty_(i.customer_party_id).name, total: dtNum_(i.grand_total), taxable: dtNum_(i.taxable_value), balance: oi.balance === undefined ? null : dtNum_(oi.balance), status: i.status, paid: oi.status, archived: !!i._archived, dueDate: oi.due_date || '', overdueDays: late > 0 ? late : 0 };
   }).filter(function (r) { return (!q || [r.no, r.customer].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; })) && (!p.overdue || r.overdueDays > 0); })
-    .sort(function (a, b) { return p.overdue ? b.overdueDays - a.overdueDays : String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
+    .sort(function (a, b) { return p.overdue ? b.overdueDays - a.overdueDays : String(b.no).localeCompare(String(a.no)); }).slice(0, p.all ? undefined : 200);   // Drop 25: all for the 12-month chart
 }
 
 /** Everything the printable bill needs. */

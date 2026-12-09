@@ -3,6 +3,7 @@
 const { check, signInAs, addUser, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + (e.code || '') + ':' + e.message).join(' | ');
+DASH_WIDGETS_.length = 0;   // the engine on its own: the real widgets (drop25b.js) left out
 DASH_WIDGETS_.push(
   { id: 't_sales', dept: 'sales', kind: 'figure', src: 'invoices.list', params: {}, mod: 'C3', roles: ['SALES_MGR'], open: { page: 'bills', args: {} }, fn: function (a) { return { value: a.length }; } },
   { id: 't_boom', dept: 'sales', kind: 'figure', src: 'invoices.list', params: {}, roles: ['SALES_MGR'], fn: function () { throw new Error('boom'); } },

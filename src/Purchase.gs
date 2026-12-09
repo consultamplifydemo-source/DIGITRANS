@@ -1353,7 +1353,7 @@ function apiPBills_(p, user) {
   return rows.map(function (b) {
     var oi = open[b.vendor_bill_no + ' (' + b.bill_no + ')'] || {}, pt = dtParty_(b.vendor_party_id), dueOn = oi.due_date || b.due_date;
     var late = dueOn && dtNum_(oi.balance) > 0.005 ? Math.round((today - dtDay_(dueOn)) / 864e5) : 0;   // Drop 19.63: days past the due date
-    return { id: b.id, no: b.bill_no, vendorNo: b.vendor_bill_no, date: b.vendor_bill_date, vendor: pt.name, total: dtNum_(b.total_value), status: b.status, match: b.match_status,
+    return { id: b.id, no: b.bill_no, vendorNo: b.vendor_bill_no, date: b.vendor_bill_date, vendor: pt.name, total: dtNum_(b.total_value), taxable: dtNum_(b.taxable_value), status: b.status, match: b.match_status,
       due: b.due_date, balance: oi.balance === undefined ? null : dtNum_(oi.balance), archived: !!b._archived, overdueDays: late > 0 ? late : 0, msme: !!pt.msme_category && pt.msme_category !== 'none' };
   }).filter(function (b) { return (!q || (b.no + ' ' + b.vendorNo + ' ' + b.vendor).toLowerCase().indexOf(q) >= 0) && (!p.overdue || b.overdueDays > 0); })
     .sort(function (a, b) { return p.overdue ? (b.msme - a.msme) || (b.overdueDays - a.overdueDays) : String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
