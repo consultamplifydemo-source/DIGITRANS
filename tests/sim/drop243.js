@@ -102,5 +102,34 @@ console.log('  timing: first query (works out each row once) ' + cold + ' ms; th
 check('5,000 rows: under 30 ms a query (typos included)', per < 30, per);
 check('5,000 rows: the first query too', cold < 150, cold);
 check('5,000 rows: a typo still finds them', E.findMatch(spec, big, 'coper').length > 0);
+// the server: item lookups carry barcodes and never an archived item; tasks can be read with Include archived
+{
+  const L = require('./lib.js');
+  const okk = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 400)); return r.data; };
+  const dt = L.signInAs('digitrans.admin', '246810', '730519');
+  const lk = okk(api('items.get', {}, dt), 'lk'), g18 = lk.taxes.find(t => t.rate === 18).id;
+  const mk = (name, extra) => okk(api('items.save', Object.assign({ base_uom: 'NOS', tax_code_id: g18, name, hsn_sac: '7326', rate: 100, item_category_id: lk.categories[0].id }, extra || {}), dt), name).item;
+  const keep = mk('Kept hook', { barcode: '8900000000017', other_barcodes: '8900000000024' }), old = mk('Old hook');
+  okk(api('items.save', { id: old.id, version: Store.get('mdm.item', old.id).version, status: 'inactive', base_uom: 'NOS', tax_code_id: g18, name: 'Old hook', hsn_sac: '7326', rate: 100, item_category_id: lk.categories[0].id }, dt), 'inactive');
+  okk(api('archive.record', { table: 'mdm.item', id: old.id }, dt), 'arch item');
+  const reqItems = okk(api('requests.get', { id: null, archived: true }, dt), 'rq').items;
+  check('server: the request lookups carry barcodes', (reqItems.find(i => i.id === keep.id) || {}).bc === '8900000000017 8900000000024', reqItems.find(i => i.id === keep.id));
+  check('server: an archived item is never in the request lookups, even read with Include archived', !reqItems.some(i => i.id === old.id));
+  const ordItems = okk(api('orders.get', { id: null, archived: true }, dt), 'so').items;
+  check('server: nor in the order lookups', !ordItems.some(i => i.id === old.id) && ordItems.every(i => 'bc' in i));
+  api('modules.apply', { changes: [{ code: 'X5', on: true }] }, dt);
+  const u = okk(api('users.save', { name: 'Ravi Admin', login: 'ravi243@demo.in', roles: ['CLIENT_SUPER'] }, dt), 'u'), sup = L.signInAs('ravi243@demo.in', u.tempPin, '815243');
+  const me = Store.find('mdm.user', x => x.login === 'ravi243@demo.in')[0];
+  let t = okk(api('tasks.save', { title: 'Paint the gate', assigneeId: me.id }, sup), 'task').task;
+  t = okk(api('tasks.move', { id: t.id, version: t.version, to: 'done' }, sup), 'done').task;
+  okk(api('archive.record', { table: 'wf.task', id: t.id }, dt), 'arch task');
+  const live = okk(api('tasks.home', { tab: 'mine', done: true }, sup), 'home');
+  check('server: an archived task is not listed without Include archived', !live.rows.some(r => r.id === t.id));
+  const all = okk(api('tasks.home', { tab: 'mine', done: false, archived: true }, sup), 'home2');
+  const row = all.rows.find(r => r.id === t.id);
+  check('server: with Include archived it is listed, marked archived', !!row && row.archived === true, all.rows);
+  const got = okk(api('tasks.get', { id: t.id, archived: true }, sup), 'get');
+  check('server: and it opens, marked archived', got.task && got.task.archived === true);
+}
 module.exports = { failures: () => failures };
 if (require.main === module) { console.log(failures ? 'FAILED ' + failures : 'ALL PASSED'); process.exit(failures ? 1 : 0); }

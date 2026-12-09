@@ -99,7 +99,7 @@ function dtTkOwns_(user, t, sc) { return t.given_by === user.id || (t.project_id
 function dtTkRow_(t, names, sc) {
   var ticks = dtWkJson_(t.checklist), today = dtDay_(), due = t.due_on ? dtDay_(t.due_on) : null, open = TK_OPEN_.indexOf(t.status) >= 0;
   return { id: t.id, version: t.version, title: t.title, status: t.status, urgent: dtBool_(t.urgent), due: due ? dtYmd_(due) : '', late: open && !!due && due < today, today: open && !!due && due.getTime() === today.getTime(), who: names[t.assignee_user_id] || '', whoId: t.assignee_user_id, by: names[t.given_by] || '', byId: t.given_by,
-    project: t.project_id && sc.projects[t.project_id] ? sc.projects[t.project_id].name : '', projectId: t.project_id || '', about: t.source_label || '', table: t.source_table || '', sourceId: t.source_id || '', ticks: ticks.length, ticked: ticks.filter(function (x) { return x.done; }).length, repeat: t.repeat_every || '', blocked: open ? dtTkBlockers_(t).length : 0 };
+    project: t.project_id && sc.projects[t.project_id] ? sc.projects[t.project_id].name : '', projectId: t.project_id || '', about: t.source_label || '', table: t.source_table || '', sourceId: t.source_id || '', ticks: ticks.length, ticked: ticks.filter(function (x) { return x.done; }).length, repeat: t.repeat_every || '', blocked: open ? dtTkBlockers_(t).length : 0, archived: !!t._archived };
 }
 /** Drop 19.15: the tasks this one starts after that are not yet done (a cancelled one no longer holds it). */
 function dtTkBlockers_(t) { return dtWkJson_(t.after_ids).map(function (id) { return Store.get('wf.task', id); }).filter(function (x) { return x && !x.deleted_at && TK_OPEN_.indexOf(x.status) >= 0; }); }
@@ -111,7 +111,7 @@ function dtTkCan_(user) { return { create: user.can('wf.task.create'), all: user
 function apiTkHome_(p, user) {
   var sc = dtTkScope_(user), names = dtNames_(), q = String(p.q || '').toLowerCase().trim(), since = dtAddDays_(dtDay_(), -30), mine = [], given = [], team = [];
   Store.find('wf.task', function (t) { return dtTkSees_(user, t, sc); }).forEach(function (t) {
-    var open = TK_OPEN_.indexOf(t.status) >= 0; if (open ? p.done : !(p.done && t.closed_at && new Date(t.closed_at) >= since)) return;
+    var open = TK_OPEN_.indexOf(t.status) >= 0; if (open ? p.done : !(t._archived || (p.done && t.closed_at && new Date(t.closed_at) >= since))) return;   // Drop 24.3: archived ones with Include archived
     if (p.who && t.assignee_user_id !== p.who) return;
     if (q && (t.title + ' ' + (t.source_label || '') + ' ' + (names[t.assignee_user_id] || '')).toLowerCase().indexOf(q) < 0) return;
     var r = dtTkRow_(t, names, sc);

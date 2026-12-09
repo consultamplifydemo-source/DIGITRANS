@@ -402,7 +402,7 @@ function api(action, payload, token) {
 }
 
 /** Lists and screens that can show archived records when asked (payload.archived). */
-var ARCHIVE_READS = { 'requests.list': 1, 'requests.get': 1, 'po.list': 1, 'po.get': 1, 'pbills.list': 1, 'pbills.get': 1, 'orders.list': 1, 'orders.get': 1, 'invoices.list': 1, 'invoices.get': 1, 'parties.list': 1, 'parties.get': 1, 'items.list': 1, 'items.get': 1 };
+var ARCHIVE_READS = { 'requests.list': 1, 'requests.get': 1, 'po.list': 1, 'po.get': 1, 'pbills.list': 1, 'pbills.get': 1, 'orders.list': 1, 'orders.get': 1, 'invoices.list': 1, 'invoices.get': 1, 'parties.list': 1, 'parties.get': 1, 'items.list': 1, 'items.get': 1, 'tasks.home': 1, 'tasks.get': 1 };   // Drop 24.3: tasks too
 /**
  * Drop 7.1: every date shown carries the time of the event. A document's own date is a calendar date (midnight); when the
  * document was entered that same day, the answer carries the time it was entered instead (its created_at), so the screen
