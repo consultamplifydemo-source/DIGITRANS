@@ -87,6 +87,7 @@ button.mini.on{background:var(--brand-tint);border-color:var(--brand);color:var(
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
 .chips button{min-height:44px;border-radius:22px;border:1.5px solid #B9BEB7;background:#fff;padding:0 14px;font-size:var(--fs-md);font-weight:600;color:var(--ink);white-space:nowrap;display:flex;align-items:center;gap:6px}
 .chips button.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-text)}
+mark{background:#FBE7A1;color:inherit;border-radius:3px;padding:0 1px}   /* Drop 24.3: what Find matched */
 .line{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#FBFBF9}
 .qty{display:flex;align-items:center;gap:6px}
 .savebar{position:sticky;bottom:0;display:flex;gap:8px;align-items:center;padding:12px 16px;background:#fff;border-top:2px solid var(--brand);box-shadow:0 -4px 12px rgba(0,0,0,.08);flex-wrap:wrap}
@@ -442,6 +443,7 @@ function call(action, payload, done, fail) {
       (fail || showErrors)(r.errors || [], r); return;
     }
     if (fired) gateDone();
+    findForget(action);   // Drop 24.3: a save drops the lists Find keeps
     if (action in UI_CALLS_ && r.data) { if (UI_CALLS_[action]) r.data[UI_CALLS_[action]] = uiKeep(r.data[UI_CALLS_[action]]); else r.data = uiKeep(r.data); }
     (r.notes || []).forEach(function (n) { toast(n, 'warning', 8000); });   // Drop 17.2: warnings that did not stop the save
     done && done(r.data);
@@ -476,7 +478,7 @@ function showErrors(errs) {
     else if (!shown) { toast((e.field ? fieldName(e.field) + ': ' : '') + msg, 'error'); shown = true; }
   });
 }
-function signOutLocal() { if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
+function signOutLocal() { FIND_ = {}; if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
 function go(page, reset, arg) {
   if (reset) S.stack = []; else if (S.page && S.page !== page) S.stack.push(S.page);
   gateReset(page);
@@ -1237,9 +1239,15 @@ var debounceT; function debounce(fn) { clearTimeout(debounceT); debounceT = setT
    changes), then each key filters it here, on the fields that screen shows, every word anywhere in them, in any order; the best
    matches are offered under the box. Only a list the server cut short (more rows than it sends) still asks the server for words
    not found in what was loaded. */
+/* FIND-ENGINE-START (tests/sim/drop243.js reads this block) */
+/* Drop 24.3: one Find engine for every list and the item picker. Words are matched in any order, each by a whole word, the start of a
+   word, anywhere inside, or (4 letters and more) with one letter wrong, missing, added or two swapped; dots, commas, hyphens, slashes
+   and brackets are ignored (A.B. Tec is found by abtec); Hindi and Malayalam letters are kept; a number typed with spaces is found.
+   The best matches come first. Loaded lists are kept 5 minutes (drawn at once, refreshed quietly) and dropped on any save, a company
+   switch or signing out. Archived rows are never shown unless Include archived is ticked. */
 var FIND_SPEC_ = {
   'parties.list': { f: ['name', 'legal', 'phone', 'email', 'gstin', 'city', 'country'], cap: 200, say: 'name' },
-  'items.list': { f: ['name', 'code'], cap: 300, say: 'name' },
+  'items.list': { f: ['name', 'code', 'barcode'], cap: 300, say: 'name' },
   'stock.list': { f: ['item', 'code'], say: 'item' },
   'hsn.list': { f: ['code', 'description', 'rate'], say: 'code' },
   'orders.list': { f: ['no', 'customer'], cap: 200, say: 'customer' },
@@ -1248,49 +1256,136 @@ var FIND_SPEC_ = {
   'po.list': { f: ['no', 'vendor'], cap: 200, say: 'vendor' },
   'pbills.list': { f: ['no', 'vendorNo', 'vendor'], cap: 200, say: 'vendor' },
   'batches.list': { f: ['no', 'item', 'code'], cap: 400, say: 'item' },
-  'cq.list': { f: ['no', 'name'], cap: 200, say: 'name' }
+  'cq.list': { f: ['no', 'name'], cap: 200, say: 'name' },
+  'ticket.home': { f: ['subject', 'no', 'party', 'who'], cap: 200, say: 'subject' },
+  'tasks.home': { f: ['title', 'about', 'who', 'by', 'project'], cap: 200, say: 'title' },
+  'job.home': { f: ['no', 'party', 'what', 'who'], cap: 200, say: 'party' },
+  'rec2.home': { f: ['title', 'tags', 'owner', 'dept'], cap: 300, say: 'title' },
+  'labels.list': { f: ['name', 'code', 'no', 'item', 'barcode', 'place'], cap: 500, say: 'name' },
+  'contract.home': { f: ['no', 'title', 'party'], say: 'title' },
+  'crm.home': { f: ['name', 'contact', 'no', 'city'], cap: 200, say: 'name' },
+  'serials.find': { f: ['no', 'item', 'place'], cap: 50, say: 'no' },
+  item: { f: ['name', 'code', 'bc'], say: 'name' }
 };
-var FIND_ = {}, findT;
-function findNorm(s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+var FIND_ = {}, findT, FIND_TTL_ = 300000, FIND_QUIET_ = 10000;
+/* Letters (any script) and digits only; dots and apostrophes vanish (A.B. → ab), every other mark is a space. */
+var FIND_DROP_RX_ = /[.'’`]/g, FIND_SEP_RX_ = /[^\p{L}\p{M}\p{N}]+/gu, FIND_CH_RX_ = /[\p{L}\p{M}\p{N}]/u;
+function findNorm(s) { return String(s == null ? '' : s).toLowerCase().replace(FIND_DROP_RX_, '').replace(FIND_SEP_RX_, ' ').trim(); }
+function findWords(q) { var w = findNorm(q); return w ? w.split(' ') : []; }
 function findRows(d) { return Array.isArray(d) ? d : (d && d.rows) || []; }
-function findText(spec, r) { if (r.__f == null) { var t = spec.f.map(function (k) { return r[k]; }).join(' '), dg = t.replace(/[^0-9]/g, ''); r.__f = findNorm(t) + (dg.length > 3 ? ' ' + dg : ''); } return r.__f; }
-function findMatch(spec, rows, q) {
-  var w = findNorm(q).split(' ').filter(Boolean); if (!w.length) return rows;
-  return rows.filter(function (r) { var t = findText(spec, r); return w.every(function (x) { return t.indexOf(x) >= 0 || (/^[0-9 +\-]+$/.test(x) && t.indexOf(x.replace(/[^0-9]/g, '')) >= 0); }); });
+/** A row's text for finding, worked out once: words, the same without spaces, and the digits of it (phones, GSTIN). */
+function findText(spec, r) {
+  if (r.__f == null) {
+    var raw = spec.f.map(function (k) { var x = r[k]; return Array.isArray(x) ? x.join(' ') : x; }).join(' '), t = findNorm(raw), dg = raw.replace(/[^0-9]/g, '');
+    r.__f = ' ' + t + (dg.length > 3 ? ' ' + dg : '') + ' '; r.__c = t.replace(/ /g, ''); r.__n = findNorm(r[spec.say]); r.__w = null;
+  }
+  return r.__f;
+}
+/** One letter wrong, missing, added, or two letters swapped. */
+function findNear1(a, b) {
+  if (a === b) return true; var la = a.length, lb = b.length; if (la - lb > 1 || lb - la > 1) return false;
+  var i = 0; while (i < la && i < lb && a.charCodeAt(i) === b.charCodeAt(i)) i++;
+  if (la === lb) return a.slice(i + 1) === b.slice(i + 1) || (a.charAt(i) === b.charAt(i + 1) && a.charAt(i + 1) === b.charAt(i) && a.slice(i + 2) === b.slice(i + 2));
+  return la > lb ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+/** How a typed word is in a row: 1 the start of a word, 2 inside, 3 with one typo, 0 not at all. */
+function findHit(w, r, typo) {
+  var t = r.__f; if (t.indexOf(' ' + w) >= 0) return 1;
+  if (t.indexOf(w) >= 0 || r.__c.indexOf(w) >= 0) return 2;
+  if (!typo || w.length < 4) return 0;
+  if (!r.__w) r.__w = t.trim().split(' ');
+  for (var i = 0; i < r.__w.length; i++) { var x = r.__w[i]; if (findNear1(w, x) || (x.length > w.length && (findNear1(w, x.slice(0, w.length)) || findNear1(w, x.slice(0, w.length + 1))))) return 3; }
+  return 0;
+}
+/** The rows holding every typed word, best first: the name starting with the whole query, then every word at a word's start,
+    then inside, then with a typo; ties by the shorter name, then the most recent (rec: {id: rank, lower first}), then as listed.
+    Typos are tried only when nothing matches exactly. */
+function findMatch(spec, rows, q, rec) {
+  var w = findWords(q); if (!w.length) return rows;
+  var qn = w.join(' '), qc = w.join(''), digits = w.every(function (x) { return /^[0-9]+$/.test(x); }) ? qc : '';
+  function pass(typo) {
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i]; findText(spec, r); var lv = 0;
+      for (var j = 0; j < w.length; j++) { var h = findHit(w[j], r, typo); if (!h) { lv = 0; break; } if (h > lv) lv = h; }
+      if (!lv && digits && w.length > 1 && r.__f.indexOf(digits) >= 0) lv = 2;
+      if (lv) out.push({ r: r, k: r.__n.indexOf(qn) === 0 || r.__n.replace(/ /g, '').indexOf(qc) === 0 ? 0 : lv, i: i });
+    }
+    return out;
+  }
+  var hits = pass(false); if (!hits.length && w.some(function (x) { return x.length >= 4; })) hits = pass(true);
+  hits.sort(function (a, b) {
+    var ra = rec && rec[a.r.id] != null ? rec[a.r.id] : 1e9, rb = rec && rec[b.r.id] != null ? rec[b.r.id] : 1e9;
+    return a.k - b.k || a.r.__n.length - b.r.__n.length || ra - rb || a.i - b.i;
+  });
+  return hits.map(function (h) { return h.r; });
+}
+/** The text with the typed words marked (<mark>), safe to put in a page. */
+function findMark(s, q) {
+  s = String(s == null ? '' : s); var w = findWords(q); if (!w.length || !s) return esc(s);
+  var n = '', map = [], on = [], i, j;
+  for (i = 0; i < s.length; i++) { var ch = s.charAt(i).toLowerCase(); on.push(false); if (ch.length === 1 && FIND_CH_RX_.test(ch)) { n += ch; map.push(i); } }
+  w.forEach(function (x) { var k = n.indexOf(x); while (k >= 0) { for (j = k; j < k + x.length; j++) on[map[j]] = true; k = n.indexOf(x, k + x.length); } });
+  for (i = 1; i < s.length - 1; i++) if (!on[i] && !FIND_CH_RX_.test(s.charAt(i)) && on[i - 1]) { j = i; while (j < s.length && !FIND_CH_RX_.test(s.charAt(j))) j++; if (j < s.length && on[j] && !/\s/.test(s.slice(i, j))) for (var m = i; m < j; m++) on[m] = true; }
+  var out = '', open = false;
+  for (i = 0; i < s.length; i++) { if (on[i] && !open) { out += '<mark>'; open = true; } else if (!on[i] && open) { out += '</mark>'; open = false; } out += esc(s.charAt(i)); }
+  return out + (open ? '</mark>' : '');
 }
 function findWith(d, rows) { if (Array.isArray(d)) return rows; var o = {}; Object.keys(d).forEach(function (k) { o[k] = d[k]; }); o.rows = rows; return o; }
+/** Archived rows stay out unless the list was asked for with Include archived. */
+function findLive(d, arch) { if (arch) return d; var rows = findRows(d), live = rows.filter(function (r) { return !(r && (r.archived === true || r._archived)); }); return live.length === rows.length ? d : findWith(d, live); }
+/** The kept lists are dropped by a save (any call that is not a read), a company switch and signing out. */
+var FIND_READ_RX_ = /(^|\.)(list|get|home|lookups?|find|pending|open|report|search|spec|info|dashboard|counts|mine|team|sources|preview|status|one|ref|sent|guide|topic|public|resolve|layout|lastRates|lastPrices|credit|coming|alerts|plan|days|slots)$|^me$/;
+function findForget(action) { if (!action || !FIND_READ_RX_.test(action)) FIND_ = {}; }
 /** findCall(action, params, boxId, draw): as call(), but the box's words filter the screen's list here. */
 function findCall(action, p, boxId, cb) {
   var spec = FIND_SPEC_[action], q = boxId && $('#' + boxId) ? v(boxId) : String(p.q || ''), base = {};
   Object.keys(p).forEach(function (k) { if (k !== 'q') base[k] = p[k]; });
-  var key = action + ' ' + JSON.stringify(base), c = FIND_[key];
+  var key = action + ' ' + JSON.stringify(base), c = FIND_[key], page = S.page, now = Date.now(), arch = !!base.archived;
+  if (c && now - c.at > FIND_TTL_) { delete FIND_[key]; c = null; }
+  function keep(d) { d = findLive(d, arch); return (FIND_[key] = { d: d, cut: !!spec.cap && findRows(d).length >= spec.cap, at: Date.now() }); }
+  function boxQ() { return boxId && $('#' + boxId) ? v(boxId) : q; }
   function serve(c) {
-    var hits = findMatch(spec, findRows(c.d), q); cb(findWith(c.d, hits)); findSuggest(boxId, spec, hits, q);
+    var qq = boxQ(), hits = findMatch(spec, findRows(c.d), qq); cb(findWith(c.d, hits)); findSuggest(boxId, spec, hits, qq);
     clearTimeout(findT);
-    if (c.cut && findNorm(q).length >= 2 && hits.length < 20) findT = setTimeout(function () {   // the list was cut short: ask the server too
-      call(action, Object.assign({}, base, { q: q }), function (d2) {
-        if ((boxId && $('#' + boxId) ? v(boxId) : q) !== q) return;
-        var seen = {}, all = hits.concat(findRows(d2)).filter(function (r) { return r.id ? (seen[r.id] ? false : (seen[r.id] = true)) : true; });
-        cb(findWith(d2, all)); findSuggest(boxId, spec, all, q);
+    if (c.cut && findNorm(qq).length >= 2 && hits.length < 20) findT = setTimeout(function () {   // the list was cut short: ask the server too
+      call(action, Object.assign({}, base, { q: qq }), function (d2) {
+        if (boxQ() !== qq) return;
+        d2 = findLive(d2, arch);
+        var seen = {}, all = hits.concat(findMatch(spec, findRows(d2), qq)).filter(function (r) { return r.id ? (seen[r.id] ? false : (seen[r.id] = true)) : true; });
+        cb(findWith(d2, all)); findSuggest(boxId, spec, all, qq);
       });
     }, 400);
   }
   if (c && findNorm(q)) { serve(c); return; }   // typing: answer from what is loaded
-  call(action, base, function (d) { FIND_[key] = { d: d, cut: !!spec.cap && findRows(d).length >= spec.cap }; serve(FIND_[key]); });
+  if (c) {   // the screen again: drawn at once from what is kept, refreshed quietly
+    serve(c);
+    if (now - c.at > FIND_QUIET_) callQuiet(action, base, function (d) {
+      if (FIND_[key] !== c || S.page !== page) return; var old = JSON.stringify(findRows(c.d).map(findClean_)), n = keep(d);
+      if (JSON.stringify(findRows(n.d).map(findClean_)) !== old && (!boxId || $('#' + boxId))) serve(n);
+    });
+    return;
+  }
+  call(action, base, function (d) { var n = keep(d); if (S.page === page) serve(n); });
 }
-/** The best few matches under the box, a tap fills them in. */
+function findClean_(r) { var o = {}; Object.keys(r || {}).forEach(function (k) { if (k.slice(0, 2) !== '__') o[k] = r[k]; }); return o; }
+/** A read that shows nothing while it runs and says nothing when it fails (a kept list being refreshed). */
+function callQuiet(action, payload, done) {
+  try { google.script.run.withSuccessHandler(function (r) { if (r && r.ok) done(r.data); }).withFailureHandler(function () {}).api(action, payload || {}, S.token); } catch (e) {}
+}
+/** The best few matches under the box, best first, the typed words marked; a tap fills one in. */
 function findSuggest(boxId, spec, hits, q) {
   var box = boxId && $('#' + boxId); if (!box) return;
   var el = $('#' + boxId + '_sg'); if (!el) { el = document.createElement('div'); el.id = boxId + '_sg'; el.className = 'chips findsg'; var row = box.closest('.row') || box.parentNode; row.parentNode.insertBefore(el, row.nextSibling); }
   var w = findNorm(q); if (!w || document.activeElement !== box) { el.innerHTML = ''; return; }
-  var seen = {}, top = hits.map(function (r) { return String(r[spec.say] || '').trim(); }).filter(function (s) { var k = s.toLowerCase(); if (!s || seen[k] || k === w) return false; seen[k] = true; return true; })
-    .sort(function (a, b) { var x = a.toLowerCase().indexOf(w) === 0 ? 0 : 1, y = b.toLowerCase().indexOf(w) === 0 ? 0 : 1; return x - y || a.length - b.length; }).slice(0, 5);
-  el.innerHTML = top.map(function (s) { return '<button type="button" data-v="' + esc(s) + '" onmousedown="event.preventDefault()" onclick="findPick(\'' + boxId + '\',this.getAttribute(\'data-v\'))">' + ms('search', 'font-size:16px') + esc(s) + '</button>'; }).join('') +
+  var seen = {}, top = hits.map(function (r) { return String(r[spec.say] || '').trim(); }).filter(function (s) { var k = s.toLowerCase(); if (!s || seen[k] || findNorm(s) === w) return false; seen[k] = true; return true; }).slice(0, 5);
+  el.innerHTML = top.map(function (s) { return '<button type="button" data-v="' + esc(s) + '" onmousedown="event.preventDefault()" onclick="findPick(\'' + boxId + '\',this.getAttribute(\'data-v\'))">' + ms('search', 'font-size:16px') + '<span>' + findMark(s, q) + '</span></button>'; }).join('') +
     (hits.length ? '' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>');
 }
 function findPick(boxId, s) { var b = $('#' + boxId); if (!b) return; b.value = s.trim(); b.dispatchEvent(new Event('input', { bubbles: true })); b.focus(); }
 /** oninput of a Find box: answer at once from what is loaded. */
 function findType(fn) { clearTimeout(debounceT); debounceT = setTimeout(fn, 40); }
+/* FIND-ENGINE-END */
 
 /* ---------------- parties: customers, vendors or both ---------------- */
 S.pFilter = '';
@@ -4768,7 +4863,7 @@ function coSwitchOpen() {
 }
 function coSwitch(id) {
   call('company.switch', { id: id }, function (me) {
-    closeModal(); S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
+    closeModal(); FIND_ = {}; S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
     go('home', true); toast(T('co.switched', 'Now working in') + ' ' + me.company, 'swap_horiz');
   });
 }
@@ -5535,7 +5630,7 @@ var GATE_RX = /^\s*(save|send|submit|update|record|post|openingStock|receiveGood
 var GATE_SEND_RX = /^\s*(send|submit)|\(\s*true\s*[,)]/;
 var GATE_READY_RX = /^\s*(sendDelivery|submitCount|sendJob|giveIssue|postWoIssue|recordQuickBill)/;          // these act on a proposal that is complete as shown
 var GATE_NAV_RX = /^\s*(open|go\(|back\(|closeModal|window\.print|viewDoc|print|load|download|signOut|setLang|toast|decide|S\.\w+Filter|PAGES\.)/;
-var GATE_FILTER_RX = /debounce|load|Filter|PAGES\./;
+var GATE_FILTER_RX = /debounce|load|Filter|PAGES\.|findType|ifType/;
 S.dirty = {};
 function gateReset(page) {
   S.dirty = {}; S.gateFired = null;

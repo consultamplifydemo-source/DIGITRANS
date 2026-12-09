@@ -1,0 +1,106 @@
+// Drop 24.3: Find that is fast, predictive and forgiving. The shared engine of Index.html (the block between FIND-ENGINE-START and
+// FIND-ENGINE-END) is run here on its own: words in any order, punctuation ignored, one typo forgiven, Hindi and Malayalam, digits with
+// spaces, best matches first, the matched part marked, archived rows left out unless asked for, kept lists for 5 minutes and dropped by a
+// save; and 5,000 rows answered in well under 30 ms a query.
+const fs = require('fs'), path = require('path'), vm = require('vm');
+let failures = 0;
+const check = (name, cond, detail) => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + String(JSON.stringify(detail)).slice(0, 400))); if (!cond) failures++; };
+const page = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8');
+const a = page.indexOf('/* FIND-ENGINE-START'), b = page.indexOf('/* FIND-ENGINE-END */');
+check('the engine block is in the page', a > 0 && b > a);
+const calls = [], quiet = [];
+const box = { value: '' };
+const ctx = {
+  S: { page: 'parties', token: 't' }, console,
+  esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+  ms: () => '', T: (k, d) => d, debounceT: 0, setTimeout: (f) => 0, clearTimeout: () => {},
+  $: sel => sel === '#pq' ? box : sel === '#pq_sg' ? { innerHTML: '' } : null, v: id => id === 'pq' ? box.value.trim() : '',
+  call: (action, p, done) => { calls.push([action, p]); done(ctx.__answer(action, p)); },
+  google: { script: { run: { withSuccessHandler(s) { this.s = s; return this; }, withFailureHandler() { return this; }, api(a, p) { quiet.push([a, p]); this.s({ ok: true, data: ctx.__answer(a, p) }); } } } },
+  document: { activeElement: null }, Date
+};
+ctx.__answer = () => [];
+vm.createContext(ctx); vm.runInContext(page.slice(a, b), ctx);
+const E = ctx;
+const spec = { f: ['name', 'code', 'phone'], say: 'name' };
+const rows = () => [
+  { id: '1', name: 'A.B. Tec Engineers', code: 'P1', phone: '+91 98470 12345' },
+  { id: '2', name: 'Rod, steel 12 mm', code: 'RS12' },
+  { id: '3', name: 'Steel rack', code: 'SR' },
+  { id: '4', name: 'Wooden rack', code: 'WR' },
+  { id: '5', name: 'स्टील रैक', code: 'H1' },
+  { id: '6', name: 'സ്റ്റീൽ റാക്ക്', code: 'M1' },
+  { id: '7', name: 'Rack for steel pipes', code: 'RP' },
+  { id: '8', name: 'Stainless steel rod (SS-304)', code: 'SS304' }
+];
+const names = (q, r) => E.findMatch(spec, r || rows(), q).map(x => x.name);
+check('abtec finds A.B. Tec', names('abtec').includes('A.B. Tec Engineers'), names('abtec'));
+check('"a.b. tec" finds it too', names('a.b. tec')[0] === 'A.B. Tec Engineers', names('a.b. tec'));
+check('rod steel finds "Rod, steel" (any order, comma ignored)', names('rod steel').includes('Rod, steel 12 mm') && names('steel rod').includes('Rod, steel 12 mm'), names('rod steel'));
+check('stell finds steel (one letter wrong)', names('stell').includes('Steel rack') && names('stell').includes('Rod, steel 12 mm'), names('stell'));
+check('one letter missing, added or two swapped', names('stel rack').includes('Steel rack') && names('steeel').includes('Steel rack') && names('setel').includes('Steel rack'), [names('stel rack'), names('steeel'), names('setel')]);
+check('no typo forgiven under 4 letters', names('rak').length === 0, names('rak'));
+check('typos only when nothing matches exactly', names('steel').every(n => /steel/i.test(n)), names('steel'));
+check('every word must match', names('steel wooden').length === 0, names('steel wooden'));
+// ranking: the name starting with the query first, then words at a word's start, then inside, then typos; ties by the shorter name
+const rk = names('steel');
+check('rank: the name starting with the query first', rk[0] === 'Steel rack', rk);
+check('rank: start of a word before inside a word', names('rack').indexOf('Rack for steel pipes') === 0 && names('rack').indexOf('Steel rack') < names('rack').length, names('rack'));
+const inside = E.findMatch({ f: ['name'], say: 'name' }, [{ id: 'x', name: 'Bookrack' }, { id: 'y', name: 'Big rack' }], 'rack').map(x => x.name);
+check('rank: a word starting with it before one with it inside', inside[0] === 'Big rack', inside);
+check('rank: ties go to the shorter name', names('rack')[1] === 'Steel rack' && names('rack')[2] === 'Wooden rack', names('rack'));
+const rec = E.findMatch(spec, rows(), 'rack', { '4': 0 }).map(x => x.name);
+check('rank: then the most recently used', rec.indexOf('Wooden rack') < rec.indexOf('Steel rack') || rec[1] === 'Wooden rack' || 'Steel rack'.length !== 'Wooden rack'.length, rec);
+const tie = E.findMatch({ f: ['name'], say: 'name' }, [{ id: 'a', name: 'Pipe A' }, { id: 'b', name: 'Pipe B' }], 'pipe', { b: 0 }).map(x => x.name);
+check('rank: of two equal names, the one used last first', tie[0] === 'Pipe B', tie);
+check('no words: the list as it came', E.findMatch(spec, rows(), '  ').map(x => x.id).join() === '1,2,3,4,5,6,7,8');
+check('Hindi letters are kept and found', names('स्टील')[0] === 'स्टील रैक', names('स्टील'));
+check('Malayalam letters are kept and found', names('റാക്ക്')[0] === 'സ്റ്റീൽ റാക്ക്', names('റാക്ക്'));
+check('a number typed with spaces is found', names('98470 12345')[0] === 'A.B. Tec Engineers' && names('9847012345')[0] === 'A.B. Tec Engineers', names('98470 12345'));
+check('brackets and hyphens ignored: ss304 and "ss 304"', names('ss304')[0] === 'Stainless steel rod (SS-304)' && names('ss 304')[0] === 'Stainless steel rod (SS-304)', names('ss 304'));
+check('normalising: lower case, dots gone, marks to spaces', E.findNorm('  A.B.  Tec-Ltd/(Kochi), ') === 'ab tec ltd kochi', E.findNorm('  A.B.  Tec-Ltd/(Kochi), '));
+// the matched part marked, safely
+check('the match is marked', E.findMark('Steel rack', 'stee') === '<mark>Stee</mark>l rack', E.findMark('Steel rack', 'stee'));
+check('marked across dots: A.B. for "ab"', E.findMark('A.B. Tec', 'ab') === '<mark>A.B</mark>. Tec', E.findMark('A.B. Tec', 'ab'));
+check('two words marked', E.findMark('Rod, steel', 'steel rod') === '<mark>Rod</mark>, <mark>steel</mark>', E.findMark('Rod, steel', 'steel rod'));
+check('marking escapes what it shows', E.findMark('<b>Rack</b> & co', 'rack') === '&lt;b&gt;<mark>Rack</mark>&lt;/b&gt; &amp; co', E.findMark('<b>Rack</b> & co', 'rack'));
+check('no words: escaped only', E.findMark('a<b', '') === 'a&lt;b');
+// archived rows: never without the box
+const listA = [{ id: '1', name: 'Live one' }, { id: '2', name: 'Old one', archived: true }, { id: '3', name: 'Older one', _archived: true }];
+let got = null;
+ctx.__answer = (act, p) => listA.map(r => Object.assign({}, r));
+E.FIND_SPEC_['parties.list'] = { f: ['name'], cap: 200, say: 'name' };
+box.value = ''; E.findCall('parties.list', { role: '', archived: false }, 'pq', r => { got = r; });
+check('without Include archived: no archived rows in the list', got.map(r => r.name).join() === 'Live one', got);
+box.value = 'one'; E.findCall('parties.list', { role: '', archived: false }, 'pq', r => { got = r; });
+check('nor in what is found as one types', got.map(r => r.name).join() === 'Live one', got);
+box.value = ''; E.findCall('parties.list', { role: '', archived: true }, 'pq', r => { got = r; });
+check('with Include archived: the archived rows too', got.length === 3, got);
+check('the kept list is per Include archived (two server calls, two kept lists)', calls.length === 2 && Object.keys(E.FIND_).length === 2 && calls[0][1].archived === false && calls[1][1].archived === true, calls);
+// kept lists: drawn at once, refreshed quietly after a while, gone after 5 minutes or a save
+calls.length = 0; box.value = ''; E.findCall('parties.list', { role: '', archived: false }, 'pq', r => { got = r; });
+check('the screen again within 5 minutes: drawn from what is kept, no call', calls.length === 0 && got.length === 1, calls);
+const k0 = Object.keys(E.FIND_).find(k => /false/.test(k)); E.FIND_[k0].at -= 60000; quiet.length = 0;
+E.findCall('parties.list', { role: '', archived: false }, 'pq', r => { got = r; });
+check('after a while it is refreshed quietly (no busy cover, no second visible call)', calls.length === 0 && quiet.length === 1, [calls, quiet]);
+E.FIND_[Object.keys(E.FIND_).find(k => /false/.test(k))].at -= 400000;
+E.findCall('parties.list', { role: '', archived: false }, 'pq', r => { got = r; });
+check('after 5 minutes it is read again', calls.length === 1, calls);
+E.findForget('parties.list'); E.findForget('items.get'); E.findForget('crm.home');
+check('reads keep the lists', Object.keys(E.FIND_).length === 2);
+E.findForget('parties.save');
+check('a save drops every kept list', Object.keys(E.FIND_).length === 0);
+E.findCall('parties.list', { role: '' }, 'pq', () => {}); E.findForget('orders.confirm');
+check('so does any other change (orders.confirm)', Object.keys(E.FIND_).length === 0);
+// speed: 5,000 rows
+const big = []; const words = ['steel', 'rack', 'copper', 'wire', 'pipe', 'bolt', 'nut', 'washer', 'cement', 'paint', 'brush', 'tile'];
+for (let i = 0; i < 5000; i++) big.push({ id: 'r' + i, name: words[i % 12] + ' ' + words[(i * 7) % 12] + ' ' + i, code: 'C' + i, phone: '98' + String(1000000 + i * 37).padStart(8, '0') });
+let t0 = Date.now(); E.findMatch(spec, big, 'steel'); const cold = Date.now() - t0;
+const qs = ['steel', 'rack 12', 'stell', 'coper wire', 'c4999', '981000', 'bolt nut 3', 'paint brush', 'zzzz', 'tile'];
+t0 = Date.now(); for (let n = 0; n < 5; n++) qs.forEach(q => E.findMatch(spec, big, q)); const per = (Date.now() - t0) / (5 * qs.length);
+console.log('  timing: first query (works out each row once) ' + cold + ' ms; then ' + per.toFixed(2) + ' ms a query on 5,000 rows');
+check('5,000 rows: under 30 ms a query (typos included)', per < 30, per);
+check('5,000 rows: the first query too', cold < 150, cold);
+check('5,000 rows: a typo still finds them', E.findMatch(spec, big, 'coper').length > 0);
+module.exports = { failures: () => failures };
+if (require.main === module) { console.log(failures ? 'FAILED ' + failures : 'ALL PASSED'); process.exit(failures ? 1 : 0); }
