@@ -4,7 +4,7 @@
 // defaults per company in cfg.dashboard_widget (seeded from this list by setupAll, tuned by DigiTrans); a person's own choices and
 // an admin's locks in mdm.user_widget. Allowed is worked out on every call: a lock never widens what a person may see.
 //
-// Widget entry: { id, dept, kind: 'figure'|'chart'|'list', src: action name, params, may(user) (optional), mod (optional),
+// Widget entry: { id, dept, kind: 'figure'|'chart'|'list', src: action name, params ({} or function (user) → {}), may(user) (optional), mod (optional),
 //   part (optional), slow (bool), open: {page, args} (optional), roles: [role codes] (starting defaults),
 //   fn(answer, user, ctx) → {value, compare, unit, rows: [{label, value, sub}], series: [{label, value, value2}], note} }
 
@@ -22,6 +22,8 @@ var DASH_ACTIONS = {
   'dash.defaultsSave': { p: 'cfg.module_switch.switch', fn: function (p, u) { return apiDashDefaultsSave_(p, u); } }
 };
 
+/** A widget's params: fixed, or worked out for the person and the day (params: function (user) → {}). */
+function dtDashParams_(w, user) { return typeof w.params === 'function' ? w.params(user) || {} : w.params || {}; }
 function dtDashWidget_(id) { for (var i = 0; i < DASH_WIDGETS_.length; i++) if (DASH_WIDGETS_[i].id === id) return DASH_WIDGETS_[i]; return null; }
 function dtDashDeptOk_(dept) { if (DASH_DEPTS_.indexOf(dept) < 0) throw new DtError('invalid', 'invalid', [{ field: 'dept', message: 'Unknown dashboard' }]); return dept; }
 function dtDashSuper_(user) { return !!user.isDigiTrans || (user.roles || []).indexOf('CLIENT_SUPER') >= 0; }
@@ -126,7 +128,7 @@ function apiDashGet_(p, user) {
   layout.forEach(function (l) {
     if (!l.shown || l.slow !== slow) return;
     var w = dtDashWidget_(l.id);
-    try { data[l.id] = w.fn(dtDashCall_(user, w.src, w.params || {}, ctx), user, ctx) || {}; }
+    try { data[l.id] = w.fn(dtDashCall_(user, w.src, dtDashParams_(w, user), ctx), user, ctx) || {}; }
     catch (e) { console.error('dashboard widget ' + l.id + ': ' + (e && e.message)); data[l.id] = { failed: true }; }
   });
   return { dept: dept, layout: layout, data: data, canLock: dtDashSuper_(user) || user.can('mdm.user_widget.lock') };
@@ -357,3 +359,165 @@ DASH_WIDGETS_.push(
   { id: 'st_trend', dept: 'stores', kind: 'chart', src: 'stores.dashboard', params: {}, slow: true, roles: ['STORE_MGR'], open: { page: 'storesDash' },
     fn: function (a) { return { series: (a.trend || []).map(function (x) { return { label: x.day, value: x.in, value2: x.out }; }), unit: 'INR' }; } }
 );
+
+/* ---------------------------------------------------------------- Task 4: Accounts, HR, Production and operations, Management
+ * As Task 3: each fn summarises its own screen's answer for the person. Where a screen checks the person inside its handler (no p/any),
+ * may is that screen's own condition (statements: dtSides_; Team attendance: dtTeamTabs_; recruitment: dtRecTile_; exits: dtExitTile_).
+ * Management reuses the Accounts, Stores, Sales and Purchase answers, so its figures equal those widgets' for the same person.
+ */
+function dtDashMayAct_(u, action) { var s = dtActionSpec_(action); return !!s && dtActionGuard_(action, s, u); }
+/** A second answer the person's widget adds when they may open that screen too; null when they may not. */
+function dtDashTry_(user, action, params, ctx) { return dtDashMayAct_(user, action) ? dtDashCall_(user, action, params, ctx) : null; }
+/** {from, to} of this month to today (n = 0) or of a whole earlier month (n = -1 …), as yyyy-mm-dd. */
+function dtDashMonthRange_(n) {
+  var t = dtDay_(), f = new Date(t.getFullYear(), t.getMonth() + (n || 0), 1), e = n ? new Date(t.getFullYear(), t.getMonth() + n + 1, 0) : t;
+  return { from: dtYmd_(f), to: dtYmd_(e) };
+}
+function dtDashMonthKey_(n) { return dtDashMonthRange_(n).from.slice(0, 7); }
+function dtDashProfit_(user, n, ctx) { return dtNum_(dtDashCall_(user, 'fs.get', dtDashMonthRange_(n), ctx).pl.cur.profit); }
+// the shared summaries (an Accounts widget and its Management twin call the same one)
+function dtDashCash_(a) { var b = a.banks || []; return { value: dtDashSum_(b, function (x) { return x.balance; }), unit: 'INR', count: b.length, rows: dtDashTop_(b, function (x) { return { id: x.id, label: x.name, value: x.balance, sub: x.kind, statusKey: dtDashStatus_(x.kind), available: x.limit ? x.available : null }; }) }; }
+function dtDashRecv_(a) {
+  var t = a.totals || { buckets: {} }, over = 0; Object.keys(t.buckets).forEach(function (k) { if (k !== 'not_due') over = Ledger.r2(over + t.buckets[k]); });
+  return { value: t.total || 0, overdue: over, unit: 'INR', parties: (a.rows || []).length };
+}
+function dtDashPayTotal_(user, ctx) { var g = dtDashSides_(user).payable ? dtDashCall_(user, 'statements.ageing', { side: 'payable' }, ctx) : null; return g ? g.totals.total || 0 : null; }
+function dtDashSides_(u) { return typeof dtSides_ === 'function' ? dtSides_(u) : {}; }
+function dtDashHeads_(a) { return (a.counts || {}).current != null ? a.counts.current : (a.rows || []).length; }
+/** The last regular payroll run posted or paid: its cost (gross + the employer's part), as the group report counts payroll. */
+function dtDashPayCost_(runs) {
+  var r = (runs || []).filter(function (x) { return x.kind === 'regular' && (x.status === 'posted' || x.status === 'paid'); })[0];
+  return r ? { period: r.period, cost: Ledger.r2(r.gross + r.employer) } : null;
+}
+function dtDashTrendOf_(a) { var m = {}; ((a && a.trend) || []).forEach(function (x) { m[x.month] = x.amount; }); return m; }
+function dtDashTeamMay_(u) { return typeof dtTeamTabs_ === 'function' && dtTeamTabs_(u).board; }   // Team attendance › Today
+function dtDashLeaveMay_(u) { return typeof dtTeamTabs_ === 'function' && dtTeamTabs_(u).leave; }   // Team attendance › Leave
+
+DASH_WIDGETS_.push(
+  // ---- Accounts
+  { id: 'acc_cash', dept: 'accounts', kind: 'list', src: 'coa.get', params: {}, roles: ['ACC_MGR', 'ACCOUNTANT', 'CASHIER'], open: { page: 'coa' },
+    fn: function (a) { return dtDashCash_(a); } },   // each bank and cash account (Chart of accounts › Bank and cash accounts) and the total
+  { id: 'acc_receivable', dept: 'accounts', kind: 'figure', src: 'statements.ageing', params: { side: 'receivable' }, may: function (u) { return !!dtDashSides_(u).receivable; }, roles: ['ACC_MGR', 'ACCOUNTANT'], open: { page: 'statements', args: { pst: { tab: 'ageing', ageSide: 'receivable' } } },
+    fn: function (a) { return dtDashRecv_(a); } },   // Ageing › To receive: the total, and what is past its due date
+  { id: 'acc_payable', dept: 'accounts', kind: 'list', src: 'payments.open', params: {}, roles: ['ACC_MGR', 'ACCOUNTANT'], open: { page: 'pay' },
+    // Pay vendors' overdue and due this week (MSME vendors first); total = Ageing › To pay, as Management's dues
+    fn: function (a, user, ctx) {
+      var s = a.soon || { late: 0, week: 0, vendors: [] };
+      return { value: Ledger.r2(s.late + s.week), late: s.late, week: s.week, unit: 'INR', total: dtDashPayTotal_(user, ctx),
+        rows: dtDashTop_(s.vendors, function (v) { return { id: v.partyId, label: v.name, value: Ledger.r2(v.late + v.week), late: v.late, msme: v.msme }; }) };
+    } },
+  { id: 'acc_tax_due', dept: 'accounts', kind: 'list', src: 'gst.get', params: {}, roles: ['ACC_MGR'], open: { page: 'gstReturns' },
+    // GST returns of last month (gst.get's due dates, those not filed) and TDS / TCS to deposit (the TDS page's groups), due this month or late
+    fn: function (a, user, ctx) {
+      var end = dtDashMonthRange_(0).from.slice(0, 7) + '-31', today = dtYmd_(dtDay_()), rows = [], due = (a.q || {}).due || {}, ret = a.ret || {};
+      var add = function (label, on, value) { if (on && on <= end) rows.push({ label: label, sub: on, value: value == null ? null : value, late: on < today }); };
+      if (!ret.r1Arn) { add('GSTR-1', due.r1); add('IFF', due.iff); }
+      if (!ret.r3Arn) { add('GSTR-3B', due.r3b, a.shortTotal || null); add('PMT-06', due.pmt); }
+      var td = dtDashTry_(user, 'tdsr.get', {}, ctx);
+      if (td) {
+        (td.groups || []).forEach(function (g) { add((g.kind === 'tcs' ? 'TCS ' : 'TDS ') + (g.section || ''), g.due, g.amount); });
+        (td.forms || []).forEach(function (f) { if (!f.filed && f.count) add((f.form === 'f143' ? 'Form 143 Q' : 'Form 140 Q') + td.quarter, f.due, f.amount); });
+      }
+      rows.sort(function (x, y) { return x.sub < y.sub ? -1 : x.sub > y.sub ? 1 : 0; });
+      return { value: rows.length, late: rows.filter(function (r) { return r.late; }).length, rows: rows.slice(0, 5) };
+    } },
+  { id: 'acc_held_bills', dept: 'accounts', kind: 'list', src: 'pbills.list', params: { status: 'on_hold' }, roles: ['ACC_MGR', 'ACCOUNTANT'], open: { page: 'pbills' },
+    fn: function (a) { return { value: a.length, total: dtDashSum_(a, function (b) { return b.total; }), unit: 'INR', rows: dtDashTop_(a, function (b) { return { id: b.id, label: b.vendor || '', sub: b.vendorNo || b.no, value: b.total, status: b.status, statusKey: dtDashStatus_(b.status) }; }) }; } },
+  { id: 'acc_profit', dept: 'accounts', kind: 'figure', src: 'fs.get', params: function () { return dtDashMonthRange_(0); }, slow: true, roles: ['ACC_MGR'], open: { page: 'finals', args: { fs: { tab: 'pl' } } },
+    // Profit and loss of this month so far, against the whole of last month
+    fn: function (a, user, ctx) { return { value: dtNum_(a.pl.cur.profit), compare: dtDashProfit_(user, -1, ctx), unit: 'INR', income: dtNum_(a.pl.cur.income), expenses: dtNum_(a.pl.cur.expenses) }; } },
+  { id: 'acc_bank_match', dept: 'accounts', kind: 'figure', src: 'brc.home', params: {}, roles: ['ACC_MGR', 'ACCOUNTANT'], open: { page: 'bankRecon' },
+    // statement lines still to match, every bank account (each as Bank reconciliation shows it)
+    fn: function (a, user, ctx) {
+      var rows = (a.banks || []).map(function (b) { var x = b.id === a.bankId ? a : dtDashCall_(user, 'brc.home', { bankId: b.id }, ctx); return { id: b.id, label: b.name, value: x.openCount || 0, sub: x.to || '' }; });
+      return { value: rows.reduce(function (t, r) { return t + r.value; }, 0), rows: rows.filter(function (r) { return r.value; }).slice(0, 5) };
+    } },
+  // ---- HR
+  { id: 'hr_headcount', dept: 'hr', kind: 'figure', src: 'employees.list', params: {}, roles: ['HR_MGR', 'HR_EXEC'], open: { page: 'employees' },
+    fn: function (a) { return { value: dtDashHeads_(a) }; } },   // people not exited
+  { id: 'hr_today', dept: 'hr', kind: 'figure', src: 'att.team', params: {}, mod: 'C7', may: dtDashTeamMay_, roles: ['HR_MGR', 'HR_EXEC'], open: { page: 'teamAttendance', args: { tmTab: 'board' } },
+    // Team attendance › Today: everyone for HR, a line manager's own team
+    fn: function (a) { var c = a.counts || {}; return { value: (c['in'] || 0) + (c.out || 0), absent: c.not_in || 0, leave: c.leave || 0, due: c.due || 0, people: (a.people || []).length, late: c.late || 0, date: a.date }; } },
+  { id: 'hr_leave_waiting', dept: 'hr', kind: 'list', src: 'leave.team', params: {}, mod: 'C7', may: dtDashLeaveMay_, roles: ['HR_MGR', 'HR_EXEC'], open: { page: 'teamAttendance', args: { tmTab: 'leave' } },
+    // leave asked and not yet decided: waiting for the person, then the others of their people (Team attendance › Leave)
+    fn: function (a) {
+      var all = (a.waiting || []).map(function (r) { r.mine = true; return r; }).concat(a.others || []);
+      return { value: all.length, mine: (a.waiting || []).length, rows: dtDashTop_(all, function (r) { return { id: r.id, label: r.employee, sub: r.from + (r.to !== r.from ? ' – ' + r.to : ''), value: r.asked, type: r.type, mine: !!r.mine }; }) };
+    } },
+  { id: 'hr_coming', dept: 'hr', kind: 'list', src: 'employees.coming', params: {}, roles: ['HR_MGR', 'HR_EXEC'], open: { page: 'employees' },
+    fn: function (a) { return { value: (a.rows || []).length, rows: dtDashTop_(a.rows, function (r) { return { id: r.id, label: r.name, sub: r.on, kind: r.kind, years: r.years || null, statusKey: r.kind === 'anniversary' ? (r.years === 1 ? 'hm.year' : 'hm.years') : r.kind === 'probation' ? 'hm.probation' : 'hm.term' }; }) }; } },
+  { id: 'hr_payroll', dept: 'hr', kind: 'figure', src: 'pay.home', params: {}, mod: 'C8', roles: ['HR_MGR'], open: { page: 'payroll' },
+    // this month's regular run and where it stands; none yet: the last one
+    fn: function (a) {
+      var reg = (a.runs || []).filter(function (r) { return r.kind === 'regular' && r.status !== 'cancelled'; }), m = dtDashMonthKey_(0), r = reg.filter(function (x) { return x.period === m; })[0] || reg[0];
+      return r ? { value: r.net, unit: 'INR', period: r.period, thisMonth: r.period === m, status: r.status, statusKey: dtDashStatus_(r.status), count: r.count } : { value: null, empty: true, suggest: a.suggest };
+    } },
+  { id: 'hr_hiring', dept: 'hr', kind: 'figure', src: 'rec.home', params: {}, mod: 'C7', may: function (u) { return typeof dtRecTile_ === 'function' && dtRecTile_(u); }, roles: ['HR_MGR'], open: { page: 'recruitment' },
+    // requisitions approved and not yet filled (the places still open), and candidates in progress (HR only sees candidates)
+    fn: function (a) {
+      var open = (a.requisitions || []).filter(function (r) { return r.status === 'approved' && r.open > 0; });
+      return { value: open.length, places: open.reduce(function (t, r) { return t + r.open; }, 0), candidates: a.candidates ? a.candidates.filter(function (c) { return REC_CLOSED_.indexOf(c.status) < 0; }).length : null, waiting: (a.waitingRequisitions || []).length + (a.waitingOffers || []).length };
+    } },
+  { id: 'hr_notice', dept: 'hr', kind: 'list', src: 'exit.home', params: {}, mod: 'C7', may: function (u) { return typeof dtExitTile_ === 'function' && dtExitTile_(u); }, roles: ['HR_MGR'], open: { page: 'exits' },
+    // people serving notice: separation approved, last day today or later (the Exits list), the soonest first
+    fn: function (a) {
+      var today = dtYmd_(dtDay_()), rows = (a.rows || []).filter(function (s) { return s.status === 'approved' && s.lastDay && s.lastDay >= today; }).sort(function (x, y) { return x.lastDay < y.lastDay ? -1 : 1; });
+      return { value: rows.length, rows: dtDashTop_(rows, function (s) { return { id: s.id, label: s.employee, sub: s.lastDay, kind: s.kind, statusKey: dtDashStatus_(s.kind) }; }) };
+    } },
+  // ---- Production and operations
+  { id: 'ops_work_orders', dept: 'ops', kind: 'figure', src: 'prod.home', params: {}, mod: 'PRD', roles: ['PROD_SUP'], open: { page: 'production' },
+    fn: function (a) { var o = a.orders || []; return { value: o.length, late: o.filter(function (w) { return w.late; }).length, rows: dtDashTop_(o.filter(function (w) { return w.late; }), function (w) { return { id: w.id, label: w.item, sub: w.no, value: w.qty - w.done, uom: w.uom, late: true }; }) }; } },
+  { id: 'ops_material_short', dept: 'ops', kind: 'list', src: 'mrp.run', params: {}, mod: 'MRP', slow: true, roles: ['PROD_SUP', 'STORE_MGR'], open: { page: 'mrp' },
+    // what material planning says to buy or make
+    fn: function (a) { var r = (a.rows || []).filter(function (x) { return dtNum_(x.qty) > 0; }); return { value: r.length, rows: dtDashTop_(r, function (x) { return { id: x.itemId, label: x.name || x.item || '', value: dtNum_(x.qty), sub: x.by || '', act: x.act, uom: x.uom }; }) }; } },
+  { id: 'ops_output', dept: 'ops', kind: 'figure', src: 'prod.home', params: { all: true }, mod: 'PRD', roles: ['PROD_SUP'], open: { page: 'production' },
+    // good output entered this month, each work order as its own screen lists it, by item
+    fn: function (a, user, ctx) {
+      var m = dtDashMonthKey_(0), by = {}, n = 0, cost = 0, costSeen = false;
+      (a.orders || []).filter(function (w) { return ['in_progress', 'completed', 'closed'].indexOf(w.status) >= 0 && w.done > 0; }).forEach(function (w) {
+        var d = dtDashCall_(user, 'prod.wo', { id: w.id }, ctx), got = 0;
+        (d.outputs || []).forEach(function (o) { if (String(o.date).slice(0, 7) === m) { got += o.good; if (o.cost != null) { cost += o.cost; costSeen = true; } } });
+        if (got) { n++; var k = w.item + '|' + w.uom; by[k] = (by[k] || 0) + got; }
+      });
+      return { value: n, amount: costSeen ? Ledger.r2(cost) : null, rows: Object.keys(by).slice(0, 5).map(function (k) { var x = k.split('|'); return { label: x[0], value: by[k], uom: x[1] }; }) };
+    } },
+  { id: 'ops_tickets', dept: 'ops', kind: 'figure', src: 'ticket.home', params: { tab: 'open' }, mod: 'TKT', roles: ['PROD_SUP'], open: { page: 'tickets' },
+    fn: function (a) { var c = a.counts || {}; return { value: c.open || 0, late: c.late || 0, nobody: c.nobody || 0, mine: c.mine || 0 }; } },
+  { id: 'ops_service_jobs', dept: 'ops', kind: 'figure', src: 'job.home', params: { tab: 'open' }, mod: 'SVC', roles: ['PROD_SUP'], open: { page: 'serviceJobs' },
+    fn: function (a) { return { value: (a.counts || {}).open || 0, late: (a.rows || []).filter(function (j) { return j.late; }).length, mine: (a.counts || {}).mine || 0 }; } },
+  // ---- Management
+  { id: 'mg_month', dept: 'mgmt', kind: 'figure', src: 'fs.get', params: function () { return dtDashMonthRange_(0); }, slow: true, roles: ['OWNER', 'GM'], open: { page: 'finals', args: { fs: { tab: 'pl' } } },
+    may: function (u) { return dtDashMayAct_(u, 'targets.get') && dtDashMayAct_(u, 'po.dashboard'); },
+    // sales as Sales this month counts them (targets.get), purchases as the purchase chart (po.dashboard), profit as Profit this month (fs.get)
+    fn: function (a, user, ctx) {
+      var sales = function (per) { return dtDashSum_(dtDashCall_(user, 'targets.get', per ? { period: per } : {}, ctx).rows, function (r) { return r.achieved; }); };
+      var pt = dtDashTrendOf_(dtDashCall_(user, 'po.dashboard', {}, ctx));
+      return { unit: 'INR', value: dtNum_(a.pl.cur.profit), compare: dtDashProfit_(user, -1, ctx), sales: sales(''), salesLast: sales(dtDashMonthKey_(-1)),
+        purchases: pt[dtDashMonthKey_(0)] || 0, purchasesLast: pt[dtDashMonthKey_(-1)] || 0 };
+    } },
+  { id: 'mg_cash', dept: 'mgmt', kind: 'figure', src: 'coa.get', params: {}, roles: ['OWNER', 'GM'], open: { page: 'coa' },
+    fn: function (a) { var c = dtDashCash_(a); return { value: c.value, unit: 'INR', count: c.count }; } },
+  { id: 'mg_dues', dept: 'mgmt', kind: 'figure', src: 'statements.ageing', params: { side: 'receivable' }, roles: ['OWNER', 'GM'], open: { page: 'statements', args: { pst: { tab: 'ageing', ageSide: 'receivable' } } },
+    may: function (u) { var s = dtDashSides_(u); return !!(s.receivable && s.payable); },
+    fn: function (a, user, ctx) { var r = dtDashRecv_(a); return { value: r.value, overdue: r.overdue, payable: dtDashPayTotal_(user, ctx), unit: 'INR' }; } },
+  { id: 'mg_stock', dept: 'mgmt', kind: 'figure', src: 'stores.dashboard', params: {}, roles: ['OWNER', 'GM'], open: { page: 'storesDash' },
+    fn: function (a) { return { value: a.kpi.stockValue, unit: 'INR', items: a.kpi.items }; } },
+  { id: 'mg_people', dept: 'mgmt', kind: 'figure', src: 'employees.list', params: {}, roles: ['OWNER', 'GM'], open: { page: 'employees' },
+    // headcount as HR's, and the cost of the last payroll posted (for those who may see payroll)
+    fn: function (a, user, ctx) { var p = dtDashTry_(user, 'pay.home', {}, ctx), c = p ? dtDashPayCost_(p.runs) : null; return { value: dtDashHeads_(a), payroll: c ? c.cost : null, period: c ? c.period : '', unit: 'INR' }; } },
+  { id: 'mg_approvals', dept: 'mgmt', kind: 'figure', src: 'approvals.list', params: {}, roles: ['OWNER', 'GM'], open: { page: 'approvals' },
+    // every approval waiting in the company for those with wf.approval_request.view_all; otherwise only those waiting for the person
+    fn: function (a, user) { var all = user.can('wf.approval_request.view_all'); return { value: all ? dtApprovalsWaitingAll_(user) : a.length, mine: a.length, all: all, overdue: a.filter(function (x) { return x.pastDue; }).length }; } },
+  { id: 'mg_trend', dept: 'mgmt', kind: 'chart', src: 'targets.get', params: {}, slow: true, roles: ['OWNER', 'GM'], open: { page: 'orders' },
+    may: function (u) { return dtDashMayAct_(u, 'po.dashboard'); },
+    // 12 months: sales as the sales chart counts them, against purchases as the purchase chart counts them
+    fn: function (a, user, ctx) {
+      var pt = dtDashTrendOf_(dtDashCall_(user, 'po.dashboard', {}, ctx));
+      return { unit: 'INR', series: dtDashMonths_(12).map(function (k) { return { label: k, value: dtDashSum_(dtDashCall_(user, 'targets.get', { period: k }, ctx).rows, function (r) { return r.achieved; }), value2: pt[k] || 0 }; }) };
+    } }
+);
+/** Every approval request of the company still waiting (submitted or in review); only for holders of wf.approval_request.view_all. */
+function dtApprovalsWaitingAll_(user) {
+  if (!user.can('wf.approval_request.view_all')) throw new DtError('no_access', 'msg.no_access');
+  return Store.find('wf.approval_request', function (r) { return r.company_id === user.companyId && !r.deleted_at && (r.status === 'submitted' || r.status === 'in_review'); }).length;
+}

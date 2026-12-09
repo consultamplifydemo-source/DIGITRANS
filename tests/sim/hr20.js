@@ -3,8 +3,8 @@
 // Require lib.js first. Returns tokens (T), logins (L), PINs (PIN), employees (E), designations (D) and positions (P).
 const { signInAs } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
-module.exports = function hr20(tag) {
-  const dt = signInAs('digitrans.admin', '246810', '730519');
+module.exports = function hr20(tag, dt0) {
+  const dt = dt0 || signInAs('digitrans.admin', '246810', '730519');   // dt0: a DigiTrans session already open (the PIN is changed at the first sign-in)
   const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
   const owner = user('Omana Owner', 'omana' + tag + '@demo.in', ['OWNER'], '371' + tag.slice(-3));
   const hr = user('Hema HR', 'hema' + tag + '@demo.in', ['HR_MGR'], '482' + tag.slice(-3));
