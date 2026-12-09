@@ -510,7 +510,7 @@ var Tx = {
       Tx._finish(tx.id, 'done', logRow, logAt);
       if (Tx.trace) Tx.trace.push(tx.id);   // the scenario engine names each step's saves
       return result;
-    } finally { Store._locked = wasLocked; lock.releaseLock(); }
+    } finally { Store._locked = wasLocked; dtUnlock_(lock); }
   },
   _loggable: function (full, obj) {
     if (!obj) return null;

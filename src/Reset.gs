@@ -56,7 +56,7 @@ function apiResetRun_(p, user) {
     Store.scope(null); n = dtEmpty_(files, Config.configSS(), Config.dd(), { level: t.level, supers: true });
     Object.keys(Config.dd().tables).forEach(function (f) { Store.forget(f); }); Store._memo = {}; Store._known = {};
     dtProps_().setProperty('RESET_TICKET', ''); dtProps_().setProperty('ALLOW_RESET', ''); dtProps_().setProperty('ASIDE_THROUGH', '');
-  } finally { lock.releaseLock(); Store.scope(user.companyId); }
+  } finally { dtUnlock_(lock); Store.scope(user.companyId); }
   Tx.run('reset', user, function (tx) { tx.log('mdm.company', user.companyId, 'delete', 'System reset (' + t.level + '); backup kept in Before reset'); });
   return { done: true, tabs: n, level: t.level };
 }

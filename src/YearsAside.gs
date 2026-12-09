@@ -125,7 +125,7 @@ function apiAsideSet_(p, user) {
       var got = {}; ASIDE_TABLES_.forEach(function (t) { got[t] = dtReadTab_(dtAsideFile_(t.split('.')[0]).getSheetByName(t.split('.')[1])).rows; }); bad = dtAsideSame_(dtAsideFigures_(before), dtAsideFigures_(got)); if (bad.length) throw new DtError('invalid', 'The carried figures were not written rightly, so nothing was set aside: ' + bad.slice(0, 3).join('; '));
     });
     dtProps_().setProperty('ASIDE_THROUGH', upTo); dtAsideForget_();
-  } finally { lock.releaseLock(); }
+  } finally { dtUnlock_(lock); }
   Tx.run('years_aside', user, function (tx) { tx.log('mdm.company', user.companyId, 'archive', 'Years up to ' + upTo + ' set aside: ' + n + ' rows stand as ' + m); });
   var out = apiPeYears_({}, user); out.asideRows = n; out.carryRows = m; return out;
 }

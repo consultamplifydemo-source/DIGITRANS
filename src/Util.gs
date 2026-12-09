@@ -141,3 +141,7 @@ function dtRoleCurrent_(r, now) {
 /** A role is on unless it has been switched off on the Job roles screen (roles from before Drop 8.2.3 have no status: on). */
 function dtRoleOn_(role) { return !role.status || role.status === 'active'; }
 
+
+/** Let go of the save lock only once this run's sheet writes are sent. Apps Script holds writes back until a flush or the end of the run,
+ * and releasing a lock does not send them, so the next save could read a sheet without them and write over them (Drop 23.10). */
+function dtUnlock_(lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }

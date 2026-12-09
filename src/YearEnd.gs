@@ -70,7 +70,7 @@ function dtYearFiles_() {
       made++;
     });
     Cache_.drop('files'); Config._files = null; Store._memo = {}; Store._known = {};
-  } finally { lock.releaseLock(); }
+  } finally { dtUnlock_(lock); }
   return made;
 }
 /** The next financial year, once it starts within a month (or when asked for). */
