@@ -374,6 +374,7 @@ function api(action, payload, token) {
       (typeof BANKING_ACTIONS !== 'undefined' && BANKING_ACTIONS[action]) ||
       (typeof FINALS_ACTIONS !== 'undefined' && FINALS_ACTIONS[action]) ||
       (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
+      (typeof HISTORY_ACTIONS !== 'undefined' && HISTORY_ACTIONS[action]) ||   // Drop 24: History on every record screen
       (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
     if (action === 'company.switch') { var cu = Auth.user(token); DT_SEES_DT_ = !!cu.isDigiTrans; return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
