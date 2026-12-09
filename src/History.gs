@@ -70,58 +70,65 @@ function dtHistRowsOf_(full, fn) {
 }
 /** The edit log, newest first (Drop 24.2: no cap of rows). For each year file newest first, only the record_id and action columns are
  *  read, in chunks of HIST_CHUNK_ rows, to find the rows whose record_id is in ids (the record, its lines, its approval requests and
- *  steps); then only those rows are fetched whole, rows close together in one read (HIST_GAP_; the gap is widened until a file needs at
- *  most HIST_MAX_RUNS_ reads, so a much-edited record costs a bounded number of calls). keep() then applies the company, deleted_at and
- *  want(row) as before. A log already read in this call is used as it is. It stops at the chunk holding the record's first row (its
- *  insert), at no year file older than since (the record's own year, a little earlier for rows written before a new year's files are
- *  made), and at a chunk reaching back an hour or more before the record was made (sinceAt: a record with no insert row, a seeded master
- *  or an upgrade's add(), stops there). Only a read that runs past HIST_BUDGET_MS_ (test hook DT_HIST_BUDGET_MS_) stops early; the
- *  answer then carries more (History says earlier is in the edit log). */
-var HIST_CHUNK_ = 20000, HIST_GAP_ = 8, HIST_MAX_RUNS_ = 40, HIST_BUDGET_MS_ = 20000;
+ *  steps); then only those rows are fetched whole, newest first, rows close together in one read (dtHistRuns_). keep() then applies the
+ *  company, deleted_at and want(row) as before. A log already read in this call is used as it is. The scan stops at the chunk holding the
+ *  record's first row (its insert; HIST_BACK_ more record_id cells above it are read, so a save's rows just before it are kept), at no
+ *  year file older than since (the record's own year, a little earlier for rows written before a new year's files are made), and at a
+ *  chunk reaching back an hour or more before the record was made (sinceAt: a record with no insert row, a seeded master or an upgrade's
+ *  add(), stops there). Time (CLAUDE.md rule 7): the scan stops after the chunk that passes HIST_SCAN_MS_ and the rows found so far are
+ *  still fetched; fetching stops at HIST_BUDGET_MS_ in all (test hooks DT_HIST_SCAN_MS_, DT_HIST_BUDGET_MS_). Either way the answer
+ *  carries more (History says earlier is in the edit log). A file whose header has no record_id column is not read: more. */
+var HIST_CHUNK_ = 20000, HIST_BACK_ = 50, HIST_GAP_ = 150, HIST_MAX_RUNS_ = 40, HIST_READ_MAX_ = 20000, HIST_SCAN_MS_ = 6000, HIST_BUDGET_MS_ = 9000;
 function dtHistLog_(want, firstId, since, sinceAt, ids) {
   var vis = Store._vis('wf.audit_log'), keep = function (o) { return o.id && !o.deleted_at && (!vis || vis(o)) && want(o); };
   if (Store._memo['wf.audit_log']) return Store.all('wf.audit_log', true).filter(keep);
-  var budget = typeof DT_HIST_BUDGET_MS_ === 'number' ? DT_HIST_BUDGET_MS_ : HIST_BUDGET_MS_, t0 = Date.now();
-  var late = function () { if (Date.now() - t0 >= budget) { out.more = true; return true; } return false; };
   var out = [], done = false, ys = Store._years('wf.audit_log', true), aside = since && typeof dtAside_ === 'function' ? dtAside_() : '';
+  if (!ids) { out.more = true; return out; }   // never every row
+  var budget = typeof DT_HIST_BUDGET_MS_ === 'number' ? DT_HIST_BUDGET_MS_ : HIST_BUDGET_MS_, t0 = Date.now();
+  var scanMs = Math.min(budget, typeof DT_HIST_SCAN_MS_ === 'number' ? DT_HIST_SCAN_MS_ : HIST_SCAN_MS_);
   for (var y = ys.length - 1; y >= 0 && !done; y--) {
     var key = ys[y].key;
     if (since && (key === 'carry' ? !(aside && since <= aside) : String(key).split('|')[1] < since)) break;   // older than the record: none of its rows there
     var sh = ys[y].sh, last = sh.getLastRow(); if (last < 2) continue;
     var lc = sh.getLastColumn(), header = sh.getRange(1, 1, 1, lc).getValues()[0].map(String), end = last, li = header.indexOf('logged_at');
-    var ri = header.indexOf('record_id'), ai = header.indexOf('action'), c0 = ai >= 0 ? Math.min(ri, ai) : ri, cw = ai >= 0 ? Math.abs(ai - ri) + 1 : 1, hits = [];
+    var ri = header.indexOf('record_id'), ai = header.indexOf('action');
+    if (ri < 0 || ai < 0) { out.more = true; done = true; break; }   // not an edit-log tab as we know it: read nothing rather than everything
+    var c0 = Math.min(ri, ai), cw = Math.abs(ai - ri) + 1, hits = [];
+    var scan = function (from, rows) { for (var i = rows.length - 1; i >= 0; i--) { if (ids[rows[i][ri - c0]]) hits.push(from + i); } };
     while (end >= 2 && !done) {
-      if (late()) { done = true; break; }
-      var start = Math.max(2, end - HIST_CHUNK_ + 1), col = ri >= 0 ? sh.getRange(start, c0 + 1, end - start + 1, cw).getValues() : null;
-      for (var i = end - start; i >= 0; i--) {
-        var rid = col ? col[i][ri - c0] : null;
-        if (col && ids && !ids[rid]) continue;
-        hits.push(start + i);
-        if (rid === firstId && ai >= 0 && col[i][ai - c0] === 'insert') done = true;   // the rest of this chunk is still read: a save's other rows sit beside it
-      }
-      if (sinceAt && li >= 0) { var tf = new Date(sh.getRange(start, li + 1).getValue()).getTime(); if (tf < sinceAt) done = true; }   // the chunk reaches back before the record
+      var start = Math.max(2, end - HIST_CHUNK_ + 1), col = sh.getRange(start, c0 + 1, end - start + 1, cw).getValues();
+      scan(start, col);
+      for (var i = col.length - 1; i >= 0 && !done; i--) if (col[i][ri - c0] === firstId && col[i][ai - c0] === 'insert') done = true;
+      if (done && start > 2) { var b0 = Math.max(2, start - HIST_BACK_); scan(b0, sh.getRange(b0, c0 + 1, start - b0, cw).getValues()); }   // a save's rows just above a chunk's edge
+      if (!done && sinceAt && li >= 0) { var tf = new Date(sh.getRange(start, li + 1).getValue()).getTime(); if (tf < sinceAt) done = true; }   // the chunk reaches back before the record
       end = start - 1;
+      if (!done && end >= 2 && Date.now() - t0 >= scanMs) { out.more = true; done = true; }   // out of time: what was found is still fetched
     }
-    dtHistRuns_(hits).forEach(function (run) {
-      if (out.more || late()) return;
-      var vals = sh.getRange(run[0], 1, run[1] - run[0] + 1, lc).getValues();
-      for (var i = vals.length - 1; i >= 0; i--) {
-        var o = {}; for (var j = 0; j < header.length; j++) o[header[j]] = vals[i][j];
+    var runs = dtHistRuns_(hits);
+    for (var k = 0; k < runs.length; k++) {
+      if (Date.now() - t0 >= budget) { out.more = true; done = true; break; }
+      var vals = sh.getRange(runs[k][0], 1, runs[k][1] - runs[k][0] + 1, lc).getValues();
+      for (var v = vals.length - 1; v >= 0; v--) {
+        var o = {}; for (var j = 0; j < header.length; j++) o[header[j]] = vals[v][j];
         if (keep(o)) out.push(o);
       }
-    });
+    }
   }
   return out;
 }
-/** Sheet rows (newest first) as reads [first, last], newest first: rows HIST_GAP_ or fewer apart share a read; when that leaves more than
- *  HIST_MAX_RUNS_ reads, only the widest gaps still split them. */
+/** Sheet rows as reads [first, last], newest first: rows HIST_GAP_ or fewer apart share a read (a call costs about what 150–200 rows of
+ *  cells cost); when that leaves more than HIST_MAX_RUNS_ reads, only the widest gaps still split them; no read is longer than
+ *  HIST_READ_MAX_ rows. */
 function dtHistRuns_(rows) {
   if (!rows.length) return [];
   var r = rows.slice().sort(function (a, b) { return a - b; }), gaps = [];
   for (var i = 1; i < r.length; i++) if (r[i] - r[i - 1] > HIST_GAP_) gaps.push(i);
   if (gaps.length > HIST_MAX_RUNS_ - 1) gaps = gaps.sort(function (a, b) { return (r[b] - r[b - 1]) - (r[a] - r[a - 1]) || a - b; }).slice(0, HIST_MAX_RUNS_ - 1).sort(function (a, b) { return a - b; });
   var runs = [], from = 0;
-  gaps.concat([r.length]).forEach(function (g) { runs.push([r[from], r[g - 1]]); from = g; });
+  gaps.concat([r.length]).forEach(function (g) {
+    for (var s = r[from], e = r[g - 1]; s <= e; s += HIST_READ_MAX_) runs.push([s, Math.min(e, s + HIST_READ_MAX_ - 1)]);
+    from = g;
+  });
   return runs.reverse();
 }
 

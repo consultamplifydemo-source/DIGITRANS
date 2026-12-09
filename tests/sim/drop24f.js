@@ -179,13 +179,35 @@ check('History still says the archived ask with its reason', hcx2.indexOf('Mohan
 
 // ---- final review 3 (Drop 24.2): History has no cap of rows; only a time budget (HIST_BUDGET_MS_, test hook DT_HIST_BUDGET_MS_) ends it with: earlier history is in the edit log
 check('no cap of rows on History', typeof HIST_MAX_ROWS_ === 'undefined');
-check('a time budget on the read', typeof HIST_BUDGET_MS_ === 'number' && HIST_BUDGET_MS_ >= 10000 && HIST_BUDGET_MS_ <= 25000, typeof HIST_BUDGET_MS_ === 'number' ? HIST_BUDGET_MS_ : null);
+check('a time budget on the read, under rule 7\'s 10 s, the scan stopping first', typeof HIST_BUDGET_MS_ === 'number' && HIST_BUDGET_MS_ <= 10000 && typeof HIST_SCAN_MS_ === 'number' && HIST_SCAN_MS_ < HIST_BUDGET_MS_, [typeof HIST_SCAN_MS_ === 'number' ? HIST_SCAN_MS_ : null, typeof HIST_BUDGET_MS_ === 'number' ? HIST_BUDGET_MS_ : null]);
 global.DT_HIST_BUDGET_MS_ = 0;
 const hs = ok(api('history.get', { table: 'mdm.party', id: cust.id }, dt), 'h budget');
 delete global.DT_HIST_BUDGET_MS_;
 check('a read that runs out of time ends with: earlier history is in the edit log', hs.more === true, hs.more);
 check('…and one within the time does not', !ok(api('history.get', { table: 'purchase.purchase_order', id: fresh.id }, pm), 'h fresh2').more);
 check('…nor the party read in time', !ok(api('history.get', { table: 'mdm.party', id: cust.id }, dt), 'h party2').more);
+// fix round 1: the scan runs out of time after its first chunk: what it found is still shown, newest first, and more says the rest is in the edit log
+ok(api('po.save', { id: fresh.id, version: Store.get('purchase.purchase_order', fresh.id).version, vendorPartyId: vend.id, lines: [{ id: fresh.lines[0].id, item_id: it.id, qty: 7, rate: 100 }] }, pm), 'fresh edit');
+{ const ch = HIST_CHUNK_; global.HIST_CHUNK_ = 3; global.DT_HIST_SCAN_MS_ = 0;
+  const hsc = ok(api('history.get', { table: 'purchase.purchase_order', id: fresh.id }, pm), 'h scan out');
+  global.HIST_CHUNK_ = ch; delete global.DT_HIST_SCAN_MS_;
+  const full = ok(api('history.get', { table: 'purchase.purchase_order', id: fresh.id }, pm), 'h scan full');   // the same record read in time: its newest line is the edit's
+  check('a scan out of time still shows the newest lines it found', hsc.lines.length >= 1 && hsc.lines.every(l => l.at === full.lines[0].at && /^Mohan/.test(l.text)) && !hsc.lines.some(l => /raised it/.test(l.text)), hsc.lines);
+  check('…and says earlier history is in the edit log', hsc.more === true, hsc.more); }
+
+// fix round 1: a row of the record's save just above the chunk holding its insert is still read (HIST_BACK_ cells above)
+const bnd = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 3, rate: 100 }] }, pm), 'po bnd').order;
+{ const lsh = Store._years('wf.audit_log').slice(-1)[0], h = lsh.data[0], c = k => h.indexOf(k);
+  const ix = lsh.data.findIndex((r, i) => i && r[c('record_id')] === bnd.id && r[c('action')] === 'insert'), r = lsh.data[ix].slice();
+  r[c('id')] = 'bnd24f'; r[c('record_id')] = bnd.lines[0].id; r[c('schema_table')] = 'purchase.po_line'; r[c('action')] = 'update'; r[c('before')] = JSON.stringify({ qty: 3 }); r[c('after')] = JSON.stringify({ qty: 9 });
+  lsh.data.splice(ix, 0, r); lsh.maxR = Math.max(lsh.maxR, lsh.data.length + 10);
+  const insRow = ix + 2, ch = HIST_CHUNK_; global.HIST_CHUNK_ = lsh.getLastRow() - insRow + 1;   // the newest chunk starts exactly at the insert
+  const hb1 = ok(api('history.get', { table: 'purchase.purchase_order', id: bnd.id }, pm), 'h bnd').lines.map(l => l.text);
+  const back = HIST_BACK_; global.HIST_BACK_ = 0;
+  const hb0 = ok(api('history.get', { table: 'purchase.purchase_order', id: bnd.id }, pm), 'h bnd0').lines.map(l => l.text);
+  global.HIST_BACK_ = back; global.HIST_CHUNK_ = ch;
+  check('a save\'s row just above the chunk holding the insert is kept', hb1.some(t => /changed a line: Quantity from 3 to 9/.test(t)) && hb1.some(t => /raised it/.test(t)), hb1);
+  check('…which reading no cells above would lose (the check is real)', !hb0.some(t => /from 3 to 9/.test(t)), hb0); }
 
 // …and a record with no insert row (a seeded master, an upgrade's add()) reads nothing logged well before it was made
 const bare = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 2, rate: 100 }] }, pm), 'po bare').order;
@@ -201,13 +223,16 @@ check('…reading one chunk of the record_id column, not the whole log', bareCel
 const oldPo = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 3, rate: 100 }] }, pm), 'po old').order;
 ok(api('po.save', { id: oldPo.id, version: Store.get('purchase.purchase_order', oldPo.id).version, vendorPartyId: vend.id, lines: [{ id: oldPo.lines[0].id, item_id: it.id, qty: 6, rate: 100 }] }, pm), 'po old edit');
 const busy = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 1, rate: 100 }] }, pm), 'po busy').order;
+const burst = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 1, rate: 100 }] }, pm), 'po burst').order;
 const hOld0 = ok(api('history.get', { table: 'purchase.purchase_order', id: oldPo.id }, pm), 'h old before').lines.map(l => l.text);
 { const lsh = Store._years('wf.audit_log').slice(-1)[0], h = lsh.data[0], c = k => h.indexOf(k), tmpl = lsh.data[lsh.getLastRow() - 1].slice(), t0 = Date.now() + 60e3;
   const scatter = {}; for (let k = 0; k < 300; k++) scatter[Math.floor((k + 0.5) * 200)] = k;   // 300 rows of the busy order, one every 200 rows
+  const bursts = {}; for (let b = 0; b < 30; b++) for (let j = 0; j < 10; j++) bursts[(b + 0.5) * 2000 + j] = b * 10 + j;   // 300 rows of another, in 30 saves of 10
   for (let i = 0; i < 60000; i++) {
     const r = tmpl.slice(), k = scatter[i];
     r[c('id')] = 'f24f' + i; r[c('seq')] = 900000 + i; r[c('logged_at')] = new Date(t0 + i * 1000); r[c('tx_ref')] = 'tf' + i; r[c('deleted_at')] = ''; r[c('reason')] = '';
-    if (k === undefined) { r[c('record_id')] = 'r24f' + i; r[c('schema_table')] = 'purchase.goods_receipt'; r[c('action')] = 'update'; }
+    if (k === undefined && bursts[i] !== undefined) { const q = bursts[i]; r[c('record_id')] = burst.id; r[c('schema_table')] = 'purchase.purchase_order'; r[c('action')] = 'update'; r[c('before')] = JSON.stringify({ quotes_note: 'B' + (q - 1) }); r[c('after')] = JSON.stringify({ quotes_note: 'B' + q }); }
+    else if (k === undefined) { r[c('record_id')] = 'r24f' + i; r[c('schema_table')] = 'purchase.goods_receipt'; r[c('action')] = 'update'; }
     else { r[c('record_id')] = busy.id; r[c('schema_table')] = 'purchase.purchase_order'; r[c('action')] = 'update'; r[c('before')] = JSON.stringify({ quotes_note: 'R' + (k - 1) }); r[c('after')] = JSON.stringify({ quotes_note: 'R' + k }); }
     lsh.data.push(r);
   }
@@ -226,7 +251,14 @@ const busyRows = spyLog(() => { hBusy = ok(api('history.get', { table: 'purchase
 const busyCalls = spyLog.calls, busyLog = poLogRows(busy.id);
 check('a record with 300 rows scattered over 60,000 gets every change', hBusy.lines.filter(l => /to R\d+$/.test(l.text)).length === 300 && hBusy.lines.some(l => /raised it/.test(l.text)) && !hBusy.more, [hBusy.lines.length, hBusy.lines.slice(0, 3)]);
 check('…in a bounded number of getRange calls', busyCalls <= 50, busyCalls);
-check('…fetching fewer whole rows than the log holds', busyRows >= busyLog && busyRows < bigTotal, [busyRows, busyLog, bigTotal]);
-console.log('  60,000 rows: old order ' + oldRows + ' whole rows in ' + oldCalls + ' calls; busy order ' + busyRows + ' whole rows (' + busyLog + ' its own) in ' + busyCalls + ' calls');
+{ const h = Store._years('wf.audit_log').slice(-1)[0].data, ri = h[0].indexOf('record_id'); let lo = 0, hi = 0; h.forEach((r, i) => { if (i && r[ri] === busy.id) { lo = lo || i; hi = i; } });
+  check('…never more whole rows than the stretch between its oldest and newest row', busyRows >= busyLog && busyRows <= hi - lo + 1, [busyRows, busyLog, hi - lo + 1]); }
+let hBurst;
+const burstRows = spyLog(() => { hBurst = ok(api('history.get', { table: 'purchase.purchase_order', id: burst.id }, pm), 'h burst'); });
+const burstCalls = spyLog.calls, burstLog = poLogRows(burst.id);
+check('a record changed in 30 saves of 10 rows over 60,000 gets every change', hBurst.lines.filter(l => /to B\d+$/.test(l.text)).length === 300 && !hBurst.more, hBurst.lines.length);
+check('…fetching whole rows only for it (its rows + one gap a read)', burstRows >= burstLog && burstRows <= burstLog + 32 * HIST_GAP_ && burstRows < 2 * burstLog, [burstRows, burstLog]);
+check('…in a bounded number of getRange calls', burstCalls <= 45, burstCalls);
+console.log('  60,000 rows: old order ' + oldRows + ' whole rows in ' + oldCalls + ' calls; evenly spread order ' + busyRows + ' whole rows (' + busyLog + ' its own) in ' + busyCalls + ' calls; order in 30 bursts ' + burstRows + ' whole rows (' + burstLog + ' its own) in ' + burstCalls + ' calls');
 
 done();
