@@ -3560,6 +3560,8 @@ UI_TEXT = [
  ("au.more", "more", "और", "കൂടി"),
  ("au.chain_ok", "The edit log is complete and unchanged", "संपादन लॉग पूरा और अपरिवर्तित", "എഡിറ്റ് ലോഗ് പൂർണ്ണം, മാറ്റമില്ല"),
  ("au.chain_bad", "The edit log has a problem", "संपादन लॉग में समस्या", "എഡിറ്റ് ലോഗിൽ പ്രശ്നം"),
+ ("au.chain_accepted", "Known break, accepted at row", "ज्ञात टूट, स्वीकार की गई, पंक्ति", "അറിയാവുന്ന തകരാർ, അംഗീകരിച്ചു, വരി"),
+ ("field.discount_pct", "Discount %", "छूट %", "ഡിസ്കൗണ്ട് %"),
  ("au.check_chain", "Check the whole edit log", "पूरा संपादन लॉग जाँचें", "മുഴുവൻ എഡിറ്റ് ലോഗ് പരിശോധിക്കുക"),
  ("au.by_action", "By what was done", "क्या किया", "ചെയ്തത് അനുസരിച്ച്"),
  ("au.who", "Who", "कौन", "ആര്"),

@@ -144,6 +144,40 @@ function dtIntegrityCheck_(user, full) {
   return { issues: issues.length, first: issues.slice(0, 5), chainRows: chain.since };
 }
 
+/** 9 Dec 2026: every break in the whole edit log, not only the first (owner only: clasp run auditChainBreaks, or the editor).
+ *  Kinds: gap (a seq missing), twice (a seq written twice), follow (prev_hash is not the row before's hash), changed (the row's own hash is wrong).
+ *  A break accepted with acceptAuditBreak is listed with accepted: true. */
+function auditChainBreaks() {
+  dtOwnerOnly_();
+  var out = Store.acrossCompanies(function () { return (typeof dtAside_ === 'function' && dtAside_()) ? Store.withAside(dtAuditBreaks_) : dtAuditBreaks_(); });
+  try { console.log(JSON.stringify(out, null, 1)); } catch (e) {}
+  return JSON.stringify(out);
+}
+function dtOwnerOnly_() {
+  var me = Session.getEffectiveUser().getEmail(), caller = ''; try { caller = Session.getActiveUser().getEmail(); } catch (e) { caller = ''; }
+  if (!caller || caller !== me) throw new Error('Only the owner of this script may ask');
+}
+function dtRowHash_(o) {
+  var at = o.logged_at instanceof Date ? o.logged_at.toISOString() : new Date(o.logged_at).toISOString();
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, [o.seq, at, o.user_id, o.schema_table, o.record_id, o.action, o.before, o.after, o.reason, o.tx_ref, o.prev_hash].join('|'), Utilities.Charset.UTF_8));
+}
+/** The breaks the owner accepted: script property AUDIT_BREAKS_OK, [{seq, prev, why, at}]. Only a script owner can set it. */
+function dtAuditOk_() { try { return JSON.parse(dtProps_().getProperty('AUDIT_BREAKS_OK') || '[]'); } catch (e) { return []; } }
+function dtAuditOkAt_(ok, o) { return ok.some(function (b) { return Number(b.seq) === dtNum_(o.seq) && b.prev === o.prev_hash; }); }
+function dtAuditBreaks_() {
+  var rows = Store.all('wf.audit_log', true).slice().sort(function (a, b) { return dtNum_(a.seq) - dtNum_(b.seq); }), ok = dtAuditOk_(), out = [], prev = null;
+  rows.forEach(function (o) {
+    var seq = dtNum_(o.seq), b = { seq: seq, table: o.schema_table, action: o.action, at: String(o.logged_at), tx: o.tx_ref };
+    if (prev && seq === dtNum_(prev.seq)) out.push(Object.assign({ kind: 'twice' }, b));
+    else if (prev && seq !== dtNum_(prev.seq) + 1) out.push(Object.assign({ kind: 'gap', missing: (dtNum_(prev.seq) + 1) + (seq - 1 > dtNum_(prev.seq) + 1 ? '–' + (seq - 1) : '') }, b));
+    if (prev && seq === dtNum_(prev.seq) + 1 && o.prev_hash !== prev.row_hash)
+      out.push(Object.assign({ kind: 'follow', prev: o.prev_hash, prevRowHash: prev.row_hash, prevIsSomeRow: rows.some(function (r) { return r.row_hash === o.prev_hash; }), accepted: dtAuditOkAt_(ok, o) }, b));
+    if (dtRowHash_(o) !== o.row_hash) out.push(Object.assign({ kind: 'changed' }, b));
+    prev = o;
+  });
+  return { rows: rows.length, lastSeq: rows.length ? dtNum_(rows[rows.length - 1].seq) : 0, breaks: out, accepted: ok };
+}
+
 /** Recompute the edit log's hashes from the last good heartbeat on; any edit, deletion or insertion breaks the chain. */
 function dtAuditChain_(full) {
   // one chain for the whole group: it is checked across every company (Drop 8.6.1)
@@ -152,11 +186,15 @@ function dtAuditChain_(full) {
   var hb = full ? null : Store.all('wf.audit_heartbeat').filter(function (h) { return dtBool_(h.chain_valid); }).sort(function (a, b) { return dtNum_(b.last_seq) - dtNum_(a.last_seq); })[0];
   var start = hb ? dtNum_(hb.last_seq) : 0;
   var rows = Store.all('wf.audit_log', true).filter(function (a) { return dtNum_(a.seq) >= start; }).sort(function (a, b) { return dtNum_(a.seq) - dtNum_(b.seq); });
-  var prev = null, last = start;
+  var prev = null, last = start, ok = dtAuditOk_(), took = [];
   for (var i = 0; i < rows.length; i++) {
     var o = rows[i], seq = dtNum_(o.seq);
     if (prev && seq !== dtNum_(prev.seq) + 1) return { valid: false, problem: 'row ' + (dtNum_(prev.seq) + 1) + ' is missing', lastSeq: last, since: i };
-    if (prev && o.prev_hash !== prev.row_hash) return { valid: false, problem: 'row ' + seq + ' does not follow row ' + prev.seq, lastSeq: last, since: i };
+    // a break the script's owner accepted (acceptAuditBreak) passes only for that row and the exact hash it points to; the row's own hash is still checked
+    if (prev && o.prev_hash !== prev.row_hash) {
+      if (!dtAuditOkAt_(ok, o)) return { valid: false, problem: 'row ' + seq + ' does not follow row ' + prev.seq, lastSeq: last, since: i };
+      took.push(ok.filter(function (b) { return Number(b.seq) === seq; })[0]);
+    }
     if (seq > start || !hb) {
       var at = o.logged_at instanceof Date ? o.logged_at.toISOString() : new Date(o.logged_at).toISOString();
       var h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, [o.seq, at, o.user_id, o.schema_table, o.record_id, o.action, o.before, o.after, o.reason, o.tx_ref, o.prev_hash].join('|'), Utilities.Charset.UTF_8));
@@ -164,7 +202,23 @@ function dtAuditChain_(full) {
     }
     prev = o; last = seq;
   }
-  return { valid: true, lastSeq: last, since: rows.length };
+  return { valid: true, lastSeq: last, since: rows.length, accepted: took.map(function (b) { return { seq: Number(b.seq), why: b.why, at: b.at }; }) };
+}
+
+/** 9 Dec 2026: accept one break in the edit-log chain (owner only, from the editor or clasp run with [seq, why]).
+ *  Only a row whose prev_hash points at no row of the log (a write that was lost, as on 7 Dec 2026 before dtUnlock_) is accepted;
+ *  a missing, doubled or changed row never is. Nothing in the log is rewritten: the break stays visible in auditChainBreaks and the Audit room. */
+function acceptAuditBreak(seq, why) {
+  dtOwnerOnly_();
+  seq = Number(seq); why = String(why || '').trim();
+  if (!seq || why.length < 10) throw new Error('Give the row number and why it is accepted (at least 10 characters)');
+  var rep = JSON.parse(auditChainBreaks()), b = rep.breaks.filter(function (x) { return x.seq === seq; });
+  if (!b.length) throw new Error('Row ' + seq + ' has no break');
+  if (b.some(function (x) { return x.kind !== 'follow'; }) || b[0].prevIsSomeRow) throw new Error('Row ' + seq + ': only a row that points at a lost row can be accepted (' + b.map(function (x) { return x.kind; }).join(', ') + ')');
+  var ok = dtAuditOk_().filter(function (x) { return Number(x.seq) !== seq; });
+  ok.push({ seq: seq, prev: b[0].prev, why: why, at: new Date().toISOString() });
+  dtProps_().setProperty('AUDIT_BREAKS_OK', JSON.stringify(ok));
+  return 'Accepted the break at row ' + seq + ': ' + why;
 }
 
 // ---------------------------------------------------------------- backup

@@ -116,7 +116,7 @@ var PDF_BUILD_ = {
     var q = dtPdfRow_(k, p, user), d = apiQuoteGet_({ id: q.id, noLookups: true }, user).quote, intra = d.intra;
     return { row: q, no: d.no, date: d.date, seller: dtPdfCo_(q.company_id, q.branch_id), partyId: q.customer_party_id || '', to: { label: 'To', name: d.to.name, address: d.to.address, gstin: d.to.gstin, extra: d.to.contact || '' },
       meta: [['Valid until', dtPdfDate_(d.valid)], ['Prices', d.taxInclusive ? 'Tax included' : 'Before tax']].concat(d.currency ? [['Currency', d.currency + ' at ' + d.fxRate + ' a ' + d.currency]] : []),   // Drop 19.6
-      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Disc. %', 'r'], ['Rate', 'r'], ['Taxable', 'r'], ['GST %', 'r'], ['Amount', 'r']].concat(d.currency ? [['Amount ' + d.currency, 'r']] : []),
+      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Discount %', 'r'], ['Rate', 'r'], ['Taxable', 'r'], ['GST %', 'r'], ['Amount', 'r']].concat(d.currency ? [['Amount ' + d.currency, 'r']] : []),
       rows: d.lines.map(function (l, i) { return [i + 1, l.item + (l.note ? '\n' + l.note : '') + (l.optional ? '\nOptional: not in the total' : ''), l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.list_rate), l.manual_discount_pct ? String(l.manual_discount_pct) : '', dtPdfN_(l.net_rate), dtPdfN_(l.taxable), l.gst, dtPdfN_(dtR2_(l.taxable + l.tax))].concat(d.currency ? [l.fx_amount == null ? '' : dtPdfN_(l.fx_amount)] : []); }),
       totals: [['Taxable value', d.taxable]].concat(dtPdfTaxRows_(d.tax, intra)).concat([['Total', d.total, true]]).concat(d.currency ? [['Total in ' + d.currency + ' (with tax at the rate)', d.fxTotal, true]] : []), words: d.words,
       notes: d.terms ? [['Terms', d.terms]] : [], sign: true, sendTo: d.to };
@@ -206,7 +206,7 @@ var PDF_BUILD_ = {
     return { row: po, no: o.no + (o.amendmentNo ? ' (amendment ' + o.amendmentNo + ')' : ''), date: o.date, seller: seller, partyId: po.vendor_party_id, to: { label: 'To', name: o.vendor, address: o.vendorAddr ? dtPdfAddrText_(o.vendorAddr) : v.address, gstin: o.vendorGstin || v.gstin },
       ship: { label: 'Deliver to', address: (loc ? loc.name + ', ' : '') + seller.address },
       meta: [['Payment', o.term || ''], ['Delivery by', o.expected ? dtPdfDate_(o.expected) : ''], ['Vendor acknowledged', o.ackRef || '']],
-      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['Rate', 'r'], ['Disc. %', 'r'], ['GST %', 'r'], ['Amount', 'r']],
+      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['Rate', 'r'], ['Discount %', 'r'], ['GST %', 'r'], ['Amount', 'r']],
       rows: o.lines.map(function (l, i) { return [i + 1, l.item + (l.delivery ? '\nDeliver by ' + dtPdfDate_(l.delivery) : '') + (l.basis ? '\n' + dtWords_(l.basis) : '') + (l.coa ? '\nCertificate of analysis needed' : ''), l.hsn || '', dtPdfQty_(l.qty, l.uom), dtPdfN_(l.rate), l.discount_pct ? String(l.discount_pct) : '', l.gst, dtPdfN_(l.amount)]; }),
       totals: [['Value before tax', o.taxable]].concat(dtPdfTaxRows_(o.tax, intra)).concat([['Total', o.total, true]]), words: dtRupeesInWords_(o.total), notes: notes, sign: true };
   },
@@ -290,7 +290,7 @@ function dtPdfOrder_(p, user, k, proforma) {
   return { row: so, title: proforma ? 'Proforma invoice' : 'Order confirmation', no: o.no, date: o.date, seller: seller, partyId: so.customer_party_id,
     to: { label: proforma ? 'Bill to' : 'Customer', name: cust.name, address: cust.address, gstin: cust.gstin }, ship: ship ? { label: 'Ship to', address: dtPdfAddrText_(ship) } : null,
     meta: [['Your order', o.po ? o.po + (so.customer_po_date ? ' of ' + dtPdfDate_(so.customer_po_date) : '') : ''], ['Payment', term || ''], ['Prices', o.taxInclusive ? 'Tax included' : 'Before tax']],
-    cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Disc. %', 'r'], ['Rate', 'r'], ['GST %', 'r'], ['Amount', 'r']],
+    cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Discount %', 'r'], ['Rate', 'r'], ['GST %', 'r'], ['Amount', 'r']],
     rows: o.lines.map(function (l, i) { var it = dtPdfItem_(l.item_id); return [i + 1, l.item + (l.promised_date ? '\nBy ' + dtPdfDate_(l.promised_date) : ''), it.hsn_sac || '', dtPdfQty_(l.qty, l.uom), dtPdfN_(l.list_rate), l.manual_discount_pct ? String(l.manual_discount_pct) : '', dtPdfN_(l.net_rate), l.gst, dtPdfN_(l.line_amount)]; }),
     totals: [['Taxable value', o.taxable]].concat(dtPdfTaxRows_(o.tax, intra)).concat([['Total', o.total, true]]), words: dtRupeesInWords_(o.total), notes: notes, bank: dtPdfBank_(user), sign: true };
 }
