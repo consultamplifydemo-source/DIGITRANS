@@ -524,6 +524,8 @@ def grants(role):
         if code == "mdm.party.documents":
             if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT","STORE_MGR"): out.add(code)
             continue
+        if role == "STOREKEEPER" and tbl in ("purchase.rfq","purchase.vendor_contract","purchase.rate_contract_line"): continue   # Drop 24: the storekeeper does not see RFQs or rate contracts
+        if role == "STOREKEEPER" and code in ("purchase.gate_entry.view","purchase.gate_entry.create","purchase.gate_entry.edit"): out.add(code); continue   # Drop 24: the gate is theirs by default
         if act == "view":
             if code == "purchase.registers.view":
                 if role in ("OWNER","GM","ACC_MGR","ACCOUNTANT","STORE_MGR","PURCHASE_EXEC"): out.add(code)
