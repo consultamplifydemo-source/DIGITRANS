@@ -85,12 +85,12 @@ const ag = ok(api('statements.ageing', { side: 'receivable' }, tok.acc), 'ag');
 check('To receive: ₹1,180 (Ageing › To receive), all of it overdue', accG.data.acc_receivable.value === ag.totals.total && ag.totals.total === 1180 && accG.data.acc_receivable.overdue === 1180, accG.data.acc_receivable);
 const pay = accG.data.acc_payable;
 check('To pay this week: ₹7,000 (₹2,000 late + ₹5,000 this week), Kerala Bolts (MSME) first; To pay in all ₹10,000', pay.value === 7000 && pay.late === 2000 && pay.week === 5000 && pay.rows[0].label === 'Kerala Bolts' && pay.rows[0].msme && pay.total === 10000, pay);
-const tax = accG.data.acc_tax_due;
+const tax = accS.data.acc_tax_due;
 check('Tax due: GSTR-1 and GSTR-3B of last month, due this month', tax && tax.rows.some(r => r.label === 'GSTR-1') && tax.rows.some(r => r.label === 'GSTR-3B') && tax.rows.every(r => r.sub.slice(0, 7) <= mk(0)), tax);
 check('Bills on hold: none', accG.data.acc_held_bills.value === 0);
 const fsM = ok(api('fs.get', dtDashMonthRange_(0), tok.acc), 'fs'), fsL = ok(api('fs.get', dtDashMonthRange_(-1), tok.acc), 'fsl');
 check('Profit this month = fs.get\'s profit for the month (₹1,000 sales − ₹400 cost = ₹600); last month as fs.get', accS.data.acc_profit && accS.data.acc_profit.value === fsM.pl.cur.profit && fsM.pl.cur.profit === 600 && accS.data.acc_profit.compare === fsL.pl.cur.profit, [accS.data.acc_profit, fsM.pl.cur]);
-check('Bank lines to match: none (no statement brought in)', accG.data.acc_bank_match.value === 0);
+check('Bank lines to match: none (no statement brought in)', accS.data.acc_bank_match.value === 0);
 
 // ---------------- HR: the line manager sees their team, HR everyone
 const hrG = get0('HR_MGR', 'hr');
@@ -115,18 +115,23 @@ check('Serving notice: Babu, last day in 20 days', hrG.data.hr_notice.value === 
 
 // ---------------- Management: the same figures as their Accounts, Stores and HR twins for the same person
 const own = H.owner, mgG = ok(api('dash.get', { dept: 'mgmt' }, own), 'mg'), mgS = ok(api('dash.get', { dept: 'mgmt', slow: true }, own), 'mgs');
-const oc = fig(own, 'acc_cash'), orc = fig(own, 'acc_receivable'), ost = fig(own, 'st_value'), osm = fig(own, 'sales_month');
+const oc = fig(own, 'acc_cash'), ost = fig(own, 'st_value');
 check('Owner: cash = Cash and bank\'s total', mgG.data.mg_cash.value === oc.value, [mgG.data.mg_cash, oc.value]);
-check('Owner: dues = To receive (₹1,180) and To pay (₹10,000, Ageing › To pay)', mgG.data.mg_dues.value === orc.value && orc.value === 1180 && mgG.data.mg_dues.payable === fig(tok.acc, 'acc_payable').total && mgG.data.mg_dues.payable === 10000, mgG.data.mg_dues);
+const fsT = ok(api('fs.get', dtDashMonthRange_(0), own), 'fso'), fsLo = ok(api('fs.get', dtDashMonthRange_(-1), own), 'fslo'), pick = (f, ln) => dtDashFsLine_(f, ln);
+const bsLine = (f, ln) => { let v = 0; f.bs.sides.forEach(sd => sd.parts.forEach(pt => pt.lines.forEach(x => { if (x.line === ln) v = x.cur; }))); return v; };
+check('Owner: dues = the balance sheet as on today: trade receivables ₹1,180 (Asha\'s bill), trade payables as fs.get', mgS.data.mg_dues.value === bsLine(fsT, 'trade_receivables') && mgS.data.mg_dues.value === 1180 && mgS.data.mg_dues.payable === bsLine(fsT, 'trade_payables') && mgS.data.mg_dues.asOn === fsT.to, [mgS.data.mg_dues, fsT.to]);
 check('Owner: stock = the Stores dashboard\'s value', mgG.data.mg_stock.value === ost.value && ost.value > 0, [mgG.data.mg_stock, ost]);
 check('Owner: people = headcount (4) and the last posted payroll\'s cost (₹50,000 + ₹5,000)', mgG.data.mg_people.value === 4 && mgG.data.mg_people.payroll === 55000 && mgG.data.mg_people.period === mk(-1), mgG.data.mg_people);
-const pd = ok(api('po.dashboard', {}, own), 'pd'), ptr = {}; pd.trend.forEach(x => { ptr[x.month] = x.amount; });
-check('Owner: this month = their Sales this month, purchases as the purchase chart, profit as Profit this month (₹600)', mgS.data.mg_month.sales === osm.value && mgS.data.mg_month.purchases === (ptr[mk(0)] || 0) && mgS.data.mg_month.value === 600 && mgS.data.mg_month.compare === fsL.pl.cur.profit, mgS.data.mg_month);
-const st = fig(own, 'sales_trend');
-check('Owner: 12 months, sales bars as their sales chart and purchases as the purchase chart', mgS.data.mg_trend.series.length === 12 && mgS.data.mg_trend.series.every((x, i) => x.value === st.series[i].value && x.value2 === (ptr[x.label] || 0)), mgS.data.mg_trend.series.slice(10));
-// the owner sets no sales targets, so targets.get (and Sales this month) gives them their own billing only; a target setter sees the team
-const dtS = ok(api('dash.get', { dept: 'mgmt', slow: true }, dt), 'dtmg'), dsm = fig(dt, 'sales_month'), dst = fig(dt, 'sales_trend');
-check('A target setter (the Super admin): this month\'s sales ₹1,000 = their Sales this month; the chart\'s last bar ₹1,000 = their sales chart', dtS.data.mg_month.sales === dsm.value && dsm.value === 1000 && dtS.data.mg_trend.series[11].value === dst.series[11].value && dst.series[11].value === 1000, [dtS.data.mg_month, dsm]);
+const plLine = (f, ln) => { let v = 0; f.pl.income.concat(f.pl.expenses).forEach(x => { if (x.line === ln) v = x.cur; }); return v; };
+check('Owner: this month = the profit and loss to today: sales ₹1,000 (revenue from operations, Asha\'s bill: not the owner\'s own), purchases ₹400 (cost of materials), profit ₹600; last month as fs.get', mgS.data.mg_month.sales === plLine(fsT, 'revenue_operations') && mgS.data.mg_month.sales === 1000
+  && mgS.data.mg_month.purchases === plLine(fsT, 'materials_consumed') && mgS.data.mg_month.purchases === 400 && mgS.data.mg_month.value === fsT.pl.cur.profit && mgS.data.mg_month.value === 600
+  && mgS.data.mg_month.salesLast === plLine(fsLo, 'revenue_operations') && mgS.data.mg_month.purchasesLast === plLine(fsLo, 'materials_consumed') && mgS.data.mg_month.compare === fsLo.pl.cur.profit, mgS.data.mg_month);
+const fsMonth = i => { try { return ok(api('fs.get', dtDashMonthRange_(i - 11), own), 'fs' + i); } catch (e) { return null; } };
+check('Owner: 12 months of the profit and loss, sales against purchases, each month as fs.get gives it (this month ₹1,000 against ₹400)', mgS.data.mg_trend.series.length === 12 && mgS.data.mg_trend.series.every((x, i) => { const f = fsMonth(i); return x.label === mk(i - 11) && (f ? x.value === plLine(f, 'revenue_operations') && x.value2 === plLine(f, 'materials_consumed') : x.value === null && x.value2 === null); })
+  && mgS.data.mg_trend.series[11].value === 1000 && mgS.data.mg_trend.series[11].value2 === 400, mgS.data.mg_trend.series.slice(9));
+// the GM holds no fin.statement.view in the dictionary, so the figures from the final statements are not his (rights are not changed here)
+const gmS = ok(api('dash.get', { dept: 'mgmt', slow: true }, H.T.gm), 'gms'), gmFs = api('fs.get', dtDashMonthRange_(0), H.T.gm);
+check('George (GM): the final statements\' widgets follow fs.get: refused to him, so not on his dashboard', !gmFs.ok && ['mg_month', 'mg_dues', 'mg_trend'].every(id => !gmS.layout.some(l => l.id === id)), gmS.layout.map(l => l.id));
 const gmG = ok(api('dash.get', { dept: 'mgmt' }, H.T.gm), 'gm');
 check('George (GM, view_all): approvals waiting in the company 2 more (every company request submitted or in review), his own 1 more', gmG.data.mg_approvals.value === base.all + 2 && gmG.data.mg_approvals.mine === base.gm + 1 && gmG.data.mg_approvals.all
   && gmG.data.mg_approvals.value === Store.find('wf.approval_request', r => ['submitted', 'in_review'].includes(r.status)).length, [gmG.data.mg_approvals, base]);
@@ -151,17 +156,29 @@ const get1 = matrix('ops on');
 const opG = get1('PROD_SUP', 'ops'), opS = get1('PROD_SUP', 'ops', true), psLay = opG.layout.concat(opS.layout);
 check('production widgets shown for the production supervisor once switched on', ['ops_work_orders', 'ops_material_short', 'ops_output'].every(id => psLay.some(l => l.id === id && l.shown)), psLay.map(l => l.id));
 check('tickets and service jobs follow their screens\' rights: not for the production supervisor (no ops.ticket.view, ops.service_job.view)', !psLay.some(l => l.id === 'ops_tickets' || l.id === 'ops_service_jobs'));
-const dtO = ok(api('dash.get', { dept: 'ops' }, dt), 'dto'), gmO = get1('GM', 'ops');
-check('every ops widget shown for the Super admin once switched on; the GM is allowed tickets and service jobs', opsIds.every(id => dtO.layout.concat(ok(api('dash.get', { dept: 'ops', slow: true }, dt), 'dtos').layout).some(l => l.id === id && l.shown)) && ['ops_tickets', 'ops_service_jobs'].every(id => gmO.layout.some(l => l.id === id)), dtO.layout.map(l => l.id));
+const gmO = get1('GM', 'ops'), seO = get1('SALES_EXEC', 'ops');
+check('tickets and service jobs shown by default for the roles that see them (the GM, the sales executive)', ['ops_tickets', 'ops_service_jobs'].every(id => [gmO, seO].every(g => g.layout.some(l => l.id === id && l.shown))), [gmO.layout, seO.layout].map(x => x.map(l => l.id + ':' + l.shown)));
+const dtO = ok(api('dash.get', { dept: 'ops' }, dt), 'dto');
+check('every ops widget allowed for the Super admin once switched on', opsIds.every(id => dtO.layout.concat(ok(api('dash.get', { dept: 'ops', slow: true }, dt), 'dtos').layout).some(l => l.id === id)), dtO.layout.map(l => l.id));
 check('Work orders: 2 open, 1 late (WO/25C/1)', opG.data.ops_work_orders.value === 2 && opG.data.ops_work_orders.late === 1 && opG.data.ops_work_orders.rows[0].sub === 'WO/25C/1', opG.data.ops_work_orders);
-check('Output this month: 1 work order, 8 ropes', opG.data.ops_output.value === 1 && opG.data.ops_output.rows[0].value === 8, opG.data.ops_output);
-check('Tickets: 2 open, 1 late', dtO.data.ops_tickets.value === 2 && dtO.data.ops_tickets.late === 1, dtO.data.ops_tickets);
-check('Service jobs: 1 open, late', dtO.data.ops_service_jobs.value === 1 && dtO.data.ops_service_jobs.late === 1, dtO.data.ops_service_jobs);
+check('Output this month: 1 work order, 8 ropes', opS.data.ops_output.value === 1 && opS.data.ops_output.rows[0].value === 8, opS.data.ops_output);
+check('Tickets (the GM\'s dashboard): 2 open, 1 late', gmO.data.ops_tickets.value === 2 && gmO.data.ops_tickets.late === 1, gmO.data.ops_tickets);
+check('Service jobs (the GM\'s dashboard): 1 open, late', gmO.data.ops_service_jobs.value === 1 && gmO.data.ops_service_jobs.late === 1, gmO.data.ops_service_jobs);
+
+// ---------------- every widget of Tasks 3 and 4: with the modules it needs switched on, one of its default roles is allowed it
+ok(api('modules.apply', { changes: Array.from(new Set(DASH_WIDGETS_.map(w => w.mod).filter(Boolean))).filter(c => asU(dt).modules[c] === false).map(c => ({ code: c, on: true })), reason: 'Every widget' }, dt), 'all mods');
+const roleTok = {}, roleOn = r => { const row = Store.find('mdm.role', x => x.code === r)[0]; return row && dtRoleOn_(row); };
+let pinN = 0;
+const tokOf = r => { if (r in roleTok) return roleTok[r]; if (!roleOn(r)) return roleTok[r] = null;
+  const login = 'r' + r.toLowerCase() + '25c@demo.in', res = api('users.save', { name: 'Role ' + r, login, roles: [r] }, dt);
+  return roleTok[r] = res.ok ? require('./lib.js').signInAs(login, res.data.tempPin, String(910000 + (++pinN) * 7)) : null; };
+const noDefault = DASH_WIDGETS_.filter(w => !(w.roles || []).some(r => { const t = tokOf(r); return t && dtDashAllowed_(asU(t), w); }));
+check('every widget (' + DASH_WIDGETS_.length + ') is allowed to at least one of its default roles, modules on', DASH_WIDGETS_.length === 47 && !noDefault.length, noDefault.map(w => w.id + ' ' + w.roles.join(',')));
 check('Material short: as material planning lists it', typeof opS.data.ops_material_short.value === 'number' && opS.data.ops_material_short.value === ok(api('mrp.run', {}, tok.prod), 'mrp').rows.filter(r => r.qty > 0).length, opS.data.ops_material_short);
 
 // ---------------- the rows' captions exist
 const dd = JSON.stringify(require('./dictionary.json')), keys = [];
-[accG, hrG, smG, mgG, opG, dtO].forEach(g => Object.keys(g.data).forEach(id => (g.data[id].rows || []).forEach(r => { if (r.statusKey) keys.push(r.statusKey); })));
+[accG, accS, hrG, smG, mgG, mgS, opG, opS, gmO, dtO].forEach(g => Object.keys(g.data).forEach(id => (g.data[id].rows || []).forEach(r => { if (r.statusKey) keys.push(r.statusKey); })));
 check('every status shown carries a caption key the dictionary has', keys.every(k => dd.includes('"' + k + '"')), keys.filter(k => !dd.includes('"' + k + '"')));
 check('every widget of this task has its caption dash.<id> in three languages', ids.every(id => { const r = require('./dictionary.json').ui_text.find(x => x[0] === 'dash.' + id); return r && r.slice(1, 4).every(Boolean); }), ids.filter(id => !require('./dictionary.json').ui_text.find(x => x[0] === 'dash.' + id)));
 setupAll(); Store._memo = {}; Store._known = {};

@@ -389,6 +389,13 @@ function dtDashPayCost_(runs) {
   var r = (runs || []).filter(function (x) { return x.kind === 'regular' && (x.status === 'posted' || x.status === 'paid'); })[0];
   return r ? { period: r.period, cost: Ledger.r2(r.gross + r.employer) } : null;
 }
+/** A Schedule III line's figure in a fs.get answer: the profit and loss lines, else the balance sheet's (0 when it has none). */
+function dtDashFsLine_(f, line) {
+  var hit = null, look = function (rows) { (rows || []).forEach(function (x) { if (x.line === line) hit = dtNum_(x.cur); }); };
+  look(f.pl.income); look(f.pl.expenses); look(f.pl.tax);
+  if (hit === null) (f.bs.sides || []).forEach(function (sd) { (sd.parts || []).forEach(function (pt) { look(pt.lines); }); });
+  return hit === null ? 0 : hit;
+}
 function dtDashTrendOf_(a) { var m = {}; ((a && a.trend) || []).forEach(function (x) { m[x.month] = x.amount; }); return m; }
 function dtDashTeamMay_(u) { return typeof dtTeamTabs_ === 'function' && dtTeamTabs_(u).board; }   // Team attendance › Today
 function dtDashLeaveMay_(u) { return typeof dtTeamTabs_ === 'function' && dtTeamTabs_(u).leave; }   // Team attendance › Leave
@@ -406,7 +413,7 @@ DASH_WIDGETS_.push(
       return { value: Ledger.r2(s.late + s.week), late: s.late, week: s.week, unit: 'INR', total: dtDashPayTotal_(user, ctx),
         rows: dtDashTop_(s.vendors, function (v) { return { id: v.partyId, label: v.name, value: Ledger.r2(v.late + v.week), late: v.late, msme: v.msme }; }) };
     } },
-  { id: 'acc_tax_due', dept: 'accounts', kind: 'list', src: 'gst.get', params: {}, roles: ['ACC_MGR'], open: { page: 'gstReturns' },
+  { id: 'acc_tax_due', dept: 'accounts', kind: 'list', src: 'gst.get', params: {}, slow: true, roles: ['ACC_MGR'], open: { page: 'gstReturns' },
     // GST returns of last month (gst.get's due dates, those not filed) and TDS / TCS to deposit (the TDS page's groups), due this month or late
     fn: function (a, user, ctx) {
       var end = dtDashMonthRange_(0).from.slice(0, 7) + '-31', today = dtYmd_(dtDay_()), rows = [], due = (a.q || {}).due || {}, ret = a.ret || {};
@@ -426,7 +433,7 @@ DASH_WIDGETS_.push(
   { id: 'acc_profit', dept: 'accounts', kind: 'figure', src: 'fs.get', params: function () { return dtDashMonthRange_(0); }, slow: true, roles: ['ACC_MGR'], open: { page: 'finals', args: { fs: { tab: 'pl' } } },
     // Profit and loss of this month so far, against the whole of last month
     fn: function (a, user, ctx) { return { value: dtNum_(a.pl.cur.profit), compare: dtDashProfit_(user, -1, ctx), unit: 'INR', income: dtNum_(a.pl.cur.income), expenses: dtNum_(a.pl.cur.expenses) }; } },
-  { id: 'acc_bank_match', dept: 'accounts', kind: 'figure', src: 'brc.home', params: {}, roles: ['ACC_MGR', 'ACCOUNTANT'], open: { page: 'bankRecon' },
+  { id: 'acc_bank_match', dept: 'accounts', kind: 'figure', src: 'brc.home', params: {}, slow: true, roles: ['ACC_MGR', 'ACCOUNTANT'], open: { page: 'bankRecon' },
     // statement lines still to match, every bank account (each as Bank reconciliation shows it)
     fn: function (a, user, ctx) {
       var rows = (a.banks || []).map(function (b) { var x = b.id === a.bankId ? a : dtDashCall_(user, 'brc.home', { bankId: b.id }, ctx); return { id: b.id, label: b.name, value: x.openCount || 0, sub: x.to || '' }; });
@@ -470,7 +477,7 @@ DASH_WIDGETS_.push(
   { id: 'ops_material_short', dept: 'ops', kind: 'list', src: 'mrp.run', params: {}, mod: 'MRP', slow: true, roles: ['PROD_SUP', 'STORE_MGR'], open: { page: 'mrp' },
     // what material planning says to buy or make
     fn: function (a) { var r = (a.rows || []).filter(function (x) { return dtNum_(x.qty) > 0; }); return { value: r.length, rows: dtDashTop_(r, function (x) { return { id: x.itemId, label: x.name || x.item || '', value: dtNum_(x.qty), sub: x.by || '', act: x.act, uom: x.uom }; }) }; } },
-  { id: 'ops_output', dept: 'ops', kind: 'figure', src: 'prod.home', params: { all: true }, mod: 'PRD', roles: ['PROD_SUP'], open: { page: 'production' },
+  { id: 'ops_output', dept: 'ops', kind: 'figure', src: 'prod.home', params: { all: true }, mod: 'PRD', slow: true, roles: ['PROD_SUP'], open: { page: 'production' },
     // good output entered this month, each work order as its own screen lists it, by item
     fn: function (a, user, ctx) {
       var m = dtDashMonthKey_(0), by = {}, n = 0, cost = 0, costSeen = false;
@@ -481,25 +488,24 @@ DASH_WIDGETS_.push(
       });
       return { value: n, amount: costSeen ? Ledger.r2(cost) : null, rows: Object.keys(by).slice(0, 5).map(function (k) { var x = k.split('|'); return { label: x[0], value: by[k], uom: x[1] }; }) };
     } },
-  { id: 'ops_tickets', dept: 'ops', kind: 'figure', src: 'ticket.home', params: { tab: 'open' }, mod: 'TKT', roles: ['PROD_SUP'], open: { page: 'tickets' },
+  { id: 'ops_tickets', dept: 'ops', kind: 'figure', src: 'ticket.home', params: { tab: 'open' }, mod: 'TKT', roles: ['OWNER', 'GM', 'ACC_MGR', 'ACCOUNTANT', 'SALES_MGR', 'SALES_EXEC', 'DIRECTOR', 'FIN_CONTROLLER', 'KEY_ACCOUNT_MGR', 'SERVICE_MGR', 'HELPDESK_EXEC'], open: { page: 'tickets' },   // roles: the holders of ops.ticket.view
     fn: function (a) { var c = a.counts || {}; return { value: c.open || 0, late: c.late || 0, nobody: c.nobody || 0, mine: c.mine || 0 }; } },
-  { id: 'ops_service_jobs', dept: 'ops', kind: 'figure', src: 'job.home', params: { tab: 'open' }, mod: 'SVC', roles: ['PROD_SUP'], open: { page: 'serviceJobs' },
+  { id: 'ops_service_jobs', dept: 'ops', kind: 'figure', src: 'job.home', params: { tab: 'open' }, mod: 'SVC', roles: ['OWNER', 'GM', 'ACC_MGR', 'ACCOUNTANT', 'SALES_MGR', 'SALES_EXEC', 'DIRECTOR', 'FIN_CONTROLLER', 'KEY_ACCOUNT_MGR', 'SERVICE_MGR', 'SERVICE_ADVISOR', 'TECHNICIAN', 'FIELD_ENGINEER'], open: { page: 'serviceJobs' },   // roles: the holders of ops.service_job.view
     fn: function (a) { return { value: (a.counts || {}).open || 0, late: (a.rows || []).filter(function (j) { return j.late; }).length, mine: (a.counts || {}).mine || 0 }; } },
   // ---- Management
   { id: 'mg_month', dept: 'mgmt', kind: 'figure', src: 'fs.get', params: function () { return dtDashMonthRange_(0); }, slow: true, roles: ['OWNER', 'GM'], open: { page: 'finals', args: { fs: { tab: 'pl' } } },
-    may: function (u) { return dtDashMayAct_(u, 'targets.get') && dtDashMayAct_(u, 'po.dashboard'); },
-    // sales as Sales this month counts them (targets.get), purchases as the purchase chart (po.dashboard), profit as Profit this month (fs.get)
+    // the company's profit and loss this month to today, against the whole of last month: revenue from operations (sales), cost of
+    // materials and purchases (purchases), profit for the period
     fn: function (a, user, ctx) {
-      var sales = function (per) { return dtDashSum_(dtDashCall_(user, 'targets.get', per ? { period: per } : {}, ctx).rows, function (r) { return r.achieved; }); };
-      var pt = dtDashTrendOf_(dtDashCall_(user, 'po.dashboard', {}, ctx));
-      return { unit: 'INR', value: dtNum_(a.pl.cur.profit), compare: dtDashProfit_(user, -1, ctx), sales: sales(''), salesLast: sales(dtDashMonthKey_(-1)),
-        purchases: pt[dtDashMonthKey_(0)] || 0, purchasesLast: pt[dtDashMonthKey_(-1)] || 0 };
+      var l = dtDashCall_(user, 'fs.get', dtDashMonthRange_(-1), ctx);
+      return { unit: 'INR', value: dtNum_(a.pl.cur.profit), compare: dtNum_(l.pl.cur.profit), sales: dtDashFsLine_(a, 'revenue_operations'), salesLast: dtDashFsLine_(l, 'revenue_operations'),
+        purchases: dtDashFsLine_(a, 'materials_consumed'), purchasesLast: dtDashFsLine_(l, 'materials_consumed') };
     } },
   { id: 'mg_cash', dept: 'mgmt', kind: 'figure', src: 'coa.get', params: {}, roles: ['OWNER', 'GM'], open: { page: 'coa' },
     fn: function (a) { var c = dtDashCash_(a); return { value: c.value, unit: 'INR', count: c.count }; } },
-  { id: 'mg_dues', dept: 'mgmt', kind: 'figure', src: 'statements.ageing', params: { side: 'receivable' }, roles: ['OWNER', 'GM'], open: { page: 'statements', args: { pst: { tab: 'ageing', ageSide: 'receivable' } } },
-    may: function (u) { var s = dtDashSides_(u); return !!(s.receivable && s.payable); },
-    fn: function (a, user, ctx) { var r = dtDashRecv_(a); return { value: r.value, overdue: r.overdue, payable: dtDashPayTotal_(user, ctx), unit: 'INR' }; } },
+  { id: 'mg_dues', dept: 'mgmt', kind: 'figure', src: 'fs.get', params: function () { return dtDashMonthRange_(0); }, slow: true, roles: ['OWNER', 'GM'], open: { page: 'finals', args: { fs: { tab: 'bs' } } },
+    // the balance sheet as on today: trade receivables and trade payables
+    fn: function (a) { return { value: dtDashFsLine_(a, 'trade_receivables'), payable: dtDashFsLine_(a, 'trade_payables'), unit: 'INR', asOn: a.to }; } },
   { id: 'mg_stock', dept: 'mgmt', kind: 'figure', src: 'stores.dashboard', params: {}, roles: ['OWNER', 'GM'], open: { page: 'storesDash' },
     fn: function (a) { return { value: a.kpi.stockValue, unit: 'INR', items: a.kpi.items }; } },
   { id: 'mg_people', dept: 'mgmt', kind: 'figure', src: 'employees.list', params: {}, roles: ['OWNER', 'GM'], open: { page: 'employees' },
@@ -508,12 +514,14 @@ DASH_WIDGETS_.push(
   { id: 'mg_approvals', dept: 'mgmt', kind: 'figure', src: 'approvals.list', params: {}, roles: ['OWNER', 'GM'], open: { page: 'approvals' },
     // every approval waiting in the company for those with wf.approval_request.view_all; otherwise only those waiting for the person
     fn: function (a, user) { var all = user.can('wf.approval_request.view_all'); return { value: all ? dtApprovalsWaitingAll_(user) : a.length, mine: a.length, all: all, overdue: a.filter(function (x) { return x.pastDue; }).length }; } },
-  { id: 'mg_trend', dept: 'mgmt', kind: 'chart', src: 'targets.get', params: {}, slow: true, roles: ['OWNER', 'GM'], open: { page: 'orders' },
-    may: function (u) { return dtDashMayAct_(u, 'po.dashboard'); },
-    // 12 months: sales as the sales chart counts them, against purchases as the purchase chart counts them
+  { id: 'mg_trend', dept: 'mgmt', kind: 'chart', src: 'fs.get', params: function () { return dtDashMonthRange_(0); }, slow: true, roles: ['OWNER', 'GM'], open: { page: 'finals', args: { fs: { tab: 'pl' } } },
+    // 12 months of the profit and loss: revenue from operations against cost of materials and purchases; a month the books cannot give
+    // (before the first financial year kept here) is null
     fn: function (a, user, ctx) {
-      var pt = dtDashTrendOf_(dtDashCall_(user, 'po.dashboard', {}, ctx));
-      return { unit: 'INR', series: dtDashMonths_(12).map(function (k) { return { label: k, value: dtDashSum_(dtDashCall_(user, 'targets.get', { period: k }, ctx).rows, function (r) { return r.achieved; }), value2: pt[k] || 0 }; }) };
+      return { unit: 'INR', series: dtDashMonths_(12).map(function (k, i) {
+        var f = null; try { f = i === 11 ? a : dtDashCall_(user, 'fs.get', dtDashMonthRange_(i - 11), ctx); } catch (e) { f = null; }
+        return { label: k, value: f ? dtDashFsLine_(f, 'revenue_operations') : null, value2: f ? dtDashFsLine_(f, 'materials_consumed') : null };
+      }) };
     } }
 );
 /** Every approval request of the company still waiting (submitted or in review); only for holders of wf.approval_request.view_all. */
