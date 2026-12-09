@@ -436,6 +436,7 @@ function call(action, payload, done, fail) {
     busy(false); free(r.ok && !!fired);
     if (!r.ok) {
       if (r.session) { signOutLocal(); return; }
+      if (S.whereOpening) { S.whereOpening = false; try { sessionStorage.removeItem('dt_where'); } catch (e) {} go('home', true); return; }   // Drop 24.3: the record is gone, so Home
       if (r.mustChange) { go('change'); return; }
       (fail || showErrors)(r.errors || [], r); return;
     }
@@ -470,14 +471,43 @@ function showErrors(errs) {
     else if (!shown) { toast((e.field ? fieldName(e.field) + ': ' : '') + msg, 'error'); shown = true; }
   });
 }
-function signOutLocal() { if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); } catch (e) {} go('signin', true); }
+function signOutLocal() { if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
 function go(page, reset, arg) {
   if (reset) S.stack = []; else if (S.page && S.page !== page) S.stack.push(S.page);
   gateReset(page);
   S.page = page; try { document.documentElement.lang = S.lang || 'en'; } catch (e) {}   // the phone shapes and spaces each script by it
+  var opening = S.whereOpening; S.whereOpening = false;
+  if (opening && whereArchived_(page)) { S.page = 'home'; S.stack = []; whereSave_('home', null); render(); return; }   // Drop 24.3: archived since, so Home
+  whereSave_(page, arg);
   render(arg);
 }
-function back() { S.page = S.stack.pop() || 'home'; gateReset(S.page); render(); }
+function back() { S.page = S.stack.pop() || 'home'; gateReset(S.page); whereSave_(S.page, null); render(); }
+/* Drop 24.3: a refresh opens the same screen again with fresh data. The place is kept for this tab only (sessionStorage dt_where). */
+var WHERE_OPEN_ = { licenceView: function (id) { licOpen(id); }, contractView2: function (id) { ctOpen(id); }, jobView2: function (id) { jobOpen2(id); }, ticketView: function (id) { ticketOpen(id); }, woView: function (id) { woOpen(id); }, orderForm: function (id) { openOrder(id); }, quoteView: function (id) { qtOpen(id); }, leadView: function (id) { leadOpen(id); }, billView: function (id) { openBill(id); }, poView: function (id) { openPo(id); }, requestForm: function (id) { openRequest(id); }, pbillView: function (id) { openPBill(id); }, custView: function (id) { custHist(id); }, partyForm: function (id) { openParty(id); } };
+function whereArchived_(page) {
+  try {
+    var o = { partyForm: S.pd && S.pd.party, orderForm: S.ord && S.ord.order, billView: S.billDoc, poView: S.po && S.po.order, requestForm: S.rq && S.rq.request, pbillView: S.pb };
+    return !!(o[page] && o[page].archived);
+  } catch (e) { return false; }
+}
+function whereSave_(page, arg) {
+  try {
+    if (!S.token || page === 'signin' || page === 'change') { sessionStorage.removeItem('dt_where'); return; }
+    var w = { page: page, arg: (typeof arg === 'string' || typeof arg === 'number') ? arg : null };
+    if (WHERE_OPEN_[page]) { var r = WK_PAGES[page] && WK_PAGES[page](); if (!r || !r[1]) { sessionStorage.removeItem('dt_where'); return; } w.id = r[1]; }
+    sessionStorage.setItem('dt_where', JSON.stringify(w));
+  } catch (e) {}
+}
+function whereBack_() {
+  var w = null, home = function () { S.whereOpening = false; go('home', true); };
+  try { w = JSON.parse(sessionStorage.getItem('dt_where') || 'null'); } catch (e) {}
+  if (!w || !w.page || !PAGES[w.page] || w.page === 'home') { home(); return; }
+  try {
+    if (WHERE_OPEN_[w.page]) { if (!w.id) { home(); return; } S.whereOpening = true; WHERE_OPEN_[w.page](w.id); return; }
+    go(w.page, true, w.arg);
+    var a = $('#app'); if (!a || !a.textContent.trim()) home();
+  } catch (e) { home(); }
+}
 function logoImg() { var u = (S.me && S.me.logo) || (S.brand && S.brand.logo); return u ? '<img class="logo" src="' + esc(u) + '" alt="">' : ''; }
 function bar(title, icon, withBack) {
   return '<header class="bar">' + (withBack ? '<button class="iconbtn" onclick="back()" aria-label="' + esc(I('back').caption) + '">' + ms('arrow_back') + '</button>' : '') +
@@ -597,7 +627,7 @@ function doSignIn() {
   if (!login) { showErrors([{ field: 'login', message: 'msg.required' }]); return; }
   var secret = S.pwMode ? ($('#pw') ? $('#pw').value : '') : pinBuf;
   call('auth.signIn', { login: login, secret: secret, code: code }, function (d) {
-    S.token = d.token; S.loginTyped = ''; try { sessionStorage.setItem('dt_token', d.token); } catch (e) {}
+    S.token = d.token; S.loginTyped = ''; try { sessionStorage.setItem('dt_token', d.token); sessionStorage.removeItem('dt_where'); } catch (e) {}
     S.needPw = !!d.employee;   // Drop 8: an employee sets both a PIN and a password at first sign-in
     if (d.mustChange) go('change', true); else loadMe();
   }, function (errs, r) { pinBuf = ''; dots(); if ($('#pw')) $('#pw').value = ''; if (r && r.needCode) $('#codebox').hidden = false; showErrors(errs); });
@@ -8518,7 +8548,7 @@ function saveSite(id, version) {
 
 /* ---------------- start ---------------- */
 (function start() {
-  if (S.token) { call('me', {}, function (me) { S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); go(me.mustChange ? 'change' : 'home', true); }, function () { signOutLocal(); }); }
+  if (S.token) { call('me', {}, function (me) { S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); if (me.mustChange) go('change', true); else whereBack_(); }, function () { signOutLocal(); }); }
   else call('ui.texts', { lang: S.lang }, function (ui) { S.ui = ui; go('signin', true); }, function () { go('signin', true); });
 })();
 
