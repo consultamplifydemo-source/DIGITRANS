@@ -622,7 +622,7 @@ function apiPoGet_(p, user) {
   out.selfApproves = dtSelfApproves_(user);
   if (!p.id) return out;
   var o = Store.get('purchase.purchase_order', p.id); if (!o) throw new DtError('not_found', 'Not found');
-  out.cancelNow = o.status === 'draft' || out.selfApproves;   // Drop 24: else Cancel is Ask to cancel
+  out.cancelNow = dtPoCancelNow_(o, user);   // Drop 24: else Cancel is Ask to cancel
   var items = dtItemsById_(), names = dtNames_(), pt = dtParty_(o.vendor_party_id);
   var appr = o.approval_id ? Store.get('wf.approval_request', o.approval_id) : null;
   var co = Store.get('mdm.company', user.companyId) || {}, br = Store.get('mdm.branch', o.branch_id) || Store.all('mdm.branch')[0] || {};
@@ -646,7 +646,7 @@ function apiPoGet_(p, user) {
     waitingFor: appr && appr.status === 'submitted' ? Store.find('wf.approval_step', function (s) { return s.approval_request_id === appr.id && !s.decision; }).map(function (s) { return names[s.assignee_user_id]; }) : [],
     approval: appr ? appr.status : null,
     cancelAsked: (function () {   // Drop 24: a cancel asked and still waiting
-      var cx = ['awaiting_approval', 'approved'].indexOf(o.status) >= 0 ? dtPoCancelAsked_(o.id) : null; if (!cx) return null;
+      var cx = ['draft', 'awaiting_approval', 'approved'].indexOf(o.status) >= 0 ? dtPoCancelAsked_(o.id) : null; if (!cx) return null;   // a draft sent back may have one too
       return { by: names[cx.raised_by], at: cx.submitted_at, reason: dtPoCancelReason_(cx), mine: cx.raised_by === user.id,
         waitingFor: Store.find('wf.approval_step', function (s) { return s.approval_request_id === cx.id && !s.decision; }).map(function (s) { return names[s.assignee_user_id]; }) };
     })(),
@@ -877,7 +877,7 @@ function dtPoApproved_(tx, o, lines) {
 }
 
 /**
- * Cancel an order. A draft is cancelled at once (by anyone with the right). Drop 24: once sent (waiting or approved), only a level on
+ * Cancel an order. A draft never sent is cancelled at once by its maker. Drop 24: once sent (a draft sent back too) (waiting or approved), only a level on
  * purchase.self_approve_levels cancels at once; anyone else asks: an approval of type po_cancel to someone one level up, never the asker,
  * and the order stays as it is until it is decided (dtPoCancelDecide_). A reason always; goods received stop it as before.
  */
@@ -887,7 +887,7 @@ function apiPoCancel_(p, user) {
   if (['draft', 'awaiting_approval', 'approved'].indexOf(o.status) < 0 || lines.some(function (l) { return dtNum_(l.received_qty) > 0; })) throw new DtError('invalid', 'Goods were received against this order: close it short instead');
   var reason = String(p.reason || '').trim();
   if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
-  if (o.status === 'draft' || dtSelfApproves_(user)) {
+  if (dtPoCancelNow_(o, user)) {
     Tx.run('po_cancel', user, function (tx) { dtPoCancelIn_(tx, o, lines, reason, p.version); });
     return apiPoGet_({ id: o.id }, user);
   }
@@ -900,6 +900,16 @@ function apiPoCancel_(p, user) {
     out.approvers = req._names;
   });
   var r = apiPoGet_({ id: o.id }, user); r.result = { status: 'cancel_asked', approvers: out.approvers }; return r;
+}
+/** Drop 24: who cancels at once: a level on purchase.self_approve_levels, or the maker of a draft never sent (no approval ever raised
+ *  for it). A draft sent before and sent back follows the ask rule as a sent order does. */
+function dtPoCancelNow_(o, user) { return dtSelfApproves_(user) || (o.status === 'draft' && !o.approval_id && o.created_by === user.id); }
+/** Drop 24: a cancel asked on an order now in draft still stands when it was asked while the order was a draft: never sent, or sent
+ *  back (its approval closed) before the ask. Else the order went back to draft after the ask and the ask no longer stands. */
+function dtPoAskedAsDraft_(o, r) {
+  var a = o.approval_id ? Store.get('wf.approval_request', o.approval_id) : null; if (!a) return true;
+  if (['returned', 'rejected', 'withdrawn'].indexOf(a.status) < 0) return false;
+  return !a.closed_at || !r.submitted_at || new Date(a.closed_at) <= new Date(r.submitted_at);
 }
 /** Drop 24: cancel inside a save: requests given back, open approvals withdrawn (but `keep`, the cancel request being decided), logged. */
 function dtPoCancelIn_(tx, o, lines, reason, version, keep) {
@@ -971,7 +981,7 @@ function dtPoCancelView_(r, user) {
 /** Drop 24: approved = the order is cancelled as Cancel does; turned down or sent back = it stays as it was (the asker is told by approvals.decide). */
 function dtPoCancelDecide_(tx, user, r, decision, comment, now) {
   var o = Store.get('purchase.purchase_order', r.source_id), lines = dtPoLines_(o.id), why = dtPoCancelReason_(r);
-  if (o.status === 'draft') {   // went back to draft since it was asked: this ask no longer stands
+  if (o.status === 'draft' && !dtPoAskedAsDraft_(o, r)) {   // went back to draft since it was asked: this ask no longer stands
     tx.update('wf.approval_request', r.id, { status: 'voided', closed_at: now });
     return { status: o.status, no: o.po_no, message: 'The order went back to draft after the cancel was asked, so the ask no longer stands' };
   }

@@ -429,6 +429,7 @@ function call(action, payload, done, fail) {
     if (!b || !b.isConnected || b.dataset.wait !== '1') return;
     delete b.dataset.wait;
     if (!(saved && b.classList.contains('gated'))) b.disabled = false;
+    if (b.hasAttribute('data-needs')) needsArm();   // a box it needs emptied meanwhile keeps it grey
   };
   if (action in UI_CALLS_) payload = Object.assign({}, payload || {}, { uiv: uiHave() });
   var fired = S.gateFired; S.gateFired = null;
@@ -445,7 +446,11 @@ function call(action, payload, done, fail) {
     (r.notes || []).forEach(function (n) { toast(n, 'warning', 8000); });   // Drop 17.2: warnings that did not stop the save
     done && done(r.data);
     if (fired) armGates();
-  }).withFailureHandler(function (e) { busy(false); free(false); S.whereOpening = false; showErrors([{ message: (e && e.message) || 'No connection' }]); }).api(action, payload || {}, S.token);
+  }).withFailureHandler(function (e) {
+    busy(false); free(false);
+    if (S.whereOpening) { S.whereOpening = false; try { sessionStorage.removeItem('dt_where'); } catch (x) {} go('home', true); }   // Drop 24.3: a reopen that got no answer: Home, never a blank screen
+    showErrors([{ message: (e && e.message) || 'No connection' }]);
+  }).api(action, payload || {}, S.token);
 }
 /** The caption of a field the server named (field.<name>, else the name in sentence case): so a message is never just "This is needed". */
 function fieldName(f) {
@@ -2109,9 +2114,10 @@ function drawApprovals() {
   }).join('') : '<div class="card" style="align-items:center;padding:32px">' + ms('task_alt', 'font-size:56px;color:#2F6B27') + '<b>' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</b></div>') + '</main>';
 }
 /* Drop 19.32: approve several at once: each ticked request in turn, as if its own Approve was tapped (comments typed go with it); one refused stops the rest */
-function apTicked() { var n = S.appr.filter(function (a, i) { return $('#ab' + i) && $('#ab' + i).checked; }).length, b = $('#ap_bulk'); if (b) { b.disabled = !n; $('#ap_n').textContent = n ? '(' + n + ')' : ''; } }
+function apTicked() { var n = S.appr.filter(function (a, i) { return $('#ab' + i) && $('#ab' + i).checked; }).length, b = $('#ap_bulk'); if (b) { if (!b.dataset.wait) b.disabled = !n; $('#ap_n').textContent = n ? '(' + n + ')' : ''; } }
 function apBulk() {
   var todo = S.appr.map(function (a, i) { return $('#ab' + i) && $('#ab' + i).checked ? { stepId: a.stepId, comment: v('ac' + i) } : null; }).filter(Boolean), done = 0;
+  var bb = $('#ap_bulk'); if (bb) { bb.disabled = true; bb.dataset.wait = 'chain'; }   // Drop 24: grey until the last decide has answered (the list is drawn again then)
   var next = function () {
     var t = todo.shift(); if (!t) { drawApprovals(); toast(T('msg.approved', 'Approved') + ' · ' + done, 'thumb_up'); return; }
     var a = S.appr.filter(function (x) { return x.stepId === t.stepId; })[0]; if (!a) return next();
@@ -5553,6 +5559,7 @@ function gateKey(sc) { return sc.classList && sc.classList.contains('card') ? 'c
 /* Drop 17.8: a button that needs an answer on the screen first (data-needs="id id2": a reason, a note) stays grey until each is filled. */
 function needsArm() {
   document.querySelectorAll('button[data-needs]').forEach(function (b) {
+    if (b.dataset.wait) return;   // Drop 24: grey while its call is out; the answer gives it back
     var empty = b.getAttribute('data-needs').split(/\s+/).filter(function (id) { var e = document.getElementById(id); return e && !String(e.value || '').trim(); });
     b.disabled = empty.length > 0;
     if (empty.length) b.title = T('msg.fill_first', 'Fill in first') + ': ' + empty.map(function (id) { var l = document.getElementById(id).closest('label'); return l ? l.firstChild.textContent.trim() : id; }).join(', '); else b.removeAttribute('title');
@@ -12764,7 +12771,8 @@ function histOpen() {
   var r = histRec(); if (!r) return;
   call('history.get', { table: r[0], id: r[1] }, function (d) {
     var rows = d.lines || [];
-    openModal(T('hist.title', 'History'), 'history', rows.length ? '<div class="list hist">' + rows.map(function (l) { return '<div class="item">' + ms('history', 'font-size:20px;color:#4D5450') + '<span class="grow" style="min-width:0;overflow-wrap:anywhere">' + esc(l.text) + '<br><span class="muted">' + esc(fdate(l.at)) + '</span></span></div>'; }).join('') + '</div>' : '<span class="muted">' + esc(T('hist.none', 'Nothing recorded yet')) + '</span>');
+    openModal(T('hist.title', 'History'), 'history', (rows.length ? '<div class="list hist">' + rows.map(function (l) { return '<div class="item">' + ms('history', 'font-size:20px;color:#4D5450') + '<span class="grow" style="min-width:0;overflow-wrap:anywhere">' + esc(l.text) + '<br><span class="muted">' + esc(fdate(l.at)) + '</span></span></div>'; }).join('') + '</div>' : '<span class="muted">' + esc(T('hist.none', 'Nothing recorded yet')) + '</span>') +
+      (d.more ? '<p class="muted" id="hist_more">' + ms('more_horiz', 'font-size:18px') + ' ' + esc(T('hist.earlier', 'Earlier history is in the edit log')) + '</p>' : ''));   // Drop 24: History reads no further back
   });
 }
 function wkBtn() { if (!S.token || !S.me || !WK_PAGES[S.page] || !(wkHas('tasks') || wkHas('messages'))) return ''; var r = WK_PAGES[S.page](); return r && r[1] ? '<button class="iconbtn" aria-label="' + esc(tkT('work_on', 'Talk and tasks')) + '" title="' + esc(tkT('work_on', 'Talk and tasks')) + '" onclick="wkOpen()">' + ms('forum') + '</button>' : ''; }

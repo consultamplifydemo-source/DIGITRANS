@@ -165,4 +165,25 @@ const q = send(pm);
 { const ar = reqs(q.order.id, 'purchase_order')[0]; Store.apply('wf.approval_request', [], [{ id: ar.id, row: Object.assign({}, ar, { status: 'in_review' }) }]); Store.forget('wf.approval_request'); }
 ok(api('po.cancel', { id: q.order.id, version: ordr(q.order.id).version, reason: 'Escalated, still not needed' }, owner), 'cx q');
 check('(2) the owner cancels; the escalated request is withdrawn', ordr(q.order.id).status === 'cancelled' && reqs(q.order.id, 'purchase_order')[0].status === 'withdrawn', reqs(q.order.id, 'purchase_order').map(x => x.status));
+// final review 5: only a draft never sent cancels at once (for its maker or a self-approver); one sent and sent back follows the ask rule
+const h0 = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 3, rate: 100 }] }, pm), 'draft h0');
+check('(5) a draft never sent: its maker is offered Cancel', ok(api('po.get', { id: h0.order.id }, pm), 'h0g').cancelNow === true);
+const rb = send(pm), rbo = stepFor(owner, rb.order.id, 'purchase_order');
+ok(api('approvals.decide', { stepId: rbo.stepId, version: rbo.version, decision: 'return', comment: 'Fix it' }, owner), 'return rb');
+check('(5) set-up: sent back, the order is a draft', ordr(rb.order.id).status === 'draft');
+check('(5) a draft sent before and sent back: its maker is offered Ask to cancel', ok(api('po.get', { id: rb.order.id }, pm), 'rbg').cancelNow === false);
+ok(api('po.cancel', { id: rb.order.id, version: ordr(rb.order.id).version, reason: 'Not needed now' }, pm), 'ask rb');
+check('(5) …and asking leaves it a draft with a cancel ask waiting', ordr(rb.order.id).status === 'draft' && reqs(rb.order.id, 'po_cancel').length === 1 && reqs(rb.order.id, 'po_cancel')[0].status === 'submitted', [ordr(rb.order.id).status, reqs(rb.order.id, 'po_cancel').map(x => x.status)]);
+const rbc = stepFor(owner, rb.order.id, 'po_cancel');
+check('(5) the ask reaches someone senior', !!rbc);
+if (rbc) ok(api('approvals.decide', { stepId: rbc.stepId, version: rbc.version, decision: 'approve' }, owner), 'appr rb');
+check('(5) approved, the sent-back draft is cancelled', ordr(rb.order.id).status === 'cancelled', ordr(rb.order.id).status);
+check('(5) the owner (a self-approver) is offered Cancel on a sent-back draft', (() => { const x = send(pm), xo = stepFor(owner, x.order.id, 'purchase_order'); ok(api('approvals.decide', { stepId: xo.stepId, version: xo.version, decision: 'return', comment: 'Again' }, owner), 'ret x'); return ok(api('po.get', { id: x.order.id }, owner), 'xg').cancelNow === true; })());
+// final review 7: purchase.self_approve_levels takes only levels L1 to L4, comma-separated, or none
+const sar = () => Store.find('cfg.settings', x => x.company_id === co && x.key === 'purchase.self_approve_levels')[0];
+const saveLv = v => api('settings.save', { key: 'purchase.self_approve_levels', version: sar().version, value: v }, dt);
+['L5', 'owner', 'L1;L2', 'L1,,x', ''].forEach(v => { const rr = saveLv(v); check('(7) refused: "' + v + '"', !rr.ok && (v === '' || rr.errors[0].field === 'purchase.self_approve_levels'), said(rr)); });
+r = saveLv(' l1, L2 '); check('(7) " l1, L2 " is saved as L1,L2', r.ok && sar().value === 'L1,L2', [said(r), sar().value]);
+r = saveLv('None'); check('(7) none is taken', r.ok && sar().value === 'none', [said(r), sar().value]);
+r = saveLv('L1'); check('(7) back to L1', r.ok && sar().value === 'L1');
 done();

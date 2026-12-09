@@ -48,6 +48,12 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   ok(api('archive.record', { table: 'mdm.party', id: W.id }, dt), 'archive');
   await reload();
   k.expect('a record that is gone: Home', await P.evaluate(() => S.page === 'home'), await P.evaluate(() => S.page));
+  // final review 4: a reopen that fails on the network (no answer at all) goes Home, never a blank screen
+  await P.evaluate(id => openPo(id), po.id); await k.wait(1500);
+  const realApi = global.api; global.api = function (a) { if (a === 'po.get') throw new Error('No connection'); return realApi.apply(null, arguments); };
+  await reload();
+  global.api = realApi;
+  k.expect('a reopen with no connection: Home, not a blank screen', await P.evaluate(() => S.page === 'home' && !!document.querySelector('#app').textContent.trim()), await P.evaluate(() => [S.page, document.querySelector('#app').textContent.trim().slice(0, 60)]));
   // sign out and in again: Home
   await P.evaluate(id => openParty(id), V.id); await k.wait(1500);
   await P.evaluate(() => signOutLocal()); await k.wait(500);

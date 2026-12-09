@@ -139,7 +139,7 @@ var SETTING_SPEC = {
   'quick.vendor_days': { group: 'purchase', kind: 'int', min: 1, max: 365, label: 'Days counted for flagging a shop as a vendor' },
   'quick.kinds': { group: 'purchase', kind: 'text', label: 'Spot and emergency purchases: what they may be for (codes, comma-separated)' },
   'quick.no_approver_levels': { group: 'purchase', kind: 'text', label: 'Spot and emergency purchases: levels that need no approver (comma-separated, e.g. L1,L2; none = everyone needs one)' },   // Drop 23.2
-  'purchase.self_approve_levels': { group: 'purchase', kind: 'text', label: 'Purchase orders: levels approved as they send (and cancelling at once); everyone else goes to Approvals, never to themselves (comma-separated, e.g. L1; none = nobody)' },   // Drop 24
+  'purchase.self_approve_levels': { group: 'purchase', kind: 'text', levels: true, label: 'Purchase orders: levels approved as they send (and cancelling at once); everyone else goes to Approvals, never to themselves (comma-separated, e.g. L1; none = nobody)' },   // Drop 24
   'quick.refused_kinds': { group: 'purchase', kind: 'text', label: 'Spot and emergency purchases: what is refused, use an expense claim (codes, comma-separated)' },
   'purchase.contract_alert_days': { group: 'purchase', kind: 'int', min: 0, max: 365, label: 'Warn this many days before a rate contract ends' },
   'purchase.document_alert_days': { group: 'purchase', kind: 'int', min: 0, max: 365, label: 'Warn this many days before a vendor document lapses' },
@@ -403,6 +403,12 @@ function dtCheckSetting_(key, value) {
     var n = Number(v);
     if (sp.kind === 'int' && Math.floor(n) !== n) throw new DtError('invalid', 'invalid', [{ field: key, message: 'Enter a whole number' }]);
     if ((sp.min != null && n < sp.min) || (sp.max != null && n > sp.max)) throw new DtError('invalid', 'invalid', [{ field: key, message: 'Between ' + sp.min + ' and ' + sp.max }]);
+  }
+  if (sp.levels) {   // Drop 24: levels L1 to L4, comma-separated, or none
+    var lv = v.split(',').map(function (x) { return x.trim().toUpperCase(); });
+    if (lv.length === 1 && lv[0] === 'NONE') return 'none';
+    if (!v || lv.some(function (x) { return !/^L[1-4]$/.test(x); })) throw new DtError('invalid', 'invalid', [{ field: key, message: 'Enter levels L1 to L4, separated by commas (e.g. L1,L2), or none' }]);
+    v = lv.filter(function (x, i) { return lv.indexOf(x) === i; }).join(',');
   }
   if (sp.kind === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new DtError('invalid', 'invalid', [{ field: key, message: 'Enter a time as HH:MM, e.g. 17:30' }]);
   if (sp.kind === 'choice' && sp.choices.indexOf(v) < 0) throw new DtError('invalid', 'invalid', [{ field: key, message: 'Pick one of: ' + sp.choices.join(', ') }]);
