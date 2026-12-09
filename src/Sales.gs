@@ -169,11 +169,11 @@ function dtOrderLookups_(user) {
       return { id: c.id, partyId: c.party_id, name: pt.name, city: a.city, state: a.country_code && a.country_code !== 'IN' ? '96' : a.state_code, credit: c.credit_status, verified: pt.verification === 'verified',
         ships: ship.map(function (s) { return { id: s.id, label: s.label || s.city, state: s.state_code }; }) };
     }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }),
-    items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active' && dtBool_(i.is_sold); }).map(function (i) {
+    items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active' && !i._archived && dtBool_(i.is_sold); }).map(function (i) {
       var tx0 = Tax.forItem(i, new Date()), tc = tx0.tc || {}, gst = dtNum_(tc.gst_rate), pr = dtPriceRow_(user, null, i, 1, gst + dtNum_(tc.cess_rate)) || {};
       var units = dtItemUnits_(i).map(function (u) { if (u.factor === 1) { u.rate = pr.rate == null ? null : dtR4_(pr.rate); u.mrp = pr.mrp == null ? null : pr.mrp; return u; }
         var pu = dtPriceRow_(user, null, i, 1, gst + dtNum_(tc.cess_rate), u.uom, u.factor) || {}; u.rate = pu.rate == null ? null : dtR4_(pu.rate); u.mrp = pu.mrp == null ? null : pu.mrp; return u; });
-      return { id: i.id, code: i.code, name: i.name, uom: i.sales_uom || i.base_uom, base: i.base_uom, units: units, gst: gst, cess: dtNum_(tc.cess_rate),
+      return { id: i.id, code: i.code, name: i.name, bc: dtItemBarcodes_(i).join(' '), uom: i.sales_uom || i.base_uom, base: i.base_uom, units: units, gst: gst, cess: dtNum_(tc.cess_rate),
         taxOk: !tx0.error, taxError: tx0.error || '', stocked: dtBool_(i.is_stocked), available: dtBool_(i.is_stocked) ? (bal[i.id] || 0) : null,
         rate: pr.rate == null ? null : dtR4_(pr.rate), mrp: pr.mrp == null ? null : pr.mrp, floor: i.floor_price === '' ? null : dtNum_(i.floor_price) };
     }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }),
@@ -845,10 +845,10 @@ function apiInvoiceDirectLookups_(p, user) {
       var pt = parties[c.party_id] || {}, a = dtBillAddr_(c.party_id) || {};
       return { id: c.id, partyId: c.party_id, name: pt.name, city: a.city, state: a.country_code && a.country_code !== 'IN' ? '96' : a.state_code, credit: c.credit_status };
     }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }),
-    items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active' && dtBool_(i.is_sold); }).map(function (i) {
+    items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active' && !i._archived && dtBool_(i.is_sold); }).map(function (i) {
       var t0 = Tax.forItem(i, new Date()), tc = t0.tc || {}, gst = dtNum_(tc.gst_rate), pct = gst + dtNum_(tc.cess_rate), pr = dtPriceRow_(user, null, i, 1, pct) || {};
       var units = dtItemUnits_(i).map(function (u) { var pu = u.factor === 1 ? pr : dtPriceRow_(user, null, i, 1, pct, u.uom, u.factor) || {}; u.rate = pu.rate == null ? null : dtR4_(pu.rate); u.mrp = pu.mrp == null ? null : pu.mrp; return u; });
-      return { id: i.id, code: i.code, name: i.name, uom: i.sales_uom || i.base_uom, base: i.base_uom, units: units, gst: gst, cess: dtNum_(tc.cess_rate), taxOk: !t0.error, taxError: t0.error || '',
+      return { id: i.id, code: i.code, name: i.name, bc: dtItemBarcodes_(i).join(' '), uom: i.sales_uom || i.base_uom, base: i.base_uom, units: units, gst: gst, cess: dtNum_(tc.cess_rate), taxOk: !t0.error, taxError: t0.error || '',
         available: null, rate: pr.rate == null ? null : dtR4_(pr.rate), mrp: pr.mrp == null ? null : pr.mrp, floor: null };
     }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); })
   };

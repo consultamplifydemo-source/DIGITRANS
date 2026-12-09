@@ -112,7 +112,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await p.click('button:has-text("Acknowledge")'); await wait(700);
   expect('acknowledged', Store.get('purchase.purchase_request', pq.id).status === 'acknowledged');
   await p.click('button:has-text("Pick the item")'); await wait(400);
-  await p.selectOption('#mp1', glove.id); await p.click('#map1 button'); await wait(700);
+  await p.selectOption('#mp1', glove.id); await p.click('#map1 button[onclick^="saveMap"]'); await wait(700);
   expect('free-text line mapped to an item', !!Store.find('purchase.purchase_request_line', l => l.purchase_request_id === pq.id && l.line_kind === 'catalogue' && l.item_id === glove.id).length);
   await p.click('header .iconbtn >> nth=0'); await wait(900);
   await p.check(`#tobuy .list label:has-text("Resin · 40") input`); await p.check(`#tobuy .list label:has-text("Resin · 60") input`); await wait(200);

@@ -143,9 +143,9 @@ function dtRequestLookups_(user) {
   var loc = dtMainStore_(user);
   var bal = {}; Store.find('purchase.stock_balance', dtInTreeFn_(loc)).forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + dtNum_(b.on_hand) - dtNum_(b.reserved); });
   return {
-    items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status !== 'inactive'; }).map(function (i) {
+    items: Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status !== 'inactive' && !i._archived; }).map(function (i) {
       var tf = Tax.forItem(i, dtDay_());   // the item master's rate (its HSN code's, or its own exception): the only source of a line's GST
-      return { id: i.id, name: i.name, code: i.code, uom: i.base_uom, buyIn: i.purchase_uom || '', units: dtItemUnits_(i), kind: i.kind, stocked: dtBool_(i.is_stocked), available: dtBool_(i.is_stocked) ? Ledger.r2(bal[i.id] || 0) : null, rate: dtNum_(i.last_purchase_rate) || dtNum_(i.purchase_rate),
+      return { id: i.id, name: i.name, code: i.code, bc: dtItemBarcodes_(i).join(' '), uom: i.base_uom, buyIn: i.purchase_uom || '', units: dtItemUnits_(i), kind: i.kind, stocked: dtBool_(i.is_stocked), available: dtBool_(i.is_stocked) ? Ledger.r2(bal[i.id] || 0) : null, rate: dtNum_(i.last_purchase_rate) || dtNum_(i.purchase_rate),
         lastRate: dtNum_(i.last_purchase_rate) || null, stdRate: i.purchase_rate === '' || i.purchase_rate == null ? null : dtNum_(i.purchase_rate), gst: tf.tc ? dtNum_(tf.tc.gst_rate) : null, taxOk: !tf.error };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); }),
     departments: Store.all('mdm.department').map(function (d) { return { code: d.code, name: d.name }; }),

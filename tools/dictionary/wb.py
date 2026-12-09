@@ -3562,6 +3562,7 @@ UI_TEXT = [
  ("au.chain_bad", "The edit log has a problem", "संपादन लॉग में समस्या", "എഡിറ്റ് ലോഗിൽ പ്രശ്നം"),
  ("au.chain_accepted", "Known break, accepted at row", "ज्ञात टूट, स्वीकार की गई, पंक्ति", "അറിയാവുന്ന തകരാർ, അംഗീകരിച്ചു, വരി"),
  ("field.discount_pct", "Discount %", "छूट %", "ഡിസ്കൗണ്ട് %"),
+ ("if.find", "Find an item: name, code or barcode", "आइटम खोजें: नाम, कोड या बारकोड", "ഇനം കണ്ടെത്തുക: പേര്, കോഡ് അല്ലെങ്കിൽ ബാർകോഡ്"),   # Drop 24.3: the item picker
  ("au.check_chain", "Check the whole edit log", "पूरा संपादन लॉग जाँचें", "മുഴുവൻ എഡിറ്റ് ലോഗ് പരിശോധിക്കുക"),
  ("au.by_action", "By what was done", "क्या किया", "ചെയ്തത് അനുസരിച്ച്"),
  ("au.who", "Who", "कौन", "ആര്"),

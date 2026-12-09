@@ -88,6 +88,12 @@ button.mini.on{background:var(--brand-tint);border-color:var(--brand);color:var(
 .chips button{min-height:44px;border-radius:22px;border:1.5px solid #B9BEB7;background:#fff;padding:0 14px;font-size:var(--fs-md);font-weight:600;color:var(--ink);white-space:nowrap;display:flex;align-items:center;gap:6px}
 .chips button.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-text)}
 mark{background:#FBE7A1;color:inherit;border-radius:3px;padding:0 1px}   /* Drop 24.3: what Find matched */
+.ifsel{position:absolute!important;opacity:0;width:1px!important;min-width:0!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden;pointer-events:none}
+.iff{position:relative;flex:1;min-width:0}.iffrow{display:flex;align-items:center;gap:4px;border:1.5px solid #B9BEB7;border-radius:12px;background:#fff;padding-left:10px}
+.iffrow:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}.iffrow input,label.f .iffrow input{flex:1;min-width:0;border:0!important;box-shadow:none!important;min-height:48px;padding:0 4px;font:inherit;font-size:var(--fs-input);background:transparent;outline:none}
+.iflist{position:absolute;left:0;right:0;top:100%;z-index:30;margin-top:4px;background:#fff;border:1.5px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:60vh;overflow:auto;display:flex;flex-direction:column}
+.iflist .ifo{display:flex;align-items:center;gap:10px;text-align:left;min-height:52px;padding:6px 12px;border:0;border-bottom:1px solid #ECEDE8;background:#fff;font:inherit;font-weight:400;color:var(--ink);cursor:pointer}.iflist .ifo b{font-weight:600}
+.iflist .ifo.on,.iflist .ifo:hover{background:var(--brand-tint)}.iflist[hidden]{display:none}
 .line{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#FBFBF9}
 .qty{display:flex;align-items:center;gap:6px}
 .savebar{position:sticky;bottom:0;display:flex;gap:8px;align-items:center;padding:12px 16px;background:#fff;border-top:2px solid var(--brand);box-shadow:0 -4px 12px rgba(0,0,0,.08);flex-wrap:wrap}
@@ -444,6 +450,7 @@ function call(action, payload, done, fail) {
     }
     if (fired) gateDone();
     findForget(action);   // Drop 24.3: a save drops the lists Find keeps
+    ifReg(r.data);   // and the items a screen's lookups carry are kept for the item picker
     if (action in UI_CALLS_ && r.data) { if (UI_CALLS_[action]) r.data[UI_CALLS_[action]] = uiKeep(r.data[UI_CALLS_[action]]); else r.data = uiKeep(r.data); }
     (r.notes || []).forEach(function (n) { toast(n, 'warning', 8000); });   // Drop 17.2: warnings that did not stop the save
     done && done(r.data);
@@ -1386,6 +1393,111 @@ function findPick(boxId, s) { var b = $('#' + boxId); if (!b) return; b.value = 
 /** oninput of a Find box: answer at once from what is loaded. */
 function findType(fn) { clearTimeout(debounceT); debounceT = setTimeout(fn, 40); }
 /* FIND-ENGINE-END */
+/* Drop 24.3: the item picker. Every item list of a line form (an <option data-if> from itemOpts, or a select named in IF_SEL_RX_) gets
+   a Find box in its place: type part of the name, the code or a barcode, with typos forgiven, and the best 8 show with code, stock and
+   rate; ↓ ↑ move, Enter picks, Esc closes; the box empty shows the items this person picked last (this company, this device). The select
+   stays underneath with its id and its onchange, so a pick works exactly as choosing from the list did (prices, units, batches, GST). */
+var IF_REG_ = {}, IF_N_ = 0, IF_MAX_ = 8;
+var IF_SEL_RX_ = /^(o_add|ji\d+|pc_it\d+|tr_it\d+|aj_it\d+|bf_item|bl_i\d+|cl_i\d+|qn_it\d+|qs_i\d+|wi_x|jp_add|ce_item|cs2_out|asv_item)$/;
+/** The items a screen's lookups carried (code, barcodes, stock, rate), kept by id for the picker. */
+function ifReg(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+  Object.keys(d).forEach(function (k) { var a = d[k]; if (/items$/i.test(k) && Array.isArray(a)) a.forEach(function (i) { if (i && i.id && i.name) IF_REG_[i.id] = i; }); });
+}
+function ifRecentKey() { return 'dt_if_recent_' + ((S.me && S.me.companyId) || '') + '_' + ((S.me && S.me.id) || ''); }
+function ifRecent() { try { var a = JSON.parse(localStorage.getItem(ifRecentKey()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function ifRemember(id) { var a = ifRecent().filter(function (x) { return x !== id; }); a.unshift(id); try { localStorage.setItem(ifRecentKey(), JSON.stringify(a.slice(0, IF_MAX_))); } catch (e) {} }
+function ifIsItems(s) { return s.hasAttribute('data-if') || IF_SEL_RX_.test(s.id || '') || !!(s.options[0] && s.options[0].hasAttribute('data-if')); }
+/** The items a picker offers: its own options (never an archived or inactive item). */
+function ifRows(sel) {
+  var opts = [].filter.call(sel.options, function (o) { return o.value && !o.disabled; }), sig = opts.length + ':' + opts.map(function (o) { return o.value; }).join(',').length + ':' + (opts[0] ? opts[0].value : '');
+  if (sel._ifSig === sig) return sel._ifRows;
+  sel._ifSig = sig;
+  sel._ifRows = opts.map(function (o) { var i = IF_REG_[o.value] || {}, t = o.textContent; return { id: o.value, name: i.name || t.split(' · ')[0], label: t, code: i.code || '', bc: i.bc || i.barcode || '', i: i }; })
+    .filter(function (r) { return !(r.i.archived === true || r.i._archived || r.i.status === 'inactive'); });
+  return sel._ifRows;
+}
+function ifName(sel, id) { var r = ifRows(sel).filter(function (x) { return x.id === id; })[0]; return r ? r.name : ''; }
+function ifSub(r) {
+  var i = r.i, b = [];
+  if (r.code) b.push(r.code);
+  if (!i.id) return b.concat(r.label.split(' · ').slice(1)).join(' · ');
+  if (i.available != null && i.available !== '') b.push(T('field.in_stock', 'In stock') + ' ' + i.available + (i.uom ? ' ' + i.uom : ''));
+  var rate = i.rate != null && i.rate !== '' ? i.rate : i.sellRate; if (rate != null && rate !== '') b.push(money(rate) + (i.uom ? ' / ' + i.uom : ''));
+  return b.join(' · ');
+}
+function ifEnhanceAll() {
+  [].forEach.call(document.querySelectorAll('select'), function (s) {
+    if (s.dataset.ifOn) { var inp = document.getElementById(s.id + '_find'); if (inp && document.activeElement !== inp && s.value !== (inp._ifVal || '')) { inp._ifVal = s.value; inp.value = s.value ? ifName(s, s.value) : ''; } return; }
+    if (!ifIsItems(s)) return;
+    if (!s.id) s.id = 'ifs' + (++IF_N_);
+    s.dataset.ifOn = '1'; s.classList.add('ifsel'); s.tabIndex = -1; s.setAttribute('aria-hidden', 'true');
+    var x = s.id, o0 = s.options[0], ph = o0 && !o0.value ? o0.textContent.trim() : '', box = document.createElement('div');
+    if (!ph || ph.length < 3 || ph.charAt(0) === '+' || ph === '—') ph = T('if.find', 'Find an item: name, code or barcode');
+    box.className = 'iff'; box.id = x + '_iff';
+    box.innerHTML = '<div class="iffrow">' + ms('search', 'color:#4D5450') + '<input id="' + x + '_find" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + x + '_ifl"' +
+      ' aria-label="' + esc(ph) + '" placeholder="' + esc(ph) + '"' + (s.disabled ? ' disabled' : '') + ' oninput="ifType(this)" onfocus="ifDraw(this)" onclick="ifOpenIf(this)" onkeydown="ifKey(event,this)" onblur="ifBlur(this)">' +
+      '<button type="button" class="iconbtn ifscan" aria-label="' + esc(I('scan').caption) + '"' + (s.disabled ? ' disabled' : '') + ' onclick="ifScan(\'' + x + '\')">' + ms('qr_code_scanner') + '</button></div>' +
+      '<div class="iflist" id="' + x + '_ifl" role="listbox" hidden></div>';
+    s.parentNode.insertBefore(box, s.nextSibling);
+    var inp2 = document.getElementById(x + '_find'); inp2._ifVal = s.value; if (s.value) inp2.value = ifName(s, s.value);
+  });
+}
+(function () { var t = null; new MutationObserver(function () { if (t) return; t = setTimeout(function () { t = null; ifEnhanceAll(); }, 0); }).observe(document.body, { childList: true, subtree: true }); })();
+function ifSel(inp) { return document.getElementById(inp.id.replace(/_find$/, '')); }
+function ifType(inp) { ifDraw(inp); }
+function ifOpenIf(inp) { var l = document.getElementById(inp.id.replace(/_find$/, '_ifl')); if (l && l.hidden) ifDraw(inp); }
+/** The list under the box: the best matches, or with nothing typed the items picked last, then the rest. */
+function ifDraw(inp) {
+  var sel = ifSel(inp), list = document.getElementById(sel.id + '_ifl'); if (!sel || !list || inp.disabled) return;
+  var rows = ifRows(sel), q = inp.value, recent = ifRecent(), rec = {}, hits; recent.forEach(function (id, k) { rec[id] = k; });
+  if (!findNorm(q)) { var by = {}; rows.forEach(function (r) { by[r.id] = r; }); hits = recent.map(function (id) { return by[id]; }).filter(Boolean).concat(rows.filter(function (r) { return rec[r.id] == null; })).slice(0, IF_MAX_); }
+  else hits = findMatch(FIND_SPEC_.item, rows, q, rec).slice(0, IF_MAX_);
+  inp._ifHits = hits; inp._ifAt = findNorm(q) && hits.length ? 0 : -1;
+  list.innerHTML = hits.map(function (r, k) {
+    return '<button type="button" role="option" id="' + sel.id + '_ifo' + k + '" class="ifo" aria-selected="false" onmousedown="event.preventDefault()" onclick="ifPick(\'' + sel.id + '\',\'' + esc(r.id) + '\')">' +
+      ms(rec[r.id] != null ? 'history' : 'inventory_2', 'color:#4D5450;font-size:20px') + '<span class="grow"><b>' + findMark(r.name, q) + '</b>' + (ifSub(r) ? '<br><span class="muted">' + findMark(ifSub(r), q) + '</span>' : '') + '</span></button>';
+  }).join('') + (hits.length ? '' : '<span class="muted" style="padding:10px">' + esc(T('msg.none', 'Nothing yet')) + '</span>');
+  list.hidden = false; inp.setAttribute('aria-expanded', 'true'); ifMark(inp);
+}
+function ifMark(inp) {
+  var sel = ifSel(inp); if (!sel) return; (inp._ifHits || []).forEach(function (r, k) { var b = document.getElementById(sel.id + '_ifo' + k); if (b) { b.classList.toggle('on', k === inp._ifAt); b.setAttribute('aria-selected', k === inp._ifAt ? 'true' : 'false'); if (k === inp._ifAt) try { b.scrollIntoView({ block: 'nearest' }); } catch (e) {} } });
+  if (inp._ifAt >= 0) inp.setAttribute('aria-activedescendant', sel.id + '_ifo' + inp._ifAt); else inp.removeAttribute('aria-activedescendant');
+}
+function ifHide(inp) { var sel = ifSel(inp), list = sel && document.getElementById(sel.id + '_ifl'); if (list) list.hidden = true; inp.setAttribute('aria-expanded', 'false'); }
+function ifKey(e, inp) {
+  var n = (inp._ifHits || []).length, list = document.getElementById(inp.id.replace(/_find$/, '_ifl'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!list || list.hidden) { ifDraw(inp); if (e.key === 'ArrowUp') return; } if (!n) return; inp._ifAt = e.key === 'ArrowDown' ? Math.min(n - 1, inp._ifAt + 1) : Math.max(0, inp._ifAt - 1); ifMark(inp); }
+  else if (e.key === 'Enter') { e.preventDefault(); var r = (inp._ifHits || [])[inp._ifAt]; if (r && list && !list.hidden) { S.ifKeyed = true; ifPick(ifSel(inp).id, r.id); } }
+  else if (e.key === 'Escape') { if (list && !list.hidden) { e.preventDefault(); e.stopPropagation(); ifHide(inp); } }
+}
+function ifBlur(inp) {
+  setTimeout(function () {
+    if (!inp.isConnected || document.activeElement === inp) return; ifHide(inp);
+    var sel = ifSel(inp); if (!sel) return;
+    if (!inp.value.trim() && sel.value && [].some.call(sel.options, function (o) { return !o.value; })) { sel.value = ''; inp._ifVal = ''; sel.dispatchEvent(new Event('change', { bubbles: true })); return; }   // emptied: back to the list's blank (Not in the list, As written)
+    if (sel.value) inp.value = ifName(sel, sel.value);
+  }, 150);
+}
+/** A pick: the select takes the item and its own onchange runs, as when it was chosen from the list. */
+function ifPick(x, id) {
+  var sel = document.getElementById(x), inp = document.getElementById(x + '_find'), keyed = !!S.ifKeyed; S.ifKeyed = false; if (!sel) return;
+  sel.value = id; if (sel.value !== id) return;
+  ifRemember(id); var name = ifName(sel, id); if (inp) { ifHide(inp); inp.value = ''; }
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+  var s2 = document.getElementById(x); if (inp && inp.isConnected && s2 === sel) { inp._ifVal = sel.value; inp.value = sel.value ? name : ''; }
+  setTimeout(function () { ifEnhanceAll(); var i2 = document.getElementById(x + '_find'); if (keyed && i2 && !(s2 && s2.value)) i2.focus(); }, 0);
+}
+/** Scan a code: the item whose code or barcode it is, among those the picker offers. */
+function ifScan(x) {
+  scanOpen(I('scan').caption, function (m, code) {
+    var sel = document.getElementById(x), inp = document.getElementById(x + '_find'); if (!sel) return;
+    var c = findNorm(code).replace(/ /g, ''), hit = ifRows(sel).filter(function (r) { return [r.code].concat(String(r.bc || '').split(/[\s,]+/)).some(function (z) { return z && findNorm(z).replace(/ /g, '') === c; }); });
+    if (hit.length === 1) { ifPick(x, hit[0].id); return; }
+    toast(T('pk.not_found', 'Nothing has this code') + ': ' + code, 'error');
+    if (inp) { inp.value = code; inp.focus(); ifDraw(inp); }
+  }, true);
+}
 
 /* ---------------- parties: customers, vendors or both ---------------- */
 S.pFilter = '';
@@ -2432,7 +2544,7 @@ function saveReceipt() {
 /* ================= Drop 5: request to pay ================= */
 function emptyCard(icon, key, dflt) { return '<div class="card" style="align-items:center;padding:32px">' + ms(icon, 'font-size:56px;color:#2F6B27') + '<b>' + esc(T(key, dflt)) + '</b></div>'; }
 function qtyBox(id, val, extra) { return '<div class="qty"><input id="' + id + '" inputmode="decimal" aria-label="' + esc(T('field.qty', 'Quantity')) + '" value="' + (val == null ? '' : val) + '"' + (extra || '') + '></div>'; }
-function itemOpts(items, placeholder) { return '<option value="">' + esc(placeholder) + '</option>' + items.map(function (i) { return '<option value="' + i.id + '">' + esc(i.name) + (i.available != null ? ' · ' + T('field.in_stock', 'In stock') + ' ' + i.available : '') + '</option>'; }).join(''); }
+function itemOpts(items, placeholder) { return '<option value="" data-if="1">' + esc(placeholder) + '</option>' + items.map(function (i) { return '<option value="' + i.id + '">' + esc(i.name) + (i.available != null ? ' · ' + T('field.in_stock', 'In stock') + ' ' + i.available : '') + '</option>'; }).join(''); }
 
 /* ---------- ask to buy (any department) ---------- */
 var REQ_FILTERS = [['open', 'pending_actions', 'open'], ['all', 'list', '']];
