@@ -21,6 +21,12 @@ const errField = r => (r.error && r.error.fields || r.fields || []).map(f => f.f
   const v0 = Store.get('purchase.purchase_request', rq).version;
   r = api('requests.act', { id: rq, version: v0, act: 'defer', until: 'next week', note: 'later' }, pexec);
   check('defer until "next week" is refused on until', !r.ok && /until/.test(errField(r)), errField(r));
+  for (const bad of ['2026-13-45', '2026-02-31']) {
+    r = api('po.followup', { id: po.id, note: 'Said Friday', next_on: bad }, pexec);
+    check('follow-up with ' + bad + ' is refused on next_on', !r.ok && /next_on/.test(errField(r)), errField(r));
+    r = api('requests.act', { id: rq, version: v0, act: 'defer', until: bad, note: 'later' }, pexec);
+    check('defer until ' + bad + ' is refused on until', !r.ok && /until/.test(errField(r)), errField(r));
+  }
   check('included + 500: estimate dropped', !Number(Store.get('purchase.purchase_order', save('included', 500).id).freight_estimate));
   check('vendor_pays + 500: estimate dropped', !Number(Store.get('purchase.purchase_order', save('vendor_pays', 500).id).freight_estimate));
   check('extra_on_bill + 500: kept', Number(Store.get('purchase.purchase_order', save('extra_on_bill', 500).id).freight_estimate) === 500);

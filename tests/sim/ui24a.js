@@ -25,7 +25,16 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   });
   k.expect('a message is above the pop-up and clickable', z.tz > z.mz && z.inside, z);
   await P.evaluate(() => { document.getElementById('dp_d').value = '2026-12-20'; datePromptOk(); }); await k.wait(1200);
-  k.expect('the follow-up with the date is saved', ok(api('po.get', { id: po.id }, pexec), 'g').order.followups.some(f => f.note === 'Said Friday' && new Date(f.next).toISOString().slice(0, 10).match(/2026-12-(19|20)/)));
+  k.expect('the follow-up with the date is saved', ok(api('po.get', { id: po.id }, pexec), 'g').order.followups.some(f => f.note === 'Said Friday' && new Date(f.next).getFullYear() === 2026 && new Date(f.next).getMonth() === 11 && new Date(f.next).getDate() === 20));
+  // request defer: a pop-up with a date box; picking a day defers the request to exactly that day
+  const co = Store.all('mdm.company')[0].id, br = Store.all('mdm.branch')[0].id, rq = Utilities.getUuid();
+  Tx._raw('purchase.purchase_request', [{ id: rq, company_id: co, branch_id: br, pr_no: 'PR/24U', status: 'approved', request_date: dtDay_(), requested_by: Store.all('mdm.user')[0].id, department_code: 'D4', source: 'department', urgency: 'routine' }]); Store.forget('purchase.purchase_request');
+  await P.evaluate(id => openRequest(id), rq); await k.wait(1500);
+  await P.evaluate(() => reqAct('defer')); await k.wait(600);
+  k.expect('Defer opens a pop-up with a date box', await P.evaluate(() => { var e = document.querySelector('#modal #dp_d'); return !!e && e.type === 'date'; }));
+  await P.evaluate(() => { document.getElementById('dp_d').value = '2027-01-15'; datePromptOk(); }); await k.wait(1200);
+  Store.forget('purchase.purchase_request'); const rr = Store.get('purchase.purchase_request', rq), du = new Date(rr.deferred_until);
+    k.expect('picking a day defers the request to that day', rr.status === 'deferred' && du.getFullYear() === 2027 && du.getMonth() === 0 && du.getDate() === 15, [rr.status, rr.deferred_until]);
   await P.evaluate(() => poNew && poNew()).catch(() => {}); await k.go('poForm').catch(() => {}); await k.wait(1200);
   if (!(await P.$('#po_fr'))) await P.evaluate(() => { S.poDraft = { lines: [] }; go('poForm'); }), await k.wait(1500);
   const vis = async () => P.evaluate(() => { var w = document.getElementById('po_fre_w'); return !!w && !w.hidden && w.offsetParent !== null; });

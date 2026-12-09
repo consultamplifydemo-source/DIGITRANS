@@ -328,7 +328,7 @@ function apiRequestAct_(p, user) {
     if (!note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Tell the requester why' }]);
     if (touched && p.act === 'reject') throw new DtError('invalid', 'Material was already given or ordered: close the remaining lines instead');
     if (['approved', 'acknowledged', 'deferred', 'part_done'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is ' + r.status.replace('_', ' '));
-    if (p.act === 'defer' && !(/^\d{4}-\d{2}-\d{2}$/.test(String(p.until || '').trim()) && dtDay_(p.until) > dtDay_())) throw new DtError('invalid', 'invalid', [{ field: 'until', message: 'Give the date it will be taken up' }]);
+    if (p.act === 'defer' && !(dtRealDay_(p.until) && dtDay_(p.until) > dtDay_())) throw new DtError('invalid', 'invalid', [{ field: 'until', message: 'Give the date it will be taken up' }]);
   } else throw new DtError('invalid', 'Unknown action');
   Tx.run('request_' + p.act, user, function (tx) {
     var ch = p.act === 'acknowledge' ? { status: r.status === 'deferred' || r.status === 'approved' ? 'acknowledged' : r.status, acknowledged_by: user.id, acknowledged_at: new Date() }
