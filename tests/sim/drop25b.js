@@ -1,7 +1,7 @@
 // Drop 25 task 3: the Sales, Purchase and Stores widgets. Each widget summarises the answer its own screen's action gives the person.
 // Figures by hand: Asha (sales manager) bills 10 ropes at ₹100 (₹1,000) and 5 (₹500) this month, and 12 (₹1,200) dated last month:
-// Sales this month ₹1,500 against ₹1,200. Targets: Asha ₹2,000 (₹1,500 = 75 %), Sara ₹1,000 (nothing billed, 0 %); the team would
-// be 50 %, so My target must be the person's own row. The ₹1,000 bill falls due 10 days ago: Bills overdue = invoices.list overdue.
+// a credit note of ₹100 (before tax) this month on the ₹500 bill: Sales this month ₹1,400 against ₹1,200, and the chart's bars the same.
+// Targets: Asha ₹2,000 (₹1,400 = 70 %), Sara ₹1,000 (nothing billed, 0 %); the team would be 47 %, so My target is the person's own row. The ₹1,000 bill falls due 10 days ago: Bills overdue = invoices.list overdue.
 // Purchase orders written straight to the books (as drop1951): one approved and 6 days late, one waiting for approval.
 require('./lib.js');
 const { check, signInAs, done } = require('./lib.js');
@@ -22,6 +22,8 @@ Tx.run('test', sys(), tx => { tx.update('sales.invoice', b3.id || b3.invoice.id,
 const inv1 = Store.get('sales.invoice', b1.id || b1.invoice.id);
 const oi1 = Store.find('fin.open_item', x => x.kind === 'invoice' && x.document_no === inv1.invoice_no)[0];
 Tx.run('test', sys(), tx => { tx.update('fin.open_item', oi1.id, { due_date: day(-10) }); });
+const inv2 = Store.get('sales.invoice', b2.id || b2.invoice.id);
+Tx._raw('sales.credit_note', [{ id: Utilities.getUuid(), company_id: inv2.company_id, branch_id: inv2.branch_id, credit_no: 'CN/25B/1', invoice_id: inv2.id, customer_party_id: inv2.customer_party_id, credit_date: dtDay_(), status: 'posted', taxable_value: 100, tax_total: 18, total_value: 118 }]); Store.forget('sales.credit_note');
 const month = dtYmd_(dtDay_()).slice(0, 7);
 ok(api('targets.save', { period: month, rows: [{ userId: asha, amount: 2000 }, { userId: sara, amount: 1000 }] }, tok.exec), 'targets');
 
@@ -31,6 +33,17 @@ const pos = [], lines = [];
 const po = (no, status, expected, qty, rec, due) => { const id = Utilities.getUuid(); pos.push({ id, company_id: co, branch_id: br, po_no: no, po_date: day(-20), vendor_party_id: vendor, status, expected_date: day(expected), total_value: 1000 }); lines.push({ company_id: co, branch_id: br, purchase_order_id: id, item_id: S.rope.id, qty, received_qty: rec, delivery_date: day(due), uom: 'NOS', rate: 10 }); };
 po('PO/25B/1', 'approved', -6, 10, 0, -6); po('PO/25B/2', 'awaiting_approval', 5, 10, 0, 5); po('PO/25B/3', 'approved', 0, 4, 0, 0);
 Tx._raw('purchase.purchase_order', pos); Tx._raw('purchase.po_line', lines); ['purchase.purchase_order', 'purchase.po_line'].forEach(t => Store.forget(t));
+
+// ---------------- batches (module EXP on, as DigiTrans switches it): A expires in 20 days (10 kg at ₹200 = ₹2,000: expiring),
+// B in 90 days (5 kg), C in 200 days and put on hold, D made to have expired 2 days ago (3 kg = ₹600)
+ok(api('modules.apply', { changes: [{ code: 'EXP', on: true }], reason: 'Batches for the stores widgets' }, dt), 'EXP on');
+const g5 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 5).id;
+const mp = ok(api('items.save', { base_uom: 'KGS', hsn_sac: '0402', kind: 'goods', tax_code_id: g5, name: 'Milk powder', rate: 300, tracking: 'batch_expiry', shelf_life_days: 365 }, dt), 'mp').item;
+ok(api('items.verifyTax', { id: mp.id, version: mp.version }, tok.acct), 'v mp');
+ok(api('items.opening', { id: mp.id, qty: 22, unit_cost: 200, batches: [{ batch_no: 'A', expiry_date: day(20), qty: 10 }, { batch_no: 'B', expiry_date: day(90), qty: 5 }, { batch_no: 'C', expiry_date: day(200), qty: 4 }, { batch_no: 'D', expiry_date: day(100), qty: 3 }] }, tok.store), 'opening mp');
+const lot = no => Store.find('purchase.stock_lot', l => l.item_id === mp.id && l.lot_no === no)[0];
+ok(api('batches.status', { id: lot('C').id, to: 'on_hold', reason: 'Seal broken', version: lot('C').version }, tok.store), 'hold C');
+Tx.run('test', sys(), tx => { tx.update('purchase.stock_lot', lot('D').id, { expiry_date: day(-2) }); });
 
 // ---------------- every widget, every role: allowed exactly when its screen's action lets the person in
 const people = { SALES_MGR: tok.exec, SALES_EXEC: tok.sexec, STORE_MGR: tok.store, STOREKEEPER: tok.kpr, PURCHASE_EXEC: tok.pexec, ACC_MGR: tok.acc };
@@ -58,31 +71,32 @@ check('allowed ⇔ the screen\'s action lets the person in; shown widgets work o
 
 // ---------------- figures by hand
 const sm = get('SALES_MGR', 'sales'), ex = get('SALES_EXEC', 'sales');
-check('Sales this month: ₹1,500 against ₹1,200 last month', sm.data.sales_month && sm.data.sales_month.value === 1500 && sm.data.sales_month.compare === 1200, sm.data.sales_month);
+check('Sales this month: ₹1,500 less the ₹100 credit note = ₹1,400, against ₹1,200 last month', sm.data.sales_month && sm.data.sales_month.value === 1400 && sm.data.sales_month.compare === 1200, sm.data.sales_month);
 const myT = ok(api('targets.get', { mine: true }, tok.exec), 'tg').rows.find(r => r.userId === asha);
-check('My target: Asha\'s own row (75 %), not the team\'s (50 %)', sm.data.sales_target && sm.data.sales_target.value === myT.pct && myT.pct === 75, [sm.data.sales_target, myT]);
+check('My target: Asha\'s own row (70 %), not the team\'s (47 %)', sm.data.sales_target && sm.data.sales_target.value === myT.pct && myT.pct === 70, [sm.data.sales_target, myT]);
 check('My target: Sara 0 %', ex.data.sales_target && ex.data.sales_target.value === 0, ex.data.sales_target);
 const od = ok(api('invoices.list', { overdue: true }, tok.exec), 'od'), odTot = od.reduce((t, b) => t + (b.balance || 0), 0);
 check('Bills overdue: the total of invoices.list overdue (₹1,180), one customer', sm.data.sales_overdue && sm.data.sales_overdue.value === odTot && odTot === 1180 && sm.data.sales_overdue.rows.length === 1 && sm.data.sales_overdue.rows[0].label === 'Sharma', [sm.data.sales_overdue, odTot]);
-const smSlow = get('SALES_MGR', 'sales', true);
-check('Sales, 12 months: 12 points, this month ₹1,500 and last ₹1,200', smSlow.data.sales_trend && smSlow.data.sales_trend.series.length === 12 && smSlow.data.sales_trend.series[11].value === 1500 && smSlow.data.sales_trend.series[10].value === 1200, smSlow.data.sales_trend);
-const lm = dtYmd_(lastMonth).slice(0, 7);
-[lm, month].forEach(per => dtMisBuild_(Jobs.sysUser(co), per));
-const misT = ok(api('dash.get', { dept: 'sales', slow: true }, tok.exec), 'mis').data.sales_trend;
-check('with the reporting tables built, the chart reads them: the same ₹1,500 and ₹1,200', misT.series[11].value === 1500 && misT.series[10].value === 1200 && Store.find('rpt.monthly_fact', f => f.measure === 'sales' && !f.split).length >= 2, misT.series.slice(10));
-const fLm = Store.find('rpt.monthly_fact', f => f.measure === 'sales' && !f.split && String(f.period) === lm)[0];
-Tx.run('test', sys(), tx => { tx.update('rpt.monthly_fact', fLm.id, { value: 999 }); });
-const misT2 = ok(api('dash.get', { dept: 'sales', slow: true }, tok.exec), 'mis2').data.sales_trend;
-check('a month the reporting tables hold is read there (C10 on), not from the bills', misT2.series[10].value === 999 && misT2.series[11].value === 1500, misT2.series.slice(10));
+const smSlow = get('SALES_MGR', 'sales', true), tr = smSlow.data.sales_trend;
+check('Sales, 12 months: 12 bars; this month is Sales this month (₹1,400, credit note off), last month ₹1,200', tr && tr.series.length === 12 && tr.series[11].value === sm.data.sales_month.value && tr.series[11].value === 1400 && tr.series[10].value === 1200 && tr.series[9].value === 0, tr && tr.series.slice(9));
+const exSlow = get('SALES_EXEC', 'sales', true);
+check('Sara (sets no targets) would see only her own sales in the chart: nothing', !exSlow.data.sales_trend || exSlow.data.sales_trend.series.every(x => x.value === 0));
 const ps = get('PURCHASE_EXEC', 'purchase'), late = ok(api('po.list', { late: true }, tok.pexec), 'late');
 check('Late purchase orders: as many as po.list late (1)', ps.data.pur_late && ps.data.pur_late.value === late.length && late.length === 1 && ps.data.pur_late.rows[0].sub.indexOf('PO/25B/1') >= 0, [ps.data.pur_late, late.length]);
 check('Purchase orders waiting for approval: PO/25B/2', ps.data.pur_waiting && ps.data.pur_waiting.value === 1 && ps.data.pur_waiting.rows[0].statusKey === 'status.awaiting_approval', ps.data.pur_waiting);
 const stg = get('STORE_MGR', 'stores'), sd = ok(api('stores.dashboard', {}, tok.store), 'sd');
 check('Stock value: the stores dashboard\'s', stg.data.st_value && stg.data.st_value.value === sd.kpi.stockValue && sd.kpi.stockValue > 0, [stg.data.st_value, sd.kpi.stockValue]);
+const ex1 = stg.data.st_expiry, oh = stg.data.st_on_hold;
+check('Batches expiring and expired: 1 expiring (₹2,000), 1 expired (₹600), as the stores dashboard', ex1 && ex1.value === 1 && ex1.amount === 2000 && ex1.value2 === 1 && ex1.amount2 === 600 && ex1.value === sd.kpi.expiring && ex1.value2 === sd.kpi.expired, ex1);
+check('Batches on hold: 1 (C)', oh && oh.value === 1 && oh.value === sd.kpi.onHold, oh);
 const kp = get('STOREKEEPER', 'stores');
 if (kp.layout.find(x => x.id === 'st_gate_today')) check('Expected at the gate today: the order due today and the late one', kp.data.st_gate_today.value === 2, kp.data.st_gate_today);
 else check('gate widget left out where the gate tile is not given', true);
 check('list widgets carry at most 5 rows', Object.keys(gets).every(k => Object.keys(gets[k].data).every(id => !(gets[k].data[id].rows || []).length || gets[k].data[id].rows.length <= 5)));
+
+const dd = JSON.stringify(require('./dictionary.json')), keys = [];
+Object.keys(gets).forEach(k => Object.keys(gets[k].data).forEach(id => (gets[k].data[id].rows || []).forEach(r => { if (r.statusKey !== undefined) keys.push(r.statusKey); })));
+check('every status shown carries its code and a caption key the dictionary has (e.g. status.awaiting_approval)', keys.length > 0 && keys.every(k => k && dd.includes('"' + k + '"')), keys);
 
 // ---------------- defaults
 const kpU = asU(tok.kpr), want = DASH_WIDGETS_.filter(w => w.dept === 'stores' && (w.roles || []).indexOf('STOREKEEPER') >= 0 && dtDashAllowed_(kpU, w)).map(w => w.id).sort();

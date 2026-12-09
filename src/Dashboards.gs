@@ -277,7 +277,13 @@ function dtDashBy_(rows, name, val) {
   var by = {}, n = {}; (rows || []).forEach(function (r) { var k = name(r) || ''; by[k] = Ledger.r2((by[k] || 0) + (Number(val(r)) || 0)); n[k] = (n[k] || 0) + 1; });
   return Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).slice(0, 5).map(function (k) { return { label: k, value: by[k], count: n[k] }; });
 }
-function dtDashStatus_(s) { return 'status.' + s; }
+var DASH_CAPS_ = { rows: null, keys: null };
+/** A status's caption key that the dictionary has: status.<code> (as the page's chips), else opt.<code>, else '' (the page then words the code). */
+function dtDashStatus_(s) {
+  var rows = Store.all('cfg.ui_text'), keys = DASH_CAPS_.rows === rows ? DASH_CAPS_.keys : null;   // the key list built once per read of the captions
+  if (!keys) { keys = {}; rows.forEach(function (r) { keys[r.key] = true; }); DASH_CAPS_.rows = rows; DASH_CAPS_.keys = keys; }
+  return keys['status.' + s] ? 'status.' + s : keys['opt.' + s] ? 'opt.' + s : '';
+}
 function dtDashGateMay_(u) { return u.can('purchase.gate_entry.create') || u.can('purchase.gate_entry.release'); }   // the gate tile's own test
 
 DASH_WIDGETS_.push(
@@ -295,7 +301,7 @@ DASH_WIDGETS_.push(
       return r && r.target ? { value: r.pct, unit: '%', done: r.achieved, of: r.target } : { value: null, empty: true };
     } },
   { id: 'sales_waiting', dept: 'sales', kind: 'list', src: 'orders.list', params: { status: 'awaiting_approval,credit_hold' }, roles: ['SALES_MGR', 'SALES_EXEC'], open: { page: 'orders', args: { oFilter: 'waiting' } },
-    fn: function (a) { return { value: a.length, rows: dtDashTop_(a, function (o) { return { id: o.id, label: o.customer || '', sub: o.no, value: o.total, statusKey: dtDashStatus_(o.status) }; }) }; } },
+    fn: function (a) { return { value: a.length, rows: dtDashTop_(a, function (o) { return { id: o.id, label: o.customer || '', sub: o.no, value: o.total, status: o.status, statusKey: dtDashStatus_(o.status) }; }) }; } },
   { id: 'sales_late', dept: 'sales', kind: 'list', src: 'orders.list', params: { late: true }, roles: ['SALES_MGR', 'SALES_EXEC'], open: { page: 'orders', args: { oFilter: 'late' } },
     fn: function (a) { return { value: a.length, rows: dtDashTop_(a, function (o) { return { id: o.id, label: o.customer || '', sub: o.no, value: o.total, late: o.lateDays }; }) }; } },
   { id: 'sales_overdue', dept: 'sales', kind: 'list', src: 'invoices.list', params: { overdue: true }, roles: ['SALES_MGR', 'ACC_MGR'], open: { page: 'bills', args: { bOver: true } },
@@ -303,28 +309,21 @@ DASH_WIDGETS_.push(
     fn: function (a) { return { value: dtDashSum_(a, function (b) { return b.balance; }), unit: 'INR', count: a.length, rows: dtDashBy_(a, function (b) { return b.customer; }, function (b) { return b.balance; }).map(function (x) { return { label: x.label, value: x.value, sub: x.count }; }) }; } },
   { id: 'sales_quotes_ending', dept: 'sales', kind: 'list', src: 'cq.list', params: { status: 'approved,quote_sent', ending: true }, roles: ['SALES_MGR', 'SALES_EXEC'], open: { page: 'quotes', args: { qtF: 'ending' } },
     fn: function (a) { return { value: a.rows.length, rows: dtDashTop_(a.rows, function (q) { return { id: q.id, label: q.name || '', sub: q.no, value: q.total, days: q.daysLeft }; }) }; } },
-  { id: 'sales_trend', dept: 'sales', kind: 'chart', src: 'invoices.list', params: { all: true }, slow: true, roles: ['SALES_MGR'], open: { page: 'bills' },
-    // a month the reporting tables (C10) hold, read there (billed before tax less credit notes) when the person may read them;
-    // a month they do not hold yet (or without C10), the bills listed, before tax
+  { id: 'sales_trend', dept: 'sales', kind: 'chart', src: 'targets.get', params: {}, slow: true, roles: ['SALES_MGR'], open: { page: 'orders' },
+    // each of the 12 months counted as Sales this month counts (targets.get: billed before tax less credit notes, by who sold;
+    // the team for a target setter, one's own row otherwise), so this month's bar is always Sales this month's figure
     fn: function (a, user, ctx) {
-      var months = dtDashMonths_(12), bills = {}, facts = {}, missing = {};
-      (a || []).forEach(function (b) { if (b.status === 'cancelled' || b.status === 'draft') return; var k = dtDashMonthOf_(b.date); bills[k] = Ledger.r2((bills[k] || 0) + (Number(b.taxable) || 0)); });
-      if (user.modules.C10 !== false && user.can('rpt.monthly_fact.view')) {
-        var h = dtDashCall_(user, 'mis.home', {}, ctx), card = (h.cards || []).filter(function (c) { return c.measure === 'sales'; })[0];
-        (h.missing || []).forEach(function (k) { missing[k] = true; });
-        if (card) (h.months || []).forEach(function (k, i) { if (!missing[k]) facts[k] = card.trend[i]; });
-      }
-      return { series: months.map(function (k) { return { label: k, value: k in facts ? facts[k] : bills[k] || 0 }; }), unit: 'INR' };
+      return { series: dtDashMonths_(12).map(function (k) { var b = dtDashCall_(user, 'targets.get', { period: k }, ctx); return { label: k, value: dtDashSum_(b.rows, function (r) { return r.achieved; }) }; }), unit: 'INR' };
     } },
   // ---- Purchase
   { id: 'pur_requests', dept: 'purchase', kind: 'list', src: 'requests.list', params: { status: 'open' }, roles: ['STORE_MGR', 'PURCHASE_EXEC'], open: { page: 'requests', args: { rqFilter: 'open' } },
-    fn: function (a) { return { value: a.length, rows: dtDashTop_(a, function (r) { return { id: r.id, label: r.by || '', sub: r.no, value: r.value, statusKey: dtDashStatus_(r.status) }; }) }; } },
+    fn: function (a) { return { value: a.length, rows: dtDashTop_(a, function (r) { return { id: r.id, label: r.by || '', sub: r.no, value: r.value, status: r.status, statusKey: dtDashStatus_(r.status) }; }) }; } },
   { id: 'pur_waiting', dept: 'purchase', kind: 'list', src: 'po.list', params: { status: 'awaiting_approval' }, roles: ['STORE_MGR', 'PURCHASE_EXEC'], open: { page: 'buy' },
-    fn: function (a) { return { value: a.length, rows: dtDashTop_(a, function (o) { return { id: o.id, label: o.vendor || '', sub: o.no, value: o.total, statusKey: dtDashStatus_(o.status) }; }) }; } },
+    fn: function (a) { return { value: a.length, rows: dtDashTop_(a, function (o) { return { id: o.id, label: o.vendor || '', sub: o.no, value: o.total, status: o.status, statusKey: dtDashStatus_(o.status) }; }) }; } },
   { id: 'pur_late', dept: 'purchase', kind: 'list', src: 'po.list', params: { late: true }, part: 'receiving', roles: ['STORE_MGR', 'PURCHASE_EXEC'], open: { page: 'buy', args: { poFilter: 'late' } },
     fn: function (a) { return { value: a.length, rows: dtDashTop_(a, function (o) { return { id: o.id, label: o.vendor || '', sub: o.no, value: o.total, late: o.lateDays }; }) }; } },
   { id: 'pur_held_bills', dept: 'purchase', kind: 'list', src: 'pbills.list', params: { status: 'on_hold' }, roles: ['STORE_MGR', 'ACC_MGR'], open: { page: 'pbills' },
-    fn: function (a) { return { value: a.length, total: dtDashSum_(a, function (b) { return b.total; }), rows: dtDashTop_(a, function (b) { return { id: b.id, label: b.vendor || '', sub: b.vendorNo || b.no, value: b.total, statusKey: dtDashStatus_(b.status) }; }) }; } },
+    fn: function (a) { return { value: a.length, total: dtDashSum_(a, function (b) { return b.total; }), rows: dtDashTop_(a, function (b) { return { id: b.id, label: b.vendor || '', sub: b.vendorNo || b.no, value: b.total, status: b.status, statusKey: dtDashStatus_(b.status) }; }) }; } },
   { id: 'pur_spend', dept: 'purchase', kind: 'list', src: 'pbills.list', params: { status: 'posted' }, slow: true, roles: ['STORE_MGR'], open: { page: 'pbills' },
     // this month's posted supplier bills (before tax, as Purchase at a glance counts spend), by vendor
     fn: function (a) {
