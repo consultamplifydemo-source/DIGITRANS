@@ -75,12 +75,18 @@ const calls = [], arch = []; const realApi = global.api; global.api = function (
   await p.keyboard.press('Backspace'); await p.keyboard.type('r', { delay: 40 }); await k.wait(400);
   k.expect('Tickets: the Find box is the same node after typing (not drawn again)', await p.evaluate(() => document.getElementById('tt_q') === window.__tt));
   await p.evaluate(() => { const b = document.getElementById('tt_q'); b.value = ''; b.dispatchEvent(new Event('input', { bubbles: true })); }); await k.wait(400);
+  // a keyboard that composes (Gboard composes English words too): letters filter as they arrive, the box stays the same node
   await p.evaluate(() => { const b = document.getElementById('tt_q'); window.__tt = b; b.focus(); b.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })); b.value = 'pump'; b.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true })); });
   await k.wait(500);
-  k.expect('composing: nothing is drawn under the keyboard (the list unchanged, the box the same, still focused)', (await p.$$('main .item')).length === 3 && await p.evaluate(() => document.getElementById('tt_q') === window.__tt && document.activeElement === window.__tt));
-  await p.evaluate(() => { const b = document.getElementById('tt_q'); b.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'pump' })); }); await k.wait(500);
   tt = await p.$$eval('main .item b', xs => xs.map(x => x.textContent));
-  k.expect('the composition ended: the list filters (2 pump tickets), the box still the same node', tt.length === 2 && await p.evaluate(() => document.getElementById('tt_q') === window.__tt), tt);
+  k.expect('composing: the letters filter as they arrive (2 pump tickets), the box the same node, still focused', tt.length === 2 && await p.evaluate(() => document.getElementById('tt_q') === window.__tt && document.activeElement === window.__tt), tt);
+  await p.evaluate(() => { const b = document.getElementById('tt_q'); b.value = 'motor'; b.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true })); });
+  await k.wait(500);
+  tt = await p.$$eval('main .item b', xs => xs.map(x => x.textContent));
+  k.expect('a composition never ended: the next input still filters (motor), the box the same node', tt.length === 1 && tt[0] === 'Motor noise' && await p.evaluate(() => document.getElementById('tt_q') === window.__tt), tt);
+  await p.evaluate(() => { const b = document.getElementById('tt_q'); b.value = 'pump'; b.dispatchEvent(new Event('input', { bubbles: true })); }); await k.wait(500);
+  tt = await p.$$eval('main .item b', xs => xs.map(x => x.textContent));
+  k.expect('and a plain input after it filters too', tt.length === 2, tt);
   // the purchase order's item list with a vendor's linked items: a Find box, one blank option only
   const po = await p.evaluate(() => {
     const d = { items: [{ id: 'a', name: 'Bolt' }, { id: 'b', name: 'Nut' }, { id: 'c', name: 'Washer' }], vendorItems: [{ vendorId: 'v1', itemId: 'b' }], enforceVendorItems: false };

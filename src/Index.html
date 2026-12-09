@@ -1398,15 +1398,9 @@ function findSuggest(boxId, spec, hits, q) {
 }
 function findPick(boxId, s) { var b = $('#' + boxId); if (!b) return; b.value = s.trim(); b.dispatchEvent(new Event('input', { bubbles: true })); b.focus(); }
 /** oninput of a Find box: answer at once from what is loaded. */
-function findType(fn) { if (FIND_COMP_.on) { FIND_COMP_.fn = fn; return; } clearTimeout(debounceT); debounceT = setTimeout(function () { if (FIND_COMP_.on) { FIND_COMP_.fn = fn; return; } fn(); }, 40); }
-/* An Indic or other composing keyboard: nothing is drawn until the word is composed, then the list is found once. */
-var FIND_COMP_ = { on: false, fn: null };
-if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('compositionstart', function () { FIND_COMP_.on = true; }, true);
-  document.addEventListener('compositionend', function () { var f = FIND_COMP_.fn; FIND_COMP_.on = false; FIND_COMP_.fn = null; if (f) findType(f); }, true);
-}
+function findType(fn) { clearTimeout(debounceT); debounceT = setTimeout(fn, 40); }
 /** Draw a screen whose Find box is on it already: everything but the box is replaced, so the box keeps its node, focus, caret and
-    any word a keyboard is composing. Returns false (and draws the page as usual) when the box is not there. */
+    any word a keyboard is composing (so Find answers as one types, composing or not). Returns false (and draws the page as usual) when the box is not there. */
 function findPaint(html, boxId) {
   var app = $('#app'), box = boxId && $('#' + boxId);
   if (!box || !app.contains(box)) { app.innerHTML = html; return false; }
@@ -1418,7 +1412,7 @@ function findPaint(html, boxId) {
     if (!oi || !ni) { o.innerHTML = ''; nc.forEach(function (c) { o.appendChild(c); }); return; }
     if (oi !== box) {
       if (oi.nodeName !== ni.nodeName) { swapIn(ni); o.replaceChild(ni, oi); oi = ni; }
-      else { [].slice.call(ni.attributes).forEach(function (a) { if (oi.getAttribute(a.name) !== a.value) oi.setAttribute(a.name, a.value); }); swap(oi, ni); }
+      else { [].slice.call(oi.attributes).forEach(function (a) { if (!ni.hasAttribute(a.name)) oi.removeAttribute(a.name); }); [].slice.call(ni.attributes).forEach(function (a) { if (oi.getAttribute(a.name) !== a.value) oi.setAttribute(a.name, a.value); }); swap(oi, ni); }
     } else { box.placeholder = nb.placeholder; }
     var k = nc.indexOf(ni);
     oc.forEach(function (c) { if (c !== oi && c.parentNode === o) o.removeChild(c); });
