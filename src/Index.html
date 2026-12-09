@@ -445,7 +445,7 @@ function call(action, payload, done, fail) {
     (r.notes || []).forEach(function (n) { toast(n, 'warning', 8000); });   // Drop 17.2: warnings that did not stop the save
     done && done(r.data);
     if (fired) armGates();
-  }).withFailureHandler(function (e) { busy(false); free(false); showErrors([{ message: (e && e.message) || 'No connection' }]); }).api(action, payload || {}, S.token);
+  }).withFailureHandler(function (e) { busy(false); free(false); S.whereOpening = false; showErrors([{ message: (e && e.message) || 'No connection' }]); }).api(action, payload || {}, S.token);
 }
 /** The caption of a field the server named (field.<name>, else the name in sentence case): so a message is never just "This is needed". */
 function fieldName(f) {
@@ -504,6 +504,8 @@ function whereBack_() {
   if (!w || !w.page || !PAGES[w.page] || w.page === 'home') { home(); return; }
   try {
     if (WHERE_OPEN_[w.page]) { if (!w.id) { home(); return; } S.whereOpening = true; WHERE_OPEN_[w.page](w.id); return; }
+    var tile = w.page === 'group' || ((S.me && S.me.tiles) || []).some(function (t) { return t.page === w.page; });   // only a screen that stands on its own opens again; the rest start at Home
+    if (!tile) { home(); return; }
     go(w.page, true, w.arg);
     var a = $('#app'); if (!a || !a.textContent.trim()) home();
   } catch (e) { home(); }

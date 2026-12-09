@@ -21,13 +21,26 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   k.expect('Parties list is back after a refresh', await P.evaluate(() => S.page === 'parties' && !!S.token), await P.evaluate(() => S.page));
   // a party
   await P.evaluate(id => openParty(id), V.id); await k.wait(1500);
+  const where = () => P.evaluate(() => JSON.parse(sessionStorage.getItem('dt_where')));
+  let w = await where(); k.expect('dt_where holds the party id', w && w.page === 'partyForm' && w.id === V.id, w);
   k.expect('party form is open', await P.evaluate(() => S.page === 'partyForm'));
   await reload();
-  k.expect('a refresh reopens the same party', await P.evaluate(n => S.page === 'partyForm' && (document.querySelector('#app').innerHTML.indexOf(n) >= 0 || JSON.stringify(S.pf).indexOf(n) >= 0), 'Kochi Metals'), await P.evaluate(() => S.page));
+  k.expect('a refresh reopens the same party', await P.evaluate(() => S.page === 'partyForm' && /Kochi Metals/.test(document.querySelector('#app').innerText + [].map.call(document.querySelectorAll('#app input'), i => i.value).join(' '))), await P.evaluate(() => S.page));
   // a purchase order
   await P.evaluate(id => openPo(id), po.id); await k.wait(1500);
+  w = await where(); k.expect('dt_where holds the purchase order id', w && w.page === 'poView' && w.id === po.id, w);
   await reload();
   k.expect('a refresh reopens the same purchase order', await P.evaluate(n => S.page === 'poView' && S.po.order.id === n, po.id), await P.evaluate(() => S.page));
+  // a request
+  const rq = ok(api('requests.save', { reason: 'Need racks', lines: [{ item_id: it.id, qty: 2 }] }, pexec), 'rq').request;
+  await P.evaluate(id => openRequest(id), rq.id); await k.wait(1500);
+  w = await where(); k.expect('dt_where holds the request id', w && w.page === 'requestForm' && w.id === rq.id, w);
+  await reload();
+  k.expect('a refresh reopens the same request', await P.evaluate(n => S.page === 'requestForm' && S.rq.request.id === n && /Need racks/.test(document.querySelector('#app').innerText + [].map.call(document.querySelectorAll('#app input,#app textarea'), i => i.value).join(' ')), rq.id), await P.evaluate(() => S.page));
+  // a page that is neither a tile screen nor a record screen starts at Home
+  await P.evaluate(() => { try { go('voucherView'); } catch (e) {} }); await k.wait(800);
+  await reload();
+  k.expect('a screen that needs a list opened first goes Home', await P.evaluate(() => S.page === 'home'), await P.evaluate(() => S.page));
   // a record that is gone goes Home
   await P.evaluate(id => openParty(id), W.id); await k.wait(1500);
   const sysU = Auth.context(Store.find('mdm.user', u => u.login === 'digitrans.admin')[0], Store.all('mdm.company')[0], '');
@@ -41,5 +54,14 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   k.expect('dt_where is gone after sign-out', await P.evaluate(() => sessionStorage.getItem('dt_where') === null));
   await k.signIn('priya24c@demo.in', '704152');
   k.expect('signing in again opens Home', await P.evaluate(() => S.page === 'home'), await P.evaluate(() => S.page));
+  // a customer order, by a sales manager
+  const sales = mk('Asha', 'asha24c@demo.in', ['SALES_MGR'], '693841');
+  const cu = ok(api('parties.save', party({ name: 'Palakkad Stores', phone: '9847024013' }), sales), 'cu').party;
+  const so = ok(api('orders.save', { customerId: cu.customerId || (Store.find('mdm.customer', x => x.party_id === cu.id)[0] || {}).id, lines: [{ item_id: it.id, qty: 3 }] }, sales), 'so').order;
+  await k.signIn('asha24c@demo.in', '693841');
+  await P.evaluate(id => openOrder(id), so.id); await k.wait(1500);
+  w = await where(); k.expect('dt_where holds the order id', w && w.page === 'orderForm' && w.id === so.id, w);
+  await reload();
+  k.expect('a refresh reopens the same order', await P.evaluate(a => S.page === 'orderForm' && S.ord.order.id === a.n && document.querySelector('#app').innerText.indexOf(a.no) >= 0, { n: so.id, no: so.no }), await P.evaluate(() => S.page));
   await k.done();
 })();
