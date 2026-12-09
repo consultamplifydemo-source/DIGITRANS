@@ -797,7 +797,7 @@ function drawModules() {
   var html = bar(I('switches').caption, 'toggle_on', true) + '<main>' +
     (!d.canSwitch ? '<div class="banner">' + ms('info', 'font-size:28px') + '<span>' + esc(T('msg.modules_by_digitrans', 'Modules are switched on by DigiTrans after a study of your workflow.')) + '</span></div>' : '') +
     ptCard(d) +
-    '<div class="card"><div class="row">' + ms('storefront') + '<span class="grow"><b>Profiles</b><br><span class="muted">' + esc(d.profiles.join(', ')) + '</span></span></div></div>';
+    pfCard(d);
   groups.forEach(function (g) {
     var items = d.modules.filter(function (m) { return m.kind === g[0]; });
     if (!items.length) return;
@@ -821,6 +821,65 @@ function drawModules() {
       '<button class="btn" id="modApply" onclick="applyModules()">' + ms('sync') + esc(T('action.update', 'Update')) + '</button></div>';
   }
   $('#app').innerHTML = html;
+}
+/* Drop 23.6: the business profile. Everyone sees its name; DigiTrans picks another (with a reason) and can mark the modules it suggests. */
+function pfName(c) { return c ? T('prof.' + c, c) : '—'; }
+function pfCard(d) {
+  var cur = d.profile || '', others = d.others || [], dt = d.canSwitch && d.profileList;
+  var html = '<div class="card" id="pfCard"><div class="row">' + ms('storefront') + '<span class="grow"><b>' + esc(T('pf.title', 'Business profile')) + '</b><br><span class="muted">' +
+    esc(pfName(cur)) + (cur ? ' · ' + esc(T('profg.' + cur.charAt(0), '')) : '') + '</span></span></div>';
+  /* Drop 23.8: the company's other profiles (a trading unit, a shop) beside the main one */
+  if (others.length) html += '<div id="pfOthers"><span class="muted">' + esc(T('pf.others', 'Other profiles')) + '</span><div class="row wrap" style="gap:6px;margin-top:4px">' +
+    others.map(function (c) {
+      return '<span class="chip" data-pf="' + c + '">' + esc(pfName(c)) + (dt ? ' <button class="btn ghost" style="min-height:32px;padding:0 6px" aria-label="' +
+        esc(T('pf.remove', 'Remove this profile') + ': ' + pfName(c)) + '" onclick="pfRemove(\'' + c + '\')">' + ms('close') + '</button>' : '') + '</span>';
+    }).join('') + '</div></div>';
+  if (!dt) return html + '</div>';
+  var pick = S.pfCode || cur, groups = {}, isOther = others.indexOf(pick) >= 0;
+  d.profileList.forEach(function (x) { (groups[x.code.charAt(0)] = groups[x.code.charAt(0)] || []).push(x.code); });
+  html += '<p class="muted">' + esc(T('pf.note', 'The profile names your business and suggests its modules; switching modules is a separate step.')) + '</p>' +
+    '<label class="f">' + esc(T('pf.pick', 'Profile')) + '<select id="pf_code" onchange="S.pfCode=this.value;var y=window.scrollY;drawModules();window.scrollTo(0,y);needsArm()">' +
+    'MTRSP'.split('').filter(function (g) { return groups[g]; }).map(function (g) {
+      return '<optgroup label="' + esc(T('profg.' + g, g)) + '">' + groups[g].map(function (c) { return '<option value="' + c + '"' + (c === pick ? ' selected' : '') + '>' + esc(pfName(c)) + '</option>'; }).join('') + '</optgroup>';
+    }).join('') + '</select></label>';
+  if (pick !== cur) html += '<label class="f">' + esc(T('pf.reason', 'Why is the profile changing?')) + '<input id="pf_reason" value="' + esc(S.pfReason || '') + '" oninput="S.pfReason=this.value"></label>';
+  html += '<div class="row wrap" style="gap:8px">' +
+    (pick !== cur ? '<button class="btn grow" id="pfSave" data-needs="pf_reason" onclick="pfSave()">' + ms('storefront') +
+      esc(isOther ? T('pf.make_main', 'Make it the main profile') : T('pf.change', 'Change the profile')) + '</button>' : '') +
+    (pick !== cur && !isOther ? '<button class="btn ghost grow" id="pfAdd" data-needs="pf_reason" onclick="pfAdd()">' + ms('add') + esc(T('pf.add', 'Add as another profile')) + '</button>' : '') +
+    '<button class="btn ghost grow" id="pfUse" onclick="pfUse()">' + ms('checklist') +
+      esc(others.length || pick !== cur ? T('pf.use_all', "Use these profiles' modules") : T('pf.use', "Use this profile's modules")) + '</button></div>';
+  return html + '</div>';
+}
+function pfSave() { pfSet('main', T('pf.done', 'Profile changed')); }
+function pfAdd() { pfSet('add', T('pf.added', 'Profile added')); }
+function pfSet(op, done) {
+  var code = S.pfCode || S.mod.profile, reason = String(($('#pf_reason') || {}).value || '').trim();
+  if (!reason) { showErrors([{ field: 'pf_reason', message: 'msg.required' }]); return; }
+  call('profile.set', { op: op, code: code, reason: reason }, function (d) {
+    S.mod = d; S.pfCode = null; S.pfReason = ''; drawModules(); toast(done + ': ' + pfName(code));
+  });
+}
+function pfRemove(code) {
+  var reason = ask(T('pf.remove_q', 'Why remove this profile?') + ' ' + pfName(code));
+  if (!reason) return;
+  call('profile.set', { op: 'remove', code: code, reason: reason }, function (d) {
+    S.mod = d; drawModules(); toast(T('pf.removed', 'Profile removed') + ': ' + pfName(code));
+  });
+}
+/* Marks, as pending module changes, what differs from the modules of the company's profiles (main, others, and the one picked);
+   nothing is saved until Update. */
+function pfUse() {
+  var d = S.mod, codes = [d.profile].concat(d.others || []).concat(S.pfCode ? [S.pfCode] : []), want = {}, any = false;
+  (d.profileList || []).forEach(function (x) { if (codes.indexOf(x.code) >= 0) { any = true; x.modules.forEach(function (c) { want[c] = true; }); } });
+  if (!any) return;
+  var pend = {};
+  d.modules.forEach(function (m) { if (!m.mandatory && !!want[m.code] !== !!m.on) pend[m.code] = !!want[m.code]; });
+  S.modPend = pend;
+  var n = Object.keys(pend).length;
+  drawModules(); needsArm();
+  if (!n) toast(T('pf.same', 'Your modules already match this profile'), 'info');
+  else { toast(T('pf.use_hint', 'Marked below: check them, then Update')); var b = $('#modbar'); if (b) b.scrollIntoView({ block: 'end' }); }
 }
 /* Ticking only marks the change; nothing is saved until Update. */
 function tickModule(code) {
@@ -1075,9 +1134,9 @@ function exportToggle(key) { var m = $('#exm_' + key); if (m) m.hidden = !m.hidd
 function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else e.get(function (d) { if (how === 'csv') csvExport(d); else xlsxDownload(d.name, d.cols, d.rows); }); }
 function partiesData(cb) { call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch, all: true }, function (rows) { cb({ name: 'parties', cols: [T('field.name', 'Name'), T('field.legal_name', 'Legal name'), T('filter.customers', 'Customers'), T('filter.vendors', 'Vendors'), T('field.phone', 'Phone'), T('field.email', 'E-mail'), 'GSTIN', T('field.city', 'City'), T('field.country', 'Country')].map(function (l) { return { label: l, kind: 'text' }; }), rows: rows.map(function (x) { return [x.name, x.legal || x.name, x.isCustomer ? 'yes' : '', x.isVendor ? 'yes' : '', x.phone, x.email, x.gstin, x.city, x.country || 'India']; }) }); }); }
 function partiesCsv() { partiesData(csvExport); }
-function itemsData(cb) { call('items.list', { q: v('iq'), archived: !!S.iArch, all: true }, function (rows) { cb({ name: 'items', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.base_unit', 'Stock unit') }, { label: 'GST %', kind: 'num' }, { label: T('field.rate', 'Rate'), kind: 'money' }, { label: I('stock').caption, kind: 'num' }, { label: T('field.status', 'Status'), kind: 'status' }], rows: rows.map(function (i) { return [i.code, i.name, i.uom, i.gst, i.rate, i.stock, i.status]; }) }); }); }
+function itemsData(cb) { call('items.list', { q: v('iq'), archived: !!S.iArch, type: S.iType || '', all: true }, function (rows) { cb({ name: 'items', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.base_unit', 'Stock unit') }, { label: 'GST %', kind: 'num' }, { label: T('field.rate', 'Rate'), kind: 'money' }, { label: I('stock').caption, kind: 'num' }, { label: T('field.status', 'Status'), kind: 'status' }, { label: T('field.item_type', 'Item type') }], rows: rows.map(function (i) { return [i.code, i.name, i.uom, i.gst, i.rate, i.stock, i.status, i.type ? opt(i.type) : '']; }) }); }); }
 function itemsCsv() { itemsData(csvExport); }
-function stockData(cb) { call('stock.list', { q: v('sq'), low: !!S.sLow, all: true }, function (rows) { cb({ name: 'stock', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.from_store', 'Store') }, { label: T('field.batch', 'Batch or lot') }, { label: T('field.expiry', 'Expiry'), kind: 'date' }, { label: T('field.on_hand', 'On hand'), kind: 'num' }, { label: T('field.reserved', 'Reserved'), kind: 'num' }, { label: T('field.available', 'Available'), kind: 'num' }, { label: T('field.unit', 'Unit') }, { label: T('field.value', 'Value'), kind: 'money' }], rows: rows.map(function (x) { return [x.code, x.item, x.location, x.batch || '', x.expiry || '', x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; }) }); }); }
+function stockData(cb) { call('stock.list', { q: v('sq'), low: !!S.sLow, type: S.sType || '', all: true }, function (rows) { cb({ name: 'stock', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.from_store', 'Store') }, { label: T('field.batch', 'Batch or lot') }, { label: T('field.expiry', 'Expiry'), kind: 'date' }, { label: T('field.on_hand', 'On hand'), kind: 'num' }, { label: T('field.reserved', 'Reserved'), kind: 'num' }, { label: T('field.available', 'Available'), kind: 'num' }, { label: T('field.unit', 'Unit') }, { label: T('field.value', 'Value'), kind: 'money' }], rows: rows.map(function (x) { return [x.code, x.item, x.location, x.batch || '', x.expiry || '', x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; }) }); }); }
 function stockCsv() { stockData(csvExport); }
 function searchBar(id, onInput, newAction) {
   return '<div class="row"><label class="f grow" style="flex-direction:row;align-items:center;gap:8px">' + ms('search', 'color:#4D5450') +
@@ -1151,7 +1210,7 @@ var PARTY_FILTERS = [['', 'groups', 'filter.all'], ['customer', 'storefront', 'f
 PAGES.parties = function () {
   $('#app').innerHTML = bar(I('party').caption, 'groups', true) + '<main>' + searchBar('pq', 'findType(loadParties)', 'openParty()') +
     '<div class="chips" role="group">' + PARTY_FILTERS.map(function (f) { return '<button class="' + (S.pFilter === f[0] ? 'on' : '') + '" onclick="S.pFilter=\'' + f[0] + '\';PAGES.parties()">' + ms(f[1], 'font-size:20px') + esc(T(f[2], f[0] || 'All')) + '</button>'; }).join('') +
-    '</div>' + (S.me && S.me.creditGroups ? '<button class="btn ghost" onclick="openCreditGroups()">' + ms('account_tree') + esc(T('cg.title', 'Shared credit limits')) + '</button>' : '') +
+    '</div>' + (S.me && S.me.kinds ? '<button class="btn ghost" onclick="openKinds()">' + ms('category') + esc(T('kd.title', 'Kinds of business')) + '</button>' : '') + (S.me && S.me.creditGroups ? '<button class="btn ghost" onclick="openCreditGroups()">' + ms('account_tree') + esc(T('cg.title', 'Shared credit limits')) + '</button>' : '') +
     archToggle('pArch', 'loadParties()') + exportMenuGet('parties', partiesData, null, true) + '<div class="card list" id="plist"><span class="muted">…</span></div></main>';
   loadParties();
 };
@@ -1290,7 +1349,7 @@ PAGES.partyForm = function () {
     fld('p_name', T('co.trade', 'Trade name'), x.name, ro, 'name') +
     fld('p_legal_name', T('co.legal', 'Legal name'), x.legal_name || '', ro, 'legal_name') +
     '<span class="muted">' + esc(T('msg.party_names', 'Trade name: as they are known, shown in lists. Legal name: as on their GST or PAN, printed on documents. Left blank, the trade name is used.')) + '</span>' +
-    selGroups('p_business_category_id', T('field.business', 'Their business'), d.categories, x.business_category_id, 'business_category_id', ro) +
+    selGroups('p_business_category_id', T('field.business', 'Their business'), d.categories, x.business_category_id, 'business_category_id', ro) + (d.can.kind && !ro ? kindAddBtn('p_business_category_id') : '') +
     sel('p_party_type', T('field.legal_form', 'Legal form'), opts(d.partyTypes), x.party_type, 'party_type', ro) + '</div>';
   // address: country first
   html += '<div class="card"><b class="row">' + ms('location_on') + esc(T('field.address', 'Address')) + '</b>' +
@@ -1397,8 +1456,14 @@ function saveParty(ignoreDup) {
 function verifyParty() { if (S.pf.checklist) { S.vpFocus = S.pf.id; go('verifyParties'); return; } call('parties.verify', { id: S.pf.id, version: S.pf.version }, function () { toast(T('msg.approved', 'Approved')); openParty(S.pf.id); }); }
 
 /* ---------------- items ---------------- */
+/** Drop 23.3: filter a list by the kind of goods (raw material, goods for resale …); the list of types comes with the item lookups. */
+var ITEM_TYPES_PAGE_ = ['raw_material', 'component', 'packing', 'semi_finished', 'finished_good', 'repacked_good', 'kit', 'trading_good', 'consumable', 'spare', 'by_product', 'scrap'];
+function typeFilter(key, reload) {
+  return '<div style="max-width:320px">' + sel(key + '_f', T('field.item_type', 'Item type'), [['', T('it.all_types', 'All types')]].concat(ITEM_TYPES_PAGE_.map(function (x) { return [x, opt(x)]; })), S[key] || '', '',
+    ' onchange="S.' + key + '=this.value;' + reload + '"') + '</div>';
+}
 PAGES.items = function () {
-  $('#app').innerHTML = bar(I('item').caption, 'inventory_2', true) + '<main>' + searchBar('iq', 'findType(loadItems)', 'openItem()') + archToggle('iArch', 'loadItems()') + '<div class="row wrap"><span id="irp"></span>' + exportMenuGet('items', itemsData, null, true) + '</div><div class="card list" id="ilist"><span class="muted">…</span></div></main>';
+  $('#app').innerHTML = bar(I('item').caption, 'inventory_2', true) + '<main>' + searchBar('iq', 'findType(loadItems)', 'openItem()') + archToggle('iArch', 'loadItems()') + typeFilter('iType', 'loadItems()') + '<div class="row wrap"><span id="irp"></span>' + exportMenuGet('items', itemsData, null, true) + '</div><div class="card list" id="ilist"><span class="muted">…</span></div></main>';
   loadItems(); if (partOn('sales')) rpButton();   // Drop 22: the price list is in Sales
 };
 /* Drop 19.25: change selling prices together (Standard list), with a preview */
@@ -1409,11 +1474,11 @@ function rpGo(apply) { call('items.reprice', { categoryId: v('rp_cat'), pct: v('
   var ch = d.rows.filter(function (r) { return !r.why; }), left = d.rows.filter(function (r) { return r.why; });
   $('#rp_out').innerHTML = '<div class="list">' + ch.map(function (r) { return '<div class="item"><span class="grow">' + esc(r.item) + ' <span class="muted">' + esc(r.uom) + '</span></span><span class="muted">' + money(r.old) + ' → </span><b>' + money(r.newRate) + '</b></div>'; }).join('') + '</div>' + (left.length ? '<b>' + esc(T('rp.left', 'Left as they are')) + '</b><div class="list">' + left.map(function (r) { return '<div class="item"><span class="grow">' + esc(r.item) + '<br><span class="muted">' + esc(r.why) + '</span></span><span>' + money(r.old) + '</span></div>'; }).join('') + '</div>' : '') + (ch.length ? '<button class="btn" onclick="rpGo(true)">' + ms('check_circle') + esc(T('rp.apply', 'Change these prices')) + ' (' + ch.length + ')</button>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'); }); }
 function loadItems() {
-  findCall('items.list', { archived: !!S.iArch }, 'iq', function (rows) {
+  findCall('items.list', { archived: !!S.iArch, type: S.iType || '' }, 'iq', function (rows) {
     $('#ilist').innerHTML = rows.length ? rows.map(function (i) {
       return '<button class="item" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;font:inherit;color:inherit" onclick="openItem(\'' + i.id + '\'' + (i.archived ? ',true' : '') + ')">' +
         '<span style="width:44px;height:44px;border-radius:12px;background:#ECEDE8;color:#3A3F3C;display:flex;align-items:center;justify-content:center">' + ms(i.kind === 'service' ? 'handyman' : 'inventory_2') + '</span>' +
-        '<span class="grow">' + archChip(i.archived) + '<b>' + esc(i.name) + '</b><br><span class="muted">' + esc(i.code) + ' · ' + esc(i.uom) + (i.gst != null ? ' · GST ' + i.gst + '%' : '') + '</span><br>' +
+        '<span class="grow">' + archChip(i.archived) + '<b>' + esc(i.name) + '</b><br><span class="muted">' + esc(i.code) + ' · ' + esc(i.uom) + (i.gst != null ? ' · GST ' + i.gst + '%' : '') + (i.type && i.type !== 'service' ? ' · ' + esc(opt(i.type)) : '') + '</span><br>' +
         (i.taxVerified ? '<span class="chip on">' + ms('verified', 'font-size:16px') + ' tax</span>' : '<span class="chip">' + ms('hourglass_top', 'font-size:16px') + ' tax</span>') +
         (i.stock != null ? ' <span class="chip">' + ms('warehouse', 'font-size:16px') + ' ' + i.stock + '</span>' : '') + '</span>' +
         (i.rate != null ? '<b>' + money(i.rate) + '</b>' : '') + '</button>';
@@ -1439,6 +1504,7 @@ PAGES.itemForm = function () {
     sel('t_uom', T('field.base_unit', 'Stock unit'), d.uoms.map(function (u) { return [u.code, u.code + ' · ' + u.name]; }), i.base_uom, 'base_uom', ro + ' onchange="itemUnitsKeep()"') + hint('un.base_hint') +
     itemUnitsHtml(i, d, ro) +
     sel('t_cat', T('field.category_name', 'Category'), [['', '—']].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), i.item_category_id || '', 'item_category_id', ro + ' onchange="itemUnitsKeep()"') +
+    (i.kind === 'service' ? '' : sel('t_type', T('field.item_type', 'Item type'), (d.itemTypes || []).map(function (x) { return [x, opt(x)]; }), i.item_type && i.item_type !== 'service' ? i.item_type : 'trading_good', 'item_type', ro) + hint('it.type_hint')) +   // Drop 23.3
     itemAttrsHtml(i, d, ro) +
     fld('t_prate', T('field.purchase_rate', 'Purchase rate') + ' (₹)', i.purchase_rate == null ? '' : i.purchase_rate, ' inputmode="decimal"' + ro, 'purchase_rate') +
     fld('t_hsn', T('field.hsn', 'HSN/SAC code'), i.hsn_sac, ' inputmode="numeric" maxlength="8"' + taxRo, 'hsn_sac') +
@@ -1519,6 +1585,7 @@ function setKind(k) { S.item.item = Object.assign(S.item.item || {}, collectItem
 function collectItem() {
   var o = { name: v('t_name'), code: v('t_code'), barcode: $('#t_bar') ? v('t_bar') : undefined, other_barcodes: $('#t_bar2') ? v('t_bar2') : undefined, base_uom: v('t_uom'), hsn_sac: v('t_hsn'), tax_code_id: v('t_tax'), rate: v('t_rate'), mrp: v('t_mrp'), floor_price: v('t_floor'), reorder_level: v('t_reorder'), purchase_rate: v('t_prate') };
   if ($('#t_cat') && v('t_cat')) o.item_category_id = v('t_cat');
+  if ($('#t_type')) o.item_type = v('t_type');   // Drop 23.3
   if ($('#t_follow')) o.tax_follows_hsn = $('#t_follow').checked;
   o.reorder_qty = v('t_reorder_qty'); if ($('#t_max')) o.max_stock = v('t_max'); o.qty_tolerance_pct = v('t_tol'); o.inspection_required = $('#t_insp') ? $('#t_insp').checked : !!(S.item.item && S.item.item.inspection_required);
   if ($('#t_crit')) { o.is_critical = $('#t_crit').checked; o.safety_stock = v('t_safety'); }
@@ -1599,13 +1666,13 @@ function addOpenLot() {
 /* ---------------- stock ---------------- */
 PAGES.stock = function () {
   $('#app').innerHTML = bar(I('stock').caption, 'warehouse', true) + '<main>' + searchBar('sq', 'findType(loadStock)') + (typeof scanBtn === 'function' ? scanBtn('stockScan()') : '') + exportMenuGet('stock', stockData, null, true) +
-    '<div class="chips" role="group"><button class="' + (S.sLow ? '' : 'on') + '" onclick="S.sLow=false;PAGES.stock()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.sLow ? 'on' : '') + '" onclick="S.sLow=true;PAGES.stock()">' + ms('warning', 'font-size:20px') + esc(T('sk.to_reorder', 'To reorder')) + '</button></div>' + '<div class="card list" id="slist"><span class="muted">…</span></div></main>';
+    '<div class="chips" role="group"><button class="' + (S.sLow ? '' : 'on') + '" onclick="S.sLow=false;PAGES.stock()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.sLow ? 'on' : '') + '" onclick="S.sLow=true;PAGES.stock()">' + ms('warning', 'font-size:20px') + esc(T('sk.to_reorder', 'To reorder')) + '</button></div>' + typeFilter('sType', 'loadStock()') + '<div class="card list" id="slist"><span class="muted">…</span></div></main>';
   loadStock();
 };
 /** Drop 19.42: scan an item's label or bar code (or a batch's) to see its stock: the item's name goes in the search. */
 function stockScan() { scanOpen('', function (m) { var x = m.filter(function (y) { return y.kind === 'item' || y.kind === 'batch'; })[0] || m[0]; if (!x) return; $('#sq').value = x.item || x.name || x.label || ''; loadStock(); }); }
 function loadStock() {
-  findCall('stock.list', { low: !!S.sLow }, 'sq', function (rows) {
+  findCall('stock.list', { low: !!S.sLow, type: S.sType || '' }, 'sq', function (rows) {
     $('#slist').innerHTML = rows.length ? rows.map(function (s) {
       return '<div class="item"><span style="width:44px;height:44px;border-radius:12px;background:' + (s.low ? '#FFF4E0' : '#ECEDE8') + ';color:' + (s.low ? '#B45309' : '#3A3F3C') + ';display:flex;align-items:center;justify-content:center">' + ms(s.low ? 'warning' : 'inventory_2') + '</span>' +
         '<span class="grow"><b>' + esc(s.item) + '</b><br><span class="muted">' + esc(s.code) + ' · ' + esc(s.location) + (s.reserved ? ' · reserved ' + s.reserved : '') +
@@ -3844,7 +3911,7 @@ PAGES.registers = function () {
 function openRegister(id, item) { if (!S.regs) { call('registers.list', {}, function (d) { S.regs = d; openRegister(id, item); }); return; } var def = (S.regs && S.regs.registers || []).filter(function (r) { return r.id === id; })[0]; S.regF = def && def.filters ? { item: item || '' } : (S.regF && !S.regF.item ? S.regF : {}); S.regId = id; runRegister(); }
 function runRegister() {
   var f = S.regF;
-  S.regP = { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, item: f.item, loc: f.loc, cat: f.cat, days: f.days, kind: f.kind, person: f.person, vehicle: f.vehicle };
+  S.regP = { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, item: f.item, loc: f.loc, cat: f.cat, days: f.days, kind: f.kind, person: f.person, vehicle: f.vehicle, asset: f.asset };
   call('registers.run', S.regP, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
 }
 /** The filters a register shows: the purchase ones (from, to, party, department), or those it lists (Drop 9.6 stock reports). */
@@ -3862,12 +3929,13 @@ function regFilters(r, d, f) {
   if (has('cat')) parts.push(pick('rf_cat', T('field.category_name', 'Category'), d.categories || [], f.cat));
   if (has('kind')) parts.push(pick('rf_kind', T('field.kind', 'Kind'), ['spot', 'emergency'].map(function (k) { return { id: k, name: opt(k) }; }), f.kind));   // Drop 23: register 10.29
   if (has('person')) parts.push(pick('rf_person', T('field.buyer_user_id', 'Bought by'), d.people || [], f.person));
+  if (has('asset')) parts.push('<label>' + esc(T('qb.asset_reg', 'Asset repaired')) + '<input id="rf_asset" value="' + esc(f.asset || '') + '"></label>');
   if (has('vehicle')) parts.push('<label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="rf_vehicle" value="' + esc(f.vehicle || '') + '"></label>');
   return '<div class="prices" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + parts.join('') + '</div>';
 }
 function regApply() {
   var g = function (id) { return $('#' + id) ? v(id) : ''; };
-  S.regF = { from: g('rf_from'), to: g('rf_to'), vendor: g('rf_v'), dept: g('rf_d'), item: g('rf_item'), loc: g('rf_loc'), cat: g('rf_cat'), days: g('rf_days'), kind: g('rf_kind'), person: g('rf_person'), vehicle: g('rf_vehicle') };
+  S.regF = { from: g('rf_from'), to: g('rf_to'), vendor: g('rf_v'), dept: g('rf_d'), item: g('rf_item'), loc: g('rf_loc'), cat: g('rf_cat'), days: g('rf_days'), kind: g('rf_kind'), person: g('rf_person'), vehicle: g('rf_vehicle'), asset: g('rf_asset') };
   runRegister();
 }
 function regCell(c, x) {
@@ -4916,7 +4984,7 @@ function quickParty(role, done) {
     S.qpL = d;
     openModal(I('new').caption + ' · ' + I(role).caption, role === 'vendor' ? 'inventory' : 'storefront',
       fld('qp_name', T('co.trade', 'Trade name'), '', '', 'name') + fld('qp_legal', T('co.legal', 'Legal name'), '', '', 'legal_name') +
-      selGroups('qp_cat', T('field.business', 'Their business'), d.categories, '', 'business_category_id') +
+      selGroups('qp_cat', T('field.business', 'Their business'), d.categories, '', 'business_category_id') + (d.can.kind ? kindAddBtn('qp_cat') : '') +
       sel('qp_type', T('field.legal_form', 'Legal form'), opts(d.partyTypes), 'proprietorship', 'party_type') +
       fld('qp_mobile', T('field.mobile', 'Mobile'), '', ' inputmode="tel"', 'point0') +
       fld('qp_a1', T('field.address', 'Address'), '', '', 'address_line1') + fld('qp_city', T('field.city', 'City'), '', '', 'city') +
@@ -5091,6 +5159,65 @@ function ptAddSave() {
     var key = S.ptSel === 'cu_payment_term_id' ? 'customer' : 'vendor'; S.pf[key].payment_term_id = r.id;
     var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y); toast(T('pt.added', 'Payment term added') + ': ' + r.name, 'event_repeat');
   });
+}
+
+/* ---------------- Drop 23.5: kinds of business the client adds ---------------- */
+function kindGroups(list) { var g = []; (list || []).forEach(function (c) { if (g.indexOf(c.group) < 0) g.push(c.group); }); return g; }
+function kindGroupFld(id, groups, val) {
+  return fld(id, T('kd.group', 'Group'), val || '', ' list="' + id + '_l" placeholder="' + esc(T('kd.own', 'Our own')) + '"', 'kind_group') +
+    '<datalist id="' + id + '_l">' + groups.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>';
+}
+/* Add a kind of business, under the field it fills: a small box opens in place, so nothing typed on the form is lost. */
+function kindAddBtn(selId) {
+  return '<button type="button" class="mini" onclick="kindAddOpen(\'' + selId + '\')">' + ms('add', 'font-size:18px') + esc(T('kd.add', 'Add a kind of business')) + '</button><div id="' + selId + '_kadd"></div>';
+}
+function kindAddOpen(selId) {
+  var box = $('#' + selId + '_kadd'); if (!box) return;
+  if (box.innerHTML) { box.innerHTML = ''; return; }
+  var L = selId === 'qp_cat' ? S.qpL : S.pd;
+  box.innerHTML = '<div class="card">' + fld(selId + '_kn', T('kd.name', 'Kind of business'), '', '', 'kind_name') + kindGroupFld(selId + '_kg', kindGroups(L.categories), '') +
+    '<button type="button" class="btn" onclick="kindAddSave(\'' + selId + '\')">' + ms('add') + esc(T('kd.add', 'Add a kind of business')) + '</button></div>';
+  $('#' + selId + '_kn').focus();
+}
+function kindAddSave(selId) {
+  call('kinds.save', { name: v(selId + '_kn'), group: v(selId + '_kg') }, function (r) {
+    var c = { id: r.id, group: r.group, name: r.name };
+    toast(T('kd.added', 'Kind of business added') + ': ' + r.name, 'category');
+    if (selId === 'qp_cat') {
+      S.qpL.categories.push(c); var lab = $('#qp_cat').closest('label');
+      lab.outerHTML = selGroups('qp_cat', T('field.business', 'Their business'), S.qpL.categories, r.id, 'business_category_id');
+      $('#qp_cat_kadd').innerHTML = ''; return;
+    }
+    pfCollect(); S.pd.categories.push(c); S.pf.business_category_id = r.id;
+    var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y);
+  });
+}
+/* Parties › Kinds of business: the starter list and the client's own, by group; add, rename, move, stop using */
+function openKinds() { call('kinds.list', {}, function (d) { S.kd = d; go('kinds'); }); }
+PAGES.kinds = function () {
+  var d = S.kd, groups = d.groups.map(function (g) { return g.name; });
+  $('#app').innerHTML = bar(T('kd.title', 'Kinds of business'), 'category', true) + '<main><p class="muted">' + esc(T('kd.note', 'The kind of business each party runs. DigiTrans starts you with a list; add your own, rename them or stop using one.')) + '</p>' +
+    (d.canAdd ? '<div class="card">' + fld('kd_name', T('kd.name', 'Kind of business'), '', '', 'kind_name') + kindGroupFld('kd_group', groups, '') +
+      '<button class="btn" onclick="kindNew()">' + ms('add') + esc(T('kd.add', 'Add a kind of business')) + '</button></div>' : '') +
+    d.groups.map(function (g) {
+      return '<div class="card list"><b>' + esc(g.name) + '</b>' + g.kinds.map(function (k) {
+        return '<div class="item"><span class="grow">' + esc(k.name) + (k.active ? '' : ' <span class="chip">' + esc(T('kd.stopped', 'Not in use')) + '</span>') +
+          '<br><span class="muted">' + esc(T('kd.parties', 'Parties')) + ': ' + k.parties + '</span></span>' +
+          (d.canEdit ? '<button class="iconbtn" aria-label="' + esc(T('kd.rename', 'Rename')) + '" title="' + esc(T('kd.rename', 'Rename')) + '" onclick="kindEdit(\'' + k.id + '\',\'name\')">' + ms('edit') + '</button>' +
+            '<button class="iconbtn" aria-label="' + esc(T('kd.move', 'Move to another group')) + '" title="' + esc(T('kd.move', 'Move to another group')) + '" onclick="kindEdit(\'' + k.id + '\',\'group\')">' + ms('drive_file_move') + '</button>' +
+            '<button class="iconbtn" aria-label="' + esc(k.active ? T('kd.stop', 'Stop using') : T('kd.use', 'Use again')) + '" title="' + esc(k.active ? T('kd.stop', 'Stop using') : T('kd.use', 'Use again')) + '" onclick="kindEdit(\'' + k.id + '\',\'active\')">' + ms(k.active ? 'block' : 'check_circle') + '</button>' : '') + '</div>';
+      }).join('') + '</div>';
+    }).join('') + '</main>';
+};
+function kindFind(id) { var r = null; S.kd.groups.forEach(function (g) { g.kinds.forEach(function (k) { if (k.id === id) r = { kind: k, group: g.name }; }); }); return r; }
+function kindNew() { call('kinds.save', { name: v('kd_name'), group: v('kd_group') }, function (r) { toast(T('kd.added', 'Kind of business added') + ': ' + r.name, 'category'); openKinds(); }); }
+function kindEdit(id, what) {
+  var f = kindFind(id); if (!f) return;
+  var p = { id: id };
+  if (what === 'name') { var n = ask(T('kd.rename', 'Rename'), f.kind.name); if (n === null || n === f.kind.name) return; p.name = n; }
+  else if (what === 'group') { var g = ask(T('kd.move', 'Move to another group') + ' (' + S.kd.groups.map(function (x) { return x.name; }).join(', ') + ')', f.group); if (g === null || g === f.group) return; p.group = g; }
+  else p.active = !f.kind.active;
+  call('kinds.save', p, function () { openKinds(); });
 }
 
 /* ---------------- Drop 17.4: contact people of a party ---------------- */
@@ -5832,8 +5959,8 @@ function withJsQr(done) {
   if (window.jsQR) return done();
   var s = document.createElement('script'); s.src = JSQR_URL; s.onload = done; s.onerror = function () { scanSay(pkT('no_reader', 'The camera reader could not load: type the code'), true); done(); }; document.head.appendChild(s);
 }
-function scanOpen(title, cb) {
-  S.scanCb = cb;
+function scanOpen(title, cb, local) {
+  S.scanCb = cb; S.scanLocal = !!local;   // Drop 23.1: local = the code is handed back as read, the screen matches it itself
   openModal(title || I('scan').caption, 'qr_code_scanner', '<video id="scv" playsinline muted style="width:100%;max-height:45vh;background:#000;border-radius:12px;display:none"></video>' +
     '<span class="muted" id="scmsg">' + esc(pkT('scan_hint', 'Point the camera at the label, or type the code. A hand-held scanner types it for you.')) + '</span>' +
     '<label class="f">' + esc(pkT('code', 'Code')) + '<input id="sc_code" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key===\'Enter\'){event.preventDefault();scanTyped()}"></label>' +
@@ -5845,6 +5972,7 @@ function scanTyped() { var c = v('sc_code').trim(); if (c) scanGot(c); }
 function scanStop() { if (S.scStop) { try { S.scStop(); } catch (e) {} S.scStop = null; } }
 function scanGot(code) {
   scanStop(); var cb = S.scanCb;
+  if (S.scanLocal) { closeModal(); if (cb) cb([], code); return; }
   call('scan.resolve', { code: code }, function (d) {
     if (!d.matches.length) {
       var m = $('#scmsg'), t = pkT('not_found', 'Nothing has this code') + ': ' + code;
@@ -11286,7 +11414,8 @@ function faOneHtml() {
     kv(faT('method', 'Method'), esc(opt(a.method) + (a.method === 'no_dep' ? '' : ' · ' + a.life + (a.rate !== null ? ' · ' + a.rate + '%' : '')))) + (a.method === 'no_dep' ? '' : kv(faT('residual', 'Value at the end of its life'), money(a.residual) + ' · ' + fdate(a.lifeEnd))) + (a.block ? kv(faT('block', 'Income-tax block'), esc(a.block)) : '') + (a.vendor || a.bill ? kv(T('field.vendor', 'Vendor'), esc([a.vendor, a.bill].filter(Boolean).join(' · '))) : '') + (a.warranty ? kv(faT('warranty', 'Warranty until'), fdate(a.warranty)) : '') + (a.verified ? kv(faT('verified', 'Last found'), fdate(a.verified)) : '') + (a.note ? '<span class="muted">' + esc(a.note) + '</span>' : '') + '</div>' +
     (d.can.edit ? '<div class="row wrap noprint"><button class="btn ghost grow" onclick="faEditOpen()">' + ms('edit') + esc(I('edit').caption) + '</button>' + (live ? '<button class="btn ghost grow" onclick="faMoveOpen()">' + ms('move_down') + esc(faT('transfer', 'Move')) + '</button><button class="btn ghost grow" onclick="faEstOpen()">' + ms('tune') + esc(faT('estimate', 'Change life or method')) + '</button><button class="btn ghost grow" onclick="faDisposeOpen()">' + ms('sell') + esc(faT('dispose', 'Sell, scrap or write off')) + '</button>' : '') + '</div>' : '') +
     '<div class="card list"><b>' + esc(faT('history', 'History')) + '</b>' + a.txns.map(function (t) { return '<div class="item"><span class="grow" style="min-width:0;overflow-wrap:anywhere">' + fdate(t.date) + ' · ' + esc(opt(t.kind === 'disposal' ? t.disposal : t.kind)) + '<br><span class="muted">' + esc([who(t.detail), t.reason, t.by, t.status === 'draft' ? opt('draft') : ''].filter(Boolean).join(' · ')) + '</span>' + (t.gain !== null ? '<br>' + esc(t.gain < 0 ? faT('loss', 'Loss') : faT('gain', 'Profit')) + ' ' + money(Math.abs(t.gain)) : '') + '</span>' + (t.amount ? '<b>' + money(t.amount) + '</b>' : '') + '</div>'; }).join('') +
-    a.depYears.map(function (y) { return kv(faT('dep', 'Depreciation') + ' ' + y.year, money(y.amount)); }).join('') + '</div>';
+    a.depYears.map(function (y) { return kv(faT('dep', 'Depreciation') + ' ' + y.year, money(y.amount)); }).join('') + '</div>' +
+    ((a.quick || []).length ? '<div class="card list"><b class="row">' + ms('build') + esc(T('qb.asset_quick', 'Repairs bought as spot or emergency purchases')) + '</b>' + a.quick.map(function (r) { return '<div class="item"><span class="grow"><b>' + esc(r.no) + '</b> · ' + fdate(r.date) + '<br><span class="muted">' + esc(r.reason) + '</span></span><b>' + money(r.amount) + '</b></div>'; }).join('') + '</div>' : '');
 }
 /* ---- forms */
 function faSel(id, label, list, val, f) { return sel(id, label, [['', '—']].concat(list.map(function (x) { return [x.id || x.code, x.name]; })), val || '', f); }
@@ -13094,7 +13223,7 @@ function qbIcon(k) { return k === 'emergency' ? 'emergency_home' : 'bolt'; }
 function qbKind(k) { return k === 'emergency' ? T('qb.emergency', 'Emergency purchase') : T('qb.spot', 'Spot purchase'); }
 /** Drop 23: an approval card's words for a spot or emergency purchase, in the person's language. */
 function qbApWhy(x) {
-  return [x.kind === 'emergency' ? T('qb.ap_emergency', 'Emergency: bought without waiting') : T('qb.ap_spot', 'Spot: buys after your approval'), x.purpose ? opt(x.purpose) : '', x.reason, x.vehicle,
+  return [x.kind === 'emergency' ? T('qb.ap_emergency', 'Emergency: bought without waiting') : T('qb.ap_spot', 'Spot: buys after your approval'), x.purpose ? opt(x.purpose) : '', x.reason, x.asset, (x.repairs || []).length ? T('qb.asset_repairs', 'Other repairs of this asset in the last 90 days') + ': ' + x.repairs.map(function (r) { return r.no; }).join(', ') : '',
     x.entered ? T('field.entered_by', 'Entered by') + ': ' + x.entered : '', x.stockReason ? opt(x.stockReason) + (x.stockNote ? ': ' + x.stockNote : '') : ''].filter(Boolean).join(' · ');
 }
 function qbOpen(id) { call('quick.get', { id: id }, function (d) { S.qv = d; S.qbF = []; go('quickView'); }); }
@@ -13129,7 +13258,7 @@ function qbChips(r) {
 }
 function qbRow(r) {
   return rowBtn('qbOpen(\'' + r.id + '\')', qbIcon(r.kind), r.kind === 'emergency' ? '#FDECE3' : '#EEF2F8', r.kind === 'emergency' ? '#9A3412' : '#1D4E89',
-    '<b>' + esc(r.qp_no) + '</b> · ' + esc(qbKind(r.kind)) + '<br><span class="muted">' + [esc(r.reason), r.shop_name ? esc(r.shop_name) : '', r.vehicle ? esc(r.vehicle) : '', esc(r.buyer), fdate(r.created_at)].filter(Boolean).join(' · ') + '</span><br>' + qbChips(r),
+    '<b>' + esc(r.qp_no) + '</b> · ' + esc(qbKind(r.kind)) + '<br><span class="muted">' + [esc(r.reason), r.shop_name ? esc(r.shop_name) : '', r.asset ? esc(r.asset) : '', esc(r.buyer), fdate(r.created_at)].filter(Boolean).join(' · ') + '</span><br>' + qbChips(r),
     '<b>' + money(r.amount || r.est_amount) + '</b>');
 }
 function drawQuickBuy() {
@@ -13152,31 +13281,54 @@ function qbShopsHtml() {
 }
 function qbShopVendor(i) { openParty(null, false, 'vendor', S.qb.shops.rows[i].prefill); }
 /* ---- a new purchase */
-function qbNew(kind) { S.qn = { kind: kind, buyerId: '', approverId: '', purposeKind: '', reason: '', vehicle: '', stockReason: '', stockNote: '', lines: [{ itemId: '', description: '', uom: 'NOS', qty: '1', estRate: '', asset: false }] }; qbLookups('', function () { go('quickForm'); }); }
+function qbNew(kind) { S.qn = { kind: kind, buyerId: '', approverId: '', purposeKind: '', reason: '', assetId: '', assetNote: '', stockReason: '', stockNote: '', lines: [{ itemId: '', description: '', uom: 'NOS', qty: '1', estRate: '', asset: false }] }; qbLookups('', function () { go('quickForm'); }); }
 function qbLookups(buyerId, done) { call('quick.approvers', { form: true, buyerId: buyerId || null }, function (d) { S.qnL = d; done(); }); }
 PAGES.quickForm = function () { if (!S.qn || !S.qnL) return back(); drawQuickForm(); };
 function qbFormKeep() {
   var f = S.qn; if (!$('#qn_reason')) return;
-  if ($('#qn_buyer')) f.buyerId = v('qn_buyer'); f.approverId = v('qn_appr'); f.purposeKind = v('qn_kind'); f.reason = v('qn_reason'); f.vehicle = v('qn_vehicle');
+  if ($('#qn_buyer')) f.buyerId = v('qn_buyer'); f.approverId = $('#qn_appr') ? v('qn_appr') : ''; f.purposeKind = v('qn_kind'); f.reason = v('qn_reason'); if ($('#qn_asset')) f.assetId = v('qn_asset'); if ($('#qn_anote')) f.assetNote = v('qn_anote');
   if ($('#qn_sr')) { f.stockReason = v('qn_sr'); f.stockNote = v('qn_sn'); }
   f.lines.forEach(function (l, i) { l.itemId = v('qn_it' + i); if ($('#qn_d' + i)) { l.description = v('qn_d' + i); l.uom = v('qn_u' + i); } l.qty = v('qn_q' + i); l.estRate = v('qn_r' + i); if ($('#qn_as' + i)) l.asset = $('#qn_as' + i).checked; });
 }
 function qnItem(id) { return S.qnL.items.filter(function (x) { return x.id === id; })[0] || null; }
 function qnTotal() { var t = 0; S.qn.lines.forEach(function (l) { t += Number(l.qty || 0) * Number(l.estRate || 0); }); return Math.round(t * 100) / 100; }
+/* Drop 23.1: a repair names its asset: picked from the fixed asset register (module X2, scan its tag) or said in words */
+function qnAssetList() { return (S.qnL && S.qnL.assets) || []; }
+function qnAssetHtml(f, L) {
+  if (f.purposeKind !== 'repair') return '';
+  var list = qnAssetList(), other = !list.length || f.assetId === '_other';
+  return (list.length ? '<div class="row" style="align-items:flex-end;gap:8px"><div class="grow">' + sel('qn_asset', T('qb.asset', 'Which asset needs the repair'), [['', '—']].concat(list.map(function (a) { return [a.id, a.no + ' · ' + a.name]; })).concat([['_other', T('qb.asset_other', 'Not in the register: say which')]]), f.assetId, 'assetId', ' onchange="qbFormKeep();drawQuickForm()"') + '</div>' +
+      '<button class="iconbtn" style="margin-bottom:6px" aria-label="' + esc(T('qb.asset_scan', 'Scan the asset tag')) + '" title="' + esc(T('qb.asset_scan', 'Scan the asset tag')) + '" onclick="qnAssetScan()">' + ms('qr_code_scanner') + '</button></div>' : '') +
+    (other ? fld('qn_anote', list.length ? T('qb.asset_other', 'Not in the register: say which') : T('qb.asset', 'Which asset needs the repair'), f.assetNote, ' placeholder="' + esc(T('qb.asset_note_hint', 'A machine, vehicle or place, e.g. Press 3 motor')) + '"', 'assetNote') : '');
+}
+function qnAssetSend(f) {
+  if (f.purposeKind !== 'repair') return { id: '', note: '' };
+  var list = qnAssetList(), other = !list.length || f.assetId === '_other';
+  return other ? { id: '', note: f.assetNote || '' } : { id: f.assetId || '', note: '' };
+}
+function qnAssetScan() {
+  qbFormKeep();
+  scanOpen(T('qb.asset_scan', 'Scan the asset tag'), function (m, code) {
+    var c = String(code || '').trim(), id = /^DT:A:/i.test(c) ? c.slice(5) : '', up = c.toUpperCase();
+    var a = qnAssetList().filter(function (x) { return (id && x.id === id) || String(x.no).toUpperCase() === up; })[0];
+    if (!a) { toast(T('qb.asset_not_found', 'No asset in use has this tag') + ': ' + c, 'error'); return; }
+    S.qn.assetId = a.id; drawQuickForm();
+  }, true);
+}
 function drawQuickForm() {
   var f = S.qn, L = S.qnL, spot = f.kind === 'spot', cap = spot ? L.caps.spot : L.caps.emergency;
   var stocked = f.lines.some(function (l) { var it = qnItem(l.itemId); return it && it.stocked; });
   var items = [['', T('qb.not_listed', 'Not in the list: say what it is')]].concat(L.items.map(function (x) { return [x.id, x.name + ' · ' + x.uom]; }));
   $('#app').innerHTML = bar(spot ? T('qb.new_spot', 'New spot purchase') : T('qb.new_emergency', 'New emergency purchase'), qbIcon(f.kind), true) + '<main>' +
     (L.blocked ? '<div class="banner bad">' + ms('block') + '<span>' + esc(T('qb.you_blocked', 'You may not raise another spot or emergency purchase until the late bill is reviewed')) + ': ' + esc(L.blocked) + '</span></div>' : '') +
-    '<div class="banner">' + ms('info') + '<span>' + esc(spot ? T('qb.spot_rule', 'A senior approves it before you buy. Up to {cap}.').replace('{cap}', money(cap))
+    '<div class="banner">' + ms('info') + '<span>' + esc(L.none ? T('qb.no_approver', 'No approver needed: at your level it is approved as you save it, and the Purchase head looks at an emergency afterwards') + ' · ' + money(cap) + (spot ? '' : ' · ' + L.billHours + ' h') : spot ? T('qb.spot_rule', 'A senior approves it before you buy. Up to {cap}.').replace('{cap}', money(cap))
       : T('qb.emergency_rule', 'Buy now. The senior you name is told at once and confirms later. Enter the bill within {h} hours. Up to {cap}.').replace('{h}', L.billHours).replace('{cap}', money(cap))) + '</span></div>' +
     '<div class="card">' +
     (!spot ? sel('qn_buyer', T('field.buyer_user_id', 'Bought by'), L.people.map(function (p) { return [p.id, p.name]; }), f.buyerId || L.me, 'buyerId', ' onchange="qnBuyer()"') : '') +
-    sel('qn_appr', T('field.approver_user_id', 'Approver'), [['', '—']].concat(L.rows.map(function (a) { return [a.id, a.name + (a.line ? ' · ' + T('qb.line_manager', 'line manager') : '')]; })), f.approverId, 'approverId') +
-    sel('qn_kind', T('field.purpose_kind', 'What it is for'), [['', '—']].concat(L.kinds.map(function (k) { return [k, opt(k)]; })), f.purposeKind, 'purposeKind') +
-    '<span class="muted">' + ms('local_gas_station', 'font-size:16px') + ' ' + esc(T('qb.fuel_note', 'Fuel, EV charging and travel are paid back through an expense claim')) + '</span>' +
-    fld('qn_reason', T('field.reason', 'Why'), f.reason, '', 'reason') + fld('qn_vehicle', T('field.vehicle', 'Vehicle number'), f.vehicle, ' autocapitalize="characters"', 'vehicle') + '</div>' +
+    (L.none ? '' : sel('qn_appr', T('field.approver_user_id', 'Approver'), [['', '—']].concat(L.rows.map(function (a) { return [a.id, a.name + (a.line ? ' · ' + T('qb.line_manager', 'line manager') : '')]; })), f.approverId, 'approverId')) +
+    sel('qn_kind', T('field.purpose_kind', 'What it is for'), [['', '—']].concat(L.kinds.map(function (k) { return [k, opt(k)]; })), f.purposeKind, 'purposeKind', ' onchange="qbFormKeep();drawQuickForm()"') +
+    fld('qn_reason', T('field.reason', 'Why'), f.reason, '', 'reason') +
+    qnAssetHtml(f, L) + '</div>' +
     f.lines.map(function (l, i) {
       var it = qnItem(l.itemId);
       return '<div class="card" data-f="lines[' + i + ']"><div class="row"><b class="grow">' + (i + 1) + '.</b>' + (f.lines.length > 1 ? '<button class="btn ghost" aria-label="' + esc(T('qb.remove', 'Remove the line')) + '" onclick="qnDrop(' + i + ')">' + ms('delete') + '</button>' : '') + '</div>' +
@@ -13190,7 +13342,7 @@ function drawQuickForm() {
       sel('qn_sr', T('field.stock_reason', 'Why it was not taken from the store'), [['', '—']].concat(L.stockReasons.map(function (k) { return [k, opt(k)]; })), f.stockReason, 'stock_reason') +
       fld('qn_sn', T('field.stock_note', 'Note on the stock reason'), f.stockNote, '', 'stock_note') + '</div>' : '') +
     '<div class="banner" data-f="lines"><b class="grow">' + esc(T('field.est_amount', 'Expected cost')) + '</b><b id="qn_tot">' + money(qnTotal()) + '</b><span class="muted">/ ' + money(cap) + '</span></div>' +
-    '<button class="btn" id="qn_send" onclick="sendQuick()">' + ms('send') + esc(spot ? T('qb.send_spot', 'Ask for approval') : T('qb.send_emergency', 'Tell the approver')) + '</button></main>';
+    '<button class="btn" id="qn_send" onclick="sendQuick()">' + ms('send') + esc(L.none ? T('qb.save_self', 'Save it') : spot ? T('qb.send_spot', 'Ask for approval') : T('qb.send_emergency', 'Tell the approver')) + '</button></main>';
 }
 function qnTot() { qbFormKeep(); if ($('#qn_tot')) $('#qn_tot').textContent = money(qnTotal()); }
 function qnAdd() { qbFormKeep(); S.qn.lines.push({ itemId: '', description: '', uom: 'NOS', qty: '1', estRate: '', asset: false }); drawQuickForm(); }
@@ -13198,7 +13350,7 @@ function qnDrop(i) { qbFormKeep(); S.qn.lines.splice(i, 1); drawQuickForm(); }
 function qnBuyer() { qbFormKeep(); S.qn.approverId = ''; qbLookups(S.qn.buyerId, drawQuickForm); }
 function sendQuick() {
   qbFormKeep(); var f = S.qn;
-  call('quick.save', { kind: f.kind, buyerId: f.kind === 'emergency' ? f.buyerId || null : null, approverId: f.approverId, purposeKind: f.purposeKind, reason: f.reason, vehicle: f.vehicle, stockReason: f.stockReason, stockNote: f.stockNote,
+  call('quick.save', { kind: f.kind, buyerId: f.kind === 'emergency' ? f.buyerId || null : null, approverId: S.qnL && S.qnL.none ? '' : f.approverId, purposeKind: f.purposeKind, reason: f.reason, assetId: qnAssetSend(f).id, assetNote: qnAssetSend(f).note, assetOther: f.assetId === '_other', stockReason: f.stockReason, stockNote: f.stockNote,
     lines: f.lines.map(function (l) { return l.itemId ? { itemId: l.itemId, qty: l.qty, estRate: l.estRate } : { description: l.description, uom: l.uom, qty: l.qty, estRate: l.estRate, asset: !!l.asset }; }) },
     function (d) { toast(d.no, 'send'); S.qb = null; S.stack.pop(); qbOpen(d.id); });
 }
@@ -13209,9 +13361,10 @@ function drawQuickView() {
   $('#app').innerHTML = bar(q.qp_no, qbIcon(q.kind), true) + '<main>' +
     '<div class="card"><div class="row">' + ms(qbIcon(q.kind), 'font-size:30px;color:' + (q.kind === 'emergency' ? '#9A3412' : '#1D4E89')) + '<span class="grow"><b>' + esc(qbKind(q.kind)) + '</b><br><span class="muted">' + fdate(q.created_at) + '</span></span><b>' + money(q.amount || q.est_amount) + '</b></div>' +
     '<div>' + qbChips(q) + '</div>' + (q.sent_back_reason && ['asked', 'approved'].indexOf(q.status) >= 0 ? '<div class="banner bad">' + ms('undo') + '<span>' + esc(T('qb.sent_back', 'Sent back: correct the bill')) + ' · ' + esc(q.sent_back_by) + ': ' + esc(q.sent_back_reason) + '</span></div>' : '') + '<div class="list">' + kv(T('field.buyer_user_id', 'Bought by'), esc(q.buyer)) + (q.entered ? kv(T('field.entered_by', 'Entered by'), esc(q.entered)) : '') +
-    kv(T('field.approver_user_id', 'Approver'), esc(q.approver) + (q.decision ? ' · ' + esc(q.decision === 'approved' ? (q.kind === 'emergency' ? T('qb.confirmed', 'Confirmed') : opt('approved')) : opt('turned_down')) : '')) +
+    kv(T('field.approver_user_id', 'Approver'), (q.approver_user_id ? esc(q.approver) : esc(T('qb.no_approver_short', 'No approver needed'))) + (q.decision && q.approver_user_id ? ' · ' + esc(q.decision === 'approved' ? (q.kind === 'emergency' ? T('qb.confirmed', 'Confirmed') : opt('approved')) : opt('turned_down')) : '')) +
     (q.decision_note ? kv(T('field.decision_note', 'Approver\'s note'), esc(q.decision_note)) : '') +
-    kv(T('field.purpose_kind', 'What it is for'), esc(opt(q.purpose_kind))) + kv(T('field.reason', 'Why'), esc(q.reason)) + (q.vehicle ? kv(T('field.vehicle', 'Vehicle number'), esc(q.vehicle)) : '') +
+    kv(T('field.purpose_kind', 'What it is for'), esc(opt(q.purpose_kind))) + kv(T('field.reason', 'Why'), esc(q.reason)) + (q.asset ? kv(T('qb.asset', 'Which asset needs the repair'), esc(q.asset)) : '') +
+    ((q.repairs || []).length ? '<div class="banner">' + ms('history') + '<span>' + esc(T('qb.asset_repairs', 'Other repairs of this asset in the last 90 days')) + ': ' + q.repairs.map(function (r) { return esc(r.no) + ' (' + fdate(r.date) + ', ' + money(r.amount) + ')'; }).join(', ') + '</span></div>' : '') +
     (q.stock_reason ? kv(T('field.stock_reason', 'Why it was not taken from the store'), esc(opt(q.stock_reason)) + (q.stock_note ? ' · ' + esc(q.stock_note) : '')) : '') +
     (q.bill_no ? kv(T('field.bill_no', 'Their bill number'), esc(q.bill_no) + ' · ' + fdate(q.bill_date)) + kv(T('field.shop_name', 'Shop'), esc(q.shop_name) + (q.shop_phone ? ' · ' + esc(q.shop_phone) : '') + (q.shop_gstin ? ' · ' + esc(q.shop_gstin) : '')) +
       kv(T('field.gst_amount', 'GST on the bill'), money(q.gst_amount) + (q.shop_gstin ? ' · ' + esc(q.tax_invoice ? T('field.tax_invoice', 'The bill is a tax invoice') : T('qb.not_tax_invoice', 'Not a tax invoice')) : '')) + kv(T('field.paid_by', 'Paid by'), esc(opt(q.paid_by))) : '') +

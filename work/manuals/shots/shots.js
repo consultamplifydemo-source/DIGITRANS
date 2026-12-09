@@ -1,19 +1,20 @@
 // Takes the manual's screenshots: the real page against the simulator, with the buttons the text talks about marked 1, 2, 3...
 // node shots.js [only-id ...]   writes img/<id>.jpg and manifest.json
 const fs = require('fs'), path = require('path');
-const IMG = path.join(__dirname, 'img'); fs.mkdirSync(IMG, { recursive: true });
+const IMG = process.env.IMGDIR || path.join(__dirname, 'img'); fs.mkdirSync(IMG, { recursive: true });
 process.env.SHOTS = path.join(__dirname, 'tmp'); fs.mkdirSync(process.env.SHOTS, { recursive: true });
 const d = require('./data.js')();
 const uikit = require('../../../tests/sim/uikit.js');
 const ONLY = (process.env.ONLY || '').split(' ').filter(Boolean);
-const steps = require('./steps.js')(d);
+const steps = require(process.env.STEPS || './steps.js')(d);
 const W = 1366, H = 860;
 
 (async () => {
   const k = await uikit('man', { width: W, height: H });
   const p = k.p;
   let answers = []; p.on('dialog', x => { const a = answers.shift(); if (a === false) return x.dismiss(); x.type() === 'prompt' ? x.accept(a == null ? '' : a) : x.accept(); });
-  const man = fs.existsSync(path.join(__dirname, 'manifest.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.json'), 'utf8')) : {};
+  const MAN = process.env.MANIFEST || path.join(__dirname, 'manifest.json');
+  const man = fs.existsSync(MAN) ? JSON.parse(fs.readFileSync(MAN, 'utf8')) : {};
   let cur = '', curSize = 'desk';
   const vis = 'e => { const r = e.getBoundingClientRect(); return e.offsetParent !== null && r.width > 0 && r.height > 0; }';
   const h = {
@@ -75,7 +76,7 @@ const W = 1366, H = 860;
     // undo the marks
     await p.evaluate(() => { document.querySelectorAll('.__hlb').forEach(e => e.remove()); document.querySelectorAll('[data-hl]').forEach(e => { e.style.outline = ''; e.style.outlineOffset = ''; delete e.dataset.hl; }); });
   }
-  fs.writeFileSync(path.join(__dirname, 'manifest.json'), JSON.stringify(man, null, 1));
+  fs.writeFileSync(MAN, JSON.stringify(man, null, 1));
   results.forEach(r => console.log(r));
   await k.done();
 })();

@@ -90,9 +90,9 @@ module.exports = function build() {
   const apprOf = (t, name) => { const rows = ok(api('quick.approvers', {}, t), 'appr').rows; return (rows.find(r => r.name === name) || rows[0]).id; };
   const pdfBill = nm => ({ dataUrl: 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 ' + nm).toString('base64'), name: nm + '.pdf' });
   const qLines = qid => Store.find('purchase.quick_purchase_line', l => l.quick_purchase_id === qid && !l.deleted_at).sort((a, b) => a.line_no - b.line_no);
-  Q.spot = soft('q spot', () => ok(api('quick.save', { kind: 'spot', approverId: apprOf(T.store, 'Mohan Das'), purposeKind: 'repair', reason: 'Store shutter lock broke; the store cannot be locked tonight',
+  Q.spot = soft('q spot', () => ok(api('quick.save', { kind: 'spot', approverId: apprOf(T.store, 'Mohan Das'), purposeKind: 'repair', assetNote: 'Store shutter', reason: 'Store shutter lock broke; the store cannot be locked tonight',
     lines: [{ description: 'Shutter padlock 65 mm', uom: 'NOS', qty: 2, estRate: 450 }] }, T.store), 'spot'));
-  Q.emg = soft('q emg', () => ok(api('quick.save', { kind: 'emergency', approverId: apprOf(T.prod, 'Anil Kumar'), purposeKind: 'repair', reason: 'Conveyor V-belt snapped; line 2 stopped',
+  Q.emg = soft('q emg', () => ok(api('quick.save', { kind: 'emergency', approverId: apprOf(T.prod, 'Anil Kumar'), purposeKind: 'repair', assetNote: 'Conveyor 2 drive', reason: 'Conveyor V-belt snapped; line 2 stopped',
     lines: [{ description: 'V-belt B-52', uom: 'NOS', qty: 2, estRate: 650 }, { description: 'Belt dressing spray', uom: 'NOS', qty: 1, estRate: 300 }] }, T.prod), 'emg'));
   soft('q emg bill', () => ok(api('quick.bill', { id: Q.emg.id, billNo: 'SH-2231', billDate: ymd(0), shopName: 'Sree Hardware and Belts', shopPhone: '9847011111', shopGstin: require('../../../tests/scenarios/lib/ids.js').gstin(32, 'AAACS7777F'), taxInvoice: true,
     amount: 1888, gstAmount: 288, paidBy: 'employee', lines: qLines(Q.emg.id).map((l, k) => ({ id: l.id, rate: k ? 300 : 650, gst_rate: 18 })), files: [pdfBill('belt bill')] }, T.prod), 'emg bill'));
@@ -101,7 +101,18 @@ module.exports = function build() {
   soft('q emg2 bill', () => ok(api('quick.bill', { id: Q.emg2.id, billNo: 'FS-118', billDate: ymd(0), shopName: 'Safe Fire Services', shopPhone: '9847022222', amount: 1200, gstAmount: 0, paidBy: 'employee',
     lines: qLines(Q.emg2.id).map(l => ({ id: l.id, rate: 1200 })), files: [pdfBill('refill bill')] }, T.prod), 'emg2 bill'));
   soft('q emg2 store', () => ok(api('quick.store', { id: Q.emg2.id, lines: qLines(Q.emg2.id).map(l => ({ id: l.id, outcome: 'used' })) }, T.store), 'store'));
-  Q.emg3 = soft('q emg3', () => ok(api('quick.save', { kind: 'emergency', approverId: apprOf(T.pexec, 'Anil Kumar'), purposeKind: 'repair', reason: 'Delivery van tyre burst on the way back',
+  Q.emg3 = soft('q emg3', () => ok(api('quick.save', { kind: 'emergency', approverId: apprOf(T.pexec, 'Anil Kumar'), purposeKind: 'repair', assetNote: 'Delivery van KL-07-AB-1234', reason: 'Delivery van tyre burst on the way back',
     vehicle: 'KL07AB1234', lines: [{ description: 'Tyre tube 7.50-16', uom: 'NOS', qty: 1, estRate: 850 }] }, T.pexec), 'emg3'));
-  return { Q, T, L, PIN, I, V, R, P, G, B, rfq, ymd, ok, soft, dt };
+  // accounts (for the accounts manual)
+  const A = {};
+  if (process.env.ACC_DATA) {
+    const led = code => Store.acrossCompanies(() => Store.find('mdm.ledger', l => String(l.code) === code))[0];
+    soft('X2', () => ok(api('modules.apply', { changes: [{ code: 'X2', on: true }] }, dt), 'x2'));
+    soft('opening', () => ok(api('opening.save', { cutover: ymd(-60), lines: [{ ledger_id: led('1210').id, debit: 500000 }, { ledger_id: led('3900').id, credit: 500000 }] }, T.accMgr), 'op'));
+    A.jv = soft('jv', () => ok(api('vouchers.save', { kind: 'journal', narration: 'Machine repair bill to be paid next month', lines: [{ ledger_id: led('5320').id, debit: 25000 }, { ledger_id: led('2490').id, credit: 25000 }] }, T.acct), 'jv'));
+    soft('post jv', () => ok(api('vouchers.post', { id: A.jv.id, version: A.jv.version }, T.accMgr), 'pj'));
+    const bank = soft('lk', () => ok(api('vouchers.lookups', {}, T.acct), 'lk').banks.find(b => b.kind !== 'cash'));
+    A.pv = soft('pv', () => ok(api('vouchers.save', { kind: 'payment', narration: 'Internet for November', bank_account_id: bank.id, lines: [{ ledger_id: led('5520').id, amount: 1180 }] }, T.acct), 'pv'));
+  }
+  return { Q, T, L, PIN, I, V, R, P, G, B, rfq, ymd, ok, soft, dt, A };
 };

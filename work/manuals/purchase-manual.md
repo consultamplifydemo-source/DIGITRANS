@@ -1,6 +1,6 @@
 # DigiTrans Purchase System — User Manual
 
-Dec 4, 2026 · @Amplify Consulting
+Dec 8, 2026 · @Amplify Consulting
 
 This manual shows staff how to buy, receive and pay in DigiTrans, step by step, with the button names exactly as the screens show them.
 
@@ -14,7 +14,7 @@ This manual is for everyone who buys, receives, checks or pays for goods and ser
 - Each procedure says **who** may do it. If a button is missing for you, you do not have that right: ask your manager or the System administrator.
 - *What if* boxes after each procedure answer the usual problems.
 - Amounts and numbers given as examples are the starting values DigiTrans sets up. Your company may have changed them under **Settings** (Chapter 14, Appendix C).
-- Your company may not have every part of DigiTrans. With the Purchase desk alone, purchase ends at the approved order (Chapter 18).
+- Your company may not have every part of DigiTrans. With the Purchase desk alone, purchase runs from the request through the approved order to receiving the goods and giving them from store; supplier bills and payments are done outside DigiTrans (Chapter 18).
 
 **Finding your way on the screens**
 
@@ -388,7 +388,9 @@ A vendor is a **party** with the vendor role. One party can be both a customer a
 3. Choose the country first: it sets the dialling code and address format. Add phones and e-mails. Under **Contact people** add each person you deal with, what they deal with (sales, purchase, accounts, dispatch) and star the main one.
 4. Attach the documents: GST certificate (or no-GST declaration), PAN card and a cancelled cheque. PDF or JPEG, up to 5 MB each.
 5. Under **Bank accounts** add the vendor's account, typing the number twice, with the IFSC.
-6. Save. The GST number, PAN and the numbers on the documents are checked as you save. A party with the same GST number, PAN, phone, e-mail or name is shown to you: open that one instead unless it really is a separate business.
+6. Save. The GST number, PAN and the numbers on the documents are checked as you save. A party with the same GST number is always the same party: you are shown it, open that one. A match by PAN, phone, e-mail or name is shown too, unless both parties have their own, different GST numbers: one business with several GST registrations (one per state) is a separate party for each, and the save goes through with a note naming the parties that share the PAN, phone or e-mail.
+
+If the kind of business is not in the list, tap **Add a kind of business** under the box (if you may): type it, pick its group (blank puts it under **Our own**), and it is picked at once.
 
 Accounts sets payment days, TDS and the lower-deduction certificate. If a document is missing, tap **No document? Ask for a waiver** and say why; top management decides in Approvals.
 
@@ -908,7 +910,7 @@ Appendix D lists every register, the stock reports included.
 | 10.26 | Freight and charges | Charges added to the cost of goods: to stock and to expense |
 | 10.27 | Job work challans | Material with job workers against the due date |
 | 10.28 | Freight paid on arrival | Freight to transporters: LR, reverse-charge GST, TDS, how paid |
-| 10.29 | Quick purchases | Spot and emergency buys: what for, the vehicle, who bought it, the shop, the bill, late bills and reviews |
+| 10.29 | Quick purchases | Spot and emergency buys: what for, the asset repaired, who bought it, the shop, the bill, late bills and reviews |
 | 12.01 | Checks done | Every checklist filled, who, when and the result |
 | 12.02 | Related-party transactions | Purchases and payments with group companies and sister concerns |
 
@@ -1033,6 +1035,11 @@ Appendix C lists every setting that changes purchase, with its starting value an
 | handle our payment coming back from the bank? | **Payments made** › **Returned unpaid** | 11.4 |
 | record a vendor paying money back? | **Money back from vendors** › **Record a refund** | 11.4 |
 | print a purchase register? | **Registers**, pick it, set dates, **Find**, **Print** | 12 |
+| add a kind of business that is not in the list? | Party form › **Add a kind of business**, or **Parties** › **Kinds of business** | 5.1 |
+| enter a vendor with GST numbers in several states? | One party per GST number; they may share the PAN | 5.1 |
+| say which machine a quick repair was for? | Spot or emergency form › **Which asset needs the repair** | 17.2 |
+| buy something small as the owner or a senior manager? | **New spot purchase** › **Save it**: no approver needed | 17.12 |
+| filter items or stock by raw material, spares and so on? | **Items** or **Stock** › the **Item type** list | Appendix A |
 
 ## Chapter 16. What if…
 
@@ -1040,6 +1047,8 @@ Appendix C lists every setting that changes purchase, with its starting value an
 | --- | --- |
 | A button I need is missing | You do not have that right, or the step is not open yet (for example **Activate** on a contract you wrote). Ask your manager or the System administrator |
 | My request says it is a duplicate | It was asked for in the last 7 days or is already on order. Send anyway only if you need more |
+| A new vendor shares a PAN with one already there | If both have their own GST numbers it is another registration of the same business: it is saved, with a note naming the other parties (5.1) |
+| The spot form has no Approver box | You are at a level that needs no approver: **Save it** (17.12) |
 | My request is over the budget | **Go ahead** with a reason, or **Ask for it to be allowed**; the owner or GM decides |
 | My request was deferred or turned down | Read the notice: it gives the date or the reason |
 | The order says GST not yet checked by Accounts | Ask Accounts to check the item's tax on **Verify** (**Tax checked**) |
@@ -1049,7 +1058,7 @@ Appendix C lists every setting that changes purchase, with its starting value an
 | Quotes show no figures | They are sealed until the day after the reply-by date |
 | I cannot raise a spot or emergency buy | You are blocked by a late emergency bill until its review, or you have reached the number allowed in the period (17.1, 17.7) |
 | My draft order says the track is retired | Spot and emergency tracks are gone: pick Direct, Contract rate or RFQ, or use a spot or emergency buy (17.10) |
-| Receiving, bills or payments are missing for everyone | Your company has the Purchase desk product: those steps are done outside DigiTrans (18.1) |
+| Bills or payments are missing for everyone | Your company has the Purchase desk product: supplier bills and payments are done outside DigiTrans; receiving and giving from store are in it (18.1) |
 | An approved order must change | **Amend**: lower quantity or later date applies at once; more value or a new rate is approved again |
 | The rest of an order will not come | The Purchase head taps **Close short** |
 | The vendor promised a later date | It shows red as **Promised**; the order's own date and the late list stay as they were |
@@ -1109,11 +1118,15 @@ Both are refused when:
 ### 17.2 Ask for a spot purchase
 
 1. Tap **Spot or emergency buy**, then **New spot purchase**.
-2. Pick the **approver**. The list shows only people senior to you: your line manager comes first, then people of a higher authority level. You and the person entering it never appear.
-3. Pick **what it is for** (repair, gift, safety or other, as your company set them) and write **why** it cannot wait for a purchase order. Give the **vehicle number** if it is for a vehicle.
+2. Pick the **approver**. The list shows only people senior to you: your line manager comes first, then people of a higher authority level. You and the person entering it never appear. If you are at level 1 or 2 (the owner, the GM, a director and other senior managers, as Settings say), there is no approver box: the form says **No approver needed** (17.12).
+3. Pick **what it is for** (repair, gift, safety or other, as your company set them) and write **why** it cannot wait for a purchase order. For a **repair**, say **Which asset needs the repair** (required):
+   - when your company keeps a fixed asset register (module X2), pick it from the list of assets in use (tag and name), or tap **Scan the asset tag**;
+   - if it is not there, tap **Not in the register: say which** and write it, for example *Press 3 motor*;
+   - without a fixed asset register, write it in the box.
+   Other purposes ask for no asset.
 4. For each thing: pick the **item**, or **Not in the list: say what it is**, with its unit. Then the quantity and the rate you expect. Tap **Add a line** for more, **Remove the line** to take one out.
 5. For a thing not in the list that will be used for years, tick **It is equipment kept for years**. A spot purchase with such a line is refused: ask Purchase to buy it on an order.
-6. Tap **Ask for approval**. The approver is told and sees it under **To approve** and in **Approvals**.
+6. Tap **Ask for approval**. The approver is told and sees it under **To approve** and in **Approvals**, with the asset for a repair and the asset's other repairs of the last 90 days. (With no approver needed the button is **Save it**, and the purchase is approved at once.)
 7. When it is approved you are told. Buy it, keep the bill, then enter it (17.4).
 
 If the approver turns it down you are told why, and nothing more happens. While it waits, you can tap **Withdraw** and give a reason.
@@ -1121,10 +1134,10 @@ If the approver turns it down you are told why, and nothing more happens. While 
 ### 17.3 Record an emergency purchase
 
 1. Tap **Spot or emergency buy**, then **New emergency purchase**.
-2. Fill it in as for a spot purchase (17.2): approver, what it is for, why, the vehicle, the lines.
+2. Fill it in as for a spot purchase (17.2): approver, what it is for, why, the asset for a repair, the lines.
 3. If you entered it for a colleague who bought it, pick them under **Bought by**. They are the buyer and the one repaid; you are shown as **Entered by**.
 4. If an item the store keeps was bought, say why it was not taken from the store (not where it was needed, or the store could not be reached), with a note.
-5. Tap **Tell the approver**. The approver is told at once.
+5. Tap **Tell the approver**. The approver is told at once. (With no approver needed the button is **Save it**, and the emergency is confirmed as it is saved.)
 6. Enter the bill (17.4) within the hours set, 24 to start with. Every 15 minutes the app checks: with no bill after 20 hours, you and the approver are reminded.
 
 The approver later taps **Confirm** or **Turn down**. A turned-down emergency was still bought, so it is still recorded; Accounts decide whether you are repaid (17.6).
@@ -1173,12 +1186,14 @@ Accounts never record a purchase they bought or entered themselves.
 - An emergency bill entered after the hours set is marked **Bill late**. The approver and their line manager are told.
 - The buyer is then **blocked**: **New spot purchase** and **New emergency purchase** are missing until the review. The page says which purchase caused it.
 - A senior at level 1 or 2 (owner, GM, director, a department head, the Purchase head, the Accounts Manager) may tap **Lift the block** with a reason before the review. Nobody lifts their own block.
+- A buyer who needs no approver (17.12) is never blocked: a late bill is still marked late and the reviewers are told.
 
 ### 17.8 The review of every emergency
 
-1. The approver's line manager (else the Purchase head, else Purchase) opens it under **Reviews for me**, within 7 days (a setting).
-2. Write what happened and **what would prevent a repeat**. Optionally give an action to someone.
-3. Tap **Save the review**.
+1. The approver's line manager (else the Purchase head, else Purchase) opens it under **Reviews for me**, within 7 days (a setting). For a buyer who needs no approver, the Purchase head reviews it, else Accounts; never the buyer.
+2. For a repair, the reviewer sees the asset and its other repairs of the last 90 days (the same asset, or the same words however typed).
+3. Write what happened and **what would prevent a repeat**. Optionally give an action to someone.
+4. Tap **Save the review**.
 
 Each night the app tells the reviewer of reviews past their day (**Review overdue**).
 
@@ -1208,6 +1223,29 @@ Before quick purchases, spot and emergency buying were tracks of a purchase orde
 | All quick purchases | Purchase, owner, GM | Every one in the company |
 | Shops to register | Purchase, owner, GM | Shops used often enough to become vendors |
 
+### 17.12 Senior buyers need no approver
+
+The owner and senior managers have nobody senior to ask. A buyer at a level named in Settings (Settings › purchase › **Spot and emergency purchases: levels that need no approver**: L1,L2 to start with; *none* means everyone needs one) buys like this:
+
+- the form has no **Approver** box and says **No approver needed**;
+- the button is **Save it**: a spot purchase is approved, and an emergency confirmed, as it is saved, with no approval request;
+- the edit log says *No approver needed*;
+- every emergency is still reviewed after the bill: by the Purchase head, else by Accounts, never by the buyer;
+- a late bill is marked late and the reviewers are told, but nobody is blocked.
+
+The level counted is the buyer's, also when someone else enters an emergency for them. Everything else stays the same: the most it may cost, the limit per person, the repeat rule, what is refused, the bill, the store, Accounts and repaying.
+
+### 17.13 Repairs and the asset repaired
+
+A quick purchase for a **repair** names the asset repaired (17.2). This lets everyone see a machine or vehicle that keeps breaking down:
+
+- the approver's notice and approval card name the asset;
+- the approver and the reviewer see the asset's other repairs within 90 days (withdrawn and cancelled ones left out);
+- register 10.29 has a **Repaired** column and filter;
+- with fixed assets on, the asset's page lists its repairs bought as spot or emergency purchases.
+
+The old **vehicle number** box is gone: a repair of a vehicle names the vehicle as its asset.
+
 ### What if…
 
 - **"New spot purchase" is missing.** You are blocked: an emergency bill of yours was late and waits for its review (17.7).
@@ -1216,6 +1254,9 @@ Before quick purchases, spot and emergency buying were tracks of a purchase orde
 - **It costs more than the limit.** Ask Purchase to buy it on a purchase order (Chapter 2).
 - **The shop gave a bill without GST number.** Leave the GST number blank: the company pays the full amount and takes no input GST.
 - **Our company has only the Accounts product.** Only Accounts' step shows; the rest belongs to the Purchase desk (Chapter 18).
+- **The form has no Approver box.** You are at a level that needs no approver (17.12). Save it and it is approved at once.
+- **It asks which asset for a repair.** Every repair names the machine, vehicle or place repaired, so repeated repairs of the same thing are seen. Pick it, scan its tag, or write it.
+- **Where do I see an asset's repairs?** On the fixed asset's own page (Fixed assets, Accounts): the repairs bought as spot or emergency purchases are listed there. They are expenses: the asset's value does not change.
 
 ## Chapter 18. Products, parts, Add stock and downloads
 
@@ -1225,12 +1266,13 @@ DigiTrans is one product, sold in parts. Your company has one of these, and the 
 
 | Product | What it shows |
 | --- | --- |
-| Purchase desk | Requests, quotes, RFQs, rate contracts, purchase orders up to the approved order, vendors, spot and emergency buys, and their registers |
+| Purchase desk | Requests, quotes, RFQs, rate contracts, purchase orders, vendors, spot and emergency buys; then gate entry, Receive goods, inspection, return notes, the Stock list, Add stock and Give from store; and their registers |
 | Sales | Customers, orders, bills, collection, and stock to sell from |
 | Accounts | Books, bills, payments and returns, with direct sales bills |
 | Full system | Everything your company's modules allow |
 
-- With the **Purchase desk** alone, the work ends at the approved order. There is no gate, receiving, inspection, supplier bills, debit notes, freight, payments or stock in DigiTrans: Chapters 7 to 11 are done outside it.
+- With the **Purchase desk**, every business receives its raw materials, spares and stationery at the store and hands them out, so the desk runs from the request through the order to receiving the goods (Chapter 7), inspection (8.1) and giving them from store (1.4). Supplier bills, debit notes, freight, landed cost and payments (Chapters 9 to 11) are done outside DigiTrans.
+- The full store (places and put-away, batches, stock counts, pick lists, deliveries, reorder levels and storage conditions on the item) belongs to the **Stores** part, switched on when the company wants an inventory system.
 - A part can also be switched on or off alone (the product then shows as **Custom**). Parts are: Purchase desk, Receiving and quality, Supplier bills and payments, Stores, Stock on hand, Sales, Accounts, People, Work, Operations.
 - A part that is off hides its tiles, screens, registers, settings and the fields only it uses. Your books, the edit log and approvals carry on underneath. Nothing is deleted: when the part comes back, so do its records, as they were.
 - Only DigiTrans changes the product or a part, after the company's workflow is studied, as with modules. Your System administrator sees it on **Modules** › the Product card, without buttons.
@@ -1326,7 +1368,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 **Steps**
 
 1. **Which one.** Tap Spot or emergency buy. New spot purchase: a senior approves it before you buy. New emergency purchase: something needed now; you buy it and the senior you name is told at once and confirms it later. Each has a most it may cost, set by the company.
-2. **Ask.** Pick the approver (your line manager comes first), what it is for and why, and the vehicle number if it is for one. For each thing pick the item, or Not in the list: say what it is, with the unit; then the quantity and the rate you expect. Add a line for more. Tap Ask for approval (spot) or Tell the approver (emergency).
+2. **Ask.** Pick the approver (your line manager comes first; at L1 or L2 there is none: No approver needed), what it is for and why, and for a repair Which asset needs the repair (from the register, Scan the asset tag, or Not in the register: say which). For each thing pick the item, or Not in the list: say what it is, with the unit; then the quantity and the rate you expect. Add a line for more. Tap Ask for approval (spot) or Tell the approver (emergency); with no approver needed, Save it.
 3. **The bill.** Once a spot purchase is approved, or at once for an emergency, open it and fill The bill: their bill number and date, the shop, its phone and GST number, the rate before GST of each line, the GST on the bill and the bill total. Tap Photograph the bill, then Save the bill. An emergency's bill is due within the hours the company set (24 to start with).
 4. **The store records it.** The store opens Quick purchases to record and, for each thing, says how it went: issued to a person (it comes back), an employee asset in their name, or used up, with who holds it and any serial numbers. Tap Record in the store. Nothing goes into stock. Someone other than the buyer records it.
 5. **Accounts.** Accounts open Quick purchase bills, check the bill and tap Record the bill. Paid by the buyer: it is owed to them until Repay by bank or Repay with salary (added to the next payroll as Purchases repaid, outside the pay). Above an amount the company pays the shop directly from the account picked.
@@ -1351,6 +1393,8 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | Do not repay | A turned-down emergency the buyer paid for: Accounts may tap Do not repay and give the reason. Nothing is owed to the buyer any more, the entry is taken back from the expense and the input GST, and the buyer is told. Goods issued to a person are then not taken back into stock, and an employee asset it made costs the company nothing. Once reviewed it is closed. |
 | The bill is wrong | The store (before recording it) or Accounts (before recording the bill, even after the store has) may tap Send back to correct the bill and say what is wrong. It goes back to the buyer, who opens it, finds the bill filled in as before, corrects it and saves it again; the time of the first bill still counts for lateness. If the store had recorded it, that entry is undone and the store records it again. Nobody sends back their own purchase. |
 | Which tabs you see | Mine for your own; To approve when you are named approver; Reviews for me when an emergency waits for your review; Quick purchases to record for the store; Quick purchase bills for Accounts; All quick purchases and Shops to register for Purchase, the owner and the General Manager. |
+| No Approver box | At a level named in Settings (L1, L2 to start with) you need no approver: Save it, and a spot purchase is approved, an emergency confirmed, at once. The Purchase head (else Accounts) reviews each emergency; a late bill blocks nobody. |
+| Which asset needs the repair | Asked only for a repair, and required there. Pick an asset in use from the register (or Scan the asset tag), or Not in the register: say which and write it. The approver and reviewer see the asset's other repairs in the last 90 days. |
 | "New spot purchase" is missing | You are blocked: an emergency bill of yours was late and waits for its review. The page says which one. |
 | The register | Register 10.29 Quick purchases lists every one with its status, dated by the bill date, else the day it was entered. |
 | Settings that change this | Under Settings › purchase: Spot purchase: most it may cost; Emergency purchase: most it may cost; Accounts pays the shop directly above; how many one person may raise in the period, and the period; hours to enter the bill; days until it is reviewed; when a shop is flagged to become a vendor and the days counted; what they may be for and what is refused. |
@@ -1513,15 +1557,17 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 **Steps**
 
 1. **Start.** Tap Parties, then New. Say whether it is a customer, a vendor or both.
-2. **Enter the details.** Trade name (as they are known) and legal name (as on their GST or PAN; printed on documents), legal form, GST registration and number, PAN and their business.
+2. **Enter the details.** Trade name (as they are known) and legal name (as on their GST or PAN; printed on documents), legal form, GST registration and number, PAN and their kind of business. A kind not in the list can be added with Add a kind of business under the box.
 3. **Address and contacts.** Choose the country first: it sets the dialling code and address format. Add the party's own phones and emails. Under Contact people, add each person you deal with there: name, designation, what they deal with (sales, purchase, accounts, dispatch) and their mobile and email; star the main one. Documents sent by e-mail go first to the person who deals with them.
 4. **Attach the documents.** GST certificate (or no-GST declaration), PAN card and, for vendors, a cancelled cheque. PDF or photo, up to 5 MB each.
-5. **Save.** Duplicates are checked by GST number, PAN, phone and email. Then Accounts verifies it.
+5. **Save.** Duplicates are checked by GST number, PAN, phone and email. Only the GST number makes a party unique: another registration of the same business (another GST number, same PAN) is saved as its own party, with a note. Then Accounts verifies it.
 
 | What if… | What to do or know |
 |---|---|
 | The party has no PAN or another document | Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals. |
-| A party with the same details exists | Use that one, unless it really is a separate business. |
+| A party with the same details exists | Use that one, unless it really is a separate business. The same GST number is always refused. A match by PAN, phone or e-mail with a party that has another GST number, when the new party has a GST number too, is not a duplicate: it is saved, and (except for an individual or a proprietorship) a note names the parties it shares them with. If either party has no GST number, the match is a duplicate as before. |
+| One business with GST registrations in several states | Make one party for each GST number, each with its own address. They may share the PAN, phone and e-mail. Orders, bills and payments then go to the right registration. |
+| The kind of business is not in the list | Tap Add a kind of business under the box (Sales manager, System administrator, or anyone given the right): type the name and pick a group, or leave it blank for Our own. A name already there, however it is spelt in capitals, spaces or punctuation, is refused: pick that one. Parties › Kinds of business lists them all with how many parties have each; there you Rename, Move to another group, Stop using or Use again. The list is shared by all your group companies. |
 | Credit limit, payment days, TDS | These are set by Accounts. |
 | Group companies or branches should share one limit | Accounts makes one under Parties › Shared credit limits and adds the customers. Each order is checked against what all of them owe and have on order together, and against the customer’s own limit when it has one. |
 | I can change only the phones and emails | Your access allows saving contacts only. |
@@ -1566,7 +1612,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 **Steps**
 
 1. **Start.** Tap Item, then New.
-2. **Basic details.** Name, item code, category, stock unit and HSN/SAC code.
+2. **Basic details.** Name, item code, category, stock unit, HSN/SAC code and, for goods, the **Item type**: raw material, component, packing material, semi-finished, finished goods, repacked goods, kit, goods for resale, consumable, spare part, by-product or scrap. A service is always a service.
 3. **Other units.** Bought or sold in a bag, box or drum? Tap Add a unit, pick it and say how many of the stock unit it holds (1 BAG = 50 KGS). Then choose Buy in and Sell in.
 4. **Storage conditions.** Open Storage conditions to say how the goods are kept: the temperature and humidity range, the kind of place, hazard, odour, allergens and what to keep them away from. Putting them in the wrong place is then checked.
 5. **Details for its category.** If its category has details (such as the FSSAI category or halal), they show under the category. Those marked * must be filled in.
@@ -1590,6 +1636,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | Taking the list to Excel | Download for Excel (CSV) saves the items, with their GST, rate and stock you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language. |
 | Supplied by | The vendors linked to the item, first choice first, with their lead days and minimum order. People who look after vendors add a vendor from the list, move one up with the arrow or remove one, then tap Keep these vendors. When none is linked yet it says so. When your company orders only linked items, purchase orders for this item go only to these vendors. |
 | New batch | For an item kept by batch, New batch adds a batch to its opening stock: batch number, made on, expiry and quantity. |
+| Item type | Says what kind of goods the item is, so Items and Stock can be filtered by it (All types, Raw material, Spare part…). A save that does not send the type keeps the one it had. Items imported from Excel with the type blank are goods for resale. Goods made in production are kept apart in the stock ledger whatever their type. |
 
 ### GST rates
 
@@ -2259,9 +2306,10 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | What if… | What to do or know |
 |---|---|
 | Products and parts | The Product card at the top shows which product your company has (Purchase desk, Sales, Accounts or Full system) and the parts it holds; screens of a part that is off are not shown to anyone. Only DigiTrans changes it: tap a product, or switch single parts (then the product shows as Custom), write why, then Update. Your System administrator sees the card without buttons. |
-| What each product shows | Purchase desk: requests, quotes, orders up to the approved order, vendors and their registers. Sales: customers, orders, bills, collection and stock to sell from. Accounts: books, bills, payments and returns, with direct sales bills. Full system: everything your modules allow. A product only hides screens: your books, edit log and approvals carry on underneath, and a hidden part never stops people who still work in a part that is on. |
+| What each product shows | Purchase desk: requests, quotes, orders, vendors, receiving at the gate and the store, inspection, return notes, stock on hand, Add stock, Give from store, and their registers. Sales: customers, orders, bills, collection and stock to sell from. Accounts: books, bills, payments and returns, with direct sales bills. Full system: everything your modules allow. A product only hides screens: your books, edit log and approvals carry on underneath, and a hidden part never stops people who still work in a part that is on. |
 | Why you cannot change the parts | Your System administrator sees the Product card as text only. Only the DigiTrans account switches a product or a single part, after your workflow is studied, as with modules. |
 | Records of a part that is switched off | Nothing is deleted. The screens and their records are hidden while the part is off and come back, as they were, when it is switched on again. |
+| Business profile | The Business profile card names what your business is (for example Wholesale trading or a kind of manufacturing) and its group, in your language. A company may also have Other profiles beside the main one, shown as chips: a manufacturer with a trading unit and a shop. Only DigiTrans changes them, always with a reason: pick another profile and Change the profile, Add as another profile, Make it the main profile, or remove one with its cross. Use this profile's modules (or Use these profiles' modules) marks the modules such a business usually has as changes waiting below; DigiTrans checks them and taps Update. A profile itself switches no module. Branches share the company's profiles; each group company keeps its own. Your System administrator sees the card without buttons. |
 
 ### Import from Excel
 
@@ -2284,6 +2332,9 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | A party outside India | Fill Country (a code such as AE, or the name) and State or region outside India, with the postal code; State and PIN code are needed only in India. Give the mobile with its country code. |
 | Dates, phone numbers and codes in the file | The How to fill sheet gives each column's type: number, whole number, date, yes or no, or text with the most characters it takes. The rows to fill are text cells, so a PIN code, phone or account number keeps its leading zero; type dates as dd-mm-yyyy. A date Excel has turned into a date is read correctly whatever it shows. A value that does not fit its column is reported on its row and nothing of that row is saved. |
 | Purchase orders still open when starting | At go-live, the template Purchase orders still open brings the orders the old books had approved and not yet received in full: one row a line, rows with the same Order number make one order (later rows may leave the vendor and date blank). Already received is what came before go-live: it is in opening stock and its bill in opening dues, so only the rest is due. The orders are opened as approved, dated as in the old books, without asking for approval again; the old number is kept in the order's note. An order already received in full, or opened before, is refused. |
+| A kind of business not in the list | For someone who may add kinds of business, a party row with a kind not in the list is not refused: the check leaves it out and says which kinds will be added; importing adds each once under Our own (the same name in other capitals is the same kind). For others the row is refused. |
+| Several GST registrations of one business | Each GST number is its own row and its own party; rows may share the PAN, phone and e-mail. |
+| Item type in the Items format | Fill Item type with raw material, component, packing material and so on; blank means goods for resale. |
 
 ## Appendix B. What every status means
 
@@ -2540,6 +2591,7 @@ Settings are changed by the System administrator (or anyone given the right) on 
 | Purchase | Spot and emergency purchases: Accounts pays the shop directly above (₹) | ₹10,000 |  |
 | Purchase | Spot and emergency purchases: the period for the limit and for the same item (days) | 30 |  |
 | Purchase | Spot and emergency purchases: what is refused, use an expense claim (codes, comma-separated) | Fuel, EV charging |  |
+| Purchase | Spot and emergency purchases: levels that need no approver (comma-separated, e.g. L1,L2; none = everyone needs one) | L1, L2 |  |
 | Purchase | Spot and emergency purchases: what they may be for (codes, comma-separated) | Repair, Gift, Safety, Other |  |
 | Purchase | Spot purchase: most it may cost, with GST (₹) | ₹5,000 |  |
 | Purchase | Track a new order starts with | Direct | Direct / Contract rate / RFQ |
@@ -2713,7 +2765,7 @@ Registers are opened from **Registers**. Each one has filters (dates, vendor, de
 | 11.02 | Cheques returned | Returned cheques with the reason and the demand-notice date |
 | 11.03 | Advances and GST on advances | Advances received, GST paid on them and what is still to be set against bills |
 | 10.28 | Freight paid on arrival | Freight paid to transporters with the goods received: LR, GST under reverse charge, TDS and how it was paid |
-| 10.29 | Quick purchases | Spot and emergency purchases: what for, the vehicle, who bought it, the shop, the bill, late bills and reviews |
+| 10.29 | Quick purchases | Spot and emergency purchases: what for, the asset repaired (column and filter Repaired), who bought it, the shop, the bill, late bills and reviews |
 | 11.04 | Refund vouchers | Advances and receipts paid back, with the GST taken back (rule 51) |
 | 11.05 | Returned goods decisions | What happened to goods returned by customers: restocked, reworked, sent back to the supplier, sold as seconds or scrapped |
 | 12.01 | Checks done | Every checklist filled: event, document, who, when and the result |
@@ -3631,7 +3683,8 @@ Every purchase document is one record with lines under it. This appendix lists e
 | Approver's note | text |  | The approver's note |
 | What it is for | text | ✓ |  |
 | Why | text | ✓ | Why it could not wait for a purchase order |
-| Vehicle number | text |  | Vehicle number, when it is for a vehicle |
+| Asset | link |  | Link to the fixed asset repaired (with fixed assets on) |
+| Asset note | text |  | The asset repaired, in words, when it is not in the register |
 | Why it was not taken from the store | text |  | Not available where it is needed, The store could not be reached. Needed when the item is a stocked one |
 | Note on the stock reason | text |  |  |
 | Expected cost | number |  | What was expected to cost, with GST |

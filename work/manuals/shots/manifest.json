@@ -648,6 +648,7 @@
   "title": "Asking for a spot purchase",
   "legend": [
    "The approver: only people senior to you are offered, your line manager first.",
+   "For a repair: which asset needs it, from the register or in words.",
    "What it is for, and why it cannot wait for a purchase order.",
    "Each thing: an item from the list, or not in the list and what it is.",
    "The expected cost against the most a spot purchase may cost.",

@@ -8,9 +8,11 @@ module.exports = d => {
         ['Mine', 'Your own spot and emergency buys.'], ['Quick purchases to record', 'Bills in, waiting for the store to say where each thing went.']] },
     { id: 'qb-spot-form', who: 'store', anchor: 's-17-2', title: 'Asking for a spot purchase',
       act: async h => { await h.eval(() => qbNew('spot')); await h.wait(1500); await h.eval(() => { const s = document.getElementById('qn_appr'); if (s) { const o = [...s.options].find(x => /Mohan Das|Anil Kumar/.test(x.text)) || s.options[1]; if (o) { s.value = o.value; s.dispatchEvent(new Event('change')); } } });
-        await h.eval(() => { const s = document.getElementById('qn_kind'); if (s) { s.value = 'safety'; s.dispatchEvent(new Event('change')); } });
-        await h.fill('#qn_reason', 'Gloves for the loading crew; the store is out until Friday'); await h.fill('#qn_d0', 'Cut-resistant gloves'); await h.fill('#qn_q0', '6'); await h.fill('#qn_r0', '180'); },
-      hl: [['', 'The approver: only people senior to you are offered, your line manager first.', '#qn_appr'], ['', 'What it is for, and why it cannot wait for a purchase order.', '#qn_reason'],
+        await h.eval(() => { const s = document.getElementById('qn_kind'); if (s) { s.value = 'repair'; s.dispatchEvent(new Event('change')); } }); await h.wait(600);
+        await h.eval(() => { const s = document.getElementById('qn_asset'); if (s) { s.value = '_other'; s.dispatchEvent(new Event('change')); } }); await h.wait(600);
+        await h.fill('#qn_anote', 'Conveyor 2 drive motor');
+        await h.fill('#qn_reason', 'Conveyor belt torn; loading has stopped'); await h.fill('#qn_d0', 'Conveyor belt joint kit'); await h.fill('#qn_q0', '1'); await h.fill('#qn_r0', '1800'); },
+      hl: [['', 'The approver: only people senior to you are offered, your line manager first.', '#qn_appr'], ['', 'For a repair: which asset needs it, from the register or in words.', '#qn_anote'], ['', 'What it is for, and why it cannot wait for a purchase order.', '#qn_reason'],
         ['', 'Each thing: an item from the list, or not in the list and what it is.', '#qn_d0'], ['', 'The expected cost against the most a spot purchase may cost.', '#qn_tot'], ['', 'Ask for approval.', '#qn_send']] },
     { id: 'qb-emg-form', who: 'store', anchor: 's-17-3', title: 'Recording an emergency purchase on a phone', phone: true,
       act: async h => { await h.eval(() => qbNew('emergency')); await h.wait(1500); await h.eval(() => { const s = document.getElementById('qn_appr'); if (s) { const o = [...s.options].find(x => /Mohan Das|Anil Kumar/.test(x.text)) || s.options[1]; if (o) { s.value = o.value; s.dispatchEvent(new Event('change')); } } });
