@@ -474,8 +474,13 @@ function apiMe_(p, user) {
     stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), creditGroups: user.modules.X10 !== false && user.can('mdm.customer.view') && user.can('mdm.customer.credit.edit'), kinds: user.can('mdm.business_category.create') || user.can('mdm.business_category.edit'),   // Drop 17.8: Parties › Shared credit limits
    
     hist: typeof dtHistTablesFor_ === 'function' ? dtHistTablesFor_(user) : {},   // Drop 24: the record screens whose History button shows
+    may: dtMeRights_(user),   // Drop 24: rights the page checks before showing a button on a screen whose list sends no flag
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
 }
+/** Drop 24: the rights the page checks before drawing a button on a screen whose own answer carries no flag (the button crawl,
+ *  tests/sim/buttoncrawl.js, found these buttons refused). Only rights the person holds are sent. */
+var ME_RIGHTS_ = ['fin.voucher.create'];
+function dtMeRights_(user) { var out = {}; ME_RIGHTS_.forEach(function (r) { if (user.can(r)) out[r] = 1; }); return out; }
 /** Drop 7.2: unread critical stock notices (they blink). */
 function dtCritUnread_(user) { return dtMyNotices_(user).filter(function (n) { return !n.read_at && n.template === 'stock_critical'; }).length; }
 

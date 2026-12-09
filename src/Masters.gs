@@ -147,6 +147,7 @@ function apiPartyGet_(p, user) {
     out.party.banks = dtBanksOut_(pt.id, user); out.party.returnedReason = pt.verification === 'returned' ? pt.returned_reason || '' : ''; out.party.history = dtVerifyHistory_(pt.id);
     out.party.canBanks = user.can('mdm.party.edit'); out.party.checklist = Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist');
   }
+  out.party.archiveWhy = pt._archived ? '' : ARCHIVE_UNITS['mdm.party'].ready(pt);   // Drop 24: why Move to archive would be refused (the server's own check)
   return out;
 }
 
@@ -613,6 +614,7 @@ function apiItemGet_(p, user) {
   out.item = dtPick_(i, ['id', 'version', 'code', 'name', 'description', 'kind', 'item_type', 'item_category_id', 'base_uom', 'sales_uom', 'hsn_sac', 'tax_code_id',
     'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'floor_price', 'barcode', 'other_barcodes', 'status', 'packaging_form', 'qty_tolerance_pct', 'last_purchase_rate', 'purchase_rate']);
   out.item.inspection_required = dtBool_(i.inspection_required);
+  out.item.archiveWhy = i._archived ? '' : ARCHIVE_UNITS['mdm.item'].ready(i);   // Drop 24: why Move to archive would be refused (the server's own check)
   ['is_critical', 'coa_required', 'lab_testable'].forEach(function (k) { out.item[k] = dtBool_(i[k]); });
   ['safety_stock', 'max_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status', 'shelf_life_days', 'retest_interval_days', 'warranty_months', 'pick_rule'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
   out.item.tracking = i.tracking || 'none';

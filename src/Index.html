@@ -1489,7 +1489,7 @@ PAGES.partyForm = function () {
   html += '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' +
     (isNew ? (can.create ? '<button class="btn grow" onclick="saveParty()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '')
       : (!ro || !cro || can.credit || can.vendorAccounts ? '<button class="btn grow" onclick="saveParty()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '')) + '</div>' +
-    (!isNew && can.party ? archButton('mdm.party', x.id, (x.isCustomer && x.customer && x.customer.status === 'active') || (x.isVendor && x.vendor && x.vendor.status === 'active') ? T('msg.arch_party_active', 'Set the customer and vendor status to inactive first') : '') : '') + '</main>';
+    (!isNew && can.party ? archButton('mdm.party', x.id, (x.isCustomer && x.customer && x.customer.status === 'active') || (x.isVendor && x.vendor && x.vendor.status === 'active') ? T('msg.arch_party_active', 'Set the customer and vendor status to inactive first') : x.archiveWhy || '') : '') + '</main>';
   $('#app').innerHTML = html;
   S.pfDocs = S.pfDocs || {};
   if (isNew) drawPartyDocs(); else if (!S.pdocs || S.pdocsFor !== x.id) { S.pdocsFor = x.id; S.pdocs = null; loadPartyDocs(); } else drawPartyDocs();
@@ -1551,7 +1551,7 @@ PAGES.items = function () {
 };
 /* Drop 19.25: change selling prices together (Standard list), with a preview */
 function rpButton() { quietCall('items.reprice', { probe: true }, function (d) { S.rpLk = d; if ($('#irp')) $('#irp').innerHTML = '<button class="btn ghost" onclick="rpOpen()">' + ms('sell') + esc(T('rp.title', 'Change prices')) + '</button>'; }); }
-function rpOpen() { var d = S.rpLk || {}; openModal(T('rp.title', 'Change prices'), 'sell', sel('rp_cat', T('field.category_name', 'Category'), [['', T('rp.all', 'Every category')]].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), '', 'categoryId') + '<div class="form2">' + fld('rp_pct', T('rp.pct', 'Up or down by %'), '', ' inputmode="decimal" placeholder="5 or -5"', 'pct') + sel('rp_rnd', T('rp.round', 'Round to'), [['1', '₹1'], ['5', '₹5'], ['10', '₹10'], ['0.01', '₹0.01']], '1', 'roundTo') + '</div><button class="btn ghost" onclick="rpGo(false)">' + ms('visibility') + esc(T('rp.preview', 'See the new prices')) + '</button><div id="rp_out"></div>'); }
+function rpOpen() { var d = S.rpLk || {}; openModal(T('rp.title', 'Change prices'), 'sell', sel('rp_cat', T('field.category_name', 'Category'), [['', T('rp.all', 'Every category')]].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), '', 'categoryId') + '<div class="form2">' + fld('rp_pct', T('rp.pct', 'Up or down by %'), '', ' inputmode="decimal" placeholder="5 or -5"', 'pct') + sel('rp_rnd', T('rp.round', 'Round to'), [['1', '₹1'], ['5', '₹5'], ['10', '₹10'], ['0.01', '₹0.01']], '1', 'roundTo') + '</div><button class="btn ghost" data-needs="rp_pct" onclick="rpGo(false)">' + ms('visibility') + esc(T('rp.preview', 'See the new prices')) + '</button><div id="rp_out"></div>'); needsArm(); }
 function rpGo(apply) { call('items.reprice', { categoryId: v('rp_cat'), pct: v('rp_pct'), roundTo: v('rp_rnd'), apply: apply }, function (d) {
   if (apply) { closeModal(); loadItems(); toast(T('msg.saved', 'Saved') + ' · ' + d.changed, 'sell'); return; }
   var ch = d.rows.filter(function (r) { return !r.why; }), left = d.rows.filter(function (r) { return r.why; });
@@ -1619,9 +1619,9 @@ PAGES.itemForm = function () {
         fld('t_sqty', T('field.lab_sample_qty', 'Sample to draw for the lab'), i.lab_sample_qty, ro, 'lab_sample_qty') +
         (!isNew ? '<button class="btn ghost" onclick="openChecklists(\'' + i.id + '\')">' + ms('checklist') + esc(T('field.checklist', 'Checklist')) + (i.checklists && i.checklists.receiving ? ' ✓' : '') + (i.checklists && i.checklists.lab ? ' · ' + esc(opt('lab')) + ' ✓' : '') + '</button>' : '') : '') + '</details>' : '') +
     '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' +
-    (!i.archived && (isNew || d.canEdit || d.canTax || d.canPrice) ? '<button class="btn grow" onclick="saveItem()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' +
+    (!i.archived && (isNew || d.canEdit || d.canTax) ? '<button class="btn grow" onclick="saveItem()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' +
     (!isNew && !i.archived && d.canEdit ? '<button class="btn ghost" onclick="itCopy()">' + ms('content_copy') + esc(T('it.copy', 'Copy as a new item')) + '</button>' : '') +
-    (!isNew && !i.archived && d.canEdit ? archButton('mdm.item', i.id, i.status === 'active' ? T('msg.arch_item_active', 'Set the item to inactive first') : '') : '') + '</div>' +
+    (!isNew && !i.archived && d.canEdit ? archButton('mdm.item', i.id, i.status === 'active' ? T('msg.arch_item_active', 'Set the item to inactive first') : i.archiveWhy || '') : '') + '</div>' +
     (!isNew && i.usedIn && i.usedIn.length && partOn('ops') ? itemUsedIn(i) : '') +
     (!isNew && !i.archived && i.suppliers && (i.suppliers.length || d.canLinkVendors) && partOn('desk') ? itemSuppliers(d) : '') +
     (!isNew && !i.archived && d.stockOn && i.is_stocked && (partOn('stores') || partOn('onhand')) ? '<div class="card"><b class="row">' + ms('warehouse') + esc(I('stock').caption) + ': ' + i.onHand + ' ' + esc(i.base_uom) + '</b>' +
@@ -3801,7 +3801,7 @@ function drawLab() {
       (s.status === 'to_collect' && d.canCollect ? '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.qty', 'Quantity')) + '<input id="sq' + i + '" value="' + esc(s.qty) + '"></label><label>' + esc(T('field.method_short', 'Method')) + '<input id="sm' + i + '"></label>' +
         '<label>' + esc(T('field.seal_no', 'Seal number')) + ' *<input id="ss' + i + '" data-f="seal_no"></label><label>' + esc(T('field.witness', 'Witness')) + '<input id="sw' + i + '"></label></div>' +
         '<button class="btn" onclick="labCollect(' + i + ')">' + ms('send') + esc(T('action.collect_sample', 'Sample drawn and sent')) + '</button>' : '') +
-      (s.status !== 'to_collect' ? '<button class="btn ghost" onclick="labNote(\'' + s.id + '\')">' + ms('print') + esc(T('field.dispatch_note', 'Dispatch note')) + '</button>' : '') +
+      (s.status !== 'to_collect' && (d.canCollect || d.canReport) ? '<button class="btn ghost" onclick="labNote(\'' + s.id + '\')">' + ms('print') + esc(T('field.dispatch_note', 'Dispatch note')) + '</button>' : '') +
       (d.canOverride && s.status === 'to_collect' ? '<button class="btn ghost" onclick="labOverride(\'' + s.id + '\',null,\'skip\')">' + ms('do_not_disturb_on') + esc(T('action.skip_sample', 'Skip this sample')) + '</button>' : '') +
       (d.canOverride || d.canReport ? '<button class="btn ghost" onclick="labCancel(\'' + s.id + '\')">' + ms('cancel') + esc(T('field.sample_lost', 'Damaged or lost')) + '</button>' : '') + '</div>';
   }).join('') : emptyCard('task_alt', 'msg.nothing_waiting', 'Nothing waiting'));
@@ -7149,7 +7149,7 @@ function drawEmployeeForm() {
       '<label class="f">' + esc(T('field.probation_ends', 'Probation ends')) + '<output id="ef_probend" style="display:block;min-height:44px;padding:10px 0;font-weight:600">' + (e.probationEnd ? fdate(e.probationEnd).split(',')[0] : '—') + '</output></label>' +
       dateFld('ef_fte', T('field.fixed_term_end', 'Fixed term ends'), e.fixedTermEnd, 'fixed_term_end_date', ro) + fld('ef_notice', T('field.notice_days', 'Notice period (days)'), e.noticeDays, ' inputmode="numeric"' + ro, 'notice_period_days') +
       fld('ef_phone', T('field.mobile', 'Mobile'), e.phone, ' inputmode="tel"' + ro, 'phone') + fld('ef_wemail', T('field.work_email', 'Work email'), e.workEmail, ' inputmode="email"' + ro, 'work_email') + '</div></div>' +
-    empAttCard(e, L, ro) + (e.id && !isNew ? '<div class="card"><div class="row"><b class="grow">' + ms('event_busy', 'font-size:20px') + ' ' + esc(lT('team_leave', 'Leave')) + '</b><button class="btn ghost" onclick="lvEmp(\'' + e.id + '\')">' + ms('account_balance_wallet') + esc(lT('balances_all', 'Balances')) + '</button></div></div>' : '') +
+    empAttCard(e, L, ro) + (e.id && !isNew && e.canLeave ? '<div class="card"><div class="row"><b class="grow">' + ms('event_busy', 'font-size:20px') + ' ' + esc(lT('team_leave', 'Leave')) + '</b><button class="btn ghost" onclick="lvEmp(\'' + e.id + '\')">' + ms('account_balance_wallet') + esc(lT('balances_all', 'Balances')) + '</button></div></div>' : '') +
     (e.id && !isNew ? empPayCard(e, can) : '') +
     '<div class="card"><b>' + ms('person', 'font-size:20px') + ' ' + esc(T('field.personal', 'Personal details')) + '</b>' + personalFields('ef', e, ch, false) + '</div>' +
     '<div class="card"><b>' + ms('account_balance', 'font-size:20px') + ' ' + esc(T('field.statutory', 'Identity and bank')) + '</b>' + (e.revealed || isNew ? '' : '<span class="muted">' + esc(T('msg.masked', 'Shown masked; type a new value to replace one')) + '</span>') + '<div class="form2">' +
@@ -8736,18 +8736,18 @@ function attMarkForm() {
 function attMarkGo() { var d = S.attDayD; call('att.mark', { employeeId: d.employee.id, date: d.date, status: v('am_status'), in: v('am_in'), out: v('am_out'), reason: v('am_reason') }, function () { closeModal(); toast(T('msg.saved', 'Saved')); attTeamLoad(); }); }
 
 /* ================= Team attendance: today, requests, register, roster ================= */
-PAGES.teamAttendance = function () { S.tmTab = S.tmTab || 'board'; S.tmDate = S.tmDate || today(); S.tmMonth = S.tmMonth || today().slice(0, 7); attTeamLoad(); };
+PAGES.teamAttendance = function () { S.tmTab = S.tmTab || 'board'; if (S.tmTabs && !S.tmTabs[S.tmTab]) S.tmTab = 'requests'; S.tmDate = S.tmDate || today(); S.tmMonth = S.tmMonth || today().slice(0, 7); attTeamLoad(); };
 function attTeamLoad() {
   var t = S.tmTab;
-  if (t === 'board') call('att.team', { date: S.tmDate }, function (d) { S.tm = Object.assign(S.tm || {}, d); drawTeam(); }, function (e) { S.tm = { people: [], counts: {}, waiting: 0 }; S.tmTab = 'requests'; attTeamLoad(); });
-  else if (t === 'requests') call('att.requests', {}, function (d) { S.tmReq = d; S.tm = S.tm || {}; S.tm.reasons = d.reasons; drawTeam(); });
+  if (t === 'board') call('att.team', { date: S.tmDate }, function (d) { S.tm = Object.assign(S.tm || {}, d); S.tmTabs = d.tabs; drawTeam(); }, function (e) { S.tm = { people: [], counts: {}, waiting: 0 }; S.tmTab = 'requests'; attTeamLoad(); });
+  else if (t === 'requests') call('att.requests', {}, function (d) { S.tmReq = d; S.tm = S.tm || {}; S.tm.reasons = d.reasons; S.tmTabs = d.tabs; drawTeam(); });
   else if (t === 'leave') call('leave.team', { month: S.tmMonth }, function (d) { S.tmLv = d; S.tm = S.tm || {}; S.tm.leaveWaiting = d.waiting.length; drawTeam(); });
   else if (t === 'register') call('att.register', { month: S.tmMonth }, function (d) { S.tmReg = d; drawTeam(); });
   else call('att.roster', { month: S.tmMonth }, function (d) { S.tmRos = d; S.tmRosEd = {}; drawTeam(); });
 }
 function tmTab(t) { S.tmTab = t; attTeamLoad(); }
 function drawTeam() {
-  var tabs = [['board', 'today', aT('board', 'Today')], ['requests', 'pending_actions', aT('requests', 'Requests')], ['leave', 'event_busy', lT('team_leave', 'Leave')], ['register', 'table_view', aT('register', 'Register')], ['roster', 'calendar_view_month', aT('roster', 'Roster')]];
+  var tabs = [['board', 'today', aT('board', 'Today')], ['requests', 'pending_actions', aT('requests', 'Requests')], ['leave', 'event_busy', lT('team_leave', 'Leave')], ['register', 'table_view', aT('register', 'Register')], ['roster', 'calendar_view_month', aT('roster', 'Roster')]].filter(function (t) { return !S.tmTabs || S.tmTabs[t[0]]; });   // Drop 24: only tabs with someone in them
   var html = bar(I('team_attendance').caption, 'groups', true) + '<main><div class="row" style="flex-wrap:wrap">' + tabs.map(function (t) {
     return '<button class="btn tabbtn ' + (S.tmTab === t[0] ? '' : 'ghost') + '" onclick="tmTab(\'' + t[0] + '\')">' + ms(t[1]) + esc(t[2]) + (t[0] === 'requests' && S.tm && S.tm.waiting ? ' <span class="chip crit">' + S.tm.waiting + '</span>' : '') + (t[0] === 'leave' && S.tm && S.tm.leaveWaiting ? ' <span class="chip crit">' + S.tm.leaveWaiting + '</span>' : '') + '</button>'; }).join('') + '</div>';
   if (S.tmTab === 'board') html += drawTeamBoard();
@@ -9101,7 +9101,7 @@ function prTab(t) { S.prTab = t; S.prRun = null; payLoad(); }
 function drawPayroll() {
   var d = S.pr || { can: {} }, html = bar(I('payroll').caption, 'payments', true) + '<main>';
   if (S.prRun) { $('#app').innerHTML = html + drawPayRun() + '</main>'; return; }
-  var tabs = [['runs', 'payments', pT('runs', 'Payroll runs')], ['loans', 'savings', pT('loans', 'Loans and advances')], ['tax', 'receipt_long', pT('tax_declaration', 'Tax declaration')]];
+  var tabs = [['runs', 'payments', pT('runs', 'Payroll runs')], ['loans', 'savings', pT('loans', 'Loans and advances')], ['tax', 'receipt_long', pT('tax_declaration', 'Tax declaration')]].filter(function (t) { return t[0] !== 'tax' || d.can.taxList; });   // Drop 24: the declarations list is for those who check them
   html += '<div class="row" role="tablist">' + tabs.map(function (t) { return '<button role="tab" aria-selected="' + (S.prTab === t[0]) + '" class="btn grow ' + (S.prTab === t[0] ? '' : 'ghost') + '" onclick="prTab(\'' + t[0] + '\')">' + ms(t[1]) + esc(t[2]) + '</button>'; }).join('') + '</div>';
   if (S.prTab === 'runs') {
     if (d.salariesWaiting) html += '<div class="banner">' + ms('pending_actions') + '<span class="grow">' + esc(d.salariesWaiting + ' ' + T('msg.salaries_waiting', 'salary change(s) wait for your approval: open the employee, Pay › Salary.')) + '</span><button class="mini" onclick="go(\'employees\')">' + ms('badge') + esc(I('employees').caption) + '</button></div>';
@@ -10541,7 +10541,7 @@ function drawVoucherList() {
   var bills = S.vlKind === 'expense_bill';
   $('#app').innerHTML = bar(bills ? I('expense_bills').caption : I('vouchers').caption, bills ? 'request_page' : 'receipt', true) + '<main>' +
     '<div class="chips" role="group">' + ['', 'draft', 'awaiting_approval', 'posted', 'cancelled'].map(function (f) { return '<button class="' + (S.vlF === f ? 'on' : '') + '" onclick="S.vlF=\'' + f + '\';vlLoad()">' + esc(f ? stText(f) : T('filter.all', 'All')) + '</button>'; }).join('') + '</div>' +
-    '<button class="btn" onclick="' + (bills ? 'vNew(\'expense_bill\')' : 'vPickKind()') + '">' + ms('add_circle') + esc(bills ? acT('new_bill', 'New expense bill') : acT('new_voucher', 'New voucher')) + '</button>' +
+    ((S.me.may || {})['fin.voucher.create'] ? '<button class="btn" onclick="' + (bills ? 'vNew(\'expense_bill\')' : 'vPickKind()') + '">' + ms('add_circle') + esc(bills ? acT('new_bill', 'New expense bill') : acT('new_voucher', 'New voucher')) + '</button>' : '') +   // Drop 24: only for those who enter them (the owner may only post)
     '<div class="card list">' + (S.vl.length ? S.vl.map(function (x) {
       return rowBtn('vOpen(\'' + x.id + '\')', bills ? 'request_page' : 'receipt', '#EEF2F8', '#1D4E89', '<b>' + esc(x.no) + '</b> · ' + esc(bills ? x.party : opt(x.kind)) + '<br><span class="muted">' + fdate(x.date) + (x.billNo ? ' · ' + esc(x.billNo) : '') + ' · ' + esc(x.narration || '') + '</span><br>' + stChip(x.status), '<b>' + money(x.total) + '</b>');
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';

@@ -411,7 +411,7 @@ function apiPayHome_(p, user) {
   var waitSal = user.can('hr.salary_structure.approve') ? Store.find('hr.salary_structure', function (s) { return s.status === 'pending' && s.entered_by !== user.id; }).length : 0;
   return { runs: runs.map(dtPayRunOut_), suggest: runs.some(function (r) { return String(r.period) === last && r.status !== 'cancelled'; }) ? today.slice(0, 7) : last,
     can: { calc: user.can('hr.payroll_run.create'), approve: user.can('hr.payroll_run.approve'), authorise: user.can('hr.payroll_run.authorise'), post: user.can('hr.payroll_run.post'),
-      salary: user.can('hr.salary_structure.create') || user.can('hr.salary_structure.edit'), salaryApprove: user.can('hr.salary_structure.approve') }, salariesWaiting: waitSal };
+      salary: user.can('hr.salary_structure.create') || user.can('hr.salary_structure.edit'), salaryApprove: user.can('hr.salary_structure.approve'), taxList: user.can('hr.tax_declaration.verify') }, salariesWaiting: waitSal };
 }
 function dtPayAttByEmp_(range) {
   var by = {};

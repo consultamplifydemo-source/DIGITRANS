@@ -421,6 +421,7 @@ function apiEmployeeGet_(p, user) {
   var out = dtEmpOut_(e, user, !!(me && me.id === e.id));
   if (!out.access && e.status !== 'exited' && user.can('mdm.employee.access')) { var sm = dtSameSignIn_(user, e); out.linkable = dtUnlinkedUsers_(user).map(function (x) { x.same = !!(sm && sm.id === x.id); return x; }).sort(function (a, b) { return (b.same ? 1 : 0) - (a.same ? 1 : 0); }); }   // Drop 19.73
   if (!user.can('mdm.employee.view')) { out.pan = ''; out.aadhaar = ''; out.bank = ''; out.dob = ''; out.uan = ''; out.esic = ''; out.ifsc = ''; out.address = null; out.nominees = []; out.changes = []; out.teamView = true; }
+  out.canLeave = user.can('hr.leave_ledger.view') || user.can('hr.leave_ledger.adjust');   // Drop 24: the Leave card's Balances (leave.employee's rights)
   return { employee: out, lookups: user.can('mdm.employee.view') ? apiHrLookups_({}, user) : null };
 }
 

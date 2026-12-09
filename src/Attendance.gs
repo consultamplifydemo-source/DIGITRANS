@@ -481,6 +481,13 @@ function dtAttScope_(user) {
   return Store.find('mdm.employee', function (e) { return dtActiveEmp_(e) && (all || under[e.position_id]); }).sort(function (a, b) { return dtEmpName_(a) < dtEmpName_(b) ? -1 : 1; });
 }
 function dtHasTeam_(user) { return user.can('hr.attendance.view') || dtAttScope_(user).length > 0 || dtAttWaiting_(user).length > 0 || (typeof dtLeaveWaiting_ === 'function' && dtLeaveWaiting_(user).length > 0); }
+/** Drop 24: which Team attendance tabs can show anything for this person (the others refuse, so the page hides them). */
+function dtTeamTabs_(user, scope) {
+  scope = scope || dtAttScope_(user);
+  var lv = typeof dtLeaveWaiting_ === 'function' ? dtLeaveWaiting_(user).length : 0, att = dtAttWaiting_(user).length;
+  return { board: !!(scope.length || att || lv), requests: true, leave: !!(scope.length || lv), register: scope.length > 0,
+    roster: scope.some(function (e) { return (e.attendance_mode || 'fixed_site') !== 'not_tracked' && dtCanRoster_(user, e); }) };
+}
 function dtAttWaiting_(user) { return Store.find('hr.attendance_request', function (r) { return r.status === 'pending' && String(r.approver_ids || '').split(',').indexOf(user.id) >= 0; }); }
 function dtCanRoster_(user, emp) { if (user.can('hr.roster.edit')) return true; var me = dtEmpOf_(user); return !!(me && dtUnder_(me.position_id)[emp.position_id]); }
 function apiAttTeam_(p, user) {
@@ -495,7 +502,7 @@ function apiAttTeam_(p, user) {
       rec: dtAttRowOut_(r), canRoster: dtCanRoster_(user, e) };
   });
   var counts = {}; people.forEach(function (x) { counts[x.state] = (counts[x.state] || 0) + 1; counts.late = (counts.late || 0) + (x.rec && x.rec.late > 0 ? 1 : 0); });
-  return { date: day, people: people, counts: counts, waiting: dtAttWaiting_(user).length, leaveWaiting: typeof dtLeaveWaiting_ === 'function' ? dtLeaveWaiting_(user).length : 0, canVoid: user.can('hr.attendance.void'), canMark: user.can('hr.attendance.create'), all: user.can('hr.attendance.view') };
+  return { date: day, people: people, counts: counts, waiting: dtAttWaiting_(user).length, leaveWaiting: typeof dtLeaveWaiting_ === 'function' ? dtLeaveWaiting_(user).length : 0, canVoid: user.can('hr.attendance.void'), canMark: user.can('hr.attendance.create'), all: user.can('hr.attendance.view'), tabs: dtTeamTabs_(user, scope) };
 }
 var ATT_LETTER_ = { present: 'P', half_day: 'HD', absent: 'A', leave: 'L', holiday: 'H', weekly_off: 'WO', on_duty: 'OD', wfh: 'WFH' };
 function apiAttRegister_(p, user) {
@@ -528,7 +535,7 @@ function apiAttRequests_(p, user) {
     .sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); }).slice(0, 60).map(dtAttReqOut_);
   var open = Store.find('hr.attendance_request', function (r) { return scope[r.employee_id] && r.status === 'pending' && String(r.approver_ids || '').split(',').indexOf(user.id) < 0; }).map(dtAttReqOut_);
   var reasons = Store.find('mdm.reason_code', function (r) { return r.kind === 'regularisation' && dtBool_(r.active); }).map(function (r) { return { id: r.id, label: r.label }; });
-  return { waiting: mine, others: open, recent: recent, reasons: reasons };
+  return { waiting: mine, others: open, recent: recent, reasons: reasons, tabs: dtTeamTabs_(user) };
 }
 
 /* ---------------------------------------------------------------- roster */
