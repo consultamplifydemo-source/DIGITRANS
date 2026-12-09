@@ -13,4 +13,19 @@ check('rfq.list is refused', !api('rfq.list', {}, sk).ok && code('rfq.list') ===
 check('contracts.list is refused', !api('contracts.list', {}, sk).ok && code('contracts.list') === 'no_access', api('contracts.list', {}, sk));
 check('gate.expected works', api('gate.expected', {}, sk).ok, api('gate.expected', {}, sk));
 check('purchase executive still sees RFQs', pT.indexOf('rfq') >= 0 && api('rfq.list', {}, px).ok, pT);
+// An install from before still holds the old rights on the storekeeper role: setupAll takes them away and keeps the gate.
+const skRole = Store.find('mdm.role', x => x.code === 'STOREKEEPER')[0];
+const pid = c => Store.find('mdm.permission', x => x.code === c)[0].id;
+const holds = c => Store.find('mdm.role_permission', x => x.role_id === skRole.id && x.permission_id === pid(c)).length > 0;
+const old = ['purchase.rfq.view', 'purchase.vendor_contract.view', 'purchase.rate_contract_line.view'];
+old.forEach(c => { if (!holds(c)) Store.apply('mdm.role_permission', [{ id: Utilities.getUuid(), company_id: skRole.company_id, role_id: skRole.id, permission_id: pid(c), version: 1, created_at: new Date(), updated_at: new Date(), tx_id: '' }], []); });
+Store.apply('mdm.role_permission', [], Store.find('mdm.role_permission', x => x.role_id === skRole.id && x.permission_id === pid('purchase.gate_entry.view')).map(x => ({ id: x.id, row: Object.assign({}, x, { deleted_at: new Date() }) })));
+check('set-up: the old rights are back, the gate right gone', old.every(holds) && !holds('purchase.gate_entry.view'));
+setupAll();
+check('after setupAll the old rights are gone', !old.some(holds), old.map(holds));
+check('after setupAll the gate right is back', holds('purchase.gate_entry.view'));
+const sT2 = tiles(sk);
+check('after setupAll: no rfq or contracts tile, the gate tile stays', sT2.indexOf('rfq') < 0 && sT2.indexOf('contracts') < 0 && sT2.indexOf('gate') >= 0, sT2);
+check('after setupAll: rfq.list and contracts.list refused', !api('rfq.list', {}, sk).ok && !api('contracts.list', {}, sk).ok);
+check('after setupAll: gate.expected works', api('gate.expected', {}, sk).ok);
 done();
