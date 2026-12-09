@@ -79,22 +79,34 @@ check('the sealed quote\'s figures are in no line', !JSON.stringify(hq).includes
 
 // ---- fix round 1: the edit log is read newest first, each row once, and only as far back as the record goes
 const auditRows = () => { let n = 0; Store._years('wf.audit_log').forEach(sh => { n += Math.max(0, sh.getLastRow() - 1); }); return n; };
+// rows: whole rows fetched below the header (reads of 3 or more columns, or a whole tab); spyLog.cells: every cell fetched below the
+// header (the record_id column scans too); spyLog.calls: getRange calls on the edit-log tabs
 const spyLog = fn => {
-  Store._memo = {}; Store._known = {}; let rows = 0; const sheets = Store._years('wf.audit_log'), orig = sheets.map(sh => sh.getRange);
-  const dr = global.dtReadTab_; global.dtReadTab_ = function (sh) { if (sheets.indexOf(sh) >= 0) rows += Math.max(0, sh.getLastRow() - 1); return dr.apply(null, arguments); };
-  sheets.forEach((sh, i) => { sh.getRange = function (r, c, nr) { if (typeof r === 'number' && r >= 2) rows += nr || 1; return orig[i].apply(sh, arguments); }; });
+  Store._memo = {}; Store._known = {}; let rows = 0, cells = 0, calls = 0; const sheets = Store._years('wf.audit_log'), orig = sheets.map(sh => sh.getRange);
+  const dr = global.dtReadTab_; global.dtReadTab_ = function (sh) { if (sheets.indexOf(sh) >= 0) { const n = Math.max(0, sh.getLastRow() - 1); rows += n; cells += n * sh.getLastColumn(); } return dr.apply(null, arguments); };
+  sheets.forEach((sh, i) => { sh.getRange = function (r, c, nr, nc) { calls++; if (typeof r === 'number') { nr = nr || 1; nc = nc || 1; const n = r + nr - Math.max(r, 2); if (n > 0) { cells += n * nc; if (nc >= 3) rows += n; } } return orig[i].apply(sh, arguments); }; });
   try { fn(); } finally { sheets.forEach((sh, i) => { sh.getRange = orig[i]; }); global.dtReadTab_ = dr; }
+  spyLog.cells = cells; spyLog.calls = calls;
   return rows;
+};
+// the edit-log rows of a purchase order, its lines, its approval requests and their steps (what History asks for)
+const poLogRows = id => {
+  const ids = { [id]: 1 }; Store.all('purchase.po_line', true).forEach(l => { if (l.purchase_order_id === id) ids[l.id] = 1; });
+  const reqs = Store.withArchive(() => Store.find('wf.approval_request', q => q.source_id === id)).map(q => q.id); reqs.forEach(q => { ids[q] = 1; });
+  Store.withArchive(() => Store.find('wf.approval_step', s => reqs.indexOf(s.approval_request_id) >= 0)).forEach(s => { ids[s.id] = 1; });
+  let n = 0; Store._years('wf.audit_log').forEach(sh => { const h = sh.data[0], ri = h.indexOf('record_id'); sh.data.forEach((r, i) => { if (i && r && ids[r[ri]]) n++; }); }); return n;
 };
 const total = auditRows();
 const once = spyLog(() => ok(api('history.get', { table: 'purchase.purchase_order', id: po.id }, pm), 'history again'));
 check('each edit-log row is fetched at most once', once > 0 && once <= total, [once, total]);
+const poRows = poLogRows(po.id);
+check('whole rows are fetched only for the record, its lines and approvals (the rest is read by its record_id only)', once >= poRows && once <= poRows + 40, [once, poRows, total]);
 // a deliberate second read: the reader run twice in one call (or, on code without it, the whole log read twice)
 const histLog = typeof dtHistLog_ === 'function' ? dtHistLog_ : null;
 if (histLog) global.dtHistLog_ = function () { histLog.apply(null, arguments); Store._memo = {}; return histLog.apply(null, arguments); };
 const twice = spyLog(() => { if (!histLog) { Store._years('wf.audit_log').forEach(sh => global.dtReadTab_(sh)); } ok(api('history.get', { table: 'purchase.purchase_order', id: po.id }, pm), 'history twice'); });
 if (histLog) global.dtHistLog_ = histLog;
-check('…and the check sees a deliberate second read (it would fail)', twice > total, [twice, total]);
+check('…and the check sees a deliberate second read (it would fail)', twice >= 2 * once, [twice, once]);
 const fresh = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 5, rate: 100 }] }, pm), 'po fresh').order;
 const recentRows = spyLog(() => ok(api('history.get', { table: 'purchase.purchase_order', id: fresh.id }, pm), 'h fresh'));
 check('a recent record reads only the newest chunk of the log', recentRows <= (typeof HIST_CHUNK_ === 'number' ? HIST_CHUNK_ : 2000) && (total < 2000 || recentRows < total), [recentRows, total]);
@@ -165,23 +177,56 @@ check('…and its columns by name (company and status where they belong)', arch.
 const hcx2 = ok(api('history.get', { table: 'purchase.purchase_order', id: cpo.id }, pm), 'h cancel arch').lines.map(l => l.text);
 check('History still says the archived ask with its reason', hcx2.indexOf('Mohan Purchase Manager asked to cancel it: Vendor cannot supply') >= 0, hcx2);
 
-// ---- final review 3: History reads no further back than a cap of rows, and then says earlier history is in the edit log
-const mmax = typeof HIST_MAX_ROWS_ === 'number' ? HIST_MAX_ROWS_ : 0;
-check('a cap on the rows History reads', mmax > 0 && mmax <= 20000, mmax);
-if (mmax) global.HIST_MAX_ROWS_ = 50;
-const hs = ok(api('history.get', { table: 'mdm.party', id: cust.id }, dt), 'h capped');
-if (mmax) global.HIST_MAX_ROWS_ = mmax;
-check('a record whose insert is beyond the cap ends with: earlier history is in the edit log', hs.more === true, hs.more);
-check('…and one found within the cap does not', !ok(api('history.get', { table: 'purchase.purchase_order', id: fresh.id }, pm), 'h fresh2').more);
+// ---- final review 3 (Drop 24.2): History has no cap of rows; only a time budget (HIST_BUDGET_MS_, test hook DT_HIST_BUDGET_MS_) ends it with: earlier history is in the edit log
+check('no cap of rows on History', typeof HIST_MAX_ROWS_ === 'undefined');
+check('a time budget on the read', typeof HIST_BUDGET_MS_ === 'number' && HIST_BUDGET_MS_ >= 10000 && HIST_BUDGET_MS_ <= 25000, typeof HIST_BUDGET_MS_ === 'number' ? HIST_BUDGET_MS_ : null);
+global.DT_HIST_BUDGET_MS_ = 0;
+const hs = ok(api('history.get', { table: 'mdm.party', id: cust.id }, dt), 'h budget');
+delete global.DT_HIST_BUDGET_MS_;
+check('a read that runs out of time ends with: earlier history is in the edit log', hs.more === true, hs.more);
+check('…and one within the time does not', !ok(api('history.get', { table: 'purchase.purchase_order', id: fresh.id }, pm), 'h fresh2').more);
+check('…nor the party read in time', !ok(api('history.get', { table: 'mdm.party', id: cust.id }, dt), 'h party2').more);
 
 // …and a record with no insert row (a seeded master, an upgrade's add()) reads nothing logged well before it was made
 const bare = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 2, rate: 100 }] }, pm), 'po bare').order;
 { const lsh = Store._years('wf.audit_log').slice(-1)[0], lh = lsh.data[0]; lsh.data = lsh.data.filter((x, i) => i === 0 || !(x[lh.indexOf('record_id')] === bare.id && x[lh.indexOf('action')] === 'insert'));
   const row = Store.get('purchase.purchase_order', bare.id); Store.apply('purchase.purchase_order', [], [{ id: row.id, row: Object.assign({}, row, { created_at: new Date(Date.now() + 3 * 3600e3) }) }]); Store.forget('purchase.purchase_order'); }
-if (mmax) global.HIST_MAX_ROWS_ = 50;
-global.HIST_CHUNK_ = 10;
+const chunk0 = HIST_CHUNK_; global.HIST_CHUNK_ = 10;
 const bareRows = spyLog(() => { const hb = ok(api('history.get', { table: 'purchase.purchase_order', id: bare.id }, pm), 'h bare'); check('a record with no insert row stops at its own making, with no earlier line', !hb.more, hb.more); });
-global.HIST_CHUNK_ = 2000; if (mmax) global.HIST_MAX_ROWS_ = mmax;
-check('…reading one chunk, not up to the cap', bareRows <= 10, bareRows);
+global.HIST_CHUNK_ = chunk0;
+const bareCells = spyLog.cells, lastCol = Store._years('wf.audit_log').slice(-1)[0].getLastColumn();
+check('…reading one chunk of the record_id column, not the whole log', bareCells <= 2 * 10 + 1 + bareRows * lastCol && bareCells < auditRows(), [bareCells, bareRows, auditRows()]);
+
+// ---- Drop 24.2: an old order keeps its whole history behind 60,000 later edit-log rows, read by its record_id column only
+const oldPo = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 3, rate: 100 }] }, pm), 'po old').order;
+ok(api('po.save', { id: oldPo.id, version: Store.get('purchase.purchase_order', oldPo.id).version, vendorPartyId: vend.id, lines: [{ id: oldPo.lines[0].id, item_id: it.id, qty: 6, rate: 100 }] }, pm), 'po old edit');
+const busy = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 1, rate: 100 }] }, pm), 'po busy').order;
+const hOld0 = ok(api('history.get', { table: 'purchase.purchase_order', id: oldPo.id }, pm), 'h old before').lines.map(l => l.text);
+{ const lsh = Store._years('wf.audit_log').slice(-1)[0], h = lsh.data[0], c = k => h.indexOf(k), tmpl = lsh.data[lsh.getLastRow() - 1].slice(), t0 = Date.now() + 60e3;
+  const scatter = {}; for (let k = 0; k < 300; k++) scatter[Math.floor((k + 0.5) * 200)] = k;   // 300 rows of the busy order, one every 200 rows
+  for (let i = 0; i < 60000; i++) {
+    const r = tmpl.slice(), k = scatter[i];
+    r[c('id')] = 'f24f' + i; r[c('seq')] = 900000 + i; r[c('logged_at')] = new Date(t0 + i * 1000); r[c('tx_ref')] = 'tf' + i; r[c('deleted_at')] = ''; r[c('reason')] = '';
+    if (k === undefined) { r[c('record_id')] = 'r24f' + i; r[c('schema_table')] = 'purchase.goods_receipt'; r[c('action')] = 'update'; }
+    else { r[c('record_id')] = busy.id; r[c('schema_table')] = 'purchase.purchase_order'; r[c('action')] = 'update'; r[c('before')] = JSON.stringify({ quotes_note: 'R' + (k - 1) }); r[c('after')] = JSON.stringify({ quotes_note: 'R' + k }); }
+    lsh.data.push(r);
+  }
+  lsh.maxR = lsh.data.length + 1000; }
+const bigTotal = auditRows();
+let hOld;
+const oldRows = spyLog(() => { hOld = ok(api('history.get', { table: 'purchase.purchase_order', id: oldPo.id }, pm), 'h old'); });
+const oldCalls = spyLog.calls;
+check('an order made before 60,000 later edit-log rows still says who raised it', hOld.lines.some(l => /raised it/.test(l.text)), hOld.lines);
+check('…with its whole history, as before the 60,000 rows', JSON.stringify(hOld.lines.map(l => l.text)) === JSON.stringify(hOld0), [hOld.lines.map(l => l.text), hOld0]);
+check('…and no line saying earlier history is in the edit log', hOld.more === false, hOld.more);
+check('…fetching whole rows only for it (not the 60,000)', oldRows <= poLogRows(oldPo.id) + 40, [oldRows, poLogRows(oldPo.id), bigTotal]);
+check('…in a few getRange calls', oldCalls <= 20, oldCalls);
+let hBusy;
+const busyRows = spyLog(() => { hBusy = ok(api('history.get', { table: 'purchase.purchase_order', id: busy.id }, pm), 'h busy'); });
+const busyCalls = spyLog.calls, busyLog = poLogRows(busy.id);
+check('a record with 300 rows scattered over 60,000 gets every change', hBusy.lines.filter(l => /to R\d+$/.test(l.text)).length === 300 && hBusy.lines.some(l => /raised it/.test(l.text)) && !hBusy.more, [hBusy.lines.length, hBusy.lines.slice(0, 3)]);
+check('…in a bounded number of getRange calls', busyCalls <= 50, busyCalls);
+check('…fetching fewer whole rows than the log holds', busyRows >= busyLog && busyRows < bigTotal, [busyRows, busyLog, bigTotal]);
+console.log('  60,000 rows: old order ' + oldRows + ' whole rows in ' + oldCalls + ' calls; busy order ' + busyRows + ' whole rows (' + busyLog + ' its own) in ' + busyCalls + ' calls');
 
 done();

@@ -20,11 +20,12 @@ for (let i = 0; i < N; i++) { const r = tmpl.slice(); r[head.indexOf('id')] = 'f
 sh.maxR = sh.data.length + 1000;
 const recent = mkPo();
 const measure = (label, id) => {
-  Store._memo = {}; Store._known = {}; let rows = 0; const g = sh.getRange.bind(sh);
-  sh.getRange = function (r, c, nr) { if (typeof r === 'number' && r >= 2) rows += nr || 1; else if (typeof r === 'number' && r === 1 && nr > 1) rows += nr - 1; return g.apply(null, arguments); };
+  Store._memo = {}; Store._known = {}; let rows = 0, cells = 0, calls = 0; const g = sh.getRange.bind(sh), lc = head.length;
+  // rows: whole rows fetched (reads of 3 or more columns); cells: every cell fetched below the header; calls: getRange calls
+  sh.getRange = function (r, c, nr, nc) { calls++; if (typeof r === 'number') { nr = nr || 1; nc = nc || 1; const from = Math.max(r, 2), n = r + nr - from; if (n > 0) { cells += n * nc; if (nc >= 3) rows += n; } } return g.apply(null, arguments); };
   const t0 = Date.now(); const h = ok(api('history.get', { table: 'purchase.purchase_order', id }, pm), 'h'); const ms = Date.now() - t0;
   sh.getRange = g;
-  console.log(label + ': ' + ms + ' ms, ' + rows + ' edit-log rows fetched, ' + h.lines.length + ' lines' + (h.more ? ', ends: earlier history is in the edit log' : ''));
+  console.log(label + ': ' + ms + ' ms, ' + rows + ' whole edit-log rows fetched, ' + cells + ' cells, ' + calls + ' getRange calls, ' + h.lines.length + ' lines' + (h.more ? ', ends: earlier history is in the edit log' : ''));
 };
 console.log('edit log rows: ' + (sh.getLastRow() - 1));
 measure('old order (made before the 60,000 rows)', old.id);

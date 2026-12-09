@@ -3,7 +3,7 @@
  * (wf.audit_log) on the record, its own lines and its approval decisions, newest first: who, when and what, in the person's language.
  * Anyone who may open the record sees it (the right the screen's own get uses, and the get's own rule for which rows a person sees),
  * without the edit-log right. Archived lines and approvals are read too. The edit log is read newest first in chunks, each row once,
- * until the record's first row (its insert) is found; values it masks stay masked (Tx._loggable sealed fields and messages,
+ * until the record's first row (its insert) is found, reading only the record_id column of the rest; values it masks stay masked (Tx._loggable sealed fields and messages,
  * dtLogMask_ sealed quotes); names through dtNames_(), so the DigiTrans account is System to the client (Drop 22.2).
  */
 var HISTORY_ACTIONS = {
@@ -68,36 +68,61 @@ function dtHistRowsOf_(full, fn) {
   Store.withArchive(function () { return Store.find(full, fn); }).forEach(function (r) { if (r._archived && !seen[r.id]) { seen[r.id] = true; out.push(r); } });
   return out;
 }
-/** The edit log, newest first in chunks of HIST_CHUNK_ rows, each row read once (Drop 19.37 reads its tail the same way): the rows
- *  want(row) keeps, until the record's first row (its insert) is found or the log ends. A log already read in this call is used as it is.
- *  It stops sooner: no year file older than since (the record's own year, a little earlier for rows written before a new year's
- *  files are made), nothing logged an hour or more before the record was made (sinceAt: a record with no insert row, a seeded master or
- *  an upgrade's add(), stops there), and no more than HIST_MAX_ROWS_ rows; stopped by that, the answer carries more (History says
- *  earlier is in the edit log). */
-var HIST_CHUNK_ = 2000, HIST_MAX_ROWS_ = 20000;
-function dtHistLog_(want, firstId, since, sinceAt) {
+/** The edit log, newest first (Drop 24.2: no cap of rows). For each year file newest first, only the record_id and action columns are
+ *  read, in chunks of HIST_CHUNK_ rows, to find the rows whose record_id is in ids (the record, its lines, its approval requests and
+ *  steps); then only those rows are fetched whole, rows close together in one read (HIST_GAP_; the gap is widened until a file needs at
+ *  most HIST_MAX_RUNS_ reads, so a much-edited record costs a bounded number of calls). keep() then applies the company, deleted_at and
+ *  want(row) as before. A log already read in this call is used as it is. It stops at the chunk holding the record's first row (its
+ *  insert), at no year file older than since (the record's own year, a little earlier for rows written before a new year's files are
+ *  made), and at a chunk reaching back an hour or more before the record was made (sinceAt: a record with no insert row, a seeded master
+ *  or an upgrade's add(), stops there). Only a read that runs past HIST_BUDGET_MS_ (test hook DT_HIST_BUDGET_MS_) stops early; the
+ *  answer then carries more (History says earlier is in the edit log). */
+var HIST_CHUNK_ = 20000, HIST_GAP_ = 8, HIST_MAX_RUNS_ = 40, HIST_BUDGET_MS_ = 20000;
+function dtHistLog_(want, firstId, since, sinceAt, ids) {
   var vis = Store._vis('wf.audit_log'), keep = function (o) { return o.id && !o.deleted_at && (!vis || vis(o)) && want(o); };
   if (Store._memo['wf.audit_log']) return Store.all('wf.audit_log', true).filter(keep);
-  var out = [], done = false, read = 0, ys = Store._years('wf.audit_log', true), aside = since && typeof dtAside_ === 'function' ? dtAside_() : '';
+  var budget = typeof DT_HIST_BUDGET_MS_ === 'number' ? DT_HIST_BUDGET_MS_ : HIST_BUDGET_MS_, t0 = Date.now();
+  var late = function () { if (Date.now() - t0 >= budget) { out.more = true; return true; } return false; };
+  var out = [], done = false, ys = Store._years('wf.audit_log', true), aside = since && typeof dtAside_ === 'function' ? dtAside_() : '';
   for (var y = ys.length - 1; y >= 0 && !done; y--) {
     var key = ys[y].key;
     if (since && (key === 'carry' ? !(aside && since <= aside) : String(key).split('|')[1] < since)) break;   // older than the record: none of its rows there
     var sh = ys[y].sh, last = sh.getLastRow(); if (last < 2) continue;
     var lc = sh.getLastColumn(), header = sh.getRange(1, 1, 1, lc).getValues()[0].map(String), end = last, li = header.indexOf('logged_at');
+    var ri = header.indexOf('record_id'), ai = header.indexOf('action'), c0 = ai >= 0 ? Math.min(ri, ai) : ri, cw = ai >= 0 ? Math.abs(ai - ri) + 1 : 1, hits = [];
     while (end >= 2 && !done) {
-      if (read >= HIST_MAX_ROWS_) { out.more = true; done = true; break; }
-      var start = Math.max(2, end - Math.min(HIST_CHUNK_, HIST_MAX_ROWS_ - read) + 1), vals = sh.getRange(start, 1, end - start + 1, lc).getValues();
-      read += vals.length;
-      for (var i = vals.length - 1; i >= 0; i--) {
-        var o = {}; for (var j = 0; j < header.length; j++) o[header[j]] = vals[i][j];
-        if (!keep(o)) continue;
-        out.push(o); if (o.record_id === firstId && o.action === 'insert') done = true;   // the rest of this chunk is still read: a save's other rows sit beside it
+      if (late()) { done = true; break; }
+      var start = Math.max(2, end - HIST_CHUNK_ + 1), col = ri >= 0 ? sh.getRange(start, c0 + 1, end - start + 1, cw).getValues() : null;
+      for (var i = end - start; i >= 0; i--) {
+        var rid = col ? col[i][ri - c0] : null;
+        if (col && ids && !ids[rid]) continue;
+        hits.push(start + i);
+        if (rid === firstId && ai >= 0 && col[i][ai - c0] === 'insert') done = true;   // the rest of this chunk is still read: a save's other rows sit beside it
       }
-      if (sinceAt && li >= 0 && vals.length) { var t0 = new Date(vals[0][li]).getTime(); if (t0 < sinceAt) done = true; }   // the chunk reaches back before the record
+      if (sinceAt && li >= 0) { var tf = new Date(sh.getRange(start, li + 1).getValue()).getTime(); if (tf < sinceAt) done = true; }   // the chunk reaches back before the record
       end = start - 1;
     }
+    dtHistRuns_(hits).forEach(function (run) {
+      if (out.more || late()) return;
+      var vals = sh.getRange(run[0], 1, run[1] - run[0] + 1, lc).getValues();
+      for (var i = vals.length - 1; i >= 0; i--) {
+        var o = {}; for (var j = 0; j < header.length; j++) o[header[j]] = vals[i][j];
+        if (keep(o)) out.push(o);
+      }
+    });
   }
   return out;
+}
+/** Sheet rows (newest first) as reads [first, last], newest first: rows HIST_GAP_ or fewer apart share a read; when that leaves more than
+ *  HIST_MAX_RUNS_ reads, only the widest gaps still split them. */
+function dtHistRuns_(rows) {
+  if (!rows.length) return [];
+  var r = rows.slice().sort(function (a, b) { return a - b; }), gaps = [];
+  for (var i = 1; i < r.length; i++) if (r[i] - r[i - 1] > HIST_GAP_) gaps.push(i);
+  if (gaps.length > HIST_MAX_RUNS_ - 1) gaps = gaps.sort(function (a, b) { return (r[b] - r[b - 1]) - (r[a] - r[a - 1]) || a - b; }).slice(0, HIST_MAX_RUNS_ - 1).sort(function (a, b) { return a - b; });
+  var runs = [], from = 0;
+  gaps.concat([r.length]).forEach(function (g) { runs.push([r[from], r[g - 1]]); from = g; });
+  return runs.reverse();
 }
 
 /** Choice actions written by tx.log, and the caption of each. */
@@ -127,7 +152,7 @@ function apiHistoryGet_(p, user) {
   dtHistRowsOf_('wf.approval_request', function (q) { return q.source_id === id; }).forEach(function (q) { reqs[q.id] = true; if (cxTt && q.transaction_type_id === cxTt.id) cx[q.id] = q; });   // decided ones are archived after 180 days
   if (Object.keys(reqs).length) dtHistRowsOf_('wf.approval_step', function (s) { return !!reqs[s.approval_request_id]; }).forEach(function (s) { steps[s.id] = s.approval_request_id; });
   var made = rec.created_at ? new Date(rec.created_at) : null, ok = made && !isNaN(made), since = ok ? dtFyLabel_(new Date(made.getTime() - 60 * 864e5)) : '';
-  var log = dtHistLog_(function (a) { return a.record_id === id || !!kids[a.record_id] || !!reqs[a.record_id] || !!steps[a.record_id]; }, id, since, ok ? made.getTime() - 3600e3 : 0), more = !!log.more;
+  var log = dtHistLog_(function (a) { return a.record_id === id || !!kids[a.record_id] || !!reqs[a.record_id] || !!steps[a.record_id]; }, id, since, ok ? made.getTime() - 3600e3 : 0, dtHistIds_(id, kids, reqs, steps)), more = !!log.more;
   if (typeof dtLogMask_ === 'function') log = log.map(function (a) { return dtLogMask_(user, a); });   // Drop 19.78: a sealed quote's figures stay hidden
   var ctx = dtHistCtx_(user);
   // one save (tx_ref) may write the record and its lines: the lines a raise brings are part of raising it
@@ -174,6 +199,8 @@ function apiHistoryGet_(p, user) {
   return { lines: out.map(function (l) { return { at: l.at, who: l.who, text: l.text }; }), more: more };
 }
 
+/** The record ids whose edit-log rows History fetches: the record, its lines, its approval requests and their steps. */
+function dtHistIds_(id, kids, reqs, steps) { var o = {}; o[id] = true; [kids, reqs, steps].forEach(function (m) { Object.keys(m).forEach(function (k) { o[k] = true; }); }); return o; }
 /** A line as the edit log says it stood just before its log row numbered seq: its insert, then each change in order. */
 function dtHistStateAt_(log, recordId, seq) {
   var o = {};

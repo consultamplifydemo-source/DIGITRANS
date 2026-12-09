@@ -37,10 +37,10 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await k.shot('2-party');
   await P.evaluate(() => closeModal());
   // final review 3: History read no further back than its cap ends with a line saying where the rest is (in Malayalam)
-  const earlier = (Store.find('cfg.ui_text', x => x.key === 'hist.earlier')[0] || {}).ml, cap = HIST_MAX_ROWS_; global.HIST_MAX_ROWS_ = 3;
+  const earlier = (Store.find('cfg.ui_text', x => x.key === 'hist.earlier')[0] || {}).ml, budget = global.DT_HIST_BUDGET_MS_; global.DT_HIST_BUDGET_MS_ = 0;   // the read runs out of time at once
   await P.evaluate(() => document.getElementById('histbtn').click()); await k.wait(1200);
   const more = await P.evaluate(() => { var m = document.getElementById('hist_more'); return m ? m.textContent : ''; });
-  global.HIST_MAX_ROWS_ = cap;
+  if (budget === undefined) delete global.DT_HIST_BUDGET_MS_; else global.DT_HIST_BUDGET_MS_ = budget;
   k.expect('a long past ends with: earlier history is in the edit log, in Malayalam', !!earlier && more.indexOf(earlier) >= 0, [more, earlier]);
   k.expect('…and the pop-up still fits the phone', await k.fits());
   await P.evaluate(() => closeModal());
