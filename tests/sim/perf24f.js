@@ -12,7 +12,11 @@ const mkPo = () => ok(api('po.save', { vendorPartyId: V.id, lines: [{ item_id: i
 const old = mkPo();
 const sh = Store._years('wf.audit_log').slice(-1)[0], head = sh.data[0], N = Number(process.env.N || 60000);
 const tmpl = sh.data[sh.getLastRow() - 1].slice();
-for (let i = 0; i < N; i++) { const r = tmpl.slice(); r[head.indexOf('id')] = 'f' + i; r[head.indexOf('record_id')] = 'r' + i; r[head.indexOf('seq')] = 900000 + i; sh.data.push(r); }
+// as in life, the old order and its rows are days old, the 60,000 rows after it younger, the recent order today
+const li = head.indexOf('logged_at'), day = 864e5, t0 = Date.now();
+sh.data.forEach((r, i) => { if (i && r[li]) r[li] = new Date(new Date(r[li]).getTime() - 3 * day); });
+{ const row = Store.get('purchase.purchase_order', old.id); Store.apply('purchase.purchase_order', [], [{ id: row.id, row: Object.assign({}, row, { created_at: new Date(t0 - 3 * day) }) }]); Store.forget('purchase.purchase_order'); }
+for (let i = 0; i < N; i++) { const r = tmpl.slice(); r[head.indexOf('id')] = 'f' + i; r[head.indexOf('record_id')] = 'r' + i; r[head.indexOf('seq')] = 900000 + i; r[li] = new Date(t0 - 2 * day + i * 1000); sh.data.push(r); }
 sh.maxR = sh.data.length + 1000;
 const recent = mkPo();
 const measure = (label, id) => {
@@ -20,8 +24,11 @@ const measure = (label, id) => {
   sh.getRange = function (r, c, nr) { if (typeof r === 'number' && r >= 2) rows += nr || 1; else if (typeof r === 'number' && r === 1 && nr > 1) rows += nr - 1; return g.apply(null, arguments); };
   const t0 = Date.now(); const h = ok(api('history.get', { table: 'purchase.purchase_order', id }, pm), 'h'); const ms = Date.now() - t0;
   sh.getRange = g;
-  console.log(label + ': ' + ms + ' ms, ' + rows + ' edit-log rows fetched, ' + h.lines.length + ' lines');
+  console.log(label + ': ' + ms + ' ms, ' + rows + ' edit-log rows fetched, ' + h.lines.length + ' lines' + (h.more ? ', ends: earlier history is in the edit log' : ''));
 };
 console.log('edit log rows: ' + (sh.getLastRow() - 1));
 measure('old order (made before the 60,000 rows)', old.id);
 measure('recent order (made after them)', recent.id);
+// a record with no insert row (a seeded master, an upgrade's add()): its insert taken out of the log
+const bare = mkPo(); sh.data = sh.data.filter((r, i) => i === 0 || !(r[head.indexOf('record_id')] === bare.id && r[head.indexOf('action')] === 'insert'));
+measure('order with no insert row', bare.id);

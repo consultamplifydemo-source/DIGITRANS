@@ -69,22 +69,31 @@ function dtHistRowsOf_(full, fn) {
   return out;
 }
 /** The edit log, newest first in chunks of HIST_CHUNK_ rows, each row read once (Drop 19.37 reads its tail the same way): the rows
- *  want(row) keeps, until the record's first row (its insert) is found or the log ends. A log already read in this call is used as it is. */
-var HIST_CHUNK_ = 2000;
-function dtHistLog_(want, firstId) {
+ *  want(row) keeps, until the record's first row (its insert) is found or the log ends. A log already read in this call is used as it is.
+ *  It stops sooner: no year file older than since (the record's own year, a little earlier for rows written before a new year's
+ *  files are made), nothing logged an hour or more before the record was made (sinceAt: a record with no insert row, a seeded master or
+ *  an upgrade's add(), stops there), and no more than HIST_MAX_ROWS_ rows; stopped by that, the answer carries more (History says
+ *  earlier is in the edit log). */
+var HIST_CHUNK_ = 2000, HIST_MAX_ROWS_ = 20000;
+function dtHistLog_(want, firstId, since, sinceAt) {
   var vis = Store._vis('wf.audit_log'), keep = function (o) { return o.id && !o.deleted_at && (!vis || vis(o)) && want(o); };
   if (Store._memo['wf.audit_log']) return Store.all('wf.audit_log', true).filter(keep);
-  var out = [], done = false, ys = Store._years('wf.audit_log');
+  var out = [], done = false, read = 0, ys = Store._years('wf.audit_log', true), aside = since && typeof dtAside_ === 'function' ? dtAside_() : '';
   for (var y = ys.length - 1; y >= 0 && !done; y--) {
-    var sh = ys[y], last = sh.getLastRow(); if (last < 2) continue;
-    var lc = sh.getLastColumn(), header = sh.getRange(1, 1, 1, lc).getValues()[0].map(String), end = last;
+    var key = ys[y].key;
+    if (since && (key === 'carry' ? !(aside && since <= aside) : String(key).split('|')[1] < since)) break;   // older than the record: none of its rows there
+    var sh = ys[y].sh, last = sh.getLastRow(); if (last < 2) continue;
+    var lc = sh.getLastColumn(), header = sh.getRange(1, 1, 1, lc).getValues()[0].map(String), end = last, li = header.indexOf('logged_at');
     while (end >= 2 && !done) {
-      var start = Math.max(2, end - HIST_CHUNK_ + 1), vals = sh.getRange(start, 1, end - start + 1, lc).getValues();
+      if (read >= HIST_MAX_ROWS_) { out.more = true; done = true; break; }
+      var start = Math.max(2, end - Math.min(HIST_CHUNK_, HIST_MAX_ROWS_ - read) + 1), vals = sh.getRange(start, 1, end - start + 1, lc).getValues();
+      read += vals.length;
       for (var i = vals.length - 1; i >= 0; i--) {
         var o = {}; for (var j = 0; j < header.length; j++) o[header[j]] = vals[i][j];
         if (!keep(o)) continue;
         out.push(o); if (o.record_id === firstId && o.action === 'insert') done = true;   // the rest of this chunk is still read: a save's other rows sit beside it
       }
+      if (sinceAt && li >= 0 && vals.length) { var t0 = new Date(vals[0][li]).getTime(); if (t0 < sinceAt) done = true; }   // the chunk reaches back before the record
       end = start - 1;
     }
   }
@@ -107,17 +116,18 @@ function apiHistoryGet_(p, user) {
   var rec = p.id ? Store.get(table, String(p.id)) : null;
   if (!rec || (rec.company_id && rec.company_id !== user.companyId)) throw new DtError('not_found', 'Not found');
   if (spec.may && !user.isDigiTrans && !spec.may(user, rec)) throw new DtError('not_found', 'Not found');   // as the screen's own get refuses
-  var id = rec.id, kids = {}, kidRow = {};   // child row id -> its table, and the row itself
+  var id = rec.id, kids = {};   // child row id -> its table
   spec.lines.forEach(function (l) {
     if (!Config.has(l[0])) return;
     var owners = {}; if (l[2]) Object.keys(kids).forEach(function (k) { if (kids[k] === l[2]) owners[k] = true; }); else owners[id] = true;
-    dtHistRowsOf_(l[0], function (x) { return !!owners[x[l[1]]]; }).forEach(function (x) { kids[x.id] = l[0]; kidRow[x.id] = x; });
+    dtHistRowsOf_(l[0], function (x) { return !!owners[x[l[1]]]; }).forEach(function (x) { kids[x.id] = l[0]; });
   });
   // approval requests about the record, and their steps (where the decisions and comments are)
-  var reqs = {}, steps = {};
-  dtHistRowsOf_('wf.approval_request', function (q) { return q.source_id === id; }).forEach(function (q) { reqs[q.id] = true; });   // decided ones are archived after 180 days
-  if (Object.keys(reqs).length) dtHistRowsOf_('wf.approval_step', function (s) { return !!reqs[s.approval_request_id]; }).forEach(function (s) { steps[s.id] = true; });
-  var log = dtHistLog_(function (a) { return a.record_id === id || !!kids[a.record_id] || !!reqs[a.record_id] || !!steps[a.record_id]; }, id);
+  var reqs = {}, steps = {}, cx = {}, cxTt = Store.find('mdm.transaction_type', function (t) { return t.code === 'po_cancel'; })[0];   // cx: asks to cancel, by id
+  dtHistRowsOf_('wf.approval_request', function (q) { return q.source_id === id; }).forEach(function (q) { reqs[q.id] = true; if (cxTt && q.transaction_type_id === cxTt.id) cx[q.id] = q; });   // decided ones are archived after 180 days
+  if (Object.keys(reqs).length) dtHistRowsOf_('wf.approval_step', function (s) { return !!reqs[s.approval_request_id]; }).forEach(function (s) { steps[s.id] = s.approval_request_id; });
+  var made = rec.created_at ? new Date(rec.created_at) : null, ok = made && !isNaN(made), since = ok ? dtFyLabel_(new Date(made.getTime() - 60 * 864e5)) : '';
+  var log = dtHistLog_(function (a) { return a.record_id === id || !!kids[a.record_id] || !!reqs[a.record_id] || !!steps[a.record_id]; }, id, since, ok ? made.getTime() - 3600e3 : 0), more = !!log.more;
   if (typeof dtLogMask_ === 'function') log = log.map(function (a) { return dtLogMask_(user, a); });   // Drop 19.78: a sealed quote's figures stay hidden
   var ctx = dtHistCtx_(user);
   // one save (tx_ref) may write the record and its lines: the lines a raise brings are part of raising it
@@ -127,19 +137,31 @@ function apiHistoryGet_(p, user) {
     var rows = byTx[k], raised = rows.some(function (a) { return a.record_id === id && a.action === 'insert'; });
     var decided = rows.some(function (a) { return (steps[a.record_id] && dtHistDecision_(a)) || (a.record_id === id && HIST_ACT_[a.action] && a.action !== 'status'); });
     var added = [], gone = [], push = function (a, text) { if (text) out.push({ at: dtHistIso_(a.logged_at), who: dtHistWho_(a, ctx), text: text, seq: Number(a.seq) || 0 }); };
+    // Drop 24: a cancel asked is said once (asked to cancel it: why); its decision once (approved or turned down the cancel), never as the order's own
+    var cxAsk = rows.filter(function (a) { return cx[a.record_id] && a.action === 'insert'; })[0], cxDone = rows.filter(function (a) { return cx[steps[a.record_id]] && dtHistDecision_(a); })[0];
+    var cxWhy = function (q) { return q && q.reason ? ': ' + String(q.reason) : ''; };
     rows.forEach(function (a) {
       var kind = a.record_id === id ? 'self' : kids[a.record_id] ? 'line' : reqs[a.record_id] ? 'req' : 'step';
+      if (cxAsk && kind === 'self' && a.action === 'status') return;   // the ask's own line says it
+      if (cxDone && kind === 'self' && a.action === 'reject') return;   // the turn-down's own line says it
+      if (kind === 'req' && cx[a.record_id]) { if (a === cxAsk) push(a, dtHistSay_(ctx, 'cancel_asked', { who: dtHistWho_(a, ctx) }) + cxWhy(cx[a.record_id])); return; }
+      if (kind === 'step' && cx[steps[a.record_id]]) {
+        var cd = dtHistDecision_(a); if (!cd) return;
+        push(a, dtHistSay_(ctx, cd.decision === 'approve' ? 'cancel_approved' : 'cancel_refused', { who: dtHistWho_(a, ctx) }) + (cd.comment ? ': ' + cd.comment : '')); return;
+      }
+      if (cxDone && kind === 'self' && a.action === 'cancel') { var q = cx[steps[cxDone.record_id]]; push(a, dtHistSay_(ctx, 'cancelled', { who: dtHistWho_(a, ctx) }) + cxWhy(q)); return; }
       if (kind === 'line' && a.action === 'insert') { if (!raised) added.push(a); return; }
       if (kind === 'line' && a.action === 'delete') { gone.push(a); return; }
       if (decided && kind === 'self' && a.action === 'update' && dtHistOnlyStatus_(a)) return;   // the decision line says it
       push(a, dtHistoryLine_(a, ctx, kind));
     });
     // a save that rewrites its lines: a line taken out and one put in for the same item is that line changed
+    // both sides as that save wrote them (the edit log itself), never the rows as they are today: later saves belong to their own people
     gone.forEach(function (g) {
-      var was = kidRow[g.record_id] || {}, i = -1;
-      added.forEach(function (n, j) { var now = kidRow[n.record_id] || {}; if (i < 0 && kids[n.record_id] === kids[g.record_id] && was.item_id && now.item_id === was.item_id) i = j; });
+      var was = dtHistStateAt_(log, g.record_id, Number(g.seq) || 0), i = -1;
+      added.forEach(function (n, j) { var now = dtHistJson_(n.after) || {}; if (i < 0 && kids[n.record_id] === kids[g.record_id] && was.item_id && now.item_id === was.item_id) i = j; });
       if (i < 0) { push(g, dtHistoryLine_(g, ctx, 'line')); return; }
-      var n = added.splice(i, 1)[0], t = kids[g.record_id], b = Tx._loggable(t, kidRow[g.record_id]), af = Tx._loggable(t, kidRow[n.record_id]), bb = {}, aa = {};
+      var n = added.splice(i, 1)[0], t = kids[g.record_id], b = was, af = dtHistJson_(n.after) || {}, bb = {}, aa = {};
       Object.keys(af).forEach(function (k) { if (String(af[k]) !== String(b[k])) { bb[k] = b[k]; aa[k] = af[k]; } });
       var pair = { schema_table: t, record_id: n.record_id, before: JSON.stringify(bb), after: JSON.stringify(aa) };
       if (typeof dtLogMask_ === 'function') pair = dtLogMask_(user, pair);   // the same masking as the edit log rows
@@ -149,9 +171,17 @@ function apiHistoryGet_(p, user) {
     if (added.length) push(added[0], dtHistSay_(ctx, 'lines_added', { who: dtHistWho_(added[0], ctx), n: added.length }));
   });
   out.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : b.seq - a.seq; });
-  return { lines: out.map(function (l) { return { at: l.at, who: l.who, text: l.text }; }) };
+  return { lines: out.map(function (l) { return { at: l.at, who: l.who, text: l.text }; }), more: more };
 }
 
+/** A line as the edit log says it stood just before its log row numbered seq: its insert, then each change in order. */
+function dtHistStateAt_(log, recordId, seq) {
+  var o = {};
+  log.filter(function (a) { return a.record_id === recordId && (Number(a.seq) || 0) < seq && (a.action === 'insert' || a.action === 'update'); })
+    .sort(function (a, b) { return (Number(a.seq) || 0) - (Number(b.seq) || 0); })
+    .forEach(function (a) { var x = dtHistJson_(a.after) || {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; }); });
+  return o;
+}
 /** What a line needs, read once a call: the captions of the person's language, names, the people's display names. */
 function dtHistCtx_(user) {
   var lang = ['en', 'hi', 'ml'].indexOf(user.lang) >= 0 ? user.lang : 'en', text = {};

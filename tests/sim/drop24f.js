@@ -126,4 +126,62 @@ check('me.hist names the tables whose History the person may open', (m => m.hist
 check('me.hist of a sales executive has no purchase orders', !ok(api('me', {}, sales), 'me s').hist['purchase.purchase_order']);
 check('expense claims and budgets are covered', !!HISTORY_TABLES_['fin.expense_claim'] && !!HISTORY_TABLES_['fin.budget'] && typeof HISTORY_TABLES_['fin.expense_claim'].may === 'function');
 
+// ---- final review 1: a line changed by one person is not credited with what later saves did to that line
+const sk = addUser(dt, 'Sunil Store', 'sunil24fs@demo.in', ['STOREKEEPER']);
+const curPo = ok(api('po.get', { id: po.id }, pm), 'po get').order;
+ok(api('grn.create', { poId: po.id, lines: [{ poLineId: curPo.lines[0].id, qty: 12 }], vendor_challan_no: 'DC-24F' }, sk), 'grn');
+const hr = ok(api('history.get', { table: 'purchase.purchase_order', id: po.id }, pm), 'h received').lines.map(l => l.text);
+check('the editor’s line change says only what the editor changed', hr.indexOf('Mohan Purchase Manager changed a line: Quantity from 10 to 12') >= 0, hr);
+check('the receipt is not credited to the editor', !hr.some(t => /^Mohan Purchase Manager.*(Received|Accepted)/.test(t)), hr);
+check('the receipt is the storekeeper’s', hr.some(t => /^Sunil Store changed a line: .*Received from 0 to 12/.test(t)), hr);
+
+// ---- final review 2: asking to cancel, turned down, asked again, approved: one plain line each
+const cpo = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 4, rate: 100 }], submit: true }, pm), 'cpo').order;
+const stepOf = (t, o, kind) => ok(api('approvals.list', {}, t), 'al').find(a => a.order && a.order.id === o && (!kind || a.kind === kind));
+ok(api('approvals.decide', { stepId: stepOf(owner, cpo.id).stepId, version: 1, decision: 'approve', comment: 'fine' }, owner), 'appr c');
+ok(api('po.cancel', { id: cpo.id, version: Store.get('purchase.purchase_order', cpo.id).version, reason: 'Vendor cannot supply' }, pm), 'ask 1');
+ok(api('approvals.decide', { stepId: stepOf(owner, cpo.id, 'po_cancel').stepId, version: 1, decision: 'reject', comment: 'We still need them' }, owner), 'turn down');
+ok(api('po.cancel', { id: cpo.id, version: Store.get('purchase.purchase_order', cpo.id).version, reason: 'Asked again' }, pm), 'ask 2');
+ok(api('approvals.decide', { stepId: stepOf(owner, cpo.id, 'po_cancel').stepId, version: 1, decision: 'approve', comment: 'ok then' }, owner), 'appr cancel');
+const hcx = ok(api('history.get', { table: 'purchase.purchase_order', id: cpo.id }, pm), 'h cancel').lines.map(l => l.text);
+const want = ['Thomas Owner approved the cancel: Ok then', 'Thomas Owner cancelled it: Asked again', 'Mohan Purchase Manager asked to cancel it: Asked again',
+  'Thomas Owner turned down the cancel: We still need them', 'Mohan Purchase Manager asked to cancel it: Vendor cannot supply', 'Thomas Owner approved it: Fine'];
+check('the cancel asks read plainly, one line each, newest first', JSON.stringify(hcx.slice(0, 6).slice().sort()) === JSON.stringify(want.slice().sort()) && hcx.indexOf('Mohan Purchase Manager asked to cancel it: Vendor cannot supply') > hcx.indexOf('Thomas Owner turned down the cancel: We still need them'), hcx);
+check('no "changed its status" for an ask (the order\'s status did not change)', !hcx.some(t => /changed its status/.test(t)), hcx);
+check('a cancel ask never reads as asked for approval', hcx.filter(t => /asked for approval/.test(t)).length === 1, hcx);
+check('no line says the turn-down twice', hcx.filter(t => /turned/.test(t)).length === 1 && !hcx.some(t => /Cancel turned down by|cancel approved by/.test(t)), hcx);
+check('the new captions in three languages', ['hist.cancel_asked', 'hist.cancel_refused', 'hist.cancel_approved', 'hist.earlier'].every(k => cap(k).en && cap(k).hi && cap(k).ml));
+
+// ---- final review 8: an archive tab made before a column was added keeps the columns by name; the cancel's reason survives archiving
+const cxReq = Store.find('wf.approval_request', q => q.source_id === cpo.id && q.status === 'rejected')[0];
+const ash = Archive.sheet('wf.approval_request', false), ahead = ash.getRange(1, 1, 1, ash.getLastColumn()).getValues()[0].map(String), rcol = ahead.indexOf('reason');
+if (rcol >= 0) { ash.data.forEach(r => { if (r) r.splice(rcol, 1); }); ash.maxC -= 1; }   // as a tab made before dd-3.01 was (no reason column)
+Archive._memo = {};
+Archive.run(Auth.user(dt), 'wf.approval_request', [cxReq.id], 0, 'Test');
+Store._memo = {}; Archive._memo = {};
+const arch = Archive.rows('wf.approval_request').find(r => r.id === cxReq.id) || {};
+check('the archived cancel ask keeps its reason', arch.reason === 'Vendor cannot supply', arch);
+check('…and its columns by name (company and status where they belong)', arch.company_id === co && arch.status === 'rejected', [arch.company_id, arch.status]);
+const hcx2 = ok(api('history.get', { table: 'purchase.purchase_order', id: cpo.id }, pm), 'h cancel arch').lines.map(l => l.text);
+check('History still says the archived ask with its reason', hcx2.indexOf('Mohan Purchase Manager asked to cancel it: Vendor cannot supply') >= 0, hcx2);
+
+// ---- final review 3: History reads no further back than a cap of rows, and then says earlier history is in the edit log
+const mmax = typeof HIST_MAX_ROWS_ === 'number' ? HIST_MAX_ROWS_ : 0;
+check('a cap on the rows History reads', mmax > 0 && mmax <= 20000, mmax);
+if (mmax) global.HIST_MAX_ROWS_ = 50;
+const hs = ok(api('history.get', { table: 'mdm.party', id: cust.id }, dt), 'h capped');
+if (mmax) global.HIST_MAX_ROWS_ = mmax;
+check('a record whose insert is beyond the cap ends with: earlier history is in the edit log', hs.more === true, hs.more);
+check('…and one found within the cap does not', !ok(api('history.get', { table: 'purchase.purchase_order', id: fresh.id }, pm), 'h fresh2').more);
+
+// …and a record with no insert row (a seeded master, an upgrade's add()) reads nothing logged well before it was made
+const bare = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 2, rate: 100 }] }, pm), 'po bare').order;
+{ const lsh = Store._years('wf.audit_log').slice(-1)[0], lh = lsh.data[0]; lsh.data = lsh.data.filter((x, i) => i === 0 || !(x[lh.indexOf('record_id')] === bare.id && x[lh.indexOf('action')] === 'insert'));
+  const row = Store.get('purchase.purchase_order', bare.id); Store.apply('purchase.purchase_order', [], [{ id: row.id, row: Object.assign({}, row, { created_at: new Date(Date.now() + 3 * 3600e3) }) }]); Store.forget('purchase.purchase_order'); }
+if (mmax) global.HIST_MAX_ROWS_ = 50;
+global.HIST_CHUNK_ = 10;
+const bareRows = spyLog(() => { const hb = ok(api('history.get', { table: 'purchase.purchase_order', id: bare.id }, pm), 'h bare'); check('a record with no insert row stops at its own making, with no earlier line', !hb.more, hb.more); });
+global.HIST_CHUNK_ = 2000; if (mmax) global.HIST_MAX_ROWS_ = mmax;
+check('…reading one chunk, not up to the cap', bareRows <= 10, bareRows);
+
 done();

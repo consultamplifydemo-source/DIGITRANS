@@ -36,6 +36,14 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   k.expect('fits a phone', await k.fits());
   await k.shot('2-party');
   await P.evaluate(() => closeModal());
+  // final review 3: History read no further back than its cap ends with a line saying where the rest is (in Malayalam)
+  const earlier = (Store.find('cfg.ui_text', x => x.key === 'hist.earlier')[0] || {}).ml, cap = HIST_MAX_ROWS_; global.HIST_MAX_ROWS_ = 3;
+  await P.evaluate(() => document.getElementById('histbtn').click()); await k.wait(1200);
+  const more = await P.evaluate(() => { var m = document.getElementById('hist_more'); return m ? m.textContent : ''; });
+  global.HIST_MAX_ROWS_ = cap;
+  k.expect('a long past ends with: earlier history is in the edit log, in Malayalam', !!earlier && more.indexOf(earlier) >= 0, [more, earlier]);
+  k.expect('…and the pop-up still fits the phone', await k.fits());
+  await P.evaluate(() => closeModal());
   k.expect('no History button for someone without the party right (me.hist)', await P.evaluate(() => { var h = S.me.hist; S.me.hist = {}; render(); var none = !document.getElementById('histbtn'); S.me.hist = h; render(); return none && !!document.getElementById('histbtn'); }));
   await k.go('home');
   k.expect('Home has no History button', await P.evaluate(() => !document.getElementById('histbtn')));

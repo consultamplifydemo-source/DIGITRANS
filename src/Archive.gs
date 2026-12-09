@@ -117,8 +117,7 @@ var Archive = {
     var n = 0;
     Object.keys(fam).forEach(function (t) {
       var rows = fam[t]; if (!rows.length) return;
-      var header = Config.table(t).cols.map(function (c) { return c.n; });
-      var dest = toArchive ? Archive.sheet(t, true) : Store._sheet(t);
+      var dest = toArchive ? Archive.sheet(t, true) : Store._sheet(t), header = Archive._header(dest, t);   // by the tab's own header, never by position (hotfix 7.0.1)
       var have = {}; dtReadTab_(dest).rows.forEach(function (r) { have[r.id] = true; });
       var add = rows.filter(function (r) { return !have[r.id]; });
       if (add.length) {
@@ -126,11 +125,27 @@ var Archive = {
         if (need > 0) dest.insertRowsAfter(dest.getMaxRows(), need + 100);
         dest.getRange(start, 1, add.length, header.length).setValues(add.map(function (o) { return header.map(function (h) { return Store._cell(o[h]); }); }));
       }
-      Archive._remove(toArchive ? Store._sheet(t) : Archive.sheet(t, false), rows.map(function (r) { return r.id; }), header.length);
+      var src = toArchive ? Store._sheet(t) : Archive.sheet(t, false);
+      Archive._remove(src, rows.map(function (r) { return r.id; }), src ? Math.max(1, src.getLastColumn()) : 1);
       Store.forget(t); delete Archive._memo[t];
       if (t === Object.keys(fam)[0]) n = rows.length;
     });
     return n;
+  },
+  /** Drop 24: the tab's own header, with any column of the dictionary it lacks added at its end (an archive tab made before a column
+   *  was added: setupAll does not rebuild archive tabs). Rows are then written by name, so no value lands under another column. */
+  _header: function (sh, full) {
+    var lc = Math.max(1, sh.getLastColumn()), own = sh.getRange(1, 1, 1, lc).getValues()[0].map(function (h) { return String(h).trim(); });
+    while (own.length && own[own.length - 1] === '') own.pop();
+    var dict = Config.table(full).cols.map(function (c) { return c.n; });
+    if (!own.length) own = [];
+    var missing = dict.filter(function (h) { return own.indexOf(h) < 0; });
+    if (missing.length) {
+      if (sh.getMaxColumns() < own.length + missing.length) sh.insertColumnsAfter(sh.getMaxColumns(), own.length + missing.length - sh.getMaxColumns());
+      sh.getRange(1, own.length + 1, 1, missing.length).setValues([missing]);
+      own = own.concat(missing);
+    }
+    return own;
   },
   /** Rewrite a tab without the given rows: one write for the rows kept, one clear for the tail. */
   _remove: function (sh, ids, width) {

@@ -6593,6 +6593,11 @@ UI_TEXT = [
  ("hist.viewed", "{who} looked at hidden details", "{who} ने छिपी जानकारी देखी", "{who} മറച്ച വിവരങ്ങൾ കണ്ടു"),
  ("hist.status", "{who} changed its status", "{who} ने इसकी स्थिति बदली", "{who} ഇതിന്റെ നില മാറ്റി"),
  ("hist.did", "{who}: {what}", "{who}: {what}", "{who}: {what}"),
+ # Drop 24 final review: a cancel asked, and History that stops reading
+ ("hist.cancel_asked", "{who} asked to cancel it", "{who} ने इसे रद्द करने का अनुरोध किया", "{who} ഇത് റദ്ദാക്കാൻ അഭ്യർത്ഥിച്ചു"),
+ ("hist.cancel_approved", "{who} approved the cancel", "{who} ने रद्द करना स्वीकृत किया", "{who} റദ്ദാക്കൽ അംഗീകരിച്ചു"),
+ ("hist.cancel_refused", "{who} turned down the cancel", "{who} ने रद्द करने का अनुरोध अस्वीकार किया", "{who} റദ്ദാക്കാനുള്ള അഭ്യർത്ഥന നിരസിച്ചു"),
+ ("hist.earlier", "Earlier history is in the edit log", "पुराना इतिहास बदलाव रिकॉर्ड में है", "പഴയ ചരിത്രം മാറ്റങ്ങളുടെ രേഖയിൽ ഉണ്ട്"),
  # Drop 19.87: purchase at a glance
  ("pd.title", "Purchase at a glance", "खरीद एक नज़र में", "വാങ്ങൽ ഒറ്റനോട്ടത്തിൽ"),
  ("pd.month", "This month", "इस महीने", "ഈ മാസം"),
