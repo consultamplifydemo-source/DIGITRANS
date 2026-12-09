@@ -328,7 +328,7 @@ function apiRequestAct_(p, user) {
     if (!note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Tell the requester why' }]);
     if (touched && p.act === 'reject') throw new DtError('invalid', 'Material was already given or ordered: close the remaining lines instead');
     if (['approved', 'acknowledged', 'deferred', 'part_done'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is ' + r.status.replace('_', ' '));
-    if (p.act === 'defer' && !(p.until && dtDay_(p.until) > dtDay_())) throw new DtError('invalid', 'invalid', [{ field: 'until', message: 'Give the date it will be taken up' }]);
+    if (p.act === 'defer' && !(/^\d{4}-\d{2}-\d{2}$/.test(String(p.until || '').trim()) && dtDay_(p.until) > dtDay_())) throw new DtError('invalid', 'invalid', [{ field: 'until', message: 'Give the date it will be taken up' }]);
   } else throw new DtError('invalid', 'Unknown action');
   Tx.run('request_' + p.act, user, function (tx) {
     var ch = p.act === 'acknowledge' ? { status: r.status === 'deferred' || r.status === 'approved' ? 'acknowledged' : r.status, acknowledged_by: user.id, acknowledged_at: new Date() }
@@ -748,7 +748,7 @@ function apiPoSave_(p, user) {
     var allService = calc.every(function (c) { return !dtBool_(c.it.is_stocked) && c.it.kind === 'service'; });
     var head = { po_date: date, po_type: p.po_type === 'job_work' && user.modules.JOB !== false ? 'job_work' : (allService ? 'service' : 'standard'), vendor_party_id: pt.id, purchase_request_id: req ? req.id : '', supplier_quote_id: quote ? quote.id : '',
       deliver_to_location_id: p.location_id || dtMainStore_(user), expected_date: p.expected_date || '', payment_term_id: p.payment_term_id || (quote && quote.payment_term_id) || v.payment_term_id,
-      vendor_state_code: dtVendorState_(pt.id), taxable_value: taxable, tax_total: tax, total_value: Ledger.r2(taxable + tax), quotes_note: p.quotes_note || '', advance_pct: dtNum_(p.advance_pct) || '', freight_terms: ['included', 'extra_on_bill', 'we_pay_transporter', 'vendor_pays'].indexOf(p.freight_terms) >= 0 ? p.freight_terms : '', freight_estimate: p.freight_estimate === '' || p.freight_estimate == null ? '' : Ledger.r2(p.freight_estimate), status: 'draft',
+      vendor_state_code: dtVendorState_(pt.id), taxable_value: taxable, tax_total: tax, total_value: Ledger.r2(taxable + tax), quotes_note: p.quotes_note || '', advance_pct: dtNum_(p.advance_pct) || '', freight_terms: ['included', 'extra_on_bill', 'we_pay_transporter', 'vendor_pays'].indexOf(p.freight_terms) >= 0 ? p.freight_terms : '', freight_estimate: ['extra_on_bill', 'we_pay_transporter'].indexOf(p.freight_terms) < 0 || p.freight_estimate === '' || p.freight_estimate == null ? '' : Ledger.r2(p.freight_estimate), status: 'draft',
       track: track, track_reason: String(p.track_reason || '').trim(), rfq_id: rfq ? rfq.id : '', currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(calc.reduce(function (s, c) { return s + Ledger.r2(dtNum_(c.l.qty) * fxNet(c)); }, 0)) : '' };
     if (!o) { head.po_no = Numbers.next(tx, user, 'purchase_order', date); head.amendment_no = 0; o = tx.insert('purchase.purchase_order', head); }
     else {

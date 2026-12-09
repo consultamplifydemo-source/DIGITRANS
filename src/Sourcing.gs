@@ -445,6 +445,7 @@ function apiPoAck_(p, user) {
 function apiPoFollowup_(p, user) {
   var o = dtOpenPo_(p.id);
   if (!String(p.note || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'What did the vendor say?' }]);
+  if (p.next_on && !/^\d{4}-\d{2}-\d{2}$/.test(String(p.next_on).trim())) throw new DtError('invalid', 'invalid', [{ field: 'next_on', message: 'Pick a date' }]);
   Tx.run('po_followup', user, function (tx) { tx.insert('purchase.po_followup', { purchase_order_id: o.id, followup_on: dtDay_(), note: String(p.note).trim(), next_on: p.next_on ? dtDay_(p.next_on) : '' }); });
   return apiPoGet_({ id: o.id }, user);
 }

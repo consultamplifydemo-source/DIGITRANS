@@ -68,7 +68,7 @@ label.f input:focus,label.f select:focus{outline:none;border-color:var(--brand);
 .rolegrid{display:flex;flex-wrap:wrap;gap:8px}
 .rolegrid button{min-height:44px;border-radius:22px;border:1.5px solid #B9BEB7;background:#fff;padding:0 14px;font-size:var(--fs-md);font-weight:600;color:var(--ink)}
 .rolegrid button.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-text)}
-#toasts{position:fixed;left:50%;top:64px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:9;width:max-content;max-width:92vw;pointer-events:none}.toast{background:var(--ink);color:#fff;padding:10px 8px 10px 16px;border-radius:14px;font-weight:600;display:flex;gap:8px;align-items:center;cursor:pointer;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,.25)}.toast.bad{background:var(--bad)}.toast.warn{background:#92400E}.toast .tx{background:none;border:0;color:inherit;min-width:40px;min-height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center}input.bad,select.bad,textarea.bad{border-color:var(--bad)!important;outline:2px solid var(--bad);background:#FEF2F2}
+#toasts{position:fixed;left:50%;top:64px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:70;width:max-content;max-width:92vw;pointer-events:none}.toast{background:var(--ink);color:#fff;padding:10px 8px 10px 16px;border-radius:14px;font-weight:600;display:flex;gap:8px;align-items:center;cursor:pointer;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,.25)}.toast.bad{background:var(--bad)}.toast.warn{background:#92400E}.toast .tx{background:none;border:0;color:inherit;min-width:40px;min-height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center}input.bad,select.bad,textarea.bad{border-color:var(--bad)!important;outline:2px solid var(--bad);background:#FEF2F2}
 .busy{position:fixed;inset:0;background:rgba(244,245,241,.6);display:flex;align-items:center;justify-content:center;z-index:8}
 .spin{width:44px;height:44px;border-radius:22px;border:4px solid var(--brand-ring);border-top-color:var(--brand);animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
@@ -2533,8 +2533,8 @@ PAGES.poForm = function () {
     (d.canNewVendor && !x.quoteId ? addLink('person_add', T('action.new_vendor', 'Vendor not in the list? Add it'), 'poQuickVendor()') : '') +
     (x.quoteId ? '' : fxPick('po', d.fx, x.currency, x.fxRate, 'poFxSet')) +
     fld('po_exp', T('field.expected', 'Expected on'), x.expected ? isoDay(x.expected) : '', ' type="date"', 'expected_date') +
-    sel('po_fr', T('field.freight_terms', 'Freight'), opts(['included', 'extra_on_bill', 'we_pay_transporter', 'vendor_pays']), x.freight_terms || 'included', 'freight_terms') +
-    fld('po_fre', T('field.freight_estimate', 'Expected freight (₹)'), x.freight_estimate == null ? '' : x.freight_estimate, ' inputmode="decimal"', 'freight_estimate') +
+    sel('po_fr', T('field.freight_terms', 'Freight'), opts(['included', 'extra_on_bill', 'we_pay_transporter', 'vendor_pays']), x.freight_terms || 'included', 'freight_terms', ' onchange="poFreightShow()"') +
+    '<div id="po_fre_w"' + (['extra_on_bill', 'we_pay_transporter'].indexOf(x.freight_terms || 'included') < 0 ? ' hidden' : '') + '>' + fld('po_fre', T('field.freight_estimate', 'Expected freight (₹)'), x.freight_estimate == null ? '' : x.freight_estimate, ' inputmode="decimal"', 'freight_estimate') + '</div>' +
     fld('po_adv', T('po.adv_pct', 'Advance allowed before delivery (%)'), x.advance_pct == null || x.advance_pct === 0 ? '' : x.advance_pct, ' inputmode="decimal"', 'advance_pct') +   /* Drop 19.85 */
     (d.jobOn ? chk('po_jw', T('msg.po_job_work', 'Job work order: the line is the processed item, the rate is the charge per unit'), x.po_type === 'job_work', ' onchange="S.poDraft.po_type=this.checked?\'job_work\':\'\'"') : '') + '</div>' +
     '<div class="card"><b>' + esc(I('item').caption) + '</b><div id="polines" style="display:flex;flex-direction:column;gap:10px"></div>' +
@@ -2624,7 +2624,7 @@ function drawPoSum() {
 function savePo(submit) {
   var x = S.poDraft;
   poKeep();
-  call('po.save', { id: x.id || null, version: x.version, requestId: x.requestId, quoteId: x.quoteId, vendorPartyId: v('po_vendor') || x.vendorPartyId, expected_date: v('po_exp'), quotes_note: v('po_note'), freight_terms: v('po_fr'), freight_estimate: v('po_fre'), advance_pct: $('#po_adv') ? v('po_adv') : '',
+  call('po.save', { id: x.id || null, version: x.version, requestId: x.requestId, quoteId: x.quoteId, vendorPartyId: v('po_vendor') || x.vendorPartyId, expected_date: v('po_exp'), quotes_note: v('po_note'), freight_terms: v('po_fr'), freight_estimate: $('#po_fre_w') && !$('#po_fre_w').hidden ? v('po_fre') : '', advance_pct: $('#po_adv') ? v('po_adv') : '',
     currency: x.currency || '', fx_rate: x.fxRate || '', track: x.track, track_reason: x.track_reason, po_type: x.po_type || '', lines: x.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || poItem(l.item_id).uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, rate_override_reason: l.rate_override_reason, delivery_date: l.delivery_date, service_basis: l.service_basis || l.basis }; }), submit: submit }, function (d) {
     S.po = d; S.stack.pop(); go('poView'); budPo(d);
   });
@@ -3176,7 +3176,14 @@ var NOTICE_PAGE = { reviews: 'reviews', training: 'training', workforce: 'workfo
 function addFreeLine() { S.rqLines.push({ item_id: '', description: '', qty: 1, rate: '', line_kind: 'non_catalogue' }); drawReqLines(); var e = $('#rl_d' + (S.rqLines.length - 1)); if (e) e.focus(); }
 function reqAct(act) {
   var r = S.rq.request, p = { id: r.id, version: r.version, act: act };
-  if (act === 'defer') { p.until = ask(T('field.defer_until', 'Defer until (YYYY-MM-DD)'), isoDay(Date.now() + 7 * 864e5)); if (p.until === null) return; p.note = ask(T('field.reason', 'Why')); if (p.note === null) return; }
+  if (act === 'defer') {
+    datePrompt(T('field.defer_until', 'Defer until (YYYY-MM-DD)'), T('field.defer_until', 'Defer until (YYYY-MM-DD)'), isoDay(Date.now() + 7 * 864e5), function (until) {
+      if (!until) { toast(T('msg.required', 'This is needed') + ': ' + T('field.defer_until', 'Defer until (YYYY-MM-DD)'), 'error'); return; }
+      p.until = until; p.note = ask(T('field.reason', 'Why')); if (p.note === null) return;
+      call('requests.act', p, function (d) { S.rq = d; drawRequestView(); toast(stText(d.request.status), 'add_task'); });
+    });
+    return;
+  }
   if (act === 'reject') { p.note = ask(T('field.reason', 'Why')); if (p.note === null) return; }
   call('requests.act', p, function (d) { S.rq = d; drawRequestView(); toast(stText(d.request.status), 'add_task'); });
 }
@@ -3204,6 +3211,7 @@ function orderTicked() {
 
 /* ---------------- purchase order additions: tracks, contract rates, after approval ---------------- */
 function poContract(vendorId, itemId) { return (S.po.contracts || []).filter(function (c) { return c.vendorId === vendorId && c.itemId === itemId; })[0]; }
+function poFreightShow() { var w = $('#po_fre_w'), t = v('po_fr'); if (!w) return; var on = t === 'extra_on_bill' || t === 'we_pay_transporter'; w.hidden = !on; if (!on) $('#po_fre').value = ''; }
 function poTrackChanged() {
   var x = S.poDraft; x.track = v('po_track'); x.vendorPartyId = v('po_vendor') || x.vendorPartyId; poKeep();
   if (x.track === 'standard') x.lines.forEach(function (l) { var c = poContract(x.vendorPartyId, l.item_id); if (c && !l.rate_override_reason) l.rate = c.rate; });
@@ -3239,9 +3247,18 @@ function poDispNoteSave() {
 }
 function poFollow() {
   var o = S.po.order, note = ask(T('msg.vendor_said', 'What did the vendor say?')); if (note === null) return;
-  var next = ask(T('field.next_follow', 'Follow up again on (YYYY-MM-DD, optional)'), ''); if (next === null) return;
-  call('po.followup', { id: o.id, note: note, next_on: next }, function (d) { S.po = d; PAGES.poView(); });
+  datePrompt(T('action.follow_up', 'Log a follow-up'), T('field.next_follow', 'Follow up again on (YYYY-MM-DD, optional)'), '', function (next) {
+    call('po.followup', { id: o.id, note: note, next_on: next }, function (d) { S.po = d; PAGES.poView(); });
+  });
 }
+/* A pop-up with one date box (type=date). done('YYYY-MM-DD' or '' when left empty); Cancel calls nothing. */
+function datePrompt(title, label, start, done) {
+  S.dpDone = done;
+  openModal(title, 'event', '<label class="f">' + esc(label) + '<input id="dp_d" type="date" data-f="date" value="' + esc(start || '') + '"></label>' +
+    '<div class="row"><button class="btn grow" onclick="datePromptOk()">' + ms('check_circle') + esc(I('save').caption) + '</button>' +
+    '<button class="btn ghost" onclick="closeModal()">' + ms('close') + esc(I('cancel').caption) + '</button></div>');
+}
+function datePromptOk() { var d = v('dp_d'), f = S.dpDone; closeModal(); if (f) f(d || ''); }
 function poAmendForm() {
   var o = S.po.order;
   $('#amend').innerHTML = '<div class="card"><b class="row">' + ms('edit_note') + esc(T('action.amend', 'Amend')) + '</b><span class="muted">' + esc(T('msg.amend_help', 'A smaller quantity or a new date applies at once. A higher value or a new rate goes back for approval; the order stays as it is until then.')) + '</span>' +
