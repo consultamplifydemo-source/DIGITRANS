@@ -483,7 +483,7 @@ function dtRaiseApprovalFor_(tx, user, tt, doc, value, need, dept, reason) {
   var rule = need ? Store.find('mdm.authority_rule', function (r) { return r.transaction_type_id === tt.id && (String(need).indexOf('R:') === 0 ? r.role_code === need.slice(2) : r.authority_level === need && !r.role_code); })[0] : null;
   var req = tx.insert('wf.approval_request', { transaction_type_id: tt.id, source_table: doc.table, source_id: doc.id, document_hash: doc.hash,
     value: value, unit: tt.limit_unit || 'amount', department_code: tt.department_code || dept, raised_by: user.id, authority_rule_id: rule ? rule.id : '',
-    decision_right_ids: [], status: 'submitted', owner_self_action: false, submitted_at: new Date() });
+    decision_right_ids: [], status: 'submitted', owner_self_action: false, submitted_at: new Date(), reason: reason || '' });
   var due = new Date(Date.now() + dtNum_(tt.response_hours || 24) * 3600000);
   who.forEach(function (x, i) {
     tx.insert('wf.approval_step', { approval_request_id: req.id, sequence: 1, part: doc.part || 'A', role_code: x.c.roles[0] || '', assignee_user_id: x.u.id, due_at: due });

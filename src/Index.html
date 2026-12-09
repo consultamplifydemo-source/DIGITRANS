@@ -2555,7 +2555,7 @@ function pdHtml(d) {
 }
 function loadPos() {
   findCall('po.list', { status: S.poFilter === 'open' ? 'open' : '', late: S.poFilter === 'late', archived: !!S.poArch }, 'poq', function (rows) {
-    $('#polist').innerHTML = rows.length ? rows.map(function (o) { return rowBtn('openPo(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', 'shopping_bag', '#E4ECF8', '#1D4E89', archChip(o.archived) + '<b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status) + (o.lateDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(daysLate(o.lateDays)) + '</span>' : ''), '<b>' + money(o.total) + '</b>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
+    $('#polist').innerHTML = rows.length ? rows.map(function (o) { return rowBtn('openPo(\'' + o.id + '\'' + (o.archived ? ',true' : '') + ')', 'shopping_bag', '#E4ECF8', '#1D4E89', archChip(o.archived) + '<b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + fdate(o.date) + '</span><br>' + stChip(o.status) + (o.cancelAsked ? ' <span class="chip" style="background:#FFF4E0;color:#8A4B00">' + ms('cancel', 'font-size:16px') + esc(T('po.cancel_asked', 'Cancel asked')) + '</span>' : '') + (o.lateDays ? ' <span class="chip" style="background:#FDECEA;color:#9F1D1D">' + ms('schedule', 'font-size:16px') + esc(daysLate(o.lateDays)) + '</span>' : ''), '<b>' + money(o.total) + '</b>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
 /** Drop 19.34: a new draft purchase order to the same vendor with the same items, quantities and rates (rates can be changed). */

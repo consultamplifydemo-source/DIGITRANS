@@ -2307,6 +2307,7 @@ t("wf","approval_request","Approval request","D6","CORE",True,True,"none","","ow
  "reminded_at|timestamptz||||||computed: last reminder to the approver",
  "reminder_count|smallint||||||computed",
  "escalated_at|timestamptz||||||computed: the next level was told",
+ "reason|text||||||Why it was raised, as the raiser gave it (Drop 24: the reason for a cancel asked)",
 ])
 t("wf","approval_step","Approval step","D6","CORE",True,True,"none","","own_or_approver",False,[
  "approval_request_id|uuid|Y|wf.approval_request||||",

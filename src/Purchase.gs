@@ -552,7 +552,8 @@ function apiPos_(p, user) {
   if (p.status === 'open') rows = rows.filter(function (o) { return ['draft', 'awaiting_approval', 'approved', 'part_received'].indexOf(o.status) >= 0; });
   else if (p.status) rows = rows.filter(function (o) { return o.status === p.status; });
   var q = String(p.q || '').toLowerCase(), late = dtUserPartOn_(user, 'receiving') ? dtPoLate_(rows) : {};   // Drop 22: no lateness without receiving
-  return rows.map(function (o) { return { id: o.id, no: o.po_no, date: o.po_date, vendor: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status, archived: !!o._archived, lateDays: late[o.id] || 0 }; })
+  var asked = dtPoCancelAskedIds_();   // Drop 24: Cancel asked chip
+  return rows.map(function (o) { return { id: o.id, no: o.po_no, date: o.po_date, vendor: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status, archived: !!o._archived, lateDays: late[o.id] || 0, cancelAsked: !!asked[o.id] }; })
     .filter(function (o) { return (!q || (o.no + ' ' + o.vendor).toLowerCase().indexOf(q) >= 0) && (!p.late || o.lateDays > 0); })
     .sort(function (a, b) { return p.late ? b.lateDays - a.lateDays : String(b.no).localeCompare(String(a.no)); }).slice(0, 200);
 }
@@ -646,7 +647,7 @@ function apiPoGet_(p, user) {
     approval: appr ? appr.status : null,
     cancelAsked: (function () {   // Drop 24: a cancel asked and still waiting
       var cx = ['awaiting_approval', 'approved'].indexOf(o.status) >= 0 ? dtPoCancelAsked_(o.id) : null; if (!cx) return null;
-      return { by: names[cx.raised_by], at: cx.submitted_at, reason: dtPoCancelReason_(o.id), mine: cx.raised_by === user.id,
+      return { by: names[cx.raised_by], at: cx.submitted_at, reason: dtPoCancelReason_(cx), mine: cx.raised_by === user.id,
         waitingFor: Store.find('wf.approval_step', function (s) { return s.approval_request_id === cx.id && !s.decision; }).map(function (s) { return names[s.assignee_user_id]; }) };
     })(),
     cancelTurnedDown: (function () {   // Drop 24: the last cancel asked was turned down (nothing asked since)
@@ -903,7 +904,7 @@ function apiPoCancel_(p, user) {
 /** Drop 24: cancel inside a save: requests given back, open approvals withdrawn (but `keep`, the cancel request being decided), logged. */
 function dtPoCancelIn_(tx, o, lines, reason, version, keep) {
   dtPoReleaseRequest_(tx, o, lines, function (l) { return dtNum_(l.qty); });
-  Store.find('wf.approval_request', function (a) { return a.source_id === o.id && a.status === 'submitted' && a.id !== keep; }).forEach(function (a) { tx.update('wf.approval_request', a.id, { status: 'withdrawn', closed_at: new Date() }); });
+  Store.find('wf.approval_request', function (a) { return a.source_id === o.id && ['submitted', 'in_review'].indexOf(a.status) >= 0 && a.id !== keep; }).forEach(function (a) { tx.update('wf.approval_request', a.id, { status: 'withdrawn', closed_at: new Date() }); });
   tx.update('purchase.purchase_order', o.id, { status: 'cancelled' }, version);
   tx.log('purchase.purchase_order', o.id, 'cancel', reason);
 }
@@ -912,13 +913,19 @@ function dtPoCancelAsked_(poId) {
   var tt = Store.find('mdm.transaction_type', function (t) { return t.code === 'po_cancel'; })[0]; if (!tt) return null;
   return Store.find('wf.approval_request', function (a) { return a.source_id === poId && a.transaction_type_id === tt.id && ['submitted', 'in_review'].indexOf(a.status) >= 0; })[0] || null;
 }
-/** Drop 24: why a cancel was asked (the edit-log line written when it was asked). */
-function dtPoCancelReason_(poId) {
-  var mine = function (x) { return x.record_id === poId && x.action === 'status' && /^Asked to cancel: /.test(x.reason || ''); }, rows;
-  try { rows = Store.tail('wf.audit_log', 5000).filter(mine); } catch (e) { rows = []; }
-  if (!rows.length) rows = Store.find('wf.audit_log', mine);
-  rows.sort(function (a, b) { return dtNum_(a.seq) - dtNum_(b.seq); });
-  var x = rows[rows.length - 1]; return x ? String(x.reason).replace(/^Asked to cancel: /, '') : '';
+/** Drop 24: why a cancel was asked: kept on the approval request itself (wf.approval_request.reason), so no edit-log read. */
+function dtPoCancelReason_(r) { return r ? String(r.reason || '') : ''; }
+/** Drop 24: an order going back to draft takes its open cancel asks with it (a resent order is a new order to cancel). */
+function dtPoCancelAsksOff_(tx, poId, now) {
+  var tt = Store.find('mdm.transaction_type', function (t) { return t.code === 'po_cancel'; })[0]; if (!tt) return;
+  Store.find('wf.approval_request', function (a) { return a.source_id === poId && a.transaction_type_id === tt.id && ['submitted', 'in_review'].indexOf(a.status) >= 0; })
+    .forEach(function (a) { tx.update('wf.approval_request', a.id, { status: 'withdrawn', closed_at: now || new Date() }); });
+}
+/** Drop 24: ids of orders with a cancel asked and still waiting: one pass over the open requests (for the list). */
+function dtPoCancelAskedIds_() {
+  var tt = Store.find('mdm.transaction_type', function (t) { return t.code === 'po_cancel'; })[0], out = {}; if (!tt) return out;
+  Store.find('wf.approval_request', function (a) { return a.transaction_type_id === tt.id && ['submitted', 'in_review'].indexOf(a.status) >= 0; }).forEach(function (a) { out[a.source_id] = true; });
+  return out;
 }
 /** Give back to the request what an order will no longer bring (qtyOf(line) per order line). */
 function dtPoReleaseRequest_(tx, o, lines, qtyOf) {
@@ -958,12 +965,16 @@ function dtIsPoCancel_(r) { var tt = Store.get('mdm.transaction_type', r.transac
 function dtPoCancelView_(r, user) {
   var o = Store.get('purchase.purchase_order', r.source_id) || {}, items = dtItemsById_();
   return { icon: 'cancel', cancel: true, order: { id: o.id, no: o.po_no, customer: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status },
-    reason: dtPoCancelReason_(o.id) || null,
+    reason: dtPoCancelReason_(r) || null,
     lines: dtPoLines_(o.id).map(function (l) { return { item: (items[l.item_id] || {}).name, qty: dtNum_(l.qty), list: dtNum_(l.rate), pct: dtNum_(l.discount_pct), net: Ledger.r2(dtNum_(l.qty) * dtNum_(l.net_rate)) }; }) };
 }
 /** Drop 24: approved = the order is cancelled as Cancel does; turned down or sent back = it stays as it was (the asker is told by approvals.decide). */
 function dtPoCancelDecide_(tx, user, r, decision, comment, now) {
-  var o = Store.get('purchase.purchase_order', r.source_id), lines = dtPoLines_(o.id), why = dtPoCancelReason_(o.id);
+  var o = Store.get('purchase.purchase_order', r.source_id), lines = dtPoLines_(o.id), why = dtPoCancelReason_(r);
+  if (o.status === 'draft') {   // went back to draft since it was asked: this ask no longer stands
+    tx.update('wf.approval_request', r.id, { status: 'voided', closed_at: now });
+    return { status: o.status, no: o.po_no, message: 'The order went back to draft after the cancel was asked, so the ask no longer stands' };
+  }
   if (decision === 'approve') {
     if (['draft', 'awaiting_approval', 'approved'].indexOf(o.status) < 0 || lines.some(function (l) { return dtNum_(l.received_qty) > 0; })) {
       tx.update('wf.approval_request', r.id, { status: 'voided', closed_at: now });
@@ -1006,7 +1017,7 @@ function dtApprovalSource_(table) {
         return { status: o.status, no: o.po_no };
       }
       if (decision === 'approve' && dtPoHash_(o, lines) !== r.document_hash) {
-        tx.update('wf.approval_request', r.id, { status: 'voided', closed_at: now }); tx.update('purchase.purchase_order', o.id, { status: 'draft' });
+        tx.update('wf.approval_request', r.id, { status: 'voided', closed_at: now }); tx.update('purchase.purchase_order', o.id, { status: 'draft' }); dtPoCancelAsksOff_(tx, o.id, now);
         return { status: 'draft', no: o.po_no, message: 'The order changed after it was sent, so it went back to draft' };
       }
       var isRec = Store.find('wf.approval_step', function (st) { return st.approval_request_id === r.id && st.part === 'R'; }).length > 0;
@@ -1021,7 +1032,7 @@ function dtApprovalSource_(table) {
       }
       if (decision === 'approve') { tx.update('wf.approval_request', r.id, { status: 'approved', closed_at: now }); dtPoApproved_(tx, o, lines); return { status: 'approved', no: o.po_no }; }
       tx.update('wf.approval_request', r.id, { status: decision === 'reject' ? 'rejected' : 'returned', closed_at: now });
-      tx.update('purchase.purchase_order', o.id, { status: 'draft' });
+      tx.update('purchase.purchase_order', o.id, { status: 'draft' }); dtPoCancelAsksOff_(tx, o.id, now);   // Drop 24: a cancel asked goes with it
       return { status: 'draft', no: o.po_no };
     }
   };

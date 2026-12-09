@@ -75,6 +75,19 @@ check('(e) the order shows the cancel asked', ec.order.cancelAsked && ec.order.c
 check('(e) the manager is offered Ask to cancel, not Cancel', ec.cancelNow === false);
 r = api('po.cancel', { id: e.order.id, version: ordr(e.order.id).version, reason: 'Again' }, pm);
 check('(e) a second ask is refused', !r.ok && reqs(e.order.id, 'po_cancel').length === 1, said(r));
+// fix round 1: the reason lives on the request (no edit-log read), and the list marks the order
+check('(e) the reason is kept on the approval request itself', reqs(e.order.id, 'po_cancel')[0].reason === 'Vendor cannot supply', reqs(e.order.id, 'po_cancel')[0].reason);
+{
+  const tail0 = Store.tail, find0 = Store.find; let logReads = 0;
+  Store.tail = function (full) { if (full === 'wf.audit_log') logReads++; return tail0.apply(Store, arguments); };
+  Store.find = function (full) { if (full === 'wf.audit_log') logReads++; return find0.apply(Store, arguments); };
+  try {
+    const card = stepFor(owner, e.order.id, 'po_cancel'), got = ok(api('po.get', { id: e.order.id }, pm), 'eg');
+    check('(e) the Approvals card and the order show the reason without reading the edit log', logReads === 0 && /Vendor cannot supply/.test(card.reason || '') && got.order.cancelAsked.reason === 'Vendor cannot supply', logReads);
+  } finally { Store.tail = tail0; Store.find = find0; }
+}
+const plist = ok(api('po.list', {}, pm), 'pl');
+check('(e) the purchase orders list marks the order Cancel asked, and only that one', plist.find(x => x.id === e.order.id).cancelAsked === true && plist.filter(x => x.cancelAsked).length === 1, plist.filter(x => x.cancelAsked).map(x => x.no));
 
 // (f) the owner approves the cancel: the order is cancelled and the asker told
 const sf = stepFor(owner, e.order.id, 'po_cancel');
@@ -129,4 +142,27 @@ ok(api('approvals.decide', { stepId: stepFor(pm, k.order.id).stepId, version: 1,
 ok(api('po.cancel', { id: k.order.id, version: ordr(k.order.id).version, reason: 'Wrong vendor' }, pexec), 'ask k');
 const ks = reqs(k.order.id, 'po_cancel')[0], kSteps = Store.find('wf.approval_step', s => s.approval_request_id === ks.id).map(s => s.assignee_user_id);
 check('the executive\'s ask goes to the L2 manager', kSteps.indexOf(id(pm)) >= 0 && kSteps.indexOf(id(pexec)) < 0, kSteps);
+
+// fix round 1 (1): an order sent back to draft takes its cancel ask with it; resent, the old ask does not come back
+const m = send(pm);
+ok(api('po.cancel', { id: m.order.id, version: ordr(m.order.id).version, reason: 'Old reason' }, pm), 'ask m');
+const mo = stepFor(owner, m.order.id, 'purchase_order');
+ok(api('approvals.decide', { stepId: mo.stepId, version: mo.version, decision: 'return', comment: 'Fix the quantity' }, owner), 'return m');
+check('(1) sent back: the order is a draft and its cancel ask is withdrawn', ordr(m.order.id).status === 'draft' && reqs(m.order.id, 'po_cancel')[0].status === 'withdrawn', reqs(m.order.id, 'po_cancel').map(x => x.status));
+const m2 = ok(api('po.save', { id: m.order.id, version: ordr(m.order.id).version, vendorPartyId: ordr(m.order.id).vendor_party_id, lines: [{ item_id: dtPoLines_(m.order.id)[0].item_id, qty: 50, rate: 100 }] }, pm), 'edit m');
+ok(api('po.submit', { id: m.order.id }, pm), 'resend m');
+check('(1) resent: no cancel card on the edited order, nothing shown as asked', !stepFor(owner, m.order.id, 'po_cancel') && !ok(api('po.get', { id: m.order.id }, pm), 'mg').order.cancelAsked && !ok(api('po.list', {}, pm), 'ml').find(x => x.id === m.order.id).cancelAsked);
+// an ask decided while its order sits in draft (left open by an older version) is voided, the order untouched
+const n = send(pm);
+ok(api('po.cancel', { id: n.order.id, version: ordr(n.order.id).version, reason: 'Stale ask' }, pm), 'ask n');
+{ const row = ordr(n.order.id); Store.apply('purchase.purchase_order', [], [{ id: row.id, row: Object.assign({}, row, { status: 'draft' }) }]); Store.forget('purchase.purchase_order'); }
+const sn = stepFor(owner, n.order.id, 'po_cancel');
+ok(api('approvals.decide', { stepId: sn.stepId, version: sn.version, decision: 'approve' }, owner), 'decide n');
+check('(1) a cancel ask decided on a draft is voided; the draft stays', ordr(n.order.id).status === 'draft' && reqs(n.order.id, 'po_cancel')[0].status === 'voided', [ordr(n.order.id).status, reqs(n.order.id, 'po_cancel')[0].status]);
+
+// fix round 1 (2): an escalated approval (in_review) is withdrawn when the order is cancelled
+const q = send(pm);
+{ const ar = reqs(q.order.id, 'purchase_order')[0]; Store.apply('wf.approval_request', [], [{ id: ar.id, row: Object.assign({}, ar, { status: 'in_review' }) }]); Store.forget('wf.approval_request'); }
+ok(api('po.cancel', { id: q.order.id, version: ordr(q.order.id).version, reason: 'Escalated, still not needed' }, owner), 'cx q');
+check('(2) the owner cancels; the escalated request is withdrawn', ordr(q.order.id).status === 'cancelled' && reqs(q.order.id, 'purchase_order')[0].status === 'withdrawn', reqs(q.order.id, 'purchase_order').map(x => x.status));
 done();
