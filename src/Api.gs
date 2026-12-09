@@ -473,6 +473,7 @@ function apiMe_(p, user) {
     isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, partsOff: user.partsOff || {}, directBill: dtDirectBillOn_(user) && dtDirectBillMay_(user), product: String(Config.setting(user.companyId, 'product.code', '') || 'full'), layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
     stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), creditGroups: user.modules.X10 !== false && user.can('mdm.customer.view') && user.can('mdm.customer.credit.edit'), kinds: user.can('mdm.business_category.create') || user.can('mdm.business_category.edit'),   // Drop 17.8: Parties › Shared credit limits
    
+    hist: typeof dtHistTablesFor_ === 'function' ? dtHistTablesFor_(user) : {},   // Drop 24: the record screens whose History button shows
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
 }
 /** Drop 7.2: unread critical stock notices (they blink). */

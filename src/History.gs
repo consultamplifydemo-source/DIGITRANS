@@ -1,15 +1,17 @@
 /**
  * Drop 24 (spec item 10): History on every record screen. history.get {table, id} gives one plain line per action of the edit log
  * (wf.audit_log) on the record, its own lines and its approval decisions, newest first: who, when and what, in the person's language.
- * Anyone who may open the record sees it (the right the screen's own get uses), without the edit-log right. The edit log is read
- * once a call (Store.all reads each year's tab once); values it masks stay masked (Tx._loggable sealed fields and messages,
+ * Anyone who may open the record sees it (the right the screen's own get uses, and the get's own rule for which rows a person sees),
+ * without the edit-log right. Archived lines and approvals are read too. The edit log is read newest first in chunks, each row once,
+ * until the record's first row (its insert) is found; values it masks stay masked (Tx._loggable sealed fields and messages,
  * dtLogMask_ sealed quotes); names through dtNames_(), so the DigiTrans account is System to the client (Drop 22.2).
  */
 var HISTORY_ACTIONS = {
   'history.get': { fn: function (p, u) { return apiHistoryGet_(p, u); } }
 };
 
-/** {table: {get: right (or a list, any of them) the screen's own get uses, lines: [[child table, its column naming the parent, via]]}}.
+/** {table: {get: right (or a list, any of them; null: none, may decides) the screen's own get uses, may(user, rec): the get's own rule
+ *  for which records a person sees (refused as not found, as the get does), lines: [[child table, its column naming the parent, via]]}}.
  *  A line with via names a grandchild: its column points at a row of the via table, itself a line of the record. */
 var HISTORY_TABLES_ = {
   // the record screens with the Talk and tasks button (WK_PAGES)
@@ -20,19 +22,19 @@ var HISTORY_TABLES_ = {
   'ops.work_order': { get: 'ops.work_order.view', lines: [['ops.wo_line', 'work_order_id']] },
   'sales.sales_order': { get: 'sales.sales_order.view', lines: [['sales.so_line', 'sales_order_id']] },
   'sales.quotation': { get: 'sales.quotation.view', lines: [['sales.quotation_line', 'quotation_id']] },
-  'sales.lead': { get: 'sales.lead.view', lines: [] },
+  'sales.lead': { get: 'sales.lead.view', may: function (u, r) { return dtCrmSees_(u, r); }, lines: [] },
   'sales.invoice': { get: 'sales.invoice.view', lines: [['sales.invoice_line', 'invoice_id']] },
   'purchase.purchase_order': { get: 'purchase.purchase_order.view', lines: [['purchase.po_line', 'purchase_order_id']] },
-  'purchase.purchase_request': { get: 'purchase.purchase_request.view', lines: [['purchase.purchase_request_line', 'purchase_request_id']] },
+  'purchase.purchase_request': { get: 'purchase.purchase_request.view', may: function (u, r) { return dtSeesAllRequests_(u) || r.requested_by === u.id || r.created_by === u.id; }, lines: [['purchase.purchase_request_line', 'purchase_request_id']] },
   'purchase.supplier_bill': { get: 'purchase.supplier_bill.view', lines: [['purchase.bill_line', 'supplier_bill_id']] },
   'mdm.party': { get: 'mdm.party.view', lines: [['mdm.party_address', 'party_id'], ['mdm.party_contact', 'party_id'], ['mdm.party_contact_point', 'party_id'], ['mdm.party_document', 'party_id'], ['mdm.party_bank_account', 'party_id'], ['mdm.customer', 'party_id'], ['mdm.vendor', 'party_id']] },
   // the other record screens with a header
   'mdm.item': { get: 'mdm.item.view', lines: [['mdm.item_uom_conversion', 'item_id'], ['mdm.item_attribute', 'item_id']] },
-  'mdm.employee': { get: 'mdm.employee.view', lines: [] },
+  'mdm.employee': { get: 'mdm.employee.view', may: function (u, r) { return dtCanSeeEmp_(u, r); }, lines: [] },
   'purchase.debit_note': { get: 'purchase.debit_note.view', lines: [['purchase.debit_note_line', 'debit_note_id']] },
   'sales.credit_note': { get: ['sales.credit_note.view', 'sales.credit_note.receive'], lines: [['sales.credit_note_line', 'credit_note_id']] },
   'fin.voucher': { get: ['fin.voucher.view', 'fin.voucher.create', 'fin.voucher.post'], lines: [['fin.voucher_line', 'voucher_id']] },
-  'purchase.quick_purchase': { get: 'purchase.quick_purchase.view', lines: [['purchase.quick_purchase_line', 'quick_purchase_id']] },
+  'purchase.quick_purchase': { get: 'purchase.quick_purchase.view', may: function (u, r) { return dtQuickSees_(u, r); }, lines: [['purchase.quick_purchase_line', 'quick_purchase_id']] },
   'purchase.rfq': { get: 'purchase.rfq.view', lines: [['purchase.supplier_quote', 'rfq_id'], ['purchase.supplier_quote_line', 'supplier_quote_id', 'purchase.supplier_quote']] },
   'purchase.return_note': { get: 'purchase.return_note.view', lines: [['purchase.return_note_line', 'return_note_id']] },
   'purchase.landed_cost': { get: 'purchase.landed_cost.view', lines: [['purchase.landed_cost_allocation', 'landed_cost_id']] },
@@ -45,14 +47,48 @@ var HISTORY_TABLES_ = {
   'purchase.stock_lot': { get: ['purchase.stock_lot.view', 'purchase.stock_balance.view'], lines: [] },
   'ops.bom': { get: 'ops.bom.view', lines: [['ops.bom_line', 'bom_id']] },
   'fin.borrowing': { get: 'fin.borrowing.view', lines: [['fin.borrowing_txn', 'borrowing_id']] },
-  'fin.investment': { get: 'fin.investment.view', lines: [['fin.investment_txn', 'investment_id']] }
+  'fin.investment': { get: 'fin.investment.view', lines: [['fin.investment_txn', 'investment_id']] },
+  // screens whose get checks inside (no right of its own): the get's rule decides
+  'fin.expense_claim': { get: null, may: function (u, r) { return dtEclMay_(r, u); }, lines: [['fin.expense_claim_line', 'expense_claim_id']] },
+  'fin.budget': { get: null, may: function (u, r) { if (!dtBudOn_(u)) return false; var sc = dtBudScope_(u); return sc.all || (!!r.cost_centre_id && !!sc.ids[r.cost_centre_id]); }, lines: [['fin.budget_line', 'budget_id'], ['fin.budget_transfer', 'budget_id']] }
 };
 
 /** May this person open the record's screen (and so its history)? The DigiTrans account always may. */
 function dtHistoryMay_(user, table) {
   var spec = HISTORY_TABLES_[table]; if (!spec) return false;
-  if (user.isDigiTrans) return true;
+  if (user.isDigiTrans || !spec.get) return true;   // no right of its own: the record's rule (may) decides
   return [].concat(spec.get).some(function (c) { return user.can(c); });
+}
+/** The tables whose History button the page shows (me.hist): those whose screen right the person holds. */
+function dtHistTablesFor_(user) { var out = {}; Object.keys(HISTORY_TABLES_).forEach(function (t) { if (dtHistoryMay_(user, t)) out[t] = 1; }); return out; }
+/** Live rows (deleted ones too) and archived rows of a table that pass fn, each once. */
+function dtHistRowsOf_(full, fn) {
+  var seen = {}, out = [];
+  Store.all(full, true).forEach(function (r) { if (fn(r)) { seen[r.id] = true; out.push(r); } });
+  Store.withArchive(function () { return Store.find(full, fn); }).forEach(function (r) { if (r._archived && !seen[r.id]) { seen[r.id] = true; out.push(r); } });
+  return out;
+}
+/** The edit log, newest first in chunks of HIST_CHUNK_ rows, each row read once (Drop 19.37 reads its tail the same way): the rows
+ *  want(row) keeps, until the record's first row (its insert) is found or the log ends. A log already read in this call is used as it is. */
+var HIST_CHUNK_ = 2000;
+function dtHistLog_(want, firstId) {
+  var vis = Store._vis('wf.audit_log'), keep = function (o) { return o.id && !o.deleted_at && (!vis || vis(o)) && want(o); };
+  if (Store._memo['wf.audit_log']) return Store.all('wf.audit_log', true).filter(keep);
+  var out = [], done = false, ys = Store._years('wf.audit_log');
+  for (var y = ys.length - 1; y >= 0 && !done; y--) {
+    var sh = ys[y], last = sh.getLastRow(); if (last < 2) continue;
+    var lc = sh.getLastColumn(), header = sh.getRange(1, 1, 1, lc).getValues()[0].map(String), end = last;
+    while (end >= 2 && !done) {
+      var start = Math.max(2, end - HIST_CHUNK_ + 1), vals = sh.getRange(start, 1, end - start + 1, lc).getValues();
+      for (var i = vals.length - 1; i >= 0; i--) {
+        var o = {}; for (var j = 0; j < header.length; j++) o[header[j]] = vals[i][j];
+        if (!keep(o)) continue;
+        out.push(o); if (o.record_id === firstId && o.action === 'insert') done = true;   // the rest of this chunk is still read: a save's other rows sit beside it
+      }
+      end = start - 1;
+    }
+  }
+  return out;
 }
 
 /** Choice actions written by tx.log, and the caption of each. */
@@ -69,18 +105,19 @@ function apiHistoryGet_(p, user) {
   if (!spec) throw new DtError('not_found', 'Not found');
   if (!dtHistoryMay_(user, table)) throw new DtError('no_access', 'msg.no_access');
   var rec = p.id ? Store.get(table, String(p.id)) : null;
-  if (!rec) throw new DtError('not_found', 'Not found');
+  if (!rec || (rec.company_id && rec.company_id !== user.companyId)) throw new DtError('not_found', 'Not found');
+  if (spec.may && !user.isDigiTrans && !spec.may(user, rec)) throw new DtError('not_found', 'Not found');   // as the screen's own get refuses
   var id = rec.id, kids = {}, kidRow = {};   // child row id -> its table, and the row itself
   spec.lines.forEach(function (l) {
     if (!Config.has(l[0])) return;
     var owners = {}; if (l[2]) Object.keys(kids).forEach(function (k) { if (kids[k] === l[2]) owners[k] = true; }); else owners[id] = true;
-    Store.all(l[0], true).forEach(function (x) { if (owners[x[l[1]]]) { kids[x.id] = l[0]; kidRow[x.id] = x; } });
+    dtHistRowsOf_(l[0], function (x) { return !!owners[x[l[1]]]; }).forEach(function (x) { kids[x.id] = l[0]; kidRow[x.id] = x; });
   });
   // approval requests about the record, and their steps (where the decisions and comments are)
   var reqs = {}, steps = {};
-  Store.all('wf.approval_request', true).forEach(function (q) { if (q.source_id === id) reqs[q.id] = true; });
-  if (Object.keys(reqs).length) Store.all('wf.approval_step', true).forEach(function (s) { if (reqs[s.approval_request_id]) steps[s.id] = true; });
-  var log = Store.all('wf.audit_log', true).filter(function (a) { return a.record_id === id || kids[a.record_id] || reqs[a.record_id] || steps[a.record_id]; });
+  dtHistRowsOf_('wf.approval_request', function (q) { return q.source_id === id; }).forEach(function (q) { reqs[q.id] = true; });   // decided ones are archived after 180 days
+  if (Object.keys(reqs).length) dtHistRowsOf_('wf.approval_step', function (s) { return !!reqs[s.approval_request_id]; }).forEach(function (s) { steps[s.id] = true; });
+  var log = dtHistLog_(function (a) { return a.record_id === id || !!kids[a.record_id] || !!reqs[a.record_id] || !!steps[a.record_id]; }, id);
   if (typeof dtLogMask_ === 'function') log = log.map(function (a) { return dtLogMask_(user, a); });   // Drop 19.78: a sealed quote's figures stay hidden
   var ctx = dtHistCtx_(user);
   // one save (tx_ref) may write the record and its lines: the lines a raise brings are part of raising it

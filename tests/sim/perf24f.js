@@ -1,0 +1,27 @@
+// Drop 24 task 6: history.get against an edit log of 60,000 rows (rows of the audit tabs fetched, and time). Not in npm test.
+const { signInAs, addUser, party } = require('./lib.js');
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+const dt = signInAs('digitrans.admin', '246810', '730519');
+const pm = addUser(dt, 'Mohan P', 'mohanp24f@demo.in', ['STORE_MGR']), acc = addUser(dt, 'Meera P', 'meerap24f@demo.in', ['ACC_MGR']);
+const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
+const it = ok(api('items.save', { name: 'Perf bolt', hsn_sac: '7318', tax_code_id: g18, base_uom: 'NOS', rate: 100 }, dt), 'item').item;
+ok(api('items.verifyTax', { id: it.id, version: it.version }, acc), 'vt');
+const V = ok(api('parties.save', party({ name: 'Perf Vendor', gstin: '', phone: '9847024801', customer: false, vendor: true }), pm), 'v').party;
+ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
+const mkPo = () => ok(api('po.save', { vendorPartyId: V.id, lines: [{ item_id: it.id, qty: 10, rate: 100 }] }, pm), 'po').order;
+const old = mkPo();
+const sh = Store._years('wf.audit_log').slice(-1)[0], head = sh.data[0], N = Number(process.env.N || 60000);
+const tmpl = sh.data[sh.getLastRow() - 1].slice();
+for (let i = 0; i < N; i++) { const r = tmpl.slice(); r[head.indexOf('id')] = 'f' + i; r[head.indexOf('record_id')] = 'r' + i; r[head.indexOf('seq')] = 900000 + i; sh.data.push(r); }
+sh.maxR = sh.data.length + 1000;
+const recent = mkPo();
+const measure = (label, id) => {
+  Store._memo = {}; Store._known = {}; let rows = 0; const g = sh.getRange.bind(sh);
+  sh.getRange = function (r, c, nr) { if (typeof r === 'number' && r >= 2) rows += nr || 1; else if (typeof r === 'number' && r === 1 && nr > 1) rows += nr - 1; return g.apply(null, arguments); };
+  const t0 = Date.now(); const h = ok(api('history.get', { table: 'purchase.purchase_order', id }, pm), 'h'); const ms = Date.now() - t0;
+  sh.getRange = g;
+  console.log(label + ': ' + ms + ' ms, ' + rows + ' edit-log rows fetched, ' + h.lines.length + ' lines');
+};
+console.log('edit log rows: ' + (sh.getLastRow() - 1));
+measure('old order (made before the 60,000 rows)', old.id);
+measure('recent order (made after them)', recent.id);

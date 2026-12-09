@@ -36,6 +36,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   k.expect('fits a phone', await k.fits());
   await k.shot('2-party');
   await P.evaluate(() => closeModal());
+  k.expect('no History button for someone without the party right (me.hist)', await P.evaluate(() => { var h = S.me.hist; S.me.hist = {}; render(); var none = !document.getElementById('histbtn'); S.me.hist = h; render(); return none && !!document.getElementById('histbtn'); }));
   await k.go('home');
   k.expect('Home has no History button', await P.evaluate(() => !document.getElementById('histbtn')));
   await k.done();

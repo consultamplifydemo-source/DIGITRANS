@@ -77,10 +77,53 @@ const hq = ok(api('history.get', { table: 'purchase.rfq', id: rfq.id }, owner), 
 check('the RFQ history has the quote added', hq.lines.length >= 2, hq.lines);
 check('the sealed quote\'s figures are in no line', !JSON.stringify(hq).includes('187') && !JSON.stringify(hq).includes('18,700'), hq.lines);
 
-// ---- reading the edit log once a call
-const reads = {}; const orig = Store._sheet; Store._sheet = function (full) { reads[full] = (reads[full] || 0) + 1; return orig.apply(Store, arguments); };
-Store._memo = {}; Store._known = {};
-ok(api('history.get', { table: 'purchase.purchase_order', id: po.id }, pm), 'history again');
-Store._sheet = orig;
-check('the edit log tab is opened at most once', (reads['wf.audit_log'] || 0) <= 1, reads);
+// ---- fix round 1: the edit log is read newest first, each row once, and only as far back as the record goes
+const auditRows = () => { let n = 0; Store._years('wf.audit_log').forEach(sh => { n += Math.max(0, sh.getLastRow() - 1); }); return n; };
+const spyLog = fn => {
+  Store._memo = {}; Store._known = {}; let rows = 0; const sheets = Store._years('wf.audit_log'), orig = sheets.map(sh => sh.getRange);
+  const dr = global.dtReadTab_; global.dtReadTab_ = function (sh) { if (sheets.indexOf(sh) >= 0) rows += Math.max(0, sh.getLastRow() - 1); return dr.apply(null, arguments); };
+  sheets.forEach((sh, i) => { sh.getRange = function (r, c, nr) { if (typeof r === 'number' && r >= 2) rows += nr || 1; return orig[i].apply(sh, arguments); }; });
+  try { fn(); } finally { sheets.forEach((sh, i) => { sh.getRange = orig[i]; }); global.dtReadTab_ = dr; }
+  return rows;
+};
+const total = auditRows();
+const once = spyLog(() => ok(api('history.get', { table: 'purchase.purchase_order', id: po.id }, pm), 'history again'));
+check('each edit-log row is fetched at most once', once > 0 && once <= total, [once, total]);
+// a deliberate second read: the reader run twice in one call (or, on code without it, the whole log read twice)
+const histLog = typeof dtHistLog_ === 'function' ? dtHistLog_ : null;
+if (histLog) global.dtHistLog_ = function () { histLog.apply(null, arguments); Store._memo = {}; return histLog.apply(null, arguments); };
+const twice = spyLog(() => { if (!histLog) { Store._years('wf.audit_log').forEach(sh => global.dtReadTab_(sh)); } ok(api('history.get', { table: 'purchase.purchase_order', id: po.id }, pm), 'history twice'); });
+if (histLog) global.dtHistLog_ = histLog;
+check('…and the check sees a deliberate second read (it would fail)', twice > total, [twice, total]);
+const fresh = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: it.id, qty: 5, rate: 100 }] }, pm), 'po fresh').order;
+const recentRows = spyLog(() => ok(api('history.get', { table: 'purchase.purchase_order', id: fresh.id }, pm), 'h fresh'));
+check('a recent record reads only the newest chunk of the log', recentRows <= (typeof HIST_CHUNK_ === 'number' ? HIST_CHUNK_ : 2000) && (total < 2000 || recentRows < total), [recentRows, total]);
+
+// ---- fix round 1: archived approvals and lines stay in the history
+const reqId = Store.find('wf.approval_request', q => q.source_id === po.id)[0].id;
+Archive.run(Auth.user(dt), 'wf.approval_request', [reqId], 0, 'Test');
+Store._memo = {};
+check('set-up: the approval request is archived', !Store.find('wf.approval_request', q => q.id === reqId).length && Archive.rows('wf.approval_request').some(r => r.id === reqId));
+const ha = ok(api('history.get', { table: 'purchase.purchase_order', id: po.id }, pm), 'h archived');
+check('an archived approval still shows who approved it', ha.lines.some(l => /Thomas Owner approved it: within budget/i.test(l.text)), ha.lines.map(l => l.text));
+
+// ---- fix round 1: record-level visibility, as the screen's own get
+const sales2 = addUser(dt, 'Sita Sales', 'sita24f@demo.in', ['SALES_EXEC']);
+const lead = ok(api('crm.leadSave', { name: 'Chennai Stores F', phone: '9840024605', country: 'IN', state: '33', city: 'Chennai', source: 'exhibition', priority: 'hot', interest: 'Racks' }, sales), 'lead').lead;
+check('set-up: the lead is Sunil’s', Store.get('sales.lead', lead.id).owner_user_id === Auth.user(sales).id, Store.get('sales.lead', lead.id).owner_user_id);
+check('the lead’s owner sees its history', ok(api('history.get', { table: 'sales.lead', id: lead.id }, sales), 'h lead').lines.length >= 1);
+r = api('history.get', { table: 'sales.lead', id: lead.id }, sales2);
+check('a second sales executive gets not_found on another person’s lead', !r.ok && r.errors[0].code === 'not_found', said(r));
+const qp = ok(api('quick.save', { kind: 'spot', approverId: Auth.user(owner).id, purposeKind: 'other', reason: 'Visitors chairs cushion', lines: [{ description: 'Seat cushion', uom: 'NOS', qty: 1, estRate: 400 }] }, sales), 'quick');
+const qid = (qp.q || qp).id;
+check('the buyer sees the quick purchase’s history', ok(api('history.get', { table: 'purchase.quick_purchase', id: qid }, sales), 'h qp').lines.length >= 1);
+r = api('history.get', { table: 'purchase.quick_purchase', id: qid }, sales2);
+check('another staff member gets not_found on someone else’s quick purchase', !r.ok && r.errors[0].code === 'not_found', said(r));
+check('the approver sees it', api('history.get', { table: 'purchase.quick_purchase', id: qid }, owner).ok);
+
+// ---- fix round 1: expense claims and budgets, by the get's own rule; me.hist for the button
+check('me.hist names the tables whose History the person may open', (m => m.hist && m.hist['purchase.purchase_order'] && !m.hist['sales.invoice'])(ok(api('me', {}, pm), 'me')), ok(api('me', {}, pm), 'me').hist);
+check('me.hist of a sales executive has no purchase orders', !ok(api('me', {}, sales), 'me s').hist['purchase.purchase_order']);
+check('expense claims and budgets are covered', !!HISTORY_TABLES_['fin.expense_claim'] && !!HISTORY_TABLES_['fin.budget'] && typeof HISTORY_TABLES_['fin.expense_claim'].may === 'function');
+
 done();
