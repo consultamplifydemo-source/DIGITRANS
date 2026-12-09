@@ -410,12 +410,30 @@ function uiKeep(u) {
   if (u && u.h) { try { localStorage.setItem('dt_ui', JSON.stringify({ h: u.h, b: u })); } catch (e) {} }
   return u;
 }
+/* Drop 24: the button that started a call: the one clicked (window.event) or holding focus; none for loads and timers. */
+function callBtn_() {
+  var b = null;
+  try {
+    var ev = window.event, t = ev && ev.target;
+    if (t && t.closest) b = t.closest('button');
+    if (!b) { var a = document.activeElement; if (a && a.tagName === 'BUTTON') b = a; }
+  } catch (e) { b = null; }
+  return b && b.isConnected && !b.disabled ? b : null;
+}
 function call(action, payload, done, fail) {
   busy(true);
+  var btn = callBtn_();
+  if (btn) { btn.disabled = true; btn.dataset.wait = '1'; }
+  var free = function (saved) {   // the answer is here: give the button back, unless the change gate greys it after a successful save
+    var b = btn; btn = null;
+    if (!b || !b.isConnected || b.dataset.wait !== '1') return;
+    delete b.dataset.wait;
+    if (!(saved && b.classList.contains('gated'))) b.disabled = false;
+  };
   if (action in UI_CALLS_) payload = Object.assign({}, payload || {}, { uiv: uiHave() });
   var fired = S.gateFired; S.gateFired = null;
   google.script.run.withSuccessHandler(function (r) {
-    busy(false);
+    busy(false); free(r.ok && !!fired);
     if (!r.ok) {
       if (r.session) { signOutLocal(); return; }
       if (r.mustChange) { go('change'); return; }
@@ -426,7 +444,7 @@ function call(action, payload, done, fail) {
     (r.notes || []).forEach(function (n) { toast(n, 'warning', 8000); });   // Drop 17.2: warnings that did not stop the save
     done && done(r.data);
     if (fired) armGates();
-  }).withFailureHandler(function (e) { busy(false); showErrors([{ message: (e && e.message) || 'No connection' }]); }).api(action, payload || {}, S.token);
+  }).withFailureHandler(function (e) { busy(false); free(false); showErrors([{ message: (e && e.message) || 'No connection' }]); }).api(action, payload || {}, S.token);
 }
 /** The caption of a field the server named (field.<name>, else the name in sentence case): so a message is never just "This is needed". */
 function fieldName(f) {
