@@ -71,7 +71,7 @@ function apiCrmHome_(p, user) {
     return !q || [l.name, l.contact_person, l.phone_e164, l.email, l.lead_no, l.city, l.interest].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
   }).sort(function (a, b) { return String(b.lead_no).localeCompare(String(a.lead_no)); }).slice(0, 200).map(function (l) {
     var n = next[l.id];
-    return { id: l.id, no: l.lead_no, name: l.name, contact: l.contact_person || '', stage: l.stage, priority: l.priority || '', city: l.city || '', value: dtNum_(l.expected_value), owner: names[l.owner_user_id] || '', date: dtYmd_(l.lead_date), next: n ? dtYmd_(n.due_on) : '', nextKind: n ? n.kind : '', late: !!n && dtDay_(n.due_on) < today };
+    return { id: l.id, no: l.lead_no, name: l.name, contact: l.contact_person || '', phone: l.phone_e164 || '', email: l.email || '', interest: l.interest || '', stage: l.stage, priority: l.priority || '', city: l.city || '', value: dtNum_(l.expected_value), owner: names[l.owner_user_id] || '', date: dtYmd_(l.lead_date), next: n ? dtYmd_(n.due_on) : '', nextKind: n ? n.kind : '', late: !!n && dtDay_(n.due_on) < today };
   });
   return Object.assign(dtCrmLookups_(user), { due: due, pipeline: stages, rows: rows, idleDays: idle, idle: seen.filter(function (l) { return dtCrmIdle_(l, last, next, today, idle); }).length });
 }

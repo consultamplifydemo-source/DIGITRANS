@@ -386,7 +386,7 @@ function api(action, payload, token) {
     if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (spec.parts && user.partsOff && dtPartsAllOff_(user.partsOff, spec.parts)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 23: an action of one part only, on a table another part shares
     if (!spec.p && !spec.any && user.partsOff && typeof dtActionParts_ === 'function' && dtPartsAllOff_(user.partsOff, dtActionParts_(action))) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 22: an action that checks its rights inside, of a part that is off
-    var run = function () { return dtStampTimes_(dtJsonSafe_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user))); };
+    var run = function () { return dtStampTimes_(dtJsonSafe_(dtItemsBc_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user)))); };
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
     // Drop 22: a save from the page keeps the columns of parts that are off (Rules.check); never an Excel import or the scenario runner
     if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = !Tx.trace && String(action).indexOf('imports.') !== 0 && !user.isDigiTrans;
@@ -431,6 +431,19 @@ function dtStampTimes_(data) {
   };
   walk(data, 0);
   return data;
+}
+/** Drop 24.3: every item a screen's lookups list (an array named ...items) carries its barcodes (bc), so the item picker finds an item
+    by any of them on every screen. Only rows with an id of an item; never stops an answer. */
+function dtItemsBc_(d) {
+  try {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return d;
+    var m = null;   // the items by id, read once (no archive look-ups)
+    Object.keys(d).forEach(function (k) {
+      var a = d[k]; if (!/items$/i.test(k) || !Array.isArray(a) || !a.length) return;
+      a.forEach(function (x) { if (!x || typeof x !== 'object' || !x.id || x.bc != null || !x.name) return; if (!m) { m = {}; Store.all('mdm.item').forEach(function (i) { m[i.id] = i; }); } var i = m[x.id]; if (i) x.bc = dtItemBarcodes_(i).join(' '); });
+    });
+  } catch (e) {}
+  return d;
 }
 function dtJsonSafe_(v) {
   var names = DT_SEES_DT_ ? null : dtDtNames_(); if (names && !names.length) names = null;   // Drop 22.2: the DigiTrans account shows as System
