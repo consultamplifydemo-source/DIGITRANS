@@ -189,6 +189,9 @@ function dtGroupTopUp_() {
         var fy = fyName[r.fiscal_year_id]; if (!fyHere[fy] || have['mdm.number_series'][r.document_type + '|' + fy]) return;
         tx.insert('mdm.number_series', { company_id: c.id, branch_id: r.branch_id ? br : '', document_type: r.document_type, fiscal_year_id: fyHere[fy], pattern: r.pattern, next_number: 1 }); added++;
       });
+      // Drop 25: dashboard defaults from the registry (never the first company's tuning)
+      if (typeof dtDashSeed_ === 'function' && Config.has('cfg.dashboard_widget')) added += dtDashSeed_(c.id, Store.find('cfg.dashboard_widget', function (r) { return r.company_id === c.id; }),
+        function (rs) { rs.forEach(function (x) { tx.insert('cfg.dashboard_widget', x); }); }, function (r, ch) { tx.update('cfg.dashboard_widget', r.id, ch); });
     });
     if (added) log.push('Added ' + added + ' set-up rows to ' + dtCoName_(c));
   });

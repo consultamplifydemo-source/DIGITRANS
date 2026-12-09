@@ -209,7 +209,7 @@ t("mdm","user_module","Module hidden for a person","D6","C12",False,False,"none"
  "granted_by|uuid|Y|mdm.user||||",
  "valid_to|date||||||Empty = until changed",
 ], unique="user_id,module_code")
-t("mdm","user_widget","Dashboard widget arranged for a person","D6","C12",False,False,"none","","company",True,[
+t("mdm","user_widget","Dashboard widget arranged for a person","D6","C12",True,False,"none","","company",True,[
  "user_id|uuid|Y|mdm.user||||",
  "widget_id|varchar(40)|Y|||||A widget id from the dashboard registry (Dashboards.gs)",
  "shown|boolean|Y|||||Shown on the person's dashboard or hidden",
@@ -218,7 +218,7 @@ t("mdm","user_widget","Dashboard widget arranged for a person","D6","C12",False,
  "set_by|uuid|Y|mdm.user||||Who made this row",
  "reason|text||||||Why a lock was set",
 ], unique="company_id,user_id,widget_id")
-t("cfg","dashboard_widget","Dashboard widget defaults","SA","C12",False,False,"none","","company",True,[
+t("cfg","dashboard_widget","Dashboard widget defaults","SA","C12",True,False,"none","","company",True,[
  "widget_id|varchar(40)|Y|||||A widget id from the dashboard registry (Dashboards.gs)",
  "dept|text|Y||sales,purchase,stores,accounts,hr,ops,mgmt|||Department dashboard the widget belongs to",
  "default_roles|text||||||Comma-separated role codes the widget starts on for; blank = the registry's own list",
