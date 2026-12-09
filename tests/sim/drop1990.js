@@ -2,7 +2,7 @@
 // Vendors: Purchase add a vendor on the Vendors screen (the self-registration link stays); Purchase record the date the vendor promised
 // and a dispatch the vendor phoned in, as the vendor would from the portal. Recruitment: HR record a candidate's consent given on paper
 // and enter an outside interviewer's scorecard sent by e-mail. The portal keeps working alongside.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -36,7 +36,7 @@ const it = ok(api('items.save', { name: 'Steel rack', hsn_sac: '7326', rate: 500
 ok(api('items.verifyTax', { id: it.id, version: Store.get('mdm.item', it.id).version }, acct), 'vt');
 ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
 const vend = dtVendorByParty_(V.id); Tx.run('t', Auth.user(sup), tx => tx.update('mdm.vendor', vend.id, { status: 'active' }));
-const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty: 100, rate: 100 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty: 100, rate: 100 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
 const line = po.lines[0].id;
 
 let r = api('po.promise', { id: po.id, lines: [{ lineId: line, date: '2020-01-01' }] }, pexec2);

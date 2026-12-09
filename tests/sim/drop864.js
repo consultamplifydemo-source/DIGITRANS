@@ -3,7 +3,7 @@
 // B's: 50 kg at ₹60 = ₹3,000. A staff transfer left A owing B ₹1,000. Payroll: one posted run in A (₹50,000 + ₹6,000 employer).
 // The group total takes out the ₹3,000 sold within the group, the ₹3,150 owed within it and the ₹1,000 due between the companies.
 // Figures by hand.
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -33,7 +33,7 @@ ok(api('items.verifyTax', { id: itB.id, version: Store.get('mdm.item', itB.id).v
 const vendA = ok(api('parties.save', party({ name: 'Demo Traders', phone: '9847000111', customer: false, vendor: true }), pexB), 'vendor').party;
 ok(api('parties.verify', { id: vendA.id, version: Store.get('mdm.party', vendA.id).version }, accB), 'verify');
 ok(api('groups.save', { name: 'Demo Traders', relation: 'holding', legal_form: 'company', holding_pct: 60, party_id: vendA.id, company_ref_id: A.id }, supB), 'link B');
-const po = ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: itB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order;
+const po = approvedPo(ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: itB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order, pexB);
 ok(api('company.switch', { id: A.id }, dt), 'dt to A');
 check('with two companies the owner and the GM have the tile; Accounts does not', ok(api('me', {}, owner), 'me').tiles.some(t => t.a === 'group_report') &&
   ok(api('me', {}, gm), 'me').tiles.some(t => t.a === 'group_report') && !ok(api('me', {}, acc), 'me').tiles.some(t => t.a === 'group_report'));

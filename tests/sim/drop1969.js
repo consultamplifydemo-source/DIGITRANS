@@ -2,7 +2,7 @@
 // an outside vendor's advance paid back in part and a cheque to it returned by the bank; B's payment to A returned on B's side first and
 // on A's side first; a payment returned before A recorded it (withdrawn); A's refund of B's advance recorded in B's books, linked by
 // reference when B had entered it first, turned down; Group balances explain each step. Figures by hand.
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const setS = (key, value) => { const s = ok(api('settings.list', {}, dt), 's').settings.find(x => x.key === key); ok(api('settings.save', { key, version: s.version, value }, dt), key); };
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || (r.errors && r.errors[0] && r.errors[0].message) || '';
@@ -47,7 +47,7 @@ r = api('groups.save', { name: 'Kerala Spices again', relation: 'sister_concern'
 ok(api('groups.save', { name: 'Demo Traders', relation: 'holding', legal_form: 'company', holding_pct: 60, party_id: vendA.id, company_ref_id: A.id }, supB), 'link in B');
 
 // ================= 3. B orders from A
-const po = ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: sugarB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order;
+const po = approvedPo(ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: sugarB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order, pexB);
 let io = ok(api('ic.orders', {}, sales), 'orders').rows;
 r = api('ic.makeOrder', { poId: po.id }, sales);
 const so = ok(r, 'make order').order;

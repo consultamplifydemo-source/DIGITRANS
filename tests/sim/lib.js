@@ -53,4 +53,5 @@ function editParty(tok, id, mutate) {
   mutate(body);
   return api('parties.save', body, tok);
 }
-module.exports = { check, signInAs, addUser, cat, party, editParty, done: () => { console.log(failures ? failures + ' FAILED' : 'ALL PASSED'); process.exitCode = failures ? 1 : 0; }, G: global.__G };
+const { approvePending, approvedPo } = require('./poapprove.js');   // Drop 24
+module.exports = { check, signInAs, addUser, cat, party, editParty, approvePending, approvedPo, done: () => { console.log(failures ? failures + ' FAILED' : 'ALL PASSED'); process.exitCode = failures ? 1 : 0; }, G: global.__G };

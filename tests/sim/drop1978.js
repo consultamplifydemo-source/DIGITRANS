@@ -1,5 +1,5 @@
 // Drop 19.78: the vendor portal. Vendors reply to RFQs, acknowledge orders, promise dates, upload invoices and register, from a link.
-const { check, signInAs, addUser, done } = require('./lib.js');
+const { check, signInAs, addUser, done, approvedPo } = require('./lib.js');
 const ok = (r, what) => { if (!r.ok) throw new Error(what + ' ' + JSON.stringify(r).slice(0, 800)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const co = Store.all('mdm.company')[0].id;
@@ -34,8 +34,8 @@ const ymd = d => Utilities.formatDate(new Date(Date.now() + d * 864e5), 'Asia/Ko
 const req = ok(api('requests.save', { source: 'production_store', lines: [{ item_id: it.id, qty: 100 }], submit: true, confirmDuplicate: true }, prod), 'req').request;
 let rfq = ok(api('rfq.save', { requestId: req.id, vendorPartyIds: [A.id, B.id, D.id], reply_by: ymd(5) }, pexec), 'rfq');
 rfq = ok(api('rfq.issue', { id: rfq.id, version: rfq.version }, pexec), 'issue');
-const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: A.id, expected_date: ymd(10), lines: [{ item_id: it.id, qty: 50, rate: 190 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
-const poB = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: B.id, expected_date: ymd(10), lines: [{ item_id: it.id, qty: 20, rate: 195 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: A.id, expected_date: ymd(10), lines: [{ item_id: it.id, qty: 50, rate: 190 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
+const poB = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: B.id, expected_date: ymd(10), lines: [{ item_id: it.id, qty: 20, rate: 195 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
 
 // ================= links
 let lk = ok(api('vendors.portalLink', { partyId: A.id }, pexec), 'link A');

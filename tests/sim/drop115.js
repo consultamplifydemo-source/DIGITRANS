@@ -8,7 +8,7 @@ const Real = Date; let shift = 0;
 class Fake extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } static [Symbol.hasInstance](x) { return Object.prototype.toString.call(x) === '[object Date]'; } }
 global.Date = Fake;
 shift = new Real('2026-11-24T10:00:00+05:30').getTime() - Real.now();
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + (e.message || e.code)).join(' | ') || JSON.stringify(r).slice(0, 200);
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -25,7 +25,7 @@ const g5 = Store.find('mdm.tax_code', t => Number(t.gst_rate) === 5)[0].id;
 const itB = ok(api('items.save', { name: 'Brown Sugar', base_uom: 'KGS', hsn_sac: '1701', kind: 'goods', tax_code_id: g5, rate: 70, conversions: [{ uom: 'BAG', factor: 25 }], purchase_uom: 'BAG' }, dt), 'item B').item; ok(api('items.verifyTax', { id: itB.id, version: Store.get('mdm.item', itB.id).version }, accB), 'tax B');
 const vendA = ok(api('parties.save', party({ name: 'Demo Traders', phone: '9847000111', customer: false, vendor: true }), pexB), 'vendor').party; ok(api('parties.verify', { id: vendA.id, version: Store.get('mdm.party', vendA.id).version }, accB), 'verify');
 ok(api('groups.save', { name: 'Demo Traders', relation: 'holding', legal_form: 'company', holding_pct: 60, party_id: vendA.id, company_ref_id: A.id }, supB), 'link B');
-const po = ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: itB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order;
+const po = approvedPo(ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: itB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order, pexB);
 ok(api('company.switch', { id: A.id }, dt), 'to A');
 // ---- the books, posted directly
 const J = (co, date, lines) => { Store.scope(co); const u = Jobs.sysUser(co), led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0].id; const bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0].ledger_id; Tx.run('t', u, tx => Ledger.post(tx, u, { voucherType: 'journal', date: dtDay_(new Date(date + 'T00:00:00+05:30')), sourceTable: 'fin.voucher', sourceId: Utilities.getUuid(), narration: 'x', lines: lines.map(l => ({ ledger_id: l[0] === 'bank' ? bank : l[0].indexOf('.') > 0 ? Ledger.setting(u, l[0]) : led(l[0]), debit: l[1] > 0 ? l[1] : 0, credit: l[1] < 0 ? -l[1] : 0 })) })); Store.scope(null); };

@@ -1,7 +1,7 @@
 // Drop 19.87: purchase orders still open at go-live, from Excel; and purchase at a glance.
 // OLD/101 (two rows: 1,000 racks at ₹62, 400 already received; 50 bolts at ₹10) and OLD/102 (100 racks at ₹60, none received) are
 // opened as approved orders: only what is still to come is due. Then a bill of ₹5,900 (₹5,000 before GST) is posted this month.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'ravi1987@demo.in', ['CLIENT_SUPER']);
@@ -39,7 +39,7 @@ check('importing the same orders again is refused', ok(api('imports.check', { ki
 check('the opened order can be received as usual', ok(api('grn.create', { poId: po1.id, lines: [{ poLineId: l1[0].id, qty: 600 }] }, store), 'grn') && Number(dtPoLines_(po1.id)[0].accepted_qty) === 1000);
 
 // purchase at a glance
-const po3 = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: bolt.id, qty: 500, rate: 10 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+const po3 = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: bolt.id, qty: 500, rate: 10 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);   // Drop 24
 ok(api('grn.create', { poId: po3.id, lines: po3.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn3');
 ok(api('pbills.create', { poId: po3.id, vendor_bill_no: 'KM-87', vendor_bill_date: today, vendor_gstin: '32AAACK1234F1Z1', lines: [{ poLineId: po3.lines[0].id, qty: 500, rate: 10 }] }, acct), 'bill');
 const d = ok(api('po.dashboard', {}, pexec), 'dash');

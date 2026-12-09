@@ -1,7 +1,7 @@
 // Drop 19.78: the vendor portal on screen. The vendor (a phone, Malayalam) quotes an RFQ, acknowledges an order, promises a date
 // and uploads a bill; staff (Hindi) see the quotes sealed, make the vendor's link, and turn the bill down from the inbox.
 const fs = require('fs'), path = require('path');
-const { signInAs, addUser, party } = require('./lib.js');
+const { signInAs, addUser, party, approvedPo } = require('./lib.js');
 const uikit = require('./uikit.js');
 const OUT = process.env.SHOTS || __dirname;
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
@@ -16,7 +16,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const A = vend('Kerala Polymers', '32AAACK1111F1Z1', '9847297801'), B = vend('Cochin Chemicals', '32AAACC2222F1Z2', '9847297802'), D = vend('Thrissur Plastics', '32AAACT4444F1Z4', '9847297804');
   const req = ok(api('requests.save', { source: 'production_store', lines: [{ item_id: it.id, qty: 100 }], submit: true, confirmDuplicate: true }, prod), 'req').request;
   let rfq = ok(api('rfq.save', { requestId: req.id, vendorPartyIds: [A.id, B.id, D.id], reply_by: ymd(4) }, pexec), 'rfq'); rfq = ok(api('rfq.issue', { id: rfq.id, version: rfq.version }, pexec), 'issue');
-  const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: A.id, expected_date: ymd(10), lines: [{ item_id: it.id, qty: 50, rate: 190 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+  const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: A.id, expected_date: ymd(10), lines: [{ item_id: it.id, qty: 50, rate: 190 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
   const tokA = /[?&]v=([A-Za-z0-9_\-]+)/.exec(ok(api('vendors.portalLink', { partyId: A.id }, pexec), 'link').url)[1];
 
   const k = await uikit('1978');

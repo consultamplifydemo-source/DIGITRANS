@@ -1,6 +1,6 @@
 // Drop 19.31: a small firm lets the person who raised a purchase order receive its goods. By default refused (someone else
 // receives); with purchase.receive_own_order = yes the buyer receives 10 racks, and the receipt's edit log says so.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || JSON.stringify(r).slice(0, 300);
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -12,7 +12,7 @@ const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id
 const it = ok(api('items.save', { name: 'Steel rack', hsn_sac: '7326', rate: 500, base_uom: 'NOS', tax_code_id: g18 }, dt), 'item').item; ok(api('items.verifyTax', { id: it.id, version: it.version }, acct), 'v');
 const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1931F1Z1', phone: '9847019311', customer: false, vendor: true }), buyer), 'v').party;
 ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
-const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, lines: [{ item_id: it.id, qty: 10, rate: 300 }] }, buyer), 'po').order.id }, buyer), 'submit').order;
+const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, lines: [{ item_id: it.id, qty: 10, rate: 300 }] }, buyer), 'po').order.id }, buyer), 'submit').order, buyer);
 let r = api('grn.create', { poId: po.id, lines: [{ poLineId: po.lines[0].id, qty: 10 }] }, buyer);
 check('by default the buyer may not receive the order they raised', !r.ok && /someone else must receive/.test(err(r)), err(r));
 check('…and the receiving list says so', ok(api('grn.pending', {}, buyer), 'gp').find(x => x.id === po.id).mine === true);

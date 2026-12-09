@@ -4,7 +4,7 @@
 // against its order (2 BAG at ₹1,500) and the two books agree. A part payment shows as a difference until A records it; a bill B
 // turns down is listed. Staff transfers left A owing B ₹1,13,077 of gratuity and B owing A ₹4,000 of advances: each side records
 // its settlement in its own books. Figures by hand.
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || (r.errors && r.errors[0] && r.errors[0].message) || '';
 const msg = r => JSON.stringify(r.errors || r);
@@ -54,7 +54,7 @@ check('A sees no order from B yet: B has not linked A', ok(api('ic.orders', {}, 
 ok(api('groups.save', { name: 'Demo Traders', relation: 'holding', legal_form: 'company', holding_pct: 60, party_id: vendA.id, company_ref_id: A.id }, supB), 'link in B');
 
 // ================= 3. B orders from A
-const po = ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: sugarB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order;
+const po = approvedPo(ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: sugarB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order, pexB);
 check('B\'s order: 2 BAG at ₹1,500, approved', po.status === 'approved' && po.taxable === 3000, [po.status, po.taxable]);
 let io = ok(api('ic.orders', {}, sales), 'orders').rows;
 check('A sees B\'s order under Orders from group companies', io.length === 1 && io[0].no === po.no && io[0].company === 'Kerala Spices' && io[0].lines[0].qty === 2 && io[0].lines[0].uom === 'BAG' && !io[0].order, io);

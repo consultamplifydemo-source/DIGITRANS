@@ -1,7 +1,7 @@
 // Drop 7.3: freight and charges paid on goods still waiting for inspection. Their share is held in 1480 (Freight on goods
 // awaiting inspection) and moves when the goods are decided: the accepted part onto the stock value, the rejected part to
 // freight inward. Figures worked by hand in the comments.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 ok(api('modules.apply', { changes: [{ code: 'QC', on: true }] }, dt), 'qc');
@@ -31,7 +31,7 @@ const gloves = mkItem({ name: 'Safety gloves', hsn_sac: '6116', rate: 150 });
 const vend = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847000003', customer: false, vendor: true }), pexec), 'v').party;
 const carrier = ok(api('parties.save', party({ name: 'Malabar Roadways', gstin: '32AAACM4321F1Z9', phone: '9847000004', customer: false, vendor: true }), pexec), 'c').party;
 [vend, carrier].forEach(v => ok(api('parties.verify', { id: v.id, version: Store.get('mdm.party', v.id).version }, accMgr), 'verify'));
-const po = (lines, terms) => { const o = ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, freight_terms: terms || 'we_pay_transporter', freight_estimate: 2000, lines }, pexec), 'po').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub').order; };
+const po = (lines, terms) => { const o = ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, freight_terms: terms || 'we_pay_transporter', freight_estimate: 2000, lines }, pexec), 'po').order; return approvedPo(ok(api('po.submit', { id: o.id }, pexec), 'sub').order, pexec); };
 
 // ================= 1. freight paid on arrival, before the sheets are inspected
 // order: 100 sheets at ₹300 = ₹30,000 and 100 gloves at ₹100 = ₹10,000

@@ -2,7 +2,7 @@
 // Figures: 400 racks at ₹100 + 18 % = ₹47,200; 30 % = ₹14,160 may be paid in advance. ₹15,000 is refused; ₹14,160 is paid and
 // kept against the order (an older unpaid bill of the vendor is left alone). The order's bill (₹47,200) is then set off by the
 // advance at once: ₹33,040 left to pay.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => e.field + ': ' + e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -21,7 +21,7 @@ ok(api('items.verifyTax', { id: it.id, version: Store.get('mdm.item', it.id).ver
 const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847001985', customer: false, vendor: true }), pexec), 'v').party;
 ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
 const bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0];
-const order = (qty, extra) => ok(api('po.submit', { id: ok(api('po.save', Object.assign({ vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty, rate: 100 }] }, extra || {}), pexec), 'po').order.id }, pexec), 'submit').order;
+const order = (qty, extra) => approvedPo(ok(api('po.submit', { id: ok(api('po.save', Object.assign({ vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty, rate: 100 }] }, extra || {}), pexec), 'po').order.id }, pexec), 'submit').order, pexec);   // Drop 24
 const pay = (amount, poId) => api('payments.create', { partyId: V.id, amount, mode: 'neft_rtgs', instrument_no: 'UTR' + amount, payment_date: today, bank_account_id: bank.id, poId }, acct);
 
 // an older bill, unpaid

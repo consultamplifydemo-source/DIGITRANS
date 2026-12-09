@@ -5,7 +5,7 @@
 //   Bill A ₹47,200 (400 × ₹100 + 18 %), 105 days ago, unpaid: 60 days late → 47,200 × (1.01625² − 1) = ₹1,546.46.
 //   Bill B ₹11,800, 100 days ago, paid 20 days after its due day → 11,800 × (1.01625^(20/30) − 1) = ₹127.49.
 //   A medium enterprise's bill earns no interest. MSME-1 lists bill A (outstanding more than 45 days); bill B is paid.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'ravi1983@demo.in', ['CLIENT_SUPER']);
@@ -26,7 +26,7 @@ const vendor = (name, gstin, phone, cat) => { const v = ok(api('parties.save', p
 const M = vendor('Kochi Metals', '32AAACK1234F1Z1', '9847001983', 'micro'), D = vendor('Big Steel', '32AAACB1234F1Z9', '9847001984', 'medium');
 const t60 = Store.find('mdm.payment_term', t => Number(t.days) === 60)[0];
 const buy = (V, qty, billNo, billDay) => {
-  const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: day(0), payment_term_id: t60 && t60.id, lines: [{ item_id: it.id, qty, rate: 100 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+  const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: day(0), payment_term_id: t60 && t60.id, lines: [{ item_id: it.id, qty, rate: 100 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
   ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn');
   return ok(api('pbills.create', { poId: po.id, vendor_bill_no: billNo, vendor_bill_date: day(billDay), vendor_gstin: Store.get('mdm.party', V.id).gstin, lines: [{ poLineId: po.lines[0].id, qty, rate: 100 }] }, acct), 'bill');
 };

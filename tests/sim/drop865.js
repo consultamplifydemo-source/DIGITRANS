@@ -1,7 +1,7 @@
 // Drop 8.6.5: credit and debit notes between group companies. The set-up of drop863 (A bills B 50 kg of brown sugar, 2 BAG, Rs 3,150; B posts it),
 // then A's credit note (Rs 2 a kg off), B's debit note sending back 1 BAG, and a note turned down. Each side takes the other's note in and
 // posts it in its own books; Group balances explain what is posted on one side only. Figures by hand.
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || (r.errors && r.errors[0] && r.errors[0].message) || '';
 const msg = r => JSON.stringify(r.errors || r);
@@ -45,7 +45,7 @@ r = api('groups.save', { name: 'Kerala Spices again', relation: 'sister_concern'
 ok(api('groups.save', { name: 'Demo Traders', relation: 'holding', legal_form: 'company', holding_pct: 60, party_id: vendA.id, company_ref_id: A.id }, supB), 'link in B');
 
 // ================= 3. B orders from A
-const po = ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: sugarB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order;
+const po = approvedPo(ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: sugarB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order, pexB);
 let io = ok(api('ic.orders', {}, sales), 'orders').rows;
 r = api('ic.makeOrder', { poId: po.id }, sales);
 const so = ok(r, 'make order').order;

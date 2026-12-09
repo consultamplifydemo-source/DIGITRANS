@@ -7,7 +7,7 @@
 //    nothing back; an item never bought on a bill takes nothing back; with the setting off nothing is taken back.
 // 3. 20 racks sent to the Tamil Nadu depot (₹6,000): tax invoice TI/… with IGST 1,080, output for 32, input for 33.
 //    18 arrive: 2 short (₹600), IGST 108 taken back by the depot's GSTIN. A second transfer cancelled on the way: its invoice cancelled.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || JSON.stringify(r).slice(0, 200);
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -45,7 +45,7 @@ const main = dtMainStore_(userOf(smgr));
 ok(api('items.opening', { id: N.id, qty: 50, unit_cost: 100 }, smgr), 'opening');
 const V1 = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847000177', customer: false, vendor: true }), pexec), 'v').party;
 ok(api('parties.verify', { id: V1.id, version: Store.get('mdm.party', V1.id).version }, acc), 'verify');
-const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V1.id, expected_date: today, lines: [{ item_id: A.id, qty: 100, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V1.id, expected_date: today, lines: [{ item_id: A.id, qty: 100, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
 ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn');
 const bill = ok(api('pbills.create', { poId: po.id, vendor_bill_no: 'KM-177', vendor_bill_date: today, vendor_gstin: '32AAACK1234F1Z1', lines: [{ poLineId: po.lines[0].id, qty: 100, rate: 300 }] }, acct), 'bill');
 const oi = () => Store.find('fin.open_item', o => o.side === 'payable' && o.kind === 'bill' && /KM-177/.test(o.document_no))[0];

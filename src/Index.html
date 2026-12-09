@@ -2096,15 +2096,15 @@ function drawApprovals() {
   var waitT = T('ap.waiting_days', 'Waiting {n} days'), todayT = T('ap.waiting_today', 'Since today'), lateT = T('ap.past_due', 'overdue');   /* Drop 19.53 */
   var waitChip = function (a) { return ' <span class="chip"' + (a.pastDue ? ' style="background:#FDECEA;color:#9F1D1D"' : '') + '>' + ms('schedule', 'font-size:16px') + esc((a.waitDays === 1 ? T('ap.waiting_day', 'Waiting 1 day') : a.waitDays ? waitT.replace('{n}', a.waitDays) : todayT) + (a.pastDue ? ' · ' + lateT : '')) + '</span>'; };
   $('#app').innerHTML = bar(T('page.approvals', 'Waiting for you'), 'thumb_up', true) + '<main>' + (bulk ? '<button class="btn" id="ap_bulk" onclick="apBulk()" disabled>' + ms('done_all') + esc(T('ap.bulk', 'Approve the ticked')) + ' <span id="ap_n"></span></button>' : '') + (rows.length ? rows.map(function (a, i) {
-    return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.quick ? qbKind(a.quick) : a.title) + '</b>' + waitChip(a) + '<br><span class="muted">' + esc(a.waiver ? opt(a.order.kind || '') || a.order.no : a.order.no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
+    return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.quick ? qbKind(a.quick) : a.cancel ? T('opt.po_cancel', 'Cancel a purchase order') : a.title) + '</b>' + waitChip(a) + '<br><span class="muted">' + esc(a.waiver ? opt(a.order.kind || '') || a.order.no : a.order.no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
       '<div class="row">' + ms('storefront', 'color:#8A3B0B') + '<b>' + esc(a.order.customer) + '</b></div>' +
       (a.qinfo ? '<div class="banner">' + ms(qbIcon(a.qinfo.kind)) + '<span>' + esc(qbApWhy(a.qinfo)) + '</span></div>' : '') +   /* Drop 23 */
-      (a.reason ? '<div class="banner bad">' + ms(a.waiver ? 'gpp_maybe' : a.expiry ? 'event_busy' : 'credit_card_off') + '<span>' + esc(a.reason) + '</span></div>' : '') +
+      (a.reason ? '<div class="banner bad">' + ms(a.waiver ? 'gpp_maybe' : a.expiry ? 'event_busy' : a.cancel ? 'cancel' : 'credit_card_off') + '<span>' + esc(a.reason) + '</span></div>' : '') +
       ((a.waiver || a.expiry) ? '<button class="linkbtn" onclick="openParty(\'' + a.party.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + ' · ' + esc(a.order.customer) + '</button>' : '') +
       '<div class="list">' + a.lines.map(function (l) { return '<div class="item"><span class="grow">' + esc(l.item) + '<br><span class="muted">' + l.qty + ' × ' + money(l.list) + '</span></span>' + (l.pct ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">−' + l.pct + '%</span>' : '') + '<b>' + money(l.net) + '</b></div>'; }).join('') + '</div>' +
       fld('ac' + i, T('field.comment', 'Comment'), '', '', 'comment') + (bulk && !a.recommend ? chk('ab' + i, T('ap.tick', 'Approve with the others ticked'), false, ' onchange="apTicked()"') : '') +
-      '<div class="row"><button class="btn ghost grow" style="color:#9A3412" data-needs="ac' + i + '" onclick="decide(' + i + ',\'reject\')">' + ms('thumb_down') + esc(a.quick ? T('qb.turn_down', 'Turn down') : I('reject').caption) + '</button>' +
-      (a.quick ? '' : '<button class="btn ghost grow" data-needs="ac' + i + '" onclick="decide(' + i + ',\'return\')">' + ms('undo') + esc(T('action.send_back', 'Send back')) + '</button>') + '</div>' +   /* Drop 23: a quick purchase is approved, confirmed or turned down */
+      '<div class="row"><button class="btn ghost grow" style="color:#9A3412" data-needs="ac' + i + '" onclick="decide(' + i + ',\'reject\')">' + ms('thumb_down') + esc(a.quick || a.cancel ? T('qb.turn_down', 'Turn down') : I('reject').caption) + '</button>' +
+      (a.quick || a.cancel ? '' : '<button class="btn ghost grow" data-needs="ac' + i + '" onclick="decide(' + i + ',\'return\')">' + ms('undo') + esc(T('action.send_back', 'Send back')) + '</button>') + '</div>' +   /* Drop 23: a quick purchase is approved, confirmed or turned down */
       '<button class="btn" onclick="decide(' + i + ',\'approve\')">' + ms(a.recommend ? 'recommend' : 'thumb_up') + esc(a.recommend ? T('action.recommend', 'Recommend to the owner') : a.quick === 'emergency' ? T('qb.confirm', 'Confirm') : I('approve').caption) + '</button></div>';
   }).join('') : '<div class="card" style="align-items:center;padding:32px">' + ms('task_alt', 'font-size:56px;color:#2F6B27') + '<b>' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</b></div>') + '</main>';
 }
@@ -2677,6 +2677,7 @@ function savePo(submit) {
   call('po.save', { id: x.id || null, version: x.version, requestId: x.requestId, quoteId: x.quoteId, vendorPartyId: v('po_vendor') || x.vendorPartyId, expected_date: v('po_exp'), quotes_note: v('po_note'), freight_terms: v('po_fr'), freight_estimate: $('#po_fre_w') && !$('#po_fre_w').hidden ? v('po_fre') : '', advance_pct: $('#po_adv') ? v('po_adv') : '',
     currency: x.currency || '', fx_rate: x.fxRate || '', track: x.track, track_reason: x.track_reason, po_type: x.po_type || '', lines: x.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom || poItem(l.item_id).uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, rate_override_reason: l.rate_override_reason, delivery_date: l.delivery_date, service_basis: l.service_basis || l.basis }; }), submit: submit }, function (d) {
     S.po = d; S.stack.pop(); go('poView'); budPo(d);
+    if (d.result && d.result.selfApproved) toast(T('msg.no_approver_needed', 'No approver needed: approved as you sent it'), 'verified');   /* Drop 24 */
   });
 }
 /* Drop 19.11: an order from a quote, against the lowest: landed cost decides; the secondary score is shown beside it */
@@ -2691,6 +2692,8 @@ PAGES.poView = function () {
   $('#app').innerHTML = bar(o.no, 'shopping_bag', true) + '<main>' +
     (o.waitingFor.length ? '<div class="banner">' + ms('hourglass_top', 'font-size:28px') + '<span>' + esc(I('waiting').caption) + ': ' + esc(o.waitingFor.join(', ')) + '</span></div>' : '') +
     (o.approval === 'rejected' || o.approval === 'returned' ? '<div class="banner bad">' + ms('undo', 'font-size:28px') + '<span>' + esc(stText(o.approval)) + '</span></div>' : '') +
+    (o.cancelAsked ? '<div class="banner bad">' + ms('cancel', 'font-size:28px') + '<span><b>' + esc(T('po.cancel_asked', 'Cancel asked')) + '</b> · ' + esc(o.cancelAsked.by || '') + (o.cancelAsked.reason ? ': ' + esc(o.cancelAsked.reason) : '') + (o.cancelAsked.waitingFor.length ? '<br>' + esc(I('waiting').caption) + ': ' + esc(o.cancelAsked.waitingFor.join(', ')) : '') + '</span></div>' : '') +   /* Drop 24 */
+    (o.cancelTurnedDown ? '<div class="banner">' + ms('undo', 'font-size:28px') + '<span>' + esc(T('po.cancel_turned_down', 'Cancel turned down')) + ' · ' + esc(o.cancelTurnedDown.by || '') + (o.cancelTurnedDown.comment ? ': ' + esc(o.cancelTurnedDown.comment) : '') + '</span></div>' : '') +
     poQuoteCheck(o.quoteCheck) +   /* Drop 19.11 */
     ((o.boes || []).length || o.canBoe ? '<div class="card list noprint"><b class="row">' + ms('assured_workload') + esc(T('boe.title', 'Bill of entry (customs)')) + '</b>' + (o.boes || []).map(function (b) { return '<div class="item"><span class="grow"><b>' + esc(b.no) + '</b> · ' + fdate(b.date) + ' · ' + esc(b.port) + '<br><span class="muted">' + esc(T('boe.duty', 'Duty')) + ' ' + money(b.duty) + ' · IGST ' + money(b.igst) + (b.cess ? ' · ' + esc(T('boe.cess', 'Cess')) + ' ' + money(b.cess) : '') + '</span></span></div>'; }).join('') +   /* Drop 19.89 */
       (o.canBoe ? '<button class="btn ghost" onclick="boeOpen()">' + ms('add') + esc(T('boe.enter', 'Enter the bill of entry')) + '</button>' : '') + '</div>' : '') +
@@ -2726,8 +2729,9 @@ PAGES.poView = function () {
       '<div id="amend"></div></div>' : '') +
     (o.receipts.length ? '<div class="card list"><b>' + esc(I('receive').caption) + '</b>' + o.receipts.map(function (g) { return '<div class="item"><span class="grow">' + esc(g.no) + ' · ' + fdate(g.date) + '</span>' + stChip(g.status) + '</div>'; }).join('') + '</div>' : '') +
     (o.bills.length ? '<div class="card list"><b>' + esc(I('supplier_bill').caption) + '</b>' + o.bills.map(function (b) { return rowBtn('openPBill(\'' + b.id + '\')', 'request_quote', '#F1E8F7', '#5B2C83', esc(b.no) + ' · ' + esc(b.vendorNo) + '<br>' + stChip(b.status), '<b>' + money(b.total) + '</b>'); }).join('') + '</div>' : '') +
-    '<div class="row noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' +
-    (d.canCancel && ['draft', 'awaiting_approval', 'approved'].indexOf(o.status) >= 0 && !o.lines.some(function (l) { return l.received; }) ? '<button class="btn ghost grow" onclick="poAct(\'po.cancel\')">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') +
+    '<div class="row wrap noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' +
+    (d.canCancel && ['draft', 'awaiting_approval', 'approved'].indexOf(o.status) >= 0 && !o.lines.some(function (l) { return l.received; }) && !o.cancelAsked ? (d.cancelNow ? '<button class="btn ghost grow" onclick="poAct(\'po.cancel\')">' + ms('cancel') + esc(I('cancel').caption) + '</button>' :
+      '<button class="btn ghost grow" id="po_askcx" onclick="poAskCancel()">' + ms('cancel') + esc(T('po.ask_cancel', 'Ask to cancel')) + '</button>') : '') +   /* Drop 24: once sent, someone senior agrees */
     (d.canShortClose && ['part_received'].indexOf(o.status) >= 0 ? '<button class="btn ghost grow" onclick="poAct(\'po.shortClose\')">' + ms('block') + esc(T('action.short_close', 'Close short')) + '</button>' : '') + '</div></main>';
   if (['approved', 'part_received'].indexOf(o.status) >= 0) withQr(function () { var q = $('#po_qr'); if (q && S.po && S.po.order.id === o.id) q.innerHTML = qrSvg('DT:O:' + o.id).replace('<svg ', '<svg width="72" height="72" '); });   // Drop 19.79: scanned at the gate
 };
@@ -2758,6 +2762,11 @@ function poAdvOpen() {
 }
 function poAdvPay() { var o = S.po.order; call('payments.create', { partyId: o.vendorId, poId: o.id, amount: v('pa_amt'), mode: v('pa_mode'), instrument_no: v('pa_ref'), payment_date: v('pa_date') }, function (r) { closeModal(); toast(T('po.adv_done', 'Advance paid') + ' · ' + (r.no || ''), 'payments'); openPo(o.id); }); }
 function poAct(action) { var o = S.po.order, why = ask(T('field.reason', 'Why')); if (why === null) return; call(action, { id: o.id, version: o.version, reason: why }, function (d) { S.po = d; PAGES.poView(); }); }
+/* Drop 24: once an order is sent, cancelling it is asked of someone senior (Approvals); the order stays as it is until then */
+function poAskCancel() {
+  var o = S.po.order, why = ask(T('po.ask_cancel_why', 'Why should this order be cancelled?')); if (why === null) return;
+  call('po.cancel', { id: o.id, version: o.version, reason: why }, function (d) { var who = (d.result || {}).approvers || []; S.po = d; PAGES.poView(); toast(T('po.cancel_sent', 'Asked to cancel') + (who.length ? ': ' + who.join(', ') : ''), 'cancel'); });
+}
 
 /* ---------- receive goods ---------- */
 PAGES.receive = function () { call('grn.pending', {}, function (rows) { S.grn = rows; drawReceive(); }); };

@@ -3,7 +3,7 @@
 //     difference. 60 racks are still held: ₹600 goes onto them (₹18,600, ₹310 a rack), ₹400 to price differences.
 // (2) Rice kept by batch: batch A (50 kg at ₹40, ₹2,000) and batch B (50 kg at ₹40, ₹2,000) both held. Freight of ₹500 for the
 //     receipt of batch B goes onto batch B only (₹2,500); batch A stays ₹2,000. Before, it was shared over both (₹250 each).
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'ravi1984@demo.in', ['CLIENT_SUPER']);
@@ -23,7 +23,7 @@ const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK12
 ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
 const T = ok(api('parties.save', party({ name: 'Fast Lorry', gstin: '32AAACF1234F1Z3', phone: '9847001985', customer: false, vendor: true }), pexec), 't').party;
 ok(api('parties.verify', { id: T.id, version: Store.get('mdm.party', T.id).version }, acc), 'verify t');
-const order = (it, qty, rate) => ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty, rate }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+const order = (it, qty, rate) => approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty, rate }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
 const held = (it, lot) => Store.find('purchase.stock_balance', b => b.item_id === it.id && (!lot || b.lot_id === lot)).reduce((s, b) => [s[0] + Number(b.on_hand), r2(s[1] + Number(b.value))], [0, 0]);
 
 // (1) the rate difference

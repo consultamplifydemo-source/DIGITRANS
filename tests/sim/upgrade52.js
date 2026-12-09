@@ -2,6 +2,7 @@
 // scores, the Lab role, new choices, settings and number series — with an order received and billed on the live system.
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const G = require('./gas.js');
+const { approvePending, approvedPo } = require('./poapprove.js');   // Drop 24
 const OLD = path.join(__dirname, 'legacy/d51/'), NEW = path.join(__dirname, '../../src/');
 let failures = 0;
 const check = (name, cond, detail) => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + String(JSON.stringify(detail)).slice(0, 400))); if (!cond) failures++; };
@@ -34,7 +35,7 @@ ok(api('parties.verify', { id: vend.id, version: Store.get('mdm.party', vend.id)
 const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
 let bolt = ok(api('items.save', { name: 'Steel bolt M8', hsn_sac: '7318', tax_code_id: g18, base_uom: 'NOS', rate: 100, inspection_required: true }, dt), 'item').item;
 ok(api('items.verifyTax', { id: bolt.id, version: bolt.version }, acct), 'v');
-const po0 = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty: 20, rate: 55 }], submit: true }, pex), 'po0').order;
+const po0 = approvedPo(ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty: 20, rate: 55 }], submit: true }, pex), 'po0').order, pex);
 const g0 = ok(api('grn.create', { poId: po0.id, lines: [{ poLineId: po0.lines[0].id, qty: 20 }] }, store), 'grn0');
 const insp0 = ok(api('inspect.pending', {}, smgr), 'ip');
 check('5.1: the bolt waits for inspection (old shape: a list)', Array.isArray(insp0) && insp0.length === 1, insp0);
@@ -66,7 +67,7 @@ ok(api('inspect.save', { id: ip.pending[0].id, version: ip.pending[0].version, a
 check('inspected: 19 in stock and a return note RN/…/0001', Number(Store.find('purchase.stock_balance', x => x.item_id === bolt.id)[0].on_hand) === 19 && Store.all('purchase.return_note').length === 1 && /^RN\/.*0001$/.test(Store.all('purchase.return_note')[0].return_no), Store.all('purchase.return_note').map(r => r.return_no));
 const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 ok(api('checklists.save', { itemId: bolt.id, kind: 'receiving', effective_from: yesterday, params: [{ parameter: 'Thread', kind: 'pass_fail', criticality: 'major' }] }, pe), 'cl');
-const po1 = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty: 10, rate: 55 }], submit: true }, pe), 'po1').order;
+const po1 = approvedPo(ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty: 10, rate: 55 }], submit: true }, pe), 'po1').order, pe);
 const ge = ok(api('gate.log', { poId: po1.id, vehicle_no: 'KL07AB1', challan_no: 'C1' }, st), 'gate').result;
 check('first gate entry: GE/…/0001', /^GE\/.*0001$/.test(ge.no), ge.no);
 ok(api('grn.create', { poId: po1.id, gateEntryId: ge.id, lines: [{ poLineId: po1.lines[0].id, qty: 10 }] }, st), 'grn1');

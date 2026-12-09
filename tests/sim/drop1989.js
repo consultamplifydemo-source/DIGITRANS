@@ -2,7 +2,7 @@
 // Bill of entry 7654321 at INCOK1: assessable ₹46,000; basic duty ₹4,600 and SWS ₹460 (duty ₹5,060), IGST 18 % on ₹51,060 = ₹9,190.80.
 // Paid from the bank: ₹14,250.80. The duty: ₹4,048 onto the 80 held (80 %), ₹1,012 to consumption. The IGST is input credit of
 // imports (GSTR-3B 4(A)(1)), not matched with GSTR-2B's lines from suppliers.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvePending } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => e.field + ': ' + e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -23,7 +23,7 @@ ok(api('items.verifyTax', { id: raw.id, version: Store.get('mdm.item', raw.id).v
 const vend = ok(api('parties.save', party({ name: 'Bremen Stahl GmbH', country: 'DE', state: '96', pin: '28195', city: 'Bremen', region: 'Bremen', phone: '421555012', customer: false, vendor: true }), pexec), 'vend').party;
 ok(api('parties.verify', { id: vend.id, version: Store.get('mdm.party', vend.id).version }, acc), 'pv');
 let po = ok(api('po.save', { vendorPartyId: vend.id, currency: 'EUR', lines: [{ item_id: raw.id, qty: 100, rate: 5 }] }, pexec), 'po').order;
-ok(api('po.submit', { id: po.id }, pexec), 'sub');
+ok(api('po.submit', { id: po.id }, pexec), 'sub'); approvePending(po.id);   // Drop 24
 ok(api('grn.create', { poId: po.id, lines: [{ poLineId: po.lines[0].id, qty: 100 }] }, store), 'grn');
 const loc = dtDefaultLoc_(Auth.user(store)), held = () => r2(Store.find('purchase.stock_balance', b => b.item_id === raw.id).reduce((s, b) => s + Number(b.value), 0));
 Tx.run('t', Auth.user(store), tx => Stock.move(tx, Auth.user(store), [{ movement_type: 'issue_internal', date: dtDay_(), item_id: raw.id, location_id: loc, qty_out: 20, source_table: 'test', source_id: 'x' }]));

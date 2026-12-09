@@ -8,7 +8,7 @@ const Real = Date; let shift = 0;
 class Fake extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } static [Symbol.hasInstance](x) { return Object.prototype.toString.call(x) === '[object Date]'; } }
 global.Date = Fake;
 shift = new Real('2026-11-24T10:00:00+05:30').getTime() - Real.now();
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvePending } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + (e.message || e.code)).join(' | ') || JSON.stringify(r).slice(0, 200);
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -100,7 +100,7 @@ const pi = () => Store.find('fin.open_item', x => x.party_id === vend.id && x.ki
 check('not among the bills to pay in rupees', !ok(api('payments.open', {}, acct), 'po').vendors.some(x => x.partyId === vend.id));
 m = ok(api('fx.pay', { partyId: vend.id, currency: 'EUR', fx_amount: 500, amount: 45500, charges: 500, date: '2026-11-24', bank_account_id: bank.id, instrument_no: 'SW1' }, acct), 'pay').result;
 check('paid at 90: gain 1,000', m.diff === 1000 && m.rate === 90 && pi().status === 'settled' && B('fx_gain') === -2050 && r2(Store.find('fin.journal_line', l => l.party_id === vend.id).reduce((s, l) => s + Number(l.debit) - Number(l.credit), 0)) === 0);
-let po2 = ok(api('po.save', { vendorPartyId: vend.id, currency: 'EUR', po_date: '2026-11-22', lines: [{ item_id: raw.id, qty: 10, rate: 5 }] }, pexec), 'po2').order; ok(api('po.submit', { id: po2.id }, pexec), 's2'); ok(api('grn.create', { poId: po2.id, lines: [{ poLineId: po2.lines[0].id, qty: 10 }], vendor_challan_no: 'DC2' }, store), 'g2');
+let po2 = ok(api('po.save', { vendorPartyId: vend.id, currency: 'EUR', po_date: '2026-11-22', lines: [{ item_id: raw.id, qty: 10, rate: 5 }] }, pexec), 'po2').order; ok(api('po.submit', { id: po2.id }, pexec), 's2'); approvePending(po2.id); ok(api('grn.create', { poId: po2.id, lines: [{ poLineId: po2.lines[0].id, qty: 10 }], vendor_challan_no: 'DC2' }, store), 'g2');
 pb = ok(api('pbills.create', { poId: po2.id, vendor_bill_no: 'R-78', vendor_bill_date: '2026-11-23', lines: [{ poLineId: po2.lines[0].id, qty: 10, rate: 6 }] }, acct), 'bill2'); check('a higher price in EUR is held', pb.status === 'on_hold');
 
 // ================= checks

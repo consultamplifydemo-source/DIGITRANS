@@ -1,6 +1,6 @@
 // Drop 5.1: access per user (contacts as a feature), settings, departments, approval limits by role,
 // indenting rules, purchase tracks, rate contracts, RFQs, vendor lifecycle, PO dispatch and amendment, notices.
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvePending } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
 const err = r => (r.errors || []).map(e => e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -141,7 +141,9 @@ let po = ok(api('po.save', { vendorPartyId: v1.id, lines: [{ item_id: resin.id, 
 check('one order for two departments\' requests (consolidation): 100 kg', po.lines.length === 2 && po.lines.reduce((s, l) => s + l.qty, 0) === 100);
 check('both requests show the quantity as ordered', Store.find('purchase.purchase_request_line', l => l.id === lPq.id)[0].ordered_qty == 40 && Store.get('purchase.purchase_request', sr.id).status === 'done');
 po = ok(api('po.submit', { id: po.id }, pexec), 'sub').order;
-check('₹22,420 inside her limit: approved; each requester is told the vendor', po.status === 'approved' && ok(api('notices.list', {}, store), 'n').some(n => /ordered from Kerala Polymers/.test(n.body)));
+check('Drop 24: ₹22,420 waits for someone else, even inside her limit', po.status === 'awaiting_approval' && !po.waitingFor.includes('Priya Purchase'), po.waitingFor);
+approvePending(po.id); po = ok(api('po.get', { id: po.id }, pexec), 'sub g').order;
+check('approved through Approvals; each requester is told the vendor', po.status === 'approved' && ok(api('notices.list', {}, store), 'n').some(n => /ordered from Kerala Polymers/.test(n.body)));
 
 // ================= 5. rate contracts and the contract-rate track
 let c = ok(api('contracts.save', { vendorPartyId: v2.id, valid_from: new Date().toISOString().slice(0, 10), valid_to: new Date(Date.now() + 180 * 864e5).toISOString().slice(0, 10), terms: 'Delivered Kochi',
@@ -158,6 +160,7 @@ check('contract track fills the contract rate (185)', po2.lines[0].rate === 185 
 r = api('po.save', { id: po2.id, version: Store.get('purchase.purchase_order', po2.id).version, track: 'standard', vendorPartyId: v2.id, lines: [{ item_id: resin.id, qty: 100, rate: 190 }] }, pexec);
 check('a different rate on the contract track needs a reason', !r.ok && /differs/.test(err(r)), r);
 po2 = ok(api('po.submit', { id: po2.id }, pexec), 'std sub').order;
+approvePending(po2.id); po2 = ok(api('po.get', { id: po2.id }, pexec), 'std g').order;   // Drop 24: approved through Approvals
 check('approved; the contract counts 100 of its 150 ceiling', po2.status === 'approved' && Number(Store.find('purchase.rate_contract_line', l => l.item_id === resin.id)[0].ordered_qty) === 100);
 r = api('po.save', { track: 'standard', vendorPartyId: v2.id, lines: [{ item_id: resin.id, qty: 60 }] }, pexec);
 check('the contract ceiling cannot be passed', !r.ok && /ceiling/.test(err(r)), r);
@@ -241,6 +244,7 @@ check('HR may ask for a service (no category limit on services)', true);
 const amcReq = svq.request || svq;
 ok(api('vendors.items', { partyId: v3.id, items: [{ item_id: amc.id, preference: 1 }] }, pexec), 'v3 items');
 let spo2 = ok(api('po.save', { requestId: amcReq.id, vendorPartyId: v3.id, lines: [{ item_id: amc.id, qty: 1, rate: 8000, request_line_id: amcReq.lines[0].id }], submit: true }, pexec), 'svc po').order;
+approvePending(spo2.id); spo2 = ok(api('po.get', { id: spo2.id }, pexec), 'svc g').order;   // Drop 24
 check('a service order', spo2.type === 'service' && spo2.status === 'approved');
 let hrq = ok(api('requests.get', { id: amcReq.id }, hr), 'hrq').request;
 check('HR sees the service to confirm', hrq.lines[0].toConfirm === 1, hrq.lines[0]);

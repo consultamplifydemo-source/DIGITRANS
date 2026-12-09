@@ -2,6 +2,7 @@
 // credit notes, advances and returned cheques; new ledgers, settings and number series — with bills already posted on the live system, which then count towards the TDS limits.
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const G = require('./gas.js');
+const { approvePending, approvedPo } = require('./poapprove.js');   // Drop 24
 const OLD = path.join(__dirname, 'legacy/d52/'), NEW = path.join(__dirname, '../../src/');
 let failures = 0;
 const check = (name, cond, detail) => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + String(JSON.stringify(detail)).slice(0, 400))); if (!cond) failures++; };
@@ -37,7 +38,7 @@ let bolt = ok(api('items.save', { name: 'Steel bolt M8', hsn_sac: '7318', tax_co
 ok(api('items.verifyTax', { id: bolt.id, version: bolt.version }, acct), 'v');
 const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 const buy = (qty, rate, no) => {
-  const o = ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty, rate }], submit: true }, pex), 'po').order;
+  const o = approvedPo(ok(api('po.save', { vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty, rate }], submit: true }, pex), 'po').order, pex);
   ok(api('grn.create', { poId: o.id, lines: [{ poLineId: o.lines[0].id, qty }] }, store), 'grn');
   ok(api('pbills.create', { poId: o.id, vendor_bill_no: no, vendor_bill_date: today, lines: [{ poLineId: o.lines[0].id, qty }] }, acct), 'bill');
   return o;

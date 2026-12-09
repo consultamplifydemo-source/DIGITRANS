@@ -2,7 +2,7 @@
 // Printer servicing (a service, not kept in stock) is budgeted at ₹1,000 a month: ₹12,000 for the year. An order of 50 reams at ₹100 (₹5,000)
 // passes. Amended to 150 reams (₹15,000) it would go over: with budget.check = warn the person is asked and may go ahead (it is
 // kept as warned); with block it is stopped. Lowering an order is never stopped.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'ravi1986@demo.in', ['CLIENT_SUPER']);
@@ -26,7 +26,7 @@ b = ok(api('bud.submit', { id: b.id, version: b.version }, acct), 'submit');
 ok(api('bud.decide', { id: b.id, version: b.version, decision: 'approve' }, owner), 'approve');
 const V = ok(api('parties.save', party({ name: 'Kochi Stationers', gstin: '32AAACK1234F1Z1', phone: '9847001986', customer: false, vendor: true }), pexec), 'v').party;
 ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
-let po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: paper.id, qty: 50, rate: 100 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+let po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: paper.id, qty: 50, rate: 100 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
 check('50 reams (₹5,000) pass the budget and the order is approved', po.status === 'approved' && !po.budgetCheck, po.status);
 const amend = (qty, extra) => api('po.amend', Object.assign({ id: po.id, version: Store.get('purchase.purchase_order', po.id).version, reason: 'More needed', lines: [{ id: po.lines[0].id, qty }] }, extra || {}), pexec);
 let r = amend(150);

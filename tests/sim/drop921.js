@@ -1,7 +1,7 @@
 // Drop 9.2.1: buying and selling in other units. Stock is kept in the item's base unit (kg); orders, receipts, bills, deliveries
 // and returns can be in a bigger unit (a bag of 50 kg). Each line keeps its unit and factor; stock moves at qty × factor and
 // rate ÷ factor, so the value never changes. Figures worked by hand.
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -70,7 +70,7 @@ let rq = Store.get('purchase.purchase_request_line', rl);
 check('the request counts 100 kg ordered; 20 kg still to buy', Number(rq.ordered_qty) === 100 && dtToBuy_(rq) === 20, rq.ordered_qty);
 po = ok(api('po.save', { id: po.id, version: Store.get('purchase.purchase_order', po.id).version, vendorPartyId: vendor.id, requestId: q.id, lines: [{ item_id: sugar.id, qty: 2, uom: 'BAG', rate: 2000, request_line_id: rl }] }, pexec), 'resave');
 check('saving the draft again does not count the 100 kg twice', Number(Store.get('purchase.purchase_request_line', rl).ordered_qty) === 100);
-const po2 = ok(api('po.save', { vendorPartyId: vendor.id, lines: [{ item_id: sugar.id, qty: 4, rate: 2000 }], submit: true }, pexec), 'po2').order;
+const po2 = approvedPo(ok(api('po.save', { vendorPartyId: vendor.id, lines: [{ item_id: sugar.id, qty: 4, rate: 2000 }], submit: true }, pexec), 'po2').order, pexec);
 check('a line sent without a unit takes Buy in (BAG)', pl(po2).uom === 'BAG' && pl(po2).factor === 50, pl(po2));
 const po3 = ok(api('po.save', { vendorPartyId: vendor.id, lines: [{ item_id: sugar.id, qty: 10, uom: 'KGS', rate: 42 }] }, pexec), 'po3').order;
 check('a line can still be in kg (factor 1)', pl(po3).uom === 'KGS' && pl(po3).factor === 1);

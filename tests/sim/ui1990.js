@@ -1,7 +1,7 @@
 // Drop 19.90 on screen, on a phone in Malayalam. Purchase: Vendors has New vendor beside the registration link, and New vendor opens
 // the party form with Vendor ticked; on an order, Date promised by the vendor and Vendor says it is dispatched record what the vendor
 // phoned in. A storekeeper sees neither Vendors button.
-const { signInAs, addUser, party } = require('./lib.js');
+const { signInAs, addUser, party, approvedPo } = require('./lib.js');
 const uikit = require('./uikit.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 (async () => {
@@ -17,7 +17,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847001991', customer: false, vendor: true }), anu), 'v').party;
   ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
   const vend = dtVendorByParty_(V.id); Tx.run('t', Auth.user(sup), tx => tx.update('mdm.vendor', vend.id, { status: 'active' }));
-  const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: dtYmd_(dtDay_()), lines: [{ item_id: it.id, qty: 100, rate: 100 }] }, anu), 'po').order.id }, anu), 'submit').order;
+  const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: dtYmd_(dtDay_()), lines: [{ item_id: it.id, qty: 100, rate: 100 }] }, anu), 'po').order.id }, anu), 'submit').order, anu);
 
   const k = await uikit('1990'), p = k.p;
   p.on('dialog', d => d.accept());

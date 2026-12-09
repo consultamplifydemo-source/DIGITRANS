@@ -8,7 +8,7 @@ const Real = Date; let shift = 0;
 class Fake extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } static [Symbol.hasInstance](x) { return Object.prototype.toString.call(x) === '[object Date]'; } }
 global.Date = Fake;
 shift = new Real('2026-11-24T10:00:00+05:30').getTime() - Real.now();
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvePending } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + (e.message || e.code)).join(' | ') || JSON.stringify(r).slice(0, 200);
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -95,7 +95,7 @@ if (Store.get('purchase.purchase_request', q1.id).status === 'awaiting_approval'
 const locId = Store.find('mdm.location', () => true)[0].id;
 let po = ok(api('po.save', { requestId: q1.id, vendorPartyId: vend.party.id, po_type: 'service', lines: [{ item_id: service.id, qty: 2, rate: 4800, request_line_id: q1.lines[0].id, service_basis: 'per_unit' }] }, smgr), 'po').order;
 rep = ok(api('bud.report', { ccId: fac }, acct), 'r'); check('a draft order keeps what was asked', row(expCode).committed === 9600, row(expCode).committed);
-ok(api('po.submit', { id: po.id }, smgr), 'submit'); if (Store.get('purchase.purchase_order', po.id).status === 'awaiting_approval') { const st = Store.find('wf.approval_request', a => a.source_id === po.id)[0]; ok(api('approvals.decide', { id: st.id, decision: 'approve', comment: 'ok' }, owner), 'a'); }
+ok(api('po.submit', { id: po.id }, smgr), 'submit'); approvePending(po.id);   // Drop 24: approved through Approvals
 rep = ok(api('bud.report', { ccId: fac }, acct), 'r'); check('ordered at 4,800: 9,600 on order', row(expCode).committed === 9600);
 const poL = Store.find('purchase.po_line', l => l.purchase_order_id === po.id)[0];
 ok(api('grn.create', { poId: po.id, lines: [{ poLineId: poL.id, qty: 1 }], serviceConfirm: true }, prod), 'grn');

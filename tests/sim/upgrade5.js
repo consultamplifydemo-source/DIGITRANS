@@ -1,6 +1,7 @@
 // Upgrade from the Drop 4.2 code and dictionary (dd-1.3) to Drop 5: purchase tables, roles, ledgers, settings, number series, approval rules.
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const G = require('./gas.js');
+const { approvePending, approvedPo } = require('./poapprove.js');   // Drop 24
 const OLD = path.join(__dirname, 'legacy/d42/'), NEW = path.join(__dirname, '../../src/');
 let failures = 0;
 const check = (name, cond, detail) => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + String(JSON.stringify(detail)).slice(0, 400))); if (!cond) failures++; };
@@ -69,7 +70,7 @@ check('storekeeper now has receive and issue; Purchase manager has release', (()
 const store2 = signIn('chandran@demo.in', '583920'), smgr2 = signIn('mohan@demo.in', '583920'), acct2 = signIn('biju@demo.in', '583920');
 const rq = ok(api('requests.save', { lines: [{ item_id: bolt.id, qty: 100, rate: 55 }], submit: true }, store2), 'rq').request;
 check('a request on the upgraded system: PR/2026-27/0001, approved', rq.no === 'PR/2026-27/0001' && rq.status === 'approved', [rq.no, rq.status]);
-const po = ok(api('po.save', { requestId: rq.id, vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty: 100, rate: 55, request_line_id: rq.lines[0].id }], submit: true }, smgr2), 'po').order;
+const po = approvedPo(ok(api('po.save', { requestId: rq.id, vendorPartyId: vend.id, lines: [{ item_id: bolt.id, qty: 100, rate: 55, request_line_id: rq.lines[0].id }], submit: true }, smgr2), 'po').order, smgr2);
 check('Purchase manager orders it: PO/2026-27/0001 approved', po.no === 'PO/2026-27/0001' && po.status === 'approved', [po.no, po.status]);
 ok(api('grn.create', { poId: po.id, lines: [{ poLineId: po.lines[0].id, qty: 100 }] }, store2), 'grn');
 const b = ok(api('pbills.create', { poId: po.id, vendor_bill_no: 'KM-1', vendor_bill_date: '2026-11-11', lines: [{ poLineId: po.lines[0].id, qty: 100, rate: 55 }] }, acct2), 'bill');

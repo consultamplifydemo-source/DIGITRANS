@@ -1,7 +1,7 @@
 // Drop 19.82: an e-way bill when goods go back to a vendor. Above the e-way limit (₹50,000 with GST, setting gst.eway_limit) the
 // e-way bill number is needed: on a debit note that sends goods back, when it is posted; on a return note, when the vendor collects.
 // Figures by hand: The limit is set to ₹20,000 here. 200 racks at ₹200 = ₹40,000 + GST 18 % = ₹47,200 (above); a return note for 10 racks = ₹2,360 (below).
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => e.field + ': ' + e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -19,7 +19,7 @@ const it = ok(api('items.save', { name: 'Steel rack', hsn_sac: '7326', rate: 500
 ok(api('items.verifyTax', { id: it.id, version: Store.get('mdm.item', it.id).version }, acct), 'v');
 const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847001982', customer: false, vendor: true }), pexec), 'v').party;
 ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
-const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, quotes_note: 'Our usual vendor for racks', lines: [{ item_id: it.id, qty: 210, rate: 200 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, quotes_note: 'Our usual vendor for racks', lines: [{ item_id: it.id, qty: 210, rate: 200 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
 const grn = ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn');
 const bill = ok(api('pbills.create', { poId: po.id, vendor_bill_no: 'KM-1982', vendor_bill_date: today, vendor_gstin: '32AAACK1234F1Z1', lines: [{ poLineId: po.lines[0].id, qty: 210, rate: 200 }] }, acct), 'bill');
 const loc = dtDefaultLoc_(Auth.user(store));

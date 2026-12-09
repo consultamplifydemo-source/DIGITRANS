@@ -487,9 +487,9 @@ function apiPoAmend_(p, user) {
     var a = tx.insert('purchase.po_amendment', { purchase_order_id: o.id, amendment_no: no, changes: JSON.stringify({ lines: out, expectedBefore: o.expected_date || '', expected: p.expected_date || o.expected_date || '' }),
       reason: reason, value_before: before, value_after: after, status: needsApproval ? 'awaiting_approval' : 'applied' });
     if (needsApproval) {
-      // a rate change or a higher value is never approved by the person who makes it (the owner excepted)
+      // a rate change or a higher value is never approved by the person who makes it (Drop 24: a level on purchase.self_approve_levels excepted)
       var rule = dtAmountRule_(user, 'purchase_order'), need = rule.atLeast(rule.need(after), rule.above(user.level));
-      if (user.level === 'L1') { dtApplyAmendment_(tx, user, o, a); res.status = 'applied'; }
+      if (dtSelfApproves_(user)) { dtApplyAmendment_(tx, user, o, a); res.status = 'applied'; tx.log('purchase.purchase_order', o.id, 'approve', 'No approver needed: ' + user.name + ' is at level ' + user.level); }
       else {
         var hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, a.id + a.changes));
         var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.po_amendment', id: a.id, no: o.po_no + ' amendment ' + no, total: after, hash: hash, link: 'buy' }, after, need, 'D4', reason);

@@ -1,6 +1,6 @@
 // Drop 7: branches and group companies, purchase classes, checklists for any event, returned goods in quarantine and their
 // decision, refund vouchers, approval reminders, freight paid on arrival, masters from Excel, and the grouped home screen.
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -149,7 +149,7 @@ check('loss of ₹70 + ₹60 to stock written off', ledBal('5220') === 130, ledB
 check('the inspection is kept with the credit note', Store.find('wf.check_record', x => x.kind === 'return_inspection' && x.ref_id === cn.id).length === 1);
 check('the line is partly decided: 1 left', ok(api('dispose.pending', {}, smgr), 'p2').lines[0].left === 1);
 // return to the supplier: a draft debit note on the vendor's latest bill with the item
-const po = (() => { const o = ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, lines: [{ item_id: bolt.id, qty: 50, rate: 58 }] }, pexec), 'po').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub').order; })();
+const po = (() => { const o = ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, lines: [{ item_id: bolt.id, qty: 50, rate: 58 }] }, pexec), 'po').order; return approvedPo(ok(api('po.submit', { id: o.id }, pexec), 'sub').order, pexec); })();
 const grn = ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn');
 ok(api('pbills.create', { poId: po.id, vendor_bill_no: 'KF-77', vendor_bill_date: today, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, acct), 'bill');
 dd = ok(api('dispose.decide', { lineId: line.id, decisions: [{ action: 'return_to_vendor', qty: 1, vendor_party_id: vend.id, note: 'Supplier defect' }] }, smgr), 'rtv');
@@ -213,7 +213,7 @@ check('the hourly job runs the reminders', /^ok/.test((Store.find('cfg.job_state
 
 // ================= 8. freight paid on arrival
 const tp = ok(api('parties.save', party({ name: 'Ramesh Transport', phone: '9847100002', party_type: 'individual', customer: false, vendor: true, vendorFields: { vendor_category: 'transporter' } }), pexec), 'tp').party;
-const po2 = (() => { const o = ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, freight_terms: 'we_pay_transporter', freight_estimate: 1500, lines: [{ item_id: bolt.id, qty: 100, rate: 60 }] }, pexec), 'po2').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub2').order; })();
+const po2 = (() => { const o = ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, freight_terms: 'we_pay_transporter', freight_estimate: 1500, lines: [{ item_id: bolt.id, qty: 100, rate: 60 }] }, pexec), 'po2').order; return approvedPo(ok(api('po.submit', { id: o.id }, pexec), 'sub2').order, pexec); })();
 check('the order says we pay the transporter, about ₹1,500', Store.get('purchase.purchase_order', po2.id).freight_terms === 'we_pay_transporter' && Number(Store.get('purchase.purchase_order', po2.id).freight_estimate) === 1500);
 const grn2 = ok(api('grn.create', { poId: po2.id, lines: po2.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn2');
 const fo = ok(api('freight.open', {}, store), 'fo');
@@ -283,7 +283,7 @@ check('and go back to the company\'s choice', me(store).layout === 'grouped');
 // ================= 11. related parties and the books
 const sisterVend = Store.find('mdm.vendor', v => v.party_id === sister.id)[0];
 ok(api('parties.verify', { id: sister.id, version: Store.get('mdm.party', sister.id).version }, accMgr), 'vs');
-const po3 = (() => { const o = ok(api('po.save', { vendorPartyId: sister.id, expected_date: today, lines: [{ item_id: bolt.id, qty: 10, rate: 55 }] }, pexec), 'po3').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub3').order; })();
+const po3 = (() => { const o = ok(api('po.save', { vendorPartyId: sister.id, expected_date: today, lines: [{ item_id: bolt.id, qty: 10, rate: 55 }] }, pexec), 'po3').order; return approvedPo(ok(api('po.submit', { id: o.id }, pexec), 'sub3').order, pexec); })();
 ok(api('grn.create', { poId: po3.id, lines: po3.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn3');
 ok(api('pbills.create', { poId: po3.id, vendor_bill_no: 'DP-1', vendor_bill_date: today, lines: po3.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, acct), 'bill3');
 const rel = ok(api('registers.run', { id: 'related', from: today }, owner), 'rel');

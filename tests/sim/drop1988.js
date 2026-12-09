@@ -4,7 +4,7 @@
 // (vehicle KL07AB1234, LR 5521): the order's raiser is told and the gate shows it as on the way.
 // Their statement (KM-1 ₹7,080; payment ₹5,000; KM-9 ₹1,180 we do not have) is matched: two lines agree, KM-9 is only theirs,
 // their balance ₹3,260 against ours ₹2,080: ₹1,180 apart.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'ravi1988@demo.in', ['CLIENT_SUPER']);
@@ -22,7 +22,7 @@ ok(api('items.verifyTax', { id: it.id, version: Store.get('mdm.item', it.id).ver
 const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847001988', customer: false, vendor: true }), pexec), 'v').party;
 ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
 const vend = dtVendorByParty_(V.id); Tx.run('t', Auth.user(sup), tx => tx.update('mdm.vendor', vend.id, { status: 'active' }));
-const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty: 100, rate: 100 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty: 100, rate: 100 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
 ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: 60 })) }, store), 'grn');
 ok(api('pbills.create', { poId: po.id, vendor_bill_no: 'KM-1', vendor_bill_date: today, vendor_gstin: '32AAACK1234F1Z1', lines: [{ poLineId: po.lines[0].id, qty: 60, rate: 100 }] }, acct), 'bill');
 const bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0];

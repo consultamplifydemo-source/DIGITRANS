@@ -1,6 +1,6 @@
 // Drop 5.2: gate, receiving checklists, deviations, return notes, random lab sampling with a blind lab, quality claims,
 // bill disputes, payment queue, day-end stock count with reorder, vendor scoring, the GM's recommendation, registers.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
 const err = r => (r.errors || []).map(e => e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -55,7 +55,7 @@ cl = ok(api('checklists.save', { itemId: resin.id, kind: 'receiving', effective_
 check('checklist versions: v2 waits for its date, v1 is in force', cl.receiving.length === 2 && cl.receiving.find(v => v.current).version === 1 && cl.lab.length === 1);
 
 // ================= 2. gate
-const mkPo = (vendorId, lines) => { const o = ok(api('po.save', { vendorPartyId: vendorId, expected_date: new Date(Date.now() + 19800000).toISOString().slice(0, 10), lines }, pexec), 'po').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub').order; };
+const mkPo = (vendorId, lines) => { const o = ok(api('po.save', { vendorPartyId: vendorId, expected_date: new Date(Date.now() + 19800000).toISOString().slice(0, 10), lines }, pexec), 'po').order; return approvedPo(ok(api('po.submit', { id: o.id }, pexec), 'sub').order, pexec); };   // Drop 24: approved through Approvals
 const po1 = mkPo(v1.id, [{ item_id: resin.id, qty: 100, rate: 200 }]);
 let gate = ok(api('gate.expected', {}, store), 'gate');
 check('expected arrivals list the order due today', gate.orders.some(o => o.no === po1.no && o.today));

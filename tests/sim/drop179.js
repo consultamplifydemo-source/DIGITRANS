@@ -2,7 +2,7 @@
 // parameter rejects the whole quantity, whatever the other parameters say; an optional one may be left blank and a rejection is noted.
 // Drop 17.9.1: checklists saved before are converted (critical and major mandatory, minor optional) by seed step 59; no deviations
 // arise from a checklist any more. Also the Checks page, documents and yes / no answers, the lab and the Excel template.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
 const err = r => (r.errors || []).map(e => e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -35,7 +35,7 @@ check('the range says where good lies', /11\.8 – 12\.2 mm \(good 11\.9 – 12\
 check('stored on the parameter: mandatory, good band; criticality follows (critical / minor)', (() => { const x = Store.get('mdm.item_check_param', P('Diameter').id), y = Store.get('mdm.item_check_param', P('Paint marking').id); return dtBool_(x.mandatory) && Number(x.good_min) === 11.9 && Number(x.good_max) === 12.1 && x.criticality === 'critical' && !dtBool_(y.mandatory) && y.criticality === 'minor'; })());
 
 // ================= receiving and inspecting
-const mkPoFor = (it, qty) => { const o = ok(api('po.save', { vendorPartyId: v1.id, expected_date: today, lines: [{ item_id: it.id, qty, rate: 55 }] }, pexec), 'po').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub').order; };
+const mkPoFor = (it, qty) => { const o = ok(api('po.save', { vendorPartyId: v1.id, expected_date: today, lines: [{ item_id: it.id, qty, rate: 55 }] }, pexec), 'po').order; return approvedPo(ok(api('po.submit', { id: o.id }, pexec), 'sub').order, pexec); };
 const mkPo = qty => mkPoFor(rod, qty);
 const receive = qty => { const o = mkPo(qty); const g = ok(api('grn.create', { poId: o.id, lines: [{ poLineId: o.lines[0].id, qty }] }, store), 'grn').result; return g; };
 const pend = no => ok(api('inspect.pending', {}, prod), 'ip').pending.find(x => x.grn === no);

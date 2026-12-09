@@ -2,7 +2,7 @@
 // Figures by hand: a steel rack bought 100 at ₹300 from a Kerala vendor, CGST 2,700 + SGST 2,700 = GST ₹5,400, dated 200 days ago.
 // The credit counts as used on the GSTR-3B due date of the bill's month (the 20th of the next month; for a quarterly filer in
 // Kerala the 22nd of the month after the quarter). Interest = 5,400 × rate × days ÷ 365 from that day to the reversal, to the rupee.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'ravi1712@demo.in', ['CLIENT_SUPER']);
@@ -31,7 +31,7 @@ const it = ok(api('items.save', { name: 'Steel rack', hsn_sac: '7326', rate: 500
 ok(api('items.verifyTax', { id: it.id, version: it.version }, acct), 'v');
 const V1 = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847001712', customer: false, vendor: true }), pexec), 'v').party;
 ok(api('parties.verify', { id: V1.id, version: Store.get('mdm.party', V1.id).version }, acc), 'verify');
-const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V1.id, expected_date: today, lines: [{ item_id: it.id, qty: 100, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V1.id, expected_date: today, lines: [{ item_id: it.id, qty: 100, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
 ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn');
 ok(api('pbills.create', { poId: po.id, vendor_bill_no: 'KM-1712', vendor_bill_date: today, vendor_gstin: '32AAACK1234F1Z1', lines: [{ poLineId: po.lines[0].id, qty: 100, rate: 300 }] }, acct), 'bill');
 const oi = () => Store.find('fin.open_item', o => o.side === 'payable' && o.kind === 'bill' && /KM-1712/.test(o.document_no))[0];

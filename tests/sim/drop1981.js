@@ -3,7 +3,7 @@
 // Figures by hand: 100 kg at ₹100 = ₹10,000, GST 5 % = ₹500 (CGST 250 + SGST 250). The vendor is owed ₹10,000 (no GST to them);
 // input GST 500 is taken and 500 is owed to the government as reverse charge. A ₹10 a kg rate-difference debit note: ₹1,000 back from
 // the vendor, no GST from them; input 50 and the reverse-charge 50 both come back.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'ravi1981@demo.in', ['CLIENT_SUPER']);
@@ -31,7 +31,7 @@ check('someone without the tax right cannot', !api('hsn.save', { id: h.id, versi
 
 const V = ok(api('parties.save', party({ name: 'Anil Farms', phone: '9847001981', customer: false, vendor: true }), pexec), 'v').party;
 ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
-const order = lines => ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines }, pexec), 'po').order.id }, pexec), 'submit').order;
+const order = lines => approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
 const po = order([{ item_id: nut.id, qty: 100, rate: 100 }]);
 ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn');
 const pend = ok(api('pbills.pending', {}, acct), 'pending').find(o => o.id === po.id);

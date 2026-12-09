@@ -1,0 +1,38 @@
+// Drop 24 task 4 on screen (phone): a sent order shows Ask to cancel (not Cancel) to its buyer; the ask shows on the order;
+// the owner's Approvals card for it is titled Cancel a purchase order, with Turn down and no Send back; the owner's own order shows Cancel.
+const { signInAs, party, approvePending } = require('./lib.js');
+const uikit = require('./uikit.js');
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+(async () => {
+  const dt = signInAs('digitrans.admin', '246810', '730519');
+  const mk = (name, login, roles, pin) => signInAs(login, ok(api('users.save', { name, login, roles }, dt), 'u').tempPin, pin);
+  const pm = mk('Mohan', 'mohan24u@demo.in', ['STORE_MGR'], '704153'), owner = mk('Thomas', 'thomas24u@demo.in', ['OWNER', 'STORE_MGR'], '518402'), acc = mk('Meera', 'meera24v@demo.in', ['ACC_MGR'], '471921');
+  const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
+  const it = ok(api('items.save', { name: 'Steel rack', hsn_sac: '7326', rate: 500, base_uom: 'NOS', tax_code_id: g18 }, dt), 'item').item; ok(api('items.verifyTax', { id: it.id, version: it.version }, acc), 'v');
+  const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK2401F1Z1', phone: '9847024012', customer: false, vendor: true }), pm), 'v').party;
+  ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
+  const send = t => ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, lines: [{ item_id: it.id, qty: 10, rate: 300 }] }, t), 'po').order.id }, t), 'submit').order;
+  const po = send(pm); approvePending(po.id);
+  const mine = send(owner);
+  const k = await uikit('24d'); const P = k.p;
+  k.expect('set-up: the manager\'s order approved through Approvals, the owner\'s as sent', Store.get('purchase.purchase_order', po.id).status === 'approved' && mine.status === 'approved');
+  P.on('dialog', d => d.accept('Vendor cannot supply'));
+  await k.signIn('mohan24u@demo.in', '704153');
+  await P.evaluate(id => openPo(id), po.id); await k.wait(1500);
+  k.expect('the buyer sees Ask to cancel, not Cancel', await P.evaluate(() => !!document.getElementById('po_askcx') && ![].some.call(document.querySelectorAll('button'), b => /poAct\('po\.cancel'\)/.test(b.getAttribute('onclick') || ''))));
+  await k.shot('1-ask');
+  await P.evaluate(() => poAskCancel()); await k.wait(1500);
+  k.expect('the order stays approved and shows Cancel asked', Store.get('purchase.purchase_order', po.id).status === 'approved' && /Cancel asked/.test(await k.text()) && /Vendor cannot supply/.test(await k.text()));
+  k.expect('Ask to cancel is no longer offered', await P.evaluate(() => !document.getElementById('po_askcx')));
+  k.expect('fits a phone', await k.fits());
+  await k.shot('2-asked');
+  await P.evaluate(() => signOutLocal()); await k.wait(800);
+  await k.signIn('thomas24u@demo.in', '518402');
+  await k.go('approvals'); await k.wait(1500);
+  const card = await P.evaluate(() => { var c = [].filter.call(document.querySelectorAll('main .card'), x => /Cancel a purchase order/.test(x.textContent))[0]; return c ? { turn: /Turn down/.test(c.textContent), back: /Send back/.test(c.textContent), why: /Vendor cannot supply/.test(c.textContent) } : null; });
+  k.expect('the owner sees a Cancel a purchase order card with the reason, Turn down and no Send back', !!card && card.turn && !card.back && card.why, card);
+  await k.shot('3-card');
+  await P.evaluate(id => openPo(id), mine.id); await k.wait(1500);
+  k.expect('the owner\'s own approved order shows Cancel', await P.evaluate(() => !document.getElementById('po_askcx') && [].some.call(document.querySelectorAll('button'), b => /poAct\('po\.cancel'\)/.test(b.getAttribute('onclick') || ''))));
+  await k.done();
+})();

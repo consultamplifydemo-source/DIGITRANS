@@ -2,7 +2,7 @@
 // earliest expiry first (or a chosen batch with a reason; strict mode); hold, release, quarantine on receipt, retest; a customer's
 // least shelf life left; batches kept through transfers and put-away; write-off of an expired batch; the nightly job; recall
 // with the customers who got the batch; the trace. Figures worked by hand.
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -69,7 +69,7 @@ check('shelf life left: A-1 70 of 365 days = 19.2 %; B-2 (no made-on date) 40 of
 // ================= 2. receiving with batches
 const vendor = ok(api('parties.save', party({ name: 'Amul Distributors', gstin: '32AAACA1234F1Z1', phone: '9847000001', customer: false, vendor: true }), pexec), 'vendor').party;
 ok(api('parties.verify', { id: vendor.id, version: Store.get('mdm.party', vendor.id).version }, accMgr), 'verify');
-const buy = (item, qty, rate) => { const o = ok(api('po.save', { vendorPartyId: vendor.id, lines: [{ item_id: item.id, qty, rate }], submit: true }, pexec), 'po').order; if (o.status !== 'approved') throw new Error('po ' + o.status); return o; };
+const buy = (item, qty, rate) => { const o = approvedPo(ok(api('po.save', { vendorPartyId: vendor.id, lines: [{ item_id: item.id, qty, rate }], submit: true }, pexec), 'po').order, pexec); if (o.status !== 'approved') throw new Error('po ' + o.status); return o; };
 const po = buy(mp, 50, 210);
 r = api('grn.create', { poId: po.id, lines: [{ poLineId: po.lines[0].id, qty: 30 }] }, store);
 check('receiving a batch item needs the batch number', !r.ok && /enter the batch number/.test(err(r)), err(r));

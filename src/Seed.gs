@@ -1128,6 +1128,9 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     upd('mdm', 'designation', d, { deleted_at: new Date() }); d.deleted_at = new Date();
     log.push('Designation ' + d.title + ': the switched-off job designation ' + d.code + ' retired, the one in use kept');
   });
+  // 66. Drop 24: the approval type of asking to cancel a sent purchase order (decided one level above the asker, never by the asker)
+  if (company && !tab('mdm', 'transaction_type').rows.some(function (t) { return t.code === 'po_cancel'; })) add('mdm', 'transaction_type', [{ code: 'po_cancel', name: 'Cancel a purchase order', kind: 'limit', category: 'financial', department_code: 'D4', source_table: 'purchase.purchase_order',
+    limit_unit: 'INR', self_authorise: false, response_hours: 24, budget_check: 'off', approval_fields: '[]', module: 'C4' }]);
 }
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [
@@ -1182,6 +1185,7 @@ var DROP14_ = {
     ['gst.reverse_on_loss', 'yes', 'C2'],
     ['quick.spot_cap', '5000', 'C4'], ['quick.emergency_cap', '50000', 'C4'], ['quick.company_pays_above', '10000', 'C4'], ['quick.per_person_limit', '2', 'C4'],   // Drop 23: spot and emergency purchases
     ['quick.period_days', '30', 'C4'], ['quick.bill_hours', '24', 'C4'], ['quick.review_days', '7', 'C4'], ['quick.vendor_after', '3', 'C4'], ['quick.vendor_days', '90', 'C4'],
+    ['purchase.self_approve_levels', 'L1', 'C4'],   // Drop 24: whose purchase orders are approved as sent (and cancelled at once)
     ['quick.kinds', 'repair,gift,safety,other', 'C4'], ['quick.no_approver_levels', 'L1,L2', 'C4'], ['quick.refused_kinds', 'fuel,ev_charging', 'C4'],
     ['gst.loss_reasons', 'damaged,expired,lost,theft,write_off,sample,count_correction', 'C2'],
   ],

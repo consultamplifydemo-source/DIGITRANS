@@ -1,5 +1,5 @@
 // Drop 24 task 1 (server): dates must be YYYY-MM-DD; freight estimate kept only when we pay or it comes on the bill.
-const { check, signInAs, party, done } = require('./lib.js');
+const { check, signInAs, party, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const errField = r => (r.error && r.error.fields || r.fields || []).map(f => f.field).join(',') + ' ' + JSON.stringify(r).slice(0, 200);
 (async () => {
@@ -11,7 +11,7 @@ const errField = r => (r.error && r.error.fields || r.fields || []).map(f => f.f
   const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK2400F1Z1', phone: '9847024001', customer: false, vendor: true }), pexec), 'v').party;
   ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
   const save = (terms, est) => ok(api('po.save', { vendorPartyId: V.id, freight_terms: terms, freight_estimate: est, lines: [{ item_id: it.id, qty: 10, rate: 300 }] }, pexec), 'po').order;
-  const po = ok(api('po.submit', { id: save('included', 0).id }, pexec), 'submit').order;
+  const po = approvedPo(ok(api('po.submit', { id: save('included', 0).id }, pexec), 'submit').order, pexec);
   let r = api('po.followup', { id: po.id, note: 'Said Friday', next_on: 'abc' }, pexec);
   check('follow-up with next_on abc is refused on next_on', !r.ok && /next_on/.test(errField(r)), errField(r));
   r = api('po.followup', { id: po.id, note: 'Said Friday', next_on: '2026-12-20' }, pexec);

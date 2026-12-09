@@ -1,5 +1,5 @@
 // Drop 5: request to pay, and module switches applied together.
-const { check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, approvePending, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 500)); return r.data; };
 const err = r => (r.errors || []).map(e => e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -97,14 +97,18 @@ check('manager approves: order approved, item remembers the rate', po.status ===
 check('request fully ordered', Store.get('purchase.purchase_request', rq.id).status === 'done');
 // small order from the 20 kg left: within the executive's own ₹50,000 limit, no quotes needed below ₹50,000
 let po2 = ok(api('po.save', { requestId: q.id, vendorPartyId: local.id, lines: [{ item_id: steel.id, qty: 20, rate: 295, request_line_id: q.lines[0].id }], submit: true }, pexec), 'po2').order;
-check('₹6,962 order inside her limit: approved at once', po2.status === 'approved' && po2.total === 6962, [po2.status, po2.total]);
+check('₹6,962 order: Drop 24, nobody approves their own order, so it waits for someone else', po2.status === 'awaiting_approval' && po2.total === 6962 && !po2.waitingFor.includes('Priya Purchase'), [po2.status, po2.total, po2.waitingFor]);
+approvePending(po2.id); po2 = ok(api('po.get', { id: po2.id }, pexec), 'pg2').order;
+check('approved through Approvals', po2.status === 'approved', po2.status);
 check('production request now done (40 given + 20 ordered)', Store.get('purchase.purchase_request', q.id).status === 'done');
 r = api('po.save', { vendorPartyId: local.id, lines: [{ item_id: gloves.id, qty: 1000, rate: 80 }], submit: true }, pexec);
 check('above ₹50,000 without quotes: needs a reason', !r.ok && /quote/.test(err(r)), r);
 let big = ok(api('po.save', { vendorPartyId: local.id, lines: [{ item_id: gloves.id, qty: 3000, rate: 80 }], quotes_note: 'Only maker in town', submit: true }, pexec), 'big').order;
 check('₹2,52,000 order goes to the owner (above L2 ₹2,00,000)', big.status === 'awaiting_approval' && big.waitingFor.includes('Thomas Owner') && !big.waitingFor.includes('Mohan Stores Manager'), big.waitingFor);
 ok(api('po.cancel', { id: big.id, version: Store.get('purchase.purchase_order', big.id).version, reason: 'Not needed' }, pexec), 'cxl');
-check('cancelled order withdraws its approval', Store.find('wf.approval_request', a => a.source_id === big.id)[0].status === 'withdrawn');
+check('Drop 24: a sent order is cancelled only once someone senior agrees', Store.get('purchase.purchase_order', big.id).status === 'awaiting_approval');
+approvePending(big.id, 'po_cancel');
+check('cancelled order withdraws its approval', Store.get('purchase.purchase_order', big.id).status === 'cancelled' && Store.find('wf.approval_request', a => a.source_id === big.id)[0].status === 'withdrawn');
 
 // ---- 4. goods received: not by the buyer; inspection for steel
 r = api('grn.create', { poId: po.id, lines: [{ poLineId: po.lines[0].id, qty: 200 }] }, smgr);
@@ -137,6 +141,7 @@ const clr = () => Store.find('fin.journal_line', l => l.ledger_id === Config.set
 check('goods received, bill pending: ₹60,000 owed on receipts', Math.round(clr()) === 60000, clr());
 // service order: confirmation, expense
 let po3 = ok(api('po.save', { vendorPartyId: jsw.id, lines: [{ item_id: service.id, qty: 1, rate: 5000 }], submit: true }, pexec), 'svc').order;
+approvePending(po3.id); po3 = ok(api('po.get', { id: po3.id }, pexec), 'pg3').order;   // Drop 24
 check('a service order is typed as service', po3.type === 'service' && po3.status === 'approved');
 ok(api('grn.create', { poId: po3.id, lines: [{ poLineId: po3.lines[0].id, qty: 1 }] }, store), 'svc grn');
 check('service confirmed: no stock, expense booked', Store.find('purchase.goods_receipt', g => g.purchase_order_id === po3.id)[0].receipt_kind === 'service_confirmation' && Math.round(clr()) === 65000);

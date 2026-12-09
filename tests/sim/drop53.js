@@ -1,7 +1,7 @@
 // Drop 5.3: TDS on vendor bills (thresholds, catch-up, no PAN, lower-deduction certificate), debit notes (goods sent back, quality claims,
 // credit waiting for the next bill), freight and charges added to stock value, job work (challan, material used in processed goods,
 // unused material back, process loss, overdue challans) and the four new registers.
-const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
 const err = r => (r.errors || []).map(e => e.message).join(' | ');
 const dt = signInAs('digitrans.admin', '246810', '730519');
@@ -40,7 +40,7 @@ const v2 = vend({ name: 'Ramesh Transport', phone: '9847100002', party_type: 'in
 const v3 = vend({ name: 'Precision Machining', gstin: '32AAACP3333F1Z3', pan: 'AAACP3333F', party_type: 'company', phone: '9847100003', vendorFields: { vendor_category: 'job_worker' } });
 const code = n => Store.find('mdm.tax_code', t => t.kind === 'tds' && t.name.indexOf(n) >= 0)[0];
 const c194cOthers = code('6(i) contractor (others)'), c194cInd = code('6(i) contractor (individual');
-const mkPo = (vendorId, lines, extra) => { const o = ok(api('po.save', Object.assign({ vendorPartyId: vendorId, expected_date: today, lines }, extra || {}), pexec), 'po').order; return ok(api('po.submit', { id: o.id }, pexec), 'sub').order; };
+const mkPo = (vendorId, lines, extra) => { const o = ok(api('po.save', Object.assign({ vendorPartyId: vendorId, expected_date: today, lines }, extra || {}), pexec), 'po').order; return approvedPo(ok(api('po.submit', { id: o.id }, pexec), 'sub').order, pexec); };   // Drop 24: approved through Approvals
 const receive = (o, qty, who) => ok(api('grn.create', { poId: o.id, lines: o.lines.map((l, i) => ({ poLineId: l.id, qty: Array.isArray(qty) ? qty[i] : (qty || l.qty) })) }, who || store), 'grn');
 const bill = (o, no, lines) => ok(api('pbills.create', { poId: o.id, vendor_bill_no: no, vendor_bill_date: today, lines: lines || o.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, acct), 'bill ' + no);
 
