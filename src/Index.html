@@ -414,9 +414,9 @@ function uiKeep(u) {
 function callBtn_() {
   var b = null;
   try {
-    var ev = window.event, t = ev && ev.target;
-    if (t && t.closest) b = t.closest('button');
-    if (!b) { var a = document.activeElement; if (a && a.tagName === 'BUTTON') b = a; }
+    var ev = window.event, t = ev && ev.target;   // only a call started by a user event takes a button: none for timers and chained loads
+    if (ev && t && t.closest) b = t.closest('button');
+    if (ev && !b && /^key/.test(ev.type)) { var a = document.activeElement; if (a && a.tagName === 'BUTTON') b = a; }
   } catch (e) { b = null; }
   return b && b.isConnected && !b.disabled ? b : null;
 }

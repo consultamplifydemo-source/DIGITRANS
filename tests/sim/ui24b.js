@@ -17,13 +17,19 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   // every answer takes 1.5 s, and the calls are counted by action
   await P.evaluate(() => { window.__n = {}; var o = window.__api; window.__api = function (a, p, t) { window.__n[a] = (window.__n[a] || 0) + 1; return new Promise(function (r) { setTimeout(function () { r(o(a, p, t)); }, 1500); }); }; });
   const n = a => P.evaluate(a => window.__n[a] || 0, a);
-  // (b) a pop-up save: Log a follow-up
-  await P.evaluate(id => openPo(id), po.id); await k.wait(3500);
-  await P.evaluate(() => poFollow()); await k.wait(600);
-  await P.evaluate(() => { document.getElementById('dp_d').value = '2026-12-20'; });
-  await P.click('#modal button.btn.grow'); await P.click('#modal button.btn.grow', { timeout: 300 }).catch(() => {});
+  // (b) a pop-up save: Ask to add a vendor (an empty form is refused)
+  await P.evaluate(() => quickParty('vendor', function () {})); await k.wait(3500);
+  const qsel = '#modal button.btn[onclick^="saveQuickParty"]';
+  await P.fill('#qp_name', 'Z'); await P.fill('#qp_name', ''); await k.wait(300);
+  await P.click(qsel); await k.wait(200);
+  const qd = await P.evaluate(s => { var b = document.querySelector(s); return b ? { d: b.disabled, w: b.dataset.wait } : null; }, qsel);
+  k.expect('pop-up button is grey while the answer is awaited', qd && qd.d && qd.w === '1', qd);
+  await P.click(qsel, { force: true, timeout: 300 }).catch(() => {});
   await k.wait(2800);
-  k.expect('pop-up save: one follow-up call for two taps', (await n('po.followup')) === 1, await n('po.followup'));
+  k.expect('pop-up save: one call for two taps', (await n('parties.save')) === 1, await n('parties.save'));
+  const qa = await P.evaluate(s => { var b = document.querySelector(s); return b ? { d: b.disabled, w: b.dataset.wait || '' } : null; }, qsel);
+  k.expect('pop-up: a refused save gives the button back', qa && !qa.d && qa.w === '', qa);
+  await P.evaluate(() => closeModal());
   // (a) a page form: Ask to buy, Save
   await P.evaluate(() => openRequest(null)); await k.wait(3500);
   await P.evaluate(id => { S.rqLines = [{ item_id: id, qty: 2, rate: '' }]; drawReqLines(); }, it.id); await k.wait(300);
@@ -37,6 +43,10 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await P.click(sel, { force: true, timeout: 300 }).catch(() => {});
   await k.wait(3000);
   k.expect('page save: one save for two taps', (await n('requests.save')) === 1, await n('requests.save'));
+  const gated = await P.evaluate(s => { var b = document.querySelector(s); return b ? { d: b.disabled, g: b.classList.contains('gated') } : null; }, sel);
+  k.expect('after a successful save the change gate keeps the button grey', gated && gated.d && gated.g, gated);
+  await P.fill('#rq_reason', 'Another change'); await k.wait(300);
+  k.expect('a change opens it again', await P.evaluate(s => !document.querySelector(s).disabled, sel));
   // a refused save gives the button back
   await P.evaluate(() => openRequest(null)); await k.wait(3500);
   await P.fill('#rq_reason', 'x'); await P.fill('#rq_reason', 'y'); await k.wait(300);
