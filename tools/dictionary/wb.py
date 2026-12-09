@@ -164,6 +164,8 @@ EXTRA = [
  ("hr.leave_request.cancel_any","C7","approve","Cancel anyone's approved leave, with a reason; the days go back to the balance","D6"),
  ("hr.leave_ledger.adjust","C7","edit","Enter opening leave balances, give comp-off and correct a balance, with a reason","D6"),
  ("hr.leave_ledger.encash","C7","approve","Record leave encashed (paid through payroll)","D6"),
+ ("mdm.user_widget.lock","C12","approve","Lock a person's dashboard widgets so they cannot change them","SA"),
+ ("wf.approval_request.view_all","CORE","view","See every approval waiting in the company, not only your own","D1"),
  ("mdm.role.switch","C12","edit","Switch job roles on or off; a role that is off gives nobody any rights until it is switched on again","SA"),
  ("hr.salary_structure.approve","C8","approve","Approve a salary or a revision (not one you entered)","D1"),
  ("hr.payroll_run.approve","C8","approve","Approve a payroll run (not one you prepared)","D2"),
@@ -281,6 +283,15 @@ def grants(role):
         if role == "DT_SUPER": out.add(code); continue
         if role == "CLIENT_SUPER":
             if code not in ("cfg.module_switch.switch","mdm.party.waive"): out.add(code)   # waivers: top management only
+            continue
+        if tbl == "mdm.user_widget" and code != "mdm.user_widget.lock":   # Drop 25: a person arranges their own dashboard (dash.arrange checks ownership)
+            if role != "STAT_AUDITOR": out.add(code)
+            continue
+        if code == "mdm.user_widget.lock":
+            if role == "GM": out.add(code)
+            continue
+        if code == "wf.approval_request.view_all":
+            if role in ("OWNER","GM"): out.add(code)
             continue
         if role == "STAT_AUDITOR":   # Drop 10.9: reads, and raises queries
             if act == "view" and mod in ("C1","C2","C3","C4","C5","X1","X2","X7","X10","QC","JOB") and not code.startswith(("hr.","mdm.employee","cfg.","wf.")) and not code.endswith(".label"): out.add(code)
@@ -842,6 +853,12 @@ UI_ACTION = [
  ("group_balances","sync_alt","C1","Group balances","समूह के बकाया","ഗ്രൂപ്പ് ബാക്കികൾ"),
  ("group_report","monitoring","CORE","Group report","समूह रिपोर्ट","ഗ്രൂപ്പ് റിപ്പോർട്ട്"),
  ("labels","qr_code_2","X1","Labels","लेबल","ലേബലുകൾ"),
+ ("dash_sales","monitoring","C3","Sales dashboard","बिक्री डैशबोर्ड","വിൽപ്പന ഡാഷ്‌ബോർഡ്"),   # Drop 25
+ ("dash_purchase","shopping_cart","C4","Purchase dashboard","खरीद डैशबोर्ड","വാങ്ങൽ ഡാഷ്‌ബോർഡ്"),
+ ("dash_accounts","account_balance_wallet","C1","Accounts dashboard","लेखा डैशबोर्ड","കണക്ക് ഡാഷ്‌ബോർഡ്"),
+ ("dash_hr","groups","C7","HR dashboard","एचआर डैशबोर्ड","എച്ച്ആർ ഡാഷ്‌ബോർഡ്"),
+ ("dash_ops","precision_manufacturing","CORE","Production and operations","उत्पादन और संचालन","ഉൽപ്പാദനവും പ്രവർത്തനങ്ങളും"),
+ ("dash_mgmt","insights","CORE","Management dashboard","प्रबंधन डैशबोर्ड","മാനേജ്മെന്റ് ഡാഷ്‌ബോർഡ്"),
  ("stores_dash","dashboard","X1","Stores dashboard","स्टोर डैशबोर्ड","സ്റ്റോർ ഡാഷ്‌ബോർഡ്"),
  ("ledger","account_balance","C1","Accounts","खाते","കണക്കുകൾ"),
  ("coa","account_tree","C1","Chart of accounts","खातों का चार्ट","അക്കൗണ്ടുകളുടെ ചാർട്ട്"),
@@ -2895,6 +2912,25 @@ UI_TEXT = [
  ("gr.of_which_ic", "of which with group companies", "इसमें समूह की कंपनियों से", "ഇതിൽ ഗ്രൂപ്പ് കമ്പനികളുമായി"),
  ("gr.total", "Group total", "समूह का कुल", "ഗ്രൂപ്പ് ആകെ"),
  ("gr.within", "within the group", "समूह के अंदर", "ഗ്രൂപ്പിനുള്ളിൽ"),
+ ("dash.arrange", "Arrange", "व्यवस्थित करें", "ക്രമീകരിക്കുക"),   # Drop 25
+ ("dash.my_defaults", "Back to my defaults", "मेरी डिफ़ॉल्ट पर वापस", "എന്റെ ഡിഫോൾട്ടുകളിലേക്ക് മടങ്ങുക"),
+ ("dash.locked_by", "Locked by {name}", "{name} ने लॉक किया", "{name} ലോക്ക് ചെയ്തു"),
+ ("dash.failed", "Could not be worked out", "निकाला नहीं जा सका", "കണക്കാക്കാൻ കഴിഞ്ഞില്ല"),
+ ("dash.none", "Nothing to show here", "यहाँ दिखाने को कुछ नहीं", "ഇവിടെ കാണിക്കാൻ ഒന്നുമില്ല"),
+ ("dash.defaults_title", "Dashboard defaults", "डैशबोर्ड की डिफ़ॉल्ट", "ഡാഷ്‌ബോർഡ് ഡിഫോൾട്ടുകൾ"),
+ ("dash.starts_for", "Starts on for", "इनके लिए शुरू से चालू", "ഇവർക്ക് തുടക്കത്തിൽ ഓണാണ്"),
+ ("dash.from_role", "From role", "भूमिका से", "റോളിൽ നിന്ന്"),
+ ("dash.lock", "Lock", "लॉक करें", "ലോക്ക് ചെയ്യുക"),
+ ("dash.vs_last", "against last month", "पिछले महीने की तुलना में", "കഴിഞ്ഞ മാസത്തെ അപേക്ഷിച്ച്"),
+ ("dash.notice_set", "Your dashboard was changed by {name}", "आपका डैशबोर्ड {name} ने बदला", "നിങ്ങളുടെ ഡാഷ്‌ബോർഡ് {name} മാറ്റി"),
+ ("dash.card_title", "Dashboards", "डैशबोर्ड", "ഡാഷ്‌ബോർഡുകൾ"),
+ ("dash.dept_sales", "Sales", "बिक्री", "വിൽപ്പന"),
+ ("dash.dept_purchase", "Purchase", "खरीद", "വാങ്ങൽ"),
+ ("dash.dept_stores", "Stores", "स्टोर", "സ്റ്റോർ"),
+ ("dash.dept_accounts", "Accounts", "लेखा", "കണക്കുകൾ"),
+ ("dash.dept_hr", "HR", "एचआर", "എച്ച്ആർ"),
+ ("dash.dept_ops", "Production and operations", "उत्पादन और संचालन", "ഉൽപ്പാദനവും പ്രവർത്തനങ്ങളും"),
+ ("dash.dept_mgmt", "Management", "प्रबंधन", "മാനേജ്മെന്റ്"),
  ("page.stores_dash", "Stores dashboard", "स्टोर डैशबोर्ड", "സ്റ്റോർ ഡാഷ്‌ബോർഡ്"),
  ("sd.stock_value", "Stock value", "स्टॉक का मूल्य", "സ്റ്റോക്ക് മൂല്യം"),
  ("sd.items", "Items in stock", "स्टॉक में आइटम", "സ്റ്റോക്കിലുള്ള ഇനങ്ങൾ"),
@@ -7104,7 +7140,7 @@ checks.append(("Only the DigiTrans Super admin can switch modules", "pass" if lo
 counts = {}
 for t in TABLES: counts[t['schema']] = counts.get(t['schema'],0)+1
 checks.append(("Tables per file", "info", ", ".join(f"{k} {v}" for k,v in counts.items()) + f"; {len(COLS)} columns in all"))
-sens_leak = [f"{j[0]}:{c}" for j in JOB_ROLES for c in G[j[0]] if (c.endswith(".view_sensitive") or c.startswith("cfg.") or c.startswith("mdm.user") or c.startswith("mdm.role")) and not (j[6] and c in G[j[6]]) and c not in j[8].split(",")]
+sens_leak = [f"{j[0]}:{c}" for j in JOB_ROLES for c in G[j[0]] if (c.endswith(".view_sensitive") or c.startswith("cfg.") or (c.startswith("mdm.user") and not c.startswith("mdm.user_widget")) or c.startswith("mdm.role")) and not (j[6] and c in G[j[6]]) and c not in j[8].split(",")]
 checks.append(("Job roles get sensitive rights (encrypted fields, settings, users and roles) only by name or from the role they start from", "pass" if not sens_leak else "fail", "; ".join(sens_leak[:20])))
 checks.append(("Totals", "info", f"{len(MODULES)} modules, {len(PROFS)} profiles, {len(perms)} permissions, {len(ROLES)} system roles and {len(JOB_ROLES)} job roles, {len(UI_ACTION)} icons, {len(UI_TEXT)} texts"))
 sheet("checks", ["check","result","detail"], checks, {"check":70,"detail":90})
