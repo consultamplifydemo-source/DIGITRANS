@@ -2,14 +2,16 @@
 // call to a function that went with them fails only when that screen is used. This reads every src/*.gs (acorn) and lists:
 //  - names called or passed (dtX..., apiX...) that no file defines;
 //  - constants in capitals (SALES_ACTIONS, ARCHIVE_UNITS...) used and defined nowhere;
-//  - X.y( on the engine objects (Store, Tx, Ledger, Stock, Tax, Numbers, Auth, Config, Jobs, Archive) where y is defined nowhere;
+//  - X.y( on the engine objects (Store, Tx, Ledger, Stock, Tax, Numbers, Auth, Config, Jobs, Archive, Modules, Rules, Audit, Crypto) where y is defined nowhere;
+//  - table names ('<schema>.<name>') passed to Store.*, tx.*, Config.table or listed in an array constant that are not tables of this
+//    app's dictionary, unless the use is guarded by Store.leftOut or Config.has (a reference into another department's app);
 //  - actions of the dispatch tables (every *_ACTIONS object, dtIndRegister_ maps) whose handler is not defined.
 // A use inside a typeof guard (typeof X !== 'undefined' && X..., typeof X === 'function' ? X() : ..., if (typeof X ...) {...}) counts as safe.
 // Exits 1 with the list. DT_SRC=<dir> checks another tree.
 const fs = require('fs'), path = require('path');
 const acorn = require('acorn');
 const SRC = process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(__dirname, '..', '..', 'src');
-const OBJECTS = ['Store', 'Tx', 'Ledger', 'Stock', 'Tax', 'Numbers', 'Auth', 'Config', 'Jobs', 'Archive'];
+const OBJECTS = ['Store', 'Tx', 'Ledger', 'Stock', 'Tax', 'Numbers', 'Auth', 'Config', 'Jobs', 'Archive', 'Modules', 'Rules', 'Audit', 'Crypto'];
 const NAME_RX = /^(dt|api)[A-Z]/, CONST_RX = /^[A-Z][A-Z0-9_]*_[A-Z0-9_]*$|^[A-Z]{2,}[A-Z0-9]*$/;
 // Globals of Apps Script and JavaScript that look like constants
 const KNOWN = new Set(['JSON', 'NaN', 'URL', 'DT', 'XLSX', 'UTC']);
@@ -104,9 +106,56 @@ tables.forEach(({ f, name, obj }) => obj.properties.forEach(p => {
   if (fn.value.type === 'Identifier' && !defined.has(fn.value.name)) note('action ' + a + ' -> ' + fn.value.name, f + ' ' + name);
 }));
 
+// 5. tables: a literal naming a table of another department's app, used to read or write, fails at run time (Config.table throws,
+// a write throws left_out). Kept tables come from the app's dictionary.
+const dict = JSON.parse(fs.readFileSync(path.join(__dirname, 'dictionary.json'), 'utf8')), th = dict.dd_table[0];
+const KEPT = new Set(dict.dd_table.slice(1).map(r => r[th.indexOf('schema')] + '.' + r[th.indexOf('table')]));
+const TABLE_RX = /^(mdm|purchase|sales|fin|hr|ops|wf|cfg|rpt)\.[a-z0-9_]+$/;
+// a string of that shape is a table only when dd-3.04 has the table (purchase.payment_mode is a setting key)
+const full = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'dictionary', 'source', 'dd-3.04.json'), 'utf8')), fh = full.dd_table[0];
+const ALL = new Set(full.dd_table.slice(1).map(r => r[fh.indexOf('schema')] + '.' + r[fh.indexOf('table')]));
+// DT_LEFT_OUT (Dictionary.gs) is the list of left-out tables itself, read by Store.leftOut
+const LIST_OK = new Set(['DT_LEFT_OUT']);
+const isGuardCall = n => n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && !n.callee.computed && n.callee.object.type === 'Identifier' &&
+  ((n.callee.object.name === 'Store' && n.callee.property.name === 'leftOut') || (n.callee.object.name === 'Config' && n.callee.property.name === 'has'));
+const hasGuard = node => { let hit = false; walk(node, [], n => { if (isGuardCall(n)) hit = true; }); return hit; };
+function tableGuarded(node, parents) {
+  const chain = parents.concat([node]);
+  for (let i = chain.length - 2; i >= 0; i--) {
+    const p = chain[i], c = chain[i + 1];
+    if (isGuardCall(p)) return true;
+    if (p.type === 'LogicalExpression' && p.right === c && hasGuard(p.left)) return true;
+    if (p.type === 'ConditionalExpression' && (p.consequent === c || p.alternate === c) && hasGuard(p.test)) return true;
+    if (p.type === 'IfStatement' && (p.consequent === c || p.alternate === c) && hasGuard(p.test)) return true;
+  }
+  return false;
+}
+let tableUses = 0;
+asts.forEach(({ f, ast }) => walk(ast, [], (n, parents) => {
+  if (n.type !== 'Literal' || typeof n.value !== 'string' || !TABLE_RX.test(n.value) || !ALL.has(n.value)) return;
+  const parent = parents[parents.length - 1];
+  let used = false;
+  if (parent && parent.type === 'CallExpression' && parent.arguments.indexOf(n) >= 0 && parent.callee.type === 'MemberExpression' && parent.callee.object.type === 'Identifier') {
+    const o = parent.callee.object.name, m = parent.callee.property && parent.callee.property.name;
+    used = o === 'Store' || o === 'tx' || (o === 'Config' && m === 'table');
+  }
+  if (parent && parent.type === 'ArrayExpression') {   // listed in an array constant (top level: var X_ = [...] or nested arrays in one)
+    for (let i = parents.length - 1; i >= 0; i--) {
+      const q = parents[i];
+      if (q.type === 'ArrayExpression') continue;
+      if (q.type === 'VariableDeclarator' && q.id.type === 'Identifier' && CONST_RX.test(q.id.name) && !LIST_OK.has(q.id.name)) used = true;
+      break;
+    }
+  }
+  if (!used) return;
+  tableUses++;
+  if (KEPT.has(n.value) || tableGuarded(n, parents)) return;
+  note('table ' + n.value, f);
+}));
+
 if (missing.size) {
   [...missing.keys()].sort().forEach(k => console.log('MISSING ' + k + '  (' + [...missing.get(k)].join(', ') + ')'));
-  console.log(missing.size + ' MISSING (' + files.length + ' files, ' + actions + ' actions)');
+  console.log(missing.size + ' MISSING (' + files.length + ' files, ' + actions + ' actions, ' + tableUses + ' table uses)');
   process.exit(1);
 }
-console.log('ALL PASSED (' + files.length + ' files, ' + defined.size + ' names, ' + actions + ' actions, 0 missing)');
+console.log('ALL PASSED (' + files.length + ' files, ' + defined.size + ' names, ' + actions + ' actions, ' + tableUses + ' table uses, 0 missing)');
