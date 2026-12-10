@@ -129,9 +129,9 @@ check('Owner: this month = the profit and loss to today: sales ₹1,000 (revenue
 const fsMonth = i => { try { return ok(api('fs.get', dtDashMonthRange_(i - 11), own), 'fs' + i); } catch (e) { return null; } };
 check('Owner: 12 months of the profit and loss, sales against purchases, each month as fs.get gives it (this month ₹1,000 against ₹400)', mgS.data.mg_trend.series.length === 12 && mgS.data.mg_trend.series.every((x, i) => { const f = fsMonth(i); return x.label === mk(i - 11) && (f ? x.value === plLine(f, 'revenue_operations') && x.value2 === plLine(f, 'materials_consumed') : x.value === null && x.value2 === null); })
   && mgS.data.mg_trend.series[11].value === 1000 && mgS.data.mg_trend.series[11].value2 === 400, mgS.data.mg_trend.series.slice(9));
-// the GM holds no fin.statement.view in the dictionary, so the figures from the final statements are not his (rights are not changed here)
+// the GM holds fin.statement.view (the owner's decision, 11 Dec 2026), so the figures from the final statements are his too
 const gmS = ok(api('dash.get', { dept: 'mgmt', slow: true }, H.T.gm), 'gms'), gmFs = api('fs.get', dtDashMonthRange_(0), H.T.gm);
-check('George (GM): the final statements\' widgets follow fs.get: refused to him, so not on his dashboard', !gmFs.ok && ['mg_month', 'mg_dues', 'mg_trend'].every(id => !gmS.layout.some(l => l.id === id)), gmS.layout.map(l => l.id));
+check('George (GM): the final statements are his, so Management shows the month, the dues and the 12 months from them, as the owner sees them', gmFs.ok && ['mg_month', 'mg_dues', 'mg_trend'].every(id => gmS.layout.some(l => l.id === id && l.shown)) && gmS.data.mg_month.value === mgS.data.mg_month.value && gmS.data.mg_dues.value === mgS.data.mg_dues.value, gmS.layout.map(l => l.id));
 const gmG = ok(api('dash.get', { dept: 'mgmt' }, H.T.gm), 'gm');
 check('George (GM, view_all): approvals waiting in the company 2 more (every company request submitted or in review), his own 1 more', gmG.data.mg_approvals.value === base.all + 2 && gmG.data.mg_approvals.mine === base.gm + 1 && gmG.data.mg_approvals.all
   && gmG.data.mg_approvals.value === Store.find('wf.approval_request', r => ['submitted', 'in_review'].includes(r.status)).length, [gmG.data.mg_approvals, base]);

@@ -290,6 +290,9 @@ def grants(role):
         if code == "mdm.user_widget.lock":
             if role == "GM": out.add(code)
             continue
+        if code == "fin.statement.view" and role == "GM":   # Drop 25: the owner decided (11 Dec 2026) the GM sees the final statements, as Drop 10.3 intended
+            out.add(code)
+            continue
         if code == "wf.approval_request.view_all":
             if role in ("OWNER","GM"): out.add(code)
             continue
