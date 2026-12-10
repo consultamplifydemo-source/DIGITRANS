@@ -15,10 +15,10 @@ module.exports = async function uikit(tag, viewport) {
   const file = path.join(OUT, 'page' + tag + '.html'); fs.writeFileSync(file, html);
   const p = await b.newPage({ viewport: viewport || { width: 390, height: 844 }, acceptDownloads: true }); p.on('pageerror', e => errors.push(e.message));
   // Drop 24.5: the stamp is the fourth argument; k.delay (ms, test only) holds every answer back as a slow connection would
-  await p.exposeFunction('__api', async (a, pl, t, st) => { const r = JSON.parse(JSON.stringify(st === undefined || st === null ? api(a, pl, t) : api(a, pl, t, st))); if (k.delay) await new Promise(x => setTimeout(x, k.delay)); return r; });
+  await p.exposeFunction('__api', async (a, pl, t, st) => { const r = JSON.parse(JSON.stringify(st === undefined || st === null ? api(a, pl, t) : api(a, pl, t, st))); if (k.delay) await new Promise(x => setTimeout(x, k.delay)); if (k.lose && k.lose(a)) throw new Error('No connection'); return r; });   // k.lose(action): that answer never comes (the failure handler runs)
   const wait = (ms = 600) => p.waitForTimeout(ms);
   const k = {
-    p, wait, expect, delay: 0,
+    p, wait, expect, delay: 0, lose: null,
     fits: () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     text: () => p.textContent('#app'),
     shot: name => p.screenshot({ path: path.join(OUT, 'a' + tag + '-' + name + '.png'), fullPage: true }),

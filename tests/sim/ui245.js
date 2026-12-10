@@ -12,8 +12,8 @@ const ub = ok(api('users.save', { name: 'Binu Raj', login: 'binu245@demo.in', ro
 ok(api('user.language', { lang: 'ml' }, ta), 'ml');
 const aId = Store.find('mdm.user', x => x.login === 'asha245@demo.in')[0].id;
 ['Trader Alpha', 'Trader Beta', 'Kochi Steel'].forEach(n => ok(api('parties.save', party({ name: n, phone: '98470' + String(n.length).padStart(3, '0') + Math.floor(Math.random() * 90 + 10), ignoreDuplicates: true }), ta), n));
-const log = []; const realApi = global.api;
-global.api = function (a, p, t, st) { const r = st === undefined ? realApi(a, p, t) : realApi(a, p, t, st); log.push({ a, sent: !!st, same: !!(r && r.same), draw: !!(r && r.draw), stamp: !!(r && r.stamp) }); return r; };
+const log = []; const realApi = global.api; let refuse = null, sessionEnd = null, bId = null;   // refuse(action): the server answers no_access (as after a role ended)
+global.api = function (a, p, t, st) { if (sessionEnd && sessionEnd(a)) return { ok: false, session: true, errors: [{ code: 'session', message: 'signin.again' }] }; if (refuse && refuse(a)) { log.push({ a, refused: true }); return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] }; } const r = st === undefined ? realApi(a, p, t) : realApi(a, p, t, st); log.push({ a, sent: !!st, same: !!(r && r.same), draw: !!(r && r.draw), stamp: !!(r && r.stamp) }); return r; };
 const idb = p => p.evaluate(() => new Promise(res => {
   if (!window.indexedDB) return res(null);
   const o = indexedDB.open('dt_cache'); o.onerror = () => res(null);
@@ -57,6 +57,50 @@ const firstDraw = (p, max) => p.evaluate(max => new Promise(res => { const t0 = 
   await k.wait(1800); k.delay = 0;
   k.expect('… then the full answer is drawn and the form can be used', await p.evaluate(() => S.page === 'orderForm' && !document.querySelector('#app main').inert && !document.querySelector('#app main').classList.contains('dcwait')));
   await k.go('home', 300);
+  const held = () => p.evaluate(() => { const m = document.querySelector('#app main'); return { page: S.page, inert: !!(m && m.inert) }; });
+  // Fix round 1, Important 2: one call's answer never releases or redraws another screen. New order -> Back -> New PO within the delay
+  await p.evaluate(() => newPo()); await k.wait(1200); await k.go('home', 300);
+  k.delay = 1500;
+  await p.evaluate(() => { openOrder(); setTimeout(() => { back(); newPo(); }, 150); }); await k.wait(1600);   // the order's answer is in, the PO's not yet
+  let h = await held();
+  k.expect('the order\'s answer does not release the purchase order form drawn from its copy', h.page === 'poForm' && h.inert, h);
+  await k.wait(800); h = await held();
+  k.expect('… its own answer does', h.page === 'poForm' && !h.inert, h);
+  await k.go('home', 300);
+  // New order twice: the first answer neither releases nor redraws the second
+  await p.evaluate(() => { openOrder(); setTimeout(() => { back(); openOrder(); }, 150); }); await k.wait(1600);
+  h = await held();
+  k.expect('New order twice: the first answer does not release the second form', h.page === 'orderForm' && h.inert, h);
+  await k.wait(800); h = await held();
+  k.expect('… the second answer does', h.page === 'orderForm' && !h.inert, h);
+  await k.go('home', 300);
+  // Important 1: a form drawn from a draw copy is never left usable when the server refuses or never answers
+  refuse = a => a === 'orders.get';
+  await p.evaluate(() => openOrder()); await k.wait(400); h = await held();
+  k.expect('(the order form is drawn from the copy and held)', h.page === 'orderForm' && h.inert, h);
+  await k.wait(1500); refuse = null; h = await held();
+  k.expect('refused: the form is not released; the person is back where they were, with the error', h.page === 'home' && !!(await p.$('#toasts .toast.bad')), [h, await p.textContent('#toasts')]);
+  ents = await idb(p);
+  k.expect('refused: the copy of that answer is dropped from the device', !ents.some(e => e.a === 'orders.get'), ents.map(e => e.a));
+  await p.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); });
+  await p.evaluate(() => newPo()); await k.wait(400);
+  k.lose = a => a === 'po.get'; await k.wait(1500); k.lose = null; h = await held();
+  k.expect('no answer: the purchase order form is not released, the person is taken back with the message', h.page === 'home' && /No connection/.test(await p.textContent('#toasts')), [h, await p.textContent('#toasts')]);
+  await p.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); });
+  // Important 3: a refused list leaves no rows of the device on screen and no copy on the device
+  ents = await idb(p); k.expect('(a Parties copy is on the device)', ents.some(e => e.a === 'parties.list'));
+  await p.reload(); await k.wait(1500);
+  refuse = a => a === 'parties.list';
+  fd = await firstDraw(p, 300);
+  k.expect('(Parties drawn from the copy first)', fd.rows.length > 0, fd);
+  await k.wait(1700); refuse = null;
+  const rowsAfter = await p.$$eval('#plist .item b', xs => xs.length);
+  ents = await idb(p);
+  k.expect('refused Parties: the device\'s rows leave the screen and the error shows', rowsAfter === 0 && !!(await p.$('#toasts .toast.bad')), [rowsAfter, await p.textContent('#toasts')]);
+  k.expect('refused Parties: the copy is dropped from the device', !ents.some(e => e.a === 'parties.list'), ents.map(e => e.a));
+  k.delay = 0;
+  await p.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); });
+  await k.go('home', 300);
   // save clears
   const np = party({ name: 'Zenith Traders', phone: '9847012399', ignoreDuplicates: true });
   await p.evaluate(x => new Promise(res => call('parties.save', x, res, res)), np); await k.wait(300);
@@ -81,17 +125,41 @@ const firstDraw = (p, max) => p.evaluate(max => new Promise(res => { const t0 = 
   await p.reload(); await k.wait(1500);
   ents = await idb(p);
   k.expect('7 days: a copy not opened for 8 days is gone after a reload; newer ones stay', !ents.some(e => e.k === 'old-copy') && ents.some(e => e.a === 'parties.list'), ents.map(e => e.k.slice(0, 40)));
-  // second user sees nothing
-  await p.evaluate(() => signOut()); await k.wait(800);
+  // second user sees nothing. The first person closed the tab without signing out: their copies are on the device when the next signs in
+  ents = await idb(p); bId = Store.find('mdm.user', x => x.login === 'binu245@demo.in')[0].id;
+  k.expect('(the first person\'s copies are on the device)', ents.some(e => e.u === aId), ents.map(e => e.u));
+  await k.signIn('binu245@demo.in', '816245');   // a fresh tab (session storage cleared), the next person signs in
   ents = await idb(p);
-  k.expect('sign-out leaves no copy of the first person', ents && !ents.some(e => e.u === aId), ents && ents.map(e => e.u));
-  await k.signIn('binu245@demo.in', '816245');
+  k.expect('signing in leaves no copy of the first person on the device', !ents.some(e => e.u === aId), ents.map(e => e.u));
   k.delay = 1500; fd = await firstDraw(p, 300);
   k.expect('second user sees nothing: Parties draws only after the server answers', fd.rows.length === 0, fd);
   await k.wait(1800); k.delay = 0;
   k.expect('… and then the list', (await p.$$eval('#plist .item b', xs => xs.length)) > 0);
   ents = await idb(p);
-  k.expect('the device holds no entry of the first person', !ents.some(e => e.u === aId), ents.map(e => e.u));
+  k.expect('(the second person\'s Parties copy is kept)', ents.some(e => e.u === bId && e.a === 'parties.list'), ents.map(e => e.u));
+  // an ended session leaves nothing
+  await k.go('home', 300); await p.reload(); await k.wait(1500); sessionEnd = a => a === 'parties.list';   // reloaded: Find's memory gone, so the server is asked
+  await k.go('parties', 1500); sessionEnd = null;
+  ents = await idb(p);
+  k.expect('an ended session: signed out, no copy left', await p.evaluate(() => S.page) === 'signin' && ents.length === 0, ents.map(e => e.a));
+  // sign-out leaves nothing
+  await k.signIn('binu245@demo.in', '816245'); await k.go('parties', 1500);
+  ents = await idb(p); k.expect('(copies kept again)', ents.some(e => e.u === bId));
+  await p.evaluate(() => signOut()); await k.wait(800);
+  ents = await idb(p);
+  k.expect('sign-out leaves no copy', ents && ents.length === 0, ents && ents.map(e => e.u));
+  // the page's own sign-out (signOutLocal: an ended session, a refused sign-out) clears too, with no server call that saves
+  await k.signIn('binu245@demo.in', '816245'); await k.go('parties', 1500);
+  ents = await idb(p); k.expect('(copies kept again)', ents.some(e => e.u === bId));
+  await p.evaluate(() => signOutLocal()); await k.wait(500);
+  ents = await idb(p);
+  k.expect('the page signing out by itself leaves no copy', ents && ents.length === 0, ents && ents.map(e => e.u));
+  // an answer asked before the sign-out and arriving after it is not kept
+  await k.signIn('binu245@demo.in', '816245'); k.delay = 1500;
+  await p.evaluate(() => go('parties')); await k.wait(200);   // reloaded: the server is asked; its answer comes 1.5 s later
+  await p.evaluate(() => signOutLocal()); await k.wait(2500); k.delay = 0;   // the page signs out at once (as when the server's answer to signing out never comes)
+  ents = await idb(p);
+  k.expect('an answer that arrives after sign-out is not kept', ents && ents.length === 0, ents && ents.map(e => e.a));
   // no IndexedDB
   await p.addInitScript(() => { try { Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true }); } catch (e) {} });
   await k.signIn('asha245@demo.in', '815245');

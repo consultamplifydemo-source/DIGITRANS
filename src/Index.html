@@ -110,7 +110,7 @@ mark{background:#FBE7A1;color:inherit;border-radius:3px;padding:0 1px}   /* Drop
 .st{display:inline-flex;align-items:center;gap:4px;border-radius:14px;padding:4px 10px;font-size:var(--fs-sm);font-weight:700}
 .st.draft{background:#ECEDE8;color:#4D5450}.st.awaiting_approval,.st.credit_hold{background:var(--warn-bg);color:#8A4B06}.st.confirmed,.st.part_delivered{background:#E4ECF8;color:#1D4E89}
 .st.delivered,.st.invoiced,.st.issued,.st.settled{background:var(--good-bg);color:var(--good)}.st.cancelled{background:var(--bad-bg);color:var(--bad)}
-main.dcwait{cursor:progress}
+main.dcwait{cursor:progress;pointer-events:none;user-select:none;opacity:.7}
 .st.available{background:var(--good-bg);color:var(--good)}.st.quarantine,.st.on_hold{background:var(--warn-bg);color:#8A4B06}.st.rejected,.st.expired,.st.recalled{background:var(--bad-bg);color:var(--bad)}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .modes button{min-height:64px;border-radius:14px;border:1.5px solid #B9BEB7;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:var(--fs-sm);font-weight:600;color:var(--ink)}
@@ -445,7 +445,7 @@ function call(action, payload, done, fail, o) {   // Drop 24.5: o {quiet: no bus
   var run = google.script.run.withSuccessHandler(function (r) {
     if (!o.quiet) busy(false); free(r.ok && !!fired);
     if (!r.ok) {
-      if (r.session || r.mustChange) dcClear(null);   // Drop 24.5: a session that ended or must change its PIN keeps no copy
+      if (r.session || r.mustChange) dcClear(null); else dcDrop(dk);   // Drop 24.5: a refused answer leaves no copy of it   // Drop 24.5: a session that ended or must change its PIN keeps no copy
       if (r.session) { signOutLocal(); return; }
       if (S.whereOpening) { S.whereOpening = false; try { sessionStorage.removeItem('dt_where'); } catch (e) {} go('home', true); return; }   // Drop 24.3: the record is gone, so Home
       if (r.mustChange) { go('change'); return; }
@@ -479,7 +479,7 @@ function call(action, payload, done, fail, o) {   // Drop 24.5: o {quiet: no bus
    person and company; before sign-in everything), a company switch (the company left), sign-out, an ended session and a must-change
    answer (everything); copies not opened for DC_DAYS_ days when the app starts; beyond about DC_CAP_ the least lately opened.
    No IndexedDB (private browsing, storage cleared, full or refused): every screen works exactly as before. */
-var DC_ = { db: null, p: null, off: false, gen: 0 }, DC_FIG_ = '…', DC_DAYS_ = 7, DC_CAP_ = 20e6, DC_CHECK_MS_ = 120000, DC_WAIT_MS_ = 400;
+var DC_ = { db: null, p: null, off: false, gen: 0, n: 0, last: {} }, DC_FIG_ = '…', DC_DAYS_ = 7, DC_CAP_ = 20e6, DC_CHECK_MS_ = 120000, DC_WAIT_MS_ = 400;
 var DC_ACTIONS_ = { 'help.guide': 1, 'help.topic': 1, 'items.get': 1, 'parties.list': 1, 'items.list': 1, 'orders.get': 1, 'cq.get': 1, 'po.get': 1, 'requests.get': 1 };   // the server's CACHE_READS_: no other call is looked up
 function dcSys() { try { return String(location.href).split(/[?#]/)[0]; } catch (e) { return ''; } }
 function dcMine() { return S.me && S.me.id ? { u: S.me.id, co: S.me.companyId || '' } : null; }
@@ -557,26 +557,46 @@ function dcKeep(k, gen, r) {
 }
 /** As call(), for a screen whose answer may be kept: draw(data, kept) runs at once from the device's copy (kept 'stamp' or 'draw'),
     then the server is asked quietly (a 'stamp' copy with its stamp: {same: true} changes nothing) and draw(data, false) runs with a
-    full answer while the screen the copy drew is still on. With no copy it is call() as before. o.form: drawn from a copy the form
-    cannot be used (inert) until the server answered, so nothing is typed into it or saved from it; o.lost: no answer came. */
+    full answer, only for the latest dcCall of the action while the screen the copy drew is still on (o.always: every full answer,
+    the callback decides). With no copy it is call() as before.
+    o.form: a form drawn from a copy is held (dcHold: inert, or blocked where inert is not known) until its own full answer or {same};
+    an error or no answer never releases it: the error shows and the person is taken back. An error answer also drops the copy (call()).
+    o.lost: no answer came. */
 function dcCall(action, payload, draw, fail, o) {
   o = o || {};
-  var k = dcKey(action, payload), started = false, page0 = S.page;
+  var k = dcKey(action, payload), started = false, page0 = S.page, my = ++DC_.n;
+  DC_.last[action] = my;   // only the latest call of an action may draw its answer over a copy
   if (!k || DC_.off) { call(action, payload, function (d) { draw(d, false); }, fail); return; }
   function start(e) {
     if (started) return; started = true;
-    if (e && (S.page !== page0 || dcKey(action, payload) !== k)) e = null;   // moved on, signed out or switched meanwhile
-    var kept = false, on = null;
-    if (e) { try { draw(e.data, e.mode); kept = e.mode; on = S.page; dcSeen(k); if (o.form) dcHold(true); } catch (x) { kept = false; } }
+    if (e && (S.page !== page0 || dcKey(action, payload) !== k || DC_.last[action] !== my)) e = null;   // moved on, signed out, switched or asked again meanwhile
+    var kept = false, on = null, held = null;
+    if (e) { try { draw(e.data, e.mode); kept = e.mode; on = S.page; dcSeen(k); if (o.form) held = dcHold(null, true); } catch (x) { kept = false; } }
     if (!kept) { call(action, payload, function (d) { draw(d, false); }, fail); return; }
-    var end = function () { if (o.form) dcHold(false); };
-    call(action, payload, function (d) { end(); if (S.page === on) draw(d, false); }, function (errs, r) { end(); (fail || showErrors)(errs, r); },
-      { quiet: true, stamp: kept === 'stamp' ? e.stamp : null, same: end, lost: function (x) { end(); if (o.lost) o.lost(x); } });
+    var mine = function () { return DC_.last[action] === my && S.page === on && (!held || held.isConnected); };
+    var end = function () { if (held) dcHold(held, false); };
+    var bad = function () {   // the copy may not stay in use: a held form goes back, a list is emptied by its own fail
+      if (held && mine()) { dcHold(held, false); back(); } else if (held) dcHold(held, false);
+    };
+    call(action, payload, function (d) { if (o.always) { end(); draw(d, false); return; } if (mine()) { end(); draw(d, false); } },
+      function (errs, r) { var was = mine(); bad(); if (was || !o.form) (fail || showErrors)(errs, r); },
+      { quiet: true, stamp: kept === 'stamp' ? e.stamp : null, same: function () { if (mine()) end(); },
+        lost: function (x) { var was = mine(); bad(); if (was && o.form) showErrors([{ message: (x && x.message) || 'No connection' }]); if (o.lost) o.lost(x); } });
   }
   setTimeout(function () { start(null); }, DC_WAIT_MS_);   // a slow device store is not waited for
   dcGet(k).then(start, function () { start(null); });
 }
-function dcHold(on) { var m = document.querySelector('#app main'); if (m) { m.inert = !!on; m.classList.toggle('dcwait', !!on); } }
+/** Holds (on) the screen just drawn, or releases the element held then: never another screen's. Where inert is not known the
+    class dcwait blocks pointer and focus instead. Returns the element held. */
+function dcHold(el, on) {
+  var m = el || document.querySelector('#app main'); if (!m) return null;
+  m.inert = !!on; m.classList.toggle('dcwait', !!on);
+  if (on) { m.addEventListener('focusin', dcNoFocus_, true); if (m.contains(document.activeElement)) document.activeElement.blur(); }
+  else m.removeEventListener('focusin', dcNoFocus_, true);
+  return m;
+}
+function dcNoFocus_(ev) { try { ev.target.blur(); } catch (e) {} }
+function dcDrop(k) { if (k && !DC_.off) dcTx('readwrite', function (st) { st.delete(k); }); }
 /* While a kept list is on screen it is asked again quietly every 2 minutes, and when the tab or phone comes back after 2 minutes
    (not while the tab is hidden). A list with a Find box redraws only its rows (the box keeps its words and caret); on other screens
    nothing is redrawn while a box on it has focus: tried again at the next tick. dcTick(true) checks at once (tests). */
@@ -1516,11 +1536,11 @@ function findCall(action, p, boxId, cb) {
     return;
   }
   if (dcOk) {   // Drop 24.5: drawn from the device's copy (its figures …) until the full answer; kept here meanwhile, not 5 minutes
-    var mine = null, drop = function () { if (mine && FIND_[key] === mine) delete FIND_[key]; };
+    var mine = null, drop = function () { if (mine && FIND_[key] === mine) delete FIND_[key]; mine = null; };
     dcCall(action, base, function (d, kept) {
       if (kept) { mine = FIND_[key] = { d: findLive(d, arch), cut: false, at: Date.now(), ph: true }; if (S.page === page) serve(mine); return; }
-      var n = keep(d); if (S.page === page) serve(n);
-    }, function (errs, r) { drop(); showErrors(errs, r); }, { lost: drop });
+      drop(); var n = keep(d); if (S.page === page) serve(n);   // the full answer is kept even when the screen moved on
+    }, function (errs, r) { var had = mine; drop(); if (had && S.page === page) cb(findWith(had.d, [])); showErrors(errs, r); }, { lost: drop, always: true });   // refused: the device's rows leave the screen
     return;
   }
   call(action, base, function (d) { var n = keep(d); if (S.page === page) serve(n); });
