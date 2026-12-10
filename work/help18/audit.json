@@ -56,6 +56,27 @@
   "cond": "d.canSwitch"
  },
  {
+  "page": "modules",
+  "key": "modules:pf.make_main",
+  "kind": "other",
+  "label": "Make it the main profile",
+  "cond": "pick !== cur"
+ },
+ {
+  "page": "modules",
+  "key": "modules:pf.add",
+  "kind": "other",
+  "label": "Add as another profile",
+  "cond": "pick !== cur && !isOther"
+ },
+ {
+  "page": "modules",
+  "key": "modules:pt.update",
+  "kind": "record",
+  "label": "Update",
+  "cond": "needs pt_reason"
+ },
+ {
   "page": "users",
   "key": "users:action.new",
   "kind": "right",
@@ -64,9 +85,9 @@
  },
  {
   "page": "users",
-  "key": "users:action.edit",
+  "key": "users:dash.card_title",
   "kind": "right",
-  "label": "edit",
+  "label": "Dashboards",
   "cond": "d.canEdit"
  },
  {
@@ -74,7 +95,7 @@
   "key": "users:co.others",
   "kind": "setting",
   "label": "People in other group companies",
-  "cond": "d.canAccess && !u.protected && u.id !== d.me"
+  "cond": "d.canReset"
  },
  {
   "page": "users",
@@ -110,6 +131,27 @@
   "kind": "other",
   "label": "Use the logo's colours",
   "cond": "S.me.logo"
+ },
+ {
+  "page": "company",
+  "key": "company:tab.from_logo",
+  "kind": "other",
+  "label": "Make it from the logo",
+  "cond": "S.me.logo"
+ },
+ {
+  "page": "company",
+  "key": "company:tab.remove",
+  "kind": "other",
+  "label": "Remove the icon",
+  "cond": "t.icon"
+ },
+ {
+  "page": "parties",
+  "key": "parties:kd.title",
+  "kind": "other",
+  "label": "Kinds of business",
+  "cond": "S.me && S.me.kinds"
  },
  {
   "page": "parties",
@@ -214,7 +256,7 @@
   "key": "partyForm:field.tds",
   "kind": "other",
   "label": "TDS section",
-  "cond": "india"
+  "cond": "india && (partOn('accounts') || partOn('bills'))"
  },
  {
   "page": "partyForm",
@@ -253,6 +295,13 @@
  },
  {
   "page": "partyForm",
+  "key": "partyForm:pv.read_again",
+  "kind": "other",
+  "label": "Read the files again",
+  "cond": "d.documents.some(function (f) { return f.read && (f.read.status === 'pending' || f.read.status === 'unreadable'); })"
+ },
+ {
+  "page": "partyForm",
   "key": "partyForm:dx.ask",
   "kind": "other",
   "label": "Ask to carry on",
@@ -271,6 +320,13 @@
   "kind": "record",
   "label": "Change these prices",
   "cond": "ch.length"
+ },
+ {
+  "page": "items",
+  "key": "items:rp.preview",
+  "kind": "record",
+  "label": "See the new prices",
+  "cond": "needs rp_pct"
  },
  {
   "page": "itemForm",
@@ -298,7 +354,7 @@
   "key": "itemForm:field.reorder_level",
   "kind": "setting",
   "label": "Reorder when stock falls to",
-  "cond": "d.stockOn && i.kind !== 'service'"
+  "cond": "d.stockOn && partOn('stores') && i.kind !== 'service'"
  },
  {
   "page": "itemForm",
@@ -312,21 +368,28 @@
   "key": "itemForm:field.inspect_on_arrival",
   "kind": "setting",
   "label": "Inspect on arrival",
-  "cond": "d.qcOn && i.kind !== 'service'"
+  "cond": "d.qcOn && partOn('receiving') && i.kind !== 'service'"
  },
  {
   "page": "itemForm",
   "key": "itemForm:field.count_method",
   "kind": "setting",
   "label": "Day-end count by",
-  "cond": "d.stockOn"
+  "cond": "d.stockOn && partOn('stores')"
+ },
+ {
+  "page": "itemForm",
+  "key": "itemForm:field.coa_required",
+  "kind": "other",
+  "label": "Certificate of Analysis with every delivery",
+  "cond": "partOn('receiving')"
  },
  {
   "page": "itemForm",
   "key": "itemForm:field.lab_testable",
   "kind": "setting",
   "label": "Can be sent to the lab",
-  "cond": "d.qcOn"
+  "cond": "d.qcOn && partOn('receiving')"
  },
  {
   "page": "itemForm",
@@ -340,7 +403,7 @@
   "key": "itemForm:it.copy",
   "kind": "setting",
   "label": "Copy as a new item",
-  "cond": "!i.archived && (isNew || d.canEdit || d.canTax || d.canPrice)"
+  "cond": "!i.archived && (isNew || d.canEdit || d.canTax)"
  },
  {
   "page": "itemForm",
@@ -442,6 +505,13 @@
  },
  {
   "page": "orderForm",
+  "key": "orderForm:field.description",
+  "kind": "other",
+  "label": "Description",
+  "cond": "S.page === 'directBill'"
+ },
+ {
+  "page": "orderForm",
   "key": "orderForm:x.line_note",
   "kind": "other",
   "label": "Note under this item (printed)",
@@ -490,6 +560,20 @@
   "cond": "bulk && !a.recommend"
  },
  {
+  "page": "approvals",
+  "key": "approvals:qb.turn_down",
+  "kind": "record",
+  "label": "Turn down",
+  "cond": "needs ac' + i + '"
+ },
+ {
+  "page": "approvals",
+  "key": "approvals:action.send_back",
+  "kind": "record",
+  "label": "Send back",
+  "cond": "needs ac' + i + '"
+ },
+ {
   "page": "deliver",
   "key": "deliver:field.document_ref",
   "kind": "other",
@@ -509,6 +593,27 @@
   "kind": "setting",
   "label": "Sent before",
   "cond": "d.whatsapp"
+ },
+ {
+  "page": "directBill",
+  "key": "directBill:field.unit",
+  "kind": "other",
+  "label": "Unit",
+  "cond": "c.it.units && c.it.units.length > 1"
+ },
+ {
+  "page": "directBill",
+  "key": "directBill:field.description",
+  "kind": "other",
+  "label": "Description",
+  "cond": "S.page === 'directBill'"
+ },
+ {
+  "page": "directBill",
+  "key": "directBill:x.line_note",
+  "kind": "other",
+  "label": "Note under this item (printed)",
+  "cond": "S.page === 'quoteForm'"
  },
  {
   "page": "collect",
@@ -617,20 +722,6 @@
  },
  {
   "page": "poForm",
-  "key": "poForm:field.emergency_consequence",
-  "kind": "other",
-  "label": "What happens if this is not bought now",
-  "cond": "'emergency'].indexOf(tr) >= 0"
- },
- {
-  "page": "poForm",
-  "key": "poForm:field.oral_by",
-  "kind": "other",
-  "label": "Approved orally by",
-  "cond": "tr === 'emergency'"
- },
- {
-  "page": "poForm",
   "key": "poForm:msg.po_job_work",
   "kind": "setting",
   "label": "Job work order: the line is the processed item, the rate is the charge per unit",
@@ -673,6 +764,20 @@
  },
  {
   "page": "poView",
+  "key": "poView:boe.enter",
+  "kind": "other",
+  "label": "Enter the bill of entry",
+  "cond": "o.canBoe"
+ },
+ {
+  "page": "poView",
+  "key": "poView:po.pay_advance",
+  "kind": "other",
+  "label": "Pay an advance",
+  "cond": "o.canPayAdvance"
+ },
+ {
+  "page": "poView",
   "key": "poView:action.dispatch",
   "kind": "other",
   "label": "Mark as sent",
@@ -687,6 +792,13 @@
  },
  {
   "page": "poView",
+  "key": "poView:vp.staff_promise",
+  "kind": "other",
+  "label": "Date promised by the vendor",
+  "cond": "o.status !== 'received' && o.lines.some(function (l) { return l.received < l.qty; })"
+ },
+ {
+  "page": "poView",
   "key": "poView:so.again",
   "kind": "other",
   "label": "Order again",
@@ -694,10 +806,17 @@
  },
  {
   "page": "poView",
+  "key": "poView:po.ask_cancel",
+  "kind": "setting",
+  "label": "Ask to cancel",
+  "cond": "d.cancelNow"
+ },
+ {
+  "page": "poView",
   "key": "poView:action.short_close",
-  "kind": "other",
+  "kind": "setting",
   "label": "Close short",
-  "cond": "'approved'].indexOf(o.status) >= 0 && !o.lines.some(function (l) { return l.received; })"
+  "cond": "d.canShortClose && ['part_received'].indexOf(o.status) >= 0"
  },
  {
   "page": "receive",
@@ -740,6 +859,13 @@
   "kind": "other",
   "label": "Document (file or reference)",
   "cond": "p.evidence !== 'none'"
+ },
+ {
+  "page": "pbills",
+  "key": "pbills:vp.make_bill",
+  "kind": "setting",
+  "label": "Make the supplier bill",
+  "cond": "x.orderId"
  },
  {
   "page": "pbillForm",
@@ -805,6 +931,13 @@
   "cond": "d.whatsapp"
  },
  {
+  "page": "access",
+  "key": "access:action.update",
+  "kind": "record",
+  "label": "Update",
+  "cond": "needs dash_acc_why"
+ },
+ {
   "page": "settings",
   "key": "settings:settings.only_changed",
   "kind": "other",
@@ -868,6 +1001,20 @@
   "cond": "edit"
  },
  {
+  "page": "vendors",
+  "key": "vendors:vp.new_vendor",
+  "kind": "setting",
+  "label": "New vendor",
+  "cond": "d.canNew"
+ },
+ {
+  "page": "vendors",
+  "key": "vendors:vp.register_link",
+  "kind": "setting",
+  "label": "Link for new vendors to register",
+  "cond": "d.canLink"
+ },
+ {
   "page": "vendorView",
   "key": "vendorView:field.document",
   "kind": "right",
@@ -880,6 +1027,13 @@
   "kind": "right",
   "label": "Why",
   "cond": "d.canEdit"
+ },
+ {
+  "page": "vendorView",
+  "key": "vendorView:vp.new_link",
+  "kind": "right",
+  "label": "Make a new link (the old one stops)",
+  "cond": "pt.can"
  },
  {
   "page": "vendorView",
@@ -933,9 +1087,9 @@
  {
   "page": "lab",
   "key": "lab:field.dispatch_note",
-  "kind": "record",
+  "kind": "setting",
   "label": "Dispatch note",
-  "cond": "s.status !== 'to_collect'"
+  "cond": "s.status !== 'to_collect' && (d.canCollect || d.canReport)"
  },
  {
   "page": "lab",
@@ -1246,6 +1400,41 @@
   "cond": "hasTile('registers')"
  },
  {
+  "page": "dash",
+  "key": "dash:dash.full",
+  "kind": "setting",
+  "label": "Open the full Stores dashboard",
+  "cond": "d.full"
+ },
+ {
+  "page": "dash",
+  "key": "dash:dash.people",
+  "kind": "setting",
+  "label": "People's dashboards",
+  "cond": "d.canLock && !ed"
+ },
+ {
+  "page": "dash",
+  "key": "dash:dash.open",
+  "kind": "other",
+  "label": "Open the screen",
+  "cond": "w.open"
+ },
+ {
+  "page": "dash",
+  "key": "dash:dash.more",
+  "kind": "other",
+  "label": "{n} more",
+  "cond": "w.kind === 'list' && w.open && n > rows.length && rows.length"
+ },
+ {
+  "page": "dashFor",
+  "key": "dashFor:action.update",
+  "kind": "record",
+  "label": "Update",
+  "cond": "needs dash_acc_why"
+ },
+ {
   "page": "groupReport",
   "key": "groupReport:gr.open",
   "kind": "setting",
@@ -1272,6 +1461,13 @@
   "kind": "setting",
   "label": "Retrieve",
   "cond": "d.canRetrieve"
+ },
+ {
+  "page": "kinds",
+  "key": "kinds:kd.rename",
+  "kind": "right",
+  "label": "Rename",
+  "cond": "d.canEdit"
  },
  {
   "page": "stockAlerts",
@@ -1458,6 +1654,20 @@
  {
   "page": "adjustments",
   "key": "adjustments:sc.reason",
+  "kind": "other",
+  "label": "Why place them here?",
+  "cond": "sc.canPlace"
+ },
+ {
+  "page": "addStock",
+  "key": "addStock:field.mfg_date",
+  "kind": "other",
+  "label": "Made on",
+  "cond": "it.expiry"
+ },
+ {
+  "page": "addStock",
+  "key": "addStock:sc.reason",
   "kind": "other",
   "label": "Why place them here?",
   "cond": "sc.canPlace"
@@ -2128,6 +2338,27 @@
   "cond": "d.can.book && d.units.some(function (u) { return u.status === 'active'; }) && t !== 'units'"
  },
  {
+  "page": "bookings",
+  "key": "bookings:bk.pick",
+  "kind": "record",
+  "label": "Pick to decline together",
+  "cond": "L.length > 1"
+ },
+ {
+  "page": "bookings",
+  "key": "bookings:bk.make",
+  "kind": "setting",
+  "label": "Make a customer",
+  "cond": "!x.match"
+ },
+ {
+  "page": "bookings",
+  "key": "bookings:bk.decline_ticked",
+  "kind": "record",
+  "label": "Decline the ticked",
+  "cond": "L.length > 1"
+ },
+ {
   "page": "bookingView",
   "key": "bookingView:res.check_in",
   "kind": "other",
@@ -2161,6 +2392,27 @@
   "kind": "record",
   "label": "New appointment",
   "cond": "d.can.book && d.providers.length && d.services.length"
+ },
+ {
+  "page": "appointments",
+  "key": "appointments:bk.pick",
+  "kind": "record",
+  "label": "Pick to decline together",
+  "cond": "L.length > 1"
+ },
+ {
+  "page": "appointments",
+  "key": "appointments:bk.make",
+  "kind": "setting",
+  "label": "Make a customer",
+  "cond": "!x.match"
+ },
+ {
+  "page": "appointments",
+  "key": "appointments:bk.decline_ticked",
+  "kind": "record",
+  "label": "Decline the ticked",
+  "cond": "L.length > 1"
  },
  {
   "page": "apptView",
@@ -3130,6 +3382,13 @@
  },
  {
   "page": "recCand",
+  "key": "recCand:rec.score_for",
+  "kind": "setting",
+  "label": "Enter an outside scorecard",
+  "cond": "(c.outsideFor || []).length"
+ },
+ {
+  "page": "recCand",
   "key": "recCand:x.make_offer",
   "kind": "right",
   "label": "Make an offer",
@@ -3169,6 +3428,13 @@
   "kind": "other",
   "label": "Status",
   "cond": "hr"
+ },
+ {
+  "page": "recCand",
+  "key": "recCand:x.outside",
+  "kind": "other",
+  "label": "Outside interviewer",
+  "cond": "outside"
  },
  {
   "page": "recCand",
@@ -3218,6 +3484,20 @@
   "kind": "right",
   "label": "Post the opening balances",
   "cond": "d.canPost"
+ },
+ {
+  "page": "vouchers",
+  "key": "vouchers:x.new_bill",
+  "kind": "other",
+  "label": "New expense bill",
+  "cond": "(S.me.may || {})['fin.voucher.create']"
+ },
+ {
+  "page": "expenseBills",
+  "key": "expenseBills:x.new_bill",
+  "kind": "other",
+  "label": "New expense bill",
+  "cond": "(S.me.may || {})['fin.voucher.create']"
  },
  {
   "page": "voucherForm",
@@ -3309,6 +3589,13 @@
   "kind": "setting",
   "label": "Send by e-mail",
   "cond": "r.canEmail"
+ },
+ {
+  "page": "statements",
+  "key": "statements:ms.book",
+  "kind": "setting",
+  "label": "Book the interest (a draft journal)",
+  "cond": "d.canBook && d.totalInterest > 0"
  },
  {
   "page": "pettyCash",
@@ -4355,6 +4642,13 @@
  },
  {
   "page": "quoteForm",
+  "key": "quoteForm:field.description",
+  "kind": "other",
+  "label": "Description",
+  "cond": "S.page === 'directBill'"
+ },
+ {
+  "page": "quoteForm",
   "key": "quoteForm:x.line_note",
   "kind": "other",
   "label": "Note under this item (printed)",
@@ -4807,5 +5101,110 @@
   "kind": "setting",
   "label": "Sent before",
   "cond": "d.whatsapp"
+ },
+ {
+  "page": "quickForm",
+  "key": "quickForm:field.buyer_user_id",
+  "kind": "other",
+  "label": "Bought by",
+  "cond": "!spot"
+ },
+ {
+  "page": "quickForm",
+  "key": "quickForm:qb.remove",
+  "kind": "record",
+  "label": "Remove the line",
+  "cond": "f.lines.length > 1"
+ },
+ {
+  "page": "quickForm",
+  "key": "quickForm:qb.is_asset",
+  "kind": "other",
+  "label": "It is equipment kept for years (an asset)",
+  "cond": "spot && !it"
+ },
+ {
+  "page": "quickForm",
+  "key": "quickForm:qb.asset_other",
+  "kind": "other",
+  "label": "Not in the register: say which",
+  "cond": "other"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:action.take_back",
+  "kind": "setting",
+  "label": "Take back",
+  "cond": "c.takeBack && l.outcome === 'issued' && !l.taken_back && l.item_id && l.stocked"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:qb.withdraw",
+  "kind": "setting",
+  "label": "Withdraw",
+  "cond": "c.withdraw"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:qb.unblock",
+  "kind": "setting",
+  "label": "Lift the block",
+  "cond": "c.unblock"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:field.item",
+  "kind": "other",
+  "label": "Item",
+  "cond": "!l.item_id"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:qb.paid_from",
+  "kind": "other",
+  "label": "Paid from",
+  "cond": "co"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:qb.why_pay",
+  "kind": "other",
+  "label": "Turned down by the approver: why the company pays it",
+  "cond": "co && q.decision === 'turned_down'"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:qb.repay_salary",
+  "kind": "right",
+  "label": "Repay with salary",
+  "cond": "S.qv.can.repaySalary"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:qb.no_repay",
+  "kind": "right",
+  "label": "Do not repay",
+  "cond": "S.qv.can.noRepay"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:qb.send_back",
+  "kind": "right",
+  "label": "Send back to correct the bill",
+  "cond": "S.qv.can.sendBack"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:qb.why_repay",
+  "kind": "other",
+  "label": "Why it is repaid though turned down",
+  "cond": "q.decision === 'turned_down'"
+ },
+ {
+  "page": "quickView",
+  "key": "quickView:qb.turn_down",
+  "kind": "record",
+  "label": "Turn down",
+  "cond": "needs qd_c"
  }
 ]

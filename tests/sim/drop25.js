@@ -123,7 +123,8 @@ const A = Store.all('mdm.company')[0];
 const rowsOf = coId => Store.acrossCompanies(() => Store.all('cfg.dashboard_widget').filter(x => x.company_id === coId));
 setupAll(); Store._memo = {}; Store._known = {};
 const ids = DASH_WIDGETS_.map(w => w.id).sort().join(',');
-check('setupAll: one row per widget for the company', rowsOf(A.id).map(x => x.widget_id).sort().join(',') === ids, rowsOf(A.id).map(x => x.widget_id));
+const wids = rowsOf(A.id).map(x => x.widget_id);   // the real registry was seeded by the first setupAll too (run.js loads Dashboards.gs), so the test widgets are checked among them
+check('setupAll: one row per widget for the company', ids.split(',').every(i => wids.filter(x => x === i).length === 1), wids);
 const n1 = rowsOf(A.id).length; setupAll(); Store._memo = {}; Store._known = {};
 check('a second setupAll adds nothing', rowsOf(A.id).length === n1);
 check('dash.defaults is DigiTrans only', !api('dash.defaults', {}, sup).ok && ok(api('dash.defaults', {}, dt), 'dd').widgets.some(w => w.id === 't_sales' && w.roles.join() === 'SALES_MGR'));

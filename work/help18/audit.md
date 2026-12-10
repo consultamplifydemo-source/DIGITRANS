@@ -1,6 +1,6 @@
 # Help audit
 
-Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 155, module 0, setting 206, record 87, other 239.
+Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].pages`). Kinds: right 160, module 0, setting 221, record 98, other 265.
 
 ## start (Getting started) — done
 
@@ -58,6 +58,8 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `approvals:ap.bulk` Approve the ticked | other | `bulk` | entry |
 | `approvals:action.open` Open | other | `(a.waiver // a.expiry)` | allowed: opens the party for document waivers and expiry exceptions |
 | `approvals:ap.tick` Approve with the others ticked | other | `bulk && !a.recommend` | entry |
+| `approvals:qb.turn_down` Turn down | record | `needs ac' + i + '` | allowed: grey until a comment is typed: the step Add a comment says to say why when you turn down |
+| `approvals:action.send_back` Send back | record | `needs ac' + i + '` | allowed: grey until a comment is typed: the step Add a comment says to say why when you send back |
 
 ## my_attendance (Attendance: check in and out) — done
 
@@ -124,12 +126,14 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `recCand:action.resume` Resume | record | `c.status === 'on_hold'` | allowed: shown at the stage where it applies (the steps name each stage) |
 | `recCand:action.upload` Upload | setting | `c.cv` | allowed: offered once a CV is asked for |
 | `recCand:x.scorecard` Scorecard | right | `c.can.score` | entry |
+| `recCand:rec.score_for` Enter an outside scorecard | setting | `(c.outsideFor // []).length` | entry |
 | `recCand:x.make_offer` Make an offer | right | `c.can.offer` | entry |
 | `recCand:x.join` Joined: make the employee | right | `c.can.join` | entry |
 | `recCand:action.answer` Record the answer | other | `o.letter` | allowed: shown at the stage where it applies (the steps name each stage) |
 | `recCand:action.approve` Approve | other | `S.rec && S.rec.can.offerApprove && o.status === 'pending_approval'` | entry |
 | `recCand:action.withdraw` Withdraw | other | `'accepted'].indexOf(o.status) >= 0 && c.status !== 'joined' && c.can.edit !== false && c.access === 'hr'` | allowed: shown at the stage where it applies (the steps name each stage) |
 | `recCand:field.status` Status | other | `hr` | allowed: shown to HR only (the step Move through the stages) |
+| `recCand:x.outside` Outside interviewer | other | `outside` | entry |
 | `recCand:action.open_whatsapp` Open WhatsApp | setting | `d.link` | allowed: offered once a message is ready to send |
 
 ## recruitment_outside (Outside interviewers) — done
@@ -219,6 +223,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `quoteView:x.order` Make the order | other | `q.leadOpen` | entry |
 | `quoteForm:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | allowed: asked only for items with more than one unit |
+| `quoteForm:field.description` Description | other | `S.page === 'directBill'` | allowed: drawn on a bill without an order only, never on a quotation |
 | `quoteForm:x.line_note` Note under this item (printed) | other | `S.page === 'quoteForm'` | allowed: the step Add the items names it |
 | `quoteForm:x.rate` Rupees for one | other | `cur` | entry |
 
@@ -232,6 +237,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `orderForm:dms.apply` Apply the schemes | setting | `d.canConfirm` | entry |
 | `orderForm:x.from` From quotation | other | `canRestore` | allowed: a link back to the quotation on orders made from one |
 | `orderForm:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | allowed: asked only for items with more than one unit |
+| `orderForm:field.description` Description | other | `S.page === 'directBill'` | allowed: drawn on a bill without an order only, never on an order |
 | `orderForm:x.line_note` Note under this item (printed) | other | `S.page === 'quoteForm'` | allowed: drawn on the quotation form only, never on an order |
 | `orderForm:x.rate` Rupees for one | other | `cur` | entry |
 | `orderForm:field.supplies_as` Supplies us as | other | `role === 'vendor'` | entry |
@@ -277,6 +283,14 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `deliver:x.share` Share | other | `share` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
 | `deliver:x.sent_before` Sent before | setting | `d.whatsapp` | allowed: the PDF pop-up: Share shows where the phone can share files, Sent before lists earlier sends (topic Send documents) |
 
+## bill (Bills (tax invoices)) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `directBill:field.unit` Unit | other | `c.it.units && c.it.units.length > 1` | allowed: asked only for items with more than one unit |
+| `directBill:field.description` Description | other | `S.page === 'directBill'` | allowed: the entry A bill without an order says a description may be added |
+| `directBill:x.line_note` Note under this item (printed) | other | `S.page === 'quoteForm'` | allowed: drawn on the quotation form only, never on a bill |
+
 ## collect (Collect payments) — done
 
 | Control | Kind | Condition | Help |
@@ -308,18 +322,20 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `poForm:field.track` Purchase track | setting | `(d.tracks // []).length > 1 && !x.quoteId` | entry |
-| `poForm:field.emergency_consequence` What happens if this is not bought now | other | `'emergency'].indexOf(tr) >= 0` | entry |
-| `poForm:field.oral_by` Approved orally by | other | `tr === 'emergency'` | entry |
 | `poForm:msg.po_job_work` Job work order: the line is the processed item, the rate is the charge per unit | setting | `d.jobOn` | entry |
 | `poForm:x.rate` Rupees for one | other | `cur` | entry |
 | `poForm:field.service_basis` Charged | other | `it.kind === 'service'` | allowed: asked for service lines only |
 | `poForm:msg.rate_differs` Why this rate differs from the contract | other | `differs // l.rate_override_reason` | entry |
 | `poForm:field.supplies_as` Supplies us as | other | `role === 'vendor'` | entry |
 | `poForm:field.selling_rate` Selling rate | setting | `d.canPrice` | entry |
+| `poView:boe.enter` Enter the bill of entry | other | `o.canBoe` | entry |
+| `poView:po.pay_advance` Pay an advance | other | `o.canPayAdvance` | entry |
 | `poView:action.dispatch` Mark as sent | other | `!o.sentAt` | allowed: the step 'Send it to the vendor' says to tap Mark as sent; the button goes once the order is marked sent |
 | `poView:action.vendor_ack` Vendor acknowledged | other | `!o.ackOn` | allowed: the step 'Follow it up' says to record when the vendor acknowledged; the button goes once it is recorded |
+| `poView:vp.staff_promise` Date promised by the vendor | other | `o.status !== 'received' && o.lines.some(function (l) { return l.received < l.qty; })` | entry |
 | `poView:so.again` Order again | other | `S.po.canCreate && o.status !== 'draft' && !o.currency && o.type !== 'job_work'` | entry |
-| `poView:action.short_close` Close short | other | `'approved'].indexOf(o.status) >= 0 && !o.lines.some(function (l) { return l.received; })` | entry |
+| `poView:po.ask_cancel` Ask to cancel | setting | `d.cancelNow` | entry |
+| `poView:action.short_close` Close short | setting | `d.canShortClose && ['part_received'].indexOf(o.status) >= 0` | entry |
 
 ## serials (Serial numbers) — done
 
@@ -366,8 +382,11 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `vendors:vp.new_vendor` New vendor | setting | `d.canNew` | entry |
+| `vendors:vp.register_link` Link for new vendors to register | setting | `d.canLink` | entry |
 | `vendorView:field.document` Document | right | `d.canEdit` | rights entry |
 | `vendorView:field.reason` Why | right | `d.canEdit` | rights entry |
+| `vendorView:vp.new_link` Make a new link (the old one stops) | right | `pt.can` | rights entry |
 | `vendorView:msg.none` Nothing yet | right | `d.canEdit` | rights entry |
 
 ## debit_notes (Debit notes) — done
@@ -483,6 +502,13 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `adjustments:field.mfg_date` Made on | other | `it.expiry` | allowed: asked only for items kept with an expiry date, for goods found |
 | `adjustments:sc.reason` Why place them here? | other | `sc.canPlace` | allowed: asked only when the storage check lets the goods be placed anyway |
 
+## add_stock (Add stock) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `addStock:field.mfg_date` Made on | other | `it.expiry` | allowed: asked only for items kept with an expiry date |
+| `addStock:sc.reason` Why place them here? | other | `sc.canPlace` | allowed: asked only when the storage check lets the goods be placed anyway |
+
 ## batches (Batches) — done
 
 | Control | Kind | Condition | Help |
@@ -521,7 +547,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `lab:field.condition` Condition on arrival | record | `s.status === 'dispatched'` | allowed: the lab's steps: asked when the sample arrives |
 | `lab:field.report_no` Report number | record | `s.status === 'at_lab'` | allowed: the lab's steps: asked when the report is entered |
 | `lab:field.verdict` Verdict | other | `p.kind === 'number' // !p.kind` | allowed: the lab's steps: one per test |
-| `lab:field.dispatch_note` Dispatch note | record | `s.status !== 'to_collect'` | allowed: the lab's steps: shown once the sample has been collected |
+| `lab:field.dispatch_note` Dispatch note | setting | `s.status !== 'to_collect' && (d.canCollect // d.canReport)` | allowed: the lab's steps: shown once the sample has been collected |
 | `lab:action.skip_sample` Skip this sample | setting | `d.canOverride && s.status === 'to_collect'` | entry |
 | `lab:field.sample_lost` Damaged or lost | setting | `d.canOverride // d.canReport` | entry |
 | `lab:action.force_sample` Send to the lab | other | `'skipped'].indexOf(s.decision) >= 0 && s.status === 'none'` | entry |
@@ -546,6 +572,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `pbills:vp.make_bill` Make the supplier bill | setting | `x.orderId` | entry |
 | `pbillForm:field.as_billed` As on the bill | other | `o.currency` | entry |
 | `pbillView:action.release` Accept the difference | other | `b.dispute` | entry |
 | `pbillView:field.amount` Amount | other | `b.canCancel` | allowed: part of the pop-up of a held bill's difference |
@@ -587,6 +614,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `vouchers:x.new_bill` New expense bill | other | `(S.me.may // {})['fin.voucher.create']` | entry |
 | `voucherForm:field.amount` Amount | other | `f.kind === 'contra'` | allowed: asked for a contra (money moved between cash and bank) |
 | `voucherForm:field.as_vendor` As the vendor | other | `lk.tdsOn` | allowed: asked when TDS is kept on an expense bill |
 | `voucherForm:x.reverse_on` Reverse by itself on | other | `f.kind === 'journal'` | allowed: offered on journals only |
@@ -600,11 +628,18 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `voucherView:x.go_ahead` Go ahead | setting | `c.canGo` | entry |
 | `voucherView:x.ask_allow` Ask for it to be allowed | setting | `c.canAsk` | entry |
 
+## expense_bills (Expense bills) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `expenseBills:x.new_bill` New expense bill | other | `(S.me.may // {})['fin.voucher.create']` | entry |
+
 ## statements (Statements and ageing) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `statements:x.email` Send by e-mail | setting | `r.canEmail` | entry |
+| `statements:ms.book` Book the interest (a draft journal) | setting | `d.canBook && d.totalInterest > 0` | entry |
 
 ## petty_cash (Petty cash) — done
 
@@ -770,6 +805,9 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `bookings:res.show_all` Show finished and cancelled too | right | `d.can.units` | rights entry |
 | `bookings:res.book` Book | other | `c` | entry |
 | `bookings:res.new` New booking | other | `d.can.book && d.units.some(function (u) { return u.status === 'active'; }) && t !== 'units'` | entry |
+| `bookings:bk.pick` Pick to decline together | record | `L.length > 1` | entry |
+| `bookings:bk.make` Make a customer | setting | `!x.match` | entry |
+| `bookings:bk.decline_ticked` Decline the ticked | record | `L.length > 1` | entry |
 | `bookingView:res.check_in` Check in | other | `b.status === 'booked' && b.from <= today` | entry |
 | `bookingView:res.check_out` Check out and bill | record | `b.status === 'checked_in'` | entry |
 | `bookingView:res.edit` Change the booking | record | `b.status === 'booked'` | entry |
@@ -780,6 +818,9 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `appointments:msg.none` Nothing yet | right | `d.can.setup` | rights entry |
 | `appointments:apt.new` New appointment | record | `d.can.book && d.providers.length && d.services.length` | entry |
+| `appointments:bk.pick` Pick to decline together | record | `L.length > 1` | entry |
+| `appointments:bk.make` Make a customer | setting | `!x.match` | entry |
+| `appointments:bk.decline_ticked` Decline the ticked | record | `L.length > 1` | entry |
 | `apptView:apt.arrived` Arrived | setting | `c.move && a.status === 'booked' && a.on <= today` | entry |
 | `apptView:apt.done` Done and bill | setting | `'arrived'].indexOf(a.status) >= 0 && a.on <= today` | entry |
 | `apptView:apt.edit` Change the time | setting | `c.move && a.status === 'booked'` | entry |
@@ -926,6 +967,26 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `timesheets:x.not_billed` Not billed | other | `x.date <= d.today && d.projects.length` | allowed: a mark on hours of projects not yet billed |
 | `timesheets:x.send` Send these hours | record | `r.status === 'draft' // r.status === 'rejected'` | entry |
 | `timesheets:msg.saved` Saved | record | `r.id` | allowed: a note on a saved draft |
+
+## quick_buy (Spot or emergency buy) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `quickForm:field.buyer_user_id` Bought by | other | `!spot` | entry |
+| `quickForm:qb.remove` Remove the line | record | `f.lines.length > 1` | entry |
+| `quickForm:qb.is_asset` It is equipment kept for years (an asset) | other | `spot && !it` | entry |
+| `quickForm:qb.asset_other` Not in the register: say which | other | `other` | entry |
+| `quickView:action.take_back` Take back | setting | `c.takeBack && l.outcome === 'issued' && !l.taken_back && l.item_id && l.stocked` | entry |
+| `quickView:qb.withdraw` Withdraw | setting | `c.withdraw` | entry |
+| `quickView:qb.unblock` Lift the block | setting | `c.unblock` | entry |
+| `quickView:field.item` Item | other | `!l.item_id` | entry |
+| `quickView:qb.paid_from` Paid from | other | `co` | entry |
+| `quickView:qb.why_pay` Turned down by the approver: why the company pays it | other | `co && q.decision === 'turned_down'` | entry |
+| `quickView:qb.repay_salary` Repay with salary | right | `S.qv.can.repaySalary` | rights entry |
+| `quickView:qb.no_repay` Do not repay | right | `S.qv.can.noRepay` | entry |
+| `quickView:qb.send_back` Send back to correct the bill | right | `S.qv.can.sendBack` | entry |
+| `quickView:qb.why_repay` Why it is repaid though turned down | other | `q.decision === 'turned_down'` | entry |
+| `quickView:qb.turn_down` Turn down | record | `needs qd_c` | allowed: grey until a comment is typed (the approver says why); the Approvals topic's step Add a comment explains it |
 
 ## exp_claims (Expense claims) — done
 
@@ -1144,6 +1205,7 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
+| `parties:kd.title` Kinds of business | other | `S.me && S.me.kinds` | entry |
 | `parties:cg.title` Shared credit limits | other | `S.me && S.me.creditGroups` | entry |
 | `partyForm:field.email` Email | other | `isMail` | allowed: asked for e-mail contacts |
 | `partyForm:field.whatsapp` WhatsApp | other | `pt.channel === 'mobile'` | allowed: asked for mobile numbers |
@@ -1155,33 +1217,37 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | `partyForm:field.min_shelf_life_pct` Least shelf life left (%) | setting | `d.expOn` | allowed: asked when batches and expiry are switched on |
 | `partyForm:field.credit_group` Shared credit limit | setting | `(d.creditGroups // []).length // cu.credit_group_id` | entry |
 | `partyForm:pt.add` Add a payment term | right | `can.credit && d.can.term` | entry |
-| `partyForm:field.tds` TDS section | other | `india` | allowed: asked for vendors in India (Credit limit, payment days, TDS) |
+| `partyForm:field.tds` TDS section | other | `india && (partOn('accounts') // partOn('bills'))` | allowed: asked for vendors in India (Credit limit, payment days, TDS) |
 | `partyForm:msg.arch_party_active` Set the customer and vendor status to inactive first | right | `can.create` | allowed: the archive banner or button (Archive topic) |
 | `partyForm:pv.account_again` Account number again | other | `changed` | entry |
 | `partyForm:action.restore` restore | other | `canRestore` | allowed: the archive banner or button (Archive topic) |
 | `partyForm:dx.expires_on` Valid until | other | `S.pd && S.pd.can && (S.pd.can.party // S.pd.can.create // S.pd.can.customer // S.pd.can.vendor // S.pd.can.verify)` | entry |
 | `partyForm:action.retrieve` Retrieve | setting | `d.canRetrieve && !f.noFile` | allowed: shown on documents with a file, to people who may open party files |
+| `partyForm:pv.read_again` Read the files again | other | `d.documents.some(function (f) { return f.read && (f.read.status === 'pending' // f.read.status === 'unreadable'); })` | entry |
 | `partyForm:dx.ask` Ask to carry on | other | `!ex && d.expiryMode !== 'off'` | entry |
 | `partyForm:dx.label` What the document is | other | `f.kind === 'other'` | allowed: asked for documents of the kind Other |
 | `creditGroups:cg.new` New shared limit | right | `d.canEdit` | entry |
 | `creditGroups:field.credit_limit` Credit limit | right | `d.canEdit` | entry |
 | `creditGroups:field.status` Status | record | `g.id` | allowed: asked when changing a saved limit |
+| `kinds:kd.rename` Rename | right | `d.canEdit` | entry |
 
 ## item (Items) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `items:rp.apply` Change these prices | record | `ch.length` | entry |
+| `items:rp.preview` See the new prices | record | `needs rp_pct` | entry |
 | `itemForm:field.tax_follows_hsn` Take the GST rate from the HSN code | setting | `!isNew && d.canTax` | entry |
 | `itemForm:field.rate` Rate | setting | `d.canPrice` | entry |
 | `itemForm:field.warranty_months` Warranty (months) | setting | `d.canFloor // isNew` | entry |
-| `itemForm:field.reorder_level` Reorder when stock falls to | setting | `d.stockOn && i.kind !== 'service'` | entry |
+| `itemForm:field.reorder_level` Reorder when stock falls to | setting | `d.stockOn && partOn('stores') && i.kind !== 'service'` | entry |
 | `itemForm:field.shelf_life_days` Shelf life (days) | setting | `d.expOn` | entry |
-| `itemForm:field.inspect_on_arrival` Inspect on arrival | setting | `d.qcOn && i.kind !== 'service'` | entry |
-| `itemForm:field.count_method` Day-end count by | setting | `d.stockOn` | entry |
-| `itemForm:field.lab_testable` Can be sent to the lab | setting | `d.qcOn` | entry |
+| `itemForm:field.inspect_on_arrival` Inspect on arrival | setting | `d.qcOn && partOn('receiving') && i.kind !== 'service'` | entry |
+| `itemForm:field.count_method` Day-end count by | setting | `d.stockOn && partOn('stores')` | entry |
+| `itemForm:field.coa_required` Certificate of Analysis with every delivery | other | `partOn('receiving')` | entry |
+| `itemForm:field.lab_testable` Can be sent to the lab | setting | `d.qcOn && partOn('receiving')` | entry |
 | `itemForm:field.checklist` Checklist | record | `!isNew` | allowed: shown once the item is saved |
-| `itemForm:it.copy` Copy as a new item | setting | `!i.archived && (isNew // d.canEdit // d.canTax // d.canPrice)` | entry |
+| `itemForm:it.copy` Copy as a new item | setting | `!i.archived && (isNew // d.canEdit // d.canTax)` | entry |
 | `itemForm:field.from_store` Store | record | `d.locations.length > 1` | allowed: asked when there is more than one store |
 | `itemForm:msg.approved` Approved | other | `canRestore` | allowed: the archive banner or button (Archive topic) |
 | `itemForm:vi.move_up` Move up | other | `can && k > 0` | entry |
@@ -1262,17 +1328,20 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | --- | --- | --- | --- |
 | `company:action.remove_logo` Remove logo | other | `S.me.logo` | allowed: shown once a logo is uploaded (the step Logo and colours) |
 | `company:action.logo_colours` Use the logo's colours | other | `S.me.logo` | allowed: shown once a logo is uploaded (the step Logo and colours) |
+| `company:tab.from_logo` Make it from the logo | other | `S.me.logo` | entry |
+| `company:tab.remove` Remove the icon | other | `t.icon` | entry |
 
 ## users (Users and access) — done
 
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `users:action.new` new | right | `d.canEdit` | entry |
-| `users:action.edit` edit | right | `d.canEdit` | entry |
-| `users:co.others` People in other group companies | setting | `d.canAccess && !u.protected && u.id !== d.me` | entry |
+| `users:dash.card_title` Dashboards | right | `d.canEdit` | rights entry |
+| `users:co.others` People in other group companies | setting | `d.canReset` | entry |
 | `users:field.status` Status | other | `id` | allowed: asked when changing a saved user |
 | `users:lk.pick_emp` Employee with no sign-in | setting | `(d.noSignIn // []).length` | entry |
 | `users:lk.make` Make an employee record | setting | `d.canMakeEmployee` | entry |
+| `access:action.update` Update | record | `needs dash_acc_why` | entry |
 
 ## settings (Settings and approval limits) — done
 
@@ -1291,6 +1360,9 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `modules:field.always_on` Always on | setting | `d.canSwitch` | allowed: shown to DigiTrans, who switch modules on and off |
+| `modules:pf.make_main` Make it the main profile | other | `pick !== cur` | entry |
+| `modules:pf.add` Add as another profile | other | `pick !== cur && !isOther` | entry |
+| `modules:pt.update` Update | record | `needs pt_reason` | entry |
 
 ## group_entities (Group companies and branches) — done
 
@@ -1314,6 +1386,16 @@ Controls drawn only under a condition, by Help topic (pages from `HELP_TOPICS[].
 | Control | Kind | Condition | Help |
 | --- | --- | --- | --- |
 | `storesDash:sd.reports` Stock reports | other | `hasTile('registers')` | entry |
+
+## dashboards (Dashboards) — done
+
+| Control | Kind | Condition | Help |
+| --- | --- | --- | --- |
+| `dash:dash.full` Open the full Stores dashboard | setting | `d.full` | entry |
+| `dash:dash.people` People's dashboards | setting | `d.canLock && !ed` | entry |
+| `dash:dash.open` Open the screen | other | `w.open` | entry |
+| `dash:dash.more` {n} more | other | `w.kind === 'list' && w.open && n > rows.length && rows.length` | entry |
+| `dashFor:action.update` Update | record | `needs dash_acc_why` | entry |
 
 ## group_report (Group report) — done
 

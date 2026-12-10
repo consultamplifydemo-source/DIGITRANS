@@ -37,7 +37,7 @@ var CAPS_NAMES_ = [
   'reason', 'cancel_reason', 'decline_reason', 'reopen_reason', 'status_reason', 'pick_reason', 'hold_reason', 'switch_reason',
   'suspension_reason', 'returned_reason', 'waiver_reason', 'choice_reason', 'track_reason', 'rate_override_reason', 'award_reason',
   'reject_reason', 'deviation_reason', 'decision_reason', 'short_reason', 'bounce_reason', 'return_reason', 'unlock_reason',
-  'void_reason', 'out_void_reason', 'waive_reason', 'free_why', 'end_reason', 'undo_reason', 'close_reason', 'cut_reason', 'drop_reason'
+  'void_reason', 'out_void_reason', 'waive_reason', 'free_why', 'end_reason', 'undo_reason', 'close_reason', 'cut_reason', 'drop_reason', 'tune_reason'
 ];
 var CAPS_KEEP_ = {
   // made by the system, or compared by the code
@@ -48,7 +48,7 @@ var CAPS_KEEP_ = {
     'band', 'final_band', 'measure', 'split', 'split_key', 'segment', 'section', 'request_source', 'source', 'promise_status', 'response_by',
     'sale_token', 'session_ref', 'tx_ref', 'ref_table', 'pair_key', 'line_key', 'observed', 'criteria_scores',
     'approval_fields', 'choices', 'pattern', 'sealed', 'reason_kind', 'sex', 'tags', 'allergens', 'keep_away_from', 'common_control', 'colour',
-    'weekly_off', 'days', 'unit', 'purpose_kind'],
+    'weekly_off', 'days', 'unit', 'purpose_kind', 'widget_id', 'default_roles'],   // Drop 25: a dashboard widget's id and the role codes it starts on for
   // codes and document numbers people copy from paper, kept exactly
   codes: ['code', 'doc_no', 'document_no', 'invoice_no', 'vendor_bill_no', 'bill_no', 'challan_no', 'vendor_challan_no', 'vendor_invoice_no',
     'eway_bill_no', 'ack_no', 'irn', 'signed_qr', 'batch_no', 'lot_no', 'serial_no', 'serial_text', 'identifier', 'instrument_no', 'cheque_no',
