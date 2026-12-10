@@ -103,7 +103,9 @@ var Store = {
    * so a read left out here would let a stale list through; reading more than needed only costs a refetch.
    */
   _reads: {},
-  _read: function (full) { Store._reads[full] = true; },
+  _read: function (full) { Store._reads[full] = true; if (Store._cc && Store._cc.on) dtCacheSee_(full); },   // Drop 24.5: a listed read takes each table's change mark before its rows
+  /** Drop 24.5: while api() makes an answer that may be kept on the device: {on, marks, rec, learned, unsafe} (dtCachePre_ in Api.gs). */
+  _cc: null,
   _readsList: function () { return Object.keys(Store._reads).sort(); },
   /**
    * Drop 8.6.1: several group companies in one install. While a company is in scope (api() sets it from the session, the
@@ -361,21 +363,22 @@ var Store = {
 var DT_WARM_BASE_ = ['mdm.user', 'mdm.company', 'mdm.user_role', 'mdm.role_permission', 'mdm.user_permission', 'mdm.permission', 'mdm.role',
   'cfg.module_switch', 'mdm.user_module', 'mdm.branch', 'mdm.employee', 'cfg.settings'];
 function dtWarmKey_(action) { return 'w' + (DT.DD_VERSION || '') + ':' + action; }
-function dtWarmCall_(action) {
+function dtWarmCall_(action, skipLearned, raw) {   // Drop 24.5: skipLearned (api() warms them after the change marks), raw: more plain keys in the same trip; returns what it got
   Store._late = {}; Store._warmed = {}; Store._tok = {};
   try {
     var ddKey = 'dd' + (DT.DD_VERSION || ''), keys = [], lk = dtWarmKey_(action);
     if (!Config._dd) keys.push(ddKey);
     if (!Config._files) keys.push('files');
     var base = DT_WARM_BASE_.filter(function (f) { return !Store._memo[f]; });
-    var got = Cache_.getMany(keys.concat(base.map(Store._tk)), [lk]);
+    var got = Cache_.getMany(keys.concat(base.map(Store._tk)), [lk].concat(raw || []));
     if (got[ddKey] && !Config._dd) Config._dd = got[ddKey];
     if (got.files && !Config._files) Config._files = got.files;
     base.forEach(function (f) { var v = got[Store._tk(f)]; if (v && Config.has(f) && Config.table(f).cache) { Store._memo[f] = v; Store._warmed[f] = true; } });
     var learned = got[lk] ? JSON.parse(got[lk]) : [];
-    if (learned.length) Store.warm(learned);
+    if (learned.length && !skipLearned) Store.warm(learned);
     Store._learned = learned;
-  } catch (e) { Store._learned = []; }   // the cache is a short cut only: anything not fetched is read as before
+    return got;
+  } catch (e) { Store._learned = []; return {}; }   // the cache is a short cut only: anything not fetched is read as before
 }
 /** After the call: remember the cached tables it read that were not fetched up front (written only when the list grows). */
 function dtWarmLearn_(action) {

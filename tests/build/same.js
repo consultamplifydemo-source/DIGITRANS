@@ -53,7 +53,8 @@ try {
   const sameKeys = JSON.stringify(keys) === JSON.stringify(Object.keys(b));
   console.log((sameKeys ? 'PASS ' : 'FAIL ') + 'both runs asked the same ' + keys.length + ' questions'); if (!sameKeys) failures++;
   keys.forEach(k => {
-    const x = JSON.stringify(a[k]), y = JSON.stringify(b[k]);
+    const unstamped = o => { if (o && typeof o.stamp === 'string') { o = Object.assign({}, o); delete o.stamp; } return o; };   // Drop 24.5: a stamp holds the build id and the run's change marks
+    const x = JSON.stringify(unstamped(a[k])), y = JSON.stringify(unstamped(b[k]));
     const ok = x === y && a[k] && a[k].ok;
     if (!ok) { failures++; let i = 0; while (i < x.length && x[i] === y[i]) i++; console.log('FAIL ' + k + (a[k] && a[k].ok ? '' : ' (src answer not ok)') + '  src …' + x.slice(Math.max(0, i - 80), i + 120) + '  built …' + String(y).slice(Math.max(0, i - 80), i + 120)); }
     else console.log('PASS ' + k + ' (' + x.length + ' characters)');

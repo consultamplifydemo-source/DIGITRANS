@@ -284,10 +284,10 @@ var ACTIONS = {
   'editlog.list': { p: 'wf.audit_log.view', fn: apiEditLog_ }
 };
 
-function api(action, payload, token) {
+function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the stamp of the answer the page keeps (never inside payload)
   try {
     Store.scope(null);   // Drop 8.6.1: the company comes from the session (Auth.user), never from an earlier call
-    Store._reads = {};   // Drop 24.5: the tables this call reads, sign-in included
+    Store._reads = {}; Store._cc = null;   // Drop 24.5: the tables this call reads, sign-in included
     if (action === 'auth.signIn') return Auth.signIn(payload.login, payload.secret, payload.code);
     if (action === 'ui.texts') return { ok: true, data: uiBundleFor_(payload && payload.lang, payload && payload.uiv) };
     if (action === 'brand') return { ok: true, data: dtBrand_() };
@@ -380,13 +380,17 @@ function api(action, payload, token) {
     if (action === 'company.switch') { var cu = Auth.user(token); DT_SEES_DT_ = !!cu.isDigiTrans; return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
     Store._sh = {}; Store._shOn = true;   // Drop 19.93: a tab found once a call
-    dtWarmCall_(action);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
+    var cacheP = CACHE_READS_[action] ? dtCacheParams_(action, payload) : null;   // Drop 24.5: an answer the page may keep
+    if (cacheP != null) dtCachePre_(action, cacheP, ifStamp);   // marks before any row is read
+    var warmGot = dtWarmCall_(action, !!Store._cc, Store._cc ? Store._cc.more.map(Store._vk) : null);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
+    if (Store._cc) { dtCacheMore_(warmGot); if (Store._cc && !Store._cc.rec && Store._learned && Store._learned.length) { try { Store.warm(Store._learned); } catch (e) {} } }   // Drop 24.5: marks first, then the rows
     var user = Auth.user(token); DT_SEES_DT_ = !!user.isDigiTrans;   // Drop 22.2
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
     if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (spec.parts && user.partsOff && dtPartsAllOff_(user.partsOff, spec.parts)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 23: an action of one part only, on a table another part shares
     if (!spec.p && !spec.any && user.partsOff && typeof dtActionParts_ === 'function' && dtPartsAllOff_(user.partsOff, dtActionParts_(action))) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 22: an action that checks its rights inside, of a part that is off
+    if (Store._cc && ifStamp && dtCacheSame_(user, ifStamp)) return { ok: true, same: true };   // Drop 24.5: nothing it read has changed
     var run = function () { return dtStampTimes_(dtJsonSafe_(dtItemsBc_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user)))); };
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
     // Drop 22: a save from the page keeps the columns of parts that are off (Rules.check); never an Excel import or the scenario runner
@@ -394,6 +398,7 @@ function api(action, payload, token) {
     var data = typeof dtAsideWants_ === 'function' && dtAsideWants_(payload) ? Store.withAside(run) : run();   // Drop 12.4: an old date reads the old years
     var res = { ok: true, data: data }; if (DT_NOTES_.length) res.notes = dtJsonSafe_(DT_NOTES_); DT_NOTES_ = null;
     dtWarmLearn_(action);
+    if (Store._cc) { var stamp = dtCacheStamp_(user, Store._readsList(), Store._cc.marks); if (stamp && !res.notes) res.stamp = stamp; }   // Drop 24.5
     return res;
   } catch (e) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: dtJsonSafe_(e.errors.length ? e.errors : [{ code: e.code, message: e.message }]) };
@@ -401,11 +406,142 @@ function api(action, payload, token) {
     return { ok: false, errors: [{ code: 'server', message: 'Something went wrong: ' + (e && e.message) }] };
   } finally {
     if (Object.keys(Store._dirty).length) dtFlushRenew_();   // Drop 24.5: a write outside a save lock, sent and its marks renewed
-    DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
+    Store._cc = null; DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
 }
 
 /** Lists and screens that can show archived records when asked (payload.archived). */
 var ARCHIVE_READS = { 'requests.list': 1, 'requests.get': 1, 'po.list': 1, 'po.get': 1, 'pbills.list': 1, 'pbills.get': 1, 'orders.list': 1, 'orders.get': 1, 'invoices.list': 1, 'invoices.get': 1, 'parties.list': 1, 'parties.get': 1, 'items.list': 1, 'items.get': 1, 'tasks.home': 1, 'tasks.get': 1 };   // Drop 24.3: tasks too
+/**
+ * Drop 24.5: read answers the page may keep on the device. An answer of an action listed here (called without a search, a filter
+ * value outside its keys, archived records or old years) carries a stamp: the hash of a record kept in CacheService under cs:<stamp>
+ * for 6 hours: {a: action, p: the call's parameters, key: dtCacheKey_, tables: every table the call read, marks: each table's change
+ * mark taken before its rows were read, at, until}. The page sends the stamp back as api()'s fourth argument; when the record is
+ * there, the person, company, language, day, dictionary and code are the same, it has not run out (30 minutes, or sooner when one of
+ * the person's roles or rights starts or ends) and every mark is unchanged, the answer is {ok: true, same: true} and no spreadsheet
+ * is read. Anything unknown counts as changed: the action runs as usual.
+ * Never listed (Global Constraints, guarded by tests/sim/drop245.js): an action that reads stock, open items, allocations,
+ * approvals, notices, any hr table or a table with sealed or masked columns, or that answers with exact figures (due, balance, …).
+ * The tables sign-in reads (every call reads them to know who is asking) are in every stamp but are not the action's own reads.
+ * Not listed, held back by that guard (task 2 report, for Amplify): parties.list (fin.open_item for its due column; mdm.party has a
+ * sealed PAN), items.list (purchase.stock_balance), help.guide and help.topic (the tile tests read hr tables, approval steps and bank
+ * accounts to decide which topics show), and the order, quotation, purchase order and request form lookups (stock available).
+ * keys: the parameters a call may carry and still be kept (empty, false and null values count as not sent).
+ */
+var CACHE_READS_ = {
+  'items.get': { keys: [] }   // the item form's lookups (a new item); an item by its id is not kept
+};
+/** Read by sign-in but not part of any answer: the session is checked again on every call, kept or not. */
+var CACHE_IGNORE_ = { 'cfg.session': true };
+var CACHE_MAX_MS_ = 30 * 60000;   // a stamp is never accepted older than this (a run cut off at Google's limit skips renewing its marks)
+function dtCacheNow_() { return typeof dtAttNow_ === 'function' ? dtAttNow_() : new Date(); }
+/** The call's parameters in a fixed order, empty ones left out; null when the call may not be kept. */
+function dtCacheParams_(action, payload) {
+  var spec = CACHE_READS_[action], p = payload || {}, out = {}, okk = true; if (!spec) return null;
+  if (p.archived) return null;
+  if (typeof dtAsideWants_ === 'function' && dtAsideWants_(p)) return null;
+  Object.keys(p).sort().forEach(function (k) { var v = p[k]; if (v === '' || v === false || v == null) return; if (spec.keys.indexOf(k) < 0 || typeof v === 'object') okk = false; else out[k] = v; });
+  return okk ? JSON.stringify(out) : null;
+}
+function dtCacheMay_(action, payload) { return dtCacheParams_(action, payload) != null; }
+/** What else shapes an answer: company in scope, person, whether DigiTrans sees itself, language, day in India, dictionary, code. */
+function dtCacheKey_(user) {
+  return JSON.stringify([Store._co || '', user.id, !!DT_SEES_DT_, user.lang || '', Utilities.formatDate(dtCacheNow_(), 'Asia/Kolkata', 'yyyy-MM-dd'), DT.DD_VERSION || '', typeof DT_BUILD_ID !== 'undefined' ? DT_BUILD_ID : 'dev']);
+}
+/** The change marks of these tables, in one trip; a missing mark is made (and kept) now, before the table is read. Null when unknown. */
+function dtCacheMarks_(tables) {
+  try {
+    var c = CacheService.getScriptCache(), got = tables.length ? c.getAll(tables.map(Store._vk)) || {} : {}, out = {}, put = {}, n = 0;
+    tables.forEach(function (f) { var v = got[Store._vk(f)]; if (v) out[f] = v; else { out[f] = put[Store._vk(f)] = Utilities.getUuid(); n++; } });
+    if (n) c.putAll(put, 21600);
+    return out;
+  } catch (e) { return null; }
+}
+/**
+ * Before anything is read (api() calls it ahead of dtWarmCall_), in one cache trip: the record of the stamp sent, the tables this action
+ * read last time and the marks of the sign-in tables. The marks of the other tables come with dtWarmCall_'s first trip (dtCacheMore_),
+ * which fetches only sign-in rows; their own rows are warmed after. Each table read later in the call that is not among them takes its
+ * mark first (dtCacheSee_); a table already in memory by then had its rows before its mark, so that answer is not stamped.
+ */
+function dtCachePre_(action, params, ifStamp) {
+  Store._cc = null;
+  try {
+    var c = CacheService.getScriptCache(), base = DT_WARM_BASE_.filter(function (f) { return !CACHE_IGNORE_[f]; });
+    var want = ['cr:' + action, dtWarmKey_(action)].concat(ifStamp ? ['cs:' + ifStamp] : [], base.map(Store._vk));
+    var got = c.getAll(want) || {}, js = function (s) { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } };
+    var learned = js(got['cr:' + action]) || [], warm = js(got[dtWarmKey_(action)]) || [], rec = ifStamp ? js(got['cs:' + ifStamp]) : null;
+    if (rec && (rec.a !== action || rec.p !== params || !Array.isArray(rec.tables) || !rec.marks)) rec = null;
+    var marks = {}, more = [], put = {}, n = 0;
+    base.forEach(function (f) { var v = got[Store._vk(f)]; if (v) marks[f] = v; else { marks[f] = put[Store._vk(f)] = Utilities.getUuid(); n++; } });
+    if (n) c.putAll(put, 21600);
+    learned.concat(warm, rec ? rec.tables : []).forEach(function (f) { if (typeof f === 'string' && !(f in marks) && !CACHE_IGNORE_[f] && more.indexOf(f) < 0) more.push(f); });
+    Store._cc = { on: true, action: action, params: params, marks: marks, more: more, learned: learned, rec: rec, unsafe: false };
+  } catch (e) { Store._cc = null; }
+}
+/** The marks of the other tables, from dtWarmCall_'s trip; a missing one is made now, before any of that table's rows is read. */
+function dtCacheMore_(got) {
+  var cc = Store._cc; if (!cc) return;
+  try {
+    var put = {}, n = 0;
+    cc.more.forEach(function (f) { var v = got && got[Store._vk(f)]; if (v) cc.marks[f] = v; else { cc.marks[f] = put[Store._vk(f)] = Utilities.getUuid(); n++; } });
+    if (n) CacheService.getScriptCache().putAll(put, 21600);
+  } catch (e) { cc.unsafe = true; }
+}
+/** Store._read's hook: a table not marked yet takes its mark before its rows are read. */
+function dtCacheSee_(full) {
+  var cc = Store._cc; if (!cc || !cc.on || full in cc.marks || CACHE_IGNORE_[full]) return;
+  if (Store._memo[full] || Store._known[full] || (Store._old && Store._old[full])) { cc.unsafe = true; cc.marks[full] = ''; return; }   // its rows came before its mark
+  cc.on = false;
+  try { var m = dtCacheMarks_([full]); if (m) cc.marks[full] = m[full]; else { cc.unsafe = true; cc.marks[full] = ''; } } finally { cc.on = true; }
+}
+/** The earliest moment after now when one of the person's roles, rights or hidden modules starts or ends (or null). */
+function dtCacheEnds_(user, now) {
+  var t = now.getTime(), first = null;
+  var see = function (v) { if (!v) return; var x = new Date(v).getTime(); if (!isNaN(x) && x > t && (first == null || x < first)) first = x; };
+  [['mdm.user_role', 'user_id'], ['mdm.user_permission', 'user_id'], ['mdm.user_module', 'user_id']].forEach(function (x) {
+    if (!Config.has(x[0])) return;
+    Store.all(x[0], true).forEach(function (r) { if (r[x[1]] === user.id && !r.deleted_at) { see(r.valid_from); see(r.valid_to); } });
+  });
+  return first;
+}
+/** True when the stamp sent is still good for this person: its record, key, lifetime and every mark (taken by dtCachePre_). */
+function dtCacheSame_(user, ifStamp) {
+  var cc = Store._cc, rec = cc && cc.rec; if (!ifStamp || !rec) return false;
+  try {
+    var now = dtCacheNow_().getTime();
+    if (rec.key !== dtCacheKey_(user) || !(now >= rec.at) || !(now < rec.until) || now - rec.at > CACHE_MAX_MS_) return false;
+    return rec.tables.every(function (f) { return !!cc.marks[f] && cc.marks[f] === rec.marks[f]; });
+  } catch (e) { return false; }   // unknown is changed
+}
+/**
+ * After the action: the stamp for its answer, or null. Every table read must have had its mark before its rows, and every mark must
+ * be the same now (one more trip): a save that came in while the answer was made leaves it without a stamp. The tables read are
+ * learned for the action (cr:<action>), so the next call takes their marks up front.
+ */
+function dtCacheStamp_(user, tables, marksBefore) {
+  var cc = Store._cc; if (!cc) return null;
+  cc.on = false;
+  try {
+    tables = tables.filter(function (f) { return !CACHE_IGNORE_[f]; });
+    var c = CacheService.getScriptCache(), put = {}, stamp = null;
+    var grow = tables.filter(function (f) { return cc.learned.indexOf(f) < 0; });
+    if (grow.length) put['cr:' + cc.action] = JSON.stringify(cc.learned.concat(grow));
+    var good = !cc.unsafe && !Object.keys(Store._dirty).some(function (f) { return !CACHE_IGNORE_[f]; }) && tables.every(function (f) { return !!marksBefore[f]; });
+    if (good) {
+      var now = dtCacheNow_(), got = c.getAll(tables.map(Store._vk)) || {};
+      good = tables.every(function (f) { return got[Store._vk(f)] === marksBefore[f]; });
+      if (good) {
+        var at = now.getTime(), ends = dtCacheEnds_(user, now), marks = {};
+        tables.forEach(function (f) { marks[f] = marksBefore[f]; });
+        var rec = { a: cc.action, p: cc.params, key: dtCacheKey_(user), tables: tables, marks: marks, at: at, until: Math.min(at + CACHE_MAX_MS_, ends == null ? Infinity : ends) };
+        stamp = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(rec), Utilities.Charset.UTF_8)).replace(/=+$/, '').slice(0, 32);
+        put['cs:' + stamp] = JSON.stringify(rec);
+      }
+    }
+    if (Object.keys(put).length) c.putAll(put, 21600);
+    return stamp;
+  } catch (e) { return null; }
+}
+
 /**
  * Drop 7.1: every date shown carries the time of the event. A document's own date is a calendar date (midnight); when the
  * document was entered that same day, the answer carries the time it was entered instead (its created_at), so the screen
