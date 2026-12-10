@@ -1,6 +1,7 @@
 // Drop 8.0.1: the Help guide. Each person sees the topics for their own tiles; every flowchart node points to a
 // topic or flowchart that exists; the sign-in help is public; every page in the app is covered by a topic.
 const { check, signInAs, addUser, done } = require('./lib.js');
+dtHelpLoad_();   // Drop 24.4: in the built tree (DT_SRC) the Help data is unpacked on first use; this test reads it directly
 const fs = require('fs'), path = require('path');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 800)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');

@@ -2,7 +2,9 @@
 // Drop 24.4: the build. Turns the readable src/ into the smaller tree that is pushed to Google (build/src/).
 // Google refuses an Apps Script project above about 10 MB; src/ stays as it is and is never written.
 //
-//   node tools/build.js [--src <dir>] [--out <dir>]      (defaults src, build/src)
+//   node tools/build.js [--src <dir>] [--out <dir>] [--no-check]      (defaults src, build/src)
+//
+// - Then, unless --no-check, the checks (CHECKS below) run on the built tree; exit 1, naming each that failed.
 //
 // - The six Help data files (only `var NAME = <literal>;`) are packed as gzip + base64 into HelpData.gs, with
 //   dtHelpPack_() unpacking them once a call (Help.gs calls it through dtHelpLoad_). The other five become stubs.
@@ -207,15 +209,59 @@ function report(r) {
   if (r.warning) console.log(r.warning);
 }
 
+// The checks run on the built tree before it can be pushed: each a child process with DT_SRC set to the output, so the simulator
+// and the page tests load the built files. Screenshots and test pages go to a temp folder (SHOTS), never into tests/sim.
+const CHECKS = [
+  ['load order', ['tests/sim/loadorder.js']],
+  ['help', ['tests/sim/help.js']],
+  ['help in Hindi and Malayalam', ['tests/sim/help802.js']],
+  ['same answers as src', ['tests/build/same.js', '--src', '<src>', '--built', '<out>']],
+  ['page: orders to cash (ui4)', ['tests/sim/ui4.js']],
+  ['page: item picker and Find (ui243)', ['tests/sim/ui243.js']],
+  ['page: Find as one types (uifind)', ['tests/sim/uifind.js']],
+];
+function runChecks(src, out) {
+  const { spawnSync } = require('child_process');
+  const os = require('os');
+  const shots = fs.mkdtempSync(path.join(os.tmpdir(), 'dt-build-shots-'));
+  let bad = 0;
+  try {
+    CHECKS.forEach(([name, argv]) => {
+      const t0 = Date.now();
+      const a = argv.map(x => x === '<src>' ? src : x === '<out>' ? out : x);
+      a[0] = path.join(ROOT, a[0]);
+      const r = spawnSync(process.execPath, a, { cwd: ROOT, env: Object.assign({}, process.env, { DT_SRC: out, SHOTS: shots }), encoding: 'utf8', maxBuffer: 1 << 28 });
+      const secs = ((Date.now() - t0) / 1000).toFixed(0) + ' s';
+      if (r.status === 0) console.log('check ' + name + ': OK (' + secs + ')');
+      else {
+        bad++;
+        console.log('check ' + name + ': FAILED (' + secs + ', exit ' + r.status + ')');
+        const lines = ((r.stdout || '') + (r.stderr || '') + (r.error ? '\n' + r.error.message : '')).split(/\r?\n/);
+        const fails = lines.filter(l => /^FAIL/.test(l));
+        (fails.length ? fails : lines.slice(-15)).slice(0, 20).forEach(l => console.log('    ' + l.slice(0, 300)));
+      }
+    });
+  } finally { fs.rmSync(shots, { recursive: true, force: true }); }
+  return bad;
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2), opts = {};
+  let check = true;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--src') opts.src = args[++i];
     else if (args[i] === '--out') opts.out = args[++i];
-    else { console.error('Unknown argument ' + args[i] + '. Use: node tools/build.js [--src <dir>] [--out <dir>]'); process.exit(1); }
+    else if (args[i] === '--no-check') check = false;
+    else { console.error('Unknown argument ' + args[i] + '. Use: node tools/build.js [--src <dir>] [--out <dir>] [--no-check]'); process.exit(1); }
   }
-  try { report(build(opts)); }
+  let r;
+  try { r = build(opts); report(r); }
   catch (e) { console.error('BUILD REFUSED: ' + (e && e.message || e)); process.exit(1); }
+  if (check) {
+    const bad = runChecks(path.resolve(opts.src || path.join(ROOT, 'src')), r.out);
+    if (bad) { console.error('BUILD CHECKS FAILED: ' + bad + ' of ' + CHECKS.length + '; do not push this tree'); process.exit(1); }
+    console.log('All ' + CHECKS.length + ' checks OK');
+  } else console.log('Checks skipped (--no-check)');
 }
 
-module.exports = { build, DATA_FILES };
+module.exports = { build, DATA_FILES, CHECKS };

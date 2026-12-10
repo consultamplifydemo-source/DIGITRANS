@@ -1,6 +1,6 @@
 const fs = require('fs'), vm = require('vm');
 const G = require('./gas.js');
-const APP = __dirname + '/../../src/';
+const APP = (process.env.DT_SRC ? require('path').resolve(process.env.DT_SRC) : __dirname + '/../../src') + '/';   // Drop 24.4: DT_SRC=<dir> loads another tree (the built one)
 // Drive: DigiTrans/demo/{config,data,documents,backup}; config holds demo_config
 const root = G.folderObj('root');
 const dt = root.createFolder('DigiTrans'), demo = dt.createFolder('demo');

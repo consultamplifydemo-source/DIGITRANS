@@ -61,6 +61,39 @@ check('names kept', () => {
   });
 });
 
+// Drop 24.4 task 3: by the parser, not by text. Every top-level function declaration of a src file is a top-level function
+// declaration of the built file (doGet, api, triggers, onclick handlers and google.script.run callbacks find them by name).
+const { minify_sync } = require('terser');
+const topFns = (code, where) => {
+  const r = minify_sync(code, { parse: {}, compress: false, mangle: false, output: { ast: true, code: false } });
+  if (!r.ast) throw new Error(where + ' did not parse');
+  return r.ast.body.filter(s => s.TYPE === 'Defun').map(s => s.name.name);
+};
+// inline scripts only; a script holding template scriptlets (<? ?>) is kept byte for byte by the build ('scriptlets kept')
+const scriptsOf = (html) => [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m => !/\bsrc\s*=/i.test(m[1]) && !/<\?/.test(m[2])).map(m => m[2]);
+const lostFns = (a, b) => a.filter(n => b.indexOf(n) < 0);
+check('top-level functions kept (server, by the parser)', () => {
+  let n = 0;
+  fs.readdirSync(SRC).filter(f => /\.gs$/.test(f)).forEach(f => {
+    const a = topFns(fs.readFileSync(path.join(SRC, f), 'utf8'), f), b = topFns(fs.readFileSync(path.join(out, f), 'utf8'), 'built ' + f);
+    assert.deepStrictEqual(lostFns(a, b), [], f + ': top-level functions not top-level in the build');
+    n += a.length;
+  });
+  assert.ok(n > 2500, 'only ' + n + ' server functions found');
+  console.log('     ' + n + ' server functions');
+});
+check('top-level functions kept (pages, by the parser)', () => {
+  let n = 0;
+  fs.readdirSync(SRC).filter(f => /\.html$/.test(f)).forEach(f => {
+    const fns = (dir) => [].concat(...scriptsOf(fs.readFileSync(path.join(dir, f), 'utf8')).map((s, i) => topFns(s, dir + ' ' + f + ' script ' + (i + 1))));
+    const a = fns(SRC), b = fns(out);
+    assert.deepStrictEqual(lostFns(a, b), [], f + ': top-level functions not top-level in the build');
+    if (f === 'Index.html') assert.ok(a.length > 1000 && a.indexOf('go') >= 0 && a.indexOf('call') >= 0, 'Index.html: only ' + a.length + ' functions found');
+    n += a.length;
+  });
+  console.log('     ' + n + ' page functions');
+});
+
 check('same files', () => {
   assert.deepStrictEqual(fs.readdirSync(out).filter(f => f !== '.dt-build').sort(), fs.readdirSync(SRC).sort());
   assert.strictEqual(fs.readFileSync(path.join(out, 'appsscript.json'), 'utf8'), fs.readFileSync(path.join(SRC, 'appsscript.json'), 'utf8'));
