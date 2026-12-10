@@ -28,7 +28,7 @@ const ROOT = path.join(__dirname, '..');
 const DATA_FILES = ['HelpData.gs', 'HelpHi.gs', 'HelpMl.gs', 'Glossary.gs', 'GlossaryHi.gs', 'GlossaryMl.gs'];
 const HELP_CODE = ['Help.gs'];
 const LIMIT = 9500000, WARN = 8500000;
-const TERSER = { compress: false, mangle: false, keep_fnames: true, keep_classnames: true, format: { comments: false } };
+const TERSER = { compress: false, mangle: false, keep_fnames: true, keep_classnames: true, format: { comments: false, max_line_len: 1000 } };
 const STUB = '// packed into HelpData.gs\n';
 
 function terse(code, where) {

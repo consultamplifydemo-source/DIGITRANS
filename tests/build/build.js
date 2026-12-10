@@ -191,5 +191,12 @@ check('too big writes nothing', () => {
   assert.ok(!fs.existsSync(d), 'out was made');
 });
 
+check('error lines stay short (Google names a line)', () => {
+  for (const f of fs.readdirSync(out).filter(f => /\.gs$/.test(f) && !/^(HelpData|Dictionary|Countries)\.gs$/.test(f))) {
+    const long = fs.readFileSync(path.join(out, f), 'utf8').split('\n').filter(l => l.length > 10000);
+    assert.strictEqual(long.length, 0, f + ' has ' + long.length + ' line(s) over 10,000 characters');
+  }
+});
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
