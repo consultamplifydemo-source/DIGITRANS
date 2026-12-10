@@ -212,12 +212,13 @@ var Store = {
       .filter(function (r) { if (!r.id) return false; k[r.id] = r; var v = Store._vis(full); return !r.deleted_at && (!v || v(r)); });
   },
   forget: function (full) {
-    Store._dirty[full] = true;   // Drop 24.5: renewed again once the writes are sent (Store.renew after a flush)
+    var quiet = !!(Store._quiet && Store._quiet[full]);   // Drop 24.5 final fix: a write no kept answer shows (sign-in) leaves the stamp mark alone
+    Store._dirty[full] = Store._dirty[full] === true || !quiet ? true : 'q';   // Drop 24.5: renewed again once the writes are sent (Store.renew after a flush)
     if (Store._old) delete Store._old[full]; delete Store._memo[full]; delete Store._known[full]; delete Store._byId[full]; delete Store._raw[full];
     Object.keys(Store._meta).forEach(function (k) { if (k === full || k.indexOf(full + '|') === 0) delete Store._meta[k]; });
     // one cache trip: the cached copy is void (count 0) and the table gets a new change mark (Drop 19.93, see Tx.run)
-    var m = {}; m[Store._tk(full) + ':n'] = '0'; m[Store._vk(full)] = Utilities.getUuid();
-    try { CacheService.getScriptCache().putAll(m, 21600); } catch (e) { try { CacheService.getScriptCache().removeAll([Store._tk(full) + ':n', Store._vk(full)]); } catch (e2) {} }   // no mark: a save reads the tab again
+    var m = {}; m[Store._tk(full) + ':n'] = '0'; m[Store._vk(full)] = Utilities.getUuid(); if (!quiet) m[Store._sk(full)] = Utilities.getUuid();
+    try { CacheService.getScriptCache().putAll(m, 21600); } catch (e) { try { CacheService.getScriptCache().removeAll([Store._tk(full) + ':n', Store._vk(full), Store._sk(full)]); } catch (e2) {} }   // no mark: a save reads the tab again
     if ((full === 'cfg.ui_text' || full === 'cfg.ui_action') && typeof dtUiHashKey_ === 'function') { try { CacheService.getScriptCache().removeAll(['en', 'hi', 'ml'].map(dtUiHashKey_)); } catch (e) {} }
   },
   /**
@@ -228,12 +229,19 @@ var Store = {
   _dirty: {},
   renew: function () {
     var ks = Object.keys(Store._dirty); if (!ks.length) return;
-    Store._dirty = {};
-    var m = {}; ks.forEach(function (f) { m[Store._tk(f) + ':n'] = '0'; m[Store._vk(f)] = Utilities.getUuid(); });
+    var was = Store._dirty; Store._dirty = {};
+    var m = {}; ks.forEach(function (f) { m[Store._tk(f) + ':n'] = '0'; m[Store._vk(f)] = Utilities.getUuid(); if (was[f] === true) m[Store._sk(f)] = Utilities.getUuid(); });
     try { CacheService.getScriptCache().putAll(m, 21600); } catch (e) { try { CacheService.getScriptCache().removeAll(Object.keys(m)); } catch (e2) {} }   // no mark: unknown counts as changed
   },
   /** The change mark of a table: a new value each time the table is written. A read that saw a mark can tell later whether the tab changed. */
   _vk: function (full) { return 'v:' + full; },
+  /**
+   * Drop 24.5 final fix: the mark kept answers are stamped with. Renewed with _vk on every write except one made while Store._quiet names
+   * the table (sign-in's failed count, last sign-in and lock on mdm.user, which no kept answer shows), so another person's sign-in does
+   * not refuse every stamp. The rows' own mark (_vk) still changes, so cached copies of the rows stay right.
+   */
+  _sk: function (full) { return 'sv:' + full; },
+  _quiet: null,
   /**
    * Drop 24.5 fix round 2: a cached copy of a table's rows is taken only when the mark kept with it (<tk>:m, written with the copy) is
    * the table's mark now, both fetched in the same trip. A reader that read the tab before a save's renewal puts its old rows with the
@@ -638,14 +646,15 @@ var Auth = {
     var co = Auth.pick(u, last ? last.in_company_id : '') || {};
     // a minimal user context so the edit log names who signed in (or tried to)
     var who = { id: u.id, companyId: co.id || '', branchId: u.default_branch_id || u.branch_id, modules: { CORE: true }, sessionRef: '', can: function () { return false; } };
-    Tx.run(ok ? 'sign_in' : 'sign_in_failed', who, function (tx) {
+    Store._quiet = { 'mdm.user': true };   // Drop 24.5 final fix: only sign-in columns are written, which no kept answer shows
+    try { Tx.run(ok ? 'sign_in' : 'sign_in_failed', who, function (tx) {
       var fa = ok ? 0 : Number(u.failed_attempts || 0) + 1;
       var ch = { failed_attempts: fa };
       if (ok) ch.last_login_at = new Date();
       if (!ok && fa >= 5) { ch.locked_until = new Date(Date.now() + 15 * 60000); ch.failed_attempts = 0; }
       tx.update('mdm.user', u.id, ch);
       tx.log('mdm.user', u.id, ok ? 'sign_in' : 'sign_in_failed', (ok ? 'Signed in' : 'Wrong ' + (isPin ? 'PIN' : 'password')) + ' · ' + found.as);
-    });
+    }); } finally { Store._quiet = null; }
     if (!ok) return fail(Number(u.failed_attempts || 0) + 1 >= 5 ? 'msg.login_locked' : 'msg.wrong_pin');
     var token = dtRandomToken_();
     Tx._raw('cfg.session', [{ token_hash: Auth._h(token), user_id: u.id, started_at: new Date(), last_seen_at: new Date(), method: method, signed_in_as: found.as, in_company_id: co.id || '' }]);

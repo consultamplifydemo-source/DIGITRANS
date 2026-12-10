@@ -120,6 +120,26 @@ const firstDraw = (p, max) => p.evaluate(max => new Promise(res => { const t0 = 
   k.expect('refresh while typing keeps the text and caret', box.v === 'Trad' && box.c === 4 && box.f === 'pq', box);
   k.expect('… and the list shows the changed answer', names.includes('Trader Gamma') && !names.includes('Kochi Steel'), names);
   k.expect('fits a phone', await k.fits()); await k.shot('1-parties');
+  // Final fix 1: Parties and Items (draw mode, a full read each time) are asked again every 5 minutes, only while the tab is visible and
+  // the person touched the page in the last 5 minutes; an idle or hidden page makes no call; coming back or touching it again after
+  // more than 5 minutes asks once. The page's clock is moved on (Date.now), not waited for.
+  {
+    await p.evaluate(() => { window.__off = 0; const real = Date.now.bind(Date); window.__realNow = real; Date.now = () => real() + window.__off; S.dcLive.at = Date.now(); DC_.touched = Date.now(); });
+    const calls = async (min, act) => { log.length = 0; await p.evaluate(m => { window.__off = m * 60000; }, min); if (act) await act(); else await p.evaluate(() => dcTick(false)); await k.wait(600); return log.filter(x => x.a === 'parties.list').length; };
+    const hide = h => p.evaluate(h => { Object.defineProperty(document, 'hidden', { get: () => h, configurable: true }); Object.defineProperty(document, 'visibilityState', { get: () => h ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+    k.expect('idle page: no call at 5 minutes', await calls(5.1) === 0);
+    k.expect('idle page: no call at 10 minutes', await calls(10.1) === 0);
+    k.expect('touched again after more than 5 minutes idle: one re-check', await calls(10.2, () => p.keyboard.press('Shift')) === 1);
+    k.expect('… and no second call right after', await calls(10.3) === 0);
+    await p.evaluate(() => { window.__off = 14 * 60000; }); await p.keyboard.press('Shift');   // in use: touched at 14 minutes
+    k.expect('a touched page: one call at 5 minutes', await calls(15.4) === 1);
+    k.expect('… none before the next 5 minutes', await calls(18) === 0);
+    await hide(true);
+    k.expect('a hidden page: no call', await calls(21, () => p.keyboard.press('Shift')) === 0 && await calls(21.1) === 0);
+    k.expect('the tab visible again after more than 5 minutes: one re-check', await calls(27, () => hide(false)) === 1);
+    k.expect('(the text in Find is still there)', await p.evaluate(() => document.querySelector('#pq').value) === 'Trad');
+    await p.evaluate(() => { Date.now = window.__realNow; S.dcLive.at = Date.now(); DC_.touched = Date.now(); });
+  }
   // 7 days
   await k.go('parties', 1200);
   await p.evaluate(u => new Promise(res => { const o = indexedDB.open('dt_cache'); o.onsuccess = () => { const db = o.result, tx = db.transaction('e', 'readwrite'); tx.objectStore('e').put({ k: 'old-copy', u: u, co: '', a: 'parties.list', seen: Date.now() - 8 * 86400000, at: Date.now() - 8 * 86400000, size: 10, data: [] }); tx.oncomplete = () => { db.close(); res(); }; }; }), aId);
@@ -164,6 +184,12 @@ const firstDraw = (p, max) => p.evaluate(max => new Promise(res => { const t0 = 
   await p.evaluate(() => signOutLocal()); await k.wait(500);
   ents = await idb(p);
   k.expect('the page signing out by itself leaves no copy', ents && ents.length === 0, ents && ents.map(e => e.u));
+  // Final fix 3: a call in flight when the person signs out that then gets no answer says nothing on the sign-in screen
+  await k.signIn('binu245@demo.in', '816245'); await k.go('home', 300);
+  await p.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); });
+  k.delay = a => a === 'me' ? 800 : 0; k.lose = a => a === 'me';
+  await p.evaluate(() => { call('me', {}, function () {}); signOutLocal(); }); await k.wait(1400); k.delay = 0; k.lose = null;
+  k.expect('no "No connection" on the sign-in screen for a call that was in flight when signing out', await p.evaluate(() => S.page) === 'signin' && !/No connection/.test(await p.evaluate(() => (document.querySelector('#toasts') || {}).textContent || '')), await p.evaluate(() => (document.querySelector('#toasts') || {}).textContent || ''));
   // an answer asked before the sign-out and arriving after it is not kept
   await k.signIn('binu245@demo.in', '816245'); k.delay = 1500;
   await p.evaluate(() => go('parties')); await k.wait(200);   // reloaded: the server is asked; its answer comes 1.5 s later

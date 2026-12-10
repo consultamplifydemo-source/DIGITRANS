@@ -463,6 +463,7 @@ function call(action, payload, done, fail, o) {   // Drop 24.5: o {quiet: no bus
     if (fired) armGates();
   }).withFailureHandler(function (e) {
     if (!o.quiet) busy(false); free(false);
+    if (cx !== dcCtx()) return;   // Drop 24.5: signed out or switched since: no "No connection" on another screen
     if (o.lost) { o.lost(e); return; }   // Drop 24.5: a quiet check that got no answer leaves the screen as it is
     if (S.whereOpening) { S.whereOpening = false; try { sessionStorage.removeItem('dt_where'); } catch (x) {} go('home', true); }   // Drop 24.3: a reopen that got no answer: Home, never a blank screen
     showErrors([{ message: (e && e.message) || 'No connection' }]);
@@ -480,7 +481,8 @@ function call(action, payload, done, fail, o) {   // Drop 24.5: o {quiet: no bus
    person and company; before sign-in everything), a company switch (the company left), sign-out, an ended session and a must-change
    answer (everything); copies not opened for DC_DAYS_ days when the app starts; beyond about DC_CAP_ the least lately opened.
    No IndexedDB (private browsing, storage cleared, full or refused): every screen works exactly as before. */
-var DC_ = { db: null, p: null, off: false, gen: 0, n: 0, last: {} }, DC_FIG_ = '…', DC_DAYS_ = 7, DC_CAP_ = 20e6, DC_CHECK_MS_ = 120000, DC_WAIT_MS_ = 400;
+var DC_ = { db: null, p: null, off: false, gen: 0, n: 0, last: {} }, DC_FIG_ = '…', DC_DAYS_ = 7, DC_CAP_ = 20e6, DC_CHECK_MS_ = 120000, DC_LIVE_MS_ = 300000, DC_WAIT_MS_ = 400;
+var DC_DRAW_ = { 'parties.list': 1, 'items.list': 1 };   // lists in the server's 'draw' mode: a check is a full read, so asked only while in use
 var DC_ACTIONS_ = { 'help.guide': 1, 'help.topic': 1, 'items.get': 1, 'parties.list': 1, 'items.list': 1, 'orders.get': 1, 'cq.get': 1, 'po.get': 1, 'requests.get': 1 };   // the server's CACHE_READS_: no other call is looked up
 function dcSys() { try { return String(location.href).split(/[?#]/)[0]; } catch (e) { return ''; } }
 /** The sign-in and company now: an answer is used only when they are the same as when it was asked. */
@@ -601,18 +603,27 @@ function dcHold(el, on) {
 }
 function dcNoFocus_(ev) { try { ev.target.blur(); } catch (e) {} }
 function dcDrop(k) { if (k && !DC_.off) dcTx('readwrite', function (st) { st.delete(k); }); }
-/* While a kept list is on screen it is asked again quietly every 2 minutes, and when the tab or phone comes back after 2 minutes
-   (not while the tab is hidden). A list with a Find box redraws only its rows (the box keeps its words and caret); on other screens
+/* While a kept list is on screen it is asked again quietly, never while the tab is hidden. A stamped list every 2 minutes (a cheap
+   {same} answer). A draw list (Parties, Items: each check is a full read) every 5 minutes, and only while the person has touched the
+   page (pointer, key or touch) in the last 5 minutes: an idle shop PC makes no call; touching it again, or the tab coming back, after
+   more than 5 minutes asks once. A list with a Find box redraws only its rows (the box keeps its words and caret); on other screens
    nothing is redrawn while a box on it has focus: tried again at the next tick. dcTick(true) checks at once (tests). */
-function dcLive(page, run, at, typing) { S.dcLive = { page: page, run: run, at: at || Date.now(), typing: !!typing }; }
+function dcLive(page, run, at, typing, draw) { S.dcLive = { page: page, run: run, at: at || Date.now(), typing: !!typing, draw: !!draw }; }
 function dcTick(force) {
   var l = S.dcLive; if (!l || l.page !== S.page || !S.token) return;
-  if (force !== true && (document.hidden || Date.now() - l.at < DC_CHECK_MS_)) return;
+  var now = Date.now();
+  if (force !== true) {
+    if (document.hidden) return;
+    if (l.draw ? now - l.at < DC_LIVE_MS_ || now - DC_.touched > DC_LIVE_MS_ : now - l.at < DC_CHECK_MS_) return;
+  }
   if (!l.typing) { var a = document.activeElement; if (a && $('#app').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; }
-  l.at = Date.now(); l.run();
+  l.at = now; l.run();
 }
+DC_.touched = Date.now();
+function dcTouch_() { var was = DC_.touched; DC_.touched = Date.now(); if (DC_.touched - was > DC_LIVE_MS_) dcTick(false); }   // in use again after a while: one check
+['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, dcTouch_, { capture: true, passive: true }); });
 setInterval(function () { dcTick(false); }, 20000);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) dcTick(false); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { DC_.touched = Date.now(); dcTick(false); } });   // back on the tab counts as in use
 window.addEventListener('focus', function () { dcTick(false); });
 /** The caption of a field the server named (field.<name>, else the name in sentence case): so a message is never just "This is needed". */
 function fieldName(f) {
@@ -1535,7 +1546,7 @@ function findCall(action, p, boxId, cb) {
     }, 400);
   }
   var dcOk = typeof dcKey === 'function' && !!dcKey(action, base);   // Drop 24.5: a list the device may keep: its copy is the cold start, and it is checked while on screen
-  if (dcOk && !findNorm(q)) dcLive(page, function () { var w = findWho(); quietCall(action, base, function (d) { var n = keep(d, w); if (n && S.page === page && (!boxId || $('#' + boxId))) serve(n); }); }, c ? c.at : 0, !!boxId);
+  if (dcOk && !findNorm(q)) dcLive(page, function () { var w = findWho(); quietCall(action, base, function (d) { var n = keep(d, w); if (n && S.page === page && (!boxId || $('#' + boxId))) serve(n); }); }, c ? c.at : 0, !!boxId, !!DC_DRAW_[action]);
   if (c && findNorm(q)) { serve(c); return; }   // typing: answer from what is loaded
   if (c) {   // the screen again: drawn at once from what is kept, refreshed quietly
     serve(c);

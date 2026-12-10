@@ -127,6 +127,25 @@ check('an empty filter is the same call', isSame(m.r), m.r);
   cold(); check('…and a touch does not spoil a stamp', isSame(api('parties.list', {}, A, rt.stamp)));
   DT.SESSION_TOUCH_MS = t0; }
 
+// ---- final fix 2: the session is checked live on every call, so another person's sign-in (its session row and what it writes on their
+// user row) does not refuse my stamp; a stamp of a person whose session ended is still refused; the person's own role change still counts
+{ const mk = (n, l, roles) => { const u = ok(api('users.save', { name: n, login: l, roles }, dt), 'add ' + l); signInAs(l, u.tempPin, '135791'); return u; };
+  mk('Chitra Cache', 'chitra245@demo.in', ['SALES_EXEC']); const uD = mk('Dev Cache', 'dev245@demo.in', ['SALES_EXEC']);
+  cold(); const sx = api('parties.list', {}, A).stamp;
+  signInAs('chitra245@demo.in', '135791');   // another person signs in
+  cold(); check("another person's sign-in → my stamp is still same", isSame(api('parties.list', {}, A, sx)));
+  api('auth.signIn', { login: 'chitra245@demo.in', secret: '000000' });   // a wrong PIN by someone
+  cold(); check("another person's wrong PIN → my stamp is still same", isSame(api('parties.list', {}, A, sx)));
+  const D = signInAs('dev245@demo.in', '135791');
+  cold(); const sy = api('parties.list', {}, D).stamp; check('(D is stamped)', typeof sy === 'string');
+  ok(api('auth.signOut', { token: D }, D), 'sign out');
+  cold(); const rr = api('parties.list', {}, D, sy); check('a stamp of a person whose session ended → refused (session check)', !!(rr && !rr.ok && rr.session), rr && Object.keys(rr));
+  const D2 = signInAs('dev245@demo.in', '135791');
+  cold(); const sz = api('parties.list', {}, D2).stamp;
+  ok(api('users.save', { id: uD.id, name: 'Dev Cache', login: 'dev245@demo.in', roles: ['SALES_EXEC', 'SALES_MGR'] }, dt), 'own role change');
+  cold(); check("the person's own role change → full answer", full(api('parties.list', {}, D2, sz)));
+}
+
 // ---- another person's stamp is not mine
 cold(); const sB = api('parties.list', {}, B).stamp;
 cold(); m = reads(() => api('parties.list', {}, A, sB));
@@ -201,13 +220,13 @@ cold(); check('stamp lost → full answer', full(api('parties.list', {}, A, s9))
 cold(); check('a made-up stamp → full answer', full(api('parties.list', {}, A, 'no-such-stamp')));
 // a mark lost (the cache dropped it): unknown is changed
 cold(); const s10 = api('parties.list', {}, A).stamp;
-CacheService.getScriptCache().removeAll([Store._vk('mdm.party')]);
+CacheService.getScriptCache().removeAll([Store._vk('mdm.party'), Store._sk('mdm.party')]);   // both marks (a stamp is made on _sk)
 cold(); check('a change mark lost → full answer', full(api('parties.list', {}, A, s10)));
 
 // ---- race: a save to mdm.party while the list is being made
 {
   const spec = MASTER_ACTIONS['parties.list'], fn0 = spec.fn;
-  spec.fn = function (p, u) { const out = fn0(p, u); CacheService.getScriptCache().put(Store._vk('mdm.party'), Utilities.getUuid()); return out; };
+  spec.fn = function (p, u) { const out = fn0(p, u); CacheService.getScriptCache().putAll({ ['v:mdm.party']: Utilities.getUuid(), ['sv:mdm.party']: Utilities.getUuid() }, 21600); return out; };
   cold(); r = api('parties.list', {}, A);
   spec.fn = fn0;
   check('race: a save between the marks and the end → no stamp', full(r) && !('stamp' in r), Object.keys(r));

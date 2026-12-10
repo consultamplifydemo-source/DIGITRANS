@@ -382,7 +382,7 @@ function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the sta
     Store._sh = {}; Store._shOn = true;   // Drop 19.93: a tab found once a call
     var cacheS = CACHE_READS_[action], cacheP = cacheS ? dtCacheParams_(action, payload) : null;   // Drop 24.5: an answer the page may keep
     if (cacheP != null && cacheS.mode === 'stamp') dtCachePre_(action, cacheP, ifStamp);   // marks before any row is read
-    var warmGot = dtWarmCall_(action, !!Store._cc, Store._cc ? Store._cc.more.map(Store._vk) : null);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
+    var warmGot = dtWarmCall_(action, !!Store._cc, Store._cc ? Store._cc.more.map(Store._sk) : null);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
     if (Store._cc) { dtCacheMore_(warmGot); if (Store._cc && !Store._cc.rec && Store._learned && Store._learned.length) { try { Store.warm(Store._learned); } catch (e) {} } }   // Drop 24.5: marks first, then the rows
     var user = Auth.user(token); DT_SEES_DT_ = !!user.isDigiTrans;   // Drop 22.2
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
@@ -468,8 +468,8 @@ function dtCacheKey_(user) {
 /** The change marks of these tables, in one trip; a missing mark is made (and kept) now, before the table is read. Null when unknown. */
 function dtCacheMarks_(tables) {
   try {
-    var c = CacheService.getScriptCache(), got = tables.length ? c.getAll(tables.map(Store._vk)) || {} : {}, out = {}, put = {}, n = 0;
-    tables.forEach(function (f) { var v = got[Store._vk(f)]; if (v) out[f] = v; else { out[f] = put[Store._vk(f)] = Utilities.getUuid(); n++; } });
+    var c = CacheService.getScriptCache(), got = tables.length ? c.getAll(tables.map(Store._sk)) || {} : {}, out = {}, put = {}, n = 0;
+    tables.forEach(function (f) { var v = got[Store._sk(f)]; if (v) out[f] = v; else { out[f] = put[Store._sk(f)] = Utilities.getUuid(); n++; } });
     if (n) c.putAll(put, 21600);
     return out;
   } catch (e) { return null; }
@@ -484,12 +484,12 @@ function dtCachePre_(action, params, ifStamp) {
   Store._cc = null;
   try {
     var c = CacheService.getScriptCache(), base = DT_WARM_BASE_.filter(function (f) { return !CACHE_IGNORE_[f]; });
-    var want = ['cr:' + action, dtWarmKey_(action)].concat(ifStamp ? ['cs:' + ifStamp] : [], base.map(Store._vk));
+    var want = ['cr:' + action, dtWarmKey_(action)].concat(ifStamp ? ['cs:' + ifStamp] : [], base.map(Store._sk));
     var got = c.getAll(want) || {}, js = function (s) { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } };
     var learned = js(got['cr:' + action]) || [], warm = js(got[dtWarmKey_(action)]) || [], rec = ifStamp ? js(got['cs:' + ifStamp]) : null;
     if (rec && (rec.a !== action || rec.p !== params || !Array.isArray(rec.tables) || !rec.marks)) rec = null;
     var marks = {}, more = [], put = {}, n = 0;
-    base.forEach(function (f) { var v = got[Store._vk(f)]; if (v) marks[f] = v; else { marks[f] = put[Store._vk(f)] = Utilities.getUuid(); n++; } });
+    base.forEach(function (f) { var v = got[Store._sk(f)]; if (v) marks[f] = v; else { marks[f] = put[Store._sk(f)] = Utilities.getUuid(); n++; } });
     if (n) c.putAll(put, 21600);
     learned.concat(warm, rec ? rec.tables : []).forEach(function (f) { if (typeof f === 'string' && !(f in marks) && !CACHE_IGNORE_[f] && more.indexOf(f) < 0) more.push(f); });
     Store._cc = { on: true, action: action, params: params, marks: marks, more: more, learned: learned, rec: rec, unsafe: false };
@@ -501,7 +501,7 @@ function dtCacheMore_(got) {
   if (!got) { cc.unsafe = true; return; }   // the trip failed: no stamp this time, and nobody's marks replaced
   try {
     var put = {}, n = 0;
-    cc.more.forEach(function (f) { var v = got && got[Store._vk(f)]; if (v) cc.marks[f] = v; else { cc.marks[f] = put[Store._vk(f)] = Utilities.getUuid(); n++; } });
+    cc.more.forEach(function (f) { var v = got && got[Store._sk(f)]; if (v) cc.marks[f] = v; else { cc.marks[f] = put[Store._sk(f)] = Utilities.getUuid(); n++; } });
     if (n) CacheService.getScriptCache().putAll(put, 21600);
   } catch (e) { cc.unsafe = true; }
 }
@@ -546,8 +546,8 @@ function dtCacheStamp_(user, tables, marksBefore) {
     if (grow.length) put['cr:' + cc.action] = JSON.stringify(cc.learned.concat(grow));
     var good = !cc.unsafe && !Object.keys(Store._dirty).some(function (f) { return !CACHE_IGNORE_[f]; }) && tables.every(function (f) { return !!marksBefore[f]; });
     if (good) {
-      var now = dtCacheNow_(), got = c.getAll(tables.map(Store._vk)) || {};
-      good = tables.every(function (f) { return got[Store._vk(f)] === marksBefore[f]; });
+      var now = dtCacheNow_(), got = c.getAll(tables.map(Store._sk)) || {};
+      good = tables.every(function (f) { return got[Store._sk(f)] === marksBefore[f]; });
       if (good) {
         var at = now.getTime(), ends = dtCacheEnds_(user, now), marks = {};
         tables.forEach(function (f) { marks[f] = marksBefore[f]; });
