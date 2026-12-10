@@ -605,7 +605,6 @@ function apiCompany_(p, user) {
   COMPANY_FIELDS.forEach(function (f) { out[f] = f === 'pan' ? (c.pan_last4 ? '******' + c.pan_last4 : '') : c[f]; });
   out.states = Store.all('mdm.gst_state').map(function (s) { return { code: s.code, name: s.name }; });
   out.constitutions = Config.table('mdm.company').cols.filter(function (x) { return x.n === 'constitution'; })[0].ch.split(',');
-  out.export_under_lut = String(Config.setting(user.companyId, 'export.under_lut', 'no')) === 'yes' ? 'yes' : 'no';
   out.tab = dtTabOut_(user.companyId);
   return out;
 }
@@ -616,13 +615,8 @@ function apiCompanySave_(p, user) {
   else if (ch.pan && String(ch.pan).indexOf('******') === 0) delete ch.pan;
   else if (ch.pan) throw new DtError('invalid', 'invalid', [{ field: 'pan', code: 'format', message: 'PAN looks like ABCDE1234F' }]);
   if (ch.pin_code && !/^\d{6}$/.test(String(ch.pin_code))) throw new DtError('invalid', 'invalid', [{ field: 'pin_code', code: 'format', message: '6 digits' }]);
-  var lut = Store.find('cfg.settings', function (x) { return x.company_id === user.companyId && x.key === 'export.under_lut'; })[0];
-  var wantLut = p.export_under_lut === 'yes' ? 'yes' : p.export_under_lut === 'no' ? 'no' : null;
   Tx.run('company_save', user, function (tx) {
     tx.update('mdm.company', user.companyId, ch, p.version);
-    // exports under a Letter of Undertaking (LUT) are billed without IGST
-    if (wantLut && lut && lut.value !== wantLut) tx.update('cfg.settings', lut.id, { value: wantLut });
-    else if (wantLut && !lut) tx.insert('cfg.settings', { key: 'export.under_lut', value: wantLut, module: 'C2', locked_by_digitrans: false });
   });
   return apiCompany_({}, user);
 }

@@ -2961,31 +2961,6 @@
    ]
   },
   {
-   "table": "purchase.batch_recall_line",
-   "label": "Batch recall customer",
-   "module": "X1",
-   "keep": [
-    "id",
-    "company_id",
-    "batch_recall_id",
-    "customer_party_id",
-    "qty",
-    "delivery_nos",
-    "contacted",
-    "contacted_by",
-    "contacted_at",
-    "note",
-    "version",
-    "created_by",
-    "created_at",
-    "updated_by",
-    "updated_at",
-    "deleted_at",
-    "tx_id"
-   ],
-   "drop": []
-  },
-  {
    "table": "purchase.inventory_adjustment",
    "label": "Stock adjustment",
    "module": "X1",

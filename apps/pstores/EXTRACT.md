@@ -2,7 +2,7 @@
 
 For review. Source: the DigiTrans dictionary dd-3.04 (362 tables). Every table and column name is exactly as in dd-3.04. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 151 tables and 3182 columns. **Columns dropped from kept tables:** 54. **Tables left out:** 211.
+**In the extract:** 150 tables and 3165 columns. **Columns dropped from kept tables:** 54. **Tables left out:** 212.
 
 Modules: CORE, C1, C2, C4, C5, C12, X1, X9, JOB, SER, EXP, WMS, QC.
 
@@ -170,7 +170,6 @@ A column is dropped when it points to a table that is not in the app, or when it
 | purchase.physical_count_line | Stock count line | X1 | 31 |
 | purchase.pick_list | Pick list | X1 | 22 |
 | purchase.pick_list_line | Pick list line | X1 | 28 |
-| purchase.batch_recall_line | Batch recall customer | X1 | 17 |
 | purchase.inventory_adjustment | Stock adjustment | X1 | 25 |
 | purchase.inventory_adjustment_line | Stock adjustment line | X1 | 24 |
 | purchase.vendor_score | Vendor score | C4 | 21 |
@@ -229,14 +228,14 @@ A column is dropped when it points to a table that is not in the app, or when it
 | ops.warehouse_move | Warehouse movement | WMS | 21 |
 | ops.warehouse_bill | Warehouse bill | WMS | 13 |
 
-## Tables left out (211)
+## Tables left out (212)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).
 
 - **fin:** asset_check, asset_check_line, asset_source, asset_txn, audit_engagement, audit_note, audit_query, audit_reply, balance_confirmation, bank_line, bank_match, bank_recon, bank_statement, borrowing, borrowing_due, borrowing_txn, budget, budget_exception, budget_line, budget_transfer, consol_adjustment, consol_entity, depreciation_line, depreciation_run, expense_claim, expense_claim_line, gst_amendment, gst_challan, ic_note, ic_settlement, investment, investment_txn, it_block_year, pdc, prior_balance, provision_run, receipt, refund_voucher, tds_credit
 - **hr:** asset_issue, attendance, attendance_request, award, award_campaign, candidate, candidate_message, candidate_stage_log, document, employee_account, exit_clearance, external_interviewer, facility_subscription, feedback, interview, leave_ledger, leave_request, nominee, offer, onboarding_task, overtime_record, payroll_run, payslip, position_history, profile_change, recovery_instalment, requisition, review, review_cycle, review_line, roster, salary_structure, separation, statutory_filing, survey, survey_answer, tax_declaration, training_attendee, training_program, training_session, workforce_plan, workforce_plan_line
 - **mdm:** asset, asset_class, credit_group, customer, decision_right, designation_kra, employee, exchange_rate, holiday_calendar, it_block, leave_type, licence, licence_event, message_template, onboarding_item, position, price_list, price_list_item, salary_component, scheme, shift, statutory_rate, work_rule, work_site
 - **ops:** appointment, appt_service, batch_record, beat, beat_visit, bom, bom_line, bookable_unit, booking, class_attendance, client_site, collection_note, collection_point, collection_round, course, course_batch, crop_cycle, cycle_entry, deployment, deployment_bill, dining_table, donation, enrolment, event, event_bill, event_cost, formula, formula_line, franchise, franchise_report, fund, kitchen_order, kitchen_order_line, lease, lease_bill, listing, maintenance, member, member_plan, milestone, mkp_settlement, online_order, patient, patient_visit, plot, points_ledger, policy, project_deal, project_rate, property, provider, recipe, recipe_line, rental, rental_bill, rental_item, rental_line, service_job, service_part, ticket, ticket_note, timesheet, trip, trip_expense, vehicle, weighing, wo_line, wo_output, work_order
-- **purchase:** bill_of_entry
+- **purchase:** batch_recall_line, bill_of_entry
 - **rpt:** monthly_fact, saved_view
 - **sales:** commission_line, commission_plan, commission_run, contract, contract_bill, contract_line, credit_note, credit_note_line, crm_activity, delivery, delivery_line, invoice, invoice_line, lead, package, package_line, pos_bill, pos_session, quotation, quotation_line, return_disposition, sales_order, sales_target, so_line
 - **wf:** announcement, announcement_read, conversation, conversation_member, message, project, record_doc, record_version, task, task_note

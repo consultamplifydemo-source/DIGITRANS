@@ -213,11 +213,12 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   }
   var ttHave = {}; tab('mdm', 'transaction_type').rows.forEach(function (t) { ttHave[t.code] = t; });
   var newTt = PS_APPROVALS_.filter(function (a) { return !ttHave[a.type.code]; });
-  add('mdm', 'transaction_type', newTt.map(function (a) { return a.type; }));
+  var ttRows = newTt.map(function (a) { return Object.assign({}, a.type); });   // copies: the ids dtSetupInsert_ adds stay off PS_APPROVALS_
+  add('mdm', 'transaction_type', ttRows);
   add('mdm', 'authority_rule', [].concat.apply([], newTt.map(function (a) {
-    return (a.tiers || []).map(function (x) { return { transaction_type_id: a.type.id, authority_level: x[0], limit_value: x[1], valid_from: fyNow ? fyNow.start_date : new Date(), approved_by: ctx.userId || '' }; });
+    var tt = ttRows[newTt.indexOf(a)];
+    return (a.tiers || []).map(function (x) { return { transaction_type_id: tt.id, authority_level: x[0], limit_value: x[1], valid_from: fyNow ? fyNow.start_date : new Date(), approved_by: ctx.userId || '' }; });
   })));
-  newTt.forEach(function (a) { delete a.type.id; });   // PS_APPROVALS_ is shared by later runs in the same execution
   var tds = {}; tab('mdm', 'tax_code').rows.forEach(function (t) { if (t.kind === 'tds') tds[t.name] = true; });
   add('mdm', 'tax_code', TDS_CODES_.filter(function (t) { return !tds[t[1]] && t[7] !== '194A'; }).map(function (t) {   // 194A (interest on loans) belongs to the loans of the Accounts app
     return { name: t[1], kind: 'tds', section: t[0], old_section: t[7], rate: t[3], payee_kind: t[2], threshold_single: t[4] === null ? '' : t[4], threshold_annual: t[5] === null ? '' : t[5], threshold_mode: t[6], valid_from: new Date(2025, 3, 1) };
@@ -336,7 +337,7 @@ var PS_SETTINGS_ = [
   ['parties.expiry_exception_levels', 'L1,L2', 'CORE'], ['parties.strict_ids', 'yes', 'CORE'], ['parties.verify_checklist', 'yes', 'CORE'], ['parties.read_documents', 'yes', 'CORE'],
   ['pdf.footer', 'none', 'CORE'], ['pdf.show_bank', 'yes', 'CORE'], ['pdf.terms_purchase', 'none', 'CORE'],
   // GST and TDS
-  ['export.under_lut', 'no', 'C2'], ['tds.enabled', 'no', 'C2'], ['gst.itc_2b_only', 'yes', 'C2'], ['gst.eway_limit', '50000', 'C2'], ['gst.rule37', 'yes', 'C2'], ['gst.reverse_on_loss', 'yes', 'C2'],
+  ['tds.enabled', 'no', 'C2'], ['gst.itc_2b_only', 'yes', 'C2'], ['gst.eway_limit', '50000', 'C2'], ['gst.rule37', 'yes', 'C2'], ['gst.reverse_on_loss', 'yes', 'C2'],
   ['gst.loss_reasons', 'damaged,expired,lost,theft,write_off,sample,count_correction', 'C2'],
   // purchase
   ['purchase.quotes_above', '50000', 'C4'], ['purchase.min_quotes', '3', 'C4'], ['purchase.rate_tolerance_pct', '0.5', 'C4'], ['purchase.rate_tolerance_amount', '1', 'C4'],

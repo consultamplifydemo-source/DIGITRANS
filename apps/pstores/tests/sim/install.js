@@ -41,9 +41,24 @@ check('every module is on', sw.length === 13 && sw.every(s => dtBool_(s.is_on)),
 check('settings seeded', Store.all('cfg.settings').length > 50, Store.all('cfg.settings').length);
 const offPage = Store.all('cfg.settings').map(x => x.key).filter(k => !SETTING_SPEC[k] && !SETTING_HIDDEN_.test(k));
 check('every setting seeded is on the Settings page or hidden', offPage.length === 0, offPage);
-const otherDept = Store.all('cfg.settings').map(x => x.key).filter(k => /^(pay|leave|att|rec|exit|review|pos|book|sla|quote|crm|sales|receipts|cheque|claim|budget|loan|invest|fx|audit|tcs|returns|prod|mrp|product)\./.test(k));
+const otherDept = Store.all('cfg.settings').map(x => x.key).filter(k => /^(export|pay|leave|att|rec|exit|review|pos|book|sla|quote|crm|sales|receipts|cheque|claim|budget|loan|invest|fx|audit|tcs|returns|prod|mrp|product)\./.test(k));
 check('no setting of a department this app leaves out', otherDept.length === 0, otherDept);
 check('a chart of accounts', Store.all('mdm.ledger').length > 30, Store.all('mdm.ledger').length);
+
+// ---- a kept table whose tab is missing fails loudly (only tables this app leaves out are skipped)
+{
+  const cfgSS = Object.values(G.files).find(f => f.name === 'pstores_config').ss, mdm = Config.ssFor('mdm.ledger');
+  const noLedger = { getSheetByName: n => n === 'ledger' ? null : mdm.getSheetByName(n) };
+  const book = schema => schema === 'cfg' ? cfgSS : schema === 'mdm' ? noLedger : Config.ssFor(schema + '.' + tables.find(t => t.schema === schema).table);
+  const colsBy = {}; cols.forEach(c => (colsBy[c.schema + '.' + c.table] = colsBy[c.schema + '.' + c.table] || []).push(c));
+  const src = tab => dtReadTab_(cfgSS.getSheetByName('dd_' + tab)).rows;
+  let threw = null; try { dtUpgrade_(book, colsBy, {}, src, [], { dropped: {} }); } catch (e) { threw = e; }
+  check('a kept table with its tab missing stops the seed', !!threw, 'no error');
+  let clean = null; try { dtUpgrade_(s => s === 'mdm' ? mdm : book(s), colsBy, {}, src, [], { dropped: {} }); } catch (e) { clean = e; }
+  check('the same call with the tab there goes through (so the error above is the missing tab)', !clean, clean && clean.message);
+  console.log('  (the error: ' + (threw && threw.message) + ')');
+  check('a left-out table is skipped quietly', dtSeedLeftOut_('purchase.bill_of_entry') && !dtSeedLeftOut_('mdm.ledger'));
+}
 
 // ---- the DigiTrans account
 let r = api('auth.signIn', { login: 'digitrans.admin', secret: '246810' });

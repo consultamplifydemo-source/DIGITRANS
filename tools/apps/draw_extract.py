@@ -2,7 +2,8 @@
 
 Run in apps/<code>/tools/dictionary:   python <repo>/tools/apps/draw_extract.py [source/dd-3.04.json]
 
-Reads source/app.json (code, name, modules), source/tables.txt (one schema.table a line; a line `schema.*` takes the
+Reads source/app.json (code, name, modules, and optionally exclude: tables never taken, even when the purchase schema
+would add them), source/tables.txt (one schema.table a line; a line `schema.*` takes the
 whole schema) and the full dictionary. A table's columns are kept except where a column points to a table that is not
 kept, or belongs to a module that is not kept. Standard columns are always kept. Writes source/extract.json and
 ../../EXTRACT.md. Names are never changed.
@@ -43,6 +44,11 @@ for t, r in tabs.items():
     if t.startswith('purchase.') and r['module'] in MODS:
         keep.append(t)
 keep = [t for i, t in enumerate(keep) if t not in keep[:i]]
+EXCLUDE = app.get('exclude', [])
+bad = [t for t in EXCLUDE if t not in tabs]
+if bad:
+    sys.exit('Excluded but not in the dictionary: ' + ', '.join(bad))
+keep = [t for t in keep if t not in EXCLUDE]
 bad = [t for t in keep if t not in tabs]
 if bad:
     sys.exit('Not in the dictionary: ' + ', '.join(bad))

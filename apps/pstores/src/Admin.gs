@@ -158,7 +158,6 @@ var SETTING_SPEC = {
   'pdf.footer': { group: 'documents', kind: 'text', label: 'A line at the foot of every PDF document; none = no line' },
   'pdf.show_bank': { group: 'documents', kind: 'choice', choices: ['yes', 'no'], label: 'Print the bank for receipts on orders, proforma and tax invoices' },
   'pdf.terms_purchase': { group: 'documents', kind: 'text', label: 'Terms printed on purchase orders; none = no terms' },
-  'export.under_lut': { group: 'sales', kind: 'choice', choices: ['no', 'yes'], label: 'Exports under a Letter of Undertaking (no IGST)' },
   'purchase.top_tier_recommend': { group: 'purchase', kind: 'choice', choices: ['no', 'yes'], label: 'Above the last approval tier, the General Manager recommends before the owner decides' },
   'purchase.receive_own_order': { group: 'receiving', kind: 'choice', choices: ['no', 'yes'], label: 'The person who raised a purchase order may receive its goods (for a small firm with one person buying and receiving; logged on the receipt)' },   // Drop 19.31
   'purchase.inspection_by': { group: 'receiving', kind: 'choice', choices: ['inspector', 'receiver'], label: 'Who fills the receiving checklist' },
