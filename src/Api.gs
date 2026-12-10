@@ -132,7 +132,7 @@ var TILES = [
   { a: 'counts', any: ['purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], mod: 'X1', g: 'stores', page: 'counts' },
   { a: 'picks', any: ['purchase.pick_list.create', 'purchase.pick_list.edit'], mod: 'X1', g: 'stores', page: 'picks' },
   { a: 'labels', p: 'mdm.location.label', mod: 'X1', g: 'stores', page: 'labels' },
-  { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'storesDash', dept: 'stores', test: function (u) { return u.can('purchase.stock_balance.report') || (typeof dtDashTile_ === 'function' && dtDashTile_('stores')(u)); } },   // Drop 25: opens the new dashboard page (dept stores) once Task 5 builds it
+  { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'dash', dept: 'stores', test: function (u) { return u.can('purchase.stock_balance.report') || (typeof dtDashTile_ === 'function' && dtDashTile_('stores')(u)); } },   // Drop 25: opens the dashboard page (dept stores); Stock value and the 30-day chart open the old Stores dashboard
   // Drop 25: department dashboards; a tile shows when the person has one allowed widget there; the page reads the tile's dept
   { a: 'dash_sales', mod: 'C3', g: 'sales', page: 'dash', dept: 'sales', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('sales')(u); } },
   { a: 'dash_purchase', mod: 'C4', g: 'purchase', page: 'dash', dept: 'purchase', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('purchase')(u); } },

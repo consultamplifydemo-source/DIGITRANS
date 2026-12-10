@@ -47,6 +47,9 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   await as('suresh@demo.in');
   await tile('Stores dashboard');
+  // Drop 25: the tile opens the stores dashboard page (cards); its Stock value card opens the full Stores dashboard
+  expect('the Stores dashboard tile opens the dashboard page with Stock value', !!(await p.$('.dcard[data-w="st_value"]')));
+  await p.click('.dcard[data-w="st_value"] .dopen'); await wait(1000);
   const t1 = await text();
   expect('the dashboard shows stock ₹9,000, Clove short, the trend and the charts', t1.includes('₹9,000') && t1.includes('Clove') && t1.includes('last 30 days') && t1.includes('Top 10 by value') && await p.$('main svg') !== null);
   expect('the dashboard fits a phone', await fits());
