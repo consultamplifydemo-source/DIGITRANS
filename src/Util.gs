@@ -144,4 +144,4 @@ function dtRoleOn_(role) { return !role.status || role.status === 'active'; }
 
 /** Let go of the save lock only once this run's sheet writes are sent. Apps Script holds writes back until a flush or the end of the run,
  * and releasing a lock does not send them, so the next save could read a sheet without them and write over them (Drop 23.10). */
-function dtUnlock_(lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+function dtUnlock_(lock) { try { SpreadsheetApp.flush(); if (typeof Store !== 'undefined') Store.renew(); } finally { lock.releaseLock(); } }   // Drop 24.5: marks renewed once the writes are sent

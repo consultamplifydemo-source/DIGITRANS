@@ -206,12 +206,25 @@ var Store = {
       .filter(function (r) { if (!r.id) return false; k[r.id] = r; var v = Store._vis(full); return !r.deleted_at && (!v || v(r)); });
   },
   forget: function (full) {
+    Store._dirty[full] = true;   // Drop 24.5: renewed again once the writes are sent (Store.renew after a flush)
     if (Store._old) delete Store._old[full]; delete Store._memo[full]; delete Store._known[full]; delete Store._byId[full]; delete Store._raw[full];
     Object.keys(Store._meta).forEach(function (k) { if (k === full || k.indexOf(full + '|') === 0) delete Store._meta[k]; });
     // one cache trip: the cached copy is void (count 0) and the table gets a new change mark (Drop 19.93, see Tx.run)
     var m = {}; m[Store._tk(full) + ':n'] = '0'; m[Store._vk(full)] = Utilities.getUuid();
     try { CacheService.getScriptCache().putAll(m, 21600); } catch (e) { try { CacheService.getScriptCache().removeAll([Store._tk(full) + ':n', Store._vk(full)]); } catch (e2) {} }   // no mark: a save reads the tab again
     if ((full === 'cfg.ui_text' || full === 'cfg.ui_action') && typeof dtUiHashKey_ === 'function') { try { CacheService.getScriptCache().removeAll(['en', 'hi', 'ml'].map(dtUiHashKey_)); } catch (e) {} }
+  },
+  /**
+   * Drop 24.5: tables forgotten in this run whose writes may not be sent yet. Apps Script holds sheet writes until a flush, so another
+   * execution reading between forget and the flush gets the new mark with the old rows (and may cache them). After every flush
+   * (dtUnlock_, the end of api() and of setupAll) their marks are renewed once more and their cached copies voided, in one trip.
+   */
+  _dirty: {},
+  renew: function () {
+    var ks = Object.keys(Store._dirty); if (!ks.length) return;
+    Store._dirty = {};
+    var m = {}; ks.forEach(function (f) { m[Store._tk(f) + ':n'] = '0'; m[Store._vk(f)] = Utilities.getUuid(); });
+    try { CacheService.getScriptCache().putAll(m, 21600); } catch (e) { try { CacheService.getScriptCache().removeAll(Object.keys(m)); } catch (e2) {} }   // no mark: unknown counts as changed
   },
   /** The change mark of a table: a new value each time the table is written. A read that saw a mark can tell later whether the tab changed. */
   _vk: function (full) { return 'v:' + full; },

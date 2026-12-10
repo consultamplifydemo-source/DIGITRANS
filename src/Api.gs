@@ -399,7 +399,9 @@ function api(action, payload, token) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: dtJsonSafe_(e.errors.length ? e.errors : [{ code: e.code, message: e.message }]) };
     console.error(e && e.stack || e);
     return { ok: false, errors: [{ code: 'server', message: 'Something went wrong: ' + (e && e.message) }] };
-  } finally { DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
+  } finally {
+    if (Object.keys(Store._dirty).length) { try { SpreadsheetApp.flush(); Store.renew(); } catch (e) {} }   // Drop 24.5: a write outside a save lock, sent and its marks renewed
+    DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
 }
 
 /** Lists and screens that can show archived records when asked (payload.archived). */

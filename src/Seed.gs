@@ -197,10 +197,9 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
  */
 function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   function tab(schema, name) { return dtReadTab_(book(schema).getSheetByName(name)); }
-  // writes here go straight to the tab, so the app's cached copy of that tab is dropped (it would otherwise be served for up to 6 hours)
-  function forget(full) { try { Store.forget(full); } catch (e) {} }
-  function add(schema, name, rows) { if (rows.length) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); forget(schema + '.' + name); } }
-  function upd(schema, name, row, changes) { dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); forget(schema + '.' + name); }
+  // writes here go straight to the tab; dtSetupInsert_ and dtSetupUpdate_ drop the cached copy and renew the change mark (Drop 24.5)
+  function add(schema, name, rows) { if (rows.length) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); } }   // dtSetupInsert_ renews the mark (Drop 24.5)
+  function upd(schema, name, row, changes) { dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); }   // dtSetupUpdate_ renews the mark (Drop 24.5)
 
   // 1. GST place of supply for exports
   if (!tab('mdm', 'gst_state').rows.some(function (x) { return String(x.code) === '96'; })) add('mdm', 'gst_state', [{ code: '96', name: 'Foreign country', is_union_territory: false }]);

@@ -15,6 +15,7 @@ function repairShiftedRows(sheetFor) {
     if (n) { log.push('Rows put back in their columns: ' + full + ' (' + n + ')'); if (!sheetFor) Store.forget(full); }
   });
   try { Cache_.drop('dd' + DT.DD_VERSION); } catch (e) {}
+  if (!sheetFor) { try { SpreadsheetApp.flush(); Store.renew(); } catch (e) {} }   // Drop 24.5: run alone, the marks are renewed once the rows are sent (setupAll does it for its own run)
   Logger.log(log.length ? log.join('\n') : 'No shifted rows found');
   return log;
 }

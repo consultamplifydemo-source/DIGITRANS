@@ -21,7 +21,12 @@ var DT_MIGRATIONS = {
 };
 var DT_NEW_COLUMN_DEFAULTS = { country_code: 'IN', has_whatsapp: false, tax_inclusive: false };
 
+/** Drop 24.5: set-up writes outside any save lock: once they are sent (flush, also when a run stops at the time limit), the marks of the
+ *  tables they wrote are renewed again, so a list read while they were held back is not taken as up to date. */
 function setupAll() {
+  try { return dtSetupAllRun_(); } finally { try { SpreadsheetApp.flush(); Store.renew(); } catch (e) {} }
+}
+function dtSetupAllRun_() {
   var t0 = Date.now();
   var log = [];
   var root = dtFolder_(dtRootPath_(), false);

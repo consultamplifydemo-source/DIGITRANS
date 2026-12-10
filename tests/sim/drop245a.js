@@ -52,7 +52,43 @@ if (dt) {
   check('reads recorded: year files', has(reads(), 'wf.audit_log'), reads());
 }
 
+// --- (a) a save's marks are renewed again after its writes are sent (flush): a reader between apply and the flush sees the old rows
+// with the mark the immediate forget gave; once the save is done the mark must differ from that one and the cached copy be void.
+if (dt) {
+  const { party } = require('./lib.js');
+  const cache = CacheService.getScriptCache(), full = 'mdm.party', vk = Store._vk(full), tkn = Store._tk(full) + ':n';
+  const old = JSON.parse(JSON.stringify(Store.all(full, true))), ev = global.__ev = [], origFlush = SpreadsheetApp.flush; let seen = null, gap = false, wrote = false;
+  const origApply = Store.apply; Store.apply = function (t) { if (t === full) wrote = true; return origApply.apply(this, arguments); };
+  SpreadsheetApp.flush = function () {   // just before the writes are sent: another execution reads the old rows with the mark just set, and caches them
+    if (wrote && !seen) { gap = true; seen = cache.get(vk); Cache_.put(Store._tk(full), old); ev.push('reader'); }
+    return origFlush.apply(this, arguments);
+  };
+  let r; try { r = api('parties.save', party({ name: 'Mark Gap Traders', phone: '9847024501' }), dt); } finally { Store.apply = origApply; SpreadsheetApp.flush = origFlush; global.__ev = null; }
+  check('(a) the save went through', r && r.ok, r);
+  check('(a) the reader came before the flush', gap && seen, { gap, seen });
+  check('(a) after the save the mark differs from what the reader saw', !!cache.get(vk) && cache.get(vk) !== seen, [seen, cache.get(vk)]);
+  const cc = Cache_.get(Store._tk(full));   // void, or cached again after the flush (then with the new party)
+  check('(a) the copy the reader cached is void (or read again after the flush)', cc === null || cc.some(x => x.name === 'Mark Gap Traders'), cache.get(tkn));
+  check('(a) nothing left to renew', typeof Store._dirty === 'object' && Object.keys(Store._dirty).length === 0, Store._dirty);
+}
+
+// --- (b) a set-up write (outside any save lock) is sent before its mark is renewed for good: setupAll ends with a flush, then the renewal
+if (dt) {
+  const g = Store.find('mdm.gst_state', x => String(x.code) === '96')[0];
+  if (g) Store.apply('mdm.gst_state', [], [{ id: g.id, row: Object.assign({}, g, { code: '96x', deleted_at: new Date() }) }]);   // upgrade step 1 adds it again
+  const ev = global.__ev = [], cache = CacheService.getScriptCache(), origRenew = Store.renew;
+  if (typeof origRenew === 'function') Store.renew = function () { ev.push('renew:' + Object.keys(Store._dirty).sort().join(',')); return origRenew.apply(this, arguments); };
+  let before = null; const vk = Store._vk('mdm.gst_state'), origForget = Store.forget;
+  Store.forget = function (t) { if (t === 'mdm.gst_state') { ev.push('forget:' + t); before = cache.get(vk); } return origForget.apply(this, arguments); };
+  try { setupAll(); } finally { Store.forget = origForget; if (origRenew) Store.renew = origRenew; global.__ev = null; }
+  const fi = ev.lastIndexOf('forget:mdm.gst_state'), after = ev.slice(fi + 1), fl = after.indexOf('flush'), rn = after.findIndex(e => /^renew:/.test(e) && e.split(/[:,]/).indexOf('mdm.gst_state') >= 0);
+  check('(b) set-up wrote mdm.gst_state again', fi >= 0 && Store.find('mdm.gst_state', x => String(x.code) === '96').length === 1, ev.slice(0, 20));
+  check('(b) a flush after the set-up write, then its mark renewed', fl >= 0 && rn > fl, after.slice(0, 12));
+}
+
 // --- writes renew marks: a static scan of src/*.gs
+// The guard is textual: a function passes when its text calls Store.forget anywhere, for any table, before or after the write; it does not
+// prove the right table is forgotten, only that nobody writes a tab without thinking of the marks.
 // Every function (a top-level function, or a method of a top-level object) that calls a write on a sheet must also call Store.forget,
 // unless listed here with the reason.
 const ALLOW = {
@@ -60,17 +96,23 @@ const ALLOW = {
   'Store._applyYears': 'helper of Store.apply, which forgets the table',
   'Archive._remove': 'helper of Archive._move, which forgets each table it moves',
   'Archive._header': 'writes the header row of an archive tab only (no rows a list reads)',
-  'Archive.sheet': 'makes an archive file and writes its row in the config files tab (cfg files is read through Config.files and its own cache key, dropped here)',
   'Cache_.put': 'the script cache, not a sheet',
   'Cache_.drop': 'the script cache, not a sheet',
   'dtUnlock_': 'releases the lock, writes nothing',
+  'dtSetupAllRun_': 'renames the dictionary source tabs to dd_* and deletes the empty Sheet1 of new files; its data writes go through dtEnsureTab_ and dtSetupInsert_, which forget, and setupAll renews the marks after its flush',
   'dtSyncDictionary_': 'writes the dd_* catalogue tabs of the config file (the dictionary itself, read by Config.dd under a key with the dictionary version), no data tab',
   'dtEmpty_': 'works on files handed to it: the copy\'s own files (a copy has its own script and cache), or ours from reset.run, which forgets every table right after',
   'dtSealedOut_': 'only on the copy\'s own files (apiCopyFinish_): another script and another cache',
   'apiCopyFinish_': 'writes the copy\'s own files tab: another script and another cache',
   'dtCopyRecords_': 'only on the copy\'s own files: another script and another cache'
 };
-const WRITES = Object.assign(Object.create(null), { setValues: 1, setValue: 1, appendRow: 1, deleteRow: 1, deleteRows: 1, clear: 1, clearContent: 1, clearContents: 1 });
+const WRITES = Object.assign(Object.create(null), { setValues: 1, setValue: 1, appendRow: 1, deleteRow: 1, deleteRows: 1, clear: 1, clearContent: 1, clearContents: 1,
+  setFormula: 1, setFormulas: 1, setRichTextValue: 1, setRichTextValues: 1, deleteSheet: 1, insertSheet: 1, insertRows: 1, insertRowsAfter: 1, insertRowsBefore: 1,
+  insertRowAfter: 1, insertRowBefore: 1, deleteColumns: 1, deleteColumn: 1 });
+// verbs arrays and Drive files share: counted only on something that reads as a sheet or range (not DriveApp, a file or a folder)
+const SHEET_ONLY = Object.assign(Object.create(null), { sort: 1, copyTo: 1, moveTo: 1, setName: 1 });
+const sheetish = o => (o.type === 'CallExpression' && o.callee.type === 'MemberExpression' && /^(getRange|getDataRange|getSheetByName|getActiveSheet|insertSheet|getSheets)$/.test(o.callee.property.name || '')) ||
+  (o.type === 'Identifier' && /^(sh|sheet|ysh|dest|ft|cs|cv|rng|range|tab)$/.test(o.name));
 const SRC = path.join(__dirname, '../../src');
 const offenders = [], seen = {};
 fs.readdirSync(SRC).filter(f => /\.gs$/.test(f)).forEach(file => {
@@ -82,7 +124,7 @@ fs.readdirSync(SRC).filter(f => /\.gs$/.test(f)).forEach(file => {
   (function walk(node, unit, hint) {
     if (!node || typeof node.type !== 'string') return;
     if (!unit && /Function/.test(node.type)) unit = { name: node.id ? node.id.name : (hint || 'line ' + (code.slice(0, node.start).split('\n').length)), node: node };
-    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && WRITES[node.callee.property.name]) {
+    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && (WRITES[node.callee.property.name] || (SHEET_ONLY[node.callee.property.name] && sheetish(node.callee.object)))) {
       const name = unit ? unit.name : 'top level, line ' + code.slice(0, node.start).split('\n').length, key = file + ' ' + name;
       if (!seen[key]) { seen[key] = true; const body = unit ? src(unit.node) : ''; if (!/Store\.forget\(/.test(body) && !ALLOW[name]) offenders.push(key + ' (' + node.callee.property.name + ')'); }
     }
