@@ -3,6 +3,6 @@
   "private": true,
   "description": "DigiTrans Purchase & Stores app",
   "scripts": {
-    "test": "node tests/sim/pstores.js && node tests/sim/leftout.js && node tests/sim/loadorder.js && node tests/sim/calls.js && node tests/sim/install.js"
+    "test": "node tests/sim/pstores.js && node tests/sim/leftout.js && node tests/sim/loadorder.js && node tests/sim/calls.js && node tests/sim/install.js && node tests/sim/pageactions.js && node tests/sim/help.js && node tests/sim/helpaudit.js && node tests/sim/helpfull.js && node tests/sim/helpflow.js && node tests/sim/captions.js && node tests/sim/caps.js"
   }
 }

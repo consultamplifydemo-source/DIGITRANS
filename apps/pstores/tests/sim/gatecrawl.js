@@ -28,14 +28,14 @@ const MODE = process.argv[2] || 'pass2';
   if (!tok) { await p.evaluate(t => { S.token = t; }, dt); await p.evaluate(() => loadMe && loadMe()); }
   await p.waitForTimeout(800);
   const tiles = await p.evaluate(() => (S.me.tiles || []).map(t => ({ a: t.a, page: t.page })));
-  // what counts as a saving button: from pass 1
-  const saving = JSON.parse(fs.readFileSync('/home/claude/work/gateaudit/pass1.json', 'utf8')).map(r => r.fn);
+  // what counts as a saving button: the page's own change gate (GATE_RX), so no list from pass 1 is needed (Purchase & Stores app)
+  const saving = null;
   const snap = async (where) => p.evaluate(({ saving, where }) => {
     const out = [];
     const editable = sc => !!sc.querySelector('input:not([type=hidden]):not([disabled]):not([readonly]):not([type=search]), select:not([disabled]), textarea:not([disabled]), [role=switch]:not([disabled]), button[aria-pressed]:not([disabled])');
     document.querySelectorAll('main button.btn, .sheet button.btn').forEach(b => {
       const on = b.getAttribute('onclick') || '', fn = (on.match(/^\s*([A-Za-z_$][\w$]*)\s*\(/) || [])[1];
-      if (!fn || saving.indexOf(fn) < 0 || b.disabled || b.offsetParent === null) return;
+      if (!fn || !GATE_RX.test(on) || b.disabled || b.offsetParent === null) return;
       const sc = b.closest('.card') && editable(b.closest('.card')) ? b.closest('.card') : (b.closest('.sheet') || b.closest('main'));
       if (!editable(sc)) return;                                         // a decision on a shown document: nothing to change first
       out.push({ where, fn, text: b.textContent.trim().replace(/^\w+(?=[A-Z])/, '').slice(0, 40), gated: b.classList.contains('gated') });
@@ -62,6 +62,6 @@ const MODE = process.argv[2] || 'pass2';
   console.log('pages visited:', tiles.length, '| page errors:', errors.length ? errors.slice(0, 5) : 'none');
   console.log('ACTIVE WITHOUT A CHANGE:', found.length);
   found.forEach(x => console.log('  ' + x.where.padEnd(44) + x.fn.padEnd(20) + x.text));
-  fs.writeFileSync('/home/claude/work/gateaudit/pass2.json', JSON.stringify(found, null, 1));
+  if (process.env.GATE_OUT) fs.writeFileSync(process.env.GATE_OUT, JSON.stringify(found, null, 1));
   await b.close(); process.exit(0);
 })();
