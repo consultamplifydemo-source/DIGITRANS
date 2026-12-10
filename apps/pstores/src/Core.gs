@@ -393,7 +393,7 @@ var Rules = {
   FIELD_PERM: {
     'mdm.vendor': { payment_term_id: 'accounts', payable_ledger_id: 'accounts', tds_section: 'accounts' },
     'mdm.item': { hsn_sac: 'tax', tax_code_id: 'tax', tax_status: 'tax', tax_verified_by: 'tax', tax_verified_on: 'tax',
-      valuation_method: 'accounts', inventory_ledger_id: 'accounts', cogs_ledger_id: 'accounts', income_ledger_id: 'accounts', expense_ledger_id: 'accounts', floor_price: 'floor_price' }
+      valuation_method: 'accounts', inventory_ledger_id: 'accounts', cogs_ledger_id: 'accounts', income_ledger_id: 'accounts', expense_ledger_id: 'accounts' }
   },
   /** Returns a list of {field, code, message}. row is the full new row; before is the old row or null. */
   check: function (full, row, before, user, modulesOn, pending) {
@@ -415,7 +415,7 @@ var Rules = {
       }
       if (c.ref && c.ref.charAt(0) !== '@' && !c.later && /uuid/.test(c.t)) {
         var ids = c.t === 'uuid[]' ? (Array.isArray(v) ? v : JSON.parse(v || '[]')) : [v];
-        var target = c.ref === 'mdm.customer' || c.ref === 'mdm.vendor' ? null : c.ref;
+        var target = c.ref === 'mdm.vendor' ? null : c.ref;
         // a reference kept as it was may point into another group company (a person's default branch): look across the group
         var kept = before && String(before[c.n]) === String(v);
         if (target) ids.forEach(function (id) { var hit = Store.get(target, id) || (pending && pending(target, id)) || (kept && Store._co ? Store.acrossCompanies(function () { return Store.get(target, id); }) : null); if (!hit || hit.deleted_at) errs.push({ field: c.n, code: 'ref', message: 'Not found' }); });
@@ -524,7 +524,7 @@ var Tx = {
     Object.keys(obj).forEach(function (k) {
       if (k === '_row') return;
       var c = t.cols.filter(function (x) { return x.n === k; })[0];
-      if (c && (c.s === 'encrypt' || (full === 'wf.message' && k === 'body') || (full === 'wf.conversation' && k === 'last_text'))) out[k] = '***'; else if (c && !c.std) out[k] = obj[k] instanceof Date ? obj[k].toISOString() : obj[k];
+      if (c && c.s === 'encrypt') out[k] = '***'; else if (c && !c.std) out[k] = obj[k] instanceof Date ? obj[k].toISOString() : obj[k];
     });
     return out;
   },

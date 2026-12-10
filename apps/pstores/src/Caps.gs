@@ -81,12 +81,7 @@ var CAPS_KEEP_ = {
 /** A column of one table decided against its name's list: true = capitalised, false = kept as typed. */
 var CAPS_TABLE_ = {
   'cfg.tx_log.name': false,              // the save's name, e.g. booking_request
-  'wf.notification.body': false,         // a notice exactly as the app wrote it, in the recipient's language
-  'hr.candidate_message.text': false,    // exactly what was prepared for WhatsApp or e-mail
-  'ops.collection_point.route': true,    // a route name people type (e.g. Aluva east)
-  'ops.collection_round.route': true,
-  'mdm.exchange_rate.source': true,      // e.g. FBIL reference rate
-  'wf.conversation.last_text': true      // the latest message shown on the list, as the message itself (found by pass 4)
+  'wf.notification.body': false          // a notice exactly as the app wrote it, in the recipient's language
 };
 /** Tables never touched: the edit log is a sealed record (its rows are hashed into a chain), the others are written by the app itself. */
 var CAPS_NEVER_ = ['wf.audit_log', 'wf.audit_heartbeat', 'cfg.tx_log', 'cfg.job_state', 'wf.notification'];

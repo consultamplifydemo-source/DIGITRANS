@@ -15,7 +15,7 @@ function dtHelpWho_(user) {
   var roles = Store.all('mdm.role').filter(function (r) { return ['DT_SUPER', 'CLIENT_SUPER'].indexOf(r.code) < 0 && (!r.status || r.status === 'active'); });
   var rolesWith = function (codes) { return roles.filter(function (r) { var have = byRole[r.id] || {}; return codes.some(function (c) { return have[c]; }); }).map(function (r) { return r.name; }); };
   var tiles = {};
-  TILES.forEach(function (t) { tiles[t.a] = t.emp ? ['Every employee'] : t.test ? ['Line managers'].concat(rolesWith(['hr.attendance.view'])) : rolesWith(t.any || [t.p]); });
+  TILES.forEach(function (t) { tiles[t.a] = rolesWith(t.any || (t.p ? [t.p] : [])); });
   return { tiles: tiles, rolesWith: rolesWith };
 }
 
@@ -42,7 +42,7 @@ function dtHelpTopicOut_(t, who, mine, tr) {
   var names = t.all ? ['Everyone'] : t.emp ? ['Every employee'] : [];
   var from = t.by && who.rolesWith ? [who.rolesWith(t.by)] : (t.tiles || []).map(function (a) { return (who.tiles || {})[a] || []; });
   from.forEach(function (list) { list.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); });
-  var open = (t.tiles || []).map(function (a) { return mine[a]; }).filter(Boolean)[0] || (t.emp && mine.my_profile) || null;
+  var open = (t.tiles || []).map(function (a) { return mine[a]; }).filter(Boolean)[0] || null;
   var x = dtHelpTopicTr_(t, tr);
   return { id: t.id, g: t.g, t: x ? x.t : t.t, icon: t.icon, pages: t.pages || [], kw: (t.kw || '') + (x ? ' ' + (x.kw || '') + ' ' + x.t : ''), sum: x ? x.sum : t.sum,
     steps: x ? x.steps : t.steps || [], ifs: (x ? x.ifs || [] : t.ifs || []).map(function (f) { return [f[0], f[1]]; }), tips: x ? x.tips || [] : t.tips || [],   // Drop 18.1: a what-if's third element (the controls it explains) stays here
@@ -56,11 +56,10 @@ function dtHelpGroups_(tr, only) {
 /** help.guide: the topics this person may see, and every flowchart with their part marked. */
 function apiHelp_(p, user) {
   dtHelpLoad_();
-  var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null;
-  var mine = {}; dtMyTiles_(user, emp).forEach(function (t) { mine[t.a] = t; });
+  var mine = {}; dtMyTiles_(user).forEach(function (t) { mine[t.a] = t; });
   var who = dtHelpWho_(user), all = !!user.isDigiTrans, tr = dtHelpTr_(user.lang);
   var seen = {}, topics = HELP_TOPICS.filter(function (t) {
-    var ok = dtHelpMayOpen_(t, all, emp, mine);
+    var ok = dtHelpMayOpen_(t, all, mine);
     if (ok) seen[t.id] = true; return ok;
   }).map(function (t) { return dtHelpSlim_(dtHelpTopicOut_(t, who, mine, tr)); });
   topics.forEach(function (t) { t.rel = t.rel.filter(function (r) { return seen[r]; }); });
@@ -80,7 +79,7 @@ function apiHelp_(p, user) {
 }
 
 /** Drop 18.1: may this person open a topic (the guide's own rule). */
-function dtHelpMayOpen_(t, all, emp, mine) { return all || t.all || (t.emp && !!emp) || (t.tiles || []).some(function (a) { return !!mine[a]; }); }
+function dtHelpMayOpen_(t, all, mine) { return all || t.all || (t.tiles || []).some(function (a) { return !!mine[a]; }); }
 /** Drop 18.1: a topic without its text, for the guide: the titles of its steps and what-ifs and the words in its text, so search still finds them. */
 function dtHelpSlim_(o) {
   var text = o.steps.map(function (s) { return s[1]; }).concat(o.ifs.map(function (s) { return s[1]; }), o.tips).join(' ').toLowerCase(), seen = {}, words = [];
@@ -96,8 +95,8 @@ function apiHelpTopic_(p, user) {
   var tr, who = {}, mine = {};
   if (!user) { if (!t.pub) throw new DtError('no_access', 'msg.no_access'); tr = dtHelpTr_(['hi', 'ml'].indexOf(p.lang) >= 0 ? p.lang : 'en'); }
   else {
-    var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null; dtMyTiles_(user, emp).forEach(function (x) { mine[x.a] = x; });
-    if (!dtHelpMayOpen_(t, !!user.isDigiTrans, emp, mine)) throw new DtError('no_access', 'msg.no_access');
+    dtMyTiles_(user).forEach(function (x) { mine[x.a] = x; });
+    if (!dtHelpMayOpen_(t, !!user.isDigiTrans, mine)) throw new DtError('no_access', 'msg.no_access');
     tr = dtHelpTr_(user.lang);
   }
   var o = dtHelpTopicOut_(t, who, mine, tr); return { id: o.id, steps: o.steps, ifs: o.ifs, tips: o.tips, en: o.en };

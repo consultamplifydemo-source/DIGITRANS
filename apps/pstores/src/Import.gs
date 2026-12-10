@@ -31,8 +31,8 @@ var IMPORT_DB_ = {
   items: ['mdm.item', { name: 'name', kind: 'kind', item_type: 'item_type', category: 'item_category_id~', hsn_sac: 'hsn_sac', gst_rate: 'tax_code_id~', base_uom: 'base_uom~',
     reorder_level: 'reorder_level', reorder_qty: 'reorder_qty', safety_stock: 'safety_stock', is_critical: 'is_critical', inspection_required: 'inspection_required', code: 'code', barcode: 'barcode', other_barcodes: 'other_barcodes',
     purchase_rate: 'purchase_rate', max_stock: 'max_stock', tracking: 'tracking', shelf_life_days: 'shelf_life_days', retest_interval_days: 'retest_interval_days', pick_rule: 'pick_rule',
-    unit2: 'mdm.item_uom_conversion.uom_code~', unit2_factor: 'mdm.item_uom_conversion.factor', unit3: 'mdm.item_uom_conversion.uom_code~', unit3_factor: 'mdm.item_uom_conversion.factor', buy_in: 'purchase_uom~', sell_in: 'sales_uom~',
-    warranty_months: 'warranty_months', store_temp_min_c: 'store_temp_min_c', store_temp_max_c: 'store_temp_max_c', store_rh_min_pct: 'store_rh_min_pct', store_rh_max_pct: 'store_rh_max_pct', storage_class_needed: 'storage_class_needed',
+    unit2: 'mdm.item_uom_conversion.uom_code~', unit2_factor: 'mdm.item_uom_conversion.factor', unit3: 'mdm.item_uom_conversion.uom_code~', unit3_factor: 'mdm.item_uom_conversion.factor', buy_in: 'purchase_uom~',
+    store_temp_min_c: 'store_temp_min_c', store_temp_max_c: 'store_temp_max_c', store_rh_min_pct: 'store_rh_min_pct', store_rh_max_pct: 'store_rh_max_pct', storage_class_needed: 'storage_class_needed',
     hazard_class: 'hazard_class', allergens: 'allergens', storage_note: 'storage_note', own_gst_rate: 'tax_follows_hsn', qty_tolerance_pct: 'qty_tolerance_pct', coa_required: 'coa_required', stock_count_method: 'stock_count_method',
     lab_testable: 'lab_testable', sampling_rate_pct: 'sampling_rate_pct', lab_sample_qty: 'lab_sample_qty', odour: 'odour', keep_away_from: 'keep_away_from', light_sensitive: 'light_sensitive', cold_chain: 'cold_chain', pest_sensitive: 'pest_sensitive', stack_limit: 'stack_limit' }],
   item_categories: ['mdm.item_category', { name: 'name', parent: 'parent_id~', purchase_class: 'purchase_class', default_ledger: 'default_ledger_id~', itc_blocked: 'itc_blocked' }],
@@ -85,17 +85,13 @@ function dtImportSpec_(user) {
     uoms: Store.all('mdm.uom').map(function (u) { return u.code; }),
     rates: Store.find('mdm.tax_code', function (t) { return (t.kind === 'gst' || t.kind === 'gst_nil') && !(t.valid_to && dtDay_(t.valid_to) < dtDay_()); }).map(function (t) { return String(dtNum_(t.gst_rate)); }),
     locs: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); }).map(function (l) { return l.name; }),
-    // Drop 17.8: payment terms, TDS codes, shared credit limits, work rules and shifts
+    // Drop 17.8: payment terms and TDS codes
     terms: Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId; }).map(function (t) { return t.name; }),
     tds: typeof dtTdsCodes_ === 'function' ? dtTdsCodes_(user).map(function (t) { return t.name; }) : [],
-    groups: Config.has('mdm.credit_group') ? Store.find('mdm.credit_group', function (g) { return g.company_id === user.companyId && g.status !== 'inactive'; }).map(function (g) { return g.name; }) : [],
-    rules: Config.has('mdm.work_rule') ? Store.find('mdm.work_rule', function (w) { return w.company_id === user.companyId; }).map(function (w) { return w.name; }) : [],
-    shifts: Config.has('mdm.shift') ? Store.find('mdm.shift', function (w) { return w.company_id === user.companyId; }).map(function (w) { return w.code || w.name; }) : [],
     // Drop 19.76: the rest of the screens' lists
     agents: Store.find('mdm.vendor', function (x) { return x.company_id === user.companyId; }).map(function (x) { return (Store.get('mdm.party', x.party_id) || {}).name; }).filter(Boolean),
     branches: Store.find('mdm.branch', function (b) { return b.company_id === user.companyId && !b.closed_on; }).map(function (b) { return b.name; }),
-    roles: Store.find('mdm.role', function (q) { return dtRoleOn_(q) && ['DT_SUPER', 'CLIENT_SUPER', 'STAFF', 'STAT_AUDITOR'].indexOf(q.code) < 0; }).map(function (q) { return q.name; }),
-    blocks: Config.has('mdm.it_block') ? Store.find('mdm.it_block', function (b) { return b.company_id === user.companyId && b.status !== 'stopped'; }).map(function (b) { return b.name; }) : []
+    roles: Store.find('mdm.role', function (q) { return dtRoleOn_(q) && ['DT_SUPER', 'CLIENT_SUPER', 'STAFF', 'STAT_AUDITOR'].indexOf(q.code) < 0; }).map(function (q) { return q.name; })
   };
   // Drop 17.8: contact people (two per row; more on the screen) and a bank account, on customers and vendors alike
   var people = [];
@@ -129,7 +125,7 @@ function dtImportSpec_(user) {
       ['max_stock', 'Most to keep', false, null, 'Above the reorder level'], ['tracking', 'Batches', false, ['none', 'batch', 'batch_expiry', 'serial'], 'none, batch, batch with expiry (module EXP) or serial numbers (module SER)'],
       ['shelf_life_days', 'Shelf life (days)', false, null, 'For batches with expiry'], ['retest_interval_days', 'Retest every (days)', false, null, ''], ['pick_rule', 'Take out first', false, ['fefo', 'fifo'], 'fefo = earliest expiry; fifo = oldest received'],
       ['unit2', 'Other unit 1', false, L.uoms, 'e.g. BAG'], ['unit2_factor', 'Stock units in one', false, null, 'e.g. 50 (1 BAG = 50 KGS)'], ['unit3', 'Other unit 2', false, L.uoms, ''], ['unit3_factor', 'Stock units in one (unit 2)', false, null, ''],
-      ['buy_in', 'Buy in', false, L.uoms, 'Blank = the stock unit'], ['sell_in', 'Sell in', false, L.uoms, 'Blank = the stock unit'], ['warranty_months', 'Warranty (months)', false, null, ''],
+      ['buy_in', 'Buy in', false, L.uoms, 'Blank = the stock unit'],
       ['store_temp_min_c', 'Keep at least (°C)', false, null, ''], ['store_temp_max_c', 'Keep at most (°C)', false, null, ''], ['store_rh_min_pct', 'Humidity at least (%)', false, null, ''], ['store_rh_max_pct', 'Humidity at most (%)', false, null, ''],
       ['storage_class_needed', 'Kind of storage', false, ch('mdm.item', 'storage_class_needed'), 'Blank = as its category'], ['hazard_class', 'Hazard', false, ch('mdm.item', 'hazard_class'), ''],
       ['allergens', 'Allergens', false, null, 'Comma-separated, from: ' + (typeof STORAGE_ALLERGENS_ !== 'undefined' ? STORAGE_ALLERGENS_.join(', ') : '')], ['storage_note', 'Storage note', false, null, ''],
@@ -286,10 +282,10 @@ function dtImportPartyMore_(r, user, body, errs, kind) {
   if (lv === 'bad') errs.push({ field: 'tds_lower_valid_to', message: 'Certificate valid to: use dd-mm-yyyy' });
   if (filled.length) Object.assign(body.vendor, { payment_term_id: term ? term.id : '', tds_tax_code_id: tc ? tc.id : '' }, lr ? { tds_lower_rate: Number(lr), tds_lower_cert_no: dtCell_(r.tds_lower_cert_no), tds_lower_valid_to: lv && lv !== 'bad' ? dtYmd_(lv) : '' } : {});
 }
-/** Drop 17.8: the newer item columns onto the save's body: code, barcode, purchase rate, most to keep, batches, other units, warranty, storage. */
+/** Drop 17.8: the newer item columns onto the save's body: code, barcode, purchase rate, most to keep, batches, other units, storage. */
 function dtImportItemMore_(r, ib, errs) {
   var lc = function (k) { return dtCell_(r[k]).toLowerCase(); }, put = function (k) { if (dtCell_(r[k])) ib[k] = dtCell_(r[k]); };
-  ['code', 'barcode', 'other_barcodes', 'purchase_rate', 'max_stock', 'shelf_life_days', 'retest_interval_days', 'warranty_months', 'store_temp_min_c', 'store_temp_max_c', 'store_rh_min_pct', 'store_rh_max_pct', 'storage_note',
+  ['code', 'barcode', 'other_barcodes', 'purchase_rate', 'max_stock', 'shelf_life_days', 'retest_interval_days', 'store_temp_min_c', 'store_temp_max_c', 'store_rh_min_pct', 'store_rh_max_pct', 'storage_note',
    'qty_tolerance_pct', 'sampling_rate_pct', 'lab_sample_qty', 'stack_limit'].forEach(put);   // Drop 19.76: other barcodes were never read
   ['coa_required', 'lab_testable', 'light_sensitive', 'cold_chain', 'pest_sensitive'].forEach(function (k) { var y = dtYnCell_(r[k]); if (y !== undefined) ib[k] = y; });
   ['stock_count_method', 'odour'].forEach(function (k) { if (dtCell_(r[k])) ib[k] = lc(k); });
@@ -305,7 +301,7 @@ function dtImportItemMore_(r, ib, errs) {
     if (!dtCell_(r[u[0]]) || !(Number(dtCell_(r[u[1]])) > 0)) errs.push({ field: u[0], message: 'Give both the other unit and how many stock units are in one' });
     conv.push({ uom: dtCell_(r[u[0]]).toUpperCase(), factor: dtCell_(r[u[1]]) });
   });
-  if (conv.length || dtCell_(r.buy_in) || dtCell_(r.sell_in)) { ib.conversions = conv; ib.purchase_uom = dtCell_(r.buy_in).toUpperCase(); ib.sales_uom = dtCell_(r.sell_in).toUpperCase(); }
+  if (conv.length || dtCell_(r.buy_in)) { ib.conversions = conv; ib.purchase_uom = dtCell_(r.buy_in).toUpperCase(); }
 }
 /** Turn one row into the call the screens make: returns {run: function(), errs: []}. ctx carries names seen earlier in the file. */
 function dtImportPrepare_(kind, r, user, ctx) {

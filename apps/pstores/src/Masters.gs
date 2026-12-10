@@ -495,7 +495,7 @@ function dtItemLookups_(user) {
     taxes: dtGstCodes_(user, true),
     hsn: Store.all('mdm.hsn_sac').map(function (h) { return { code: h.code, taxCodeId: h.tax_code_id, verified: h.rate_status === 'verified', description: h.description }; }),
     locations: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); }).map(function (l) { return { id: l.id, name: l.name }; }),
-    stockOn: user.modules.X1 !== false, expOn: user.modules.EXP !== false, warOn: user.modules.WAR !== false, serOn: user.modules.SER !== false && user.modules.X1 !== false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
+    stockOn: user.modules.X1 !== false, expOn: user.modules.EXP !== false, serOn: user.modules.SER !== false && user.modules.X1 !== false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'),
     canEdit: user.can('mdm.item.edit')
   };
 }
@@ -525,12 +525,12 @@ function apiItemGet_(p, user) {
   if (!p.id) { out.item = null; return out; }
   var i = Store.get('mdm.item', p.id); if (!i) throw new DtError('not_found', 'Not found');
   var hasMoves = Store.find('purchase.stock_ledger', function (m) { return m.item_id === i.id; }).length > 0;
-  out.item = dtPick_(i, ['id', 'version', 'code', 'name', 'description', 'kind', 'item_type', 'item_category_id', 'base_uom', 'sales_uom', 'hsn_sac', 'tax_code_id',
-    'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'floor_price', 'barcode', 'other_barcodes', 'status', 'packaging_form', 'qty_tolerance_pct', 'last_purchase_rate', 'purchase_rate']);
+  out.item = dtPick_(i, ['id', 'version', 'code', 'name', 'description', 'kind', 'item_type', 'item_category_id', 'base_uom', 'hsn_sac', 'tax_code_id',
+    'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'barcode', 'other_barcodes', 'status', 'packaging_form', 'qty_tolerance_pct', 'last_purchase_rate', 'purchase_rate']);
   out.item.inspection_required = dtBool_(i.inspection_required);
   out.item.archiveWhy = i._archived ? '' : ARCHIVE_UNITS['mdm.item'].ready(i);   // Drop 24: why Move to archive would be refused (the server's own check)
   ['is_critical', 'coa_required', 'lab_testable'].forEach(function (k) { out.item[k] = dtBool_(i[k]); });
-  ['safety_stock', 'max_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status', 'shelf_life_days', 'retest_interval_days', 'warranty_months', 'pick_rule'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
+  ['safety_stock', 'max_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status', 'shelf_life_days', 'retest_interval_days', 'pick_rule'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
   out.item.tracking = i.tracking || 'none';
   out.item.purchase_uom = i.purchase_uom || ''; out.item.conversions = dtItemConvs_(i.id);   // Drop 9.2.1
   if (typeof dtStorageOut_ === 'function') { out.item.storage = dtStorageOut_(i); out.item.attributes = dtItemAttrs_(i.id); }   // Drop 9.3
@@ -594,8 +594,8 @@ function apiItemSave_(p, user) {
       is_sold: true, is_purchased: true, is_stocked: !service && user.modules.X1 !== false };
     ch.other_barcodes = bMore.join(',');   // Drop 19.14
     var before = p.id ? Store.get('mdm.item', p.id) : null;
-    var units = dtUnitsIn_(p, before);   // Drop 9.2.1: other units, Buy in and Sell in
-    ch.purchase_uom = units.buy; ch.sales_uom = units.sell;
+    var units = dtUnitsIn_(p, before);   // Drop 9.2.1: other units and Buy in
+    ch.purchase_uom = units.buy;
     // Drop 9.2: batches. Kept as they are unless sent; expiry dates need the EXP module.
     var trk = p.tracking !== undefined ? String(p.tracking || 'none') : before ? before.tracking || 'none' : 'none';
     if (service || ch.is_stocked === false) trk = 'none';
@@ -606,7 +606,7 @@ function apiItemSave_(p, user) {
     if (before && Stock.tracked(before) && trk === 'none' && Store.find('purchase.stock_balance', function (b) { return b.item_id === before.id && b.lot_id && dtNum_(b.on_hand) > 1e-9; }).length)
       throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Batches of this item are still in stock: it stays kept by batch' }]);
     ch.tracking = trk;
-    [['shelf_life_days', 0, 36500], ['retest_interval_days', 0, 36500], ['warranty_months', 0, 600]].forEach(function (k) {
+    [['shelf_life_days', 0, 36500], ['retest_interval_days', 0, 36500]].forEach(function (k) {
       if (p[k[0]] === undefined) { if (!before) ch[k[0]] = ''; return; }
       var v = p[k[0]] === '' || p[k[0]] == null ? '' : Math.round(Number(p[k[0]]));
       if (v !== '' && (isNaN(v) || v < k[1] || v > k[2])) throw new DtError('invalid', 'invalid', [{ field: k[0], message: 'Enter a number of days' }]);
@@ -632,7 +632,6 @@ function apiItemSave_(p, user) {
     // an item following a verified HSN rate needs no separate check
     // (an item already checked and not changed keeps its check: someone outside Accounts may edit its other fields)
     if (ch.tax_follows_hsn !== false && hsnRow && hsnRow.rate_status === 'verified' && hsnRow.tax_code_id === p.tax_code_id && !(before && before.tax_status === 'verified' && !taxChanged)) { ch.tax_status = 'verified'; ch.tax_verified_by = hsnRow.rate_verified_by || user.id; ch.tax_verified_on = new Date(); }
-    if (!taxOnly && (user.can('mdm.item.floor_price.edit') || !before)) ch.floor_price = p.floor_price || '';
     if (!taxOnly && p.purchase_rate !== undefined) ch.purchase_rate = p.purchase_rate === '' || p.purchase_rate == null ? '' : Number(p.purchase_rate);
     var item;
     if (before) item = tx.update('mdm.item', before.id, ch, p.version);
@@ -723,13 +722,12 @@ function dtUnitsIn_(p, before) {
     if (errs.length) throw new DtError('invalid', 'invalid', errs);
   } else if (before) dtItemConvs_(before.id).forEach(function (c) { have[c.uom] = true; });
   var keep = function (k) { return p[k] !== undefined ? String(p[k] || '') : before ? String(before[k] || '') : ''; };
-  var buy = keep('purchase_uom'), sell = keep('sales_uom');
-  if (buy === base) buy = ''; if (sell === base) sell = '';
+  var buy = keep('purchase_uom');
+  if (buy === base) buy = '';
   var bad = [];
   if (buy && !have[buy]) bad.push({ field: 'purchase_uom', message: buy + ' is not on the list of units' });
-  if (sell && !have[sell]) bad.push({ field: 'sales_uom', message: sell + ' is not on the list of units' });
   if (bad.length) throw new DtError('invalid', 'invalid', bad);
-  return { list: list, buy: buy, sell: sell };
+  return { list: list, buy: buy };
 }
 /** Write the item's unit list: change factors, add new units, take off the ones left out. */
 function dtUnitsWrite_(tx, itemId, list) {

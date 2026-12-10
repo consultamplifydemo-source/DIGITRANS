@@ -88,32 +88,27 @@ function dtQuickWho_(x) {
   var c = Auth.context(row, dtCompanyNow_(), '');
   return { id: row.id, level: c.level || '', dt: !!c.isDigiTrans };
 }
-/** The users who are the buyer's line managers (the nearest filled position up the chart). */
-function dtQuickLineIds_(buyerId) {
-  var e = typeof dtEmpOf_ === 'function' ? dtEmpOf_({ id: buyerId }) : null;
-  return [];   // pstores: the org chart is in the HR app, so there are no line managers here
-}
-/** Is `person` senior to `buyer`: a higher authority level (L1 highest), or the buyer's line manager. Never the buyer. */
-function dtQuickSenior_(buyer, person, lineIds) {
+/** Is `person` senior to `buyer`: a higher authority level (L1 highest). Never the buyer. (pstores: line managers come from the
+ *  org chart, which is in the HR app.) */
+function dtQuickSenior_(buyer, person) {
   var b = dtQuickWho_(buyer), p = dtQuickWho_(person);
   if (!b || !p || b.id === p.id) return false;
   var lb = LEVELS_.indexOf(b.level), lp = LEVELS_.indexOf(p.level);
-  if (lp >= 0 && (lb < 0 || lp < lb)) return true;
-  return (lineIds || dtQuickLineIds_(b.id)).indexOf(p.id) >= 0;
+  return lp >= 0 && (lb < 0 || lp < lb);
 }
 /**
  * The people who may approve a purchase of this buyer: active, senior to the buyer, not the buyer and not the person asking.
- * The DigiTrans account only when nobody at the client qualifies. [{id, name, level, line}], line managers first, then by level.
+ * The DigiTrans account only when nobody at the client qualifies. [{id, name, level}], by level.
  */
 function dtQuickApproverList_(user, buyerId) {
-  var lines = dtQuickLineIds_(buyerId), b = dtQuickWho_(buyerId), company = dtCompanyNow_();
+  var b = dtQuickWho_(buyerId), company = dtCompanyNow_();
   var out = Store.find('mdm.user', function (u) { return u.status === 'active' && u.id !== buyerId && u.id !== user.id; }).map(function (u) {
     var c = Auth.context(u, company, ''), who = { id: u.id, level: c.level || '', dt: !!c.isDigiTrans };
-    return dtQuickSenior_(b, who, lines) ? { id: u.id, name: u.display_name, level: who.level, line: lines.indexOf(u.id) >= 0, dt: who.dt } : null;
+    return dtQuickSenior_(b, who) ? { id: u.id, name: u.display_name, level: who.level, dt: who.dt } : null;
   }).filter(Boolean);
   var client = out.filter(function (x) { return !x.dt; });
-  return (client.length ? client : out).map(function (x) { return { id: x.id, name: x.name, level: x.level, line: x.line }; })
-    .sort(function (a, b) { return (b.line - a.line) || (LEVELS_.indexOf(a.level) - LEVELS_.indexOf(b.level)) || String(a.name).localeCompare(String(b.name)); });
+  return (client.length ? client : out).map(function (x) { return { id: x.id, name: x.name, level: x.level }; })
+    .sort(function (a, b) { return (LEVELS_.indexOf(a.level) - LEVELS_.indexOf(b.level)) || String(a.name).localeCompare(String(b.name)); });
 }
 /** Drop 23.2: a buyer whose level is on `quick.no_approver_levels` (L1, L2 by default; `none` = everyone needs one) buys without an approver. */
 function dtQuickSelfOk_(user, buyerId) {
@@ -163,7 +158,7 @@ function dtQuickRepeat_(user, keys, skipId, now) {
   return hit ? spots[hit.quick_purchase_id] : null;
 }
 /** May the person see this purchase: buyer, entered by, approver, holders of the approve, store or account rights, a person holding an
- * open approval step on it, or (an emergency) one of its reviewers (dtQuickReviewers_: the approver's line managers, else the Purchase head). */
+ * open approval step on it, or (an emergency) one of its reviewers (dtQuickReviewers_: the Purchase head). */
 function dtQuickSees_(user, r) {
   if (r.buyer_user_id === user.id || r.entered_by === user.id || r.approver_user_id === user.id || user.can('purchase.quick_purchase.approve') || user.can('purchase.quick_purchase.store') || user.can('purchase.quick_purchase.account')) return true;
   if (Store.find('wf.approval_step', function (s) { if (s.assignee_user_id !== user.id || s.decision) return false; var q = Store.get('wf.approval_request', s.approval_request_id); return !!q && q.source_table === 'purchase.quick_purchase' && q.source_id === r.id; }).length) return true;
@@ -208,7 +203,7 @@ function apiQuickSave_(p, user) {
   if (selfOk) { /* Drop 23.2: L1 and L2 need no approver */ }
   else if (!appr || appr.status !== 'active') errs.push({ field: 'approverId', message: 'Pick the senior who approves it' });
   else if (appr.id === buyerId || appr.id === user.id) errs.push({ field: 'approverId', message: 'Someone else approves it: pick a senior' });
-  else if (!dtQuickApproverList_(user, buyerId).some(function (x) { return x.id === appr.id; })) errs.push({ field: 'approverId', message: 'Pick someone senior to the buyer: a higher level, or their line manager' });
+  else if (!dtQuickApproverList_(user, buyerId).some(function (x) { return x.id === appr.id; })) errs.push({ field: 'approverId', message: 'Pick someone senior to the buyer: a higher level' });
   var stocked = false, keys = {}, total = 0;
   var lines = (p.lines || []).map(function (l, i) {
     var f = 'lines[' + i + '].', item = l.itemId ? Store.get('mdm.item', l.itemId) : null, desc = String(l.description || '').trim();
@@ -340,11 +335,8 @@ function dtQuickFolder_(date) {
   var ym = Utilities.formatDate(dtDay_(date), 'Asia/Kolkata', 'yyyy-MM'), m = qf.getFoldersByName(ym);
   return m.hasNext() ? m.next() : qf.createFolder(ym);
 }
-/** The people told of a late bill besides the buyer: the approver and the approver's line managers. */
-function dtQuickBossIds_(q) {
-  var ids = [q.approver_user_id].concat(dtQuickLineIds_(q.approver_user_id)), seen = {};
-  return ids.filter(function (x) { if (!x || seen[x]) return false; seen[x] = true; return true; });
-}
+/** The people told of a late bill besides the buyer: the approver. */
+function dtQuickBossIds_(q) { return q.approver_user_id ? [q.approver_user_id] : []; }
 /**
  * quick.bill {id, billNo, billDate (YYYY-MM-DD), shopName, shopPhone?, shopGstin?, taxInvoice? (asked with a GSTIN), amount, gstAmount?, paidBy,
  * lines: [{id, rate, gst_rate? (free text, with GST on the bill), serials?}],
@@ -353,7 +345,7 @@ function dtQuickBossIds_(q) {
  * earlier than the record). Rates are before GST: the lines and the GST must add up to the amount (within ₹1). Each line keeps its GST
  * rate: an item's from Tax.forItem on the bill date (a rate sent is ignored), free text the rate given (a GST rate in force). Above `quick.company_pays_above`
  * the company pays. The files are filed in Drive before the save and binned when it fails. An emergency bill entered more than
- * `quick.bill_hours` after raising is taken, marked late and blocks the buyer; the approver and their line managers are told.
+ * `quick.bill_hours` after raising is taken, marked late and blocks the buyer; the approver is told.
  * After the bill the holders of `purchase.quick_purchase.store` are told. A bill sent back (quick.sendBack) is entered again the same way: the
  * first bill's time counts for lateness, so a correction never makes it late; its photos are kept and new ones added (at most 5 in all).
  */
@@ -821,7 +813,7 @@ function dtQuickReviewLate_(r, today) {
   return r.kind === 'emergency' && !r.reviewed_at && !!r.review_due && QUICK_REVIEWABLE_.indexOf(r.status) >= 0 && dtDay_(r.review_due) < (today || dtDay_());
 }
 /**
- * The people who review an emergency (user ids): the approver's line managers; else the holders of the Purchase head job role
+ * The people who review an emergency (user ids): the holders of the Purchase head job role
  * (PURCHASE_MGR, while switched on); else the holders of `purchase.quick_purchase.approve`, so a purchase is never left with nobody.
  * Never the buyer; the approver only when nobody else is left. `memo` keeps the answers within one call.
  */
@@ -836,13 +828,9 @@ function dtQuickReviewers_(user, q, memo) {
     memo[key] = ph;
     return ph;
   }
-  var out = keep(dtQuickLineIds_(q.approver_user_id));
-  if (!out.length) {
-    var pool = keep(dtUsersInRole_('PURCHASE_MGR').map(function (u) { return u.id; }));
-    if (!pool.length) pool = keep((memo._all = memo._all || dtUsersWith_(user, 'purchase.quick_purchase.approve')).map(function (u) { return u.id; }));
-    var others = pool.filter(function (x) { return x !== q.approver_user_id; });
-    out = others.length ? others : pool;
-  }
+  var pool = keep(dtUsersInRole_('PURCHASE_MGR').map(function (u) { return u.id; }));
+  if (!pool.length) pool = keep((memo._all = memo._all || dtUsersWith_(user, 'purchase.quick_purchase.approve')).map(function (u) { return u.id; }));
+  var others = pool.filter(function (x) { return x !== q.approver_user_id; }), out = others.length ? others : pool;
   memo[key] = out;
   return out;
 }
@@ -868,7 +856,7 @@ function apiQuickReview_(p, user) {
   if (q.reviewed_at) throw new DtError('invalid', 'This purchase is reviewed already');
   if (!q.bill_entered_at || QUICK_REVIEWABLE_.indexOf(q.status) < 0) throw new DtError('invalid', 'The review follows the bill: enter the bill first');
   if (q.buyer_user_id === user.id) throw new DtError('no_access', 'Someone else reviews your own purchase');
-  if (dtQuickReviewers_(user, q).indexOf(user.id) < 0) throw new DtError('no_access', q.approver_user_id ? 'The approver\'s line manager reviews this purchase (else the Purchase head)' : 'The Purchase head reviews this purchase (else Accounts)');
+  if (dtQuickReviewers_(user, q).indexOf(user.id) < 0) throw new DtError('no_access', q.approver_user_id ? 'The Purchase head reviews this purchase' : 'The Purchase head reviews this purchase (else Accounts)');
   var errs = [], note = String(p.note || '').trim(), a = p.action, task = null;
   if (!note) errs.push({ field: 'note', message: 'What happened, and what would prevent a repeat' });
   if (a && typeof a !== 'object') a = { title: a };

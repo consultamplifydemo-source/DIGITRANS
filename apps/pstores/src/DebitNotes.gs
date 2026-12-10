@@ -105,7 +105,7 @@ function apiDebitSave_(p, user) {
       taxable_value: Ledger.r2(taxable), tax_total: Ledger.r2(tax), total_value: Ledger.r2(taxable + (dtBool_(b.reverse_charge) ? 0 : tax)), note: String(p.note).trim(), status: 'draft' };   // Drop 19.81: no GST from the vendor on a reverse-charge bill
     var d;
     if (old) { tx.update('purchase.debit_note', old.id, head, p.version); d = Object.assign({}, old, head); dtDebitLines_(old.id).forEach(function (l) { tx.update('purchase.debit_note_line', l.id, { deleted_at: new Date() }); }); }
-    else { head.debit_no = Numbers.next(tx, user, 'debit_note', date); d = tx.insert('purchase.debit_note', head); if (typeof dtIcNoteTaken_ === 'function') { var icn = dtIcNoteTaken_(tx, user, d.id); if (icn) { tx.update('purchase.debit_note', d.id, { ic_note_id: icn }); d.ic_note_id = icn; } } }
+    else { head.debit_no = Numbers.next(tx, user, 'debit_note', date); d = tx.insert('purchase.debit_note', head); }
     lines.forEach(function (x, i) {
       tx.insert('purchase.debit_note_line', { debit_note_id: d.id, line_no: i + 1, item_id: x.it.id, po_line_id: x.l.po_line_id, qty: x.q, rate: x.r, taxable_value: x.taxable, tax_code_id: x.l.tax_code_id,
         cgst: x.g.cgst, sgst: x.g.sgst, igst: x.g.igst, return_stock: x.ret, location_id: x.loc, lot_id: x.lot || '', lot_ids: x.lots || [] });
@@ -150,7 +150,6 @@ function apiDebitGet_(p, user) {
     vendorCn: d.vendor_credit_note_no, vendorCnDate: d.vendor_credit_note_date, bill: b.vendor_bill_no ? b.vendor_bill_no + ' (' + b.bill_no + ')' : '', billDate: b.vendor_bill_date, billId: b.id,
     claim: claim ? claim.claim_no : '', taxable: dtNum_(d.taxable_value), tax: dtNum_(d.tax_total), total: dtNum_(d.total_value),
     ewayNeeded: dtDebitGoesBack_(d) && dtEwayNeeded_(user, Ledger.r2(dtNum_(d.taxable_value) + dtNum_(d.tax_total))), eway: d.eway_bill_no || '', vehicle: d.vehicle_no || '',   // Drop 19.82
-    ic: typeof dtIcNoteInfo_ === 'function' ? dtIcNoteInfo_('debit_note', d) : null,
     raisedBy: names[d.created_by], postedBy: names[d.posted_by], mine: d.created_by === user.id,
     canPost: d.status === 'draft' && user.can('purchase.debit_note.post') && d.created_by !== user.id, canCancel: d.status === 'draft' && (user.can('purchase.debit_note.edit') || user.can('purchase.debit_note.post')),
     company: { name: co.legal_name || co.name, gstin: br.gstin || co.gstin || '', addr: [br.address_line1 || co.address_line1, br.city || co.city].filter(Boolean).join(', ') },
@@ -199,7 +198,6 @@ function apiDebitPost_(p, user) {
     var billNo = b.vendor_bill_no ? b.vendor_bill_no + ' (' + b.bill_no + ')' : '';
     res.setOff = dtSetOffCredit_(tx, pt.id, oi, total, billNo, date);
     tx.update('purchase.debit_note', d.id, { status: 'posted', journal_entry_id: je.id, posted_by: user.id, posted_at: new Date() }, p.version);
-    if (typeof dtIcNoteOut_ === 'function') dtIcNoteOut_(tx, user, 'debit_note', d, lines);   // Drop 8.6.5
     tx.log('purchase.debit_note', d.id, 'post', d.debit_no + ' ₹' + total);
     if (d.quality_claim_id) {
       var c = Store.get('purchase.quality_claim', d.quality_claim_id);
@@ -247,6 +245,6 @@ function apiDebitCancel_(p, user) {
   var d = Store.get('purchase.debit_note', p.id); if (!d) throw new DtError('not_found', 'Not found');
   if (d.status !== 'draft') throw new DtError('invalid', 'A posted debit note is reversed by a journal, not cancelled');
   if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
-  Tx.run('debit_cancel', user, function (tx) { tx.update('purchase.debit_note', d.id, { status: 'cancelled' }, p.version); tx.log('purchase.debit_note', d.id, 'cancel', p.reason); if (typeof dtIcNoteBack_ === 'function') dtIcNoteBack_(tx, d); });
+  Tx.run('debit_cancel', user, function (tx) { tx.update('purchase.debit_note', d.id, { status: 'cancelled' }, p.version); tx.log('purchase.debit_note', d.id, 'cancel', p.reason); });
   return apiDebitGet_({ id: d.id }, user);
 }

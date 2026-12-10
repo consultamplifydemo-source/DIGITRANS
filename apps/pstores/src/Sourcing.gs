@@ -173,8 +173,7 @@ function apiRfqGet_(p, user) {
     company: { name: co.trade_name || co.legal_name, addr: [br.address_line1, br.city, br.pin_code].filter(Boolean).join(', '), gstin: br.gstin || '' },
     vendors: invited.map(function (id) { var pt = dtParty_(id), a = dtBillAddr_(id) || {}; return { id: id, name: pt.name, city: a.city || '', email: pt.primary_email || '', phone: pt.primary_phone || '', quoted: quotes.some(function (q) { return q.vendorId === id; }) }; }),
     allVendors: apiVendorList_(user).filter(function (v) { return ['active', 'watch'].indexOf(v.status) >= 0; }),
-    enforceVendorItems: dtVendorItemsOn_(user), vendorItems: Store.all('mdm.vendor_item').map(function (v) { return { vendorId: v.vendor_party_id, itemId: v.item_id }; }),   // Drop 19.68
-    fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null };   // Drop 19.12
+    enforceVendorItems: dtVendorItemsOn_(user), vendorItems: Store.all('mdm.vendor_item').map(function (v) { return { vendorId: v.vendor_party_id, itemId: v.item_id }; }) };   // Drop 19.68
 }
 /**
  * Drop 19.28: rfq.evaluate {id, itemLineId?, weights?}: the evaluation sheet. For each quote: landed cost and its rank (deciding), and

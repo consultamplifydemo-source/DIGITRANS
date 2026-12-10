@@ -17,7 +17,7 @@ var HISTORY_TABLES_ = {
   'purchase.purchase_order': { get: 'purchase.purchase_order.view', lines: [['purchase.po_line', 'purchase_order_id']] },
   'purchase.purchase_request': { get: 'purchase.purchase_request.view', may: function (u, r) { return dtSeesAllRequests_(u) || r.requested_by === u.id || r.created_by === u.id; }, lines: [['purchase.purchase_request_line', 'purchase_request_id']] },
   'purchase.supplier_bill': { get: 'purchase.supplier_bill.view', lines: [['purchase.bill_line', 'supplier_bill_id']] },
-  'mdm.party': { get: 'mdm.party.view', lines: [['mdm.party_address', 'party_id'], ['mdm.party_contact', 'party_id'], ['mdm.party_contact_point', 'party_id'], ['mdm.party_document', 'party_id'], ['mdm.party_bank_account', 'party_id'], ['mdm.customer', 'party_id'], ['mdm.vendor', 'party_id']] },
+  'mdm.party': { get: 'mdm.party.view', lines: [['mdm.party_address', 'party_id'], ['mdm.party_contact', 'party_id'], ['mdm.party_contact_point', 'party_id'], ['mdm.party_document', 'party_id'], ['mdm.party_bank_account', 'party_id'], ['mdm.vendor', 'party_id']] },
   // the other record screens with a header
   'mdm.item': { get: 'mdm.item.view', lines: [['mdm.item_uom_conversion', 'item_id'], ['mdm.item_attribute', 'item_id']] },
   'purchase.debit_note': { get: 'purchase.debit_note.view', lines: [['purchase.debit_note_line', 'debit_note_id']] },

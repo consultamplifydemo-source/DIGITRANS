@@ -7,6 +7,7 @@
 //    app's dictionary, unless the use is guarded by Store.leftOut or Config.has (a reference into another department's app);
 //  - actions of the dispatch tables (every *_ACTIONS object, dtIndRegister_ maps) whose handler is not defined.
 // A use inside a typeof guard (typeof X !== 'undefined' && X..., typeof X === 'function' ? X() : ..., if (typeof X ...) {...}) counts as safe.
+//  - typeof guards on a name no file defines (a call into a file of another department's app: a dead branch to remove).
 // Exits 1 with the list. DT_SRC=<dir> checks another tree.
 const fs = require('fs'), path = require('path');
 const acorn = require('acorn');
@@ -90,6 +91,19 @@ asts.forEach(({ f, ast }) => walk(ast, [], (n, parents) => {
     const o = n.callee.object.name, m = n.callee.property.name;
     if (!members[o].has(m)) note(o + '.' + m, f);
   }
+}));
+
+// 3b. dead guards: typeof X on a name no kept file defines guards a call into a file that went with another department
+const GLOBALS = new Set(['Drive', 'XLSX', 'module', 'require', 'process', 'Session', 'DocumentApp', 'globalThis', 'window', 'console', 'Utilities', 'SpreadsheetApp', 'DriveApp', 'CacheService', 'LockService', 'PropertiesService', 'ScriptApp', 'MailApp', 'HtmlService', 'UrlFetchApp', 'Logger', 'ContentService', 'GmailApp', 'Charts']);
+// Guards that stay: names defined outside src on purpose
+const GUARD_OK = {
+  DT_HIST_SCAN_MS_: 'test hook the simulator sets (History.gs scan budget)',
+  DT_HIST_BUDGET_MS_: 'test hook the simulator sets (History.gs time budget)',
+  DT_SIM_: 'set by the simulator, so scenarios run there (Scenario.gs)',
+  dtHelpPack_: 'written by tools/build.js into the built tree only (unpacks the Help data)'
+};
+asts.forEach(({ f, ast }) => walk(ast, [], (n) => {
+  if (n.type === 'UnaryExpression' && n.operator === 'typeof' && n.argument.type === 'Identifier' && !defined.has(n.argument.name) && !GLOBALS.has(n.argument.name) && !GUARD_OK[n.argument.name]) note('dead guard typeof ' + n.argument.name, f);
 }));
 
 // 4. dispatch tables: { 'action': { fn: handler } } in *_ACTIONS objects and dtIndRegister_({...})

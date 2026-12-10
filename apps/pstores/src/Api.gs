@@ -150,11 +150,11 @@ var TILES = [
 ];
 
 /** The tiles a person has (also used by `me`). */
-function dtMyTiles_(user, emp) {
+function dtMyTiles_(user) {
   return TILES.filter(function (t) {
     if (t.mod && user.modules && user.modules[t.mod] === false) return false;
     if (t.mod && user.hiddenModules && user.hiddenModules[t.mod]) return false;   // hidden for this person on the Access screen
-    return (t.emp ? !!emp : t.test ? t.test(user, emp) : t.any ? t.any.some(function (x) { return user.can(x); }) : user.can(t.p)) && (!t.setting || Config.setting(user.companyId, t.setting[0], '') === t.setting[1]);
+    return (t.test ? t.test(user) : t.any ? t.any.some(function (x) { return user.can(x); }) : user.can(t.p)) && (!t.setting || Config.setting(user.companyId, t.setting[0], '') === t.setting[1]);
   });
 }
 
@@ -331,8 +331,7 @@ function uiBundleFor_(lang, have) {
 
 // ---------------------------------------------------------------- actions
 function apiMe_(p, user) {
-  var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null;
-  var tiles = dtMyTiles_(user, emp).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
+  var tiles = dtMyTiles_(user).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
   var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });

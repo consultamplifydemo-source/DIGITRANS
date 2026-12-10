@@ -247,18 +247,10 @@ function dtBackup_(user, today) {
 function dtReminders_(user, today) {
   if (Config.setting(user.companyId, 'reminders.enabled', 'yes') !== 'yes') return 'off';
   today = dtDay_(today);
-  var soon = dtAddDays_(today, dtNum_(Config.setting(user.companyId, 'reminders.payables_days', '3'))), out = { payables: 0, receivables: 0 };
-  var payOn = true;   // pstores: supplier bills are always here
-  var due = !payOn ? [] : Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
+  var soon = dtAddDays_(today, dtNum_(Config.setting(user.companyId, 'reminders.payables_days', '3'))), out = { payables: 0 };
+  var due = Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
     .sort(function (a, b) { return (b.msme_deadline ? 1 : 0) - (a.msme_deadline ? 1 : 0) || new Date(a.due_date) - new Date(b.due_date); });
-  var late = [];
-  if (today.getDay() === dtNum_(Config.setting(user.companyId, 'reminders.weekday', '1'))) {
-    var by = {};
-    Store.find('fin.open_item', function (x) { return x.side === 'receivable' && (x.kind === 'invoice' || x.kind === 'charge' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && dtDay_(x.due_date) < today; })
-      .forEach(function (x) { by[x.party_id] = Ledger.r2((by[x.party_id] || 0) + dtNum_(x.balance)); });
-    late = Object.keys(by).map(function (k) { return { name: dtParty_(k).name, amt: by[k] }; }).sort(function (a, b) { return b.amt - a.amt; });
-  }
-  if (!due.length && !late.length) return out;
+  if (!due.length) return out;
   Tx.run('reminders', user, function (tx) {
     if (due.length) {
       var total = due.reduce(function (s, x) { return s + dtNum_(x.balance); }, 0), msme = due.filter(function (x) { return x.msme_deadline; }).length;
@@ -266,11 +258,6 @@ function dtReminders_(user, today) {
         ': ' + due.slice(0, 5).map(function (x) { return dtParty_(x.party_id).name + ' ' + x.document_no; }).join(', ');
       dtUsersWith_(user, 'fin.payment.create').forEach(function (u) { dtNotify_(tx, u.id, text, 'pay'); });
       out.payables = due.length;
-    }
-    if (late.length) {
-      var t2 = late.length + ' customer' + (late.length > 1 ? 's' : '') + ' overdue (₹' + Ledger.r2(late.reduce(function (s, x) { return s + x.amt; }, 0)).toLocaleString('en-IN') + '): ' + late.slice(0, 8).map(function (x) { return x.name + ' ₹' + x.amt.toLocaleString('en-IN'); }).join(', ');
-      dtUsersInRole_('ACC_MGR').concat(dtUsersInRole_('SALES_MGR')).forEach(function (u) { dtNotify_(tx, u.id, t2, 'collect'); });
-      out.receivables = late.length;
     }
   });
   return out;
