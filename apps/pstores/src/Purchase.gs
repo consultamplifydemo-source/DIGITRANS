@@ -440,7 +440,7 @@ function apiIssueCreate_(p, user) {
       Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.stock_ledger', sourceId: moves[0].id, module: 'X1', narration: 'Material given against ' + r.pr_no, lines: jl });
     }
     dtRequestStatus_(tx, r, lines);
-    if (pk) dtPickPosted_(tx, user, pk, '');
+    if (pk) dtPickPosted_(tx, user, pk);
     res.value = value; res.given = want.map(function (w) { return { item: w.it.name, qty: w.q }; });
   });
   return { result: res, pending: apiIssuesPending_({}, user) };

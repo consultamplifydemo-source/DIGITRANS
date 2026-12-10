@@ -29,7 +29,7 @@ var HISTORY_TABLES_ = {
   'purchase.freight_payment': { get: 'purchase.freight_payment.view', lines: [] },
   'purchase.stock_transfer': { get: ['purchase.stock_transfer.view', 'purchase.stock_transfer.create', 'purchase.stock_transfer.receive'], lines: [['purchase.stock_transfer_line', 'stock_transfer_id']] },
   'purchase.physical_count': { get: ['purchase.physical_count.view', 'purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], lines: [['purchase.physical_count_line', 'physical_count_id']] },
-  'purchase.pick_list': { get: ['purchase.pick_list.view', 'purchase.pick_list.create', 'purchase.pick_list.edit', 'purchase.purchase_request.issue', 'sales.delivery.create'], lines: [['purchase.pick_list_line', 'pick_list_id']] },
+  'purchase.pick_list': { get: ['purchase.pick_list.view', 'purchase.pick_list.create', 'purchase.pick_list.edit', 'purchase.purchase_request.issue'], lines: [['purchase.pick_list_line', 'pick_list_id']] },
   'purchase.stock_lot': { get: ['purchase.stock_lot.view', 'purchase.stock_balance.view'], lines: [] }
 };
 

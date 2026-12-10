@@ -8,11 +8,11 @@
  * reason (dtWaiversRecord_), top management (mdm.party.waive) decides in Approvals (WAIVER_SOURCE_). Opening a file needs the right "mdm.party.documents" and is written to the edit log.
  */
 var DOC_ACTIONS = {
-  'parties.docs': { fn: function (p, u) { return apiPartyDocs_(p, u); }, any: ['mdm.party.view', 'mdm.customer.view', 'mdm.vendor.view'] },
-  'parties.docAdd': { fn: function (p, u) { return apiPartyDocAdd_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.verify'] },
+  'parties.docs': { fn: function (p, u) { return apiPartyDocs_(p, u); }, any: ['mdm.party.view', 'mdm.vendor.view'] },
+  'parties.docAdd': { fn: function (p, u) { return apiPartyDocAdd_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.verify'] },
   'parties.docGet': { fn: function (p, u) { return apiPartyDocGet_(p, u); }, p: 'mdm.party.documents' },
   'parties.unverified': { fn: function (p, u) { return apiPartiesUnverified_(p, u); }, p: 'mdm.party.verify' },
-  'parties.waiverAsk': { fn: function (p, u) { return apiPartyWaiverAsk_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit'] }
+  'parties.waiverAsk': { fn: function (p, u) { return apiPartyWaiverAsk_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.vendor.create', 'mdm.vendor.edit'] }
 };
 
 var DOC_KIND_LABEL_ = { gst_certificate: 'GST registration certificate', no_gst_declaration: 'declaration of no GST registration', pan_card: 'PAN card copy', cancelled_cheque: 'cancelled cheque',

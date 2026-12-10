@@ -14,7 +14,6 @@ var BOOKS_ACTIONS = {
   'statements.match': { any: ['fin.open_item.view'], fn: function (p, u) { return apiStatementMatch_(p, u); } }   // Drop 19.88
 };
 var AGE_BUCKETS_ = [[0, 'not_due'], [30, '1-30'], [60, '31-60'], [90, '61-90'], [180, '91-180'], [Infinity, '180+']];
-var PARTY_LEDGER_TYPES_ = ['receivable_control', 'payable_control', 'customer_advance', 'vendor_advance'];
 
 /* ---------------------------------------------------------------- books */
 function dtJournalsById_() { var m = {}; Store.find('fin.journal_entry', function () { return true; }).forEach(function (e) { m[e.id] = e; }); return m; }

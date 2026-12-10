@@ -28,7 +28,7 @@ var PARTY_DB_ = { name: 'name', legal_name: 'legal_name', party_type: 'party_typ
 var IMPORT_DB_ = {
   vendors: ['mdm.party', Object.assign({}, PARTY_DB_, { vendor_category: 'mdm.vendor.vendor_category', payment_terms: 'mdm.vendor.payment_term_id~', tds_code: 'mdm.vendor.tds_tax_code_id~',
     tds_lower_rate: 'mdm.vendor.tds_lower_rate', tds_lower_cert_no: 'mdm.vendor.tds_lower_cert_no', tds_lower_valid_to: 'mdm.vendor.tds_lower_valid_to' })],
-  items: ['mdm.item', { name: 'name', kind: 'kind', item_type: 'item_type', category: 'item_category_id~', hsn_sac: 'hsn_sac', gst_rate: 'tax_code_id~', base_uom: 'base_uom~', rate: 'mdm.price_list_item.rate', mrp: 'mdm.price_list_item.mrp', floor_price: 'floor_price',
+  items: ['mdm.item', { name: 'name', kind: 'kind', item_type: 'item_type', category: 'item_category_id~', hsn_sac: 'hsn_sac', gst_rate: 'tax_code_id~', base_uom: 'base_uom~',
     reorder_level: 'reorder_level', reorder_qty: 'reorder_qty', safety_stock: 'safety_stock', is_critical: 'is_critical', inspection_required: 'inspection_required', code: 'code', barcode: 'barcode', other_barcodes: 'other_barcodes',
     purchase_rate: 'purchase_rate', max_stock: 'max_stock', tracking: 'tracking', shelf_life_days: 'shelf_life_days', retest_interval_days: 'retest_interval_days', pick_rule: 'pick_rule',
     unit2: 'mdm.item_uom_conversion.uom_code~', unit2_factor: 'mdm.item_uom_conversion.factor', unit3: 'mdm.item_uom_conversion.uom_code~', unit3_factor: 'mdm.item_uom_conversion.factor', buy_in: 'purchase_uom~', sell_in: 'sales_uom~',
@@ -92,7 +92,6 @@ function dtImportSpec_(user) {
     rules: Config.has('mdm.work_rule') ? Store.find('mdm.work_rule', function (w) { return w.company_id === user.companyId; }).map(function (w) { return w.name; }) : [],
     shifts: Config.has('mdm.shift') ? Store.find('mdm.shift', function (w) { return w.company_id === user.companyId; }).map(function (w) { return w.code || w.name; }) : [],
     // Drop 19.76: the rest of the screens' lists
-    plists: Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId && x.status !== 'inactive'; }).map(function (x) { return x.name; }),
     agents: Store.find('mdm.vendor', function (x) { return x.company_id === user.companyId; }).map(function (x) { return (Store.get('mdm.party', x.party_id) || {}).name; }).filter(Boolean),
     branches: Store.find('mdm.branch', function (b) { return b.company_id === user.companyId && !b.closed_on; }).map(function (b) { return b.name; }),
     roles: Store.find('mdm.role', function (q) { return dtRoleOn_(q) && ['DT_SUPER', 'CLIENT_SUPER', 'STAFF', 'STAT_AUDITOR'].indexOf(q.code) < 0; }).map(function (q) { return q.name; }),
@@ -122,7 +121,7 @@ function dtImportSpec_(user) {
     items: { perm: 'mdm.item.create', label: 'Items', cols: [['name', 'Item name', true, null, ''], ['kind', 'Goods or service', true, ['goods', 'service'], ''],
       ['item_type', 'Item type', false, ITEM_TYPES_, 'Goods only: raw_material, finished_good, trading_good (goods for resale) …; blank = trading_good'],   // Drop 23.3
       ['category', 'Category', true, L.icats, 'One of your item categories'], ['hsn_sac', 'HSN / SAC', true, null, '4, 6 or 8 digits'], ['gst_rate', 'GST %', true, L.rates, 'The rate for that HSN'],
-      ['base_uom', 'Unit', true, L.uoms, 'GST unit code, e.g. NOS, KGS'], ['rate', 'Selling rate', false, null, 'Before GST'], ['mrp', 'MRP', false, null, ''], ['floor_price', 'Lowest price', false, null, ''],
+      ['base_uom', 'Unit', true, L.uoms, 'GST unit code, e.g. NOS, KGS'],
       ['reorder_level', 'Reorder level', false, null, ''], ['reorder_qty', 'Reorder quantity', false, null, ''], ['safety_stock', 'Safety stock', false, null, ''],
       ['is_critical', 'Critical item', false, YN_, ''], ['inspection_required', 'Inspect on arrival', false, YN_, ''],
       // Drop 17.8: the item's newer fields
@@ -279,15 +278,13 @@ function dtImportPartyMore_(r, user, body, errs, kind) {
     term = terms.filter(function (t) { return String(t.name).toLowerCase() === tv; })[0] || (days ? terms.filter(function (t) { return dtNum_(t.days) === Number(days[0]) && String(t.name).toLowerCase().indexOf('month') < 0; })[0] : null);
     if (!term) errs.push({ field: 'payment_terms', message: 'Payment terms: "' + dtCell_(r.payment_terms) + '" is not set up (add it on the party screen first)' });
   }
-  {
-    var tc = dtCell_(r.tds_code) ? Store.find('mdm.tax_code', function (t) { return t.kind === 'tds' && String(t.name).toLowerCase() === lc('tds_code'); })[0] : null;
-    if (dtCell_(r.tds_code) && !tc) errs.push({ field: 'tds_code', message: 'TDS: "' + dtCell_(r.tds_code) + '" is not one of the codes' });
-    var lr = dtCell_(r.tds_lower_rate), lv = dtDateCell_(r.tds_lower_valid_to);   // Drop 19.76: a lower-deduction certificate
-    if (lr && !(Number(lr) >= 0 && Number(lr) <= 30)) errs.push({ field: 'tds_lower_rate', message: 'Lower TDS rate: a % from 0 to 30' });
-    if (lr && (!dtCell_(r.tds_lower_cert_no) || !lv)) errs.push({ field: 'tds_lower_cert_no', message: 'A lower rate needs its certificate number and the date it is valid to' });
-    if (lv === 'bad') errs.push({ field: 'tds_lower_valid_to', message: 'Certificate valid to: use dd-mm-yyyy' });
-    if (filled.length) Object.assign(body.vendor, { payment_term_id: term ? term.id : '', tds_tax_code_id: tc ? tc.id : '' }, lr ? { tds_lower_rate: Number(lr), tds_lower_cert_no: dtCell_(r.tds_lower_cert_no), tds_lower_valid_to: lv && lv !== 'bad' ? dtYmd_(lv) : '' } : {});
-  }
+  var tc = dtCell_(r.tds_code) ? Store.find('mdm.tax_code', function (t) { return t.kind === 'tds' && String(t.name).toLowerCase() === lc('tds_code'); })[0] : null;
+  if (dtCell_(r.tds_code) && !tc) errs.push({ field: 'tds_code', message: 'TDS: "' + dtCell_(r.tds_code) + '" is not one of the codes' });
+  var lr = dtCell_(r.tds_lower_rate), lv = dtDateCell_(r.tds_lower_valid_to);   // Drop 19.76: a lower-deduction certificate
+  if (lr && !(Number(lr) >= 0 && Number(lr) <= 30)) errs.push({ field: 'tds_lower_rate', message: 'Lower TDS rate: a % from 0 to 30' });
+  if (lr && (!dtCell_(r.tds_lower_cert_no) || !lv)) errs.push({ field: 'tds_lower_cert_no', message: 'A lower rate needs its certificate number and the date it is valid to' });
+  if (lv === 'bad') errs.push({ field: 'tds_lower_valid_to', message: 'Certificate valid to: use dd-mm-yyyy' });
+  if (filled.length) Object.assign(body.vendor, { payment_term_id: term ? term.id : '', tds_tax_code_id: tc ? tc.id : '' }, lr ? { tds_lower_rate: Number(lr), tds_lower_cert_no: dtCell_(r.tds_lower_cert_no), tds_lower_valid_to: lv && lv !== 'bad' ? dtYmd_(lv) : '' } : {});
 }
 /** Drop 17.8: the newer item columns onto the save's body: code, barcode, purchase rate, most to keep, batches, other units, warranty, storage. */
 function dtImportItemMore_(r, ib, errs) {
@@ -359,7 +356,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
     if (dtByName_(Store.find('mdm.item', function (i) { return i.company_id === user.companyId && !i.deleted_at; }), r.name)) errs.push({ field: 'name', message: 'An item of this name already exists' });
     if (ctx.seen[lc('name')]) errs.push({ field: 'name', message: 'The same item is on row ' + ctx.seen[lc('name')] + ' too' }); else ctx.seen[lc('name')] = ctx.rowNo;
     var ib = { name: dtCell_(r.name), kind: lc('kind') === 'service' ? 'service' : 'goods', item_type: lc('item_type') || undefined, item_category_id: cat ? cat.id : '', hsn_sac: dtCell_(r.hsn_sac), tax_code_id: tc ? tc.id : '', base_uom: dtCell_(r.base_uom).toUpperCase(),
-      rate: dtCell_(r.rate), mrp: dtCell_(r.mrp), floor_price: dtCell_(r.floor_price), reorder_level: dtCell_(r.reorder_level), reorder_qty: dtCell_(r.reorder_qty), safety_stock: dtCell_(r.safety_stock),
+      reorder_level: dtCell_(r.reorder_level), reorder_qty: dtCell_(r.reorder_qty), safety_stock: dtCell_(r.safety_stock),
       is_critical: dtYes_(r.is_critical), inspection_required: dtYes_(r.inspection_required) };
     dtImportItemMore_(r, ib, errs);   // Drop 17.8
     return { errs: errs, run: function () { return apiItemSave_(ib, user); } };

@@ -11,7 +11,7 @@
  */
 var VERIFY_ACTIONS = {
   'parties.sendBack': { fn: function (p, u) { return apiPartySendBack_(p, u); }, p: 'mdm.party.verify' },
-  'parties.readDocs': { fn: function (p, u) { return apiPartyReadDocs_(p, u); }, any: ['mdm.party.verify', 'mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.vendor.create'] },
+  'parties.readDocs': { fn: function (p, u) { return apiPartyReadDocs_(p, u); }, any: ['mdm.party.verify', 'mdm.party.create', 'mdm.party.edit', 'mdm.vendor.create'] },
   // Drop 17.5: one Verify tile, each person sees what they may check; payment terms Accounts adds
   'verify.list': { fn: function (p, u) { return apiVerifyList_(p, u); }, any: ['mdm.party.verify', 'mdm.item.tax.edit'] },
   'terms.add': { fn: function (p, u) { return apiTermAdd_(p, u); }, p: 'mdm.payment_term.create' }

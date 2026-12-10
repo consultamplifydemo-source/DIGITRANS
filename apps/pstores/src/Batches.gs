@@ -5,15 +5,15 @@
  * place. Batches are made on receipt (GRN line batch, made on, expiry), on opening stock and on goods found; goods out take
  * the batches that may be used, earliest expiry first (or oldest first, item pick_rule) — Stock.plan in Ledger.gs.
  * A person may take other batches with a reason (kept on the stock movement); with batch.fefo_strict = yes only holders of
- * purchase.stock_lot.override may. A customer's least shelf life left (mdm.customer.min_shelf_life_pct) is kept on deliveries.
+ * purchase.stock_lot.override may.
  *
  *  - Status: available, quarantine (batch.quarantine_on_receipt), on_hold, rejected, expired, recalled. Only an available batch
  *    within its expiry and retest dates is used (Stock.lotUsable). Release needs purchase.stock_lot.release and is never done by
  *    the person who held it; retest passed sets a new retest date, failed rejects.
- *  - Trace: the batch view lists where it came from (receipts, opening, goods found) and where it went (issues, deliveries
- *    with the customer, transfers, job work, returns), straight from the stock ledger.
- *  - Recall (purchase.batch_recall): the batch's stock stops at once (status recalled); one line per customer who got it
- *    (delivered less returned), each marked told; closed when all are told.
+ *  - Trace: the batch view lists where it came from (receipts, opening, goods found) and where it went (issues, transfers,
+ *    job work, returns to the vendor), straight from the stock ledger.
+ *  - Recall (purchase.batch_recall): the batch's stock stops at once (status recalled); the batch view lists its stock and the
+ *    issues it went out on (pstores: customers who got it are in the Sales app); closed with a note of how it ended.
  *  - Nightly (`dtBatchNightly_`): expired batches with stock become expired; retest dates passed put batches on hold; one notice
  *    per batch batch.expiry_warn_days before it expires.
  */
@@ -23,9 +23,8 @@ var BATCH_ACTIONS = {
   'batches.status': { any: ['purchase.stock_lot.edit', 'purchase.stock_lot.release'], fn: function (p, u) { return apiBatchStatus_(p, u); } },
   'batches.retest': { p: 'purchase.stock_lot.release', fn: function (p, u) { return apiBatchRetest_(p, u); } },
   'batches.dates': { p: 'purchase.stock_lot.edit', fn: function (p, u) { return apiBatchDates_(p, u); } },
-  'batches.pick': { any: ['purchase.purchase_request.issue', 'sales.delivery.create', 'purchase.stock_transfer.create', 'purchase.inventory_adjustment.create', 'purchase.debit_note.create'], fn: function (p, u) { return apiBatchPick_(p, u); } },
+  'batches.pick': { any: ['purchase.purchase_request.issue', 'purchase.stock_transfer.create', 'purchase.inventory_adjustment.create', 'purchase.debit_note.create'], fn: function (p, u) { return apiBatchPick_(p, u); } },
   'recall.raise': { p: 'purchase.stock_lot.recall', fn: function (p, u) { return apiRecallRaise_(p, u); } },
-  'recall.contact': { any: ['purchase.stock_lot.recall', 'purchase.batch_recall.edit'], fn: function (p, u) { return apiRecallContact_(p, u); } },
   'recall.close': { p: 'purchase.stock_lot.recall', fn: function (p, u) { return apiRecallClose_(p, u); } }
 };
 
@@ -128,19 +127,17 @@ function apiBatches_(p, user) {
 }
 
 /** Number field of each document table that moves stock. */
-var LOT_DOC_NO_ = { 'purchase.goods_receipt': 'grn_no', 'sales.delivery': 'delivery_no', 'purchase.purchase_request': 'pr_no', 'purchase.stock_transfer': 'transfer_no',
-  'purchase.inventory_adjustment': 'adj_no', 'purchase.debit_note': 'debit_no', 'sales.credit_note': 'credit_no', 'sales.credit_note_line': '', 'purchase.job_work_challan': 'challan_no',
+var LOT_DOC_NO_ = { 'purchase.goods_receipt': 'grn_no', 'purchase.purchase_request': 'pr_no', 'purchase.stock_transfer': 'transfer_no',
+  'purchase.inventory_adjustment': 'adj_no', 'purchase.debit_note': 'debit_no', 'purchase.job_work_challan': 'challan_no',
   'purchase.stock_count': 'count_date', 'purchase.stock_adjustment': '', 'mdm.item': '', 'purchase.landed_cost': 'lc_no' };
-/** Who a movement went to or came from: customer, vendor or department. */
+/** Who a movement went to or came from: vendor or department. */
 function dtLotParty_(r) {
   var src = r.source_id ? Store.get(r.source_table, r.source_id) : null;
   if (!src) return { no: '', party: '' };
   var f = LOT_DOC_NO_[r.source_table], no = f ? String(src[f] || '') : '';
   if (f === 'count_date') no = dtYmd_(src.count_date);
   var party = '';
-  if (r.source_table === 'sales.delivery') { var o = Store.get('sales.sales_order', src.sales_order_id) || {}; party = dtParty_((Store.get('mdm.customer', o.customer_party_id) || {}).party_id || o.customer_party_id).name || ''; }
-  else if (r.source_table === 'purchase.goods_receipt' || r.source_table === 'purchase.debit_note') party = dtParty_((Store.get('mdm.vendor', src.vendor_party_id) || {}).party_id || src.vendor_party_id).name || '';
-  else if (r.source_table === 'sales.credit_note') party = dtParty_((Store.get('mdm.customer', src.customer_party_id) || {}).party_id || src.customer_party_id).name || '';
+  if (r.source_table === 'purchase.goods_receipt' || r.source_table === 'purchase.debit_note') party = dtParty_((Store.get('mdm.vendor', src.vendor_party_id) || {}).party_id || src.vendor_party_id).name || '';
   else if (r.source_table === 'purchase.purchase_request') party = (Store.find('mdm.department', function (d) { return d.code === src.department_code; })[0] || {}).name || src.department_code || '';
   return { no: no, party: party, src: src };
 }
@@ -167,8 +164,7 @@ function apiBatchGet_(p, user) {
   out.moved = moves.filter(function (r) { return r.movement_type === 'transfer_in'; }).map(row);
   out.history = Store.find('wf.audit_log', function (a) { return a.record_id === lot.id; }).map(function (a) { return { at: a.logged_at, by: a.user_id ? names[a.user_id] || '' : 'System', action: a.action, note: a.reason || '' }; });
   var rc = Store.find('purchase.batch_recall', function (r) { return r.lot_id === lot.id; }).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); })[0];
-  if (rc) out.recall = { id: rc.id, no: rc.recall_no, date: dtYmd_(rc.recall_date), reason: rc.reason, status: rc.status, by: names[rc.raised_by] || '', held: dtNum_(rc.stock_held), delivered: dtNum_(rc.delivered_qty), closeNote: rc.close_note || '', version: rc.version,
-    lines: Store.find('purchase.batch_recall_line', function (l) { return l.batch_recall_id === rc.id; }).map(function (l) { return { id: l.id, customer: dtParty_(l.customer_party_id).name || '', qty: dtNum_(l.qty), deliveries: l.delivery_nos || '', told: dtBool_(l.contacted), by: l.contacted_by ? names[l.contacted_by] || '' : '', at: l.contacted_at || '', note: l.note || '', version: l.version }; }) };
+  if (rc) out.recall = { id: rc.id, no: rc.recall_no, date: dtYmd_(rc.recall_date), reason: rc.reason, status: rc.status, by: names[rc.raised_by] || '', held: dtNum_(rc.stock_held), closeNote: rc.close_note || '', version: rc.version };
   out.can = { hold: user.can('purchase.stock_lot.edit') && out.status === 'available', release: user.can('purchase.stock_lot.release') && ['quarantine', 'on_hold'].indexOf(out.status) >= 0 && !out.expired && lot.status_by !== user.id,
     reject: user.can('purchase.stock_lot.release') && ['available', 'quarantine', 'on_hold'].indexOf(out.status) >= 0, retest: user.can('purchase.stock_lot.release') && !!lot.retest_date && ['available', 'on_hold'].indexOf(out.status) >= 0 && !out.expired,
     dates: user.can('purchase.stock_lot.edit') && out.status !== 'recalled', recall: user.can('purchase.stock_lot.recall') && out.status !== 'recalled', recallEdit: !!rc && rc.status === 'open' && (user.can('purchase.stock_lot.recall') || user.can('purchase.batch_recall.edit')) };
@@ -249,41 +245,33 @@ function apiBatchDates_(p, user) {
 }
 
 /**
- * The batches of an item that goods can come out of here, with the suggested split. p: {itemId, locationId, qty, customerId?, all?}
+ * The batches of an item that goods can come out of here, with the suggested split. p: {itemId, locationId, qty, all?}
  * (all: also batches that may not be used, for write-offs and returns to the vendor).
  */
 function apiBatchPick_(p, user) {
   var it = Store.get('mdm.item', p.itemId); if (!it) throw new DtError('not_found', 'Not found');
   var loc = p.locationId || dtDefaultLoc_(user), day = dtDay_(), tx0 = {};
   if (!Stock.lotted(it)) return { tracked: false };
-  var minLife = dtMinLife_(p.customerId);
   var places = [loc].concat(p.exact ? [] : Stock._inside(loc)), by = {};
   Stock._bals(tx0, it.id, places).forEach(function (b) { if (b.on_hand > 1e-9) by[b.lot_id || ''] = (by[b.lot_id || ''] || 0) + b.on_hand; });
   var cmp = Stock._cmp(it);
   var lots = Object.keys(by).map(function (k) {
     var lot = k ? Store.get('purchase.stock_lot', k) : null, o = lot ? dtLotOut_(lot, it, day) : { id: '', no: '', usable: true, status: 'available', life: 100 };
-    o.lot_id = k; o.lot = lot; o.qty = Ledger.r2(by[k]); o.short = !!(minLife && lot && o.life < minLife);
+    o.lot_id = k; o.lot = lot; o.qty = Ledger.r2(by[k]);
     return o;
   }).filter(function (o) { return p.all || (o.usable); }).sort(cmp).map(function (o) { delete o.lot; return o; });
-  var pl = Stock.plan(tx0, it.id, loc, dtNum_(p.qty) || 0, { exact: p.exact, minLifePct: minLife });
+  var pl = Stock.plan(tx0, it.id, loc, dtNum_(p.qty) || 0, { exact: p.exact });
   var plan = {}; pl.parts.forEach(function (x) { plan[x.lot] = Ledger.r2((plan[x.lot] || 0) + x.q); });
   return { tracked: true, serial: Stock.serial(it), rule: it.pick_rule || (dtLotExpiry_(user, it) ? 'fefo' : 'fifo'), lots: lots, plan: Object.keys(plan).map(function (k) { return { lot_id: k, qty: plan[k] }; }),
-    short: Ledger.r2(pl.short), skipped: Ledger.r2(pl.skipped), minLife: minLife, strict: dtSetting_(user, 'batch.fefo_strict', 'no') === 'yes' && !user.can('purchase.stock_lot.override') };
-}
-/** A customer's least shelf life left (%), 0 when none. */
-function dtMinLife_(customerPartyId) {
-  if (!customerPartyId) return 0;
-  var c = Store.get('mdm.customer', customerPartyId) || Store.find('mdm.customer', function (x) { return x.party_id === customerPartyId; })[0];
-  return c ? dtNum_(c.min_shelf_life_pct) : 0;
+    short: Ledger.r2(pl.short), skipped: Ledger.r2(pl.skipped), strict: dtSetting_(user, 'batch.fefo_strict', 'no') === 'yes' && !user.can('purchase.stock_lot.override') };
 }
 /**
  * Check batches a person chose for goods out. lots: [{lot_id, qty}] summing to qty; reason needed when they differ from the
- * earliest-due split (refused when batch.fefo_strict = yes, unless purchase.stock_lot.override). o: {minLife, all, label, field}.
+ * earliest-due split (refused when batch.fefo_strict = yes, unless purchase.stock_lot.override). o: {all, label, field, exact}.
  * Returns null when nothing was chosen (the system picks), else {lots, reason}.
  */
 function dtLotChosen_(user, it, locId, qty, lots, reason, o) {
   o = o || {};
-  if (Stock.serial(it) && o.sale && (!lots || !lots.length)) throw new DtError('invalid', 'invalid', [{ field: o.field || 'lots', message: it.name + ': choose the serial numbers that go' }]);   // Drop 14.3
   if (!lots || !lots.length || !Stock.lotted(it)) return null;
   if (Stock.serial(it) && lots.some(function (x) { return dtNum_(x.qty) > 0 && (!x.lot_id || Math.abs(dtNum_(x.qty) - 1) > 1e-9); })) throw new DtError('invalid', 'invalid', [{ field: o.field || 'lots', message: it.name + ': one piece for each serial number' }]);
   var label = o.label || it.name, field = o.field || 'lots', tx0 = {}, day = dtDay_(), sum = 0, got = {};
@@ -297,9 +285,8 @@ function dtLotChosen_(user, it, locId, qty, lots, reason, o) {
     if (k && (!lot || lot.item_id !== it.id)) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': not a batch of this item' }]);
     if (got[k] > (have[k] || 0) + 1e-6) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': batch ' + no + ' has only ' + Ledger.r2(have[k] || 0) + ' here' }]);
     if (!o.all && !Stock.lotUsable(k, day)) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': batch ' + no + ' may not be used (' + String(lot.status === 'available' ? 'out of date' : lot.status).replace('_', ' ') + ')' }]);
-    if (o.minLife && lot && Stock.lotLife(lot, it, day) < o.minLife) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': batch ' + no + ' has less than ' + o.minLife + ' % of its shelf life left for this customer' }]);
   });
-  var pl = Stock.plan(tx0, it.id, locId, qty, { exact: o.exact, minLifePct: o.minLife }), want = {};
+  var pl = Stock.plan(tx0, it.id, locId, qty, { exact: o.exact }), want = {};
   pl.parts.forEach(function (x) { want[x.lot] = (want[x.lot] || 0) + x.q; });
   var same = Object.keys(got).concat(Object.keys(want)).every(function (k) { return Math.abs((got[k] || 0) - (want[k] || 0)) < 1e-6; });
   reason = String(reason || '').trim();
@@ -311,21 +298,6 @@ function dtLotChosen_(user, it, locId, qty, lots, reason, o) {
 }
 
 // ---------------------------------------------------------------- recall
-/** Customers who got a batch: delivered less returned, per customer. */
-function dtLotCustomers_(lotId) {
-  var by = {};
-  Store.find('purchase.stock_ledger', function (r) { return r.lot_id === lotId && (r.source_table === 'sales.delivery' || r.source_table === 'sales.credit_note'); }).forEach(function (r) {
-    var src = Store.get(r.source_table, r.source_id); if (!src) return;
-    var cust, no = '';
-    if (r.source_table === 'sales.delivery') { var o = Store.get('sales.sales_order', src.sales_order_id) || {}; cust = o.customer_party_id; no = src.delivery_no; }
-    else cust = src.customer_party_id;
-    var party = (Store.get('mdm.customer', cust) || {}).party_id || cust; if (!party) return;
-    var x = by[party] = by[party] || { qty: 0, nos: [] };
-    x.qty += dtNum_(r.qty_out) - dtNum_(r.qty_in);
-    if (no && x.nos.indexOf(no) < 0) x.nos.push(no);
-  });
-  return Object.keys(by).map(function (k) { return { party: k, qty: Ledger.r2(by[k].qty), nos: by[k].nos }; }).filter(function (x) { return x.qty > 1e-9; });
-}
 /** Recall a batch. p: {lotId, reason}. */
 function apiRecallRaise_(p, user) {
   dtX1_(user);
@@ -333,43 +305,28 @@ function apiRecallRaise_(p, user) {
   var reason = String(p.reason || '').trim(), it = Store.get('mdm.item', lot.item_id) || {};
   if (lot.status === 'recalled') throw new DtError('invalid', 'This batch is already recalled');
   if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why the batch is recalled' }]);
-  var custs = dtLotCustomers_(lot.id), held = Store.find('purchase.stock_balance', function (b) { return b.lot_id === lot.id; }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0);
+  var held = Store.find('purchase.stock_balance', function (b) { return b.lot_id === lot.id; }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0);
   var res = {};
   Tx.run('batch_recall', user, function (tx) {
     var date = dtDay_();
     var rc = tx.insert('purchase.batch_recall', { recall_no: Numbers.next(tx, user, 'batch_recall', date), recall_date: date, item_id: it.id, lot_id: lot.id, reason: reason,
-      stock_held: Ledger.r2(held), delivered_qty: Ledger.r2(custs.reduce(function (s, c) { return s + c.qty; }, 0)), status: 'open', raised_by: user.id });
-    custs.forEach(function (c) { tx.insert('purchase.batch_recall_line', { batch_recall_id: rc.id, customer_party_id: c.party, qty: c.qty, delivery_nos: c.nos.join(', '), contacted: false }); });
+      stock_held: Ledger.r2(held), delivered_qty: 0, status: 'open', raised_by: user.id });
     tx.update('purchase.stock_lot', lot.id, { status: 'recalled', status_reason: rc.recall_no + ': ' + reason, status_by: user.id, status_at: new Date() });
-    tx.log('purchase.stock_lot', lot.id, 'recall', rc.recall_no + ' · ' + it.name + ' batch ' + lot.lot_no + ': ' + reason + ' (' + custs.length + ' customer' + (custs.length === 1 ? '' : 's') + ', ' + Ledger.r2(held) + ' in stock)');
+    tx.log('purchase.stock_lot', lot.id, 'recall', rc.recall_no + ' · ' + it.name + ' batch ' + lot.lot_no + ': ' + reason + ' (' + Ledger.r2(held) + ' in stock)');
     var told = {}; told[user.id] = true;
-    dtUsersWith_(user, 'purchase.stock_lot.recall').concat(dtUsersWith_(user, 'sales.delivery.create')).forEach(function (u) {
+    dtUsersWith_(user, 'purchase.stock_lot.recall').forEach(function (u) {
       if (told[u.id]) return; told[u.id] = true;
-      dtNotify_(tx, u.id, 'Recall ' + rc.recall_no + ': ' + it.name + ' batch ' + lot.lot_no + ' is stopped. ' + reason + (custs.length ? ' · ' + custs.length + ' customer(s) to tell' : ''), 'batches|purchase.stock_lot|' + lot.id);
+      dtNotify_(tx, u.id, 'Recall ' + rc.recall_no + ': ' + it.name + ' batch ' + lot.lot_no + ' is stopped. ' + reason, 'batches|purchase.stock_lot|' + lot.id);
     });
     res.no = rc.recall_no;
   });
   var out = apiBatchGet_({ id: lot.id }, user); out.raised = res.no;
   return out;
 }
-/** Mark a customer as told about a recall. p: {lineId, contacted, note, version}. */
-function apiRecallContact_(p, user) {
-  var l = Store.get('purchase.batch_recall_line', p.lineId); if (!l) throw new DtError('not_found', 'Not found');
-  var rc = Store.get('purchase.batch_recall', l.batch_recall_id) || {};
-  if (rc.status !== 'open') throw new DtError('invalid', 'This recall is closed');
-  if (p.contacted && !String(p.note || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Note what the customer was told and what comes back' }]);
-  Tx.run('recall_contact', user, function (tx) {
-    tx.update('purchase.batch_recall_line', l.id, { contacted: !!p.contacted, contacted_by: p.contacted ? user.id : '', contacted_at: p.contacted ? new Date() : '', note: String(p.note || '').trim() }, p.version);
-    tx.log('purchase.batch_recall', rc.id, 'update', dtParty_(l.customer_party_id).name + ': ' + (p.contacted ? 'told · ' + String(p.note || '').trim() : 'not told yet'));
-  });
-  return apiBatchGet_({ id: rc.lot_id }, user);
-}
-/** Close a recall once every customer was told. p: {id, note, version}. */
+/** Close a recall. p: {id, note, version}. */
 function apiRecallClose_(p, user) {
   var rc = Store.get('purchase.batch_recall', p.id); if (!rc) throw new DtError('not_found', 'Not found');
   if (rc.status !== 'open') throw new DtError('invalid', 'This recall is closed');
-  var left = Store.find('purchase.batch_recall_line', function (l) { return l.batch_recall_id === rc.id && !dtBool_(l.contacted); });
-  if (left.length) throw new DtError('invalid', 'invalid', [{ field: 'note', message: left.length + ' customer(s) not told yet' }]);
   var note = String(p.note || '').trim();
   if (!note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say how it ended (goods back, written off…)' }]);
   Tx.run('recall_close', user, function (tx) {
@@ -404,16 +361,6 @@ function dtBatchNightly_(user) {
     Object.keys(people).forEach(function (k) { dtNotify_(tx, k, msg.join(' '), 'batches'); });
   });
   return expired.length + ' expired, ' + held.length + ' on hold, ' + soon.length + ' warned';
-}
-/**
- * The batch goods came back into on a sales return: the one named (if it went out on this bill's order line), else the first batch
- * delivered on that line. '' for items not kept by batch.
- */
-function dtReturnLot_(il, named) {
-  var it = Store.get('mdm.item', il.item_id); if (!Stock.tracked(it)) return '';
-  var lots = Store.find('sales.delivery_line', function (d) { return d.so_line_id === il.so_line_id && d.lot_id; }).map(function (d) { return d.lot_id; });
-  if (named && lots.indexOf(named) >= 0) return named;
-  return lots[0] || '';
 }
 /** A batch holding at least qty of an item in a place (and its insides), from the candidates first, else the latest received one. */
 function dtLotHolding_(itemId, locId, qty, candidates) {

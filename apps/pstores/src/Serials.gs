@@ -1,14 +1,14 @@
 /**
  * Drop 14.3: serial numbers (module SER). An item kept by serial number (mdm.item.tracking serial) has one purchase.stock_lot per piece, so the
  * batch engine knows where each piece is and where it went. Goods come in without serials (receipt, opening, output, returns) and are
- * registered afterwards: serials.save moves pieces from "no serial" into their serials, in the same place, at the same cost. A delivery names
- * the serials that go (dtLotChosen_); goods not registered are not sold. A piece that came back is registered again under its own number.
+ * registered afterwards: serials.save moves pieces from "no serial" into their serials, in the same place, at the same cost. Goods out may
+ * name the serials that go (dtLotChosen_). A piece that came back is registered again under its own number (pstores: sales are in the Sales app).
  */
 var SERIAL_ACTIONS = {
   'serials.home': { p: 'purchase.stock_lot.view', fn: function (p, u) { return apiSrHome_(p, u); } },
   'serials.save': { p: 'purchase.stock_lot.serial', fn: function (p, u) { return apiSrSave_(p, u); } },
-  'serials.find': { any: ['purchase.stock_lot.view', 'sales.delivery.view', 'sales.sales_order.view'], fn: function (p, u) { return apiSrFind_(p, u); } },
-  'serials.get': { any: ['purchase.stock_lot.view', 'sales.delivery.view', 'sales.sales_order.view'], fn: function (p, u) { return apiSrGet_(p, u); } },
+  'serials.find': { p: 'purchase.stock_lot.view', fn: function (p, u) { return apiSrFind_(p, u); } },
+  'serials.get': { p: 'purchase.stock_lot.view', fn: function (p, u) { return apiSrGet_(p, u); } },
   'serials.rename': { p: 'purchase.stock_lot.serial', fn: function (p, u) { return apiSrRename_(p, u); } }
 };
 function dtSerialTile_(user) { return Store.find('mdm.item', function (i) { return i.company_id === user.companyId && Stock.serial(i); }).length > 0; }
@@ -42,33 +42,10 @@ function apiSrSave_(p, user) {
   });
   return apiSrHome_({}, user);
 }
-/** Where a piece is now, from whom and to whom. */
+/** Where a piece is now. */
 function dtSerialWhere_(lot) {
   var b = Store.find('purchase.stock_balance', function (x) { return x.lot_id === lot.id && dtNum_(x.on_hand) > 1e-9; })[0]; if (b) return { state: lot.status === 'available' || !lot.status ? 'in_stock' : lot.status, place: (Store.get('mdm.location', b.location_id) || {}).name || '' };
-  var s = dtSerialSale_(lot); return s ? { state: 'sold', place: s.customer } : { state: 'gone', place: '' };
-}
-/**
- * Drop 19.3: the serial numbers a bill covers, by order line: {so_line_id: ['SN1', …]}. A bill stores every delivery of its order made
- * so far, so the deliveries an earlier bill of the same order already covered are left out (an order billed in parts).
- */
-function dtInvoiceSerials_(inv) {
-  var ids = dtWkJson_(inv.delivery_ids), before = {}, out = {}, items = {};
-  Store.find('sales.invoice', function (x) { return x.sales_order_id === inv.sales_order_id && x.id !== inv.id && x.status !== 'cancelled' && new Date(x.created_at) < new Date(inv.created_at); })
-    .forEach(function (x) { dtWkJson_(x.delivery_ids).forEach(function (d) { before[d] = true; }); });
-  ids = ids.filter(function (d) { return !before[d]; }); if (!ids.length) return out;
-  var mine = {}; ids.forEach(function (d) { mine[d] = true; });
-  Store.find('sales.delivery_line', function (l) { return mine[l.delivery_id] && l.lot_id; }).forEach(function (l) {
-    if (items[l.item_id] === undefined) items[l.item_id] = Stock.serial(Store.get('mdm.item', l.item_id) || {});
-    if (!items[l.item_id]) return; var lot = Store.get('purchase.stock_lot', l.lot_id); if (!lot) return;
-    (out[l.so_line_id] = out[l.so_line_id] || []).push(lot.lot_no);
-  });
-  Object.keys(out).forEach(function (k) { out[k].sort(); });
-  return out;
-}
-/** The last delivery of a piece: {date, customer, partyId, deliveryNo, orderId}. */
-function dtSerialSale_(lot) {
-  var m = Store.find('purchase.stock_ledger', function (r) { return r.lot_id === lot.id && r.movement_type === 'dispatch' && r.source_table === 'sales.delivery'; }).sort(function (a, b) { return new Date(b.posted_at) - new Date(a.posted_at); })[0]; if (!m) return null;
-  var d = Store.get('sales.delivery', m.source_id) || {}, o = Store.get('sales.sales_order', d.sales_order_id) || {}; return { date: dtYmd_(dtDay_(m.movement_date)), customer: dtParty_(o.customer_party_id).name || '', partyId: o.customer_party_id || '', deliveryNo: d.delivery_no || '', orderId: o.id || '', orderNo: o.so_no || '' };
+  return { state: 'gone', place: '' };
 }
 function apiSrFind_(p, user) {
   var q = dtLotNo_(p.q), items = {}; Store.find('mdm.item', function (i) { return i.company_id === user.companyId && Stock.serial(i); }).forEach(function (i) { items[i.id] = i; });
@@ -77,8 +54,8 @@ function apiSrFind_(p, user) {
 }
 function apiSrGet_(p, user) {
   var l = Store.get('purchase.stock_lot', p.id), it = l ? Store.get('mdm.item', l.item_id) : null; if (!it || it.company_id !== user.companyId || !Stock.serial(it)) throw new DtError('not_found', 'Not found');
-  var w = dtSerialWhere_(l), s = dtSerialSale_(l), names = dtNames_(), label = { 'purchase.purchase_request': 'pr_no', 'sales.delivery': 'delivery_no', 'sales.credit_note': 'credit_no', 'purchase.stock_transfer': 'transfer_no', 'purchase.inventory_adjustment': 'adj_no', 'ops.work_order': 'wo_no', 'purchase.debit_note': 'debit_no' };
-  return { id: l.id, version: l.version, no: l.lot_no, itemId: it.id, item: it.name, state: w.state, place: w.place, sale: s, canRename: user.can('purchase.stock_lot.serial'), warranty: typeof dtWarranty_ === 'function' ? dtWarranty_(l, it, s) : null,
+  var w = dtSerialWhere_(l), names = dtNames_(), label = { 'purchase.purchase_request': 'pr_no', 'purchase.stock_transfer': 'transfer_no', 'purchase.inventory_adjustment': 'adj_no', 'purchase.debit_note': 'debit_no' };
+  return { id: l.id, version: l.version, no: l.lot_no, itemId: it.id, item: it.name, state: w.state, place: w.place, canRename: user.can('purchase.stock_lot.serial'),
     history: Store.find('purchase.stock_ledger', function (r) { return r.lot_id === l.id; }).sort(function (a, b) { return new Date(b.posted_at) - new Date(a.posted_at); }).slice(0, 60).map(function (r) { var src = label[r.source_table] ? Store.get(r.source_table, r.source_id) : null; return { date: dtYmd_(dtDay_(r.movement_date)), kind: r.movement_type, 'in': dtNum_(r.qty_in) > 0, place: (Store.get('mdm.location', r.location_id) || {}).name || '', doc: src ? src[label[r.source_table]] : '', by: names[r.posted_by] || '' }; }) };
 }
 /** A number typed wrong. */

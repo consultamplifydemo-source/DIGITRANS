@@ -3,9 +3,9 @@
  * Filters: from, to (dates), vendor (party id), dept (department code), status. Columns carry a kind (text, date, money, num, pct) for display.
  */
 var REGISTER_ACTIONS = {
-  'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
-  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
-  'registers.pdf': { fn: function (p, u) { return apiRegisterPdf_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] }
+  'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
+  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
+  'registers.pdf': { fn: function (p, u) { return apiRegisterPdf_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'mdm.group_entity.edit'] }
 };
 var REGISTERS_ = [
   ['10.01', 'po', 'Purchase order register', 'All orders with status, vendor, value and delivery date'],
@@ -39,6 +39,7 @@ var REGISTERS_ = [
   // Drop 23: spot and emergency purchases (QuickBuy.gs), with its own filters (6th element)
   ['10.29', 'quick', 'Quick purchases', 'Spot and emergency purchases: what for, the asset repaired, who bought it, the shop, the bill, late bills and reviews', 'purchase.registers.view', ['from', 'to', 'kind', 'person', 'asset']],
   ['12.01', 'checks', 'Checks done', 'Every checklist filled: event, document, who, when and the result', 'wf.check_record.view'],
+  ['12.02', 'related', 'Related-party transactions', 'Purchases, debit notes and payments with group companies and sister concerns (AS 18 / Ind AS 24, Companies Act s.188)', 'mdm.group_entity.edit'],
   // Drop 9.6: the stock reports (StockReports.gs). The 6th element lists the filters the screen shows.
   ['13.01', 'valuation', 'Stock valuation on a date', 'Quantity and value of each item as on a date, from the stock ledger', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
   ['13.02', 'ageing', 'Stock ageing by receipt', 'What is held, by how long ago it came in', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
@@ -53,7 +54,7 @@ var REGISTERS_ = [
 ];
 
 function apiRegisters_(p, user) {
-  var seen = {}, vendors = Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId; }).concat(user.can('sales.credit_note.view') || user.can('fin.receipt.view') ? Store.find('mdm.customer', function (c) { return c.company_id === user.companyId; }) : [])
+  var seen = {}, vendors = Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId; })
     .filter(function (v) { if (seen[v.party_id]) return false; seen[v.party_id] = true; return true; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   var regs = REGISTERS_.filter(function (r) { return dtRegAllowed_(r, user); }), has = function (k) { return regs.some(function (r) { return r[5] && r[5].indexOf(k) >= 0; }); };
   var stock = has('item') || has('loc') || has('cat');
@@ -400,6 +401,16 @@ var REGISTER_FN_ = {
       return { date: x.done_at, event: x.kind.replace(/_/g, ' '), checklist: (cl.name || '') + ' v' + dtNum_(cl.version_no), ref: x.ref_no, party: x.party_id ? dtParty_(x.party_id).name : '', item: x.item_id ? (Store.get('mdm.item', x.item_id) || {}).name : '', by: names[x.done_by], status: x.result };
     });
     return { columns: [C_('date', 'Done', 'date'), C_('event', 'Event'), C_('checklist', 'Checklist'), C_('ref', 'Document'), C_('party', 'Party'), C_('item', 'Item'), C_('by', 'By'), C_('status', 'Result', 'status')], rows: rows };
+  },
+  // pstores: the purchase side only (sales and money received are in the Sales and Accounts apps)
+  related: function (f, user) {
+    var rel = dtRelatedParties_(user.companyId), rows = [];
+    var add = function (date, kind, no, pid, amount) { if (rel[pid] && f.inP(date) && (!f.vendor || pid === f.vendor)) rows.push({ date: date, entity: rel[pid].name, relation: rel[pid].relation.replace(/_/g, ' '), kind: kind, no: no, amount: amount }); };
+    Store.find('purchase.supplier_bill', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.vendor_bill_date, 'Purchase', x.vendor_bill_no, x.vendor_party_id, dtNum_(x.total_value)); });
+    Store.find('purchase.debit_note', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.debit_date, 'Debit note', x.debit_no, x.vendor_party_id, -dtNum_(x.total_value)); });
+    Store.find('fin.payment', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.payment_date, 'Money paid', x.payment_no, x.party_id, dtNum_(x.amount)); });
+    rows.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+    return { columns: [C_('date', 'Date', 'date'), C_('entity', 'Group entity'), C_('relation', 'Relation'), C_('kind', 'Transaction'), C_('no', 'Number'), C_('amount', 'Amount', 'money')], rows: rows };
   },
   jobwork: function (f) {
     var items = dtItemsById_(), rows = [], today = dtDay_();

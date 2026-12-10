@@ -115,14 +115,14 @@ var TILES = [
   { a: 'putaway', p: 'purchase.stock_transfer.create', mod: 'X1', g: 'stores', page: 'putaway', test: function (u) { return u.can('purchase.stock_transfer.create') && typeof dtHasBins_ === 'function' && dtHasBins_(u); } },
   { a: 'transfers', any: ['purchase.stock_transfer.create', 'purchase.stock_transfer.receive'], mod: 'X1', g: 'stores', page: 'transfers' },
   { a: 'adjustments', any: ['purchase.inventory_adjustment.create', 'purchase.inventory_adjustment.approve'], mod: 'X1', g: 'stores', page: 'adjustments' },
-  { a: 'add_stock', p: 'purchase.inventory_adjustment.create', mod: 'X1', g: 'stores', page: 'addStock' },   // Drop 22: goods found, for the Stock on hand part,
+  { a: 'add_stock', p: 'purchase.inventory_adjustment.create', mod: 'X1', g: 'stores', page: 'addStock' },   // Drop 22: goods found, for the Stock on hand part
   { a: 'batches', any: ['purchase.stock_lot.view', 'purchase.stock_lot.release', 'purchase.stock_lot.recall'], mod: 'X1', g: 'stores', page: 'batches', test: function (u) { return typeof dtBatchTile_ === 'function' && dtBatchTile_(u); } },
   { a: 'counts', any: ['purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], mod: 'X1', g: 'stores', page: 'counts' },
   { a: 'picks', any: ['purchase.pick_list.create', 'purchase.pick_list.edit'], mod: 'X1', g: 'stores', page: 'picks' },
   { a: 'labels', p: 'mdm.location.label', mod: 'X1', g: 'stores', page: 'labels' },
   { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'storesDash' },
   { a: 'env_log', any: ['purchase.environment_reading.create', 'purchase.environment_reading.view'], mod: 'X1', g: 'stores', page: 'envLog', test: function (u) { return typeof dtEnvTile_ === 'function' && dtEnvTile_(u); } },
-  { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || (typeof dtDxDecider_ === 'function' && dtDxDecider_(u)) || (typeof dtQuickWaiting_ === 'function' && dtQuickWaiting_(u) > 0); }, g: 'top', page: 'approvals' },   // Drop 23: a senior named on a spot or emergency purchase,
+  { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || (typeof dtDxDecider_ === 'function' && dtDxDecider_(u)) || (typeof dtQuickWaiting_ === 'function' && dtQuickWaiting_(u) > 0); }, g: 'top', page: 'approvals' },   // Drop 23: a senior named on a spot or emergency purchase
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
   { a: 'hsn', p: 'mdm.item.tax.edit', g: 'masters', page: 'hsn' },
   { a: 'settings', any: ['cfg.settings.edit', 'mdm.authority_rule.edit'], g: 'admin', page: 'settings' },
@@ -137,15 +137,15 @@ var TILES = [
   { a: 'checks', p: 'wf.check_record.create', g: 'quality', page: 'checks' },
   { a: 'checklists', p: 'mdm.item_checklist.create', g: 'quality', page: 'checklistsAll' },
   { a: 'categories', any: ['mdm.item_category.create', 'mdm.item_category.edit'], g: 'masters', page: 'categories' },
-  { a: 'imports', p: 'cfg.import.run', g: 'masters', page: 'imports', test: function (u) { return u.can('cfg.import.run') && dtImportAny_(u); } },   // Drop 22: only when something can be imported,
-  { a: 'verify_parties', g: 'accounts', page: 'verifyParties', test: function (u) { return typeof dtMayVerify_ === 'function' ? dtMayVerify_(u) : u.can('mdm.party.verify'); } },   // Drop 17.5: Verify,
+  { a: 'imports', p: 'cfg.import.run', g: 'masters', page: 'imports', test: function (u) { return u.can('cfg.import.run') && dtImportAny_(u); } },   // Drop 22: only when something can be imported
+  { a: 'verify_parties', g: 'accounts', page: 'verifyParties', test: function (u) { return typeof dtMayVerify_ === 'function' ? dtMayVerify_(u) : u.can('mdm.party.verify'); } },   // Drop 17.5: Verify
   { a: 'group_entities', any: ['mdm.group_entity.edit', 'mdm.group_entity.create'], g: 'admin', page: 'groups' },
   { a: 'statements', test: function (u) { return u.can('fin.open_item.view') && dtSides_(u).payable; }, g: 'accounts', page: 'statements' },
-  { a: 'copy_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'copySystem', test: function (u) { return u.isDigiTrans; } },   // Drop 12.2,
-  { a: 'reset_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'resetSystem', test: function (u) { return u.isDigiTrans && typeof dtResetOn_ === 'function' && dtResetOn_(); } },   // Drop 12.3: only while ALLOW_RESET is on,
-  { a: 'serials', mod: 'SER', test: function (u) { return u.can('purchase.stock_lot.view') && typeof dtSerialTile_ === 'function' && dtSerialTile_(u); }, g: 'stores', page: 'serials' },   // Drop 14.3,
-  { a: 'client_stock', p: 'ops.warehouse_move.view', mod: 'WMS', g: 'stores', page: 'clientStock' },   // Drop 21.4,
-  { a: 'send_docs', p: 'wf.outgoing_document.create', test: function (u) { return typeof dtPdfTile_ === 'function' && dtPdfTile_(u); }, g: 'mywork', page: 'sendDocs' },   // Drop 17.1,
+  { a: 'copy_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'copySystem', test: function (u) { return u.isDigiTrans; } },   // Drop 12.2
+  { a: 'reset_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'resetSystem', test: function (u) { return u.isDigiTrans && typeof dtResetOn_ === 'function' && dtResetOn_(); } },   // Drop 12.3: only while ALLOW_RESET is on
+  { a: 'serials', mod: 'SER', test: function (u) { return u.can('purchase.stock_lot.view') && typeof dtSerialTile_ === 'function' && dtSerialTile_(u); }, g: 'stores', page: 'serials' },   // Drop 14.3
+  { a: 'client_stock', p: 'ops.warehouse_move.view', mod: 'WMS', g: 'stores', page: 'clientStock' },   // Drop 21.4
+  { a: 'send_docs', p: 'wf.outgoing_document.create', test: function (u) { return typeof dtPdfTile_ === 'function' && dtPdfTile_(u); }, g: 'mywork', page: 'sendDocs' },   // Drop 17.1
   { a: 'quick_buy', p: 'purchase.quick_purchase.create', g: 'mywork', page: 'quickBuy' }   // Drop 23: spot and emergency purchases
 ];
 
@@ -338,7 +338,7 @@ function apiMe_(p, user) {
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
     isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
-    stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), kinds: user.can('mdm.business_category.create') || user.can('mdm.business_category.edit'),   // Drop 17.8: Parties › Shared credit limits
+    stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), kinds: user.can('mdm.business_category.create') || user.can('mdm.business_category.edit'),   // Drop 23.5: Add a kind of business on the party form
     hist: typeof dtHistTablesFor_ === 'function' ? dtHistTablesFor_(user) : {},   // Drop 24: the record screens whose History button shows
     may: dtMeRights_(user) };   // Drop 24: rights the page checks before showing a button on a screen whose list sends no flag
 }
@@ -357,7 +357,6 @@ function dtCritUnread_(user) { return dtMyNotices_(user).filter(function (n) { r
  */
 function apiChangeSecret_(p, user) {
   var u = Store.get('mdm.user', user.id), first = dtBool_(u.must_change_secret), errs = [], ch = {};
-  var emp = u.employee_id ? Store.get('mdm.employee', u.employee_id) : null;
   var want = [];
   if (p.secret != null && p.secret !== '') want.push({ kind: /^\d{6}$/.test(String(p.secret)) || p.kind === 'pin' ? 'pin' : 'password', s: String(p.secret), c: String(p.confirm || ''), f: 'secret', cf: 'confirm' });
   if (p.password != null && p.password !== '') want.push({ kind: 'password', s: String(p.password), c: String(p.passwordConfirm || ''), f: 'password', cf: 'passwordConfirm' });
@@ -371,7 +370,7 @@ function apiChangeSecret_(p, user) {
       if (!/^\d{6}$/.test(w.s)) errs.push({ field: w.f, code: 'weak', message: 'Use 6 digits' });
       else if (/^(\d)\1{5}$/.test(w.s) || ['123456', '654321', '246810', '012345', '123123'].indexOf(w.s) >= 0) errs.push({ field: w.f, code: 'weak', message: 'Choose a less obvious PIN' });
     } else {
-      var low = w.s.toLowerCase(), bad = [String(u.login || ''), emp ? String(emp.employee_code || '') : '', String(u.display_name || '').split(' ')[0]].filter(function (x) { return x.length >= 3; });
+      var low = w.s.toLowerCase(), bad = [String(u.login || ''), String(u.display_name || '').split(' ')[0]].filter(function (x) { return x.length >= 3; });
       if (w.s.length < 8 || !/[a-z]/i.test(w.s) || !/\d/.test(w.s)) errs.push({ field: w.f, code: 'weak', message: 'signin.password_rule' });
       else if (bad.some(function (x) { return low.indexOf(x.toLowerCase()) >= 0; })) errs.push({ field: w.f, code: 'weak', message: 'Do not use your name, login or employee ID in the password' });
     }

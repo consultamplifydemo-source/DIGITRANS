@@ -1,5 +1,5 @@
 /**
- * DigiTrans — masters: parties (customers and vendors), items, opening stock, stock view.
+ * DigiTrans — masters: parties (vendors), items, opening stock, stock view.
  */
 var MASTER_ACTIONS = {
   'parties.list': { p: 'mdm.party.view', fn: apiParties_ },
@@ -10,7 +10,6 @@ var MASTER_ACTIONS = {
   'kinds.list': { p: 'mdm.party.view', fn: function (p, u) { return apiKindsList_(p, u); } },   // Drop 23.5: kinds of business the client adds
   'kinds.save': { any: ['mdm.business_category.create', 'mdm.business_category.edit'], fn: function (p, u) { return apiKindSave_(p, u); } },
   'items.list': { p: 'mdm.item.view', fn: apiItems_ },
-  'items.reprice': { any: ['mdm.price_list_item.create', 'mdm.price_list_item.edit'], fn: function (p, u) { return apiItemsReprice_(p, u); } },
   'items.get': { p: 'mdm.item.view', fn: apiItemGet_ },
   'items.save': { fn: function (p, u) { p._askSame = true; return apiItemSave_(p, u); } },   // Drop 19.39: from the screen, a new item with an existing name is asked about first   // create, edit, or (Accounts) tax only: checked inside
   'hsn.list': { p: 'mdm.hsn_sac.view', fn: apiHsnList_ },
@@ -30,7 +29,7 @@ function dtPick_(o, keys) { var out = {}; keys.forEach(function (k) { if (o && o
 
 // ---------------------------------------------------------------- parties
 /*
- * One party master. A party is a customer, a vendor or both (mdm.customer / mdm.vendor role rows).
+ * One party master. A party is a customer, a vendor or both (mdm.customer / mdm.vendor role rows); pstores keeps the vendor role (customers are kept in the Sales app).
  * Phones and emails: any number of rows in mdm.party_contact_point, in international form (country → dialling code).
  * Addresses: the country comes first; India needs a GST state and a 6-digit PIN code, other countries a region and postal code.
  */
@@ -62,18 +61,15 @@ function dtPartyTrade_(pt) { var t = pt ? String(pt.name || '') : ''; return t &
 
 function apiParties_(p, user) {
   var q = String(p.q || '').toLowerCase().trim(), role = p.role || '';
-  var cust = {}, vend = {}, addr = {}, open = {};
-  Store.find('mdm.customer', function (c) { return c.company_id === user.companyId; }).forEach(function (c) { cust[c.party_id] = c; });
+  var vend = {}, addr = {};
   Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId; }).forEach(function (v) { vend[v.party_id] = v; });
   Store.find('mdm.party_address', function (a) { return dtBool_(a.is_default) && (a.address_kind === 'billing' || a.address_kind === 'registered'); }).forEach(function (a) { addr[a.party_id] = a; });
-  Store.find('fin.open_item', function (o) { return o.side === 'receivable' && o.status !== 'settled'; }).forEach(function (o) { open[o.party_id] = (open[o.party_id] || 0) + Number(o.balance || 0); });
   var countries = dtCountries_();
   return Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status !== 'merged'; }).map(function (x) {
-    var a = addr[x.id] || {}, c = cust[x.id], v = vend[x.id];
+    var a = addr[x.id] || {}, v = vend[x.id];
     return { id: x.id, name: x.name, legal: x.legal_name && x.legal_name !== x.name ? x.legal_name : '', phone: x.primary_phone, email: x.primary_email, gstin: x.gstin, city: a.city, country: a.country_code && a.country_code !== 'IN' ? (countries[a.country_code] || {}).name : '',
-      isCustomer: !!c, isVendor: !!v, customerId: c ? c.id : null, vendorId: v ? v.id : null, credit: c ? c.credit_status : '', verified: x.verification === 'verified', due: Ledger.r2(open[x.id] || 0), archived: !!x._archived };
+      isVendor: !!v, vendorId: v ? v.id : null, verified: x.verification === 'verified', archived: !!x._archived };
   }).filter(function (r) {
-    if (role === 'customer' && !r.isCustomer) return false;
     if (role === 'vendor' && !r.isVendor) return false;
     return !q || [r.name, r.legal, r.phone, r.email, r.gstin, r.city, r.country].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
   }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, p.all ? 100000 : 200);
@@ -81,7 +77,7 @@ function apiParties_(p, user) {
 
 function dtPartyLookups_(user) {
   var mods = user.modules || {};
-  var col = function (t, n) { if (!Config.has(t)) return [];   // pstores: a table of another department's app (mdm.customer) has no choices here
+  var col = function (t, n) {
     return (Config.table(t).cols.filter(function (x) { return x.n === n; })[0] || { ch: '' }).ch.split(',').filter(String); };
   return {
     countries: Store.find('mdm.country', function (c) { return dtBool_(c.is_active); }).map(function (c) { return { code: c.code, name: c.name, dial: c.dial_code, min: Number(c.phone_min_digits), max: Number(c.phone_max_digits) }; })
@@ -90,20 +86,14 @@ function dtPartyLookups_(user) {
     categories: Store.find('mdm.business_category', function (b) { return dtBool_(b.is_active); })
       .sort(function (a, b) { return a.sort_order - b.sort_order; }).map(function (b) { return { id: b.id, group: b.group_name, name: b.name }; }),
     partyTypes: col('mdm.party', 'party_type'), msme: col('mdm.party', 'msme_category'), gstReg: col('mdm.party', 'gst_registration'),
-    segments: col('mdm.customer', 'segment'), customerStatus: col('mdm.customer', 'status'), creditStatus: col('mdm.customer', 'credit_status'),
     vendorCategories: col('mdm.vendor', 'vendor_category'), vendorStatus: col('mdm.vendor', 'status'), labels: col('mdm.party_contact_point', 'label'), purposes: col('mdm.party_contact', 'purpose'),
     terms: Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
-    creditGroups: Config.has('mdm.credit_group') ? Store.find('mdm.credit_group', function (g) { return g.company_id === user.companyId && g.status !== 'inactive'; }).map(function (g) { return { id: g.id, name: g.name, limit: dtNum_(g.credit_limit) }; }) : [],   // Drop 17.8
     tdsCodes: dtTdsCodes_(user), tdsOn: Config.setting(user.companyId, 'tds.enabled', 'no') === 'yes', expOn: mods.EXP !== false && mods.X1 !== false,
-    priceLists: Store.find('mdm.price_list', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
-    agents: user.modules && user.modules.COM === false ? [] : Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && ['blacklisted', 'suspended', 'inactive', 'blocked'].indexOf(v.status) < 0; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }).filter(function (x) { return x.name; }).sort(function (a, b) { return a.name.localeCompare(b.name); }),   // Drop 19.71
-    salespeople: Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status === 'active'; }).map(function (e) { return { id: e.id, name: e.display_name }; }),
     can: {
-      customer: false,   // pstores: customers are kept in the Sales app
       vendor: mods.C4 !== false && (user.can('mdm.vendor.create') || user.can('mdm.vendor.edit')),
-      customerModule: false, vendorModule: mods.C4 !== false,
+      vendorModule: mods.C4 !== false,
       party: user.can('mdm.party.edit'), create: user.can('mdm.party.create'), contacts: user.can('mdm.party.contacts'),
-      credit: user.can('mdm.customer.credit.edit'), vendorAccounts: user.can('mdm.vendor.accounts.edit'), verify: user.can('mdm.party.verify'), term: user.can('mdm.payment_term.create'),
+      vendorAccounts: user.can('mdm.vendor.accounts.edit'), verify: user.can('mdm.party.verify'), term: user.can('mdm.payment_term.create'),
       kind: user.can('mdm.business_category.create')   // Drop 23.5: Add a kind of business beside the field
     }
   };
@@ -113,7 +103,6 @@ function apiPartyGet_(p, user) {
   var out = p.noLookups ? {} : dtPartyLookups_(user);
   out.docsRequired = typeof dtDocsRequiredOn_ === 'function' && dtDocsRequiredOn_(user);
   var id = p.id;
-  if (!id && p.customerId) id = (Store.get('mdm.customer', p.customerId) || {}).party_id;
   if (!id) { out.party = null; return out; }
   var pt = Store.get('mdm.party', id); if (!pt) throw new DtError('not_found', 'Not found');
   var bill = Store.find('mdm.party_address', function (a) { return a.party_id === pt.id && (a.address_kind === 'billing' || a.address_kind === 'registered'); })[0] || {};
@@ -122,7 +111,7 @@ function apiPartyGet_(p, user) {
   var contact = people.filter(function (x) { return dtBool_(x.is_primary); })[0] || {};
   var points = Store.find('mdm.party_contact_point', function (x) { return x.party_id === pt.id; });
   var mine = function (x) { return dtPick_(x, ['id', 'version', 'channel', 'label', 'country_code', 'value', 'e164', 'has_whatsapp', 'is_primary']); };
-  var c = Store.find('mdm.customer', function (k) { return k.party_id === pt.id; })[0], v = Store.find('mdm.vendor', function (k) { return k.party_id === pt.id; })[0];
+  var v = Store.find('mdm.vendor', function (k) { return k.party_id === pt.id; })[0];
   out.party = {
     id: pt.id, version: pt.version, name: pt.name, legal_name: dtPartyLegal_(pt), party_type: pt.party_type, business_category_id: pt.business_category_id,
     gst_registration: pt.gst_registration, gstin: pt.gstin, pan: pt.pan_last4 ? '******' + pt.pan_last4 : '', msme_category: pt.msme_category, udyam_no: pt.udyam_no,
@@ -139,8 +128,6 @@ function apiPartyGet_(p, user) {
         mobile: mine(points.filter(function (x) { return x.party_contact_id === k.id && x.channel !== 'email'; })[0] || {}),
         email: mine(points.filter(function (x) { return x.party_contact_id === k.id && x.channel === 'email'; })[0] || {}) };
     }),
-    customer: c ? { id: c.id, version: c.version, segment: c.segment, salesperson_employee_id: c.salesperson_employee_id, agent_party_id: c.agent_party_id || '', price_list_id: c.price_list_id, status: c.status,
-      credit_limit: c.credit_limit, credit_group_id: c.credit_group_id || '', payment_term_id: c.payment_term_id, credit_status: c.credit_status, min_shelf_life_pct: c.min_shelf_life_pct === undefined || c.min_shelf_life_pct === null ? '' : c.min_shelf_life_pct } : null,
     vendor: v ? { id: v.id, version: v.version, vendor_category: v.vendor_category, status: v.status, payment_term_id: v.payment_term_id, tds_section: v.tds_section, tds_tax_code_id: v.tds_tax_code_id || '',
       tds_lower_rate: v.tds_lower_rate === '' || v.tds_lower_rate == null ? '' : dtNum_(v.tds_lower_rate), tds_lower_cert_no: v.tds_lower_cert_no || '', tds_lower_valid_to: v.tds_lower_valid_to || '' } : null
   };
@@ -219,8 +206,8 @@ function apiPartyCheck_(p, user) {
     if (x.company_id !== user.companyId || x.id === p.partyId) return false;
     return (gst && x.gstin === gst) || (panH && x.pan_hash === panH) || byPoint[x.id];
   }).map(function (x) {
-    var c = Store.find('mdm.customer', function (k) { return k.party_id === x.id; })[0], v = Store.find('mdm.vendor', function (k) { return k.party_id === x.id; })[0];
-    return { partyId: x.id, name: x.name, phone: x.primary_phone, gstin: x.gstin, isCustomer: !!c, isVendor: !!v,
+    var v = Store.find('mdm.vendor', function (k) { return k.party_id === x.id; })[0];
+    return { partyId: x.id, name: x.name, phone: x.primary_phone, gstin: x.gstin, isVendor: !!v,
       why: gst && x.gstin === gst ? 'gstin' : (panH && x.pan_hash === panH ? 'pan' : byPoint[x.id]) };
   });
 }
@@ -229,23 +216,21 @@ function apiPartySave_(p, user) {
   var before = p.id ? Store.get('mdm.party', p.id) : null;
   if (p.id && !before) throw new DtError('not_found', 'Not found');
   var L = dtPartyLookups_(user), countries = dtCountries_(), errs = [];
-  var oldC = before ? Store.find('mdm.customer', function (k) { return k.party_id === before.id; })[0] : null;
   var oldV = before ? Store.find('mdm.vendor', function (k) { return k.party_id === before.id; })[0] : null;
-  var wantC = !!p.isCustomer || !!oldC, wantV = !!p.isVendor || !!oldV;
-  // Finance-only edits: credit fields of a customer, payment fields of a vendor
-  var mayParty = !before ? user.can('mdm.party.create') : (user.can('mdm.party.edit') || (oldC && user.can('mdm.customer.edit')) || (oldV && user.can('mdm.vendor.edit')));
+  var wantV = !!p.isVendor || !!oldV;
+  // Finance-only edits: payment fields of a vendor
+  var mayParty = !before ? user.can('mdm.party.create') : (user.can('mdm.party.edit') || (oldV && user.can('mdm.vendor.edit')));
   // "Save contacts" is its own feature: it lets a user keep phones, emails and contact people up to date without changing the party itself,
   // and without it nobody changes the contacts of an existing party
   var canContacts = user.can('mdm.party.contacts'), contactsOnly = false;
   if (before && !mayParty && canContacts && !p.financeOnly) { contactsOnly = true; mayParty = true; }
   if (before && !mayParty) {
-    if (!(L.can.credit && oldC) && !(L.can.vendorAccounts && oldV)) throw new DtError('no_access', 'msg.no_access');
-    return dtPartyFinance_(p, user, oldC, oldV, L);
+    if (!(L.can.vendorAccounts && oldV)) throw new DtError('no_access', 'msg.no_access');
+    return dtPartyFinance_(p, user, oldV, L);
   }
   if (!mayParty) throw new DtError('no_access', 'msg.no_access');
-  if (!wantC && !wantV) errs.push({ field: 'roles', message: 'msg.pick_role' });
+  if (!wantV) errs.push({ field: 'roles', message: 'msg.pick_role' });
   var writeContacts = !before || canContacts;
-  if (p.isCustomer && !oldC && !(L.can.customerModule && user.can('mdm.customer.create'))) errs.push({ field: 'roles', message: 'msg.no_access' });
   if (p.isVendor && !oldV && !(L.can.vendorModule && user.can('mdm.vendor.create'))) errs.push({ field: 'roles', message: 'msg.no_access' });
 
   // identity
@@ -326,8 +311,7 @@ function apiPartySave_(p, user) {
   if (liveCt.length && !liveCt.some(function (k) { return k.is_primary; })) liveCt[0].is_primary = true;
   var seenP = false; liveCt.forEach(function (k) { if (k.is_primary) { if (seenP) k.is_primary = false; seenP = true; } });
   // roles
-  var c = p.customer || {}, v = p.vendor || {};
-  if (wantC && c.segment && L.segments.indexOf(c.segment) < 0) errs.push({ field: 'segment', message: 'Pick one of the listed values' });
+  var v = p.vendor || {};
   if (p.isVendor && !oldV && L.vendorCategories.indexOf(v.vendor_category) < 0) errs.push({ field: 'vendor_category', message: 'msg.required' });
   // Drop 7.1: documents filed with the party (GST certificate or no-GST declaration, PAN card, cancelled cheque for vendors)
   var newDocs = typeof dtDocsIn_ === 'function' ? dtDocsIn_(p.documents, errs, true) : [];
@@ -422,25 +406,6 @@ function apiPartySave_(p, user) {
       if (fullContacts && before) Store.find('mdm.party_contact', function (x) { return x.party_id === party.id && !keepCt[x.id]; }).forEach(function (x) { if (!contacts.some(function (k) { return k.id === x.id; })) dropCt(x.id); });
     }
     if (contactsOnly) { res.id = before.id; return; }
-    // customer role
-    if (wantC && (oldC || p.isCustomer)) {
-      var cc = { segment: c.segment || (oldC && oldC.segment) || (india ? 'retailer' : 'overseas_buyer'), salesperson_employee_id: c.salesperson_employee_id || '', price_list_id: c.price_list_id || '', status: L.customerStatus.indexOf(c.status) >= 0 ? c.status : 'active' };
-      // Drop 19.71: the outside agent who brought the customer (a vendor, not the party itself); kept as it is unless sent
-      if (c.agent_party_id !== undefined) { var ag = String(c.agent_party_id || ''); if (ag && (!dtVendorByParty_(ag) || (party && ag === party.id))) throw new DtError('invalid', 'invalid', [{ field: 'agent_party_id', message: 'Pick an agent set up as a vendor' }]); cc.agent_party_id = ag; }
-      else if (oldC) cc.agent_party_id = oldC.agent_party_id || '';
-      // Drop 9.2: the least shelf life left a delivery to this customer may have (%); kept as it is unless sent
-      if (c.min_shelf_life_pct !== undefined) { var ml = c.min_shelf_life_pct === '' || c.min_shelf_life_pct == null ? '' : Number(c.min_shelf_life_pct); if (ml !== '' && !(ml >= 0 && ml <= 100)) throw new DtError('invalid', 'invalid', [{ field: 'min_shelf_life_pct', message: 'Enter a % from 0 to 100' }]); cc.min_shelf_life_pct = ml; }
-      if (L.can.credit) { cc.credit_limit = Number(c.credit_limit || 0); cc.credit_status = L.creditStatus.indexOf(c.credit_status) >= 0 ? c.credit_status : 'open'; if (c.payment_term_id) cc.payment_term_id = c.payment_term_id; if (c.credit_group_id !== undefined) cc.credit_group_id = dtCreditGroupIn_(user, c.credit_group_id); }
-      if (oldC) { if (user.can('mdm.customer.edit') || L.can.credit) tx.update('mdm.customer', oldC.id, cc, c.version); res.customerId = oldC.id; }
-      else {
-        cc.party_id = party.id; cc.since = new Date(); cc.default_shipping_address_id = '';
-        if (!L.can.credit) { cc.credit_limit = 0; cc.credit_status = 'open'; }
-        cc.payment_term_id = cc.payment_term_id || (immediate && immediate.id);
-        cc.receivable_ledger_id = Ledger.setting(user, 'ledger.receivable_control'); cc.tcs_applicable = false;
-        res.customerId = tx.insert('mdm.customer', cc).id;
-        tx.update('mdm.party', party.id, { is_customer: true });
-      }
-    }
     // vendor role
     if (wantV && (oldV || p.isVendor)) {
       var twoLevel = String(Config.setting(user.companyId, 'purchase.vendor_approval', 'simple')) === 'two_level';
@@ -487,22 +452,10 @@ function dtVendorTds_(v, user) {
   return { tds_tax_code_id: tc ? tc.id : '', tds_section: tc ? tc.section : (v.tds_section || ''), tds_lower_rate: lr, tds_lower_cert_no: lr === '' ? '' : String(v.tds_lower_cert_no).trim(), tds_lower_valid_to: lr === '' ? '' : dtDay_(v.tds_lower_valid_to) };
 }
 
-/** Drop 17.8: a shared credit limit picked on the party form: one of this company's, or blank. */
-function dtCreditGroupIn_(user, id) { if (!id) return ''; var g = Config.has('mdm.credit_group') ? Store.get('mdm.credit_group', id) : null; if (!g || g.company_id !== user.companyId) throw new DtError('invalid', 'invalid', [{ field: 'credit_group_id', message: 'Not found' }]); return g.id; }
-/** Accounts changes only the money fields: customer credit, vendor payment term and TDS. */
-function dtPartyFinance_(p, user, oldC, oldV, L) {
-  var c = p.customer || {}, v = p.vendor || {};
-  if (oldC && L.can.credit) {
-    var lim = Number(c.credit_limit);
-    if (isNaN(lim) || lim < 0) throw new DtError('invalid', 'invalid', [{ field: 'credit_limit', message: 'Enter a number' }]);
-  }
+/** Accounts changes only the money fields: vendor payment term and TDS. */
+function dtPartyFinance_(p, user, oldV, L) {
+  var v = p.vendor || {};
   Tx.run('party_finance', user, function (tx) {
-    if (oldC && L.can.credit) {
-      var ch = { credit_limit: Number(c.credit_limit), credit_status: L.creditStatus.indexOf(c.credit_status) >= 0 ? c.credit_status : 'open' };
-      if (c.credit_group_id !== undefined) ch.credit_group_id = dtCreditGroupIn_(user, c.credit_group_id);
-      if (c.payment_term_id) ch.payment_term_id = c.payment_term_id;
-      tx.update('mdm.customer', oldC.id, ch, c.version);
-    }
     if (oldV && L.can.vendorAccounts) {
       var vh = dtVendorTds_(v, user); if (v.payment_term_id) vh.payment_term_id = v.payment_term_id;
       tx.update('mdm.vendor', oldV.id, vh, v.version);
@@ -543,7 +496,7 @@ function dtItemLookups_(user) {
     hsn: Store.all('mdm.hsn_sac').map(function (h) { return { code: h.code, taxCodeId: h.tax_code_id, verified: h.rate_status === 'verified', description: h.description }; }),
     locations: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); }).map(function (l) { return { id: l.id, name: l.name }; }),
     stockOn: user.modules.X1 !== false, expOn: user.modules.EXP !== false, warOn: user.modules.WAR !== false, serOn: user.modules.SER !== false && user.modules.X1 !== false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
-    canPrice: user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'), canEdit: user.can('mdm.item.edit')
+    canEdit: user.can('mdm.item.edit')
   };
 }
 /** GST rates in force today (current=true) or all of them, lowest first. */
@@ -554,52 +507,13 @@ function dtGstCodes_(user, current) {
   }).map(function (t) { return { id: t.id, name: t.name, rate: Number(t.gst_rate || 0), ended: !!t.valid_to && dtDay_(t.valid_to) < today, validTo: t.valid_to }; })
     .sort(function (a, b) { return a.rate - b.rate; });
 }
-function dtStdPrice_(user, itemId) {
-  var pl = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0];
-  if (!pl) return { pl: null, row: null };
-  return { pl: pl, row: Store.find('mdm.price_list_item', function (x) { return x.price_list_id === pl.id && x.item_id === itemId && Number(x.min_qty) <= 1; })[0] || null };
-}
-
-/**
- * Drop 19.25: items.reprice {categoryId ('' = every category), pct (−50 to +100), roundTo (0.01, 1, 5 or 10), apply}: the selling rate of
- * each active item in the Standard list (the base row, quantity 1, each unit) up or down by the percentage, rounded. An item whose new
- * rate would fall below its lowest price, or whose rate with GST would pass its MRP, is left as it is and listed. Without apply,
- * only the list is sent back.
- */
-function apiItemsReprice_(p, user) {
-  if (p.probe) return { categories: Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }) };   // Drop 19.29: the button and its categories, nothing else
-  var pct = Number(p.pct), step = Number(p.roundTo || 1), errs = [];
-  if (isNaN(pct) || !pct || pct < -50 || pct > 100) errs.push({ field: 'pct', message: 'Between −50 and +100, not 0' });
-  if ([0.01, 1, 5, 10].indexOf(step) < 0) errs.push({ field: 'roundTo', message: 'msg.required' });
-  if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var sp = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0]; if (!sp) throw new DtError('invalid', 'There is no price list yet');
-  var items = {}; Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active' && !i.deleted_at && (!p.categoryId || i.item_category_id === p.categoryId); }).forEach(function (i) { items[i.id] = i; });
-  var tax = {}; Store.all('mdm.tax_code').forEach(function (t) { tax[t.id] = t; }), rows = [];
-  Store.find('mdm.price_list_item', function (x) { return x.price_list_id === sp.id && items[x.item_id] && Number(x.min_qty) <= 1 && !x.deleted_at && dtNum_(x.rate) > 0; }).forEach(function (x) {
-    var it = items[x.item_id], old = dtNum_(x.rate), nw = Ledger.r2(Math.round(old * (1 + pct / 100) / step) * step), why = '', t = tax[it.tax_code_id] || {};
-    if (nw <= 0) why = 'Would be nil';
-    else if (dtNum_(it.floor_price) && nw < dtNum_(it.floor_price) - 0.004) why = 'Below the lowest price ₹' + dtNum_(it.floor_price);
-    else if (dtNum_(x.mrp) && Ledger.r2(nw * (1 + (dtNum_(t.gst_rate) + dtNum_(t.cess_rate)) / 100)) > dtNum_(x.mrp) + 0.005) why = 'With GST above the MRP ₹' + dtNum_(x.mrp);
-    if (nw === old && !why) return;
-    rows.push({ id: x.id, itemId: it.id, item: it.name, uom: x.uom_code, old: old, rate: why ? old : nw, newRate: nw, why: why });
-  });
-  rows.sort(function (a, b) { return (a.why ? 1 : 0) - (b.why ? 1 : 0) || a.item.localeCompare(b.item); });
-  var change = rows.filter(function (r) { return !r.why; });
-  if (p.apply) {
-    if (!change.length) throw new DtError('invalid', 'No price changes');
-    Tx.run('reprice', user, function (tx) { change.forEach(function (r) { tx.update('mdm.price_list_item', r.id, { rate: r.newRate }); }); tx.log('mdm.price_list', sp.id, 'update', (pct > 0 ? '+' : '') + pct + '%, rounded to ' + step + ': ' + change.length + ' price' + (change.length === 1 ? '' : 's')); });
-  }
-  return { pct: pct, roundTo: step, applied: !!p.apply, changed: change.length, rows: rows.slice(0, 500) };
-}
 function apiItems_(p, user) {
   var q = String(p.q || '').toLowerCase().trim();
   var bal = {}; Store.all('purchase.stock_balance').forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + Number(b.on_hand || 0); });
   var tax = {}; Store.all('mdm.tax_code').forEach(function (t) { tax[t.id] = t; });
-  var pl = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0];
-  var price = {}; if (pl) Store.find('mdm.price_list_item', function (x) { return x.price_list_id === pl.id; }).forEach(function (x) { price[x.item_id] = Number(x.rate); });
   return Store.find('mdm.item', function (i) { return i.company_id === user.companyId; }).map(function (i) {
     return { id: i.id, code: i.code, name: i.name, kind: i.kind, uom: i.base_uom, gst: tax[i.tax_code_id] ? Number(tax[i.tax_code_id].gst_rate) : null,
-      taxVerified: i.tax_status === 'verified', stock: dtBool_(i.is_stocked) ? (bal[i.id] || 0) : null, rate: price[i.id] == null ? null : price[i.id], status: i.status, archived: !!i._archived,
+      taxVerified: i.tax_status === 'verified', stock: dtBool_(i.is_stocked) ? (bal[i.id] || 0) : null, status: i.status, archived: !!i._archived,
       type: i.item_type || (i.kind === 'service' ? 'service' : 'trading_good') };   // Drop 23.3
   }).filter(function (r) { return (!p.type || r.type === p.type) && (!q || [r.code, r.name].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; })); })
     .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, p.all ? 100000 : 300);
@@ -610,7 +524,6 @@ function apiItemGet_(p, user) {
   if (typeof dtStorageLookups_ === 'function') { out.storageLk = dtStorageLookups_(user); out.attrDefs = dtAttrDefsAll_(user); }   // Drop 9.3
   if (!p.id) { out.item = null; return out; }
   var i = Store.get('mdm.item', p.id); if (!i) throw new DtError('not_found', 'Not found');
-  var sp = dtStdPrice_(user, i.id);
   var hasMoves = Store.find('purchase.stock_ledger', function (m) { return m.item_id === i.id; }).length > 0;
   out.item = dtPick_(i, ['id', 'version', 'code', 'name', 'description', 'kind', 'item_type', 'item_category_id', 'base_uom', 'sales_uom', 'hsn_sac', 'tax_code_id',
     'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'floor_price', 'barcode', 'other_barcodes', 'status', 'packaging_form', 'qty_tolerance_pct', 'last_purchase_rate', 'purchase_rate']);
@@ -622,27 +535,16 @@ function apiItemGet_(p, user) {
   out.item.purchase_uom = i.purchase_uom || ''; out.item.conversions = dtItemConvs_(i.id);   // Drop 9.2.1
   if (typeof dtStorageOut_ === 'function') { out.item.storage = dtStorageOut_(i); out.item.attributes = dtItemAttrs_(i.id); }   // Drop 9.3
   out.item.checklists = typeof dtChecklistFor_ === 'function' ? { receiving: !!dtChecklistFor_(i.id, 'receiving', new Date()), lab: !!dtChecklistFor_(i.id, 'lab', new Date()) } : {};
-  out.item.rate = sp.row ? sp.row.rate : ''; out.item.mrp = sp.row ? sp.row.mrp : '';
   var tx0 = Tax.forItem(i, new Date());
   out.item.tax_follows_hsn = i.tax_follows_hsn === '' || dtBool_(i.tax_follows_hsn);
   out.item.taxNow = tx0.tc ? { id: tx0.tc.id, name: tx0.tc.name, rate: Number(tx0.tc.gst_rate || 0) } : null; out.item.taxError = tx0.error || '';
   out.item.archived = !!i._archived; out.item.createdByMe = i.created_by === user.id; out.item.canOpen = dtBool_(i.is_stocked) && !hasMoves;
   out.item.onHand = Store.find('purchase.stock_balance', function (b) { return b.item_id === i.id; }).reduce(function (s, b) { return s + Number(b.on_hand || 0); }, 0);
-  out.item.usedIn = dtItemUsedIn_(user, i.id);   // Drop 19.57
   // Drop 19.68: Supplied by (the vendors linked to the item); kept here by people who change vendors
   out.item.suppliers = user.can('mdm.vendor.view') || user.can('mdm.vendor.edit') ? dtItemSuppliers_(i.id) : null;
   out.canLinkVendors = user.can('mdm.vendor.edit'); out.enforceVendorItems = dtVendorItemsOn_(user);
   if (out.canLinkVendors) out.vendorChoices = apiVendorList_(user).filter(function (v) { return v.status !== 'blacklisted'; }).map(function (v) { return { id: v.id, name: v.name, status: v.status }; });
   return out;
-}
-/** Drop 19.57: the bills of material that use an item (active and draft ones), with the product, how much each makes needs and the status. */
-function dtItemUsedIn_(user, itemId) {
-  if (user.modules.PRD === false || !Config.has('ops.bom') || !user.can('ops.bom.view')) return null;
-  var boms = {}; Store.find('ops.bom', function (b) { return b.company_id === user.companyId && (b.status === 'active' || b.status === 'draft'); }).forEach(function (b) { boms[b.id] = b; });
-  return Store.find('ops.bom_line', function (l) { return l.item_id === itemId && boms[l.bom_id] && !l.deleted_at; }).map(function (l) {
-    var b = boms[l.bom_id], it = Store.get('mdm.item', b.item_id) || {};
-    return { bomId: b.id, product: it.name || '', makes: dtNum_(b.output_qty), uom: it.base_uom || '', qty: dtNum_(l.qty), waste: dtNum_(l.waste_pct), status: b.status, versionNo: b.version_no };
-  }).sort(function (a, b) { return a.product.localeCompare(b.product); });
 }
 
 function apiItemSave_(p, user) {
@@ -659,9 +561,6 @@ function apiItemSave_(p, user) {
   if (!/^\d{4}(\d{2})?(\d{2})?$/.test(hsn)) errs.push({ field: 'hsn_sac', message: 'HSN/SAC is 4, 6 or 8 digits' });
   if (!p.tax_code_id) errs.push({ field: 'tax_code_id', message: 'msg.required' });
   if (!p.base_uom) errs.push({ field: 'base_uom', message: 'msg.required' });
-  if (p.rate !== '' && p.rate != null && (isNaN(Number(p.rate)) || Number(p.rate) < 0)) errs.push({ field: 'rate', message: 'Enter a number' });
-  if (p.floor_price && p.rate && Number(p.floor_price) > Number(p.rate)) errs.push({ field: 'floor_price', message: 'The lowest price is above the rate' });
-  if (p.mrp !== '' && p.mrp != null && (isNaN(Number(p.mrp)) || Number(p.mrp) <= 0)) errs.push({ field: 'mrp', message: 'Enter a number' });
   // Drop 9.1: the most to keep is above the reorder level
   if (p.max_stock !== '' && p.max_stock != null && (isNaN(Number(p.max_stock)) || Number(p.max_stock) < 0)) errs.push({ field: 'max_stock', message: 'Enter a number' });
   else if (dtNum_(p.max_stock) > 0 && dtNum_(p.reorder_level) > 0 && dtNum_(p.max_stock) <= dtNum_(p.reorder_level)) errs.push({ field: 'max_stock', message: 'The most to keep must be above the reorder level (' + dtNum_(p.reorder_level) + ')' });
@@ -671,9 +570,6 @@ function apiItemSave_(p, user) {
   if (follows && hsnRow && hsnRow.tax_code_id && hsnRow.rate_status === 'verified') p.tax_code_id = hsnRow.tax_code_id;
   var tc = Store.get('mdm.tax_code', p.tax_code_id);
   if (tc && tc.valid_to && dtDay_(tc.valid_to) < dtDay_()) errs.push({ field: 'tax_code_id', message: tc.name + ' ended on ' + Utilities.formatDate(new Date(tc.valid_to), 'Asia/Kolkata', 'dd-MM-yyyy') + '; pick the current rate' });
-  // MRP is printed on the pack and includes all taxes: the rate plus GST may not go above it (Legal Metrology)
-  if (tc && p.mrp && p.rate && Ledger.r2(Number(p.rate) * (1 + (Number(tc.gst_rate || 0) + Number(tc.cess_rate || 0)) / 100)) > Number(p.mrp) + 0.005)
-    errs.push({ field: 'mrp', message: 'The rate with GST (₹' + Ledger.r2(Number(p.rate) * (1 + Number(tc.gst_rate || 0) / 100)).toFixed(2) + ') is above the MRP' });
   // Drop 23.3: the kind of goods; kept when not sent (a tax check, an older page); a service is always 'service'
   var tOld = p.id ? Store.get('mdm.item', p.id) : null, isSvc = p.kind === 'service' || /^99/.test(hsn);
   var itemType = isSvc ? 'service' : p.item_type !== undefined && p.item_type !== '' && p.item_type !== null ? String(p.item_type) : tOld && tOld.item_type && tOld.item_type !== 'service' ? tOld.item_type : 'trading_good';
@@ -736,7 +632,6 @@ function apiItemSave_(p, user) {
     // an item following a verified HSN rate needs no separate check
     // (an item already checked and not changed keeps its check: someone outside Accounts may edit its other fields)
     if (ch.tax_follows_hsn !== false && hsnRow && hsnRow.rate_status === 'verified' && hsnRow.tax_code_id === p.tax_code_id && !(before && before.tax_status === 'verified' && !taxChanged)) { ch.tax_status = 'verified'; ch.tax_verified_by = hsnRow.rate_verified_by || user.id; ch.tax_verified_on = new Date(); }
-    if (taxOnly) { /* price and packaging stay as they are */ } else if (p.mrp) ch.packaging_form = 'pre_packaged_labelled'; else if (before && before.packaging_form === 'pre_packaged_labelled' && p.mrp === '') ch.packaging_form = 'loose';
     if (!taxOnly && (user.can('mdm.item.floor_price.edit') || !before)) ch.floor_price = p.floor_price || '';
     if (!taxOnly && p.purchase_rate !== undefined) ch.purchase_rate = p.purchase_rate === '' || p.purchase_rate == null ? '' : Number(p.purchase_rate);
     var item;
@@ -750,13 +645,6 @@ function apiItemSave_(p, user) {
     }
     if (!taxOnly && units.list) dtUnitsWrite_(tx, item.id, units.list);
     if (!taxOnly && p.attributes && typeof dtAttrsIn_ === 'function') dtAttrsWrite_(tx, item.id, dtAttrsIn_(p.attributes, cat));   // Drop 9.3
-    if (!taxOnly && p.rate !== '' && p.rate != null && (user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'))) {
-      var sp = dtStdPrice_(user, item.id);
-      if (sp.pl) {
-        var pr = { price_list_id: sp.pl.id, item_id: item.id, uom_code: p.base_uom, min_qty: 1, rate: Number(p.rate), default_discount_pct: 0, mrp: p.mrp || '' };   // the item's rate is per base unit
-        if (sp.row) tx.update('mdm.price_list_item', sp.row.id, pr); else tx.insert('mdm.price_list_item', pr);
-      }
-    }
     res.id = item.id;
     if (typeof dtItemTaxNotice_ === 'function' && (!before || taxChanged) && (item.tax_status || ch.tax_status) !== 'verified') dtItemTaxNotice_(tx, user, { id: item.id, name: ch.name || before.name }, !before);   // Drop 17.5
   });

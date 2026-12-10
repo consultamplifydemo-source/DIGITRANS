@@ -273,7 +273,7 @@ function dtStoresRecipients_(user) {
   Store.find('mdm.user_role', function (r) { return roleIds[r.role_id] && (!r.company_id || r.company_id === user.companyId) && dtRoleCurrent_(r, today); }).forEach(function (r) {
     var u = Store.get('mdm.user', r.user_id); if (!u || seen[u.id] || u.status !== 'active' || dtBool_(u.is_protected)) return;
     seen[u.id] = true;
-    var e = /@/.test(String(u.login || '')) ? u.login : (u.employee_id ? (Store.get('mdm.employee', u.employee_id) || {}).work_email : '');
+    var e = /@/.test(String(u.login || '')) ? u.login : '';
     if (e && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) out.push(String(e).toLowerCase());
   });
   return out;

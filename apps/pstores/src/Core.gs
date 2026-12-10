@@ -344,7 +344,7 @@ var Store = {
  * this action read last time; the second takes those tables. Called by api() before the session check.
  */
 var DT_WARM_BASE_ = ['mdm.user', 'mdm.company', 'mdm.user_role', 'mdm.role_permission', 'mdm.user_permission', 'mdm.permission', 'mdm.role',
-  'cfg.module_switch', 'mdm.user_module', 'mdm.branch', 'mdm.employee', 'cfg.settings'];
+  'cfg.module_switch', 'mdm.user_module', 'mdm.branch', 'cfg.settings'];
 function dtWarmKey_(action) { return 'w' + (DT.DD_VERSION || '') + ':' + action; }
 function dtWarmCall_(action) {
   Store._late = {}; Store._warmed = {}; Store._tok = {};
@@ -390,10 +390,7 @@ var Modules = {
 
 // ---------------------------------------------------------------- rules
 var Rules = {
-  /** Drop 8.6.2: references that point into another group company on purpose (a person's record where they came from or went). */
-  CROSS_REFS: { 'mdm.employee.previous_employee_id': true, 'hr.separation.joined_employee_id': true, 'purchase.ic_bill.invoice_id': true, 'sales.sales_order.ic_po_id': true },
   FIELD_PERM: {
-    'mdm.customer': { credit_limit: 'credit', credit_group_id: 'credit', payment_term_id: 'credit', credit_status: 'credit', receivable_ledger_id: 'credit', tcs_applicable: 'credit' },
     'mdm.vendor': { payment_term_id: 'accounts', payable_ledger_id: 'accounts', tds_section: 'accounts' },
     'mdm.item': { hsn_sac: 'tax', tax_code_id: 'tax', tax_status: 'tax', tax_verified_by: 'tax', tax_verified_on: 'tax',
       valuation_method: 'accounts', inventory_ledger_id: 'accounts', cogs_ledger_id: 'accounts', income_ledger_id: 'accounts', expense_ledger_id: 'accounts', floor_price: 'floor_price' }
@@ -420,7 +417,7 @@ var Rules = {
         var ids = c.t === 'uuid[]' ? (Array.isArray(v) ? v : JSON.parse(v || '[]')) : [v];
         var target = c.ref === 'mdm.customer' || c.ref === 'mdm.vendor' ? null : c.ref;
         // a reference kept as it was may point into another group company (a person's default branch): look across the group
-        var kept = (before && String(before[c.n]) === String(v)) || Rules.CROSS_REFS[full + '.' + c.n];
+        var kept = before && String(before[c.n]) === String(v);
         if (target) ids.forEach(function (id) { var hit = Store.get(target, id) || (pending && pending(target, id)) || (kept && Store._co ? Store.acrossCompanies(function () { return Store.get(target, id); }) : null); if (!hit || hit.deleted_at) errs.push({ field: c.n, code: 'ref', message: 'Not found' }); });
       }
       if (c.fo && before && before[c.n] !== v && Rules.FIELD_PERM[full] && Rules.FIELD_PERM[full][c.n]) {
@@ -594,8 +591,6 @@ var Auth = {
     var found = Auth.find(login), u = found.user;
     if (!u || u.status !== 'active') { Utilities.sleep(800); return fail('msg.wrong_pin'); }
     if (u.access_expires_on && new Date(u.access_expires_on) < new Date()) return fail('msg.no_access');
-    var emp = u.employee_id ? Store.get('mdm.employee', u.employee_id) : null;
-    if (emp && emp.status === 'exited') return fail('msg.no_access');
     if (u.locked_until && new Date(u.locked_until) > new Date()) return fail('msg.login_locked');
     var s = String(secret || ''), isPin = /^\d{6}$/.test(s), method = isPin ? 'pin' : 'password';
     var match = function (h, salt) { return !!h && !!salt && dtHashSecret_(s, salt) === h; };
@@ -634,9 +629,7 @@ var Auth = {
     });
     if (ids['*']) return all;
     if (!any) {
-      var emp = u.employee_id ? Store.acrossCompanies(function () { return Store.get('mdm.employee', u.employee_id); }) : null;
-      var own = all.filter(function (c) { return emp && c.id === emp.company_id; });
-      return own.length ? own : all.slice(0, 1);
+      return all.slice(0, 1);
     }
     return all.filter(function (c) { return ids[c.id]; });
   },
@@ -655,26 +648,19 @@ var Auth = {
     Tx.run('company_switch', ctx, function (tx) { tx.log('mdm.company', c.id, 'switch', 'Now working in ' + (c.trade_name || c.legal_name)); });
     return ctx;
   },
-  /** Who is signing in: {user, as} — login (as stored), email, employee ID, or the last 10 digits of a mobile number. Ambiguous → nobody. */
+  /** Who is signing in: {user, as} — login (as stored), email, or the last 10 digits of a mobile number. Ambiguous → nobody.
+   *  pstores: signing in by employee ID, or by the mobile of an employee record, is in the HR app. */
   find: function (login) {
     var raw = String(login || '').trim(), low = raw.toLowerCase(), users = Store.all('mdm.user');
     var digits = function (x) { return String(x || '').replace(/\D/g, ''); };
     if (!raw) return { user: null };
     var u = users.filter(function (x) { return String(x.login).toLowerCase() === low; });
     if (u.length === 1) return { user: u[0], as: /@/.test(low) ? 'email' : /^\+?[\d\s-]{10,}$/.test(raw) ? 'mobile' : 'login' };
-    if (/[a-z]/i.test(raw) && !/@/.test(raw)) {
-      var emp = Store.find('mdm.employee', function (e) { return String(e.employee_code || '').toLowerCase() === low; });
-      if (emp.length === 1) { var byEmp = users.filter(function (x) { return x.employee_id === emp[0].id; }); if (byEmp.length === 1) return { user: byEmp[0], as: 'employee_code' }; }
-      return { user: null };
-    }
+    if (/[a-z]/i.test(raw) && !/@/.test(raw)) return { user: null };
     var dg = digits(raw);
     if (dg.length < 10 || /[a-z@]/i.test(raw)) return { user: null };
     var tail = dg.slice(-10);
     var c = users.filter(function (x) { var d = digits(x.login); return d.length >= 10 && d.slice(-10) === tail && !/[a-z@]/i.test(String(x.login)); });
-    if (!c.length) {
-      var emps = {}; Store.find('mdm.employee', function (e) { return digits(e.phone).slice(-10) === tail; }).forEach(function (e) { emps[e.id] = true; });
-      c = users.filter(function (x) { return x.employee_id && emps[x.employee_id]; });
-    }
     return c.length === 1 ? { user: c[0], as: 'mobile' } : { user: null };
   },
   /** End every open session of a person at once (exit, disabling, a reset): the next call from any of their screens fails. */
@@ -710,8 +696,6 @@ var Auth = {
     }
     var u = Store.get('mdm.user', sess.u);
     if (!u || u.status !== 'active' || u.deleted_at) { cache.remove(key); throw new DtError('session', 'msg.session_ended'); }
-    var emp = u.employee_id ? Store.get('mdm.employee', u.employee_id) : null;
-    if (emp && emp.status === 'exited') { Auth.endSessions(u.id, 'employee_exit'); throw new DtError('session', 'msg.session_ended'); }
     var company = Auth.pick(u, sess.c);   // Drop 8.6.1: the company chosen for this session, while the person still may work there
     if (!company) { cache.remove(key); throw new DtError('session', 'msg.session_ended'); }
     Store.scope(company.id);
