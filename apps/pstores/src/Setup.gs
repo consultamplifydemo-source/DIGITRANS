@@ -99,9 +99,6 @@ function setupAll() {
     }
     var cols = colsBy[t.schema + '.' + t.table] || [];
     var full = t.schema + '.' + t.table;
-    if (typeof dtRepairSheet_ === 'function' && DD18_COLUMNS_[full]) {   // mend rows shifted by the 7.0 upgrade before the columns change again
-      var nFix = dtRepairSheet_(full, ss.getSheetByName(t.table)); if (nFix) log.push('Rows put back in their columns: ' + full + ' (' + nFix + ')');
-    }
     var created = dtEnsureTab_(ss, t.table, cols, DT_MIGRATIONS[full], mctx, full);
     if (created === 'migrated') log.push('Columns updated: ' + full);
     else if (created === 'choices') log.push('Choices updated: ' + full);
@@ -128,13 +125,6 @@ function setupAll() {
   if (toAdd.length) dtSetupInsert_(cfg, 'files', colsBy['cfg.files'], toAdd, null);
 
   if (Date.now() - t0 > 240000) throw new Error('Time limit near: all tabs are up to date; run setupAll once more to finish (seed and repair).');
-  // 5b. Rows written in an older column order while the tabs were being upgraded go back to their columns.
-  if (typeof repairShiftedRows === 'function') log = log.concat(repairShiftedRows(function (full) {
-    var sc = full.split('.')[0], tb = full.split('.')[1], hit = ddt.filter(function (x) { return x.schema === sc && x.table === tb; })[0];
-    if (!hit) return null;
-    var name = sc === 'cfg' ? null : dtClient_() + '_' + sc + (hit.split === 'fy' ? '_' + fy : '');
-    var ss = sc === 'cfg' ? cfg : files[name]; return ss ? ss.getSheetByName(tb) : null;
-  }));
   // 6. Seed data (only into empty tabs).
   var seeded = dtSeed_(fileMap, colsBy, fy, cfg, mctx);
   log = log.concat(seeded);

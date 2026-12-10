@@ -70,7 +70,6 @@ function dtStockAlertPeople_(user, critical) {
 /** Called by Stock.move: tell people when an item's usable stock crosses its reorder or critical level. */
 function dtStockWatch_(tx, user, itemIds) {
   if (!itemIds || !itemIds.length) return;
-  if (dtPartsAllOff_(dtPartsOff_(user.companyId), ['stores', 'onhand'])) return;   // Drop 22: a company with neither stores nor on-hand stock is not told
   tx._alerted = tx._alerted || {};
   itemIds.forEach(function (id) {
     var it = Store.get('mdm.item', id); if (!it) return;
@@ -97,7 +96,6 @@ function dtStockWatch_(tx, user, itemIds) {
 /** Drop 9.1, called by Stock.move for goods coming in: tell the store and Purchase once the usable stock goes above the most to keep. */
 function dtStockOverWatch_(tx, user, itemIds) {
   if (!itemIds || !itemIds.length) return;
-  if (dtPartsAllOff_(dtPartsOff_(user.companyId), ['stores', 'onhand'])) return;   // Drop 22
   tx._alerted = tx._alerted || {};
   itemIds.forEach(function (id) {
     var it = Store.get('mdm.item', id); if (!it || !(dtNum_(it.max_stock) > 0)) return;

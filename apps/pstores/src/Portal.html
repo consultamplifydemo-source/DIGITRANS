@@ -114,68 +114,13 @@ function call(action, payload, done) {
     done(r.data);
   }).withFailureHandler(function (e) { $('busy').style.display = 'none'; alert((e && e.message) || 'No connection'); }).api(action, payload, '');
 }
-function load() { call({ c: 'portal.c.get', x: 'portal.x.get', v: 'portal.v.home', vr: 'portal.vr.home' }[KIND], {}, function (d) { D = d; draw(); }); }
+function load() { call({ v: 'portal.v.home', vr: 'portal.vr.home' }[KIND], {}, function (d) { D = d; draw(); }); }
 function draw() {
-  $('title').textContent = (D && D.company ? D.company + ' · ' : '') + t({ c: 'application', x: 'interviewer', v: 'vportal', vr: 'vregister' }[KIND]);
+  $('title').textContent = (D && D.company ? D.company + ' · ' : '') + t({ v: 'vportal', vr: 'vregister' }[KIND]);
   if (!D) return;
-  $('app').innerHTML = KIND === 'c' ? drawCand() : KIND === 'x' ? drawExt() : KIND === 'v' ? drawVendor() : drawRegister();
+  $('app').innerHTML = KIND === 'v' ? drawVendor() : drawRegister();
 }
-/* ---- candidate ---- */
-function drawCand() {
-  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.name) + '</b><div class="muted">' + esc(t('for_pos')) + ' ' + esc(D.position) + ' · ' + esc(d8(D.applied)) + '</div>' +
-    (D.stage ? '<div class="steps">' + D.steps.map(function (s) { return '<span class="step' + (s.done ? ' done' : '') + '">' + (s.done ? '✓ ' : '') + esc(s.label) + '</span>'; }).join('') + '</div><div>' + esc(t('status')) + ': <b>' + esc(D.stage) + '</b> · ' + esc(D.status) + '</div>' : '<div class="card note">' + esc(t('closed')) + '</div>') + '</div>';
-  if (!D.consent) return h + '<div class="card note"><b>' + ms('shield') + ' ' + esc(t('consent_title')) + '</b><p>' + esc(t('consent_text')) + '</p><button class="btn" onclick="call(\'portal.c.consent\', {}, function (d) { D = d; draw(); })">' + ms('check_circle') + esc(t('agree')) + '</button></div>';
-  var o = D.offer;
-  if (o) {
-    h += '<div class="card"><b>' + ms('workspace_premium') + ' ' + esc(t('offer')) + '</b>';
-    if (o.letter) h += '<div><button class="btn ghost" onclick="openLetter()">' + ms('picture_as_pdf') + esc(t('read_letter')) + '</button></div>';
-    if (o.status === 'accepted') h += '<p><b>' + esc(t('accepted')) + ' ' + esc(d8(o.joiningDate)) + '</b></p>';
-    else if (o.status === 'declined') h += '<p>' + esc(t('declined')) + '</p>';
-    else if (o.open) h += '<p class="muted">' + esc(t('open_until')) + ' ' + esc(d8(o.expires)) + '</p><label class="f">' + esc(t('joining')) + '<input type="date" id="c_join" data-f="joiningDate" value="' + esc(o.proposedJoin || '') + '"></label>' +
-      '<label class="f">' + esc(t('comment')) + '<input id="c_note" maxlength="500"></label><button class="btn" onclick="respond(\'accepted\')">' + ms('check_circle') + esc(t('accept')) + '</button><button class="btn crit" onclick="respond(\'declined\')">' + ms('cancel') + esc(t('decline')) + '</button>';
-    else h += '<p>' + esc(t('expired')) + '</p>';
-    h += '</div>';
-  }
-  if (D.stage && D.status !== 'Joined') {
-    var p = D.preferences || {};
-    h += '<div class="card"><b>' + ms('tune') + ' ' + esc(t('prefs')) + '</b><label class="f">' + esc(t('timing')) + '<input id="c_timing" maxlength="200" value="' + esc(p.timing || '') + '"></label>' +
-      '<label class="f">' + esc(t('mode')) + '<select id="c_mode"><option value="">—</option>' + ['in_person', 'phone', 'video'].map(function (m) { return '<option value="' + m + '"' + (p.mode === m ? ' selected' : '') + '>' + esc(t(m)) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="f">' + esc(t('notice')) + '<input id="c_notice" data-f="noticeDays" inputmode="numeric" value="' + esc(D.noticeDays) + '"></label><label class="f">' + esc(t('location')) + '<input id="c_loc" maxlength="120" value="' + esc(D.location) + '"></label>' +
-      '<label class="f">' + esc(t('reloc')) + '<select id="c_reloc" data-f="relocation"><option value="">—</option>' + ['yes', 'no', 'negotiable'].map(function (m) { return '<option value="' + m + '"' + (D.relocation === m ? ' selected' : '') + '>' + esc(t(m)) + '</option>'; }).join('') + '</select></label>' +
-      '<button class="btn ghost" onclick="savePrefs()">' + ms('save') + esc(t('save')) + '</button></div>';
-    h += '<div class="card"><b>' + ms('description') + ' ' + esc(t('cv')) + '</b>' + (D.cv ? '<div class="muted">' + esc(D.cv) + '</div>' : '') + '<label class="f">' + esc(t('upload')) + '<input type="file" data-f="file" accept=".pdf,.doc,.docx,image/jpeg,image/png" onchange="sendCv(this)"></label></div>';
-  }
-  return h + '<p class="muted">' + esc(t('link_until')) + ' ' + esc(d8(D.expires)) + '</p>';
-}
-function respond(r) {
-  if (r === 'declined' && !confirm(t('sure_decline'))) return;
-  call('portal.c.respond', { response: r, joiningDate: v('c_join'), note: v('c_note') }, function (d) { D = d; draw(); });
-}
-function savePrefs() { call('portal.c.prefs', { timing: v('c_timing'), mode: v('c_mode'), noticeDays: v('c_notice'), location: v('c_loc'), relocation: v('c_reloc') }, function (d) { D = d; draw(); alert(t('saved')); }); }
-function sendCv(inp) { var f = inp.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { call('portal.c.cv', { file: { name: f.name, dataUrl: r.result } }, function (d) { D = d; draw(); alert(t('saved')); }); }; r.readAsDataURL(f); }
-function openLetter() { call('portal.c.offerPdf', {}, function (f) { openFile(f); }); }
 function openFile(f) { var a = document.createElement('a'); a.href = f.dataUrl; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
-/* ---- outside interviewer ---- */
-function drawExt() {
-  var h = '<div class="card"><b style="font-size:18px">' + esc(t('hello')) + ', ' + esc(D.name) + '</b><div class="muted">' + esc(t('link_until')) + ' ' + esc(d8(D.expires)) + '</div></div>';
-  if (D.needNda) return h + '<div class="card note"><b>' + ms('shield') + ' ' + esc(t('nda_title')) + '</b><p>' + esc(t('nda_text')) + '</p><button class="btn" onclick="call(\'portal.x.nda\', {}, function (d) { D = d; draw(); })">' + ms('check_circle') + esc(t('accept_nda')) + '</button></div>';
-  h += '<h2 style="font-size:16px">' + esc(t('your_cands')) + '</h2>';
-  if (!D.candidates.length) return h + '<div class="card muted">' + esc(t('none')) + '</div>';
-  return h + D.candidates.map(function (c, n) {
-    var m = c.mine || { scores: {} };
-    return '<div class="card"><b>' + esc(c.name) + '</b><div class="muted">' + esc(c.position) + ' · ' + esc(c.stage) + (c.at ? ' · ' + esc(t('when')) + ': ' + esc(dt8(c.at)) : '') + (c.mode ? ' · ' + esc(t(c.mode)) : '') + (c.venue ? ' · ' + esc(c.venue) : '') + '</div>' +
-      (c.cv ? '<button class="btn ghost" onclick="extCv(\'' + c.id + '\')">' + ms('description') + esc(t('open_cv')) + '</button>' : '') +
-      '<details' + (c.mine ? '' : ' open') + '><summary style="cursor:pointer;margin:8px 0"><b>' + esc(t('score')) + '</b>' + (c.mine ? ' ✓' : '') + '</summary><div class="muted">' + esc(t('score_hint')) + '</div><table>' + c.criteria.map(function (k, i) {
-        return '<tr><td>' + esc(k) + '</td><td><select id="x' + n + '_' + i + '" data-f="s_' + esc(k) + '"><option value="">—</option>' + [1, 2, 3, 4, 5].map(function (s) { return '<option' + (m.scores[k] === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td></tr>'; }).join('') + '</table>' +
-      '<label class="f">' + esc(t('recommend')) + '<select id="x' + n + '_rec" data-f="recommendation"><option value="">—</option>' + ['proceed', 'hold', 'reject'].map(function (r) { return '<option value="' + r + '"' + (m.recommendation === r ? ' selected' : '') + '>' + esc(t(r)) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="f">' + esc(t('comments')) + '<textarea id="x' + n + '_com" data-f="comments" rows="3">' + esc(m.comments || '') + '</textarea></label><button class="btn" onclick="extScore(' + n + ')">' + ms('send') + esc(t('send')) + '</button></details></div>';
-  }).join('');
-}
-function extCv(id) { call('portal.x.cv', { candidateId: id }, openFile); }
-function extScore(n) {
-  var c = D.candidates[n], sc = {}; c.criteria.forEach(function (k, i) { sc[k] = v('x' + n + '_' + i); });
-  call('portal.x.score', { candidateId: c.id, scores: sc, recommendation: v('x' + n + '_rec'), comments: v('x' + n + '_com') }, function (d) { D = d; draw(); alert(t('sent')); });
-}
 /* ---- Drop 19.78: the vendor portal (?v=) and vendor registration (?vr=) ---- */
 var TXV = {
   vportal: ['Vendor portal', 'विक्रेता पोर्टल', 'വെണ്ടർ പോർട്ടൽ'],

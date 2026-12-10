@@ -82,13 +82,7 @@ function apiPickList_(p, user) {
       r.lines = r.lines.map(function (l) { l.onList = Ledger.r2(on[l.lineId] || 0); l.canPick = Ledger.r2(Math.max(0, Math.min(l.left - l.onList, l.available - l.onList))); return l; }).filter(function (l) { return l.canPick > 1e-9; });
       return r;
     }).filter(function (r) { return r.lines.length; });
-    var dels = apiDeliveriesPending_({}, user), sids = {};
-    dels.forEach(function (o) { o.lines.forEach(function (l) { sids[l.soLineId] = true; }); });
-    var son = dtPickOnLists_('so_line_id', sids);
-    out.deliveries = dels.map(function (o) {
-      o.lines = o.lines.map(function (l) { l.onList = Ledger.r2((son[l.soLineId] || 0) / (l.factor || 1)); l.canPick = Ledger.r2(Math.max(0, Math.min(l.left, l.canSend) - l.onList)); return l; }).filter(function (l) { return l.canPick > 1e-9; });
-      return o;
-    }).filter(function (o) { return o.lines.length; });
+    out.deliveries = [];   // pstores: deliveries to customers are in the Sales app
   }
   out.settings = { scan: dtSetting_(user, 'pick.scan', 'none'), required: dtSetting_(user, 'pick.required', 'no'), packRequired: dtSetting_(user, 'pack.required', 'no') === 'yes' };
   return out;

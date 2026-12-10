@@ -67,7 +67,7 @@ function dtQuickOut_(r) {
 function apiQuickList_(p, user) {
   p = p || {};
   if (p.review) return { rows: dtQuickToReview_(user).map(dtQuickOut_), can: dtQuickCan_(user) };   // the counts come with the tile page's first call (mine)
-  var desk = dtUserPartOn_(user, 'desk'), all = desk && !p.mine && user.can('purchase.quick_purchase.approve'), store = desk && !p.mine && user.can('purchase.quick_purchase.store'), acct = !p.mine && user.can('purchase.quick_purchase.account');
+  var desk = true, all = desk && !p.mine && user.can('purchase.quick_purchase.approve'), store = desk && !p.mine && user.can('purchase.quick_purchase.store'), acct = !p.mine && user.can('purchase.quick_purchase.account');
   var rows = Store.find('purchase.quick_purchase', function (r) {
     if (r.company_id !== user.companyId || r.deleted_at) return false;
     if (p.status && r.status !== p.status) return false;
@@ -100,8 +100,7 @@ function dtQuickWho_(x) {
 /** The users who are the buyer's line managers (the nearest filled position up the chart). */
 function dtQuickLineIds_(buyerId) {
   var e = typeof dtEmpOf_ === 'function' ? dtEmpOf_({ id: buyerId }) : null;
-  if (!e || typeof dtLineManagers_ !== 'function') return [];
-  return dtLineManagers_(e).map(function (m) { var u = dtUserOfEmp_(m); return u ? u.id : ''; }).filter(String);
+  return [];   // pstores: the org chart is in the HR app, so there are no line managers here
 }
 /** Is `person` senior to `buyer`: a higher authority level (L1 highest), or the buyer's line manager. Never the buyer. */
 function dtQuickSenior_(buyer, person, lineIds) {
@@ -491,7 +490,6 @@ function apiQuickFile_(p, user) {
  */
 function dtQuickNightly_(user, nightly) {
   if (!Config.has('purchase.quick_purchase')) return 'no table';
-  if (!dtPartOn_(user.companyId, 'desk')) return 'parts off';
   var hours = Math.max(1, dtPSetting_(user, 'quick.bill_hours', 24) - 4), cut = Date.now() - hours * 3600e3;
   var due = Store.find('purchase.quick_purchase', function (r) {
     return r.company_id === user.companyId && r.kind === 'emergency' && r.status === 'asked' && !r.deleted_at && !r.bill_reminded_at && !r.bill_entered_at && new Date(r.created_at).getTime() <= cut;
@@ -625,7 +623,7 @@ function apiQuickSendBack_(p, user) {
   var q = Store.get('purchase.quick_purchase', p.id);
   if (!q || q.company_id !== user.companyId || q.deleted_at) throw new DtError('not_found', 'Not found');
   if (q.buyer_user_id === user.id || q.entered_by === user.id) throw new DtError('no_access', 'Someone else sends back the bill of your own purchase');
-  var st = dtUserPartOn_(user, 'desk') && user.can('purchase.quick_purchase.store'), ac = user.can('purchase.quick_purchase.account');
+  var st = user.can('purchase.quick_purchase.store'), ac = user.can('purchase.quick_purchase.account');
   if (!((q.status === 'bought' && (st || ac)) || (q.status === 'stored' && ac)))
     throw new DtError('invalid', q.status === 'stored' ? 'The store has recorded it: Accounts may send it back' : ['accounted', 'closed'].indexOf(q.status) >= 0 ? 'Accounts have recorded it, so the bill can no longer be sent back' : 'Only a bill waiting for the store or for Accounts can be sent back');
   var reason = String(p.reason || '').trim();
@@ -1080,7 +1078,7 @@ function dtQuickShopsNightly_(user) {
 // ---------------------------------------------------------------- Task 8: what the screens need
 /** What the person may do on the Spot or emergency buy screen: raise, see all (Purchase), the store entry, Accounts, shops to register, lift a block. */
 function dtQuickCan_(user, counts) {   // counts: the Approvals and review counts (full scans), only for the tile page
-  var desk = dtUserPartOn_(user, 'desk');   // task 9: without the Purchase desk (the Accounts product) only Accounts' step is left
+  var desk = true;   // pstores: the Purchase desk is always here
   return { raise: desk && user.can('purchase.quick_purchase.create'), all: desk && user.can('purchase.quick_purchase.approve'), store: desk && user.can('purchase.quick_purchase.store'),
     account: user.can('purchase.quick_purchase.account'), shops: desk && (user.can('mdm.vendor.review') || user.can('purchase.quick_purchase.approve')),
     unblock: desk && user.can('purchase.quick_purchase.unblock') && (['L1', 'L2'].indexOf(user.level) >= 0 || !!user.isDigiTrans),
@@ -1147,7 +1145,7 @@ function apiQuickGet_(p, user) {
     var r = Store.get('wf.approval_request', s.approval_request_id);
     return !!r && r.source_table === 'purchase.quick_purchase' && r.source_id === q.id && ['submitted', 'in_review'].indexOf(r.status) >= 0;
   })[0];
-  var spot = q.kind === 'spot', st = q.status, other = !mine, desk = dtUserPartOn_(user, 'desk');   // task 9: the Accounts product keeps Accounts' step only
+  var spot = q.kind === 'spot', st = q.status, other = !mine, desk = true;
   var can = {
     decide: desk && step ? { stepId: step.id, version: step.version } : null,
     bill: desk && (mine || q.approver_user_id === user.id) && (spot ? st === 'approved' : st === 'asked'),

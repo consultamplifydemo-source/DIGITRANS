@@ -13,7 +13,7 @@ var VERIFY_ACTIONS = {
   'parties.sendBack': { fn: function (p, u) { return apiPartySendBack_(p, u); }, p: 'mdm.party.verify' },
   'parties.readDocs': { fn: function (p, u) { return apiPartyReadDocs_(p, u); }, any: ['mdm.party.verify', 'mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.vendor.create'] },
   // Drop 17.5: one Verify tile, each person sees what they may check; payment terms Accounts adds
-  'verify.list': { fn: function (p, u) { return apiVerifyList_(p, u); }, any: ['mdm.party.verify', 'mdm.item.tax.edit', 'mdm.employee.bank_verify', 'hr.tax_declaration.verify'] },
+  'verify.list': { fn: function (p, u) { return apiVerifyList_(p, u); }, any: ['mdm.party.verify', 'mdm.item.tax.edit'] },
   'terms.add': { fn: function (p, u) { return apiTermAdd_(p, u); }, p: 'mdm.payment_term.create' }
 };
 
@@ -283,12 +283,11 @@ function dtVerifyHistory_(partyId) {
 }
 
 /* ---------------------------------------------------------------- Drop 17.5: one Verify tile */
-var VERIFY_RIGHTS_ = ['mdm.party.verify', 'mdm.item.tax.edit', 'mdm.employee.bank_verify', 'hr.tax_declaration.verify'];
+var VERIFY_RIGHTS_ = ['mdm.party.verify', 'mdm.item.tax.edit'];   // pstores: employee bank details and tax declarations are checked in the HR app
 function dtMayVerify_(user) { return VERIFY_RIGHTS_.some(function (r) { return user.can(r); }); }
 /**
  * Everything waiting for this person to check, by heading; a heading appears only for those who may check it:
- * parties (mdm.party.verify), item tax and HSN/SAC rates (mdm.item.tax.edit), employee bank details (mdm.employee.bank_verify),
- * tax declarations (hr.tax_declaration.verify). Every check is made by the action of its own screen, which records who checked and when.
+ * parties (mdm.party.verify), item tax and HSN/SAC rates (mdm.item.tax.edit). Every check is made by the action of its own screen, which records who checked and when.
  */
 function apiVerifyList_(p, user) {
   var names = dtNames_(), out = {};
@@ -306,9 +305,6 @@ function apiVerifyList_(p, user) {
       var t = tax[h.tax_code_id]; return { id: h.id, code: h.code, description: h.description || '', gst: t ? dtNum_(t.gst_rate) : null, items: uses[h.code] || 0 };
     });
   }
-  if (user.can('mdm.employee.bank_verify')) out.banks = Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.bank_last4 && !e.bank_verified_by && e.status !== 'exited'; })
-    .map(function (e) { return { id: e.id, version: e.version, code: e.employee_code, name: dtEmpName_(e), last4: e.bank_last4, ifsc: e.bank_ifsc || '', by: names[e.updated_by] || '', at: e.updated_at }; });
-  if (user.can('hr.tax_declaration.verify') && Config.has('hr.tax_declaration')) out.tax = apiPayTaxList_({}, user).filter(function (t) { return t.status === 'submitted'; });
   return out;
 }
 /** Tell those who check item tax that an item's tax waits for them (new item, or its tax changed). */

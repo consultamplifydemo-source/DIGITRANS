@@ -182,15 +182,15 @@ function apiRequestGet_(p, user) {
       var af = l.entered_uom ? dtUomFactor_(it, l.entered_uom) : null;
       return { id: l.id, item_id: l.item_id, item: it.name || l.description, kind: l.line_kind || 'catalogue', description: l.description || '', uom: l.uom_code, qty: dtNum_(l.qty), rate: dtNum_(l.estimated_rate), purpose: l.purpose, stocked: dtBool_(it.is_stocked),
         asUom: af ? l.entered_uom : '', asQty: af ? dtNum_(l.entered_qty) : null, asRate: af ? dtR4_(dtNum_(l.estimated_rate) * af) : null,
-        service: it.kind === 'service' || l.line_kind === 'service', toConfirm: dtServiceToConfirm_(l), confirmOn: dtUserPartOn_(user, 'receiving') ? dtServiceConfirmLine_(l) : null,   // Drop 22: confirming a service makes a goods receipt (Receiving)
+        service: it.kind === 'service' || l.line_kind === 'service', toConfirm: dtServiceToConfirm_(l), confirmOn: dtServiceConfirmLine_(l),
         available: avail[l.item_id], issued: dtNum_(l.issued_qty), ordered: dtNum_(l.ordered_qty), closed: dtNum_(l.closed_qty), toBuy: dtToBuy_(l) };
     }),
     quotes: quotes.map(function (q) {
       if (sealed[q.id]) return dtQuoteSealedOut_(q);
       var ql = Store.find('purchase.supplier_quote_line', function (x) { return x.supplier_quote_id === q.id; });
       return { id: q.id, vendor: dtParty_(q.vendor_party_id).name, vendorId: q.vendor_party_id, ref: q.quote_ref, date: q.quote_date, validUntil: q.valid_until, days: q.delivery_days,
-        freight: dtNum_(q.freight), value: dtNum_(q.taxable_value), landed: dtNum_(q.landed_value), lowest: dtNum_(q.landed_value) === low, status: q.status, source: q.source || 'staff', revision: dtNum_(q.revision), submittedAt: q.submitted_at || '', file: !!q.attachment_ref, reason: q.choice_reason, score: sc ? sc[q.id] : null, currency: q.currency_code && q.currency_code !== 'INR' ? q.currency_code : '', fxRate: dtNum_(q.fx_rate),
-        lines: ql.map(function (x) { return { request_line_id: x.request_line_id, item_id: x.item_id, item: (items[x.item_id] || {}).name, qty: dtNum_(x.qty), rate: dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct), fxPrice: x.fx_price === '' || x.fx_price == null ? null : dtNum_(x.fx_price) }; }) };
+        freight: dtNum_(q.freight), value: dtNum_(q.taxable_value), landed: dtNum_(q.landed_value), lowest: dtNum_(q.landed_value) === low, status: q.status, source: q.source || 'staff', revision: dtNum_(q.revision), submittedAt: q.submitted_at || '', file: !!q.attachment_ref, reason: q.choice_reason, score: sc ? sc[q.id] : null,
+        lines: ql.map(function (x) { return { request_line_id: x.request_line_id, item_id: x.item_id, item: (items[x.item_id] || {}).name, qty: dtNum_(x.qty), rate: dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct) }; }) };
     }).sort(function (a, b) { return a.landed - b.landed; }),
     orders: Store.find('purchase.purchase_order', function (o) { return o.purchase_request_id === r.id; }).map(function (o) { return { id: o.id, no: o.po_no, vendor: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status }; })
   };
@@ -268,18 +268,7 @@ function apiRequestSave_(p, user) {
     var dups = dtDuplicateRequests_(user, lines.filter(function (l) { return l.item_id; }).map(function (l) { return l.item_id; }), r ? r.id : null, items);
     if (dups.length) return { duplicates: dups };
   }
-  // Drop 11.1: over the budget: told, or it must be allowed first (asking keeps the request as a draft)
-  var bg = null;
-  if (p.submit && typeof dtBudRun_ === 'function') {
-    var bcc = dtCcOfDept_(user, dept);
-    bg = dtBudRun_(user, p, { table: 'purchase.purchase_request', id: r ? r.id : '', no: r ? r.pr_no : '', date: dtDay_() }, lines.map(function (l) {
-      var it = l.item_id ? items[l.item_id] : null;
-      return { led: dtBudBought_(user, it), cc: bcc, amount: Ledger.r2(dtNum_(l.qty) * (l.rate !== undefined && l.rate !== '' ? dtNum_(l.rate) : dtNum_(it && it.last_purchase_rate))) };
-    }));
-    if (bg && bg.answer && !(p.budget_ask && (bg.ask || bg.answer.budgetCheck.asked))) return bg.answer;
-    if (bg && bg.answer && bg.ask && !String(p.budget_reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'budget_reason', message: 'Say why it is needed' }]);
-  }
-  var asking = !!(bg && bg.answer), res = {};
+  var res = {};
   Tx.run('request_save', user, function (tx) {
     var date = dtDay_(p.request_date);
     var head = { request_date: date, requested_by: r ? r.requested_by : user.id, department_code: dept, source: source, needed_by: p.needed_by || '', reason: p.reason || '', status: 'draft',
@@ -296,12 +285,9 @@ function apiRequestSave_(p, user) {
     var value = Ledger.r2(rows.reduce(function (s, l) { return s + dtNum_(l.qty) * dtNum_(l.estimated_rate); }, 0));
     tx.update('purchase.purchase_request', r.id, { estimated_value: value });
     res.id = r.id;
-    if (bg && bg.record) bg.record(tx, r.id, r.pr_no || head.pr_no);
-    if (p.submit && !asking) res.result = dtRequestSubmit_(tx, user, Object.assign({}, r, { estimated_value: value, department_code: dept, pr_no: r.pr_no || head.pr_no }), rows, items, drow);
+    if (p.submit) res.result = dtRequestSubmit_(tx, user, Object.assign({}, r, { estimated_value: value, department_code: dept, pr_no: r.pr_no || head.pr_no }), rows, items, drow);
   });
-  var ba = asking ? (bg.ask ? bg.ask(res.id, Store.get('purchase.purchase_request', res.id).pr_no) : bg.answer.budgetCheck) : null;
   var out = apiRequestGet_({ id: res.id }, user);
-  if (ba) out.budgetCheck = ba;
   out.result = res.result;
   return out;
 }
@@ -449,7 +435,7 @@ function apiIssueCreate_(p, user) {
     });
     value = Ledger.r2(value);
     if (value > 0) {
-      var jl = [{ ledger_id: Ledger.setting(user, 'ledger.consumption'), debit: value, cost_centre_id: typeof dtCcOfDept_ === 'function' ? dtCcOfDept_(user, r.department_code) : '', line_narration: 'Department ' + r.department_code }];
+      var jl = [{ ledger_id: Ledger.setting(user, 'ledger.consumption'), debit: value, line_narration: 'Department ' + r.department_code }];
       Object.keys(byLedger).forEach(function (k) { jl.push({ ledger_id: k, credit: byLedger[k] }); });
       Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'purchase.stock_ledger', sourceId: moves[0].id, module: 'X1', narration: 'Material given against ' + r.pr_no, lines: jl });
     }
@@ -515,15 +501,12 @@ function apiQuoteSave_(p, user) {
     var off = lines.filter(function (l) { var it = rl[l.request_line_id].item_id; return it && !vl[it]; });
     if (off.length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: dtParty_(p.vendorPartyId).name + ' is not approved to supply ' + off.map(function (l) { return (its[rl[l.request_line_id].item_id] || {}).name; }).join(', ') }]);
   }
-  // Drop 19.12: a quote in a currency: its rates are kept in it and worked in rupees at the quote's rate; landed cost stays in rupees
-  var fx = typeof dtFxIn_ === 'function' ? dtFxIn_(user, p, p.quote_date ? dtDay_(p.quote_date) : dtDay_()) : null;
-  if (fx) lines = lines.map(function (l) { return Object.assign({}, l, { _fx: dtR4_(l.rate), rate: dtR4_(dtNum_(l.rate) * fx.rate) }); });
   var res = {};
   Tx.run('quote_save', user, function (tx) {
     var taxable = Ledger.r2(lines.reduce(function (s, l) { var q = dtNum_(l.qty) || dtToBuy_(rl[l.request_line_id]); return s + Ledger.r2(q * dtNum_(l.rate) * (1 - dtNum_(l.discount_pct) / 100)); }, 0));
     var head = { purchase_request_id: r.id, vendor_party_id: p.vendorPartyId, quote_ref: p.quote_ref || '', quote_date: dtDay_(p.quote_date), valid_until: p.valid_until || '',
       delivery_days: p.delivery_days || '', freight: dtNum_(p.freight), payment_term_id: p.payment_term_id || v.payment_term_id || '', taxable_value: taxable,
-      landed_value: Ledger.r2(taxable + dtNum_(p.freight)), status: 'received', choice_reason: '', rfq_id: rfq ? rfq.id : '', currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '' };
+      landed_value: Ledger.r2(taxable + dtNum_(p.freight)), status: 'received', choice_reason: '', rfq_id: rfq ? rfq.id : '' };
     if (p.source === 'vendor') {   // Drop 19.78: a reply through the vendor portal
       var was = p.id ? Store.get('purchase.supplier_quote', p.id) : null;
       Object.assign(head, { source: 'vendor', submitted_at: new Date(), revision: was ? (was.source === 'vendor' ? dtNum_(was.revision) + 1 : 0) : 0 }, p.attachment_ref ? { attachment_ref: p.attachment_ref } : {});
@@ -534,7 +517,7 @@ function apiQuoteSave_(p, user) {
     else q = tx.insert('purchase.supplier_quote', head);
     lines.forEach(function (l) {
       var x = rl[l.request_line_id];
-      tx.insert('purchase.supplier_quote_line', { supplier_quote_id: q.id, request_line_id: x.id, item_id: x.item_id, qty: dtNum_(l.qty) || dtToBuy_(x), rate: dtNum_(l.rate), discount_pct: dtNum_(l.discount_pct), fx_price: fx ? l._fx : '' });
+      tx.insert('purchase.supplier_quote_line', { supplier_quote_id: q.id, request_line_id: x.id, item_id: x.item_id, qty: dtNum_(l.qty) || dtToBuy_(x), rate: dtNum_(l.rate), discount_pct: dtNum_(l.discount_pct) });
     });
     res.id = q.id;
   });
@@ -551,7 +534,7 @@ function apiPos_(p, user) {
   var rows = Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId; });
   if (p.status === 'open') rows = rows.filter(function (o) { return ['draft', 'awaiting_approval', 'approved', 'part_received'].indexOf(o.status) >= 0; });
   else if (p.status) rows = rows.filter(function (o) { return o.status === p.status; });
-  var q = String(p.q || '').toLowerCase(), late = dtUserPartOn_(user, 'receiving') ? dtPoLate_(rows) : {};   // Drop 22: no lateness without receiving
+  var q = String(p.q || '').toLowerCase(), late = dtPoLate_(rows);
   var asked = dtPoCancelAskedIds_();   // Drop 24: Cancel asked chip
   return rows.map(function (o) { return { id: o.id, no: o.po_no, date: o.po_date, vendor: dtParty_(o.vendor_party_id).name, total: dtNum_(o.total_value), status: o.status, archived: !!o._archived, lateDays: late[o.id] || 0, cancelAsked: !!asked[o.id] }; })
     .filter(function (o) { return (!q || (o.no + ' ' + o.vendor).toLowerCase().indexOf(q) >= 0) && (!p.late || o.lateDays > 0); })
@@ -607,7 +590,7 @@ function dtPoQuoteCheck_(user, o) {
 }
 function apiPoGet_(p, user) {
   var tracks = dtTracks_(user);
-  var out = { canCreate: user.can('purchase.purchase_order.create'), fx: typeof dtFxLookup_ === 'function' ? dtFxLookup_(user) : null, jobOn: user.modules.JOB !== false, vendors: apiVendorList_(user), items: dtRequestLookups_(user).items, canNewItem: user.can('mdm.item.create'), canNewVendor: user.can('mdm.party.create') && user.can('mdm.vendor.create'), canCreate: user.can('purchase.purchase_order.create'), canCancel: user.can('purchase.purchase_order.cancel'),
+  var out = { canCreate: user.can('purchase.purchase_order.create'), jobOn: user.modules.JOB !== false, vendors: apiVendorList_(user), items: dtRequestLookups_(user).items, canNewItem: user.can('mdm.item.create'), canNewVendor: user.can('mdm.party.create') && user.can('mdm.vendor.create'), canCreate: user.can('purchase.purchase_order.create'), canCancel: user.can('purchase.purchase_order.cancel'),
     canShortClose: user.can('purchase.purchase_order.short_close'), canEdit: user.can('purchase.purchase_order.edit') || user.can('purchase.purchase_order.create'),
     terms: Store.all('mdm.payment_term').map(function (t) { return { id: t.id, name: t.name, days: dtNum_(t.days) }; }),
     quotesAbove: dtPSetting_(user, 'purchase.quotes_above', 50000), minQuotes: dtPSetting_(user, 'purchase.min_quotes', 3),
@@ -628,11 +611,10 @@ function apiPoGet_(p, user) {
   var co = Store.get('mdm.company', user.companyId) || {}, br = Store.get('mdm.branch', o.branch_id) || Store.all('mdm.branch')[0] || {};
   var amend = Store.find('purchase.po_amendment', function (a) { return a.purchase_order_id === o.id; }).sort(function (a, b) { return a.amendment_no - b.amendment_no; });
   out.order = { id: o.id, version: o.version, no: o.po_no, date: o.po_date, type: o.po_type, vendor: pt.name, vendorId: pt.id, vendorGstin: pt.gstin || '', vendorAddr: dtBillAddr_(pt.id) || {},
-    vendorPhone: String(pt.primary_phone || '').replace(/[^0-9]/g, ''), lateDays: dtUserPartOn_(user, 'receiving') ? dtPoLate_([o])[o.id] || 0 : 0,   // Drop 19.64: follow up a late order on WhatsApp
-    requestId: o.purchase_request_id, quoteId: o.supplier_quote_id, expected: o.expected_date, taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value), currency: o.currency_code || '', fxRate: dtNum_(o.fx_rate), fxTotal: dtNum_(o.fx_total),
+    vendorPhone: String(pt.primary_phone || '').replace(/[^0-9]/g, ''), lateDays: dtPoLate_([o])[o.id] || 0,   // Drop 19.64: follow up a late order on WhatsApp
+    requestId: o.purchase_request_id, quoteId: o.supplier_quote_id, expected: o.expected_date, taxable: dtNum_(o.taxable_value), tax: dtNum_(o.tax_total), total: dtNum_(o.total_value),
     quoteCheck: dtPoQuoteCheck_(user, o),   // Drop 19.11
     dispatches: typeof dtDispatchesOf_ === 'function' ? dtDispatchesOf_(o.id) : [],   // Drop 19.88
-    boes: typeof dtBoesOf_ === 'function' ? dtBoesOf_(o.id) : [], canBoe: !!o.currency_code && user.modules.EXIM !== false && user.can('fin.payment.create') && ['part_received', 'received', 'closed'].indexOf(o.status) >= 0,   // Drop 19.89
     advancePct: dtNum_(o.advance_pct), advanceAllowed: dtPoAdvance_(o).allowed, advancePaid: dtPoAdvance_(o).paid,   // Drop 19.85
     canPayAdvance: user.can('fin.payment.create') && ['approved', 'part_received'].indexOf(o.status) >= 0 && dtPoAdvance_(o).allowed - dtPoAdvance_(o).paid > 0.005,
     note: o.quotes_note, freight_terms: o.freight_terms || '', freight_estimate: o.freight_estimate === '' ? '' : dtNum_(o.freight_estimate), status: o.status, archived: !!o._archived, createdByMe: o.created_by === user.id, by: names[o.created_by],
@@ -660,13 +642,13 @@ function apiPoGet_(p, user) {
     })(),
     lines: dtPoLines_(o.id).map(function (l) {
       var it = items[l.item_id] || {}, tc = dtTaxCode_(l.tax_code_id);
-      return { id: l.id, item_id: l.item_id, item: it.name, hsn: it.hsn_sac, uom: l.uom_code, factor: dtLineF_(l), base: it.base_uom, qty: dtNum_(l.qty), rate: dtNum_(l.rate), discount_pct: dtNum_(l.discount_pct), net: dtNum_(l.net_rate), fxPrice: dtNum_(l.fx_price), fxNet: dtNum_(l.fx_net),
+      return { id: l.id, item_id: l.item_id, item: it.name, hsn: it.hsn_sac, uom: l.uom_code, factor: dtLineF_(l), base: it.base_uom, qty: dtNum_(l.qty), rate: dtNum_(l.rate), discount_pct: dtNum_(l.discount_pct), net: dtNum_(l.net_rate),
         gst: dtNum_(tc.gst_rate), amount: Ledger.r2(dtNum_(l.qty) * dtNum_(l.net_rate)), received: dtNum_(l.received_qty), accepted: dtNum_(l.accepted_qty), rejected: dtNum_(l.rejected_qty), billed: dtNum_(l.billed_qty),
         request_line_id: l.request_line_id || '', contract: !!l.rate_contract_line_id, override: l.rate_override_reason || '', delivery: l.delivery_date || '', coa: dtBool_(l.coa_required), basis: l.service_basis || '', service: (items[l.item_id] || {}).kind === 'service',
         promised: typeof dtPoPromise_ === 'function' ? (dtPoPromise_(l.id) || {}).on || '' : '', promises: typeof dtPoPromises_ === 'function' ? dtPoPromises_(l.id) : [] };   // Drop 19.78
     }),
-    receipts: user.tableHidden && user.tableHidden('purchase.goods_receipt') ? [] : Store.find('purchase.goods_receipt', function (g) { return g.purchase_order_id === o.id; }).map(function (g) { return { id: g.id, no: g.grn_no, date: g.received_on, status: g.status }; }),
-    bills: user.tableHidden && user.tableHidden('purchase.supplier_bill') ? [] : Store.find('purchase.supplier_bill', function (b) { return b.purchase_order_id === o.id; }).map(function (b) { return { id: b.id, no: b.bill_no, vendorNo: b.vendor_bill_no, total: dtNum_(b.total_value), status: b.status }; }) };
+    receipts: Store.find('purchase.goods_receipt', function (g) { return g.purchase_order_id === o.id; }).map(function (g) { return { id: g.id, no: g.grn_no, date: g.received_on, status: g.status }; }),
+    bills: Store.find('purchase.supplier_bill', function (b) { return b.purchase_order_id === o.id; }).map(function (b) { return { id: b.id, no: b.bill_no, vendorNo: b.vendor_bill_no, total: dtNum_(b.total_value), status: b.status }; }) };
   return out;
 }
 
@@ -688,16 +670,11 @@ function apiPoSave_(p, user) {
     quote = Store.get('purchase.supplier_quote', p.quoteId); if (!quote) throw new DtError('not_found', 'Quote not found');
     p.vendorPartyId = quote.vendor_party_id; p.requestId = quote.purchase_request_id;
     if (!p.lines || !p.lines.length) p.lines = Store.find('purchase.supplier_quote_line', function (x) { return x.supplier_quote_id === quote.id; })
-      .map(function (x) { return { item_id: x.item_id, qty: dtNum_(x.qty), uom: (items[x.item_id] || {}).base_uom, rate: quote.currency_code && x.fx_price !== '' && x.fx_price != null ? dtNum_(x.fx_price) : dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct), request_line_id: x.request_line_id }; });   // a quote is in base units
-    if (quote.currency_code && quote.currency_code !== 'INR') { p.currency = quote.currency_code; p.fx_rate = dtNum_(quote.fx_rate); }   // Drop 19.12
+      .map(function (x) { return { item_id: x.item_id, qty: dtNum_(x.qty), uom: (items[x.item_id] || {}).base_uom, rate: dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct), request_line_id: x.request_line_id }; });   // a quote is in base units
   }
   var tracks = dtTracks_(user), track = p.track || (quote && quote.rfq_id ? 'rfq' : o && o.track ? o.track : tracks.dflt);
   if (RETIRED_TRACKS_.indexOf(track) >= 0) throw new DtError('invalid', 'invalid', [{ field: 'track', message: 'msg.use_quick_buy' }]);   // Drop 23
   if (tracks.allowed.indexOf(track) < 0) errs.push({ field: 'track', message: 'The ' + track + ' track is not used here' });
-  // Drop 11.4: rates entered in a currency; everything else works in rupees at the order's rate
-  var fx = typeof dtFxIn_ === 'function' ? dtFxIn_(user, p, date) : null;
-  if (fx && ((quote && quote.currency_code !== fx.cur) || track === 'standard' || (track === 'rfq' && !quote))) errs.push({ field: 'currency', message: 'Rate contracts and rupee quotes are in rupees: use another track for an order in ' + fx.cur });   // Drop 19.12: a quote in a currency makes an order in it
-  else if (fx) p = Object.assign({}, p, { lines: (p.lines || []).map(function (l) { return Object.assign({}, l, { _fx: dtR4_(l.rate), rate: dtR4_(dtNum_(l.rate) * fx.rate) }); }) });
   var rfq = null;
   if (track === 'rfq') {
     rfq = quote && quote.rfq_id ? Store.get('purchase.rfq', quote.rfq_id) : (p.rfqId ? Store.get('purchase.rfq', p.rfqId) : null);
@@ -767,14 +744,13 @@ function apiPoSave_(p, user) {
   var res = {};
   Tx.run('po_save', user, function (tx) {
     var taxable = 0, tax = 0;
-    calc.forEach(function (c) { c.g = dtGst_(c.taxable, c.tc, intra, !!fx); taxable += c.taxable; tax += c.g.total; });   // from abroad: IGST is paid at customs
+    calc.forEach(function (c) { c.g = dtGst_(c.taxable, c.tc, intra, false); taxable += c.taxable; tax += c.g.total; });
     taxable = Ledger.r2(taxable); tax = Ledger.r2(tax);
-    var fxNet = function (c) { return dtR4_(c.l._fx * (1 - dtNum_(c.l.discount_pct) / 100)); };
     var allService = calc.every(function (c) { return !dtBool_(c.it.is_stocked) && c.it.kind === 'service'; });
     var head = { po_date: date, po_type: p.po_type === 'job_work' && user.modules.JOB !== false ? 'job_work' : (allService ? 'service' : 'standard'), vendor_party_id: pt.id, purchase_request_id: req ? req.id : '', supplier_quote_id: quote ? quote.id : '',
       deliver_to_location_id: p.location_id || dtMainStore_(user), expected_date: p.expected_date || '', payment_term_id: p.payment_term_id || (quote && quote.payment_term_id) || v.payment_term_id,
       vendor_state_code: dtVendorState_(pt.id), taxable_value: taxable, tax_total: tax, total_value: Ledger.r2(taxable + tax), quotes_note: p.quotes_note || '', advance_pct: dtNum_(p.advance_pct) || '', freight_terms: ['included', 'extra_on_bill', 'we_pay_transporter', 'vendor_pays'].indexOf(p.freight_terms) >= 0 ? p.freight_terms : '', freight_estimate: ['extra_on_bill', 'we_pay_transporter'].indexOf(p.freight_terms) < 0 || p.freight_estimate === '' || p.freight_estimate == null ? '' : Ledger.r2(p.freight_estimate), status: 'draft',
-      track: track, track_reason: String(p.track_reason || '').trim(), rfq_id: rfq ? rfq.id : '', currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(calc.reduce(function (s, c) { return s + Ledger.r2(dtNum_(c.l.qty) * fxNet(c)); }, 0)) : '' };
+      track: track, track_reason: String(p.track_reason || '').trim(), rfq_id: rfq ? rfq.id : '' };
     if (!o) { head.po_no = Numbers.next(tx, user, 'purchase_order', date); head.amendment_no = 0; o = tx.insert('purchase.purchase_order', head); }
     else {
       tx.update('purchase.purchase_order', o.id, head, p.version);
@@ -788,7 +764,7 @@ function apiPoSave_(p, user) {
         rate: dtNum_(c.l.rate), discount_pct: dtNum_(c.l.discount_pct), net_rate: c.net, tax_code_id: c.tc.id, request_line_id: c.l.request_line_id || '',
         rate_contract_line_id: c.cr ? c.cr.line.id : '', rate_override_reason: String(c.l.rate_override_reason || '').trim(), delivery_date: c.l.delivery_date || '', coa_required: dtBool_(c.it.coa_required),
         service_basis: c.it.kind === 'service' ? (['lump_sum', 'per_day', 'per_unit'].indexOf(c.l.service_basis) >= 0 ? c.l.service_basis : 'lump_sum') : '',
-        fx_price: fx ? c.l._fx : '', fx_net: fx ? fxNet(c) : '', received_qty: 0, accepted_qty: 0, rejected_qty: 0, billed_qty: 0 });
+        received_qty: 0, accepted_qty: 0, rejected_qty: 0, billed_qty: 0 });
       if (c.l.request_line_id) { var x = rl[c.l.request_line_id]; x.ordered_qty = dtNum_(x.ordered_qty) + c.bq; }
     });
     Object.keys(reqs).forEach(function (k) {
@@ -803,7 +779,7 @@ function apiPoSave_(p, user) {
     }
     res.id = o.id;
   });
-  if (p.submit) return apiPoSubmit_({ id: res.id, budget_ok: p.budget_ok, budget_reason: p.budget_reason, budget_ask: p.budget_ask }, user);
+  if (p.submit) return apiPoSubmit_({ id: res.id }, user);
   return apiPoGet_({ id: res.id }, user);
 }
 
@@ -835,9 +811,6 @@ function apiPoSubmit_(p, user) {
     }
     if (exception.length && !String(o.quotes_note || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'quotes_note', message: exception.join('. ') + '. Say why.' }]);
   }
-  // Drop 11.1: over the budget
-  var bg = typeof dtBudRun_ === 'function' ? dtBudRun_(user, p, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, date: o.po_date }, dtBudPoParts_(user, lines, false), false) : null;
-  if (bg && bg.answer) { var bo = apiPoGet_({ id: o.id }, user); bo.budgetCheck = bg.answer.budgetCheck; return bo; }
   var rule = dtAmountRule_(user, 'purchase_order'), need = rule.need(total);
   if (exception.length) need = rule.atLeast(need, rule.manager());
   var out = {};
@@ -848,7 +821,6 @@ function apiPoSubmit_(p, user) {
   var selfOk = dtSelfApproves_(user);
   if (!selfOk && user.level === 'L1') need = 'L1';
   Tx.run('po_submit', user, function (tx) {
-    if (bg && bg.record) bg.record(tx);
     if (!selfOk) {
       var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, total: total, hash: dtPoHash_(o, lines), link: 'buy', part: recommend ? 'R' : 'A' }, total, recommend ? 'R:GM' : need, 'D4',
         (recommend ? ['Recommend to the owner'] : []).concat(exception).join('. '));
@@ -1001,7 +973,6 @@ function dtPoCancelDecide_(tx, user, r, decision, comment, now) {
 /** Approval hooks used by approvals.decide for purchase documents. */
 function dtUserName_(id) { var u = id ? Store.get('mdm.user', id) : null; return u ? u.display_name : ''; }
 function dtApprovalSource_(table) {
-  if (table === 'sales.quotation') return QUOTE_SOURCE_;   // Drop 13.1
   if (table === 'purchase.quick_purchase') return QUICK_SOURCE_;   // Drop 23: spot and emergency purchases
   if (table === 'purchase.purchase_order') return {
     link: 'buy',
@@ -1084,7 +1055,6 @@ function dtApprovalSource_(table) {
   if (table === 'mdm.party_document') return WAIVER_SOURCE_;
   if (table === 'mdm.party_doc_exception') return EXPIRY_SOURCE_;   // Drop 17.2
   if (table === 'purchase.inventory_adjustment') return ADJUST_SOURCE_;   // Drop 9.1
-  if (table === 'fin.voucher' && typeof VOUCHER_SOURCE_ !== 'undefined') return VOUCHER_SOURCE_;   // Drop 10.1
   throw new DtError('setup', 'No approval handler for ' + table);
 }
 
@@ -1140,11 +1110,11 @@ function dtPostAccepted_(tx, user, grn, parts, sourceTable, sourceId, date) {
       moves.push(mv);
       var jw = typeof dtJobConsume_ === 'function' ? dtJobConsume_(tx, user, grn, x) : null;   // job work: the material used moves into the processed goods
       if (jw && jw.value) { Object.keys(jw.debit).forEach(function (k) { jwDr[k] = Ledger.r2((jwDr[k] || 0) + jw.debit[k]); }); Object.keys(jw.credit).forEach(function (k) { jwCr[k] = Ledger.r2((jwCr[k] || 0) + jw.credit[k]); }); }
-    } else { var e = dtExpenseLedger_(user, x.it), cc = typeof dtCcOfReqLine_ === 'function' ? dtCcOfReqLine_(user, x.pl.request_line_id) : '', ek = e + (cc ? '|' + cc : ''); byLedger[ek] = Ledger.r2((byLedger[ek] || 0) + v); }   // Drop 11.1: the asking department's cost centre
+    } else { var e = dtExpenseLedger_(user, x.it), ek = e; byLedger[ek] = Ledger.r2((byLedger[ek] || 0) + v); }
     total = Ledger.r2(total + v);
   });
   if (total <= 0) return null;
-  var jl = Object.keys(byLedger).map(function (k) { var y = k.split('|'); return { ledger_id: y[0], debit: byLedger[k], cost_centre_id: y[1] || '' }; });
+  var jl = Object.keys(byLedger).map(function (k) { return { ledger_id: k, debit: byLedger[k] }; });
   jl.push({ ledger_id: Ledger.setting(user, 'ledger.grn_clearing'), credit: total, line_narration: grn.grn_no });
   Object.keys(jwDr).forEach(function (k) { var n = Ledger.r2(jwDr[k] - (jwCr[k] || 0)); if (n > 0) jl.push({ ledger_id: k, debit: n, line_narration: 'Material used by the job worker' }); else if (n < 0) jl.push({ ledger_id: k, credit: -n }); });
   Object.keys(jwCr).forEach(function (k) { if (!jwDr[k]) jl.push({ ledger_id: k, credit: jwCr[k], line_narration: 'Material used by the job worker' }); });
@@ -1166,9 +1136,9 @@ function apiPBillsPending_(p, user) {
   var items = dtItemsById_();
   return Store.find('purchase.purchase_order', function (o) { return ['approved', 'part_received', 'received'].indexOf(o.status) >= 0; }).map(function (o) {
     var lines = dtPoLines_(o.id).filter(function (l) { return dtBillable_P_(l) > 0; });
-    return { id: o.id, no: o.po_no, currency: o.currency_code || '', fxRate: o.currency_code && typeof dtFxRate_ === 'function' ? dtFxRate_(user, o.currency_code, dtDay_()) || dtNum_(o.fx_rate) : 0, vendor: dtParty_(o.vendor_party_id).name, vendorGstin: dtParty_(o.vendor_party_id).gstin || '', mine: o.created_by === user.id,
-      reverseCharge: !o.currency_code && lines.some(function (l) { return dtHsnRcm_((items[l.item_id] || {}).hsn_sac); }),   // Drop 19.81
-      lines: lines.map(function (l) { var it = items[l.item_id] || {}; return { poLineId: l.id, item: it.name, uom: l.uom_code, qty: dtBillable_P_(l), rate: o.currency_code ? dtNum_(l.fx_net) : dtNum_(l.net_rate), tax_code_id: l.tax_code_id, gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) }; }) };
+    return { id: o.id, no: o.po_no, vendor: dtParty_(o.vendor_party_id).name, vendorGstin: dtParty_(o.vendor_party_id).gstin || '', mine: o.created_by === user.id,
+      reverseCharge: lines.some(function (l) { return dtHsnRcm_((items[l.item_id] || {}).hsn_sac); }),   // Drop 19.81
+      lines: lines.map(function (l) { var it = items[l.item_id] || {}; return { poLineId: l.id, item: it.name, uom: l.uom_code, qty: dtBillable_P_(l), rate: dtNum_(l.net_rate), tax_code_id: l.tax_code_id, gst: dtNum_(dtTaxCode_(l.tax_code_id).gst_rate) }; }) };
   }).filter(function (o) { return o.lines.length; });
 }
 
@@ -1183,7 +1153,6 @@ function apiPBillCreate_(p, user) {
   var vinv = p.vendorInvoiceId && typeof dtVinvFor_ === 'function' ? dtVinvFor_(user, p, o) : null;   // Drop 19.78: from a bill the vendor uploaded
   var pt = dtParty_(o.vendor_party_id), errs = [], date = dtDay_(p.vendor_bill_date), items = dtItemsById_();
   var no = String(p.vendor_bill_no || '').trim();
-  var fx = o.currency_code && typeof dtFxIn_ === 'function' ? dtFxIn_(user, { currency: o.currency_code, fx_rate: p.fx_rate }, date) : null;   // Drop 11.4: the rate of the bill's day
   if (!no) errs.push({ field: 'vendor_bill_no', message: 'msg.required' });
   var fy = Ledger.year(user, date);
   if (no && Store.find('purchase.supplier_bill', function (b) { return b.vendor_party_id === pt.id && String(b.vendor_bill_no).toUpperCase() === no.toUpperCase() && b.status !== 'cancelled' && new Date(b.vendor_bill_date) >= new Date(fy.start_date) && new Date(b.vendor_bill_date) <= new Date(fy.end_date); }).length)
@@ -1195,33 +1164,31 @@ function apiPBillCreate_(p, user) {
     var it = items[l.item_id], issues = [];
     var can = dtBillable_P_(l), tol = can * dtNum_(it.qty_tolerance_pct) / 100;
     if (q > can + tol + 1e-9) issues.push(['qty_over', 'Billed ' + q + ', received and accepted ' + can]);
-    var fxp = fx ? (x.rate === '' || x.rate === undefined ? dtNum_(l.fx_net) : dtNum_(x.rate)) : null;
-    var rate = fx ? dtR4_(fxp * fx.rate) : x.rate === '' || x.rate === undefined ? dtNum_(l.net_rate) : dtNum_(x.rate);
-    if (fx) { if (fxp - dtNum_(l.fx_net) > Math.max(dtNum_(l.fx_net) * pct / 100, amtTol / fx.rate) + 1e-9) issues.push(['rate_over', 'Rate ' + fxp + ' ' + fx.cur + ' against ' + dtNum_(l.fx_net) + ' on the order']); }
-    else if (rate - dtNum_(l.net_rate) > Math.max(dtNum_(l.net_rate) * pct / 100, amtTol) + 1e-9) issues.push(['rate_over', 'Rate ' + rate + ' against ' + dtNum_(l.net_rate) + ' on the order']);
+    var rate = x.rate === '' || x.rate === undefined ? dtNum_(l.net_rate) : dtNum_(x.rate);
+    if (rate - dtNum_(l.net_rate) > Math.max(dtNum_(l.net_rate) * pct / 100, amtTol) + 1e-9) issues.push(['rate_over', 'Rate ' + rate + ' against ' + dtNum_(l.net_rate) + ' on the order']);
     // the GST rate comes only from the item master on the bill's date (its HSN code's rate, or its own exception), never typed on the bill
     var tf = Tax.forItem(it, date); if (tf.error && !tf.tc) { errs.push({ field: 'lines', message: tf.error }); return null; }
     var tc = tf.tc ? tf.tc.id : l.tax_code_id;
-    return { l: l, it: it, q: q, rate: rate, fxp: fxp, tc: dtTaxCode_(tc), issues: issues };
+    return { l: l, it: it, q: q, rate: rate, tc: dtTaxCode_(tc), issues: issues };
   }).filter(Boolean);
   if (!want.length) errs.push({ field: 'lines', message: 'Enter at least one line of the bill' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var gst = String(p.vendor_gstin || '').trim().toUpperCase(), head = [];
   if (gst && pt.gstin && gst !== String(pt.gstin).toUpperCase()) head.push('GSTIN on the bill ' + gst + ' is not the vendor\'s ' + pt.gstin);
   var intra = dtVendorState_(pt.id) === dtBranchState_(user) || !dtVendorState_(pt.id);
-  // Drop 19.81: reverse charge (we pay the GST): as said on the form, else when an item's HSN/SAC code is notified for it; never on a bill in a currency
-  var rcm = !fx && (p.reverse_charge === undefined || p.reverse_charge === '' || p.reverse_charge === null ? want.some(function (w) { return dtHsnRcm_(w.it.hsn_sac); }) : dtBool_(p.reverse_charge));
+  // Drop 19.81: reverse charge (we pay the GST): as said on the form, else when an item's HSN/SAC code is notified for it
+  var rcm = (p.reverse_charge === undefined || p.reverse_charge === '' || p.reverse_charge === null ? want.some(function (w) { return dtHsnRcm_(w.it.hsn_sac); }) : dtBool_(p.reverse_charge));
   var res = {};
   Tx.run('pbill_create', user, function (tx) {
     var term = Store.get('mdm.payment_term', o.payment_term_id) || { days: 0 };
     var taxable = 0, sum = { cgst: 0, sgst: 0, igst: 0, cess: 0 };
-    want.forEach(function (w) { w.taxable = fx ? Ledger.r2(Ledger.r2(w.q * w.fxp) * fx.rate) : Ledger.r2(w.q * w.rate); w.g = dtGst_(w.taxable, w.tc, intra, !!fx); taxable += w.taxable; ['cgst', 'sgst', 'igst', 'cess'].forEach(function (k) { sum[k] = Ledger.r2(sum[k] + w.g[k]); }); });
+    want.forEach(function (w) { w.taxable = Ledger.r2(w.q * w.rate); w.g = dtGst_(w.taxable, w.tc, intra, false); taxable += w.taxable; ['cgst', 'sgst', 'igst', 'cess'].forEach(function (k) { sum[k] = Ledger.r2(sum[k] + w.g[k]); }); });
     taxable = Ledger.r2(taxable);
-    var tax = Ledger.r2(sum.cgst + sum.sgst + sum.igst + sum.cess), gross = Ledger.r2(taxable + (rcm ? 0 : tax)), grand = fx ? gross : Math.round(gross);
+    var tax = Ledger.r2(sum.cgst + sum.sgst + sum.igst + sum.cess), gross = Ledger.r2(taxable + (rcm ? 0 : tax)), grand = Math.round(gross);
     var reasons = head.concat(want.reduce(function (a, w) { return a.concat(w.issues.map(function (i) { return w.it.name + ': ' + i[1]; })); }, []));
     var b = tx.insert('purchase.supplier_bill', { bill_no: Numbers.next(tx, user, 'supplier_bill', date), vendor_bill_no: no, vendor_bill_date: date, vendor_party_id: pt.id, purchase_order_id: o.id,
       vendor_gstin: gst || pt.gstin || '', place_of_supply: dtBranchState_(user), taxable_value: taxable, tax_total: tax, round_off: Ledger.r2(grand - gross), total_value: grand,
-      due_date: dtAddDays_(date, dtNum_(term.days)), reverse_charge: rcm, match_status: reasons.length ? 'on_hold' : 'matched', hold_reason: reasons.join('; '), status: 'on_hold', currency_code: fx ? fx.cur : '', fx_rate: fx ? fx.rate : '', fx_total: fx ? Ledger.r2(want.reduce(function (s, w) { return s + Ledger.r2(w.q * w.fxp); }, 0)) : '' });
+      due_date: dtAddDays_(date, dtNum_(term.days)), reverse_charge: rcm, match_status: reasons.length ? 'on_hold' : 'matched', hold_reason: reasons.join('; '), status: 'on_hold' });
     if (reasons.length) {   // the difference becomes a dispute with the vendor
       var vr = dtBillVariance_(want), vt = vr.type || (head.length ? 'gst' : 'combined');
       tx.update('purchase.supplier_bill', b.id, { variance_type: vt, variance_amount: vr.amount });
@@ -1230,7 +1197,7 @@ function apiPBillCreate_(p, user) {
     }
     want.forEach(function (w, i) {
       w.row = tx.insert('purchase.bill_line', { supplier_bill_id: b.id, line_no: i + 1, po_line_id: w.l.id, item_id: w.it.id, qty: w.q, rate: w.rate, taxable_value: w.taxable, tax_code_id: w.tc.id,
-        cgst: w.g.cgst, sgst: w.g.sgst, igst: w.g.igst, match_result: w.issues.length ? w.issues[0][0] : 'ok', match_note: w.issues.map(function (x) { return x[1]; }).join('; '), fx_price: fx ? w.fxp : '' });
+        cgst: w.g.cgst, sgst: w.g.sgst, igst: w.g.igst, match_result: w.issues.length ? w.issues[0][0] : 'ok', match_note: w.issues.map(function (x) { return x[1]; }).join('; ') });
       w.l.billed_qty = dtNum_(w.l.billed_qty) + w.q;
       tx.update('purchase.po_line', w.l.id, { billed_qty: w.l.billed_qty });   // held bills keep their quantity so it is not billed twice
     });
@@ -1249,15 +1216,8 @@ function dtPostBill_(tx, user, b, lines, pt, intra) {
   var atOrder = Ledger.r2(lines.reduce(function (s, x) { return s + Ledger.r2(x.q * dtNum_(x.pl.net_rate)); }, 0));
   var taxable = dtNum_(b.taxable_value), variance = Ledger.r2(taxable - atOrder), grand = dtNum_(b.total_value), round = dtNum_(b.round_off);
   var jl = [{ ledger_id: Ledger.setting(user, 'ledger.grn_clearing'), debit: atOrder, line_narration: 'Goods at order rates' }];
-  if (dtIsFx_(b)) {   // Drop 11.4: the order's rate against the bill's day
-    var po = Store.get('purchase.purchase_order', b.purchase_order_id) || {}, fxv = Ledger.r2(lines.reduce(function (s, x) { return s + Ledger.r2(x.q * dtNum_(x.pl.fx_net)) * (dtNum_(b.fx_rate) - dtNum_(po.fx_rate)); }, 0));
-    if (Math.abs(variance - fxv) < 1) fxv = variance;   // rounding goes with the exchange difference
-    if (fxv > 0) jl.push({ ledger_id: Ledger.setting(user, 'ledger.fx_loss'), debit: fxv, line_narration: 'Order at ' + dtNum_(po.fx_rate) + ', bill at ' + dtNum_(b.fx_rate) });
-    if (fxv < 0) jl.push({ ledger_id: Ledger.setting(user, 'ledger.fx_gain'), credit: -fxv, line_narration: 'Order at ' + dtNum_(po.fx_rate) + ', bill at ' + dtNum_(b.fx_rate) });
-    variance = Ledger.r2(variance - fxv);
-  }
   // Drop 19.84: the difference on goods still held goes into their value (their receipt's place and batch); the rest to price differences
-  if (!dtIsFx_(b) && user.modules.X1 !== false) lines.forEach(function (x) {
+  if (user.modules.X1 !== false) lines.forEach(function (x) {
     if (!dtBool_(x.it.is_stocked)) return;
     var lv = Ledger.r2(x.taxable - x.q * dtNum_(x.pl.net_rate)); if (!lv) return;
     var gl = Store.find('purchase.grn_line', function (l) { return l.po_line_id === x.pl.id && dtNum_(l.accepted_qty) > 0; }).sort(function (a, c) { return new Date(c.created_at) - new Date(a.created_at); })[0]; if (!gl) return;
@@ -1290,9 +1250,9 @@ function dtPostBill_(tx, user, b, lines, pt, intra) {
   if (tdsLine) jl.push(tdsLine);
   var je = Ledger.post(tx, user, { voucherType: 'purchase', date: date, documentDate: date, sourceTable: 'purchase.supplier_bill', sourceId: b.id, module: 'C4', narration: 'Bill ' + b.vendor_bill_no + ' · ' + pt.name + ' · ' + b.bill_no, lines: jl });
   var billOi = tx.insert('fin.open_item', { party_id: pt.id, side: 'payable', kind: 'bill', journal_line_id: je._lines.filter(function (l) { return l._pay; })[0]._line.id, document_no: b.vendor_bill_no + ' (' + b.bill_no + ')',
-    document_date: date, due_date: b.due_date, amount: net, balance: net, status: 'open', msme_deadline: !dtIsFx_(b) && typeof dtMsmeDeadline_ === 'function' ? dtMsmeDeadline_(pt.id, date, b.due_date) : '', currency_code: dtIsFx_(b) ? b.currency_code : '', fx_rate: dtIsFx_(b) ? b.fx_rate : '', fx_amount: dtIsFx_(b) ? dtFxOfBill_(b, net) : '', fx_balance: dtIsFx_(b) ? dtFxOfBill_(b, net) : '' });
-  if (!dtIsFx_(b)) dtUsePoAdvances_(tx, b.purchase_order_id, billOi, date);   // Drop 19.85: the order's advance first
-  if (dtIsFx_(b)) dtFxUseWaiting_(tx, user, 'payable', pt.id, v.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'), billOi, date); else dtUseWaitingCredits_(tx, pt.id, billOi, date);
+    document_date: date, due_date: b.due_date, amount: net, balance: net, status: 'open', msme_deadline: typeof dtMsmeDeadline_ === 'function' ? dtMsmeDeadline_(pt.id, date, b.due_date) : '' });
+  dtUsePoAdvances_(tx, b.purchase_order_id, billOi, date);   // Drop 19.85: the order's advance first
+  dtUseWaitingCredits_(tx, pt.id, billOi, date);
   tx.update('purchase.supplier_bill', b.id, Object.assign({ status: 'posted', journal_entry_id: je.id }, tds ? { tds_tax_code_id: tds.tc.id, tds_base: tds.base, tds_rate: tds.rate, tds_amount: tds.amount } : {}));
   return je;
 }
@@ -1306,7 +1266,7 @@ function apiPoDashboard_(p, user) {
   for (var k = 0; k < 12; k++) { var d = new Date(start12.getFullYear(), start12.getMonth() + k, 1); trend[d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')] = 0; }
   var bills = Store.find('purchase.supplier_bill', function (b) { return b.company_id === user.companyId && b.status === 'posted'; }), billIds = {};
   bills.forEach(function (b) {
-    var d = dtDay_(b.vendor_bill_date), ym = dtYmd_(d).slice(0, 7), v = dtNum_(b.taxable_value) * (dtIsFx_(b) ? 1 : 1);
+    var d = dtDay_(b.vendor_bill_date), ym = dtYmd_(d).slice(0, 7), v = dtNum_(b.taxable_value);
     if (ym in trend) trend[ym] = Ledger.r2(trend[ym] + v);
     if (ym === month) mSpend += v;
     if (d >= fyStart) { ySpend += v; byV[b.vendor_party_id] = (byV[b.vendor_party_id] || 0) + v; billIds[b.id] = true; }
@@ -1315,7 +1275,7 @@ function apiPoDashboard_(p, user) {
   var top = function (o, name, n) { return Object.keys(o).map(function (k) { return { name: name(k), amount: Ledger.r2(o[k]) }; }).sort(function (a, b) { return b.amount - a.amount; }).slice(0, n); };
   var open = Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId && ['approved', 'part_received'].indexOf(o.status) >= 0; });
   var openValue = open.reduce(function (s, o) { return s + dtPoLines_(o.id).reduce(function (t, l) { return t + Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)) * dtNum_(l.net_rate); }, 0); }, 0);
-  var late = dtUserPartOn_(user, 'receiving') ? dtPoLate_(open) : {}, wk = dtAddDays_(today, 7), overdue = 0, week = 0;
+  var late = dtPoLate_(open), wk = dtAddDays_(today, 7), overdue = 0, week = 0;
   Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005; }).forEach(function (x) {
     var due = x.due_date ? dtDay_(x.due_date) : today; if (due < today) overdue += dtNum_(x.balance); else if (due <= wk) week += dtNum_(x.balance);
   });
@@ -1416,12 +1376,10 @@ function apiPBillCancel_(p, user) {
   return apiPBillGet_({ id: b.id }, user);
 }
 
-/** What a bill in a currency leaves owed in it: its total, or in proportion when less rupees are owed. */
-function dtFxOfBill_(b, net) { return Math.abs(net - dtNum_(b.total_value)) < 0.005 && dtNum_(b.fx_total) && Math.abs(Ledger.r2(dtNum_(b.fx_total) * dtNum_(b.fx_rate)) - dtNum_(b.total_value)) < 1 ? dtNum_(b.fx_total) : Ledger.r2(net / dtNum_(b.fx_rate)); }
 
 // ---------------------------------------------------------------- vendor payments
 function apiPaymentsOpen_(p, user) {
-  var open = Store.find('fin.open_item', function (x) { return x.side === 'payable' && dtNum_(x.balance) > 0.005 && (x.kind === 'bill' || x.kind === 'opening') && !dtIsFx_(x); });
+  var open = Store.find('fin.open_item', function (x) { return x.side === 'payable' && dtNum_(x.balance) > 0.005 && (x.kind === 'bill' || x.kind === 'opening'); });
   var by = {};
   open.forEach(function (x) { (by[x.party_id] = by[x.party_id] || []).push(x); });
   var banks = Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).map(function (b) { var l = Store.get('mdm.ledger', b.ledger_id) || {}; return { id: b.id, kind: b.account_kind, name: l.name || b.bank_name }; });
@@ -1469,11 +1427,10 @@ function apiPaymentCreate_(p, user) {
     var je = Ledger.post(tx, user, { voucherType: 'payment', date: date, sourceTable: 'fin.payment', sourceId: pay.id, module: 'C5', narration: 'Paid to ' + pt.name + ' · ' + pay.payment_no,
       lines: [{ ledger_id: v.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'), debit: amt, party_id: pt.id, _pay: true }, { ledger_id: bank.ledger_id, credit: amt }] });
     tx.update('fin.payment', pay.id, { journal_entry_id: je.id });
-    if (typeof dtBrcTaken_ === 'function') { dtBrcTaken_(tx, je, bank.ledger_id); dtPdcTaken_(tx, 'payment', pay.id); }   // Drop 10.4
     var debit = tx.insert('fin.open_item', { party_id: pt.id, side: 'payable', kind: 'payment', journal_line_id: je._lines.filter(function (l) { return l._pay; })[0]._line.id,
       document_no: pay.payment_no, document_date: date, due_date: date, amount: -amt, balance: -amt, status: 'open' });
     var left = amt, chosen = advPo ? [] : p.billIds || [];
-    var bills = advPo ? [] : Store.find('fin.open_item', function (x) { return x.party_id === pt.id && x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && !dtIsFx_(x); })
+    var bills = advPo ? [] : Store.find('fin.open_item', function (x) { return x.party_id === pt.id && x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005; })
       .sort(function (a, b) { var ca = chosen.indexOf(a.id) >= 0 ? 0 : 1, cb = chosen.indexOf(b.id) >= 0 ? 0 : 1; return ca - cb || new Date(a.due_date) - new Date(b.due_date); });
     res.settled = [];
     bills.forEach(function (b) {

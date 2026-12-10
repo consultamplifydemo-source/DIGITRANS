@@ -2,7 +2,9 @@
  * Drop 21.4: client stock warehousing (module WMS). Goods clients store with us, kept apart from our own stock (no stock ledger,
  * no value in our books): their items with a storage rate a unit a day and handling rates in and out; goods in and out on the
  * client's instruction; balances by client, item and place; a month's bill = Σ each day's closing balance × the storage rate, plus
- * units in × the in rate and units out × the out rate, as a draft order, once a client and month.
+ * units in × the in rate and units out × the out rate, once a client and month.
+ * pstores: the month's bill is recorded here (ops.warehouse_bill) and raised to the client from the Sales app; no sales order is made.
+ * A client is a party (customers are in the Sales app).
  */
 var CLIENT_STOCK_ACTIONS = {
   'cs.home': { p: 'ops.warehouse_move.view', fn: function (p, u) { return apiCsHome_(p, u); } },
@@ -30,9 +32,9 @@ function apiCsHome_(p, user) {
 /** cs.itemSave {id, version, partyId, name, code, uom, storage, inRate, outRate, serviceItemId, status}. */
 function apiCsItemSave_(p, user) {
   dtCsOn_(user); var x = p.id ? Store.get('ops.client_stock_item', p.id) : null, errs = []; if (p.id && (!x || x.company_id !== user.companyId)) throw new DtError('not_found', 'Not found');
-  if (!dtCustomerByParty_(p.partyId)) errs.push({ field: 'partyId', message: 'Pick the client' });
+  if (!dtIndClient_(user, p.partyId)) errs.push({ field: 'partyId', message: 'Pick the client' });
   if (!String(p.name || '').trim()) errs.push({ field: 'name', message: 'msg.required' }); if (!String(p.uom || '').trim()) errs.push({ field: 'uom', message: 'msg.required' });
-  var r = {}; [['storage', 'storage_rate'], ['inRate', 'in_rate'], ['outRate', 'out_rate']].forEach(function (k) { var n = p[k[0]] === '' || p[k[0]] == null ? 0 : dtPrNo_(p[k[0]]); if (!(n >= 0)) errs.push({ field: k[0], message: 'Enter a rate, or 0' }); r[k[1]] = n || 0; });
+  var r = {}; [['storage', 'storage_rate'], ['inRate', 'in_rate'], ['outRate', 'out_rate']].forEach(function (k) { var n = p[k[0]] === '' || p[k[0]] == null ? 0 : dtNum_(p[k[0]]); if (!(n >= 0)) errs.push({ field: k[0], message: 'Enter a rate, or 0' }); r[k[1]] = n || 0; });
   var sv = Store.get('mdm.item', p.serviceItemId); if (!sv || sv.kind !== 'service') errs.push({ field: 'serviceItemId', message: 'Pick the service billed' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var row = Object.assign(r, { customer_party_id: p.partyId, name: String(p.name).trim(), code: String(p.code || '').trim(), uom: String(p.uom).trim(), service_item_id: sv.id, status: p.status === 'inactive' ? 'inactive' : 'active' });
@@ -41,7 +43,7 @@ function apiCsItemSave_(p, user) {
 }
 /** cs.move {kind, itemId, qty, on, place, ref, vehicle, note}: goods in or out; out never more than held at that place. */
 function apiCsMove_(p, user) {
-  dtCsOn_(user); var it = Store.get('ops.client_stock_item', p.itemId), errs = [], q = dtPrNo_(p.qty), on = p.on ? dtDateIn_(p.on) : dtDay_(), place = String(p.place || '').trim();
+  dtCsOn_(user); var it = Store.get('ops.client_stock_item', p.itemId), errs = [], q = dtNum_(p.qty), on = p.on ? dtDateIn_(p.on) : dtDay_(), place = String(p.place || '').trim();
   if (['in', 'out'].indexOf(p.kind) < 0) errs.push({ field: 'kind', message: 'Pick one' });
   if (!it || it.company_id !== user.companyId || it.status !== 'active') errs.push({ field: 'itemId', message: 'Pick the goods' });
   if (!(q > 0)) errs.push({ field: 'qty', message: 'Enter the quantity' });
@@ -76,17 +78,15 @@ function dtCsPlan_(user, partyId, period) {
 }
 /** cs.preview {partyId, period}. */
 function apiCsPreview_(p, user) {
-  dtCsOn_(user); if (!dtCustomerByParty_(p.partyId)) throw new DtError('invalid', 'invalid', [{ field: 'partyId', message: 'Pick the client' }]);
+  dtCsOn_(user); if (!dtIndClient_(user, p.partyId)) throw new DtError('invalid', 'invalid', [{ field: 'partyId', message: 'Pick the client' }]);
   if (!/^\d{4}-\d{2}$/.test(String(p.period || ''))) throw new DtError('invalid', 'invalid', [{ field: 'period', message: 'Pick the month' }]);
   var made = Store.find('ops.warehouse_bill', function (b) { return b.company_id === user.companyId && b.customer_party_id === p.partyId && b.period === p.period; })[0];
-  return Object.assign(dtCsPlan_(user, p.partyId, p.period), { partyId: p.partyId, period: p.period, made: made ? { amount: dtNum_(made.amount), orderNo: (Store.get('sales.sales_order', made.sales_order_id) || {}).so_no || '' } : null });
+  return Object.assign(dtCsPlan_(user, p.partyId, p.period), { partyId: p.partyId, period: p.period, made: made ? { amount: dtNum_(made.amount), on: made.created_at } : null });
 }
-/** cs.bill {partyId, period}: the month's draft order, one line per service item; once a client and month, after the month is over. */
+/** cs.bill {partyId, period}: the month's bill recorded (its lines by service item); once a client and month, after the month is over. */
 function apiCsBill_(p, user) {
-  var pv = apiCsPreview_(p, user); if (pv.made) throw new DtError('invalid', 'This month is billed already: ' + pv.made.orderNo);
+  var pv = apiCsPreview_(p, user); if (pv.made) throw new DtError('invalid', 'This month is billed already');
   if (!pv.complete) throw new DtError('invalid', 'Bill a month once it is over'); if (!(pv.amount > 0)) throw new DtError('invalid', 'Nothing to bill for this month');
-  var by = {}; pv.lines.forEach(function (l) { by[l.serviceItemId] = Ledger.r2((by[l.serviceItemId] || 0) + l.amount); });
-  var o = dtIndOrder_(user, p.partyId, Object.keys(by).map(function (k) { return { item_id: k, qty: 1, amount: by[k] }; }), 'Storage and handling ' + p.period);
-  Tx.run('warehouse_bill', user, function (tx) { tx.insert('ops.warehouse_bill', { customer_party_id: p.partyId, period: p.period, amount: pv.amount, lines: pv.lines, sales_order_id: o.id }); });
-  var out = apiCsPreview_(p, user); out.order = o; return out;
+  Tx.run('warehouse_bill', user, function (tx) { tx.insert('ops.warehouse_bill', { customer_party_id: p.partyId, period: p.period, amount: pv.amount, lines: pv.lines }); });
+  return apiCsPreview_(p, user);
 }

@@ -35,16 +35,10 @@ var REGISTERS_ = [
   ['10.25', 'debit_notes', 'Debit note register', 'Debit notes to vendors with reason, bill and GST reduced'],
   ['10.26', 'landed', 'Freight and charges', 'Charges added to the cost of goods: to stock and to expense'],
   ['10.27', 'jobwork', 'Job work challans', 'Material with job workers: sent, used, back, lost and still out, against the due date'],
-  ['11.01', 'credit_notes', 'Credit note register', 'Credit notes and sales returns with the GST reduced, for GSTR-1', 'sales.credit_note.view'],
-  ['11.02', 'bounced', 'Cheques returned', 'Returned cheques with the reason and the demand-notice date', 'fin.receipt.view'],
-  ['11.03', 'advances', 'Advances and GST on advances', 'Advances received, GST paid on them and what is still to be set against bills', 'fin.receipt.view'],
   ['10.28', 'freight', 'Freight paid on arrival', 'Freight paid to transporters with the goods received: LR, GST under reverse charge, TDS and how it was paid', 'purchase.freight_payment.view'],
   // Drop 23: spot and emergency purchases (QuickBuy.gs), with its own filters (6th element)
   ['10.29', 'quick', 'Quick purchases', 'Spot and emergency purchases: what for, the asset repaired, who bought it, the shop, the bill, late bills and reviews', 'purchase.registers.view', ['from', 'to', 'kind', 'person', 'asset']],
-  ['11.04', 'refunds', 'Refund vouchers', 'Advances and receipts paid back, with the GST taken back (rule 51)', 'fin.refund_voucher.view'],
-  ['11.05', 'dispositions', 'Returned goods decisions', 'What happened to goods returned by customers: restocked, reworked, sent back to the supplier, sold as seconds or scrapped', 'sales.return_disposition.view'],
   ['12.01', 'checks', 'Checks done', 'Every checklist filled: event, document, who, when and the result', 'wf.check_record.view'],
-  ['12.02', 'related', 'Related-party transactions', 'Sales, purchases and payments with group companies and sister concerns (AS 18 / Ind AS 24, Companies Act s.188)', 'mdm.group_entity.edit'],
   // Drop 9.6: the stock reports (StockReports.gs). The 6th element lists the filters the screen shows.
   ['13.01', 'valuation', 'Stock valuation on a date', 'Quantity and value of each item as on a date, from the stock ledger', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
   ['13.02', 'ageing', 'Stock ageing by receipt', 'What is held, by how long ago it came in', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
@@ -71,17 +65,7 @@ function apiRegisters_(p, user) {
     vendors: vendors, departments: Store.all('mdm.department').map(function (d) { return { code: d.code, name: d.name }; }) };
 }
 
-/**
- * Drop 22: the parts of the registers that share the right purchase.registers.view (the right's table is in desk, receiving, bills
- * and stores, so it alone cannot tell them apart). A register is not listed when every part named is off. 10.13, the audit
- * trail, is not in the map: it follows wf.audit_log.view alone, in every product.
- */
-var REGISTER_PARTS_ = { '10.01': ['desk'], '10.02': ['desk'], '10.03': ['receiving'], '10.04': ['bills'], '10.05': ['bills'], '10.06': ['receiving'],
-  '10.07': ['desk'], '10.08': ['desk'], '10.09': ['desk'], '10.10': ['desk'], '10.11': ['stores', 'onhand'], '10.12': ['bills'],
-  '10.14': ['desk'], '10.15': ['desk'], '10.16': ['desk'], '10.17': ['receiving'], '10.18': ['receiving'], '10.19': ['receiving'], '10.20': ['stores'],
-  '10.21': ['stores'], '10.22': ['desk'], '10.23': ['desk'], '10.24': ['bills'], '10.25': ['bills'], '10.26': ['bills'], '10.27': ['bills'], '10.29': ['desk'] };
 function dtRegAllowed_(r, user) {
-  if (user.partsOff && dtPartsAllOff_(user.partsOff, REGISTER_PARTS_[r[0]])) return false;
   return r[4] ? user.can(r[4]) : r[1] === 'audit' ? user.can('wf.audit_log.view') : user.can('purchase.registers.view');
 }
 function apiRegisterRun_(p, user) {
@@ -384,28 +368,6 @@ var REGISTER_FN_ = {
     });
     return { columns: [C_('no', 'Entry'), C_('date', 'Bill date', 'date'), C_('kind', 'Charge', 'status'), C_('vendor', 'Vendor'), C_('bill', 'Bill'), C_('grns', 'Receipts'), C_('amount', 'Charge', 'money'), C_('stock', 'To stock', 'money'), C_('expense', 'To expense', 'money'), C_('tax', 'GST', 'money')], rows: rows };
   },
-  credit_notes: function (f) {
-    var rows = Store.find('sales.credit_note', function (c) { return f.inP(c.credit_date) && (!f.vendor || c.customer_party_id === f.vendor) && (!f.status || c.status === f.status); }).map(function (c) {
-      var inv = Store.get('sales.invoice', c.invoice_id) || {}, pt = dtParty_(c.customer_party_id);
-      return { no: c.credit_no, date: c.credit_date, customer: pt.name, gstin: inv.billing_gstin || '', bill: inv.invoice_no, billDate: inv.invoice_date, kind: c.reason_kind, pos: c.place_of_supply, gstOn: dtBool_(c.reduce_gst) ? 'Yes' : 'No',
-        taxable: dtNum_(c.taxable_value), tax: dtNum_(c.tax_total), total: dtNum_(c.total_value), status: c.status };
-    });
-    return { columns: [C_('no', 'Credit note'), C_('date', 'Date', 'date'), C_('customer', 'Customer'), C_('gstin', 'GSTIN'), C_('bill', 'Bill'), C_('billDate', 'Bill date', 'date'), C_('kind', 'Reason', 'status'), C_('pos', 'Place of supply'),
-      C_('gstOn', 'GST reduced'), C_('taxable', 'Value', 'money'), C_('tax', 'GST', 'money'), C_('total', 'Total', 'money'), C_('status', 'Status', 'status')], rows: rows };
-  },
-  bounced: function (f) {
-    var rows = Store.find('fin.receipt', function (r) { return r.status === 'bounced' && f.inP(r.bounced_on) && (!f.vendor || r.party_id === f.vendor); }).map(function (r) {
-      return { no: r.receipt_no, customer: dtParty_(r.party_id).name, cheque: r.instrument_no, date: r.instrument_date || r.receipt_date, on: r.bounced_on, reason: r.bounce_reason, amount: dtNum_(r.amount), charges: dtNum_(r.bounce_charges), notice: r.notice_due };
-    });
-    return { columns: [C_('no', 'Receipt'), C_('customer', 'Customer'), C_('cheque', 'Cheque'), C_('date', 'Cheque date', 'date'), C_('on', 'Returned on', 'date'), C_('reason', 'Reason'), C_('amount', 'Amount', 'money'), C_('charges', 'Charges', 'money'), C_('notice', 'Notice by', 'date')], rows: rows };
-  },
-  advances: function (f) {
-    var rows = Store.find('fin.receipt', function (r) { return dtBool_(r.is_advance) && f.inP(r.receipt_date) && (!f.vendor || r.party_id === f.vendor); }).map(function (r) {
-      var oi = Store.find('fin.open_item', function (x) { return x.side === 'receivable' && x.document_no === r.receipt_no; })[0] || {};
-      return { no: r.receipt_no, date: r.receipt_date, customer: dtParty_(r.party_id).name, amount: dtNum_(r.amount), taxable: dtNum_(r.advance_taxable), tax: dtNum_(r.advance_tax), taxLeft: dtNum_(r.advance_tax_left), left: -dtNum_(oi.balance), status: r.status };
-    });
-    return { columns: [C_('no', 'Receipt'), C_('date', 'Date', 'date'), C_('customer', 'Customer'), C_('amount', 'Advance', 'money'), C_('taxable', 'Value', 'money'), C_('tax', 'GST paid', 'money'), C_('taxLeft', 'GST still on advance', 'money'), C_('left', 'Advance not yet used', 'money'), C_('status', 'Status', 'status')], rows: rows };
-  },
   quick: function (f) {
     var vkey = function (x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9]+/g, ''); }, want = vkey(f.asset || f.vehicle), today = dtDay_();
     var qs = Store.find('purchase.quick_purchase', function (r) {
@@ -431,22 +393,6 @@ var REGISTER_FN_ = {
     return { columns: [C_('no', 'Number'), C_('date', 'Paid on', 'date'), C_('transporter', 'Transporter'), C_('lr', 'LR'), C_('grn', 'Goods received'), C_('amount', 'Freight', 'money'), C_('gstMode', 'GST'), C_('gst', 'GST amount', 'money'),
       C_('tdsMode', 'TDS'), C_('tds', 'TDS amount', 'money'), C_('paid', 'Paid', 'money'), C_('mode', 'Mode'), C_('status', 'Status', 'status')], rows: rows };
   },
-  refunds: function (f) {
-    var rows = Store.find('fin.refund_voucher', function (x) { return f.inP(x.refund_date) && (!f.vendor || x.party_id === f.vendor); }).map(function (x) {
-      return { no: x.refund_no, date: x.refund_date, party: dtParty_(x.party_id).name, receipt: (Store.get('fin.receipt', x.receipt_id) || {}).receipt_no, amount: dtNum_(x.amount), taxable: dtNum_(x.refund_taxable), tax: dtNum_(x.refund_tax), reason: x.reason, status: x.status };
-    });
-    return { columns: [C_('no', 'Voucher'), C_('date', 'Date', 'date'), C_('party', 'Customer'), C_('receipt', 'Receipt'), C_('amount', 'Paid back', 'money'), C_('taxable', 'Value', 'money'), C_('tax', 'GST taken back', 'money'), C_('reason', 'Why'), C_('status', 'Status', 'status')], rows: rows };
-  },
-  dispositions: function (f) {
-    var items = dtItemsById_(), names = dtNames_();
-    var rows = Store.find('sales.return_disposition', function (x) { return f.inP(x.decided_at) && (!f.status || x.status === f.status); }).map(function (x) {
-      var c = Store.get('sales.credit_note', x.credit_note_id) || {};
-      return { date: x.decided_at, credit: c.credit_no, customer: dtParty_(c.customer_party_id).name, item: (items[x.item_id] || {}).name, action: x.action.replace(/_/g, ' '), qty: dtNum_(x.qty), value: dtNum_(x.value), loss: dtNum_(x.loss_value),
-        debit: (Store.get('purchase.debit_note', x.debit_note_id) || {}).debit_no || '', by: names[x.decided_by], status: x.status };
-    });
-    return { columns: [C_('date', 'Decided', 'date'), C_('credit', 'Credit note'), C_('customer', 'Customer'), C_('item', 'Item'), C_('action', 'Decision'), C_('qty', 'Quantity', 'num'), C_('value', 'Value', 'money'), C_('loss', 'Written off', 'money'),
-      C_('debit', 'Debit note'), C_('by', 'By'), C_('status', 'Status', 'status')], rows: rows };
-  },
   checks: function (f) {
     var names = dtNames_();
     var rows = Store.find('wf.check_record', function (x) { return f.inP(x.done_at) && (!f.vendor || x.party_id === f.vendor) && (!f.status || x.result === f.status); }).map(function (x) {
@@ -454,16 +400,6 @@ var REGISTER_FN_ = {
       return { date: x.done_at, event: x.kind.replace(/_/g, ' '), checklist: (cl.name || '') + ' v' + dtNum_(cl.version_no), ref: x.ref_no, party: x.party_id ? dtParty_(x.party_id).name : '', item: x.item_id ? (Store.get('mdm.item', x.item_id) || {}).name : '', by: names[x.done_by], status: x.result };
     });
     return { columns: [C_('date', 'Done', 'date'), C_('event', 'Event'), C_('checklist', 'Checklist'), C_('ref', 'Document'), C_('party', 'Party'), C_('item', 'Item'), C_('by', 'By'), C_('status', 'Result', 'status')], rows: rows };
-  },
-  related: function (f, user) {
-    var rel = dtRelatedParties_(user.companyId), rows = [];
-    var add = function (date, kind, no, pid, amount) { if (rel[pid] && f.inP(date) && (!f.vendor || pid === f.vendor)) rows.push({ date: date, entity: rel[pid].name, relation: rel[pid].relation.replace(/_/g, ' '), kind: kind, no: no, amount: amount }); };
-    Store.find('sales.invoice', function (x) { return x.status === 'issued'; }).forEach(function (x) { add(x.invoice_date, 'Sale', x.invoice_no, (Store.get('mdm.customer', x.customer_party_id) || {}).party_id || x.customer_party_id, dtNum_(x.total_value)); });
-    Store.find('purchase.supplier_bill', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.vendor_bill_date, 'Purchase', x.vendor_bill_no, x.vendor_party_id, dtNum_(x.total_value)); });
-    Store.find('fin.receipt', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.receipt_date, 'Money received', x.receipt_no, x.party_id, dtNum_(x.amount)); });
-    Store.find('fin.payment', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.payment_date, 'Money paid', x.payment_no, x.party_id, dtNum_(x.amount)); });
-    rows.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
-    return { columns: [C_('date', 'Date', 'date'), C_('entity', 'Group entity'), C_('relation', 'Relation'), C_('kind', 'Transaction'), C_('no', 'Number'), C_('amount', 'Amount', 'money')], rows: rows };
   },
   jobwork: function (f) {
     var items = dtItemsById_(), rows = [], today = dtDay_();

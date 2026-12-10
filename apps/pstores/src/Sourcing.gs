@@ -35,7 +35,7 @@ var SOURCING_ACTIONS = {
   'po.amend': { p: 'purchase.purchase_order.create', fn: apiPoAmend_ },
   'notices.list': { fn: apiNotices_ },
   'notices.read': { fn: apiNoticesRead_ },
-  'notices.ref': { fn: function (p, u) { var ref = dtNoticeRef_(String(p.no || '')); return { ref: ref && u.tableHidden && u.tableHidden(ref.table) ? null : ref }; } }   // Drop 22: never a document of a part that is off
+  'notices.ref': { fn: function (p, u) { var ref = dtNoticeRef_(String(p.no || '')); return { ref: ref && Store.leftOut(ref.table) ? null : ref }; } }   // pstores: never a document of another department's app
 };
 
 function dtFmt_(d) { return d ? Utilities.formatDate(dtDay_(d), 'Asia/Kolkata', 'dd-MM-yyyy') : ''; }
@@ -475,16 +475,8 @@ function apiPoAmend_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var after = Ledger.r2(Ledger.r2(taxable) + Ledger.r2(tax)), before = dtNum_(o.total_value);
   var needsApproval = rateChanged || after > before + 0.005;
-  // Drop 19.86: a higher value is checked against the budget, as sending the order was (the order's own commitment is left out and the new lines counted)
-  var bg = null;
-  if (after > before + 0.005 && typeof dtBudRun_ === 'function') {
-    var nl = lines.map(function (l) { var x = out.filter(function (y) { return y.id === l.id; })[0]; return Object.assign({}, l, { qty: x ? x.qty : l.qty, net_rate: x ? x.net : l.net_rate }); });
-    bg = dtBudRun_(user, p, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, date: dtDay_() }, dtBudPoParts_(user, nl, false), o.track === 'emergency');
-    if (bg && bg.answer) { var bo = apiPoGet_({ id: o.id }, user); bo.budgetCheck = bg.answer.budgetCheck; return bo; }
-  }
   var res = {};
   Tx.run('po_amend', user, function (tx) {
-    if (bg && bg.record) bg.record(tx, o.id, o.po_no);
     var no = dtNum_(o.amendment_no) + 1;
     var a = tx.insert('purchase.po_amendment', { purchase_order_id: o.id, amendment_no: no, changes: JSON.stringify({ lines: out, expectedBefore: o.expected_date || '', expected: p.expected_date || o.expected_date || '' }),
       reason: reason, value_before: before, value_after: after, status: needsApproval ? 'awaiting_approval' : 'applied' });
@@ -530,11 +522,10 @@ function dtApplyAmendment_(tx, user, o, a) {
 var NOTICE_TAIL_ = 3000;
 function dtMyNotices_(user) {
   // Drop 19.44: read once a call (me counts the unread and the critical ones); a save starts a new memo, so nothing stale is kept
-  var m = dtMyNotices_._m; if (m && m.memo === Store._memo && m.known && m.known === Store._known['wf.notification'] && m.user === user.id && m.off === user.partsOff) return m.rows.slice();   // a write to the notices drops their _known, so they are read again
+  var m = dtMyNotices_._m; if (m && m.memo === Store._memo && m.known && m.known === Store._known['wf.notification'] && m.user === user.id) return m.rows.slice();   // a write to the notices drops their _known, so they are read again
   var mine = function (n) { return n.recipient_kind === 'user' && n.recipient_id === user.id && n.channel === 'in_app'; }, rows;
   try { rows = Store.tail('wf.notification', NOTICE_TAIL_).filter(mine); } catch (e) { rows = Store.find('wf.notification', mine); }
-  if (user.tableHidden) rows = rows.filter(function (n) { return !dtNoticeHidden_(user, n); });   // Drop 22: notices about a part that is off
-  dtMyNotices_._m = { memo: Store._memo, known: Store._known['wf.notification'], user: user.id, off: user.partsOff, rows: rows };
+  dtMyNotices_._m = { memo: Store._memo, known: Store._known['wf.notification'], user: user.id, rows: rows };
   return rows.slice();
 }
 function apiNotices_(p, user) {

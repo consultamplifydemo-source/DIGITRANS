@@ -514,7 +514,6 @@ function apiAdjustSave_(p, user) {
     var it = items[x.item_id], loc = Store.get('mdm.location', x.location_id), q = Number(x.qty), dir = x.direction === 'in' ? 'in' : 'out';
     if (!it || !dtBool_(it.is_stocked)) { errs.push({ field: 'line' + i, message: 'Pick a stocked item' }); return; }
     if (!loc || !dtLocActive_(loc) || !Stock.holds(loc)) { errs.push({ field: 'line' + i, message: it.name + ': pick the place' }); return; }
-    if (dir === 'out' && !fromCount && !dtUserPartOn_(user, 'stores')) throw new DtError('no_access', 'msg.no_access');   // Drop 22: Stock on hand alone only adds goods found
     if (!(q > 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter the quantity' }); return; }
     if ((dir === 'in' ? ADJ_IN_REASONS_ : ADJ_OUT_REASONS_).indexOf(x.reason) < 0) { errs.push({ field: 'line' + i, message: it.name + ': pick why' }); return; }
     if (x.unit_cost !== '' && x.unit_cost != null && !(Number(x.unit_cost) >= 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter the cost as a number' }); return; }

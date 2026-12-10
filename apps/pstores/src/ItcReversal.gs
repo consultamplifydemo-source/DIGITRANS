@@ -11,7 +11,7 @@
  *   and goods short on a transfer. Only reasons in gst.loss_reasons, only items bought on a bill with GST, not items whose category's
  *   credit is blocked. Which heads: those of the item's last supplier bill (IGST, or CGST and SGST). Setting gst.reverse_on_loss yes / no.
  * - Reversal and reclaim tax lines carry direction 'reversal' / 'reclaim' and, as party_gstin, the GSTIN whose credit changes;
- *   dtGstAdjust_ gives them to GSTR-3B (4(B)(1) for losses, 4(B)(2) for 180 days, 4(A)(5) and 4(D)(1) for credit brought back).
+ *   The Finance app's GSTR-3B (dtGstAdjust_) reports them: 4(B)(1) for losses, 4(B)(2) for 180 days, 4(A)(5) and 4(D)(1) for credit brought back.
  * - A transfer to a branch with another GSTIN is a supply (Schedule I): dtTransferInvoice_ makes purchase.transfer_invoice at the value of
  *   the goods (rule 28: what is declared counts when the receiver can take the whole credit), output GST for the sending GSTIN and input
  *   GST for the receiving one, in one journal. GSTR-1 lists it under B2B; the receiving GSTIN's credit waits for GSTR-2B like any bill.
@@ -24,6 +24,7 @@ function dtGstinOfBranch_(user, branchId) {
   var head = brs.filter(function (x) { return x.branch_type === 'head_office' && x.gstin; })[0] || brs.filter(function (x) { return x.gstin; })[0];
   return head ? String(head.gstin) : '';
 }
+var GST_HEADS_ = ['igst', 'cgst', 'sgst', 'cess'];   // pstores: GstReturns.gs (the GST returns) is in the Finance app
 var ITC_HEADS_ = [['igst', 'ledger.igst_input'], ['cgst', 'ledger.cgst_input'], ['sgst', 'ledger.sgst_input'], ['cess', 'ledger.cess_input']];
 function dtItcLedger_(user, head) { var k = ITC_HEADS_.filter(function (h) { return h[0] === head; })[0]; return Ledger.setting(user, k[1]); }
 
@@ -144,45 +145,6 @@ function dtItcHoldNightly_(user, today) {
     });
   });
   return done;
-}
-
-/* ---------------------------------------------------------------- Drop 17.12: interest on the credit held back */
-/**
- * Rule 37 pays the credit back with interest under section 50(3). For each 180-day reversal of the GSTIN posted in the months of the
- * period: GST reversed × gst.rule37_interest_pct × days ÷ 365, to the rupee. Days run from the day the credit counts as used, the
- * GSTR-3B due date of the bill's month (dtGstDue_: the 20th; a quarterly filer the 22nd or 24th after the quarter), to the reversal;
- * none before that day. Credit brought back carries none. Only offered on the set-off: Accounts confirms the figure (rule 88B).
- * Returns null when the rate is 0 or nothing was reversed; else {pct, rows, total}.
- */
-function dtGst37Interest_(user, cx, period) {
-  if (!Config.has('fin.itc_reversal')) return null;
-  var pct = dtNum_(dtSetting_(user, 'gst.rule37_interest_pct', '18')); if (!(pct > 0)) return null;
-  var months = cx.months(period), names = {}, day = function (s) { return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); };
-  var rows = Store.find('fin.itc_reversal', function (r) { return r.company_id === user.companyId && r.kind === 'rule37_reverse' && r.status === 'posted' && String(r.gstin) === cx.gstin && r.journal_entry_id; }).map(function (r) {
-    var je = Store.get('fin.journal_entry', r.journal_entry_id); if (!je || months.indexOf(dtGstMonth_(je.posting_date)) < 0) return null;
-    var bm = dtGstMonth_(r.document_date), q = dtGstQ_(user, bm), d = dtGstDue_(cx, q.close, dtGstQ_(user, q.close)), from = d.r3b, to = dtYmd_(je.posting_date);
-    var n = Math.max(0, Math.round((day(to) - day(from)) / 864e5)), gst = Ledger.r2(dtNum_(r.igst) + dtNum_(r.cgst) + dtNum_(r.sgst) + dtNum_(r.cess));
-    if (r.party_id && names[r.party_id] === undefined) names[r.party_id] = (Store.get('mdm.party', r.party_id) || {}).name || '';
-    return { id: r.id, no: r.document_no || '', party: names[r.party_id] || '', billDate: dtYmd_(r.document_date), gst: gst, from: from, to: to, days: n, interest: Math.round(gst * pct / 100 * n / 365) };
-  }).filter(function (x) { return x; }).sort(function (a, b) { return a.to < b.to ? -1 : a.to > b.to ? 1 : 0; });
-  if (!rows.length) return null;
-  return { pct: pct, rows: rows, total: rows.reduce(function (s, x) { return s + x.interest; }, 0) };
-}
-
-/* ---------------------------------------------------------------- what GSTR-3B takes from these */
-/** {loss, rule37, reclaim}: per head, positive, for the GSTIN and the months of the period. */
-function dtGstAdjust_(user, cx, period) {
-  var o = { loss: dtGstZero_(), rule37: dtGstZero_(), reclaim: dtGstZero_(), list: [] }, months = cx.months(period), je = {}, jl = {};
-  Store.find('fin.journal_entry', function (e) { return months.indexOf(dtGstMonth_(e.posting_date)) >= 0; }).forEach(function (e) { je[e.id] = e; });
-  Store.find('fin.journal_line', function (l) { return !!je[l.journal_entry_id]; }).forEach(function (l) { jl[l.id] = l; });
-  Store.find('fin.journal_tax_line', function (t) { return jl[t.journal_line_id] && (t.direction === 'reversal' || t.direction === 'reclaim') && GST_HEADS_.indexOf(t.component) >= 0; }).forEach(function (t) {
-    var g = String(t.party_gstin || '') || String(cx.gstins[0] || ''); if (g !== cx.gstin) return;
-    var l = jl[t.journal_line_id], e = je[l.journal_entry_id], amt = Ledger.r2(Math.abs(dtNum_(l.debit) - dtNum_(l.credit))), sign = t.direction === 'reversal' ? (dtNum_(l.credit) > 0 ? 1 : -1) : (dtNum_(l.debit) > 0 ? 1 : -1);
-    var box = t.direction === 'reclaim' ? o.reclaim : e.source_table === 'fin.itc_reversal' ? o.rule37 : o.loss;
-    box[t.component] = Ledger.r2(box[t.component] + sign * amt); if (t.component !== 'sgst') box.taxable = Ledger.r2(box.taxable + sign * Math.abs(dtNum_(t.taxable_value)));
-    o.list.push({ kind: t.direction === 'reclaim' ? 'reclaim' : e.source_table === 'fin.itc_reversal' ? 'rule37' : 'loss', head: t.component, amount: Ledger.r2(sign * amt), date: dtYmd_(e.posting_date), what: l.line_narration || e.narration || '', no: e.voucher_no });
-  });
-  return o;
 }
 
 /* ---------------------------------------------------------------- goods to a branch with another GSTIN */

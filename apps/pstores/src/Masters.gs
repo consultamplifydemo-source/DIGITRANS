@@ -81,7 +81,8 @@ function apiParties_(p, user) {
 
 function dtPartyLookups_(user) {
   var mods = user.modules || {};
-  var col = function (t, n) { return (Config.table(t).cols.filter(function (x) { return x.n === n; })[0] || { ch: '' }).ch.split(',').filter(String); };
+  var col = function (t, n) { if (!Config.has(t)) return [];   // pstores: a table of another department's app (mdm.customer) has no choices here
+    return (Config.table(t).cols.filter(function (x) { return x.n === n; })[0] || { ch: '' }).ch.split(',').filter(String); };
   return {
     countries: Store.find('mdm.country', function (c) { return dtBool_(c.is_active); }).map(function (c) { return { code: c.code, name: c.name, dial: c.dial_code, min: Number(c.phone_min_digits), max: Number(c.phone_max_digits) }; })
       .sort(function (a, b) { return a.code === 'IN' ? -1 : b.code === 'IN' ? 1 : a.name.localeCompare(b.name); }),
@@ -98,9 +99,9 @@ function dtPartyLookups_(user) {
     agents: user.modules && user.modules.COM === false ? [] : Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && ['blacklisted', 'suspended', 'inactive', 'blocked'].indexOf(v.status) < 0; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }).filter(function (x) { return x.name; }).sort(function (a, b) { return a.name.localeCompare(b.name); }),   // Drop 19.71
     salespeople: Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status === 'active'; }).map(function (e) { return { id: e.id, name: e.display_name }; }),
     can: {
-      customer: mods.C3 !== false && (user.can('mdm.customer.create') || user.can('mdm.customer.edit')),
+      customer: false,   // pstores: customers are kept in the Sales app
       vendor: mods.C4 !== false && (user.can('mdm.vendor.create') || user.can('mdm.vendor.edit')),
-      customerModule: mods.C3 !== false, vendorModule: mods.C4 !== false,
+      customerModule: false, vendorModule: mods.C4 !== false,
       party: user.can('mdm.party.edit'), create: user.can('mdm.party.create'), contacts: user.can('mdm.party.contacts'),
       credit: user.can('mdm.customer.credit.edit'), vendorAccounts: user.can('mdm.vendor.accounts.edit'), verify: user.can('mdm.party.verify'), term: user.can('mdm.payment_term.create'),
       kind: user.can('mdm.business_category.create')   // Drop 23.5: Add a kind of business beside the field

@@ -14,43 +14,23 @@ var HISTORY_ACTIONS = {
  *  for which records a person sees (refused as not found, as the get does), lines: [[child table, its column naming the parent, via]]}}.
  *  A line with via names a grandchild: its column points at a row of the via table, itself a line of the record. */
 var HISTORY_TABLES_ = {
-  // the record screens with the Talk and tasks button (WK_PAGES)
-  'mdm.licence': { get: 'mdm.licence.view', lines: [['mdm.licence_event', 'licence_id']] },
-  'sales.contract': { get: 'sales.contract.view', lines: [['sales.contract_line', 'contract_id']] },
-  'ops.service_job': { get: 'ops.service_job.view', lines: [['ops.service_part', 'service_job_id']] },
-  'ops.ticket': { get: 'ops.ticket.view', lines: [] },
-  'ops.work_order': { get: 'ops.work_order.view', lines: [['ops.wo_line', 'work_order_id']] },
-  'sales.sales_order': { get: 'sales.sales_order.view', lines: [['sales.so_line', 'sales_order_id']] },
-  'sales.quotation': { get: 'sales.quotation.view', lines: [['sales.quotation_line', 'quotation_id']] },
-  'sales.lead': { get: 'sales.lead.view', may: function (u, r) { return dtCrmSees_(u, r); }, lines: [] },
-  'sales.invoice': { get: 'sales.invoice.view', lines: [['sales.invoice_line', 'invoice_id']] },
   'purchase.purchase_order': { get: 'purchase.purchase_order.view', lines: [['purchase.po_line', 'purchase_order_id']] },
   'purchase.purchase_request': { get: 'purchase.purchase_request.view', may: function (u, r) { return dtSeesAllRequests_(u) || r.requested_by === u.id || r.created_by === u.id; }, lines: [['purchase.purchase_request_line', 'purchase_request_id']] },
   'purchase.supplier_bill': { get: 'purchase.supplier_bill.view', lines: [['purchase.bill_line', 'supplier_bill_id']] },
   'mdm.party': { get: 'mdm.party.view', lines: [['mdm.party_address', 'party_id'], ['mdm.party_contact', 'party_id'], ['mdm.party_contact_point', 'party_id'], ['mdm.party_document', 'party_id'], ['mdm.party_bank_account', 'party_id'], ['mdm.customer', 'party_id'], ['mdm.vendor', 'party_id']] },
   // the other record screens with a header
   'mdm.item': { get: 'mdm.item.view', lines: [['mdm.item_uom_conversion', 'item_id'], ['mdm.item_attribute', 'item_id']] },
-  'mdm.employee': { get: 'mdm.employee.view', may: function (u, r) { return dtCanSeeEmp_(u, r); }, lines: [] },
   'purchase.debit_note': { get: 'purchase.debit_note.view', lines: [['purchase.debit_note_line', 'debit_note_id']] },
-  'sales.credit_note': { get: ['sales.credit_note.view', 'sales.credit_note.receive'], lines: [['sales.credit_note_line', 'credit_note_id']] },
-  'fin.voucher': { get: ['fin.voucher.view', 'fin.voucher.create', 'fin.voucher.post'], lines: [['fin.voucher_line', 'voucher_id']] },
   'purchase.quick_purchase': { get: 'purchase.quick_purchase.view', may: function (u, r) { return dtQuickSees_(u, r); }, lines: [['purchase.quick_purchase_line', 'quick_purchase_id']] },
   'purchase.rfq': { get: 'purchase.rfq.view', lines: [['purchase.supplier_quote', 'rfq_id'], ['purchase.supplier_quote_line', 'supplier_quote_id', 'purchase.supplier_quote']] },
   'purchase.return_note': { get: 'purchase.return_note.view', lines: [['purchase.return_note_line', 'return_note_id']] },
   'purchase.landed_cost': { get: 'purchase.landed_cost.view', lines: [['purchase.landed_cost_allocation', 'landed_cost_id']] },
   'purchase.job_work_challan': { get: 'purchase.job_work_challan.view', lines: [['purchase.job_work_line', 'job_work_challan_id']] },
-  'fin.refund_voucher': { get: 'fin.refund_voucher.view', lines: [] },
   'purchase.freight_payment': { get: 'purchase.freight_payment.view', lines: [] },
   'purchase.stock_transfer': { get: ['purchase.stock_transfer.view', 'purchase.stock_transfer.create', 'purchase.stock_transfer.receive'], lines: [['purchase.stock_transfer_line', 'stock_transfer_id']] },
   'purchase.physical_count': { get: ['purchase.physical_count.view', 'purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], lines: [['purchase.physical_count_line', 'physical_count_id']] },
   'purchase.pick_list': { get: ['purchase.pick_list.view', 'purchase.pick_list.create', 'purchase.pick_list.edit', 'purchase.purchase_request.issue', 'sales.delivery.create'], lines: [['purchase.pick_list_line', 'pick_list_id']] },
-  'purchase.stock_lot': { get: ['purchase.stock_lot.view', 'purchase.stock_balance.view'], lines: [] },
-  'ops.bom': { get: 'ops.bom.view', lines: [['ops.bom_line', 'bom_id']] },
-  'fin.borrowing': { get: 'fin.borrowing.view', lines: [['fin.borrowing_txn', 'borrowing_id']] },
-  'fin.investment': { get: 'fin.investment.view', lines: [['fin.investment_txn', 'investment_id']] },
-  // screens whose get checks inside (no right of its own): the get's rule decides
-  'fin.expense_claim': { get: null, may: function (u, r) { return dtEclMay_(r, u); }, lines: [['fin.expense_claim_line', 'expense_claim_id']] },
-  'fin.budget': { get: null, may: function (u, r) { if (!dtBudOn_(u)) return false; var sc = dtBudScope_(u); return sc.all || (!!r.cost_centre_id && !!sc.ids[r.cost_centre_id]); }, lines: [['fin.budget_line', 'budget_id'], ['fin.budget_transfer', 'budget_id']] }
+  'purchase.stock_lot': { get: ['purchase.stock_lot.view', 'purchase.stock_balance.view'], lines: [] }
 };
 
 /** May this person open the record's screen (and so its history)? The DigiTrans account always may. */

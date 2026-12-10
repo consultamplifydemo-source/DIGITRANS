@@ -5,12 +5,11 @@
  * (setting msme.bank_rate), compounded with monthly rests; worked out here by days, a month counted as 30 days, payments
  * taking the principal first. Income-tax 43B(h): what is owed to them past that day at the year's end is deductible only when paid.
  * MSME-1 (half-yearly to the Registrar of Companies): what was owed to them for more than 45 days at the half-year's end.
- * Medium enterprises are left out of all three. Nothing is posted by itself: msme.book makes a draft journal for Accounts.
+ * Medium enterprises are left out of all three. Nothing is posted: the interest journal (msme.book) is made in the Finance app.
  */
 var MSME_ACTIONS = {
   'msme.report': { any: ['fin.open_item.view'], fn: function (p, u) { return apiMsmeReport_(p, u); } },
-  'msme.form1': { any: ['fin.open_item.view'], fn: function (p, u) { return apiMsmeForm1_(p, u); } },
-  'msme.book': { p: 'fin.voucher.create', fn: function (p, u) { return apiMsmeBook_(p, u); } }
+  'msme.form1': { any: ['fin.open_item.view'], fn: function (p, u) { return apiMsmeForm1_(p, u); } }
 };
 var MSME_SMALL_ = ['micro', 'small'];
 function dtMsmeParty_(partyId) { var pt = Store.get('mdm.party', partyId); return !!pt && MSME_SMALL_.indexOf(pt.msme_category) >= 0; }
@@ -32,7 +31,7 @@ function dtMsmeInterest_(amount, deadline, cuts, asOn, rate) {
 /** The micro and small suppliers' bills with what was set against them: [{oi, party, deadline, cuts}]. */
 function dtMsmeBills_(user, asOn) {
   var small = {}; Store.find('mdm.party', function (x) { return x.company_id === user.companyId && MSME_SMALL_.indexOf(x.msme_category) >= 0; }).forEach(function (x) { small[x.id] = x; });
-  var bills = Store.find('fin.open_item', function (o) { return o.side === 'payable' && (o.kind === 'bill' || o.kind === 'opening') && small[o.party_id] && dtDay_(o.document_date) <= asOn && !dtIsFx_(o); });
+  var bills = Store.find('fin.open_item', function (o) { return o.side === 'payable' && (o.kind === 'bill' || o.kind === 'opening') && small[o.party_id] && dtDay_(o.document_date) <= asOn; });
   var ids = {}; bills.forEach(function (o) { ids[o.id] = { oi: o, party: small[o.party_id], cuts: [] }; });
   Store.find('fin.allocation', function (a) { return ids[a.to_open_item_id] || ids[a.from_open_item_id]; }).forEach(function (a) {
     var b = ids[a.to_open_item_id] || ids[a.from_open_item_id]; b.cuts.push({ date: a.allocated_on || a.created_at, amount: Math.abs(dtNum_(a.amount)) + Math.abs(dtNum_(a.discount_amount)) });
@@ -73,15 +72,4 @@ function apiMsmeForm1_(p, user) {
   var q = function (s) { s = String(s == null ? '' : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   var csv = ['Supplier,PAN,Udyam number,Bill,Bill date,Amount due,Due from,Reason for delay'].concat(rows.map(function (r) { return [r.vendor, r.pan, r.udyam, r.billNo, r.billDate, r.amount, r.from, r.reason].map(q).join(','); })).join('\n');
   return { half: y + '-H' + h, from: dtYmd_(start), to: dtYmd_(end), asOn: dtYmd_(asOn), rows: rows, total: Ledger.r2(rows.reduce(function (s, r) { return s + r.amount; }, 0)), csv: csv, dueBy: h === 1 ? y + '-10-31' : (y + 1) + '-04-30' };
-}
-/** msme.book {asOn}: a draft journal for the interest worked out to the day and not booked before (Dr interest / Cr interest payable). */
-function apiMsmeBook_(p, user) {
-  var rep = apiMsmeReport_(p, user), L = function (k) { return Ledger.setting(user, k); };
-  var payable = L('ledger.msme_interest_payable'), booked = 0;
-  Store.find('fin.voucher', function (v) { return v.company_id === user.companyId && v.kind === 'journal' && v.status !== 'cancelled' && /^MSME interest/.test(v.narration || ''); }).forEach(function (v) {
-    Store.find('fin.voucher_line', function (l) { return l.voucher_id === v.id && !l.deleted_at && l.ledger_id === payable; }).forEach(function (l) { booked += dtNum_(l.credit) - dtNum_(l.debit); });
-  });
-  var add = Ledger.r2(rep.totalInterest - booked);
-  if (add < 0.01) throw new DtError('invalid', 'Nothing new to book: the interest to ' + rep.asOn + ' is booked already');
-  return apiVoucherSave_({ kind: 'journal', voucher_date: rep.asOn, narration: 'MSME interest to ' + rep.asOn + ' (section 16, not deductible)', lines: [{ ledger_id: L('ledger.msme_interest'), debit: add }, { ledger_id: payable, credit: add }] }, user);
 }

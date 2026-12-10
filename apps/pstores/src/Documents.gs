@@ -14,22 +14,6 @@ var PDF_ACTIONS = {
 };
 /** t: table; no, date, party, total: its columns (or functions of the row); right: to see it; sendable(row): '' or why it cannot go out yet. */
 var PDF_KINDS_ = {
-  quotation: { t: 'sales.quotation', title: 'Quotation', no: function (r) { return dtQuoteNo_(r); }, date: 'quote_date', party: 'customer_party_id', total: 'total_value', right: 'sales.quotation.view',
-    sendable: function (r) { return QUOTE_LIVE_.indexOf(r.status) < 0 ? 'This quotation is not ready to send' : dtDay_(r.valid_until) < dtDay_() ? 'It was valid until ' + dtYmd_(r.valid_until) + '. Make a revision' : ''; } },
-  sales_order: { t: 'sales.sales_order', title: 'Order confirmation', no: 'so_no', date: 'order_date', party: 'customer_party_id', total: 'total_value', right: 'sales.sales_order.view',
-    sendable: function (r) { return ['draft', 'cancelled', 'awaiting_approval', 'credit_hold', 'rejected'].indexOf(r.status) >= 0 ? 'Only a confirmed order goes out' : ''; } },
-  proforma: { t: 'sales.sales_order', title: 'Proforma invoice', no: 'so_no', date: 'order_date', party: 'customer_party_id', total: 'total_value', right: 'sales.sales_order.view', hide: true,
-    sendable: function (r) { return r.status === 'cancelled' ? 'This order was cancelled' : ''; } },
-  delivery_challan: { t: 'sales.delivery', title: 'Delivery challan', no: 'delivery_no', date: 'dispatched_at', party: function (r) { return (Store.get('sales.sales_order', r.sales_order_id) || {}).customer_party_id; }, right: 'sales.delivery.view',
-    sendable: function (r) { return r.status === 'cancelled' ? 'This delivery was cancelled' : ''; } },
-  tax_invoice: { t: 'sales.invoice', title: 'Tax invoice', no: 'invoice_no', date: 'invoice_date', party: 'customer_party_id', total: 'grand_total', right: 'sales.invoice.view',
-    sendable: function (r) { return r.status === 'cancelled' ? 'This bill was cancelled' : ''; } },
-  credit_note: { t: 'sales.credit_note', title: 'Credit note', no: 'credit_no', date: 'credit_date', party: 'customer_party_id', total: 'total_value', right: 'sales.credit_note.view',
-    sendable: function (r) { return r.status !== 'posted' ? 'Only a posted credit note goes out' : ''; } },
-  receipt: { t: 'fin.receipt', title: 'Receipt', no: 'receipt_no', date: 'receipt_date', party: 'party_id', total: 'amount', right: 'fin.receipt.view',
-    sendable: function (r) { return r.status === 'cancelled' || r.status === 'bounced' ? 'This receipt was ' + r.status : ''; } },
-  refund_voucher: { t: 'fin.refund_voucher', title: 'Refund voucher', no: 'refund_no', date: 'refund_date', party: 'party_id', total: 'amount', right: 'fin.refund_voucher.view',
-    sendable: function (r) { return r.status === 'cancelled' ? 'This refund was cancelled' : ''; } },
   statement: { t: 'mdm.party', title: 'Statement of account', no: function () { return ''; }, right: 'fin.open_item.view', hide: true, sendable: function () { return ''; } },
   purchase_order: { t: 'purchase.purchase_order', title: 'Purchase order', no: 'po_no', date: 'po_date', party: 'vendor_party_id', total: 'total_value', right: 'purchase.purchase_order.view',
     sendable: function (r) { return ['approved', 'part_received', 'received', 'closed'].indexOf(r.status) < 0 ? 'Only an approved order goes to the vendor' : ''; } },
@@ -44,9 +28,7 @@ var PDF_KINDS_ = {
   job_work_challan: { t: 'purchase.job_work_challan', title: 'Job work challan', no: 'challan_no', date: 'challan_date', party: 'job_worker_party_id', right: 'purchase.job_work_challan.view',
     sendable: function (r) { return r.status === 'cancelled' ? 'This challan was cancelled' : ''; } },
   transfer_challan: { t: 'purchase.stock_transfer', title: 'Delivery challan', no: 'transfer_no', date: 'transfer_date', total: 'total_value', right: ['purchase.stock_transfer.view', 'purchase.stock_transfer.create', 'purchase.stock_transfer.receive'],
-    sendable: function (r) { return r.status === 'cancelled' ? 'This transfer was cancelled' : ''; } },
-  service_job: { t: 'ops.service_job', title: 'Job card', no: 'job_no', date: 'received_on', party: 'party_id', total: 'estimate', right: 'ops.service_job.view',
-    sendable: function (r) { return r.status === 'cancelled' ? 'This job was cancelled' : ''; } }
+    sendable: function (r) { return r.status === 'cancelled' ? 'This transfer was cancelled' : ''; } }
 };
 var PDF_HOW_ = ['whatsapp', 'by_hand', 'printed'];
 
@@ -112,81 +94,6 @@ function dtPdfModel_(p, user) {
   return m;
 }
 var PDF_BUILD_ = {
-  quotation: function (p, user, k) {
-    var q = dtPdfRow_(k, p, user), d = apiQuoteGet_({ id: q.id, noLookups: true }, user).quote, intra = d.intra;
-    return { row: q, no: d.no, date: d.date, seller: dtPdfCo_(q.company_id, q.branch_id), partyId: q.customer_party_id || '', to: { label: 'To', name: d.to.name, address: d.to.address, gstin: d.to.gstin, extra: d.to.contact || '' },
-      meta: [['Valid until', dtPdfDate_(d.valid)], ['Prices', d.taxInclusive ? 'Tax included' : 'Before tax']].concat(d.currency ? [['Currency', d.currency + ' at ' + d.fxRate + ' a ' + d.currency]] : []),   // Drop 19.6
-      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Discount %', 'r'], ['Rate', 'r'], ['Taxable', 'r'], ['GST %', 'r'], ['Amount', 'r']].concat(d.currency ? [['Amount ' + d.currency, 'r']] : []),
-      rows: d.lines.map(function (l, i) { return [i + 1, l.item + (l.note ? '\n' + l.note : '') + (l.optional ? '\nOptional: not in the total' : ''), l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.list_rate), l.manual_discount_pct ? String(l.manual_discount_pct) : '', dtPdfN_(l.net_rate), dtPdfN_(l.taxable), l.gst, dtPdfN_(dtR2_(l.taxable + l.tax))].concat(d.currency ? [l.fx_amount == null ? '' : dtPdfN_(l.fx_amount)] : []); }),
-      totals: [['Taxable value', d.taxable]].concat(dtPdfTaxRows_(d.tax, intra)).concat([['Total', d.total, true]]).concat(d.currency ? [['Total in ' + d.currency + ' (with tax at the rate)', d.fxTotal, true]] : []), words: d.words,
-      notes: d.terms ? [['Terms', d.terms]] : [], sign: true, sendTo: d.to };
-  },
-  sales_order: function (p, user, k) { return dtPdfOrder_(p, user, k, false); },
-  proforma: function (p, user, k) { return dtPdfOrder_(p, user, k, true); },
-  delivery_challan: function (p, user, k) {
-    var dl = dtPdfRow_(k, p, user), o = Store.get('sales.sales_order', dl.sales_order_id) || {}, cust = dtPdfParty_(o.customer_party_id), seller = dtPdfCo_(dl.company_id, dl.branch_id);
-    var ship = o.shipping_address_id ? Store.get('mdm.party_address', o.shipping_address_id) : null, rows = [], total = 0;
-    Store.find('sales.delivery_line', function (x) { return x.delivery_id === dl.id; }).forEach(function (x, i) {
-      var sl = Store.get('sales.so_line', x.so_line_id) || {}, it = dtPdfItem_(x.item_id), lot = x.lot_id ? Store.get('purchase.stock_lot', x.lot_id) : null, val = dtR2_(dtNum_(x.qty) * dtNum_(sl.net_rate));
-      total += val; rows.push([i + 1, (it.name || '') + (lot ? (Stock.serial(Store.get('mdm.item', x.item_id) || {}) ? '\nS/N ' : '\nBatch ') + lot.lot_no + (lot.expiry_date ? ', expiry ' + dtPdfDate_(lot.expiry_date) : '') : ''), it.hsn_sac || '', dtPdfQty_(x.qty, sl.uom_code || it.base_uom), dtPdfN_(sl.net_rate), dtPdfN_(val)]);
-    });
-    var tr = dl.transporter_party_id ? dtPdfParty_(dl.transporter_party_id).name : '';
-    return { row: dl, no: dl.delivery_no, date: dl.dispatched_at, seller: seller, partyId: o.customer_party_id, to: { label: 'Customer', name: cust.name, address: cust.address, gstin: cust.gstin }, ship: ship ? { label: 'Deliver to', address: dtPdfAddrText_(ship) } : null,
-      meta: [['Order', o.so_no || ''], ['Customer order', o.customer_po_no || ''], ['Vehicle', dl.vehicle_no || ''], ['Transporter', tr], ['LR no.', dl.lr_no || ''], ['E-way bill', dl.eway_bill_no || '']],
-      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['Rate', 'r'], ['Value', 'r']], rows: rows, totals: [['Value before tax', dtR2_(total), true]],
-      notes: [['', 'Goods sent against the order above. The tax invoice follows.']], sign: true, receivedBy: true };
-  },
-  tax_invoice: function (p, user, k) {
-    var inv = dtPdfRow_(k, p, user), b = apiInvoiceGet_({ id: inv.id }, user), intra = !b.lines.some(function (l) { return l.igst; });
-    var title = b.type === 'export' ? 'Export invoice' : b.type === 'bill_of_supply' ? 'Bill of supply' : 'Tax invoice', seller = dtPdfCo_(inv.company_id, inv.branch_id);
-    var tcols = intra ? [['CGST', 'cgst'], ['SGST', 'sgst']] : [['IGST', 'igst']], notes = [];
-    if (b.type === 'export') notes.push(['', b.lut ? 'Supply meant for export under LUT without payment of IGST' : 'Supply meant for export with payment of IGST']);
-    if (b.irn) notes.push(['E-invoice', 'IRN ' + b.irn + (b.ackNo ? '\nAck. no. ' + b.ackNo + (b.ackDate ? ' of ' + dtPdfDate_(b.ackDate) : '') : '')]);
-    if (b.fx) notes.push(['Currency', b.fx.cur + ' ' + dtPdfN_(b.fx.total) + ' at ' + b.fx.rate + ' a ' + b.fx.cur]);
-    var terms = dtPdfSet_(user, 'pdf.terms_sales'); if (terms) notes.push(['Terms', terms]);
-    var copies = dtSetting_(user, 'pdf.invoice_copies', 'original') === 'three' && b.type !== 'bill_of_supply' ? ['Original for recipient', 'Duplicate for transporter', 'Triplicate for supplier'] : ['Original for recipient'];
-    return { row: inv, title: title, no: b.no, date: b.date, seller: seller, partyId: inv.customer_party_id, copies: copies,
-      to: { label: 'Bill to', name: b.buyer.name, address: b.buyer.address + (b.buyer.state ? ', ' + b.buyer.state : ''), gstin: b.buyer.gstin }, ship: b.buyer.shipTo && b.buyer.shipTo !== b.buyer.address ? { label: 'Ship to', address: b.buyer.shipTo } : null,
-      meta: [['Order', b.orderNo || ''], ['Place of supply', b.pos + (b.posName ? ' · ' + b.posName : '')], ['Due by', b.dueDate ? dtPdfDate_(b.dueDate) : ''], ['E-way bill', b.ewayNo || ''], ['Reverse charge', 'No']],
-      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['Rate', 'r'], ['Discount', 'r'], ['Taxable', 'r'], ['GST %', 'r']],
-      rows: b.lines.map(function (l) { return [l.n, l.item + (l.serials && l.serials.length ? '\nS/N ' + l.serials.join(', ') : ''), l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.rate), l.discount ? dtPdfN_(l.discount) : '', dtPdfN_(l.taxable), l.gst]; }),
-      tax: { cols: [['HSN/SAC', 'l'], ['Taxable', 'r']].concat(tcols.map(function (c) { return [c[0], 'r']; })), rows: b.taxSummary.map(function (t) { return [t.hsn + ' @ ' + t.rate + '%', dtPdfN_(t.taxable)].concat(tcols.map(function (c) { return dtPdfN_(t[c[1]]); })); }) },
-      totals: [['Taxable value', b.taxable]].concat(dtPdfTaxRows_(b.tax, intra)).concat(b.tcs ? [['TCS', b.tcs]] : []).concat(b.roundOff ? [['Round off', b.roundOff]] : []).concat([['Total', b.total, true]]),
-      words: b.words, notes: notes, bank: dtPdfBank_(user), sign: true };
-  },
-  credit_note: function (p, user, k) {
-    var cn = dtPdfRow_(k, p, user), c = apiCreditGet_({ id: cn.id }, user), intra = dtPdfCo_(cn.company_id, cn.branch_id).stateCode === String(cn.place_of_supply || '');
-    return { row: cn, no: c.no, date: c.date, seller: dtPdfCo_(cn.company_id, cn.branch_id), partyId: cn.customer_party_id, to: { label: 'To', name: c.buyer.name, address: c.buyer.addr, gstin: c.buyer.gstin },
-      meta: [['Against bill', c.bill + (c.billDate ? ' of ' + dtPdfDate_(c.billDate) : '')], ['Reason', dtWords_(c.kind)], ['GST reduced', c.reduceGst ? 'Yes' : 'No']],
-      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['Rate', 'r'], ['Taxable', 'r'], ['GST %', 'r'], ['GST', 'r']],
-      rows: c.lines.map(function (l, i) { return [i + 1, l.item, l.hsn, dtPdfQty_(l.qty), dtPdfN_(l.rate), dtPdfN_(l.taxable), l.gst, dtPdfN_(l.tax)]; }),
-      totals: [['Taxable value', c.taxable]].concat(c.tax ? dtPdfTaxRows_(c.tax, intra) : []).concat([['Total', c.total, true]]), words: dtRupeesInWords_(c.total),
-      notes: c.note ? [['Note', c.note]] : [], sign: true };
-  },
-  receipt: function (p, user, k) {
-    var r = dtPdfRow_(k, p, user), seller = dtPdfCo_(r.company_id, r.branch_id), pt = dtPdfParty_(r.party_id), meta = [['Paid by', dtWords_(r.mode)], ['Reference', r.instrument_no || '']];
-    if (dtBool_(r.is_advance) && dtNum_(r.advance_tax)) {
-      var v = apiReceiptVoucher_({ id: r.id }, user), intra = !v.igst;
-      return { row: r, title: 'Receipt voucher', no: v.no, date: v.date, seller: seller, partyId: r.party_id, to: { label: 'Received from', name: v.buyer.name, address: v.buyer.addr, gstin: v.buyer.gstin },
-        meta: meta.concat([['Place of supply', v.pos + (v.posName ? ' · ' + v.posName : '')]]), cols: [['', 'l'], ['Amount', 'r']],
-        rows: [['Advance for services, before tax', dtPdfN_(v.taxable)]].concat(intra ? [['CGST', dtPdfN_(v.cgst)], ['SGST', dtPdfN_(v.sgst)]] : [['IGST', dtPdfN_(v.igst)]]),
-        totals: [['Received', v.amount, true]], words: v.words, notes: [['', 'Receipt voucher for an advance, under section 31(3)(d) of the CGST Act.']], sign: true };
-    }
-    var oi = Store.find('fin.open_item', function (x) { return x.party_id === r.party_id && x.kind === 'receipt' && x.document_no === r.receipt_no; })[0], rows = [];
-    if (oi) Store.find('fin.allocation', function (a) { return a.from_open_item_id === oi.id; }).forEach(function (a) { var b = Store.get('fin.open_item', a.to_open_item_id) || {}; rows.push([b.document_no || '', dtPdfDate_(b.document_date), dtPdfN_(a.amount)]); });
-    var tds = dtNum_(r.tds_deducted), total = dtR2_(dtNum_(r.amount) + tds), left = oi ? Math.max(0, -dtNum_(oi.balance)) : 0;
-    return { row: r, no: r.receipt_no, date: r.receipt_date, seller: seller, partyId: r.party_id, to: { label: 'Received from', name: pt.name, address: pt.address, gstin: pt.gstin }, meta: meta,
-      cols: [['Against', 'l'], ['Dated', 'l'], ['Amount', 'r']], rows: rows.length ? rows : [[dtBool_(r.is_advance) ? 'Advance' : 'On account', '', dtPdfN_(r.amount)]],
-      totals: [['Received', r.amount, true]].concat(tds ? [['TDS kept back by you', tds], ['Settled', total]] : []).concat(left > 0.005 && rows.length ? [['Kept on account', left]] : []),
-      words: dtRupeesInWords_(dtNum_(r.amount)), notes: [['', 'Thank you. A cheque is counted when the bank pays it.']], sign: true };
-  },
-  refund_voucher: function (p, user, k) {
-    var rv = dtPdfRow_(k, p, user), v = apiRefundGet_({ id: rv.id }, user), rows = [['Refund of ' + (v.advance ? 'the advance ' : 'receipt ') + v.receiptNo + (v.receiptDate ? ' of ' + dtPdfDate_(v.receiptDate) : ''), dtPdfN_(v.taxable || v.amount)]];
-    if (v.tax) rows = rows.concat(v.igst ? [['IGST', dtPdfN_(v.igst)]] : [['CGST', dtPdfN_(v.cgst)], ['SGST', dtPdfN_(v.sgst)]]);
-    return { row: rv, no: v.no, date: v.date, seller: dtPdfCo_(rv.company_id, rv.branch_id), partyId: rv.party_id, to: { label: 'Paid to', name: v.buyer.name, address: v.buyer.addr, gstin: v.buyer.gstin },
-      meta: [['Paid by', dtWords_(v.mode)], ['Reference', v.instrument || ''], ['Reason', v.reason || '']], cols: [['', 'l'], ['Amount', 'r']], rows: rows,
-      totals: [['Refunded', v.amount, true]], words: v.words, sign: true };
-  },
   statement: function (p, user) {
     var s = apiStatementParty_({ partyId: p.partyId || p.id, side: p.side, from: p.from, to: p.to }, user), pt = dtPdfParty_(s.party.id), rec = s.side === 'receivable';
     var rows = [['', 'Opening balance', '', '', '', dtPdfN_(s.opening)]].concat(s.lines.map(function (l) { return [dtPdfDate_(l.date), l.document + (l.narration ? '\n' + l.narration : ''), dtWords_(l.kind), l.debit ? dtPdfN_(l.debit) : '', l.credit ? dtPdfN_(l.credit) : '', dtPdfN_(l.balance)]; }));
@@ -266,34 +173,8 @@ var PDF_BUILD_ = {
       meta: [['From', d.from || ''], ['Vehicle', d.vehicle || ''], ['E-way bill', d.eway || ''], ['Reason', d.reason || '']],
       cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['Rate', 'r'], ['Value', 'r']], rows: rows, totals: [['Value', d.value, true]],
       notes: out ? [['', 'Goods moved between branches of the same company, not a sale.' + (d.crossGstin ? ' Another GSTIN: a tax invoice is needed.' : '')]] : [], sign: true, receivedBy: out };
-  },
-  service_job: function (p, user, k) {
-    var sj = dtPdfRow_(k, p, user), j = apiJobCard_({ id: sj.id }, user).job, rows = (j.parts || []).map(function (x, i) { return [i + 1, x.item + (x.free ? '\nFree under warranty' : ''), dtPdfQty_(x.qty, x.uom), x.free ? '' : dtPdfN_(x.rate), x.free ? '' : dtPdfN_(x.amount)]; });
-    var notes = [['What it is', j.thing + (j.serial ? ', serial ' + j.serial : '')], ['The fault', j.fault || '']];
-    if (j.came_with) notes.push(['Came with', j.came_with]); if (j.finding) notes.push(['What we found', j.finding]); if (j.done_text) notes.push(['Work done', j.done_text]);
-    notes.push(['Warranty', dtWords_(j.warranty) + (j.warrantyNote ? ': ' + j.warrantyNote : '')]);
-    if (j.okBy) notes.push(['Estimate agreed by', j.okBy + (j.okOn ? ' on ' + dtPdfDate_(j.okOn) : '')]);
-    if (j.gotBy) notes.push(['Handed over to', j.gotBy]);
-    return { row: sj, no: j.no, date: j.receivedOn, seller: dtPdfCo_(sj.company_id, sj.branch_id), partyId: j.partyId, to: { label: 'Customer', name: j.party, address: j.address || '', extra: j.phone || '' },
-      meta: [['Kind', dtWords_(j.kind)], ['Promised by', j.promised ? dtPdfDate_(j.promised) : ''], ['Visit', j.visit ? dtPdfDate_(j.visit) + (j.visitTime ? ' ' + j.visitTime : '') : ''], ['Status', dtWords_(j.status)]],
-      notes: notes, cols: rows.length ? [['#', 'c'], ['Part or work', 'l'], ['Quantity', 'r'], ['Rate', 'r'], ['Amount', 'r']] : null, rows: rows,
-      totals: (j.estimate ? [['Estimate', j.estimate]] : []).concat(rows.length ? [['Charged parts and work, before tax', j.total, true]] : []), notesFirst: true, sign: true, receivedBy: true };
   }
 };
-function dtPdfOrder_(p, user, k, proforma) {
-  var so = dtPdfRow_(k, p, user), o = apiOrderGet_({ id: so.id }, user).order, seller = dtPdfCo_(so.company_id, so.branch_id), cust = dtPdfParty_(so.customer_party_id);
-  var ship = so.shipping_address_id ? Store.get('mdm.party_address', so.shipping_address_id) : null, pos = ship && ship.state_code ? String(ship.state_code) : String(cust.stateCode || ''), intra = !pos || pos === seller.stateCode;
-  var term = so.payment_term_id ? (Store.get('mdm.payment_term', so.payment_term_id) || {}).name : '', notes = [];
-  if (o.currency) notes.push(['Currency', o.currency + ' ' + dtPdfN_(o.fxTotal) + ' at ' + o.fxRate + ' a ' + o.currency]);
-  var terms = dtPdfSet_(user, 'pdf.terms_sales'); if (terms) notes.push(['Terms', terms]);
-  if (proforma) notes.push(['', 'This is a proforma invoice, not a tax invoice. The tax invoice is made when the goods are sent.']);
-  return { row: so, title: proforma ? 'Proforma invoice' : 'Order confirmation', no: o.no, date: o.date, seller: seller, partyId: so.customer_party_id,
-    to: { label: proforma ? 'Bill to' : 'Customer', name: cust.name, address: cust.address, gstin: cust.gstin }, ship: ship ? { label: 'Ship to', address: dtPdfAddrText_(ship) } : null,
-    meta: [['Your order', o.po ? o.po + (so.customer_po_date ? ' of ' + dtPdfDate_(so.customer_po_date) : '') : ''], ['Payment', term || ''], ['Prices', o.taxInclusive ? 'Tax included' : 'Before tax']],
-    cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Discount %', 'r'], ['Rate', 'r'], ['GST %', 'r'], ['Amount', 'r']],
-    rows: o.lines.map(function (l, i) { var it = dtPdfItem_(l.item_id); return [i + 1, l.item + (l.promised_date ? '\nBy ' + dtPdfDate_(l.promised_date) : ''), it.hsn_sac || '', dtPdfQty_(l.qty, l.uom), dtPdfN_(l.list_rate), l.manual_discount_pct ? String(l.manual_discount_pct) : '', dtPdfN_(l.net_rate), l.gst, dtPdfN_(l.line_amount)]; }),
-    totals: [['Taxable value', o.taxable]].concat(dtPdfTaxRows_(o.tax, intra)).concat([['Total', o.total, true]]), words: dtRupeesInWords_(o.total), notes: notes, bank: dtPdfBank_(user), sign: true };
-}
 
 /* ---------------------------------------------------------------- drawing */
 function dtPdfHtml_(m) {
@@ -345,9 +226,8 @@ function dtPdfBlob_(m) { var b = Utilities.newBlob(dtPdfHtml_(m), 'text/html', m
 
 /* ---------------------------------------------------------------- actions */
 /** Drop 17.4: which contact people a document goes to first, by their purpose. */
-var PDF_PURPOSE_ = { tax_invoice: 'accounts', credit_note: 'accounts', receipt: 'accounts', refund_voucher: 'accounts', statement: 'accounts', payment_advice: 'accounts', debit_note: 'accounts',
-  purchase_order: 'purchase', rfq: 'purchase', return_note: 'purchase', job_work_challan: 'purchase',
-  quotation: 'sales', sales_order: 'sales', proforma: 'sales', delivery_challan: 'dispatch', transfer_challan: 'dispatch' };
+var PDF_PURPOSE_ = { statement: 'accounts', payment_advice: 'accounts', debit_note: 'accounts',
+  purchase_order: 'purchase', rfq: 'purchase', return_note: 'purchase', job_work_challan: 'purchase', transfer_challan: 'dispatch' };
 /**
  * The e-mail addresses of a party: main first, then the others, then its contact people's (with their purpose and designation).
  * pick: ticked in advance: the contact people whose purpose fits the document (kind), else the party's main address.
@@ -442,14 +322,8 @@ function apiPdfMark_(p, user) {
   });
   return { history: dtPdfSent_(p.kind, r.id) };
 }
-/** What going out means for the document itself: a quotation becomes sent, a purchase order dispatched. */
+/** What going out means for the document itself: a purchase order is dispatched. */
 function dtPdfAfter_(tx, user, kind, r, how) {
-  if (kind === 'quotation' && r.status === 'approved') {
-    tx.update('sales.quotation', r.id, { status: 'quote_sent', sent_on: dtDay_(), sent_how: how === 'email' ? 'email' : how === 'whatsapp' ? 'whatsapp' : 'print' });
-    tx.log('sales.quotation', r.id, 'dispatch', dtQuoteNo_(r) + ' · ' + how);
-    var l = r.lead_id ? Store.get('sales.lead', r.lead_id) : null;
-    if (l && ['new', 'contacted', 'qualified'].indexOf(l.stage) >= 0) dtCrmSetStage_(tx, user, l, 'quoted');
-  }
   if (kind === 'purchase_order' && !r.sent_at) {
     tx.update('purchase.purchase_order', r.id, { sent_at: new Date(), sent_method: how === 'email' ? 'email' : how === 'whatsapp' ? 'whatsapp' : 'hand' });
     tx.log('purchase.purchase_order', r.id, 'dispatch', how);

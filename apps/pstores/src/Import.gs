@@ -26,8 +26,6 @@ var PARTY_DB_ = { name: 'name', legal_name: 'legal_name', party_type: 'party_typ
   contact2_name: 'mdm.party_contact.name', contact2_designation: 'mdm.party_contact.designation', contact2_deals_with: 'mdm.party_contact.purpose', contact2_mobile: 'mdm.party_contact_point.value', contact2_email: 'mdm.party_contact_point.value',
   bank_holder: 'mdm.party_bank_account.holder_name', bank_account: 'mdm.party_bank_account.account_no', bank_ifsc: 'mdm.party_bank_account.ifsc', bank_name: 'mdm.party_bank_account.bank_name' };
 var IMPORT_DB_ = {
-  customers: ['mdm.party', Object.assign({}, PARTY_DB_, { segment: 'mdm.customer.segment', salesperson: 'mdm.customer.salesperson_employee_id~', agent: 'mdm.customer.agent_party_id~', price_list: 'mdm.customer.price_list_id~',
-    min_shelf_life_pct: 'mdm.customer.min_shelf_life_pct', payment_terms: 'mdm.customer.payment_term_id~', credit_limit: 'mdm.customer.credit_limit', shared_credit_limit: 'mdm.customer.credit_group_id~' })],
   vendors: ['mdm.party', Object.assign({}, PARTY_DB_, { vendor_category: 'mdm.vendor.vendor_category', payment_terms: 'mdm.vendor.payment_term_id~', tds_code: 'mdm.vendor.tds_tax_code_id~',
     tds_lower_rate: 'mdm.vendor.tds_lower_rate', tds_lower_cert_no: 'mdm.vendor.tds_lower_cert_no', tds_lower_valid_to: 'mdm.vendor.tds_lower_valid_to' })],
   items: ['mdm.item', { name: 'name', kind: 'kind', item_type: 'item_type', category: 'item_category_id~', hsn_sac: 'hsn_sac', gst_rate: 'tax_code_id~', base_uom: 'base_uom~', rate: 'mdm.price_list_item.rate', mrp: 'mdm.price_list_item.mrp', floor_price: 'floor_price',
@@ -42,23 +40,12 @@ var IMPORT_DB_ = {
     rh_min_pct: 'rh_min_pct', rh_max_pct: 'rh_max_pct', capacity: 'capacity', capacity_uom: 'capacity_uom~', note: 'note' }],
   branches: ['mdm.branch', { name: 'name', branch_type: 'branch_type', gstin: 'gstin', address_line1: 'address_line1', address_line2: 'address_line2', city: 'city', state: 'state_code~', pin_code: 'pin_code', phone: 'phone', email: 'email', opened_on: 'opened_on' }],
   opening_stock: ['purchase.stock_ledger', { item: 'item_id~', location: 'location_id~', qty: 'qty_in', unit_cost: 'unit_cost', batch_no: 'purchase.stock_lot.lot_no', mfg_date: 'purchase.stock_lot.mfg_date', expiry_date: 'purchase.stock_lot.expiry_date' }],
-  opening_dues: ['fin.open_item', { party: 'party_id~', side: 'side', document_no: 'document_no', document_date: 'document_date', due_date: 'due_date', amount: 'fx_amount', currency: 'currency_code~', rate: 'fx_rate' }],
-  fixed_assets: ['mdm.asset', { name: 'name', 'class': 'asset_class_id~', put: 'put_to_use_on', acquired: 'acquired_on', cost: 'fin.asset_txn.amount', dep: 'opening_dep', life: 'life_months', serial: 'serial_no', place: 'place', bill: 'bill_ref',
-    method: 'method', residual: 'residual_value', it_block: 'it_block_id~', department: 'department_code~', custodian: 'custodian_employee_id~', vendor: 'vendor_party_id~', warranty_until: 'warranty_until' }],
+  opening_dues: ['fin.open_item', { party: 'party_id~', side: 'side', document_no: 'document_no', document_date: 'document_date', due_date: 'due_date', amount: 'amount' }],
   checklists: ['mdm.item_checklist', { checklist: 'name', event: 'kind', applies_to: 'scope', applies_to_name: 'item_id~', required: 'required', effective_from: 'effective_from', parameter: 'mdm.item_check_param.parameter', value_kind: 'mdm.item_check_param.value_kind',
     mandatory: 'mdm.item_check_param.mandatory', min: 'mdm.item_check_param.min_value', max: 'mdm.item_check_param.max_value', good_min: 'mdm.item_check_param.good_min', good_max: 'mdm.item_check_param.good_max', target: 'mdm.item_check_param.target',
     sample_size: 'mdm.item_check_param.sample_size', unit: 'mdm.item_check_param.unit', method: 'mdm.item_check_param.method', evidence: 'mdm.item_check_param.evidence' }],
-  leads: ['sales.lead', { name: 'name', contact: 'contact_person', phone: 'phone', email: 'email', country: 'country_code~', city: 'city', state: 'state_code~', source: 'source', interest: 'interest', value: 'expected_value', priority: 'priority', follow_up: 'sales.crm_activity.due_on', looked_after_by: 'owner_user_id~' }],
   open_orders: ['purchase.purchase_order', { order: 'quotes_note', vendor: 'vendor_party_id~', order_date: 'po_date', expected: 'expected_date', item: 'purchase.po_line.item_id~', qty: 'purchase.po_line.qty', received: 'purchase.po_line.received_qty', rate: 'purchase.po_line.rate', discount_pct: 'purchase.po_line.discount_pct' }],   // Drop 19.87
-  vendor_items: ['mdm.vendor_item', { vendor: 'vendor_party_id~', item: 'item_id~', preference: 'preference', lead_days: 'lead_time_days', min_order: 'min_order_qty' }],
-  designations: ['mdm.designation', { title: 'title', code: 'code', department: 'department_code~', level: 'authority_level', grade: 'grade_level', reports_to: 'reports_to_designation_id~', department_head: 'is_department_head', role: 'default_role_id~',
-    band_min: 'salary_band_min', band_max: 'salary_band_max' }],
-  work_sites: ['mdm.work_site', { name: 'name', code: 'code', kind: 'site_kind', address_line1: 'address_line1', address_line2: 'address_line2', city: 'city', state: 'state_code~', pin_code: 'pin_code', latitude: 'latitude', longitude: 'longitude', radius: 'radius_m' }],
-  positions: ['mdm.position', { designation: 'designation_id~', title: 'title', reports_to: 'reports_to_position_id~', headcount: 'headcount', work_site: 'work_site_id~', covered_by: 'held_by_position_id~' }],
-  employees: ['mdm.employee', { employee_code: 'employee_code', first_name: 'first_name', middle_name: 'middle_name', last_name: 'last_name', other_names: 'other_names', position: 'position_id~', work_site: 'work_site_id~', employment_type: 'employment_type',
-    join_date: 'join_date', fixed_term_end: 'fixed_term_end_date', mobile: 'phone', work_email: 'work_email', gender: 'gender', date_of_birth: 'date_of_birth', pan: 'pan', aadhaar: 'aadhaar', bank_account: 'bank_account_no', ifsc: 'bank_ifsc', uan: 'uan', esic: 'esic_no',
-    probation_days: 'probation_days', attendance_mode: 'attendance_mode', work_rule: 'work_rule_id~', shift: 'shift_id~', weekly_off: 'weekly_off', other_sites: 'assigned_site_ids~', wfh_eligible: 'wfh_eligible', wfh_monthly_cap: 'wfh_monthly_cap', notice_days: 'notice_period_days', blood_group: 'blood_group~', marital_status: 'marital_status', personal_email: 'personal_email',
-    address_line1: 'address_line1', address_line2: 'address_line2', city: 'city', state: 'state_code~', pin_code: 'pin_code', emergency_name: 'emergency_name', emergency_relation: 'emergency_relation', emergency_phone: 'emergency_phone' }]
+  vendor_items: ['mdm.vendor_item', { vendor: 'vendor_party_id~', item: 'item_id~', preference: 'preference', lead_days: 'lead_time_days', min_order: 'min_order_qty' }]
 };
 /** The database column of a template column: {full: 'schema.table.column', lookup: bool, col: dictionary column or null}. */
 function dtImportDb_(kind, key) {
@@ -127,11 +114,6 @@ function dtImportSpec_(user) {
     ['state', 'State', false, L.states, 'Needed in India: code or name, e.g. 32 or Kerala'], ['region', 'State or region outside India', false, null, ''],
     ['pin_code', 'PIN code', false, null, 'Needed in India: 6 digits; elsewhere the postal code']];
   return {
-    customers: { perm: 'mdm.customer.create', label: 'Customers', cols: party.concat([['segment', 'Segment', true, ch('mdm.customer', 'segment'), ''], ['salesperson', 'Salesperson', false, null, 'Employee ID or name'],
-      ['agent', 'Agent', false, L.agents, 'A vendor who brought the customer and earns commission'], ['price_list', 'Price list', false, L.plists, 'Blank = Standard'],
-      ['min_shelf_life_pct', 'Least shelf life left (%)', false, null, 'Batches with less are not delivered to them (module EXP)']], people, bank,
-      [['payment_terms', 'Payment terms', false, L.terms, 'Accounts only; blank = immediate'], ['credit_limit', 'Credit limit', false, null, 'Accounts only; 0 = cash'], ['shared_credit_limit', 'Shared credit limit', false, L.groups, 'Accounts only; one already set up under Parties']]),
-      example: { name: 'Sharma Traders', party_type: 'proprietorship', business_category: L.bcats[0] || '', gstin: '32ABCPS1234F1Z6', mobile: '9847012345', address_line1: 'MG Road 12', city: 'Kochi', state: '32', pin_code: '682016', segment: 'wholesaler' } },
     vendors: { perm: 'mdm.vendor.create', label: 'Vendors', cols: party.concat([['vendor_category', 'Vendor category', true, ch('mdm.vendor', 'vendor_category'), '']], people, bank,
       [['payment_terms', 'Payment terms', false, L.terms, 'Accounts only; blank = immediate'], ['tds_code', 'TDS', false, L.tds, 'Accounts only; blank = no TDS'],
       ['tds_lower_rate', 'Lower TDS rate (%)', false, null, 'Accounts only: from a lower-deduction certificate (s.197)'], ['tds_lower_cert_no', 'Certificate number', false, null, 'Accounts only'],
@@ -178,19 +160,9 @@ function dtImportSpec_(user) {
       ['qty', 'Quantity', true, null, 'In the stock unit; for an item kept by batch, the quantity of this batch'], ['unit_cost', 'Cost per unit', true, null, 'Before GST'],
       ['batch_no', 'Batch', false, null, 'Needed for an item kept by batch: one row a batch'], ['mfg_date', 'Made on', false, null, 'dd-mm-yyyy'], ['expiry_date', 'Expires on', false, null, 'dd-mm-yyyy; blank = made on + shelf life']],
       example: { item: 'Steel bolt M8', qty: '500', unit_cost: '7.5' } },
-    opening_dues: { perm: 'fin.open_item.view', label: 'Opening dues', cols: [['party', 'Party', true, null, 'Name as in the party list'], ['side', 'They owe us, or we owe them', true, ['receivable', 'payable'], ''],
-      ['document_no', 'Bill number', true, null, ''], ['document_date', 'Bill date', true, null, 'dd-mm-yyyy'], ['due_date', 'Due date', false, null, 'Blank = bill date'], ['amount', 'Amount due', true, null, 'Still unpaid, with GST; in the currency when one is given'],
-      ['currency', 'Currency', false, typeof FX_CURRENCIES_ !== 'undefined' ? FX_CURRENCIES_.map(function (c) { return c[0]; }) : null, 'Blank = rupees; e.g. USD (module EXIM)'], ['rate', 'Rate', false, null, 'Rupees for one unit; blank = the rate on the bill date']],
-      example: { party: 'Sharma Traders', side: 'receivable', document_no: 'INV/24-25/0412', document_date: '15-03-2026', amount: '23600' } },
-    // Drop 10.7: assets already in the books, as drafts someone else posts on Fixed assets
-    fixed_assets: { perm: 'mdm.asset.create', label: 'Fixed assets already had', cols: [['name', 'Asset', true, null, ''], ['class', 'Class', true, Config.table('mdm.asset_class') ? Store.find('mdm.asset_class', function (c) { return c.company_id === user.companyId && c.status !== 'stopped'; }).map(function (c) { return c.name; }) : [], ''],
-      ['put', 'Put to use on', true, null, 'dd-mm-yyyy'], ['acquired', 'Bought on', false, null, 'dd-mm-yyyy; blank = the same day'], ['cost', 'Cost', true, null, ''], ['dep', 'Depreciation up to the cut-over date', false, null, ''], ['life', 'Useful life (months)', false, null, "Blank = the class's"],
-      ['serial', 'Serial number', false, null, ''], ['place', 'Place', false, null, ''], ['bill', 'Bill number', false, null, ''],
-      ['method', 'Depreciation method', false, ['slm', 'wdv', 'no_dep'], "slm = straight line, wdv = written-down value, no_dep = not depreciated; blank = the class's"],
-      ['residual', 'Value at the end of its life', false, null, "Blank = the class's %"], ['it_block', 'Income-tax block', false, L.blocks, "Blank = the class's"],
-      ['department', 'Department', false, Store.all('mdm.department').map(function (d) { return d.code + ' ' + d.name; }), 'Code or name'], ['custodian', 'Kept by', false, null, 'Employee ID or name'],
-      ['vendor', 'Bought from', false, null, 'The vendor name as saved'], ['warranty_until', 'Warranty until', false, null, 'dd-mm-yyyy']],
-      example: { name: 'Lathe machine', 'class': 'Plant and machinery', put: '01-07-2022', cost: '450000', dep: '115000', place: 'Workshop' } },
+    opening_dues: { perm: 'fin.open_item.view', label: 'Opening dues', cols: [['party', 'Party', true, null, 'Name as in the party list'], ['side', 'They owe us, or we owe them', false, ['payable'], 'We owe them: blank or payable (what customers owe is opened in the Sales app)'],
+      ['document_no', 'Bill number', true, null, ''], ['document_date', 'Bill date', true, null, 'dd-mm-yyyy'], ['due_date', 'Due date', false, null, 'Blank = bill date'], ['amount', 'Amount due', true, null, 'Still unpaid, with GST, in rupees']],
+      example: { party: 'Sharma Traders', side: 'payable', document_no: 'INV/24-25/0412', document_date: '15-03-2026', amount: '23600' } },
     checklists: { perm: 'mdm.item_checklist.create', label: 'Checklists', cols: [['checklist', 'Checklist name', true, null, 'Rows with the same name make one checklist'],
       ['event', 'When it is used', true, CHECK_KINDS_, 'lab = tests done by the lab, for an item or a category'], ['applies_to', 'Applies to', true, ['item', 'category', 'party', 'all'], ''],
       ['applies_to_name', 'Which item, category or party', false, null, 'Blank when it applies to everything'], ['required', 'Must be filled', false, YN_, ''],
@@ -203,14 +175,6 @@ function dtImportSpec_(user) {
       ['unit', 'Unit', false, null, ''], ['method', 'How it is checked', false, null, ''],
       ['evidence', 'Photo or document', false, ['none', 'optional', 'required'], '']],
       example: { checklist: 'Steel rods: receiving', event: 'receiving', applies_to: 'all', required: 'yes', parameter: 'Diameter', value_kind: 'number', mandatory: 'yes', min: '11.8', max: '12.2', good_min: '11.9', good_max: '12.1', unit: 'mm', evidence: 'none' } },
-    // Drop 19.5: leads from a list (an exhibition, a website export, an old notebook)
-    leads: { perm: 'sales.lead.create', label: 'Leads', cols: [['name', 'Name', true, null, 'The business or the person'], ['contact', 'Contact person', false, null, ''],
-      ['phone', 'Mobile or phone', false, null, 'A phone or an e-mail is needed; Indian numbers as 10 digits'], ['email', 'E-mail', false, null, ''], ['country', 'Country', false, null, 'Blank = India; a code or name'], ['city', 'City', false, null, ''],
-      ['state', 'State', false, L.states, 'In India: code or name, e.g. 32 or Kerala'], ['source', 'How they came', true, CRM_SOURCES_, 'e.g. exhibition, website, referral'],
-      ['interest', 'What they want', false, null, ''], ['value', 'Expected value (₹)', false, null, ''], ['priority', 'Priority', false, CRM_PRIORITY_, 'hot, warm or cold'],
-      ['follow_up', 'First follow-up on', false, null, 'dd-mm-yyyy; a call is planned that day'], ['looked_after_by', 'Looked after by', false, null, 'Login or name; only the Sales manager gives leads to others']],
-      example: { name: 'Sree Hardware', contact: 'Anil', phone: '9847012345', email: 'anil@sreehardware.in', city: 'Thrissur', state: '32', source: 'exhibition', interest: 'Steel racks for the new godown', value: '150000', priority: 'warm', follow_up: Utilities.formatDate(new Date(Date.now() + 14 * 864e5), 'Asia/Kolkata', 'dd-MM-yyyy'), looked_after_by: '' } },   // always two weeks ahead: a fixed day passes
-    // Drop 19.87: purchase orders still open at go-live (approved in the old books); what was already received is in opening stock and its bill in opening dues
     open_orders: { perm: 'purchase.purchase_order.create', label: 'Purchase orders still open', cols: [['order', 'Order number', true, null, 'Your number in the old books; rows with the same number make one order'],
       ['vendor', 'Vendor', true, null, 'The vendor name as saved'], ['order_date', 'Order date', true, null, 'dd-mm-yyyy'], ['expected', 'Expected by', false, null, 'dd-mm-yyyy'],
       ['item', 'Item', true, null, 'The item name or code'], ['qty', 'Quantity ordered', true, null, 'In the stock unit of the item'], ['received', 'Already received', false, null, 'Before go-live: it is in opening stock and its bill in opening dues; blank = none'],
@@ -220,51 +184,19 @@ function dtImportSpec_(user) {
     vendor_items: { perm: 'mdm.vendor.edit', label: 'Vendor items (who supplies what)', cols: [['vendor', 'Vendor', true, null, 'The vendor name as saved'], ['item', 'Item', true, null, 'The item name or code'],
       ['preference', 'Preference', false, null, '1 = first choice; blank = after the vendors already linked'], ['lead_days', 'Lead days', false, null, 'Days from order to delivery'], ['min_order', 'Minimum order', false, null, 'In the stock unit of the item']],
       example: { vendor: 'Kerala Steel Traders', item: 'MS rod 12 mm', preference: '1', lead_days: '7', min_order: '500' } },
-    // Drop 8: HR masters, in this order: designations, work sites, positions, employees
-    designations: { perm: 'mdm.designation.create', label: 'Designations', cols: [['title', 'Designation', true, null, ''], ['code', 'Code', false, null, 'Optional short code'],
-      ['department', 'Department', true, Store.all('mdm.department').map(function (d) { return d.code + ' ' + d.name; }), 'Code or name, e.g. D5'], ['level', 'Authority level', true, ['L1', 'L2', 'L3', 'L4'], 'L1 = owner level'],
-      ['grade', 'Grade (1 = top)', false, null, 'Orders the chart'], ['reports_to', 'Usually reports to', false, null, 'Another designation, from this file or already saved'], ['department_head', 'Department head', false, YN_, ''],
-      ['role', 'Role given to holders', false, L.roles, 'The role a new holder gets with their sign-in'], ['band_min', 'Salary band from (CTC a year)', false, null, 'Only people who see salary bands'], ['band_max', 'Salary band to', false, null, '']],
-      example: { title: 'Production Supervisor', department: 'D5', level: 'L3', grade: '4', reports_to: 'Production Manager', department_head: 'no' } },
-    work_sites: { perm: 'mdm.work_site.create', label: 'Work sites', cols: [['name', 'Work site', true, null, ''], ['code', 'Code', false, null, 'Optional short code'], ['kind', 'Kind', true, ch('mdm.work_site', 'site_kind'), ''],
-      ['address_line1', 'Address', false, null, ''], ['address_line2', 'Address line 2', false, null, ''], ['city', 'City', true, null, ''], ['state', 'State', false, L.states, ''], ['pin_code', 'PIN code', false, null, ''],
-      ['latitude', 'Latitude', false, null, 'For check-in, e.g. 10.0159'], ['longitude', 'Longitude', false, null, 'e.g. 76.3419'], ['radius', 'Check-in radius (m)', false, null, 'Default 150']],
-      example: { name: 'Factory – Kakkanad', kind: 'factory', address_line1: 'KINFRA Park', city: 'Kochi', state: '32', pin_code: '682030', latitude: '10.0159', longitude: '76.3419', radius: '200' } },
-    positions: { perm: 'mdm.position.create', label: 'Positions (org chart)', cols: [['designation', 'Designation', true, null, 'As saved'], ['title', 'Title on the chart', false, null, 'Blank = the designation'],
-      ['reports_to', 'Reports to', false, null, 'The title of a position already saved or earlier in this file; blank = the usual line'], ['headcount', 'Headcount', true, null, 'Approved number of people'], ['work_site', 'Work site', false, null, ''],
-      ['covered_by', 'Covered by (while nobody is hired)', false, null, 'The title of another position on the chart']],
-      example: { designation: 'Machine Operator', title: 'Machine Operator – Line 1', reports_to: 'Production Supervisor', headcount: '6', work_site: 'Factory – Kakkanad' } },
-    employees: { perm: 'mdm.employee.create', label: 'Employees', cols: [['employee_code', 'Employee ID', false, null, 'Blank = the next number; must contain a letter'], ['first_name', 'First name', true, null, ''], ['middle_name', 'Middle name', false, null, ''], ['last_name', 'Last name', false, null, ''],
-      ['other_names', 'Also known as', false, null, 'Other names they go by, for search'],
-      ['position', 'Position', true, null, 'The title on the chart'], ['work_site', 'Work site', false, null, 'Blank = the position\'s site'], ['employment_type', 'Employment type', true, ch('mdm.employee', 'employment_type'), ''],
-      ['join_date', 'Date of joining', true, null, 'dd-mm-yyyy'], ['fixed_term_end', 'Fixed term ends', false, null, 'dd-mm-yyyy'], ['mobile', 'Mobile', false, null, '10 digits'], ['work_email', 'Work email', false, null, ''],
-      ['gender', 'Gender', false, ch('mdm.employee', 'gender'), ''], ['date_of_birth', 'Date of birth', false, null, 'dd-mm-yyyy'], ['pan', 'PAN', false, null, ''], ['aadhaar', 'Aadhaar', false, null, '12 digits'],
-      ['bank_account', 'Bank account', false, null, ''], ['ifsc', 'IFSC', false, null, ''], ['uan', 'UAN (PF)', false, null, ''], ['esic', 'ESI number', false, null, ''],
-      // Drop 17.8: probation and attendance
-      ['probation_days', 'Probation (days)', false, null, '0 to 730; the end date is worked out from the joining day'],
-      ['attendance_mode', 'Attendance', false, ch('mdm.employee', 'attendance_mode'), 'Blank = at a fixed site'], ['work_rule', 'Work rule', false, L.rules, 'Blank = the usual'], ['shift', 'Shift', false, L.shifts, 'Code, e.g. GEN'],
-      ['weekly_off', 'Weekly off', false, null, 'Days, e.g. sun or sat, sun; blank = the work rule\'s'],
-      ['other_sites', 'Other work sites', false, null, 'For multi-site and roster-linked check-in: site names, comma-separated'], ['wfh_eligible', 'May ask to work from home', false, YN_, ''], ['wfh_monthly_cap', 'Work from home days a month', false, null, 'Blank = no limit; 0 = none'],
-      // Drop 19.76: the rest of the employee form (the employee can also fill these on My profile)
-      ['notice_days', 'Notice period (days)', false, null, "Blank = the company's"], ['blood_group', 'Blood group', false, ch('mdm.employee', 'blood_group'), 'e.g. B+ or b_pos'],
-      ['marital_status', 'Marital status', false, ch('mdm.employee', 'marital_status'), ''], ['personal_email', 'Personal email', false, null, ''],
-      ['address_line1', 'Home address', false, null, ''], ['address_line2', 'Address line 2', false, null, ''], ['city', 'City', false, null, ''], ['state', 'State', false, L.states, 'Code or name'], ['pin_code', 'PIN code', false, null, '6 digits'],
-      ['emergency_name', 'Emergency contact', false, null, ''], ['emergency_relation', 'Emergency contact: relation', false, null, ''], ['emergency_phone', 'Emergency contact: phone', false, null, '']],
-      example: { first_name: 'Sunil', last_name: 'Das', position: 'Machine Operator – Line 1', employment_type: 'permanent', join_date: '02-05-2026', mobile: '9847000004', gender: 'male' } }
   };
 }
 
 // Drop 22: the right of each import kind (dtImportSpec_ reads lookups; the Import tile only asks whether any kind is open). drop22d checks it matches.
-var IMPORT_PERMS_ = { customers: 'mdm.customer.create', vendors: 'mdm.vendor.create', items: 'mdm.item.create', item_categories: 'mdm.item_category.create',
-  locations: 'mdm.location.create', branches: 'mdm.branch.create', opening_stock: 'mdm.item.edit', opening_dues: 'fin.open_item.view', fixed_assets: 'mdm.asset.create',
-  checklists: 'mdm.item_checklist.create', leads: 'sales.lead.create', open_orders: 'purchase.purchase_order.create', vendor_items: 'mdm.vendor.edit',
-  designations: 'mdm.designation.create', work_sites: 'mdm.work_site.create', positions: 'mdm.position.create', employees: 'mdm.employee.create' };
-function dtImportAny_(user) { return Object.keys(IMPORT_PERMS_).some(function (k) { return (k !== 'fixed_assets' || user.modules.X2) && user.can(IMPORT_PERMS_[k]); }); }
+var IMPORT_PERMS_ = { vendors: 'mdm.vendor.create', items: 'mdm.item.create', item_categories: 'mdm.item_category.create',
+  locations: 'mdm.location.create', branches: 'mdm.branch.create', opening_stock: 'mdm.item.edit', opening_dues: 'fin.open_item.view',
+  checklists: 'mdm.item_checklist.create', open_orders: 'purchase.purchase_order.create', vendor_items: 'mdm.vendor.edit' };
+function dtImportAny_(user) { return Object.keys(IMPORT_PERMS_).some(function (k) { return user.can(IMPORT_PERMS_[k]); }); }
 
 function apiImportSpec_(p, user) {
   var spec = dtImportSpec_(user), out = {};
   Object.keys(spec).forEach(function (k) {
-    var s = spec[k]; if (k === 'fixed_assets' && !user.modules.X2) return;   // Drop 10.7: only with the module on
+    var s = spec[k];
     out[k] = { label: s.label, allowed: user.can(s.perm), example: s.example, cols: s.cols.map(function (c) { var d = dtImportDb_(k, c[0]); return { key: c[0], caption: c[1], required: !!c[2], choices: c[3] || null, note: c[4] || '', type: dtImportType_(k, c[0]), db: d ? d.full : '' }; }) };
   });
   return { kinds: out, recent: apiImportLog_({}, user) };
@@ -320,11 +252,6 @@ function dtCountryCell_(v) {
   var hit = Store.all('mdm.country').filter(function (x) { return String(x.code).toLowerCase() === c.toLowerCase() || String(x.name).toLowerCase() === c.toLowerCase(); })[0];
   return hit ? hit.code : '';
 }
-/** Drop 19.76: an employee by ID or name, in the company in scope. */
-function dtEmpCell_(user, v) {
-  var c = dtCell_(v).toLowerCase(); if (!c) return null;
-  return Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status !== 'exited' && (String(e.employee_code || '').toLowerCase() === c || String(e.display_name || '').toLowerCase() === c); })[0] || null;
-}
 /** Drop 19.76: yes / no / blank (blank leaves the save's own default). */
 function dtYnCell_(v) { return dtCell_(v) ? dtYes_(v) : undefined; }
 /** Drop 17.8: the newer party columns onto the save's body: contact people, a bank account, payment terms, credit limit, shared limit, TDS. */
@@ -342,9 +269,9 @@ function dtImportPartyMore_(r, user, body, errs, kind) {
     var acc = dtCell_(r.bank_account).replace(/[\s-]/g, '');
     body.banks = [{ holder_name: dtCell_(r.bank_holder) || dtCell_(r.legal_name) || dtCell_(r.name), account_no: acc, account_no_confirm: acc, ifsc: dtCell_(r.bank_ifsc), bank_name: dtCell_(r.bank_name), is_primary: true }];
   }
-  var acctOnly = kind === 'customers' ? ['payment_terms', 'credit_limit', 'shared_credit_limit'] : ['payment_terms', 'tds_code', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'];
+  var acctOnly = ['payment_terms', 'tds_code', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'];
   var filled = acctOnly.filter(function (k) { return dtCell_(r[k]); });
-  var can = kind === 'customers' ? user.can('mdm.customer.credit.edit') : user.can('mdm.vendor.accounts.edit');
+  var can = user.can('mdm.vendor.accounts.edit');
   if (filled.length && !can) { filled.forEach(function (k) { errs.push({ field: k, message: 'Only Accounts sets this: leave it blank, or let Accounts import the file' }); }); return; }
   var term = null;
   if (dtCell_(r.payment_terms)) {
@@ -352,13 +279,7 @@ function dtImportPartyMore_(r, user, body, errs, kind) {
     term = terms.filter(function (t) { return String(t.name).toLowerCase() === tv; })[0] || (days ? terms.filter(function (t) { return dtNum_(t.days) === Number(days[0]) && String(t.name).toLowerCase().indexOf('month') < 0; })[0] : null);
     if (!term) errs.push({ field: 'payment_terms', message: 'Payment terms: "' + dtCell_(r.payment_terms) + '" is not set up (add it on the party screen first)' });
   }
-  if (kind === 'customers') {
-    var lim = dtCell_(r.credit_limit) ? Number(dtCell_(r.credit_limit).replace(/,/g, '')) : null;
-    if (lim !== null && !(lim >= 0)) errs.push({ field: 'credit_limit', message: 'Credit limit: a number' });
-    var g = dtCell_(r.shared_credit_limit) && Config.has('mdm.credit_group') ? dtByName_(Store.find('mdm.credit_group', function (x) { return x.company_id === user.companyId && x.status !== 'inactive'; }), r.shared_credit_limit) : null;
-    if (dtCell_(r.shared_credit_limit) && !g) errs.push({ field: 'shared_credit_limit', message: 'Shared credit limit: "' + dtCell_(r.shared_credit_limit) + '" is not set up' });
-    if (filled.length) Object.assign(body.customer, { credit_limit: lim === null ? 0 : lim, credit_status: 'open', payment_term_id: term ? term.id : '', credit_group_id: g ? g.id : '' });
-  } else {
+  {
     var tc = dtCell_(r.tds_code) ? Store.find('mdm.tax_code', function (t) { return t.kind === 'tds' && String(t.name).toLowerCase() === lc('tds_code'); })[0] : null;
     if (dtCell_(r.tds_code) && !tc) errs.push({ field: 'tds_code', message: 'TDS: "' + dtCell_(r.tds_code) + '" is not one of the codes' });
     var lr = dtCell_(r.tds_lower_rate), lv = dtDateCell_(r.tds_lower_valid_to);   // Drop 19.76: a lower-deduction certificate
@@ -402,7 +323,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
       errs.push({ field: c[0], message: c[1] + ': "' + dtCell_(r[c[0]]) + '" is not one of the choices' });
   });
   var lc = function (k) { return dtCell_(r[k]).toLowerCase(); };
-  if (kind === 'customers' || kind === 'vendors') {
+  if (kind === 'vendors') {
     var bc = dtByName_(Store.find('mdm.business_category', function () { return true; }), r.business_category);
     var cty = dtCountryCell_(r.country), india = cty === 'IN', st = india ? dtStateCell_(r.state) : '';
     if (!cty) errs.push({ field: 'country', message: 'Country: "' + dtCell_(r.country) + '" is not known' });
@@ -412,20 +333,10 @@ function dtImportPrepare_(kind, r, user, ctx) {
     var key = (dtCell_(r.gstin) || dtCell_(r.name)).toUpperCase();
     if (ctx.seen[key]) errs.push({ field: 'name', message: 'The same party is on row ' + ctx.seen[key] + ' too' }); else ctx.seen[key] = ctx.rowNo;
     var body = { name: dtCell_(r.name), legal_name: dtCell_(r.legal_name), party_type: lc('party_type') || 'proprietorship', business_category_id: bc ? bc.id : '', gstin: dtCell_(r.gstin).toUpperCase(), pan: dtCell_(r.pan).toUpperCase(),
-      msme_category: lc('msme_category') || 'none', udyam_no: dtCell_(r.udyam_no), isCustomer: kind === 'customers', isVendor: kind === 'vendors',
+      msme_category: lc('msme_category') || 'none', udyam_no: dtCell_(r.udyam_no), isCustomer: false, isVendor: true,
       address: { country_code: cty || 'IN', address_line1: dtCell_(r.address_line1), address_line2: dtCell_(r.address_line2), city: dtCell_(r.city), state_code: st, region: india ? '' : dtCell_(r.region), pin_code: dtCell_(r.pin_code) },
       points: [{ channel: 'mobile', country_code: cty || 'IN', value: dtCell_(r.mobile).replace(/[^\d+]/g, ''), label: 'office', is_primary: true }].concat(dtCell_(r.email) ? [{ channel: 'email', country_code: cty || 'IN', value: dtCell_(r.email), label: 'office', is_primary: true }] : []),
-      customer: { segment: lc('segment') }, vendor: { vendor_category: lc('vendor_category') }, fromImport: true };
-    if (kind === 'customers') {   // Drop 19.76: the sales fields of the customer form
-      var sp = dtCell_(r.salesperson) ? dtEmpCell_(user, r.salesperson) : null;
-      if (dtCell_(r.salesperson) && !sp) errs.push({ field: 'salesperson', message: 'Salesperson: "' + dtCell_(r.salesperson) + '" is not an employee' });
-      var agp = dtCell_(r.agent) ? Store.find('mdm.vendor', function (x) { return x.company_id === user.companyId && String((Store.get('mdm.party', x.party_id) || {}).name || '').toLowerCase() === lc('agent'); })[0] : null;
-      if (dtCell_(r.agent) && !agp) errs.push({ field: 'agent', message: 'Agent: "' + dtCell_(r.agent) + '" is not a vendor' });
-      var plist = dtCell_(r.price_list) ? dtByName_(Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; }), r.price_list) : null;
-      if (dtCell_(r.price_list) && !plist) errs.push({ field: 'price_list', message: 'Price list: "' + dtCell_(r.price_list) + '" is not set up' });
-      var msl = dtCell_(r.min_shelf_life_pct); if (msl && !(Number(msl) >= 0 && Number(msl) <= 100)) errs.push({ field: 'min_shelf_life_pct', message: 'Least shelf life left: a % from 0 to 100' });
-      Object.assign(body.customer, { salesperson_employee_id: sp ? sp.id : '', price_list_id: plist ? plist.id : '' }, agp ? { agent_party_id: agp.party_id } : {}, msl ? { min_shelf_life_pct: Number(msl) } : {});
-    }
+      vendor: { vendor_category: lc('vendor_category') }, fromImport: true };
     dtImportPartyMore_(r, user, body, errs, kind);   // Drop 17.8: contact people, bank account, Accounts' fields
     // Drop 23.5: a kind of business not in the list is added when the importer may add kinds (once, however it is spelt in capitals)
     var newKind = dtCell_(r.business_category) && !bc && user.can('mdm.business_category.create') ? dtCell_(r.business_category).replace(/\s+/g, ' ') : '';
@@ -512,33 +423,8 @@ function dtImportPrepare_(kind, r, user, ctx) {
     if (dd === 'bad' || (dtCell_(r.document_date) && !dd)) errs.push({ field: 'document_date', message: 'Bill date: use dd-mm-yyyy' });
     if (due === 'bad') errs.push({ field: 'due_date', message: 'Due date: use dd-mm-yyyy' });
     if (!(amt > 0)) errs.push({ field: 'amount', message: 'Amount: a number above 0' });
-    var cur = dtCell_(r.currency).toUpperCase(), fx = null;   // Drop 19.10: a due in a currency
-    if (cur && cur !== 'INR') {
-      if (typeof dtFxOn_ !== 'function' || !dtFxOn_(user)) errs.push({ field: 'currency', message: 'Currency: dues in a currency need foreign currency (module EXIM) switched on' });
-      else if (!dtFxOk_(cur)) errs.push({ field: 'currency', message: 'Currency: "' + cur + '" is not known' });
-      else {
-        var rt = dtCell_(r.rate) ? Number(dtCell_(r.rate).replace(/,/g, '')) : (dd && dd !== 'bad' ? dtFxRate_(user, cur, dd) : 0);
-        if (!(rt > 0)) errs.push({ field: 'rate', message: 'Rate: enter the rupees for one ' + cur + ' (no rate is kept for the bill date)' });
-        else fx = { cur: cur, rate: dtFx6_(rt), amount: Ledger.r2(amt) };
-      }
-    }
-    return { errs: errs, run: function () { return dtOpeningDue_(user, pt, lc('side'), dtCell_(r.document_no), dd, due && due !== 'bad' ? due : dd, fx ? Ledger.r2(fx.amount * fx.rate) : amt, fx); } };
-  }
-  if (kind === 'fixed_assets') {
-    var ac = dtByName_(Store.find('mdm.asset_class', function (c) { return c.company_id === user.companyId; }), r['class']), pd = dtDateCell_(r.put), aq = dtDateCell_(r.acquired), num = function (k) { return Number(dtCell_(r[k]).replace(/,/g, '')) || 0; };
-    if (pd === 'bad') errs.push({ field: 'put', message: 'Put to use on: use dd-mm-yyyy' });
-    if (aq === 'bad') errs.push({ field: 'acquired', message: 'Bought on: use dd-mm-yyyy' });
-    var fblk = dtCell_(r.it_block) ? dtByName_(Store.find('mdm.it_block', function (x) { return x.company_id === user.companyId; }), r.it_block) : null;
-    if (dtCell_(r.it_block) && !fblk) errs.push({ field: 'it_block', message: 'Income-tax block: "' + dtCell_(r.it_block) + '" is not set up' });
-    var fdep = dtCell_(r.department) ? Store.all('mdm.department').filter(function (d) { var x = lc('department'); return x === d.code.toLowerCase() || x.indexOf(d.code.toLowerCase() + ' ') === 0 || x === String(d.name).toLowerCase(); })[0] : null;
-    if (dtCell_(r.department) && !fdep) errs.push({ field: 'department', message: 'Department: "' + dtCell_(r.department) + '" is not known' });
-    var fcus = dtCell_(r.custodian) ? dtEmpCell_(user, r.custodian) : null;
-    if (dtCell_(r.custodian) && !fcus) errs.push({ field: 'custodian', message: 'Kept by: "' + dtCell_(r.custodian) + '" is not an employee' });
-    var fven = dtCell_(r.vendor) ? Store.find('mdm.party', function (x) { return x.company_id === user.companyId && String(x.name).toLowerCase() === lc('vendor') && dtVendorByParty_(x.id); })[0] : null;
-    if (dtCell_(r.vendor) && !fven) errs.push({ field: 'vendor', message: 'Bought from: "' + dtCell_(r.vendor) + '" is not a vendor' });
-    var fw = dtDateCell_(r.warranty_until); if (fw === 'bad') errs.push({ field: 'warranty_until', message: 'Warranty until: use dd-mm-yyyy' });
-    return { errs: errs, run: function () { return apiFaSave_({ kind: 'opening', name: dtCell_(r.name), classId: ac ? ac.id : '', put: pd, acquired: aq || '', cost: num('cost'), openingDep: num('dep'), life: dtCell_(r.life), serial: dtCell_(r.serial), place: dtCell_(r.place), bill: dtCell_(r.bill),
-      method: lc('method') || undefined, residual: dtCell_(r.residual) === '' ? undefined : num('residual'), blockId: fblk ? fblk.id : '', department: fdep ? fdep.code : '', custodianId: fcus ? fcus.id : '', vendorId: fven ? fven.id : '', warranty: fw && fw !== 'bad' ? fw : '' }, user); } };
+    if (dtCell_(r.side) && lc('side') !== 'payable') errs.push({ field: 'side', message: 'Only what we owe vendors (payable) is opened here' });
+    return { errs: errs, run: function () { return dtOpeningDue_(user, pt, 'payable', dtCell_(r.document_no), dd, due && due !== 'bad' ? due : dd, amt); } };
   }
   if (kind === 'checklists') {
     var nm = dtCell_(r.checklist), g = ctx.groups[nm.toLowerCase()];
@@ -565,23 +451,6 @@ function dtImportPrepare_(kind, r, user, ctx) {
       target: dtCell_(r.target), sample: dtCell_(r.sample_size), unit: dtCell_(r.unit), method: dtCell_(r.method), evidence: lc('evidence') });
     var pin = dtCheckParamsIn_([g.params[g.params.length - 1]]); errs = errs.concat(pin.errs);
     return { errs: errs, group: g, run: null };
-  }
-  if (kind === 'designations') {
-    var ds = Store.find('mdm.designation', function (d) { return d.company_id === user.companyId; });
-    var dep = Store.all('mdm.department').filter(function (d) { var v = lc('department'); return v && (v === d.code.toLowerCase() || v.indexOf(d.code.toLowerCase() + ' ') === 0 || v === String(d.name).toLowerCase()); })[0];
-    if (dtCell_(r.department) && !dep) errs.push({ field: 'department', message: 'Department: "' + dtCell_(r.department) + '" is not known' });
-    var upD = dtCell_(r.reports_to) ? dtByName_(ds, r.reports_to, 'title') : null;
-    if (dtCell_(r.reports_to) && !upD && !ctx.names[lc('reports_to')]) errs.push({ field: 'reports_to', message: 'Usually reports to: "' + dtCell_(r.reports_to) + '" is not a designation' });
-    ctx.names[lc('title')] = true;
-    var drole = dtCell_(r.role) ? Store.find('mdm.role', function (q) { return dtRoleOn_(q) && (String(q.code).toLowerCase() === lc('role') || String(q.name).toLowerCase() === lc('role')); })[0] : null;   // Drop 19.76
-    if (dtCell_(r.role) && !drole) errs.push({ field: 'role', message: 'Role given to holders: "' + dtCell_(r.role) + '" is not a role that is on' });
-    if ((dtCell_(r.band_min) || dtCell_(r.band_max)) && !user.can('mdm.designation.view_sensitive')) errs.push({ field: 'band_min', message: 'Only people who see salary bands set them: leave them blank' });
-    ['band_min', 'band_max'].forEach(function (k) { if (dtCell_(r[k]) && !(Number(dtCell_(r[k]).replace(/,/g, '')) >= 0)) errs.push({ field: k, message: 'A number' }); });
-    return { errs: errs, run: function () {
-      var up2 = upD || (dtCell_(r.reports_to) ? dtByName_(Store.find('mdm.designation', function (d) { return d.company_id === user.companyId; }), r.reports_to, 'title') : null);
-      return apiDesignationSave_({ title: dtCell_(r.title), code: dtCell_(r.code), dept: dep ? dep.code : '', level: dtCell_(r.level).toUpperCase(), grade: dtCell_(r.grade), reportsTo: up2 ? up2.id : '', head: dtYes_(r.department_head), role: drole ? drole.id : '',
-        bandMin: dtCell_(r.band_min) ? Number(dtCell_(r.band_min).replace(/,/g, '')) : undefined, bandMax: dtCell_(r.band_max) ? Number(dtCell_(r.band_max).replace(/,/g, '')) : undefined }, user);
-    } };
   }
   if (kind === 'open_orders') {   // Drop 19.87: rows with the same order number make one order, saved whole
     var on = dtCell_(r.order), og = ctx.groups['po:' + on.toLowerCase()];
@@ -622,97 +491,22 @@ function dtImportPrepare_(kind, r, user, ctx) {
       return res.row;
     } };
   }
-  if (kind === 'leads') {   // Drop 19.5: through the lead screen's own save (duplicates by phone or e-mail are refused, not saved twice)
-    var lcty = dtCountryCell_(r.country); if (!lcty) errs.push({ field: 'country', message: 'Country: "' + dtCell_(r.country) + '" is not known' });
-    var lst = dtCell_(r.state) && lcty === 'IN' ? dtStateCell_(r.state) : '', fu = dtDateCell_(r.follow_up), own = null, key = [dtCell_(r.phone).replace(/\D/g, '').slice(-10), lc('email')];
-    if (dtCell_(r.state) && lcty === 'IN' && !lst) errs.push({ field: 'state', message: 'State: "' + dtCell_(r.state) + '" is not known' });
-    if (fu === 'bad') errs.push({ field: 'follow_up', message: 'First follow-up on: use dd-mm-yyyy' });
-    if (dtCell_(r.looked_after_by)) {
-      var who = lc('looked_after_by'); own = dtUsersWith_(user, 'sales.lead.view').filter(function (u) { return String(u.login || '').toLowerCase() === who || String(u.display_name || '').toLowerCase() === who; })[0] || null;
-      if (!own) errs.push({ field: 'looked_after_by', message: 'Looked after by: "' + dtCell_(r.looked_after_by) + '" is not someone who handles leads' });
-      else if (own.id !== user.id && !user.can('sales.lead.view_all')) errs.push({ field: 'looked_after_by', message: 'Looked after by: only the Sales manager gives leads to others' });
-    }
-    ctx.seenLead = ctx.seenLead || {};
-    key.forEach(function (k) { if (!k) return; if (ctx.seenLead[k]) errs.push({ field: 'phone', message: 'The same phone or e-mail is on row ' + ctx.seenLead[k] + ' too' }); else ctx.seenLead[k] = ctx.rowNo; });
-    return { errs: errs, run: function () {
-      var res = apiCrmLeadSave_({ name: dtCell_(r.name), contact: dtCell_(r.contact), phone: dtCell_(r.phone), email: dtCell_(r.email), country: lcty || 'IN', city: dtCell_(r.city), state: lst, source: lc('source'), interest: dtCell_(r.interest),
-        value: dtCell_(r.value), priority: lc('priority'), ownerId: own ? own.id : undefined, next: fu ? { on: fu, kind: 'call', note: 'Follow up the lead brought in from Excel' } : null }, user);
-      if (res && res.duplicates) throw new DtError('invalid', 'invalid', [{ field: 'phone', message: 'Already here: ' + res.duplicates.map(function (d) { return d.name; }).join(', ') }]);
-      return res;
-    } };
-  }
-  if (kind === 'work_sites') {
-    var wst = dtStateCell_(r.state);
-    if (dtCell_(r.state) && !wst) errs.push({ field: 'state', message: 'State: "' + dtCell_(r.state) + '" is not known' });
-    return { errs: errs, run: function () { return apiWorkSiteSave_({ name: dtCell_(r.name), code: dtCell_(r.code), kind: lc('kind'), line1: dtCell_(r.address_line1), line2: dtCell_(r.address_line2), city: dtCell_(r.city), state: wst, pin: dtCell_(r.pin_code), lat: dtCell_(r.latitude), lng: dtCell_(r.longitude), radius: dtCell_(r.radius) || 150 }, user); } };
-  }
-  if (kind === 'positions') {
-    var pdes = dtByName_(Store.find('mdm.designation', function (d) { return d.company_id === user.companyId; }), r.designation, 'title');
-    if (dtCell_(r.designation) && !pdes) errs.push({ field: 'designation', message: 'Designation: "' + dtCell_(r.designation) + '" is not saved yet (import designations first)' });
-    var findPos = function (name) { var n = dtCell_(name).toLowerCase(); return Store.find('mdm.position', function (x) { return x.company_id === user.companyId && x.status !== 'abolished' && dtPosTitle_(x).toLowerCase() === n; })[0]; };
-    if (dtCell_(r.reports_to) && !findPos(r.reports_to) && !ctx.names[lc('reports_to')]) errs.push({ field: 'reports_to', message: 'Reports to: "' + dtCell_(r.reports_to) + '" is not a position' });
-    if (dtCell_(r.covered_by) && !findPos(r.covered_by) && !ctx.names[lc('covered_by')]) errs.push({ field: 'covered_by', message: 'Covered by: "' + dtCell_(r.covered_by) + '" is not a position' });
-    var psite = dtCell_(r.work_site) ? dtByName_(Store.find('mdm.work_site', function (s) { return s.company_id === user.companyId; }), r.work_site) : null;
-    if (dtCell_(r.work_site) && !psite) errs.push({ field: 'work_site', message: 'Work site: "' + dtCell_(r.work_site) + '" is not saved' });
-    ctx.names[(dtCell_(r.title) || dtCell_(r.designation)).toLowerCase()] = true;
-    return { errs: errs, run: function () {
-      var up = dtCell_(r.reports_to) ? findPos(r.reports_to) : null;
-      if (dtCell_(r.reports_to) && !up && Tx._dry) return null;   // a check run: the manager position is earlier in this file
-      var cov = dtCell_(r.covered_by) ? findPos(r.covered_by) : null;
-      if (dtCell_(r.covered_by) && !cov && Tx._dry) return null;   // a check run: the covering position is earlier in this file
-      if (dtCell_(r.covered_by) && !cov) throw new DtError('invalid', 'invalid', [{ field: 'covered_by', message: 'Covered by: "' + dtCell_(r.covered_by) + '" is not a position' }]);
-      return apiPositionSave_({ designationId: pdes.id, title: dtCell_(r.title), reportsTo: up ? up.id : '', headcount: dtCell_(r.headcount), siteId: psite ? psite.id : '', coveredBy: cov ? cov.id : '' }, user);
-    } };
-  }
-  if (kind === 'employees') {
-    var epos = Store.find('mdm.position', function (x) { return x.company_id === user.companyId && x.status !== 'abolished' && dtPosTitle_(x).toLowerCase() === lc('position'); });
-    if (dtCell_(r.position) && epos.length !== 1) errs.push({ field: 'position', message: 'Position: "' + dtCell_(r.position) + '" ' + (epos.length ? 'matches more than one position' : 'is not on the chart') });
-    var esite = dtCell_(r.work_site) ? dtByName_(Store.find('mdm.work_site', function (s) { return s.company_id === user.companyId; }), r.work_site) : null;
-    if (dtCell_(r.work_site) && !esite) errs.push({ field: 'work_site', message: 'Work site: "' + dtCell_(r.work_site) + '" is not saved' });
-    var dates = {}; ['join_date', 'fixed_term_end', 'date_of_birth'].forEach(function (k) { var d = dtDateCell_(r[k]); if (d === 'bad') errs.push({ field: k, message: 'Use dd-mm-yyyy' }); dates[k] = d && d !== 'bad' ? d : ''; });
-    var ecode = dtCell_(r.employee_code).toUpperCase();
-    if (ecode) { if (ctx.seen[ecode]) errs.push({ field: 'employee_code', message: 'The same ID is on row ' + ctx.seen[ecode] + ' too' }); else ctx.seen[ecode] = ctx.rowNo; }
-    if (epos.length === 1) { ctx.fill[epos[0].id] = (ctx.fill[epos[0].id] || 0) + 1; }
-    // Drop 17.8: attendance as on the employee form
-    var erule = dtCell_(r.work_rule) ? dtByName_(Store.find('mdm.work_rule', function (w) { return w.company_id === user.companyId; }), r.work_rule) : null;
-    if (dtCell_(r.work_rule) && !erule) errs.push({ field: 'work_rule', message: 'Work rule: "' + dtCell_(r.work_rule) + '" is not set up' });
-    var eshift = dtCell_(r.shift) ? Store.find('mdm.shift', function (w) { return w.company_id === user.companyId && (String(w.code || '').toLowerCase() === lc('shift') || String(w.name || '').toLowerCase() === lc('shift')); })[0] : null;
-    if (dtCell_(r.shift) && !eshift) errs.push({ field: 'shift', message: 'Shift: "' + dtCell_(r.shift) + '" is not set up' });
-    var pdays = dtCell_(r.probation_days); if (pdays && !(/^\d+$/.test(pdays) && Number(pdays) <= 730)) errs.push({ field: 'probation_days', message: 'Probation: whole days, 0 to 730' });
-    var BLOOD_ = { 'a+': 'a_pos', 'a-': 'a_neg', 'b+': 'b_pos', 'b-': 'b_neg', 'ab+': 'ab_pos', 'ab-': 'ab_neg', 'o+': 'o_pos', 'o-': 'o_neg' }, blood = BLOOD_[lc('blood_group').replace(/\s|ve$/g, '')] || lc('blood_group');
-    if (blood && dtChoices_('mdm.employee', 'blood_group').indexOf(blood) < 0) errs.push({ field: 'blood_group', message: 'Blood group: "' + dtCell_(r.blood_group) + '" is not one (e.g. B+)' });
-    var nd = dtCell_(r.notice_days); if (nd && !(/^\d+$/.test(nd) && Number(nd) <= 365)) errs.push({ field: 'notice_days', message: 'Notice period: whole days, 0 to 365' });
-    var hst = dtCell_(r.state) ? dtStateCell_(r.state) : ''; if (dtCell_(r.state) && !hst) errs.push({ field: 'state', message: 'State: "' + dtCell_(r.state) + '" is not known' });
-    var homeAddr = ['address_line1', 'address_line2', 'city', 'state', 'pin_code'].some(function (k) { return dtCell_(r[k]); }) ? { country_code: 'IN', address_line1: dtCell_(r.address_line1), address_line2: dtCell_(r.address_line2), city: dtCell_(r.city), state_code: hst, pin_code: dtCell_(r.pin_code) } : undefined;
-    var emerg = ['emergency_name', 'emergency_relation', 'emergency_phone'].some(function (k) { return dtCell_(r[k]); }) ? { name: dtCell_(r.emergency_name), relation: dtCell_(r.emergency_relation), phone: dtCell_(r.emergency_phone) } : undefined;
-    var osites = dtCell_(r.other_sites) ? dtCell_(r.other_sites).split(/\s*,\s*/).filter(String).map(function (n) { var w = dtByName_(Store.find('mdm.work_site', function (x) { return x.company_id === user.companyId; }), n); if (!w) errs.push({ field: 'other_sites', message: 'Other work sites: "' + n + '" is not saved' }); return w; }).filter(Boolean) : [];
-    var eatt = [r.attendance_mode, r.work_rule, r.shift, r.weekly_off, r.other_sites, r.wfh_eligible, r.wfh_monthly_cap].some(function (x) { return dtCell_(x); }) ? { mode: lc('attendance_mode') || 'fixed_site', ruleId: erule ? erule.id : '', shiftId: eshift ? eshift.id : '', weeklyOff: lc('weekly_off'),
-      sites: (esite ? [esite.id] : []).concat(osites.map(function (w) { return w.id; })), wfh: dtYes_(r.wfh_eligible), wfhCap: dtCell_(r.wfh_monthly_cap) } : undefined;
-    return { errs: errs, run: function () {
-      return apiEmployeeSave_({ code: ecode, first: dtCell_(r.first_name), middle: dtCell_(r.middle_name), otherNames: dtCell_(r.other_names), last: dtCell_(r.last_name), probationDays: dtCell_(r.probation_days) || undefined, att: eatt, positionId: epos[0].id, siteId: esite ? esite.id : '', type: lc('employment_type'), joined: dates.join_date,
-        fixedTermEnd: dates.fixed_term_end, phone: dtCell_(r.mobile), workEmail: dtCell_(r.work_email), gender: lc('gender'), dob: dates.date_of_birth || undefined,
-        pan: dtCell_(r.pan) || undefined, aadhaar: dtCell_(r.aadhaar) || undefined, bank: dtCell_(r.bank_account) || undefined, ifsc: dtCell_(r.ifsc) || undefined, uan: dtCell_(r.uan), esic: dtCell_(r.esic),
-        noticeDays: nd || undefined, blood: blood || undefined, marital: lc('marital_status') || undefined, personalEmail: dtCell_(r.personal_email) || undefined, address: homeAddr, emergency: emerg }, user);
-    } };
-  }
   throw new DtError('invalid', 'Unknown kind');
 }
 
 /** Opening dues: what a party owed us (or we owed them) when the books moved here. */
-function dtOpeningDue_(user, pt, side, no, date, due, amt, fx) {   // Drop 19.10: fx {cur, rate, amount} for a due in a currency
-  var cust = side === 'receivable' ? dtCustomerByParty_(pt.id) : null, ven = side === 'payable' ? dtVendorByParty_(pt.id) : null;
-  if (side === 'receivable' && !cust) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a customer' }]);
-  if (side === 'payable' && !ven) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a vendor' }]);
+function dtOpeningDue_(user, pt, side, no, date, due, amt) {   // pstores: vendors only (side payable), in rupees
+  if (side !== 'payable') throw new DtError('invalid', 'invalid', [{ field: 'side', message: 'Only what we owe vendors is opened here' }]);
+  var ven = dtVendorByParty_(pt.id);
+  if (!ven) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a vendor' }]);
   if (Store.find('fin.open_item', function (x) { return x.party_id === pt.id && x.kind === 'opening' && x.document_no === no; }).length) throw new DtError('invalid', 'invalid', [{ field: 'document_no', message: 'Bill ' + no + ' of ' + pt.name + ' is already in the opening dues' }]);
   var res = {};
   Tx.run('opening_due', user, function (tx) {
-    var ctl = side === 'receivable' ? (cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control')) : (ven.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'));
-    var jl = side === 'receivable' ? [{ ledger_id: ctl, debit: amt, party_id: pt.id, _p: true }, { ledger_id: Ledger.setting(user, 'ledger.opening'), credit: amt }]
-      : [{ ledger_id: Ledger.setting(user, 'ledger.opening'), debit: amt }, { ledger_id: ctl, credit: amt, party_id: pt.id, _p: true }];
+    var ctl = ven.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control');
+    var jl = [{ ledger_id: Ledger.setting(user, 'ledger.opening'), debit: amt }, { ledger_id: ctl, credit: amt, party_id: pt.id, _p: true }];
     var src = Utilities.getUuid(), fy = Ledger.year(user, new Date()), start = dtDay_(fy.start_date), jd = date < start ? start : date;   // the bill may be from an earlier year: the entry opens this year's books
     var je = Ledger.post(tx, user, { voucherType: 'opening', date: jd, documentDate: date, sourceTable: 'fin.open_item', sourceId: src, module: 'C5', narration: 'Opening due: ' + pt.name + ' · ' + no, lines: jl });
-    res.oi = tx.insert('fin.open_item', Object.assign({ id: src, party_id: pt.id, side: side, kind: 'opening', journal_line_id: je._lines.filter(function (l) { return l._p; })[0]._line.id, document_no: no, document_date: date, due_date: due, amount: amt, balance: amt, status: 'open' },
-      fx ? { currency_code: fx.cur, fx_rate: fx.rate, fx_amount: fx.amount, fx_balance: fx.amount } : {}));
+    res.oi = tx.insert('fin.open_item', Object.assign({ id: src, party_id: pt.id, side: side, kind: 'opening', journal_line_id: je._lines.filter(function (l) { return l._p; })[0]._line.id, document_no: no, document_date: date, due_date: due, amount: amt, balance: amt, status: 'open' }));
   });
   return res.oi;
 }
