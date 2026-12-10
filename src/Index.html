@@ -431,7 +431,7 @@ function callBtn_() {
 function call(action, payload, done, fail, o) {   // Drop 24.5: o {quiet: no busy cover nor button, stamp: the kept copy's stamp, same: run on {same: true}}
   o = o || {};
   if (!o.quiet) busy(true);
-  var btn = o.quiet ? null : callBtn_(), dk = dcKey(action, payload), dg = DC_.gen;   // the key this answer may be kept under, taken before anything changes
+  var btn = o.quiet ? null : callBtn_(), dk = dcKey(action, payload), dg = DC_.gen, cx = dcCtx();   // Drop 24.5: cx, the sign-in and company it was asked under   // the key this answer may be kept under, taken before anything changes
   if (btn) { btn.disabled = true; btn.dataset.wait = '1'; }
   var free = function (saved) {   // the answer is here: give the button back, unless the change gate greys it after a successful save
     var b = btn; btn = null;
@@ -444,6 +444,7 @@ function call(action, payload, done, fail, o) {   // Drop 24.5: o {quiet: no bus
   var fired = S.gateFired; S.gateFired = null;
   var run = google.script.run.withSuccessHandler(function (r) {
     if (!o.quiet) busy(false); free(r.ok && !!fired);
+    if (cx !== dcCtx()) return;   // Drop 24.5: signed out, another person signed in or the company switched since: the answer is not for this screen
     if (!r.ok) {
       if (r.session || r.mustChange) dcClear(null); else dcDrop(dk);   // Drop 24.5: a refused answer leaves no copy of it   // Drop 24.5: a session that ended or must change its PIN keeps no copy
       if (r.session) { signOutLocal(); return; }
@@ -482,6 +483,8 @@ function call(action, payload, done, fail, o) {   // Drop 24.5: o {quiet: no bus
 var DC_ = { db: null, p: null, off: false, gen: 0, n: 0, last: {} }, DC_FIG_ = '…', DC_DAYS_ = 7, DC_CAP_ = 20e6, DC_CHECK_MS_ = 120000, DC_WAIT_MS_ = 400;
 var DC_ACTIONS_ = { 'help.guide': 1, 'help.topic': 1, 'items.get': 1, 'parties.list': 1, 'items.list': 1, 'orders.get': 1, 'cq.get': 1, 'po.get': 1, 'requests.get': 1 };   // the server's CACHE_READS_: no other call is looked up
 function dcSys() { try { return String(location.href).split(/[?#]/)[0]; } catch (e) { return ''; } }
+/** The sign-in and company now: an answer is used only when they are the same as when it was asked. */
+function dcCtx() { return (S.token || '') + '|' + ((S.me && S.me.companyId) || ''); }
 function dcMine() { return S.me && S.me.id ? { u: S.me.id, co: S.me.companyId || '' } : null; }
 function dcKey(action, payload) {
   if (!DC_ACTIONS_[action] || !S.token || !dcMine()) return null;
@@ -552,6 +555,7 @@ function dcKeep(k, gen, r) {
   try {
     var kk = JSON.parse(k), data = r.stamp ? r.data : dcStrip(r.data, (r.draw && r.draw.figures) || []), js = JSON.stringify(data), now = Date.now();
     var e = { k: k, co: kk[1], u: kk[2], a: kk[4], mode: r.stamp ? 'stamp' : 'draw', stamp: r.stamp || null, data: JSON.parse(js), at: now, seen: now, size: js.length * 2 };
+    var me = dcMine(); if (!me || me.u !== e.u || me.co !== e.co) return;   // only the person and company signed in now
     dcTx('readwrite', function (st) { if (gen === DC_.gen) st.put(e); }).then(function () { dcSweep(true); });
   } catch (x) {}
 }
@@ -1429,6 +1433,8 @@ var FIND_SPEC_ = {
   'serials.find': { f: ['no', 'item', 'place'], cap: 50, say: 'no' },
   item: { f: ['name', 'code', 'bc'], say: 'name' }
 };
+var FIND_GEN_ = 0;   /* Drop 24.5: raised by findReset (a save, sign-in, sign-out, a company switch): an answer asked before is never kept after */
+function findWho() { return FIND_GEN_ + '|' + (typeof dcCtx === 'function' ? dcCtx() : ''); }
 var FIND_ = {}, findT, FIND_TTL_ = 300000, FIND_QUIET_ = 10000;
 /* Letters (any script) and digits only; dots and apostrophes vanish (A.B. → ab), every other mark is a space. */
 var FIND_DROP_RX_ = /[.'’`]/g, FIND_SEP_RX_ = /[^\p{L}\p{M}\p{N}]+/gu, FIND_CH_RX_ = /[\p{L}\p{M}\p{N}]/u;
@@ -1505,14 +1511,15 @@ var FIND_SAVES_ = { 'lab.report': 1, 'frn.report': 1, 'exit.get': 1, 'talk.get':
 function findIsRead(action) { return !!action && !FIND_SAVES_[action] && (!!FIND_READS_[action] || FIND_READ_RX_.test(action)); }
 function findForget(action) { if (!findIsRead(action)) findReset(); }
 /** Everything found and kept goes: the kept lists (serials found too) and the picker's items (a save, a company switch, signing out). */
-function findReset() { FIND_ = {}; if (typeof IF_REG_ !== 'undefined') IF_REG_ = {}; }
+function findReset() { FIND_ = {}; FIND_GEN_++; if (typeof IF_REG_ !== 'undefined') IF_REG_ = {}; }
 /** findCall(action, params, boxId, draw): as call(), but the box's words filter the screen's list here. */
 function findCall(action, p, boxId, cb) {
   var spec = FIND_SPEC_[action], q = boxId && $('#' + boxId) ? v(boxId) : String(p.q || ''), base = {};
   Object.keys(p).forEach(function (k) { if (k !== 'q') base[k] = p[k]; });
   var key = action + ' ' + JSON.stringify(base), c = FIND_[key], page = S.page, now = Date.now(), arch = !!base.archived;
   if (c && now - c.at > FIND_TTL_) { delete FIND_[key]; c = null; }
-  function keep(d) { d = findLive(d, arch); return (FIND_[key] = { d: d, cut: !!spec.cap && findRows(d).length >= spec.cap, at: Date.now() }); }
+  var who = findWho();   // Drop 24.5: the generation, sign-in and company this call was made under
+  function keep(d, w) { if (findWho() !== (w || who)) return null; d = findLive(d, arch); return (FIND_[key] = { d: d, cut: !!spec.cap && findRows(d).length >= spec.cap, at: Date.now() }); }
   function boxQ() { return boxId && $('#' + boxId) ? v(boxId) : q; }
   function serve(c) {
     var qq = boxQ(), hits = findMatch(spec, findRows(c.d), qq); cb(findWith(c.d, hits)); findSuggest(boxId, spec, hits, qq);
@@ -1528,12 +1535,12 @@ function findCall(action, p, boxId, cb) {
     }, 400);
   }
   var dcOk = typeof dcKey === 'function' && !!dcKey(action, base);   // Drop 24.5: a list the device may keep: its copy is the cold start, and it is checked while on screen
-  if (dcOk && !findNorm(q)) dcLive(page, function () { quietCall(action, base, function (d) { var n = keep(d); if (S.page === page && (!boxId || $('#' + boxId))) serve(n); }); }, c ? c.at : 0, !!boxId);
+  if (dcOk && !findNorm(q)) dcLive(page, function () { var w = findWho(); quietCall(action, base, function (d) { var n = keep(d, w); if (n && S.page === page && (!boxId || $('#' + boxId))) serve(n); }); }, c ? c.at : 0, !!boxId);
   if (c && findNorm(q)) { serve(c); return; }   // typing: answer from what is loaded
   if (c) {   // the screen again: drawn at once from what is kept, refreshed quietly
     serve(c);
     if (now - c.at > FIND_QUIET_) quietCall(action, base, function (d) {
-      if (FIND_[key] !== c || S.page !== page) return; var old = JSON.stringify(findRows(c.d).map(findClean_)), n = keep(d);
+      if (FIND_[key] !== c || S.page !== page) return; var old = JSON.stringify(findRows(c.d).map(findClean_)), n = keep(d); if (!n) return;
       if (JSON.stringify(findRows(n.d).map(findClean_)) !== old && (!boxId || $('#' + boxId))) serve(n);
     });
     return;
@@ -1541,12 +1548,12 @@ function findCall(action, p, boxId, cb) {
   if (dcOk) {   // Drop 24.5: drawn from the device's copy (its figures …) until the full answer; kept here meanwhile, not 5 minutes
     var mine = null, drop = function () { if (mine && FIND_[key] === mine) delete FIND_[key]; mine = null; };
     dcCall(action, base, function (d, kept) {
-      if (kept) { mine = FIND_[key] = { d: findLive(d, arch), cut: false, at: Date.now(), ph: true }; if (S.page === page) serve(mine); return; }
-      drop(); var n = keep(d); if (S.page === page) serve(n);   // the full answer is kept even when the screen moved on
+      if (kept) { if (findWho() !== who) return; mine = FIND_[key] = { d: findLive(d, arch), cut: false, at: Date.now(), ph: true }; if (S.page === page) serve(mine); return; }
+      drop(); var n = keep(d); if (n && S.page === page) serve(n);   // the full answer is kept even when the screen moved on
     }, function (errs, r) { var had = mine; drop(); if (had && S.page === page) cb(findWith(had.d, [])); showErrors(errs, r); }, { lost: drop, always: true });   // refused: the device's rows leave the screen
     return;
   }
-  call(action, base, function (d) { var n = keep(d); if (S.page === page) serve(n); });
+  call(action, base, function (d) { var n = keep(d); if (n && S.page === page) serve(n); });
 }
 function findClean_(r) { var o = {}; Object.keys(r || {}).forEach(function (k) { if (k.slice(0, 2) !== '__') o[k] = r[k]; }); return o; }
 /** The best few matches under the box, best first, the typed words marked; a tap fills one in. */
@@ -13059,7 +13066,7 @@ REF_OPEN['wf.task'] = 'taskOpen'; REF_OPEN['wf.announcement'] = 'annOpen';
 NOTICE_ICON.tasks = 'checklist'; NOTICE_ICON.announcements = 'campaign';
 function wkHas(a) { return !!(S.me && (S.me.tiles || []).some(function (t) { return t.a === a; })); }
 /** A call that does not cover the screen and stays quiet when it fails (Home counts, looking for new messages). */
-function quietCall(action, p, done) { var dk = dcKey(action, p), dg = DC_.gen; google.script.run.withSuccessHandler(function (r) { if (r && r.ok && !r.same) { dcKeep(dk, dg, r); done(r.data); } }).withFailureHandler(function () {}).api(action, p || {}, S.token); }
+function quietCall(action, p, done) { var dk = dcKey(action, p), dg = DC_.gen, cx = dcCtx(); google.script.run.withSuccessHandler(function (r) { if (r && r.ok && !r.same && cx === dcCtx()) { dcKeep(dk, dg, r); done(r.data); } }).withFailureHandler(function () {}).api(action, p || {}, S.token); }
 /* ---- files and people, shared */
 function wkFileBox() { S.wkF = []; return '<label class="btn ghost">' + ms('attach_file') + esc(tkT('attach', 'Attach files')) + '<input type="file" accept="application/pdf,image/*" multiple style="display:none" onchange="wkFileIn(this)"></label><span class="muted" id="wk_files" data-f="files"></span>'; }
 function wkFileIn(inp) { [].forEach.call(inp.files || [], function (f) { if (f.size > 5 * 1024 * 1024) { toast(T('msg.too_big', 'At most 5 MB'), 'error'); return; } var r = new FileReader(); r.onload = function () { S.wkF.push({ dataUrl: r.result, name: f.name }); if ($('#wk_files')) $('#wk_files').textContent = S.wkF.map(function (x) { return x.name; }).join(', '); }; r.readAsDataURL(f); }); }

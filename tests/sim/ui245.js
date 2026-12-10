@@ -11,6 +11,8 @@ const ua = ok(api('users.save', { name: 'Asha Menon', login: 'asha245@demo.in', 
 const ub = ok(api('users.save', { name: 'Binu Raj', login: 'binu245@demo.in', roles: ['CLIENT_SUPER'] }, dt), 'ub'); signInAs('binu245@demo.in', ub.tempPin, '816245');
 ok(api('user.language', { lang: 'ml' }, ta), 'ml');
 const aId = Store.find('mdm.user', x => x.login === 'asha245@demo.in')[0].id;
+const coA = Store.find('mdm.user', x => x.login === 'asha245@demo.in')[0].company_id || Store.all('mdm.company')[0].id;
+const coB = ok(api('companies.add', { legal_name: 'Kerala Spices LLP', trade_name: 'Kerala Spices', constitution: 'llp', pan: 'AAKFK1234L', state_code: '32', city: 'Kochi' }, ta), 'company B').id;   // Asha works in two companies
 ['Trader Alpha', 'Trader Beta', 'Kochi Steel'].forEach(n => ok(api('parties.save', party({ name: n, phone: '98470' + String(n.length).padStart(3, '0') + Math.floor(Math.random() * 90 + 10), ignoreDuplicates: true }), ta), n));
 const log = []; const realApi = global.api; let refuse = null, sessionEnd = null, bId = null;   // refuse(action): the server answers no_access (as after a role ended)
 global.api = function (a, p, t, st) { if (sessionEnd && sessionEnd(a)) return { ok: false, session: true, errors: [{ code: 'session', message: 'signin.again' }] }; if (refuse && refuse(a)) { log.push({ a, refused: true }); return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] }; } const r = st === undefined ? realApi(a, p, t) : realApi(a, p, t, st); log.push({ a, sent: !!st, same: !!(r && r.same), draw: !!(r && r.draw), stamp: !!(r && r.stamp) }); return r; };
@@ -168,6 +170,31 @@ const firstDraw = (p, max) => p.evaluate(max => new Promise(res => { const t0 = 
   await p.evaluate(() => signOutLocal()); await k.wait(2500); k.delay = 0;   // the page signs out at once (as when the server's answer to signing out never comes)
   ents = await idb(p);
   k.expect('an answer that arrives after sign-out is not kept', ents && ents.length === 0, ents && ents.map(e => e.a));
+  // Fix round 2: a slow answer of the first person never lands in Find's memory or on the device for the next person
+  await k.signIn('asha245@demo.in', '815245'); await k.go('parties', 1500); await k.go('home', 300);
+  await p.reload(); await k.wait(1500);   // Find's memory gone: Parties asks the server
+  k.delay = a => a === 'parties.list' ? 4000 : 0;
+  await p.evaluate(() => go('parties')); await k.wait(300);
+  await p.evaluate(() => signOut()); await k.wait(300);
+  await p.fill('#login', 'binu245@demo.in'); await p.press('#login', 'Enter'); await p.keyboard.type('816245'); await p.keyboard.press('Enter'); await k.wait(1500);
+  k.expect('(the next person is signed in on the same page)', await p.evaluate(() => S.me && S.me.name) === 'Binu Raj');
+  await k.wait(3000); k.delay = 0;   // the first person's Parties answer has landed now
+  let fm = await p.evaluate(() => Object.keys(FIND_)); ents = await idb(p);
+  k.expect('a late answer of the person who signed out is not kept for the next one (Find memory, device)', fm.length === 0 && !ents.some(e => e.u === aId), [fm, ents.map(e => e.u)]);
+  k.expect('… nor drawn on the next person\'s screen', await p.evaluate(() => S.page) === 'home');
+  // the same across a company switch
+  await k.signIn('asha245@demo.in', '815245'); await k.go('parties', 1500); await k.go('home', 300);
+  await p.reload(); await k.wait(1500);
+  k.delay = a => a === 'parties.list' ? 4000 : 0;
+  await p.evaluate(() => go('parties')); await k.wait(300);
+  await p.evaluate(id => coSwitch(id), coB); await k.wait(1200);
+  k.expect('(switched to the second company)', await p.evaluate(() => S.me.companyId) === coB);
+  await k.wait(3000); k.delay = 0;
+  fm = await p.evaluate(() => Object.keys(FIND_)); ents = await idb(p);
+  k.expect('a late answer from the company left is not kept in the company switched to', fm.length === 0 && !ents.some(e => e.co === coA), [fm, ents.map(e => e.co === coA ? 'A' : 'B')]);
+  fd = await firstDraw(p, 2000);
+  k.expect('… and Parties in the second company shows none of the first company\'s parties', !fd.rows.includes('Trader Alpha'), fd);
+  await k.go('home', 300); await p.evaluate(id => coSwitch(id), coA); await k.wait(1200);
   // no IndexedDB
   await p.addInitScript(() => { try { Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true }); } catch (e) {} });
   await k.signIn('asha245@demo.in', '815245');
