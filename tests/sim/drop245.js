@@ -269,6 +269,32 @@ cold(); { const sp = api('help.guide', {}, A).stamp;
   const k2 = dtCacheKey_(u0); PropertiesService.getScriptProperties().setProperty('ASIDE_THROUGH', '');
   check('ASIDE_THROUGH is in the key', k1 !== k2 && dtCacheKey_(u0) === k1); }
 
+// ---- fix round 2: a copy read before a save's renewal is never taken after it
+// Reader R reads mdm.uom from its tab; while it holds the old rows a save writes the tab and renews the mark (flush, Store.renew);
+// R then puts its old rows into the cached copy. The next reader must not take that copy: it reads the tab and sees the new row.
+{
+  const tbl = 'mdm.uom', tk = Store._tk(tbl), cache = CacheService.getScriptCache();
+  cold(); Store.all(tbl); cache.removeAll([tk + ':n']);   // no copy: R reads the tab
+  const co = Store.all('mdm.company')[0], rt0 = dtReadTab_; let fired = false;
+  global.dtReadTab_ = function (sh) {
+    const out = rt0.apply(this, arguments);
+    if (!fired && sh && sh.getName && sh.getName() === 'uom') { fired = true;   // the save, after R's read and before R's put
+      Store.apply(tbl, [{ id: Utilities.getUuid(), company_id: co.id, code: 'ZZR', name: 'Race unit', version: 1, created_at: new Date(), updated_at: new Date() }], []);
+      Store.forget(tbl); Store.renew(); }
+    return out;
+  };
+  Store._memo = {}; const rRows = Store.all(tbl); global.dtReadTab_ = rt0;
+  check('R read before the save (the old rows)', fired && !rRows.some(u => u.code === 'ZZR'));
+  cold(); const n0 = sheetReads, next = Store.all(tbl);
+  check('the next reader does not take the copy R put after the renewal', next.some(u => u.code === 'ZZR'), next.length);
+  check('…it read the tab', sheetReads > n0);
+  cold(); Config.dd(); Config.files(); const t = cacheTrips(() => Store.all(tbl));   // the dictionary and file list apart
+  check('a warm read of a cached table: one cache trip, no sheet read', t.n === 1 && t.r.some(u => u.code === 'ZZR'), t.n);
+  cold(); const n1 = sheetReads; Store.all(tbl); check('…and no spreadsheet read', sheetReads === n1, sheetReads - n1);
+  // and no stamp is built over stale rows: R's poisoning before a stamped call
+  cold(); const h = api('help.guide', {}, A); check('a stamped call after it read the fresh rows', full(h) && typeof h.stamp === 'string');
+}
+
 // ---- the guard, in its own process on drop4's data
 {
   const { spawnSync } = require('child_process');

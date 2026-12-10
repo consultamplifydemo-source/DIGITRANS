@@ -5,10 +5,12 @@
 
 // ---------------------------------------------------------------- cache
 var Cache_ = {
-  put: function (key, obj, secs) {
+  /** mark (Drop 24.5 fix round 2): a table's change mark seen before its rows were read, kept beside the copy in the same write. */
+  put: function (key, obj, secs, mark) {
     var c = CacheService.getScriptCache(), s = JSON.stringify(obj), n = Math.ceil(s.length / 90000), map = {};
     for (var i = 0; i < n; i++) map[key + ':' + i] = s.substr(i * 90000, 90000);
     map[key + ':n'] = String(n);
+    if (mark) map[key + ':m'] = mark;
     c.putAll(map, secs || 21600);
   },
   get: function (key) { var g = Cache_.getMany([key]); return key in g ? g[key] : null; },
@@ -156,15 +158,17 @@ var Store = {
   all: function (full, withDeleted) {
     Store._read(full);
     if (!Store._memo[full]) {
-      var t = Config.table(full), useCache = t.cache, rows = useCache ? Cache_.get(Store._tk(full)) : null;
+      var t = Config.table(full), useCache = t.cache, rows = null, pre = null;
+      if (useCache) { var cg = Cache_.getMany([Store._tk(full)], Store._copyKeys([full])); rows = Store._copyOk(cg, full); pre = cg[Store._vk(full)] || null; }   // one trip: the copy and the mark it must match
       Store._late[full] = true;
       if (!rows) {
+        if (useCache && !pre) { pre = Utilities.getUuid(); try { CacheService.getScriptCache().put(Store._vk(full), pre, 21600); } catch (e) { pre = null; } }   // a mark before the rows
         if (t.split === 'fy') {   // Drop 19.93: each row remembers the year file it is in, so a change is written there without reading every year again
           rows = [];
           Store._raw[full] = [];
           Store._years(full, true).forEach(function (y) { var rd = dtReadTab_(y.sh); Store._meta[full + '|' + y.key] = { header: rd.header, height: rd.height }; Store._raw[full].push({ key: y.key, values: rd.values }); rd.rows.forEach(function (r) { r._ys = y.key; rows.push(r); }); });
         } else { var rd = dtReadTab_(Store._sheet(full)); rows = rd.rows; Store._meta[full] = { header: rd.header, height: rd.height }; if (!useCache) Store._raw[full] = [{ key: '', values: rd.values }]; }
-        if (useCache) Cache_.put(Store._tk(full), rows);
+        if (useCache && pre) { try { Cache_.put(Store._tk(full), rows, null, pre); } catch (e) {} }   // kept with the mark seen before the read: a save renewed since makes it void
       }
       Store._memo[full] = rows;
     }
@@ -230,6 +234,13 @@ var Store = {
   },
   /** The change mark of a table: a new value each time the table is written. A read that saw a mark can tell later whether the tab changed. */
   _vk: function (full) { return 'v:' + full; },
+  /**
+   * Drop 24.5 fix round 2: a cached copy of a table's rows is taken only when the mark kept with it (<tk>:m, written with the copy) is
+   * the table's mark now, both fetched in the same trip. A reader that read the tab before a save's renewal puts its old rows with the
+   * old mark, so they are never taken after it. _copyKeys: the extra plain keys to fetch; _copyOk: the rows, or null.
+   */
+  _copyKeys: function (fulls) { var r = []; fulls.forEach(function (f) { r.push(Store._vk(f), Store._tk(f) + ':m'); }); return r; },
+  _copyOk: function (got, f) { var m = got[Store._vk(f)], v = got[Store._tk(f)]; return m && v && got[Store._tk(f) + ':m'] === m ? v : null; },
   _tok: {},
   _byId: {},
   /** Drop 19.93: the values each tab gave when read, so the rows can be built again untouched (Tx.run) without reading the tab. */
@@ -251,8 +262,8 @@ var Store = {
     var ok = (tables || []).filter(function (f, i, a) { return a.indexOf(f) === i && !Store._memo[f] && Config.has(f); });
     var want = ok.filter(function (f) { return Config.table(f).cache; }), marks = ok.filter(function (f) { return !Config.table(f).cache; });
     // tables kept in tabs only: their change marks, taken before they are read, let a save keep what it read (Tx.run)
-    var got = Cache_.getMany(want.map(Store._tk), (raw || []).concat(marks.map(Store._vk)));
-    want.forEach(function (f) { var v = got[Store._tk(f)]; if (v) { Store._memo[f] = v; Store._warmed[f] = true; } });
+    var got = Cache_.getMany(want.map(Store._tk), (raw || []).concat(marks.map(Store._vk), Store._copyKeys(want)));
+    want.forEach(function (f) { var v = Store._copyOk(got, f); if (v) { Store._memo[f] = v; Store._warmed[f] = true; } });
     marks.forEach(function (f) { if (got[Store._vk(f)]) Store._tok[f] = got[Store._vk(f)]; });
     return got;
   },
@@ -370,15 +381,15 @@ function dtWarmCall_(action, skipLearned, raw) {   // Drop 24.5: skipLearned (ap
     if (!Config._dd) keys.push(ddKey);
     if (!Config._files) keys.push('files');
     var base = DT_WARM_BASE_.filter(function (f) { return !Store._memo[f]; });
-    var got = Cache_.getMany(keys.concat(base.map(Store._tk)), [lk].concat(raw || []));
+    var got = Cache_.getMany(keys.concat(base.map(Store._tk)), [lk].concat(raw || [], Store._copyKeys(base)));
     if (got[ddKey] && !Config._dd) Config._dd = got[ddKey];
     if (got.files && !Config._files) Config._files = got.files;
-    base.forEach(function (f) { var v = got[Store._tk(f)]; if (v && Config.has(f) && Config.table(f).cache) { Store._memo[f] = v; Store._warmed[f] = true; } });
+    base.forEach(function (f) { var v = Store._copyOk(got, f); if (v && Config.has(f) && Config.table(f).cache) { Store._memo[f] = v; Store._warmed[f] = true; } });
     var learned = got[lk] ? JSON.parse(got[lk]) : [];
     if (learned.length && !skipLearned) Store.warm(learned);
     Store._learned = learned;
     return got;
-  } catch (e) { Store._learned = []; return {}; }   // the cache is a short cut only: anything not fetched is read as before
+  } catch (e) { Store._learned = []; return null; }   // the cache is a short cut only: anything not fetched is read as before (null: the trip failed)
 }
 /** After the call: remember the cached tables it read that were not fetched up front (written only when the list grows). */
 function dtWarmLearn_(action) {
@@ -470,10 +481,10 @@ var Tx = {
       // read before the lock is kept when its change mark is the one seen before it was read (no save wrote it since); the rest is read again.
       var memo = Store._memo, meta = Store._meta, had = [], marked = [];
       Object.keys(memo).forEach(function (f) { if (!Config.has(f)) return; if (Config.table(f).cache) had.push(f); else if (Store._tok[f] && Store._raw[f]) marked.push(f); });
-      var got = had.length || marked.length ? Cache_.getMany(had.map(Store._tk), marked.map(Store._vk)) : {}, keep = {}, keepMeta = {};
+      var got = had.length || marked.length ? Cache_.getMany(had.map(Store._tk), marked.map(Store._vk).concat(Store._copyKeys(had))) : {}, keep = {}, keepMeta = {};
       // kept rows are built again from the values the tab gave: a row a screen changed in memory before saving is not taken for the tab's
       marked.forEach(function (f) { if (got[Store._vk(f)] === Store._tok[f]) { keep[f] = Store._rebuild(f); Object.keys(meta).forEach(function (k) { if (k === f || k.indexOf(f + '|') === 0) keepMeta[k] = meta[k]; }); } });
-      had.forEach(function (f) { var v = got[Store._tk(f)]; if (v) keep[f] = v; });
+      had.forEach(function (f) { var v = Store._copyOk(got, f); if (v) keep[f] = v; });
       var keepRaw = {}; Object.keys(keep).forEach(function (f) { if (Store._raw[f]) keepRaw[f] = Store._raw[f]; });
       Store._memo = keep; Store._known = {}; Store._meta = keepMeta; Store._raw = keepRaw; Store._locked = true; if (typeof Archive !== 'undefined') Archive._memo = {};
       var tx = { id: Utilities.getUuid(), name: name, ins: {}, upd: {}, audit: [], errors: [] };

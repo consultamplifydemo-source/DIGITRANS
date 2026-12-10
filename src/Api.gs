@@ -498,6 +498,7 @@ function dtCachePre_(action, params, ifStamp) {
 /** The marks of the other tables, from dtWarmCall_'s trip; a missing one is made now, before any of that table's rows is read. */
 function dtCacheMore_(got) {
   var cc = Store._cc; if (!cc) return;
+  if (!got) { cc.unsafe = true; return; }   // the trip failed: no stamp this time, and nobody's marks replaced
   try {
     var put = {}, n = 0;
     cc.more.forEach(function (f) { var v = got && got[Store._vk(f)]; if (v) cc.marks[f] = v; else { cc.marks[f] = put[Store._vk(f)] = Utilities.getUuid(); n++; } });
