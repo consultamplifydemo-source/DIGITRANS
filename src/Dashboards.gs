@@ -18,6 +18,8 @@ var DASH_ACTIONS = {
   'dash.get': { fn: function (p, u) { return apiDashGet_(p, u); } },   // every widget checks its own action's rights
   'dash.arrange': { any: ['mdm.user_widget.create', 'mdm.user_widget.edit'], fn: function (p, u) { return apiDashArrange_(p, u); } },
   'dash.setFor': { p: 'mdm.user_widget.lock', fn: function (p, u) { return apiDashSetFor_(p, u); } },
+  'dash.people': { p: 'mdm.user_widget.lock', fn: function (p, u) { return apiDashPeople_(p, u); } },   // the people whose dashboards one may set (a GM has no Users screen)
+  'dash.widgetsFor': { p: 'mdm.user_widget.lock', fn: function (p, u) { return apiDashWidgetsForGet_(p, u); } },   // the Dashboards pop-up on Users, for those without Users › Access
   'dash.defaults': { p: 'cfg.module_switch.switch', fn: function (p, u) { return apiDashDefaults_(p, u); } },   // DigiTrans only, checked inside
   'dash.defaultsSave': { p: 'cfg.module_switch.switch', fn: function (p, u) { return apiDashDefaultsSave_(p, u); } }
 };
@@ -131,7 +133,8 @@ function apiDashGet_(p, user) {
     try { data[l.id] = w.fn(dtDashCall_(user, w.src, dtDashParams_(w, user), ctx), user, ctx) || {}; }
     catch (e) { console.error('dashboard widget ' + l.id + ': ' + (e && e.message)); data[l.id] = { failed: true }; }
   });
-  return { dept: dept, layout: layout, data: data, canLock: dtDashSuper_(user) || user.can('mdm.user_widget.lock') };
+  return { dept: dept, layout: layout, data: data, canLock: dtDashSuper_(user) || user.can('mdm.user_widget.lock'),
+    full: dept === 'stores' && user.can('purchase.stock_balance.report') };   // the page offers the full Stores dashboard
 }
 
 /**
@@ -175,6 +178,37 @@ function dtDashTarget_(p, user) {
   if (!co || !Auth.companies(u).some(function (c) { return c.id === co.id; })) throw new DtError('not_found', 'Not found');
   return dtPartsApply_(Auth.context(u, co, 'dash'));
 }
+/** The person one may set: dtDashTarget_, and a GM only people below their level (L3, L4); the Super admins anyone. */
+function dtDashSetTarget_(p, user) {
+  var t = dtDashTarget_(p, user);
+  if (!dtDashSuper_(user) && ['L1', 'L2'].indexOf(t.level) >= 0) throw new DtError('no_access', 'msg.no_access');
+  return t;
+}
+/** May this person set that user's dashboard (for the Users list: the same rule as dtDashSetTarget_, from the user's roles). */
+function dtDashMaySet_(user, u, levels) {
+  if (!user.can('mdm.user_widget.lock') || u.id === user.id || dtBool_(u.is_protected)) return false;
+  return dtDashSuper_(user) || ['L1', 'L2'].indexOf(levels || 'L4') < 0;
+}
+/** The level a user's current roles give (the best of them), as Auth.context works it out. */
+function dtDashUserLevel_(u) {
+  return Store.find('mdm.user_role', function (x) { return x.user_id === u.id && dtRoleCurrent_(x); })
+    .map(function (x) { var r = Store.get('mdm.role', x.role_id); return r && r.authority_level; }).filter(Boolean).sort()[0] || 'L4';
+}
+/** dash.people: the active people of this company whose dashboards one may set, by name, with their roles' names. */
+function apiDashPeople_(p, user) {
+  var names = {}; Store.all('mdm.role').forEach(function (r) { names[r.id] = r.name; });
+  var people = Store.all('mdm.user').filter(function (u) {
+    return !u.deleted_at && u.status === 'active' && Auth.companies(u).some(function (c) { return c.id === user.companyId; }) && dtDashMaySet_(user, u, dtDashUserLevel_(u));
+  }).map(function (u) {
+    return { id: u.id, name: u.display_name, roles: Store.find('mdm.user_role', function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { return names[x.role_id] || ''; }).filter(Boolean) };
+  });
+  return { people: people.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }) };
+}
+/** dash.widgetsFor {userId}: a person's widgets for the Dashboards card (right mdm.user_widget.lock, the same people as dash.setFor). */
+function apiDashWidgetsForGet_(p, user) {
+  var t = dtDashSetTarget_(p, user);
+  return { userId: t.id, name: t.name || '', widgets: dtDashWidgetsFor_(t) };
+}
 /** Every allowed widget of a person, by dashboard, for the Access card: [{dept, id, kind, shown, locked, fromRole}]. */
 function dtDashWidgetsFor_(target) {
   var out = [];
@@ -188,8 +222,7 @@ function dtDashWidgetsFor_(target) {
  * allowed for that person. shown null and not locked takes the row away (From role). The person is told.
  */
 function apiDashSetFor_(p, user) {
-  var t = dtDashTarget_(p, user), reason = String(p.reason || '').trim();
-  if (!dtDashSuper_(user) && ['L1', 'L2'].indexOf(t.level) >= 0) throw new DtError('no_access', 'msg.no_access');
+  var t = dtDashSetTarget_(p, user), reason = String(p.reason || '').trim();
   if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]);
   var rows = dtDashRows_(t.id), defaults = dtDashDefaults_(user.companyId), pre = dtDashPre_(t, defaults), errs = [], work = [];
   (p.items || []).forEach(function (it) {
@@ -223,7 +256,7 @@ function apiDashDefaults_(p, user) {
   if (!user.isDigiTrans) throw new DtError('no_access', 'msg.no_access');
   var d = dtDashDefaults_(user.companyId);
   return { widgets: DASH_WIDGETS_.map(function (w) { return { id: w.id, dept: d[w.id].dept, kind: w.kind, roles: d[w.id].roles, sort: d[w.id].sort, tuned: d[w.id].tuned }; }),
-    roles: Store.all('mdm.role').filter(function (r) { return dtRoleOn_(r); }).map(function (r) { return { code: r.code, name: r.name, dept: r.department_code || '' }; }) };
+    roles: Store.all('mdm.role').map(function (r) { return { code: r.code, name: r.name, dept: r.department_code || '', on: dtRoleOn_(r) }; }) };   // switched-off roles too, for their names
 }
 /** dash.defaultsSave {widgetId, roles, reason}: DigiTrans tunes the roles a widget starts on for, in this company; setupAll leaves it. */
 function apiDashDefaultsSave_(p, user) {
@@ -376,7 +409,7 @@ function dtDashMonthRange_(n) {
 function dtDashMonthKey_(n) { return dtDashMonthRange_(n).from.slice(0, 7); }
 function dtDashProfit_(user, n, ctx) { return dtNum_(dtDashCall_(user, 'fs.get', dtDashMonthRange_(n), ctx).pl.cur.profit); }
 // the shared summaries (an Accounts widget and its Management twin call the same one)
-function dtDashCash_(a) { var b = a.banks || []; return { value: dtDashSum_(b, function (x) { return x.balance; }), unit: 'INR', count: b.length, rows: dtDashTop_(b, function (x) { return { id: x.id, label: x.name, value: x.balance, sub: x.kind, statusKey: dtDashStatus_(x.kind), available: x.limit ? x.available : null }; }) }; }
+function dtDashCash_(a) { var b = a.banks || []; return { value: dtDashSum_(b, function (x) { return x.balance; }), unit: 'INR', count: b.length, rows: dtDashTop_(b, function (x) { return { id: x.id, label: x.name, value: x.balance, statusKey: dtDashStatus_(x.kind), available: x.limit ? x.available : null }; }) }; }
 function dtDashRecv_(a) {
   var t = a.totals || { buckets: {} }, over = 0; Object.keys(t.buckets).forEach(function (k) { if (k !== 'not_due') over = Ledger.r2(over + t.buckets[k]); });
   return { value: t.total || 0, overdue: over, unit: 'INR', parties: (a.rows || []).length };

@@ -39,6 +39,7 @@ main{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
 .dopen{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .dopen b{overflow-wrap:anywhere}.dlock{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
 .dbig{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums}.dcmp{font-size:var(--fs-sm);font-weight:600}
+@media (max-width:599px){.dlock .dlt{display:none}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:18px;min-height:128px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--ink);font-size:var(--fs-base);font-weight:600;padding:8px;text-align:center}
 .tile .pic{width:60px;height:60px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--brand-tint);color:var(--brand-text)}
 .tile .pic .ms{font-size:36px}
@@ -986,6 +987,7 @@ function drawUsers() {
         u.roles.map(function (r) { var rn = d.roles.filter(function (x) { return x.code === r; })[0]; return '<span class="chip">' + esc(rn ? rn.name : sentence(r.toLowerCase())) + '</span>'; }).join(' ') + (u.status !== 'active' ? ' <span class="chip">' + esc(u.status) + '</span>' : '') + '</span>' +
         (d.canEdit ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(I('edit').caption) + '" onclick="editUser(\'' + u.id + '\')">' + ms('edit') + '</button>' : '') +
         (d.canAccess && !u.protected && u.id !== d.me ? '<button class="iconbtn" style="color:#5B2C83" aria-label="' + esc(I('access').caption) + '" title="' + esc(I('access').caption) + '" onclick="openAccess(\'' + u.id + '\')">' + ms('manage_accounts') + '</button>' : '') +
+        (!d.canAccess && d.canDash && u.dash ? '<button class="iconbtn" style="color:#5B2C83" data-dash="' + esc(u.id) + '" aria-label="' + esc(T('dash.card_title', 'Dashboards')) + '" title="' + esc(T('dash.card_title', 'Dashboards')) + '" onclick="dashForOpen(\'' + u.id + '\')">' + ms('dashboard') + '</button>' : '') +   // Drop 25
         (d.canReset ? '<button class="iconbtn" style="color:#B45309" aria-label="Reset PIN" onclick="resetPin(\'' + u.id + '\')">' + ms('lock_reset') + '</button>' : '') + '</div>';
     }).join('') + '</div>' +
     ((d.others || []).length ? '<b class="row" style="margin-top:8px">' + ms('groups') + esc(T('co.others', 'People in other group companies')) + '</b><div class="card list">' + d.others.map(function (u) {
@@ -5146,15 +5148,19 @@ var DASH_ROWS_ = { st_short: 'qty', st_issue_waiting: 'n', st_gate_today: 'n', p
 function dashDeptOf(arg) {
   var t = ((S.me && S.me.tiles) || []).filter(function (x) { return x.a === arg; })[0];
   if (t && t.dept) return t.dept;
-  return DASH_DEPT_LIST_.indexOf(arg) >= 0 ? arg : S.dashDept || 'sales';
+  if (DASH_DEPT_LIST_.indexOf(arg) >= 0) return arg;
+  if (S.dashDept) return S.dashDept;
+  var kept = ''; try { kept = sessionStorage.getItem('dt_dash') || ''; } catch (e) {}   // a refresh after Back from a card's screen keeps the dashboard
+  return DASH_DEPT_LIST_.indexOf(kept) >= 0 ? kept : 'sales';
 }
-PAGES.dash = function (arg) { S.dashDept = dashDeptOf(arg); S.dashEdit = null; dashLoad(); };
+PAGES.dash = function (arg) { S.dashDept = dashDeptOf(arg); try { sessionStorage.setItem('dt_dash', S.dashDept); } catch (e) {} S.dashEdit = null; dashLoad(); };
 function dashLoad() {
   var dept = S.dashDept;
-  callAll([['dash.get', { dept: dept, slow: false }], ['dash.get', { dept: dept, slow: true }, function () {}]], function (q, s) {
+  callAll([['dash.get', { dept: dept, slow: false }, function () {}], ['dash.get', { dept: dept, slow: true }, function () {}]], function (q, s) {
+    if (!q) { S.dash = { dept: dept, layout: [], data: {}, failed: true }; drawDash(); return; }   // the quick call failed: say so, never a blank page
     var data = Object.assign({}, q.data);
     if (s) Object.assign(data, s.data); else q.layout.forEach(function (l) { if (l.shown && l.slow) data[l.id] = { failed: true }; });   // the slow call failed: those cards say so
-    S.dash = { dept: dept, layout: q.layout, data: data, canLock: q.canLock }; drawDash();
+    S.dash = { dept: dept, layout: q.layout, data: data, canLock: q.canLock, full: !!q.full }; drawDash();
   });
 }
 function dashV(v, unit) {
@@ -5223,7 +5229,7 @@ function dashChart(id, d) {
 function dashLockTag(w) {
   if (!w.locked) return '';
   var t = T('dash.locked_by', 'Locked by {name}').replace('{name}', w.lockedBy || '');
-  return '<span class="dlock" title="' + esc(t) + '">' + ms('lock', 'font-size:18px') + '<span class="muted" style="font-size:12px">' + esc(t) + '</span></span>';
+  return '<span class="dlock" role="img" title="' + esc(t) + '" aria-label="' + esc(t) + '">' + ms('lock', 'font-size:18px') + '<span class="muted dlt" style="font-size:12px" aria-hidden="true">' + esc(t) + '</span></span>';
 }
 /** A card: its name (tap to open its screen), the padlock, then the figure, the rows or the chart. */
 function dashCard(w, d) {
@@ -5254,12 +5260,16 @@ function dashEditCard(w, i, n) {
 }
 function drawDash() {
   var d = S.dash, ed = S.dashEdit, tile = DASH_TILE_[d.dept], title = I(tile).caption !== tile ? I(tile).caption : T('dash.dept_' + d.dept, sentence(d.dept));
-  var html = bar(title, I(tile).icon, true) + '<main><div class="row"><span class="grow"></span><button class="btn ghost" id="dashArrangeBtn" onclick="dashArrange()" aria-pressed="' + !!ed + '">' +   // under the header: a phone's header has no room left
-    (ed ? ms('close') + esc(I('cancel').caption) : ms('tune') + esc(T('dash.arrange', 'Arrange'))) + '</button></div>';
-  if (ed) {
+  var html = bar(title, I(tile).icon, true) + '<main>' +
+    (d.full ? '<button class="btn ghost" id="dashFull" onclick="go(\'storesDash\')">' + ms('warehouse') + esc(T('dash.full', 'Open the full Stores dashboard')) + '</button>' : '') +
+    (d.canLock && !ed ? '<button class="btn ghost" id="dashPeopleBtn" onclick="go(\'dashPeople\')">' + ms('manage_accounts') + esc(T('dash.people', 'People\'s dashboards')) + '</button>' : '') +
+    (d.layout.length ? '<div class="row"><span class="grow"></span><button class="btn ghost" id="dashArrangeBtn" onclick="dashArrange()" aria-pressed="' + !!ed + '">' +   // under the header: a phone's header has no room left
+    (ed ? ms('close') + esc(I('cancel').caption) : ms('tune') + esc(T('dash.arrange', 'Arrange'))) + '</button></div>' : '');
+  if (d.failed) html += '<div class="card" style="align-items:center;padding:32px">' + ms('error', 'font-size:48px;color:#9A3412') + '<b>' + esc(T('dash.failed', 'Could not be worked out')) + '</b></div>';
+  else if (ed) {
     html += '<div class="banner">' + ms('tune') + '<span>' + esc(T('dash.arrange_help', 'Switch a card off to hide it; move cards up or down. A padlock means it was set for you.')) + '</span></div>' +
       '<div class="dashgrid">' + ed.map(function (w, i) { return dashEditCard(w, i, ed.length); }).join('') + '</div>' +
-      '<button class="btn" id="dashSave" onclick="saveDash()">' + ms('check_circle') + esc(I('save').caption) + '</button>' +
+      '<button class="btn" id="dashSave" onclick="saveDash()"' + (S.dashChanged ? '' : ' disabled title="' + esc(T('msg.change_first', 'Change something first')) + '"') + '>' + ms('check_circle') + esc(I('save').caption) + '</button>' +   // grey until a change, also when every card is locked
       '<button class="btn ghost" id="dashReset" onclick="dashReset()">' + ms('restart_alt') + esc(T('dash.my_defaults', 'Back to my defaults')) + '</button>';
   } else {
     var shown = d.layout.filter(function (w) { return w.shown; });
@@ -5270,13 +5280,13 @@ function drawDash() {
 }
 function dashArrange() {
   if (S.dashEdit) { S.dashEdit = null; drawDash(); return; }
-  S.dashEdit = S.dash.layout.map(function (w) { return Object.assign({}, w); }); S.dashMoved = false; S.dirty = {};
+  S.dashEdit = S.dash.layout.map(function (w) { return Object.assign({}, w); }); S.dashMoved = false; S.dashChanged = false; S.dirty = {};
   drawDash();
 }
-function dashTick(i) { var w = S.dashEdit[i]; if (w.locked) return; w.shown = !w.shown; drawDash(); }
+function dashTick(i) { var w = S.dashEdit[i]; if (w.locked) return; w.shown = !w.shown; S.dashChanged = true; drawDash(); }
 function dashMove(i, by) {
   var e = S.dashEdit, j = i + by; if (j < 0 || j >= e.length) return;
-  var x = e[i]; e[i] = e[j]; e[j] = x; S.dashMoved = true; drawDash();
+  var x = e[i]; e[i] = e[j]; e[j] = x; S.dashMoved = true; S.dashChanged = true; drawDash();
 }
 function saveDash() {
   var moved = S.dashMoved, items = S.dashEdit.map(function (w, i) { return { id: w.id, shown: !!w.shown, sort: moved ? (i + 1) * 10 : null }; });   // the order only when it was changed: the rest stays From role
@@ -5312,6 +5322,19 @@ function dashAccessCard(d) {
   return html + '</div>';
 }
 function dashAccRedraw() { var c = $('#dashAccCard'); if (c) c.outerHTML = dashAccessCard(S.acc); needsArm(); armGates(); }
+/* ---- People's dashboards: for holders of mdm.user_widget.lock without Users › Access (a GM): pick a person, then the same card */
+PAGES.dashPeople = function () { call('dash.people', {}, function (d) { S.dashPpl = d.people; drawDashPeople(); }); };
+function drawDashPeople() {
+  $('#app').innerHTML = bar(T('dash.people', 'People\'s dashboards'), 'manage_accounts', true) + '<main><span class="muted">' + esc(T('dash.people_help', 'Pick a person to show, hide or lock their dashboard cards.')) + '</span>' +
+    (S.dashPpl.length ? '<div class="card list">' + S.dashPpl.map(function (u) {
+      return '<button class="item" style="text-align:left;background:none;border:0;font:inherit;color:inherit;width:100%;min-height:48px;cursor:pointer" data-u="' + esc(u.id) + '" onclick="dashForOpen(\'' + u.id + '\')">' + ms('person', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(u.name) + '</b><br><span class="muted">' + esc(u.roles.join(', ')) + '</span></span>' + ms('chevron_right') + '</button>';
+    }).join('') + '</div>' : '<span class="muted">' + esc(T('dash.none', 'Nothing to show here')) + '</span>') + '</main>';
+}
+function dashForOpen(id) { S.accDash = {}; S.dashAccWhy = ''; call('dash.widgetsFor', { userId: id }, function (d) { S.acc = { user: { id: d.userId, name: d.name }, widgets: d.widgets }; go('dashFor'); }); }
+PAGES.dashFor = function () {
+  var d = S.acc; if (!d || !d.widgets) return back();
+  $('#app').innerHTML = bar(d.user.name, 'dashboard', true) + '<main>' + dashAccessCard(d) + '</main>';
+};
 function dashAccGet(id) { var w = S.acc.widgets.filter(function (x) { return x.id === id; })[0]; return S.accDash[id] || { st: dashAccState(w), locked: !!w.locked }; }
 function dashAccSet(id, st) { var x = dashAccGet(id); S.accDash[id] = { st: st, locked: x.locked }; dashAccRedraw(); }
 function dashAccLock(id, on) { var x = dashAccGet(id); S.accDash[id] = { st: x.st, locked: !!on }; dashAccRedraw(); }
@@ -5327,14 +5350,22 @@ function saveDashFor() {
 /* ---- Modules (DigiTrans only): the roles each widget starts on for in this company */
 function dashDefaultsCard() {
   if (!S.me || !S.me.isDigiTrans) return '';
-  if (!S.dashDef) { if (!S.dashDefAsked) { S.dashDefAsked = true; quietCall('dash.defaults', {}, function (r) { S.dashDef = r; if (S.page === 'modules' && S.mod) { var y = window.scrollY; drawModules(); window.scrollTo(0, y); } }); } return ''; }
+  if (!S.dashDef) {
+    if (!S.dashDefAsked) {
+      S.dashDefAsked = true;
+      var redraw = function (r) { S.dashDef = r; if (S.page === 'modules' && S.mod) { var y = window.scrollY; drawModules(); window.scrollTo(0, y); } };
+      google.script.run.withSuccessHandler(function (r) { redraw(r && r.ok ? r.data : { failed: true }); }).withFailureHandler(function () { redraw({ failed: true }); }).api('dash.defaults', {}, S.token);
+    }
+    return '';
+  }
+  if (S.dashDef.failed) return '<div class="card" id="dashDefCard"><b class="row">' + ms('dashboard_customize') + esc(T('dash.defaults_title', 'Dashboard defaults')) + '</b><span class="muted">' + ms('error', 'font-size:18px;vertical-align:-4px;color:#9A3412') + ' ' + esc(T('dash.failed', 'Could not be worked out')) + '</span></div>';
   var D = S.dashDef, names = {}; D.roles.forEach(function (r) { names[r.code] = r.name; });
   var html = '<div class="card" id="dashDefCard"><b class="row">' + ms('dashboard_customize') + esc(T('dash.defaults_title', 'Dashboard defaults')) + '</b>';
   DASH_DEPT_LIST_.forEach(function (dept) {
     var ws = D.widgets.filter(function (w) { return w.dept === dept; }); if (!ws.length) return;
     html += '<details><summary class="row" style="min-height:44px;cursor:pointer">' + ms(I(DASH_TILE_[dept]).icon, 'font-size:18px') + '<b>' + esc(T('dash.dept_' + dept, sentence(dept))) + '</b> <span class="muted">' + ws.length + '</span></summary><div class="list">' + ws.map(function (w) {
       return '<div class="item" style="flex-wrap:wrap"><span class="grow"><b>' + esc(T('dash.' + w.id, sentence(w.id))) + '</b>' + (w.tuned ? ' <span class="chip on">' + esc(T('dash.tuned', 'Changed for this company')) + '</span>' : '') +
-        '<br><span class="muted">' + esc(T('dash.starts_for', 'Starts on for')) + ': ' + esc(w.roles.length ? w.roles.map(function (c) { return names[c] || c; }).join(', ') : T('dash.nobody', 'Nobody: only those who turn it on')) + '</span></span>' +
+        '<br><span class="muted">' + esc(T('dash.starts_for', 'Starts on for')) + ': ' + esc(w.roles.length ? w.roles.map(function (c) { return names[c] || opt(c); }).join(', ') : T('dash.nobody', 'Nobody: only those who turn it on')) + '</span></span>' +
         '<button class="mini" data-dd="' + esc(w.id) + '" onclick="ddOpen(\'' + w.id + '\')">' + ms('edit', 'font-size:18px') + esc(I('edit').caption) + '</button></div>';
     }).join('') + '</div></details>';
   });
@@ -5342,7 +5373,7 @@ function dashDefaultsCard() {
 }
 function ddChips() {
   var D = S.dashDef, pick = S.ddPick;
-  return D.roles.slice().sort(function (a, b) { return (a.dept + a.name).localeCompare(b.dept + b.name); }).map(function (r) { return chipOn(pick.indexOf(r.code) >= 0, r.name, 'ddTick(\'' + r.code + '\')', ' data-role="' + esc(r.code) + '"'); }).join('');
+  return D.roles.filter(function (r) { return r.on !== false || pick.indexOf(r.code) >= 0; }).sort(function (a, b) { return (a.dept + a.name).localeCompare(b.dept + b.name); }).map(function (r) { return chipOn(pick.indexOf(r.code) >= 0, r.name, 'ddTick(\'' + r.code + '\')', ' data-role="' + esc(r.code) + '"'); }).join('');
 }
 function ddOpen(id) {
   var w = S.dashDef.widgets.filter(function (x) { return x.id === id; })[0]; S.ddId = id; S.ddPick = w.roles.slice();

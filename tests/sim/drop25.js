@@ -77,6 +77,19 @@ r = api('dash.setFor', { userId: uid(se), items: [{ id: 't_pay', shown: true, lo
 check('a widget not allowed for the target is refused', !r.ok, err(r));
 r = api('dash.setFor', { userId: uid(sm), items: [{ id: 't_sales', shown: false, locked: true }], reason: 'x' }, se);
 check('without the lock right: refused', !r.ok && /no_access/.test(err(r)), err(r));
+// the GM has no Users screen: dash.people and dash.widgetsFor (fix 1)
+r = api('dash.widgetsFor', { userId: uid(se) }, gm);
+check('GM reads an L3 person\'s widgets (dash.widgetsFor)', r.ok && r.data.userId === uid(se) && r.data.widgets.some(w => w.id === 't_sales' && w.locked), err(r));
+check('dash.widgetsFor refused for an L1 person', !api('dash.widgetsFor', { userId: uid(own) }, gm).ok);
+check('… for an L2 person', !api('dash.widgetsFor', { userId: uid(sm) }, gm).ok);
+check('… for oneself', !api('dash.widgetsFor', { userId: uid(gm) }, gm).ok);
+check('… without the lock right', !api('dash.widgetsFor', { userId: uid(sk) }, se).ok);
+check('GM locks for an L3/L4 person through setFor after reading', api('dash.setFor', { userId: uid(se), items: [{ id: 't_sales', shown: true, locked: true }], reason: 'Still needed' }, gm).ok);
+const ppl = ok(api('dash.people', {}, gm), 'people').people.map(x => x.id);
+check('dash.people lists L3/L4 people for the GM, not L1/L2, not self, not DigiTrans', ppl.includes(uid(se)) && ppl.includes(uid(sk)) && !ppl.includes(uid(own)) && !ppl.includes(uid(sm)) && !ppl.includes(uid(gm)) && !ppl.includes(uid(dt)), ppl);
+const ppS = ok(api('dash.people', {}, sup), 'people sup').people.map(x => x.id);
+check('… the Super admin sees L1 and L2 people too', ppS.includes(uid(own)) && ppS.includes(uid(sm)) && !ppS.includes(uid(dt)));
+check('dash.people refused without the lock right', !api('dash.people', {}, se).ok);
 check('owner (D1, in no list): the sales widgets are off by default', lay(get(own, 'sales'), 't_sales').shown === false && lay(get(own, 'sales'), 't_sales').fromRole === true);
 r = api('dash.setFor', { userId: uid(own), items: [{ id: 't_sales', shown: true, locked: false }], reason: 'Watch the bills' }, sup);
 check('the Super admin may set the owner', r.ok, err(r));
