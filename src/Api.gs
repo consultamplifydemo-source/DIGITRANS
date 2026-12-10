@@ -132,7 +132,14 @@ var TILES = [
   { a: 'counts', any: ['purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], mod: 'X1', g: 'stores', page: 'counts' },
   { a: 'picks', any: ['purchase.pick_list.create', 'purchase.pick_list.edit'], mod: 'X1', g: 'stores', page: 'picks' },
   { a: 'labels', p: 'mdm.location.label', mod: 'X1', g: 'stores', page: 'labels' },
-  { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'storesDash' },
+  { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'dash', dept: 'stores', test: function (u) { return u.can('purchase.stock_balance.report') || (typeof dtDashTile_ === 'function' && dtDashTile_('stores')(u)); } },   // Drop 25: opens the dashboard page (dept stores); Stock value and the 30-day chart open the old Stores dashboard
+  // Drop 25: department dashboards; a tile shows when the person has one allowed widget there; the page reads the tile's dept
+  { a: 'dash_sales', mod: 'C3', g: 'sales', page: 'dash', dept: 'sales', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('sales')(u); } },
+  { a: 'dash_purchase', mod: 'C4', g: 'purchase', page: 'dash', dept: 'purchase', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('purchase')(u); } },
+  { a: 'dash_accounts', mod: 'C1', g: 'accounts', page: 'dash', dept: 'accounts', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('accounts')(u); } },
+  { a: 'dash_hr', mod: 'C7', g: 'hr', page: 'dash', dept: 'hr', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('hr')(u); } },
+  { a: 'dash_ops', g: 'stores', page: 'dash', dept: 'ops', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('ops')(u); } },
+  { a: 'dash_mgmt', g: 'reports', page: 'dash', dept: 'mgmt', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('mgmt')(u); } },
   { a: 'env_log', any: ['purchase.environment_reading.create', 'purchase.environment_reading.view'], mod: 'X1', g: 'stores', page: 'envLog', test: function (u) { return typeof dtEnvTile_ === 'function' && dtEnvTile_(u); } },
   { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || (typeof dtDxDecider_ === 'function' && dtDxDecider_(u)) || (typeof dtQuickWaiting_ === 'function' && dtQuickWaiting_(u) > 0); }, g: 'top', page: 'approvals' },   // Drop 23: a senior named on a spot or emergency purchase
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
@@ -295,97 +302,14 @@ function api(action, payload, token) {
     if (String(action).indexOf('portal.') === 0) return { ok: true, data: dtJsonSafe_(dtPortalApi_(action, payload)) };   // invitation links: the token decides
     if (typeof Archive !== 'undefined') Archive._memo = {};
     if (typeof DT_ASIDE_ !== 'undefined') { DT_ASIDE_ = null; Store._old = null; Store._whole = false; }
-    var spec = ACTIONS[action] || (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) || (typeof SALES_ACTIONS !== 'undefined' && SALES_ACTIONS[action]) ||
-      (typeof PURCHASE_ACTIONS !== 'undefined' && PURCHASE_ACTIONS[action]) ||
-      (typeof SOURCING_ACTIONS !== 'undefined' && SOURCING_ACTIONS[action]) ||
-      (typeof VENDOR_PORTAL_ACTIONS !== 'undefined' && VENDOR_PORTAL_ACTIONS[action]) ||
-      (typeof ADMIN_ACTIONS !== 'undefined' && ADMIN_ACTIONS[action]) ||
-      (typeof ARCHIVE_ACTIONS !== 'undefined' && ARCHIVE_ACTIONS[action]) ||
-      (typeof RECEIVING_ACTIONS !== 'undefined' && RECEIVING_ACTIONS[action]) ||
-      (typeof STOCKCOUNT_ACTIONS !== 'undefined' && STOCKCOUNT_ACTIONS[action]) ||
-      (typeof PAYABLES_ACTIONS !== 'undefined' && PAYABLES_ACTIONS[action]) ||
-      (typeof SCORING_ACTIONS !== 'undefined' && SCORING_ACTIONS[action]) ||
-      (typeof REGISTER_ACTIONS !== 'undefined' && REGISTER_ACTIONS[action]) ||
-      (typeof DEBIT_ACTIONS !== 'undefined' && DEBIT_ACTIONS[action]) ||
-      (typeof LANDED_ACTIONS !== 'undefined' && LANDED_ACTIONS[action]) ||
-      (typeof JOBWORK_ACTIONS !== 'undefined' && JOBWORK_ACTIONS[action]) ||
-      (typeof CREDIT_ACTIONS !== 'undefined' && CREDIT_ACTIONS[action]) ||
-      (typeof RECEIVABLE_ACTIONS !== 'undefined' && RECEIVABLE_ACTIONS[action]) ||
-      (typeof ORG_ACTIONS !== 'undefined' && ORG_ACTIONS[action]) ||
-      (typeof CHECK_ACTIONS !== 'undefined' && CHECK_ACTIONS[action]) ||
-      (typeof RETURN_ACTIONS !== 'undefined' && RETURN_ACTIONS[action]) ||
-      (typeof REFUND_ACTIONS !== 'undefined' && REFUND_ACTIONS[action]) ||
-      (typeof FREIGHT_ACTIONS !== 'undefined' && FREIGHT_ACTIONS[action]) ||
-      (typeof IMPORT_ACTIONS !== 'undefined' && IMPORT_ACTIONS[action]) ||
-      (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
-      (typeof STOCK_ALERT_ACTIONS !== 'undefined' && STOCK_ALERT_ACTIONS[action]) ||
-      (typeof STORES_ACTIONS !== 'undefined' && STORES_ACTIONS[action]) ||
-      (typeof BATCH_ACTIONS !== 'undefined' && BATCH_ACTIONS[action]) ||
-      (typeof STORAGE_ACTIONS !== 'undefined' && STORAGE_ACTIONS[action]) ||
-      (typeof COUNT_ACTIONS !== 'undefined' && COUNT_ACTIONS[action]) ||
-      (typeof PICK_ACTIONS !== 'undefined' && PICK_ACTIONS[action]) ||
-      (typeof HR_ACTIONS !== 'undefined' && HR_ACTIONS[action]) ||
-      (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
-      (typeof ATT_ACTIONS !== 'undefined' && ATT_ACTIONS[action]) ||
-      (typeof LEAVE_ACTIONS !== 'undefined' && LEAVE_ACTIONS[action]) ||
-      (typeof ROLE_ACTIONS !== 'undefined' && ROLE_ACTIONS[action]) ||
-      (typeof PAY_ACTIONS !== 'undefined' && PAY_ACTIONS[action]) ||
-      (typeof PAY_INPUT_ACTIONS !== 'undefined' && PAY_INPUT_ACTIONS[action]) ||
-      (typeof RECRUIT_ACTIONS !== 'undefined' && RECRUIT_ACTIONS[action]) ||
-      (typeof EXIT_ACTIONS !== 'undefined' && EXIT_ACTIONS[action]) ||
-      (typeof STAT_ACTIONS !== 'undefined' && STAT_ACTIONS[action]) ||
-      (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
-      (typeof TRANSFER_ACTIONS !== 'undefined' && TRANSFER_ACTIONS[action]) ||
-      (typeof IC_ACTIONS !== 'undefined' && IC_ACTIONS[action]) ||
-      (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
-      (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
-      (typeof MSME_ACTIONS !== 'undefined' && MSME_ACTIONS[action]) ||   // Drop 19.83
-      (typeof CUSTOMS_ACTIONS !== 'undefined' && CUSTOMS_ACTIONS[action]) ||   // Drop 19.89
-      (typeof QUICK_ACTIONS !== 'undefined' && QUICK_ACTIONS[action]) ||   // Drop 23
-      (typeof CLAIM_ACTIONS !== 'undefined' && CLAIM_ACTIONS[action]) ||
-      (typeof INVESTMENT_ACTIONS !== 'undefined' && INVESTMENT_ACTIONS[action]) ||
-      (typeof FOREX_ACTIONS !== 'undefined' && FOREX_ACTIONS[action]) ||
-      (typeof CONSOL_ACTIONS !== 'undefined' && CONSOL_ACTIONS[action]) ||
-      (typeof MIS_ACTIONS !== 'undefined' && MIS_ACTIONS[action]) ||
-      (typeof COPY_ACTIONS !== 'undefined' && COPY_ACTIONS[action]) ||
-      (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
-      (typeof ASIDE_ACTIONS !== 'undefined' && ASIDE_ACTIONS[action]) ||
-      (typeof CRM_ACTIONS !== 'undefined' && CRM_ACTIONS[action]) ||
-      (typeof WORK_ACTIONS !== 'undefined' && WORK_ACTIONS[action]) ||
-      (typeof PRODUCTION_ACTIONS !== 'undefined' && PRODUCTION_ACTIONS[action]) ||
-      (typeof SERIAL_ACTIONS !== 'undefined' && SERIAL_ACTIONS[action]) ||
-      (typeof SERVICE_ACTIONS !== 'undefined' && SERVICE_ACTIONS[action]) ||
-      (typeof BILLING_ACTIONS !== 'undefined' && BILLING_ACTIONS[action]) ||
-      (typeof POS_ACTIONS !== 'undefined' && POS_ACTIONS[action]) ||
-      (typeof RECORDS_ACTIONS !== 'undefined' && RECORDS_ACTIONS[action]) ||
-      (typeof PEOPLE_ACTIONS !== 'undefined' && PEOPLE_ACTIONS[action]) ||
-      (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS[action]) ||
-      (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
-      (typeof DOC_EXPIRY_ACTIONS !== 'undefined' && DOC_EXPIRY_ACTIONS[action]) ||
-      (typeof VERIFY_ACTIONS !== 'undefined' && VERIFY_ACTIONS[action]) ||
-      (typeof CREDIT_GROUP_ACTIONS !== 'undefined' && CREDIT_GROUP_ACTIONS[action]) ||
-      (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
-      (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
-      (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||
-      (typeof PERIOD_ACTIONS !== 'undefined' && PERIOD_ACTIONS[action]) ||
-      (typeof FA_ACTIONS !== 'undefined' && FA_ACTIONS[action]) ||
-      (typeof TDS_ACTIONS !== 'undefined' && TDS_ACTIONS[action]) ||
-      (typeof GST_ACTIONS !== 'undefined' && GST_ACTIONS[action]) ||
-      (typeof BANKING_ACTIONS !== 'undefined' && BANKING_ACTIONS[action]) ||
-      (typeof FINALS_ACTIONS !== 'undefined' && FINALS_ACTIONS[action]) ||
-      (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
-      (typeof HISTORY_ACTIONS !== 'undefined' && HISTORY_ACTIONS[action]) ||   // Drop 24: History on every record screen
-      (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
+    var spec = dtActionSpec_(action);
     if (action === 'company.switch') { var cu = Auth.user(token); DT_SEES_DT_ = !!cu.isDigiTrans; return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
     Store._sh = {}; Store._shOn = true;   // Drop 19.93: a tab found once a call
     dtWarmCall_(action);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
     var user = Auth.user(token); DT_SEES_DT_ = !!user.isDigiTrans;   // Drop 22.2
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
-    if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
-    if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
-    if (spec.parts && user.partsOff && dtPartsAllOff_(user.partsOff, spec.parts)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 23: an action of one part only, on a table another part shares
-    if (!spec.p && !spec.any && user.partsOff && typeof dtActionParts_ === 'function' && dtPartsAllOff_(user.partsOff, dtActionParts_(action))) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 22: an action that checks its rights inside, of a part that is off
+    if (!dtActionGuard_(action, spec, user)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     var run = function () { return dtStampTimes_(dtJsonSafe_(dtItemsBc_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user)))); };
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
     // Drop 22: a save from the page keeps the columns of parts that are off (Rules.check); never an Excel import or the scenario runner
@@ -401,6 +325,99 @@ function api(action, payload, token) {
   } finally { DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
 }
 
+/** Drop 25: the handler of an action, from every module's action map (api() and the dashboards both find it here). */
+function dtActionSpec_(action) {
+  return ACTIONS[action] || (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) || (typeof SALES_ACTIONS !== 'undefined' && SALES_ACTIONS[action]) ||
+    (typeof PURCHASE_ACTIONS !== 'undefined' && PURCHASE_ACTIONS[action]) ||
+    (typeof SOURCING_ACTIONS !== 'undefined' && SOURCING_ACTIONS[action]) ||
+    (typeof VENDOR_PORTAL_ACTIONS !== 'undefined' && VENDOR_PORTAL_ACTIONS[action]) ||
+    (typeof ADMIN_ACTIONS !== 'undefined' && ADMIN_ACTIONS[action]) ||
+    (typeof ARCHIVE_ACTIONS !== 'undefined' && ARCHIVE_ACTIONS[action]) ||
+    (typeof RECEIVING_ACTIONS !== 'undefined' && RECEIVING_ACTIONS[action]) ||
+    (typeof STOCKCOUNT_ACTIONS !== 'undefined' && STOCKCOUNT_ACTIONS[action]) ||
+    (typeof PAYABLES_ACTIONS !== 'undefined' && PAYABLES_ACTIONS[action]) ||
+    (typeof SCORING_ACTIONS !== 'undefined' && SCORING_ACTIONS[action]) ||
+    (typeof REGISTER_ACTIONS !== 'undefined' && REGISTER_ACTIONS[action]) ||
+    (typeof DEBIT_ACTIONS !== 'undefined' && DEBIT_ACTIONS[action]) ||
+    (typeof LANDED_ACTIONS !== 'undefined' && LANDED_ACTIONS[action]) ||
+    (typeof JOBWORK_ACTIONS !== 'undefined' && JOBWORK_ACTIONS[action]) ||
+    (typeof CREDIT_ACTIONS !== 'undefined' && CREDIT_ACTIONS[action]) ||
+    (typeof RECEIVABLE_ACTIONS !== 'undefined' && RECEIVABLE_ACTIONS[action]) ||
+    (typeof ORG_ACTIONS !== 'undefined' && ORG_ACTIONS[action]) ||
+    (typeof CHECK_ACTIONS !== 'undefined' && CHECK_ACTIONS[action]) ||
+    (typeof RETURN_ACTIONS !== 'undefined' && RETURN_ACTIONS[action]) ||
+    (typeof REFUND_ACTIONS !== 'undefined' && REFUND_ACTIONS[action]) ||
+    (typeof FREIGHT_ACTIONS !== 'undefined' && FREIGHT_ACTIONS[action]) ||
+    (typeof IMPORT_ACTIONS !== 'undefined' && IMPORT_ACTIONS[action]) ||
+    (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
+    (typeof STOCK_ALERT_ACTIONS !== 'undefined' && STOCK_ALERT_ACTIONS[action]) ||
+    (typeof STORES_ACTIONS !== 'undefined' && STORES_ACTIONS[action]) ||
+    (typeof BATCH_ACTIONS !== 'undefined' && BATCH_ACTIONS[action]) ||
+    (typeof STORAGE_ACTIONS !== 'undefined' && STORAGE_ACTIONS[action]) ||
+    (typeof COUNT_ACTIONS !== 'undefined' && COUNT_ACTIONS[action]) ||
+    (typeof PICK_ACTIONS !== 'undefined' && PICK_ACTIONS[action]) ||
+    (typeof HR_ACTIONS !== 'undefined' && HR_ACTIONS[action]) ||
+    (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
+    (typeof ATT_ACTIONS !== 'undefined' && ATT_ACTIONS[action]) ||
+    (typeof LEAVE_ACTIONS !== 'undefined' && LEAVE_ACTIONS[action]) ||
+    (typeof ROLE_ACTIONS !== 'undefined' && ROLE_ACTIONS[action]) ||
+    (typeof PAY_ACTIONS !== 'undefined' && PAY_ACTIONS[action]) ||
+    (typeof PAY_INPUT_ACTIONS !== 'undefined' && PAY_INPUT_ACTIONS[action]) ||
+    (typeof RECRUIT_ACTIONS !== 'undefined' && RECRUIT_ACTIONS[action]) ||
+    (typeof EXIT_ACTIONS !== 'undefined' && EXIT_ACTIONS[action]) ||
+    (typeof STAT_ACTIONS !== 'undefined' && STAT_ACTIONS[action]) ||
+    (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
+    (typeof TRANSFER_ACTIONS !== 'undefined' && TRANSFER_ACTIONS[action]) ||
+    (typeof IC_ACTIONS !== 'undefined' && IC_ACTIONS[action]) ||
+    (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
+    (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
+    (typeof MSME_ACTIONS !== 'undefined' && MSME_ACTIONS[action]) ||   // Drop 19.83
+    (typeof CUSTOMS_ACTIONS !== 'undefined' && CUSTOMS_ACTIONS[action]) ||   // Drop 19.89
+    (typeof QUICK_ACTIONS !== 'undefined' && QUICK_ACTIONS[action]) ||   // Drop 23
+    (typeof CLAIM_ACTIONS !== 'undefined' && CLAIM_ACTIONS[action]) ||
+    (typeof INVESTMENT_ACTIONS !== 'undefined' && INVESTMENT_ACTIONS[action]) ||
+    (typeof FOREX_ACTIONS !== 'undefined' && FOREX_ACTIONS[action]) ||
+    (typeof CONSOL_ACTIONS !== 'undefined' && CONSOL_ACTIONS[action]) ||
+    (typeof MIS_ACTIONS !== 'undefined' && MIS_ACTIONS[action]) ||
+    (typeof COPY_ACTIONS !== 'undefined' && COPY_ACTIONS[action]) ||
+    (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
+    (typeof ASIDE_ACTIONS !== 'undefined' && ASIDE_ACTIONS[action]) ||
+    (typeof CRM_ACTIONS !== 'undefined' && CRM_ACTIONS[action]) ||
+    (typeof WORK_ACTIONS !== 'undefined' && WORK_ACTIONS[action]) ||
+    (typeof PRODUCTION_ACTIONS !== 'undefined' && PRODUCTION_ACTIONS[action]) ||
+    (typeof SERIAL_ACTIONS !== 'undefined' && SERIAL_ACTIONS[action]) ||
+    (typeof SERVICE_ACTIONS !== 'undefined' && SERVICE_ACTIONS[action]) ||
+    (typeof BILLING_ACTIONS !== 'undefined' && BILLING_ACTIONS[action]) ||
+    (typeof POS_ACTIONS !== 'undefined' && POS_ACTIONS[action]) ||
+    (typeof RECORDS_ACTIONS !== 'undefined' && RECORDS_ACTIONS[action]) ||
+    (typeof PEOPLE_ACTIONS !== 'undefined' && PEOPLE_ACTIONS[action]) ||
+    (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS[action]) ||
+    (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
+    (typeof DOC_EXPIRY_ACTIONS !== 'undefined' && DOC_EXPIRY_ACTIONS[action]) ||
+    (typeof VERIFY_ACTIONS !== 'undefined' && VERIFY_ACTIONS[action]) ||
+    (typeof CREDIT_GROUP_ACTIONS !== 'undefined' && CREDIT_GROUP_ACTIONS[action]) ||
+    (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
+    (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
+    (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||
+    (typeof PERIOD_ACTIONS !== 'undefined' && PERIOD_ACTIONS[action]) ||
+    (typeof FA_ACTIONS !== 'undefined' && FA_ACTIONS[action]) ||
+    (typeof TDS_ACTIONS !== 'undefined' && TDS_ACTIONS[action]) ||
+    (typeof GST_ACTIONS !== 'undefined' && GST_ACTIONS[action]) ||
+    (typeof BANKING_ACTIONS !== 'undefined' && BANKING_ACTIONS[action]) ||
+    (typeof FINALS_ACTIONS !== 'undefined' && FINALS_ACTIONS[action]) ||
+    (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
+    (typeof DASH_ACTIONS !== 'undefined' && DASH_ACTIONS[action]) ||   // Drop 25: department dashboards
+    (typeof HISTORY_ACTIONS !== 'undefined' && HISTORY_ACTIONS[action]) ||   // Drop 24: History on every record screen
+    (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
+}
+/** Drop 25: the rights an action asks before its handler runs (api() and the dashboards both check them here). */
+function dtActionGuard_(action, spec, user) {
+  if (spec.p && !user.can(spec.p)) return false;
+  if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return false;
+  if (spec.parts && user.partsOff && dtPartsAllOff_(user.partsOff, spec.parts)) return false;   // Drop 23: an action of one part only, on a table another part shares
+  if (!spec.p && !spec.any && user.partsOff && typeof dtActionParts_ === 'function' && dtPartsAllOff_(user.partsOff, dtActionParts_(action))) return false;   // Drop 22: an action that checks its rights inside, of a part that is off
+  return true;
+}
 /** Lists and screens that can show archived records when asked (payload.archived). */
 var ARCHIVE_READS = { 'requests.list': 1, 'requests.get': 1, 'po.list': 1, 'po.get': 1, 'pbills.list': 1, 'pbills.get': 1, 'orders.list': 1, 'orders.get': 1, 'invoices.list': 1, 'invoices.get': 1, 'parties.list': 1, 'parties.get': 1, 'items.list': 1, 'items.get': 1, 'tasks.home': 1, 'tasks.get': 1 };   // Drop 24.3: tasks too
 /**
@@ -478,7 +495,7 @@ function uiBundleFor_(lang, have) {
 // ---------------------------------------------------------------- actions
 function apiMe_(p, user) {
   var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null;
-  var tiles = dtMyTiles_(user, emp).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
+  var tiles = dtMyTiles_(user, emp).map(function (t) { var o = { a: t.a, page: t.page, g: t.g || '' }; if (t.dept) o.dept = t.dept; return o; });   // Drop 25: a dashboard tile carries its department
   var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
   var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
@@ -734,12 +751,13 @@ function apiUsers_(p, user) {
   var users = Store.all('mdm.user').filter(function (u) { return here[u.id] && (!dtBool_(u.is_protected) || user.isDigiTrans); }).map(function (u) {
     return { id: u.id, version: u.version, login: u.login, name: u.display_name, kind: u.user_kind, method: u.auth_method, lang: u.ui_language,
       status: u.status, protected: dtBool_(u.is_protected), mustChange: dtBool_(u.must_change_secret), lastSeen: seen[u.id] || '', employee: u.employee_id && typeof dtEmpName_ === 'function' ? (function (e) { return e ? { id: e.id, code: e.employee_code, name: dtEmpName_(e), status: e.status } : null; })(Store.get('mdm.employee', u.employee_id)) : null,   // Drop 19.73
-      roles: ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r ? r.code : ''; }) };
+      roles: ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r ? r.code : ''; }),
+      dash: typeof dtDashMaySet_ === 'function' && dtDashMaySet_(user, u, ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r && dtRoleOn_(r) && r.authority_level; }).filter(Boolean).sort()[0]) };   // Drop 25: may set this person's dashboard
   });
   // Drop 19.73: employees with no sign-in, to link a user to (for those who may link)
   var linked = {}; Store.all('mdm.user').forEach(function (u) { if (u.employee_id) linked[u.employee_id] = 1; });
   var noSignIn = (user.can('mdm.employee.access') || user.can('mdm.user.edit')) && Config.has('mdm.employee') && typeof dtEmpName_ === 'function' ? Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status !== 'exited' && !linked[e.id]; }).map(function (e) { return { id: e.id, code: e.employee_code, name: dtEmpName_(e) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) : [];
-  return { noSignIn: noSignIn, canMakeEmployee: user.can('mdm.employee.create'), users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '' }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), me: user.id, others: others };
+  return { noSignIn: noSignIn, canMakeEmployee: user.can('mdm.employee.create'), users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '' }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), canDash: user.can('mdm.user_widget.lock'), me: user.id, others: others };
 }
 
 function apiUserSave_(p, user) {

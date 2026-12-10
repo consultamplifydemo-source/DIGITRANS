@@ -1131,6 +1131,17 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 66. Drop 24: the approval type of asking to cancel a sent purchase order (decided one level above the asker, never by the asker)
   if (company && !tab('mdm', 'transaction_type').rows.some(function (t) { return t.code === 'po_cancel'; })) add('mdm', 'transaction_type', [{ code: 'po_cancel', name: 'Cancel a purchase order', kind: 'limit', category: 'financial', department_code: 'D4', source_table: 'purchase.purchase_order',
     limit_unit: 'INR', self_authorise: false, response_hours: 24, budget_check: 'off', approval_fields: '[]', module: 'C4' }]);
+  // 67. Drop 25: dashboard widget defaults for every company
+  //     a row per widget per company from the registry (Dashboards.gs); a row DigiTrans tuned is left alone. The other companies
+  //     are also topped up by dtGroupTopUp_; both seed from the registry, never from another company's tuning.
+  if (typeof dtDashSeed_ === 'function' && colsBy['cfg.dashboard_widget']) {
+    var dwRows = tab('cfg', 'dashboard_widget').rows;
+    tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (c) {
+      var dwUpd = 0;
+      dtDashSeed_(c.id, dwRows, function (rs) { add('cfg', 'dashboard_widget', rs); }, function (r, ch) { upd('cfg', 'dashboard_widget', r, ch); dwUpd++; });
+      if (dwUpd) log.push('Dashboard defaults brought in step: ' + dwUpd);
+    });
+  }
 }
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [

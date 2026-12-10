@@ -133,6 +133,6 @@ var ACTION_PARTS_ = [
   [/^(petty|expclaims|bud)\./, ['accounts']], [/^comm\./, ['sales']], [/^talk\./, ['work']],
   [/^grn\./, ['receiving']], [/^vendors\.status$/, ['desk']]
 ];
-var ACTION_CORE_ = /^(me|auth\.\w+|user\.language|notices\.\w+|home\.layout|help\.\w+|profile\.\w+|employees\.doc(Add|Get)|nominees\.save|companies\.list|items\.save|pdf\.(info|get)|history\.get)$/;   // Drop 24: history.get checks the record's own get right, which a hidden part has already taken away
+var ACTION_CORE_ = /^(me|auth\.\w+|user\.language|notices\.\w+|home\.layout|help\.\w+|profile\.\w+|employees\.doc(Add|Get)|nominees\.save|companies\.list|items\.save|pdf\.(info|get)|history\.get|dash\.get)$/;   // Drop 24: history.get checks the record's own get right, which a hidden part has already taken away; Drop 25: dash.get shows only widgets whose own screen, module and part are allowed (dtDashAllowed_)
 /** The parts of an action that checks its rights inside ([] = CORE). */
 function dtActionParts_(action) { for (var i = 0; i < ACTION_PARTS_.length; i++) if (ACTION_PARTS_[i][0].test(action)) return ACTION_PARTS_[i][1]; return []; }

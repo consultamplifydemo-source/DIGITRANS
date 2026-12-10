@@ -164,6 +164,8 @@ EXTRA = [
  ("hr.leave_request.cancel_any","C7","approve","Cancel anyone's approved leave, with a reason; the days go back to the balance","D6"),
  ("hr.leave_ledger.adjust","C7","edit","Enter opening leave balances, give comp-off and correct a balance, with a reason","D6"),
  ("hr.leave_ledger.encash","C7","approve","Record leave encashed (paid through payroll)","D6"),
+ ("mdm.user_widget.lock","C12","approve","Lock a person's dashboard widgets so they cannot change them","SA"),
+ ("wf.approval_request.view_all","CORE","view","See every approval waiting in the company, not only your own","D1"),
  ("mdm.role.switch","C12","edit","Switch job roles on or off; a role that is off gives nobody any rights until it is switched on again","SA"),
  ("hr.salary_structure.approve","C8","approve","Approve a salary or a revision (not one you entered)","D1"),
  ("hr.payroll_run.approve","C8","approve","Approve a payroll run (not one you prepared)","D2"),
@@ -281,6 +283,18 @@ def grants(role):
         if role == "DT_SUPER": out.add(code); continue
         if role == "CLIENT_SUPER":
             if code not in ("cfg.module_switch.switch","mdm.party.waive"): out.add(code)   # waivers: top management only
+            continue
+        if tbl == "mdm.user_widget" and code != "mdm.user_widget.lock":   # Drop 25: a person arranges their own dashboard (dash.arrange checks ownership)
+            if role != "STAT_AUDITOR": out.add(code)
+            continue
+        if code == "mdm.user_widget.lock":
+            if role == "GM": out.add(code)
+            continue
+        if code == "fin.statement.view" and role == "GM":   # Drop 25: the owner decided (11 Dec 2026) the GM sees the final statements, as Drop 10.3 intended
+            out.add(code)
+            continue
+        if code == "wf.approval_request.view_all":
+            if role in ("OWNER","GM"): out.add(code)
             continue
         if role == "STAT_AUDITOR":   # Drop 10.9: reads, and raises queries
             if act == "view" and mod in ("C1","C2","C3","C4","C5","X1","X2","X7","X10","QC","JOB") and not code.startswith(("hr.","mdm.employee","cfg.","wf.")) and not code.endswith(".label"): out.add(code)
@@ -725,6 +739,8 @@ def job_grants(j):
         hit = fnmatch.filter(allc, pat); assert hit or '*' in pat, ('unknown right', code, pat); out |= set(hit)
     for pat in [x for x in drop.split(',') if x]: out -= set(fnmatch.filter(allc, pat))
     out.discard("cfg.module_switch.switch")
+    out -= {"wf.approval_request.view_all", "mdm.user_widget.lock"}   # Drop 25: the owner, the GM and the Super admins only, never through a base role
+    out |= {"mdm.user_widget.create", "mdm.user_widget.edit"}   # Drop 25: every job role arranges its own dashboard
     if lvl in ("L1","L2","L3"): out.add("mdm.party.expiry_exception")   # Drop 17.2
     return out
 for j in JOB_ROLES: G[j[0]] = job_grants(j)
@@ -842,6 +858,12 @@ UI_ACTION = [
  ("group_balances","sync_alt","C1","Group balances","समूह के बकाया","ഗ്രൂപ്പ് ബാക്കികൾ"),
  ("group_report","monitoring","CORE","Group report","समूह रिपोर्ट","ഗ്രൂപ്പ് റിപ്പോർട്ട്"),
  ("labels","qr_code_2","X1","Labels","लेबल","ലേബലുകൾ"),
+ ("dash_sales","monitoring","C3","Sales dashboard","बिक्री डैशबोर्ड","വിൽപ്പന ഡാഷ്‌ബോർഡ്"),   # Drop 25
+ ("dash_purchase","shopping_cart","C4","Purchase dashboard","खरीद डैशबोर्ड","വാങ്ങൽ ഡാഷ്‌ബോർഡ്"),
+ ("dash_accounts","account_balance_wallet","C1","Accounts dashboard","लेखा डैशबोर्ड","കണക്ക് ഡാഷ്‌ബോർഡ്"),
+ ("dash_hr","groups","C7","HR dashboard","एचआर डैशबोर्ड","എച്ച്ആർ ഡാഷ്‌ബോർഡ്"),
+ ("dash_ops","precision_manufacturing","CORE","Production and operations","उत्पादन और संचालन","ഉൽപ്പാദനവും പ്രവർത്തനങ്ങളും"),
+ ("dash_mgmt","insights","CORE","Management dashboard","प्रबंधन डैशबोर्ड","മാനേജ്മെന്റ് ഡാഷ്‌ബോർഡ്"),
  ("stores_dash","dashboard","X1","Stores dashboard","स्टोर डैशबोर्ड","സ്റ്റോർ ഡാഷ്‌ബോർഡ്"),
  ("ledger","account_balance","C1","Accounts","खाते","കണക്കുകൾ"),
  ("coa","account_tree","C1","Chart of accounts","खातों का चार्ट","അക്കൗണ്ടുകളുടെ ചാർട്ട്"),
@@ -2895,6 +2917,91 @@ UI_TEXT = [
  ("gr.of_which_ic", "of which with group companies", "इसमें समूह की कंपनियों से", "ഇതിൽ ഗ്രൂപ്പ് കമ്പനികളുമായി"),
  ("gr.total", "Group total", "समूह का कुल", "ഗ്രൂപ്പ് ആകെ"),
  ("gr.within", "within the group", "समूह के अंदर", "ഗ്രൂപ്പിനുള്ളിൽ"),
+ ("dash.arrange", "Arrange", "व्यवस्थित करें", "ക്രമീകരിക്കുക"),   # Drop 25
+ ("dash.late", "Not worked out in time: open the dashboard again later", "समय पर नहीं निकाला जा सका: डैशबोर्ड बाद में फिर खोलें", "സമയത്തിനുള്ളിൽ കണക്കാക്കാനായില്ല: ഡാഷ്‌ബോർഡ് പിന്നീട് വീണ്ടും തുറക്കുക"),
+ ("dash.locked_super", "A Super admin locked this card: only a Super admin can change it", "इस कार्ड को सुपर एडमिन ने लॉक किया है: इसे केवल सुपर एडमिन बदल सकता है", "ഈ കാർഡ് സൂപ്പർ അഡ്മിൻ ലോക്ക് ചെയ്തതാണ്: സൂപ്പർ അഡ്മിന് മാത്രമേ മാറ്റാനാകൂ"),
+ ("dash.my_defaults", "Back to my defaults", "मेरी डिफ़ॉल्ट पर वापस", "എന്റെ ഡിഫോൾട്ടുകളിലേക്ക് മടങ്ങുക"),
+ ("dash.locked_by", "Locked by {name}", "{name} ने लॉक किया", "{name} ലോക്ക് ചെയ്തു"),
+ ("dash.failed", "Could not be worked out", "निकाला नहीं जा सका", "കണക്കാക്കാൻ കഴിഞ്ഞില്ല"),
+ ("dash.none", "Nothing to show here", "यहाँ दिखाने को कुछ नहीं", "ഇവിടെ കാണിക്കാൻ ഒന്നുമില്ല"),
+ ("dash.defaults_title", "Dashboard defaults", "डैशबोर्ड की डिफ़ॉल्ट", "ഡാഷ്‌ബോർഡ് ഡിഫോൾട്ടുകൾ"),
+ ("dash.starts_for", "Starts on for", "इनके लिए शुरू से चालू", "ഇവർക്ക് തുടക്കത്തിൽ ഓണാണ്"),
+ ("dash.from_role", "From role", "भूमिका से", "റോളിൽ നിന്ന്"),
+ ("dash.lock", "Lock", "लॉक करें", "ലോക്ക് ചെയ്യുക"),
+ ("dash.vs_last", "against last month", "पिछले महीने की तुलना में", "കഴിഞ്ഞ മാസത്തെ അപേക്ഷിച്ച്"),
+ ("dash.notice_set", "Your dashboard was changed by {name}", "आपका डैशबोर्ड {name} ने बदला", "നിങ്ങളുടെ ഡാഷ്‌ബോർഡ് {name} മാറ്റി"),
+ ("dash.card_title", "Dashboards", "डैशबोर्ड", "ഡാഷ്‌ബോർഡുകൾ"),
+ ("dash.show", "Show", "दिखाएँ", "കാണിക്കുക"),
+ ("dash.hide", "Hide", "छिपाएँ", "മറയ്ക്കുക"),
+ ("dash.hidden", "Hidden: not on your dashboard", "छिपा: आपके डैशबोर्ड पर नहीं", "മറച്ചത്: നിങ്ങളുടെ ഡാഷ്‌ബോർഡിൽ ഇല്ല"),
+ ("dash.more", "{n} more", "{n} और", "{n} കൂടി"),
+ ("dash.up", "Move up", "ऊपर करें", "മുകളിലേക്ക് നീക്കുക"),
+ ("dash.down", "Move down", "नीचे करें", "താഴേക്ക് നീക്കുക"),
+ ("dash.rise", "Up", "बढ़ा", "കൂടി"),
+ ("dash.fall", "Down", "घटा", "കുറഞ്ഞു"),
+ ("dash.same", "Same as last month", "पिछले महीने जितना", "കഴിഞ്ഞ മാസത്തെ പോലെ"),
+ ("dash.open", "Open the screen", "स्क्रीन खोलें", "സ്ക്രീൻ തുറക്കുക"),
+ ("dash.arrange_help", "Switch a card off to hide it; move cards up or down. A padlock means it was set for you.", "किसी कार्ड को छिपाने के लिए बंद करें; कार्ड ऊपर या नीचे करें। ताला का मतलब है कि यह आपके लिए तय किया गया है।", "ഒരു കാർഡ് മറയ്ക്കാൻ ഓഫ് ചെയ്യുക; കാർഡുകൾ മുകളിലേക്കോ താഴേക്കോ നീക്കുക. പൂട്ട് എന്നാൽ ഇത് നിങ്ങൾക്കായി നിശ്ചയിച്ചതാണ്."),
+ ("dash.access_help", "Show or hide a dashboard card for this person; Lock stops them changing it. Your reason is logged and they are told.", "इस व्यक्ति के लिए डैशबोर्ड कार्ड दिखाएँ या छिपाएँ; लॉक करने पर वे इसे बदल नहीं सकते। आपका कारण दर्ज होता है और उन्हें बताया जाता है।", "ഈ വ്യക്തിക്കായി ഒരു ഡാഷ്‌ബോർഡ് കാർഡ് കാണിക്കുക അല്ലെങ്കിൽ മറയ്ക്കുക; ലോക്ക് ചെയ്താൽ അവർക്ക് അത് മാറ്റാനാവില്ല. നിങ്ങളുടെ കാരണം രേഖപ്പെടുത്തുകയും അവരെ അറിയിക്കുകയും ചെയ്യും."),
+ ("dash.tuned", "Changed for this company", "इस कंपनी के लिए बदला गया", "ഈ കമ്പനിക്കായി മാറ്റി"),
+ ("dash.nobody", "Nobody: only those who turn it on", "कोई नहीं: केवल वे जो इसे चालू करें", "ആരുമില്ല: ഓൺ ചെയ്യുന്നവർക്ക് മാത്രം"),
+ ("dash.full", "Open the full Stores dashboard", "पूरा स्टोर डैशबोर्ड खोलें", "മുഴുവൻ സ്റ്റോർ ഡാഷ്‌ബോർഡ് തുറക്കുക"),
+ ("dash.people", "People's dashboards", "लोगों के डैशबोर्ड", "ആളുകളുടെ ഡാഷ്‌ബോർഡുകൾ"),
+ ("dash.people_help", "Pick a person to show, hide or lock their dashboard cards.", "किसी व्यक्ति को चुनें और उसके डैशबोर्ड कार्ड दिखाएँ, छिपाएँ या लॉक करें।", "ഒരാളെ തിരഞ്ഞെടുത്ത് അവരുടെ ഡാഷ്‌ബോർഡ് കാർഡുകൾ കാണിക്കുക, മറയ്ക്കുക അല്ലെങ്കിൽ ലോക്ക് ചെയ്യുക."),
+ ("dash.dept_sales", "Sales", "बिक्री", "വിൽപ്പന"),
+ ("dash.dept_purchase", "Purchase", "खरीद", "വാങ്ങൽ"),
+ ("dash.dept_stores", "Stores", "स्टोर", "സ്റ്റോർ"),
+ ("dash.dept_accounts", "Accounts", "लेखा", "കണക്കുകൾ"),
+ ("dash.dept_hr", "HR", "एचआर", "എച്ച്ആർ"),
+ ("dash.dept_ops", "Production and operations", "उत्पादन और संचालन", "ഉൽപ്പാദനവും പ്രവർത്തനങ്ങളും"),
+ ("dash.dept_mgmt", "Management", "प्रबंधन", "മാനേജ്മെന്റ്"),
+ ("dash.sales_month", "Sales this month", "इस महीने की बिक्री", "ഈ മാസത്തെ വിൽപ്പന"),   # Drop 25 task 3: widget names
+ ("dash.sales_target", "My target", "मेरा लक्ष्य", "എന്റെ ലക്ഷ്യം"),
+ ("dash.sales_waiting", "Orders waiting for approval or credit", "मंज़ूरी या क्रेडिट के इंतज़ार में ऑर्डर", "അനുമതിക്കോ ക്രെഡിറ്റിനോ കാത്തിരിക്കുന്ന ഓർഡറുകൾ"),
+ ("dash.sales_late", "Late orders", "देर वाले ऑर्डर", "വൈകിയ ഓർഡറുകൾ"),
+ ("dash.sales_overdue", "Bills overdue", "बकाया बिल", "കുടിശ്ശികയായ ബില്ലുകൾ"),
+ ("dash.sales_quotes_ending", "Quotations ending soon", "जल्द खत्म होने वाले कोटेशन", "ഉടൻ കാലാവധി തീരുന്ന ക്വട്ടേഷനുകൾ"),
+ ("dash.sales_trend", "Sales, last 12 months", "बिक्री, पिछले 12 महीने", "വിൽപ്പന, കഴിഞ്ഞ 12 മാസം"),
+ ("dash.pur_requests", "Requests to act on", "कार्रवाई के लिए अनुरोध", "നടപടി എടുക്കേണ്ട അഭ്യർത്ഥനകൾ"),
+ ("dash.pur_waiting", "Purchase orders waiting for approval", "मंज़ूरी के इंतज़ार में खरीद ऑर्डर", "അനുമതിക്ക് കാത്തിരിക്കുന്ന പർച്ചേസ് ഓർഡറുകൾ"),
+ ("dash.pur_late", "Late purchase orders", "देर वाले खरीद ऑर्डर", "വൈകിയ പർച്ചേസ് ഓർഡറുകൾ"),
+ ("dash.pur_held_bills", "Supplier bills on hold", "रोके गए सप्लायर बिल", "തടഞ്ഞുവച്ച സപ്ലയർ ബില്ലുകൾ"),
+ ("dash.pur_spend", "Spend this month by vendor", "इस महीने वेंडर के अनुसार खर्च", "ഈ മാസം വെണ്ടർ തിരിച്ചുള്ള ചെലവ്"),
+ ("dash.pur_watch", "Vendors on watch", "निगरानी में वेंडर", "നിരീക്ഷണത്തിലുള്ള വെണ്ടർമാർ"),
+ ("dash.pur_trend", "Purchases, last 12 months", "खरीद, पिछले 12 महीने", "വാങ്ങലുകൾ, കഴിഞ്ഞ 12 മാസം"),
+ ("dash.st_value", "Stock value", "स्टॉक का मूल्य", "സ്റ്റോക്ക് മൂല്യം"),
+ ("dash.st_short", "Items running short", "कम पड़ रहे आइटम", "കുറവുള്ള ഇനങ്ങൾ"),
+ ("dash.st_expiry", "Batches expiring and expired", "समाप्त होने वाले और समाप्त बैच", "കാലാവധി തീരുന്നതും തീർന്നതുമായ ബാച്ചുകൾ"),
+ ("dash.st_on_hold", "Batches on hold", "रोके गए बैच", "തടഞ്ഞുവച്ച ബാച്ചുകൾ"),
+ ("dash.st_gate_today", "Expected at the gate today", "आज गेट पर अपेक्षित", "ഇന്ന് ഗേറ്റിൽ പ്രതീക്ഷിക്കുന്നവ"),
+ ("dash.st_issue_waiting", "Requests waiting to be given", "देने के लिए प्रतीक्षारत अनुरोध", "നൽകാൻ കാത്തിരിക്കുന്ന അഭ്യർത്ഥനകൾ"),
+ ("dash.st_trend", "Stock in and out, last 30 days", "स्टॉक आया और गया, पिछले 30 दिन", "സ്റ്റോക്ക് വന്നതും പോയതും, കഴിഞ്ഞ 30 ദിവസം"),
+ ("dash.acc_cash", "Cash and bank", "नकद और बैंक", "പണവും ബാങ്കും"),   # Drop 25 task 4: widget names
+ ("dash.acc_receivable", "To receive from customers", "ग्राहकों से लेना है", "ഉപഭോക്താക്കളിൽ നിന്ന് ലഭിക്കാനുള്ളത്"),
+ ("dash.acc_payable", "To pay vendors this week", "इस सप्ताह विक्रेताओं को देना है", "ഈ ആഴ്ച വെണ്ടർമാർക്ക് നൽകാനുള്ളത്"),
+ ("dash.acc_tax_due", "Tax returns and deposits due", "कर रिटर्न और जमा की देय तिथियाँ", "നികുതി റിട്ടേണുകളും അടവുകളും"),
+ ("dash.acc_held_bills", "Supplier bills on hold", "रोके गए आपूर्तिकर्ता बिल", "തടഞ്ഞുവെച്ച വിതരണക്കാരുടെ ബില്ലുകൾ"),
+ ("dash.acc_profit", "Profit this month", "इस महीने का लाभ", "ഈ മാസത്തെ ലാഭം"),
+ ("dash.acc_bank_match", "Bank lines to match", "मिलान के लिए बैंक प्रविष्टियाँ", "പൊരുത്തപ്പെടുത്താനുള്ള ബാങ്ക് വരികൾ"),
+ ("dash.hr_headcount", "People working", "काम कर रहे लोग", "ജോലി ചെയ്യുന്നവർ"),
+ ("dash.hr_today", "Present today", "आज उपस्थित", "ഇന്ന് ഹാജർ"),
+ ("dash.hr_leave_waiting", "Leave waiting for a decision", "निर्णय की प्रतीक्षा में छुट्टी", "തീരുമാനം കാത്തിരിക്കുന്ന അവധി"),
+ ("dash.hr_coming", "Coming up for people this week", "इस सप्ताह लोगों के लिए आगे", "ഈ ആഴ്ച ജീവനക്കാർക്ക് വരാനുള്ളത്"),
+ ("dash.hr_payroll", "Payroll this month", "इस महीने का वेतन", "ഈ മാസത്തെ ശമ്പളം"),
+ ("dash.hr_hiring", "Hiring", "भर्ती", "നിയമനം"),
+ ("dash.hr_notice", "Serving notice", "नोटिस अवधि में", "നോട്ടീസ് കാലയളവിൽ"),
+ ("dash.ops_work_orders", "Work orders open", "खुले कार्य आदेश", "തുറന്ന വർക്ക് ഓർഡറുകൾ"),
+ ("dash.ops_material_short", "Material to buy or make", "खरीदने या बनाने के लिए सामग्री", "വാങ്ങാനോ ഉണ്ടാക്കാനോ ഉള്ള സാധനങ്ങൾ"),
+ ("dash.ops_output", "Output this month", "इस महीने का उत्पादन", "ഈ മാസത്തെ ഉൽപ്പാദനം"),
+ ("dash.ops_tickets", "Tickets open", "खुले टिकट", "തുറന്ന ടിക്കറ്റുകൾ"),
+ ("dash.ops_service_jobs", "Service jobs open", "खुले सर्विस कार्य", "തുറന്ന സർവീസ് ജോലികൾ"),
+ ("dash.mg_month", "This month: sales, purchases, profit", "इस महीने: बिक्री, खरीद, लाभ", "ഈ മാസം: വിൽപ്പന, വാങ്ങൽ, ലാഭം"),
+ ("dash.mg_cash", "Cash and bank", "नकद और बैंक", "പണവും ബാങ്കും"),
+ ("dash.mg_dues", "To receive and to pay", "लेना और देना", "ലഭിക്കാനും നൽകാനുമുള്ളത്"),
+ ("dash.mg_stock", "Stock value", "स्टॉक का मूल्य", "സ്റ്റോക്ക് മൂല്യം"),
+ ("dash.mg_people", "People and payroll", "लोग और वेतन", "ജീവനക്കാരും ശമ്പളവും"),
+ ("dash.mg_approvals", "Approvals waiting", "प्रतीक्षारत स्वीकृतियाँ", "കാത്തിരിക്കുന്ന അംഗീകാരങ്ങൾ"),
+ ("dash.mg_trend", "Sales and purchases, 12 months", "बिक्री और खरीद, 12 महीने", "വിൽപ്പനയും വാങ്ങലും, 12 മാസം"),
  ("page.stores_dash", "Stores dashboard", "स्टोर डैशबोर्ड", "സ്റ്റോർ ഡാഷ്‌ബോർഡ്"),
  ("sd.stock_value", "Stock value", "स्टॉक का मूल्य", "സ്റ്റോക്ക് മൂല്യം"),
  ("sd.items", "Items in stock", "स्टॉक में आइटम", "സ്റ്റോക്കിലുള്ള ഇനങ്ങൾ"),
@@ -7104,7 +7211,7 @@ checks.append(("Only the DigiTrans Super admin can switch modules", "pass" if lo
 counts = {}
 for t in TABLES: counts[t['schema']] = counts.get(t['schema'],0)+1
 checks.append(("Tables per file", "info", ", ".join(f"{k} {v}" for k,v in counts.items()) + f"; {len(COLS)} columns in all"))
-sens_leak = [f"{j[0]}:{c}" for j in JOB_ROLES for c in G[j[0]] if (c.endswith(".view_sensitive") or c.startswith("cfg.") or c.startswith("mdm.user") or c.startswith("mdm.role")) and not (j[6] and c in G[j[6]]) and c not in j[8].split(",")]
+sens_leak = [f"{j[0]}:{c}" for j in JOB_ROLES for c in G[j[0]] if (c.endswith(".view_sensitive") or c.startswith("cfg.") or (c.startswith("mdm.user") and not c.startswith("mdm.user_widget")) or c.startswith("mdm.role")) and not (j[6] and c in G[j[6]]) and c not in j[8].split(",")]
 checks.append(("Job roles get sensitive rights (encrypted fields, settings, users and roles) only by name or from the role they start from", "pass" if not sens_leak else "fail", "; ".join(sens_leak[:20])))
 checks.append(("Totals", "info", f"{len(MODULES)} modules, {len(PROFS)} profiles, {len(perms)} permissions, {len(ROLES)} system roles and {len(JOB_ROLES)} job roles, {len(UI_ACTION)} icons, {len(UI_TEXT)} texts"))
 sheet("checks", ["check","result","detail"], checks, {"check":70,"detail":90})
