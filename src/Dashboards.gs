@@ -13,6 +13,10 @@ var DASH_DEPTS_ = ['sales', 'purchase', 'stores', 'accounts', 'hr', 'ops', 'mgmt
 /** The dashboards of a role's department, for a role in no widget's list (a client's own role). */
 var DASH_DEPT_OF_ = { D1: ['mgmt'], D2: ['accounts'], D3: ['sales'], D4: ['purchase', 'stores'], D5: ['ops'], D6: ['hr'] };
 var DASH_SUPERS_ = ['DT_SUPER', 'CLIENT_SUPER'];
+/** Rule 7: a dashboard call stops starting work after DASH_BUDGET_MS_ (test hook DT_DASH_BUDGET_MS_); what is left says late. */
+var DASH_BUDGET_MS_ = 8000;
+/** List screens that send at most this many rows: a widget whose answer is that long says 200+ (capped). */
+var DASH_CAP_ = { 'orders.list': 200, 'invoices.list': 200, 'po.list': 200, 'requests.list': 200, 'pbills.list': 200, 'cq.list': 200 };
 
 var DASH_ACTIONS = {
   'dash.get': { fn: function (p, u) { return apiDashGet_(p, u); } },   // every widget checks its own action's rights
@@ -37,6 +41,7 @@ function dtDashSuper_(user) { return !!user.isDigiTrans || (user.roles || []).in
 function dtDashCall_(user, action, params, ctx) {
   var key = 'call:' + action + ':' + JSON.stringify(params || {});
   if (ctx && Object.prototype.hasOwnProperty.call(ctx, key)) return dtDashClone_(ctx[key]);
+  if (ctx && ctx._deadline && Date.now() > ctx._deadline) throw new DtError('late', 'Out of time');   // rule 7: no new screen read once the budget is spent
   var spec = dtActionSpec_(action);
   if (!spec) throw new DtError('unknown', 'Unknown action ' + action);
   if (!dtActionGuard_(action, spec, user)) throw new DtError('no_access', 'msg.no_access');
@@ -126,14 +131,24 @@ function dtDashTile_(dept) {
 
 /** dash.get {dept, slow}: the layout and the figures of the widgets shown (quick ones, or with slow the others). One failing widget fails alone. */
 function apiDashGet_(p, user) {
-  var dept = dtDashDeptOk_(String(p.dept || '')), layout = dtDashLayout_(user, dept), ctx = {}, data = {}, slow = !!p.slow;
+  var budget = typeof DT_DASH_BUDGET_MS_ === 'number' ? DT_DASH_BUDGET_MS_ : DASH_BUDGET_MS_, t0 = Date.now();
+  var dept = dtDashDeptOk_(String(p.dept || '')), layout = dtDashLayout_(user, dept), ctx = { _deadline: t0 + budget }, data = {}, slow = !!p.slow;
   layout.forEach(function (l) {
     if (!l.shown || l.slow !== slow) return;
+    if (Date.now() > ctx._deadline) { data[l.id] = { failed: true, late: true }; return; }   // not reached in time: says so, the rest of the page shows
     var w = dtDashWidget_(l.id);
-    try { data[l.id] = w.fn(dtDashCall_(user, w.src, dtDashParams_(w, user), ctx), user, ctx) || {}; }
-    catch (e) { console.error('dashboard widget ' + l.id + ': ' + (e && e.message)); data[l.id] = { failed: true }; }
+    try {
+      var a = dtDashCall_(user, w.src, dtDashParams_(w, user), ctx), cap = DASH_CAP_[w.src], list = Array.isArray(a) ? a : a && Array.isArray(a.rows) ? a.rows : null;
+      data[l.id] = w.fn(a, user, ctx) || {};
+      if (typeof cap === 'number' && list && list.length >= cap) data[l.id].capped = true;   // the screen sent its most: the count is at least this
+    } catch (e) {
+      var late = !!(e && e.code === 'late');
+      if (!late) console.error('dashboard widget ' + l.id + ': ' + (e && e.message));
+      data[l.id] = late ? { failed: true, late: true } : { failed: true };
+    }
   });
   return { dept: dept, layout: layout, data: data, canLock: dtDashSuper_(user) || user.can('mdm.user_widget.lock'),
+    canArrange: user.can('mdm.user_widget.create') || user.can('mdm.user_widget.edit'),
     full: dept === 'stores' && user.can('purchase.stock_balance.report') };   // the page offers the full Stores dashboard
 }
 
@@ -192,7 +207,7 @@ function dtDashMaySet_(user, u, levels) {
 /** The level a user's current roles give (the best of them), as Auth.context works it out. */
 function dtDashUserLevel_(u) {
   return Store.find('mdm.user_role', function (x) { return x.user_id === u.id && dtRoleCurrent_(x); })
-    .map(function (x) { var r = Store.get('mdm.role', x.role_id); return r && r.authority_level; }).filter(Boolean).sort()[0] || 'L4';
+    .map(function (x) { var r = Store.get('mdm.role', x.role_id); return r && dtRoleOn_(r) && r.authority_level; }).filter(Boolean).sort()[0] || 'L4';   // a switched-off role counts for nothing, as in Auth.context
 }
 /** dash.people: the active people of this company whose dashboards one may set, by name, with their roles' names. */
 function apiDashPeople_(p, user) {
@@ -229,6 +244,7 @@ function apiDashSetFor_(p, user) {
     var w = dtDashWidget_(it.id);
     if (!w || !dtDashAllowed_(t, w)) { errs.push({ field: 'id', code: 'no_access', message: 'msg.no_access' }); return; }
     var r = rows[it.id], locked = !!it.locked;
+    if (r && dtBool_(r.locked) && !dtDashSuper_(user) && dtDashSuperUser_(r.set_by)) { errs.push({ field: 'locked', code: 'locked', message: 'dash.locked_super' }); return; }   // a lock set by a Super admin stays theirs
     if ((it.shown === null || it.shown === undefined) && !locked) { if (r) work.push({ del: r, id: w.id }); return; }
     var shown = it.shown === null || it.shown === undefined ? dtDashOnByDefault_(t, w, defaults, pre) : !!it.shown;
     var row = { shown: shown, locked: locked, set_by: user.id, reason: reason };
@@ -245,6 +261,12 @@ function apiDashSetFor_(p, user) {
     dtNotify_(tx, t.id, dtDashCaption_('dash.notice_set', t.lang, 'Your dashboard was changed by {name}').replace('{name}', user.name || ''));
   });
   return { userId: t.id, widgets: dtDashWidgetsFor_(dtDashTarget_(p, user)) };
+}
+/** Is this user one of the Super admins (the DigiTrans account, or a current Super admin role that is on)? */
+function dtDashSuperUser_(userId) {
+  var u = userId && Store.get('mdm.user', userId); if (!u) return false;
+  if (dtBool_(u.is_protected)) return true;
+  return Store.find('mdm.user_role', function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).some(function (x) { var r = Store.get('mdm.role', x.role_id); return r && dtRoleOn_(r) && DASH_SUPERS_.indexOf(r.code) >= 0; });
 }
 function dtDashCaption_(key, lang, dflt) {
   var r = Store.all('cfg.ui_text').filter(function (x) { return x.key === key; })[0];
@@ -514,7 +536,9 @@ DASH_WIDGETS_.push(
     // good output entered this month, each work order as its own screen lists it, by item
     fn: function (a, user, ctx) {
       var m = dtDashMonthKey_(0), by = {}, n = 0, cost = 0, costSeen = false;
-      (a.orders || []).filter(function (w) { return ['in_progress', 'completed', 'closed'].indexOf(w.status) >= 0 && w.done > 0; }).forEach(function (w) {
+      var from = dtDashMonthRange_(0).from;   // an order last changed before this month had no output entered this month: its screen is not read
+      var touched = function (w) { var x = Store.get('ops.work_order', w.id), at = x && (x.updated_at || x.created_at); return !at || dtYmd_(dtDay_(at)) >= from; };
+      (a.orders || []).filter(function (w) { return ['in_progress', 'completed', 'closed'].indexOf(w.status) >= 0 && w.done > 0 && touched(w); }).forEach(function (w) {
         var d = dtDashCall_(user, 'prod.wo', { id: w.id }, ctx), got = 0;
         (d.outputs || []).forEach(function (o) { if (String(o.date).slice(0, 7) === m) { got += o.good; if (o.cost != null) { cost += o.cost; costSeen = true; } } });
         if (got) { n++; var k = w.item + '|' + w.uom; by[k] = (by[k] || 0) + got; }
@@ -552,7 +576,7 @@ DASH_WIDGETS_.push(
     // (before the first financial year kept here) is null
     fn: function (a, user, ctx) {
       return { unit: 'INR', series: dtDashMonths_(12).map(function (k, i) {
-        var f = null; try { f = i === 11 ? a : dtDashCall_(user, 'fs.get', dtDashMonthRange_(i - 11), ctx); } catch (e) { f = null; }
+        var f = null; try { f = i === 11 ? a : dtDashCall_(user, 'fs.get', dtDashMonthRange_(i - 11), ctx); } catch (e) { if (e && e.code === 'late') throw e; f = null; }
         return { label: k, value: f ? dtDashFsLine_(f, 'revenue_operations') : null, value2: f ? dtDashFsLine_(f, 'materials_consumed') : null };
       }) };
     } }

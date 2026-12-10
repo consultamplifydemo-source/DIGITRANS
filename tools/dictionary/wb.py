@@ -736,6 +736,8 @@ def job_grants(j):
         hit = fnmatch.filter(allc, pat); assert hit or '*' in pat, ('unknown right', code, pat); out |= set(hit)
     for pat in [x for x in drop.split(',') if x]: out -= set(fnmatch.filter(allc, pat))
     out.discard("cfg.module_switch.switch")
+    out -= {"wf.approval_request.view_all", "mdm.user_widget.lock"}   # Drop 25: the owner, the GM and the Super admins only, never through a base role
+    out |= {"mdm.user_widget.create", "mdm.user_widget.edit"}   # Drop 25: every job role arranges its own dashboard
     if lvl in ("L1","L2","L3"): out.add("mdm.party.expiry_exception")   # Drop 17.2
     return out
 for j in JOB_ROLES: G[j[0]] = job_grants(j)
@@ -2913,6 +2915,8 @@ UI_TEXT = [
  ("gr.total", "Group total", "समूह का कुल", "ഗ്രൂപ്പ് ആകെ"),
  ("gr.within", "within the group", "समूह के अंदर", "ഗ്രൂപ്പിനുള്ളിൽ"),
  ("dash.arrange", "Arrange", "व्यवस्थित करें", "ക്രമീകരിക്കുക"),   # Drop 25
+ ("dash.late", "Not worked out in time: open the dashboard again later", "समय पर नहीं निकाला जा सका: डैशबोर्ड बाद में फिर खोलें", "സമയത്തിനുള്ളിൽ കണക്കാക്കാനായില്ല: ഡാഷ്‌ബോർഡ് പിന്നീട് വീണ്ടും തുറക്കുക"),
+ ("dash.locked_super", "A Super admin locked this card: only a Super admin can change it", "इस कार्ड को सुपर एडमिन ने लॉक किया है: इसे केवल सुपर एडमिन बदल सकता है", "ഈ കാർഡ് സൂപ്പർ അഡ്മിൻ ലോക്ക് ചെയ്തതാണ്: സൂപ്പർ അഡ്മിന് മാത്രമേ മാറ്റാനാകൂ"),
  ("dash.my_defaults", "Back to my defaults", "मेरी डिफ़ॉल्ट पर वापस", "എന്റെ ഡിഫോൾട്ടുകളിലേക്ക് മടങ്ങുക"),
  ("dash.locked_by", "Locked by {name}", "{name} ने लॉक किया", "{name} ലോക്ക് ചെയ്തു"),
  ("dash.failed", "Could not be worked out", "निकाला नहीं जा सका", "കണക്കാക്കാൻ കഴിഞ്ഞില്ല"),

@@ -5160,7 +5160,7 @@ function dashLoad() {
     if (!q) { S.dash = { dept: dept, layout: [], data: {}, failed: true }; drawDash(); return; }   // the quick call failed: say so, never a blank page
     var data = Object.assign({}, q.data);
     if (s) Object.assign(data, s.data); else q.layout.forEach(function (l) { if (l.shown && l.slow) data[l.id] = { failed: true }; });   // the slow call failed: those cards say so
-    S.dash = { dept: dept, layout: q.layout, data: data, canLock: q.canLock, full: !!q.full }; drawDash();
+    S.dash = { dept: dept, layout: q.layout, data: data, canLock: q.canLock, canArrange: !!q.canArrange, full: !!q.full }; drawDash();
   });
 }
 function dashV(v, unit) {
@@ -5200,7 +5200,8 @@ function dashRow(id, r, d) {
   if (mode === 'n') val = dashV(r.value);
   else if (mode === 'qty') val = dashV(r.value) + ' ' + (r.uom || r.sub || '');
   else if (mode !== '' && r.value != null) val = money(r.value);
-  var chips = (r.statusKey ? ' <span class="st ' + esc(r.status || '') + '">' + esc(T(r.statusKey, r.statusKey).replace('{n}', r.years || '')) + '</span>' : '') +
+  var stx = r.statusKey ? String((S.ui.text && S.ui.text[r.statusKey]) || (r.status ? sentence(r.status) : '')).replace('{n}', r.years || '') : '';   // never the raw key: the code in words, or nothing
+  var chips = (stx ? ' <span class="st ' + esc(r.status || '') + '">' + esc(stx) + '</span>' : '') +
     (r.late ? ' <span class="chip" style="background:var(--bad-bg);color:var(--bad)">' + ms('schedule', 'font-size:14px') + ' ' + esc(T('field.late', 'Late')) + (typeof r.late === 'number' ? ' · ' + r.late : '') + '</span>' : '');
   var sub = mode === 'qty' ? '' : dashDay(r.sub);
   return '<div class="item"><span class="grow"><b>' + esc(r.label || '') + '</b>' + chips + (sub ? '<br><span class="muted">' + sub + '</span>' : '') + '</span>' + (val ? '<b>' + esc(val) + '</b>' : '') + '</div>';
@@ -5238,14 +5239,14 @@ function dashCard(w, d) {
     : '<span class="row grow">' + ms(icon) + '<b class="grow">' + esc(cap) + '</b></span>';
   var body;
   if (!d) body = '<span class="muted">…</span>';
-  else if (d.failed) body = '<span class="muted">' + ms('error', 'font-size:18px;vertical-align:-4px;color:#9A3412') + ' ' + esc(T('dash.failed', 'Could not be worked out')) + '</span>';
+  else if (d.failed) body = '<span class="muted">' + ms('error', 'font-size:18px;vertical-align:-4px;color:#9A3412') + ' ' + esc(T('dash.failed', 'Could not be worked out')) + '</span>' + (d.late ? '<span class="muted" style="font-size:13px">' + esc(T('dash.late', 'Not worked out in time: open the dashboard again later')) + '</span>' : '');
   else if (d.empty) body = '<span class="muted">' + esc(T('dash.none', 'Nothing to show here')) + '</span>';
   else if (w.kind === 'chart') body = dashChart(w.id, d);
   else {
     var rows = d.rows || [], n = d.unit === 'INR' && d.count != null ? d.count : Number(d.value);
-    body = '<span class="dbig">' + esc(dashV(d.value, d.unit)) + '</span>' + dashCompare(d) + dashSub(w.id, d) +
+    body = '<span class="dbig">' + esc(dashV(d.value, d.unit)) + (d.capped ? '+' : '') + '</span>' + dashCompare(d) + dashSub(w.id, d) +
       (w.kind === 'list' && rows.length ? '<div class="list">' + rows.slice(0, 5).map(function (r) { return dashRow(w.id, r, d); }).join('') + '</div>' : '') +
-      (w.kind === 'list' && w.open && n > rows.length && rows.length ? '<button class="btn ghost" onclick="dashOpen(\'' + w.id + '\')">' + ms('more_horiz') + esc(T('dash.more', '{n} more').replace('{n}', n - Math.min(rows.length, 5))) + '</button>' : '');
+      (w.kind === 'list' && w.open && n > rows.length && rows.length ? '<button class="btn ghost" onclick="dashOpen(\'' + w.id + '\')">' + ms('more_horiz') + esc(d.capped ? I('more').caption : T('dash.more', '{n} more').replace('{n}', n - Math.min(rows.length, 5))) + '</button>' : '');
   }
   return '<div class="card dcard" data-w="' + esc(w.id) + '"><div class="row">' + head + dashLockTag(w) + '</div>' + body + '</div>';
 }
@@ -5263,7 +5264,7 @@ function drawDash() {
   var html = bar(title, I(tile).icon, true) + '<main>' +
     (d.full ? '<button class="btn ghost" id="dashFull" onclick="go(\'storesDash\')">' + ms('warehouse') + esc(T('dash.full', 'Open the full Stores dashboard')) + '</button>' : '') +
     (d.canLock && !ed ? '<button class="btn ghost" id="dashPeopleBtn" onclick="go(\'dashPeople\')">' + ms('manage_accounts') + esc(T('dash.people', 'People\'s dashboards')) + '</button>' : '') +
-    (d.layout.length ? '<div class="row"><span class="grow"></span><button class="btn ghost" id="dashArrangeBtn" onclick="dashArrange()" aria-pressed="' + !!ed + '">' +   // under the header: a phone's header has no room left
+    (d.layout.length && d.canArrange ? '<div class="row"><span class="grow"></span><button class="btn ghost" id="dashArrangeBtn" onclick="dashArrange()" aria-pressed="' + !!ed + '">' +   // under the header: a phone's header has no room left
     (ed ? ms('close') + esc(I('cancel').caption) : ms('tune') + esc(T('dash.arrange', 'Arrange'))) + '</button></div>' : '');
   if (d.failed) html += '<div class="card" style="align-items:center;padding:32px">' + ms('error', 'font-size:48px;color:#9A3412') + '<b>' + esc(T('dash.failed', 'Could not be worked out')) + '</b></div>';
   else if (ed) {

@@ -49,7 +49,7 @@ function apiAccessGet_(p, user) {
   var roles = Store.all('mdm.role').filter(function (r) { return roleIds.indexOf(r.id) >= 0; }).map(function (r) { return r.name; });
   // Drop 25: the person's dashboard widgets, for an admin who may set and lock them (same rules as dash.setFor)
   var widgets = null;
-  if (typeof dtDashWidgetsFor_ === 'function' && (user.isDigiTrans || user.can('mdm.user_widget.lock'))) { try { widgets = dtDashWidgetsFor_(dtDashTarget_({ userId: u.id }, user)); } catch (e) { widgets = null; } }
+  if (typeof dtDashWidgetsFor_ === 'function' && (user.isDigiTrans || user.can('mdm.user_widget.lock'))) { try { widgets = dtDashWidgetsFor_(dtDashSetTarget_({ userId: u.id }, user)); } catch (e) { widgets = null; } }
   return { user: { id: u.id, name: u.display_name, login: u.login, roles: roles }, widgets: widgets,
     modules: Object.keys(byMod).map(function (code) {
       var f = byMod[code].sort(function (a, b) { return a.code.localeCompare(b.code); });

@@ -27,5 +27,20 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const m = /"dash\.arrange"[^\]\}]*/.exec(txt);
   check('dash.arrange has hi and ml', m && (m[0].match(/[\u0900-\u097F]/) && m[0].match(/[\u0D00-\u0D7F]/)), m && m[0]);
   ['dash_sales', 'dash_purchase', 'dash_accounts', 'dash_hr', 'dash_ops', 'dash_mgmt'].forEach(k => check('tile ' + k, txt.includes('"' + k + '"')));
+  // final review: who holds the two narrow rights, in the dictionary itself (a job role never gets them through its base role)
+  const rp = dd.role_permission, head = rp[0], holders = code => { const row = rp.find(r => r[0] === code) || []; return head.filter((x, i) => i && row[i] === 'Y').sort().join(','); };
+  check('only the owner, the GM and the Super admins see every approval', holders('wf.approval_request.view_all') === 'CLIENT_SUPER,DT_SUPER,GM,OWNER', holders('wf.approval_request.view_all'));
+  check('only the GM and the Super admins lock dashboards (not DIRECTOR or any job role)', holders('mdm.user_widget.lock') === 'CLIENT_SUPER,DT_SUPER,GM', holders('mdm.user_widget.lock'));
+  const jobs = head.filter((x, i) => i && !['DT_SUPER', 'CLIENT_SUPER', 'SYS_ADMIN', 'OWNER', 'ACC_MGR', 'ACCOUNTANT', 'CASHIER', 'SALES_MGR', 'SALES_EXEC', 'STORE_MGR', 'STOREKEEPER', 'PURCHASE_EXEC', 'PROD_SUP', 'HR_MGR', 'HR_EXEC', 'STAFF', 'GM', 'LAB', 'STAT_AUDITOR'].includes(x));
+  const cr = holders('mdm.user_widget.create').split(','), ed = holders('mdm.user_widget.edit').split(',');
+  check('every job role may arrange its own dashboard', jobs.length > 50 && jobs.every(j => cr.includes(j) && ed.includes(j)), jobs.filter(j => !cr.includes(j) || !ed.includes(j)));
+  // a person holding only a job role arranges and saves
+  ok(api('jobroles.apply', { changes: [{ code: 'PURCHASE_MGR', on: true }], reason: 'Purchase head joins' }, dt), 'jr');
+  const pm = mk('Prem', 'prem25a@demo.in', ['PURCHASE_MGR'], '815263');
+  const g = ok(api('dash.get', { dept: 'purchase' }, pm), 'g');
+  check('a job role may arrange (canArrange)', g.canArrange === true && g.layout.length > 0, g.layout.length);
+  const first = g.layout[0];
+  const sv = api('dash.arrange', { dept: 'purchase', items: [{ id: first.id, shown: !first.shown }] }, pm);
+  check('a job-role holder saves Arrange', sv.ok && ok(api('dash.get', { dept: 'purchase' }, pm), 'g2').layout.find(l => l.id === first.id).shown === !first.shown, sv);
   done();
 })();

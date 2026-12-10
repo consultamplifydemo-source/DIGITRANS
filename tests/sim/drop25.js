@@ -149,4 +149,21 @@ setupAll(); Store._memo = {}; Store._known = {};
 check('the second company has a row per widget', rowsOf(B).map(x => x.widget_id).sort().join(',') === ids, rowsOf(B).map(x => x.widget_id));
 check('its rows come from the registry, not the first company\'s tuning', rowsOf(B).find(x => x.widget_id === 't_sales').default_roles === 'SALES_MGR' && !rowsOf(B).find(x => x.widget_id === 't_sales').tuned_by);
 check('choices are kept per company: the executive\'s lock is not in the second company', !Store.acrossCompanies(() => Store.all('mdm.user_widget')).some(x => x.company_id === B));
+
+// ================= 8. final review: the time budget, capped lists, a Super admin's lock
+global.DT_DASH_BUDGET_MS_ = -1;
+g = get(se, 'sales');
+check('budget spent: widgets not reached say failed and late, the page still answers', g.data.t_sales && g.data.t_sales.failed === true && g.data.t_sales.late === true && Array.isArray(g.layout));
+delete global.DT_DASH_BUDGET_MS_;
+g = get(se, 'sales');
+check('within the budget the widget is worked out again', g.data.t_sales && !g.data.t_sales.failed && typeof g.data.t_sales.value === 'number');
+const capWas = DASH_CAP_['invoices.list']; DASH_CAP_['invoices.list'] = 0;
+check('a list as long as its screen\'s cap says capped', get(se, 'sales').data.t_sales.capped === true);
+DASH_CAP_['invoices.list'] = capWas;
+check('…and not otherwise', !get(se, 'sales').data.t_sales.capped);
+ok(api('dash.setFor', { userId: uid(se), items: [{ id: 't_slow', shown: false, locked: true }], reason: 'Super admin keeps it off' }, sup), 'sup lock');
+r = api('dash.setFor', { userId: uid(se), items: [{ id: 't_slow', shown: true, locked: false }], reason: 'GM wants it' }, gm);
+check('a GM may not change a lock a Super admin set', !r.ok && /dash.locked_super/.test(err(r)), err(r));
+check('…the Super admin may', api('dash.setFor', { userId: uid(se), items: [{ id: 't_slow', shown: null, locked: false }], reason: 'Back to role' }, sup).ok);
+check('canArrange for a person who may arrange', get(se, 'sales').canArrange === true);
 done();
