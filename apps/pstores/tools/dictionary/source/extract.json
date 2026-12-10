@@ -2961,62 +2961,6 @@
    ]
   },
   {
-   "table": "sales.package",
-   "label": "Package",
-   "module": "X1",
-   "keep": [
-    "id",
-    "company_id",
-    "branch_id",
-    "pick_list_id",
-    "package_no",
-    "kind",
-    "gross_kg",
-    "net_kg",
-    "length_cm",
-    "width_cm",
-    "height_cm",
-    "note",
-    "version",
-    "created_by",
-    "created_at",
-    "updated_by",
-    "updated_at",
-    "deleted_at",
-    "tx_id"
-   ],
-   "drop": [
-    {
-     "column": "delivery_id",
-     "why": "points to sales.delivery (not in the app)",
-     "required": false
-    }
-   ]
-  },
-  {
-   "table": "sales.package_line",
-   "label": "Package line",
-   "module": "X1",
-   "keep": [
-    "id",
-    "company_id",
-    "branch_id",
-    "package_id",
-    "pick_list_line_id",
-    "item_id",
-    "lot_id",
-    "qty",
-    "version",
-    "created_by",
-    "created_at",
-    "updated_by",
-    "updated_at",
-    "deleted_at",
-    "tx_id"
-   ],
-   "drop": []
-  },
-  {
    "table": "purchase.batch_recall_line",
    "label": "Batch recall customer",
    "module": "X1",

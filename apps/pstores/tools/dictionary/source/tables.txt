@@ -94,9 +94,7 @@ wf.alert_rule
 wf.check_record
 wf.check_record_line
 wf.outgoing_document
-# Stores: packing after picking, client stock (WMS)
-sales.package
-sales.package_line
+# Stores: client stock (WMS)
 ops.client_stock_item
 ops.warehouse_move
 ops.warehouse_bill

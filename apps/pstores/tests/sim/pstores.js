@@ -45,7 +45,7 @@ check('the standard columns are on every table', myT.every(t => ['id', 'version'
 check('no column points to a table that is not here', myC.every(c => { const p = String(c.ref || '').split('.'); return !c.ref || c.ref.charAt(0) === '@' || p.length !== 2 || !fullTk.has(c.ref) || myT.some(t => t.schema === p[0] && t.table === p[1]); }));
 const hasT = n => myT.some(t => t.schema + '.' + t.table === n);
 check('the purchase schema is here (but not bill_of_entry), and sales, HR and payroll tables are not',
-  hasT('purchase.purchase_order') && hasT('purchase.stock_ledger') && hasT('purchase.job_work_challan') && !hasT('purchase.bill_of_entry') && !myT.some(t => ['hr', 'rpt'].includes(t.schema)) && myT.filter(t => t.schema === 'sales').map(t => t.table).join() === 'package,package_line' && !hasT('sales.sales_order') && !hasT('mdm.customer') && !hasT('mdm.employee'));
+  hasT('purchase.purchase_order') && hasT('purchase.stock_ledger') && hasT('purchase.job_work_challan') && !hasT('purchase.bill_of_entry') && !myT.some(t => ['hr', 'rpt'].includes(t.schema)) && !myT.some(t => t.schema === 'sales') && !hasT('sales.sales_order') && !hasT('mdm.customer') && !hasT('mdm.employee'));
 
 // ---- modules
 const mods = rows(mine, 'module').map(m => m.code).sort();

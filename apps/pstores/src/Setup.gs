@@ -11,14 +11,7 @@ var DD_SOURCE_TABS = ['module', 'profile_module', 'permission', 'role', 'role_pe
  * rename: old → new name. drop: columns that may go (their values are kept in ctx.dropped for the upgrade steps).
  * Any other column that disappears while it still holds data stops setup, so nothing is lost silently.
  */
-var DT_MIGRATIONS = {
-  'mdm.company': { rename: { logo_document_id: 'logo_drive_file' } },
-  'mdm.party_contact': { drop: ['phone', 'email'] },            // now rows in mdm.party_contact_point
-  'cfg.module_switch': { drop: ['locked_by_digitrans'] },       // only DigiTrans switches modules now
-  'mdm.hsn_sac': { rename: { suggested_tax_code_id: 'tax_code_id' } },   // the HSN code now carries the verified rate
-  'mdm.number_series': { drop: ['prefix', 'padding'] },         // replaced by a pattern such as SO/{FY}/####
-  'purchase.quick_purchase': { rename: { vehicle: 'asset_note' } }   // Drop 23.1: a repair names its asset, not only a vehicle
-};
+var DT_MIGRATIONS = {};   // the app starts at pstores-1.0: no tab of an earlier shape to move
 var DT_NEW_COLUMN_DEFAULTS = { country_code: 'IN', has_whatsapp: false, tax_inclusive: false };
 
 function setupAll() {
