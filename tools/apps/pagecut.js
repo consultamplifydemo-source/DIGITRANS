@@ -31,11 +31,29 @@ const nodes = ast.body.map(st => {
   return { st, name, page };
 });
 nodes.forEach((n, i) => { n.from = i ? nodes[i - 1].st.end : 0; n.to = n.st.end; n.text = code.slice(n.st.start, n.st.end); });
-// a function or var named twice is kept as long as either is used
-const words = s => new Set(s.match(/[A-Za-z_$][\w$]*/g) || []);
-nodes.forEach(n => { n.words = words(n.text); });
+// The names a statement uses: identifiers (not property names after a dot, not object keys) and the words inside its strings and
+// templates (onclick="openX()" in built HTML, 'openX' in a map of openers). Regular expressions only test names, so they do not count.
+// A function or var named twice is kept as long as either is used.
+const WORD_RX = /(?<![\w$.])[A-Za-z_$][\w$]*/g;   // a word, not a property after a dot (S.csTab is not the function csTab)
+const words = s => new Set(s.match(WORD_RX) || []);
+function uses(node) {
+  const out = new Set(), add = t => (t.match(WORD_RX) || []).forEach(w => out.add(w));
+  (function walk(x, parent, key) {
+    if (!x || typeof x.type !== 'string') return;
+    if (x.type === 'Identifier') { if (!(parent && ((parent.type === 'MemberExpression' && key === 'property' && !parent.computed) || (parent.type === 'Property' && key === 'key' && !parent.computed)))) out.add(x.name); }
+    else if (x.type === 'Literal' && typeof x.value === 'string') add(x.value);
+    else if (x.type === 'TemplateElement') add(x.value.cooked || x.value.raw);
+    for (const k of Object.keys(x)) {
+      if (k === 'type' || k === 'start' || k === 'end') continue;
+      const v = x[k];
+      if (Array.isArray(v)) v.forEach(c => c && typeof c.type === 'string' && walk(c, x, k)); else if (v && typeof v.type === 'string') walk(v, x, k);
+    }
+  })(node, null, null);
+  return out;
+}
+nodes.forEach(n => { n.words = uses(n.st); });
 const outside = words(head + tail);
-const byName = {}; nodes.forEach(n => { if (n.name) (byName[n.name] = byName[n.name] || []).push(n); });
+const byName = Object.create(null); nodes.forEach(n => { if (n.name) (byName[n.name] = byName[n.name] || []).push(n); });
 const kept = new Set();
 const queue = [];
 const reach = n => { if (!kept.has(n)) { kept.add(n); queue.push(n); } };
@@ -43,12 +61,12 @@ nodes.forEach(n => { if (n.page ? !drop.has(n.page) : !n.name) reach(n); });
 outside.forEach(w => (byName[w] || []).forEach(reach));
 while (queue.length) { const n = queue.pop(); n.words.forEach(w => { if (w !== n.name) (byName[w] || []).forEach(reach); }); }
 const gone = nodes.filter(n => !kept.has(n));
-const unknown = [...drop].filter(p => !nodes.some(n => n.page === p));
+const already = [...drop].filter(p => !nodes.some(n => n.page === p)).length;
 let out = '';
 nodes.forEach(n => { if (kept.has(n)) out += code.slice(n.from, n.to); });
 out += code.slice(nodes.length ? nodes[nodes.length - 1].to : 0);
 const res = head + out + tail;
 console.log('pages dropped: ' + gone.filter(n => n.page).length + '; functions: ' + gone.filter(n => n.st.type === 'FunctionDeclaration').length + '; vars: ' + gone.filter(n => n.st.type === 'VariableDeclaration').length +
-  '; bytes ' + html.length + ' → ' + res.length + (unknown.length ? '; not found: ' + unknown.join(', ') : ''));
+  '; bytes ' + html.length + ' → ' + res.length + (already ? '; ' + already + ' listed pages already gone' : ''));
 if (process.argv.includes('--list')) gone.forEach(n => console.log('  - ' + (n.page ? 'PAGES.' + n.page : n.name)));
 if (!dry) fs.writeFileSync(file, res);
