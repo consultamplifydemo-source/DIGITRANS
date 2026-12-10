@@ -2,6 +2,7 @@
 // translated topic matches its English one step for step (else it falls back to English); a signed-in person gets Help in
 // their language, with untranslated topics marked; the sign-in screen gets the sign-in topic in the language picked there.
 const { check, signInAs, addUser, done } = require('./lib.js');
+dtHelpLoad_();   // Drop 24.4: in the built tree (DT_SRC) the Help data is unpacked on first use; this test reads it directly
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
 const LANGS = { hi: HELP_TR_HI_, ml: HELP_TR_ML_ };
 const script = { hi: /[ऀ-ॿ]/, ml: /[ഀ-ൿ]/ };

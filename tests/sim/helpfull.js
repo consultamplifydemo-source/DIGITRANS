@@ -44,7 +44,7 @@ function pagesAndButtons() {
 }
 function helpData() {
   const ctx = {}; vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/Help.gs'), 'utf8') + '\n;this.T = HELP_TOPICS; this.F = HELP_FLOWS;', ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/HelpData.gs'), 'utf8') + '\n;this.T = HELP_TOPICS; this.F = HELP_FLOWS;', ctx);
   return { topics: ctx.T, flows: ctx.F };
 }
 const topicText = t => norm([t.t, t.sum, t.kw].concat((t.steps || []).map(s => s.join(' ')), (t.ifs || []).map(s => s[0] + ' ' + s[1]), t.tips || []).join(' '));

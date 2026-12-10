@@ -479,6 +479,7 @@ function fieldName(f) {
 /** A field in red until it is changed. */
 function markBad(el) {
   var box = el.matches('input,select,textarea') ? el : el.querySelector('input,select,textarea') || el;
+  if (box.matches('select.ifsel') && document.getElementById(box.id + '_find')) { var sb = box, fb = document.getElementById(box.id + '_find'); fb.classList.add('bad'); var off2 = function () { fb.classList.remove('bad'); sb.removeEventListener('change', off2); fb.removeEventListener('input', off2); }; sb.addEventListener('change', off2); fb.addEventListener('input', off2); }   // Drop 24.3: the picker's Find box is what people see
   box.classList.add('bad'); var off = function () { box.classList.remove('bad'); var m = box.parentNode && box.parentNode.querySelector('.err'); if (m) m.remove(); box.removeEventListener('input', off); box.removeEventListener('change', off); };
   box.addEventListener('input', off); box.addEventListener('change', off);
 }
@@ -494,7 +495,7 @@ function showErrors(errs) {
     else if (!shown) { toast((e.field ? fieldName(e.field) + ': ' : '') + msg, 'error'); shown = true; }
   });
 }
-function signOutLocal() { FIND_ = {}; if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
+function signOutLocal() { findReset(); if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
 function go(page, reset, arg) {
   if (reset) S.stack = []; else if (S.page && S.page !== page) S.stack.push(S.page);
   gateReset(page);
@@ -1276,13 +1277,13 @@ var FIND_SPEC_ = {
   'pbills.list': { f: ['no', 'vendorNo', 'vendor'], cap: 200, say: 'vendor' },
   'batches.list': { f: ['no', 'item', 'code'], cap: 400, say: 'item' },
   'cq.list': { f: ['no', 'name'], cap: 200, say: 'name' },
-  'ticket.home': { f: ['subject', 'no', 'party', 'who'], cap: 200, say: 'subject' },
+  'ticket.home': { f: ['subject', 'no', 'party', 'contact', 'phone', 'who'], cap: 200, say: 'subject' },
   'tasks.home': { f: ['title', 'about', 'who', 'by', 'project'], cap: 200, say: 'title' },
   'job.home': { f: ['no', 'party', 'what', 'who'], cap: 200, say: 'party' },
   'rec2.home': { f: ['title', 'tags', 'owner', 'dept'], cap: 300, say: 'title' },
-  'labels.list': { f: ['name', 'code', 'no', 'item', 'barcode', 'place'], cap: 500, say: 'name' },
+  'labels.list': { f: ['name', 'code', 'no', 'item', 'barcode', 'place'], cap: 500, say: 'name', askNone: true },
   'contract.home': { f: ['no', 'title', 'party'], say: 'title' },
-  'crm.home': { f: ['name', 'contact', 'no', 'city'], cap: 200, say: 'name' },
+  'crm.home': { f: ['name', 'contact', 'phone', 'email', 'no', 'city', 'interest'], cap: 200, say: 'name' },
   'serials.find': { f: ['no', 'item', 'place'], cap: 50, say: 'no' },
   item: { f: ['name', 'code', 'bc'], say: 'name' }
 };
@@ -1310,8 +1311,8 @@ function findNear1(a, b) {
 /** How a typed word is in a row: 1 the start of a word, 2 inside, 3 with one typo, 0 not at all. */
 function findHit(w, r, typo) {
   var t = r.__f; if (t.indexOf(' ' + w) >= 0) return 1;
-  if (t.indexOf(w) >= 0 || r.__c.indexOf(w) >= 0) return 2;
-  if (!typo || w.length < 4) return 0;
+  if (t.indexOf(w) >= 0 || (w.length >= 3 && r.__c.indexOf(w) >= 0)) return 2;
+  if (!typo || w.length < 4 || /^[0-9]+$/.test(w)) return 0;
   if (!r.__w) r.__w = t.trim().split(' ');
   for (var i = 0; i < r.__w.length; i++) { var x = r.__w[i]; if (findNear1(w, x) || (x.length > w.length && (findNear1(w, x.slice(0, w.length)) || findNear1(w, x.slice(0, w.length + 1))))) return 3; }
   return 0;
@@ -1332,7 +1333,7 @@ function findMatch(spec, rows, q, rec) {
     }
     return out;
   }
-  var hits = pass(false); if (!hits.length && w.some(function (x) { return x.length >= 4; })) hits = pass(true);
+  var hits = pass(false); if (!hits.length && w.some(function (x) { return x.length >= 4 && !/^[0-9]+$/.test(x); })) hits = pass(true);
   hits.sort(function (a, b) {
     var ra = rec && rec[a.r.id] != null ? rec[a.r.id] : 1e9, rb = rec && rec[b.r.id] != null ? rec[b.r.id] : 1e9;
     return a.k - b.k || a.r.__n.length - b.r.__n.length || ra - rb || a.i - b.i;
@@ -1353,9 +1354,16 @@ function findMark(s, q) {
 function findWith(d, rows) { if (Array.isArray(d)) return rows; var o = {}; Object.keys(d).forEach(function (k) { o[k] = d[k]; }); o.rows = rows; return o; }
 /** Archived rows stay out unless the list was asked for with Include archived. */
 function findLive(d, arch) { if (arch) return d; var rows = findRows(d), live = rows.filter(function (r) { return !(r && (r.archived === true || r._archived)); }); return live.length === rows.length ? d : findWith(d, live); }
-/** The kept lists are dropped by a save (any call that is not a read), a company switch and signing out. */
-var FIND_READ_RX_ = /(^|\.)(list|get|home|lookups?|find|pending|open|report|search|spec|info|dashboard|counts|mine|team|sources|preview|status|one|ref|sent|guide|topic|public|resolve|layout|lastRates|lastPrices|credit|coming|alerts|plan|days|slots)$|^me$/;
-function findForget(action) { if (!action || !FIND_READ_RX_.test(action)) FIND_ = {}; }
+/* The kept lists are dropped by a save (any call that is not a read), a company switch and signing out.
+   Endings that name a change as often as a read (status, resolve, open, plan, layout) are not in the pattern: those reads are listed
+   in FIND_READS_, and reads that also write (marking read, a sync) in FIND_SAVES_. tests/sim/drop243.js checks every registered action. */
+var FIND_READ_RX_ = /(^|\.)(list|get|home|lookups?|find|pending|report|search|spec|info|dashboard|counts|mine|team|sources|preview|one|ref|sent|guide|topic|public|lastRates|lastPrices|credit|coming|alerts|days|slots)$|^me$/;
+var FIND_READS_ = { 'payments.open': 1, 'receipts.open': 1, 'refunds.open': 1, 'freight.open': 1, 'counts.plan': 1, 'scan.resolve': 1 };
+var FIND_SAVES_ = { 'lab.report': 1, 'frn.report': 1, 'exit.get': 1, 'talk.get': 1, 'ann.get': 1, 'prp.list': 1 };
+function findIsRead(action) { return !!action && !FIND_SAVES_[action] && (!!FIND_READS_[action] || FIND_READ_RX_.test(action)); }
+function findForget(action) { if (!findIsRead(action)) findReset(); }
+/** Everything found and kept goes: the kept lists (serials found too) and the picker's items (a save, a company switch, signing out). */
+function findReset() { FIND_ = {}; if (typeof IF_REG_ !== 'undefined') IF_REG_ = {}; }
 /** findCall(action, params, boxId, draw): as call(), but the box's words filter the screen's list here. */
 function findCall(action, p, boxId, cb) {
   var spec = FIND_SPEC_[action], q = boxId && $('#' + boxId) ? v(boxId) : String(p.q || ''), base = {};
@@ -1367,11 +1375,12 @@ function findCall(action, p, boxId, cb) {
   function serve(c) {
     var qq = boxQ(), hits = findMatch(spec, findRows(c.d), qq); cb(findWith(c.d, hits)); findSuggest(boxId, spec, hits, qq);
     clearTimeout(findT);
-    if (c.cut && findNorm(qq).length >= 2 && hits.length < 20) findT = setTimeout(function () {   // the list was cut short: ask the server too
+    var exact = spec.askNone && !hits.length && /^\S{3,}$/.test(String(qq).trim());   // a code not in the loaded list (a batch with no stock)
+    if ((c.cut && findNorm(qq).length >= 2 && hits.length < 20) || exact) findT = setTimeout(function () {   // the list was cut short: ask the server too
       call(action, Object.assign({}, base, { q: qq }), function (d2) {
         if (boxQ() !== qq) return;
         d2 = findLive(d2, arch);
-        var seen = {}, all = hits.concat(findMatch(spec, findRows(d2), qq)).filter(function (r) { return r.id ? (seen[r.id] ? false : (seen[r.id] = true)) : true; });
+        var seen = {}, all = findMatch(spec, findRows(c.d).concat(findRows(d2)).filter(function (r) { return r.id ? (seen[r.id] ? false : (seen[r.id] = true)) : true; }), qq);
         cb(findWith(d2, all)); findSuggest(boxId, spec, all, qq);
       });
     }, 400);
@@ -1379,7 +1388,7 @@ function findCall(action, p, boxId, cb) {
   if (c && findNorm(q)) { serve(c); return; }   // typing: answer from what is loaded
   if (c) {   // the screen again: drawn at once from what is kept, refreshed quietly
     serve(c);
-    if (now - c.at > FIND_QUIET_) callQuiet(action, base, function (d) {
+    if (now - c.at > FIND_QUIET_) quietCall(action, base, function (d) {
       if (FIND_[key] !== c || S.page !== page) return; var old = JSON.stringify(findRows(c.d).map(findClean_)), n = keep(d);
       if (JSON.stringify(findRows(n.d).map(findClean_)) !== old && (!boxId || $('#' + boxId))) serve(n);
     });
@@ -1388,10 +1397,6 @@ function findCall(action, p, boxId, cb) {
   call(action, base, function (d) { var n = keep(d); if (S.page === page) serve(n); });
 }
 function findClean_(r) { var o = {}; Object.keys(r || {}).forEach(function (k) { if (k.slice(0, 2) !== '__') o[k] = r[k]; }); return o; }
-/** A read that shows nothing while it runs and says nothing when it fails (a kept list being refreshed). */
-function callQuiet(action, payload, done) {
-  try { google.script.run.withSuccessHandler(function (r) { if (r && r.ok) done(r.data); }).withFailureHandler(function () {}).api(action, payload || {}, S.token); } catch (e) {}
-}
 /** The best few matches under the box, best first, the typed words marked; a tap fills one in. */
 function findSuggest(boxId, spec, hits, q) {
   var box = boxId && $('#' + boxId); if (!box) return;
@@ -1404,13 +1409,36 @@ function findSuggest(boxId, spec, hits, q) {
 function findPick(boxId, s) { var b = $('#' + boxId); if (!b) return; b.value = s.trim(); b.dispatchEvent(new Event('input', { bubbles: true })); b.focus(); }
 /** oninput of a Find box: answer at once from what is loaded. */
 function findType(fn) { clearTimeout(debounceT); debounceT = setTimeout(fn, 40); }
+/** Draw a screen whose Find box is on it already: everything but the box is replaced, so the box keeps its node, focus, caret and
+    any word a keyboard is composing (so Find answers as one types, composing or not). Returns false (and draws the page as usual) when the box is not there. */
+function findPaint(html, boxId) {
+  var app = $('#app'), box = boxId && $('#' + boxId);
+  if (!box || !app.contains(box)) { app.innerHTML = html; return false; }
+  var t = document.createElement('div'); t.innerHTML = html; var nb = t.querySelector('#' + boxId);
+  if (!nb) { app.innerHTML = html; return false; }
+  (function swap(o, n) {
+    var oc = [].slice.call(o.childNodes), nc = [].slice.call(n.childNodes), has = function (c) { return c === box || c === nb || (c.contains && (c.contains(box) || c.contains(nb))); };
+    var oi = oc.filter(has)[0], ni = nc.filter(has)[0];
+    if (!oi || !ni) { o.innerHTML = ''; nc.forEach(function (c) { o.appendChild(c); }); return; }
+    if (oi !== box) {
+      if (oi.nodeName !== ni.nodeName) { swapIn(ni); o.replaceChild(ni, oi); oi = ni; }
+      else { [].slice.call(oi.attributes).forEach(function (a) { if (!ni.hasAttribute(a.name)) oi.removeAttribute(a.name); }); [].slice.call(ni.attributes).forEach(function (a) { if (oi.getAttribute(a.name) !== a.value) oi.setAttribute(a.name, a.value); }); swap(oi, ni); }
+    } else { box.placeholder = nb.placeholder; }
+    var k = nc.indexOf(ni);
+    oc.forEach(function (c) { if (c !== oi && c.parentNode === o) o.removeChild(c); });
+    nc.slice(0, k).forEach(function (c) { o.insertBefore(c, oi); });
+    nc.slice(k + 1).forEach(function (c) { o.appendChild(c); });
+  })(app, t);
+  function swapIn(el) { var x = el.querySelector('#' + boxId); if (x && x !== box) x.parentNode.replaceChild(box, x); }
+  return true;
+}
 /* FIND-ENGINE-END */
 /* Drop 24.3: the item picker. Every item list of a line form (an <option data-if> from itemOpts, or a select named in IF_SEL_RX_) gets
    a Find box in its place: type part of the name, the code or a barcode, with typos forgiven, and the best 8 show with code, stock and
    rate; ↓ ↑ move, Enter picks, Esc closes; the box empty shows the items this person picked last (this company, this device). The select
    stays underneath with its id and its onchange, so a pick works exactly as choosing from the list did (prices, units, batches, GST). */
 var IF_REG_ = {}, IF_N_ = 0, IF_MAX_ = 8;
-var IF_SEL_RX_ = /^(o_add|ji\d+|pc_it\d+|tr_it\d+|aj_it\d+|bf_item|bl_i\d+|cl_i\d+|qn_it\d+|qs_i\d+|wi_x|jp_add|ce_item|cs2_out|asv_item)$/;
+var IF_SEL_RX_ = /^(o_add|po_add|ji\d+|pc_it\d+|tr_it\d+|aj_it\d+|bf_item|bl_i\d+|cl_i\d+|qn_it\d+|qs_i\d+|wi_x|jp_add|ce_item|cs2_out|asv_item)$/;
 /** The items a screen's lookups carried (code, barcodes, stock, rate), kept by id for the picker. */
 function ifReg(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return;
@@ -2842,8 +2870,8 @@ function poItemOpts(d, x) {
   var m = viLinks(d.vendorItems)[vend] || {}, mine = d.items.filter(function (i) { return m[i.id]; }).sort(function (a, b) { return m[a.id] - m[b.id]; });
   if (poViOn(d, x, vend)) return itemOpts(mine, ph);
   if (!mine.length) return itemOpts(d.items, ph);
-  var body = function (list) { return itemOpts(list, '').replace(/^<option value="">[^<]*<\/option>/, ''); };
-  return '<option value="">' + esc(ph) + '</option><optgroup label="' + esc(T('vi.this_vendor', 'Supplied by this vendor')) + '">' + body(mine) + '</optgroup><optgroup label="' + esc(T('vi.other_items', 'Other items')) + '">' + body(d.items.filter(function (i) { return !m[i.id]; })) + '</optgroup>';
+  var body = function (list) { return itemOpts(list, '').replace(/^<option value=""[^>]*>[^<]*<\/option>/, ''); };
+  return '<option value="" data-if="1">' + esc(ph) + '</option><optgroup label="' + esc(T('vi.this_vendor', 'Supplied by this vendor')) + '">' + body(mine) + '</optgroup><optgroup label="' + esc(T('vi.other_items', 'Other items')) + '">' + body(d.items.filter(function (i) { return !m[i.id]; })) + '</optgroup>';
 }
 function poItemNote(d, x) {
   var vend = x.vendorPartyId; if (!vend || !poViOn(d, x, vend)) return '';
@@ -4988,7 +5016,7 @@ function coSwitchOpen() {
 }
 function coSwitch(id) {
   call('company.switch', { id: id }, function (me) {
-    closeModal(); FIND_ = {}; S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
+    closeModal(); findReset(); S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
     go('home', true); toast(T('co.switched', 'Now working in') + ' ' + me.company, 'swap_horiz');
   });
 }
@@ -12916,9 +12944,9 @@ function crLoad() { var s = S.cr; if (s.tab === 'report') call('crm.report', { f
 function crTab(t) { S.cr.tab = t; crLoad(); }
 function drawCr() {
   var s = S.cr, d = s.d, b = document.activeElement && document.activeElement.id === 'cr_q';
-  $('#app').innerHTML = bar(I('leads').caption, 'person_search', true) + '<main><div class="chips noprint" role="group">' + [['due', 'Follow-ups'], ['list', 'Leads'], ['report', 'Report']].map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="crTab(\'' + t[0] + '\')">' + esc(crT(t[0], t[1])) + '</button>'; }).join('') + '</div>' +
-    (s.tab === 'report' ? crReport() : (d.can.create ? '<div class="row wrap noprint"><button class="btn grow" onclick="leadNew()">' + ms('person_add') + esc(crT('new', 'Add a lead')) + '</button><button class="btn ghost grow" onclick="custHist()">' + ms('history') + esc(crT('cust', 'Customer history')) + '</button></div>' : '') + (s.tab === 'due' ? crDue() : crList())) + '</main>';
-  if (b && $('#cr_q')) { $('#cr_q').focus(); $('#cr_q').setSelectionRange(99, 99); }
+  var kept = findPaint(bar(I('leads').caption, 'person_search', true) + '<main><div class="chips noprint" role="group">' + [['due', 'Follow-ups'], ['list', 'Leads'], ['report', 'Report']].map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="crTab(\'' + t[0] + '\')">' + esc(crT(t[0], t[1])) + '</button>'; }).join('') + '</div>' +
+    (s.tab === 'report' ? crReport() : (d.can.create ? '<div class="row wrap noprint"><button class="btn grow" onclick="leadNew()">' + ms('person_add') + esc(crT('new', 'Add a lead')) + '</button><button class="btn ghost grow" onclick="custHist()">' + ms('history') + esc(crT('cust', 'Customer history')) + '</button></div>' : '') + (s.tab === 'due' ? crDue() : crList())) + '</main>', 'cr_q');
+  if (!kept && b && $('#cr_q')) { $('#cr_q').focus(); $('#cr_q').setSelectionRange(99, 99); }
 }
 var CR_ICON = { call: 'call', whatsapp: 'chat', email: 'mail', visit: 'directions_walk', meeting: 'groups', demo: 'slideshow', note: 'sticky_note_2' };
 function crActRow(a, i, list) {
@@ -13142,11 +13170,11 @@ function tkLoad() { var s = S.tk; findCall('tasks.home', { tab: s.tab, done: s.d
 function tkTab(t) { S.tk.tab = t; S.tk.who = ''; tkLoad(); }
 function drawTasks() {
   var s = S.tk, d = s.d, b = document.activeElement && document.activeElement.id === 'tk_q', c = d.counts, tabs = [['mine', 'For me', c.mine], ['given', 'Given by me', c.given], ['team', 'Others', c.team], ['projects', 'Projects', '']].filter(function (t) { return t[0] !== 'team' || d.hasTeam; });
-  $('#app').innerHTML = bar(I('tasks').caption, 'checklist', true) + '<main><div class="chips noprint" role="group">' + tabs.map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="tkTab(\'' + t[0] + '\')">' + esc(tkT(t[0], t[1])) + (t[2] ? ' ' + t[2] : '') + '</button>'; }).join('') + '</div>' +
+  var kept = findPaint(bar(I('tasks').caption, 'checklist', true) + '<main><div class="chips noprint" role="group">' + tabs.map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="tkTab(\'' + t[0] + '\')">' + esc(tkT(t[0], t[1])) + (t[2] ? ' ' + t[2] : '') + '</button>'; }).join('') + '</div>' +
     (s.tab === 'projects' ? (d.can.create ? '<button class="btn" onclick="pjEdit()">' + ms('create_new_folder') + esc(tkT('new_project', 'New project')) + '</button>' : '') + '<div class="card list">' + (d.projects.length ? d.projects.map(function (x) { return rowBtn('pjOpen(\'' + x.id + '\')', 'folder_open', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(x.name) + '</b> ' + stChip(x.status) + '<br><span class="muted">' + esc(x.lead) + (x.due ? ' · ' + fdate(x.due) : '') + ' · ' + x.done + '/' + x.tasks + (x.late ? ' · <span style="color:#9A3412">' + x.late + ' ' + esc(tkT('late_n', 'late')) + '</span>' : '') + '</span>', '<b>' + x.pct + '%</b>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>' :
       (d.can.create ? '<button class="btn" onclick="taskNew()">' + ms('add_task') + esc(tkT('new', 'New task')) + '</button>' : '') + '<div class="card">' + fld('tk_q', I('find').caption, s.q, ' oninput="findType(tkFind)"', 'q') + (s.tab === 'mine' ? '' : sel('tk_w', tkT('who', 'Who does it'), [['', '—']].concat(d.people.map(function (x) { return [x.id, x.name]; })), s.who, 'who', ' onchange="S.tk.who=this.value;tkLoad()"')) + '</div><div class="chips" role="group"><button class="' + (s.done ? 'on' : '') + '" aria-pressed="' + s.done + '" onclick="S.tk.done=!S.tk.done;tkLoad()">' + ms('task_alt', 'font-size:20px') + esc(tkT('show_done', 'Finished, last 30 days')) + '</button></div>' + archToggle('tkArch', 'tkLoad()') +
-      (d.rows.length ? '<div class="card list">' + d.rows.map(function (r) { return tkRow(r, s.tab); }).join('') + '</div>' : '<div class="card" style="align-items:center;padding:28px">' + ms('task_alt', 'font-size:48px;color:#2F6B27') + '<b>' + esc(tkT('none', 'No tasks here')) + '</b></div>')) + '</main>';
-  if (b && $('#tk_q')) { $('#tk_q').focus(); $('#tk_q').setSelectionRange(99, 99); }
+      (d.rows.length ? '<div class="card list">' + d.rows.map(function (r) { return tkRow(r, s.tab); }).join('') + '</div>' : '<div class="card" style="align-items:center;padding:28px">' + ms('task_alt', 'font-size:48px;color:#2F6B27') + '<b>' + esc(tkT('none', 'No tasks here')) + '</b></div>')) + '</main>', 'tk_q');
+  if (!kept && b && $('#tk_q')) { $('#tk_q').focus(); $('#tk_q').setSelectionRange(99, 99); }
 }
 function tkFind() { S.tk.q = v('tk_q'); tkLoad(); }
 /* ---- one task */
@@ -13353,10 +13381,11 @@ function drawSerials() {
 }
 /* Drop 24.3: the server finds pieces from 2 characters (at most 50); words that add to those found are filtered here, others asked after a short wait, only the latest answer drawn. */
 function srFind() {
-  var q = v('sr_q'), k = S.srKept, n = findNorm(q).replace(/ /g, ''); S.sr.q = q; clearTimeout(S.srT);
+  var q = v('sr_q'), k = FIND_['serials.find ~kept'], n = findNorm(q).replace(/ /g, ''); S.sr.q = q; clearTimeout(S.srT);
+  if (k && Date.now() - k.at > FIND_TTL_) { delete FIND_['serials.find ~kept']; k = null; }
   if (n.length < 2) { srDraw([]); return; }
   if (k && !k.cut && n.indexOf(k.n) >= 0) { srDraw(findMatch(FIND_SPEC_['serials.find'], k.rows, q)); return; }
-  S.srT = setTimeout(function () { var seq = S.srSeq = (S.srSeq || 0) + 1; call('serials.find', { q: q }, function (d) { if (seq !== S.srSeq) return; S.srKept = { n: n, rows: d.rows, cut: d.rows.length >= 50 }; srDraw(findMatch(FIND_SPEC_['serials.find'], d.rows, v('sr_q') || q)); }); }, 160);
+  S.srT = setTimeout(function () { var seq = S.srSeq = (S.srSeq || 0) + 1; call('serials.find', { q: q }, function (d) { if (seq !== S.srSeq) return; FIND_['serials.find ~kept'] = { n: n, rows: d.rows, cut: d.rows.length >= 50, at: Date.now() }; srDraw(findMatch(FIND_SPEC_['serials.find'], d.rows, v('sr_q') || q)); }); }, 160);
 }
 function srDraw(rows) { var el = $('#sr_l'); if (el) el.innerHTML = rows.length ? rows.map(function (r) { return rowBtn('srOpen(\'' + r.id + '\')', 'barcode', 'var(--brand-tint)', 'var(--brand)', '<b class="mono">' + esc(r.no) + '</b><br><span class="muted">' + esc(r.item) + '</span><br>' + stChip(r.state) + ' <span class="muted">' + esc(r.place) + '</span>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'; }
 function srReg(i) { var r = S.sr.d.rows[i]; S.srRow = r; openModal(r.item + ' · ' + r.place, 'barcode_scanner', '<span class="muted">' + esc(srT('enter_note', 'Scan or type one number on each line')) + ' · ' + r.qty + '</span>' + area('sr_s', srT('number', 'Serial number'), '', 'serials').replace('rows="3"', 'rows="8" autocapitalize="characters" oninput="srCount()"') + '<b id="sr_n">0 / ' + r.qty + '</b><button class="btn" onclick="saveSerials()">' + ms('save') + esc(I('save').caption) + '</button>'); }
@@ -13388,9 +13417,9 @@ function ttTab(t) { S.tt.tab = t; ttLoad(); }
 function ttFind() { S.tt.q = v('tt_q'); ttLoad(); }
 function drawTickets() {
   var s = S.tt, d = s.d, foc = document.activeElement && document.activeElement.id === 'tt_q', c = d ? d.counts : {}, tabs = [['open', 'Open', c.open], ['mine', 'Mine', c.mine], ['nobody', 'Nobody has them', c.nobody], ['done', 'Finished', '']].concat(d && d.can.assign ? [['report', 'Report', '']] : []);
-  $('#app').innerHTML = bar(I('tickets').caption, 'support_agent', true) + '<main><div class="chips noprint" role="group">' + tabs.map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="ttTab(\'' + t[0] + '\')">' + esc(svT(t[0], t[1])) + (t[2] ? ' ' + t[2] : '') + '</button>'; }).join('') + '</div>' + (s.tab === 'report' ? ttReport() :
-    (d.can.create ? '<button class="btn" onclick="ticketNew()">' + ms('add') + esc(svT('new_ticket', 'New ticket')) + '</button>' : '') + (c.late ? '<div class="banner bad">' + ms('schedule') + '<span>' + c.late + ' ' + esc(svT('late', 'late')) + '</span></div>' : '') + '<div class="card">' + fld('tt_q', I('find').caption, s.q, ' oninput="findType(ttFind)"', 'q') + '</div><div class="card list">' + (d.rows.length ? d.rows.map(function (r) { return rowBtn('ticketOpen(\'' + r.id + '\')', 'support_agent', r.late ? '#FDECE3' : 'var(--brand-tint)', r.late ? '#9A3412' : 'var(--brand)', '<b>' + esc(r.subject) + '</b><br><span class="muted">' + esc([r.no, r.party, r.who || svT('nobody', 'Nobody has them')].filter(Boolean).join(' · ')) + '</span><br>' + stChip(r.status) + (r.priority === 'urgent' || r.priority === 'high' ? ' <span class="chip" style="background:#FDECE3;color:#9A3412">' + esc(opt(r.priority)) + '</span>' : '') + ' <span class="muted"' + (r.late ? ' style="color:#9A3412;font-weight:600"' : '') + '>' + wkTime(r.solveBy) + '</span>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>') + '</main>';
-  if (foc && $('#tt_q')) { $('#tt_q').focus(); $('#tt_q').setSelectionRange(99, 99); }
+  var kept = findPaint(bar(I('tickets').caption, 'support_agent', true) + '<main><div class="chips noprint" role="group">' + tabs.map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="ttTab(\'' + t[0] + '\')">' + esc(svT(t[0], t[1])) + (t[2] ? ' ' + t[2] : '') + '</button>'; }).join('') + '</div>' + (s.tab === 'report' ? ttReport() :
+    (d.can.create ? '<button class="btn" onclick="ticketNew()">' + ms('add') + esc(svT('new_ticket', 'New ticket')) + '</button>' : '') + (c.late ? '<div class="banner bad">' + ms('schedule') + '<span>' + c.late + ' ' + esc(svT('late', 'late')) + '</span></div>' : '') + '<div class="card">' + fld('tt_q', I('find').caption, s.q, ' oninput="findType(ttFind)"', 'q') + '</div><div class="card list">' + (d.rows.length ? d.rows.map(function (r) { return rowBtn('ticketOpen(\'' + r.id + '\')', 'support_agent', r.late ? '#FDECE3' : 'var(--brand-tint)', r.late ? '#9A3412' : 'var(--brand)', '<b>' + esc(r.subject) + '</b><br><span class="muted">' + esc([r.no, r.party, r.who || svT('nobody', 'Nobody has them')].filter(Boolean).join(' · ')) + '</span><br>' + stChip(r.status) + (r.priority === 'urgent' || r.priority === 'high' ? ' <span class="chip" style="background:#FDECE3;color:#9A3412">' + esc(opt(r.priority)) + '</span>' : '') + ' <span class="muted"' + (r.late ? ' style="color:#9A3412;font-weight:600"' : '') + '>' + wkTime(r.solveBy) + '</span>'); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>') + '</main>', 'tt_q');
+  if (!kept && foc && $('#tt_q')) { $('#tt_q').focus(); $('#tt_q').setSelectionRange(99, 99); }
 }
 function ttReport() {
   var s = S.tt, r = s.r, tab = function (title, rows, name) { return '<div class="card"><b>' + esc(title) + '</b><div class="tablewrap"><table class="ptable"><thead><tr><th></th><th>' + [svT('n', 'Tickets'), svT('reply_ok', 'Answered in time %'), svT('solve_ok', 'Solved in time %'), svT('hours', 'Hours to solve'), svT('again', 'Opened again')].map(esc).join('</th><th>') + '</th></tr></thead><tbody>' + rows.map(function (x) { return '<tr><td>' + esc(name(x)) + '</td><td>' + x.n + '</td><td>' + (x.replyOk == null ? '—' : x.replyOk) + '</td><td>' + (x.solveOk == null ? '—' : x.solveOk) + '</td><td>' + (x.hours == null ? '—' : x.hours) + '</td><td>' + x.again + '</td></tr>'; }).join('') + '</tbody></table></div></div>'; };
@@ -13426,8 +13455,8 @@ function sjTab(t) { S.sj.tab = t; sjLoad(); }
 function sjFind() { S.sj.q = v('sj_q'); sjLoad(); }
 function drawJobs2() {
   var s = S.sj, d = s.d, foc = document.activeElement && document.activeElement.id === 'sj_q', day = '';
-  $('#app').innerHTML = bar(I('service_jobs').caption, 'home_repair_service', true) + '<main><div class="chips noprint" role="group">' + [['open', 'Open', d.counts.open], ['mine', 'Mine', d.counts.mine]].concat(d.visitsOn ? [['visits', 'Visits', '']] : []).concat([['done', 'Finished', '']]).map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="sjTab(\'' + t[0] + '\')">' + esc(svT(t[0], t[1])) + (t[2] ? ' ' + t[2] : '') + '</button>'; }).join('') + '</div>' + (d.can.create ? '<button class="btn" onclick="jobNew()">' + ms('add') + esc(svT('new_job', 'New service job')) + '</button>' : '') + '<div class="card">' + fld('sj_q', I('find').caption, s.q, ' oninput="findType(sjFind)"', 'q') + '</div><div class="card list">' + (d.rows.map(function (r) { var h = ''; if (s.tab === 'visits' && r.visit !== day) { day = r.visit; h = '<b class="row" style="padding-top:8px">' + ms('event') + (day === d.today ? esc(tkT('today', 'Today')) : fdate(day)) + '</b>'; } return h + rowBtn('jobOpen2(\'' + r.id + '\')', r.place === 'on_site' ? 'directions_car' : 'home_repair_service', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(r.what) + '</b><br><span class="muted">' + esc([r.no, r.party, r.who].filter(Boolean).join(' · ')) + '</span><br>' + stChip(r.status) + (r.promised ? ' <span class="muted"' + (r.late ? ' style="color:#9A3412;font-weight:600"' : '') + '>' + fdate(r.promised) + '</span>' : ''), r.visitTime && s.tab === 'visits' ? '<b>' + esc(r.visitTime) + '</b>' : ''); }).join('') || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
-  if (foc && $('#sj_q')) { $('#sj_q').focus(); $('#sj_q').setSelectionRange(99, 99); }
+  var kept = findPaint(bar(I('service_jobs').caption, 'home_repair_service', true) + '<main><div class="chips noprint" role="group">' + [['open', 'Open', d.counts.open], ['mine', 'Mine', d.counts.mine]].concat(d.visitsOn ? [['visits', 'Visits', '']] : []).concat([['done', 'Finished', '']]).map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="sjTab(\'' + t[0] + '\')">' + esc(svT(t[0], t[1])) + (t[2] ? ' ' + t[2] : '') + '</button>'; }).join('') + '</div>' + (d.can.create ? '<button class="btn" onclick="jobNew()">' + ms('add') + esc(svT('new_job', 'New service job')) + '</button>' : '') + '<div class="card">' + fld('sj_q', I('find').caption, s.q, ' oninput="findType(sjFind)"', 'q') + '</div><div class="card list">' + (d.rows.map(function (r) { var h = ''; if (s.tab === 'visits' && r.visit !== day) { day = r.visit; h = '<b class="row" style="padding-top:8px">' + ms('event') + (day === d.today ? esc(tkT('today', 'Today')) : fdate(day)) + '</b>'; } return h + rowBtn('jobOpen2(\'' + r.id + '\')', r.place === 'on_site' ? 'directions_car' : 'home_repair_service', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(r.what) + '</b><br><span class="muted">' + esc([r.no, r.party, r.who].filter(Boolean).join(' · ')) + '</span><br>' + stChip(r.status) + (r.promised ? ' <span class="muted"' + (r.late ? ' style="color:#9A3412;font-weight:600"' : '') + '>' + fdate(r.promised) + '</span>' : ''), r.visitTime && s.tab === 'visits' ? '<b>' + esc(r.visitTime) + '</b>' : ''); }).join('') || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>', 'sj_q');
+  if (!kept && foc && $('#sj_q')) { $('#sj_q').focus(); $('#sj_q').setSelectionRange(99, 99); }
 }
 function jobOpen2(id) { call('job.get', { id: id }, function (d) { S.jb = d; go('jobView2'); }); }
 function jobNew(o) { call('job.get', { ticketId: o && o.ticketId || '' }, function (d) { S.jb = d; var f = d.from || {}; S.jf = { partyId: f.partyId || '', serial: f.serial || '', fault: f.fault || '', ticketId: f.ticketId || '', kind: 'repair', place: 'workshop', warranty: 'no_warranty' }; S.gateNext = d.from ? 'all' : ''; go('jobForm2'); if (f.serial) jobSerial(); }); }
@@ -13508,8 +13537,8 @@ function ctTab(t) { S.ct.tab = t; ctLoad(); }
 function ctFind() { S.ct.q = v('ct_q'); ctLoad(); }
 function drawCt() {
   var s = S.ct, d = s.d, foc = document.activeElement && document.activeElement.id === 'ct_q';
-  $('#app').innerHTML = bar(I('contracts2').caption, 'handshake', true) + '<main><div class="chips noprint" role="group">' + [['active', 'Running', ''], ['soon', 'Ending', d.soon], ['old', 'Old', '']].map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="ctTab(\'' + t[0] + '\')">' + esc(bgT('tab_' + t[0], t[1])) + (t[2] ? ' ' + t[2] : '') + '</button>'; }).join('') + '</div>' + (d.perMonth ? '<div class="card list">' + kv(bgT('per_month', 'Billed a month, before tax'), money(d.perMonth)) + '</div>' : '') + (d.can.create ? '<button class="btn" onclick="ctNew()">' + ms('add') + esc(bgT('new_ct', 'New contract')) + '</button>' : '') + '<div class="card">' + fld('ct_q', I('find').caption, s.q, ' oninput="findType(ctFind)"', 'q') + '</div><div class="card list">' + (d.rows.map(function (r) { return rowBtn('ctOpen(\'' + r.id + '\')', 'handshake', r.soon || r.status === 'run_out' ? '#FDECE3' : 'var(--brand-tint)', r.soon || r.status === 'run_out' ? '#9A3412' : 'var(--brand)', '<b>' + esc(r.title) + '</b><br><span class="muted">' + esc(r.no + ' · ' + r.party) + (r.end ? ' · ' + fdate(r.end) : '') + '</span><br>' + stChip(r.status) + (r.every ? ' <span class="muted">' + esc(opt(r.every)) + (r.next ? ' · ' + fdate(r.next) : '') + '</span>' : ''), r.each ? '<b>' + money(r.each) + '</b>' : ''); }).join('') || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
-  if (foc && $('#ct_q')) { $('#ct_q').focus(); $('#ct_q').setSelectionRange(99, 99); }
+  var kept = findPaint(bar(I('contracts2').caption, 'handshake', true) + '<main><div class="chips noprint" role="group">' + [['active', 'Running', ''], ['soon', 'Ending', d.soon], ['old', 'Old', '']].map(function (t) { return '<button class="' + (s.tab === t[0] ? 'on' : '') + '" onclick="ctTab(\'' + t[0] + '\')">' + esc(bgT('tab_' + t[0], t[1])) + (t[2] ? ' ' + t[2] : '') + '</button>'; }).join('') + '</div>' + (d.perMonth ? '<div class="card list">' + kv(bgT('per_month', 'Billed a month, before tax'), money(d.perMonth)) + '</div>' : '') + (d.can.create ? '<button class="btn" onclick="ctNew()">' + ms('add') + esc(bgT('new_ct', 'New contract')) + '</button>' : '') + '<div class="card">' + fld('ct_q', I('find').caption, s.q, ' oninput="findType(ctFind)"', 'q') + '</div><div class="card list">' + (d.rows.map(function (r) { return rowBtn('ctOpen(\'' + r.id + '\')', 'handshake', r.soon || r.status === 'run_out' ? '#FDECE3' : 'var(--brand-tint)', r.soon || r.status === 'run_out' ? '#9A3412' : 'var(--brand)', '<b>' + esc(r.title) + '</b><br><span class="muted">' + esc(r.no + ' · ' + r.party) + (r.end ? ' · ' + fdate(r.end) : '') + '</span><br>' + stChip(r.status) + (r.every ? ' <span class="muted">' + esc(opt(r.every)) + (r.next ? ' · ' + fdate(r.next) : '') + '</span>' : ''), r.each ? '<b>' + money(r.each) + '</b>' : ''); }).join('') || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>', 'ct_q');
+  if (!kept && foc && $('#ct_q')) { $('#ct_q').focus(); $('#ct_q').setSelectionRange(99, 99); }
 }
 function ctOpen(id) { call('contract.get', { id: id }, function (d) { S.cx = d; go('contractView2'); }); }
 function ctNew() { call('contract.get', {}, function (d) { S.cx = d; S.cf2 = { side: 'customer', kind: 'service_contract', start: d.today, noticeDays: 30, every: '', lines: [] }; go('contractForm2'); }); }
@@ -13646,7 +13675,7 @@ REF_OPEN['wf.record_doc'] = 'rdOpen'; REF_OPEN['mdm.licence'] = 'licOpen'; NOTIC
 PAGES.records = function () { S.rd = S.rd || { q: '', kind: '', old: false }; rdLoad(); };
 function rdLoad() { findCall('rec2.home', { q: S.rd.q, kind: S.rd.kind, old: S.rd.old }, 'rd_q', function (d) { S.rd.d = d; drawRd(); }); }
 function rdFind() { S.rd.q = v('rd_q'); rdLoad(); }
-function drawRd() { var s = S.rd, d = s.d, foc = document.activeElement && document.activeElement.id === 'rd_q'; $('#app').innerHTML = bar(I('records').caption, 'folder_open', true) + '<main>' + (d.can.create ? '<button class="btn" onclick="rdNew()">' + ms('note_add') + esc(rdT('new', 'Add a document')) + '</button>' : '') + '<div class="card">' + fld('rd_q', I('find').caption, s.q, ' oninput="findType(rdFind)"', 'q') + sel('rd_k', svT('kind', 'Kind'), [['', '—']].concat(opts(d.kinds)), s.kind, 'kind', ' onchange="S.rd.kind=this.value;rdLoad()"') + '</div><div class="chips" role="group"><button class="' + (s.old ? 'on' : '') + '" aria-pressed="' + s.old + '" onclick="S.rd.old=!S.rd.old;rdLoad()">' + ms('inventory_2', 'font-size:20px') + esc(rdT('old', 'Put away')) + '</button></div><div class="card list">' + (d.rows.map(function (r) { return rowBtn('rdOpen(\'' + r.id + '\')', 'description', r.due ? '#FDECE3' : 'var(--brand-tint)', r.due ? '#9A3412' : 'var(--brand)', '<b>' + esc(r.title) + '</b><br><span class="muted">' + esc(opt(r.kind) + ' · ' + rdT('v', 'Version') + ' ' + r.ver + ' · ' + r.owner) + '</span>' + (r.due ? '<br><span style="color:#9A3412">' + esc(rdT('look_again', 'Look at it again')) + ' ' + fdate(r.review) + '</span>' : '')); }).join('') || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>'; if (foc && $('#rd_q')) { $('#rd_q').focus(); $('#rd_q').setSelectionRange(99, 99); } }
+function drawRd() { var s = S.rd, d = s.d, foc = document.activeElement && document.activeElement.id === 'rd_q'; var kept = findPaint(bar(I('records').caption, 'folder_open', true) + '<main>' + (d.can.create ? '<button class="btn" onclick="rdNew()">' + ms('note_add') + esc(rdT('new', 'Add a document')) + '</button>' : '') + '<div class="card">' + fld('rd_q', I('find').caption, s.q, ' oninput="findType(rdFind)"', 'q') + sel('rd_k', svT('kind', 'Kind'), [['', '—']].concat(opts(d.kinds)), s.kind, 'kind', ' onchange="S.rd.kind=this.value;rdLoad()"') + '</div><div class="chips" role="group"><button class="' + (s.old ? 'on' : '') + '" aria-pressed="' + s.old + '" onclick="S.rd.old=!S.rd.old;rdLoad()">' + ms('inventory_2', 'font-size:20px') + esc(rdT('old', 'Put away')) + '</button></div><div class="card list">' + (d.rows.map(function (r) { return rowBtn('rdOpen(\'' + r.id + '\')', 'description', r.due ? '#FDECE3' : 'var(--brand-tint)', r.due ? '#9A3412' : 'var(--brand)', '<b>' + esc(r.title) + '</b><br><span class="muted">' + esc(opt(r.kind) + ' · ' + rdT('v', 'Version') + ' ' + r.ver + ' · ' + r.owner) + '</span>' + (r.due ? '<br><span style="color:#9A3412">' + esc(rdT('look_again', 'Look at it again')) + ' ' + fdate(r.review) + '</span>' : '')); }).join('') || '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>', 'rd_q'); if (!kept && foc && $('#rd_q')) { $('#rd_q').focus(); $('#rd_q').setSelectionRange(99, 99); } }
 function rdOpen(id) { call('rec2.get', { id: id }, function (d) { S.rv = d; go('recordView'); }); }
 function rdNew() { call('rec2.get', {}, function (d) { S.rv = d; S.rf2 = { kind: 'policy', audience: 'everyone', ids: [], ownerId: d.me }; go('recordForm'); }); }
 function rdEdit() { var x = S.rv.doc; S.rf2 = { id: x.id, version: x.version, title: x.title, kind: x.kind, dept: x.dept, ownerId: x.ownerId, tags: x.tags, review: x.review, audience: x.audience, ids: x.ids, note: x.note }; go('recordForm'); }

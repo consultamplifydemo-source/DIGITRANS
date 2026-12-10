@@ -70,6 +70,35 @@ const calls = [], arch = []; const realApi = global.api; global.api = function (
   tt = await p.$$eval('main .item b', xs => xs.map(x => x.textContent));
   k.expect('Tickets: a typo forgiven (moter)', tt.length === 1 && tt[0] === 'Motor noise' && calls.length === n0, tt);
   k.expect('Tickets: the box keeps its words and focus', (await p.$eval('#tt_q', x => x.value)) === 'moter' && await p.evaluate(() => document.activeElement.id === 'tt_q'));
+  // only the list is drawn again: the Find box stays the same node, and a composition (an Indic keyboard) is never broken
+  await p.evaluate(() => { window.__tt = document.getElementById('tt_q'); });
+  await p.keyboard.press('Backspace'); await p.keyboard.type('r', { delay: 40 }); await k.wait(400);
+  k.expect('Tickets: the Find box is the same node after typing (not drawn again)', await p.evaluate(() => document.getElementById('tt_q') === window.__tt));
+  await p.evaluate(() => { const b = document.getElementById('tt_q'); b.value = ''; b.dispatchEvent(new Event('input', { bubbles: true })); }); await k.wait(400);
+  // a keyboard that composes (Gboard composes English words too): letters filter as they arrive, the box stays the same node
+  await p.evaluate(() => { const b = document.getElementById('tt_q'); window.__tt = b; b.focus(); b.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })); b.value = 'pump'; b.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true })); });
+  await k.wait(500);
+  tt = await p.$$eval('main .item b', xs => xs.map(x => x.textContent));
+  k.expect('composing: the letters filter as they arrive (2 pump tickets), the box the same node, still focused', tt.length === 2 && await p.evaluate(() => document.getElementById('tt_q') === window.__tt && document.activeElement === window.__tt), tt);
+  await p.evaluate(() => { const b = document.getElementById('tt_q'); b.value = 'motor'; b.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true })); });
+  await k.wait(500);
+  tt = await p.$$eval('main .item b', xs => xs.map(x => x.textContent));
+  k.expect('a composition never ended: the next input still filters (motor), the box the same node', tt.length === 1 && tt[0] === 'Motor noise' && await p.evaluate(() => document.getElementById('tt_q') === window.__tt), tt);
+  await p.evaluate(() => { const b = document.getElementById('tt_q'); b.value = 'pump'; b.dispatchEvent(new Event('input', { bubbles: true })); }); await k.wait(500);
+  tt = await p.$$eval('main .item b', xs => xs.map(x => x.textContent));
+  k.expect('and a plain input after it filters too', tt.length === 2, tt);
+  // the purchase order's item list with a vendor's linked items: a Find box, one blank option only
+  const po = await p.evaluate(() => {
+    const d = { items: [{ id: 'a', name: 'Bolt' }, { id: 'b', name: 'Nut' }, { id: 'c', name: 'Washer' }], vendorItems: [{ vendorId: 'v1', itemId: 'b' }], enforceVendorItems: false };
+    document.querySelector('main').insertAdjacentHTML('beforeend', '<select id="tpo">' + poItemOpts(d, { vendorPartyId: 'v1', lines: [] }) + '</select>');
+    const sl = document.getElementById('tpo'); return { blanks: [].filter.call(sl.options, o => !o.value).length, first: sl.options[0].hasAttribute('data-if') };
+  });
+  await k.wait(300);
+  k.expect('PO items with linked items: one blank option only, a Find box shown', po.blanks === 1 && po.first && await p.$('#tpo_find') !== null, po);
+  k.expect('po_add is a picker too', await p.evaluate(() => IF_SEL_RX_.test('po_add')));
+  // an error on a picker is marked on the Find box people see
+  const bad = await p.evaluate(() => { markBad(document.getElementById('tpo')); return document.getElementById('tpo_find').classList.contains('bad'); });
+  k.expect('an error on a picker marks the Find box', bad);
   // Include archived: Ask to buy and Tasks
   await k.go('requests', 1200);
   k.expect('Ask to buy has Include archived', await p.$('main .archtoggle input') !== null);
@@ -87,6 +116,14 @@ const calls = [], arch = []; const realApi = global.api; global.api = function (
   await p.click('main .archtoggle input'); await k.wait(800);
   tks = await p.$$eval('main .item b', xs => xs.map(x => x.textContent));
   k.expect('unticked: gone again', !tks.includes('Old stock check'), tks);
+  // a company switch and signing out leave no kept lists, picker items or serials found
+  await p.evaluate(() => { FIND_['x'] = { d: [], at: Date.now() }; FIND_['serials.find ~kept'] = { n: 'a1', rows: [{ id: 's' }], at: Date.now() }; IF_REG_['x'] = { id: 'x', name: 'X' }; });
+  await p.evaluate(() => { const c0 = call; window.call = function (a, pl, done) { if (a === 'company.switch') { done(S.me); return; } return c0.apply(this, arguments); }; coSwitch('same'); window.call = c0; });
+  await k.wait(800);
+  k.expect('company switch: nothing kept', await p.evaluate(() => !FIND_['x'] && !FIND_['serials.find ~kept'] && !IF_REG_['x']));
+  await p.evaluate(() => { FIND_['x'] = { d: [], at: Date.now() }; FIND_['serials.find ~kept'] = { n: 'a1', rows: [{ id: 's' }], at: Date.now() }; IF_REG_['x'] = { id: 'x', name: 'X' }; signOutLocal(); });
+  await k.wait(300);
+  k.expect('signing out: nothing kept', await p.evaluate(() => Object.keys(FIND_).length === 0 && Object.keys(IF_REG_).length === 0));
   global.api = realApi;
   await k.done();
 })();

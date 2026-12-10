@@ -9,7 +9,7 @@ module.exports = async function uikit(tag, viewport) {
   const expect = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') + name + (cond || extra === undefined ? '' : '  ' + JSON.stringify(extra).slice(0, 600))); };
   const finish = () => { results.forEach(r => console.log(r)); console.log('page errors:', errors.length ? errors : 'none'); };
   process.on('unhandledRejection', e => { finish(); console.log(e.message.split('\n').slice(0, 3).join(' ')); console.log('UI FAILED'); process.exit(1); });
-  const src = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8');
+  const src = fs.readFileSync(path.join(process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(__dirname, '../../src'), 'Index.html'), 'utf8');   // Drop 24.4: DT_SRC, the built page
   const html = src.replace('<script>', `<script>
   window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`);
   const file = path.join(OUT, 'page' + tag + '.html'); fs.writeFileSync(file, html);

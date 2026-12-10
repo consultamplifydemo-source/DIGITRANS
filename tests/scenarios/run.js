@@ -44,7 +44,7 @@ if (target === 'sim') {
   const parse = (text, label) => {   // the engine answers a JSON string, which clasp prints as it is
     try { return JSON.parse(text.trim()); } catch (e) { console.log(label + ': not an answer from the engine; stopping.\n' + text); process.exit(1); }
   };
-  if (opt('push')) { console.log('Pushing the code to the test copy…'); clasp(['push', '-f'], 'Push'); }
+  if (opt('push')) { console.log('--push is retired (Drop 24.4): push the slim build with  node tools/deploy.js test "<description>"  first, then run without --push.'); process.exit(2); }
   where = parse(clasp(['run', 'whereAmI'], 'whereAmI'), 'whereAmI');
   if (!where || !where.client || where.client === 'demo') { console.log('Refused: the test copy answered as ' + JSON.stringify(where)); process.exit(1); }
   callEngine = batch => parse(clasp(['run', 'scenarioRun', '-p', JSON.stringify([JSON.stringify(batch)])], 'scenarioRun'), 'scenarioRun');

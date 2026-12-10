@@ -1,4 +1,4 @@
-# Adds flowcharts (and links from the overview) to Help.gs, HelpHi.gs, HelpMl.gs from a content file (see flows-19-72.py).
+# Adds flowcharts (and links from the overview) to HelpData.gs, HelpHi.gs, HelpMl.gs from a content file (see flows-19-72.py).
 #   python work/help18/inject_flows.py work/help18/flows-19-72.py
 import sys, runpy
 def load(p):
@@ -7,7 +7,7 @@ def save(p, s, crlf): open(p, 'wb').write((s.replace('\n', '\r\n') if crlf else 
 def js(x): return "'" + str(x).replace('\\', '\\\\').replace("'", "\\'") + "'"
 def edge(e): return '[' + ', '.join(js(x) for x in e) + ']'
 C = runpy.run_path(sys.argv[1]); FLOWS, ON, OE, EDGES = C['FLOWS'], C['OVERVIEW_NODES'], C['OVERVIEW_EDGES'], C['EDGES']
-s, c = load('src/Help.gs')
+s, c = load('src/HelpData.gs')
 a = s.index('var HELP_FLOWS = ['); end = s.index('\n];', a)
 for f in FLOWS: assert ("{ id: '" + f['id'] + "', t:") not in s[a:end], f['id']
 out = []
@@ -21,7 +21,7 @@ o = s.index("{ id: 'overview', t:"); ne = s.index('\n    ],\n    edges: [', o)
 s = s[:ne] + ''.join(",\n      [" + ', '.join([js(n[0]), js('link'), str(n[1]), str(n[2]), js(n[3]), js(n[4])]) + ']' for n in ON) + s[ne:]
 ee = s.index('] },', s.index('\n    edges: [', o))
 s = s[:ee] + ', ' + ', '.join(edge(e) for e in OE) + s[ee:]
-save('src/Help.gs', s, c)
+save('src/HelpData.gs', s, c)
 for p, k in (('src/HelpHi.gs', 1), ('src/HelpMl.gs', 2)):
     s, c = load(p)
     # new flowcharts at the end of the flows section

@@ -17,7 +17,8 @@ const ctx = {
   $: sel => sel === '#pq' ? box : sel === '#pq_sg' ? { innerHTML: '' } : null, v: id => id === 'pq' ? box.value.trim() : '',
   call: (action, p, done) => { calls.push([action, p]); done(ctx.__answer(action, p)); },
   google: { script: { run: { withSuccessHandler(s) { this.s = s; return this; }, withFailureHandler() { return this; }, api(a, p) { quiet.push([a, p]); this.s({ ok: true, data: ctx.__answer(a, p) }); } } } },
-  document: { activeElement: null }, Date
+  document: { activeElement: null }, Date,
+  quietCall: (a, p, done) => { quiet.push([a, p]); done(ctx.__answer(a, p)); }
 };
 ctx.__answer = () => [];
 vm.createContext(ctx); vm.runInContext(page.slice(a, b), ctx);
@@ -49,8 +50,9 @@ check('rank: start of a word before inside a word', names('rack').indexOf('Rack 
 const inside = E.findMatch({ f: ['name'], say: 'name' }, [{ id: 'x', name: 'Bookrack' }, { id: 'y', name: 'Big rack' }], 'rack').map(x => x.name);
 check('rank: a word starting with it before one with it inside', inside[0] === 'Big rack', inside);
 check('rank: ties go to the shorter name', names('rack')[1] === 'Steel rack' && names('rack')[2] === 'Wooden rack', names('rack'));
-const rec = E.findMatch(spec, rows(), 'rack', { '4': 0 }).map(x => x.name);
-check('rank: then the most recently used', rec.indexOf('Wooden rack') < rec.indexOf('Steel rack') || rec[1] === 'Wooden rack' || 'Steel rack'.length !== 'Wooden rack'.length, rec);
+const twin = [{ id: 'b', name: 'Blue rack' }, { id: 'g', name: 'Grey rack' }], sp1 = { f: ['name'], say: 'name' };
+check('rank: as listed when nothing else differs', E.findMatch(sp1, twin, 'rack').map(x => x.id).join() === 'b,g');
+check('rank: then the most recently used (Grey used last comes first)', E.findMatch(sp1, twin, 'rack', { g: 0 }).map(x => x.id).join() === 'g,b', E.findMatch(sp1, twin, 'rack', { g: 0 }));
 const tie = E.findMatch({ f: ['name'], say: 'name' }, [{ id: 'a', name: 'Pipe A' }, { id: 'b', name: 'Pipe B' }], 'pipe', { b: 0 }).map(x => x.name);
 check('rank: of two equal names, the one used last first', tie[0] === 'Pipe B', tie);
 check('no words: the list as it came', E.findMatch(spec, rows(), '  ').map(x => x.id).join() === '1,2,3,4,5,6,7,8');
@@ -58,6 +60,10 @@ check('Hindi letters are kept and found', names('स्टील')[0] === 'स�
 check('Malayalam letters are kept and found', names('റാക്ക്')[0] === 'സ്റ്റീൽ റാക്ക്', names('റാക്ക്'));
 check('a number typed with spaces is found', names('98470 12345')[0] === 'A.B. Tec Engineers' && names('9847012345')[0] === 'A.B. Tec Engineers', names('98470 12345'));
 check('brackets and hyphens ignored: ss304 and "ss 304"', names('ss304')[0] === 'Stainless steel rod (SS-304)' && names('ss 304')[0] === 'Stainless steel rod (SS-304)', names('ss 304'));
+check('no typo forgiven in a number: 9847012346 does not find 9847012345', names('9847012346').length === 0, names('9847012346'));
+check('nor a number one digit short or long', names('984701234').length === 1 && names('98470123456').length === 0, [names('984701234'), names('98470123456')]);
+check('two letters are not matched across words (ds is not rod steel)', names('ds').length === 0, names('ds'));
+check('three letters are (dst finds rod steel? no: abt finds A.B. Tec)', names('abt')[0] === 'A.B. Tec Engineers', names('abt'));
 check('normalising: lower case, dots gone, marks to spaces', E.findNorm('  A.B.  Tec-Ltd/(Kochi), ') === 'ab tec ltd kochi', E.findNorm('  A.B.  Tec-Ltd/(Kochi), '));
 // the matched part marked, safely
 check('the match is marked', E.findMark('Steel rack', 'stee') === '<mark>Stee</mark>l rack', E.findMark('Steel rack', 'stee'));
@@ -92,6 +98,33 @@ E.findForget('parties.save');
 check('a save drops every kept list', Object.keys(E.FIND_).length === 0);
 E.findCall('parties.list', { role: '' }, 'pq', () => {}); E.findForget('orders.confirm');
 check('so does any other change (orders.confirm)', Object.keys(E.FIND_).length === 0);
+// which calls are reads (the kept lists stay) and which are saves (they go)
+['batches.status', 'disputes.resolve', 'vendors.status', 'comm.plan', 'banks.layout', 'pos.open', 'count.open', 'sv.status', 'lab.report', 'frn.report', 'home.layout', 'talk.get', 'ann.get', 'exit.get']
+  .forEach(a => check('a save is not a read: ' + a, !E.findIsRead(a)));
+['orders.list', 'parties.get', 'me', 'payments.open', 'receipts.open', 'refunds.open', 'freight.open', 'counts.plan', 'scan.resolve', 'stock.report', 'deliveries.sent', 'orders.credit', 'apt.slots']
+  .forEach(a => check('a read: ' + a, E.findIsRead(a)));
+// a list cut short: the server's answer is added and everything ranked together
+{
+  const sp = { f: ['name'], cap: 3, say: 'name' }; E.FIND_SPEC_['x.list'] = sp;
+  const first = [{ id: 'a', name: 'Rack holder' }, { id: 'b', name: 'Wall rack' }, { id: 'c', name: 'Other' }];
+  ctx.__answer = (act, p) => p.q ? [{ id: 'd', name: 'Rack' }] : first.map(r => Object.assign({}, r));
+  const st = ctx.setTimeout; ctx.setTimeout = f => { f(); return 0; };
+  let g = null; box.value = ''; E.findCall('x.list', {}, 'pq', r => { g = r; });
+  box.value = 'rack'; E.findCall('x.list', {}, 'pq', r => { g = r; });
+  ctx.setTimeout = st;
+  check('a list cut short: the server rows added, ranked with the rest (Rack first)', g.map(r => r.name).join() === 'Rack,Rack holder,Wall rack', g.map(r => r.name));
+  // labels: an exact number not in the loaded list is asked of the server (a batch with no stock)
+  E.FIND_SPEC_['y.list'] = { f: ['no'], say: 'no', askNone: true };
+  ctx.__answer = (act, p) => p.q ? [{ id: 'z', no: 'LOT-77' }] : [{ id: 'q', no: 'LOT-12' }];
+  ctx.setTimeout = f => { f(); return 0; }; calls.length = 0;
+  box.value = ''; E.findCall('y.list', {}, 'pq', r => { g = r; });
+  box.value = 'LOT-77'; E.findCall('y.list', {}, 'pq', r => { g = r; });
+  ctx.setTimeout = st;
+  check('an exact number not in the list: asked of the server, found', g.map(r => r.no).join() === 'LOT-77' && calls.some(c => c[1].q === 'LOT-77'), [g, calls]);
+  // the kept lists and the picker's items go together
+  E.FIND_['k'] = { d: [], at: Date.now() }; E.IF_REG_ = { i1: { id: 'i1', name: 'X' } }; E.findReset();
+  check('findReset drops the kept lists and the picker items', Object.keys(E.FIND_).length === 0 && Object.keys(E.IF_REG_).length === 0);
+}
 // speed: 5,000 rows
 const big = []; const words = ['steel', 'rack', 'copper', 'wire', 'pipe', 'bolt', 'nut', 'washer', 'cement', 'paint', 'brush', 'tile'];
 for (let i = 0; i < 5000; i++) big.push({ id: 'r' + i, name: words[i % 12] + ' ' + words[(i * 7) % 12] + ' ' + i, code: 'C' + i, phone: '98' + String(1000000 + i * 37).padStart(8, '0') });
@@ -120,6 +153,11 @@ check('5,000 rows: a typo still finds them', E.findMatch(spec, big, 'coper').len
   api('modules.apply', { changes: [{ code: 'X5', on: true }] }, dt);
   const u = okk(api('users.save', { name: 'Ravi Admin', login: 'ravi243@demo.in', roles: ['CLIENT_SUPER'] }, dt), 'u'), sup = L.signInAs('ravi243@demo.in', u.tempPin, '815243');
   const me = Store.find('mdm.user', x => x.login === 'ravi243@demo.in')[0];
+  // the lookups of other pickers carry barcodes too (adjustments)
+  api('modules.apply', { changes: [{ code: 'X1', on: true }] }, dt);
+  const adj = okk(api('adjust.list', {}, dt), 'adj').items || [];
+  check('server: adjustment lookups carry barcodes', (adj.find(i => i.id === keep.id) || {}).bc === '8900000000017 8900000000024', adj.find(i => i.id === keep.id));
+
   let t = okk(api('tasks.save', { title: 'Paint the gate', assigneeId: me.id }, sup), 'task').task;
   t = okk(api('tasks.move', { id: t.id, version: t.version, to: 'done' }, sup), 'done').task;
   okk(api('archive.record', { table: 'wf.task', id: t.id }, dt), 'arch task');
@@ -129,7 +167,33 @@ check('5,000 rows: a typo still finds them', E.findMatch(spec, big, 'coper').len
   const row = all.rows.find(r => r.id === t.id);
   check('server: with Include archived it is listed, marked archived', !!row && row.archived === true, all.rows);
   const got = okk(api('tasks.get', { id: t.id, archived: true }, sup), 'get');
+  // leads by mobile and e-mail, a ticket by its contact's phone, found in the loaded list as the server found them
+  api('modules.apply', { changes: ['C9', 'X3', 'TKT'].map(c => ({ code: c, on: true })) }, dt);
+  okk(api('crm.leadSave', { name: 'Chennai Stores', phone: '9840012345', email: 'buy@chennaistores.in', country: 'IN', state: '33', city: 'Chennai', source: 'exhibition', priority: 'hot', interest: 'Steel racks' }, sup), 'lead');
+  const ld = okk(api('crm.home', { stage: '' }, sup), 'crm').rows, lsp = E.FIND_SPEC_['crm.home'];
+  const lfind = q => E.findMatch(lsp, ld.map(r => Object.assign({}, r)), q).map(r => r.name);
+  check('a lead found by its mobile', lfind('98400 12345')[0] === 'Chennai Stores', [lfind('98400 12345'), ld[0]]);
+  check('a lead found by its e-mail', lfind('buy@chennaistores')[0] === 'Chennai Stores', lfind('buy@chennaistores'));
+  check('a lead found by what it wants', lfind('steel racks')[0] === 'Chennai Stores', lfind('steel racks'));
+  okk(api('ticket.save', { partyId: '', contact: 'Ali Khan', phone: '9847055501', subject: 'Door jammed', kind: 'complaint', priority: 'normal' }, sup), 'ticket');
+  const tr = okk(api('ticket.home', { tab: 'open' }, sup), 'tt').rows, tsp = E.FIND_SPEC_['ticket.home'];
+  const tfind = q => E.findMatch(tsp, tr.map(r => Object.assign({}, r)), q).map(r => r.subject);
+  check('a ticket found by its contact phone', tfind('9847055501')[0] === 'Door jammed', [tfind('9847055501'), tr[0]]);
+  check('a ticket found by its contact name', tfind('ali khan')[0] === 'Door jammed', tfind('ali khan'));
   check('server: and it opens, marked archived', got.task && got.task.archived === true);
+}
+// every registered action that writes (its handler, or what it calls two levels down, saves) must count as a save
+{
+  const maps = Object.keys(global).filter(k => /ACTIONS$/.test(k) && global[k] && typeof global[k] === 'object');
+  const acts = {}; maps.forEach(m => Object.keys(global[m]).forEach(a => { if (!acts[a]) acts[a] = global[m][a]; }));
+  const src = f => { try { return f.toString(); } catch (e) { return ''; } };
+  const writes = (s, depth, seen) => {
+    if (/Tx\.run\(|Store\.apply\(/.test(s)) return true; if (depth <= 0) return false;
+    for (const id of (s.match(/\b(api[A-Z]\w*_|dt[A-Z]\w*_)\s*\(/g) || []).map(x => x.replace(/\s*\($/, ''))) { if (seen[id]) continue; seen[id] = 1; if (typeof global[id] === 'function' && writes(src(global[id]), depth - 1, seen)) return true; }
+    return false;
+  };
+  const bad = Object.keys(acts).filter(a => { const sp = acts[a]; return writes(src(typeof sp === 'function' ? sp : sp.fn), 2, {}) && E.findIsRead(a); });
+  check('every registered action that saves drops the kept lists (' + Object.keys(acts).length + ' actions)', bad.length === 0, bad);
 }
 module.exports = { failures: () => failures };
 if (require.main === module) { console.log(failures ? 'FAILED ' + failures : 'ALL PASSED'); process.exit(failures ? 1 : 0); }
