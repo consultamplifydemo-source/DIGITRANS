@@ -679,7 +679,7 @@ function savePinAndPw() {
     function (errs) { showErrors(errs); if (errs.some(function (e) { return e.field === 'secret'; })) { S.pinChosen = null; go('change', true); } });
 }
 function signOut() { call('auth.signOut', { token: S.token }, function () { signOutLocal(); }, function () { signOutLocal(); }); }
-function loadMe() { call('me', {}, function (me) { S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); try { localStorage.setItem('dt_lang', me.lang); } catch (e) {} go(me.employee && me.employee.needsProfile ? 'myProfile' : 'home', true); }); }
+function loadMe() { call('me', {}, function (me) { S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); try { localStorage.setItem('dt_lang', me.lang); } catch (e) {} go('home', true); }); }
 
 /* ---------------- home ---------------- */
 var TILE_COLORS = { order: ['var(--brand-tint)', 'var(--brand)'], deliver: ['#E4ECF8', '#1D4E89'], bill: ['#F1E8F7', '#5B2C83'], collect: ['#E5F2E3', '#2F6B27'], customer: ['#FCEBDD', '#8A3B0B'], party: ['#FCEBDD', '#8A3B0B'],
@@ -1618,7 +1618,7 @@ PAGES.partyForm = function () {
   html += '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' +
     (isNew ? (can.create ? '<button class="btn grow" onclick="saveParty()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '')
       : (!ro || !cro || can.vendorAccounts ? '<button class="btn grow" onclick="saveParty()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '')) + '</div>' +
-    (!isNew && can.party ? archButton('mdm.party', x.id, (x.isVendor && x.vendor && x.vendor.status === 'active') ? T('msg.arch_party_active', 'Set the customer and vendor status to inactive first') : x.archiveWhy || '') : '') + '</main>';
+    (!isNew && can.party ? archButton('mdm.party', x.id, x.archiveWhy || '')   /* the server's own reason: Set the vendor status to inactive first */ : '') + '</main>';
   $('#app').innerHTML = html;
   S.pfDocs = S.pfDocs || {};
   if (isNew) drawPartyDocs(); else if (!S.pdocs || S.pdocsFor !== x.id) { S.pdocsFor = x.id; S.pdocs = null; loadPartyDocs(); } else drawPartyDocs();
@@ -1650,7 +1650,7 @@ function saveParty(ignoreDup) {
   var x = pfCollect();
   var p = { id: x.id || null, version: x.version, ignoreDuplicates: !!ignoreDup,
     name: x.name, legal_name: x.legal_name, party_type: x.party_type, business_category_id: x.business_category_id, gstin: x.gstin, pan: x.pan, msme_category: x.msme_category,
-    isVendor: x.isVendor, address: x.address, points: x.points, contacts: (x.contacts || []).map(function (k) { return { id: k.id || '', version: k.version, remove: !!k.remove, name: k.name, designation: k.designation, purpose: k.purpose, is_primary: !!k.is_primary, mobile: k.mobile, email: k.email }; }), customer: x.customer, vendor: x.vendor };
+    isVendor: x.isVendor, address: x.address, points: x.points, contacts: (x.contacts || []).map(function (k) { return { id: k.id || '', version: k.version, remove: !!k.remove, name: k.name, designation: k.designation, purpose: k.purpose, is_primary: !!k.is_primary, mobile: k.mobile, email: k.email }; }), vendor: x.vendor };
   if (isNewOrBanks(x)) p.banks = bkSend(x);
   if (!x.id) { p.documents = docSlots(!!x.isVendor, x.gstin).map(function (k) { return (S.pfDocs || {})[k]; }).filter(Boolean); p.waivers = collectWaivers('pf', docSlots(!!x.isVendor, x.gstin), S.pfDocs || {}); }
   call('parties.save', p, function (d) {
@@ -5486,7 +5486,7 @@ function startPick(kind, i) {
     openPick(r.id);
   });
 }
-function openPick(id) { call('picks.get', { id: id }, function (k) { S.pkv = k; S.pkPack = null; go('pickView'); }); }
+function openPick(id) { call('picks.get', { id: id }, function (k) { S.pkv = k; go('pickView'); }); }
 PAGES.pickView = function () { if (!S.pkv) { go('picks'); return; } drawPick(); };
 /** Lines grouped by place, in walking order. */
 function pkGroups(lines) { var g = [], at = {}; lines.forEach(function (l, j) { var key = l._loc || l.placeId; if (!(key in at)) { at[key] = g.length; g.push({ id: key, place: l._place || l.place, code: l._loc ? '' : l.placeCode, rows: [] }); } g[at[key]].rows.push([l, j]); }); return g; }
@@ -5524,9 +5524,7 @@ function drawPick() {
   });
   if (can.pick) html += '<div class="card noprint"><button class="btn" onclick="savePicks()">' + ms('save') + esc(pkT('save', 'Save the picks')) + '</button>' +
     '<button class="btn ghost" onclick="pickDone()">' + ms('task_alt') + esc(pkT('done', 'Done picking')) + '</button></div>';
-  if (can.post) html += '<div class="card noprint">' + (k.kind === 'issue' ? '<button class="btn" onclick="pkGive()">' + ms('move_item') + esc(pkT('give', 'Give what was picked')) + '</button>'
-    : '<span class="muted">' + esc(pkT('deliver_hint', 'Send it from Deliver, with the vehicle and the dispatch checks')) + '</span><button class="btn" onclick="go(\'deliver\')">' + ms('local_shipping') + esc(I('deliver').caption) + '</button>') + '</div>';
-  if (k.packages.length && can.label) html += '<div class="card noprint"><button class="btn ghost" onclick="lbFor(\'package\', S.pkv.packages.map(function(x){return x.id}), S.pkv.id)">' + ms('qr_code_2') + esc(pkT('pack_labels', 'Labels for the packages')) + '</button></div>';
+  if (can.post) html += '<div class="card noprint"><button class="btn" onclick="pkGive()">' + ms('move_item') + esc(pkT('give', 'Give what was picked')) + '</button></div>';   /* pick lists here are for requests only */
   if (can.cancel) html += '<div class="card noprint">' + fld('pk_cr', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn ghost" style="color:#9A3412" onclick="pkCancel()">' + ms('cancel') + esc(pkT('cancel', 'Cancel the pick list')) + '</button></div>';
   $('#app').innerHTML = html + '</main>';
 }
@@ -5613,12 +5611,12 @@ function pkReady(list, give) {
 }
 
 /* ---- labels ---- */
-var LB_KINDS = [['place', 'shelves', 'pk.lb_places', 'Places'], ['batch', 'batch_prediction', 'pk.lb_batches', 'Batches'], ['item', 'inventory_2', 'pk.lb_items', 'Items'], ['package', 'inventory_2', 'pk.lb_packages', 'Packages'], ['asset', 'precision_manufacturing', 'fixed_assets.label', 'Fixed assets']];
+var LB_KINDS = [['place', 'shelves', 'pk.lb_places', 'Places'], ['batch', 'batch_prediction', 'pk.lb_batches', 'Batches'], ['item', 'inventory_2', 'pk.lb_items', 'Items']];   /* packages and fixed assets are in other apps */
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, val) { try { localStorage.setItem(k, val); } catch (e) {} }
 function lbFor(kind, ids, pickListId) { var t = {}; (ids || []).forEach(function (id) { t[id] = true; }); S.lb = { kind: kind, q: '', ticks: t, pickListId: pickListId || '', size: lsGet('dt_label_size') || '50x25', qty: false, pre: true }; go('labels'); }
 PAGES.labels = function () {
-  // opened for given labels (a pick list's packages…) it keeps them; from the tile it starts afresh on places
+  // opened for given labels it keeps them; from the tile it starts afresh on places
   if (!S.lb || !S.lb.pre) S.lb = { kind: 'place', q: '', ticks: {}, pickListId: '', size: lsGet('dt_label_size') || '50x25', qty: false };
   S.lb.pre = false; drawLabels(); lbLoad();
 };
@@ -5629,7 +5627,7 @@ function lbCount() { var L = S.lb, n = Object.keys(L.ticks).filter(function (k) 
 function drawLabels() {
   var L = S.lb;
   $('#app').innerHTML = bar(I('labels').caption, 'qr_code_2', true) + '<main><div class="chips" role="group">' + LB_KINDS.map(function (x) {
-    return '<button class="' + (L.kind === x[0] ? 'on' : '') + '" onclick="lbKind(\'' + x[0] + '\')">' + ms(x[1], 'font-size:20px') + esc(x[0] === 'asset' ? I('fixed_assets').caption : T(x[2], x[3])) + '</button>';
+    return '<button class="' + (L.kind === x[0] ? 'on' : '') + '" onclick="lbKind(\'' + x[0] + '\')">' + ms(x[1], 'font-size:20px') + esc(T(x[2], x[3])) + '</button>';
   }).join('') + '</div>' + searchBar('lb_q', 'S.lb.q=v(\'lb_q\');findType(lbLoad)') +
     '<div class="card">' + sel('lb_size', pkT('lb_size', 'Label size'), [['50x25', '50 × 25 mm'], ['100x50', '100 × 50 mm'], ['a4', pkT('lb_a4', 'A4 sheet of 24')]], L.size, 'size') +
     (L.kind === 'batch' ? chk('lb_qty', pkT('lb_qty', 'Print the quantity held'), L.qty) : '') +
@@ -6767,9 +6765,10 @@ function area(id, label, val, f) { return '<label class="f" data-f="' + f + '">'
 function quietCall(action, p, done) { google.script.run.withSuccessHandler(function (r) { if (r && r.ok) done(r.data); }).withFailureHandler(function () {}).api(action, p || {}, S.token); }
 function wkFileLinks(files, action, args) { return files.map(function (f) { return '<button class="linkbtn" onclick="wkFileGet(\'' + action + '\',' + esc(JSON.stringify(Object.assign({ fileId: f.fileId }, args))) + ')">' + ms('attach_file', 'font-size:18px') + esc(f.name) + '</button>'; }).join(''); }
 function wkFileGet(action, p) { call(action, p, function (x) { pFile(x.name, x.dataUrl); }); }
-/* ---- talk and tasks about a record: a button in the header of its screen */
+/* ---- the record behind a record screen (purchase orders, requests, supplier bills, parties): used by History and by a refresh
+   that reopens the same record (WHERE_OPEN_). Messages and tasks about a record are not in this app. */
 var WK_PAGES = { poView: function () { return S.po && S.po.order && ['purchase.purchase_order', S.po.order.id]; }, requestForm: function () { var r = S.rq && S.rq.request; return r && r.id && ['purchase.purchase_request', r.id]; }, pbillView: function () { return S.pb && ['purchase.supplier_bill', S.pb.id]; }, partyForm: function () { return S.pf && S.pf.id && ['mdm.party', S.pf.id]; } };
-/* Drop 24: History on every record screen. The page's record comes from WK_PAGES (the Talk and tasks screens) or HIST_PAGES (the other
+/* Drop 24: History on every record screen. The page's record comes from WK_PAGES (above) or HIST_PAGES (the other
    record screens with a header); history.get gives one plain line per action, newest first, to anyone who may open the record. */
 var HIST_PAGES = { itemForm: function () { var i = S.item && S.item.item; return i && ['mdm.item', i.id]; }, debitView: function () { return S.dn && ['purchase.debit_note', S.dn.id]; }, quickView: function () { return S.qv && S.qv.q && ['purchase.quick_purchase', S.qv.q.id]; }, rfqView: function () { return S.rfq && !S.rfq.draft && ['purchase.rfq', S.rfq.id]; }, returnView: function () { return S.rn && ['purchase.return_note', S.rn.id]; }, landedView: function () { return S.lc && ['purchase.landed_cost', S.lc.id]; }, jobView: function () { return S.jw && ['purchase.job_work_challan', S.jw.id]; }, freightView: function () { return S.fr && ['purchase.freight_payment', S.fr.id]; }, transferView: function () { return S.trv && ['purchase.stock_transfer', S.trv.id]; }, countView: function () { return S.pcv && ['purchase.physical_count', S.pcv.id]; }, pickView: function () { return S.pkv && ['purchase.pick_list', S.pkv.id]; }, batchView: function () { return S.bt && ['purchase.stock_lot', S.bt.id]; },  };
 function histRec() { var f = WK_PAGES[S.page] || HIST_PAGES[S.page]; try { var r = f && f(); return r && r[1] ? r : null; } catch (e) { return null; } }
@@ -7163,7 +7162,7 @@ function saveQuickBill() {
 /* the store entry: what became of each line */
 function qbStoreCard() {
   var d = S.qv, q = d.q, people = d.people.map(function (p) { return [p.id, p.name]; }), items = [['', T('qb.keep_text', 'As written on the bill')]].concat(d.items.map(function (x) { return [x.id, x.name]; }));
-  var outs = [['', '—'], ['issued', T('qb.out_issued', 'Issued to a person (comes back)')], ['asset', T('qb.out_asset', 'Employee asset (in their name)')], ['used', T('qb.out_used', 'Used up')]];
+  var outs = [['', '—'], ['issued', T('qb.out_issued', 'Issued to a person (comes back)')], ['used', T('qb.out_used', 'Used up')]];
   return '<div class="card"><b>' + ms('inventory') + ' ' + esc(T('qb.store_card', 'Record in the store')) + '</b><span class="muted">' + esc(T('qb.store_hint', 'Nothing goes into stock. Say who holds each thing.')) + '</span>' +
     d.lines.map(function (l, i) {
       return '<div class="line" data-f="lines[' + i + ']"><b>' + esc(l.item || l.description) + '</b> <span class="muted">' + l.qty + ' ' + esc(l.uom_code) + '</span>' +

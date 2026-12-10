@@ -4,3 +4,6 @@ node_modules/
 tests/scenarios/reports/
 tests/sim/page*.html
 /build/
+apps/*/tests/sim/page*.html
+apps/*/tests/sim/a*-*.png
+apps/*/tests/sim/buttoncrawl-*.json
