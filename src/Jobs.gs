@@ -208,7 +208,8 @@ function dtAuditChain_(full) {
 /** 9 Dec 2026: accept one break in the edit-log chain (owner only, from the editor or clasp run with [seq, why]).
  *  Only a row whose prev_hash points at no row of the log (a write that was lost, as on 7 Dec 2026 before dtUnlock_) is accepted;
  *  a missing, doubled or changed row never is. Nothing in the log is rewritten: the break stays visible in auditChainBreaks and the Audit room. */
-function acceptAuditBreak(seq, why) {
+function acceptAuditBreak(seq, why) { try { return acceptAuditBreakRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function acceptAuditBreakRun_(seq, why) {
   dtOwnerOnly_();
   seq = Number(seq); why = String(why || '').trim();
   if (!seq || why.length < 10) throw new Error('Give the row number and why it is accepted (at least 10 characters)');

@@ -67,8 +67,10 @@ function dtYearFiles_() {
       // listed only when every tab is there, so nobody writes into a half-made file
       var ft = cfg.getSheetByName('files'), fh = ft.getRange(1, 1, 1, ft.getLastColumn()).getValues()[0], row = { id: dtUuid_(), schema: schema, fiscal_year: cur, spreadsheet_id: ss.getId(), created_at: new Date(), version: 1, created_by: '', updated_by: '', updated_at: new Date(), deleted_at: '', tx_id: 'new_year' };
       ft.getRange(ft.getLastRow() + 1, 1, 1, fh.length).setValues([fh.map(function (h) { return row[h] === undefined ? '' : row[h]; })]);
+      need[schema].forEach(function (tb) { Store.forget(schema + '.' + tb); });   // Drop 24.5: the tables now read a new year's tab
       made++;
     });
+    if (made) Store.forget('cfg.files');
     Cache_.drop('files'); Config._files = null; Store._memo = {}; Store._known = {};
   } finally { dtUnlock_(lock); }
   return made;

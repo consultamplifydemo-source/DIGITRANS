@@ -13,6 +13,7 @@
 // - Every .html: each <script> body minified the same way (a body holding template scriptlets <? ?> is kept byte
 //   for byte), CSS comments and leading whitespace dropped in <style>, leading whitespace dropped elsewhere
 //   (refused if a <pre> or <textarea> spans lines outside a script).
+// - Util.gs: the line var DT_BUILD_ID = 'dev'; gets this build's id (short commit and UTC time); refused when not there once.
 // - Any other file (appsscript.json) is copied unchanged. File names are kept, so the load order is the same.
 // - Refuses (exit 1) above 9,500,000 bytes in all; warns (WARNING size …) above 8,500,000.
 // - Clears the out folder only when it is empty or holds the .dt-build marker an earlier build wrote; refuses an out
@@ -178,6 +179,13 @@ function build(opts) {
     const datas = present.map(f => Object.assign({ file: f }, readData(f, read[f].toString('utf8'))));
     present.forEach(f => { result[f] = f === 'HelpData.gs' ? packHelp(datas) : STUB; });
   }
+  // Drop 24.5: the build's own id on Util.gs's DT_BUILD_ID line, so a list kept on a device is not taken as up to date across deployments
+  const buildId = opts.buildId || buildIdNow();
+  if (read['Util.gs']) {
+    const u = read['Util.gs'].toString('utf8'), line = "var DT_BUILD_ID = 'dev';", at = u.split(line).length - 1;
+    if (at !== 1) throw new Error("Util.gs must hold the line " + line + " exactly once (found " + at + "); the build writes its id there");
+    read['Util.gs'] = Buffer.from(u.replace(line, 'var DT_BUILD_ID = ' + JSON.stringify(buildId) + ';'), 'utf8');
+  }
   names.forEach(f => {
     if (f in result) return;
     if (/\.gs$/i.test(f)) result[f] = terse(read[f].toString('utf8'), f) + '\n';
@@ -196,13 +204,20 @@ function build(opts) {
   fs.mkdirSync(out, { recursive: true });
   names.forEach(f => fs.writeFileSync(path.join(out, f), result[f]));
   fs.writeFileSync(path.join(out, MARKER), 'Made by tools/build.js from ' + src + '. The next build clears this folder.\n');
-  return { total: after.total, parts: after.parts, files, before, warning, out };
+  return { total: after.total, parts: after.parts, files, before, warning, out, buildId };
+}
+
+/** The short commit and the time (UTC) of this build: a different id for every build, also of an unchanged commit. */
+function buildIdNow() {
+  let c = '';
+  try { c = require('child_process').execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) {}
+  return (c ? c + '-' : '') + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 }
 
 function report(r) {
   const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const rows = [['Help', 'help'], ['Index.html', 'index'], ['other html', 'html'], ['server code', 'server'], ['dictionary', 'dictionary']];
-  console.log('Built ' + r.files.length + ' files into ' + r.out);
+  console.log('Built ' + r.files.length + ' files into ' + r.out + ' (build ' + r.buildId + ')');
   console.log('part'.padEnd(14) + 'src'.padStart(12) + 'built'.padStart(12));
   rows.forEach(([label, k]) => console.log(label.padEnd(14) + fmt(r.before.parts[k]).padStart(12) + fmt(r.parts[k]).padStart(12)));
   console.log('total'.padEnd(14) + fmt(r.before.total).padStart(12) + fmt(r.total).padStart(12));

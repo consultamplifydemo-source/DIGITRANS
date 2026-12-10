@@ -5,10 +5,12 @@
 
 // ---------------------------------------------------------------- cache
 var Cache_ = {
-  put: function (key, obj, secs) {
+  /** mark (Drop 24.5 fix round 2): a table's change mark seen before its rows were read, kept beside the copy in the same write. */
+  put: function (key, obj, secs, mark) {
     var c = CacheService.getScriptCache(), s = JSON.stringify(obj), n = Math.ceil(s.length / 90000), map = {};
     for (var i = 0; i < n; i++) map[key + ':' + i] = s.substr(i * 90000, 90000);
     map[key + ':n'] = String(n);
+    if (mark) map[key + ':m'] = mark;
     c.putAll(map, secs || 21600);
   },
   get: function (key) { var g = Cache_.getMany([key]); return key in g ? g[key] : null; },
@@ -98,6 +100,16 @@ var Config = {
 var Store = {
   _memo: {},
   /**
+   * Drop 24.5: every table a call reads, by any path (a tab, the cache, memory, the tail, an archive file, other year files, years set
+   * aside). api() empties it at the start of every call. Lists kept on the device are checked against the change marks of these tables,
+   * so a read left out here would let a stale list through; reading more than needed only costs a refetch.
+   */
+  _reads: {},
+  _read: function (full) { Store._reads[full] = true; if (Store._cc && Store._cc.on) dtCacheSee_(full); },   // Drop 24.5: a listed read takes each table's change mark before its rows
+  /** Drop 24.5: while api() makes an answer that may be kept on the device: {on, marks, rec, learned, unsafe} (dtCachePre_ in Api.gs). */
+  _cc: null,
+  _readsList: function () { return Object.keys(Store._reads).sort(); },
+  /**
    * Drop 8.6.1: several group companies in one install. While a company is in scope (api() sets it from the session, the
    * nightly jobs once per company), every read of a table with company_id sees only that company's rows (and rows with no
    * company, kept for all). Tables in SHARED are kept for the whole group although they carry company_id.
@@ -114,6 +126,7 @@ var Store = {
   },
   /** Drop 10.8: the tabs of a table split by year, oldest first (notices of last year only through April). */
   _years: function (full, withKeys) {
+    Store._read(full);
     var t = Config.table(full), keys = Config.yearKeys(t.schema), out = [];
     if (full === 'wf.notification' && new Date().getMonth() !== 3) keys = keys.slice(-1);
     var as = !Store._whole && typeof dtAside_ === 'function' ? dtAside_() : '';   // Drop 12.4: years set aside are read through what they carry forward
@@ -131,7 +144,7 @@ var Store = {
   /** A row of a year set aside, by id. */
   _old: null,
   _fromOld: function (full, id) {
-    Store._old = Store._old || {};
+    Store._read(full); Store._old = Store._old || {};
     if (!Store._old[full]) { var m = Store._old[full] = {}, as = dtAside_(); dtAsideSheets_(full).forEach(function (x) { if (x.fy <= as) dtReadTab_(x.sh).rows.forEach(function (r) { m[r.id] = r; }); }); }
     var r = Store._old[full][id], v = Store._vis(full); return r && (!v || v(r)) ? r : null;
   },
@@ -143,16 +156,19 @@ var Store = {
   },
   _sh: {}, _shOn: false,
   all: function (full, withDeleted) {
+    Store._read(full);
     if (!Store._memo[full]) {
-      var t = Config.table(full), useCache = t.cache, rows = useCache ? Cache_.get(Store._tk(full)) : null;
+      var t = Config.table(full), useCache = t.cache, rows = null, pre = null;
+      if (useCache) { var cg = Cache_.getMany([Store._tk(full)], Store._copyKeys([full])); rows = Store._copyOk(cg, full); pre = cg[Store._vk(full)] || null; }   // one trip: the copy and the mark it must match
       Store._late[full] = true;
       if (!rows) {
+        if (useCache && !pre) { pre = Utilities.getUuid(); try { CacheService.getScriptCache().put(Store._vk(full), pre, 21600); } catch (e) { pre = null; } }   // a mark before the rows
         if (t.split === 'fy') {   // Drop 19.93: each row remembers the year file it is in, so a change is written there without reading every year again
           rows = [];
           Store._raw[full] = [];
           Store._years(full, true).forEach(function (y) { var rd = dtReadTab_(y.sh); Store._meta[full + '|' + y.key] = { header: rd.header, height: rd.height }; Store._raw[full].push({ key: y.key, values: rd.values }); rd.rows.forEach(function (r) { r._ys = y.key; rows.push(r); }); });
         } else { var rd = dtReadTab_(Store._sheet(full)); rows = rd.rows; Store._meta[full] = { header: rd.header, height: rd.height }; if (!useCache) Store._raw[full] = [{ key: '', values: rd.values }]; }
-        if (useCache) Cache_.put(Store._tk(full), rows);
+        if (useCache && pre) { try { Cache_.put(Store._tk(full), rows, null, pre); } catch (e) {} }   // kept with the mark seen before the read: a save renewed since makes it void
       }
       Store._memo[full] = rows;
     }
@@ -162,6 +178,7 @@ var Store = {
   },
   /** A row by id; an archived row is found too (marked _archived, read-only) so old documents still open. */
   get: function (full, id) {
+    Store._read(full);
     var k = Store._known[full]; if (k && k[id] && !Store._memo[full]) { var v0 = Store._vis(full); return !v0 || v0(k[id]) ? k[id] : null; }
     if (!Store._memo[full]) Store.all(full, true);
     // Drop 19.93: rows by id from an index of the table in memory (built once per read of the table), not a scan per look-up
@@ -178,6 +195,7 @@ var Store = {
     return withArchive && typeof Archive !== 'undefined' ? live.concat(Archive.find(full, fn)) : live;
   },
   find: function (full, fn) {
+    Store._read(full);
     var live = Store.all(full).filter(fn);
     return Store._withArchive && typeof Archive !== 'undefined' ? live.concat(Archive.find(full, fn)) : live;
   },
@@ -186,6 +204,7 @@ var Store = {
   _known: {},
   /** The last n rows of a big table (attendance), without reading the whole tab. Rows found are known to Store.get and can be updated. */
   tail: function (full, n) {
+    Store._read(full);
     var sh = Store._sheet(full), last = sh.getLastRow(); if (last < 2) return [];
     var lc = sh.getLastColumn(), header = sh.getRange(1, 1, 1, lc).getValues()[0].map(String);
     var start = Math.max(2, last - n + 1), vals = sh.getRange(start, 1, last - start + 1, lc).getValues(), k = Store._known[full] = Store._known[full] || {};
@@ -193,15 +212,43 @@ var Store = {
       .filter(function (r) { if (!r.id) return false; k[r.id] = r; var v = Store._vis(full); return !r.deleted_at && (!v || v(r)); });
   },
   forget: function (full) {
+    var quiet = !!(Store._quiet && Store._quiet[full]);   // Drop 24.5 final fix: a write no kept answer shows (sign-in) leaves the stamp mark alone
+    Store._dirty[full] = Store._dirty[full] === true || !quiet ? true : 'q';   // Drop 24.5: renewed again once the writes are sent (Store.renew after a flush)
     if (Store._old) delete Store._old[full]; delete Store._memo[full]; delete Store._known[full]; delete Store._byId[full]; delete Store._raw[full];
     Object.keys(Store._meta).forEach(function (k) { if (k === full || k.indexOf(full + '|') === 0) delete Store._meta[k]; });
     // one cache trip: the cached copy is void (count 0) and the table gets a new change mark (Drop 19.93, see Tx.run)
-    var m = {}; m[Store._tk(full) + ':n'] = '0'; m[Store._vk(full)] = Utilities.getUuid();
-    try { CacheService.getScriptCache().putAll(m, 21600); } catch (e) { try { CacheService.getScriptCache().removeAll([Store._tk(full) + ':n', Store._vk(full)]); } catch (e2) {} }   // no mark: a save reads the tab again
+    var m = {}; m[Store._tk(full) + ':n'] = '0'; m[Store._vk(full)] = Utilities.getUuid(); if (!quiet) m[Store._sk(full)] = Utilities.getUuid();
+    try { CacheService.getScriptCache().putAll(m, 21600); } catch (e) { try { CacheService.getScriptCache().removeAll([Store._tk(full) + ':n', Store._vk(full), Store._sk(full)]); } catch (e2) {} }   // no mark: a save reads the tab again
     if ((full === 'cfg.ui_text' || full === 'cfg.ui_action') && typeof dtUiHashKey_ === 'function') { try { CacheService.getScriptCache().removeAll(['en', 'hi', 'ml'].map(dtUiHashKey_)); } catch (e) {} }
+  },
+  /**
+   * Drop 24.5: tables forgotten in this run whose writes may not be sent yet. Apps Script holds sheet writes until a flush, so another
+   * execution reading between forget and the flush gets the new mark with the old rows (and may cache them). After every flush
+   * (dtUnlock_, the end of api() and of setupAll) their marks are renewed once more and their cached copies voided, in one trip.
+   */
+  _dirty: {},
+  renew: function () {
+    var ks = Object.keys(Store._dirty); if (!ks.length) return;
+    var was = Store._dirty; Store._dirty = {};
+    var m = {}; ks.forEach(function (f) { m[Store._tk(f) + ':n'] = '0'; m[Store._vk(f)] = Utilities.getUuid(); if (was[f] === true) m[Store._sk(f)] = Utilities.getUuid(); });
+    try { CacheService.getScriptCache().putAll(m, 21600); } catch (e) { try { CacheService.getScriptCache().removeAll(Object.keys(m)); } catch (e2) {} }   // no mark: unknown counts as changed
   },
   /** The change mark of a table: a new value each time the table is written. A read that saw a mark can tell later whether the tab changed. */
   _vk: function (full) { return 'v:' + full; },
+  /**
+   * Drop 24.5 final fix: the mark kept answers are stamped with. Renewed with _vk on every write except one made while Store._quiet names
+   * the table (sign-in's failed count, last sign-in and lock on mdm.user, which no kept answer shows), so another person's sign-in does
+   * not refuse every stamp. The rows' own mark (_vk) still changes, so cached copies of the rows stay right.
+   */
+  _sk: function (full) { return 'sv:' + full; },
+  _quiet: null,
+  /**
+   * Drop 24.5 fix round 2: a cached copy of a table's rows is taken only when the mark kept with it (<tk>:m, written with the copy) is
+   * the table's mark now, both fetched in the same trip. A reader that read the tab before a save's renewal puts its old rows with the
+   * old mark, so they are never taken after it. _copyKeys: the extra plain keys to fetch; _copyOk: the rows, or null.
+   */
+  _copyKeys: function (fulls) { var r = []; fulls.forEach(function (f) { r.push(Store._vk(f), Store._tk(f) + ':m'); }); return r; },
+  _copyOk: function (got, f) { var m = got[Store._vk(f)], v = got[Store._tk(f)]; return m && v && got[Store._tk(f) + ':m'] === m ? v : null; },
   _tok: {},
   _byId: {},
   /** Drop 19.93: the values each tab gave when read, so the rows can be built again untouched (Tx.run) without reading the tab. */
@@ -223,8 +270,8 @@ var Store = {
     var ok = (tables || []).filter(function (f, i, a) { return a.indexOf(f) === i && !Store._memo[f] && Config.has(f); });
     var want = ok.filter(function (f) { return Config.table(f).cache; }), marks = ok.filter(function (f) { return !Config.table(f).cache; });
     // tables kept in tabs only: their change marks, taken before they are read, let a save keep what it read (Tx.run)
-    var got = Cache_.getMany(want.map(Store._tk), (raw || []).concat(marks.map(Store._vk)));
-    want.forEach(function (f) { var v = got[Store._tk(f)]; if (v) { Store._memo[f] = v; Store._warmed[f] = true; } });
+    var got = Cache_.getMany(want.map(Store._tk), (raw || []).concat(marks.map(Store._vk), Store._copyKeys(want)));
+    want.forEach(function (f) { var v = Store._copyOk(got, f); if (v) { Store._memo[f] = v; Store._warmed[f] = true; } });
     marks.forEach(function (f) { if (got[Store._vk(f)]) Store._tok[f] = got[Store._vk(f)]; });
     return got;
   },
@@ -335,21 +382,22 @@ var Store = {
 var DT_WARM_BASE_ = ['mdm.user', 'mdm.company', 'mdm.user_role', 'mdm.role_permission', 'mdm.user_permission', 'mdm.permission', 'mdm.role',
   'cfg.module_switch', 'mdm.user_module', 'mdm.branch', 'mdm.employee', 'cfg.settings'];
 function dtWarmKey_(action) { return 'w' + (DT.DD_VERSION || '') + ':' + action; }
-function dtWarmCall_(action) {
+function dtWarmCall_(action, skipLearned, raw) {   // Drop 24.5: skipLearned (api() warms them after the change marks), raw: more plain keys in the same trip; returns what it got
   Store._late = {}; Store._warmed = {}; Store._tok = {};
   try {
     var ddKey = 'dd' + (DT.DD_VERSION || ''), keys = [], lk = dtWarmKey_(action);
     if (!Config._dd) keys.push(ddKey);
     if (!Config._files) keys.push('files');
     var base = DT_WARM_BASE_.filter(function (f) { return !Store._memo[f]; });
-    var got = Cache_.getMany(keys.concat(base.map(Store._tk)), [lk]);
+    var got = Cache_.getMany(keys.concat(base.map(Store._tk)), [lk].concat(raw || [], Store._copyKeys(base)));
     if (got[ddKey] && !Config._dd) Config._dd = got[ddKey];
     if (got.files && !Config._files) Config._files = got.files;
-    base.forEach(function (f) { var v = got[Store._tk(f)]; if (v && Config.has(f) && Config.table(f).cache) { Store._memo[f] = v; Store._warmed[f] = true; } });
+    base.forEach(function (f) { var v = Store._copyOk(got, f); if (v && Config.has(f) && Config.table(f).cache) { Store._memo[f] = v; Store._warmed[f] = true; } });
     var learned = got[lk] ? JSON.parse(got[lk]) : [];
-    if (learned.length) Store.warm(learned);
+    if (learned.length && !skipLearned) Store.warm(learned);
     Store._learned = learned;
-  } catch (e) { Store._learned = []; }   // the cache is a short cut only: anything not fetched is read as before
+    return got;
+  } catch (e) { Store._learned = []; return null; }   // the cache is a short cut only: anything not fetched is read as before (null: the trip failed)
 }
 /** After the call: remember the cached tables it read that were not fetched up front (written only when the list grows). */
 function dtWarmLearn_(action) {
@@ -441,10 +489,10 @@ var Tx = {
       // read before the lock is kept when its change mark is the one seen before it was read (no save wrote it since); the rest is read again.
       var memo = Store._memo, meta = Store._meta, had = [], marked = [];
       Object.keys(memo).forEach(function (f) { if (!Config.has(f)) return; if (Config.table(f).cache) had.push(f); else if (Store._tok[f] && Store._raw[f]) marked.push(f); });
-      var got = had.length || marked.length ? Cache_.getMany(had.map(Store._tk), marked.map(Store._vk)) : {}, keep = {}, keepMeta = {};
+      var got = had.length || marked.length ? Cache_.getMany(had.map(Store._tk), marked.map(Store._vk).concat(Store._copyKeys(had))) : {}, keep = {}, keepMeta = {};
       // kept rows are built again from the values the tab gave: a row a screen changed in memory before saving is not taken for the tab's
       marked.forEach(function (f) { if (got[Store._vk(f)] === Store._tok[f]) { keep[f] = Store._rebuild(f); Object.keys(meta).forEach(function (k) { if (k === f || k.indexOf(f + '|') === 0) keepMeta[k] = meta[k]; }); } });
-      had.forEach(function (f) { var v = got[Store._tk(f)]; if (v) keep[f] = v; });
+      had.forEach(function (f) { var v = Store._copyOk(got, f); if (v) keep[f] = v; });
       var keepRaw = {}; Object.keys(keep).forEach(function (f) { if (Store._raw[f]) keepRaw[f] = Store._raw[f]; });
       Store._memo = keep; Store._known = {}; Store._meta = keepMeta; Store._raw = keepRaw; Store._locked = true; if (typeof Archive !== 'undefined') Archive._memo = {};
       var tx = { id: Utilities.getUuid(), name: name, ins: {}, upd: {}, audit: [], errors: [] };
@@ -598,14 +646,15 @@ var Auth = {
     var co = Auth.pick(u, last ? last.in_company_id : '') || {};
     // a minimal user context so the edit log names who signed in (or tried to)
     var who = { id: u.id, companyId: co.id || '', branchId: u.default_branch_id || u.branch_id, modules: { CORE: true }, sessionRef: '', can: function () { return false; } };
-    Tx.run(ok ? 'sign_in' : 'sign_in_failed', who, function (tx) {
+    Store._quiet = { 'mdm.user': true };   // Drop 24.5 final fix: only sign-in columns are written, which no kept answer shows
+    try { Tx.run(ok ? 'sign_in' : 'sign_in_failed', who, function (tx) {
       var fa = ok ? 0 : Number(u.failed_attempts || 0) + 1;
       var ch = { failed_attempts: fa };
       if (ok) ch.last_login_at = new Date();
       if (!ok && fa >= 5) { ch.locked_until = new Date(Date.now() + 15 * 60000); ch.failed_attempts = 0; }
       tx.update('mdm.user', u.id, ch);
       tx.log('mdm.user', u.id, ok ? 'sign_in' : 'sign_in_failed', (ok ? 'Signed in' : 'Wrong ' + (isPin ? 'PIN' : 'password')) + ' · ' + found.as);
-    });
+    }); } finally { Store._quiet = null; }
     if (!ok) return fail(Number(u.failed_attempts || 0) + 1 >= 5 ? 'msg.login_locked' : 'msg.wrong_pin');
     var token = dtRandomToken_();
     Tx._raw('cfg.session', [{ token_hash: Auth._h(token), user_id: u.id, started_at: new Date(), last_seen_at: new Date(), method: method, signed_in_as: found.as, in_company_id: co.id || '' }]);
@@ -721,7 +770,7 @@ var Auth = {
   _idx: null,
   _index: function () {
     var T = ['mdm.user_role', 'mdm.role_permission', 'mdm.user_permission', 'mdm.permission'];
-    T.forEach(function (t) { if (!Store._memo[t]) Store.all(t, true); });   // loaded once a call; no copy when it is there
+    T.forEach(function (t) { Store._read(t); if (!Store._memo[t]) Store.all(t, true); });   // Drop 24.5: recorded also when the index is kept   // loaded once a call; no copy when it is there
     var key = T.map(function (t) { return Store._memo[t]; }).concat([Store._co || '']), i = Auth._idx;
     if (i && i.key.length === key.length && i.key.every(function (k, j) { return k === key[j]; })) return i;
     i = { key: key, roles: {}, rolePerm: {}, userPerm: {}, perm: {} };

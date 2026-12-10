@@ -119,6 +119,9 @@ function dtRowsOf_(values) {
 // included) sees "System" where its name or login would be: api() sets DT_SEES_DT_ for the call and masks every answer (dtJsonSafe_);
 // dtNames_ and notices mask at the source, for PDFs, e-mails and texts that are kept.
 var DT_SEES_DT_ = false;
+// Drop 24.5: which code is running. tools/build.js writes the build's own id on this line in the tree it pushes; in src it stays dev.
+// A list kept on the device is never taken as up to date across a new deployment (dtCacheKey_ in Api.gs).
+var DT_BUILD_ID = 'dev';
 function dtDtNames_() {
   var out = []; Store.all('mdm.user', true).forEach(function (u) { if (dtBool_(u.is_protected)) [u.display_name, u.login].forEach(function (s) { s = String(s || '').trim(); if (s.length >= 4 && out.indexOf(s) < 0) out.push(s); }); });
   return out.sort(function (a, b) { return b.length - a.length; });
@@ -144,4 +147,7 @@ function dtRoleOn_(role) { return !role.status || role.status === 'active'; }
 
 /** Let go of the save lock only once this run's sheet writes are sent. Apps Script holds writes back until a flush or the end of the run,
  * and releasing a lock does not send them, so the next save could read a sheet without them and write over them (Drop 23.10). */
-function dtUnlock_(lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+/** Drop 24.5: send this run's sheet writes, then renew the change marks of the tables written (Store.renew). Every entry point that is not
+ *  api() (triggers, the editor, clasp run) ends with it, as api() does, so no list is taken as up to date while its rows were held back. */
+function dtFlushRenew_() { try { SpreadsheetApp.flush(); if (typeof Store !== 'undefined') Store.renew(); } catch (e) {} }
+function dtUnlock_(lock) { try { SpreadsheetApp.flush(); if (typeof Store !== 'undefined') Store.renew(); } finally { lock.releaseLock(); } }   // Drop 24.5: marks renewed once the writes are sent

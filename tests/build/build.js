@@ -99,6 +99,16 @@ check('same files', () => {
   assert.strictEqual(fs.readFileSync(path.join(out, 'appsscript.json'), 'utf8'), fs.readFileSync(path.join(SRC, 'appsscript.json'), 'utf8'));
 });
 
+check('the built tree carries its build id (src keeps dev)', () => {
+  const ctx = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(out, 'Util.gs'), 'utf8') + '\n;this.__id = DT_BUILD_ID;', ctx);
+  assert.ok(typeof ctx.__id === 'string' && ctx.__id && ctx.__id !== 'dev', 'built DT_BUILD_ID is ' + ctx.__id);
+  assert.strictEqual(ctx.__id, res.buildId);
+  assert.ok(fs.readFileSync(path.join(SRC, 'Util.gs'), 'utf8').indexOf("var DT_BUILD_ID = 'dev';") >= 0, 'src/Util.gs keeps dev');
+  const again = build({ src: SRC, out: tmp('id2'), buildId: 'fixed-id' });
+  assert.strictEqual(again.buildId, 'fixed-id');
+});
+
 check('scriptlets kept', () => {
   ['Portal.html', 'Booking.html'].forEach(f => {
     const s = fs.readFileSync(path.join(SRC, f), 'utf8'), b = fs.readFileSync(path.join(out, f), 'utf8');

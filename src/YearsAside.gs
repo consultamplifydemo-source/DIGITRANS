@@ -81,7 +81,7 @@ function dtAsideBuild_(upTo) {
   return out;
 }
 /** The real year tabs of a table: [{fy, sh}], oldest first. */
-function dtAsideSheets_(full) { var t = Config.table(full); return Config.yearKeys(t.schema).map(function (k) { return { fy: k.split('|')[1], sh: Config.open(Config.files()[k]).getSheetByName(t.table) }; }).filter(function (x) { return x.sh; }); }
+function dtAsideSheets_(full) { Store._read(full); var t = Config.table(full); return Config.yearKeys(t.schema).map(function (k) { return { fy: k.split('|')[1], sh: Config.open(Config.files()[k]).getSheetByName(t.table) }; }).filter(function (x) { return x.sh; }); }
 /** Every balance the books and the stores give, to compare before and after. */
 function dtAsideFigures_(rows) {
   var f = {}, je = {}, add = function (k, n) { f[k] = Math.round(((f[k] || 0) + n) * 10000) / 10000; };
@@ -98,7 +98,7 @@ function dtAsideFile_(schema, make) {
   if (!f) DriveApp.getFileById(ss.getId()).moveTo(folder); ss.setSpreadsheetTimeZone('Asia/Kolkata');
   var ft = Config.configSS().getSheetByName('files'), h = ft.getRange(1, 1, 1, ft.getLastColumn()).getValues()[0], row = { id: dtUuid_(), schema: schema, fiscal_year: 'carry', spreadsheet_id: ss.getId(), created_at: new Date(), updated_at: new Date(), version: 1, tx_id: 'carry' };
   ft.getRange(ft.getLastRow() + 1, 1, 1, h.length).setValues([h.map(function (x) { return row[x] === undefined ? '' : row[x]; })]);
-  Cache_.drop('files'); Config._files = null; return ss;
+  Cache_.drop('files'); Config._files = null; Store.forget('cfg.files'); return ss;   // Drop 24.5: the files tab's change mark too
 }
 function dtAsideWrite_(rows) {
   var cols = {}; dtReadTab_(Config.configSS().getSheetByName('dd_column')).rows.forEach(function (c) { var k = c.schema + '.' + c.table; if (ASIDE_TABLES_.indexOf(k) >= 0) (cols[k] = cols[k] || []).push(c); });
@@ -108,6 +108,7 @@ function dtAsideWrite_(rows) {
     var h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), need = r.length + 1 - sh.getMaxRows(); if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 50);
     sh.getRange(2, 1, r.length, h.length).setValues(r.map(function (x) { return h.map(function (c) { return Store._cell(x[c]); }); }));
   });
+  ASIDE_TABLES_.forEach(function (full) { Store.forget(full); });   // Drop 24.5: the carry tabs are read as these tables
 }
 function dtAsideForget_() { DT_ASIDE_ = null; ASIDE_TABLES_.concat(['wf.audit_log', 'wf.notification']).forEach(function (t) { Store.forget(t); }); Store._old = null; }
 /** p.upTo (2024-25): set that year and every year before it aside. */

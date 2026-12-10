@@ -27,7 +27,8 @@ function scRefused_() {
   return '';
 }
 
-function scenarioRun(batch) {
+function scenarioRun(batch) { try { return scenarioRunRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function scenarioRunRun_(batch) {
   var out = function (o) { return JSON.stringify(o); }, no = scRefused_();
   if (no) return out({ ok: false, error: no });
   batch = typeof batch === 'string' ? JSON.parse(batch) : (batch || {});
