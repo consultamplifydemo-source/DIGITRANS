@@ -24,7 +24,7 @@ var DT_NEW_COLUMN_DEFAULTS = { country_code: 'IN', has_whatsapp: false, tax_incl
 /** Drop 24.5: set-up writes outside any save lock: once they are sent (flush, also when a run stops at the time limit), the marks of the
  *  tables they wrote are renewed again, so a list read while they were held back is not taken as up to date. */
 function setupAll() {
-  try { return dtSetupAllRun_(); } finally { try { SpreadsheetApp.flush(); Store.renew(); } catch (e) {} }
+  try { return dtSetupAllRun_(); } finally { dtFlushRenew_(); }
 }
 function dtSetupAllRun_() {
   var t0 = Date.now();
@@ -309,7 +309,8 @@ function dtEnsureTriggers_() {
 }
 
 /** Every 15 minutes: finish or report saves that were cut off mid-write. */
-function jobDispatcher() {
+function jobDispatcher() { try { return jobDispatcherRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function jobDispatcherRun_() {
   var user = Jobs.sysUser(); if (!user) return;
   Jobs.run('recovery', function () { return dtRecoverTx_(user); });
   if (typeof dtDocReadJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('doc_read' + sfx, function () { return dtDocReadJob_(u); }); });   // Drop 17.3
@@ -319,7 +320,8 @@ function jobDispatcher() {
 }
 /** Nightly (1 am): rates and settings dated today take effect; purchase, lab, scoring, job work and cheque follow-ups; reminders;
  *  the integrity check and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */
-function jobNightly() {
+function jobNightly() { try { return jobNightlyRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function jobNightlyRun_() {
   var started = Date.now(), first = Jobs.sysUser(); if (!first) return;
   // group-wide: cut-off saves and the GST rate book (kept for the whole group)
   Jobs.run('recovery', function () { return dtRecoverTx_(first); });
@@ -370,7 +372,8 @@ function jobNightlyFor_(user, sfx, started) {
   run('archive', function () { return dtArchiveNightly_(user, started); });
 }
 /** Hourly: the day-end stock sheet opens at its time; a count missed by the cut-off is escalated; approvals waiting too long are reminded and escalated. */
-function jobHourly() {
+function jobHourly() { try { return jobHourlyRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function jobHourlyRun_() {
   if (!Jobs.sysUser()) return;
   Jobs.eachCompany(function (user, sfx) {
     if (typeof dtCountHourly_ === 'function') Jobs.run('day_end_count' + sfx, function () { return dtCountHourly_(user); });

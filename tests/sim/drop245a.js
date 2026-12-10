@@ -86,6 +86,41 @@ if (dt) {
   check('(b) a flush after the set-up write, then its mark renewed', fl >= 0 && rn > fl, after.slice(0, 12));
 }
 
+// --- (c) a time-trigger run (no api(), no save lock around its own writes) renews what it wrote once its writes are sent: the 15-minute
+// job finishing a cut-off save writes a data table through Store.apply (dtRecoverTx_ is stood in for by a redo of one mdm.uom row)
+if (dt) {
+  Store._dirty = {};
+  const ev = global.__ev = [], origRec = dtRecoverTx_, origRenew = Store.renew, full = 'mdm.uom';
+  Store.renew = function () { ev.push('renew:' + Object.keys(Store._dirty).sort().join(',')); return origRenew.apply(this, arguments); };
+  global.dtRecoverTx_ = function () { const u = Store.all(full)[0]; Store.apply(full, [], [{ id: u.id, row: Object.assign({}, u, { updated_at: new Date() }) }]); ev.push('redo'); return { finished: 1 }; };
+  try { jobDispatcher(); } finally { global.dtRecoverTx_ = origRec; Store.renew = origRenew; global.__ev = null; }
+  const after = ev.slice(ev.indexOf('redo') + 1), fl = after.indexOf('flush'), rn = after.findIndex((e, i) => i > fl && /^renew:/.test(e) && e.split(/[:,]/).indexOf(full) >= 0);
+  check('(c) the job redid the row', ev.indexOf('redo') >= 0, ev);
+  check('(c) jobDispatcher flushes, then renews the table it wrote', fl >= 0 && rn > fl, after.slice(0, 12));
+}
+
+// --- (d) every top-level entry point (a function without a trailing _: triggers, the editor, clasp run) ends with the flush and renewal:
+// its body is one try whose finally calls dtFlushRenew_(), unless listed here as one that writes nothing or does it otherwise
+const ENTRY_OK = {
+  doGet: 'serves the page; every call it leads to goes through api()',
+  include: 'reads a page file',
+  DtError: 'an error object',
+  whereAmI: 'reads only',
+  healthCheck: 'reads only',
+  auditChainBreaks: 'reads only'
+};
+{
+  const bad = [];
+  fs.readdirSync(path.join(__dirname, '../../src')).filter(f => /\.gs$/.test(f)).forEach(file => {
+    const code = fs.readFileSync(path.join(__dirname, '../../src', file), 'utf8'), ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script' });
+    ast.body.filter(n => n.type === 'FunctionDeclaration' && !/_$/.test(n.id.name) && !ENTRY_OK[n.id.name]).forEach(n => {
+      const b = n.body.body, t = b.length === 1 && b[0].type === 'TryStatement' ? b[0] : (b.length && b[b.length - 1].type === 'TryStatement' ? b[b.length - 1] : null);
+      if (!t || !t.finalizer || !/dtFlushRenew_\(/.test(code.slice(t.finalizer.start, t.finalizer.end))) bad.push(file + ' ' + n.id.name);
+    });
+  });
+  check('(d) every entry point ends with dtFlushRenew_ in a finally', bad.length === 0, bad);
+}
+
 // --- writes renew marks: a static scan of src/*.gs
 // The guard is textual: a function passes when its text calls Store.forget anywhere, for any table, before or after the write; it does not
 // prove the right table is forgotten, only that nobody writes a tab without thinking of the marks.
