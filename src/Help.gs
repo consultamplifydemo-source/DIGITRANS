@@ -27,6 +27,7 @@ function dtHelpWho_(user) {
  * English falls back to English until its translation is brought up to date); anything not translated stays in English.
  */
 function dtHelpTr_(lang) {
+  dtHelpLoad_();
   if (lang === 'hi' && typeof HELP_TR_HI_ !== 'undefined') return HELP_TR_HI_;
   if (lang === 'ml' && typeof HELP_TR_ML_ !== 'undefined') return HELP_TR_ML_;
   return null;
@@ -153,6 +154,7 @@ function apiHelpTopic_(p, user) {
  * forms in capitals are kept for the other languages too).
  */
 function dtHelpTerms_(lang, seen) {
+  dtHelpLoad_();
   if (typeof HELP_TERMS === 'undefined') return [];
   var tr = lang === 'hi' && typeof GLOSSARY_TR_HI_ !== 'undefined' ? GLOSSARY_TR_HI_ : lang === 'ml' && typeof GLOSSARY_TR_ML_ !== 'undefined' ? GLOSSARY_TR_ML_ : null;
   var mine = function (ids) { return (ids || []).filter(function (x) { return seen[x]; }); };

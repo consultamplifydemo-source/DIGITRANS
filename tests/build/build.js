@@ -62,7 +62,7 @@ check('names kept', () => {
 });
 
 check('same files', () => {
-  assert.deepStrictEqual(fs.readdirSync(out).sort(), fs.readdirSync(SRC).sort());
+  assert.deepStrictEqual(fs.readdirSync(out).filter(f => f !== '.dt-build').sort(), fs.readdirSync(SRC).sort());
   assert.strictEqual(fs.readFileSync(path.join(out, 'appsscript.json'), 'utf8'), fs.readFileSync(path.join(SRC, 'appsscript.json'), 'utf8'));
 });
 
@@ -83,7 +83,7 @@ check('built code parses', () => {
 });
 
 check('smaller', () => {
-  const total = fs.readdirSync(out).reduce((a, f) => a + fs.statSync(path.join(out, f)).size, 0);
+  const total = fs.readdirSync(out).filter(f => f !== '.dt-build').reduce((a, f) => a + fs.statSync(path.join(out, f)).size, 0);
   assert.strictEqual(res.total, total, 'reported total ' + res.total + ' vs files ' + total);
   assert.ok(res.total < 6500000, 'total ' + res.total);
   assert.ok(res.parts.help < 700000, 'help ' + res.parts.help);
@@ -104,6 +104,58 @@ check('refuses too big', () => {
 
 check('never writes into src', () => {
   assert.throws(() => build({ src: SRC, out: SRC }), /src/);
+});
+
+// Fix round 1: a folder the build did not make is never cleared. Tried on a throw-away repo in the temp folder
+// (a copy of the fixture made pure), so a build that is wrong deletes nothing of ours.
+const listing = (d) => fs.readdirSync(d).sort().join('|');
+function fakeRepo() {
+  const root = path.join(tmp('wrap'), 'repo'), s = path.join(root, 'src');   // the repo's parent is a throw-away folder too
+  fs.mkdirSync(s, { recursive: true });
+  const fx = path.join(__dirname, 'fixtures', 'impure');
+  fs.readdirSync(fx).forEach(f => fs.copyFileSync(path.join(fx, f), path.join(s, f)));
+  fs.writeFileSync(path.join(s, 'HelpHi.gs'), "var HELP_TR_HI_ = { groups: { start: 'शुरुआत' } };\n");
+  fs.writeFileSync(path.join(root, 'notes.txt'), 'mine');
+  fs.mkdirSync(path.join(root, '.git'));
+  return { root, src: s };
+}
+check('out = the repo root refuses and deletes nothing', () => {
+  const r = fakeRepo(), before = listing(r.root), srcBefore = listing(r.src);
+  assert.throws(() => build({ src: r.src, out: r.root }), /inside|holds/);
+  assert.throws(() => build({ src: r.src, out: path.dirname(r.root) }), /inside|holds/);
+  const c = cp.spawnSync(process.execPath, [TOOL, '--src', 'src', '--out', '.'], { cwd: r.root, encoding: 'utf8' });
+  assert.strictEqual(c.status, 1, 'CLI exit code ' + c.status);
+  assert.ok(fs.existsSync(r.root), 'the repo root is gone');
+  assert.strictEqual(listing(r.root), before, 'the repo root changed');
+  assert.strictEqual(listing(r.src), srcBefore, 'src changed');
+});
+
+check('out = a folder with other things refuses', () => {
+  const r = fakeRepo(), d = tmp('other');
+  fs.writeFileSync(path.join(d, 'keep.txt'), 'mine');
+  assert.throws(() => build({ src: r.src, out: d }), /not made by the build/);
+  assert.strictEqual(fs.readFileSync(path.join(d, 'keep.txt'), 'utf8'), 'mine');
+});
+
+check('a second build into the same out works', () => {
+  const r = fakeRepo(), d = path.join(tmp('again'), 'out');
+  build({ src: r.src, out: d });
+  fs.writeFileSync(path.join(d, 'Old.gs'), '// a file src no longer has');
+  build({ src: r.src, out: d });
+  assert.deepStrictEqual(fs.readdirSync(d).filter(f => f !== '.dt-build').sort(), fs.readdirSync(r.src).sort());
+  assert.ok(fs.existsSync(path.join(d, '.dt-build')), 'no marker');
+});
+
+check('warns above the warning size', () => {
+  const r = fakeRepo(), r3 = build({ src: r.src, out: tmp('warn'), warn: 100 });
+  assert.ok(/^WARNING size/.test(r3.warning || ''), 'warning ' + r3.warning);
+  assert.strictEqual(res.warning, null);
+});
+
+check('too big writes nothing', () => {
+  const r = fakeRepo(), d = path.join(tmp('big2'), 'out');
+  assert.throws(() => build({ src: r.src, out: d, limit: 100 }), /size/i);
+  assert.ok(!fs.existsSync(d), 'out was made');
 });
 
 console.log(pass + ' passed, ' + fail + ' failed');

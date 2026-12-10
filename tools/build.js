@@ -13,6 +13,8 @@
 //   (refused if a <pre> or <textarea> spans lines outside a script).
 // - Any other file (appsscript.json) is copied unchanged. File names are kept, so the load order is the same.
 // - Refuses (exit 1) above 9,500,000 bytes in all; warns (WARNING size …) above 8,500,000.
+// - Clears the out folder only when it is empty or holds the .dt-build marker an earlier build wrote; refuses an out
+//   that is src, inside src, or holds src.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -142,14 +144,25 @@ function sizes(list) {
   return { parts, total };
 }
 
+// The build clears its out folder only when it is empty or carries the marker an earlier build wrote.
+const MARKER = '.dt-build';
+function checkOut(out) {
+  if (!fs.existsSync(out)) return;
+  if (!fs.statSync(out).isDirectory()) throw new Error(out + ' is a file, not a folder; the build refuses it');
+  const has = fs.readdirSync(out);
+  if (has.length && has.indexOf(MARKER) < 0) throw new Error(out + ' holds files not made by the build (no ' + MARKER + ' marker); the build clears only its own folder, so it refuses. Pick an empty or new folder.');
+}
+
 /** build({src, out, limit, warn}) -> {total, parts, files, before, warning}; throws when refused. */
 function build(opts) {
   opts = opts || {};
   const src = path.resolve(opts.src || path.join(ROOT, 'src'));
   const out = path.resolve(opts.out || path.join(ROOT, 'build', 'src'));
   const limit = opts.limit == null ? LIMIT : opts.limit, warnAt = opts.warn == null ? WARN : opts.warn;
-  const rel = path.relative(src, out);
-  if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw new Error('the build never writes into src: ' + out + ' is inside ' + src);
+  const inside = (a, b) => { const r = path.relative(b, a); return !r || (!r.startsWith('..') && !path.isAbsolute(r)); };   // a is b or inside b
+  if (inside(out, src)) throw new Error('the build never writes into src: ' + out + ' is inside ' + src);
+  if (inside(src, out)) throw new Error('the build never clears a folder that holds src: ' + out + ' holds ' + src);
+  checkOut(out);
   const names = fs.readdirSync(src).sort();
   names.forEach(f => { if (!fs.statSync(path.join(src, f)).isFile()) throw new Error(f + ' in ' + src + ' is a folder; the build takes files only'); });
 
@@ -176,9 +189,11 @@ function build(opts) {
   if (after.total > limit) throw new Error('size ' + after.total + ' bytes is above the limit of ' + limit + ' bytes; nothing written');
   const warning = after.total > warnAt ? 'WARNING size ' + after.total + ' bytes is above ' + warnAt + ' bytes (Google refuses about 10 MB)' : null;
 
-  fs.rmSync(out, { recursive: true, force: true });
+  checkOut(out);
+  if (fs.existsSync(out)) fs.rmSync(out, { recursive: true, force: true });   // empty, or made by an earlier build (checkOut)
   fs.mkdirSync(out, { recursive: true });
   names.forEach(f => fs.writeFileSync(path.join(out, f), result[f]));
+  fs.writeFileSync(path.join(out, MARKER), 'Made by tools/build.js from ' + src + '. The next build clears this folder.\n');
   return { total: after.total, parts: after.parts, files, before, warning, out };
 }
 
