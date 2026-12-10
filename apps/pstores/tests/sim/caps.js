@@ -47,22 +47,7 @@ check('pass 3: values the code compares (a setting) are kept as typed', st && st
 const imp = api('imports.run', { kind: 'item_categories', rows: [{ name: 'copper wire', purchase_class: 'production' }], firstRow: 3 }, dt);
 const cw = Store.find('mdm.item_category', x => /^copper wire$/i.test(x.name))[0];
 check('pass 3: an Excel import row is capitalised', !!cw && cw.name === 'Copper wire', cw ? cw.name : JSON.stringify(imp).slice(0, 400));
-// the public booking page (no sign-in, the system account saves)
-ok(api('modules.apply', { changes: [{ code: 'APT', on: true }] }, dt), 'apt');
-const svc = ok(api('items.save', { kind: 'service', base_uom: 'NOS', tax_code_id: g18, name: 'Consultation', hsn_sac: '999312', rate: 1 }, dt), 'svc').item;
-Tx._raw('mdm.item', []); const iv = Store.get('mdm.item', svc.id); Tx.run('t', Auth.user(dt), tx => tx.update('mdm.item', svc.id, { tax_verified_on: new Date(), tax_status: 'verified' }));
-ok(api('apt.providerSave', { name: 'dr anita', days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], start: '06:00', end: '22:00' }, dt), 'p');
-const pv = Store.find('ops.provider', () => true)[0];
-check('pass 3: a staff screen of an industry module (provider name)', pv.name === 'Dr anita', pv.name);
-const sv = ok(api('apt.serviceSave', { itemId: svc.id, minutes: 30, price: 500 }, dt), 's').services[0];
-const token = /[?&]book=([A-Za-z0-9_\-]+)/.exec(ok(api('book.link', {}, dt), 'link').url)[1];
-const sx = ok(api('settings.list', {}, dt), 'sl').settings.find(x => x.key === 'book.online');
-ok(api('settings.save', { key: 'book.online', version: sx.version, value: 'yes' }, dt), 'on');
-const day = dtYmd_(new Date(Date.now() + 2 * 864e5));
-const slots = ok(api('portal.b.slots', { token, serviceId: sv.id, providerId: pv.id, on: day }), 'slots').slots;
-const rq = api('portal.b.request', { token, kind: 'appt', serviceId: sv.id, providerId: pv.id, on: day, at: slots[0], name: 'sara khan', phone: '9847198001', email: 'Sara@Demo.in', note: 'first visit' });
-const a = Store.find('ops.appointment', x => x.requested_phone === '+919847198001')[0];
-check('pass 3: the public booking page: name and note capitalised, e-mail and phone as given', rq.ok && a.requested_name === 'Sara khan' && a.request_note === 'First visit' && a.requested_email === 'sara@demo.in', rq.ok ? [a.requested_name, a.request_note, a.requested_email] : JSON.stringify(rq).slice(0, 300));
+// (the full system checks its public booking page here; the Purchase & Stores app has no booking module)
 // an old row written before this drop is brought in step by upgrade step 61, once
 const old = Utilities.getUuid(), co = Store.all('mdm.company')[0].id;
 Tx._raw('mdm.party', [{ id: old, company_id: co, name: 'old trader', legal_name: 'old trader pvt ltd', party_type: 'company', status: 'active', version: 1 }]); Store.forget('mdm.party');

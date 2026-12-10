@@ -1,0 +1,21 @@
+{
+  "about": "Flowcharts the Purchase & Stores app keeps (tools/apps/helpcut.js). grn is receiving and quality, party is parties. ifs: what-ifs kept though a control they name is gone (the MSME tab stays; its Book the interest button was Accounts').",
+  "flows": [
+    "overview",
+    "p2p",
+    "grn",
+    "party",
+    "stock",
+    "warehouse",
+    "batches",
+    "approvals",
+    "setup",
+    "control",
+    "mywork"
+  ],
+  "ifs": {
+    "statements": [
+      "Micro and small suppliers paid late (MSME)"
+    ]
+  }
+}

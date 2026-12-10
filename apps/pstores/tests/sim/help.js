@@ -1,14 +1,15 @@
 // Drop 8.0.1: the Help guide. Each person sees the topics for their own tiles; every flowchart node points to a
 // topic or flowchart that exists; the sign-in help is public; every page in the app is covered by a topic.
+// Purchase & Stores app (Task 5): the people are a Purchase executive, a storekeeper, the Accounts manager and a lab person.
 const { check, signInAs, addUser, done } = require('./lib.js');
 dtHelpLoad_();   // Drop 24.4: in the built tree (DT_SRC) the Help data is unpacked on first use; this test reads it directly
 const fs = require('fs'), path = require('path');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 800)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
-const sales = addUser(dt, 'Asha Sales', 'asha@demo.in', ['SALES_EXEC']);
+const sales = addUser(dt, 'Priya Purchase', 'priya@demo.in', ['PURCHASE_EXEC']);   // the person most of the checks follow
 const store = addUser(dt, 'Sunil Store', 'sunil@demo.in', ['STOREKEEPER']);
 const acc = addUser(dt, 'Meera Accounts', 'meera@demo.in', ['ACC_MGR']);
-const hr = addUser(dt, 'Hema HR', 'hema@demo.in', ['HR_MGR']);
+const hr = addUser(dt, 'Latha Lab', 'latha@demo.in', ['LAB']);
 
 // ---- content is well formed
 const ids = {}; HELP_TOPICS.forEach(t => { check('topic ' + t.id + ' is defined once', !ids[t.id]); ids[t.id] = t; });
@@ -50,28 +51,29 @@ check('page: every function name is used once (' + (dupPg.join(', ') || 'none tw
 const g = tok => ok(api('help.guide', {}, tok), 'guide');
 const has = (h, id) => h.topics.some(t => t.id === id);
 const hs = g(sales), hst = g(store), ha = g(acc), hh = g(hr), hd = g(dt);
-check('a sales executive sees orders and the basics', has(hs, 'order') && has(hs, 'start') && has(hs, 'signin') && has(hs, 'request'));
-check('a sales executive does not see paying vendors or employees', !has(hs, 'pay') && !has(hs, 'employees') && !has(hs, 'users'));
+check('a purchase executive sees purchase orders and the basics', has(hs, 'buy') && has(hs, 'start') && has(hs, 'signin') && has(hs, 'request'));
+check('a purchase executive does not see paying vendors or users', !has(hs, 'pay') && !has(hs, 'users'));
 check('a storekeeper sees give from store and receiving', has(hst, 'issue') && has(hst, 'receive') && !has(hst, 'pay') && !has(hst, 'users'));
 check('the Accounts manager sees supplier bills, payments and verification', has(ha, 'supplier_bill') && has(ha, 'pay') && has(ha, 'verify_parties'));
-check('HR sees employees and the org chart', has(hh, 'employees') && has(hh, 'org_chart') && !has(hh, 'deliver'));
+check('the lab person does not see purchase orders or payments', !has(hh, 'buy') && !has(hh, 'pay'));
 check('the DigiTrans account sees every topic', hd.topics.length === HELP_TOPICS.length);
-const ord = hs.topics.find(t => t.id === 'order');
-check('a topic says who does it, by role', ord.who.indexOf('Sales Executive') >= 0 && ord.who.indexOf('DigiTrans Super admin') < 0);
-check('a topic opens its screen for someone who has it', ord.open && ord.open.page === 'orders');
+const ord = hs.topics.find(t => t.id === 'buy');
+check('a topic says who does it, by role', ord.who.indexOf('Purchase Executive') >= 0 && ord.who.indexOf('DigiTrans Super admin') < 0);
+check('a topic opens its screen for someone who has it', ord.open && ord.open.page === 'buy');
 check('related topics are limited to what the person may see', hs.topics.every(t => t.rel.every(r => has(hs, r))));
 check('everyone gets every flowchart', hs.flows.length === HELP_FLOWS.length);
-const o2c = hs.flows.find(f => f.id === 'o2c'), nd = id => o2c.nodes.find(n => n.id === id);
-check('in a flowchart, a sales executive\'s own steps are marked', nd('b').mine && nd('b').topic === 'order');
-check('steps done by others are not marked and carry no topic, but say who does them', !nd('h').mine && !nd('h').topic && nd('h').who.length > 0);
-check('steps done by the system say so', nd('e').who[0] === 'The system');
+const p2p = hs.flows.find(f => f.id === 'p2p'), nd = id => p2p.nodes.find(n => n.id === id);
+check('in a flowchart, a purchase executive\'s own steps are marked', nd('e').mine && nd('e').topic === 'buy');
+check('steps done by others are not marked and carry no topic, but say who does them', !nd('m').mine && !nd('m').topic && nd('m').who.length > 0);
+const auto = HELP_FLOWS.map(f => [f.id, f.nodes.find(n => n[1] === 'auto')]).find(x => x[1]), autoN = auto && hs.flows.find(f => f.id === auto[0]).nodes.find(n => n.id === auto[1][0]);
+check('steps done by the system say so', autoN && autoN.who[0] === 'The system', auto && auto[1]);
 const pub = ok(api('help.public', {}), 'public');
 check('the sign-in help is open before signing in, and nothing else', pub.topics.length === 1 && pub.topics[0].id === 'signin');
 const sz = JSON.stringify(hd).length;
 check('the whole guide is small enough to load in one call (' + Math.round(sz / 1024) + ' KB)', sz < 400000);   // Drop 19.72: 300 KB before the flowcharts of every area; still one call, once a session
 // ---- Drop 17.6: the glossary
 const tIds = new Set(HELP_TOPICS.map(t => t.id)), leadOf = {};
-check('every term says what it means and why it exists', HELP_TERMS.length >= 100 && HELP_TERMS.every(t => t.id && t.t && t.def && t.why && t.g && Array.isArray(t.aka)));
+check('every term says what it means and why it exists', HELP_TERMS.length >= 40 && HELP_TERMS.every(t => t.id && t.t && t.def && t.why && t.g && Array.isArray(t.aka)));
 check('every term is listed under a Help group', HELP_TERMS.every(t => HELP_GROUPS.some(g => g.g === t.g)));
 check('every topic a term points to exists', HELP_TERMS.every(t => t.lead.concat(t.rel).every(x => tIds.has(x))));
 check('a topic leads with one term at most', HELP_TERMS.every(t => t.lead.every(x => { const ok1 = !leadOf[x]; leadOf[x] = t.id; return ok1; })));
@@ -79,10 +81,10 @@ check('no two terms share an id', new Set(HELP_TERMS.map(t => t.id)).size === HE
 ['hi', 'ml'].forEach(l => { const tr = l === 'hi' ? GLOSSARY_TR_HI_ : GLOSSARY_TR_ML_;
   check('every term is translated into ' + l + ', and nothing else', HELP_TERMS.every(t => tr[t.id] && tr[t.id].t && tr[t.id].def && tr[t.id].why) && Object.keys(tr).every(k => HELP_TERMS.some(t => t.id === k))); });
 check('the guide carries the terms, in English for an English user', hs.terms.length === HELP_TERMS.length && hs.terms.find(t => t.id === 'grn').t === 'Goods receipt note' && !hs.terms.some(t => t.en));
-check('a term lists only the topics the person may open', hs.terms.every(t => t.lead.concat(t.rel).every(r => has(hs, r))) && hs.terms.find(t => t.id === 'grn').lead.length === 0 && hst.terms.find(t => t.id === 'grn').lead[0] === 'receive');
+check('a term lists only the topics the person may open', hs.terms.every(t => t.lead.concat(t.rel).every(r => has(hs, r))) && hh.terms.find(t => t.id === 'purchase_order').lead.length === 0 && hst.terms.find(t => t.id === 'grn').lead[0] === 'receive');
 ok(api('user.language', { lang: 'ml' }, sales), 'ml');
-const hml = g(sales), so = hml.terms.find(t => t.id === 'sales_order');
-check('in Malayalam the terms come in Malayalam, short forms kept', so.t === GLOSSARY_TR_ML_.sales_order.t && !so.en && hml.terms.find(t => t.id === 'purchase_order').aka.indexOf('PO') >= 0);
+const hml = g(sales), so = hml.terms.find(t => t.id === 'grn');
+check('in Malayalam the terms come in Malayalam, short forms kept', so.t === GLOSSARY_TR_ML_.grn.t && !so.en && hml.terms.find(t => t.id === 'purchase_order').aka.indexOf('PO') >= 0);
 ok(api('user.language', { lang: 'en' }, sales), 'en');
 check('before signing in, no glossary is sent', Array.isArray(pub.terms) && pub.terms.length === 0);
 const sz2 = JSON.stringify(g(dt)).length;
@@ -101,7 +103,8 @@ check('…and no other topic', !api('help.topic', { id: 'issue' }, '').ok);
 const all = JSON.stringify(gS.topics.map(t => ok(api('help.topic', { id: t.id }, store), 't')));
 check('the guide and every topic\'s text stay loadable (' + Math.round(JSON.stringify(gS).length / 1024) + ' KB + ' + Math.round(all.length / 1024) + ' KB)', JSON.stringify(gS).length < 260000 && all.length < 600000);
 const hS = gS.howto || [], hA = ok(api('help.guide', {}, dt), 'g dt').howto || [], hSa = ok(api('help.guide', {}, sales), 'g sales').howto || [];
-check('How do I… comes with the guide, only for topics the person can open: the store gets Give from store, sales does not get Purchase orders', hS.some(h => h.id === 'h_give') && !hSa.some(h => h.id === 'h_make_po') && hA.some(h => h.id === 'h_make_po'), [hS.map(h => h.id), hSa.map(h => h.id)]);
+const hL = ok(api('help.guide', {}, hr), 'g lab').howto || [];
+check('How do I… comes with the guide, only for topics the person can open: the store gets Give from store, the lab person does not get Purchase orders', hS.some(h => h.id === 'h_give') && hSa.some(h => h.id === 'h_make_po') && !hL.some(h => h.id === 'h_make_po') && hA.some(h => h.id === 'h_make_po'), [hS.map(h => h.id), hL.map(h => h.id)]);
 ok(api('user.language', { lang: 'ml' }, store), 'ml'); const hMl = ok(api('help.guide', {}, store), 'g').howto.find(h => h.id === 'h_give'); ok(api('user.language', { lang: 'en' }, store), 'en');
 check('…each opens its step or what-if by place, the question in the person\'s language', hS.every(h => /^[si][0-9]+$/.test(h.at)) && hMl && !hMl.en && hMl.q !== hS.find(h => h.id === 'h_give').q, hS.map(h => h.at));
 done();

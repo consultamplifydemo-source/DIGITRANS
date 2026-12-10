@@ -3,7 +3,7 @@
 Run in apps/<code>/tools/dictionary:   python subset.py <version> [source/dd-3.04.json]
 
 Reads source/dd-<ver>.json (the full dictionary, as tests/sim/dictionary.json), source/app.json
-({code, name, modules, text_drop, extra_perms}) and source/extract.json ({tables: [{table, keep: [columns]}]}).
+({code, name, modules, text_drop, text_keep, extra_perms}) and source/extract.json ({tables: [{table, keep: [columns]}]}).
 Writes src/Dictionary.gs (packed as the full system's export_gs.py writes it, plus DT_LEFT_OUT, the full dictionary's
 tables that are not kept) and tests/sim/dictionary.json. Names are never changed: every table, column, permission,
 role and caption kept is exactly as in the full dictionary. This file is the same in every app's folder.
@@ -18,6 +18,7 @@ app = json.load(open(os.path.join(here, 'source', 'app.json'), encoding='utf-8')
 extract = json.load(open(os.path.join(here, 'source', 'extract.json'), encoding='utf-8'))
 MODULES = app['modules']
 TEXT_DROP = set(app.get('text_drop', []))
+TEXT_KEEP = set(app.get('text_keep', []))   # captions kept though their group is dropped (a kept screen names them)
 EXTRA_PERMS = set(app.get('extra_perms', []))
 keep_cols = {t['table']: set(t['keep']) for t in extract['tables']}
 
@@ -93,7 +94,7 @@ h, ua = rows('ui_action')
 out['ui_action'] = back(h, [r for r in ua if not r['module'] or r['module'] in MODULES])
 
 h, ut = rows('ui_text')
-out['ui_text'] = back(h, [r for r in ut if str(r['key']).split('.')[0] not in TEXT_DROP])
+out['ui_text'] = back(h, [r for r in ut if str(r['key']).split('.')[0] not in TEXT_DROP or r['key'] in TEXT_KEEP])
 
 h, rd = rows('README')
 rd.insert(1, {'topic': app['name'] + ' app',

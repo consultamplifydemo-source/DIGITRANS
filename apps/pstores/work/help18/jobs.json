@@ -27,80 +27,31 @@
     "topic": "screens",
     "says": "cut off|finished by itself|completed later|interrupted"
   },
-  "tickets": {
-    "topic": "tickets",
-    "says": "overdue|late|remind|escalat"
-  },
   "year_files": {
-    "topic": "period_end",
-    "says": "new year"
+    "none": "Purchase & Stores app: the new year's files are made on 1 April by themselves; no screen of the app opens or changes them"
   },
   "archive": {
     "topic": "archive",
     "says": "night"
   },
-  "attendance": {
-    "topic": "team_attendance",
-    "says": "absent|missed check out"
-  },
   "batches": {
     "topic": "batches",
     "says": "expir"
-  },
-  "borrowings": {
-    "topic": "borrowings",
-    "says": "remind"
-  },
-  "budgets": {
-    "topic": "budgets",
-    "says": "alert|told|%"
-  },
-  "cheques": {
-    "topic": "cheques",
-    "says": "date (comes|reached)|stale"
-  },
-  "contracts2": {
-    "topic": "contracts2",
-    "says": "by itself|draft order|each (month|period)"
   },
   "count_abc": {
     "topic": "counts",
     "says": "abc"
   },
-  "crm": {
-    "topic": "leads",
-    "says": "follow up|idle|remind"
-  },
   "documents": {
     "topic": "party",
     "says": "expir"
-  },
-  "exits": {
-    "topic": "exits",
-    "says": "last day|access ends"
-  },
-  "fees": {
-    "topic": "courses",
-    "says": "instalment"
-  },
-  "fleet": {
-    "topic": "fleet",
-    "says": "remind|papers|expir"
-  },
-  "hr_moves_exits": {
-    "topic": "employees",
-    "says": "move|acting"
   },
   "integrity": {
     "topic": "edit_log",
     "says": "check|chain|integrity"
   },
-  "investments": {
-    "topic": "investments",
-    "says": "matur|remind|interest"
-  },
   "itc_180": {
-    "topic": "gst_returns",
+    "topic": "supplier_bill",
     "says": "180"
   },
   "job_work": {
@@ -111,45 +62,12 @@
     "topic": "lab",
     "says": "overdue|late|remind|escalat"
   },
-  "leave": {
-    "topic": "my_leave",
-    "says": "credit|lapse|carr"
-  },
-  "lending": {
-    "topic": "collections",
-    "says": "days past due|promise"
-  },
-  "loyalty": {
-    "topic": "members",
-    "says": "lapse|expir"
-  },
   "period_end": {
-    "topic": "period_end",
-    "says": "revers|recurring"
-  },
-  "quarantine": {
-    "topic": "dispose",
-    "says": "quarantine"
-  },
-  "records": {
-    "topic": "records",
-    "says": "remind|renew|review"
-  },
-  "recruitment": {
-    "topic": "recruitment",
-    "says": "expir|anonymi"
+    "none": "Purchase & Stores app: no screen makes recurring vouchers or reversing journals, so the nightly step finds nothing to do"
   },
   "reminders": {
     "topic": "pay",
     "says": "remind"
-  },
-  "rent": {
-    "topic": "properties",
-    "says": "its day|increase|billed"
-  },
-  "reporting": {
-    "topic": "mis",
-    "says": "night|each day|worked out"
   },
   "scoring": {
     "topic": "scores",
@@ -167,20 +85,8 @@
     "topic": "stores_dash",
     "says": "e mail|daily"
   },
-  "transfers": {
-    "topic": "exits",
-    "says": "transfer"
-  },
   "vendor_portal": {
     "topic": "rfq",
     "says": "quotes are in|how many quotes"
-  },
-  "work": {
-    "topic": "tasks",
-    "says": "repeat|overdue|due"
-  },
-  "book_escalate": {
-    "topic": "appointments",
-    "says": "moves up|moved up"
   }
 }

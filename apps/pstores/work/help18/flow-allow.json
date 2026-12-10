@@ -1,6 +1,10 @@
 {
- "verb:fin.receipt:cancel": "the right is in the dictionary but no screen or action uses it (receipts are reversed through Cheques returned)",
- "verb:hr.salary_structure:view_sensitive": "the right is in the dictionary but no action checks it (salary amounts follow the payroll rights)",
- "verb:sales.delivery:cancel": "the right is in the dictionary but no action uses it (a delivery is undone by a credit note and returned goods)",
- "offscreen:modules.switch": "one module at a time for scripts and tests; it calls the same code as modules.apply, which the Modules screen uses"
+ "offscreen:modules.switch": "one module at a time for scripts and tests; it calls the same code as modules.apply, which the Modules screen uses",
+ "offscreen:tds.preview": "Purchase & Stores app: no screen asks for the TDS preview (in the full system the page named it only by the word preview); the supplier bill works TDS out as it is saved",
+ "setting:quick.no_approver_levels": "Purchase & Stores app: the behaviour is the quick_buy what-if No approver needed at your level; the setting's own label was said only in topics of other departments",
+ "setting:purchase.self_approve_levels": "Purchase & Stores app: the buy topic says who approves a purchase order and that nobody approves their own; the label was said only in topics of other departments",
+ "setting:purchase.document_alert_days": "Purchase & Stores app: the vendors topic explains documents that expire and the warning before; the label was said only in topics of other departments",
+ "setting:stock.mode": "Purchase & Stores app: the count topic (day-end count) explains the day-end way of keeping stock; the label was said only in topics of other departments",
+ "setting:transfer.cross_gstin": "Purchase & Stores app: the full system said it under GST returns, which this app does not have; moving goods is explained in the transfers topic",
+ "setting:gst.reverse_on_loss": "Purchase & Stores app: the full system said it under GST returns, which this app does not have; goods lost or written off are explained in the adjustments topic"
 }
