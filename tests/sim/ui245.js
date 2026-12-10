@@ -148,6 +148,14 @@ const firstDraw = (p, max) => p.evaluate(max => new Promise(res => { const t0 = 
   await p.evaluate(() => signOut()); await k.wait(800);
   ents = await idb(p);
   k.expect('sign-out leaves no copy', ents && ents.length === 0, ents && ents.map(e => e.u));
+  // Sign out with the server never answering: the sign-in screen at once, nothing left on the device
+  await k.signIn('binu245@demo.in', '816245'); await k.go('parties', 1500);
+  ents = await idb(p); k.expect('(copies kept before signing out)', ents.some(e => e.u === bId));
+  k.lose = a => a === 'auth.signOut';
+  await p.evaluate(() => signOut()); await k.wait(400);
+  ents = await idb(p); const so = await p.evaluate(() => ({ page: S.page, token: S.token }));
+  k.expect('Sign out with no answer from the server: the sign-in screen shows and no copy is left', so.page === 'signin' && !so.token && ents && ents.length === 0, [so, ents && ents.map(e => e.a)]);
+  await k.wait(500); k.lose = null;
   // the page's own sign-out (signOutLocal: an ended session, a refused sign-out) clears too, with no server call that saves
   await k.signIn('binu245@demo.in', '816245'); await k.go('parties', 1500);
   ents = await idb(p); k.expect('(copies kept again)', ents.some(e => e.u === bId));

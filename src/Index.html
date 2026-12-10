@@ -828,7 +828,10 @@ function savePinAndPw() {
   call('auth.changeSecret', { secret: S.pinChosen, confirm: S.pinChosen, password: v('np1'), passwordConfirm: v('np2') }, function () { S.pinChosen = null; toast(T('msg.saved', 'Saved')); loadMe(); },
     function (errs) { showErrors(errs); if (errs.some(function (e) { return e.field === 'secret'; })) { S.pinChosen = null; go('change', true); } });
 }
-function signOut() { call('auth.signOut', { token: S.token }, function () { signOutLocal(); }, function () { signOutLocal(); }); }
+function signOut() {   // Drop 24.5: local first: the copies on the device and the sign-in go at once; the server is told quietly (no answer: its idle timeout ends the session)
+  var t = S.token; signOutLocal();
+  if (t) { try { google.script.run.withSuccessHandler(function () {}).withFailureHandler(function () {}).api('auth.signOut', { token: t }, t); } catch (e) {} }
+}
 function loadMe() { call('me', {}, function (me) { S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); try { localStorage.setItem('dt_lang', me.lang); } catch (e) {} go(me.employee && me.employee.needsProfile ? 'myProfile' : 'home', true); }); }
 
 /* ---------------- home ---------------- */
