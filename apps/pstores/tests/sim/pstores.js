@@ -65,7 +65,8 @@ check('no sales (but packing), HR or payroll right', !myP.some(p => /^(hr\.|sale
 const fullR = {}; rows(full, 'role').forEach(r => { fullR[r.code] = JSON.stringify(r); });
 const myR = rows(mine, 'role');
 check('every role is as in dd-3.04, and all 19 system roles are kept', myR.every(r => fullR[r.code] === JSON.stringify(r)) && myR.filter(r => r.kind === 'system').length === rows(full, 'role').filter(r => r.kind === 'system').length);
-check('a job role is kept only with its module', myR.filter(r => r.kind === 'job').every(r => mods.includes(r.module)));
+check('every kept role reports to nobody or to a kept role', myR.every(r => !r.reports_to || myR.some(x => x.code === r.reports_to)), myR.filter(r => r.reports_to && !myR.some(x => x.code === r.reports_to)).map(r => r.code));
+check('a job role is kept with its module (or as the line of one that is)', myR.filter(r => r.kind === 'job').every(r => mods.includes(r.module) || myR.some(x => x.reports_to === r.code)));
 const fullRP = {}; rows(full, 'role_permission').forEach(r => { fullRP[r.permission] = r; });
 const myRP = rows(mine, 'role_permission');
 check('role rights: one row for each right kept, every cell as in dd-3.04, columns only for roles kept',

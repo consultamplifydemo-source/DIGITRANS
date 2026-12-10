@@ -68,6 +68,20 @@ out['permission'] = back(h, p)
 
 h, ro = rows('role')
 ro = [r for r in ro if r['kind'] != 'job' or r['module'] in MODULES]
+# a role that a kept role reports to is kept too, followed until the chain ends (its row stays as it is)
+by_code = {r['code']: r for r in rows('role')[1]}
+kept_codes = {r['code'] for r in ro}
+for r in list(ro):
+    up = r.get('reports_to')
+    while up and up not in kept_codes:
+        if up not in by_code:
+            sys.exit('Role ' + r['code'] + ' reports to ' + up + ', which is not in the source dictionary')
+        kept_codes.add(up)
+        up = by_code[up].get('reports_to')
+ro = [r for r in by_code.values() if r['code'] in kept_codes]
+for r in ro:
+    if r.get('reports_to') and r['reports_to'] not in kept_codes:
+        sys.exit('Role ' + r['code'] + ' reports to ' + r['reports_to'] + ', which is not kept')
 role_codes = [r['code'] for r in ro]
 out['role'] = back(h, ro)
 
