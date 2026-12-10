@@ -11,13 +11,14 @@ module.exports = async function uikit(tag, viewport) {
   process.on('unhandledRejection', e => { finish(); console.log(e.message.split('\n').slice(0, 3).join(' ')); console.log('UI FAILED'); process.exit(1); });
   const src = fs.readFileSync(path.join(process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(__dirname, '../../src'), 'Index.html'), 'utf8');   // Drop 24.4: DT_SRC, the built page
   const html = src.replace('<script>', `<script>
-  window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`);
+  window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t,st){window.__api(a,p,t,st).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`);
   const file = path.join(OUT, 'page' + tag + '.html'); fs.writeFileSync(file, html);
   const p = await b.newPage({ viewport: viewport || { width: 390, height: 844 }, acceptDownloads: true }); p.on('pageerror', e => errors.push(e.message));
-  await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t))));
+  // Drop 24.5: the stamp is the fourth argument; k.delay (ms, test only) holds every answer back as a slow connection would
+  await p.exposeFunction('__api', async (a, pl, t, st) => { const r = JSON.parse(JSON.stringify(st === undefined || st === null ? api(a, pl, t) : api(a, pl, t, st))); if (k.delay) await new Promise(x => setTimeout(x, k.delay)); return r; });
   const wait = (ms = 600) => p.waitForTimeout(ms);
   const k = {
-    p, wait, expect,
+    p, wait, expect, delay: 0,
     fits: () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     text: () => p.textContent('#app'),
     shot: name => p.screenshot({ path: path.join(OUT, 'a' + tag + '-' + name + '.png'), fullPage: true }),

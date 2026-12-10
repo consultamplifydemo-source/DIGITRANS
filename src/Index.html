@@ -110,6 +110,7 @@ mark{background:#FBE7A1;color:inherit;border-radius:3px;padding:0 1px}   /* Drop
 .st{display:inline-flex;align-items:center;gap:4px;border-radius:14px;padding:4px 10px;font-size:var(--fs-sm);font-weight:700}
 .st.draft{background:#ECEDE8;color:#4D5450}.st.awaiting_approval,.st.credit_hold{background:var(--warn-bg);color:#8A4B06}.st.confirmed,.st.part_delivered{background:#E4ECF8;color:#1D4E89}
 .st.delivered,.st.invoiced,.st.issued,.st.settled{background:var(--good-bg);color:var(--good)}.st.cancelled{background:var(--bad-bg);color:var(--bad)}
+main.dcwait{cursor:progress}
 .st.available{background:var(--good-bg);color:var(--good)}.st.quarantine,.st.on_hold{background:var(--warn-bg);color:#8A4B06}.st.rejected,.st.expired,.st.recalled{background:var(--bad-bg);color:var(--bad)}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .modes button{min-height:64px;border-radius:14px;border:1.5px solid #B9BEB7;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:var(--fs-sm);font-weight:600;color:var(--ink)}
@@ -427,9 +428,10 @@ function callBtn_() {
   } catch (e) { b = null; }
   return b && b.isConnected && !b.disabled ? b : null;
 }
-function call(action, payload, done, fail) {
-  busy(true);
-  var btn = callBtn_();
+function call(action, payload, done, fail, o) {   // Drop 24.5: o {quiet: no busy cover nor button, stamp: the kept copy's stamp, same: run on {same: true}}
+  o = o || {};
+  if (!o.quiet) busy(true);
+  var btn = o.quiet ? null : callBtn_(), dk = dcKey(action, payload), dg = DC_.gen;   // the key this answer may be kept under, taken before anything changes
   if (btn) { btn.disabled = true; btn.dataset.wait = '1'; }
   var free = function (saved) {   // the answer is here: give the button back, unless the change gate greys it after a successful save
     var b = btn; btn = null;
@@ -440,27 +442,154 @@ function call(action, payload, done, fail) {
   };
   if (action in UI_CALLS_) payload = Object.assign({}, payload || {}, { uiv: uiHave() });
   var fired = S.gateFired; S.gateFired = null;
-  google.script.run.withSuccessHandler(function (r) {
-    busy(false); free(r.ok && !!fired);
+  var run = google.script.run.withSuccessHandler(function (r) {
+    if (!o.quiet) busy(false); free(r.ok && !!fired);
     if (!r.ok) {
+      if (r.session || r.mustChange) dcClear(null);   // Drop 24.5: a session that ended or must change its PIN keeps no copy
       if (r.session) { signOutLocal(); return; }
       if (S.whereOpening) { S.whereOpening = false; try { sessionStorage.removeItem('dt_where'); } catch (e) {} go('home', true); return; }   // Drop 24.3: the record is gone, so Home
       if (r.mustChange) { go('change'); return; }
       (fail || showErrors)(r.errors || [], r); return;
     }
+    if (r.same) { dcSeen(dk); o.same && o.same(); return; }   // Drop 24.5: the kept copy is still right
     if (fired) gateDone();
     findForget(action);   // Drop 24.3: a save drops the lists Find keeps
+    dcForget(action); dcKeep(dk, dg, r);   // Drop 24.5: a save drops the copies kept on the device; a read that may be kept is kept
     ifReg(r.data);   // and the items a screen's lookups carry are kept for the item picker
     if (action in UI_CALLS_ && r.data) { if (UI_CALLS_[action]) r.data[UI_CALLS_[action]] = uiKeep(r.data[UI_CALLS_[action]]); else r.data = uiKeep(r.data); }
     (r.notes || []).forEach(function (n) { toast(n, 'warning', 8000); });   // Drop 17.2: warnings that did not stop the save
     done && done(r.data);
     if (fired) armGates();
   }).withFailureHandler(function (e) {
-    busy(false); free(false);
+    if (!o.quiet) busy(false); free(false);
+    if (o.lost) { o.lost(e); return; }   // Drop 24.5: a quiet check that got no answer leaves the screen as it is
     if (S.whereOpening) { S.whereOpening = false; try { sessionStorage.removeItem('dt_where'); } catch (x) {} go('home', true); }   // Drop 24.3: a reopen that got no answer: Home, never a blank screen
     showErrors([{ message: (e && e.message) || 'No connection' }]);
-  }).api(action, payload || {}, S.token);
+  });
+  if (o.stamp) run.api(action, payload || {}, S.token, o.stamp); else run.api(action, payload || {}, S.token);   // Drop 24.5: the stamp is api()'s fourth argument, never in the payload
 }
+/* Drop 24.5: answers kept on this device (IndexedDB database dt_cache, store 'e'), so a screen opened again draws at once, then
+   asks the server. An entry: {k, u (person), co (company), a (action), mode, stamp, data, at (kept), seen (last opened), size}.
+   The key (dcKey): the system (this page's address without its query), company, person, language, the action and its parameters in
+   a fixed order, empty ones left out; never the sign-in token. Only answers the server marks are kept (CACHE_READS_ in Api.gs):
+   - 'stamp': kept whole; asked again with the stamp (api()'s fourth argument) and {same: true} changes nothing;
+   - 'draw': kept with the fields named in draw.figures (stock available, dues, credit) replaced by DC_FIG_ wherever they are; drawn
+     with … in their place and always replaced by the full answer, which is always asked.
+   Never kept: errors, answers with notes, a must-change answer. Cleared: a save (any call that is not a read by findIsRead: this
+   person and company; before sign-in everything), a company switch (the company left), sign-out, an ended session and a must-change
+   answer (everything); copies not opened for DC_DAYS_ days when the app starts; beyond about DC_CAP_ the least lately opened.
+   No IndexedDB (private browsing, storage cleared, full or refused): every screen works exactly as before. */
+var DC_ = { db: null, p: null, off: false, gen: 0 }, DC_FIG_ = '…', DC_DAYS_ = 7, DC_CAP_ = 20e6, DC_CHECK_MS_ = 120000, DC_WAIT_MS_ = 400;
+var DC_ACTIONS_ = { 'help.guide': 1, 'help.topic': 1, 'items.get': 1, 'parties.list': 1, 'items.list': 1, 'orders.get': 1, 'cq.get': 1, 'po.get': 1, 'requests.get': 1 };   // the server's CACHE_READS_: no other call is looked up
+function dcSys() { try { return String(location.href).split(/[?#]/)[0]; } catch (e) { return ''; } }
+function dcMine() { return S.me && S.me.id ? { u: S.me.id, co: S.me.companyId || '' } : null; }
+function dcKey(action, payload) {
+  if (!DC_ACTIONS_[action] || !S.token || !dcMine()) return null;
+  var p = payload || {}, out = {}, bad = false;
+  Object.keys(p).sort().forEach(function (k) { var x = p[k]; if (x === '' || x === false || x == null) return; if (typeof x === 'object') bad = true; else out[k] = x; });
+  return bad ? null : JSON.stringify([dcSys(), S.me.companyId || '', S.me.id, S.lang || '', action, out]);
+}
+function dcOpen() {
+  if (DC_.off) return Promise.resolve(null);
+  if (DC_.p) return DC_.p;
+  DC_.p = new Promise(function (res) {
+    var over = false, fin = function (db) { if (over) { if (db) { try { db.close(); } catch (e) {} } return; } over = true; if (!db) DC_.off = true; DC_.db = db; res(db); };
+    try {
+      var idb = window.indexedDB; if (!idb) { fin(null); return; }
+      var o = idb.open('dt_cache', 1);
+      o.onupgradeneeded = function () { try { o.result.createObjectStore('e', { keyPath: 'k' }); } catch (e) {} };
+      o.onsuccess = function () { var db = o.result; db.onversionchange = function () { try { db.close(); } catch (e) {} DC_.p = null; DC_.db = null; }; fin(db); };
+      o.onerror = function () { fin(null); }; o.onblocked = function () { fin(null); };
+      setTimeout(function () { fin(null); }, 3000);   // a browser that never answers counts as none
+    } catch (e) { fin(null); }
+  });
+  return DC_.p;
+}
+/** One transaction on the store: fn(store, out) inside it; resolves with out.v once done, null on any failure. */
+function dcTx(mode, fn) {
+  return dcOpen().then(function (db) {
+    if (!db) return null;
+    return new Promise(function (res) {
+      var out = { v: null };
+      try { var tx = db.transaction('e', mode); tx.oncomplete = function () { res(out.v); }; tx.onerror = tx.onabort = function () { res(null); }; fn(tx.objectStore('e'), out); }
+      catch (e) { res(null); }
+    });
+  }, function () { return null; });
+}
+function dcGet(k) { return k ? dcTx('readonly', function (st, out) { var q = st.get(k); q.onsuccess = function () { out.v = q.result || null; }; }) : Promise.resolve(null); }
+function dcSeen(k) { if (k && !DC_.off) dcTx('readwrite', function (st) { var q = st.get(k); q.onsuccess = function () { var e = q.result; if (e) { e.seen = Date.now(); st.put(e); } }; }); }
+/** Drops copies: who null = every copy here; else this person's, in that company when co is given. An answer asked before is never kept after. */
+function dcClear(who) {
+  DC_.gen++;
+  if (DC_.off) return Promise.resolve(null);
+  return dcTx('readwrite', function (st) {
+    if (!who) { st.clear(); return; }
+    var c = st.openCursor(); c.onsuccess = function () { var cur = c.result; if (!cur) return; var e = cur.value; if (e.u === who.u && (who.co == null || e.co === who.co)) cur.delete(); cur.continue(); };
+  });
+}
+function dcForget(action) { if (!findIsRead(action)) dcClear(dcMine()); }
+/** Copies not opened for DC_DAYS_ days go (not when capOnly); then the least lately opened beyond DC_CAP_. */
+function dcSweep(capOnly) {
+  return dcTx('readwrite', function (st) {
+    var all = [], old = Date.now() - DC_DAYS_ * 86400000, c = st.openCursor();
+    c.onsuccess = function () {
+      var cur = c.result;
+      if (cur) { var e = cur.value; if (!capOnly && !(e.seen > old)) cur.delete(); else all.push({ k: e.k, seen: e.seen || 0, size: e.size || 0 }); cur.continue(); return; }
+      var tot = all.reduce(function (s, x) { return s + x.size; }, 0); all.sort(function (a, b) { return a.seen - b.seen; });
+      while (tot > DC_CAP_ && all.length) { var x = all.shift(); tot -= x.size; st.delete(x.k); }
+    };
+  });
+}
+/** A copy of the answer with its figures (draw.figures) replaced by DC_FIG_ wherever they are; Find's own marks (__) left out. */
+function dcStrip(d, figs) {
+  if (Array.isArray(d)) return d.map(function (x) { return dcStrip(x, figs); });
+  if (!d || typeof d !== 'object') return d;
+  var o = {}; Object.keys(d).forEach(function (k) { if (k.slice(0, 2) === '__') return; o[k] = figs.indexOf(k) >= 0 && d[k] != null ? DC_FIG_ : dcStrip(d[k], figs); }); return o;
+}
+/** Keeps an answer the server marked (stamp or draw) under the key taken when it was asked, unless copies were dropped since. */
+function dcKeep(k, gen, r) {
+  if (!k || DC_.off || !r || !r.ok || r.same || r.notes || (!r.stamp && !r.draw) || gen !== DC_.gen) return;
+  try {
+    var kk = JSON.parse(k), data = r.stamp ? r.data : dcStrip(r.data, (r.draw && r.draw.figures) || []), js = JSON.stringify(data), now = Date.now();
+    var e = { k: k, co: kk[1], u: kk[2], a: kk[4], mode: r.stamp ? 'stamp' : 'draw', stamp: r.stamp || null, data: JSON.parse(js), at: now, seen: now, size: js.length * 2 };
+    dcTx('readwrite', function (st) { if (gen === DC_.gen) st.put(e); }).then(function () { dcSweep(true); });
+  } catch (x) {}
+}
+/** As call(), for a screen whose answer may be kept: draw(data, kept) runs at once from the device's copy (kept 'stamp' or 'draw'),
+    then the server is asked quietly (a 'stamp' copy with its stamp: {same: true} changes nothing) and draw(data, false) runs with a
+    full answer while the screen the copy drew is still on. With no copy it is call() as before. o.form: drawn from a copy the form
+    cannot be used (inert) until the server answered, so nothing is typed into it or saved from it; o.lost: no answer came. */
+function dcCall(action, payload, draw, fail, o) {
+  o = o || {};
+  var k = dcKey(action, payload), started = false, page0 = S.page;
+  if (!k || DC_.off) { call(action, payload, function (d) { draw(d, false); }, fail); return; }
+  function start(e) {
+    if (started) return; started = true;
+    if (e && (S.page !== page0 || dcKey(action, payload) !== k)) e = null;   // moved on, signed out or switched meanwhile
+    var kept = false, on = null;
+    if (e) { try { draw(e.data, e.mode); kept = e.mode; on = S.page; dcSeen(k); if (o.form) dcHold(true); } catch (x) { kept = false; } }
+    if (!kept) { call(action, payload, function (d) { draw(d, false); }, fail); return; }
+    var end = function () { if (o.form) dcHold(false); };
+    call(action, payload, function (d) { end(); if (S.page === on) draw(d, false); }, function (errs, r) { end(); (fail || showErrors)(errs, r); },
+      { quiet: true, stamp: kept === 'stamp' ? e.stamp : null, same: end, lost: function (x) { end(); if (o.lost) o.lost(x); } });
+  }
+  setTimeout(function () { start(null); }, DC_WAIT_MS_);   // a slow device store is not waited for
+  dcGet(k).then(start, function () { start(null); });
+}
+function dcHold(on) { var m = document.querySelector('#app main'); if (m) { m.inert = !!on; m.classList.toggle('dcwait', !!on); } }
+/* While a kept list is on screen it is asked again quietly every 2 minutes, and when the tab or phone comes back after 2 minutes
+   (not while the tab is hidden). A list with a Find box redraws only its rows (the box keeps its words and caret); on other screens
+   nothing is redrawn while a box on it has focus: tried again at the next tick. dcTick(true) checks at once (tests). */
+function dcLive(page, run, at, typing) { S.dcLive = { page: page, run: run, at: at || Date.now(), typing: !!typing }; }
+function dcTick(force) {
+  var l = S.dcLive; if (!l || l.page !== S.page || !S.token) return;
+  if (force !== true && (document.hidden || Date.now() - l.at < DC_CHECK_MS_)) return;
+  if (!l.typing) { var a = document.activeElement; if (a && $('#app').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; }
+  l.at = Date.now(); l.run();
+}
+setInterval(function () { dcTick(false); }, 20000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) dcTick(false); });
+window.addEventListener('focus', function () { dcTick(false); });
 /** The caption of a field the server named (field.<name>, else the name in sentence case): so a message is never just "This is needed". */
 function fieldName(f) {
   var el = document.querySelector('[data-f="' + f + '"]'), lab = el && el.closest('label');   // the label the screen shows, when the field is on it
@@ -486,7 +615,7 @@ function showErrors(errs) {
     else if (!shown) { toast((e.field ? fieldName(e.field) + ': ' : '') + msg, 'error'); shown = true; }
   });
 }
-function signOutLocal() { findReset(); if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
+function signOutLocal() { findReset(); dcClear(null); S.dcLive = null; if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
 function go(page, reset, arg) {
   if (reset) S.stack = []; else if (S.page && S.page !== page) S.stack.push(S.page);
   gateReset(page);
@@ -1243,7 +1372,7 @@ function searchBar(id, onInput, newAction) {
     '<input id="' + id + '" style="flex:1" placeholder="' + esc(I('find').caption) + '" oninput="' + onInput + '"></label>' +
     (newAction ? '<button class="btn" style="min-height:48px" onclick="' + newAction + '" aria-label="' + esc(I('new').caption) + '">' + ms('add_circle') + '<span>' + esc(I('new').caption) + '</span></button>' : '') + '</div>';
 }
-function money(n) { return n == null || n === '' ? '' : '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+function money(n) { return n == null || n === '' ? '' : n === DC_FIG_ ? DC_FIG_ : '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 var debounceT; function debounce(fn, ms) { clearTimeout(debounceT); debounceT = setTimeout(fn, ms || 350); }
 /* Drop 19.92: Find answers as one types. A screen's list is read from the server once (when the screen opens or a filter chip
    changes), then each key filters it here, on the fields that screen shows, every word anywhere in them, in any order; the best
@@ -1375,6 +1504,8 @@ function findCall(action, p, boxId, cb) {
       });
     }, 400);
   }
+  var dcOk = typeof dcKey === 'function' && !!dcKey(action, base);   // Drop 24.5: a list the device may keep: its copy is the cold start, and it is checked while on screen
+  if (dcOk && !findNorm(q)) dcLive(page, function () { quietCall(action, base, function (d) { var n = keep(d); if (S.page === page && (!boxId || $('#' + boxId))) serve(n); }); }, c ? c.at : 0, !!boxId);
   if (c && findNorm(q)) { serve(c); return; }   // typing: answer from what is loaded
   if (c) {   // the screen again: drawn at once from what is kept, refreshed quietly
     serve(c);
@@ -1382,6 +1513,14 @@ function findCall(action, p, boxId, cb) {
       if (FIND_[key] !== c || S.page !== page) return; var old = JSON.stringify(findRows(c.d).map(findClean_)), n = keep(d);
       if (JSON.stringify(findRows(n.d).map(findClean_)) !== old && (!boxId || $('#' + boxId))) serve(n);
     });
+    return;
+  }
+  if (dcOk) {   // Drop 24.5: drawn from the device's copy (its figures …) until the full answer; kept here meanwhile, not 5 minutes
+    var mine = null, drop = function () { if (mine && FIND_[key] === mine) delete FIND_[key]; };
+    dcCall(action, base, function (d, kept) {
+      if (kept) { mine = FIND_[key] = { d: findLive(d, arch), cut: false, at: Date.now(), ph: true }; if (S.page === page) serve(mine); return; }
+      var n = keep(d); if (S.page === page) serve(n);
+    }, function (errs, r) { drop(); showErrors(errs, r); }, { lost: drop });
     return;
   }
   call(action, base, function (d) { var n = keep(d); if (S.page === page) serve(n); });
@@ -1587,7 +1726,7 @@ function loadParties() {
       return rowBtn('openParty(\'' + x.id + '\'' + (x.archived ? ',true' : '') + ')', x.archived ? 'inventory_2' : x.isVendor && !x.isCustomer ? 'inventory' : 'storefront', x.archived ? '#ECEDE8' : '#FCEBDD', x.archived ? '#3A3F3C' : '#8A3B0B',
         archChip(x.archived) + '<b>' + esc(x.name) + '</b>' + (x.legal ? ' <span class="muted">' + esc(x.legal) + '</span>' : '') + '<br><span class="muted">' + esc([x.city, x.country, x.phone, x.gstin].filter(Boolean).join(' · ')) + '</span><br>' + roles +
         (x.verified ? '<span class="chip on">' + ms('verified', 'font-size:16px') + '</span> ' : '<span class="chip">' + ms('hourglass_top', 'font-size:16px') + '</span> ') +
-        (x.credit && x.credit !== 'open' ? '<span class="chip" style="background:#FDECE3;color:#9A3412">' + ms('credit_card_off', 'font-size:16px') + ' ' + esc(opt(x.credit)) + '</span>' : ''),
+        (x.credit && x.credit !== 'open' && x.credit !== DC_FIG_ ? '<span class="chip" style="background:#FDECE3;color:#9A3412">' + ms('credit_card_off', 'font-size:16px') + ' ' + esc(opt(x.credit)) + '</span>' : ''),
         x.due ? '<b>' + money(x.due) + '</b>' : '');
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
@@ -1810,7 +1949,7 @@ function loadItems() {
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
-function openItem(id, arch) { call('items.get', { id: id || null, archived: !!arch }, function (d) { S.item = d; go('itemForm'); }); }
+function openItem(id, arch) { (id || arch ? call : dcCall)('items.get', { id: id || null, archived: !!arch }, function (d) { S.item = d; go('itemForm'); }, null, { form: true }); }   // Drop 24.5: a new item's form from the device's copy
 PAGES.itemForm = function () {
   var d = S.item, i = d.item || { kind: 'goods', base_uom: 'NOS', tax_code_id: '', status: 'active' }, isNew = !i.id;
   var ro = !isNew && (!d.canEdit || i.archived) ? ' disabled' : '';
@@ -2167,11 +2306,11 @@ function loadOrders() {
   });
 }
 function openOrder(id, arch) {
-  call('orders.get', { id: id || null, archived: !!arch }, function (d) {
+  (id || arch ? call : dcCall)('orders.get', { id: id || null, archived: !!arch }, function (d) {   // Drop 24.5: a new order's form from the device's copy
     S.ord = d; S.ordPo = null; S.ordBy = null; S.ordFx = d.order && d.order.currency ? { cur: d.order.currency, rate: d.order.fxRate } : null; S.ordInc = d.order ? !!d.order.taxInclusive : !!d.inclusiveDefault; S.gateNext = d.order && d.order.status === 'draft' ? 'send' : '';
     S.ordLines = d.order ? d.order.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, manual_discount_pct: l.manual_discount_pct, price: l.fxAmount == null && l.entered_price !== '' && l.entered_price != null ? Number(l.entered_price) : undefined, amount: l.fxAmount != null ? l.fxAmount : undefined }; }) : [];
     go('orderForm');
-  });
+  }, null, { form: true });
 }
 function itemOf(id) { return S.ord.items.filter(function (i) { return i.id === id; })[0]; }
 function custOf(id) { return S.ord.customers.filter(function (c) { return c.id === id; })[0]; }
@@ -2594,7 +2733,7 @@ function loadRequests() {
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
 }
-function openRequest(id, arch) { call('requests.get', { id: id || null, archived: !!arch }, function (d) { S.rq = d; S.gateNext = d.request && d.request.status === 'draft' ? 'send' : ''; S.rqLines = d.request ? d.request.lines.map(function (l) { return { item_id: l.item_id || '', qty: l.asUom ? l.asQty : l.qty, uom: l.asUom || '', rate: l.asUom ? l.asRate : l.rate, purpose: l.purpose, description: l.description, line_kind: l.kind }; }) : []; go('requestForm'); }); }
+function openRequest(id, arch) { (id || arch ? call : dcCall)('requests.get', { id: id || null, archived: !!arch }, function (d) { S.rq = d; S.gateNext = d.request && d.request.status === 'draft' ? 'send' : ''; S.rqLines = d.request ? d.request.lines.map(function (l) { return { item_id: l.item_id || '', qty: l.asUom ? l.asQty : l.qty, uom: l.asUom || '', rate: l.asUom ? l.asRate : l.rate, purpose: l.purpose, description: l.description, line_kind: l.kind }; }) : []; go('requestForm'); }, null, { form: true }); }
 PAGES.requestForm = function () {
   var d = S.rq, r = d.request, edit = !r || (r.status === 'draft' && r.byMe);
   var title = r ? r.no : T('page.request', 'Ask to buy');
@@ -2810,7 +2949,7 @@ function poChase(o) {
   return 'https://wa.me/' + ph + '?text=' + encodeURIComponent(t + String.fromCharCode(10) + (S.me && S.me.company || ''));
 }
 function poAgain() { var o = S.po.order; call('po.get', {}, function (d) { S.po = d; S.poDraft = { vendorPartyId: o.vendorId, lines: o.lines.filter(function (l) { return l.item_id && d.items.some(function (i) { return i.id === l.item_id; }); }).map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, rate: l.rate, discount_pct: l.discount_pct || 0 }; }) }; S.poLastFor = null; go('poForm'); toast(T('so.again_made', 'A new draft with the same items: check the prices and send it'), 'replay'); }); }
-function newPo() { call('po.get', {}, function (d) { S.po = d; S.poDraft = { lines: [] }; go('poForm'); }); }
+function newPo() { dcCall('po.get', {}, function (d) { S.po = d; S.poDraft = { lines: [] }; go('poForm'); }, null, { form: true }); }
 function openPo(id, arch) { call('po.get', { id: id, archived: !!arch }, function (d) { S.po = d; if (d.order.status === 'draft' && d.order.createdByMe) { S.gateNext = 'send'; S.poDraft = { currency: d.order.currency || '', fxRate: d.order.fxRate || '', po_type: d.order.type === 'job_work' ? 'job_work' : '', id: d.order.id, version: d.order.version, requestId: d.order.requestId, quoteId: d.order.quoteId, vendorPartyId: d.order.vendorId, expected: d.order.expected, note: d.order.note, track: d.order.track, track_reason: d.order.trackReason, advance_pct: d.order.advancePct || '',
       fromRequests: d.order.lines.some(function (l) { return l.request_line_id; }), lines: d.order.lines.map(function (l) { return { item_id: l.item_id, qty: l.qty, uom: l.uom, rate: l.rate, discount_pct: l.discount_pct, request_line_id: l.request_line_id, service_basis: l.basis, rate_override_reason: l.override, delivery_date: l.delivery }; }) }; go('poForm'); } else go('poView'); }); }
 PAGES.poForm = function () {
@@ -5005,8 +5144,9 @@ function coSwitchOpen() {
   }).join('') + '</div>');
 }
 function coSwitch(id) {
+  var was = dcMine();
   call('company.switch', { id: id }, function (me) {
-    closeModal(); findReset(); S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
+    closeModal(); findReset(); dcClear(was); S.dcLive = null; S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
     go('home', true); toast(T('co.switched', 'Now working in') + ' ' + me.company, 'swap_horiz');
   });
 }
@@ -8804,6 +8944,7 @@ function saveSite(id, version) {
 
 /* ---------------- start ---------------- */
 (function start() {
+  dcSweep(false);   // Drop 24.5: copies not opened for 7 days go
   if (S.token) { call('me', {}, function (me) { S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); if (me.mustChange) go('change', true); else whereBack_(); }, function () { signOutLocal(); }); }
   else call('ui.texts', { lang: S.lang }, function (ui) { S.ui = ui; go('signin', true); }, function () { go('signin', true); });
 })();
@@ -10197,13 +10338,14 @@ function helpBtn() { return '<button class="iconbtn" onclick="helpOpen()" aria-l
 function helpOpen(topicId) {
   var need = S.token || 'public';
   if (HELP.data && HELP.tok === need && HELP.lang === S.lang) return helpStart(topicId);
-  call(S.token ? 'help.guide' : 'help.public', { lang: S.lang }, function (d) { HELP.data = d; HELP.body = {}; HELP.tok = need; HELP.lang = S.lang; helpIndex(); helpStart(topicId); });
+  var again = false;   // Drop 24.5: the guide kept on the device draws at once; a changed one coming after only replaces the data
+  dcCall(S.token ? 'help.guide' : 'help.public', { lang: S.lang }, function (d) { HELP.data = d; HELP.tok = need; HELP.lang = S.lang; helpIndex(); if (!again) { again = true; HELP.body = {}; helpStart(topicId); } });
 }
 function helpTopic(id) {   // Drop 18.1: the guide carries titles; the text comes with help.topic when the topic is opened
   var t = ((HELP.data && HELP.data.topics) || []).filter(function (x) { return x.id === id; })[0]; if (!t) return t;
   var b = HELP.body[id]; return Object.assign({}, t, b ? { steps: b.steps, ifs: b.ifs, tips: b.tips, en: t.en || b.en } : { steps: [], ifs: [], tips: [] });
 }
-function helpNeed(id, then) { if (HELP.body[id]) return then(); call('help.topic', { id: id, lang: S.lang }, function (b) { HELP.body[id] = b; then(); }); }
+function helpNeed(id, then) { if (HELP.body[id]) return then(); var again = false; dcCall('help.topic', { id: id, lang: S.lang }, function (b) { HELP.body[id] = b; if (!again) { again = true; then(); } }); }
 function helpForPage(page) {
   var ts = (HELP.data.topics || []).filter(function (t) { return t.pages.indexOf(page) >= 0; });
   return ts.filter(function (t) { return t.open; })[0] || ts[0];
@@ -12820,11 +12962,11 @@ PAGES.quotes = function () {
 function loadQuotes() { findCall('cq.list', { status: QT_FILTERS.filter(function (f) { return f[0] === S.qtF; })[0][1], ending: S.qtF === 'ending' }, 'qtq', function (d) { if (!$('#qtlist')) return; if (!d.canCreate) { var nb = document.querySelector('main .row .btn'); if (nb) nb.remove(); } $('#qtlist').innerHTML = d.rows.length ? d.rows.map(qtRow).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>'; }); }
 function qtSet(d) { S.ord = d; S.qt = d.quote; S.ordFx = null; S.ordPo = null; }
 function qtNew(ref) {
-  call('cq.get', {}, function (d) {
+  dcCall('cq.get', {}, function (d) {
     qtSet(d); var pick = ''; ref = ref || {};
     if (ref.leadId) pick = 'l:' + ref.leadId; else if (ref.partyId) { var c = d.customers.filter(function (x) { return x.partyId === ref.partyId; })[0]; pick = c ? 'c:' + c.id : ''; }
     S.qf = { pick: pick, valid: d.defaults.valid, date: d.defaults.date, terms: d.defaults.terms, note: '' }; S.ordLines = []; S.ordInc = !!d.inclusiveDefault; qtPicked(); go('quoteForm');
-  });
+  }, null, { form: true });
 }
 function qtOpen(id) { call('cq.get', { id: id, noLookups: true }, function (d) { S.qt = d.quote; S.qtLost = d.lostReasons; go('quoteView'); }); }
 function qtEdit(id) {
@@ -12894,7 +13036,7 @@ REF_OPEN['wf.task'] = 'taskOpen'; REF_OPEN['wf.announcement'] = 'annOpen';
 NOTICE_ICON.tasks = 'checklist'; NOTICE_ICON.announcements = 'campaign';
 function wkHas(a) { return !!(S.me && (S.me.tiles || []).some(function (t) { return t.a === a; })); }
 /** A call that does not cover the screen and stays quiet when it fails (Home counts, looking for new messages). */
-function quietCall(action, p, done) { google.script.run.withSuccessHandler(function (r) { if (r && r.ok) done(r.data); }).withFailureHandler(function () {}).api(action, p || {}, S.token); }
+function quietCall(action, p, done) { var dk = dcKey(action, p), dg = DC_.gen; google.script.run.withSuccessHandler(function (r) { if (r && r.ok && !r.same) { dcKeep(dk, dg, r); done(r.data); } }).withFailureHandler(function () {}).api(action, p || {}, S.token); }
 /* ---- files and people, shared */
 function wkFileBox() { S.wkF = []; return '<label class="btn ghost">' + ms('attach_file') + esc(tkT('attach', 'Attach files')) + '<input type="file" accept="application/pdf,image/*" multiple style="display:none" onchange="wkFileIn(this)"></label><span class="muted" id="wk_files" data-f="files"></span>'; }
 function wkFileIn(inp) { [].forEach.call(inp.files || [], function (f) { if (f.size > 5 * 1024 * 1024) { toast(T('msg.too_big', 'At most 5 MB'), 'error'); return; } var r = new FileReader(); r.onload = function () { S.wkF.push({ dataUrl: r.result, name: f.name }); if ($('#wk_files')) $('#wk_files').textContent = S.wkF.map(function (x) { return x.name; }).join(', '); }; r.readAsDataURL(f); }); }
