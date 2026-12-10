@@ -1,0 +1,8 @@
+{
+  "name": "digitrans-pstores",
+  "private": true,
+  "description": "DigiTrans Purchase & Stores app",
+  "scripts": {
+    "test": "node tests/sim/pstores.js && node tests/sim/leftout.js && node tests/sim/loadorder.js"
+  }
+}
