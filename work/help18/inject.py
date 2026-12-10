@@ -1,4 +1,4 @@
-# Adds what-ifs to Help.gs, HelpHi.gs, HelpMl.gs from a content file: IFS = {topic: [(t_en, d_en, t_hi, d_hi, t_ml, d_ml), ...]}
+# Adds what-ifs to HelpData.gs, HelpHi.gs, HelpMl.gs from a content file: IFS = {topic: [(t_en, d_en, t_hi, d_hi, t_ml, d_ml), ...]}
 #   python work/help18/inject.py work/help18/content-19-72.py
 import sys, runpy
 def load(p):
@@ -17,13 +17,13 @@ def add_ifs(blk, items, ind_ifs, ind_item):
     k = blk.index('\n' + ind_ifs + 'steps: ['); e = blk.index('\n' + ind_ifs + ']', k) + len('\n' + ind_ifs + ']')
     return blk[:e] + ',\n' + ind_ifs + 'ifs: [\n' + ',\n'.join(ind_item + x for x in items) + '\n' + ind_ifs + ']' + blk[e:]
 IFS = runpy.run_path(sys.argv[1])['IFS']
-s, c = load('src/Help.gs')
+s, c = load('src/HelpData.gs')
 top = s.index('var HELP_TOPICS')
 for tid, lst in IFS.items():
     end = s.index('var HELP_FLOWS'); st = s.index("{ id: '" + tid + "', ", top); assert st < end, tid
     nx = min(s.index("{ id: ", st + 10), end)
     s = s[:st] + add_ifs(s[st:nx], ['[' + js(x[0]) + ', ' + js(x[1]) + ']' for x in lst], '    ', '      ') + s[nx:]
-save('src/Help.gs', s, c)
+save('src/HelpData.gs', s, c)
 for p, a in (('src/HelpHi.gs', 2), ('src/HelpMl.gs', 4)):
     s, c = load(p)
     t0 = s.index('\n  topics: {')

@@ -82,7 +82,8 @@ module.exports = { audit };
 if (require.main === module) {
   // the Help data as the server holds it
   const vm = require('vm'), ctx = {}; vm.createContext(ctx);
-  ['Help.gs', 'HelpHi.gs', 'HelpMl.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8') + '\n;this.HELP_TOPICS = HELP_TOPICS; this.HELP_AUDIT_DONE = typeof HELP_AUDIT_DONE !== "undefined" ? HELP_AUDIT_DONE : []; this.HELP_HOWTO = typeof HELP_HOWTO !== "undefined" ? HELP_HOWTO : []; this.HI = typeof HELPHOWTO_TR_HI_ !== "undefined" ? HELPHOWTO_TR_HI_ : this.HI; this.ML = typeof HELPHOWTO_TR_ML_ !== "undefined" ? HELPHOWTO_TR_ML_ : this.ML;', ctx));
+  ['Help.gs', 'HelpData.gs', 'HelpHi.gs', 'HelpMl.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ctx));
+  vm.runInContext('\n;this.HELP_TOPICS = HELP_TOPICS; this.HELP_AUDIT_DONE = typeof HELP_AUDIT_DONE !== "undefined" ? HELP_AUDIT_DONE : []; this.HELP_HOWTO = typeof HELP_HOWTO !== "undefined" ? HELP_HOWTO : []; this.HI = typeof HELPHOWTO_TR_HI_ !== "undefined" ? HELPHOWTO_TR_HI_ : this.HI; this.ML = typeof HELPHOWTO_TR_ML_ !== "undefined" ? HELPHOWTO_TR_ML_ : this.ML;', ctx);
   const topics = ctx.HELP_TOPICS, list = audit(), byPage = {}; list.forEach(x => (byPage[x.page] = byPage[x.page] || []).push(x));
   const allow = fs.existsSync(path.join(W, 'allow.json')) ? JSON.parse(fs.readFileSync(path.join(W, 'allow.json'), 'utf8')) : {};
   const covered = t => { const keys = {}; (t.ifs || []).forEach(f => (f[2] || []).forEach(k => { keys[k] = true; })); return keys; };
