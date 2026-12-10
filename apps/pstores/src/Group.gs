@@ -5,8 +5,7 @@
  *  - companies.list: the companies in this DigiTrans, which ones the person can work in, and the form's lookups.
  *  - companies.add (mdm.company.create: the two Super admins): a new company set up like the one you are in. Its chart of
  *    accounts, settings, number formats (numbers from 1), approval rules, reasons, payment terms, item categories and their
- *    details, HR set-up (work rules, shifts, leave types, salary components, statutory rates, joining checklist, message
- *    templates) and module switches are copied (CLONE_TABLES_); a head office branch and a main store are made; its own
+ *    details, designations and module switches are copied (CLONE_TABLES_); a head office branch and a main store are made; its own
  *    documents folder (documents › <name>); the Super admins of this company get the Super admin role there; a group entity
  *    can be linked (company_ref_id). Nothing else is copied: no parties, items, stock, books or people.
  *  - dtGroupTopUp_ (setupAll): set-up rows added to the first company by later upgrades (settings, number series, ledgers,
@@ -17,10 +16,10 @@ var GROUP_ACTIONS = {
   'companies.add': { p: 'mdm.company.create', fn: function (p, u) { return apiCompanyAdd_(p, u); } }
 };
 
-/** The set-up tables a new company copies from the company it is added from, in an order that keeps references valid. */
-var CLONE_TABLES_ = ['mdm.fiscal_year', 'mdm.company_profile', 'mdm.ledger_group', 'mdm.ledger', 'mdm.it_block', 'mdm.asset_class', 'mdm.bank_account', 'mdm.payment_term', 'mdm.price_list',
-  'mdm.item_category', 'mdm.attribute_def', 'mdm.reason_code', 'mdm.authority_rule', 'mdm.decision_right', 'mdm.designation', 'mdm.work_rule', 'mdm.shift',
-  'mdm.leave_type', 'mdm.salary_component', 'mdm.statutory_rate', 'mdm.onboarding_item', 'mdm.message_template', 'wf.alert_rule', 'cfg.archive_policy',
+/** The set-up tables a new company copies from the company it is added from, in an order that keeps references valid.
+ *  pstores: only this app's tables (the asset, price list, decision right and HR set-up tables are in the other apps). */
+var CLONE_TABLES_ = ['mdm.fiscal_year', 'mdm.company_profile', 'mdm.ledger_group', 'mdm.ledger', 'mdm.bank_account', 'mdm.payment_term',
+  'mdm.item_category', 'mdm.attribute_def', 'mdm.reason_code', 'mdm.authority_rule', 'mdm.designation', 'wf.alert_rule', 'cfg.archive_policy',
   'cfg.module_switch', 'cfg.settings', 'mdm.number_series'];
 var STD_COLS_ = ['id', 'company_id', 'branch_id', 'version', 'created_by', 'created_at', 'updated_by', 'updated_at', 'deleted_at', 'tx_id'];
 var UUID_RX_ = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -155,7 +154,7 @@ function dtGroupTopUp_() {
   var cs = Store.acrossCompanies(function () { return Store.all('mdm.company'); }); if (cs.length < 2) return [];
   var first = cs[0], log = [];
   var keys = { 'cfg.settings': function (r) { return r.key; }, 'mdm.ledger': function (r) { return r.code; }, 'mdm.reason_code': function (r) { return r.kind + '|' + r.code; },
-    'cfg.module_switch': function (r) { return r.module_code; }, 'mdm.message_template': function (r) { return r.code; }, 'mdm.number_series': null };
+    'cfg.module_switch': function (r) { return r.module_code; }, 'mdm.number_series': null };
   var fyName = {}; Store.acrossCompanies(function () { return Store.all('mdm.fiscal_year'); }).forEach(function (y) { fyName[y.id] = y.name; });
   cs.slice(1).forEach(function (c) {
     Store.scope(first.id);
@@ -177,7 +176,6 @@ function dtGroupTopUp_() {
         ledgerHere[l.code] = n.id; added++;
       });
       src['mdm.reason_code'].forEach(function (r) { if (have['mdm.reason_code'][r.kind + '|' + r.code]) return; tx.insert('mdm.reason_code', { company_id: c.id, kind: r.kind, code: r.code, label: r.label, active: r.active }); added++; });
-      src['mdm.message_template'].forEach(function (r) { if (have['mdm.message_template'][r.code]) return; tx.insert('mdm.message_template', { company_id: c.id, code: r.code, name: r.name, audience: r.audience, body: r.body, status: r.status }); added++; });
       src['cfg.module_switch'].forEach(function (r) { if (have['cfg.module_switch'][r.module_code]) return; tx.insert('cfg.module_switch', { company_id: c.id, module_code: r.module_code, is_on: r.is_on, changed_by: sys.id, changed_at: new Date(), reason: 'Added by an upgrade' }); added++; });
       src['cfg.settings'].forEach(function (r) {
         if (have['cfg.settings'][r.key] || String(r.key).indexOf('brand.') === 0) return;
