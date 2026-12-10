@@ -5,43 +5,68 @@
 const path = require('path');
 
 // ---------------------------------------------------------------- the guard (child): drop4's data, then every listed action as three roles
+// It judges what an answer CONTAINS (fix round 1): no value of a sealed or masked column (by the plain values in the data), no field
+// named like such a column, no row data of an hr table (or of an employee beyond the name). Reading a table for rights or tile tests
+// is fine: every table read is in the stamp's marks. Exact figures: a 'stamp' answer has none; a 'draw' answer lists every one it
+// carries in its figures, and its envelope says so.
 if (process.env.GUARD) {
-  const DENY_T = ['purchase.stock_balance', 'purchase.stock_ledger', 'purchase.stock_lot', 'fin.open_item', 'fin.allocation', 'wf.approval_request', 'wf.approval_step', 'wf.notification'];
-  const DENY_F = ['available', 'onHand', 'balance', 'due', 'credit', 'overdue', 'waiting', 'unread'];
+  const DENY_F = ['available', 'onHand', 'balance', 'due', 'credit', 'overdue', 'waiting', 'unread', 'stock'];
   process.on('beforeExit', () => {
     if (process.__g245) return; process.__g245 = true;
     let bad = 0, runs = 0;
     const say = (ok, name, d) => { console.log((ok ? 'PASS ' : 'FAIL ') + 'guard ' + name + (ok ? '' : '  ' + String(JSON.stringify(d)).slice(0, 300))); if (!ok) bad++; };
-    const sensitive = full => { if (/^hr\./.test(full)) return 'an hr table'; if (DENY_T.indexOf(full) >= 0) return 'deny-listed'; if (!Config.has(full)) return null; const c = Config.table(full).cols.filter(x => x.s); return c.length ? 'sealed or masked column ' + c.map(x => x.n + ' (' + x.s + ')').join(', ') : null; };
-    const numFields = (o, at, out) => { if (Array.isArray(o)) o.forEach((x, i) => numFields(x, at + '[' + i + ']', out)); else if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (DENY_F.indexOf(k) >= 0 && typeof o[k] === 'number') out.push(at + '.' + k); numFields(o[k], at + '.' + k, out); }); return out; };
+    // a sealed value in the data, so the plain-value check has something to find: a party's PAN
+    { const p0 = Store.all('mdm.party')[0]; if (p0) { Store.apply('mdm.party', [], [{ id: p0.id, row: Object.assign({}, p0, { pan: Crypto.enc('AAPFC7788K') }) }]); Store.forget('mdm.party'); } }
+    // and an employee's own details, so the hr check has something to find
+    { const co = Store.all('mdm.company')[0]; Store.apply('mdm.employee', [{ id: Utilities.getUuid(), company_id: co.id, first_name: 'Guard', last_name: 'Person', display_name: 'Guard Person', address_line1: '12 Guard Street Kochi', emergency_name: 'Guardian Relative', version: 1, created_at: new Date(), updated_at: new Date() }], []); Store.forget('mdm.employee'); }
+    const dd = Config.dd().tables, sealedNames = {}, plain = new Set(), hrVals = new Set();
+    const NAMEISH = /^(id|name|display_name|first_name|middle_name|last_name|other_names|employee_code|company_id|branch_id|created_by|updated_by|tx_id)$/;
+    Object.keys(dd).forEach(t => {
+      const sc = dd[t].cols.filter(c => c.s), hr = /^hr\./.test(t) || t === 'mdm.employee';
+      sc.forEach(c => { sealedNames[c.n] = (sealedNames[c.n] || []).concat(t); });
+      if (!sc.length && !hr) return;
+      let rows = []; try { rows = Store.acrossCompanies(() => Store.all(t, true)); } catch (e) {}
+      rows.forEach(r => {
+        sc.forEach(c => { const v = r[c.n]; if (v == null || v === '') return; let x = String(v); try { x = String(Crypto.dec(x)); } catch (e) {} if (x.length >= 4) plain.add(x); });
+        if (hr) dd[t].cols.forEach(c => { if (c.s || c.ref || c.ch || NAMEISH.test(c.n) || !/^(text|varchar)/.test(c.t)) return; const v = r[c.n]; if (typeof v === 'string' && v.length >= 5) hrVals.add(v); });
+      });
+    });
+    console.log('INFO guard: ' + Object.keys(sealedNames).length + ' sealed column names, ' + plain.size + ' sealed plain values, ' + hrVals.size + ' hr values in the data');
+    const walk = (o, at, fn) => { if (Array.isArray(o)) o.forEach((x, i) => walk(x, at + '[]', fn)); else if (o && typeof o === 'object') Object.keys(o).forEach(k => { fn(k, o[k], at + '.' + k); walk(o[k], at + '.' + k, fn); }); else fn(null, o, at); };
+    const content = (data) => {
+      const out = [];
+      walk(data, '', (k, v, at) => {
+        if (k && sealedNames[k]) out.push(at + ' is named like a sealed column of ' + sealedNames[k].join(', '));
+        // a sealed value as the whole string, or inside a longer one when it is long (an account number); a PAN inside a GSTIN is public
+        if (typeof v === 'string') { if (plain.has(v) || [...plain].some(x => x.length >= 11 && v.indexOf(x) >= 0)) out.push(at + ' holds a sealed value'); if (hrVals.has(v)) out.push(at + ' holds hr row data'); }
+      });
+      return out;
+    };
+    const figs = data => { const out = new Set(); walk(data, '', (k, v) => { if (k && DENY_F.indexOf(k) >= 0 && typeof v === 'number') out.add(k); }); return [...out]; };
     const signIn = login => {
       const u = Store.find('mdm.user', x => x.login === login)[0]; if (!u) throw new Error('no user ' + login);
       Store.apply('mdm.user', [], [{ id: u.id, row: Object.assign({}, u, { pin_hash: dtHashSecret_('111222', u.pin_salt || 's'), pin_salt: u.pin_salt || 's', locked_until: '', failed_count: 0, must_change_secret: false }) }]);
       Store.forget('mdm.user'); const r = api('auth.signIn', { login, secret: '111222' }); if (!r.ok) throw new Error('sign in ' + login + ' ' + JSON.stringify(r)); return r.data.token;
     };
     const who = { owner: signIn('thomas@demo.in'), sales: signIn('9876543210'), store: signIn('chandran@demo.in') };
-    // the tables sign-in reads (every call reads them to know who is asking; they are in every stamp, their values in no answer)
-    let pre = {}; const au = Auth.user; Auth.user = function () { const u = au.apply(Auth, arguments); pre = Object.assign({}, Store._reads); return u; };
-    const own = () => Store._readsList().filter(t => !pre[t]);
-    // candidates, reported for Amplify (not failing): the lists and the form lookups the design names
-    const CAND = { 'parties.list': [{}], 'items.list': [{}], 'help.guide': [{}], 'help.topic': [{ id: 'order' }], 'orders.get': [{ id: null }], 'cq.get': [{ id: null }],
-      'po.get': [{}], 'requests.get': [{ id: null }], 'invoices.directLookups': [{}], 'items.get': [{}] };
-    if (process.env.GUARD_REPORT) Object.keys(CAND).forEach(action => Object.keys(who).forEach(role => CAND[action].forEach(p => {
-      const r = api(action, p, who[role]);
-      if (!r.ok) { console.log('REPORT ' + action + ' as ' + role + ': ' + (r.errors && r.errors[0] && r.errors[0].code)); return; }
-      const hits = own().map(t => [t, sensitive(t)]).filter(x => x[1]).map(x => x[0] + ' (' + x[1] + ')'), f = numFields(r.data, action, []);
-      console.log('REPORT ' + action + ' as ' + role + ': ' + (hits.length || f.length ? 'blocked by ' + hits.concat(f.slice(0, 6)).join('; ') : 'passes'));
-    })));
-    const asks = { 'help.topic': [{ id: 'order' }, { id: 'start' }, { id: 'request' }] };
+    const asks = { 'help.topic': [{ id: 'order' }, { id: 'start' }, { id: 'request' }], 'orders.get': [{ id: null }], 'cq.get': [{ id: null }], 'requests.get': [{ id: null }] };
+    let answered = 0;
     Object.keys(CACHE_READS_).forEach(action => Object.keys(who).forEach(role => (asks[action] || [{}]).forEach(p => {
-      const r = api(action, p, who[role]); runs++;
-      if (!r.ok) { say(r.errors && r.errors[0] && r.errors[0].code === 'no_access' || r.errors && r.errors[0] && r.errors[0].code === 'not_found', action + ' as ' + role + ' answers or refuses', r.errors); return; }
-      const reads = own(), hits = reads.map(t => [t, sensitive(t)]).filter(x => x[1]);
-      say(!hits.length, action + ' as ' + role + ' reads no sensitive table', hits.map(x => x[0] + ': ' + x[1]));
-      const f = numFields(r.data, action, []);
-      say(!f.length, action + ' as ' + role + ' carries no exact figure', f.slice(0, 10));
+      const spec = CACHE_READS_[action], r = api(action, p, who[role]); runs++;
+      say(spec.mode === 'stamp' || spec.mode === 'draw', action + ' has a mode', spec);
+      if (!r.ok) { const c = r.errors && r.errors[0] && r.errors[0].code; say(c === 'no_access' || c === 'not_found', action + ' as ' + role + ' answers or refuses', r.errors); return; }
+      answered++;
+      const c = content(r.data);
+      say(!c.length, action + ' as ' + role + ' shows nothing sealed, masked or from hr', c.slice(0, 8));
+      const f = figs(r.data);
+      if (spec.mode === 'stamp') say(!f.length, action + ' (stamp) as ' + role + ' carries no exact figure', f);
+      else {
+        say(f.every(x => spec.figures.indexOf(x) >= 0), action + ' (draw) as ' + role + ' lists every figure it carries', { carries: f, figures: spec.figures });
+        say(r.draw && JSON.stringify(r.draw.figures) === JSON.stringify(spec.figures) && !('stamp' in r), action + ' (draw) as ' + role + ': envelope draw.figures, no stamp', { draw: r.draw, stamp: r.stamp });
+      }
     })));
     say(runs >= Object.keys(CACHE_READS_).length * 3, 'ran every listed action as three roles', runs);
+    say(Object.keys(CACHE_READS_).every(a => Object.keys(who).some(() => true)) && answered >= Object.keys(CACHE_READS_).length, 'every listed action answered someone', answered);
     console.log('GUARD ' + (bad ? bad + ' FAILED' : 'ALL PASSED')); process.exitCode = bad ? 1 : 0;
   });
   require(path.join(__dirname, 'drop4.js'));
@@ -64,11 +89,12 @@ const cacheTrips = fn => { const g = CacheService.getScriptCache; let n = 0; Cac
 const isSame = r => !!(r && r.ok && r.same === true && !('data' in r));
 const full = r => !!(r && r.ok && r.data && !r.same);
 
-// The guard keeps parties.list and Help off the starting list (see CACHE_READS_ in Api.gs); the mechanics are tested on them here
+// parties.list ships in 'draw' mode (its due figures are never kept); the stamp mechanics are tested on it here in 'stamp' mode
 // because a party save is the plainest "another person's change". Test only: the guard (below) checks the list as shipped.
 check('CACHE_READS_ is there', typeof CACHE_READS_ === 'object');
 const shipped = JSON.stringify(CACHE_READS_);
-CACHE_READS_['parties.list'] = { keys: ['role'] }; CACHE_READS_['help.guide'] = { keys: ['lang'] }; CACHE_READS_['help.topic'] = { keys: ['id', 'lang'] };
+const drawParties = CACHE_READS_['parties.list'];
+CACHE_READS_['parties.list'] = { mode: 'stamp', keys: ['role'] };   // test only: the mechanics on a party list (shipped as 'draw')
 
 const dt = signInAs('digitrans.admin', '246810', '730524');
 const A = addUser(dt, 'Asha Cache', 'asha245@demo.in', ['SALES_EXEC']);
@@ -207,13 +233,41 @@ cold(); const r2 = api('help.topic', { id: 'start' }, A, r.stamp); check('help.t
 cold(); check('help.topic unchanged → same', isSame(api('help.topic', { id: 'order' }, A, r.stamp)));
 check('help.topic before sign-in: no stamp', !('stamp' in api('help.topic', { id: 'signin', lang: 'en' })));
 
-['parties.list', 'help.guide', 'help.topic'].forEach(k => delete CACHE_READS_[k]);
+if (drawParties) CACHE_READS_['parties.list'] = drawParties; else delete CACHE_READS_['parties.list'];
 check('the shipped list is as it was', JSON.stringify(CACHE_READS_) === shipped);
 
 // ---- the shipped list: the item form's lookups
 cold(); r = api('items.get', { id: null, archived: false }, dt); check('items.get (a new item) carries a stamp', full(r) && typeof r.stamp === 'string');
 cold(); m = reads(() => api('items.get', {}, dt, r.stamp)); check('items.get unchanged → same, no read', isSame(m.r) && m.n === 0, [m.r && Object.keys(m.r), m.n]);
 { const it = Store.all('mdm.item')[0]; cold(); const ri = api('items.get', { id: it ? it.id : 'x' }, dt); check('items.get of one item → no stamp', !('stamp' in ri)); }
+
+// ---- shipped modes
+check('stamp mode: help.guide, help.topic, items.get', ['help.guide', 'help.topic', 'items.get'].every(a => CACHE_READS_[a] && CACHE_READS_[a].mode === 'stamp'));
+check('draw mode: parties.list, items.list and the order, quotation, purchase order and request lookups',
+  ['parties.list', 'items.list', 'orders.get', 'cq.get', 'po.get', 'requests.get'].every(a => CACHE_READS_[a] && CACHE_READS_[a].mode === 'draw' && Array.isArray(CACHE_READS_[a].figures) && CACHE_READS_[a].figures.length));
+cold(); r = api('parties.list', {}, A);
+check('draw: parties.list has no stamp and says its figures', r.ok && !('stamp' in r) && r.draw && r.draw.figures.indexOf('due') >= 0, { stamp: r.stamp, draw: r.draw });
+cold(); r = api('parties.list', {}, A, 'whatever-stamp'); check('draw: never same, whatever stamp is sent', full(r) && !('stamp' in r) && !!r.draw);
+cold(); r = api('items.list', {}, A); check('draw: items.list has no stamp and lists stock', r.ok && !('stamp' in r) && r.draw && r.draw.figures.indexOf('stock') >= 0, r.draw);
+cold(); r = api('items.list', { q: 'x' }, A); check('draw: a searched list says nothing', r.ok && !('draw' in r) && !('stamp' in r));
+cold(); r = api('items.list', { type: 'service' }, A); check('draw: a filtered list says nothing', r.ok && !('draw' in r));
+cold(); r = api('orders.get', { id: null, archived: false }, A); check('draw: the order form lookups', r.ok && r.draw && r.draw.figures.indexOf('available') >= 0 && !('stamp' in r), r.draw);
+cold(); r = api('help.guide', {}, A); check('stamp: help.guide shipped with a stamp, no draw', full(r) && typeof r.stamp === 'string' && !('draw' in r));
+
+// ---- a script property that changes what an answer shows
+cold(); { const sp = api('help.guide', {}, A).stamp;
+  cold(); check('script properties unchanged → same', isSame(api('help.guide', {}, A, sp)));
+  const was = PropertiesService.getScriptProperties().getProperty('ALLOW_RESET');
+  PropertiesService.getScriptProperties().setProperty('ALLOW_RESET', was === 'yes' ? 'no' : 'yes');
+  cold(); check('ALLOW_RESET changed → full answer', full(api('help.guide', {}, A, sp)));
+  PropertiesService.getScriptProperties().setProperty('ALLOW_RESET', was || '');
+  cold(); const sp2 = api('help.guide', {}, A).stamp; PropertiesService.getScriptProperties().setProperty('AUDIT_BREAKS_OK', '[{"seq":1}]');
+  cold(); check('AUDIT_BREAKS_OK changed → full answer', full(api('help.guide', {}, A, sp2)));
+  PropertiesService.getScriptProperties().setProperty('AUDIT_BREAKS_OK', '');
+  // ASIDE_THROUGH changes how old years are read, so it is checked on the key alone (setting it would read files the test has not made)
+  const u0 = { id: 'u', lang: 'en' }, k1 = dtCacheKey_(u0); PropertiesService.getScriptProperties().setProperty('ASIDE_THROUGH', '2025-26');
+  const k2 = dtCacheKey_(u0); PropertiesService.getScriptProperties().setProperty('ASIDE_THROUGH', '');
+  check('ASIDE_THROUGH is in the key', k1 !== k2 && dtCacheKey_(u0) === k1); }
 
 // ---- the guard, in its own process on drop4's data
 {

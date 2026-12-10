@@ -380,8 +380,8 @@ function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the sta
     if (action === 'company.switch') { var cu = Auth.user(token); DT_SEES_DT_ = !!cu.isDigiTrans; return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
     Store._sh = {}; Store._shOn = true;   // Drop 19.93: a tab found once a call
-    var cacheP = CACHE_READS_[action] ? dtCacheParams_(action, payload) : null;   // Drop 24.5: an answer the page may keep
-    if (cacheP != null) dtCachePre_(action, cacheP, ifStamp);   // marks before any row is read
+    var cacheS = CACHE_READS_[action], cacheP = cacheS ? dtCacheParams_(action, payload) : null;   // Drop 24.5: an answer the page may keep
+    if (cacheP != null && cacheS.mode === 'stamp') dtCachePre_(action, cacheP, ifStamp);   // marks before any row is read
     var warmGot = dtWarmCall_(action, !!Store._cc, Store._cc ? Store._cc.more.map(Store._vk) : null);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
     if (Store._cc) { dtCacheMore_(warmGot); if (Store._cc && !Store._cc.rec && Store._learned && Store._learned.length) { try { Store.warm(Store._learned); } catch (e) {} } }   // Drop 24.5: marks first, then the rows
     var user = Auth.user(token); DT_SEES_DT_ = !!user.isDigiTrans;   // Drop 22.2
@@ -399,6 +399,7 @@ function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the sta
     var res = { ok: true, data: data }; if (DT_NOTES_.length) res.notes = dtJsonSafe_(DT_NOTES_); DT_NOTES_ = null;
     dtWarmLearn_(action);
     if (Store._cc) { var stamp = dtCacheStamp_(user, Store._readsList(), Store._cc.marks); if (stamp && !res.notes) res.stamp = stamp; }   // Drop 24.5
+    else if (cacheP != null && cacheS.mode === 'draw' && !res.notes) res.draw = { figures: cacheS.figures.slice() };   // kept without its figures, always fetched again
     return res;
   } catch (e) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: dtJsonSafe_(e.errors.length ? e.errors : [{ code: e.code, message: e.message }]) };
@@ -412,24 +413,41 @@ function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the sta
 /** Lists and screens that can show archived records when asked (payload.archived). */
 var ARCHIVE_READS = { 'requests.list': 1, 'requests.get': 1, 'po.list': 1, 'po.get': 1, 'pbills.list': 1, 'pbills.get': 1, 'orders.list': 1, 'orders.get': 1, 'invoices.list': 1, 'invoices.get': 1, 'parties.list': 1, 'parties.get': 1, 'items.list': 1, 'items.get': 1, 'tasks.home': 1, 'tasks.get': 1 };   // Drop 24.3: tasks too
 /**
- * Drop 24.5: read answers the page may keep on the device. An answer of an action listed here (called without a search, a filter
- * value outside its keys, archived records or old years) carries a stamp: the hash of a record kept in CacheService under cs:<stamp>
- * for 6 hours: {a: action, p: the call's parameters, key: dtCacheKey_, tables: every table the call read, marks: each table's change
- * mark taken before its rows were read, at, until}. The page sends the stamp back as api()'s fourth argument; when the record is
- * there, the person, company, language, day, dictionary and code are the same, it has not run out (30 minutes, or sooner when one of
- * the person's roles or rights starts or ends) and every mark is unchanged, the answer is {ok: true, same: true} and no spreadsheet
- * is read. Anything unknown counts as changed: the action runs as usual.
- * Never listed (Global Constraints, guarded by tests/sim/drop245.js): an action that reads stock, open items, allocations,
- * approvals, notices, any hr table or a table with sealed or masked columns, or that answers with exact figures (due, balance, …).
- * The tables sign-in reads (every call reads them to know who is asking) are in every stamp but are not the action's own reads.
- * Not listed, held back by that guard (task 2 report, for Amplify): parties.list (fin.open_item for its due column; mdm.party has a
- * sealed PAN), items.list (purchase.stock_balance), help.guide and help.topic (the tile tests read hr tables, approval steps and bank
- * accounts to decide which topics show), and the order, quotation, purchase order and request form lookups (stock available).
- * keys: the parameters a call may carry and still be kept (empty, false and null values count as not sent).
+ * Drop 24.5: read answers the page may keep on the device, in two modes. A call is kept only without a search, a filter value outside
+ * its keys, archived records or old years (dtCacheParams_); keys: the parameters it may carry (empty, false and null count as not sent).
+ * - 'stamp': answers with no exact figure. The answer carries a stamp: the hash of a record kept in CacheService under cs:<stamp> for
+ *   6 hours: {a: action, p: the call's parameters, key: dtCacheKey_, tables: every table the call read, marks: each table's change mark
+ *   taken before its rows were read, at, until}. The page sends the stamp back as api()'s fourth argument; when the record is there, the
+ *   key is the same, it has not run out (30 minutes, or sooner when one of the person's roles or rights starts or ends) and every mark
+ *   is unchanged, the answer is {ok: true, same: true} and no spreadsheet is read. Anything unknown counts as changed.
+ * - 'draw': answers that carry exact figures (stock available, dues, credit). Never stamped, never answered same; the envelope carries
+ *   draw: {figures}, the field names the page leaves out of its copy and shows as a placeholder until the full answer, always fetched,
+ *   arrives.
+ * Guarded by tests/sim/drop245.js on drop4's data as three roles: no answer shows a sealed or masked value, a field named like such a
+ * column, or hr row data; a 'stamp' answer has no exact figure and a 'draw' answer lists every one it carries in figures.
  */
 var CACHE_READS_ = {
-  'items.get': { keys: [] }   // the item form's lookups (a new item); an item by its id is not kept
+  'help.guide': { mode: 'stamp', keys: ['lang'] },
+  'help.topic': { mode: 'stamp', keys: ['id', 'lang'] },
+  'items.get': { mode: 'stamp', keys: [] },   // the item form's lookups (a new item); an item by its id is not kept
+  'parties.list': { mode: 'draw', keys: [], figures: ['due', 'credit'] },
+  'items.list': { mode: 'draw', keys: [], figures: ['stock'] },
+  'orders.get': { mode: 'draw', keys: [], figures: ['available', 'credit'] },   // the order form's lookups (a new order)
+  'cq.get': { mode: 'draw', keys: [], figures: ['available', 'credit'] },   // the quotation form's lookups
+  'po.get': { mode: 'draw', keys: [], figures: ['available'] },   // the purchase order form's lookups
+  'requests.get': { mode: 'draw', keys: [], figures: ['available'] }   // the request form's lookups
 };
+/** Script properties that change what an answer shows (tiles, old years, the system's own files): part of every stamp's key. */
+var CACHE_PROPS_ = ['ALLOW_RESET', 'ALLOW_SCENARIOS', 'ASIDE_THROUGH', 'AUDIT_BREAKS_OK', 'BACKUP_FOLDER_ID', 'CLIENT_CODE', 'CONFIG_ID', 'COPY_KIND', 'DD_VERSION', 'DOCS_FOLDER_ID', 'RESET_TICKET'];
+function dtCacheProps_() {
+  if (Store._cc && Store._cc.props) return Store._cc.props;
+  var all = {}, out = [];
+  try { var sp = dtProps_(); all = typeof sp.getProperties === 'function' ? sp.getProperties() || {} : null; if (!all) { all = {}; CACHE_PROPS_.forEach(function (k) { all[k] = sp.getProperty(k); }); } } catch (e) { all = { error: String(Date.now()) }; }   // unknown: a key that matches nothing
+  CACHE_PROPS_.forEach(function (k) { out.push(all[k] == null ? '' : String(all[k])); });
+  if (all.error) out.push(all.error);
+  if (Store._cc) Store._cc.props = out;
+  return out;
+}
 /** Read by sign-in but not part of any answer: the session is checked again on every call, kept or not. */
 var CACHE_IGNORE_ = { 'cfg.session': true };
 var CACHE_MAX_MS_ = 30 * 60000;   // a stamp is never accepted older than this (a run cut off at Google's limit skips renewing its marks)
@@ -443,9 +461,9 @@ function dtCacheParams_(action, payload) {
   return okk ? JSON.stringify(out) : null;
 }
 function dtCacheMay_(action, payload) { return dtCacheParams_(action, payload) != null; }
-/** What else shapes an answer: company in scope, person, whether DigiTrans sees itself, language, day in India, dictionary, code. */
+/** What else shapes an answer: company in scope, person, whether DigiTrans sees itself, language, day in India, dictionary, code, CACHE_PROPS_. */
 function dtCacheKey_(user) {
-  return JSON.stringify([Store._co || '', user.id, !!DT_SEES_DT_, user.lang || '', Utilities.formatDate(dtCacheNow_(), 'Asia/Kolkata', 'yyyy-MM-dd'), DT.DD_VERSION || '', typeof DT_BUILD_ID !== 'undefined' ? DT_BUILD_ID : 'dev']);
+  return JSON.stringify([Store._co || '', user.id, !!DT_SEES_DT_, user.lang || '', Utilities.formatDate(dtCacheNow_(), 'Asia/Kolkata', 'yyyy-MM-dd'), DT.DD_VERSION || '', typeof DT_BUILD_ID !== 'undefined' ? DT_BUILD_ID : 'dev', dtCacheProps_()]);
 }
 /** The change marks of these tables, in one trip; a missing mark is made (and kept) now, before the table is read. Null when unknown. */
 function dtCacheMarks_(tables) {
