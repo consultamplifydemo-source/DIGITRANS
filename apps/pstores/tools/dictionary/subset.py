@@ -1,0 +1,120 @@
+"""Write a department app's dictionary: a strict subset of the full DigiTrans dictionary.
+
+Run in apps/<code>/tools/dictionary:   python subset.py <version> [source/dd-3.04.json]
+
+Reads source/dd-<ver>.json (the full dictionary, as tests/sim/dictionary.json), source/app.json
+({code, name, modules, text_drop, extra_perms}) and source/extract.json ({tables: [{table, keep: [columns]}]}).
+Writes src/Dictionary.gs (packed as the full system's export_gs.py writes it, plus DT_LEFT_OUT, the full dictionary's
+tables that are not kept) and tests/sim/dictionary.json. Names are never changed: every table, column, permission,
+role and caption kept is exactly as in the full dictionary. This file is the same in every app's folder.
+"""
+import json, os, sys, glob, gzip, base64
+
+here = os.path.dirname(os.path.abspath(__file__))
+version = sys.argv[1] if len(sys.argv) > 1 else 'app-dev'
+src_path = sys.argv[2] if len(sys.argv) > 2 else sorted(glob.glob(os.path.join(here, 'source', 'dd-*.json')))[-1]
+full = json.load(open(src_path, encoding='utf-8'))
+app = json.load(open(os.path.join(here, 'source', 'app.json'), encoding='utf-8'))
+extract = json.load(open(os.path.join(here, 'source', 'extract.json'), encoding='utf-8'))
+MODULES = app['modules']
+TEXT_DROP = set(app.get('text_drop', []))
+EXTRA_PERMS = set(app.get('extra_perms', []))
+keep_cols = {t['table']: set(t['keep']) for t in extract['tables']}
+
+
+def rows(tab):
+    h, *r = full[tab]
+    return h, [dict(zip(h, x)) for x in r]
+
+
+def back(h, rs):
+    return [h] + [[r.get(c, '') for c in h] for r in rs]
+
+
+out = dict(full)
+
+h, t = rows('dd_table')
+t = [r for r in t if r['schema'] + '.' + r['table'] in keep_cols]
+missing = set(keep_cols) - {r['schema'] + '.' + r['table'] for r in t}
+if missing:
+    sys.exit('Tables in extract.json that are not in the source dictionary: ' + ', '.join(sorted(missing)))
+h, c = rows('dd_column')
+c = [r for r in c if r['column'] in keep_cols.get(r['schema'] + '.' + r['table'], ())]
+for r in t:  # the column count follows the columns kept
+    r['columns'] = sum(1 for x in c if x['schema'] == r['schema'] and x['table'] == r['table'])
+out['dd_table'] = back(full['dd_table'][0], t)
+out['dd_column'] = back(h, c)
+
+h, m = rows('module')
+m = [r for r in m if r['code'] in MODULES]
+if {r['code'] for r in m} != set(MODULES):
+    sys.exit('Modules not in the source dictionary: ' + ', '.join(sorted(set(MODULES) - {r['code'] for r in m})))
+for r in m:
+    bad = [d for d in str(r.get('depends_on') or '').split(',') if d and d not in MODULES]
+    if bad:
+        sys.exit('Module ' + r['code'] + ' depends on modules left out: ' + ','.join(bad))
+out['module'] = back(h, m)
+
+h, pm = rows('profile_module')
+for r in pm:
+    r['default_modules'] = ','.join(x for x in str(r['default_modules']).split(',') if x in MODULES)
+out['profile_module'] = back(h, pm)
+
+h, p = rows('permission')
+p = [r for r in p if ('.'.join(str(r['code']).split('.')[:2]) in keep_cols or '.'.join(str(r['code']).split('.')[:2]) in EXTRA_PERMS)
+     and (not r['module'] or r['module'] in MODULES)]
+perm_codes = {r['code'] for r in p}
+out['permission'] = back(h, p)
+
+h, ro = rows('role')
+ro = [r for r in ro if r['kind'] != 'job' or r['module'] in MODULES]
+role_codes = [r['code'] for r in ro]
+out['role'] = back(h, ro)
+
+h, rp = rows('role_permission')
+rp = [r for r in rp if r['permission'] in perm_codes]
+out['role_permission'] = back(['permission'] + [x for x in h[1:] if x in role_codes], rp)
+
+h, ua = rows('ui_action')
+out['ui_action'] = back(h, [r for r in ua if not r['module'] or r['module'] in MODULES])
+
+h, ut = rows('ui_text')
+out['ui_text'] = back(h, [r for r in ut if str(r['key']).split('.')[0] not in TEXT_DROP])
+
+h, rd = rows('README')
+rd.insert(1, {'topic': app['name'] + ' app',
+              'detail': version + ': the ' + app['name'] + ' subset of the full DigiTrans dictionary (' + os.path.basename(src_path)
+              + '), made by tools/dictionary/subset.py. Every name is as in the full dictionary; tables and columns left out '
+              'are not here and read as empty.'})
+out['README'] = back(h, rd)
+
+# references to tables that are not kept
+bad = []
+for r in c:
+    ref = str(r.get('ref') or '')
+    pr = ref.split('.')
+    if ref and ref[0] != '@' and len(pr) == 2 and ref not in keep_cols and ref in {x['schema'] + '.' + x['table'] for x in rows('dd_table')[1]}:
+        bad.append(r['schema'] + '.' + r['table'] + '.' + r['column'] + ' -> ' + ref)
+if bad:
+    print('References to tables left out (kept as plain ids):', *bad, sep='\n  ')
+for r in t:  # a unique key naming a column that was dropped
+    gone = [x for x in str(r['unique_with']).split(',') if x and x not in keep_cols[r['schema'] + '.' + r['table']]]
+    if gone:
+        print('unique_with names dropped columns:', r['schema'] + '.' + r['table'], gone)
+
+root = os.path.join(here, '..', '..')
+json.dump(out, open(os.path.join(root, 'tests', 'sim', 'dictionary.json'), 'w', encoding='utf-8'), ensure_ascii=False, default=str)
+left = sorted(set(r['schema'] + '.' + r['table'] for r in rows('dd_table')[1]) - set(keep_cols))
+z = base64.b64encode(gzip.compress(json.dumps(out, ensure_ascii=False, default=str, separators=(',', ':')).encode('utf-8'), 9)).decode('ascii')
+gs = os.path.join(root, 'src', 'Dictionary.gs')
+os.makedirs(os.path.dirname(gs), exist_ok=True)
+with open(gs, 'w', encoding='utf-8') as f:
+    f.write('/**\n * ' + app['name'] + ' data dictionary ' + version + ' (a subset of the DigiTrans dictionary), generated by tools/dictionary/subset.py.\n'
+            ' * Do not edit by hand. setupAll() copies it into the config file (dd_table, dd_column and the dd_<catalogue> tabs) when the version changes.\n */\n')
+    f.write('var DT_DICTIONARY_VERSION = ' + json.dumps(version) + ';\n')
+    f.write('/** The dictionary\'s tabs, unpacked once a run: {version, tabs}. */\n')
+    f.write('function dtDictionary_() { if (!dtDictionary_.c) dtDictionary_.c = { version: DT_DICTIONARY_VERSION, tabs: JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(DT_DICTIONARY_Z), \'application/x-gzip\')).getDataAsString(\'UTF-8\')) }; return dtDictionary_.c; }\n')
+    f.write('var DT_DICTIONARY_Z = ' + json.dumps(z) + ';\n')
+    f.write('/** Tables of the full dictionary that this app does not have: reading one gives no rows, writing one fails. */\n')
+    f.write('var DT_LEFT_OUT = ' + json.dumps(left) + ';\n')
+print(version, {k: len(v) - 1 for k, v in out.items()}, 'left out', len(left), os.path.getsize(gs), 'bytes')
