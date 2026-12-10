@@ -34,6 +34,12 @@ const GONE_TILES = ['order', 'deliver', 'bill', 'collect', 'credit_notes', 'pos'
   k.expect('the item form keeps the purchase rate', !!(await k.p.$('#t_prate')));
   await k.shot('3-item');
 
+  // Company: no export LUT choice; the bank and cash accounts card (banks.list) where Accounts' Chart of accounts card was
+  await k.go('company');
+  await k.p.waitForTimeout(400);
+  k.expect('the Company page has no export LUT choice', !(await k.p.$('#c_export_under_lut')));
+  k.expect('the Company page lists the bank and cash accounts', /account_balance/.test(await k.p.$eval('#co_banks', e => e.innerHTML).catch(() => '')));
+
   // Modules: the 13, read-only for the client
   await k.go('modules');
   const mods = await k.p.$$eval('[data-mod]', xs => xs.map(x => x.getAttribute('data-mod')));
