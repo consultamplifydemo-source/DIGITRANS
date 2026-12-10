@@ -1484,6 +1484,7 @@ function dtSetupUpdate_(ss, tab, cols, row, changes, ctx) {
   full.version = Number(full.version || 0) + 1; full.updated_at = dtNow_(); full.updated_by = (ctx && ctx.userId) || ''; full.tx_id = 'setup';
   sh.getRange(row._row, 1, 1, header.length).setValues([header.map(function (h) { return full[h]; })]);
   Object.keys(changes).forEach(function (k) { row[k] = changes[k]; });
+  if (cols[0] && cols[0].schema) { try { Store.forget(cols[0].schema + '.' + cols[0].table); } catch (e) {} }   // Drop 24.5: the change mark is renewed
 }
 
 var GST_STATES_ = [

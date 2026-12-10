@@ -34,6 +34,7 @@ function dtRepairSheet_(full, sh) {
       sh.getRange(i + 1, 1, 1, head.length).setValues([head.map(function (c) { return c in byName ? byName[c] : ''; })]);
       fixed++;
     }
+    if (fixed) { try { Store.forget(full); } catch (e) {} }   // Drop 24.5: rows written straight to the tab renew its change mark
     return fixed;
   }
 }

@@ -98,6 +98,14 @@ var Config = {
 var Store = {
   _memo: {},
   /**
+   * Drop 24.5: every table a call reads, by any path (a tab, the cache, memory, the tail, an archive file, other year files, years set
+   * aside). api() empties it at the start of every call. Lists kept on the device are checked against the change marks of these tables,
+   * so a read left out here would let a stale list through; reading more than needed only costs a refetch.
+   */
+  _reads: {},
+  _read: function (full) { Store._reads[full] = true; },
+  _readsList: function () { return Object.keys(Store._reads).sort(); },
+  /**
    * Drop 8.6.1: several group companies in one install. While a company is in scope (api() sets it from the session, the
    * nightly jobs once per company), every read of a table with company_id sees only that company's rows (and rows with no
    * company, kept for all). Tables in SHARED are kept for the whole group although they carry company_id.
@@ -114,6 +122,7 @@ var Store = {
   },
   /** Drop 10.8: the tabs of a table split by year, oldest first (notices of last year only through April). */
   _years: function (full, withKeys) {
+    Store._read(full);
     var t = Config.table(full), keys = Config.yearKeys(t.schema), out = [];
     if (full === 'wf.notification' && new Date().getMonth() !== 3) keys = keys.slice(-1);
     var as = !Store._whole && typeof dtAside_ === 'function' ? dtAside_() : '';   // Drop 12.4: years set aside are read through what they carry forward
@@ -131,7 +140,7 @@ var Store = {
   /** A row of a year set aside, by id. */
   _old: null,
   _fromOld: function (full, id) {
-    Store._old = Store._old || {};
+    Store._read(full); Store._old = Store._old || {};
     if (!Store._old[full]) { var m = Store._old[full] = {}, as = dtAside_(); dtAsideSheets_(full).forEach(function (x) { if (x.fy <= as) dtReadTab_(x.sh).rows.forEach(function (r) { m[r.id] = r; }); }); }
     var r = Store._old[full][id], v = Store._vis(full); return r && (!v || v(r)) ? r : null;
   },
@@ -143,6 +152,7 @@ var Store = {
   },
   _sh: {}, _shOn: false,
   all: function (full, withDeleted) {
+    Store._read(full);
     if (!Store._memo[full]) {
       var t = Config.table(full), useCache = t.cache, rows = useCache ? Cache_.get(Store._tk(full)) : null;
       Store._late[full] = true;
@@ -162,6 +172,7 @@ var Store = {
   },
   /** A row by id; an archived row is found too (marked _archived, read-only) so old documents still open. */
   get: function (full, id) {
+    Store._read(full);
     var k = Store._known[full]; if (k && k[id] && !Store._memo[full]) { var v0 = Store._vis(full); return !v0 || v0(k[id]) ? k[id] : null; }
     if (!Store._memo[full]) Store.all(full, true);
     // Drop 19.93: rows by id from an index of the table in memory (built once per read of the table), not a scan per look-up
@@ -178,6 +189,7 @@ var Store = {
     return withArchive && typeof Archive !== 'undefined' ? live.concat(Archive.find(full, fn)) : live;
   },
   find: function (full, fn) {
+    Store._read(full);
     var live = Store.all(full).filter(fn);
     return Store._withArchive && typeof Archive !== 'undefined' ? live.concat(Archive.find(full, fn)) : live;
   },
@@ -186,6 +198,7 @@ var Store = {
   _known: {},
   /** The last n rows of a big table (attendance), without reading the whole tab. Rows found are known to Store.get and can be updated. */
   tail: function (full, n) {
+    Store._read(full);
     var sh = Store._sheet(full), last = sh.getLastRow(); if (last < 2) return [];
     var lc = sh.getLastColumn(), header = sh.getRange(1, 1, 1, lc).getValues()[0].map(String);
     var start = Math.max(2, last - n + 1), vals = sh.getRange(start, 1, last - start + 1, lc).getValues(), k = Store._known[full] = Store._known[full] || {};
@@ -721,7 +734,7 @@ var Auth = {
   _idx: null,
   _index: function () {
     var T = ['mdm.user_role', 'mdm.role_permission', 'mdm.user_permission', 'mdm.permission'];
-    T.forEach(function (t) { if (!Store._memo[t]) Store.all(t, true); });   // loaded once a call; no copy when it is there
+    T.forEach(function (t) { Store._read(t); if (!Store._memo[t]) Store.all(t, true); });   // Drop 24.5: recorded also when the index is kept   // loaded once a call; no copy when it is there
     var key = T.map(function (t) { return Store._memo[t]; }).concat([Store._co || '']), i = Auth._idx;
     if (i && i.key.length === key.length && i.key.every(function (k, j) { return k === key[j]; })) return i;
     i = { key: key, roles: {}, rolePerm: {}, userPerm: {}, perm: {} };

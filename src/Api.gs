@@ -287,6 +287,7 @@ var ACTIONS = {
 function api(action, payload, token) {
   try {
     Store.scope(null);   // Drop 8.6.1: the company comes from the session (Auth.user), never from an earlier call
+    Store._reads = {};   // Drop 24.5: the tables this call reads, sign-in included
     if (action === 'auth.signIn') return Auth.signIn(payload.login, payload.secret, payload.code);
     if (action === 'ui.texts') return { ok: true, data: uiBundleFor_(payload && payload.lang, payload && payload.uiv) };
     if (action === 'brand') return { ok: true, data: dtBrand_() };

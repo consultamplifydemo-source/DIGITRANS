@@ -530,7 +530,7 @@ function dtApplyAmendment_(tx, user, o, a) {
 var NOTICE_TAIL_ = 3000;
 function dtMyNotices_(user) {
   // Drop 19.44: read once a call (me counts the unread and the critical ones); a save starts a new memo, so nothing stale is kept
-  var m = dtMyNotices_._m; if (m && m.memo === Store._memo && m.known && m.known === Store._known['wf.notification'] && m.user === user.id && m.off === user.partsOff) return m.rows.slice();   // a write to the notices drops their _known, so they are read again
+  var m = dtMyNotices_._m; if (m && m.memo === Store._memo && m.known && m.known === Store._known['wf.notification'] && m.user === user.id && m.off === user.partsOff) { Store._read('wf.notification'); return m.rows.slice(); }   // a write to the notices drops their _known, so they are read again
   var mine = function (n) { return n.recipient_kind === 'user' && n.recipient_id === user.id && n.channel === 'in_app'; }, rows;
   try { rows = Store.tail('wf.notification', NOTICE_TAIL_).filter(mine); } catch (e) { rows = Store.find('wf.notification', mine); }
   if (user.tableHidden) rows = rows.filter(function (n) { return !dtNoticeHidden_(user, n); });   // Drop 22: notices about a part that is off

@@ -183,6 +183,7 @@ function dtEnsureTab_(ss, name, cols, mig, mctx, full) {
   });
   if (rows.length) sh.getRange(2, 1, rows.length, header.length).setValues(rows);
   dtSyncChoices_(sh, cols, true);
+  var tf = full || (cols[0] && cols[0].schema ? cols[0].schema + '.' + cols[0].table : ''); if (tf) { try { Store.forget(tf); } catch (e) {} }   // Drop 24.5: a tab built or rebuilt renews its change mark
   if (!sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) sh.protect().setDescription('DigiTrans: change data only through the app').setWarningOnly(true);
   return rows.length ? 'migrated' : true;
 }
@@ -289,6 +290,7 @@ function dtSetupInsert_(ss, tab, cols, objs, ctx) {
     var need = start + rows.length - 1 - sh.getMaxRows();
     if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 200);
     sh.getRange(start, 1, rows.length, header.length).setValues(rows);
+    if (cols[0] && cols[0].schema) { try { Store.forget(cols[0].schema + '.' + cols[0].table); } catch (e) {} }   // Drop 24.5: the change mark is renewed
   }
   return objs;
 }

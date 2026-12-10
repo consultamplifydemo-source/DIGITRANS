@@ -78,7 +78,7 @@ var Archive = {
       var cfgFiles = Config.configSS().getSheetByName('files'), fh = cfgFiles.getRange(1, 1, 1, cfgFiles.getLastColumn()).getValues()[0];
       var row = { id: dtUuid_(), schema: t.schema, fiscal_year: 'archive', spreadsheet_id: ss.getId(), created_at: new Date(), version: 1, created_by: '', updated_by: '', updated_at: new Date(), deleted_at: '', tx_id: 'archive' };
       cfgFiles.getRange(cfgFiles.getLastRow() + 1, 1, 1, fh.length).setValues([fh.map(function (h) { return row[h] === undefined ? '' : row[h]; })]);
-      Cache_.drop('files'); Config._files = null;
+      Cache_.drop('files'); Config._files = null; Store.forget('cfg.files');   // Drop 24.5: the files tab's change mark too
     }
     var sh = ss.getSheetByName(t.table);
     if (!sh && create) {
@@ -90,6 +90,7 @@ var Archive = {
   },
   /** All archived rows of a table (read once per call). */
   rows: function (full) {
+    Store._read(full);   // Drop 24.5: an archive read counts as a read of the table
     if (Archive._memo[full]) return Archive._memo[full];
     var sh = Archive.sheet(full, false);
     var rows = sh ? dtReadTab_(sh).rows : [];
