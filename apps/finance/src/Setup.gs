@@ -11,14 +11,7 @@ var DD_SOURCE_TABS = ['module', 'profile_module', 'permission', 'role', 'role_pe
  * rename: old → new name. drop: columns that may go (their values are kept in ctx.dropped for the upgrade steps).
  * Any other column that disappears while it still holds data stops setup, so nothing is lost silently.
  */
-var DT_MIGRATIONS = {
-  'mdm.company': { rename: { logo_document_id: 'logo_drive_file' } },
-  'mdm.party_contact': { drop: ['phone', 'email'] },            // now rows in mdm.party_contact_point
-  'cfg.module_switch': { drop: ['locked_by_digitrans'] },       // only DigiTrans switches modules now
-  'mdm.hsn_sac': { rename: { suggested_tax_code_id: 'tax_code_id' } },   // the HSN code now carries the verified rate
-  'mdm.number_series': { drop: ['prefix', 'padding'] },         // replaced by a pattern such as SO/{FY}/####
-  'purchase.quick_purchase': { rename: { vehicle: 'asset_note' } }   // Drop 23.1: a repair names its asset, not only a vehicle
-};
+var DT_MIGRATIONS = {};   // the app starts at finance-1.0: no tab of an earlier shape to move
 var DT_NEW_COLUMN_DEFAULTS = { country_code: 'IN', has_whatsapp: false, tax_inclusive: false };
 
 function setupAll() {
@@ -297,8 +290,10 @@ function jobDispatcher() {
   Jobs.run('recovery', function () { return dtRecoverTx_(user); });
   if (typeof dtDocReadJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('doc_read' + sfx, function () { return dtDocReadJob_(u); }); });   // Drop 17.3
 }
-/** Nightly (1 am): rates and settings dated today take effect; purchase, lab, scoring, job work and cheque follow-ups; reminders;
- *  the integrity check and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */
+/** Nightly (1 am): rates and settings dated today take effect; month-end reversals and recurring vouchers, reporting tables,
+ *  investment, loan, licence and budget reminders, post-dated cheques, input GST held back after 180 days, expiring party
+ *  documents, cheque follow-ups and credit hold, lending; reminders of bills to pay and overdue customers; the integrity check
+ *  and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */
 function jobNightly() {
   var started = Date.now(), first = Jobs.sysUser(); if (!first) return;
   // group-wide: cut-off saves and the GST rate book (kept for the whole group)
@@ -321,13 +316,13 @@ function jobNightlyFor_(user, sfx, started) {
   if (typeof dtChequesNightly_ === 'function') run('cheques', function () { return dtChequesNightly_(user); });   // Drop 10.4
   if (typeof dtItcHoldNightly_ === 'function') run('itc_180', function () { return dtItcHoldNightly_(user); });   // Drop 17.7
   if (typeof dtDocExpiryNightly_ === 'function') run('documents', function () { return dtDocExpiryNightly_(user); });   // Drop 17.2
-  if (typeof dtReceivablesNightly_ === 'function') run('cheques', function () { return dtReceivablesNightly_(user); });
+  if (typeof dtReceivablesNightly_ === 'function') run('cheques', function () { return dtReceivablesNightly_(user); });   // Drop 6 (the full system's name: shares the row of Drop 10.4's step)
   if (typeof dtLendNightly_ === 'function') run('lending', function () { return dtLendNightly_(user); });   // Drop 21.16
   run('reminders', function () { return dtReminders_(user); });
   run('integrity', function () { return dtIntegrityCheck_(user); });
   run('archive', function () { return dtArchiveNightly_(user, started); });
 }
-/** Hourly: the day-end stock sheet opens at its time; a count missed by the cut-off is escalated; approvals waiting too long are reminded and escalated. */
+/** Hourly: approvals waiting too long are reminded and escalated. */
 function jobHourly() {
   if (!Jobs.sysUser()) return;
   Jobs.eachCompany(function (user, sfx) {
