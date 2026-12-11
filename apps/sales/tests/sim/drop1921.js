@@ -1,0 +1,37 @@
+// Drop 19.21: confirming a delivery reached the customer, with who took it and a photo of the signed challan. Two deliveries to Sharma;
+// the first is confirmed with a photo, the second waits. A day before it was sent, a day to come and no name are refused; it cannot be
+// confirmed twice; the photo can be opened again.
+const { check, signInAs, party, editParty, done } = require('./lib.js');
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
+const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || JSON.stringify(r).slice(0, 300);
+const dt = signInAs('digitrans.admin', '246810', '730519'), tok = {};
+const user = (k, name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); tok[k] = signInAs(login, u.tempPin, pin); };
+user('acc', 'Meera', 'meera1921@demo.in', ['ACC_MGR'], '471920'); user('acct', 'Biju', 'biju1921@demo.in', ['ACCOUNTANT'], '582930'); user('store', 'Kumar', 'kumar1921@demo.in', ['STORE_MGR'], '815263'); user('exec', 'Asha', 'asha1921@demo.in', ['SALES_MGR'], '693142');
+const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
+const rope = ok(api('items.save', { base_uom: 'NOS', tax_code_id: g18, name: 'Rope', hsn_sac: '5607', rate: 100 }, dt), 'i').item;
+ok(api('items.verifyTax', { id: rope.id, version: rope.version }, tok.acct), 'v'); ok(api('items.opening', { id: rope.id, qty: 100, unit_cost: 40 }, tok.store), 'o');
+const c = ok(api('parties.save', party({ name: 'Sharma', phone: '9847019211' }), tok.exec), 'c').party; ok(editParty(tok.acc, c.id, x => Object.assign(x.customer, { credit_limit: 900000, credit_status: 'open' })), 'cr');
+const cid = Store.find('mdm.customer', x => x.party_id === c.id)[0].id;
+const so = ok(api('orders.save', { customerId: cid, lines: [{ item_id: rope.id, qty: 10 }], confirm: true }, tok.exec), 'so').order;
+ok(api('deliveries.create', { orderId: so.id, lines: [{ soLineId: so.lines[0].id, qty: 6 }], vehicle_no: 'kl07ab1234' }, tok.store), 'd1');
+ok(api('deliveries.create', { orderId: so.id, lines: [{ soLineId: so.lines[0].id, qty: 4 }] }, tok.store), 'd2');
+let s = ok(api('deliveries.sent', {}, tok.store), 'sent');
+check('both deliveries wait to be confirmed, newest first, with the vehicle', s.sent.length === 2 && s.sent.some(x => x.vehicle === 'KL07AB1234') && s.sent.every(x => x.customer === 'Sharma' && x.orderNo === so.no), s.sent);
+const d1 = s.sent.find(x => x.vehicle), photo = 'data:image/jpeg;base64,' + Utilities.base64Encode(Utilities.newBlob('signed challan').getBytes());
+const today = dtYmd_(new Date()), yesterday = dtYmd_(dtAddDays_(new Date(), -1)), tomorrow = dtYmd_(dtAddDays_(new Date(), 1));
+let r = api('deliveries.confirm', { id: d1.id, version: d1.version, receivedBy: '', date: today }, tok.store);
+check('who took it is needed', !r.ok && /receivedBy/.test(err(r)), err(r));
+r = api('deliveries.confirm', { id: d1.id, version: d1.version, receivedBy: 'Ramesh', date: tomorrow }, tok.store);
+check('a day to come is refused', !r.ok && /up to today/.test(err(r)), err(r));
+r = api('deliveries.confirm', { id: d1.id, version: d1.version, receivedBy: 'Ramesh', date: yesterday }, tok.store);
+check('a day before it was sent is refused', !r.ok && /before it was sent/.test(err(r)), err(r));
+s = ok(api('deliveries.confirm', { id: d1.id, version: d1.version, receivedBy: 'Ramesh (stores)', date: today, files: [{ dataUrl: photo, name: 'challan.jpg' }] }, tok.store), 'confirm');
+const row = Store.get('sales.delivery', d1.id);
+check('confirmed: delivered today, received by Ramesh, the photo kept, who confirmed it', row.status === 'delivered' && dtYmd_(row.delivered_on) === today && row.received_by === 'Ramesh (stores)' && dtWkJson_(row.pod_files).length === 1);
+check('the list: one still to confirm, one delivered with its photo', s.sent.length === 1 && s.done.length === 1 && s.done[0].files.length === 1 && s.done[0].receivedBy === 'Ramesh (stores)' && s.done[0].by === 'Kumar');
+r = api('deliveries.confirm', { id: d1.id, version: row.version, receivedBy: 'X', date: today }, tok.store);
+check('it cannot be confirmed twice', !r.ok && /already delivered/i.test(err(r)), err(r));
+const f = ok(api('deliveries.podFile', { id: d1.id, fileId: s.done[0].files[0].fileId }, tok.exec), 'file');
+check('the photo opens again for sales', /^data:image\/jpeg;base64,/.test(f.dataUrl) && f.name === 'challan.jpg');
+check('a delivery without a photo can be confirmed too', ok(api('deliveries.confirm', { id: s.sent[0].id, version: s.sent[0].version, receivedBy: 'Sharma', date: today }, tok.store), 'c2').sent.length === 0);
+done();
