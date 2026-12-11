@@ -1,4 +1,4 @@
-// tools/deploy.js of the Purchase & Stores app. No system has been installed yet, so its table is empty: every system name is
+// tools/deploy.js of the Purchase & Stores app. Its table holds one system, dtstores; every other system name is
 // refused and nothing is built, pushed or deployed. The full run (build, push, redeploy, copy kept, worktree removed) is tried against
 // a stand-in clasp (DT_CLASP) with a stand-in system given by DT_SYSTEMS, which the tool honours only together with DT_CLASP.
 // Never touches Google.
@@ -16,7 +16,7 @@ const before = state();
 // the table is empty: every name is refused, the systems of the full DigiTrans too
 ['demo', 'test', 'abtec', 'pstores', 'bogus'].forEach(n => {
   const r = node([n, 'x', '--dry-run']);
-  check(n + ' is refused as an unknown system (exit 1, nothing built)', r.status === 1 && /Unknown system "/.test(r.stderr) && /no system has been added/i.test(r.stderr) && !/DRY RUN/.test(r.stdout), r.stderr + r.stdout);
+  check(n + ' is refused as an unknown system (exit 1, nothing built)', r.status === 1 && /Unknown system "/.test(r.stderr) && new RegExp('The systems are: dtstores\\.').test(r.stderr) && !/DRY RUN/.test(r.stdout), r.stderr + r.stdout);
 });
 let r = node([]);
 check('no system exits 1', r.status === 1 && /Unknown system/.test(r.stderr), r.stderr);
@@ -25,7 +25,7 @@ check('a real run is refused too', r.status === 1 && /Unknown system/.test(r.std
 const SYS = { one: { login: 'one', file: '.clasp.one.json', deployment: 'AKfycbSTUB', scriptId: '1STUBSCRIPT' } };
 r = node(['one', 'x', '--dry-run'], { DT_SYSTEMS: JSON.stringify(SYS) });
 check('DT_SYSTEMS alone (without DT_CLASP) adds no system', r.status === 1 && /Unknown system/.test(r.stderr), r.stderr);
-check('the tool holds no deployment id of the full system', !/AKfycb/.test(fs.readFileSync(DEPLOY, 'utf8')));
+check('the tool holds no deployment id of the full system', ["AKfycbwLktu7PmiPqc_5gdl0irSWmj60Zvsv0t7gHF_QTaXzi-L4o2p6G9IoTTrIb2iGZaHg", "AKfycbzzt-E3eWuNbEqTZ_ogOOB92WTlDrHOoqbKbODy7N-AKs7a5y9-YgJvUM80WRO211Hw", "AKfycbwwrX4LVSzYmN26888DgA3FGpNvuZ2_fqQ2-9zl7RCwcpn5xBko0LiVLiFq8Y1Jjmd4"].every(id => !fs.readFileSync(DEPLOY, 'utf8').includes(id)));
 
 // A full run with a stand-in clasp that records every command, and a stand-in system.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dt-deploy-'));
