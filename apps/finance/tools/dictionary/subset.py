@@ -3,7 +3,7 @@
 Run in apps/<code>/tools/dictionary:   python subset.py <version> [source/dd-3.04.json]
 
 Reads source/dd-<ver>.json (the full dictionary, as tests/sim/dictionary.json), source/app.json
-({code, name, modules, text_drop, text_keep, extra_perms, keep_perms, depends_ok}), source/extract.json ({tables: [{table, keep: [columns]}]}) and,
+({code, name, modules, text_drop, text_keep, extra_perms, keep_perms, depends_ok, grant}), source/extract.json ({tables: [{table, keep: [columns]}]}) and,
 when there, source/captions.json (the app's own captions [{key, en, hi, ml}], keys of the group app. only, added to ui_text).
 Writes src/Dictionary.gs (packed as the full system's export_gs.py writes it, plus DT_LEFT_OUT, the full dictionary's
 tables that are not kept) and tests/sim/dictionary.json. Names are never changed: every table, column, permission,
@@ -23,6 +23,7 @@ TEXT_KEEP = set(app.get('text_keep', []))   # captions kept though their group i
 EXTRA_PERMS = set(app.get('extra_perms', []))
 DEPENDS_OK = {k: set(v) for k, v in app.get('depends_ok', {}).items()}   # {module: [modules]} a kept module may name in depends_on though they are left out (Finance: X10 names C3, whose bill tables it reads)
 KEEP_PERMS = set(app.get('keep_perms', []))   # exact permission codes kept as they are though their table or module is left out (Sales: an agent is a vendor)
+GRANT = app.get('grant', {})   # {right: [role codes]} rights an app gives to roles that lack them in the full dictionary (Finance: Accounts make customers and vendors); absent = no change
 keep_cols = {t['table']: set(t['keep']) for t in extract['tables']}
 
 
@@ -94,6 +95,15 @@ out['role'] = back(h, ro)
 
 h, rp = rows('role_permission')
 rp = [r for r in rp if r['permission'] in perm_codes]
+for code, roles in GRANT.items():
+    if code not in perm_codes:
+        sys.exit('grant: ' + code + ' is not a right the app keeps')
+    bad = [x for x in roles if x not in role_codes]
+    if bad:
+        sys.exit('grant: ' + code + ': roles not in the app: ' + ','.join(bad))
+    row = [r for r in rp if r['permission'] == code][0]
+    for x in roles:
+        row[x] = 'Y'
 out['role_permission'] = back(['permission'] + [x for x in h[1:] if x in role_codes], rp)
 
 h, ua = rows('ui_action')
