@@ -127,7 +127,6 @@ var PDF_BUILD_ = {
     var tcols = intra ? [['CGST', 'cgst'], ['SGST', 'sgst']] : [['IGST', 'igst']], notes = [];
     if (b.type === 'export') notes.push(['', b.lut ? 'Supply meant for export under LUT without payment of IGST' : 'Supply meant for export with payment of IGST']);
     if (b.irn) notes.push(['E-invoice', 'IRN ' + b.irn + (b.ackNo ? '\nAck. no. ' + b.ackNo + (b.ackDate ? ' of ' + dtPdfDate_(b.ackDate) : '') : '')]);
-    if (b.fx) notes.push(['Currency', b.fx.cur + ' ' + dtPdfN_(b.fx.total) + ' at ' + b.fx.rate + ' a ' + b.fx.cur]);
     var terms = dtPdfSet_(user, 'pdf.terms_sales'); if (terms) notes.push(['Terms', terms]);
     var copies = dtSetting_(user, 'pdf.invoice_copies', 'original') === 'three' && b.type !== 'bill_of_supply' ? ['Original for recipient', 'Duplicate for transporter', 'Triplicate for supplier'] : ['Original for recipient'];
     return { row: inv, title: title, no: b.no, date: b.date, seller: seller, partyId: inv.customer_party_id, copies: copies,

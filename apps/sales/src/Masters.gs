@@ -674,7 +674,7 @@ function apiItemSave_(p, user) {
     var cat = p.item_category_id || (before0 && before0.item_category_id) || (Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && c.name === (service ? 'Services' : 'General goods'); })[0] || {}).id;
     if (!cat) throw new DtError('invalid', 'invalid', [{ field: 'item_category_id', message: 'Pick a category' }]);
     var ch = { name: String(p.name).trim(), description: p.description || '', kind: service ? 'service' : 'goods', item_type: itemType,
-      item_category_id: cat, base_uom: p.base_uom, barcode: p.barcode === undefined && before0 ? (before0.barcode || '') : String(p.barcode || '').trim(), reorder_level: p.reorder_level || '', status: p.status || 'active',   // Drop 19.14: kept when not sent
+      item_category_id: cat, base_uom: p.base_uom, barcode: p.barcode === undefined && before0 ? (before0.barcode || '') : String(p.barcode || '').trim(), reorder_level: p.reorder_level === undefined && before0 ? (before0.reorder_level || '') : (p.reorder_level || ''), status: p.status || 'active',   // Drop 19.14: kept when not sent; Sales app: the item form has no reorder level, so a save keeps it
       is_sold: true, is_purchased: true, is_stocked: !service && user.modules.X1 !== false };
     ch.other_barcodes = bMore.join(',');   // Drop 19.14
     var before = p.id ? Store.get('mdm.item', p.id) : null;
