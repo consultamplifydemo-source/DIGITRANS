@@ -1618,7 +1618,7 @@ PAGES.partyForm = function () {
   html += '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' +
     (isNew ? (can.create ? '<button class="btn grow" onclick="saveParty()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '')
       : (!ro || !cro || can.vendorAccounts ? '<button class="btn grow" onclick="saveParty()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '')) + '</div>' +
-    (!isNew && can.party ? archButton('mdm.party', x.id, x.archiveWhy || '')   /* the server's own reason: Set the vendor status to inactive first */ : '') + '</main>';
+    (!isNew && can.party ? archButton('mdm.party', x.id, x.archiveWhy || '') : '') + '</main>';
   $('#app').innerHTML = html;
   S.pfDocs = S.pfDocs || {};
   if (isNew) drawPartyDocs(); else if (!S.pdocs || S.pdocsFor !== x.id) { S.pdocsFor = x.id; S.pdocs = null; loadPartyDocs(); } else drawPartyDocs();
@@ -2108,8 +2108,6 @@ function saveRequest(submit, confirmDup, extra) {
   var r = S.rq.request || {}, urg = $('#rq_urg .on');
   call('requests.save', Object.assign({ id: r.id || null, version: r.version, source: $('#rq_prod').checked ? 'production_store' : 'department', needed_by: v('rq_need'), reason: v('rq_reason'), urgency: urg ? urg.getAttribute('data-v') : 'routine',
     lines: S.rqLines, submit: submit, confirmDuplicate: !!confirmDup }, extra || {}), function (d) {
-    if (d.budgetCheck && !d.budgetCheck.asked) { budAsk(d.budgetCheck, function (x) { saveRequest(submit, true, x); }); return; }
-    if (d.budgetCheck) { S.rq = d; budAsk(d.budgetCheck); S.stack.pop(); go('requestForm'); return; }
     if (d.duplicates) {
       if (confirm(T('msg.duplicate', 'Already asked for or on order:') + '\n\n' + d.duplicates.map(function (x) { return x.item + ' · ' + x.doc + ' · ' + x.by + ' · ' + x.qty; }).join('\n') + '\n\n' + T('msg.send_anyway', 'Send your request anyway?'))) saveRequest(submit, true);
       return;
@@ -2978,7 +2976,6 @@ function poAmendForm() {
 function poAmend(extra) {
   var o = S.po.order;
   call('po.amend', Object.assign({ id: o.id, version: o.version, reason: v('a_why'), expected_date: v('a_exp'), lines: o.lines.map(function (l, i) { return { id: l.id, qty: v('aq' + i), rate: v('ar' + i), delivery_date: v('ad' + i) }; }) }, extra || {}), function (d) {
-    if (d.budgetCheck && !d.result) { budAsk(d.budgetCheck, function (x) { poAmend(x); }); return; }   // Drop 19.86: over the budget
     S.po = d; PAGES.poView(); toast(d.result.status === 'applied' ? T('msg.saved', 'Saved') : I('waiting').caption + ': ' + (d.result.approvers || []).join(', '), 'edit_note');
   });
 }
@@ -6697,28 +6694,9 @@ function pstAgeingHtml() {
 
 /* ---------------------------------------------------------------- Drop 10.5: GST returns */
 function gsT(k, d) { return T('gst.' + k, d); }
-function budT(k, d) { return T('bud.' + k, d); }
-/** Spending over the budget: what it goes over, and go ahead or ask. resend(extra) sends the document again. */
-function budAsk(c, resend) {
-  if (c.asked) { toast(budT('asked_note', 'Asked. Send it again when it is allowed.'), 'hourglass_top'); return; }
-  S.budResend = resend; S.budNeed = !!c.needReason || (!c.canGo && c.canAsk);
-  openModal(budT('over_title', 'Over the budget'), 'savings', '<b>' + esc(budT('over_q', 'This goes over the budget:')) + '</b>' + c.problems.map(function (p) {
-    return '<div class="card list"><b>' + esc(p.ledger) + '</b><span class="muted">' + esc(p.budget) + '</span>' + kv(budT('budget', 'Budget'), money(p.budgeted)) + kv(budT('used', 'Used and on order'), money(p.used)) + kv(budT('this', 'This one'), money(p.now)) + kv(budT('over_by', 'Over by'), '<span style="color:#B42318">' + money(p.over) + '</span>') + '</div>';
-  }).join('') + (c.waiting ? '<div class="banner">' + ms('hourglass_top') + '<span>' + esc(budT('waiting', 'Waiting for it to be allowed.')) + '</span></div>' : '') +
-    (c.canGo || c.canAsk ? fld('bud_why', budT('why', 'Why is it needed?') + (S.budNeed ? ' *' : ''), '', '', 'budget_reason') : '') +
-    '<div class="row wrap"><button class="btn ghost grow" onclick="closeModal()">' + ms('arrow_back') + esc(I('cancel').caption) + '</button>' +
-    (c.canGo ? '<button class="btn grow" onclick="budResend(false)">' + ms('done') + esc(budT('go_ahead', 'Go ahead')) + '</button>' : '') +
-    (c.canAsk ? '<button class="btn grow" onclick="budResend(true)">' + ms('front_hand') + esc(budT('ask_allow', 'Ask for it to be allowed')) + '</button>' : '') + '</div>');
-}
-function budResend(ask) {
-  var w = v('bud_why').trim();
-  if (S.budNeed && !w) { var f = $('#bud_why'); f.setAttribute('aria-invalid', 'true'); f.focus(); toast(budT('why', 'Why is it needed?'), 'savings'); return; }
-  closeModal(); S.budResend(ask ? { budget_ask: true, budget_reason: w } : { budget_ok: true, budget_reason: w });
-}
-/** After an order was saved or sent: the check, or where it stands. */
+/** After an order was saved or sent: where it stands (budgets, and their over-budget check, are not in this app). */
 function budPo(d) {
-  if (d.budgetCheck) budAsk(d.budgetCheck, function (x) { call('po.submit', Object.assign({ id: S.po.order.id }, x), function (y) { S.po = y; PAGES.poView(); budPo(y); }); });
-  else toast(d.result ? stText(d.result.status) + (d.result.approvers ? ': ' + d.result.approvers.join(', ') : '') : T('msg.saved', 'Saved'), 'shopping_bag');
+  toast(d.result ? stText(d.result.status) + (d.result.approvers ? ': ' + d.result.approvers.join(', ') : '') : T('msg.saved', 'Saved'), 'shopping_bag');
 }
 
 /* ---------------------------------------------------------------- Drop 11.4: foreign currency */

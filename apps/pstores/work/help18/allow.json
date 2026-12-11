@@ -72,7 +72,7 @@
   "partyForm:field.salesperson": "asked once there is more than one price list",
   "partyForm:field.status": "asked once the customer is saved",
   "partyForm:field.min_shelf_life_pct": "asked when batches and expiry are switched on",
-  "partyForm:msg.arch_party_active": "the archive banner or button (Archive topic)",
+  "partyForm:action.save": "Save on a new party, for people who may add parties (the Start step)",
   "partyForm:action.restore": "the archive banner or button (Archive topic)",
   "partyForm:action.retrieve": "shown on documents with a file, to people who may open party files",
   "partyForm:dx.label": "asked for documents of the kind Other",

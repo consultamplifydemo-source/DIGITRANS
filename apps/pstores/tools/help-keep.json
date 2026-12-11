@@ -17,5 +17,70 @@
     "statements": [
       "Micro and small suppliers paid late (MSME)"
     ]
+  },
+  "drop": {
+    "about": "Help on features this app has left out, which the rules cannot see (no screen key names them): cut here, translations by place.",
+    "steps": {
+      "serials": [
+        "Deliver"
+      ],
+      "picks": [
+        "Packing"
+      ],
+      "company": [
+        "Exports"
+      ]
+    },
+    "ifs": {
+      "request": [
+        "It says it is over the budget"
+      ],
+      "buy": [
+        "It says it is over the budget",
+        "An amendment that goes over the budget"
+      ],
+      "serials": [
+        "Where the serial numbers are printed"
+      ],
+      "send_docs": [
+        "An order confirmation or a proforma?"
+      ],
+      "company": [
+        "Exports under a Letter of Undertaking"
+      ],
+      "switches": [
+        "What each product shows",
+        "Why you cannot change the parts",
+        "Records of a part that is switched off"
+      ],
+      "batches": [
+        "A customer needs fresh goods"
+      ],
+      "party": [
+        "What each status means: Customer"
+      ]
+    },
+    "howto": [
+      "h_statement"
+    ],
+    "terms": [
+      "credit_limit",
+      "receivables",
+      "credit_note",
+      "budget",
+      "lut",
+      "mrp_plan",
+      "exchange_rate"
+    ],
+    "nodes": {
+      "party": [
+        "e",
+        "f",
+        "f2"
+      ],
+      "batches": [
+        "h3"
+      ]
+    }
   }
 }

@@ -1,6 +1,10 @@
 {
  "offscreen:modules.switch": "one module at a time for scripts and tests; it calls the same code as modules.apply, which the Modules screen uses",
+ "offscreen:po.submit": "Purchase & Stores app: the page called it only to send an order again after the over-budget pop-up, and budgets are not in this app; orders are sent with po.save (submit)",
  "offscreen:tds.preview": "Purchase & Stores app: no screen asks for the TDS preview (in the full system the page named it only by the word preview); the supplier bill works TDS out as it is saved",
+ "setting:pdf.show_bank": "Purchase & Stores app: it prints our bank on orders, proforma and tax invoices to customers, which this app does not make (its Help went with the proforma what-if of send_docs); a purchase order never carries it",
+ "setting:sampling.blind": "Purchase & Stores app: the lab topic says the lab sees coded samples only; the label's word Hide was matched only in a what-if on products and parts, which this app does not have",
+ "setting:reminders.enabled": "Purchase & Stores app: the morning reminder of bills to pay is said in the jobs Help; the label also names overdue customers, the Sales app's part, whose wording is gone from this Help",
  "setting:quick.no_approver_levels": "Purchase & Stores app: the behaviour is the quick_buy what-if No approver needed at your level; the setting's own label was said only in topics of other departments",
  "setting:purchase.self_approve_levels": "Purchase & Stores app: the buy topic says who approves a purchase order and that nobody approves their own; the label was said only in topics of other departments",
  "setting:purchase.document_alert_days": "Purchase & Stores app: the vendors topic explains documents that expire and the warning before; the label was said only in topics of other departments",

@@ -1,0 +1,9 @@
+{
+ "about": "Phrases tests/sim/helpwords.js lets through in this app's Help, each with why it is right here. A string reason allows it anywhere; {why, in} only where the place matches the regular expression in.",
+ "request for quotation": "An RFQ asks vendors to quote: purchase, not a sales quotation",
+ "requests for quotation": "The RFQ screen's own name: purchase, not a sales quotation",
+ "rfq quotation": { "why": "Search words of the RFQ topic", "in": "^topic rfq words$" },
+ "delivery challan": { "why": "Goods sent to a job worker or to another branch go with a delivery challan (rule 55); no sale is involved", "in": "^(topic jobwork|topic transfers|flow warehouse box f4|term delivery_challan)" },
+ "within budget": { "why": "An example of an approver's note in the History what-if, not the budgets feature", "in": "^topic screens what-if" },
+ "goods are delivered": { "why": "Place of supply for GST is where goods are delivered, including to us by a supplier", "in": "^term place_of_supply$" }
+}
