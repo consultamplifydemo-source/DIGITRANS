@@ -1,0 +1,8 @@
+{
+  "name": "digitrans-finance",
+  "private": true,
+  "description": "DigiTrans Finance app",
+  "scripts": {
+    "test": "node tests/sim/finance.js && node tests/sim/leftout.js && node tests/sim/loadorder.js"
+  }
+}
