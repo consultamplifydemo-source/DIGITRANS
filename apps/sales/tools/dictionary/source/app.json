@@ -98,7 +98,22 @@
   "wp",
   "wst"
  ],
- "text_keep": [],
+ "text_keep": [
+  "sc.attr_add",
+  "sc.attr_choices",
+  "sc.attr_from",
+  "sc.attr_kind",
+  "sc.attr_label",
+  "sc.attr_remove",
+  "sc.attr_required",
+  "sc.attr_set",
+  "sc.attr_title",
+  "sc.attr_unit",
+  "sc.set_chem",
+  "sc.set_food",
+  "sc.set_hardware",
+  "sc.set_pharma"
+ ],
  "exclude": [
   "purchase.stock_count",
   "purchase.stock_count_line",

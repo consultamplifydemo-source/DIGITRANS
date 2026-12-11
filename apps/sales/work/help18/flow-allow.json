@@ -1,0 +1,9 @@
+{
+ "verb:fin.receipt:cancel": "the right is in the dictionary but no screen or action uses it (receipts are reversed through Cheques returned)",
+ "verb:sales.delivery:cancel": "the right is in the dictionary but no action uses it (a delivery is undone by a credit note and returned goods)",
+ "offscreen:modules.switch": "one module at a time for scripts and tests; it calls the same code as modules.apply, which the Modules screen uses",
+ "offscreen:parties.unverified": "the parties waiting to be verified, as a list of their own; the Verify screen takes them from verify.list, which calls the same code",
+ "doc:fin.payment": "Sales app: a payment is made only by Commission's Record the payment and by Refunds; no screen here lists or acts on payments by their status (Pay vendors is in the Finance app)",
+ "doc:mdm.vendor": "Sales app: a vendor is kept only as a commission agent, its status picked on the party form; the vendor lifecycle with its steps is in the Purchase & Stores app",
+ "setting:tds.enabled": "hidden from Settings in the Sales app (SETTING_HIDDEN_ in Admin.gs): it only showed an agent's TDS fields, which this app does not have"
+}

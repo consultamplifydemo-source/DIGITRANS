@@ -1,0 +1,21 @@
+{
+ "fin.open_item": "statements",
+ "fin.receipt": "collect",
+ "mdm.customer": "party",
+ "mdm.party": "party",
+ "ops.listing": "properties",
+ "ops.member": "members",
+ "ops.online_order": "online",
+ "ops.property": "properties",
+ "sales.commission_run": "commission",
+ "sales.contract": "contracts2",
+ "sales.credit_note": "credit_notes",
+ "sales.crm_activity": "leads",
+ "sales.delivery": "deliver",
+ "sales.invoice": "bill",
+ "sales.quotation": "quotes",
+ "sales.return_disposition": "dispose",
+ "sales.sales_order": "order",
+ "wf.approval_request": "approve",
+ "purchase.inventory_adjustment": "add_stock"
+}

@@ -1,0 +1,1169 @@
+[
+ {
+  "about": "The Sales app's own Help edits, applied by tools/apps/helpcut.js after its cuts and the drop lists of help-keep.json (see helpcut's header). Each entry: the file, the text as the cuts leave it (find), the text here (replace), and why. Wording that describes what this app does not have (buying, batches and serial numbers, other currencies, products and parts, project billing, HR), and boxes added to the setup and everyday-work flowcharts so every topic is in one."
+ },
+ {
+  "why": "Home has no Complete your profile banner here (no employee records)",
+  "file": "HelpData.gs",
+  "find": "'Banners at the top of Home tell you what needs you: Waiting for you (approvals), Stock alerts, Notices and Complete your profile. Tap a banner to go straight there.'",
+  "replace": "'Banners at the top of Home tell you what needs you: Waiting for you (approvals), Stock alerts and Notices. Tap a banner to go straight there.'"
+ },
+ {
+  "why": "Home has no Complete your profile banner here (no employee records)",
+  "file": "HelpHi.gs",
+  "find": "'होम के ऊपर के बैनर बताते हैं कि किसमें आपकी ज़रूरत है: आपकी मंज़ूरी बाकी, स्टॉक चेतावनी, सूचनाएँ और अपनी प्रोफ़ाइल पूरी करें। बैनर पर टैप करके सीधे वहाँ जाएँ।'",
+  "replace": "'होम के ऊपर के बैनर बताते हैं कि किसमें आपकी ज़रूरत है: आपकी मंज़ूरी बाकी, स्टॉक चेतावनी और सूचनाएँ। बैनर पर टैप करके सीधे वहाँ जाएँ।'"
+ },
+ {
+  "why": "Home has no Complete your profile banner here (no employee records)",
+  "file": "HelpMl.gs",
+  "find": "'ഹോമിന് മുകളിലെ ബാനറുകൾ നിങ്ങളെ ആവശ്യമുള്ളവ കാണിക്കുന്നു: നിങ്ങളുടെ അംഗീകാരം കാത്തിരിക്കുന്നവ, സ്റ്റോക്ക് മുന്നറിയിപ്പുകൾ, അറിയിപ്പുകൾ, നിങ്ങളുടെ പ്രൊഫൈൽ പൂർത്തിയാക്കുക. ബാനറിൽ തൊട്ട് നേരെ അവിടേക്ക് പോകുക.'",
+  "replace": "'ഹോമിന് മുകളിലെ ബാനറുകൾ നിങ്ങളെ ആവശ്യമുള്ളവ കാണിക്കുന്നു: നിങ്ങളുടെ അംഗീകാരം കാത്തിരിക്കുന്നവ, സ്റ്റോക്ക് മുന്നറിയിപ്പുകൾ, അറിയിപ്പുകൾ. ബാനറിൽ തൊട്ട് നേരെ അവിടേക്ക് പോകുക.'"
+ },
+ {
+  "why": "Only what this app sends to Approvals (no purchase requests, orders or positions)",
+  "file": "HelpData.gs",
+  "find": "'Discounts above a limit, prices below the floor, credit releases, requests and purchase orders above an amount, order amendments, requests to cancel a sent purchase order, emergency purchases recorded afterwards, stock count corrections, scrap, document waivers for parties, and new positions.'",
+  "replace": "'Discounts above a limit, prices below the floor, credit releases, stock added above the set value, scrap of returned goods above the set value, document waivers and expired documents of parties, and commission months.'"
+ },
+ {
+  "why": "Only what this app sends to Approvals (no purchase requests, orders or positions)",
+  "file": "HelpHi.gs",
+  "find": "'सीमा से ज़्यादा छूट, न्यूनतम से कम दाम, उधार रोक हटाना, एक रकम से ऊपर की माँगें और खरीद ऑर्डर, ऑर्डर में बदलाव, बाद में दर्ज आपात खरीद, स्टॉक गिनती के सुधार, कबाड़, पार्टी के दस्तावेज़ों की छूट, और नए पद।'",
+  "replace": "'सीमा से ज़्यादा छूट, न्यूनतम से कम दाम, उधार रोक हटाना, तय मूल्य से ऊपर जोड़ा गया स्टॉक, तय मूल्य से ऊपर लौटे माल का कबाड़, पार्टियों के दस्तावेज़ों की छूट और समाप्त दस्तावेज़, और कमीशन के महीने।'"
+ },
+ {
+  "why": "Only what this app sends to Approvals (no purchase requests, orders or positions)",
+  "file": "HelpMl.gs",
+  "find": "'പരിധിക്ക് മുകളിലുള്ള ഇളവുകൾ, കുറഞ്ഞ വിലയിലും താഴെയുള്ള വിലകൾ, കടത്തടസ്സം നീക്കൽ, ഒരു തുകയ്ക്ക് മുകളിലുള്ള ആവശ്യങ്ങളും വാങ്ങൽ ഓർഡറുകളും, ഓർഡർ ഭേദഗതികൾ, പിന്നീട് രേഖപ്പെടുത്തിയ അടിയന്തര വാങ്ങലുകൾ, സ്റ്റോക്ക് എണ്ണൽ തിരുത്തലുകൾ, ആക്രി, പാർട്ടികളുടെ രേഖാ ഇളവുകൾ, പുതിയ തസ്തികകൾ.'",
+  "replace": "'പരിധിക്ക് മുകളിലുള്ള ഇളവുകൾ, കുറഞ്ഞ വിലയിലും താഴെയുള്ള വിലകൾ, കടത്തടസ്സം നീക്കൽ, നിശ്ചിത മൂല്യത്തിന് മുകളിൽ ചേർത്ത സ്റ്റോക്ക്, നിശ്ചിത മൂല്യത്തിന് മുകളിലുള്ള തിരിച്ചുവന്ന സാധനങ്ങളുടെ ആക്രി, പാർട്ടികളുടെ രേഖാ ഇളവുകളും കാലാവധി കഴിഞ്ഞ രേഖകളും, കമ്മീഷൻ മാസങ്ങൾ.'"
+ },
+ {
+  "why": "commission.who is not offered here: a sale always belongs to who made the order",
+  "file": "HelpData.gs",
+  "find": "'A sale belongs to who made the order, or to the customer\\'s salesperson: Settings, Sales.'",
+  "replace": "'A sale belongs to the person who made the order.'"
+ },
+ {
+  "why": "commission.who is not offered here: a sale always belongs to who made the order",
+  "file": "HelpHi.gs",
+  "find": "'बिक्री ऑर्डर बनाने वाले की, या ग्राहक के विक्रेता की: सेटिंग्स, बिक्री।'",
+  "replace": "'बिक्री उस व्यक्ति की होती है जिसने ऑर्डर बनाया।'"
+ },
+ {
+  "why": "commission.who is not offered here: a sale always belongs to who made the order",
+  "file": "HelpMl.gs",
+  "find": "'വിൽപ്പന ഓർഡർ ഉണ്ടാക്കിയ ആളുടേത്, അല്ലെങ്കിൽ ഉപഭോക്താവിന്റെ വിൽപ്പനക്കാരന്റേത്: ക്രമീകരണങ്ങൾ, വിൽപ്പന.'",
+  "replace": "'വിൽപ്പന ഓർഡർ ഉണ്ടാക്കിയ ആളുടേതാണ്.'"
+ },
+ {
+  "why": "Sales count for who made the order (no salesperson setting here)",
+  "file": "HelpData.gs",
+  "find": "'The sales manager taps Set the targets on Orders and enters each person\\'s target for this month or the next ones; 0 takes one off, and a month that is over keeps its targets. Each person then sees My sales this month on Orders: what they billed before tax, less credit notes, against their target. Sales count for the person the commission setting names (who made the order, or its salesperson).'",
+  "replace": "'The sales manager taps Set the targets on Orders and enters each person\\'s target for this month or the next ones; 0 takes one off, and a month that is over keeps its targets. Each person then sees My sales this month on Orders: what they billed before tax, less credit notes, against their target. A sale counts for the person who made the order.'"
+ },
+ {
+  "why": "Sales count for who made the order (no salesperson setting here)",
+  "file": "HelpHi.gs",
+  "find": "'बिक्री प्रबंधक ऑर्डर पर लक्ष्य तय करें दबाकर इस महीने या आगे के महीनों के लिए हर व्यक्ति का लक्ष्य भरते हैं; 0 लक्ष्य हटाता है, और बीते महीने के लक्ष्य वैसे ही रहते हैं। फिर हर व्यक्ति ऑर्डर पर इस महीने मेरी बिक्री देखता है: टैक्स से पहले, क्रेडिट नोट घटाकर, जितना बिल किया, लक्ष्य के सामने। बिक्री उस व्यक्ति की गिनी जाती है जिसे कमीशन की सेटिंग बताती है (ऑर्डर बनाने वाला, या उसका सेल्सपर्सन)।'",
+  "replace": "'बिक्री प्रबंधक ऑर्डर पर लक्ष्य तय करें दबाकर इस महीने या आगे के महीनों के लिए हर व्यक्ति का लक्ष्य भरते हैं; 0 लक्ष्य हटाता है, और बीते महीने के लक्ष्य वैसे ही रहते हैं। फिर हर व्यक्ति ऑर्डर पर इस महीने मेरी बिक्री देखता है: टैक्स से पहले, क्रेडिट नोट घटाकर, जितना बिल किया, लक्ष्य के सामने। बिक्री ऑर्डर बनाने वाले व्यक्ति की गिनी जाती है।'"
+ },
+ {
+  "why": "Sales count for who made the order (no salesperson setting here)",
+  "file": "HelpMl.gs",
+  "find": "'സെയിൽസ് മാനേജർ ഓർഡറുകളിൽ ലക്ഷ്യങ്ങൾ നിശ്ചയിക്കുക അമർത്തി ഈ മാസത്തേക്കോ വരും മാസങ്ങളിലേക്കോ ഓരോരുത്തരുടെയും ലക്ഷ്യം നൽകും; 0 ലക്ഷ്യം മാറ്റും, കഴിഞ്ഞ മാസത്തെ ലക്ഷ്യങ്ങൾ അതുപോലെ നിൽക്കും. പിന്നെ ഓരോരുത്തരും ഓർഡറുകളിൽ ഈ മാസം എന്റെ വിൽപന കാണും: നികുതിക്ക് മുമ്പ്, ക്രെഡിറ്റ് നോട്ടുകൾ കുറച്ച്, ബിൽ ചെയ്തത്, ലക്ഷ്യത്തിനെതിരെ. കമ്മീഷൻ ക്രമീകരണം പറയുന്നയാളുടെ വിൽപനയായാണ് കണക്കാക്കുന്നത് (ഓർഡർ ഉണ്ടാക്കിയയാൾ, അല്ലെങ്കിൽ അതിന്റെ സെയിൽസ്പേഴ്സൺ).'",
+  "replace": "'സെയിൽസ് മാനേജർ ഓർഡറുകളിൽ ലക്ഷ്യങ്ങൾ നിശ്ചയിക്കുക അമർത്തി ഈ മാസത്തേക്കോ വരും മാസങ്ങളിലേക്കോ ഓരോരുത്തരുടെയും ലക്ഷ്യം നൽകും; 0 ലക്ഷ്യം മാറ്റും, കഴിഞ്ഞ മാസത്തെ ലക്ഷ്യങ്ങൾ അതുപോലെ നിൽക്കും. പിന്നെ ഓരോരുത്തരും ഓർഡറുകളിൽ ഈ മാസം എന്റെ വിൽപന കാണും: നികുതിക്ക് മുമ്പ്, ക്രെഡിറ്റ് നോട്ടുകൾ കുറച്ച്, ബിൽ ചെയ്തത്, ലക്ഷ്യത്തിനെതിരെ. വിൽപന ഓർഡർ ഉണ്ടാക്കിയ ആളുടേതായി കണക്കാക്കും.'"
+ },
+ {
+  "why": "No Ask to buy here: the store tells Purchase",
+  "file": "HelpData.gs",
+  "find": "'Send what is there. The rest stays due on the order, and the store can ask to buy the shortage.'",
+  "replace": "'Send what is there. The rest stays due on the order; tell Purchase if more is needed.'"
+ },
+ {
+  "why": "No Ask to buy here: the store tells Purchase",
+  "file": "HelpHi.gs",
+  "find": "'जितना है उतना भेजें। बाकी ऑर्डर पर बकाया रहता है, और स्टोर कमी की खरीद माँग सकता है।'",
+  "replace": "'जितना है उतना भेजें। बाकी ऑर्डर पर बकाया रहता है; और चाहिए तो खरीद विभाग को बताएँ।'"
+ },
+ {
+  "why": "No Ask to buy here: the store tells Purchase",
+  "file": "HelpMl.gs",
+  "find": "'ഉള്ളത് അയയ്ക്കുക. ബാക്കി ഓർഡറിൽ കുടിശ്ശികയായി നിൽക്കും, കുറവിനായി സ്റ്റോറിന് വാങ്ങാൻ ആവശ്യപ്പെടാം.'",
+  "replace": "'ഉള്ളത് അയയ്ക്കുക. ബാക്കി ഓർഡറിൽ കുടിശ്ശികയായി നിൽക്കും; കൂടുതൽ വേണമെങ്കിൽ പർച്ചേസിനെ അറിയിക്കുക.'"
+ },
+ {
+  "why": "Bank accounts are on the Company page here; bills are in rupees",
+  "file": "HelpData.gs",
+  "find": "'When the bank account printed on bills has a UPI id (Chart of accounts › Bank and cash accounts), a bill with money still due shows Scan to pay by UPI: a QR code for what is due, to that UPI id, with the bill number in the note. The customer scans it with any UPI app. The QR is on the bill screen and its print; it goes once the bill is paid, and bills in another currency have none. The payment is still recorded under Collect.'",
+  "replace": "'When the bank account printed on bills has a UPI id (Company › Bank and cash accounts), a bill with money still due shows Scan to pay by UPI: a QR code for what is due, to that UPI id, with the bill number in the note. The customer scans it with any UPI app. The QR is on the bill screen and its print; it goes once the bill is paid. The payment is still recorded under Collect.'"
+ },
+ {
+  "why": "Bank accounts are on the Company page here; bills are in rupees",
+  "file": "HelpHi.gs",
+  "find": "'जब बिल पर छपने वाले बैंक खाते में UPI आईडी हो (खातों का चार्ट › बैंक और नकद खाते), तो जिस बिल पर पैसा बाकी है उस पर UPI से भुगतान के लिए स्कैन करें दिखता है: बाकी राशि का, उस UPI आईडी पर, नोट में बिल नंबर के साथ एक QR कोड। ग्राहक किसी भी UPI ऐप से स्कैन करता है। QR बिल की स्क्रीन और उसके प्रिंट पर है; बिल चुकने पर हट जाता है, और दूसरी मुद्रा के बिलों पर नहीं होता। भुगतान फिर भी वसूली में दर्ज किया जाता है।'",
+  "replace": "'जब बिल पर छपने वाले बैंक खाते में UPI आईडी हो (कंपनी › बैंक और नकद खाते), तो जिस बिल पर पैसा बाकी है उस पर UPI से भुगतान के लिए स्कैन करें दिखता है: बाकी राशि का, उस UPI आईडी पर, नोट में बिल नंबर के साथ एक QR कोड। ग्राहक किसी भी UPI ऐप से स्कैन करता है। QR बिल की स्क्रीन और उसके प्रिंट पर है; बिल चुकने पर हट जाता है। भुगतान फिर भी वसूली में दर्ज किया जाता है।'"
+ },
+ {
+  "why": "Bank accounts are on the Company page here; bills are in rupees",
+  "file": "HelpMl.gs",
+  "find": "'ബില്ലുകളിൽ അച്ചടിക്കുന്ന ബാങ്ക് അക്കൗണ്ടിന് UPI ഐഡി ഉണ്ടെങ്കിൽ (അക്കൗണ്ടുകളുടെ ചാർട്ട് › ബാങ്ക്, പണ അക്കൗണ്ടുകൾ), ഇനിയും പണം ബാക്കിയുള്ള ബില്ലിൽ UPI വഴി പണമടയ്ക്കാൻ സ്കാൻ ചെയ്യുക കാണാം: ബാക്കി തുകയ്ക്ക്, ആ UPI ഐഡിയിലേക്ക്, കുറിപ്പിൽ ബിൽ നമ്പറോടെ ഒരു QR കോഡ്. ഉപഭോക്താവ് ഏത് UPI ആപ്പ് കൊണ്ടും സ്കാൻ ചെയ്യും. QR ബില്ലിന്റെ സ്ക്രീനിലും പ്രിന്റിലുമുണ്ട്; ബിൽ അടച്ചാൽ പോകും, മറ്റ് കറൻസിയിലുള്ള ബില്ലുകളിൽ ഇല്ല. പണം എന്നിട്ടും കളക്റ്റിൽ രേഖപ്പെടുത്തണം.'",
+  "replace": "'ബില്ലുകളിൽ അച്ചടിക്കുന്ന ബാങ്ക് അക്കൗണ്ടിന് UPI ഐഡി ഉണ്ടെങ്കിൽ (കമ്പനി › ബാങ്ക്, പണ അക്കൗണ്ടുകൾ), ഇനിയും പണം ബാക്കിയുള്ള ബില്ലിൽ UPI വഴി പണമടയ്ക്കാൻ സ്കാൻ ചെയ്യുക കാണാം: ബാക്കി തുകയ്ക്ക്, ആ UPI ഐഡിയിലേക്ക്, കുറിപ്പിൽ ബിൽ നമ്പറോടെ ഒരു QR കോഡ്. ഉപഭോക്താവ് ഏത് UPI ആപ്പ് കൊണ്ടും സ്കാൻ ചെയ്യും. QR ബില്ലിന്റെ സ്ക്രീനിലും പ്രിന്റിലുമുണ്ട്; ബിൽ അടച്ചാൽ പോകും. പണം എന്നിട്ടും കളക്റ്റിൽ രേഖപ്പെടുത്തണം.'"
+ },
+ {
+  "why": "Bills are in rupees here",
+  "file": "HelpData.gs",
+  "find": "'A bill with money still due shows Remind on WhatsApp when the customer has a mobile number. It opens WhatsApp with a message naming the bill, its date, what is due and by when, and the UPI link to pay when the bill has one. Check it and send it from WhatsApp. Bills in another currency do not show it.'",
+  "replace": "'A bill with money still due shows Remind on WhatsApp when the customer has a mobile number. It opens WhatsApp with a message naming the bill, its date, what is due and by when, and the UPI link to pay when the bill has one. Check it and send it from WhatsApp.'"
+ },
+ {
+  "why": "Bills are in rupees here",
+  "file": "HelpHi.gs",
+  "find": "'जिस बिल पर पैसा बाकी है, ग्राहक का मोबाइल नंबर होने पर उस पर WhatsApp पर याद दिलाएँ दिखता है। यह WhatsApp में संदेश खोलता है जिसमें बिल, उसकी तारीख, कितना बाकी है और कब तक, और बिल पर हो तो भुगतान का UPI लिंक होता है। जाँचें और WhatsApp से भेजें। दूसरी मुद्रा के बिलों पर यह नहीं दिखता।'",
+  "replace": "'जिस बिल पर पैसा बाकी है, ग्राहक का मोबाइल नंबर होने पर उस पर WhatsApp पर याद दिलाएँ दिखता है। यह WhatsApp में संदेश खोलता है जिसमें बिल, उसकी तारीख, कितना बाकी है और कब तक, और बिल पर हो तो भुगतान का UPI लिंक होता है। जाँचें और WhatsApp से भेजें।'"
+ },
+ {
+  "why": "Bills are in rupees here",
+  "file": "HelpMl.gs",
+  "find": "'ഇനിയും പണം ബാക്കിയുള്ള ബില്ലിൽ, ഉപഭോക്താവിന് മൊബൈൽ നമ്പറുണ്ടെങ്കിൽ WhatsApp-ൽ ഓർമ്മിപ്പിക്കുക കാണാം. ബിൽ, തീയതി, ബാക്കി തുക, എന്ന് വരെ എന്നിവയും ബില്ലിലുണ്ടെങ്കിൽ പണമടയ്ക്കാനുള്ള UPI ലിങ്കും ഉള്ള സന്ദേശവുമായി അത് WhatsApp തുറക്കും. പരിശോധിച്ച് WhatsApp-ൽ നിന്ന് അയയ്ക്കുക. മറ്റ് കറൻസിയിലുള്ള ബില്ലുകളിൽ ഇത് കാണില്ല.'",
+  "replace": "'ഇനിയും പണം ബാക്കിയുള്ള ബില്ലിൽ, ഉപഭോക്താവിന് മൊബൈൽ നമ്പറുണ്ടെങ്കിൽ WhatsApp-ൽ ഓർമ്മിപ്പിക്കുക കാണാം. ബിൽ, തീയതി, ബാക്കി തുക, എന്ന് വരെ എന്നിവയും ബില്ലിലുണ്ടെങ്കിൽ പണമടയ്ക്കാനുള്ള UPI ലിങ്കും ഉള്ള സന്ദേശവുമായി അത് WhatsApp തുറക്കും. പരിശോധിച്ച് WhatsApp-ൽ നിന്ന് അയയ്ക്കുക.'"
+ },
+ {
+  "why": "No batches here, and the scanned code goes in the search as read",
+  "file": "HelpData.gs",
+  "find": "'Tap Scan on the Stock list and photograph the item\\'s label or bar code (or a batch label): the item\\'s name goes in the search and its stock is listed. A hand-held scanner types the code for you.'",
+  "replace": "'Tap Scan on the Stock list and photograph the item\\'s bar code: the code goes in the search and the item\\'s stock is listed. A hand-held scanner types the code for you.'"
+ },
+ {
+  "why": "No batches here, and the scanned code goes in the search as read",
+  "file": "HelpHi.gs",
+  "find": "'स्टॉक सूची पर स्कैन दबाएँ और सामान के लेबल या बारकोड (या बैच लेबल) की फ़ोटो लें: सामान का नाम खोज में आ जाता है और उसका स्टॉक दिखता है। हैंड-हेल्ड स्कैनर कोड आपके लिए टाइप करता है।'",
+  "replace": "'स्टॉक सूची पर स्कैन दबाएँ और सामान के बारकोड की फ़ोटो लें: कोड खोज में आ जाता है और सामान का स्टॉक दिखता है। हैंड-हेल्ड स्कैनर कोड आपके लिए टाइप करता है।'"
+ },
+ {
+  "why": "No batches here, and the scanned code goes in the search as read",
+  "file": "HelpMl.gs",
+  "find": "'സ്റ്റോക്ക് പട്ടികയിൽ സ്കാൻ അമർത്തി ഇനത്തിന്റെ ലേബലിന്റെയോ ബാർകോഡിന്റെയോ (അല്ലെങ്കിൽ ബാച്ച് ലേബലിന്റെ) ഫോട്ടോ എടുക്കുക: ഇനത്തിന്റെ പേര് തിരയലിൽ വരും, അതിന്റെ സ്റ്റോക്ക് കാണിക്കും. ഹാൻഡ്-ഹെൽഡ് സ്കാനർ കോഡ് ടൈപ്പ് ചെയ്യും.'",
+  "replace": "'സ്റ്റോക്ക് പട്ടികയിൽ സ്കാൻ അമർത്തി ഇനത്തിന്റെ ബാർകോഡിന്റെ ഫോട്ടോ എടുക്കുക: കോഡ് തിരയലിൽ വരും, ഇനത്തിന്റെ സ്റ്റോക്ക് കാണിക്കും. ഹാൻഡ്-ഹെൽഡ് സ്കാനർ കോഡ് ടൈപ്പ് ചെയ്യും.'"
+ },
+ {
+  "why": "No batches here",
+  "file": "HelpData.gs",
+  "find": "'Download for Excel (CSV) saves the stock, place by place and batch by batch you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.'",
+  "replace": "'Download for Excel (CSV) saves the stock, place by place, you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.'"
+ },
+ {
+  "why": "No batches here",
+  "file": "HelpHi.gs",
+  "find": "'Excel के लिए डाउनलोड करें (CSV) आपको दिख रही स्टॉक सूची, जगह और बैच के अनुसार (आपकी खोज और फ़िल्टर के साथ, हर पंक्ति, केवल स्क्रीन की पहली नहीं) ऐसी फ़ाइल में सहेजता है जिसे Excel खोलता है। शीर्षक आपकी भाषा में होते हैं।'",
+  "replace": "'Excel के लिए डाउनलोड करें (CSV) आपको दिख रही स्टॉक सूची, जगह के अनुसार (आपकी खोज और फ़िल्टर के साथ, हर पंक्ति, केवल स्क्रीन की पहली नहीं) ऐसी फ़ाइल में सहेजता है जिसे Excel खोलता है। शीर्षक आपकी भाषा में होते हैं।'"
+ },
+ {
+  "why": "No batches here",
+  "file": "HelpMl.gs",
+  "find": "'Excel-നായി ഡൗൺലോഡ് ചെയ്യുക (CSV) നിങ്ങൾ കാണുന്ന സ്റ്റോക്ക് ലിസ്റ്റ്, സ്ഥലവും ബാച്ചും തിരിച്ച് (നിങ്ങളുടെ തിരയലും ഫിൽട്ടറുകളും സഹിതം, എല്ലാ വരികളും, സ്ക്രീനിലെ ആദ്യത്തേത് മാത്രമല്ല) Excel തുറക്കുന്ന ഫയലായി സേവ് ചെയ്യും. തലക്കെട്ടുകൾ നിങ്ങളുടെ ഭാഷയിലായിരിക്കും.'",
+  "replace": "'Excel-നായി ഡൗൺലോഡ് ചെയ്യുക (CSV) നിങ്ങൾ കാണുന്ന സ്റ്റോക്ക് ലിസ്റ്റ്, സ്ഥലം തിരിച്ച് (നിങ്ങളുടെ തിരയലും ഫിൽട്ടറുകളും സഹിതം, എല്ലാ വരികളും, സ്ക്രീനിലെ ആദ്യത്തേത് മാത്രമല്ല) Excel തുറക്കുന്ന ഫയലായി സേവ് ചെയ്യും. തലക്കെട്ടുകൾ നിങ്ങളുടെ ഭാഷയിലായിരിക്കും.'"
+ },
+ {
+  "why": "No Ask to buy or requests here: Purchase is told",
+  "file": "HelpData.gs",
+  "find": "'On Stock, tap To reorder: only items whose stock in every place together has fallen to their reorder level stay, each marked Reorder: 15 of 20 (what there is, and the level). An item kept in two stores is low only when both together are low. Ask to buy from Stock alerts, or make a request.'",
+  "replace": "'On Stock, tap To reorder: only items whose stock in every place together has fallen to their reorder level stay, each marked Reorder: 15 of 20 (what there is, and the level). An item kept in two stores is low only when both together are low. The reorder levels are set in the Purchase app; tell Purchase what is needed. Stock alerts on Home lists the items that have fallen to their reorder level, marked Critical: buy now for items Purchase marked critical.'"
+ },
+ {
+  "why": "No Ask to buy or requests here: Purchase is told",
+  "file": "HelpHi.gs",
+  "find": "'स्टॉक में फिर से मँगाना है दबाएँ: केवल वे आइटम रहते हैं जिनका सब जगहों का कुल स्टॉक उनके फिर से मँगाने के स्तर तक गिर गया है, हर एक पर फिर मँगाएँ: 20 में से 15 (जो है, और स्तर)। दो स्टोर में रखा आइटम तभी कम है जब दोनों मिलाकर कम हों। स्टॉक चेतावनी से खरीदने को कहें, या अनुरोध बनाएँ।'",
+  "replace": "'स्टॉक में फिर से मँगाना है दबाएँ: केवल वे आइटम रहते हैं जिनका सब जगहों का कुल स्टॉक उनके फिर से मँगाने के स्तर तक गिर गया है, हर एक पर फिर मँगाएँ: 20 में से 15 (जो है, और स्तर)। दो स्टोर में रखा आइटम तभी कम है जब दोनों मिलाकर कम हों। फिर से मँगाने के स्तर खरीद ऐप में तय होते हैं; जो चाहिए वह खरीद विभाग को बताएँ। होम पर स्टॉक चेतावनी उन आइटमों की सूची देती है जो फिर से मँगाने के स्तर तक गिर गए हैं; जिन्हें खरीद विभाग ने ज़रूरी चिह्नित किया है उन पर गंभीर: अभी खरीदें लिखा होता है।'"
+ },
+ {
+  "why": "No Ask to buy or requests here: Purchase is told",
+  "file": "HelpMl.gs",
+  "find": "'സ്റ്റോക്ക് എന്നതിൽ വീണ്ടും വാങ്ങേണ്ടത് അമർത്തുക: എല്ലാ സ്ഥലങ്ങളിലും ചേർത്തുള്ള സ്റ്റോക്ക് അവയുടെ റീഓർഡർ നിലയിലേക്ക് താഴ്ന്ന ഇനങ്ങൾ മാത്രം, ഓരോന്നിലും വീണ്ടും വാങ്ങുക: 20-ൽ 15 (ഉള്ളതും നിലയും) എന്ന് കാണും. രണ്ട് സ്റ്റോറിലുള്ള ഇനം രണ്ടും ചേർന്ന് കുറയുമ്പോൾ മാത്രമേ കുറവാകൂ. സ്റ്റോക്ക് അലേർട്ടുകളിൽ നിന്ന് വാങ്ങാൻ ആവശ്യപ്പെടുക, അല്ലെങ്കിൽ അഭ്യർത്ഥന ഉണ്ടാക്കുക.'",
+  "replace": "'സ്റ്റോക്ക് എന്നതിൽ വീണ്ടും വാങ്ങേണ്ടത് അമർത്തുക: എല്ലാ സ്ഥലങ്ങളിലും ചേർത്തുള്ള സ്റ്റോക്ക് അവയുടെ റീഓർഡർ നിലയിലേക്ക് താഴ്ന്ന ഇനങ്ങൾ മാത്രം, ഓരോന്നിലും വീണ്ടും വാങ്ങുക: 20-ൽ 15 (ഉള്ളതും നിലയും) എന്ന് കാണും. രണ്ട് സ്റ്റോറിലുള്ള ഇനം രണ്ടും ചേർന്ന് കുറയുമ്പോൾ മാത്രമേ കുറവാകൂ. റീഓർഡർ നിലകൾ പർച്ചേസ് ആപ്പിലാണ് നിശ്ചയിക്കുന്നത്; വേണ്ടത് പർച്ചേസിനെ അറിയിക്കുക. ഹോമിലെ സ്റ്റോക്ക് മുന്നറിയിപ്പുകൾ റീഓർഡർ നിലയിലേക്ക് താഴ്ന്ന ഇനങ്ങൾ കാണിക്കുന്നു; പർച്ചേസ് നിർണായകമെന്ന് അടയാളപ്പെടുത്തിയവയിൽ നിർണായകം: ഇപ്പോൾ വാങ്ങുക എന്ന് കാണും.'"
+ },
+ {
+  "why": "There is no Stock adjustments screen in this app",
+  "file": "HelpData.gs",
+  "find": "'Add goods that are here but not in the books. It only ever adds stock; taking stock out belongs to the Stock adjustments screen of a store.'",
+  "replace": "'Add goods that are here but not in the books. It only ever adds stock; stock is taken out in the Purchase & Stores app.'"
+ },
+ {
+  "why": "There is no Stock adjustments screen in this app",
+  "file": "HelpHi.gs",
+  "find": "'वह माल जोड़ें जो यहाँ है पर बही में नहीं है। यह केवल स्टॉक जोड़ता है; स्टॉक निकालना स्टोर की स्टॉक समायोजन स्क्रीन का काम है।'",
+  "replace": "'वह माल जोड़ें जो यहाँ है पर बही में नहीं है। यह केवल स्टॉक जोड़ता है; स्टॉक खरीद और स्टोर ऐप में निकाला जाता है।'"
+ },
+ {
+  "why": "There is no Stock adjustments screen in this app",
+  "file": "HelpMl.gs",
+  "find": "'ഇവിടെയുണ്ടെങ്കിലും കണക്കിൽ ഇല്ലാത്ത സാധനങ്ങൾ ചേർക്കുക. ഇത് സ്റ്റോക്ക് കൂട്ടുക മാത്രം ചെയ്യും; സ്റ്റോക്ക് കുറയ്ക്കുന്നത് സ്റ്റോറിന്റെ സ്റ്റോക്ക് ക്രമീകരണം സ്ക്രീനിലാണ്.'",
+  "replace": "'ഇവിടെയുണ്ടെങ്കിലും കണക്കിൽ ഇല്ലാത്ത സാധനങ്ങൾ ചേർക്കുക. ഇത് സ്റ്റോക്ക് കൂട്ടുക മാത്രം ചെയ്യും; സ്റ്റോക്ക് കുറയ്ക്കുന്നത് പർച്ചേസ്, സ്റ്റോർ ആപ്പിലാണ്.'"
+ },
+ {
+  "why": "No batches here",
+  "file": "HelpData.gs",
+  "find": "'Enter the quantity and the cost of one, or leave the cost blank to use the average. An item kept by batch also asks for the batch number, and its dates.'",
+  "replace": "'Enter the quantity and the cost of one, or leave the cost blank to use the average.'"
+ },
+ {
+  "why": "No batches here",
+  "file": "HelpHi.gs",
+  "find": "'मात्रा और एक की लागत लिखें, या औसत इस्तेमाल करने के लिए लागत खाली छोड़ें। बैच से रखा आइटम बैच नंबर और उसकी तारीखें भी पूछता है।'",
+  "replace": "'मात्रा और एक की लागत लिखें, या औसत इस्तेमाल करने के लिए लागत खाली छोड़ें।'"
+ },
+ {
+  "why": "No batches here",
+  "file": "HelpMl.gs",
+  "find": "'അളവും ഒന്നിന്റെ ചെലവും നൽകുക, അല്ലെങ്കിൽ ശരാശരി ഉപയോഗിക്കാൻ ചെലവ് ഒഴിച്ചിടുക. ബാച്ച് ആയി സൂക്ഷിക്കുന്ന ഇനത്തിന് ബാച്ച് നമ്പറും തീയതികളും ചോദിക്കും.'",
+  "replace": "'അളവും ഒന്നിന്റെ ചെലവും നൽകുക, അല്ലെങ്കിൽ ശരാശരി ഉപയോഗിക്കാൻ ചെലവ് ഒഴിച്ചിടുക.'"
+ },
+ {
+  "why": "No products or parts, no Stock adjustments screen here",
+  "file": "HelpData.gs",
+  "find": "'This screen cannot take stock out. Damaged, lost or expired goods are written off on Stock adjustments, which is there only when the company has the stores part of the system.'",
+  "replace": "'This screen cannot take stock out. Damaged, lost or expired goods are written off by the store in the Purchase & Stores app.'"
+ },
+ {
+  "why": "No products or parts, no Stock adjustments screen here",
+  "file": "HelpHi.gs",
+  "find": "'इस स्क्रीन से स्टॉक नहीं निकलता। खराब, खोया या एक्सपायर माल स्टॉक समायोजन पर बट्टे खाते डाला जाता है, जो तभी है जब कंपनी के पास सिस्टम का स्टोर भाग हो।'",
+  "replace": "'इस स्क्रीन से स्टॉक नहीं निकलता। खराब, खोया या एक्सपायर माल स्टोर खरीद और स्टोर ऐप में बट्टे खाते डालता है।'"
+ },
+ {
+  "why": "No products or parts, no Stock adjustments screen here",
+  "file": "HelpMl.gs",
+  "find": "'ഈ സ്ക്രീനിൽ നിന്ന് സ്റ്റോക്ക് കുറയ്ക്കാനാവില്ല. കേടായതും നഷ്ടപ്പെട്ടതും കാലാവധി കഴിഞ്ഞതും സ്റ്റോക്ക് ക്രമീകരണത്തിൽ എഴുതിത്തള്ളും; അത് കമ്പനിക്ക് സിസ്റ്റത്തിന്റെ സ്റ്റോർ ഭാഗം ഉള്ളപ്പോൾ മാത്രം.'",
+  "replace": "'ഈ സ്ക്രീനിൽ നിന്ന് സ്റ്റോക്ക് കുറയ്ക്കാനാവില്ല. കേടായതും നഷ്ടപ്പെട്ടതും കാലാവധി കഴിഞ്ഞതും സ്റ്റോർ പർച്ചേസ്, സ്റ്റോർ ആപ്പിൽ എഴുതിത്തള്ളും.'"
+ },
+ {
+  "why": "No purchase orders here",
+  "file": "HelpData.gs",
+  "find": "'On a bill, order, purchase order, note, challan or receipt, tap PDF and send. Or open Send documents and pick it from the list.'",
+  "replace": "'On a bill, order, quotation, note, challan or receipt, tap PDF and send. Or open Send documents and pick it from the list.'"
+ },
+ {
+  "why": "No purchase orders here",
+  "file": "HelpHi.gs",
+  "find": "'बिल, ऑर्डर, खरीद आदेश, नोट, चालान या रसीद पर PDF और भेजें टैप करें। या दस्तावेज़ भेजें खोलकर सूची से चुनें।'",
+  "replace": "'बिल, ऑर्डर, कोटेशन, नोट, चालान या रसीद पर PDF और भेजें टैप करें। या दस्तावेज़ भेजें खोलकर सूची से चुनें।'"
+ },
+ {
+  "why": "No purchase orders here",
+  "file": "HelpMl.gs",
+  "find": "'ബിൽ, ഓർഡർ, പർച്ചേസ് ഓർഡർ, നോട്ട്, ചലാൻ അല്ലെങ്കിൽ രസീതിൽ PDF, അയയ്ക്കൽ ടാപ്പ് ചെയ്യുക. അല്ലെങ്കിൽ രേഖകൾ അയയ്ക്കുക തുറന്ന് പട്ടികയിൽ നിന്ന് എടുക്കുക.'",
+  "replace": "'ബിൽ, ഓർഡർ, ക്വട്ടേഷൻ, നോട്ട്, ചലാൻ അല്ലെങ്കിൽ രസീതിൽ PDF, അയയ്ക്കൽ ടാപ്പ് ചെയ്യുക. അല്ലെങ്കിൽ രേഖകൾ അയയ്ക്കുക തുറന്ന് പട്ടികയിൽ നിന്ന് എടുക്കുക.'"
+ },
+ {
+  "why": "No purchase orders here",
+  "file": "HelpData.gs",
+  "find": "'A quotation e-mailed here counts as sent, and a purchase order as dispatched.'",
+  "replace": "'A quotation e-mailed here counts as sent.'"
+ },
+ {
+  "why": "No purchase orders here",
+  "file": "HelpHi.gs",
+  "find": "'यहाँ से ई-मेल किया कोटेशन भेजा गया माना जाता है, और खरीद आदेश रवाना।'",
+  "replace": "'यहाँ से ई-मेल किया कोटेशन भेजा गया माना जाता है।'"
+ },
+ {
+  "why": "No purchase orders here",
+  "file": "HelpMl.gs",
+  "find": "'ഇവിടെ നിന്ന് ഇ-മെയിൽ ചെയ്ത ക്വട്ടേഷൻ അയച്ചതായും പർച്ചേസ് ഓർഡർ ഡിസ്പാച്ച് ചെയ്തതായും കണക്കാക്കും.'",
+  "replace": "'ഇവിടെ നിന്ന് ഇ-മെയിൽ ചെയ്ത ക്വട്ടേഷൻ അയച്ചതായി കണക്കാക്കും.'"
+ },
+ {
+  "why": "No purchase orders or RFQs here",
+  "file": "HelpData.gs",
+  "find": "'pdf send email e-mail share whatsapp print invoice bill order quotation purchase order rfq challan receipt statement debit credit note letterhead'",
+  "replace": "'pdf send email e-mail share whatsapp print invoice bill order quotation challan receipt statement credit note proforma letterhead'"
+ },
+ {
+  "why": "A vendor is kept here only as a commission agent",
+  "file": "HelpData.gs",
+  "find": "'One record for every business you deal with. A party can be a customer, a vendor or both.'",
+  "replace": "'One record for every business you deal with. A party can be a customer, an agent who brings customers, or both.'"
+ },
+ {
+  "why": "A vendor is kept here only as a commission agent",
+  "file": "HelpHi.gs",
+  "find": "'हर उस कारोबार का एक रिकॉर्ड जिससे आप लेन-देन करते हैं। पार्टी ग्राहक, विक्रेता या दोनों हो सकती है।'",
+  "replace": "'हर उस कारोबार का एक रिकॉर्ड जिससे आप लेन-देन करते हैं। पार्टी ग्राहक, ग्राहक लाने वाला एजेंट, या दोनों हो सकती है।'"
+ },
+ {
+  "why": "A vendor is kept here only as a commission agent",
+  "file": "HelpMl.gs",
+  "find": "'നിങ്ങൾ ഇടപാട് നടത്തുന്ന ഓരോ സ്ഥാപനത്തിനും ഒരു രേഖ. ഒരു പാർട്ടി ഉപഭോക്താവോ വെണ്ടറോ രണ്ടുമോ ആകാം.'",
+  "replace": "'നിങ്ങൾ ഇടപാട് നടത്തുന്ന ഓരോ സ്ഥാപനത്തിനും ഒരു രേഖ. ഒരു പാർട്ടി ഉപഭോക്താവോ ഉപഭോക്താക്കളെ കൊണ്ടുവരുന്ന ഏജന്റോ രണ്ടുമോ ആകാം.'"
+ },
+ {
+  "why": "A vendor is kept here only as a commission agent",
+  "file": "HelpData.gs",
+  "find": "'Tap Parties, then New. Say whether it is a customer, a vendor or both.'",
+  "replace": "'Tap Parties, then New. Say whether it is a customer, an agent or both.'"
+ },
+ {
+  "why": "A vendor is kept here only as a commission agent",
+  "file": "HelpHi.gs",
+  "find": "'पार्टियाँ पर टैप करें, फिर नया। बताएँ कि यह ग्राहक है, विक्रेता या दोनों।'",
+  "replace": "'पार्टियाँ पर टैप करें, फिर नया। बताएँ कि यह ग्राहक है, एजेंट या दोनों।'"
+ },
+ {
+  "why": "A vendor is kept here only as a commission agent",
+  "file": "HelpMl.gs",
+  "find": "'പാർട്ടികൾ ടാപ്പ് ചെയ്യുക, പിന്നെ പുതിയത്. ഇത് ഉപഭോക്താവോ വെണ്ടറോ രണ്ടുമോ എന്ന് പറയുക.'",
+  "replace": "'പാർട്ടികൾ ടാപ്പ് ചെയ്യുക, പിന്നെ പുതിയത്. ഇത് ഉപഭോക്താവോ ഏജന്റോ രണ്ടുമോ എന്ന് പറയുക.'"
+ },
+ {
+  "why": "An agent here has no payment days or TDS fields",
+  "file": "HelpData.gs",
+  "find": "'Credit limit, payment days, TDS'",
+  "replace": "'Credit limit and payment days'"
+ },
+ {
+  "why": "An agent here has no payment days or TDS fields",
+  "file": "HelpHi.gs",
+  "find": "'उधार सीमा, भुगतान के दिन, TDS'",
+  "replace": "'उधार सीमा और भुगतान के दिन'"
+ },
+ {
+  "why": "An agent here has no payment days or TDS fields",
+  "file": "HelpMl.gs",
+  "find": "'ക്രെഡിറ്റ് പരിധി, പണമടവ് ദിവസങ്ങൾ, TDS'",
+  "replace": "'ക്രെഡിറ്റ് പരിധിയും പണമടവ് ദിവസങ്ങളും'"
+ },
+ {
+  "why": "No purchase orders or RFQs here",
+  "file": "HelpData.gs",
+  "find": "'Mark a document that runs out with This document expires and its Valid until date. The party is e-mailed before and on that date. Once it has expired, new orders, quotations, purchase orders and RFQs with them are stopped or only warned, as Settings says; what is already agreed carries on. Upload the renewed document to start again, or tap Ask to carry on: a manager allowed by Settings decides in Approvals.'",
+  "replace": "'Mark a document that runs out with This document expires and its Valid until date. The party is e-mailed before and on that date. Once it has expired, new orders and quotations with them are stopped or only warned, as Settings says; what is already agreed carries on. Upload the renewed document to start again, or tap Ask to carry on: a manager allowed by Settings decides in Approvals.'"
+ },
+ {
+  "why": "No purchase orders or RFQs here",
+  "file": "HelpHi.gs",
+  "find": "'जिस दस्तावेज़ की अवधि खत्म होती है, उस पर यह दस्तावेज़ समाप्त होता है और कब तक मान्य की तारीख लगाएँ। पार्टी को उस तारीख से पहले और उसी दिन ईमेल जाता है। समाप्त होने पर उनके साथ नए ऑर्डर, कोटेशन, खरीद ऑर्डर और RFQ रुकते हैं या सिर्फ़ चेतावनी मिलती है, जैसा सेटिंग्स में है; जो पहले से तय है वह चलता रहता है। फिर से शुरू करने के लिए नवीनीकृत दस्तावेज़ अपलोड करें, या जारी रखने की अनुमति माँगें पर टैप करें: सेटिंग्स में तय प्रबंधक मंज़ूरी में फ़ैसला करते हैं।'",
+  "replace": "'जिस दस्तावेज़ की अवधि खत्म होती है, उस पर यह दस्तावेज़ समाप्त होता है और कब तक मान्य की तारीख लगाएँ। पार्टी को उस तारीख से पहले और उसी दिन ईमेल जाता है। समाप्त होने पर उनके साथ नए ऑर्डर और कोटेशन रुकते हैं या सिर्फ़ चेतावनी मिलती है, जैसा सेटिंग्स में है; जो पहले से तय है वह चलता रहता है। फिर से शुरू करने के लिए नवीनीकृत दस्तावेज़ अपलोड करें, या जारी रखने की अनुमति माँगें पर टैप करें: सेटिंग्स में तय प्रबंधक मंज़ूरी में फ़ैसला करते हैं।'"
+ },
+ {
+  "why": "No purchase orders or RFQs here",
+  "file": "HelpMl.gs",
+  "find": "'കാലാവധിയുള്ള രേഖയിൽ ഈ രേഖയ്ക്ക് കാലാവധിയുണ്ട് എന്നതും സാധുതയുള്ളത് വരെ തീയതിയും നൽകുക. ആ തീയതിക്ക് മുമ്പും അന്നും പാർട്ടിക്ക് ഇമെയിൽ പോകും. കാലാവധി കഴിഞ്ഞാൽ അവരുമായുള്ള പുതിയ ഓർഡറുകൾ, ക്വട്ടേഷനുകൾ, പർച്ചേസ് ഓർഡറുകൾ, RFQ എന്നിവ നിർത്തുകയോ മുന്നറിയിപ്പ് മാത്രം നൽകുകയോ ചെയ്യും, ക്രമീകരണങ്ങളിൽ ഉള്ളതുപോലെ; ഇതിനകം ഉറപ്പിച്ചവ തുടരും. വീണ്ടും തുടങ്ങാൻ പുതുക്കിയ രേഖ അപ്‌ലോഡ് ചെയ്യുക, അല്ലെങ്കിൽ തുടരാൻ അനുമതി ചോദിക്കുക ടാപ്പ് ചെയ്യുക: ക്രമീകരണങ്ങൾ അനുവദിക്കുന്ന മാനേജർ അംഗീകാരങ്ങളിൽ തീരുമാനിക്കും.'",
+  "replace": "'കാലാവധിയുള്ള രേഖയിൽ ഈ രേഖയ്ക്ക് കാലാവധിയുണ്ട് എന്നതും സാധുതയുള്ളത് വരെ തീയതിയും നൽകുക. ആ തീയതിക്ക് മുമ്പും അന്നും പാർട്ടിക്ക് ഇമെയിൽ പോകും. കാലാവധി കഴിഞ്ഞാൽ അവരുമായുള്ള പുതിയ ഓർഡറുകളും ക്വട്ടേഷനുകളും നിർത്തുകയോ മുന്നറിയിപ്പ് മാത്രം നൽകുകയോ ചെയ്യും, ക്രമീകരണങ്ങളിൽ ഉള്ളതുപോലെ; ഇതിനകം ഉറപ്പിച്ചവ തുടരും. വീണ്ടും തുടങ്ങാൻ പുതുക്കിയ രേഖ അപ്‌ലോഡ് ചെയ്യുക, അല്ലെങ്കിൽ തുടരാൻ അനുമതി ചോദിക്കുക ടാപ്പ് ചെയ്യുക: ക്രമീകരണങ്ങൾ അനുവദിക്കുന്ന മാനേജർ അംഗീകാരങ്ങളിൽ തീരുമാനിക്കും.'"
+ },
+ {
+  "why": "The Sales app keeps the selling side of an item",
+  "file": "HelpData.gs",
+  "find": "'Every product, material and service the company buys or sells.'",
+  "replace": "'Every product and service the company sells, with its units, tax and selling prices.'"
+ },
+ {
+  "why": "The Sales app keeps the selling side of an item",
+  "file": "HelpHi.gs",
+  "find": "'हर उत्पाद, माल और सेवा जो कंपनी खरीदती या बेचती है।'",
+  "replace": "'हर उत्पाद और सेवा जो कंपनी बेचती है, उसकी इकाइयों, टैक्स और बिक्री दामों के साथ।'"
+ },
+ {
+  "why": "The Sales app keeps the selling side of an item",
+  "file": "HelpMl.gs",
+  "find": "'കമ്പനി വാങ്ങുകയോ വിൽക്കുകയോ ചെയ്യുന്ന ഓരോ ഉൽപ്പന്നവും സാധനവും സേവനവും.'",
+  "replace": "'കമ്പനി വിൽക്കുന്ന ഓരോ ഉൽപ്പന്നവും സേവനവും, അതിന്റെ യൂണിറ്റുകൾ, നികുതി, വിൽപന വിലകൾ എന്നിവയോടെ.'"
+ },
+ {
+  "why": "No buying unit on the item here",
+  "file": "HelpData.gs",
+  "find": "'Bought or sold in a bag, box or drum? Tap Add a unit, pick it and say how many of the stock unit it holds (1 BAG = 50 KGS). Then choose Buy in and Sell in.'",
+  "replace": "'Sold in a bag, box or drum? Tap Add a unit, pick it and say how many of the stock unit it holds (1 BAG = 50 KGS). Then choose Sell in.'"
+ },
+ {
+  "why": "No buying unit on the item here",
+  "file": "HelpHi.gs",
+  "find": "'बोरी, डिब्बे या ड्रम में खरीदते या बेचते हैं? इकाई जोड़ें पर टैप करें, उसे चुनें और बताएँ उसमें स्टॉक इकाई के कितने हैं (1 BAG = 50 KGS)। फिर इसमें खरीदें और इसमें बेचें चुनें।'",
+  "replace": "'बोरी, डिब्बे या ड्रम में बेचते हैं? इकाई जोड़ें पर टैप करें, उसे चुनें और बताएँ उसमें स्टॉक इकाई के कितने हैं (1 BAG = 50 KGS)। फिर इसमें बेचें चुनें।'"
+ },
+ {
+  "why": "No buying unit on the item here",
+  "file": "HelpMl.gs",
+  "find": "'ചാക്കിലോ പെട്ടിയിലോ ഡ്രമ്മിലോ വാങ്ങുകയോ വിൽക്കുകയോ ചെയ്യുന്നോ? യൂണിറ്റ് ചേർക്കുക ടാപ്പ് ചെയ്ത്, അത് തിരഞ്ഞെടുത്ത്, അതിൽ എത്ര സ്റ്റോക്ക് യൂണിറ്റ് ഉണ്ടെന്ന് പറയുക (1 BAG = 50 KGS). പിന്നെ വാങ്ങുന്ന യൂണിറ്റും വിൽക്കുന്ന യൂണിറ്റും തിരഞ്ഞെടുക്കുക.'",
+  "replace": "'ചാക്കിലോ പെട്ടിയിലോ ഡ്രമ്മിലോ വിൽക്കുന്നോ? യൂണിറ്റ് ചേർക്കുക ടാപ്പ് ചെയ്ത്, അത് തിരഞ്ഞെടുത്ത്, അതിൽ എത്ര സ്റ്റോക്ക് യൂണിറ്റ് ഉണ്ടെന്ന് പറയുക (1 BAG = 50 KGS). പിന്നെ വിൽക്കുന്ന യൂണിറ്റ് തിരഞ്ഞെടുക്കുക.'"
+ },
+ {
+  "why": "No purchase rate on the item here",
+  "file": "HelpData.gs",
+  "find": "'Selling rate, MRP, the lowest price allowed without approval, and the purchase rate.'",
+  "replace": "'Selling rate, MRP and the lowest price allowed without approval.'"
+ },
+ {
+  "why": "No purchase rate on the item here",
+  "file": "HelpHi.gs",
+  "find": "'बिक्री दर, MRP, बिना मंज़ूरी का सबसे कम दाम, और खरीद दर।'",
+  "replace": "'बिक्री दर, MRP और बिना मंज़ूरी का सबसे कम दाम।'"
+ },
+ {
+  "why": "No purchase rate on the item here",
+  "file": "HelpMl.gs",
+  "find": "'വിൽപന നിരക്ക്, MRP, അംഗീകാരമില്ലാതെയുള്ള ഏറ്റവും കുറഞ്ഞ വില, വാങ്ങൽ നിരക്ക്.'",
+  "replace": "'വിൽപന നിരക്ക്, MRP, അംഗീകാരമില്ലാതെയുള്ള ഏറ്റവും കുറഞ്ഞ വില.'"
+ },
+ {
+  "why": "Selling, not buying, in another unit here",
+  "file": "HelpData.gs",
+  "find": "'Ordering in bags, keeping stock in kg'",
+  "replace": "'Selling in bags, keeping stock in kg'"
+ },
+ {
+  "why": "Selling, not buying, in another unit here",
+  "file": "HelpHi.gs",
+  "find": "'बोरी में ऑर्डर, स्टॉक किलो में'",
+  "replace": "'बोरी में बिक्री, स्टॉक किलो में'"
+ },
+ {
+  "why": "Selling, not buying, in another unit here",
+  "file": "HelpMl.gs",
+  "find": "'ചാക്കിൽ ഓർഡർ, സ്റ്റോക്ക് കിലോയിൽ'",
+  "replace": "'ചാക്കിൽ വിൽപന, സ്റ്റോക്ക് കിലോയിൽ'"
+ },
+ {
+  "why": "Selling, not buying, in another unit here",
+  "file": "HelpData.gs",
+  "find": "'Orders, receipts, bills and deliveries can be in bags; stock, issues and counts stay in kg. The screen shows how many kg each line is. Rates, the MRP and the lowest price on the item are per stock unit.'",
+  "replace": "'Orders, bills and deliveries can be in bags; stock stays in kg. The screen shows how many kg each line is. Rates, the MRP and the lowest price on the item are per stock unit.'"
+ },
+ {
+  "why": "Selling, not buying, in another unit here",
+  "file": "HelpHi.gs",
+  "find": "'ऑर्डर, माल प्राप्ति, बिल और डिलीवरी बोरी में हो सकते हैं; स्टॉक, देना और गिनती किलो में रहते हैं। स्क्रीन बताती है हर पंक्ति कितने किलो है। आइटम पर दरें, MRP और सबसे कम दाम स्टॉक इकाई के हिसाब से हैं।'",
+  "replace": "'ऑर्डर, बिल और डिलीवरी बोरी में हो सकते हैं; स्टॉक किलो में रहता है। स्क्रीन बताती है हर पंक्ति कितने किलो है। आइटम पर दरें, MRP और सबसे कम दाम स्टॉक इकाई के हिसाब से हैं।'"
+ },
+ {
+  "why": "Selling, not buying, in another unit here",
+  "file": "HelpMl.gs",
+  "find": "'ഓർഡറുകൾ, സാധന രസീതുകൾ, ബില്ലുകൾ, ഡെലിവറികൾ ചാക്കിൽ ആകാം; സ്റ്റോക്ക്, നൽകൽ, എണ്ണൽ എന്നിവ കിലോയിൽ തുടരും. ഓരോ വരിയും എത്ര കിലോ ആണെന്ന് സ്ക്രീൻ പറയുന്നു. ഇനത്തിലെ നിരക്കുകളും MRP-യും ഏറ്റവും കുറഞ്ഞ വിലയും സ്റ്റോക്ക് യൂണിറ്റ് അനുസരിച്ചാണ്.'",
+  "replace": "'ഓർഡറുകൾ, ബില്ലുകൾ, ഡെലിവറികൾ ചാക്കിൽ ആകാം; സ്റ്റോക്ക് കിലോയിൽ തുടരും. ഓരോ വരിയും എത്ര കിലോ ആണെന്ന് സ്ക്രീൻ പറയുന്നു. ഇനത്തിലെ നിരക്കുകളും MRP-യും ഏറ്റവും കുറഞ്ഞ വിലയും സ്റ്റോക്ക് യൂണിറ്റ് അനുസരിച്ചാണ്.'"
+ },
+ {
+  "why": "No stock, quality, lab or expiry boxes on the item here",
+  "file": "HelpData.gs",
+  "find": "'Tax boxes are for Accounts and price boxes for people who set prices; others see them greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services. Save shows only to people who keep the items or check their tax; someone who only keeps the price list changes prices with Change prices.'",
+  "replace": "'Tax boxes are for Accounts and price boxes for people who set prices; others see them greyed. Reorder levels, quality and storage are kept in the Purchase & Stores app. Save shows only to people who keep the items or check their tax; someone who only keeps the price list changes prices with Change prices.'"
+ },
+ {
+  "why": "No stock, quality, lab or expiry boxes on the item here",
+  "file": "HelpHi.gs",
+  "find": "'कर के बॉक्स लेखा विभाग के लिए हैं और दाम के बॉक्स दाम तय करने वालों के लिए; बाकी को वे धूसर दिखते हैं। स्टॉक, गुणवत्ता, लैब और समाप्ति के बॉक्स तभी दिखते हैं जब आपकी कंपनी DigiTrans के वे हिस्से उपयोग करती है, और सेवाओं के लिए नहीं। सेव करें केवल आइटम रखने वालों या उनका टैक्स जाँचने वालों को दिखता है; जो केवल मूल्य सूची रखते हैं, वे दाम बदलें से दाम बदलते हैं।'",
+  "replace": "'कर के बॉक्स लेखा विभाग के लिए हैं और दाम के बॉक्स दाम तय करने वालों के लिए; बाकी को वे धूसर दिखते हैं। फिर से मँगाने के स्तर, गुणवत्ता और भंडारण खरीद और स्टोर ऐप में रखे जाते हैं। सेव करें केवल आइटम रखने वालों या उनका टैक्स जाँचने वालों को दिखता है; जो केवल मूल्य सूची रखते हैं, वे दाम बदलें से दाम बदलते हैं।'"
+ },
+ {
+  "why": "No stock, quality, lab or expiry boxes on the item here",
+  "file": "HelpMl.gs",
+  "find": "'നികുതി ബോക്സുകൾ അക്കൗണ്ട്സിനും വില ബോക്സുകൾ വില നിശ്ചയിക്കുന്നവർക്കുമാണ്; മറ്റുള്ളവർക്ക് അവ മങ്ങിയതായി കാണും. സ്റ്റോക്ക്, ഗുണനിലവാരം, ലാബ്, കാലാവധി ബോക്സുകൾ നിങ്ങളുടെ കമ്പനി DigiTrans-ന്റെ ആ ഭാഗങ്ങൾ ഉപയോഗിക്കുമ്പോൾ മാത്രമേ കാണൂ, സേവനങ്ങൾക്ക് കാണില്ല. സേവ് ചെയ്യുക ഇനങ്ങൾ സൂക്ഷിക്കുന്നവർക്കും അവയുടെ നികുതി പരിശോധിക്കുന്നവർക്കും മാത്രം കാണാം; വിലപ്പട്ടിക മാത്രം സൂക്ഷിക്കുന്നവർ വിലകൾ മാറ്റുക വഴി വില മാറ്റുന്നു.'",
+  "replace": "'നികുതി ബോക്സുകൾ അക്കൗണ്ട്സിനും വില ബോക്സുകൾ വില നിശ്ചയിക്കുന്നവർക്കുമാണ്; മറ്റുള്ളവർക്ക് അവ മങ്ങിയതായി കാണും. റീഓർഡർ നിലകളും ഗുണനിലവാരവും സംഭരണവും പർച്ചേസ്, സ്റ്റോർ ആപ്പിലാണ് സൂക്ഷിക്കുന്നത്. സേവ് ചെയ്യുക ഇനങ്ങൾ സൂക്ഷിക്കുന്നവർക്കും അവയുടെ നികുതി പരിശോധിക്കുന്നവർക്കും മാത്രം കാണാം; വിലപ്പട്ടിക മാത്രം സൂക്ഷിക്കുന്നവർ വിലകൾ മാറ്റുക വഴി വില മാറ്റുന്നു.'"
+ },
+ {
+  "why": "No stock or quality settings on the item here",
+  "file": "HelpData.gs",
+  "find": "'Open the item that is most like the new one and tap Copy as a new item. The form fills with its category, units, HSN code and GST, prices (when you keep prices), stock and quality settings. Give it its own name (and barcode) and save: it is a new item, and the one you copied from is not changed. Accounts checks the tax of the new item as usual. The button shows for people who keep the items.'",
+  "replace": "'Open the item that is most like the new one and tap Copy as a new item. The form fills with its category, units, HSN code and GST and prices (when you keep prices). Give it its own name (and barcode) and save: it is a new item, and the one you copied from is not changed. Accounts checks the tax of the new item as usual. The button shows for people who keep the items.'"
+ },
+ {
+  "why": "No stock or quality settings on the item here",
+  "file": "HelpHi.gs",
+  "find": "'नए आइटम से सबसे मिलता-जुलता आइटम खोलें और नए आइटम के रूप में कॉपी करें दबाएँ। फ़ॉर्म उसकी श्रेणी, इकाइयों, HSN कोड और GST, कीमतों (जब आप कीमतें रखते हों), स्टॉक और गुणवत्ता सेटिंग से भर जाता है। इसे अपना नाम (और बारकोड) दें और सहेजें: यह नया आइटम है, और जिससे कॉपी किया वह नहीं बदलता। नए आइटम का टैक्स लेखा सामान्य रूप से जाँचता है। यह बटन आइटम रखने वालों को दिखता है।'",
+  "replace": "'नए आइटम से सबसे मिलता-जुलता आइटम खोलें और नए आइटम के रूप में कॉपी करें दबाएँ। फ़ॉर्म उसकी श्रेणी, इकाइयों, HSN कोड और GST और कीमतों (जब आप कीमतें रखते हों) से भर जाता है। इसे अपना नाम (और बारकोड) दें और सहेजें: यह नया आइटम है, और जिससे कॉपी किया वह नहीं बदलता। नए आइटम का टैक्स लेखा सामान्य रूप से जाँचता है। यह बटन आइटम रखने वालों को दिखता है।'"
+ },
+ {
+  "why": "No stock or quality settings on the item here",
+  "file": "HelpMl.gs",
+  "find": "'പുതിയതിനോട് ഏറ്റവും സാമ്യമുള്ള ഇനം തുറന്ന് പുതിയ ഇനമായി പകർത്തുക അമർത്തുക. അതിന്റെ വിഭാഗം, യൂണിറ്റുകൾ, HSN കോഡ്, GST, വിലകൾ (നിങ്ങൾ വിലകൾ സൂക്ഷിക്കുന്നെങ്കിൽ), സ്റ്റോക്ക്, ഗുണനിലവാര ക്രമീകരണങ്ങൾ എന്നിവയോടെ ഫോം നിറയും. സ്വന്തം പേര് (ബാർകോഡും) നൽകി സേവ് ചെയ്യുക: ഇത് പുതിയ ഇനമാണ്, പകർത്തിയത് മാറില്ല. പുതിയ ഇനത്തിന്റെ നികുതി അക്കൗണ്ട്സ് പതിവുപോലെ പരിശോധിക്കും. ഇനങ്ങൾ സൂക്ഷിക്കുന്നവർക്ക് ഈ ബട്ടൺ കാണും.'",
+  "replace": "'പുതിയതിനോട് ഏറ്റവും സാമ്യമുള്ള ഇനം തുറന്ന് പുതിയ ഇനമായി പകർത്തുക അമർത്തുക. അതിന്റെ വിഭാഗം, യൂണിറ്റുകൾ, HSN കോഡ്, GST, വിലകൾ (നിങ്ങൾ വിലകൾ സൂക്ഷിക്കുന്നെങ്കിൽ) എന്നിവയോടെ ഫോം നിറയും. സ്വന്തം പേര് (ബാർകോഡും) നൽകി സേവ് ചെയ്യുക: ഇത് പുതിയ ഇനമാണ്, പകർത്തിയത് മാറില്ല. പുതിയ ഇനത്തിന്റെ നികുതി അക്കൗണ്ട്സ് പതിവുപോലെ പരിശോധിക്കും. ഇനങ്ങൾ സൂക്ഷിക്കുന്നവർക്ക് ഈ ബട്ടൺ കാണും.'"
+ },
+ {
+  "why": "No production here",
+  "file": "HelpData.gs",
+  "find": "'Pick the Item type on the item: raw material, component, packing, semi-finished, finished goods, goods for resale and more (services have none). Items and Stock have an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale). Goods made in production come into stock as production output, apart from goods received.'",
+  "replace": "'Pick the Item type on the item: raw material, component, packing, semi-finished, finished goods, goods for resale and more (services have none). Items and Stock have an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale).'"
+ },
+ {
+  "why": "No production here",
+  "file": "HelpHi.gs",
+  "find": "'आइटम पर वस्तु का प्रकार चुनें: कच्चा माल, पुर्ज़ा, पैकिंग सामग्री, अर्ध-तैयार माल, तैयार माल, पुनर्विक्रय का माल आदि (सेवाओं का नहीं)। आइटम और स्टॉक में वस्तु का प्रकार सूची से एक ही प्रकार देख सकते हैं; Excel से आयात के आइटम टेम्पलेट में वस्तु का प्रकार कॉलम है (खाली = पुनर्विक्रय का माल)। उत्पादन में बना माल प्राप्त माल से अलग, उत्पादन आउटपुट के रूप में स्टॉक में आता है।'",
+  "replace": "'आइटम पर वस्तु का प्रकार चुनें: कच्चा माल, पुर्ज़ा, पैकिंग सामग्री, अर्ध-तैयार माल, तैयार माल, पुनर्विक्रय का माल आदि (सेवाओं का नहीं)। आइटम और स्टॉक में वस्तु का प्रकार सूची से एक ही प्रकार देख सकते हैं; Excel से आयात के आइटम टेम्पलेट में वस्तु का प्रकार कॉलम है (खाली = पुनर्विक्रय का माल)।'"
+ },
+ {
+  "why": "No production here",
+  "file": "HelpMl.gs",
+  "find": "'ഇനത്തിൽ ഇനത്തിന്റെ തരം തിരഞ്ഞെടുക്കുക: അസംസ്കൃത വസ്തു, ഘടകം, പാക്കിംഗ് സാമഗ്രി, പകുതി പൂർത്തിയായ സാധനം, പൂർത്തിയായ സാധനം, പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം തുടങ്ങിയവ (സേവനങ്ങൾക്ക് ഇല്ല). ഇനങ്ങളിലും സ്റ്റോക്കിലും ഇനത്തിന്റെ തരം പട്ടികയിൽ നിന്ന് ഒരു തരം മാത്രം കാണാം; Excel-ൽ നിന്ന് ഇറക്കുമതിയിലെ ഇനങ്ങളുടെ ടെംപ്ലേറ്റിൽ ഇനത്തിന്റെ തരം കോളം ഉണ്ട് (ശൂന്യം = പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം). ഉൽപ്പാദനത്തിൽ ഉണ്ടാക്കിയ സാധനം ലഭിച്ച സാധനത്തിൽ നിന്ന് വേറിട്ട്, ഉൽപ്പാദന ഔട്ട്പുട്ടായി സ്റ്റോക്കിൽ വരുന്നു.'",
+  "replace": "'ഇനത്തിൽ ഇനത്തിന്റെ തരം തിരഞ്ഞെടുക്കുക: അസംസ്കൃത വസ്തു, ഘടകം, പാക്കിംഗ് സാമഗ്രി, പകുതി പൂർത്തിയായ സാധനം, പൂർത്തിയായ സാധനം, പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം തുടങ്ങിയവ (സേവനങ്ങൾക്ക് ഇല്ല). ഇനങ്ങളിലും സ്റ്റോക്കിലും ഇനത്തിന്റെ തരം പട്ടികയിൽ നിന്ന് ഒരു തരം മാത്രം കാണാം; Excel-ൽ നിന്ന് ഇറക്കുമതിയിലെ ഇനങ്ങളുടെ ടെംപ്ലേറ്റിൽ ഇനത്തിന്റെ തരം കോളം ഉണ്ട് (ശൂന്യം = പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം).'"
+ },
+ {
+  "why": "No buying, quality or storage fields here",
+  "file": "HelpData.gs",
+  "find": "'item product hsn sac gst rate selling price mrp lowest price unit bag box drum conversion buy in sell in category reorder critical inspect lab checklist storage temperature humidity allergen hazard details attributes'",
+  "replace": "'item product service hsn sac gst rate mrp price barcode unit conversion sell in category'"
+ },
+ {
+  "why": "No org chart here",
+  "file": "HelpData.gs",
+  "find": "'A role that is on can be given on Users (or through a designation on the org chart). A role that is off cannot be given.'",
+  "replace": "'A role that is on can be given on Users. A role that is off cannot be given.'"
+ },
+ {
+  "why": "No org chart here",
+  "file": "HelpHi.gs",
+  "find": "'चालू भूमिका उपयोगकर्ता में (या संगठन चार्ट पर पदनाम से) दी जा सकती है। बंद भूमिका नहीं दी जा सकती।'",
+  "replace": "'चालू भूमिका उपयोगकर्ता में दी जा सकती है। बंद भूमिका नहीं दी जा सकती।'"
+ },
+ {
+  "why": "No org chart here",
+  "file": "HelpMl.gs",
+  "find": "'ഓണായ റോൾ ഉപയോക്താക്കളിൽ (അല്ലെങ്കിൽ ഓർഗ് ചാർട്ടിലെ പദവി വഴി) നൽകാം. ഓഫായ റോൾ നൽകാനാകില്ല.'",
+  "replace": "'ഓണായ റോൾ ഉപയോക്താക്കളിൽ നൽകാം. ഓഫായ റോൾ നൽകാനാകില്ല.'"
+ },
+ {
+  "why": "No org chart here",
+  "file": "HelpData.gs",
+  "find": "'job role roles designation org chart switch on off rights permissions catalogue department module accountant buyer inspector chef driver technician'",
+  "replace": "'job role roles designation switch on off rights permissions catalogue department module salesperson cashier accountant'"
+ },
+ {
+  "why": "The groups of Settings in this app",
+  "file": "HelpData.gs",
+  "find": "'Settings are grouped by area: purchase, indenting, matching, payments, sales, general.'",
+  "replace": "'Settings are grouped by area: documents, sales, customer payments, payments, TCS, stock, returned goods, general.'"
+ },
+ {
+  "why": "The groups of Settings in this app",
+  "file": "HelpHi.gs",
+  "find": "'सेटिंग्स क्षेत्र के हिसाब से हैं: खरीद, माँग, मिलान, भुगतान, बिक्री, सामान्य।'",
+  "replace": "'सेटिंग्स क्षेत्र के हिसाब से हैं: दस्तावेज़, बिक्री, ग्राहकों से भुगतान, भुगतान, TCS, स्टॉक, लौटा माल, सामान्य।'"
+ },
+ {
+  "why": "The groups of Settings in this app",
+  "file": "HelpMl.gs",
+  "find": "'ക്രമീകരണങ്ങൾ മേഖല തിരിച്ചാണ്: വാങ്ങൽ, ആവശ്യപ്പെടൽ, പൊരുത്തം, പണമടവ്, വിൽപന, പൊതുവായത്.'",
+  "replace": "'ക്രമീകരണങ്ങൾ മേഖല തിരിച്ചാണ്: രേഖകൾ, വിൽപന, ഉപഭോക്താക്കളിൽ നിന്നുള്ള പണം, പണമടവ്, TCS, സ്റ്റോക്ക്, തിരിച്ചുവന്ന സാധനങ്ങൾ, പൊതുവായത്.'"
+ },
+ {
+  "why": "No receiving group here",
+  "file": "HelpData.gs",
+  "find": "'Type a word in the search box at the top of Settings: only the settings whose wording has it stay on screen, and typing a group\\'s name (receiving, payments, stock) shows that whole group. Values you have already changed stay as they are while you search.'",
+  "replace": "'Type a word in the search box at the top of Settings: only the settings whose wording has it stay on screen, and typing a group\\'s name (sales, payments, stock) shows that whole group. Values you have already changed stay as they are while you search.'"
+ },
+ {
+  "why": "No receiving group here",
+  "file": "HelpHi.gs",
+  "find": "'सेटिंग्स के ऊपर खोज बॉक्स में कोई शब्द लिखें: केवल वे सेटिंग दिखती हैं जिनके शब्दों में वह है, और किसी समूह का नाम (प्राप्ति, भुगतान, स्टॉक) लिखने पर वह पूरा समूह दिखता है। खोजते समय पहले बदले गए मान वैसे ही रहते हैं।'",
+  "replace": "'सेटिंग्स के ऊपर खोज बॉक्स में कोई शब्द लिखें: केवल वे सेटिंग दिखती हैं जिनके शब्दों में वह है, और किसी समूह का नाम (बिक्री, भुगतान, स्टॉक) लिखने पर वह पूरा समूह दिखता है। खोजते समय पहले बदले गए मान वैसे ही रहते हैं।'"
+ },
+ {
+  "why": "No receiving group here",
+  "file": "HelpMl.gs",
+  "find": "'ക്രമീകരണങ്ങളുടെ മുകളിലെ തിരയൽ ബോക്സിൽ ഒരു വാക്ക് ടൈപ്പ് ചെയ്യുക: ആ വാക്കുള്ള ക്രമീകരണങ്ങൾ മാത്രം കാണും, ഒരു ഗ്രൂപ്പിന്റെ പേര് (സ്വീകരണം, പേയ്മെന്റ്, സ്റ്റോക്ക്) ടൈപ്പ് ചെയ്താൽ ആ ഗ്രൂപ്പ് മുഴുവൻ കാണും. തിരയുമ്പോൾ മുമ്പ് മാറ്റിയ മൂല്യങ്ങൾ അതുപോലെ നിൽക്കും.'",
+  "replace": "'ക്രമീകരണങ്ങളുടെ മുകളിലെ തിരയൽ ബോക്സിൽ ഒരു വാക്ക് ടൈപ്പ് ചെയ്യുക: ആ വാക്കുള്ള ക്രമീകരണങ്ങൾ മാത്രം കാണും, ഒരു ഗ്രൂപ്പിന്റെ പേര് (വിൽപന, പേയ്മെന്റ്, സ്റ്റോക്ക്) ടൈപ്പ് ചെയ്താൽ ആ ഗ്രൂപ്പ് മുഴുവൻ കാണും. തിരയുമ്പോൾ മുമ്പ് മാറ്റിയ മൂല്യങ്ങൾ അതുപോലെ നിൽക്കും.'"
+ },
+ {
+  "why": "No inspection here",
+  "file": "HelpData.gs",
+  "find": "'check record checklist inspection audit'",
+  "replace": "'check record checklist dispatch audit'"
+ },
+ {
+  "why": "No employees here",
+  "file": "HelpData.gs",
+  "find": "'Bring in many parties, items, employees and other masters at once from an Excel file.'",
+  "replace": "'Bring in many parties, items, leads and other masters at once from an Excel file.'"
+ },
+ {
+  "why": "No employees here",
+  "file": "HelpHi.gs",
+  "find": "'बहुत सी पार्टियाँ, आइटम, कर्मचारी और दूसरे मास्टर एक बार में एक्सेल फ़ाइल से लाएँ।'",
+  "replace": "'बहुत सी पार्टियाँ, आइटम, लीड और दूसरे मास्टर एक बार में एक्सेल फ़ाइल से लाएँ।'"
+ },
+ {
+  "why": "No employees here",
+  "file": "HelpMl.gs",
+  "find": "'ധാരാളം പാർട്ടികൾ, ഇനങ്ങൾ, ജീവനക്കാർ, മറ്റ് മാസ്റ്ററുകൾ എന്നിവ ഒറ്റയടിക്ക് ഒരു എക്സൽ ഫയലിൽ നിന്ന് കൊണ്ടുവരിക.'",
+  "replace": "'ധാരാളം പാർട്ടികൾ, ഇനങ്ങൾ, ലീഡുകൾ, മറ്റ് മാസ്റ്ററുകൾ എന്നിവ ഒറ്റയടിക്ക് ഒരു എക്സൽ ഫയലിൽ നിന്ന് കൊണ്ടുവരിക.'"
+ },
+ {
+  "why": "The formats of this app: no salesperson, TDS, storage, locations or employees",
+  "file": "HelpData.gs",
+  "find": "'Each format has a column for every field of its screen: parties with their country, a second address line, contact people, bank account, salesperson, agent and price list (and Accounts\\' payment terms, credit limit and TDS with a lower-deduction certificate); items with every stock, quality, lab and storage field; locations with code, branch, ranges and capacity; employees with notice period, blood group, home address and emergency contact. The Choices sheet lists what each column accepts, and the note under each caption says how to fill it.'",
+  "replace": "'Each format has a column for every field of its screen: parties with their country, a second address line, contact people, bank account, agent and price list (and Accounts\\' payment terms and credit limit); items with their units, tax and selling prices. The Choices sheet lists what each column accepts, and the note under each caption says how to fill it.'"
+ },
+ {
+  "why": "The formats of this app: no salesperson, TDS, storage, locations or employees",
+  "file": "HelpHi.gs",
+  "find": "'हर प्रारूप में उसकी स्क्रीन के हर फ़ील्ड का कॉलम है: पार्टियाँ देश, पते की दूसरी पंक्ति, संपर्क व्यक्ति, बैंक खाता, विक्रेता, एजेंट और मूल्य सूची के साथ (और Accounts की भुगतान शर्तें, क्रेडिट सीमा और कम कटौती प्रमाणपत्र सहित TDS); सामान हर स्टॉक, गुणवत्ता, लैब और भंडारण फ़ील्ड के साथ; स्थान कोड, शाखा, सीमाओं और क्षमता के साथ; कर्मचारी नोटिस अवधि, ब्लड ग्रुप, घर का पता और आपात संपर्क के साथ। Choices शीट बताती है कि हर कॉलम क्या लेता है, और हर शीर्षक के नीचे का नोट बताता है कि कैसे भरें।'",
+  "replace": "'हर प्रारूप में उसकी स्क्रीन के हर फ़ील्ड का कॉलम है: पार्टियाँ देश, पते की दूसरी पंक्ति, संपर्क व्यक्ति, बैंक खाता, एजेंट और मूल्य सूची के साथ (और Accounts की भुगतान शर्तें और क्रेडिट सीमा); सामान इकाइयों, टैक्स और बिक्री दामों के साथ। Choices शीट बताती है कि हर कॉलम क्या लेता है, और हर शीर्षक के नीचे का नोट बताता है कि कैसे भरें।'"
+ },
+ {
+  "why": "The formats of this app: no salesperson, TDS, storage, locations or employees",
+  "file": "HelpMl.gs",
+  "find": "'ഓരോ ഫോർമാറ്റിലും അതിന്റെ സ്ക്രീനിലെ ഓരോ ഫീൽഡിനും ഒരു കോളമുണ്ട്: പാർട്ടികൾ രാജ്യം, വിലാസത്തിന്റെ രണ്ടാം വരി, കോൺടാക്റ്റ് വ്യക്തികൾ, ബാങ്ക് അക്കൗണ്ട്, സെയിൽസ്പേഴ്സൺ, ഏജന്റ്, വില പട്ടിക എന്നിവയോടെ (അക്കൗണ്ട്സിന്റെ പേയ്മെന്റ് വ്യവസ്ഥകൾ, ക്രെഡിറ്റ് പരിധി, കുറഞ്ഞ കിഴിവ് സർട്ടിഫിക്കറ്റോടെ TDS എന്നിവയും); ഇനങ്ങൾ എല്ലാ സ്റ്റോക്ക്, ഗുണനിലവാര, ലാബ്, സംഭരണ ഫീൽഡുകളോടെ; സ്ഥലങ്ങൾ കോഡ്, ശാഖ, പരിധികൾ, ശേഷി എന്നിവയോടെ; ജീവനക്കാർ നോട്ടീസ് കാലയളവ്, രക്തഗ്രൂപ്പ്, വീട്ടുവിലാസം, അടിയന്തര കോൺടാക്റ്റ് എന്നിവയോടെ. ഓരോ കോളവും എന്ത് സ്വീകരിക്കുമെന്ന് Choices ഷീറ്റ് പറയുന്നു, ഓരോ തലക്കെട്ടിനും താഴെയുള്ള കുറിപ്പ് എങ്ങനെ പൂരിപ്പിക്കണമെന്നും.'",
+  "replace": "'ഓരോ ഫോർമാറ്റിലും അതിന്റെ സ്ക്രീനിലെ ഓരോ ഫീൽഡിനും ഒരു കോളമുണ്ട്: പാർട്ടികൾ രാജ്യം, വിലാസത്തിന്റെ രണ്ടാം വരി, കോൺടാക്റ്റ് വ്യക്തികൾ, ബാങ്ക് അക്കൗണ്ട്, ഏജന്റ്, വില പട്ടിക എന്നിവയോടെ (അക്കൗണ്ട്സിന്റെ പേയ്മെന്റ് വ്യവസ്ഥകളും ക്രെഡിറ്റ് പരിധിയും); ഇനങ്ങൾ യൂണിറ്റുകൾ, നികുതി, വിൽപന വിലകൾ എന്നിവയോടെ. ഓരോ കോളവും എന്ത് സ്വീകരിക്കുമെന്ന് Choices ഷീറ്റ് പറയുന്നു, ഓരോ തലക്കെട്ടിനും താഴെയുള്ള കുറിപ്പ് എങ്ങനെ പൂരിപ്പിക്കണമെന്നും.'"
+ },
+ {
+  "why": "This app has no chart of accounts or HR set-up of its own",
+  "file": "HelpData.gs",
+  "find": "'The Super admin taps Add as a company here on a group company (or Add a group company here). It is set up like the company you are in: chart of accounts, settings, number formats from 1, rules and HR set-up. Its books, stock, people and documents stay apart.'",
+  "replace": "'The Super admin taps Add as a company here on a group company (or Add a group company here). It is set up like the company you are in: settings, number formats from 1 and rules. Its books, stock, people and documents stay apart.'"
+ },
+ {
+  "why": "This app has no chart of accounts or HR set-up of its own",
+  "file": "HelpHi.gs",
+  "find": "'सुपर एडमिन किसी समूह की कंपनी पर यहाँ कंपनी के रूप में जोड़ें (या यहाँ समूह की कंपनी जोड़ें) पर टैप करते हैं। यह आपकी अभी की कंपनी जैसी बनती है: खातों का चार्ट, सेटिंग्स, 1 से शुरू होने वाले नंबर, नियम और एचआर सेटअप। इसके खाते, स्टॉक, लोग और दस्तावेज़ अलग रहते हैं।'",
+  "replace": "'सुपर एडमिन किसी समूह की कंपनी पर यहाँ कंपनी के रूप में जोड़ें (या यहाँ समूह की कंपनी जोड़ें) पर टैप करते हैं। यह आपकी अभी की कंपनी जैसी बनती है: सेटिंग्स, 1 से शुरू होने वाले नंबर और नियम। इसके खाते, स्टॉक, लोग और दस्तावेज़ अलग रहते हैं।'"
+ },
+ {
+  "why": "This app has no chart of accounts or HR set-up of its own",
+  "file": "HelpMl.gs",
+  "find": "'സൂപ്പർ അഡ്മിൻ ഒരു ഗ്രൂപ്പ് സ്ഥാപനത്തിൽ ഇവിടെ ഒരു കമ്പനിയായി ചേർക്കുക (അല്ലെങ്കിൽ ഇവിടെ ഒരു ഗ്രൂപ്പ് കമ്പനി ചേർക്കുക) ടാപ്പ് ചെയ്യുന്നു. ഇത് നിങ്ങൾ ഇപ്പോഴുള്ള കമ്പനിയെപ്പോലെ തുടങ്ങുന്നു: അക്കൗണ്ട് ചാർട്ട്, ക്രമീകരണങ്ങൾ, 1 മുതൽ തുടങ്ങുന്ന നമ്പറുകൾ, നിയമങ്ങൾ, HR സജ്ജീകരണം. ഇതിന്റെ അക്കൗണ്ടുകൾ, സ്റ്റോക്ക്, ആളുകൾ, രേഖകൾ എന്നിവ വേറിട്ട് നിൽക്കുന്നു.'",
+  "replace": "'സൂപ്പർ അഡ്മിൻ ഒരു ഗ്രൂപ്പ് സ്ഥാപനത്തിൽ ഇവിടെ ഒരു കമ്പനിയായി ചേർക്കുക (അല്ലെങ്കിൽ ഇവിടെ ഒരു ഗ്രൂപ്പ് കമ്പനി ചേർക്കുക) ടാപ്പ് ചെയ്യുന്നു. ഇത് നിങ്ങൾ ഇപ്പോഴുള്ള കമ്പനിയെപ്പോലെ തുടങ്ങുന്നു: ക്രമീകരണങ്ങൾ, 1 മുതൽ തുടങ്ങുന്ന നമ്പറുകൾ, നിയമങ്ങൾ. ഇതിന്റെ അക്കൗണ്ടുകൾ, സ്റ്റോക്ക്, ആളുകൾ, രേഖകൾ എന്നിവ വേറിട്ട് നിൽക്കുന്നു.'"
+ },
+ {
+  "why": "Employee bank details and tax declarations are checked in the HR app",
+  "file": "HelpData.gs",
+  "find": "'Everything waiting for you to check, under a heading for each kind: parties, item tax rates, GST rates of HSN/SAC codes, employee bank details, tax declarations. You see only the headings you may check; every check is recorded against you.'",
+  "replace": "'Everything waiting for you to check, under a heading for each kind: parties, item tax rates and GST rates of HSN/SAC codes. You see only the headings you may check; every check is recorded against you.'"
+ },
+ {
+  "why": "Employee bank details and tax declarations are checked in the HR app",
+  "file": "HelpHi.gs",
+  "find": "'आपकी जाँच के लिए जो कुछ इंतज़ार में है, हर प्रकार के अलग शीर्षक के नीचे: पार्टियाँ, आइटम की टैक्स दरें, HSN/SAC कोड की GST दरें, कर्मचारी बैंक विवरण, टैक्स घोषणाएँ। आपको केवल वही शीर्षक दिखते हैं जिनकी जाँच आप कर सकते हैं; हर जाँच आपके नाम दर्ज होती है।'",
+  "replace": "'आपकी जाँच के लिए जो कुछ इंतज़ार में है, हर प्रकार के अलग शीर्षक के नीचे: पार्टियाँ, आइटम की टैक्स दरें और HSN/SAC कोड की GST दरें। आपको केवल वही शीर्षक दिखते हैं जिनकी जाँच आप कर सकते हैं; हर जाँच आपके नाम दर्ज होती है।'"
+ },
+ {
+  "why": "Employee bank details and tax declarations are checked in the HR app",
+  "file": "HelpMl.gs",
+  "find": "'നിങ്ങൾ പരിശോധിക്കാൻ കാത്തിരിക്കുന്നതെല്ലാം, ഓരോ തരത്തിനും വേറെ തലക്കെട്ടിൽ: പാർട്ടികൾ, ഇനങ്ങളുടെ നികുതി നിരക്ക്, HSN/SAC കോഡുകളുടെ GST നിരക്ക്, ജീവനക്കാരുടെ ബാങ്ക് വിവരങ്ങൾ, നികുതി പ്രഖ്യാപനങ്ങൾ. നിങ്ങൾക്ക് പരിശോധിക്കാവുന്ന തലക്കെട്ടുകൾ മാത്രം കാണും; ഓരോ പരിശോധനയും നിങ്ങളുടെ പേരിൽ രേഖപ്പെടുത്തും.'",
+  "replace": "'നിങ്ങൾ പരിശോധിക്കാൻ കാത്തിരിക്കുന്നതെല്ലാം, ഓരോ തരത്തിനും വേറെ തലക്കെട്ടിൽ: പാർട്ടികൾ, ഇനങ്ങളുടെ നികുതി നിരക്ക്, HSN/SAC കോഡുകളുടെ GST നിരക്ക്. നിങ്ങൾക്ക് പരിശോധിക്കാവുന്ന തലക്കെട്ടുകൾ മാത്രം കാണും; ഓരോ പരിശോധനയും നിങ്ങളുടെ പേരിൽ രേഖപ്പെടുത്തും.'"
+ },
+ {
+  "why": "Only parties and tax rates here",
+  "file": "HelpData.gs",
+  "find": "'Tap Verify. Under Parties, the parties waiting are listed with who added them and any missing documents; the other headings list items, codes, bank details and declarations waiting, each with Open and, where it can be done there, its check button.'",
+  "replace": "'Tap Verify. Under Parties, the parties waiting are listed with who added them and any missing documents; the other headings list items and codes waiting, each with Open and its Tax checked button.'"
+ },
+ {
+  "why": "Only parties and tax rates here",
+  "file": "HelpHi.gs",
+  "find": "'सत्यापन पर टैप करें। पार्टियाँ के नीचे इंतज़ार कर रही पार्टियाँ, किसने जोड़ी और कौन से दस्तावेज़ कम हैं, के साथ दिखती हैं; बाकी शीर्षकों में इंतज़ार कर रहे आइटम, कोड, बैंक विवरण और घोषणाएँ हैं, हर एक के साथ खोलें और, जहाँ वहीं हो सके, उसका जाँच बटन।'",
+  "replace": "'सत्यापन पर टैप करें। पार्टियाँ के नीचे इंतज़ार कर रही पार्टियाँ, किसने जोड़ी और कौन से दस्तावेज़ कम हैं, के साथ दिखती हैं; बाकी शीर्षकों में इंतज़ार कर रहे आइटम और कोड हैं, हर एक के साथ खोलें और उसका टैक्स जाँचा बटन।'"
+ },
+ {
+  "why": "Only parties and tax rates here",
+  "file": "HelpMl.gs",
+  "find": "'പരിശോധന ടാപ്പ് ചെയ്യുക. പാർട്ടികൾ എന്നതിന് താഴെ കാത്തിരിക്കുന്ന പാർട്ടികൾ, ആര് ചേർത്തു, ഏതൊക്കെ രേഖകൾ ഇല്ല എന്നിവ സഹിതം കാണാം; മറ്റ് തലക്കെട്ടുകളിൽ കാത്തിരിക്കുന്ന ഇനങ്ങൾ, കോഡുകൾ, ബാങ്ക് വിവരങ്ങൾ, പ്രഖ്യാപനങ്ങൾ, ഓരോന്നിനും തുറക്കുക ബട്ടണും, അവിടെ ചെയ്യാവുന്നിടത്ത് പരിശോധനാ ബട്ടണും.'",
+  "replace": "'പരിശോധന ടാപ്പ് ചെയ്യുക. പാർട്ടികൾ എന്നതിന് താഴെ കാത്തിരിക്കുന്ന പാർട്ടികൾ, ആര് ചേർത്തു, ഏതൊക്കെ രേഖകൾ ഇല്ല എന്നിവ സഹിതം കാണാം; മറ്റ് തലക്കെട്ടുകളിൽ കാത്തിരിക്കുന്ന ഇനങ്ങളും കോഡുകളും, ഓരോന്നിനും തുറക്കുക ബട്ടണും നികുതി പരിശോധിച്ചു ബട്ടണും.'"
+ },
+ {
+  "why": "No vendor ordering here",
+  "file": "HelpData.gs",
+  "find": "'Tap Verify once every check is ticked. A vendor can then be ordered from once Purchase approves it.'",
+  "replace": "'Tap Verify once every check is ticked. The party is then ready for business.'"
+ },
+ {
+  "why": "No vendor ordering here",
+  "file": "HelpHi.gs",
+  "find": "'हर जाँच पर टिक होने के बाद सत्यापित करें पर टैप करें। फिर खरीद की मंज़ूरी के बाद विक्रेता से ऑर्डर हो सकता है।'",
+  "replace": "'हर जाँच पर टिक होने के बाद सत्यापित करें पर टैप करें। फिर पार्टी के साथ काम शुरू हो सकता है।'"
+ },
+ {
+  "why": "No vendor ordering here",
+  "file": "HelpMl.gs",
+  "find": "'എല്ലാ പരിശോധനകളും ടിക് ചെയ്ത ശേഷം പരിശോധിച്ച് ഉറപ്പാക്കുക ടാപ്പ് ചെയ്യുക. പിന്നെ പർച്ചേസ് അംഗീകരിച്ചതിന് ശേഷം വെണ്ടറിൽ നിന്ന് ഓർഡർ ചെയ്യാം.'",
+  "replace": "'എല്ലാ പരിശോധനകളും ടിക് ചെയ്ത ശേഷം പരിശോധിച്ച് ഉറപ്പാക്കുക ടാപ്പ് ചെയ്യുക. പിന്നെ പാർട്ടിയുമായി ഇടപാട് തുടങ്ങാം.'"
+ },
+ {
+  "why": "No receiving here: checklists are answered on Checks and at dispatch",
+  "file": "HelpData.gs",
+  "find": "'Add them all to the same checklist (or give them the same checklist name in the Excel file). They are answered together when the goods arrive; one rejected mandatory point rejects the delivery.'",
+  "replace": "'Add them all to the same checklist (or give them the same checklist name in the Excel file). They are answered together when the check is done; a rejected mandatory point fails the check.'"
+ },
+ {
+  "why": "No receiving here: checklists are answered on Checks and at dispatch",
+  "file": "HelpHi.gs",
+  "find": "'सबको एक ही जाँच-सूची में जोड़ें (या Excel फ़ाइल में उन्हें एक ही जाँच-सूची का नाम दें)। माल आने पर सबका उत्तर एक साथ दिया जाता है; एक अस्वीकृत अनिवार्य बिंदु पूरी डिलीवरी अस्वीकार करता है।'",
+  "replace": "'सबको एक ही जाँच-सूची में जोड़ें (या Excel फ़ाइल में उन्हें एक ही जाँच-सूची का नाम दें)। जाँच करते समय सबका उत्तर एक साथ दिया जाता है; एक अस्वीकृत अनिवार्य बिंदु जाँच को विफल करता है।'"
+ },
+ {
+  "why": "No receiving here: checklists are answered on Checks and at dispatch",
+  "file": "HelpMl.gs",
+  "find": "'എല്ലാം ഒരേ പരിശോധനാ പട്ടികയിൽ ചേർക്കുക (അല്ലെങ്കിൽ Excel ഫയലിൽ അവയ്ക്ക് ഒരേ പട്ടികയുടെ പേര് നൽകുക). സാധനങ്ങൾ എത്തുമ്പോൾ എല്ലാത്തിനും ഒരുമിച്ച് ഉത്തരം നൽകും; നിരസിച്ച ഒരു നിർബന്ധ പോയിന്റ് ഡെലിവറി മുഴുവൻ നിരസിക്കും.'",
+  "replace": "'എല്ലാം ഒരേ പരിശോധനാ പട്ടികയിൽ ചേർക്കുക (അല്ലെങ്കിൽ Excel ഫയലിൽ അവയ്ക്ക് ഒരേ പട്ടികയുടെ പേര് നൽകുക). പരിശോധന നടത്തുമ്പോൾ എല്ലാത്തിനും ഒരുമിച്ച് ഉത്തരം നൽകും; നിരസിച്ച ഒരു നിർബന്ധ പോയിന്റ് പരിശോധന പരാജയപ്പെടുത്തും.'"
+ },
+ {
+  "why": "No return to the vendor here",
+  "file": "HelpData.gs",
+  "find": "'Restock, rework, return to the vendor (this makes a draft debit note), sell as seconds at a lower value, or scrap. Split the quantity if parts go different ways.'",
+  "replace": "'Restock, rework, sell as seconds at a lower value, or scrap. Split the quantity if parts go different ways.'"
+ },
+ {
+  "why": "No return to the vendor here",
+  "file": "HelpHi.gs",
+  "find": "'वापस स्टॉक में, मरम्मत, विक्रेता को वापस (इससे ड्राफ़्ट डेबिट नोट बनता है), कम मूल्य पर सेकंड के रूप में बेचें, या कबाड़। हिस्से अलग-अलग जाएँ तो मात्रा बाँटें।'",
+  "replace": "'वापस स्टॉक में, मरम्मत, कम मूल्य पर सेकंड के रूप में बेचें, या कबाड़। हिस्से अलग-अलग जाएँ तो मात्रा बाँटें।'"
+ },
+ {
+  "why": "No return to the vendor here",
+  "file": "HelpMl.gs",
+  "find": "'വീണ്ടും സ്റ്റോക്കിലേക്ക്, പുനർനിർമ്മാണം, വെണ്ടർക്ക് തിരിച്ച് (ഇത് ഒരു ഡ്രാഫ്റ്റ് ഡെബിറ്റ് നോട്ട് ഉണ്ടാക്കും), കുറഞ്ഞ മൂല്യത്തിൽ സെക്കൻഡായി വിൽക്കുക, അല്ലെങ്കിൽ ആക്രി. ഭാഗങ്ങൾ വ്യത്യസ്ത വഴിക്ക് പോകുന്നെങ്കിൽ അളവ് വിഭജിക്കുക.'",
+  "replace": "'വീണ്ടും സ്റ്റോക്കിലേക്ക്, പുനർനിർമ്മാണം, കുറഞ്ഞ മൂല്യത്തിൽ സെക്കൻഡായി വിൽക്കുക, അല്ലെങ്കിൽ ആക്രി. ഭാഗങ്ങൾ വ്യത്യസ്ത വഴിക്ക് പോകുന്നെങ്കിൽ അളവ് വിഭജിക്കുക.'"
+ },
+ {
+  "why": "No project billing here",
+  "file": "HelpData.gs",
+  "find": "'New agreement shows only for people allowed to make agreements. On project billing, Billing agreement, Hours and Reached show to people who look after the project\\'s billing, and Make the order to people who may make orders. Ask your manager.'",
+  "replace": "'New agreement shows only for people allowed to make agreements, and Make the order to people who may make orders. Ask your manager.'"
+ },
+ {
+  "why": "No project billing here",
+  "file": "HelpHi.gs",
+  "find": "'नया अनुबंध केवल उन्हें दिखता है जिन्हें अनुबंध बनाने की अनुमति है। प्रोजेक्ट बिलिंग में बिलिंग अनुबंध, घंटे और पहुँचा उन्हें दिखते हैं जो प्रोजेक्ट की बिलिंग देखते हैं, और ऑर्डर बनाएँ उन्हें जो ऑर्डर बना सकते हैं। अपने मैनेजर से पूछें।'",
+  "replace": "'नया अनुबंध केवल उन्हें दिखता है जिन्हें अनुबंध बनाने की अनुमति है, और ऑर्डर बनाएँ उन्हें जो ऑर्डर बना सकते हैं। अपने मैनेजर से पूछें।'"
+ },
+ {
+  "why": "No project billing here",
+  "file": "HelpMl.gs",
+  "find": "'കരാറുകൾ ഉണ്ടാക്കാൻ അനുമതിയുള്ളവർക്ക് മാത്രമേ പുതിയ കരാർ കാണൂ. പ്രോജക്ട് ബില്ലിങ്ങിൽ ബില്ലിങ് കരാർ, മണിക്കൂറുകൾ, എത്തി എന്നിവ പ്രോജക്ടിന്റെ ബില്ലിങ് നോക്കുന്നവർക്കും, ഓർഡർ ഉണ്ടാക്കുക ഓർഡറുകൾ ഉണ്ടാക്കാവുന്നവർക്കും കാണും. മാനേജരോട് ചോദിക്കുക.'",
+  "replace": "'കരാറുകൾ ഉണ്ടാക്കാൻ അനുമതിയുള്ളവർക്ക് മാത്രമേ പുതിയ കരാർ കാണൂ, ഓർഡർ ഉണ്ടാക്കുക ഓർഡറുകൾ ഉണ്ടാക്കാവുന്നവർക്കും. മാനേജരോട് ചോദിക്കുക.'"
+ },
+ {
+  "why": "No storage conditions here",
+  "file": "HelpData.gs",
+  "find": "'Group items, and set the purchase class and ledger for each group. A category can also carry its own details (such as the FSSAI category or the drug schedule) and the storage conditions its new items start with.'",
+  "replace": "'Group items, and set the purchase class and ledger for each group. A category can also carry its own details (such as the FSSAI category or the drug schedule).'"
+ },
+ {
+  "why": "No storage conditions here",
+  "file": "HelpHi.gs",
+  "find": "'आइटमों को समूह में रखें, और हर समूह का खरीद वर्ग और खाता तय करें। श्रेणी अपना विवरण (जैसे FSSAI श्रेणी या दवा अनुसूची) और नए आइटमों की शुरुआती भंडारण शर्तें भी रख सकती है।'",
+  "replace": "'आइटमों को समूह में रखें, और हर समूह का खरीद वर्ग और खाता तय करें। श्रेणी अपना विवरण (जैसे FSSAI श्रेणी या दवा अनुसूची) भी रख सकती है।'"
+ },
+ {
+  "why": "No storage conditions here",
+  "file": "HelpMl.gs",
+  "find": "'ഇനങ്ങളെ കൂട്ടങ്ങളാക്കുക, ഓരോ കൂട്ടത്തിന്റെയും വാങ്ങൽ ക്ലാസും ലെഡ്ജറും നിശ്ചയിക്കുക. ഒരു വിഭാഗത്തിന് സ്വന്തം വിവരങ്ങളും (FSSAI വിഭാഗം അല്ലെങ്കിൽ മരുന്ന് ഷെഡ്യൂൾ പോലെ) പുതിയ ഇനങ്ങൾക്കുള്ള തുടക്ക സംഭരണ വ്യവസ്ഥകളും ഉണ്ടാകാം.'",
+  "replace": "'ഇനങ്ങളെ കൂട്ടങ്ങളാക്കുക, ഓരോ കൂട്ടത്തിന്റെയും വാങ്ങൽ ക്ലാസും ലെഡ്ജറും നിശ്ചയിക്കുക. ഒരു വിഭാഗത്തിന് സ്വന്തം വിവരങ്ങളും (FSSAI വിഭാഗം അല്ലെങ്കിൽ മരുന്ന് ഷെഡ്യൂൾ പോലെ) ഉണ്ടാകാം.'"
+ },
+ {
+  "why": "The Cancel button of a credit note, which this app shows",
+  "file": "HelpData.gs",
+  "find": "'New shows to people who take orders, make bills or collect payments. Post shows on a draft to someone other than the person who raised it, once returned goods are counted in, for people allowed to post credit notes (usually Accounts). Ask your manager.'",
+  "replace": "'New shows to people who take orders, make bills or collect payments. Post shows on a draft to someone other than the person who raised it, once returned goods are counted in, for people allowed to post credit notes (usually Accounts). Cancel shows on a draft until its goods are in quarantine. Ask your manager.'"
+ },
+ {
+  "why": "The Cancel button of a credit note, which this app shows",
+  "file": "HelpHi.gs",
+  "find": "'नया उन्हें दिखता है जो ऑर्डर लेते, बिल बनाते या भुगतान वसूलते हैं। पोस्ट करें ड्राफ़्ट पर, लौटा माल गिने जाने के बाद, बनाने वाले के अलावा किसी और को दिखता है जिसे क्रेडिट नोट पोस्ट करने की अनुमति हो (आमतौर पर लेखा विभाग)। अपने मैनेजर से पूछें।'",
+  "replace": "'नया उन्हें दिखता है जो ऑर्डर लेते, बिल बनाते या भुगतान वसूलते हैं। पोस्ट करें ड्राफ़्ट पर, लौटा माल गिने जाने के बाद, बनाने वाले के अलावा किसी और को दिखता है जिसे क्रेडिट नोट पोस्ट करने की अनुमति हो (आमतौर पर लेखा विभाग)। रद्द करें ड्राफ़्ट पर तब तक दिखता है जब तक उसका माल क्वारंटीन में न चला जाए। अपने मैनेजर से पूछें।'"
+ },
+ {
+  "why": "The Cancel button of a credit note, which this app shows",
+  "file": "HelpMl.gs",
+  "find": "'ഓർഡർ എടുക്കുന്നവർക്കും ബില്ലുണ്ടാക്കുന്നവർക്കും പണം പിരിക്കുന്നവർക്കും പുതിയത് കാണും. തിരിച്ചുവന്ന സാധനങ്ങൾ എണ്ണിക്കഴിഞ്ഞാൽ, ഡ്രാഫ്റ്റിൽ, ഉണ്ടാക്കിയ ആളല്ലാത്ത, ക്രെഡിറ്റ് നോട്ട് പോസ്റ്റ് ചെയ്യാൻ അനുമതിയുള്ള ഒരാൾക്ക് (സാധാരണ അക്കൗണ്ട്സ്) പോസ്റ്റ് ചെയ്യുക കാണും. മാനേജരോട് ചോദിക്കുക.'",
+  "replace": "'ഓർഡർ എടുക്കുന്നവർക്കും ബില്ലുണ്ടാക്കുന്നവർക്കും പണം പിരിക്കുന്നവർക്കും പുതിയത് കാണും. തിരിച്ചുവന്ന സാധനങ്ങൾ എണ്ണിക്കഴിഞ്ഞാൽ, ഡ്രാഫ്റ്റിൽ, ഉണ്ടാക്കിയ ആളല്ലാത്ത, ക്രെഡിറ്റ് നോട്ട് പോസ്റ്റ് ചെയ്യാൻ അനുമതിയുള്ള ഒരാൾക്ക് (സാധാരണ അക്കൗണ്ട്സ്) പോസ്റ്റ് ചെയ്യുക കാണും. സാധനങ്ങൾ ക്വാറന്റൈനിൽ എത്തുന്നതുവരെ ഡ്രാഫ്റ്റിൽ റദ്ദാക്കുക കാണും. മാനേജരോട് ചോദിക്കുക.'"
+ },
+ {
+  "why": "Names the Only roles that are on button, which lost its step with the org chart",
+  "file": "HelpData.gs",
+  "find": "'Tap the switches of the roles you want. Nothing changes until you press Update. Write the reason, then Update.'",
+  "replace": "'Tap the switches of the roles you want; Only roles that are on hides the others. Nothing changes until you press Update. Write the reason, then Update.'"
+ },
+ {
+  "why": "Names the Only roles that are on button, which lost its step with the org chart",
+  "file": "HelpHi.gs",
+  "find": "'जिन भूमिकाओं को चाहिए उनके स्विच टैप करें। अपडेट करें दबाने तक कुछ नहीं बदलता। कारण लिखें, फिर अपडेट करें।'",
+  "replace": "'जिन भूमिकाओं को चाहिए उनके स्विच टैप करें; केवल चालू भूमिकाएँ बाकी को छिपाता है। अपडेट करें दबाने तक कुछ नहीं बदलता। कारण लिखें, फिर अपडेट करें।'"
+ },
+ {
+  "why": "Names the Only roles that are on button, which lost its step with the org chart",
+  "file": "HelpMl.gs",
+  "find": "'വേണ്ട റോളുകളുടെ സ്വിച്ചുകൾ ടാപ്പ് ചെയ്യുക. അപ്ഡേറ്റ് ചെയ്യുക അമർത്തുന്നതുവരെ ഒന്നും മാറില്ല. കാരണം നൽകി, പിന്നെ അപ്ഡേറ്റ് ചെയ്യുക.'",
+  "replace": "'വേണ്ട റോളുകളുടെ സ്വിച്ചുകൾ ടാപ്പ് ചെയ്യുക; ഓണായ റോളുകൾ മാത്രം മറ്റുള്ളവ മറയ്ക്കും. അപ്ഡേറ്റ് ചെയ്യുക അമർത്തുന്നതുവരെ ഒന്നും മാറില്ല. കാരണം നൽകി, പിന്നെ അപ്ഡേറ്റ് ചെയ്യുക.'"
+ },
+ {
+  "why": "Names the Approve button Accounts taps on an item's tax",
+  "file": "HelpData.gs",
+  "find": "'Take the GST rate from the HSN code (the usual case). Accounts checks it before the item can be billed or ordered.'",
+  "replace": "'Take the GST rate from the HSN code (the usual case). Accounts checks it and taps Approve before the item can be billed or ordered.'"
+ },
+ {
+  "why": "Names the Approve button Accounts taps on an item's tax",
+  "file": "HelpHi.gs",
+  "find": "'GST दर HSN कोड से लें (आम तौर पर)। आइटम का बिल या ऑर्डर होने से पहले खाते इसे जाँचते हैं।'",
+  "replace": "'GST दर HSN कोड से लें (आम तौर पर)। आइटम का बिल या ऑर्डर होने से पहले लेखा विभाग इसे जाँचकर मंज़ूर दबाते हैं।'"
+ },
+ {
+  "why": "Names the Approve button Accounts taps on an item's tax",
+  "file": "HelpMl.gs",
+  "find": "'GST നിരക്ക് HSN കോഡിൽ നിന്ന് എടുക്കുക (സാധാരണ). ഇനം ബിൽ ചെയ്യുകയോ ഓർഡർ ചെയ്യുകയോ ചെയ്യുന്നതിന് മുമ്പ് അക്കൗണ്ട്സ് ഇത് പരിശോധിക്കുന്നു.'",
+  "replace": "'GST നിരക്ക് HSN കോഡിൽ നിന്ന് എടുക്കുക (സാധാരണ). ഇനം ബിൽ ചെയ്യുകയോ ഓർഡർ ചെയ്യുകയോ ചെയ്യുന്നതിന് മുമ്പ് അക്കൗണ്ട്സ് ഇത് പരിശോധിച്ച് അംഗീകരിക്കുക ടാപ്പ് ചെയ്യുന്നു.'"
+ },
+ {
+  "why": "Names the setting that keeps backups",
+  "file": "HelpData.gs",
+  "find": "'Each night a dated backup copy of every file is made in the backup folder DigiTrans set up, and kept for the number of days set (14 to start with). A backup is for DigiTrans to restore from; it is not opened from the screens.'",
+  "replace": "'Each night a dated backup copy of every file is made in the backup folder DigiTrans set up, and kept for the number of days in Settings › general › \"Keep nightly backups for (days)\" (14 to start with). A backup is for DigiTrans to restore from; it is not opened from the screens.'"
+ },
+ {
+  "why": "Names the setting that keeps backups",
+  "file": "HelpHi.gs",
+  "find": "'हर रात हर फ़ाइल की तारीख़ वाली बैकअप कॉपी DigiTrans के बनाए बैकअप फ़ोल्डर में बनती है, और तय दिनों (शुरू में 14) तक रखी जाती है। बैकअप DigiTrans के वापस लाने के लिए है; स्क्रीन से नहीं खुलता।'",
+  "replace": "'हर रात हर फ़ाइल की तारीख़ वाली बैकअप कॉपी DigiTrans के बनाए बैकअप फ़ोल्डर में बनती है, और सेटिंग › सामान्य › रात के बैकअप इतने दिन रखें में तय दिनों (शुरू में 14) तक रखी जाती है। बैकअप DigiTrans के वापस लाने के लिए है; स्क्रीन से नहीं खुलता।'"
+ },
+ {
+  "why": "Names the setting that keeps backups",
+  "file": "HelpMl.gs",
+  "find": "'എല്ലാ രാത്രിയും എല്ലാ ഫയലിന്റെയും തീയതിയുള്ള ബാക്കപ്പ് പകർപ്പ് DigiTrans സജ്ജമാക്കിയ ബാക്കപ്പ് ഫോൾഡറിൽ ഉണ്ടാക്കി, നിശ്ചയിച്ച ദിവസങ്ങൾ (തുടക്കത്തിൽ 14) സൂക്ഷിക്കും. ബാക്കപ്പ് DigiTrans വീണ്ടെടുക്കാനുള്ളതാണ്; സ്ക്രീനുകളിൽ നിന്ന് തുറക്കില്ല.'",
+  "replace": "'എല്ലാ രാത്രിയും എല്ലാ ഫയലിന്റെയും തീയതിയുള്ള ബാക്കപ്പ് പകർപ്പ് DigiTrans സജ്ജമാക്കിയ ബാക്കപ്പ് ഫോൾഡറിൽ ഉണ്ടാക്കി, ക്രമീകരണങ്ങൾ › പൊതുവായത് › രാത്രി ബാക്കപ്പുകൾ സൂക്ഷിക്കേണ്ട ദിവസങ്ങൾ എന്നതിലെ ദിവസങ്ങൾ (തുടക്കത്തിൽ 14) സൂക്ഷിക്കും. ബാക്കപ്പ് DigiTrans വീണ്ടെടുക്കാനുള്ളതാണ്; സ്ക്രീനുകളിൽ നിന്ന് തുറക്കില്ല.'"
+ },
+ {
+  "why": "Names the setting that switches the reminders",
+  "file": "HelpData.gs",
+  "find": "'Settings › receivables › \"Day for the overdue-customers reminder (0 Sunday … 6 Saturday)\": on that day each week, the Accounts manager and the Sales manager are told which customers have bills overdue.'",
+  "replace": "'Settings › receivables › \"Day for the overdue-customers reminder (0 Sunday … 6 Saturday)\": on that day each week, the Accounts manager and the Sales manager are told which customers have bills overdue. Settings › general › \"Send morning reminders (overdue customers)\" switches the reminder off.'"
+ },
+ {
+  "why": "Names the setting that switches the reminders",
+  "file": "HelpHi.gs",
+  "find": "'सेटिंग › प्राप्य › देर वाले ग्राहकों की याद का दिन (0 रविवार … 6 शनिवार): हर हफ़्ते उस दिन खाता प्रबंधक और बिक्री प्रबंधक को बताया जाता है कि किन ग्राहकों के बिल देर से हैं।'",
+  "replace": "'सेटिंग › प्राप्य › देर वाले ग्राहकों की याद का दिन (0 रविवार … 6 शनिवार): हर हफ़्ते उस दिन खाता प्रबंधक और बिक्री प्रबंधक को बताया जाता है कि किन ग्राहकों के बिल देर से हैं। सेटिंग › सामान्य › सुबह की याद भेजें (देर वाले ग्राहक) से यह याद बंद होती है।'"
+ },
+ {
+  "why": "Names the setting that switches the reminders",
+  "file": "HelpMl.gs",
+  "find": "'ക്രമീകരണങ്ങൾ › സ്വീകാര്യങ്ങൾ › കുടിശ്ശിക ഉപഭോക്താക്കളുടെ ഓർമ്മപ്പെടുത്തൽ ദിവസം (0 ഞായർ … 6 ശനി): എല്ലാ ആഴ്ചയും ആ ദിവസം ഏതൊക്കെ ഉപഭോക്താക്കളുടെ ബില്ലുകൾ കുടിശ്ശികയാണെന്ന് അക്കൗണ്ട്സ് മാനേജറെയും സെയിൽസ് മാനേജറെയും അറിയിക്കും.'",
+  "replace": "'ക്രമീകരണങ്ങൾ › സ്വീകാര്യങ്ങൾ › കുടിശ്ശിക ഉപഭോക്താക്കളുടെ ഓർമ്മപ്പെടുത്തൽ ദിവസം (0 ഞായർ … 6 ശനി): എല്ലാ ആഴ്ചയും ആ ദിവസം ഏതൊക്കെ ഉപഭോക്താക്കളുടെ ബില്ലുകൾ കുടിശ്ശികയാണെന്ന് അക്കൗണ്ട്സ് മാനേജറെയും സെയിൽസ് മാനേജറെയും അറിയിക്കും. ക്രമീകരണങ്ങൾ › പൊതുവായത് › രാവിലെ ഓർമ്മപ്പെടുത്തലുകൾ അയയ്ക്കുക (കുടിശ്ശിക ഉപഭോക്താക്കൾ) ഈ ഓർമ്മപ്പെടുത്തൽ നിർത്തും.'"
+ },
+ {
+  "why": "Names the scrap approval setting",
+  "file": "HelpData.gs",
+  "find": "'Settings › returns › \"Goods customers send back: straight to the store, always to quarantine, or the authorised person chooses\": decides whether counted-in returns go back to stock at once or wait in quarantine for a decision here.'",
+  "replace": "'Settings › returns › \"Goods customers send back: straight to the store, always to quarantine, or the authorised person chooses\": decides whether counted-in returns go back to stock at once or wait in quarantine for a decision here. \"Scrapping returned goods above this value needs a second person (₹)\": scrap above it waits for someone else to approve.'"
+ },
+ {
+  "why": "Names the scrap approval setting",
+  "file": "HelpHi.gs",
+  "find": "'सेटिंग › वापसी › ग्राहकों का लौटाया माल: सीधे स्टोर, हमेशा क्वारंटीन, या अधिकृत व्यक्ति चुनता है: तय करता है कि गिनकर लिया गया वापसी माल तुरंत स्टॉक में जाए या यहाँ फ़ैसले के लिए क्वारंटीन में रुके।'",
+  "replace": "'सेटिंग › वापसी › ग्राहकों का लौटाया माल: सीधे स्टोर, हमेशा क्वारंटीन, या अधिकृत व्यक्ति चुनता है: तय करता है कि गिनकर लिया गया वापसी माल तुरंत स्टॉक में जाए या यहाँ फ़ैसले के लिए क्वारंटीन में रुके। इस मूल्य से ऊपर लौटे माल का कबाड़ करने के लिए दूसरा व्यक्ति चाहिए (₹): उससे ऊपर का कबाड़ किसी और की मंज़ूरी का इंतज़ार करता है।'"
+ },
+ {
+  "why": "Names the scrap approval setting",
+  "file": "HelpMl.gs",
+  "find": "'ക്രമീകരണങ്ങൾ › തിരിച്ചുവരവുകൾ › ഉപഭോക്താക്കൾ തിരിച്ചയയ്ക്കുന്ന സാധനങ്ങൾ: നേരെ സ്റ്റോറിലേക്ക്, എപ്പോഴും ക്വാറന്റൈനിലേക്ക്, അല്ലെങ്കിൽ അധികാരമുള്ളയാൾ തിരഞ്ഞെടുക്കും: എണ്ണിയെടുത്ത തിരിച്ചുവരവ് ഉടൻ സ്റ്റോക്കിലേക്കോ ഇവിടെ തീരുമാനത്തിനായി ക്വാറന്റൈനിലോ എന്ന് തീരുമാനിക്കും.'",
+  "replace": "'ക്രമീകരണങ്ങൾ › തിരിച്ചുവരവുകൾ › ഉപഭോക്താക്കൾ തിരിച്ചയയ്ക്കുന്ന സാധനങ്ങൾ: നേരെ സ്റ്റോറിലേക്ക്, എപ്പോഴും ക്വാറന്റൈനിലേക്ക്, അല്ലെങ്കിൽ അധികാരമുള്ളയാൾ തിരഞ്ഞെടുക്കും: എണ്ണിയെടുത്ത തിരിച്ചുവരവ് ഉടൻ സ്റ്റോക്കിലേക്കോ ഇവിടെ തീരുമാനത്തിനായി ക്വാറന്റൈനിലോ എന്ന് തീരുമാനിക്കും. ഈ മൂല്യത്തിന് മുകളിലുള്ള തിരിച്ചുവന്ന സാധനങ്ങൾ ആക്രിയാക്കാൻ രണ്ടാമതൊരാൾ വേണം (₹): അതിന് മുകളിലുള്ള ആക്രി മറ്റൊരാളുടെ അംഗീകാരം കാത്തിരിക്കും.'"
+ },
+ {
+  "why": "Names the expired-document settings",
+  "file": "HelpData.gs",
+  "find": "'Settings › general: \"Levels that may let business with a party carry on although a document has expired (people with the right to decide it)\" decides who may grant Ask to carry on; \"Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account\" makes the file chips (number matches, differs, not found).'",
+  "replace": "'Settings › general: \"Levels that may let business with a party carry on although a document has expired (people with the right to decide it)\" decides who may grant Ask to carry on; \"When a party\\'s document has expired: block = no new orders or quotations with them until it is renewed (business already agreed carries on); warn = a warning only; off = nothing\" decides what an expired document stops; \"Days before a document expires to remind the party and the staff (0 = only on the day)\" sets the reminder; \"Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account\" makes the file chips (number matches, differs, not found).'"
+ },
+ {
+  "why": "Names the expired-document settings",
+  "file": "HelpHi.gs",
+  "find": "'सेटिंग › सामान्य: दस्तावेज़ समाप्त होने पर भी पार्टी से काम जारी रखने देने वाले स्तर तय करता है कि जारी रखने का अनुरोध कौन मंज़ूर करे; अपलोड पार्टी दस्तावेज़ों (GST, PAN, चेक) का पाठ पढ़कर दर्ज से मिलाएँ फ़ाइल चिप (नंबर मिलता, अलग, नहीं मिला) बनाता है।'",
+  "replace": "'सेटिंग › सामान्य: दस्तावेज़ समाप्त होने पर भी पार्टी से काम जारी रखने देने वाले स्तर तय करता है कि जारी रखने का अनुरोध कौन मंज़ूर करे; पार्टी का दस्तावेज़ समाप्त होने पर (रोकें = नवीनीकरण तक कोई नया ऑर्डर या कोटेशन नहीं, तय काम चलता रहता है; चेतावनी = केवल चेतावनी; बंद = कुछ नहीं) तय करता है कि समाप्त दस्तावेज़ क्या रोकता है; दस्तावेज़ समाप्त होने से कितने दिन पहले पार्टी और कर्मचारियों को याद दिलाएँ (0 = केवल उसी दिन) याद का समय तय करता है; अपलोड पार्टी दस्तावेज़ों (GST, PAN, चेक) का पाठ पढ़कर दर्ज से मिलाएँ फ़ाइल चिप (नंबर मिलता, अलग, नहीं मिला) बनाता है।'"
+ },
+ {
+  "why": "Names the expired-document settings",
+  "file": "HelpMl.gs",
+  "find": "'ക്രമീകരണങ്ങൾ › പൊതുവായത്: രേഖ കാലഹരണപ്പെട്ടാലും പാർട്ടിയുമായി ഇടപാട് തുടരാൻ അനുവദിക്കുന്ന തലങ്ങൾ തുടരാൻ ചോദിക്കുക ആര് അനുവദിക്കണമെന്ന് തീരുമാനിക്കും; അപ്‌ലോഡ് ചെയ്ത പാർട്ടി രേഖകളുടെ (GST, PAN, ചെക്ക്) എഴുത്ത് വായിച്ച് നൽകിയതുമായി ഒത്തുനോക്കുക ഫയൽ ചിപ്പുകൾ (നമ്പർ പൊരുത്തം, വ്യത്യാസം, കണ്ടെത്തിയില്ല) ഉണ്ടാക്കും.'",
+  "replace": "'ക്രമീകരണങ്ങൾ › പൊതുവായത്: രേഖ കാലഹരണപ്പെട്ടാലും പാർട്ടിയുമായി ഇടപാട് തുടരാൻ അനുവദിക്കുന്ന തലങ്ങൾ തുടരാൻ ചോദിക്കുക ആര് അനുവദിക്കണമെന്ന് തീരുമാനിക്കും; പാർട്ടിയുടെ രേഖ കാലഹരണപ്പെട്ടാൽ (തടയുക = പുതുക്കുന്നതുവരെ പുതിയ ഓർഡറുകളോ ക്വട്ടേഷനുകളോ ഇല്ല, ഉറപ്പിച്ചവ തുടരും; മുന്നറിയിപ്പ് = മുന്നറിയിപ്പ് മാത്രം; ഓഫ് = ഒന്നുമില്ല) കാലഹരണപ്പെട്ട രേഖ എന്ത് തടയുമെന്ന് തീരുമാനിക്കും; രേഖ കാലഹരണപ്പെടുന്നതിന് എത്ര ദിവസം മുമ്പ് പാർട്ടിയെയും ജീവനക്കാരെയും ഓർമ്മിപ്പിക്കണം (0 = അന്ന് മാത്രം) ഓർമ്മപ്പെടുത്തൽ സമയം നിശ്ചയിക്കും; അപ്‌ലോഡ് ചെയ്ത പാർട്ടി രേഖകളുടെ (GST, PAN, ചെക്ക്) എഴുത്ത് വായിച്ച് നൽകിയതുമായി ഒത്തുനോക്കുക ഫയൽ ചിപ്പുകൾ (നമ്പർ പൊരുത്തം, വ്യത്യാസം, കണ്ടെത്തിയില്ല) ഉണ്ടാക്കും.'"
+ },
+ {
+  "why": "The everyday work this app has",
+  "file": "HelpData.gs",
+  "find": "'What everyone does besides their department\\'s screens: tasks, messages, hours, claims, documents and feedback.'",
+  "replace": "'What everyone does besides their department\\'s screens: signing in, checks, statements and documents.'"
+ },
+ {
+  "why": "The everyday work this app has",
+  "file": "HelpHi.gs",
+  "find": "'अपने विभाग की स्क्रीन के अलावा हर कोई जो करता है: काम, संदेश, घंटे, दावे, दस्तावेज़ और प्रतिक्रिया।'",
+  "replace": "'अपने विभाग की स्क्रीन के अलावा हर कोई जो करता है: साइन इन, जाँच, खाते का विवरण और दस्तावेज़।'"
+ },
+ {
+  "why": "The everyday work this app has",
+  "file": "HelpMl.gs",
+  "find": "'സ്വന്തം വകുപ്പിന്റെ സ്ക്രീനുകൾക്ക് പുറമെ എല്ലാവരും ചെയ്യുന്നത്: ജോലികൾ, സന്ദേശങ്ങൾ, മണിക്കൂറുകൾ, ക്ലെയിമുകൾ, രേഖകൾ, ഫീഡ്ബാക്ക്.'",
+  "replace": "'സ്വന്തം വകുപ്പിന്റെ സ്ക്രീനുകൾക്ക് പുറമെ എല്ലാവരും ചെയ്യുന്നത്: സൈൻ ഇൻ, പരിശോധനകൾ, സ്റ്റേറ്റ്മെന്റുകൾ, രേഖകൾ.'"
+ },
+ {
+  "why": "The kept modules end in orders, stock or receipts",
+  "file": "HelpData.gs",
+  "find": "'More modules DigiTrans switches on for a kind of business: each ends in the usual orders, stock, receipts or vouchers.'",
+  "replace": "'More modules DigiTrans switches on for a kind of business: each ends in the usual orders, stock or receipts.'"
+ },
+ {
+  "why": "The kept modules end in orders, stock or receipts",
+  "file": "HelpHi.gs",
+  "find": "'किसी व्यवसाय के लिए DigiTrans जो और मॉड्यूल चालू करता है: हर एक सामान्य ऑर्डर, स्टॉक, रसीद या वाउचर में पूरा होता है।'",
+  "replace": "'किसी व्यवसाय के लिए DigiTrans जो और मॉड्यूल चालू करता है: हर एक सामान्य ऑर्डर, स्टॉक या रसीद में पूरा होता है।'"
+ },
+ {
+  "why": "The kept modules end in orders, stock or receipts",
+  "file": "HelpMl.gs",
+  "find": "'ഒരു തരം ബിസിനസിനായി DigiTrans ഓണാക്കുന്ന കൂടുതൽ മൊഡ്യൂളുകൾ: ഓരോന്നും സാധാരണ ഓർഡറുകൾ, സ്റ്റോക്ക്, രസീതുകൾ അല്ലെങ്കിൽ വൗച്ചറുകളിൽ അവസാനിക്കും.'",
+  "replace": "'ഒരു തരം ബിസിനസിനായി DigiTrans ഓണാക്കുന്ന കൂടുതൽ മൊഡ്യൂളുകൾ: ഓരോന്നും സാധാരണ ഓർഡറുകൾ, സ്റ്റോക്ക് അല്ലെങ്കിൽ രസീതുകളിൽ അവസാനിക്കും.'"
+ },
+ {
+  "why": "No project billing here",
+  "file": "HelpData.gs",
+  "find": "'An enquiry becomes a lead, a quotation and an order; counter sales, agreements and project hours are billed too, and sellers earn commission.'",
+  "replace": "'An enquiry becomes a lead, a quotation and an order; counter sales and agreements are billed too, and sellers earn commission.'"
+ },
+ {
+  "why": "No project billing here",
+  "file": "HelpHi.gs",
+  "find": "'पूछताछ लीड, कोटेशन और ऑर्डर बनती है; काउंटर बिक्री, अनुबंध और प्रोजेक्ट के घंटे भी बिल होते हैं, और विक्रेता कमीशन कमाते हैं।'",
+  "replace": "'पूछताछ लीड, कोटेशन और ऑर्डर बनती है; काउंटर बिक्री और अनुबंध भी बिल होते हैं, और विक्रेता कमीशन कमाते हैं।'"
+ },
+ {
+  "why": "No project billing here",
+  "file": "HelpMl.gs",
+  "find": "'അന്വേഷണം ലീഡ്, ക്വട്ടേഷൻ, ഓർഡർ ആകും; കൗണ്ടർ വിൽപ്പന, കരാറുകൾ, പ്രോജക്റ്റ് മണിക്കൂറുകൾ എന്നിവയും ബിൽ ചെയ്യും, വിൽക്കുന്നവർക്ക് കമ്മീഷൻ.'",
+  "replace": "'അന്വേഷണം ലീഡ്, ക്വട്ടേഷൻ, ഓർഡർ ആകും; കൗണ്ടർ വിൽപ്പനയും കരാറുകളും ബിൽ ചെയ്യും, വിൽക്കുന്നവർക്ക് കമ്മീഷൻ.'"
+ },
+ {
+  "why": "No employees here",
+  "file": "HelpData.gs",
+  "find": "'Parties, items, employees and opening dues from Excel'",
+  "replace": "'Parties, items and opening dues from Excel'"
+ },
+ {
+  "why": "No employees here",
+  "file": "HelpHi.gs",
+  "find": "'Excel से पार्टियाँ, सामान, कर्मचारी और शुरुआती बकाया'",
+  "replace": "'Excel से पार्टियाँ, सामान और शुरुआती बकाया'"
+ },
+ {
+  "why": "No employees here",
+  "file": "HelpMl.gs",
+  "find": "'Excel-ൽ നിന്ന് പാർട്ടികൾ, ഇനങ്ങൾ, ജീവനക്കാർ, ഓപ്പണിംഗ് കുടിശ്ശിക'",
+  "replace": "'Excel-ൽ നിന്ന് പാർട്ടികൾ, ഇനങ്ങൾ, ഓപ്പണിംഗ് കുടിശ്ശിക'"
+ },
+ {
+  "why": "Documents for customers only here",
+  "file": "HelpData.gs",
+  "find": "'Every document for a customer, vendor or job worker as a PDF on the company letterhead: download it, share it, or e-mail it from DigiTrans.'",
+  "replace": "'Every document for a customer as a PDF on the company letterhead: download it, share it, or e-mail it from DigiTrans.'"
+ },
+ {
+  "why": "Documents for customers only here",
+  "file": "HelpHi.gs",
+  "find": "'ग्राहक, विक्रेता या जॉब वर्कर के लिए हर दस्तावेज़ कंपनी के लेटरहेड पर PDF में: डाउनलोड करें, साझा करें, या DigiTrans से ई-मेल करें।'",
+  "replace": "'ग्राहक के लिए हर दस्तावेज़ कंपनी के लेटरहेड पर PDF में: डाउनलोड करें, साझा करें, या DigiTrans से ई-मेल करें।'"
+ },
+ {
+  "why": "Documents for customers only here",
+  "file": "HelpMl.gs",
+  "find": "'ഉപഭോക്താവിനോ വെണ്ടർക്കോ ജോബ് വർക്കർക്കോ ഉള്ള ഓരോ രേഖയും കമ്പനി ലെറ്റർഹെഡിൽ PDF ആയി: ഡൗൺലോഡ് ചെയ്യുക, പങ്കിടുക, അല്ലെങ്കിൽ DigiTrans-ൽ നിന്ന് ഇ-മെയിൽ ചെയ്യുക.'",
+  "replace": "'ഉപഭോക്താവിനുള്ള ഓരോ രേഖയും കമ്പനി ലെറ്റർഹെഡിൽ PDF ആയി: ഡൗൺലോഡ് ചെയ്യുക, പങ്കിടുക, അല്ലെങ്കിൽ DigiTrans-ൽ നിന്ന് ഇ-മെയിൽ ചെയ്യുക.'"
+ },
+ {
+  "why": "No project billing here",
+  "file": "HelpData.gs",
+  "find": "'Agreements with customers and vendors, the bills that come again and again, and the billing of projects.'",
+  "replace": "'Agreements with customers and vendors, the bills that come again and again.'"
+ },
+ {
+  "why": "No project billing here",
+  "file": "HelpHi.gs",
+  "find": "'ग्राहकों और विक्रेताओं के साथ अनुबंध, बार-बार आने वाले बिल, और परियोजनाओं की बिलिंग।'",
+  "replace": "'ग्राहकों और विक्रेताओं के साथ अनुबंध, बार-बार आने वाले बिल।'"
+ },
+ {
+  "why": "No project billing here",
+  "file": "HelpMl.gs",
+  "find": "'ഉപഭോക്താക്കളും വെണ്ടർമാരുമായുള്ള കരാറുകൾ, വീണ്ടും വീണ്ടും വരുന്ന ബില്ലുകൾ, പ്രോജക്ട് ബില്ലിംഗ്.'",
+  "replace": "'ഉപഭോക്താക്കളും വെണ്ടർമാരുമായുള്ള കരാറുകൾ, വീണ്ടും വീണ്ടും വരുന്ന ബില്ലുകൾ.'"
+ },
+ {
+  "why": "No company link here (no trading between group companies)",
+  "file": "HelpData.gs",
+  "find": "'Add a group company here and the company link show to people who keep the group companies. Add as a company here shows to the two Super admins only. Work in this company shows only for companies where you have a role.'",
+  "replace": "'Add a group company here shows to people who keep the group companies. Add as a company here shows to the two Super admins only. Work in this company shows only for companies where you have a role.'"
+ },
+ {
+  "why": "No company link here (no trading between group companies)",
+  "file": "HelpHi.gs",
+  "find": "'यहाँ समूह कंपनी जोड़ें और कंपनी का लिंक उन्हें दिखते हैं जो समूह कंपनियाँ रखते हैं। यहाँ कंपनी के रूप में जोड़ें केवल दोनों सुपर एडमिन को दिखता है। इस कंपनी में काम करें केवल उन कंपनियों के लिए दिखता है जहाँ आपकी भूमिका है।'",
+  "replace": "'यहाँ समूह कंपनी जोड़ें उन्हें दिखता है जो समूह कंपनियाँ रखते हैं। यहाँ कंपनी के रूप में जोड़ें केवल दोनों सुपर एडमिन को दिखता है। इस कंपनी में काम करें केवल उन कंपनियों के लिए दिखता है जहाँ आपकी भूमिका है।'"
+ },
+ {
+  "why": "No company link here (no trading between group companies)",
+  "file": "HelpMl.gs",
+  "find": "'ഇവിടെ ഗ്രൂപ്പ് കമ്പനി ചേർക്കുക, കമ്പനി ബന്ധം എന്നിവ ഗ്രൂപ്പ് കമ്പനികൾ സൂക്ഷിക്കുന്നവർക്ക് കാണും. ഇവിടെ കമ്പനിയായി ചേർക്കുക രണ്ട് സൂപ്പർ അഡ്മിൻമാർക്ക് മാത്രമേ കാണൂ. ഈ കമ്പനിയിൽ ജോലി ചെയ്യുക നിങ്ങൾക്ക് റോളുള്ള കമ്പനികൾക്ക് മാത്രമേ കാണൂ.'",
+  "replace": "'ഇവിടെ ഗ്രൂപ്പ് കമ്പനി ചേർക്കുക ഗ്രൂപ്പ് കമ്പനികൾ സൂക്ഷിക്കുന്നവർക്ക് കാണും. ഇവിടെ കമ്പനിയായി ചേർക്കുക രണ്ട് സൂപ്പർ അഡ്മിൻമാർക്ക് മാത്രമേ കാണൂ. ഈ കമ്പനിയിൽ ജോലി ചെയ്യുക നിങ്ങൾക്ക് റോളുള്ള കമ്പനികൾക്ക് മാത്രമേ കാണൂ.'"
+ },
+ {
+  "why": "Everyday work: signing in, checks and statements get a box, so every kept topic is in a flowchart",
+  "file": "HelpData.gs",
+  "find": "      ['a', 'start', 1, 0, 'Your day', ''],\r\n      ['e', 'step', 3, 1, 'Documents sent as PDF', 'send_docs']\r\n    ],\r\n    edges: [['a', 'e']] }",
+  "replace": "      ['a', 'start', 1, 0, 'Your day', ''],\r\n      ['s', 'step', 0, 1, 'Sign in with your PIN or password', 'signin'],\r\n      ['k', 'step', 1, 1, 'Checks on documents and events', 'checks'],\r\n      ['st', 'step', 2, 1, 'Statements and ageing', 'statements'],\r\n      ['e', 'step', 3, 1, 'Documents sent as PDF', 'send_docs']\r\n    ],\r\n    edges: [['a', 's'], ['a', 'k'], ['a', 'st'], ['a', 'e']] }"
+ },
+ {
+  "why": "Everyday work: the boxes added",
+  "file": "HelpHi.gs",
+  "find": "a: 'आपका दिन', e: 'दस्तावेज़ PDF में भेजे' }",
+  "replace": "a: 'आपका दिन', s: 'PIN या पासवर्ड से साइन इन', k: 'दस्तावेज़ों और घटनाओं की जाँच', st: 'खाते का विवरण और बकाया की उम्र', e: 'दस्तावेज़ PDF में भेजे' }"
+ },
+ {
+  "why": "Everyday work: the boxes added",
+  "file": "HelpMl.gs",
+  "find": "a: 'നിങ്ങളുടെ ദിവസം', e: 'രേഖകൾ PDF ആയി അയച്ചു' }",
+  "replace": "a: 'നിങ്ങളുടെ ദിവസം', s: 'PIN അല്ലെങ്കിൽ പാസ്‌വേഡ് ഉപയോഗിച്ച് സൈൻ ഇൻ', k: 'രേഖകളുടെയും സംഭവങ്ങളുടെയും പരിശോധന', st: 'സ്റ്റേറ്റ്മെന്റുകളും കുടിശ്ശികയുടെ പഴക്കവും', e: 'രേഖകൾ PDF ആയി അയച്ചു' }"
+ },
+ {
+  "why": "Setting up: departments, items, checklists and opening stock get a box",
+  "file": "HelpData.gs",
+  "find": "      ['e', 'step', 1, 3, 'Document number formats', 'numbers'],\r\n",
+  "replace": "      ['e', 'step', 1, 3, 'Document number formats', 'numbers'],\r\n      ['d2', 'step', 0, 3, 'Departments and their heads', 'departments'],\r\n"
+ },
+ {
+  "why": "Setting up: departments, items, checklists and opening stock get a box",
+  "file": "HelpData.gs",
+  "find": "      ['h', 'step', 1, 5, 'Item categories', 'categories'],\r\n",
+  "replace": "      ['h', 'step', 1, 5, 'Item categories', 'categories'],\r\n      ['h2', 'step', 2, 5, 'Items: units, tax and selling prices', 'item'],\r\n      ['h3', 'step', 0, 5, 'Checklists for checks and dispatch', 'checklists'],\r\n"
+ },
+ {
+  "why": "Setting up: departments, items, checklists and opening stock get a box",
+  "file": "HelpData.gs",
+  "find": "      ['i', 'step', 1, 6, 'Parties, items and opening dues from Excel', 'imports'],\r\n",
+  "replace": "      ['i', 'step', 1, 6, 'Parties, items and opening dues from Excel', 'imports'],\r\n      ['i2', 'step', 2, 6, 'Opening and found stock', 'add_stock'],\r\n"
+ },
+ {
+  "why": "Setting up: the arrows to the boxes added",
+  "file": "HelpData.gs",
+  "find": "['c', 'd', 'roles', 'r'], ['d', 'e'], ['e', 'g'], ['g', 'h'], ['h', 'i'], ['i', 'k']",
+  "replace": "['c', 'd', 'roles', 'r'], ['d', 'd2'], ['d', 'e'], ['e', 'g'], ['g', 'h'], ['h', 'h2'], ['h', 'h3'], ['h', 'i'], ['i', 'i2'], ['i', 'k']"
+ },
+ {
+  "why": "Setting up: the boxes added",
+  "file": "HelpHi.gs",
+  "find": "h: 'सामान की श्रेणियाँ',",
+  "replace": "h: 'सामान की श्रेणियाँ', h2: 'सामान: इकाइयाँ, टैक्स और बिक्री दाम', h3: 'जाँच और डिस्पैच के लिए जाँच-सूचियाँ', d2: 'विभाग और उनके प्रमुख', i2: 'शुरुआती और मिला हुआ स्टॉक',"
+ },
+ {
+  "why": "Setting up: the boxes added",
+  "file": "HelpMl.gs",
+  "find": "h: 'ഇന വിഭാഗങ്ങൾ',",
+  "replace": "h: 'ഇന വിഭാഗങ്ങൾ', h2: 'ഇനങ്ങൾ: യൂണിറ്റുകൾ, നികുതി, വിൽപന വിലകൾ', h3: 'പരിശോധനയ്ക്കും ഡിസ്പാച്ചിനുമുള്ള ചെക്ക്‌ലിസ്റ്റുകൾ', d2: 'വകുപ്പുകളും അവയുടെ മേധാവികളും', i2: 'ഓപ്പണിംഗ് സ്റ്റോക്കും കണ്ടെത്തിയ സ്റ്റോക്കും',"
+ },
+ {
+  "why": "Stock: the stock alerts screen named",
+  "file": "HelpData.gs",
+  "find": "marked Critical: buy now for items Purchase marked critical.', []]",
+  "replace": "marked Critical: buy now for items Purchase marked critical.', ['stockAlerts:alert.critical']]"
+ },
+ {
+  "why": "Credit notes: the Cancel button named",
+  "file": "HelpData.gs",
+  "find": "'creditNotes:action.new', 'creditView:action.post']",
+  "replace": "'creditNotes:action.new', 'creditView:action.post', 'creditView:action.cancel']"
+ },
+ {
+  "why": "Stock opens the Stock alerts screen too (its own topic is about asking to buy, which this app does not do)",
+  "file": "HelpData.gs",
+  "find": "icon: 'warehouse', pages: ['stock'], t: 'Stock'",
+  "replace": "icon: 'warehouse', pages: ['stock', 'stockAlerts'], t: 'Stock'"
+ },
+ {
+  "why": "A vendor is kept here only as an agent",
+  "file": "HelpData.gs",
+  "find": "q: 'How do I add a new customer or vendor?', kw: 'new customer vendor supplier party add'",
+  "replace": "q: 'How do I add a new customer or agent?', kw: 'new customer agent party add'"
+ },
+ {
+  "why": "A vendor is kept here only as an agent",
+  "file": "HelpHi.gs",
+  "find": "h_new_party: { q: 'नया ग्राहक या विक्रेता कैसे जोड़ूँ?', kw: 'नया ग्राहक विक्रेता' }",
+  "replace": "h_new_party: { q: 'नया ग्राहक या एजेंट कैसे जोड़ूँ?', kw: 'नया ग्राहक एजेंट' }"
+ },
+ {
+  "why": "A vendor is kept here only as an agent",
+  "file": "HelpMl.gs",
+  "find": "h_new_party: { q: 'പുതിയ ഉപഭോക്താവിനെയോ വെണ്ടറെയോ എങ്ങനെ ചേർക്കാം?', kw: 'പുതിയ ഉപഭോക്താവ് വെണ്ടർ' }",
+  "replace": "h_new_party: { q: 'പുതിയ ഉപഭോക്താവിനെയോ ഏജന്റിനെയോ എങ്ങനെ ചേർക്കാം?', kw: 'പുതിയ ഉപഭോക്താവ് ഏജന്റ്' }"
+ },
+ {
+  "why": "Order to cash: a box for the stock on hand, so the Stock topic is in a flowchart",
+  "file": "HelpData.gs",
+  "find": "      ['e', 'auto', 1, 4, 'Stock reserved for the order', ''],\r\n",
+  "replace": "      ['e', 'auto', 1, 4, 'Stock reserved for the order', ''],\r\n      ['s', 'step', 0, 4, 'Stock on hand', 'stock'],\r\n"
+ },
+ {
+  "why": "Order to cash: the arrow from the stock box",
+  "file": "HelpData.gs",
+  "find": "      ['e', 'f'], ['f', 'g'],",
+  "replace": "      ['e', 'f'], ['s', 'f', '', 'dash'], ['f', 'g'],"
+ },
+ {
+  "why": "Order to cash: the box added",
+  "file": "HelpHi.gs",
+  "find": "e: 'ऑर्डर के लिए स्टॉक रखा गया'",
+  "replace": "e: 'ऑर्डर के लिए स्टॉक रखा गया', s: 'हाथ में स्टॉक'"
+ },
+ {
+  "why": "Order to cash: the box added",
+  "file": "HelpMl.gs",
+  "find": "e: 'ഓർഡറിനായി സ്റ്റോക്ക് മാറ്റിവച്ചു'",
+  "replace": "e: 'ഓർഡറിനായി സ്റ്റോക്ക് മാറ്റിവച്ചു', s: 'കൈയിലുള്ള സ്റ്റോക്ക്'"
+ },
+ {
+  "why": "Topic flowcharts that this app has",
+  "file": "HelpData.gs",
+  "find": "t: 'Stock', flow: 'stock',",
+  "replace": "t: 'Stock', flow: 'o2c',"
+ },
+ {
+  "why": "Topic flowcharts that this app has",
+  "file": "HelpData.gs",
+  "find": "t: 'Add stock', flow: 'warehouse',",
+  "replace": "t: 'Add stock', flow: 'setup',"
+ },
+ {
+  "why": "Topic flowcharts that this app has",
+  "file": "HelpData.gs",
+  "find": "t: 'Checks', flow: 'grn',",
+  "replace": "t: 'Checks', flow: 'mywork',"
+ },
+ {
+  "why": "Topic flowcharts that this app has",
+  "file": "HelpData.gs",
+  "find": "t: 'Checklists', flow: 'grn',",
+  "replace": "t: 'Checklists', flow: 'setup',"
+ },
+ {
+  "why": "Topic flowcharts that this app has",
+  "file": "HelpData.gs",
+  "find": "t: 'GST rates', flow: 'stock',",
+  "replace": "t: 'GST rates', flow: 'setup',"
+ },
+ {
+  "why": "Topic flowcharts that this app has",
+  "file": "HelpData.gs",
+  "find": "t: 'Items', flow: 'stock',",
+  "replace": "t: 'Items', flow: 'setup',"
+ },
+ {
+  "why": "The Company page keeps the bank and cash accounts in this app",
+  "file": "HelpData.gs",
+  "find": "'Name on the browser tab names this system on the tab and in bookmarks (blank: the company\\'s name). Upload an icon, or Make it from the logo, puts a small square picture on the tab; Remove the icon gives the tab back to Google\\'s icon. Pages opened after saving show them. The icon is kept in Drive so that anyone with its link can see it, as a browser needs to show it. Make it from the logo shows once there is a logo; Remove the icon once there is an icon.', ['company:tab.from_logo', 'company:tab.remove']]",
+  "replace": "'Name on the browser tab names this system on the tab and in bookmarks (blank: the company\\'s name). Upload an icon, or Make it from the logo, puts a small square picture on the tab; Remove the icon gives the tab back to Google\\'s icon. Pages opened after saving show them. The icon is kept in Drive so that anyone with its link can see it, as a browser needs to show it. Make it from the logo shows once there is a logo; Remove the icon once there is an icon.', ['company:tab.from_logo', 'company:tab.remove']],\r\n      ['Bank and cash accounts', 'The Bank and cash accounts card lists each account with its balance. Add a bank account (or tap one to change it) shows to people who keep bank accounts: the bank, branch, account number typed twice, IFSC and UPI id. Tick Printed on bills for the account customers pay into; its UPI id makes the QR code on bills. Settings › payments › \"Bank and cash: a payment that takes an account beyond its overdraft or cash credit limit (or below nil when it has none)\": a warning, a refusal or nothing.', ['company:x.add_bank']]"
+ },
+ {
+  "why": "The Company page keeps the bank and cash accounts in this app",
+  "file": "HelpHi.gs",
+  "find": "'ब्राउज़र टैब पर नाम इस सिस्टम को टैब और बुकमार्क में नाम देता है (खाली: कंपनी का नाम)। आइकन अपलोड करें, या लोगो से बनाएँ, टैब पर एक छोटी चौकोर तस्वीर लगाता है; आइकन हटाएँ टैब को Google के आइकन पर लौटाता है। सेव करने के बाद खोले गए पेज इन्हें दिखाते हैं। आइकन Drive में ऐसे रखा जाता है कि लिंक वाला कोई भी उसे देख सके, क्योंकि ब्राउज़र को उसे दिखाना होता है। लोगो से बनाएँ लोगो होने पर दिखता है; आइकन हटाएँ आइकन होने पर।']",
+  "replace": "'ब्राउज़र टैब पर नाम इस सिस्टम को टैब और बुकमार्क में नाम देता है (खाली: कंपनी का नाम)। आइकन अपलोड करें, या लोगो से बनाएँ, टैब पर एक छोटी चौकोर तस्वीर लगाता है; आइकन हटाएँ टैब को Google के आइकन पर लौटाता है। सेव करने के बाद खोले गए पेज इन्हें दिखाते हैं। आइकन Drive में ऐसे रखा जाता है कि लिंक वाला कोई भी उसे देख सके, क्योंकि ब्राउज़र को उसे दिखाना होता है। लोगो से बनाएँ लोगो होने पर दिखता है; आइकन हटाएँ आइकन होने पर।'],\r\n      ['बैंक और नकद खाते', 'बैंक और नकद खाते कार्ड हर खाते को उसकी शेष राशि के साथ दिखाता है। बैंक खाता जोड़ें (या बदलने के लिए किसी पर टैप) उन्हें दिखता है जो बैंक खाते रखते हैं: बैंक, शाखा, दो बार लिखा खाता नंबर, IFSC और UPI आईडी। जिस खाते में ग्राहक भुगतान करते हैं उस पर बिल पर छपे टिक करें; उसकी UPI आईडी से बिल पर QR कोड बनता है। सेटिंग › भुगतान › बैंक और नकद: जो भुगतान खाते को उसकी ओवरड्राफ़्ट या कैश क्रेडिट सीमा से आगे (या सीमा न हो तो शून्य से नीचे) ले जाए: चेतावनी, मनाही या कुछ नहीं।']"
+ },
+ {
+  "why": "The Company page keeps the bank and cash accounts in this app",
+  "file": "HelpMl.gs",
+  "find": "'ബ്രൗസർ ടാബിലെ പേര് ഈ സിസ്റ്റത്തിന് ടാബിലും ബുക്ക്‌മാർക്കുകളിലും പേര് നൽകുന്നു (ശൂന്യം: കമ്പനിയുടെ പേര്). ഐക്കൺ അപ്‌ലോഡ് ചെയ്യുക, അല്ലെങ്കിൽ ലോഗോയിൽ നിന്ന് ഉണ്ടാക്കുക, ടാബിൽ ഒരു ചെറിയ ചതുര ചിത്രം വെക്കുന്നു; ഐക്കൺ നീക്കുക ടാബിനെ Google-ന്റെ ഐക്കണിലേക്ക് തിരികെ കൊണ്ടുവരുന്നു. സേവ് ചെയ്ത ശേഷം തുറക്കുന്ന പേജുകളിൽ ഇവ കാണും. ബ്രൗസറിന് കാണിക്കേണ്ടതിനാൽ, ലിങ്ക് ഉള്ള ആർക്കും കാണാവുന്ന രീതിയിൽ ഐക്കൺ Drive-ൽ സൂക്ഷിക്കുന്നു. ലോഗോ ഉള്ളപ്പോൾ ലോഗോയിൽ നിന്ന് ഉണ്ടാക്കുക കാണും; ഐക്കൺ ഉള്ളപ്പോൾ ഐക്കൺ നീക്കുക.']",
+  "replace": "'ബ്രൗസർ ടാബിലെ പേര് ഈ സിസ്റ്റത്തിന് ടാബിലും ബുക്ക്‌മാർക്കുകളിലും പേര് നൽകുന്നു (ശൂന്യം: കമ്പനിയുടെ പേര്). ഐക്കൺ അപ്‌ലോഡ് ചെയ്യുക, അല്ലെങ്കിൽ ലോഗോയിൽ നിന്ന് ഉണ്ടാക്കുക, ടാബിൽ ഒരു ചെറിയ ചതുര ചിത്രം വെക്കുന്നു; ഐക്കൺ നീക്കുക ടാബിനെ Google-ന്റെ ഐക്കണിലേക്ക് തിരികെ കൊണ്ടുവരുന്നു. സേവ് ചെയ്ത ശേഷം തുറക്കുന്ന പേജുകളിൽ ഇവ കാണും. ബ്രൗസറിന് കാണിക്കേണ്ടതിനാൽ, ലിങ്ക് ഉള്ള ആർക്കും കാണാവുന്ന രീതിയിൽ ഐക്കൺ Drive-ൽ സൂക്ഷിക്കുന്നു. ലോഗോ ഉള്ളപ്പോൾ ലോഗോയിൽ നിന്ന് ഉണ്ടാക്കുക കാണും; ഐക്കൺ ഉള്ളപ്പോൾ ഐക്കൺ നീക്കുക.'],\r\n      ['ബാങ്ക്, പണ അക്കൗണ്ടുകൾ', 'ബാങ്ക്, പണ അക്കൗണ്ടുകൾ കാർഡ് ഓരോ അക്കൗണ്ടും ബാക്കിയോടെ കാണിക്കുന്നു. ബാങ്ക് അക്കൗണ്ട് ചേർക്കുക (അല്ലെങ്കിൽ മാറ്റാൻ ഒന്നിൽ തൊടുക) ബാങ്ക് അക്കൗണ്ടുകൾ സൂക്ഷിക്കുന്നവർക്ക് കാണും: ബാങ്ക്, ശാഖ, രണ്ടുതവണ നൽകിയ അക്കൗണ്ട് നമ്പർ, IFSC, UPI ഐഡി. ഉപഭോക്താക്കൾ പണമടയ്ക്കുന്ന അക്കൗണ്ടിൽ ബില്ലുകളിൽ അച്ചടിക്കും ടിക് ചെയ്യുക; അതിന്റെ UPI ഐഡി ബില്ലുകളിലെ QR കോഡ് ഉണ്ടാക്കും. ക്രമീകരണങ്ങൾ › പണമടവ് › ബാങ്കും പണവും: ഒരു അക്കൗണ്ടിനെ ഓവർഡ്രാഫ്റ്റ് അല്ലെങ്കിൽ ക്യാഷ് ക്രെഡിറ്റ് പരിധിക്ക് അപ്പുറം (പരിധിയില്ലെങ്കിൽ പൂജ്യത്തിന് താഴെ) കൊണ്ടുപോകുന്ന പണമടവ്: മുന്നറിയിപ്പ്, നിരസിക്കൽ, അല്ലെങ്കിൽ ഒന്നുമില്ല.']"
+ }
+]

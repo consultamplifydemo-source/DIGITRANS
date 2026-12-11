@@ -1,0 +1,72 @@
+{
+ "approval_reminders": {
+  "topic": "approve",
+  "says": "remind"
+ },
+ "backup": {
+  "topic": "archive",
+  "says": "backup|copy of every file"
+ },
+ "doc_read": {
+  "topic": "party",
+  "says": "read"
+ },
+ "gst_rates": {
+  "topic": "hsn",
+  "says": "from (its|that|the) (date|day)|notified"
+ },
+ "recovery": {
+  "topic": "screens",
+  "says": "cut off|finished by itself|completed later|interrupted"
+ },
+ "year_files": {
+  "none": "Sales app: the new year's files are made on 1 April by themselves; no screen of the app opens or changes them"
+ },
+ "archive": {
+  "topic": "archive",
+  "says": "night"
+ },
+ "cheques": {
+  "topic": "bounces",
+  "says": "demand notice"
+ },
+ "contracts2": {
+  "topic": "contracts2",
+  "says": "by itself|draft order|each (month|period)"
+ },
+ "crm": {
+  "topic": "leads",
+  "says": "follow up|idle|remind"
+ },
+ "documents": {
+  "topic": "party",
+  "says": "expir"
+ },
+ "integrity": {
+  "topic": "edit_log",
+  "says": "check|chain|integrity"
+ },
+ "loyalty": {
+  "topic": "members",
+  "says": "lapse|expir"
+ },
+ "period_end": {
+  "none": "Sales app: no screen makes recurring vouchers or reversing journals, so the nightly step finds nothing to do"
+ },
+ "quarantine": {
+  "topic": "dispose",
+  "says": "quarantine"
+ },
+ "reminders": {
+  "topic": "collect",
+  "says": "remind"
+ },
+ "rent": {
+  "topic": "properties",
+  "says": "its day|increase|billed"
+ },
+ "settings": {
+  "topic": "settings",
+  "says": "future date|from a date|later date|takes effect"
+ }
+}

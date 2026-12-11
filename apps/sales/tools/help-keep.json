@@ -1,0 +1,112 @@
+{
+ "about": "Flowcharts the Sales app keeps (tools/apps/helpcut.js): overview, o2c (order to cash), lead2order, party (parties), approvals, setup, mywork, and the boxes of the industry flowcharts whose modules the app holds (members and points, leases, franchisees, online orders, beats). drop: Help on features this app has left out (buying, batches and serial numbers, other currencies, trading between group companies, products and parts, storage, production, project billing), which the rules cannot see.",
+ "flows": [
+  "overview",
+  "o2c",
+  "lead2order",
+  "party",
+  "approvals",
+  "setup",
+  "mywork",
+  "industry1",
+  "industry2"
+ ],
+ "ifs": {},
+ "drop": {
+  "steps": {
+   "contracts2": [
+    "Project billing"
+   ],
+   "item": [
+    "Storage conditions",
+    "Stock, quality and lab"
+   ],
+   "categories": [
+    "Storage conditions to start with"
+   ],
+   "job_roles": [
+    "Its designation"
+   ],
+   "group_entities": [
+    "Trading between them"
+   ]
+  },
+  "ifs": {
+   "approve": [
+    "A request to cancel a purchase order"
+   ],
+   "order": [
+    "Selling in another currency"
+   ],
+   "quotes": [
+    "A quotation in another currency"
+   ],
+   "deliver": [
+    "Choose batches, Earliest due first and Choose serial numbers"
+   ],
+   "collect": [
+    "A group company paid us"
+   ],
+   "bounces": [
+    "A group company's payment came back"
+   ],
+   "refunds": [
+    "The customer is a group company"
+   ],
+   "credit_notes": [
+    "A debit note from a group company"
+   ],
+   "add_stock": [
+    "Batch number is asked",
+    "Place anyway"
+   ],
+   "statements": [
+    "A micro or small vendor is marked MSME",
+    "Matching a vendor's own statement"
+   ],
+   "send_docs": [
+    "A request for quotation"
+   ],
+   "item": [
+    "The critical reorder alert",
+    "Which products use this item",
+    "New batch"
+   ],
+   "hsn": [
+    "Marking a code as reverse charge"
+   ],
+   "imports": [
+    "Which vendor supplies which item",
+    "Opening stock of an item kept by batch",
+    "Purchase orders still open when starting"
+   ],
+   "switches": [
+    "What each product shows",
+    "Why you cannot change the parts",
+    "Records of a part that is switched off"
+   ]
+  },
+  "howto": [
+   "h_quote_fx"
+  ],
+  "terms": [
+   "payables",
+   "msme",
+   "landed_cost",
+   "job_work",
+   "safety_stock",
+   "fefo",
+   "pick_list",
+   "inspection",
+   "post_dated_cheque",
+   "exchange_rate",
+   "gst_returns_term",
+   "e_invoice"
+  ],
+  "nodes": {
+   "party": [
+    "g2"
+   ]
+  }
+ }
+}

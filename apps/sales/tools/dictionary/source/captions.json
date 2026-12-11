@@ -1,1 +1,4 @@
-[]
+[
+ {"key": "app.agent", "en": "Agent", "hi": "एजेंट", "ml": "ഏജന്റ്"},
+ {"key": "app.agent_note", "en": "An agent brings customers and earns commission on their orders. Accounts books and pays it in the Finance app.", "hi": "एजेंट ग्राहक लाता है और उनके ऑर्डर पर कमीशन कमाता है। अकाउंट्स इसे फ़ाइनेंस ऐप में दर्ज करता है और चुकाता है।", "ml": "ഏജന്റ് ഉപഭോക്താക്കളെ കൊണ്ടുവരുകയും അവരുടെ ഓർഡറുകൾക്ക് കമ്മീഷൻ നേടുകയും ചെയ്യുന്നു. അക്കൗണ്ട്സ് ഇത് ഫിനാൻസ് ആപ്പിൽ രേഖപ്പെടുത്തി നൽകുന്നു."}
+]

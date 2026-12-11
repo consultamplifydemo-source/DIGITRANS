@@ -1,0 +1,8 @@
+{
+ "about": "Phrases that are right in the Sales app though they hold a word of WORDS, each with the reason.",
+ "receipt voucher": "a GST receipt voucher for a customer's advance on a service (rule 50), which this app issues from Collect",
+ "refund voucher": "the GST refund voucher for an advance paid back to a customer (rule 51), made by Refunds in this app",
+ "Triplicate for supplier": "the name the GST rules give the third copy of a tax invoice (rule 48), printed on our bills",
+ "serial number on each document": "the running number of a document series, not serial numbers of goods",
+ "consecutive serial number": "GST's rule 46 wording for invoice numbers, not serial numbers of goods"
+}
