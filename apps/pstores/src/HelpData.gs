@@ -909,12 +909,12 @@ var HELP_TOPICS = [
       ['Add the client\'s goods', 'Under Goods and rates, tap Add a client\'s goods: the client, what it is, what it is counted in, the storage rate a unit a day, the handling rates in and out, and the service it is billed as.'],
       ['Goods in and out', 'Under In and out, tap Goods in or Goods out: the goods, the quantity, the day and the place in our warehouse. Goods out need the client\'s instruction number and never more than is held there.'],
       ['See what is held', 'Held now shows every client\'s goods by place.'],
-      ['Bill the month', 'Under Monthly bill, pick the client and the month: storage is each day\'s closing quantity × the rate, plus the handling. Once the month is over, tap Make the order for this month.']
+      ['Bill the month', 'Under Monthly bill, pick the client and the month: storage is each day\'s closing quantity × the rate, plus the handling. Once the month is over, tap Record this month\'s bill: the amount and its lines are kept as the month\'s bill, once a client and month. No order is made here: the client is invoiced in the system that does the selling.']
     ],
     ifs: [
       ['Is it in our stock or books?', 'No. Client goods have no value in our books and never show in our stock, stock counts or reports.'],
       ['A movement was entered by mistake', 'Cancel it from In and out with a reason, while its month is not billed and the goods are still there.', ['clientStock:cs.cancel']],
-      ['Monthly bill or a button is missing', 'Billing shows to sales managers, the GM and the Accounts Manager; goods in and out to the store; the bill is made once a client and month, after the month ends.', ['*right', 'clientStock:cs.make_bill', 'clientStock:cs.goods_in']]
+      ['Monthly bill or a button is missing', 'Billing shows to sales managers, the GM and the Accounts Manager; goods in and out to the store; the bill is made once a client and month, after the month ends.', ['*right', 'clientStock:app.cs_record_bill', 'clientStock:cs.goods_in']]
     ],
     tips: ['Use the place for the bay or rack, so Held now tells the store where to pick.'],
     rel: ['stock'] },

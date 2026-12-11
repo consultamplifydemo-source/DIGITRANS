@@ -6198,9 +6198,9 @@ function csPreview() { var pt = v('cb2_party'), per = v('cb2_per'); if (!pt || !
 function csDraw() {
   var x = S.csPv, el = $('#cb2_out'); if (!el) return;
   el.innerHTML = '<div class="card list">' + (x.lines.length ? x.lines.map(function (l) { return '<div class="item"><span class="grow"><b>' + esc(l.item) + '</b><br><span class="muted">' + l.unitDays + ' ' + esc(T('cs.unit_days', 'unit days')) + ' × ' + money(l.rate) + ' = ' + money(l.storage) + ' · ' + esc(T('cs.in', 'In')) + ' ' + l.inQty + ' · ' + esc(T('cs.out', 'Out')) + ' ' + l.outQty + ' = ' + money(l.handling) + '</span></span><b>' + money(l.amount) + '</b></div>'; }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + kv(T('cs.total', 'Total before GST'), '<b>' + money(x.amount) + '</b>') + '</div>' +
-    (x.made ? '<div class="banner good">' + ms('task_alt') + '<span>' + esc(T('cs.made', 'Billed')) + ' · ' + esc(x.made.orderNo) + '</span></div>' : !x.complete ? '<p class="muted">' + esc(T('cs.not_over', 'The month is not over yet: this is the bill so far.')) + '</p>' : x.amount > 0 ? '<button class="btn" onclick="csBill()">' + ms('receipt_long') + esc(T('cs.make_bill', 'Make the order for this month')) + '</button>' : '');
+    (x.made ? '<div class="banner good">' + ms('task_alt') + '<span>' + esc(T('cs.made', 'Billed')) + ' · ' + money(x.made.amount) + ' · ' + esc(fdate(x.made.on)) + '</span></div>' : !x.complete ? '<p class="muted">' + esc(T('cs.not_over', 'The month is not over yet: this is the bill so far.')) + '</p>' : x.amount > 0 ? '<button class="btn" onclick="csBill()">' + ms('receipt_long') + esc(T('app.cs_record_bill', 'Record this month\'s bill')) + '</button>' : '');
 }
-function csBill() { call('cs.bill', { partyId: v('cb2_party'), period: v('cb2_per') }, function (x) { S.csPv = x; csDraw(); toast(T('cs.made', 'Billed') + ' · ' + x.order.no, 'receipt_long'); }); }
+function csBill() { call('cs.bill', { partyId: v('cb2_party'), period: v('cb2_per') }, function (x) { S.csPv = x; csDraw(); toast(T('cs.made', 'Billed') + ' · ' + money(x.made ? x.made.amount : x.amount), 'receipt_long'); }); }
 
 /* ---------------- start ---------------- */
 (function start() {
