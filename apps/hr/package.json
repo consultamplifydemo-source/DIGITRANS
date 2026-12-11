@@ -1,0 +1,8 @@
+{
+  "name": "digitrans-hr",
+  "private": true,
+  "description": "DigiTrans HR app",
+  "scripts": {
+    "test": "node tests/sim/hr.js && node tests/sim/leftout.js"
+  }
+}
