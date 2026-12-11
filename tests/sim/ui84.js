@@ -3,6 +3,7 @@
 // a phone (consent, read, accept with a joining date, in Malayalam too); an outside interviewer's link page (confidentiality first, a
 // scorecard); HR makes the joining and sees the one-time sign-in and the onboarding checklist.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -57,7 +58,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin); await p.keyboard.press('Enter'); await wait(p, 900); };
   const fits = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const text = p => p.textContent('main');
-  const tile = async (p, name) => { await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(p, 900); };
+  const tile = async (p, name) => { await toTile(p, name); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(p, 900); };
   const shot = (p, n) => p.screenshot({ path: path.join(OUT, 'a84-' + n + '.png'), fullPage: false });
 
   // ---------- 1. HR on a desktop

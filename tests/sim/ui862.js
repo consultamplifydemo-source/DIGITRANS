@@ -2,6 +2,7 @@
 // and offers the transfer letter; HR of B sees "Joining from a group company" on Employees, completes the joining on the form
 // filled from A, and the person signs in to B with the same PIN. Malayalam for the joining card.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -40,7 +41,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin || '583920'); await p.keyboard.press('Enter'); await wait(900); };
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const text = () => p.textContent('main');
-  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
+  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await toTile(p, name); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
   const shot = n => p.screenshot({ path: path.join(OUT, 'a862-' + n + '.png'), fullPage: true });
 
   // ---------- 1. HR of A starts the transfer

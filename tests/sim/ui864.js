@@ -2,6 +2,7 @@
 // once B posts, the note goes and the group total shows only the sale outside the group. A sales executive has no tile.
 // Desktop width as well; Malayalam.
 const { signInAs, party, editParty } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -54,7 +55,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin || '583920'); await p.keyboard.press('Enter'); await wait(900); };
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const text = () => p.textContent('main');
-  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
+  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await toTile(p, name); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
   const shot = n => p.screenshot({ path: path.join(OUT, 'a864-' + n + '.png'), fullPage: true });
 
   // ---------- 1. the owner, before B posts
@@ -83,7 +84,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   // ---------- 3. no tile for sales; Malayalam
   await as('asha@demo.in');
-  expect('a sales executive has no Group report tile', !(await p.$('.tile:has(span:text-is("Group report"))')));
+  expect('a sales executive has no Group report tile', !(await p.$('.tile:has(span:text-is("Group report"))')) && !(await p.evaluate(() => S.me.tiles.some(t => t.a === 'group_report'))));
   ok(api('user.language', { lang: 'ml' }, owner), 'ml');
   await as('omana@demo.in');
   await p.evaluate(() => go('groupReport')); await wait(1000);

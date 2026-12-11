@@ -2,6 +2,7 @@
 // from the vendor pop-up and approved by the GM in Approvals, the critical reorder level on the item form, blinking
 // critical stock alerts on home and in notices, and "Ask to buy" from the stock alerts page.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -38,13 +39,13 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.goto('file://' + file); await p.evaluate(() => { sessionStorage.clear(); }); await p.goto('file://' + file); await wait(700);
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(900);
   };
-  const tile = async name => { await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
+  const tile = async name => { await toTile(p, name); await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
   const main = () => p.textContent('main');
   const dis = sel => p.$eval(sel, x => x.disabled);
 
   // ---------- 1. the item form: grey until changed; the critical reorder level
   await as('ravi@demo.in');
-  await p.click('.tile:has(span:text-is("Item"))'); await wait(900);
+  await toTile(p, 'Item'); await p.click('.tile:has(span:text-is("Item"))'); await wait(900);
   await p.click('text=Steel bolt M8'); await wait(900);
   const save = 'main .btn[onclick="saveItem()"]';
   expect('an item opened as it is: Save is grey', await dis(save));

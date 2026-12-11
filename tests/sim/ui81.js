@@ -2,6 +2,7 @@
 // calendar. Line manager: the team board and deciding the request. HR on a desktop: register, roster, shifts and holidays,
 // and the attendance card on the employee form.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -53,7 +54,7 @@ const HO = { latitude: 9.9816, longitude: 76.2999 };
   DT_NOW_ = () => new Date('2026-11-16T09:33:00+05:30');
   const p = await mk(390, 844);
   await signIn(p, pins.anu.login, pins.anu.pin);
-  await p.click('.tile:has(span:text-is("Attendance"))'); await wait(p, 700);
+  await toTile(p, 'Attendance'); await p.click('.tile:has(span:text-is("Attendance"))'); await wait(p, 700);
   expect('the attendance page: today\'s shift and a big Check in button', (await text(p)).includes('09:30–18:00') && !!(await p.$('.btn.punch')));
   expect('the month calendar is shown, Sunday as weekly off', (await p.$$('.cal button')).length === 30 && !!(await p.$('.cal .st-weekly_off')));
   expect('nothing sideways at phone width', await fits(p));
@@ -82,7 +83,7 @@ const HO = { latitude: 9.9816, longitude: 76.2999 };
   // ---------- 2. the line manager
   const g = await mk(390, 844);
   await signIn(g, pins.gm.login, pins.gm.pin);
-  await g.click('.tile:has(span:text-is("Team attendance"))'); await wait(g, 800);
+  await toTile(g, 'Team attendance'); await g.click('.tile:has(span:text-is("Team attendance"))'); await wait(g, 800);
   expect('the line manager\'s board: Anu is in', (await text(g)).includes('Anu') && !!(await g.$('.st-chip.st-in')));
   expect('the Requests tab shows one waiting', (await g.textContent('main .row')).includes('1'));
   await g.click('main button:has-text("Requests")'); await wait(g, 700);
@@ -96,7 +97,7 @@ const HO = { latitude: 9.9816, longitude: 76.2999 };
   // ---------- 3. HR on a desktop
   const d = await mk(1366, 900);
   await signIn(d, 'hema@demo.in', '583922');
-  await d.click('#side .sl:has(span:text-is("Team attendance")), .tile:has(span:text-is("Team attendance"))'); await wait(d, 800);
+  await toTile(d, 'Team attendance'); await d.click('#side .sl:has(span:text-is("Team attendance")), .tile:has(span:text-is("Team attendance"))'); await wait(d, 800);
   expect('HR sees everyone whose attendance is kept (not the owner)', (await text(d)).includes('George') && !(await text(d)).includes('Mathew'));
   await d.click('main button:has-text("Requests")'); await wait(d, 600);
   await d.fill('.reqcard input[type=time] >> nth=0', '09:20');
@@ -113,7 +114,7 @@ const HO = { latitude: 9.9816, longitude: 76.2999 };
   expect('the roster saves the day typed (upper case)', Store.find('hr.roster', r => r.month === '2026-11').some(r => r.days.split(',').includes('WO')));
   await d.screenshot({ path: path.join(OUT, 'a81-5-roster.png') });
   await d.click('header .iconbtn[onclick^="go(\'home\'"]'); await wait(d, 500);
-  await d.click('#side .sl:has(span:text-is("Shifts, holidays and leave")), .tile:has(span:text-is("Shifts, holidays and leave"))'); await wait(d, 700);
+  await toTile(d, 'Shifts, holidays and leave'); await d.click('#side .sl:has(span:text-is("Shifts, holidays and leave")), .tile:has(span:text-is("Shifts, holidays and leave"))'); await wait(d, 700);
   expect('Shifts, holidays and leave: the two seeded rules', (await text(d)).includes('Office and general staff') && (await text(d)).includes('Factory workers'));
   await d.click('main button:has-text("Holidays")'); await wait(d, 300);
   await d.click('main .btn:has-text("New")'); await wait(d, 300);
@@ -121,7 +122,7 @@ const HO = { latitude: 9.9816, longitude: 76.2999 };
   await d.click('.sheet .btn:has-text("Save")'); await wait(d, 700);
   expect('a holiday is added to the calendar', (await text(d)).includes('Christmas'));
   await d.click('header .iconbtn[onclick^="go(\'home\'"]'); await wait(d, 500);
-  await d.click('#side .sl:has(span:text-is("Employees")), .tile:has(span:text-is("Employees"))'); await wait(d, 700);
+  await toTile(d, 'Employees'); await d.click('#side .sl:has(span:text-is("Employees")), .tile:has(span:text-is("Employees"))'); await wait(d, 700);
   await d.click('main .item:has-text("Anu")'); await wait(d, 900);
   expect('the employee form has the attendance card', !!(await d.$('#ef_mode')) && (await d.$eval('#ef_mode', x => x.value)) === 'fixed_site' && (await d.$eval('#ef_wfh', x => x.checked)));
   await d.click('header .iconbtn[onclick="helpOpen()"]'); await wait(d, 500);

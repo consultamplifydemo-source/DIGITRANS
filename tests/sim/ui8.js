@@ -2,6 +2,7 @@
 // employee signs in with the employee ID, sets a PIN and a password, completes the profile, then signs in again by mobile
 // number with the password; HR applies a requested change; the desktop shows the People & HR group.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -43,8 +44,10 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   // ---------- 1. HR: a work site with its geotag
   await pinSignIn('hema@demo.in', '583920');
-  expect('HR sees the People & HR tiles', (await main()).includes('Employees') && (await main()).includes('Org chart') && (await main()).includes('Work sites'));
-  await p.click('.tile:has(span:text-is("Work sites"))'); await wait(800);
+  expect('Home shows the People & HR department', !!(await p.$('.tile.grp[data-g="hr"]')));   // Drop 25.1: Home shows departments
+  await p.click('.tile.grp[data-g="hr"]'); await wait(900);
+  expect('HR sees the People & HR tiles on the department page', (await main()).includes('Employees') && (await main()).includes('Org chart') && (await main()).includes('Work sites'));
+  await toTile(p, 'Work sites'); await p.click('.tile:has(span:text-is("Work sites"))'); await wait(800);
   await p.click('main .btn[onclick="editSite()"]'); await wait(500);
   await p.fill('#ws_name', 'Factory – Kakkanad'); await p.selectOption('#ws_kind', 'factory'); await p.fill('#ws_a1', 'KINFRA Park'); await p.fill('#ws_city', 'Kochi');
   await p.fill('#ws_lat', '10.0159'); await p.fill('#ws_lng', '76.3419'); await p.fill('#ws_r', '200');
@@ -55,7 +58,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   // ---------- 2. HR: a position on the chart (it waits for the Owner)
   await p.click('header .iconbtn[onclick^="go(\'home\'"]'); await wait(600);
-  await p.click('.tile:has(span:text-is("Org chart"))'); await wait(800);
+  await toTile(p, 'Org chart'); await p.click('.tile:has(span:text-is("Org chart"))'); await wait(800);
   expect('the chart shows the two people in their boxes', (await main()).includes('Mathew Kurian') && (await main()).includes('Prakash Nair'));
   await p.click('main .btn[onclick="editPosition()"]'); await wait(500);
   await p.selectOption('#op_des', desId('Machine Operator')); await p.fill('#op_hc', '3'); await p.selectOption('#op_site', site.id);
@@ -67,7 +70,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   // ---------- 3. HR: a new employee with sign-in access
   await p.click('header .iconbtn[onclick^="go(\'home\'"]'); await wait(600);
-  await p.click('.tile:has(span:text-is("Employees"))'); await wait(800);
+  await toTile(p, 'Employees'); await p.click('.tile:has(span:text-is("Employees"))'); await wait(800);
   await p.click('main .btn[onclick="newEmployee()"]'); await wait(900);
   expect('a new employee: the ID is proposed, Save waits for a change', (await p.inputValue('#ef_code')) === 'E0003' && await dis('main .btn[onclick="saveEmployee()"]'));
   await p.fill('#ef_first', 'Sunil'); await p.fill('#ef_last', 'Das'); await p.selectOption('#ef_pos', opPos.id); await wait(200);
@@ -107,11 +110,13 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.fill('#login', '98470 00004'); await p.click('#pwtoggle'); await wait(300);
   expect('"Use password instead" swaps the PIN pad for a password box', await p.isVisible('#pw') && !(await p.isVisible('.pinpad')));
   await p.fill('#pw', 'Kochi2026x'); await shot('d8-7-password-sign-in'); await p.press('#pw', 'Enter'); await wait(1000);
-  expect('he is in by mobile number and password; home shows My profile under My work', (await main()).includes('My profile') && !(await main()).includes('Employees'));
+  expect('he is in by mobile number and password; home has no People & HR department', !(await p.$('.tile.grp[data-g="hr"]')));
+  await toTile(p, 'My profile');   // Drop 25.1: My profile is in My work
+  expect('…and My profile is among his tasks', (await main()).includes('My profile') && !(await main()).includes('Employees'));
 
   // ---------- 6. HR applies the change
   await pinSignIn('hema@demo.in', '583920');
-  await p.click('.tile:has(span:text-is("Profile changes"))'); await wait(800);
+  await toTile(p, 'Profile changes'); await p.click('.tile:has(span:text-is("Profile changes"))'); await wait(800);
   expect('HR sees the request with the new value', (await main()).includes('+919847333444') || (await main()).includes('9847333444'));
   await p.click('main .btn[onclick="decideChange(0,true)"]'); await wait(900);
   expect('applied', Store.find('mdm.employee', e => e.first_name === 'Sunil')[0].emergency_phone === '+919847333444');

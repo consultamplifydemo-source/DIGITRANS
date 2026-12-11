@@ -34,8 +34,8 @@ check('sales executive (role in no widget list): the sales department\'s widgets
 const skU = Auth.user(sk);
 g = get(sk, 'sales');
 check('storekeeper: t_sales not allowed, not in the layout', !lay(g, 't_sales'));
-check('storekeeper: no sales dashboard tile', dtDashTile_('sales')(skU) === false && !me(sk).tiles.some(t => t.a === 'dash_sales'));
-check('sales manager: the sales dashboard tile, with its department for the page', me(sm).tiles.some(t => t.a === 'dash_sales' && t.page === 'dash' && t.dept === 'sales'));
+check('storekeeper: no sales dashboard', dtDashTile_('sales')(skU) === false && !me(sk).dashDepts.includes('sales'));
+check('sales manager: the Sales department opens on its dashboard (Drop 25.1: dashDepts, no dashboard tile)', me(sm).dashDepts.includes('sales') && !me(sm).tiles.some(t => t.a === 'dash_sales' || t.page === 'dash'));
 const smU = Auth.user(sm);
 let thrown = ''; try { dtDashCall_(smU, 'pay.home', {}, {}); } catch (e) { thrown = e.code; }
 check('dtDashCall_ refuses an action whose guard the person fails', thrown === 'no_access', thrown);
@@ -103,7 +103,7 @@ check('right taken away: t_sales gone although locked shown', !lay(get(se, 'sale
 ok(api('access.save', { userId: uid(se), changes: [{ code: 'sales.invoice.view', state: 'role' }], reason: 'Bills again' }, sup), 'undeny');
 check('right back: t_sales back', !!lay(get(se, 'sales'), 't_sales'));
 ok(api('access.save', { userId: uid(se), hide: ['C3'], reason: 'No sales module' }, sup), 'hide C3');
-check('module hidden for the person: t_sales gone, and the tile (nothing else allowed there)', !lay(get(se, 'sales'), 't_sales') && !me(se).tiles.some(t => t.a === 'dash_sales'));
+check('module hidden for the person: t_sales gone, and the tile (nothing else allowed there)', !lay(get(se, 'sales'), 't_sales') && !me(se).dashDepts.includes('sales'));
 ok(api('access.save', { userId: uid(se), show: ['C3'], reason: 'Sales again' }, sup), 'show C3');
 check('module shown again: t_sales back', !!lay(get(se, 'sales'), 't_sales'));
 r = api('modules.apply', { changes: [{ code: 'C3', on: false }], reason: 'Test' }, dt);

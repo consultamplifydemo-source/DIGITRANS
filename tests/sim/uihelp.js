@@ -1,6 +1,7 @@
 // Drop 8.0.1: Help in the real page. Opens from any screen at that screen's topic, without losing what was typed;
 // guide-me steps; search; flowcharts with the person's part marked; sign-in help before signing in; F1 and Escape.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -39,7 +40,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   // ---------- 2. phone: a sales executive on the order form
   await pinSignIn(p, 'asha@demo.in', '583920');
   expect('Home has a Help button in the header', !!(await p.$('header .iconbtn[onclick="helpOpen()"]')));
-  await p.click('.tile:has(span:text-is("Order"))'); await wait(p, 700);
+  await toTile(p, 'Order'); await p.click('.tile:has(span:text-is("Order"))'); await wait(p, 700);
   await p.click('main .btn[onclick^="newOrder"], main .btn:has(span:text-is("New"))').catch(() => {}); await wait(p, 700);
   const field = await p.$('main input[type=text], main input:not([type]), main textarea');
   if (field) await field.fill('Help test note');
@@ -100,7 +101,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   // ---------- 5. desktop: Accounts manager, whole procure-to-pay chart
   const d = await mk(1366, 900);
   await pinSignIn(d, 'meera@demo.in', '583920');
-  await d.click('.tile:has(span:text-is("Supplier bills")), #side .sl:has(span:text-is("Supplier bills"))'); await wait(d, 700);
+  await toTile(d, 'Supplier bills'); await d.click('.tile:has(span:text-is("Supplier bills")), #side .sl:has(span:text-is("Supplier bills"))'); await wait(d, 700);
   await d.click('header .iconbtn[onclick="helpOpen()"]'); await wait(d);
   expect('desktop: Help opens at Supplier bills', (await help(d)).includes('three-way') || (await help(d)).includes('matched against the order'));
   await d.click('.hbtn:has-text("See it in the workflow")'); await wait(d, 400);

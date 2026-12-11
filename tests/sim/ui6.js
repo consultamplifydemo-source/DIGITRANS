@@ -1,6 +1,7 @@
 // Drop 6 in the real page: Sales raises a return, the store counts it in, Accounts posts the credit note;
 // Accounts takes an advance for a service (receipt voucher) and records a returned cheque.
 const { signInAs, party, editParty } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -41,7 +42,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.goto('file://' + file); await p.evaluate(() => { sessionStorage.clear(); }); await p.goto('file://' + file); await wait(700);
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(900);
   };
-  const tile = async name => { await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
+  const tile = async name => { await toTile(p, name); await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
   const main = () => p.textContent('main');
 
   // 1. Sales raises a return
@@ -71,7 +72,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('Accounts posts the credit note', Store.all('sales.credit_note')[0].status === 'posted');
 
   // 4. an advance for a service
-  await as('biju@demo.in'); await tile('Collect payment').catch(async () => { await p.click('.tile:has(span:text-matches("Collect|Receive", "i"))'); await wait(800); });
+  await as('biju@demo.in'); await tile('Collect payment').catch(async () => { (await toTile(p, 'Collect', false)) || await toTile(p, 'Receive', false); await p.click('.tile:has(span:text-matches("Collect|Receive", "i"))'); await wait(800); });
   await p.check('#r_adv'); await wait(500);
   await p.selectOption('#r_party', cust.id); await wait(800);
   await p.selectOption('#r_gst', g18);

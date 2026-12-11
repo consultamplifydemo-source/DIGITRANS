@@ -1,6 +1,7 @@
 // Drop 5.1 in the real page: access per user (Save contacts), settings and approval limits, departments, request urgency and free-text lines,
 // Purchase acknowledging, one order from two requests, the spot track, dispatch, an RFQ from invitation to award, a rate contract, a vendor's lifecycle, notices.
 const { signInAs, party } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -36,7 +37,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
     await p.goto('file://' + file); await p.evaluate(() => { sessionStorage.clear(); }); await p.goto('file://' + file); await wait(700);
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin); await p.keyboard.press('Enter'); await wait(900);
   };
-  const tile = async name => { await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
+  const tile = async name => { await toTile(p, name); await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
   const main = () => p.textContent('main');
   const uid = login => Store.find('mdm.user', u => u.login === login)[0].id;
   const ctx = login => Auth.context(Store.get('mdm.user', uid(login)), Store.all('mdm.company')[0], '');

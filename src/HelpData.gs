@@ -30,13 +30,13 @@ var HELP_GROUPS = [
 
 var HELP_TOPICS = [
   /* ---------------- getting started ---------------- */
-  { id: 'start', g: 'start', all: true, icon: 'school', pages: ['home', 'group', 'soon'], t: 'Getting started',
-    kw: 'home tiles banner menu language english hindi malayalam sign out back',
+  { id: 'start', g: 'start', all: true, icon: 'school', pages: ['home', 'soon'], t: 'Getting started',
+    kw: 'home tiles departments department page dashboard banner menu language english hindi malayalam sign out back',
     sum: 'DigiTrans keeps the work of every department on one shared set of records: parties, items, people and documents. Your Home screen shows only the tiles for the work you are allowed to do.',
     steps: [
       ['Sign in', 'Enter your mobile number, employee ID or email, then your 6-digit PIN or your password.'],
       ['Read the banners', 'Banners at the top of Home tell you what needs you: Waiting for you (approvals), Stock alerts, Notices and Complete your profile. Tap a banner to go straight there.'],
-      ['Open a tile', 'Each tile opens one piece of work. On a wide screen the same tiles also appear in the menu on the left, grouped by department.'],
+      ['Open a department', 'Home shows your departments. Tap one: a department with a dashboard opens on its cards, with its tasks below them under Work in, for example Work in Sales; a department with a single task opens that task straight away. Each task tile opens one piece of work. On a wide screen the departments and their tasks are in the menu on the left: tap a department\'s name to open its page.'],
       ['Find your way back', 'The arrow at the top left takes you one screen back. The house icon takes you to Home from any screen.'],
       ['Choose your language', 'Tap English, हिंदी or മലയാളം on Home. Your choice is kept for your next sign-in.'],
       ['Get help on any screen', 'Tap the question mark at the top of any screen, or press F1 on a keyboard. Help opens at the topic for that screen.'],
@@ -44,7 +44,7 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['I cannot see a tile that a colleague has', 'Tiles follow your role and the modules your company uses. If you need one for your work, ask your Super admin to check your access.'],
-      ['Home looks different from a colleague\'s', 'Home can show the tiles in one list or grouped by department. The switch is at the bottom of Home.'],
+      ['Home looks different from a colleague\'s', 'Home shows the departments your roles work in, so a colleague with other roles sees other departments. Everyone sees departments; there is no switch to show the tiles in one list.'],
       ['The screen says I was signed out', 'A session ends by itself after a period without use. Sign in again. Entries that were not saved are lost, so save as you go.']
     ],
     rel: ['signin', 'screens', 'help'] },
@@ -3000,7 +3000,7 @@ var HELP_TOPICS = [
     by: ['purchase.stock_balance.report'],
     sum: 'The stores at a glance, the stock reports, and a stores report by e-mail each morning.',
     steps: [
-      ['The dashboard', 'Stock value, items in stock, what is short, what expires soon or has expired, batches on hold, over-stock, open pick lists and counts, and storage problems today. Tap a figure to open its report.'],
+      ['The dashboard', 'Open it from the Stores department: Open the full Stores dashboard, or tap the Stock value card. Stock value, items in stock, what is short, what expires soon or has expired, batches on hold, over-stock, open pick lists and counts, and storage problems today. Tap a figure to open its report.'],
       ['Charts', 'Goods in and out over the last 30 days, stock value by category, the top 10 items by value and what expires in the next 12 weeks.'],
       ['Stock reports', 'Under Registers, 13.01 to 13.10: valuation on a date, ageing by receipt and by expiry, slow- and non-moving stock, ABC and XYZ, item movement history, batch-wise and place-wise stock, near expiry and over-stock. Each can be filtered by date, item, place or category, printed or downloaded as CSV.'],
       ['E-mail each morning', 'Under Settings, Stock: switch on E-mail the stores report each morning and pick who gets it. They get the figures, the movements of the day before, what is short and what expires soon. Tap Todays e-mail report on the dashboard to see it.']
@@ -3010,24 +3010,24 @@ var HELP_TOPICS = [
       ['ABC and XYZ', 'A: the few items that make most of the usage value; C: the many that make little. X: used steadily every month; Z: used now and then. AX items need the closest watch.'],
       ['"Stock reports" is missing', 'The stock reports open only for people who may see the registers. Ask whoever looks after users (your Super admin).', ['storesDash:sd.reports']]
     ] }
-  ,{ id: 'dashboards', g: 'mywork', tiles: ['dash_sales', 'dash_purchase', 'stores_dash', 'dash_accounts', 'dash_hr', 'dash_ops', 'dash_mgmt'], icon: 'dashboard', pages: ['dash', 'dashPeople', 'dashFor'], t: 'Dashboards', flow: 'mywork',
+  ,{ id: 'dashboards', g: 'mywork', tiles: ['dash_sales', 'dash_purchase', 'stores_dash', 'dash_accounts', 'dash_hr', 'dash_ops', 'dash_mgmt'], icon: 'dashboard', pages: ['group', 'dash', 'dashPeople', 'dashFor'], t: 'Dashboards', flow: 'mywork',
     kw: 'dashboard dashboards kpi cards widgets figures at a glance arrange hide show move up down padlock lock locked defaults sales purchase stores accounts hr production operations management people',
     by: ['mdm.user_widget.create'],
     sum: 'Your department at a glance: cards with the figures and short lists that matter to your work, each opening its own screen. Arrange them as you like.',
     steps: [
-      ['Open your dashboard', 'Tap your department\'s dashboard on Home: Sales dashboard, Purchase dashboard, Stores dashboard, Accounts dashboard, HR dashboard, Production and operations, or Management dashboard. Each card shows a figure, a short list or a chart, worked out by the same screens you already use, so the two always agree.'],
+      ['Open your department', 'Tap your department on Home: Sales, Purchase, Stores, Accounts, People & HR, Production and operations, or Management. It opens on its dashboard; there are no separate dashboard tiles. The department\'s tasks are below the cards, under Work in, for example Work in Sales. Each card shows a figure, a short list or a chart, worked out by the same screens you already use, so the two always agree.'],
       ['Tap a card to open its screen', 'Tap a card\'s name (Open the screen): the screen behind it opens, already filtered, for example Late orders opens Orders at Late. On a list card, {n} more opens the rest.'],
       ['Arrange', 'Tap Arrange. Switch a card off to hide it, and move cards with Move up and Move down. Then tap Save. Your choice is kept for you alone; tap Cancel to leave without saving.'],
       ['Back to my defaults', 'In Arrange, tap Back to my defaults: your own choices on this dashboard are cleared, and the cards your role starts with come back in their usual order. Cards locked for you stay as they were set.']
     ],
     ifs: [
-      ['A card is missing', 'A card shows only when you may open the screen behind it and its module is on. A dashboard with no card for you has no tile on Home. Ask whoever looks after users (your Super admin) if you need it.'],
+      ['A card is missing', 'A card shows only when you may open the screen behind it and its module is on. A department where no card is yours opens on its tasks alone. Ask whoever looks after users (your Super admin) if you need it.'],
       ['A padlock on a card', 'The Super admin or the General Manager set this card for you and locked it. They had to say why, the change is in the edit log and you were told by a notice. You cannot show or hide a locked card, but you can still move it.'],
       ['A card says Could not be worked out', 'Its screen could not answer just now, or what it needs is not set up yet. The other cards still show. Open the screen to see why, or look again later. Not worked out in time means the dashboard had too much to work out at once: open it again later.'],
       ['How the starting cards are chosen', 'Each card starts on for the roles and departments whose work it belongs to, so a new person sees what their job needs. DigiTrans can change which roles a card starts on for in this company, under Modules › Dashboard defaults.'],
-      ['Setting someone else\'s cards', 'The Super admin sets a person\'s cards on Users › Access › Dashboards; the General Manager taps People\'s dashboards on a dashboard and picks a person below his level. For each card pick From role, Show or Hide, tick Lock to stop them changing it, write why and tap Update. The person is told. Nobody sets their own cards, and the DigiTrans account is not listed. A card a Super admin locked can be changed only by a Super admin.', ['dash:dash.people', 'dashFor:action.update']],
-      ['Open the full Stores dashboard', 'On the Stores dashboard, Open the full Stores dashboard shows the stock charts and the stock reports (see Stores dashboard and stock reports). It shows to people who may see stock values.', ['dash:dash.full']],
-      ['"Open the screen" or "more" is missing', 'A card whose screen you cannot open shows only its figures. A list card shows {n} more only when there is more than it lists.', ['dash:dash.open', 'dash:dash.more']]
+      ['Setting someone else\'s cards', 'The Super admin sets a person\'s cards on Users › Access › Dashboards; the General Manager taps People\'s dashboards on a dashboard and picks a person below his level. For each card pick From role, Show or Hide, tick Lock to stop them changing it, write why and tap Update. The person is told. Nobody sets their own cards, and the DigiTrans account is not listed. A card a Super admin locked can be changed only by a Super admin.', ['group:dash.people', 'dashFor:action.update']],
+      ['Open the full Stores dashboard', 'On the Stores dashboard, Open the full Stores dashboard shows the stock charts and the stock reports (see Stores dashboard and stock reports). It shows to people who may see stock values.', ['group:dash.full']],
+      ['"Open the screen" or "more" is missing', 'A card whose screen you cannot open shows only its figures. A list card shows {n} more only when there is more than it lists.', ['group:dash.open', 'group:dash.more']]
     ],
     tips: ['Your arrangement is kept for each dashboard on its own: hiding a card on the Sales dashboard leaves the Management dashboard as it was.'],
     rel: ['stores_dash', 'users', 'switches'] }

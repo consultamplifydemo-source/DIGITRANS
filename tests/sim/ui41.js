@@ -1,5 +1,6 @@
 // Drop 4.1 in the real page: logo, Super admin, read-only modules, the party form (international, several phones and emails), option labels.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -29,7 +30,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
 
   // 1. Super admin: logo, modules, users
   await as('sup');
-  await p.click('.tile:has-text("Company")'); await wait(700);
+  await toTile(p, 'Company', false); await p.click('.tile:has-text("Company")'); await wait(700);
   const legal = await p.$$eval('#c_constitution option', os => os.map(o => o.textContent));
   expect('legal form options in sentence case', legal.includes('Private limited company') && legal.includes('LLP') && !legal.some(t => /_|^[a-z]/.test(t)), legal);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAAOklEQVR42u3OMQ0AAAgDIN8/tB0OADKSMqTnWbvbTQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB2QIBZ8kLAAAAAElFTkSuQmCC', 'base64');
@@ -38,11 +39,11 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await shot('d41-1-company-logo');
   await p.click('header .iconbtn[aria-label="Back"]'); await wait(500);
   expect('logo in the home title bar', await p.isVisible('header.bar img.logo'));
-  await p.click('.tile:has-text("Modules")'); await wait(700);
+  await toTile(p, 'Modules', false); await p.click('.tile:has-text("Modules")'); await wait(700);
   expect('client sees an explanation and no switches', (await p.textContent('main')).includes('switched on by DigiTrans') && (await p.$$('button.switch')).length === 0);
   await shot('d41-2-modules-client');
   await p.click('header .iconbtn[aria-label="Back"]'); await wait(400);
-  await p.click('.tile:has-text("Users")'); await wait(700);
+  await toTile(p, 'Users', false); await p.click('.tile:has-text("Users")'); await wait(700);
   const usersText = await p.textContent('main');
   expect('users page: "Super admin", no DigiTrans account', usersText.includes('Super admin') && !/DigiTrans|digitrans/.test(usersText));
   await shot('d41-3-users');
@@ -54,7 +55,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
 
   // 3. sales executive registers an overseas customer
   await as('exec');
-  await p.click('.tile:has-text("Parties")'); await wait(700);
+  await toTile(p, 'Parties', false); await p.click('.tile:has-text("Parties")'); await wait(700);
   await p.click('button:has-text("New")'); await wait(800);
   expect('new party: Customer ticked, Vendor not allowed for sales', (await p.getAttribute('button[aria-pressed]:has-text("Customer")', 'aria-pressed')) === 'true' && await p.isDisabled('button:has-text("Vendor")'));
   const opts1 = await optionTexts();
@@ -88,7 +89,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   // 4. the same form in Hindi
   await p.click('header .iconbtn[aria-label="Back"]'); await wait(400); await p.click('header .iconbtn[aria-label="Back"]'); await wait(500);
   await p.click('.lang:has-text("हिंदी")'); await wait(700);
-  await p.click('.tile:has-text("पार्टियाँ")'); await wait(700);
+  await toTile(p, 'पार्टियाँ', false); await p.click('.tile:has-text("पार्टियाँ")'); await wait(700);
   await p.click('#plist .item'); await wait(800);
   const hi = await optionTexts();
   expect('options in Hindi (कंपनी, विदेशी खरीदार, ऑफ़िस)', hi.includes('कंपनी') && hi.includes('विदेशी खरीदार') && hi.includes('ऑफ़िस'), hi.slice(0, 12));
@@ -98,7 +99,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
 
   // 5. purchase registers a vendor in India
   await as('store');
-  await p.click('.tile:has-text("Parties")'); await wait(700);
+  await toTile(p, 'Parties', false); await p.click('.tile:has-text("Parties")'); await wait(700);
   await p.click('button:has-text("New")'); await wait(800);
   expect('purchase manager: Vendor ticked, Customer not allowed', (await p.getAttribute('button[aria-pressed]:has-text("Vendor")', 'aria-pressed')) === 'true' && await p.isDisabled('button:has-text("Customer")'));
   await p.fill('#p_name', 'Malabar Packaging'); await p.selectOption('#p_business_category_id', { label: 'Paper, printing and packaging' });

@@ -2,6 +2,7 @@
 // documents), GST and the item master's rate on the order lines, a save button that goes grey once saved, notices that open,
 // Accounts' Verify parties list with documents retrieved, and dates shown with their time.
 const { signInAs, party } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -34,7 +35,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.goto('file://' + file); await p.evaluate(() => { sessionStorage.clear(); }); await p.goto('file://' + file); await wait(700);
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(900);
   };
-  const tile = async name => { await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
+  const tile = async name => { await toTile(p, name); await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
   const main = () => p.textContent('main');
 
   // ---------- 1. a purchase order: the vendor and the item are not in the lists yet
@@ -66,7 +67,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   // ---------- 2. the item form: the save button goes grey once saved
   await as('ravi@demo.in');
-  await tile('Masters').catch(() => {}); await p.click('.tile:has(span:text-is("Item"))'); await wait(900);
+  await tile('Masters').catch(() => {}); await toTile(p, 'Item'); await p.click('.tile:has(span:text-is("Item"))'); await wait(900);
   await p.click('#app button.item:has-text("Steel bolt M8")').catch(async () => { await p.click('text=Steel bolt M8'); }); await wait(900);
   await p.fill('#t_prate', '60');
   await p.click('main .btn:has-text("Save")'); await wait(900);

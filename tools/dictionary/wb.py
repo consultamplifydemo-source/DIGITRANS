@@ -823,6 +823,8 @@ UI_ACTION = [
  ("grp_hr","diversity_3","CORE","People & HR","कर्मचारी और एचआर","ജീവനക്കാരും എച്ച്ആറും"),
  ("grp_admin","admin_panel_settings","CORE","Admin","प्रशासन","അഡ്മിൻ"),
  ("grp_reports","bar_chart","CORE","Reports","रिपोर्ट","റിപ്പോർട്ടുകൾ"),
+ ("grp_ops","precision_manufacturing","CORE","Production and operations","उत्पादन और संचालन","ഉൽപ്പാദനവും പ്രവർത്തനങ്ങളും"),   # Drop 25.1: departments
+ ("grp_mgmt","monitoring","CORE","Management","प्रबंधन","മാനേജ്മെന്റ്"),
  ("queue","pending_actions","C5","Payment queue","भुगतान कतार","പേയ്മെന്റ് ക്യൂ"),
  ("disputes","gavel","C4","Bill disputes","बिल विवाद","ബിൽ തർക്കങ്ങൾ"),
  ("issue","move_item","X1","Give from store","स्टोर से दें","സ്റ്റോറിൽ നിന്ന് നൽകുക"),
@@ -2955,6 +2957,7 @@ UI_TEXT = [
  ("dash.dept_hr", "HR", "एचआर", "എച്ച്ആർ"),
  ("dash.dept_ops", "Production and operations", "उत्पादन और संचालन", "ഉൽപ്പാദനവും പ്രവർത്തനങ്ങളും"),
  ("dash.dept_mgmt", "Management", "प्रबंधन", "മാനേജ്മെന്റ്"),
+ ("dash.work_in", "Work in {dept}", "{dept} में काम", "{dept} വിഭാഗത്തിലെ ജോലി"),   # Drop 25.1: the department page's tiles under its dashboard
  ("dash.sales_month", "Sales this month", "इस महीने की बिक्री", "ഈ മാസത്തെ വിൽപ്പന"),   # Drop 25 task 3: widget names
  ("dash.sales_target", "My target", "मेरा लक्ष्य", "എന്റെ ലക്ഷ്യം"),
  ("dash.sales_waiting", "Orders waiting for approval or credit", "मंज़ूरी या क्रेडिट के इंतज़ार में ऑर्डर", "അനുമതിക്കോ ക്രെഡിറ്റിനോ കാത്തിരിക്കുന്ന ഓർഡറുകൾ"),

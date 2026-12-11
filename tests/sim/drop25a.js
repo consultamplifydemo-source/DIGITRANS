@@ -10,7 +10,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const can = (tok, c) => Auth.user(tok).can(c);
   check('table mdm.user_widget exists', Config.has('mdm.user_widget'));
   check('table cfg.dashboard_widget exists', Config.has('cfg.dashboard_widget'));
-  check('DD_VERSION is 3.05', DT.DD_VERSION === '3.05');
+  check('DD_VERSION is 3.06', DT.DD_VERSION === '3.06');
   check('GM holds mdm.user_widget.lock', can(gm, 'mdm.user_widget.lock'));
   check('CLIENT_SUPER holds mdm.user_widget.lock', can(sup, 'mdm.user_widget.lock'));
   check('SALES_EXEC lacks mdm.user_widget.lock', !can(se, 'mdm.user_widget.lock'));
@@ -42,5 +42,23 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const first = g.layout[0];
   const sv = api('dash.arrange', { dept: 'purchase', items: [{ id: first.id, shown: !first.shown }] }, pm);
   check('a job-role holder saves Arrange', sv.ok && ok(api('dash.get', { dept: 'purchase' }, pm), 'g2').layout.find(l => l.id === first.id).shown === !first.shown, sv);
+  // Drop 25.1: a department opens on its dashboard; Home always shows departments; ops and mgmt are departments
+  const meOf = tok => ok(api('me', {}, tok), 'me');
+  const dashTile = t => /^dash_/.test(t.a) || t.a === 'stores_dash' || t.page === 'dash' || !!t.dept;
+  [['sales exec', se], ['GM', gm], ['owner', own], ['Super admin', sup], ['DigiTrans', dt]].forEach(([w, tok]) => { const m = meOf(tok); check(w + ': no dashboard tile is sent', !m.tiles.some(dashTile), m.tiles.filter(dashTile)); check(w + ': Home is always departments', m.layout === 'grouped' && m.myLayout === undefined); });
+  check('sales exec: dashDepts has sales, not hr', meOf(se).dashDepts.includes('sales') && !meOf(se).dashDepts.includes('hr'), meOf(se).dashDepts);
+  check('GM: dashDepts has mgmt', meOf(gm).dashDepts.includes('mgmt'), meOf(gm).dashDepts);
+  check('dashDepts follows dtDashTile_', ['sales', 'purchase', 'accounts', 'hr', 'ops', 'mgmt'].every(d => meOf(gm).dashDepts.includes(d) === dtDashTile_(d)(Auth.user(gm))), meOf(gm).dashDepts);
+  check('groups list ops and mgmt', meOf(se).groups.includes('ops') && meOf(se).groups.includes('mgmt'));
+  const tg = a => (TILES.filter(t => t.a === a)[0] || {}).g;
+  check('production, mrp, tickets, service jobs are in ops', ['production', 'mrp', 'tickets', 'service_jobs'].every(a => tg(a) === 'ops'));
+  check('group report, consolidated accounts, MIS are in mgmt', ['group_report', 'consol', 'mis'].every(a => tg(a) === 'mgmt'));
+  check('the dashboards of ops and mgmt are in their own department', tg('dash_ops') === 'ops' && tg('dash_mgmt') === 'mgmt');
+  const mis = meOf(own).tiles.filter(t => t.a === 'mis')[0];
+  check('the owner\'s Reporting tile is under Management', !mis || mis.g === 'mgmt', mis);
+  check('the Home screen switch is retired (home.layout refuses)', !api('home.layout', { layout: 'flat' }, se).ok);
+  const sets = ok(api('settings.list', {}, sup), 'settings');
+  check('home.grouping is no longer on the Settings page', !JSON.stringify(sets).includes('home.grouping'));
+  check('captions grp_ops, grp_mgmt and dash.work_in in three languages', ['grp_ops', 'grp_mgmt', 'dash.work_in'].every(k => { const m = new RegExp('"' + k.replace('.', '\\.') + '"[^\\]]*').exec(txt); return m && /[\u0900-\u097F]/.test(m[0]) && /[\u0D00-\u0D7F]/.test(m[0]); }));
   done();
 })();

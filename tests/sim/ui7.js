@@ -2,6 +2,7 @@
 // returned goods decided out of quarantine, freight paid on arrival, a refund voucher, a checklist written on screen, and
 // customers imported from an Excel file built from the downloaded template.
 const { signInAs, party, editParty } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -15,7 +16,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const tok = {};
   for (const [k, [name, login, roles]] of Object.entries(people)) tok[k] = signInAs(login, ok(api('users.save', { name, login, roles }, dt), 'u').tempPin, '583920');
   const setS = (key, value) => { const s = ok(api('settings.list', {}, tok.sup), 's').settings.find(x => x.key === key); return ok(api('settings.save', { key, version: s.version, value }, tok.sup), 'set ' + key); };
-  setS('home.grouping', 'grouped'); setS('returns.disposition', 'quarantine'); setS('receipts.refund_voucher', 'yes');
+  setS('returns.disposition', 'quarantine'); setS('receipts.refund_voucher', 'yes');
   const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
   let bolt = ok(api('items.save', { name: 'Steel bolt M8', hsn_sac: '7318', tax_code_id: g18, base_uom: 'NOS', rate: 100, floor_price: 50 }, dt), 'i').item;
   ok(api('items.verifyTax', { id: bolt.id, version: bolt.version }, tok.acct), 'v');
@@ -57,7 +58,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.goto('file://' + file); await p.evaluate(() => { sessionStorage.clear(); }); await p.goto('file://' + file); await wait(700);
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(900);
   };
-  const tile = async name => { await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
+  const tile = async name => { await toTile(p, name); await p.click(`.tile:has(span:text-is("${name}"))`); await wait(800); };
   const main = () => p.textContent('main');
 
   // ---------- phone: grouped home, then returned goods
@@ -139,8 +140,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   await p.setViewportSize({ width: 390, height: 844 });
   await as('biju@demo.in');
-  await p.click('.card .chips button:has-text("All icons")'); await wait(900);
-  expect('a person can switch their own home back to all icons', (await p.$$('.tile.grp')).length === 0 && Store.find('mdm.user', u => u.login === 'biju@demo.in')[0].home_layout === 'flat');
+  expect('Home always shows departments: no Home screen switch (Drop 25.1)', (await p.$$('.tile.grp')).length >= 1 && !(await p.$('.card .chips button:has-text("All icons")')));
   expect('phone home fits', await fits());
   await b.close();
   finish();

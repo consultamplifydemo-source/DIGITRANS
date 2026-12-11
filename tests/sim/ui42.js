@@ -1,6 +1,7 @@
 // Drop 4.2 in the real page: keyboard PIN, Home from any screen, company colours, GST rate book, document numbers,
 // an order at an agreed final amount with tax included, and the archive.
 const { signInAs, party, editParty } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -44,13 +45,13 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   expect('Enter signs in', await p.isVisible('.grid'));
 
   // 2. Home from any screen
-  await p.click('.tile:has-text("Order")'); await wait(); await p.click('button:has-text("New")'); await wait(600);
+  await toTile(p, 'Order', false); await p.click('.tile:has-text("Order")'); await wait(); await p.click('button:has-text("New")'); await wait(600);
   expect('a Home button on inner screens', await p.isVisible('header .iconbtn[aria-label="Home"]'));
   await p.click('header .iconbtn[aria-label="Home"]'); await wait(600);
   expect('Home goes straight to the menu', await p.isVisible('.grid') && !(await p.isVisible('header .iconbtn[aria-label="Home"]')));
 
   // 3. order at an agreed final amount, tax included
-  await p.click('.tile:has-text("Order")'); await wait(); await p.click('button:has-text("New")'); await wait(700);
+  await toTile(p, 'Order', false); await p.click('.tile:has-text("Order")'); await wait(); await p.click('button:has-text("New")'); await wait(700);
   await p.selectOption('#o_cust', { label: 'Sharma Traders · Kochi' });
   await p.selectOption('#o_add', await p.$eval('#o_add', s => [...s.options].find(o => o.text.startsWith('Paint')).value)); await wait(200);
   for (let i = 0; i < 9; i++) await p.click('.qty button[aria-label="More"]');
@@ -69,7 +70,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await shot('d42-3-order-saved');
 
   // 4. colours: Super admin picks corporate colours; everyone sees them
-  await as('sup'); await p.click('.tile:has-text("Company")'); await wait(800);
+  await as('sup'); await toTile(p, 'Company', false); await p.click('.tile:has-text("Company")'); await wait(800);
   await p.fill('#c_primary', '#1d4e89'); await p.dispatchEvent('#c_primary', 'input'); await wait(200);
   expect('preview recolours the screen at once', await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim().toUpperCase() === '#1D4E89'));
   await p.evaluate(() => saveColours()); await wait(700); await shot('d42-4-colours');
@@ -78,7 +79,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await shot('d42-5-home-corporate');
 
   // 5. document numbers
-  await as('sup'); await p.click('.tile:has-text("Document numbers")'); await wait(800);
+  await as('sup'); await toTile(p, 'Document numbers', false); await p.click('.tile:has-text("Document numbers")'); await wait(800);
   await p.fill('#np0', 'ORD/{FY2}/#####'); await p.dispatchEvent('#np0', 'input'); await wait(150);
   expect('preview updates while typing', /^ORD\/26-27\/\d{5}$/.test((await p.textContent('#nv0')).trim()));
   await p.click('[data-f="num0"] .btn'); await wait(700);
@@ -87,7 +88,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await shot('d42-6-numbers');
 
   // 6. GST rate book
-  await as('acct'); await p.click('.tile:has-text("GST rates")'); await wait(800);
+  await as('acct'); await toTile(p, 'GST rates', false); await p.click('.tile:has-text("GST rates")'); await wait(800);
   expect('rate book shows 3209 at 18%, checked', (await p.textContent('#hlist')).includes('3209') && (await p.textContent('#hlist')).includes('Checked'));
   const fd = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
   await p.selectOption('#hn0', { label: 'GST 5%' }); await p.fill('#hf0', fd); await p.fill('#hm0', 'Notification 9/2026');
@@ -97,13 +98,13 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await shot('d42-7-hsn');
 
   // 7. archive: policy, and an order brought back
-  await as('owner'); await p.click('.tile:has-text("Archive")'); await wait(800);
+  await as('owner'); await toTile(p, 'Archive', false); await p.click('.tile:has-text("Archive")'); await wait(800);
   expect('archive page lists the modules', (await p.textContent('main')).includes('Sales') && (await p.$$('[data-f^="arch"]')).length >= 3);
   await shot('d42-8-archive');
   const o = ok(api('orders.list', {}, tok.exec), 'ol')[0];
   Tx.run('t', Auth.context(Store.find('mdm.user', u => u.login === 'digitrans.admin')[0], Store.all('mdm.company')[0], ''), tx => tx.update('sales.sales_order', o.id, { status: 'cancelled' }));
   ok(api('archive.record', { table: 'sales.sales_order', id: o.id }, dt), 'arch');
-  await as('exec'); await p.click('.tile:has-text("Order")'); await wait(700); await p.click('.chips button >> nth=3'); await wait(500);
+  await as('exec'); await toTile(p, 'Order', false); await p.click('.tile:has-text("Order")'); await wait(700); await p.click('.chips button >> nth=3'); await wait(500);
   expect('archived order hidden from the everyday list', !(await p.textContent('#olist')).includes('Sharma'));
   await p.check('.archtoggle input'); await wait(700);
   expect('"Include archived" shows it, marked', (await p.textContent('#olist')).includes('Sharma') && (await p.textContent('#olist')).includes('Archive'));
