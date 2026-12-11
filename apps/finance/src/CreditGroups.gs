@@ -9,22 +9,18 @@ var CREDIT_GROUP_ACTIONS = {
   'creditgroups.list': { fn: function (p, u) { return apiCreditGroups_(p, u); }, p: 'mdm.customer.view' },
   'creditgroups.save': { fn: function (p, u) { return apiCreditGroupSave_(p, u); }, p: 'mdm.customer.credit.edit' }
 };
-/** What a customer owes now and has on order not yet billed (with GST), leaving out one order. */
-function dtCustExposure_(partyId, exceptOrderId) {
+/** What a customer owes now. finance: no sales orders here, so nothing is on order unbilled (unbilled is always 0). */
+function dtCustExposure_(partyId) {
   var open = Store.find('fin.open_item', function (x) { return x.party_id === partyId && x.side === 'receivable' && x.status !== 'settled' && x.status !== 'written_off'; });
   var due = open.reduce(function (s, x) { return s + dtNum_(x.balance); }, 0);
-  var unbilled = Store.find('sales.sales_order', function (x) { return x.customer_party_id === partyId && x.id !== exceptOrderId && ['confirmed', 'part_delivered', 'delivered'].indexOf(x.status) >= 0; })
-    .reduce(function (s, x) {
-      return s + dtOrderLines_(x.id).reduce(function (t, l) { return t + (dtNum_(l.qty) - dtNum_(l.invoiced_qty)) * dtNum_(l.net_rate); }, 0) * (dtNum_(x.taxable_value) ? dtNum_(x.total_value) / dtNum_(x.taxable_value) : 1);
-    }, 0);
-  return { open: open, due: Ledger.r2(due), unbilled: Ledger.r2(unbilled) };
+  return { open: open, due: Ledger.r2(due), unbilled: 0 };
 }
 function dtCreditGroupOf_(cust) {
   if (!cust || !cust.credit_group_id || !Config.has('mdm.credit_group')) return null;
   var g = Store.get('mdm.credit_group', cust.credit_group_id); return g && g.status !== 'inactive' && !g.deleted_at ? g : null;
 }
 function dtCreditGroupMembers_(groupId) { return Store.find('mdm.customer', function (c) { return c.credit_group_id === groupId && !c.deleted_at; }); }
-/** The group's exposure: every member's dues and unbilled orders, leaving out one order. */
+/** The group's exposure: every member's dues. */
 function dtCreditGroupUsed_(groupId, exceptOrderId) {
   var rows = dtCreditGroupMembers_(groupId).map(function (c) { var e = dtCustExposure_(c.party_id, exceptOrderId); return { c: c, due: e.due, unbilled: e.unbilled }; });
   return { rows: rows, used: Ledger.r2(rows.reduce(function (s, r) { return s + r.due + r.unbilled; }, 0)) };

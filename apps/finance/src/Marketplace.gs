@@ -1,7 +1,7 @@
 /**
  * Drop 21.15: marketplace settlement (module MKP). A marketplace's settlement file (order reference, sale, commission and fees,
- * TCS, TDS, payout) is read by the page and matched to our bills by the order reference (the bill's order carries it in its PO
- * number, or the bill number itself); what does not match is listed. Posting: one receipt from the marketplace customer for the sale
+ * TCS, TDS, payout) is read by the page and matched to our bills by the order reference (finance: the
+ * bill number itself; there are no sales orders here); what does not match is listed. Posting: one receipt from the marketplace customer for the sale
  * less TDS (TDS kept back, as on Collect), set off against the matched bills; and a draft payment voucher taking the fees (to
  * `ledger.marketplace_fees`) and TCS (to `ledger.tcs_collected`) back out of the bank, so the bank shows the payout.
  */
@@ -18,11 +18,11 @@ function apiMkpHome_(p, user) {
   return { settlements: Store.find('ops.mkp_settlement', function (x) { return x.company_id === user.companyId; }).sort(function (a, b) { return dtDay_(b.settle_on) - dtDay_(a.settle_on); }).map(function (x) { var ls = dtMkpList_(x.lines); return { id: x.id, no: x.settle_no, marketplace: x.marketplace, on: dtYmd_(x.settle_on), sale: dtNum_(x.sale), fees: dtNum_(x.fees), tcs: dtNum_(x.tcs), tds: dtNum_(x.tds), payout: dtNum_(x.payout), lines: ls.length, receiptNo: x.receipt_id ? (Store.get('fin.receipt', x.receipt_id) || {}).receipt_no || '' : '', voucherNo: x.voucher_id ? (Store.get('fin.voucher', x.voucher_id) || {}).voucher_no || '' : '' }; }),
     customers: dtIndCustomers_(user), banks: Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId && b.account_kind !== 'cash'; }).map(function (b) { return { id: b.id, name: (Store.get('mdm.ledger', b.ledger_id) || {}).name || b.bank_name || '' }; }), can: { post: user.can('ops.mkp_settlement.create') } };
 }
-/** Our open bill for an order reference: the bill number, or a bill whose order's PO number holds the reference. */
+/** Our open bill for an order reference: the bill number. */
 function dtMkpBill_(user, partyId, ref) {
   var r = String(ref || '').trim().toLowerCase(); if (!r) return null;
   var bills = Store.find('sales.invoice', function (i) { return i.company_id === user.companyId && i.customer_party_id === partyId && i.status === 'issued'; });
-  return bills.filter(function (i) { return String(i.invoice_no || '').toLowerCase() === r; })[0] || bills.filter(function (i) { var so = i.sales_order_id ? Store.get('sales.sales_order', i.sales_order_id) : null, po = so ? String(so.customer_po_no || '').toLowerCase() : ''; return po && (po === r || po.split(/\s+/).indexOf(r) >= 0 || po.slice(-r.length - 1) === ' ' + r); })[0] || null;
+  return bills.filter(function (i) { return String(i.invoice_no || '').toLowerCase() === r; })[0] || null;   // finance: by the bill number only (no sales orders here)
 }
 function dtMkpOpen_(inv) { var oi = Store.find('fin.open_item', function (o) { return o.document_no === inv.invoice_no && o.side === 'receivable'; })[0]; return oi ? dtNum_(oi.balance != null && oi.balance !== '' ? oi.balance : oi.amount) : 0; }
 /** mkp.check {partyId, rows: [{ref, sale, fees, tcs, tds, payout}]}: each row matched to a bill, with what is wrong; and the totals. */

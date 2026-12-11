@@ -32,7 +32,7 @@ function dtMsmeInterest_(amount, deadline, cuts, asOn, rate) {
 /** The micro and small suppliers' bills with what was set against them: [{oi, party, deadline, cuts}]. */
 function dtMsmeBills_(user, asOn) {
   var small = {}; Store.find('mdm.party', function (x) { return x.company_id === user.companyId && MSME_SMALL_.indexOf(x.msme_category) >= 0; }).forEach(function (x) { small[x.id] = x; });
-  var bills = Store.find('fin.open_item', function (o) { return o.side === 'payable' && (o.kind === 'bill' || o.kind === 'opening') && small[o.party_id] && dtDay_(o.document_date) <= asOn && !dtIsFx_(o); });
+  var bills = Store.find('fin.open_item', function (o) { return o.side === 'payable' && (o.kind === 'bill' || o.kind === 'opening') && small[o.party_id] && dtDay_(o.document_date) <= asOn; });
   var ids = {}; bills.forEach(function (o) { ids[o.id] = { oi: o, party: small[o.party_id], cuts: [] }; });
   Store.find('fin.allocation', function (a) { return ids[a.to_open_item_id] || ids[a.from_open_item_id]; }).forEach(function (a) {
     var b = ids[a.to_open_item_id] || ids[a.from_open_item_id]; b.cuts.push({ date: a.allocated_on || a.created_at, amount: Math.abs(dtNum_(a.amount)) + Math.abs(dtNum_(a.discount_amount)) });

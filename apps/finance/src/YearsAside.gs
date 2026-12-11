@@ -1,15 +1,15 @@
 /**
- * Drop 12.4: old years set aside. Every year's journals and stock movements used to be read each time; a year that ended more than a year
+ * Drop 12.4: old years set aside. Every year's journals used to be read each time; a year that ended more than a year
  * ago and is closed can be set aside, so everyday work reads this year, the last one and what is carried forward.
  * - Nothing is moved or deleted: the year's file stays as it is. A carry file (cfg.files fiscal_year carry) stands in for it: entries that
  *   later work may still touch are copied whole (dtAsideKeep_), the rest become one balanced entry a year and company (ledger, party,
- *   employee, cost centre, asset, loan), dated the year's last day, and one movement per item, place and batch. Movements of batches still held stay.
+ *   employee, cost centre, asset, loan), dated the year's last day.
  * - Which years: script property ASIDE_THROUGH (2024-25 = that year and those before it). Store._years (Core.gs) reads the carry instead.
- * - The figures are checked first: every ledger and party balance and every stock quantity must come out the same, or nothing is set aside.
+ * - The figures are checked first: every ledger and party balance must come out the same, or nothing is set aside.
  * - A report of an old date, a document of an old year and the whole edit log are read from the old files (Store.withAside; api() does it
  *   when the request names an old date). Bring back empties the carry: the old files are read again.
  */
-var ASIDE_TABLES_ = ['fin.journal_entry', 'fin.journal_line', 'fin.journal_tax_line', 'purchase.stock_ledger'];
+var ASIDE_TABLES_ = ['fin.journal_entry', 'fin.journal_line', 'fin.journal_tax_line'];   // finance: no stock movements here
 var ASIDE_ACTIONS = {
   'aside.set': { p: 'mdm.fiscal_year.close', fn: function (p, u) { return apiAsideSet_(p, u); } },
   'aside.back': { p: 'mdm.fiscal_year.close', fn: function (p, u) { return apiAsideBack_(p, u); } }
@@ -66,28 +66,15 @@ function dtAsideBuild_(upTo) {
       project_id: s.l.project_id || '', campaign_id: s.l.campaign_id || '', currency_code: s.l.currency_code || '', fx_amount: s.fx || '', line_narration: 'Brought forward' }));
   });
   out['fin.journal_tax_line'] = ts.filter(function (t) { return keptLine[t.journal_line_id]; });
-  // stock: batches still held keep their whole story; the rest one movement per item, place, batch and year
-  var held = {}, st = {}; Store.all('purchase.stock_balance').forEach(function (b) { if (b.lot_id && Math.abs(dtNum_(b.on_hand)) > 1e-6) held[b.lot_id] = true; });
-  var openTr = {}; Store.find('purchase.stock_transfer', function (t) { return ['sent', 'in_transit', 'part_received'].indexOf(t.status) >= 0; }).forEach(function (t) { openTr[t.id] = true; });
-  read('purchase.stock_ledger').forEach(function (m) {
-    var d = dtDay_(m.movement_date); if ((m.lot_id && held[m.lot_id]) || openTr[m.source_id] || d > last) { out['purchase.stock_ledger'].push(m); return; }
-    var end = dtFyEnd_(dtFyLabel_(d)), k = [m.company_id, m.branch_id, dtYmd_(end), m.item_id, m.location_id, m.lot_id, m.owner_party_id].map(function (x) { return x || ''; }).join('|'), s = st[k] = st[k] || { m: m, end: end, q: 0, v: 0 };
-    s.q = dtR4_(s.q + dtNum_(m.qty_in) - dtNum_(m.qty_out)); s.v = Ledger.r2(s.v + dtNum_(m.value));
-  });
-  Object.keys(st).forEach(function (k) {
-    var s = st[k]; if (Math.abs(s.q) < 1e-6 && Math.abs(s.v) < 0.005) return;
-    out['purchase.stock_ledger'].push(Object.assign(std(s.m.company_id), { branch_id: s.m.branch_id || '', movement_date: s.end, movement_type: 'opening', item_id: s.m.item_id, location_id: s.m.location_id, lot_id: s.m.lot_id || '', qty_in: s.q > 0 ? s.q : 0, qty_out: s.q < 0 ? -s.q : 0, unit_cost: s.q ? Math.abs(s.v / s.q) : 0, value: s.v, owner_party_id: s.m.owner_party_id || '', posted_at: now }));
-  });
   return out;
 }
 /** The real year tabs of a table: [{fy, sh}], oldest first. */
 function dtAsideSheets_(full) { var t = Config.table(full); return Config.yearKeys(t.schema).map(function (k) { return { fy: k.split('|')[1], sh: Config.open(Config.files()[k]).getSheetByName(t.table) }; }).filter(function (x) { return x.sh; }); }
-/** Every balance the books and the stores give, to compare before and after. */
+/** Every balance the books give, to compare before and after. */
 function dtAsideFigures_(rows) {
   var f = {}, je = {}, add = function (k, n) { f[k] = Math.round(((f[k] || 0) + n) * 10000) / 10000; };
   rows['fin.journal_entry'].forEach(function (e) { je[e.id] = e; });
   rows['fin.journal_line'].forEach(function (l) { var e = je[l.journal_entry_id] || {}, n = dtNum_(l.debit) - dtNum_(l.credit); add('L|' + (e.company_id || '') + '|' + l.ledger_id + '|' + (l.party_id || ''), n); add('Y|' + (e.company_id || '') + '|' + l.ledger_id + '|' + (e.posting_date ? dtFyLabel_(dtDay_(e.posting_date)) : ''), n); add('J|' + l.journal_entry_id, 0); });
-  rows['purchase.stock_ledger'].forEach(function (m) { var k = m.item_id + '|' + m.location_id + '|' + (m.lot_id || ''); add('Q|' + k, dtNum_(m.qty_in) - dtNum_(m.qty_out)); add('V|' + k, dtNum_(m.value)); });
   return f;
 }
 function dtAsideSame_(a, b) { var bad = []; Object.keys(Object.assign({}, a, b)).forEach(function (k) { if (k.charAt(0) !== 'J' && Math.abs((a[k] || 0) - (b[k] || 0)) > 0.011) bad.push(k + ': ' + (a[k] || 0) + ' / ' + (b[k] || 0)); }); return bad; }

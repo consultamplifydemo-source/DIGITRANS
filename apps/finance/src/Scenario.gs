@@ -8,7 +8,7 @@
  * The run's state (values kept, sessions, the last step finished) stays in the script cache under runId, saved after every step,
  * so a batch cut off or lost on the way back is resumed after its last finished step and repeats no save; sessions never leave
  * the script. `as` is a login or `dt` (the DigiTrans account); the engine signs people in itself ("Signed in by the scenario runner").
- * `do` is an api() action or a read: @row {table, id}, @stock {itemId}, @ledger {key}, @count {table, field, value},
+ * `do` is an api() action or a read: @row {table, id}, @ledger {key}, @count {table, field, value},
  * @none {table, field, value} (stops the run when such a row exists), @integrity. In `with`, "$name" is the value an earlier step
  * kept and "${name}" is put inside a longer text; `keep: { name: 'a.b.0.c' }` with filters `list[k=v&k2=v2].id`.
  * Returns JSON: { ok, results: [{ i, id, ok, errors, kept, txIds, audit: [{table, record, action}], ms }], vars, done, next }.
@@ -114,14 +114,9 @@ function scRead_(what, p, tok) {
   if (what === '@none') { var there = Store.find(p.table, function (x) { return String(x[p.field]) === String(p.value); }).length; if (there) throw new Error('Already there: ' + p.table + ' ' + p.field + ' = ' + p.value + ' (' + there + ')'); return { count: 0 }; }
   if (what === '@count') return { count: Store.find(p.table, function (x) { return String(x[p.field]) === String(p.value); }).length };
   if (what === '@ledger') return { balance: ledger(p.key) };
-  if (what === '@stock') {
-    var b = Store.find('purchase.stock_balance', function (x) { return x.item_id === p.itemId; });
-    return { qty: b.reduce(function (s, x) { return s + dtNum_(x.on_hand); }, 0), value: r2(b.reduce(function (s, x) { return s + dtNum_(x.value); }, 0)) };
-  }
   if (what === '@integrity') {
     var chk = dtIntegrityCheck_(user) || {}, books = r2(Store.all('fin.journal_line').reduce(function (s, l) { return s + dtNum_(l.debit) - dtNum_(l.credit); }, 0));
-    var sv = r2(Store.all('purchase.stock_balance').reduce(function (s, x) { return s + dtNum_(x.value); }, 0));
-    return { problems: chk.first || [], booksDiff: books, stockDiff: r2(ledger('ledger.stock') - sv) };
+    return { problems: chk.first || [], booksDiff: books, stockDiff: 0 };   // finance: no stock is kept
   }
   throw new Error('Unknown read ' + what);
 }

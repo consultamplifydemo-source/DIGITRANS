@@ -122,8 +122,8 @@ function dtFaSources_(user, sources, errs, except) {
 
 /* ---------------------------------------------------------------- reading */
 function dtFaOut_(a, booked, c) {
-  var acc = dtFaAcc_(a, booked), emp = a.custodian_employee_id ? Store.get('mdm.employee', a.custodian_employee_id) : null, br = a.branch_id ? Store.get('mdm.branch', a.branch_id) : null;
-  return { id: a.id, version: a.version, no: a.asset_no, name: a.name, classId: a.asset_class_id, cls: c.name || '', serial: a.serial_no || '', place: a.place || '', department: a.department_code || '', custodianId: a.custodian_employee_id || '', custodian: emp ? dtEmpName_(emp) : '',
+  var acc = dtFaAcc_(a, booked), br = a.branch_id ? Store.get('mdm.branch', a.branch_id) : null;
+  return { id: a.id, version: a.version, no: a.asset_no, name: a.name, classId: a.asset_class_id, cls: c.name || '', serial: a.serial_no || '', place: a.place || '', department: a.department_code || '', custodianId: '', custodian: '',
     branchId: a.branch_id || '', branch: br ? br.name : '', bill: a.bill_ref || '', acquired: dtYmd_(a.acquired_on), put: dtYmd_(a.put_to_use_on), cost: dtNum_(a.cost), acc: a.status === 'disposed' ? 0 : acc, net: a.status === 'disposed' ? 0 : Ledger.r2(dtNum_(a.cost) - acc), residual: dtNum_(a.residual_value),
     method: a.method, life: dtNum_(a.life_months), blockId: a.it_block_id || '', warranty: a.warranty_until ? dtYmd_(a.warranty_until) : '', opening: dtBool_(a.is_opening), verified: a.verified_on ? dtYmd_(a.verified_on) : '', disposedOn: a.disposed_on ? dtYmd_(a.disposed_on) : '', note: a.note || '', status: a.status };
 }
@@ -147,7 +147,7 @@ function apiFaGet_(p, user) {
     classes: classes.map(function (c) { return { id: c.id, version: c.version, name: c.name, assetLedgerId: c.asset_ledger_id, assetLedger: ln(c.asset_ledger_id), accLedgerId: c.accum_ledger_id || '', accLedger: ln(c.accum_ledger_id), method: c.method, life: dtNum_(c.life_months), residualPct: dtNum_(c.residual_pct), blockId: c.it_block_id || '', status: c.status }; }),
     blocks: dtFaBlocks_(user), checks: Store.find('fin.asset_check', function (c) { return c.company_id === user.companyId && c.status !== 'cancelled'; }).sort(function (a, b) { return dtDay_(b.started_on) - dtDay_(a.started_on); }).slice(0, 20).map(function (c) { return dtFaCheckOut_(c); }),
     ledgers: Object.keys(leds).map(function (k) { return leds[k]; }).filter(function (l) { return l.status !== 'stopped' && (byG[l.ledger_group_id] || {}).nature === 'asset' && ['fixed_asset', 'accumulated_depreciation', 'general'].indexOf(l.ledger_type) >= 0; }).map(function (l) { return { id: l.id, name: l.code + ' ' + l.name, type: l.ledger_type }; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }),
-    employees: Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status !== 'exited' && e.status !== 'transferred'; }).map(function (e) { return { id: e.id, name: dtEmpName_(e) + ' · ' + e.employee_code }; }),
+    employees: [],   // finance: no custodians (employee records are in the HR app)
     departments: Store.all('mdm.department').map(function (d) { return { code: d.code, name: d.name }; }),
     branches: Store.find('mdm.branch', function (b) { return b.company_id === user.companyId; }).map(function (b) { return { id: b.id, name: b.name }; }),
     vendors: can('mdm.asset.create') ? Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name || '' }; }) : [],
@@ -164,10 +164,7 @@ function apiFaOne_(p, user) {
   o.block = (Store.get('mdm.it_block', a.it_block_id) || {}).name || ''; o.vendor = a.vendor_party_id ? dtParty_(a.vendor_party_id).name || '' : ''; o.rate = a.method === 'wdv' ? Ledger.r2(dtFaRate_(a) * 100) : null; o.lifeEnd = a.method === 'no_dep' ? '' : dtYmd_(dtAddDays_(dtFaLifeEnd_(a), -1));
   o.txns = Store.find('fin.asset_txn', function (t) { return t.asset_id === a.id && t.status !== 'cancelled'; }).sort(function (x, y) { return dtDay_(x.txn_date) - dtDay_(y.txn_date); }).map(function (t) { return dtFaTxOut_(t, user, names); });
   o.depYears = Object.keys(fy).sort().map(function (k) { return { year: k, amount: fy[k] }; });
-  // Drop 23.1: repairs bought as spot or emergency purchases for this asset (an expense: the asset's value is unchanged)
-  o.quick = Store.find('purchase.quick_purchase', function (r) { return r.asset_id === a.id && !r.deleted_at && ['withdrawn', 'cancelled'].indexOf(r.status) < 0; })
-    .sort(function (x, y) { return dtDay_(y.bill_date || y.created_at) - dtDay_(x.bill_date || x.created_at); })
-    .map(function (r) { return { id: r.id, no: r.qp_no, date: dtYmd_(r.bill_date || r.created_at), kind: r.kind, amount: dtNum_(r.amount) || dtNum_(r.est_amount), reason: r.reason || '', status: r.status }; });
+  o.quick = [];   // finance: spot and emergency purchases are the Purchase app's
   return o;
 }
 
@@ -181,7 +178,7 @@ function dtFaHead_(p, user, errs) {
   var method = ['slm', 'wdv', 'no_dep'].indexOf(p.method) >= 0 ? p.method : c.method, life = p.life === undefined || p.life === '' ? dtNum_(c.life_months) : Math.round(dtNum_(p.life));
   if (method && method !== 'no_dep' && !(life > 0 && life <= 1200)) errs.push({ field: 'life', message: 'Enter the useful life in months' });
   var w = p.warranty ? dtDateIn_(p.warranty) : ''; if (w === 'bad') errs.push({ field: 'warranty', message: 'Pick a date' });
-  return { c: c, put: put, method: method, row: { name: name, asset_class_id: c.id || '', serial_no: String(p.serial || '').trim(), place: String(p.place || '').trim(), department_code: p.department || '', custodian_employee_id: p.custodianId || '', vendor_party_id: p.vendorId || '', bill_ref: String(p.bill || '').trim(),
+  return { c: c, put: put, method: method, row: { name: name, asset_class_id: c.id || '', serial_no: String(p.serial || '').trim(), place: String(p.place || '').trim(), department_code: p.department || '', vendor_party_id: p.vendorId || '', bill_ref: String(p.bill || '').trim(),
     acquired_on: acq, put_to_use_on: put, method: method, life_months: method === 'no_dep' ? '' : life, it_block_id: p.blockId || c.it_block_id || '', warranty_until: w || '', note: String(p.note || '').trim(), status: 'draft' } };
 }
 function dtFaResidual_(p, c, method, cost, value, errs) {
@@ -244,13 +241,12 @@ function apiFaEdit_(p, user) {
   Tx.run('asset_edit', user, function (tx) { tx.update('mdm.asset', a.id, { name: name, serial_no: String(p.serial || '').trim(), bill_ref: String(p.bill || '').trim(), warranty_until: w || '', note: String(p.note || '').trim(), it_block_id: p.blockId || '' }, p.version); });
   return apiFaOne_({ id: a.id }, user);
 }
-/** fa.move {id, version, place, department, custodianId, branchId, reason}: recorded at once. */
+/** fa.move {id, version, place, department, branchId, reason}: recorded at once. */
 function apiFaMove_(p, user) {
-  var a = dtFaInUse_(user, p.id), ch = { place: String(p.place || '').trim(), department_code: p.department || '', custodian_employee_id: p.custodianId || '', branch_id: p.branchId || a.branch_id }, was = {}, now = {};
+  var a = dtFaInUse_(user, p.id), ch = { place: String(p.place || '').trim(), department_code: p.department || '', branch_id: p.branchId || a.branch_id }, was = {}, now = {};
   var b0 = Store.get('mdm.branch', a.branch_id) || {}, b1 = Store.get('mdm.branch', ch.branch_id) || {};
   if (ch.branch_id !== a.branch_id && b1.company_id !== user.companyId) throw new DtError('invalid', 'invalid', [{ field: 'branchId', message: 'Pick the branch' }]);
   if (b0.gstin && b1.gstin && b0.gstin !== b1.gstin) throw new DtError('invalid', 'invalid', [{ field: 'branchId', message: 'That branch has another GSTIN: the move is a supply and needs a bill' }]);
-  var e = ch.custodian_employee_id ? Store.get('mdm.employee', ch.custodian_employee_id) : null; if (ch.custodian_employee_id && (!e || e.company_id !== user.companyId)) throw new DtError('invalid', 'invalid', [{ field: 'custodianId', message: 'Pick the person' }]);
   Object.keys(ch).forEach(function (k) { if (String(a[k] || '') !== String(ch[k] || '')) { was[k] = a[k] || ''; now[k] = ch[k] || ''; } });
   if (!Object.keys(now).length) throw new DtError('invalid', 'Nothing to change');
   Tx.run('asset_move', user, function (tx) {

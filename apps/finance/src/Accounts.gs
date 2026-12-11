@@ -95,7 +95,7 @@ function dtBankRows_(user, bal) {
     var l = Store.get('mdm.ledger', b.ledger_id) || {}, lim = BANK_LIMITED_.indexOf(b.account_kind) >= 0 ? dtNum_(b.limit_amount) : 0, bl = Ledger.r2(bal[b.ledger_id] || 0);
     return { id: b.id, version: b.version, name: l.name || b.bank_name || '', code: l.code || '', kind: b.account_kind, bankName: b.bank_name || '', branch: b.branch_name || '', last4: b.account_no_last4 || '', ifsc: b.ifsc || '', upi: b.upi_id || '',
       defaultReceipt: dtBool_(b.is_default_receipt), limit: lim, balance: bl, available: Ledger.r2(lim + bl),
-      layout: b.account_kind === 'cash' || typeof dtBankLayout_ !== 'function' ? null : dtBankLayout_(b), customLayout: !!b.payment_file_layout };   // Drop 19.70
+      layout: b.account_kind === 'cash' ? null : dtBankLayout_(b), customLayout: !!b.payment_file_layout };   // Drop 19.70
   }).sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
 }
 /** banks.save {id?, version, name, kind, bank_name, branch_name, account_no, account_no_confirm, ifsc, upi_id, is_default_receipt, limit_amount}: a new one gets its own ledger. */
@@ -325,9 +325,7 @@ function dtVoucherPlan_(user, kind, p, errs, oldId) {
     var billDate = p.vendor_bill_date ? dtDay_(p.vendor_bill_date) : date;
     if (vend && no) {
       var fy = Ledger.year(user, billDate), from0 = new Date(fy.start_date), up = no.toUpperCase();
-      var seen = Store.find('purchase.supplier_bill', function (x) { return x.vendor_party_id === pt.id && String(x.vendor_bill_no).toUpperCase() === up && x.status !== 'cancelled' && new Date(x.vendor_bill_date) >= from0; }).length
-        || Store.find('purchase.landed_cost', function (x) { return x.charge_party_id === pt.id && String(x.vendor_bill_no).toUpperCase() === up && x.status !== 'cancelled' && new Date(x.vendor_bill_date) >= from0; }).length
-        || Store.find('fin.voucher', function (x) { return x.kind === 'expense_bill' && x.id !== oldId && x.party_id === pt.id && String(x.vendor_bill_no).toUpperCase() === up && x.status !== 'cancelled' && new Date(x.vendor_bill_date) >= from0; }).length;
+      var seen = Store.find('fin.voucher', function (x) { return x.kind === 'expense_bill' && x.id !== oldId && x.party_id === pt.id && String(x.vendor_bill_no).toUpperCase() === up && x.status !== 'cancelled' && new Date(x.vendor_bill_date) >= from0; }).length;
       if (seen) errs.push({ field: 'vendor_bill_no', message: 'Bill ' + no + ' from ' + pt.name + ' is already entered this year' });
     }
     var rcm = !!p.reverse_charge, intra = !pt || !dtVendorState_(pt.id) || dtVendorState_(pt.id) === dtBranchState_(user), taxable = 0, tax = 0;
@@ -346,7 +344,7 @@ function dtVoucherPlan_(user, kind, p, errs, oldId) {
       taxable = Ledger.r2(taxable + a); tax = Ledger.r2(tax + g.cgst + g.sgst + g.igst);
     });
     if (!lines.length) errs.push({ field: 'lines', message: 'Enter at least one line' });
-    var tcode = p.tds_tax_code_id || (vend && vend.tds_tax_code_id) || '', t = pt && taxable > 0 && typeof dtTdsFor_ === 'function' ? dtTdsFor_(user, pt.id, taxable, billDate, tcode) : null;
+    var tcode = p.tds_tax_code_id || (vend && vend.tds_tax_code_id) || '', t = pt && taxable > 0 ? dtTdsFor_(user, pt.id, taxable, billDate, tcode) : null;
     var term = vend ? Store.get('mdm.payment_term', vend.payment_term_id) || { days: 0 } : { days: 0 };
     Object.assign(head, { party_id: pt ? pt.id : '', vendor_bill_no: no, vendor_bill_date: billDate, reverse_charge: rcm, tds_tax_code_id: t && t.amount ? t.tc.id : '', tds_amount: t && t.amount ? t.amount : 0,
       taxable_value: taxable, tax_total: tax, total_value: Ledger.r2(taxable + tax), due_date: dtAddDays_(billDate, dtNum_(term.days)) });
@@ -404,7 +402,7 @@ function apiVoucherSave_(p, user) {
       if (old) { tx.update('fin.voucher', old.id, head, p.version); v = Object.assign({}, old, head); dtVoucherLines_(old.id).forEach(function (l) { tx.update('fin.voucher_line', l.id, { deleted_at: new Date() }); }); }
       else { head.voucher_no = Numbers.next(tx, user, VOUCHER_DOC_[kind], date); v = tx.insert('fin.voucher', head); }
       plan.lines.forEach(function (l, i) { tx.insert('fin.voucher_line', Object.assign({ voucher_id: v.id, line_no: i + 1 }, l)); });
-      if (typeof dtBrcVoucher_ === 'function') dtBrcVoucher_(tx, v);   // Drop 10.4: made from a statement line
+      dtBrcVoucher_(tx, v);   // Drop 10.4: made from a statement line
       res.id = v.id;
     });
   } catch (e) { made.forEach(function (m) { try { DriveApp.getFileById(m.fileId).setTrashed(true); } catch (e2) { /* nothing to undo */ } }); throw e; }
@@ -418,7 +416,7 @@ function apiVoucherPost_(p, user) {
   if (p.version !== undefined && p.version !== null && p.version !== '' && Number(p.version) !== Number(v.version)) throw new DtError('changed', 'msg.record_changed');
   if (v.created_by === user.id) throw new DtError('sod', 'You raised this voucher, so someone else in Accounts must post it');
   var rule = dtAmountRule_(user, 'voucher'), total = dtNum_(v.total_value), need = rule.tt ? rule.need(total) : '', res = {};
-  var bg = typeof dtBudRun_ === 'function' ? dtBudRun_(user, p, { table: 'fin.voucher', id: v.id, no: v.voucher_no, date: v.voucher_date }, dtBudVoucherParts_(v, dtVoucherLines_(v.id))) : null;   // Drop 11.1
+  var bg = dtBudRun_(user, p, { table: 'fin.voucher', id: v.id, no: v.voucher_no, date: v.voucher_date }, dtBudVoucherParts_(v, dtVoucherLines_(v.id)));   // Drop 11.1
   if (bg && bg.answer) { var bo = apiVoucherGet_({ id: v.id }, user); bo.budgetCheck = bg.answer.budgetCheck; return bo; }
   Tx.run('voucher_post', user, function (tx) {
     if (bg && bg.record) bg.record(tx);
@@ -447,7 +445,7 @@ function dtVoucherPost_(tx, user, v, version) {
       });
       taxable = Ledger.r2(taxable + dtNum_(l.debit)); tax = Ledger.r2(tax + lt);
     });
-    var t = typeof dtTdsFor_ === 'function' ? dtTdsFor_(user, pt.id, taxable, dtDay_(v.vendor_bill_date), v.tds_tax_code_id || vend.tds_tax_code_id) : null, tdsAmt = t && t.amount ? t.amount : 0;
+    var t = dtTdsFor_(user, pt.id, taxable, dtDay_(v.vendor_bill_date), v.tds_tax_code_id || vend.tds_tax_code_id), tdsAmt = t && t.amount ? t.amount : 0;
     var payable = Ledger.r2(taxable + (rcm ? 0 : tax) - tdsAmt);
     jl.push({ ledger_id: vend.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'), credit: payable, party_id: pt.id, _pay: true });
     var tl = tdsAmt ? dtTdsLine_(user, t, pt) : null; if (tl) jl.push(tl);
@@ -460,13 +458,11 @@ function dtVoucherPost_(tx, user, v, version) {
     if (amt > 0.005) {
       var oi = tx.insert('fin.open_item', { party_id: v.party_id, side: 'payable', kind: 'bill', journal_line_id: payLine._line.id, document_no: v.vendor_bill_no + ' (' + v.voucher_no + ')',
         document_date: dtDay_(v.vendor_bill_date), due_date: v.due_date ? dtDay_(v.due_date) : dtDay_(v.vendor_bill_date), amount: amt, balance: amt, status: 'open',
-        msme_deadline: typeof dtMsmeDeadline_ === 'function' ? dtMsmeDeadline_(v.party_id, v.vendor_bill_date, v.due_date) : '' });   // Drop 19.83
-      if (typeof dtUseWaitingCredits_ === 'function') dtUseWaitingCredits_(tx, v.party_id, oi, date);
+        msme_deadline: dtMsmeDeadline_(v.party_id, v.vendor_bill_date, v.due_date) });   // Drop 19.83
     }
   }
   tx.update('fin.voucher', v.id, Object.assign({ status: 'posted', posted_by: user.id, posted_at: new Date(), journal_entry_id: je.id }, extra), version);
-  if (Config.has('hr.award')) Store.find('hr.award', function (w) { return w.voucher_id === v.id && w.status === 'approved'; }).forEach(function (w) { tx.update('hr.award', w.id, { status: 'paid' }); });   // Drop 20.7: an award paid by bank
-  if (typeof dtBrcPosted_ === 'function') dtBrcPosted_(tx, v, je);   // Drop 10.4
+  dtBrcPosted_(tx, v, je);   // Drop 10.4
   tx.log('fin.voucher', v.id, 'post', v.voucher_no + ' ₹' + dtNum_(v.total_value).toFixed(2));
   if (v.created_by && v.created_by !== user.id) dtNotify_(tx, v.created_by, (v.kind === 'expense_bill' ? 'Expense bill ' : 'Voucher ') + v.voucher_no + ' posted', v.kind === 'expense_bill' ? 'expense_bills' : 'vouchers');
   return je;

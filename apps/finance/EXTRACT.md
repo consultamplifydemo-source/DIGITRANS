@@ -14,6 +14,7 @@ Modules: CORE, C1, C2, C5, C6, C10, C12, X2, X7, X10, LIC, MKP, LOAN, FUND.
 5. **Licences, reporting and three industry modules:** LIC, C10 (reporting tables), MKP (marketplace settlements), LOAN (loans given: policies and collection notes) and FUND (funds and donations).
 6. **Left out:** EXIM (depends on C3 and C4), expense claims (need `mdm.employee`), stock tables and the closing-stock check, gratuity and leave provisions (HR), group trading (`fin.ic_note`, `fin.ic_settlement`) and transfer invoices.
 7. **Named by the kept code:** tables the files that stay read or write. Task 3 settles which code files stay and may add tables to `source/tables.txt`; run the script again.
+8. **X10 names C3:** the module row of X10 (shared credit limits) names C3 in `depends_on`; `depends_ok` in `source/app.json` lets it in with the module row unchanged, and the app's code counts only depends_on codes this app has (`dtDependsOn_` in Api.gs; test `tests/sim/modules.js`).
 
 ## How columns were dropped from kept tables
 A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.04 and become optional by being absent.

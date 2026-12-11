@@ -155,16 +155,6 @@ function dtGstR1_(user, cx, period, plain) {
     if (k === 'b2b' && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(d.gstin)) r.problems.push(i.invoice_no + ': the buyer\'s GSTIN ' + d.gstin + ' is not in the right form');
     ls.forEach(function (l) { if (String(l.hsn_sac || '').length < 4) r.problems.push(i.invoice_no + ': ' + l.description + ' has no HSN of at least 4 digits'); });
   });
-  // Drop 17.7: goods sent to our own branch under another GSTIN, a supply in B2B
-  var tinvs = Config.has('purchase.transfer_invoice') ? Store.find('purchase.transfer_invoice', function (x) { return x.company_id === user.companyId && cx.mine(x.from_branch_id) && inM(x.invoice_date); }) : [];
-  tinvs.filter(function (x) { return x.status === 'issued'; }).sort(function (a, b) { return String(a.invoice_no).localeCompare(String(b.invoice_no)); }).forEach(function (x) {
-    var ls = dtPayJson_(x.lines, []).map(function (l) { return { tax_code_id: l.tax_code_id, taxable_value: l.taxable, igst: l.igst, cgst: l.cgst, sgst: l.sgst, cess: 0, hsn_sac: l.hsn, qty: l.qty, uom_code: l.uom }; }), rr = rates(ls);
-    ls.forEach(function (l) { hsn('b2b', l, l.hsn_sac, 1, dtNum_(l.qty), l.uom_code); });
-    var d = { id: x.id, no: x.invoice_no, date: dtYmd_(x.invoice_date), value: dtNum_(x.total_value), pos: String(x.place_of_supply || ''), party: dtBranchName_(x.to_branch_id) || '', gstin: String(x.to_gstin || ''), items: rr.items, irn: '', lut: false, transfer: true };
-    if (rr.nil) nilAdd(true, d.pos, rr.nil);
-    if (!rr.items.length) return;
-    r.b2b.push(d); rr.items.forEach(function (it) { dtGstAdd_(r.total, it); });
-  });
   var cLines = {}; Store.find('sales.credit_note_line', function () { return true; }).forEach(function (l) { (cLines[l.credit_note_id] = cLines[l.credit_note_id] || []).push(l); });
   var notes = Store.find('sales.credit_note', function (c) { return c.company_id === user.companyId && cx.mine(c.branch_id) && inM(c.credit_date) && c.status === 'posted'; });
   notes.filter(function (c) { return dtBool_(c.reduce_gst); }).sort(function (a, b) { return String(a.credit_no).localeCompare(String(b.credit_no)); }).forEach(function (c) {
@@ -225,7 +215,6 @@ function dtGstR1_(user, cx, period, plain) {
   };
   docs(1, 'Bills', invs.filter(function (i) { return i.status !== 'draft'; }).map(function (i) { return { no: i.invoice_no, cancelled: i.status === 'cancelled' }; }));
   docs(5, 'Credit notes', notes.map(function (c) { return { no: c.credit_no }; }));
-  if (tinvs.length) docs(1, 'Branch transfer invoices', tinvs.map(function (x) { return { no: x.invoice_no, cancelled: x.status === 'cancelled' }; }));
   docs(6, 'Receipt vouchers', Store.find('fin.receipt', function (x) { return dtBool_(x.is_advance) && x.advance_tax_code_id && cx.mine(x.branch_id) && inM(x.receipt_date); }).map(function (x) { return { no: x.receipt_no }; }).slice(0));
   docs(8, 'Refund vouchers', Store.find('fin.refund_voucher', function (x) { return x.status === 'posted' && cx.mine(x.branch_id) && inM(x.refund_date) && dtNum_(x.refund_tax) > 0; }).map(function (x) { return { no: x.refund_no }; }));
   // receipts share one series with ordinary receipts: gaps there are not missing documents
@@ -273,7 +262,6 @@ function dtGstInward_(user, cx) {
     x[t.component] = Ledger.r2(x[t.component] + amt);
     if (t.component === 'igst' || t.component === 'cgst') x.taxable = Ledger.r2(x.taxable + Math.abs(dtNum_(t.taxable_value)) * (amt < 0 ? -1 : 1));
     if (dtBool_(t.reverse_charge)) x.rcm = true;
-    if (dtBool_(t.imported)) x.imp = true;   // Drop 19.89: IGST paid at customs
     if (t.party_gstin) x.gstin = String(t.party_gstin);
   });
   var fpRcm = {}; Store.find('fin.journal_tax_line', function (t) { return t.direction === 'reverse_charge'; }).forEach(function (t) { var l = jl[t.journal_line_id]; if (l) fpRcm[l.journal_entry_id] = true; });
@@ -285,15 +273,12 @@ function dtGstInward_(user, cx) {
     });
   });
   return Object.keys(by).map(function (k) {
-    var x = by[k], st = String(x.e.source_table || '').replace(/\.cancel$/, ''), qpBack = st === 'purchase.quick_purchase.repaid', row = null;   // Drop 23: a turned-down quick purchase not repaid takes its input GST back
-    if (qpBack) st = 'purchase.quick_purchase';
-    try { row = x.e.source_id ? Store.get(st, x.e.source_id) : null; } catch (err) { row = null; }   // Drop 17.7: a cancelled transfer invoice's reversal
-    row = row || {}; x.rcm = x.rcm || !!fpRcm[x.id]; x.kind = st === 'purchase.debit_note' || qpBack ? 'credit_note' : 'invoice';
-    x.no = String(row.vendor_bill_no || row.vendor_credit_note_no || row.debit_no || row.freight_no || x.e.voucher_no); x.ours = String(row.bill_no || row.voucher_no || row.lc_no || row.freight_no || row.debit_no || x.e.voucher_no);
-    var pid = row.vendor_party_id || row.party_id || row.charge_party_id || row.transporter_party_id || '', pt = pid ? dtParty_(pid) : {};
-    x.party = pt.name || row.transporter_name || ''; x.gstin = x.gstin || pt.gstin || ''; x.date = dtYmd_(row.vendor_bill_date || row.vendor_credit_note_date || x.e.posting_date); x.month = dtGstMonth_(x.e.posting_date); x.branch = row.branch_id;
-    if (st === 'purchase.quick_purchase') { x.no = String(row.bill_no || ''); x.ours = String(row.qp_no || ''); x.party = String(row.shop_name || ''); x.date = dtYmd_(row.bill_date); }   // Drop 23: a spot or emergency purchase's shop
-    if (st === 'purchase.transfer_invoice') { x.branch = row.to_branch_id; x.no = x.ours = String(row.invoice_no || ''); x.party = 'Goods from ' + (dtBranchName_(row.from_branch_id) || 'branch'); x.gstin = String(row.from_gstin || ''); x.date = dtYmd_(row.invoice_date); }   // Drop 17.7
+    var x = by[k], st = String(x.e.source_table || '').replace(/\.cancel$/, ''), row = null;   // finance: input GST comes from expense bills (fin.voucher)
+    try { row = x.e.source_id ? Store.get(st, x.e.source_id) : null; } catch (err) { row = null; }
+    row = row || {}; x.rcm = x.rcm || !!fpRcm[x.id]; x.kind = 'invoice';
+    x.no = String(row.vendor_bill_no || x.e.voucher_no); x.ours = String(row.voucher_no || x.e.voucher_no);
+    var pid = row.party_id || '', pt = pid ? dtParty_(pid) : {};
+    x.party = pt.name || ''; x.gstin = x.gstin || pt.gstin || ''; x.date = dtYmd_(row.vendor_bill_date || x.e.posting_date); x.month = dtGstMonth_(x.e.posting_date); x.branch = row.branch_id;
     x.tax = Ledger.r2(x.igst + x.cgst + x.sgst + x.cess);
     x.full = dtGstAdd_(dtGstZero_(), x); if (x.blk) dtGstAdd_(x.full, x.blk); x.blocked = x.blk ? dtGstTax_(x.blk) : 0;
     return x;
@@ -325,7 +310,7 @@ function dtGstItc_(user, cx, period) {
   });
   o.blocked = dtGstBlocked_(user, cx, period);
   // Drop 17.7: credit taken back (goods lost, 4(B)(1); unpaid after 180 days, 4(B)(2)) and brought back when paid (4(A)(5), 4(D)(1))
-  var adj = typeof dtGstAdjust_ === 'function' ? dtGstAdjust_(user, cx, period) : { loss: dtGstZero_(), rule37: dtGstZero_(), reclaim: dtGstZero_(), list: [] };
+  var adj = dtGstAdjust_(user, cx, period);
   o.revLoss = adj.loss; o.rev37 = adj.rule37; o.reclaim = adj.reclaim; o.adjList = adj.list;
   o.net = dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstAdd_(dtGstZero_(), o.rcm), o.other), o.imp), o.reclaim), o.rev37, -1), o.revLoss, -1);
   return o;
@@ -614,16 +599,11 @@ function dtEinvDocs_(user, cx, period) {
     var i = Store.get('sales.invoice', c.invoice_id) || {}, exp = String(i.place_of_supply) === '96' || i.invoice_type === 'export';
     out.push({ t: 'sales.credit_note', row: c, inv: i, no: c.credit_no, date: c.credit_date, total: dtNum_(c.total_value), lines: Store.find('sales.credit_note_line', function (l) { return l.credit_note_id === c.id && dtNum_(l.qty) > 0; }), exp: exp, need: on && i.invoice_type !== 'bill_of_supply' && (exp || !!i.billing_gstin), eway: false });
   });
-  // Drop 17.11: tax invoices for goods sent to a branch with another GSTIN (Drop 17.7); the receiver is always registered
-  if (Config.has('purchase.transfer_invoice')) Store.find('purchase.transfer_invoice', function (t) { return t.company_id === user.companyId && cx.mine(t.from_branch_id) && t.status === 'issued' && dtGstMonth_(t.invoice_date) === period; }).forEach(function (t) {
-    out.push({ t: 'purchase.transfer_invoice', row: t, no: t.invoice_no, date: t.invoice_date, total: dtNum_(t.total_value), lines: dtPayJson_(t.lines, []), exp: false, need: on, eway: false });
-  });
   return out;
 }
 /** One document as the e-invoice portal wants it, with what is missing. */
 function dtEinvOne_(user, cx, d) {
-  if (d.t === 'purchase.transfer_invoice') return dtEinvTransfer_(user, cx, d);
-  var i = d.t === 'sales.invoice' ? d.row : d.inv, pt = dtParty_(i.customer_party_id), o = Store.get('sales.sales_order', i.sales_order_id) || {}, a = dtBillAddr_(pt.id) || {}, sh = Store.get('mdm.party_address', o.shipping_address_id) || a, co = dtCompanyNow_(), br = cx.branch || {}, bad = [], r2 = Ledger.r2;
+  var i = d.t === 'sales.invoice' ? d.row : d.inv, pt = dtParty_(i.customer_party_id), a = dtBillAddr_(pt.id) || {}, sh = a, co = dtCompanyNow_(), br = cx.branch || {}, bad = [], r2 = Ledger.r2;
   var sPin = Number(br.pin_code || co.pin_code) || 0, bPin = d.exp ? 999999 : Number(a.pin_code) || 0;
   if (!cx.gstin) bad.push('our GSTIN'); if (!String(br.address_line1 || co.address_line1 || '').trim() || String(br.address_line1 || co.address_line1).indexOf('[') === 0) bad.push('our address'); if (!(sPin >= 100000)) bad.push('our PIN code');
   if (!a.address_line1) bad.push('the buyer\'s address'); if (!(bPin >= 100000)) bad.push('the buyer\'s PIN code'); if (String(d.no).length > 16) bad.push('a number of at most 16 characters');
@@ -637,35 +617,15 @@ function dtEinvOne_(user, cx, d) {
     SellerDtls: { Gstin: cx.gstin, LglNm: co.legal_name || '', TrdNm: co.trade_name || co.legal_name || '', Addr1: String(br.address_line1 || co.address_line1 || '').slice(0, 100), Loc: String(br.city || co.city || '').slice(0, 50), Pin: sPin, Stcd: cx.state },
     BuyerDtls: { Gstin: d.exp ? 'URP' : i.billing_gstin, LglNm: dtPartyLegal_(pt), Pos: String(i.place_of_supply), Addr1: String(a.address_line1 || '').slice(0, 100), Loc: String(a.city || '').slice(0, 50), Pin: bPin, Stcd: d.exp ? '96' : String(i.billing_gstin || '').slice(0, 2) },
     ItemList: items, ValDtls: { AssVal: tot.ass, CgstVal: tot.c, SgstVal: tot.s, IgstVal: tot.i, CesVal: tot.cs, OthChrg: d.t === 'sales.invoice' ? dtNum_(d.row.tcs_amount) : 0, RndOffAmt: r2(d.total - sum - (d.t === 'sales.invoice' ? dtNum_(d.row.tcs_amount) : 0)), TotInvVal: d.total } };
-  if (d.exp) j.ExpDtls = { ForCur: i.currency_code && i.currency_code !== 'INR' ? i.currency_code : 'INR', CntCode: String(a.country_code || '') };   // Drop 11.4
-  if (d.exp && d.t === 'sales.invoice' && dtNum_(i.fx_total)) j.ValDtls.TotInvValFc = dtNum_(i.fx_total);
+  if (d.exp) j.ExpDtls = { ForCur: 'INR', CntCode: String(a.country_code || '') };   // finance: bills in rupees
   if (d.t === 'sales.credit_note') j.RefDtls = { PrecDocDtls: [{ InvNo: i.invoice_no, InvDt: dtGstDmy_(i.invoice_date, '/') }] };
-  return { json: j, bad: bad.filter(function (x, n, all) { return all.indexOf(x) === n; }), party: pt, addr: a, ship: sh, branch: br, co: co, order: o, inv: i };
-}
-/** Drop 17.11: a transfer invoice as an e-invoice: seller the sending branch, buyer the receiving branch (the same company, its own GSTIN). */
-function dtEinvTransfer_(user, cx, d) {
-  var t = d.row, co = dtCompanyNow_(), br = cx.branch || {}, tb = Store.get('mdm.branch', t.to_branch_id) || {}, bad = [], r2 = Ledger.r2;
-  var sPin = Number(br.pin_code || co.pin_code) || 0, bPin = Number(tb.pin_code) || 0;
-  if (!cx.gstin) bad.push('our GSTIN'); if (!String(br.address_line1 || co.address_line1 || '').trim() || String(br.address_line1 || co.address_line1).indexOf('[') === 0) bad.push('our address'); if (!(sPin >= 100000)) bad.push('our PIN code');
-  if (!String(tb.address_line1 || '').trim() || String(tb.address_line1).indexOf('[') === 0) bad.push('the receiving branch\'s address'); if (!(bPin >= 100000)) bad.push('the receiving branch\'s PIN code'); if (String(d.no).length > 16) bad.push('a number of at most 16 characters');
-  var items = d.lines.map(function (l, n) {
-    var hsn = String(l.hsn || ''), svc = /^99/.test(hsn), u = Store.find('mdm.uom', function (x) { return x.code === l.uom; })[0] || {}, q = dtNum_(l.qty), ass = dtNum_(l.taxable);
-    if (hsn.length < 4) bad.push('HSN of ' + (l.item || n + 1));
-    return { SlNo: String(n + 1), PrdDesc: String(l.item || '').slice(0, 300), IsServc: svc ? 'Y' : 'N', HsnCd: hsn, Qty: q, Unit: svc ? 'OTH' : String(u.gst_uqc || 'OTH'), UnitPrice: q ? Math.round(ass / q * 1000) / 1000 : 0, TotAmt: ass, Discount: 0, AssAmt: ass, GstRt: dtNum_(l.rate),
-      IgstAmt: dtNum_(l.igst), CgstAmt: dtNum_(l.cgst), SgstAmt: dtNum_(l.sgst), CesRt: 0, CesAmt: 0, TotItemVal: r2(ass + dtNum_(l.igst) + dtNum_(l.cgst) + dtNum_(l.sgst)) };
-  });
-  var sum = r2(dtNum_(t.taxable_value) + dtNum_(t.igst) + dtNum_(t.cgst) + dtNum_(t.sgst) + dtNum_(t.cess)), addr = { address_line1: tb.address_line1 || '', city: tb.city || '', pin_code: tb.pin_code || '', state_code: String(t.to_gstin).slice(0, 2) };
-  var j = { Version: '1.1', TranDtls: { TaxSch: 'GST', SupTyp: 'B2B', RegRev: 'N', IgstOnIntra: 'N' }, DocDtls: { Typ: 'INV', No: String(d.no), Dt: dtGstDmy_(d.date, '/') },
-    SellerDtls: { Gstin: cx.gstin, LglNm: co.legal_name || '', TrdNm: co.trade_name || co.legal_name || '', Addr1: String(br.address_line1 || co.address_line1 || '').slice(0, 100), Loc: String(br.city || co.city || '').slice(0, 50), Pin: sPin, Stcd: cx.state },
-    BuyerDtls: { Gstin: t.to_gstin, LglNm: co.legal_name || '', TrdNm: tb.name || co.trade_name || '', Pos: String(t.place_of_supply), Addr1: String(tb.address_line1 || '').slice(0, 100), Loc: String(tb.city || '').slice(0, 50), Pin: bPin, Stcd: String(t.to_gstin).slice(0, 2) },
-    ItemList: items, ValDtls: { AssVal: dtNum_(t.taxable_value), CgstVal: dtNum_(t.cgst), SgstVal: dtNum_(t.sgst), IgstVal: dtNum_(t.igst), CesVal: dtNum_(t.cess), OthChrg: 0, RndOffAmt: r2(d.total - sum), TotInvVal: d.total } };
-  return { json: j, bad: bad.filter(function (x, n, all) { return all.indexOf(x) === n; }), party: { name: tb.name || 'Branch' }, addr: addr, ship: addr, branch: br, co: co, order: {}, inv: t };
+  return { json: j, bad: bad.filter(function (x, n, all) { return all.indexOf(x) === n; }), party: pt, addr: a, ship: sh, branch: br, co: co, order: {}, inv: i };
 }
 function apiEinvList_(p, user) {
   var cx = dtGstCtx_(user, p), period = dtGstOk_(p.period), today = dtDay_();
   return { gstin: cx.gstin, period: period, on: dtSetting_(user, 'gst.einvoice', 'no') === 'yes', docs: dtEinvDocs_(user, cx, period).map(function (d) {
     var x = dtEinvOne_(user, cx, d);
-    return { table: d.t, kind: d.t === 'purchase.transfer_invoice' ? 'transfer' : '', id: d.row.id, version: d.row.version, no: d.no, date: dtYmd_(d.date), party: x.party.name, total: d.total, need: d.need, irn: d.row.irn || '', ack: d.row.ack_no || '', eway: d.eway, ewayNo: d.row.eway_bill_no || '', bad: x.bad, days: Math.floor((today - dtDay_(d.date)) / 864e5) };
+    return { table: d.t, kind: '', id: d.row.id, version: d.row.version, no: d.no, date: dtYmd_(d.date), party: x.party.name, total: d.total, need: d.need, irn: d.row.irn || '', ack: d.row.ack_no || '', eway: d.eway, ewayNo: d.row.eway_bill_no || '', bad: x.bad, days: Math.floor((today - dtDay_(d.date)) / 864e5) };
   }).sort(function (a, b) { return String(b.no).localeCompare(String(a.no)); }), can: user.can('fin.gst_return.create') };
 }
 function dtEinvPick_(user, cx, p) { var ids = p.ids || []; return dtEinvDocs_(user, cx, dtGstOk_(p.period)).filter(function (d) { return ids.indexOf(d.row.id) >= 0; }); }
@@ -709,13 +669,13 @@ function apiEinvBring_(p, user) {
 function apiEwayJson_(p, user) {
   var cx = dtGstCtx_(user, p), ds = dtEinvPick_(user, cx, p).filter(function (d) { return d.t === 'sales.invoice' && !d.row.eway_bill_no; }), bad = [], veh = String(p.vehicle || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!ds.length) throw new DtError('invalid', 'Pick the bills');
   var bills = ds.map(function (d) {
-    var x = dtEinvOne_(user, cx, d), j = x.json, s = x.ship, i = x.inv, st = d.exp ? 96 : Number(s.state_code || i.place_of_supply), dl = Store.find('sales.delivery', function (q) { return q.sales_order_id === i.sales_order_id; }).sort(function (a, b) { return String(b.delivery_no).localeCompare(String(a.delivery_no)); })[0] || {}, tp = dl.transporter_party_id ? dtParty_(dl.transporter_party_id) : {}, v = veh || String(dl.vehicle_no || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    var x = dtEinvOne_(user, cx, d), j = x.json, s = x.ship, i = x.inv, st = d.exp ? 96 : Number(s.state_code || i.place_of_supply), tp = {}, v = veh;
     if (x.bad.length) bad.push(d.no + ': ' + x.bad.join(', '));
     var goods = j.ItemList.filter(function (it) { return it.IsServc === 'N'; });
     return { userGstin: cx.gstin, supplyType: 'O', subSupplyType: d.exp ? 3 : 1, docType: 'INV', docNo: String(d.no), docDate: dtGstDmy_(d.date, '/'), transType: 1, fromGstin: cx.gstin, fromTrdName: j.SellerDtls.TrdNm, fromAddr1: j.SellerDtls.Addr1, fromAddr2: '', fromPlace: j.SellerDtls.Loc, fromPincode: j.SellerDtls.Pin, fromStateCode: Number(cx.state), actualFromStateCode: Number(cx.state),
       toGstin: d.exp ? 'URP' : i.billing_gstin || 'URP', toTrdName: x.party.name, toAddr1: String(s.address_line1 || ''), toAddr2: String(s.address_line2 || ''), toPlace: String(s.city || ''), toPincode: d.exp ? 999999 : Number(s.pin_code) || 0, toStateCode: st, actualToStateCode: st,
       totalValue: j.ValDtls.AssVal, cgstValue: j.ValDtls.CgstVal, sgstValue: j.ValDtls.SgstVal, igstValue: j.ValDtls.IgstVal, cessValue: j.ValDtls.CesVal, TotNonAdvolVal: 0, OthValue: Ledger.r2(j.ValDtls.RndOffAmt + j.ValDtls.OthChrg), totInvValue: j.ValDtls.TotInvVal,
-      transMode: v ? 1 : '', transDistance: Math.round(dtNum_(p.distance)), transporterName: tp.name || '', transporterId: tp.gstin || '', transDocNo: String(dl.lr_no || ''), transDocDate: '', vehicleNo: v, vehicleType: v ? 'R' : '', mainHsnCode: (goods[0] || {}).HsnCd || '',
+      transMode: v ? 1 : '', transDistance: Math.round(dtNum_(p.distance)), transporterName: tp.name || '', transporterId: tp.gstin || '', transDocNo: '', transDocDate: '', vehicleNo: v, vehicleType: v ? 'R' : '', mainHsnCode: (goods[0] || {}).HsnCd || '',
       itemList: goods.map(function (it, n) { return { itemNo: n + 1, productName: it.PrdDesc.slice(0, 100), productDesc: it.PrdDesc.slice(0, 100), hsnCode: Number(it.HsnCd), quantity: it.Qty, qtyUnit: it.Unit, taxableAmount: it.AssAmt, sgstRate: it.SgstAmt ? it.GstRt / 2 : 0, cgstRate: it.CgstAmt ? it.GstRt / 2 : 0, igstRate: it.IgstAmt ? it.GstRt : 0, cessRate: it.CesRt, cessNonAdvol: 0 }; }) };
   });
   if (bad.length) throw new DtError('invalid', 'Missing: ' + bad.join('; '));

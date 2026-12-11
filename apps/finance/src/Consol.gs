@@ -9,7 +9,7 @@
  * - Shares against equity: goodwill = cost − our share of the equity on the day (a minus goes to other equity as capital reserve); what
  *   the company earned since is ours by our share, the rest is minority interest. Shares held by a subsidiary count by its own share.
  * - Within the group: sales out of income and cost; balances of the linked parties and the staff-transfer ledgers; loans taken and given
- *   with their interest; the profit in stock bought from a group company (estimated from the bills and what is held, dtConsStock_). What
+ *   with their interest. finance: no stock is kept here, so no profit in stock bought from a group company is taken out. What
  *   the two sides do not agree on stays in other current assets or liabilities as a difference, and is shown.
  * - fin.consol_adjustment: entries by Schedule III line (dividends within the group, impairment of goodwill, other policies), approved by
  *   someone else; kept in later years' balance sheets when asked.
@@ -65,27 +65,6 @@ function dtConsSales_(coId, partyId, from, to) {
     return { goods: Ledger.r2(o.goods), services: Ledger.r2(o.services) };
   });
 }
-/**
- * The profit the seller made that is still in the buyer's stock on a day: per item, what is held (no more than was bought from the seller)
- * × the average profit a unit on the group bills. The seller's cost is what the goods left its stock at.
- */
-function dtConsStock_(sellerId, buyerId, day) {
-  var by = {}, end = dtAddDays_(day, 1);
-  Store.acrossCompanies(function () { return Store.find('purchase.ic_bill', function (x) { return x.company_id === buyerId && x.from_company_id === sellerId && x.status === 'posted' && dtDay_(x.invoice_date) < end; }); }).forEach(function (x) {
-    var cost = dtConsIn_(sellerId, function () {
-      var inv = Store.get('sales.invoice', x.invoice_id) || {}, dl = {}, c = {}; Store.find('sales.delivery', function (d) { return d.sales_order_id === inv.sales_order_id; }).forEach(function (d) { dl[d.id] = true; });
-      Store.find('purchase.stock_ledger', function (m) { return dl[m.source_id] && dtNum_(m.qty_out) > 0; }).forEach(function (m) { var k = c[m.item_id] = c[m.item_id] || { q: 0, v: 0 }; k.q += dtNum_(m.qty_out); k.v -= dtNum_(m.value); });
-      var lines = Store.find('sales.invoice_line', function (l) { return l.invoice_id === inv.id; }).sort(function (a, b) { return a.line_no - b.line_no; });
-      return lines.map(function (l) { var k = c[l.item_id]; return k && k.q > 0 ? k.v / k.q : null; });
-    });
-    dtPayJson_(x.lines, []).forEach(function (l, i) { if (!l.item_id || cost[i] === null || cost[i] === undefined) return; var b = by[l.item_id] = by[l.item_id] || { q: 0, p: 0 }; b.q += dtNum_(l.qty); b.p += dtNum_(l.taxable) - cost[i] * dtNum_(l.qty); });
-  });
-  if (!Object.keys(by).length) return 0;
-  return dtConsIn_(buyerId, function () {
-    var held = {}; Store.find('purchase.stock_ledger', function (m) { return by[m.item_id] && dtDay_(m.movement_date || m.date || m.created_at) < end; }).forEach(function (m) { held[m.item_id] = (held[m.item_id] || 0) + dtNum_(m.qty_in) - dtNum_(m.qty_out); });
-    return Ledger.r2(Object.keys(by).reduce(function (s, k) { var b = by[k]; return s + (b.q > 0 && b.p > 0 ? Math.min(Math.max(0, held[k] || 0), b.q) * b.p / b.q : 0); }, 0));
-  });
-}
 /** Loans between two companies of the group: what the lender is owed and the borrower owes on a day, and interest booked in a period. */
 function dtConsLoans_(coId, partyId, given, from, to) {
   return dtConsIn_(coId, function (u) {
@@ -133,12 +112,6 @@ function dtConsWork_(user, from, to) {
       if (a.id === b.id || !a.w || !b.w) return; var f = Math.min(a.w, b.w), pt = (links[a.id][b.id] || {}).partyId, st = a.from > b.from ? a.from : b.from, label = a.name + ' → ' + b.name;
       if (!pt) { if (String(a.id) < String(b.id)) notes.push(a.name + ' and ' + b.name + ' are not linked on Group companies'); return; }
       var s = dtConsSales_(a.id, pt, st, to), g = Ledger.r2(s.goods * f), v = Ledger.r2(s.services * f); put('sales', label, [], [['revenue_operations', g + v], ['materials_consumed', -g], ['other_expenses', -v]]);
-      var uc = Ledger.r2(dtConsStock_(a.id, b.id, to) * f), uo = Ledger.r2(dtConsStock_(a.id, b.id, dtAddDays_(st, -1)) * f);
-      if (uc || uo) {
-        var mu = a.method === 'full' ? Ledger.r2((1 - a.pct) * uc) : 0, mp = a.method === 'full' ? Ledger.r2((1 - a.pct) * (uc - uo)) : 0;   // the minority bears its share of what its own company sold
-        nci = Ledger.r2(nci - mu); nciProfit = Ledger.r2(nciProfit - mp);
-        put('stock', label, [['inventories', -uc], ['other_equity', uc - mu], ['minority_interest', mu]], [['materials_consumed', uc - uo]]);
-      }
     });
   });
   var bal = [], done = {};

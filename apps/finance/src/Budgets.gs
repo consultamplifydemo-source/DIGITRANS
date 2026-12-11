@@ -5,13 +5,11 @@
  *   else with fin.budget.approve; a revision is a new budget that replaces the old one when approved.
  * - Actual = the journal: expenses debit less credit, income credit less debit. Opening and closing entries are left out; on asset
  *   ledgers also the entries of the asset register (they only move what was already bought).
- * - On order: what approved requests still have to buy and orders still have to bring, for things that are not kept in stock
- *   (stock becomes an expense when it is used), and vouchers waiting for approval.
- * - Cost centres: material given, goods and services received on a request, expense claims and salaries go to the cost centre of
- *   the department (or the position) by themselves while X7 is on; vouchers name theirs.
- * - The check (setting budget.check): when a request or an order is sent, or a voucher posted, each budget line it touches is
+ * - On order: vouchers waiting for approval. finance: purchase requests and orders are the Purchase app's, so they are not counted here.
+ * - Cost centres: vouchers name theirs (dtCcOfDept_ gives a department's own).
+ * - The check (setting budget.check): when a voucher is posted, each budget line it touches is
  *   compared with used + on order + this one (budget.basis: the whole year, or the year up to the month; budget.tolerance_pct).
- *   warn = told, and may go ahead; block = fin.budget_exception.approve must allow it (dtBudGate_). Emergency orders never wait.
+ *   warn = told, and may go ahead; block = fin.budget_exception.approve must allow it (dtBudGate_).
  * - Nightly (job budgets): one notice when a line passes budget.alert_pct, another when it passes 100 %.
  */
 var BUDGET_ACTIONS = {
@@ -78,19 +76,6 @@ function dtCcOfDept_(user, dept) {
   var d = mine.filter(function (c) { return dtBool_(c.is_default); })[0] || (mine.length === 1 ? mine[0] : null);
   return d ? d.id : '';
 }
-function dtCcOfEmp_(user, empId) {
-  if (!dtBudOn_(user) || !empId) return '';
-  var e = Store.get('mdm.employee', empId); if (!e) return '';
-  var pos = e.position_id ? Store.get('mdm.position', e.position_id) : null;
-  if (pos && pos.cost_centre_id) return pos.cost_centre_id;
-  return dtCcOfDept_(user, dtEmpDept_(e).dept);
-}
-/** The cost centre of the request behind a request line. */
-function dtCcOfReqLine_(user, requestLineId) {
-  if (!dtBudOn_(user) || !requestLineId) return '';
-  var l = Store.get('purchase.purchase_request_line', requestLineId), r = l && Store.get('purchase.purchase_request', l.purchase_request_id);
-  return r ? dtCcOfDept_(user, r.department_code) : '';
-}
 /** Split a debit over cost centres: amounts {cc: amount} → journal lines. */
 function dtCcLines_(ledgerId, byCc, narration) {
   return Object.keys(byCc).map(function (cc) { return { ledger_id: ledgerId, debit: byCc[cc], cost_centre_id: cc, line_narration: narration || '' }; });
@@ -109,29 +94,14 @@ function dtBudActual_(user, Y, L) {
   });
   return out;
 }
-function dtBudBought_(user, item) { return !item ? Ledger.setting(user, 'ledger.purchase_expense') : dtBool_(item.is_stocked) && user.modules.X1 !== false ? '' : dtExpenseLedger_(user, item); }
 /** The spending of a voucher's lines: [{led, cc, amount}] (debits less credits; blocked GST is cost). */
 function dtBudVoucherParts_(v, lines) {
   return lines.map(function (l) { var blocked = v.kind === 'expense_bill' && l.itc === 'blocked' ? dtNum_(l.cgst) + dtNum_(l.sgst) + dtNum_(l.igst) : 0; return { led: l.ledger_id, cc: l.cost_centre_id || '', amount: Ledger.r2(dtNum_(l.debit) + blocked - dtNum_(l.credit)) }; });
 }
-function dtBudPoParts_(user, lines, left) {
-  return lines.map(function (l) {
-    var q = left ? Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)) : dtNum_(l.qty);
-    return { led: dtBudBought_(user, Store.get('mdm.item', l.item_id) || null), cc: dtCcOfReqLine_(user, l.request_line_id), amount: Ledger.r2(q * dtNum_(l.net_rate)) };
-  }).filter(function (x) { return x.led && x.amount > 0; });
-}
-/** Waiting to be spent: [{led, cc, amount}]. skip = the id of a document left out. A draft order keeps only what a request already asked for. */
+/** Waiting to be spent: [{led, cc, amount}]: vouchers waiting for approval. skip = the id of a document left out. */
 function dtBudCommitted_(user, Y, skip) {
   var out = [], end = dtAddDays_(Y.end, 1), inY = function (d) { d = dtDay_(d); return d < end; }, now = dtBudYearOf_(user, dtDay_());
   if (!now || now.name !== Y.name) return out;   // what is open now falls on the current year
-  Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId && ['draft', 'awaiting_approval', 'approved', 'part_received'].indexOf(o.status) >= 0 && o.id !== skip && inY(o.po_date); }).forEach(function (o) {
-    var ls = dtPoLines_(o.id); if (o.status === 'draft') ls = ls.filter(function (l) { return l.request_line_id; });
-    out = out.concat(dtBudPoParts_(user, ls, true));
-  });
-  Store.find('purchase.purchase_request', function (r) { return r.company_id === user.companyId && ['awaiting_approval', 'approved', 'acknowledged', 'part_done', 'deferred'].indexOf(r.status) >= 0 && r.id !== skip; }).forEach(function (r) {
-    var cc = dtCcOfDept_(user, r.department_code);
-    dtReqLines_(r.id).forEach(function (l) { var q = dtToBuy_(l), led = q > 0 ? dtBudBought_(user, l.item_id ? Store.get('mdm.item', l.item_id) : null) : ''; if (led) out.push({ led: led, cc: cc, amount: Ledger.r2(q * dtNum_(l.estimated_rate)) }); });
-  });
   Store.find('fin.voucher', function (v) { return v.company_id === user.companyId && v.status === 'awaiting_approval' && v.id !== skip && inY(v.voucher_date) && dtDay_(v.voucher_date) >= Y.start; }).forEach(function (v) { out = out.concat(dtBudVoucherParts_(v, dtVoucherLines_(v.id))); });
   return out;
 }
@@ -377,10 +347,10 @@ function dtBudProblems_(user, src, parts) {
 /**
  * The gate of a document about to go ahead. Returns null (go), {stop: …} (answer the page with {budgetCheck: stop}) or
  * {record: fn(tx)} (go, and keep it). p carries budget_ok (go ahead), budget_reason, budget_ask (ask for it to be allowed).
- * soft = never stop (an emergency order): only kept.
+ * soft = never stop: only kept.
  */
 function dtBudGate_(user, p, src, parts, soft) {
-  if (!dtBudOn_(user) || !dtPartOn_(user.companyId, 'accounts')) return null;   // Drop 22: without Accounts nobody can see or allow an exception
+  if (!dtBudOn_(user)) return null;
   var mode = dtSetting_(user, 'budget.check', 'warn'); if (mode === 'off') return null;
   var probs = dtBudProblems_(user, src, parts); if (!probs.length) return null;
   var max = probs.reduce(function (m, x) { return Math.max(m, x.over); }, 0), reason = String(p.budget_reason || '').trim(), mine = user.can('fin.budget_exception.approve');
@@ -428,7 +398,7 @@ function apiBudOverDecide_(p, user) {
   if (!x || x.company_id !== user.companyId || x.status !== 'asked') throw new DtError('changed', 'msg.record_changed');
   if (x.asked_by === user.id) throw new DtError('sod', 'You asked for this, so someone else must decide');
   if (!ok && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]);
-  var link = x.source_table === 'purchase.purchase_order' ? 'buy|purchase.purchase_order|' : x.source_table === 'purchase.purchase_request' ? 'request|purchase.purchase_request|' : 'vouchers|fin.voucher|';
+  var link = 'vouchers|fin.voucher|';   // finance: only vouchers are checked here
   Tx.run('budget_allow', user, function (tx) {
     tx.update('fin.budget_exception', x.id, { status: ok ? 'allowed' : 'refused', decided_by: user.id, decided_at: new Date(), decision_note: note }, p.version);
     tx.log('fin.budget_exception', x.id, ok ? 'approve' : 'reject', x.doc_no + ' ₹' + dtNum_(x.over_amount).toFixed(2) + (note ? ' · ' + note : ''));

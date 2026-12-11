@@ -1,13 +1,12 @@
 /**
  * Drop 10.8 (design work/drop10/accounts-design.md): month end and year end.
- * - Year files: tables split by year (journals, stock ledger, edit log, notices) are read across every year kept (Store, Core.gs) and
+ * - Year files: tables split by year (journals, edit log, notices) are read across every year kept (Store, Core.gs) and
  *   written in the file of the year they are entered. dtYearFiles_ (nightly) makes a new year's files on 1 April; until they exist the
  *   last year's are used. dtPeNewYear_ makes the financial year itself a month before it starts.
  * - Months: locks per month and area (fin.period_lock; Ledger.checkOpen), with a list of what is still to do.
  * - Journals that reverse themselves (fin.voucher.reverse_on), recurring vouchers and prepaid expenses spread over months
  *   (fin.recurring_voucher): made nightly as drafts in the name of who set them up; someone else posts them.
- * - Closing stock check (fin.stock_nrv): stock at the lower of cost and what it would fetch; only the change from what stands is posted
- *   (Dr stock written down / Cr provision); the stock ledger is not touched.
+ * - finance: no closing stock check (no stock here) and no staff provisions (gratuity and leave are the HR app's).
  * - Year: open → locked (mdm.fiscal_year.lock) → closed (mdm.fiscal_year.close, someone else): every income and expense ledger is
  *   brought to nil against ledger.reserves, dated the last day, voucher type closing. Opened again with a reason by reversing it.
  *   Statements of a year leave its own closing entry out (Finals.gs).
@@ -20,18 +19,6 @@ var PERIOD_ACTIONS = {
   'pe.recurList': { p: 'fin.recurring_voucher.view', fn: function (p, u) { return apiPeRecurList_(p, u); } },
   'pe.recurSave': { p: 'fin.recurring_voucher.create', fn: function (p, u) { return apiPeRecurSave_(p, u); } },
   'pe.recurStatus': { p: 'fin.recurring_voucher.edit', fn: function (p, u) { return apiPeRecurStatus_(p, u); } },
-  'pe.stock': { p: 'fin.stock_nrv.view', fn: function (p, u) { return apiPeStock_(p, u); } },
-  'pe.stockSave': { p: 'fin.stock_nrv.create', fn: function (p, u) { return apiPeStockSave_(p, u); } },
-  'pe.stockPost': { p: 'fin.stock_nrv.post', fn: function (p, u) { return apiPeStockPost_(p, u); } },
-  'pe.stockDrop': { any: ['fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeStockDrop_(p, u); } },
-  'pe.gratuity': { any: ['fin.stock_nrv.view', 'fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeGratuity_(p, u); } },   // Drop 17.7
-  'pe.gratuitySave': { p: 'fin.stock_nrv.create', fn: function (p, u) { return apiPeGratuitySave_(p, u); } },
-  'pe.gratuityPost': { p: 'fin.stock_nrv.post', fn: function (p, u) { return apiPeGratuityPost_(p, u); } },
-  'pe.gratuityDrop': { any: ['fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeGratuityDrop_(p, u); } },
-  'pe.leave': { any: ['fin.stock_nrv.view', 'fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeProv_('leave_encash', p, u); } },   // Drop 17.10
-  'pe.leaveSave': { p: 'fin.stock_nrv.create', fn: function (p, u) { return apiPeProvSave_('leave_encash', p, u); } },
-  'pe.leavePost': { p: 'fin.stock_nrv.post', fn: function (p, u) { return apiPeProvPost_('leave_encash', p, u); } },
-  'pe.leaveDrop': { any: ['fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeProvDrop_('leave_encash', p, u); } },
   'pe.years': { p: 'fin.period_lock.view', fn: function (p, u) { return apiPeYears_(p, u); } },
   'pe.newYear': { p: 'mdm.fiscal_year.lock', fn: function (p, u) { return apiPeNewYear_(p, u); } },
   'pe.yearLock': { p: 'mdm.fiscal_year.lock', fn: function (p, u) { return apiPeYearLock_(p, u); } },
@@ -102,17 +89,16 @@ function apiPeGet_(p, user) {
     var m = d.getMonth() + 1; out.push({ period: dtYmd_(d).slice(0, 7), locks: locks.filter(function (l) { return dtNum_(l.period) === m; }).map(function (l) { return { id: l.id, version: l.version, area: l.module, on: dtYmd_(l.locked_on), by: names[l.locked_by] || '' }; }) });
   }
   return { yearId: y.id, year: y.name, status: y.status, months: out.reverse(), years: dtPeYearRows_(user).filter(function (x) { return dtDay_(x.start_date) <= today; }).map(function (x) { return { start: dtYmd_(x.start_date), name: x.name }; }).reverse(), today: dtYmd_(today),
-    can: { lock: user.can('fin.period_lock.edit'), recur: user.can('fin.recurring_voucher.create'), recurEdit: user.can('fin.recurring_voucher.edit'), stock: user.can('fin.stock_nrv.create'), stockView: user.can('fin.stock_nrv.view'), gratView: !!(user.modules && user.modules.C8) && (user.can('fin.stock_nrv.view') || user.can('fin.stock_nrv.create')), recurView: user.can('fin.recurring_voucher.view'), stockPost: user.can('fin.stock_nrv.post'), yearLock: user.can('mdm.fiscal_year.lock'), yearClose: user.can('mdm.fiscal_year.close') } };
+    can: { lock: user.can('fin.period_lock.edit'), recur: user.can('fin.recurring_voucher.create'), recurEdit: user.can('fin.recurring_voucher.edit'), recurView: user.can('fin.recurring_voucher.view'), yearLock: user.can('mdm.fiscal_year.lock'), yearClose: user.can('mdm.fiscal_year.close') } };
 }
 /** What is still to do for a span of days: [{key, done, count, amount, must}]. */
 function dtPeChecks_(user, from, to, year) {
   var out = [], inR = function (d) { if (!d) return false; d = dtDay_(d); return d >= from && d <= to; }, add = function (key, done, count, amount, must, page) { out.push({ key: key, done: !!done, count: count || 0, amount: amount || 0, must: !!must, page: page || '' }); };
   var vs = Store.find('fin.voucher', function (v) { return v.company_id === user.companyId && (v.status === 'draft' || v.status === 'awaiting_approval') && inR(v.voucher_date); });
   add('c_vouchers', !vs.length, vs.length, 0, true, 'vouchers');
-  var sb = Store.find('purchase.supplier_bill', function (b) { return b.company_id === user.companyId && b.status === 'on_hold' && inR(b.vendor_bill_date); }); add('c_bills', !sb.length, sb.length, 0, false, 'pbills');
-  var grni = Config.setting(user.companyId, 'ledger.grni', ''), bal = dtPeBalances_(user, to), pend = grni ? Ledger.r2(-(bal.all[grni] || 0)) : 0; if (grni) add('c_grni', Math.abs(pend) < 0.5, 0, pend, false, '');
-  if (typeof dtInvMonth_ === 'function') { var im = dtInvMonth_(user, to); if (im.any || im.waiting) add('c_invest', !im.waiting && !im.unbooked, im.waiting, im.unbooked, !!im.waiting, 'investments'); }   // Drop 11.3
-  if (typeof dtBorMonth_ === 'function') { var lm = dtBorMonth_(user, to); if (lm.any || lm.waiting) add('c_loans', !lm.waiting && !lm.unbooked, lm.waiting, lm.unbooked, !!lm.waiting, 'borrowings'); }   // Drop 11.2
+  var bal = dtPeBalances_(user, to);
+  { var im = dtInvMonth_(user, to); if (im.any || im.waiting) add('c_invest', !im.waiting && !im.unbooked, im.waiting, im.unbooked, !!im.waiting, 'investments'); }   // Drop 11.3
+  { var lm = dtBorMonth_(user, to); if (lm.any || lm.waiting) add('c_loans', !lm.waiting && !lm.unbooked, lm.waiting, lm.unbooked, !!lm.waiting, 'borrowings'); }   // Drop 11.2
   if (user.modules.X2) {
     var w = dtFaWaiting_(user).filter(function (x) { return dtDay_(x.date) <= to; }); add('c_assets', !w.length, w.length, 0, false, 'fixedAssets');
     var lr = dtFaLastRun_(), any = dtFaAssets_(user, function (a) { return a.status === 'in_use' && a.method !== 'no_dep' && dtDay_(a.base_date) <= to; }).length; add('c_dep', !any || (lr && lr >= to), 0, 0, false, 'fixedAssets');
@@ -120,14 +106,7 @@ function dtPeChecks_(user, from, to, year) {
   }
   var banks = Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId && b.account_kind !== 'cash'; }).filter(function (b) { return bal.any[b.ledger_id]; });
   var left = banks.filter(function (b) { return !Store.find('fin.bank_recon', function (r) { return r.bank_account_id === b.id && dtDay_(r.as_on) >= to && (!r.status || r.status === 'finished'); }).length; }); add('c_bank', !left.length, left.length, 0, false, 'bankRecon');
-  if (user.modules.C8) {
-    var periods = [], d = new Date(from.getFullYear(), from.getMonth(), 1); while (d <= to) { periods.push(dtYmd_(d).slice(0, 7)); d = new Date(d.getFullYear(), d.getMonth() + 1, 1); }
-    var emp = Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status !== 'exited'; }).length, runs = {}; Store.find('hr.payroll_run', function (r) { return r.run_kind === 'regular' && (r.status === 'posted' || r.status === 'paid'); }).forEach(function (r) { runs[r.period] = true; });
-    var miss = emp ? periods.filter(function (x) { return !runs[x]; }).length : 0; add('c_payroll', !miss, miss, 0, false, 'payroll');
-    if (year && emp && typeof dtGratDoneBy_ === 'function' && Config.has('fin.provision_run')) add('c_gratuity', dtGratDoneBy_(user, to), 0, 0, false, '');   // Drop 17.7
-    if (year && emp && typeof dtProvDoneBy_ === 'function' && Config.has('fin.provision_run')) add('c_leave', dtProvDoneBy_(user, 'leave_encash', to), 0, 0, false, '');   // Drop 17.10
-  }
-  var gst = {}; Store.find('fin.gst_return', function (r) { return r.company_id === user.companyId && r.journal_entry_id; }).forEach(function (r) { (typeof dtGstQ_ === 'function' ? dtGstQ_(user, String(r.period)).months : [r.period]).forEach(function (m) { gst[m] = true; }); });   // Drop 12.6: a quarter's set-off is for its three months
+  var gst = {}; Store.find('fin.gst_return', function (r) { return r.company_id === user.companyId && r.journal_entry_id; }).forEach(function (r) { dtGstQ_(user, String(r.period)).months.forEach(function (m) { gst[m] = true; }); });   // Drop 12.6: a quarter's set-off is for its three months
   var gp = [], g = new Date(from.getFullYear(), from.getMonth(), 1), used = {}; Store.find('fin.journal_tax_line', function (t) { return ['cgst', 'sgst', 'igst', 'cess'].indexOf(t.component) >= 0; }).forEach(function (t) { var e = bal.lineEntry[t.journal_line_id]; if (e) used[dtYmd_(e.posting_date).slice(0, 7)] = true; });
   while (g <= to) { var gk = dtYmd_(g).slice(0, 7); if (used[gk] && !gst[gk]) gp.push(gk); g = new Date(g.getFullYear(), g.getMonth() + 1, 1); } add('c_gst', !gp.length, gp.length, 0, false, 'gstReturns');
   var td = dtTdList_(user).filter(function (x) { return !x.challan && dtDay_(x.date) >= from && dtDay_(x.date) <= to; }); add('c_tds', !td.length, td.length, td.reduce(function (s, x) { return Ledger.r2(s + x.amount); }, 0), false, 'tdsReturns');
@@ -270,60 +249,6 @@ function apiPeRecurStatus_(p, user) {
   return apiPeRecurList_({}, user);
 }
 
-/* ---------------------------------------------------------------- closing stock */
-function dtPeNrvRows_(user) { return Store.find('fin.stock_nrv', function (s) { return s.company_id === user.companyId; }); }
-function dtPeStanding_(user) { return dtPeNrvRows_(user).filter(function (s) { return s.status === 'posted'; }).reduce(function (t, s) { return Ledger.r2(t + dtNum_(s.change_amount)); }, 0); }
-function dtPeLastNrv_(user) { return dtPeNrvRows_(user).filter(function (s) { return s.status === 'posted'; }).sort(function (a, b) { return new Date(b.posted_at) - new Date(a.posted_at); })[0] || null; }
-/** pe.stock {asOn}: stock held that day with hints, last time's figures, and what waits to be posted. */
-function apiPeStock_(p, user) {
-  var on = p.asOn ? dtDateIn_(p.asOn) : dtDay_(); if (!on || on === 'bad' || on > dtDay_()) throw dtPeErr_('asOn', 'Pick a date up to today');
-  var as = dtYmd_(on), led = dtSrLedger_({}, as), h = dtSrHoldings_(led), items = dtItemsById_(), last = {}, slow = dtPSetting_(user, 'stock.slow_days', 90), prev = {}, held = {}, price = {}, names = dtNames_();
-  led.forEach(function (r) { var d = dtYmd_(r.movement_date); if ((SR_USE_TYPES_.indexOf(r.movement_type) >= 0 || dtNum_(r.qty_in) > 0) && (!last[r.item_id] || d > last[r.item_id])) last[r.item_id] = d; });
-  Store.find('purchase.stock_lot', function (l) { return l.status !== 'available'; }).forEach(function (l) { held[l.item_id] = true; });
-  var std = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0];
-  Store.find('mdm.price_list_item', function (x) { return std && x.price_list_id === std.id && (!x.valid_to || dtDay_(x.valid_to) >= on); }).forEach(function (x) { var it = items[x.item_id] || {}; if (!x.uom_code || x.uom_code === it.base_uom) price[x.item_id] = dtNum_(x.rate); });
-  var lr = dtPeLastNrv_(user); if (lr) Store.find('fin.stock_nrv_line', function (l) { return l.stock_nrv_id === lr.id; }).forEach(function (l) { prev[l.item_id] = l; });
-  var rows = Object.keys(h).filter(function (k) { return h[k].qty > 1e-9; }).map(function (k) {
-    var it = items[k] || {}, each = h[k].value / h[k].qty, why = []; if (held[k]) why.push('why_expired'); if (last[k] && dtSrDays_(last[k], as) >= slow) why.push('why_slow'); if (price[k] && price[k] < each - 0.005) why.push('why_price');
-    return { itemId: k, item: it.name || '', uom: it.base_uom || '', qty: h[k].qty, cost: h[k].value, each: Math.round(each * 10000) / 10000, price: price[k] || 0, why: why, nrv: prev[k] ? dtNum_(prev[k].nrv_rate) : '' };
-  }).sort(function (a, b) { return (b.why.length + (b.nrv !== '' ? 5 : 0)) - (a.why.length + (a.nrv !== '' ? 5 : 0)) || b.cost - a.cost; });
-  var dr = dtPeNrvRows_(user).filter(function (s) { return s.status === 'draft'; })[0];
-  return { asOn: as, rows: rows, standing: dtPeStanding_(user), last: lr ? dtYmd_(lr.as_on) : '', draft: dr ? { id: dr.id, version: dr.version, asOn: dtYmd_(dr.as_on), total: dtNum_(dr.total), change: dtNum_(dr.change_amount), by: names[dr.raised_by] || '', mine: dr.raised_by === user.id,
-    lines: Store.find('fin.stock_nrv_line', function (l) { return l.stock_nrv_id === dr.id; }).map(function (l) { return { item: (items[l.item_id] || {}).name || '', qty: dtNum_(l.qty), cost: dtNum_(l.cost_value), nrv: dtNum_(l.nrv_rate), down: dtNum_(l.write_down) }; }) } : null,
-    can: { save: user.can('fin.stock_nrv.create'), post: user.can('fin.stock_nrv.post') } };
-}
-/** pe.stockSave {asOn, lines: [{itemId, nrv}]}: the whole list of what is below cost; the rest is at cost. */
-function apiPeStockSave_(p, user) {
-  var d = apiPeStock_({ asOn: p.asOn }, user), by = {}, errs = [], lines = [], total = 0; if (d.draft) throw new DtError('invalid', 'One already waits to be posted');
-  d.rows.forEach(function (r) { by[r.itemId] = r; });
-  (p.lines || []).forEach(function (x) {
-    if (x.nrv === '' || x.nrv === null || x.nrv === undefined) return; var r = by[x.itemId], n = Number(x.nrv);
-    if (!r) return; if (!(n >= 0)) { errs.push({ field: 'nrv_' + x.itemId, message: r.item + ': enter zero or more' }); return; }
-    var down = Ledger.r2(r.cost - r.qty * n); if (down > 0.005) { lines.push({ item_id: r.itemId, qty: r.qty, cost_value: r.cost, nrv_rate: n, write_down: down, reason: r.why.join(',') }); total = Ledger.r2(total + down); }
-  });
-  if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var lr = dtPeLastNrv_(user); if (lr && dtDay_(d.asOn) < dtDay_(lr.as_on)) throw dtPeErr_('asOn', 'Posted up to ' + dtFmt_(lr.as_on) + ' already');
-  var change = Ledger.r2(total - d.standing);
-  Tx.run('stock_nrv', user, function (tx) { var s = tx.insert('fin.stock_nrv', { as_on: dtDay_(d.asOn), total: total, change_amount: change, raised_by: user.id, status: 'draft' }); lines.forEach(function (l) { tx.insert('fin.stock_nrv_line', Object.assign({ stock_nrv_id: s.id }, l)); }); });
-  return apiPeStock_({ asOn: d.asOn }, user);
-}
-function apiPeStockPost_(p, user) {
-  Tx.run('stock_nrv_post', user, function (tx) {
-    var s = Store.get('fin.stock_nrv', p.id); if (!s || s.company_id !== user.companyId || s.status !== 'draft') throw new DtError('changed', 'This was posted or cancelled meanwhile');
-    if (s.raised_by === user.id) throw new DtError('sod', 'You raised this, so someone else in Accounts must post it');
-    var change = Ledger.r2(dtNum_(s.total) - dtPeStanding_(user)), je = null, dn = Ledger.setting(user, 'ledger.stock_writedown'), pv = Ledger.setting(user, 'ledger.stock_provision');
-    if (change) je = Ledger.post(tx, user, { voucherType: 'journal', date: dtDay_(s.as_on), sourceTable: 'fin.stock_nrv', sourceId: s.id, module: 'C1', narration: 'Closing stock at the lower of cost and what it would fetch, ' + dtFmt_(s.as_on), lines: change > 0 ? [{ ledger_id: dn, debit: change }, { ledger_id: pv, credit: change }] : [{ ledger_id: pv, debit: -change }, { ledger_id: dn, credit: -change }] });
-    tx.update('fin.stock_nrv', s.id, { status: 'posted', change_amount: change, posted_by: user.id, posted_at: new Date(), journal_entry_id: je ? je.id : '' }, p.version); tx.log('fin.stock_nrv', s.id, 'post', 'Written down ₹' + dtNum_(s.total).toFixed(2));
-  });
-  return apiPeStock_({}, user);
-}
-function apiPeStockDrop_(p, user) {
-  var s = Store.get('fin.stock_nrv', p.id); if (!s || s.company_id !== user.companyId || s.status !== 'draft') throw new DtError('not_found', 'Not found');
-  if (s.raised_by !== user.id && !user.can('fin.stock_nrv.post')) throw new DtError('no_access', 'msg.no_access');
-  Tx.run('stock_nrv_drop', user, function (tx) { tx.update('fin.stock_nrv', s.id, { status: 'cancelled' }, p.version); tx.log('fin.stock_nrv', s.id, 'cancel', ''); });
-  return apiPeStock_({}, user);
-}
-
 /* ---------------------------------------------------------------- the year */
 /** Income and expense ledgers as they stand on a year's last day, its own closing entry left out: {ledgerId: debit balance}. */
 function dtPePl_(user, y, ownOnly) {
@@ -340,13 +265,11 @@ function dtPeYearChecks_(user, y) {
   if (i > 0) out.push({ key: 'c_prev', done: ys[i - 1].status === 'closed', count: 0, amount: 0, must: true, page: '' });
   var bal = dtPeBalances_(user, end), sum = 0; Object.keys(bal.all).forEach(function (k) { sum = Ledger.r2(sum + bal.all[k]); }); out.push({ key: 'c_balance', done: Math.abs(sum) < 0.005, count: 0, amount: sum, must: true, page: 'finals' });
   var op = Config.setting(user.companyId, 'ledger.opening', ''), ob = op ? Ledger.r2(bal.all[op] || 0) : 0; out.push({ key: 'c_opening', done: Math.abs(ob) < 0.005, count: 0, amount: ob, must: false, page: 'opening' });
-  var nv = dtPeNrvRows_(user); if (user.modules.X1) out.push({ key: 'c_nrv', done: nv.some(function (s) { return s.status === 'posted' && dtDay_(s.as_on).getTime() === end.getTime(); }), count: 0, amount: 0, must: false, page: '' });
-  var nd = nv.filter(function (s) { return s.status === 'draft' && dtDay_(s.as_on) >= start && dtDay_(s.as_on) <= end; }).length; if (nd) out.push({ key: 'c_nrv', done: false, count: nd, amount: 0, must: true, page: '' });
   return out.concat(dtPeChecks_(user, start, end, true));
 }
 function apiPeYears_(p, user) {
   var names = dtNames_(), today = dtDay_(), ys = dtPeYearRows_(user), last = ys[ys.length - 1];
-  return { today: dtYmd_(today), aside: typeof dtAside_ === 'function' ? dtAside_() : '', asideMax: typeof dtAsideMax_ === 'function' ? dtAsideMax_() : '', canNew: !!last && user.can('mdm.fiscal_year.lock') && dtAddDays_(dtDay_(last.end_date), 1) <= dtAddDays_(today, 100), can: { lock: user.can('mdm.fiscal_year.lock'), close: user.can('mdm.fiscal_year.close') },
+  return { today: dtYmd_(today), aside: dtAside_(), asideMax: dtAsideMax_(), canNew: !!last && user.can('mdm.fiscal_year.lock') && dtAddDays_(dtDay_(last.end_date), 1) <= dtAddDays_(today, 100), can: { lock: user.can('mdm.fiscal_year.lock'), close: user.can('mdm.fiscal_year.close') },
     years: ys.slice().reverse().map(function (y) {
       var started = dtDay_(y.start_date) <= today, want = p.id ? p.id === y.id : y.status === 'locked' || (y.status === 'open' && dtDay_(y.end_date) < today);
       return { id: y.id, version: y.version, name: y.name, fy: dtFyLabel_(dtDay_(y.start_date)), start: dtYmd_(y.start_date), end: dtYmd_(y.end_date), status: y.status, lockedBy: names[y.locked_by] || '', mineLock: y.locked_by === user.id, closedBy: names[y.closed_by] || '', closedAt: y.closed_at || '', reopen: y.reopen_reason || '',
@@ -386,7 +309,7 @@ function apiPeYearClose_(p, user) {
 }
 function apiPeYearReopen_(p, user) {
   var y0 = dtPeYear_(user, p.id), why = dtPeWhy_(p), ys = dtPeYearRows_(user), i = ys.map(function (x) { return x.id; }).indexOf(y0.id);
-  if (typeof dtAside_ === 'function' && dtAside_() && dtFyLabel_(dtDay_(y0.start_date)) <= dtAside_()) throw new DtError('invalid', 'This year is set aside: bring the old years back first');
+  if (dtAside_() && dtFyLabel_(dtDay_(y0.start_date)) <= dtAside_()) throw new DtError('invalid', 'This year is set aside: bring the old years back first');
   if (y0.status !== 'closed') throw new DtError('invalid', 'The year ' + y0.name + ' is ' + y0.status);
   if (ys[i + 1] && ys[i + 1].status !== 'open') throw new DtError('invalid', 'The year after it is ' + ys[i + 1].status + ': open that one first');
   Tx.run('year_reopen', user, function (tx) {

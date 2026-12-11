@@ -1,5 +1,5 @@
 /**
- * DigiTrans — masters: parties (customers and vendors), items, opening stock, stock view.
+ * DigiTrans — masters: parties (customers and vendors) and items. finance: no stock is kept, so items carry no opening stock, batches or storage.
  */
 var MASTER_ACTIONS = {
   'parties.list': { p: 'mdm.party.view', fn: apiParties_ },
@@ -16,8 +16,7 @@ var MASTER_ACTIONS = {
   'hsn.list': { p: 'mdm.hsn_sac.view', fn: apiHsnList_ },
   'hsn.save': { p: 'mdm.item.tax.edit', fn: apiHsnSave_ },
   'items.verifyTax': { p: 'mdm.item.tax.edit', fn: apiItemVerifyTax_ },
-  'items.opening': { p: 'mdm.item.edit', fn: apiItemOpening_ },
-  'stock.list': { p: 'purchase.stock_balance.view', fn: apiStock_ }
+
 };
 
 var GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
@@ -96,7 +95,7 @@ function dtPartyLookups_(user) {
     tdsCodes: dtTdsCodes_(user), tdsOn: Config.setting(user.companyId, 'tds.enabled', 'no') === 'yes', expOn: mods.EXP !== false && mods.X1 !== false,
     priceLists: Store.find('mdm.price_list', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
     agents: user.modules && user.modules.COM === false ? [] : Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && ['blacklisted', 'suspended', 'inactive', 'blocked'].indexOf(v.status) < 0; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }).filter(function (x) { return x.name; }).sort(function (a, b) { return a.name.localeCompare(b.name); }),   // Drop 19.71
-    salespeople: Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status === 'active'; }).map(function (e) { return { id: e.id, name: e.display_name }; }),
+    salespeople: [],   // finance: employee records are in the HR app
     can: {
       customer: mods.C3 !== false && (user.can('mdm.customer.create') || user.can('mdm.customer.edit')),
       vendor: mods.C4 !== false && (user.can('mdm.vendor.create') || user.can('mdm.vendor.edit')),
@@ -540,8 +539,7 @@ function dtItemLookups_(user) {
     categories: Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }),
     taxes: dtGstCodes_(user, true),
     hsn: Store.all('mdm.hsn_sac').map(function (h) { return { code: h.code, taxCodeId: h.tax_code_id, verified: h.rate_status === 'verified', description: h.description }; }),
-    locations: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); }).map(function (l) { return { id: l.id, name: l.name }; }),
-    stockOn: user.modules.X1 !== false, expOn: user.modules.EXP !== false, warOn: user.modules.WAR !== false, serOn: user.modules.SER !== false && user.modules.X1 !== false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
+    locations: [], stockOn: false, expOn: false, warOn: false, serOn: false, qcOn: false,   // finance: no stock canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
     canPrice: user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'), canEdit: user.can('mdm.item.edit')
   };
 }
@@ -592,13 +590,12 @@ function apiItemsReprice_(p, user) {
 }
 function apiItems_(p, user) {
   var q = String(p.q || '').toLowerCase().trim();
-  var bal = {}; Store.all('purchase.stock_balance').forEach(function (b) { bal[b.item_id] = (bal[b.item_id] || 0) + Number(b.on_hand || 0); });
   var tax = {}; Store.all('mdm.tax_code').forEach(function (t) { tax[t.id] = t; });
   var pl = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0];
   var price = {}; if (pl) Store.find('mdm.price_list_item', function (x) { return x.price_list_id === pl.id; }).forEach(function (x) { price[x.item_id] = Number(x.rate); });
   return Store.find('mdm.item', function (i) { return i.company_id === user.companyId; }).map(function (i) {
     return { id: i.id, code: i.code, name: i.name, kind: i.kind, uom: i.base_uom, gst: tax[i.tax_code_id] ? Number(tax[i.tax_code_id].gst_rate) : null,
-      taxVerified: i.tax_status === 'verified', stock: dtBool_(i.is_stocked) ? (bal[i.id] || 0) : null, rate: price[i.id] == null ? null : price[i.id], status: i.status, archived: !!i._archived,
+      taxVerified: i.tax_status === 'verified', stock: null, rate: price[i.id] == null ? null : price[i.id], status: i.status, archived: !!i._archived,
       type: i.item_type || (i.kind === 'service' ? 'service' : 'trading_good') };   // Drop 23.3
   }).filter(function (r) { return (!p.type || r.type === p.type) && (!q || [r.code, r.name].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; })); })
     .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, p.all ? 100000 : 300);
@@ -606,44 +603,25 @@ function apiItems_(p, user) {
 
 function apiItemGet_(p, user) {
   var out = dtItemLookups_(user);
-  if (typeof dtStorageLookups_ === 'function') { out.storageLk = dtStorageLookups_(user); out.attrDefs = dtAttrDefsAll_(user); }   // Drop 9.3
   if (!p.id) { out.item = null; return out; }
   var i = Store.get('mdm.item', p.id); if (!i) throw new DtError('not_found', 'Not found');
   var sp = dtStdPrice_(user, i.id);
-  var hasMoves = Store.find('purchase.stock_ledger', function (m) { return m.item_id === i.id; }).length > 0;
   out.item = dtPick_(i, ['id', 'version', 'code', 'name', 'description', 'kind', 'item_type', 'item_category_id', 'base_uom', 'sales_uom', 'hsn_sac', 'tax_code_id',
-    'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'floor_price', 'barcode', 'other_barcodes', 'status', 'packaging_form', 'qty_tolerance_pct', 'last_purchase_rate', 'purchase_rate']);
-  out.item.inspection_required = dtBool_(i.inspection_required);
+    'tax_status', 'is_sold', 'is_purchased', 'floor_price', 'barcode', 'other_barcodes', 'status', 'packaging_form', 'qty_tolerance_pct']);
+  out.item.is_stocked = false; out.item.inspection_required = false;
   out.item.archiveWhy = i._archived ? '' : ARCHIVE_UNITS['mdm.item'].ready(i);   // Drop 24: why Move to archive would be refused (the server's own check)
-  ['is_critical', 'coa_required', 'lab_testable'].forEach(function (k) { out.item[k] = dtBool_(i[k]); });
-  ['safety_stock', 'max_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status', 'shelf_life_days', 'retest_interval_days', 'warranty_months', 'pick_rule'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
-  out.item.tracking = i.tracking || 'none';
-  out.item.purchase_uom = i.purchase_uom || ''; out.item.conversions = dtItemConvs_(i.id);   // Drop 9.2.1
-  if (typeof dtStorageOut_ === 'function') { out.item.storage = dtStorageOut_(i); out.item.attributes = dtItemAttrs_(i.id); }   // Drop 9.3
-  out.item.checklists = typeof dtChecklistFor_ === 'function' ? { receiving: !!dtChecklistFor_(i.id, 'receiving', new Date()), lab: !!dtChecklistFor_(i.id, 'lab', new Date()) } : {};
+  out.item.tracking = 'none';
+  out.item.purchase_uom = ''; out.item.conversions = dtItemConvs_(i.id);   // Drop 9.2.1
+  out.item.checklists = {};
   out.item.rate = sp.row ? sp.row.rate : ''; out.item.mrp = sp.row ? sp.row.mrp : '';
   var tx0 = Tax.forItem(i, new Date());
   out.item.tax_follows_hsn = i.tax_follows_hsn === '' || dtBool_(i.tax_follows_hsn);
   out.item.taxNow = tx0.tc ? { id: tx0.tc.id, name: tx0.tc.name, rate: Number(tx0.tc.gst_rate || 0) } : null; out.item.taxError = tx0.error || '';
-  out.item.archived = !!i._archived; out.item.createdByMe = i.created_by === user.id; out.item.canOpen = dtBool_(i.is_stocked) && !hasMoves;
-  out.item.onHand = Store.find('purchase.stock_balance', function (b) { return b.item_id === i.id; }).reduce(function (s, b) { return s + Number(b.on_hand || 0); }, 0);
-  out.item.usedIn = dtItemUsedIn_(user, i.id);   // Drop 19.57
-  // Drop 19.68: Supplied by (the vendors linked to the item); kept here by people who change vendors
-  out.item.suppliers = user.can('mdm.vendor.view') || user.can('mdm.vendor.edit') ? dtItemSuppliers_(i.id) : null;
-  out.canLinkVendors = user.can('mdm.vendor.edit'); out.enforceVendorItems = dtVendorItemsOn_(user);
-  if (out.canLinkVendors) out.vendorChoices = apiVendorList_(user).filter(function (v) { return v.status !== 'blacklisted'; }).map(function (v) { return { id: v.id, name: v.name, status: v.status }; });
+  out.item.archived = !!i._archived; out.item.createdByMe = i.created_by === user.id; out.item.canOpen = false;
+  out.item.onHand = 0; out.item.usedIn = null;
+  out.item.suppliers = null; out.canLinkVendors = false; out.enforceVendorItems = false;   // finance: vendor items are the Purchase app's
   return out;
 }
-/** Drop 19.57: the bills of material that use an item (active and draft ones), with the product, how much each makes needs and the status. */
-function dtItemUsedIn_(user, itemId) {
-  if (user.modules.PRD === false || !Config.has('ops.bom') || !user.can('ops.bom.view')) return null;
-  var boms = {}; Store.find('ops.bom', function (b) { return b.company_id === user.companyId && (b.status === 'active' || b.status === 'draft'); }).forEach(function (b) { boms[b.id] = b; });
-  return Store.find('ops.bom_line', function (l) { return l.item_id === itemId && boms[l.bom_id] && !l.deleted_at; }).map(function (l) {
-    var b = boms[l.bom_id], it = Store.get('mdm.item', b.item_id) || {};
-    return { bomId: b.id, product: it.name || '', makes: dtNum_(b.output_qty), uom: it.base_uom || '', qty: dtNum_(l.qty), waste: dtNum_(l.waste_pct), status: b.status, versionNo: b.version_no };
-  }).sort(function (a, b) { return a.product.localeCompare(b.product); });
-}
-
 function apiItemSave_(p, user) {
   var taxOnly = !!p.id && !user.can('mdm.item.edit') && user.can('mdm.item.tax.edit');
   if (p.id ? !user.can('mdm.item.edit') && !taxOnly : !user.can('mdm.item.create')) throw new DtError('no_access', 'msg.no_access');
@@ -661,9 +639,6 @@ function apiItemSave_(p, user) {
   if (p.rate !== '' && p.rate != null && (isNaN(Number(p.rate)) || Number(p.rate) < 0)) errs.push({ field: 'rate', message: 'Enter a number' });
   if (p.floor_price && p.rate && Number(p.floor_price) > Number(p.rate)) errs.push({ field: 'floor_price', message: 'The lowest price is above the rate' });
   if (p.mrp !== '' && p.mrp != null && (isNaN(Number(p.mrp)) || Number(p.mrp) <= 0)) errs.push({ field: 'mrp', message: 'Enter a number' });
-  // Drop 9.1: the most to keep is above the reorder level
-  if (p.max_stock !== '' && p.max_stock != null && (isNaN(Number(p.max_stock)) || Number(p.max_stock) < 0)) errs.push({ field: 'max_stock', message: 'Enter a number' });
-  else if (dtNum_(p.max_stock) > 0 && dtNum_(p.reorder_level) > 0 && dtNum_(p.max_stock) <= dtNum_(p.reorder_level)) errs.push({ field: 'max_stock', message: 'The most to keep must be above the reorder level (' + dtNum_(p.reorder_level) + ')' });
   // the HSN code's verified rate wins: an item takes it unless Accounts marks the item as an exception
   var hsnRow = Store.find('mdm.hsn_sac', function (h) { return h.code === hsn; })[0];
   var follows = p.tax_follows_hsn === undefined ? true : !!p.tax_follows_hsn;
@@ -693,39 +668,18 @@ function apiItemSave_(p, user) {
     var cat = p.item_category_id || (before0 && before0.item_category_id) || (Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && c.name === (service ? 'Services' : 'General goods'); })[0] || {}).id;
     if (!cat) throw new DtError('invalid', 'invalid', [{ field: 'item_category_id', message: 'Pick a category' }]);
     var ch = { name: String(p.name).trim(), description: p.description || '', kind: service ? 'service' : 'goods', item_type: itemType,
-      item_category_id: cat, base_uom: p.base_uom, barcode: p.barcode === undefined && before0 ? (before0.barcode || '') : String(p.barcode || '').trim(), reorder_level: p.reorder_level || '', status: p.status || 'active',   // Drop 19.14: kept when not sent
-      is_sold: true, is_purchased: true, is_stocked: !service && user.modules.X1 !== false };
+      item_category_id: cat, base_uom: p.base_uom, barcode: p.barcode === undefined && before0 ? (before0.barcode || '') : String(p.barcode || '').trim(), status: p.status || 'active',   // Drop 19.14: kept when not sent
+      is_sold: true, is_purchased: true };
     ch.other_barcodes = bMore.join(',');   // Drop 19.14
     var before = p.id ? Store.get('mdm.item', p.id) : null;
     var units = dtUnitsIn_(p, before);   // Drop 9.2.1: other units, Buy in and Sell in
-    ch.purchase_uom = units.buy; ch.sales_uom = units.sell;
-    // Drop 9.2: batches. Kept as they are unless sent; expiry dates need the EXP module.
-    var trk = p.tracking !== undefined ? String(p.tracking || 'none') : before ? before.tracking || 'none' : 'none';
-    if (service || ch.is_stocked === false) trk = 'none';
-    if (trk === 'batch_expiry' && user.modules.EXP === false) trk = 'batch';
-    if (['none', 'batch', 'batch_expiry', 'serial'].indexOf(trk) < 0 || (trk === 'serial' && user.modules.SER === false && !(before && before.tracking === 'serial'))) trk = 'none';
-    if (trk === 'serial' && dtWholeOk_(p.base_uom || (before && before.base_uom), 0.5)) throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Serial numbers are for items counted in whole numbers' }]);
-    if (before && before.tracking !== trk && (trk === 'serial' || before.tracking === 'serial') && Store.find('purchase.stock_balance', function (b) { return b.item_id === before.id && b.lot_id && dtNum_(b.on_hand) > 1e-9; }).length) throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Its batches or serial numbers are still in stock' }]);
-    if (before && Stock.tracked(before) && trk === 'none' && Store.find('purchase.stock_balance', function (b) { return b.item_id === before.id && b.lot_id && dtNum_(b.on_hand) > 1e-9; }).length)
-      throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Batches of this item are still in stock: it stays kept by batch' }]);
-    ch.tracking = trk;
-    [['shelf_life_days', 0, 36500], ['retest_interval_days', 0, 36500], ['warranty_months', 0, 600]].forEach(function (k) {
-      if (p[k[0]] === undefined) { if (!before) ch[k[0]] = ''; return; }
-      var v = p[k[0]] === '' || p[k[0]] == null ? '' : Math.round(Number(p[k[0]]));
-      if (v !== '' && (isNaN(v) || v < k[1] || v > k[2])) throw new DtError('invalid', 'invalid', [{ field: k[0], message: 'Enter a number of days' }]);
-      ch[k[0]] = v;
-    });
-    if (p.pick_rule !== undefined) ch.pick_rule = p.pick_rule === 'fifo' || p.pick_rule === 'fefo' ? p.pick_rule : '';
-    else if (!before) ch.pick_rule = '';
-    // purchase settings: kept as they are unless sent
-    var BOOL_ = { inspection_required: 1, is_critical: 1, coa_required: 1, lab_testable: 1 };
-    [['reorder_qty', ''], ['qty_tolerance_pct', 0], ['inspection_required', false], ['safety_stock', ''], ['is_critical', false], ['coa_required', false], ['stock_count_method', ''],
-     ['lab_testable', false], ['sampling_rate_pct', ''], ['lab_sample_qty', ''], ['max_stock', '']].forEach(function (k) {
+    ch.sales_uom = units.sell;
+    // purchase settings the dictionary keeps on the item: kept as they are unless sent
+    var BOOL_ = { is_critical: 1, coa_required: 1 };
+    [['qty_tolerance_pct', 0], ['safety_stock', ''], ['is_critical', false], ['coa_required', false]].forEach(function (k) {
       if (p[k[0]] !== undefined) ch[k[0]] = BOOL_[k[0]] ? !!p[k[0]] : (p[k[0]] === '' ? k[1] : p[k[0]]);
       else if (!before) ch[k[0]] = k[1];
     });
-    // Drop 9.3: storage conditions (a new item takes blank ones from its category)
-    if (typeof dtStorageIn_ === 'function' && !service) Object.assign(ch, dtStorageIn_(p, before, before ? null : dtCatStorage_(cat)));
     if (taxOnly) ch = {};   // Accounts changes the tax and nothing else
     if (before) Object.keys(dtItemMend_(before)).forEach(function (k) { if (ch[k] === undefined) ch[k] = dtItemMend_(before)[k]; });   // Drop 17.8: blanks left by older versions
     var taxChanged = !before || before.hsn_sac !== hsn || before.tax_code_id !== p.tax_code_id;
@@ -737,18 +691,16 @@ function apiItemSave_(p, user) {
     if (ch.tax_follows_hsn !== false && hsnRow && hsnRow.rate_status === 'verified' && hsnRow.tax_code_id === p.tax_code_id && !(before && before.tax_status === 'verified' && !taxChanged)) { ch.tax_status = 'verified'; ch.tax_verified_by = hsnRow.rate_verified_by || user.id; ch.tax_verified_on = new Date(); }
     if (taxOnly) { /* price and packaging stay as they are */ } else if (p.mrp) ch.packaging_form = 'pre_packaged_labelled'; else if (before && before.packaging_form === 'pre_packaged_labelled' && p.mrp === '') ch.packaging_form = 'loose';
     if (!taxOnly && (user.can('mdm.item.floor_price.edit') || !before)) ch.floor_price = p.floor_price || '';
-    if (!taxOnly && p.purchase_rate !== undefined) ch.purchase_rate = p.purchase_rate === '' || p.purchase_rate == null ? '' : Number(p.purchase_rate);
     var item;
     if (before) item = tx.update('mdm.item', before.id, ch, p.version);
     else {
       var n = Store.find('mdm.item', function (i) { return i.company_id === user.companyId; }).length + 1;
       ch.code = String(p.code || '').trim() || 'ITM-' + String(n).padStart(4, '0');
       ch.packaging_form = ch.packaging_form || p.packaging_form || 'loose'; ch.supply_nature = 'single'; ch.tax_status = ch.tax_status || 'proposed'; ch.valuation_method = 'weighted_average';
-      if (ch.inspection_required === undefined) ch.inspection_required = false; if (ch.qty_tolerance_pct === undefined) ch.qty_tolerance_pct = 0;
+      if (ch.qty_tolerance_pct === undefined) ch.qty_tolerance_pct = 0;
       item = tx.insert('mdm.item', ch);
     }
     if (!taxOnly && units.list) dtUnitsWrite_(tx, item.id, units.list);
-    if (!taxOnly && p.attributes && typeof dtAttrsIn_ === 'function') dtAttrsWrite_(tx, item.id, dtAttrsIn_(p.attributes, cat));   // Drop 9.3
     if (!taxOnly && p.rate !== '' && p.rate != null && (user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'))) {
       var sp = dtStdPrice_(user, item.id);
       if (sp.pl) {
@@ -924,7 +876,7 @@ function dtItemMissing_(i) {
 /** Drop 17.8: blanks in the item's own settings (left by older versions or imports) get their usual values, so a save or a tax check never stops on them. */
 function dtItemMend_(i) {
   var service = i.kind === 'service' || /^99/.test(String(i.hsn_sac || '')), d = { kind: service ? 'service' : 'goods', item_type: service ? 'service' : 'trading_good', packaging_form: 'loose', supply_nature: 'single',
-    valuation_method: 'weighted_average', tracking: 'none', tax_follows_hsn: true, tax_status: 'proposed', inspection_required: false, qty_tolerance_pct: 0, is_purchased: true, is_sold: true, is_stocked: !service, status: 'active' }, ch = {};
+    valuation_method: 'weighted_average', tax_follows_hsn: true, tax_status: 'proposed', qty_tolerance_pct: 0, is_purchased: true, is_sold: true, status: 'active' }, ch = {};
   Object.keys(d).forEach(function (k) { if (i[k] === '' || i[k] === null || i[k] === undefined) ch[k] = d[k]; });
   return ch;
 }
@@ -942,57 +894,4 @@ function apiItemVerifyTax_(p, user) {
       tx.update('mdm.hsn_sac', hsn.id, { tax_code_id: i.tax_code_id, rate_status: 'verified', rate_verified_by: user.id, rate_verified_on: new Date() });
   });
   return apiItemGet_({ id: i.id }, user);
-}
-
-/** Opening stock: one movement per item and location, posted Dr Stock / Cr Opening balances. */
-function apiItemOpening_(p, user) {
-  var i = Store.get('mdm.item', p.id); if (!i) throw new DtError('not_found', 'Not found');
-  if (!dtBool_(i.is_stocked)) throw new DtError('invalid', 'Services carry no stock');
-  if (user.modules.X1 === false) throw new DtError('module_off', 'msg.module_off');
-  var qty = Number(p.qty), cost = Number(p.unit_cost);
-  if (!(qty > 0)) throw new DtError('invalid', 'invalid', [{ field: 'qty', message: 'Enter a quantity above 0' }]);
-  if (!(cost >= 0)) throw new DtError('invalid', 'invalid', [{ field: 'unit_cost', message: 'Enter the cost per unit' }]);
-  if (Store.find('purchase.stock_ledger', function (m) { return m.item_id === i.id; }).length) throw new DtError('invalid', 'This item already has stock movements');
-  var loc = p.location_id || dtDefaultLoc_(user);
-  // Drop 9.2: an item kept by batch opens with its batches: [{batch_no, mfg_date, expiry_date, qty}] adding up to the quantity
-  var lots = Stock.tracked(i) ? (p.batches && p.batches.length ? p.batches : [{ batch_no: p.batch_no, mfg_date: p.mfg_date, expiry_date: p.expiry_date, qty: qty }]).filter(function (b) { return dtNum_(b.qty) > 0 || String(b.batch_no || '').trim(); }) : null;
-  if (lots) {
-    var errs = [], seen = {}, sum = 0;
-    lots.forEach(function (b, k) {
-      dtLotCheck_(user, i, b, 'batch' + k, errs, 'Batch ' + (k + 1));
-      if (!(dtNum_(b.qty) > 0)) errs.push({ field: 'batch' + k, message: 'Batch ' + (k + 1) + ': enter its quantity' });
-      var no = dtLotNo_(b.batch_no); if (no && seen[no]) errs.push({ field: 'batch' + k, message: 'Batch ' + no + ' is entered twice' }); seen[no] = true;
-      sum += dtNum_(b.qty);
-    });
-    if (!lots.length) errs.push({ field: 'batch0', message: 'Enter the batch' });
-    else if (Math.abs(sum - qty) > 1e-6) errs.push({ field: 'qty', message: 'The batches add up to ' + Ledger.r2(sum) + ', not ' + qty });
-    if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  }
-  Tx.run('opening_stock', user, function (tx) {
-    var src = Utilities.getUuid();
-    var ms = lots ? lots.map(function (b) { return { movement_type: 'opening', date: new Date(), item_id: i.id, location_id: loc, lot_id: dtLotFor_(tx, user, i, Object.assign({ date: new Date() }, b)), qty_in: dtNum_(b.qty), qty_out: 0, unit_cost: cost, source_table: 'mdm.item', source_id: i.id }; })
-      : [{ movement_type: 'opening', date: new Date(), item_id: i.id, location_id: loc, qty_in: qty, qty_out: 0, unit_cost: cost, source_table: 'mdm.item', source_id: i.id }];
-    var mv = Stock.move(tx, user, ms)[0];
-    var value = Ledger.r2(qty * cost);
-    if (value > 0) Ledger.post(tx, user, { voucherType: 'opening', date: new Date(), sourceTable: 'purchase.stock_ledger', sourceId: mv.id, narration: 'Opening stock: ' + i.name,
-      lines: [{ ledger_id: Ledger.setting(user, 'ledger.stock'), debit: value }, { ledger_id: Ledger.setting(user, 'ledger.opening'), credit: value }] });
-  });
-  return apiItemGet_({ id: i.id }, user);
-}
-
-function apiStock_(p, user) {
-  var items = {}; Store.all('mdm.item').forEach(function (i) { items[i.id] = i; });
-  var locs = {}; Store.all('mdm.location').forEach(function (l) { locs[l.id] = l; });
-  var q = String(p.q || '').toLowerCase();
-  var day = dtDay_(), bals = Store.find('purchase.stock_balance', function (b) { return b.company_id === user.companyId && (Math.abs(dtNum_(b.on_hand)) > 1e-9 || dtNum_(b.reserved) > 1e-9 || !b.lot_id); });
-  var tot = {}; bals.forEach(function (b) { tot[b.item_id] = (tot[b.item_id] || 0) + dtNum_(b.available); });   // Drop 19.60: an item is low on its stock in every place together
-  var low = function (i) { return i.reorder_level !== '' && i.reorder_level != null && (tot[i.id] || 0) <= dtNum_(i.reorder_level); };
-  return bals.map(function (b) {
-    var i = items[b.item_id] || {}, lot = b.lot_id ? Store.get('purchase.stock_lot', b.lot_id) : null;
-    return { item: i.name, code: i.code, uom: i.base_uom, location: (locs[b.location_id] || {}).name, onHand: Number(b.on_hand), reserved: Number(b.reserved), available: Number(b.available),
-      batch: lot ? lot.lot_no : '', lotId: lot ? lot.id : '', expiry: lot && lot.expiry_date ? dtYmd_(lot.expiry_date) : '', usable: Stock.lotUsable(b.lot_id, day), lotStatus: lot ? lot.status : '',
-      value: user.can('fin.journal_entry.view') ? Number(b.value) : null, low: low(i), total: Ledger.r2(tot[b.item_id] || 0), reorderAt: i.reorder_level === '' || i.reorder_level == null ? null : dtNum_(i.reorder_level),
-      type: i.item_type || 'trading_good' };   // Drop 23.3
-  }).filter(function (r) { return (!q || String(r.item + ' ' + r.code).toLowerCase().indexOf(q) >= 0) && (!p.low || r.low) && (!p.type || r.type === p.type); })
-    .sort(function (a, b) { return String(a.item).localeCompare(String(b.item)); });
 }

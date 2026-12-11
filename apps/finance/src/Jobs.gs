@@ -4,8 +4,8 @@
  *  - Recovery (every 15 minutes): a save that started more than 7 minutes ago and never finished (the script was stopped mid-write)
  *    is finished from its redo log, or, when its log was too big to keep whole, finished if every row is there and otherwise
  *    reported to the DigiTrans super admin and the Accounts manager with what was left half-written.
- *  - Integrity check (nightly): every journal balances, every open item matches its allocations, stock quantities and values match
- *    the stock ledger, and the edit log's hash chain is unbroken; the result is written to wf.audit_heartbeat.
+ *  - Integrity check (nightly): every journal balances, every open item matches its allocations (finance: no stock to check),
+ *    and the edit log's hash chain is unbroken; the result is written to wf.audit_heartbeat.
  *  - Backup (nightly): a dated copy of every DigiTrans spreadsheet in the backup folder, kept for `backup.keep_days`.
  *  - Reminders: bills to pay in the next days (MSME deadlines first) each morning; overdue customers on the chosen weekday.
  */
@@ -124,16 +124,7 @@ function dtIntegrityCheck_(user, full) {
     var amt = dtNum_(x.amount), expect = amt >= 0 ? r2(amt - (to[x.id] || 0) + (from[x.id] || 0)) : r2(amt + (from[x.id] || 0) - (to[x.id] || 0));
     if (Math.abs(expect - dtNum_(x.balance)) > 0.01) issues.push((x.side === 'payable' ? 'Payable ' : 'Receivable ') + x.document_no + ': balance ₹' + dtNum_(x.balance) + ', allocations say ₹' + expect);
   });
-  // 3. stock balances match the stock ledger
-  var mv = {};
-  Store.all('purchase.stock_ledger').forEach(function (m) { var k = m.item_id + '|' + m.location_id + '|' + (m.lot_id || ''); var t = mv[k] = mv[k] || { q: 0, v: 0 }; t.q += dtNum_(m.qty_in) - dtNum_(m.qty_out); t.v += dtNum_(m.value); });
-  var items = dtItemsById_();
-  Store.all('purchase.stock_balance').forEach(function (b) {
-    var k = b.item_id + '|' + b.location_id + '|' + (b.lot_id || ''), t = mv[k] || { q: 0, v: 0 };
-    if (Math.abs(t.q - dtNum_(b.on_hand)) > 1e-6) issues.push('Stock of ' + (items[b.item_id] || {}).name + ': ' + dtNum_(b.on_hand) + ' on hand, the ledger says ' + Math.round(t.q * 10000) / 10000);
-    else if (Math.abs(t.v - dtNum_(b.value)) > 1) issues.push('Stock value of ' + (items[b.item_id] || {}).name + ': ₹' + dtNum_(b.value) + ', the ledger says ₹' + r2(t.v));
-  });
-  // 4. the edit log's hash chain: since the last good check each night, the whole log on Sundays
+  // 3. the edit log's hash chain: since the last good check each night, the whole log on Sundays
   var chain = dtAuditChain_(full || new Date().getDay() === 0);
   if (!chain.valid) issues.push('Edit log: ' + chain.problem);
   Tx._raw('wf.audit_heartbeat', [{ company_id: user.companyId, checked_at: new Date(), last_seq: chain.lastSeq, rows_since_last: chain.since, chain_valid: chain.valid, writer_enabled: true }]);
@@ -250,8 +241,7 @@ function dtReminders_(user, today) {
   if (Config.setting(user.companyId, 'reminders.enabled', 'yes') !== 'yes') return 'off';
   today = dtDay_(today);
   var soon = dtAddDays_(today, dtNum_(Config.setting(user.companyId, 'reminders.payables_days', '3'))), out = { payables: 0, receivables: 0 };
-  var payOn = dtPartOn_(user.companyId, 'bills') || dtPartOn_(user.companyId, 'accounts');   // Drop 22: vendor payment (and MSME) reminders go with supplier bills or with Accounts' expense bills
-  var due = !payOn ? [] : Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
+  var due = Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
     .sort(function (a, b) { return (b.msme_deadline ? 1 : 0) - (a.msme_deadline ? 1 : 0) || new Date(a.due_date) - new Date(b.due_date); });
   var late = [];
   if (today.getDay() === dtNum_(Config.setting(user.companyId, 'reminders.weekday', '1'))) {

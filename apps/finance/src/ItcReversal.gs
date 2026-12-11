@@ -1,20 +1,14 @@
 /**
- * Drop 17.7: input GST taken back where the law says so, and the tax invoice for goods sent to a branch with another GSTIN.
- * - 180 days (CGST rule 37, section 16(2)): a supplier bill or expense bill still unpaid 180 days after its date has the input GST on the
+ * Drop 17.7: input GST taken back where the law says so.
+ * finance: only the 180-day rule on expense bills (no supplier bills, stock losses or transfers between branches here).
+ * - 180 days (CGST rule 37, section 16(2)): an expense bill still unpaid 180 days after its date has the input GST on the
  *   unpaid part reversed (Cr input GST / Dr ledger.itc_held); as it is paid, the credit comes back (Dr input GST / Cr ledger.itc_held). The
  *   nightly step dtItcHoldNightly_ keeps what is held equal to the bill's input GST × the share still unpaid. Each posting is one
  *   fin.itc_reversal row. A bill written off keeps its credit reversed; reverse-charge bills are left alone (the tax was paid by us).
  *   Settings gst.rule37 yes / no. Only credit taken is held back: with gst.itc_2b_only, a bill not matched with GSTR-2B is left alone.
- *   Interest under section 50 is not worked out.
- * - Goods lost, stolen, destroyed, written off or given away (section 17(5)(h)): dtLossItcLines_ gives the journal lines that take back
- *   the input GST on their value at the item's rate (Cr input GST / Dr ledger.stock_writeoff), called from stock adjustments (Stores.gs)
- *   and goods short on a transfer. Only reasons in gst.loss_reasons, only items bought on a bill with GST, not items whose category's
- *   credit is blocked. Which heads: those of the item's last supplier bill (IGST, or CGST and SGST). Setting gst.reverse_on_loss yes / no.
+ *   Interest under section 50(3) is worked out by dtGst37Interest_ (below) for the GSTR-3B set-off; nothing is posted here.
  * - Reversal and reclaim tax lines carry direction 'reversal' / 'reclaim' and, as party_gstin, the GSTIN whose credit changes;
- *   dtGstAdjust_ gives them to GSTR-3B (4(B)(1) for losses, 4(B)(2) for 180 days, 4(A)(5) and 4(D)(1) for credit brought back).
- * - A transfer to a branch with another GSTIN is a supply (Schedule I): dtTransferInvoice_ makes purchase.transfer_invoice at the value of
- *   the goods (rule 28: what is declared counts when the receiver can take the whole credit), output GST for the sending GSTIN and input
- *   GST for the receiving one, in one journal. GSTR-1 lists it under B2B; the receiving GSTIN's credit waits for GSTR-2B like any bill.
+ *   dtGstAdjust_ gives them to GSTR-3B (4(B)(2) for 180 days, 4(A)(5) and 4(D)(1) for credit brought back).
  */
 
 /* ---------------------------------------------------------------- shared */
@@ -26,56 +20,6 @@ function dtGstinOfBranch_(user, branchId) {
 }
 var ITC_HEADS_ = [['igst', 'ledger.igst_input'], ['cgst', 'ledger.cgst_input'], ['sgst', 'ledger.sgst_input'], ['cess', 'ledger.cess_input']];
 function dtItcLedger_(user, head) { var k = ITC_HEADS_.filter(function (h) { return h[0] === head; })[0]; return Ledger.setting(user, k[1]); }
-
-/* ---------------------------------------------------------------- goods lost or written off */
-var ITC_LOSS_REASONS_ = 'damaged,expired,lost,theft,write_off,sample,count_correction';
-/** Does this item carry input GST we took? {tc, rate, igst}: from its last posted supplier bill line with GST; null when none. */
-function dtItcOfItem_(user, it, date) {
-  if (!it || !it.id) return null;
-  var cat = it.category_id ? Store.get('mdm.item_category', it.category_id) : null; if (cat && dtBool_(cat.itc_blocked)) return null;
-  var bills = {}; Store.find('purchase.supplier_bill', function (b) { return b.company_id === user.companyId && b.status === 'posted'; }).forEach(function (b) { bills[b.id] = b; });
-  var last = null;
-  Store.find('purchase.bill_line', function (l) { return l.item_id === it.id && bills[l.supplier_bill_id] && dtNum_(l.igst) + dtNum_(l.cgst) + dtNum_(l.sgst) > 0; }).forEach(function (l) {
-    var d = dtDay_(bills[l.supplier_bill_id].vendor_bill_date); if (!last || d > last.d) last = { d: d, l: l };
-  });
-  if (!last) return null;
-  var t = Tax.forItem(it, date || new Date()), tc = t && t.tc ? t.tc : Store.get('mdm.tax_code', last.l.tax_code_id), rate = tc ? dtNum_(tc.gst_rate) : 0;
-  if (!(rate > 0)) return null;
-  return { tc: tc, rate: rate, igst: dtNum_(last.l.igst) > 0 };
-}
-/**
- * losses: [{it, value, reason, branchId, igst?}]. Returns {lines, total, by: [{itemId, tax}]}: Dr ledger.stock_writeoff, Cr input GST with
- * 'reversal' tax lines. Empty when the setting is off or nothing qualifies.
- */
-function dtLossItcLines_(user, losses, date) {
-  var out = { lines: [], total: 0, by: [] };
-  if (Config.setting(user.companyId, 'gst.reverse_on_loss', 'yes') === 'no') return out;
-  var reasons = String(Config.setting(user.companyId, 'gst.loss_reasons', ITC_LOSS_REASONS_)).split(',').map(function (s) { return s.trim(); });
-  var heads = {};
-  (losses || []).forEach(function (x) {
-    var v = Ledger.r2(x.value); if (!(v > 0) || reasons.indexOf(String(x.reason)) < 0) return;
-    // goods short on a taxed transfer: the credit taken was the transfer invoice's, at its rate
-    var g = x.inv ? { tc: Store.get('mdm.tax_code', x.inv.tax_code_id) || {}, rate: dtNum_(x.inv.rate), igst: dtNum_(x.inv.igst) > 0 } : dtItcOfItem_(user, x.it, date); if (!g || !(g.rate > 0)) return;
-    var gstin = dtGstinOfBranch_(user, x.branchId), tax = 0;
-    var useIgst = x.igst === undefined ? g.igst : !!x.igst;   // goods short on a taxed transfer: the heads of its tax invoice
-    var parts = useIgst ? [['igst', g.rate]] : [['cgst', g.rate / 2], ['sgst', g.rate / 2]];
-    parts.forEach(function (pp) {
-      var amt = Ledger.r2(v * pp[1] / 100); if (!amt) return;
-      var k = pp[0] + '|' + g.tc.id + '|' + gstin + '|' + (x.it.hsn_sac || '');
-      var h = heads[k] = heads[k] || { head: pp[0], tc: g.tc, rate: pp[1], gstin: gstin, hsn: String(x.it.hsn_sac || ''), amount: 0, taxable: 0 };
-      h.amount = Ledger.r2(h.amount + amt); h.taxable = Ledger.r2(h.taxable + v); tax = Ledger.r2(tax + amt);
-    });
-    if (tax) out.by.push({ itemId: x.it.id, tax: tax });
-  });
-  Object.keys(heads).forEach(function (k) {
-    var h = heads[k];
-    out.lines.push({ ledger_id: dtItcLedger_(user, h.head), credit: h.amount, line_narration: 'Input GST taken back on goods lost or written off',
-      tax: { tax_code_id: h.tc.id, component: h.head, direction: 'reversal', taxable_value: h.head === 'sgst' ? 0 : h.taxable, rate: h.rate, place_of_supply: h.gstin.slice(0, 2), party_gstin: h.gstin, hsn_sac: h.hsn } });
-    out.total = Ledger.r2(out.total + h.amount);
-  });
-  if (out.total) out.lines.unshift({ ledger_id: Ledger.setting(user, 'ledger.stock_writeoff'), debit: out.total, line_narration: 'Input GST on goods lost or written off (section 17(5)(h))' });
-  return out;
-}
 
 /* ---------------------------------------------------------------- 180 days unpaid */
 /** The input GST of the journal behind a payable open item, by head; null for reverse charge or none. */
@@ -108,7 +52,7 @@ function dtItcHoldNightly_(user, today) {
   var now = dtDay_(today), limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 180), held = {}, done = 0, rev = 0, back = 0;
   Store.find('fin.itc_reversal', function (r) { return r.company_id === user.companyId && r.status === 'posted'; }).forEach(function (r) { held[r.open_item_id] = true; });
   var ois = Store.find('fin.open_item', function (o) {
-    if (o.company_id !== user.companyId || o.side !== 'payable' || o.kind !== 'bill' || o.currency_code) return false;
+    if (o.company_id !== user.companyId || o.side !== 'payable' || o.kind !== 'bill') return false;
     var old = dtDay_(o.document_date) <= limit; return (old && dtNum_(o.balance) > 0.005 && o.status !== 'written_off') || held[o.id];
   });
   if (!ois.length) return 0;
@@ -183,61 +127,4 @@ function dtGstAdjust_(user, cx, period) {
     o.list.push({ kind: t.direction === 'reclaim' ? 'reclaim' : e.source_table === 'fin.itc_reversal' ? 'rule37' : 'loss', head: t.component, amount: Ledger.r2(sign * amt), date: dtYmd_(e.posting_date), what: l.line_narration || e.narration || '', no: e.voucher_no });
   });
   return o;
-}
-
-/* ---------------------------------------------------------------- goods to a branch with another GSTIN */
-/**
- * Inside the transfer's save: lines [{it, value}] already moved. Makes the tax invoice and its journal. Returns the invoice row.
- * Throws when an item's GST rate is not set or not checked by Accounts.
- */
-function dtTransferInvoice_(tx, user, t, fb, tb, lines, date) {
-  var fromG = String(fb.gstin), toG = String(tb.gstin), intra = fromG.slice(0, 2) === toG.slice(0, 2), errs = [], out = [], tot = { taxable: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 };
-  lines.forEach(function (x, i) {
-    var tr = Tax.forItem(x.it, date); if (!tr || tr.error) { errs.push({ field: 'line' + i, message: (tr && tr.error) || x.it.name + ': no GST rate' }); return; }
-    var rate = dtNum_(tr.tc.gst_rate), v = Ledger.r2(x.value), l = { item_id: x.it.id, item: x.it.name, hsn: String(x.it.hsn_sac || ''), qty: x.q, uom: x.it.base_uom || '', taxable: v, rate: rate, tax_code_id: tr.tc.id, igst: 0, cgst: 0, sgst: 0 };
-    if (intra) { l.cgst = Ledger.r2(v * rate / 200); l.sgst = Ledger.r2(v * rate / 200); } else l.igst = Ledger.r2(v * rate / 100);
-    ['taxable', 'igst', 'cgst', 'sgst'].forEach(function (k) { tot[k] = Ledger.r2(tot[k] + l[k]); }); out.push(l);
-  });
-  if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var taxT = Ledger.r2(tot.igst + tot.cgst + tot.sgst);
-  var inv = tx.insert('purchase.transfer_invoice', { stock_transfer_id: t.id, invoice_no: Numbers.next(tx, user, 'transfer_invoice', date), invoice_date: date, from_branch_id: fb.id, to_branch_id: tb.id, from_gstin: fromG, to_gstin: toG,
-    place_of_supply: toG.slice(0, 2), taxable_value: tot.taxable, igst: tot.igst, cgst: tot.cgst, sgst: tot.sgst, cess: 0, tax_total: taxT, total_value: Ledger.r2(tot.taxable + taxT), lines: JSON.stringify(out), status: 'issued', branch_id: fb.id });
-  var jl = [];
-  out.forEach(function (l) {
-    [['igst', l.rate], ['cgst', l.rate / 2], ['sgst', l.rate / 2]].forEach(function (c) {
-      if (!l[c[0]]) return;
-      jl.push({ ledger_id: Ledger.setting(user, 'ledger.' + c[0] + '_input'), debit: l[c[0]], line_narration: l.item, tax: { tax_code_id: l.tax_code_id, component: c[0], direction: 'input', taxable_value: c[0] === 'sgst' ? 0 : l.taxable, rate: c[1], place_of_supply: toG.slice(0, 2), party_gstin: fromG, hsn_sac: l.hsn } });
-      jl.push({ ledger_id: Ledger.setting(user, 'ledger.' + c[0] + '_output'), credit: l[c[0]], line_narration: l.item, tax: { tax_code_id: l.tax_code_id, component: c[0], direction: 'output', taxable_value: c[0] === 'sgst' ? 0 : l.taxable, rate: c[1], place_of_supply: toG.slice(0, 2), party_gstin: toG, hsn_sac: l.hsn } });
-    });
-  });
-  if (jl.length) {
-    var je = Ledger.post(tx, user, { voucherType: 'journal', date: date, sourceTable: 'purchase.transfer_invoice', sourceId: inv.id, module: 'C2', narration: 'GST on goods sent to ' + (tb.name || 'branch') + ' (' + toG + '), ' + t.transfer_no, lines: jl });
-    tx.update('purchase.transfer_invoice', inv.id, { journal_entry_id: je.id });
-  }
-  tx.log('purchase.transfer_invoice', inv.id, 'insert', inv.invoice_no + ' for ' + t.transfer_no + ' · ' + fromG + ' → ' + toG + ' · GST ₹' + taxT.toFixed(2));
-  return inv;
-}
-/** A transfer cancelled while on the way: its tax invoice is cancelled and its journal turned round. */
-function dtTransferInvoiceCancel_(tx, user, t) {
-  if (!Config.has('purchase.transfer_invoice')) return;
-  Store.find('purchase.transfer_invoice', function (x) { return x.stock_transfer_id === t.id && x.status === 'issued'; }).forEach(function (inv) {
-    if (inv.journal_entry_id) {
-      var e = Store.get('fin.journal_entry', inv.journal_entry_id), lines = Store.find('fin.journal_line', function (l) { return l.journal_entry_id === e.id; }), tl = {};
-      Store.find('fin.journal_tax_line', function (x) { return lines.some(function (l) { return l.id === x.journal_line_id; }); }).forEach(function (x) { tl[x.journal_line_id] = x; });
-      var je = Ledger.post(tx, user, { voucherType: 'journal', date: dtDay_(), sourceTable: 'purchase.transfer_invoice.cancel', sourceId: inv.id, module: 'C2', narration: 'Cancelled: GST on goods sent, ' + t.transfer_no,
-        lines: lines.map(function (l) { var x = tl[l.id], o = { ledger_id: l.ledger_id, debit: dtNum_(l.credit), credit: dtNum_(l.debit), line_narration: l.line_narration || '' };
-          if (x) o.tax = { tax_code_id: x.tax_code_id, component: x.component, direction: x.direction, taxable_value: -dtNum_(x.taxable_value), rate: x.rate, place_of_supply: x.place_of_supply, party_gstin: x.party_gstin, hsn_sac: x.hsn_sac }; return o; }) });
-    }
-    tx.update('purchase.transfer_invoice', inv.id, { status: 'cancelled' });
-    tx.log('purchase.transfer_invoice', inv.id, 'cancel', t.transfer_no);
-  });
-}
-/** For the transfer screen and the printed challan: the tax invoice, if any. */
-function dtTransferInvoiceOf_(t) {
-  if (!Config.has('purchase.transfer_invoice')) return null;
-  var inv = Store.find('purchase.transfer_invoice', function (x) { return x.stock_transfer_id === t.id; }).sort(function (a, b) { return a.status === 'issued' ? -1 : 1; })[0];
-  if (!inv) return null;
-  return { no: inv.invoice_no, date: dtYmd_(inv.invoice_date), status: inv.status, fromGstin: inv.from_gstin, toGstin: inv.to_gstin, pos: inv.place_of_supply, taxable: dtNum_(inv.taxable_value),
-    igst: dtNum_(inv.igst), cgst: dtNum_(inv.cgst), sgst: dtNum_(inv.sgst), tax: dtNum_(inv.tax_total), total: dtNum_(inv.total_value), lines: dtPayJson_(inv.lines, []),
-    irn: inv.irn || '', ackNo: inv.ack_no || '', ackDate: inv.ack_date ? dtYmd_(inv.ack_date) : '', qr: inv.signed_qr || '' };   // Drop 17.11
 }

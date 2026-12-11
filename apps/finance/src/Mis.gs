@@ -1,6 +1,6 @@
 /**
  * Drop 12.1: reporting tables (module C10). rpt.monthly_fact keeps one figure per company, month, measure and what it is split by
- * (customer, vendor, item, category, ledger, department), worked out from the records; nothing is entered there. The figures of this
+ * (customer, vendor, item, category, ledger), worked out from the records; nothing is entered there. The figures of this
  * month and the last are worked out again every night (job reporting) and any month again on request, so a report reads a few rows
  * instead of every bill. rpt.saved_view keeps a person's own views, shared when they wish.
  * Each measure needs the right that shows the records behind it (MIS_MEASURES_), so nobody sees more here than on the screens.
@@ -13,12 +13,10 @@ var MIS_ACTIONS = {
   'mis.viewDrop': { p: 'rpt.saved_view.create', fn: function (p, u) { return apiMisViewDrop_(p, u); } }
 };
 /** measure: [right, splits, closing (a figure at the end of the month, not a sum), better: 1 up, -1 down, 0 neither, count]. */
-var MIS_MEASURES_ = {
-  sales: ['sales.invoice.view', ['customer', 'item', 'category'], false, 1], orders: ['sales.sales_order.view', ['customer', 'item'], false, 1], margin: ['fin.statement.view', ['item', 'category'], false, 1],
-  purchases: ['purchase.supplier_bill.view', ['vendor', 'item', 'category'], false, 0], received: ['fin.receipt.view', ['customer'], false, 1], paid: ['fin.payment.view', ['vendor'], false, 0],
+var MIS_MEASURES_ = {   // finance: the measures of this app's records (no orders, purchases on supplier bills, stock, margin, headcount or payroll)
+  sales: ['sales.invoice.view', ['customer', 'item', 'category'], false, 1], purchases: ['fin.voucher.view', ['vendor'], false, 0], received: ['fin.receipt.view', ['customer'], false, 1], paid: ['fin.payment.view', ['vendor'], false, 0],
   income: ['fin.statement.view', ['ledger'], false, 1], expense: ['fin.statement.view', ['ledger'], false, -1], profit: ['fin.statement.view', [], false, 1],
-  receivable: ['fin.receipt.view', ['customer'], true, -1], overdue: ['fin.receipt.view', ['customer'], true, -1], payable: ['fin.payment.view', ['vendor'], true, 0],
-  stock: ['purchase.stock_balance.report', ['item', 'category'], true, 0], headcount: ['mdm.employee.view_sensitive', ['department'], true, 0, true], payroll: ['hr.payroll_run.view', [], false, 0]
+  receivable: ['fin.receipt.view', ['customer'], true, -1], overdue: ['fin.receipt.view', ['customer'], true, -1], payable: ['fin.payment.view', ['vendor'], true, 0]
 };
 
 /* ---------------------------------------------------------------- working a month out */
@@ -32,16 +30,11 @@ function dtMisMonth_(user, period) {
   var put = function (m, split, key, name, v, q) { if (!v && !q) return; var k = m + '|' + split + '|' + key, o = out[k] = out[k] || { name: name, value: 0, qty: 0 }; o.value = Ledger.r2(o.value + v); o.qty = dtR4_(o.qty + (q || 0)); };
   var goods = function (m, itemId, v, q) { var i = items[itemId]; if (!i) return; put(m, 'item', i.id, i.name, v, q); put(m, 'category', i.item_category_id || '', cats[i.item_category_id] || '', v, q); };
   var party = function (m, split, id, v) { put(m, split, id, dtParty_(id).name || '', v); };
-  var inv = {}, sold = {};
+  var inv = {};
   Store.find('sales.invoice', function (x) { return x.company_id === user.companyId && x.status === 'issued' && inM(x.invoice_date); }).forEach(function (x) { inv[x.id] = x; put('sales', '', '', '', dtNum_(x.taxable_value)); party('sales', 'customer', x.customer_party_id, dtNum_(x.taxable_value)); });
-  Store.find('sales.invoice_line', function (l) { return inv[l.invoice_id]; }).forEach(function (l) { goods('sales', l.item_id, dtNum_(l.taxable_value), dtNum_(l.qty) * dtLineF_(l)); sold[l.item_id] = (sold[l.item_id] || 0) + dtNum_(l.taxable_value); });
+  Store.find('sales.invoice_line', function (l) { return inv[l.invoice_id]; }).forEach(function (l) { goods('sales', l.item_id, dtNum_(l.taxable_value), dtNum_(l.qty) * dtLineF_(l)); });
   Store.find('sales.credit_note', function (x) { return x.company_id === user.companyId && x.status === 'posted' && inM(x.credit_date); }).forEach(function (x) { put('sales', '', '', '', -dtNum_(x.taxable_value)); party('sales', 'customer', x.customer_party_id, -dtNum_(x.taxable_value)); Store.find('sales.credit_note_line', function (l) { return l.credit_note_id === x.id; }).forEach(function (l) { goods('sales', l.item_id, -dtNum_(l.taxable_value), 0); }); });
-  var cost = {}; Store.find('purchase.stock_ledger', function (m) { return (m.movement_type === 'dispatch' || m.movement_type === 'sales_return') && inM(m.movement_date); }).forEach(function (m) { cost[m.item_id] = (cost[m.item_id] || 0) - dtNum_(m.value); });
-  var mk = {}; Object.keys(sold).concat(Object.keys(cost)).forEach(function (k) { mk[k] = true; }); Object.keys(mk).forEach(function (k) { var v = Ledger.r2((sold[k] || 0) - (cost[k] || 0)); put('margin', '', '', '', v); goods('margin', k, v); });
-  var so = {}; Store.find('sales.sales_order', function (x) { return x.company_id === user.companyId && ['draft', 'cancelled'].indexOf(x.status) < 0 && inM(x.order_date); }).forEach(function (x) { so[x.id] = x; put('orders', '', '', '', dtNum_(x.taxable_value)); party('orders', 'customer', x.customer_party_id, dtNum_(x.taxable_value)); });
-  Store.find('sales.so_line', function (l) { return so[l.sales_order_id]; }).forEach(function (l) { put('orders', 'item', l.item_id, (items[l.item_id] || {}).name || '', Ledger.r2(dtNum_(l.qty) * dtNum_(l.net_rate)), dtNum_(l.qty) * dtLineF_(l)); });
-  var pb = {}; Store.find('purchase.supplier_bill', function (x) { return x.company_id === user.companyId && x.status === 'posted' && inM(x.vendor_bill_date); }).forEach(function (x) { pb[x.id] = x; put('purchases', '', '', '', dtNum_(x.taxable_value)); party('purchases', 'vendor', x.vendor_party_id, dtNum_(x.taxable_value)); });
-  Store.find('purchase.bill_line', function (l) { return pb[l.supplier_bill_id]; }).forEach(function (l) { goods('purchases', l.item_id, dtNum_(l.taxable_value), dtNum_(l.qty)); });
+  Store.find('fin.voucher', function (x) { return x.company_id === user.companyId && x.kind === 'expense_bill' && x.status === 'posted' && inM(x.vendor_bill_date || x.voucher_date); }).forEach(function (x) { put('purchases', '', '', '', dtNum_(x.taxable_value)); if (x.party_id) party('purchases', 'vendor', x.party_id, dtNum_(x.taxable_value)); });   // finance: expense bills
   Store.find('fin.receipt', function (x) { return x.company_id === user.companyId && x.status === 'posted' && inM(x.receipt_date); }).forEach(function (x) { put('received', '', '', '', dtNum_(x.amount)); if (x.party_id) party('received', 'customer', x.party_id, dtNum_(x.amount)); });
   Store.find('fin.payment', function (x) { return x.company_id === user.companyId && x.status === 'posted' && inM(x.payment_date); }).forEach(function (x) { put('paid', '', '', '', dtNum_(x.amount)); party('paid', 'vendor', x.party_id, dtNum_(x.amount)); });
   var L = dtFsLedgers_(user).led, je = {}; Store.find('fin.journal_entry', function (e) { return inM(e.posting_date) && e.voucher_type !== 'opening' && e.voucher_type !== 'closing'; }).forEach(function (e) { je[e.id] = true; });
@@ -50,11 +43,6 @@ function dtMisMonth_(user, period) {
   });
   dtFsOpenItems_(user, 'receivable', asOn).forEach(function (x) { put('receivable', '', '', '', x.balance); party('receivable', 'customer', x.party, x.balance); if (x.late > 0) { put('overdue', '', '', '', x.balance); party('overdue', 'customer', x.party, x.balance); } });
   dtFsOpenItems_(user, 'payable', asOn).forEach(function (x) { put('payable', '', '', '', x.balance); party('payable', 'vendor', x.party, x.balance); });
-  var h = {}; Store.find('purchase.stock_ledger', function (m) { return dtDay_(m.movement_date) < end; }).forEach(function (m) { var o = h[m.item_id] = h[m.item_id] || { q: 0, v: 0 }; o.q += dtNum_(m.qty_in) - dtNum_(m.qty_out); o.v += dtNum_(m.value); });
-  Object.keys(h).forEach(function (k) { var v = Ledger.r2(h[k].v); if (!items[k] || (Math.abs(v) < 0.005 && Math.abs(h[k].q) < 1e-6)) return; put('stock', '', '', '', v); goods('stock', k, v, h[k].q); });
-  var dn = {}; Store.all('mdm.department').forEach(function (d) { dn[d.code] = d.name; });
-  Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.join_date && dtDay_(e.join_date) <= R.to && !(e.exit_date && dtDay_(e.exit_date) <= R.to && ['exited', 'transferred'].indexOf(e.status) >= 0); }).forEach(function (e) { var d = dtEmpDept_(e).dept; put('headcount', '', '', '', 1); put('headcount', 'department', d, dn[d] || '', 1); });
-  Store.find('hr.payroll_run', function (x) { return x.company_id === user.companyId && String(x.period) === period && ['posted', 'paid'].indexOf(x.status) >= 0; }).forEach(function (x) { put('payroll', '', '', '', dtNum_(x.gross_total) + dtNum_(x.employer_total)); });
   if (!out['sales||']) out['sales||'] = { name: '', value: 0, qty: 0 };   // marks a month with nothing in it as worked out
   return out;
 }

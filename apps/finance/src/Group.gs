@@ -5,8 +5,7 @@
  *  - companies.list: the companies in this DigiTrans, which ones the person can work in, and the form's lookups.
  *  - companies.add (mdm.company.create: the two Super admins): a new company set up like the one you are in. Its chart of
  *    accounts, settings, number formats (numbers from 1), approval rules, reasons, payment terms, item categories and their
- *    details, HR set-up (work rules, shifts, leave types, salary components, statutory rates, joining checklist, message
- *    templates) and module switches are copied (CLONE_TABLES_); a head office branch and a main store are made; its own
+ *    details, designations, asset classes and blocks and module switches are copied (CLONE_TABLES_); a head office branch is made; its own
  *    documents folder (documents › <name>); the Super admins of this company get the Super admin role there; a group entity
  *    can be linked (company_ref_id). Nothing else is copied: no parties, items, stock, books or people.
  *  - dtGroupTopUp_ (setupAll): set-up rows added to the first company by later upgrades (settings, number series, ledgers,
@@ -14,14 +13,13 @@
  */
 var GROUP_ACTIONS = {
   'companies.list': { fn: function (p, u) { return apiCompaniesList_(p, u); } },
-  'companies.add': { p: 'mdm.company.create', fn: function (p, u) { return apiCompanyAdd_(p, u); } },
-  'group.report': { p: 'mdm.group.view', fn: function (p, u) { return apiGroupReport_(p, u); } }
+  'companies.add': { p: 'mdm.company.create', fn: function (p, u) { return apiCompanyAdd_(p, u); } }
 };
 
-/** The set-up tables a new company copies from the company it is added from, in an order that keeps references valid. */
+/** The set-up tables a new company copies from the company it is added from, in an order that keeps references valid.
+ *  finance: only this app's tables (no stock places, item details, decision rights or HR set-up here). */
 var CLONE_TABLES_ = ['mdm.fiscal_year', 'mdm.company_profile', 'mdm.ledger_group', 'mdm.ledger', 'mdm.it_block', 'mdm.asset_class', 'mdm.bank_account', 'mdm.payment_term', 'mdm.price_list',
-  'mdm.item_category', 'mdm.attribute_def', 'mdm.reason_code', 'mdm.authority_rule', 'mdm.decision_right', 'mdm.designation', 'mdm.work_rule', 'mdm.shift',
-  'mdm.leave_type', 'mdm.salary_component', 'mdm.statutory_rate', 'mdm.onboarding_item', 'mdm.message_template', 'wf.alert_rule', 'cfg.archive_policy',
+  'mdm.item_category', 'mdm.reason_code', 'mdm.authority_rule', 'mdm.designation', 'wf.alert_rule', 'cfg.archive_policy',
   'cfg.module_switch', 'cfg.settings', 'mdm.number_series'];
 var STD_COLS_ = ['id', 'company_id', 'branch_id', 'version', 'created_by', 'created_at', 'updated_by', 'updated_at', 'deleted_at', 'tx_id'];
 var UUID_RX_ = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -67,7 +65,6 @@ function apiCompanyAdd_(p, user) {
   var from = Store.get('mdm.company', user.companyId), fromId = from.id;
   // what is copied, read under the company you are in
   var src = {}; CLONE_TABLES_.forEach(function (t) { src[t] = Store.find(t, function (r) { return r.company_id === fromId && dtCloneKeep_(t, r); }); });
-  var store = Store.get('mdm.location', dtDefaultLoc_(user)) || {};
   var supers = dtUsersInRole_('CLIENT_SUPER').map(function (u) { return u.id; });
   if (user.roles.indexOf('CLIENT_SUPER') >= 0 && supers.indexOf(user.id) < 0) supers.push(user.id);
   var superRole = Store.find('mdm.role', function (r) { return r.code === 'CLIENT_SUPER'; })[0];
@@ -104,8 +101,6 @@ function apiCompanyAdd_(p, user) {
         });
       });
       later.forEach(function (x) { tx.update(x[0], x[1], x[2]); });
-      if (store.id) tx.insert('mdm.location', { company_id: coId, branch_id: brId, name: store.name || 'Main store', location_type: store.location_type, code: store.code || '',
-        holds_stock: true, allow_negative: false, storage_class: store.storage_class || '', status: 'active' });
       if (superRole) supers.forEach(function (uid) { tx.insert('mdm.user_role', { company_id: coId, branch_id: '', user_id: uid, role_id: superRole.id, valid_from: new Date() }); });
       Store.scope(fromId);
       if (ent) tx.update('mdm.group_entity', ent.id, { company_ref_id: coId });
@@ -156,7 +151,7 @@ function dtGroupTopUp_() {
   var cs = Store.acrossCompanies(function () { return Store.all('mdm.company'); }); if (cs.length < 2) return [];
   var first = cs[0], log = [];
   var keys = { 'cfg.settings': function (r) { return r.key; }, 'mdm.ledger': function (r) { return r.code; }, 'mdm.reason_code': function (r) { return r.kind + '|' + r.code; },
-    'cfg.module_switch': function (r) { return r.module_code; }, 'mdm.message_template': function (r) { return r.code; }, 'mdm.number_series': null };
+    'cfg.module_switch': function (r) { return r.module_code; }, 'mdm.number_series': null };
   var fyName = {}; Store.acrossCompanies(function () { return Store.all('mdm.fiscal_year'); }).forEach(function (y) { fyName[y.id] = y.name; });
   cs.slice(1).forEach(function (c) {
     Store.scope(first.id);
@@ -178,7 +173,6 @@ function dtGroupTopUp_() {
         ledgerHere[l.code] = n.id; added++;
       });
       src['mdm.reason_code'].forEach(function (r) { if (have['mdm.reason_code'][r.kind + '|' + r.code]) return; tx.insert('mdm.reason_code', { company_id: c.id, kind: r.kind, code: r.code, label: r.label, active: r.active }); added++; });
-      src['mdm.message_template'].forEach(function (r) { if (have['mdm.message_template'][r.code]) return; tx.insert('mdm.message_template', { company_id: c.id, code: r.code, name: r.name, audience: r.audience, body: r.body, status: r.status }); added++; });
       src['cfg.module_switch'].forEach(function (r) { if (have['cfg.module_switch'][r.module_code]) return; tx.insert('cfg.module_switch', { company_id: c.id, module_code: r.module_code, is_on: r.is_on, changed_by: sys.id, changed_at: new Date(), reason: 'Added by an upgrade' }); added++; });
       src['cfg.settings'].forEach(function (r) {
         if (have['cfg.settings'][r.key] || String(r.key).indexOf('brand.') === 0) return;
@@ -196,52 +190,3 @@ function dtGroupTopUp_() {
   return log;
 }
 
-/* ---------------------------------------------------------------- Drop 8.6.4: the group report */
-/**
- * group.report: every company in this DigiTrans side by side, read across the group (owner and GM: mdm.group.view).
- * Sales, purchases and payroll cost for the period (from–to, default the financial year to date); stock value, amounts to receive
- * and pay, and people as of today. Each figure also says how much of it is with group companies here (parties linked on Group
- * companies, Drop 8.6.3); the group total takes that out, and leaves out the amounts staff transfers left due between companies.
- */
-function apiGroupReport_(p, user) {
-  var fy = Ledger.year(user, new Date()), from = p.from ? dtYmd_(p.from) : dtYmd_(fy.start_date), to = p.to ? dtYmd_(p.to) : dtYmd_(new Date());
-  if (from > to) throw new DtError('invalid', 'invalid', [{ field: 'from', message: 'The start is after the end' }]);
-  var r2 = Ledger.r2, inP = function (d) { var y = d ? dtYmd_(d) : ''; return y && y >= from && y <= to; };
-  var mine = Auth.companies(Store.get('mdm.user', user.id) || {}).map(function (c) { return c.id; });
-  var rows = Store.all('mdm.company').filter(function (c) { return !c.deleted_at; }).map(function (c) {
-    return Store.acrossCompanies(function () {
-      var co = c.id, own = function (r) { return r.company_id === co && !r.deleted_at; };
-      var links = typeof dtIcLinks_ === 'function' ? dtIcLinks_(co) : {}, icParty = {};
-      Object.keys(links).forEach(function (k) { if (links[k].partyId) icParty[links[k].partyId] = true; });
-      var f = { sales: 0, icSales: 0, purchases: 0, icPurchases: 0, stock: 0, receivables: 0, icReceivables: 0, payables: 0, icPayables: 0, headcount: 0, payroll: 0, dueFrom: 0, dueTo: 0 };
-      Store.find('sales.invoice', function (x) { return own(x) && x.status !== 'cancelled' && x.status !== 'draft' && inP(x.invoice_date); }).forEach(function (x) { var v = dtNum_(x.taxable_value); f.sales += v; if (icParty[x.customer_party_id]) f.icSales += v; });
-      Store.find('sales.credit_note', function (x) { return own(x) && x.status === 'posted' && inP(x.credit_date); }).forEach(function (x) { var v = dtNum_(x.taxable_value); f.sales -= v; if (icParty[x.customer_party_id]) f.icSales -= v; });
-      Store.find('purchase.supplier_bill', function (x) { return own(x) && x.status === 'posted' && inP(x.vendor_bill_date); }).forEach(function (x) { var v = dtNum_(x.taxable_value); f.purchases += v; if (icParty[x.vendor_party_id]) f.icPurchases += v; });
-      Store.find('purchase.debit_note', function (x) { return own(x) && x.status === 'posted' && inP(x.debit_date); }).forEach(function (x) { var v = dtNum_(x.taxable_value); f.purchases -= v; if (icParty[x.vendor_party_id]) f.icPurchases -= v; });
-      Store.find('purchase.stock_balance', own).forEach(function (x) { f.stock += dtNum_(x.value); });
-      Store.find('fin.open_item', function (x) { return own(x) && x.status !== 'cancelled'; }).forEach(function (x) {
-        var v = dtNum_(x.balance);
-        if (x.side === 'receivable') { f.receivables += v; if (icParty[x.party_id]) f.icReceivables += v; }
-        else if (x.side === 'payable') { f.payables += v; if (icParty[x.party_id]) f.icPayables += v; }
-      });
-      f.headcount = Store.find('mdm.employee', function (e) { return own(e) && e.status !== 'exited'; }).length;
-      Store.find('hr.payroll_run', function (x) { return own(x) && ['posted', 'paid'].indexOf(x.status) >= 0 && String(x.period || '') >= from.slice(0, 7) && String(x.period || '') <= to.slice(0, 7); })
-        .forEach(function (x) { f.payroll += dtNum_(x.gross_total) + dtNum_(x.employer_total); });
-      var bal = function (key) {
-        var id = Config.setting(co, key, ''); if (!id) return 0;
-        return Store.find('fin.journal_line', function (l) { return l.ledger_id === id && !l.deleted_at; }).reduce(function (s, l) { return s + dtNum_(l.debit) - dtNum_(l.credit); }, 0);
-      };
-      f.dueFrom = r2(bal('ledger.group_receivable')); f.dueTo = r2(-bal('ledger.group_payable'));
-      Object.keys(f).forEach(function (k) { if (k !== 'headcount') f[k] = r2(f[k]); });
-      var cashIds = {}; Store.find('mdm.bank_account', own).forEach(function (b) { if (b.ledger_id) cashIds[b.ledger_id] = true; });   // Drop 19.18
-      f.cash = r2(Store.find('fin.journal_line', function (l) { return cashIds[l.ledger_id] && !l.deleted_at; }).reduce(function (s, l) { return s + dtNum_(l.debit) - dtNum_(l.credit); }, 0));
-      return { id: co, name: dtCoName_(c), current: co === user.companyId, canOpen: mine.indexOf(co) >= 0, f: f };
-    });
-  });
-  rows.forEach(function (x) { try { x.f.profit = r2(dtConsIn_(x.id, function (u) { return apiFsGet_({ from: from, to: to }, u).pl.cur.profit; })); } catch (e) { x.f.profit = 0; x.f.profitMissing = true; } });   // Drop 19.18: each company's own profit and loss
-  var sum = function (k) { return r2(rows.reduce(function (s, x) { return s + x.f[k]; }, 0)); };
-  var total = { sales: r2(sum('sales') - sum('icSales')), purchases: r2(sum('purchases') - sum('icPurchases')), stock: sum('stock'),
-    receivables: r2(sum('receivables') - sum('icReceivables')), payables: r2(sum('payables') - sum('icPayables')), headcount: sum('headcount'), payroll: sum('payroll'), profit: sum('profit'), cash: sum('cash'),
-    takenOut: { sales: sum('icSales'), purchases: sum('icPurchases'), receivables: sum('icReceivables'), payables: sum('icPayables'), dueFrom: sum('dueFrom'), dueTo: sum('dueTo') } };
-  return { from: from, to: to, rows: rows, total: total, mismatch: Math.abs(total.takenOut.sales - total.takenOut.purchases) > 0.5 };
-}
