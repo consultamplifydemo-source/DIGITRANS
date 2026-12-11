@@ -132,12 +132,18 @@ function apiBudHome_(p, user) {
   dtBudNeed_(user); var scope = dtBudScope_(user); if (!dtBudSees_(user)) throw new DtError('no_access', 'msg.no_access');
   var L = dtBudLedgers_(user), names = dtNames_(), cc = {}; dtCcAll_(user).forEach(function (c) { cc[c.id] = c.name; });
   var can = { edit: user.can('fin.budget.create') || user.can('fin.budget.edit'), approve: user.can('fin.budget.approve'), allow: user.can('fin.budget_exception.approve'), cc: user.can('mdm.cost_centre.create') || user.can('mdm.cost_centre.edit'), all: scope.all };
-  return { years: dtBudYears_(user), year: p.year || dtBudNow_(user), now: dtBudNow_(user), month: dtDay_().getFullYear() + '-' + ('0' + (dtDay_().getMonth() + 1)).slice(-2), can: can,
+  var res = { years: dtBudYears_(user), year: p.year || dtBudNow_(user), now: dtBudNow_(user), month: dtDay_().getFullYear() + '-' + ('0' + (dtDay_().getMonth() + 1)).slice(-2), can: can,
     centres: dtCcAll_(user).filter(function (c) { return scope.all || scope.ids[c.id]; }).map(function (c) { return { id: c.id, name: c.name, stopped: c.status === 'stopped' }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }),
     ledgers: can.edit ? Object.keys(L).map(function (k) { return L[k]; }).filter(function (l) { return !l.stopped; }).sort(function (a, b) { return a.code.localeCompare(b.code); }) : [],
     budgets: Store.find('fin.budget', function (b) { return b.company_id === user.companyId && b.status !== 'cancelled' && (scope.all ? true : scope.ids[b.cost_centre_id] && (b.status === 'approved' || b.status === 'replaced')); })
       .sort(function (a, b) { return String(b.fiscal_year).localeCompare(String(a.fiscal_year)) || String(a.name).localeCompare(String(b.name)) || dtNum_(b.revision_no) - dtNum_(a.revision_no); }).map(function (b) { return dtBudView_(user, b, L, names, cc); }),
     waiting: can.allow ? Store.find('fin.budget_exception', function (x) { return x.status === 'asked'; }).length : 0 };
+  // Finance app: the screen asks for the first report with the home ({report: true}), so Budget and actual opens in one round trip
+  if (p.report) {
+    var cc0 = p.ccId != null ? String(p.ccId) : (can.all ? '' : (res.centres[0] || {}).id || '');
+    res.reportCc = cc0; res.report = apiBudReport_({ year: res.year, ccId: cc0, upto: p.upto || '' }, user);
+  }
+  return res;
 }
 function apiBudGet_(p, user) {
   dtBudNeed_(user); var b = dtBudRow_(p.id, user); dtBudCan_(user, b.cost_centre_id);

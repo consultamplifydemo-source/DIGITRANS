@@ -5310,7 +5310,7 @@ function budResend(ask) {
   closeModal(); S.budResend(ask ? { budget_ask: true, budget_reason: w } : { budget_ok: true, budget_reason: w });
 }
 
-PAGES.budgets = function () { S.bud = S.bud || { tab: 'actual', cc: null }; call('bud.home', { year: S.bud.year || '' }, function (d) { S.bud.d = d; S.bud.year = d.year; if (S.bud.cc === null || S.bud.cc === undefined) S.bud.cc = d.can.all ? '' : (d.centres[0] || {}).id || ''; if (d.year !== d.now) S.bud.upto = S.bud.upto || ''; budShow(); }); };
+PAGES.budgets = function () { S.bud = S.bud || { tab: 'actual', cc: null }; var first = S.bud.tab === 'actual'; call('bud.home', { year: S.bud.year || '', report: first, ccId: S.bud.cc === null || S.bud.cc === undefined ? null : S.bud.cc, upto: S.bud.upto || '' }, function (d) { S.bud.d = d; S.bud.year = d.year; if (S.bud.cc === null || S.bud.cc === undefined) S.bud.cc = d.reportCc != null ? d.reportCc : d.can.all ? '' : (d.centres[0] || {}).id || ''; if (d.year !== d.now) S.bud.upto = S.bud.upto || ''; if (d.report) { S.bud.r = d.report; drawBud(); } else budShow(); }); };   /* Finance app: the first report comes with the home, one round trip */
 function budShow() {
   var b = S.bud;
   if (b.tab === 'actual') call('bud.report', { year: b.year, ccId: b.cc, upto: b.upto || '' }, function (r) { b.r = r; drawBud(); });
