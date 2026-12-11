@@ -7,7 +7,8 @@
  *  - Integrity check (nightly): every journal balances, every open item matches its allocations, stock quantities and values match
  *    the stock ledger, and the edit log's hash chain is unbroken; the result is written to wf.audit_heartbeat.
  *  - Backup (nightly): a dated copy of every DigiTrans spreadsheet in the backup folder, kept for `backup.keep_days`.
- *  - Reminders: bills to pay in the next days (MSME deadlines first) each morning; overdue customers on the chosen weekday.
+ *  - Reminders: overdue customers on the chosen weekday (`reminders.weekday`); bills to pay are reminded in the Purchase & Stores
+ *    and Finance apps.
  */
 var Jobs = {
   /** Run one step, record how it went; never throws. */

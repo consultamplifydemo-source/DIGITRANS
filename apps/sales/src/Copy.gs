@@ -130,7 +130,7 @@ function apiCopyFinish_(p, user) {
     var files = {}, dd = Config.dd(); need.forEach(function (k) { if (k !== 'config') files[k] = SpreadsheetApp.openById(st.files[k]); });
     var ft = cfg.getSheetByName('files'), t = dtReadTab_(ft), n = t.rows.length; t.rows.forEach(function (r) { var id = st.files[r.schema + '|' + (r.fiscal_year || '')]; if (r.schema === 'cfg') id = st.files.config; if (!id) throw new DtError('invalid', 'A file is missing: ' + r.schema + ' ' + r.fiscal_year); r.spreadsheet_id = id; });
     if (n) ft.getRange(2, 1, n, t.header.length).setValues(t.rows.map(function (r) { return t.header.map(function (h) { return r[h]; }); }));
-    if (st.kind === 'setup') cleared = dtEmpty_(files, cfg, dd, { level: 'masters', noDocs: true, settings: { 'stores.daily_report': 'no' } });
+    if (st.kind === 'setup') cleared = dtEmpty_(files, cfg, dd, { level: 'masters', noDocs: true, settings: {} });
     else cleared = dtCopyRecords_(files, cfg);
     dtSealedOut_(files, cfg, dd);
   }
@@ -140,13 +140,12 @@ function apiCopyFinish_(p, user) {
   dtProps_().setProperty('COPY_' + p.code, '');
   return { code: p.code, kind: st.kind, cleared: cleared, script: script };
 }
-/** A copy with the records: sign-ins of today and pay worked with the sealed salaries stay here; the copy sends no e-mail by itself. */
+/** A copy with the records: sign-ins of today stay here; the copy sends no e-mail by itself. */
 function dtCopyRecords_(files, cfg) {
-  var n = 0, hr = files['hr|'], clear = function (ss, t) { var sh = ss && ss.getSheetByName(t); if (sh && sh.getLastRow() > 1) { sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).clearContent(); n++; } };
+  var n = 0, clear = function (ss, t) { var sh = ss && ss.getSheetByName(t); if (sh && sh.getLastRow() > 1) { sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).clearContent(); n++; } };
   ['session', 'tx_log', 'job_state'].forEach(function (t) { clear(cfg, t); });
-  ['salary_structure', 'payroll_run', 'payslip', 'offer'].forEach(function (t) { clear(hr, t); });
   var patch = function (sh, fn) { if (!sh || sh.getLastRow() < 2) return; var t = dtReadTab_(sh); t.rows.forEach(fn); sh.getRange(2, 1, t.rows.length, t.header.length).setValues(t.rows.map(function (r) { return t.header.map(function (h) { return r[h]; }); })); };
-  patch(cfg.getSheetByName('settings'), function (r) { if (r.key === 'stores.daily_report' || r.key === 'reminders.enabled') r.value = 'no'; });
+  patch(cfg.getSheetByName('settings'), function (r) { if (r.key === 'reminders.enabled') r.value = 'no'; });
   patch(files['mdm|'].getSheetByName('company'), function (r) { r.documents_folder = ''; });
   return n;
 }

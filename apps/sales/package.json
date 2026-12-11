@@ -3,6 +3,6 @@
   "private": true,
   "description": "DigiTrans Sales app",
   "scripts": {
-    "test": "node tests/sim/sales.js && node tests/sim/leftout.js && node tests/sim/agents.js && node tests/sim/loadorder.js && node tests/sim/calls.js"
+    "test": "node tests/sim/sales.js && node tests/sim/install.js && node tests/sim/leftout.js && node tests/sim/agents.js && node tests/sim/loadorder.js && node tests/sim/calls.js"
   }
 }

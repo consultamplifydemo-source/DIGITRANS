@@ -284,14 +284,17 @@ function dtEnsureTriggers_() {
   if (have.indexOf('jobHourly') < 0) ScriptApp.newTrigger('jobHourly').timeBased().everyHours(1).create();
 }
 
-/** Every 15 minutes: finish or report saves that were cut off mid-write. */
+/** Every 15 minutes: finish or report saves that were cut off mid-write; read party documents waiting to be read. */
 function jobDispatcher() {
   var user = Jobs.sysUser(); if (!user) return;
   Jobs.run('recovery', function () { return dtRecoverTx_(user); });
   if (typeof dtDocReadJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('doc_read' + sfx, function () { return dtDocReadJob_(u); }); });   // Drop 17.3
 }
-/** Nightly (1 am): rates and settings dated today take effect; purchase, lab, scoring, job work and cheque follow-ups; reminders;
- *  the integrity check and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */
+/** Nightly (1 am): a new year's files; rates and settings dated today take effect; month-end reversals and recurring entries;
+ *  agreements billed, leads gone quiet, expiring party documents, cheque follow-ups and credit hold, returned goods waiting,
+ *  loyalty points, rent; reminders; the integrity check and the backup; then auto-archiving with the time left. Each step runs
+ *  on its own (Jobs.run). The full system's steps of departments this app leaves out (purchase, quality, stores, HR, payroll,
+ *  bookings, tickets, accounts) are not here. */
 function jobNightly() {
   var started = Date.now(), first = Jobs.sysUser(); if (!first) return;
   // group-wide: cut-off saves and the GST rate book (kept for the whole group)
@@ -317,7 +320,7 @@ function jobNightlyFor_(user, sfx, started) {
   run('integrity', function () { return dtIntegrityCheck_(user); });
   run('archive', function () { return dtArchiveNightly_(user, started); });
 }
-/** Hourly: the day-end stock sheet opens at its time; a count missed by the cut-off is escalated; approvals waiting too long are reminded and escalated. */
+/** Hourly: approvals waiting too long are reminded and escalated. */
 function jobHourly() {
   if (!Jobs.sysUser()) return;
   Jobs.eachCompany(function (user, sfx) {
