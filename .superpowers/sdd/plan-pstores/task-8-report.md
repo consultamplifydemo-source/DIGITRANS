@@ -26,4 +26,9 @@ src 3,955,614 -> built 2,567,828 bytes (Help 280,377; Index.html 713,135; server
 1. No system exists, so the real deploy path (clasp push, deploy, setupAll) is proven only with the stand-in clasp.
 2. deploy.js needs the tools committed to build a commit; it builds HEAD, not the working tree (as in the full system).
 3. CLAUDE.md is hand-written from the task reports; the client-stock billing and QuickBuy review routing decisions still await Amplify.
-4. The classic ui* suites exit 0 on a failed expectation (inherited); the build's ui5 check therefore only catches crashes.
+4. (Withdrawn in fix round 1: the ui suites do exit 1 on a failed expectation.)
+
+## Fix round 1
+- CLAUDE.md: Checks are 12.01 and 12.02 (purchase side); only 11.xx is absent. Deleted the wrong sentence that the classic ui suites exit 0 on a failure. Dropped the "58 server suites" number (`npm test` runs 64 commands in all; the text now says "the server suites").
+- uireports.js already exits 1 through uikit.js `done()`. Proved with a forced `expect('FORCED', false)`: `FAIL FORCED`, `UI FAILED`, exit 1; the file was then restored (git status clean).
+- Concern 4 above corrected (withdrawn).

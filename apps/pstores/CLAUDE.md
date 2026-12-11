@@ -27,7 +27,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   numbers, archive, modules (read-only for the client), edit log, copy and reset (DigiTrans only), Excel import (ten kinds),
   PDF documents, Help in three languages with the glossary.
 - **Reports (tile Reports, with Excel, PDF and CSV):** purchase 10.01–10.30 (10.30 is Input GST by bill, new here), checks
-  12.01, stores 13.01–13.10. 12.02 (related parties) and 11.xx are not here.
+  12.01 and 12.02 (related parties, purchase side), stores 13.01–13.10. Only 11.xx is absent.
 - **Not here:** customers and sales, HR and payroll, EXIM, finance screens (chart, vouchers, books, GST and TDS returns, bank
   reconciliation, fixed assets, budgets, year end), production, industry modules, tasks and messages, group companies and trading.
 
@@ -102,10 +102,10 @@ makes config, data, documents, backup and `<code>_config`, sets `CLIENT_CODE`, a
 
 ## Tests (run in this folder; they use the repo root's `node_modules`)
 - `npm test`: build tests (`tests/build/build.js`, `same.js`, `deploy.js`), the dictionary and cut guards (`pstores.js`,
-  `leftout.js`, `loadorder.js`, `calls.js`, `install.js`, `pageactions.js`), the Help, caption and caps guards, 58 server suites
+  `leftout.js`, `loadorder.js`, `calls.js`, `install.js`, `pageactions.js`), the Help, caption and caps guards, the server suites
   (drop5 … drop1988, `reports.js`), the Excel templates (`imports.js`, `xlsxfile.js`) and the PDF run (`pdfall.js`).
 - `npm run test:ui`: the page suites in Playwright against the simulator (`uipstores.js`, `uipicks.js`, `ui5` … `ui96`, `ui23`,
-  `ui233`, `ui235`, `uireports.js`). The classic `ui*` suites print UI FAILED but exit 0 on a failed expectation; read their output.
+  `ui233`, `ui235`, `uireports.js`).
 - `xlsxfile.js` needs `XLSX_LIB` pointing at an `xlsx@0.18.5` package (the sibling `digitrans-purchase/node_modules/xlsx` has
   it); without it it prints SKIPPED and passes.
 - Root `src/`, `tests/` and `tools/` (other than `tools/apps/`) are the full system's; do not change them from here.
