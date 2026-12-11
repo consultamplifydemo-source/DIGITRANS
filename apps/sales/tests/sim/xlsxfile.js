@@ -91,7 +91,7 @@ box.toasts = []; box.read = null; vm.runInContext('readImport({ name: "w.xlsx", 
 check('pass 5: a file without the column keys in row 2 is turned away before anything is sent', !box.read && box.toasts.some(m => /Row 2/.test(m)), box.toasts);
 // Drop 22 task 8, pass 6: the register's Excel file (the page's own xlsxDownload): cells equal the rows, money and numbers are numbers, dates are dates
 { box.opt = c => ({ part_received: 'Part received', active: 'Active' }[c] || c); box.isoDay = d => typeof d.toISOString === 'function' ? d.toISOString().slice(0, 10) : String(d).slice(0, 10); box.esc = x => String(x); box.ms = n => '[' + n + ']'; box.$ = () => null;
-vm.runInContext([fn('xlsxCell'), fn('xlsxDownload'), fn('exportMenu'), fn('exportMenuGet')].join(String.fromCharCode(10)), box);
+vm.runInContext([fn('regOpt'), fn('xlsxCell'), fn('xlsxDownload'), fn('exportMenu'), fn('exportMenuGet')].join(String.fromCharCode(10)), box);
 const cols = [{ label: 'Order', kind: 'text' }, { label: 'Date', kind: 'date' }, { label: 'Status', kind: 'status' }, { label: 'Received %', kind: 'pct' }, { label: 'Qty', kind: 'num' }, { label: 'Value', kind: 'money' }, { label: 'Note', kind: 'text' }];
 const data = [['PO/2026-27/0001', '2026-11-04', 'part_received', 62.5, 40, 1234567.5, '=SUM(A1)'], ['PO/2026-27/0002', '', 'approved', null, '', 0, 'नमस्ते']];
 box.out = null; vm.runInContext('xlsxDownload("10.01 Orders", COLS, DATA)', Object.assign(box, { COLS: cols, DATA: data }));
