@@ -1,0 +1,92 @@
+# Tables of the Finance app (one schema.table a line). tools/apps/draw_extract.py turns this into extract.json.
+# Platform
+cfg.files
+cfg.archive_policy
+cfg.module
+cfg.profile_module
+cfg.module_switch
+cfg.settings
+cfg.ui_action
+cfg.ui_text
+cfg.session
+cfg.tx_log
+cfg.job_state
+cfg.import_batch
+mdm.company
+mdm.company_profile
+mdm.department
+mdm.branch
+mdm.fiscal_year
+mdm.number_series
+mdm.transaction_type
+mdm.authority_rule
+mdm.reason_code
+mdm.user
+mdm.role
+mdm.permission
+mdm.role_permission
+mdm.user_role
+mdm.user_permission
+mdm.user_module
+mdm.designation
+mdm.group_entity
+# Parties (customers and vendors), items for bill lines, tax
+mdm.party
+mdm.party_address
+mdm.party_contact
+mdm.party_contact_point
+mdm.party_document
+mdm.party_doc_exception
+mdm.party_bank_account
+mdm.party_verification
+mdm.customer
+mdm.vendor
+mdm.credit_group
+mdm.payment_term
+mdm.price_list
+mdm.price_list_item
+mdm.item
+mdm.item_category
+mdm.uom
+mdm.item_uom_conversion
+mdm.tax_code
+mdm.country
+mdm.business_category
+mdm.gst_state
+mdm.hsn_sac
+# The direct bill and its credit notes (module C3, kept only as far as Accounts needs)
+sales.invoice
+sales.invoice_line
+sales.credit_note
+sales.credit_note_line
+# Books
+mdm.ledger_group
+mdm.ledger
+mdm.cost_centre
+mdm.bank_account
+fin.*
+# Workflow
+wf.approval_request
+wf.approval_step
+wf.delegation
+wf.audit_log
+wf.audit_heartbeat
+wf.notification
+wf.alert_rule
+wf.check_record
+wf.check_record_line
+wf.outgoing_document
+# Reporting, assets, licences
+rpt.monthly_fact
+rpt.saved_view
+mdm.it_block
+mdm.asset_class
+mdm.asset
+mdm.licence
+mdm.licence_event
+# Industry modules kept: MKP, LOAN, FUND
+ops.mkp_settlement
+ops.fund
+ops.donation
+ops.collection_note
+ops.policy
