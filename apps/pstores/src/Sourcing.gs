@@ -14,7 +14,7 @@ var SOURCING_ACTIONS = {
   'contracts.get': { p: 'purchase.vendor_contract.view', fn: apiContractGet_ },
   'contracts.save': { p: 'purchase.vendor_contract.create', fn: apiContractSave_ },
   'contracts.activate': { p: 'purchase.vendor_contract.activate', fn: apiContractActivate_ },
-  'contracts.cancel': { p: 'purchase.vendor_contract.cancel', fn: apiContractCancel_ },
+  'contracts.cancel': { p: 'purchase.vendor_contract.activate', fn: apiContractCancel_ },   // pstores: purchase.vendor_contract.cancel is in no dictionary (the full one neither), so whoever may activate a contract may cancel it
   'rfq.list': { p: 'purchase.rfq.view', fn: apiRfqs_ },
   'rfq.get': { p: 'purchase.rfq.view', fn: apiRfqGet_ },
   'rfq.save': { p: 'purchase.rfq.create', fn: apiRfqSave_ },
@@ -22,7 +22,7 @@ var SOURCING_ACTIONS = {
   'rfq.award': { p: 'purchase.rfq.create', fn: apiRfqAward_ },
   'rfq.evaluate': { p: 'purchase.rfq.view', fn: function (p, u) { return apiRfqEvaluate_(p, u); } },
   'rfq.weights': { p: 'purchase.rfq.create', fn: function (p, u) { return apiRfqWeights_(p, u); } },
-  'rfq.cancel': { p: 'purchase.rfq.cancel', fn: apiRfqCancel_ },
+  'rfq.cancel': { p: 'purchase.rfq.create', fn: apiRfqCancel_ },   // pstores: purchase.rfq.cancel is in no dictionary (the full one neither), so whoever makes and issues RFQs may cancel one
   'vendors.list': { p: 'mdm.vendor.view', fn: apiVendors_ },
   'vendors.get': { p: 'mdm.vendor.view', fn: apiVendorGet_ },
   'vendors.status': { fn: apiVendorStatus_ },   // review or activate rights: checked per step
@@ -110,6 +110,7 @@ function apiContractActivate_(p, user) {
 }
 function apiContractCancel_(p, user) {
   var c = Store.get('purchase.vendor_contract', p.id); if (!c) throw new DtError('not_found', 'Not found');
+  if (['draft', 'active'].indexOf(c.status) < 0) throw new DtError('invalid', 'Only a draft or active contract can be cancelled');
   if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
   Tx.run('contract_cancel', user, function (tx) { tx.update('purchase.vendor_contract', c.id, { status: 'cancelled' }, p.version); tx.log('purchase.vendor_contract', c.id, 'cancel', p.reason); });
   return apiContractGet_({ id: c.id }, user);
@@ -169,7 +170,7 @@ function apiRfqGet_(p, user) {
   quotes.forEach(function (q) { q.lowest = q.landed === low; });
   var w19 = dtRfqWeights_(user, x), sc19 = quotes.some(function (q) { return !q.sealed; }) ? dtQuoteScores_(user, quotes.filter(function (q) { return !q.sealed; }).map(function (q) { return Store.get('purchase.supplier_quote', q.id); }), w19) : null; quotes.forEach(function (q) { q.score = sc19 ? sc19[q.id] : null; });   // Drop 19.28
   return { sealedUntil: quotes.some(function (q) { return q.sealed; }) ? dtYmd_(x.reply_by) : '', weights: w19, id: x.id, version: x.version, no: x.rfq_no, status: x.status, issuedOn: x.issued_on, replyBy: x.reply_by, terms: x.terms, awardReason: x.award_reason, awardedAs: x.awarded_as,
-    awardedQuoteId: x.awarded_quote_id, request: r, quotes: quotes, minVendors: dtPSetting_(user, 'purchase.rfq_min_vendors', 3),
+    awardedQuoteId: x.awarded_quote_id, canCancel: user.can('purchase.rfq.create') && ['draft', 'issued', 'evaluation'].indexOf(x.status) >= 0, request: r, quotes: quotes, minVendors: dtPSetting_(user, 'purchase.rfq_min_vendors', 3),
     company: { name: co.trade_name || co.legal_name, addr: [br.address_line1, br.city, br.pin_code].filter(Boolean).join(', '), gstin: br.gstin || '' },
     vendors: invited.map(function (id) { var pt = dtParty_(id), a = dtBillAddr_(id) || {}; return { id: id, name: pt.name, city: a.city || '', email: pt.primary_email || '', phone: pt.primary_phone || '', quoted: quotes.some(function (q) { return q.vendorId === id; }) }; }),
     allVendors: apiVendorList_(user).filter(function (v) { return ['active', 'watch'].indexOf(v.status) >= 0; }),
@@ -279,6 +280,7 @@ function apiRfqAward_(p, user) {
 function apiRfqCancel_(p, user) {
   var x = Store.get('purchase.rfq', p.id); if (!x) throw new DtError('not_found', 'Not found');
   if (x.status === 'awarded') throw new DtError('invalid', 'Already awarded');
+  if (['draft', 'issued', 'evaluation'].indexOf(x.status) < 0) throw new DtError('invalid', 'Only a draft, issued or in-evaluation RFQ can be cancelled');
   Tx.run('rfq_cancel', user, function (tx) { tx.update('purchase.rfq', x.id, { status: 'cancelled' }, p.version); tx.log('purchase.rfq', x.id, 'cancel', p.reason || ''); });
   return apiRfqGet_({ id: x.id }, user);
 }

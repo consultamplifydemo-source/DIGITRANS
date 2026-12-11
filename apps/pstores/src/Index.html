@@ -3042,7 +3042,7 @@ PAGES.rfqView = function () {
           '<td>' + money(q.freight) + '</td><td><b>' + money(q.landed) + '</b></td>' + (x.quotes.some(function (z) { return z.score; }) ? '<td>' + esc(qScore(q.score)) + '<br><span class="muted" style="font-size:var(--fs-xs)">' + esc(qParts(q.score)) + '</span></td>' : '') + '<td>' + (open ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(T('action.award', 'Award')) + ' ' + esc(q.vendor) + '" title="' + esc(T('action.award', 'Award')) + '" onclick="awardRfq(' + qi + ')">' + ms('emoji_events') + '</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div><span class="muted">' + ms('emoji_events', 'font-size:16px') + ' ' + esc(T('action.award', 'Award')) + '</span>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') +
     (open ? '<div class="row wrap">' + x.vendors.filter(function (z) { return !z.quoted; }).map(function (z) { return '<button class="btn ghost" onclick="rfqQuote(\'' + z.id + '\')">' + ms('add') + esc(z.name) + '</button>'; }).join('') + '</div><div id="rfqq"></div>' : '') + '</div>';
-  if (open || x.status === 'draft') html += '<button class="btn ghost noprint" onclick="cancelRfq()">' + ms('cancel') + esc(I('cancel').caption) + '</button>';
+  if (x.canCancel) html += '<button class="btn ghost noprint" onclick="cancelRfq()">' + ms('cancel') + esc(I('cancel').caption) + '</button>';
   $('#app').innerHTML = html + '</main>';
 };
 function saveRfq(issue) {
