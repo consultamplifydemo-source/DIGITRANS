@@ -1,0 +1,76 @@
+{
+ "about": "Flowcharts the HR app keeps (tools/apps/helpcut.js): overview, people, attendance, leave, payroll, recruitment, exit, develop, approvals, setup and mywork, each trimmed to the boxes the app has. drop: Help on features this app has left out, which the rules cannot see.",
+ "flows": [
+  "overview",
+  "people",
+  "attendance",
+  "leave",
+  "payroll",
+  "recruitment",
+  "exit",
+  "develop",
+  "approvals",
+  "setup",
+  "mywork"
+ ],
+ "ifs": {},
+ "drop": {
+  "steps": {
+   "approve": [
+    "Recommend (General Manager)"
+   ],
+   "departments": [
+    "Head approval",
+    "What it may ask for"
+   ],
+   "settings": [
+    "Approval limits"
+   ],
+   "group_entities": [
+    "Trading between them"
+   ],
+   "archive": [
+    "Bring one back"
+   ]
+  },
+  "ifs": {
+   "notices": [
+    "A notice is blinking"
+   ],
+   "approve": [
+    "A request to cancel a purchase order"
+   ],
+   "verify_parties": [
+    "A document is missing",
+    "Something does not match",
+    "Tax checked",
+    "Checking the GST number on the portal"
+   ],
+   "imports": [
+    "Which vendor supplies which item",
+    "Opening stock of an item kept by batch",
+    "A party outside India",
+    "Purchase orders still open when starting"
+   ],
+   "switches": [
+    "What each product shows",
+    "Why you cannot change the parts",
+    "Records of a part that is switched off"
+   ],
+   "registers": [
+    "Excel or PDF"
+   ],
+   "archive": [
+    "Move to archive and Bring back on a record"
+   ],
+   "screens": [
+    "A record shows In the archive"
+   ]
+  },
+  "howto": [],
+  "terms": [
+   "approval_limit"
+  ],
+  "nodes": {}
+ }
+}

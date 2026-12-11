@@ -3,8 +3,10 @@
  */
 function doGet(e) {
   var q = (e && e.parameter) || {};
-  if (q.c || q.x) {   // an invitation link (candidate, outside interviewer): its own small page, no sign-in
-    var t = HtmlService.createTemplateFromFile('Portal'); t.kind = q.c ? 'c' : 'x'; t.token = String(q.c || q.x).replace(/[^A-Za-z0-9_\-=]/g, '');
+  // an invitation link (candidate, outside interviewer): its own small page, no sign-in. A vendor's or a booking's link (?v=, ?vr=, ?book=, ?bs=)
+  // belongs to another DigiTrans app: the same small page says the link is not valid here (HR app, call 10) rather than opening sign-in
+  if (q.c || q.x || q.v || q.vr || q.book || q.bs) {
+    var t = HtmlService.createTemplateFromFile('Portal'); t.kind = q.c ? 'c' : q.x ? 'x' : 'gone'; t.token = String(q.c || q.x || '').replace(/[^A-Za-z0-9_\-=]/g, '');
     return t.evaluate().setTitle('Application').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
   }
   // Drop 19.29: the page has no template tags, so it is served as it is (the template engine went through all 1.6 MB on every open)

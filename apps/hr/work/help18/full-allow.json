@@ -1,0 +1,22 @@
+{
+ "home:tasks": "a Help group chip: Help's own buttons are explained under Using Help",
+ "home:you are working here": "the group-company switch, explained under Group companies and Getting started (Switch company)",
+ "home:open this screen": "Help's own button, explained under Using Help",
+ "home:see it in the workflow": "Help's own button, explained under Using Help",
+ "home:show all steps": "Help's own button, explained under Using Help",
+ "home:open this flowchart": "Help's own button, explained under Using Help",
+ "signin:open this screen": "Help's own button, explained under Using Help",
+ "signin:see it in the workflow": "Help's own button, explained under Using Help",
+ "signin:show all steps": "Help's own button, explained under Using Help",
+ "signin:open this flowchart": "Help's own button, explained under Using Help",
+ "attendance:my leave": "a link to the Leave screen (topic Leave)",
+ "recruitment:messages and letters": "a link to the recruitment set-up screen (topic Recruitment set-up)",
+ "recruitment:scored": "a mark on a candidate who has a scorecard, not an action",
+ "employeeForm:retrieve": "opens a document filed on the employee",
+ "myProfile:retrieve": "opens a document filed on your record",
+ "employeeForm:reject": "the icon of Turn down on a profile change, explained under Profile changes",
+ "noflow:start": "Getting started is about the app itself, not a step of work",
+ "noflow:screens": "about using the app, not a step of work",
+ "noflow:notices": "about using the app, not a step of work",
+ "noflow:help": "about using the app, not a step of work"
+}

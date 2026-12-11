@@ -3,6 +3,8 @@
   "private": true,
   "description": "DigiTrans HR app",
   "scripts": {
-    "test": "node tests/sim/calls.js && node tests/sim/loadorder.js && node tests/sim/hr.js && node tests/sim/leftout.js && node tests/sim/modules.js && node tests/sim/install.js"
+    "test": "node tests/sim/calls.js && node tests/sim/loadorder.js && node tests/sim/hr.js && node tests/sim/leftout.js && node tests/sim/modules.js && node tests/sim/install.js && node tests/sim/pageactions.js && node tests/sim/help.js && node tests/sim/help802.js && node tests/sim/helpaudit.js && node tests/sim/helpfull.js && node tests/sim/helpflow.js && node tests/sim/captions.js && node tests/sim/caps.js && node tests/sim/helpwords.js",
+    "test:ui": "node tests/sim/uihr.js",
+    "test:crawl": "node tests/sim/opencrawl.js hrdata.js --fail && node tests/sim/opencrawl.js hrdata2.js --fail && node tests/sim/gatecrawl.js pass2 hrdata.js && node tests/sim/gatecrawl.js pass2 hrdata2.js && node tests/sim/buttoncrawl.js hrdata.js hrdata2.js && node tests/sim/capscrawl.js hrdata2.js"
   }
 }

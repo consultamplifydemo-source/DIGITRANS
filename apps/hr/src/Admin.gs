@@ -12,9 +12,7 @@ var ADMIN_ACTIONS = {
   'settings.list': { p: 'cfg.settings.edit', fn: apiSettings_ },
   'settings.save': { p: 'cfg.settings.edit', fn: apiSettingSave_ },
   'departments.list': { p: 'mdm.department.rules', fn: apiDepartments_ },
-  'departments.save': { p: 'mdm.department.rules', fn: apiDepartmentSave_ },
-  'limits.list': { p: 'mdm.authority_rule.edit', fn: apiLimits_ },
-  'limits.save': { p: 'mdm.authority_rule.edit', fn: apiLimitSave_ }
+  'departments.save': { p: 'mdm.department.rules', fn: apiDepartmentSave_ }
 };
 
 // ---------------------------------------------------------------- access per user
@@ -210,7 +208,7 @@ function apiSettings_(p, user) {
     return { key: x.key, version: x.version, value: x.value, next: x.next_value || '', from: x.next_effective_from || '', group: sp.group, kind: sp.kind, choices: sp.choices || null, label: sp.label,
       locked: dtBool_(x.locked_by_digitrans) && !user.isDigiTrans, changedBy: by ? names[by] : '', changedAt: by ? x.updated_at : '' };
   }).filter(Boolean).sort(function (a, b) { return a.group.localeCompare(b.group) || a.label.localeCompare(b.label); });
-  return { settings: rows, canLimits: user.can('mdm.authority_rule.edit') };
+  return { settings: rows };
 }
 
 function dtCheckSetting_(key, value) {
@@ -285,43 +283,4 @@ function apiDepartmentSave_(p, user) {
 }
 
 
-// ---------------------------------------------------------------- approval limits
-/** HR app: no approval limits of its own (HR's requests have their own stages); the limits of the other apps' documents are kept there. */
-var LIMIT_CODES_ = [];
-function dtLimitHidden_(user, t) { return LIMIT_CODES_.indexOf(t.code) < 0; }
-function apiLimits_(p, user) {
-  var tts = Store.find('mdm.transaction_type', function (t) { return t.kind === 'limit' && !dtLimitHidden_(user, t); });
-  var today = dtDay_();
-  return { levels: LEVELS_, roles: Store.all('mdm.role').filter(function (r) { return ['DT_SUPER', 'CLIENT_SUPER', 'SYS_ADMIN'].indexOf(r.code) < 0; }).map(function (r) { return { code: r.code, name: r.name, level: r.authority_level }; }),
-    types: tts.map(function (t) {
-      var rules = Store.find('mdm.authority_rule', function (r) { return r.transaction_type_id === t.id && r.company_id === user.companyId && (!r.valid_to || dtDay_(r.valid_to) >= today) && (!r.valid_from || dtDay_(r.valid_from) <= today); })
-        .sort(function (a, b) { return dtNum_(a.limit_value) - dtNum_(b.limit_value); });
-      return { code: t.code, name: t.name, unit: t.limit_unit, rules: rules.map(function (r) { return { level: r.authority_level, role: r.role_code || '', limit: dtNum_(r.limit_value) }; }) };
-    }) };
-}
-
-/** p: {code, rules:[{level, role, limit}]}. The current rules end today; the new ones start today. Above the highest limit the owner (L1) decides. */
-function apiLimitSave_(p, user) {
-  var tt = Store.find('mdm.transaction_type', function (t) { return t.code === p.code && t.kind === 'limit'; })[0]; if (!tt || dtLimitHidden_(user, tt)) throw new DtError('not_found', 'Not found');
-  var roleCodes = {}; Store.all('mdm.role').forEach(function (r) { roleCodes[r.code] = r; });
-  var rules = (p.rules || []).map(function (r, i) {
-    var lim = Number(r.limit);
-    if (!(lim >= 0)) throw new DtError('invalid', 'invalid', [{ field: 'limit' + i, message: 'Enter an amount' }]);
-    if (r.role && !roleCodes[r.role]) throw new DtError('invalid', 'invalid', [{ field: 'role' + i, message: 'Unknown role' }]);
-    var level = r.role ? roleCodes[r.role].authority_level : r.level;
-    if (LEVELS_.indexOf(level) < 0) throw new DtError('invalid', 'invalid', [{ field: 'level' + i, message: 'Pick a level' }]);
-    return { level: level, role: r.role || '', limit: lim };
-  }).sort(function (a, b) { return a.limit - b.limit; });
-  var seen = {}; rules.forEach(function (r) { var k = r.level + '|' + r.role; if (seen[k]) throw new DtError('invalid', 'The same level or role is listed twice'); seen[k] = true; });
-  var today = dtDay_(), yesterday = dtAddDays_(today, -1);
-  var cur = Store.find('mdm.authority_rule', function (r) { return r.transaction_type_id === tt.id && r.company_id === user.companyId && (!r.valid_to || dtDay_(r.valid_to) >= today); });
-  Tx.run('limits_save', user, function (tx) {
-    cur.forEach(function (r) {
-      if (r.valid_from && dtDay_(r.valid_from).getTime() === today.getTime()) tx.update('mdm.authority_rule', r.id, { deleted_at: new Date() });   // replaced the same day
-      else tx.update('mdm.authority_rule', r.id, { valid_to: yesterday });
-    });
-    rules.forEach(function (r) { tx.insert('mdm.authority_rule', { transaction_type_id: tt.id, authority_level: r.level, role_code: r.role, limit_value: r.limit, valid_from: today, approved_by: user.id }); });
-    tx.log('mdm.transaction_type', tt.id, 'setting', tt.name + ' limits: ' + rules.map(function (r) { return (r.role || r.level) + ' ₹' + r.limit; }).join(', '));
-  });
-  return apiLimits_({}, user);
-}
+// HR app: no approval limits (HR's requests have their own stages; the limits of the other apps' documents are kept there).

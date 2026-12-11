@@ -1,1 +1,9 @@
-[]
+[
+ {"key": "app.work_rule", "en": "Work rule", "hi": "काम का नियम", "ml": "ജോലി നിയമം"},
+ {"key": "app.last_day_asked", "en": "Last day asked for", "hi": "माँगा गया अंतिम दिन", "ml": "ആവശ്യപ്പെട്ട അവസാന ദിവസം"},
+ {"key": "app.joined", "en": "Joined", "hi": "जॉइन हुए", "ml": "ചേർന്നു"},
+ {"key": "app.outside_interviewer", "en": "Outside interviewer", "hi": "बाहरी साक्षात्कारकर्ता", "ml": "പുറത്തുനിന്നുള്ള അഭിമുഖകർത്താവ്"},
+ {"key": "app.requisition", "en": "Requisition", "hi": "माँग पत्र", "ml": "ആവശ്യപത്രം"},
+ {"key": "app.scorecards", "en": "Scorecards", "hi": "मूल्यांकन पत्र", "ml": "സ്കോർകാർഡുകൾ"},
+ {"key": "app.messages", "en": "Messages", "hi": "संदेश", "ml": "സന്ദേശങ്ങൾ"}
+]

@@ -1,0 +1,58 @@
+{
+  "approval_reminders": {
+    "topic": "approve",
+    "says": "remind"
+  },
+  "backup": {
+    "topic": "archive",
+    "says": "backup|copy of every file"
+  },
+  "recovery": {
+    "topic": "screens",
+    "says": "cut off|finished by itself|completed later|interrupted"
+  },
+  "year_files": {
+    "topic": "archive",
+    "says": "new year"
+  },
+  "archive": {
+    "topic": "archive",
+    "says": "night"
+  },
+  "attendance": {
+    "topic": "team_attendance",
+    "says": "absent|missed check out"
+  },
+  "exits": {
+    "topic": "exits",
+    "says": "last day|access ends"
+  },
+  "hr_moves_exits": {
+    "topic": "employees",
+    "says": "move|acting"
+  },
+  "integrity": {
+    "topic": "edit_log",
+    "says": "check|chain|integrity"
+  },
+  "leave": {
+    "topic": "my_leave",
+    "says": "credit|lapse|carr"
+  },
+  "period_end": {
+    "topic": "archive",
+    "says": "next financial year"
+  },
+  "recruitment": {
+    "topic": "recruitment",
+    "says": "expir|anonymi"
+  },
+  "settings": {
+    "topic": "settings",
+    "says": "future date|from a date|later date|takes effect"
+  },
+  "transfers": {
+    "topic": "exits",
+    "says": "transfer"
+  }
+}
