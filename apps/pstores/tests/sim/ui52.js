@@ -180,7 +180,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.click('main .btn:has-text("Work out scores")'); await wait(900);
   expect('scores table lists the vendor', (await main()).includes('Kerala Polymers'));
   await shot('d52-9-scores');
-  await as('thomas@demo.in', '583920'); await tile('Registers');
+  await as('thomas@demo.in', '583920'); await tile('Reports');   // Task 7: the registers tile is Reports
   await p.click('#app button.item:has-text("Goods received")'); await wait(900);
   expect('GRN register shows the receipt', (await main()).includes(g1.grn_no));
   await shot('d52-10-register');

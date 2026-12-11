@@ -1,0 +1,7 @@
+[
+ {"key": "app.reports", "en": "Reports", "hi": "रिपोर्ट", "ml": "റിപ്പോർട്ടുകൾ"},
+ {"key": "app.reports_purchase", "en": "Purchase", "hi": "खरीद", "ml": "വാങ്ങൽ"},
+ {"key": "app.reports_stores", "en": "Stores", "hi": "स्टोर", "ml": "സ്റ്റോറുകൾ"},
+ {"key": "app.reports_checks", "en": "Checks", "hi": "जाँच", "ml": "പരിശോധനകൾ"},
+ {"key": "app.not_checked", "en": "Not checked", "hi": "जाँचा नहीं गया", "ml": "പരിശോധിച്ചിട്ടില്ല"}
+]

@@ -1126,16 +1126,17 @@ var HELP_TOPICS = [
     rel: ['party', 'item'] },
 
   /* ---------------- people & HR ---------------- */
-  { id: 'registers', g: 'reports', tiles: ['registers'], icon: 'summarize', pages: ['registers', 'register'], t: 'Registers',
-    kw: 'register report print csv excel purchase credit notes tds audit',
-    sum: 'Ready-made lists of documents for checking, filing and audit.',
+  { id: 'registers', g: 'reports', tiles: ['registers'], icon: 'summarize', pages: ['registers', 'register'], t: 'Reports',
+    kw: 'register report reports print csv excel purchase stores checks input gst itc gstr-3b gstr-2b tds audit',
+    sum: 'Ready-made reports for checking, filing and audit, in three groups: Purchase, Stores and Checks.',
     steps: [
-      ['Pick a register', 'Tap Registers and choose one.'],
+      ['Pick a report', 'Tap Reports and choose one under Purchase, Stores or Checks.'],
       ['Filter', 'Set From and To dates and, where offered, the party, department or status, then Find.'],
       ['Print or download', 'Print it, or tap Download and choose Excel or PDF.']
     ],
     ifs: [
-      ['Excel or PDF', 'Download opens a small menu. Excel saves the rows shown as a spreadsheet: amounts and quantities are numbers and dates are dates, so you can add them up. PDF makes the report on the company letterhead with the same filters and the totals, from the server, so it takes a moment. Both follow the dates and filters you last chose with Find.', []]
+      ['Excel or PDF', 'Download opens a small menu. Excel saves the rows shown as a spreadsheet: amounts and quantities are numbers and dates are dates, so you can add them up, and the totals come as the last row. PDF makes the report on the company letterhead with the same filters and the totals, from the server, so it takes a moment (up to 2,000 rows; Excel has them all). Both follow the dates and filters you last chose with Find.', []],
+      ['10.30 Input GST by bill, for the accountant', 'Under Purchase, 10.30 lists each posted supplier bill, debit note (as minus), freight and charges with its input GST: date, vendor, GSTIN, place of supply, taxable value, IGST, CGST, SGST, cess, the credit you may take (ITC eligible) and the credit blocked by the item category (ITC blocked). The totals of ITC eligible go in GSTR-3B 4(A)(5), blocked credit in 4(B)(1). Matched with GSTR-2B says Not checked until GSTR-2B for that month is brought in, which is done in the Accounts app. Only people who may see supplier bills see it; download it as Excel for the accountant.', []]
     ] },
 
   /* ---------------- admin ---------------- */
@@ -1258,7 +1259,7 @@ var HELP_TOPICS = [
 
   { id: 'group_entities', g: 'admin', tiles: ['group_entities'], icon: 'account_tree', pages: ['groups', 'branches'], t: 'Group companies and branches',
     kw: 'group company subsidiary holding related party branch switch company add company another company sister concern inter-company link trade',
-    sum: 'Related companies (for the related-party register), the company\'s own branches, and group companies kept in this DigiTrans.',
+    sum: 'Related companies, the company\'s own branches, and group companies kept in this DigiTrans.',
     steps: [
       ['Group companies', 'Add each related company with its relation, share held and the party it trades as.'],
       ['Branches', 'Add each branch with its address and GST number.'],

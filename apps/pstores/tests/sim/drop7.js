@@ -208,8 +208,7 @@ ok(api('parties.verify', { id: sister.id, version: Store.get('mdm.party', sister
 const po3 = (() => { const o = ok(api('po.save', { vendorPartyId: sister.id, expected_date: today, lines: [{ item_id: bolt.id, qty: 10, rate: 55 }] }, pexec), 'po3').order; return approvedPo(ok(api('po.submit', { id: o.id }, pexec), 'sub3').order, pexec); })();
 ok(api('grn.create', { poId: po3.id, lines: po3.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn3');
 ok(api('pbills.create', { poId: po3.id, vendor_bill_no: 'DP-1', vendor_bill_date: today, lines: po3.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, acct), 'bill3');
-const rel = ok(api('registers.run', { id: 'related', from: today }, owner), 'rel');
-check('related-party register: purchases from the sister concern', rel.rows.length === 1 && rel.rows[0].entity === 'Demo Packaging LLP' && rel.rows[0].relation === 'sister concern' && rel.rows[0].kind === 'Purchase', rel.rows);
-check('only the owner side sees it', !api('registers.run', { id: 'related', from: today }, acct).ok);
+// Purchase & Stores app (Task 7): the related-party register (12.02) is not in Reports; the group entity is still kept on the party
+check('the related-party register is not in this app (Reports: Purchase, Stores, Checks)', !api('registers.run', { id: 'related', from: today }, owner).ok && !ok(api('registers.list', {}, owner), 'regs').registers.some(r => r.no === '12.02') && dtRelatedParties_(Store.all('mdm.company')[0].id)[sister.id].relation === 'sister_concern');
 { const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('nightly integrity check: books, stock and edit log agree', ic.issues === 0, ic); }
 done();

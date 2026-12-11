@@ -1,0 +1,99 @@
+// Purchase & Stores app (Task 7): Reports. The registers tile is shown as Reports and lists the registers a person may see,
+// grouped as Purchase (10.xx), Stores (13.xx) and Checks (12.01); no sales register (11.xx) and no related-party register (12.02).
+// New register 10.30 Input GST by bill, figures by hand (inputgst.js). Then, in a second run on drop51's data
+// (node tests/sim/reports.js drop51.js), every register listed for the Super admin runs without an error.
+const path = require('path');
+const T = process.argv[2];
+if (T) {   // ---- second run: drop51's data, then every register the DigiTrans Super admin may see
+  let fails = 0;
+  const check = (name, cond, detail) => { console.log((cond ? 'PASS ' : 'FAIL ') + 'reports ' + name + (cond ? '' : '  ' + String(JSON.stringify(detail)).slice(0, 400))); if (!cond) fails++; };
+  process.on('beforeExit', () => {
+    if (process.__regDone) return; process.__regDone = true;
+    const u = Store.find('mdm.user', x => x.login === 'digitrans.admin')[0];
+    Store.apply('mdm.user', [], [{ id: u.id, row: Object.assign({}, u, { pin_hash: dtHashSecret_('111222', u.pin_salt || 's'), pin_salt: u.pin_salt || 's', locked_until: '', failed_count: 0, must_change_secret: false }) }]);
+    Store._memo = {}; const si = api('auth.signIn', { login: 'digitrans.admin', secret: '111222' }), tok = si.data && si.data.token;
+    check('signed in', !!tok, si); if (!tok) { process.exitCode = 1; return; }
+    const list = api('registers.list', {}, tok);
+    check('the list opens', list.ok, list); if (!list.ok) { process.exitCode = 1; return; }
+    const regs = list.data.registers, from = '2000-01-01', to = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    check('the Super admin sees every register (' + regs.length + ')', regs.length === REGISTERS_.length && regs.some(r => r.no === '10.30'), regs.map(r => r.no));
+    let rows = 0;
+    regs.forEach(r => {
+      const a = api('registers.run', { id: r.id, from, to }, tok);
+      check(r.no + ' ' + r.title + ' runs', a.ok && Array.isArray(a.data.rows) && Array.isArray(a.data.columns), a.errors || a);
+      if (a.ok) rows += a.data.rows.length;
+    });
+    check('the registers found rows on drop51\'s data (' + rows + ')', rows > 0, rows);
+    console.log(fails ? fails + ' REPORT CHECKS FAILED' : 'REPORT CHECKS PASSED');
+    if (fails) process.exitCode = 1;
+  });
+  require(path.join(__dirname, T));
+  return;
+}
+
+const { check, done } = require('./lib.js');
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
+const B = require('./inputgst.js')();
+const { dt, store, acct, accMgr, today } = B;
+
+// ---- Reports: the tile, the groups, what is left out
+const ui = uiBundle_('en'), uih = uiBundle_('hi'), uim = uiBundle_('ml');
+check('the registers tile is called Reports, in three languages', ui.icons.registers.caption === 'Reports' && uih.icons.registers.caption === uih.text['app.reports'] && uih.text['app.reports'] !== 'Reports' && uim.text['app.reports'] !== 'Reports', [ui.icons.registers, uih.icons.registers, uim.icons.registers]);
+const all = ok(api('registers.list', {}, dt), 'list').registers;
+check('every register sits in a group: Purchase 10.xx, Stores 13.xx, Checks 12.01', all.length && all.every(r => r.group === ({ '10': 'purchase', '13': 'stores', '12': 'checks' })[r.no.slice(0, 2)]), all.map(r => r.no + ':' + r.group));
+check('no sales register (11.xx) and no related-party register (12.02)', !all.some(r => /^11\./.test(r.no) || r.no === '12.02') && !REGISTERS_.some(r => /^11\./.test(r[0]) || r[0] === '12.02'), all.map(r => r.no));
+check('12.01 is the only Checks register', all.filter(r => r.group === 'checks').map(r => r.no).join() === '12.01');
+check('10.30 Input GST by bill is listed under Purchase', all.some(r => r.no === '10.30' && r.id === 'input_gst' && r.group === 'purchase' && r.title === 'Input GST by bill'));
+check('the storekeeper does not see 10.30', !ok(api('registers.list', {}, store), 'sl').registers.some(r => r.id === 'input_gst'));
+const sr = api('registers.run', { id: 'input_gst' }, store);
+check('the storekeeper cannot run 10.30', !sr.ok && sr.errors[0].code === 'no_access', sr);
+
+// ---- 10.30 figures by hand
+const run = (tok, extra) => ok(api('registers.run', Object.assign({ id: 'input_gst', from: today, to: today }, extra || {}), tok || acct), '10.30');
+let r = run();
+const col = k => r.columns.find(c => c.k === k) || {};
+check('the columns, in GSTR-3B order', r.columns.map(c => c.label).join('|') === 'Date|Document|Vendor|Vendor GSTIN|Place of supply|Taxable value|IGST|CGST|SGST|Cess|ITC eligible|ITC blocked|Matched with GSTR-2B', r.columns.map(c => c.label));
+check('dates are dates, amounts money, the match a status', col('date').kind === 'date' && ['taxable', 'igst', 'cgst', 'sgst', 'cess', 'eligible', 'blocked'].every(k => col(k).kind === 'money') && col('matched').kind === 'status');
+check('four rows: two bills, the debit note and the freight', r.rows.length === 4, r.rows.map(x => x.doc));
+const by = s => r.rows.find(x => x.doc.indexOf(s) >= 0) || {};
+const A = by('KB-101'), Bb = by('BB-202'), D = by(B.dn.no), L = by('MC-9');
+check('bill KB-101: ₹10,000, CGST ₹900, SGST ₹900, from 32AAACK1111F1Z1, place of supply Kerala', A.taxable === 10000 && A.cgst === 900 && A.sgst === 900 && A.igst === 0 && A.gstin === '32AAACK1111F1Z1' && /^32/.test(A.pos) && /Kerala/.test(A.pos) && A.vendor === 'Kochi Bearings', A);
+check('bill BB-202 from another state: ₹5,000, IGST ₹900', Bb.taxable === 5000 && Bb.igst === 900 && Bb.cgst === 0 && Bb.sgst === 0 && Bb.gstin === '29AAACB2222F1Z2', Bb);
+check('the debit note takes back: −₹1,000, CGST −₹90, SGST −₹90', D.taxable === -1000 && D.cgst === -90 && D.sgst === -90 && D.igst === 0 && /^Debit note/.test(D.doc), D);
+check('the freight: ₹2,000, CGST ₹180, SGST ₹180, from the transporter', L.taxable === 2000 && L.cgst === 180 && L.sgst === 180 && L.gstin === '32AAACM3333F1Z3' && L.vendor === 'Malabar Carriers', L);
+check('totals by hand: taxable ₹16,000, IGST ₹900, CGST ₹990, SGST ₹990, cess nil', col('taxable').total === 16000 && col('igst').total === 900 && col('cgst').total === 990 && col('sgst').total === 990 && col('cess').total === 0, r.columns.map(c => c.k + '=' + c.total));
+check('all eligible, none blocked: ₹2,880 of credit', col('eligible').total === 2880 && col('blocked').total === 0 && r.rows.every(x => x.eligible === x.igst + x.cgst + x.sgst + x.cess));
+check('GSTR-2B not brought in: Not checked, in words', r.rows.every(x => x.matched === 'app.not_checked'), r.rows.map(x => x.matched));
+check('rows by date, then document', r.rows.every((x, i) => !i || new Date(r.rows[i - 1].date) <= new Date(x.date)));
+check('the note says where the figures go in GSTR-3B', /4\(A\)\(5\)/.test(r.note) && /4\(B\)\(1\)/.test(r.note) && /GSTR-2B/.test(r.note), r.note);
+check('the vendor filter keeps one vendor', run(acct, { vendor: B.karnataka.id }).rows.length === 1);
+check('the Accounts manager sees the same', run(accMgr).rows.length === 4);
+
+// ---- blocked credit: the item's category is marked blocked (s.17(5))
+const cat = Store.get('mdm.item_category', B.bearCat.id);
+ok(api('categories.save', { id: cat.id, version: cat.version, name: cat.name, parent_id: cat.parent_id, itc_blocked: true }, dt), 'block');
+r = run();
+check('blocked: the bearing bill\'s ₹1,800 and the debit note\'s −₹180 move to ITC blocked', by('KB-101').blocked === 1800 && by('KB-101').eligible === 0 && by(B.dn.no).blocked === -180 && by(B.dn.no).eligible === 0, [by('KB-101'), by(B.dn.no)]);
+check('totals: ₹1,260 eligible, ₹1,620 blocked', col('eligible').total === 1260 && col('blocked').total === 1620, [col('eligible').total, col('blocked').total]);
+const cat2 = Store.get('mdm.item_category', B.bearCat.id);
+ok(api('categories.save', { id: cat2.id, version: cat2.version, name: cat2.name, parent_id: cat2.parent_id, itc_blocked: false }, dt), 'unblock');
+
+// ---- matched with GSTR-2B: a 2B line linked to the first bill
+const bA = Store.get('purchase.supplier_bill', B.billA.id), co = Store.all('mdm.company')[0];
+Tx._raw('fin.gst2b_line', [{ id: Utilities.getUuid(), company_id: co.id, gstin: '32AAACD0000F1Z5', period: today.slice(0, 7), doc_type: 'invoice', supplier_gstin: '32AAACK1111F1Z1', doc_no: 'KB-101', doc_date: new Date(today + 'T00:00:00+05:30'),
+  taxable: 10000, igst: 0, cgst: 900, sgst: 900, cess: 0, itc_available: true, reverse_charge: false, line_key: 'k1', journal_entry_id: bA.journal_entry_id, how: 'auto', claim_period: today.slice(0, 7) }]);
+Store.forget('fin.gst2b_line');
+r = run();
+check('GSTR-2B brought in: the linked bill Yes, the rest No', by('KB-101').matched === 'yes' && ['BB-202', B.dn.no, 'MC-9'].every(s => by(s).matched === 'no'), r.rows.map(x => x.doc + ':' + x.matched));
+
+// ---- the PDF shows the words, not the code
+const pdf = ok(api('registers.pdf', { id: 'input_gst', from: today, to: today }, acct), 'pdf');
+const html = Buffer.from(pdf.dataUrl.split(',')[1], 'base64').toString('utf8');
+check('the PDF has 10.30 with its totals and the match in words', /INPUT GST BY BILL/i.test(html) && /16,000/.test(html) && /2,880/.test(html) && /Not checked|Yes/.test(html) && !/app\.not_checked/.test(html), html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1500));
+
+// ---- the same on drop51's data, in its own run
+const cp = require('child_process').spawnSync(process.execPath, [__filename, 'drop51.js'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const out = (cp.stdout || '') + (cp.stderr || '');
+out.split('\n').filter(l => /reports /.test(l)).forEach(l => console.log('  ' + l));
+check('every register listed for the Super admin runs on drop51\'s data', cp.status === 0 && /REPORT CHECKS PASSED/.test(out), out.split('\n').filter(l => /FAIL|Error/.test(l)).slice(0, 8));
+done();

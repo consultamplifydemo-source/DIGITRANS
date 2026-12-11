@@ -228,6 +228,17 @@ A column is dropped when it points to a table that is not in the app, or when it
 | ops.warehouse_move | Warehouse movement | WMS | 21 |
 | ops.warehouse_bill | Warehouse bill | WMS | 13 |
 
+## Added: app captions, key group `app.`
+The one exception to "nothing new is added": app captions, key group `app.` (5 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
+
+| Key | English |
+| --- | --- |
+| app.reports | Reports |
+| app.reports_purchase | Purchase |
+| app.reports_stores | Stores |
+| app.reports_checks | Checks |
+| app.not_checked | Not checked |
+
 ## Tables left out (212)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).
 

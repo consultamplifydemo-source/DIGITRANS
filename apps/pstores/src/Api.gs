@@ -102,7 +102,7 @@ var TILES = [
   { a: 'jobwork', p: 'purchase.job_work_challan.view', g: 'purchase', page: 'jobwork' },
   { a: 'queue', any: ['fin.payment.create'], g: 'accounts', page: 'queue', setting: ['purchase.payment_mode', 'queue'] },
   { a: 'scores', p: 'purchase.vendor_score.view', g: 'purchase', page: 'scores' },
-  { a: 'registers', any: ['purchase.stock_balance.report', 'purchase.registers.view', 'purchase.freight_payment.view', 'wf.check_record.view'], g: 'reports', page: 'registers' },
+  { a: 'registers', any: ['purchase.stock_balance.report', 'purchase.registers.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'purchase.supplier_bill.view'], g: 'reports', page: 'registers' },   // Task 7: shown as Reports (app.reports)
   { a: 'request', p: 'purchase.purchase_request.create', g: 'mywork', page: 'requests' },
   { a: 'rfq', p: 'purchase.rfq.view', g: 'purchase', page: 'rfqs' },
   { a: 'contracts', p: 'purchase.vendor_contract.view', g: 'purchase', page: 'contracts' },
@@ -309,6 +309,7 @@ function uiBundle_(lang) {
   var text = {}, icons = {};
   Store.all('cfg.ui_text').forEach(function (r) { text[r.key] = r[lang] || r.en; });
   Store.all('cfg.ui_action').forEach(function (r) { icons[r.action] = { icon: r.icon, caption: r['caption_' + lang] || r.caption_en, module: r.module }; });
+  if (icons.registers && text['app.reports']) icons.registers.caption = text['app.reports'];   // Purchase & Stores app (Task 7): the registers tile is Reports
   return { lang: lang, text: text, icons: icons };
 }
 /**

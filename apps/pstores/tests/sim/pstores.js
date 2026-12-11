@@ -73,7 +73,14 @@ check('role rights: one row for each right kept, every cell as in dd-3.04, colum
   myRP.length === myP.length && myRP.every(r => Object.keys(r).every(k => k === 'permission' || String(r[k]) === String(fullRP[r.permission][k]))) && Object.keys(myRP[0]).filter(k => k !== 'permission').every(k => myR.some(r => r.code === k)));
 const fullUT = {}; rows(full, 'ui_text').forEach(t => { fullUT[t.key] = JSON.stringify(t); });
 const myUT = rows(mine, 'ui_text');
-check('every caption is as in dd-3.04 (English, Hindi, Malayalam)', myUT.length > 0 && myUT.every(t => fullUT[t.key] === JSON.stringify(t)), myUT.length);
+// Task 7: the app's own captions (source/captions.json) are the one addition, and only under the key group app.
+const appCaps = JSON.parse(fs.readFileSync(path.join(app, 'tools/dictionary/source/captions.json'), 'utf8'));
+const capOf = {}; appCaps.forEach(c => { capOf[c.key] = JSON.stringify({ key: c.key, en: c.en, hi: c.hi, ml: c.ml }); });
+check('every caption is as in dd-3.04 (English, Hindi, Malayalam), but the app\'s own', myUT.length > 0 && myUT.every(t => fullUT[t.key] === JSON.stringify(t) || capOf[t.key] === JSON.stringify(t)), myUT.filter(t => fullUT[t.key] !== JSON.stringify(t) && capOf[t.key] !== JSON.stringify(t)).map(t => t.key));
+check('the app\'s own captions are all of the group app., none in dd-3.04, each once, in three languages, and all in the dictionary',
+  appCaps.length > 0 && appCaps.every(c => /^app\.\w/.test(c.key) && !fullUT[c.key] && c.en && c.hi && c.ml) && new Set(appCaps.map(c => c.key)).size === appCaps.length && appCaps.every(c => myUT.some(t => capOf[t.key] === JSON.stringify(t) && t.key === c.key)));
+check('a caption not in dd-3.04 is always of the group app.', myUT.every(t => fullUT[t.key] || /^app\./.test(t.key)));
+check('EXTRACT.md names the app captions', fs.readFileSync(path.join(app, 'EXTRACT.md'), 'utf8').indexOf('app captions, key group `app.`') >= 0);
 const fullUA = new Set(rows(full, 'ui_action').map(t => JSON.stringify(t)));
 check('every action caption is as in dd-3.04', rows(mine, 'ui_action').every(t => fullUA.has(JSON.stringify(t))));
 check('the caption groups of sales and HR are not here', !myUT.some(t => /^(att|lv|pay|rec|crm|qt)\./.test(t.key)));

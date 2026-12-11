@@ -97,6 +97,14 @@ for t, x in dropped:
 md += ['', '## Tables in the extract', '', '| Table | What it holds | Module | Columns kept |', '| --- | --- | --- | --- |']
 for t in out:
     md.append('| %s | %s | %s | %d |' % (t['table'], t['label'], t['module'], len(t['keep'])))
+cap_path = os.path.join(here, 'source', 'captions.json')
+if os.path.exists(cap_path):   # the one exception to "nothing new is added"
+    caps = json.load(open(cap_path, encoding='utf-8'))
+    md += ['', '## Added: app captions, key group `app.`',
+           'The one exception to "nothing new is added": app captions, key group `app.` (' + str(len(caps)) + ' rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.', '',
+           '| Key | English |', '| --- | --- |']
+    for c in caps:
+        md.append('| %s | %s |' % (c['key'], c['en']))
 md += ['', '## Tables left out (' + str(len(left)) + ')',
        'These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).', '']
 sc = {}

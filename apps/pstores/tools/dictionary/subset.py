@@ -3,7 +3,8 @@
 Run in apps/<code>/tools/dictionary:   python subset.py <version> [source/dd-3.04.json]
 
 Reads source/dd-<ver>.json (the full dictionary, as tests/sim/dictionary.json), source/app.json
-({code, name, modules, text_drop, text_keep, extra_perms}) and source/extract.json ({tables: [{table, keep: [columns]}]}).
+({code, name, modules, text_drop, text_keep, extra_perms}), source/extract.json ({tables: [{table, keep: [columns]}]}) and,
+when there, source/captions.json (the app's own captions [{key, en, hi, ml}], keys of the group app. only, added to ui_text).
 Writes src/Dictionary.gs (packed as the full system's export_gs.py writes it, plus DT_LEFT_OUT, the full dictionary's
 tables that are not kept) and tests/sim/dictionary.json. Names are never changed: every table, column, permission,
 role and caption kept is exactly as in the full dictionary. This file is the same in every app's folder.
@@ -94,7 +95,25 @@ h, ua = rows('ui_action')
 out['ui_action'] = back(h, [r for r in ua if not r['module'] or r['module'] in MODULES])
 
 h, ut = rows('ui_text')
-out['ui_text'] = back(h, [r for r in ut if str(r['key']).split('.')[0] not in TEXT_DROP or r['key'] in TEXT_KEEP])
+kept_ut = [r for r in ut if str(r['key']).split('.')[0] not in TEXT_DROP or r['key'] in TEXT_KEEP]
+# The app's own captions (source/captions.json, [{key, en, hi, ml}]): the one exception to "nothing is added". Only keys of
+# the group app. are taken, none twice and none the full dictionary already has, each in all three languages.
+cap_path = os.path.join(here, 'source', 'captions.json')
+if os.path.exists(cap_path):
+    full_keys, seen = {str(r['key']) for r in ut}, set()
+    for r in json.load(open(cap_path, encoding='utf-8')):
+        k = str(r.get('key') or '')
+        if not k.startswith('app.') or len(k) < 5:
+            sys.exit('captions.json: ' + k + ' is not in the key group app.; an app adds only captions of that group')
+        if k in full_keys:
+            sys.exit('captions.json: ' + k + ' is already in the full dictionary')
+        if k in seen:
+            sys.exit('captions.json: ' + k + ' is there twice')
+        if not all(str(r.get(x) or '').strip() for x in ('en', 'hi', 'ml')):
+            sys.exit('captions.json: ' + k + ' needs English, Hindi and Malayalam')
+        seen.add(k)
+        kept_ut.append({c: r.get(c, '') for c in h})
+out['ui_text'] = back(h, kept_ut)
 
 h, rd = rows('README')
 rd.insert(1, {'topic': app['name'] + ' app',

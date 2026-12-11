@@ -383,7 +383,7 @@ function sentence(code) {
   var w = String(code == null ? '' : code).split('_').map(function (x, i) { return ACRONYMS[x] || (i ? x : x.charAt(0).toUpperCase() + x.slice(1)); });
   return w.join(' ');
 }
-function opt(code) { return T('opt.' + code, sentence(code)); }
+function opt(code) { return /^app\./.test(code) ? T(code, sentence(String(code).slice(4))) : T('opt.' + code, sentence(code)); }   // Task 7: a value app.<x> is the app's own caption
 function opts(list) { return list.map(function (c) { return [c, opt(c)]; }); }
 function I(a) { return (S.ui.icons && S.ui.icons[a]) || { icon: 'help', caption: a }; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -1192,9 +1192,10 @@ function xlsxCell(c, v) {
   if (c.kind === 'date' || c.kind === 'datetime') { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(isoDay(v)); return m ? { t: 'n', v: Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 + 25569, z: 'dd-mm-yyyy' } : String(v); }
   return String(v);
 }
-function xlsxDownload(name, cols, rows) {
+function xlsxDownload(name, cols, rows, foot) {
   withXlsx(function () {
     var aoa = [cols.map(function (c) { return c.label; })].concat(rows.map(function (r) { return cols.map(function (c, i) { return xlsxCell(c, r[i]); }); }));
+    if (foot) aoa.push(foot.map(function (v) { return typeof v === 'number' ? v : String(v == null ? '' : v); }));   // Task 7: a totals row, figures as numbers
     var ws = XLSX.utils.aoa_to_sheet(aoa), wb = XLSX.utils.book_new();
     ws['!cols'] = cols.map(function (c) { return { wch: Math.max(10, Math.min(40, String(c.label).length + 2)) }; });
     XLSX.utils.book_append_sheet(wb, ws, String(name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 30) || 'Sheet1');
@@ -1214,9 +1215,9 @@ function exportMenuGet(key, get, pdf, csv) {
 }
 /** A cell as the CSV file shows it: choices in words, times as the screen shows them. */
 function csvVal(c, v) { if (v == null || v === '') return ''; if (c.kind === 'status' || c.kind === 'choice') return opt(v); if (c.kind === 'datetime') return new Date(v).toLocaleString('en-IN'); if (c.kind === 'date') return isoDay(v); return v; }
-function csvExport(d) { csvDownload(d.name, d.cols.map(function (c) { return c.label; }), d.rows.map(function (r) { return r.map(function (v, i) { return csvVal(d.cols[i], v); }); })); }
+function csvExport(d) { csvDownload(d.name, d.cols.map(function (c) { return c.label; }), d.rows.map(function (r) { return r.map(function (v, i) { return csvVal(d.cols[i], v); }); }).concat(d.foot ? [d.foot] : [])); }
 function exportToggle(key) { var m = $('#exm_' + key); if (m) m.hidden = !m.hidden; }
-function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else e.get(function (d) { if (how === 'csv') csvExport(d); else xlsxDownload(d.name, d.cols, d.rows); }); }
+function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else e.get(function (d) { if (how === 'csv') csvExport(d); else xlsxDownload(d.name, d.cols, d.rows, d.foot); }); }
 function partiesData(cb) { call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch, all: true }, function (rows) { cb({ name: 'parties', cols: [T('field.name', 'Name'), T('field.legal_name', 'Legal name'), T('filter.vendors', 'Vendors'), T('field.phone', 'Phone'), T('field.email', 'E-mail'), 'GSTIN', T('field.city', 'City'), T('field.country', 'Country')].map(function (l) { return { label: l, kind: 'text' }; }), rows: rows.map(function (x) { return [x.name, x.legal || x.name, x.isVendor ? 'yes' : '', x.phone, x.email, x.gstin, x.city, x.country || 'India']; }) }); }); }
 function itemsData(cb) { call('items.list', { q: v('iq'), archived: !!S.iArch, type: S.iType || '', all: true }, function (rows) { cb({ name: 'items', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.base_unit', 'Stock unit') }, { label: 'GST %', kind: 'num' }, { label: I('stock').caption, kind: 'num' }, { label: T('field.status', 'Status'), kind: 'status' }, { label: T('field.item_type', 'Item type') }], rows: rows.map(function (i) { return [i.code, i.name, i.uom, i.gst, i.stock, i.status, i.type ? opt(i.type) : '']; }) }); }); }
 function stockData(cb) { call('stock.list', { q: v('sq'), low: !!S.sLow, type: S.sType || '', all: true }, function (rows) { cb({ name: 'stock', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.from_store', 'Store') }, { label: T('field.batch', 'Batch or lot') }, { label: T('field.expiry', 'Expiry'), kind: 'date' }, { label: T('field.on_hand', 'On hand'), kind: 'num' }, { label: T('field.reserved', 'Reserved'), kind: 'num' }, { label: T('field.available', 'Available'), kind: 'num' }, { label: T('field.unit', 'Unit') }, { label: T('field.value', 'Value'), kind: 'money' }], rows: rows.map(function (x) { return [x.code, x.item, x.location, x.batch || '', x.expiry || '', x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; }) }); }); }
@@ -3658,9 +3659,14 @@ PAGES.scoreVendor = function () {
 PAGES.registers = function () {
   call('registers.list', {}, function (d) {
     S.regs = d;
-    $('#app').innerHTML = bar(T('page.registers', 'Registers'), 'summarize', true) + '<main><div class="card list">' + d.registers.map(function (r) {
-      return rowBtn('openRegister(\'' + r.id + '\')', 'summarize', '#ECEDE8', '#3A3F3C', '<b>' + esc(r.no) + ' ' + esc(r.title) + '</b><br><span class="muted">' + esc(r.about) + '</span>', '');
-    }).join('') + '</div></main>';
+    // Purchase & Stores app (Task 7): Reports, in three groups (Purchase 10.xx, Stores 13.xx, Checks 12.01)
+    var groups = [['purchase', 'app.reports_purchase', 'Purchase', 'shopping_cart'], ['stores', 'app.reports_stores', 'Stores', 'warehouse'], ['checks', 'app.reports_checks', 'Checks', 'checklist']];
+    $('#app').innerHTML = bar(T('app.reports', 'Reports'), 'summarize', true) + '<main>' + groups.map(function (g) {
+      var rs = d.registers.filter(function (r) { return r.group === g[0]; }); if (!rs.length) return '';
+      return '<b class="row">' + ms(g[3]) + esc(T(g[1], g[2])) + '</b><div class="card list">' + rs.map(function (r) {
+        return rowBtn('openRegister(\'' + r.id + '\')', 'summarize', '#ECEDE8', '#3A3F3C', '<b>' + esc(r.no) + ' ' + esc(r.title) + '</b><br><span class="muted">' + esc(r.about) + '</span>', '');
+      }).join('') + '</div>';
+    }).join('') + '</main>';
   });
 };
 function openRegister(id, item) { if (!S.regs) { call('registers.list', {}, function (d) { S.regs = d; openRegister(id, item); }); return; } var def = (S.regs && S.regs.registers || []).filter(function (r) { return r.id === id; })[0]; S.regF = def && def.filters ? { item: item || '' } : (S.regF && !S.regF.item ? S.regF : {}); S.regId = id; runRegister(); }
@@ -3678,6 +3684,7 @@ function regFilters(r, d, f) {
   var has = function (k) { return fl.indexOf(k) >= 0; }, parts = [];
   if (has('from')) parts.push('<label>' + esc(T('settings.from', 'From')) + '<input id="rf_from" type="date" value="' + isoDay(r.from) + '"></label>');
   if (has('to')) parts.push('<label>' + esc(has('from') ? T('field.to', 'To') : T('field.as_on', 'As on')) + '<input id="rf_to" type="date" value="' + isoDay(r.to) + '"></label>');
+  if (has('vendor')) parts.push(pick('rf_v', T('field.party', 'Party'), d.vendors || [], f.vendor));   // Task 7: register 10.30
   if (has('days')) parts.push('<label>' + esc(T('field.days', 'Days')) + '<input id="rf_days" inputmode="numeric" value="' + esc(f.days || '') + '"></label>');
   if (has('item')) parts.push(pick('rf_item', T('field.item', 'Item'), d.items || [], f.item));
   if (has('loc')) parts.push(pick('rf_loc', T('field.place', 'Place'), d.places || [], f.loc));
@@ -3707,12 +3714,14 @@ PAGES.register = function () {
   var r = S.reg, d = S.regs, f = S.regF;
   $('#app').innerHTML = bar(r.no + ' ' + r.title, 'summarize', true) + '<main><div class="card noprint">' + regFilters(r, d, f) +
     '<div class="row"><button class="btn grow" onclick="regApply()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
-    '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button>' + exportMenu('reg', r.no + ' ' + r.title, r.columns, r.rows.map(function (x) { return r.columns.map(function (c) { return x[c.k]; }); }), regPdf) + '</div></div>' +
+    '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button>' + exportMenuGet('reg', function (cb) { cb({ name: r.no + ' ' + r.title, cols: r.columns, rows: r.rows.map(function (x) { return r.columns.map(function (c) { return x[c.k]; }); }), foot: regFoot(r) }); }, regPdf, true) + '</div></div>' +
     '<div class="card"><span class="muted">' + esc(r.about) + ' · ' + fdate(r.from) + ' – ' + fdate(r.to) + ' · ' + r.count + (r.note ? ' · ' + esc(r.note) : '') + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr>' + r.columns.map(function (c) { return '<th' + (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? ' class="n"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     (r.rows.length ? r.rows.map(function (x) { return '<tr>' + r.columns.map(function (c) { return regCell(c, x); }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + r.columns.length + '" class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</td></tr>') +
     (r.columns.some(function (c) { return c.total != null; }) ? '<tr class="tot">' + r.columns.map(function (c, k) { return c.total != null ? '<td class="n"><b>' + money(c.total) + '</b></td>' : '<td>' + (k === 0 ? '<b>' + esc(T('field.total_short', 'Total')) + '</b>' : '') + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table></div></div></main>';
 };
 function regPdf() { call('registers.pdf', S.regP, pdfSave); }
+/** Task 7: the totals row of a register for Excel and CSV (the money columns added up, as on the screen), or null when it has none. */
+function regFoot(r) { if (!r.columns.some(function (c) { return c.total != null; })) return null; return r.columns.map(function (c, k) { return c.total != null ? c.total : k === 0 ? T('field.total_short', 'Total') : ''; }); }
 
 /* ---------------- checklists on an item ---------------- */
 function openChecklists(itemId) { call('checklists.get', { itemId: itemId }, function (d) { S.ckl = d; S.cklKind = S.cklKind || 'receiving'; S.cklEdit = null; go('checklists'); }); }
