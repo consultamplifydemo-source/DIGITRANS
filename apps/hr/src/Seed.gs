@@ -287,7 +287,7 @@ var SA_GROUPS_ = [
  * The ledgers HR posts to (Ledger.setting) and the cash and bank accounts, each as the full system's install leaves it (vouchers
  * allowed and the Schedule III line as Drop 10.1's step 40 sets them). Where each came from in the full system: first install 1200,
  * 1210; Drop 8.3 (step 26) 1460, 2400–2440, 4910, 5400–5420; Drop 8.5 (step 28) 4920, 5430–5450; Drop 8.6.2 (step 36) 1470, 2450,
- * 2460; Drop 10.2.1 (step 41) 2470, 5500–5530; Drops 17.7, 17.10 and 20.7 (step 55, DROP14_) 2465, 2475, 5425, 5435.
+ * 2460; Drop 7 (step 18) 5310; Drop 10.2.1 (step 41) 2470, 5500–5530; Drops 17.7, 17.10 and 20.7 (step 55, DROP14_) 2465, 2475, 5425, 5435.
  */
 var SA_LEDGERS_ = [
   ['1200', 'Cash in hand', 'Cash and bank', 'cash', null, true, 'cash_bank'],
@@ -314,6 +314,7 @@ var SA_LEDGERS_ = [
   ['5435', 'Staff awards and incentives', 'Indirect expenses', 'general', ['ledger.staff_awards', 'PRF'], true, 'employee_benefits'],
   ['5440', 'Bonus to employees', 'Indirect expenses', 'general', ['ledger.bonus', 'C8'], true, 'employee_benefits'],
   ['5450', 'Notice pay and separation compensation', 'Indirect expenses', 'general', ['ledger.separation_pay', 'C8'], true, ''],
+  ['5310', 'Consumables and stationery', 'Indirect expenses', 'general', null, true, ''],   // Drop 7 (step 18): the ledger of a claim's local purchase (CLAIM_KINDS_)
   ['5500', 'Travelling and conveyance', 'Indirect expenses', 'general', null, true, ''],
   ['5510', 'Staff welfare', 'Indirect expenses', 'general', null, true, ''],
   ['5520', 'Telephone and internet', 'Indirect expenses', 'general', null, true, ''],

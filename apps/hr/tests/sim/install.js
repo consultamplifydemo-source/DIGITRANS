@@ -93,10 +93,19 @@ const NOT_SEEDED = {   // read with a default, and the full system seeds them no
   'brand.tab_title': 'the Company page writes it (Drop 23.10)', 'brand.tab_icon': 'as brand.tab_title', 'brand.primary': 'the Company page\'s colours', 'brand.accent': 'as brand.primary'
 };
 const readKeys = new Set();
-let m; const RX = [/(?:dtSetting_|Config\.setting|dtTabSetting_|dtEclNum_|Ledger\.setting|dtPayLedger_)\([^,()]+,\s*'([a-z0-9_]+\.[a-z0-9_]+)'/g, /'(ledger\.[a-z0-9_]+)'/g];
+let m; const RX = [/(?:dtSetting_|Config\.setting|dtTabSetting_|dtEclNum_|dtPayNum_|dtExitNum_|Ledger\.setting|dtPayLedger_)\([^,()]+,\s*'([a-z0-9_]+\.[a-z0-9_]+)'/g, /'(ledger\.[a-z0-9_]+)'/g];
 RX.forEach(rx => { while ((m = rx.exec(code))) readKeys.add(m[1]); });
+// keys built at run time, enumerated: the attendance routes (dtAttRoute_ in Attendance.gs) and the review settings (dtRvSet_ in People.gs: 'review.' + k)
+const RT = /'(att\.route_[a-z_]+)'/g; while ((m = RT.exec(code))) readKeys.add(m[1]);
+const RV = /dtRvSet_\([^,()]+,\s*'([a-z_]+)'/g, rv = []; while ((m = RV.exec(code))) { rv.push(m[1]); readKeys.add('review.' + m[1]); }
+check('the computed keys are found: three attendance routes, five review settings', ['att.route_regularisation', 'att.route_short_permission', 'att.route_wfh'].every(k => readKeys.has(k)) && same([...new Set(rv)], ['bands', 'increment', 'method', 'second_level', 'self']), [...readKeys].filter(k => /^(att\.route|review)/.test(k)));
 const unseeded = [...readKeys].filter(k => setKeys.indexOf(k) < 0 && !NOT_SEEDED[k]);
 check('every setting the code reads by name is seeded (' + readKeys.size + ' keys)', unseeded.length === 0, unseeded);
+// every ledger code the kept code looks up by a literal (CLAIM_KINDS_ and any 'NNNN' compared with a ledger code) is seeded
+const codes = new Set(); const CK = /var CLAIM_KINDS_ = \{([^}]*)\}/.exec(code); (CK ? CK[1].match(/'(\d{4})'/g) || [] : []).forEach(x => codes.add(x.slice(1, 5)));
+const LC = /(?:\.code\)?\s*===\s*|CLAIM_KINDS_\[[^\]]*\]\s*\|\|\s*|(?:led|ledger)\[)'(\d{4})'/g;   // a ledger's code compared, the claim kinds' fallback, a ledger looked up by code while ((m = LC.exec(code))) codes.add(m[1]);
+const ledCodes = lists ? SA_LEDGERS_.map(l => l[0]) : [];
+check('every ledger code the code names is seeded (' + [...codes].sort().join(', ') + ')', codes.size >= 5 && [...codes].every(c => ledCodes.indexOf(c) >= 0), [...codes].filter(c => ledCodes.indexOf(c) < 0));
 const series = new Set(); const SX = /Numbers\.next\([^,]+,[^,]+,\s*'([a-z_]+)'/g; while ((m = SX.exec(code))) series.add(m[1]);
 const docTypes = Store.all('mdm.number_series').map(n => n.document_type);
 check('every number series the code takes is seeded (' + [...series].join(', ') + ')', [...series].every(s => docTypes.indexOf(s) >= 0), [...series].filter(s => docTypes.indexOf(s) < 0));
@@ -121,6 +130,7 @@ check('the DigiTrans account opens its home', me.ok && me.data.tiles.length > 5,
 const user = (login, name, roles, p) => { const u = ok(api('users.save', { name, login, roles }, tok), 'u ' + login); return signInAs(login, u.tempPin, p); };
 const hr = user('hema@demo.in', 'Hema HR', ['HR_MGR'], '482731'), owner = user('omana@demo.in', 'Omana Owner', ['OWNER'], '371902'), acc = user('arun@demo.in', 'Arun Accounts', ['ACC_MGR'], '593184');
 const clockWas = DT_NOW_, at = (ymd, hm) => new Date(ymd + 'T' + (hm || '10:00') + ':00+05:30'), clock = (ymd, hm) => { DT_NOW_ = () => at(ymd, hm); };
+const cr = c => { const l = Store.find('mdm.ledger', x => String(x.code) === c)[0]; return l ? Math.round(Store.all('fin.journal_line').filter(x => x.ledger_id === l.id && !x.deleted_at).reduce((a, x) => a + Number(x.credit || 0), 0) * 100) / 100 : NaN; };
 const bal = c => { const l = Store.find('mdm.ledger', x => String(x.code) === c)[0]; return l ? Math.round(Store.all('fin.journal_line').filter(x => x.ledger_id === l.id && !x.deleted_at).reduce((a, x) => a + Number(x.debit || 0) - Number(x.credit || 0), 0) * 100) / 100 : NaN; };
 let flow = null, F = {};
 try {
@@ -137,7 +147,10 @@ try {
   ok(api('loan.ask', { kind: 'salary_advance', purpose: 'Onam festival', amount: 3000, instalments: 3 }, anu), 'loan ask');
   let a = Store.find('hr.employee_account', x => x.employee_id === E.id)[0];
   ok(api('loan.decide', { id: a.id, version: a.version, decision: 'approve' }, hr), 'loan hr');
-  a = Store.get('hr.employee_account', a.id); if (a.status !== 'sanctioned') { ok(api('loan.decide', { id: a.id, version: a.version, decision: 'approve' }, owner), 'loan top'); a = Store.get('hr.employee_account', a.id); }
+  a = Store.get('hr.employee_account', a.id);
+  const ownerId = Store.find('mdm.user', u => u.login === 'omana@demo.in')[0].id;
+  F.topStage = a.status === 'pending' && String(a.approver_ids).split(',').includes(ownerId);   // pay.loan_route line_hr_top: no line manager, HR, then the top
+  ok(api('loan.decide', { id: a.id, version: a.version, decision: 'approve' }, owner), 'loan top'); a = Store.get('hr.employee_account', a.id);
   const bank = ok(api('pay.banks', {}, acc), 'banks')[0];
   clock('2026-09-21');
   ok(api('loan.pay', { id: a.id, version: a.version, bankId: bank.id, date: '2026-09-21', ref: 'NEFT-778' }, acc), 'loan paid out');
@@ -149,7 +162,7 @@ try {
   ok(api('pay.approve', { id: rid, version: v() }, acc), 'approve'); ok(api('pay.authorise', { id: rid, version: v() }, hr), 'authorise'); ok(api('pay.post', { id: rid, version: v() }, acc), 'post');
   ok(api('pay.markPaid', { id: rid, version: v(), bankId: bank.id, date: '2026-11-06', ref: 'BULK-1106' }, acc), 'paid');
   run = ok(api('pay.payDues', { id: rid, version: v(), kind: 'pf', bankId: bank.id, date: '2026-11-14', ref: 'ECR-OCT' }, acc), 'pf dues');
-  ['esi', 'pt'].forEach(k => { const x = api('pay.payDues', { id: rid, version: v(), kind: k, bankId: bank.id, date: '2026-11-14', ref: k.toUpperCase() + '-OCT' }, acc); if (x.ok) run = x.data; });
+  ['esi', 'pt'].forEach(k => { run = ok(api('pay.payDues', { id: rid, version: v(), kind: k, bankId: bank.id, date: '2026-11-14', ref: k.toUpperCase() + '-OCT' }, acc), k + ' dues'); });
   F.run = Store.get('hr.payroll_run', rid); F.dues = run.dues;
   F.slip = ok(api('pay.slip', { runId: rid, employeeId: E.id, id: (Store.find('hr.payslip', x => x.payroll_run_id === rid)[0] || {}).id }, hr), 'slip');
   ok(api('stat.fileSave', { period: '2026-10', kind: 'pf_ecr', filedOn: '2026-11-14', reference: 'TRRN-2611001', amount: 1 }, acc), 'filing');
@@ -162,6 +175,10 @@ try {
   c = Store.get('fin.expense_claim', c.id);
   ok(api('expclaims.pay', { ids: [c.id], how: 'bank', bankId: bank.id, date: day(0), ref: 'NEFT-C1' }, acc), 'claim repaid');
   F.claim = Store.get('fin.expense_claim', c.id);
+  // a second claim for a local purchase, approved by Accounts (posted to Consumables 5310) and not yet repaid
+  let c2 = ok(api('expclaims.save', { purpose: 'Office supplies', lines: [{ expense_date: day(-1), kind: 'local_purchase', description: 'Printer paper', amount: 120 }] }, anu), 'claim 2');
+  ok(api('expclaims.decide', { id: c2.id, version: c2.version, decision: 'approve' }, acc), 'claim 2 approved');
+  F.claim2 = Store.get('fin.expense_claim', c2.id);
   flow = F;
 } catch (e) { flow = e.message; DT_NOW_ = clockWas; }
 DT_NOW_ = clockWas;
@@ -173,15 +190,15 @@ if (flow && typeof flow === 'object') {
   check('the October instalment is recovered in the run', Number(inst[0].deducted) === 1000 && !!inst[0].payslip_id, inst[0]);
   check('PF paid with its challan', F.dues && F.dues.pf && F.dues.pf.paid && F.dues.pf.paid.ref === 'ECR-OCT', F.dues);
   check('the statutory filing is recorded', F.filing.length === 1 && F.filing[0].reference === 'TRRN-2611001');
-  check('the claim ₹349 is approved and repaid by bank', F.claim.status === 'paid' && F.claim.paid_how === 'bank' && Number(F.claim.approved_total || F.claim.approved || 349) === 349, F.claim);
+  check('the claim ₹349 is approved and repaid by bank', F.claim.status === 'paid' && F.claim.paid_how === 'bank' && Number(F.claim.total_approved) === 349, F.claim);
   // figures worked by hand (Labour Codes wages = basic + DA = ₹12,000; HRA and conveyance ₹5,600 are within half of ₹17,600)
   check('salaries ₹17,600 + employer PF ₹1,560 (12 % ₹1,440, EDLI 0.5 % ₹60, admin 0.5 % ₹60) + employer ESI ₹390 (3.25 %) are expensed', bal('5400') === 17600 && bal('5410') === 1560 && bal('5420') === 390, ['5400', '5410', '5420'].map(bal));
   check('the advance: ₹3,000 out, ₹1,000 recovered, ₹2,000 still owed', bal('1460') === 2000, bal('1460'));
-  check('salaries payable and PF payable are settled', bal('2400') === 0 && bal('2410') === 0, [bal('2400'), bal('2410')]);
-  check('the claim: Travelling ₹150, Telephone ₹199, claims payable settled', bal('5500') === 150 && bal('5520') === 199 && bal('2470') === 0, [bal('5500'), bal('5520'), bal('2470')]);
-  F.bal = {}; ['1210', '1460', '2400', '2410', '2420', '2430', '2440', '2470', '5400', '5410', '5420', '5500', '5520'].forEach(c => { F.bal[c] = bal(c); });
-  const cr = c => { const l = Store.find('mdm.ledger', x => String(x.code) === c)[0]; return Store.all('fin.journal_line').filter(x => x.ledger_id === l.id).reduce((a, x) => a + Number(x.credit || 0), 0); };
-  console.log('call 3 balances: ' + JSON.stringify(F.bal) + ' credits PF ' + cr('2410') + ' ESI ' + cr('2420') + ' PT ' + cr('2430') + ' TDS ' + cr('2440') + ' salaries payable ' + cr('2400') + ' dues ' + JSON.stringify(F.dues).slice(0, 400));
+  check('the loan route reached the Owner (pay.loan_route line_hr_top: no line manager, HR, then the top)', F.topStage === true);
+  check('salaries, PF, ESI, PT and TDS payable are settled', ['2400', '2410', '2420', '2430', '2440'].every(c => bal(c) === 0), ['2400', '2410', '2420', '2430', '2440'].map(bal));
+  check('net pay ₹14,903 = 17,600 − PF 1,440 − ESI 90 − PT 167 (₹1,000 a half-year ÷ 6) − advance 1,000; TDS nil', cr('2400') === 14903 && cr('2410') === 3000 && cr('2420') === 480 && cr('2430') === 167 && cr('2440') === 0, ['2400', '2410', '2420', '2430', '2440'].map(cr));
+  check('the bank paid ₹21,899 = advance 3,000 + net 14,903 + PF 3,000 + ESI 480 + PT 167 + claim 349', bal('1210') === -21899, bal('1210'));
+  check('the claims: Travelling ₹150, Telephone ₹199 repaid; the local purchase ₹120 on Consumables 5310 (CLAIM_KINDS_), still owed to Anu', F.claim2.status === 'approved' && bal('5500') === 150 && bal('5520') === 199 && bal('5310') === 120 && bal('2470') === -120, [bal('5500'), bal('5520'), bal('5310'), bal('2470')]);
 }
 const je = Store.all('fin.journal_entry').filter(j => !j.deleted_at), seededLed = new Set(Store.all('mdm.ledger').map(l => l.id));
 const unbal = je.filter(j => { const ls = Store.find('fin.journal_line', l => l.journal_entry_id === j.id && !l.deleted_at); return Math.abs(ls.reduce((s, l) => s + Number(l.debit || 0) - Number(l.credit || 0), 0)) > 0.001; });
