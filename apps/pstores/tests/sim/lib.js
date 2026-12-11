@@ -27,7 +27,10 @@ if (!process.env.DT_PV) ['parties.strict_ids', 'parties.verify_checklist', 'part
       const now = raw('modules.list', {}, token);
       if (now.ok) {
         const by = {}; now.data.modules.forEach(m => { by[m.code] = m; });
-        const changes = (action === 'modules.switch' ? [{ code: payload.code, on: payload.on }] : payload.changes || []).filter(c => by[c.code] && !!by[c.code].on !== !!c.on && !by[c.code].mandatory);
+        const asked = action === 'modules.switch' ? [{ code: payload.code, on: payload.on }] : payload.changes || [];
+        const missing = asked.filter(c => !by[c.code]).map(c => c.code);
+        if (missing.length) console.log('pstores: module change left out, not in this app: ' + missing.join(', '));
+        const changes = asked.filter(c => by[c.code] && !!by[c.code].on !== !!c.on && !by[c.code].mandatory);
         if (!changes.length) return { ok: true, data: Object.assign(now.data, { applied: [] }) };
         payload = Object.assign({}, payload, { changes }); action = 'modules.apply';
       }

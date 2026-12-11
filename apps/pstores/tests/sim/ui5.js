@@ -128,5 +128,6 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   results.forEach(r => console.log(r));
   console.log('page errors:', errors.length ? errors : 'none');
   console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  if (results.some(r => r.startsWith('FAIL')) || errors.length) process.exitCode = 1;   // a failed expectation fails the run
   await b.close();
 })();

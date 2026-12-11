@@ -29,7 +29,7 @@ const amend = (qty, extra) => api('po.amend', Object.assign({ id: po.id, version
 let r = amend(150);
 check('raised to 150 reams (₹15,000): no budget to check, the amendment is made', r.ok && !r.data.budgetCheck && Store.find('purchase.po_amendment', a => a.purchase_order_id === po.id).length === 1, r.ok ? r.data : r);
 const am = Store.find('purchase.po_amendment', a => a.purchase_order_id === po.id)[0];
-if (am.status === 'awaiting_approval') { const step = Store.find('wf.approval_step', x => x.approval_request_id === am.approval_id && !x.decision)[0], by = [sup, owner, acc, acct, dt].find(t => Auth.user(t).id === step.assignee_user_id); ok(api('approvals.decide', { stepId: step.id, version: step.version, decision: 'approve', comment: '' }, by), 'approve amendment'); }
+if (am.status === 'awaiting_approval') { const step = Store.find('wf.approval_step', x => x.approval_request_id === am.approval_id && !x.decision)[0], by = [sup, owner, acc, acct, dt].find(t => Auth.user(t).id === step.assignee_user_id); ok(api('approvals.decide', { stepId: step.id, decision: 'approve', comment: 'ok' }, by), 'amend ok'); }
 // (warn and block against a budget: not in this app)
 r = amend(100);
 check('lowering the order is never stopped', r.ok && !r.data.budgetCheck && Store.find('purchase.po_amendment', a => a.purchase_order_id === po.id).length === 2, r.ok ? r.data.result : r);

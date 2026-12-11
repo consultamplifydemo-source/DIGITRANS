@@ -216,7 +216,7 @@ const rc = Store.find('purchase.batch_recall', x => x.lot_id === C.id)[0];
 check('recalled: RCL number, the stock still held (14 in the bin + 3 in the cold room); no customer lines (Sales)',
   /^RCL\//.test(rc.recall_no) && Number(rc.stock_held) === 17 && Number(rc.delivered_qty) === 0 && !(bv.recall.lines || []).length, bv.recall);
 check('C-77 stops at once: only A-1 15 + D-1 10 free in the store', Store.get('purchase.stock_lot', C.id).status === 'recalled' && avail(mp, main) === 25, avail(mp, main));
-check('the owner hears of it (the full system also tells the storekeeper, as one who sends deliveries: Sales)', notes(owner, /Recall RCL\/.*C-77 is stopped/).length === 1 && notes(smgr, /C-77 is stopped/).length === 0);
+check('the owner and the store hear of it (the store gives goods out by issues here)', notes(owner, /Recall RCL\/.*C-77 is stopped/).length === 1 && notes(store, /C-77 is stopped/).length === 1);
 const pf2 = ok(api('batches.pick', { itemId: mp.id, locationId: main, qty: 12 }, store), 'pf2');
 check('C-77 is no longer offered: 12 from A-1 (the full system: for Fresh Foods only D-1)', pf2.plan.length === 1 && pf2.plan[0].lot_id === A.id && !pf2.plan.some(x => x.lot_id === C.id), pf2);
 r = api('recall.close', { id: rc.id, version: rc.version }, smgr);

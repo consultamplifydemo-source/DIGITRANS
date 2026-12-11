@@ -90,6 +90,18 @@ let cl = ok(api('checklists.saveAny', { kind: 'job_work_out', scope: 'all', name
 check('a checklist for any event: job work out, for everything, version 1', cl.kind === 'job_work_out' && cl.scope === 'all' && cl.version === 1 && cl.params.length === 4 && cl.params[2].evidence === 'required');
 r = api('checklists.saveAny', { kind: 'dispatch', scope: 'all', name: 'Dispatch', params: [{ parameter: 'Packed', kind: 'yes_no', mandatory: true }] }, smgr);
 check('no dispatch checklists here: deliveries are Sales', !r.ok, r);
+// the grading, on a job work challan (the full system grades the delivery's check): one bolt goes out and comes back
+const jw = ok(api('jobwork.send', { partyId: vend.id, fromLocationId: main.id, process: 'Zinc plating', lines: [{ item_id: bolt.id, qty: 1 }] }, store), 'jw send');
+const ans = (ys, pk, ev) => ({ kind: 'job_work_out', ref_id: jw.id, party_id: vend.id, checklist_id: cl.id, answers: [{ paramId: cl.params[0].id, observed: ys }, { paramId: cl.params[1].id, observed: pk }, { paramId: cl.params[2].id, observed: 'yes', evidence: ev }, { paramId: cl.params[3].id, observed: 'ok' }] });
+r = api('checks.record', ans('yes', 'pass', ''), store);
+check('a document point needs the attachment (job work out)', !r.ok && /attach the document/.test(err(r)), r);
+const ckNo = ok(api('checks.record', ans('no', 'pass', 'drive:ewb1'), store), 'ck no');
+check('a mandatory "no" fails the check', ckNo.result === 'fail', ckNo.result);
+const ckOk = ok(api('checks.record', ans('yes', 'fail', 'drive:ewb1'), store), 'ck ok');
+const rec1 = Store.get('wf.check_record', ckOk.id);
+check('the check is kept with the challan, an optional point rejected and noted', !!rec1 && rec1.result === 'pass' && rec1.ref_table === 'purchase.job_work_challan' && Store.find('wf.check_record_line', l => l.check_record_id === rec1.id).length === 4
+  && Store.find('wf.check_record_line', l => l.check_record_id === rec1.id && l.parameter === 'Packing undamaged')[0].grade === 'rejected');
+ok(api('jobwork.takeBack', { id: jw.id, version: Store.get('purchase.job_work_challan', jw.id).version, lines: [{ lineId: jw.lines[0].id, returned: 1, scrap: 0 }] }, store), 'jw back');
 // a standalone check: documents received from a vendor
 const kyc = ok(api('checklists.saveAny', { kind: 'document_in', scope: 'all', name: 'Vendor KYC', params: [{ parameter: 'GST certificate', kind: 'document', criticality: 'major' }, { parameter: 'Cancelled cheque', kind: 'document', criticality: 'major' }] }, smgr), 'kyc');
 const refs = ok(api('checks.refs', { kind: 'document_in' }, pexec), 'refs');
@@ -98,7 +110,7 @@ r = api('checks.record', { kind: 'document_in', ref_id: vend.id, party_id: vend.
 check('a document point needs the attachment', !r.ok && /attach the document/.test(err(r)), r);
 let ck = ok(api('checks.record', { kind: 'document_in', ref_id: vend.id, party_id: vend.id, checklist_id: kyc.id, answers: [{ paramId: kyc.params[0].id, observed: 'yes', evidence: 'drive:gst' }, { paramId: kyc.params[1].id, observed: 'yes', evidence: 'drive:chq' }] }, pexec), 'ck');
 check('a standalone check passes and is kept against the party', ck.result === 'pass' && ck.refNo === 'Kochi Fasteners' && ck.lines.length === 2);
-check('checks register lists it (the full system also lists the delivery\'s check)', ok(api('registers.run', { id: 'checks', from: today }, owner), 'reg').rows.length === 1);
+check('checks register lists the three checks (two on the challan, the full system has the delivery\'s one, and the standalone one)', ok(api('registers.run', { id: 'checks', from: today }, owner), 'reg').rows.length === 3);
 
 // ================= 5. and 6. (returned goods in quarantine and refund vouchers are Sales: left out)
 

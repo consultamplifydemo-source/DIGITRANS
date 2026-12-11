@@ -314,7 +314,8 @@ function apiRecallRaise_(p, user) {
     tx.update('purchase.stock_lot', lot.id, { status: 'recalled', status_reason: rc.recall_no + ': ' + reason, status_by: user.id, status_at: new Date() });
     tx.log('purchase.stock_lot', lot.id, 'recall', rc.recall_no + ' · ' + it.name + ' batch ' + lot.lot_no + ': ' + reason + ' (' + Ledger.r2(held) + ' in stock)');
     var told = {}; told[user.id] = true;
-    dtUsersWith_(user, 'purchase.stock_lot.recall').forEach(function (u) {
+    // who sends goods out is told too: the full system tells holders of sales.delivery.create; here goods leave by issues (issues.create)
+    dtUsersWith_(user, 'purchase.stock_lot.recall').concat(dtUsersWith_(user, 'purchase.purchase_request.issue')).forEach(function (u) {
       if (told[u.id]) return; told[u.id] = true;
       dtNotify_(tx, u.id, 'Recall ' + rc.recall_no + ': ' + it.name + ' batch ' + lot.lot_no + ' is stopped. ' + reason, 'batches|purchase.stock_lot|' + lot.id);
     });
