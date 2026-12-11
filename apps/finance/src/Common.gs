@@ -296,9 +296,10 @@ function apiPayments_(p, user) {
 /* ---------------------------------------------------------------- from Payables.gs: the payment queue and the bank file */
 function apiPaymentQueue_(p, user) {
   var today = dtDay_();   // finance: the payable open items of expense bills and opening dues (no supplier bills, lab holds or quality claims here)
+  var creditOf = {};   // final fix M4: each vendor's credits (payable items below nil: advances, notes) added up once, not once per bill
+  Store.find('fin.open_item', function (y) { return y.side === 'payable' && dtNum_(y.balance) < -0.005; }).forEach(function (y) { creditOf[y.party_id] = (creditOf[y.party_id] || 0) - dtNum_(y.balance); });
   var rows = Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005; }).map(function (x) {
-    var v = dtVendorByParty_(x.party_id) || {};
-    var credit = Store.find('fin.open_item', function (y) { return y.party_id === x.party_id && y.side === 'payable' && dtNum_(y.balance) < -0.005; }).reduce(function (s, y) { return s - dtNum_(y.balance); }, 0);
+    var v = dtVendorByParty_(x.party_id) || {}, credit = creditOf[x.party_id] || 0;
     return { id: x.id, version: x.version, vendorId: x.party_id, vendor: dtParty_(x.party_id).name, bill: x.document_no, billId: '', po: '', date: x.document_date, due: x.due_date,
       late: dtDay_(x.due_date) < today, amount: dtNum_(x.amount), balance: dtNum_(x.balance), held: '', claim: 0, advance: Ledger.r2(credit),
       term: (Store.get('mdm.payment_term', v.payment_term_id) || {}).name || '', tds: v.tds_section || '' };

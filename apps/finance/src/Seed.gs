@@ -108,12 +108,7 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
   ins('mdm', 'payment_term', [['Immediate', 0], ['15 days', 15], ['30 days', 30], ['45 days', 45], ['60 days', 60], ['90 days', 90], ['120 days', 120]].map(function (p) {
     return { name: p[0], days: p[1], basis: 'invoice_date', msme_capped: p[1] > 0 };
   }));
-  // reasons of the first install: discounts, cancellations, lost sales, credit notes
-  ins('mdm', 'reason_code', [
-    ['discount', 'competition', 'Matching a competitor price'], ['discount', 'volume', 'Large order'], ['discount', 'old_stock', 'Old or slow-moving stock'],
-    ['cancellation', 'customer_request', 'Customer asked to cancel'], ['cancellation', 'entry_error', 'Entered by mistake'],
-    ['lost_sale', 'price', 'Price'], ['lost_sale', 'availability', 'Not in stock'], ['credit_note', 'rate_difference', 'Rate difference']
-  ].map(function (x) { return { kind: x[0], code: x[1], label: x[2], active: true }; }));
+  // final fix: no reason codes are seeded (the full system's are for discounts, cancellations and lost sales; nothing here reads them)
 
   // Ledger groups (the ledgers themselves are added by dtUpgrade_ from SA_LEDGERS_)
   if (empty('mdm', 'ledger_group')) {
@@ -234,7 +229,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // was 194A (Drop 11.2), for loans taken and given
   var tds = {}; tab('mdm', 'tax_code').rows.forEach(function (t) { if (t.kind === 'tds') tds[t.name] = true; });
   add('mdm', 'tax_code', TDS_CODES_.filter(function (t) { return !tds[t[1]]; }).map(function (t) {
-    return { name: t[1], kind: 'tds', section: t[0], old_section: t[7], rate: t[3], payee_kind: t[2], threshold_single: t[4] === null ? '' : t[4], threshold_annual: t[5] === null ? '' : t[5], threshold_mode: t[6], valid_from: new Date(2025, 3, 1) };
+    return { name: t[1], kind: 'tds', section: t[0], old_section: t[7], rate: t[3], payee_kind: t[2], threshold_single: t[4] === null ? '' : t[4], threshold_annual: t[5] === null ? '' : t[5], threshold_mode: t[6], valid_from: t[7] === '194A' ? new Date(2026, 3, 1) : new Date(2025, 3, 1) };   // the 5(iii) loan-interest code from 1 April 2026, as the full system's step 49 seeds it
   }));
   // TCS on bills (off until Accounts switches tcs.enabled on and confirms the rate): the full system's code for scrap (Drop 10.6)
   if (!tab('mdm', 'tax_code').rows.some(function (t) { return t.kind === 'tcs'; }))
