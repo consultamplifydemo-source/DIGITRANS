@@ -44,7 +44,8 @@ check('stub saw push then deploy', lines.length === 2 && lines[0].args.includes(
 check('the project file points at the stand-in script and build/src, which exists with files', lines[0] && lines[0].scriptId === '1STUBSCRIPT' && lines[0].rootDir === 'build/src' && lines[0].exists && lines[0].files > 30, JSON.stringify(lines[0]));
 check('deploy used -i with the stand-in deployment', lines[1] && lines[1].args.join(' ').includes('-i AKfycbSTUB'), JSON.stringify(lines[1]));
 check('a copy of the pushed tree is kept and has no marker', fs.existsSync(path.join(outBase, 'one', 'Api.gs')) && !fs.existsSync(path.join(outBase, 'one', '.dt-build')));
-check('no build worktree is left', !spawnSync('git', ['worktree', 'list'], { cwd: ROOT, encoding: 'utf8' }).stdout.includes('dt-build-'));
+// only this app's build worktrees (dt-build-sales-<system>): the full system's deploys use dt-build-<system> and may be running from another checkout
+check('no build worktree is left', !spawnSync('git', ['worktree', 'list'], { cwd: ROOT, encoding: 'utf8' }).stdout.includes('dt-build-sales-'));
 check('the real checkout is unchanged', state() === before);
 r = node(['one', 'x', '--skip-checks'], { DT_SYSTEMS: env.DT_SYSTEMS });
 check('--skip-checks is refused without the stand-in clasp', r.status === 1, r.stderr);
