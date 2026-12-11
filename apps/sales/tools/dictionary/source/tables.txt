@@ -1,0 +1,114 @@
+# Tables of the Sales app (one schema.table a line). tools/apps/draw_extract.py turns this into extract.json.
+# The purchase schema is added by the script for modules kept; app.json "exclude" takes out all of it but the
+# stock-on-hand tables (stock_ledger, stock_balance, stock_lot, inventory_adjustment and its line).
+# Platform
+cfg.files
+cfg.archive_policy
+cfg.module
+cfg.profile_module
+cfg.module_switch
+cfg.settings
+cfg.ui_action
+cfg.ui_text
+cfg.session
+cfg.tx_log
+cfg.job_state
+cfg.import_batch
+mdm.company
+mdm.company_profile
+mdm.department
+mdm.branch
+mdm.fiscal_year
+mdm.number_series
+mdm.transaction_type
+mdm.authority_rule
+mdm.reason_code
+mdm.user
+mdm.role
+mdm.permission
+mdm.role_permission
+mdm.user_role
+mdm.user_permission
+mdm.user_module
+mdm.designation
+mdm.group_entity
+# Parties (customers; vendors only as commission agents), items, places, tax
+mdm.party
+mdm.party_address
+mdm.party_contact
+mdm.party_contact_point
+mdm.party_document
+mdm.party_doc_exception
+mdm.party_bank_account
+mdm.party_verification
+mdm.customer
+mdm.vendor
+mdm.credit_group
+mdm.payment_term
+mdm.price_list
+mdm.price_list_item
+mdm.scheme
+mdm.item
+mdm.item_category
+mdm.attribute_def
+mdm.item_attribute
+mdm.item_checklist
+mdm.item_check_param
+mdm.uom
+mdm.item_uom_conversion
+mdm.location
+mdm.tax_code
+mdm.country
+mdm.business_category
+mdm.gst_state
+mdm.hsn_sac
+# Sales schema: orders, quotations, leads, deliveries, bills, credit notes, packages, agreements, counter sale, commission
+sales.*
+# Stock on hand (the rest of the purchase schema is excluded in app.json)
+purchase.stock_ledger
+purchase.stock_balance
+purchase.stock_lot
+purchase.inventory_adjustment
+purchase.inventory_adjustment_line
+# Books the kept code posts to
+mdm.ledger_group
+mdm.ledger
+mdm.cost_centre
+mdm.bank_account
+fin.journal_entry
+fin.journal_line
+fin.journal_tax_line
+fin.open_item
+fin.allocation
+fin.receipt
+fin.refund_voucher
+fin.payment
+fin.voucher
+fin.voucher_line
+fin.period_lock
+fin.tds_credit
+# Workflow
+wf.approval_request
+wf.approval_step
+wf.delegation
+wf.audit_log
+wf.audit_heartbeat
+wf.notification
+wf.alert_rule
+wf.check_record
+wf.check_record_line
+wf.outgoing_document
+# Industry modules kept: LOY, DMS, ECM, FRN, PRP
+ops.member_plan
+ops.member
+ops.points_ledger
+ops.beat
+ops.beat_visit
+ops.online_order
+ops.franchise
+ops.franchise_report
+ops.property
+ops.listing
+ops.lease
+ops.lease_bill
+ops.maintenance

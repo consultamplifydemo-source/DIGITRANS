@@ -3,7 +3,7 @@
 Run in apps/<code>/tools/dictionary:   python <repo>/tools/apps/draw_extract.py [source/dd-3.04.json]
 
 Reads source/app.json (code, name, modules, and optionally exclude: tables never taken, even when the purchase schema
-would add them), source/tables.txt (one schema.table a line; a line `schema.*` takes the
+would add them, and keep_columns {table: [columns]}: columns kept though their module is not), source/tables.txt (one schema.table a line; a line `schema.*` takes the
 whole schema) and the full dictionary. A table's columns are kept except where a column points to a table that is not
 kept, or belongs to a module that is not kept. Standard columns are always kept. Writes source/extract.json and
 ../../EXTRACT.md. Names are never changed.
@@ -45,6 +45,7 @@ for t, r in tabs.items():
         keep.append(t)
 keep = [t for i, t in enumerate(keep) if t not in keep[:i]]
 EXCLUDE = app.get('exclude', [])
+FORCE = app.get('keep_columns', {})   # {table: [columns]} kept though their module is not (the Sales app keeps vendors as commission agents)
 bad = [t for t in EXCLUDE if t not in tabs]
 if bad:
     sys.exit('Excluded but not in the dictionary: ' + ', '.join(bad))
@@ -61,7 +62,7 @@ for t in sorted(keep, key=lambda x: list(tabs).index(x)):
         ref = str(c['ref'] or '')
         p = ref.split('.')
         why = ''
-        if c['column'] not in STD:
+        if c['column'] not in STD and c['column'] not in FORCE.get(t, ()):
             if len(p) == 2 and ref[0] != '@' and ref not in kept and ref in tabs:
                 why = 'points to ' + ref + ' (not in the app)'
             elif c['module'] and c['module'] not in MODS:
@@ -92,6 +93,10 @@ md = ['# ' + app['name'] + ' app (' + app['code'] + '): extract from dd-' + ver,
       '## How columns were dropped from kept tables',
       'A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-' + ver + ' and become optional by being absent.', '',
       '| Table | Column dropped | Why |', '| --- | --- | --- |']
+if app.get('how'):   # an app that says in its own words how its tables were chosen (app.json "how", a list of lines)
+    i = md.index('## How the tables were chosen') + 1
+    j = md.index('## How columns were dropped from kept tables')
+    md[i:j] = list(app['how']) + ['']
 for t, x in dropped:
     md.append('| %s | %s%s | %s |' % (t, x['column'], ' *' if x['required'] else '', x['why']))
 md += ['', '## Tables in the extract', '', '| Table | What it holds | Module | Columns kept |', '| --- | --- | --- | --- |']
