@@ -24,6 +24,15 @@ while ((m = re.exec(page))) {
 }
 const reOpt = /\bopt\(\s*'([a-z0-9_]+)'\s*\)/g;
 while ((m = reOpt.exec(page))) fb['opt.' + m[1]] = fb['opt.' + m[1]] || new Set();
+// Sales app: helpers that put a group in front of a key (bgT('end') is T('bg.end')); a group the app dropped left the agreement
+// screens in English in Hindi and Malayalam, found by porting ui153
+const helpers = {};
+const reH = /function ([a-zA-Z0-9_]+)\(k, \w+\) \{ return T\('([a-z0-9]+)\.' \+ k/g;
+while ((m = reH.exec(page))) helpers[m[1]] = m[2];
+Object.keys(helpers).forEach(h => {
+  const rh = new RegExp('\\b' + h + "\\(\\s*'([a-z0-9_]+)'\\s*(?:,\\s*'((?:[^'\\\\]|\\\\.)*)')?", 'g');
+  while ((m = rh.exec(page))) { if (/_$/.test(m[1])) continue; const k = helpers[h] + '.' + m[1]; (fb[k] = fb[k] || new Set()); if (m[2] != null) fb[k].add(m[2].replace(/\\'/g, "'")); }
+});
 
 // The dictionary's text wins over a page's fallback, so a fallback that says something else
 // never shows. Variants reviewed as saying the same thing are listed here.
