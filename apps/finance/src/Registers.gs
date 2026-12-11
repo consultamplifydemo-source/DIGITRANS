@@ -17,7 +17,7 @@ var REGISTER_ACTIONS = {
 var REGISTERS_ = [
   ['15.01', 'day_book', 'Day book', 'Every journal of the period with its type, the document behind it, the narration, debits and credits', 'fin.journal_entry.view', ['from', 'to', 'kind']],
   ['15.02', 'vouchers', 'Voucher register', 'Vouchers and expense bills with their party, amount and status, who raised and who posted them, totals by status', 'fin.voucher.view', ['from', 'to', 'kind', 'status']],
-  ['15.03', 'money', 'Receipts and payments', 'Receipts, vendor payments and receipt and payment vouchers, by cash or bank account, with the net (a reversed voucher shows its reversal)', ['fin.receipt.view', 'fin.payment.view'], ['from', 'to', 'bank']],
+  ['15.03', 'money', 'Receipts and payments', 'Every entry on a cash or bank account from the books (receipts, payments, refunds, vouchers, loans, challans and the rest), by account, with the net; contras between our own accounts left out', ['fin.receipt.view', 'fin.payment.view'], ['from', 'to', 'bank']],
   ['15.04', 'output_gst', 'Output GST by bill', 'Output GST on each issued bill and credit note (as minus), with the GSTR-1 table it goes in', 'sales.invoice.view', ['from', 'to', 'customer']],
   ['15.05', 'input_gst', 'Input GST by bill', 'Input GST on each posted expense bill: eligible, reverse charge, blocked, held back under rule 37, and GSTR-2B', ['fin.voucher.view', 'fin.gst_return.view'], ['from', 'to', 'vendor']],
   ['15.06', 'dues_age', 'Receivables and payables by age', 'What customers owe and what is owed to vendors as on a date, by how late it is, with MSME bills marked', ['fin.receipt.view', 'fin.payment.view'], ['to', 'side', 'party']],
@@ -229,34 +229,39 @@ var REGISTER_FN_ = {
       groupBy: 'status', groupOrder: ['draft', 'awaiting_approval', 'posted', 'cancelled'], noGrandTotal: true };
   },
   /**
-   * 15.03 Receipts and payments. Money received (posted receipts, and receipt vouchers) and paid (posted payments to vendors, and
-   * payment vouchers) by the cash or bank account it went into or came out of, with the net; totals per account. A receipt is what
-   * came in (TDS the customer kept back is not money). Cheques returned and payments that came back are left out; contras move money
-   * between our own accounts and are left out too.
+   * 15.03 Receipts and payments (final fix, ruling RF11). Built from the books: every journal line on the ledger of a cash or bank
+   * account (mdm.bank_account), one row per journal and account with what came in and what went out, so the net of an account is
+   * its ledger's movement in the period less contras. A journal whose lines are all on cash and bank ledgers (a contra between two
+   * of our own accounts) is left out. Each row names its document (dtJournalSource_) and shows only to people who may see that
+   * kind: receipts fin.receipt.view; vendor payments and vendor refunds fin.payment.view; refund vouchers fin.refund_voucher.view;
+   * vouchers (receipt, payment, journal, a reversal) fin.voucher.view; every other kind (loans, investments, donations, GST and TDS
+   * challans, cheques returned, payments that came back, ...) fin.journal_entry.view. A reversal is its own journal, so its own row.
    */
   money: function (f, user) {
-    var acct = {}, rows = [];
-    Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).forEach(function (b) { acct[b.id] = (Store.get('mdm.ledger', b.ledger_id) || {}).name || b.bank_name || ''; });
-    var add = function (date, doc, partyId, bankId, way, amt) { if (!f.inP(date) || (f.bank && bankId !== f.bank)) return; rows.push({ date: date, doc: doc, party: partyId ? dtParty_(partyId).name || '' : '', account: acct[bankId] || '', way: way || '', in: amt > 0 ? amt : 0, out: amt < 0 ? -amt : 0, net: amt }); };
-    // each kind only for people who may see it: receipts (fin.receipt.view), vendor payments (fin.payment.view), vouchers (fin.voucher.view)
-    if (user.can('fin.receipt.view')) Store.find('fin.receipt', function (r) { return r.status === 'posted'; }).forEach(function (r) { add(r.receipt_date, 'Receipt ' + r.receipt_no, r.party_id, r.bank_account_id, r.mode, dtNum_(r.amount)); });
-    if (user.can('fin.payment.view')) Store.find('fin.payment', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.payment_date, 'Payment ' + x.payment_no, x.party_id, x.bank_account_id, x.mode, -dtNum_(x.amount)); });
-    if (user.can('fin.voucher.view')) {
-      var vs = Store.find('fin.voucher', function (v) { return v.status === 'posted'; }), byNo = {}, bankOf = {};
-      Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).forEach(function (b) { bankOf[b.ledger_id] = b.id; });
-      vs.forEach(function (v) { byNo[v.voucher_no] = v; });
-      vs.filter(function (v) { return v.kind === 'receipt' || v.kind === 'payment'; }).forEach(function (v) { add(v.voucher_date, 'Voucher ' + v.voucher_no, v.party_id, v.bank_account_id, '', (v.kind === 'receipt' ? 1 : -1) * dtNum_(v.total_value)); });
-      // a reversed receipt or payment voucher: the posted journal that reverses it (narration "Reverses <no>: why") brings the money back, row by row on its cash or bank lines
-      vs.filter(function (v) { var m = v.kind === 'journal' && /^Reverses (\S+):/.exec(v.narration || ''); return m && byNo[m[1]] && (byNo[m[1]].kind === 'receipt' || byNo[m[1]].kind === 'payment'); }).forEach(function (v) {
-        var orig = byNo[/^Reverses (\S+):/.exec(v.narration)[1]], amt = {};
-        dtVoucherLines_(v.id).forEach(function (l) { var b = bankOf[l.ledger_id]; if (b) amt[b] = Ledger.r2((amt[b] || 0) + dtNum_(l.debit) - dtNum_(l.credit)); });
-        Object.keys(amt).forEach(function (b) { if (amt[b]) add(v.voucher_date, 'Voucher ' + v.voucher_no + ' (reverses ' + orig.voucher_no + ')', orig.party_id, b, '', amt[b]); });
+    var acct = {}, bankOf = {}, rows = [];
+    Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).forEach(function (b) { acct[b.id] = (Store.get('mdm.ledger', b.ledger_id) || {}).name || b.bank_name || ''; if (b.ledger_id) bankOf[b.ledger_id] = b.id; });
+    var RIGHT = { 'fin.receipt': 'fin.receipt.view', 'fin.payment': 'fin.payment.view', 'fin.vendor_refund': 'fin.payment.view', 'fin.refund_voucher': 'fin.refund_voucher.view', 'fin.voucher': 'fin.voucher.view' };
+    var je = {}, lines = {};
+    Store.find('fin.journal_entry', function (e) { return f.inP(e.posting_date); }).forEach(function (e) { je[e.id] = e; });
+    Store.find('fin.journal_line', function (l) { return !!je[l.journal_entry_id]; }).forEach(function (l) { (lines[l.journal_entry_id] = lines[l.journal_entry_id] || []).push(l); });
+    Object.keys(lines).forEach(function (id) {
+      var ls = lines[id], e = je[id], amt = {};
+      if (!ls.some(function (l) { return bankOf[l.ledger_id]; }) || ls.every(function (l) { return bankOf[l.ledger_id]; })) return;   // no money moved, or a contra
+      var src = dtJournalSource_(e), right = RIGHT[src.table] || 'fin.journal_entry.view';
+      if (!user.can(right)) return;
+      ls.forEach(function (l) { var b = bankOf[l.ledger_id]; if (b) amt[b] = Ledger.r2((amt[b] || 0) + dtNum_(l.debit) - dtNum_(l.credit)); });
+      var row = null; try { row = src.table && src.id ? Store.get(src.table, src.id) : null; } catch (x) { row = null; }
+      var partyId = (row && row.party_id) || (ls.filter(function (l) { return l.party_id; })[0] || {}).party_id || '';
+      var what = REG_SOURCE_[src.table] || '', doc = src.no ? (what ? what + ' ' : '') + src.no : (e.narration || e.voucher_no || what);
+      Object.keys(amt).forEach(function (b) {
+        if (!amt[b] || (f.bank && b !== f.bank)) return;
+        rows.push({ date: e.posting_date, doc: doc, party: partyId ? dtParty_(partyId).name || '' : '', account: acct[b] || '', way: (row && row.mode) || '', in: amt[b] > 0 ? amt[b] : 0, out: amt[b] < 0 ? -amt[b] : 0, net: amt[b] });
       });
-    }
+    });
     rows.sort(function (a, b) { return dtDay_(a.date) - dtDay_(b.date) || String(a.doc).localeCompare(String(b.doc)); });
     var order = []; rows.forEach(function (x) { if (order.indexOf(x.account) < 0) order.push(x.account); }); order.sort();
     return { columns: [C_('date', 'Date', 'date'), C_('doc', 'Document'), C_('party', 'Party'), C_('account', 'Cash or bank account'), C_('way', 'Paid by', 'status'), C_('in', 'Money in', 'money'), C_('out', 'Money out', 'money'), C_('net', 'Net', 'money')], rows: rows,
-      groupBy: 'account', groupOrder: order, groupRaw: true, note: 'Lists receipts, vendor payments and receipt and payment vouchers, each for people who may see them; a reversed voucher shows its reversal. Contras between our own accounts, cheques returned and payments that came back are left out.' };
+      groupBy: 'account', groupOrder: order, groupRaw: true, note: 'From the books: every entry on a cash or bank account, each for people who may see its kind of document; a reversal shows as its own entry. Contras between our own accounts are left out, so an account\'s net is its ledger\'s movement less contras.' };
   },
   /**
    * 15.04 Output GST by bill: as the Sales app's 14.11 (the same code path). One row per issued bill and per posted credit note that

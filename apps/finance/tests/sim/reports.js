@@ -128,8 +128,14 @@ check('15.05: the eligible credit agrees with the books\' input GST', Math.abs(c
   const rv = ok(api('vouchers.reverse', { id: pv.id, reason: 'Paid twice' }, acct), 'reverse');
   ok(api('vouchers.post', { id: rv.id, version: Store.get('fin.voucher', rv.id).version }, acc), 'post reversal');
   r = run('money'); col = colOf(r);
-  check('15.03: the payment voucher out ₹1,000 and its reversal in ₹1,000, on the bank', r.rows.length === 4 && r.rows.some(x => x.doc === 'Voucher ' + pv.no && x.out === 1000) && r.rows.some(x => x.doc === 'Voucher ' + rv.no + ' (reverses ' + pv.no + ')' && x.in === 1000 && x.account === r.rows[0].account), r.rows);
+  check('15.03: the payment voucher out ₹1,000 and its reversal in ₹1,000 as its own journal row, on the bank (RF11: from the books, no narration matching)', r.rows.length === 4 && r.rows.some(x => x.doc === 'Voucher ' + pv.no && x.out === 1000) && r.rows.some(x => x.doc === 'Voucher ' + rv.no && x.in === 1000 && x.account === r.rows[0].account), r.rows);
   check('15.03 totals by hand: in ₹12,600, out ₹6,900, net ₹5,700', col('in').total === 12600 && col('out').total === 6900 && col('net').total === 5700, r.columns.map(c => c.k + '=' + c.total));
+  // RF11: each account's net equals its ledger's movement for the day (books.ledger) less contras. By hand: the bank ledger moved
+  // +11,600 − 5,900 − 1,000 + 1,000 − 2,000 (the contra to cash) = +3,700; 15.03 bank net ₹5,700 = 3,700 + 2,000. The cash ledger moved
+  // +2,000, all of it the contra: 15.03 shows nothing on cash.
+  const ledMove = b => { const L = ok(api('books.ledger', { ledgerId: b.ledgerId || Store.get('mdm.bank_account', b.id).ledger_id, from: B.today, to: B.today }, acc), 'ledger'); return Ledger.r2(L.debit - L.credit); };
+  const netOf = id => Ledger.r2(run('money', acc, { bank: id }).rows.reduce((a, x) => a + x.net, 0));
+  check('15.03: each account\'s net is its ledger\'s movement less contras: bank 5,700 = 3,700 + 2,000; cash 0 = 2,000 − 2,000', ledMove(B.bank) === 3700 && netOf(B.bank.id) === 5700 && netOf(B.bank.id) === ledMove(B.bank) + 2000 && ledMove(B.cash) === 2000 && netOf(B.cash.id) === ledMove(B.cash) - 2000, [ledMove(B.bank), netOf(B.bank.id), ledMove(B.cash), netOf(B.cash.id)]);
   const ex = run('money', exec);
   check('15.03 for a sales executive (receipts only): the receipt ₹11,600, no payment and no voucher', ex.rows.length === 1 && ex.rows[0].in === 11600 && /^Receipt /.test(ex.rows[0].doc), ex.rows);
   const pexec = require('./lib.js').addUser(dt, 'Priya Purchase', 'priya@fin.in', ['PURCHASE_EXEC']);
@@ -328,4 +334,11 @@ const from = '2000-01-01', to = new Date(Date.now() + 19800000 + 864e5 * 2).toIS
 const pdf = ok(api('registers.pdf', { id: 'input_gst', from: today, to: today }, acc), 'pdf');
 const html = Buffer.from(pdf.dataUrl.split(',')[1], 'base64').toString('utf8');
 check('the PDF has 15.05 with its totals and the credit in words', /INPUT GST BY BILL/i.test(html) && /19,000/.test(html) && /Blocked/.test(html) && /1,800/.test(html) && !/app\./.test(html), html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1200));
+// ---- RF11: an entry of any other kind (here a donation, FUND) on a cash account shows only with fin.journal_entry.view: ₹700 into cash
+{
+  const cashLed = Store.get('mdm.bank_account', B.cash.id).ledger_id, don = Store.find('mdm.ledger', l => String(l.code) === '4965')[0];
+  Tx.run('t', Auth.user(acc), tx => Ledger.post(tx, Auth.user(acc), { voucherType: 'receipt', date: dtDay_(), sourceTable: 'ops.donation', sourceId: Utilities.getUuid(), module: 'FUND', narration: 'Donation test', lines: [{ ledger_id: cashLed, debit: 700 }, { ledger_id: don.id, credit: 700 }] }));
+  const a = run('money', acc, { bank: B.cash.id }), e = run('money', exec, { bank: B.cash.id });
+  check('15.03: another kind of entry (a donation) shows to Accounts, with its narration, ₹700 into cash; the sales executive (no fin.journal_entry.view) does not see it', a.rows.length === 1 && a.rows[0].in === 700 && a.rows[0].doc === 'Donation test' && e.rows.length === 0, [a.rows, e.rows]);
+}
 done();
