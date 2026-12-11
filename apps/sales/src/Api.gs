@@ -89,7 +89,7 @@ var TILES = [
   { a: 'collect', p: 'fin.receipt.create', g: 'accounts', page: 'collect' },
   { a: 'credit_notes', any: ['sales.credit_note.view', 'sales.credit_note.receive'], g: 'sales', page: 'creditNotes' },
   { a: 'bounces', p: 'fin.receipt.bounce', g: 'accounts', page: 'bounces' },
-  { a: 'registers', any: ['sales.credit_note.view', 'fin.receipt.bounce', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'mdm.group_entity.edit', 'wf.audit_log.view', 'wf.check_record.view'], g: 'reports', page: 'registers' },
+  { a: 'registers', any: ['sales.invoice.view', 'sales.sales_order.view', 'fin.receipt.view', 'sales.credit_note.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'mdm.group_entity.edit', 'wf.audit_log.view', 'wf.check_record.view'], g: 'reports', page: 'registers' },   // Task 7: shown as Reports (app.reports); the rights of the registers it lists
   { a: 'party', any: ['mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.edit', 'mdm.party.verify', 'mdm.customer.credit.edit', 'mdm.party.contacts'], g: 'masters', page: 'parties' },
   { a: 'item', p: 'mdm.item.view', g: 'masters', page: 'items' },
   { a: 'stock', p: 'purchase.stock_balance.view', g: 'stores', page: 'stock' },
@@ -274,6 +274,8 @@ function uiBundle_(lang) {
   var text = {}, icons = {};
   Store.all('cfg.ui_text').forEach(function (r) { text[r.key] = r[lang] || r.en; });
   Store.all('cfg.ui_action').forEach(function (r) { icons[r.action] = { icon: r.icon, caption: r['caption_' + lang] || r.caption_en, module: r.module }; });
+  // Sales app (Task 7): the registers tile is Reports. Its action caption belongs to module C4 (purchase), which this app leaves out.
+  if (text['app.reports']) icons.registers = { icon: (icons.registers || {}).icon || 'summarize', caption: text['app.reports'], module: '' };
   return { lang: lang, text: text, icons: icons };
 }
 /**

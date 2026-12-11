@@ -7,5 +7,14 @@
  {"key": "app.cm_base", "en": "Sales counted", "hi": "गिनी गई बिक्री", "ml": "കണക്കാക്കിയ വിൽപന"},
  {"key": "app.cm_own_rate", "en": "Of it at own rates", "hi": "इसमें अपनी दरों पर", "ml": "അതിൽ സ്വന്തം നിരക്കിൽ"},
  {"key": "app.no_auto_buy", "en": "Alerts only: nothing is bought by itself. Tell Purchase what is needed.", "hi": "केवल चेतावनी: अपने आप कुछ नहीं खरीदा जाता। जो चाहिए वह खरीद विभाग को बताएँ।", "ml": "മുന്നറിയിപ്പ് മാത്രം: സ്വയം ഒന്നും വാങ്ങില്ല. വേണ്ടത് പർച്ചേസിനെ അറിയിക്കുക."},
- {"key": "app.cm_total", "en": "Total", "hi": "कुल", "ml": "ആകെ"}
+ {"key": "app.cm_total", "en": "Total", "hi": "कुल", "ml": "ആകെ"},
+ {"key": "app.reports", "en": "Reports", "hi": "रिपोर्ट", "ml": "റിപ്പോർട്ടുകൾ"},
+ {"key": "app.reports_sales", "en": "Sales", "hi": "बिक्री", "ml": "വിൽപന"},
+ {"key": "app.reports_money", "en": "Customers and money", "hi": "ग्राहक और पैसा", "ml": "ഉപഭോക്താക്കളും പണവും"},
+ {"key": "app.reports_checks", "en": "Checks", "hi": "जाँच", "ml": "പരിശോധനകൾ"},
+ {"key": "app.gstr1_4a", "en": "4A B2B (registered)", "hi": "4A B2B (पंजीकृत)", "ml": "4A B2B (രജിസ്റ്റർ ചെയ്തവർ)"},
+ {"key": "app.gstr1_5", "en": "5 B2C large", "hi": "5 B2C बड़े", "ml": "5 B2C വലിയവ"},
+ {"key": "app.gstr1_6a", "en": "6A Exports", "hi": "6A निर्यात", "ml": "6A കയറ്റുമതി"},
+ {"key": "app.gstr1_7", "en": "7 B2C (others)", "hi": "7 B2C (अन्य)", "ml": "7 B2C (മറ്റുള്ളവ)"},
+ {"key": "app.gstr1_9b", "en": "9B Credit notes", "hi": "9B क्रेडिट नोट", "ml": "9B ക്രെഡിറ്റ് നോട്ടുകൾ"}
 ]

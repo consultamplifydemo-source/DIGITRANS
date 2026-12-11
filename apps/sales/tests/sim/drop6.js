@@ -128,6 +128,6 @@ check('11.01 credit notes with GST for GSTR-1', run('credit_notes').rows.length 
 check('11.02 cheques returned', run('bounced').rows.length === 2 && run('bounced').rows.some(x => x.reason === 'Funds insufficient' && x.charges === 500));
 check('11.03 advances', run('advances').rows[0].tax === 1800 && run('advances').rows[0].taxLeft === 0 && run('advances').rows[0].left === 0);
 const sl = ok(api('registers.list', {}, exec), 'rl').registers.map(x => x.id);
-check('Sales see the sales and receipt registers, not the purchase ones', sl.join() === 'credit_notes,bounced,advances', sl);
+check('Sales see the sales and receipt registers, not the purchase ones', sl.join() === 'credit_notes,bounced,advances,orders,sales,receipts,by_customer,by_item,output_gst', sl);   // Task 7: the sales reports 14.01-14.05 and 14.11
 { const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('nightly integrity check: books, stock and edit log agree', ic.issues === 0, ic); }
 done();
