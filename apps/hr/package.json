@@ -3,6 +3,6 @@
   "private": true,
   "description": "DigiTrans HR app",
   "scripts": {
-    "test": "node tests/sim/hr.js && node tests/sim/leftout.js"
+    "test": "node tests/sim/calls.js && node tests/sim/loadorder.js && node tests/sim/hr.js && node tests/sim/leftout.js && node tests/sim/modules.js"
   }
 }

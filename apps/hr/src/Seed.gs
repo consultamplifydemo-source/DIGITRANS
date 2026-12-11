@@ -435,12 +435,8 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     add('cfg', 'settings', [['ledger.tds_payable', led15['2150'] && led15['2150'].id, 'C2'], ['ledger.purchase_returns', led15['5210'] && led15['5210'].id, 'C4'],
       ['tds.enabled', 'no', 'C2'], ['landed.lookback_days', '120', 'C4'], ['jobwork.return_months', '12', 'JOB'], ['jobwork.return_alert_days', '30', 'JOB']]
       .filter(function (x) { return !set15[x[0]] && x[1]; }).map(function (x) { return { key: x[0], value: String(x[1]), module: x[2], locked_by_digitrans: false }; }));
-    var tc15 = {}; tab('mdm', 'tax_code').rows.forEach(function (t) { if (t.kind === 'tds') tc15[t.name] = true; });
-    TDS_CODES_.forEach(function (t) { if (tc15[t[8]]) tc15[t[1]] = true; });   // Drop 5.3.1: a code still under its 1961 name is relabelled by step 38, not added again
     var fy15 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
-    add('mdm', 'tax_code', TDS_CODES_.filter(function (t) { return !tc15[t[1]] && t[7] !== '194A'; }).map(function (t) {
-      return { name: t[1], kind: 'tds', section: t[0], old_section: t[7], rate: t[3], payee_kind: t[2], threshold_single: t[4] === null ? '' : t[4], threshold_annual: t[5] === null ? '' : t[5], threshold_mode: t[6], valid_from: new Date(2025, 3, 1) };
-    }));
+    // HR app: TDS codes (mdm.tax_code) are left out
     if (fy15) {
       var ns15 = {}; tab('mdm', 'number_series').rows.forEach(function (n) { ns15[n.document_type] = true; });
       add('mdm', 'number_series', [['debit_note', 'DN/{FY}/####'], ['landed_cost', 'LC/{FY}/####'], ['job_work_challan', 'JW/{FY}/####']].filter(function (n) { return !ns15[n[0]]; })
@@ -803,14 +799,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   }
   // 38. Drop 5.3.1: TDS under the Income-tax Act 2025. The seeded codes take their row of section 393(1) and keep the 1961 section;
   //     a vendor's section copied from its code follows. Codes the client added are left alone.
-  var tds38 = {}; TDS_CODES_.forEach(function (t) { tds38[t[8]] = t; });
-  var re38 = {};
-  tab('mdm', 'tax_code').rows.forEach(function (c) {
-    var t = c.kind === 'tds' && tds38[c.name]; if (!t) return;
-    upd('mdm', 'tax_code', c, { name: t[1], section: t[0], old_section: t[7] }); re38[c.id] = t;
-  });
-  tab('mdm', 'vendor').rows.forEach(function (v) { var t = re38[v.tds_tax_code_id]; if (t && (!v.tds_section || v.tds_section === t[7])) upd('mdm', 'vendor', v, { tds_section: t[0] }); });
-  if (Object.keys(re38).length) log.push('TDS codes moved to section 393 of the Income-tax Act 2025: ' + Object.keys(re38).length);
+  // HR app: no TDS codes or vendors here
   // 39. Drop 7.3: freight and charges on goods still waiting for inspection are held in 1480 until the goods are decided.
   if (company) {
     var g39 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g39[g.name] = g; });
@@ -977,10 +966,6 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var fy49 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
     if (fy49 && !tab('mdm', 'number_series').rows.some(function (n) { return n.company_id === company.id && n.document_type === 'borrowing'; })) add('mdm', 'number_series', [{ company_id: company.id, document_type: 'borrowing', fiscal_year_id: fy49.id, pattern: 'LN/{FY}/####', next_number: 1 }]);
   });
-  if (tab('mdm', 'company').rows.length && !tab('mdm', 'tax_code').rows.some(function (t) { return t.kind === 'tds' && (t.old_section === '194A' || /194A/.test(String(t.name))); })) {
-    var t49 = TDS_CODES_.filter(function (t) { return t[7] === '194A'; })[0];
-    add('mdm', 'tax_code', [{ name: t49[1], kind: 'tds', section: t49[0], old_section: t49[7], rate: t49[3], payee_kind: t49[2], threshold_single: '', threshold_annual: t49[5], threshold_mode: t49[6], valid_from: new Date(2026, 3, 1) }]);
-  }
   // 50. Drop 11.3: investments and loans given, every company: groups, ledgers (no vouchers on the investment ledgers), series, setting.
   tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
     var g50 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g50[g.name] = g; });

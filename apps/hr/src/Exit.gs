@@ -382,22 +382,19 @@ function apiExitExtend_(p, user) {
 }
 
 /* ---------------------------------------------------------------- clearance */
-/** The clearance rows, drawn up from every schema when the separation is approved. */
+/** The clearance rows, drawn up when the separation is approved. HR app: HR's own rows (assets issued, loans, approvals, delegations, sign-in);
+ *  the full system also lists fixed assets in their care, open purchase requests and customers they look after. */
 function dtExitClearBuild_(tx, user, s, e, u) {
   var rows = [], add = function (dept, source, table, id, item, amount, status) { rows.push({ separation_id: s.id, employee_id: e.id, department_code: dept, source: source, source_table: table || '', source_id: id || '', item: item, amount_recoverable: amount === '' || amount === undefined ? '' : dtR2_(amount), status: status || 'open', note: '' }); };
   Store.find('hr.asset_issue', function (a) { return a.employee_id === e.id && a.status === 'with_employee'; }).forEach(function (a) {
     var cost = dtNum_(a.unit_cost) * (dtNum_(a.qty) || 1);
     add('D6', 'asset', 'hr.asset_issue', a.id, 'Return: ' + a.description + (a.identifier ? ' (' + a.identifier + ')' : ''), cost || '', 'open');
   });
-  if (Config.has('mdm.asset')) Store.find('mdm.asset', function (a) { return a.custodian_employee_id === e.id && a.status === 'in_use'; }).forEach(function (a) { add('D2', 'asset', 'mdm.asset', a.id, 'Hand over: ' + a.asset_no + ' ' + a.name, '', 'open'); });   // Drop 10.7
   Store.find('hr.employee_account', function (a) { return a.employee_id === e.id && a.status === 'running'; }).forEach(function (a) {
     if (s.kind === 'transfer' && dtBool_(s.carry_loans)) add('D2', 'loan', 'hr.employee_account', a.id, (a.kind === 'recovery' ? 'Recovery: ' : String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose + ' — still owed, moves to ' + dtCoName_(Store.get('mdm.company', s.to_company_id)), '', 'cleared');
     else add('D2', 'loan', 'hr.employee_account', a.id, (a.kind === 'recovery' ? 'Recovery: ' : String(a.kind).replace(/_/g, ' ') + ': ') + a.purpose + ' — still owed, taken from the settlement', dtLoanOutstanding_(a), 'recover');
   });
   if (u) {
-    Store.find('purchase.purchase_request', function (r) { return r.requested_by === u.id && ['draft', 'awaiting_approval', 'approved', 'acknowledged', 'deferred', 'part_done'].indexOf(r.status) >= 0 && !r.deleted_at; }).forEach(function (r) {
-      add('D4', 'purchase_request', 'purchase.purchase_request', r.id, 'Purchase request ' + (r.pr_no || '') + ' is open: hand it over or close it', '', 'open');
-    });
     var steps = Store.find('wf.approval_step', function (x) { return x.assignee_user_id === u.id && !x.decision; });
     if (steps.length) add('D6', 'approval', 'wf.approval_step', '', steps.length + ' approval(s) waiting for them: hand over with a delegation, or decide', '', 'open');
     var now = dtAttNow_();
@@ -407,16 +404,13 @@ function dtExitClearBuild_(tx, user, s, e, u) {
     if (s.kind === 'transfer') add('D6', 'access', 'mdm.user', u.id, 'Roles here end on the last working day; the sign-in carries on in ' + dtCoName_(Store.get('mdm.company', s.to_company_id)), '', 'cleared');
     else add('D6', 'access', 'mdm.user', u.id, 'Sign-in and roles end on the last working day', '', e.status === 'exited' ? 'cleared' : 'open');
   }
-  var cust = Store.find('mdm.customer', function (c) { return c.salesperson_employee_id === e.id && !c.deleted_at && c.status !== 'inactive'; });
-  if (cust.length) add('D3', 'customer', 'mdm.customer', '', cust.length + ' customer(s) look to them as salesperson: give them to someone else', '', 'open');
   rows.forEach(function (r) { tx.insert('hr.exit_clearance', r); });
 }
 /** Rows that clear themselves: an asset returned, a loan repaid, the sign-in ended. */
 function dtClearSync_(s, user) {
   var ch = [];
   Store.find('hr.exit_clearance', function (c) { return c.separation_id === s.id && (c.status === 'open' || c.status === 'recover'); }).forEach(function (c) {
-    if (c.source_table === 'mdm.asset') { var fx = Store.get('mdm.asset', c.source_id); if (fx && (fx.status !== 'in_use' || fx.custodian_employee_id !== s.employee_id)) ch.push([c, { status: 'cleared', note: 'Handed over' }]); }
-    else if (c.source === 'asset') { var a = Store.get('hr.asset_issue', c.source_id); if (a && a.status === 'returned') ch.push([c, { status: 'cleared', note: 'Returned on ' + dtFmt_(a.returned_on) }]); else if (a && a.deleted_at) ch.push([c, { status: 'cleared', note: 'The asset record was taken off' }]); }
+    if (c.source === 'asset') { var a = Store.get('hr.asset_issue', c.source_id); if (a && a.status === 'returned') ch.push([c, { status: 'cleared', note: 'Returned on ' + dtFmt_(a.returned_on) }]); else if (a && a.deleted_at) ch.push([c, { status: 'cleared', note: 'The asset record was taken off' }]); }
     else if (c.source === 'loan') { var l = Store.get('hr.employee_account', c.source_id); if (l && l.status === 'closed' && c.status === 'recover') ch.push([c, { status: 'cleared', amount_recoverable: 0, note: 'Repaid' }]); }
     else if (c.source === 'access') { var e = Store.get('mdm.employee', s.employee_id); if (e && e.status === 'exited' && c.status === 'open') ch.push([c, { status: 'cleared', note: 'Ended on the last day' }]); }
   });
@@ -580,7 +574,7 @@ function dtExitCalc_(user, s, e, run, opts) {
     if (r.code === 'PAYOFF') ff.payoff.push({ accountId: r.accountId, kind: r.kind, amount: take });
   });
   if (owedAfter) { ff.owedAfter = dtR0_(owedAfter); warnings.push('₹' + ff.owedAfter + ' is still owed by the person after the settlement: recover it separately or waive it'); }
-  var td = 0; d.deductions.forEach(function (x) { td += x.amount; }); d.totalDeductions = dtR0_(td); d.net = dtR2_(d.gross - td + dtNum_((d.claims || {}).amount) + dtNum_((d.purchases || {}).amount));   // Drop 23: purchases repaid ride with the settlement
+  var td = 0; d.deductions.forEach(function (x) { td += x.amount; }); d.totalDeductions = dtR0_(td); d.net = dtR2_(d.gross - td + dtNum_((d.claims || {}).amount));
   var half = d.gross / 2, wageDed = 0; d.deductions.forEach(function (x) { if (['PF', 'ESI', 'PT', 'TDS', 'LOAN', 'FAC'].indexOf(x.code) < 0) wageDed += x.amount; });
   if (wageDed > half) warnings.push('Recoveries are more than half of what is paid: the Code on Wages limits deductions from wages to half; confirm with your CA');
   if (!e.bank_account_no) warnings.push('No bank account: pay the settlement another way');

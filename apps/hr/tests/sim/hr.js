@@ -172,6 +172,19 @@ for (const other of ['pstores', 'sales', 'finance']) {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+// Task 3: every right the kept server code names (can('…'), p: '…', any: […], dtUsersWith_(…, '…'), the *_RIGHTS_ lists) is a right of this dictionary.
+// The Help data files are left out: their text names the rights of every app, and a topic shows only where its tile does.
+{
+  const have = new Set(myP.map(p => p.code)), named = {};
+  fs.readdirSync(path.join(app, 'src')).filter(f => /\.gs$/.test(f) && !/^(Dictionary|Countries|HelpData|HelpHi|HelpMl|Glossary|GlossaryHi|GlossaryMl)\.gs$/.test(f)).forEach(f => {
+    const s = fs.readFileSync(path.join(app, 'src', f), 'utf8'), add = x => { (named[x] = named[x] || []).push(f); };
+    let m; const q = /'[a-z]+\.[a-z_0-9]+\.[a-z_0-9]+'/g;
+    const re1 = /(?:\bcan\(|\bp: |dtUsersWith_\([^,()]+, )'([a-z]+\.[a-z_0-9]+\.[a-z_0-9]+)'/g; while ((m = re1.exec(s))) add(m[1]);
+    const re2 = /\bany: \[([^\]]*)\]|var [A-Z_]*RIGHTS?_ = \[([^\]]*)\]/g; while ((m = re2.exec(s))) ((m[1] || m[2]).match(q) || []).forEach(x => add(x.slice(1, -1)));
+  });
+  const miss = Object.keys(named).filter(k => !have.has(k)).map(k => k + ' (' + named[k][0] + ')');
+  check('every right named in the kept .gs files is in the dictionary (' + Object.keys(named).length + ' named)', Object.keys(named).length > 100 && !miss.length, miss);
+}
 console.log('tables ' + myT.length + ', columns ' + myC.length + ', rights ' + myP.length + ', roles ' + myR.length + ', captions ' + myUT.length + ', left out ' + left.length);
 console.log(bad ? bad + ' FAILED' : 'all passed');
 process.exit(bad ? 1 : 0);

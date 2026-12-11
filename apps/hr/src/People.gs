@@ -708,7 +708,8 @@ function apiAwNominate_(p, user) {
   if (!title) errs.push({ field: 'title', message: 'Name the award' }); if (cit.length < 5) errs.push({ field: 'citation', message: 'Say why' }); if (AW_PRIZES_.indexOf(prize) < 0) errs.push({ field: 'prize', message: 'Pick one' });
   var amt = c ? (c.prize_amount === '' ? '' : dtNum_(c.prize_amount)) : p.amount === '' || p.amount == null ? '' : Ledger.r2(dtPrNo_(p.amount));
   if (prize === 'cash' && !(amt > 0)) errs.push({ field: 'amount', message: 'Enter the amount' });
-  var how = prize === 'cash' ? (['salary', 'bank'].indexOf(p.payHow) >= 0 ? p.payHow : 'salary') : 'none';
+  if (prize === 'cash' && p.payHow === 'bank') errs.push({ field: 'payHow', message: 'In this app a cash award is paid with the salary' });   // HR app: no payment vouchers here
+  var how = prize === 'cash' ? 'salary' : 'none';
   var dt = p.date ? dtDateIn_(p.date) : dtDay_(); if (dt === 'bad') errs.push({ field: 'date', message: 'Pick a date' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   Tx.run('award_nominate', user, function (tx) {
@@ -717,38 +718,28 @@ function apiAwNominate_(p, user) {
   });
   return apiAwHome_({}, user);
 }
-/** Pays or records an award once approved: a draft payment voucher for bank; salary waits for the payroll run. Returns the voucher id. */
-function dtAwVoucher_(user, a, emp, bankId) {
-  var bank = Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId && b.account_kind !== 'cash' && b.status !== 'stopped' && (bankId ? b.id === bankId : true); }).sort(function (x, y) { return dtBool_(y.is_default_receipt) - dtBool_(x.is_default_receipt); })[0];
-  if (!bank) throw new DtError('invalid', 'Add a bank account first, or pay it with the salary');
-  var led = dtPayLedger_(user, 'ledger.staff_awards');
-  var v = apiVoucherSave_({ kind: 'payment', voucher_date: dtYmd_(dtDay_()), narration: a.title + ': ' + dtEmpName_(emp) + ' (' + (emp.employee_code || '') + ')', bank_account_id: bank.id, lines: [{ ledger_id: led, amount: dtNum_(a.amount) }] }, user);
-  return (v && (v.voucher || v).id) || '';
-}
 function dtAwAnnounce_(user, list) {
   var tell = list.filter(function (x) { return x.announce; }); if (!tell.length) return;
   var body = tell.map(function (x) { return x.who + ': ' + x.title + (x.citation ? ', ' + x.citation : ''); }).join('\n');
-  try { if (user.modules.X8 !== false && typeof apiAnnSave_ === 'function' && user.can('wf.announcement.create')) { apiAnnSave_({ title: tell.length === 1 ? 'Congratulations ' + tell[0].who : 'Congratulations to our winners', body: body, audience: 'everyone', ids: [] }, user); return; } } catch (e) { /* fall back to notices */ }
   Tx.run('award_announce', user, function (tx) { Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && dtActiveEmp_(e); }).forEach(function (e) { var u = dtUserOfEmp_(e); if (u) dtNotify_(tx, u.id, 'Congratulations! ' + body.slice(0, 200), 'reviews'); }); });
 }
-function dtAwApprove_(user, a, note, bankId) {
-  var emp = Store.get('mdm.employee', a.employee_id) || {}, vid = a.prize_kind === 'cash' && a.pay_how === 'bank' ? dtAwVoucher_(user, a, emp, bankId) : '';
+function dtAwApprove_(user, a, note) {   // HR app: a cash award is paid with the salary (no payment voucher)
+  var emp = Store.get('mdm.employee', a.employee_id) || {};
   Tx.run('award_approve', user, function (tx) {
-    tx.update('hr.award', a.id, { status: 'approved', decided_by: user.id, decided_at: new Date(), decision_note: note || '', voucher_id: vid || '' });
+    tx.update('hr.award', a.id, { status: 'approved', decided_by: user.id, decided_at: new Date(), decision_note: note || '' });
     var u = dtUserOfEmp_(emp); if (u) dtNotify_(tx, u.id, 'Congratulations! ' + a.title + ': ' + a.citation, 'reviews|hr.award|' + a.id);
     if (a.nominated_by !== user.id) dtNotify_(tx, a.nominated_by, a.title + ' approved for ' + dtEmpName_(emp), 'reviews|hr.award|' + a.id);
-    if (vid) dtUsersWith_(user, 'fin.voucher.post').forEach(function (x) { if (x.id !== user.id) dtNotify_(tx, x.id, 'Award to pay by bank: ' + dtEmpName_(emp) + ' ₹' + dtNum_(a.amount) + '. Post the payment voucher.', 'vouchers|fin.voucher|' + vid); });
   });
   return dtEmpName_(emp);
 }
-/** aw.decide {id, version, decision: approve | reject, note, bankAccountId}: a spot or special award; never the person who put it forward. */
+/** aw.decide {id, version, decision: approve | reject, note}: a spot or special award; never the person who put it forward. */
 function apiAwDecide_(p, user) {
   dtAwOn_(user); var a = Store.get('hr.award', p.id), note = String(p.note || '').trim(); if (!a || a.company_id !== user.companyId || a.status !== 'nominated' || a.award_campaign_id) throw new DtError('not_found', 'Nothing waiting');
   if (a.nominated_by === user.id) throw new DtError('no_access', 'Someone other than the person who put it forward must decide');
   var me = dtEmpOf_(user); if (me && me.id === a.employee_id) throw new DtError('no_access', 'msg.no_access');
   if (p.decision === 'reject') { if (!note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]); Tx.run('award_reject', user, function (tx) { tx.update('hr.award', a.id, { status: 'rejected', decided_by: user.id, decided_at: new Date(), decision_note: note }, p.version); dtNotify_(tx, a.nominated_by, a.title + ' not approved: ' + note, 'reviews'); }); return apiAwHome_({}, user); }
   if (p.decision !== 'approve') throw new DtError('invalid', 'Approve or turn down');
-  var who = dtAwApprove_(user, a, note, p.bankAccountId); if (p.announce) dtAwAnnounce_(user, [{ announce: true, who: who, title: a.title, citation: a.citation }]);
+  var who = dtAwApprove_(user, a, note); if (p.announce) dtAwAnnounce_(user, [{ announce: true, who: who, title: a.title, citation: a.citation }]);
   return apiAwHome_({}, user);
 }
 /** aw.pick {campaignId, version, winners: [award ids], note}: the winners of a campaign (up to its number); the others are not chosen. */
@@ -758,7 +749,7 @@ function apiAwPick_(p, user) {
   if (!ids.length) throw new DtError('invalid', 'invalid', [{ field: 'winners', message: 'Pick the winner' }]); if (ids.length > dtNum_(c.winners)) throw new DtError('invalid', 'invalid', [{ field: 'winners', message: 'At most ' + dtNum_(c.winners) + ' winner(s)' }]);
   var me = dtEmpOf_(user); if (noms.some(function (a) { return ids.indexOf(a.id) >= 0 && (a.nominated_by === user.id || (me && me.id === a.employee_id)); })) throw new DtError('no_access', 'You cannot pick someone you put forward yourself');
   var told = [];
-  noms.filter(function (a) { return ids.indexOf(a.id) >= 0; }).forEach(function (a) { told.push({ announce: dtBool_(c.announce), who: dtAwApprove_(user, a, String(p.note || '').trim(), p.bankAccountId), title: a.title, citation: a.citation }); });
+  noms.filter(function (a) { return ids.indexOf(a.id) >= 0; }).forEach(function (a) { told.push({ announce: dtBool_(c.announce), who: dtAwApprove_(user, a, String(p.note || '').trim()), title: a.title, citation: a.citation }); });
   Tx.run('award_campaign_decided', user, function (tx) { tx.update('hr.award_campaign', c.id, { status: 'decided' }, p.version); noms.filter(function (a) { return ids.indexOf(a.id) < 0; }).forEach(function (a) { tx.update('hr.award', a.id, { status: 'not_chosen', decided_by: user.id, decided_at: new Date() }); }); });
   dtAwAnnounce_(user, told);
   return apiAwHome_({}, user);

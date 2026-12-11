@@ -13,6 +13,17 @@
  *   of ledger.leave_liability (2475); posted Dr ledger.leave_encash (5425) / Cr 2475. Leave paid at an exit or encashed in service
  *   stays an expense where it is; the next run brings the provision down.
  */
+/** HR app: the Staff provisions actions (in the full system they sit in Month and year end, YearEnd.gs PERIOD_ACTIONS). */
+var PROVISION_ACTIONS = {
+  'pe.gratuity': { any: ['fin.stock_nrv.view', 'fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeGratuity_(p, u); } },   // Drop 17.7
+  'pe.gratuitySave': { p: 'fin.stock_nrv.create', fn: function (p, u) { return apiPeGratuitySave_(p, u); } },
+  'pe.gratuityPost': { p: 'fin.stock_nrv.post', fn: function (p, u) { return apiPeGratuityPost_(p, u); } },
+  'pe.gratuityDrop': { any: ['fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeGratuityDrop_(p, u); } },
+  'pe.leave': { any: ['fin.stock_nrv.view', 'fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeProv_('leave_encash', p, u); } },   // Drop 17.10
+  'pe.leaveSave': { p: 'fin.stock_nrv.create', fn: function (p, u) { return apiPeProvSave_('leave_encash', p, u); } },
+  'pe.leavePost': { p: 'fin.stock_nrv.post', fn: function (p, u) { return apiPeProvPost_('leave_encash', p, u); } },
+  'pe.leaveDrop': { any: ['fin.stock_nrv.create', 'fin.stock_nrv.post'], fn: function (p, u) { return apiPeProvDrop_('leave_encash', p, u); } }
+};
 var PROVISION_KINDS_ = {
   gratuity: { working: function (u, on) { return dtGratWorking_(u, on); }, liability: ['ledger.gratuity_liability', 'ledger.gratuity_provision'], expense: 'ledger.gratuity',
     what: 'Gratuity earned', log: 'Gratuity provision' },

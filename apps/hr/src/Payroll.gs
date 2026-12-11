@@ -373,9 +373,7 @@ function dtPayCalc_(emp, ctx) {
   var totalDed = 0; deductions.forEach(function (x) { totalDed += x.amount; });
   // Drop 10.2.1: approved expense claims repaid with the salary, outside the pay (no tax, PF or ESI)
   var claims = typeof dtEclForPay_ === 'function' ? dtEclForPay_(emp) : { ids: [], nos: [], amount: 0 };
-  // Drop 23: spot and emergency purchases the employee paid for, repaid with the salary the same way
-  var purchases = typeof dtQuickForPay_ === 'function' ? dtQuickForPay_(emp) : { ids: [], nos: [], amount: 0 };
-  var net = grossAll - totalDed + claims.amount + purchases.amount;
+  var net = grossAll - totalDed + claims.amount;   // HR app: no spot or emergency purchases repaid with the salary (Purchase & Stores app)
   if (net < 0) warnings.push('Deductions are more than the pay');
   var prev = hist.filter(function (h) { return h.run.run_kind === 'regular'; }).pop();
   var vp = dtPayNum_(user, 'pay.variance_pct', 25);
@@ -390,7 +388,7 @@ function dtPayCalc_(emp, ctx) {
     arrears: arrears, arrearsFor: arrearsFor, encash: { ids: enc.map(function (l) { return l.id; }), days: encDays, amount: encAmt },
     gross: grossAll, taxable: dtR0_(taxable + otAmt), ptGross: ptGross,
     wages: { inWages: dtR0_(inWages), excluded: dtR0_(excl), deemed: dtR0_(deemed), codeWages: codeWages, outside: dtR0_(otherPay) },
-    pf: pf, esi: esi, pt: pt, tax: tax, loans: loans, facilities: facilities, deductions: deductions, totalDeductions: dtR0_(totalDed), claims: claims, purchases: purchases, net: dtR2_(net),
+    pf: pf, esi: esi, pt: pt, tax: tax, loans: loans, facilities: facilities, deductions: deductions, totalDeductions: dtR0_(totalDed), claims: claims, net: dtR2_(net),
     employer: { pf: pf.employer, eps: pf.eps, edli: pf.edli, admin: pf.admin, esi: esi.employer, total: dtR0_(employerTotal) },
     structureIds: Object.keys(usedSal), suspended: susp > 0, warnings: warnings
   };
@@ -526,9 +524,9 @@ function apiPayPost_(p, user) {
   if (!slips.length) throw new DtError('invalid', 'No payslips to post');
   var L = {}; ['salaries', 'employer_pf', 'employer_esi', 'salaries_payable', 'pf_payable', 'esi_payable', 'pt_payable', 'salary_tds_payable', 'employee_advances', 'employee_recoveries']
     .forEach(function (k) { L[k] = dtPayLedger_(user, 'ledger.' + k); });
-  var t = { gross: 0, erPf: 0, erEsi: 0, pf: 0, esi: 0, pt: 0, tds: 0, rec: 0 }, lines = [], extraDr = {}, by = { gross: {}, erPf: {}, erEsi: {} }, ccOn = typeof dtBudOn_ === 'function' && dtBudOn_(user);
+  var t = { gross: 0, erPf: 0, erEsi: 0, pf: 0, esi: 0, pt: 0, tds: 0, rec: 0 }, lines = [], extraDr = {}, by = { gross: {}, erPf: {}, erEsi: {} };
   slips.forEach(function (s) {
-    var d = s.data, pf = d.pf || {}, esi = d.esi || {}, cc = ccOn ? dtCcOfEmp_(user, s.row.employee_id) : '', put = function (o, a) { o[cc] = dtR2_((o[cc] || 0) + a); };   // Drop 11.1: cost centres
+    var d = s.data, pf = d.pf || {}, esi = d.esi || {}, cc = '', put = function (o, a) { o[cc] = dtR2_((o[cc] || 0) + a); };   // HR app: no cost centres (budgets are in the Finance app)
     // Drop 8.5: amounts with a ledger of their own (gratuity, bonus, notice pay, leave on leaving) and recoveries on leaving
     var own = 0; (d.earnings || []).forEach(function (x) { if (x.extra) { own += dtNum_(x.amount); extraDr[x.extra + '|' + cc] = (extraDr[x.extra + '|' + cc] || 0) + dtNum_(x.amount); } });
     (d.deductions || []).forEach(function (x) { if (x.extra && dtNum_(x.amount)) lines.push({ ledger_id: dtPayLedger_(user, x.extra), credit: dtNum_(x.amount), employee_id: s.row.employee_id, line_narration: x.name }); });
@@ -539,12 +537,11 @@ function apiPayPost_(p, user) {
     (d.loans || []).forEach(function (l) { if (l.amount) lines.push({ ledger_id: l.kind === 'recovery' ? L.employee_recoveries : L.employee_advances, credit: l.amount, employee_id: s.row.employee_id, line_narration: 'Recovered: ' + l.purpose }); });
     (d.facilities || []).forEach(function (f) { t.rec += dtNum_(f.amount); });
     if (d.claims && dtNum_(d.claims.amount)) lines.push({ ledger_id: dtPayLedger_(user, 'ledger.claims_payable'), debit: dtNum_(d.claims.amount), employee_id: s.row.employee_id, line_narration: 'Expense claims repaid ' + (d.claims.nos || []).join(', ') });
-    if (d.purchases && dtNum_(d.purchases.amount)) lines.push({ ledger_id: dtPayLedger_(user, 'ledger.employee_purchases'), debit: dtNum_(d.purchases.amount), employee_id: s.row.employee_id, line_narration: 'Purchases repaid ' + (d.purchases.nos || []).join(', ') });   // Drop 23
     if (dtNum_(d.net)) lines.push({ ledger_id: L.salaries_payable, credit: dtNum_(d.net), employee_id: s.row.employee_id, line_narration: 'Net pay ' + d.emp.code });
   });
   var date = dtYmdDate_(range.to), je;
-  var extraLines = Object.keys(extraDr).map(function (k) { return { ledger_id: dtPayLedger_(user, k.split('|')[0]), debit: dtR2_(extraDr[k]), cost_centre_id: k.split('|')[1], line_narration: (r.run_kind === 'bonus' ? 'Bonus ' : r.run_kind === 'full_and_final' ? 'Full and final settlement ' : '') + dtPeriodName_(period) }; });
-  var split = function (led, o, text) { return Object.keys(o).map(function (k) { return { ledger_id: led, debit: o[k], cost_centre_id: k, line_narration: text || '' }; }); };
+  var extraLines = Object.keys(extraDr).map(function (k) { return { ledger_id: dtPayLedger_(user, k.split('|')[0]), debit: dtR2_(extraDr[k]), line_narration: (r.run_kind === 'bonus' ? 'Bonus ' : r.run_kind === 'full_and_final' ? 'Full and final settlement ' : '') + dtPeriodName_(period) }; });
+  var split = function (led, o, text) { return Object.keys(o).map(function (k) { return { ledger_id: led, debit: o[k], line_narration: text || '' }; }); };
   var all = extraLines.concat(split(L.salaries, by.gross, 'Salaries and wages ' + dtPeriodName_(period)), split(L.employer_pf, by.erPf), split(L.employer_esi, by.erEsi), [
     { ledger_id: L.pf_payable, credit: t.pf }, { ledger_id: L.esi_payable, credit: t.esi }, { ledger_id: L.pt_payable, credit: t.pt }, { ledger_id: L.salary_tds_payable, credit: t.tds },
     { ledger_id: L.employee_recoveries, credit: t.rec, line_narration: 'Canteen and facilities' }]).concat(lines);
@@ -561,7 +558,6 @@ function apiPayPost_(p, user) {
       (d.ot && d.ot.ids || []).forEach(function (id) { tx.update('hr.overtime_record', id, { payslip_id: s.row.id }); });
       if (d.ff && typeof dtExitOnPost_ === 'function') dtExitOnPost_(tx, user, r, s.row, d);
       if (typeof dtEclPaid_ === 'function') dtEclPaid_(tx, d, s.row.id, date, je.id);
-      if (typeof dtQuickPaid_ === 'function') dtQuickPaid_(tx, d, s.row.id, date, je.id);   // Drop 23
       if (typeof dtAwPaid_ === 'function') dtAwPaid_(tx, d, s.row.id);   // Drop 20.7
     });
     // the month's attendance is closed for payroll: later corrections are paid or recovered as arrears
@@ -715,7 +711,6 @@ function dtPayslipHtml_(v) {
     '<div class="g"><div><h2>Earnings</h2><table>' + rows(earn) + '<tr class="t"><td>Gross pay</td><td class="r">' + dtMoney_(d.gross) + '</td></tr></table></div>' +
     '<div><h2>Deductions</h2><table>' + rows(ded) + '<tr class="t"><td>Total deductions</td><td class="r">' + dtMoney_(d.totalDeductions) + '</td></tr></table></div></div>' +
     (d.claims && dtNum_(d.claims.amount) ? '<h2>Expense claims repaid — not part of your pay</h2><table>' + rows([[(d.claims.nos || []).join(', '), d.claims.amount]]) + '</table>' : '') +
-    (d.purchases && dtNum_(d.purchases.amount) ? '<h2>Purchases repaid — not part of your pay</h2><table>' + rows([[(d.purchases.nos || []).join(', '), d.purchases.amount]]) + '</table>' : '') +
     '<div class="net">Net pay ' + dtMoney_(d.net) + '</div>' +
     (erRows.length ? '<h2>Employer contributions — not deducted from your pay</h2><table>' + rows(erRows) + '</table>' : '') +
     (d.wages && d.wages.deemed ? '<div class="m">Wages for PF and gratuity include ' + dtMoney_(d.wages.deemed) + ' of allowances above half of pay (Labour Codes).</div>' : '') +

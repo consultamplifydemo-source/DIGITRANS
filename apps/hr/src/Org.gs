@@ -3,19 +3,18 @@
  *  - Branches: places of the same legal entity (same PAN). A branch in another state has its own GSTIN.
  *  - Group entities: other legal entities related to this company (holding, subsidiary, associate, joint venture,
  *    sister concern). Each keeps its own books; trading with one is flagged related-party.
- *  - Item categories: five purchase classes, each with a default ledger and a GST-credit flag.
+ *  HR app: item categories and the party a group entity trades as are in the other apps (the party link is kept as it was).
  */
 var ORG_ACTIONS = {
   'branches.list': { fn: function (p, u) { return apiBranches_(p, u); }, p: 'mdm.branch.view' },
   'branches.save': { fn: function (p, u) { return apiBranchSave_(p, u); }, any: ['mdm.branch.create', 'mdm.branch.edit'] },
   'groups.list': { fn: function (p, u) { return apiGroups_(p, u); }, any: ['mdm.group_entity.edit', 'mdm.group_entity.create'] },
   'groups.save': { fn: function (p, u) { return apiGroupSave_(p, u); }, any: ['mdm.group_entity.create', 'mdm.group_entity.edit'] },
-  'categories.list': { fn: function (p, u) { return apiCategories_(p, u); }, p: 'mdm.item_category.view' },
-  'categories.save': { fn: function (p, u) { return apiCategorySave_(p, u); }, any: ['mdm.item_category.create', 'mdm.item_category.edit'] },
   'home.layout': { fn: function (p, u) { return apiHomeLayout_(p, u); } }
 };
 
-var PURCHASE_CLASSES_ = ['production', 'consumables', 'maintenance', 'capital', 'services'];
+var GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;   // from Masters.gs
+var PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
 
 /** The company's own PAN, unsealed (it is kept encrypted). */
 function dtCompanyPan_(co) { if (!co || !co.pan) return ''; try { return String(Crypto.dec(co.pan)).toUpperCase(); } catch (e) { return ''; } }
@@ -66,11 +65,11 @@ function apiBranchSave_(p, user) {
 function apiGroups_(p, user) {
   return { relations: dtChoices_('mdm.group_entity', 'relation'), forms: dtChoices_('mdm.group_entity', 'legal_form'),
     canEdit: user.can('mdm.group_entity.edit') || user.can('mdm.group_entity.create'),
-    parties: Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status === 'active'; }).map(function (x) { return { id: x.id, name: x.name }; }),
+    parties: [],
     companies: Store.all('mdm.company').filter(function (c) { return c.id !== user.companyId && !c.deleted_at; }).map(function (c) { return { id: c.id, name: dtCoName_(c) }; }),
     entities: Store.find('mdm.group_entity', function (g) { return g.company_id === user.companyId; }).map(function (g) {
       return { id: g.id, version: g.version, name: g.name, relation: g.relation, legal_form: g.legal_form, pan: g.pan || '', cin_llpin: g.cin_llpin || '', gstin: g.gstin || '',
-        holding_pct: g.holding_pct === '' || g.holding_pct == null ? '' : dtNum_(g.holding_pct), common_control: g.common_control || '', party_id: g.party_id || '', party: g.party_id ? dtParty_(g.party_id).name : '',
+        holding_pct: g.holding_pct === '' || g.holding_pct == null ? '' : dtNum_(g.holding_pct), common_control: g.common_control || '', party_id: g.party_id || '', party: '',
         deployment_url: g.deployment_url || '', company_ref_id: g.company_ref_id || '', since: g.since || '', until: g.until || '', note: g.note || '', status: g.status };
     }) };
 }
@@ -91,15 +90,13 @@ function apiGroupSave_(p, user) {
   if (['subsidiary', 'step_down_subsidiary', 'holding'].indexOf(p.relation) >= 0 && pct !== '' && pct <= 50) errs.push({ field: 'holding_pct', message: 'A subsidiary or holding relation means more than 50 % (or control of the board): enter the share, or pick Associate' });
   if (['subsidiary', 'holding', 'associate', 'joint_venture'].indexOf(p.relation) >= 0 && pct === '') errs.push({ field: 'holding_pct', message: 'Enter the share held' });
   if (p.relation === 'sister_concern' && !String(p.common_control || '').trim()) errs.push({ field: 'common_control', message: 'Name the owners, partners or directors in common' });
-  if (p.party_id && !Store.get('mdm.party', p.party_id)) errs.push({ field: 'party_id', message: 'Not found' });
-  if (p.party_id && Store.find('mdm.group_entity', function (g) { return g.party_id === p.party_id && (!old || g.id !== old.id); }).length) errs.push({ field: 'party_id', message: 'That party is already linked to another group entity' });
   // Drop 8.6.3: the same group company kept as a company in this DigiTrans (bills and orders then cross between the books)
   var ref = p.company_ref_id === undefined ? (old ? old.company_ref_id || '' : '') : String(p.company_ref_id || '');
   if (ref && (ref === user.companyId || !Store.get('mdm.company', ref))) errs.push({ field: 'company_ref_id', message: 'Pick another company in this DigiTrans' });
   if (ref && Store.find('mdm.group_entity', function (g) { return g.company_id === user.companyId && g.company_ref_id === ref && g.status === 'active' && (!old || g.id !== old.id); }).length) errs.push({ field: 'company_ref_id', message: 'Another group entity is already linked to that company' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var row = { name: String(p.name).trim(), relation: p.relation, legal_form: p.legal_form, pan: pan, cin_llpin: String(p.cin_llpin || '').trim().toUpperCase(), gstin: gst, holding_pct: pct,
-    common_control: String(p.common_control || '').trim(), party_id: p.party_id || '', deployment_url: String(p.deployment_url || '').trim(),
+    common_control: String(p.common_control || '').trim(), party_id: old ? old.party_id || '' : '', deployment_url: String(p.deployment_url || '').trim(),
     since: p.since ? dtDay_(p.since) : '', until: p.until ? dtDay_(p.until) : '', note: p.note || '', status: p.status === 'inactive' ? 'inactive' : 'active', company_ref_id: ref };
   Tx.run('group_entity_save', user, function (tx) {
     var id = old ? old.id : null;
@@ -107,64 +104,6 @@ function apiGroupSave_(p, user) {
     tx.log('mdm.group_entity', id, old ? 'update' : 'insert', row.name + ' · ' + row.relation);
   });
   return apiGroups_({}, user);
-}
-
-/** Party id → {name, relation} for parties that are group entities (related parties). */
-function dtRelatedParties_(companyId) {
-  var out = {};
-  Store.find('mdm.group_entity', function (g) { return g.company_id === companyId && g.party_id && g.status === 'active'; }).forEach(function (g) { out[g.party_id] = { name: g.name, relation: g.relation }; });
-  return out;
-}
-
-// ---------------------------------------------------------------- item categories
-/** The purchase class of a category: its own, else the nearest parent's. */
-function dtPurchaseClass_(catId) {
-  var seen = {}, c = catId ? Store.get('mdm.item_category', catId) : null;
-  while (c && !seen[c.id]) { if (c.purchase_class) return c.purchase_class; seen[c.id] = true; c = c.parent_id ? Store.get('mdm.item_category', c.parent_id) : null; }
-  return '';
-}
-/** The category value of a field, walking up to the parents. */
-function dtCategoryField_(catId, field) {
-  var seen = {}, c = catId ? Store.get('mdm.item_category', catId) : null;
-  while (c && !seen[c.id]) { if (c[field] !== '' && c[field] != null && c[field] !== false) return c[field]; seen[c.id] = true; c = c.parent_id ? Store.get('mdm.item_category', c.parent_id) : null; }
-  return '';
-}
-
-function apiCategories_(p, user) {
-  var cats = Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }), names = {};
-  cats.forEach(function (c) { names[c.id] = c.name; });
-  var count = {}; Store.find('mdm.item', function (i) { return i.company_id === user.companyId && !i.deleted_at; }).forEach(function (i) { count[i.item_category_id] = (count[i.item_category_id] || 0) + 1; });
-  return { classes: PURCHASE_CLASSES_, canEdit: user.can('mdm.item_category.edit') || user.can('mdm.item_category.create'),
-    ledgers: Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId && !l.deleted_at && ['general'].indexOf(l.ledger_type) >= 0; }).map(function (l) { return { id: l.id, name: l.code + ' ' + l.name }; }),
-    categories: cats.map(function (c) {
-      return { id: c.id, version: c.version, name: c.name, parent_id: c.parent_id || '', parent: names[c.parent_id] || '', purchase_class: c.purchase_class || '', classNow: dtPurchaseClass_(c.id),
-        default_ledger_id: c.default_ledger_id || '', itc_blocked: dtBool_(c.itc_blocked), status: c.status || 'active', items: count[c.id] || 0 };
-    }).sort(function (a, b) { return PURCHASE_CLASSES_.indexOf(a.classNow) - PURCHASE_CLASSES_.indexOf(b.classNow) || (a.parent_id ? 1 : 0) - (b.parent_id ? 1 : 0) || a.name.localeCompare(b.name); }) };
-}
-
-function apiCategorySave_(p, user) {
-  var old = p.id ? Store.get('mdm.item_category', p.id) : null, errs = [];
-  if (p.id && !old) throw new DtError('not_found', 'Not found');
-  var name = String(p.name || '').trim();
-  if (!name) errs.push({ field: 'name', message: 'msg.required' });
-  if (Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && String(c.name).toLowerCase() === name.toLowerCase() && (!old || c.id !== old.id); }).length) errs.push({ field: 'name', message: 'There is already a category of that name' });
-  var parent = p.parent_id ? Store.get('mdm.item_category', p.parent_id) : null;
-  if (p.parent_id && !parent) errs.push({ field: 'parent_id', message: 'Not found' });
-  if (old && parent) { var c = parent, seen = {}; while (c && !seen[c.id]) { if (c.id === old.id) { errs.push({ field: 'parent_id', message: 'A category cannot sit under itself' }); break; } seen[c.id] = true; c = c.parent_id ? Store.get('mdm.item_category', c.parent_id) : null; } }
-  if (!parent && PURCHASE_CLASSES_.indexOf(p.purchase_class) < 0) errs.push({ field: 'purchase_class', message: 'A top-level category needs its purchase class' });
-  if (p.purchase_class && PURCHASE_CLASSES_.indexOf(p.purchase_class) < 0) errs.push({ field: 'purchase_class', message: 'Pick one of the five classes' });
-  if (p.default_ledger_id && !Store.get('mdm.ledger', p.default_ledger_id)) errs.push({ field: 'default_ledger_id', message: 'Not found' });
-  if (old && p.status === 'inactive' && Store.find('mdm.item', function (i) { return i.item_category_id === old.id && i.status === 'active' && !i.deleted_at; }).length) errs.push({ field: 'status', message: 'Move its active items to another category first' });
-  if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var row = { name: name, parent_id: parent ? parent.id : '', purchase_class: p.purchase_class || '', default_ledger_id: p.default_ledger_id || '', itc_blocked: !!p.itc_blocked, status: p.status === 'inactive' ? 'inactive' : 'active' };
-  if (p.default_tax_code_id !== undefined) row.default_tax_code_id = p.default_tax_code_id || '';
-  if (p.sampling_rate_pct !== undefined) row.sampling_rate_pct = p.sampling_rate_pct === '' ? '' : dtNum_(p.sampling_rate_pct);
-  Tx.run('category_save', user, function (tx) {
-    var id = old ? old.id : null;
-    if (old) tx.update('mdm.item_category', old.id, row, p.version); else id = tx.insert('mdm.item_category', row).id;
-    tx.log('mdm.item_category', id, old ? 'update' : 'insert', name + (row.purchase_class ? ' · ' + row.purchase_class : ''));
-  });
-  return apiCategories_({}, user);
 }
 
 // ---------------------------------------------------------------- home screen

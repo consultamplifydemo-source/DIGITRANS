@@ -4,10 +4,9 @@
  *  - Recovery (every 15 minutes): a save that started more than 7 minutes ago and never finished (the script was stopped mid-write)
  *    is finished from its redo log, or, when its log was too big to keep whole, finished if every row is there and otherwise
  *    reported to the DigiTrans super admin and the Accounts manager with what was left half-written.
- *  - Integrity check (nightly): every journal balances, every open item matches its allocations, stock quantities and values match
- *    the stock ledger, and the edit log's hash chain is unbroken; the result is written to wf.audit_heartbeat.
+ *  - Integrity check (nightly): every journal balances and the edit log's hash chain is unbroken; the result is written to
+ *    wf.audit_heartbeat. HR app: no open items or stock here (the full system also checks those).
  *  - Backup (nightly): a dated copy of every DigiTrans spreadsheet in the backup folder, kept for `backup.keep_days`.
- *  - Reminders: bills to pay in the next days (MSME deadlines first) each morning; overdue customers on the chosen weekday.
  */
 var Jobs = {
   /** Run one step, record how it went; never throws. */
@@ -113,27 +112,7 @@ function dtIntegrityCheck_(user, full) {
   var sums = {};
   Store.all('fin.journal_line').forEach(function (l) { sums[l.journal_entry_id] = r2((sums[l.journal_entry_id] || 0) + dtNum_(l.debit) - dtNum_(l.credit)); });
   Object.keys(sums).forEach(function (k) { if (Math.abs(sums[k]) > 0.005) { var e = Store.get('fin.journal_entry', k) || {}; issues.push('Journal ' + (e.voucher_no || k) + ' is out by ₹' + sums[k]); } });
-  // 2. every open item matches its allocations
-  var to = {}, from = {};
-  Store.all('fin.allocation').forEach(function (a) { to[a.to_open_item_id] = r2((to[a.to_open_item_id] || 0) + dtNum_(a.amount) + dtNum_(a.discount_amount)); from[a.from_open_item_id] = r2((from[a.from_open_item_id] || 0) + dtNum_(a.amount)); });
-  var bounced = {}; Store.find('fin.receipt', function (r) { return r.status === 'bounced'; }).forEach(function (r) { bounced[r.receipt_no] = true; });
-  var returned = {}; Store.find('fin.payment', function (r) { return r.status === 'returned'; }).forEach(function (r) { returned[r.payment_no] = true; });   // Drop 19.69
-  Store.all('fin.open_item').forEach(function (x) {
-    if (x.kind === 'receipt' && bounced[x.document_no]) return;   // a returned cheque's receipt is closed by its reversal
-    if (x.kind === 'payment' && x.side === 'payable' && returned[x.document_no]) return;   // so is a payment the bank gave back
-    var amt = dtNum_(x.amount), expect = amt >= 0 ? r2(amt - (to[x.id] || 0) + (from[x.id] || 0)) : r2(amt + (from[x.id] || 0) - (to[x.id] || 0));
-    if (Math.abs(expect - dtNum_(x.balance)) > 0.01) issues.push((x.side === 'payable' ? 'Payable ' : 'Receivable ') + x.document_no + ': balance ₹' + dtNum_(x.balance) + ', allocations say ₹' + expect);
-  });
-  // 3. stock balances match the stock ledger
-  var mv = {};
-  Store.all('purchase.stock_ledger').forEach(function (m) { var k = m.item_id + '|' + m.location_id + '|' + (m.lot_id || ''); var t = mv[k] = mv[k] || { q: 0, v: 0 }; t.q += dtNum_(m.qty_in) - dtNum_(m.qty_out); t.v += dtNum_(m.value); });
-  var items = dtItemsById_();
-  Store.all('purchase.stock_balance').forEach(function (b) {
-    var k = b.item_id + '|' + b.location_id + '|' + (b.lot_id || ''), t = mv[k] || { q: 0, v: 0 };
-    if (Math.abs(t.q - dtNum_(b.on_hand)) > 1e-6) issues.push('Stock of ' + (items[b.item_id] || {}).name + ': ' + dtNum_(b.on_hand) + ' on hand, the ledger says ' + Math.round(t.q * 10000) / 10000);
-    else if (Math.abs(t.v - dtNum_(b.value)) > 1) issues.push('Stock value of ' + (items[b.item_id] || {}).name + ': ₹' + dtNum_(b.value) + ', the ledger says ₹' + r2(t.v));
-  });
-  // 4. the edit log's hash chain: since the last good check each night, the whole log on Sundays
+  // 2. the edit log's hash chain: since the last good check each night, the whole log on Sundays
   var chain = dtAuditChain_(full || new Date().getDay() === 0);
   if (!chain.valid) issues.push('Edit log: ' + chain.problem);
   Tx._raw('wf.audit_heartbeat', [{ company_id: user.companyId, checked_at: new Date(), last_seq: chain.lastSeq, rows_since_last: chain.since, chain_valid: chain.valid, writer_enabled: true }]);
@@ -243,39 +222,6 @@ function dtBackup_(user, today) {
   });
   old.forEach(function (f) { f.setTrashed(true); });
   return { copied: made, removed: old.length };
-}
-
-// ---------------------------------------------------------------- reminders
-function dtReminders_(user, today) {
-  if (Config.setting(user.companyId, 'reminders.enabled', 'yes') !== 'yes') return 'off';
-  today = dtDay_(today);
-  var soon = dtAddDays_(today, dtNum_(Config.setting(user.companyId, 'reminders.payables_days', '3'))), out = { payables: 0, receivables: 0 };
-  var payOn = dtPartOn_(user.companyId, 'bills') || dtPartOn_(user.companyId, 'accounts');   // Drop 22: vendor payment (and MSME) reminders go with supplier bills or with Accounts' expense bills
-  var due = !payOn ? [] : Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
-    .sort(function (a, b) { return (b.msme_deadline ? 1 : 0) - (a.msme_deadline ? 1 : 0) || new Date(a.due_date) - new Date(b.due_date); });
-  var late = [];
-  if (today.getDay() === dtNum_(Config.setting(user.companyId, 'reminders.weekday', '1'))) {
-    var by = {};
-    Store.find('fin.open_item', function (x) { return x.side === 'receivable' && (x.kind === 'invoice' || x.kind === 'charge' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && dtDay_(x.due_date) < today; })
-      .forEach(function (x) { by[x.party_id] = Ledger.r2((by[x.party_id] || 0) + dtNum_(x.balance)); });
-    late = Object.keys(by).map(function (k) { return { name: dtParty_(k).name, amt: by[k] }; }).sort(function (a, b) { return b.amt - a.amt; });
-  }
-  if (!due.length && !late.length) return out;
-  Tx.run('reminders', user, function (tx) {
-    if (due.length) {
-      var total = due.reduce(function (s, x) { return s + dtNum_(x.balance); }, 0), msme = due.filter(function (x) { return x.msme_deadline; }).length;
-      var text = due.length + ' bill' + (due.length > 1 ? 's' : '') + ' to pay by ' + Utilities.formatDate(soon, 'Asia/Kolkata', 'dd-MM-yyyy') + ' (₹' + Ledger.r2(total).toLocaleString('en-IN') + ')' + (msme ? ', ' + msme + ' to MSME vendors with a 45-day legal limit' : '') +
-        ': ' + due.slice(0, 5).map(function (x) { return dtParty_(x.party_id).name + ' ' + x.document_no; }).join(', ');
-      dtUsersWith_(user, 'fin.payment.create').forEach(function (u) { dtNotify_(tx, u.id, text, 'pay'); });
-      out.payables = due.length;
-    }
-    if (late.length) {
-      var t2 = late.length + ' customer' + (late.length > 1 ? 's' : '') + ' overdue (₹' + Ledger.r2(late.reduce(function (s, x) { return s + x.amt; }, 0)).toLocaleString('en-IN') + '): ' + late.slice(0, 8).map(function (x) { return x.name + ' ₹' + x.amt.toLocaleString('en-IN'); }).join(', ');
-      dtUsersInRole_('ACC_MGR').concat(dtUsersInRole_('SALES_MGR')).forEach(function (u) { dtNotify_(tx, u.id, t2, 'collect'); });
-      out.receivables = late.length;
-    }
-  });
-  return out;
 }
 
 // ---------------------------------------------------------------- Drop 7: approval reminders

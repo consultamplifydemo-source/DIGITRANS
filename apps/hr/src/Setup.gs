@@ -99,9 +99,6 @@ function setupAll() {
     }
     var cols = colsBy[t.schema + '.' + t.table] || [];
     var full = t.schema + '.' + t.table;
-    if (typeof dtRepairSheet_ === 'function' && DD18_COLUMNS_[full]) {   // mend rows shifted by the 7.0 upgrade before the columns change again
-      var nFix = dtRepairSheet_(full, ss.getSheetByName(t.table)); if (nFix) log.push('Rows put back in their columns: ' + full + ' (' + nFix + ')');
-    }
     var created = dtEnsureTab_(ss, t.table, cols, DT_MIGRATIONS[full], mctx, full);
     if (created === 'migrated') log.push('Columns updated: ' + full);
     else if (created === 'choices') log.push('Choices updated: ' + full);
@@ -128,13 +125,6 @@ function setupAll() {
   if (toAdd.length) dtSetupInsert_(cfg, 'files', colsBy['cfg.files'], toAdd, null);
 
   if (Date.now() - t0 > 240000) throw new Error('Time limit near: all tabs are up to date; run setupAll once more to finish (seed and repair).');
-  // 5b. Rows written in an older column order while the tabs were being upgraded go back to their columns.
-  if (typeof repairShiftedRows === 'function') log = log.concat(repairShiftedRows(function (full) {
-    var sc = full.split('.')[0], tb = full.split('.')[1], hit = ddt.filter(function (x) { return x.schema === sc && x.table === tb; })[0];
-    if (!hit) return null;
-    var name = sc === 'cfg' ? null : dtClient_() + '_' + sc + (hit.split === 'fy' ? '_' + fy : '');
-    var ss = sc === 'cfg' ? cfg : files[name]; return ss ? ss.getSheetByName(tb) : null;
-  }));
   // 6. Seed data (only into empty tabs).
   var seeded = dtSeed_(fileMap, colsBy, fy, cfg, mctx);
   log = log.concat(seeded);
@@ -305,19 +295,14 @@ function dtEnsureTriggers_() {
 function jobDispatcher() {
   var user = Jobs.sysUser(); if (!user) return;
   Jobs.run('recovery', function () { return dtRecoverTx_(user); });
-  if (typeof dtDocReadJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('doc_read' + sfx, function () { return dtDocReadJob_(u); }); });   // Drop 17.3
-  if (typeof dtVendorPortalJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('vendor_portal' + sfx, function () { return dtVendorPortalJob_(u); }); });   // Drop 19.78: RFQs whose quotes just opened
-  if (typeof dtBookEscalate_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('book_escalate' + sfx, function () { return dtBookEscalate_(u); }); });   // Drop 19.77: online requests nobody has decided move up
-  if (typeof dtQuickNightly_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('quick' + sfx, function () { return dtQuickNightly_(u); }); });   // Drop 23: an emergency with no bill after 20 hours
 }
-/** Nightly (1 am): rates and settings dated today take effect; purchase, lab, scoring, job work and cheque follow-ups; reminders;
+/** Nightly (1 am): settings dated today take effect; the next year's files; moves, exits, attendance, recruitment, leave and transfers;
  *  the integrity check and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */
 function jobNightly() {
   var started = Date.now(), first = Jobs.sysUser(); if (!first) return;
-  // group-wide: cut-off saves and the GST rate book (kept for the whole group)
+  // group-wide: cut-off saves and the next year's files
   Jobs.run('recovery', function () { return dtRecoverTx_(first); });
-  if (typeof dtYearFiles_ === 'function') Jobs.run('year_files', function () { return dtYearFiles_(); });   // Drop 10.8
-  Jobs.run('gst_rates', function () { return dtHsnPromote_(first); });
+  Jobs.run('year_files', function () { return dtYearFiles_(); });   // Drop 10.8
   // Drop 8.6.1: every other step once per group company, with that company in scope
   Jobs.eachCompany(function (user, sfx) { jobNightlyFor_(user, sfx, started); });
   Jobs.run('backup', function () { return dtBackup_(first); });
@@ -325,49 +310,20 @@ function jobNightly() {
 function jobNightlyFor_(user, sfx, started) {
   var run = function (job, fn) { return Jobs.run(job + sfx, fn); };
   run('settings', function () { return typeof dtSettingsPromote_ === 'function' ? dtSettingsPromote_(user) : 0; });
-  if (typeof dtPeNightly_ === 'function') run('period_end', function () { return dtPeNightly_(user); });   // Drop 10.8
-  if (typeof dtMisNightly_ === 'function') run('reporting', function () { return dtMisNightly_(user); });   // Drop 12.1
-  if (typeof dtInvNightly_ === 'function') run('investments', function () { return dtInvNightly_(user); });   // Drop 11.3
-  if (typeof dtBorNightly_ === 'function') run('borrowings', function () { return dtBorNightly_(user); });   // Drop 11.2
-  if (typeof dtWorkNightly_ === 'function') run('work', function () { return dtWorkNightly_(user); });   // Drop 13.2
-  if (typeof dtContractNightly_ === 'function') run('contracts2', function () { return dtContractNightly_(user); });   // Drop 16.1
-  if (typeof dtRecordsNightly_ === 'function') run('records', function () { return dtRecordsNightly_(user); });   // Drop 16.4
-  if (typeof dtCrmNightly_ === 'function') run('crm', function () { return dtCrmNightly_(user); });   // Drop 13.1
-  if (typeof dtBudgetNightly_ === 'function') run('budgets', function () { return dtBudgetNightly_(user); });   // Drop 11.1
-  if (typeof dtChequesNightly_ === 'function') run('cheques', function () { return dtChequesNightly_(user); });   // Drop 10.4
-  if (typeof dtItcHoldNightly_ === 'function') run('itc_180', function () { return dtItcHoldNightly_(user); });   // Drop 17.7
-  if (typeof dtSourcingNightly_ === 'function') run('sourcing', function () { return dtSourcingNightly_(user); });
-  if (typeof dtDocExpiryNightly_ === 'function') run('documents', function () { return dtDocExpiryNightly_(user); });   // Drop 17.2
-  if (typeof dtLabNightly_ === 'function') run('lab', function () { return dtLabNightly_(user); });
-  if (typeof dtScoringNightly_ === 'function') run('scoring', function () { return dtScoringNightly_(user); });
-  if (typeof dtJobNightly_ === 'function') run('job_work', function () { return dtJobNightly_(user); });
-  if (typeof dtReceivablesNightly_ === 'function') run('cheques', function () { return dtReceivablesNightly_(user); });
-  if (typeof dtReturnsNightly_ === 'function') run('quarantine', function () { return dtReturnsNightly_(user); });
-  if (typeof dtBatchNightly_ === 'function') run('batches', function () { return dtBatchNightly_(user); });
-  if (typeof dtPcNightly_ === 'function') run('count_abc', function () { return dtPcNightly_(user); });
-  if (typeof dtStoresMail_ === 'function') run('stores_report', function () { return dtStoresMail_(user); });
-  if (typeof dtHrNightly_ === 'function') run('hr_moves_exits', function () { return dtHrNightly_(user); });
-  if (typeof dtAttNightly_ === 'function') run('attendance', function () { return dtAttNightly_(user); });
-  if (typeof dtRecNightly_ === 'function') run('recruitment', function () { return dtRecNightly_(user); });
-  if (typeof dtLeaveNightly_ === 'function') run('leave', function () { return dtLeaveNightly_(user); });
-  if (typeof dtExitNightly_ === 'function') run('exits', function () { return dtExitNightly_(user); });
-  if (typeof dtTrNightly_ === 'function') run('transfers', function () { return dtTrNightly_(user); });
-  if (typeof dtFltNightly_ === 'function') run('fleet', function () { return dtFltNightly_(user); });   // Drop 21.3
-  if (typeof dtEnrNightly_ === 'function') run('fees', function () { return dtEnrNightly_(user); });   // Drop 21.9
-  if (typeof dtLoyNightly_ === 'function') run('loyalty', function () { return dtLoyNightly_(user); });   // Drop 21.11
-  if (typeof dtLendNightly_ === 'function') run('lending', function () { return dtLendNightly_(user); });   // Drop 21.16
-  if (typeof dtPrpNightly_ === 'function') run('rent', function () { return dtPrpNightly_(user); });   // Drop 21.17
-  if (typeof dtQuickNightly_ === 'function') run('quick', function () { return dtQuickNightly_(user, true); });   // Drop 23: also overdue reviews and shops to register
-  run('reminders', function () { return dtReminders_(user); });
+  run('period_end', function () { return { years: dtPeNewYear_(user) }; });   // Drop 10.8: the next financial year, a month before it starts
+  run('hr_moves_exits', function () { return dtHrNightly_(user); });
+  run('attendance', function () { return dtAttNightly_(user); });
+  run('recruitment', function () { return dtRecNightly_(user); });
+  run('leave', function () { return dtLeaveNightly_(user); });
+  run('exits', function () { return dtExitNightly_(user); });
+  run('transfers', function () { return dtTrNightly_(user); });
   run('integrity', function () { return dtIntegrityCheck_(user); });
   run('archive', function () { return dtArchiveNightly_(user, started); });
 }
-/** Hourly: the day-end stock sheet opens at its time; a count missed by the cut-off is escalated; approvals waiting too long are reminded and escalated. */
+/** Hourly: approvals waiting too long are reminded and escalated. */
 function jobHourly() {
   if (!Jobs.sysUser()) return;
   Jobs.eachCompany(function (user, sfx) {
-    if (typeof dtCountHourly_ === 'function') Jobs.run('day_end_count' + sfx, function () { return dtCountHourly_(user); });
-    if (typeof dtTicketHourly_ === 'function') Jobs.run('tickets' + sfx, function () { return dtTicketHourly_(user); });   // Drop 15.1
     if (typeof dtApprovalReminders_ === 'function') Jobs.run('approval_reminders' + sfx, function () { return dtApprovalReminders_(user); });
   });
 }

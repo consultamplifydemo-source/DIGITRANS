@@ -4,7 +4,7 @@
  * Anyone who may open the record sees it (the right the screen's own get uses, and the get's own rule for which rows a person sees),
  * without the edit-log right. Archived lines and approvals are read too. The edit log is read newest first in chunks, each row once,
  * until the record's first row (its insert) is found, reading only the record_id column of the rest; values it masks stay masked (Tx._loggable sealed fields and messages,
- * dtLogMask_ sealed quotes); names through dtNames_(), so the DigiTrans account is System to the client (Drop 22.2).
+ * HR app: no sealed quotes here); names through dtNames_(), so the DigiTrans account is System to the client (Drop 22.2).
  */
 var HISTORY_ACTIONS = {
   'history.get': { fn: function (p, u) { return apiHistoryGet_(p, u); } }
@@ -13,44 +13,10 @@ var HISTORY_ACTIONS = {
 /** {table: {get: right (or a list, any of them; null: none, may decides) the screen's own get uses, may(user, rec): the get's own rule
  *  for which records a person sees (refused as not found, as the get does), lines: [[child table, its column naming the parent, via]]}}.
  *  A line with via names a grandchild: its column points at a row of the via table, itself a line of the record. */
-var HISTORY_TABLES_ = {
-  // the record screens with the Talk and tasks button (WK_PAGES)
-  'mdm.licence': { get: 'mdm.licence.view', lines: [['mdm.licence_event', 'licence_id']] },
-  'sales.contract': { get: 'sales.contract.view', lines: [['sales.contract_line', 'contract_id']] },
-  'ops.service_job': { get: 'ops.service_job.view', lines: [['ops.service_part', 'service_job_id']] },
-  'ops.ticket': { get: 'ops.ticket.view', lines: [] },
-  'ops.work_order': { get: 'ops.work_order.view', lines: [['ops.wo_line', 'work_order_id']] },
-  'sales.sales_order': { get: 'sales.sales_order.view', lines: [['sales.so_line', 'sales_order_id']] },
-  'sales.quotation': { get: 'sales.quotation.view', lines: [['sales.quotation_line', 'quotation_id']] },
-  'sales.lead': { get: 'sales.lead.view', may: function (u, r) { return dtCrmSees_(u, r); }, lines: [] },
-  'sales.invoice': { get: 'sales.invoice.view', lines: [['sales.invoice_line', 'invoice_id']] },
-  'purchase.purchase_order': { get: 'purchase.purchase_order.view', lines: [['purchase.po_line', 'purchase_order_id']] },
-  'purchase.purchase_request': { get: 'purchase.purchase_request.view', may: function (u, r) { return dtSeesAllRequests_(u) || r.requested_by === u.id || r.created_by === u.id; }, lines: [['purchase.purchase_request_line', 'purchase_request_id']] },
-  'purchase.supplier_bill': { get: 'purchase.supplier_bill.view', lines: [['purchase.bill_line', 'supplier_bill_id']] },
-  'mdm.party': { get: 'mdm.party.view', lines: [['mdm.party_address', 'party_id'], ['mdm.party_contact', 'party_id'], ['mdm.party_contact_point', 'party_id'], ['mdm.party_document', 'party_id'], ['mdm.party_bank_account', 'party_id'], ['mdm.customer', 'party_id'], ['mdm.vendor', 'party_id']] },
-  // the other record screens with a header
-  'mdm.item': { get: 'mdm.item.view', lines: [['mdm.item_uom_conversion', 'item_id'], ['mdm.item_attribute', 'item_id']] },
+var HISTORY_TABLES_ = {   // HR app: the record screens of this app (the others' records are in their own apps)
   'mdm.employee': { get: 'mdm.employee.view', may: function (u, r) { return dtCanSeeEmp_(u, r); }, lines: [] },
-  'purchase.debit_note': { get: 'purchase.debit_note.view', lines: [['purchase.debit_note_line', 'debit_note_id']] },
-  'sales.credit_note': { get: ['sales.credit_note.view', 'sales.credit_note.receive'], lines: [['sales.credit_note_line', 'credit_note_id']] },
-  'fin.voucher': { get: ['fin.voucher.view', 'fin.voucher.create', 'fin.voucher.post'], lines: [['fin.voucher_line', 'voucher_id']] },
-  'purchase.quick_purchase': { get: 'purchase.quick_purchase.view', may: function (u, r) { return dtQuickSees_(u, r); }, lines: [['purchase.quick_purchase_line', 'quick_purchase_id']] },
-  'purchase.rfq': { get: 'purchase.rfq.view', lines: [['purchase.supplier_quote', 'rfq_id'], ['purchase.supplier_quote_line', 'supplier_quote_id', 'purchase.supplier_quote']] },
-  'purchase.return_note': { get: 'purchase.return_note.view', lines: [['purchase.return_note_line', 'return_note_id']] },
-  'purchase.landed_cost': { get: 'purchase.landed_cost.view', lines: [['purchase.landed_cost_allocation', 'landed_cost_id']] },
-  'purchase.job_work_challan': { get: 'purchase.job_work_challan.view', lines: [['purchase.job_work_line', 'job_work_challan_id']] },
-  'fin.refund_voucher': { get: 'fin.refund_voucher.view', lines: [] },
-  'purchase.freight_payment': { get: 'purchase.freight_payment.view', lines: [] },
-  'purchase.stock_transfer': { get: ['purchase.stock_transfer.view', 'purchase.stock_transfer.create', 'purchase.stock_transfer.receive'], lines: [['purchase.stock_transfer_line', 'stock_transfer_id']] },
-  'purchase.physical_count': { get: ['purchase.physical_count.view', 'purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], lines: [['purchase.physical_count_line', 'physical_count_id']] },
-  'purchase.pick_list': { get: ['purchase.pick_list.view', 'purchase.pick_list.create', 'purchase.pick_list.edit', 'purchase.purchase_request.issue', 'sales.delivery.create'], lines: [['purchase.pick_list_line', 'pick_list_id']] },
-  'purchase.stock_lot': { get: ['purchase.stock_lot.view', 'purchase.stock_balance.view'], lines: [] },
-  'ops.bom': { get: 'ops.bom.view', lines: [['ops.bom_line', 'bom_id']] },
-  'fin.borrowing': { get: 'fin.borrowing.view', lines: [['fin.borrowing_txn', 'borrowing_id']] },
-  'fin.investment': { get: 'fin.investment.view', lines: [['fin.investment_txn', 'investment_id']] },
   // screens whose get checks inside (no right of its own): the get's rule decides
-  'fin.expense_claim': { get: null, may: function (u, r) { return dtEclMay_(r, u); }, lines: [['fin.expense_claim_line', 'expense_claim_id']] },
-  'fin.budget': { get: null, may: function (u, r) { if (!dtBudOn_(u)) return false; var sc = dtBudScope_(u); return sc.all || (!!r.cost_centre_id && !!sc.ids[r.cost_centre_id]); }, lines: [['fin.budget_line', 'budget_id'], ['fin.budget_transfer', 'budget_id']] }
+  'fin.expense_claim': { get: null, may: function (u, r) { return dtEclMay_(r, u); }, lines: [['fin.expense_claim_line', 'expense_claim_id']] }
 };
 
 /** May this person open the record's screen (and so its history)? The DigiTrans account always may. */
@@ -160,7 +126,6 @@ function apiHistoryGet_(p, user) {
   if (Object.keys(reqs).length) dtHistRowsOf_('wf.approval_step', function (s) { return !!reqs[s.approval_request_id]; }).forEach(function (s) { steps[s.id] = s.approval_request_id; });
   var made = rec.created_at ? new Date(rec.created_at) : null, ok = made && !isNaN(made), since = ok ? dtFyLabel_(new Date(made.getTime() - 60 * 864e5)) : '';
   var log = dtHistLog_(function (a) { return a.record_id === id || !!kids[a.record_id] || !!reqs[a.record_id] || !!steps[a.record_id]; }, id, since, ok ? made.getTime() - 3600e3 : 0, dtHistIds_(id, kids, reqs, steps)), more = !!log.more;
-  if (typeof dtLogMask_ === 'function') log = log.map(function (a) { return dtLogMask_(user, a); });   // Drop 19.78: a sealed quote's figures stay hidden
   var ctx = dtHistCtx_(user);
   // one save (tx_ref) may write the record and its lines: the lines a raise brings are part of raising it
   var byTx = {}; log.forEach(function (a) { (byTx[a.tx_ref || a.id] = byTx[a.tx_ref || a.id] || []).push(a); });
@@ -196,7 +161,6 @@ function apiHistoryGet_(p, user) {
       var n = added.splice(i, 1)[0], t = kids[g.record_id], b = was, af = dtHistJson_(n.after) || {}, bb = {}, aa = {};
       Object.keys(af).forEach(function (k) { if (String(af[k]) !== String(b[k])) { bb[k] = b[k]; aa[k] = af[k]; } });
       var pair = { schema_table: t, record_id: n.record_id, before: JSON.stringify(bb), after: JSON.stringify(aa) };
-      if (typeof dtLogMask_ === 'function') pair = dtLogMask_(user, pair);   // the same masking as the edit log rows
       var what = dtHistChanges_(pair, ctx);
       push(n, what ? dtHistSay_(ctx, 'changed_line', { who: dtHistWho_(n, ctx), what: what }) : '');
     });

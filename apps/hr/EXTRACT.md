@@ -16,6 +16,7 @@ Modules: CORE, C1, C2, C5, C7, C8, C12, PRF, TRN, WFP, FBK.
 7. **Left out:** parties and items (call 9), announcements and messages (X8), tasks (X5), stock, sales, purchase and every operations table. Columns pointing to them are dropped (below): `party_id` on employees, journal lines, bank accounts and group entities, `cost_centre_id` on positions and journal lines, `asset_id` on journal lines, `voucher_id` on awards (call 5: awards are paid with salary only).
 8. **Rights with no table kept, through `extra_perms`:** `cfg.import.run` (Excel import), `hr.statutory.export` (statutory returns), `mdm.group.view` (group companies). Task 3 adds any other right the kept code checks.
 9. **No `grant`:** every right and role cell is as in dd-3.04 (call 3).
+   **Captions kept through `text_keep`:** the groups `acc`, `fa`, `pe` and `vi` are dropped, but the captions the kept screens name stay: the Bank and cash accounts card on Salary set-up (`acc.*`, call 11), the staff provisions on Month end (`pe.*`, call 4), and `vi.move_up` (Move up), which the bank file layout pop-up of a bank account uses beside each column (`banks.layout`, Common.gs).
 10. **Named by the kept code:** tables the files that stay read or write. Task 3 settles which code files stay and may add tables to `source/tables.txt`; run the script again.
 
 ## How columns were dropped from kept tables

@@ -3,13 +3,9 @@
  */
 function doGet(e) {
   var q = (e && e.parameter) || {};
-  if (q.c || q.x || q.v || q.vr) {   // an invitation link (candidate, outside interviewer, vendor, vendor registration): its own small page, no sign-in
-    var t = HtmlService.createTemplateFromFile('Portal'); t.kind = q.c ? 'c' : q.x ? 'x' : q.v ? 'v' : 'vr'; t.token = String(q.c || q.x || q.v || q.vr).replace(/[^A-Za-z0-9_\-=]/g, '');
+  if (q.c || q.x) {   // an invitation link (candidate, outside interviewer): its own small page, no sign-in
+    var t = HtmlService.createTemplateFromFile('Portal'); t.kind = q.c ? 'c' : 'x'; t.token = String(q.c || q.x).replace(/[^A-Za-z0-9_\-=]/g, '');
     return t.evaluate().setTitle('Application').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
-  }
-  if (q.book || q.bs) {   // Drop 19.77: the online booking page (?book=<the company's link>) and a request's status (?bs=<its own link>)
-    var b = HtmlService.createTemplateFromFile('Booking'); b.kind = q.bs ? 'bs' : 'book'; b.token = String(q.bs || q.book).replace(/[^A-Za-z0-9_\-=]/g, '');
-    return b.evaluate().setTitle(q.bs ? 'Your booking' : 'Book online').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
   }
   // Drop 19.29: the page has no template tags, so it is served as it is (the template engine went through all 1.6 MB on every open)
   // Drop 23.10: the tab's name and icon are this installation's own (the page runs in Google's frame and cannot set them itself)
@@ -89,54 +85,10 @@ function include(name) { return HtmlService.createHtmlOutputFromFile(name).getCo
 /** Tiles on the home screen: action key, permission needed, group (department) on the grouped home screen, page. */
 var TILE_GROUPS = ['sales', 'purchase', 'stores', 'accounts', 'quality', 'masters', 'hr', 'reports', 'mywork', 'admin'];
 var TILES = [
-  { a: 'order', p: 'sales.sales_order.view', g: 'sales', page: 'orders' },
-  { a: 'leads', p: 'sales.lead.view', mod: 'C9', g: 'sales', page: 'leads' },   // Drop 13.1
-  { a: 'quotes', p: 'sales.quotation.view', g: 'sales', page: 'quotes' },
-  { a: 'deliver', p: 'sales.delivery.create', g: 'stores', page: 'deliver' },
-  { a: 'bill', p: 'sales.invoice.view', g: 'sales', page: 'bills' },
-  { a: 'collect', p: 'fin.receipt.create', g: 'accounts', page: 'collect' },
-  { a: 'buy', p: 'purchase.purchase_order.view', g: 'purchase', page: 'buy' },
-  { a: 'issue', p: 'purchase.purchase_request.issue', g: 'stores', page: 'issue' },
-  { a: 'gate', any: ['purchase.gate_entry.create', 'purchase.gate_entry.release'], g: 'stores', page: 'gate' },
-  { a: 'receive', p: 'purchase.goods_receipt.create', g: 'stores', page: 'receive' },
-  { a: 'inspect', any: ['purchase.goods_receipt.inspect', 'purchase.goods_receipt.deviation'], g: 'quality', page: 'inspect' },
-  { a: 'lab', any: ['purchase.lab_sample.edit', 'purchase.lab_sample.report', 'purchase.lab_sample.override'], g: 'quality', page: 'lab', setting: ['sampling.enabled', 'yes'] },
-  { a: 'count', any: ['purchase.stock_count.create', 'purchase.stock_count.verify'], g: 'stores', page: 'count', setting: ['stock.mode', 'daily_count'] },
-  { a: 'returns', p: 'purchase.return_note.view', g: 'stores', page: 'returns' },
-  { a: 'claims', p: 'purchase.quality_claim.view', g: 'quality', page: 'claims' },
-  { a: 'disputes', p: 'purchase.bill_dispute.view', g: 'purchase', page: 'disputes' },
-  { a: 'supplier_bill', p: 'purchase.supplier_bill.view', g: 'accounts', page: 'pbills' },
-  { a: 'pay', p: 'fin.payment.create', g: 'accounts', page: 'pay' },
-  { a: 'debit_notes', p: 'purchase.debit_note.view', g: 'purchase', page: 'debitNotes' },
-  { a: 'landed', any: ['purchase.landed_cost.create'], g: 'accounts', page: 'landed' },
-  { a: 'jobwork', p: 'purchase.job_work_challan.view', g: 'purchase', page: 'jobwork' },
-  { a: 'credit_notes', any: ['sales.credit_note.view', 'sales.credit_note.receive'], g: 'sales', page: 'creditNotes' },
-  { a: 'bounces', p: 'fin.receipt.bounce', g: 'accounts', page: 'bounces' },
-  { a: 'queue', any: ['fin.payment.create'], g: 'accounts', page: 'queue', setting: ['purchase.payment_mode', 'queue'] },
-  { a: 'scores', p: 'purchase.vendor_score.view', g: 'purchase', page: 'scores' },
-  { a: 'registers', any: ['purchase.stock_balance.report', 'purchase.registers.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'mdm.group_entity.edit'], g: 'reports', page: 'registers' },
-  { a: 'request', p: 'purchase.purchase_request.create', g: 'mywork', page: 'requests' },
-  { a: 'rfq', p: 'purchase.rfq.view', g: 'purchase', page: 'rfqs' },
-  { a: 'contracts', p: 'purchase.vendor_contract.view', g: 'purchase', page: 'contracts' },
-  { a: 'vendors', any: ['mdm.vendor.review', 'mdm.vendor.activate', 'mdm.vendor.edit'], g: 'purchase', page: 'vendors' },
-  { a: 'party', any: ['mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.edit', 'mdm.party.verify', 'mdm.customer.credit.edit', 'mdm.party.contacts'], g: 'masters', page: 'parties' },
-  { a: 'item', p: 'mdm.item.view', g: 'masters', page: 'items' },
-  { a: 'stock', p: 'purchase.stock_balance.view', g: 'stores', page: 'stock' },
-  { a: 'stock_alerts', any: ['purchase.purchase_request.issue', 'purchase.purchase_order.create'], g: 'stores', page: 'stockAlerts' },
-  { a: 'locations', any: ['mdm.location.create', 'mdm.location.edit'], mod: 'X1', g: 'stores', page: 'locations' },
-  { a: 'putaway', p: 'purchase.stock_transfer.create', mod: 'X1', g: 'stores', page: 'putaway', test: function (u) { return u.can('purchase.stock_transfer.create') && typeof dtHasBins_ === 'function' && dtHasBins_(u); } },
-  { a: 'transfers', any: ['purchase.stock_transfer.create', 'purchase.stock_transfer.receive'], mod: 'X1', g: 'stores', page: 'transfers' },
-  { a: 'adjustments', any: ['purchase.inventory_adjustment.create', 'purchase.inventory_adjustment.approve'], mod: 'X1', g: 'stores', page: 'adjustments' },
-  { a: 'add_stock', p: 'purchase.inventory_adjustment.create', mod: 'X1', g: 'stores', page: 'addStock' },   // Drop 22: goods found, for the Stock on hand part
-  { a: 'batches', any: ['purchase.stock_lot.view', 'purchase.stock_lot.release', 'purchase.stock_lot.recall'], mod: 'X1', g: 'stores', page: 'batches', test: function (u) { return typeof dtBatchTile_ === 'function' && dtBatchTile_(u); } },
-  { a: 'counts', any: ['purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], mod: 'X1', g: 'stores', page: 'counts' },
-  { a: 'picks', any: ['purchase.pick_list.create', 'purchase.pick_list.edit'], mod: 'X1', g: 'stores', page: 'picks' },
-  { a: 'labels', p: 'mdm.location.label', mod: 'X1', g: 'stores', page: 'labels' },
-  { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'storesDash' },
-  { a: 'env_log', any: ['purchase.environment_reading.create', 'purchase.environment_reading.view'], mod: 'X1', g: 'stores', page: 'envLog', test: function (u) { return typeof dtEnvTile_ === 'function' && dtEnvTile_(u); } },
-  { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || (typeof dtDxDecider_ === 'function' && dtDxDecider_(u)) || (typeof dtQuickWaiting_ === 'function' && dtQuickWaiting_(u) > 0); }, g: 'top', page: 'approvals' },   // Drop 23: a senior named on a spot or emergency purchase
+  // the registers this app lists (REGISTERS_, REG_RIGHTS_ in Registers.gs); the tile shows when one of them may be opened
+  { a: 'registers', test: function (u) { return REGISTERS_.some(function (r) { return dtRegAllowed_(r, u); }); }, g: 'reports', page: 'registers' },
+  { a: 'approve', p: 'wf.approval_request.approve', g: 'top', page: 'approvals' },
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
-  { a: 'hsn', p: 'mdm.item.tax.edit', g: 'masters', page: 'hsn' },
   { a: 'settings', any: ['cfg.settings.edit', 'mdm.authority_rule.edit'], g: 'admin', page: 'settings' },
   { a: 'departments', p: 'mdm.department.rules', g: 'admin', page: 'departments' },
   { a: 'numbers', p: 'mdm.number_series.edit', g: 'admin', page: 'numbers' },
@@ -145,14 +97,8 @@ var TILES = [
   { a: 'job_roles', p: 'mdm.role.switch', g: 'admin', page: 'jobRoles' },
   { a: 'switches', p: 'cfg.module_switch.view', g: 'admin', page: 'modules' },
   { a: 'edit_log', p: 'wf.audit_log.view', g: 'admin', page: 'editlog' },
-  { a: 'dispose', any: ['sales.credit_note.dispose'], g: 'stores', page: 'dispose' },
-  { a: 'freight', p: 'purchase.freight_payment.create', g: 'stores', page: 'freight' },
-  { a: 'refunds', p: 'fin.refund_voucher.create', g: 'accounts', page: 'refunds', setting: ['receipts.refund_voucher', 'yes'] },
-  { a: 'checks', p: 'wf.check_record.create', g: 'quality', page: 'checks' },
-  { a: 'checklists', p: 'mdm.item_checklist.create', g: 'quality', page: 'checklistsAll' },
-  { a: 'categories', any: ['mdm.item_category.create', 'mdm.item_category.edit'], g: 'masters', page: 'categories' },
   { a: 'imports', p: 'cfg.import.run', g: 'masters', page: 'imports', test: function (u) { return u.can('cfg.import.run') && dtImportAny_(u); } },   // Drop 22: only when something can be imported
-  { a: 'verify_parties', g: 'accounts', page: 'verifyParties', test: function (u) { return typeof dtMayVerify_ === 'function' ? dtMayVerify_(u) : u.can('mdm.party.verify'); } },   // Drop 17.5: Verify
+  { a: 'verify_parties', g: 'hr', page: 'verifyParties', test: function (u) { return dtMayVerify_(u); } },   // Drop 17.5: Verify (employee bank details and tax declarations here)
   { a: 'employees', p: 'mdm.employee.view', g: 'hr', page: 'employees' },
   { a: 'org_chart', p: 'mdm.position.view', g: 'hr', page: 'orgChart' },
   { a: 'work_sites', any: ['mdm.work_site.create', 'mdm.work_site.edit'], g: 'hr', page: 'workSites' },
@@ -160,101 +106,29 @@ var TILES = [
   { a: 'my_profile', emp: true, g: 'mywork', page: 'myProfile' },
   { a: 'my_attendance', emp: true, mod: 'C7', g: 'mywork', page: 'attendance' },
   { a: 'my_leave', emp: true, mod: 'C7', g: 'mywork', page: 'leave' },
-  { a: 'team_attendance', mod: 'C7', test: function (u) { return typeof dtHasTeam_ === 'function' && dtHasTeam_(u); }, g: 'hr', page: 'teamAttendance' },
+  { a: 'team_attendance', mod: 'C7', test: function (u) { return dtHasTeam_(u); }, g: 'hr', page: 'teamAttendance' },
   { a: 'my_pay', emp: true, mod: 'C8', g: 'mywork', page: 'myPay' },
-  { a: 'payroll', mod: 'C8', any: ['hr.payroll_run.view', 'hr.salary_structure.approve', 'hr.employee_account.pay', 'hr.tax_declaration.verify'], g: 'hr', page: 'payroll' },
-  { a: 'overtime', mod: 'C8', test: function (u) { return typeof dtOtScope_ === 'function' && (u.can('hr.overtime_record.countersign') || dtOtScope_(u).length > 0); }, g: 'hr', page: 'overtime' },
-  { a: 'pay_setup', mod: 'C8', any: ['mdm.salary_component.edit', 'mdm.statutory_rate.edit', 'mdm.salary_component.view'], g: 'hr', page: 'paySetup' },
-  { a: 'recruitment', mod: 'C7', test: function (u) { return typeof dtRecTile_ === 'function' && dtRecTile_(u); }, g: 'hr', page: 'recruitment' },
-  { a: 'exits', mod: 'C7', test: function (u) { return typeof dtExitTile_ === 'function' && dtExitTile_(u); }, g: 'hr', page: 'exits' },
+  { a: 'payroll', mod: 'C8', any: ['hr.payroll_run.view', 'hr.salary_structure.approve', 'hr.employee_account.pay', 'hr.tax_declaration.verify', 'fin.stock_nrv.view'], g: 'hr', page: 'payroll' },   // with Staff provisions (call 4)
+  { a: 'overtime', mod: 'C8', test: function (u) { return u.can('hr.overtime_record.countersign') || dtOtScope_(u).length > 0; }, g: 'hr', page: 'overtime' },
+  { a: 'pay_setup', mod: 'C8', any: ['mdm.salary_component.edit', 'mdm.statutory_rate.edit', 'mdm.salary_component.view', 'mdm.bank_account.create', 'mdm.bank_account.edit'], g: 'hr', page: 'paySetup' },   // with Bank and cash accounts (call 11)
+  { a: 'recruitment', mod: 'C7', test: function (u) { return dtRecTile_(u); }, g: 'hr', page: 'recruitment' },
+  { a: 'exits', mod: 'C7', test: function (u) { return dtExitTile_(u); }, g: 'hr', page: 'exits' },
   { a: 'my_exit', emp: true, mod: 'C7', g: 'mywork', page: 'myExit' },
   { a: 'statutory', mod: 'C8', any: ['hr.statutory.export', 'hr.statutory_filing.view'], g: 'hr', page: 'statutory' },
   { a: 'att_setup', mod: 'C7', any: ['mdm.work_rule.edit', 'mdm.shift.edit', 'mdm.holiday_calendar.create', 'mdm.holiday_calendar.edit', 'mdm.leave_type.edit'], g: 'hr', page: 'attSetup' },
   { a: 'group_entities', any: ['mdm.group_entity.edit', 'mdm.group_entity.create'], g: 'admin', page: 'groups' },
-  { a: 'coa', any: ['mdm.ledger.edit', 'fin.voucher.create', 'fin.voucher.post'], g: 'accounts', page: 'coa' },   // Drop 10.1
-  { a: 'vouchers', any: ['fin.voucher.create', 'fin.voucher.post'], g: 'accounts', page: 'vouchers' },
-  { a: 'expense_bills', any: ['fin.voucher.create', 'fin.voucher.post'], g: 'accounts', page: 'expenseBills' },
-  { a: 'opening', p: 'fin.voucher.post', g: 'accounts', page: 'opening' },
-  { a: 'books', p: 'fin.journal_entry.view', g: 'accounts', page: 'books' },   // Drop 10.2
-  { a: 'statements', test: function (u) { var s = typeof dtSides_ === 'function' ? dtSides_(u) : {}; return u.can('fin.open_item.view') && !!(s.receivable || s.payable); }, g: 'accounts', page: 'statements' },
-  { a: 'petty_cash', test: function (u) { return u.can('fin.voucher.create') || u.can('mdm.bank_account.edit') || Store.find('mdm.bank_account', function (b) { return b.custodian_user_id === u.id; }).length > 0; }, g: 'accounts', page: 'pettyCash' },
-  { a: 'investments', p: 'fin.investment.view', g: 'accounts', page: 'investments' },   // Drop 11.3
-  { a: 'borrowings', p: 'fin.borrowing.view', g: 'accounts', page: 'borrowings' },   // Drop 11.2
-  { a: 'forex', mod: 'EXIM', test: function (u) { return typeof dtFxOn_ === 'function' && dtFxOn_(u) && u.can('fin.open_item.view') && (u.can('fin.receipt.view') || u.can('fin.payment.view')); }, g: 'accounts', page: 'forex' },   // Drop 11.4
-  { a: 'consol', test: function (u) { return u.can('fin.consol_entity.view') && Store.acrossCompanies(function () { return Store.all('mdm.company'); }).filter(function (c) { return !c.deleted_at; }).length > 1; }, g: 'accounts', page: 'consol' },   // Drop 11.5
-  { a: 'mis', p: 'rpt.monthly_fact.view', g: 'reports', page: 'mis' },   // Drop 12.1
   { a: 'copy_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'copySystem', test: function (u) { return u.isDigiTrans; } },   // Drop 12.2
-  { a: 'reset_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'resetSystem', test: function (u) { return u.isDigiTrans && typeof dtResetOn_ === 'function' && dtResetOn_(); } },   // Drop 12.3: only while ALLOW_RESET is on
-  { a: 'tasks', p: 'wf.task.view', mod: 'X5', g: 'mywork', page: 'tasks' },   // Drop 13.2
-  { a: 'messages', p: 'wf.message.view', mod: 'X8', g: 'mywork', page: 'messages' },
-  { a: 'announcements', p: 'wf.announcement.view', mod: 'X8', g: 'mywork', page: 'announcements' },
-  { a: 'production', p: 'ops.work_order.view', mod: 'PRD', g: 'stores', page: 'production' },   // Drop 14.1
-  { a: 'mrp', p: 'ops.mrp.plan', mod: 'MRP', g: 'stores', page: 'mrp' },
-  { a: 'serials', mod: 'SER', test: function (u) { return u.can('purchase.stock_lot.view') && typeof dtSerialTile_ === 'function' && dtSerialTile_(u); }, g: 'stores', page: 'serials' },   // Drop 14.3
-  { a: 'tickets', p: 'ops.ticket.view', mod: 'TKT', g: 'sales', page: 'tickets' },   // Drop 15.1
-  { a: 'service_jobs', p: 'ops.service_job.view', mod: 'SVC', g: 'sales', page: 'serviceJobs' },
-  { a: 'timesheets', p: 'ops.timesheet.create', mod: 'TMS', g: 'mywork', page: 'timesheets' },   // Drop 15.3
-  { a: 'contracts2', p: 'sales.contract.view', mod: 'X6', g: 'sales', page: 'contracts2' },   // Drop 16.1
-  { a: 'pos', any: ['sales.pos_bill.create', 'sales.pos_session.approve'], mod: 'POS', g: 'sales', page: 'pos' },   // Drop 16.2
-  { a: 'commission', mod: 'COM', test: function (u) { return typeof dtComTile_ === 'function' && dtComTile_(u); }, g: 'sales', page: 'commission' },   // Drop 16.3
-  { a: 'records', p: 'wf.record_doc.view', mod: 'C11', g: 'mywork', page: 'records' },   // Drop 16.4
-  { a: 'licences', p: 'mdm.licence.view', mod: 'LIC', g: 'admin', page: 'licences' },
-  { a: 'training', mod: 'TRN', test: function (u) { return typeof dtTrTile_ === 'function' && dtTrTile_(u); }, g: 'mywork', page: 'training' },   // Drop 20.4
-  { a: 'workforce', mod: 'WFP', test: function (u) { return typeof dtWfTile_ === 'function' && dtWfTile_(u); }, g: 'hr', page: 'workforce' },   // Drop 20.5
-  { a: 'rentals', p: 'ops.rental.view', mod: 'RNT', g: 'sales', page: 'rentals' },   // Drop 21.1
-  { a: 'deployments', p: 'ops.deployment.view', mod: 'CTR', g: 'sales', page: 'deployments' },   // Drop 21.2
-  { a: 'fleet', p: 'ops.trip.view', mod: 'FLT', g: 'stores', page: 'fleet' },   // Drop 21.3
-  { a: 'client_stock', p: 'ops.warehouse_move.view', mod: 'WMS', g: 'stores', page: 'clientStock' },   // Drop 21.4
-  { a: 'kitchen', p: 'ops.kitchen_order.view', mod: 'KOT', g: 'sales', page: 'kitchen' },   // Drop 21.5
-  { a: 'bookings', p: 'ops.booking.view', mod: 'RES', g: 'sales', page: 'bookings' },   // Drop 21.6
-  { a: 'appointments', p: 'ops.appointment.view', mod: 'APT', g: 'sales', page: 'appointments' },   // Drop 21.7
-  { a: 'patients', p: 'ops.patient.view', mod: 'PAT', g: 'sales', page: 'patients' },   // Drop 21.8
-  { a: 'courses', p: 'ops.enrolment.view', mod: 'ENR', g: 'sales', page: 'courses' },   // Drop 21.9
-  { a: 'events', p: 'ops.event.view', mod: 'EVT', g: 'sales', page: 'events' },   // Drop 21.10
-  { a: 'members', p: 'ops.member.view', mod: 'LOY', g: 'sales', page: 'members' },   // Drop 21.11
-  { a: 'beats', p: 'ops.beat_visit.view', mod: 'DMS', g: 'sales', page: 'beats' },   // Drop 21.12
-  { a: 'franchise', p: 'ops.franchise.view', mod: 'FRN', g: 'sales', page: 'franchise' },   // Drop 21.13
-  { a: 'online', p: 'ops.online_order.view', mod: 'ECM', g: 'sales', page: 'online' },   // Drop 21.14
-  { a: 'settlements', p: 'ops.mkp_settlement.view', mod: 'MKP', g: 'accounts', page: 'settlements' },   // Drop 21.15
-  { a: 'collections', p: 'ops.collection_note.view', mod: 'LOAN', g: 'accounts', page: 'collections' },   // Drop 21.16
-  { a: 'properties', p: 'ops.property.view', mod: 'PRP', g: 'sales', page: 'properties' },   // Drop 21.17
-  { a: 'funds', p: 'ops.donation.view', mod: 'FUND', g: 'accounts', page: 'funds' },   // Drop 21.18
-  { a: 'farm', p: 'ops.crop_cycle.view', mod: 'CRP', g: 'stores', page: 'farm' },   // Drop 21.19
-  { a: 'weighing', p: 'ops.weighing.view', mod: 'WST', g: 'stores', page: 'weighing' },   // Drop 21.20
-  { a: 'formulas', p: 'ops.formula.view', mod: 'BAT', g: 'stores', page: 'formulas' },   // Drop 21.21
-  { a: 'feedback', mod: 'FBK', test: function (u) { return typeof dtFbTile_ === 'function' && dtFbTile_(u); }, g: 'mywork', page: 'feedback' },   // Drop 20.6
-  { a: 'reviews', mod: 'PRF', test: function (u) { return typeof dtRvTile_ === 'function' && dtRvTile_(u); }, g: 'mywork', page: 'reviews' },   // Drop 20.2
-  { a: 'send_docs', p: 'wf.outgoing_document.create', test: function (u) { return typeof dtPdfTile_ === 'function' && dtPdfTile_(u); }, g: 'mywork', page: 'sendDocs' },   // Drop 17.1
-  { a: 'budgets', mod: 'X7', test: function (u) { return typeof dtBudSees_ === 'function' && dtBudOn_(u) && dtBudSees_(u); }, g: 'accounts', page: 'budgets' },   // Drop 11.1
-  { a: 'audit_room', p: 'fin.audit_query.view', g: 'accounts', page: 'auditRoom' },   // Drop 10.9
-  { a: 'period_end', p: 'fin.period_lock.view', g: 'accounts', page: 'periodEnd' },   // Drop 10.8
-  { a: 'fixed_assets', p: 'fin.depreciation_run.view', mod: 'X2', g: 'accounts', page: 'fixedAssets' },   // Drop 10.7
-  { a: 'tds_returns', p: 'fin.tds_challan.view', g: 'accounts', page: 'tdsReturns' },   // Drop 10.6
-  { a: 'gst_returns', p: 'fin.gst_return.view', g: 'accounts', page: 'gstReturns' },   // Drop 10.5
-  { a: 'bank_recon', p: 'fin.bank_statement.view', g: 'accounts', page: 'bankRecon' },   // Drop 10.4
-  { a: 'cheques', any: ['fin.pdc.create', 'fin.pdc.view'], g: 'accounts', page: 'cheques', test: function (u) { return u.can('fin.pdc.view') && (u.can('fin.receipt.view') || u.can('fin.payment.view')); } },
-  { a: 'finals', p: 'fin.statement.view', g: 'accounts', page: 'finals' },   // Drop 10.3
-  { a: 'quick_buy', p: 'purchase.quick_purchase.create', test: function (u) { return dtUserPartOn_(u, 'desk') ? u.can('purchase.quick_purchase.create') : u.can('purchase.quick_purchase.account'); }, g: 'mywork', page: 'quickBuy' },   // Drop 23: spot and emergency purchases; in the Accounts product only Accounts' step (task 9)
-  { a: 'exp_claims', test: function (u) { return typeof dtEclTile_ === 'function' && dtEclTile_(u); }, g: 'mywork', page: 'expClaims' },   // Drop 10.2.1
-  { a: 'group_balances', p: 'fin.ic_settlement.view', g: 'accounts', page: 'groupBalances', test: function (u) { return u.can('fin.ic_settlement.view') && Store.all('mdm.company').length > 1; } },
-  { a: 'group_report', p: 'mdm.group.view', g: 'reports', page: 'groupReport', test: function (u) { return u.can('mdm.group.view') && Store.all('mdm.company').length > 1; } }
+  { a: 'reset_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'resetSystem', test: function (u) { return u.isDigiTrans && dtResetOn_(); } },   // Drop 12.3: only while ALLOW_RESET is on
+  { a: 'training', mod: 'TRN', test: function (u) { return dtTrTile_(u); }, g: 'mywork', page: 'training' },   // Drop 20.4
+  { a: 'workforce', mod: 'WFP', test: function (u) { return dtWfTile_(u); }, g: 'hr', page: 'workforce' },   // Drop 20.5
+  { a: 'feedback', mod: 'FBK', test: function (u) { return dtFbTile_(u); }, g: 'mywork', page: 'feedback' },   // Drop 20.6
+  { a: 'reviews', mod: 'PRF', test: function (u) { return dtRvTile_(u); }, g: 'mywork', page: 'reviews' },   // Drop 20.2
+  { a: 'exp_claims', test: function (u) { return dtEclTile_(u); }, g: 'mywork', page: 'expClaims' }   // Drop 10.2.1
 ];
 
-/**
- * Drop 22: the parts of tiles that are not opened by a right alone (`test:` or an employee's own tile). A tile is hidden when every
- * part listed is off (adjustments: the store's own screen, every reason; add_stock: Stock on hand); a tile not listed follows the rights it tests. approve, verify_parties, send_docs, my_profile, copy_system and
- * reset_system belong to no part; statements, consol, cheques, group_balances and group_report follow their rights.
- */
-var TILE_PARTS_ = { putaway: ['stores'], adjustments: ['stores'], add_stock: ['onhand'], batches: ['stores'], env_log: ['stores'], serials: ['stores'],
-  team_attendance: ['people'], overtime: ['people'], recruitment: ['people'], exits: ['people'], training: ['people'], workforce: ['people'],
-  feedback: ['people'], reviews: ['people'], my_attendance: ['people'], my_leave: ['people'], my_pay: ['people'], my_exit: ['people'],
-  quick_buy: ['desk', 'accounts'], petty_cash: ['accounts'], forex: ['accounts'], budgets: ['accounts'], exp_claims: ['accounts'], commission: ['sales'] };
-function dtTilePart_(a) { return TILE_PARTS_[a] || []; }
 /** The tiles a person has (also used by `me`). */
 function dtMyTiles_(user, emp) {
-  var off = user.partsOff;
   return TILES.filter(function (t) {
-    if (off && (t.test || t.emp || TILE_PARTS_[t.a]) && dtPartsAllOff_(off, dtTilePart_(t.a))) return false;   // Drop 22: a part that is off
     if (t.mod && user.modules && user.modules[t.mod] === false) return false;
     if (t.mod && user.hiddenModules && user.hiddenModules[t.mod]) return false;   // hidden for this person on the Access screen
     return (t.emp ? !!emp : t.test ? t.test(user, emp) : t.any ? t.any.some(function (x) { return user.can(x); }) : user.can(t.p)) && (!t.setting || Config.setting(user.companyId, t.setting[0], '') === t.setting[1]);
@@ -270,7 +144,6 @@ var ACTIONS = {
   'modules.switch': { p: 'cfg.module_switch.switch', fn: apiModuleSwitch_ },
   'modules.apply': { p: 'cfg.module_switch.switch', fn: apiModuleApply_ },
   'profile.set': { p: 'cfg.module_switch.switch', fn: apiProfileSet_ },   // Drop 23.6
-  'parts.apply': { p: 'cfg.module_switch.view', fn: apiPartsApply_ },   // Drop 22: DigiTrans only, checked inside
   'users.list': { p: 'mdm.user.view', fn: apiUsers_ },
   'users.save': { p: 'mdm.user.edit', fn: apiUserSave_ },
   'users.resetPin': { p: 'mdm.user.reset_secret', fn: apiUserReset_ },
@@ -295,87 +168,33 @@ function api(action, payload, token) {
     if (String(action).indexOf('portal.') === 0) return { ok: true, data: dtJsonSafe_(dtPortalApi_(action, payload)) };   // invitation links: the token decides
     if (typeof Archive !== 'undefined') Archive._memo = {};
     if (typeof DT_ASIDE_ !== 'undefined') { DT_ASIDE_ = null; Store._old = null; Store._whole = false; }
-    var spec = ACTIONS[action] || (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) || (typeof SALES_ACTIONS !== 'undefined' && SALES_ACTIONS[action]) ||
-      (typeof PURCHASE_ACTIONS !== 'undefined' && PURCHASE_ACTIONS[action]) ||
-      (typeof SOURCING_ACTIONS !== 'undefined' && SOURCING_ACTIONS[action]) ||
-      (typeof VENDOR_PORTAL_ACTIONS !== 'undefined' && VENDOR_PORTAL_ACTIONS[action]) ||
-      (typeof ADMIN_ACTIONS !== 'undefined' && ADMIN_ACTIONS[action]) ||
-      (typeof ARCHIVE_ACTIONS !== 'undefined' && ARCHIVE_ACTIONS[action]) ||
-      (typeof RECEIVING_ACTIONS !== 'undefined' && RECEIVING_ACTIONS[action]) ||
-      (typeof STOCKCOUNT_ACTIONS !== 'undefined' && STOCKCOUNT_ACTIONS[action]) ||
-      (typeof PAYABLES_ACTIONS !== 'undefined' && PAYABLES_ACTIONS[action]) ||
-      (typeof SCORING_ACTIONS !== 'undefined' && SCORING_ACTIONS[action]) ||
-      (typeof REGISTER_ACTIONS !== 'undefined' && REGISTER_ACTIONS[action]) ||
-      (typeof DEBIT_ACTIONS !== 'undefined' && DEBIT_ACTIONS[action]) ||
-      (typeof LANDED_ACTIONS !== 'undefined' && LANDED_ACTIONS[action]) ||
-      (typeof JOBWORK_ACTIONS !== 'undefined' && JOBWORK_ACTIONS[action]) ||
-      (typeof CREDIT_ACTIONS !== 'undefined' && CREDIT_ACTIONS[action]) ||
-      (typeof RECEIVABLE_ACTIONS !== 'undefined' && RECEIVABLE_ACTIONS[action]) ||
-      (typeof ORG_ACTIONS !== 'undefined' && ORG_ACTIONS[action]) ||
-      (typeof CHECK_ACTIONS !== 'undefined' && CHECK_ACTIONS[action]) ||
-      (typeof RETURN_ACTIONS !== 'undefined' && RETURN_ACTIONS[action]) ||
-      (typeof REFUND_ACTIONS !== 'undefined' && REFUND_ACTIONS[action]) ||
-      (typeof FREIGHT_ACTIONS !== 'undefined' && FREIGHT_ACTIONS[action]) ||
-      (typeof IMPORT_ACTIONS !== 'undefined' && IMPORT_ACTIONS[action]) ||
-      (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
-      (typeof STOCK_ALERT_ACTIONS !== 'undefined' && STOCK_ALERT_ACTIONS[action]) ||
-      (typeof STORES_ACTIONS !== 'undefined' && STORES_ACTIONS[action]) ||
-      (typeof BATCH_ACTIONS !== 'undefined' && BATCH_ACTIONS[action]) ||
-      (typeof STORAGE_ACTIONS !== 'undefined' && STORAGE_ACTIONS[action]) ||
-      (typeof COUNT_ACTIONS !== 'undefined' && COUNT_ACTIONS[action]) ||
-      (typeof PICK_ACTIONS !== 'undefined' && PICK_ACTIONS[action]) ||
-      (typeof HR_ACTIONS !== 'undefined' && HR_ACTIONS[action]) ||
-      (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
-      (typeof ATT_ACTIONS !== 'undefined' && ATT_ACTIONS[action]) ||
-      (typeof LEAVE_ACTIONS !== 'undefined' && LEAVE_ACTIONS[action]) ||
-      (typeof ROLE_ACTIONS !== 'undefined' && ROLE_ACTIONS[action]) ||
-      (typeof PAY_ACTIONS !== 'undefined' && PAY_ACTIONS[action]) ||
-      (typeof PAY_INPUT_ACTIONS !== 'undefined' && PAY_INPUT_ACTIONS[action]) ||
-      (typeof RECRUIT_ACTIONS !== 'undefined' && RECRUIT_ACTIONS[action]) ||
-      (typeof EXIT_ACTIONS !== 'undefined' && EXIT_ACTIONS[action]) ||
-      (typeof STAT_ACTIONS !== 'undefined' && STAT_ACTIONS[action]) ||
-      (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
-      (typeof TRANSFER_ACTIONS !== 'undefined' && TRANSFER_ACTIONS[action]) ||
-      (typeof IC_ACTIONS !== 'undefined' && IC_ACTIONS[action]) ||
-      (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
-      (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
-      (typeof MSME_ACTIONS !== 'undefined' && MSME_ACTIONS[action]) ||   // Drop 19.83
-      (typeof CUSTOMS_ACTIONS !== 'undefined' && CUSTOMS_ACTIONS[action]) ||   // Drop 19.89
-      (typeof QUICK_ACTIONS !== 'undefined' && QUICK_ACTIONS[action]) ||   // Drop 23
-      (typeof CLAIM_ACTIONS !== 'undefined' && CLAIM_ACTIONS[action]) ||
-      (typeof INVESTMENT_ACTIONS !== 'undefined' && INVESTMENT_ACTIONS[action]) ||
-      (typeof FOREX_ACTIONS !== 'undefined' && FOREX_ACTIONS[action]) ||
-      (typeof CONSOL_ACTIONS !== 'undefined' && CONSOL_ACTIONS[action]) ||
-      (typeof MIS_ACTIONS !== 'undefined' && MIS_ACTIONS[action]) ||
-      (typeof COPY_ACTIONS !== 'undefined' && COPY_ACTIONS[action]) ||
-      (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
-      (typeof ASIDE_ACTIONS !== 'undefined' && ASIDE_ACTIONS[action]) ||
-      (typeof CRM_ACTIONS !== 'undefined' && CRM_ACTIONS[action]) ||
-      (typeof WORK_ACTIONS !== 'undefined' && WORK_ACTIONS[action]) ||
-      (typeof PRODUCTION_ACTIONS !== 'undefined' && PRODUCTION_ACTIONS[action]) ||
-      (typeof SERIAL_ACTIONS !== 'undefined' && SERIAL_ACTIONS[action]) ||
-      (typeof SERVICE_ACTIONS !== 'undefined' && SERVICE_ACTIONS[action]) ||
-      (typeof BILLING_ACTIONS !== 'undefined' && BILLING_ACTIONS[action]) ||
-      (typeof POS_ACTIONS !== 'undefined' && POS_ACTIONS[action]) ||
-      (typeof RECORDS_ACTIONS !== 'undefined' && RECORDS_ACTIONS[action]) ||
-      (typeof PEOPLE_ACTIONS !== 'undefined' && PEOPLE_ACTIONS[action]) ||
-      (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS[action]) ||
-      (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
-      (typeof DOC_EXPIRY_ACTIONS !== 'undefined' && DOC_EXPIRY_ACTIONS[action]) ||
-      (typeof VERIFY_ACTIONS !== 'undefined' && VERIFY_ACTIONS[action]) ||
-      (typeof CREDIT_GROUP_ACTIONS !== 'undefined' && CREDIT_GROUP_ACTIONS[action]) ||
-      (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
-      (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
-      (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||
-      (typeof PERIOD_ACTIONS !== 'undefined' && PERIOD_ACTIONS[action]) ||
-      (typeof FA_ACTIONS !== 'undefined' && FA_ACTIONS[action]) ||
-      (typeof TDS_ACTIONS !== 'undefined' && TDS_ACTIONS[action]) ||
-      (typeof GST_ACTIONS !== 'undefined' && GST_ACTIONS[action]) ||
-      (typeof BANKING_ACTIONS !== 'undefined' && BANKING_ACTIONS[action]) ||
-      (typeof FINALS_ACTIONS !== 'undefined' && FINALS_ACTIONS[action]) ||
-      (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
-      (typeof HISTORY_ACTIONS !== 'undefined' && HISTORY_ACTIONS[action]) ||   // Drop 24: History on every record screen
-      (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
+    var spec = ACTIONS[action] ||
+      COMMON_ACTIONS[action] ||
+      ADMIN_ACTIONS[action] ||
+      ARCHIVE_ACTIONS[action] ||
+      REGISTER_ACTIONS[action] ||
+      ORG_ACTIONS[action] ||
+      IMPORT_ACTIONS[action] ||
+      HR_ACTIONS[action] ||
+      HELP_ACTIONS[action] ||
+      ATT_ACTIONS[action] ||
+      LEAVE_ACTIONS[action] ||
+      ROLE_ACTIONS[action] ||
+      PAY_ACTIONS[action] ||
+      PAY_INPUT_ACTIONS[action] ||
+      PROVISION_ACTIONS[action] ||
+      RECRUIT_ACTIONS[action] ||
+      EXIT_ACTIONS[action] ||
+      STAT_ACTIONS[action] ||
+      GROUP_ACTIONS[action] ||
+      TRANSFER_ACTIONS[action] ||
+      CLAIM_ACTIONS[action] ||
+      PEOPLE_ACTIONS[action] ||
+      VERIFY_ACTIONS[action] ||
+      COPY_ACTIONS[action] ||
+      RESET_ACTIONS[action] ||
+      ASIDE_ACTIONS[action] ||
+      HISTORY_ACTIONS[action];   // Drop 24: History on every record screen
     if (action === 'company.switch') { var cu = Auth.user(token); DT_SEES_DT_ = !!cu.isDigiTrans; return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
     Store._sh = {}; Store._shOn = true;   // Drop 19.93: a tab found once a call
@@ -384,12 +203,8 @@ function api(action, payload, token) {
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
     if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
-    if (spec.parts && user.partsOff && dtPartsAllOff_(user.partsOff, spec.parts)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 23: an action of one part only, on a table another part shares
-    if (!spec.p && !spec.any && user.partsOff && typeof dtActionParts_ === 'function' && dtPartsAllOff_(user.partsOff, dtActionParts_(action))) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };   // Drop 22: an action that checks its rights inside, of a part that is off
-    var run = function () { return dtStampTimes_(dtJsonSafe_(dtItemsBc_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user)))); };
+    var run = function () { return dtStampTimes_(dtJsonSafe_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user))); };
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
-    // Drop 22: a save from the page keeps the columns of parts that are off (Rules.check); never an Excel import or the scenario runner
-    if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = !Tx.trace && String(action).indexOf('imports.') !== 0 && !user.isDigiTrans;
     var data = typeof dtAsideWants_ === 'function' && dtAsideWants_(payload) ? Store.withAside(run) : run();   // Drop 12.4: an old date reads the old years
     var res = { ok: true, data: data }; if (DT_NOTES_.length) res.notes = dtJsonSafe_(DT_NOTES_); DT_NOTES_ = null;
     dtWarmLearn_(action);
@@ -398,11 +213,11 @@ function api(action, payload, token) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: dtJsonSafe_(e.errors.length ? e.errors : [{ code: e.code, message: e.message }]) };
     console.error(e && e.stack || e);
     return { ok: false, errors: [{ code: 'server', message: 'Something went wrong: ' + (e && e.message) }] };
-  } finally { DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
+  } finally { DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; }
 }
 
 /** Lists and screens that can show archived records when asked (payload.archived). */
-var ARCHIVE_READS = { 'requests.list': 1, 'requests.get': 1, 'po.list': 1, 'po.get': 1, 'pbills.list': 1, 'pbills.get': 1, 'orders.list': 1, 'orders.get': 1, 'invoices.list': 1, 'invoices.get': 1, 'parties.list': 1, 'parties.get': 1, 'items.list': 1, 'items.get': 1, 'tasks.home': 1, 'tasks.get': 1 };   // Drop 24.3: tasks too
+var ARCHIVE_READS = {};   // HR app: none of its lists reads archived records (orders, bills, parties, items and tasks are other apps')
 /**
  * Drop 7.1: every date shown carries the time of the event. A document's own date is a calendar date (midnight); when the
  * document was entered that same day, the answer carries the time it was entered instead (its created_at), so the screen
@@ -431,19 +246,6 @@ function dtStampTimes_(data) {
   };
   walk(data, 0);
   return data;
-}
-/** Drop 24.3: every item a screen's lookups list (an array named ...items) carries its barcodes (bc), so the item picker finds an item
-    by any of them on every screen. Only rows with an id of an item; never stops an answer. */
-function dtItemsBc_(d) {
-  try {
-    if (!d || typeof d !== 'object' || Array.isArray(d)) return d;
-    var m = null;   // the items by id, read once (no archive look-ups)
-    Object.keys(d).forEach(function (k) {
-      var a = d[k]; if (!/items$/i.test(k) || !Array.isArray(a) || !a.length) return;
-      a.forEach(function (x) { if (!x || typeof x !== 'object' || !x.id || x.bc != null || !x.name) return; if (!m) { m = {}; Store.all('mdm.item').forEach(function (i) { m[i.id] = i; }); } var i = m[x.id]; if (i) x.bc = dtItemBarcodes_(i).join(' '); });
-    });
-  } catch (e) {}
-  return d;
 }
 function dtJsonSafe_(v) {
   var names = DT_SEES_DT_ ? null : dtDtNames_(); if (names && !names.length) names = null;   // Drop 22.2: the DigiTrans account shows as System
@@ -477,25 +279,17 @@ function uiBundleFor_(lang, have) {
 
 // ---------------------------------------------------------------- actions
 function apiMe_(p, user) {
-  var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null;
+  var emp = dtEmpOf_(user);
   var tiles = dtMyTiles_(user, emp).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
   var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
-    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, partsOff: user.partsOff || {}, directBill: dtDirectBillOn_(user) && dtDirectBillMay_(user), product: String(Config.setting(user.companyId, 'product.code', '') || 'full'), layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
-    stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), creditGroups: user.modules.X10 !== false && user.can('mdm.customer.view') && user.can('mdm.customer.credit.edit'), kinds: user.can('mdm.business_category.create') || user.can('mdm.business_category.edit'),   // Drop 17.8: Parties › Shared credit limits
-   
-    hist: typeof dtHistTablesFor_ === 'function' ? dtHistTablesFor_(user) : {},   // Drop 24: the record screens whose History button shows
-    may: dtMeRights_(user),   // Drop 24: rights the page checks before showing a button on a screen whose list sends no flag
+    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: dtUnread_(user),
+    hist: dtHistTablesFor_(user),   // Drop 24: the record screens whose History button shows
+    may: {},   // Drop 24: rights the page checks before showing a button (the full system's list holds only vouchers, not in this app)
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
 }
-/** Drop 24: the rights the page checks before drawing a button on a screen whose own answer carries no flag (the button crawl,
- *  tests/sim/buttoncrawl.js, found these buttons refused). Only rights the person holds are sent. */
-var ME_RIGHTS_ = ['fin.voucher.create'];
-function dtMeRights_(user) { var out = {}; ME_RIGHTS_.forEach(function (r) { if (user.can(r)) out[r] = 1; }); return out; }
-/** Drop 7.2: unread critical stock notices (they blink). */
-function dtCritUnread_(user) { return dtMyNotices_(user).filter(function (n) { return !n.read_at && n.template === 'stock_critical'; }).length; }
 
 /**
  * Set a new PIN and/or password. {secret, confirm} sets whichever it is (6 digits = PIN, otherwise a password);
@@ -561,7 +355,7 @@ function apiLanguage_(p, user) {
 }
 
 function apiModules_(p, user) {
-  var cat = Store.all('cfg.module');
+  var cat = Store.all('cfg.module'), byCode = {}; cat.forEach(function (m) { byCode[m.code] = m; });
   var sw = {}; Store.find('cfg.module_switch', function (r) { return r.company_id === user.companyId; }).forEach(function (r) { sw[r.module_code] = r; });
   var profiles = Store.find('mdm.company_profile', function (r) { return r.company_id === user.companyId; }).map(function (r) { return r.profile_code; });
   // Drop 23.6: the primary profile; DigiTrans also gets every profile with its default modules
@@ -573,14 +367,16 @@ function apiModules_(p, user) {
   var others = profiles.filter(function (c) { return c !== main; }).sort(dtProfileSort_);   // Drop 23.8: the company's other profiles
   return { profile: main, others: others, profileList: plist, profiles: profiles, modules: cat.map(function (m) {
     var s = sw[m.code] || {};
-    return { code: m.code, name: m.name, kind: m.kind, mandatory: dtBool_(m.mandatory), dependsOn: JSON.parse(m.depends_on || '[]'),
+    return { code: m.code, name: m.name, kind: m.kind, mandatory: dtBool_(m.mandatory), dependsOn: dtDependsOn_(m, byCode),
       on: dtBool_(s.is_on) || dtBool_(m.mandatory), id: s.id, version: s.version };
   }).filter(function (m) { return user.isDigiTrans || m.on; }),   // the client sees what it has; DigiTrans sees the whole catalogue
-  canSwitch: user.isDigiTrans && user.can('cfg.module_switch.switch'),
-  // Drop 22: the company's product and parts (the client sees them read-only; only DigiTrans changes them)
-  parts: (function (off) { return PARTS_.map(function (x) { return { code: x.code, on: !off[x.code] }; }); })(dtPartsOff_(user.companyId)),
-  product: String(Config.setting(user.companyId, 'product.code', '') || 'full'), products: PRODUCTS_, canParts: !!user.isDigiTrans };
+  canSwitch: user.isDigiTrans && user.can('cfg.module_switch.switch') };
 }
+/**
+ * HR app: what a module needs, among the modules of this app. A module may name one this app does not have; such a name is not a
+ * module here, so it is left out rather than refusing every change (as the Finance app does).
+ */
+function dtDependsOn_(m, cat) { return JSON.parse(m.depends_on || '[]').filter(function (d) { return !!cat[d]; }); }
 
 /** Drop 23.6: profiles in the dictionary's order (production, trade, retail, services, platform), then by number. */
 function dtProfileSort_(a, b) {
@@ -629,48 +425,6 @@ function apiProfileSet_(p, user) {
   return apiModules_({}, user);
 }
 
-/** Drop 22: the product whose parts are exactly these (on), else custom. */
-function dtProductOf_(on) {
-  var want = Object.keys(on).filter(function (c) { return on[c]; }).sort().join();
-  for (var k in PRODUCTS_) if (PRODUCTS_[k].slice().sort().join() === want) return k;
-  return 'custom';
-}
-
-/** Drop 22: p {product?, parts?: {code: bool}, reason}. DigiTrans picks the company's product or single parts; both settings in one save, one edit-log row. */
-function apiPartsApply_(p, user) {
-  if (!user.isDigiTrans) throw new DtError('no_access', 'msg.no_access');
-  var reason = String(p.reason || '').trim();
-  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
-  var known = {}; PARTS_.forEach(function (x) { known[x.code] = true; });
-  var offNow = dtPartsOff_(user.companyId), on = {}, was = {};
-  PARTS_.forEach(function (x) { was[x.code] = !offNow[x.code]; on[x.code] = was[x.code]; });
-  if (p.product) {
-    if (!PRODUCTS_[p.product]) throw new DtError('invalid', 'Unknown product ' + p.product);
-    PARTS_.forEach(function (x) { on[x.code] = PRODUCTS_[p.product].indexOf(x.code) >= 0; });
-  }
-  Object.keys(p.parts || {}).forEach(function (c) { if (!known[c]) throw new DtError('invalid', 'Unknown part ' + c); on[c] = !!p.parts[c]; });
-  var product = dtProductOf_(on), codeNow = String(Config.setting(user.companyId, 'product.code', '') || 'full');
-  var applied = PARTS_.filter(function (x) { return on[x.code] !== was[x.code]; }).map(function (x) { return { code: x.code, on: on[x.code] }; });
-  if (!applied.length && product === codeNow) throw new DtError('invalid', 'Nothing to change');
-  var offList = PARTS_.filter(function (x) { return !on[x.code]; }).map(function (x) { return x.code; }).join(',') || 'none';
-  var rows = {}; Store.find('cfg.settings', function (x) { return x.company_id === user.companyId && /^product\./.test(x.key); }).forEach(function (x) { rows[x.key] = x; });
-  Tx.run('parts_apply', user, function (tx) {
-    var ids = {};
-    [['product.code', product], ['product.parts_off', offList]].forEach(function (kv) {
-      var r = rows[kv[0]];
-      if (r) { tx.update('cfg.settings', r.id, { value: kv[1], next_value: '', next_effective_from: '' }); ids[kv[0]] = r.id; }
-      else ids[kv[0]] = tx.insert('cfg.settings', { key: kv[0], value: kv[1], module: 'CORE', locked_by_digitrans: true }).id;
-    });
-    // one edit-log row for the pair, with what was and what is now
-    tx.audit = tx.audit.filter(function (a) { return a.table !== 'cfg.settings'; });
-    tx.audit.push({ table: 'cfg.settings', id: ids['product.code'], action: 'switch', before: { product: codeNow, parts_off: (rows['product.parts_off'] || {}).value || 'none' }, after: { product: product, parts_off: offList },
-      reason: 'Product: ' + product + (applied.length ? '; ' + applied.map(function (a) { return a.code + (a.on ? ' on' : ' off'); }).join(', ') : '') + ': ' + reason });
-  });
-  var out = apiModules_({}, user);
-  out.applied = applied;
-  return out;
-}
-
 function apiModuleSwitch_(p, user) { return apiModuleApply_({ changes: [{ code: p.code, on: !!p.on }], reason: p.reason, confirm: p.confirm }, user); }
 
 /** Several module changes checked together and saved in one go: dependencies are judged on the state after all of them. */
@@ -692,13 +446,11 @@ function apiModuleApply_(p, user) {
   var problems = [];
   Object.keys(after).forEach(function (k) {
     var m = cat[k]; if (!m) return;
-    var miss = JSON.parse(m.depends_on || '[]').filter(function (d) { return !after[d] && !dtBool_((cat[d] || {}).mandatory); });
+    var miss = dtDependsOn_(m, cat).filter(function (d) { return !after[d] && !dtBool_(cat[d].mandatory); });
     if (miss.length) problems.push(k + ' needs ' + miss.join(', '));
   });
   if (problems.length) throw new DtError('invalid', 'These changes leave modules without what they need: ' + problems.join('; '));
-  var open = [];
-  changes.forEach(function (c) { if (!c.on) dtOpenDocs_(c.code, user).forEach(function (x) { open.push(c.code + ': ' + x); }); });
-  if (open.length && !p.confirm) return { needConfirm: true, open: open.slice(0, 50) };
+  // HR app: the full system lists open orders, deliveries and receipts a module switched off would leave read-only; none of them is here
   var rows = {}; Store.find('cfg.module_switch', function (r) { return r.company_id === user.companyId; }).forEach(function (r) { rows[r.module_code] = r; });
   Tx.run('module_switch', user, function (tx) {
     changes.forEach(function (c) {
@@ -707,18 +459,9 @@ function apiModuleApply_(p, user) {
       tx.log('cfg.module_switch', c.code, 'switch', (c.on ? 'on' : 'off') + (p.reason ? ': ' + p.reason : ''));
     });
   });
-  var out = apiModules_({}, dtPartsApply_(Auth.context(Store.get('mdm.user', user.id), Store.get('mdm.company', user.companyId), user.sessionRef)));
+  var out = apiModules_({}, Auth.context(Store.get('mdm.user', user.id), Store.get('mdm.company', user.companyId), user.sessionRef));
   out.applied = changes;
   return out;
-}
-
-/** Open documents that would become read-only if a module is switched off. */
-function dtOpenDocs_(code, user) {
-  var out = [];
-  if (code === 'C3') Store.find('sales.sales_order', function (r) { return ['closed', 'cancelled', 'invoiced'].indexOf(r.status) < 0; }).forEach(function (r) { out.push('Order ' + r.so_no); });
-  if (code === 'X1') Store.find('sales.delivery', function (r) { return ['delivered', 'returned'].indexOf(r.status) < 0; }).forEach(function (r) { out.push('Delivery ' + r.delivery_no); });
-  if (code === 'C5') Store.find('fin.receipt', function (r) { return r.status === 'draft'; }).forEach(function (r) { out.push('Receipt ' + r.receipt_no); });
-  return out.slice(0, 50);
 }
 
 function apiUsers_(p, user) {
@@ -921,7 +664,6 @@ function apiEditLog_(p, user) {
   var names = {}, hidden = {}, q = String(p.q || '').toLowerCase().split(/\s+/).filter(Boolean);
   Store.all('mdm.user', true).forEach(function (u) { names[u.id] = u.display_name; if (dtBool_(u.is_protected) && !user.isDigiTrans) hidden[u.id] = true; });
   var all; try { all = Store.tail('wf.audit_log', q.length ? EDITLOG_TAIL_ : 200); } catch (e) { all = Store.all('wf.audit_log').slice(q.length ? -EDITLOG_TAIL_ : -200); }
-  if (typeof dtLogMask_ === 'function') all = all.map(function (a) { return dtLogMask_(user, a); });   // Drop 19.78: a sealed quote's figures stay hidden, in the search too
   var rows = all.filter(function (r) { if (!q.length) return true; var t = [r.schema_table, r.action, r.after, r.before, r.reason, hidden[r.user_id] ? 'system' : names[r.user_id] || r.job_name].join(' '); if (!DT_SEES_DT_) t = dtHideDtText_(t); t = t.toLowerCase(); return q.every(function (w) { return t.indexOf(w) >= 0; }); }).reverse().slice(0, 200);
   return rows.map(function (r) {
     // the client never sees the DigiTrans account by name: its changes show as "System"

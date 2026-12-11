@@ -391,7 +391,7 @@ var Modules = {
 // ---------------------------------------------------------------- rules
 var Rules = {
   /** Drop 8.6.2: references that point into another group company on purpose (a person's record where they came from or went). */
-  CROSS_REFS: { 'mdm.employee.previous_employee_id': true, 'hr.separation.joined_employee_id': true, 'purchase.ic_bill.invoice_id': true, 'sales.sales_order.ic_po_id': true },
+  CROSS_REFS: { 'mdm.employee.previous_employee_id': true, 'hr.separation.joined_employee_id': true },
   FIELD_PERM: {
     'mdm.customer': { credit_limit: 'credit', credit_group_id: 'credit', payment_term_id: 'credit', credit_status: 'credit', receivable_ledger_id: 'credit', tcs_applicable: 'credit' },
     'mdm.vendor': { payment_term_id: 'accounts', payable_ledger_id: 'accounts', tds_section: 'accounts' },
@@ -403,13 +403,11 @@ var Rules = {
     var t = Config.table(full), errs = [];
     var colIdx = {}; t.cols.forEach(function (c) { colIdx[c.n] = c; });
     // Drop 22: a save from a page keeps the old value of columns whose parts are all off for the person (never imports, jobs, DigiTrans)
-    var partKeep = before && typeof DT_PAGE_SAVE_ !== 'undefined' && DT_PAGE_SAVE_ && user && user.partsOff && !user.isDigiTrans ? dtPartCols_(user.partsOff, full) : null;
     t.cols.forEach(function (c) {
       if (c.std || c.c) return;
       var v = row[c.n], empty = v === '' || v === null || v === undefined;
       var active = modulesOn[c.m] !== false;
       if (!active) { row[c.n] = before ? before[c.n] : ''; return; }  // fields of a switched-off module keep their old value
-      if (partKeep && partKeep[c.n]) { row[c.n] = before[c.n]; return; }   // Drop 22: columns of a part that is off keep theirs too
       if (empty) { if (c.r) errs.push({ field: c.n, code: 'required', message: 'msg.required' }); return; }
       if (c.s === 'encrypt') return;
       if (/^numeric|integer|smallint|bigint/.test(c.t) && isNaN(Number(v))) errs.push({ field: c.n, code: 'number', message: 'Enter a number' });
@@ -489,9 +487,8 @@ var Tx = {
         if (!prior && expectVersion !== undefined && expectVersion !== null && expectVersion !== '' && Number(expectVersion) !== Number(before.version)) throw new DtError('changed', 'msg.record_changed');
         var row = {}; Object.keys(before).forEach(function (k) { if (k !== '_row') row[k] = before[k]; });
         var diffB = {}, diffA = {};
-        var partKeep = typeof DT_PAGE_SAVE_ !== 'undefined' && DT_PAGE_SAVE_ && user && user.partsOff && !user.isDigiTrans ? dtPartCols_(user.partsOff, full) : null;   // Drop 22: not in the edit log either
         Object.keys(changes).forEach(function (k) {
-          if (['id', 'created_by', 'created_at', 'version', 'tx_id'].indexOf(k) >= 0 || (partKeep && partKeep[k])) return;
+          if (['id', 'created_by', 'created_at', 'version', 'tx_id'].indexOf(k) >= 0) return;
           if (String(before[k]) !== String(changes[k])) { diffB[k] = before[k]; diffA[k] = changes[k]; row[k] = changes[k]; }
         });
         if (!Object.keys(diffA).length) return row;
@@ -531,7 +528,7 @@ var Tx = {
     Object.keys(obj).forEach(function (k) {
       if (k === '_row') return;
       var c = t.cols.filter(function (x) { return x.n === k; })[0];
-      if (c && (c.s === 'encrypt' || (full === 'wf.message' && k === 'body') || (full === 'wf.conversation' && k === 'last_text'))) out[k] = '***'; else if (c && !c.std) out[k] = obj[k] instanceof Date ? obj[k].toISOString() : obj[k];
+      if (c && c.s === 'encrypt') out[k] = '***'; else if (c && !c.std) out[k] = obj[k] instanceof Date ? obj[k].toISOString() : obj[k];
     });
     return out;
   },
@@ -657,7 +654,7 @@ var Auth = {
     Store.scope(c.id);
     var ctx = Auth.context(u, c, user.sessionRef);
     Tx.run('company_switch', ctx, function (tx) { tx.log('mdm.company', c.id, 'switch', 'Now working in ' + (c.trade_name || c.legal_name)); });
-    return dtPartsApply_(ctx);
+    return ctx;
   },
   /** Who is signing in: {user, as} — login (as stored), email, employee ID, or the last 10 digits of a mobile number. Ambiguous → nobody. */
   find: function (login) {
@@ -724,7 +721,7 @@ var Auth = {
     sess.t = Date.now();
     if (!sess.w || Date.now() - sess.w > DT.SESSION_TOUCH_MS) { Auth._touch(th); sess.w = Date.now(); }
     cache.put(key, JSON.stringify(sess), 21600);
-    return dtPartsApply_(Auth.context(u, company, Auth._h(token).slice(0, 12)));   // Drop 22: parts that are off are hidden from the person signed in only
+    return Auth.context(u, company, Auth._h(token).slice(0, 12));
   },
   /**
    * Drop 19.29: the role and permission tables indexed once and kept while those tables are unchanged (a save drops a table's memo,
