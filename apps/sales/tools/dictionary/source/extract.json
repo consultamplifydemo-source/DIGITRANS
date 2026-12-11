@@ -1915,6 +1915,7 @@
     "billing_gstin",
     "place_of_supply",
     "reverse_charge",
+    "export_under_lut",
     "sales_order_id",
     "delivery_ids",
     "taxable_value",
@@ -1939,11 +1940,6 @@
     "tx_id"
    ],
    "drop": [
-    {
-     "column": "export_under_lut",
-     "why": "module EXIM",
-     "required": true
-    },
     {
      "column": "currency_code",
      "why": "module EXIM",

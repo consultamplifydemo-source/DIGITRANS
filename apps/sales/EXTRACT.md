@@ -2,7 +2,7 @@
 
 For review. Source: the DigiTrans dictionary dd-3.04 (362 tables). Every table and column name is exactly as in dd-3.04. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 127 tables and 2518 columns. **Columns dropped from kept tables:** 93. **Tables left out:** 235.
+**In the extract:** 127 tables and 2519 columns. **Columns dropped from kept tables:** 92. **Tables left out:** 235.
 
 Modules: CORE, C1, C2, C3, C5, C9, C12, X1, X4, X6, X10, POS, ECM, DMS, COM, SUB, LOY, FRN, PRP.
 
@@ -70,7 +70,6 @@ A column is dropped when it points to a table that is not in the app, or when it
 | sales.quotation | fx_total | module EXIM |
 | sales.quotation_line | fx_amount | module EXIM |
 | sales.delivery | proof_of_delivery_document_id | points to hr.document (not in the app) |
-| sales.invoice | export_under_lut * | module EXIM |
 | sales.invoice | currency_code | module EXIM |
 | sales.invoice | fx_rate | module EXIM |
 | sales.invoice | fx_total | module EXIM |
@@ -176,7 +175,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | sales.quotation_line | Quotation line | C3 | 25 |
 | sales.delivery | Delivery | X1 | 25 |
 | sales.delivery_line | Delivery line | X1 | 16 |
-| sales.invoice | Invoice | C3 | 32 |
+| sales.invoice | Invoice | C3 | 33 |
 | sales.invoice_line | Invoice line | C3 | 29 |
 | purchase.stock_ledger | Stock movement | X1 | 25 |
 | purchase.stock_balance | Stock balance | X1 | 17 |

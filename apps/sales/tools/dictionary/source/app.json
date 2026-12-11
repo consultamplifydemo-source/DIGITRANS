@@ -127,6 +127,9 @@
    "status",
    "status_reason",
    "payment_term_id"
+  ],
+  "sales.invoice": [
+   "export_under_lut"
   ]
  },
  "how": [

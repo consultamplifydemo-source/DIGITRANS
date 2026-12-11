@@ -125,6 +125,18 @@ check('tools/dictionary/subset.py is byte-identical to tools/apps/subset.py', fs
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+// ---- fix round 1: LUT exports, profile_module, and keep_columns as the only way a column of a module left out gets in
+const appJson = JSON.parse(fs.readFileSync(path.join(app, 'tools/dictionary/source/app.json'), 'utf8'));
+check('sales.invoice.export_under_lut is kept (LUT exports are billed in rupees)', myC.some(c => c.schema === 'sales' && c.table === 'invoice' && c.column === 'export_under_lut'));
+const STDC = ['id', 'company_id', 'branch_id', 'version', 'created_by', 'created_at', 'updated_by', 'updated_at', 'deleted_at', 'tx_id'];
+const forced = appJson.keep_columns || {};
+const strays = myC.filter(c => c.module && !mods.includes(c.module) && !STDC.includes(c.column) && !(forced[c.schema + '.' + c.table] || []).includes(c.column));
+check('every kept column of a module that is not kept is listed in app.json keep_columns', strays.length === 0, strays.map(c => c.schema + '.' + c.table + '.' + c.column));
+const fullPM = {}; rows(full, 'profile_module').forEach(r => { fullPM[r.profile_code] = r; });
+const myPM = rows(mine, 'profile_module');
+check('profile_module: every row as in dd-3.04, with default_modules only of the kept modules',
+  myPM.length === Object.keys(fullPM).length && myPM.every(r => { const f = fullPM[r.profile_code]; return f && Object.keys(f).every(k => k === 'default_modules' ? r[k] === f[k].split(',').filter(m => mods.includes(m)).join(',') : String(f[k]) === String(r[k])); }), myPM.length);
+
 console.log('tables ' + myT.length + ', columns ' + myC.length + ', rights ' + myP.length + ', roles ' + myR.length + ', captions ' + myUT.length + ', left out ' + left.length);
 console.log(bad ? bad + ' FAILED' : 'all passed');
 process.exit(bad ? 1 : 0);
