@@ -97,7 +97,7 @@ myRP.forEach(r => Object.keys(r).forEach(k => { if (k !== 'permission' && String
 check('role rights: one row for each right kept, every cell as in dd-3.04 but the grant ones, columns only for roles kept',
   myRP.length === myP.length && differs.every(x => granted(...x.split('>'))) && Object.keys(myRP[0]).filter(k => k !== 'permission').every(k => myR.some(r => r.code === k)), differs.filter(x => !granted(...x.split('>'))));
 const grantCells = []; Object.keys(grant).forEach(p => grant[p].forEach(k => grantCells.push(p + '>' + k)));
-check('the cells that differ from dd-3.04 are exactly the grant ones (each Y)', grantCells.length === 18 && grantCells.every(x => differs.includes(x) || String(fullRP[x.split('>')[0]][x.split('>')[1]]) === 'Y') && grantCells.every(x => myRP.find(r => r.permission === x.split('>')[0])[x.split('>')[1]] === 'Y') && differs.length === grantCells.filter(x => String(fullRP[x.split('>')[0]][x.split('>')[1]]) !== 'Y').length, { differs, grantCells });
+check('the cells that differ from dd-3.04 are exactly the grant ones (each Y)', grantCells.length === 39 && grantCells.every(x => differs.includes(x) || String(fullRP[x.split('>')[0]][x.split('>')[1]]) === 'Y') && grantCells.every(x => myRP.find(r => r.permission === x.split('>')[0])[x.split('>')[1]] === 'Y') && differs.length === grantCells.filter(x => String(fullRP[x.split('>')[0]][x.split('>')[1]]) !== 'Y').length, { differs, grantCells });
 const fullUT = {}; rows(full, 'ui_text').forEach(t => { fullUT[t.key] = JSON.stringify(t); });
 const myUT = rows(mine, 'ui_text');
 // Task 7: the app's own captions (source/captions.json) are the one addition, and only under the key group app.

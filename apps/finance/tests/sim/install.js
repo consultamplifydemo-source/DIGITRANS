@@ -98,7 +98,7 @@ const me = api('me', {}, tok);
 check('the DigiTrans account opens its home', me.ok && me.data.tiles.length > 5, me);
 { const rp = Store.find('mdm.role_permission', x => true), perm = c => (Store.find('mdm.permission', x => x.code === c)[0] || {}).id, role = c => (Store.find('mdm.role', x => x.code === c)[0] || {}).id;
   const has = (r, p) => rp.some(x => x.role_id === role(r) && x.permission_id === perm(p) && !x.deleted_at);
-  check('setupAll keeps the grant: Accountant and Accounts Manager may make customers and vendors, the Accounts Manager insurance policies', has('ACCOUNTANT', 'mdm.customer.create') && has('ACCOUNTANT', 'mdm.vendor.create') && has('ACC_MGR', 'mdm.customer.edit') && has('ACC_MGR', 'mdm.vendor.edit') && has('ACC_MGR', 'ops.policy.create') && has('AR_EXEC', 'mdm.customer.create') && has('TREASURY_EXEC', 'mdm.vendor.create'));
+  check('setupAll keeps the grant: Accountant and Accounts Manager may make customers and vendors, the Accounts Manager insurance policies', has('ACCOUNTANT', 'mdm.customer.create') && has('ACCOUNTANT', 'mdm.vendor.create') && has('ACC_MGR', 'mdm.customer.edit') && has('ACC_MGR', 'mdm.vendor.edit') && has('ACC_MGR', 'ops.policy.create') && has('AR_EXEC', 'mdm.customer.create') && has('TREASURY_EXEC', 'mdm.vendor.create') && has('ACCOUNTANT', 'mdm.item.create') && has('FIN_CONTROLLER', 'mdm.party.contacts') && has('ACC_MGR', 'mdm.item.floor_price.edit'));
   check('and gives no Accounts role a right the grant does not name (the Cashier makes no customer)', !has('CASHIER', 'mdm.customer.create') && !has('ACCOUNTANT', 'ops.policy.create')); }
 ['coa.get', 'fa.get', 'bud.home', 'bor.list', 'inv.list', 'lic.home', 'lend.home', 'fund.home', 'mkp.home', 'gst.get'].forEach(a => { const x = api(a, {}, tok); check('the ' + a + ' screen opens (its module on)', x.ok, x); });
 
@@ -123,6 +123,16 @@ check('the DigiTrans account opens its home', me.ok && me.data.tiles.length > 5,
     const inv = ok2(api('invoices.direct', { customerId: cust.id, date: today, lines: [{ itemId: svc.id, qty: 1, uom: 'NOS', rate: 1000, discount: 0 }] }, acct), 'direct bill');
     const rc = ok2(api('receipts.create', { partyId: c.id, amount: 1180, mode: 'cash' }, acc), 'receipt');
     const v = ok2(api('parties.save', party({ name: 'Varghese and Co', gstin: '32AAAFV1234K1Z5', phone: '9847000301', customer: false, vendor: true }), acct), 'vendor').party;   // and the vendor
+    // Final fix I2 (RF10): Accounts keep items, categories, selling prices and party phones in a finance-only company (grant)
+    const top = Store.all('mdm.item_category').find(x => !x.parent_id && !x.deleted_at);
+    const cg = ok2(api('categories.save', { name: 'Office services', parent_id: top.id }, acct), 'category');
+    const cgId = (cg.category || cg).id || Store.find('mdm.item_category', x => x.name === 'Office services')[0].id;
+    const amc = ok2(api('items.save', { base_uom: 'NOS', tax_code_id: g18, name: 'Printer servicing', hsn_sac: '9987', item_category_id: cgId, rate: 500, floor_price: 450 }, acct), 'item by the Accountant').item;
+    const amcRow = Store.get('mdm.item', amc.id), price = Store.find('mdm.price_list_item', x => x.item_id === amc.id && !x.deleted_at)[0];
+    check('the Accountant adds a category and an item in it with a selling price and a lowest price', amcRow.item_category_id === cgId && price && Number(price.rate) === 500 && Number(amcRow.floor_price) === 450, [amcRow.item_category_id, cgId, price, amcRow.floor_price]);
+    ok2(editParty(acct, c.id, x => { x.points[0].value = '9847099999'; }), 'phone');
+    const ph = Store.find('mdm.party_contact_point', x => x.party_id === c.id && x.channel === 'mobile' && !x.deleted_at).map(x => x.value);
+    check('the Accountant changes the customer\'s phone after it was made', ph.some(v => /9847099999/.test(v)) && !ph.some(v => /9847012341/.test(v)), ph);
     const led = code => Store.find('mdm.ledger', l => String(l.code) === code)[0];
     let eb = ok2(api('vouchers.save', { kind: 'expense_bill', narration: 'Stationery', party_id: v.id, vendor_bill_no: 'VC/1', vendor_bill_date: today, lines: [{ ledger_id: led('5310').id, amount: 1000, tax_code_id: g18 }] }, acct), 'expense bill');
     eb = ok2(api('vouchers.post', { id: eb.id, version: eb.version }, acc), 'post expense bill');

@@ -309,6 +309,41 @@
   "ops.policy.create": [
    "ACC_MGR",
    "LOAN_OFFICER"
+  ],
+  "mdm.item.create": [
+   "ACC_MGR",
+   "ACCOUNTANT",
+   "FIN_CONTROLLER"
+  ],
+  "mdm.item.edit": [
+   "ACC_MGR",
+   "ACCOUNTANT",
+   "FIN_CONTROLLER"
+  ],
+  "mdm.item_category.create": [
+   "ACC_MGR",
+   "ACCOUNTANT",
+   "FIN_CONTROLLER"
+  ],
+  "mdm.price_list_item.create": [
+   "ACC_MGR",
+   "ACCOUNTANT",
+   "FIN_CONTROLLER"
+  ],
+  "mdm.price_list_item.edit": [
+   "ACC_MGR",
+   "ACCOUNTANT",
+   "FIN_CONTROLLER"
+  ],
+  "mdm.item.floor_price.edit": [
+   "ACC_MGR",
+   "ACCOUNTANT",
+   "FIN_CONTROLLER"
+  ],
+  "mdm.party.contacts": [
+   "ACC_MGR",
+   "ACCOUNTANT",
+   "FIN_CONTROLLER"
   ]
  }
 }
