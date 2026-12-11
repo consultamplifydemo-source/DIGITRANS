@@ -279,6 +279,15 @@ check('15.05: the eligible credit agrees with the books\' input GST', Math.abs(c
   check('15.10 per ledger: 5500 travel ₹3,340, 5510 staff welfare ₹500', lt('5500').total === 3340 && lt('5510').total === 500, e10.subtotals);
   check('15.10: per vendor first, then per ledger', (e10.subtotals || []).map(s => s.by).join() === 'vendor,vendor,ledger,ledger', (e10.subtotals || []).map(s => s.by + ':' + s.key));
   check('15.10: the vendor and ledger filters', run('expense_bills', acc, { from: '2026-11-20', to: '2026-11-20', vendor: V.id }).rows.length === 2 && run('expense_bills', acc, { from: '2026-11-20', to: '2026-11-20', ledger: led('5510').id }).rows.length === 1);
+  // the same vendor bill number from two vendors: each bill finds its own open item (through its own journal), so V's unpaid ₹590
+  // (₹500 + 18 %) stays due and W's ₹300 (no GST), paid, shows paid
+  eb10(V, 'X-9', 500, '5500', { gst: true }); eb10(Wv, 'X-9', 300, '5510');
+  const wX = Store.find('fin.voucher', x => x.vendor_bill_no === 'X-9' && x.party_id === Wv.id)[0], oiW = Store.find('fin.open_item', x => x.side === 'payable' && x.journal_line_id && Store.find('fin.journal_line', l => l.id === x.journal_line_id && l.journal_entry_id === wX.journal_entry_id).length)[0];
+  ok(api('payments.create', { partyId: Wv.id, amount: 300, mode: 'neft_rtgs', instrument_no: 'UTR-W9', bank_account_id: B.bank.id, billIds: [oiW.id] }, acc), 'pay W X-9');
+  const xs = (Store.find('fin.voucher', x => x.vendor_bill_no === 'X-9'));
+  Tx.run('t', Auth.user(acc), tx => xs.forEach(x => tx.update('fin.voucher', x.id, { vendor_bill_date: dtDay_('2026-11-21') })));
+  const e9 = run('expense_bills', acc, { from: '2026-11-21', to: '2026-11-21' }), rV = e9.rows.find(x => x.vendor === 'Vinod Consultants') || {}, rW = e9.rows.find(x => x.vendor === 'Welfare Canteen') || {};
+  check('15.10: two bills numbered X-9 from two vendors each find their own open item: V ₹590 due, W ₹300 paid', e9.rows.length === 2 && rV.total === 590 && rV.due === 590 && rV.paid === 0 && rW.total === 300 && rW.paid === 300 && rW.due === 0, e9.rows);
   check('15.10: the ledgers are offered', ok(api('registers.list', {}, acc), 'l').ledgers.some(x => x.id === led('5510').id));
 
   // ---- each refused to a person without its right
@@ -288,14 +297,15 @@ check('15.05: the eligible credit agrees with the books\' input GST', Math.abs(c
   check('an accountant with only vouchers (no receipts, payments, budgets or bank) sees 15.10, not 15.06, 15.08 or 15.09', fl.includes('expense_bills') && !fl.includes('dues_age') && !fl.includes('budget') && !fl.includes('bank_recon'), fl);
   check('…and cannot run them', ['dues_age', 'budget', 'bank_recon'].every(id => { const x = api('registers.run', { id }, fund); return !x.ok && x.errors[0].code === 'no_access'; }));
   const dn = addUser(dt, 'Dinesh Denied', 'dinesh@fin.in', ['ACCOUNTANT']);
-  ok(api('access.save', { userId: Store.find('mdm.user', u => u.login === 'dinesh@fin.in')[0].id, reason: 'test', changes: ['mdm.asset.view', 'fin.budget.view', 'fin.bank_recon.view', 'fin.voucher.view'].map(code => ({ code, state: 'deny' })) }, sup), 'deny');
+  ok(api('access.save', { userId: Store.find('mdm.user', u => u.login === 'dinesh@fin.in')[0].id, reason: 'test', changes: ['fin.depreciation_run.view', 'fin.budget.view', 'fin.bank_recon.view', 'fin.voucher.view'].map(code => ({ code, state: 'deny' })) }, sup), 'deny');
   const dl = ok(api('registers.list', {}, dn), 'dn list').registers.map(x => x.id);
-  check('an accountant without the asset, budget, reconciliation and voucher rights sees 15.06 but not 15.07–15.10', dl.includes('dues_age') && ['assets', 'budget', 'bank_recon', 'expense_bills'].every(id => !dl.includes(id)), dl);
+  check('an accountant without the depreciation, budget, reconciliation and voucher rights sees 15.06 but not 15.07–15.10', dl.includes('dues_age') && ['assets', 'budget', 'bank_recon', 'expense_bills'].every(id => !dl.includes(id)), dl);
   check('…and cannot run them', ['assets', 'budget', 'bank_recon', 'expense_bills'].every(id => { const x = api('registers.run', { id }, dn); return !x.ok && x.errors[0].code === 'no_access'; }));
   check('15.06–15.10 make a PDF with their filters', [['dues_age', { to: today, side: 'app.payable', party: E.id }], ['assets', { to: '2026-09-30', cls: pm.id, loc: 'Workshop' }], ['budget', { year: '2026-27', to: '2026-06-30' }], ['bank_recon', { to: '2026-11-17', bank: fb.id }], ['expense_bills', { from: '2026-11-20', to: '2026-11-20', ledger: led('5500').id }]]
     .every(([id, p]) => { const x = api('registers.pdf', Object.assign({ id }, p), acc); return x.ok && /^data:application\/pdf/.test(x.data.dataUrl); }));
   const el8 = ok(api('registers.list', {}, exec), 'exec').registers.map(x => x.id);
-  check('a sales executive sees 15.06 and 15.07, not 15.08–15.10', el8.includes('dues_age') && el8.includes('assets') && ['budget', 'bank_recon', 'expense_bills'].every(id => !el8.includes(id)), el8);
+  check('a sales executive sees 15.06, not 15.07–15.10 (15.07 shows values: fin.depreciation_run.view, as the Fixed assets screen)', el8.includes('dues_age') && ['assets', 'budget', 'bank_recon', 'expense_bills'].every(id => !el8.includes(id)), el8);
+  check('…and cannot run 15.07', (() => { const x = api('registers.run', { id: 'assets' }, exec); return !x.ok && x.errors[0].code === 'no_access'; })());
 }
 
 // ---- access: the sales executive has no fin.journal_entry.view

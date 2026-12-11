@@ -7,7 +7,7 @@
  * status) for display.
  */
 /** Task 7: the rights of the registers listed; a person with any of them opens Reports (each register still checks its own). */
-var REG_RIGHTS_ = ['fin.journal_entry.view', 'fin.voucher.view', 'fin.receipt.view', 'fin.payment.view', 'sales.invoice.view', 'fin.gst_return.view', 'wf.audit_log.view', 'fin.tds_challan.view', 'sales.credit_note.view', 'fin.refund_voucher.view', 'mdm.group_entity.edit', 'mdm.asset.view', 'fin.budget.view', 'fin.bank_recon.view'];
+var REG_RIGHTS_ = ['fin.journal_entry.view', 'fin.voucher.view', 'fin.receipt.view', 'fin.payment.view', 'sales.invoice.view', 'fin.gst_return.view', 'wf.audit_log.view', 'fin.tds_challan.view', 'sales.credit_note.view', 'fin.refund_voucher.view', 'mdm.group_entity.edit', 'fin.depreciation_run.view', 'fin.budget.view', 'fin.bank_recon.view'];
 var REGISTER_ACTIONS = {
   'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: REG_RIGHTS_ },
   'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: REG_RIGHTS_ },
@@ -21,7 +21,7 @@ var REGISTERS_ = [
   ['15.04', 'output_gst', 'Output GST by bill', 'Output GST on each issued bill and credit note (as minus), with the GSTR-1 table it goes in', 'sales.invoice.view', ['from', 'to', 'customer']],
   ['15.05', 'input_gst', 'Input GST by bill', 'Input GST on each posted expense bill: eligible, reverse charge, blocked, held back under rule 37, and GSTR-2B', ['fin.voucher.view', 'fin.gst_return.view'], ['from', 'to', 'vendor']],
   ['15.06', 'dues_age', 'Receivables and payables by age', 'What customers owe and what is owed to vendors as on a date, by how late it is, with MSME bills marked', ['fin.receipt.view', 'fin.payment.view'], ['to', 'side', 'party']],
-  ['15.07', 'assets', 'Fixed asset register', 'Each asset with its class and place, cost, depreciation to date and written-down value as on a date', 'mdm.asset.view', ['to', 'class', 'loc']],
+  ['15.07', 'assets', 'Fixed asset register', 'Each asset with its class and place, cost, depreciation to date and written-down value as on a date', 'fin.depreciation_run.view', ['to', 'class', 'loc']],
   ['15.08', 'budget', 'Budget and actual', 'The approved budget to date against what was spent or earned, by ledger, for the company or a cost centre', 'fin.budget.view', ['year', 'cc', 'to']],
   ['15.09', 'bank_recon', 'Bank reconciliation status', 'Each bank account as on a date: the books, the statement, entries not yet matched on each side, and the last reconciliation finished', 'fin.bank_recon.view', ['to', 'bank']],
   ['15.10', 'expense_bills', 'Expense bills by vendor and ledger', 'Posted expense bills with taxable value, GST, TDS, total, paid and due, added up per vendor and per ledger', 'fin.voucher.view', ['from', 'to', 'vendor', 'ledger']],
@@ -395,9 +395,13 @@ var REGISTER_FN_ = {
     var bills = {}, lines = {}, rows = [];
     Store.find('fin.voucher', function (v) { return v.kind === 'expense_bill' && v.status === 'posted' && f.inP(v.vendor_bill_date || v.voucher_date) && (!f.vendor || v.party_id === f.vendor); }).forEach(function (v) { bills[v.id] = v; });
     Store.find('fin.voucher_line', function (l) { return !!bills[l.voucher_id] && !l.deleted_at; }).forEach(function (l) { (lines[l.voucher_id] = lines[l.voucher_id] || []).push(l); });
+    // each bill's payable open item, read once: the open item made on a line of the bill's own journal (journal_line_id)
+    var je = {}, oiOf = {}; Object.keys(bills).forEach(function (id) { if (bills[id].journal_entry_id) je[bills[id].journal_entry_id] = id; });
+    var lineBill = {}; Store.find('fin.journal_line', function (l) { return !!je[l.journal_entry_id]; }).forEach(function (l) { lineBill[l.id] = je[l.journal_entry_id]; });
+    Store.find('fin.open_item', function (x) { return x.side === 'payable' && x.kind === 'bill' && !!lineBill[x.journal_line_id]; }).forEach(function (x) { oiOf[lineBill[x.journal_line_id]] = x; });
     Object.keys(bills).forEach(function (id) {
       var v = bills[id], rcm = dtBool_(v.reverse_charge), tds = dtNum_(v.tds_amount), owed = Ledger.r2(dtNum_(v.taxable_value) + (rcm ? 0 : dtNum_(v.tax_total)) - tds);
-      var oi = v.journal_entry_id ? Store.find('fin.open_item', function (x) { return x.side === 'payable' && x.kind === 'bill' && x.party_id === v.party_id && String(x.document_no) === v.vendor_bill_no + ' (' + v.voucher_no + ')'; })[0] : null;
+      var oi = oiOf[id] || null;
       var due = oi ? Ledger.r2(Math.max(0, dtNum_(oi.balance))) : 0, paid = Ledger.r2(owed - due), ls = lines[id] || [];
       var parts = ls.map(function (l) { var g = Ledger.r2(dtNum_(l.cgst) + dtNum_(l.sgst) + dtNum_(l.igst)); return { l: l, taxable: dtNum_(l.debit), gst: g, w: Ledger.r2(dtNum_(l.debit) + g) }; });
       var all = parts.reduce(function (s, x) { return s + x.w; }, 0), left = { tds: tds, paid: paid, due: due };

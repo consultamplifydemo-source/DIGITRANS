@@ -15,7 +15,7 @@ function dtHelpWho_(user) {
   var roles = Store.all('mdm.role').filter(function (r) { return ['DT_SUPER', 'CLIENT_SUPER'].indexOf(r.code) < 0 && (!r.status || r.status === 'active'); });
   var rolesWith = function (codes) { return roles.filter(function (r) { var have = byRole[r.id] || {}; return codes.some(function (c) { return have[c]; }); }).map(function (r) { return r.name; }); };
   var tiles = {};
-  TILES.forEach(function (t) { tiles[t.a] = rolesWith(t.any || (t.p ? [t.p] : [])); });
+  TILES.forEach(function (t) { tiles[t.a] = rolesWith(t.a === 'registers' ? REG_RIGHTS_ : t.any || (t.p ? [t.p] : [])); });   // Task 8: Reports opens on the rights of its registers
   return { tiles: tiles, rolesWith: rolesWith };
 }
 
