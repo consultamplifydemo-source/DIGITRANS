@@ -2,7 +2,7 @@
 
 A separate copy of the DigiTrans full system, cut down to one department: purchase and stores, on Google Sheets (storage) and
 Google Apps Script (application layer), icon-first pages in English, Hindi and Malayalam. Built on 11 Dec 2026 in the
-worktree branch `claude/dept-apps-9b4051`; design `work/dept-apps/design.md`, task reports `.superpowers/sdd/plan-pstores/task-*-report.md`.
+worktree branch `claude/dept-apps-9b4051`; design `work/dept-apps/design.md`.
 **Read `../../CLAUDE.md` (the full system's) for the rules.** All of them apply here except the change below. This file says only what is different.
 
 ## Rule 1 is set aside for these apps (Amplify, 11 Dec 2026)
@@ -36,7 +36,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   kept (150 tables, 3,165 columns; 54 columns dropped from kept tables), `source/app.json` has `modules`, `text_drop` (caption groups of
   modules left out), `text_keep` (single captions of those groups a kept screen still names), `exclude`, `extra_perms`.
   `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (`app.reports`,
-  `app.reports_purchase`, `app.reports_stores`, `app.reports_checks`, `app.not_checked`); the cutter refuses any other key.
+  `app.reports_purchase`, `app.reports_stores`, `app.reports_checks`, `app.not_checked`, `app.cs_record_bill`); the cutter refuses any other key.
   `source/extract.json` and `EXTRACT.md` are written by the cutter (the review list; every dropped column and why).
 - Nothing is renamed, retyped or added except `app.` captions. `tests/sim/pstores.js` proves it against the full dictionary.
   `DT_LEFT_OUT` (end of `Dictionary.gs`) lists the full system's other tables: reading one gives no rows, writing one fails.
@@ -64,11 +64,17 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   **No HR:** a user has no employee record; sign-in is by mobile, e-mail or login. **No EXIM, no finance screens, no budgets**:
   `bill_of_entry`, currency columns, budget gates and period locks are gone; `YearEnd.gs` only makes the new year's files.
 - **QuickBuy without line managers:** there is no org chart, so a spot or emergency approver must be senior to the buyer by
-  level (a buyer at a level on the setting `quick.no_approver_levels` needs none); reviews go to the Purchase head, else holders of
-  the Accounts right. A repair names its asset in words (no asset register); no repaying with salary, no employee assets; the
-  store step says issued or used up.
+  level (a buyer at a level on the setting `quick.no_approver_levels` needs none). An emergency is reviewed by the holders of the
+  Purchase head job role (`PURCHASE_MGR`, while it is on), else by the holders of `purchase.quick_purchase.approve`; never the buyer,
+  and the approver only when nobody else is left. One bought with no approver goes to the Purchase head, else to the holders of
+  `purchase.quick_purchase.account` (`dtQuickReviewers_`). A repair names its asset in words (no asset register); no repaying
+  with salary, no employee assets; the store step says issued or used up.
 - **Client-stock (WMS) billing stops at the warehouse bill:** `cs.bill` records `ops.warehouse_bill` and does not make a sales
-  order; clients are any active party. Whoever bills the client does so in another system. Open question for Amplify.
+  order; clients are any active party. The Monthly bill screen says Record this month's bill and shows the amount and day
+  billed. Whoever bills the client does so in another system. Open question for Amplify.
+- **Cancelling an RFQ or a rate contract:** the rights `purchase.rfq.cancel` and `purchase.vendor_contract.cancel` are in no
+  dictionary, so `rfq.cancel` is gated on `purchase.rfq.create` (a draft, issued or in-evaluation RFQ) and `contracts.cancel` on
+  `purchase.vendor_contract.activate` (a draft or active contract); `rfq.get` sends `canCancel` (Sourcing.gs).
 - **Recalls:** a batch recall tells the recall-right holders and also those who give goods from store (holders of
   `purchase.purchase_request.issue`), since there are no deliveries or customers to tell.
 - **Pick lists** are request based only (no delivery lists, no packing). **Group.gs** keeps only company switching, not trading.
@@ -83,7 +89,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
 
 ## Install
 No system exists yet. For the first one: make a Google account for it, make the folder `DigiTrans › <code>` (small letters and
-digits), put a new Apps Script project in it, push the built tree (below), then run `startFresh()` once from the editor: it
+digits; not `pstores`, the app's own default code, which `startFresh()` refuses as it refuses the demo's), put a new Apps Script
+project in it, push the built tree (below), then run `startFresh()` once from the editor: it
 makes config, data, documents, backup and `<code>_config`, sets `CLIENT_CODE`, and runs `setupAll()`. Run `setupAll()` again
 (each run stops near the 6-minute limit) until its log is empty; a second full run changes nothing. The seeded DigiTrans account
 `digitrans.admin` (temporary PIN `246810`, changed at first sign-in) is the one that switches modules.
@@ -103,9 +110,9 @@ makes config, data, documents, backup and `<code>_config`, sets `CLIENT_CODE`, a
 ## Tests (run in this folder; they use the repo root's `node_modules`)
 - `npm test`: build tests (`tests/build/build.js`, `same.js`, `deploy.js`), the dictionary and cut guards (`pstores.js`,
   `leftout.js`, `loadorder.js`, `calls.js`, `install.js`, `pageactions.js`), the Help, caption and caps guards, the server suites
-  (drop5 … drop1988, `reports.js`), the Excel templates (`imports.js`, `xlsxfile.js`) and the PDF run (`pdfall.js`).
+  (drop5 … drop1988, `drop214.js` client stock, `sourcingcancel.js`, `reports.js`), the Excel templates (`imports.js`, `xlsxfile.js`) and the PDF run (`pdfall.js`).
 - `npm run test:ui`: the page suites in Playwright against the simulator (`uipstores.js`, `uipicks.js`, `ui5` … `ui96`, `ui23`,
-  `ui233`, `ui235`, `uireports.js`).
+  `ui233`, `ui235`, `uireports.js`, `ui214.js` client stock's monthly bill).
 - `xlsxfile.js` needs `XLSX_LIB` pointing at an `xlsx@0.18.5` package (the sibling `digitrans-purchase/node_modules/xlsx` has
   it); without it it prints SKIPPED and passes.
 - Root `src/`, `tests/` and `tools/` (other than `tools/apps/`) are the full system's; do not change them from here.
