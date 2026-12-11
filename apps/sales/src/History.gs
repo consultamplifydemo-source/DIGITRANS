@@ -23,8 +23,7 @@ var HISTORY_TABLES_ = {
   'mdm.party': { get: 'mdm.party.view', lines: [['mdm.party_address', 'party_id'], ['mdm.party_contact', 'party_id'], ['mdm.party_contact_point', 'party_id'], ['mdm.party_document', 'party_id'], ['mdm.party_bank_account', 'party_id'], ['mdm.customer', 'party_id'], ['mdm.vendor', 'party_id']] },
   'mdm.item': { get: 'mdm.item.view', lines: [['mdm.item_uom_conversion', 'item_id'], ['mdm.item_attribute', 'item_id']] },
   'sales.credit_note': { get: ['sales.credit_note.view', 'sales.credit_note.receive'], lines: [['sales.credit_note_line', 'credit_note_id']] },
-  'fin.refund_voucher': { get: 'fin.refund_voucher.view', lines: [] },
-  'purchase.stock_lot': { get: ['purchase.stock_lot.view', 'purchase.stock_balance.view'], lines: [] }
+  'fin.refund_voucher': { get: 'fin.refund_voucher.view', lines: [] }
 };
 
 /** May this person open the record's screen (and so its history)? The DigiTrans account always may. */
@@ -129,8 +128,8 @@ function apiHistoryGet_(p, user) {
     dtHistRowsOf_(l[0], function (x) { return !!owners[x[l[1]]]; }).forEach(function (x) { kids[x.id] = l[0]; });
   });
   // approval requests about the record, and their steps (where the decisions and comments are)
-  var reqs = {}, steps = {}, cx = {}, cxTt = Store.find('mdm.transaction_type', function (t) { return t.code === 'po_cancel'; })[0];   // cx: asks to cancel, by id
-  dtHistRowsOf_('wf.approval_request', function (q) { return q.source_id === id; }).forEach(function (q) { reqs[q.id] = true; if (cxTt && q.transaction_type_id === cxTt.id) cx[q.id] = q; });   // decided ones are archived after 180 days
+  var reqs = {}, steps = {};
+  dtHistRowsOf_('wf.approval_request', function (q) { return q.source_id === id; }).forEach(function (q) { reqs[q.id] = true; });   // decided ones are archived after 180 days
   if (Object.keys(reqs).length) dtHistRowsOf_('wf.approval_step', function (s) { return !!reqs[s.approval_request_id]; }).forEach(function (s) { steps[s.id] = s.approval_request_id; });
   var made = rec.created_at ? new Date(rec.created_at) : null, ok = made && !isNaN(made), since = ok ? dtFyLabel_(new Date(made.getTime() - 60 * 864e5)) : '';
   var log = dtHistLog_(function (a) { return a.record_id === id || !!kids[a.record_id] || !!reqs[a.record_id] || !!steps[a.record_id]; }, id, since, ok ? made.getTime() - 3600e3 : 0, dtHistIds_(id, kids, reqs, steps)), more = !!log.more;
@@ -142,19 +141,8 @@ function apiHistoryGet_(p, user) {
     var rows = byTx[k], raised = rows.some(function (a) { return a.record_id === id && a.action === 'insert'; });
     var decided = rows.some(function (a) { return (steps[a.record_id] && dtHistDecision_(a)) || (a.record_id === id && HIST_ACT_[a.action] && a.action !== 'status'); });
     var added = [], gone = [], push = function (a, text) { if (text) out.push({ at: dtHistIso_(a.logged_at), who: dtHistWho_(a, ctx), text: text, seq: Number(a.seq) || 0 }); };
-    // Drop 24: a cancel asked is said once (asked to cancel it: why); its decision once (approved or turned down the cancel), never as the order's own
-    var cxAsk = rows.filter(function (a) { return cx[a.record_id] && a.action === 'insert'; })[0], cxDone = rows.filter(function (a) { return cx[steps[a.record_id]] && dtHistDecision_(a); })[0];
-    var cxWhy = function (q) { return q && q.reason ? ': ' + String(q.reason) : ''; };
     rows.forEach(function (a) {
       var kind = a.record_id === id ? 'self' : kids[a.record_id] ? 'line' : reqs[a.record_id] ? 'req' : 'step';
-      if (cxAsk && kind === 'self' && a.action === 'status') return;   // the ask's own line says it
-      if (cxDone && kind === 'self' && a.action === 'reject') return;   // the turn-down's own line says it
-      if (kind === 'req' && cx[a.record_id]) { if (a === cxAsk) push(a, dtHistSay_(ctx, 'cancel_asked', { who: dtHistWho_(a, ctx) }) + cxWhy(cx[a.record_id])); return; }
-      if (kind === 'step' && cx[steps[a.record_id]]) {
-        var cd = dtHistDecision_(a); if (!cd) return;
-        push(a, dtHistSay_(ctx, cd.decision === 'approve' ? 'cancel_approved' : 'cancel_refused', { who: dtHistWho_(a, ctx) }) + (cd.comment ? ': ' + cd.comment : '')); return;
-      }
-      if (cxDone && kind === 'self' && a.action === 'cancel') { var q = cx[steps[cxDone.record_id]]; push(a, dtHistSay_(ctx, 'cancelled', { who: dtHistWho_(a, ctx) }) + cxWhy(q)); return; }
       if (kind === 'line' && a.action === 'insert') { if (!raised) added.push(a); return; }
       if (kind === 'line' && a.action === 'delete') { gone.push(a); return; }
       if (decided && kind === 'self' && a.action === 'update' && dtHistOnlyStatus_(a)) return;   // the decision line says it

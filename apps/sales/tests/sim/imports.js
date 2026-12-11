@@ -58,12 +58,13 @@ Object.entries(sp).forEach(([kind, s]) => {
 check('pass 4: every template column names the database column it fills', !notMapped.length, notMapped);
 check('pass 4: every one of those columns is in the dictionary', !notThere.length, notThere);
 check('pass 4: no column is mapped that a template does not carry', !stale.length, stale);
-check('pass 4: the template definition sent to the page carries each column\'s database column and type', !noType.length && sp.items.cols.find(c => c.key === 'reorder_level').type.kind === 'number' && sp.branches.cols.find(c => c.key === 'opened_on').type.kind === 'date' && sp.customers.cols.find(c => c.key === 'gstin').type.max === 15, noType);
+check('pass 4: the template definition sent to the page carries each column\'s database column and type', !noType.length && sp.items.cols.find(c => c.key === 'floor_price').type.kind === 'number' && sp.branches.cols.find(c => c.key === 'opened_on').type.kind === 'date' && sp.customers.cols.find(c => c.key === 'gstin').type.max === 15, noType);
 // choices: what a template lists is what the database column takes
 const chOut = [], chUnoffered = [];
 const FEWER = { 'items.item_type': 'service is set by Goods or service (Drop 23.3)', 'locations.location_type': 'the Locations screen makes only these kinds; transit, job worker and customer places are made by their own screens',
   'items.tracking': 'all offered', 'employees.attendance_mode': 'all offered',
-  'checklists.event': 'only the events of this app: receiving, lab, job work and documents received are Purchase & Stores\'' };
+  'checklists.event': 'only the events of this app: receiving, lab, job work and documents received are Purchase & Stores\'',
+  'opening_dues.side': 'only receivable: this app keeps no amounts owed to suppliers' };
 Object.entries(sp).forEach(([kind, s]) => s.cols.forEach(c => {
   const d = dtImportDb_(kind, c.key); if (!d || !d.col || d.lookup || !d.col.ch) return;
   const dict = d.col.ch.split(',').map(x => x.trim()).filter(Boolean);
@@ -117,6 +118,10 @@ const WHY = {
 // does not keep are not needed here
 Object.keys(WHY).filter(f => { const p = f.split('.'); return /^(mdm\.location|mdm\.asset|mdm\.vendor_item|mdm\.designation|mdm\.work_site|mdm\.position|mdm\.employee)$/.test(p[0] + '.' + p[1]) || !Config.has(p[0] + '.' + p[1]) || !Config.table(p[0] + '.' + p[1]).cols.some(c => c.n === p[2]); }).forEach(f => { delete WHY[f]; });
 WHY['mdm.item.tracking'] = 'always none: batches and serial numbers are Purchase & Stores'; WHY['mdm.item.pick_rule'] = 'batches are Purchase & Stores';
+['reorder_level', 'reorder_qty', 'safety_stock', 'is_critical', 'max_stock'].forEach(c => { WHY['mdm.item.' + c] = 'reorder and stock levels: not on the item form here (Purchase & Stores)'; });
+['qty_tolerance_pct', 'coa_required', 'stock_count_method'].forEach(c => { WHY['mdm.item.' + c] = 'receiving and day-end count settings: not on the item form here (Purchase & Stores)'; });
+['tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'].forEach(c => { WHY['mdm.vendor.' + c] = 'an agent has no TDS here'; });
+Object.keys(WHY).filter(f => { const p = f.split('.'); return !Config.has(p[0] + '.' + p[1]) || !Config.table(p[0] + '.' + p[1]).cols.some(c => c.n === p[2]); }).forEach(f => { delete WHY[f]; });   // only columns this dictionary keeps
 ['store_temp_min_c', 'store_temp_max_c', 'store_rh_min_pct', 'store_rh_max_pct', 'storage_class_needed', 'hazard_class', 'odour', 'allergens', 'keep_away_from', 'light_sensitive', 'cold_chain', 'pest_sensitive', 'stack_limit', 'storage_note']
   .forEach(c => { WHY['mdm.item.' + c] = 'storage conditions are Purchase & Stores'; });
 const uncovered = [];
@@ -142,7 +147,6 @@ Object.entries(sp).forEach(([kind, s]) => {
 check('pass 4: a value that does not fit its database column is refused (' + typed + ' typed columns tried)', !typeMiss.length, typeMiss);
 
 // ================= masters the rows point at
-const tdsName = Store.find('mdm.tax_code', t => t.kind === 'tds')[0].name;
 ok(api('creditgroups.save', { name: 'Varkey Group', credit_limit: 500000, members: [] }, acc), 'group');
 
 // item categories
@@ -153,24 +157,26 @@ check('pass 3: item categories: top level with its class, one under it, GST cred
 // items: every column
 // Sales app: the item template carries the selling and stock-on-hand fields only (no inspection, purchase rate, batches, Buy in unit,
 // warranty, storage or lab: Purchase & Stores), so those columns and their read-backs are left out.
-const itemRow = { name: 'MS rod 12 mm', kind: 'goods', category: 'Steel rods', hsn_sac: '7214', gst_rate: '18', base_uom: 'KGS', rate: '72', mrp: '100', floor_price: '68', reorder_level: '500', reorder_qty: '2000', safety_stock: '200',
-  is_critical: 'yes', code: 'MSR12', barcode: '8901234567890', other_barcodes: '8901234567891, 8901234567892', max_stock: '5000',
-  unit2: 'BAG', unit2_factor: '50', unit3: 'TON', unit3_factor: '1000', sell_in: 'BAG', own_gst_rate: 'yes', qty_tolerance_pct: '2', coa_required: 'yes', stock_count_method: 'weighed' };
+// Sales app: nor reorder, critical or most-to-keep levels, delivery tolerance, certificate or day-end count (the item form has none)
+const itemRow = { name: 'MS rod 12 mm', kind: 'goods', category: 'Steel rods', hsn_sac: '7214', gst_rate: '18', base_uom: 'KGS', rate: '72', mrp: '100', floor_price: '68',
+  code: 'MSR12', barcode: '8901234567890', other_barcodes: '8901234567891, 8901234567892',
+  unit2: 'BAG', unit2_factor: '50', unit3: 'TON', unit3_factor: '1000', sell_in: 'BAG', own_gst_rate: 'yes' };
 const uomsHave = Store.all('mdm.uom').map(u => u.code);
 ['BAG', 'TON'].forEach(u => { if (!uomsHave.includes(u)) itemRow[u === 'BAG' ? 'unit2' : 'unit3'] = uomsHave.find(x => x !== 'KGS' && x !== (u === 'BAG' ? itemRow.unit3 : itemRow.unit2)); });
 itemRow.sell_in = itemRow.unit2;
 r = run(dt, 'items', [itemRow]);
 const it = Store.find('mdm.item', i => i.name === 'MS rod 12 mm')[0] || {};
 check('pass 3: the item is imported', r.ok === 1, r.errors);
+check('pass 4: the item template has no reorder, stock-level, tolerance, certificate or day-end count column', !sp.items.cols.some(c => ['reorder_level', 'reorder_qty', 'safety_stock', 'is_critical', 'max_stock', 'qty_tolerance_pct', 'coa_required', 'stock_count_method'].includes(c.key)), sp.items.cols.map(c => c.key));
 const gotItem = {
   code: it.code === 'MSR12', barcode: it.barcode === '8901234567890', other_barcodes: /8901234567891/.test(it.other_barcodes) && /8901234567892/.test(it.other_barcodes), hsn: it.hsn_sac === '7214', uom: it.base_uom === 'KGS',
-  reorder: Number(it.reorder_level) === 500 && Number(it.reorder_qty) === 2000 && Number(it.safety_stock) === 200 && Number(it.max_stock) === 5000, critical: dtBool_(it.is_critical),
+  noLevels: !(Number(it.reorder_level) > 0) && !(Number(it.safety_stock) > 0) && !(Number(it.max_stock) > 0) && !dtBool_(it.is_critical),
   floor: Number(it.floor_price) === 68, tracking: (it.tracking || 'none') === 'none',
   units: it.sales_uom === itemRow.unit2 && Store.find('mdm.item_uom_conversion', c => c.item_id === it.id).length === 2,
-  ownRate: !dtBool_(it.tax_follows_hsn), tolerance: Number(it.qty_tolerance_pct) === 2, coa: dtBool_(it.coa_required), count: it.stock_count_method === 'weighed',
+  ownRate: !dtBool_(it.tax_follows_hsn),
   price: Store.find('mdm.price_list_item', x => x.item_id === it.id).some(x => Number(x.rate) === 72), mrp: Store.find('mdm.price_list_item', x => x.item_id === it.id).some(x => Number(x.mrp) === 100) || Number(it.mrp) === 100 };
 const missItem = Object.keys(gotItem).filter(k => !gotItem[k]);
-check('pass 3: every item column is saved (code, barcodes, units, own GST rate, tolerance, certificate, count, prices)', !missItem.length, missItem);
+check('pass 3: every item column is saved (code, barcodes, units, own GST rate, prices) and no stock level is set', !missItem.length, missItem);
 run(dt, 'items', [{ name: 'Hex bolt M8', kind: 'goods', category: 'Steel rods', hsn_sac: '7318', gst_rate: '18', base_uom: 'NOS' }]);
 
 // (locations: Purchase & Stores, not in this app)
@@ -189,18 +195,18 @@ check('pass 2: opening stock: an item that already has stock is refused', r.ok =
 
 // vendors first (a customer's agent is a vendor)
 const vendRow = { name: 'Kerala Steel Traders', legal_name: 'Kerala Steel Traders Pvt Ltd', party_type: 'company', business_category: bcat, gstin: '32AAACK1234A1ZJ', pan: 'AAACK1234A', msme_category: 'small', udyam_no: 'UDYAM-KL-07-0012345',
-  country: '', mobile: '9847055555', email: 'sales@kst.in', address_line1: 'Industrial Estate', address_line2: 'Phase 2', city: 'Aluva', state: 'Kerala', region: '', pin_code: '683101', vendor_category: 'goods_supplier',
+  country: '', mobile: '9847055555', email: 'sales@kst.in', address_line1: 'Industrial Estate', address_line2: 'Phase 2', city: 'Aluva', state: 'Kerala', region: '', pin_code: '683101', vendor_category: '',
   contact1_name: 'Rajan', contact1_designation: 'Sales head', contact1_deals_with: 'sales', contact1_mobile: '9847055556', contact1_email: 'rajan@kst.in', contact2_name: 'Lata', contact2_designation: 'Accounts', contact2_deals_with: 'accounts', contact2_mobile: '', contact2_email: 'accounts@kst.in',
-  bank_holder: '', bank_account: '001122334455', bank_ifsc: 'SBIN0001234', bank_name: 'SBI', payment_terms: '30', tds_code: tdsName, tds_lower_rate: '0.5', tds_lower_cert_no: 'LDC/2026/77', tds_lower_valid_to: '31-03-2027' };
-r = run(acc, 'vendors', [vendRow, Object.assign({}, vendRow, { name: 'Agent Krishnan', legal_name: '', gstin: '', pan: '', msme_category: '', udyam_no: '', mobile: '9847055557', email: '', vendor_category: 'service_provider', contact1_name: '', contact1_designation: '', contact1_deals_with: '', contact1_mobile: '', contact1_email: '', contact2_name: '', contact2_designation: '', contact2_deals_with: '', contact2_email: '', bank_account: '', bank_ifsc: '', bank_name: '', tds_code: '', tds_lower_rate: '', tds_lower_cert_no: '', tds_lower_valid_to: '' })]);
+  bank_holder: '', bank_account: '001122334455', bank_ifsc: 'SBIN0001234', bank_name: 'SBI', payment_terms: '30' };
+r = run(acc, 'vendors', [vendRow, Object.assign({}, vendRow, { name: 'Agent Krishnan', legal_name: '', gstin: '', pan: '', msme_category: '', udyam_no: '', mobile: '9847055557', email: '', vendor_category: 'goods_supplier', contact1_name: '', contact1_designation: '', contact1_deals_with: '', contact1_mobile: '', contact1_email: '', contact2_name: '', contact2_designation: '', contact2_deals_with: '', contact2_email: '', bank_account: '', bank_ifsc: '', bank_name: '' })]);
 const vp = Store.find('mdm.party', p => p.name === 'Kerala Steel Traders')[0] || {}, vv = Store.find('mdm.vendor', v => v.party_id === vp.id)[0] || {}, va = Store.find('mdm.party_address', a => a.party_id === vp.id)[0] || {};
-check('pass 3: the vendor is imported by Accounts', r.ok === 2, r.errors);
+check('pass 3: the agent (vendor) is imported by Accounts', r.ok === 2, r.errors);
 const gotVend = { legal: vp.legal_name === 'Kerala Steel Traders Pvt Ltd', gstin: vp.gstin === '32AAACK1234A1ZJ', msme: vp.msme_category === 'small' && vp.udyam_no === 'UDYAM-KL-07-0012345', line2: va.address_line2 === 'Phase 2', state: va.state_code === '32', pin: va.pin_code === '683101',
   email: Store.find('mdm.party_contact_point', x => x.party_id === vp.id && x.channel === 'email' && !x.party_contact_id).some(x => x.value === 'sales@kst.in'), people: Store.find('mdm.party_contact', k => k.party_id === vp.id).length === 2,
-  bank: (Store.find('mdm.party_bank_account', b => b.party_id === vp.id)[0] || {}).account_no_last4 === '4455', terms: (Store.get('mdm.payment_term', vv.payment_term_id) || {}).name === '30 days', tds: !!vv.tds_tax_code_id,
-  cert: Number(vv.tds_lower_rate) === 0.5 && vv.tds_lower_cert_no === 'LDC/2026/77' && dtYmd_(vv.tds_lower_valid_to) === '2027-03-31', category: vv.vendor_category === 'goods_supplier' };
+  bank: (Store.find('mdm.party_bank_account', b => b.party_id === vp.id)[0] || {}).account_no_last4 === '4455', terms: (Store.get('mdm.payment_term', vv.payment_term_id) || {}).name === '30 days', noTds: !vv.tds_tax_code_id,
+  category: vv.vendor_category === 'service_provider', given: (Store.find('mdm.vendor', v => v.party_id === (Store.find('mdm.party', p => p.name === 'Agent Krishnan')[0] || {}).id)[0] || {}).vendor_category === 'goods_supplier' };
 const missV = Object.keys(gotVend).filter(k => !gotVend[k]);
-check('pass 3: every vendor column is saved (legal name, MSME, second line, people, bank, terms, TDS and its lower-deduction certificate)', !missV.length, missV);
+check('pass 3: every agent column is saved (legal name, MSME, second line, people, bank, terms); a blank category is service_provider, a given one kept; no TDS', !missV.length, missV);
 r = run(smgr, 'customers', [{ name: 'Other Buyer', party_type: 'company', business_category: bcat, mobile: '9847066666', address_line1: 'X', city: 'Kochi', state: '32', pin_code: '682001', segment: 'retailer', credit_limit: '50000' }], true);
 check('pass 2: a credit limit from someone outside Accounts is refused (the Sales manager imports customers)', r.ok === 0 && /Only Accounts sets this/.test(errs(r)), r.errors);
 
@@ -234,7 +240,15 @@ check('pass 2: in India the state and PIN are needed; an unknown country is refu
 r = run(acc, 'opening_dues', [{ party: 'Varkey Aluva', side: 'receivable', document_no: 'INV/25-26/0412', document_date: '15-03-2026', due_date: '14-04-2026', amount: '23,600' },
   { party: 'Gulf Hardware LLC', side: 'receivable', document_no: 'INV/25-26/0413', document_date: '20-03-2026', due_date: '', amount: '1000' }]);
 const oi = n => Store.find('fin.open_item', o => o.document_no === n)[0] || {};
+check('pass 4: the vendors template is for agents: labelled Agents, category not required, no TDS columns', sp.vendors.label === 'Agents' && !sp.vendors.cols.find(c => c.key === 'vendor_category').required && !sp.vendors.cols.some(c => /^tds/.test(c.key)), sp.vendors.cols.map(c => c.key));
+check('pass 4: opening dues are receivable only (one choice, not required)', JSON.stringify(sp.opening_dues.cols.find(c => c.key === 'side').choices) === '["receivable"]' && !sp.opening_dues.cols.find(c => c.key === 'side').required);
 check('pass 3: opening dues: dates, amount with commas, a blank due date is the bill date', r.ok === 2 && Number(oi('INV/25-26/0412').amount) === 23600 && dtYmd_(oi('INV/25-26/0412').due_date) === '2026-04-14' && Number(oi('INV/25-26/0413').amount) === 1000 && dtYmd_(oi('INV/25-26/0413').due_date) === '2026-03-20', r.errors);
+r = run(acc, 'opening_dues', [{ party: 'Kerala Steel Traders', side: 'payable', document_no: 'PB/1', document_date: '15-03-2026', amount: '500' }], true);
+check('pass 2: opening dues: payable (what we owe) is refused on its own column, with the reason', r.ok === 0 && (r.errors[0] || { errors: [] }).errors.some(m => m.field === 'side' && /only receivable/.test(m.message)), r.errors);
+r = run(acc, 'opening_dues', [{ party: 'Varkey Aluva', side: '', document_no: 'INV/25-26/0414', document_date: '16-03-2026', amount: '200' }]);
+check('pass 3: opening dues: a blank side is receivable', r.ok === 1 && oi('INV/25-26/0414').side === 'receivable', r.errors);
+r = run(acc, 'opening_dues', [{ party: 'Kerala Steel Traders', document_no: 'PB/2', document_date: '15-03-2026', amount: '500' }], true);
+check('pass 2: opening dues: an agent that is not a customer is refused', r.ok === 0 && /is not a customer/.test(errs(r)), r.errors);
 r = run(dt, 'checklists', [{ checklist: 'Rods: dispatch', event: 'dispatch', applies_to: 'item', applies_to_name: 'MS rod 12 mm', required: 'yes', effective_from: '01-12-2026', parameter: 'Diameter', value_kind: 'number', mandatory: 'yes', min: '11.8', max: '12.2', good_min: '11.9', good_max: '12.1', target: '12', sample_size: '5 pieces', unit: 'mm', method: 'Vernier', evidence: 'optional' },
   { checklist: 'Rods: dispatch', parameter: 'Rust', value_kind: 'grade', mandatory: 'no', evidence: 'none' }]);
 const cl = Store.find('mdm.item_checklist', c => c.name === 'Rods: dispatch')[0] || {}, cps = Store.find('mdm.item_check_param', x => x.item_checklist_id === cl.id);

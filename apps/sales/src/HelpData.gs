@@ -412,7 +412,7 @@ var HELP_TOPICS = [
       ['Stock never goes below zero', 'The system refuses to issue or deliver more than is in stock.'],
       ['Finding an item by its label', 'Tap Scan on the Stock list and photograph the item\'s bar code: the code goes in the search and the item\'s stock is listed. A hand-held scanner types the code for you.', []],
       ['Taking the list to Excel', 'Download for Excel (CSV) saves the stock, place by place, you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []],
-      ['Which items need buying again', 'On Stock, tap To reorder: only items whose stock in every place together has fallen to their reorder level stay, each marked Reorder: 15 of 20 (what there is, and the level). An item kept in two stores is low only when both together are low. The reorder levels are set in the Purchase app; tell Purchase what is needed. Stock alerts on Home lists the items that have fallen to their reorder level, marked Critical: buy now for items Purchase marked critical.', ['stockAlerts:alert.critical']]
+      ['Which items need buying again', 'On Stock, tap To reorder: only items whose stock in every place together has fallen to their reorder level stay, each marked Reorder: 15 of 20 (what there is, and the level). An item kept in two stores is low only when both together are low. This app sets no reorder levels: the item form and the Excel template have none, so on its own To reorder lists nothing and Stock alerts on Home (Critical: buy now) stays empty. Tell Purchase what is needed when stock runs low.', ['stockAlerts:alert.critical']]
     ],
     rel: [] },
 

@@ -13,7 +13,7 @@ const ROOT = path.join(__dirname, '..');   // apps/sales; the repository is abov
 // DT_SYSTEMS (a JSON object of the same shape, scriptId allowed in place of file) is a test hook, honoured only together with DT_CLASP.
 const SYSTEMS = {};
 if (process.env.DT_CLASP && process.env.DT_SYSTEMS) Object.assign(SYSTEMS, JSON.parse(process.env.DT_SYSTEMS));
-const USAGE = 'Use: node tools/deploy.js <' + Object.keys(SYSTEMS).join('|') + '> "<description>" [--commit <ref>] [--setup] [--dry-run] [--new]';
+const USAGE = 'Use: node tools/deploy.js ' + (Object.keys(SYSTEMS).length ? '<' + Object.keys(SYSTEMS).join('|') + '>' : '<system> (no system added yet)') + ' "<description>" [--commit <ref>] [--setup] [--dry-run] [--new]';
 const TMP_PROJECT = '.clasp.deploy.json';
 
 function fail(msg) { console.error(msg); process.exit(1); }

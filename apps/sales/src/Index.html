@@ -1166,7 +1166,7 @@ function csvVal(c, v) { if (v == null || v === '') return ''; if (c.kind === 'st
 function csvExport(d) { csvDownload(d.name, d.cols.map(function (c) { return c.label; }), d.rows.map(function (r) { return r.map(function (v, i) { return csvVal(d.cols[i], v); }); }).concat(d.foot || [])); }
 function exportToggle(key) { var m = $('#exm_' + key); if (m) m.hidden = !m.hidden; }
 function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else e.get(function (d) { if (how === 'csv') csvExport(d); else xlsxDownload(d.name, d.cols, d.rows, d.foot); }); }
-function partiesData(cb) { call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch, all: true }, function (rows) { cb({ name: 'parties', cols: [T('field.name', 'Name'), T('field.legal_name', 'Legal name'), T('filter.customers', 'Customers'), T('filter.vendors', 'Vendors'), T('field.phone', 'Phone'), T('field.email', 'E-mail'), 'GSTIN', T('field.city', 'City'), T('field.country', 'Country')].map(function (l) { return { label: l, kind: 'text' }; }), rows: rows.map(function (x) { return [x.name, x.legal || x.name, x.isCustomer ? 'yes' : '', x.isVendor ? 'yes' : '', x.phone, x.email, x.gstin, x.city, x.country || 'India']; }) }); }); }
+function partiesData(cb) { call('parties.list', { q: v('pq'), role: S.pFilter, archived: !!S.pArch, all: true }, function (rows) { cb({ name: 'parties', cols: [T('field.name', 'Name'), T('field.legal_name', 'Legal name'), T('filter.customers', 'Customers'), T('cm.agents', 'Agents'), T('field.phone', 'Phone'), T('field.email', 'E-mail'), 'GSTIN', T('field.city', 'City'), T('field.country', 'Country')].map(function (l) { return { label: l, kind: 'text' }; }), rows: rows.map(function (x) { return [x.name, x.legal || x.name, x.isCustomer ? 'yes' : '', x.isVendor ? 'yes' : '', x.phone, x.email, x.gstin, x.city, x.country || 'India']; }) }); }); }
 function itemsData(cb) { call('items.list', { q: v('iq'), archived: !!S.iArch, type: S.iType || '', all: true }, function (rows) { cb({ name: 'items', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.base_unit', 'Stock unit') }, { label: 'GST %', kind: 'num' }, { label: T('field.rate', 'Rate'), kind: 'money' }, { label: I('stock').caption, kind: 'num' }, { label: T('field.status', 'Status'), kind: 'status' }, { label: T('field.item_type', 'Item type') }], rows: rows.map(function (i) { return [i.code, i.name, i.uom, i.gst, i.rate, i.stock, i.status, i.type ? opt(i.type) : '']; }) }); }); }
 function stockData(cb) { call('stock.list', { q: v('sq'), low: !!S.sLow, type: S.sType || '', all: true }, function (rows) { cb({ name: 'stock', cols: [{ label: T('field.item_code', 'Item code') }, { label: T('field.name', 'Name') }, { label: T('field.from_store', 'Store') }, { label: T('field.on_hand', 'On hand'), kind: 'num' }, { label: T('field.reserved', 'Reserved'), kind: 'num' }, { label: T('field.available', 'Available'), kind: 'num' }, { label: T('field.unit', 'Unit') }, { label: T('field.value', 'Value'), kind: 'money' }], rows: rows.map(function (x) { return [x.code, x.item, x.location, x.onHand, x.reserved, x.available, x.uom, x.value == null ? '' : x.value]; }) }); }); }
 function searchBar(id, onInput, newAction) {
@@ -1282,7 +1282,7 @@ var FIND_READS_ = { 'payments.open': 1, 'receipts.open': 1, 'refunds.open': 1, '
 var FIND_SAVES_ = { 'lab.report': 1, 'frn.report': 1, 'exit.get': 1, 'talk.get': 1, 'ann.get': 1, 'prp.list': 1 };
 function findIsRead(action) { return !!action && !FIND_SAVES_[action] && (!!FIND_READS_[action] || FIND_READ_RX_.test(action)); }
 function findForget(action) { if (!findIsRead(action)) findReset(); }
-/** Everything found and kept goes: the kept lists (serials found too) and the picker's items (a save, a company switch, signing out). */
+/** Everything found and kept goes: the kept lists and the picker's items (a save, a company switch, signing out). */
 function findReset() { FIND_ = {}; if (typeof IF_REG_ !== 'undefined') IF_REG_ = {}; }
 /** findCall(action, params, boxId, draw): as call(), but the box's words filter the screen's list here. */
 function findCall(action, p, boxId, cb) {
@@ -1461,7 +1461,7 @@ function ifScan(x) {
 
 /* ---------------- parties: customers, vendors or both ---------------- */
 S.pFilter = '';
-var PARTY_FILTERS = [['', 'groups', 'filter.all'], ['customer', 'storefront', 'filter.customers'], ['vendor', 'inventory', 'filter.vendors']];
+var PARTY_FILTERS = [['', 'groups', 'filter.all'], ['customer', 'storefront', 'filter.customers'], ['vendor', 'handshake', 'cm.agents']];   // sales: vendors only as commission agents
 PAGES.parties = function () {
   $('#app').innerHTML = bar(I('party').caption, 'groups', true) + '<main>' + searchBar('pq', 'findType(loadParties)', 'openParty()') +
     '<div class="chips" role="group">' + PARTY_FILTERS.map(function (f) { return '<button class="' + (S.pFilter === f[0] ? 'on' : '') + '" onclick="S.pFilter=\'' + f[0] + '\';PAGES.parties()">' + ms(f[1], 'font-size:20px') + esc(T(f[2], f[0] || 'All')) + '</button>'; }).join('') +
@@ -1839,8 +1839,8 @@ function loadStock() {
     $('#slist').innerHTML = rows.length ? rows.map(function (s) {
       return '<div class="item"><span style="width:44px;height:44px;border-radius:12px;background:' + (s.low ? '#FFF4E0' : '#ECEDE8') + ';color:' + (s.low ? '#B45309' : '#3A3F3C') + ';display:flex;align-items:center;justify-content:center">' + ms(s.low ? 'warning' : 'inventory_2') + '</span>' +
         '<span class="grow"><b>' + esc(s.item) + '</b><br><span class="muted">' + esc(s.code) + ' · ' + esc(s.location) + (s.reserved ? ' · reserved ' + s.reserved : '') +
-          (s.batch ? ' · ' + esc(T('field.batch', 'Batch or lot')) + ' ' + esc(s.batch) + (s.expiry ? ' · ' + esc(T('field.expiry', 'Expiry')) + ' ' + fdate(s.expiry) : '') : '') + '</span>' + (s.low ? '<br><span class="chip" style="background:#FFF4E0;color:#B45309">' + esc(T('sk.reorder_at', 'Reorder: {t} of {r}').replace('{t}', s.total).replace('{r}', s.reorderAt)) + '</span>' : '') +
-          (s.batch && !s.usable ? '<br>' + stChip(s.lotStatus === 'available' ? 'expired' : s.lotStatus) : '') + '</span>' +
+          '</span>' + (s.low ? '<br><span class="chip" style="background:#FFF4E0;color:#B45309">' + esc(T('sk.reorder_at', 'Reorder: {t} of {r}').replace('{t}', s.total).replace('{r}', s.reorderAt)) + '</span>' : '') +
+          '</span>' +
         '<span style="text-align:right"><b style="font-size:20px">' + s.available + '</b> <span class="muted">' + esc(s.uom) + '</span>' + (s.value != null ? '<br><span class="muted">' + money(s.value) + '</span>' : '') + '</span></div>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
@@ -2276,7 +2276,6 @@ function saveDirectBill() {
 }
 function makeBill(orderId) { if (!confirm(T('msg.make_bill', 'Make the bill now?'))) return; call('invoices.create', { orderId: orderId }, function (b) { S.billDoc = b; toast(b.no + ' · ' + T('msg.saved', 'Saved')); go('billView'); }); }
 function openBill(id, arch) { call('invoices.get', { id: id, archived: !!arch }, function (b) { S.billDoc = b; go('billView'); }); }
-/* Drop 19.3: serial numbers under a bill's line */
 /** Drop 19.35: the WhatsApp reminder for what is still due on a bill, with the UPI link when the bill has one. */
 function billRemind(b) { var ph = b.phone.length === 10 ? '91' + b.phone : b.phone, t = T('bill.remind_text', 'Bill {no} of {date}: {due} is due{by}. Thank you.').replace('{no}', b.no).replace('{date}', fdate(b.date)).replace('{due}', money(b.balance)).replace('{by}', b.dueDate ? T('bill.remind_by', ' by {date}').replace('{date}', fdate(b.dueDate)) : '');
   if (b.upi) t += '\n' + T('bill.remind_upi', 'Pay by UPI: {link}').replace('{link}', b.upi.link);
@@ -4976,24 +4975,17 @@ function dxSendAsk(partyId) {
 
 /* ---------------------------------------------------------------- Drop 17.1: documents as PDF files */
 function pdT(k, d) { return T('pdf.' + k, d); }
-var PDF_TITLES = { quotation: 'Quotation', sales_order: 'Order confirmation', proforma: 'Proforma invoice', delivery_challan: 'Delivery challan', tax_invoice: 'Tax invoice', credit_note: 'Credit note', receipt: 'Receipt', refund_voucher: 'Refund voucher', statement: 'Statement of account', purchase_order: 'Purchase order', rfq: 'Request for quotation', return_note: 'Return note', debit_note: 'Debit note', payment_advice: 'Payment advice', job_work_challan: 'Job work challan', transfer_challan: 'Delivery challan', service_job: 'Job card' };
-var PDF_ICONS = { quotation: 'request_quote', sales_order: 'add_shopping_cart', proforma: 'description', delivery_challan: 'local_shipping', tax_invoice: 'receipt_long', credit_note: 'receipt_long', receipt: 'payments', refund_voucher: 'currency_exchange', statement: 'account_balance_wallet', purchase_order: 'shopping_bag', rfq: 'contract_edit', return_note: 'assignment_return', debit_note: 'request_page', payment_advice: 'currency_rupee', job_work_challan: 'precision_manufacturing', transfer_challan: 'swap_horiz', service_job: 'home_repair_service' };
+var PDF_TITLES = { quotation: 'Quotation', sales_order: 'Order confirmation', proforma: 'Proforma invoice', delivery_challan: 'Delivery challan', tax_invoice: 'Tax invoice', credit_note: 'Credit note', receipt: 'Receipt', refund_voucher: 'Refund voucher', statement: 'Statement of account' };   // sales: the customer kinds only
+var PDF_ICONS = { quotation: 'request_quote', sales_order: 'add_shopping_cart', proforma: 'description', delivery_challan: 'local_shipping', tax_invoice: 'receipt_long', credit_note: 'receipt_long', receipt: 'payments', refund_voucher: 'currency_exchange', statement: 'account_balance_wallet' };   // sales: the customer kinds only
 function pdKind(k) { return pdT('k_' + k, PDF_TITLES[k] || k); }
 /** The document each screen shows, for its PDF button: [kind, id, extra]. */
 var PDF_PAGES = {
   billView: function () { return S.billDoc && ['tax_invoice', S.billDoc.id]; },
-  poView: function () { return S.po && S.po.order && S.po.order.id && ['purchase_order', S.po.order.id]; },
-  rfqView: function () { return S.rfq && S.rfq.id && S.rfq.status !== 'draft' && !S.rfq.draft && ['rfq', S.rfq.id]; },
-  returnView: function () { return S.rn && ['return_note', S.rn.id]; },
-  debitView: function () { return S.dn && ['debit_note', S.dn.id]; },
-  jobView: function () { return S.jw && ['job_work_challan', S.jw.id]; },
   creditView: function () { return S.cn && ['credit_note', S.cn.id]; },
   refundView: function () { return S.rv && ['refund_voucher', S.rv.id]; },
-  transferView: function () { return S.trv && S.trv.id && ['transfer_challan', S.trv.id]; },
   voucher: function () { return S.vch && S.vch.id && ['receipt', S.vch.id]; },
   orderForm: function () { var o = S.ord && S.ord.order; return o && o.id && o.status !== 'draft' && ['sales_order', o.id]; },
   quoteView: function () { return S.qt && S.qt.id && ['quotation', S.qt.id]; },
-  jobView2: function () { return S.jb && S.jb.job && S.jb.job.id && ['service_job', S.jb.job.id]; },
   statements: function () { var r = S.pst && S.pst.res; return r && r.party && document.querySelector('#app .bill') && ['statement', r.party.id, { side: r.side, from: r.from, to: r.to }]; }
 };
 function pdfBtnHtml(r) { return '<button class="btn ghost grow noprint pdfbtn" onclick="pdfFromPage()">' + ms('picture_as_pdf') + esc(pdT('pdf', 'PDF and send')) + '</button>'; }
@@ -5011,12 +5003,11 @@ function pdfDecorate() {
 (function () { var t = null; new MutationObserver(function () { if (t) return; t = setTimeout(function () { t = null; pdfDecorate(); }, 0); }).observe(document.body, { childList: true, subtree: true }); })();
 
 function pdfArgs() { var s = S.pd; return Object.assign({ kind: s.kind, id: s.id }, s.extra || {}); }
-function pdfOpen(kind, id, extra) { S.pd = { kind: kind, id: id, extra: extra || {} }; call('pdf.info', pdfArgs(), function (d) { S.pd.info = d; if (d.vendorId) S.pd.extra.vendorId = d.vendorId; drawPdf(); }); }
+function pdfOpen(kind, id, extra) { S.pd = { kind: kind, id: id, extra: extra || {} }; call('pdf.info', pdfArgs(), function (d) { S.pd.info = d; drawPdf(); }); }
 function drawPdf() {
   var s = S.pd, d = s.info, share = !!(navigator.canShare && window.File), hows = [['whatsapp', 'chat', pdT('by_whatsapp', 'Given by WhatsApp')], ['by_hand', 'front_hand', pdT('by_hand', 'Given by hand')], ['printed', 'print', pdT('printed', 'Printed and sent')]];
   var h = '<div class="row"><span class="grow"><b>' + esc(pdKind(s.kind)) + (d.no ? ' ' + esc(d.no) : '') + '</b>' + (d.party ? '<br><span class="muted">' + esc(d.party) + '</span>' : '') + '</span></div>';
   if (d.variants) h += '<div class="modes" role="group">' + d.variants.map(function (k) { return '<button class="' + (s.kind === k ? 'on' : '') + '" aria-pressed="' + (s.kind === k) + '" onclick="pdfOpen(\'' + k + '\',S.pd.id)">' + ms(PDF_ICONS[k]) + esc(pdKind(k)) + '</button>'; }).join('') + '</div>';
-  if (d.vendors && d.vendors.length) h += sel('pd_v', T('field.vendor', 'Vendor'), d.vendors.map(function (x) { return [x.id, x.name]; }), s.extra.vendorId || '', 'vendorId', ' onchange="S.pd.extra.vendorId=this.value;pdfOpen(S.pd.kind,S.pd.id,S.pd.extra)"');
   if (d.stop) h += '<div class="banner">' + ms('info') + '<span>' + esc(d.stop) + '. ' + esc(pdT('not_final', 'The PDF is marked Not final and cannot be sent yet.')) + '</span></div>';
   h += '<div class="row wrap"><button class="btn grow" onclick="pdfGet(\'dl\')">' + ms('download') + esc(pdT('download', 'Download')) + '</button>' +
     (share ? '<button class="btn ghost grow" onclick="pdfGet(\'share\')">' + ms('share') + esc(pdT('share', 'Share')) + '</button>' : '') +

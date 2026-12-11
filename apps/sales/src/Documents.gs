@@ -133,7 +133,7 @@ var PDF_BUILD_ = {
       to: { label: 'Bill to', name: b.buyer.name, address: b.buyer.address + (b.buyer.state ? ', ' + b.buyer.state : ''), gstin: b.buyer.gstin }, ship: b.buyer.shipTo && b.buyer.shipTo !== b.buyer.address ? { label: 'Ship to', address: b.buyer.shipTo } : null,
       meta: [['Order', b.orderNo || ''], ['Place of supply', b.pos + (b.posName ? ' · ' + b.posName : '')], ['Due by', b.dueDate ? dtPdfDate_(b.dueDate) : ''], ['E-way bill', b.ewayNo || ''], ['Reverse charge', 'No']],
       cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['Rate', 'r'], ['Discount', 'r'], ['Taxable', 'r'], ['GST %', 'r']],
-      rows: b.lines.map(function (l) { return [l.n, l.item + (l.serials && l.serials.length ? '\nS/N ' + l.serials.join(', ') : ''), l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.rate), l.discount ? dtPdfN_(l.discount) : '', dtPdfN_(l.taxable), l.gst]; }),
+      rows: b.lines.map(function (l) { return [l.n, l.item, l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.rate), l.discount ? dtPdfN_(l.discount) : '', dtPdfN_(l.taxable), l.gst]; }),
       tax: { cols: [['HSN/SAC', 'l'], ['Taxable', 'r']].concat(tcols.map(function (c) { return [c[0], 'r']; })), rows: b.taxSummary.map(function (t) { return [t.hsn + ' @ ' + t.rate + '%', dtPdfN_(t.taxable)].concat(tcols.map(function (c) { return dtPdfN_(t[c[1]]); })); }) },
       totals: [['Taxable value', b.taxable]].concat(dtPdfTaxRows_(b.tax, intra)).concat(b.tcs ? [['TCS', b.tcs]] : []).concat(b.roundOff ? [['Round off', b.roundOff]] : []).concat([['Total', b.total, true]]),
       words: b.words, notes: notes, bank: dtPdfBank_(user), sign: true };

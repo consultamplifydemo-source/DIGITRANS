@@ -141,7 +141,7 @@ const live = Object.assign({}, G.props);
 {
   const own = folder('sales', dtRoot), sid0 = 'sf' + (++n); G.files[sid0] = { name: 'DigiTrans Sales', mime: 'script', parent: own };
   global.__SCRIPT = sid0; let err = null; try { startFresh(); } catch (e) { err = e; }
-  check('startFresh refuses DigiTrans › sales (the app\'s own folder)', !!err && /never the demo/.test(err.message), err && err.message);
+  check('startFresh refuses DigiTrans › sales (the app\'s own folder)', !!err && /may not be named sales/.test(err.message) && !/demo/.test(err.message), err && err.message);
   global.__SCRIPT = '';
 }
 const acme = folder('acme', dtRoot), sid = 'sf' + (++n); G.files[sid] = { name: 'DigiTrans Sales', mime: 'script', parent: acme };

@@ -24,10 +24,14 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   notes and returned goods, the counter sale, commission and monthly targets, agreements and recurring billing, shared credit limits.
 - **Industry modules:** members and points (LOY), beats and schemes (DMS), franchise royalty (FRN), online store orders (ECM),
   properties, leases, listings and repairs (PRP).
-- **Stock on hand:** the Stock list, stock alerts, Add stock (goods found), opening stock on the item form and from Excel.
+- **Stock on hand:** the Stock list (no batches or expiry), Add stock (goods found), opening stock on the item form and from Excel.
+  Stock alerts and To reorder are kept but stay empty in a Sales app on its own: no screen and no Excel column sets a reorder,
+  critical or most-to-keep level (the item save still takes those fields if a call sends them, and keeps what an item has).
 - **Masters and admin:** parties (customers, and vendors only as commission agents), items (selling side), GST rates, item
-  categories, kinds of business, Excel import (nine kinds: customers, vendors (agents), items, item categories, branches, opening
-  stock, opening dues (receivable, rupees), checklists, leads), company with the Bank and cash accounts card, settings, departments,
+  categories, kinds of business, Excel import (nine kinds: customers, agents (the kind `vendors`, labelled Agents: category
+  `service_provider` when blank, no TDS columns), items (the selling side: no reorder or stock levels, delivery tolerance,
+  certificate or day-end count), item categories, branches, opening stock, opening dues (receivable only, rupees: `payable` is
+  refused on its own column), checklists, leads), company with the Bank and cash accounts card, settings, departments,
   users and access, job roles, document numbers, archive, modules (read-only for the client), edit log, Verify (parties and tax
   rates only), customer statements and ageing, PDF documents (the customer kinds), copy and reset (DigiTrans only), Help in three
   languages (49 topics, 9 flowcharts, a glossary of 32 terms).
@@ -39,7 +43,9 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   - *Sales:* 14.01 orders, 14.02 sales (bills), 14.03 receipts, 14.04 sales by customer, 14.05 sales by item, 14.06 customer
     dues by age (the ageing of Statements, `dtAgeing_` in `Books.gs`), 14.07 quotations and conversion, 14.08 leads by stage and
     source, 14.09 deliveries pending, 14.10 counter sales by day, 14.11 Output GST by bill (GSTR-1 tables 4A, 5, 6A, 7, 8, 9B, by
-    the full system's rule in `dtGstR1_`; for the customer's accountant: no GST return is filed from here, design Q2).
+    the full system's GSTR-1 rules, worked out in this app by `output_gst` in `Registers.gs`; the B2C large limit is the setting
+    `gst.b2cl_limit`, read with a default of ₹1,00,000 and not seeded or on the Settings page, so it cannot be changed here (ruling);
+    for the customer's accountant: no GST return is filed from here, design Q2).
   - *Customers and money:* 11.01 credit notes, 11.02 cheques returned, 11.03 advances and GST on advances, 11.04 refund vouchers, 11.05 returned goods decisions.
   - *Checks:* 10.13 audit trail, 12.01 checks done, 12.02 related parties (sales side: bills, credit notes, money received).
   Each report is listed and run only for holders of its right (`dtRegAllowed_`).
@@ -81,6 +87,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   `notices.*`), `dtUsersWith_`, settings and checklist helpers, `dtApprovalSource_` with four sources (quotation, party document
   waiver, document expiry, stock adjustment; discount and credit release stay in `Sales.gs`), `dtTcsFor_`, `dtTdsCodes_`, item
   attributes, Add stock (`adjust.*`, goods in only), bank accounts (`banks.list`, `banks.save`, `dtBankLimitCheck_`).
+- **PDF documents:** the nine customer kinds of `PDF_KINDS_` (`Documents.gs`); the page's `PDF_TITLES`, `PDF_ICONS` and `PDF_PAGES`
+  name only those, and bills carry no serial numbers.
 - **Rupees only:** every currency branch is gone from orders, quotations, bills, receipts and their PDFs. Exports are kept: place of
   supply 96, IGST or zero-rated under LUT (`export_under_lut`, kept by `keep_columns`).
 - **Items:** tracking `none` only (a save with batch or serial tracking is refused on `tracking`); the item form keeps the selling
@@ -101,16 +109,20 @@ parties not customers or vendors, tax from the item master, archive, deploy only
      `cmAgentsCsv`) for Accounts to book and pay in another system. No expense bill is raised (`comm.agentBills` is gone);
      approving the month and Record the payment cover the staff only.
   2. **Returned goods:** restock, rework, seconds or scrap; no return to vendor (no debit note), and 11.05 never shows one.
-  3. **Low stock:** the alert tells the holders of the Add stock right (`purchase.inventory_adjustment.create`; the GM too when critical) and says to tell Purchase (`app.no_auto_buy`); there is no Ask to buy and nothing is
-     requested (`canAsk` false in `StockAlerts.gs`).
-  4. **Add stock:** goods found only (reasons found and other); taking stock out, write-offs and counts are refused (`no_access`)
-     and belong to the Purchase & Stores app. Opening stock is entered on the item form or from Excel.
+  3. **Low stock:** an item with a reorder level would tell the holders of the Add stock right (`purchase.inventory_adjustment.create`;
+     the GM too when critical) and say to tell Purchase (`app.no_auto_buy`); there is no Ask to buy and nothing is requested (`canAsk`
+     false in `StockAlerts.gs`). Nothing in this app sets a level (see Stock on hand), so on its own no alert is raised; Help (topic
+     stock) says so in three languages.
+  4. **Add stock:** goods found only (reasons found and other); taking stock out and write-offs are refused (`no_access`); counts
+     are not in this app. Both belong to the Purchase & Stores app. Opening stock is entered on the item form or from Excel.
   5. **Property:** a repair records its cost on `ops.maintenance` and goes no further (whoever pays the repairer does so
      elsewhere); a brokerage is billed to the party as a draft sales order.
   6. **Statements and ageing:** customers only; no vendor statements, books of account or petty cash.
   7. **Group companies:** see above; their purchase or finance side is elsewhere.
+- **Users:** roles of departments this app leaves out (purchase, stores, HR and others of dd-3.04) can still be given on Users and
+  Access (ruling).
 - **Smaller:** `Billing.gs` keeps agreements and recurring billing (no project billing or timesheets); `Checks.gs` keeps dispatch,
-  return inspection, gate out and document out; `Verify.gs` parties and tax rates; `History.gs` the sales records; `Books.gs` the
+  return inspection, gate out and document out; `Verify.gs` parties and tax rates; `History.gs` the sales records (no batches, no purchase-order cancel asks); `Books.gs` the
   customer side; `Jobs.gs` reminders for overdue customers only; `YearEnd.gs` and `YearsAside.gs` the reading side and the new
   year's files; the category form keeps purchase class and ledger because the server requires `purchase_class`.
 - **Pages:** `Index.html` is 643 KB against 2.1 MB, cut by `tools/apps/pagecut.js` from `tools/pages-drop.txt`; Help by

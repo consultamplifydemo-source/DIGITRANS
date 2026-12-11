@@ -157,7 +157,7 @@ function dtCopyRecords_(files, cfg) {
 function startFresh() {
   var props = dtProps_(), me = DriveApp.getFileById(ScriptApp.getScriptId()), ps = me.getParents(), folder = ps.hasNext() ? ps.next() : null, up = folder ? folder.getParents() : null, code = folder ? folder.getName() : '';
   if (!folder || !up.hasNext() || up.next().getName() !== DT.ROOT_PATH[0]) throw new Error('startFresh needs this script in its own folder DigiTrans › <code>.');
-  if (code === DT.CLIENT) throw new Error('startFresh is for a new system only, never the demo.');
+  if (code === DT.CLIENT) throw new Error('startFresh is for a new system only: the folder may not be named ' + DT.CLIENT + ', the app\'s own code. Name it DigiTrans › <code> with a code of your own.');
   if (!/^[a-z][a-z0-9]{1,15}$/.test(code)) throw new Error('The folder name is the client code: small letters and digits, starting with a letter (2 to 16).');
   if (props.getProperty('CLIENT_CODE') || props.getProperty('CONFIG_ID')) throw new Error('This system was started already: run setupAll if it did not finish.');
   var sub = function (name) { var it = folder.getFoldersByName(name); return it.hasNext() ? it.next() : folder.createFolder(name); };

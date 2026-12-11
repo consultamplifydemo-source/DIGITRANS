@@ -28,13 +28,11 @@ var PARTY_DB_ = { name: 'name', legal_name: 'legal_name', party_type: 'party_typ
 var IMPORT_DB_ = {
   customers: ['mdm.party', Object.assign({}, PARTY_DB_, { segment: 'mdm.customer.segment', agent: 'mdm.customer.agent_party_id~', price_list: 'mdm.customer.price_list_id~',
     payment_terms: 'mdm.customer.payment_term_id~', credit_limit: 'mdm.customer.credit_limit', shared_credit_limit: 'mdm.customer.credit_group_id~' })],
-  vendors: ['mdm.party', Object.assign({}, PARTY_DB_, { vendor_category: 'mdm.vendor.vendor_category', payment_terms: 'mdm.vendor.payment_term_id~', tds_code: 'mdm.vendor.tds_tax_code_id~',
-    tds_lower_rate: 'mdm.vendor.tds_lower_rate', tds_lower_cert_no: 'mdm.vendor.tds_lower_cert_no', tds_lower_valid_to: 'mdm.vendor.tds_lower_valid_to' })],
+  vendors: ['mdm.party', Object.assign({}, PARTY_DB_, { vendor_category: 'mdm.vendor.vendor_category', payment_terms: 'mdm.vendor.payment_term_id~' })],   // sales: vendors only as commission agents
   items: ['mdm.item', { name: 'name', kind: 'kind', item_type: 'item_type', category: 'item_category_id~', hsn_sac: 'hsn_sac', gst_rate: 'tax_code_id~', base_uom: 'base_uom~', rate: 'mdm.price_list_item.rate', mrp: 'mdm.price_list_item.mrp', floor_price: 'floor_price',
-    reorder_level: 'reorder_level', reorder_qty: 'reorder_qty', safety_stock: 'safety_stock', is_critical: 'is_critical', code: 'code', barcode: 'barcode', other_barcodes: 'other_barcodes',
-    max_stock: 'max_stock',
+    code: 'code', barcode: 'barcode', other_barcodes: 'other_barcodes',
     unit2: 'mdm.item_uom_conversion.uom_code~', unit2_factor: 'mdm.item_uom_conversion.factor', unit3: 'mdm.item_uom_conversion.uom_code~', unit3_factor: 'mdm.item_uom_conversion.factor', sell_in: 'sales_uom~',
-    own_gst_rate: 'tax_follows_hsn', qty_tolerance_pct: 'qty_tolerance_pct', coa_required: 'coa_required', stock_count_method: 'stock_count_method' }],
+    own_gst_rate: 'tax_follows_hsn' }],
   item_categories: ['mdm.item_category', { name: 'name', parent: 'parent_id~', purchase_class: 'purchase_class', default_ledger: 'default_ledger_id~', itc_blocked: 'itc_blocked' }],
   branches: ['mdm.branch', { name: 'name', branch_type: 'branch_type', gstin: 'gstin', address_line1: 'address_line1', address_line2: 'address_line2', city: 'city', state: 'state_code~', pin_code: 'pin_code', phone: 'phone', email: 'email', opened_on: 'opened_on' }],
   opening_stock: ['purchase.stock_ledger', { item: 'item_id~', location: 'location_id~', qty: 'qty_in', unit_cost: 'unit_cost' }],
@@ -84,7 +82,6 @@ function dtImportSpec_(user) {
     locs: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); }).map(function (l) { return l.name; }),
     // Drop 17.8: payment terms, TDS codes and shared credit limits
     terms: Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId; }).map(function (t) { return t.name; }),
-    tds: typeof dtTdsCodes_ === 'function' ? dtTdsCodes_(user).map(function (t) { return t.name; }) : [],
     groups: Config.has('mdm.credit_group') ? Store.find('mdm.credit_group', function (g) { return g.company_id === user.companyId && g.status !== 'inactive'; }).map(function (g) { return g.name; }) : [],
     // Drop 19.76: the rest of the screens' lists
     plists: Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId && x.status !== 'inactive'; }).map(function (x) { return x.name; }),
@@ -109,31 +106,26 @@ function dtImportSpec_(user) {
     ['pin_code', 'PIN code', false, null, 'Needed in India: 6 digits; elsewhere the postal code']];
   return {
     customers: { perm: 'mdm.customer.create', label: 'Customers', cols: party.concat([['segment', 'Segment', true, ch('mdm.customer', 'segment'), ''], 
-      ['agent', 'Agent', false, L.agents, 'A vendor who brought the customer and earns commission'], ['price_list', 'Price list', false, L.plists, 'Blank = Standard'],
+      ['agent', 'Agent', false, L.agents, 'An agent who brought the customer and earns commission'], ['price_list', 'Price list', false, L.plists, 'Blank = Standard'],
       ], people, bank,
       [['payment_terms', 'Payment terms', false, L.terms, 'Accounts only; blank = immediate'], ['credit_limit', 'Credit limit', false, null, 'Accounts only; 0 = cash'], ['shared_credit_limit', 'Shared credit limit', false, L.groups, 'Accounts only; one already set up under Parties']]),
       example: { name: 'Sharma Traders', party_type: 'proprietorship', business_category: L.bcats[0] || '', gstin: '32ABCPS1234F1Z6', mobile: '9847012345', address_line1: 'MG Road 12', city: 'Kochi', state: '32', pin_code: '682016', segment: 'wholesaler' } },
-    vendors: { perm: 'mdm.vendor.create', label: 'Vendors', cols: party.concat([['vendor_category', 'Vendor category', true, ch('mdm.vendor', 'vendor_category'), '']], people, bank,
-      [['payment_terms', 'Payment terms', false, L.terms, 'Accounts only; blank = immediate'], ['tds_code', 'TDS', false, L.tds, 'Accounts only; blank = no TDS'],
-      ['tds_lower_rate', 'Lower TDS rate (%)', false, null, 'Accounts only: from a lower-deduction certificate (s.197)'], ['tds_lower_cert_no', 'Certificate number', false, null, 'Accounts only'],
-      ['tds_lower_valid_to', 'Certificate valid to', false, null, 'Accounts only; dd-mm-yyyy']]),
-      example: { name: 'Kerala Steels', party_type: 'company', business_category: L.bcats[0] || '', gstin: '32AAACK1234A1ZJ', mobile: '9847055555', address_line1: 'Industrial Estate', city: 'Aluva', state: 'Kerala', pin_code: '683101', vendor_category: 'goods_supplier' } },
+    // sales: vendors only as commission agents (the kind keeps its key vendors); no TDS here
+    vendors: { perm: 'mdm.vendor.create', label: 'Agents', cols: party.concat([['vendor_category', 'Vendor category', false, ch('mdm.vendor', 'vendor_category'), 'Blank = service_provider (an agent)']], people, bank,
+      [['payment_terms', 'Payment terms', false, L.terms, 'Accounts only; blank = immediate']]),
+      example: { name: 'Kerala Agencies', party_type: 'company', business_category: L.bcats[0] || '', gstin: '32AAACK1234A1ZJ', mobile: '9847055555', address_line1: 'Industrial Estate', city: 'Aluva', state: 'Kerala', pin_code: '683101' } },
     items: { perm: 'mdm.item.create', label: 'Items', cols: [['name', 'Item name', true, null, ''], ['kind', 'Goods or service', true, ['goods', 'service'], ''],
       ['item_type', 'Item type', false, ITEM_TYPES_, 'Goods only: raw_material, finished_good, trading_good (goods for resale) …; blank = trading_good'],   // Drop 23.3
       ['category', 'Category', true, L.icats, 'One of your item categories'], ['hsn_sac', 'HSN / SAC', true, null, '4, 6 or 8 digits'], ['gst_rate', 'GST %', true, L.rates, 'The rate for that HSN'],
       ['base_uom', 'Unit', true, L.uoms, 'GST unit code, e.g. NOS, KGS'], ['rate', 'Selling rate', false, null, 'Before GST'], ['mrp', 'MRP', false, null, ''], ['floor_price', 'Lowest price', false, null, ''],
-      ['reorder_level', 'Reorder level', false, null, ''], ['reorder_qty', 'Reorder quantity', false, null, ''], ['safety_stock', 'Safety stock', false, null, ''],
-      ['is_critical', 'Critical item', false, YN_, ''],
       // Drop 17.8: the item's newer fields
       ['code', 'Item code', false, null, 'Blank = the next number'], ['barcode', 'Barcode', false, null, ''], ['other_barcodes', 'Other barcodes', false, null, 'Comma-separated: a box, a pack'],
-      ['max_stock', 'Most to keep', false, null, 'Above the reorder level'],   // sales: no batches or serial numbers (Purchase & Stores app)
+      // sales: no batches, serial numbers, reorder or most-to-keep levels, delivery tolerance, certificates or day-end count (the item form has none)
       ['unit2', 'Other unit 1', false, L.uoms, 'e.g. BAG'], ['unit2_factor', 'Stock units in one', false, null, 'e.g. 50 (1 BAG = 50 KGS)'], ['unit3', 'Other unit 2', false, L.uoms, ''], ['unit3_factor', 'Stock units in one (unit 2)', false, null, ''],
       ['sell_in', 'Sell in', false, L.uoms, 'Blank = the stock unit'],
       // Drop 19.76: the rest of the item form
-      ['own_gst_rate', 'Own GST rate', false, YN_, "yes = the item keeps the GST % above even when its HSN code's rate changes; blank = follows the HSN code"],
-      ['qty_tolerance_pct', 'Allowed extra on delivery (%)', false, null, 'Blank = 0'], ['coa_required', 'Certificate of analysis with every delivery', false, YN_, ''],
-      ['stock_count_method', 'Day-end count by', false, ch('mdm.item', 'stock_count_method'), 'Day-end stock (module X1)']],
-      example: { name: 'Steel bolt M8', kind: 'goods', category: L.icats[0] || '', hsn_sac: '7318', gst_rate: '18', base_uom: 'NOS', rate: '12', reorder_level: '200', reorder_qty: '1000' } },
+      ['own_gst_rate', 'Own GST rate', false, YN_, "yes = the item keeps the GST % above even when its HSN code's rate changes; blank = follows the HSN code"]],
+      example: { name: 'Steel bolt M8', kind: 'goods', category: L.icats[0] || '', hsn_sac: '7318', gst_rate: '18', base_uom: 'NOS', rate: '12' } },
     item_categories: { perm: 'mdm.item_category.create', label: 'Item categories', cols: [['name', 'Category', true, null, ''], ['parent', 'Under', false, L.icats, 'Blank for a top-level category'],
       ['purchase_class', 'Purchase class', false, PURCHASE_CLASSES_, 'Needed on a top-level category'], ['default_ledger', 'Ledger code', false, null, 'e.g. 5310; blank = the usual purchase ledger'], ['itc_blocked', 'GST credit blocked', false, YN_, 'Food, vehicles and the like (s.17(5))']],
       example: { name: 'Packing materials', parent: L.icats[0] || '', purchase_class: '' } },
@@ -144,7 +136,7 @@ function dtImportSpec_(user) {
     opening_stock: { perm: 'mdm.item.edit', label: 'Opening stock', cols: [['item', 'Item', true, null, 'Item name as in the item list'], ['location', 'Location', false, L.locs, 'Blank = the main store'],
       ['qty', 'Quantity', true, null, 'In the stock unit'], ['unit_cost', 'Cost per unit', true, null, 'Before GST']],
       example: { item: 'Steel bolt M8', qty: '500', unit_cost: '7.5' } },
-    opening_dues: { perm: 'fin.open_item.view', label: 'Opening dues', cols: [['party', 'Party', true, null, 'Name as in the party list'], ['side', 'They owe us, or we owe them', true, ['receivable', 'payable'], ''],
+    opening_dues: { perm: 'fin.open_item.view', label: 'Opening dues', cols: [['party', 'Party', true, null, 'Name as in the party list'], ['side', 'They owe us', false, ['receivable'], 'Blank = receivable. Only what customers owe: this app keeps no amounts owed to suppliers'],
       ['document_no', 'Bill number', true, null, ''], ['document_date', 'Bill date', true, null, 'dd-mm-yyyy'], ['due_date', 'Due date', false, null, 'Blank = bill date'], ['amount', 'Amount due', true, null, 'Still unpaid, with GST'],
       ],
       example: { party: 'Sharma Traders', side: 'receivable', document_no: 'INV/24-25/0412', document_date: '15-03-2026', amount: '23600' } },
@@ -239,7 +231,7 @@ function dtImportPartyMore_(r, user, body, errs, kind) {
     var acc = dtCell_(r.bank_account).replace(/[\s-]/g, '');
     body.banks = [{ holder_name: dtCell_(r.bank_holder) || dtCell_(r.legal_name) || dtCell_(r.name), account_no: acc, account_no_confirm: acc, ifsc: dtCell_(r.bank_ifsc), bank_name: dtCell_(r.bank_name), is_primary: true }];
   }
-  var acctOnly = kind === 'customers' ? ['payment_terms', 'credit_limit', 'shared_credit_limit'] : ['payment_terms', 'tds_code', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'];
+  var acctOnly = kind === 'customers' ? ['payment_terms', 'credit_limit', 'shared_credit_limit'] : ['payment_terms'];
   var filled = acctOnly.filter(function (k) { return dtCell_(r[k]); });
   var can = kind === 'customers' ? user.can('mdm.customer.credit.edit') : user.can('mdm.vendor.accounts.edit');
   if (filled.length && !can) { filled.forEach(function (k) { errs.push({ field: k, message: 'Only Accounts sets this: leave it blank, or let Accounts import the file' }); }); return; }
@@ -255,22 +247,12 @@ function dtImportPartyMore_(r, user, body, errs, kind) {
     var g = dtCell_(r.shared_credit_limit) && Config.has('mdm.credit_group') ? dtByName_(Store.find('mdm.credit_group', function (x) { return x.company_id === user.companyId && x.status !== 'inactive'; }), r.shared_credit_limit) : null;
     if (dtCell_(r.shared_credit_limit) && !g) errs.push({ field: 'shared_credit_limit', message: 'Shared credit limit: "' + dtCell_(r.shared_credit_limit) + '" is not set up' });
     if (filled.length) Object.assign(body.customer, { credit_limit: lim === null ? 0 : lim, credit_status: 'open', payment_term_id: term ? term.id : '', credit_group_id: g ? g.id : '' });
-  } else {
-    var tc = dtCell_(r.tds_code) ? Store.find('mdm.tax_code', function (t) { return t.kind === 'tds' && String(t.name).toLowerCase() === lc('tds_code'); })[0] : null;
-    if (dtCell_(r.tds_code) && !tc) errs.push({ field: 'tds_code', message: 'TDS: "' + dtCell_(r.tds_code) + '" is not one of the codes' });
-    var lr = dtCell_(r.tds_lower_rate), lv = dtDateCell_(r.tds_lower_valid_to);   // Drop 19.76: a lower-deduction certificate
-    if (lr && !(Number(lr) >= 0 && Number(lr) <= 30)) errs.push({ field: 'tds_lower_rate', message: 'Lower TDS rate: a % from 0 to 30' });
-    if (lr && (!dtCell_(r.tds_lower_cert_no) || !lv)) errs.push({ field: 'tds_lower_cert_no', message: 'A lower rate needs its certificate number and the date it is valid to' });
-    if (lv === 'bad') errs.push({ field: 'tds_lower_valid_to', message: 'Certificate valid to: use dd-mm-yyyy' });
-    if (filled.length) Object.assign(body.vendor, { payment_term_id: term ? term.id : '', tds_tax_code_id: tc ? tc.id : '' }, lr ? { tds_lower_rate: Number(lr), tds_lower_cert_no: dtCell_(r.tds_lower_cert_no), tds_lower_valid_to: lv && lv !== 'bad' ? dtYmd_(lv) : '' } : {});
-  }
+  } else if (filled.length) Object.assign(body.vendor, { payment_term_id: term ? term.id : '' });   // sales: an agent has no TDS here
 }
-/** Drop 17.8: the newer item columns onto the save's body: code, barcode, purchase rate, most to keep, batches, other units, warranty, storage. */
+/** Drop 17.8: the newer item columns onto the save's body (sales: code, barcodes, own GST rate, other units). */
 function dtImportItemMore_(r, ib, errs) {
-  var lc = function (k) { return dtCell_(r[k]).toLowerCase(); }, put = function (k) { if (dtCell_(r[k])) ib[k] = dtCell_(r[k]); };
-  ['code', 'barcode', 'other_barcodes', 'max_stock', 'qty_tolerance_pct'].forEach(put);   // Drop 19.76: other barcodes were never read
-  ['coa_required'].forEach(function (k) { var y = dtYnCell_(r[k]); if (y !== undefined) ib[k] = y; });
-  ['stock_count_method'].forEach(function (k) { if (dtCell_(r[k])) ib[k] = lc(k); });
+  var put = function (k) { if (dtCell_(r[k])) ib[k] = dtCell_(r[k]); };
+  ['code', 'barcode', 'other_barcodes'].forEach(put);   // Drop 19.76: other barcodes were never read
   if (dtCell_(r.own_gst_rate)) ib.tax_follows_hsn = !dtYes_(r.own_gst_rate);
   var conv = [];
   [['unit2', 'unit2_factor'], ['unit3', 'unit3_factor']].forEach(function (u) {
@@ -289,7 +271,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
   spec.cols.forEach(function (c) {
     if (c[2] && !dtCell_(r[c[0]]) && !(later && own.indexOf(c[0]) >= 0)) errs.push({ field: c[0], message: c[1] + ': fill this' });
     var te = dtImportTypeErr_(dtImportType_(kind, c[0]), r[c[0]]); if (te) errs.push({ field: c[0], message: c[1] + ': "' + dtCell_(r[c[0]]) + '" is not ' + te });
-    if (c[3] && dtCell_(r[c[0]]) && c[0] !== 'state' && !(c[0] === 'business_category' && user.can('mdm.business_category.create')) && c[0] !== 'parent' && c[0] !== 'location' && c[0] !== 'department' && c[0] !== 'payment_terms' && c[0] !== 'work_rule' && c[0] !== 'shift' && c[0] !== 'shared_credit_limit' && c[0] !== 'tds_code' && c[0] !== 'blood_group' && c[0] !== 'role' && c[3].map(function (x) { return String(x).toLowerCase(); }).indexOf(dtCell_(r[c[0]]).toLowerCase()) < 0)
+    if (c[3] && dtCell_(r[c[0]]) && c[0] !== 'state' && !(c[0] === 'business_category' && user.can('mdm.business_category.create')) && c[0] !== 'parent' && c[0] !== 'location' && c[0] !== 'department' && c[0] !== 'payment_terms' && c[0] !== 'work_rule' && c[0] !== 'shift' && c[0] !== 'shared_credit_limit' && c[0] !== 'blood_group' && c[0] !== 'role' && c[0] !== 'side' && c[3].map(function (x) { return String(x).toLowerCase(); }).indexOf(dtCell_(r[c[0]]).toLowerCase()) < 0)
       errs.push({ field: c[0], message: c[1] + ': "' + dtCell_(r[c[0]]) + '" is not one of the choices' });
   });
   var lc = function (k) { return dtCell_(r[k]).toLowerCase(); };
@@ -306,10 +288,10 @@ function dtImportPrepare_(kind, r, user, ctx) {
       msme_category: lc('msme_category') || 'none', udyam_no: dtCell_(r.udyam_no), isCustomer: kind === 'customers', isVendor: kind === 'vendors',
       address: { country_code: cty || 'IN', address_line1: dtCell_(r.address_line1), address_line2: dtCell_(r.address_line2), city: dtCell_(r.city), state_code: st, region: india ? '' : dtCell_(r.region), pin_code: dtCell_(r.pin_code) },
       points: [{ channel: 'mobile', country_code: cty || 'IN', value: dtCell_(r.mobile).replace(/[^\d+]/g, ''), label: 'office', is_primary: true }].concat(dtCell_(r.email) ? [{ channel: 'email', country_code: cty || 'IN', value: dtCell_(r.email), label: 'office', is_primary: true }] : []),
-      customer: { segment: lc('segment') }, vendor: { vendor_category: lc('vendor_category') }, fromImport: true };
+      customer: { segment: lc('segment') }, vendor: { vendor_category: lc('vendor_category') || 'service_provider' }, fromImport: true };
     if (kind === 'customers') {   // Drop 19.76: the sales fields of the customer form
       var agp = dtCell_(r.agent) ? Store.find('mdm.vendor', function (x) { return x.company_id === user.companyId && String((Store.get('mdm.party', x.party_id) || {}).name || '').toLowerCase() === lc('agent'); })[0] : null;
-      if (dtCell_(r.agent) && !agp) errs.push({ field: 'agent', message: 'Agent: "' + dtCell_(r.agent) + '" is not a vendor' });
+      if (dtCell_(r.agent) && !agp) errs.push({ field: 'agent', message: 'Agent: "' + dtCell_(r.agent) + '" is not set up as an agent' });
       var plist = dtCell_(r.price_list) ? dtByName_(Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; }), r.price_list) : null;
       if (dtCell_(r.price_list) && !plist) errs.push({ field: 'price_list', message: 'Price list: "' + dtCell_(r.price_list) + '" is not set up' });
       Object.assign(body.customer, { price_list_id: plist ? plist.id : '' }, agp ? { agent_party_id: agp.party_id } : {});
@@ -336,8 +318,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
     if (dtByName_(Store.find('mdm.item', function (i) { return i.company_id === user.companyId && !i.deleted_at; }), r.name)) errs.push({ field: 'name', message: 'An item of this name already exists' });
     if (ctx.seen[lc('name')]) errs.push({ field: 'name', message: 'The same item is on row ' + ctx.seen[lc('name')] + ' too' }); else ctx.seen[lc('name')] = ctx.rowNo;
     var ib = { name: dtCell_(r.name), kind: lc('kind') === 'service' ? 'service' : 'goods', item_type: lc('item_type') || undefined, item_category_id: cat ? cat.id : '', hsn_sac: dtCell_(r.hsn_sac), tax_code_id: tc ? tc.id : '', base_uom: dtCell_(r.base_uom).toUpperCase(),
-      rate: dtCell_(r.rate), mrp: dtCell_(r.mrp), floor_price: dtCell_(r.floor_price), reorder_level: dtCell_(r.reorder_level), reorder_qty: dtCell_(r.reorder_qty), safety_stock: dtCell_(r.safety_stock),
-      is_critical: dtYes_(r.is_critical) };
+      rate: dtCell_(r.rate), mrp: dtCell_(r.mrp), floor_price: dtCell_(r.floor_price) };
     dtImportItemMore_(r, ib, errs);   // Drop 17.8
     return { errs: errs, run: function () { return apiItemSave_(ib, user); } };
   }
@@ -375,7 +356,8 @@ function dtImportPrepare_(kind, r, user, ctx) {
     if (dd === 'bad' || (dtCell_(r.document_date) && !dd)) errs.push({ field: 'document_date', message: 'Bill date: use dd-mm-yyyy' });
     if (due === 'bad') errs.push({ field: 'due_date', message: 'Due date: use dd-mm-yyyy' });
     if (!(amt > 0)) errs.push({ field: 'amount', message: 'Amount: a number above 0' });
-    return { errs: errs, run: function () { return dtOpeningDue_(user, pt, lc('side'), dtCell_(r.document_no), dd, due && due !== 'bad' ? due : dd, amt); } };
+    if (dtCell_(r.side) && lc('side') !== 'receivable') errs.push({ field: 'side', message: 'They owe us: only receivable (what a customer owes us); amounts owed to suppliers are not kept in this app' });   // sales: no payables
+    return { errs: errs, run: function () { return dtOpeningDue_(user, pt, dtCell_(r.document_no), dd, due && due !== 'bad' ? due : dd, amt); } };
   }
   if (kind === 'checklists') {
     var nm = dtCell_(r.checklist), g = ctx.groups[nm.toLowerCase()];
@@ -423,20 +405,18 @@ function dtImportPrepare_(kind, r, user, ctx) {
   throw new DtError('invalid', 'Unknown kind');
 }
 
-/** Opening dues: what a party owed us (or we owed them) when the books moved here. */
-function dtOpeningDue_(user, pt, side, no, date, due, amt) {   // sales: rupees only
-  var cust = side === 'receivable' ? dtCustomerByParty_(pt.id) : null, ven = side === 'payable' ? dtVendorByParty_(pt.id) : null;
-  if (side === 'receivable' && !cust) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a customer' }]);
-  if (side === 'payable' && !ven) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a vendor' }]);
+/** Opening dues: what a customer owed us when the books moved here (sales: rupees only, receivable only: no payables in this app). */
+function dtOpeningDue_(user, pt, no, date, due, amt) {
+  var cust = dtCustomerByParty_(pt.id);
+  if (!cust) throw new DtError('invalid', 'invalid', [{ field: 'party', message: pt.name + ' is not a customer' }]);
   if (Store.find('fin.open_item', function (x) { return x.party_id === pt.id && x.kind === 'opening' && x.document_no === no; }).length) throw new DtError('invalid', 'invalid', [{ field: 'document_no', message: 'Bill ' + no + ' of ' + pt.name + ' is already in the opening dues' }]);
   var res = {};
   Tx.run('opening_due', user, function (tx) {
-    var ctl = side === 'receivable' ? (cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control')) : (ven.payable_ledger_id || Ledger.setting(user, 'ledger.payable_control'));
-    var jl = side === 'receivable' ? [{ ledger_id: ctl, debit: amt, party_id: pt.id, _p: true }, { ledger_id: Ledger.setting(user, 'ledger.opening'), credit: amt }]
-      : [{ ledger_id: Ledger.setting(user, 'ledger.opening'), debit: amt }, { ledger_id: ctl, credit: amt, party_id: pt.id, _p: true }];
+    var ctl = cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control');
+    var jl = [{ ledger_id: ctl, debit: amt, party_id: pt.id, _p: true }, { ledger_id: Ledger.setting(user, 'ledger.opening'), credit: amt }];
     var src = Utilities.getUuid(), fy = Ledger.year(user, new Date()), start = dtDay_(fy.start_date), jd = date < start ? start : date;   // the bill may be from an earlier year: the entry opens this year's books
     var je = Ledger.post(tx, user, { voucherType: 'opening', date: jd, documentDate: date, sourceTable: 'fin.open_item', sourceId: src, module: 'C5', narration: 'Opening due: ' + pt.name + ' · ' + no, lines: jl });
-    res.oi = tx.insert('fin.open_item', Object.assign({ id: src, party_id: pt.id, side: side, kind: 'opening', journal_line_id: je._lines.filter(function (l) { return l._p; })[0]._line.id, document_no: no, document_date: date, due_date: due, amount: amt, balance: amt, status: 'open' }));
+    res.oi = tx.insert('fin.open_item', Object.assign({ id: src, party_id: pt.id, side: 'receivable', kind: 'opening', journal_line_id: je._lines.filter(function (l) { return l._p; })[0]._line.id, document_no: no, document_date: date, due_date: due, amount: amt, balance: amt, status: 'open' }));
   });
   return res.oi;
 }
