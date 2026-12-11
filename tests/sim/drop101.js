@@ -100,8 +100,14 @@ r = api('vouchers.cancel', { id: jv.id, reason: 'x' }, acc);
 check('a posted voucher is reversed, not cancelled', !r.ok && /reversed/.test(err(r)), err(r));
 const rev = ok(api('vouchers.reverse', { id: jv.id, reason: 'Booked twice' }, acct), 'reverse');
 check('Reverse makes a draft journal with the sides swapped', rev.kind === 'journal' && rev.status === 'draft' && rev.lines[0].credit === 10000 && rev.lines[1].debit === 10000 && /Reverses MJ/.test(rev.narration));
+check('the original names its reversal', ok(api('vouchers.get', { id: jv.id }, acc), 'g').reversedNo === rev.no);
+r = api('vouchers.reverse', { id: jv.id, reason: 'Again' }, acct);
+check('no Reverse button once reversed', !ok(api('vouchers.get', { id: jv.id }, acct), 'g').canReverse); check('a voucher is not reversed twice', !r.ok && /already reversed/.test(err(r)), err(r));
 ok(api('vouchers.cancel', { id: rev.id, version: rev.version, reason: 'Not needed after all' }, acct), 'cancel draft');
 check('a draft is cancelled with a reason', Store.get('fin.voucher', rev.id).status === 'cancelled');
+check('cancelling the reversal frees the original', !Store.get('fin.voucher', jv.id).reversed_voucher_id && ok(api('vouchers.get', { id: jv.id }, acc), 'g').reversedNo === '');
+const rev2 = ok(api('vouchers.reverse', { id: jv.id, reason: 'Booked twice' }, acct), 'reverse again');
+ok(api('vouchers.cancel', { id: rev2.id, version: rev2.version, reason: 'Not needed after all' }, acct), 'cancel draft 2');
 
 // ================= 4. payments: within the tier, and above it through Approvals
 const bank = ok(api('vouchers.lookups', {}, acct), 'lk').banks.find(b => b.kind !== 'cash'), cash = ok(api('vouchers.lookups', {}, acct), 'lk').banks.find(b => b.kind === 'cash');

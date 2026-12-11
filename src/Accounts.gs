@@ -516,7 +516,7 @@ function apiVoucherGet_(p, user) {
     }),
     canEdit: v.status === 'draft' && mine && user.can('fin.voucher.create'), canPost: v.status === 'draft' && !mine && user.can('fin.voucher.post'),
     canCancel: (v.status === 'draft' || v.status === 'awaiting_approval') && (mine || user.can('fin.voucher.post')),
-    canReverse: v.status === 'posted' && ['journal', 'contra', 'payment', 'receipt'].indexOf(v.kind) >= 0 && !v.reverse_on && user.can('fin.voucher.create') };
+    canReverse: v.status === 'posted' && ['journal', 'contra', 'payment', 'receipt'].indexOf(v.kind) >= 0 && !v.reverse_on && !v.reversed_voucher_id && user.can('fin.voucher.create') };
 }
 
 /** p: {kind: 'expense_bill' | 'vouchers' (the rest) | one kind, status}. */
@@ -542,6 +542,7 @@ function apiVoucherCancel_(p, user) {
   Tx.run('voucher_cancel', user, function (tx) {
     if (v.approval_id) { var r = Store.get('wf.approval_request', v.approval_id); if (r && ['submitted', 'in_review'].indexOf(r.status) >= 0) tx.update('wf.approval_request', r.id, { status: 'withdrawn', closed_at: new Date() }); }
     tx.update('fin.voucher', v.id, { status: 'cancelled', cancel_reason: why }, p.version);
+    Store.find('fin.voucher', function (o) { return o.reversed_voucher_id === v.id; }).forEach(function (o) { tx.update('fin.voucher', o.id, { reversed_voucher_id: '' }); tx.log('fin.voucher', o.id, 'update', 'Reversal cancelled: ' + v.voucher_no); });
     tx.log('fin.voucher', v.id, 'cancel', why);
   });
   return apiVoucherGet_({ id: v.id }, user);
@@ -556,10 +557,12 @@ function apiVoucherReverse_(p, user) {
   if (!why) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why it is reversed' }]);
   var lines = dtVoucherLines_(v.id), res = {};
   Tx.run('voucher_reverse', user, function (tx) {
+    if ((Store.get('fin.voucher', v.id) || {}).reversed_voucher_id) throw new DtError('invalid', 'It is already reversed');
     var date = dtDay_(p.voucher_date || new Date());
     var n = tx.insert('fin.voucher', { voucher_no: Numbers.next(tx, user, VOUCHER_DOC_.journal, date), kind: 'journal', voucher_date: date, total_value: dtNum_(v.total_value),
       narration: 'Reverses ' + v.voucher_no + ': ' + why, status: 'draft', attachments: '[]' });
     lines.forEach(function (l, i) { tx.insert('fin.voucher_line', { voucher_id: n.id, line_no: i + 1, ledger_id: l.ledger_id, debit: dtNum_(l.credit), credit: dtNum_(l.debit), cost_centre_id: l.cost_centre_id || '', narration: l.narration || '' }); });
+    tx.update('fin.voucher', v.id, { reversed_voucher_id: n.id });   // a second reversal is refused; cancelling this draft frees it again
     tx.log('fin.voucher', v.id, 'update', 'Reversal raised: ' + n.voucher_no);
     res.id = n.id;
   });
