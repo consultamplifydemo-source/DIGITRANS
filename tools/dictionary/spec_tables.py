@@ -152,7 +152,7 @@ t("mdm","user","User","D6","C12",False,False,"none","","company",True,[
  "ui_language|text|Y||en,hi,ml|||Default en",
  "default_branch_id|uuid||mdm.branch||||",
  "session_timeout_minutes|smallint||||||Overrides the company default",
- "home_layout|text|||company,grouped,flat|||Home screen icons grouped by department or all shown; company = the company setting",
+ "home_layout|text|||company,grouped,flat|||Not used since Drop 25.1: Home always shows departments",
  "last_login_at|timestamptz||||||computed",
  "failed_attempts|smallint|Y|||||computed",
  "locked_until|timestamptz||||||computed",

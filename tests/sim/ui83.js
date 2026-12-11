@@ -3,6 +3,7 @@
 // on My pay and asks for an advance; Accounts posts, downloads the bank file and records the salary paid (grey until the
 // reference is typed). The line manager records overtime. Help opens at the payroll topic.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -54,7 +55,7 @@ const HO = { latitude: 9.9816, longitude: 76.2999 };
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin); await p.keyboard.press('Enter'); await wait(p, 900); };
   const fits = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const text = p => p.textContent('main');
-  const tile = async (p, name) => { await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(p, 900); };
+  const tile = async (p, name) => { await toTile(p, name); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(p, 900); };
   const shot = (p, n) => p.screenshot({ path: path.join(OUT, 'pay83-' + n + '.png'), fullPage: false });
 
   // ---------- 1. HR on a desktop: set-up, a salary, calculate October

@@ -3,6 +3,7 @@
 // desktop: approve, everyone's balances, a person's ledger with an opening balance, leave types, the employee form button,
 // attendance showing the leave, Help.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -51,7 +52,7 @@ const HO = { latitude: 9.9816, longitude: 76.2999 };
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin); await p.keyboard.press('Enter'); await wait(p, 900); };
   const fits = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const text = p => p.textContent('main');
-  const tile = async (p, name) => { await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(p, 800); };
+  const tile = async (p, name) => { await toTile(p, name); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(p, 800); };
 
   // ---------- 1. the employee on a phone
   const p = await mk(390, 844);

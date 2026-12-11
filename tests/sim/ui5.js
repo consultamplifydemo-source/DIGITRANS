@@ -1,5 +1,6 @@
 // Drop 5 in the real page: modules switched in one Update, then request → store issue → purchase order → receive → inspect → bill → pay, each by the right person.
 const { signInAs, party } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -34,7 +35,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
     await p.goto('file://' + file); await p.evaluate(() => { sessionStorage.clear(); }); await p.goto('file://' + file); await wait(700);
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin); await p.keyboard.press('Enter'); await wait(900);
   };
-  const tile = async name => { await p.click(`.tile:has-text("${name}")`); await wait(800); };
+  const tile = async name => { await toTile(p, name, false); await p.click(`.tile:has-text("${name}")`); await wait(800); };
   const main = () => p.textContent('main');
 
   // 1. DigiTrans ticks several modules and updates once

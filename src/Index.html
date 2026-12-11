@@ -160,7 +160,8 @@ body.modal-open{overflow:hidden}
   .shell{display:flex;align-items:flex-start;min-height:100vh}
   body.wide #side{display:flex;flex-direction:column;gap:2px;width:256px;flex:none;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:12px 10px 24px}
   #side .sidehead{display:flex;align-items:center;gap:10px;padding:6px 8px 14px;font-size:var(--fs-ui)}
-  #side .sg{display:flex;align-items:center;gap:6px;font-size:var(--fs-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--quiet);padding:14px 10px 4px}
+  #side .sg{display:flex;align-items:center;gap:6px;font-size:var(--fs-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--quiet);padding:14px 10px 4px;border:0;border-radius:10px;background:transparent;text-align:left;min-height:40px;cursor:pointer;font-family:inherit}
+  #side .sg:hover{background:var(--bg)}#side .sg.on{background:var(--brand-tint);color:var(--brand-text)}
   #side .sl{display:flex;align-items:center;gap:10px;min-height:40px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:var(--fs-md);font-weight:600;padding:0 10px;text-align:left}
   #side .sl .ms{font-size:var(--fs-xl);color:var(--brand-text)}#side .sl span:not(.ms):not(.chip){flex:1}
   #side .sl:hover{background:var(--bg)}#side .sl.on{background:var(--brand-tint);color:var(--brand-text)}
@@ -659,7 +660,8 @@ function showErrors(errs) {
     else if (!shown) { toast((e.field ? fieldName(e.field) + ': ' : '') + msg, 'error'); shown = true; }
   });
 }
-function signOutLocal() { findReset(); dcClear(null); S.dcLive = null; if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
+function dashForget() { S.dash = null; S.dashDept = null; try { sessionStorage.removeItem('dt_dash'); } catch (e) {} }   // Drop 25.1: a dashboard drawn for one person or company is never shown to another
+function signOutLocal() { findReset(); dcClear(null); dashForget(); S.dcLive = null; if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
 function go(page, reset, arg) {
   if (reset) S.stack = []; else if (S.page && S.page !== page) S.stack.push(S.page);
   gateReset(page);
@@ -682,6 +684,7 @@ function whereSave_(page, arg) {
   try {
     if (!S.token || page === 'signin' || page === 'change') { sessionStorage.removeItem('dt_where'); return; }
     var w = { page: page, arg: (typeof arg === 'string' || typeof arg === 'number') ? arg : null };
+    if (page === 'group' && w.arg == null && S.grp) w.arg = S.grp;   // Drop 25.1: Back to a department keeps which one for a refresh
     if (WHERE_OPEN_[page]) { var r = WK_PAGES[page] && WK_PAGES[page](); if (!r || !r[1]) { sessionStorage.removeItem('dt_where'); return; } w.id = r[1]; }
     sessionStorage.setItem('dt_where', JSON.stringify(w));
   } catch (e) {}
@@ -692,7 +695,7 @@ function whereBack_() {
   if (!w || !w.page || !PAGES[w.page] || w.page === 'home') { home(); return; }
   try {
     if (WHERE_OPEN_[w.page]) { if (!w.id) { home(); return; } S.whereOpening = true; WHERE_OPEN_[w.page](w.id); return; }
-    var tile = w.page === 'group' || ((S.me && S.me.tiles) || []).some(function (t) { return t.page === w.page; });   // only a screen that stands on its own opens again; the rest start at Home
+    var tile = w.page === 'group' || w.page === 'dash' || ((S.me && S.me.tiles) || []).some(function (t) { return t.page === w.page; });   // only a screen that stands on its own opens again; the rest start at Home
     if (!tile) { home(); return; }
     go(w.page, true, w.arg);
     var a = $('#app'); if (!a || !a.textContent.trim()) home();
@@ -882,7 +885,7 @@ PAGES.home = function () {
     (me.unread ? '<div class="banner' + (me.critUnread ? ' blink' : '') + '" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'notices\')">' + ms('notifications', 'font-size:30px;color:var(--brand-text)') + '<span class="grow"><b>' + esc(T('page.notices', 'Notices')) + '</b></span><span class="chip" style="background:var(--brand);color:#fff">' + me.unread + '</span></div>' : '') +
     '<div id="homework"></div><div id="homepeople"></div><div class="grid">' + tiles + '</div>' +
     '<button class="btn ghost" style="margin-top:12px" onclick="go(\'notices\')">' + ms('notifications') + esc(T('page.notices', 'Notices')) + '</button>' +
-    '<button class="btn ghost" style="margin-top:8px" onclick="helpOpen()">' + ms('help') + esc(I('help').caption) + '</button>' + layoutSwitch() + '</main>';
+    '<button class="btn ghost" style="margin-top:8px" onclick="helpOpen()">' + ms('help') + esc(I('help').caption) + '</button></main>';
   if (typeof drawSide === 'function') drawSide();
   homeWork(); homePeople();
 };
@@ -4885,11 +4888,13 @@ function doBounce(i) {
 /* ---------------- desktop and phone: one page ----------------
    Under 960 px wide the page is the phone layout. Wider, a side menu lists the person's tasks by department, the content
    gets room (forms in two columns, lists in two columns), and printed documents keep a page width. */
-var GROUP_ORDER = ['mywork', 'sales', 'purchase', 'stores', 'accounts', 'quality', 'masters', 'hr', 'reports', 'admin'];
+var GROUP_ORDER = ['mywork', 'mgmt', 'sales', 'purchase', 'stores', 'ops', 'accounts', 'quality', 'masters', 'hr', 'reports', 'admin'];   // Drop 25.1: ops and mgmt are departments
 function isWide() { return window.innerWidth >= 960; }
+/** Drop 25.1: a department the person has a dashboard in (me.dashDepts) opens on it. */
+function hasDash(g) { return !!(S.me && (S.me.dashDepts || []).indexOf(g) >= 0); }
 function tilesByGroup() {
-  var by = {}; (S.me && S.me.tiles || []).forEach(function (t) { var g = t.g === 'top' ? '' : (t.g || 'admin'); if (!g) return; (by[g] = by[g] || []).push(t); });
-  return GROUP_ORDER.filter(function (g) { return by[g]; }).map(function (g) { return { g: g, tiles: by[g] }; });
+  var by = {}; (S.me && S.me.tiles || []).forEach(function (t) { if (t.dept) return; var g = t.g === 'top' ? '' : (t.g || 'admin'); if (!g) return; (by[g] = by[g] || []).push(t); });
+  return GROUP_ORDER.filter(function (g) { return by[g] || hasDash(g); }).map(function (g) { return { g: g, tiles: by[g] || [], dash: hasDash(g) }; });   // a department with only its dashboard is there too
 }
 function grpCap(g) { return I('grp_' + g); }
 function drawSide() {
@@ -4899,11 +4904,11 @@ function drawSide() {
   var cur = S.page, top = (S.me.tiles || []).filter(function (t) { return t.g === 'top'; });
   nav.innerHTML = '<div class="sidehead">' + (logoImg() || ms('home')) + '<b class="grow">' + esc(S.me.company) + '</b>' + coSwitchBtn() + '</div>' +
     '<button class="sl' + (cur === 'home' ? ' on' : '') + '" onclick="go(\'home\', true)">' + ms('home') + '<span>' + esc(I('home').caption) + '</span></button>' +
-    top.map(function (t) { return '<button class="sl' + (cur === t.page && (t.page !== 'dash' || S.dashDept === t.dept) ? ' on' : '') + '" onclick="go(\'' + t.page + '\', true, \'' + t.a + '\')">' + ms(I(t.a).icon) + '<span>' + esc(I(t.a).caption) + '</span>' + (t.a === 'approve' && S.me.waiting ? '<span class="chip" style="background:#B45309;color:#fff">' + S.me.waiting + '</span>' : '') + '</button>'; }).join('') +
+    top.map(function (t) { return '<button class="sl' + (cur === t.page ? ' on' : '') + '" onclick="go(\'' + t.page + '\', true, \'' + t.a + '\')">' + ms(I(t.a).icon) + '<span>' + esc(I(t.a).caption) + '</span>' + (t.a === 'approve' && S.me.waiting ? '<span class="chip" style="background:#B45309;color:#fff">' + S.me.waiting + '</span>' : '') + '</button>'; }).join('') +
     '<button class="sl' + (cur === 'notices' ? ' on' : '') + '" onclick="go(\'notices\', true)">' + ms('notifications') + '<span>' + esc(T('page.notices', 'Notices')) + '</span>' + (S.me.unread ? '<span class="chip" style="background:var(--brand);color:#fff">' + S.me.unread + '</span>' : '') + '</button>' +
-    tilesByGroup().map(function (x) {
-      return '<div class="sg">' + ms(grpCap(x.g).icon, 'font-size:18px') + esc(grpCap(x.g).caption) + '</div>' + x.tiles.map(function (t) {
-        return '<button class="sl' + (cur === t.page && (t.page !== 'dash' || S.dashDept === t.dept) ? ' on' : '') + '" onclick="go(\'' + t.page + '\', true, \'' + t.a + '\')">' + ms(I(t.a).icon) + '<span>' + esc(I(t.a).caption) + '</span></button>';
+    tilesByGroup().map(function (x) {   // Drop 25.1: the department's heading opens its page (its dashboard first)
+      return '<button class="sg' + (cur === 'group' && S.grp === x.g ? ' on' : '') + '" data-g="' + x.g + '" onclick="go(\'group\', true, \'' + x.g + '\')"' + (cur === 'group' && S.grp === x.g ? ' aria-current="page"' : '') + '>' + ms(grpCap(x.g).icon, 'font-size:18px') + '<span>' + esc(grpCap(x.g).caption) + '</span></button>' + x.tiles.map(function (t) {
+        return '<button class="sl' + (cur === t.page ? ' on' : '') + '" onclick="go(\'' + t.page + '\', true, \'' + t.a + '\')">' + ms(I(t.a).icon) + '<span>' + esc(I(t.a).caption) + '</span></button>';
       }).join('');
     }).join('');
 }
@@ -4915,29 +4920,37 @@ function tileBtn(t) {
   return '<button class="tile" onclick="go(\'' + t.page + '\',false,\'' + t.a + '\')"><span class="pic" style="background:' + c[0] + ';color:' + c[1] + '">' + ms(ic.icon) + '</span><span>' + esc(ic.caption) + '</span></button>';
 }
 var GROUP_COLORS = { sales: ['#FCEBDD', '#8A3B0B'], purchase: ['#E4ECF8', '#1D4E89'], stores: ['#E5F2E3', '#2F6B27'], accounts: ['#F1E8F7', '#5B2C83'], quality: ['#E5F2E3', '#2F6B27'],
-  masters: ['#ECEDE8', '#3A3F3C'], reports: ['#ECEDE8', '#3A3F3C'], mywork: ['var(--brand-tint)', 'var(--brand)'], admin: ['#ECEDE8', '#3A3F3C'] };
+  masters: ['#ECEDE8', '#3A3F3C'], reports: ['#ECEDE8', '#3A3F3C'], mywork: ['var(--brand-tint)', 'var(--brand)'], admin: ['#ECEDE8', '#3A3F3C'],
+  ops: ['#FFF4E0', '#8A4B06'], mgmt: ['#E4ECF8', '#1D4E89'] };
+/** Drop 25.1: Home always shows departments: the top tiles first, then a tile per department. A department with a dashboard always
+ *  opens its page; one without a dashboard and with a single task opens that task straight away. */
 function homeTiles() {
   var me = S.me;
-  if (me.layout !== 'grouped') return me.tiles.map(tileBtn).join('');
   var top = me.tiles.filter(function (t) { return t.g === 'top'; });
   return top.map(tileBtn).join('') + tilesByGroup().map(function (x) {
-    if (x.tiles.length === 1) return tileBtn(x.tiles[0]);   // a group of one opens straight away
+    if (!x.dash && x.tiles.length === 1) return tileBtn(x.tiles[0]);   // a group of one opens straight away
     var ic = grpCap(x.g), c = GROUP_COLORS[x.g] || ['var(--brand-tint)', 'var(--brand)'];
-    return '<button class="tile grp" onclick="go(\'group\',false,\'' + x.g + '\')"><span class="pic" style="background:' + c[0] + ';color:' + c[1] + '">' + ms(ic.icon) + '</span><span>' + esc(ic.caption) + '</span><span class="muted">' + x.tiles.length + ' ' + esc(T('field.tasks', 'tasks')) + '</span></button>';
+    return '<button class="tile grp" data-g="' + x.g + '" onclick="go(\'group\',false,\'' + x.g + '\')"><span class="pic" style="background:' + c[0] + ';color:' + c[1] + '">' + ms(ic.icon) + '</span><span>' + esc(ic.caption) + '</span>' +
+      '<span class="muted">' + (x.dash ? ms('dashboard', 'font-size:14px;vertical-align:-2px') + (x.tiles.length ? ' · ' : '') : '') + (x.tiles.length ? x.tiles.length + ' ' + esc(T('field.tasks', 'tasks')) : '') + '</span></button>';
   }).join('');
 }
-function layoutSwitch() {
-  var me = S.me, mine = me.myLayout || 'company';
-  return '<div class="card noprint"><b class="row">' + ms('dashboard_customize') + esc(T('field.home_layout', 'Home screen')) + '</b><div class="chips">' +
-    [['company', T('opt.company_choice', 'As the company set it')], ['grouped', opt('grouped')], ['flat', opt('flat')]].map(function (o) {
-      return '<button class="' + (mine === o[0] ? 'on' : '') + '" onclick="call(\'home.layout\',{layout:\'' + o[0] + '\'},function(){call(\'me\',{},function(m){S.me=m;PAGES.home();})})">' + esc(o[1]) + '</button>';
-    }).join('') + '</div></div>';
-}
+/** Drop 25.1: the department page: its dashboard first (when the person has one there), then its tasks under Work in {department}. */
 PAGES.group = function (g) {
   g = g || S.grp; S.grp = g;
+  if (hasDash(g)) {
+    S.dashDept = g; try { sessionStorage.setItem('dt_dash', g); } catch (e) {} S.dashEdit = null; if (S.dash && S.dash.dept !== g) S.dash = null;
+    if (S.dash) drawDash();   // the cards kept from the last visit draw at once, fresh figures follow
+    else { var gc = grpCap(g); $('#app').innerHTML = bar(gc.caption, gc.icon, true) + '<main><div class="card" id="dashWait" style="align-items:center;padding:24px">' + ms('dashboard', 'font-size:40px;color:var(--brand-text)') + '<span class="muted">…</span></div>' + deptTiles(g) + '</main>'; }   // the tasks are there before the figures
+    dashLoad(); return;
+  }
   var x = tilesByGroup().filter(function (y) { return y.g === g; })[0] || { tiles: [] }, ic = grpCap(g);
   $('#app').innerHTML = bar(ic.caption, ic.icon, true) + '<main><div class="grid">' + x.tiles.map(tileBtn).join('') + '</div></main>';
 };
+/** The department's tasks under its dashboard. */
+function deptTiles(g) {
+  var x = tilesByGroup().filter(function (y) { return y.g === g; })[0]; if (!x || !x.tiles.length) return '';
+  return '<h2 class="row" id="deptWork" style="margin:20px 0 8px;font-size:var(--fs-lg)">' + ms(grpCap(g).icon) + esc(T('dash.work_in', 'Work in {dept}').replace('{dept}', grpCap(g).caption)) + '</h2><div class="grid">' + x.tiles.map(tileBtn).join('') + '</div>';
+}
 
 /* ---------------- returned goods: decide ---------------- */
 PAGES.dispose = function () { call('dispose.pending', {}, function (d) { S.dp = d; drawDispose(); }); };
@@ -5197,7 +5210,7 @@ function coSwitchOpen() {
 function coSwitch(id) {
   var was = dcMine();
   call('company.switch', { id: id }, function (me) {
-    closeModal(); findReset(); dcClear(was); S.dcLive = null; S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
+    closeModal(); findReset(); dcClear(was); dashForget(); S.dcLive = null; S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
     go('home', true); toast(T('co.switched', 'Now working in') + ' ' + me.company, 'swap_horiz');
   });
 }
@@ -5355,20 +5368,24 @@ var DASH_TILE_ = { sales: 'dash_sales', purchase: 'dash_purchase', stores: 'stor
 /** How a list's row values read: n a count, qty a quantity with its unit, '' none; any other widget's rows are amounts. */
 var DASH_ROWS_ = { st_short: 'qty', st_issue_waiting: 'n', st_gate_today: 'n', pur_watch: 'n', hr_leave_waiting: 'n', ops_material_short: 'n', ops_output: 'qty', acc_bank_match: 'n', hr_coming: '', hr_notice: '', acc_tax_due: 'amt' };
 function dashDeptOf(arg) {
-  var t = ((S.me && S.me.tiles) || []).filter(function (x) { return x.a === arg; })[0];
-  if (t && t.dept) return t.dept;
+  var t = Object.keys(DASH_TILE_).filter(function (k) { return DASH_TILE_[k] === arg; })[0];   // an old link names the dashboard's tile
+  if (t) return t;
   if (DASH_DEPT_LIST_.indexOf(arg) >= 0) return arg;
   if (S.dashDept) return S.dashDept;
   var kept = ''; try { kept = sessionStorage.getItem('dt_dash') || ''; } catch (e) {}   // a refresh after Back from a card's screen keeps the dashboard
   return DASH_DEPT_LIST_.indexOf(kept) >= 0 ? kept : 'sales';
 }
-PAGES.dash = function (arg) { S.dashDept = dashDeptOf(arg); try { sessionStorage.setItem('dt_dash', S.dashDept); } catch (e) {} S.dashEdit = null; dashLoad(); };
+/** Drop 25.1: the dashboard is the department's page; an old link, a notice or a kept place opens that page. */
+PAGES.dash = function (arg) { var d = dashDeptOf(arg); if (!tilesByGroup().some(function (x) { return x.g === d; })) { S.page = 'home'; S.stack = []; whereSave_('home', null); PAGES.home(); return; }   // a dashboard no longer there opens Home, never an empty page
+  S.page = 'group'; whereSave_('group', d); PAGES.group(d); };
 function dashLoad() {
   var dept = S.dashDept;
   callAll([['dash.get', { dept: dept, slow: false }, function () {}], ['dash.get', { dept: dept, slow: true }, function () {}]], function (q, s) {
+    if (S.page !== 'group' || S.grp !== dept) return;   // moved on before the answer
     if (!q) { S.dash = { dept: dept, layout: [], data: {}, failed: true }; drawDash(); return; }   // the quick call failed: say so, never a blank page
     var data = Object.assign({}, q.data);
     if (s) Object.assign(data, s.data); else q.layout.forEach(function (l) { if (l.shown && l.slow) data[l.id] = { failed: true }; });   // the slow call failed: those cards say so
+    if (S.page !== 'group' || S.grp !== dept) return;   // moved on before the answer
     S.dash = { dept: dept, layout: q.layout, data: data, canLock: q.canLock, canArrange: !!q.canArrange, full: !!q.full }; drawDash();
   });
 }
@@ -5469,8 +5486,8 @@ function dashEditCard(w, i, n) {
     '<button type="button" class="mini" onclick="dashMove(' + i + ',1)"' + (i < n - 1 ? '' : ' disabled') + ' aria-label="' + esc(T('dash.down', 'Move down')) + '">' + ms('arrow_downward', 'font-size:18px') + esc(T('dash.down', 'Move down')) + '</button></div></div>';
 }
 function drawDash() {
-  var d = S.dash, ed = S.dashEdit, tile = DASH_TILE_[d.dept], title = I(tile).caption !== tile ? I(tile).caption : T('dash.dept_' + d.dept, sentence(d.dept));
-  var html = bar(title, I(tile).icon, true) + '<main>' +
+  var d = S.dash, ed = S.dashEdit, gc = grpCap(d.dept), title = gc.caption !== 'grp_' + d.dept ? gc.caption : T('dash.dept_' + d.dept, sentence(d.dept));   // Drop 25.1: the department's name
+  var html = bar(title, gc.icon, true) + '<main>' +
     (d.full ? '<button class="btn ghost" id="dashFull" onclick="go(\'storesDash\')">' + ms('warehouse') + esc(T('dash.full', 'Open the full Stores dashboard')) + '</button>' : '') +
     (d.canLock && !ed ? '<button class="btn ghost" id="dashPeopleBtn" onclick="go(\'dashPeople\')">' + ms('manage_accounts') + esc(T('dash.people', 'People\'s dashboards')) + '</button>' : '') +
     (d.layout.length && d.canArrange ? '<div class="row"><span class="grow"></span><button class="btn ghost" id="dashArrangeBtn" onclick="dashArrange()" aria-pressed="' + !!ed + '">' +   // under the header: a phone's header has no room left
@@ -5486,7 +5503,8 @@ function drawDash() {
     html += shown.length ? '<div class="dashgrid">' + shown.map(function (w) { return dashCard(w, d.data[w.id]); }).join('') + '</div>'
       : '<div class="card" style="align-items:center;padding:32px">' + ms('dashboard', 'font-size:48px;color:var(--brand-text)') + '<b>' + esc(T('dash.none', 'Nothing to show here')) + '</b></div>';
   }
-  $('#app').innerHTML = html + '</main>';
+  $('#app').innerHTML = html + (ed ? '' : deptTiles(d.dept)) + '</main>';   // Drop 25.1: the department's tasks under its cards
+  if (typeof drawSide === 'function') drawSide();
 }
 function dashArrange() {
   if (S.dashEdit) { S.dashEdit = null; drawDash(); return; }
@@ -10647,6 +10665,7 @@ function helpTopic(id) {   // Drop 18.1: the guide carries titles; the text come
 }
 function helpNeed(id, then) { if (HELP.body[id]) return then(); var again = false; dcCall('help.topic', { id: id, lang: S.lang }, function (b) { HELP.body[id] = b; if (!again) { again = true; then(); } }); }
 function helpForPage(page) {
+  if (page === 'group') page = typeof hasDash === 'function' && hasDash(S.grp) ? 'dash' : 'home';   // Drop 25.1: a department page opens Help on dashboards when it has one, else on Getting started
   var ts = (HELP.data.topics || []).filter(function (t) { return t.pages.indexOf(page) >= 0; });
   return ts.filter(function (t) { return t.open; })[0] || ts[0];
 }

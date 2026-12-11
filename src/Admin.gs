@@ -315,7 +315,6 @@ var SETTING_SPEC = {
   'parties.expiry_remind_days': { group: 'general', kind: 'int', min: 0, max: 180, label: 'Days before a document expires to remind the party and the staff (0 = only on the day)' },
   'parties.expiry_exception_levels': { group: 'general', kind: 'list', choices: ['L1', 'L2', 'L3'], label: 'Levels that may let business with a party carry on although a document has expired (people with the right to decide it)' },
   'parties.read_documents': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account' },
-  'home.grouping': { group: 'general', kind: 'choice', choices: ['flat', 'grouped'], label: 'Home screen: all icons, or grouped by department (each person can change their own)' },
   'freight.cash_limit': { group: 'purchase', kind: 'amount', label: 'Cash to one transporter in a day, at most (₹; Income Tax s.40A(3A))' },
   'att.route_regularisation': { group: 'attendance', kind: 'choice', choices: ['line', 'line_hr', 'hr'], label: 'Attendance corrections are decided by: the line manager; the line manager, then HR; or HR' },
   'att.route_short_permission': { group: 'attendance', kind: 'choice', choices: ['line', 'line_hr', 'hr'], label: 'Short permissions are decided by: the line manager; the line manager, then HR; or HR' },
@@ -384,7 +383,7 @@ var SETTING_SPEC = {
   'pay.bonus_min_wage_monthly': { group: 'payroll', kind: 'amount', label: 'Bonus: the minimum wage a month, when higher than the ceiling above (0 = not set)' },
   'pay.bonus_min_days': { group: 'payroll', kind: 'int', min: 1, max: 365, label: 'Bonus: days worked in the year to be eligible' }
 };
-var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$|purchase\.(spot_min_quotes|spot_repeat_limit|emergency_record_hours)$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests; Drop 23: the old spot and emergency tracks' settings (kept for orders from before)
+var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$|home\.grouping$|purchase\.(spot_min_quotes|spot_repeat_limit|emergency_record_hours)$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests; Drop 23: the old spot and emergency tracks' settings (kept for orders from before); Drop 25.1: home.grouping (Home always shows departments)
 
 function apiSettings_(p, user) {
   var names = {}, people = {}; Store.all('mdm.user', true).forEach(function (x) { names[x.id] = x.display_name; if (!dtBool_(x.is_protected)) people[x.id] = true; });

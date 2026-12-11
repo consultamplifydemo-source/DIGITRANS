@@ -2,6 +2,7 @@
 // away into the suggested bin, moves stock within the branch and sends goods to another branch with a delivery challan; a second
 // storekeeper counts them in short; an adjustment waits in Approvals and the store manager approves it. Malayalam captions.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -36,7 +37,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(900); };
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const text = () => p.textContent('main');
-  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
+  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await toTile(p, name); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
   const shot = n => p.screenshot({ path: path.join(OUT, 'a91-' + n + '.png'), fullPage: true });
   const dis = sel => p.$eval(sel, x => x.disabled);
 
@@ -136,7 +137,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   // ---------- 6. Malayalam
   ok(api('user.language', { lang: 'ml' }, tok.smgr), 'ml');
-  await as('suresh@demo.in');
+  await as('suresh@demo.in'); await p.click('.tile.grp[data-g="stores"]'); await wait(900);   // Drop 25.1: the tiles are on the Stores department's page
   const home = await p.textContent('body');
   expect('the new tiles in Malayalam', home.includes('സ്ഥലങ്ങൾ') && home.includes('സ്റ്റോക്ക് മാറ്റുക') && home.includes('സ്റ്റോക്ക് ക്രമീകരണം'));
   await b.close();

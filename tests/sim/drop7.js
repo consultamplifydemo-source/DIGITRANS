@@ -272,13 +272,10 @@ check('the new receiving checklist (by item) is used for that item', !dtChecklis
 
 // ================= 10. grouped home screen
 let m = me(store);
-check('home is flat by default; tiles carry their department group', m.layout === 'flat' && m.tiles.every(t => !!t.g) && m.tiles.find(t => t.a === 'receive').g === 'stores');
-setS('home.grouping', 'grouped');
-check('the company groups the home screen', me(store).layout === 'grouped' && me(acct).layout === 'grouped');
-ok(api('home.layout', { layout: 'flat' }, store), 'mine');
-check('each person can keep their own', me(store).layout === 'flat' && me(store).myLayout === 'flat' && me(acct).layout === 'grouped');
-ok(api('home.layout', { layout: 'company' }, store), 'back');
-check('and go back to the company\'s choice', me(store).layout === 'grouped');
+check('home always shows departments (Drop 25.1); tiles carry their department group', m.layout === 'grouped' && m.tiles.every(t => !!t.g) && m.tiles.find(t => t.a === 'receive').g === 'stores');
+// the seeded company setting is still 'flat' (checked in section 1): it no longer flattens Home
+check('the old company setting no longer flattens it', me(store).layout === 'grouped' && me(acct).layout === 'grouped');
+check('the person\'s own switch is retired', !api('home.layout', { layout: 'flat' }, store).ok && me(store).layout === 'grouped');
 
 // ================= 11. related parties and the books
 const sisterVend = Store.find('mdm.vendor', v => v.party_id === sister.id)[0];

@@ -2,6 +2,7 @@
 // taps Stock value and lands on 13.01 with As on and the item, place and category filters; filters to one item; opens the
 // movement history; previews today's e-mail report; desktop width; Malayalam.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -42,13 +43,13 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin || '583920'); await p.keyboard.press('Enter'); await wait(900); };
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const text = () => p.textContent('main');
-  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
+  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await toTile(p, name); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
   const shot = n => p.screenshot({ path: path.join(OUT, 'a96-' + n + '.png'), fullPage: true });
 
   await as('suresh@demo.in');
-  await tile('Stores dashboard');
-  // Drop 25: the tile opens the stores dashboard page (cards); its Stock value card opens the full Stores dashboard
-  expect('the Stores dashboard tile opens the dashboard page with Stock value', !!(await p.$('.dcard[data-w="st_value"]')));
+  await p.evaluate(() => go('home', true)); await wait(600); await p.click('.tile.grp[data-g="stores"]'); await wait(900);
+  // Drop 25.1: the Stores department opens on its dashboard (cards); its Stock value card opens the full Stores dashboard
+  expect('the Stores department opens on its dashboard with Stock value', !!(await p.$('.dcard[data-w="st_value"]')));
   await p.click('.dcard[data-w="st_value"] .dopen'); await wait(1000);
   const t1 = await text();
   expect('the dashboard shows stock ₹9,000, Clove short, the trend and the charts', t1.includes('₹9,000') && t1.includes('Clove') && t1.includes('last 30 days') && t1.includes('Top 10 by value') && await p.$('main svg') !== null);

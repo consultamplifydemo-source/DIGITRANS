@@ -1,6 +1,7 @@
 // Drop 8.2.3 in the real page: Job roles (switch on, Update with a reason, switch off one a person holds: asked first), the rights
 // of a role, the Users editor offering only roles that are on, the Designations tab keeping switched-off job designations aside.
 const { signInAs } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -20,7 +21,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const wait = (p, ms = 500) => p.waitForTimeout(ms);
   const signIn = async (p, login, pn) => { await p.goto('file://' + file); await p.evaluate(() => sessionStorage.clear()); await p.goto('file://' + file); await wait(p, 600);
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pn); await p.keyboard.press('Enter'); await wait(p, 900); };
-  const tile = async (p, name) => { await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(p, 900); };
+  const tile = async (p, name) => { await toTile(p, name); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(p, 900); };
   const fits = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const st = (p, sel) => p.evaluate(s => { const x = document.querySelector(s); return !x || x.offsetParent === null ? 'gone' : x.disabled ? 'grey' : 'on'; }, sel);
 

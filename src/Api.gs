@@ -87,7 +87,7 @@ function apiCompanyTab_(p, user) {
 function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
 /** Tiles on the home screen: action key, permission needed, group (department) on the grouped home screen, page. */
-var TILE_GROUPS = ['sales', 'purchase', 'stores', 'accounts', 'quality', 'masters', 'hr', 'reports', 'mywork', 'admin'];
+var TILE_GROUPS = ['mgmt', 'sales', 'purchase', 'stores', 'ops', 'accounts', 'quality', 'masters', 'hr', 'reports', 'mywork', 'admin'];   // Drop 25.1: ops and mgmt are departments
 var TILES = [
   { a: 'order', p: 'sales.sales_order.view', g: 'sales', page: 'orders' },
   { a: 'leads', p: 'sales.lead.view', mod: 'C9', g: 'sales', page: 'leads' },   // Drop 13.1
@@ -133,13 +133,14 @@ var TILES = [
   { a: 'picks', any: ['purchase.pick_list.create', 'purchase.pick_list.edit'], mod: 'X1', g: 'stores', page: 'picks' },
   { a: 'labels', p: 'mdm.location.label', mod: 'X1', g: 'stores', page: 'labels' },
   { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'dash', dept: 'stores', test: function (u) { return u.can('purchase.stock_balance.report') || (typeof dtDashTile_ === 'function' && dtDashTile_('stores')(u)); } },   // Drop 25: opens the dashboard page (dept stores); Stock value and the 30-day chart open the old Stores dashboard
-  // Drop 25: department dashboards; a tile shows when the person has one allowed widget there; the page reads the tile's dept
+  // Drop 25: department dashboards; a tile shows when the person has one allowed widget there; the page reads the tile's dept.
+  // Drop 25.1: these tiles are not sent to the page: `me` turns them into dashDepts (the department opens on its dashboard); they stay here for Help and the parts
   { a: 'dash_sales', mod: 'C3', g: 'sales', page: 'dash', dept: 'sales', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('sales')(u); } },
   { a: 'dash_purchase', mod: 'C4', g: 'purchase', page: 'dash', dept: 'purchase', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('purchase')(u); } },
   { a: 'dash_accounts', mod: 'C1', g: 'accounts', page: 'dash', dept: 'accounts', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('accounts')(u); } },
   { a: 'dash_hr', mod: 'C7', g: 'hr', page: 'dash', dept: 'hr', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('hr')(u); } },
-  { a: 'dash_ops', g: 'stores', page: 'dash', dept: 'ops', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('ops')(u); } },
-  { a: 'dash_mgmt', g: 'reports', page: 'dash', dept: 'mgmt', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('mgmt')(u); } },
+  { a: 'dash_ops', g: 'ops', page: 'dash', dept: 'ops', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('ops')(u); } },
+  { a: 'dash_mgmt', g: 'mgmt', page: 'dash', dept: 'mgmt', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('mgmt')(u); } },
   { a: 'env_log', any: ['purchase.environment_reading.create', 'purchase.environment_reading.view'], mod: 'X1', g: 'stores', page: 'envLog', test: function (u) { return typeof dtEnvTile_ === 'function' && dtEnvTile_(u); } },
   { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || (typeof dtDxDecider_ === 'function' && dtDxDecider_(u)) || (typeof dtQuickWaiting_ === 'function' && dtQuickWaiting_(u) > 0); }, g: 'top', page: 'approvals' },   // Drop 23: a senior named on a spot or emergency purchase
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
@@ -188,18 +189,18 @@ var TILES = [
   { a: 'investments', p: 'fin.investment.view', g: 'accounts', page: 'investments' },   // Drop 11.3
   { a: 'borrowings', p: 'fin.borrowing.view', g: 'accounts', page: 'borrowings' },   // Drop 11.2
   { a: 'forex', mod: 'EXIM', test: function (u) { return typeof dtFxOn_ === 'function' && dtFxOn_(u) && u.can('fin.open_item.view') && (u.can('fin.receipt.view') || u.can('fin.payment.view')); }, g: 'accounts', page: 'forex' },   // Drop 11.4
-  { a: 'consol', test: function (u) { return u.can('fin.consol_entity.view') && Store.acrossCompanies(function () { return Store.all('mdm.company'); }).filter(function (c) { return !c.deleted_at; }).length > 1; }, g: 'accounts', page: 'consol' },   // Drop 11.5
-  { a: 'mis', p: 'rpt.monthly_fact.view', g: 'reports', page: 'mis' },   // Drop 12.1
+  { a: 'consol', test: function (u) { return u.can('fin.consol_entity.view') && Store.acrossCompanies(function () { return Store.all('mdm.company'); }).filter(function (c) { return !c.deleted_at; }).length > 1; }, g: 'mgmt', page: 'consol' },   // Drop 11.5
+  { a: 'mis', p: 'rpt.monthly_fact.view', g: 'mgmt', page: 'mis' },   // Drop 12.1
   { a: 'copy_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'copySystem', test: function (u) { return u.isDigiTrans; } },   // Drop 12.2
   { a: 'reset_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'resetSystem', test: function (u) { return u.isDigiTrans && typeof dtResetOn_ === 'function' && dtResetOn_(); } },   // Drop 12.3: only while ALLOW_RESET is on
   { a: 'tasks', p: 'wf.task.view', mod: 'X5', g: 'mywork', page: 'tasks' },   // Drop 13.2
   { a: 'messages', p: 'wf.message.view', mod: 'X8', g: 'mywork', page: 'messages' },
   { a: 'announcements', p: 'wf.announcement.view', mod: 'X8', g: 'mywork', page: 'announcements' },
-  { a: 'production', p: 'ops.work_order.view', mod: 'PRD', g: 'stores', page: 'production' },   // Drop 14.1
-  { a: 'mrp', p: 'ops.mrp.plan', mod: 'MRP', g: 'stores', page: 'mrp' },
+  { a: 'production', p: 'ops.work_order.view', mod: 'PRD', g: 'ops', page: 'production' },   // Drop 14.1
+  { a: 'mrp', p: 'ops.mrp.plan', mod: 'MRP', g: 'ops', page: 'mrp' },
   { a: 'serials', mod: 'SER', test: function (u) { return u.can('purchase.stock_lot.view') && typeof dtSerialTile_ === 'function' && dtSerialTile_(u); }, g: 'stores', page: 'serials' },   // Drop 14.3
-  { a: 'tickets', p: 'ops.ticket.view', mod: 'TKT', g: 'sales', page: 'tickets' },   // Drop 15.1
-  { a: 'service_jobs', p: 'ops.service_job.view', mod: 'SVC', g: 'sales', page: 'serviceJobs' },
+  { a: 'tickets', p: 'ops.ticket.view', mod: 'TKT', g: 'ops', page: 'tickets' },   // Drop 15.1
+  { a: 'service_jobs', p: 'ops.service_job.view', mod: 'SVC', g: 'ops', page: 'serviceJobs' },
   { a: 'timesheets', p: 'ops.timesheet.create', mod: 'TMS', g: 'mywork', page: 'timesheets' },   // Drop 15.3
   { a: 'contracts2', p: 'sales.contract.view', mod: 'X6', g: 'sales', page: 'contracts2' },   // Drop 16.1
   { a: 'pos', any: ['sales.pos_bill.create', 'sales.pos_session.approve'], mod: 'POS', g: 'sales', page: 'pos' },   // Drop 16.2
@@ -244,7 +245,7 @@ var TILES = [
   { a: 'quick_buy', p: 'purchase.quick_purchase.create', test: function (u) { return dtUserPartOn_(u, 'desk') ? u.can('purchase.quick_purchase.create') : u.can('purchase.quick_purchase.account'); }, g: 'mywork', page: 'quickBuy' },   // Drop 23: spot and emergency purchases; in the Accounts product only Accounts' step (task 9)
   { a: 'exp_claims', test: function (u) { return typeof dtEclTile_ === 'function' && dtEclTile_(u); }, g: 'mywork', page: 'expClaims' },   // Drop 10.2.1
   { a: 'group_balances', p: 'fin.ic_settlement.view', g: 'accounts', page: 'groupBalances', test: function (u) { return u.can('fin.ic_settlement.view') && Store.all('mdm.company').length > 1; } },
-  { a: 'group_report', p: 'mdm.group.view', g: 'reports', page: 'groupReport', test: function (u) { return u.can('mdm.group.view') && Store.all('mdm.company').length > 1; } }
+  { a: 'group_report', p: 'mdm.group.view', g: 'mgmt', page: 'groupReport', test: function (u) { return u.can('mdm.group.view') && Store.all('mdm.company').length > 1; } }
 ];
 
 /**
@@ -653,12 +654,13 @@ function uiBundleFor_(lang, have) {
 // ---------------------------------------------------------------- actions
 function apiMe_(p, user) {
   var emp = typeof dtEmpOf_ === 'function' ? dtEmpOf_(user) : null;
-  var tiles = dtMyTiles_(user, emp).map(function (t) { var o = { a: t.a, page: t.page, g: t.g || '' }; if (t.dept) o.dept = t.dept; return o; });   // Drop 25: a dashboard tile carries its department
-  var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
+  var mineT = dtMyTiles_(user, emp), dashDepts = [];
+  mineT.forEach(function (t) { if (t.dept && dashDepts.indexOf(t.dept) < 0) dashDepts.push(t.dept); });   // Drop 25.1: a department with a dashboard opens on it; its tile is not sent
+  var tiles = mineT.filter(function (t) { return !t.dept; }).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
-    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, partsOff: user.partsOff || {}, directBill: dtDirectBillOn_(user) && dtDirectBillMay_(user), product: String(Config.setting(user.companyId, 'product.code', '') || 'full'), layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
+    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, partsOff: user.partsOff || {}, directBill: dtDirectBillOn_(user) && dtDirectBillMay_(user), product: String(Config.setting(user.companyId, 'product.code', '') || 'full'), layout: 'grouped', dashDepts: dashDepts, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
     stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), creditGroups: user.modules.X10 !== false && user.can('mdm.customer.view') && user.can('mdm.customer.credit.edit'), kinds: user.can('mdm.business_category.create') || user.can('mdm.business_category.edit'),   // Drop 17.8: Parties › Shared credit limits
    
     hist: typeof dtHistTablesFor_ === 'function' ? dtHistTablesFor_(user) : {},   // Drop 24: the record screens whose History button shows
