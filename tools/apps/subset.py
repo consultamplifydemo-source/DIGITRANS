@@ -3,7 +3,7 @@
 Run in apps/<code>/tools/dictionary:   python subset.py <version> [source/dd-3.04.json]
 
 Reads source/dd-<ver>.json (the full dictionary, as tests/sim/dictionary.json), source/app.json
-({code, name, modules, text_drop, text_keep, extra_perms}), source/extract.json ({tables: [{table, keep: [columns]}]}) and,
+({code, name, modules, text_drop, text_keep, extra_perms, keep_perms}), source/extract.json ({tables: [{table, keep: [columns]}]}) and,
 when there, source/captions.json (the app's own captions [{key, en, hi, ml}], keys of the group app. only, added to ui_text).
 Writes src/Dictionary.gs (packed as the full system's export_gs.py writes it, plus DT_LEFT_OUT, the full dictionary's
 tables that are not kept) and tests/sim/dictionary.json. Names are never changed: every table, column, permission,
@@ -21,6 +21,7 @@ MODULES = app['modules']
 TEXT_DROP = set(app.get('text_drop', []))
 TEXT_KEEP = set(app.get('text_keep', []))   # captions kept though their group is dropped (a kept screen names them)
 EXTRA_PERMS = set(app.get('extra_perms', []))
+KEEP_PERMS = set(app.get('keep_perms', []))   # exact permission codes kept as they are though their table or module is left out (Sales: an agent is a vendor)
 keep_cols = {t['table']: set(t['keep']) for t in extract['tables']}
 
 
@@ -64,7 +65,10 @@ out['profile_module'] = back(h, pm)
 
 h, p = rows('permission')
 p = [r for r in p if ('.'.join(str(r['code']).split('.')[:2]) in keep_cols or '.'.join(str(r['code']).split('.')[:2]) in EXTRA_PERMS)
-     and (not r['module'] or r['module'] in MODULES)]
+     and (not r['module'] or r['module'] in MODULES) or r['code'] in KEEP_PERMS]
+missing = KEEP_PERMS - {r['code'] for r in rows('permission')[1]}
+if missing:
+    sys.exit('keep_perms not in the source dictionary: ' + ','.join(sorted(missing)))
 perm_codes = {r['code'] for r in p}
 out['permission'] = back(h, p)
 
