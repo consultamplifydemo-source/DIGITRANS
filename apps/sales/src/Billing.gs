@@ -1,24 +1,12 @@
 /**
- * Drops 15.3 project billing and timesheets (modules PRJ, TMS) and 16.1 contracts and recurring billing (modules X6, SUB).
- * - A project (wf.project) may have a billing agreement (ops.project_deal): the customer, a service item, a fixed price in milestones
- *   (ops.milestone) or by the hour (ops.project_rate per person). Reached milestones and approved hours become draft orders (pbill.order).
- * - Timesheets (ops.timesheet): each person's hours a day on a project; sent, then approved by the project's lead or a holder of
- *   ops.timesheet.approve, never one's own. At most 24 hours a day.
+ * Drop 16.1 contracts and recurring billing (modules X6, SUB). Sales app: project billing and timesheets (Drop 15.3, PRJ and TMS) are in
+ * the Operations app.
  * - Contracts (sales.contract, contract_line): an agreement with any party, its files and dates; active after someone else approves it. A customer
  *   contract with lines is billed every month, quarter, half year or year: a draft order is made on the day (nightly dtContractNightly_, or
  *   Make it now), priced as agreed. Renewal adds the same length and may raise the prices. Nothing is billed by itself: orders are confirmed and
  *   billed as any order.
  */
 var BILLING_ACTIONS = {
-  'pbill.get': { any: ['ops.project_deal.view', 'ops.project_deal.create'], fn: function (p, u) { return apiPbGet_(p, u); } },
-  'pbill.save': { any: ['ops.project_deal.create', 'ops.project_deal.edit'], fn: function (p, u) { return apiPbSave_(p, u); } },
-  'pbill.reach': { any: ['ops.project_deal.create', 'ops.project_deal.edit'], fn: function (p, u) { return apiPbReach_(p, u); } },
-  'pbill.order': { p: 'sales.sales_order.create', fn: function (p, u) { return apiPbOrder_(p, u); } },
-  'time.week': { p: 'ops.timesheet.create', fn: function (p, u) { return apiTimeWeek_(p, u); } },
-  'time.save': { p: 'ops.timesheet.create', fn: function (p, u) { return apiTimeSave_(p, u); } },
-  'time.send': { p: 'ops.timesheet.create', fn: function (p, u) { return apiTimeSend_(p, u); } },
-  'time.waiting': { p: 'ops.timesheet.create', fn: function (p, u) { return apiTimeWaiting_(p, u); } },
-  'time.decide': { p: 'ops.timesheet.create', fn: function (p, u) { return apiTimeDecide_(p, u); } },
   'contract.home': { p: 'sales.contract.view', fn: function (p, u) { return apiCtHome_(p, u); } },
   'contract.get': { p: 'sales.contract.view', fn: function (p, u) { return apiCtGet_(p, u); } },
   'contract.save': { any: ['sales.contract.create', 'sales.contract.edit'], fn: function (p, u) { return apiCtSave_(p, u); } },
@@ -28,93 +16,7 @@ var BILLING_ACTIONS = {
   'contract.end': { any: ['sales.contract.create', 'sales.contract.approve'], fn: function (p, u) { return apiCtEnd_(p, u); } },
   'contract.file': { p: 'sales.contract.view', fn: function (p, u) { return apiCtFile_(p, u); } }
 };
-function dtServiceItems_(user) { return Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active' && i.kind === 'service' && dtBool_(i.is_sold) && !Tax.forItem(i, dtDay_()).error; }).map(function (i) { return { id: i.id, name: i.name, uom: i.sales_uom || i.base_uom, rate: dtPriceFor_(user, null, i.id, 1) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
 function dtSellItems_(user) { return Store.find('mdm.item', function (i) { return i.company_id === user.companyId && i.status === 'active' && dtBool_(i.is_sold) && !Tax.forItem(i, dtDay_()).error; }).map(function (i) { return { id: i.id, name: i.name, uom: i.sales_uom || i.base_uom, rate: dtPriceFor_(user, null, i.id, 1) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
-function dtCustList_(user) { return Store.find('mdm.customer', function (c) { return c.company_id === user.companyId && c.status === 'active'; }).map(function (c) { return { id: c.party_id, name: dtParty_(c.party_id).name }; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }); }
-
-/* ---------------------------------------------------------------- project billing */
-function dtPbProject_(id, user) { var sc = dtTkScope_(user), x = sc.projects[id]; if (!x || !(sc.all || dtPjIn_(x, user) || user.can('ops.project_deal.edit'))) throw new DtError('not_found', 'Not found'); return x; }
-function dtPbDeal_(projectId) { return Store.find('ops.project_deal', function (d) { return d.project_id === projectId; })[0] || null; }
-function apiPbGet_(p, user) {
-  var x = dtPbProject_(p.projectId, user), d = dtPbDeal_(x.id), names = dtNames_(), can = user.can('ops.project_deal.create') || user.can('ops.project_deal.edit'), ord = user.can('sales.sales_order.create'), rates = {}; if (d) Store.find('ops.project_rate', function (r) { return r.project_deal_id === d.id; }).forEach(function (r) { rates[r.user_id] = dtNum_(r.rate); });
-  var hours = Store.find('ops.timesheet', function (t) { return t.project_id === x.id; }), by = {}; hours.forEach(function (t) { var o = by[t.user_id] = by[t.user_id] || { id: t.user_id, name: names[t.user_id] || '', sent: 0, ok: 0, open: 0, billed: 0, rate: rates[t.user_id] || (d ? dtNum_(d.default_rate) : 0) }; var h = dtNum_(t.hours); if (t.status === 'sent') o.sent += h; if (t.status === 'approved') { o.ok += h; if (dtBool_(t.billable)) { if (t.sales_order_id) o.billed += h; else o.open += h; } } });
-  var people = Object.keys(by).map(function (k) { var o = by[k]; ['sent', 'ok', 'open', 'billed'].forEach(function (z) { o[z] = dtR4_(o[z]); }); o.value = Ledger.r2(o.open * o.rate); return o; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-  var ms = d ? Store.find('ops.milestone', function (m) { return m.project_deal_id === d.id; }).sort(function (a, b) { return a.line_no - b.line_no; }) : [], ordNo = function (id) { var o = id ? Store.get('sales.sales_order', id) : null; return o ? o.so_no : ''; };
-  return { project: { id: x.id, name: x.name, status: x.status }, customers: can ? dtCustList_(user) : [], items: can ? dtServiceItems_(user) : [], members: dtWkJson_(x.member_ids).concat([x.lead_user_id]).map(function (m) { return { id: m, name: names[m] || '', rate: rates[m] === undefined ? '' : rates[m] }; }), can: { edit: can, order: ord }, today: dtYmd_(dtDay_()),
-    deal: d ? { id: d.id, version: d.version, partyId: d.party_id, customer: dtParty_(d.party_id).name, itemId: d.item_id, item: (Store.get('mdm.item', d.item_id) || {}).name, kind: d.kind, value: dtNum_(d.value), defaultRate: dtNum_(d.default_rate), poNo: d.customer_po || '' } : null, people: people,
-    milestones: ms.map(function (m) { return { id: m.id, version: m.version, name: m.name, amount: dtNum_(m.amount), due: m.due_on ? dtYmd_(m.due_on) : '', status: m.status, reachedOn: m.reached_on ? dtYmd_(m.reached_on) : '', orderId: m.sales_order_id || '', orderNo: ordNo(m.sales_order_id) }; }),
-    sum: { planned: Ledger.r2(ms.reduce(function (s, m) { return s + dtNum_(m.amount); }, 0)), reached: Ledger.r2(ms.filter(function (m) { return m.status !== 'planned'; }).reduce(function (s, m) { return s + dtNum_(m.amount); }, 0)), ordered: Ledger.r2(ms.filter(function (m) { return m.sales_order_id; }).reduce(function (s, m) { return s + dtNum_(m.amount); }, 0)), toBill: Ledger.r2(people.reduce(function (s, o) { return s + o.value; }, 0)) } };
-}
-/** pbill.save {projectId, version, partyId, itemId, kind: fixed | hourly, value, defaultRate, poNo, milestones: [{id, name, amount, due}], rates: {userId: rate}}. */
-function apiPbSave_(p, user) {
-  var x = dtPbProject_(p.projectId, user), d = dtPbDeal_(x.id), errs = [], it = Store.get('mdm.item', p.itemId), list = (p.milestones || []).filter(function (m) { return String(m.name || '').trim() || dtPrNo_(m.amount); }), old = {}, value = Ledger.r2(dtPrNo_(p.value));
-  if (!dtCustomerByParty_(p.partyId)) errs.push({ field: 'partyId', message: 'Pick a customer' }); if (!it || it.company_id !== user.companyId || it.kind !== 'service') errs.push({ field: 'itemId', message: 'Pick a service item' });
-  if (['fixed', 'hourly'].indexOf(p.kind) < 0) errs.push({ field: 'kind', message: 'msg.required' });
-  if (p.kind === 'fixed' && !(value > 0)) errs.push({ field: 'value', message: 'Enter an amount' }); if (p.kind === 'hourly' && !(dtPrNo_(p.defaultRate) > 0)) errs.push({ field: 'defaultRate', message: 'Enter an amount' });
-  if (d) Store.find('ops.milestone', function (m) { return m.project_deal_id === d.id; }).forEach(function (m) { old[m.id] = m; });
-  if (p.kind === 'fixed') { list.forEach(function (m, i) { var due = m.due ? dtDateIn_(m.due) : ''; if (!String(m.name || '').trim()) errs.push({ field: 'm' + i, message: 'msg.required' }); if (!(dtPrNo_(m.amount) > 0)) errs.push({ field: 'm' + i, message: 'Enter an amount' }); if (due === 'bad') errs.push({ field: 'm' + i, message: 'Pick a date' }); var o = old[m.id]; if (o && o.status !== 'planned' && Math.abs(dtNum_(o.amount) - dtPrNo_(m.amount)) > 0.004) errs.push({ field: 'm' + i, message: 'This milestone is already reached' }); }); var sum = Ledger.r2(list.reduce(function (s, m) { return s + dtPrNo_(m.amount); }, 0)); if (list.length && value > 0 && Math.abs(sum - value) > 0.004) errs.push({ field: 'milestones', message: 'The milestones add up to ' + sum.toFixed(2) + ', not ' + value.toFixed(2) }); Object.keys(old).forEach(function (k) { if (old[k].status !== 'planned' && !list.some(function (m) { return m.id === k; })) errs.push({ field: 'milestones', message: old[k].name + ' is already reached: it stays' }); }); }
-  if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  Tx.run('project_deal', user, function (tx) {
-    var ch = { project_id: x.id, party_id: p.partyId, item_id: it.id, kind: p.kind, value: p.kind === 'fixed' ? value : '', default_rate: p.kind === 'hourly' ? Ledger.r2(dtPrNo_(p.defaultRate)) : '', customer_po: String(p.poNo || '').trim() }, id;
-    if (d) { tx.update('ops.project_deal', d.id, ch, p.version); id = d.id; } else id = tx.insert('ops.project_deal', ch).id;
-    Object.keys(old).forEach(function (k) { if (!list.some(function (m) { return m.id === k; }) && p.kind === 'fixed') tx.update('ops.milestone', k, { deleted_at: new Date() }); });
-    if (p.kind === 'fixed') list.forEach(function (m, i) { var row = { line_no: i + 1, name: String(m.name).trim(), amount: Ledger.r2(dtPrNo_(m.amount)), due_on: m.due ? dtDateIn_(m.due) : '' }; if (old[m.id]) tx.update('ops.milestone', m.id, row); else tx.insert('ops.milestone', Object.assign(row, { project_deal_id: id, status: 'planned', reached_on: '', sales_order_id: '' })); });
-    var rt = {}; Store.find('ops.project_rate', function (r) { return r.project_deal_id === id; }).forEach(function (r) { rt[r.user_id] = r; });
-    Object.keys(p.rates || {}).forEach(function (u) { var v = p.rates[u] === '' || p.rates[u] === null ? null : Ledger.r2(dtPrNo_(p.rates[u])); if (rt[u]) { if (v === null) tx.update('ops.project_rate', rt[u].id, { deleted_at: new Date() }); else tx.update('ops.project_rate', rt[u].id, { rate: v }); } else if (v) tx.insert('ops.project_rate', { project_deal_id: id, user_id: u, rate: v }); });
-  });
-  return apiPbGet_({ projectId: x.id }, user);
-}
-function apiPbReach_(p, user) {
-  var m = Store.get('ops.milestone', p.id), d = m ? Store.get('ops.project_deal', m.project_deal_id) : null; if (!d) throw new DtError('not_found', 'Not found'); dtPbProject_(d.project_id, user); if (p.back ? m.status !== 'reached' || m.sales_order_id : m.status !== 'planned') throw new DtError('invalid', 'This milestone is already ' + m.status);
-  Tx.run('milestone', user, function (tx) { tx.update('ops.milestone', m.id, p.back ? { status: 'planned', reached_on: '' } : { status: 'reached', reached_on: dtDay_() }, p.version); if (!p.back) dtUsersWith_(user, 'sales.sales_order.create').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Milestone to bill: ' + m.name + ' · ₹' + dtNum_(m.amount), 'tasks'); }); });
-  return apiPbGet_({ projectId: d.project_id }, user);
-}
-/** pbill.order {projectId, milestoneId}: the order of one reached milestone; without one, of all approved hours not billed yet (one line a rate). */
-function apiPbOrder_(p, user) {
-  var x = dtPbProject_(p.projectId, user), d = dtPbDeal_(x.id), cu = d ? dtCustomerByParty_(d.party_id) : null, lines = [], m = null, hrs = [], it; if (!d || !cu) throw new DtError('invalid', 'Enter the billing agreement first'); it = Store.get('mdm.item', d.item_id);
-  if (p.milestoneId) { m = Store.get('ops.milestone', p.milestoneId); if (!m || m.project_deal_id !== d.id) throw new DtError('not_found', 'Not found'); if (m.status !== 'reached' || m.sales_order_id) throw new DtError('invalid', 'This milestone is not waiting to be billed'); lines = [{ item_id: it.id, qty: 1, uom: it.sales_uom || it.base_uom, amount: dtNum_(m.amount) }]; }
-  else {
-    if (d.kind !== 'hourly') throw new DtError('invalid', 'This project is billed by milestones'); var rates = {}; Store.find('ops.project_rate', function (r) { return r.project_deal_id === d.id; }).forEach(function (r) { rates[r.user_id] = dtNum_(r.rate); });
-    hrs = Store.find('ops.timesheet', function (t) { return t.project_id === x.id && t.status === 'approved' && dtBool_(t.billable) && !t.sales_order_id; }); var by = {}; hrs.forEach(function (t) { var r = rates[t.user_id] || dtNum_(d.default_rate); by[r] = (by[r] || 0) + dtNum_(t.hours); }); lines = Object.keys(by).map(function (r) { return { item_id: it.id, qty: dtR4_(by[r]), uom: it.sales_uom || it.base_uom, price: Number(r) }; }); if (!lines.length) throw new DtError('invalid', 'No approved hours to bill');
-    if (!dtWholeOk_(it.sales_uom || it.base_uom, 0.5) && lines.some(function (l) { return Math.abs(l.qty - Math.round(l.qty)) > 1e-9; })) throw new DtError('invalid', it.name + ' is counted in whole numbers: use an item in hours');
-  }
-  var r = apiOrderSave_({ customerId: cu.id, customer_po_no: d.customer_po || x.name, lines: lines, _agreed: true }, user);
-  Tx.run('project_order', user, function (tx) { if (m) tx.update('ops.milestone', m.id, { sales_order_id: r.order.id, status: 'ordered' }); hrs.forEach(function (t) { tx.update('ops.timesheet', t.id, { sales_order_id: r.order.id }); }); });
-  return { orderId: r.order.id, orderNo: r.order.no };
-}
-
-/* ---------------------------------------------------------------- timesheets */
-function dtTimeMonday_(v) { var d = v ? dtDateIn_(v) : dtDay_(); if (!d || d === 'bad') d = dtDay_(); return dtAddDays_(d, -((d.getDay() + 6) % 7)); }
-function dtTimeLead_(t, user) { var x = Store.get('wf.project', t.project_id); return !!x && t.user_id !== user.id && (x.lead_user_id === user.id || user.can('ops.timesheet.approve')); }
-function apiTimeWeek_(p, user) {
-  var mon = dtTimeMonday_(p.from), sun = dtAddDays_(mon, 6), sc = dtTkScope_(user), mine = Store.find('ops.timesheet', function (t) { var d = dtDay_(t.work_date); return t.user_id === user.id && t.company_id === user.companyId && d >= mon && d <= sun; }), days = [];
-  for (var i = 0; i < 7; i++) { var dd = dtYmd_(dtAddDays_(mon, i)), rows = mine.filter(function (t) { return dtYmd_(dtDay_(t.work_date)) === dd; }); days.push({ date: dd, total: dtR4_(rows.reduce(function (s, t) { return s + (t.status === 'rejected' ? 0 : dtNum_(t.hours)); }, 0)), rows: rows.map(function (t) { return { id: t.id, version: t.version, projectId: t.project_id, project: (sc.projects[t.project_id] || {}).name || '', hours: dtNum_(t.hours), note: t.note || '', billable: dtBool_(t.billable), status: t.status, why: t.reject_note || '' }; }) }); }
-  return { from: dtYmd_(mon), days: days, today: dtYmd_(dtDay_()), total: dtR4_(days.reduce(function (s, d) { return s + d.total; }, 0)), drafts: mine.filter(function (t) { return t.status === 'draft' || t.status === 'rejected'; }).length, projects: Object.keys(sc.projects).map(function (k) { return sc.projects[k]; }).filter(function (x) { return x.status === 'active' && dtPjIn_(x, user); }).map(function (x) { return { id: x.id, name: x.name }; }), waiting: dtTimeWaiting_(user).length };
-}
-/** time.save {id, version, date, projectId, hours, note, billable, drop}. */
-function apiTimeSave_(p, user) {
-  var t = p.id ? Store.get('ops.timesheet', p.id) : null, errs = [], d = dtDateIn_(p.date), h = dtPrNo_(p.hours), sc = dtTkScope_(user); if (p.id && (!t || t.user_id !== user.id)) throw new DtError('not_found', 'Not found'); if (t && ['draft', 'rejected'].indexOf(t.status) < 0) throw new DtError('invalid', 'These hours were already sent');
-  if (p.drop) { Tx.run('time_drop', user, function (tx) { tx.update('ops.timesheet', t.id, { deleted_at: new Date() }, p.version); }); return apiTimeWeek_({ from: dtYmd_(dtDay_(t.work_date)) }, user); }
-  if (!d || d === 'bad' || d > dtDay_()) errs.push({ field: 'date', message: 'A day up to today' }); else if (d < dtAddDays_(dtDay_(), -31)) errs.push({ field: 'date', message: 'At most 31 days back' });
-  if (!sc.projects[p.projectId] || sc.projects[p.projectId].status !== 'active' || !dtPjIn_(sc.projects[p.projectId], user)) errs.push({ field: 'projectId', message: 'Pick a project' }); if (!(h > 0) || h > 24) errs.push({ field: 'hours', message: 'Enter the hours, up to 24' });
-  if (!errs.length) { var other = Store.find('ops.timesheet', function (z) { return z.user_id === user.id && z.id !== (t && t.id) && z.status !== 'rejected' && dtYmd_(dtDay_(z.work_date)) === dtYmd_(d); }).reduce(function (s, z) { return s + dtNum_(z.hours); }, 0); if (other + h > 24) errs.push({ field: 'hours', message: 'More than 24 hours on this day' }); }
-  if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  Tx.run('time_save', user, function (tx) { var ch = { work_date: d, project_id: p.projectId, hours: dtR4_(h), note: String(p.note || '').trim(), billable: p.billable !== false, status: 'draft', reject_note: '' }; if (t) tx.update('ops.timesheet', t.id, ch, p.version); else tx.insert('ops.timesheet', Object.assign(ch, { user_id: user.id, sales_order_id: '' })); });
-  return apiTimeWeek_({ from: dtYmd_(d) }, user);
-}
-function apiTimeSend_(p, user) {
-  var mon = dtTimeMonday_(p.from), sun = dtAddDays_(mon, 6), list = Store.find('ops.timesheet', function (t) { var d = dtDay_(t.work_date); return t.user_id === user.id && t.company_id === user.companyId && d >= mon && d <= sun && t.status === 'draft'; }); if (!list.length) throw new DtError('invalid', 'Nothing to send');
-  Tx.run('time_send', user, function (tx) { var told = {}; list.forEach(function (t) { tx.update('ops.timesheet', t.id, { status: 'sent' }); var x = Store.get('wf.project', t.project_id) || {}; if (x.lead_user_id && x.lead_user_id !== user.id && !told[x.lead_user_id]) { told[x.lead_user_id] = true; dtNotify_(tx, x.lead_user_id, 'Hours to approve: ' + user.name, 'timesheets'); } else if (x.lead_user_id === user.id && !told.up) { told.up = true; dtUsersWith_(user, 'ops.timesheet.approve').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Hours to approve: ' + user.name, 'timesheets'); }); } }); });
-  return apiTimeWeek_({ from: dtYmd_(mon) }, user);
-}
-function dtTimeWaiting_(user) { return Store.find('ops.timesheet', function (t) { return t.company_id === user.companyId && t.status === 'sent' && dtTimeLead_(t, user); }); }
-function apiTimeWaiting_(p, user) { var names = dtNames_(); return { rows: dtTimeWaiting_(user).map(function (t) { return { id: t.id, version: t.version, who: names[t.user_id] || '', date: dtYmd_(dtDay_(t.work_date)), project: (Store.get('wf.project', t.project_id) || {}).name || '', hours: dtNum_(t.hours), note: t.note || '', billable: dtBool_(t.billable) }; }).sort(function (a, b) { return a.who === b.who ? (a.date < b.date ? -1 : 1) : a.who < b.who ? -1 : 1; }) }; }
-/** time.decide {ids, approve, note}. */
-function apiTimeDecide_(p, user) {
-  var list = (p.ids || []).map(function (i) { return Store.get('ops.timesheet', i); }).filter(function (t) { return t && t.company_id === user.companyId && t.status === 'sent' && dtTimeLead_(t, user); }), note = String(p.note || '').trim(); if (!list.length) throw new DtError('invalid', 'Pick at least one'); if (!p.approve && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]);
-  Tx.run('time_decide', user, function (tx) { var told = {}; list.forEach(function (t) { tx.update('ops.timesheet', t.id, { status: p.approve ? 'approved' : 'rejected', decided_by: user.id, reject_note: p.approve ? '' : note }); if (!p.approve && !told[t.user_id]) { told[t.user_id] = true; dtNotify_(tx, t.user_id, 'Hours sent back: ' + note, 'timesheets'); } }); });
-  return apiTimeWaiting_({}, user);
-}
 
 /* ---------------------------------------------------------------- contracts and recurring billing */
 var CT_KINDS_ = ['service_contract', 'subscription', 'rental', 'supply', 'lease', 'other_contract'], CT_EVERY_ = { monthly_bill: 1, quarterly_bill: 3, half_yearly_bill: 6, yearly_bill: 12 };

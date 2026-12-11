@@ -7,15 +7,9 @@
  * Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY} 2026, {YY} 26, {MM} 11; a run of # is the running number
  * with that many digits. Numbers restart with each financial year's series. Runs inside the lock (Tx.run).
  */
-var NUMBER_TARGETS = { contract: ['sales.contract', 'contract_no'], ticket: ['ops.ticket', 'ticket_no'], service_job: ['ops.service_job', 'job_no'], work_order: ['ops.work_order', 'wo_no'], lead: ['sales.lead', 'lead_no'], quotation: ['sales.quotation', 'quote_no'], sales_order: ['sales.sales_order', 'so_no'], delivery: ['sales.delivery', 'delivery_no'], sales_invoice: ['sales.invoice', 'invoice_no'],
-  receipt: ['fin.receipt', 'receipt_no'], journal: ['fin.journal_entry', 'voucher_no'],
-  purchase_request: ['purchase.purchase_request', 'pr_no'], purchase_order: ['purchase.purchase_order', 'po_no'], goods_receipt: ['purchase.goods_receipt', 'grn_no'],
-  supplier_bill: ['purchase.supplier_bill', 'bill_no'], payment: ['fin.payment', 'payment_no'],
-  gate_entry: ['purchase.gate_entry', 'entry_no'], return_note: ['purchase.return_note', 'return_no'], quality_claim: ['purchase.quality_claim', 'claim_no'],
-  debit_note: ['purchase.debit_note', 'debit_no'], credit_note: ['sales.credit_note', 'credit_no'], landed_cost: ['purchase.landed_cost', 'lc_no'], job_work_challan: ['purchase.job_work_challan', 'challan_no'],
-  rfq: ['purchase.rfq', 'rfq_no'], vendor_contract: ['purchase.vendor_contract', 'contract_no'],
-  refund_voucher: ['fin.refund_voucher', 'refund_no'], freight_payment: ['purchase.freight_payment', 'freight_no'],
-  stock_transfer: ['purchase.stock_transfer', 'transfer_no'], inventory_adjustment: ['purchase.inventory_adjustment', 'adj_no'], batch_recall: ['purchase.batch_recall', 'recall_no'] };
+var NUMBER_TARGETS = { contract: ['sales.contract', 'contract_no'], lead: ['sales.lead', 'lead_no'], quotation: ['sales.quotation', 'quote_no'], sales_order: ['sales.sales_order', 'so_no'], delivery: ['sales.delivery', 'delivery_no'], sales_invoice: ['sales.invoice', 'invoice_no'],
+  receipt: ['fin.receipt', 'receipt_no'], journal: ['fin.journal_entry', 'voucher_no'], payment: ['fin.payment', 'payment_no'],
+  credit_note: ['sales.credit_note', 'credit_no'], refund_voucher: ['fin.refund_voucher', 'refund_no'], inventory_adjustment: ['purchase.inventory_adjustment', 'adj_no'] };   // sales: the documents of this app
 var Numbers = {
   format: function (pattern, n, ctx) {
     var fy = String(ctx.fy || ''), y = ctx.date ? new Date(ctx.date) : new Date();
@@ -364,7 +358,6 @@ var Stock = {
           return Stock._join(Stock._move(tx, user, parts.map(function (x) { return Object.assign({}, m, { location_id: x.loc, qty_out: x.q, exact: true, noLots: true }); })), m);
         }
       }
-      if (typeof dtPcFreezeCheck_ === 'function') dtPcFreezeCheck_(user, m);   // Drop 9.4: places being counted with a freeze
       var avg = b.on_hand > 0 ? b.value / b.on_hand : Number(m.unit_cost || 0);
       var unit = qin ? Number(m.unit_cost || 0) : avg;
       if (qout && b.on_hand - qout < -0.00001 && !(loc && dtBool_(loc.allow_negative))) throw new DtError('stock', 'msg.not_enough_stock', [{ field: 'qty', code: 'stock', message: 'Stock is not enough: ' + Ledger.r2(b.on_hand) + ' left', n: b.on_hand }]);

@@ -93,10 +93,9 @@ function dtPartyLookups_(user) {
     vendorCategories: col('mdm.vendor', 'vendor_category'), vendorStatus: col('mdm.vendor', 'status'), labels: col('mdm.party_contact_point', 'label'), purposes: col('mdm.party_contact', 'purpose'),
     terms: Store.find('mdm.payment_term', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
     creditGroups: Config.has('mdm.credit_group') ? Store.find('mdm.credit_group', function (g) { return g.company_id === user.companyId && g.status !== 'inactive'; }).map(function (g) { return { id: g.id, name: g.name, limit: dtNum_(g.credit_limit) }; }) : [],   // Drop 17.8
-    tdsCodes: dtTdsCodes_(user), tdsOn: Config.setting(user.companyId, 'tds.enabled', 'no') === 'yes', expOn: mods.EXP !== false && mods.X1 !== false,
+    tdsCodes: dtTdsCodes_(user), tdsOn: Config.setting(user.companyId, 'tds.enabled', 'no') === 'yes', expOn: false,   // sales: no expiry (EXP is in the Purchase & Stores app)
     priceLists: Store.find('mdm.price_list', function (t) { return t.company_id === user.companyId; }).map(function (t) { return { id: t.id, name: t.name }; }),
     agents: user.modules && user.modules.COM === false ? [] : Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && ['blacklisted', 'suspended', 'inactive', 'blocked'].indexOf(v.status) < 0; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }).filter(function (x) { return x.name; }).sort(function (a, b) { return a.name.localeCompare(b.name); }),   // Drop 19.71
-    salespeople: Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status === 'active'; }).map(function (e) { return { id: e.id, name: e.display_name }; }),
     can: {
       customer: mods.C3 !== false && (user.can('mdm.customer.create') || user.can('mdm.customer.edit')),
       vendor: mods.C4 !== false && (user.can('mdm.vendor.create') || user.can('mdm.vendor.edit')),
@@ -138,8 +137,8 @@ function apiPartyGet_(p, user) {
         mobile: mine(points.filter(function (x) { return x.party_contact_id === k.id && x.channel !== 'email'; })[0] || {}),
         email: mine(points.filter(function (x) { return x.party_contact_id === k.id && x.channel === 'email'; })[0] || {}) };
     }),
-    customer: c ? { id: c.id, version: c.version, segment: c.segment, salesperson_employee_id: c.salesperson_employee_id, agent_party_id: c.agent_party_id || '', price_list_id: c.price_list_id, status: c.status,
-      credit_limit: c.credit_limit, credit_group_id: c.credit_group_id || '', payment_term_id: c.payment_term_id, credit_status: c.credit_status, min_shelf_life_pct: c.min_shelf_life_pct === undefined || c.min_shelf_life_pct === null ? '' : c.min_shelf_life_pct } : null,
+    customer: c ? { id: c.id, version: c.version, segment: c.segment, agent_party_id: c.agent_party_id || '', price_list_id: c.price_list_id, status: c.status,
+      credit_limit: c.credit_limit, credit_group_id: c.credit_group_id || '', payment_term_id: c.payment_term_id, credit_status: c.credit_status } : null,
     vendor: v ? { id: v.id, version: v.version, vendor_category: v.vendor_category, status: v.status, payment_term_id: v.payment_term_id, tds_section: v.tds_section, tds_tax_code_id: v.tds_tax_code_id || '',
       tds_lower_rate: v.tds_lower_rate === '' || v.tds_lower_rate == null ? '' : dtNum_(v.tds_lower_rate), tds_lower_cert_no: v.tds_lower_cert_no || '', tds_lower_valid_to: v.tds_lower_valid_to || '' } : null
   };
@@ -423,12 +422,10 @@ function apiPartySave_(p, user) {
     if (contactsOnly) { res.id = before.id; return; }
     // customer role
     if (wantC && (oldC || p.isCustomer)) {
-      var cc = { segment: c.segment || (oldC && oldC.segment) || (india ? 'retailer' : 'overseas_buyer'), salesperson_employee_id: c.salesperson_employee_id || '', price_list_id: c.price_list_id || '', status: L.customerStatus.indexOf(c.status) >= 0 ? c.status : 'active' };
+      var cc = { segment: c.segment || (oldC && oldC.segment) || (india ? 'retailer' : 'overseas_buyer'), price_list_id: c.price_list_id || '', status: L.customerStatus.indexOf(c.status) >= 0 ? c.status : 'active' };
       // Drop 19.71: the outside agent who brought the customer (a vendor, not the party itself); kept as it is unless sent
       if (c.agent_party_id !== undefined) { var ag = String(c.agent_party_id || ''); if (ag && (!dtVendorByParty_(ag) || (party && ag === party.id))) throw new DtError('invalid', 'invalid', [{ field: 'agent_party_id', message: 'Pick an agent set up as a vendor' }]); cc.agent_party_id = ag; }
       else if (oldC) cc.agent_party_id = oldC.agent_party_id || '';
-      // Drop 9.2: the least shelf life left a delivery to this customer may have (%); kept as it is unless sent
-      if (c.min_shelf_life_pct !== undefined) { var ml = c.min_shelf_life_pct === '' || c.min_shelf_life_pct == null ? '' : Number(c.min_shelf_life_pct); if (ml !== '' && !(ml >= 0 && ml <= 100)) throw new DtError('invalid', 'invalid', [{ field: 'min_shelf_life_pct', message: 'Enter a % from 0 to 100' }]); cc.min_shelf_life_pct = ml; }
       if (L.can.credit) { cc.credit_limit = Number(c.credit_limit || 0); cc.credit_status = L.creditStatus.indexOf(c.credit_status) >= 0 ? c.credit_status : 'open'; if (c.payment_term_id) cc.payment_term_id = c.payment_term_id; if (c.credit_group_id !== undefined) cc.credit_group_id = dtCreditGroupIn_(user, c.credit_group_id); }
       if (oldC) { if (user.can('mdm.customer.edit') || L.can.credit) tx.update('mdm.customer', oldC.id, cc, c.version); res.customerId = oldC.id; }
       else {
@@ -541,7 +538,7 @@ function dtItemLookups_(user) {
     taxes: dtGstCodes_(user, true),
     hsn: Store.all('mdm.hsn_sac').map(function (h) { return { code: h.code, taxCodeId: h.tax_code_id, verified: h.rate_status === 'verified', description: h.description }; }),
     locations: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); }).map(function (l) { return { id: l.id, name: l.name }; }),
-    stockOn: user.modules.X1 !== false, expOn: user.modules.EXP !== false, warOn: user.modules.WAR !== false, serOn: user.modules.SER !== false && user.modules.X1 !== false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
+    stockOn: user.modules.X1 !== false, expOn: false, warOn: false, serOn: user.modules.SER !== false && user.modules.X1 !== false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
     canPrice: user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'), canEdit: user.can('mdm.item.edit')
   };
 }
@@ -606,44 +603,30 @@ function apiItems_(p, user) {
 
 function apiItemGet_(p, user) {
   var out = dtItemLookups_(user);
-  if (typeof dtStorageLookups_ === 'function') { out.storageLk = dtStorageLookups_(user); out.attrDefs = dtAttrDefsAll_(user); }   // Drop 9.3
+  out.attrDefs = dtAttrDefsAll_(user);   // Drop 9.3: details per category (sales: no storage conditions)
   if (!p.id) { out.item = null; return out; }
   var i = Store.get('mdm.item', p.id); if (!i) throw new DtError('not_found', 'Not found');
   var sp = dtStdPrice_(user, i.id);
   var hasMoves = Store.find('purchase.stock_ledger', function (m) { return m.item_id === i.id; }).length > 0;
   out.item = dtPick_(i, ['id', 'version', 'code', 'name', 'description', 'kind', 'item_type', 'item_category_id', 'base_uom', 'sales_uom', 'hsn_sac', 'tax_code_id',
-    'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'floor_price', 'barcode', 'other_barcodes', 'status', 'packaging_form', 'qty_tolerance_pct', 'last_purchase_rate', 'purchase_rate']);
-  out.item.inspection_required = dtBool_(i.inspection_required);
+    'tax_status', 'is_stocked', 'is_sold', 'is_purchased', 'tracking', 'reorder_level', 'reorder_qty', 'floor_price', 'barcode', 'other_barcodes', 'status', 'packaging_form', 'qty_tolerance_pct']);   // sales: the buying fields (rates, inspection, lab, shelf life) are in the Purchase & Stores app
   out.item.archiveWhy = i._archived ? '' : ARCHIVE_UNITS['mdm.item'].ready(i);   // Drop 24: why Move to archive would be refused (the server's own check)
-  ['is_critical', 'coa_required', 'lab_testable'].forEach(function (k) { out.item[k] = dtBool_(i[k]); });
-  ['safety_stock', 'max_stock', 'stock_count_method', 'sampling_rate_pct', 'lab_sample_qty', 'catalogue_status', 'shelf_life_days', 'retest_interval_days', 'warranty_months', 'pick_rule'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
+  ['is_critical', 'coa_required'].forEach(function (k) { out.item[k] = dtBool_(i[k]); });
+  ['safety_stock', 'max_stock', 'stock_count_method', 'catalogue_status', 'pick_rule'].forEach(function (k) { out.item[k] = i[k] === undefined || i[k] === null ? '' : i[k]; });
   out.item.tracking = i.tracking || 'none';
-  out.item.purchase_uom = i.purchase_uom || ''; out.item.conversions = dtItemConvs_(i.id);   // Drop 9.2.1
-  if (typeof dtStorageOut_ === 'function') { out.item.storage = dtStorageOut_(i); out.item.attributes = dtItemAttrs_(i.id); }   // Drop 9.3
-  out.item.checklists = typeof dtChecklistFor_ === 'function' ? { receiving: !!dtChecklistFor_(i.id, 'receiving', new Date()), lab: !!dtChecklistFor_(i.id, 'lab', new Date()) } : {};
+  out.item.conversions = dtItemConvs_(i.id);   // Drop 9.2.1
+  out.item.attributes = dtItemAttrs_(i.id);   // Drop 9.3
+  out.item.checklists = { dispatch: !!dtChecklistFor_(i.id, 'dispatch', new Date()) };   // sales: receiving and lab checklists are in the Purchase & Stores app
   out.item.rate = sp.row ? sp.row.rate : ''; out.item.mrp = sp.row ? sp.row.mrp : '';
   var tx0 = Tax.forItem(i, new Date());
   out.item.tax_follows_hsn = i.tax_follows_hsn === '' || dtBool_(i.tax_follows_hsn);
   out.item.taxNow = tx0.tc ? { id: tx0.tc.id, name: tx0.tc.name, rate: Number(tx0.tc.gst_rate || 0) } : null; out.item.taxError = tx0.error || '';
   out.item.archived = !!i._archived; out.item.createdByMe = i.created_by === user.id; out.item.canOpen = dtBool_(i.is_stocked) && !hasMoves;
   out.item.onHand = Store.find('purchase.stock_balance', function (b) { return b.item_id === i.id; }).reduce(function (s, b) { return s + Number(b.on_hand || 0); }, 0);
-  out.item.usedIn = dtItemUsedIn_(user, i.id);   // Drop 19.57
-  // Drop 19.68: Supplied by (the vendors linked to the item); kept here by people who change vendors
-  out.item.suppliers = user.can('mdm.vendor.view') || user.can('mdm.vendor.edit') ? dtItemSuppliers_(i.id) : null;
-  out.canLinkVendors = user.can('mdm.vendor.edit'); out.enforceVendorItems = dtVendorItemsOn_(user);
-  if (out.canLinkVendors) out.vendorChoices = apiVendorList_(user).filter(function (v) { return v.status !== 'blacklisted'; }).map(function (v) { return { id: v.id, name: v.name, status: v.status }; });
+  out.item.usedIn = null;   // sales: bills of material are in the Operations app
+  out.item.suppliers = null; out.canLinkVendors = false; out.enforceVendorItems = false;   // sales: who supplies an item is kept in the Purchase & Stores app
   return out;
 }
-/** Drop 19.57: the bills of material that use an item (active and draft ones), with the product, how much each makes needs and the status. */
-function dtItemUsedIn_(user, itemId) {
-  if (user.modules.PRD === false || !Config.has('ops.bom') || !user.can('ops.bom.view')) return null;
-  var boms = {}; Store.find('ops.bom', function (b) { return b.company_id === user.companyId && (b.status === 'active' || b.status === 'draft'); }).forEach(function (b) { boms[b.id] = b; });
-  return Store.find('ops.bom_line', function (l) { return l.item_id === itemId && boms[l.bom_id] && !l.deleted_at; }).map(function (l) {
-    var b = boms[l.bom_id], it = Store.get('mdm.item', b.item_id) || {};
-    return { bomId: b.id, product: it.name || '', makes: dtNum_(b.output_qty), uom: it.base_uom || '', qty: dtNum_(l.qty), waste: dtNum_(l.waste_pct), status: b.status, versionNo: b.version_no };
-  }).sort(function (a, b) { return a.product.localeCompare(b.product); });
-}
-
 function apiItemSave_(p, user) {
   var taxOnly = !!p.id && !user.can('mdm.item.edit') && user.can('mdm.item.tax.edit');
   if (p.id ? !user.can('mdm.item.edit') && !taxOnly : !user.can('mdm.item.create')) throw new DtError('no_access', 'msg.no_access');
@@ -709,23 +692,14 @@ function apiItemSave_(p, user) {
     if (before && Stock.tracked(before) && trk === 'none' && Store.find('purchase.stock_balance', function (b) { return b.item_id === before.id && b.lot_id && dtNum_(b.on_hand) > 1e-9; }).length)
       throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Batches of this item are still in stock: it stays kept by batch' }]);
     ch.tracking = trk;
-    [['shelf_life_days', 0, 36500], ['retest_interval_days', 0, 36500], ['warranty_months', 0, 600]].forEach(function (k) {
-      if (p[k[0]] === undefined) { if (!before) ch[k[0]] = ''; return; }
-      var v = p[k[0]] === '' || p[k[0]] == null ? '' : Math.round(Number(p[k[0]]));
-      if (v !== '' && (isNaN(v) || v < k[1] || v > k[2])) throw new DtError('invalid', 'invalid', [{ field: k[0], message: 'Enter a number of days' }]);
-      ch[k[0]] = v;
-    });
     if (p.pick_rule !== undefined) ch.pick_rule = p.pick_rule === 'fifo' || p.pick_rule === 'fefo' ? p.pick_rule : '';
     else if (!before) ch.pick_rule = '';
     // purchase settings: kept as they are unless sent
-    var BOOL_ = { inspection_required: 1, is_critical: 1, coa_required: 1, lab_testable: 1 };
-    [['reorder_qty', ''], ['qty_tolerance_pct', 0], ['inspection_required', false], ['safety_stock', ''], ['is_critical', false], ['coa_required', false], ['stock_count_method', ''],
-     ['lab_testable', false], ['sampling_rate_pct', ''], ['lab_sample_qty', ''], ['max_stock', '']].forEach(function (k) {
+    var BOOL_ = { is_critical: 1, coa_required: 1 };
+    [['reorder_qty', ''], ['qty_tolerance_pct', 0], ['safety_stock', ''], ['is_critical', false], ['coa_required', false], ['stock_count_method', ''], ['max_stock', '']].forEach(function (k) {
       if (p[k[0]] !== undefined) ch[k[0]] = BOOL_[k[0]] ? !!p[k[0]] : (p[k[0]] === '' ? k[1] : p[k[0]]);
       else if (!before) ch[k[0]] = k[1];
     });
-    // Drop 9.3: storage conditions (a new item takes blank ones from its category)
-    if (typeof dtStorageIn_ === 'function' && !service) Object.assign(ch, dtStorageIn_(p, before, before ? null : dtCatStorage_(cat)));
     if (taxOnly) ch = {};   // Accounts changes the tax and nothing else
     if (before) Object.keys(dtItemMend_(before)).forEach(function (k) { if (ch[k] === undefined) ch[k] = dtItemMend_(before)[k]; });   // Drop 17.8: blanks left by older versions
     var taxChanged = !before || before.hsn_sac !== hsn || before.tax_code_id !== p.tax_code_id;
@@ -737,18 +711,17 @@ function apiItemSave_(p, user) {
     if (ch.tax_follows_hsn !== false && hsnRow && hsnRow.rate_status === 'verified' && hsnRow.tax_code_id === p.tax_code_id && !(before && before.tax_status === 'verified' && !taxChanged)) { ch.tax_status = 'verified'; ch.tax_verified_by = hsnRow.rate_verified_by || user.id; ch.tax_verified_on = new Date(); }
     if (taxOnly) { /* price and packaging stay as they are */ } else if (p.mrp) ch.packaging_form = 'pre_packaged_labelled'; else if (before && before.packaging_form === 'pre_packaged_labelled' && p.mrp === '') ch.packaging_form = 'loose';
     if (!taxOnly && (user.can('mdm.item.floor_price.edit') || !before)) ch.floor_price = p.floor_price || '';
-    if (!taxOnly && p.purchase_rate !== undefined) ch.purchase_rate = p.purchase_rate === '' || p.purchase_rate == null ? '' : Number(p.purchase_rate);
     var item;
     if (before) item = tx.update('mdm.item', before.id, ch, p.version);
     else {
       var n = Store.find('mdm.item', function (i) { return i.company_id === user.companyId; }).length + 1;
       ch.code = String(p.code || '').trim() || 'ITM-' + String(n).padStart(4, '0');
       ch.packaging_form = ch.packaging_form || p.packaging_form || 'loose'; ch.supply_nature = 'single'; ch.tax_status = ch.tax_status || 'proposed'; ch.valuation_method = 'weighted_average';
-      if (ch.inspection_required === undefined) ch.inspection_required = false; if (ch.qty_tolerance_pct === undefined) ch.qty_tolerance_pct = 0;
+      if (ch.qty_tolerance_pct === undefined) ch.qty_tolerance_pct = 0;
       item = tx.insert('mdm.item', ch);
     }
     if (!taxOnly && units.list) dtUnitsWrite_(tx, item.id, units.list);
-    if (!taxOnly && p.attributes && typeof dtAttrsIn_ === 'function') dtAttrsWrite_(tx, item.id, dtAttrsIn_(p.attributes, cat));   // Drop 9.3
+    if (!taxOnly && p.attributes) dtAttrsWrite_(tx, item.id, dtAttrsIn_(p.attributes, cat));   // Drop 9.3
     if (!taxOnly && p.rate !== '' && p.rate != null && (user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'))) {
       var sp = dtStdPrice_(user, item.id);
       if (sp.pl) {
@@ -924,7 +897,7 @@ function dtItemMissing_(i) {
 /** Drop 17.8: blanks in the item's own settings (left by older versions or imports) get their usual values, so a save or a tax check never stops on them. */
 function dtItemMend_(i) {
   var service = i.kind === 'service' || /^99/.test(String(i.hsn_sac || '')), d = { kind: service ? 'service' : 'goods', item_type: service ? 'service' : 'trading_good', packaging_form: 'loose', supply_nature: 'single',
-    valuation_method: 'weighted_average', tracking: 'none', tax_follows_hsn: true, tax_status: 'proposed', inspection_required: false, qty_tolerance_pct: 0, is_purchased: true, is_sold: true, is_stocked: !service, status: 'active' }, ch = {};
+    valuation_method: 'weighted_average', tracking: 'none', tax_follows_hsn: true, tax_status: 'proposed', qty_tolerance_pct: 0, is_purchased: true, is_sold: true, is_stocked: !service, status: 'active' }, ch = {};
   Object.keys(d).forEach(function (k) { if (i[k] === '' || i[k] === null || i[k] === undefined) ch[k] = d[k]; });
   return ch;
 }

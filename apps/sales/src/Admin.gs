@@ -388,7 +388,6 @@ function apiSettings_(p, user) {
   var rows = Store.find('cfg.settings', function (x) { return x.company_id === user.companyId && !SETTING_HIDDEN_.test(x.key); }).map(function (x) {
     var by = Number(x.version) > 1 && people[x.updated_by] ? x.updated_by : '';   // Drop 19.54: last changed by a person here (not an upgrade or the DigiTrans account)
     var sp = SETTING_SPEC[x.key] || { group: String(x.key).split('.')[0], kind: 'text', label: x.key };
-    if (dtSettingHidden_(user.partsOff, x.key, sp.group)) return null;   // Drop 22: settings of parts that are off are left out
     return { key: x.key, version: x.version, value: x.value, next: x.next_value || '', from: x.next_effective_from || '', group: sp.group, kind: sp.kind, choices: sp.choices || null, label: sp.label,
       locked: dtBool_(x.locked_by_digitrans) && !user.isDigiTrans, changedBy: by ? names[by] : '', changedAt: by ? x.updated_at : '' };
   }).filter(Boolean).sort(function (a, b) { return a.group.localeCompare(b.group) || a.label.localeCompare(b.label); });
@@ -423,7 +422,7 @@ function dtCheckSetting_(key, value) {
 /** p: {key, version, value, from?}. A date after today stores the change to take effect then. */
 function apiSettingSave_(p, user) {
   var r = Store.find('cfg.settings', function (x) { return x.company_id === user.companyId && x.key === p.key; })[0];
-  if (!r || SETTING_HIDDEN_.test(r.key) || dtSettingHidden_(user.partsOff, r.key, (SETTING_SPEC[r.key] || { group: String(r.key).split('.')[0] }).group)) throw new DtError('not_found', 'Not found');
+  if (!r || SETTING_HIDDEN_.test(r.key)) throw new DtError('not_found', 'Not found');
   if (dtBool_(r.locked_by_digitrans) && !user.isDigiTrans) throw new DtError('no_access', 'This setting is locked by DigiTrans');
   var v = dtCheckSetting_(r.key, p.value), from = p.from ? dtDay_(p.from) : null, today = dtDay_();
   if (r.key === 'purchase.default_track') {
@@ -478,12 +477,12 @@ function apiDepartmentSave_(p, user) {
   return apiDepartments_({}, user);
 }
 
-/** Drop 22: department rules are the rules of requests to buy (purchase.purchase_request, the purchase desk). */
-function dtDeptRulesHidden_(user) { return !!(user && user.tableHidden && user.tableHidden('purchase.purchase_request')); }
+/** Department rules are the rules of requests to buy (purchase.purchase_request), which the Sales app leaves out. */
+function dtDeptRulesHidden_(user) { return Store.leftOut('purchase.purchase_request'); }
 
 // ---------------------------------------------------------------- approval limits
-/** Drop 22: an approval type is hidden with the parts of its document (source_table): sales_discount sales, purchase_request and purchase_order desk, voucher accounts. */
-function dtLimitHidden_(user, t) { return !!(user && user.tableHidden && t.source_table && user.tableHidden(t.source_table)); }
+/** An approval type of a document this app leaves out (purchase requests and orders, vouchers) is not shown. */
+function dtLimitHidden_(user, t) { return !!(t.source_table && Store.leftOut(t.source_table)); }
 function apiLimits_(p, user) {
   var tts = Store.find('mdm.transaction_type', function (t) { return t.kind === 'limit' && !dtLimitHidden_(user, t); });
   var today = dtDay_();

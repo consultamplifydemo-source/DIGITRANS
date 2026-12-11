@@ -3,9 +3,9 @@
  * Setting returns.disposition: restock (goods go straight back to a store, as before), quarantine (always held),
  * choose (someone with "Decide returned goods" may send them straight to a store when counting them in).
  * Procedure: count in → quarantine (at the cost they left at) → return inspection checklist → decision per line, the
- * quantity split into restock, rework, return to the supplier (a draft debit note), sell as seconds (at a lower value)
- * or scrap (a second person approves above returns.scrap_approval_above) → anything held longer than
+ * quantity split into restock, rework, sell as seconds (at a lower value) or scrap (a second person approves above returns.scrap_approval_above) → anything held longer than
  * returns.quarantine_days is reminded to the Stores head. The customer's credit does not depend on the decision.
+ * Sales app: return to the supplier (a debit note) is in the Purchase & Stores app, so it is not offered here.
  */
 var RETURN_ACTIONS = {
   'dispose.pending': { fn: function (p, u) { return apiDisposePending_(p, u); }, any: ['sales.credit_note.dispose', 'sales.return_disposition.view'] },
@@ -33,9 +33,9 @@ function apiDisposePending_(p, user) {
   var lines = Store.find('sales.credit_note_line', function (l) { return l.company_id === user.companyId && ['pending', 'partly_decided'].indexOf(l.disposition_status) >= 0 && !l.deleted_at; });
   var waiting = Store.find('sales.return_disposition', function (d) { return d.company_id === user.companyId && d.status === 'awaiting_approval'; });
   return { canDecide: user.can('sales.credit_note.dispose'), canApprove: user.can('wf.approval_request.approve'),
-    actions: dtChoices_('sales.return_disposition', 'action'),
+    actions: dtChoices_('sales.return_disposition', 'action').filter(function (a) { return a !== 'return_to_vendor'; }),
     stores: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock) && ['store', 'showroom'].indexOf(l.location_type) >= 0 && l.name !== 'Seconds'; }).map(function (l) { return { id: l.id, name: l.name }; }),
-    vendors: Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && v.status === 'active'; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }),
+    vendors: [],
     lines: lines.map(function (l) {
       var c = Store.get('sales.credit_note', l.credit_note_id) || {}, it = items[l.item_id] || {};
       var bal = Store.find('purchase.stock_balance', function (b) { return b.item_id === l.item_id && b.location_id === l.location_id; })[0];
@@ -61,7 +61,7 @@ function apiDisposeDecide_(p, user) {
   var l = Store.get('sales.credit_note_line', p.lineId); if (!l) throw new DtError('not_found', 'Not found');
   if (['pending', 'partly_decided'].indexOf(l.disposition_status) < 0) throw new DtError('invalid', 'Nothing of this line is waiting in quarantine');
   var c = Store.get('sales.credit_note', l.credit_note_id), it = Store.get('mdm.item', l.item_id) || {}, left = dtQuarantineLeft_(l), errs = [];
-  var acts = dtChoices_('sales.return_disposition', 'action'), limit = dtNum_(Config.setting(user.companyId, 'returns.scrap_approval_above', '5000'));
+  var acts = dtChoices_('sales.return_disposition', 'action').filter(function (a) { return a !== 'return_to_vendor'; }), limit = dtNum_(Config.setting(user.companyId, 'returns.scrap_approval_above', '5000'));
   var bal = Store.find('purchase.stock_balance', function (b) { return b.item_id === l.item_id && b.location_id === l.location_id; })[0];
   var f = dtCnF_(l), unit = bal && dtNum_(bal.on_hand) > 0 ? dtNum_(bal.value) / dtNum_(bal.on_hand) * f : 0;   // per the bill's unit (9.2.1: stock is in base units)
   var ds = (p.decisions || []).filter(function (d) { return dtNum_(d.qty) > 0; }), total = 0;
@@ -71,10 +71,6 @@ function apiDisposeDecide_(p, user) {
     if (acts.indexOf(d.action) < 0) errs.push({ field: 'action_' + i, message: 'Pick what happens' });
     if (d.action === 'restock' && !(d.to_location_id && Store.get('mdm.location', d.to_location_id))) errs.push({ field: 'to_' + i, message: 'Pick the store they go back to' });
     if (d.action === 'seconds') { var nu = d.new_unit_cost === '' || d.new_unit_cost == null ? NaN : Number(d.new_unit_cost); if (isNaN(nu) || nu < 0 || nu >= unit) errs.push({ field: 'cost_' + i, message: 'Enter the lower value per unit (now ' + (Math.round(unit * 100) / 100) + ')' }); d.nu = nu; }
-    if (d.action === 'return_to_vendor') {
-      if (!d.vendor_party_id) errs.push({ field: 'vendor_' + i, message: 'Pick the supplier' });
-      else { d.bill = dtBillWithItem_(d.vendor_party_id, l.item_id, q * f); if (!d.bill) errs.push({ field: 'vendor_' + i, message: 'No posted bill from that supplier has ' + q + ' of ' + it.name + ' left to debit' }); }
-    }
     if ((d.action === 'scrap' || d.action === 'seconds') && !String(d.note || '').trim()) errs.push({ field: 'note_' + i, message: 'Say why' });
   });
   if (total > left + 1e-9) errs.push({ field: 'decisions', message: 'Only ' + left + ' is waiting in quarantine' });
@@ -82,7 +78,7 @@ function apiDisposeDecide_(p, user) {
   var inspected = Store.find('wf.check_record', function (r) { return r.kind === 'return_inspection' && r.ref_id === c.id && (!r.item_id || r.item_id === l.item_id); }).length > 0;
   if (spec && dtBool_(spec.cl.required) && !inspected && !(p.check && p.check.checklist_id)) errs.push({ field: 'check', message: 'Fill the return inspection "' + (spec.cl.name || '') + '" first' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var date = dtDay_(), res = { debit: [] };
+  var date = dtDay_(), res = {};
   Tx.run('return_dispose', user, function (tx) {
     var rec = null;
     if (p.check && p.check.checklist_id) rec = dtWriteCheck_(tx, user, { checklist_id: p.check.checklist_id, kind: 'return_inspection', ref_table: 'sales.credit_note', ref_id: c.id, ref_no: c.credit_no, party_id: c.customer_party_id, item_id: l.item_id, answers: p.check.answers, note: p.check.note }).record;
@@ -104,11 +100,8 @@ function apiDisposeDecide_(p, user) {
       } else if (d.action === 'scrap') {
         if (value > limit) { row.status = 'awaiting_approval'; res.awaiting = true; }
         else { dtScrap_(tx, user, l, q, date); row.loss_value = value; loss = Ledger.r2(loss + value); }
-      } else if (d.action === 'return_to_vendor') {
-        row.vendor_party_id = d.vendor_party_id; res.debit.push({ d: d, q: q });
       }
-      var ins = tx.insert('sales.return_disposition', row);
-      if (d.action === 'return_to_vendor') res.debit[res.debit.length - 1].id = ins.id;
+      tx.insert('sales.return_disposition', row);
       if (row.status === 'awaiting_approval') dtUsersWith_(user, 'wf.approval_request.approve').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, user.name + ' wants to scrap ' + q + ' ' + (it.name || '') + ' returned on ' + c.credit_no + ' (₹' + value.toLocaleString('en-IN') + '): approve or reject', 'dispose'); });
       decided += q;
     });
@@ -121,15 +114,7 @@ function apiDisposeDecide_(p, user) {
     tx.update('sales.credit_note_line', l.id, { qty_decided: nowDecided, disposition_status: nowDecided >= dtNum_(l.qty_received) - 1e-9 ? 'decided' : 'partly_decided' });
     tx.log('sales.credit_note', c.id, 'update', 'Returned goods decided: ' + ds.map(function (d) { return d.action.replace(/_/g, ' ') + ' ' + d.qty; }).join(', '));
   });
-  // return to the supplier: a draft debit note on the latest bill that has the item (stock leaves quarantine when it is posted)
-  res.debit.forEach(function (x) {
-    var bl = x.d.bill;
-    var dn = apiDebitSave_({ supplier_bill_id: bl.bill.id, reason_kind: 'goods_return', note: 'Goods returned by ' + dtParty_(c.customer_party_id).name + ' on ' + c.credit_no + (x.d.note ? ': ' + x.d.note : ''),
-      debit_date: new Date(), lines: [{ poLineId: bl.line.po_line_id, qty: Ledger.r2(x.q * dtCnF_(l) / dtLineF_(Store.get('purchase.po_line', bl.line.po_line_id))), return_stock: true, location_id: l.location_id, lot_id: l.lot_id || '' }] }, user);
-    Tx.run('return_dispose_debit', user, function (tx) { tx.update('sales.return_disposition', x.id, { debit_note_id: dn.id }); });
-    x.no = dn.no;
-  });
-  return { done: true, awaiting: !!res.awaiting, debitNotes: res.debit.map(function (x) { return x.no; }), pending: apiDisposePending_({}, user) };
+  return { done: true, awaiting: !!res.awaiting, debitNotes: [], pending: apiDisposePending_({}, user) };
 }
 
 /** Scrap goods out of quarantine (the journal is posted by the caller). */
@@ -138,16 +123,6 @@ function dtScrap_(tx, user, l, q, date) {
 }
 /** Drop 9.2.1: base units in one of a credit-note line's unit (the bill line's factor). */
 function dtCnF_(l) { return dtLineF_(l && l.invoice_line_id ? Store.get('sales.invoice_line', l.invoice_line_id) : null); }
-
-/** The latest posted bill from a vendor that still has qty (base units) of the item not yet debited: {bill, line}. */
-function dtBillWithItem_(vendorPartyId, itemId, qty) {
-  var bills = Store.find('purchase.supplier_bill', function (b) { return b.vendor_party_id === vendorPartyId && b.status === 'posted'; }).sort(function (a, b) { return new Date(b.vendor_bill_date) - new Date(a.vendor_bill_date); });
-  for (var i = 0; i < bills.length; i++) {
-    var line = Store.find('purchase.bill_line', function (x) { return x.supplier_bill_id === bills[i].id && x.item_id === itemId; })[0];
-    if (line && (dtNum_(line.qty) - dtDebitedQty_(bills[i].id, line.po_line_id)) * dtLineF_(Store.get('purchase.po_line', line.po_line_id)) >= qty - 1e-9) return { bill: bills[i], line: line };   // qty in base units
-  }
-  return null;
-}
 
 /** A second person approves (or rejects) scrapping returned goods above the limit. */
 function apiDisposeApprove_(p, user) {

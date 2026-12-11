@@ -1,10 +1,9 @@
 /**
  * Drop 7: checklists for any event, and a record of every check.
- * A checklist is written by the company (on screen, or uploaded from Excel) for an event: goods received, returned goods,
- * dispatch, job work out and in, leaving the gate, documents received or sent. It applies to one item, a category,
+ * A checklist is written by the company (on screen, or uploaded from Excel) for an event: returned goods, dispatch, leaving
+ * the gate, documents sent (sales: goods received, the lab, job work and documents received are in the Purchase & Stores app). It applies to one item, a category,
  * one party, or everything; the most specific one in force is used. Each time it is used, wf.check_record keeps who
  * checked what, when, every answer and its evidence, linked to the document checked.
- * Receiving keeps its own record (purchase.grn_check) from Drop 5.2; the lab keeps purchase.lab_result.
  */
 var CHECK_ACTIONS = {
   'checklists.all': { fn: function (p, u) { return apiChecklistsAll_(p, u); }, p: 'mdm.item_checklist.view' },
@@ -17,17 +16,13 @@ var CHECK_ACTIONS = {
   'checks.get': { fn: function (p, u) { return apiCheckGet_(p, u); }, p: 'wf.check_record.view' }
 };
 
-var CHECK_KINDS_ = ['receiving', 'lab', 'return_inspection', 'dispatch', 'job_work_out', 'job_work_in', 'gate_out', 'document_in', 'document_out'];
+var CHECK_KINDS_ = ['return_inspection', 'dispatch', 'gate_out', 'document_out'];
 /** What each event checks, for the "Checks" page: [kind, table, number column, party column, date column, label]. */
 var CHECK_REFS_ = {
   dispatch: ['sales.delivery', 'delivery_no', '', 'dispatched_at', 'Delivery'],
   return_inspection: ['sales.credit_note', 'credit_no', 'customer_party_id', 'credit_date', 'Credit note'],
-  job_work_out: ['purchase.job_work_challan', 'challan_no', 'job_worker_party_id', 'challan_date', 'Job work challan'],
-  job_work_in: ['purchase.job_work_challan', 'challan_no', 'job_worker_party_id', 'challan_date', 'Job work challan'],
   gate_out: ['sales.delivery', 'delivery_no', '', 'dispatched_at', 'Delivery'],
-  document_in: ['mdm.party', 'name', 'id', 'created_at', 'Party'],
-  document_out: ['sales.invoice', 'invoice_no', 'customer_party_id', 'invoice_date', 'Bill'],
-  receiving: ['purchase.goods_receipt', 'grn_no', 'vendor_party_id', 'received_on', 'Goods received']
+  document_out: ['sales.invoice', 'invoice_no', 'customer_party_id', 'invoice_date', 'Bill']
 };
 
 function dtChecklistOut_(c) {
@@ -203,7 +198,7 @@ function apiCheckRecord_(p, user) {
     var w = dtWriteCheck_(tx, user, { checklist_id: p.checklist_id, kind: p.kind, ref_table: r[0], ref_id: doc.id, ref_no: doc[r[1]], party_id: p.party_id || '', item_id: p.item_id || '', answers: p.answers, note: p.note });
     res.id = w.record.id;
     if (w.result !== 'pass') {
-      var who = dtUsersInRole_(p.kind === 'document_in' || p.kind === 'document_out' ? 'ACC_MGR' : 'STORE_MGR');
+      var who = dtUsersInRole_(p.kind === 'document_out' ? 'ACC_MGR' : 'STORE_MGR');
       who.forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Check failed: ' + r[4].toLowerCase() + ' ' + doc[r[1]] + ' (by ' + user.name + ')', 'checks'); });
     }
   });

@@ -7,6 +7,7 @@
  *   first, serial numbers named. Cash short or over at closing is booked (ledger.pos_difference).
  * - Commission: a plan (sales.commission_plan) says for whom, on what was billed or collected before tax, and the rates by amount. A month's run
  *   (commission_run, commission_line) is worked out, approved by someone else (Dr ledger.commission / Cr ledger.commission_payable) and paid.
+ *   Sales app: an outside agent's commission stops at its line of the month (shown and downloaded); Accounts books it in the Finance app.
  */
 var POS_ACTIONS = {
   'pos.home': { any: ['sales.pos_bill.create', 'sales.pos_session.approve'], fn: function (p, u) { return apiPosHome_(p, u); } },
@@ -23,7 +24,6 @@ var POS_ACTIONS = {
   'comm.approve': { p: 'sales.commission_run.approve', fn: function (p, u) { return apiComApprove_(p, u); } },
   'comm.drop': { p: 'sales.commission_run.create', fn: function (p, u) { return apiComDrop_(p, u); } },
   'comm.pay': { p: 'fin.payment.create', fn: function (p, u) { return apiComPay_(p, u); } },
-  'comm.agentBills': { p: 'fin.voucher.create', fn: function (p, u) { return apiComAgentBillsMake_(p, u); } },   // Drop 19.71
   'comm.mine': { fn: function (p, u) { return apiComMine_(p, u); } }
 };
 var POS_MODES_ = ['cash', 'upi', 'card'];
@@ -83,10 +83,10 @@ function apiPosSell_(p, user) {
   var cash = pays.filter(function (x) { return x.mode === 'cash'; }).reduce(function (a, x) { return a + x.amount; }, 0), lim = dtNum_(dtSetting_(user, 'cash.receipt_limit', '199999')), same = walk && walk.id === cust.id ? 0 : Store.find('fin.receipt', function (r) { return r.party_id === pt.id && r.mode === 'cash' && r.status === 'posted' && dtDay_(r.receipt_date).getTime() === date.getTime(); }).reduce(function (a, r) { return a + dtNum_(r.amount); }, 0); if (cash && cash + same > lim) errs.push({ field: 'payments', message: 'Cash above ₹' + lim.toLocaleString('en-IN') + ' can\'t be taken from one person in a day' });
   var b2 = Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }), cashAc = b2.filter(function (b) { return b.account_kind === 'cash'; })[0], bankAc = b2.filter(function (b) { return b.account_kind !== 'cash' && dtBool_(b.is_default_receipt); })[0] || b2.filter(function (b) { return b.account_kind !== 'cash'; })[0]; if (pays.some(function (x) { return x.mode === 'cash' ? !cashAc : !bankAc; })) errs.push({ field: 'payments', message: 'No cash or bank account set up' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  var tcs = typeof dtTcsFor_ === 'function' ? dtTcsFor_(user, pt, cust, priced.lines.map(function (l) { return { it: l.item, taxable: l.taxable, g: l.gst }; })) : { amount: 0 }; if (tcs.amount) throw new DtError('invalid', 'TCS is due on this sale: make it under Orders');
+  var tcs = dtTcsFor_(user, pt, cust, priced.lines.map(function (l) { return { it: l.item, taxable: l.taxable, g: l.gst }; })); if (tcs.amount) throw new DtError('invalid', 'TCS is due on this sale: make it under Orders');
   var res = {}, recvLed = cust.receivable_ledger_id || Ledger.setting(user, 'ledger.receivable_control');
   Tx.run('pos_sale', user, function (tx) {
-    var now = new Date(), o = tx.insert('sales.sales_order', { so_no: Numbers.next(tx, user, 'sales_order', date), order_date: date, order_type: 'standard', customer_party_id: cust.party_id, customer_po_no: '', ship_from_location_id: loc, shipping_address_id: bill.id, payment_term_id: cust.payment_term_id, salesperson_employee_id: '', taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, credit_check: 'not_required', status: 'invoiced', tax_inclusive: true, currency_code: '', fx_rate: '', fx_total: '', quotation_id: '', ic_po_id: '' });
+    var now = new Date(), o = tx.insert('sales.sales_order', { so_no: Numbers.next(tx, user, 'sales_order', date), order_date: date, order_type: 'standard', customer_party_id: cust.party_id, customer_po_no: '', ship_from_location_id: loc, shipping_address_id: bill.id, payment_term_id: cust.payment_term_id, taxable_value: priced.taxable, tax_total: priced.tax, total_value: priced.total, credit_check: 'not_required', status: 'invoiced', tax_inclusive: true, currency_code: '', fx_rate: '', fx_total: '', quotation_id: '', ic_po_id: '' });
     var goods = priced.lines.filter(function (l) { return dtBool_(l.item.is_stocked) && user.modules.X1 !== false; }), d = goods.length ? tx.insert('sales.delivery', { delivery_no: Numbers.next(tx, user, 'delivery', date), sales_order_id: o.id, ship_from_location_id: loc, dispatched_at: now, dispatched_by: user.id, vehicle_no: '', lr_no: '', eway_bill_no: '', delivery_kind: 'goods', status: 'dispatched' }) : null, cost = 0;
     priced.lines.forEach(function (l, i) {
       var st = goods.indexOf(l) >= 0, sl = tx.insert('sales.so_line', { sales_order_id: o.id, line_no: i + 1, item_id: l.item.id, qty: l.qty, uom_code: l.uom, factor: l.factor, list_rate: l.list_rate, scheme_discount: 0, manual_discount_pct: l.pct, entered_price: l.entered, line_amount: l.amount, net_rate: l.net, tax_code_id: l.tax_code_id, promised_date: '', reserved_qty: 0, delivered_qty: st ? l.qty : 0, invoiced_qty: l.qty, fx_amount: '', fulfilment: st ? 'from_stock' : 'service' }); l.sl = sl;
@@ -177,8 +177,9 @@ function apiComPlan_(p, user) {
   return apiComHome_({}, user);
 }
 function dtComAmount_(base, slabs, way) { if (base <= 0) return 0; if (way === 'whole') { var s = slabs.filter(function (z) { return base >= z.from; }).pop(); return s ? Ledger.r2(base * s.pct / 100) : 0; } var t = 0; slabs.forEach(function (z, i) { var hi = i + 1 < slabs.length ? slabs[i + 1].from : Infinity, part = Math.min(base, hi) - z.from; if (part > 0) t += part * z.pct / 100; }); return Ledger.r2(t); }
-/** Whose sale an order is: setting commission.who = maker (who made the order) or salesperson (of the customer, else the maker). */
-function dtComWho_(user) { var sp = dtSetting_(user, 'commission.who', 'maker') === 'salesperson', emp = {}; if (sp) Store.find('mdm.user', function (u) { return u.employee_id; }).forEach(function (u) { emp[u.employee_id] = u.id; }); return function (o) { return (sp && o.salesperson_employee_id && emp[o.salesperson_employee_id]) || o.created_by; }; }
+/** Whose sale an order is: who made the order. Sales app: a customer's salesperson is an employee record (HR app), so the full system's
+ *  fallback, the maker, always counts (setting commission.who = salesperson is read as maker). */
+function dtComWho_(user) { return function (o) { return o.created_by; }; }
 /* ---------------------------------------------------------------- Drop 19.22: sales targets */
 function dtTgSetter_(user) { return user.can('sales.sales_target.create') || user.can('sales.sales_target.edit'); }
 /** targets.get {period}: each seller's target and what they billed that month (before tax, less credit notes, by the commission rule of who sold). */
@@ -250,7 +251,7 @@ function apiComRun_(p, user) {
   var agentTotal = dtNum_(r.agent_total);
   return { id: r.id, version: r.version, period: r.period, status: r.status, total: dtNum_(r.total), agentTotal: agentTotal, staffTotal: Ledger.r2(dtNum_(r.total) - agentTotal), by: names[r.worked_by] || '', approvedBy: names[r.approved_by] || '', paidOn: r.paid_on ? dtYmd_(r.paid_on) : '', banks: banks, today: dtYmd_(dtDay_()), lines: lines,
     can: { edit: r.status === 'draft' && user.can('sales.commission_run.create'), approve: r.status === 'draft' && user.can('sales.commission_run.approve') && r.worked_by !== user.id, pay: r.status === 'approved' && user.can('fin.payment.create') && Ledger.r2(dtNum_(r.total) - agentTotal) > 0,
-      bills: r.status !== 'draft' && r.status !== 'cancelled' && lines.some(function (l) { return l.agent && !l.voucher && l.total > 0; }) && user.can('fin.voucher.create') } };
+      bills: false } };   // sales: Accounts books the agents' commission in the Finance app
 }
 function apiComAdjust_(p, user) { var l = Store.get('sales.commission_line', p.lineId), r = l ? dtComRunOf_(l.commission_run_id, user) : null, v = Ledger.r2(dtPrNo_(p.adjust)), note = String(p.note || '').trim(); if (!r || r.status !== 'draft') throw new DtError('invalid', 'This month is not a draft'); if (v && !note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]); if (dtNum_(l.amount) + v < 0) throw new DtError('invalid', 'invalid', [{ field: 'adjust', message: 'It can\'t go below 0' }]); Tx.run('commission_adjust', user, function (tx) { tx.update('sales.commission_line', l.id, { adjust: v, adjust_note: v ? note : '' }); var ch = { total: Ledger.r2(dtNum_(r.total) - dtNum_(l.adjust) + v), worked_by: user.id }; if (l.agent_party_id) ch.agent_total = Ledger.r2(dtNum_(r.agent_total) - dtNum_(l.adjust) + v); tx.update('sales.commission_run', r.id, ch, p.version); }); return apiComRun_({ id: r.id }, user); }
 function apiComApprove_(p, user) {
@@ -261,12 +262,8 @@ function apiComApprove_(p, user) {
     tx.update('sales.commission_run', r.id, ch, p.version); tx.log('sales.commission_run', r.id, 'approve', '');
     Store.find('sales.commission_line', function (l) { return l.commission_run_id === r.id && l.user_id; }).forEach(function (l) { dtNotify_(tx, l.user_id, 'Your commission for ' + r.period + ' is approved: ₹' + Ledger.r2(dtNum_(l.amount) + dtNum_(l.adjust)).toFixed(2), 'commission'); });
   });
-  var out = apiComRun_({ id: r.id }, user);
-  if (dtNum_(r.agent_total) > 0 && user.can('fin.voucher.create')) { out.agentBills = dtComAgentBills_(Store.get('sales.commission_run', r.id), user); out = Object.assign(apiComRun_({ id: r.id }, user), { agentBills: out.agentBills }); }
-  return out;
+  return apiComRun_({ id: r.id }, user);
 }
-/** comm.agentBills {id}: the agents' draft expense bills of an approved month (when the approver could not make them). */
-function apiComAgentBillsMake_(p, user) { var r = dtComRunOf_(p.id, user); if (['approved', 'paid'].indexOf(r.status) < 0) throw new DtError('invalid', 'This month is ' + r.status); var b = dtComAgentBills_(r, user); return Object.assign(apiComRun_({ id: r.id }, user), { agentBills: b }); }
 function apiComDrop_(p, user) { var r = dtComRunOf_(p.id, user); if (r.status !== 'draft') throw new DtError('invalid', 'This month is already ' + r.status); Tx.run('commission_drop', user, function (tx) { tx.update('sales.commission_run', r.id, { status: 'cancelled' }, p.version); }); return apiComHome_({}, user); }
 function apiComPay_(p, user) {
   var r = dtComRunOf_(p.id, user), b = Store.get('mdm.bank_account', p.bankId), d = p.date ? dtDateIn_(p.date) : dtDay_(), errs = [], t = Ledger.r2(dtNum_(r.total) - dtNum_(r.agent_total));   // agents are paid through their expense bills if (r.status !== 'approved') throw new DtError('invalid', 'This month is ' + r.status); if (!b || b.company_id !== user.companyId) errs.push({ field: 'bankId', message: 'Pick a bank account' }); if (d === 'bad' || d > dtDay_()) errs.push({ field: 'date', message: 'A day up to today' }); if (errs.length) throw new DtError('invalid', 'invalid', errs);
@@ -335,23 +332,3 @@ function dtComBase2_(user, period, basis, keyOf, rateOf) {
 }
 /** The amount of one person or agent on a plan: the slabs on the rest, plus the item rates. */
 function dtComOf_(b, x) { b = b || { rest: 0, itemBase: 0, itemAmt: 0 }; return { base: Ledger.r2(b.rest + b.itemBase), itemBase: b.itemBase, itemAmt: b.itemAmt, amount: Ledger.r2(dtComAmount_(b.rest, dtComSlabs_(x), x.slab_way) + b.itemAmt) }; }
-/**
- * After a month with agents is approved: each agent's commission becomes a draft expense bill to the agent (ledger Sales commission,
- * SAC 996111, GST 18 % when the agent has a GSTIN, the agent's TDS code), for Accounts to check and post as any expense bill.
- */
-function dtComAgentBills_(r, user) {
-  var made = [], errs = [], gst = typeof dtGstCodeAt_ === 'function' ? dtGstCodeAt_(18) : null;
-  Store.find('sales.commission_line', function (l) { return l.commission_run_id === r.id && l.agent_party_id && !l.voucher_id; }).forEach(function (l) {
-    var t = Ledger.r2(dtNum_(l.amount) + dtNum_(l.adjust)); if (t <= 0) return;
-    var pt = dtParty_(l.agent_party_id), v = dtVendorByParty_(l.agent_party_id) || {};
-    try {
-      var vo = apiVoucherSave_({ kind: 'expense_bill', voucher_date: dtYmd_(dtDay_()), narration: 'Commission ' + r.period + ' to ' + pt.name + ' on sales to its customers', party_id: l.agent_party_id,
-        vendor_bill_no: 'COM/' + r.period, vendor_bill_date: dtYmd_(dtDay_()), tds_tax_code_id: v.tds_tax_code_id || '',
-        lines: [{ ledger_id: Ledger.setting(user, 'ledger.commission'), amount: t, tax_code_id: pt.gstin && gst ? gst.id : '', hsn_sac: '996111', narration: 'Commission ' + r.period }] }, user);
-      var id = (vo && (vo.voucher || vo).id) || '';
-      if (id) Tx.run('commission_agent_bill', user, function (tx) { tx.update('sales.commission_line', l.id, { voucher_id: id }); });
-      made.push(pt.name);
-    } catch (e) { errs.push(pt.name + ': ' + (e.errors && e.errors[0] ? e.errors[0].message : e.message)); }
-  });
-  return { made: made, errors: errs };
-}
