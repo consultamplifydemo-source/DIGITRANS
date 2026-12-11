@@ -89,7 +89,7 @@ var TILES = [
   { a: 'collect', p: 'fin.receipt.create', g: 'accounts', page: 'collect' },
   { a: 'credit_notes', any: ['sales.credit_note.view', 'sales.credit_note.receive'], g: 'sales', page: 'creditNotes' },
   { a: 'bounces', p: 'fin.receipt.bounce', g: 'accounts', page: 'bounces' },
-  { a: 'registers', any: ['sales.invoice.view', 'sales.sales_order.view', 'fin.receipt.view', 'sales.credit_note.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'mdm.group_entity.edit', 'wf.audit_log.view', 'wf.check_record.view'], g: 'reports', page: 'registers' },   // Task 7: shown as Reports (app.reports); the rights of the registers it lists
+  { a: 'registers', any: ['sales.invoice.view', 'sales.sales_order.view', 'fin.receipt.view', 'sales.quotation.view', 'sales.lead.view', 'sales.delivery.create', 'sales.pos_session.view', 'sales.credit_note.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'mdm.group_entity.edit', 'wf.audit_log.view', 'wf.check_record.view'], g: 'reports', page: 'registers' },   // Task 7: shown as Reports (app.reports); the rights of the registers it lists
   { a: 'party', any: ['mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.edit', 'mdm.party.verify', 'mdm.customer.credit.edit', 'mdm.party.contacts'], g: 'masters', page: 'parties' },
   { a: 'item', p: 'mdm.item.view', g: 'masters', page: 'items' },
   { a: 'stock', p: 'purchase.stock_balance.view', g: 'stores', page: 'stock' },

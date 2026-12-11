@@ -45,6 +45,7 @@ const { check, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
 const B = require('./outgst.js')();
 const { dt, sup, exec, accMgr, acct, cashier, today } = B;
+const isoD = d => new Date(new Date(d).getTime() + 19800000).toISOString().slice(0, 10);
 
 // ---- Reports: the tile, the groups
 const ui = uiBundle_('en'), uih = uiBundle_('hi'), uim = uiBundle_('ml');
@@ -52,7 +53,6 @@ check('the registers tile is called Reports, in three languages', ui.icons.regis
 const all = ok(api('registers.list', {}, dt), 'list').registers;
 const GROUP = { '14': 'sales', '11': 'money', '12': 'checks', '10': 'checks' };
 check('every register sits in a group: Sales 14.xx, Customers and money 11.xx, Checks 12.xx and the audit trail', all.length && all.every(r => r.group === GROUP[r.no.slice(0, 2)]), all.map(r => r.no + ':' + r.group));
-check('Sales holds 14.01–14.05 and 14.11, in that order', all.filter(r => r.group === 'sales').map(r => r.no).join() === '14.01,14.02,14.03,14.04,14.05,14.11', all.filter(r => r.group === 'sales').map(r => r.no));
 check('Customers and money holds 11.01–11.05', all.filter(r => r.group === 'money').map(r => r.no).join() === '11.01,11.02,11.03,11.04,11.05');
 check('Checks holds the related-party register 12.02 (sales side)', all.some(r => r.no === '12.02' && r.id === 'related' && r.group === 'checks'));
 check('no purchase or stock register here (10.01–10.30, 13.xx)', !all.some(r => /^13\./.test(r.no) || (/^10\./.test(r.no) && r.no !== '10.13')));
@@ -145,6 +145,140 @@ check('12.02: its two bills, the credit note (minus) and the money received; no 
 const pdf = ok(api('registers.pdf', { id: 'output_gst', from: today, to: today }, acct), 'pdf');
 const html = Buffer.from(pdf.dataUrl.split(',')[1], 'base64').toString('utf8');
 check('the PDF has 14.11 with its totals, the tables in words and the totals per table', /OUTPUT GST BY BILL/i.test(html) && /16,000/.test(html) && /15,000/.test(html) && /4A B2B/.test(html) && /9B Credit/.test(html) && !/app\.gstr1/.test(html), html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1500));
+
+// ================= Task 8: 14.06–14.10, and fixes carried from Task 7
+const { addUser, party, editParty } = require('./lib.js');
+const D = require('./dues.js')(B);
+const store = addUser(dt, 'Kumar Store', 'kumar@demo.in', ['STORE_MGR']);
+const mgr = addUser(dt, 'Sunil Sales Manager', 'sunil@demo.in', ['SALES_MGR']);
+const all8 = ok(api('registers.list', {}, dt), 'list 8').registers;
+check('Sales holds 14.01–14.11, in order', all8.filter(r => r.group === 'sales').map(r => r.no).join() === '14.01,14.02,14.03,14.04,14.05,14.06,14.07,14.08,14.09,14.10,14.11', all8.filter(r => r.group === 'sales').map(r => r.no));
+const def8 = id => all8.find(r => r.id === id) || {};
+check('the filters of 14.06–14.10: as on and customer; from, to and salesperson; from and to; customer; from and to', JSON.stringify(def8('dues_age').filters) === '["to","customer"]' && JSON.stringify(def8('quotations').filters) === '["from","to","person"]' &&
+  JSON.stringify(def8('leads').filters) === '["from","to"]' && JSON.stringify(def8('to_deliver').filters) === '["customer"]' && JSON.stringify(def8('counter').filters) === '["from","to"]', all8.filter(r => /^14\.(0[6-9]|10)/.test(r.no)).map(r => r.no + JSON.stringify(r.filters)));
+
+// ---- each register is refused (not listed, not runnable) to a person without its right
+[['dues_age', '14.06', store, 'the store manager (no fin.receipt.view)'], ['quotations', '14.07', cashier, 'the counter cashier (no sales.quotation.view)'], ['leads', '14.08', acct, 'the accountant (no sales.lead.view)'],
+ ['to_deliver', '14.09', cashier, 'the counter cashier (neither sales.delivery.create nor sales.sales_order.view)'], ['counter', '14.10', exec, 'the sales executive (no sales.pos_session.view)']].forEach(([id, no, tok, who]) => {
+  const l = ok(api('registers.list', {}, tok), 'list ' + who).registers, x = api('registers.run', { id }, tok), p = api('registers.pdf', { id }, tok);
+  check(no + ' is not listed for ' + who + ', and running it or its PDF is refused', !l.some(r => r.id === id) && !x.ok && x.errors[0].code === 'no_access' && !p.ok && p.errors[0].code === 'no_access', [l.map(r => r.no), x.errors, p.errors]);
+});
+check('14.09 opens with either right: the store manager (sales.delivery.create) and the sales executive (sales.sales_order.view)', ok(api('registers.list', {}, store), 'l').registers.some(r => r.id === 'to_deliver') && ok(api('registers.list', {}, exec), 'l').registers.some(r => r.id === 'to_deliver'));
+check('the store manager sees the Reports tile (14.01 and 14.09)', ok(api('me', {}, store), 'me').tiles.some(t => t.a === 'registers'));
+
+// ---- 14.06 Customer dues by age, by hand (dues.js)
+let r8 = run('dues_age', acct, { vendor: D.dues.partyId, to: today });
+const c8 = k => r8.columns.find(c => c.k === k) || {};
+check('14.06: the columns, the buckets of AGE_BUCKETS_', r8.columns.map(c => c.label).join('|') === 'Customer|Not yet due|1–30 days|31–60 days|61–90 days|91–180 days|Over 180 days|On account|Total|Most days late', r8.columns.map(c => c.label));
+let d8 = r8.rows[0] || {};
+check('14.06 as on today: 1–30 ₹500 (₹1,000 less ₹500 received), 31–60 ₹2,000, 91–180 ₹3,000, total ₹5,500', r8.rows.length === 1 && d8.customer === 'Varghese Dues' && d8.nd === 0 && d8.b30 === 500 && d8.b60 === 2000 && d8.b90 === 0 && d8.b180 === 3000 && d8.bx === 0 && d8.onAccount === 0 && d8.total === 5500 && d8.oldest === 100, d8);
+check('14.06: the totals ₹500, ₹2,000, ₹3,000, ₹5,500; the period is the one day', c8('b30').total === 500 && c8('b60').total === 2000 && c8('b180').total === 3000 && c8('total').total === 5500 && isoD(r8.from) === today && isoD(r8.to) === today, [r8.columns.map(c => c.k + '=' + c.total), r8.from, r8.to]);
+r8 = run('dues_age', acct, { vendor: D.dues.partyId, from: D.yesterday, to: D.yesterday }); d8 = r8.rows[0] || {};
+check('14.06 as on yesterday, before the ₹500 came (past balances from the allocations): 1–30 ₹1,000, total ₹6,000', d8.b30 === 1000 && d8.b60 === 2000 && d8.b180 === 3000 && d8.total === 6000, d8);
+r8 = run('dues_age', acct, { to: today });
+const ag = dtAgeing_(dtDay_(), '');
+check('14.06 without a customer is the Statements and ageing screen\'s figures, customer by customer', r8.rows.length === ag.rows.length && ag.rows.every(a => { const x = r8.rows.find(y => y.customer === a.name) || {}; return x.total === a.total && x.b30 === (a.buckets['1-30'] || 0) && x.nd === (a.buckets.not_due || 0); }) && r8.columns.find(c => c.k === 'total').total === ag.totals.total, [r8.rows, ag.rows]);
+check('Statements and ageing gives the same buckets for the customer (one ageing, two screens)', (() => { const a = ok(api('statements.ageing', { asOn: today }, accMgr), 'ageing').rows.find(x => x.partyId === D.dues.partyId) || {}; return a.buckets['1-30'] === 500 && a.buckets['31-60'] === 2000 && a.buckets['91-180'] === 3000 && a.total === 5500; })());
+
+// ---- 14.07 Quotations and conversion: three quotations by Asha, one ordered
+const Q8 = o => Object.assign({ customerId: B.walk.id, lines: [{ item_id: B.consult.id, qty: 1 }], valid_until: new Date(Date.now() + 19800000 + 10 * 864e5).toISOString().slice(0, 10), ready: true }, o);
+const q1 = ok(api('cq.save', Q8(), exec), 'q1').quote, q2 = ok(api('cq.save', Q8({ lines: [{ item_id: B.design.id, qty: 1 }, { item_id: B.manual.id, qty: 1, optional: true }] }), exec), 'q2').quote, q3 = ok(api('cq.save', Q8({ lines: [{ item_id: B.manual.id, qty: 2 }] }), exec), 'q3').quote;
+const o8 = ok(api('cq.order', { id: q1.id, version: ok(api('cq.get', { id: q1.id }, exec), 'g').quote.version }, exec), 'order from q1');
+r8 = run('quotations', acct);
+check('14.07: the columns', r8.columns.map(c => c.label).join('|') === 'Quotation|Date|Customer or lead|Salesperson|Value before tax|Total|Status|Ordered', r8.columns.map(c => c.label));
+const qr = n => r8.rows.find(x => x.no === n) || {};
+check('14.07: three quotations by Asha; the first ordered, the others not', r8.rows.length === 3 && r8.rows.every(x => x.by === 'Asha Sales' && x.customer === 'Anil Kumar') && qr(q1.no).ordered === 'yes' && qr(q1.no).status === 'ordered' && qr(q2.no).ordered === 'no' && qr(q3.no).ordered === 'no', r8.rows);
+check('14.07: the optional item is left out of the value, as on the quotation: ₹5,000 (not ₹7,000), total ₹5,900', qr(q2.no).value === 5000 && qr(q2.no).total === 5900 && qr(q2.no).value === q2.taxable, [qr(q2.no), q2.taxable]);
+check('14.07: values ₹10,000, ₹5,000, ₹4,000; total ₹19,000', qr(q1.no).value === 10000 && qr(q3.no).value === 4000 && r8.columns.find(c => c.k === 'value').total === 19000, r8.rows);
+const sq = (r8.subtotals || [])[0] || { totals: {} };
+check('14.07: Asha\'s conversion 1 of 3, 33.3 %, in her totals row (named for her) and the note', r8.subtotals.length === 1 && sq.key === 'Asha Sales' && sq.label === 'Asha Sales' && sq.totals.ordered === '1 of 3 · 33.3 %' && sq.totals.value === 19000 && r8.conversion === 33.3 && /1 of 3 \(33\.3 %\)/.test(r8.note), [r8.subtotals, r8.note]);
+const ashaId = Store.find('mdm.user', u => u.login === 'asha@demo.in')[0].id, l8 = ok(api('registers.list', {}, acct), 'l').people;
+check('14.07: Asha is offered as a salesperson; the filter keeps hers; another person has none', l8.some(p => p.id === ashaId && p.name === 'Asha Sales') && run('quotations', acct, { person: ashaId }).rows.length === 3 && run('quotations', acct, { person: 'nobody' }).rows.length === 0, l8);
+const rv = ok(api('cq.send', { id: q3.id, version: ok(api('cq.get', { id: q3.id }, exec), 'g').quote.version, how: 'print' }, exec), 'send q3');
+ok(api('cq.revise', { id: q3.id, version: rv.quote.version }, exec), 'revise q3');
+r8 = run('quotations', acct);
+check('14.07: a revised quotation is left out and its revision counts in its place (still 3, 1 ordered)', r8.rows.length === 3 && r8.rows.some(x => x.no === q3.no + '-R1') && !r8.rows.some(x => x.no === q3.no) && r8.conversion === 33.3, r8.rows.map(x => x.no));
+
+// ---- 14.08 Leads by stage and source: two leads from Walk-in, one won
+const L8 = o => Object.assign({ phone: '', country: 'IN', state: '32', city: 'Kochi', source: 'walk_in', priority: 'warm', interest: 'Training' }, o);
+const la = ok(api('crm.leadSave', L8({ name: 'Joseph Walk-in', phone: '9846011111', value: '50,000' }), exec), 'lead a').lead;
+ok(api('crm.leadSave', L8({ name: 'Mary Walk-in', phone: '9846022222', value: '20,000' }), exec), 'lead b');
+ok(api('crm.link', { id: la.id, version: la.version, partyId: B.walk.partyId }, exec), 'link');
+ok(api('crm.stage', { id: la.id, stage: 'won' }, exec), 'won');
+ok(api('crm.leadSave', L8({ name: 'Phone enquiry', phone: '9846033333', source: 'phone', value: '9,000' }), sup), 'the Super admin\'s own lead');
+r8 = run('leads', exec);
+check('14.08: the columns; no total of all rows (the two groups count the same leads)', r8.columns.map(c => c.label).join('|') === 'Stage or how they came|Leads|Won|Expected value|Value won' && r8.columns.every(c => c.total === undefined), r8.columns);
+const lr = (by, w) => r8.rows.find(x => x.by === by && x.what === w) || {};
+check('14.08 for Asha (she sees her own two): by source Walk-in 2 leads, 1 won, ₹70,000 expected', lr('app.lead_by_source', 'walk_in').leads === 2 && lr('app.lead_by_source', 'walk_in').won === 1 && lr('app.lead_by_source', 'walk_in').value === 70000 && !r8.rows.some(x => x.what === 'phone'), r8.rows);
+check('14.08: by stage New 1 (₹20,000) and Won 1 (₹50,000)', lr('app.lead_by_stage', 'new').leads === 1 && lr('app.lead_by_stage', 'new').value === 20000 && lr('app.lead_by_stage', 'won').leads === 1 && lr('app.lead_by_stage', 'won').won === 1 && r8.rows.filter(x => x.by === 'app.lead_by_stage').length === 2, r8.rows);
+const ls8 = k => (r8.subtotals || []).find(s => s.key === k) || { totals: {} };
+check('14.08: each group\'s total is the period\'s: 2 leads, 1 won, ₹70,000', ['app.lead_by_stage', 'app.lead_by_source'].every(k => ls8(k).totals.leads === 2 && ls8(k).totals.won === 1 && ls8(k).totals.value === 70000), r8.subtotals);
+check('14.08: the stage column shows codes by status.<code> first (pre), so New is the lead stage, not the tax regime', r8.columns[0].kind === 'status' && r8.columns[0].pre === 'status' && uiBundle_('en').text['status.new'] === 'New');
+r8 = run('leads', sup);
+check('14.08 for the Super admin (sees every lead): 3 leads, Phone 1 with ₹9,000', ls8('app.lead_by_source').totals.leads === 3 && lr('app.lead_by_source', 'phone').leads === 1 && lr('app.lead_by_source', 'phone').value === 9000, r8.rows);
+
+// ---- 14.09 Deliveries pending: an order of 10 with 4 delivered shows 6 pending
+const g18b = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
+let rack = ok(api('items.save', { base_uom: 'NOS', tax_code_id: g18b, name: 'Steel rack', hsn_sac: '7326', rate: 1000 }, dt), 'rack').item; ok(api('items.verifyTax', { id: rack.id, version: rack.version }, acct), 'v');
+ok(api('items.opening', { id: rack.id, qty: 50, unit_cost: 600 }, store), 'opening');
+const promised = new Date(Date.now() + 19800000 - 5 * 864e5).toISOString().slice(0, 10);
+const so8 = ok(api('orders.save', { customerId: B.walk.id, lines: [{ item_id: rack.id, qty: 10, promised_date: promised }], confirm: true }, exec), 'order of 10').order;
+ok(api('deliveries.create', { orderId: so8.id, lines: [{ soLineId: so8.lines[0].id, qty: 4 }] }, store), 'deliver 4');
+r8 = run('to_deliver', store);
+check('14.09: the columns', r8.columns.map(c => c.label).join('|') === 'Order|Order date|Customer|Item|Ordered|Delivered|Still to send|Unit|Promised by|Days since promised', r8.columns.map(c => c.label));
+const pd = r8.rows.find(x => x.no === so8.no) || {};
+check('14.09: the order of 10 with 4 delivered shows 6 still to send, promised 5 days ago', r8.rows.length === 1 && pd.qty === 10 && pd.delivered === 4 && pd.pending === 6 && pd.item === 'Steel rack' && pd.customer === 'Anil Kumar' && pd.late === 5 && pd.uom === 'NOS', r8.rows);
+check('14.09: services (billed, never delivered) are not listed; the customer filter keeps or leaves it', !r8.rows.some(x => x.item === 'Consulting') && run('to_deliver', exec, { vendor: B.walk.partyId }).rows.length === 1 && run('to_deliver', exec, { vendor: B.reg.partyId }).rows.length === 0);
+
+// ---- 14.10 Counter sales by day: cash ₹2,360 and UPI ₹1,180
+ok(api('modules.apply', { changes: [{ code: 'POS', on: true }] }, dt), 'POS on');
+ok(api('pos.setup', { customerId: B.walk.id, locationId: ok(api('pos.home', { setup: true }, mgr), 'h').placeId }, mgr), 'counter set up');
+ok(api('pos.open', { float: 500 }, cashier), 'counter open');
+ok(api('pos.sell', { token: 't8a', lines: [{ item_id: rack.id, qty: 2 }], payments: [{ mode: 'cash', amount: 2360 }] }, cashier), 'cash sale');
+ok(api('pos.sell', { token: 't8b', lines: [{ item_id: rack.id, qty: 1 }], payments: [{ mode: 'upi', amount: 1180, ref: 'UPI8899' }] }, cashier), 'UPI sale');
+const ses = ok(api('pos.home', {}, cashier), 'h').session;
+ok(api('pos.close', { version: ses.version, counted: 2850, note: 'Ten rupees short' }, cashier), 'close: ₹10 short (₹2,860 expected)');
+r8 = run('counter', cashier);
+check('14.10: the columns', r8.columns.map(c => c.label).join('|') === 'Day|Bills|Cash|Card|UPI|On credit|Total|Cash short or over', r8.columns.map(c => c.label));
+const cd = r8.rows[0] || {};
+check('14.10 for the day: 2 bills, cash ₹2,360, UPI ₹1,180, card and credit nil, total ₹3,540, ₹10 short', r8.rows.length === 1 && cd.bills === 2 && cd.cash === 2360 && cd.upi === 1180 && cd.card === 0 && cd.credit === 0 && cd.total === 3540 && cd.diff === -10 && isoD(cd.date) === today, cd);
+check('14.10: the totals row counts the bills (2) and adds the money', r8.columns.find(c => c.k === 'bills').total === 2 && r8.columns.find(c => c.k === 'total').total === 3540 && r8.columns.find(c => c.k === 'diff').total === -10, r8.columns.map(c => c.k + '=' + c.total));
+check('14.10: the Super admin (sets up the counter) sees the cashier\'s day; the accountant, who does not, sees only her own sessions: none', run('counter', sup).rows.length === 1 && run('counter', acct).rows.length === 0);
+
+// ---- carried: 14.11 puts a nil rated or exempt line in table 8 (taxable only), out of 4A, 5, 7 and 9B
+const nair = (() => { const x = ok(api('parties.save', party({ name: 'Nair Stores', phone: '9847077777', party_type: 'individual', segment: 'retailer' }), exec), 'nair').party; ok(editParty(accMgr, x.id, b => Object.assign(b.customer, { credit_limit: 500000, credit_status: 'open' })), 'credit'); return { partyId: x.id, id: Store.find('mdm.customer', c => c.party_id === x.id)[0].id }; })();
+const soN = ok(api('orders.save', { customerId: nair.id, lines: [{ item_id: B.manual.id, qty: 1 }, { item_id: D.training.id, qty: 1 }], confirm: true }, exec), 'mixed order').order;
+const billN = ok(api('invoices.create', { orderId: soN.id }, dt), 'mixed bill');
+r8 = run('output_gst', acct, { vendor: nair.partyId });
+const tN = r8.rows.find(x => x.table === 'app.gstr1_7') || {}, nN = r8.rows.find(x => x.table === 'app.gstr1_8') || {};
+check('14.11: the bill with a 5 % line (₹2,000) and a nil line (₹1,000) is two rows: table 7 ₹2,000 with CGST ₹50 and SGST ₹50, and 8 Nil ₹1,000 with no tax', r8.rows.length === 2 && tN.taxable === 2000 && tN.cgst === 50 && tN.sgst === 50 && nN.taxable === 1000 && nN.igst === 0 && nN.cgst === 0 && nN.sgst === 0 && nN.cess === 0 && /nil rated or exempt/.test(nN.doc) && nN.doc.indexOf(billN.no) >= 0, r8.rows);
+check('14.11: totals per table 7 ₹2,000 and 8 ₹1,000, in the order 7, 8', (r8.subtotals || []).map(s => s.key).join() === 'app.gstr1_7,app.gstr1_8' && r8.subtotals[0].totals.taxable === 2000 && r8.subtotals[1].totals.taxable === 1000, r8.subtotals);
+r8 = run('output_gst', acct);
+const byDoc = s => r8.rows.find(x => String(x.doc).indexOf(s) >= 0 && x.table !== 'app.gstr1_8') || {};
+check('14.11: the hand figures of the first bills still hold (A ₹10,000 4A, B ₹5,000 4A, C ₹2,000 7, the credit note −₹1,000 9B)', byDoc(B.billA.no).taxable === 10000 && byDoc(B.billA.no).table === 'app.gstr1_4a' && byDoc(B.billB.no).igst === 900 && byDoc(B.billC.no).taxable === 2000 && byDoc(B.billC.no).table === 'app.gstr1_7' && byDoc(B.cn.no).taxable === -1000 && byDoc(B.cn.no).table === 'app.gstr1_9b');
+check('14.11: the three nil bills of the dues customer are table 8 alone (₹6,000), and 8 holds ₹7,000 in all; 4A still ₹15,000, 9B −₹1,000; 7 ₹7,000 (bill C ₹2,000, the mixed bill\'s 5 % line ₹2,000 and the two counter bills ₹3,000)', (() => { const s = k => ((r8.subtotals || []).find(g => g.key === k) || { totals: {} }).totals.taxable; return r8.rows.filter(x => x.customer === 'Varghese Dues').every(x => x.table === 'app.gstr1_8') && r8.rows.filter(x => x.customer === 'Varghese Dues').length === 3 && s('app.gstr1_8') === 7000 && s('app.gstr1_4a') === 15000 && s('app.gstr1_9b') === -1000 && s('app.gstr1_7') === 7000; })(), r8.subtotals);
+check('the caption of table 8 in three languages', uiBundle_('en').text['app.gstr1_8'] === '8 Nil rated and exempt' && uiBundle_('hi').text['app.gstr1_8'] && uiBundle_('ml').text['app.gstr1_8'] && uiBundle_('ml').text['app.gstr1_8'] !== '8 Nil rated and exempt');
+
+// ---- carried: 14.01 leaves out cancelled orders and drafts unless the status filter picks them
+const dr8 = ok(api('orders.save', { customerId: B.walk.id, lines: [{ item_id: B.manual.id, qty: 1 }] }, exec), 'draft order').order;
+const cc8 = ok(api('orders.save', { customerId: B.walk.id, lines: [{ item_id: B.manual.id, qty: 3 }], confirm: true }, exec), 'to cancel').order;
+ok(api('orders.cancel', { id: cc8.id, version: Store.get('sales.sales_order', cc8.id).version, reason: 'Customer changed mind' }, mgr), 'cancel');
+r8 = run('orders', acct);
+check('14.01: no cancelled order or draft in the rows or the totals when no status is picked', !r8.rows.some(x => x.no === dr8.no || x.no === cc8.no) && !r8.rows.some(x => x.status === 'cancelled' || x.status === 'draft'), r8.rows.map(x => x.no + ':' + x.status));
+check('14.01: the cancelled order shows when Cancelled is picked, the drafts when Draft is (this one and the draft order 14.07\'s quotation made)', run('orders', acct, { status: 'cancelled' }).rows.map(x => x.no).join() === cc8.no && run('orders', acct, { status: 'draft' }).rows.map(x => x.no).sort().join() === [dr8.no, Store.get('sales.sales_order', o8.orderId).so_no].sort().join(), [run('orders', acct, { status: 'cancelled' }).rows.map(x => x.no + ':' + x.status), run('orders', acct, { status: 'draft' }).rows.map(x => x.no + ':' + x.status), dr8.no, cc8.no, Store.get('sales.sales_order', dr8.id).status]);
+
+// ---- carried: 11.05 shows the decision in words through the status kind, and never a return to the supplier
+const cnl = Store.find('sales.credit_note_line', l => l.credit_note_id === B.cn.id)[0] || {};
+Tx._raw('sales.return_disposition', [
+  { id: Utilities.getUuid(), company_id: Store.all('mdm.company')[0].id, credit_note_id: B.cn.id, credit_note_line_id: cnl.id || '', item_id: B.consult.id, action: 'restock', qty: 1, value: 600, loss_value: 0, decided_by: Store.find('mdm.user', u => u.login === 'meera@demo.in')[0].id, decided_at: new Date(), status: 'done' },
+  { id: Utilities.getUuid(), company_id: Store.all('mdm.company')[0].id, credit_note_id: B.cn.id, credit_note_line_id: cnl.id || '', item_id: B.consult.id, action: 'return_to_vendor', qty: 1, value: 600, loss_value: 0, decided_by: Store.find('mdm.user', u => u.login === 'meera@demo.in')[0].id, decided_at: new Date(), status: 'done' }]);
+Store.forget('sales.return_disposition'); Store._memo = {};
+r8 = run('dispositions', dt);
+const ac8 = r8.columns.find(c => c.k === 'action') || {};
+check('11.05: the decision is a code shown in words (status kind): restock reads "Back to the store", not "restock"', ac8.kind === 'status' && r8.rows.length === 1 && r8.rows[0].action === 'restock' && uiBundle_('en').text['opt.restock'] === 'Back to the store', [ac8, r8.rows]);
+check('11.05 never shows a return to the supplier, and the decision screen never offers one', !r8.rows.some(x => /return.?to.?vendor|supplier/i.test(String(x.action))) && ok(api('dispose.pending', {}, dt), 'pending').actions.indexOf('return_to_vendor') < 0 && ok(api('dispose.pending', {}, dt), 'pending').actions.indexOf('restock') >= 0, ok(api('dispose.pending', {}, dt), 'p').actions);
+const pdf11 = Buffer.from(ok(api('registers.pdf', { id: 'dispositions', from: today, to: today }, dt), 'pdf').dataUrl.split(',')[1], 'base64').toString('utf8');
+check('11.05 PDF: the decision in words, no supplier', /Restock/.test(pdf11) && !/restock</.test(pdf11) && !/vendor|supplier/i.test(pdf11.replace(/<[^>]+>/g, ' ')), pdf11.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 800));
 
 // ---- the same on drop4's data, in its own run
 const cp = require('child_process').spawnSync(process.execPath, [__filename, 'drop4.js'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });

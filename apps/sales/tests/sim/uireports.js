@@ -1,7 +1,8 @@
 // Sales app (Task 7) in the real page, on a phone: the Accounts manager opens Reports (Sales, Customers and money, Checks), runs
 // 14.11 Output GST by bill, downloads Excel and the file is read back with SheetJS: dates are dates, amounts are numbers, the
 // GSTR-1 table shows in words, and the totals rows (per table, then the total) match the figures by hand. The CSV ends with the
-// same totals. Then the same screen in Malayalam.
+// same totals. Task 8: 14.06 Customer dues by age for one customer, as on today, downloaded to Excel and read back: the buckets
+// by hand (1–30 ₹500, 31–60 ₹2,000, 91–180 ₹3,000, total ₹5,500). Then the same screen in Malayalam.
 // Needs an xlsx@0.18.5 package: XLSX_LIB, else the sibling digitrans-purchase's node_modules/xlsx.
 const fs = require('fs'), path = require('path');
 const LIBS = [process.env.XLSX_LIB, path.join(__dirname, '../../../../../../../digitrans-purchase/node_modules/xlsx'), 'C:/Users/Leejoe/.claude/digitrans-purchase/node_modules/xlsx', path.join(__dirname, '../../../../xlsxlib/node_modules/xlsx')].filter(Boolean);
@@ -74,6 +75,30 @@ const B = require('./outgst.js')();
   const cs = l => l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(x => x.replace(/^"|"$/g, '')), ch0 = cs(csv[0]), last = cs(csv[csv.length - 1]);
   expect('the CSV ends with the totals row: ₹16,000, CGST ₹860', csv.length === 9 && last[0] === 'Total' && Number(last[ch0.indexOf('Taxable value')]) === 16000 && Number(last[ch0.indexOf('CGST')]) === 860, [csv[0], csv.slice(-4)]);
   expect('the CSV has the totals per table before it, the table in words', cs(csv[5])[0] === 'Total 4A B2B (registered)' && Number(cs(csv[5])[ch0.indexOf('Taxable value')]) === 15000 && csv.slice(1, 5).some(l => l.includes('9B Credit notes')), csv.slice(1));
+
+  // ---- Task 8: 14.06 Customer dues by age, one customer, Excel read back (its books made only now, after 14.11's figures)
+  const D = require('./dues.js')(B);   // bills 10, 40 and 100 days past due
+  await clearToasts();
+  await p.evaluate(() => go('registers')); await wait(1200);
+  const t4 = await p.textContent('body');
+  expect('Sales lists 14.06–14.10 too', ['14.06 Customer dues by age', '14.07 Quotations and conversion', '14.09 Deliveries pending', '14.10 Counter sales by day'].every(x => t4.includes(x)) && !t4.includes('14.08 Leads'), t4.slice(0, 600));
+  await p.click('main button:has-text("14.06 Customer dues by age")'); await wait(1300);
+  expect('14.06 asks As on and the customer, no From', await p.isVisible('#rf_to') && await p.isVisible('#rf_v') && !(await p.$('#rf_from')) && (await k.text()).includes('As on'));
+  await p.selectOption('#rf_v', D.dues.partyId); await clearToasts();
+  await p.click('main button:has-text("Find")'); await wait(1300);
+  const t5 = await k.text();
+  expect('14.06 shows one row, the customer with ₹500, ₹2,000 and ₹3,000, total ₹5,500', t5.includes('Varghese Dues') && t5.includes('5,500') && t5.includes('2,000') && t5.includes('3,000') && t5.includes(' · 1 · '), t5.slice(0, 1500));
+  expect('14.06 fits a phone', await k.fits());
+  await k.shot('4-dues');
+  await p.click('main button:has-text("Download")'); await wait(300);
+  const [d6] = await Promise.all([p.waitForEvent('download'), p.click('#exm_reg button:has-text("Excel")')]);
+  const f6 = path.join(require('os').tmpdir(), 'dt-sales-reports-14.06.xlsx'); await d6.saveAs(f6);
+  const a6 = XLSX.utils.sheet_to_json(XLSX.readFile(f6).Sheets[XLSX.readFile(f6).SheetNames[0]], { header: 1, raw: true }), h6 = a6[0], i6 = l => h6.indexOf(l);
+  expect('the 14.06 file is named for it', /^14\.06 Customer dues by age-\d{4}-\d\d-\d\d\.xlsx$/.test(d6.suggestedFilename()), d6.suggestedFilename());
+  expect('the 14.06 headings are the buckets', h6.join('|') === 'Customer|Not yet due|1–30 days|31–60 days|61–90 days|91–180 days|Over 180 days|On account|Total|Most days late', h6);
+  const row6 = a6[1] || [], tot6 = a6[a6.length - 1] || [];
+  expect('the customer\'s row by hand, as numbers: 0, 500, 2,000, 0, 3,000, 0, 0, 5,500, 100 days', a6.length === 3 && row6[0] === 'Varghese Dues' && ['Not yet due', '1–30 days', '31–60 days', '61–90 days', '91–180 days', 'Over 180 days', 'On account', 'Total', 'Most days late'].map(l => row6[i6(l)]).join() === '0,500,2000,0,3000,0,0,5500,100', a6);
+  expect('the totals row: Total, ₹500, ₹2,000, ₹3,000, ₹5,500', tot6[0] === 'Total' && tot6[i6('1–30 days')] === 500 && tot6[i6('31–60 days')] === 2000 && tot6[i6('91–180 days')] === 3000 && tot6[i6('Total')] === 5500 && typeof tot6[i6('Total')] === 'number', tot6);
 
   // ---- Malayalam
   const r = api('user.language', { lang: 'ml' }, ch.data.token); if (!r.ok) throw new Error(JSON.stringify(r));

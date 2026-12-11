@@ -16,5 +16,8 @@
  {"key": "app.gstr1_5", "en": "5 B2C large", "hi": "5 B2C बड़े", "ml": "5 B2C വലിയവ"},
  {"key": "app.gstr1_6a", "en": "6A Exports", "hi": "6A निर्यात", "ml": "6A കയറ്റുമതി"},
  {"key": "app.gstr1_7", "en": "7 B2C (others)", "hi": "7 B2C (अन्य)", "ml": "7 B2C (മറ്റുള്ളവ)"},
+ {"key": "app.gstr1_8", "en": "8 Nil rated and exempt", "hi": "8 शून्य दर और छूट प्राप्त", "ml": "8 പൂജ്യം നിരക്കും ഒഴിവാക്കിയവയും"},
+ {"key": "app.lead_by_stage", "en": "By stage", "hi": "चरण के अनुसार", "ml": "ഘട്ടം തിരിച്ച്"},
+ {"key": "app.lead_by_source", "en": "By how they came", "hi": "कैसे आए, उसके अनुसार", "ml": "എങ്ങനെ വന്നു എന്നതനുസരിച്ച്"},
  {"key": "app.gstr1_9b", "en": "9B Credit notes", "hi": "9B क्रेडिट नोट", "ml": "9B ക്രെഡിറ്റ് നോട്ടുകൾ"}
 ]

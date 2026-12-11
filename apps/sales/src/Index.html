@@ -1133,7 +1133,7 @@ function csvDownload(name, head, rows) {
 function xlsxCell(c, v) {
   if (v == null || v === '') return '';
   if (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct') { var n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? String(v) : n; }
-  if (c.kind === 'status' || c.kind === 'choice') return opt(v);
+  if (c.kind === 'status' || c.kind === 'choice') return regOpt(c, v);
   if (c.kind === 'datetime') { var t = new Date(v).getTime(); if (!isNaN(t)) return { t: 'n', v: (t + 19800000) / 864e5 + 25569, z: 'dd-mm-yyyy hh:mm' }; }   // Drop 22 pass 5: the time kept (India time), as on the screen
   if (c.kind === 'date' || c.kind === 'datetime') { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(isoDay(v)); return m ? { t: 'n', v: Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 + 25569, z: 'dd-mm-yyyy' } : String(v); }
   return String(v);
@@ -1160,7 +1160,9 @@ function exportMenuGet(key, get, pdf, csv) {
     (pdf ? one('pdf', 'picture_as_pdf', T('action.pdf_report', 'PDF')) : '') + (csv ? one('csv', 'csv', T('action.csv', 'Download for Excel (CSV)')) : '') + '</span></span>';
 }
 /** A cell as the CSV file shows it: choices in words, times as the screen shows them. */
-function csvVal(c, v) { if (v == null || v === '') return ''; if (c.kind === 'status' || c.kind === 'choice') return opt(v); if (c.kind === 'datetime') return new Date(v).toLocaleString('en-IN'); if (c.kind === 'date') return isoDay(v); return v; }
+/** Task 8: a code in words; a column with pre (14.08: status) reads <pre>.<code> first (a lead's stage New, not the tax regime). */
+function regOpt(c, v) { return c.pre ? T(c.pre + '.' + v, opt(v)) : opt(v); }
+function csvVal(c, v) { if (v == null || v === '') return ''; if (c.kind === 'status' || c.kind === 'choice') return regOpt(c, v); if (c.kind === 'datetime') return new Date(v).toLocaleString('en-IN'); if (c.kind === 'date') return isoDay(v); return v; }
 function csvExport(d) { csvDownload(d.name, d.cols.map(function (c) { return c.label; }), d.rows.map(function (r) { return r.map(function (v, i) { return csvVal(d.cols[i], v); }); }).concat(d.foot || [])); }
 function exportToggle(key) { var m = $('#exm_' + key); if (m) m.hidden = !m.hidden; }
 function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else e.get(function (d) { if (how === 'csv') csvExport(d); else xlsxDownload(d.name, d.cols, d.rows, d.foot); }); }
@@ -2574,7 +2576,7 @@ function regFilters(r, d, f) {
   if (has('loc')) parts.push(pick('rf_loc', T('field.place', 'Place'), d.places || [], f.loc));
   if (has('cat')) parts.push(pick('rf_cat', T('field.category_name', 'Category'), d.categories || [], f.cat));
   if (has('kind')) parts.push(pick('rf_kind', T('field.kind', 'Kind'), ['spot', 'emergency'].map(function (k) { return { id: k, name: opt(k) }; }), f.kind));   // Drop 23: register 10.29
-  if (has('person')) parts.push(pick('rf_person', T('field.buyer_user_id', 'Bought by'), d.people || [], f.person));
+  if (has('person')) parts.push(pick('rf_person', T('field.salesperson', 'Salesperson'), d.people || [], f.person));   // Task 8: 14.07, the maker of a quotation
   if (has('vehicle')) parts.push('<label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="rf_vehicle" value="' + esc(f.vehicle || '') + '"></label>');
   return '<div class="prices" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + parts.join('') + '</div>';
 }
@@ -2590,25 +2592,29 @@ function regCell(c, x) {
   if (c.kind === 'num' || c.kind === 'pct') return '<td class="n">' + v + '</td>';
   if (c.kind === 'date') return '<td>' + fdate(v) + '</td>';
   if (c.kind === 'datetime') return '<td>' + new Date(v).toLocaleString('en-IN') + '</td>';
-  if (c.kind === 'status') return '<td>' + esc(opt(v)) + '</td>';
+  if (c.kind === 'status') return '<td>' + esc(regOpt(c, v)) + '</td>';
   return '<td>' + esc(v) + '</td>';
 }
+/** Task 8: a total in a register's totals rows: money as money, other figures as they come (counts, 14.07's conversion). */
+function regTot(c, v) { return c.kind === 'money' ? money(v || 0) : esc(String(v)); }
+function regGroupName(g) { return g.label || opt(g.key); }
 PAGES.register = function () {
   var r = S.reg, d = S.regs, f = S.regF;
   $('#app').innerHTML = bar(r.no + ' ' + r.title, 'summarize', true) + '<main><div class="card noprint">' + regFilters(r, d, f) +
     '<div class="row"><button class="btn grow" onclick="regApply()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
     '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button>' + exportMenuGet('reg', function (cb) { cb({ name: r.no + ' ' + r.title, cols: r.columns, rows: r.rows.map(function (x) { return r.columns.map(function (c) { return x[c.k]; }); }), foot: regFoot(r) }); }, regPdf, true) + '</div></div>' +
-    '<div class="card"><span class="muted">' + esc(r.about) + ' · ' + fdate(r.from) + ' – ' + fdate(r.to) + ' · ' + r.count + (r.note ? ' · ' + esc(r.note) : '') + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr>' + r.columns.map(function (c) { return '<th' + (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? ' class="n"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    '<div class="card"><span class="muted">' + esc(r.about) + ' · ' + (isoDay(r.from) === isoDay(r.to) ? fdate(r.to) : fdate(r.from) + ' – ' + fdate(r.to)) + ' · ' + r.count + (r.note ? ' · ' + esc(r.note) : '') + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr>' + r.columns.map(function (c) { return '<th' + (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? ' class="n"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     (r.rows.length ? r.rows.map(function (x) { return '<tr>' + r.columns.map(function (c) { return regCell(c, x); }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + r.columns.length + '" class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</td></tr>') +
-    (r.subtotals || []).map(function (g) { return '<tr class="tot">' + r.columns.map(function (c, k) { return c.total != null ? '<td class="n">' + money(g.totals[c.k] || 0) + '</td>' : '<td>' + (k === 0 ? esc(T('field.total_short', 'Total') + ' ' + opt(g.key)) : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
-    (r.columns.some(function (c) { return c.total != null; }) ? '<tr class="tot">' + r.columns.map(function (c, k) { return c.total != null ? '<td class="n"><b>' + money(c.total) + '</b></td>' : '<td>' + (k === 0 ? '<b>' + esc(T('field.total_short', 'Total')) + '</b>' : '') + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table></div></div></main>';
+    (r.subtotals || []).map(function (g) { return '<tr class="tot">' + r.columns.map(function (c, k) { var t = g.totals[c.k]; return t != null ? '<td class="n">' + regTot(c, t) + '</td>' : '<td>' + (k === 0 ? esc(T('field.total_short', 'Total') + ' ' + regGroupName(g)) : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
+    (r.columns.some(function (c) { return c.total != null; }) ? '<tr class="tot">' + r.columns.map(function (c, k) { return c.total != null ? '<td class="n"><b>' + regTot(c, c.total) + '</b></td>' : '<td>' + (k === 0 ? '<b>' + esc(T('field.total_short', 'Total')) + '</b>' : '') + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table></div></div></main>';
 };
 function regPdf() { call('registers.pdf', S.regP, pdfSave); }
 /** Task 7: the totals rows of a register for Excel and CSV: the totals per group (14.11: per GSTR-1 table), then the money columns added up, as on the screen; null when it has none. */
 function regFoot(r) {
-  if (!r.columns.some(function (c) { return c.total != null; })) return null;
-  return (r.subtotals || []).map(function (g) { return r.columns.map(function (c, k) { return c.total != null ? (g.totals[c.k] || 0) : k === 0 ? T('field.total_short', 'Total') + ' ' + opt(g.key) : ''; }); })
-    .concat([r.columns.map(function (c, k) { return c.total != null ? c.total : k === 0 ? T('field.total_short', 'Total') : ''; })]);
+  var grand = r.columns.some(function (c) { return c.total != null; }), subs = r.subtotals || [];
+  if (!grand && !subs.length) return null;
+  return subs.map(function (g) { return r.columns.map(function (c, k) { var t = g.totals[c.k]; return t != null ? t : k === 0 ? T('field.total_short', 'Total') + ' ' + regGroupName(g) : ''; }); })
+    .concat(grand ? [r.columns.map(function (c, k) { return c.total != null ? c.total : k === 0 ? T('field.total_short', 'Total') : ''; })] : []);   // Task 8: no total of all rows where the groups count the same rows (14.08)
 }
 function needPick(on, onch, id) { return '<label>' + esc(T('field.mandatory_q', 'Mandatory or optional')) + '<select' + (id ? ' id="' + id + '"' : '') + (onch ? ' onchange="' + onch + '"' : '') + '><option value="yes"' + (on ? ' selected' : '') + '>' + esc(opt('mandatory')) + '</option><option value="no"' + (on ? '' : ' selected') + '>' + esc(opt('optional')) + '</option></select></label>'; }
 
