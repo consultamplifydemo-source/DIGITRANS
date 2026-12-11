@@ -88,15 +88,24 @@ function apiRegisterRun_(p, user) {
  */
 var REG_PDF_MAX_ = 2000;   // rows a register PDF holds; Excel on the page has them all
 function apiRegisterPdf_(p, user) {
-  var r = apiRegisterRun_(p, user), cs = r.columns || [], sentence = function (v) {
-    if (/^app\./.test(v)) { var t = Store.find('cfg.ui_text', function (x) { return x.key === v; })[0]; if (t) return t.en; v = v.slice(4); }   // Task 7: an app caption in words
-    v = String(v).replace(/_/g, ' '); return v.charAt(0).toUpperCase() + v.slice(1); };
+  var r = apiRegisterRun_(p, user), cs = r.columns || [], en = null;
+  // Task 9: a code reads as the screen shows it (regOpt and opt in Index.html): app.<x> is the app's own caption, a column with pre
+  // reads <pre>.<code> first, then opt.<code>; only a code with no caption falls back to the code in sentence case
+  var caption = function (k) {
+    if (!en) { en = {}; Store.all('cfg.ui_text').forEach(function (x) { if (x.key && x.en) en[x.key] = x.en; }); }
+    return en[k];
+  };
+  var sentence = function (v, pre) {
+    v = String(v);
+    if (/^app\./.test(v)) { var a = caption(v); if (a) return a; v = v.slice(4); }
+    else { var t = (pre && caption(pre + '.' + v)) || caption('opt.' + v); if (t) return t; }
+    v = v.replace(/_/g, ' '); return v.charAt(0).toUpperCase() + v.slice(1); };
   var cell = function (c, x) {
     var v = x[c.k]; if (v === null || v === undefined || v === '') return '';
     if (c.kind === 'money') return dtPdfN_(v);
     if (c.kind === 'date') return dtPdfDate_(v);
     if (c.kind === 'datetime') return dtPdfDate_(v) + ' ' + Utilities.formatDate(new Date(v), 'Asia/Kolkata', 'HH:mm');
-    if (c.kind === 'status') return sentence(v);
+    if (c.kind === 'status' || c.kind === 'choice') return sentence(v, c.pre);
     return v;
   };
   var filt = [], nameOf = {

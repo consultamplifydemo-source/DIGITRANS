@@ -278,7 +278,9 @@ const ac8 = r8.columns.find(c => c.k === 'action') || {};
 check('11.05: the decision is a code shown in words (status kind): restock reads "Back to the store", not "restock"', ac8.kind === 'status' && r8.rows.length === 1 && r8.rows[0].action === 'restock' && uiBundle_('en').text['opt.restock'] === 'Back to the store', [ac8, r8.rows]);
 check('11.05 never shows a return to the supplier, and the decision screen never offers one', !r8.rows.some(x => /return.?to.?vendor|supplier/i.test(String(x.action))) && ok(api('dispose.pending', {}, dt), 'pending').actions.indexOf('return_to_vendor') < 0 && ok(api('dispose.pending', {}, dt), 'pending').actions.indexOf('restock') >= 0, ok(api('dispose.pending', {}, dt), 'p').actions);
 const pdf11 = Buffer.from(ok(api('registers.pdf', { id: 'dispositions', from: today, to: today }, dt), 'pdf').dataUrl.split(',')[1], 'base64').toString('utf8');
-check('11.05 PDF: the decision in words, no supplier', /Restock/.test(pdf11) && !/restock</.test(pdf11) && !/vendor|supplier/i.test(pdf11.replace(/<[^>]+>/g, ' ')), pdf11.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 800));
+check('11.05 PDF: the decision in words, no supplier', !/restock</.test(pdf11) && !/vendor|supplier/i.test(pdf11.replace(/<[^>]+>/g, ' ')), pdf11.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 800));
+// Task 9: the PDF reads a code by the same caption as the screen, Excel and CSV (opt.restock "Back to the store"), never the code in sentence case
+check('11.05 PDF: the decision reads as on the screen ("Back to the store", not "Restock")', pdf11.indexOf('>Back to the store<') >= 0 && !/>Restock</.test(pdf11), pdf11.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 800));
 
 // ---- the same on drop4's data, in its own run
 const cp = require('child_process').spawnSync(process.execPath, [__filename, 'drop4.js'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
