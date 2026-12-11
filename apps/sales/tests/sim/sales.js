@@ -57,12 +57,14 @@ const fullM = {}; rows(full, 'module').forEach(m => { fullM[m.code] = JSON.strin
 check('each module row is as in dd-3.04', rows(mine, 'module').every(m => fullM[m.code] === JSON.stringify(m)));
 check('every module depends only on modules that are here', rows(mine, 'module').every(m => String(m.depends_on || '').split(',').filter(Boolean).every(d => mods.includes(d))));
 // mdm.vendor is the one table of a module left out (C4, Purchase): kept so a commission agent is a party with a vendor role
-check('no table or right belongs to a module that is not here, but mdm.vendor (C4, kept for commission agents)', myT.every(t => mods.includes(t.module) || t.schema + '.' + t.table === 'mdm.vendor') && rows(mine, 'permission').every(p => !p.module || mods.includes(p.module)));
+const KEEP_P = ['mdm.vendor.create', 'mdm.vendor.edit'];   // C4 rights kept so a commission agent can be saved (app.json keep_perms)
+check('no table or right belongs to a module that is not here, but mdm.vendor and its create and edit rights (C4, kept for commission agents)', myT.every(t => mods.includes(t.module) || t.schema + '.' + t.table === 'mdm.vendor') && rows(mine, 'permission').every(p => !p.module || mods.includes(p.module) || KEEP_P.includes(p.code)));
 
 // ---- rights, roles, captions
 const fullP = {}; rows(full, 'permission').forEach(p => { fullP[p.code] = JSON.stringify(p); });
 const myP = rows(mine, 'permission');
 check('every right is as in dd-3.04', myP.length > 0 && myP.every(p => fullP[p.code] === JSON.stringify(p)), myP.length);
+check('mdm.vendor.create and mdm.vendor.edit are kept, each as in dd-3.04, with the role holders dd-3.04 gives the roles kept', KEEP_P.every(c => myP.some(p => p.code === c) && fullP[c] === JSON.stringify(myP.find(p => p.code === c))));
 check('every right belongs to a table kept (or is one of the listed extras)', myP.every(p => { const o = p.code.split('.').slice(0, 2).join('.'); return hasT(o) || ['cfg.import', 'mdm.group'].includes(o); }));
 check('no HR, payroll or purchase-order right', !myP.some(p => /^(hr\.|purchase\.(purchase_order|supplier_bill|goods_receipt|rfq|vendor_contract))/.test(p.code)));
 const fullR = {}; rows(full, 'role').forEach(r => { fullR[r.code] = JSON.stringify(r); });

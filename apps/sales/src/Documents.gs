@@ -100,10 +100,10 @@ var PDF_BUILD_ = {
   quotation: function (p, user, k) {
     var q = dtPdfRow_(k, p, user), d = apiQuoteGet_({ id: q.id, noLookups: true }, user).quote, intra = d.intra;
     return { row: q, no: d.no, date: d.date, seller: dtPdfCo_(q.company_id, q.branch_id), partyId: q.customer_party_id || '', to: { label: 'To', name: d.to.name, address: d.to.address, gstin: d.to.gstin, extra: d.to.contact || '' },
-      meta: [['Valid until', dtPdfDate_(d.valid)], ['Prices', d.taxInclusive ? 'Tax included' : 'Before tax']].concat(d.currency ? [['Currency', d.currency + ' at ' + d.fxRate + ' a ' + d.currency]] : []),   // Drop 19.6
-      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Discount %', 'r'], ['Rate', 'r'], ['Taxable', 'r'], ['GST %', 'r'], ['Amount', 'r']].concat(d.currency ? [['Amount ' + d.currency, 'r']] : []),
-      rows: d.lines.map(function (l, i) { return [i + 1, l.item + (l.note ? '\n' + l.note : '') + (l.optional ? '\nOptional: not in the total' : ''), l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.list_rate), l.manual_discount_pct ? String(l.manual_discount_pct) : '', dtPdfN_(l.net_rate), dtPdfN_(l.taxable), l.gst, dtPdfN_(dtR2_(l.taxable + l.tax))].concat(d.currency ? [l.fx_amount == null ? '' : dtPdfN_(l.fx_amount)] : []); }),
-      totals: [['Taxable value', d.taxable]].concat(dtPdfTaxRows_(d.tax, intra)).concat([['Total', d.total, true]]).concat(d.currency ? [['Total in ' + d.currency + ' (with tax at the rate)', d.fxTotal, true]] : []), words: d.words,
+      meta: [['Valid until', dtPdfDate_(d.valid)], ['Prices', d.taxInclusive ? 'Tax included' : 'Before tax']],
+      cols: [['#', 'c'], ['Item', 'l'], ['HSN/SAC', 'l'], ['Quantity', 'r'], ['List', 'r'], ['Discount %', 'r'], ['Rate', 'r'], ['Taxable', 'r'], ['GST %', 'r'], ['Amount', 'r']],
+      rows: d.lines.map(function (l, i) { return [i + 1, l.item + (l.note ? '\n' + l.note : '') + (l.optional ? '\nOptional: not in the total' : ''), l.hsn, dtPdfQty_(l.qty, l.uom), dtPdfN_(l.list_rate), l.manual_discount_pct ? String(l.manual_discount_pct) : '', dtPdfN_(l.net_rate), dtPdfN_(l.taxable), l.gst, dtPdfN_(dtR2_(l.taxable + l.tax))]; }),
+      totals: [['Taxable value', d.taxable]].concat(dtPdfTaxRows_(d.tax, intra)).concat([['Total', d.total, true]]), words: d.words,
       notes: d.terms ? [['Terms', d.terms]] : [], sign: true, sendTo: d.to };
   },
   sales_order: function (p, user, k) { return dtPdfOrder_(p, user, k, false); },
@@ -112,8 +112,8 @@ var PDF_BUILD_ = {
     var dl = dtPdfRow_(k, p, user), o = Store.get('sales.sales_order', dl.sales_order_id) || {}, cust = dtPdfParty_(o.customer_party_id), seller = dtPdfCo_(dl.company_id, dl.branch_id);
     var ship = o.shipping_address_id ? Store.get('mdm.party_address', o.shipping_address_id) : null, rows = [], total = 0;
     Store.find('sales.delivery_line', function (x) { return x.delivery_id === dl.id; }).forEach(function (x, i) {
-      var sl = Store.get('sales.so_line', x.so_line_id) || {}, it = dtPdfItem_(x.item_id), lot = x.lot_id ? Store.get('purchase.stock_lot', x.lot_id) : null, val = dtR2_(dtNum_(x.qty) * dtNum_(sl.net_rate));
-      total += val; rows.push([i + 1, (it.name || '') + (lot ? (Stock.serial(Store.get('mdm.item', x.item_id) || {}) ? '\nS/N ' : '\nBatch ') + lot.lot_no + (lot.expiry_date ? ', expiry ' + dtPdfDate_(lot.expiry_date) : '') : ''), it.hsn_sac || '', dtPdfQty_(x.qty, sl.uom_code || it.base_uom), dtPdfN_(sl.net_rate), dtPdfN_(val)]);
+      var sl = Store.get('sales.so_line', x.so_line_id) || {}, it = dtPdfItem_(x.item_id), val = dtR2_(dtNum_(x.qty) * dtNum_(sl.net_rate));
+      total += val; rows.push([i + 1, it.name || '', it.hsn_sac || '', dtPdfQty_(x.qty, sl.uom_code || it.base_uom), dtPdfN_(sl.net_rate), dtPdfN_(val)]);
     });
     var tr = dl.transporter_party_id ? dtPdfParty_(dl.transporter_party_id).name : '';
     return { row: dl, no: dl.delivery_no, date: dl.dispatched_at, seller: seller, partyId: o.customer_party_id, to: { label: 'Customer', name: cust.name, address: cust.address, gstin: cust.gstin }, ship: ship ? { label: 'Deliver to', address: dtPdfAddrText_(ship) } : null,
@@ -186,7 +186,6 @@ function dtPdfOrder_(p, user, k, proforma) {
   var so = dtPdfRow_(k, p, user), o = apiOrderGet_({ id: so.id }, user).order, seller = dtPdfCo_(so.company_id, so.branch_id), cust = dtPdfParty_(so.customer_party_id);
   var ship = so.shipping_address_id ? Store.get('mdm.party_address', so.shipping_address_id) : null, pos = ship && ship.state_code ? String(ship.state_code) : String(cust.stateCode || ''), intra = !pos || pos === seller.stateCode;
   var term = so.payment_term_id ? (Store.get('mdm.payment_term', so.payment_term_id) || {}).name : '', notes = [];
-  if (o.currency) notes.push(['Currency', o.currency + ' ' + dtPdfN_(o.fxTotal) + ' at ' + o.fxRate + ' a ' + o.currency]);
   var terms = dtPdfSet_(user, 'pdf.terms_sales'); if (terms) notes.push(['Terms', terms]);
   if (proforma) notes.push(['', 'This is a proforma invoice, not a tax invoice. The tax invoice is made when the goods are sent.']);
   return { row: so, title: proforma ? 'Proforma invoice' : 'Order confirmation', no: o.no, date: o.date, seller: seller, partyId: so.customer_party_id,

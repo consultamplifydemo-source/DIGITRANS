@@ -610,7 +610,7 @@ function apiDeliveriesPending_(p, user) {
       var can = Math.max(0, Math.min(dtNum_(l.qty) - dtNum_(l.delivered_qty), free));
       if (f !== 1 && !dtWholeOk_(l.uom_code, 0.5)) can = Math.floor(can + 1e-9);
       return { soLineId: l.id, itemId: l.item_id, item: it.name, code: it.code, uom: l.uom_code, factor: f, base: it.base_uom, ordered: dtNum_(l.qty), delivered: dtNum_(l.delivered_qty), left: dtNum_(l.qty) - dtNum_(l.delivered_qty),
-        reserved: dtNum_(l.reserved_qty), canSend: Ledger.r2(can), batch: Stock.lotted(it) };
+        reserved: dtNum_(l.reserved_qty), canSend: Ledger.r2(can), batch: false };   // sales: no batches
     }) };
   }).filter(function (o) { return o.lines.length; });
 }
@@ -629,13 +629,6 @@ function apiDeliveryCreate_(p, user) {
     else if (dtNum_(w.qty) > dtNum_(l.qty) - dtNum_(l.delivered_qty) + 1e-9) errs.push({ field: 'line' + i, message: 'More than ordered: ' + (dtNum_(l.qty) - dtNum_(l.delivered_qty)) + ' left' });
   });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  // Drop 9.2: batches chosen by the store (else oldest first)
-  var shipLoc = o.ship_from_location_id || dtDefaultLoc_(user);
-  want.forEach(function (w, i) {
-    var it = Store.get('mdm.item', lines[w.soLineId].item_id);
-    var ch = dtLotChosen_(user, it, shipLoc, dtNum_(w.qty) * dtLineF_(lines[w.soLineId]), w.lots, w.pick_reason, { field: 'line' + i, sale: true });   // batches are in base units
-    w._lots = ch ? ch.lots : null; w._why = ch ? ch.reason : '';
-  });
   // Drop 7: dispatch checklists (a required one must be answered and must not fail)
   var custParty = (Store.get('mdm.customer', o.customer_party_id) || {}).party_id || o.customer_party_id || '', checks = p.checks || [], given = {};
   checks.forEach(function (c) { given[c.checklist_id] = c; });
@@ -653,7 +646,7 @@ function apiDeliveryCreate_(p, user) {
       var l = lines[w.soLineId], q = dtNum_(w.qty), f = dtLineF_(l);   // Drop 9.2.1: the order's unit; stock leaves in base units (q × f)
       var rel = Math.min(q, dtNum_(l.reserved_qty));
       if (rel > 0) Stock.reserve(tx, l.item_id, loc, -rel * f);
-      var mv = Stock.move(tx, user, [{ movement_type: 'dispatch', date: date, item_id: l.item_id, location_id: loc, qty_in: 0, qty_out: q * f, lots: w._lots, pick_reason: w._why, source_table: 'sales.delivery', source_id: d.id }])[0];
+      var mv = Stock.move(tx, user, [{ movement_type: 'dispatch', date: date, item_id: l.item_id, location_id: loc, qty_in: 0, qty_out: q * f, source_table: 'sales.delivery', source_id: d.id }])[0];
       cost += -dtNum_(mv.value);
       // one line per batch, so the delivery note and a recall show which batch went (in the order's unit)
       var byLot = {}; Stock.parts(mv).forEach(function (x) { var k = x.lot_id || ''; (byLot[k] = byLot[k] || { q: 0, id: x.id }).q += dtNum_(x.qty_out); });

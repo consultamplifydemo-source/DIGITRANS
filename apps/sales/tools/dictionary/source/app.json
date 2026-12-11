@@ -119,6 +119,10 @@
   "cfg.import",
   "mdm.group"
  ],
+ "keep_perms": [
+  "mdm.vendor.create",
+  "mdm.vendor.edit"
+ ],
  "keep_columns": {
   "mdm.vendor": [
    "party_id",

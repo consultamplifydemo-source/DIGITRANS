@@ -250,80 +250,6 @@ var TDS_CODES_ = [
   ['393(1) 8(ii)', 'TDS 393(1) 8(ii) purchase of goods 0.1% (was 194Q)', 'any', 0.1, null, 5000000, 'annual_excess', '194Q', 'TDS 194Q purchase of goods 0.1%']
 ];
 
-/* ---------------------------------------------------------------- from Batches.gs: batches without expiry */
-function dtLotNo_(s) { return String(s || '').trim().toUpperCase().replace(/\s+/g, ' '); }
-/** The batch row of an item with this number (made earlier in this save, or stored). */
-function dtLotFind_(tx, itemId, no) {
-  var key = itemId + '|' + dtLotNo_(no);
-  if (tx && tx._lots && tx._lots[key]) return tx._lots[key];
-  return Store.find('purchase.stock_lot', function (l) { return l.item_id === itemId && dtLotNo_(l.lot_no) === dtLotNo_(no) && !l.deleted_at; })[0] || null;
-}
-/** Check the batch for goods coming in. o: {batch_no}. Adds errors to errs (field: the given field). A batch item needs a batch number. */
-function dtLotCheck_(user, it, o, field, errs, label) {
-  if (!Stock.tracked(it)) return;
-  var name = label || it.name, no = dtLotNo_(o.batch_no);
-  if (!no) { errs.push({ field: field, message: name + ': enter the batch number' }); return; }
-  if (no.length > 40) errs.push({ field: field, message: name + ': a batch number is at most 40 characters' });
-  var old = dtLotFind_(null, it.id, no);
-  if (old && ['rejected', 'recalled'].indexOf(old.status) >= 0) errs.push({ field: field, message: name + ': batch ' + no + ' was ' + old.status + '; it cannot take more goods' });
-}
-/** Find or make the batch for goods coming in (after dtLotCheck_). o: {batch_no, coa_ref, date}. Returns its id, '' for items not kept by batch. */
-function dtLotFor_(tx, user, it, o) {
-  if (!Stock.tracked(it)) return '';
-  var no = dtLotNo_(o.batch_no); if (!no) return '';   // goods from before batches were kept: no batch
-  var lot = dtLotFind_(tx, it.id, no);
-  if (lot) {
-    if (o.coa_ref && !lot.coa_ref) { if (tx._lots && tx._lots[it.id + '|' + no] === lot) lot.coa_ref = o.coa_ref; else tx.update('purchase.stock_lot', lot.id, { coa_ref: o.coa_ref }); }
-    return lot.id;
-  }
-  lot = tx.insert('purchase.stock_lot', { item_id: it.id, lot_no: no, mrp: '', received_on: dtDay_(o.date), coa_ref: o.coa_ref || '', status: 'available', status_reason: '', status_by: '', status_at: '' });
-  tx._lots = tx._lots || {}; tx._lots[it.id + '|' + no] = lot;
-  return lot.id;
-}
-/**
- * Check batches a person chose for goods out. lots: [{lot_id, qty}] summing to qty; reason needed when they differ from the
- * oldest-first split (refused when batch.fefo_strict = yes, unless purchase.stock_lot.override). o: {all, label, field, sale, exact}.
- * Returns null when nothing was chosen (the system picks), else {lots, reason}.
- */
-function dtLotChosen_(user, it, locId, qty, lots, reason, o) {
-  o = o || {};
-  if (Stock.serial(it) && o.sale && (!lots || !lots.length)) throw new DtError('invalid', 'invalid', [{ field: o.field || 'lots', message: it.name + ': choose the serial numbers that go' }]);   // Drop 14.3
-  if (!lots || !lots.length || !Stock.lotted(it)) return null;
-  if (Stock.serial(it) && lots.some(function (x) { return dtNum_(x.qty) > 0 && (!x.lot_id || Math.abs(dtNum_(x.qty) - 1) > 1e-9); })) throw new DtError('invalid', 'invalid', [{ field: o.field || 'lots', message: it.name + ': one piece for each serial number' }]);
-  var label = o.label || it.name, field = o.field || 'lots', tx0 = {}, day = dtDay_(), sum = 0, got = {};
-  lots = lots.filter(function (x) { return dtNum_(x.qty) > 0; });
-  lots.forEach(function (x) { sum += dtNum_(x.qty); got[x.lot_id || ''] = (got[x.lot_id || ''] || 0) + dtNum_(x.qty); });
-  if (Math.abs(sum - qty) > 1e-6) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': the batches add up to ' + Ledger.r2(sum) + ', not ' + Ledger.r2(qty) }]);
-  var places = [locId].concat(o.exact ? [] : Stock._inside(locId)), have = {};
-  Stock._bals(tx0, it.id, places).forEach(function (b) { have[b.lot_id || ''] = (have[b.lot_id || ''] || 0) + b.on_hand; });
-  Object.keys(got).forEach(function (k) {
-    var lot = k ? Store.get('purchase.stock_lot', k) : null, no = lot ? lot.lot_no : 'no batch';
-    if (k && (!lot || lot.item_id !== it.id)) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': not a batch of this item' }]);
-    if (got[k] > (have[k] || 0) + 1e-6) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': batch ' + no + ' has only ' + Ledger.r2(have[k] || 0) + ' here' }]);
-    if (!o.all && !Stock.lotUsable(k, day)) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': batch ' + no + ' may not be used (' + String(lot.status === 'available' ? 'out of date' : lot.status).replace('_', ' ') + ')' }]);
-  });
-  var pl = Stock.plan(tx0, it.id, locId, qty, { exact: o.exact }), want = {};
-  pl.parts.forEach(function (x) { want[x.lot] = (want[x.lot] || 0) + x.q; });
-  var same = Object.keys(got).concat(Object.keys(want)).every(function (k) { return Math.abs((got[k] || 0) - (want[k] || 0)) < 1e-6; });
-  reason = String(reason || '').trim();
-  if (!same && !o.all && !Stock.serial(it)) {
-    if (dtSetting_(user, 'batch.fefo_strict', 'no') === 'yes' && !user.can('purchase.stock_lot.override')) throw new DtError('invalid', 'invalid', [{ field: field, message: label + ': batches go out earliest due first; only the store manager may take another' }]);
-    if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'pick_reason', message: label + ': say why you are taking another batch' }]);
-  }
-  return { lots: Object.keys(got).map(function (k) { return { lot_id: k, qty: got[k] }; }), reason: same ? '' : reason };
-}
-function dtSerialList_(v) { return (Array.isArray(v) ? v : String(v || '').split(/[\n,;\t]+/)).map(dtLotNo_).filter(String); }   // from Serials.gs: serial numbers typed on a counter sale
-/**
- * The batch goods came back into on a sales return: the one named (if it went out on this bill's order line), else the first batch
- * delivered on that line. '' for items not kept by batch.
- */
-function dtReturnLot_(il, named) {
-  var it = Store.get('mdm.item', il.item_id); if (!Stock.tracked(it)) return '';
-  var lots = Store.find('sales.delivery_line', function (d) { return d.so_line_id === il.so_line_id && d.lot_id; }).map(function (d) { return d.lot_id; });
-  if (named && lots.indexOf(named) >= 0) return named;
-  return lots[0] || '';
-}
-
 /* ---------------------------------------------------------------- from Storage.gs: details per item category */
 /** Ready-made attribute sets: [code, label, kind, choices, unit]. */
 var ATTR_SETS_ = {
@@ -458,7 +384,7 @@ function apiAdjustments_(p, user) {
   var all = Store.find('purchase.inventory_adjustment', function (a) { return a.company_id === user.companyId; }).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
   return { rows: all.slice(0, 80).map(function (a) { return dtAdjRow_(a, names); }), places: dtStockPlaces_(user), inReasons: ADJ_IN_REASONS_, outReasons: [],
     limit: dtNum_(Config.setting(user.companyId, 'stock.adjust_approval_above', '0')), canCreate: user.can('purchase.inventory_adjustment.create'), canApprove: user.can('purchase.inventory_adjustment.approve'),
-    items: Store.find('mdm.item', function (i) { return dtBool_(i.is_stocked) && i.status !== 'inactive'; }).map(function (i) { return { id: i.id, name: i.name, code: i.code || '', uom: i.base_uom || '', batch: Stock.tracked(i), expiry: false }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) };
+    items: Store.find('mdm.item', function (i) { return dtBool_(i.is_stocked) && i.status !== 'inactive'; }).map(function (i) { return { id: i.id, name: i.name, code: i.code || '', uom: i.base_uom || '', batch: false, expiry: false }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) };
 }
 /** The cost goods found are valued at: the cost typed, else the average cost of what is held there (or anywhere). Sales: never a purchase rate. */
 function dtAdjUnit_(user, it, locId, given) {
@@ -486,14 +412,7 @@ function apiAdjustSave_(p, user) {
     if (x.unit_cost !== '' && x.unit_cost != null && !(Number(x.unit_cost) >= 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter the cost as a number' }); return; }
     var unit = dtAdjUnit_(user, it, loc.id, x.unit_cost);
     if (!(unit > 0)) { errs.push({ field: 'line' + i, message: it.name + ': enter its cost (nothing to take it from)' }); return; }
-    // Drop 9.2: goods in go into a batch kept already or a new one
-    var lotId = '', lt = null, nb = null;
-    if (Stock.tracked(it)) {
-      if (x.lot_id) { lt = Store.get('purchase.stock_lot', x.lot_id); if (!lt || lt.item_id !== it.id) { errs.push({ field: 'line' + i, message: it.name + ': not a batch of this item' }); return; } lotId = lt.id; }
-      if (lt && ['rejected', 'recalled'].indexOf(lt.status) >= 0) { errs.push({ field: 'line' + i, message: it.name + ': batch ' + lt.lot_no + ' is ' + lt.status + '; it takes no more goods' }); return; }
-      if (!lotId) { var e0 = errs.length; dtLotCheck_(user, it, x, 'line' + i, errs); if (errs.length > e0) return; nb = { batch_no: dtLotNo_(x.batch_no) }; }
-    }
-    lines.push({ item_id: it.id, location_id: loc.id, direction: 'in', qty: q, reason: x.reason, unit_cost: Math.round(unit * 1e6) / 1e6, est: Ledger.r2(q * unit), it: it, loc: loc, lot_id: lotId, nb: nb });
+    lines.push({ item_id: it.id, location_id: loc.id, direction: 'in', qty: q, reason: x.reason, unit_cost: Math.round(unit * 1e6) / 1e6, est: Ledger.r2(q * unit), it: it, loc: loc, lot_id: '' });   // sales: no batches
   });
   if (!lines.length && !errs.length) errs.push({ field: 'lines', message: 'Add what changed' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
@@ -505,7 +424,7 @@ function apiAdjustSave_(p, user) {
       status: needs ? 'pending' : 'posted', loss_value: 0, gain_value: 0, requested_by: user.id });
     var rows = lines.map(function (l, i) {
       return tx.insert('purchase.inventory_adjustment_line', { inventory_adjustment_id: a.id, line_no: i + 1, item_id: l.item_id, location_id: l.location_id, direction: 'in', qty: l.qty, reason: l.reason,
-        unit_cost: l.unit_cost, value: l.est, branch_id: l.loc.branch_id, lot_id: l.lot_id || '', batch_no: l.nb ? l.nb.batch_no : '', mfg_date: '', expiry_date: '' });
+        unit_cost: l.unit_cost, value: l.est, branch_id: l.loc.branch_id, lot_id: '', batch_no: '', mfg_date: '', expiry_date: '' });
     });
     if (needs) {
       var tt = Store.find('mdm.transaction_type', function (t) { return t.code === 'stock_adjustment'; })[0];
@@ -528,8 +447,7 @@ function dtAdjPost_(tx, user, a, rows) {
   rows.forEach(function (l) {
     var it = items[l.item_id], q = dtNum_(l.qty), led = dtStockLedger_(user, it);
     var unit = dtNum_(l.unit_cost) || dtAdjUnit_(user, it, l.location_id, '');
-    var inLot = l.lot_id || (l.batch_no ? dtLotFor_(tx, user, it, { batch_no: l.batch_no, date: date }) : '');
-    var mv = Stock.move(tx, user, [{ movement_type: 'adjustment', date: date, item_id: l.item_id, location_id: l.location_id, lot_id: inLot, qty_in: q, unit_cost: unit, source_table: 'purchase.inventory_adjustment', source_id: a.id }])[0];
+    var mv = Stock.move(tx, user, [{ movement_type: 'adjustment', date: date, item_id: l.item_id, location_id: l.location_id, qty_in: q, unit_cost: unit, source_table: 'purchase.inventory_adjustment', source_id: a.id }])[0];
     var g = Ledger.r2(Number(mv.value)); gain += g; dr[led] = Ledger.r2((dr[led] || 0) + g);
     tx.update('purchase.inventory_adjustment_line', l.id, { unit_cost: Math.round(unit * 1e6) / 1e6, value: g, stock_ledger_id: mv.id });
   });

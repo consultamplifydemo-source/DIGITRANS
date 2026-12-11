@@ -439,9 +439,7 @@ function apiPartySave_(p, user) {
     }
     // vendor role
     if (wantV && (oldV || p.isVendor)) {
-      var twoLevel = String(Config.setting(user.companyId, 'purchase.vendor_approval', 'simple')) === 'two_level';
       var vv = { vendor_category: L.vendorCategories.indexOf(v.vendor_category) >= 0 ? v.vendor_category : (oldV && oldV.vendor_category), status: L.vendorStatus.indexOf(v.status) >= 0 ? v.status : 'active' };
-      if (twoLevel) vv.status = oldV ? oldV.status : 'applied';   // with vendor approval on, status moves only through Vendors (review, activate, suspend)
       if (L.can.vendorAccounts) { if (v.payment_term_id) vv.payment_term_id = v.payment_term_id; Object.assign(vv, dtVendorTds_(v, user)); }
       if (oldV) { if (user.can('mdm.vendor.edit') || L.can.vendorAccounts) tx.update('mdm.vendor', oldV.id, vv, v.version); }
       else {
@@ -538,7 +536,7 @@ function dtItemLookups_(user) {
     taxes: dtGstCodes_(user, true),
     hsn: Store.all('mdm.hsn_sac').map(function (h) { return { code: h.code, taxCodeId: h.tax_code_id, verified: h.rate_status === 'verified', description: h.description }; }),
     locations: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock); }).map(function (l) { return { id: l.id, name: l.name }; }),
-    stockOn: user.modules.X1 !== false, expOn: false, warOn: false, serOn: user.modules.SER !== false && user.modules.X1 !== false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
+    stockOn: user.modules.X1 !== false, expOn: false, warOn: false, serOn: false, qcOn: user.modules.QC !== false, canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
     canPrice: user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'), canEdit: user.can('mdm.item.edit')
   };
 }
@@ -682,16 +680,9 @@ function apiItemSave_(p, user) {
     var before = p.id ? Store.get('mdm.item', p.id) : null;
     var units = dtUnitsIn_(p, before);   // Drop 9.2.1: other units, Buy in and Sell in
     ch.purchase_uom = units.buy; ch.sales_uom = units.sell;
-    // Drop 9.2: batches. Kept as they are unless sent; expiry dates need the EXP module.
-    var trk = p.tracking !== undefined ? String(p.tracking || 'none') : before ? before.tracking || 'none' : 'none';
-    if (service || ch.is_stocked === false) trk = 'none';
-    if (trk === 'batch_expiry' && user.modules.EXP === false) trk = 'batch';
-    if (['none', 'batch', 'batch_expiry', 'serial'].indexOf(trk) < 0 || (trk === 'serial' && user.modules.SER === false && !(before && before.tracking === 'serial'))) trk = 'none';
-    if (trk === 'serial' && dtWholeOk_(p.base_uom || (before && before.base_uom), 0.5)) throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Serial numbers are for items counted in whole numbers' }]);
-    if (before && before.tracking !== trk && (trk === 'serial' || before.tracking === 'serial') && Store.find('purchase.stock_balance', function (b) { return b.item_id === before.id && b.lot_id && dtNum_(b.on_hand) > 1e-9; }).length) throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Its batches or serial numbers are still in stock' }]);
-    if (before && Stock.tracked(before) && trk === 'none' && Store.find('purchase.stock_balance', function (b) { return b.item_id === before.id && b.lot_id && dtNum_(b.on_hand) > 1e-9; }).length)
-      throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Batches of this item are still in stock: it stays kept by batch' }]);
-    ch.tracking = trk;
+    // sales: no batches or serial numbers here (they are kept in the Purchase & Stores app): an item is kept as one stock
+    if (p.tracking !== undefined && String(p.tracking || 'none') !== 'none') throw new DtError('invalid', 'invalid', [{ field: 'tracking', message: 'Batches and serial numbers are not kept in the Sales app' }]);
+    ch.tracking = 'none';
     if (p.pick_rule !== undefined) ch.pick_rule = p.pick_rule === 'fifo' || p.pick_rule === 'fefo' ? p.pick_rule : '';
     else if (!before) ch.pick_rule = '';
     // purchase settings: kept as they are unless sent
@@ -927,24 +918,9 @@ function apiItemOpening_(p, user) {
   if (!(cost >= 0)) throw new DtError('invalid', 'invalid', [{ field: 'unit_cost', message: 'Enter the cost per unit' }]);
   if (Store.find('purchase.stock_ledger', function (m) { return m.item_id === i.id; }).length) throw new DtError('invalid', 'This item already has stock movements');
   var loc = p.location_id || dtDefaultLoc_(user);
-  // Drop 9.2: an item kept by batch opens with its batches: [{batch_no, mfg_date, expiry_date, qty}] adding up to the quantity
-  var lots = Stock.tracked(i) ? (p.batches && p.batches.length ? p.batches : [{ batch_no: p.batch_no, mfg_date: p.mfg_date, expiry_date: p.expiry_date, qty: qty }]).filter(function (b) { return dtNum_(b.qty) > 0 || String(b.batch_no || '').trim(); }) : null;
-  if (lots) {
-    var errs = [], seen = {}, sum = 0;
-    lots.forEach(function (b, k) {
-      dtLotCheck_(user, i, b, 'batch' + k, errs, 'Batch ' + (k + 1));
-      if (!(dtNum_(b.qty) > 0)) errs.push({ field: 'batch' + k, message: 'Batch ' + (k + 1) + ': enter its quantity' });
-      var no = dtLotNo_(b.batch_no); if (no && seen[no]) errs.push({ field: 'batch' + k, message: 'Batch ' + no + ' is entered twice' }); seen[no] = true;
-      sum += dtNum_(b.qty);
-    });
-    if (!lots.length) errs.push({ field: 'batch0', message: 'Enter the batch' });
-    else if (Math.abs(sum - qty) > 1e-6) errs.push({ field: 'qty', message: 'The batches add up to ' + Ledger.r2(sum) + ', not ' + qty });
-    if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  }
   Tx.run('opening_stock', user, function (tx) {
     var src = Utilities.getUuid();
-    var ms = lots ? lots.map(function (b) { return { movement_type: 'opening', date: new Date(), item_id: i.id, location_id: loc, lot_id: dtLotFor_(tx, user, i, Object.assign({ date: new Date() }, b)), qty_in: dtNum_(b.qty), qty_out: 0, unit_cost: cost, source_table: 'mdm.item', source_id: i.id }; })
-      : [{ movement_type: 'opening', date: new Date(), item_id: i.id, location_id: loc, qty_in: qty, qty_out: 0, unit_cost: cost, source_table: 'mdm.item', source_id: i.id }];
+    var ms = [{ movement_type: 'opening', date: new Date(), item_id: i.id, location_id: loc, qty_in: qty, qty_out: 0, unit_cost: cost, source_table: 'mdm.item', source_id: i.id }];
     var mv = Stock.move(tx, user, ms)[0];
     var value = Ledger.r2(qty * cost);
     if (value > 0) Ledger.post(tx, user, { voucherType: 'opening', date: new Date(), sourceTable: 'purchase.stock_ledger', sourceId: mv.id, narration: 'Opening stock: ' + i.name,

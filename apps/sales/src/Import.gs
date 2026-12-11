@@ -32,12 +32,12 @@ var IMPORT_DB_ = {
     tds_lower_rate: 'mdm.vendor.tds_lower_rate', tds_lower_cert_no: 'mdm.vendor.tds_lower_cert_no', tds_lower_valid_to: 'mdm.vendor.tds_lower_valid_to' })],
   items: ['mdm.item', { name: 'name', kind: 'kind', item_type: 'item_type', category: 'item_category_id~', hsn_sac: 'hsn_sac', gst_rate: 'tax_code_id~', base_uom: 'base_uom~', rate: 'mdm.price_list_item.rate', mrp: 'mdm.price_list_item.mrp', floor_price: 'floor_price',
     reorder_level: 'reorder_level', reorder_qty: 'reorder_qty', safety_stock: 'safety_stock', is_critical: 'is_critical', code: 'code', barcode: 'barcode', other_barcodes: 'other_barcodes',
-    max_stock: 'max_stock', tracking: 'tracking', pick_rule: 'pick_rule',
+    max_stock: 'max_stock',
     unit2: 'mdm.item_uom_conversion.uom_code~', unit2_factor: 'mdm.item_uom_conversion.factor', unit3: 'mdm.item_uom_conversion.uom_code~', unit3_factor: 'mdm.item_uom_conversion.factor', sell_in: 'sales_uom~',
     own_gst_rate: 'tax_follows_hsn', qty_tolerance_pct: 'qty_tolerance_pct', coa_required: 'coa_required', stock_count_method: 'stock_count_method' }],
   item_categories: ['mdm.item_category', { name: 'name', parent: 'parent_id~', purchase_class: 'purchase_class', default_ledger: 'default_ledger_id~', itc_blocked: 'itc_blocked' }],
   branches: ['mdm.branch', { name: 'name', branch_type: 'branch_type', gstin: 'gstin', address_line1: 'address_line1', address_line2: 'address_line2', city: 'city', state: 'state_code~', pin_code: 'pin_code', phone: 'phone', email: 'email', opened_on: 'opened_on' }],
-  opening_stock: ['purchase.stock_ledger', { item: 'item_id~', location: 'location_id~', qty: 'qty_in', unit_cost: 'unit_cost', batch_no: 'purchase.stock_lot.lot_no' }],
+  opening_stock: ['purchase.stock_ledger', { item: 'item_id~', location: 'location_id~', qty: 'qty_in', unit_cost: 'unit_cost' }],
   opening_dues: ['fin.open_item', { party: 'party_id~', side: 'side', document_no: 'document_no', document_date: 'document_date', due_date: 'due_date', amount: 'amount' }],
   checklists: ['mdm.item_checklist', { checklist: 'name', event: 'kind', applies_to: 'scope', applies_to_name: 'item_id~', required: 'required', effective_from: 'effective_from', parameter: 'mdm.item_check_param.parameter', value_kind: 'mdm.item_check_param.value_kind',
     mandatory: 'mdm.item_check_param.mandatory', min: 'mdm.item_check_param.min_value', max: 'mdm.item_check_param.max_value', good_min: 'mdm.item_check_param.good_min', good_max: 'mdm.item_check_param.good_max', target: 'mdm.item_check_param.target',
@@ -126,8 +126,7 @@ function dtImportSpec_(user) {
       ['is_critical', 'Critical item', false, YN_, ''],
       // Drop 17.8: the item's newer fields
       ['code', 'Item code', false, null, 'Blank = the next number'], ['barcode', 'Barcode', false, null, ''], ['other_barcodes', 'Other barcodes', false, null, 'Comma-separated: a box, a pack'],
-      ['max_stock', 'Most to keep', false, null, 'Above the reorder level'], ['tracking', 'Batches', false, ['none', 'batch', 'batch_expiry', 'serial'], 'none, batch, batch with expiry (module EXP) or serial numbers (module SER)'],
-      ['pick_rule', 'Take out first', false, ['fefo', 'fifo'], 'fefo = earliest expiry; fifo = oldest received'],
+      ['max_stock', 'Most to keep', false, null, 'Above the reorder level'],   // sales: no batches or serial numbers (Purchase & Stores app)
       ['unit2', 'Other unit 1', false, L.uoms, 'e.g. BAG'], ['unit2_factor', 'Stock units in one', false, null, 'e.g. 50 (1 BAG = 50 KGS)'], ['unit3', 'Other unit 2', false, L.uoms, ''], ['unit3_factor', 'Stock units in one (unit 2)', false, null, ''],
       ['sell_in', 'Sell in', false, L.uoms, 'Blank = the stock unit'],
       // Drop 19.76: the rest of the item form
@@ -143,8 +142,7 @@ function dtImportSpec_(user) {
       ['phone', 'Phone', false, null, ''], ['email', 'Email', false, null, ''], ['opened_on', 'Opened on', false, null, 'dd-mm-yyyy']],
       example: { name: 'Coimbatore depot', branch_type: 'warehouse', address_line1: 'SIDCO Estate', city: 'Coimbatore', state: '33', pin_code: '641021' } },
     opening_stock: { perm: 'mdm.item.edit', label: 'Opening stock', cols: [['item', 'Item', true, null, 'Item name as in the item list'], ['location', 'Location', false, L.locs, 'Blank = the main store'],
-      ['qty', 'Quantity', true, null, 'In the stock unit; for an item kept by batch, the quantity of this batch'], ['unit_cost', 'Cost per unit', true, null, 'Before GST'],
-      ['batch_no', 'Batch', false, null, 'Needed for an item kept by batch: one row a batch']],
+      ['qty', 'Quantity', true, null, 'In the stock unit'], ['unit_cost', 'Cost per unit', true, null, 'Before GST']],
       example: { item: 'Steel bolt M8', qty: '500', unit_cost: '7.5' } },
     opening_dues: { perm: 'fin.open_item.view', label: 'Opening dues', cols: [['party', 'Party', true, null, 'Name as in the party list'], ['side', 'They owe us, or we owe them', true, ['receivable', 'payable'], ''],
       ['document_no', 'Bill number', true, null, ''], ['document_date', 'Bill date', true, null, 'dd-mm-yyyy'], ['due_date', 'Due date', false, null, 'Blank = bill date'], ['amount', 'Amount due', true, null, 'Still unpaid, with GST'],
@@ -274,8 +272,6 @@ function dtImportItemMore_(r, ib, errs) {
   ['coa_required'].forEach(function (k) { var y = dtYnCell_(r[k]); if (y !== undefined) ib[k] = y; });
   ['stock_count_method'].forEach(function (k) { if (dtCell_(r[k])) ib[k] = lc(k); });
   if (dtCell_(r.own_gst_rate)) ib.tax_follows_hsn = !dtYes_(r.own_gst_rate);
-  if (dtCell_(r.tracking)) ib.tracking = lc('tracking');
-  if (dtCell_(r.pick_rule)) ib.pick_rule = lc('pick_rule');
   var conv = [];
   [['unit2', 'unit2_factor'], ['unit3', 'unit3_factor']].forEach(function (u) {
     if (!dtCell_(r[u[0]]) && !dtCell_(r[u[1]])) return;
@@ -369,18 +365,8 @@ function dtImportPrepare_(kind, r, user, ctx) {
     if (dtCell_(r.item) && !it) errs.push({ field: 'item', message: 'Item: "' + dtCell_(r.item) + '" is not in the item list' });
     var lo = dtCell_(r.location) ? dtByName_(Store.find('mdm.location', function (l) { return l.company_id === user.companyId; }), r.location) : null;
     if (dtCell_(r.location) && !lo) errs.push({ field: 'location', message: 'Location: "' + dtCell_(r.location) + '" is not known' });
-    var lotted = it && Stock.tracked(it);   // sales: batches have a number only (no made-on or expiry dates)
-    if (it && !lotted && dtCell_(r.batch_no)) errs.push({ field: 'batch_no', message: it.name + ' is not kept by batch: leave the batch columns blank' });
-    if (lotted && !dtCell_(r.batch_no)) errs.push({ field: 'batch_no', message: it.name + ' is kept by batch: give the batch (one row a batch)' });
-    if (!lotted) { if (it && ctx.seen[it.id]) errs.push({ field: 'item', message: 'The same item is on row ' + ctx.seen[it.id] + ' too' }); else if (it) ctx.seen[it.id] = ctx.rowNo;
-      return { errs: errs, run: function () { return apiItemOpening_({ id: it.id, qty: dtCell_(r.qty), unit_cost: dtCell_(r.unit_cost), location_id: lo ? lo.id : '' }, user); } }; }
-    // Drop 19.76: the rows of one item kept by batch (same place and cost) open it together, as the item screen does
-    var gk = 'os:' + it.id, og = ctx.groups[gk];
-    if (og && ((lo ? lo.id : '') !== og.loc || Number(dtCell_(r.unit_cost)) !== og.cost)) errs.push({ field: 'unit_cost', message: 'The batches of ' + it.name + ' open at one place and one cost: as on row ' + og.firstRow });
-    if (!og) og = ctx.groups[gk] = { name: it.name, firstRow: ctx.rowNo, loc: lo ? lo.id : '', cost: Number(dtCell_(r.unit_cost)), batches: [],
-      save: function () { var q = og.batches.reduce(function (a, x) { return a + Number(x.qty || 0); }, 0); return apiItemOpening_({ id: it.id, qty: q, unit_cost: og.cost, location_id: og.loc, batches: og.batches }, user); } };
-    og.batches.push({ batch_no: dtCell_(r.batch_no), qty: dtCell_(r.qty) });
-    return { errs: errs, group: og, run: null };
+    if (it && ctx.seen[it.id]) errs.push({ field: 'item', message: 'The same item is on row ' + ctx.seen[it.id] + ' too' }); else if (it) ctx.seen[it.id] = ctx.rowNo;
+    return { errs: errs, run: function () { return apiItemOpening_({ id: it.id, qty: dtCell_(r.qty), unit_cost: dtCell_(r.unit_cost), location_id: lo ? lo.id : '' }, user); } };   // sales: no batches
   }
   if (kind === 'opening_dues') {
     var pt = dtByName_(Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.status === 'active'; }), r.party);
