@@ -36,6 +36,15 @@ parties not customers or vendors, tax from the item master, archive, deploy only
 10. **Document-expiry staff notices** (RF5) go to holders of `fin.payment.create` (vendors) and `sales.invoice.direct` /
     `sales.invoice.create` (customers), plus `mdm.party.verify` (`dtDxStaff_` in `DocExpiry.gs`); `parties.expiryAsk` takes the
     same bill rights, since the direct bill is the only business the expired-document gate stops here.
+11. **Accounts keep items, prices and party phones** (RF10, final review). The `grant` (below) also gives ACC_MGR, ACCOUNTANT and
+    FIN_CONTROLLER `mdm.item.create/edit`, `mdm.item_category.create`, `mdm.price_list_item.create/edit`,
+    `mdm.item.floor_price.edit` and `mdm.party.contacts`: in dd-3.04 only the stores, purchase and sales roles hold them, and a
+    finance-only company must add an item with its selling price to bill it, and change a party's phone after making it.
+12. **15.03 Receipts and payments is read from the books** (RF11, final review): every journal line on a cash or bank account's
+    ledger, not the receipt and payment documents, so loans, investments, donations, challans, cheques returned and reversals all
+    show and an account's net is its ledger's movement less contras.
+13. **Other departments' system roles stay listed on Users and Access** (RF12): system roles cannot be switched off (only job roles
+    can), so SALES_*, STORE_*, PURCHASE_EXEC, HR_*, LAB, PROD_SUP and the others of dd-3.04 stay offered; their screens are not here.
 
 ## What is in it
 - **Modules (14, all on at install; only DigiTrans switches them):** CORE, C1, C2, C5, C6, C10 (reporting), C12, X2 (fixed assets),
@@ -77,10 +86,13 @@ parties not customers or vendors, tax from the item master, archive, deploy only
 Each report is listed and run only for holders of its right (`dtRegAllowed_`); the tile shows when one of them may be opened.
 - **15.01 Day book** (`fin.journal_entry.view`): every journal with type, source document, narration, debit, credit.
 - **15.02 Voucher register** (`fin.voucher.view`): vouchers and expense bills, totals by status.
-- **15.03 Receipts and payments** (`fin.receipt.view` or `fin.payment.view`): by cash or bank account with the net. **Rows by
-  each kind's right:** receipts only with `fin.receipt.view`, vendor payments only with `fin.payment.view`, receipt and payment
-  vouchers only with `fin.voucher.view`. A reversed voucher shows its reversal row, recognised by the narration "Reverses <no>:"
-  (a manual reversal carries no link field; see Known).
+- **15.03 Receipts and payments** (`fin.receipt.view` or `fin.payment.view`; RF11): from the books, every journal line on the
+  ledger of a cash or bank account (`mdm.bank_account`), one row per journal and account, by account with the net; a journal whose
+  lines are all on cash and bank ledgers (a contra) is left out, so an account's net is its ledger's movement less contras
+  (`reports.js` checks it against `books.ledger`). Each row names its document (`dtJournalSource_`) and shows **by its kind's
+  right:** receipts `fin.receipt.view`; vendor payments and vendor refunds `fin.payment.view`; refund vouchers
+  `fin.refund_voucher.view`; vouchers `fin.voucher.view`; every other kind (loans, investments, donations, GST and TDS challans,
+  cheques returned, payments that came back) `fin.journal_entry.view`. A reversal is its own journal, so its own row.
 - **15.04 Output GST by bill** (`sales.invoice.view`): GSTR-1 tables 4A, 5, 6A, 7, 8, 9B by the full system's rules.
 - **15.05 Input GST by bill** (`fin.voucher.view` or `fin.gst_return.view`): per posted expense bill: eligible, 4(A)(3) reverse
   charge, 4(A)(5), blocked 17(5), held back under rule 37, GSTR-2B yes/no. No cess column (expense-bill lines carry none).
@@ -114,7 +126,11 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
   `mdm.customer.create/edit` to ACC_MGR, ACCOUNTANT, FIN_CONTROLLER, AR_EXEC; `mdm.vendor.create/edit` to ACC_MGR, ACCOUNTANT,
   FIN_CONTROLLER, TREASURY_EXEC; `ops.policy.create` (insurance on a loan given) to ACC_MGR, LOAN_OFFICER. No right, role or name
   is new. `tests/sim/finance.js` proves the only role cells differing from dd-3.04 are exactly these 18; `install.js` proves
-  setupAll's role sync keeps them and gives nothing more. Remove the key to go back to dd-3.04's holders.
+  setupAll's role sync keeps them and gives nothing more. **RF10 (final review)** adds to ACC_MGR, ACCOUNTANT and FIN_CONTROLLER
+  `mdm.item.create/edit`, `mdm.item_category.create`, `mdm.price_list_item.create/edit`, `mdm.item.floor_price.edit` and
+  `mdm.party.contacts` (all kept rights): 39 grant cells in all, which `finance.js` checks exactly; `install.js` proves an Accountant
+  adds a category and an item in it with a selling price, and changes a customer's phone after making it. Remove the key to go
+  back to dd-3.04's holders.
 - Otherwise nothing is renamed, retyped or added except `app.` captions; `finance.js` proves it against the full dictionary, and
   that `subset.py` is the shared cutter byte for byte. `DT_LEFT_OUT` (end of `Dictionary.gs`) lists the full system's other
   tables: reading one gives no rows, writing one fails (`left_out`).
@@ -193,8 +209,9 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
 - `Seed.gs` seeds only what these modules read, with one idempotent `dtUpgrade_` and no old migrations: `SA_SETTINGS_` (61, plus a
   `ledger.*` setting for each seeded ledger), `SA_GROUPS_` (20), `SA_LEDGERS_` (86, including 5500–5530, RF8, and the 16
   fixed-asset class ledgers), `SA_SERIES_` (19: INV, RCT, JV, PAY, CN, RV, MJ, CT, BP, BR, EB, OB, PDC, FA, LN, IV, STL, DON, VRF),
-  `SA_APPROVALS_` (3: voucher with tiers L3 ₹50,000 and L2 ₹2,00,000, party document waiver, expired documents), 5 item categories,
-  5 income-tax blocks and 9 asset classes, the TDS codes (393(1) rows; 5(iii) for loan interest) and the TCS scrap code. Every
+  `SA_APPROVALS_` (3: voucher with tiers L3 ₹50,000 and L2 ₹2,00,000, party document waiver, expired documents), 5 item categories (no reason codes:
+  nothing here reads them),
+  5 income-tax blocks and 9 asset classes, the TDS codes (393(1) rows from 1 April 2025; 5(iii) for loan interest, was 194A, from 1 April 2026 as in the full system) and the TCS scrap code. Every
   module is switched on.
 - **Ledger groups are seeded only when the `mdm.ledger_group` tab is empty**; later ledgers go into groups found by name.
 - **Jobs kept:** `jobDispatcher` (every 15 minutes): recovery, doc_read. `jobNightly`: recovery, year_files, gst_rates, backup,
@@ -241,13 +258,14 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
 - **The CA should check the GST and TDS reports and returns** before the first real filing: 15.04 (the full system's GSTR-1 rules,
   including a credit note on nil-rated lines as a minus row in table 8), 15.05, GSTR-3B from expense bills, rule 37 interest,
   10.24 and the TDS returns; the portal files are untried on the portals, as in the full system.
-- **The `grant` (RF7)** gives Accounts roles customer and vendor creation and insurance policies on loans given; Amplify may want
-  other roles or none.
+- **The `grant` (RF7, RF10)** gives Accounts roles customer and vendor creation, insurance policies on loans given, and items,
+  categories, selling and lowest prices and party phones; Amplify may want other roles or none. Kinds of business
+  (`mdm.business_category.create`) stay with the Super admins and the Sales manager, as in dd-3.04.
 - **Users and Access still list the system roles of departments left out** (SALES_*, STORE_*, PURCHASE_EXEC, HR_*, LAB,
-  PROD_SUP and others of dd-3.04): they can be given, though their screens are not here.
-- **A manual voucher reversal does not set `reversed_voucher_id` on the original** (`apiVoucherReverse_` in `Accounts.gs`), so the
-  "already reversed" guard does not stop a second reversal, and 15.03 matches a reversal by its narration. The full system fixed
-  it on main (5c80b9d); port that change here.
+  PROD_SUP and others of dd-3.04; RF12): system roles cannot be switched off, so they can be given, though their screens are not here.
+- **Voucher reversals** follow the full system's fix 5c80b9d (ported in the final review): `vouchers.reverse` sets
+  `reversed_voucher_id` on the original inside the lock, so it is not reversed twice and the Reverse button hides; cancelling the
+  reversing draft clears the mark (drop101's four checks).
 - **No opening-stock path:** a client whose books carry stock enters it as an opening on a general ledger.
 - **15.10** shows paid and due as of today; **15.07** is limited to holders of `fin.depreciation_run.view` (RF9).
 - The Hindi and Malayalam captions and Help drafts need a native speaker's check, as in the full system.
