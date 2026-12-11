@@ -660,7 +660,8 @@ function showErrors(errs) {
     else if (!shown) { toast((e.field ? fieldName(e.field) + ': ' : '') + msg, 'error'); shown = true; }
   });
 }
-function signOutLocal() { findReset(); dcClear(null); S.dcLive = null; if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
+function dashForget() { S.dash = null; S.dashDept = null; try { sessionStorage.removeItem('dt_dash'); } catch (e) {} }   // Drop 25.1: a dashboard drawn for one person or company is never shown to another
+function signOutLocal() { findReset(); dcClear(null); dashForget(); S.dcLive = null; if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
 function go(page, reset, arg) {
   if (reset) S.stack = []; else if (S.page && S.page !== page) S.stack.push(S.page);
   gateReset(page);
@@ -5209,7 +5210,7 @@ function coSwitchOpen() {
 function coSwitch(id) {
   var was = dcMine();
   call('company.switch', { id: id }, function (me) {
-    closeModal(); findReset(); dcClear(was); S.dcLive = null; S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
+    closeModal(); findReset(); dcClear(was); dashForget(); S.dcLive = null; S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
     go('home', true); toast(T('co.switched', 'Now working in') + ' ' + me.company, 'swap_horiz');
   });
 }
@@ -5375,7 +5376,8 @@ function dashDeptOf(arg) {
   return DASH_DEPT_LIST_.indexOf(kept) >= 0 ? kept : 'sales';
 }
 /** Drop 25.1: the dashboard is the department's page; an old link, a notice or a kept place opens that page. */
-PAGES.dash = function (arg) { var d = dashDeptOf(arg); S.page = 'group'; whereSave_('group', d); PAGES.group(d); };
+PAGES.dash = function (arg) { var d = dashDeptOf(arg); if (!tilesByGroup().some(function (x) { return x.g === d; })) { S.page = 'home'; S.stack = []; whereSave_('home', null); PAGES.home(); return; }   // a dashboard no longer there opens Home, never an empty page
+  S.page = 'group'; whereSave_('group', d); PAGES.group(d); };
 function dashLoad() {
   var dept = S.dashDept;
   callAll([['dash.get', { dept: dept, slow: false }, function () {}], ['dash.get', { dept: dept, slow: true }, function () {}]], function (q, s) {

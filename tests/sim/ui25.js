@@ -52,6 +52,14 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.evaluate(() => go('home', true)); await k.wait(600);
   await p.evaluate(() => go('dash', false, 'dash_sales')); await k.wait(1500);
   k.expect('an old dashboard link opens the department page', await p.evaluate(() => S.page === 'group' && S.grp === 'sales') && !!(await p.$('#deptWork')));
+  await p.evaluate(() => go('home', true)); await k.wait(600);
+  await p.evaluate(() => go('dash', false, 'ops')); await k.wait(800);
+  k.expect('a link to a dashboard the person does not have opens Home, not an empty page', await p.evaluate(() => S.page === 'home') && !!(await p.$('.tile.grp[data-g="sales"]')), await p.evaluate(() => ({ page: S.page, grp: S.grp, groups: tilesByGroup().map(x => x.g) })));
+  await p.evaluate(() => go('group', false, 'sales')); await k.wait(1500);
+  await p.evaluate(() => signOutLocal());
+  k.expect('signing out forgets the dashboard drawn for this person', await p.evaluate(() => S.dash === null && S.dashDept === null && !sessionStorage.getItem('dt_dash')));
+  await k.signIn('sara.ui25@demo.in', '583925');
+  await p.evaluate(() => go('group', false, 'sales')); await k.wait(1500);
   await p.click('#dashArrangeBtn'); await k.wait(500);
   k.expect('Arrange shows a switch on each card', (await p.$$('#app .dcard [role=switch]')).length === lay().length);
   k.expect('… and Save stays grey until something changes', await p.$eval('#dashSave', b => b.disabled));
