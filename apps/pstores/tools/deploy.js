@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');   // apps/pstores; the repository is ab
 // The systems of this app: name: { login: <clasp login profile or null>, file: <its .clasp.<name>.json in this folder, holding the scriptId>, deployment: <live deployment id> }.
 // dtstores: the independent installation in consult.amplify.demo@gmail.com's Drive, DigiTrans › dtstores (11 Dec 2026, on Amplify's word).
 // DT_SYSTEMS (a JSON object of the same shape, scriptId allowed in place of file) is a test hook, honoured only together with DT_CLASP.
-const SYSTEMS = { dtstores: { login: null, file: '.clasp.dtstores.json', deployment: '' } };
+const SYSTEMS = { dtstores: { login: null, file: '.clasp.dtstores.json', deployment: 'AKfycbzqo5MTlh2q4wqkbgDkNgVFRXIRCzMBLy6JBofCirhP-v4E05tTb7bMKln1lWyxCpyn0Q' } };
 if (process.env.DT_CLASP && process.env.DT_SYSTEMS) Object.assign(SYSTEMS, JSON.parse(process.env.DT_SYSTEMS));
 const USAGE = 'Use: node tools/deploy.js <' + Object.keys(SYSTEMS).join('|') + '> "<description>" [--commit <ref>] [--setup] [--dry-run] [--new]';
 const TMP_PROJECT = '.clasp.deploy.json';
