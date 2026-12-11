@@ -53,5 +53,5 @@ const ymd = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + 
   await signIn('biju@demo.in', '582930'); await home(); await p.click('main button:has-text("Add a loan")'); await wait(); await p.check('#bf2_op'); await wait(400); expect('a loan already had', (await main()).includes('Owed on that day')); await p.selectOption('#bf2_method', 'on_demand'); await wait(400); expect('on demand: no instalments', !(await main()).includes('Number of instalments') && !(await main()).includes('Instalments left')); expect('that fits a phone', await fits()); await shot('5-opening');
   ok(api('user.language', { lang: 'ml' }, acct), 'ml'); await signIn('biju@demo.in', '582930'); await open(); expect('Malayalam', (await main()).includes('തവണ അടയ്ക്കുക') && (await main()).includes('ഇപ്പോൾ ബാക്കി')); expect('fits a phone in Malayalam', await fits()); await shot('6-ml');
   await b.close(); finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

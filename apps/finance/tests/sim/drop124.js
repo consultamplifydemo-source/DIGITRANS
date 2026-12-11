@@ -4,12 +4,11 @@ class Fake extends Real { constructor(...a) { if (a.length) super(...a); else su
 global.Date = Fake;
 const at = ymd => { shift = new Real(ymd + 'T10:00:00+05:30').getTime() - Real.now(); };
 at('2026-11-24');
-const { fullLedgers, check, signInAs, party, editParty, done, G } = require('./lib.js');
+const { check, signInAs, party, editParty, done, G } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 let dt = signInAs('digitrans.admin', '246810', '730519'); const P = {};
 const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); P[login] = pin; return signInAs(login, u.tempPin, pin); };
 let acc = user('Meera', 'meera@demo.in', ['ACC_MGR'], '471920'), acct = user('Biju', 'biju@demo.in', ['ACCOUNTANT'], '582930'), owner = user('Thomas', 'thomas@demo.in', ['OWNER'], '693041'), exec = user('Asha', 'asha@demo.in', ['SALES_EXEC'], '704152'), store = user('Kumar', 'kumar@demo.in', ['STORE_MGR'], '815263');
-fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
 const again = () => { Store._memo = {}; const s = (l, pin) => ok(api('auth.signIn', { login: l, secret: pin }), l).token; dt = s('digitrans.admin', '730519'); acc = s('meera@demo.in', P['meera@demo.in']); acct = s('biju@demo.in', P['biju@demo.in']); owner = s('thomas@demo.in', P['thomas@demo.in']); exec = s('asha@demo.in', P['asha@demo.in']); store = s('kumar@demo.in', P['kumar@demo.in']); };
 const co = Store.all('mdm.company')[0].id, led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0], sys = () => Jobs.sysUser(co);
 const V = (kind, d, l, n) => { const v = ok(api('vouchers.save', { kind, voucher_date: d, narration: kind + ' ' + d, bank_account_id: bank.id, lines: [{ ledger_id: led(l).id, amount: n }] }, acct), 'v'); ok(api('vouchers.post', { id: v.id, version: v.version }, owner), 'p'); return v; };

@@ -8,12 +8,11 @@ const Real = Date; let shift = 0;
 class Fake extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } static [Symbol.hasInstance](x) { return Object.prototype.toString.call(x) === '[object Date]'; } }
 global.Date = Fake;
 shift = new Real('2026-11-24T10:00:00+05:30').getTime() - Real.now();
-const { fullLedgers, check, signInAs, addUser, party, editParty, done, approvePending } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvePending } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + (e.message || e.code)).join(' | ') || JSON.stringify(r).slice(0, 200);
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const acc = addUser(dt, 'Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR']), acct = addUser(dt, 'Biju Accountant', 'biju@demo.in', ['ACCOUNTANT']), owner = addUser(dt, 'Thomas Owner', 'thomas@demo.in', ['OWNER']), gm = addUser(dt, 'Gita GM', 'gita@demo.in', ['GM']);
-fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
 const prod = addUser(dt, 'Paul Production', 'paul@demo.in', ['PROD_SUP']), exec = addUser(dt, 'Asha Sales', 'asha@demo.in', ['SALES_EXEC']), smgr = addUser(dt, 'Suma Stores', 'suma@demo.in', ['STORE_MGR']);
 const co = Store.all('mdm.company')[0].id, led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], r2 = n => Math.round(n * 100) / 100, uid = l => Store.find('mdm.user', u => u.login === l)[0].id;
 const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
@@ -91,7 +90,11 @@ const jl = Store.find('fin.journal_line', l => l.ledger_id === exp && Number(l.d
 check('received: posted to the press shop', jl.length === 1 && jl[0].cost_centre_id === press, jl);
 rep = ok(api('bud.report', { ccId: fac }, acct), 'r'); check('4,800 spent, nothing on order (no orders here)', row(expCode).actual === 4800 && row(expCode).committed === 0 && row(expCode).left === 19200, row(expCode));
 ok(post(EB('FX/2', 4800)), 'e2 posted');
-rep = ok(api('bud.report', { ccId: fac }, acct), 'r'); check('9,600 used of 24,000: 14,400 left', row(expCode).actual === 9600 && row(expCode).left === 14400, row(expCode));
+rep = ok(api('bud.report', { ccId: fac }, acct), 'r'); check('9,600 used of 24,000: 14,400 left', row(expCode).actual === 9600 && row(expCode).left === 14400, row(expCode));
+// another department's cost centre (the full system: a request from D3 instead of D5): its bill is not stopped and not counted in the factory's
+{ const so = ok(api('cc.save', { name: 'Sales office', dept: 'D3' }, acc), 'cc so').rows.find(x => x.name === 'Sales office').id;
+  const ex = ok(api('vouchers.save', { kind: 'expense_bill', voucher_date: '2026-11-20', narration: 'Servicing', party_id: vend.party.id, vendor_bill_no: 'FX/3', vendor_bill_date: '2026-11-20', lines: [{ ledger_id: exp, amount: 15000, tax_code_id: g18, cost_centre_id: so }] }, acct), 'eb FX/3');
+  r = post(ex); check('another department is not counted there', r.ok && !r.data.budgetCheck && r.data.status === 'posted' && ok(api('bud.report', { ccId: fac }, acct), 'r').rows.find(x => x.code === expCode).actual === 9600, r); }
 
 // ================= the check: warn
 let e3 = V({ kind: 'payment', voucher_date: '2026-11-20', narration: 'Servicing paid', lines: [{ ledger_id: exp, amount: 25000, cost_centre_id: press }] });   // a payment (an expense bill cannot be reversed)

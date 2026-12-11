@@ -7,13 +7,12 @@ global.Date = Fake;
 const at = ymd => { shift = new Real(ymd + 'T10:00:00+05:30').getTime() - Real.now(); };
 at('2026-11-24');
 global.MailApp = { sent: [], quota: 100, sendEmail(o) { this.sent.push(o); this.quota--; }, getRemainingDailyQuota() { return this.quota; } };
-const { fullLedgers, check, signInAs, party, done } = require('./lib.js');
+const { check, signInAs, party, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + (e.message || e.code)).join(' | ') || JSON.stringify(r).slice(0, 200);
 const dt = signInAs('digitrans.admin', '246810', '730519'), P = {};
 const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); P[login] = pin; return signInAs(login, u.tempPin, pin); };
 const acc = user('Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR'], '471920'), acct = user('Biju Accountant', 'biju@demo.in', ['ACCOUNTANT'], '582930'), owner = user('Thomas Owner', 'thomas@demo.in', ['OWNER'], '693041'), exec = user('Asha Sales', 'asha@demo.in', ['SALES_EXEC'], '704152'), sup = user('Ravi Admin', 'ravi@demo.in', ['CLIENT_SUPER'], '926374'), sysadm = user('Sys', 'sys@demo.in', ['SYS_ADMIN'], '815263');
-fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
 const led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], co = Store.all('mdm.company')[0].id, r2 = n => Math.round(n * 100) / 100;
 const bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0], cash = Store.find('mdm.bank_account', b => b.account_kind === 'cash')[0], tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 let r;
@@ -112,7 +111,7 @@ check('the owner writes no auditor’s remark', !JSON.stringify(api('au.noteSave
   ok(api('groups.save', { name: 'Kochi Repairs', relation: 'sister_concern', legal_form: 'partnership', common_control: 'Thomas', party_id: kr.id }, sup), 'related');
   const g18 = Store.find('mdm.tax_code', t => Number(t.gst_rate) === 18)[0].id, g0 = Store.find('mdm.tax_code', t => t.kind !== 'tds' && t.kind !== 'tcs' && Number(t.gst_rate) === 0 && /GST/i.test(t.name))[0];
   const eb = (pt, no, bill, amt, tc) => { let e = ok(api('vouchers.save', { kind: 'expense_bill', voucher_date: '2026-11-23', narration: no, party_id: pt.id, vendor_bill_no: no, vendor_bill_date: bill, lines: [{ ledger_id: led('5320').id, amount: amt, tax_code_id: tc }] }, acct), no); e = Store.get('fin.voucher', e.id); ok(api('vouchers.post', { id: e.id, version: e.version }, owner), 'post ' + no); return e.id; };
-  const kb = eb(kr, 'KR/9', '2026-11-23', 10000, g18); eb(rp, 'RP/1', '2026-11-22', 2000, g0 ? g0.id : '');
+  const kb = eb(kr, 'KR/9', '2026-11-23', 10000, g18); check('the 0 % GST code is seeded', !!g0); eb(rp, 'RP/1', '2026-11-22', 2000, g0.id);
   { const v = Store.get('fin.voucher', kb); Store.apply('fin.voucher', [], [{ id: v.id, row: Object.assign({}, v, { vendor_bill_date: '' }) }]); Store._memo = {}; }   // an older row with no bill date
   const nt = ok(api('au.notes', { year: '2026-27', form: 'tax' }, aud), 'notes2');
   check('GST spend: registered 10,000 (by the voucher date: no bill date), unregistered 2,000', fig(tp(nt, 't_gstspend'), 'f_registered') === 10000 && fig(tp(nt, 't_gstspend'), 'f_unregistered') === 2000, tp(nt, 't_gstspend'));

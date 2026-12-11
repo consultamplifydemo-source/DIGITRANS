@@ -43,5 +43,5 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await signIn('arun@demo.in', '471920'); await p.evaluate(() => { S.cs = { tab: 'set' }; go('consol'); }); await wait(); await p.click('button:has-text("Add an adjustment")'); await wait(400); await p.fill('#ca_t', 'Goodwill impaired'); await p.selectOption('#ca_l0', 'other_expenses'); await p.fill('#ca_d0', '5000'); await p.selectOption('#ca_l1', 'goodwill'); await p.fill('#ca_c1', '5000'); await p.click('button[onclick="saveCsAdj()"]'); await wait(); expect('an adjustment waits for approval', (await main()).includes('Goodwill impaired'));
   ok(api('user.language', { lang: 'ml' }, acc), 'ml'); await signIn('arun@demo.in', '471920'); await p.evaluate(() => { S.cs = null; go('consol'); }); await wait(); expect('Malayalam', (await main()).includes('ബാലൻസ് ഷീറ്റ്') && (await main()).includes('ന്യൂനപക്ഷ പങ്ക്')); expect('fits a phone in Malayalam', await fits()); await shot('5-ml');
   await b.close(); finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

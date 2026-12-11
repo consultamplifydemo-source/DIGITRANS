@@ -2,12 +2,11 @@
 // a new cash credit account "SBI cash credit" with a limit of ₹1,00,000 and nothing in it. A payment voucher of ₹60,000 from it: the
 // balance goes to −₹60,000, within the limit. Another ₹50,000 would take it to −₹1,10,000, ₹10,000 beyond: with bank.overdraw = warn
 // the save goes through with a note; with block it is refused. The current account (no limit) paying more than it holds: a note.
-const { fullLedgers, check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || JSON.stringify(r).slice(0, 300);
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'ravi1913@demo.in', ['CLIENT_SUPER']), acc = addUser(dt, 'Meera Accounts Manager', 'meera1913@demo.in', ['ACC_MGR']), acct = addUser(dt, 'Biju Accountant', 'biju1913@demo.in', ['ACCOUNTANT']), store = addUser(dt, 'Kumar Store', 'kumar1913@demo.in', ['STOREKEEPER']);
-fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
 const setS = (key, value) => { const s = ok(api('settings.list', {}, sup), 's').settings.find(x => x.key === key); return ok(api('settings.save', { key, version: s.version, value }, sup), 'set ' + key); };
 const co = Store.all('mdm.company')[0].id;
 check('the setting bank.overdraw is warn to start, under payments', Config.setting(co, 'bank.overdraw', '') === 'warn' && ok(api('settings.list', {}, sup), 's').settings.some(x => x.key === 'bank.overdraw' && x.group === 'payments'));

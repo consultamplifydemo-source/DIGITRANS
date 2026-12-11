@@ -384,6 +384,12 @@ var SA_LEDGERS_ = [
   ['5310', 'Consumables and stationery', 'Indirect expenses', 'general', null, true, ''],
   ['5320', 'Repairs and maintenance', 'Indirect expenses', 'general', null, true, ''],
   ['5345', 'Marketplace commission and fees', 'Indirect expenses', 'general', ['ledger.marketplace_fees', 'MKP'], true, ''],
+  // The general expense ledgers the full system seeds with the expense claims (Drop 10.2.1, step 41: group Indirect expenses,
+  // type general, vouchers allowed, no Schedule III line of their own). Finance leaves the claims out with HR but keeps the ledgers.
+  ['5500', 'Travelling and conveyance', 'Indirect expenses', 'general', null, true, ''],
+  ['5510', 'Staff welfare', 'Indirect expenses', 'general', null, true, ''],
+  ['5520', 'Telephone and internet', 'Indirect expenses', 'general', null, true, ''],
+  ['5530', 'General expenses', 'Indirect expenses', 'general', null, true, ''],
   ['5900', 'Round off', 'Indirect expenses', 'round_off', ['ledger.round_off', 'C1'], true, ''],
   ['5930', 'Bank charges', 'Indirect expenses', 'general', ['ledger.bank_charges', 'C5'], true, ''],
   ['5940', 'Interest paid to banks', 'Indirect expenses', 'general', ['ledger.bank_interest_paid', 'C5'], true, 'finance_costs'],

@@ -3,12 +3,11 @@
 // November in the books up to the 17th: +5,000 −8,000 −2,000 −2,000 −3,000 +1,500 = 86,500; then −1,000 (18th) and +700 (19th).
 // The bank: −5,000 +5,000 −2,000 −2,000 −8,000 −3,000 +1,500 −118 +250 +4,000 −600 −500 = 89,532 on the 17th.
 // As on the 17th before entering: 86,500 + not presented 4,000 + not in books −5,968 + left from before 5,000 = 89,532.
-const { fullLedgers, check, signInAs, addUser, party, done } = require('./lib.js');
+const { check, signInAs, addUser, party, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || JSON.stringify(r).slice(0, 200);
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const acc = addUser(dt, 'Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR']);
-fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
 const acct = addUser(dt, 'Biju Accountant', 'biju@demo.in', ['ACCOUNTANT']);
 const cashier = addUser(dt, 'Cathy Cash', 'cathy@demo.in', ['CASHIER']);
 const sales = addUser(dt, 'Asha Sales', '9876543210', ['SALES_EXEC']);

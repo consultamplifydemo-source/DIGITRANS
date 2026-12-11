@@ -58,5 +58,5 @@ const ymd = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + 
   await p.click('main button:has-text("Write off")'); await wait(500); await p.fill('#be_p', '50000'); await p.fill('#be_o', 'Settled'); await p.click('button[onclick="borSend()"]'); await wait(900); expect('a write-off waits to be posted', Store.find('fin.borrowing_txn', t => t.kind === 'write_off' && t.status === 'draft').length === 1);
   ok(api('user.language', { lang: 'ml' }, acct), 'ml'); await asBiju(); await open('Bluechip'); expect('Malayalam', (await main()).includes('യൂണിറ്റുകൾ') && (await main()).includes('വിൽക്കുക')); expect('fits a phone in Malayalam', await fits()); await shot('7-ml');
   await b.close(); finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

@@ -84,5 +84,5 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await signIn('biju@demo.in', '582930'); await p.evaluate(() => go('fixedAssets')); await wait(1000);
   expect('Malayalam', (await main()).includes('രജിസ്റ്റർ') && (await main()).includes('ഉപയോഗത്തിൽ')); expect('fits a phone in Malayalam', await fits()); await shot('a-ml');
   await b.close(); finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

@@ -1,13 +1,12 @@
 // Drop 10.5 in the real page, on a phone: the accountant reads GSTR-1 and makes its file, brings in GSTR-2B; records the challan; the
 // Accounts Manager posts the set-off and marks it filed; an e-invoice number on the printed bill; Malayalam.
-const { fullLedgers, signInAs, addUser, party, editParty } = require('./lib.js');
+const { signInAs, addUser, party, editParty } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
 (async () => {
   const dt = signInAs('digitrans.admin', '246810', '730519');
-  fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
   const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
   const acc = user('Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR'], '481920'), acct = user('Biju Accountant', 'biju@demo.in', ['ACCOUNTANT'], '582930');
   const exec = addUser(dt, 'Asha Sales', 'asha@demo.in', ['SALES_EXEC']), store = addUser(dt, 'Kumar Store', 'kumar@demo.in', ['STORE_MGR']), pexec = addUser(dt, 'Priya Purchase', 'priya@demo.in', ['PURCHASE_EXEC']);
@@ -82,5 +81,5 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('Malayalam', t.includes('വിൽപ്പന, നികുതി വിധേയം') && t.includes('ചലാനുകൾ'));
   expect('fits a phone in Malayalam', await fits()); await shot('5-ml');
   await b.close(); finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

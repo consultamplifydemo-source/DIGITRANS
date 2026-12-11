@@ -37,9 +37,8 @@ L('5810', 'Interest on loan', 'Indirect expenses', 'finance_costs');
 L('5820', 'Income tax', 'Indirect expenses', 'tax_expense');
 L('2600', 'Bank loan', 'Current liabilities', 'lt_borrowings');
 L('2610', 'Provision for tax', 'Duties and taxes', 'st_provisions');
-// Finance app: 5530 General expenses was seeded with the expense claims (left out: HR) and there is no stock ledger 1300; both are
-// made here under the groups the full system's ledgers sit in, so the lines and figures are the same
-L('5530', 'General expenses', 'Indirect expenses');
+// Finance app: there is no stock ledger 1300; last year's stock sits on a general ledger made here under the group the full
+// system's 1300 sits in, so the lines and figures are the same
 L('1310', 'Stock in hand (as counted)', 'Stock in hand');
 const shar = ok(api('parties.save', party({ name: 'Sharma Traders', gstin: '32ABCDE1234F1Z5', phone: '9847012345' }), sales), 'customer').party;
 ok(api('parties.save', Object.assign(party({ name: 'Micro Fab', phone: '9847000401', customer: false, vendor: true }), { msme_category: 'micro', udyam_no: 'UDYAM-KL-07-0001234' }), pexec), 'micro');

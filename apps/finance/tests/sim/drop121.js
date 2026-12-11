@@ -9,11 +9,10 @@ const Real = Date; let shift = 0;
 class Fake extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } static [Symbol.hasInstance](x) { return Object.prototype.toString.call(x) === '[object Date]'; } }
 global.Date = Fake;
 shift = new Real('2026-11-24T10:00:00+05:30').getTime() - Real.now();
-const { fullLedgers, check, signInAs, addUser, party, editParty, done } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const owner = addUser(dt, 'Thomas Owner', 'thomas@demo.in', ['OWNER']), acc = addUser(dt, 'Meera Accounts', 'meera@demo.in', ['ACC_MGR']), acct = addUser(dt, 'Biju Accountant', 'biju@demo.in', ['ACCOUNTANT']), mgr = addUser(dt, 'Anil Sales', 'anil@demo.in', ['SALES_MGR']), exec = addUser(dt, 'Asha Sales', 'asha@demo.in', ['SALES_EXEC']), store = addUser(dt, 'Sibi Store', 'sibi@demo.in', ['STOREKEEPER']), hr = addUser(dt, 'Hema HR', 'hema@demo.in', ['HR_MGR']);
-fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
 const co = Store.all('mdm.company')[0].id, led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a), bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0];
 check('dictionary dd-1.53 with its own file', DT.DD_VERSION === 'finance-1.0' && Config.has('rpt.monthly_fact') && !Config.has('rpt.nothing') && !!Config.files()['rpt|']);
 check('tile for managers, not for the storekeeper', tiles(owner).includes('mis') && tiles(mgr).includes('mis') && !tiles(store).includes('mis') && !api('mis.home', {}, store).ok, [tiles(mgr), tiles(store)]);
@@ -38,11 +37,13 @@ const vend = ok(api('parties.save', party({ name: 'Kerala Audit Associates', gst
 const ebill = (no, bill, date, amt) => { let e = ok(api('vouchers.save', { kind: 'expense_bill', voucher_date: date, narration: 'Repairs', party_id: vend.id, vendor_bill_no: no, vendor_bill_date: bill, lines: [{ ledger_id: led('5320').id, amount: amt, tax_code_id: g18 }] }, acct), 'eb'); e = Store.get('fin.voucher', e.id); ok(api('vouchers.post', { id: e.id, version: e.version }, owner), 'post eb'); return e.id; };
 ebill('KA/1', '2026-11-05', '2026-11-24', 2000);
 const old = ebill('KA/2', '2026-10-20', '2026-10-20', 3000);
+ebill('KA/3', '2026-10-31', '2026-11-25', 1000);   // the vendor's bill of 31 October entered and posted in November: the bill date wins (October)
 { const v = Store.get('fin.voucher', old); Store.apply('fin.voucher', [], [{ id: v.id, row: Object.assign({}, v, { vendor_bill_date: '' }) }]); Store._memo = {}; }   // an older row with no bill date
 ok(api('mis.rebuild', { period: '2026-10' }, owner), 'oct'); ok(api('mis.rebuild', { period: '2026-11' }, owner), 'nov');
 x = ok(api('mis.get', { measure: 'purchases', split: 'vendor', from: '2026-10', to: '2026-11' }, owner), 'pur');
-check('purchases (expense bills): November 2,000 by the vendor\'s bill date, October 3,000 by the voucher date when the bill date is blank; 5,000 in all', x.sum === 5000 && x.rows.length === 1 && x.rows[0].total === 5000 && x.rows[0].name === 'Kerala Audit Associates', x);
-x = ok(api('mis.get', { measure: 'purchases', from: '2026-11', to: '2026-11' }, owner), 'pur11'); check('…November alone 2,000', x.sum === 2000, x.sum);
+check('purchases (expense bills): November 2,000 by the vendor\'s bill date, October 3,000 by the voucher date when the bill date is blank and 1,000 by its bill date of 31 October though posted in November; 6,000 in all', x.sum === 6000 && x.rows.length === 1 && x.rows[0].total === 6000 && x.rows[0].name === 'Kerala Audit Associates', x);
+x = ok(api('mis.get', { measure: 'purchases', from: '2026-11', to: '2026-11' }, owner), 'pur11'); check('…November alone 2,000 (the bill of 31 October posted in November is not here)', x.sum === 2000, x.sum);
+x = ok(api('mis.get', { measure: 'purchases', from: '2026-10', to: '2026-10' }, owner), 'pur10'); check('…October alone 4,000', x.sum === 4000, x.sum);
 h = ok(api('mis.viewSave', { name: 'Sales by customer', measure: 'sales', split: 'customer', months: 6, shared: true }, owner), 's'); check('a shared view reaches who may see it', ok(api('mis.home', {}, mgr), 'm').views.length === 1 && !ok(api('mis.home', {}, hr), 'm').views.length && !api('mis.viewDrop', { id: h.views[0].id }, mgr).ok);
 ok(api('mis.viewDrop', { id: h.views[0].id, version: h.views[0].version }, owner), 'd'); check('and is dropped by its owner', !ok(api('mis.home', {}, owner), 'm').views.length);
 // before setupAll has run the new code must not stop the old screens

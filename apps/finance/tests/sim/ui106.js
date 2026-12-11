@@ -1,13 +1,12 @@
 // Drop 10.6 in the real page, on a phone: the accountant records a challan, reads the quarter's return, marks it filed; enters TDS a
 // customer kept back on Collect and matches it with the tax statement; TCS set-up; Malayalam.
-const { fullLedgers, signInAs, addUser, party } = require('./lib.js');
+const { signInAs, addUser, party } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
 (async () => {
   const dt = signInAs('digitrans.admin', '246810', '730519');
-  fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
   const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
   const sup = addUser(dt, 'Ravi Admin', 'ravi@demo.in', ['CLIENT_SUPER']), acc = addUser(dt, 'Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR']), acct = user('Biju Accountant', 'biju@demo.in', ['ACCOUNTANT'], '582930');
   const exec = addUser(dt, 'Asha Sales', 'asha@demo.in', ['SALES_EXEC']), pexec = addUser(dt, 'Priya Purchase', 'priya@demo.in', ['PURCHASE_EXEC']);
@@ -78,5 +77,5 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.evaluate(() => { S.td = { tab: 'returns' }; go('tdsReturns'); }); await wait(1000);
   expect('Malayalam', (await main()).includes('ത്രൈമാസ റിട്ടേണുകൾ') && (await main()).includes('ഫോം 140')); expect('fits a phone in Malayalam', await fits()); await shot('6-ml');
   await b.close(); finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

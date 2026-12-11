@@ -2,13 +2,12 @@
 // Move ₹3,000 to 5510 Staff welfare from December (month 9 of the year): December, January and February give ₹1,000 each; 5530 is left
 // with ₹9,000 (March still ₹1,000), 5510 gets a new line of ₹3,000. From December there is only ₹4,000, so ₹5,000 is refused;
 // an expense may not move to income; the person who asks does not approve.
-const { fullLedgers, check, signInAs, addUser, done } = require('./lib.js');
+const { check, signInAs, addUser, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || JSON.stringify(r).slice(0, 300);
 const dt = signInAs('digitrans.admin', '246810', '730519');
 api('modules.apply', { changes: [{ code: 'X7', on: true }] }, dt);   // on by default
 const acct = addUser(dt, 'Biju Accountant', 'biju1917@demo.in', ['ACCOUNTANT']), gm = addUser(dt, 'Gita GM', 'gita1917@demo.in', ['GM']);
-fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
 const led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], flat = a => Array(12).fill(a);
 const year = ok(api('bud.home', {}, acct), 'home').now;
 let b = ok(api('bud.save', { year, name: 'Office', lines: [{ ledgerId: led('5530').id, months: flat(1000) }, { ledgerId: led('4900').id, months: flat(5000) }] }, acct), 'save');

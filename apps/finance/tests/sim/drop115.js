@@ -17,12 +17,11 @@ const Real = Date; let shift = 0;
 class Fake extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } static [Symbol.hasInstance](x) { return Object.prototype.toString.call(x) === '[object Date]'; } }
 global.Date = Fake;
 shift = new Real('2026-11-24T10:00:00+05:30').getTime() - Real.now();
-const { fullLedgers, check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
+const { check, signInAs, addUser, party, editParty, done, approvedPo } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + (e.message || e.code)).join(' | ') || JSON.stringify(r).slice(0, 200);
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'admin@demo.in', ['CLIENT_SUPER']), owner = addUser(dt, 'Omana Owner', 'omana@demo.in', ['OWNER']), gm = addUser(dt, 'George Manager', 'george@demo.in', ['GM']), acc = addUser(dt, 'Arun Accounts', 'arun@demo.in', ['ACC_MGR']), acct = addUser(dt, 'Anu Accountant', 'anu@demo.in', ['ACCOUNTANT']), sales = addUser(dt, 'Asha Sales', '9876543210', ['SALES_EXEC']), store = addUser(dt, 'Kumar Store', 'kumar@demo.in', ['STOREKEEPER']);
-fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
 const A = Store.all('mdm.company')[0], across = f => Store.acrossCompanies(f), r2 = n => Math.round(n * 100) / 100, tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 check('dictionary dd-1.52', DT.DD_VERSION === 'finance-1.0' && ['fin.consol_entity', 'fin.consol_adjustment'].every(t => !!Config.table(t)));
 check('with one company there is no tile', !tiles(owner).includes('consol'));

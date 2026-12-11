@@ -1,13 +1,12 @@
 // Drop 10.4 in the real page, on a phone: the accountant brings in a CSV statement, one line matches by itself, two equal payments are
 // matched by ticking, charges are entered from the line and posted by the Accounts Manager, who finishes; a post-dated cheque; Malayalam.
-const { fullLedgers, signInAs, party } = require('./lib.js');
+const { signInAs, party } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
 (async () => {
   const dt = signInAs('digitrans.admin', '246810', '730519');
-  fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
   const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
   const acc = user('Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR'], '481920'), acct = user('Biju Accountant', 'biju@demo.in', ['ACCOUNTANT'], '582930');
   const sales = user('Asha Sales', 'asha@demo.in', ['SALES_EXEC'], '702152');
@@ -92,5 +91,5 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('fits a phone in Malayalam', await fits());
   await shot('7-ml');
   await b.close(); finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

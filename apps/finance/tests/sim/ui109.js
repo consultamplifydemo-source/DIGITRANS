@@ -1,13 +1,12 @@
 // Drop 10.9 in the real page, on a phone: the owner gives an auditor access; the auditor signs in, looks at the scrutiny, raises a query;
 // Accounts answers; the audit trail; confirmations; audit data; the pack; Malayalam.
-const { fullLedgers, signInAs, party } = require('./lib.js');
+const { signInAs, party } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
 (async () => {
   const dt = signInAs('digitrans.admin', '246810', '730519');
-  fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
   const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
   const acct = user('Biju Accountant', 'biju@demo.in', ['ACCOUNTANT'], '582930'), owner = user('Thomas Owner', 'thomas@demo.in', ['OWNER'], '693041'), exec = user('Asha Sales', 'asha@demo.in', ['SALES_EXEC'], '704152'), sup = user('Ravi Admin', 'ravi@demo.in', ['CLIENT_SUPER'], '926374');
   const led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], cash = Store.find('mdm.bank_account', b => b.account_kind === 'cash')[0];
@@ -67,5 +66,5 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await signIn('biju@demo.in', '582930'); await p.evaluate(() => { S.au = null; go('auditRoom'); }); await wait(1000);
   expect('Malayalam', (await main()).includes('ചോദ്യങ്ങൾ') && (await main()).includes('മറുപടി നൽകി')); expect('fits a phone in Malayalam', await fits()); await shot('7-ml');
   await b.close(); finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

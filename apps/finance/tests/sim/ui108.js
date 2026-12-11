@@ -7,14 +7,13 @@ class Fake extends Real { constructor(...a) { if (a.length) super(...a); else su
 global.Date = Fake;
 const at = ymd => { shift = new Real(ymd + 'T10:00:00+05:30').getTime() - Real.now(); };
 at('2026-11-24');
-const { fullLedgers, signInAs } = require('./lib.js');
+const { signInAs } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
 (async () => {
   const dt = signInAs('digitrans.admin', '246810', '730519');
-  fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
   const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
   const acc = user('Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR'], '471920'), acct = user('Biju Accountant', 'biju@demo.in', ['ACCOUNTANT'], '582930'), owner = user('Thomas Owner', 'thomas@demo.in', ['OWNER'], '693041'), store = user('Kumar Store', 'kumar@demo.in', ['STORE_MGR'], '815263');
   const led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0];
@@ -74,5 +73,5 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await signIn('biju@demo.in', '582930'); await p.evaluate(() => { S.pe = null; go('periodEnd'); }); await wait(1000);
   expect('Malayalam', (await main()).includes('മാസങ്ങൾ') && (await main()).includes('പൂട്ടിയ മാസത്തെ')); expect('fits a phone in Malayalam', await fits()); await shot('7-ml');
   await b.close(); finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

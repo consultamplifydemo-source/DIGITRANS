@@ -1,13 +1,12 @@
 // Drop 10.1 in the real page, on a phone: the Accounts Manager adds a ledger on the Chart of accounts and posts opening balances; the
 // accountant raises an expense bill (₹10,000 + GST 18 % = ₹11,800) and the Accounts Manager posts it; the voucher list in Malayalam.
-const { fullLedgers, signInAs, party } = require('./lib.js');
+const { signInAs, party } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
 (async () => {
   const dt = signInAs('digitrans.admin', '246810', '730519');
-  fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
   const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
   const acc = user('Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR'], '481920');
   const acct = user('Biju Accountant', 'biju@demo.in', ['ACCOUNTANT'], '582930');
@@ -96,5 +95,5 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await shot('6-ml');
   await b.close();
   finish();
-  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? 'UI FAILED' : 'UI PASSED');
+  console.log(results.some(r => r.startsWith('FAIL')) || errors.length ? (process.exitCode = 1, 'UI FAILED') : 'UI PASSED');
 })();

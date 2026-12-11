@@ -10,13 +10,12 @@ class Fake extends Real { constructor(...a) { if (a.length) super(...a); else su
 global.Date = Fake;
 const at = ymd => { shift = new Real(ymd + 'T10:00:00+05:30').getTime() - Real.now(); };
 at('2026-11-24');
-const { fullLedgers, check, signInAs, done } = require('./lib.js');
+const { check, signInAs, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + (e.message || e.code)).join(' | ') || JSON.stringify(r).slice(0, 200);
 let dt = signInAs('digitrans.admin', '246810', '730519');
 const P = {}; const user = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); P[login] = pin; return signInAs(login, u.tempPin, pin); };
 let acc = user('Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR'], '471920'), acct = user('Biju Accountant', 'biju@demo.in', ['ACCOUNTANT'], '582930'), owner = user('Thomas Owner', 'thomas@demo.in', ['OWNER'], '693041'), exec = user('Asha Sales', 'asha@demo.in', ['SALES_EXEC'], '704152'), store = user('Kumar Store', 'kumar@demo.in', ['STORE_MGR'], '815263');
-fullLedgers(dt);   // Finance app: 5500–5530 come with the expense claims in the full system (left out: HR); added as its seed adds them
 const again = () => { Store._memo = {}; const s = (l, pin) => ok(api('auth.signIn', { login: l, secret: pin }), l).token; dt = s('digitrans.admin', '730519'); acc = s('meera@demo.in', P['meera@demo.in']); acct = s('biju@demo.in', P['biju@demo.in']); owner = s('thomas@demo.in', P['thomas@demo.in']); };
 const co = Store.all('mdm.company')[0].id, led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], L = k => Config.setting(co, k, ''), r2 = n => Math.round(n * 100) / 100;
 const bal = id => r2(Store.find('fin.journal_line', l => l.ledger_id === id).reduce((s, l) => s + Number(l.debit) - Number(l.credit), 0));

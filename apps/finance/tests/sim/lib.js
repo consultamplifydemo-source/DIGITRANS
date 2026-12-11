@@ -76,15 +76,5 @@ function editParty(tok, id, mutate) {
   mutate(body);
   return api('parties.save', body, tok);
 }
-/** Finance app: the four general expense ledgers the full system seeds with its expense claims (Drop 10.2.1 step 41, left out here with
- *  the claims: HR) — 5500 Travelling and conveyance, 5510 Staff welfare, 5520 Telephone and internet, 5530 General expenses, under
- *  Indirect expenses, taking vouchers — added as that step adds them, for the ported suites whose figures post to them. */
-function fullLedgers(tok) {
-  const u = Auth.user(tok), g = Store.find('mdm.ledger_group', x => x.name === 'Indirect expenses' && x.company_id === u.companyId)[0];
-  const want = [['5500', 'Travelling and conveyance'], ['5510', 'Staff welfare'], ['5520', 'Telephone and internet'], ['5530', 'General expenses']]
-    .filter(x => !Store.find('mdm.ledger', l => String(l.code) === x[0] && l.company_id === u.companyId).length);
-  if (want.length) Tx.run('test: general expense ledgers', u, tx => want.forEach(x => tx.insert('mdm.ledger', { company_id: u.companyId, code: x[0], name: x[1], ledger_group_id: g.id,
-    ledger_type: 'general', cost_centre_required: false, allow_manual_posting: true, status: 'active' })));
-}
 const { approvePending, approvedPo } = require('./poapprove.js');   // Drop 24
-module.exports = { fullLedgers, check, signInAs, addUser, cat, party, editParty, approvePending, approvedPo, done: () => { console.log(failures ? failures + ' FAILED' : 'ALL PASSED'); process.exitCode = failures ? 1 : 0; }, G: global.__G };
+module.exports = { check, signInAs, addUser, cat, party, editParty, approvePending, approvedPo, done: () => { console.log(failures ? failures + ' FAILED' : 'ALL PASSED'); process.exitCode = failures ? 1 : 0; }, G: global.__G };
