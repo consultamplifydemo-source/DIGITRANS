@@ -63,5 +63,5 @@ const MODE = process.argv[2] || 'pass2';
   console.log('ACTIVE WITHOUT A CHANGE:', found.length);
   found.forEach(x => console.log('  ' + x.where.padEnd(44) + x.fn.padEnd(20) + x.text));
   if (process.env.GATE_OUT) fs.writeFileSync(process.env.GATE_OUT, JSON.stringify(found, null, 1));
-  await b.close(); process.exit(0);
+  await b.close(); process.exit(found.length || errors.length ? 1 : 0);   // Sales app: a button active without a change, or a page error, fails the run
 })();

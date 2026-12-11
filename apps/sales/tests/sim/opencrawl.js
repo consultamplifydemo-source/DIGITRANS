@@ -34,5 +34,6 @@ process.on('beforeExit', async () => {
   console.log('page errors:', errors.length ? errors.slice(0, 5) : 'none');
   await b.close();
   if (FAIL && slow.length) process.exitCode = 1;
+  if (errors.length) process.exitCode = 1;   // Sales app: a page error always fails the run
 });
 require('./' + T.replace(/^\.\//, ''));

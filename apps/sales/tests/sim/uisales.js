@@ -72,5 +72,14 @@ const GONE_TILES = ['buy', 'request', 'issue', 'grn', 'gate', 'inspect', 'pbills
   const flows = await k.p.evaluate(() => HELP.data.flows.map(f => f.id));
   k.expect('Help lists only kept flowcharts', flows.length > 0 && flows.every(f => ['overview', 'o2c', 'lead2order', 'party', 'approvals', 'setup', 'mywork', 'industry1', 'industry2'].includes(f)), flows);
   await k.shot('6-help');
+  // commission: the agents' note on the plan form, and a month with an agent line offers the download (Accounts book and pay agents)
+  await k.p.evaluate(() => { if (typeof helpClose === 'function') helpClose(); });
+  await k.go('commission'); await k.wait(800);
+  const note = await k.p.evaluate(() => { S.cm.d = S.cm.d || {}; S.cm.d.agents = (S.cm.d.agents && S.cm.d.agents.length) ? S.cm.d.agents : [{ id: 'a1', name: 'Agent One' }]; S.cm.d.categories = S.cm.d.categories || []; S.cm.d.items = S.cm.d.items || []; return { html: cmPlanMore({ agents: [], itemRates: [] }), cap: esc(T('app.cm_agents_note', '')) }; });
+  k.expect('the plan form says Accounts book and pay the agents (no expense bill)', note.cap.length > 20 && note.html.indexOf(note.cap) >= 0 && !/expense bill|खर्च बिल|ചെലവ് ബില്ല/.test(note.html), note.html.slice(0, 300));
+  await k.p.evaluate(() => { S.cr2 = { id: 'r1', version: 1, period: '2026-11', status: 'approved', total: 300, agentTotal: 100, staffTotal: 200, by: 'X', approvedBy: '', paidOn: '', banks: [], today: '2026-12-11', can: {}, lines: [{ id: 'l1', who: 'Staff One', agent: false, plan: 'P', base: 1000, itemBase: 0, itemAmount: 0, amount: 200, adjust: 0, note: '', total: 200 }, { id: 'l2', who: 'Agent One', agent: true, plan: 'P', base: 500, itemBase: 0, itemAmount: 0, amount: 100, adjust: 0, note: '', total: 100 }] }; PAGES.commissionRun(); });
+  k.expect('a month with agents offers Download the agents\' commission', !!(await k.p.$('#cm_agcsv')));
+  const csv = await k.p.evaluate(() => { var got = null, keep = window.csvDownload; window.csvDownload = function (n, h, r) { got = { n: n, h: h, r: r }; }; cmAgentsCsv(); window.csvDownload = keep; return got; });
+  k.expect('the download has the agent lines only, five figures each', csv && csv.r.length === 1 && csv.r[0][0] === 'Agent One' && csv.h.length === 6, csv);
   await k.done();
 })();

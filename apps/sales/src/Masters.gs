@@ -326,7 +326,8 @@ function apiPartySave_(p, user) {
   // roles
   var c = p.customer || {}, v = p.vendor || {};
   if (wantC && c.segment && L.segments.indexOf(c.segment) < 0) errs.push({ field: 'segment', message: 'Pick one of the listed values' });
-  if (p.isVendor && !oldV && L.vendorCategories.indexOf(v.vendor_category) < 0) errs.push({ field: 'vendor_category', message: 'msg.required' });
+  // Sales app: a vendor is a commission agent; a new one is kept as a service provider (no Supplies us as on the form)
+  if (p.isVendor && !oldV && L.vendorCategories.indexOf(v.vendor_category) < 0) v = Object.assign({}, v, { vendor_category: 'service_provider' });
   // Drop 7.1: documents filed with the party (GST certificate or no-GST declaration, PAN card, cancelled cheque for vendors)
   var newDocs = typeof dtDocsIn_ === 'function' ? dtDocsIn_(p.documents, errs, true) : [];
   if (newDocs.length && typeof dtDocNoCheck_ === 'function') {   // Drop 17.3: the number on each document against the party
@@ -439,7 +440,7 @@ function apiPartySave_(p, user) {
     }
     // vendor role
     if (wantV && (oldV || p.isVendor)) {
-      var vv = { vendor_category: L.vendorCategories.indexOf(v.vendor_category) >= 0 ? v.vendor_category : (oldV && oldV.vendor_category), status: L.vendorStatus.indexOf(v.status) >= 0 ? v.status : 'active' };
+      var vv = { vendor_category: L.vendorCategories.indexOf(v.vendor_category) >= 0 ? v.vendor_category : (oldV && oldV.vendor_category), status: ['active', 'inactive'].indexOf(v.status) >= 0 ? v.status : (oldV ? oldV.status : 'active') };   // an agent is active or inactive here
       if (L.can.vendorAccounts) { if (v.payment_term_id) vv.payment_term_id = v.payment_term_id; Object.assign(vv, dtVendorTds_(v, user)); }
       if (oldV) { if (user.can('mdm.vendor.edit') || L.can.vendorAccounts) tx.update('mdm.vendor', oldV.id, vv, v.version); }
       else {
