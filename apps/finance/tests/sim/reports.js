@@ -78,7 +78,7 @@ check('15.04: the note names GSTR-1 and the GST returns screen, not another app'
 
 // ---- 15.05 Input GST by bill
 r = run('input_gst'); col = colOf(r);
-check('15.05: the columns', r.columns.map(c => c.label).join('|') === 'Date|Document|Vendor|Vendor GSTIN|Place of supply|Taxable value|Eligible IGST|Eligible CGST|Eligible SGST|Eligible cess|ITC 4(A)(5) all other|ITC 4(A)(3) reverse charge|Blocked 17(5)|Held back (rule 37)|Input credit|Matched with GSTR-2B', r.columns.map(c => c.label));
+check('15.05: the columns', r.columns.map(c => c.label).join('|') === 'Date|Document|Vendor|Vendor GSTIN|Place of supply|Taxable value|Eligible IGST|Eligible CGST|Eligible SGST|ITC 4(A)(5) all other|ITC 4(A)(3) reverse charge|Blocked 17(5)|Held back (rule 37)|Input credit|Matched with GSTR-2B', r.columns.map(c => c.label));
 const by5 = s => r.rows.find(x => String(x.doc).indexOf(s) >= 0) || {};
 const p = by5('P-001'), q = by5('Q-002'), rr = by5('R-003');
 check('15.05: three rows, one a bill', r.rows.length === 3, r.rows.map(x => x.doc));
@@ -87,9 +87,55 @@ check('Q from Tamil Nadu: ₹5,000, IGST ₹900 eligible', q.taxable === 5000 &&
 check('R blocked: ₹2,000, no eligible credit, blocked ₹360', rr.taxable === 2000 && rr.cgst === 0 && rr.sgst === 0 && rr.other === 0 && rr.blocked === 360 && rr.itc === 'blocked', rr);
 check('15.05 totals by hand: eligible IGST ₹900, CGST ₹900, SGST ₹900; blocked ₹360; taxable ₹17,000', col('igst').total === 900 && col('cgst').total === 900 && col('sgst').total === 900 && col('blocked').total === 360 && col('taxable').total === 17000 && col('other').total === 2700 && col('rcm').total === 0 && col('held').total === 0, r.columns.map(c => c.k + '=' + c.total));
 check('15.05: GSTR-2B not brought in for the month: Not checked', r.rows.every(x => x.matched === 'app.not_checked'), r.rows.map(x => x.matched));
+check('15.05: no cess column (an expense bill\'s lines carry no cess)', !r.columns.some(c => /cess/i.test(c.label)));
 check('15.05: the credit column and GSTR-2B are choices shown in words', col('itc').kind === 'status' && col('matched').kind === 'status' && col('date').kind === 'date');
 check('15.05: the vendor filter keeps Q', run('input_gst', acc, { vendor: B.V2.id }).rows.length === 1);
-check('15.05: the eligible credit agrees with the books\' input GST', Math.abs(col('igst').total + col('cgst').total + col('sgst').total + col('cess').total - Store.find('fin.journal_tax_line', x => x.direction === 'input').reduce((s, x) => { const l = Store.get('fin.journal_line', x.journal_line_id) || {}; return s + Number(l.debit || 0) - Number(l.credit || 0); }, 0)) < 0.01);
+check('15.05: the eligible credit agrees with the books\' input GST', Math.abs(col('igst').total + col('cgst').total + col('sgst').total - Store.find('fin.journal_tax_line', x => x.direction === 'input').reduce((s, x) => { const l = Store.get('fin.journal_line', x.journal_line_id) || {}; return s + Number(l.debit || 0) - Number(l.credit || 0); }, 0)) < 0.01);
+
+// ---- Fix round 1: 15.05 with a reverse-charge bill, GSTR-2B brought in, and rule 37 held back. By hand: S ₹2,000 at 18 % within
+// Kerala under reverse charge: CGST ₹180 + SGST ₹180 in 4(A)(3), none in 4(A)(5). GSTR-2B for the month has P only (matched: yes);
+// Q, R and S are not in it (no). P's bill made 200 days old and unpaid: rule 37 holds back its CGST ₹900 + SGST ₹900 = ₹1,800.
+// Totals: taxable ₹19,000; eligible IGST ₹900, CGST ₹1,080, SGST ₹1,080; 4(A)(5) ₹2,700; 4(A)(3) ₹360; blocked ₹360; held ₹1,800.
+{
+  const led = c => Store.find('mdm.ledger', l => String(l.code) === String(c))[0];
+  const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
+  let S = ok(api('vouchers.save', { kind: 'expense_bill', narration: 'S-004', party_id: B.V1.id, vendor_bill_no: 'S-004', vendor_bill_date: today, reverse_charge: true, lines: [{ ledger_id: led('5530').id, amount: 2000, tax_code_id: g18 }] }, acct), 'S');
+  S = Store.get('fin.voucher', S.id); ok(api('vouchers.post', { id: S.id, version: S.version }, acc), 'post S');
+  const G = '32AAACD1234E1Z5', P2 = today.slice(0, 7);
+  const two = JSON.stringify({ data: { gstin: G, rtnprd: P2.slice(5) + P2.slice(0, 4), docdata: { b2b: [{ ctin: B.V1.gstin, trdnm: 'VARGHESE', inv: [{ inum: 'P-001', dt: today.split('-').reverse().join('-'), val: 11800, pos: '32', rev: 'N', itcavl: 'Y', typ: 'R', txval: 10000, igst: 0, cgst: 900, sgst: 900, cess: 0 }] }] } } });
+  const b2 = ok(api('gst.bring2b', { text: two }, acct), '2b');
+  check('GSTR-2B brought in: P matched by itself', b2.brought === 1 && b2.matchedNow === 1, [b2.brought, b2.matchedNow]);
+  const oiP = Store.find('fin.open_item', o => o.side === 'payable' && /P-001/.test(o.document_no))[0];
+  Tx.run('t', Auth.user(acc), tx => tx.update('fin.open_item', oiP.id, { document_date: new Date(dtDay_().getTime() - 200 * 864e5) }));
+  check('rule 37: P unpaid 200 days is held back', dtItcHoldNightly_(Auth.user(acc)) === 1);
+  r = run('input_gst'); col = colOf(r);
+  const s5 = by5x => r.rows.find(x => String(x.doc).indexOf(by5x) >= 0) || {};
+  const S5 = s5('S-004'), P5 = s5('P-001');
+  check('S under reverse charge: ₹2,000, CGST ₹180 + SGST ₹180 eligible in 4(A)(3), none in 4(A)(5)', S5.taxable === 2000 && S5.cgst === 180 && S5.sgst === 180 && S5.rcm === 360 && S5.other === 0 && /reverse charge/.test(S5.doc), S5);
+  check('GSTR-2B: P matched (yes), Q, R and S not found (no)', P5.matched === 'yes' && ['Q-002', 'R-003', 'S-004'].every(n => s5(n).matched === 'no'), r.rows.map(x => x.doc + ':' + x.matched));
+  check('rule 37: P has ₹1,800 held back, the others nothing', P5.held === 1800 && r.rows.filter(x => x !== P5).every(x => x.held === 0), r.rows.map(x => x.held));
+  check('15.05 totals by hand: taxable ₹19,000; IGST ₹900, CGST ₹1,080, SGST ₹1,080; 4(A)(5) ₹2,700; 4(A)(3) ₹360; blocked ₹360; held ₹1,800',
+    col('taxable').total === 19000 && col('igst').total === 900 && col('cgst').total === 1080 && col('sgst').total === 1080 && col('other').total === 2700 && col('rcm').total === 360 && col('blocked').total === 360 && col('held').total === 1800, r.columns.map(c => c.k + '=' + c.total));
+  check('15.05: the held back counts only to the To date (yesterday: none)', run('input_gst', acc, { from: today, to: today }).rows.length === 4 && (() => { const y = dtYmd_(new Date(dtDay_().getTime() - 864e5)); return run('input_gst', acc, { from: y, to: y }).rows.length === 0; })());
+}
+
+// ---- Fix round 1: 15.03 by right, and a reversed payment voucher. A payment voucher of ₹1,000 from the bank, reversed: its reversal
+// brings ₹1,000 back in. Everything: in ₹11,600 + ₹1,000 = ₹12,600, out ₹5,900 + ₹1,000 = ₹6,900, net still ₹5,700.
+{
+  const led = c => Store.find('mdm.ledger', l => String(l.code) === String(c))[0];
+  let pv = ok(api('vouchers.save', { kind: 'payment', narration: 'Rent paid', bank_account_id: B.bank.id, lines: [{ ledger_id: led('2500').id, amount: 1000 }] }, acct), 'pv');
+  pv = ok(api('vouchers.post', { id: pv.id, version: Store.get('fin.voucher', pv.id).version }, acc), 'post pv');
+  const rv = ok(api('vouchers.reverse', { id: pv.id, reason: 'Paid twice' }, acct), 'reverse');
+  ok(api('vouchers.post', { id: rv.id, version: Store.get('fin.voucher', rv.id).version }, acc), 'post reversal');
+  r = run('money'); col = colOf(r);
+  check('15.03: the payment voucher out ₹1,000 and its reversal in ₹1,000, on the bank', r.rows.length === 4 && r.rows.some(x => x.doc === 'Voucher ' + pv.no && x.out === 1000) && r.rows.some(x => x.doc === 'Voucher ' + rv.no + ' (reverses ' + pv.no + ')' && x.in === 1000 && x.account === r.rows[0].account), r.rows);
+  check('15.03 totals by hand: in ₹12,600, out ₹6,900, net ₹5,700', col('in').total === 12600 && col('out').total === 6900 && col('net').total === 5700, r.columns.map(c => c.k + '=' + c.total));
+  const ex = run('money', exec);
+  check('15.03 for a sales executive (receipts only): the receipt ₹11,600, no payment and no voucher', ex.rows.length === 1 && ex.rows[0].in === 11600 && /^Receipt /.test(ex.rows[0].doc), ex.rows);
+  const pexec = require('./lib.js').addUser(dt, 'Priya Purchase', 'priya@fin.in', ['PURCHASE_EXEC']);
+  const pr = run('money', pexec);
+  check('15.03 for a payment-only role (Purchase executive): the ₹5,900 payment, no receipt and no voucher', pr.rows.length === 1 && pr.rows[0].out === 5900 && /^Payment /.test(pr.rows[0].doc), pr.rows);
+}
 
 // ---- access: the sales executive has no fin.journal_entry.view
 const el = ok(api('registers.list', {}, exec), 'exec list').registers;
@@ -110,5 +156,5 @@ const from = '2000-01-01', to = new Date(Date.now() + 19800000 + 864e5 * 2).toIS
 // ---- the PDF of 15.05 shows the credit in words and the totals
 const pdf = ok(api('registers.pdf', { id: 'input_gst', from: today, to: today }, acc), 'pdf');
 const html = Buffer.from(pdf.dataUrl.split(',')[1], 'base64').toString('utf8');
-check('the PDF has 15.05 with its totals and the credit in words', /INPUT GST BY BILL/i.test(html) && /17,000/.test(html) && /Blocked/.test(html) && /Not checked/.test(html) && !/app\./.test(html), html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1200));
+check('the PDF has 15.05 with its totals and the credit in words', /INPUT GST BY BILL/i.test(html) && /19,000/.test(html) && /Blocked/.test(html) && /1,800/.test(html) && !/app\./.test(html), html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1200));
 done();

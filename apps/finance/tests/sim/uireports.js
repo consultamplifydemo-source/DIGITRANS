@@ -51,7 +51,7 @@ const B = require('./reportbooks.js')();
   const wb = XLSX.readFile(file, { cellDates: true }), ws = wb.Sheets[wb.SheetNames[0]];
   const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true });
   const head = aoa[0], ci = l => head.indexOf(l), body = aoa.slice(1).filter(r => r[0] instanceof Date), foot = aoa.slice(1 + body.length), total = foot[foot.length - 1] || [];
-  const money = ['Taxable value', 'Eligible IGST', 'Eligible CGST', 'Eligible SGST', 'Eligible cess', 'ITC 4(A)(5) all other', 'ITC 4(A)(3) reverse charge', 'Blocked 17(5)', 'Held back (rule 37)'];
+  const money = ['Taxable value', 'Eligible IGST', 'Eligible CGST', 'Eligible SGST', 'ITC 4(A)(5) all other', 'ITC 4(A)(3) reverse charge', 'Blocked 17(5)', 'Held back (rule 37)'];
   expect('the file is named for 15.05', /^15\.05 Input GST by bill-\d{4}-\d\d-\d\d\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
   expect('the headings are the report\'s', head.join('|') === 'Date|Document|Vendor|Vendor GSTIN|Place of supply|' + money.join('|') + '|Input credit|Matched with GSTR-2B', head);
   expect('three rows, then the totals row', body.length === 3 && foot.length === 1 && total[0] === 'Total', [body.length, foot]);

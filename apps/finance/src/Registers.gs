@@ -17,7 +17,7 @@ var REGISTER_ACTIONS = {
 var REGISTERS_ = [
   ['15.01', 'day_book', 'Day book', 'Every journal of the period with its type, the document behind it, the narration, debits and credits', 'fin.journal_entry.view', ['from', 'to', 'kind']],
   ['15.02', 'vouchers', 'Voucher register', 'Vouchers and expense bills with their party, amount and status, who raised and who posted them, totals by status', 'fin.voucher.view', ['from', 'to', 'kind', 'status']],
-  ['15.03', 'money', 'Receipts and payments', 'Money received and paid, by cash or bank account, with the net', ['fin.receipt.view', 'fin.payment.view'], ['from', 'to', 'bank']],
+  ['15.03', 'money', 'Receipts and payments', 'Receipts, vendor payments and receipt and payment vouchers, by cash or bank account, with the net (a reversed voucher shows its reversal)', ['fin.receipt.view', 'fin.payment.view'], ['from', 'to', 'bank']],
   ['15.04', 'output_gst', 'Output GST by bill', 'Output GST on each issued bill and credit note (as minus), with the GSTR-1 table it goes in', 'sales.invoice.view', ['from', 'to', 'customer']],
   ['15.05', 'input_gst', 'Input GST by bill', 'Input GST on each posted expense bill: eligible, reverse charge, blocked, held back under rule 37, and GSTR-2B', ['fin.voucher.view', 'fin.gst_return.view'], ['from', 'to', 'vendor']],
   ['10.24', 'tds', 'TDS deducted', 'TDS on expense bills by section and vendor, with PAN, for the monthly deposit and the quarterly return', 'fin.tds_challan.view'],
@@ -208,13 +208,25 @@ var REGISTER_FN_ = {
     var acct = {}, rows = [];
     Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).forEach(function (b) { acct[b.id] = (Store.get('mdm.ledger', b.ledger_id) || {}).name || b.bank_name || ''; });
     var add = function (date, doc, partyId, bankId, way, amt) { if (!f.inP(date) || (f.bank && bankId !== f.bank)) return; rows.push({ date: date, doc: doc, party: partyId ? dtParty_(partyId).name || '' : '', account: acct[bankId] || '', way: way || '', in: amt > 0 ? amt : 0, out: amt < 0 ? -amt : 0, net: amt }); };
-    Store.find('fin.receipt', function (r) { return r.status === 'posted'; }).forEach(function (r) { add(r.receipt_date, 'Receipt ' + r.receipt_no, r.party_id, r.bank_account_id, r.mode, dtNum_(r.amount)); });
-    Store.find('fin.payment', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.payment_date, 'Payment ' + x.payment_no, x.party_id, x.bank_account_id, x.mode, -dtNum_(x.amount)); });
-    Store.find('fin.voucher', function (v) { return v.status === 'posted' && (v.kind === 'receipt' || v.kind === 'payment'); }).forEach(function (v) { add(v.voucher_date, 'Voucher ' + v.voucher_no, v.party_id, v.bank_account_id, '', (v.kind === 'receipt' ? 1 : -1) * dtNum_(v.total_value)); });
+    // each kind only for people who may see it: receipts (fin.receipt.view), vendor payments (fin.payment.view), vouchers (fin.voucher.view)
+    if (user.can('fin.receipt.view')) Store.find('fin.receipt', function (r) { return r.status === 'posted'; }).forEach(function (r) { add(r.receipt_date, 'Receipt ' + r.receipt_no, r.party_id, r.bank_account_id, r.mode, dtNum_(r.amount)); });
+    if (user.can('fin.payment.view')) Store.find('fin.payment', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.payment_date, 'Payment ' + x.payment_no, x.party_id, x.bank_account_id, x.mode, -dtNum_(x.amount)); });
+    if (user.can('fin.voucher.view')) {
+      var vs = Store.find('fin.voucher', function (v) { return v.status === 'posted'; }), byNo = {}, bankOf = {};
+      Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).forEach(function (b) { bankOf[b.ledger_id] = b.id; });
+      vs.forEach(function (v) { byNo[v.voucher_no] = v; });
+      vs.filter(function (v) { return v.kind === 'receipt' || v.kind === 'payment'; }).forEach(function (v) { add(v.voucher_date, 'Voucher ' + v.voucher_no, v.party_id, v.bank_account_id, '', (v.kind === 'receipt' ? 1 : -1) * dtNum_(v.total_value)); });
+      // a reversed receipt or payment voucher: the posted journal that reverses it (narration "Reverses <no>: why") brings the money back, row by row on its cash or bank lines
+      vs.filter(function (v) { var m = v.kind === 'journal' && /^Reverses (\S+):/.exec(v.narration || ''); return m && byNo[m[1]] && (byNo[m[1]].kind === 'receipt' || byNo[m[1]].kind === 'payment'); }).forEach(function (v) {
+        var orig = byNo[/^Reverses (\S+):/.exec(v.narration)[1]], amt = {};
+        dtVoucherLines_(v.id).forEach(function (l) { var b = bankOf[l.ledger_id]; if (b) amt[b] = Ledger.r2((amt[b] || 0) + dtNum_(l.debit) - dtNum_(l.credit)); });
+        Object.keys(amt).forEach(function (b) { if (amt[b]) add(v.voucher_date, 'Voucher ' + v.voucher_no + ' (reverses ' + orig.voucher_no + ')', orig.party_id, b, '', amt[b]); });
+      });
+    }
     rows.sort(function (a, b) { return dtDay_(a.date) - dtDay_(b.date) || String(a.doc).localeCompare(String(b.doc)); });
     var order = []; rows.forEach(function (x) { if (order.indexOf(x.account) < 0) order.push(x.account); }); order.sort();
     return { columns: [C_('date', 'Date', 'date'), C_('doc', 'Document'), C_('party', 'Party'), C_('account', 'Cash or bank account'), C_('way', 'Paid by', 'status'), C_('in', 'Money in', 'money'), C_('out', 'Money out', 'money'), C_('net', 'Net', 'money')], rows: rows,
-      groupBy: 'account', groupOrder: order, groupRaw: true, note: 'Contras between our own accounts, cheques returned and payments that came back are left out.' };
+      groupBy: 'account', groupOrder: order, groupRaw: true, note: 'Lists receipts, vendor payments and receipt and payment vouchers, each for people who may see them; a reversed voucher shows its reversal. Contras between our own accounts, cheques returned and payments that came back are left out.' };
   },
   /**
    * 15.04 Output GST by bill: as the Sales app's 14.11 (the same code path). One row per issued bill and per posted credit note that
@@ -266,7 +278,7 @@ var REGISTER_FN_ = {
    * each line as it was entered: eligible credit by head (4(A)(5) all other, or 4(A)(3) reverse charge for a bill under reverse charge),
    * blocked credit (lines marked blocked, s.17(5): the tax went into the expense), what the night's rule 37 step holds back for the bill
    * unpaid after 180 days as on the To date (4(B)(2)), and whether GSTR-2B of the bill's own month matched it (Not checked while that
-   * month's GSTR-2B has not been brought in).
+   * month's GSTR-2B has not been brought in). No cess column: an expense bill's lines carry no cess.
    */
   input_gst: function (f) {
     var st = {}, linked = {}, months = {}, held = {}, rows = [], end = new Date(f.to.getTime() + 864e5);
@@ -278,20 +290,20 @@ var REGISTER_FN_ = {
     var lines = {}; Store.find('fin.voucher_line', function (l) { return !!bills[l.voucher_id] && !l.deleted_at; }).forEach(function (l) { (lines[l.voucher_id] = lines[l.voucher_id] || []).push(l); });
     var place = function (v) { var b = Store.get('mdm.branch', v.branch_id) || Store.all('mdm.branch')[0] || {}; return String(b.state_code || ''); };
     Object.keys(bills).forEach(function (id) {
-      var v = bills[id], pt = dtParty_(v.party_id), rcm = dtBool_(v.reverse_charge), g = { igst: 0, cgst: 0, sgst: 0, cess: 0 }, bl = 0, all = 0;
+      var v = bills[id], pt = dtParty_(v.party_id), rcm = dtBool_(v.reverse_charge), g = { igst: 0, cgst: 0, sgst: 0 }, bl = 0, all = 0;
       (lines[id] || []).forEach(function (l) {
         var t = { igst: dtNum_(l.igst), cgst: dtNum_(l.cgst), sgst: dtNum_(l.sgst) }, lt = Ledger.r2(t.igst + t.cgst + t.sgst); all = Ledger.r2(all + lt);
         if (l.itc === 'blocked') bl = Ledger.r2(bl + lt); else Object.keys(t).forEach(function (k) { g[k] = Ledger.r2(g[k] + t[k]); });
       });
       if (!all) return;
-      var el = Ledger.r2(g.igst + g.cgst + g.sgst + g.cess), pos = place(v), ym = Utilities.formatDate(dtDay_(v.vendor_bill_date || v.voucher_date), 'Asia/Kolkata', 'yyyy-MM');
+      var el = Ledger.r2(g.igst + g.cgst + g.sgst), pos = place(v), ym = Utilities.formatDate(dtDay_(v.vendor_bill_date || v.voucher_date), 'Asia/Kolkata', 'yyyy-MM');
       rows.push({ date: v.vendor_bill_date || v.voucher_date, doc: 'Expense bill ' + (v.vendor_bill_no || '') + ' (' + v.voucher_no + ')' + (rcm ? ' (reverse charge)' : ''), vendor: pt.name || '', gstin: pt.gstin || '', pos: pos ? pos + ' ' + (st[pos] || '') : '',
-        taxable: dtNum_(v.taxable_value), igst: g.igst, cgst: g.cgst, sgst: g.sgst, cess: g.cess, other: rcm ? 0 : el, rcm: rcm ? el : 0, blocked: bl, held: held[id] || 0,
+        taxable: dtNum_(v.taxable_value), igst: g.igst, cgst: g.cgst, sgst: g.sgst, other: rcm ? 0 : el, rcm: rcm ? el : 0, blocked: bl, held: held[id] || 0,
         itc: !bl ? 'eligible' : !el ? 'blocked' : 'app.itc_part', matched: !months[ym] ? 'app.not_checked' : linked[v.journal_entry_id] ? 'yes' : 'no' });
     });
     rows.sort(function (a, b) { return dtDay_(a.date) - dtDay_(b.date) || String(a.doc).localeCompare(String(b.doc)); });
     return { columns: [C_('date', 'Date', 'date'), C_('doc', 'Document'), C_('vendor', 'Vendor'), C_('gstin', 'Vendor GSTIN'), C_('pos', 'Place of supply'), C_('taxable', 'Taxable value', 'money'),
-      C_('igst', 'Eligible IGST', 'money'), C_('cgst', 'Eligible CGST', 'money'), C_('sgst', 'Eligible SGST', 'money'), C_('cess', 'Eligible cess', 'money'), C_('other', 'ITC 4(A)(5) all other', 'money'), C_('rcm', 'ITC 4(A)(3) reverse charge', 'money'),
+      C_('igst', 'Eligible IGST', 'money'), C_('cgst', 'Eligible CGST', 'money'), C_('sgst', 'Eligible SGST', 'money'), C_('other', 'ITC 4(A)(5) all other', 'money'), C_('rcm', 'ITC 4(A)(3) reverse charge', 'money'),
       C_('blocked', 'Blocked 17(5)', 'money'), C_('held', 'Held back (rule 37)', 'money'), C_('itc', 'Input credit', 'status'), C_('matched', 'Matched with GSTR-2B', 'status')], rows: rows,
       note: 'GSTR-3B: ITC 4(A)(5) all other and 4(A)(3) reverse charge are the credit as booked; blocked credit (lines marked blocked, s.17(5)) goes in 4(B)(1) and is part of the expense; held back is the credit the 180-day rule (rule 37) has taken back for bills still unpaid, as on the To date, in 4(B)(2). Matched with GSTR-2B shows Not checked while GSTR-2B for the bill\'s month has not been brought in on GST returns. Check against the portal before filing.' };
   }
