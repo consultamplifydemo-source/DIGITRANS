@@ -1,0 +1,8 @@
+{
+  "name": "digitrans-sales",
+  "private": true,
+  "description": "DigiTrans Sales app",
+  "scripts": {
+    "test": "node tests/sim/sales.js && node tests/sim/leftout.js && node tests/sim/loadorder.js"
+  }
+}
