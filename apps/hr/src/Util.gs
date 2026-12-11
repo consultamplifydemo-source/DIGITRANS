@@ -29,9 +29,10 @@ function whereAmI() {
 
 /** Drop 19.79: what an upgrade should have left, read without signing in (clasp run healthCheck; owner only, reads nothing private):
  *  per company the settings, ledgers and number series named below, and every background job's last run and result. */
-var HEALTH_SETTINGS_ = ['gst.rule37', 'gst.reverse_on_loss', 'gst.loss_reasons', 'gst.rule37_interest_pct', 'book.online', 'book.per_hour', 'quick.spot_cap', 'quick.emergency_cap', 'quick.company_pays_above', 'quick.per_person_limit', 'quick.bill_hours', 'quick.review_days', 'purchase.allowed_tracks', 'purchase.default_track'];   // Drop 23
-var HEALTH_LEDGERS_ = ['1497', '2465', '2475', '5425', '2478'];
-var HEALTH_SERIES_ = ['transfer_invoice', 'appointment', 'booking', 'quick_purchase'];
+// HR: the app's whole set-up as Seed.gs declares it (read when healthCheck runs, so Seed.gs may load after this file)
+var HEALTH_SETTINGS_ = { forEach: function (fn) { SA_SETTINGS_.map(function (x) { return x[0]; }).concat(SA_LEDGERS_.filter(function (l) { return l[4]; }).map(function (l) { return l[4][0]; })).forEach(fn); } };
+var HEALTH_LEDGERS_ = { forEach: function (fn) { SA_LEDGERS_.map(function (l) { return l[0]; }).forEach(fn); } };
+var HEALTH_SERIES_ = { forEach: function (fn) { SA_SERIES_.map(function (n) { return n[0]; }).forEach(fn); } };
 function healthCheck() {
   var me = Session.getEffectiveUser().getEmail(), caller = ''; try { caller = Session.getActiveUser().getEmail(); } catch (e) { caller = ''; }
   if (!caller || caller !== me) throw new Error('Only the owner of this script may ask');
