@@ -201,14 +201,18 @@ function apiStatementSend_(p, user) {
 function apiAgeing_(p, user) {
   var side = p.side === 'payable' ? 'payable' : 'receivable';
   if (!dtSides_(user)[side]) throw new DtError('no_access', 'msg.no_access');
-  var asOn = p.asOn ? dtDay_(p.asOn) : dtDay_(), by = {}, msmeOf = {}, past = asOn < dtDay_(), toIt = {}, fromIt = {};
+  return dtAgeing_(user, side, p.asOn ? dtDay_(p.asOn) : dtDay_(), '');
+}
+/** Task 8: the ageing of one side as on a date (Statements and ageing, and report 15.06): past dates from the allocations made up to them; payable bills of micro and small suppliers marked MSME. */
+function dtAgeing_(user, side, asOn, partyId) {
+  var by = {}, msmeOf = {}, past = asOn < dtDay_(), toIt = {}, fromIt = {};
   // on a past date, each item's balance is worked out from the allocations made up to that date
   if (past) Store.find('fin.allocation', function (x) { return dtDay_(x.allocated_on) <= asOn; }).forEach(function (x) {
     toIt[x.to_open_item_id] = Ledger.r2((toIt[x.to_open_item_id] || 0) + dtNum_(x.amount)); fromIt[x.from_open_item_id] = Ledger.r2((fromIt[x.from_open_item_id] || 0) + dtNum_(x.amount));
   });
   var balOf = function (x) { if (!past) return dtNum_(x.balance); var a = dtNum_(x.amount); return a < 0 ? Ledger.r2(a + (fromIt[x.id] || 0)) : Ledger.r2(a - (toIt[x.id] || 0)); };
   if (side === 'payable') Store.find('mdm.party', function (x) { return x.company_id === user.companyId; }).forEach(function (x) { msmeOf[x.id] = x.msme_category === 'micro' || x.msme_category === 'small'; });
-  Store.find('fin.open_item', function (x) { return x.side === side && x.status !== 'written_off' && x.party_id && dtDay_(x.document_date) <= asOn && Math.abs(balOf(x)) > 0.005; }).forEach(function (x) {
+  Store.find('fin.open_item', function (x) { return x.side === side && x.status !== 'written_off' && x.party_id && (!partyId || x.party_id === partyId) && dtDay_(x.document_date) <= asOn && Math.abs(balOf(x)) > 0.005; }).forEach(function (x) {
     var r = by[x.party_id] = by[x.party_id] || { partyId: x.party_id, name: dtParty_(x.party_id).name, msme: !!msmeOf[x.party_id], buckets: {}, onAccount: 0, total: 0, msmeLate: 0, oldest: 0 };
     var b = balOf(x);
     if (b < 0) { r.onAccount = Ledger.r2(r.onAccount + b); r.total = Ledger.r2(r.total + b); return; }

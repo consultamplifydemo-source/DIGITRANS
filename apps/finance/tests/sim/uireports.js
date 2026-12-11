@@ -74,6 +74,37 @@ const B = require('./reportbooks.js')();
   expect('the CSV ends with the totals row: ₹17,000, blocked ₹360', csv.length === 5 && last[0] === 'Total' && Number(last[ch0.indexOf('Taxable value')]) === 17000 && Number(last[ch0.indexOf('Blocked 17(5)')]) === 360, [csv[0], csv.slice(-2)]);
   expect('the CSV shows blocked credit in words', csv.slice(1, 4).some(l => l.includes('Blocked')) && !csv.some(l => l.includes('app.')), csv.slice(1));
 
+  // ---- Task 8: 15.06 Receivables and payables by age, as on today, to Excel and back. By hand (reportbooks.js): to receive, not yet
+  // due, Bengaluru Traders ₹5,900 (bill B) and Anil Kumar ₹2,100 (bill C), Sharma Traders ₹1,180 on account (the credit note on bill A,
+  // which was paid): ₹8,000 not yet due, total ₹6,820; to pay, Varghese and Co ₹14,160 not yet due (P ₹11,800 + R ₹2,360; Q was paid).
+  await p.evaluate(() => go('registers')); await wait(1200);
+  const t4 = await p.textContent('body');
+  expect('15.06 under Money and dues; 15.07 and 15.08 under Assets and budgets, 15.09 under Banking, 15.10 under Bills', t4.indexOf('15.06 Receivables and payables by age') > t4.indexOf('Money and dues') && ['15.07 Fixed asset register', '15.08 Budget and actual', '15.09 Bank reconciliation status', '15.10 Expense bills by vendor and ledger'].every(x => t4.includes(x)) &&
+    t4.indexOf('15.07') > t4.indexOf('Assets and budgets') && t4.indexOf('15.09') > t4.indexOf('Banking') && t4.indexOf('15.10') > t4.indexOf('Bills') && t4.indexOf('15.10') < t4.indexOf('Checks'), t4.slice(0, 1500));
+  await clearToasts();
+  await p.click('main button:has-text("15.06 Receivables and payables by age")'); await wait(1300);
+  const t5 = await k.text();
+  expect('15.06 shows both sides in words, with As on, To receive or to pay and Party', t5.includes('To receive') && t5.includes('To pay') && !t5.includes('app.') && await p.isVisible('#rf_to') && !(await p.$('#rf_from')) && await p.isVisible('#rf_side') && await p.isVisible('#rf_party'), t5.slice(0, 800));
+  expect('15.06 fits a phone', await k.fits());
+  await k.shot('4-dues-age');
+  await clearToasts();
+  await p.click('main button:has-text("Download")'); await wait(300);
+  const [d6] = await Promise.all([p.waitForEvent('download'), p.click('#exm_reg button:has-text("Excel")')]);
+  const f6 = path.join(require('os').tmpdir(), 'dt-finance-reports-15.06.xlsx'); await d6.saveAs(f6);
+  const w6 = XLSX.readFile(f6, { cellDates: true }), a6 = XLSX.utils.sheet_to_json(w6.Sheets[w6.SheetNames[0]], { header: 1, raw: true });
+  const h6 = a6[0], c6 = l => h6.indexOf(l), rows6 = a6.slice(1).filter(r => r[0] && !/^Total/.test(r[0])), tots6 = a6.slice(1).filter(r => /^Total/.test(r[0]));
+  const B6 = ['Not yet due', '1–30 days', '31–60 days', '61–90 days', '91–180 days', 'Over 180 days', 'On account', 'Total', 'MSME past 45 days'];
+  expect('the file is named for 15.06', /^15\.06 Receivables and payables by age-\d{4}-\d\d-\d\d\.xlsx$/.test(d6.suggestedFilename()), d6.suggestedFilename());
+  expect('the headings are the report\'s', h6.join('|') === 'To receive or to pay|Party|MSME|' + B6.join('|') + '|Most days late', h6);
+  expect('four parties: three to receive, one to pay, the side in words', rows6.length === 4 && rows6.filter(r => r[0] === 'To receive').length === 3 && rows6.filter(r => r[0] === 'To pay').length === 1, rows6);
+  expect('amounts are numbers', rows6.every(r => B6.every(l => typeof r[c6(l)] === 'number')), rows6);
+  const tr = tots6.find(r => r[0] === 'Total To receive') || [], tp = tots6.find(r => r[0] === 'Total To pay') || [];
+  expect('a totals row per side and none of both together', tots6.length === 2 && tr.length > 0 && tp.length > 0, tots6);
+  expect('to receive by hand: ₹8,000 not yet due, ₹1,180 on account, total ₹6,820', tr[c6('Not yet due')] === 8000 && tr[c6('On account')] === -1180 && tr[c6('Total')] === 6820, tr);
+  expect('to pay by hand: ₹14,160 not yet due, total ₹14,160', tp[c6('Not yet due')] === 14160 && tp[c6('Total')] === 14160, tp);
+  const sum6 = (side, l) => Math.round(rows6.filter(r => r[0] === side).reduce((s, r) => s + (Number(r[c6(l)]) || 0), 0) * 100) / 100;
+  expect('each side\'s totals row is the sum of its rows', B6.every(l => sum6('To receive', l) === (tr[c6(l)] || 0) && sum6('To pay', l) === (tp[c6(l)] || 0)), [tr, tp]);
+
   // ---- Malayalam
   const r = api('user.language', { lang: 'ml' }, ch.data.token); if (!r.ok) throw new Error(JSON.stringify(r));
   await k.signIn(login, pin); await p.evaluate(() => go('registers')); await wait(1300);

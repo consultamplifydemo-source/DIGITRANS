@@ -1921,5 +1921,95 @@
   "file": "HelpMl.gs",
   "find": "        ['അസംസ്കൃത വസ്തു, പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം, പൂർത്തിയായ സാധനം', 'ഇനത്തിൽ ഇനത്തിന്റെ തരം തിരഞ്ഞെടുക്കുക: അസംസ്കൃത വസ്തു, ഘടകം, പാക്കിംഗ് സാമഗ്രി, പകുതി പൂർത്തിയായ സാധനം, പൂർത്തിയായ സാധനം, പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം തുടങ്ങിയവ (സേവനങ്ങൾക്ക് ഇല്ല). ഇനങ്ങളിൽ ഇനത്തിന്റെ തരം പട്ടികയിൽ നിന്ന് ഒരു തരം മാത്രം കാണാം; Excel-ൽ നിന്ന് ഇറക്കുമതിയിലെ ഇനങ്ങളുടെ ടെംപ്ലേറ്റിൽ ഇനത്തിന്റെ തരം കോളം ഉണ്ട് (ശൂന്യം = പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം).']\r\n      ] },",
   "replace": "        ['അസംസ്കൃത വസ്തു, പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം, പൂർത്തിയായ സാധനം', 'ഇനത്തിൽ ഇനത്തിന്റെ തരം തിരഞ്ഞെടുക്കുക: അസംസ്കൃത വസ്തു, ഘടകം, പാക്കിംഗ് സാമഗ്രി, പകുതി പൂർത്തിയായ സാധനം, പൂർത്തിയായ സാധനം, പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം തുടങ്ങിയവ (സേവനങ്ങൾക്ക് ഇല്ല). ഇനങ്ങളിൽ ഇനത്തിന്റെ തരം പട്ടികയിൽ നിന്ന് ഒരു തരം മാത്രം കാണാം; Excel-ൽ നിന്ന് ഇറക്കുമതിയിലെ ഇനങ്ങളുടെ ടെംപ്ലേറ്റിൽ ഇനത്തിന്റെ തരം കോളം ഉണ്ട് (ശൂന്യം = പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം).'],\r\n        ['അംഗീകാരമില്ലാതെ ഏറ്റവും കുറഞ്ഞ വില', 'പുതിയ ഇനം ഇത് ചോദിക്കും, ഏറ്റവും കുറഞ്ഞ വില സൂക്ഷിക്കുന്നവർ (സൂപ്പർ അഡ്മിനും സെയിൽസ് മാനേജറും) തുറക്കുന്ന ഇനത്തിലും ഇതുണ്ടാകും. ജീവനക്കാർക്ക് സ്വന്തമായി ഇനം വിൽക്കാവുന്ന ഏറ്റവും കുറഞ്ഞ വിലയാണ് ഇത്, GST-ക്ക് മുമ്പ്. ഇത് നിരക്കിനേക്കാൾ കൂടുതലാകരുത്. ഈ ആപ്പിൽ ഉണ്ടാക്കുന്ന ബിൽ ഇതിനായി തടയില്ല: വിലകൾ അംഗീകരിക്കുന്നിടത്ത് ഇനം വിൽക്കുമ്പോഴേക്കാണ് ഇത് സൂക്ഷിക്കുന്നത്.']\r\n      ] },"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpData.gs",
+  "find": "kw: 'register registers report reports print csv excel day book journal voucher receipts payments cash bank gst gstr-1 gstr-3b output input itc blocked rule 37 gstr-2b tds credit notes audit',",
+  "replace": "kw: 'register registers report reports print csv excel day book journal voucher receipts payments cash bank gst gstr-1 gstr-3b output input itc blocked rule 37 gstr-2b tds credit notes audit ageing dues overdue msme fixed asset depreciation written-down budget actual reconciliation statement expense bills',"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpData.gs",
+  "find": "sum: 'Ready-made reports for checking, filing and audit, in groups: Books, Tax, Money and dues, and Checks.',",
+  "replace": "sum: 'Ready-made reports for checking, filing and audit, in groups: Books, Tax, Money and dues, Assets and budgets, Banking, Bills and Checks.',"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpData.gs",
+  "find": "['Pick a report', 'Tap Reports and choose one under its group: Books, Tax, Money and dues or Checks.'],",
+  "replace": "['Pick a report', 'Tap Reports and choose one under its group: Books, Tax, Money and dues, Assets and budgets, Banking, Bills or Checks.'],"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpData.gs",
+  "find": "['Filter', 'Set From and To dates and, where offered, the customer, vendor, cash or bank account, kind or status, then Find.'],",
+  "replace": "['Filter', 'Set the dates (From and To, or As on) and, where offered, the customer, vendor, party, cash or bank account, kind, status, class, place, year, cost centre or ledger, then Find.'],"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpData.gs",
+  "find": "Check both against the portal before filing.', []]\r\n    ] },",
+  "replace": "Check both against the portal before filing.', []],\r\n      ['Dues, assets, budgets, banks and expense bills: 15.06 to 15.10', '15.06 Receivables and payables by age (Money and dues) shows, as on a date, what each customer owes and what you owe each vendor, by how many days past the due date: not yet due, 1–30, 31–60, 61–90, 91–180 and over 180 days, with money received or paid not yet set against a bill as On account; on a past date each bill is worked out from what was set against it up to then. It is the same ageing as Statements and ageing. Bills of micro and small suppliers more than 45 days old are marked MSME. The totals come per side, never both together; people who may see receipts see what customers owe, people who may see payments see what is owed to vendors. 15.07 Fixed asset register (Assets and budgets, with fixed assets switched on) lists each asset with its class, place and the day it was put to use, its cost, depreciation to date and written-down value as on a date, by the same rules as the asset schedule; at the year end the totals per class are the schedule\\'s closing figures. 15.08 Budget and actual (with budgets switched on) gives, for a year and the company or a cost centre, each ledger\\'s approved budget from April to the month of the date, the actual, what is left and the share used; it is the same as the Budget and actual screen. 15.09 Bank reconciliation status (Banking) gives each bank account as on a date: the book balance, the statement balance, cheques not yet presented, money not yet credited, statement lines not in the books, what is left from before the first statement, the difference and the last reconciliation finished; an account with no statement shows its book balance only. 15.10 Expense bills by vendor and ledger (Bills) lists posted expense bills with taxable value, GST, TDS, total owed to the vendor, paid and due, with totals per vendor and per ledger.', []]\r\n    ] },"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpHi.gs",
+  "find": "kw: 'रिपोर्ट रजिस्टर सूची प्रिंट CSV Excel डे बुक जर्नल वाउचर रसीद भुगतान नकद बैंक GST GSTR-1 GSTR-3B इनपुट क्रेडिट रोका नियम 37 GSTR-2B TDS ऑडिट',",
+  "replace": "kw: 'रिपोर्ट रजिस्टर सूची प्रिंट CSV Excel डे बुक जर्नल वाउचर रसीद भुगतान नकद बैंक GST GSTR-1 GSTR-3B इनपुट क्रेडिट रोका नियम 37 GSTR-2B TDS ऑडिट बकाया उम्र MSME स्थायी संपत्ति मूल्यह्रास बजट वास्तविक मिलान खर्च बिल',"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpHi.gs",
+  "find": "sum: 'जाँच, फ़ाइलिंग और ऑडिट के लिए तैयार रिपोर्टें, समूहों में: बही-खाते, टैक्स, पैसा और बकाया, और जाँच।',",
+  "replace": "sum: 'जाँच, फ़ाइलिंग और ऑडिट के लिए तैयार रिपोर्टें, समूहों में: बही-खाते, टैक्स, पैसा और बकाया, संपत्ति और बजट, बैंकिंग, बिल और जाँच।',"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpHi.gs",
+  "find": "['रिपोर्ट चुनें', 'रिपोर्ट पर टैप करें और उसके समूह में से एक चुनें: बही-खाते, टैक्स, पैसा और बकाया या जाँच।'],",
+  "replace": "['रिपोर्ट चुनें', 'रिपोर्ट पर टैप करें और उसके समूह में से एक चुनें: बही-खाते, टैक्स, पैसा और बकाया, संपत्ति और बजट, बैंकिंग, बिल या जाँच।'],"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpHi.gs",
+  "find": "['छाँटें', 'से और तक तारीखें और जहाँ दिया हो ग्राहक, विक्रेता, नकद या बैंक खाता, प्रकार या स्थिति तय करें, फिर खोजें।'],",
+  "replace": "['छाँटें', 'तारीखें (से और तक, या तारीख तक) और जहाँ दिया हो ग्राहक, विक्रेता, पक्ष, नकद या बैंक खाता, प्रकार, स्थिति, वर्ग, जगह, वर्ष, लागत केंद्र या खाता तय करें, फिर खोजें।'],"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpHi.gs",
+  "find": "फ़ाइल करने से पहले दोनों को पोर्टल से मिलाएँ।']\r\n      ] },",
+  "replace": "फ़ाइल करने से पहले दोनों को पोर्टल से मिलाएँ।'],\r\n        ['बकाया, संपत्ति, बजट, बैंक और खर्च बिल: 15.06 से 15.10', '15.06 उम्र के अनुसार लेना और देना (पैसा और बकाया) किसी तारीख तक दिखाता है कि हर ग्राहक पर कितना बाकी है और आपको हर विक्रेता को कितना देना है, नियत तारीख से कितने दिन ऊपर के अनुसार: अभी देय नहीं, 1–30, 31–60, 61–90, 91–180 और 180 दिन से ऊपर, और किसी बिल से न जोड़ा गया आया या दिया पैसा खाते पर के रूप में; पिछली तारीख पर हर बिल उस समय तक उससे जोड़ी गई रकम से निकाला जाता है। यह विवरण और उम्र वाली ही उम्र है। सूक्ष्म और लघु आपूर्तिकर्ताओं के 45 दिन से पुराने बिल MSME चिह्नित होते हैं। कुल हर तरफ़ के आते हैं, दोनों साथ कभी नहीं; रसीदें देख सकने वाले ग्राहकों का बकाया देखते हैं, भुगतान देख सकने वाले विक्रेताओं का देना। 15.07 स्थायी संपत्ति रजिस्टर (संपत्ति और बजट, स्थायी संपत्ति चालू होने पर) हर संपत्ति को उसके वर्ग, जगह और उपयोग शुरू होने के दिन, लागत, तारीख तक मूल्यह्रास और घटे मूल्य के साथ दिखाता है, संपत्ति अनुसूची के ही नियमों से; वर्ष के अंत में हर वर्ग का कुल अनुसूची के अंतिम आँकड़े होते हैं। 15.08 बजट और वास्तविक (बजट चालू होने पर) किसी वर्ष और कंपनी या लागत केंद्र के लिए हर खाते का अप्रैल से तारीख के महीने तक का मंज़ूर बजट, वास्तविक, बाकी और इस्तेमाल हुआ हिस्सा देता है; यह बजट और वास्तविक स्क्रीन जैसा ही है। 15.09 बैंक मिलान की स्थिति (बैंकिंग) हर बैंक खाते को किसी तारीख तक दिखाती है: बही शेष, विवरण का शेष, पेश न हुए चेक, जमा न हुआ पैसा, बही में न आई विवरण की पंक्तियाँ, पहले विवरण से पहले का बाकी, अंतर और आख़िरी पूरा हुआ मिलान; बिना विवरण वाला खाता केवल बही शेष दिखाता है। 15.10 विक्रेता और खाते के अनुसार खर्च बिल (बिल) पोस्ट हुए खर्च बिल कर योग्य मूल्य, GST, TDS, विक्रेता को देय कुल, चुकाया और बाकी के साथ दिखाता है, हर विक्रेता और हर खाते के कुल के साथ।']\r\n      ] },"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpMl.gs",
+  "find": "kw: 'റിപ്പോർട്ട് രജിസ്റ്റർ പട്ടിക പ്രിന്റ് CSV Excel ഡേ ബുക്ക് ജേർണൽ വൗച്ചർ രസീത് പണമടവ് പണം ബാങ്ക് GST GSTR-1 GSTR-3B ഇൻപുട്ട് ക്രെഡിറ്റ് തടഞ്ഞത് റൂൾ 37 GSTR-2B TDS ഓഡിറ്റ്',",
+  "replace": "kw: 'റിപ്പോർട്ട് രജിസ്റ്റർ പട്ടിക പ്രിന്റ് CSV Excel ഡേ ബുക്ക് ജേർണൽ വൗച്ചർ രസീത് പണമടവ് പണം ബാങ്ക് GST GSTR-1 GSTR-3B ഇൻപുട്ട് ക്രെഡിറ്റ് തടഞ്ഞത് റൂൾ 37 GSTR-2B TDS ഓഡിറ്റ് കുടിശ്ശിക പഴക്കം MSME സ്ഥിര ആസ്തി തേയ്മാനം ബജറ്റ് യഥാർത്ഥം പൊരുത്തപ്പെടുത്തൽ ചെലവ് ബിൽ',"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpMl.gs",
+  "find": "sum: 'പരിശോധനയ്ക്കും ഫയലിംഗിനും ഓഡിറ്റിനും തയ്യാറായ റിപ്പോർട്ടുകൾ, ഗ്രൂപ്പുകളായി: കണക്കുപുസ്തകങ്ങൾ, നികുതി, പണവും കുടിശ്ശികയും, പരിശോധനകൾ.',",
+  "replace": "sum: 'പരിശോധനയ്ക്കും ഫയലിംഗിനും ഓഡിറ്റിനും തയ്യാറായ റിപ്പോർട്ടുകൾ, ഗ്രൂപ്പുകളായി: കണക്കുപുസ്തകങ്ങൾ, നികുതി, പണവും കുടിശ്ശികയും, ആസ്തികളും ബജറ്റുകളും, ബാങ്കിംഗ്, ബില്ലുകൾ, പരിശോധനകൾ.',"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpMl.gs",
+  "find": "['റിപ്പോർട്ട് തിരഞ്ഞെടുക്കുക', 'റിപ്പോർട്ടുകൾ ടാപ്പ് ചെയ്ത് അതിന്റെ ഗ്രൂപ്പിൽ നിന്ന് ഒന്ന് തിരഞ്ഞെടുക്കുക: കണക്കുപുസ്തകങ്ങൾ, നികുതി, പണവും കുടിശ്ശികയും അല്ലെങ്കിൽ പരിശോധനകൾ.'],",
+  "replace": "['റിപ്പോർട്ട് തിരഞ്ഞെടുക്കുക', 'റിപ്പോർട്ടുകൾ ടാപ്പ് ചെയ്ത് അതിന്റെ ഗ്രൂപ്പിൽ നിന്ന് ഒന്ന് തിരഞ്ഞെടുക്കുക: കണക്കുപുസ്തകങ്ങൾ, നികുതി, പണവും കുടിശ്ശികയും, ആസ്തികളും ബജറ്റുകളും, ബാങ്കിംഗ്, ബില്ലുകൾ അല്ലെങ്കിൽ പരിശോധനകൾ.'],"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpMl.gs",
+  "find": "['ഫിൽട്ടർ ചെയ്യുക', 'മുതലും വരെയും തീയതികളും, നൽകിയിടത്ത് ഉപഭോക്താവ്, വെണ്ടർ, പണം അല്ലെങ്കിൽ ബാങ്ക് അക്കൗണ്ട്, തരം, നില എന്നിവയും നിശ്ചയിച്ച്, തിരയുക.'],",
+  "replace": "['ഫിൽട്ടർ ചെയ്യുക', 'തീയതികളും (മുതലും വരെയും, അല്ലെങ്കിൽ തീയതി വരെ), നൽകിയിടത്ത് ഉപഭോക്താവ്, വെണ്ടർ, കക്ഷി, പണം അല്ലെങ്കിൽ ബാങ്ക് അക്കൗണ്ട്, തരം, നില, വിഭാഗം, സ്ഥലം, വർഷം, കോസ്റ്റ് സെന്റർ, ലെഡ്ജർ എന്നിവയും നിശ്ചയിച്ച്, തിരയുക.'],"
+ },
+ {
+  "why": "Task 8: Reports gains 15.06 Receivables and payables by age, 15.07 Fixed asset register, 15.08 Budget and actual, 15.09 Bank reconciliation status and 15.10 Expense bills by vendor and ledger, in the groups Money and dues, Assets and budgets, Banking and Bills",
+  "file": "HelpMl.gs",
+  "find": "ഫയൽ ചെയ്യുന്നതിന് മുമ്പ് രണ്ടും പോർട്ടലുമായി ഒത്തുനോക്കുക.']\r\n      ] },",
+  "replace": "ഫയൽ ചെയ്യുന്നതിന് മുമ്പ് രണ്ടും പോർട്ടലുമായി ഒത്തുനോക്കുക.'],\r\n        ['കുടിശ്ശിക, ആസ്തികൾ, ബജറ്റുകൾ, ബാങ്കുകൾ, ചെലവ് ബില്ലുകൾ: 15.06 മുതൽ 15.10 വരെ', '15.06 പഴക്കമനുസരിച്ച് കിട്ടാനുള്ളതും കൊടുക്കാനുള്ളതും (പണവും കുടിശ്ശികയും) ഒരു തീയതി വരെ ഓരോ ഉപഭോക്താവും തരാനുള്ളതും നിങ്ങൾ ഓരോ വെണ്ടർക്കും കൊടുക്കാനുള്ളതും, അവസാന തീയതി കഴിഞ്ഞ ദിവസങ്ങൾ അനുസരിച്ച് കാണിക്കുന്നു: ഇനിയും ആയിട്ടില്ലാത്തത്, 1–30, 31–60, 61–90, 91–180, 180 ദിവസത്തിന് മുകളിൽ; ഒരു ബില്ലിനോടും ചേർക്കാത്ത കിട്ടിയതോ കൊടുത്തതോ ആയ പണം അക്കൗണ്ടിൽ എന്ന് കാണിക്കും; കഴിഞ്ഞ ഒരു തീയതിയിൽ ഓരോ ബില്ലും അന്നുവരെ അതിനോട് ചേർത്തതിൽ നിന്ന് കണക്കാക്കും. ഇത് സ്റ്റേറ്റ്മെന്റുകളും പഴക്കവും എന്നതിലെ അതേ പഴക്കമാണ്. സൂക്ഷ്മ, ചെറുകിട വിതരണക്കാരുടെ 45 ദിവസത്തിൽ കൂടുതൽ പഴയ ബില്ലുകൾ MSME എന്ന് അടയാളപ്പെടുത്തും. ആകെത്തുകകൾ ഓരോ വശത്തിനും വരും, രണ്ടും ഒരുമിച്ച് ഒരിക്കലുമില്ല; രസീതുകൾ കാണാവുന്നവർ ഉപഭോക്താക്കൾ തരാനുള്ളതും പണമടവുകൾ കാണാവുന്നവർ വെണ്ടർമാർക്ക് കൊടുക്കാനുള്ളതും കാണും. 15.07 സ്ഥിര ആസ്തി രജിസ്റ്റർ (ആസ്തികളും ബജറ്റുകളും, സ്ഥിര ആസ്തികൾ ഓണായിരിക്കുമ്പോൾ) ഓരോ ആസ്തിയും അതിന്റെ വിഭാഗം, സ്ഥലം, ഉപയോഗം തുടങ്ങിയ ദിവസം, വില, തീയതി വരെയുള്ള തേയ്മാനം, ബാക്കി മൂല്യം എന്നിവയോടെ, ആസ്തി ഷെഡ്യൂളിന്റെ അതേ നിയമങ്ങളാൽ കാണിക്കുന്നു; വർഷാവസാനം ഓരോ വിഭാഗത്തിന്റെയും ആകെ ഷെഡ്യൂളിന്റെ അവസാന കണക്കുകളാണ്. 15.08 ബജറ്റും യഥാർത്ഥവും (ബജറ്റുകൾ ഓണായിരിക്കുമ്പോൾ) ഒരു വർഷത്തിനും കമ്പനിക്കോ ഒരു കോസ്റ്റ് സെന്ററിനോ ഓരോ ലെഡ്ജറിന്റെയും ഏപ്രിൽ മുതൽ തീയതിയുടെ മാസം വരെയുള്ള അംഗീകരിച്ച ബജറ്റ്, യഥാർത്ഥം, ബാക്കി, ഉപയോഗിച്ച പങ്ക് എന്നിവ നൽകുന്നു; ഇത് ബജറ്റും യഥാർത്ഥവും സ്ക്രീനിലേതുതന്നെ. 15.09 ബാങ്ക് പൊരുത്തപ്പെടുത്തൽ നില (ബാങ്കിംഗ്) ഓരോ ബാങ്ക് അക്കൗണ്ടും ഒരു തീയതി വരെ കാണിക്കുന്നു: പുസ്തകത്തിലെ ബാക്കി, സ്റ്റേറ്റ്മെന്റിലെ ബാക്കി, ഇനിയും ഹാജരാക്കാത്ത ചെക്കുകൾ, ഇനിയും വരവ് വെക്കാത്ത പണം, പുസ്തകത്തിൽ ഇല്ലാത്ത സ്റ്റേറ്റ്മെന്റ് വരികൾ, ആദ്യ സ്റ്റേറ്റ്മെന്റിന് മുമ്പുള്ളതിൽ ബാക്കി, വ്യത്യാസം, അവസാനം പൂർത്തിയാക്കിയ പൊരുത്തപ്പെടുത്തൽ; സ്റ്റേറ്റ്മെന്റ് ഇല്ലാത്ത അക്കൗണ്ട് പുസ്തകത്തിലെ ബാക്കി മാത്രം കാണിക്കും. 15.10 വെണ്ടറും ലെഡ്ജറും അനുസരിച്ച് ചെലവ് ബില്ലുകൾ (ബില്ലുകൾ) പോസ്റ്റ് ചെയ്ത ചെലവ് ബില്ലുകൾ നികുതി ബാധകമായ മൂല്യം, GST, TDS, വെണ്ടർക്ക് കൊടുക്കാനുള്ള ആകെ, അടച്ചത്, ബാക്കി എന്നിവയോടെ, ഓരോ വെണ്ടറിനും ഓരോ ലെഡ്ജറിനും ആകെത്തുകകളോടെ കാണിക്കുന്നു.']\r\n      ] },"
  }
 ]

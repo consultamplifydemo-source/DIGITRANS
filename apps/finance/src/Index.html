@@ -2443,7 +2443,7 @@ PAGES.registers = function () {
 function openRegister(id, item) { if (!S.regs) { call('registers.list', {}, function (d) { S.regs = d; openRegister(id, item); }); return; } var def = (S.regs && S.regs.registers || []).filter(function (r) { return r.id === id; })[0]; S.regF = def && def.filters ? { item: item || '' } : (S.regF && !S.regF.item ? S.regF : {}); S.regId = id; runRegister(); }
 function runRegister() {
   var f = S.regF;
-  S.regP = { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, bank: f.bank, item: f.item, loc: f.loc, cat: f.cat, days: f.days, kind: f.kind, person: f.person, vehicle: f.vehicle, asset: f.asset };
+  S.regP = { id: S.regId, from: f.from, to: f.to, vendor: f.vendor, dept: f.dept, status: f.status, bank: f.bank, item: f.item, loc: f.loc, cat: f.cat, days: f.days, kind: f.kind, person: f.person, vehicle: f.vehicle, asset: f.asset, side: f.side, party: f.party, cls: f.cls, year: f.year, cc: f.cc, ledger: f.ledger };
   call('registers.run', S.regP, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
 }
 /** The filters a register shows: the purchase ones (from, to, party, department), or those it lists (Drop 9.6 stock reports). */
@@ -2458,6 +2458,13 @@ function regFilters(r, d, f) {
   var ch = (d.registers.filter(function (x) { return x.id === S.regId; })[0] || {}).choices || {};
   if (has('customer')) parts.push(pick('rf_v', T('field.customer', 'Customer'), d.customers || [], f.vendor));   // Task 7: the finance reports
   if (has('vendor')) parts.push(pick('rf_v', T('field.vendor', 'Vendor'), d.vendors || [], f.vendor));
+  // Task 8: 15.06 side and party, 15.07 class, 15.08 year and cost centre, 15.10 ledger
+  if (has('side')) parts.push(pick('rf_side', T('app.side', 'To receive or to pay'), (ch.side || []).map(function (k) { return { id: k, name: opt(k) }; }), f.side));
+  if (has('party')) parts.push(pick('rf_party', T('field.party', 'Party'), d.parties || [], f.party));
+  if (has('class')) parts.push(pick('rf_class', T('fa.class', 'Class'), d.classes || [], f.cls));
+  if (has('year')) parts.push(pick('rf_year', T('bud.year', 'Year'), d.years || [], f.year));
+  if (has('cc')) parts.push(pick('rf_cc', T('field.cost_centre', 'Cost centre'), d.centres || [], f.cc));
+  if (has('ledger')) parts.push(pick('rf_led', T('field.ledger', 'Ledger'), d.ledgers || [], f.ledger));
   if (has('bank')) parts.push(pick('rf_bank', T('app.cash_bank', 'Cash or bank account'), d.banks || [], f.bank));
   if (has('status')) parts.push(pick('rf_st', T('field.status', 'Status'), (ch.status || []).map(function (k) { return { id: k, name: opt(k) }; }), f.status));
   if (has('days')) parts.push('<label>' + esc(T('field.days', 'Days')) + '<input id="rf_days" inputmode="numeric" value="' + esc(f.days || '') + '"></label>');
@@ -2471,7 +2478,7 @@ function regFilters(r, d, f) {
 }
 function regApply() {
   var g = function (id) { return $('#' + id) ? v(id) : ''; };
-  S.regF = { from: g('rf_from'), to: g('rf_to'), vendor: g('rf_v'), dept: g('rf_d'), status: g('rf_st'), bank: g('rf_bank'), item: g('rf_item'), loc: g('rf_loc'), cat: g('rf_cat'), days: g('rf_days'), kind: g('rf_kind'), person: g('rf_person'), vehicle: g('rf_vehicle'), asset: g('rf_asset') };
+  S.regF = { from: g('rf_from'), to: g('rf_to'), vendor: g('rf_v'), dept: g('rf_d'), status: g('rf_st'), bank: g('rf_bank'), item: g('rf_item'), loc: g('rf_loc'), cat: g('rf_cat'), days: g('rf_days'), kind: g('rf_kind'), person: g('rf_person'), vehicle: g('rf_vehicle'), asset: g('rf_asset'), side: g('rf_side'), party: g('rf_party'), cls: g('rf_class'), year: g('rf_year'), cc: g('rf_cc'), ledger: g('rf_led') };
   runRegister();
 }
 function regCell(c, x) {

@@ -14,7 +14,7 @@ const colOf = r => k => r.columns.find(c => c.k === k) || {};
 const ui = uiBundle_('en'), uih = uiBundle_('hi'), uim = uiBundle_('ml');
 check('the registers tile is called Reports, in three languages', ui.icons.registers && ui.icons.registers.caption === 'Reports' && uih.icons.registers.caption === uih.text['app.reports'] && uih.text['app.reports'] !== 'Reports' && uim.icons.registers.caption === uim.text['app.reports'] && uim.text['app.reports'] !== 'Reports', [ui.icons.registers, uih.icons.registers, uim.icons.registers]);
 const all = ok(api('registers.list', {}, dt), 'list').registers;
-const GROUP = { '15.01': 'books', '15.02': 'books', '15.03': 'books', '15.04': 'tax', '15.05': 'tax', '10.24': 'tax', '11.01': 'money', '11.02': 'money', '11.03': 'money', '11.04': 'money', '10.13': 'checks', '12.02': 'checks' };
+const GROUP = { '15.01': 'books', '15.02': 'books', '15.03': 'books', '15.04': 'tax', '15.05': 'tax', '10.24': 'tax', '11.01': 'money', '11.02': 'money', '11.03': 'money', '11.04': 'money', '10.13': 'checks', '12.02': 'checks', '15.06': 'money', '15.07': 'assets', '15.08': 'assets', '15.09': 'banking', '15.10': 'bills' };
 check('every register sits in its group', all.length && all.every(r => r.group === GROUP[r.no]), all.map(r => r.no + ':' + r.group));
 check('Books holds 15.01–15.03, Tax 15.04, 15.05 and 10.24, in that order', all.filter(r => r.group === 'books').map(r => r.no).join() === '15.01,15.02,15.03' && all.filter(r => r.group === 'tax').map(r => r.no).join() === '15.04,15.05,10.24', all.map(r => r.no));
 check('no purchase, stock or sales-pipeline register here', !all.some(r => /^1[34]\./.test(r.no) || (/^10\./.test(r.no) && ['10.13', '10.24'].indexOf(r.no) < 0)), all.map(r => r.no));
@@ -135,6 +135,167 @@ check('15.05: the eligible credit agrees with the books\' input GST', Math.abs(c
   const pexec = require('./lib.js').addUser(dt, 'Priya Purchase', 'priya@fin.in', ['PURCHASE_EXEC']);
   const pr = run('money', pexec);
   check('15.03 for a payment-only role (Purchase executive): the ₹5,900 payment, no receipt and no voucher', pr.rows.length === 1 && pr.rows[0].out === 5900 && /^Payment /.test(pr.rows[0].doc), pr.rows);
+}
+
+// ================= Task 8: 15.06–15.10. Figures by hand.
+{
+  const { party, addUser, editParty } = require('./lib.js');
+  const led = c => Store.find('mdm.ledger', l => String(l.code) === String(c))[0];
+  const owner = addUser(dt, 'Thomas Owner', 'thomas@fin.in', ['OWNER']);
+  const accU = Auth.user(acc), day = n => dtYmd_(new Date(dtDay_().getTime() + n * 864e5)), yesterday = day(-1);
+  const taxes = ok(api('items.get', {}, dt), 'taxes').taxes, g18 = taxes.find(t => t.rate === 18).id, g0 = (taxes.find(t => t.rate === 0) || {}).id;
+  const postV = (x, w) => { x = Store.get('fin.voucher', x.id); return ok(api('vouchers.post', { id: x.id, version: x.version }, acc), 'post ' + w); };
+  const setS = (key, value) => { const s = ok(api('settings.list', {}, dt), 's').settings.find(x => x.key === key); ok(api('settings.save', { key, version: s.version, value }, dt), key); };
+  const sub8 = (rr, k) => (rr.subtotals || []).find(s => s.key === k) || { totals: {} };
+
+  // ---- 15.06 Receivables and payables by age. Customer D: bills of ₹1,000 due 10 days ago (₹500 received), ₹2,000 due 40 days ago
+  // and ₹3,000 due 100 days ago (each made 110 days ago; nil rated, so the bill is the amount): 1–30 ₹500, 31–60 ₹2,000, 91–180
+  // ₹3,000, total ₹5,500. Vendor E, micro: an expense bill of ₹4,000 dated 60 days ago, due 50 days ago: 31–60 ₹4,000, an MSME bill
+  // past 45 days. As on yesterday (before the receipt): 1–30 ₹1,000, total ₹6,000.
+  const Dc = ok(api('parties.save', party({ name: 'Devi Stores', phone: '9847066601', gstin: '32AADFD1234K1Z1' }), acct), 'D').party;
+  ok(editParty(acc, Dc.id, b => Object.assign(b.customer, { credit_limit: 500000, credit_status: 'open' })), 'credit D');
+  const DcId = Store.find('mdm.customer', c => c.party_id === Dc.id)[0].id;
+  const svc = ok(api('items.save', { name: 'Exempt service', kind: 'service', base_uom: 'NOS', hsn_sac: '999293', tax_code_id: g0, rate: 1000 }, dt), 'svc').item;
+  ok(api('items.verifyTax', { id: svc.id, version: svc.version }, acct), 'svc tax');
+  const dues = [[1000, 10], [2000, 40], [3000, 100]].map(([amt, late]) => ({ late, b: ok(api('invoices.direct', { customerId: DcId, date: today, lines: [{ itemId: svc.id, qty: 1, uom: 'NOS', rate: amt, discount: 0 }] }, acct), 'due bill') }));
+  dues.forEach(x => { x.oi = Store.find('fin.open_item', o => o.side === 'receivable' && o.document_no === x.b.no)[0]; Tx.run('t', accU, tx => tx.update('fin.open_item', x.oi.id, { document_date: dtDay_(day(-110)), due_date: dtDay_(day(-x.late)) })); });
+  check('15.06: the three bills are ₹1,000, ₹2,000 and ₹3,000', dues.map(x => Number(x.oi.amount)).join() === '1000,2000,3000', dues.map(x => x.oi.amount));
+  const E = ok(api('parties.save', party({ name: 'Eswar Micro Works', phone: '9847066602', gstin: '32AAEFE1234K1Z2', customer: false, vendor: true }), acct), 'E').party;
+  Tx.run('t', accU, tx => tx.update('mdm.party', E.id, { msme_category: 'micro' }));
+  postV(ok(api('vouchers.save', { kind: 'expense_bill', narration: 'E-1', party_id: E.id, voucher_date: day(-60), vendor_bill_no: 'E-1', vendor_bill_date: day(-60), due_date: day(-50), lines: [{ ledger_id: led('5530').id, amount: 4000 }] }, acct), 'E-1'), 'E-1');
+  let a = run('dues_age', acc, { to: yesterday, party: Dc.id }), ar = a.rows[0] || {};
+  check('15.06 as on yesterday (the receipt not yet made): 1–30 ₹1,000, 31–60 ₹2,000, 91–180 ₹3,000, total ₹6,000', a.rows.length === 1 && ar.b30 === 1000 && ar.b60 === 2000 && ar.b180 === 3000 && ar.total === 6000, a.rows);
+  ok(api('receipts.create', { partyId: Dc.id, amount: 500, mode: 'neft_rtgs', instrument_no: 'UTR-D1', bank_account_id: B.bank.id, billIds: [dues[0].oi.id] }, acc), 'receipt D');
+  a = run('dues_age', acc, { to: today, party: Dc.id }); ar = a.rows[0] || {};
+  check('15.06: the columns', a.columns.map(c => c.label).join('|') === 'To receive or to pay|Party|MSME|Not yet due|1–30 days|31–60 days|61–90 days|91–180 days|Over 180 days|On account|Total|MSME past 45 days|Most days late', a.columns.map(c => c.label));
+  check('15.06 receivable by hand: 1–30 ₹500, 31–60 ₹2,000, 91–180 ₹3,000, total ₹5,500', a.rows.length === 1 && ar.side === 'app.receivable' && ar.party === 'Devi Stores' && ar.nd === 0 && ar.b30 === 500 && ar.b60 === 2000 && ar.b90 === 0 && ar.b180 === 3000 && ar.bx === 0 && ar.total === 5500 && ar.oldest === 100, ar);
+  check('15.06: on yesterday each bill is worked out from the receipts made up to it', run('dues_age', acc, { to: yesterday, party: Dc.id }).rows[0].b30 === 1000);
+  a = run('dues_age', acc, { to: today, party: E.id }); ar = a.rows[0] || {};
+  check('15.06 payable by hand: 31–60 ₹4,000, marked MSME, ₹4,000 past 45 days', a.rows.length === 1 && ar.side === 'app.payable' && ar.b60 === 4000 && ar.total === 4000 && ar.msme === 'yes' && ar.msmeLate === 4000, ar);
+  a = run('dues_age', acc, { to: today });
+  check('15.06: totals per side, none of both together', sub8(a, 'app.receivable').totals.total > 0 && sub8(a, 'app.payable').totals.total > 0 && colOf(a)('total').total == null && (a.subtotals || []).map(s => s.key).join() === 'app.receivable,app.payable', a.subtotals);
+  check('15.06: the side filter keeps one side', run('dues_age', acc, { to: today, side: 'payable' }).rows.every(x => x.side === 'app.payable') && run('dues_age', acc, { to: today, side: 'receivable' }).rows.every(x => x.side === 'app.receivable'));
+  check('15.06: Statements and ageing gives the same buckets (one ageing)', (() => { const s = ok(api('statements.ageing', { side: 'receivable', asOn: today }, acc), 'ag'); const x = s.rows.find(y => y.partyId === Dc.id); return x.buckets['1-30'] === 500 && x.buckets['31-60'] === 2000 && x.buckets['91-180'] === 3000 && x.total === 5500; })());
+  const ex6 = run('dues_age', exec, { to: today });
+  check('15.06 for a sales executive (receipts only): customers only, no vendor', ex6.rows.length && ex6.rows.every(x => x.side === 'app.receivable') && !ex6.rows.some(x => x.party === 'Eswar Micro Works'), ex6.rows.map(x => x.side + ':' + x.party));
+  const pexec8 = addUser(dt, 'Pooja Purchase', 'pooja@fin.in', ['PURCHASE_EXEC']), pe6 = run('dues_age', pexec8, { to: today });
+  check('15.06 for a payment-only role (Purchase executive): vendors only, no customer', pe6.rows.length && pe6.rows.every(x => x.side === 'app.payable') && pe6.rows.some(x => x.party === 'Eswar Micro Works'), pe6.rows.map(x => x.side + ':' + x.party));
+  check('15.06: the side choices are only the sides the person may see', JSON.stringify((ok(api('registers.list', {}, exec), 'l').registers.find(x => x.id === 'dues_age') || {}).choices) === '{"side":["app.receivable"]}' &&
+    JSON.stringify((ok(api('registers.list', {}, acc), 'l').registers.find(x => x.id === 'dues_age') || {}).choices) === '{"side":["app.receivable","app.payable"]}');
+
+  // ---- 15.07 Fixed asset register: drop107's lathe. Bill 1,00,000 + installing 20,000 − credit 5,000 = 1,15,000, 5 % kept = 5,750,
+  // put to use 1 Jul 2026 in the Workshop, 180 months = 5,479 days. Depreciation to 30 Sep (92 days): 1,09,250 × 92 ÷ 5,479 = 1,834.46.
+  // Written-down value 1,13,165.54.
+  const bankLed = Store.get('mdm.bank_account', B.bank.id).ledger_id;
+  const co = Store.all('mdm.company')[0].id, cap = led('1500'), cwip = Store.get('mdm.ledger', Config.setting(co, 'ledger.cwip', ''));
+  const jv7 = (l, amt, date, rev) => postV(ok(api('vouchers.save', { kind: 'journal', voucher_date: date, narration: 'Lathe', lines: [{ ledger_id: l.id, debit: rev ? 0 : amt, credit: rev ? amt : 0 }, { ledger_id: bankLed, debit: rev ? amt : 0, credit: rev ? 0 : amt }] }, acct), 'jv'), 'jv');
+  jv7(cap, 100000, '2026-06-01'); jv7(cwip, 20000, '2026-06-10'); jv7(cap, 5000, '2026-06-12', true);
+  let fa = ok(api('fa.get', {}, acct), 'fa');
+  const W = (date, amt) => fa.waiting.find(w => w.date === date && w.left === amt).id, pm = fa.classes.find(c => c.name === 'Plant and machinery'), compC = fa.classes.find(c => c.name === 'Computers');
+  fa = ok(api('fa.save', { kind: 'capitalise', name: 'Lathe', classId: pm.id, put: '2026-07-01', sources: [{ id: W('2026-06-01', 100000) }, { id: W('2026-06-10', 20000) }, { id: W('2026-06-12', -5000) }], serial: 'LX-1', place: 'Workshop' }, acct), 'lathe');
+  ok(api('fa.post', { ids: [fa.drafts[0].id] }, acc), 'post lathe');
+  const dr = ok(api('fa.depSave', { to: '2026-09-30' }, acct), 'run').runs[0]; ok(api('fa.depPost', { id: dr.id, version: dr.version }, acc), 'post run');
+  check('15.07: drop107\'s run to 30 September for the lathe: 1,834.46', dr.total === 1834.46, dr);
+  let f7 = run('assets', acc, { to: '2026-09-30' }), lr = f7.rows.find(x => /Lathe/.test(x.asset)) || {};
+  check('15.07: the columns', f7.columns.map(c => c.label).join('|') === 'Asset|Class|Place|Put to use|Cost|Depreciation to date|Written-down value', f7.columns.map(c => c.label));
+  check('15.07 as on 30 Sep by hand: cost ₹1,15,000, depreciation ₹1,834.46, written-down value ₹1,13,165.54, Plant and machinery, Workshop, put to use 1 Jul', f7.rows.length === 1 && lr.cost === 115000 && lr.dep === 1834.46 && lr.wdv === 113165.54 && lr.cls === 'Plant and machinery' && lr.place === 'Workshop' && dtYmd_(dtDay_(lr.put)) === '2026-07-01', f7.rows);
+  const f29 = run('assets', acc, { to: '2026-09-29' }).rows[0] || {};
+  check('15.07 as on 29 Sep: no depreciation booked yet, the value is the cost', f29.dep === 0 && f29.wdv === 115000, f29);
+  const sch = ok(api('fa.schedule', { year: '2026-27' }, acct), 'sch'), sp = sch.rows.find(x => x.name === 'Plant and machinery');
+  f7 = run('assets', acc, { to: '2027-03-31' });
+  check('15.07 at the year end equals fa.schedule for the class: cost = closing, depreciation = closing depreciation, value = net', sub8(f7, 'Plant and machinery').totals.cost === sp.close && sub8(f7, 'Plant and machinery').totals.dep === sp.accClose && sub8(f7, 'Plant and machinery').totals.wdv === sp.net && colOf(f7)('wdv').total === sch.total.net, [f7.subtotals, sp]);
+  check('15.07: the class and place filters', run('assets', acc, { to: '2026-09-30', cls: pm.id }).rows.length === 1 && run('assets', acc, { to: '2026-09-30', cls: compC.id }).rows.length === 0 && run('assets', acc, { to: '2026-09-30', loc: 'Workshop' }).rows.length === 1 && run('assets', acc, { to: '2026-09-30', loc: 'Yard' }).rows.length === 0);
+  const l7 = ok(api('registers.list', {}, acc), 'l7');
+  check('15.07: the classes and places are offered', l7.classes.some(c => c.id === pm.id) && l7.places.some(p => p.id === 'Workshop'), [l7.classes, l7.places]);
+
+  // ---- 15.08 Budget and actual: ₹1,000 a month on 5520 Telephone and internet; spent ₹1,000 in April, ₹1,000 in May, ₹500 in June.
+  // To date at 30 June (three months): budget ₹3,000, actual ₹2,500, left ₹500, used 83.3 %.
+  [['2026-04-15', 1000], ['2026-05-15', 1000], ['2026-06-15', 500]].forEach(([d, amt]) => postV(ok(api('vouchers.save', { kind: 'journal', voucher_date: d, narration: 'Phone bill', lines: [{ ledger_id: led('5520').id, debit: amt }, { ledger_id: led('2500').id, credit: amt }] }, acct), 'phone'), 'phone'));
+  ok(api('modules.apply', { changes: [{ code: 'X7', on: false }], reason: 'test' }, dt), 'X7 off');
+  check('15.08 is not offered while budgets (X7) are off', !ok(api('registers.list', {}, acc), 'l').registers.some(x => x.id === 'budget'));
+  ok(api('modules.apply', { changes: [{ code: 'X7', on: true }], reason: 'test' }, dt), 'X7 on');
+  let bg = ok(api('bud.save', { year: '2026-27', name: 'Company plan', lines: [{ ledgerId: led('5520').id, months: Array(12).fill(1000) }] }, acct), 'bud');
+  bg = ok(api('bud.submit', { id: bg.id, version: bg.version }, acct), 'submit'); ok(api('bud.decide', { id: bg.id, version: bg.version, decision: 'approve' }, owner), 'approve');
+  const b8 = run('budget', acc, { year: '2026-27', to: '2026-06-30' }), br = b8.rows.find(x => /5520/.test(x.ledger)) || {};
+  check('15.08: the columns, and no committed column', b8.columns.map(c => c.label).join('|') === 'Ledger|Kind|Budget to date|Actual|Left|Used %' && !b8.columns.some(c => /order|commit|approval/i.test(c.label)), b8.columns.map(c => c.label));
+  check('15.08 by hand: budget ₹3,000, actual ₹2,500, left ₹500, used 83.3 %', br.budget === 3000 && br.actual === 2500 && br.left === 500 && br.pct === 83.3 && br.kind === 'app.expense', br);
+  const rep = ok(api('bud.report', { year: '2026-27', upto: '2026-06' }, acc), 'rep').rows.find(x => x.code === '5520');
+  check('15.08 is Budget and actual\'s own figures (bud.report)', rep.budget === br.budget && rep.actual === br.actual && rep.diff === br.left, rep);
+  check('15.08: totals per kind; expenses ₹3,000 budget, ₹2,500 actual', sub8(b8, 'app.expense').totals.budget === 3000 && sub8(b8, 'app.expense').totals.actual === 2500, b8.subtotals);
+  check('15.08: the years are offered', ok(api('registers.list', {}, acc), 'l').years.some(y => y.id === '2026-27'));
+
+  // ---- 15.09 Bank reconciliation status: drop104's account. Books: opening 1,00,000; a cheque of 5,000 on 20 Oct (before the first
+  // statement); November to the 17th +5,000 −8,000 −2,000 −2,000 −3,000 +1,500 = 86,500. The bank 89,532 on the 17th. Four lines
+  // match by themselves; as on the 17th: 86,500 + not presented 4,000 + not in the books −5,968 + left from before 5,000 = 89,532.
+  ok(api('banks.save', { name: 'Federal Bank current', kind: 'current', bank_name: 'Federal Bank', branch_name: 'Kochi', account_no: '14550200001234', account_no_confirm: '14550200001234', ifsc: 'FDRL0001455' }, acc), 'bank');
+  const fb = Store.find('mdm.bank_account', x => x.bank_name === 'Federal Bank')[0];
+  ok(api('coa.ledgerSave', { code: '3000', name: 'Share capital', ledger_group_id: Store.find('mdm.ledger_group', g => g.name === 'Capital and opening balances')[0].id }, acc), 'capital');
+  const fyS = Store.find('mdm.fiscal_year', y => y.status === 'open')[0].start_date;
+  const jb = (type, date, dr2, cr, amt) => Tx.run('t', accU, tx => Ledger.post(tx, accU, { voucherType: type, date: dtDay_(date), sourceTable: 'test', sourceId: Utilities.getUuid(), module: 'C1', narration: 'Rent', lines: [{ ledger_id: dr2, debit: amt }, { ledger_id: cr, credit: amt }] }));
+  jb('opening', fyS, fb.ledger_id, led('3000').id, 100000);
+  const mf = ok(api('parties.save', party({ name: 'Micro Fab', phone: '9847000401', customer: false, vendor: true }), acct), 'mf').party;
+  const rec4 = (amount, mode, no, date) => ok(api('receipts.create', { partyId: B.reg.partyId, amount, mode, instrument_no: no, receipt_date: date, bank_account_id: fb.id }, acc), 'receipt ' + no);
+  const pay4 = (amount, mode, no, date) => ok(api('payments.create', { partyId: mf.id, amount, mode, instrument_no: no, payment_date: date, bank_account_id: fb.id }, acc), 'payment ' + no);
+  jb('journal', '2026-10-20', led('5530').id, fb.ledger_id, 5000);
+  rec4(5000, 'cheque', '000123', '2026-11-02'); pay4(8000, 'cheque', '445566', '2026-11-04'); jb('journal', '2026-11-06', led('5530').id, fb.ledger_id, 2000); jb('journal', '2026-11-07', led('5530').id, fb.ledger_id, 2000);
+  pay4(3000, 'neft_rtgs', 'UTR777001', '2026-11-10'); rec4(1500, 'upi', 'UPI99887', '2026-11-12'); pay4(1000, 'cheque', '445567', '2026-11-18'); rec4(700, 'cheque', '000124', '2026-11-19');
+  const H = ['Txn Date', 'Description', 'Ref No./Cheque No.', 'Debit', 'Credit', 'Balance'];
+  const SL = [['03/11/2026', 'CHQ PAID 440011', '440011', '5,000.00', '', '95,000.00'], ['05/11/2026', 'CLG SHARMA TRADERS', '123', '', '5,000.00', '1,00,000.00'], ['06/11/2026', 'RENT', '', '2,000.00', '', '98,000.00'], ['07/11/2026', 'RENT', '', '2,000.00', '', '96,000.00'],
+    ['09/11/2026', 'CHQ PAID', '445566', '8,000.00', '', '88,000.00'], ['10/11/2026', 'NEFT-UTR777001-MICRO FAB', '', '3,000.00', '', '85,000.00'], ['13/11/2026', 'UPI CREDIT', '', '', '1,500.00', '86,500.00'], ['14/11/2026', 'SMS CHARGES', '', '118.00', '', '86,382.00'],
+    ['15/11/2026', 'INT.PD', '', '', '250.00', '86,632.00'], ['16/11/2026', 'NEFT-N555001-SHARMA', 'N555001', '', '4,000.00', '90,632.00'], ['17/11/2026', 'IMPS MICRO', 'P900100', '600.00', '', '90,032.00'], ['17/11/2026', 'ATM WDL', '', '500.00', '', '89,532.00']];
+  const imp = ok(api('brc.import', { bankId: fb.id, rows: [['Account statement'], ['Account no', 'XXXX1234'], [], H].concat(SL), fileName: 'nov.csv' }, acct), 'import');
+  check('15.09: drop104\'s statement brought in, four lines matched by themselves', imp.brought === 12 && imp.matched === 4, [imp.brought, imp.matched]);
+  let b9 = run('bank_recon', acc, { to: '2026-11-17', bank: fb.id });
+  const r9 = b9.rows[0] || {};
+  check('15.09: the columns', b9.columns.map(c => c.label).join('|') === 'Bank account|Book balance|Statement balance|Not yet presented|Not yet credited|Not in the books|Left from before|Difference|Last statement line|Last finished', b9.columns.map(c => c.label));
+  check('15.09 as on 17 Nov by hand: books ₹86,500, bank ₹89,532, not presented ₹4,000, not credited 0, not in the books −₹5,968, left from before ₹5,000, no difference', b9.rows.length === 1 && r9.book === 86500 && r9.bank === 89532 && r9.np === 4000 && r9.nc === 0 && r9.nb === -5968 && r9.start === 5000 && r9.diff === 0 && r9.finished === '' && dtYmd_(dtDay_(r9.last)) === '2026-11-17', r9);
+  const st9 = ok(api('brc.statement', { bankId: fb.id, asOn: '2026-11-17' }, acct), 'st');
+  check('15.09 is the reconciliation statement\'s own figures (brc.statement)', st9.book === r9.book && st9.bank === r9.bank && st9.notPresented === r9.np && st9.notCredited === r9.nc && st9.notInBooks === r9.nb && st9.start === r9.start && st9.difference === r9.diff, st9);
+  b9 = run('bank_recon', acc, { to: '2026-11-17' });
+  const r0 = b9.rows.find(x => x.id === B.bank.id) || {};
+  check('15.09: an account with no statement shows its book balance only', b9.rows.length === 2 && r0.bank === '' && r0.np === '' && typeof r0.book === 'number', b9.rows);
+
+  // ---- 15.10 Expense bills by vendor and ledger, bills of 20 Nov. Vendor V: ₹1,000 + 18 % = ₹1,180 (travel, paid); ₹2,000 + 18 %
+  // = ₹2,360 with ₹200 TDS (travel, unpaid: due ₹2,160). Vendor W: ₹500, no GST (staff welfare, paid). V: taxable ₹3,000, GST ₹540,
+  // TDS ₹200, total ₹3,340, paid ₹1,180, due ₹2,160; W: ₹500 paid. All: ₹3,840; travel ₹3,340, staff welfare ₹500.
+  setS('tds.enabled', 'yes');
+  const prof = Store.find('mdm.tax_code', t => t.kind === 'tds' && /professional/.test(t.name))[0];
+  Tx.run('t', accU, tx => tx.update('mdm.tax_code', prof.id, { threshold_annual: '' }));   // the yearly limit taken off, so a small bill shows its TDS
+  const V = ok(api('parties.save', party({ name: 'Vinod Consultants', gstin: '32AAFFV5678K1Z3', phone: '9847066603', customer: false, vendor: true }), acct), 'V').party;
+  const Wv = ok(api('parties.save', party({ name: 'Welfare Canteen', phone: '9847066604', customer: false, vendor: true }), acct), 'W').party;
+  const eb10 = (v, no, amt, ledger, o) => postV(ok(api('vouchers.save', Object.assign({ kind: 'expense_bill', narration: no, party_id: v.id, vendor_bill_no: no, vendor_bill_date: '2026-11-20', lines: [Object.assign({ ledger_id: led(ledger).id, amount: amt }, (o || {}).gst ? { tax_code_id: g18 } : {})] }, (o || {}).head || {}), acct), no), no);
+  eb10(V, 'V-1', 1000, '5500', { gst: true }); eb10(V, 'V-2', 2000, '5500', { gst: true, head: { tds_tax_code_id: prof.id } }); eb10(Wv, 'W-1', 500, '5510');
+  const oiOf = no => Store.find('fin.open_item', x => x.side === 'payable' && String(x.document_no).indexOf(no + ' (') === 0)[0];
+  ok(api('payments.create', { partyId: V.id, amount: 1180, mode: 'neft_rtgs', instrument_no: 'UTR-V1', bank_account_id: B.bank.id, billIds: [oiOf('V-1').id] }, acc), 'pay V');
+  ok(api('payments.create', { partyId: Wv.id, amount: 500, mode: 'neft_rtgs', instrument_no: 'UTR-W1', bank_account_id: B.bank.id, billIds: [oiOf('W-1').id] }, acc), 'pay W');
+  check('15.10: the second bill of V has ₹200 TDS', Number(Store.find('fin.voucher', x => x.vendor_bill_no === 'V-2')[0].tds_amount) === 200);
+  const e10 = run('expense_bills', acc, { from: '2026-11-20', to: '2026-11-20' }), c10 = colOf(e10);
+  check('15.10: the columns', e10.columns.map(c => c.label).join('|') === 'Date|Bill|Vendor|Ledger|Taxable value|GST|TDS|Total|Paid|Due', e10.columns.map(c => c.label));
+  const vS = sub8(e10, 'Vinod Consultants').totals, wS = sub8(e10, 'Welfare Canteen').totals;
+  check('15.10 V by hand: taxable ₹3,000, GST ₹540, TDS ₹200, total ₹3,340, paid ₹1,180, due ₹2,160', e10.rows.length === 3 && vS.taxable === 3000 && vS.gst === 540 && vS.tds === 200 && vS.total === 3340 && vS.paid === 1180 && vS.due === 2160, e10.subtotals);
+  check('15.10 W by hand: ₹500, no GST, paid', wS.taxable === 500 && wS.gst === 0 && wS.total === 500 && wS.paid === 500 && wS.due === 0, wS);
+  check('15.10 totals by hand: ₹3,840 in all, paid ₹1,680, due ₹2,160', c10('total').total === 3840 && c10('paid').total === 1680 && c10('due').total === 2160 && c10('taxable').total === 3500 && c10('gst').total === 540 && c10('tds').total === 200, e10.columns.map(c => c.k + '=' + c.total));
+  const lt = k => ((e10.subtotals || []).find(s => s.by === 'ledger' && String(s.key).indexOf(k) === 0) || { totals: {} }).totals;
+  check('15.10 per ledger: 5500 travel ₹3,340, 5510 staff welfare ₹500', lt('5500').total === 3340 && lt('5510').total === 500, e10.subtotals);
+  check('15.10: per vendor first, then per ledger', (e10.subtotals || []).map(s => s.by).join() === 'vendor,vendor,ledger,ledger', (e10.subtotals || []).map(s => s.by + ':' + s.key));
+  check('15.10: the vendor and ledger filters', run('expense_bills', acc, { from: '2026-11-20', to: '2026-11-20', vendor: V.id }).rows.length === 2 && run('expense_bills', acc, { from: '2026-11-20', to: '2026-11-20', ledger: led('5510').id }).rows.length === 1);
+  check('15.10: the ledgers are offered', ok(api('registers.list', {}, acc), 'l').ledgers.some(x => x.id === led('5510').id));
+
+  // ---- each refused to a person without its right
+  const fund = addUser(dt, 'Fathima Fund', 'fathima@fin.in', ['ACCOUNTANT']);   // vouchers only: receipts, payments, budgets and the bank taken away
+  ok(api('access.save', { userId: Store.find('mdm.user', u => u.login === 'fathima@fin.in')[0].id, reason: 'test', changes: ['fin.receipt.view', 'fin.payment.view', 'fin.budget.view', 'fin.bank_recon.view'].map(code => ({ code, state: 'deny' })) }, sup), 'deny fund');
+  const fl = ok(api('registers.list', {}, fund), 'fund list').registers.map(x => x.id);
+  check('an accountant with only vouchers (no receipts, payments, budgets or bank) sees 15.10, not 15.06, 15.08 or 15.09', fl.includes('expense_bills') && !fl.includes('dues_age') && !fl.includes('budget') && !fl.includes('bank_recon'), fl);
+  check('…and cannot run them', ['dues_age', 'budget', 'bank_recon'].every(id => { const x = api('registers.run', { id }, fund); return !x.ok && x.errors[0].code === 'no_access'; }));
+  const dn = addUser(dt, 'Dinesh Denied', 'dinesh@fin.in', ['ACCOUNTANT']);
+  ok(api('access.save', { userId: Store.find('mdm.user', u => u.login === 'dinesh@fin.in')[0].id, reason: 'test', changes: ['mdm.asset.view', 'fin.budget.view', 'fin.bank_recon.view', 'fin.voucher.view'].map(code => ({ code, state: 'deny' })) }, sup), 'deny');
+  const dl = ok(api('registers.list', {}, dn), 'dn list').registers.map(x => x.id);
+  check('an accountant without the asset, budget, reconciliation and voucher rights sees 15.06 but not 15.07–15.10', dl.includes('dues_age') && ['assets', 'budget', 'bank_recon', 'expense_bills'].every(id => !dl.includes(id)), dl);
+  check('…and cannot run them', ['assets', 'budget', 'bank_recon', 'expense_bills'].every(id => { const x = api('registers.run', { id }, dn); return !x.ok && x.errors[0].code === 'no_access'; }));
+  check('15.06–15.10 make a PDF with their filters', [['dues_age', { to: today, side: 'app.payable', party: E.id }], ['assets', { to: '2026-09-30', cls: pm.id, loc: 'Workshop' }], ['budget', { year: '2026-27', to: '2026-06-30' }], ['bank_recon', { to: '2026-11-17', bank: fb.id }], ['expense_bills', { from: '2026-11-20', to: '2026-11-20', ledger: led('5500').id }]]
+    .every(([id, p]) => { const x = api('registers.pdf', Object.assign({ id }, p), acc); return x.ok && /^data:application\/pdf/.test(x.data.dataUrl); }));
+  const el8 = ok(api('registers.list', {}, exec), 'exec').registers.map(x => x.id);
+  check('a sales executive sees 15.06 and 15.07, not 15.08–15.10', el8.includes('dues_age') && el8.includes('assets') && ['budget', 'bank_recon', 'expense_bills'].every(id => !el8.includes(id)), el8);
 }
 
 // ---- access: the sales executive has no fin.journal_entry.view

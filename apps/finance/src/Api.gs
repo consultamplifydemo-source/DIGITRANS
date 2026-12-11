@@ -87,7 +87,7 @@ var TILES = [
   { a: 'credit_notes', any: ['sales.credit_note.view'], g: 'sales', page: 'creditNotes' },
   { a: 'bounces', p: 'fin.receipt.bounce', g: 'accounts', page: 'bounces' },
   { a: 'queue', any: ['fin.payment.create'], g: 'accounts', page: 'queue', setting: ['purchase.payment_mode', 'queue'] },
-  { a: 'registers', any: ['fin.journal_entry.view', 'fin.voucher.view', 'fin.receipt.view', 'fin.payment.view', 'sales.invoice.view', 'fin.gst_return.view', 'wf.audit_log.view', 'fin.tds_challan.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'fin.refund_voucher.view', 'mdm.group_entity.edit'], g: 'reports', page: 'registers' },   // Task 7: shown as Reports (app.reports); the rights of the registers it lists
+  { a: 'registers', any: ['fin.journal_entry.view', 'fin.voucher.view', 'fin.receipt.view', 'fin.payment.view', 'sales.invoice.view', 'fin.gst_return.view', 'wf.audit_log.view', 'fin.tds_challan.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'fin.refund_voucher.view', 'mdm.group_entity.edit', 'mdm.asset.view', 'fin.budget.view', 'fin.bank_recon.view'], test: function (u) { return REGISTERS_.some(function (r) { return dtRegAllowed_(r, u); }); }, g: 'reports', page: 'registers' },   // Task 7: shown as Reports (app.reports); the rights of the registers it lists
   { a: 'party', any: ['mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.edit', 'mdm.party.verify', 'mdm.customer.credit.edit', 'mdm.party.contacts'], g: 'masters', page: 'parties' },
   { a: 'item', p: 'mdm.item.view', g: 'masters', page: 'items' },
   { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || dtDxDecider_(u); }, g: 'top', page: 'approvals' },

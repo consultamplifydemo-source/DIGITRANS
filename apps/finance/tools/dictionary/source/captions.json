@@ -24,5 +24,11 @@
  {"key": "app.not_checked", "en": "Not checked", "hi": "जाँचा नहीं गया", "ml": "പരിശോധിച്ചിട്ടില്ല"},
  {"key": "app.itc_part", "en": "Partly blocked", "hi": "आंशिक रूप से रोका गया", "ml": "ഭാഗികമായി തടഞ്ഞത്"},
  {"key": "app.cash_bank", "en": "Cash or bank account", "hi": "नकद या बैंक खाता", "ml": "പണം അല്ലെങ്കിൽ ബാങ്ക് അക്കൗണ്ട്"},
- {"key": "app.awaiting_approval", "en": "Awaiting approval", "hi": "मंज़ूरी की प्रतीक्षा में", "ml": "അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു"}
+ {"key": "app.awaiting_approval", "en": "Awaiting approval", "hi": "मंज़ूरी की प्रतीक्षा में", "ml": "അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു"},
+ {"key": "app.receivable", "en": "To receive", "hi": "लेना है", "ml": "കിട്ടാനുള്ളത്"},
+ {"key": "app.payable", "en": "To pay", "hi": "देना है", "ml": "കൊടുക്കാനുള്ളത്"},
+ {"key": "app.side", "en": "To receive or to pay", "hi": "लेना या देना", "ml": "കിട്ടാനുള്ളതോ കൊടുക്കാനുള്ളതോ"},
+ {"key": "app.income", "en": "Income", "hi": "आय", "ml": "വരുമാനം"},
+ {"key": "app.expense", "en": "Expenses", "hi": "खर्च", "ml": "ചെലവുകൾ"},
+ {"key": "app.capital", "en": "Fixed assets", "hi": "स्थायी संपत्तियाँ", "ml": "സ്ഥിര ആസ്തികൾ"}
 ]

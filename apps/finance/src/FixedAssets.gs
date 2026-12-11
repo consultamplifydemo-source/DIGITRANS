@@ -438,21 +438,41 @@ function apiFaDepCancel_(p, user) {
 /* ---------------------------------------------------------------- the schedule */
 function dtFaYear_(p) { var y = String(p.year || ''); if (!/^\d{4}-\d{2}$/.test(y)) y = dtFaFyName_(dtDay_()); var s = new Date(Number(y.slice(0, 4)), 3, 1); return { name: y, start: s, end: dtFaFyEnd_(s) }; }
 /** fa.schedule {year}: gross, depreciation and net by class, and the register against the ledgers. */
+/**
+ * Task 8: the moves of the fixed asset register, shared by the asset schedule (fa.schedule) and report 15.07: each posted entry of an
+ * asset of the company (onTxn(t, asset, class)) and each depreciation line of a posted run or a posted disposal (onDep(l, asset, class)).
+ */
+function dtFaMoves_(user, onTxn, onDep) {
+  var assets = {}, okRun = {}, okTx = {};
+  dtFaAssets_(user).forEach(function (a) { assets[a.id] = a; });
+  Store.find('fin.depreciation_run', function (r) { return r.status === 'posted'; }).forEach(function (r) { okRun[r.id] = true; });
+  Store.find('fin.asset_txn', function (t) { return t.status === 'posted' && assets[t.asset_id]; }).forEach(function (t) { okTx[t.id] = true; onTxn(t, assets[t.asset_id], dtFaClass_(assets[t.asset_id].asset_class_id)); });
+  Store.find('fin.depreciation_line', function (l) { return assets[l.asset_id] && (okRun[l.depreciation_run_id] || okTx[l.asset_txn_id]); }).forEach(function (l) { onDep(l, assets[l.asset_id], dtFaClass_(assets[l.asset_id].asset_class_id)); });
+  return assets;
+}
+/** Task 8 (report 15.07): each asset's cost, depreciation to date and written-down value as on a date, by the schedule's own rules (dtFaMoves_). */
+function dtFaAsOn_(user, asOn) {
+  var by = {}, at = function (a) { return by[a.id] = by[a.id] || { asset: a, cost: 0, dep: 0 }; };
+  dtFaMoves_(user, function (t, a) {
+    if (dtDay_(t.txn_date) > asOn) return; var x = at(a), amt = dtNum_(t.amount), dep = dtNum_(t.dep_amount);
+    if (t.kind === 'opening') { x.cost = Ledger.r2(x.cost + amt); x.dep = Ledger.r2(x.dep + dep); }
+    if (t.kind === 'capitalise' || t.kind === 'addition') x.cost = Ledger.r2(x.cost + amt);
+    if (t.kind === 'disposal') { x.cost = Ledger.r2(x.cost - amt); x.dep = Ledger.r2(x.dep - dep); }
+  }, function (l, a) { if (dtDay_(l.line_date) <= asOn) { var x = at(a); x.dep = Ledger.r2(x.dep + dtNum_(l.amount)); } });
+  return Object.keys(by).map(function (k) { var x = by[k]; x.wdv = Ledger.r2(x.cost - x.dep); return x; });
+}
 function apiFaSchedule_(p, user) {
-  var Y = dtFaYear_(p), by = {}, assets = {}, okRun = {}, okTx = {}, led = {};
+  var Y = dtFaYear_(p), by = {}, led = {};
   var cls = Store.find('mdm.asset_class', function (c) { return c.company_id === user.companyId; });
   cls.forEach(function (c) { by[c.id] = { name: c.name, open: 0, add: 0, out: 0, close: 0, accOpen: 0, year: 0, accOut: 0, accClose: 0, net: 0 }; });
   var put = function (o, k, n) { o[k] = Ledger.r2(o[k] + n); }, L = function (id, n) { if (id) led[id] = Ledger.r2((led[id] || 0) + n); };
-  dtFaAssets_(user).forEach(function (a) { assets[a.id] = a; });
-  Store.find('fin.depreciation_run', function (r) { return r.status === 'posted'; }).forEach(function (r) { okRun[r.id] = true; });
-  Store.find('fin.asset_txn', function (t) { return t.status === 'posted' && assets[t.asset_id]; }).forEach(function (t) {
-    okTx[t.id] = true; var c = dtFaClass_(assets[t.asset_id].asset_class_id), b = by[c.id], d = dtDay_(t.txn_date), amt = dtNum_(t.amount), dep = dtNum_(t.dep_amount); if (!b) return;
+  dtFaMoves_(user, function (t, a, c) {
+    var b = by[c.id], d = dtDay_(t.txn_date), amt = dtNum_(t.amount), dep = dtNum_(t.dep_amount); if (!b) return;
     if (t.kind === 'opening') { L(c.asset_ledger_id, amt); L(c.accum_ledger_id, -dep); if (d <= Y.end) { put(b, 'open', amt); put(b, 'accOpen', dep); } }
     if (t.kind === 'capitalise' || t.kind === 'addition') { L(c.asset_ledger_id, amt); if (d < Y.start) put(b, 'open', amt); else if (d <= Y.end) put(b, 'add', amt); }
     if (t.kind === 'disposal') { L(c.asset_ledger_id, -amt); L(c.accum_ledger_id, dep); if (d < Y.start) { put(b, 'open', -amt); put(b, 'accOpen', -dep); } else if (d <= Y.end) { put(b, 'out', amt); put(b, 'accOut', dep); } }
-  });
-  Store.find('fin.depreciation_line', function (l) { return assets[l.asset_id] && (okRun[l.depreciation_run_id] || okTx[l.asset_txn_id]); }).forEach(function (l) {
-    var c = dtFaClass_(assets[l.asset_id].asset_class_id), b = by[c.id], d = dtDay_(l.line_date), n = dtNum_(l.amount); if (!b) return;
+  }, function (l, a, c) {
+    var b = by[c.id], d = dtDay_(l.line_date), n = dtNum_(l.amount); if (!b) return;
     L(c.accum_ledger_id, -n); if (d < Y.start) put(b, 'accOpen', n); else if (d <= Y.end) put(b, 'year', n);
   });
   var tot = { name: '', open: 0, add: 0, out: 0, close: 0, accOpen: 0, year: 0, accOut: 0, accClose: 0, net: 0 };

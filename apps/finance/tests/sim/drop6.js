@@ -116,7 +116,7 @@ check('11.01 credit notes with GST for GSTR-1', run('credit_notes').rows.length 
 check('11.02 cheques returned', run('bounced').rows.length === 2 && run('bounced').rows.some(x => x.reason === 'Funds insufficient' && x.charges === 500));
 check('11.03 advances', run('advances').rows[0].tax === 1800 && run('advances').rows[0].taxLeft === 0 && run('advances').rows[0].left === 0);
 const sl = ok(api('registers.list', {}, exec), 'rl').registers.map(x => x.id);
-check('Sales see the sales and receipt registers (Task 7: 15.03 receipts and payments, 15.04 output GST by bill), not the books or purchase ones', sl.join() === 'money,output_gst,credit_notes,bounced,advances', sl);
+check('Sales see the sales and receipt registers (Task 7: 15.03 receipts and payments, 15.04 output GST by bill; Task 8: 15.06 dues by age, their customers\' side, and 15.07 the fixed asset register, mdm.asset.view), not the books or purchase ones', sl.join() === 'money,output_gst,dues_age,assets,credit_notes,bounced,advances', sl);
 // ================= 6. refund vouchers (Finance app: the full system's drop7 section 6, figures as there; that suite is the stores' otherwise)
 { const setS = (key, value) => { const x = ok(api('settings.list', {}, dt), 's').settings.find(y => y.key === key); return ok(api('settings.save', { key, version: x.version, value }, dt), 'set ' + key); };
   const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
