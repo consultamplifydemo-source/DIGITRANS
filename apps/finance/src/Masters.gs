@@ -535,7 +535,8 @@ function dtItemLookups_(user) {
     categories: Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }),
     taxes: dtGstCodes_(user, true),
     hsn: Store.all('mdm.hsn_sac').map(function (h) { return { code: h.code, taxCodeId: h.tax_code_id, verified: h.rate_status === 'verified', description: h.description }; }),
-    locations: [], stockOn: false, expOn: false, warOn: false, serOn: false, qcOn: false,   // finance: no stock canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),
+    locations: [], stockOn: false, expOn: false, warOn: false, serOn: false, qcOn: false,   // finance: no stock
+    canTax: user.can('mdm.item.tax.edit'), canFloor: user.can('mdm.item.floor_price.edit'),   // Task 7: were inside the comment above since Task 3, so the item form never knew who checks tax or keeps the lowest price
     canPrice: user.can('mdm.price_list_item.create') || user.can('mdm.price_list_item.edit'), canEdit: user.can('mdm.item.edit')
   };
 }

@@ -839,7 +839,8 @@ var HELP_TOPICS = [
       ['It says there is already an item with this name', 'A new item whose name matches one already in the list (ignoring capitals, spaces and punctuation) is not saved at once: the app shows the item there so you can use it instead. If it really is a different item, say so and it is added. Two items with the same name are hard to tell apart on bills, so give it a clearer name if you can.', []],
       ['Adding an item like one already there', 'Open the item that is most like the new one and tap Copy as a new item. The form fills with its category, units, HSN code and GST, and prices (when you keep prices). Give it its own name (and barcode) and save: it is a new item, and the one you copied from is not changed. Accounts checks the tax of the new item as usual. The button shows for people who keep the items.', ['itemForm:it.copy']],
       ['Taking the list to Excel', 'Download for Excel (CSV) saves the items, with their GST and rate you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []],
-      ['Raw material, goods for resale or finished goods', 'Pick the Item type on the item: raw material, component, packing, semi-finished, finished goods, goods for resale and more (services have none). Items has an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale).']
+      ['Raw material, goods for resale or finished goods', 'Pick the Item type on the item: raw material, component, packing, semi-finished, finished goods, goods for resale and more (services have none). Items has an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale).'],
+      ['Lowest price without approval', 'A new item asks for it, and so does an item opened by someone who keeps the lowest price (the Super admin and the Sales manager). It is the least price staff may sell the item at on their own, before GST. It cannot be above the rate. A bill made in this app is not held for it: it is kept for when the item is sold where prices are approved.', ['itemForm:app.floor_price']]
     ],
     rel: ['hsn', 'categories'] },
 
@@ -888,16 +889,18 @@ var HELP_TOPICS = [
     rel: ['party', 'item'] },
 
   /* ---------------- people & HR ---------------- */
-  { id: 'registers', g: 'reports', tiles: ['registers'], icon: 'summarize', pages: ['registers', 'register'], t: 'Registers',
-    kw: 'register report print csv excel purchase credit notes tds audit',
-    sum: 'Ready-made lists of documents for checking, filing and audit.',
+  { id: 'registers', g: 'reports', tiles: ['registers'], icon: 'summarize', pages: ['registers', 'register'], t: 'Reports',
+    kw: 'register registers report reports print csv excel day book journal voucher receipts payments cash bank gst gstr-1 gstr-3b output input itc blocked rule 37 gstr-2b tds credit notes audit',
+    sum: 'Ready-made reports for checking, filing and audit, in groups: Books, Tax, Money and dues, and Checks.',
     steps: [
-      ['Pick a register', 'Tap Registers and choose one.'],
-      ['Filter', 'Set From and To dates and, where offered, the party, department or status, then Find.'],
-      ['Print or download', 'Print it, or tap Download and choose Excel or PDF.']
+      ['Pick a report', 'Tap Reports and choose one under its group: Books, Tax, Money and dues or Checks.'],
+      ['Filter', 'Set From and To dates and, where offered, the customer, vendor, cash or bank account, kind or status, then Find.'],
+      ['Print or download', 'Print it, or tap Download and choose Excel, PDF or CSV.']
     ],
     ifs: [
-      ['Excel or PDF', 'Download opens a small menu. Excel saves the rows shown as a spreadsheet: amounts and quantities are numbers and dates are dates, so you can add them up. PDF makes the report on the company letterhead with the same filters and the totals, from the server, so it takes a moment. Both follow the dates and filters you last chose with Find.', []]
+      ['Excel or PDF', 'Download opens a small menu. Excel saves the rows shown as a spreadsheet: amounts are numbers and dates are dates, so you can add them up, and the totals come as the last rows. PDF makes the report on the company letterhead with the same filters and the totals, from the server, so it takes a moment (up to 2,000 rows; Excel has them all). Both follow the dates and filters you last chose with Find. CSV is a plain text file of the same rows and totals, for other programs; Excel opens it too, but it keeps no number or date formats.', []],
+      ['The books: 15.01 to 15.03', 'Under Books: 15.01 Day book lists every journal of the period with its type, the document behind it, the narration and its debits and credits; each journal balances, so the debit and credit totals are the same. 15.02 Voucher register lists vouchers and expense bills with the party, amount, status, who raised and who posted each, with totals by status (drafts, waiting for approval, posted and cancelled are never added together). 15.03 Receipts and payments shows money received and paid by cash or bank account, with the net and a total for each account; TDS a customer kept back is not money received, and transfers between your own accounts are left out. 15.01 and 15.02 show to people who may see journals and vouchers; 15.03 to those who may see receipts or payments.', []],
+      ['GST by bill: 15.04 and 15.05', 'Under Tax, 15.04 Output GST by bill lists each bill, and each credit note that reduces GST (as minus), with its GSTR-1 table: 4A B2B to registered customers, 5 B2C large, 6A exports, 7 the other bills to unregistered customers, 8 nil rated and exempt lines, 9B credit notes; the totals come per table and in all. 15.05 Input GST by bill lists each posted expense bill with the vendor\'s GSTIN and the credit for GSTR-3B: eligible IGST, CGST, SGST and cess, as 4(A)(5) all other or 4(A)(3) reverse charge; blocked credit (lines marked blocked, section 17(5)), shown as Blocked or Partly blocked; what the 180-day rule (rule 37) holds back for a bill still unpaid; and whether GSTR-2B of the bill\'s month matched it (Not checked until GSTR-2B for that month is brought in on GST returns). Check both against the portal before filing.', []]
     ] },
 
   /* ---------------- admin ---------------- */

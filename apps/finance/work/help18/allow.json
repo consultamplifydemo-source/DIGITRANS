@@ -86,6 +86,5 @@
   "parties:action.new": "the shared search bar draws New whenever the screen hands it an action, and this screen always does; the server still refuses a save without the right",
   "items:action.new": "the shared search bar draws New whenever the screen hands it an action, and this screen always does; the server still refuses a save without the right",
   "creditNotes:msg.none": "the audit reads the empty-list text after the New button as its caption (New is I('new'), not a T caption); New itself is creditNotes:action.new in extra.json, explained by the topic",
-  "partyForm:app.price_list": "asked only when the company keeps more than one price list; with one, every customer is on it",
-  "itemForm:app.floor_price": "asked on a new item and for people who keep the lowest price; its hint under the box says what it does"
+  "partyForm:app.price_list": "asked only when the company keeps more than one price list; with one, every customer is on it"
 }

@@ -87,7 +87,7 @@ var TILES = [
   { a: 'credit_notes', any: ['sales.credit_note.view'], g: 'sales', page: 'creditNotes' },
   { a: 'bounces', p: 'fin.receipt.bounce', g: 'accounts', page: 'bounces' },
   { a: 'queue', any: ['fin.payment.create'], g: 'accounts', page: 'queue', setting: ['purchase.payment_mode', 'queue'] },
-  { a: 'registers', any: ['wf.audit_log.view', 'fin.tds_challan.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'fin.refund_voucher.view', 'mdm.group_entity.edit'], g: 'reports', page: 'registers' },
+  { a: 'registers', any: ['fin.journal_entry.view', 'fin.voucher.view', 'fin.receipt.view', 'fin.payment.view', 'sales.invoice.view', 'fin.gst_return.view', 'wf.audit_log.view', 'fin.tds_challan.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'fin.refund_voucher.view', 'mdm.group_entity.edit'], g: 'reports', page: 'registers' },   // Task 7: shown as Reports (app.reports); the rights of the registers it lists
   { a: 'party', any: ['mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.edit', 'mdm.party.verify', 'mdm.customer.credit.edit', 'mdm.party.contacts'], g: 'masters', page: 'parties' },
   { a: 'item', p: 'mdm.item.view', g: 'masters', page: 'items' },
   { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || dtDxDecider_(u); }, g: 'top', page: 'approvals' },
@@ -292,6 +292,8 @@ function uiBundle_(lang) {
   var text = {}, icons = {};
   Store.all('cfg.ui_text').forEach(function (r) { text[r.key] = r[lang] || r.en; });
   Store.all('cfg.ui_action').forEach(function (r) { icons[r.action] = { icon: r.icon, caption: r['caption_' + lang] || r.caption_en, module: r.module }; });
+  // Finance app (Task 7): the registers tile is Reports. Its action caption belongs to module C4 (purchase), which this app leaves out.
+  if (text['app.reports']) icons.registers = { icon: (icons.registers || {}).icon || 'summarize', caption: text['app.reports'], module: '' };
   return { lang: lang, text: text, icons: icons };
 }
 /**
