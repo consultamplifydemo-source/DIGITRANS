@@ -247,7 +247,7 @@ function dtSettingsPromote_(user) {
 function apiDepartments_(p, user) {
   var cats = Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; });
   var users = Store.find('mdm.user', function (u) { return u.status === 'active' && !dtBool_(u.is_protected); }).map(function (u) { return { id: u.id, name: u.display_name }; });
-  return { rules: !dtDeptRulesHidden_(user), categories: cats, users: users, departments: Store.all('mdm.department').sort(function (a, b) { return a.code.localeCompare(b.code); }).map(function (d) {
+  return { rules: false, categories: cats, users: users, departments: Store.all('mdm.department').sort(function (a, b) { return a.code.localeCompare(b.code); }).map(function (d) {
     var allowed = []; try { allowed = d.allowed_category_ids ? JSON.parse(d.allowed_category_ids) : []; } catch (e) { allowed = []; }
     return { code: d.code, version: d.version, name: d.name, head: d.head_user_id || '', approval: d.head_approval || 'above_amount', above: d.head_approval_above === '' ? '' : dtNum_(d.head_approval_above),
       stockItems: dtBool_(d.head_approval_stock_items), categories: allowed, nonCatalogue: d.non_catalogue_allowed === '' || d.non_catalogue_allowed == null ? true : dtBool_(d.non_catalogue_allowed) };
@@ -257,28 +257,20 @@ function apiDepartments_(p, user) {
 function apiDepartmentSave_(p, user) {
   var d = Store.find('mdm.department', function (x) { return x.code === p.code; })[0]; if (!d) throw new DtError('not_found', 'Not found');
   var errs = [];
-  if (['always', 'above_amount', 'never'].indexOf(p.approval) < 0) errs.push({ field: 'approval', message: 'Pick always, above an amount, or never' });
-  if (p.approval === 'above_amount' && p.above !== '' && p.above != null && !(Number(p.above) >= 0)) errs.push({ field: 'above', message: 'Enter an amount' });
   if (p.head && !Store.get('mdm.user', p.head)) errs.push({ field: 'head', message: 'Unknown person' });
-  var cats = (p.categories || []).filter(function (id) { return Store.get('mdm.item_category', id); });
-  var rulesOff = dtDeptRulesHidden_(user);   // Drop 22: the request rules belong to the purchase desk; with it off they keep what they were
-  if (rulesOff) errs = errs.filter(function (e) { return e.field !== 'approval' && e.field !== 'above'; });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   Tx.run('department_rules', user, function (tx) {
-    var ch = { name: String(p.name || d.name).trim() || d.name, head_user_id: p.head || '' };
-    if (!rulesOff) Object.assign(ch, { head_approval: p.approval, head_approval_above: p.approval === 'above_amount' && p.above !== '' && p.above != null ? Number(p.above) : '',
-      head_approval_stock_items: !!p.stockItems, allowed_category_ids: cats.length ? JSON.stringify(cats) : '', non_catalogue_allowed: p.nonCatalogue !== false });
+    var ch = { name: String(p.name || d.name).trim() || d.name, head_user_id: p.head || '' };   // finance: the request rules (head approval, categories) are the Purchase app's; they keep what they were
     tx.update('mdm.department', d.id, ch, p.version);
   });
   return apiDepartments_({}, user);
 }
 
-/** Drop 22: department rules are the rules of requests to buy (purchase.purchase_request). */
-function dtDeptRulesHidden_(user) { return Store.leftOut('purchase.purchase_request'); }   // finance: requests to buy are the Purchase app's
 
 // ---------------------------------------------------------------- approval limits
-/** An approval type whose document (source_table) this app leaves out is not shown. */
-function dtLimitHidden_(user, t) { return !!(t.source_table && Store.leftOut(t.source_table)); }
+/** finance: the approval limits of this app's documents (vouchers and expense bills). */
+var LIMIT_CODES_ = ['voucher'];
+function dtLimitHidden_(user, t) { return LIMIT_CODES_.indexOf(t.code) < 0; }
 function apiLimits_(p, user) {
   var tts = Store.find('mdm.transaction_type', function (t) { return t.kind === 'limit' && !dtLimitHidden_(user, t); });
   var today = dtDay_();

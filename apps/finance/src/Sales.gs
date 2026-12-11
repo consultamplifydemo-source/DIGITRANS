@@ -90,7 +90,7 @@ function dtCreditCheck_(user, o) {
   var term = Store.get('mdm.payment_term', cust.payment_term_id) || { days: 0 };
   var limit = dtNum_(cust.credit_limit);
   // finance: no sales orders here, so nothing unbilled uses up the limit; what is due and this bill do
-  var ex = dtCustExposure_(o.customer_party_id, o.id), open = ex.open, due = ex.due;
+  var ex = dtCustExposure_(o.customer_party_id), open = ex.open, due = ex.due;
   var exposure = Ledger.r2(due + dtNum_(o.total_value));
   // Drop 17.8: a shared credit limit covers all its customers together; the customer's own limit counts too when it has one
   var grp = dtCreditGroupOf_(cust);

@@ -21,7 +21,7 @@ function dtResetOn_() { return dtProps_().getProperty('ALLOW_RESET') === 'yes'; 
 function dtResetMust_(user) { dtCopyDt_(user); if (!dtResetOn_()) throw new DtError('no_access', 'Resetting is off in this system'); }
 function apiResetInfo_(p, user) {
   dtCopyDt_(user); var t = dtResetOn_() ? dtResetTicket_() : null, plan = dtCopyPlan_(), left = t ? plan.filter(function (x) { return !t.files[x.key]; }) : [], n = {};
-  if (dtResetOn_()) ['mdm.party', 'mdm.item', 'mdm.employee', 'mdm.user', 'sales.sales_order', 'sales.invoice', 'purchase.purchase_order', 'fin.journal_entry'].forEach(function (f) { n[f.split('.')[1]] = Store.acrossCompanies(function () { return Store.all(f).length; }); });
+  if (dtResetOn_()) ['mdm.party', 'mdm.item', 'mdm.user', 'sales.invoice', 'fin.voucher', 'fin.journal_entry'].forEach(function (f) { n[f.split('.')[1]] = Store.acrossCompanies(function () { return Store.all(f).length; }); });
   return { on: dtResetOn_(), words: dtResetWords_(), wait: RESET_WAIT_, counts: n, ticket: t ? { level: t.level, mine: t.by === user.id, left: left.map(function (x) { return { key: x.key, name: dtCopyName_(dtClient_(), x.key) }; }), files: plan.length,
     ready: t.done ? new Date(t.done + RESET_WAIT_ * 60000).toISOString() : '', ends: t.done ? new Date(t.done + RESET_LIFE_ * 60000).toISOString() : '' } : null };
 }

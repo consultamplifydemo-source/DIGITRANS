@@ -12,7 +12,7 @@
  * e-mail and to the staff who deal with it; exceptions past their day end.
  */
 var DOC_EXPIRY_ACTIONS = {
-  'parties.expiryAsk': { fn: function (p, u) { return apiDocExceptionAsk_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'sales.sales_order.create', 'sales.quotation.create', 'purchase.purchase_order.create', 'purchase.rfq.create'] },
+  'parties.expiryAsk': { fn: function (p, u) { return apiDocExceptionAsk_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'sales.invoice.direct', 'sales.invoice.create'] },   // finance: the direct bill is the new business stopped here
   'parties.docExpiry': { fn: function (p, u) { return apiDocExpirySet_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.verify'] }
 };
 var DX_LEVELS_ = ['L1', 'L2', 'L3'];
@@ -64,11 +64,6 @@ function dtDocGate_(user, partyId, what, exempt) {
   if (mode === 'warn') { if (typeof DT_NOTES_ !== 'undefined' && DT_NOTES_) DT_NOTES_.push(pt.name + ': expired ' + list + '. Ask the party for the renewed documents.'); return; }
   throw new DtError('invalid', 'invalid', [{ field: 'documents_expired', message: pt.name + ': ' + list + ' expired. New business with them (' + what + ') is stopped until the renewed documents are uploaded.',
     docExpired: { partyId: partyId, name: pt.name, docs: exp, waiting: !!(ex && ex.status === 'waiting') } }]);
-}
-/** Orders made from a running agreement, project or service job carry on. */
-function dtOrderFromAgreement_(o) {
-  var has = function (t) { return Config.has(t) && Store.find(t, function (x) { return x.sales_order_id === o.id; }).length > 0; };
-  return has('sales.contract_bill') || has('ops.milestone') || has('ops.timesheet') || has('ops.service_job');
 }
 
 /** Ask to carry on: {partyId, until, reason}. */
@@ -144,12 +139,12 @@ function dtDocExpiryIn_(d, errs, kind, past) {
   return out;
 }
 
-/** Who deals with the party: Purchase for vendors, Sales for customers, Accounts for both. */
+/** Who deals with the party here: those who pay vendors, those who bill customers, and those who verify parties. */
 function dtDxStaff_(user, pt) {
   var ids = {}, out = [];
   var add = function (perm) { dtUsersWith_(user, perm).forEach(function (u) { if (!ids[u.id]) { ids[u.id] = 1; out.push(u); } }); };
-  if (dtBool_(pt.is_vendor)) add('purchase.purchase_order.create');
-  if (dtBool_(pt.is_customer)) add('sales.sales_order.create');
+  if (dtBool_(pt.is_vendor)) add('fin.payment.create');
+  if (dtBool_(pt.is_customer)) { add('sales.invoice.direct'); add('sales.invoice.create'); }
   add('mdm.party.verify');
   return out;
 }

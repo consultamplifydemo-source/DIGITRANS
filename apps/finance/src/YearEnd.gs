@@ -27,8 +27,8 @@ var PERIOD_ACTIONS = {
   'pe.yearReopen': { p: 'mdm.fiscal_year.close', fn: function (p, u) { return apiPeYearReopen_(p, u); } }
 };
 /** Which area of a month a posting belongs to (Ledger.checkOpen). */
-var PE_AREA_ = { C3: 'sales', X10: 'sales', C4: 'purchase', X1: 'purchase', JOB: 'purchase', C5: 'bank', C8: 'payroll' };
-var PE_AREAS_ = ['all', 'sales', 'purchase', 'payroll', 'bank'];
+var PE_AREA_ = { C3: 'sales', X10: 'sales', C5: 'bank' };   // finance: no purchase or payroll postings here
+var PE_AREAS_ = ['all', 'sales', 'bank'];
 var DT_PE_REC_ = null;   // the recurring voucher a save is made from
 function dtPeErr_(field, message) { return new DtError('invalid', 'invalid', [{ field: field, message: message }]); }
 function dtPeWhy_(p) { var w = String(p.reason || '').trim(); if (!w) throw dtPeErr_('reason', 'Say why'); return w; }

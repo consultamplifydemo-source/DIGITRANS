@@ -84,10 +84,10 @@ var TILES = [
   { a: 'bill', p: 'sales.invoice.view', g: 'sales', page: 'bills' },
   { a: 'collect', p: 'fin.receipt.create', g: 'accounts', page: 'collect' },
   { a: 'pay', p: 'fin.payment.create', g: 'accounts', page: 'pay' },
-  { a: 'credit_notes', any: ['sales.credit_note.view', 'sales.credit_note.receive'], g: 'sales', page: 'creditNotes' },
+  { a: 'credit_notes', any: ['sales.credit_note.view'], g: 'sales', page: 'creditNotes' },
   { a: 'bounces', p: 'fin.receipt.bounce', g: 'accounts', page: 'bounces' },
   { a: 'queue', any: ['fin.payment.create'], g: 'accounts', page: 'queue', setting: ['purchase.payment_mode', 'queue'] },
-  { a: 'registers', any: ['purchase.stock_balance.report', 'purchase.registers.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'mdm.group_entity.edit'], g: 'reports', page: 'registers' },
+  { a: 'registers', any: ['wf.audit_log.view', 'fin.tds_challan.view', 'sales.credit_note.view', 'fin.receipt.bounce', 'fin.refund_voucher.view', 'mdm.group_entity.edit'], g: 'reports', page: 'registers' },
   { a: 'party', any: ['mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.edit', 'mdm.party.verify', 'mdm.customer.credit.edit', 'mdm.party.contacts'], g: 'masters', page: 'parties' },
   { a: 'item', p: 'mdm.item.view', g: 'masters', page: 'items' },
   { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || dtDxDecider_(u); }, g: 'top', page: 'approvals' },
@@ -556,7 +556,7 @@ function apiUserSave_(p, user) {
     } else {
       var ts = dtTempSecrets_(); pin = ts.pin; pw = ts.password;
       var row = tx.insert('mdm.user', Object.assign({ login: String(p.login || '').trim().toLowerCase(), display_name: p.name, user_kind: 'employee', auth_method: p.method || 'pin',
-        employee_id: p.employeeId || '', mfa_enabled: false, ui_language: p.lang || 'en',
+        mfa_enabled: false, ui_language: p.lang || 'en',
         default_branch_id: user.branchId, failed_attempts: 0, is_protected: false, status: 'active' }, ts.fields));
       id = row.id;
     }
