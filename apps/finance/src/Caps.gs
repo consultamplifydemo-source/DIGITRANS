@@ -14,79 +14,71 @@
  */
 var CAPS_NAMES_ = [
   // names of people, places and things
-  'name', 'legal_name', 'trade_name', 'display_name', 'full_name', 'first_name', 'middle_name', 'last_name', 'other_names', 'group_name',
-  'requested_name', 'guest_name', 'buyer_name', 'vendor_name', 'supplier_name', 'contact_person', 'contact_name', 'holder_name',
-  'emergency_name', 'emergency_relation', 'guardian_name', 'relationship', 'transporter_name', 'driver_name', 'driver', 'agency_name',
-  'organisation', 'transporter', 'lender', 'issuer', 'insurer', 'grantor', 'firm', 'authority', 'trainer', 'provider', 'witness', 'received_by',
-  'ok_by', 'got_by', 'deductor', 'bank_name', 'branch_name', 'drawn_on', 'designation', 'role_title', 'kra_title', 'title', 'label',
-  'split_name', 'marketplace', 'channel', 'courier', 'thing', 'item', 'plan', 'uom',
+  'name', 'legal_name', 'trade_name', 'display_name', 'group_name',
+  'supplier_name', 'holder_name',
+  'lender', 'issuer', 'insurer', 'grantor', 'firm', 'authority',
+  'deductor', 'bank_name', 'branch_name', 'drawn_on', 'designation', 'title', 'label',
+  'split_name', 'marketplace',
   // addresses and places
-  'address', 'address_line1', 'address_line2', 'city', 'district', 'region', 'place', 'place_seen', 'from_place', 'to_place', 'ship_to',
-  'venue', 'area', 'location', 'current_location', 'territory', 'season',
+  'address', 'address_line1', 'address_line2', 'city', 'district', 'region', 'place', 'place_seen',
   // what people write
-  'asset_note', 'note', 'notes', 'remark', 'remarks', 'comment', 'comments', 'description', 'details', 'narration', 'line_narration', 'purpose',
-  'subject', 'body', 'text', 'reply', 'question', 'terms', 'parameter', 'method', 'process', 'issue', 'fault', 'came_with',
-  'solution', 'work_done', 'finding', 'findings', 'condition', 'condition_on_return', 'security', 'interest', 'outcome', 'citation',
-  'strengths', 'to_improve', 'skills', 'criteria', 'preferences', 'justification', 'corrective_action', 'storage_note', 'warranty_note',
-  'jd_purpose', 'jd_duties', 'jd_qualification', 'jd_experience', 'jd_skills', 'exit_interview', 'task', 'request_note',
-  'decision_note', 'close_note', 'closing_note', 'closed_note', 'end_note', 'lost_note', 'match_note', 'purchase_note', 'quotes_note',
-  'rate_note', 'scope_note', 'wait_note', 'reject_note', 'adjust_note', 'damage_note', 'company_note', 'auditor_note', 'reason_note',
-  'response_note', 'rejection_note', 'reward_note', 'resolution_note', 'escalation_note', 'vendor_ack_note',
-  'manager_comment', 'second_comment', 'employee_comment', 'self_comment', 'stock_note', 'review_note', 'unblock_reason', 'shop_name', 'repay_reason', 'account_note', 'sent_back_reason',   // Drop 23
+  'note', 'comment', 'description', 'narration', 'line_narration',
+  'subject', 'body', 'question', 'parameter',
+  'security',
+  'jd_purpose', 'jd_duties', 'jd_qualification', 'jd_experience', 'jd_skills',
+  'decision_note', 'closing_note',
+  'rate_note', 'company_note', 'auditor_note',
+  // Drop 23
   // reasons
-  'reason', 'cancel_reason', 'decline_reason', 'reopen_reason', 'status_reason', 'pick_reason', 'hold_reason', 'switch_reason',
-  'suspension_reason', 'returned_reason', 'waiver_reason', 'choice_reason', 'track_reason', 'rate_override_reason', 'award_reason',
-  'reject_reason', 'deviation_reason', 'decision_reason', 'short_reason', 'bounce_reason', 'return_reason', 'unlock_reason',
-  'void_reason', 'out_void_reason', 'waive_reason', 'free_why', 'end_reason', 'undo_reason', 'close_reason', 'cut_reason', 'drop_reason'
+  'reason', 'cancel_reason', 'reopen_reason', 'status_reason', 'switch_reason',
+  'returned_reason', 'waiver_reason',
+  'bounce_reason', 'return_reason', 'unlock_reason',
+  'end_reason', 'undo_reason', 'close_reason',
 ];
 var CAPS_KEEP_ = {
   // made by the system, or compared by the code
-  system: ['tx_id', 'source_table', 'source_id', 'module', 'module_code', 'fiscal_year', 'route', 'history', 'changes', 'before',
-    'letters', 'checks', 'dues', 'flags', 'problem', 'problems', 'last_problem', 'last_text', 'source_label', 'counted_as', 'job', 'job_name',
+  system: ['tx_id', 'source_table', 'source_id', 'module', 'module_code', 'fiscal_year',
+    'last_problem', 'job', 'job_name',
     'position', 'last_result', 'template', 'link', 'watches', 'action', 'icon', 'key', 'en', 'hi', 'ml', 'caption_en', 'caption_hi',
-    'caption_ml', 'topic', 'detail', 'reward_kind', 'rejection_reason', 'schema', 'schema_table', 'spreadsheet_id', 'depends_on', 'next_value', 'value', 'stage', 'from_stage', 'to_stage', 'period',
-    'band', 'final_band', 'measure', 'split', 'split_key', 'segment', 'section', 'request_source', 'source', 'promise_status', 'response_by',
-    'sale_token', 'session_ref', 'tx_ref', 'ref_table', 'pair_key', 'line_key', 'observed', 'criteria_scores',
-    'approval_fields', 'choices', 'pattern', 'sealed', 'reason_kind', 'sex', 'tags', 'allergens', 'keep_away_from', 'common_control', 'colour',
-    'weekly_off', 'days', 'unit', 'purpose_kind'],
+    'caption_ml', 'topic', 'schema', 'schema_table', 'spreadsheet_id', 'depends_on', 'next_value', 'value',
+    'measure', 'split', 'split_key', 'segment', 'section', 'promise_status',
+    'session_ref', 'tx_ref', 'ref_table', 'line_key', 'observed',
+    'approval_fields', 'pattern', 'common_control',
+    'unit'],
   // codes and document numbers people copy from paper, kept exactly
-  codes: ['code', 'doc_no', 'document_no', 'invoice_no', 'vendor_bill_no', 'bill_no', 'challan_no', 'vendor_challan_no', 'vendor_invoice_no',
-    'eway_bill_no', 'ack_no', 'irn', 'signed_qr', 'batch_no', 'lot_no', 'serial_no', 'serial_text', 'identifier', 'instrument_no', 'cheque_no',
-    'reference', 'hsn_sac', 'pin_code', 'barcode', 'other_barcodes', 'vehicle_no', 'reg_no', 'registration_no', 'lr_no', 'awb', 'udyam_no',
-    'cin_llpin', 'uan', 'esic_no', 'bsr_code', 'port_code', 'sb_no', 'folio', 'certificate_no', 'licence_no', 'policy_no', 'tds_lower_cert_no',
-    'tds_section', 'tcs_declaration', 'old_section', 'pay_code', 'gst_uqc', 'dial_code', 'trunk_prefix', 'employee_code', 'role_code',
-    'profile_code', 'reports_to_role_code', 'assignee_role_code', 'department_code', 'template_code', 'reason_code', 'gstr1_arn', 'gstr3b_arn',
-    'gstin', 'vendor_gstin', 'seller_gstin', 'from_gstin', 'to_gstin', 'old_gstin', 'new_gstin', 'pan',
-    'upi_id', 'seal_no', 'sample_code', 'asset_no', 'ref_no', 'source_no', 'customer_po', 'customer_po_no', 'ext_order_no', 'client_ref',
-    'sanction_ref', 'bill_ref', 'paid_ref', 'pay_reference', 'payout_ref', 'quote_ref', 'coa_ref', 'report_ref', 'evidence_ref', 'attachment_ref',
-    'weighbridge_ref', 'vendor_ack_ref', 'receipt_document_ref', 'contract_no', 'claim_no', 'voucher_no', 'refund_no', 'ticket_no', 'so_no',
-    'lead_no', 'quote_no', 'delivery_no', 'delivery_nos', 'pr_no', 'po_no', 'rfq_no', 'grn_no', 'entry_no', 'return_no', 'credit_note_no',
-    'vendor_credit_note_no', 'transfer_no', 'recall_no', 'count_no', 'pick_no', 'adj_no', 'debit_no', 'lc_no', 'credit_no', 'receipt_no',
-    'payment_no', 'freight_no', 'loan_no', 'inv_no', 'wo_no', 'job_no', 'pdc_no', 'rental_no', 'trip_no', 'move_no', 'kot_no', 'booking_no',
-    'appt_no', 'visit_no', 'enrol_no', 'event_no', 'member_no', 'online_no', 'settle_no', 'lease_no', 'donation_no', 'cycle_no',
-    'requisition_no', 'candidate_no', 'boe_no', 'qp_no', 'shop_gstin', 'gate_ref', 'serials'],   // Drop 23: purchase number, shop's GST number, gate reference, serial numbers
+  codes: ['code', 'doc_no', 'document_no', 'invoice_no', 'vendor_bill_no', 'challan_no',
+    'eway_bill_no', 'ack_no', 'irn', 'signed_qr', 'serial_no', 'instrument_no', 'cheque_no',
+    'reference', 'hsn_sac', 'pin_code', 'barcode', 'other_barcodes', 'registration_no', 'udyam_no',
+    'cin_llpin', 'bsr_code', 'port_code', 'sb_no', 'folio', 'certificate_no', 'licence_no', 'policy_no', 'tds_lower_cert_no',
+    'tds_section', 'tcs_declaration', 'old_section', 'pay_code', 'gst_uqc', 'dial_code', 'trunk_prefix', 'role_code',
+    'profile_code', 'reports_to_role_code', 'assignee_role_code', 'gstr1_arn', 'gstr3b_arn',
+    'gstin', 'old_gstin', 'new_gstin', 'pan',
+    'upi_id', 'asset_no', 'ref_no',
+    'sanction_ref', 'bill_ref', 'payout_ref', 'evidence_ref',
+    'voucher_no', 'refund_no',
+    'credit_no', 'receipt_no',
+    'payment_no', 'loan_no', 'inv_no', 'pdc_no',
+    'settle_no', 'donation_no',
+    ],   // Drop 23: purchase number, shop's GST number, gate reference, serial numbers
   // e-mails, phones, logins, links and files
-  contact: ['email', 'personal_email', 'work_email', 'primary_email', 'requested_email', 'sent_to', 'phone', 'primary_phone', 'requested_phone',
-    'emergency_phone', 'buyer_phone', 'shop_phone', 'phone_e164', 'e164', 'login', 'deployment_url', 'documents_folder', 'logo_drive_file', 'drive_file',
-    'file_name', 'file_ref', 'mime_type', 'cv_file_ref', 'cv_file_name', 'photo_file_ref', 'in_photo_ref', 'out_photo_ref', 'letter_file_ref'],
+  contact: ['email', 'primary_email', 'sent_to', 'phone', 'primary_phone',
+    'e164', 'login', 'deployment_url', 'documents_folder', 'logo_drive_file', 'drive_file',
+    'file_name', 'file_ref', 'mime_type', ],
   // secrets and their fingerprints
-  secret: ['portal_token_hash',
-    'token_hash', 'request_token_hash', 'request_device_hash', 'phone_hash', 'account_hash', 'pan_hash', 'file_hash', 'document_hash',
-    'prev_hash', 'row_hash', 'giver_key', 'respondent_key'],
+  secret: [
+    'token_hash', 'account_hash', 'pan_hash', 'file_hash', 'document_hash',
+    'prev_hash', 'row_hash', ],
   // lists of ids, numbers and times kept as text
-  numbers: ['approver_ids', 'assigned_site_ids', 'allowed_category_ids', 'vendor_party_ids', 'party_ids', 'present_ids', 'candidate_ids',
-    'start_time', 'end_time', 'shift_start', 'shift_end', 'requested_in', 'requested_out', 'intended_time', 'due_time', 'visit_time',
-    'time_from', 'lab_sample_qty', 'sample_qty', 'sample_size']
+  numbers: ['allowed_category_ids',
+    ]
 };
 /** A column of one table decided against its name's list: true = capitalised, false = kept as typed. */
 var CAPS_TABLE_ = {
   'cfg.tx_log.name': false,              // the save's name, e.g. booking_request
   'wf.notification.body': false,         // a notice exactly as the app wrote it, in the recipient's language
-  'hr.candidate_message.text': false,    // exactly what was prepared for WhatsApp or e-mail
-  'ops.collection_point.route': true,    // a route name people type (e.g. Aluva east)
-  'ops.collection_round.route': true,
-  'mdm.exchange_rate.source': true,      // e.g. FBIL reference rate
-  'wf.conversation.last_text': true      // the latest message shown on the list, as the message itself (found by pass 4)
+  // exactly what was prepared for WhatsApp or e-mail
+  // a route name people type (e.g. Aluva east)
+        // the latest message shown on the list, as the message itself (found by pass 4)
 };
 /** Tables never touched: the edit log is a sealed record (its rows are hashed into a chain), the others are written by the app itself. */
 var CAPS_NEVER_ = ['wf.audit_log', 'wf.audit_heartbeat', 'cfg.tx_log', 'cfg.job_state', 'wf.notification'];

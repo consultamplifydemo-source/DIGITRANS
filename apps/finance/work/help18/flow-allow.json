@@ -1,0 +1,6 @@
+{
+ "verb:fin.receipt:cancel": "the right is in the dictionary but no screen or action uses it (receipts are reversed through Cheques returned)",
+ "offscreen:modules.switch": "one module at a time for scripts and tests; it calls the same code as modules.apply, which the Modules screen uses",
+ "offscreen:parties.unverified": "the parties waiting to be verified, as a list of their own; the Verify screen takes them from verify.list, which calls the same code",
+ "doc:mdm.vendor": "Finance app: a vendor's status (active or inactive) is picked on the party form; the vendor lifecycle with its steps is in the Purchase & Stores app"
+}

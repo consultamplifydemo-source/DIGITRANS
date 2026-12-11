@@ -1,0 +1,119 @@
+{
+ "about": "Flowcharts the Finance app keeps (tools/apps/helpcut.js): overview, r2r (accounts: from entries to statements), party (parties), approvals, setup, mywork, and the boxes of industry2 whose modules the app holds (marketplace settlements, loan collections, funds and donations). drop: Help on features this app has left out, which the rules cannot see.",
+ "flows": [
+  "overview",
+  "r2r",
+  "party",
+  "approvals",
+  "setup",
+  "mywork",
+  "industry2"
+ ],
+ "ifs": {},
+ "drop": {
+  "steps": {
+   "records": [
+    "Find a document",
+    "Add one",
+    "New version"
+   ],
+   "approve": [
+    "Recommend (General Manager)"
+   ],
+   "period_end": [
+    "Closing stock"
+   ],
+   "categories": [
+    "Details for this category",
+    "Storage conditions to start with"
+   ],
+   "departments": [
+    "Head approval",
+    "What it may ask for"
+   ],
+   "item": [
+    "Storage conditions",
+    "Details for its category",
+    "Stock, quality and lab"
+   ],
+   "job_roles": [
+    "Its designation"
+   ]
+  },
+  "ifs": {
+   "bill": [
+    "A bill without an order"
+   ],
+   "approve": [
+    "A request to cancel a purchase order"
+   ],
+   "pay": [
+    "A group company refunds us, or says our payment came back",
+    "Paying an advance against the order"
+   ],
+   "queue": [
+    "A bill is held"
+   ],
+   "expense_bills": [
+    "The bill is for goods we ordered"
+   ],
+   "send_docs": [
+    "An order confirmation or a proforma?",
+    "A request for quotation"
+   ],
+   "collect": [
+    "A group company paid us"
+   ],
+   "bounces": [
+    "A group company's payment came back"
+   ],
+   "refunds": [
+    "The customer is a group company"
+   ],
+   "notices": [
+    "A notice is blinking"
+   ],
+   "gst_returns": [
+    "Goods sent to a branch with another GSTIN need an e-invoice",
+    "Goods imported: the bill of entry"
+   ],
+   "budgets": [
+    "An amendment that goes over the budget"
+   ],
+   "period_end": [
+    "The year carries no gratuity cost",
+    "Earned leave not yet taken is not in the books"
+   ],
+   "categories": [
+    "A category under another",
+    "A detail is no longer needed"
+   ],
+   "item": [
+    "The critical reorder alert",
+    "Which products use this item",
+    "New batch"
+   ],
+   "imports": [
+    "Which vendor supplies which item",
+    "Opening stock of an item kept by batch",
+    "Purchase orders still open when starting"
+   ],
+   "job_roles": [
+    "We already have a designation with that name"
+   ],
+   "switches": [
+    "What each product shows",
+    "Why you cannot change the parts",
+    "Records of a part that is switched off"
+   ]
+  },
+  "howto": [],
+  "terms": [
+   "sales_order",
+   "reorder_level",
+   "safety_stock",
+   "exchange_rate"
+  ],
+  "nodes": {}
+ }
+}

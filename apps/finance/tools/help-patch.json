@@ -1,0 +1,1733 @@
+[
+ {
+  "about": "The Finance app's own Help edits, applied by tools/apps/helpcut.js after its cuts and the drop lists of help-keep.json (see helpcut's header). Each entry: the file, the text as the cuts leave it (find), the text here (replace), and why."
+ },
+ {
+  "why": "The bill topic's flowchart is not in this app; it points to r2r",
+  "file": "HelpData.gs",
+  "find": "t: 'Bills (tax invoices)', flow: 'o2c',",
+  "replace": "t: 'Bills (tax invoices)', flow: 'r2r',"
+ },
+ {
+  "why": "The collect topic's flowchart is not in this app; it points to r2r",
+  "file": "HelpData.gs",
+  "find": "t: 'Collect payments', flow: 'o2c',",
+  "replace": "t: 'Collect payments', flow: 'r2r',"
+ },
+ {
+  "why": "The bounces topic's flowchart is not in this app; it points to r2r",
+  "file": "HelpData.gs",
+  "find": "t: 'Cheques returned', flow: 'o2c',",
+  "replace": "t: 'Cheques returned', flow: 'r2r',"
+ },
+ {
+  "why": "The refunds topic's flowchart is not in this app; it points to r2r",
+  "file": "HelpData.gs",
+  "find": "t: 'Refunds of advances', flow: 'o2c',",
+  "replace": "t: 'Refunds of advances', flow: 'r2r',"
+ },
+ {
+  "why": "The pay topic's flowchart is not in this app; it points to r2r",
+  "file": "HelpData.gs",
+  "find": "t: 'Pay vendors', flow: 'p2p',",
+  "replace": "t: 'Pay vendors', flow: 'r2r',"
+ },
+ {
+  "why": "The queue topic's flowchart is not in this app; it points to r2r",
+  "file": "HelpData.gs",
+  "find": "t: 'Payment queue', flow: 'p2p',",
+  "replace": "t: 'Payment queue', flow: 'r2r',"
+ },
+ {
+  "why": "The item topic's flowchart is not in this app; it points to setup",
+  "file": "HelpData.gs",
+  "find": "t: 'Items', flow: 'stock',",
+  "replace": "t: 'Items', flow: 'setup',"
+ },
+ {
+  "why": "The hsn topic's flowchart is not in this app; it points to setup",
+  "file": "HelpData.gs",
+  "find": "t: 'GST rates', flow: 'stock',",
+  "replace": "t: 'GST rates', flow: 'setup',"
+ },
+ {
+  "why": "Finance app: every bill is made directly (New bill without an order); there are no orders or deliveries to bill",
+  "file": "HelpData.gs",
+  "find": "sum: 'Make the tax invoice for goods delivered. GST is worked out by the place of supply.'",
+  "replace": "sum: 'Make the tax invoice for goods or services sold. GST is worked out by the place of supply.'"
+ },
+ {
+  "why": "Finance app: every bill is made directly (New bill without an order); there are no orders or deliveries to bill",
+  "file": "HelpHi.gs",
+  "find": "'भेजे गए माल का टैक्स इनवॉइस बनाएँ। GST आपूर्ति की जगह के हिसाब से निकलता है।'",
+  "replace": "'बेचे गए माल या सेवा का टैक्स इनवॉइस बनाएँ। GST आपूर्ति की जगह के हिसाब से निकलता है।'"
+ },
+ {
+  "why": "Finance app: every bill is made directly (New bill without an order); there are no orders or deliveries to bill",
+  "file": "HelpMl.gs",
+  "find": "'അയച്ച സാധനത്തിന് ടാക്സ് ഇൻവോയ്സ് ഉണ്ടാക്കുക. GST വിതരണ സ്ഥലം അനുസരിച്ച് കണക്കാക്കും.'",
+  "replace": "'വിറ്റ സാധനത്തിനോ സേവനത്തിനോ ടാക്സ് ഇൻവോയ്സ് ഉണ്ടാക്കുക. GST വിതരണ സ്ഥലം അനുസരിച്ച് കണക്കാക്കും.'"
+ },
+ {
+  "why": "Finance app: every bill is made directly (New bill without an order); there are no orders or deliveries to bill",
+  "file": "HelpData.gs",
+  "find": "'Tap Bill. Deliveries not yet billed are listed.'",
+  "replace": "'Tap Bill, then New bill without an order. Pick the customer and the date.'"
+ },
+ {
+  "why": "Finance app: every bill is made directly (New bill without an order); there are no orders or deliveries to bill",
+  "file": "HelpHi.gs",
+  "find": "'बिल पर टैप करें। जिन डिलीवरी का बिल नहीं बना, वे दिखती हैं।'",
+  "replace": "'बिल पर टैप करें, फिर बिना ऑर्डर नया बिल। ग्राहक और तारीख़ चुनें।'"
+ },
+ {
+  "why": "Finance app: every bill is made directly (New bill without an order); there are no orders or deliveries to bill",
+  "file": "HelpMl.gs",
+  "find": "'ബിൽ തൊടുക. ഇനിയും ബില്ലാക്കാത്ത ഡെലിവറികൾ കാണാം.'",
+  "replace": "'ബിൽ തൊടുക, പിന്നെ ഓർഡർ ഇല്ലാതെ പുതിയ ബിൽ. ഉപഭോക്താവിനെയും തീയതിയും തിരഞ്ഞെടുക്കുക.'"
+ },
+ {
+  "why": "Finance app: every bill is made directly (New bill without an order); there are no orders or deliveries to bill",
+  "file": "HelpData.gs",
+  "find": "'Tap a delivery and confirm Make the bill now? The bill gets its number and its GST (CGST and SGST within the state, IGST outside it), rounded to the rupee.'",
+  "replace": "'Add the items with their quantity and price (or a discount, or the agreed amount), tap Make the bill and confirm. The customer\\'s credit limit and the MRP are checked first. The bill gets its number and its GST (CGST and SGST within the state, IGST outside it), rounded to the rupee; it is posted and in GSTR-1.'"
+ },
+ {
+  "why": "Finance app: every bill is made directly (New bill without an order); there are no orders or deliveries to bill",
+  "file": "HelpHi.gs",
+  "find": "'किसी डिलीवरी पर टैप करें और बिल अभी बनाने की पुष्टि करें। बिल को उसका नंबर और GST मिलता है (राज्य के अंदर CGST और SGST, बाहर IGST), रुपये तक पूरा किया हुआ।'",
+  "replace": "'आइटम उनकी मात्रा और दाम (या छूट, या तय रकम) के साथ जोड़ें, बिल बनाएँ पर टैप करें और पुष्टि करें। पहले ग्राहक की उधार सीमा और MRP जाँचे जाते हैं। बिल को उसका नंबर और GST मिलता है (राज्य के अंदर CGST और SGST, बाहर IGST), रुपये तक पूरा किया हुआ; यह पोस्ट होता है और GSTR-1 में आता है।'"
+ },
+ {
+  "why": "Finance app: every bill is made directly (New bill without an order); there are no orders or deliveries to bill",
+  "file": "HelpMl.gs",
+  "find": "'ഒരു ഡെലിവറി തൊട്ട്, ഇപ്പോൾ ബിൽ ഉണ്ടാക്കണോ എന്നത് ഉറപ്പിക്കുക. ബില്ലിന് അതിന്റെ നമ്പറും GST-യും (സംസ്ഥാനത്തിനുള്ളിൽ CGST, SGST; പുറത്ത് IGST) കിട്ടും, രൂപയിലേക്ക് റൗണ്ട് ചെയ്ത്.'",
+  "replace": "'ഇനങ്ങൾ അളവും വിലയും (അല്ലെങ്കിൽ ഇളവ്, അല്ലെങ്കിൽ ഉറപ്പിച്ച തുക) സഹിതം ചേർത്ത്, ബിൽ ഉണ്ടാക്കുക തൊട്ട് ഉറപ്പിക്കുക. ആദ്യം ഉപഭോക്താവിന്റെ ക്രെഡിറ്റ് പരിധിയും MRP-യും പരിശോധിക്കും. ബില്ലിന് അതിന്റെ നമ്പറും GST-യും (സംസ്ഥാനത്തിനുള്ളിൽ CGST, SGST; പുറത്ത് IGST) കിട്ടും, രൂപയിലേക്ക് റൗണ്ട് ചെയ്ത്; അത് പോസ്റ്റ് ചെയ്ത് GSTR-1-ൽ വരും.'"
+ },
+ {
+  "why": "Finance app: bills are in rupees only",
+  "file": "HelpData.gs",
+  "find": "it goes once the bill is paid, and bills in another currency have none.",
+  "replace": "it goes once the bill is paid."
+ },
+ {
+  "why": "Finance app: bills are in rupees only",
+  "file": "HelpHi.gs",
+  "find": "बिल चुकने पर हट जाता है, और दूसरी मुद्रा के बिलों पर नहीं होता।",
+  "replace": "बिल चुकने पर हट जाता है।"
+ },
+ {
+  "why": "Finance app: bills are in rupees only",
+  "file": "HelpMl.gs",
+  "find": "ബിൽ അടച്ചാൽ പോകും, മറ്റ് കറൻസിയിലുള്ള ബില്ലുകളിൽ ഇല്ല.",
+  "replace": "ബിൽ അടച്ചാൽ പോകും."
+ },
+ {
+  "why": "Finance app: bills are in rupees only",
+  "file": "HelpData.gs",
+  "find": " Check it and send it from WhatsApp. Bills in another currency do not show it.'",
+  "replace": " Check it and send it from WhatsApp.'"
+ },
+ {
+  "why": "Finance app: bills are in rupees only",
+  "file": "HelpHi.gs",
+  "find": " जाँचें और WhatsApp से भेजें। दूसरी मुद्रा के बिलों पर यह नहीं दिखता।'",
+  "replace": " जाँचें और WhatsApp से भेजें।'"
+ },
+ {
+  "why": "Finance app: bills are in rupees only",
+  "file": "HelpMl.gs",
+  "find": " പരിശോധിച്ച് WhatsApp-ൽ നിന്ന് അയയ്ക്കുക. മറ്റ് കറൻസിയിലുള്ള ബില്ലുകളിൽ ഇത് കാണില്ല.'",
+  "replace": " പരിശോധിച്ച് WhatsApp-ൽ നിന്ന് അയയ്ക്കുക.'"
+ },
+ {
+  "why": "Finance app: bills are not made for goods sent",
+  "file": "HelpData.gs",
+  "find": "q: 'How do I make a bill for goods sent?'",
+  "replace": "q: 'How do I make a bill?'"
+ },
+ {
+  "why": "Finance app: bills are not made for goods sent",
+  "file": "HelpHi.gs",
+  "find": "q: 'भेजे गए माल का बिल कैसे बनाऊँ?'",
+  "replace": "q: 'बिल कैसे बनाऊँ?'"
+ },
+ {
+  "why": "Finance app: bills are not made for goods sent",
+  "file": "HelpMl.gs",
+  "find": "q: 'അയച്ച സാധനങ്ങൾക്ക് ബിൽ എങ്ങനെ ഉണ്ടാക്കാം?'",
+  "replace": "q: 'ബിൽ എങ്ങനെ ഉണ്ടാക്കാം?'"
+ },
+ {
+  "why": "Finance app: a credit note takes no goods into stock (no store count)",
+  "file": "HelpData.gs",
+  "find": "['Store counts the goods in', 'Returned goods are counted in by the store when they arrive, and held in quarantine until someone decides what to do with them.']",
+  "replace": "['Goods sent back', 'The note reduces what the customer owes and, when ticked, the GST. No goods are taken into stock here.']"
+ },
+ {
+  "why": "Finance app: a credit note takes no goods into stock (no store count)",
+  "file": "HelpHi.gs",
+  "find": "['स्टोर माल गिनकर लेता है', 'लौटा माल आने पर स्टोर गिनकर लेता है, और फ़ैसला होने तक क्वारंटीन में रखा जाता है।']",
+  "replace": "['लौटाया माल', 'नोट ग्राहक का बकाया और, टिक होने पर, GST घटाता है। यहाँ कोई माल स्टॉक में नहीं लिया जाता।']"
+ },
+ {
+  "why": "Finance app: a credit note takes no goods into stock (no store count)",
+  "file": "HelpMl.gs",
+  "find": "['സ്റ്റോർ സാധനം എണ്ണിയെടുക്കുന്നു', 'തിരിച്ചുവരുന്ന സാധനം എത്തുമ്പോൾ സ്റ്റോർ എണ്ണിയെടുക്കും; എന്തുചെയ്യണമെന്ന് ആരെങ്കിലും തീരുമാനിക്കുന്നത് വരെ ക്വാറന്റൈനിൽ സൂക്ഷിക്കും.']",
+  "replace": "['തിരിച്ചയച്ച സാധനം', 'നോട്ട് ഉപഭോക്താവ് തരാനുള്ളതും, ടിക്ക് ചെയ്താൽ GST-യും കുറയ്ക്കും. ഇവിടെ സാധനം സ്റ്റോക്കിൽ എടുക്കില്ല.']"
+ },
+ {
+  "why": "Finance app: a credit note takes no goods into stock (no store count)",
+  "file": "HelpData.gs",
+  "find": "'New shows to people who take orders, make bills or collect payments. Post shows on a draft to someone other than the person who raised it, once returned goods are counted in, for people allowed to post credit notes (usually Accounts). Ask your manager.'",
+  "replace": "'New shows to people who make bills or collect payments. Post shows on a draft to someone other than the person who raised it, for people allowed to post credit notes (usually Accounts). Cancel shows on a draft to people who change or post credit notes; a posted note is reversed by a journal, not cancelled. Ask your manager.'"
+ },
+ {
+  "why": "Finance app: a credit note takes no goods into stock (no store count)",
+  "file": "HelpHi.gs",
+  "find": "'नया उन्हें दिखता है जो ऑर्डर लेते, बिल बनाते या भुगतान वसूलते हैं। पोस्ट करें ड्राफ़्ट पर, लौटा माल गिने जाने के बाद, बनाने वाले के अलावा किसी और को दिखता है जिसे क्रेडिट नोट पोस्ट करने की अनुमति हो (आमतौर पर लेखा विभाग)। अपने मैनेजर से पूछें।'",
+  "replace": "'नया उन्हें दिखता है जो बिल बनाते या भुगतान वसूलते हैं। पोस्ट करें ड्राफ़्ट पर बनाने वाले के अलावा किसी और को दिखता है जिसे क्रेडिट नोट पोस्ट करने की अनुमति हो (आमतौर पर लेखा विभाग)। रद्द करें ड्राफ़्ट पर उन्हें दिखता है जो क्रेडिट नोट बदलते या पोस्ट करते हैं; पोस्ट हुआ नोट जर्नल से उलटा जाता है, रद्द नहीं होता। अपने मैनेजर से पूछें।'"
+ },
+ {
+  "why": "Finance app: a credit note takes no goods into stock (no store count)",
+  "file": "HelpMl.gs",
+  "find": "'ഓർഡർ എടുക്കുന്നവർക്കും ബില്ലുണ്ടാക്കുന്നവർക്കും പണം പിരിക്കുന്നവർക്കും പുതിയത് കാണും. തിരിച്ചുവന്ന സാധനങ്ങൾ എണ്ണിക്കഴിഞ്ഞാൽ, ഡ്രാഫ്റ്റിൽ, ഉണ്ടാക്കിയ ആളല്ലാത്ത, ക്രെഡിറ്റ് നോട്ട് പോസ്റ്റ് ചെയ്യാൻ അനുമതിയുള്ള ഒരാൾക്ക് (സാധാരണ അക്കൗണ്ട്സ്) പോസ്റ്റ് ചെയ്യുക കാണും. മാനേജരോട് ചോദിക്കുക.'",
+  "replace": "'ബില്ലുണ്ടാക്കുന്നവർക്കും പണം പിരിക്കുന്നവർക്കും പുതിയത് കാണും. ഡ്രാഫ്റ്റിൽ, ഉണ്ടാക്കിയ ആളല്ലാത്ത, ക്രെഡിറ്റ് നോട്ട് പോസ്റ്റ് ചെയ്യാൻ അനുമതിയുള്ള ഒരാൾക്ക് (സാധാരണ അക്കൗണ്ട്സ്) പോസ്റ്റ് ചെയ്യുക കാണും. ക്രെഡിറ്റ് നോട്ട് മാറ്റുന്നവർക്കും പോസ്റ്റ് ചെയ്യുന്നവർക്കും ഡ്രാഫ്റ്റിൽ റദ്ദാക്കുക കാണും; പോസ്റ്റ് ചെയ്ത നോട്ട് ജേണൽ വഴി തിരിച്ചെടുക്കും, റദ്ദാക്കില്ല. മാനേജരോട് ചോദിക്കുക.'"
+ },
+ {
+  "why": "Finance app: a credit note takes no goods into stock (no store count)",
+  "file": "HelpData.gs",
+  "find": "['*right', 'creditNotes:action.new', 'creditView:action.post']]",
+  "replace": "['*right', 'creditNotes:action.new', 'creditView:action.post', 'creditView:action.cancel']]"
+ },
+ {
+  "why": "Finance app: only vouchers and expense bills above a limit and party document decisions come to Approvals",
+  "file": "HelpData.gs",
+  "find": "'Discounts above a limit, prices below the floor, credit releases, requests and purchase orders above an amount, order amendments, requests to cancel a sent purchase order, emergency purchases recorded afterwards, stock count corrections, scrap, document waivers for parties, and new positions.'",
+  "replace": "'Vouchers and expense bills above the poster\\'s limit, document waivers for parties, and carrying on with a party whose document has expired. Spending over a budget is decided under Budgets › Over budget.'"
+ },
+ {
+  "why": "Finance app: only vouchers and expense bills above a limit and party document decisions come to Approvals",
+  "file": "HelpHi.gs",
+  "find": "'सीमा से ज़्यादा छूट, न्यूनतम से कम दाम, उधार रोक हटाना, एक रकम से ऊपर की माँगें और खरीद ऑर्डर, ऑर्डर में बदलाव, बाद में दर्ज आपात खरीद, स्टॉक गिनती के सुधार, कबाड़, पार्टी के दस्तावेज़ों की छूट, और नए पद।'",
+  "replace": "'पोस्ट करने वाले की सीमा से ऊपर के वाउचर और खर्च बिल, पार्टी के दस्तावेज़ों की छूट, और जिस पार्टी का दस्तावेज़ समाप्त हो गया उसके साथ काम जारी रखना। बजट से ऊपर का खर्च बजट › बजट से ऊपर में तय होता है।'"
+ },
+ {
+  "why": "Finance app: only vouchers and expense bills above a limit and party document decisions come to Approvals",
+  "file": "HelpMl.gs",
+  "find": "'പരിധിക്ക് മുകളിലുള്ള ഇളവുകൾ, കുറഞ്ഞ വിലയിലും താഴെയുള്ള വിലകൾ, കടത്തടസ്സം നീക്കൽ, ഒരു തുകയ്ക്ക് മുകളിലുള്ള ആവശ്യങ്ങളും വാങ്ങൽ ഓർഡറുകളും, ഓർഡർ ഭേദഗതികൾ, പിന്നീട് രേഖപ്പെടുത്തിയ അടിയന്തര വാങ്ങലുകൾ, സ്റ്റോക്ക് എണ്ണൽ തിരുത്തലുകൾ, ആക്രി, പാർട്ടികളുടെ രേഖാ ഇളവുകൾ, പുതിയ തസ്തികകൾ.'",
+  "replace": "'പോസ്റ്റ് ചെയ്യുന്നയാളുടെ പരിധിക്ക് മുകളിലുള്ള വൗച്ചറുകളും ചെലവ് ബില്ലുകളും, പാർട്ടികളുടെ രേഖാ ഇളവുകൾ, രേഖയുടെ കാലാവധി കഴിഞ്ഞ പാർട്ടിയുമായി തുടരൽ. ബജറ്റ് കവിയുന്ന ചെലവ് ബജറ്റുകൾ › ബജറ്റിന് മുകളിൽ എന്നതിൽ തീരുമാനിക്കും.'"
+ },
+ {
+  "why": "Finance app: no lab samples hold bills here",
+  "file": "HelpData.gs",
+  "find": " The tick boxes show to Accounts, not on bills held for the lab.'",
+  "replace": " The tick boxes show to Accounts.'"
+ },
+ {
+  "why": "Finance app: no lab samples hold bills here",
+  "file": "HelpHi.gs",
+  "find": " चुनने के बॉक्स लेखा विभाग को दिखते हैं, लैब के लिए रुके बिलों पर नहीं।'",
+  "replace": " चुनने के बॉक्स लेखा विभाग को दिखते हैं।'"
+ },
+ {
+  "why": "Finance app: no lab samples hold bills here",
+  "file": "HelpMl.gs",
+  "find": " തിരഞ്ഞെടുക്കാനുള്ള ബോക്സുകൾ അക്കൗണ്ട്സിന് കാണും, ലാബിനായി തടഞ്ഞ ബില്ലുകളിൽ കാണില്ല.'",
+  "replace": " തിരഞ്ഞെടുക്കാനുള്ള ബോക്സുകൾ അക്കൗണ്ട്സിന് കാണും.'"
+ },
+ {
+  "why": "Finance app: there are no purchase orders; every vendor bill is an expense bill",
+  "file": "HelpData.gs",
+  "find": "sum: 'A vendor\\'s bill with no purchase order: rent, power, fees, repairs and the like.'",
+  "replace": "sum: 'A vendor\\'s bill: rent, power, fees, repairs, things bought and the like.'"
+ },
+ {
+  "why": "Finance app: there are no purchase orders; every vendor bill is an expense bill",
+  "file": "HelpHi.gs",
+  "find": "'बिना खरीद ऑर्डर के विक्रेता का बिल: किराया, बिजली, फ़ीस, मरम्मत और ऐसे ही।'",
+  "replace": "'विक्रेता का बिल: किराया, बिजली, फ़ीस, मरम्मत, खरीदी चीज़ें और ऐसे ही।'"
+ },
+ {
+  "why": "Finance app: there are no purchase orders; every vendor bill is an expense bill",
+  "file": "HelpMl.gs",
+  "find": "'വാങ്ങൽ ഓർഡറില്ലാത്ത വെണ്ടറുടെ ബിൽ: വാടക, വൈദ്യുതി, ഫീസ്, അറ്റകുറ്റപ്പണി തുടങ്ങിയവ.'",
+  "replace": "'വെണ്ടറുടെ ബിൽ: വാടക, വൈദ്യുതി, ഫീസ്, അറ്റകുറ്റപ്പണി, വാങ്ങിയ സാധനങ്ങൾ തുടങ്ങിയവ.'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpData.gs",
+  "find": "sum: 'Every document for a customer, vendor or job worker as a PDF on the company letterhead: download it, share it, or e-mail it from DigiTrans.'",
+  "replace": "sum: 'Bills, notes, receipts and statements for a customer or vendor as a PDF on the company letterhead: download it, share it, or e-mail it from DigiTrans.'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpHi.gs",
+  "find": "'ग्राहक, विक्रेता या जॉब वर्कर के लिए हर दस्तावेज़ कंपनी के लेटरहेड पर PDF में: डाउनलोड करें, साझा करें, या DigiTrans से ई-मेल करें।'",
+  "replace": "'ग्राहक या विक्रेता के लिए बिल, नोट, रसीद और विवरण कंपनी के लेटरहेड पर PDF में: डाउनलोड करें, साझा करें, या DigiTrans से ई-मेल करें।'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpMl.gs",
+  "find": "'ഉപഭോക്താവിനോ വെണ്ടർക്കോ ജോബ് വർക്കർക്കോ ഉള്ള ഓരോ രേഖയും കമ്പനി ലെറ്റർഹെഡിൽ PDF ആയി: ഡൗൺലോഡ് ചെയ്യുക, പങ്കിടുക, അല്ലെങ്കിൽ DigiTrans-ൽ നിന്ന് ഇ-മെയിൽ ചെയ്യുക.'",
+  "replace": "'ഉപഭോക്താവിനോ വെണ്ടർക്കോ ഉള്ള ബില്ലുകൾ, നോട്ടുകൾ, രസീതുകൾ, സ്റ്റേറ്റ്മെന്റുകൾ എന്നിവ കമ്പനി ലെറ്റർഹെഡിൽ PDF ആയി: ഡൗൺലോഡ് ചെയ്യുക, പങ്കിടുക, അല്ലെങ്കിൽ DigiTrans-ൽ നിന്ന് ഇ-മെയിൽ ചെയ്യുക.'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpData.gs",
+  "find": "'On a bill, order, purchase order, note, challan or receipt, tap PDF and send. Or open Send documents and pick it from the list.'",
+  "replace": "'On a bill, credit note, receipt, refund voucher, statement or payment, tap PDF and send. Or open Send documents and pick it from the list.'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpHi.gs",
+  "find": "'बिल, ऑर्डर, खरीद आदेश, नोट, चालान या रसीद पर PDF और भेजें टैप करें। या दस्तावेज़ भेजें खोलकर सूची से चुनें।'",
+  "replace": "'बिल, क्रेडिट नोट, रसीद, रिफ़ंड वाउचर, विवरण या भुगतान पर PDF और भेजें टैप करें। या दस्तावेज़ भेजें खोलकर सूची से चुनें।'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpMl.gs",
+  "find": "'ബിൽ, ഓർഡർ, പർച്ചേസ് ഓർഡർ, നോട്ട്, ചലാൻ അല്ലെങ്കിൽ രസീതിൽ PDF, അയയ്ക്കൽ ടാപ്പ് ചെയ്യുക. അല്ലെങ്കിൽ രേഖകൾ അയയ്ക്കുക തുറന്ന് പട്ടികയിൽ നിന്ന് എടുക്കുക.'",
+  "replace": "'ബിൽ, ക്രെഡിറ്റ് നോട്ട്, രസീത്, റീഫണ്ട് വൗച്ചർ, സ്റ്റേറ്റ്മെന്റ് അല്ലെങ്കിൽ പേയ്മെന്റിൽ PDF, അയയ്ക്കൽ ടാപ്പ് ചെയ്യുക. അല്ലെങ്കിൽ രേഖകൾ അയയ്ക്കുക തുറന്ന് പട്ടികയിൽ നിന്ന് എടുക്കുക.'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpData.gs",
+  "find": "'A draft, an order not yet approved or a cancelled document can be downloaded, marked Not final, but not sent.'",
+  "replace": "'A draft or a cancelled document can be downloaded, marked Not final, but not sent.'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpHi.gs",
+  "find": "'ड्राफ्ट, बिना मंज़ूरी का ऑर्डर या रद्द दस्तावेज़ डाउनलोड हो सकता है, पर भेजा नहीं जा सकता।'",
+  "replace": "'ड्राफ्ट या रद्द दस्तावेज़ डाउनलोड हो सकता है, पर भेजा नहीं जा सकता।'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpMl.gs",
+  "find": "'ഡ്രാഫ്റ്റ്, അംഗീകരിക്കാത്ത ഓർഡർ അല്ലെങ്കിൽ റദ്ദാക്കിയ രേഖ ഡൗൺലോഡ് ചെയ്യാം, പക്ഷേ അയയ്ക്കാനാവില്ല.'",
+  "replace": "'ഡ്രാഫ്റ്റ് അല്ലെങ്കിൽ റദ്ദാക്കിയ രേഖ ഡൗൺലോഡ് ചെയ്യാം, പക്ഷേ അയയ്ക്കാനാവില്ല.'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpData.gs",
+  "find": "'A quotation e-mailed here counts as sent, and a purchase order as dispatched.'",
+  "replace": "'Everything sent from here is listed under Sent before, with who sent it.'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpHi.gs",
+  "find": "'यहाँ से ई-मेल किया कोटेशन भेजा गया माना जाता है, और खरीद आदेश रवाना।'",
+  "replace": "'यहाँ से भेजा गया सब कुछ पहले भेजा गया में, भेजने वाले के नाम के साथ, दिखता है।'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpMl.gs",
+  "find": "'ഇവിടെ നിന്ന് ഇ-മെയിൽ ചെയ്ത ക്വട്ടേഷൻ അയച്ചതായും പർച്ചേസ് ഓർഡർ ഡിസ്പാച്ച് ചെയ്തതായും കണക്കാക്കും.'",
+  "replace": "'ഇവിടെ നിന്ന് അയച്ചതെല്ലാം മുമ്പ് അയച്ചത് എന്നതിൽ, അയച്ചയാളുടെ പേരോടെ, കാണാം.'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpData.gs",
+  "find": "q: 'How do I send a bill or order as a PDF?'",
+  "replace": "q: 'How do I send a bill or receipt as a PDF?'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpHi.gs",
+  "find": "q: 'बिल या ऑर्डर PDF के रूप में कैसे भेजूँ?'",
+  "replace": "q: 'बिल या रसीद PDF के रूप में कैसे भेजूँ?'"
+ },
+ {
+  "why": "Finance app: the documents sent here are bills, credit notes, receipts, refund vouchers, statements and payment advices",
+  "file": "HelpMl.gs",
+  "find": "q: 'ബില്ലോ ഓർഡറോ PDF ആയി എങ്ങനെ അയയ്ക്കാം?'",
+  "replace": "q: 'ബില്ലോ രസീതോ PDF ആയി എങ്ങനെ അയയ്ക്കാം?'"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpData.gs",
+  "find": "t: 'Documents and licences', by:",
+  "replace": "t: 'Licences', by:"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpHi.gs",
+  "find": "t: 'दस्तावेज़ और लाइसेंस', kw:",
+  "replace": "t: 'लाइसेंस', kw:"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpMl.gs",
+  "find": "t: 'രേഖകളും ലൈസൻസുകളും', kw:",
+  "replace": "t: 'ലൈസൻസുകൾ', kw:"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpData.gs",
+  "find": "sum: 'The company\\'s documents with their versions, and its licences with their last days.'",
+  "replace": "sum: 'The company\\'s licences and registrations, with their last days and renewal reminders.'"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpHi.gs",
+  "find": "'कंपनी के दस्तावेज़ संस्करणों के साथ, और लाइसेंस उनके आखिरी दिन के साथ।'",
+  "replace": "'कंपनी के लाइसेंस और पंजीकरण, उनके आखिरी दिन और नवीनीकरण की याद के साथ।'"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpMl.gs",
+  "find": "'കമ്പനിയുടെ രേഖകൾ പതിപ്പുകളോടെ, ലൈസൻസുകൾ അവസാന ദിവസത്തോടെ.'",
+  "replace": "'കമ്പനിയുടെ ലൈസൻസുകളും രജിസ്ട്രേഷനുകളും, അവസാന ദിവസവും പുതുക്കൽ ഓർമ്മപ്പെടുത്തലും സഹിതം.'"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpData.gs",
+  "find": "['It is no longer used', 'Tap Put away with the reason. It can be brought back.']",
+  "replace": "['A licence is no longer needed', 'Tap Record something, pick Closed and say why. It leaves the list of licences to renew.']"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpHi.gs",
+  "find": "['अब काम का नहीं', 'कारण के साथ रख दें। वापस लाया जा सकता है।']",
+  "replace": "['लाइसेंस की अब ज़रूरत नहीं', 'कुछ दर्ज करें पर टैप करें, बंद चुनें और कारण बताएँ। यह नवीनीकरण वाली सूची से हट जाता है।']"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpMl.gs",
+  "find": "['ഇനി ഉപയോഗമില്ല', 'കാരണം പറഞ്ഞ് മാറ്റിവയ്ക്കുക. തിരികെ കൊണ്ടുവരാം.']",
+  "replace": "['ലൈസൻസ് ഇനി വേണ്ട', 'എന്തെങ്കിലും രേഖപ്പെടുത്തുക ടാപ്പ് ചെയ്ത്, അടച്ചു തിരഞ്ഞെടുത്ത് കാരണം പറയുക. പുതുക്കാനുള്ള ലൈസൻസുകളുടെ പട്ടികയിൽ നിന്ന് അത് മാറും.']"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpData.gs",
+  "find": "'Add a document, New version, Add a licence and Bring back show only to people who manage the company\\'s documents. Ask your manager.'",
+  "replace": "'Add a licence, Renewed, Record something and Edit show only to people who keep the company\\'s licences. Ask your manager.'"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpHi.gs",
+  "find": "'दस्तावेज़ जोड़ें, नया संस्करण, लाइसेंस जोड़ें और वापस लाएँ केवल उन्हें दिखते हैं जो कंपनी के दस्तावेज़ सँभालते हैं। अपने मैनेजर से पूछें।'",
+  "replace": "'लाइसेंस जोड़ें, नवीनीकृत, कुछ दर्ज करें और बदलें केवल उन्हें दिखते हैं जो कंपनी के लाइसेंस सँभालते हैं। अपने मैनेजर से पूछें।'"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpMl.gs",
+  "find": "'രേഖ ചേർക്കുക, പുതിയ പതിപ്പ്, ലൈസൻസ് ചേർക്കുക, തിരികെ കൊണ്ടുവരിക എന്നിവ കമ്പനിയുടെ രേഖകൾ കൈകാര്യം ചെയ്യുന്നവർക്ക് മാത്രമേ കാണൂ. മാനേജരോട് ചോദിക്കുക.'",
+  "replace": "'ലൈസൻസ് ചേർക്കുക, പുതുക്കി, എന്തെങ്കിലും രേഖപ്പെടുത്തുക, എഡിറ്റ് എന്നിവ കമ്പനിയുടെ ലൈസൻസുകൾ സൂക്ഷിക്കുന്നവർക്ക് മാത്രമേ കാണൂ. മാനേജരോട് ചോദിക്കുക.'"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpData.gs",
+  "find": "'Everyone can add documents. Only the owner, GM and HR change those of others.'",
+  "replace": "'Attach the renewed paper with Renewed, so the licence keeps every version of it.'"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpHi.gs",
+  "find": "'सब दस्तावेज़ जोड़ सकते हैं। दूसरों के केवल मालिक, GM और HR बदलते हैं।'",
+  "replace": "'नवीनीकृत के साथ नया कागज़ जोड़ें, ताकि लाइसेंस पर उसके सारे संस्करण रहें।'"
+ },
+ {
+  "why": "Finance app: Documents and licences keeps only its licences here",
+  "file": "HelpMl.gs",
+  "find": "'എല്ലാവർക്കും രേഖകൾ ചേർക്കാം. മറ്റുള്ളവരുടേത് ഉടമ, GM, HR മാത്രം മാറ്റും.'",
+  "replace": "'പുതുക്കി എന്നതിനൊപ്പം പുതിയ കടലാസ് ചേർക്കുക, ലൈസൻസിൽ അതിന്റെ എല്ലാ പതിപ്പുകളും നിലനിൽക്കാൻ.'"
+ },
+ {
+  "why": "Finance app: settlement lines match our bill by its number (no sales orders here)",
+  "file": "HelpData.gs",
+  "find": "'Each order reference is matched to our bill (its order\\'s PO number or the bill number).",
+  "replace": "'Each order reference is matched to our bill by the bill number."
+ },
+ {
+  "why": "Finance app: settlement lines match our bill by its number (no sales orders here)",
+  "file": "HelpHi.gs",
+  "find": "'हर ऑर्डर संदर्भ हमारे बिल से मिलता है (उसके ऑर्डर का PO नंबर या बिल नंबर)।",
+  "replace": "'हर ऑर्डर संदर्भ बिल नंबर से हमारे बिल से मिलता है।"
+ },
+ {
+  "why": "Finance app: settlement lines match our bill by its number (no sales orders here)",
+  "file": "HelpMl.gs",
+  "find": "'ഓരോ ഓർഡർ റഫറൻസും നമ്മുടെ ബില്ലുമായി ഒത്തുനോക്കും (അതിന്റെ ഓർഡറിന്റെ PO നമ്പർ അല്ലെങ്കിൽ ബിൽ നമ്പർ).",
+  "replace": "'ഓരോ ഓർഡർ റഫറൻസും ബിൽ നമ്പർ വഴി നമ്മുടെ ബില്ലുമായി ഒത്തുനോക്കും."
+ },
+ {
+  "why": "Finance app: settlement lines match our bill by its number (no sales orders here)",
+  "file": "HelpData.gs",
+  "find": "'Put the marketplace\\'s order number in the order\\'s PO number (Online orders does this) so the file matches by itself.'",
+  "replace": "'Make the bill number the reference the marketplace shows for the order, so the file matches by itself.'"
+ },
+ {
+  "why": "Finance app: settlement lines match our bill by its number (no sales orders here)",
+  "file": "HelpHi.gs",
+  "find": "'मार्केटप्लेस का ऑर्डर नंबर ऑर्डर के PO नंबर में रखें (ऑनलाइन ऑर्डर यह करता है) ताकि फ़ाइल अपने आप मिल जाए।'",
+  "replace": "'मार्केटप्लेस ऑर्डर के लिए जो संदर्भ दिखाता है, उसे बिल नंबर रखें, ताकि फ़ाइल अपने आप मिल जाए।'"
+ },
+ {
+  "why": "Finance app: settlement lines match our bill by its number (no sales orders here)",
+  "file": "HelpMl.gs",
+  "find": "'മാർക്കറ്റ്പ്ലേസിന്റെ ഓർഡർ നമ്പർ ഓർഡറിന്റെ PO നമ്പറിൽ വെക്കുക (ഓൺലൈൻ ഓർഡറുകൾ ഇത് ചെയ്യും), ഫയൽ തനിയെ ഒത്തുവരും.'",
+  "replace": "'മാർക്കറ്റ്പ്ലേസ് ഓർഡറിന് കാണിക്കുന്ന റഫറൻസ് ബിൽ നമ്പർ ആക്കുക, ഫയൽ തനിയെ ഒത്തുവരും.'"
+ },
+ {
+  "why": "Finance app: no payroll; salary TDS is not in this app",
+  "file": "HelpData.gs",
+  "find": "'Salary TDS is paid from Payroll and returned under Statutory returns.'",
+  "replace": "'Deposit TDS by the 7th of the next month (30 April for March) to keep clear of interest.'"
+ },
+ {
+  "why": "Finance app: no payroll; salary TDS is not in this app",
+  "file": "HelpHi.gs",
+  "find": "'वेतन का TDS पेरोल से दिया जाता है और वैधानिक रिटर्न में जाता है।'",
+  "replace": "'ब्याज से बचने के लिए TDS अगले महीने की 7 तारीख़ तक (मार्च का 30 अप्रैल तक) जमा करें।'"
+ },
+ {
+  "why": "Finance app: no payroll; salary TDS is not in this app",
+  "file": "HelpMl.gs",
+  "find": "'ശമ്പളത്തിന്റെ TDS പേറോളിൽ നിന്ന് അടയ്ക്കുന്നു, സ്റ്റാറ്റ്യൂട്ടറി റിട്ടേണുകളിൽ ഉൾപ്പെടുന്നു.'",
+  "replace": "'പലിശ ഒഴിവാക്കാൻ TDS അടുത്ത മാസം 7-നകം (മാർച്ചിലേത് ഏപ്രിൽ 30-നകം) അടയ്ക്കുക.'"
+ },
+ {
+  "why": "Finance app: capital goods come on expense bills and vouchers (no goods received); no staff clearance here",
+  "file": "HelpData.gs",
+  "find": "'Capital goods received or billed, and building work in progress, wait here.",
+  "replace": "'Capital goods billed (an expense bill or voucher to the capital goods ledger), and building work in progress, wait here."
+ },
+ {
+  "why": "Finance app: capital goods come on expense bills and vouchers (no goods received); no staff clearance here",
+  "file": "HelpHi.gs",
+  "find": "'मिला या बिल हुआ पूँजीगत सामान और चल रहा निर्माण यहाँ रहता है।",
+  "replace": "'बिल हुआ पूँजीगत सामान (पूँजीगत सामान खाते पर खर्च बिल या वाउचर) और चल रहा निर्माण यहाँ रहता है।"
+ },
+ {
+  "why": "Finance app: capital goods come on expense bills and vouchers (no goods received); no staff clearance here",
+  "file": "HelpMl.gs",
+  "find": "'ലഭിച്ചതോ ബിൽ ചെയ്തതോ ആയ മൂലധന സാധനങ്ങളും പണി നടക്കുന്നവയും ഇവിടെ കാണാം.",
+  "replace": "'ബിൽ ചെയ്ത മൂലധന സാധനങ്ങളും (മൂലധന സാധന ലെഡ്ജറിലേക്കുള്ള ചെലവ് ബില്ലോ വൗച്ചറോ) പണി നടക്കുന്നവയും ഇവിടെ കാണാം."
+ },
+ {
+  "why": "Finance app: capital goods come on expense bills and vouchers (no goods received); no staff clearance here",
+  "file": "HelpData.gs",
+  "find": "'An asset kept by a person shows in their clearance when they leave.'",
+  "replace": "'In an asset check, Scan a tag opens the scanner: Use the camera, Take a photo of the code, or type the tag and tap Find.'"
+ },
+ {
+  "why": "Finance app: capital goods come on expense bills and vouchers (no goods received); no staff clearance here",
+  "file": "HelpHi.gs",
+  "find": "'किसी व्यक्ति के पास की संपत्ति, उसके जाने पर उसकी क्लीयरेंस में दिखती है।'",
+  "replace": "'संपत्ति जाँच में टैग स्कैन करें स्कैनर खोलता है: कैमरा चलाएँ, कोड की फ़ोटो लें, या टैग लिखकर खोजें पर टैप करें।'"
+ },
+ {
+  "why": "Finance app: capital goods come on expense bills and vouchers (no goods received); no staff clearance here",
+  "file": "HelpMl.gs",
+  "find": "'ഒരാളുടെ പക്കലുള്ള ആസ്തി അവർ പോകുമ്പോൾ ക്ലിയറൻസിൽ കാണാം.'",
+  "replace": "'ആസ്തി പരിശോധനയിൽ ടാഗ് സ്കാൻ ചെയ്യുക സ്കാനർ തുറക്കും: ക്യാമറ ഉപയോഗിക്കുക, കോഡിന്റെ ഫോട്ടോ എടുക്കുക, അല്ലെങ്കിൽ ടാഗ് ടൈപ്പ് ചെയ്ത് കണ്ടെത്തുക ടാപ്പ് ചെയ്യുക.'"
+ },
+ {
+  "why": "Finance app: months lock all, sales or bank; no closing stock or staff provisions here",
+  "file": "HelpData.gs",
+  "find": "sum: 'Finish each month and close the year: lock what is done, spread prepaid expenses, check the closing stock, move the profit to reserves.'",
+  "replace": "sum: 'Finish each month and close the year: lock what is done, spread prepaid expenses, move the profit to reserves.'"
+ },
+ {
+  "why": "Finance app: months lock all, sales or bank; no closing stock or staff provisions here",
+  "file": "HelpHi.gs",
+  "find": "'हर महीना पूरा करें और वर्ष बंद करें: हो चुका बंद करें, अग्रिम खर्च बाँटें, अंतिम स्टॉक जाँचें, लाभ आरक्षित में ले जाएँ।'",
+  "replace": "'हर महीना पूरा करें और वर्ष बंद करें: हो चुका बंद करें, अग्रिम खर्च बाँटें, लाभ आरक्षित में ले जाएँ।'"
+ },
+ {
+  "why": "Finance app: months lock all, sales or bank; no closing stock or staff provisions here",
+  "file": "HelpMl.gs",
+  "find": "'ഓരോ മാസവും പൂർത്തിയാക്കി വർഷം അടയ്ക്കുക: കഴിഞ്ഞത് പൂട്ടുക, മുൻകൂർ ചെലവ് വീതിക്കുക, അവസാന സ്റ്റോക്ക് പരിശോധിക്കുക, ലാഭം കരുതലിലേക്ക് മാറ്റുക.'",
+  "replace": "'ഓരോ മാസവും പൂർത്തിയാക്കി വർഷം അടയ്ക്കുക: കഴിഞ്ഞത് പൂട്ടുക, മുൻകൂർ ചെലവ് വീതിക്കുക, ലാഭം കരുതലിലേക്ക് മാറ്റുക.'"
+ },
+ {
+  "why": "Finance app: months lock all, sales or bank; no closing stock or staff provisions here",
+  "file": "HelpData.gs",
+  "find": "'The Accounts Manager locks everything, or only sales, purchase, payroll or bank.",
+  "replace": "'The Accounts Manager locks everything, or only sales or bank."
+ },
+ {
+  "why": "Finance app: months lock all, sales or bank; no closing stock or staff provisions here",
+  "file": "HelpHi.gs",
+  "find": "'अकाउंट्स मैनेजर सब कुछ, या केवल बिक्री, खरीद, वेतन या बैंक बंद करता है।",
+  "replace": "'अकाउंट्स मैनेजर सब कुछ, या केवल बिक्री या बैंक बंद करता है।"
+ },
+ {
+  "why": "Finance app: months lock all, sales or bank; no closing stock or staff provisions here",
+  "file": "HelpMl.gs",
+  "find": "'അക്കൗണ്ട്സ് മാനേജർ എല്ലാം, അല്ലെങ്കിൽ വിൽപ്പന, വാങ്ങൽ, ശമ്പളം, ബാങ്ക് എന്നിവ മാത്രം പൂട്ടുന്നു.",
+  "replace": "'അക്കൗണ്ട്സ് മാനേജർ എല്ലാം, അല്ലെങ്കിൽ വിൽപ്പനയോ ബാങ്കോ മാത്രം പൂട്ടുന്നു."
+ },
+ {
+  "why": "Finance app: months lock all, sales or bank; no closing stock or staff provisions here",
+  "file": "HelpData.gs",
+  "find": "['All stock, Take the lock off and Set years aside', 'On Closing stock, All stock shows every item and not only those worth less than they cost. A year",
+  "replace": "['Take the lock off and Set years aside', 'A year"
+ },
+ {
+  "why": "Finance app: months lock all, sales or bank; no closing stock or staff provisions here",
+  "file": "HelpHi.gs",
+  "find": "['सारा स्टॉक, ताला हटाएँ और साल अलग रखें', 'समापन स्टॉक में सारा स्टॉक हर सामान दिखाता है, केवल लागत से कम मूल्य वाले नहीं। बंद साल",
+  "replace": "['ताला हटाएँ और साल अलग रखें', 'बंद साल"
+ },
+ {
+  "why": "Finance app: months lock all, sales or bank; no closing stock or staff provisions here",
+  "file": "HelpMl.gs",
+  "find": "['എല്ലാ സ്റ്റോക്കും, ലോക്ക് നീക്കുക, വർഷങ്ങൾ മാറ്റിവയ്ക്കുക', 'ക്ലോസിംഗ് സ്റ്റോക്കിൽ എല്ലാ സ്റ്റോക്കും വിലയേക്കാൾ കുറഞ്ഞ മൂല്യമുള്ളവ മാത്രമല്ല, എല്ലാ ഇനങ്ങളും കാണിക്കും. ലോക്ക് ചെയ്ത വർഷം",
+  "replace": "['ലോക്ക് നീക്കുക, വർഷങ്ങൾ മാറ്റിവയ്ക്കുക', 'ലോക്ക് ചെയ്ത വർഷം"
+ },
+ {
+  "why": "Finance app: Home has no stock alerts and no Complete your profile banner",
+  "file": "HelpData.gs",
+  "find": "'Banners at the top of Home tell you what needs you: Waiting for you (approvals), Stock alerts, Notices and Complete your profile. Tap a banner to go straight there.'",
+  "replace": "'Banners at the top of Home tell you what needs you: Waiting for you (approvals) and Notices. Tap a banner to go straight there.'"
+ },
+ {
+  "why": "Finance app: Home has no stock alerts and no Complete your profile banner",
+  "file": "HelpHi.gs",
+  "find": "'होम के ऊपर के बैनर बताते हैं कि किसमें आपकी ज़रूरत है: आपकी मंज़ूरी बाकी, स्टॉक चेतावनी, सूचनाएँ और अपनी प्रोफ़ाइल पूरी करें। बैनर पर टैप करके सीधे वहाँ जाएँ।'",
+  "replace": "'होम के ऊपर के बैनर बताते हैं कि किसमें आपकी ज़रूरत है: आपकी मंज़ूरी बाकी और सूचनाएँ। बैनर पर टैप करके सीधे वहाँ जाएँ।'"
+ },
+ {
+  "why": "Finance app: Home has no stock alerts and no Complete your profile banner",
+  "file": "HelpMl.gs",
+  "find": "'ഹോമിന് മുകളിലെ ബാനറുകൾ നിങ്ങളെ ആവശ്യമുള്ളവ കാണിക്കുന്നു: നിങ്ങളുടെ അംഗീകാരം കാത്തിരിക്കുന്നവ, സ്റ്റോക്ക് മുന്നറിയിപ്പുകൾ, അറിയിപ്പുകൾ, നിങ്ങളുടെ പ്രൊഫൈൽ പൂർത്തിയാക്കുക. ബാനറിൽ തൊട്ട് നേരെ അവിടേക്ക് പോകുക.'",
+  "replace": "'ഹോമിന് മുകളിലെ ബാനറുകൾ നിങ്ങളെ ആവശ്യമുള്ളവ കാണിക്കുന്നു: നിങ്ങളുടെ അംഗീകാരം കാത്തിരിക്കുന്നവയും അറിയിപ്പുകളും. ബാനറിൽ തൊട്ട് നേരെ അവിടേക്ക് പോകുക.'"
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpData.gs",
+  "find": "'Bills, orders, notes and challans have a Print button that gives a clean page to print or save as PDF.'",
+  "replace": "'Bills, notes, vouchers and receipts have a Print button that gives a clean page to print or save as PDF.'"
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpHi.gs",
+  "find": "'बिल, ऑर्डर, नोट और चालान पर प्रिंट बटन होता है, जो छापने या PDF सेव करने के लिए साफ़ पन्ना देता है।'",
+  "replace": "'बिल, नोट, वाउचर और रसीद पर प्रिंट बटन होता है, जो छापने या PDF सेव करने के लिए साफ़ पन्ना देता है।'"
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpMl.gs",
+  "find": "'ബില്ലുകൾ, ഓർഡറുകൾ, നോട്ടുകൾ, ചലാനുകൾ എന്നിവയ്ക്ക് പ്രിന്റ് ബട്ടൺ ഉണ്ട്; അച്ചടിക്കാനോ PDF ആയി സേവ് ചെയ്യാനോ വൃത്തിയുള്ള പേജ് നൽകും.'",
+  "replace": "'ബില്ലുകൾ, നോട്ടുകൾ, വൗച്ചറുകൾ, രസീതുകൾ എന്നിവയ്ക്ക് പ്രിന്റ് ബട്ടൺ ഉണ്ട്; അച്ചടിക്കാനോ PDF ആയി സേവ് ചെയ്യാനോ വൃത്തിയുള്ള പേജ് നൽകും.'"
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpData.gs",
+  "find": "For example, whoever raised an order cannot receive its goods, and whoever added a party cannot verify it.",
+  "replace": "For example, whoever entered a voucher cannot post it, and whoever added a party cannot verify it."
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpHi.gs",
+  "find": "जैसे, जिसने ऑर्डर दिया वह उसका माल नहीं ले सकता, और जिसने पार्टी जोड़ी वह उसे जाँच नहीं सकता।",
+  "replace": "जैसे, जिसने वाउचर दर्ज किया वह उसे पोस्ट नहीं कर सकता, और जिसने पार्टी जोड़ी वह उसे जाँच नहीं सकता।"
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpMl.gs",
+  "find": "ഉദാഹരണത്തിന്, ഓർഡർ ഇട്ടയാൾക്ക് അതിന്റെ സാധനം സ്വീകരിക്കാനാവില്ല, പാർട്ടിയെ ചേർത്തയാൾക്ക് അത് പരിശോധിക്കാനാവില്ല.",
+  "replace": "ഉദാഹരണത്തിന്, വൗച്ചർ രേഖപ്പെടുത്തിയയാൾക്ക് അത് പോസ്റ്റ് ചെയ്യാനാവില്ല, പാർട്ടിയെ ചേർത്തയാൾക്ക് അത് പരിശോധിക്കാനാവില്ല."
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpData.gs",
+  "find": "(an order, a bill, a note, a request, a party, an item, an employee and the other documents)",
+  "replace": "(a bill, a note, a voucher, a party, an item, a loan, an investment, a budget and the other records)"
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpHi.gs",
+  "find": "(ऑर्डर, बिल, नोट, माँग, पक्ष, आइटम, कर्मचारी और बाकी दस्तावेज़)",
+  "replace": "(बिल, नोट, वाउचर, पक्ष, आइटम, कर्ज़, निवेश, बजट और बाकी रिकॉर्ड)"
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpMl.gs",
+  "find": "(ഓർഡർ, ബിൽ, നോട്ട്, ആവശ്യം, കക്ഷി, ഇനം, ജീവനക്കാരൻ, മറ്റ് രേഖകൾ)",
+  "replace": "(ബിൽ, നോട്ട്, വൗച്ചർ, കക്ഷി, ഇനം, വായ്പ, നിക്ഷേപം, ബജറ്റ്, മറ്റ് റെക്കോർഡുകൾ)"
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpData.gs",
+  "find": "Find boxes and the item box on order, request and other line forms answer as you type.",
+  "replace": "Find boxes and the item box on bill and other line forms answer as you type."
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpHi.gs",
+  "find": "ढूँढें बॉक्स और ऑर्डर, माँग और दूसरी पंक्ति वाले फ़ॉर्म का आइटम बॉक्स लिखते ही जवाब देते हैं।",
+  "replace": "ढूँढें बॉक्स और बिल व दूसरी पंक्ति वाले फ़ॉर्म का आइटम बॉक्स लिखते ही जवाब देते हैं।"
+ },
+ {
+  "why": "Finance app: the documents of this app (no orders, challans or goods received)",
+  "file": "HelpMl.gs",
+  "find": "കണ്ടെത്തുക ബോക്സുകളും ഓർഡർ, അപേക്ഷ പോലുള്ള വരി ഫോമുകളിലെ ഇനം ബോക്സും ടൈപ്പ് ചെയ്യുമ്പോൾ തന്നെ ഉത്തരം നൽകും.",
+  "replace": "കണ്ടെത്തുക ബോക്സുകളും ബിൽ പോലുള്ള വരി ഫോമുകളിലെ ഇനം ബോക്സും ടൈപ്പ് ചെയ്യുമ്പോൾ തന്നെ ഉത്തരം നൽകും."
+ },
+ {
+  "why": "Finance app: notices about parties, approvals, licences and accounts (no orders, requests or stock)",
+  "file": "HelpData.gs",
+  "find": "sum: 'Notices tell you about things that need your attention: a request acknowledged, an order to follow up, a party to verify, stock falling low.'",
+  "replace": "sum: 'Notices tell you about things that need your attention: a party to verify, a licence to renew, a voucher to post, a cheque date reached.'"
+ },
+ {
+  "why": "Finance app: notices about parties, approvals, licences and accounts (no orders, requests or stock)",
+  "file": "HelpHi.gs",
+  "find": "'सूचनाएँ उन बातों के बारे में बताती हैं जिन पर आपका ध्यान चाहिए: माँग स्वीकार हुई, ऑर्डर का पीछा करना है, पार्टी जाँचनी है, स्टॉक कम हो रहा है।'",
+  "replace": "'सूचनाएँ उन बातों के बारे में बताती हैं जिन पर आपका ध्यान चाहिए: पार्टी जाँचनी है, लाइसेंस का नवीनीकरण करना है, वाउचर पोस्ट करना है, चेक की तारीख़ आ गई।'"
+ },
+ {
+  "why": "Finance app: notices about parties, approvals, licences and accounts (no orders, requests or stock)",
+  "file": "HelpMl.gs",
+  "find": "'നിങ്ങളുടെ ശ്രദ്ധ വേണ്ട കാര്യങ്ങൾ അറിയിപ്പുകൾ പറയുന്നു: ഒരു ആവശ്യം സ്വീകരിച്ചു, ഒരു ഓർഡർ പിന്തുടരണം, ഒരു പാർട്ടിയെ പരിശോധിക്കണം, സ്റ്റോക്ക് കുറയുന്നു.'",
+  "replace": "'നിങ്ങളുടെ ശ്രദ്ധ വേണ്ട കാര്യങ്ങൾ അറിയിപ്പുകൾ പറയുന്നു: ഒരു പാർട്ടിയെ പരിശോധിക്കണം, ഒരു ലൈസൻസ് പുതുക്കണം, ഒരു വൗച്ചർ പോസ്റ്റ് ചെയ്യണം, ഒരു ചെക്കിന്റെ തീയതി എത്തി.'"
+ },
+ {
+  "why": "Finance app: notices about parties, approvals, licences and accounts (no orders, requests or stock)",
+  "file": "HelpData.gs",
+  "find": "'Some notices let you act straight away, for example mark an order as sent, log a follow-up or confirm that a service was done.'",
+  "replace": "'A notice about a document opens it, so you can act at once: verify the party, post the voucher, enter the cheque.'"
+ },
+ {
+  "why": "Finance app: notices about parties, approvals, licences and accounts (no orders, requests or stock)",
+  "file": "HelpHi.gs",
+  "find": "'कुछ सूचनाओं से आप तुरंत काम कर सकते हैं, जैसे ऑर्डर भेजा गया दर्ज करना, पीछा करना दर्ज करना, या सेवा पूरी होने की पुष्टि।'",
+  "replace": "'किसी दस्तावेज़ की सूचना उसे खोलती है, ताकि आप तुरंत काम करें: पार्टी जाँचें, वाउचर पोस्ट करें, चेक दर्ज करें।'"
+ },
+ {
+  "why": "Finance app: notices about parties, approvals, licences and accounts (no orders, requests or stock)",
+  "file": "HelpMl.gs",
+  "find": "'ചില അറിയിപ്പുകളിൽ നിന്ന് നേരിട്ട് നടപടിയെടുക്കാം, ഉദാഹരണത്തിന് ഓർഡർ അയച്ചതായി രേഖപ്പെടുത്താം, പിന്തുടരൽ രേഖപ്പെടുത്താം, സേവനം പൂർത്തിയായതായി ഉറപ്പിക്കാം.'",
+  "replace": "'ഒരു രേഖയെക്കുറിച്ചുള്ള അറിയിപ്പ് അത് തുറക്കും, ഉടൻ നടപടിയെടുക്കാൻ: പാർട്ടിയെ പരിശോധിക്കുക, വൗച്ചർ പോസ്റ്റ് ചെയ്യുക, ചെക്ക് രേഖപ്പെടുത്തുക.'"
+ },
+ {
+  "why": "Finance app: a customer on credit hold cannot be billed until Accounts lifts the hold",
+  "file": "HelpData.gs",
+  "find": "After the number of returns your company has set, the customer goes on credit hold. New orders then need a credit release.",
+  "replace": "After the number of returns your company has set, the customer goes on credit hold. New bills to them are then refused until Accounts sets the party\\'s credit back to open."
+ },
+ {
+  "why": "Finance app: a customer on credit hold cannot be billed until Accounts lifts the hold",
+  "file": "HelpHi.gs",
+  "find": "आपकी कंपनी की तय संख्या के बाद ग्राहक उधार रोक पर चला जाता है। फिर नए ऑर्डर के लिए उधार रोक हटानी पड़ती है।",
+  "replace": "आपकी कंपनी की तय संख्या के बाद ग्राहक उधार रोक पर चला जाता है। फिर उसके नए बिल तब तक मना होते हैं जब तक लेखा विभाग पार्टी का उधार फिर खुला न कर दे।"
+ },
+ {
+  "why": "Finance app: a customer on credit hold cannot be billed until Accounts lifts the hold",
+  "file": "HelpMl.gs",
+  "find": "നിങ്ങളുടെ കമ്പനി നിശ്ചയിച്ച എണ്ണം കഴിഞ്ഞാൽ ഉപഭോക്താവ് ക്രെഡിറ്റ് ഹോൾഡിൽ ആകും. പിന്നെ പുതിയ ഓർഡറുകൾക്ക് ക്രെഡിറ്റ് റിലീസ് വേണം.",
+  "replace": "നിങ്ങളുടെ കമ്പനി നിശ്ചയിച്ച എണ്ണം കഴിഞ്ഞാൽ ഉപഭോക്താവ് ക്രെഡിറ്റ് ഹോൾഡിൽ ആകും. പിന്നെ അക്കൗണ്ട്സ് പാർട്ടിയുടെ ക്രെഡിറ്റ് വീണ്ടും തുറക്കുന്നത് വരെ അവർക്കുള്ള പുതിയ ബില്ലുകൾ നിരസിക്കും."
+ },
+ {
+  "why": "Finance app: no item stock; only customers and vendors come from lists",
+  "file": "HelpData.gs",
+  "find": "['Customers, vendors and stock', 'These come from the opening dues (Import from Excel) and the opening stock of each item, and show here without boxes.']",
+  "replace": "['Customers and vendors', 'These come from the opening dues (Import from Excel) and show here without boxes.']"
+ },
+ {
+  "why": "Finance app: no item stock; only customers and vendors come from lists",
+  "file": "HelpHi.gs",
+  "find": "['ग्राहक, विक्रेता और स्टॉक', 'ये प्रारंभिक बकाया (एक्सेल से डालें) और हर सामान के प्रारंभिक स्टॉक से आते हैं, और यहाँ बिना खाने के दिखते हैं।']",
+  "replace": "['ग्राहक और विक्रेता', 'ये प्रारंभिक बकाया (एक्सेल से डालें) से आते हैं, और यहाँ बिना खाने के दिखते हैं।']"
+ },
+ {
+  "why": "Finance app: no item stock; only customers and vendors come from lists",
+  "file": "HelpMl.gs",
+  "find": "['ഉപഭോക്താക്കൾ, വെണ്ടർമാർ, സ്റ്റോക്ക്', 'ഇവ പ്രാരംഭ കുടിശ്ശികയിൽ നിന്നും (എക്സലിൽ നിന്ന് ചേർക്കുക) ഓരോ ഇനത്തിന്റെയും പ്രാരംഭ സ്റ്റോക്കിൽ നിന്നും വരുന്നു, ഇവിടെ ബോക്സുകളില്ലാതെ കാണിക്കുന്നു.']",
+  "replace": "['ഉപഭോക്താക്കളും വെണ്ടർമാരും', 'ഇവ പ്രാരംഭ കുടിശ്ശികയിൽ നിന്ന് (എക്സലിൽ നിന്ന് ചേർക്കുക) വരുന്നു, ഇവിടെ ബോക്സുകളില്ലാതെ കാണിക്കുന്നു.']"
+ },
+ {
+  "why": "Finance app: no stock adjustments, so no setting to take back credit on lost goods",
+  "file": "HelpData.gs",
+  "find": "; \"GST: e-invoices are needed (turnover above ₹5 crore)\" opens the e-invoice files; \"GST: take back the input credit on goods lost, stolen, destroyed or written off (section 17(5)(h))\" reverses credit on such stock adjustments.'",
+  "replace": "; \"GST: e-invoices are needed (turnover above ₹5 crore)\" opens the e-invoice files.'"
+ },
+ {
+  "why": "Finance app: no stock adjustments, so no setting to take back credit on lost goods",
+  "file": "HelpHi.gs",
+  "find": "; GST: ई-इनवॉइस चाहिए (₹5 करोड़ से ऊपर टर्नओवर) ई-इनवॉइस फ़ाइलें खोलता है; GST: खोए, चोरी, नष्ट या बट्टे खाते के माल का इनपुट क्रेडिट वापस लें (धारा 17(5)(h)) ऐसे स्टॉक समायोजन पर क्रेडिट उलटता है।'",
+  "replace": "; GST: ई-इनवॉइस चाहिए (₹5 करोड़ से ऊपर टर्नओवर) ई-इनवॉइस फ़ाइलें खोलता है।'"
+ },
+ {
+  "why": "Finance app: no stock adjustments, so no setting to take back credit on lost goods",
+  "file": "HelpMl.gs",
+  "find": "; GST: ഇ-ഇൻവോയ്സുകൾ വേണം (₹5 കോടിക്ക് മുകളിൽ വിറ്റുവരവ്) ഇ-ഇൻവോയ്സ് ഫയലുകൾ തുറക്കും; GST: നഷ്ടപ്പെട്ട, മോഷ്ടിക്കപ്പെട്ട, നശിച്ച അല്ലെങ്കിൽ എഴുതിത്തള്ളിയ സാധനങ്ങളുടെ ഇൻപുട്ട് ക്രെഡിറ്റ് തിരിച്ചെടുക്കുക (വകുപ്പ് 17(5)(h)) അത്തരം സ്റ്റോക്ക് ക്രമീകരണങ്ങളിൽ ക്രെഡിറ്റ് തിരിച്ചെടുക്കും.'",
+  "replace": "; GST: ഇ-ഇൻവോയ്സുകൾ വേണം (₹5 കോടിക്ക് മുകളിൽ വിറ്റുവരവ്) ഇ-ഇൻവോയ്സ് ഫയലുകൾ തുറക്കും.'"
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpData.gs",
+  "find": "'Add a cost centre for each part of the business you follow. Tick The department\\'s spending goes here: material given, services, claims and salaries of that department go to it by themselves.'",
+  "replace": "'Add a cost centre for each part of the business you follow, and tick The department\\'s spending goes here on a department\\'s own one. Vouchers and expense bills name the cost centre on each line.'"
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpHi.gs",
+  "find": "'जिस हिस्से पर नज़र रखनी है उसके लिए लागत केंद्र जोड़ें। विभाग का खर्च यहाँ जाता है पर टिक करें: उस विभाग का दिया माल, सेवाएँ, दावे और वेतन अपने आप वहाँ जाते हैं।'",
+  "replace": "'जिस हिस्से पर नज़र रखनी है उसके लिए लागत केंद्र जोड़ें, और विभाग के अपने केंद्र पर विभाग का खर्च यहाँ जाता है पर टिक करें। वाउचर और खर्च बिल हर पंक्ति पर लागत केंद्र बताते हैं।'"
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpMl.gs",
+  "find": "'ശ്രദ്ധിക്കേണ്ട ഓരോ ഭാഗത്തിനും കോസ്റ്റ് സെന്റർ ചേർക്കുക. വകുപ്പിന്റെ ചെലവ് ഇവിടെ പോകുന്നു എന്നത് ടിക്ക് ചെയ്യുക: ആ വകുപ്പിന് നൽകിയ സാധനം, സേവനം, ക്ലെയിം, ശമ്പളം സ്വയം അവിടെ പോകും.'",
+  "replace": "'ശ്രദ്ധിക്കേണ്ട ഓരോ ഭാഗത്തിനും കോസ്റ്റ് സെന്റർ ചേർക്കുക, ഒരു വകുപ്പിന്റെ സ്വന്തം സെന്ററിൽ വകുപ്പിന്റെ ചെലവ് ഇവിടെ പോകുന്നു എന്നത് ടിക്ക് ചെയ്യുക. വൗച്ചറുകളും ചെലവ് ബില്ലുകളും ഓരോ വരിയിലും കോസ്റ്റ് സെന്റർ പറയും.'"
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpData.gs",
+  "find": "See the budget, the actual, what is on order, what is left in the year and what the year may come to.",
+  "replace": "See the budget, the actual, what waits for approval, what is left in the year and what the year may come to."
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpHi.gs",
+  "find": "बजट, वास्तविक, ऑर्डर पर, वर्ष में शेष और वर्ष का अनुमान देखें।",
+  "replace": "बजट, वास्तविक, मंज़ूरी के इंतज़ार में, वर्ष में शेष और वर्ष का अनुमान देखें।"
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpMl.gs",
+  "find": "ബജറ്റ്, യഥാർത്ഥം, ഓർഡറിലുള്ളത്, വർഷത്തിൽ ബാക്കി, വർഷത്തെ പ്രതീക്ഷ കാണാം.",
+  "replace": "ബജറ്റ്, യഥാർത്ഥം, അംഗീകാരം കാത്തിരിക്കുന്നത്, വർഷത്തിൽ ബാക്കി, വർഷത്തെ പ്രതീക്ഷ കാണാം."
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpData.gs",
+  "find": "'When a request, an order or a voucher goes over, you are told.",
+  "replace": "'When a voucher or an expense bill goes over, you are told."
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpHi.gs",
+  "find": "'माँग, ऑर्डर या वाउचर बजट से ऊपर जाए तो बताया जाता है।",
+  "replace": "'वाउचर या खर्च बिल बजट से ऊपर जाए तो बताया जाता है।"
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpMl.gs",
+  "find": "'അപേക്ഷയോ ഓർഡറോ വൗച്ചറോ ബജറ്റ് കടന്നാൽ അറിയിക്കും.",
+  "replace": "'വൗച്ചറോ ചെലവ് ബില്ലോ ബജറ്റ് കടന്നാൽ അറിയിക്കും."
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpData.gs",
+  "find": "'Open the request, order or voucher and send it again.'",
+  "replace": "'Open the voucher or expense bill and post it again.'"
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpHi.gs",
+  "find": "'माँग, ऑर्डर या वाउचर खोलकर फिर भेजें।'",
+  "replace": "'वाउचर या खर्च बिल खोलकर फिर पोस्ट करें।'"
+ },
+ {
+  "why": "Finance app: budgets check vouchers and expense bills (no requests or orders); on order means waiting for approval",
+  "file": "HelpMl.gs",
+  "find": "'അപേക്ഷയോ ഓർഡറോ വൗച്ചറോ തുറന്ന് വീണ്ടും അയയ്ക്കുക.'",
+  "replace": "'വൗച്ചറോ ചെലവ് ബില്ലോ തുറന്ന് വീണ്ടും പോസ്റ്റ് ചെയ്യുക.'"
+ },
+ {
+  "why": "Finance app: no Group balances screen or stock bought within the group here",
+  "file": "HelpData.gs",
+  "find": "What was sold, owed and lent within the group is taken out, with the profit still in stock.'",
+  "replace": "What was sold, owed and lent within the group is taken out.'"
+ },
+ {
+  "why": "Finance app: no Group balances screen or stock bought within the group here",
+  "file": "HelpHi.gs",
+  "find": "समूह के भीतर की बिक्री, बकाया और ऋण निकाले जाते हैं, और स्टॉक में बचा लाभ भी।'",
+  "replace": "समूह के भीतर की बिक्री, बकाया और ऋण निकाले जाते हैं।'"
+ },
+ {
+  "why": "Finance app: no Group balances screen or stock bought within the group here",
+  "file": "HelpMl.gs",
+  "find": "ഗ്രൂപ്പിനുള്ളിലെ വിൽപ്പന, ബാക്കി, വായ്പ എന്നിവയും സ്റ്റോക്കിൽ ബാക്കിയുള്ള ലാഭവും ഒഴിവാക്കും.'",
+  "replace": "ഗ്രൂപ്പിനുള്ളിലെ വിൽപ്പന, ബാക്കി, വായ്പ എന്നിവ ഒഴിവാക്കും.'"
+ },
+ {
+  "why": "Finance app: no Group balances screen or stock bought within the group here",
+  "file": "HelpData.gs",
+  "find": "'The difference is shown. Settle it under Group balances; it stays in other current assets or liabilities.'",
+  "replace": "'The difference is shown and stays in other current assets or liabilities. Agree it with the other company\\'s Accounts and enter what is missing on either side.'"
+ },
+ {
+  "why": "Finance app: no Group balances screen or stock bought within the group here",
+  "file": "HelpHi.gs",
+  "find": "'अंतर दिखता है। समूह के बकाया में ठीक करें; तब तक वह अन्य चालू संपत्ति या देयता में रहता है।'",
+  "replace": "'अंतर दिखता है और अन्य चालू संपत्ति या देयता में रहता है। दूसरी कंपनी के लेखा विभाग से मिलान करें और जिस ओर कुछ छूटा हो, उसे दर्ज करें।'"
+ },
+ {
+  "why": "Finance app: no Group balances screen or stock bought within the group here",
+  "file": "HelpMl.gs",
+  "find": "'വ്യത്യാസം കാണിക്കും. ഗ്രൂപ്പ് ബാക്കികളിൽ ശരിയാക്കുക; അതുവരെ മറ്റ് ആസ്തിയിലോ ബാധ്യതയിലോ നിൽക്കും.'",
+  "replace": "'വ്യത്യാസം കാണിക്കും, അത് മറ്റ് ആസ്തിയിലോ ബാധ്യതയിലോ നിൽക്കും. മറ്റേ കമ്പനിയുടെ അക്കൗണ്ട്സുമായി ഒത്തുനോക്കി ഏത് ഭാഗത്ത് വിട്ടുപോയതും രേഖപ്പെടുത്തുക.'"
+ },
+ {
+  "why": "Finance app: Verify has parties, item tax rates and GST rates (no employees here); items are checked before they are billed",
+  "file": "HelpData.gs",
+  "find": "parties, item tax rates, GST rates of HSN/SAC codes, employee bank details, tax declarations.",
+  "replace": "parties, item tax rates, GST rates of HSN/SAC codes."
+ },
+ {
+  "why": "Finance app: Verify has parties, item tax rates and GST rates (no employees here); items are checked before they are billed",
+  "file": "HelpHi.gs",
+  "find": "पार्टियाँ, आइटम की टैक्स दरें, HSN/SAC कोड की GST दरें, कर्मचारी बैंक विवरण, टैक्स घोषणाएँ।",
+  "replace": "पार्टियाँ, आइटम की टैक्स दरें, HSN/SAC कोड की GST दरें।"
+ },
+ {
+  "why": "Finance app: Verify has parties, item tax rates and GST rates (no employees here); items are checked before they are billed",
+  "file": "HelpMl.gs",
+  "find": "പാർട്ടികൾ, ഇനങ്ങളുടെ നികുതി നിരക്ക്, HSN/SAC കോഡുകളുടെ GST നിരക്ക്, ജീവനക്കാരുടെ ബാങ്ക് വിവരങ്ങൾ, നികുതി പ്രഖ്യാപനങ്ങൾ.",
+  "replace": "പാർട്ടികൾ, ഇനങ്ങളുടെ നികുതി നിരക്ക്, HSN/SAC കോഡുകളുടെ GST നിരക്ക്."
+ },
+ {
+  "why": "Finance app: Verify has parties, item tax rates and GST rates (no employees here); items are checked before they are billed",
+  "file": "HelpData.gs",
+  "find": "'Tap Verify once every check is ticked. A vendor can then be ordered from once Purchase approves it.'",
+  "replace": "'Tap Verify once every check is ticked. The party is then ready for business.'"
+ },
+ {
+  "why": "Finance app: Verify has parties, item tax rates and GST rates (no employees here); items are checked before they are billed",
+  "file": "HelpHi.gs",
+  "find": "'हर जाँच पर टिक होने के बाद सत्यापित करें पर टैप करें। फिर खरीद की मंज़ूरी के बाद विक्रेता से ऑर्डर हो सकता है।'",
+  "replace": "'हर जाँच पर टिक होने के बाद सत्यापित करें पर टैप करें। फिर पार्टी कारोबार के लिए तैयार है।'"
+ },
+ {
+  "why": "Finance app: Verify has parties, item tax rates and GST rates (no employees here); items are checked before they are billed",
+  "file": "HelpMl.gs",
+  "find": "'എല്ലാ പരിശോധനകളും ടിക് ചെയ്ത ശേഷം പരിശോധിച്ച് ഉറപ്പാക്കുക ടാപ്പ് ചെയ്യുക. പിന്നെ പർച്ചേസ് അംഗീകരിച്ചതിന് ശേഷം വെണ്ടറിൽ നിന്ന് ഓർഡർ ചെയ്യാം.'",
+  "replace": "'എല്ലാ പരിശോധനകളും ടിക് ചെയ്ത ശേഷം പരിശോധിച്ച് ഉറപ്പാക്കുക ടാപ്പ് ചെയ്യുക. പിന്നെ പാർട്ടി ഇടപാടിന് തയ്യാർ.'"
+ },
+ {
+  "why": "Finance app: Verify has parties, item tax rates and GST rates (no employees here); items are checked before they are billed",
+  "file": "HelpData.gs",
+  "find": "until then it cannot be used on orders.'",
+  "replace": "until then it cannot be billed.'"
+ },
+ {
+  "why": "Finance app: Verify has parties, item tax rates and GST rates (no employees here); items are checked before they are billed",
+  "file": "HelpHi.gs",
+  "find": "तब तक उसे ऑर्डर पर इस्तेमाल नहीं किया जा सकता।'",
+  "replace": "तब तक उसका बिल नहीं बन सकता।'"
+ },
+ {
+  "why": "Finance app: Verify has parties, item tax rates and GST rates (no employees here); items are checked before they are billed",
+  "file": "HelpMl.gs",
+  "find": "അതുവരെ ഓർഡറുകളിൽ ഉപയോഗിക്കാനാവില്ല.'",
+  "replace": "അതുവരെ ബിൽ ചെയ്യാനാവില്ല.'"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpData.gs",
+  "find": "(each registration its own vendor, so an order goes to the right one)",
+  "replace": "(each registration its own party, so a bill goes to the right one)"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpHi.gs",
+  "find": "(हर पंजीकरण अपना विक्रेता, ताकि ऑर्डर सही को जाए)",
+  "replace": "(हर पंजीकरण अपनी पार्टी, ताकि बिल सही को जाए)"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpMl.gs",
+  "find": "(ഓരോ രജിസ്ട്രേഷനും സ്വന്തം വെണ്ടർ, ഓർഡർ ശരിയായതിലേക്ക് പോകാൻ)",
+  "replace": "(ഓരോ രജിസ്ട്രേഷനും സ്വന്തം പാർട്ടി, ബിൽ ശരിയായതിലേക്ക് പോകാൻ)"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpData.gs",
+  "find": "Each order is checked against what all of them owe and have on order together, and against the customer’s own limit when it has one.",
+  "replace": "Each bill is checked against what all of them owe together, and against the customer’s own limit when it has one."
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpHi.gs",
+  "find": "हर ऑर्डर की जाँच उन सब के कुल बकाया और ऑर्डर पर होती है; जिस ग्राहक की अपनी सीमा है, उस पर भी।",
+  "replace": "हर बिल की जाँच उन सब के कुल बकाया पर होती है; जिस ग्राहक की अपनी सीमा है, उस पर भी।"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpMl.gs",
+  "find": "ഓരോ ഓർഡറും അവരെല്ലാം ചേർന്ന് തരാനുള്ളതും ഓർഡറിലുള്ളതും നോക്കി പരിശോധിക്കും; സ്വന്തം പരിധിയുള്ള ഉപഭോക്താവിന് അതും.",
+  "replace": "ഓരോ ബില്ലും അവരെല്ലാം ചേർന്ന് തരാനുള്ളത് നോക്കി പരിശോധിക്കും; സ്വന്തം പരിധിയുള്ള ഉപഭോക്താവിന് അതും."
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpData.gs",
+  "find": "Once it has expired, new orders, quotations, purchase orders and RFQs with them are stopped or only warned, as Settings says; what is already agreed carries on.",
+  "replace": "Once it has expired, new bills to them are stopped or only warned, as Settings says; what is already billed carries on."
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpHi.gs",
+  "find": "समाप्त होने पर उनके साथ नए ऑर्डर, कोटेशन, खरीद ऑर्डर और RFQ रुकते हैं या सिर्फ़ चेतावनी मिलती है, जैसा सेटिंग्स में है; जो पहले से तय है वह चलता रहता है।",
+  "replace": "समाप्त होने पर उनके नए बिल रुकते हैं या सिर्फ़ चेतावनी मिलती है, जैसा सेटिंग्स में है; जो पहले से बिल हो चुका वह चलता रहता है।"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpMl.gs",
+  "find": "കാലാവധി കഴിഞ്ഞാൽ അവരുമായുള്ള പുതിയ ഓർഡറുകൾ, ക്വട്ടേഷനുകൾ, പർച്ചേസ് ഓർഡറുകൾ, RFQ എന്നിവ നിർത്തുകയോ മുന്നറിയിപ്പ് മാത്രം നൽകുകയോ ചെയ്യും, ക്രമീകരണങ്ങളിൽ ഉള്ളതുപോലെ; ഇതിനകം ഉറപ്പിച്ചവ തുടരും.",
+  "replace": "കാലാവധി കഴിഞ്ഞാൽ അവർക്കുള്ള പുതിയ ബില്ലുകൾ നിർത്തുകയോ മുന്നറിയിപ്പ് മാത്രം നൽകുകയോ ചെയ്യും, ക്രമീകരണങ്ങളിൽ ഉള്ളതുപോലെ; ഇതിനകം ബിൽ ചെയ്തവ തുടരും."
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpData.gs",
+  "find": "Two parties with the same name are easy to mix up on orders and payments,",
+  "replace": "Two parties with the same name are easy to mix up on bills and payments,"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpHi.gs",
+  "find": "एक ही नाम की दो पार्टियाँ ऑर्डर और भुगतान में आसानी से गड़बड़ाती हैं,",
+  "replace": "एक ही नाम की दो पार्टियाँ बिल और भुगतान में आसानी से गड़बड़ाती हैं,"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpMl.gs",
+  "find": "ഒരേ പേരുള്ള രണ്ട് പാർട്ടികൾ ഓർഡറുകളിലും പേയ്മെന്റുകളിലും എളുപ്പം മാറിപ്പോകും,",
+  "replace": "ഒരേ പേരുള്ള രണ്ട് പാർട്ടികൾ ബില്ലുകളിലും പേയ്മെന്റുകളിലും എളുപ്പം മാറിപ്പോകും,"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpData.gs",
+  "find": "On the party form (or the pop-up that adds a party from an order) tap",
+  "replace": "On the party form tap"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpHi.gs",
+  "find": "पार्टी फ़ॉर्म पर (या ऑर्डर से पार्टी जोड़ने वाले पॉप-अप में) फ़ील्ड",
+  "replace": "पार्टी फ़ॉर्म पर फ़ील्ड"
+ },
+ {
+  "why": "Finance app: parties are billed and paid here (no orders, quotations, purchase orders or RFQs)",
+  "file": "HelpMl.gs",
+  "find": "പാർട്ടി ഫോമിൽ (അല്ലെങ്കിൽ ഓർഡറിൽ നിന്ന് പാർട്ടി ചേർക്കുന്ന പോപ്പ്-അപ്പിൽ) ഫീൽഡിന്",
+  "replace": "പാർട്ടി ഫോമിൽ ഫീൽഡിന്"
+ },
+ {
+  "why": "Finance app: no supplier bills follow the code; an expense bill is ticked as reverse charge by hand",
+  "file": "HelpData.gs",
+  "find": "Every supplier bill of items with this code is then reverse charge by itself; whoever enters a bill can still untick it for one bill (a registered vendor charging GST under the forward charge).'",
+  "replace": "On an expense bill for such goods, tick GST under reverse charge (we pay it).'"
+ },
+ {
+  "why": "Finance app: no supplier bills follow the code; an expense bill is ticked as reverse charge by hand",
+  "file": "HelpHi.gs",
+  "find": "तब इस कोड के आइटमों का हर आपूर्तिकर्ता बिल अपने आप रिवर्स चार्ज होगा; बिल दर्ज करने वाला एक बिल के लिए इसे हटा सकता है (फॉरवर्ड चार्ज पर जीएसटी लेने वाला पंजीकृत विक्रेता)।'",
+  "replace": "ऐसे माल के खर्च बिल पर रिवर्स चार्ज में GST (हम भरते हैं) टिक करें।'"
+ },
+ {
+  "why": "Finance app: no supplier bills follow the code; an expense bill is ticked as reverse charge by hand",
+  "file": "HelpMl.gs",
+  "find": "അപ്പോൾ ഈ കോഡിലെ ഇനങ്ങളുടെ ഓരോ സപ്ലയർ ബില്ലും സ്വയം റിവേഴ്സ് ചാർജ് ആകും; ബിൽ രേഖപ്പെടുത്തുന്നയാൾക്ക് ഒരു ബില്ലിനായി അത് മാറ്റാം (ഫോർവേഡ് ചാർജിൽ ജിഎസ്ടി ഈടാക്കുന്ന രജിസ്റ്റർ ചെയ്ത വെണ്ടർ).'",
+  "replace": "അത്തരം സാധനങ്ങളുടെ ചെലവ് ബില്ലിൽ റിവേഴ്സ് ചാർജിൽ GST (നമ്മൾ അടയ്ക്കുന്നു) ടിക്ക് ചെയ്യുക.'"
+ },
+ {
+  "why": "Finance app: categories carry the purchase class, ledger and GST credit only (no category details or storage)",
+  "file": "HelpData.gs",
+  "find": "sum: 'Group items, and set the purchase class and ledger for each group. A category can also carry its own details (such as the FSSAI category or the drug schedule) and the storage conditions its new items start with.'",
+  "replace": "sum: 'Group items, and set the purchase class and ledger for each group.'"
+ },
+ {
+  "why": "Finance app: categories carry the purchase class, ledger and GST credit only (no category details or storage)",
+  "file": "HelpHi.gs",
+  "find": "'आइटमों को समूह में रखें, और हर समूह का खरीद वर्ग और खाता तय करें। श्रेणी अपना विवरण (जैसे FSSAI श्रेणी या दवा अनुसूची) और नए आइटमों की शुरुआती भंडारण शर्तें भी रख सकती है।'",
+  "replace": "'आइटमों को समूह में रखें, और हर समूह का खरीद वर्ग और खाता तय करें।'"
+ },
+ {
+  "why": "Finance app: categories carry the purchase class, ledger and GST credit only (no category details or storage)",
+  "file": "HelpMl.gs",
+  "find": "'ഇനങ്ങളെ കൂട്ടങ്ങളാക്കുക, ഓരോ കൂട്ടത്തിന്റെയും വാങ്ങൽ ക്ലാസും ലെഡ്ജറും നിശ്ചയിക്കുക. ഒരു വിഭാഗത്തിന് സ്വന്തം വിവരങ്ങളും (FSSAI വിഭാഗം അല്ലെങ്കിൽ മരുന്ന് ഷെഡ്യൂൾ പോലെ) പുതിയ ഇനങ്ങൾക്കുള്ള തുടക്ക സംഭരണ വ്യവസ്ഥകളും ഉണ്ടാകാം.'",
+  "replace": "'ഇനങ്ങളെ കൂട്ടങ്ങളാക്കുക, ഓരോ കൂട്ടത്തിന്റെയും വാങ്ങൽ ക്ലാസും ലെഡ്ജറും നിശ്ചയിക്കുക.'"
+ },
+ {
+  "why": "Finance app: departments carry their head only (request rules are in the Purchase & Stores app)",
+  "file": "HelpData.gs",
+  "find": "sum: 'For each department: its head and the rules for its requests.'",
+  "replace": "sum: 'For each department: its head.'"
+ },
+ {
+  "why": "Finance app: departments carry their head only (request rules are in the Purchase & Stores app)",
+  "file": "HelpHi.gs",
+  "find": "'हर विभाग के लिए: उसका प्रमुख और उसकी माँगों के नियम।'",
+  "replace": "'हर विभाग के लिए: उसका प्रमुख।'"
+ },
+ {
+  "why": "Finance app: departments carry their head only (request rules are in the Purchase & Stores app)",
+  "file": "HelpMl.gs",
+  "find": "'ഓരോ വകുപ്പിനും: അതിന്റെ മേധാവിയും അതിന്റെ ആവശ്യങ്ങൾക്കുള്ള നിയമങ്ങളും.'",
+  "replace": "'ഓരോ വകുപ്പിനും: അതിന്റെ മേധാവി.'"
+ },
+ {
+  "why": "Finance app: the settings groups of this app",
+  "file": "HelpData.gs",
+  "find": "'Settings are grouped by area: purchase, indenting, matching, payments, sales, general.'",
+  "replace": "'Settings are grouped by area: documents, TDS, customer payments, payments, sales, budget, audit, general.'"
+ },
+ {
+  "why": "Finance app: the settings groups of this app",
+  "file": "HelpHi.gs",
+  "find": "'सेटिंग्स क्षेत्र के हिसाब से हैं: खरीद, माँग, मिलान, भुगतान, बिक्री, सामान्य।'",
+  "replace": "'सेटिंग्स क्षेत्र के हिसाब से हैं: दस्तावेज़, TDS, ग्राहक भुगतान, भुगतान, बिक्री, बजट, ऑडिट, सामान्य।'"
+ },
+ {
+  "why": "Finance app: the settings groups of this app",
+  "file": "HelpMl.gs",
+  "find": "'ക്രമീകരണങ്ങൾ മേഖല തിരിച്ചാണ്: വാങ്ങൽ, ആവശ്യപ്പെടൽ, പൊരുത്തം, പണമടവ്, വിൽപന, പൊതുവായത്.'",
+  "replace": "'ക്രമീകരണങ്ങൾ മേഖല തിരിച്ചാണ്: രേഖകൾ, TDS, ഉപഭോക്തൃ പണമടവ്, പണമടവ്, വിൽപന, ബജറ്റ്, ഓഡിറ്റ്, പൊതുവായത്.'"
+ },
+ {
+  "why": "Finance app: the settings groups of this app",
+  "file": "HelpData.gs",
+  "find": "typing a group\\'s name (receiving, payments, stock) shows that whole group.",
+  "replace": "typing a group\\'s name (payments, TDS, budget) shows that whole group."
+ },
+ {
+  "why": "Finance app: the settings groups of this app",
+  "file": "HelpHi.gs",
+  "find": "किसी समूह का नाम (प्राप्ति, भुगतान, स्टॉक) लिखने पर",
+  "replace": "किसी समूह का नाम (भुगतान, TDS, बजट) लिखने पर"
+ },
+ {
+  "why": "Finance app: the settings groups of this app",
+  "file": "HelpMl.gs",
+  "find": "ഒരു ഗ്രൂപ്പിന്റെ പേര് (സ്വീകരണം, പേയ്മെന്റ്, സ്റ്റോക്ക്) ടൈപ്പ് ചെയ്താൽ",
+  "replace": "ഒരു ഗ്രൂപ്പിന്റെ പേര് (പേയ്മെന്റ്, TDS, ബജറ്റ്) ടൈപ്പ് ചെയ്താൽ"
+ },
+ {
+  "why": "Finance app: no open orders or stock hold a party or item back",
+  "file": "HelpData.gs",
+  "find": "(a party or item must be set inactive first, with no dues, open orders or stock)",
+  "replace": "(a party or item must be set inactive first, with no dues)"
+ },
+ {
+  "why": "Finance app: no open orders or stock hold a party or item back",
+  "file": "HelpHi.gs",
+  "find": "(पार्टी या सामान पहले निष्क्रिय हो, बिना बकाया, खुले ऑर्डर या स्टॉक के)",
+  "replace": "(पार्टी या सामान पहले निष्क्रिय हो, बिना बकाया के)"
+ },
+ {
+  "why": "Finance app: no open orders or stock hold a party or item back",
+  "file": "HelpMl.gs",
+  "find": "(പാർട്ടിയോ ഇനമോ ആദ്യം നിഷ്ക്രിയമാക്കണം, കുടിശ്ശിക, തുറന്ന ഓർഡറുകൾ, സ്റ്റോക്ക് ഇല്ലാതെ)",
+  "replace": "(പാർട്ടിയോ ഇനമോ ആദ്യം നിഷ്ക്രിയമാക്കണം, കുടിശ്ശിക ഇല്ലാതെ)"
+ },
+ {
+  "why": "Finance app: a group company kept here is linked for consolidated accounts; trading between them and HR set-up are not in this app",
+  "file": "HelpData.gs",
+  "find": "chart of accounts, settings, number formats from 1, rules and HR set-up. Its books, stock, people and documents stay apart.",
+  "replace": "chart of accounts, settings, number formats from 1 and rules. Its books, people and documents stay apart."
+ },
+ {
+  "why": "Finance app: a group company kept here is linked for consolidated accounts; trading between them and HR set-up are not in this app",
+  "file": "HelpHi.gs",
+  "find": "खातों का चार्ट, सेटिंग्स, 1 से शुरू होने वाले नंबर, नियम और एचआर सेटअप। इसके खाते, स्टॉक, लोग और दस्तावेज़ अलग रहते हैं।",
+  "replace": "खातों का चार्ट, सेटिंग्स, 1 से शुरू होने वाले नंबर और नियम। इसके खाते, लोग और दस्तावेज़ अलग रहते हैं।"
+ },
+ {
+  "why": "Finance app: a group company kept here is linked for consolidated accounts; trading between them and HR set-up are not in this app",
+  "file": "HelpMl.gs",
+  "find": "അക്കൗണ്ട് ചാർട്ട്, ക്രമീകരണങ്ങൾ, 1 മുതൽ തുടങ്ങുന്ന നമ്പറുകൾ, നിയമങ്ങൾ, HR സജ്ജീകരണം. ഇതിന്റെ അക്കൗണ്ടുകൾ, സ്റ്റോക്ക്, ആളുകൾ, രേഖകൾ എന്നിവ വേറിട്ട് നിൽക്കുന്നു.",
+  "replace": "അക്കൗണ്ട് ചാർട്ട്, ക്രമീകരണങ്ങൾ, 1 മുതൽ തുടങ്ങുന്ന നമ്പറുകൾ, നിയമങ്ങൾ. ഇതിന്റെ അക്കൗണ്ടുകൾ, ആളുകൾ, രേഖകൾ എന്നിവ വേറിട്ട് നിൽക്കുന്നു."
+ },
+ {
+  "why": "Finance app: a group company kept here is linked for consolidated accounts; trading between them and HR set-up are not in this app",
+  "file": "HelpData.gs",
+  "find": "['Trading between them', 'To buy and sell between two group companies kept here, link them on both sides: edit the group company, pick it as the Company in this DigiTrans and the party it trades as (a customer for what you sell it, a vendor for what you buy from it).']",
+  "replace": "['Linking them for consolidated accounts', 'For consolidated accounts, link each group company kept here on both sides: edit the group company and pick it as the Company in this DigiTrans, with the party it trades as.']"
+ },
+ {
+  "why": "Finance app: a group company kept here is linked for consolidated accounts; trading between them and HR set-up are not in this app",
+  "file": "HelpHi.gs",
+  "find": "['उनके बीच लेन-देन', 'यहाँ रखी दो समूह की कंपनियों के बीच खरीद-बिक्री के लिए उन्हें दोनों ओर से जोड़ें: समूह की कंपनी बदलें, उसे इस DigiTrans की कंपनी और वह जिस पार्टी के रूप में लेन-देन करती है (जो आप बेचते हैं उसके लिए ग्राहक, जो खरीदते हैं उसके लिए विक्रेता) चुनें।']",
+  "replace": "['समेकित खातों के लिए जोड़ना', 'समेकित खातों के लिए यहाँ रखी हर समूह की कंपनी को दोनों ओर से जोड़ें: समूह की कंपनी बदलें और उसे इस DigiTrans की कंपनी के रूप में चुनें, साथ में वह पार्टी जिसके रूप में वह लेन-देन करती है।']"
+ },
+ {
+  "why": "Finance app: a group company kept here is linked for consolidated accounts; trading between them and HR set-up are not in this app",
+  "file": "HelpMl.gs",
+  "find": "['അവയ്ക്കിടയിലെ ഇടപാട്', 'ഇവിടെ സൂക്ഷിക്കുന്ന രണ്ട് ഗ്രൂപ്പ് കമ്പനികൾ തമ്മിൽ വാങ്ങാനും വിൽക്കാനും, ഇരുവശത്തും അവയെ ബന്ധിപ്പിക്കുക: ഗ്രൂപ്പ് സ്ഥാപനം എഡിറ്റ് ചെയ്ത്, ഈ DigiTrans-ലെ കമ്പനിയും അത് ഇടപാട് നടത്തുന്ന പാർട്ടിയും (നിങ്ങൾ വിൽക്കുന്നതിന് ഉപഭോക്താവ്, വാങ്ങുന്നതിന് വെണ്ടർ) തിരഞ്ഞെടുക്കുക.']",
+  "replace": "['ഏകീകൃത കണക്കുകൾക്കായി ബന്ധിപ്പിക്കൽ', 'ഏകീകൃത കണക്കുകൾക്കായി ഇവിടെ സൂക്ഷിക്കുന്ന ഓരോ ഗ്രൂപ്പ് കമ്പനിയെയും ഇരുവശത്തും ബന്ധിപ്പിക്കുക: ഗ്രൂപ്പ് സ്ഥാപനം എഡിറ്റ് ചെയ്ത് ഈ DigiTrans-ലെ കമ്പനിയായി തിരഞ്ഞെടുക്കുക, അത് ഇടപാട് നടത്തുന്ന പാർട്ടിയോടൊപ്പം.']"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "'Name, item code, category, stock unit and HSN/SAC code.'",
+  "replace": "'Name, item code, category, unit and HSN/SAC code.'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "'नाम, आइटम कोड, श्रेणी, स्टॉक इकाई और HSN/SAC कोड।'",
+  "replace": "'नाम, आइटम कोड, श्रेणी, इकाई और HSN/SAC कोड।'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "'പേര്, ഇന കോഡ്, വിഭാഗം, സ്റ്റോക്ക് യൂണിറ്റ്, HSN/SAC കോഡ്.'",
+  "replace": "'പേര്, ഇന കോഡ്, വിഭാഗം, യൂണിറ്റ്, HSN/SAC കോഡ്.'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "'Bought or sold in a bag, box or drum? Tap Add a unit, pick it and say how many of the stock unit it holds (1 BAG = 50 KGS). Then choose Buy in and Sell in.'",
+  "replace": "'Sold in a bag, box or drum? Tap Add a unit, pick it and say how many of the unit it holds (1 BAG = 50 KGS). Then choose Sell in.'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "'बोरी, डिब्बे या ड्रम में खरीदते या बेचते हैं? इकाई जोड़ें पर टैप करें, उसे चुनें और बताएँ उसमें स्टॉक इकाई के कितने हैं (1 BAG = 50 KGS)। फिर इसमें खरीदें और इसमें बेचें चुनें।'",
+  "replace": "'बोरी, डिब्बे या ड्रम में बेचते हैं? इकाई जोड़ें पर टैप करें, उसे चुनें और बताएँ उसमें इकाई के कितने हैं (1 BAG = 50 KGS)। फिर इसमें बेचें चुनें।'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "'ചാക്കിലോ പെട്ടിയിലോ ഡ്രമ്മിലോ വാങ്ങുകയോ വിൽക്കുകയോ ചെയ്യുന്നോ? യൂണിറ്റ് ചേർക്കുക ടാപ്പ് ചെയ്ത്, അത് തിരഞ്ഞെടുത്ത്, അതിൽ എത്ര സ്റ്റോക്ക് യൂണിറ്റ് ഉണ്ടെന്ന് പറയുക (1 BAG = 50 KGS). പിന്നെ വാങ്ങുന്ന യൂണിറ്റും വിൽക്കുന്ന യൂണിറ്റും തിരഞ്ഞെടുക്കുക.'",
+  "replace": "'ചാക്കിലോ പെട്ടിയിലോ ഡ്രമ്മിലോ വിൽക്കുന്നോ? യൂണിറ്റ് ചേർക്കുക ടാപ്പ് ചെയ്ത്, അത് തിരഞ്ഞെടുത്ത്, അതിൽ എത്ര യൂണിറ്റ് ഉണ്ടെന്ന് പറയുക (1 BAG = 50 KGS). പിന്നെ വിൽക്കുന്ന യൂണിറ്റ് തിരഞ്ഞെടുക്കുക.'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "Accounts checks it before the item can be billed or ordered.'",
+  "replace": "Accounts checks it and taps Approve before the item can be billed.'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "आइटम का बिल या ऑर्डर होने से पहले खाते इसे जाँचते हैं।'",
+  "replace": "आइटम का बिल होने से पहले खाते इसे जाँचकर मंज़ूर पर टैप करते हैं।'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "ഇനം ബിൽ ചെയ്യുകയോ ഓർഡർ ചെയ്യുകയോ ചെയ്യുന്നതിന് മുമ്പ് അക്കൗണ്ട്സ് ഇത് പരിശോധിക്കുന്നു.'",
+  "replace": "ഇനം ബിൽ ചെയ്യുന്നതിന് മുമ്പ് അക്കൗണ്ട്സ് ഇത് പരിശോധിച്ച് അംഗീകരിക്കുക ടാപ്പ് ചെയ്യുന്നു.'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "'Selling rate, MRP, the lowest price allowed without approval, and the purchase rate.'",
+  "replace": "'Selling rate, MRP and the lowest price allowed.'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "'बिक्री दर, MRP, बिना मंज़ूरी का सबसे कम दाम, और खरीद दर।'",
+  "replace": "'बिक्री दर, MRP और सबसे कम दाम।'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "'വിൽപന നിരക്ക്, MRP, അംഗീകാരമില്ലാതെയുള്ള ഏറ്റവും കുറഞ്ഞ വില, വാങ്ങൽ നിരക്ക്.'",
+  "replace": "'വിൽപന നിരക്ക്, MRP, ഏറ്റവും കുറഞ്ഞ വില.'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "['Ordering in bags, keeping stock in kg', 'Orders, receipts, bills and deliveries can be in bags; stock, issues and counts stay in kg. The screen shows how many kg each line is. Rates, the MRP and the lowest price on the item are per stock unit.']",
+  "replace": "['Billing in bags, pricing in kg', 'A bill line can be in bags; the screen shows how many kg it is. Rates, the MRP and the lowest price on the item are per unit (kg).']"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "['बोरी में ऑर्डर, स्टॉक किलो में', 'ऑर्डर, माल प्राप्ति, बिल और डिलीवरी बोरी में हो सकते हैं; स्टॉक, देना और गिनती किलो में रहते हैं। स्क्रीन बताती है हर पंक्ति कितने किलो है। आइटम पर दरें, MRP और सबसे कम दाम स्टॉक इकाई के हिसाब से हैं।']",
+  "replace": "['बोरी में बिल, दाम किलो में', 'बिल की पंक्ति बोरी में हो सकती है; स्क्रीन बताती है वह कितने किलो है। आइटम पर दरें, MRP और सबसे कम दाम इकाई (किलो) के हिसाब से हैं।']"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "['ചാക്കിൽ ഓർഡർ, സ്റ്റോക്ക് കിലോയിൽ', 'ഓർഡറുകൾ, സാധന രസീതുകൾ, ബില്ലുകൾ, ഡെലിവറികൾ ചാക്കിൽ ആകാം; സ്റ്റോക്ക്, നൽകൽ, എണ്ണൽ എന്നിവ കിലോയിൽ തുടരും. ഓരോ വരിയും എത്ര കിലോ ആണെന്ന് സ്ക്രീൻ പറയുന്നു. ഇനത്തിലെ നിരക്കുകളും MRP-യും ഏറ്റവും കുറഞ്ഞ വിലയും സ്റ്റോക്ക് യൂണിറ്റ് അനുസരിച്ചാണ്.']",
+  "replace": "['ചാക്കിൽ ബിൽ, വില കിലോയിൽ', 'ബില്ലിലെ വരി ചാക്കിൽ ആകാം; അത് എത്ര കിലോ ആണെന്ന് സ്ക്രീൻ പറയുന്നു. ഇനത്തിലെ നിരക്കുകളും MRP-യും ഏറ്റവും കുറഞ്ഞ വിലയും യൂണിറ്റ് (കിലോ) അനുസരിച്ചാണ്.']"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "others see them greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services. Save shows",
+  "replace": "others see them greyed. Save shows"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "दिखते हैं। स्टॉक, गुणवत्ता, लैब और समाप्ति के बॉक्स तभी दिखते हैं जब आपकी कंपनी DigiTrans के वे हिस्से उपयोग करती है, और सेवाओं के लिए नहीं। सेव करें",
+  "replace": "दिखते हैं। सेव करें"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "കാണും. സ്റ്റോക്ക്, ഗുണനിലവാരം, ലാബ്, കാലാവധി ബോക്സുകൾ നിങ്ങളുടെ കമ്പനി DigiTrans-ന്റെ ആ ഭാഗങ്ങൾ ഉപയോഗിക്കുമ്പോൾ മാത്രമേ കാണൂ, സേവനങ്ങൾക്ക് കാണില്ല. സേവ് ചെയ്യുക",
+  "replace": "കാണും. സേവ് ചെയ്യുക"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "Scanning any of them finds the item, at the store and at the counter.",
+  "replace": "Typing or scanning any of them in an item box finds the item."
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "इनमें से किसी को भी स्कैन करने पर वस्तु मिलती है, स्टोर पर और काउंटर पर।",
+  "replace": "इनमें से किसी को भी आइटम बॉक्स में लिखने या स्कैन करने पर वस्तु मिलती है।"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "ഇവയിൽ ഏത് സ്കാൻ ചെയ്താലും ഇനം കിട്ടും, സ്റ്റോറിലും കൗണ്ടറിലും.",
+  "replace": "ഇവയിൽ ഏത് ഇനം ബോക്സിൽ ടൈപ്പ് ചെയ്താലും സ്കാൻ ചെയ്താലും ഇനം കിട്ടും."
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "Two items with the same name are hard to tell apart on orders,",
+  "replace": "Two items with the same name are hard to tell apart on bills,"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "एक ही नाम के दो सामान ऑर्डर पर पहचानना कठिन है,",
+  "replace": "एक ही नाम के दो सामान बिल पर पहचानना कठिन है,"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "ഒരേ പേരുള്ള രണ്ട് ഇനങ്ങൾ ഓർഡറുകളിൽ വേർതിരിക്കാൻ പ്രയാസമാണ്,",
+  "replace": "ഒരേ പേരുള്ള രണ്ട് ഇനങ്ങൾ ബില്ലുകളിൽ വേർതിരിക്കാൻ പ്രയാസമാണ്,"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "prices (when you keep prices), stock and quality settings.",
+  "replace": "and prices (when you keep prices)."
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "कीमतों (जब आप कीमतें रखते हों), स्टॉक और गुणवत्ता सेटिंग से भर जाता है।",
+  "replace": "और कीमतों (जब आप कीमतें रखते हों) से भर जाता है।"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "വിലകൾ (നിങ്ങൾ വിലകൾ സൂക്ഷിക്കുന്നെങ്കിൽ), സ്റ്റോക്ക്, ഗുണനിലവാര ക്രമീകരണങ്ങൾ എന്നിവയോടെ ഫോം നിറയും.",
+  "replace": "വിലകൾ (നിങ്ങൾ വിലകൾ സൂക്ഷിക്കുന്നെങ്കിൽ) എന്നിവയോടെ ഫോം നിറയും."
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "saves the items, with their GST, rate and stock you see",
+  "replace": "saves the items, with their GST and rate you see"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "आइटम सूची, GST, दर और स्टॉक के साथ",
+  "replace": "आइटम सूची, GST और दर के साथ"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "ഇനങ്ങളുടെ ലിസ്റ്റ്, GST, നിരക്ക്, സ്റ്റോക്ക് സഹിതം",
+  "replace": "ഇനങ്ങളുടെ ലിസ്റ്റ്, GST, നിരക്ക് സഹിതം"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpData.gs",
+  "find": "Items and Stock have an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale). Goods made in production come into stock as production output, apart from goods received.'",
+  "replace": "Items has an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale).'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpHi.gs",
+  "find": "आइटम और स्टॉक में वस्तु का प्रकार सूची से एक ही प्रकार देख सकते हैं; Excel से आयात के आइटम टेम्पलेट में वस्तु का प्रकार कॉलम है (खाली = पुनर्विक्रय का माल)। उत्पादन में बना माल प्राप्त माल से अलग, उत्पादन आउटपुट के रूप में स्टॉक में आता है।'",
+  "replace": "आइटम में वस्तु का प्रकार सूची से एक ही प्रकार देख सकते हैं; Excel से आयात के आइटम टेम्पलेट में वस्तु का प्रकार कॉलम है (खाली = पुनर्विक्रय का माल)।'"
+ },
+ {
+  "why": "Finance app: the item keeps its name, unit, HSN/SAC, GST and selling prices; stock, buying, quality and storage are in the Purchase & Stores app",
+  "file": "HelpMl.gs",
+  "find": "ഇനങ്ങളിലും സ്റ്റോക്കിലും ഇനത്തിന്റെ തരം പട്ടികയിൽ നിന്ന് ഒരു തരം മാത്രം കാണാം; Excel-ൽ നിന്ന് ഇറക്കുമതിയിലെ ഇനങ്ങളുടെ ടെംപ്ലേറ്റിൽ ഇനത്തിന്റെ തരം കോളം ഉണ്ട് (ശൂന്യം = പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം). ഉൽപ്പാദനത്തിൽ ഉണ്ടാക്കിയ സാധനം ലഭിച്ച സാധനത്തിൽ നിന്ന് വേറിട്ട്, ഉൽപ്പാദന ഔട്ട്പുട്ടായി സ്റ്റോക്കിൽ വരുന്നു.'",
+  "replace": "ഇനങ്ങളിൽ ഇനത്തിന്റെ തരം പട്ടികയിൽ നിന്ന് ഒരു തരം മാത്രം കാണാം; Excel-ൽ നിന്ന് ഇറക്കുമതിയിലെ ഇനങ്ങളുടെ ടെംപ്ലേറ്റിൽ ഇനത്തിന്റെ തരം കോളം ഉണ്ട് (ശൂന്യം = പുനർവിൽപ്പനയ്ക്കുള്ള സാധനം).'"
+ },
+ {
+  "why": "Finance app: the templates are parties, items, categories, branches, opening dues and fixed assets (no employees, locations, vendor items or open orders)",
+  "file": "HelpData.gs",
+  "find": "sum: 'Bring in many parties, items, employees and other masters at once from an Excel file.'",
+  "replace": "sum: 'Bring in many parties, items, opening dues and other masters at once from an Excel file.'"
+ },
+ {
+  "why": "Finance app: the templates are parties, items, categories, branches, opening dues and fixed assets (no employees, locations, vendor items or open orders)",
+  "file": "HelpHi.gs",
+  "find": "'बहुत सी पार्टियाँ, आइटम, कर्मचारी और दूसरे मास्टर एक बार में एक्सेल फ़ाइल से लाएँ।'",
+  "replace": "'बहुत सी पार्टियाँ, आइटम, प्रारंभिक बकाया और दूसरे मास्टर एक बार में एक्सेल फ़ाइल से लाएँ।'"
+ },
+ {
+  "why": "Finance app: the templates are parties, items, categories, branches, opening dues and fixed assets (no employees, locations, vendor items or open orders)",
+  "file": "HelpMl.gs",
+  "find": "'ധാരാളം പാർട്ടികൾ, ഇനങ്ങൾ, ജീവനക്കാർ, മറ്റ് മാസ്റ്ററുകൾ എന്നിവ ഒറ്റയടിക്ക് ഒരു എക്സൽ ഫയലിൽ നിന്ന് കൊണ്ടുവരിക.'",
+  "replace": "'ധാരാളം പാർട്ടികൾ, ഇനങ്ങൾ, പ്രാരംഭ കുടിശ്ശിക, മറ്റ് മാസ്റ്ററുകൾ എന്നിവ ഒറ്റയടിക്ക് ഒരു എക്സൽ ഫയലിൽ നിന്ന് കൊണ്ടുവരിക.'"
+ },
+ {
+  "why": "Finance app: the templates are parties, items, categories, branches, opening dues and fixed assets (no employees, locations, vendor items or open orders)",
+  "file": "HelpData.gs",
+  "find": "'Each format has a column for every field of its screen: parties with their country, a second address line, contact people, bank account, salesperson, agent and price list (and Accounts\\' payment terms, credit limit and TDS with a lower-deduction certificate); items with every stock, quality, lab and storage field; locations with code, branch, ranges and capacity; employees with notice period, blood group, home address and emergency contact. The Choices sheet lists what each column accepts, and the note under each caption says how to fill it.'",
+  "replace": "'Each format has a column for the fields of its screen: parties with their country, GST number and PAN, MSME, mobile, e-mail, address and bank account (customers also the segment, price list, payment terms and credit limits; vendors Accounts\\' payment terms and TDS with a lower-deduction certificate); items with their units, HSN/SAC, GST, prices and barcodes; categories with their purchase class and ledger; branches; opening dues; fixed assets with their cost and depreciation up to the cut-over date. The Choices sheet lists what each column accepts, and the note under each caption says how to fill it.'"
+ },
+ {
+  "why": "Finance app: the templates are parties, items, categories, branches, opening dues and fixed assets (no employees, locations, vendor items or open orders)",
+  "file": "HelpHi.gs",
+  "find": "'हर प्रारूप में उसकी स्क्रीन के हर फ़ील्ड का कॉलम है: पार्टियाँ देश, पते की दूसरी पंक्ति, संपर्क व्यक्ति, बैंक खाता, विक्रेता, एजेंट और मूल्य सूची के साथ (और Accounts की भुगतान शर्तें, क्रेडिट सीमा और कम कटौती प्रमाणपत्र सहित TDS); सामान हर स्टॉक, गुणवत्ता, लैब और भंडारण फ़ील्ड के साथ; स्थान कोड, शाखा, सीमाओं और क्षमता के साथ; कर्मचारी नोटिस अवधि, ब्लड ग्रुप, घर का पता और आपात संपर्क के साथ। Choices शीट बताती है कि हर कॉलम क्या लेता है, और हर शीर्षक के नीचे का नोट बताता है कि कैसे भरें।'",
+  "replace": "'हर प्रारूप में उसकी स्क्रीन के फ़ील्ड के कॉलम हैं: पार्टियाँ देश, GST नंबर और PAN, MSME, मोबाइल, ई-मेल, पता और बैंक खाते के साथ (ग्राहकों के लिए सेगमेंट, मूल्य सूची, भुगतान शर्तें और क्रेडिट सीमाएँ भी; विक्रेताओं के लिए Accounts की भुगतान शर्तें और कम कटौती प्रमाणपत्र सहित TDS); सामान इकाइयों, HSN/SAC, GST, दामों और बारकोड के साथ; श्रेणियाँ खरीद वर्ग और खाते के साथ; शाखाएँ; प्रारंभिक बकाया; स्थायी संपत्ति लागत और कट-ओवर तारीख़ तक के मूल्यह्रास के साथ। Choices शीट बताती है कि हर कॉलम क्या लेता है, और हर शीर्षक के नीचे का नोट बताता है कि कैसे भरें।'"
+ },
+ {
+  "why": "Finance app: the templates are parties, items, categories, branches, opening dues and fixed assets (no employees, locations, vendor items or open orders)",
+  "file": "HelpMl.gs",
+  "find": "'ഓരോ ഫോർമാറ്റിലും അതിന്റെ സ്ക്രീനിലെ ഓരോ ഫീൽഡിനും ഒരു കോളമുണ്ട്: പാർട്ടികൾ രാജ്യം, വിലാസത്തിന്റെ രണ്ടാം വരി, കോൺടാക്റ്റ് വ്യക്തികൾ, ബാങ്ക് അക്കൗണ്ട്, സെയിൽസ്പേഴ്സൺ, ഏജന്റ്, വില പട്ടിക എന്നിവയോടെ (അക്കൗണ്ട്സിന്റെ പേയ്മെന്റ് വ്യവസ്ഥകൾ, ക്രെഡിറ്റ് പരിധി, കുറഞ്ഞ കിഴിവ് സർട്ടിഫിക്കറ്റോടെ TDS എന്നിവയും); ഇനങ്ങൾ എല്ലാ സ്റ്റോക്ക്, ഗുണനിലവാര, ലാബ്, സംഭരണ ഫീൽഡുകളോടെ; സ്ഥലങ്ങൾ കോഡ്, ശാഖ, പരിധികൾ, ശേഷി എന്നിവയോടെ; ജീവനക്കാർ നോട്ടീസ് കാലയളവ്, രക്തഗ്രൂപ്പ്, വീട്ടുവിലാസം, അടിയന്തര കോൺടാക്റ്റ് എന്നിവയോടെ. ഓരോ കോളവും എന്ത് സ്വീകരിക്കുമെന്ന് Choices ഷീറ്റ് പറയുന്നു, ഓരോ തലക്കെട്ടിനും താഴെയുള്ള കുറിപ്പ് എങ്ങനെ പൂരിപ്പിക്കണമെന്നും.'",
+  "replace": "'ഓരോ ഫോർമാറ്റിലും അതിന്റെ സ്ക്രീനിലെ ഫീൽഡുകൾക്ക് കോളങ്ങളുണ്ട്: പാർട്ടികൾ രാജ്യം, GST നമ്പർ, PAN, MSME, മൊബൈൽ, ഇ-മെയിൽ, വിലാസം, ബാങ്ക് അക്കൗണ്ട് എന്നിവയോടെ (ഉപഭോക്താക്കൾക്ക് സെഗ്മെന്റ്, വില പട്ടിക, പേയ്മെന്റ് വ്യവസ്ഥകൾ, ക്രെഡിറ്റ് പരിധികൾ എന്നിവയും; വെണ്ടർമാർക്ക് അക്കൗണ്ട്സിന്റെ പേയ്മെന്റ് വ്യവസ്ഥകളും കുറഞ്ഞ കിഴിവ് സർട്ടിഫിക്കറ്റോടെ TDS-ഉം); ഇനങ്ങൾ യൂണിറ്റുകൾ, HSN/SAC, GST, വിലകൾ, ബാർകോഡുകൾ എന്നിവയോടെ; വിഭാഗങ്ങൾ വാങ്ങൽ ക്ലാസും ലെഡ്ജറും സഹിതം; ശാഖകൾ; പ്രാരംഭ കുടിശ്ശിക; സ്ഥിര ആസ്തികൾ വിലയും കട്ട്-ഓവർ തീയതി വരെയുള്ള മൂല്യത്തകർച്ചയും സഹിതം. ഓരോ കോളവും എന്ത് സ്വീകരിക്കുമെന്ന് Choices ഷീറ്റ് പറയുന്നു, ഓരോ തലക്കെട്ടിനും താഴെയുള്ള കുറിപ്പ് എങ്ങനെ പൂരിപ്പിക്കണമെന്നും.'"
+ },
+ {
+  "why": "Finance app: no org chart or designations; roles are given on Users",
+  "file": "HelpData.gs",
+  "find": "'A role that is on can be given on Users (or through a designation on the org chart). A role that is off cannot be given.'",
+  "replace": "'A role that is on can be given on Users. A role that is off cannot be given.'"
+ },
+ {
+  "why": "Finance app: no org chart or designations; roles are given on Users",
+  "file": "HelpHi.gs",
+  "find": "'चालू भूमिका उपयोगकर्ता में (या संगठन चार्ट पर पदनाम से) दी जा सकती है। बंद भूमिका नहीं दी जा सकती।'",
+  "replace": "'चालू भूमिका उपयोगकर्ता में दी जा सकती है। बंद भूमिका नहीं दी जा सकती।'"
+ },
+ {
+  "why": "Finance app: no org chart or designations; roles are given on Users",
+  "file": "HelpMl.gs",
+  "find": "'ഓണായ റോൾ ഉപയോക്താക്കളിൽ (അല്ലെങ്കിൽ ഓർഗ് ചാർട്ടിലെ പദവി വഴി) നൽകാം. ഓഫായ റോൾ നൽകാനാകില്ല.'",
+  "replace": "'ഓണായ റോൾ ഉപയോക്താക്കളിൽ നൽകാം. ഓഫായ റോൾ നൽകാനാകില്ല.'"
+ },
+ {
+  "why": "Finance app: no org chart or designations; roles are given on Users",
+  "file": "HelpData.gs",
+  "find": "'Sensitive rights (salaries, personal details, attendance records, users and roles, the edit log, settings) are never given",
+  "replace": "'Sensitive rights (users and roles, the edit log, settings) are never given"
+ },
+ {
+  "why": "Finance app: no org chart or designations; roles are given on Users",
+  "file": "HelpHi.gs",
+  "find": "'संवेदनशील अधिकार (वेतन, निजी विवरण, हाज़िरी रिकॉर्ड, उपयोगकर्ता और भूमिकाएँ, बदलाव रिकॉर्ड, सेटिंग्स) कभी",
+  "replace": "'संवेदनशील अधिकार (उपयोगकर्ता और भूमिकाएँ, बदलाव रिकॉर्ड, सेटिंग्स) कभी"
+ },
+ {
+  "why": "Finance app: no org chart or designations; roles are given on Users",
+  "file": "HelpMl.gs",
+  "find": "'സൂക്ഷ്മ അവകാശങ്ങൾ (ശമ്പളം, സ്വകാര്യ വിവരങ്ങൾ, ഹാജർ രേഖകൾ, ഉപയോക്താക്കളും റോളുകളും, മാറ്റങ്ങളുടെ രേഖ, ക്രമീകരണങ്ങൾ) ഒരിക്കലും",
+  "replace": "'സൂക്ഷ്മ അവകാശങ്ങൾ (ഉപയോക്താക്കളും റോളുകളും, മാറ്റങ്ങളുടെ രേഖ, ക്രമീകരണങ്ങൾ) ഒരിക്കലും"
+ },
+ {
+  "why": "The credit notes topic's flowchart is not in this app; it points to r2r",
+  "file": "HelpData.gs",
+  "find": "t: 'Credit notes and sales returns', flow: 'o2c',",
+  "replace": "t: 'Credit notes and sales returns', flow: 'r2r',"
+ },
+ {
+  "why": "Overview: bills to customers and from vendors get a box, joined to receivables and payables",
+  "file": "HelpData.gs",
+  "find": "      ['ar', 'step', 1, 5, 'Accounts: receivables', 'collect'],",
+  "replace": "      ['bl', 'step', 1, 3, 'Bills to customers', 'bill'],\n      ['eb', 'step', 3, 3, 'Bills from vendors: expense bills', 'expense_bills'],\n      ['ar', 'step', 1, 5, 'Accounts: receivables', 'collect'],"
+ },
+ {
+  "why": "Overview: bills to customers and from vendors get a box, joined to receivables and payables",
+  "file": "HelpData.gs",
+  "find": "edges: [['co', 'ms'], ['ms', 'pv'], ['ar', 'end'],",
+  "replace": "edges: [['co', 'ms'], ['ms', 'pv'], ['ms', 'bl'], ['bl', 'ar'], ['ms', 'eb'], ['eb', 'pay'], ['eb', 'ap', '', 'dash'], ['ar', 'end'],"
+ },
+ {
+  "why": "Overview: bills to customers and from vendors get a box, joined to receivables and payables",
+  "file": "HelpHi.gs",
+  "find": "ap: 'सभी विभागों की मंज़ूरियाँ',",
+  "replace": "ap: 'सभी विभागों की मंज़ूरियाँ', bl: 'ग्राहकों को बिल', eb: 'विक्रेताओं के बिल: खर्च बिल',"
+ },
+ {
+  "why": "Overview: bills to customers and from vendors get a box, joined to receivables and payables",
+  "file": "HelpMl.gs",
+  "find": "ap: 'എല്ലാ വകുപ്പുകളിലെയും അംഗീകാരങ്ങൾ',",
+  "replace": "ap: 'എല്ലാ വകുപ്പുകളിലെയും അംഗീകാരങ്ങൾ', bl: 'ഉപഭോക്താക്കൾക്കുള്ള ബില്ലുകൾ', eb: 'വെണ്ടർമാരുടെ ബില്ലുകൾ: ചെലവ് ബില്ലുകൾ',"
+ },
+ {
+  "why": "Accounts flowchart: no purchase or payroll here; credit notes, cheques returned, refunds and the payment queue get a box",
+  "file": "HelpData.gs",
+  "find": "sum: 'Bills, receipts, payments and payroll post themselves; Accounts adds the rest,",
+  "replace": "sum: 'Bills, receipts and payments post themselves; Accounts adds the rest,"
+ },
+ {
+  "why": "Accounts flowchart: no purchase or payroll here; credit notes, cheques returned, refunds and the payment queue get a box",
+  "file": "HelpHi.gs",
+  "find": "'बिल, रसीद, भुगतान और वेतन अपने-आप दर्ज होते हैं;",
+  "replace": "'बिल, रसीद और भुगतान अपने-आप दर्ज होते हैं;"
+ },
+ {
+  "why": "Accounts flowchart: no purchase or payroll here; credit notes, cheques returned, refunds and the payment queue get a box",
+  "file": "HelpMl.gs",
+  "find": "'ബില്ലുകൾ, രസീതുകൾ, പേയ്‌മെന്റുകൾ, ശമ്പളം സ്വയം പോസ്റ്റ് ചെയ്യും;",
+  "replace": "'ബില്ലുകൾ, രസീതുകൾ, പേയ്‌മെന്റുകൾ സ്വയം പോസ്റ്റ് ചെയ്യും;"
+ },
+ {
+  "why": "Accounts flowchart: no purchase or payroll here; credit notes, cheques returned, refunds and the payment queue get a box",
+  "file": "HelpData.gs",
+  "find": "      ['a', 'start', 1, 0, 'Sales, purchase and payroll post by themselves', ''],",
+  "replace": "      ['a', 'start', 1, 0, 'Bills, receipts and payments post by themselves', ''],\n      ['p1', 'step', 4, 1, 'Credit notes on bills', 'credit_notes'],\n      ['p2', 'step', 4, 2, 'Cheques that came back', 'bounces'],\n      ['p3', 'step', 4, 3, 'Advances paid back', 'refunds'],\n      ['p4', 'step', 4, 4, 'Payment queue: vendor bills paid in the bank', 'queue'],"
+ },
+ {
+  "why": "Accounts flowchart: no purchase or payroll here; credit notes, cheques returned, refunds and the payment queue get a box",
+  "file": "HelpData.gs",
+  "find": "edges: [['a', 'b'], ['a', 'c'], ['a', 'd'],",
+  "replace": "edges: [['a', 'b'], ['a', 'c'], ['a', 'd'], ['a', 'p1', '', 'dash'], ['a', 'p2', '', 'dash'], ['a', 'p3', '', 'dash'], ['a', 'p4', '', 'dash'],"
+ },
+ {
+  "why": "Accounts flowchart: no purchase or payroll here; credit notes, cheques returned, refunds and the payment queue get a box",
+  "file": "HelpHi.gs",
+  "find": "a: 'बिक्री, खरीद और वेतन अपने-आप दर्ज',",
+  "replace": "a: 'बिल, रसीद और भुगतान अपने-आप दर्ज', p1: 'बिलों पर क्रेडिट नोट', p2: 'लौटे चेक', p3: 'लौटाए गए अग्रिम', p4: 'भुगतान कतार: बैंक में चुकाए विक्रेता बिल',"
+ },
+ {
+  "why": "Accounts flowchart: no purchase or payroll here; credit notes, cheques returned, refunds and the payment queue get a box",
+  "file": "HelpMl.gs",
+  "find": "a: 'വിൽപ്പന, വാങ്ങൽ, ശമ്പളം സ്വയം പോസ്റ്റ്',",
+  "replace": "a: 'ബില്ലുകൾ, രസീതുകൾ, പേയ്മെന്റുകൾ സ്വയം പോസ്റ്റ്', p1: 'ബില്ലുകളിലെ ക്രെഡിറ്റ് നോട്ടുകൾ', p2: 'മടങ്ങിയ ചെക്കുകൾ', p3: 'തിരികെ നൽകിയ മുൻകൂറുകൾ', p4: 'പേയ്മെന്റ് ക്യൂ: ബാങ്കിൽ അടച്ച വെണ്ടർ ബില്ലുകൾ',"
+ },
+ {
+  "why": "Setting up: no employees here; departments and items get a box",
+  "file": "HelpData.gs",
+  "find": "'Parties, items, employees and opening dues from Excel'",
+  "replace": "'Parties, items and opening dues from Excel'"
+ },
+ {
+  "why": "Setting up: no employees here; departments and items get a box",
+  "file": "HelpHi.gs",
+  "find": "'Excel से पार्टियाँ, सामान, कर्मचारी और शुरुआती बकाया'",
+  "replace": "'Excel से पार्टियाँ, सामान और शुरुआती बकाया'"
+ },
+ {
+  "why": "Setting up: no employees here; departments and items get a box",
+  "file": "HelpMl.gs",
+  "find": "'Excel-ൽ നിന്ന് പാർട്ടികൾ, ഇനങ്ങൾ, ജീവനക്കാർ, ഓപ്പണിംഗ് കുടിശ്ശിക'",
+  "replace": "'Excel-ൽ നിന്ന് പാർട്ടികൾ, ഇനങ്ങൾ, ഓപ്പണിംഗ് കുടിശ്ശിക'"
+ },
+ {
+  "why": "Setting up: no employees here; departments and items get a box",
+  "file": "HelpData.gs",
+  "find": "      ['e', 'step', 1, 3, 'Document number formats', 'numbers'],",
+  "replace": "      ['e', 'step', 1, 3, 'Document number formats', 'numbers'],\n      ['d2', 'step', 0, 3, 'Departments and their heads', 'departments'],"
+ },
+ {
+  "why": "Setting up: no employees here; departments and items get a box",
+  "file": "HelpData.gs",
+  "find": "      ['h', 'step', 1, 5, 'Item categories', 'categories'],",
+  "replace": "      ['h', 'step', 1, 5, 'Item categories', 'categories'],\n      ['h2', 'step', 2, 5, 'Items: units, tax and selling prices', 'item'],"
+ },
+ {
+  "why": "Setting up: no employees here; departments and items get a box",
+  "file": "HelpData.gs",
+  "find": "['c', 'd', 'roles', 'r'], ['d', 'e'], ['e', 'f'], ['e', 'g'], ['f', 'h'], ['g', 'h'], ['h', 'i'],",
+  "replace": "['c', 'd', 'roles', 'r'], ['d', 'd2'], ['d', 'e'], ['e', 'f'], ['e', 'g'], ['f', 'h'], ['g', 'h'], ['h', 'h2'], ['h', 'i'],"
+ },
+ {
+  "why": "Setting up: no employees here; departments and items get a box",
+  "file": "HelpHi.gs",
+  "find": "h: 'सामान की श्रेणियाँ',",
+  "replace": "h: 'सामान की श्रेणियाँ', h2: 'सामान: इकाइयाँ, टैक्स और बिक्री दाम', d2: 'विभाग और उनके प्रमुख',"
+ },
+ {
+  "why": "Setting up: no employees here; departments and items get a box",
+  "file": "HelpMl.gs",
+  "find": "h: 'ഇന വിഭാഗങ്ങൾ',",
+  "replace": "h: 'ഇന വിഭാഗങ്ങൾ', h2: 'ഇനങ്ങൾ: യൂണിറ്റുകൾ, നികുതി, വിൽപന വിലകൾ', d2: 'വകുപ്പുകളും അവയുടെ മേധാവികളും',"
+ },
+ {
+  "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
+  "file": "HelpData.gs",
+  "find": "sum: 'What everyone does besides their department\\'s screens: tasks, messages, hours, claims, documents and feedback.',",
+  "replace": "sum: 'What everyone does besides their department\\'s screens: signing in, sending documents and keeping the company\\'s licences.',"
+ },
+ {
+  "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
+  "file": "HelpHi.gs",
+  "find": "'अपने विभाग की स्क्रीन के अलावा हर कोई जो करता है: काम, संदेश, घंटे, दावे, दस्तावेज़ और प्रतिक्रिया।'",
+  "replace": "'अपने विभाग की स्क्रीन के अलावा हर कोई जो करता है: साइन इन, दस्तावेज़ भेजना और कंपनी के लाइसेंस सँभालना।'"
+ },
+ {
+  "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
+  "file": "HelpMl.gs",
+  "find": "'സ്വന്തം വകുപ്പിന്റെ സ്ക്രീനുകൾക്ക് പുറമെ എല്ലാവരും ചെയ്യുന്നത്: ജോലികൾ, സന്ദേശങ്ങൾ, മണിക്കൂറുകൾ, ക്ലെയിമുകൾ, രേഖകൾ, ഫീഡ്ബാക്ക്.'",
+  "replace": "'സ്വന്തം വകുപ്പിന്റെ സ്ക്രീനുകൾക്ക് പുറമെ എല്ലാവരും ചെയ്യുന്നത്: സൈൻ ഇൻ, രേഖകൾ അയയ്ക്കൽ, കമ്പനിയുടെ ലൈസൻസുകൾ സൂക്ഷിക്കൽ.'"
+ },
+ {
+  "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
+  "file": "HelpData.gs",
+  "find": "      ['e', 'step', 3, 1, 'Documents sent as PDF', 'send_docs'],",
+  "replace": "      ['s', 'step', 0, 1, 'Sign in with your PIN or password', 'signin'],\n      ['e', 'step', 3, 1, 'Documents sent as PDF', 'send_docs'],"
+ },
+ {
+  "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
+  "file": "HelpData.gs",
+  "find": "      ['h', 'step', 2, 2, 'Documents and licences, with renewal reminders', 'records']",
+  "replace": "      ['h', 'step', 2, 2, 'Licences, with renewal reminders', 'records']"
+ },
+ {
+  "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
+  "file": "HelpData.gs",
+  "find": "edges: [['a', 'e']] }",
+  "replace": "edges: [['a', 's'], ['a', 'e'], ['a', 'h']] }"
+ },
+ {
+  "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
+  "file": "HelpHi.gs",
+  "find": "a: 'आपका दिन', e: 'दस्तावेज़ PDF में भेजे', h: 'दस्तावेज़ और लाइसेंस, नवीकरण याद के साथ'",
+  "replace": "a: 'आपका दिन', s: 'PIN या पासवर्ड से साइन इन', e: 'दस्तावेज़ PDF में भेजे', h: 'लाइसेंस, नवीकरण याद के साथ'"
+ },
+ {
+  "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
+  "file": "HelpMl.gs",
+  "find": "a: 'നിങ്ങളുടെ ദിവസം', e: 'രേഖകൾ PDF ആയി അയച്ചു', h: 'രേഖകളും ലൈസൻസുകളും, പുതുക്കൽ ഓർമ്മപ്പെടുത്തലുകളോടെ'",
+  "replace": "a: 'നിങ്ങളുടെ ദിവസം', s: 'PIN അല്ലെങ്കിൽ പാസ്‌വേഡ് ഉപയോഗിച്ച് സൈൻ ഇൻ', e: 'രേഖകൾ PDF ആയി അയച്ചു', h: 'ലൈസൻസുകൾ, പുതുക്കൽ ഓർമ്മപ്പെടുത്തലുകളോടെ'"
+ },
+ {
+  "why": "Industry modules here end in receipts, vouchers and loan entries; each box joined from the start",
+  "file": "HelpData.gs",
+  "find": "sum: 'More modules DigiTrans switches on for a kind of business: each ends in the usual orders, stock, receipts or vouchers.',",
+  "replace": "sum: 'More modules DigiTrans switches on for a kind of business: each ends in the usual receipts, vouchers or loan entries.',"
+ },
+ {
+  "why": "Industry modules here end in receipts, vouchers and loan entries; each box joined from the start",
+  "file": "HelpHi.gs",
+  "find": "हर एक सामान्य ऑर्डर, स्टॉक, रसीद या वाउचर में पूरा होता है।'",
+  "replace": "हर एक सामान्य रसीद, वाउचर या कर्ज़ प्रविष्टि में पूरा होता है।'"
+ },
+ {
+  "why": "Industry modules here end in receipts, vouchers and loan entries; each box joined from the start",
+  "file": "HelpMl.gs",
+  "find": "ഓരോന്നും സാധാരണ ഓർഡറുകൾ, സ്റ്റോക്ക്, രസീതുകൾ അല്ലെങ്കിൽ വൗച്ചറുകളിൽ അവസാനിക്കും.'",
+  "replace": "ഓരോന്നും സാധാരണ രസീതുകൾ, വൗച്ചറുകൾ അല്ലെങ്കിൽ വായ്പ എൻട്രികളിൽ അവസാനിക്കും.'"
+ },
+ {
+  "why": "Industry modules here end in receipts, vouchers and loan entries; each box joined from the start",
+  "file": "HelpData.gs",
+  "find": "edges: [['a', 'g5'], ['g5', 'd'], ['g7', 'd'], ['g8', 'd']]",
+  "replace": "edges: [['a', 'g5'], ['a', 'g7'], ['a', 'g8'], ['g5', 'd'], ['g7', 'd'], ['g8', 'd']]"
+ },
+ {
+  "why": "Names the Only roles that are on button, which lost its step with the org chart",
+  "file": "HelpData.gs",
+  "find": "'Tap the switches of the roles you want. Nothing changes until you press Update. Write the reason, then Update.'",
+  "replace": "'Tap the switches of the roles you want; Only roles that are on hides the others. Nothing changes until you press Update. Write the reason, then Update.'"
+ },
+ {
+  "why": "Names the Only roles that are on button, which lost its step with the org chart",
+  "file": "HelpHi.gs",
+  "find": "'जिन भूमिकाओं को चाहिए उनके स्विच टैप करें। अपडेट करें दबाने तक कुछ नहीं बदलता। कारण लिखें, फिर अपडेट करें।'",
+  "replace": "'जिन भूमिकाओं को चाहिए उनके स्विच टैप करें; केवल चालू भूमिकाएँ बाकी को छिपाता है। अपडेट करें दबाने तक कुछ नहीं बदलता। कारण लिखें, फिर अपडेट करें।'"
+ },
+ {
+  "why": "Names the Only roles that are on button, which lost its step with the org chart",
+  "file": "HelpMl.gs",
+  "find": "'വേണ്ട റോളുകളുടെ സ്വിച്ചുകൾ ടാപ്പ് ചെയ്യുക. അപ്ഡേറ്റ് ചെയ്യുക അമർത്തുന്നതുവരെ ഒന്നും മാറില്ല. കാരണം നൽകി, പിന്നെ അപ്ഡേറ്റ് ചെയ്യുക.'",
+  "replace": "'വേണ്ട റോളുകളുടെ സ്വിച്ചുകൾ ടാപ്പ് ചെയ്യുക; ഓണായ റോളുകൾ മാത്രം മറ്റുള്ളവ മറയ്ക്കും. അപ്ഡേറ്റ് ചെയ്യുക അമർത്തുന്നതുവരെ ഒന്നും മാറില്ല. കാരണം നൽകി, പിന്നെ അപ്ഡേറ്റ് ചെയ്യുക.'"
+ },
+ {
+  "why": "Finance app: the general settings for backups and morning reminders, said where settings are found",
+  "file": "HelpData.gs",
+  "find": "Values you have already changed stay as they are while you search.'",
+  "replace": "Values you have already changed stay as they are while you search. Under general, \"Keep nightly backups for (days)\" sets how long the nightly copies are kept, and \"Send morning reminders (bills to pay, overdue customers)\" turns the morning reminders on or off.'"
+ },
+ {
+  "why": "Finance app: the general settings for backups and morning reminders, said where settings are found",
+  "file": "HelpHi.gs",
+  "find": "खोजते समय पहले बदले गए मान वैसे ही रहते हैं।'",
+  "replace": "खोजते समय पहले बदले गए मान वैसे ही रहते हैं। सामान्य में, रात की बैकअप कितने दिन रखें तय करता है कि रात की प्रतियाँ कितने दिन रहें, और सुबह की याद भेजें (चुकाने वाले बिल, बकाया ग्राहक) सुबह की याद चालू या बंद करता है।'"
+ },
+ {
+  "why": "Finance app: the general settings for backups and morning reminders, said where settings are found",
+  "file": "HelpMl.gs",
+  "find": "തിരയുമ്പോൾ മുമ്പ് മാറ്റിയ മൂല്യങ്ങൾ അതുപോലെ നിൽക്കും.'",
+  "replace": "തിരയുമ്പോൾ മുമ്പ് മാറ്റിയ മൂല്യങ്ങൾ അതുപോലെ നിൽക്കും. പൊതുവായതിൽ, രാത്രിയിലെ ബാക്കപ്പുകൾ എത്ര ദിവസം സൂക്ഷിക്കണം എന്നത് രാത്രി പകർപ്പുകൾ എത്ര ദിവസം നിൽക്കുമെന്ന് നിശ്ചയിക്കും, രാവിലത്തെ ഓർമ്മപ്പെടുത്തലുകൾ അയയ്ക്കുക (അടയ്ക്കേണ്ട ബില്ലുകൾ, കുടിശ്ശികയുള്ള ഉപഭോക്താക്കൾ) അവ ഓണാക്കുകയോ ഓഫാക്കുകയോ ചെയ്യും.'"
+ },
+ {
+  "why": "Finance app: the audit setting for papers on vouchers",
+  "file": "HelpData.gs",
+  "find": "Scrutiny as round amounts.']",
+  "replace": "Scrutiny as round amounts; \"Audit: papers expected on vouchers from\": vouchers of this amount or more with no paper attached are listed under Scrutiny.']"
+ },
+ {
+  "why": "Finance app: the audit setting for papers on vouchers",
+  "file": "HelpHi.gs",
+  "find": "गोल रकम के रूप में दिखती हैं।']",
+  "replace": "गोल रकम के रूप में दिखती हैं; ऑडिट: इतनी रकम से वाउचर पर कागज़ अपेक्षित: इतनी या अधिक रकम के बिना कागज़ वाले वाउचर जाँच में दिखते हैं।']"
+ },
+ {
+  "why": "Finance app: the audit setting for papers on vouchers",
+  "file": "HelpMl.gs",
+  "find": "റൗണ്ട് തുകകളായി കാണിക്കും.']",
+  "replace": "റൗണ്ട് തുകകളായി കാണിക്കും; ഓഡിറ്റ്: ഈ തുക മുതൽ വൗച്ചറുകളിൽ രേഖകൾ പ്രതീക്ഷിക്കുന്നു: ഈ തുകയോ അതിൽ കൂടുതലോ ഉള്ള, രേഖ ചേർക്കാത്ത വൗച്ചറുകൾ സൂക്ഷ്മപരിശോധനയിൽ കാണിക്കും.']"
+ },
+ {
+  "why": "Finance app: when the party and the staff are reminded of a document that expires",
+  "file": "HelpData.gs",
+  "find": "(number matches, differs, not found).'],",
+  "replace": "(number matches, differs, not found); \"Days before a document expires to remind the party and the staff (0 = only on the day)\" sets when those reminders go.'],"
+ },
+ {
+  "why": "Finance app: when the party and the staff are reminded of a document that expires",
+  "file": "HelpHi.gs",
+  "find": "(नंबर मिलता, अलग, नहीं मिला) बनाता है।'],",
+  "replace": "(नंबर मिलता, अलग, नहीं मिला) बनाता है; दस्तावेज़ समाप्त होने से कितने दिन पहले पार्टी और कर्मचारियों को याद दिलाएँ (0 = उसी दिन) तय करता है कि ये याद कब जाएँ।'],"
+ },
+ {
+  "why": "Finance app: when the party and the staff are reminded of a document that expires",
+  "file": "HelpMl.gs",
+  "find": "കണ്ടെത്തിയില്ല) ഉണ്ടാക്കും.'],",
+  "replace": "കണ്ടെത്തിയില്ല) ഉണ്ടാക്കും; രേഖ കാലഹരണപ്പെടുന്നതിന് എത്ര ദിവസം മുമ്പ് പാർട്ടിയെയും ജീവനക്കാരെയും ഓർമ്മിപ്പിക്കണം (0 = അന്ന് മാത്രം) ആ ഓർമ്മപ്പെടുത്തലുകൾ എപ്പോൾ പോകണമെന്ന് നിശ്ചയിക്കും.'],"
+ },
+ {
+  "why": "Finance app: the bank and the terms printed on bills",
+  "file": "HelpData.gs",
+  "find": "Triplicate for supplier.']",
+  "replace": "Triplicate for supplier. \"Print the bank for receipts on tax invoices\" prints the bank account to pay into on bills, and \"Terms printed on tax invoices; none = no terms\" adds the terms at the foot.']"
+ },
+ {
+  "why": "Finance app: the bank and the terms printed on bills",
+  "file": "HelpHi.gs",
+  "find": "आपूर्तिकर्ता के लिए तीसरी।']",
+  "replace": "आपूर्तिकर्ता के लिए तीसरी। टैक्स इनवॉइस पर भुगतान के लिए बैंक छापें बिल पर जमा करने का बैंक खाता छापता है, और टैक्स इनवॉइस पर छपी शर्तें; none = कोई शर्त नहीं नीचे शर्तें जोड़ता है।']"
+ },
+ {
+  "why": "Finance app: the bank and the terms printed on bills",
+  "file": "HelpMl.gs",
+  "find": "വിതരണക്കാരന് ട്രിപ്ലിക്കേറ്റ്.']",
+  "replace": "വിതരണക്കാരന് ട്രിപ്ലിക്കേറ്റ്. ടാക്സ് ഇൻവോയ്സുകളിൽ പണമടയ്ക്കാനുള്ള ബാങ്ക് അച്ചടിക്കുക ബില്ലുകളിൽ പണമടയ്ക്കേണ്ട ബാങ്ക് അക്കൗണ്ട് അച്ചടിക്കും, ടാക്സ് ഇൻവോയ്സുകളിൽ അച്ചടിക്കുന്ന വ്യവസ്ഥകൾ; none = വ്യവസ്ഥകളില്ല താഴെ വ്യവസ്ഥകൾ ചേർക്കും.']"
+ },
+ {
+  "why": "Finance app: search words of this app's screens (no orders, quotations, purchase orders, stock checks or org chart)",
+  "file": "HelpData.gs",
+  "find": "kw: 'pdf send email e-mail share whatsapp print invoice bill order quotation purchase order rfq challan receipt statement debit credit note letterhead',",
+  "replace": "kw: 'pdf send email e-mail share whatsapp print invoice bill receipt statement credit note refund voucher payment advice letterhead',"
+ },
+ {
+  "why": "Finance app: search words of this app's screens (no orders, quotations, purchase orders, stock checks or org chart)",
+  "file": "HelpData.gs",
+  "find": "kw: 'item product hsn sac gst rate selling price mrp lowest price unit bag box drum conversion buy in sell in category reorder critical inspect lab checklist storage temperature humidity allergen hazard details attributes',",
+  "replace": "kw: 'item product service hsn sac gst rate selling price mrp lowest price unit bag box drum conversion sell in category barcode item type',"
+ },
+ {
+  "why": "Finance app: search words of this app's screens (no orders, quotations, purchase orders, stock checks or org chart)",
+  "file": "HelpData.gs",
+  "find": "kw: 'job role roles designation org chart switch on off rights permissions catalogue department module accountant buyer inspector chef driver technician',",
+  "replace": "kw: 'job role roles switch on off rights permissions catalogue department module accountant cashier tax',"
+ },
+ {
+  "why": "Finance app: the group company form's link to a company here has its own caption app.company_here (the group-trading caption group is left out)",
+  "file": "HelpData.gs",
+  "find": "['*right', 'groups:co.add_as', 'groups:co.add', 'groups:co.go', 'branches:field.name']",
+  "replace": "['*right', 'groups:co.add_as', 'groups:co.add', 'groups:co.go', 'groups:app.company_here', 'branches:field.name']"
+ }
+]

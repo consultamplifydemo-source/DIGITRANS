@@ -1,0 +1,82 @@
+{
+  "approval_reminders": {
+    "topic": "approve",
+    "says": "remind"
+  },
+  "backup": {
+    "topic": "archive",
+    "says": "backup|copy of every file"
+  },
+  "doc_read": {
+    "topic": "party",
+    "says": "read"
+  },
+  "gst_rates": {
+    "topic": "hsn",
+    "says": "from (its|that|the) (date|day)|notified"
+  },
+  "recovery": {
+    "topic": "screens",
+    "says": "cut off|finished by itself|completed later|interrupted"
+  },
+  "year_files": {
+    "topic": "period_end",
+    "says": "new year"
+  },
+  "archive": {
+    "topic": "archive",
+    "says": "night"
+  },
+  "borrowings": {
+    "topic": "borrowings",
+    "says": "remind"
+  },
+  "budgets": {
+    "topic": "budgets",
+    "says": "alert|told|%"
+  },
+  "cheques": {
+    "topic": "cheques",
+    "says": "date (comes|reached)|stale"
+  },
+  "documents": {
+    "topic": "party",
+    "says": "expir"
+  },
+  "integrity": {
+    "topic": "edit_log",
+    "says": "check|chain|integrity"
+  },
+  "investments": {
+    "topic": "investments",
+    "says": "matur|remind|interest"
+  },
+  "itc_180": {
+    "topic": "gst_returns",
+    "says": "180"
+  },
+  "lending": {
+    "topic": "collections",
+    "says": "days past due|promise"
+  },
+  "period_end": {
+    "topic": "period_end",
+    "says": "revers|recurring"
+  },
+  "records": {
+    "topic": "records",
+    "says": "remind|renew|review"
+  },
+  "reminders": {
+    "topic": "pay",
+    "says": "remind"
+  },
+  "reporting": {
+    "topic": "mis",
+    "says": "night|each day|worked out"
+  },
+  "settings": {
+    "topic": "settings",
+    "says": "future date|from a date|later date|takes effect"
+  }
+}
