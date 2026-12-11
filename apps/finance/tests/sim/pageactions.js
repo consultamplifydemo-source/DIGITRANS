@@ -1,4 +1,4 @@
-// Every action the page names (call('x.y'), quietCall, findCall, callAll's ['x.y', ...] pairs) must be an action of this app's api():
+// Every action the page names (call('x.y'), also escaped inside an onclick string as call(\'x.y\'), quietCall, findCall, callAll's ['x.y', ...] pairs) must be an action of this app's api():
 // a screen of another department's app would otherwise answer "Unknown action". Loads the server code in the simulator and reads the
 // dispatch tables (ACTIONS and every *_ACTIONS object), plus the actions api() answers itself.
 const fs = require('fs'), path = require('path');
@@ -9,7 +9,7 @@ Object.getOwnPropertyNames(global).filter(n => /(^|_)ACTIONS$/.test(n)).forEach(
 const page = fs.readFileSync(path.join(SRC, 'Index.html'), 'utf8');
 const named = new Map();
 const add = (a, at) => { if (!named.has(a)) named.set(a, page.slice(0, at).split('\n').length); };
-for (const m of page.matchAll(/\b(?:call|quietCall|callQuiet|findCall|api)\(\s*['"]([a-z0-9]+\.[A-Za-z0-9]+)['"]/g)) add(m[1], m.index);
+for (const m of page.matchAll(/\b(?:call|quietCall|callQuiet|findCall|api)\(\s*\\?['"]([a-z0-9]+\.[A-Za-z0-9]+)\\?['"]/g)) add(m[1], m.index);
 // callAll([['x.y', {payload}], ...]): a pair whose second element is a payload object
 for (const m of page.matchAll(/\[\s*['"]([a-z0-9]+\.[A-Za-z0-9]+)['"]\s*,\s*\{/g)) add(m[1], m.index);
 const missing = [...named].filter(([a]) => !known.has(a) && a.indexOf('portal.') !== 0);

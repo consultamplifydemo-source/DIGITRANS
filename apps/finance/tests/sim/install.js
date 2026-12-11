@@ -96,6 +96,10 @@ check('digitrans.admin signs in with PIN 246810 and must change it', r.ok && r.d
 const tok = signInAs('digitrans.admin', '246810', '519730');
 const me = api('me', {}, tok);
 check('the DigiTrans account opens its home', me.ok && me.data.tiles.length > 5, me);
+{ const rp = Store.find('mdm.role_permission', x => true), perm = c => (Store.find('mdm.permission', x => x.code === c)[0] || {}).id, role = c => (Store.find('mdm.role', x => x.code === c)[0] || {}).id;
+  const has = (r, p) => rp.some(x => x.role_id === role(r) && x.permission_id === perm(p) && !x.deleted_at);
+  check('setupAll keeps the grant: Accountant and Accounts Manager may make customers and vendors, the Accounts Manager insurance policies', has('ACCOUNTANT', 'mdm.customer.create') && has('ACCOUNTANT', 'mdm.vendor.create') && has('ACC_MGR', 'mdm.customer.edit') && has('ACC_MGR', 'mdm.vendor.edit') && has('ACC_MGR', 'ops.policy.create') && has('AR_EXEC', 'mdm.customer.create') && has('TREASURY_EXEC', 'mdm.vendor.create'));
+  check('and gives no Accounts role a right the grant does not name (the Cashier makes no customer)', !has('CASHIER', 'mdm.customer.create') && !has('ACCOUNTANT', 'ops.policy.create')); }
 ['coa.get', 'fa.get', 'bud.home', 'bor.list', 'inv.list', 'lic.home', 'lend.home', 'fund.home', 'mkp.home', 'gst.get'].forEach(a => { const x = api(a, {}, tok); check('the ' + a + ' screen opens (its module on)', x.ok, x); });
 
 // ---- the seeded set-up is enough to work: a direct bill and its receipt, an expense bill and its payment
@@ -113,12 +117,12 @@ check('the DigiTrans account opens its home', me.ok && me.data.tiles.length > 5,
     const g18 = ok2(api('items.get', {}, tok), 'tx').taxes.find(t => t.rate === 18).id;
     const svc = ok2(api('items.save', { base_uom: 'NOS', tax_code_id: g18, name: 'Annual maintenance', hsn_sac: '9987', rate: 1000 }, tok), 'item').item;
     ok2(api('items.verifyTax', { id: svc.id, version: svc.version }, acct), 'tax');
-    const c = ok2(api('parties.save', party({ name: 'Sharma Traders', gstin: '32ABCDE1234F1Z5', phone: '9847012341' }), tok), 'party').party;
+    const c = ok2(api('parties.save', party({ name: 'Sharma Traders', gstin: '32ABCDE1234F1Z5', phone: '9847012341' }), acct), 'party').party;   // Fix round 1: the Accountant adds the customer (grant in app.json, kept by setupAll's role sync)
     ok2(editParty(acc, c.id, x => Object.assign(x.customer, { credit_limit: 100000, credit_status: 'open' })), 'credit');
     const cust = Store.find('mdm.customer', x => x.party_id === c.id)[0];
     const inv = ok2(api('invoices.direct', { customerId: cust.id, date: today, lines: [{ itemId: svc.id, qty: 1, uom: 'NOS', rate: 1000, discount: 0 }] }, acct), 'direct bill');
     const rc = ok2(api('receipts.create', { partyId: c.id, amount: 1180, mode: 'cash' }, acc), 'receipt');
-    const v = ok2(api('parties.save', party({ name: 'Varghese and Co', gstin: '32AAAFV1234K1Z5', phone: '9847000301', customer: false, vendor: true }), tok), 'vendor').party;
+    const v = ok2(api('parties.save', party({ name: 'Varghese and Co', gstin: '32AAAFV1234K1Z5', phone: '9847000301', customer: false, vendor: true }), acct), 'vendor').party;   // and the vendor
     const led = code => Store.find('mdm.ledger', l => String(l.code) === code)[0];
     let eb = ok2(api('vouchers.save', { kind: 'expense_bill', narration: 'Stationery', party_id: v.id, vendor_bill_no: 'VC/1', vendor_bill_date: today, lines: [{ ledger_id: led('5310').id, amount: 1000, tax_code_id: g18 }] }, acct), 'expense bill');
     eb = ok2(api('vouchers.post', { id: eb.id, version: eb.version }, acc), 'post expense bill');

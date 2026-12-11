@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '../..');
 // Each word is a regular expression, matched case-insensitively unless it is in capitals: buying, receiving and quality, batches and
 // serial numbers, stock counts, HR and payroll, the sales pipeline (leads, quotations, orders, deliveries) and other currencies are in other apps.
-const WORDS = ['purchase orders?', 'goods received', 'GRN', 'inspection', 'inspect(s|ed)?', 'batch(es)?', 'serials?', 'stock counts?',
+const WORDS = ['orders?', 'closing stock', 'sealed quotes?', 'purchase orders?', 'goods received', 'GRN', 'inspection', 'inspect(s|ed)?', 'batch(es)?', 'serials?', 'stock counts?',
   'employee records?', 'payroll', 'line managers?', 'org chart', 'leads?', 'quotations?', 'sales orders?', 'deliver(y|ies|ed)?',
   'currenc(y|ies)', 'exchange rates?'];
 const ctx = {}; vm.createContext(ctx);

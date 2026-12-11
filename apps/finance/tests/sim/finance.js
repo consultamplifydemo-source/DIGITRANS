@@ -90,8 +90,14 @@ check('every kept role reports to nobody or to a kept role', myR.every(r => !r.r
 check('a job role is kept with its module (or as the line of one that is)', myR.filter(r => r.kind === 'job').every(r => mods.includes(r.module) || myR.some(x => x.reports_to === r.code)));
 const fullRP = {}; rows(full, 'role_permission').forEach(r => { fullRP[r.permission] = r; });
 const myRP = rows(mine, 'role_permission');
-check('role rights: one row for each right kept, every cell as in dd-3.04, columns only for roles kept',
-  myRP.length === myP.length && myRP.every(r => Object.keys(r).every(k => k === 'permission' || String(r[k]) === String(fullRP[r.permission][k]))) && Object.keys(myRP[0]).filter(k => k !== 'permission').every(k => myR.some(r => r.code === k)));
+// Fix round 1: the one departure, app.json grant {right: [roles]} (Accounts make customers and vendors, and insurance policies)
+const grant = appJson.grant || {}, granted = (p, k) => (grant[p] || []).includes(k);
+const differs = [];
+myRP.forEach(r => Object.keys(r).forEach(k => { if (k !== 'permission' && String(r[k]) !== String(fullRP[r.permission][k])) differs.push(r.permission + '>' + k); }));
+check('role rights: one row for each right kept, every cell as in dd-3.04 but the grant ones, columns only for roles kept',
+  myRP.length === myP.length && differs.every(x => granted(...x.split('>'))) && Object.keys(myRP[0]).filter(k => k !== 'permission').every(k => myR.some(r => r.code === k)), differs.filter(x => !granted(...x.split('>'))));
+const grantCells = []; Object.keys(grant).forEach(p => grant[p].forEach(k => grantCells.push(p + '>' + k)));
+check('the cells that differ from dd-3.04 are exactly the grant ones (each Y)', grantCells.length === 18 && grantCells.every(x => differs.includes(x) || String(fullRP[x.split('>')[0]][x.split('>')[1]]) === 'Y') && grantCells.every(x => myRP.find(r => r.permission === x.split('>')[0])[x.split('>')[1]] === 'Y') && differs.length === grantCells.filter(x => String(fullRP[x.split('>')[0]][x.split('>')[1]]) !== 'Y').length, { differs, grantCells });
 const fullUT = {}; rows(full, 'ui_text').forEach(t => { fullUT[t.key] = JSON.stringify(t); });
 const myUT = rows(mine, 'ui_text');
 // Task 7: the app's own captions (source/captions.json) are the one addition, and only under the key group app.

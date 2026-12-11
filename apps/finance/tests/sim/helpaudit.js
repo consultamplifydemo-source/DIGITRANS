@@ -108,6 +108,9 @@ if (require.main === module) {
     if (miss.length) bad(id + ': ' + miss.length + ' control(s) not explained: ' + miss.map(x => x.key + ' [' + x.kind + ']').join(', ')); else ok(id + ': all ' + xs.length + ' conditional controls explained');
     (t.ifs || []).forEach(f => (f[2] || []).forEach(k => { if (k !== '*right' && !keysAll.has(k)) bad(id + ': the entry "' + f[0] + '" names ' + k + ', which is not on its screens any more'); }));
   });
+  // Finance fix round 1: an allow entry names a control still drawn, or it is stale (take it out of allow.json)
+  const staleAllow = Object.keys(allow).filter(k => k !== 'about' && !keysAll.has(k));
+  if (staleAllow.length) bad('allow.json names controls no screen draws any more: ' + staleAllow.join(', ')); else ok('every allow.json entry names a control still drawn');
   // Drop 18.6: every topic is checked, and every screen with conditional controls belongs to a topic
   const notDone = topics.filter(t => !ctx.HELP_AUDIT_DONE.includes(t.id)).map(t => t.id);
   if (notDone.length) bad('topics not checked (add them to HELP_AUDIT_DONE once their controls are explained): ' + notDone.join(', ')); else ok('every one of the ' + topics.length + ' topics is checked');

@@ -1557,7 +1557,7 @@ PAGES.partyForm = function () {
     var cu = x.customer;
     html += '<div class="card"><b class="row">' + ms('storefront') + esc(I('customer').caption) + '</b>' +
       sel('cu_segment', T('field.buys_as', 'Buys from us as'), [['', '—']].concat(opts(d.segments)), cu.segment || (india ? '' : 'overseas_buyer'), 'segment', ro) +
-      (d.priceLists.length > 1 ? sel('cu_price_list_id', 'Price list', [['', '—']].concat(d.priceLists.map(function (l) { return [l.id, l.name]; })), cu.price_list_id, 'price_list_id', ro) : '') +
+      (d.priceLists.length > 1 ? sel('cu_price_list_id', T('app.price_list', 'Price list'), [['', '—']].concat(d.priceLists.map(function (l) { return [l.id, l.name]; })), cu.price_list_id, 'price_list_id', ro) : '') +
       (cu.id ? sel('cu_status', T('field.status', 'Status'), opts(d.customerStatus), cu.status, 'status', ro) : '') +
       (partOn('sales') || partOn('accounts') ? '<b class="row">' + ms('credit_score') + esc(T('field.credit_limit', 'Credit limit')) + (can.credit ? '' : ' <span class="chip">' + ms('lock', 'font-size:16px') + ' Accounts</span>') + '</b>' +
       fld('cu_credit_limit', T('field.credit_limit', 'Credit limit'), cu.credit_limit, ' inputmode="decimal"' + (can.credit ? '' : ' disabled'), 'credit_limit') +
@@ -1674,7 +1674,7 @@ PAGES.itemForm = function () {
     (i.archived ? archBanner('mdm.item', i.id, d.canEdit) : '') +
     (!isNew && i.taxError && i.tax_status === 'verified' ? '<div class="banner bad">' + ms('error', 'font-size:28px') + '<span class="grow">' + esc(i.taxError) + '</span></div>' : '') +
     (!isNew && !i.archived ? '<div class="banner ' + (i.tax_status === 'verified' ? 'good' : '') + '">' + ms(i.tax_status === 'verified' ? 'verified' : 'hourglass_top', 'font-size:28px') +
-      '<span class="grow"><b>' + (i.tax_status === 'verified' ? 'Tax checked by Accounts' : 'Tax waiting for Accounts to check') + '</b><br><span class="muted">' + (i.tax_status === 'verified' ? '' : 'Can\'t be ordered or billed until checked') + '</span></span>' +
+      '<span class="grow"><b>' + (i.tax_status === 'verified' ? T('app.tax_checked', 'Tax checked by Accounts') : T('app.tax_waiting', 'Tax waiting for Accounts to check')) + '</b><br><span class="muted">' + (i.tax_status === 'verified' ? '' : T('app.tax_until', 'Can\'t be billed or used on a voucher until checked')) + '</span></span>' +
       (i.tax_status !== 'verified' && d.canTax && !i.createdByMe ? '<button class="btn" style="min-height:44px" onclick="verifyTax()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>' : '') +
     '<div class="card"><div class="rolegrid" role="group" aria-label="Kind">' +
     '<button type="button" class="' + (i.kind !== 'service' ? 'on' : '') + '" onclick="setKind(\'goods\')"' + ro + '>' + ms('inventory_2', 'font-size:20px') + ' ' + esc(opt('goods')) + '</button>' +
@@ -1687,8 +1687,8 @@ PAGES.itemForm = function () {
     fld('t_hsn', T('field.hsn', 'HSN/SAC code'), i.hsn_sac, ' inputmode="numeric" maxlength="8"' + taxRo, 'hsn_sac') +
     sel('t_tax', T('field.tax', 'Tax'), [['', '—']].concat(d.taxes.map(function (t) { return [t.id, t.name]; })), i.tax_code_id, 'tax_code_id', taxRo) +
     (!isNew && d.canTax ? '<label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="t_follow" style="width:24px;height:24px"' + (i.tax_follows_hsn !== false ? ' checked' : '') + taxRo + '><span>' + esc(T('field.tax_follows_hsn', 'Take the GST rate from the HSN code')) + '</span></label>' : '') +
-    (d.canPrice ? fld('t_rate', T('field.rate', 'Rate') + ' (₹)', i.rate, ' inputmode="decimal"' + ro, 'rate') + hint('hint.rate') + fld('t_mrp', 'MRP (₹)', i.mrp, ' inputmode="decimal"' + ro, 'mrp') + hint('hint.mrp') : (i.rate !== '' && i.rate != null ? '<div class="row">' + ms('sell') + '<b>' + money(i.rate) + '</b></div>' : '')) +
-    (d.canFloor || isNew ? fld('t_floor', 'Lowest price without approval (₹)', i.floor_price, ' inputmode="decimal"' + ro, 'floor_price') + hint('hint.floor') : '') +
+    (d.canPrice ? fld('t_rate', T('field.rate', 'Rate') + ' (₹)', i.rate, ' inputmode="decimal"' + ro, 'rate') + hint('hint.rate') + fld('t_mrp', T('app.mrp', 'MRP (₹)'), i.mrp, ' inputmode="decimal"' + ro, 'mrp') + hint('hint.mrp') : (i.rate !== '' && i.rate != null ? '<div class="row">' + ms('sell') + '<b>' + money(i.rate) + '</b></div>' : '')) +
+    (d.canFloor || isNew ? fld('t_floor', T('app.floor_price', 'Lowest price without approval (₹)'), i.floor_price, ' inputmode="decimal"' + ro, 'floor_price') + hint('app.hint_floor') : '') +
     '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button>' +
     (!i.archived && (isNew || d.canEdit || d.canTax) ? '<button class="btn grow" onclick="saveItem()">' + ms('check_circle') + esc(I('save').caption) + '</button>' : '') + '</div>' +
     (!isNew && !i.archived && d.canEdit ? '<button class="btn ghost" onclick="itCopy()">' + ms('content_copy') + esc(T('it.copy', 'Copy as a new item')) + '</button>' : '') +
@@ -2491,13 +2491,11 @@ function hasTile(a) { return !!(S.me && S.me.tiles.some(function (t) { return t.
 PAGES.creditNotes = function () {
   S.cnF = S.cnF || '';
   call('credit.list', { status: S.cnF }, function (rows) {
-    var awaited = rows.filter(function (c) { return c.status === 'draft' && c.goods === 'awaited'; });
     $('#app').innerHTML = bar(T('page.credit_notes', 'Credit notes and returns'), 'receipt_long', true) + '<main>' +
-      (awaited.length ? '<div class="banner">' + ms('assignment_return', 'font-size:26px') + '<span class="grow">' + esc(T('msg.goods_coming_back', 'Goods coming back to be counted in')) + ': ' + awaited.map(function (c) { return esc(c.customer) + ' (' + esc(c.no) + ')'; }).join(', ') + '</span></div>' : '') +
       '<div class="chips" role="group">' + ['', 'draft', 'posted', 'cancelled'].map(function (f) { return '<button class="' + (S.cnF === f ? 'on' : '') + '" onclick="S.cnF=\'' + f + '\';PAGES.creditNotes()">' + esc(f ? stText(f) : T('filter.all', 'All')) + '</button>'; }).join('') + '</div>' +
       (hasTile('order') || hasTile('bill') || hasTile('collect') ? '<button class="btn" onclick="newCredit()">' + ms('add_circle') + esc(I('new').caption) + '</button>' : '') +
       '<div class="card list">' + (rows.length ? rows.map(function (c) {
-        return rowBtn('openCredit(\'' + c.id + '\')', 'receipt_long', c.goods === 'awaited' && c.status === 'draft' ? '#FFF4E0' : '#E5F2E3', c.goods === 'awaited' && c.status === 'draft' ? '#8A4B06' : '#2F6B27',
+        return rowBtn('openCredit(\'' + c.id + '\')', 'receipt_long', '#E5F2E3', '#2F6B27',
           '<b>' + esc(c.no) + '</b> · ' + esc(c.customer) + '<br><span class="muted">' + esc(opt(c.kind)) + ' · ' + esc(c.bill) + ' · ' + fdate(c.date) + '</span><br>' + stChip(c.status) + (c.status === 'draft' && c.goods !== 'not_needed' ? ' <span class="chip">' + esc(opt(c.goods)) + '</span>' : ''), '<b>' + money(c.total) + '</b>');
       }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
   });
@@ -2515,7 +2513,7 @@ PAGES.creditForm = function () {
     sel('cn_party', T('field.customer', 'Customer'), [['', '—']].concat(d.customers.map(function (z) { return [z.id, z.name]; })), x.party, 'partyId', ' onchange="cnKeep();call(\'credit.sources\',{partyId:this.value},function(r){S.cns=r;S.cnd.party=$(\'#cn_party\').value;S.cnd.bill=\'\';S.cnd.lines={};PAGES.creditForm()})"') +
     (x.party ? sel('cn_bill', T('field.bill', 'Bill'), [['', '—']].concat((d.bills || []).map(function (z) { return [z.id, z.no + ' · ' + fdate(z.date) + ' · ' + money(z.total)]; })), x.bill, 'invoice_id', ' onchange="cnKeep();S.cnd.bill=this.value;S.cnd.lines={};PAGES.creditForm()"') : '') +
     sel('cn_kind', T('field.reason', 'Reason'), d.kinds.map(function (k) { return [k, opt(k)]; }), x.kind, 'reason_kind', ' onchange="cnKeep();S.cnd.kind=this.value;PAGES.creditForm()"') +
-    (x.kind === 'goods_return' && d.stockOn ? '<span class="muted">' + ms('inventory', 'font-size:16px') + ' ' + esc(T('msg.store_counts', 'The store counts the goods in before Accounts posts the note; only what comes back is credited')) + '</span>' : '') + '</div>' +
+    '</div>' +
     (b ? '<div class="card"><b>' + esc(T('field.lines', 'Lines')) + '</b>' + b.lines.map(function (l, i) {
       var y = x.lines[l.id] || {};
       return '<div class="line" data-f="line' + i + '"><b>' + esc(l.item) + '</b><span class="muted">' + esc(T('field.billed', 'Billed')) + ' ' + l.qty + ' × ' + money(l.rate) + ' · GST ' + l.gst + '%</span>' +

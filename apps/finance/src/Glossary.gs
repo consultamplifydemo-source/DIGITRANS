@@ -8,12 +8,12 @@
 var HELP_TERMS = [
   // ---- general
   { id: 'master_data', g: 'start', t: 'Master data', aka: ['masters'],
-    def: "The lasting records that every document refers to: parties, items, employees, ledgers, tax codes.",
-    why: "Entered once and used everywhere, so a name, rate or tax is the same on every order and bill. A mistake in a master repeats on every document, which is why masters are checked by a second person.",
+    def: "The lasting records that every document refers to: parties, items, ledgers, tax codes.",
+    why: "Entered once and used everywhere, so a name, rate or tax is the same on every bill and voucher. A mistake in a master repeats on every document, which is why masters are checked by a second person.",
     lead: ['imports'], rel: ['party', 'item', 'hsn', 'verify_parties'] },
   { id: 'maker_checker', g: 'start', t: 'Maker and checker', aka: ['four eyes'],
     def: "One person enters a record and a different person checks, approves or posts it.",
-    why: "Mistakes and fraud are far less likely when nobody can both create and pass their own entry. Auditors look for it in every money and stock step.",
+    why: "Mistakes and fraud are far less likely when nobody can both create and pass their own entry. Auditors look for it in every step that moves money.",
     lead: [], rel: ['approve', 'verify_parties', 'vouchers', 'pay'] },
   { id: 'approval_limit', g: 'start', t: 'Approval limit', aka: ['approval limits'],
     def: "The amount up to which a level of person may approve a document; above it the document goes to someone more senior.",
@@ -34,7 +34,7 @@ var HELP_TERMS = [
 
   { id: 'credit_limit', g: 'sales', t: 'Credit limit', aka: [],
     def: "The most a customer may owe us at one time.",
-    why: "It limits the loss if the customer cannot pay. When unpaid bills plus a new order go above it, the order waits for someone allowed to release it.",
+    why: "It limits the loss if the customer cannot pay. When unpaid bills plus a new bill go above it, the bill is refused until Accounts raise the limit or the customer pays.",
     lead: [], rel: ['party', 'collect'] },
   { id: 'payment_terms', g: 'sales', t: 'Payment terms', aka: ['payment days', 'credit period'],
     def: "The number of days after the bill (or after the month end) within which it must be paid.",
@@ -58,7 +58,7 @@ var HELP_TERMS = [
     lead: ['statements'], rel: ['finals'] },
   { id: 'advance', g: 'sales', t: 'Advance', aka: ['advances', 'on account'],
     def: "Money received before the goods or services are supplied.",
-    why: "It secures the order. For services GST is due when the advance is received, so a receipt voucher is issued and the tax is given back when the bill uses it.",
+    why: "It secures the sale. For services GST is due when the advance is received, so a receipt voucher is issued and the tax is given back when the bill uses it.",
     lead: ['refunds'], rel: ['collect'] },
   { id: 'credit_note', g: 'sales', t: 'Credit note', aka: ['sales return'],
     def: "A document that reduces what a customer owes: goods returned, a discount after the bill, or a rate charged too high.",

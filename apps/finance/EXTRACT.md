@@ -14,6 +14,7 @@ Modules: CORE, C1, C2, C5, C6, C10, C12, X2, X7, X10, LIC, MKP, LOAN, FUND.
 5. **Licences, reporting and three industry modules:** LIC, C10 (reporting tables), MKP (marketplace settlements), LOAN (loans given: policies and collection notes) and FUND (funds and donations).
 6. **Left out:** EXIM (depends on C3 and C4), expense claims (need `mdm.employee`), stock tables and the closing-stock check, gratuity and leave provisions (HR), group trading (`fin.ic_note`, `fin.ic_settlement`) and transfer invoices.
 7. **Named by the kept code:** tables the files that stay read or write. Task 3 settles which code files stay and may add tables to `source/tables.txt`; run the script again.
+8. **The one departure from the strict subset, `grant` (role rights added):** in dd-3.04 only sales and purchase roles give a party its customer or vendor role, and only sales roles add an insurance policy on a loan given; this app has neither department, so its Accounts staff could not add a customer or a vendor. `grant` gives `mdm.customer.create/edit` to ACC_MGR, ACCOUNTANT, FIN_CONTROLLER, AR_EXEC, `mdm.vendor.create/edit` to ACC_MGR, ACCOUNTANT, FIN_CONTROLLER, TREASURY_EXEC and `ops.policy.create` to ACC_MGR, LOAN_OFFICER. No right, role or name is new; only those role cells say Y, and setupAll's role sync keeps them.
 
 ## How columns were dropped from kept tables
 A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.04 and become optional by being absent.
@@ -273,11 +274,18 @@ A column is dropped when it points to a table that is not in the app, or when it
 | ops.donation | Donation | FUND | 22 |
 
 ## Added: app captions, key group `app.`
-The one exception to "nothing new is added": app captions, key group `app.` (1 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
+The one exception to "nothing new is added": app captions, key group `app.` (8 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
 
 | Key | English |
 | --- | --- |
 | app.company_here | Company in this DigiTrans |
+| app.tax_checked | Tax checked by Accounts |
+| app.tax_waiting | Tax waiting for Accounts to check |
+| app.tax_until | Can't be billed or used on a voucher until checked |
+| app.mrp | MRP (₹) |
+| app.floor_price | Lowest price without approval (₹) |
+| app.price_list | Price list |
+| app.hint_floor | Lowest price without approval: the least price staff may sell at on their own. A bill made here is not held for it. |
 
 ## Tables left out (227)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).

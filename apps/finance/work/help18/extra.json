@@ -1,1 +1,9 @@
-[]
+[
+ {
+  "page": "creditNotes",
+  "key": "creditNotes:action.new",
+  "kind": "right",
+  "label": "New",
+  "cond": "hasTile(order) || hasTile(bill) || hasTile(collect)"
+ }
+]

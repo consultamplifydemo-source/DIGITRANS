@@ -29,7 +29,7 @@ ok(api('bor.approve', { id: loan.id, version: loan.version }, F.owner), 'approve
 let given = ok(api('bor.save', { side: 'given', name: 'Shop loan', lender: 'Sharma', partyId: F.custParty.id, kind: 'party_loan', amount: 12000, method: 'emi', every: 1, instalments: 12, rate: 12, firstDue: '2027-01-01', bankAccountId: bank.id }, F.acct), 'loan given');
 ok(api('bor.approve', { id: given.id, version: given.version }, F.owner), 'approve loan given');
 ok(api('lend.note', { id: given.id, kind: 'call', note: 'Said he would pay next week' }, F.acct), 'collection note');
-ok(api('lend.policySave', { no: 'HL-5501', partyId: F.custParty.id, insurer: 'Star Health', kind: 'health', premium: 18000, sum: 500000, pct: 15, start: F.today, renew: '2027-12-01' }, F.sup), 'policy');
+ok(api('lend.policySave', { no: 'HL-5501', partyId: F.custParty.id, insurer: 'Star Health', kind: 'health', premium: 18000, sum: 500000, pct: 15, start: F.today, renew: '2027-12-01' }, F.acc), 'policy')   // the Accounts Manager (app.json grant);
 
 // an investment, approved by the owner
 const inv = ok(api('inv.save', { name: 'SBI deposit', kind: 'fixed_deposit', issuer: 'SBI', bankAccountId: bank.id, rate: 7.5, maturity: '2027-12-01', amount: 100000 }, F.acct), 'investment');

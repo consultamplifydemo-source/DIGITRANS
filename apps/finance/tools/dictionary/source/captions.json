@@ -1,3 +1,10 @@
 [
- {"key": "app.company_here", "en": "Company in this DigiTrans", "hi": "इस DigiTrans की कंपनी", "ml": "ഈ DigiTrans-ലെ കമ്പനി"}
+ {"key": "app.company_here", "en": "Company in this DigiTrans", "hi": "इस DigiTrans की कंपनी", "ml": "ഈ DigiTrans-ലെ കമ്പനി"},
+ {"key": "app.tax_checked", "en": "Tax checked by Accounts", "hi": "टैक्स लेखा विभाग ने जाँचा", "ml": "നികുതി അക്കൗണ്ട്സ് പരിശോധിച്ചു"},
+ {"key": "app.tax_waiting", "en": "Tax waiting for Accounts to check", "hi": "टैक्स लेखा विभाग की जाँच की प्रतीक्षा में", "ml": "നികുതി അക്കൗണ്ട്സിന്റെ പരിശോധനയ്ക്കായി കാത്തിരിക്കുന്നു"},
+ {"key": "app.tax_until", "en": "Can't be billed or used on a voucher until checked", "hi": "जाँच होने तक न बिल बन सकता है, न वाउचर में इस्तेमाल हो सकता है", "ml": "പരിശോധിക്കുന്നത് വരെ ബിൽ ചെയ്യാനോ വൗച്ചറിൽ ഉപയോഗിക്കാനോ കഴിയില്ല"},
+ {"key": "app.mrp", "en": "MRP (₹)", "hi": "एमआरपी (₹)", "ml": "എംആർപി (₹)"},
+ {"key": "app.floor_price", "en": "Lowest price without approval (₹)", "hi": "बिना स्वीकृति न्यूनतम कीमत (₹)", "ml": "അംഗീകാരമില്ലാതെ ഏറ്റവും കുറഞ്ഞ വില (₹)"},
+ {"key": "app.price_list", "en": "Price list", "hi": "मूल्य सूची", "ml": "വില പട്ടിക"},
+ {"key": "app.hint_floor", "en": "Lowest price without approval: the least price staff may sell at on their own. A bill made here is not held for it.", "hi": "बिना मंज़ूरी न्यूनतम कीमत: वह सबसे कम कीमत जिस पर स्टाफ़ खुद बेच सकता है। यहाँ बना बिल इसके लिए नहीं रुकता।", "ml": "അംഗീകാരമില്ലാത്ത ഏറ്റവും കുറഞ്ഞ വില: ജീവനക്കാർക്ക് സ്വന്തമായി വിൽക്കാവുന്ന ഏറ്റവും കുറഞ്ഞ വില. ഇവിടെ ഉണ്ടാക്കുന്ന ബിൽ ഇതിനായി തടയില്ല."}
 ]

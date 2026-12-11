@@ -3,5 +3,20 @@
  "applied for renewal, inspected": "a licence's events: an inspection by the authority that issued it, not an inspection of goods",
  "The serial number on each document": "the running number of a document series, not an item's serial number",
  "usually where the goods are delivered": "the GST meaning of place of supply, which a bill without an order still follows",
- "a consecutive serial number unique for the year": "GST's rule for invoice numbers (a running number), not an item's serial number"
+ "a consecutive serial number unique for the year": "GST's rule for invoice numbers (a running number), not an item's serial number",
+ "in any order": "word order in a search box, not a sales order",
+ "without an order": "the bill made without an order: this app has no orders, which is what the words say",
+ "the columns in order": "the order of columns in a bank file",
+ "order reference": {
+  "in": "^topic settlements ",
+  "why": "the marketplace's own order number on its settlement file, matched to our bill (MKP)"
+ },
+ "matched orders": {
+  "in": "^topic settlements ",
+  "why": "the marketplace's orders on its settlement file, each matched to our bill; the button says so (MKP)"
+ },
+ "for the order": {
+  "in": "^topic settlements ",
+  "why": "the marketplace's order on its settlement file (MKP)"
+ }
 }

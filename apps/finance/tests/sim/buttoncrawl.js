@@ -11,7 +11,7 @@ const path = require('path'), fs = require('fs');
 
 // Refusals that stay, and why. Matched on the action, the error code and the button's onclick (fn).
 const ALLOW_ = [
-  // Sales app: none. The full system's one entry (a bare quick purchase written by drop23.js) is about a screen this app does not have.
+  // Finance app: none. The full system's one entry (a bare quick purchase written by drop23.js) is about a screen this app does not have.
 ];
 const allowed = x => ALLOW_.find(a => (!a.action || a.action === x.action) && (!a.code || a.code === x.code) && (!a.fn || a.fn.test(x.fn)) && (!a.msg || a.msg.test(x.msg)) && (!a.who || a.who.test(x.who)));
 

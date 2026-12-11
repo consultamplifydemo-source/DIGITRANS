@@ -1729,5 +1729,161 @@
   "file": "HelpData.gs",
   "find": "['*right', 'groups:co.add_as', 'groups:co.add', 'groups:co.go', 'branches:field.name']",
   "replace": "['*right', 'groups:co.add_as', 'groups:co.add', 'groups:co.go', 'groups:app.company_here', 'branches:field.name']"
+ },
+ {
+  "why": "Finance app: no closing stock check here (search words)",
+  "file": "HelpData.gs",
+  "find": "reverse closing stock net realisable value retained earnings",
+  "replace": "reverse retained earnings"
+ },
+ {
+  "why": "Finance app: an inactive customer gets no new bills (no orders here)",
+  "file": "HelpData.gs",
+  "find": "Active: can be sold to. Inactive: no new orders; can be archived.'",
+  "replace": "Active: can be billed. Inactive: no new bills; can be archived.'"
+ },
+ {
+  "why": "Finance app: an inactive customer gets no new bills (no orders here)",
+  "file": "HelpHi.gs",
+  "find": "सक्रिय: उसे बेचा जा सकता है। निष्क्रिय: नए ऑर्डर नहीं; संग्रह में भेज सकते हैं।'",
+  "replace": "सक्रिय: उसका बिल बन सकता है। निष्क्रिय: नए बिल नहीं; संग्रह में भेज सकते हैं।'"
+ },
+ {
+  "why": "Finance app: an inactive customer gets no new bills (no orders here)",
+  "file": "HelpMl.gs",
+  "find": "സജീവം: വിൽക്കാം. നിഷ്ക്രിയം: പുതിയ ഓർഡറില്ല; ആർക്കൈവ് ചെയ്യാം.'",
+  "replace": "സജീവം: ബിൽ ചെയ്യാം. നിഷ്ക്രിയം: പുതിയ ബില്ലില്ല; ആർക്കൈവ് ചെയ്യാം.'"
+ },
+ {
+  "why": "Finance app: bills already made keep the amount (no orders here)",
+  "file": "HelpData.gs",
+  "find": "Change the number on the item. Orders already made keep the amount they were made with.'",
+  "replace": "Change the number on the item. Bills already made keep the amount they were made with.'"
+ },
+ {
+  "why": "Finance app: bills already made keep the amount (no orders here)",
+  "file": "HelpHi.gs",
+  "find": "आइटम पर संख्या बदलें। पहले बने ऑर्डर अपनी बनते समय की मात्रा रखते हैं।'",
+  "replace": "आइटम पर संख्या बदलें। पहले बने बिल अपनी बनते समय की मात्रा रखते हैं।'"
+ },
+ {
+  "why": "Finance app: bills already made keep the amount (no orders here)",
+  "file": "HelpMl.gs",
+  "find": "ഇനത്തിൽ സംഖ്യ മാറ്റുക. മുമ്പ് ഉണ്ടാക്കിയ ഓർഡറുകൾ ഉണ്ടാക്കിയപ്പോഴുള്ള അളവ് നിലനിർത്തും.'",
+  "replace": "ഇനത്തിൽ സംഖ്യ മാറ്റുക. മുമ്പ് ഉണ്ടാക്കിയ ബില്ലുകൾ ഉണ്ടാക്കിയപ്പോഴുള്ള അളവ് നിലനിർത്തും.'"
+ },
+ {
+  "why": "Finance app: no sealed quotes here; the hidden values are masked ones",
+  "file": "HelpData.gs",
+  "find": "values kept hidden (sealed quotes, private details) stay hidden.",
+  "replace": "values kept hidden (bank account numbers, private details) stay hidden."
+ },
+ {
+  "why": "Finance app: no sealed quotes here; the hidden values are masked ones",
+  "file": "HelpHi.gs",
+  "find": "छिपे मान (सील किए कोटेशन, निजी जानकारी) छिपे ही रहते हैं।",
+  "replace": "छिपे मान (बैंक खाता नंबर, निजी जानकारी) छिपे ही रहते हैं।"
+ },
+ {
+  "why": "Finance app: no sealed quotes here; the hidden values are masked ones",
+  "file": "HelpMl.gs",
+  "find": "മറച്ച മൂല്യങ്ങൾ (സീൽ ചെയ്ത ക്വട്ടേഷനുകൾ, സ്വകാര്യ വിവരങ്ങൾ) മറഞ്ഞുതന്നെ ഇരിക്കും.",
+  "replace": "മറച്ച മൂല്യങ്ങൾ (ബാങ്ക് അക്കൗണ്ട് നമ്പറുകൾ, സ്വകാര്യ വിവരങ്ങൾ) മറഞ്ഞുതന്നെ ഇരിക്കും."
+ },
+ {
+  "why": "Finance app: over the credit limit a bill without an order is refused (Sales.gs dtCreditCheck_ in invoices.direct); there are no orders to release",
+  "file": "Glossary.gs",
+  "find": "why: \"It limits the loss if the customer cannot pay. When unpaid bills plus a new order go above it, the order waits for someone allowed to release it.\",",
+  "replace": "why: \"It limits the loss if the customer cannot pay. When unpaid bills plus a new bill go above it, the bill is refused until Accounts raise the limit or the customer pays.\","
+ },
+ {
+  "why": "Finance app: over the credit limit a bill without an order is refused (Sales.gs dtCreditCheck_ in invoices.direct); there are no orders to release",
+  "file": "GlossaryHi.gs",
+  "find": "जब बकाया बिल और नया ऑर्डर मिलकर इससे ऊपर जाते हैं, तो ऑर्डर छोड़ने के अधिकार वाले व्यक्ति का इंतज़ार करता है।",
+  "replace": "जब बकाया बिल और नया बिल मिलकर इससे ऊपर जाते हैं, तो बिल तब तक नहीं बनता जब तक लेखा विभाग सीमा न बढ़ाए या ग्राहक भुगतान न करे।"
+ },
+ {
+  "why": "Finance app: over the credit limit a bill without an order is refused (Sales.gs dtCreditCheck_ in invoices.direct); there are no orders to release",
+  "file": "GlossaryMl.gs",
+  "find": "അടയ്ക്കാത്ത ബില്ലുകളും പുതിയ ഓർഡറും ചേർന്ന് ഇതിന് മുകളിലായാൽ, ഓർഡർ വിടാൻ അധികാരമുള്ളയാൾക്കായി കാത്തിരിക്കും.",
+  "replace": "അടയ്ക്കാത്ത ബില്ലുകളും പുതിയ ബില്ലും ചേർന്ന് ഇതിന് മുകളിലായാൽ, അക്കൗണ്ട്സ് പരിധി കൂട്ടുകയോ ഉപഭോക്താവ് പണം അടയ്ക്കുകയോ ചെയ്യുന്നത് വരെ ബിൽ നിരസിക്കും."
+ },
+ {
+  "why": "Finance app: masters here are parties, items, ledgers and tax codes, used on every bill and voucher (no employees or orders)",
+  "file": "Glossary.gs",
+  "find": "def: \"The lasting records that every document refers to: parties, items, employees, ledgers, tax codes.\",",
+  "replace": "def: \"The lasting records that every document refers to: parties, items, ledgers, tax codes.\","
+ },
+ {
+  "why": "Finance app: masters here are parties, items, ledgers and tax codes, used on every bill and voucher (no employees or orders)",
+  "file": "Glossary.gs",
+  "find": "so a name, rate or tax is the same on every order and bill.",
+  "replace": "so a name, rate or tax is the same on every bill and voucher."
+ },
+ {
+  "why": "Finance app: masters here are parties, items, ledgers and tax codes, used on every bill and voucher (no employees or orders)",
+  "file": "GlossaryHi.gs",
+  "find": "पार्टियाँ, आइटम, कर्मचारी, लेजर, टैक्स कोड।",
+  "replace": "पार्टियाँ, आइटम, लेजर, टैक्स कोड।"
+ },
+ {
+  "why": "Finance app: masters here are parties, items, ledgers and tax codes, used on every bill and voucher (no employees or orders)",
+  "file": "GlossaryHi.gs",
+  "find": "नाम, दर या टैक्स हर ऑर्डर और बिल पर एक-सा रहता है।",
+  "replace": "नाम, दर या टैक्स हर बिल और वाउचर पर एक-सा रहता है।"
+ },
+ {
+  "why": "Finance app: masters here are parties, items, ledgers and tax codes, used on every bill and voucher (no employees or orders)",
+  "file": "GlossaryMl.gs",
+  "find": "പാർട്ടികൾ, ഇനങ്ങൾ, ജീവനക്കാർ, ലെഡ്ജറുകൾ, നികുതി കോഡുകൾ.",
+  "replace": "പാർട്ടികൾ, ഇനങ്ങൾ, ലെഡ്ജറുകൾ, നികുതി കോഡുകൾ."
+ },
+ {
+  "why": "Finance app: masters here are parties, items, ledgers and tax codes, used on every bill and voucher (no employees or orders)",
+  "file": "GlossaryMl.gs",
+  "find": "നികുതി എന്നിവ എല്ലാ ഓർഡറിലും ബില്ലിലും ഒന്നായിരിക്കും.",
+  "replace": "നികുതി എന്നിവ എല്ലാ ബില്ലിലും വൗച്ചറിലും ഒന്നായിരിക്കും."
+ },
+ {
+  "why": "Finance app: no stock steps here; auditors look at every money step",
+  "file": "Glossary.gs",
+  "find": "Auditors look for it in every money and stock step.",
+  "replace": "Auditors look for it in every step that moves money."
+ },
+ {
+  "why": "Finance app: no stock steps here; auditors look at every money step",
+  "file": "GlossaryHi.gs",
+  "find": "ऑडिटर हर पैसे और स्टॉक के कदम में यही देखते हैं।",
+  "replace": "ऑडिटर पैसे के हर कदम में यही देखते हैं।"
+ },
+ {
+  "why": "Finance app: no stock steps here; auditors look at every money step",
+  "file": "GlossaryMl.gs",
+  "find": "പണത്തിന്റെയും സ്റ്റോക്കിന്റെയും ഓരോ ഘട്ടത്തിലും ഓഡിറ്റർമാർ ഇത് നോക്കും.",
+  "replace": "പണം നീങ്ങുന്ന ഓരോ ഘട്ടത്തിലും ഓഡിറ്റർമാർ ഇത് നോക്കും."
+ },
+ {
+  "why": "Finance app: what Budget and actual counts as committed is vouchers awaiting approval (dtBudCommitted_), not orders",
+  "file": "HelpData.gs",
+  "find": "kw: 'budget actual variance cost centre on order committed over budget allow revise forecast capital'",
+  "replace": "kw: 'budget actual variance cost centre committed awaiting approval over budget allow revise forecast capital'"
+ },
+ {
+  "why": "Finance app: an advance secures the sale (no orders here)",
+  "file": "Glossary.gs",
+  "find": "why: \"It secures the order. For services",
+  "replace": "why: \"It secures the sale. For services"
+ },
+ {
+  "why": "Finance app: an advance secures the sale (no orders here)",
+  "file": "GlossaryHi.gs",
+  "find": "यह ऑर्डर पक्का करता है।",
+  "replace": "यह बिक्री पक्की करता है।"
+ },
+ {
+  "why": "Finance app: an advance secures the sale (no orders here)",
+  "file": "GlossaryMl.gs",
+  "find": "ഇത് ഓർഡർ ഉറപ്പിക്കുന്നു.",
+  "replace": "ഇത് വിൽപ്പന ഉറപ്പിക്കുന്നു."
  }
 ]

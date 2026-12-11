@@ -12,17 +12,16 @@ F.acc = addUser(F.dt, 'Meera Accounts Manager', 'meera@fin.in', ['ACC_MGR']);
 F.acct = addUser(F.dt, 'Biju Accountant', 'biju@fin.in', ['ACCOUNTANT']);
 F.cashier = addUser(F.dt, 'Ravi Cashier', 'ravi@fin.in', ['CASHIER']);
 F.owner = addUser(F.dt, 'Thomas Owner', 'thomas@fin.in', ['OWNER']);
-F.sup = addUser(F.dt, 'Anil Super admin', 'anil@fin.in', ['CLIENT_SUPER']);   // in this app only the Super admins give a party its customer or vendor role
 F.led = c => Store.find('mdm.ledger', l => String(l.code) === String(c))[0];
 F.today = dtYmd_(dtDay_());
 const head = Store.find('mdm.branch', b => b.company_id === F.co)[0];
 Tx.run('findata', Auth.user(F.acc), tx => tx.update('mdm.branch', head.id, { gstin: '32AAACD1234E1Z5', branch_type: 'head_office', address_line1: 'KINFRA Park', city: 'Kochi', state_code: '32', pin_code: '682030' }));
 
-// a customer and a vendor added by the Super admin; Accounts set the credit
-F.custParty = ok(api('parties.save', party({ name: 'Sharma Traders', gstin: '32ABCDE1234F1Z5', phone: '9847022191' }), F.sup), 'customer').party;
+// a customer and a vendor added by the Accountant (app.json grant); the Accounts Manager sets the credit
+F.custParty = ok(api('parties.save', party({ name: 'Sharma Traders', gstin: '32ABCDE1234F1Z5', phone: '9847022191' }), F.acct), 'customer').party;
 ok(editParty(F.acc, F.custParty.id, b => Object.assign(b.customer, { credit_limit: 200000, credit_status: 'open' })), 'credit');
 F.cust = Store.find('mdm.customer', c => c.party_id === F.custParty.id)[0].id;
-F.vendParty = ok(api('parties.save', party({ name: 'Kerala Audit Associates', gstin: '32AAPFK1234L1ZX', phone: '9847022192', customer: false, vendor: true, vendorFields: { vendor_category: 'service_provider' } }), F.sup), 'vendor').party;
+F.vendParty = ok(api('parties.save', party({ name: 'Kerala Audit Associates', gstin: '32AAPFK1234L1ZX', phone: '9847022192', customer: false, vendor: true, vendorFields: { vendor_category: 'service_provider' } }), F.acct), 'vendor').party;
 
 // an item, its tax checked by someone other than its maker
 const taxes = ok(api('items.get', {}, F.dt), 'taxes').taxes;
@@ -30,7 +29,7 @@ F.g18 = taxes.find(t => t.rate === 18).id; F.g5 = taxes.find(t => t.rate === 5).
 F.item = ok(api('items.save', { base_uom: 'NOS', tax_code_id: F.g18, name: 'Steel rack', hsn_sac: '7326', rate: 1000, mrp: 1500 }, F.dt), 'item').item;
 ok(api('items.verifyTax', { id: F.item.id, version: F.item.version }, F.acct), 'tax checked');
 
-// a bill without an order (1 × ₹1,000 + 18 % = ₹1,180), part of it received
+// a bill without an order (5 × ₹1,000 + 18 % = ₹5,900), ₹2,000 of it received
 F.bill = ok(api('invoices.direct', { customerId: F.cust, date: F.today, lines: [{ itemId: F.item.id, qty: 5, uom: 'NOS', rate: 1000, discount: 0 }] }, F.acct), 'direct bill');
 F.receipt = ok(api('receipts.create', { partyId: F.custParty.id, amount: 2000, mode: 'neft_rtgs', instrument_no: 'UTR-1' }, F.cashier), 'receipt');
 
