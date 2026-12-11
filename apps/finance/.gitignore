@@ -1,0 +1,3 @@
+/build/
+# screenshots the page suites write (tests/sim/ui*.js, uikit.js); never committed
+tests/sim/*.png
