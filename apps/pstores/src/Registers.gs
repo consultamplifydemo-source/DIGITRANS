@@ -3,9 +3,9 @@
  * Filters: from, to (dates), vendor (party id), dept (department code), status. Columns carry a kind (text, date, money, num, pct) for display.
  */
 var REGISTER_ACTIONS = {
-  'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'purchase.supplier_bill.view'] },
-  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'purchase.supplier_bill.view'] },
-  'registers.pdf': { fn: function (p, u) { return apiRegisterPdf_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'purchase.supplier_bill.view'] }
+  'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'mdm.group_entity.edit', 'purchase.supplier_bill.view'] },
+  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'mdm.group_entity.edit', 'purchase.supplier_bill.view'] },
+  'registers.pdf': { fn: function (p, u) { return apiRegisterPdf_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'purchase.freight_payment.view', 'wf.check_record.view', 'mdm.group_entity.edit', 'purchase.supplier_bill.view'] }
 };
 var REGISTERS_ = [
   ['10.01', 'po', 'Purchase order register', 'All orders with status, vendor, value and delivery date'],
@@ -41,6 +41,7 @@ var REGISTERS_ = [
   // Purchase & Stores app (Task 7): input GST by document for the accountant, as Excel (design Q2)
   ['10.30', 'input_gst', 'Input GST by bill', 'Input GST on each posted supplier bill, debit note (as minus), freight and charges, in GSTR-3B order', 'purchase.supplier_bill.view', ['from', 'to', 'vendor']],
   ['12.01', 'checks', 'Checks done', 'Every checklist filled: event, document, who, when and the result', 'wf.check_record.view'],
+  ['12.02', 'related', 'Related-party transactions', 'Purchases, debit notes and payments with group companies and sister concerns (AS 18 / Ind AS 24, Companies Act s.188)', 'mdm.group_entity.edit'],
   // Drop 9.6: the stock reports (StockReports.gs). The 6th element lists the filters the screen shows.
   ['13.01', 'valuation', 'Stock valuation on a date', 'Quantity and value of each item as on a date, from the stock ledger', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
   ['13.02', 'ageing', 'Stock ageing by receipt', 'What is held, by how long ago it came in', 'purchase.stock_balance.report', ['to', 'item', 'loc', 'cat']],
@@ -407,14 +408,25 @@ var REGISTER_FN_ = {
     });
     return { columns: [C_('date', 'Done', 'date'), C_('event', 'Event'), C_('checklist', 'Checklist'), C_('ref', 'Document'), C_('party', 'Party'), C_('item', 'Item'), C_('by', 'By'), C_('status', 'Result', 'status')], rows: rows };
   },
+  // pstores: the purchase side only (sales and money received are in the Sales and Accounts apps)
+  related: function (f, user) {
+    var rel = dtRelatedParties_(user.companyId), rows = [];
+    var add = function (date, kind, no, pid, amount) { if (rel[pid] && f.inP(date) && (!f.vendor || pid === f.vendor)) rows.push({ date: date, entity: rel[pid].name, relation: rel[pid].relation.replace(/_/g, ' '), kind: kind, no: no, amount: amount }); };
+    Store.find('purchase.supplier_bill', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.vendor_bill_date, 'Purchase', x.vendor_bill_no, x.vendor_party_id, dtNum_(x.total_value)); });
+    Store.find('purchase.debit_note', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.debit_date, 'Debit note', x.debit_no, x.vendor_party_id, -dtNum_(x.total_value)); });
+    Store.find('fin.payment', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.payment_date, 'Money paid', x.payment_no, x.party_id, dtNum_(x.amount)); });
+    rows.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+    return { columns: [C_('date', 'Date', 'date'), C_('entity', 'Group entity'), C_('relation', 'Relation'), C_('kind', 'Transaction'), C_('no', 'Number'), C_('amount', 'Amount', 'money')], rows: rows };
+  },
   /**
    * Purchase & Stores app (Task 7): 10.30 Input GST by bill. One row per posted supplier bill, debit note (as minus), freight and
    * charges and freight paid on arrival that carries input GST, from the input tax lines of its journal (fin.journal_tax_line).
    * ITC blocked: lines whose item category has its credit blocked (s.17(5)), or tax lines marked blocked or ineligible.
-   * Matched with GSTR-2B: a GSTR-2B line linked to the journal; Not checked until GSTR-2B for that month or later is brought in.
+   * Matched with GSTR-2B: a GSTR-2B line linked to the journal; Not checked when GSTR-2B for the document's own month was never brought in.
+   * Credit on reverse-charge documents (GSTR-3B 4(A)(3)) has its own column, apart from all other credit (4(A)(5)).
    */
   input_gst: function (f) {
-    var byLine = {}, tax = {}, st = {}, linked = {}, last = '', rows = [], blockedCat = {};
+    var byLine = {}, tax = {}, st = {}, linked = {}, months = {}, rows = [], blockedCat = {};
     Store.find('fin.journal_tax_line', function (t) { return t.direction === 'input' && ['igst', 'cgst', 'sgst', 'cess'].indexOf(t.component) >= 0; }).forEach(function (t) { byLine[t.journal_line_id] = t; });
     if (Object.keys(byLine).length) Store.find('fin.journal_line', function (l) { return !!byLine[l.id]; }).forEach(function (l) {
       var t = byLine[l.id], e = tax[l.journal_entry_id] = tax[l.journal_entry_id] || { igst: 0, cgst: 0, sgst: 0, cess: 0, flagged: 0, pos: '', gstin: '' };
@@ -423,18 +435,18 @@ var REGISTER_FN_ = {
       e.pos = e.pos || String(t.place_of_supply || ''); e.gstin = e.gstin || String(t.party_gstin || '');
     });
     Store.all('mdm.gst_state').forEach(function (x) { st[x.code] = x.name; });
-    if (Config.has('fin.gst2b_line')) Store.find('fin.gst2b_line', function (l) { return !l.deleted_at; }).forEach(function (l) { if (l.journal_entry_id) linked[l.journal_entry_id] = true; if (String(l.period) > last) last = String(l.period); });
+    if (Config.has('fin.gst2b_line')) Store.find('fin.gst2b_line', function (l) { return !l.deleted_at; }).forEach(function (l) { if (l.journal_entry_id) linked[l.journal_entry_id] = true; months[String(l.period)] = true; });
     var blockedOf = function (lines) { return Ledger.r2(lines.reduce(function (s, l) {
       var it = Store.get('mdm.item', l.item_id) || {}, k = it.item_category_id || '';
       if (!(k in blockedCat)) blockedCat[k] = !!k && dtBool_(dtCategoryField_(k, 'itc_blocked'));
-      return s + (blockedCat[k] ? dtNum_(l.cgst) + dtNum_(l.sgst) + dtNum_(l.igst) : 0); }, 0)); };
+      return s + (blockedCat[k] ? dtNum_(l.cgst) + dtNum_(l.sgst) + dtNum_(l.igst) + Ledger.r2(dtNum_(l.taxable_value) * dtNum_(dtTaxCode_(l.tax_code_id).cess_rate) / 100) : 0); }, 0)); };   // cess from the line's tax code
     var add = function (date, doc, partyId, partyName, gstin, je, taxable, sign, blocked, rcm) {
       var e = tax[je]; if (!e || !f.inP(date) || (f.vendor && partyId !== f.vendor)) return;
       var g = { igst: Ledger.r2(sign * e.igst), cgst: Ledger.r2(sign * e.cgst), sgst: Ledger.r2(sign * e.sgst), cess: Ledger.r2(sign * e.cess) }, all = Ledger.r2(g.igst + g.cgst + g.sgst + g.cess);
       if (!all) return;
       var bl = Ledger.r2(sign * (blocked || e.flagged)), ym = Utilities.formatDate(dtDay_(date), 'Asia/Kolkata', 'yyyy-MM');
       rows.push({ date: date, doc: doc + (rcm ? ' (reverse charge)' : ''), vendor: partyName || (partyId ? dtParty_(partyId).name : ''), gstin: gstin || e.gstin, pos: e.pos ? e.pos + ' ' + (st[e.pos] || '') : '',
-        taxable: Ledger.r2(sign * dtNum_(taxable)), igst: g.igst, cgst: g.cgst, sgst: g.sgst, cess: g.cess, eligible: Ledger.r2(all - bl), blocked: bl, matched: !last || ym > last ? 'app.not_checked' : linked[je] ? 'yes' : 'no' });
+        taxable: Ledger.r2(sign * dtNum_(taxable)), igst: g.igst, cgst: g.cgst, sgst: g.sgst, cess: g.cess, eligible: rcm ? 0 : Ledger.r2(all - bl), eligibleRcm: rcm ? Ledger.r2(all - bl) : 0, blocked: bl, matched: !months[ym] ? 'app.not_checked' : linked[je] ? 'yes' : 'no' });
     };
     var bills = {};
     Store.find('purchase.supplier_bill', function (b) { return b.status === 'posted' && b.journal_entry_id; }).forEach(function (b) { bills[b.id] = b; });
@@ -449,8 +461,8 @@ var REGISTER_FN_ = {
     Store.find('purchase.landed_cost', function (x) { return x.status === 'posted' && x.journal_entry_id && !byFreight[x.id]; }).forEach(function (x) { add(x.vendor_bill_date, 'Freight and charges ' + x.vendor_bill_no + ' (' + x.lc_no + ')', x.charge_party_id, '', '', x.journal_entry_id, x.amount, 1, 0, false); });
     rows.sort(function (a, b) { return dtDay_(a.date) - dtDay_(b.date) || String(a.doc).localeCompare(String(b.doc)); });
     return { columns: [C_('date', 'Date', 'date'), C_('doc', 'Document'), C_('vendor', 'Vendor'), C_('gstin', 'Vendor GSTIN'), C_('pos', 'Place of supply'), C_('taxable', 'Taxable value', 'money'),
-      C_('igst', 'IGST', 'money'), C_('cgst', 'CGST', 'money'), C_('sgst', 'SGST', 'money'), C_('cess', 'Cess', 'money'), C_('eligible', 'ITC eligible', 'money'), C_('blocked', 'ITC blocked', 'money'), C_('matched', 'Matched with GSTR-2B', 'status')], rows: rows,
-      note: 'ITC eligible adds up to GSTR-3B 4(A)(5) All other ITC (documents marked reverse charge go in 4(A)(3)); ITC blocked (item categories with credit blocked, s.17(5)) goes in 4(B)(1). Matched with GSTR-2B shows Not checked until GSTR-2B for that month is brought in, which is done in the Accounts app. Check against the portal before filing.' };
+      C_('igst', 'IGST', 'money'), C_('cgst', 'CGST', 'money'), C_('sgst', 'SGST', 'money'), C_('cess', 'Cess', 'money'), C_('eligible', 'ITC eligible', 'money'), C_('eligibleRcm', 'ITC eligible, reverse charge', 'money'), C_('blocked', 'ITC blocked', 'money'), C_('matched', 'Matched with GSTR-2B', 'status')], rows: rows,
+      note: 'ITC eligible adds up to GSTR-3B 4(A)(5) All other ITC; ITC eligible, reverse charge to 4(A)(3) Inward supplies liable to reverse charge; ITC blocked (item categories with credit blocked, s.17(5)) goes in 4(B)(1). Matched with GSTR-2B shows Not checked while GSTR-2B for the document\'s month has not been brought in, which is done in the Accounts app. Check against the portal before filing.' };
   },
   jobwork: function (f) {
     var items = dtItemsById_(), rows = [], today = dtDay_();
