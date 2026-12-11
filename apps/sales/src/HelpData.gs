@@ -751,16 +751,18 @@ var HELP_TOPICS = [
     rel: ['party', 'item'] },
 
   /* ---------------- people & HR ---------------- */
-  { id: 'registers', g: 'reports', tiles: ['registers'], icon: 'summarize', pages: ['registers', 'register'], t: 'Registers',
-    kw: 'register report print csv excel purchase credit notes tds audit',
-    sum: 'Ready-made lists of documents for checking, filing and audit.',
+  { id: 'registers', g: 'reports', tiles: ['registers'], icon: 'summarize', pages: ['registers', 'register'], t: 'Reports',
+    kw: 'register registers report reports print csv excel sales orders bills receipts customer item gst gstr-1 output tcs tds credit notes audit',
+    sum: 'Ready-made reports for checking, filing and audit, in three groups: Sales, Customers and money, and Checks.',
     steps: [
-      ['Pick a register', 'Tap Registers and choose one.'],
-      ['Filter', 'Set From and To dates and, where offered, the party, department or status, then Find.'],
-      ['Print or download', 'Print it, or tap Download and choose Excel or PDF.']
+      ['Pick a report', 'Tap Reports and choose one under Sales, Customers and money or Checks.'],
+      ['Filter', 'Set From and To dates and, where offered, the customer, status or way paid, then Find.'],
+      ['Print or download', 'Print it, or tap Download and choose Excel, PDF or CSV.']
     ],
     ifs: [
-      ['Excel or PDF', 'Download opens a small menu. Excel saves the rows shown as a spreadsheet: amounts and quantities are numbers and dates are dates, so you can add them up. PDF makes the report on the company letterhead with the same filters and the totals, from the server, so it takes a moment. Both follow the dates and filters you last chose with Find.', []]
+      ['Excel or PDF', 'Download opens a small menu. Excel saves the rows shown as a spreadsheet: amounts and quantities are numbers and dates are dates, so you can add them up, and the totals come as the last rows. PDF makes the report on the company letterhead with the same filters and the totals, from the server, so it takes a moment (up to 2,000 rows; Excel has them all). Both follow the dates and filters you last chose with Find. CSV is a plain text file of the same rows and totals, for other programs; Excel opens it too, but it keeps no number or date formats.', []],
+      ['The sales reports 14.01 to 14.05', 'Under Sales: 14.01 Order register (each order with its salesperson, the person who made it, its value, tax, status and how much has been delivered), 14.02 Sales register (each bill with its taxable value, tax, round off, total and what is still due), 14.03 Receipts (money received, how it was paid, the reference, TDS the customer kept back and the bills it was set against), 14.04 Sales by customer and 14.05 Sales by item (billed less credit notes, before tax, with the tax, the number of bills and the share of the total; a quantity goes back only for goods returned or short supplied). Each shows only to people who may see the documents it lists: orders, bills or receipts.', []],
+      ['14.11 Output GST by bill, for the accountant', 'Under Sales, 14.11 lists each bill, and each credit note that reduces GST (as minus), with its output GST: date, customer, GSTIN, place of supply, the GSTR-1 table it goes in, taxable value, IGST, CGST, SGST, cess, and TCS while TCS is kept. 4A B2B is bills to registered customers; 5 B2C large, inter-state bills above ₹1,00,000 to unregistered customers; 6A exports, under LUT or with IGST; 7 the other bills to unregistered customers, less their credit notes; 9B credit notes on the other bills. The totals come per table and in all. Only people who may see bills see it; download it as Excel for the accountant, who files the returns from the Accounts app.', []]
     ] },
 
   /* ---------------- admin ---------------- */
