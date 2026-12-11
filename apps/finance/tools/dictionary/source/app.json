@@ -109,6 +109,7 @@
  ],
  "extra_perms": [
   "cfg.import",
+  "fin.statement",
   "mdm.group"
  ],
  "keep_perms": [

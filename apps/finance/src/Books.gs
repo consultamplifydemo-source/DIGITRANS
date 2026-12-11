@@ -107,7 +107,7 @@ function apiBooksEntry_(p, user) {
 /** Customers' side for those who see sales, vendors' side for those who see purchase bills or payments (Accounts sees both). */
 function dtSides_(user) {
   var acc = user.can('fin.journal_entry.view');
-  return { receivable: acc || user.can('sales.invoice.view') || user.can('fin.receipt.view'), payable: acc || user.can('purchase.supplier_bill.view') || user.can('fin.payment.view') };
+  return { receivable: acc || user.can('sales.invoice.view') || user.can('fin.receipt.view'), payable: acc || user.can('fin.payment.view') };
 }
 function apiStatementParties_(p, user) {
   var sides = dtSides_(user), out = [];

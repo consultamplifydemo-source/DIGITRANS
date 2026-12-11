@@ -80,7 +80,8 @@ const fullP = {}; rows(full, 'permission').forEach(p => { fullP[p.code] = JSON.s
 const myP = rows(mine, 'permission');
 check('every right is as in dd-3.04', myP.length > 0 && myP.every(p => fullP[p.code] === JSON.stringify(p)), myP.length);
 check('sales.invoice.direct is kept (C1) with the holders dd-3.04 gives; sales.invoice.create is kept with its (sales) holders', ['sales.invoice.direct', 'sales.invoice.create', 'sales.credit_note.post'].every(c => myP.some(p => p.code === c)));
-check('every right belongs to a table kept (or is one of the listed extras)', myP.every(p => { const o = p.code.split('.').slice(0, 2).join('.'); return hasT(o) || ['cfg.import', 'mdm.group'].includes(o); }));
+check('every right belongs to a table kept (or is one of the listed extras)', myP.every(p => { const o = p.code.split('.').slice(0, 2).join('.'); return hasT(o) || (appJson.extra_perms || []).includes(o); }));
+check('fin.statement.view is kept: final statements, audit scrutiny and MIS profit need it (a right with no table, kept through extra_perms)', myP.some(p => p.code === 'fin.statement.view'));
 check('no HR, payroll, purchase, stock or order right', !myP.some(p => /^(hr\.|purchase\.|sales\.(sales_order|delivery|lead|quotation|pos_)|fin\.(expense_claim|stock_nrv|provision_run|ic_))/.test(p.code)));
 const fullR = {}; rows(full, 'role').forEach(r => { fullR[r.code] = JSON.stringify(r); });
 const myR = rows(mine, 'role');
