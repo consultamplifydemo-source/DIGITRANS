@@ -3826,18 +3826,13 @@ function saveDebit() {
     lines: b.lines.map(function (l) { var y = x.lines[l.poLineId] || {}; return { poLineId: l.poLineId, qty: y.qty, rate: y.rate, return_stock: y.back, location_id: y.loc, serials: y.serials || '' }; }).filter(function (l) { return Number(l.qty) > 0; }) },
     function (d) { S.dn = d; go('debitView'); toast(d.no, 'request_page'); });
 }
-function icNoteBanner(ic, kind) {
-  if (!ic) return '';
-  if (ic.from) return '<div class="banner noprint">' + ms('domain', 'font-size:24px') + '<span class="grow">' + esc(T('icn.their_note', 'Their note')) + ': ' + esc(ic.from) + ' · ' + esc(ic.no) + '</span></div>';
-  return '<div class="banner noprint">' + ms('domain', 'font-size:24px') + '<span class="grow">' + esc(T('icn.sent_to', 'Sent to')) + ' ' + esc(ic.to) + ' · ' + stChip(ic.status) + (ic.theirNo ? ' ' + esc(ic.theirNo) : '') + (ic.reason ? '<br><span class="muted">' + esc(ic.reason) + '</span>' : '') + '</span></div>';
-}
 /* Drop 19.82: goods going back above the e-way limit: the e-way bill number and the vehicle, asked beside the button */
 function ewayBoxes(x) { if (!x.ewayNeeded || x.eway) return ''; return '<div class="card noprint"><span class="muted">' + esc(T('ew.needed', 'The goods are worth more than the e-way limit: make the e-way bill on the portal and enter its number')) + '</span>' +
   '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('ew.no', 'E-way bill number')) + '<input id="ew_no" data-f="eway_bill_no" inputmode="numeric" maxlength="14"></label><label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="ew_veh" data-f="vehicle_no" autocapitalize="characters"></label></div></div>'; }
 function ewayIn(p) { if ($('#ew_no')) { p.eway_bill_no = v('ew_no'); p.vehicle_no = v('ew_veh'); } return p; }
 PAGES.debitView = function () {
   var d = S.dn;
-  $('#app').innerHTML = bar(d.no, 'request_page', true) + '<main>' + icNoteBanner(d.ic) + '<div class="bill"><div class="billhead"><b>' + esc(d.company.name) + '</b><span>' + esc(d.company.addr) + '</span>' + (d.company.gstin ? '<span>GSTIN ' + esc(d.company.gstin) + '</span>' : '') + '</div>' +
+  $('#app').innerHTML = bar(d.no, 'request_page', true) + '<main>' + '<div class="bill"><div class="billhead"><b>' + esc(d.company.name) + '</b><span>' + esc(d.company.addr) + '</span>' + (d.company.gstin ? '<span>GSTIN ' + esc(d.company.gstin) + '</span>' : '') + '</div>' +
     '<h2 style="text-align:center">' + esc(T('msg.debit_title', 'DEBIT NOTE')) + '</h2><div class="two"><div><b>' + esc(d.vendor.name) + '</b><br>' + esc(d.vendor.addr) + (d.vendor.gstin ? '<br>GSTIN ' + esc(d.vendor.gstin) : '') + '</div>' +
     '<div><b>' + esc(d.no) + '</b> · ' + fdate(d.date) + '<br>' + esc(opt(d.kind)) + '<br>' + esc(T('field.against', 'Against bill')) + ' ' + esc(d.bill) + (d.billDate ? ' · ' + fdate(d.billDate) : '') + (d.claim ? '<br>' + esc(d.claim) : '') + (d.vendorCn ? '<br>' + esc(T('field.vendor_cn', 'Vendor\'s credit note')) + ' ' + esc(d.vendorCn) : '') + '</div></div>' +
     '<table><thead><tr><th>' + esc(I('item').caption) + '</th><th>HSN</th><th class="n">' + esc(T('field.qty', 'Qty')) + '</th><th class="n">' + esc(T('field.rate', 'Rate')) + '</th><th class="n">' + esc(T('field.value', 'Value')) + '</th><th class="n">GST</th></tr></thead><tbody>' +

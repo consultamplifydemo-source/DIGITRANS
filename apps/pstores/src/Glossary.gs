@@ -52,10 +52,6 @@ var HELP_TERMS = [
     def: "Dues sorted by how long they have been unpaid or overdue: up to 30 days, 31 to 60 and so on.",
     why: "It shows which bills to pay first and which are late. Company accounts (Schedule III) must show payables aged this way.",
     lead: ['statements'], rel: [] },
-  { id: 'warranty', g: 'stores', t: 'Warranty', aka: [],
-    def: "The maker's or seller's promise to repair or replace a product free for a period after sale.",
-    why: "It decides whether a repair is charged; parts used under warranty are a cost to us, not a sale.",
-    lead: [], rel: ['serials'] },
 
   // ---- purchase
   { id: 'purchase_request', g: 'purchase', t: 'Purchase request', aka: ['indent', 'ask to buy'],
@@ -170,7 +166,7 @@ var HELP_TERMS = [
     lead: ['transfers'], rel: [] },
   { id: 'serial_number', g: 'stores', t: 'Serial number', aka: ['serials'],
     def: "A unique number on each single piece of a product.",
-    why: "Each piece can be traced: who bought it, when, and whether it is still under warranty.",
+    why: "Each piece can be traced: which vendor it came from, when, and where it is now.",
     lead: ['serials'], rel: [] },
 
   // ---- quality

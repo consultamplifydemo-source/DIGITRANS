@@ -207,7 +207,7 @@ var HELP_TOPICS = [
       ['"Purchase track" is missing', 'It shows only when your company uses more than one way of buying, and not on an order made from a quote. Otherwise every order goes the usual way. Spot and emergency buying is not a track: use Spot or emergency buy.', ['poForm:field.track']],
       ['Ordering job work', 'When your company sends goods out for processing (job work), the order form says the line is the processed item you get back. If you never see this, job work is not switched on for your company; ask your manager.', ['poForm:msg.po_job_work']],
       ['Ordering in another currency', 'For an import, pick the currency and give the rupees for one unit of it in Rupees for one. The currency choice shows only when your company buys and sells in other currencies; ask your manager.', ['poForm:x.rate']],
-      ['Adding a vendor or an item from the order', 'Tap Vendor not in the list? Add it, or Item not in the list? Add it, and fill the short form. The Selling rate box shows only for people allowed to set prices; leave it for them. Accounts checks a new vendor and the item\'s GST before it can be ordered.', ['poForm:field.supplies_as']],
+      ['Adding a vendor or an item from the order', 'Tap Vendor not in the list? Add it, or Item not in the list? Add it, and fill the short form. The item\'s purchase rate is a guide and may be left blank. Accounts checks a new vendor and the item\'s GST before it can be ordered.', ['poForm:field.supplies_as']],
       ['What the secondary score means', 'Quotes are ranked by landed cost (price after discount plus freight), and the lowest is marked: that decides. Beside it the Secondary score, 0–100, weighs delivery time (fewest days best), payment terms (most days of credit best) and the vendor\'s monthly score; a new vendor has no record yet. It never changes the order of the list. When you choose a quote that is not the lowest, it is shown with the lowest so your reason can refer to it, and the approver sees both on the order. The weights are under Settings › purchase.', []],
       ['A vendor quotes in another currency', 'When entering the quote, pick its currency: today\'s rate fills in (change it to the rate agreed). Enter the rates as quoted; freight stays in rupees. Quotes are compared in rupees, so a dollar quote and a rupee quote line up; the line shows the rate in the currency. The order made from it is in the same currency at the same rate. Such a quote cannot become a rate contract: contracts are in rupees. The currency shows only when your company buys and sells in other currencies.', []],
       ['What did we pay this vendor last time?', 'Once the vendor is picked, each line shows Last from this vendor: the rate after discount, before GST, on the last approved order to this vendor for that item, with its date and number. Drafts and cancelled orders do not count. Last bought, beside it, is the last rate from any vendor.', []],
@@ -335,11 +335,11 @@ var HELP_TOPICS = [
       ['Post', 'Someone else in Accounts posts it. It is set against the named bill, then the oldest.']
     ],
     ifs: [
-      ['A credit note from a group company', 'It shows at the top under From group companies. Open it and tap Take it in: our draft debit note is made against the supplier bill it reduces (pick the store when goods went back). Someone else posts it. Turn it down with a reason if it is wrong.', ['debitView:icn.their_note']],
+      ['Making it from a quality claim', 'A quality claim whose goods are billed can become a debit note: tap Debit note on the claim and a draft is made against that supplier bill, with the claim\'s quantity and amount. Someone else posts it. The button stays grey until the goods of the claim are billed.', []],
       ['"Post" is missing', 'Post shows on a draft to someone other than the person who raised it, for people allowed to post debit notes (usually Accounts). Ask them to post it.', ['*right', 'debitView:action.post']],
       ['Sending back items with serial numbers', 'For an item kept by serial number, a line whose goods go back has a box for the serial numbers going back: one number for each piece, separated by commas. Each must be in the store picked. Those pieces leave stock when the note is posted; the others stay. Leave the box empty and the system picks the pieces itself.', ['debitForm:dn.serials']],
       ['What each status means: Debit note', 'Draft: being prepared; nothing is posted or sent yet. Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
-      ['Goods going back above the e-way limit', 'When a debit note sends goods back and they are worth more than the e-way limit with GST (₹50,000 unless Settings say otherwise), make the e-way bill on the e-way bill portal first. Before Post, enter the E-way bill number (12 digits) and the Vehicle number; posting without it is refused. Both are kept on the note and shown on it. A note for a rate difference or a discount moves no goods and asks for none.']
+      ['Goods going back above the e-way limit', 'When a debit note sends goods back and they are worth more than the e-way limit with GST (₹50,000 unless Settings say otherwise), make the e-way bill on the e-way bill portal first. Before Post, enter the E-way bill number (12 digits) and the Vehicle number; posting without it is refused. Both are kept on the note and shown on it. A note for a rate difference or a discount moves no goods and asks for none.', ['debitView:ew.needed']]
     ],
     rel: ['claims', 'returns', 'disputes'] },
 
@@ -537,11 +537,11 @@ var HELP_TOPICS = [
     ],
     rel: ['adjustments', 'locations', 'batches', 'approve'] },
   { id: 'picks', g: 'stores', tiles: ['picks'], icon: 'checklist', pages: ['picks', 'pickView'], t: 'Pick lists', flow: 'warehouse',
-    by: ['purchase.pick_list.create', 'purchase.pick_list.edit', 'sales.package.create'],
-    kw: 'pick list picking picker pick bin shelf batch fefo short pick packing package carton packing list scan scanner qr barcode wave',
-    sum: 'A list of where to take the goods for a request or an order, place by place. The picker confirms each line, then the goods are given or sent exactly as picked.',
+    by: ['purchase.pick_list.create', 'purchase.pick_list.edit'],
+    kw: 'pick list picking picker pick bin shelf batch fefo short pick scan scanner qr barcode wave',
+    sum: 'A list of where to take the goods for a request, place by place. The picker confirms each line, then the goods are given exactly as picked.',
     steps: [
-      ['Make a pick list', 'On the Make a pick list tab, each request or order waiting shows what can be picked now. Change a quantity if you need less and tap Make a pick list.'],
+      ['Make a pick list', 'On the Make a pick list tab, each request waiting shows what can be picked now. Change a quantity if you need less and tap Make a pick list.'],
       ['Walk the list', 'The lines are grouped by place in walking order. Each line says the item, the batch and how much to pick. Batches due first come first.'],
       ['Pick each line', 'Type what you took, 0 if nothing was there, and tap Save the picks as you go. Tap the scan button on a line to scan the place and the batch label.'],
       ['Another place or batch', 'Scan the label of the place or batch you took it from, or tap Take from another place for what is still short. Another batch than the one due first needs a reason.'],
@@ -549,21 +549,21 @@ var HELP_TOPICS = [
       ['Give', 'Tap Give what was picked: the material goes out exactly as it was picked.']
     ],
     ifs: [
-      ['Someone took the goods meanwhile', 'A pick list does not hold the stock. Giving or sending says what is missing: correct the line from where the goods are now.'],
+      ['Someone took the goods meanwhile', 'A pick list does not hold the stock. Giving says what is missing: correct the line from where the goods are now.'],
       ['The company asks for scanning', 'The setting says what must be scanned on each picked line: the place, or the place and the batch. Done picking says which lines still need it.'],
       ['Pick lists are required', 'Then Give from store refuses goods out of a store with bins unless they come from a pick list.'],
-      ['Packing is required', 'Then an order is sent only when everything picked is in a package.'],
-      ['The list is not needed any more', 'Write why and tap Cancel the pick list. The request or order can be picked again.'],
+      ['A request is not offered again', 'What is already on an open or picked list is not offered again on Make a pick list. Cancel that list to pick it afresh.'],
+      ['The list is not needed any more', 'Write why and tap Cancel the pick list. The request can be picked again.'],
       ['Take it', 'In Take from another place, pick the place (and batch) where you found the goods and tap Take it: a picked line is added from there.'],
-      ['What each status means: Pick list', 'Open: being picked. Picked: picked; to be given or sent. Posted: given or sent from what was picked. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
+      ['What each status means: Pick list', 'Open: being picked. Picked: picked; to be given. Posted: given from what was picked. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['labels', 'issue', 'putaway'] },
   { id: 'labels', g: 'stores', tiles: ['labels'], icon: 'qr_code_2', pages: ['labels', 'labelSheet'], t: 'Labels', flow: 'warehouse',
     by: ['mdm.location.label'],
-    kw: 'label labels qr code barcode print sticker bin label batch label package label scan scanner camera',
-    sum: 'Print QR labels for places, batches, items and packages. The phone camera or a hand-held scanner reads them on the stores screens.',
+    kw: 'label labels qr code barcode print sticker bin label batch label item label scan scanner camera',
+    sum: 'Print QR labels for places, batches and items. The phone camera or a hand-held scanner reads them on the stores screens.',
     steps: [
-      ['Pick what to label', 'Choose Places, Batches, Items or Packages, search, and tick the ones to print.'],
+      ['Pick what to label', 'Choose Places, Batches or Items, search, and tick the ones to print.'],
       ['Pick the size', 'Choose 50 × 25 mm or 100 × 50 mm for a label printer, or an A4 sheet of 24. For batches you may print the quantity held.'],
       ['Print', 'Tap Show the labels, then Print. Each label has a QR code and the code in letters, so it can be typed if it cannot be scanned.'],
       ['Scan', 'On Pick lists, Put away, Stock counts and Receive goods, tap Scan: point the camera at the label, or type the code. A hand-held scanner types it for you.']
@@ -819,8 +819,8 @@ var HELP_TOPICS = [
       ['It says someone else must enter it', 'The buyer who placed the order cannot enter its bill.'],
       ['The bill is in another currency', 'For an order in another currency, enter the amounts As on the bill, in that currency. The rupees are worked out at the bill day\'s rate; there is no GST on an import bill.', ['pbillForm:field.as_billed']],
       ['Which supplier bills are overdue', 'On Supplier bills, tap Overdue: only bills with something still to pay after their due date stay, with how many days late and the total at the top. Bills of MSME vendors come first and are marked: the law expects them paid within 45 days, and what is paid late cannot be claimed as an expense for the year.', []],
-      ['Turn down a bill from a group company', 'A bill a group company sent can be turned down with Turn down and a reason (a wrong price, goods not ordered); the seller is told.'],
-      ['What each status means: Bill from a group company', 'Waiting: to be posted by our Accounts. Posted: posted as our supplier bill. Declined: turned down; the seller was told why.'],
+      ['The vendor\'s GSTIN does not match', 'The bill is matched against the GSTIN kept on the vendor. A bill with another GSTIN goes on hold: check the party, or ask the vendor for a correct bill.'],
+      ['The receipt is not in the list', 'A bill is entered against goods received. Until the store receives the goods (and inspection accepts them, where it applies), there is nothing to bill: wait for the receipt, then enter the bill.'],
       ['What each status means: Supplier bill', 'On hold: the match failed: a dispute is open. Posted: matched and payable. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
       ['A bill on hold: release it or cancel it', 'A bill that does not match its order and receipt is on hold, with a bill dispute. Someone other than the person who entered it, with the right to release bills, can accept the difference: type why and tap Accept the difference; the bill is posted as it is. More billed than was received is never accepted: ask the vendor for a corrected bill and cancel this one.'],
       ['Bills vendors sent through the vendor portal', 'Bills from vendors (vendor portal) lists the bills vendors uploaded, Waiting for you with their file: Open the bill to check it, then Make the supplier bill (the usual form, filled from it; the match runs as for any bill, and the upload is Taken in the same save) or Turn down with a reason the vendor sees (Declined). Nothing a vendor sends is posted by itself. The same bill number twice in a year is refused.', ['pbills:vp.make_bill']],
@@ -845,7 +845,7 @@ var HELP_TOPICS = [
       ['What has to be paid this week', 'Pay vendors starts with what is overdue (in red) and what falls due in the next 7 days, vendor by vendor, MSME vendors first. Tap a vendor to pick them and tick the bills to pay.', []],
       ['A payment came back unpaid', 'Open Payments made under the form, tap Returned unpaid on the payment and enter the bank\'s reason, the date and its charges. The money goes back into the bank and the bills it paid are open again: pay them again as usual. Only people who pay vendors see the button.', ['pay:action.bounce']],
       ['The vendor pays money back', 'A payment not yet set against bills (an advance) is listed under Money back from vendors. Tap Record a refund and enter the amount, how it came, into which account, its reference and why. Once part of a payment has come back as a refund, that payment cannot be marked returned.', ['pay:vm.record_refund', 'pay:field.into']],
-      ['A group company refunds us, or says our payment came back', 'A refund from a group company waits at the top of Money back from vendors: open it and tap Record the refund (same amount, day, way and reference, into the account you pick), or Turn down with the reason; they are told either way. When a group company says our payment came back, it is marked in red under Payments made: tap Returned unpaid on it.'],
+      ['Paying through the payment queue', 'When your company pays through the payment queue (a setting under payments), bills are paid from Payment queue instead: Accounts ticks the bills, can make a bank file, and confirms each payment with the bank\'s reference.'],
       ['What each status means: Payment to a vendor', 'Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back. Came back: the bank gave it back; the bills it paid are open again.'],
       ['Paying an advance against the order', 'If the vendor wants part of the money before delivery, enter Advance allowed before delivery (%) on the order: it is approved with the order. Once approved, the order shows Advance: paid … of … and Pay an advance (for those who pay vendors): the payment is tied to the order and can never be more than the share allowed. When the order\'s bill is entered, the advance is set against it at once, so only the rest is left to pay; it is not used for the vendor\'s other bills.']
     ],
@@ -909,7 +909,7 @@ var HELP_TOPICS = [
       ['Add the client\'s goods', 'Under Goods and rates, tap Add a client\'s goods: the client, what it is, what it is counted in, the storage rate a unit a day, the handling rates in and out, and the service it is billed as.'],
       ['Goods in and out', 'Under In and out, tap Goods in or Goods out: the goods, the quantity, the day and the place in our warehouse. Goods out need the client\'s instruction number and never more than is held there.'],
       ['See what is held', 'Held now shows every client\'s goods by place.'],
-      ['Bill the month', 'Under Monthly bill, pick the client and the month: storage is each day\'s closing quantity × the rate, plus the handling. Once the month is over, tap Record this month\'s bill: the amount and its lines are kept as the month\'s bill, once a client and month. No order is made here: the client is invoiced in the system that does the selling.']
+      ['Bill the month', 'Under Monthly bill, pick the client and the month: storage is each day\'s closing quantity × the rate, plus the handling. Once the month is over, tap Record this month\'s bill: the amount and its lines are kept as the month\'s bill, once a client and month. No order is made here: the client is invoiced from the sales system.']
     ],
     ifs: [
       ['Is it in our stock or books?', 'No. Client goods have no value in our books and never show in our stock, stock counts or reports.'],
@@ -925,11 +925,11 @@ var HELP_TOPICS = [
     sum: 'Buy something small from a shop at once: a spot purchase is approved before you buy, an emergency is bought first and confirmed after.',
     steps: [
       ['Which one', 'Tap Spot or emergency buy. New spot purchase: a senior approves it before you buy. New emergency purchase: something needed now; you buy it and the senior you name is told at once and confirms it later. Each has a most it may cost, set by the company.'],
-      ['Ask', 'Pick the approver (your line manager comes first), what it is for and why, and for a repair which asset needs it. For each thing pick the item, or Not in the list: say what it is, with the unit; then the quantity and the rate you expect. Add a line for more. Tap Ask for approval (spot) or Tell the approver (emergency).'],
+      ['Ask', 'Pick the approver: the list holds only people at a higher level than the buyer, the highest first. Say what it is for and why, and for a repair which asset needs it. For each thing pick the item, or Not in the list: say what it is, with the unit; then the quantity and the rate you expect. Add a line for more. Tap Ask for approval (spot) or Tell the approver (emergency).'],
       ['The bill', 'Once a spot purchase is approved, or at once for an emergency, open it and fill The bill: their bill number and date, the shop, its phone and GST number, the rate before GST of each line, the GST on the bill and the bill total. Tap Photograph the bill, then Save the bill. An emergency\'s bill is due within the hours the company set (24 to start with).'],
       ['The store records it', 'The store opens Quick purchases to record and, for each thing, says how it went: issued to a person (it comes back) or used up, with who holds it and any serial numbers. Tap Record in the store. Nothing goes into stock. Someone other than the buyer records it.'],
       ['Accounts', 'Accounts open Quick purchase bills, check the bill and tap Record the bill. Paid by the buyer: it is owed to them until Repay by bank. Above an amount the company pays the shop directly from the account picked.'],
-      ['The review', 'Every emergency is reviewed within the days set: the approver\'s line manager (else the Purchase head) opens it under Reviews for me, writes what happened and what would prevent a repeat, may give an action to someone, and taps Save the review.']
+      ['The review', 'Every emergency is reviewed within the days set by the Purchase head (else by the people who approve quick purchases; the approver only when nobody else is left; one bought with no approver: the Purchase head, else Accounts; never the buyer). The reviewer opens it under Reviews for me, writes what happened and what would prevent a repeat, may give an action to someone, and taps Save the review.']
     ],
     ifs: [
       ['Spot or emergency: which to use', 'Spot when there is time to ask: it waits for the approver\'s Approve before you buy. Emergency when it cannot wait (a breakdown, a safety need): buy now, enter the bill, and the approver confirms it or turns it down after. Either one above the most it may cost is refused: ask Purchase to buy it on a purchase order.'],
@@ -1044,33 +1044,33 @@ var HELP_TOPICS = [
     rel: ['verify_parties', 'vendors', 'imports'] },
 
   { id: 'item', g: 'masters', by: ['mdm.item.create', 'mdm.item.edit', 'mdm.item.tax.edit'], tiles: ['item'], icon: 'inventory_2', pages: ['items', 'itemForm'], t: 'Items', flow: 'stock',
-    kw: 'item product hsn sac gst rate selling price mrp lowest price unit bag box drum conversion buy in sell in category reorder critical inspect lab checklist storage temperature humidity allergen hazard details attributes',
-    sum: 'Every product, material and service the company buys or sells.',
+    kw: 'item product hsn sac gst rate purchase rate unit bag box drum conversion buy in category reorder critical inspect lab checklist storage temperature humidity allergen hazard details attributes',
+    sum: 'Every product, material and service the company buys or keeps in stock.',
     steps: [
       ['Start', 'Tap Item, then New.'],
       ['Basic details', 'Name, item code, category, stock unit and HSN/SAC code.'],
-      ['Other units', 'Bought or sold in a bag, box or drum? Tap Add a unit, pick it and say how many of the stock unit it holds (1 BAG = 50 KGS). Then choose Buy in and Sell in.'],
+      ['Other units', 'Bought in a bag, box or drum? Tap Add a unit, pick it and say how many of the stock unit it holds (1 BAG = 50 KGS). Then choose Buy in.'],
       ['Storage conditions', 'Open Storage conditions to say how the goods are kept: the temperature and humidity range, the kind of place, hazard, odour, allergens and what to keep them away from. Putting them in the wrong place is then checked.'],
       ['Details for its category', 'If its category has details (such as the FSSAI category or halal), they show under the category. Those marked * must be filled in.'],
       ['Tax', 'Take the GST rate from the HSN code (the usual case). Accounts checks it before the item can be billed or ordered.'],
-      ['Prices', 'Selling rate, MRP, the lowest price allowed without approval, and the purchase rate.'],
+      ['Purchase rate', 'The usual rate before GST, a guide for buyers.'],
       ['Stock, quality and lab', 'Reorder level and quantity, the critical reorder level, inspect on arrival, certificate with every delivery, lab sampling and the checklist.'],
       ['Save', 'Tap Save.']
     ],
     ifs: [
       ['The critical reorder alert', 'Tick Critical reorder alert on and set the level for items whose purchase cannot wait. The alert blinks.'],
       ['The item has its own GST rate', 'Untick Take the GST rate from the HSN code and give its rate.', ['itemForm:field.tax_follows_hsn']],
-      ['Ordering in bags, keeping stock in kg', 'Orders, receipts, bills and deliveries can be in bags; stock, issues and counts stay in kg. The screen shows how many kg each line is. Rates, the MRP and the lowest price on the item are per stock unit.'],
+      ['Ordering in bags, keeping stock in kg', 'Orders, receipts and bills can be in bags; stock is always kept in kg. The screen shows how many kg each line is. The purchase rate on the item is per stock unit.'],
       ['The bag now holds a different amount', 'Change the number on the item. Orders already made keep the amount they were made with.'],
-      ['Some boxes are missing or greyed', 'Tax boxes are for Accounts and price boxes for people who set prices; others see them greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services. Save shows only to people who keep the items or check their tax; someone who only keeps the price list changes prices with Change prices.', ['itemForm:field.reorder_level', 'itemForm:field.shelf_life_days', 'itemForm:field.inspect_on_arrival', 'itemForm:field.count_method', 'itemForm:field.lab_testable', 'itemForm:field.mfg_date']],
-      ['The item has more than one barcode', 'Enter the main Barcode, and any more under Other barcodes, separated by commas: a box, a pack, the maker\'s new code. Scanning any of them finds the item, at the store and at the counter. A barcode can belong to one item only: the save says which item already has it.', []],
+      ['Some boxes are missing or greyed', 'Tax boxes are for Accounts, and people who do not keep the items see the rest greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services. Save shows only to people who keep the items or check their tax.', ['itemForm:field.reorder_level', 'itemForm:field.shelf_life_days', 'itemForm:field.inspect_on_arrival', 'itemForm:field.count_method', 'itemForm:field.lab_testable', 'itemForm:field.mfg_date']],
+      ['The item has more than one barcode', 'Enter the main Barcode, and any more under Other barcodes, separated by commas: a box, a pack, the maker\'s new code. Scanning any of them finds the item at the store. A barcode can belong to one item only: the save says which item already has it.', []],
       ['It says there is already an item with this name', 'A new item whose name matches one already in the list (ignoring capitals, spaces and punctuation) is not saved at once: the app shows the item there so you can use it instead. If it really is a different item, say so and it is added. Two items with the same name are hard to tell apart on orders, so give it a clearer name if you can.', []],
-      ['Adding an item like one already there', 'Open the item that is most like the new one and tap Copy as a new item. The form fills with its category, units, HSN code and GST, prices (when you keep prices), stock and quality settings. Give it its own name (and barcode) and save: it is a new item, and the one you copied from is not changed. Accounts checks the tax of the new item as usual. The button shows for people who keep the items.', ['itemForm:it.copy']],
-      ['Which products use this item', 'With production on, an item that goes into a bill of material shows Used to make: each product, how much of the item it needs for how many made, the waste allowed, and Draft when that bill of material is not approved yet. Tap one to open its bill of material. Check it before you stop buying an item or change it.', []],
+      ['Adding an item like one already there', 'Open the item that is most like the new one and tap Copy as a new item. The form fills with its category, units, HSN code and GST, purchase rate, stock and quality settings. Give it its own name (and barcode) and save: it is a new item, and the one you copied from is not changed. Accounts checks the tax of the new item as usual. The button shows for people who keep the items.', ['itemForm:it.copy']],
+      ['Where the purchase rate is used', 'The purchase rate on the item is a guide: purchase order lines show it as Item master, beside the last rate bought and the last rate from that vendor. The rate on the order is what is ordered, and an approved order keeps the item\'s Last bought rate up to date.', []],
       ['Taking the list to Excel', 'Download for Excel (CSV) saves the items, with their GST, rate and stock you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language.', []],
       ['Supplied by', 'The vendors linked to the item, first choice first, with their lead days and minimum order. People who look after vendors add a vendor from the list, move one up with the arrow or remove one, then tap Keep these vendors. When none is linked yet it says so. When your company orders only linked items, purchase orders for this item go only to these vendors.', ['itemForm:vi.move_up', 'itemForm:vi.none_yet']],
       ['New batch', 'For an item kept by batch, New batch adds a batch to its opening stock: batch number, made on, expiry and quantity.'],
-      ['Raw material, goods for resale or finished goods', 'Pick the Item type on the item: raw material, component, packing, semi-finished, finished goods, goods for resale and more (services have none). Items and Stock have an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale). Goods made in production come into stock as production output, apart from goods received.']
+      ['Raw material, goods for resale or finished goods', 'Pick the Item type on the item: raw material, component, packing material, semi-finished, finished goods, goods for resale and more (services have none). Items and Stock have an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale).']
     ],
     rel: ['hsn', 'categories', 'stock_alerts'] },
 
@@ -1156,14 +1156,14 @@ var HELP_TOPICS = [
     ] },
 
   { id: 'job_roles', g: 'admin', by: ['mdm.role.switch'], tiles: ['job_roles'], icon: 'badge', pages: ['jobRoles'], t: 'Job roles: switch them on and off',
-    kw: 'job role roles designation org chart switch on off rights permissions catalogue department module accountant buyer inspector chef driver technician',
+    kw: 'job role roles designation switch on off rights permissions catalogue department module accountant buyer inspector chef driver technician',
     sum: 'DigiTrans has a catalogue of job roles for every department and module. Switch on the ones your organisation uses; a role that is off gives nobody any rights.',
     steps: [
-      ['Open Job roles', 'Tap Job roles on Home (Admin). Roles are grouped by department. The system roles at the top of each group are always on.'],
+      ['Open Job roles', 'Tap Job roles on Home (Admin). Roles are grouped by department. The system roles at the top of each group are always on. Tap Only roles that are on to hide the others.'],
       ['See what a role does', 'Tap the list icon on a role: every right it gives, module by module, in plain words.'],
       ['Switch roles on or off', 'Tap the switches of the roles you want. Nothing changes until you press Update. Write the reason, then Update.'],
-      ['Give the role to people', 'A role that is on can be given on Users (or through a designation on the org chart). A role that is off cannot be given.'],
-      ['Its designation', 'Each job role has a designation on the org chart with the same name. It is switched with the role, so positions can be opened for it only while the role is on.']
+      ['Give the role to people', 'A role that is on can be given on Users. A role that is off cannot be given.'],
+      ['Its designation', 'Each job role keeps a designation of the same name, switched on and off with the role. No screen here shows it: it is kept for the HR records of the company.']
     ],
     ifs: [
       ['I switch off a role people hold', 'You are asked first, with their names. Once off, the role gives them nothing; they are told. Their assignment is kept, so switching the role on again gives their rights back.'],
@@ -1258,15 +1258,15 @@ var HELP_TOPICS = [
     ] },
 
   { id: 'group_entities', g: 'admin', tiles: ['group_entities'], icon: 'account_tree', pages: ['groups', 'branches'], t: 'Group companies and branches',
-    kw: 'group company subsidiary holding related party branch switch company add company another company sister concern inter-company link trade',
+    kw: 'group company subsidiary holding related party branch switch company add company another company sister concern link',
     sum: 'Related companies (for the related-party register), the company\'s own branches, and group companies kept in this DigiTrans.',
     steps: [
       ['Group companies', 'Add each related company with its relation, share held and the party it trades as.'],
       ['Branches', 'Add each branch with its address and GST number.'],
-      ['Keep a group company here', 'The Super admin taps Add as a company here on a group company (or Add a group company here). It is set up like the company you are in: chart of accounts, settings, number formats from 1, rules and HR set-up. Its books, stock, people and documents stay apart.'],
+      ['Keep a group company here', 'The Super admin taps Add as a company here on a group company (or Add a group company here). It is set up like the company you are in: its ledgers, payment terms, item categories, approval limits, settings and number formats from 1. Its books, stock and documents stay apart, and each person\'s roles there are separate.'],
       ['Switch company', 'Someone with a role in more than one company sees the switch button at the top of Home. Tap it and pick the company: everything you see and save is then that company\'s. The next sign-in opens the company you last worked in.'],
       ['People in both', 'On Users, People in other group companies lists the others. Tap Give roles here: the same person, with the same sign-in, gets roles in this company too. Their roles in each company are separate.'],
-      ['Trading between them', 'To buy and sell between two group companies kept here, link them on both sides: edit the group company, pick it as the Company in this DigiTrans and the party it trades as (a vendor, for what you buy from it).']
+      ['Link it to its party', 'Edit the group company and pick the party it trades as (a vendor): purchases, debit notes and payments with it then show in the related-party register 12.02. When it is kept here, pick it as the Company in this DigiTrans. Buying from it is an ordinary purchase from that vendor; each company enters its own side.']
     ],
     ifs: [
       ['Someone should not see the other company', 'Give them no role there. A person sees only the companies where they hold a role.'],
@@ -1284,7 +1284,7 @@ var HELP_TOPICS = [
       ['E-mail each morning', 'Under Settings, Stock: switch on E-mail the stores report each morning and pick who gets it. They get the figures, the movements of the day before, what is short and what expires soon. Tap Todays e-mail report on the dashboard to see it.']
     ],
     ifs: [
-      ['Nobody gets the e-mail', 'The people need an e-mail address: their sign-in, or the work e-mail on their employee record. At most 80 e-mails go out a day.'],
+      ['Nobody gets the e-mail', 'It goes to the people who hold the roles named in Settings (store manager and owner at first) and sign in with an e-mail address; a sign-in by mobile gets none. At most 80 e-mails go out a day.'],
       ['ABC and XYZ', 'A: the few items that make most of the usage value; C: the many that make little. X: used steadily every month; Z: used now and then. AX items need the closest watch.'],
       ['"Stock reports" is missing', 'The stock reports open only for people who may see the registers. Ask whoever looks after users (your Super admin).', ['storesDash:sd.reports']]
     ] },

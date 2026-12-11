@@ -5,5 +5,8 @@
  "rfq quotation": { "why": "Search words of the RFQ topic", "in": "^topic rfq words$" },
  "delivery challan": { "why": "Goods sent to a job worker or to another branch go with a delivery challan (rule 55); no sale is involved", "in": "^(topic jobwork|topic transfers|flow warehouse box f4|term delivery_challan)" },
  "within budget": { "why": "An example of an approver's note in the History what-if, not the budgets feature", "in": "^topic screens what-if" },
- "goods are delivered": { "why": "Place of supply for GST is where goods are delivered, including to us by a supplier", "in": "^term place_of_supply$" }
+ "goods are delivered": { "why": "Place of supply for GST is where goods are delivered, including to us by a supplier", "in": "^term place_of_supply$" },
+ "packing material": { "why": "An item type the item form offers (packing material), not packing goods for dispatch", "in": "^topic item what-if" },
+ "group companies": { "why": "Several group companies kept in one DigiTrans stay in this app: switching between them, people's roles in each, a profile per company and the related-party register 12.02. Trading between them does not, and no text here says it does", "in": "^(topic group_entities|topic users what-if 3|topic switches what-if 2|flow setup box k2|howto h_switch_co|term related_party)" },
+ "group company": { "why": "Several group companies kept in one DigiTrans stay in this app: switching between them, people's roles in each, a profile per company and the related-party register 12.02. Trading between them does not, and no text here says it does", "in": "^(topic group_entities|topic users what-if 3|topic switches what-if 2|flow setup box k2|howto h_switch_co|term related_party)" }
 }

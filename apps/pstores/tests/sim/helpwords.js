@@ -8,7 +8,9 @@ const ROOT = path.join(__dirname, '../..');
 // Each word is a regular expression, matched case-insensitively unless it is in capitals. "deliver" is the verb and the Deliver
 // screen (sending goods to customers); a delivery from a vendor is right here and is not matched.
 const WORDS = ['customers?', 'deliver(s|ed|ing)?', 'delivery challan', 'products? card', 'salary', 'payroll', 'credit limit', 'receivables?', 'LUT',
-  'budgets?', 'quotations?', 'sales order', 'invoice to', 'POS', 'counter sale', 'counter receipt', 'employee asset', 'proforma'];
+  'budgets?', 'quotations?', 'sales order', 'invoice to', 'POS', 'counter sale', 'counter receipt', 'employee asset', 'proforma',
+  'MRP', 'selling', 'sell in', 'lowest price', 'change prices', 'line managers?', 'group compan(y|ies)', 'packages?', 'packing', 'employee record',
+  'org chart', 'HR set-up', 'chart of accounts'];   // final review: the item's selling fields, line managers, trading between group companies, packing, HR and accounts set-up
 const ctx = {}; vm.createContext(ctx);
 ['HelpData.gs', 'Glossary.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ctx));
 vm.runInContext(';this.T = HELP_TOPICS; this.F = HELP_FLOWS; this.H = HELP_HOWTO; this.G = HELP_TERMS;', ctx);
