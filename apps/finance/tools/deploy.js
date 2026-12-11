@@ -8,10 +8,10 @@ const fs = require('fs'), path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');   // apps/finance; the repository is above it
 
-// No system of this app has been installed yet, so the table is empty and every system name is refused. When one is added, give it
-// here: name: { login: <clasp login profile or null>, file: <its .clasp.<name>.json in this folder, holding the scriptId>, deployment: <live deployment id> }.
+// The systems of this app: name: { login: <clasp login profile or null>, file: <its .clasp.<name>.json in this folder, holding the scriptId>, deployment: <live deployment id> }.
+// dtfinance: the independent installation in consult.amplify.demo@gmail.com's Drive, DigiTrans › dtfinance (12 Dec 2026, on Amplify's word).
 // DT_SYSTEMS (a JSON object of the same shape, scriptId allowed in place of file) is a test hook, honoured only together with DT_CLASP.
-const SYSTEMS = {};
+const SYSTEMS = { dtfinance: { login: null, file: '.clasp.dtfinance.json', deployment: '' } };
 if (process.env.DT_CLASP && process.env.DT_SYSTEMS) Object.assign(SYSTEMS, JSON.parse(process.env.DT_SYSTEMS));
 const USAGE = 'Use: node tools/deploy.js <' + (Object.keys(SYSTEMS).join('|') || 'system: none added yet') + '> "<description>" [--commit <ref>] [--setup] [--dry-run] [--new]';
 const WT_PREFIX = 'dt-build-finance-';   // the build worktree beside the repository: <prefix><system>
