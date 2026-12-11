@@ -16,6 +16,25 @@ if (process.env.CAPS_AUDIT && typeof dtCapsRow_ === 'function') {
 if (!process.env.DT_DOCS) { const s0 = Store.find('cfg.settings', x => x.key === 'parties.require_documents')[0]; if (s0) Store.apply('cfg.settings', [], [{ id: s0.id, row: Object.assign({}, s0, { value: 'no' }) }]); }
 // Drop 17.3: the entry checks, Accounts' checklist and reading the files are switched off for the older tests (drop173 switches them on).
 if (!process.env.DT_PV) ['parties.strict_ids', 'parties.verify_checklist', 'parties.read_documents'].forEach(k => { const s1 = Store.find('cfg.settings', x => x.key === k)[0]; if (s1) Store.apply('cfg.settings', [], [{ id: s1.id, row: Object.assign({}, s1, { value: 'no' }) }]); });
+// Purchase & Stores app: the full system's tests switch modules on as it starts them off. Here all 13 modules start on and
+// the others do not exist, so a switch of a module that is missing or already as asked is left out; when nothing is left the
+// current state is answered, as the server would after an apply.
+{
+  const raw = global.api;
+  global.apiRaw = raw;   // the server as it is, for tests of the switches themselves
+  global.api = function (action, payload, token) {
+    if (action === 'modules.apply' || action === 'modules.switch') {
+      const now = raw('modules.list', {}, token);
+      if (now.ok) {
+        const by = {}; now.data.modules.forEach(m => { by[m.code] = m; });
+        const changes = (action === 'modules.switch' ? [{ code: payload.code, on: payload.on }] : payload.changes || []).filter(c => by[c.code] && !!by[c.code].on !== !!c.on && !by[c.code].mandatory);
+        if (!changes.length) return { ok: true, data: Object.assign(now.data, { applied: [] }) };
+        payload = Object.assign({}, payload, { changes }); action = 'modules.apply';
+      }
+    }
+    return raw(action, payload, token);
+  };
+}
 let failures = 0;
 function check(name, cond, detail) { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + String(JSON.stringify(detail)).slice(0, 300))); if (!cond) failures++; }
 function signInAs(login, firstPin, newPin) {
@@ -36,7 +55,8 @@ function cat(name) { const all = Store.all('mdm.business_category'); return (nam
 function party(o) {
   const country = o.country || 'IN';
   return { name: o.name, party_type: o.party_type || 'proprietorship', business_category_id: o.cat || cat(), gstin: o.gstin || '', pan: o.pan || '',
-    isCustomer: o.customer !== false, isVendor: !!o.vendor, ignoreDuplicates: !!o.ignoreDuplicates,
+    isCustomer: o.customer === true, isVendor: o.vendor !== false,   // pstores: parties are vendors
+    ignoreDuplicates: !!o.ignoreDuplicates,
     address: Object.assign({ country_code: country, address_line1: o.line1 || 'MG Road 12', city: o.city || 'Kochi', state_code: o.state === undefined ? (country === 'IN' ? '32' : '') : o.state,
       pin_code: o.pin === undefined ? (country === 'IN' ? '682016' : '') : o.pin, region: o.region || '' }, o.address || {}),
     points: o.points || [{ channel: 'mobile', country_code: country, value: o.phone, label: 'office', is_primary: true }],
