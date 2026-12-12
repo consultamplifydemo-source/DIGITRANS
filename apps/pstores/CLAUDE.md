@@ -77,6 +77,10 @@ parties not customers or vendors, tax from the item master, archive, deploy only
 - **Sealed RFQs (Amplify, 12 Dec 2026):** with `rfq.sealed` = yes an RFQ is awarded, or an order made from one of its quotes,
   before the day after its reply-by date only by someone at L1 or L2 (`dtEarlyAwardWhy_`, `dtAwardWhy_` in VendorPortal.gs);
   `rfq.get` and `rfq.evaluate` send `awardWhy` and the page greys Award with the note `app.award_early`. Test `pass8.js`.
+- **Reports (pass 8):** every register lists its own filters (6th element of `REGISTERS_`, the 5th its right or null) and the page
+  shows only those; a status filter takes its choices from `REG_STATUS_`. Stock reports value each ledger row by its own `value`
+  (`dtSrValue_`), so revaluations count. Test `pass8r.js` runs every report as every role over pass 6's and pass 7's data, against
+  the records, with the page's Excel builder (SheetJS), its CSV and the server's PDF.
 - **Recalls:** a batch recall tells the recall-right holders and also those who give goods from store (holders of
   `purchase.purchase_request.issue`), since there are no deliveries or customers to tell.
 - **Pick lists** are request based only (no delivery lists, no packing). **Group.gs** keeps only company switching, not trading.
