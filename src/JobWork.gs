@@ -100,7 +100,7 @@ function apiJobGet_(p, user) {
 /** Unused material back to our store, and process loss written off at cost. */
 function apiJobTakeBack_(p, user) {
   var c = Store.get('purchase.job_work_challan', p.id); if (!c) throw new DtError('not_found', 'Not found');
-  if (['sent', 'part_returned', 'overdue'].indexOf(c.status) < 0) throw new DtError('invalid', 'This challan is ' + c.status);
+  if (['sent', 'part_returned', 'overdue'].indexOf(c.status) < 0) throw new DtError('invalid', 'This challan is ' + dtWordOf_(c.status));
   var lines = {}; dtJobLines_(c.id).forEach(function (l) { lines[l.id] = l; });
   var errs = [], want = dtList_(p.lines, 'lines').map(function (x, i) {
     var l = lines[x.lineId], back = dtNum_(x.returned), scrap = dtNum_(x.scrap);

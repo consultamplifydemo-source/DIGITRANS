@@ -52,7 +52,7 @@ function apiEcmImport_(p, user) {
 function apiEcmShip_(p, user) {
   dtEcmOn_(user); var o = Store.get('ops.online_order', p.id); if (!o || o.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
   var from = { shipped: ['ordered'], delivered: ['shipped'], returned: ['shipped', 'delivered'], cancelled: ['ordered'] }[p.to]; if (!from) throw new DtError('invalid', 'Pick what happened');
-  if (from.indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + o.status);
+  if (from.indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + dtWordOf_(o.status));
   var d = p.date ? dtDateIn_(p.date) : dtDay_(); if (d === 'bad' || d > dtDay_()) throw new DtError('invalid', 'invalid', [{ field: 'date', message: 'Up to today' }]);
   var ch = { status: p.to };
   if (p.to === 'shipped') { if (!String(p.courier || '').trim() || !String(p.awb || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'awb', message: 'Enter the courier and the waybill number' }]); ch.courier = String(p.courier).trim(); ch.awb = String(p.awb).trim().toUpperCase(); ch.shipped_on = d; }

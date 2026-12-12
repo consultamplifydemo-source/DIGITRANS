@@ -91,7 +91,7 @@ function apiEnrAttend_(p, user) {
 }
 /** enr.finish {id, version, to: completed | dropped, reason}: completed gives the certificate; dropped drops the parts not yet billed. */
 function apiEnrFinish_(p, user) {
-  dtEnrOn_(user); var e = Store.get('ops.enrolment', p.id); if (!e || e.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); if (e.status !== 'active') throw new DtError('invalid', 'This enrolment is ' + e.status);
+  dtEnrOn_(user); var e = Store.get('ops.enrolment', p.id); if (!e || e.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); if (e.status !== 'active') throw new DtError('invalid', 'This enrolment is ' + dtWordOf_(e.status));
   var ch = { status: p.to };
   if (p.to === 'completed') ch.completed_on = dtDay_();
   else if (p.to === 'dropped') { if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]); ch.drop_reason = String(p.reason).trim(); ch.plan = dtEnrPlan_(e).map(function (x) { if (!x.orderId) x.dropped = true; return x; }); }

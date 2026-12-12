@@ -417,7 +417,7 @@ function apiTransferGet_(p, user) {
 function apiTransferReceive_(p, user) {
   dtX1_(user);
   var t = Store.get('purchase.stock_transfer', p.id); if (!t) throw new DtError('not_found', 'Not found');
-  if (t.status !== 'in_transit') throw new DtError('invalid', 'These goods are not on the way: ' + t.status.replace(/_/g, ' '));
+  if (t.status !== 'in_transit') throw new DtError('invalid', 'These goods are not on the way: ' + dtWordOf_(t.status));
   if (t.dispatched_by === user.id) throw new DtError('sod', 'Someone other than the sender counts the goods in');
   var lines = Store.find('purchase.stock_transfer_line', function (l) { return l.stock_transfer_id === t.id; }), errs = [], got = {};
   dtList_(p.lines, 'lines').forEach(function (x) { got[x.lineId] = x; });

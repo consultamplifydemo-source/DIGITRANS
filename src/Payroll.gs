@@ -488,7 +488,7 @@ function dtPayDuesOf_(r) {
 }
 function dtPayRunFor_(p, status) {
   var r = Store.get('hr.payroll_run', p.id); if (!r) throw new DtError('not_found', 'Not found');
-  if (status && (Array.isArray(status) ? status.indexOf(r.status) < 0 : r.status !== status)) throw new DtError('invalid', 'This payroll is ' + r.status.replace('_', ' '));
+  if (status && (Array.isArray(status) ? status.indexOf(r.status) < 0 : r.status !== status)) throw new DtError('invalid', 'This payroll is ' + dtWordOf_(r.status));
   return r;
 }
 function dtPayInRun_(r, empId) { return !!Store.find('hr.payslip', function (s) { return s.payroll_run_id === r.id && s.employee_id === empId && s.status !== 'cancelled'; }).length; }

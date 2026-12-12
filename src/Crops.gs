@@ -61,7 +61,7 @@ function apiCrpGet_(p, user) {
  * stock at the cycle's cost so far (a cycle is harvested once; it then closes).
  */
 function apiCrpEntry_(p, user) {
-  dtCrpOn_(user); var c = Store.get('ops.crop_cycle', p.id); if (!c || c.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); if (c.status !== 'running') throw new DtError('invalid', 'This cycle is ' + c.status);
+  dtCrpOn_(user); var c = Store.get('ops.crop_cycle', p.id); if (!c || c.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); if (c.status !== 'running') throw new DtError('invalid', 'This cycle is ' + dtWordOf_(c.status));
   var kind = p.kind, d = p.on ? dtDateIn_(p.on) : dtDay_(), q = p.qty === '' || p.qty == null ? 0 : dtPrNo_(p.qty), amt = p.amount === '' || p.amount == null ? 0 : dtPrNo_(p.amount);
   if (['input', 'labour', 'other_cost', 'death', 'yield', 'harvest'].indexOf(kind) < 0) throw new DtError('invalid', 'invalid', [{ field: 'kind', message: 'Pick what happened' }]);
   if (d === 'bad' || d > dtDay_() || d < dtDay_(c.started_on)) throw new DtError('invalid', 'invalid', [{ field: 'on', message: 'From the start of the cycle to today' }]);
@@ -92,7 +92,7 @@ function apiCrpEntry_(p, user) {
 }
 /** crp.close {id, version, reason}: a cycle ended without a harvest (livestock sold off, a crop lost); inputs stay in work in progress for Accounts to write off. */
 function apiCrpClose_(p, user) {
-  dtCrpOn_(user); var c = Store.get('ops.crop_cycle', p.id); if (!c || c.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); if (c.status !== 'running') throw new DtError('invalid', 'This cycle is ' + c.status);
+  dtCrpOn_(user); var c = Store.get('ops.crop_cycle', p.id); if (!c || c.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); if (c.status !== 'running') throw new DtError('invalid', 'This cycle is ' + dtWordOf_(c.status));
   if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]);
   Tx.run('cycle_close', user, function (tx) { tx.update('ops.crop_cycle', c.id, { ended_on: dtDay_(), status: 'closed' }, p.version); tx.insert('ops.cycle_entry', { cycle_id: c.id, kind: 'other_cost', entry_on: dtDay_(), amount: 0, note: 'Closed: ' + String(p.reason).trim() }); });
   dtUsersWith_(user, 'fin.voucher.post').forEach(function (u) { Tx.run('cycle_told', user, function (tx) { dtNotify_(tx, u.id, c.cycle_no + ' ' + c.name + ' closed without a harvest: write off what is left in work in progress', 'farm'); }); });

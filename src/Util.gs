@@ -8,7 +8,7 @@ var DT = {
   CONFIG_NAME: 'demo_config',
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
-  DD_VERSION: '3.07',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: '3.08',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
 };
@@ -149,6 +149,15 @@ function dtDateBad_(v) {
   var m = typeof v === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim()) : null;
   if (m && (Number(m[2]) < 1 || Number(m[2]) > 12 || Number(m[3]) < 1 || Number(m[3]) > new Date(Number(m[1]), Number(m[2]), 0).getDate())) return true;
   var y = d.getFullYear(); return y < 1900 || y > 2200;
+}
+/** Lang 9 (from the Purchase & Stores app's pass 9): a status code inside a server message, in the words the screens use (status.<code>,
+ *  else opt.<code>, else the code with spaces), small first letter (an acronym kept), so a message never shows on_hold or part_received. */
+function dtWordOf_(c) {
+  if (c == null || c === '') return '';
+  var w = '';
+  try { var t = {}; Store.all('cfg.ui_text').forEach(function (x) { if (x.key === 'status.' + c || x.key === 'opt.' + c) t[x.key] = x.en; }); w = t['status.' + c] || t['opt.' + c] || ''; } catch (e) { /* no captions yet */ }
+  w = w || String(c).replace(/_/g, ' ');
+  return w.length > 1 && /[A-Z]/.test(w.charAt(1)) ? w : w.charAt(0).toLowerCase() + w.slice(1);
 }
 /** Pass 4: a code a request names, shown back in a message only when it is plain text. */
 function dtShown_(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 40) : ''; }

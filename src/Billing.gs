@@ -65,7 +65,7 @@ function apiPbSave_(p, user) {
   return apiPbGet_({ projectId: x.id }, user);
 }
 function apiPbReach_(p, user) {
-  var m = Store.get('ops.milestone', p.id), d = m ? Store.get('ops.project_deal', m.project_deal_id) : null; if (!d) throw new DtError('not_found', 'Not found'); dtPbProject_(d.project_id, user); if (p.back ? m.status !== 'reached' || m.sales_order_id : m.status !== 'planned') throw new DtError('invalid', 'This milestone is already ' + m.status);
+  var m = Store.get('ops.milestone', p.id), d = m ? Store.get('ops.project_deal', m.project_deal_id) : null; if (!d) throw new DtError('not_found', 'Not found'); dtPbProject_(d.project_id, user); if (p.back ? m.status !== 'reached' || m.sales_order_id : m.status !== 'planned') throw new DtError('invalid', 'This milestone is already ' + dtWordOf_(m.status));
   Tx.run('milestone', user, function (tx) { tx.update('ops.milestone', m.id, p.back ? { status: 'planned', reached_on: '' } : { status: 'reached', reached_on: dtDay_() }, p.version); if (!p.back) dtUsersWith_(user, 'sales.sales_order.create').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Milestone to bill: ' + m.name + ' · ₹' + dtNum_(m.amount), 'tasks'); }); });
   return apiPbGet_({ projectId: d.project_id }, user);
 }
@@ -156,7 +156,7 @@ function apiCtSave_(p, user) {
   }); });
   return apiCtGet_({ id: id }, user);
 }
-function apiCtApprove_(p, user) { var c = dtCtOf_(p.id, user); if (c.status !== 'draft') throw new DtError('invalid', 'This contract is already ' + c.status); if (c.prepared_by === user.id) throw new DtError('sod', 'Someone else approves it'); Tx.run('contract_approve', user, function (tx) { tx.update('sales.contract', c.id, { status: 'active', approved_by: user.id, approved_at: new Date() }, p.version); tx.log('sales.contract', c.id, 'approve', ''); if (c.prepared_by) dtNotify_(tx, c.prepared_by, 'Contract approved: ' + c.contract_no + ' ' + c.title, 'contracts2|sales.contract|' + c.id); }); return apiCtGet_({ id: c.id }, user); }
+function apiCtApprove_(p, user) { var c = dtCtOf_(p.id, user); if (c.status !== 'draft') throw new DtError('invalid', 'This contract is already ' + dtWordOf_(c.status)); if (c.prepared_by === user.id) throw new DtError('sod', 'Someone else approves it'); Tx.run('contract_approve', user, function (tx) { tx.update('sales.contract', c.id, { status: 'active', approved_by: user.id, approved_at: new Date() }, p.version); tx.log('sales.contract', c.id, 'approve', ''); if (c.prepared_by) dtNotify_(tx, c.prepared_by, 'Contract approved: ' + c.contract_no + ' ' + c.title, 'contracts2|sales.contract|' + c.id); }); return apiCtGet_({ id: c.id }, user); }
 /** The order of one period (its own saves), then the next period. Returns the order's number, '' when nothing is due. */
 function dtCtBillOne_(c, user) {
   var every = CT_EVERY_[c.bill_every], cu = dtCustomerByParty_(c.party_id); if (!every || !c.next_bill_on || !cu) return '';
@@ -170,7 +170,7 @@ function dtCtBillOne_(c, user) {
 function apiCtBill_(p, user) { var c = dtCtOf_(p.id, user); if (c.status !== 'active' || !c.next_bill_on || dtDay_(c.next_bill_on) > dtAddDays_(dtDay_(), 31)) throw new DtError('invalid', 'Nothing to bill yet'); if (p.version !== undefined && Number(p.version) !== Number(c.version)) throw new DtError('changed', 'msg.record_changed'); dtCtBillOne_(c, user); return apiCtGet_({ id: c.id }, user); }
 /** contract.renew {id, version, end, raisePct}: the end moves; prices go up from the next bill. */
 function apiCtRenew_(p, user) {
-  var c = dtCtOf_(p.id, user), e = dtDateIn_(p.end), up = p.raisePct === undefined || p.raisePct === '' ? 0 : dtPrNo_(p.raisePct), errs = []; if (c.status !== 'active' || !c.end_on) throw new DtError('invalid', 'This contract is ' + c.status);
+  var c = dtCtOf_(p.id, user), e = dtDateIn_(p.end), up = p.raisePct === undefined || p.raisePct === '' ? 0 : dtPrNo_(p.raisePct), errs = []; if (c.status !== 'active' || !c.end_on) throw new DtError('invalid', 'This contract is ' + dtWordOf_(c.status));
   if (!e || e === 'bad' || e <= dtDay_(c.end_on)) errs.push({ field: 'end', message: 'A day after the present end' }); if (up < 0 || up > 100) errs.push({ field: 'raisePct', message: '0 to 100' }); if (errs.length) throw new DtError('invalid', 'invalid', errs);
   Tx.run('contract_renew', user, function (tx) { var ch = { end_on: e, renewed: dtNum_(c.renewed) + 1, told_on: '' }; if (c.bill_every && !c.next_bill_on) { var nf = dtDay_(c.period_from); ch.next_bill_on = dtBool_(c.in_arrears) ? dtAddDays_(dtCtMonths_(nf, CT_EVERY_[c.bill_every], dtDay_(c.start_on).getDate()), -1) : nf; } if (up) dtCtLines_(c.id).forEach(function (l) { tx.update('sales.contract_line', l.id, { price: Ledger.r2(dtNum_(l.price) * (1 + up / 100)) }); }); tx.update('sales.contract', c.id, ch, p.version); tx.log('sales.contract', c.id, 'amend', 'Renewed to ' + dtYmd_(e) + (up ? ', prices + ' + up + ' %' : '')); });
   return apiCtGet_({ id: c.id }, user);

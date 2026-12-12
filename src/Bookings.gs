@@ -77,7 +77,7 @@ function apiResGet_(p, user) { dtResOn_(user); var b = Store.get('ops.booking', 
 function apiResMove_(p, user) {
   dtResOn_(user); var b = Store.get('ops.booking', p.id); if (!b || b.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
   var u = Store.get('ops.bookable_unit', b.unit_id), from = { checked_in: ['booked'], checked_out: ['checked_in'], cancelled: ['booked'], no_show: ['booked'] }[p.to];
-  if (!from) throw new DtError('invalid', 'Pick what to do'); if (from.indexOf(b.status) < 0) throw new DtError('invalid', 'This booking is ' + b.status.replace('_', ' '));
+  if (!from) throw new DtError('invalid', 'Pick what to do'); if (from.indexOf(b.status) < 0) throw new DtError('invalid', 'This booking is ' + dtWordOf_(b.status));
   var ch = { status: p.to }, out = null;
   if (p.to === 'checked_in') { if (dtDay_() < dtDay_(b.from_on)) throw new DtError('invalid', 'Check-in is on ' + dtYmd_(b.from_on)); ch.checked_in_at = new Date(); }
   if (['cancelled', 'no_show'].indexOf(p.to) >= 0) { if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]); ch.cancel_reason = String(p.reason).trim(); }

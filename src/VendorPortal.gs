@@ -371,7 +371,7 @@ function apiVinvFile_(p, user) {
 }
 /** vinv.decline {id, version, reason}: turned down; the vendor sees the reason. */
 function apiVinvDecline_(p, user) {
-  var x = dtVinvRow_(user, p.id); if (x.status !== 'waiting') throw new DtError('invalid', 'This bill is ' + x.status);
+  var x = dtVinvRow_(user, p.id); if (x.status !== 'waiting') throw new DtError('invalid', 'This bill is ' + dtWordOf_(x.status));
   if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why, for the vendor' }]);
   Tx.run('vendor_invoice_decline', user, function (tx) { tx.update('purchase.vendor_invoice', x.id, { status: 'declined', decline_reason: String(p.reason).trim().slice(0, 500), decided_by: user.id, decided_at: new Date() }, p.version); });
   return apiVinvList_({}, user);
@@ -379,7 +379,7 @@ function apiVinvDecline_(p, user) {
 /** pbills.create with vendorInvoiceId: the inbox row of this order's vendor, still waiting. */
 function dtVinvFor_(user, p, o) {
   var x = dtVinvRow_(user, p.vendorInvoiceId);
-  if (x.status !== 'waiting') throw new DtError('invalid', 'This bill from the vendor is already ' + x.status);
+  if (x.status !== 'waiting') throw new DtError('invalid', 'This bill from the vendor is already ' + dtWordOf_(x.status));
   if (x.vendor_party_id !== o.vendor_party_id) throw new DtError('invalid', 'This bill from the vendor is for another vendor');
   return x;
 }

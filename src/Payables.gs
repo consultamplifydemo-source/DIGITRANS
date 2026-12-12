@@ -83,7 +83,7 @@ function dtDisputeClose_(tx, user, billId, resolution, extra) {
   tx.log('purchase.bill_dispute', d.id, 'resolve', resolution.replace('_', ' '));
 }
 function dtBillPostCorrected_(user, b, d, p) {
-  if (b.status !== 'on_hold') throw new DtError('invalid', 'This bill is ' + b.status);
+  if (b.status !== 'on_hold') throw new DtError('invalid', 'This bill is ' + dtWordOf_(b.status));
   if (b.created_by === user.id) throw new DtError('sod', 'You entered this bill, so someone else resolves it');
   if (!String(p.credit_note_no || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'credit_note_no', message: 'The vendor\'s credit note number' }]);
   var pt = dtParty_(b.vendor_party_id), items = dtItemsById_(), o = Store.get('purchase.purchase_order', b.purchase_order_id), lines = dtPoLines_(o.id), pl = {}; lines.forEach(function (l) { pl[l.id] = l; });

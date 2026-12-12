@@ -76,7 +76,7 @@ function apiKotStep_(p, user) {
   dtKotOn_(user); var l = Store.get('ops.kitchen_order_line', p.id); if (!l || l.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
   var k = Store.get('ops.kitchen_order', l.kitchen_order_id); if (k.status !== 'open') throw new DtError('invalid', 'This order is closed');
   if (p.to === 'cancelled') { if (l.status !== 'new') throw new DtError('invalid', 'Only a dish not yet started can be cancelled'); if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]); }
-  else if (KOT_STEPS_[l.status] !== p.to) throw new DtError('invalid', 'This dish is ' + l.status + ' already');
+  else if (KOT_STEPS_[l.status] !== p.to) throw new DtError('invalid', 'This dish is ' + dtWordOf_(l.status) + ' already');
   Tx.run('kot_step', user, function (tx) { tx.update('ops.kitchen_order_line', l.id, p.to === 'cancelled' ? { status: 'cancelled', cancel_reason: String(p.reason).trim() } : { status: p.to }, p.version);
     if (!Store.find('ops.kitchen_order_line', function (x) { return x.kitchen_order_id === k.id && x.id !== l.id && x.status !== 'cancelled'; }).length && p.to === 'cancelled') tx.update('ops.kitchen_order', k.id, { status: 'cancelled' }); });
   return p.table ? apiKotTable_({ tableId: k.table_id }, user) : apiKotHome_({}, user);

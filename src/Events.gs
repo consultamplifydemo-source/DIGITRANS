@@ -34,7 +34,7 @@ function apiEvtHome_(p, user) {
 /** evt.save {id, version, partyId, title, on, venue, guests, note, checklist: [text], status, reason}. */
 function apiEvtSave_(p, user) {
   dtEvtOn_(user); var x = p.id ? Store.get('ops.event', p.id) : null, errs = []; if (p.id && (!x || x.company_id !== user.companyId)) throw new DtError('not_found', 'Not found');
-  if (x && x.status !== 'planned') throw new DtError('invalid', 'This event is ' + x.status);
+  if (x && x.status !== 'planned') throw new DtError('invalid', 'This event is ' + dtWordOf_(x.status));
   if (!dtCustomerByParty_(p.partyId)) errs.push({ field: 'partyId', message: 'Pick the client' });
   if (!String(p.title || '').trim()) errs.push({ field: 'title', message: 'msg.required' });
   var d = dtDateIn_(p.on); if (!d || d === 'bad') errs.push({ field: 'on', message: 'Pick a date' });

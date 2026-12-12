@@ -98,7 +98,7 @@ function apiPrWo_(p, user) {
 /** prod.woSave {id, version, itemId, qty, start, due, fromId, toId, orderId, note}: planned, with the material the active bill asks for. */
 function apiPrWoSave_(p, user) {
   var w = p.id ? dtWoOf_(p.id, user) : null, errs = [], it = Store.get('mdm.item', w ? w.item_id : p.itemId), b = it ? dtPrActive_(it.id) : null, qty = dtPrNo_(p.qty), s = p.start ? dtDateIn_(p.start) : dtDay_(), d = p.due ? dtDateIn_(p.due) : '', places = dtPrPlaces_(user).map(function (x) { return x.id; }), from = p.fromId || dtDefaultLoc_(user), to = p.toId || from, id;
-  if (w && w.status !== 'planned') throw new DtError('invalid', 'This work order is already ' + w.status.replace('_', ' '));
+  if (w && w.status !== 'planned') throw new DtError('invalid', 'This work order is already ' + dtWordOf_(w.status));
   if (!it || it.company_id !== user.companyId) errs.push({ field: 'itemId', message: 'Pick an item' }); else if (!b) errs.push({ field: 'itemId', message: 'This item has no approved bill of material' });
   if (!(qty > 0)) errs.push({ field: 'qty', message: 'Enter a quantity above 0' }); else if (it && !dtWholeOk_(it.base_uom, qty)) errs.push({ field: 'qty', message: it.base_uom + ' is counted in whole numbers' });
   if (s === 'bad') errs.push({ field: 'start', message: 'Pick a date' }); if (d === 'bad' || (d && s !== 'bad' && d < s)) errs.push({ field: 'due', message: 'Pick a date' });
@@ -113,7 +113,7 @@ function apiPrWoSave_(p, user) {
   });
   return apiPrWo_({ id: id }, user);
 }
-function apiPrWoRelease_(p, user) { var w = dtWoOf_(p.id, user); if (w.status !== 'planned') throw new DtError('invalid', 'This work order is already ' + w.status.replace('_', ' ')); Tx.run('wo_release', user, function (tx) { tx.update('ops.work_order', w.id, { status: 'released' }, p.version); dtUsersWith_(user, 'ops.work_order.issue').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Work order ' + w.wo_no + ': material to give', 'production|ops.work_order|' + w.id); }); }); return apiPrWo_({ id: w.id }, user); }
+function apiPrWoRelease_(p, user) { var w = dtWoOf_(p.id, user); if (w.status !== 'planned') throw new DtError('invalid', 'This work order is already ' + dtWordOf_(w.status)); Tx.run('wo_release', user, function (tx) { tx.update('ops.work_order', w.id, { status: 'released' }, p.version); dtUsersWith_(user, 'ops.work_order.issue').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Work order ' + w.wo_no + ': material to give', 'production|ops.work_order|' + w.id); }); }); return apiPrWo_({ id: w.id }, user); }
 function apiPrWoCancel_(p, user) {
   var w = dtWoOf_(p.id, user); if (!apiPrWo_({ id: w.id }, user).can.cancel) throw new DtError('invalid', 'Material was given: take it back, or close the work order');
   if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]);
@@ -131,7 +131,7 @@ function dtPrGive_(tx, user, w, l, qty, date, j, reason) {
 /** prod.issue / prod.back {id, version, date, lines: [{lineId, qty}], extra: {item_id, qty, reason}}. */
 function apiPrIssue_(p, user, dir) {
   var w = dtWoOf_(p.id, user), errs = [], date = dtPrDate_(p, errs), by = {}, want = [];
-  if (WO_LIVE_.indexOf(w.status) < 0) throw new DtError('invalid', 'This work order is ' + w.status.replace('_', ' '));
+  if (WO_LIVE_.indexOf(w.status) < 0) throw new DtError('invalid', 'This work order is ' + dtWordOf_(w.status));
   dtWoLines_(w.id).forEach(function (l) { by[l.id] = Object.assign({}, l); });
   (p.lines || []).forEach(function (z) { var l = by[z.lineId], q = dtPrNo_(z.qty); if (!l || q === 0) return; var it = Store.get('mdm.item', l.item_id) || {}; if (q < 0) errs.push({ field: 'q_' + l.id, message: 'Enter a quantity above 0' }); else if (!dtWholeOk_(it.base_uom, q)) errs.push({ field: 'q_' + l.id, message: it.base_uom + ' is counted in whole numbers' }); else if (dir < 0 && q > dtWoNet_(l) + 1e-6) errs.push({ field: 'q_' + l.id, message: 'Only ' + dtR4_(dtWoNet_(l)) + ' was given' }); want.push({ l: l, q: q }); });
   var ex = dir > 0 && p.extra && p.extra.item_id ? p.extra : null;
@@ -157,7 +157,7 @@ function apiPrIssue_(p, user, dir) {
 /** prod.output {id, version, date, good, rejected, reason, backflush, finish, batch_no, mfg_date, expiry_date}. */
 function apiPrOutput_(p, user) {
   var w = dtWoOf_(p.id, user), it = Store.get('mdm.item', w.item_id), errs = [], date = dtPrDate_(p, errs), good = dtPrNo_(p.good), bad = dtPrNo_(p.rejected), plan = dtNum_(w.qty), before = dtNum_(w.done_qty) + dtNum_(w.rejected_qty), over = plan * (1 + dtNum_(dtSetting_(user, 'prod.over_pct', '10')) / 100);
-  if (WO_LIVE_.indexOf(w.status) < 0) throw new DtError('invalid', 'This work order is ' + w.status.replace('_', ' '));
+  if (WO_LIVE_.indexOf(w.status) < 0) throw new DtError('invalid', 'This work order is ' + dtWordOf_(w.status));
   if (good < 0 || bad < 0 || good + bad <= 0) errs.push({ field: 'good', message: 'Enter a quantity above 0' }); else if (!dtWholeOk_(it.base_uom, good)) errs.push({ field: 'good', message: it.base_uom + ' is counted in whole numbers' }); else if (dtNum_(w.done_qty) + good > over + 1e-6) errs.push({ field: 'good', message: 'At most ' + dtR4_(over - dtNum_(w.done_qty)) + ' more for this work order' });
   if (bad > 0 && !String(p.reason || '').trim()) errs.push({ field: 'reason', message: 'Say why' });
   var lot = { batch_no: p.batch_no, mfg_date: p.mfg_date || date, expiry_date: p.expiry_date, date: date }; if (good > 0) dtLotCheck_(user, it, lot, 'batch_no', errs);
@@ -184,7 +184,7 @@ function apiPrOutput_(p, user) {
 /** Close early: what is left in work in progress is a loss (production variance). */
 function apiPrClose_(p, user) {
   var w = dtWoOf_(p.id, user), why = String(p.reason || '').trim(), v = dtNum_(w.wip_value), errs = [], date = dtPrDate_(p, errs);
-  if (WO_LIVE_.indexOf(w.status) < 0) throw new DtError('invalid', 'This work order is ' + w.status.replace('_', ' '));
+  if (WO_LIVE_.indexOf(w.status) < 0) throw new DtError('invalid', 'This work order is ' + dtWordOf_(w.status));
   if (!why) errs.push({ field: 'reason', message: 'Say why' }); if (errs.length) throw new DtError('invalid', 'invalid', errs);
   Tx.run('wo_close', user, function (tx) {
     if (v) Ledger.post(tx, user, { voucherType: 'stock', date: date, sourceTable: 'ops.work_order', sourceId: w.id, module: 'X1', narration: 'Closed ' + w.wo_no + ' · ' + why, lines: [{ ledger_id: Ledger.setting(user, 'ledger.production_variance'), debit: v }, { ledger_id: Ledger.setting(user, 'ledger.wip'), credit: v }] });

@@ -287,7 +287,7 @@ function apiExitAccept_(p, user) {
 /** exit.withdraw {id, version}: the employee (or the raiser, or HR) withdraws before approval. */
 function apiExitWithdraw_(p, user) {
   var s = dtSepFind_(p.id), me = dtEmpOf_(user), own = me && me.id === s.employee_id;
-  if (s.status !== 'raised' && s.status !== 'accepted') throw new DtError('invalid', 'It is already ' + s.status + '; ask HR to cancel it');
+  if (s.status !== 'raised' && s.status !== 'accepted') throw new DtError('invalid', 'It is already ' + dtWordOf_(s.status) + '; ask HR to cancel it');
   if (!own && s.raised_by !== user.id && !user.can('hr.separation.edit')) throw new DtError('no_access', 'msg.no_access');
   Tx.run('separation_withdraw', user, function (tx) {
     tx.update('hr.separation', s.id, { status: 'withdrawn', history: dtSepHistory_(s, 'withdrawn', user, p.note) }, p.version);
@@ -301,7 +301,7 @@ function apiExitWithdraw_(p, user) {
 /** exit.decide {id, version, decision: approve | reject, lastDay, noticeSettlement, note}. */
 function apiExitDecide_(p, user) {
   var s = dtSepFind_(p.id), e = Store.get('mdm.employee', s.employee_id), today = dtExitToday_(), errs = [];
-  if (s.status !== 'raised' && s.status !== 'accepted') throw new DtError('invalid', 'This separation is ' + s.status);
+  if (s.status !== 'raised' && s.status !== 'accepted') throw new DtError('invalid', 'This separation is ' + dtWordOf_(s.status));
   if (!dtSepCanDecide_(user, s)) throw new DtError('no_access', EXIT_TOP_.indexOf(s.kind) >= 0 ? 'A ' + s.kind + ' is approved by the Owner or the General Manager, never by the person who raised it' : 'Someone other than the person who raised it must decide');
   if (p.decision === 'reject') {
     if (!String(p.note || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say why' }]);
@@ -447,7 +447,7 @@ function apiExitClear_(p, user) {
 }
 /** exit.clearAdd {id, department, item, amount}: an item HR adds by hand (a key, a training bond, an advance outside the app). */
 function apiExitClearAdd_(p, user) {
-  var s = dtSepFind_(p.id); if (s.status !== 'approved') throw new DtError('invalid', 'The separation is ' + s.status);
+  var s = dtSepFind_(p.id); if (s.status !== 'approved') throw new DtError('invalid', 'The separation is ' + dtWordOf_(s.status));
   var errs = [], dept = String(p.department || ''), amt = p.amount === '' || p.amount === undefined ? '' : Number(p.amount);
   if (!/^D[1-6]$/.test(dept)) errs.push({ field: 'department', message: 'Pick the department' });
   if (!String(p.item || '').trim()) errs.push({ field: 'item', message: 'msg.required' });
@@ -594,7 +594,7 @@ function apiExitSettle_(p, user) {
   if (s.status !== 'approved') throw new DtError('invalid', 'The separation must be approved first');
   var run = s.payroll_run_id ? Store.get('hr.payroll_run', s.payroll_run_id) : null;
   if (run && run.status === 'cancelled') run = null;
-  if (run && run.status !== 'calculated') throw new DtError('invalid', 'The settlement is ' + run.status + '; it cannot be worked out again');
+  if (run && run.status !== 'calculated') throw new DtError('invalid', 'The settlement is ' + dtWordOf_(run.status) + '; it cannot be worked out again');
   var lastY = dtYmd_(s.approved_last_day), period = lastY.slice(0, 7);
   // earlier months must be posted: the settlement's tax and professional tax build on them
   var open = Store.find('hr.payroll_run', function (r) { return r.run_kind === 'regular' && String(r.period) < period && ['calculated', 'approved', 'authorised'].indexOf(r.status) >= 0 && dtPayInRun_(r, e.id); })[0];

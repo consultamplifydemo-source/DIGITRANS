@@ -22,6 +22,7 @@ button{font-family:inherit;cursor:pointer}
 .app{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;background:var(--bg)}
 header.bar{background:var(--brand);color:var(--on-brand);padding:12px;display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5}
 header.bar h1{font-size:var(--fs-title);margin:0;flex:1;font-weight:700;min-width:0;overflow-wrap:anywhere}header.bar>.iconbtn,header.bar>.ms{flex-shrink:0}
+@media (max-width:480px){header.bar>.ms{display:none}}   /* lang 9: on a phone the screen's own icon gives its room to the title */
 .iconbtn{width:48px;height:48px;border:0;border-radius:24px;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center}
 .iconbtn:focus-visible,.tile:focus-visible,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 main{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
@@ -87,7 +88,7 @@ main::before{content:'';display:block;height:var(--toast-room,0px);margin-bottom
 select.inl,input.inl{min-height:48px;border:1.5px solid #B9BEB7;border-radius:12px;font:inherit;padding:0 10px;background:#fff;color:var(--ink);min-width:0}
 select.dial{width:118px;flex:none}
 .line .row.wrap,.row.wrap{flex-wrap:wrap;row-gap:8px}
-.row.wrap>.btn.grow{flex:1 1 9em}   /* Drop 19.1: a button takes a line of its own before it gets too narrow for its words */
+.row.wrap>.btn.grow{flex:1 1 9em;min-width:min-content}   /* lang 9: a long word moves the button to a line of its own rather than out of its border */   /* Drop 19.1: a button takes a line of its own before it gets too narrow for its words */
 .line select.lbl{width:132px;flex:none}
 button.mini{min-height:40px;border-radius:20px;border:1.5px solid #B9BEB7;background:#fff;padding:0 10px;font-size:var(--fs-sm);font-weight:600;color:var(--ink);display:inline-flex;align-items:center;gap:4px}
 button.mini.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-text)}
@@ -720,7 +721,7 @@ function whereDrawn_(page, n, home) {
 function logoImg() { var u = (S.me && S.me.logo) || (S.brand && S.brand.logo); return u ? '<img class="logo" src="' + esc(u) + '" alt="">' : ''; }
 function bar(title, icon, withBack) {
   return '<header class="bar">' + (withBack ? '<button class="iconbtn" onclick="back()" aria-label="' + esc(I('back').caption) + '">' + ms('arrow_back') + '</button>' : '') +
-    (logoImg() || (icon ? ms(icon) : '')) + '<h1>' + esc(title) + '</h1>' +
+    (logoImg() || (icon ? ms(icon) : '')) + '<h1>' + esc(title).replace(/([\/-])(?=\S)/g, '$1<wbr>') + '</h1>' +
     helpBtn() +
     (S.token && S.me && S.page !== 'home' ? '<button class="iconbtn" onclick="go(\'home\', true)" aria-label="' + esc(I('home').caption) + '" title="' + esc(I('home').caption) + '">' + ms('home') + '</button>' : '') +
     histBtn() + (wkBtn() || (S.token ? '<button class="iconbtn" onclick="signOut()" aria-label="' + esc(I('sign_out').caption) + '">' + ms('logout') + '</button>' : '')) + '</header>';
@@ -918,7 +919,7 @@ function homePeople() {
 PAGES.soon = function (a) {
   var ic = I(a || 'help');
   $('#app').innerHTML = bar(ic.caption, ic.icon, true) + '<main><div class="card" style="align-items:center;text-align:center;padding:32px 16px">' +
-    ms(ic.icon, 'font-size:56px;color:var(--brand-text)') + '<b>' + esc(ic.caption) + '</b><span class="muted">This screen arrives in the next code drop.</span></div></main>';
+    ms(ic.icon, 'font-size:56px;color:var(--brand-text)') + '<b>' + esc(ic.caption) + '</b><span class="muted">' + esc(T('app.soon', 'This screen arrives in the next code drop.')) + '</span></div></main>';
 };
 
 /* ---------------- job roles (Drop 8.2.3): switch on the roles the organisation uses; off gives nobody any rights ---------------- */
@@ -1052,7 +1053,7 @@ function ptApply() {
   });
 }
 function drawModules() {
-  var d = S.mod, groups = [['platform', 'Platform'], ['system', 'Systems'], ['profile', 'Industry modules']], pend = S.modPend || (S.modPend = {});
+  var d = S.mod, groups = [['platform', T('app.mod_platform', 'Platform')], ['system', T('app.mod_system', 'Systems')], ['profile', T('app.mod_profile', 'Industry modules')]], pend = S.modPend || (S.modPend = {});
   var html = bar(I('switches').caption, 'toggle_on', true) + '<main>' +
     (!d.canSwitch ? '<div class="banner">' + ms('info', 'font-size:28px') + '<span>' + esc(T('msg.modules_by_digitrans', 'Modules are switched on by DigiTrans after a study of your workflow.')) + '</span></div>' : '') +
     ptCard(d) +
@@ -1067,7 +1068,7 @@ function drawModules() {
         : ms('check_circle', 'color:#2F6B27');
       return '<div class="item' + (changed ? ' pending' : '') + '" data-mod="' + m.code + '"><span class="grow"><b>' + esc(m.code) + '</b> · ' + esc(m.name) + '<br>' +
         (m.mandatory ? '<span class="chip">' + esc(T('field.always_on', 'Always on')) + '</span> ' : '') + (changed ? '<span class="chip on">' + esc(want ? T('field.will_turn_on', 'Will turn on') : T('field.will_turn_off', 'Will turn off')) + '</span> ' : '') +
-        (d.canSwitch && m.dependsOn.length ? '<span class="muted">Needs ' + esc(m.dependsOn.join(', ')) + '</span>' : '') + '</span>' + right + '</div>';
+        (d.canSwitch && m.dependsOn.length ? '<span class="muted">' + esc(T('app.needs', 'Needs')) + ' ' + esc(m.dependsOn.join(', ')) + '</span>' : '') + '</span>' + right + '</div>';
     }).join('') + '</div>';
   });
   html += '</main>';
@@ -1151,7 +1152,7 @@ function applyModules(confirmed) {
   var changes = Object.keys(S.modPend).map(function (c) { return { code: c, on: S.modPend[c] }; });
   call('modules.apply', { changes: changes, confirm: !!confirmed }, function (d) {
     if (d.needConfirm) {
-      if (confirm('These stay read-only until the module is switched back on:\n\n' + d.open.join('\n') + '\n\nGo ahead?')) applyModules(true);
+      if (confirm(T('app.mod_readonly', 'These stay read-only until the module is switched back on:') + '\n\n' + d.open.join('\n') + '\n\n' + T('msg.go_ahead', 'Go ahead?'))) applyModules(true);
       return;
     }
     S.mod = d; S.modPend = {}; drawModules(); toast(T('msg.saved', 'Saved') + ' · ' + d.applied.length);
@@ -1166,6 +1167,7 @@ function applyModules(confirmed) {
 PAGES.users = function () { call('users.list', {}, function (d) { S.users = d; drawUsers(); }); };
 function drawUsers() {
   var d = S.users, seenT = T('us.last_seen', 'Last signed in'), neverT = T('us.never', 'Not signed in yet');
+  var rpCap = esc(T('app.reset_pin', 'New one-time PIN'));   // lang 9: the PIN button's name, in the person's language
   $('#app').innerHTML = bar(I('users').caption, 'group', true) + '<main>' +
     searchBar('uq', 'usFind()') +
     (d.canEdit ? '<button class="btn" onclick="editUser()">' + ms('person_add') + '<span>' + esc(I('new').caption) + '</span></button>' : '') +
@@ -1175,7 +1177,7 @@ function drawUsers() {
         (d.canEdit && u.manage !== false ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(I('edit').caption) + '" onclick="editUser(\'' + u.id + '\')">' + ms('edit') + '</button>' : '') +
         (d.canAccess && !u.protected && u.manage !== false && u.id !== d.me ? '<button class="iconbtn" style="color:#5B2C83" aria-label="' + esc(I('access').caption) + '" title="' + esc(I('access').caption) + '" onclick="openAccess(\'' + u.id + '\')">' + ms('manage_accounts') + '</button>' : '') +
         (!d.canAccess && d.canDash && u.dash ? '<button class="iconbtn" style="color:#5B2C83" data-dash="' + esc(u.id) + '" aria-label="' + esc(T('dash.card_title', 'Dashboards')) + '" title="' + esc(T('dash.card_title', 'Dashboards')) + '" onclick="dashForOpen(\'' + u.id + '\')">' + ms('dashboard') + '</button>' : '') +   // Drop 25
-        (d.canReset && u.manage !== false ? '<button class="iconbtn" style="color:#B45309" aria-label="Reset PIN" onclick="resetPin(\'' + u.id + '\')">' + ms('lock_reset') + '</button>' : '') + '</div>';
+        (d.canReset && u.manage !== false ? '<button class="iconbtn" style="color:#B45309" aria-label="' + rpCap + '" title="' + rpCap + '" onclick="resetPin(\'' + u.id + '\')">' + ms('lock_reset') + '</button>' : '') + '</div>';
     }).join('') + '</div>' +
     ((d.others || []).length ? '<b class="row" style="margin-top:8px">' + ms('groups') + esc(T('co.others', 'People in other group companies')) + '</b><div class="card list">' + d.others.map(function (u) {
       return '<div class="item">' + ms('person', 'color:var(--muted)') + '<span class="grow"><b>' + esc(u.name) + '</b><br><span class="muted">' + esc(u.login) + ' · ' + esc(u.companies.join(', ')) + '</span></span>' +
@@ -1198,7 +1200,7 @@ function editUser(id) {
     '<label class="f">' + esc(T('signin.login', 'Mobile number or email')) + '<input id="u_login" data-f="login" value="' + esc(u.login) + '"></label>' +
     '<label class="f">' + esc(T('field.language', 'Language')) + '<select id="u_lang"><option value="en">English</option><option value="hi">हिंदी</option><option value="ml">മലയാളം</option></select></label>' +
     (id ? sel('u_status', T('field.status', 'Status'), opts(['active', 'disabled']), u.status, 'status') : '') +
-    '<b>Roles</b><div class="rolegrid" id="rolegrid"></div>' + lkUserCard(u) +
+    '<b>' + esc(T('opt.roles', 'Roles')) + '</b><div class="rolegrid" id="rolegrid"></div>' + lkUserCard(u) +
     '<div class="row"><button class="btn ghost grow" onclick="back()">' + ms('cancel') + esc(I('cancel').caption) + '</button><button class="btn grow" onclick="saveUser(\'' + (id || '') + '\',' + (u.version || 0) + ')">' + ms('check_circle') + esc(I('save').caption) + '</button></div></div></main>';
   $('#u_lang').value = u.lang || 'en'; if ($('#u_status')) $('#u_status').value = u.status;
   drawRoleGrid();
@@ -1241,13 +1243,13 @@ function toggleRole(c) { var i = S.editRoles.indexOf(c); if (i >= 0) S.editRoles
 function saveUser(id, version) {
   var p = { id: id || null, version: version, name: $('#u_name').value.trim(), login: $('#u_login').value.trim(), lang: $('#u_lang').value, status: $('#u_status') ? $('#u_status').value : 'active', roles: S.editRoles };
   call('users.save', p, function (r) {
-    if (r.tempPin) alert('One-time PIN for ' + p.name + ': ' + r.tempPin + '\n\nGive it to them privately. They must change it at first sign-in.');
+    if (r.tempPin) alert(T('app.pin_for', 'One-time PIN for') + ' ' + p.name + ': ' + r.tempPin + '\n\n' + T('app.pin_private', 'Give it to them privately.') + ' ' + T('app.pin_change', 'They must change it at first sign-in.'));
     toast(T('msg.saved', 'Saved')); S.stack.pop(); S.page = 'users'; render();
   });
 }
 function resetPin(id) {
-  if (!confirm('Give this user a new one-time PIN?')) return;
-  call('users.resetPin', { id: id }, function (r) { alert('New one-time PIN: ' + r.tempPin + '\n\nGive it to them privately.'); });
+  if (!confirm(T('app.reset_pin_q', 'Give this user a new one-time PIN?'))) return;
+  call('users.resetPin', { id: id }, function (r) { alert(T('app.reset_pin', 'New one-time PIN') + ': ' + r.tempPin + '\n\n' + T('app.pin_private', 'Give it to them privately.')); });
 }
 
 /* ---------------- company ---------------- */
@@ -1256,12 +1258,12 @@ function drawCompany() {
   var c = S.co;
   function inp(f, label, extra) { return '<label class="f">' + esc(label) + '<input id="c_' + f + '" data-f="' + f + '" value="' + esc(c[f]) + '"' + (extra || '') + '></label>'; }
   $('#app').innerHTML = bar(I('company').caption, 'domain', true) + '<main><div class="card">' +
-    inp('legal_name', 'Legal name') + inp('trade_name', 'Name on bills') +
+    inp('legal_name', T('field.legal_name', 'Legal name')) + inp('trade_name', T('app.name_on_bills', 'Name on bills')) +
     sel('c_constitution', T('field.legal_form', 'Legal form'), opts(c.constitutions), c.constitution, 'constitution') +
-    inp('pan', T('field.pan', 'PAN'), ' autocapitalize="characters" maxlength="10"') + inp('registration_no', 'CIN / LLPIN / firm registration') +
-    inp('address_line1', T('field.address', 'Address')) + inp('address_line2', '') + inp('city', T('field.city', 'City')) + inp('district', 'District') +
+    inp('pan', T('field.pan', 'PAN'), ' autocapitalize="characters" maxlength="10"') + inp('registration_no', T('app.cin_reg', 'CIN / LLPIN / firm registration')) +
+    inp('address_line1', T('field.address', 'Address')) + inp('address_line2', '') + inp('city', T('field.city', 'City')) + inp('district', T('app.district', 'District')) +
     '<label class="f">' + esc(T('field.state', 'State')) + '<select id="c_state_code" data-f="state_code">' + c.states.map(function (s) { return '<option value="' + s.code + '">' + s.code + ' · ' + esc(s.name) + '</option>'; }).join('') + '</select></label>' +
-    inp('pin_code', T('field.pin_code', 'PIN code'), ' inputmode="numeric" maxlength="6"') + inp('default_session_timeout_minutes', 'Sign out after (minutes idle)', ' inputmode="numeric"') +
+    inp('pin_code', T('field.pin_code', 'PIN code'), ' inputmode="numeric" maxlength="6"') + inp('default_session_timeout_minutes', T('app.idle_minutes', 'Sign out after (minutes idle)'), ' inputmode="numeric"') +
     sel('c_export_under_lut', T('field.export_lut', 'Exports under LUT (no IGST on export bills)'), [['no', opt('no')], ['yes', opt('yes')]], c.export_under_lut, 'export_under_lut') +
     '<button class="btn" onclick="saveCompany()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>' +
     '<div class="card"><b class="row">' + ms('image') + esc(T('field.logo', 'Logo')) + '</b>' +
@@ -1287,13 +1289,13 @@ function colourNote() {
   var p = v('c_primary'); if (!p) return;
   var onP = contrast(p, '#FFFFFF') >= contrast(p, '#1C1F1E') ? '#FFFFFF' : '#1C1F1E', cr = contrast(p, onP);
   $('#c_note').innerHTML = ms(cr >= 4.5 ? 'check_circle' : 'warning', 'font-size:18px;vertical-align:-4px;color:' + (cr >= 4.5 ? '#2F6B27' : '#B45309')) + ' ' +
-    esc((onP === '#FFFFFF' ? 'White' : 'Dark') + ' text on the main colour, contrast ' + cr.toFixed(1) + ':1' + (cr >= 4.5 ? '' : ' (hard to read; pick a darker or lighter colour)'));
+    esc((onP === '#FFFFFF' ? T('app.contrast_white', 'White text on the main colour, contrast') : T('app.contrast_dark', 'Dark text on the main colour, contrast')) + ' ' + cr.toFixed(1) + ':1' + (cr >= 4.5 ? '' : ' (' + T('app.contrast_hard', 'hard to read; pick a darker or lighter colour') + ')'));
 }
 function previewColours() { applyBrand({ primary: v('c_primary').toUpperCase(), accent: v('c_accent').toUpperCase() }); colourNote(); colourResetState(); }
 function colourResetState() { var b = $('#c_reset'); if (b) b.disabled = v('c_primary').toUpperCase() === DEFAULT_COLOURS.primary.toUpperCase() && v('c_accent').toUpperCase() === DEFAULT_COLOURS.accent.toUpperCase(); }
 function coloursFromLogo() {
   logoColours(S.me.logo, function (c) {
-    if (!c.length) { toast('No strong colours found in the logo', 'info'); return; }
+    if (!c.length) { toast(T('app.no_logo_colours', 'No strong colours found in the logo'), 'info'); return; }
     $('#c_primary').value = c[0].toLowerCase(); if (c[1]) $('#c_accent').value = c[1].toLowerCase(); previewColours();
   });
 }
@@ -1315,7 +1317,7 @@ function pickLogo(input) {
       if (url.length > 260000) url = cv.toDataURL('image/jpeg', 0.85);
       call('company.logo', { dataUrl: url }, function (r) { S.me.logo = r.logo; S.brand = null; drawCompany(); toast(T('msg.saved', 'Saved')); });
     };
-    img.onerror = function () { toast('Use a PNG or JPG picture', 'error'); };
+    img.onerror = function () { toast(T('app.png_jpg', 'Use a PNG or JPG picture'), 'error'); };
     img.src = rd.result;
   };
   rd.readAsDataURL(f);
@@ -1351,7 +1353,7 @@ function tabIconFrom(src) {
     cv.getContext('2d').drawImage(img, Math.round((n - w) / 2), Math.round((n - h) / 2), w, h);
     call('company.tab', { dataUrl: cv.toDataURL('image/png') }, tabSaved);
   };
-  img.onerror = function () { toast('Use a PNG or JPG picture', 'error'); };
+  img.onerror = function () { toast(T('app.png_jpg', 'Use a PNG or JPG picture'), 'error'); };
   img.src = src;
 }
 function removeLogo() { call('company.logo', { remove: true }, function (r) { S.me.logo = r.logo; S.brand = null; drawCompany(); toast(T('msg.saved', 'Saved')); }); }
@@ -1981,7 +1983,7 @@ function saveParty(ignoreDup) {
       var m = d.duplicates[0], why = { gstin: 'GST number', pan: 'PAN', phone: 'phone number', email: 'email', name: 'name' }[m.why] || m.why;   /* Drop 19.46: name */
       var msg = 'A party with the same ' + why + ' already exists:\n\n' + m.name + (m.phone ? ' · ' + m.phone : '') + '\n\n';
       if (confirm(msg + 'Open that party instead (you can add the customer or vendor role there)?')) { openParty(m.partyId); return; }
-      if (confirm('Create a separate new party anyway?')) saveParty(true);
+      if (confirm(T('msg.create_anyway', 'Create a separate new party anyway?'))) saveParty(true);
       return;
     }
     S.pd = Object.assign(S.pd, { party: d.party }); toast(T('msg.saved', 'Saved'));
@@ -2032,10 +2034,10 @@ PAGES.itemForm = function () {
     (!isNew && !i.archived ? '<div class="banner ' + (i.tax_status === 'verified' ? 'good' : '') + '">' + ms(i.tax_status === 'verified' ? 'verified' : 'hourglass_top', 'font-size:28px') +
       '<span class="grow"><b>' + (i.tax_status === 'verified' ? 'Tax checked by Accounts' : 'Tax waiting for Accounts to check') + '</b><br><span class="muted">' + (i.tax_status === 'verified' ? '' : 'Can\'t be ordered or billed until checked') + '</span></span>' +
       (i.tax_status !== 'verified' && d.canTax && !i.createdByMe ? '<button class="btn" style="min-height:44px" onclick="verifyTax()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>' : '') +
-    '<div class="card"><div class="rolegrid" role="group" aria-label="Kind">' +
+    '<div class="card"><div class="rolegrid" role="group" aria-label="' + esc(T('field.kind', 'Kind')) + '">' +
     '<button type="button" class="' + (i.kind !== 'service' ? 'on' : '') + '" onclick="setKind(\'goods\')"' + ro + '>' + ms('inventory_2', 'font-size:20px') + ' ' + esc(opt('goods')) + '</button>' +
     '<button type="button" class="' + (i.kind === 'service' ? 'on' : '') + '" onclick="setKind(\'service\')"' + ro + '>' + ms('handyman', 'font-size:20px') + ' ' + esc(opt('service')) + '</button></div>' +
-    fld('t_name', T('field.name', 'Name'), i.name, ro, 'name') + fld('t_code', T('field.item_code', 'Item code'), i.code, isNew ? ' placeholder="auto"' : ' disabled', 'code') + '<div class="form2">' + fld('t_bar', T('field.barcode', 'Barcode'), i.barcode || '', ro + ' inputmode="numeric"', 'barcode') + fld('t_bar2', T('field.other_barcodes', 'Other barcodes (a box, a pack)'), i.other_barcodes || '', ro + ' placeholder="8901234500028, 8901234500035"', 'other_barcodes') + '</div>' +   /* Drop 19.14 */
+    fld('t_name', T('field.name', 'Name'), i.name, ro, 'name') + fld('t_code', T('field.item_code', 'Item code'), i.code, isNew ? ' placeholder="' + esc(T('app.auto', 'auto')) + '"' : ' disabled', 'code') + '<div class="form2">' + fld('t_bar', T('field.barcode', 'Barcode'), i.barcode || '', ro + ' inputmode="numeric"', 'barcode') + fld('t_bar2', T('field.other_barcodes', 'Other barcodes (a box, a pack)'), i.other_barcodes || '', ro + ' placeholder="8901234500028, 8901234500035"', 'other_barcodes') + '</div>' +   /* Drop 19.14 */
     sel('t_uom', T('field.base_unit', 'Stock unit'), d.uoms.map(function (u) { return [u.code, u.code + ' · ' + u.name]; }), i.base_uom, 'base_uom', ro + ' onchange="itemUnitsKeep()"') + hint('un.base_hint') +
     itemUnitsHtml(i, d, ro) +
     sel('t_cat', T('field.category_name', 'Category'), [['', '—']].concat((d.categories || []).map(function (c) { return [c.id, c.name]; })), i.item_category_id || '', 'item_category_id', ro + ' onchange="itemUnitsKeep()"') +
@@ -3530,14 +3532,14 @@ PAGES.access = function () {
       (!mchanged && m.hiddenWhole ? '<br><span class="muted" style="font-size:13px">' + esc(T('access.hidden_whole', 'Hidden, with anything added to it later')) + (m.hideReason ? ': ' + esc(m.hideReason) : '') + (m.hideBy ? ' · ' + esc(m.hideBy) : '') + (m.hideUntil ? ' · ' + esc(T('field.until', 'until')) + ' ' + esc(fdate(m.hideUntil)) : '') + '</span>' : '') + '</span>' +
       (m.empty ? '<span class="muted" style="font-size:13px;max-width:180px;text-align:right">' + esc(T('access.empty', 'Not in their role: allow a feature below to give it')) + '</span>' :
       '<span class="muted" style="font-size:14px">' + esc(T('access.visible', 'Show this module')) + '</span>') + '<button class="switch' + (vis ? ' on' : '') + '" role="switch" aria-checked="' + vis + '" aria-label="' + esc(m.name) + '"' + (m.empty ? ' disabled' : '') + ' onclick="accModule(\'' + m.code + '\')"></button></div>' +
-      '<details' + (S.accOpen === m.code ? ' open' : '') + ' ontoggle="if(this.open)S.accOpen=\'' + m.code + '\'"><summary class="muted" style="min-height:40px;display:flex;align-items:center;cursor:pointer">' + ms('tune', 'font-size:18px') + ' ' + m.features.length + ' features</summary><div class="list">' +
+      '<details' + (S.accOpen === m.code ? ' open' : '') + ' ontoggle="if(this.open)S.accOpen=\'' + m.code + '\'"><summary class="muted" style="min-height:40px;display:flex;align-items:center;cursor:pointer">' + ms('tune', 'font-size:18px') + ' ' + m.features.length + ' ' + esc(T('app.features', 'features')) + '</summary><div class="list">' +
       m.features.map(function (f) {
         var st = p.ch[f.code] || f.state, eff = st === 'allow' || (st === 'role' && f.role), changed = !!p.ch[f.code];
         return '<div class="item' + (changed ? ' pending' : '') + '" data-feat="' + f.code + '" style="flex-wrap:wrap"><span class="grow">' + ms(eff ? 'check_circle' : 'block', 'font-size:18px;color:' + (eff ? '#2F6B27' : '#9A3412')) + ' <b>' + esc(f.label) + '</b><br><span class="muted">' +
           esc(T('access.from_role', 'From role')) + ': ' + (f.role ? '✓' : '—') + (f.state !== 'role' && f.by ? ' · ' + esc(f.by) + (f.reason ? ': ' + esc(f.reason) : '') + (f.until ? ' · ' + fdate(f.until) : '') : '') + '</span></span>' +
           '<span class="chips" role="group" style="flex-basis:100%;justify-content:flex-end">' +
           chipOn(st === 'role', T('access.from_role', 'From role'), 'accSet(\'' + f.code + '\',\'role\')') +
-          chipOn(st === 'allow', T('access.allow', 'Allow'), 'accSet(\'' + f.code + '\',\'allow\')', f.mayGrant ? '' : ' disabled title="You can only give what you can do yourself"') +
+          chipOn(st === 'allow', T('access.allow', 'Allow'), 'accSet(\'' + f.code + '\',\'allow\')', f.mayGrant ? '' : ' disabled title="' + esc(T('app.give_own', 'You can only give what you can do yourself')) + '"') +
           chipOn(st === 'deny', T('access.deny', 'Deny'), 'accSet(\'' + f.code + '\',\'deny\')') + '</span></div>';
       }).join('') + '</div></details></div>';
   });
@@ -3986,7 +3988,7 @@ PAGES.vendorView = function () {
   var html = bar(d.name, 'storefront', true) + '<main><div class="card"><div class="row"><span class="grow"><b>' + esc(d.name) + '</b><br><span class="muted">' + esc(d.gstin) + ' · ' + esc(opt(d.category || 'goods_supplier')) + '</span></span>' + stChip(d.status) + '</div>' +
     (d.reason ? '<span class="muted">' + esc(d.reason) + (d.changedBy ? ' · ' + esc(d.changedBy) + ' ' + fdate(d.changedOn) : '') + '</span>' : '') +
     (d.reviewedBy ? '<span class="muted">' + esc(opt('approved')) + ': ' + esc(d.reviewedBy) + (d.activatedBy ? ' · ' + esc(opt('active')) + ': ' + esc(d.activatedBy) : '') + '</span>' : '') +
-    (!d.verified ? '<div class="banner">' + ms('hourglass_top', 'font-size:24px') + '<span>Waiting for Accounts to verify (GST, PAN)</span></div>' : '') +
+    (!d.verified ? '<div class="banner">' + ms('hourglass_top', 'font-size:24px') + '<span>' + esc(T('app.wait_verify', 'Waiting for Accounts to verify (GST, PAN)')) + '</span></div>' : '') +
     (d.steps.length ? '<div class="row wrap">' + d.steps.map(function (s) { return '<button class="btn ' + (['suspended', 'blacklisted'].indexOf(s) >= 0 ? 'ghost' : '') + '" onclick="vendorStep(\'' + s + '\')">' + ms(VENDOR_STEP_ICON[s] || 'arrow_forward') + esc(opt(s)) + '</button>'; }).join('') + '</div>' : '') +
     '<button class="btn ghost" onclick="openParty(\'' + d.partyId + '\')">' + ms('badge') + esc(I('party').caption) + '</button></div>';
   html += vpPortalCard(d);   // Drop 19.78
@@ -4222,7 +4224,7 @@ PAGES.returnView = function () {
     '<table><thead><tr><th>' + esc(I('item').caption) + '</th><th class="n">' + esc(T('field.qty', 'Qty')) + '</th><th>' + esc(T('field.reason', 'Reason')) + '</th><th>' + esc(T('field.findings', 'Findings')) + '</th></tr></thead><tbody>' +
     r.lines.map(function (l) { return '<tr><td>' + esc(l.item) + '</td><td class="n">' + l.qty + ' ' + esc(l.uom || '') + '</td><td>' + esc(l.reason) + '</td><td>' + esc(l.findings) + '</td></tr>'; }).join('') + '</tbody></table>' +
     '<p style="margin-top:24px">' + esc(T('msg.return_sign', 'Received back by (vendor)')) + ': ____________________</p></div>' +
-    '<div class="row noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' +
+    '<div class="row wrap noprint"><button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button>' +
     (r.status === 'issued' ? ewayBoxes(r) : '') +
     (r.status === 'issued' ? '<button class="btn grow" onclick="call(\'returns.collected\',ewayIn({id:S.rn.id,version:S.rn.version}),function(d){S.rn=d;PAGES.returnView();})">' + ms('local_shipping') + esc(T('opt.collected', 'Collected')) + '</button>' : '') +
     (r.eway ? '<span class="muted">' + esc(T('ew.no', 'E-way bill number')) + ' ' + esc(r.eway) + '</span>' : '') + '</div></main>';
@@ -4515,7 +4517,7 @@ function regCell(c, x) {
 PAGES.register = function () {
   var r = S.reg, d = S.regs, f = S.regF;
   $('#app').innerHTML = bar(r.no + ' ' + r.title, 'summarize', true) + '<main><div class="card noprint">' + regFilters(r, d, f) +
-    '<div class="row"><button class="btn grow" onclick="regApply()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
+    '<div class="row wrap"><button class="btn grow" onclick="regApply()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
     '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button>' + exportMenu('reg', r.no + ' ' + r.title, r.columns, r.rows.map(function (x) { return r.columns.map(function (c) { return x[c.k]; }); }), regPdf) + '</div></div>' +
     '<div class="card"><span class="muted">' + esc(r.about) + ' · ' + fdate(r.from) + ' – ' + fdate(r.to) + ' · ' + r.count + (r.note ? ' · ' + esc(r.note) : '') + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr>' + r.columns.map(function (c) { return '<th' + (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? ' class="n"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     (r.rows.length ? r.rows.map(function (x) { return '<tr>' + r.columns.map(function (c) { return regCell(c, x); }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + r.columns.length + '" class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</td></tr>') +
@@ -4558,7 +4560,7 @@ function drawCkRows() {
     var pick = function (k, label, list) { return '<label>' + esc(label) + '<select onchange="ckSet(' + i + ',\'' + k + '\',this.value)">' + list.map(function (x) { return '<option value="' + x + '"' + (p[k] === x ? ' selected' : '') + '>' + esc(opt(x)) + '</option>'; }).join('') + '</select></label>'; };
     return '<div class="line" data-f="p' + i + '"><div class="row"><input value="' + esc(p.parameter) + '" placeholder="' + esc(T('field.parameter', 'Check')) + '" aria-label="' + esc(T('field.parameter', 'Check')) + '" class="grow inl" oninput="ckSet(' + i + ',\'parameter\',this.value)">' +
       '<button class="iconbtn" aria-label="' + esc(I('cancel').caption) + '" onclick="S.cklEdit.params.splice(' + i + ',1);drawCkRows()">' + ms('delete', 'color:#9A3412') + '</button></div>' +
-      '<div class="prices">' + pick('kind', T('field.value_kind', 'Value'), ['number', 'pass_fail', 'grade']) + (p.kind !== 'number' ? '' : inp('min', 'Min', ' inputmode="decimal"') + inp('max', 'Max', ' inputmode="decimal"') + inp('goodMin', T('field.good_from', 'Good from'), ' inputmode="decimal"') + inp('goodMax', T('field.good_to', 'Good up to'), ' inputmode="decimal"') + inp('target', T('field.target', 'Target'), ' inputmode="decimal"') + inp('unit', T('field.unit', 'Unit'))) +
+      '<div class="prices">' + pick('kind', T('field.value_kind', 'Value'), ['number', 'pass_fail', 'grade']) + (p.kind !== 'number' ? '' : inp('min', T('app.min', 'Min'), ' inputmode="decimal"') + inp('max', T('app.max', 'Max'), ' inputmode="decimal"') + inp('goodMin', T('field.good_from', 'Good from'), ' inputmode="decimal"') + inp('goodMax', T('field.good_to', 'Good up to'), ' inputmode="decimal"') + inp('target', T('field.target', 'Target'), ' inputmode="decimal"') + inp('unit', T('field.unit', 'Unit'))) +
       needPick(p.mandatory !== false, 'ckSet(' + i + ',\'mandatory\',this.value===\'yes\')') + pick('evidence', T('field.evidence_cap', 'Evidence'), ['none', 'optional', 'required']) + inp('method', T('field.method_short', 'Method')) + inp('sample', T('field.sample_size', 'Sample size')) + '</div></div>';
   }).join('');
 }
@@ -4684,7 +4686,7 @@ PAGES.debitView = function () {
     d.lines.map(function (l) { return '<tr><td>' + esc(l.item) + (l.back ? '<br><span class="muted">' + esc(T('msg.sent_back_from', 'Sent back from')) + ' ' + esc(l.location) + '</span>' : '') + '</td><td>' + esc(l.hsn || '') + '</td><td class="n">' + l.qty + '</td><td class="n">' + money(l.rate) + '</td><td class="n">' + money(l.taxable) + '</td><td class="n">' + money(l.tax) + '</td></tr>'; }).join('') +
     '<tr class="tot"><td colspan="4"><b>' + esc(T('field.total_short', 'Total')) + '</b></td><td class="n">' + money(d.taxable) + '</td><td class="n">' + money(d.tax) + '</td></tr></tbody></table>' +
     '<p><b>' + esc(T('field.total_short', 'Total')) + ' ' + money(d.total) + '</b> · ' + esc(d.note) + '</p><p class="muted">' + esc(T('field.raised_by', 'Raised by')) + ' ' + esc(d.raisedBy || '') + (d.postedBy ? ' · ' + esc(T('action.post', 'Post')) + ': ' + esc(d.postedBy) : '') + '</p></div>' +
-    '<div class="row noprint">' + stChip(d.status) + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
+    '<div class="row wrap noprint">' + stChip(d.status) + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
     (d.mine && d.status === 'draft' ? '<span class="muted noprint">' + esc(T('msg.dn_other', 'Someone else in Accounts posts it')) + '</span>' : '') +
     (d.eway ? '<span class="muted">' + esc(T('ew.no', 'E-way bill number')) + ' ' + esc(d.eway) + (d.vehicle ? ' · ' + esc(d.vehicle) : '') + '</span>' : '') +
     (d.canPost ? ewayBoxes(d) : '') +
@@ -4754,7 +4756,7 @@ PAGES.jobForm = function () {
     (orders.length ? sel('jw_po', T('field.job_order', 'Job work order'), [['', '—']].concat(orders.map(function (z) { return [z.id, z.no]; })), x.po || '', 'poId', ' onchange="jwPick(0)"') : '') +
     sel('jw_from', T('field.from_store', 'From store'), d.stores.map(function (z) { return [z.id, z.name]; }), x.from || (d.stores[0] || {}).id, 'fromLocationId') +
     fld('jw_process', T('field.process', 'Work to be done'), x.process || '', '', 'process') +
-    '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="jw_veh" value="' + esc(x.veh || '') + '" autocapitalize="characters"></label><label>e-way bill<input id="jw_eway" value="' + esc(x.eway || '') + '"></label></div></div>' +
+    '<div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="jw_veh" value="' + esc(x.veh || '') + '" autocapitalize="characters"></label><label>' + esc(T('field.eway_bill', 'E-way bill number')) + '<input id="jw_eway" value="' + esc(x.eway || '') + '"></label></div></div>' +
     '<div class="card" data-f="lines"><b>' + esc(T('field.material', 'Material sent')) + '</b>' + x.lines.map(function (l, i) {
       return '<div class="line" data-f="line' + i + '">' + sel('ji' + i, I('item').caption, [['', '—']].concat(d.items.map(function (z) { return [z.id, z.name + ' (' + z.uom + ')']; })), l.item || '', 'item_' + i) +
         '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>' + esc(T('field.qty', 'Quantity')) + '<input id="jq' + i + '" inputmode="decimal" value="' + esc(l.qty || '') + '"></label>' +
@@ -4779,7 +4781,7 @@ PAGES.jobView = function () {
     d.lines.map(function (l) { return '<tr><td>' + esc(l.item) + (l.output ? '<br><span class="muted">→ ' + esc(l.output) + (l.per ? ' (' + l.per + ' ' + esc(l.uom || '') + ' each)' : '') + '</span>' : '') + '</td><td>' + esc(l.hsn || '') + '</td><td class="n">' + l.sent + ' ' + esc(l.uom || '') + '</td><td class="n">' + money(l.value) + '</td>' +
       '<td class="noprint muted">' + esc(T('field.used', 'Used')) + ' ' + l.used + ' · ' + esc(T('field.back', 'Back')) + ' ' + l.back + ' · ' + esc(T('field.lost', 'Lost')) + ' ' + l.scrap + ' · <b>' + esc(T('field.still_out', 'Still out')) + ' ' + l.left + '</b></td></tr>'; }).join('') + '</tbody></table>' +
     '<p style="margin-top:24px">' + esc(T('msg.received_by_worker', 'Received by the job worker')) + ': ____________________</p></div>' +
-    '<div class="row noprint">' + stChip(d.status) + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
+    '<div class="row wrap noprint">' + stChip(d.status) + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
     (d.canTakeBack ? '<div class="card noprint" oninput="jbArm()"><b>' + esc(T('action.take_back', 'Take back')) + '</b>' + d.lines.filter(function (l) { return l.left > 0; }).map(function (l, i) {
       return '<div class="line" data-f="back_' + i + '"><b>' + esc(l.item) + '</b> <span class="muted">' + esc(T('field.still_out', 'Still out')) + ' ' + l.left + '</span><div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.back_unused', 'Back unused')) + '<input id="jb' + i + '" inputmode="decimal" data-l="' + l.id + '"></label><label>' + esc(T('field.lost_process', 'Lost in process')) + '<input id="js' + i + '" inputmode="decimal"></label></div></div>';
     }).join('') + fld('jb_why', T('field.why_lost', 'Why material was lost'), '', '', 'reason') + '<button class="btn" id="jb_save" disabled onclick="takeBack()">' + ms('assignment_return') + esc(I('save').caption) + '</button></div>' : '') + '</main>';
@@ -4860,7 +4862,7 @@ PAGES.creditView = function () {
     d.lines.map(function (l) { return '<tr><td>' + esc(l.item) + (l.received != null ? '<br><span class="muted">' + esc(T('field.received', 'Received')) + ' ' + l.received + (l.condition ? ' · ' + esc(opt(l.condition)) : '') + (l.location ? ' · ' + esc(l.location) : '') + '</span>' : '') + '</td><td>' + esc(l.hsn || '') + '</td><td class="n">' + l.qty + '</td><td class="n">' + money(l.rate) + '</td><td class="n">' + money(l.taxable) + '</td><td class="n">' + money(l.tax) + '</td></tr>'; }).join('') +
     '<tr class="tot"><td colspan="4"><b>' + esc(T('field.total_short', 'Total')) + '</b></td><td class="n">' + money(d.taxable) + '</td><td class="n">' + money(d.tax) + '</td></tr></tbody></table>' +
     '<p><b>' + esc(T('field.total_short', 'Total')) + ' ' + money(d.total) + '</b> · ' + esc(d.note) + '</p><p class="muted">' + esc(T('field.raised_by', 'Raised by')) + ' ' + esc(d.raisedBy || '') + (d.receivedBy ? ' · ' + esc(T('action.counted_in', 'Counted in')) + ': ' + esc(d.receivedBy) : '') + (d.postedBy ? ' · ' + esc(T('action.post', 'Post')) + ': ' + esc(d.postedBy) : '') + '</p></div>' +
-    '<div class="row noprint">' + stChip(d.status) + (d.goods !== 'not_needed' && d.status === 'draft' ? '<span class="chip">' + esc(opt(d.goods)) + '</span>' : '') + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
+    '<div class="row wrap noprint">' + stChip(d.status) + (d.goods !== 'not_needed' && d.status === 'draft' ? '<span class="chip">' + esc(opt(d.goods)) + '</span>' : '') + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
     (d.canPost ? '<button class="btn noprint" onclick="call(\'credit.post\',{id:S.cn.id,version:S.cn.version},function(x){S.cn=x;PAGES.creditView();toast(stText(x.status),\'receipt_long\')})">' + ms('task_alt') + esc(T('action.post', 'Post')) + '</button>' : '') +
     (d.canCancel ? '<button class="btn ghost noprint" onclick="var w=ask(T(\'field.reason\',\'Why\'));if(w!==null)call(\'credit.cancel\',{id:S.cn.id,version:S.cn.version,reason:w},function(x){S.cn=x;PAGES.creditView()})">' + ms('cancel') + esc(I('cancel').caption) + '</button>' : '') + '</main>';
 };
@@ -5177,7 +5179,7 @@ PAGES.checklistEdit = function () {
       return '<div class="line" data-f="p' + j + '"><div class="prices" style="grid-template-columns:2fr 1fr 1fr"><label>' + esc(T('field.parameter', 'Checked')) + '<input id="cp' + j + '" style="text-align:left" value="' + esc(p.parameter || '') + '"></label>' +
         '<label>' + esc(T('field.answer', 'Answer')) + '<select id="ck' + j + '" onchange="clKeep();PAGES.checklistEdit()">' + d.valueKinds.map(function (k) { return '<option value="' + k + '"' + (p.kind === k ? ' selected' : '') + '>' + esc(opt(k)) + '</option>'; }).join('') + '</select></label>' +
         needPick(p.mandatory !== false, '', 'cc' + j) + '</div>' +
-        (p.kind === 'number' ? '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>Min<input id="cmn' + j + '" inputmode="decimal" value="' + esc(p.min == null ? '' : p.min) + '"></label><label>Max<input id="cmx' + j + '" inputmode="decimal" value="' + esc(p.max == null ? '' : p.max) + '"></label><label>' + esc(T('field.unit', 'Unit')) + '<input id="cu' + j + '" value="' + esc(p.unit || '') + '"></label>' +
+        (p.kind === 'number' ? '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>' + esc(T('app.min', 'Min')) + '<input id="cmn' + j + '" inputmode="decimal" value="' + esc(p.min == null ? '' : p.min) + '"></label><label>' + esc(T('app.max', 'Max')) + '<input id="cmx' + j + '" inputmode="decimal" value="' + esc(p.max == null ? '' : p.max) + '"></label><label>' + esc(T('field.unit', 'Unit')) + '<input id="cu' + j + '" value="' + esc(p.unit || '') + '"></label>' +
           '<label>' + esc(T('field.good_from', 'Good from')) + '<input id="cgn' + j + '" inputmode="decimal" value="' + esc(p.goodMin == null ? '' : p.goodMin) + '"></label><label>' + esc(T('field.good_to', 'Good up to')) + '<input id="cgx' + j + '" inputmode="decimal" value="' + esc(p.goodMax == null ? '' : p.goodMax) + '"></label>' +
           '<label>' + esc(T('field.target', 'Target')) + '<input id="ctg' + j + '" inputmode="decimal" value="' + esc(p.target == null ? '' : p.target) + '"></label></div>' : '') +
         '<div class="prices" style="grid-template-columns:1fr 1fr 1fr"><label>' + esc(T('field.method', 'How it is checked')) + '<input id="cm' + j + '" value="' + esc(p.method || '') + '"></label><label>' + esc(T('field.sample_size', 'Sample size')) + '<input id="csm' + j + '" value="' + esc(p.sample == null ? '' : p.sample) + '"></label><label>' + esc(T('field.photo_or_doc', 'Photo or document')) + '<select id="ce' + j + '">' +
@@ -5285,7 +5287,7 @@ function groupForm(id) {
   S.grpE = g;
   $('#grpf').innerHTML = '<div class="card">' + fld('ge_name', T('field.legal_name', 'Legal name'), g.name || '', '', 'name') + sel('ge_rel', T('field.relation', 'Relation'), opts(d.relations), g.relation, 'relation') +
     sel('ge_form', T('field.legal_form', 'Legal form'), opts(d.forms), g.legal_form, 'legal_form') + fld('ge_pan', 'PAN', g.pan || '', ' autocapitalize="characters"', 'pan') +
-    fld('ge_cin', 'CIN / LLPIN', g.cin_llpin || '', ' autocapitalize="characters"', 'cin_llpin') + fld('ge_gst', 'GSTIN', g.gstin || '', ' autocapitalize="characters"', 'gstin') +
+    fld('ge_cin', T('app.cin', 'CIN / LLPIN'), g.cin_llpin || '', ' autocapitalize="characters"', 'cin_llpin') + fld('ge_gst', 'GSTIN', g.gstin || '', ' autocapitalize="characters"', 'gstin') +
     fld('ge_pct', T('field.holding_pct', 'Share held (%)'), g.holding_pct, ' inputmode="decimal"', 'holding_pct') + fld('ge_cc', T('field.common_control', 'Owners or directors in common'), g.common_control || '', '', 'common_control') +
     sel('ge_party', T('field.trades_as', 'Trades with us as (party)'), [['', '']].concat(d.parties.map(function (p) { return [p.id, p.name]; })), g.party_id || '', 'party_id') +
     (d.companies && d.companies.length ? sel('ge_co', T('ic.company_here', 'Company in this DigiTrans'), [['', '—']].concat(d.companies.map(function (c) { return [c.id, c.name]; })), g.company_ref_id || '', 'company_ref_id') : '') +
@@ -6936,7 +6938,7 @@ function drawPick() {
     (k.short ? '<span><span class="chip" style="background:#FEF0C7;color:#93370D">' + ms('warning', 'font-size:16px') + k.short + ' ' + esc(opt('short')) + '</span></span>' : '') +
     (k.cancelReason ? '<p style="margin:0">' + esc(k.cancelReason) + '</p>' : '') +
     (can.pick && k.settings.scan !== 'none' ? '<div class="banner">' + ms('qr_code_scanner') + '<span>' + esc(opt(k.settings.scan)) + '</span></div>' : '') +
-    '<div class="row noprint">' + (can.pick ? scanBtn('pkScanAny()') : '') + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div></div>';
+    '<div class="row wrap noprint">' + (can.pick ? scanBtn('pkScanAny()') : '') + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div></div>';
   pkGroups(k.lines).forEach(function (g) {
     html += '<div class="card list" id="pkg_' + g.id + '"><b class="row">' + ms('shelves') + '<span class="grow">' + esc(g.place) + '</span>' + (g.code ? '<span class="chip">' + esc(g.code) + '</span>' : '') + '</b>' + g.rows.map(function (x) {
       var l = x[0], j = x[1], lot = l._lotNo !== undefined ? l._lotNo : l.lot, picked = l._typed !== undefined ? l._typed : pkNum(l.picked);
@@ -7124,7 +7126,7 @@ function lbShow() {
 PAGES.labelSheet = function () {
   var d = S.lbSheet; if (!d) { go('labels'); return; }
   var size = (S.lb || {}).size || '50x25';
-  $('#app').innerHTML = bar(I('labels').caption, 'qr_code_2', true) + '<main><div class="row noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + ' (' + d.labels.length + ')</button></div>' +
+  $('#app').innerHTML = bar(I('labels').caption, 'qr_code_2', true) + '<main><div class="row wrap noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + ' (' + d.labels.length + ')</button></div>' +
     '<div class="lbsheet s' + size + '" id="lbsheet">' + d.labels.map(function (l) {
       var q = qrSvg(l.code);
       return '<div class="lbl">' + (q || '<span class="noqr">' + esc(pkT('lb_noqr', 'Type the code')) + '</span>') + '<div class="lt"><b>' + esc(l.title) + '</b>' + l.lines.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') +
@@ -11130,7 +11132,7 @@ function bankForm(id) {
     fld('bk_name', T('field.name', 'Name'), b.name, '', 'name') + sel('bk_kind', T('field.kind', 'Kind'), BANK_KINDS.filter(function (k) { return !id || (k === 'cash') === (b.kind === 'cash'); }).map(function (k) { return [k, opt(k)]; }), b.kind, 'kind', ' onchange="bankKind()"') +
     '<div id="bk_bankbox"' + (b.kind === 'cash' ? ' hidden' : '') + '>' + '<div class="form2">' + fld('bk_bank', T('field.bank', 'Bank'), b.bankName, '', 'bank_name') + fld('bk_branch', T('field.branch', 'Branch'), b.branch, '', 'branch_name') + '</div>' +
     '<div class="form2">' + fld('bk_acc', T('field.account_no', 'Account number') + (b.last4 ? ' (****' + b.last4 + ')' : ''), '', ' inputmode="numeric" autocomplete="off"', 'account_no') + fld('bk_acc2', T('field.account_again', 'Account number again'), '', ' inputmode="numeric" autocomplete="off"', 'account_no_confirm') + '</div>' +
-    '<div class="form2">' + fld('bk_ifsc', 'IFSC', b.ifsc, ' autocapitalize="characters"', 'ifsc') + fld('bk_upi', 'UPI', b.upi, '', 'upi_id') + '</div>' +
+    '<div class="form2">' + fld('bk_ifsc', T('field.ifsc', 'IFSC'), b.ifsc, ' autocapitalize="characters"', 'ifsc') + fld('bk_upi', T('opt.upi', 'UPI'), b.upi, '', 'upi_id') + '</div>' +
     chk('bk_def', acT('on_bills', 'Printed on bills'), b.defaultReceipt) + '</div>' +
     '<div id="bk_limbox"' + (['overdraft', 'cash_credit'].indexOf(b.kind) < 0 ? ' hidden' : '') + '>' + fld('bk_lim', acT('limit_q', 'Sanctioned limit (₹)'), b.limit || '', ' inputmode="decimal"', 'limit_amount') + '</div>' +
     '<button class="btn" onclick="bankSave()">' + ms('save') + esc(I('save').caption) + '</button>' +
@@ -13860,7 +13862,7 @@ PAGES.posReceipt = function () {
     (x.pay.got > paid ? row(esc(psT('given', 'Cash given')), f2(x.pay.got)) + row(esc(psT('change', 'Give back')), f2(x.pay.got - paid)) : '') +
     (x.pay.credit ? row('<b>' + esc(psT('on_credit_short', 'On credit')) + '</b>', '<b>' + f2(x.pay.credit) + '</b>') : '') +   /* Drop 19.9 */
     '<div class="ctr rule">' + esc(psT('thanks', 'Thank you. Please come again.')) + '</div>';
-  $('#app').innerHTML = bar(b.no, 'receipt', true) + '<main><div class="row noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button><button class="btn ghost grow" onclick="openBill(\'' + b.id + '\')">' + ms('description') + esc(psT('print', 'Print the bill')) + '</button></div>' +
+  $('#app').innerHTML = bar(b.no, 'receipt', true) + '<main><div class="row wrap noprint"><button class="btn grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button><button class="btn ghost grow" onclick="openBill(\'' + b.id + '\')">' + ms('description') + esc(psT('print', 'Print the bill')) + '</button></div>' +
     '<div class="thermal" style="width:' + (w - 8) + 'mm">' + body + '</div><style media="print">@page{size:' + w + 'mm auto;margin:2mm 4mm}</style></main>';
 };
 function submitPosOpen() { call('pos.open', { float: v('ps_float') }, function () { PAGES.pos(); }); }

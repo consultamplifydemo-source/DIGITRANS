@@ -113,7 +113,7 @@ function apiTicketNote_(p, user) {
 /** ticket.move {id, version, to: in_progress | waiting_customer | resolved | closed | cancelled | open, note}. */
 function apiTicketMove_(p, user) {
   var t = dtTicketOf_(p.id, user), open = TICKET_OPEN_.indexOf(t.status) >= 0, note = String(p.note || '').trim(), to = p.to, now = dtAttNow_(), ok = open ? ['in_progress', 'waiting_customer', 'resolved', 'cancelled'].indexOf(to) >= 0 && to !== t.status : (t.status === 'resolved' && (to === 'closed' || to === 'open')) || (t.status === 'closed' && to === 'open');
-  if (!ok) throw new DtError('invalid', 'This ticket is ' + t.status.replace('_', ' ')); if (!note && to !== 'in_progress' && to !== 'closed') throw new DtError('invalid', 'invalid', [{ field: 'note', message: to === 'resolved' ? 'Say how it was solved' : 'Say why' }]);
+  if (!ok) throw new DtError('invalid', 'This ticket is ' + dtWordOf_(t.status)); if (!note && to !== 'in_progress' && to !== 'closed') throw new DtError('invalid', 'invalid', [{ field: 'note', message: to === 'resolved' ? 'Say how it was solved' : 'Say why' }]);
   Tx.run('ticket_move', user, function (tx) {
     var ch = { status: to === 'open' ? 'in_progress' : to };
     if (t.status === 'waiting_customer' && t.waiting_since) { ch.waited_minutes = Math.round(dtNum_(t.waited_minutes) + dtSlaBetween_(dtSlaClock_(user), t.waiting_since, now)); ch.waiting_since = ''; ch.solve_by = dtTicketDue_(user, Object.assign({}, t, { waited_minutes: ch.waited_minutes })).solve; }
@@ -187,7 +187,7 @@ function apiJobCard_(p, user) {
 /** job.save {id, version, partyId, thing, serial, kind, place, address, visitOn, visitTime, promised, technicianId, fault, cameWith, warranty, warrantyNote, ticketId}. */
 function apiJobCardSave_(p, user) {
   var j = p.id ? dtJobOf_(p.id, user) : null, errs = [], pt = Store.get('mdm.party', p.partyId), sn = dtLotNo_(p.serial), lot = sn ? dtSerialAny_(user, sn) : null, it = lot ? Store.get('mdm.item', lot.item_id) : null, w = lot ? dtWarranty_(lot, it, dtSerialSale_(lot)) : null;
-  if (j ? !user.can('ops.service_job.edit') : !user.can('ops.service_job.create')) throw new DtError('no_access', 'msg.no_access'); if (j && (JOB_OPEN_.indexOf(j.status) < 0 || j.sales_order_id)) throw new DtError('invalid', 'This job is ' + j.status.replace('_', ' '));
+  if (j ? !user.can('ops.service_job.edit') : !user.can('ops.service_job.create')) throw new DtError('no_access', 'msg.no_access'); if (j && (JOB_OPEN_.indexOf(j.status) < 0 || j.sales_order_id)) throw new DtError('invalid', 'This job is ' + dtWordOf_(j.status));
   if (!pt || pt.company_id !== user.companyId || !dtCustomerByParty_(pt.id)) errs.push({ field: 'partyId', message: 'Pick a customer' });
   if (!String(p.thing || '').trim() && !lot) errs.push({ field: 'thing', message: 'msg.required' }); if (JOB_KINDS_.indexOf(p.kind) < 0) errs.push({ field: 'kind', message: 'msg.required' }); if (['workshop', 'on_site'].indexOf(p.place) < 0) errs.push({ field: 'place', message: 'msg.required' });
   if (!String(p.fault || '').trim()) errs.push({ field: 'fault', message: 'msg.required' }); if (JOB_WARRANTY_.indexOf(p.warranty) < 0) errs.push({ field: 'warranty', message: 'msg.required' });
@@ -206,7 +206,7 @@ function apiJobCardSave_(p, user) {
 }
 /** job.work {id, version, finding, workDone, estimate, parts: [{item_id, qty, rate, free}]}. Under our warranty parts are free by default; a charged line has a rate. */
 function apiJobWork_(p, user) {
-  var j = dtJobOf_(p.id, user), errs = [], parts = (p.parts || []).filter(function (x) { return x.item_id; }); if (['received', 'diagnosed', 'awaiting_ok', 'in_work'].indexOf(j.status) < 0) throw new DtError('invalid', 'This job is ' + j.status.replace('_', ' '));
+  var j = dtJobOf_(p.id, user), errs = [], parts = (p.parts || []).filter(function (x) { return x.item_id; }); if (['received', 'diagnosed', 'awaiting_ok', 'in_work'].indexOf(j.status) < 0) throw new DtError('invalid', 'This job is ' + dtWordOf_(j.status));
   parts.forEach(function (x, i) { var it = Store.get('mdm.item', x.item_id); if (!it || it.company_id !== user.companyId || it.status !== 'active') { errs.push({ field: 'p' + i, message: 'Pick an item' }); return; } if (!(dtPrNo_(x.qty) > 0) || !dtWholeOk_(it.base_uom, dtPrNo_(x.qty))) errs.push({ field: 'p' + i, message: it.name + ': enter a quantity above 0' }); if (!x.free && !(dtPrNo_(x.rate) > 0)) errs.push({ field: 'p' + i, message: it.name + ': enter a price, or tick Free' }); if (!x.free && !dtBool_(it.is_sold)) errs.push({ field: 'p' + i, message: it.name + ' is not for sale' }); if (x.free && j.warranty === 'no_warranty' && !String(p.freeWhy || '').trim()) errs.push({ field: 'freeWhy', message: 'Say why it is free' }); });
   if (p.estimate !== undefined && p.estimate !== null && p.estimate !== '' && !(dtPrNo_(p.estimate) >= 0)) errs.push({ field: 'estimate', message: 'Enter an amount' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
@@ -221,7 +221,7 @@ function apiJobWork_(p, user) {
 function apiJobMove_(p, user) {
   var j = dtJobOf_(p.id, user), to = p.to, errs = [], live = ['received', 'diagnosed', 'awaiting_ok', 'in_work'].indexOf(j.status) >= 0, parts = dtJobParts_(j.id), charged = parts.filter(function (x) { return !dtBool_(x.free); });
   var ok = to === 'awaiting_ok' ? ['received', 'diagnosed'].indexOf(j.status) >= 0 : to === 'in_work' ? live && j.status !== 'in_work' : to === 'done' ? live : to === 'handed_over' ? j.status === 'done' : to === 'cancelled' ? live : false;
-  if (!ok) throw new DtError('invalid', 'This job is ' + j.status.replace('_', ' '));
+  if (!ok) throw new DtError('invalid', 'This job is ' + dtWordOf_(j.status));
   if (to === 'awaiting_ok' && !(dtNum_(j.estimate) > 0)) errs.push({ field: 'estimate', message: 'Enter the estimate first' });
   if (to === 'in_work' && j.status === 'awaiting_ok' && !String(p.okBy || '').trim()) errs.push({ field: 'okBy', message: 'Who agreed to the estimate?' });
   if (to === 'done' && !j.work_done) errs.push({ field: 'workDone', message: 'Enter what was done first' });

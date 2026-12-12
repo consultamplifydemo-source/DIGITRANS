@@ -172,7 +172,7 @@ function apiIcBills_(p, user) {
  */
 function apiIcPost_(p, user) {
   var b = Store.get('purchase.ic_bill', p.id); if (!b) throw new DtError('not_found', 'Not found');
-  if (b.status !== 'waiting') throw new DtError('invalid', 'This bill is ' + b.status);
+  if (b.status !== 'waiting') throw new DtError('invalid', 'This bill is ' + dtWordOf_(b.status));
   if (p.version !== undefined && p.version !== null && p.version !== '' && Number(p.version) !== Number(b.version)) throw new DtError('changed', 'msg.record_changed');
   if (!b.vendor_party_id) throw new DtError('invalid', dtIcNotLinked_(dtCoName_(dtIcCo_(b.from_company_id))));
   var poId = p.poId || b.purchase_order_id;
@@ -205,7 +205,7 @@ function dtIcMarkPosted_(tx, user, billId) {
 /** ic.decline: turned down with a reason; the company that billed is told (it corrects it with a credit note). */
 function apiIcDecline_(p, user) {
   var b = Store.get('purchase.ic_bill', p.id); if (!b) throw new DtError('not_found', 'Not found');
-  if (b.status !== 'waiting') throw new DtError('invalid', 'This bill is ' + b.status);
+  if (b.status !== 'waiting') throw new DtError('invalid', 'This bill is ' + dtWordOf_(b.status));
   var why = String(p.reason || '').trim();
   if (!why) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why, so they can correct it' }]);
   Tx.run('ic_decline', user, function (tx) {

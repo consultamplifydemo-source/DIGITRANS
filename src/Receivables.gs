@@ -89,7 +89,7 @@ function apiReceiptVoucher_(p, user) {
 /** A cheque came back unpaid. */
 function apiReceiptBounce_(p, user) {
   var rc = Store.get('fin.receipt', p.id); if (!rc) throw new DtError('not_found', 'Not found');
-  if (rc.status !== 'posted') throw new DtError('invalid', 'This receipt is ' + rc.status);
+  if (rc.status !== 'posted') throw new DtError('invalid', 'This receipt is ' + dtWordOf_(rc.status));
   var icBack = typeof dtIcReceiptCanReturn_ === 'function' ? dtIcReceiptCanReturn_(rc) : null, icRc = !!rc.ic_note_id;   // Drop 19.69
   if (rc.mode !== 'cheque' && !icBack) throw new DtError('invalid', 'Only a cheque can come back unpaid');
   var errs = [];

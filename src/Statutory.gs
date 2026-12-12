@@ -208,7 +208,7 @@ function apiStatBonusCalc_(p, user) {
   if (!(y > 2000)) throw new DtError('invalid', 'invalid', [{ field: 'year', message: 'Pick the year' }]);
   if (!(pct >= 8.33 && pct <= 20)) throw new DtError('invalid', 'invalid', [{ field: 'pct', message: 'Between 8.33 and 20' }]);
   var run = Store.find('hr.payroll_run', function (r) { return r.run_kind === 'bonus' && dtNum_(r.bonus_year) === y && r.status !== 'cancelled'; })[0];
-  if (run && run.status !== 'calculated') throw new DtError('invalid', 'The bonus of ' + y + '-' + String(y + 1).slice(2) + ' is ' + run.status);
+  if (run && run.status !== 'calculated') throw new DtError('invalid', 'The bonus of ' + y + '-' + String(y + 1).slice(2) + ' is ' + dtWordOf_(run.status));
   var rows = dtStatBonusRows_(user, y).filter(function (r) { return !r.skip; });
   if (!rows.length) throw new DtError('invalid', 'Nobody is due a bonus for ' + y + '-' + String(y + 1).slice(2));
   var period = today.slice(0, 7), checks = [], tot = 0, saved;

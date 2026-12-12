@@ -78,7 +78,7 @@ function apiAptBook_(p, user) {
 function apiAptMove_(p, user) {
   dtAptOn_(user); var a = Store.get('ops.appointment', p.id); if (!a || a.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
   var from = { arrived: ['booked'], done: ['booked', 'arrived'], no_show: ['booked'], cancelled: ['booked'] }[p.to]; if (!from) throw new DtError('invalid', 'Pick what to do');
-  if (from.indexOf(a.status) < 0) throw new DtError('invalid', 'This appointment is ' + a.status.replace('_', ' '));
+  if (from.indexOf(a.status) < 0) throw new DtError('invalid', 'This appointment is ' + dtWordOf_(a.status));
   if (['arrived', 'done'].indexOf(p.to) >= 0 && dtDay_(a.appt_on) > dtDay_()) throw new DtError('invalid', 'This appointment is on ' + dtYmd_(a.appt_on));
   var ch = { status: p.to }, o = null;
   if (['no_show', 'cancelled'].indexOf(p.to) >= 0) { if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]); ch.cancel_reason = String(p.reason).trim(); }

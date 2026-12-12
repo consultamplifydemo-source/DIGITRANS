@@ -43,7 +43,7 @@ function apiPaymentsMade_(p, user) {
 /** payments.return {id, version, reason, returned_on, bank_charges}: our payment came back unpaid. */
 function apiPaymentReturn_(p, user) {
   var pay = Store.get('fin.payment', p.id); if (!pay) throw new DtError('not_found', 'Not found');
-  if (pay.status !== 'posted') throw new DtError('invalid', 'This payment is ' + pay.status);
+  if (pay.status !== 'posted') throw new DtError('invalid', 'This payment is ' + dtWordOf_(pay.status));
   if (pay.mode === 'cash') throw new DtError('invalid', 'Cash paid cannot come back from the bank');
   if (dtVmIsFx_(pay)) throw new DtError('invalid', 'A payment in another currency is handled under Foreign currency');
   var errs = [], on = dtDay_(p.returned_on || new Date()), charges = Ledger.r2(p.bank_charges || 0);
@@ -79,7 +79,7 @@ function apiPaymentReturn_(p, user) {
 /** payments.refund {paymentId, amount, mode, bank_account_id, instrument_no, reason, date}: the vendor paid back an advance of ours. */
 function apiVendorRefundCreate_(p, user, ic) {
   var pay = Store.get('fin.payment', p.paymentId); if (!pay) throw new DtError('not_found', 'Not found');
-  if (pay.status !== 'posted') throw new DtError('invalid', 'This payment is ' + pay.status);
+  if (pay.status !== 'posted') throw new DtError('invalid', 'This payment is ' + dtWordOf_(pay.status));
   var debit = dtVmDebit_(pay), left = debit ? Ledger.r2(-dtNum_(debit.balance)) : 0, amt = Ledger.r2(p.amount), errs = [], date = dtDay_(p.date || new Date());
   if (dtVmIsFx_(pay) || (debit && dtIsFx_(debit))) throw new DtError('invalid', 'A payment in another currency is handled under Foreign currency');
   if (!(amt > 0)) errs.push({ field: 'amount', message: 'Enter the amount paid back' });

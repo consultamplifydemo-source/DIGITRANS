@@ -85,7 +85,7 @@ var Ledger = {
   checkOpen: function (user, date, module, closing) {
     var fy = Ledger.year(user, date);
     if (closing) return fy;   // Drop 10.8: the closing entry of a locked year, and its reversal
-    if (fy.status !== 'open') throw new DtError('period', 'The year ' + fy.name + ' is ' + fy.status);
+    if (fy.status !== 'open') throw new DtError('period', 'The year ' + fy.name + ' is ' + dtWordOf_(fy.status));
     var d = new Date(date), m = d.getMonth() + 1, area = typeof PE_AREA_ !== 'undefined' ? PE_AREA_[module] || '-' : '-';
     var locked = Store.find('fin.period_lock', function (l) {
       return l.company_id === user.companyId && l.fiscal_year_id === fy.id && Number(l.period) === m && (l.module === 'all' || l.module === module || l.module === area);
