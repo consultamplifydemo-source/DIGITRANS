@@ -153,6 +153,8 @@ function dtRequestLookups_(user) {
   };
 }
 
+/** 12 Dec 2026: the request behind an RFQ being opened (rfq.get), which anyone who may see RFQs may read through it; set only on the server. */
+var DT_REQ_VIA_RFQ_ = null;
 function apiRequestGet_(p, user) {
   var out = dtRequestLookups_(user);
   out.canIssue = user.can('purchase.purchase_request.issue'); out.canBuy = user.can('purchase.purchase_order.create'); out.canQuote = user.can('purchase.supplier_quote.create');
@@ -162,7 +164,7 @@ function apiRequestGet_(p, user) {
   out.minQuotes = dtPSetting_(user, 'purchase.min_quotes', 3); out.quotesAbove = dtPSetting_(user, 'purchase.quotes_above', 50000);
   if (!p.id) return out;
   var r = Store.get('purchase.purchase_request', p.id); if (!r) throw new DtError('not_found', 'Not found');
-  if (!dtSeesAllRequests_(user) && r.requested_by !== user.id && r.created_by !== user.id) throw new DtError('no_access', 'msg.no_access');
+  if (!dtSeesAllRequests_(user) && r.requested_by !== user.id && r.created_by !== user.id && DT_REQ_VIA_RFQ_ !== r.id) throw new DtError('no_access', 'msg.no_access');
   var items = dtItemsById_(), names = dtNames_(), avail = {}; out.items.forEach(function (i) { avail[i.id] = i.available; });
   var lines = dtReqLines_(r.id);
   var quotes = Store.find('purchase.supplier_quote', function (q) { return q.purchase_request_id === r.id && q.status !== 'withdrawn'; });
