@@ -11,6 +11,8 @@ const { check, signInAs, addUser, party, done, approvePending } = require('./lib
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field ? e.field + ': ' : '') + e.message).join(' | ');
 const r2 = n => Math.round(n * 100) / 100;
+const B36 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const gstin = (st, pan) => { const g = st + pan + '1Z'; let s = 0; for (let i = 0; i < 14; i++) { const p = B36.indexOf(g.charAt(i)) * (i % 2 ? 2 : 1); s += Math.floor(p / 36) + p % 36; } return g + B36.charAt((36 - s % 36) % 36); };
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const co = () => Store.all('mdm.company')[0];
 const sys = Auth.context(Store.find('mdm.user', u => u.login === 'digitrans.admin')[0], co(), '');
@@ -329,5 +331,133 @@ check('set against the sugar bill: ₹75,184.54 owed, the note used up', Number(
 const pvL = led('ledger.price_variance'), dnJl = linesOf(jeOf('purchase.debit_note', dnId)[0]);
 check('the ₹40.54 difference to price differences', r2(dnJl.filter(l => l.ledger_id === pvL).reduce((s, l) => s + Number(l.debit) - Number(l.credit), 0)) === 40.54);
 
-// ---- PART6
+// ================= 10. MSME: the sugar bill must be paid by day 15. Were it still unpaid on day 45 (30 days late), interest at three times
+// the bank rate (3 × 6.5 % = 19.5 % a year, compounded monthly, a month 30 days) on ₹75,184.54 = ₹75,184.54 × 19.5/1200 = ₹1,221.75
+const ms = ok(api('msme.report', { asOn: day(45) }, acct), 'msme');
+const msRow = ms.rows.find(x => /KST-501 /.test(x.billNo));
+check('MSME rate 19.5 %; the sugar bill 30 days late on day 45 would carry ₹1,221.75 interest', ms.rate === 19.5 && msRow && msRow.daysLate === 30 && msRow.unpaid === 75184.54 && msRow.interest === 1221.75, [ms.rate, msRow]);
+check('today it is listed to pay by day 15', ok(api('msme.report', {}, acct), 'msme2').yearEnd.payBy.some(x => /KST-501 /.test(x.billNo) && x.payBy === day(15)));
+
+// ================= 11. payments
+// 11a. the grower: ₹10,000 in cash, then ₹1 more in cash the same day is above the ₹10,000 limit (s.40A(3)); the other ₹65,000 by bank
+const cashAcc = Store.find('mdm.bank_account', b => b.account_kind === 'cash')[0];
+ok(api('payments.create', { partyId: vFarm.id, amount: 10000, mode: 'cash', payment_date: today, bank_account_id: cashAcc.id }, acct), 'cash');
+r = api('payments.create', { partyId: vFarm.id, amount: 1, mode: 'cash', payment_date: today, bank_account_id: cashAcc.id }, acct);
+check('cash above ₹10,000 to one party in a day is refused (s.40A(3))', !r.ok && /40A/.test(err(r)), err(r));
+ok(pay(vFarm.id, 65000), 'farm bank');
+check('the grower is paid in full', Number(caOi.balance) === 75000 && Number(Store.get('fin.open_item', caOi.id).balance) === 0);
+// 11b. Kochi Safety Store by cheque ₹3,627; the cheque comes back (₹150 bank charges); the bill is open again; paid again by NEFT
+const chq = ok(api('payments.create', { partyId: vSafety.id, amount: 3627, mode: 'cheque', instrument_no: '000451', payment_date: today, bank_account_id: bank.id }, acct), 'cheque');
+const sfOi = () => Store.find('fin.open_item', o => o.party_id === vSafety.id && o.kind === 'bill')[0];
+check('the cheque settles the ₹3,627 bill', Number(sfOi().balance) === 0);
+ok(api('payments.return', { id: chq.id, reason: 'Drawer\'s signature differs', bank_charges: 150, bank_account_id: bank.id }, acct), 'return');
+check('cheque returned: the payment marked returned, the bill open again for ₹3,627', Store.get('fin.payment', chq.id).status === 'returned' && Number(sfOi().balance) === 3627, [Store.get('fin.payment', chq.id).status, sfOi().balance]);
+ok(pay(vSafety.id, 3627, { billIds: [sfOi().id] }), 'safety again');
+check('paid again by NEFT: nothing owed to Kochi Safety Store', Number(sfOi().balance) === 0);
+// 11c. the payment queue: Accounts confirms payments made in the bank with their reference
+setS('purchase.payment_mode', 'queue');
+const q = ok(api('payments.queue', {}, acct), 'queue');
+const qRow = no => q.rows.find(x => x.bill.indexOf(no) === 0);
+check('the queue lists the boiler bill (₹69,600 after TDS), the film, the steel, the sugar (₹75,184.54) and the cartons (₹41,536)', q.mode === 'queue' && qRow('TE-88').balance === 69600 && qRow('TF-1001').balance === 41477 && qRow('KSM-B-12').balance === 67600 && qRow('KST-501 ').balance === 75184.54 && qRow('CC-2201').balance === 41536, q.rows.map(x => [x.bill, x.balance]));
+r = api('payments.confirm', { id: qRow('TE-88').id }, acct);
+check('confirming needs the bank reference', !r.ok && /reference/i.test(err(r)), err(r));
+['TE-88', 'TF-1001', 'KSM-B-12', 'KST-501 '].forEach(no => ok(api('payments.confirm', { id: qRow(no).id, reference: 'UTR-Q-' + no.trim(), mode: 'neft_rtgs', bank_account_id: bank.id }, acct), 'confirm ' + no));
+check('the four bills are paid; the cartons (₹41,536) and the two freight bills still owed', Number(boOi.balance) === 69600 && Number(Store.get('fin.open_item', boOi.id).balance) === 0 && Number(suOi().balance) === 0 && Number(Store.find('fin.open_item', o => o.party_id === vTN.id && o.kind === 'bill')[0].balance) === 41536);
+check('paid within the deadline: no MSME interest on the sugar bill', !ok(api('msme.report', { asOn: day(45) }, acct), 'msme3').rows.some(x => /KST-501 /.test(x.billNo)));
+
+// ================= 12. quick purchases: a spot and an emergency, both by the driver, through to repaid
+const decideAs = (t, qid, decision) => { const it = ok(api('approvals.list', {}, t), 'al').find(x => x.order && x.order.id === qid); return ok(api('approvals.decide', { stepId: it.stepId, version: it.version, decision, comment: 'ok' }, t), 'decide'); };
+const qLines = qid => Store.find('purchase.quick_purchase_line', l => l.quick_purchase_id === qid && !l.deleted_at).sort((a, b) => a.line_no - b.line_no);
+const qRowOf = qid => Store.get('purchase.quick_purchase', qid);
+check('the driver\'s approvers are senior to him: the store manager is one', ok(api('quick.approvers', { buyerId: uid('appu6@demo.in') }, staff), 'appr').rows.some(x => x.id === uid('mohan6@demo.in')));
+// 12a. spot: two padlocks for the store gate, ₹350 each; bought at a shop with a GSTIN on a tax invoice: ₹700 + 18 % ₹126 = ₹826
+const sp = ok(api('quick.save', { kind: 'spot', approverId: uid('mohan6@demo.in'), purposeKind: 'safety', reason: 'Gate lock broken overnight', lines: [{ description: 'Padlock 50 mm', uom: 'NOS', qty: 2, estRate: 350 }] }, staff), 'spot');
+decideAs(smgr, sp.id, 'approve');
+ok(api('quick.bill', { id: sp.id, billNo: 'SH-221', billDate: today, shopName: 'Sree Hardware', shopPhone: '9847011111', shopGstin: gstin('32', 'ABCPS6111K'), taxInvoice: true, amount: 826, gstAmount: 126, paidBy: 'employee',
+  lines: qLines(sp.id).map(l => ({ id: l.id, rate: 350, gst_rate: 18 })) }, staff), 'spot bill');
+check('spot billed: ₹826 with ₹126 GST', qRowOf(sp.id).status === 'bought', qRowOf(sp.id).status);
+r = api('quick.store', { id: sp.id, lines: qLines(sp.id).map(l => ({ id: l.id, outcome: 'used' })) }, staff);
+check('the buyer may not make the store entry', !r.ok, err(r));
+ok(api('quick.store', { id: sp.id, lines: qLines(sp.id).map(l => ({ id: l.id, outcome: 'used' })) }, store), 'spot store');
+ok(api('quick.account', { id: sp.id }, acct), 'spot account');
+const spJe = jeOf('purchase.quick_purchase', sp.id)[0], spJl = linesOf(spJe), owed = led('ledger.employee_purchases');
+check('spot accounted: Dr expense ₹700 + input GST ₹126 / Cr owed to employees ₹826', r2(spJl.filter(l => l.ledger_id === owed).reduce((s, l) => s + Number(l.credit), 0)) === 826
+  && r2(Store.find('fin.journal_tax_line', t => spJl.some(l => l.id === t.journal_line_id)).reduce((s, t) => s + Number(t.tax_amount), 0)) === 126, spJl.map(l => [l.ledger_id === owed, l.debit, l.credit]));
+// 12b. emergency: a tyre puncture on the delivery van at night, ₹600 at a roadside shop without a GSTIN; the store manager confirms after
+const em = ok(api('quick.save', { kind: 'emergency', approverId: uid('mohan6@demo.in'), purposeKind: 'repair', assetNote: 'Delivery van KL07 VN 22', reason: 'Puncture at night on the highway', lines: [{ description: 'Tyre puncture repair', uom: 'NOS', qty: 1, estRate: 600 }] }, staff), 'emergency');
+decideAs(smgr, em.id, 'approve');
+ok(api('quick.bill', { id: em.id, billNo: 'RS-9', billDate: today, shopName: 'Highway Tyres', shopPhone: '9847022222', amount: 600, gstAmount: 0, paidBy: 'employee', lines: qLines(em.id).map(l => ({ id: l.id, rate: 600 })) }, staff), 'em bill');
+ok(api('quick.store', { id: em.id, lines: qLines(em.id).map(l => ({ id: l.id, outcome: 'used' })) }, store), 'em store');
+ok(api('quick.account', { id: em.id }, acct), 'em account');
+// repaid together by bank: ₹826 + ₹600 = ₹1,426 (Dr owed to employees / Cr bank)
+ok(api('quick.repay', { ids: [sp.id, em.id], way: 'bank', bankAccountId: bank.id, ref: 'NEFT-QP-1' }, acct), 'repay');
+check('repaid: the spot is closed; the emergency waits for its review', qRowOf(sp.id).status === 'closed' && qRowOf(em.id).repay_way === 'bank' && qRowOf(em.id).status !== 'closed', [qRowOf(sp.id).status, qRowOf(em.id).status]);
+check('nothing is left owed to the driver (2478 nets to nil)', r2(Store.find('fin.journal_line', l => l.ledger_id === owed).reduce((s, l) => s + Number(l.credit) - Number(l.debit), 0)) === 0);
+r = api('quick.review', { id: em.id, note: 'x' }, staff);
+check('the buyer may not review his own emergency', !r.ok, err(r));
+const reviewer = [owner, sup, smgr].find(t => api('quick.review', { id: em.id, note: 'Puncture on the highway at night; the bill is in order' }, t).ok);
+check('reviewed by someone other than the buyer: the emergency is closed', !!reviewer && qRowOf(em.id).status === 'closed', qRowOf(em.id).status);
+
+// 12c. an emergency the store manager turns down after it was bought: a rain cover ₹1,000 + 18 % ₹180 = ₹1,180 at a shop with a GSTIN.
+// Accounts records it (input GST ₹180), then decides not to repay it: the journal is reversed, the ₹180 taken back
+const em2 = ok(api('quick.save', { kind: 'emergency', approverId: uid('thomas6@demo.in'), purposeKind: 'other', reason: 'Rain cover for the loading bay', lines: [{ description: 'Rain cover 12 x 20', uom: 'NOS', qty: 1, estRate: 1000 }] }, prod), 'emergency 2');
+decideAs(owner, em2.id, 'reject');
+ok(api('quick.bill', { id: em2.id, billNo: 'KT-31', billDate: today, shopName: 'Kochi Tarpaulins', shopPhone: '9847033333', shopGstin: gstin('32', 'ABCPK6222K'), taxInvoice: true, amount: 1180, gstAmount: 180, paidBy: 'employee', lines: qLines(em2.id).map(l => ({ id: l.id, rate: 1000, gst_rate: 18 })) }, prod), 'em2 bill');
+ok(api('quick.store', { id: em2.id, lines: qLines(em2.id).map(l => ({ id: l.id, outcome: 'used' })) }, store), 'em2 store');
+ok(api('quick.account', { id: em2.id }, acct), 'em2 account');
+const igOf = () => ok(api('registers.run', { id: 'input_gst', from: day(-30) }, acct), 'ig').rows.filter(x => /KT-31/.test(x.doc)).map(x => r2(x.cgst + x.sgst));
+check('the rain cover\'s ₹180 is in the input GST list once accounted', JSON.stringify(igOf()) === '[180]', igOf());
+ok(api('quick.repay', { ids: [em2.id], way: 'none', reason: 'Turned down: the store had a spare cover' }, accMgr), 'no repay');
+check('not repaid: the list shows ₹180 and the ₹180 taken back', JSON.stringify(igOf().sort((a, b) => a - b)) === '[-180,180]', igOf());
+check('reviewed by someone other than the buyer: closed', !![smgr, sup, owner].find(t => api('quick.review', { id: em2.id, note: 'Turned down; not repaid' }, t).ok) && qRowOf(em2.id).status === 'closed', qRowOf(em2.id).status);
+
+// ================= 13. at the end of the month
+const live = t => Store.find(t, x => !x.deleted_at);
+// 13a. stock = the stock ledger, item by item, place by place (quantity and value)
+const sb2 = {}, sl2 = {};
+live('purchase.stock_balance').forEach(b => { const k = b.item_id + '|' + b.location_id; sb2[k] = sb2[k] || { q: 0, v: 0 }; sb2[k].q += Number(b.on_hand); sb2[k].v += Number(b.value); });
+live('purchase.stock_ledger').forEach(l => { const k = l.item_id + '|' + l.location_id; sl2[k] = sl2[k] || { q: 0, v: 0 }; sl2[k].q += Number(l.qty_in || 0) - Number(l.qty_out || 0); sl2[k].v += Number(l.value || 0); });
+const stockOff = Object.keys(Object.assign({}, sb2, sl2)).filter(k => { const a = sb2[k] || { q: 0, v: 0 }, b = sl2[k] || { q: 0, v: 0 }; return Math.abs(a.q - b.q) > 1e-6 || Math.abs(a.v - b.v) > 0.01; });
+check('stock = stock ledger for every item and place (quantity and value)', stockOff.length === 0, stockOff.map(k => [k, sb2[k], sl2[k]]));
+// by hand: film 190 kg ₹35,150; gloves 10 ₹420; spray 6 ₹2,700; sugar 1,800 kg ₹73,063.46; steel 1,000 kg ₹72,000; cartons ₹44,000; cashew ₹75,000
+check('stock by hand: film ₹35,150, gloves ₹420, spray ₹2,700, sugar ₹73,063.46, steel ₹72,000, cartons ₹44,000, cashew ₹75,000',
+  value(film.id) === 35150 && value(gloves.id) === 420 && value(spray.id) === 2700 && value(sugar.id) === 73063.46 && value(sheet.id) === 72000 && value(cartons.id) === 44000 && value(cashew.id) === 75000,
+  [value(film.id), value(gloves.id), value(spray.id), value(sugar.id), value(sheet.id), value(cartons.id), value(cashew.id)]);
+// 13b. the stock ledgers of the books = the value of the stock (₹3,02,333.46)
+const stockLeds = {}; live('mdm.item').forEach(it => { const l = dtStockLedger_(sys, it); if (l) stockLeds[l] = true; });
+const glStock = r2(live('fin.journal_line').filter(l => stockLeds[l.ledger_id]).reduce((s, l) => s + Number(l.debit) - Number(l.credit), 0));
+const allStock = r2(live('purchase.stock_balance').reduce((s, b) => s + Number(b.value), 0));
+check('the books\' stock = the stock\'s value: ₹3,02,333.46', allStock === 302333.46 && glStock === allStock, [allStock, glStock]);
+// 13c. each vendor's ledger = its open items
+const payLeds = {}; live('mdm.ledger').filter(l => /payable_control|vendor_advance/.test(l.ledger_type)).forEach(l => { payLeds[l.id] = true; }); live('mdm.vendor').forEach(v => { if (v.payable_ledger_id) payLeds[v.payable_ledger_id] = true; });
+const vendors = [vA, vB, vC, vTN, vSugar, vSteel, vBoiler, vFarm, vSafety, vRoad];
+const books = v => r2(live('fin.journal_line').filter(l => l.party_id === v.id && payLeds[l.ledger_id]).reduce((s, l) => s + Number(l.credit) - Number(l.debit), 0));
+const items = v => r2(live('fin.open_item').filter(o => o.party_id === v.id && o.side === 'payable').reduce((s, o) => s + Number(o.balance), 0));
+const offV = vendors.filter(v => Math.abs(books(v) - items(v)) > 0.005);
+check('every vendor\'s ledger = its open items', offV.length === 0, offV.map(v => [v.name, books(v), items(v)]));
+// by hand: owed to Coimbatore Cartons ₹41,536, Malabar Roadways ₹2,360, Kochi Sugar Traders the freight ₹1,770; the rest nil
+check('owed by hand: cartons ₹41,536, roadways ₹2,360, sugar traders ₹1,770, everyone else nil',
+  books(vTN) === 41536 && books(vRoad) === 2360 && books(vSugar) === 1770 && [vA, vB, vC, vSteel, vBoiler, vFarm, vSafety].every(v => books(v) === 0), vendors.map(v => [v.name, books(v)]));
+// 13d. every journal balances
+const jl = {}; live('fin.journal_line').forEach(l => { jl[l.journal_entry_id] = r2((jl[l.journal_entry_id] || 0) + Number(l.debit) - Number(l.credit)); });
+const unbal = live('fin.journal_entry').filter(j => Math.abs(jl[j.id] || 0) > 0.005 || !(j.id in jl));
+check('every journal balances (' + live('fin.journal_entry').length + ' journals)', unbal.length === 0, unbal.map(j => [j.narration, jl[j.id]]));
+// 13e. the input GST list (10.30) = the input GST of the bills, notes, charges and quick purchases, worked by hand:
+//   film 6,327 + safety 507 + sugar 3,679.66 + sugar freight 270 + cartons 7,920 + boiler 10,800 + cashew (reverse charge) 3,750
+//   + steel 12,600 + roadways 360 − debit note 99.46 + spot padlocks 126 = ₹46,240.20
+const ig = ok(api('registers.run', { id: 'input_gst', from: day(-30) }, acct), 'reg input');
+const igSum = r2(ig.rows.reduce((s, x) => s + x.igst + x.cgst + x.sgst + x.cess, 0));
+const taxIn = r2(live('fin.journal_tax_line').filter(t => t.direction === 'input').reduce((s, t) => s + Number(t.tax_amount) * (Store.get('fin.journal_line', t.journal_line_id).credit > 0 ? -1 : 1), 0));
+check('the input GST list adds up to ₹46,240.20, the input GST in the books', igSum === 46240.2 && taxIn === 46240.2, [igSum, taxIn, ig.rows.map(x => [x.doc, r2(x.igst + x.cgst + x.sgst)])]);
+check('the input GST list: the reverse-charge ₹3,750 apart, IGST ₹7,920 on the cartons', r2(ig.rows.reduce((s, x) => s + x.eligibleRcm, 0)) === 3750 && ig.rows.find(x => /CC-2201/.test(x.doc)).igst === 7920);
+const igLeds = ['ledger.cgst_input', 'ledger.sgst_input', 'ledger.igst_input'].map(led);
+check('the input GST ledgers hold ₹46,240.20', r2(live('fin.journal_line').filter(l => igLeds.indexOf(l.ledger_id) >= 0).reduce((s, l) => s + Number(l.debit) - Number(l.credit), 0)) === 46240.2);
+// 13f. the TDS register = the bills: one line, Thermal Engineers, 393(1) 6(iii), ₹60,000 at 2 % = ₹1,200; TDS payable holds ₹1,200
+const td = ok(api('registers.run', { id: 'tds', from: day(-30) }, acct), 'reg tds');
+check('TDS register: Thermal Engineers ₹1,200 on ₹60,000 at 2 %', td.rows.length === 1 && td.rows[0].vendor === 'Thermal Engineers' && td.rows[0].amount === 1200 && td.rows[0].base === 60000 && td.rows[0].rate === 2, td.rows);
+check('TDS payable ledger ₹1,200', r2(live('fin.journal_line').filter(l => l.ledger_id === led('ledger.tds_payable')).reduce((s, l) => s + Number(l.credit) - Number(l.debit), 0)) === 1200);
+// 13g. the edit-log chain and the integrity check
+check('the edit-log chain is whole', dtAuditChain_(true).valid === true);
+const ic = dtIntegrityCheck_(Jobs.sysUser(), true);
+check('the integrity check is clean', ic.issues === 0, ic);
 done();

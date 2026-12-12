@@ -420,7 +420,7 @@ var REGISTER_FN_ = {
   },
   /**
    * Purchase & Stores app (Task 7): 10.30 Input GST by bill. One row per posted supplier bill, debit note (as minus), freight and
-   * charges and freight paid on arrival that carries input GST, from the input tax lines of its journal (fin.journal_tax_line).
+   * charges, freight paid on arrival and quick purchase (pass 6) that carries input GST, from the input tax lines of its journal (fin.journal_tax_line).
    * ITC blocked: lines whose item category has its credit blocked (s.17(5)), or tax lines marked blocked or ineligible.
    * Matched with GSTR-2B: a GSTR-2B line linked to the journal; Not checked when GSTR-2B for the document's own month was never brought in.
    * Credit on reverse-charge documents (GSTR-3B 4(A)(3)) has its own column, apart from all other credit (4(A)(5)).
@@ -459,6 +459,13 @@ var REGISTER_FN_ = {
     var fps = Store.find('purchase.freight_payment', function (x) { return x.status === 'posted' && x.journal_entry_id; }), byFreight = {};
     fps.forEach(function (x) { if (x.landed_cost_id) byFreight[x.landed_cost_id] = true; add(x.paid_at, 'Freight paid on arrival, LR ' + x.lr_no + ' (' + x.freight_no + ')', x.transporter_party_id, x.transporter_name, '', x.journal_entry_id, x.amount, 1, 0, x.gst_mode === 'rcm'); });
     Store.find('purchase.landed_cost', function (x) { return x.status === 'posted' && x.journal_entry_id && !byFreight[x.id]; }).forEach(function (x) { add(x.vendor_bill_date, 'Freight and charges ' + x.vendor_bill_no + ' (' + x.lc_no + ')', x.charge_party_id, '', '', x.journal_entry_id, x.amount, 1, 0, false); });
+    // pass 6: spot and emergency purchases carry input GST when the shop's GSTIN and a tax invoice are given (quick.account); one not repaid
+    // takes it back in its reversing journal (dtQuickNoRepayLines_), shown as a minus. Before, they were left out, so the list fell short of the books.
+    Store.find('purchase.quick_purchase', function (q) { return !q.deleted_at && q.journal_entry_id; }).forEach(function (q) {
+      var tv = Ledger.r2(dtNum_(q.amount) - dtNum_(q.gst_amount)), doc = 'Quick purchase ' + (q.bill_no || '') + ' (' + q.qp_no + ')';
+      add(q.bill_date || q.accounted_at, doc, '', q.shop_name || '', q.shop_gstin || '', q.journal_entry_id, tv, 1, 0, false);
+      if (q.repay_way === 'none' && q.repay_journal_id) add(q.repaid_at || q.bill_date, doc + ': not repaid', '', q.shop_name || '', q.shop_gstin || '', q.repay_journal_id, tv, -1, 0, false);
+    });
     rows.sort(function (a, b) { return dtDay_(a.date) - dtDay_(b.date) || String(a.doc).localeCompare(String(b.doc)); });
     return { columns: [C_('date', 'Date', 'date'), C_('doc', 'Document'), C_('vendor', 'Vendor'), C_('gstin', 'Vendor GSTIN'), C_('pos', 'Place of supply'), C_('taxable', 'Taxable value', 'money'),
       C_('igst', 'IGST', 'money'), C_('cgst', 'CGST', 'money'), C_('sgst', 'SGST', 'money'), C_('cess', 'Cess', 'money'), C_('eligible', 'ITC eligible', 'money'), C_('eligibleRcm', 'ITC eligible, reverse charge', 'money'), C_('blocked', 'ITC blocked', 'money'), C_('matched', 'Matched with GSTR-2B', 'status')], rows: rows,
