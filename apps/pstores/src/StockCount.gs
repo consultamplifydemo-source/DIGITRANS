@@ -32,15 +32,17 @@ function dtLastCommitted_(itemId, loc, before) {
   }
   return null;
 }
+/** Pass 7: the main store counted at day end is the store and the places inside it that may be used (bins it put goods away into), as Stock.move gives from them. */
+function dtCountTree_(loc) { var t = {}; [loc].concat(Stock._inside(loc)).forEach(function (id) { t[id] = true; }); return t; }
 function dtDayMoves_(itemId, loc, date) {
-  var d = dtDay_(date).getTime(), rec = 0, iss = 0;
-  Store.find('purchase.stock_ledger', function (m) { return m.item_id === itemId && m.location_id === loc && dtDay_(m.movement_date).getTime() === d; }).forEach(function (m) {
+  var d = dtDay_(date).getTime(), rec = 0, iss = 0, tree = dtCountTree_(loc);
+  Store.find('purchase.stock_ledger', function (m) { return m.item_id === itemId && tree[m.location_id] && dtDay_(m.movement_date).getTime() === d; }).forEach(function (m) {
     if (m.source_table === 'purchase.stock_count') return;   // our own postings
     if (m.movement_type === 'receipt') rec += dtNum_(m.qty_in); else if (/^issue_/.test(m.movement_type)) iss += dtNum_(m.qty_out);
   });
   return { receipts: rec, issues: iss };
 }
-function dtOnHand_(itemId, loc) { return Store.find('purchase.stock_balance', function (b) { return b.item_id === itemId && b.location_id === loc; }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0); }
+function dtOnHand_(itemId, loc) { var tree = dtCountTree_(loc); return Store.find('purchase.stock_balance', function (b) { return b.item_id === itemId && tree[b.location_id]; }).reduce(function (s, b) { return s + dtNum_(b.on_hand); }, 0); }
 
 /** Today's sheet, or what the receiver needs to know when there is none yet. */
 function apiCountToday_(p, user) {
@@ -203,7 +205,7 @@ function dtCountCommit_(user, c, verifier) {
   return shortages;
 }
 function dtAvgCost_(itemId, loc) {
-  var b = Store.find('purchase.stock_balance', function (x) { return x.item_id === itemId && x.location_id === loc; });
+  var tree = dtCountTree_(loc), b = Store.find('purchase.stock_balance', function (x) { return x.item_id === itemId && tree[x.location_id]; });
   var q = b.reduce(function (s, x) { return s + dtNum_(x.on_hand); }, 0), v = b.reduce(function (s, x) { return s + dtNum_(x.value); }, 0);
   var it = Store.get('mdm.item', itemId) || {};
   return q > 0 ? v / q : dtNum_(it.last_purchase_rate) || dtNum_(it.standard_cost) || 0;
