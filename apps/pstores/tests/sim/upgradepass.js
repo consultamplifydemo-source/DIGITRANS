@@ -183,6 +183,10 @@ for (const set of SETS) {
   // ---- 2. this code pushed onto it, setupAll
   state.restore(G, file); state.fresh();
   check(set + ': the system is at pstores-1.0 before', G.props.DD_VERSION === 'pstores-1.0', G.props.DD_VERSION);
+  // the new code is pushed and in use before the owner runs setupAll: people sign in and work, the new captions fall back to English
+  { const t = dtToken(), me = api('me', {}, t), po = api('po.list', {}, t), tx = api('ui.texts', { lang: 'ml' });
+    check(set + ': before setupAll the new code already serves sign-in, Home, lists and the captions', me.ok && me.data.tiles.length > 10 && po.ok && tx.ok, [me.errors, po.errors, tx.errors]); }
+  state.fresh();
   const before = snapshot(), rowsBefore = Store.all('fin.journal_line').length + Store.all('purchase.stock_ledger').length;
   let log;
   const slow = set === 'drop52';

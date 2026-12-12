@@ -127,6 +127,11 @@ function setupAll() {
   // 7. Scheduled jobs.
   if (props.getProperty('COPY_KIND') !== 'records') dtEnsureTriggers_();   // Drop 12.2: a copy with the records does nothing by itself
 
+  // pass 10: setup writes straight to the sheets (captions and settings topped up, rows moved), so the copies of the tables the app
+  // keeps in the script cache are dropped: else a system used between a deployment and its setupAll goes on serving the tables as
+  // they were for up to six hours (new captions not shown in Hindi or Malayalam, settings missing)
+  if (typeof Store !== 'undefined' && Store.forget) ddt.forEach(function (t) { try { Store.forget(t.schema + '.' + t.table); } catch (e) {} });
+
   props.setProperty('SETUP_DONE_AT', new Date().toISOString());
   props.setProperty('DD_VERSION', typeof DT_DICTIONARY_VERSION !== 'undefined' ? DT_DICTIONARY_VERSION : 'dd-1.0');
   Logger.log('Setup finished in ' + Math.round((Date.now() - t0) / 1000) + ' s\n' + log.join('\n'));
