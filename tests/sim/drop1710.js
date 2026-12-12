@@ -82,6 +82,18 @@ g = ok(api('pe.leaveSave', { asOn: '2026-10-31' }, acc), 'save 3');
 ok(api('pe.leaveDrop', { id: g.draft.id, version: g.draft.version }, acc), 'drop');
 check('a draft can be dropped by who raised it', !ok(api('pe.leave', {}, acc), 'g').draft);
 
+// ================= the edit log: per-person figures only for those who see payroll (as on the screen)
+ok(api('jobroles.apply', { changes: [{ code: 'INT_AUDITOR', on: true }], reason: 'Internal audit starts' }, dt), 'jr');
+const aud = addUser(dt, 'Ira Internal Auditor', 'ira1710@demo.in', ['INT_AUDITOR']);
+const provRows = u => ok(api('editlog.list', {}, u), 'log').filter(x => x.table === 'fin.provision_run');
+const named = rows => rows.some(x => /Ravi/.test(String(x.after || '') + String(x.before || '')));
+check('the auditor sees the provision entries in the edit log but no person in them', provRows(aud).length > 0 && !named(provRows(aud)), provRows(aud).map(x => String(x.after).slice(0, 200)));
+check('…nor when searching for a name', !ok(api('editlog.list', { q: 'Ravi' }, aud), 'q').some(x => x.table === 'fin.provision_run'));
+const trail = ok(api('au.trail', { from: '2026-01-01', to: '2026-12-31', table: 'fin.provision_run' }, aud), 'trail').rows;
+check('…nor in the audit trail', trail.length > 0 && !named(trail), trail.map(x => String(x.after || x.before).slice(0, 200)));
+check('…the totals stay readable', provRows(aud).some(x => /24400|23467/.test(String(x.after))));
+check('Accounts, who see payroll, still see each person', named(provRows(acc)));
+
 // ================= year end
 const fy = Store.find('mdm.fiscal_year', y => y.company_id === cid).sort((a, b) => new Date(b.start_date) - new Date(a.start_date))[0];
 const checks = dtPeChecks_(Auth.user(acct), dtDay_(fy.start_date), dtDay_(fy.end_date), true);

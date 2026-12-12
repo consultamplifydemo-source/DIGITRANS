@@ -104,6 +104,7 @@ function dtQuoteSealedOut_(q) {
 var SEALED_LOG_KEYS_ = ['rate', 'discount_pct', 'fx_price', 'freight', 'taxable_value', 'landed_value', 'fx_rate', 'net_rate'];
 /** An edit-log row with the figures of a sealed quote replaced by ***; any other row as it is. */
 function dtLogMask_(user, a) {
+  if (a && a.schema_table === 'fin.provision_run' && !user.can('hr.payroll_run.view')) return dtProvLogMask_(a);   // per-person figures only for who sees payroll, as on the screen
   if (!a || !/^purchase\.supplier_quote(_line)?$/.test(a.schema_table)) return a;
   var q = a.schema_table === 'purchase.supplier_quote' ? Store.get('purchase.supplier_quote', a.record_id) : (function () { var l = Store.get('purchase.supplier_quote_line', a.record_id); return l ? Store.get('purchase.supplier_quote', l.supplier_quote_id) : null; })();
   if (!q || !dtQuoteSealed_(user, q)) return a;
@@ -112,6 +113,17 @@ function dtLogMask_(user, a) {
     var o; try { o = typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return '***'; }
     if (!o || typeof o !== 'object') return v;
     var c = {}; Object.keys(o).forEach(function (k) { c[k] = SEALED_LOG_KEYS_.indexOf(k) >= 0 ? '***' : o[k]; });
+    return typeof v === 'string' ? JSON.stringify(c) : c;
+  };
+  return Object.assign({}, a, { before: m(a.before), after: m(a.after) });
+}
+/** A staff-provision row of the edit log with its per-person list (names, wages, days, amounts) replaced by ***; the totals kept. */
+function dtProvLogMask_(a) {
+  var m = function (v) {
+    if (v == null || v === '') return v;
+    var o; try { o = typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return '***'; }
+    if (!o || typeof o !== 'object' || !('lines' in o)) return v;
+    var c = Object.assign({}, o, { lines: '***' });
     return typeof v === 'string' ? JSON.stringify(c) : c;
   };
   return Object.assign({}, a, { before: m(a.before), after: m(a.after) });
