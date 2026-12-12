@@ -230,7 +230,10 @@ function dtSetOffCredit_(tx, partyId, credit, amount, firstDocNo, date) {
 /** A new bill takes up any credit already waiting for the vendor (posted debit notes not yet set off). */
 function dtUseWaitingCredits_(tx, partyId, billItem, date) {
   var bal = dtNum_(billItem.balance);
-  Store.find('fin.open_item', function (x) { return x.party_id === partyId && x.side === 'payable' && x.kind === 'debit_note' && dtNum_(x.balance) < -0.005; })
+  // pass 6: money paid on account (a payment with nothing left to settle, not an advance against an order, which waits for that
+  // order's bill in dtUsePoAdvances_) is a credit like a debit note; before, a later bill never used it and Pay vendors asked for the whole bill again
+  var onAccount = {}; Store.find('fin.payment', function (x) { return x.party_id === partyId && x.status === 'posted' && !x.purchase_order_id; }).forEach(function (x) { onAccount[x.payment_no] = true; });
+  Store.find('fin.open_item', function (x) { return x.party_id === partyId && x.side === 'payable' && (x.kind === 'debit_note' || x.kind === 'payment' && onAccount[x.document_no]) && dtNum_(x.balance) < -0.005; })
     .sort(function (a, b) { return new Date(a.document_date) - new Date(b.document_date); }).forEach(function (c) {
       if (bal <= 0.005) return;
       var take = Ledger.r2(Math.min(bal, -dtNum_(c.balance))), cb = Ledger.r2(dtNum_(c.balance) + take);
