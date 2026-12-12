@@ -240,7 +240,7 @@ function dtServiceToConfirm_(l) {
 function apiRequestSave_(p, user) {
   var r = p.id ? Store.get('purchase.purchase_request', p.id) : null;
   if (p.id && !r) throw new DtError('not_found', 'Not found');
-  if (r && r.status !== 'draft') throw new DtError('invalid', 'This request is already ' + r.status.replace('_', ' '));
+  if (r && r.status !== 'draft') throw new DtError('invalid', 'This request is already ' + dtWordOf_(r.status));
   if (r && r.requested_by !== user.id && r.created_by !== user.id) throw new DtError('no_access', 'msg.no_access');
   var items = dtItemsById_(), errs = [];
   var source = ['department', 'production_store', 'reorder_level'].indexOf(p.source) >= 0 ? p.source : 'department';
@@ -323,11 +323,11 @@ function apiRequestAct_(p, user) {
   var r = Store.get('purchase.purchase_request', p.id); if (!r) throw new DtError('not_found', 'Not found');
   var lines = dtReqLines_(r.id), touched = lines.some(function (l) { return dtNum_(l.issued_qty) + dtNum_(l.ordered_qty) > 0; });
   var note = String(p.note || '').trim(), names = dtNames_();
-  if (p.act === 'acknowledge') { if (['approved', 'deferred', 'part_done'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is ' + r.status.replace('_', ' ')); }
+  if (p.act === 'acknowledge') { if (['approved', 'deferred', 'part_done'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is ' + dtWordOf_(r.status)); }
   else if (p.act === 'defer' || p.act === 'reject') {
     if (!note) throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Tell the requester why' }]);
     if (touched && p.act === 'reject') throw new DtError('invalid', 'Material was already given or ordered: close the remaining lines instead');
-    if (['approved', 'acknowledged', 'deferred', 'part_done'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is ' + r.status.replace('_', ' '));
+    if (['approved', 'acknowledged', 'deferred', 'part_done'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is ' + dtWordOf_(r.status));
     if (p.act === 'defer' && !(dtRealDay_(p.until) && dtDay_(p.until) > dtDay_())) throw new DtError('invalid', 'invalid', [{ field: 'until', message: 'Give the date it will be taken up' }]);
   } else throw new DtError('invalid', 'Unknown action');
   Tx.run('request_' + p.act, user, function (tx) {
@@ -409,7 +409,7 @@ function apiIssuesPending_(p, user) {
 function apiIssueCreate_(p, user) {
   if (user.modules.X1 === false) throw new DtError('module_off', 'msg.module_off');
   var r = Store.get('purchase.purchase_request', p.requestId); if (!r) throw new DtError('not_found', 'Not found');
-  if (!dtReqOpen_(r)) throw new DtError('invalid', 'This request is ' + r.status.replace('_', ' '));
+  if (!dtReqOpen_(r)) throw new DtError('invalid', 'This request is ' + dtWordOf_(r.status));
   var lines = dtReqLines_(r.id), items = dtItemsById_(), loc = dtMainStore_(user), want = [];
   // Drop 9.5: from a picked pick list the goods go out exactly as picked; else pick.required may send the store to one
   var pk = p.pickListId && typeof dtPickForPost_ === 'function' ? dtPickForPost_(user, p.pickListId, 'issue', r.id) : null;
@@ -494,7 +494,7 @@ function apiQuoteSave_(p, user) {
   if (dtList_(p.lines, 'lines').some(function (l) { var d = dtNum_(l.discount_pct); return d < 0 || d >= 100; })) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'A discount from 0 to below 100 %' }]);
   var rfq = p.rfqId ? Store.get('purchase.rfq', p.rfqId) : null;
   if (p.rfqId && (!rfq || rfq.purchase_request_id !== r.id)) throw new DtError('invalid', 'This RFQ is for another request');
-  if (rfq && ['issued', 'evaluation'].indexOf(rfq.status) < 0) throw new DtError('invalid', 'invalid', [{ field: 'rfq', message: 'This RFQ is ' + rfq.status + ': quotes are entered once it is issued and until it is awarded' }]);
+  if (rfq && ['issued', 'evaluation'].indexOf(rfq.status) < 0) throw new DtError('invalid', 'invalid', [{ field: 'rfq', message: 'This RFQ is ' + dtWordOf_(rfq.status) + ': quotes are entered once it is issued and until it is awarded' }]);
   if (rfq && JSON.parse(rfq.vendor_party_ids || '[]').indexOf(p.vendorPartyId) < 0) throw new DtError('invalid', 'invalid', [{ field: 'vendor', message: 'This vendor was not invited to the RFQ' }]);
   var rl = {}; dtReqLines_(r.id).forEach(function (l) { rl[l.id] = l; });
   var lines = dtList_(p.lines, 'lines').filter(function (l) { return rl[l.request_line_id] && dtNum_(l.rate) > 0; });
@@ -669,7 +669,7 @@ function apiPoGet_(p, user) {
 function apiPoSave_(p, user) {
   var o = p.id ? Store.get('purchase.purchase_order', p.id) : null;
   if (p.id && !o) throw new DtError('not_found', 'Not found');
-  if (o && o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + o.status.replace('_', ' '));
+  if (o && o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + dtWordOf_(o.status));
   if (!o && typeof dtDocGate_ === 'function') dtDocGate_(user, p.quoteId ? (Store.get('purchase.supplier_quote', p.quoteId) || {}).vendor_party_id : p.vendorPartyId, 'a new purchase order');   // Drop 17.2
   var items = dtItemsById_(), errs = [], date = dtDay_(p.po_date), quote = null, req = null;
   if (p.quoteId && typeof dtQuoteSealed_ === 'function' && dtQuoteSealed_(user, Store.get('purchase.supplier_quote', p.quoteId))) throw new DtError('invalid', 'This quote is sealed until the reply-by date of its RFQ');   // Drop 19.78
@@ -798,7 +798,7 @@ function apiPoSave_(p, user) {
  */
 function apiPoSubmit_(p, user) {
   var o = Store.get('purchase.purchase_order', p.id); if (!o) throw new DtError('not_found', 'Not found');
-  if (o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + o.status.replace('_', ' '));
+  if (o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + dtWordOf_(o.status));
   if (typeof dtDocGate_ === 'function') dtDocGate_(user, o.vendor_party_id, 'a purchase order');   // Drop 17.2
   var lines = dtPoLines_(o.id), total = dtNum_(o.total_value), exception = [], track = o.track || 'direct', notes = [];
   if (RETIRED_TRACKS_.indexOf(track) >= 0) throw new DtError('invalid', 'invalid', [{ field: 'track', message: 'msg.retired_track' }]);   // Drop 23: an old spot or emergency draft goes to another track first
@@ -937,7 +937,7 @@ function dtPoReleaseRequest_(tx, o, lines, qtyOf) {
 /** Accept less than ordered: the rest is no longer expected. */
 function apiPoShortClose_(p, user) {
   var o = Store.get('purchase.purchase_order', p.id); if (!o) throw new DtError('not_found', 'Not found');
-  if (['approved', 'part_received', 'received'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + o.status.replace('_', ' '));
+  if (['approved', 'part_received', 'received'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + dtWordOf_(o.status));
   if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'msg.required' }]);
   var lines = dtPoLines_(o.id);
   if (lines.some(function (l) { return dtNum_(l.received_qty) - dtNum_(l.accepted_qty) - dtNum_(l.rejected_qty) > 1e-9; })) throw new DtError('invalid', 'Goods are still being inspected');
@@ -1355,7 +1355,7 @@ function apiPBillGet_(p, user) {
 /** The Purchase or Accounts manager accepts a rate or tax difference; a quantity billed beyond what was accepted can't be released. */
 function apiPBillRelease_(p, user) {
   var b = Store.get('purchase.supplier_bill', p.id); if (!b) throw new DtError('not_found', 'Not found');
-  if (b.status !== 'on_hold') throw new DtError('invalid', 'This bill is ' + b.status);
+  if (b.status !== 'on_hold') throw new DtError('invalid', 'This bill is ' + dtWordOf_(b.status));
   if (b.created_by === user.id) throw new DtError('sod', 'You entered this bill, so someone else must accept the difference');
   if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why the difference is accepted' }]);
   var bl = Store.find('purchase.bill_line', function (l) { return l.supplier_bill_id === b.id; });

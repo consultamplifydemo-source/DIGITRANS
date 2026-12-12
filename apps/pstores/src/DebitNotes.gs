@@ -164,7 +164,7 @@ function apiDebitGet_(p, user) {
 /** Post: vendor debited; goods back out of stock at cost; input GST reduced; set against the bill, then other open bills. */
 function apiDebitPost_(p, user) {
   var d = Store.get('purchase.debit_note', p.id); if (!d) throw new DtError('not_found', 'Not found');
-  if (d.status !== 'draft') throw new DtError('invalid', 'This debit note is ' + d.status);
+  if (d.status !== 'draft') throw new DtError('invalid', 'This debit note is ' + dtWordOf_(d.status));
   if (d.created_by === user.id) throw new DtError('sod', 'You raised this debit note, so someone else in Accounts must post it');
   var ewNo = dtEwayIn_(p.eway_bill_no) || d.eway_bill_no || '', veh = String(p.vehicle_no || d.vehicle_no || '').replace(/\s+/g, '').toUpperCase();   // Drop 19.82
   if (!ewNo && dtDebitGoesBack_(d) && dtEwayNeeded_(user, Ledger.r2(dtNum_(d.taxable_value) + dtNum_(d.tax_total)))) throw new DtError('invalid', 'invalid', [{ field: 'eway_bill_no', message: 'The goods going back are worth ₹' + Ledger.r2(dtNum_(d.taxable_value) + dtNum_(d.tax_total)) + ', above ₹' + Config.setting(user.companyId, 'gst.eway_limit', '50000') + ': enter the e-way bill number' }]);

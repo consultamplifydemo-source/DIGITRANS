@@ -96,7 +96,7 @@ function dtCountOpen_(user, date) {
 /** Save counts and remarks as they are entered. p: {id, lines:[{id, closing (blank = not counted), remark}]}. */
 function apiCountSave_(p, user) {
   var c = Store.get('purchase.stock_count', p.id); if (!c) throw new DtError('not_found', 'Not found');
-  if (c.status !== 'open') throw new DtError('invalid', 'This count is ' + c.status + ': changes need a correction');
+  if (c.status !== 'open') throw new DtError('invalid', 'This count is ' + dtWordOf_(c.status) + ': changes need a correction');
   var lines = {}; Store.find('purchase.stock_count_line', function (l) { return l.stock_count_id === c.id; }).forEach(function (l) { lines[l.id] = l; });
   var errs = [];
   dtList_(p.lines, 'lines').forEach(function (x) { if (x.closing !== '' && x.closing != null && (isNaN(Number(x.closing)) || Number(x.closing) < 0)) errs.push({ field: 'closing_' + x.id, message: 'Enter the count as a number' }); });
@@ -134,7 +134,7 @@ function dtCountFlags_(user, c, l) {
 /** The receiver confirms the sheet. Flagged lines need a remark; with second-level verification on, flagged sheets wait for the Purchase head. */
 function apiCountSubmit_(p, user) {
   var c = Store.get('purchase.stock_count', p.id); if (!c) throw new DtError('not_found', 'Not found');
-  if (c.status !== 'open') throw new DtError('invalid', 'This count is ' + c.status);
+  if (c.status !== 'open') throw new DtError('invalid', 'This count is ' + dtWordOf_(c.status));
   if (!p.declaration) throw new DtError('invalid', 'invalid', [{ field: 'declaration', message: 'Tick the declaration to confirm the counts' }]);
   var lines = Store.find('purchase.stock_count_line', function (l) { return l.stock_count_id === c.id; }), errs = [], flagged = 0, items = dtItemsById_();
   var flags = {};

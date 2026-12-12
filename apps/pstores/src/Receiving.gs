@@ -220,7 +220,7 @@ function apiGateLog_(p, user) {
 /** p: {id, version, act: 'release' (with poId) | 'turn_away', reason}. */
 function apiGateDecide_(p, user) {
   var e = Store.get('purchase.gate_entry', p.id); if (!e) throw new DtError('not_found', 'Not found');
-  if (e.status !== 'held') throw new DtError('invalid', 'This delivery is ' + e.status.replace('_', ' '));
+  if (e.status !== 'held') throw new DtError('invalid', 'This delivery is ' + dtWordOf_(e.status));
   if (!String(p.reason || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]);
   var ch = { decided_by: user.id };
   if (p.act === 'release') {
@@ -245,7 +245,7 @@ function apiGateDecide_(p, user) {
  */
 function apiGrnCreate_(p, user) {
   var o = Store.get('purchase.purchase_order', p.poId); if (!o) throw new DtError('not_found', 'Not found');
-  if (['approved', 'part_received'].indexOf(o.status) < 0) throw new DtError('invalid', o.status === 'awaiting_approval' || o.status === 'draft' ? 'No approved order, no receipt: this order is not approved yet' : 'This order is ' + o.status.replace('_', ' '));
+  if (['approved', 'part_received'].indexOf(o.status) < 0) throw new DtError('invalid', o.status === 'awaiting_approval' || o.status === 'draft' ? 'No approved order, no receipt: this order is not approved yet' : 'This order is ' + dtWordOf_(o.status));
   var ownOk = dtSetting_(user, 'purchase.receive_own_order', 'no') === 'yes';   // Drop 19.31
   if (o.created_by === user.id && !ownOk) throw new DtError('sod', 'You raised this order, so someone else must receive the goods');
   var items = dtItemsById_(), lines = dtPoLines_(o.id), errs = [];
@@ -727,10 +727,10 @@ function apiClaimAct_(p, user) {
   var ch = {};
   if (p.act === 'send') { if (c.status !== 'open') throw new DtError('invalid', 'Already sent'); ch.status = 'sent'; if (p.amount !== undefined && p.amount !== '') ch.amount = dtNum_(p.amount); }
   else if (p.act === 'settle') {
-    if (['open', 'sent'].indexOf(c.status) < 0) throw new DtError('invalid', 'This claim is ' + c.status);
+    if (['open', 'sent'].indexOf(c.status) < 0) throw new DtError('invalid', 'This claim is ' + dtWordOf_(c.status));
     if (['credit_note', 'replacement', 'waived'].indexOf(p.resolution) < 0) throw new DtError('invalid', 'invalid', [{ field: 'resolution', message: 'Pick credit note, replacement or waived' }]);
     ch.status = 'settled'; ch.resolution = p.resolution; ch.settled_on = dtDay_();
-  } else if (p.act === 'withdraw') { if (['open', 'sent'].indexOf(c.status) < 0) throw new DtError('invalid', 'This claim is ' + c.status); ch.status = 'withdrawn'; }
+  } else if (p.act === 'withdraw') { if (['open', 'sent'].indexOf(c.status) < 0) throw new DtError('invalid', 'This claim is ' + dtWordOf_(c.status)); ch.status = 'withdrawn'; }
   else throw new DtError('invalid', 'Pick send, settle or withdraw');
   if (!String(p.note || '').trim() && p.act !== 'send') throw new DtError('invalid', 'invalid', [{ field: 'note', message: 'Say what was agreed' }]);
   ch.resolution_note = p.note || c.resolution_note || '';

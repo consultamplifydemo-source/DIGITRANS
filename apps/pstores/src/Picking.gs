@@ -200,7 +200,7 @@ function dtPickCheckFrom_(user, k, it, locId, lotId, planLot, reason, label) {
 function apiPickSave_(p, user) {
   dtX1_(user);
   var k = Store.get('purchase.pick_list', p.id); if (!k) throw new DtError('not_found', 'Not found');
-  if (k.status !== 'open') throw new DtError('invalid', 'This pick list is ' + k.status);
+  if (k.status !== 'open') throw new DtError('invalid', 'This pick list is ' + dtWordOf_(k.status));
   var lines = dtPickLines_(k.id), byId = {}, items = dtItemsById_(), errs = [], upd = [], ins = [];
   lines.forEach(function (l) { byId[l.id] = l; });
   // the target per source line: what the planned lines asked
@@ -258,7 +258,7 @@ function apiPickSave_(p, user) {
 function apiPickDone_(p, user) {
   dtX1_(user);
   var k = Store.get('purchase.pick_list', p.id); if (!k) throw new DtError('not_found', 'Not found');
-  if (k.status !== 'open') throw new DtError('invalid', 'This pick list is ' + k.status);
+  if (k.status !== 'open') throw new DtError('invalid', 'This pick list is ' + dtWordOf_(k.status));
   var lines = dtPickLines_(k.id), items = dtItemsById_(), scan = dtSetting_(user, 'pick.scan', 'none');
   var left = lines.filter(function (l) { return l.status === 'pending'; }).length;
   if (left) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: left + ' line' + (left > 1 ? 's are' : ' is') + ' not picked yet: enter what you took (0 for nothing)' }]);
@@ -290,7 +290,7 @@ function apiPickDone_(p, user) {
 function apiPickCancel_(p, user) {
   dtX1_(user);
   var k = Store.get('purchase.pick_list', p.id); if (!k) throw new DtError('not_found', 'Not found');
-  if (PICK_OPEN_.indexOf(k.status) < 0) throw new DtError('invalid', 'This pick list is ' + k.status);
+  if (PICK_OPEN_.indexOf(k.status) < 0) throw new DtError('invalid', 'This pick list is ' + dtWordOf_(k.status));
   var why = String(p.reason || '').trim(); if (!why) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why the pick list is cancelled' }]);
   Tx.run('pick_cancel', user, function (tx) {
     tx.update('purchase.pick_list', k.id, { status: 'cancelled', cancel_reason: why });
@@ -307,7 +307,7 @@ function apiPickCancel_(p, user) {
 function dtPickForPost_(user, id, kind, sourceId) {
   var k = Store.get('purchase.pick_list', id); if (!k) throw new DtError('not_found', 'Not found');
   if (k.kind !== kind || k.purchase_request_id !== sourceId) throw new DtError('invalid', 'This pick list is for another request');
-  if (k.status !== 'picked') throw new DtError('invalid', k.status === 'open' ? 'This pick list is still being picked' : 'This pick list is ' + k.status);
+  if (k.status !== 'picked') throw new DtError('invalid', k.status === 'open' ? 'This pick list is still being picked' : 'This pick list is ' + dtWordOf_(k.status));
   var qty = {}, picks = {}, lines = dtPickLines_(k.id);
   lines.forEach(function (l) {
     var q = dtNum_(l.picked_qty); if (!(q > 0)) return;

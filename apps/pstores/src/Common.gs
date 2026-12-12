@@ -126,7 +126,7 @@ function apiApprovalDecide_(p, user) {
   if (!s || s.assignee_user_id !== user.id) throw new DtError('no_access', 'msg.no_access');
   if (s.decision) throw new DtError('invalid', 'Already decided');
   var r = Store.get('wf.approval_request', s.approval_request_id);
-  if (['submitted', 'in_review'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is already ' + r.status);
+  if (['submitted', 'in_review'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is already ' + dtWordOf_(r.status));
   if (r.raised_by === user.id || dtApprovalMakers_(r).indexOf(user.id) >= 0) throw new DtError('sod', 'msg.own_approval');
   // Drop 23: the quick-purchase right alone only decides quick purchases; every other document keeps its old rights
   if (r.source_table !== 'purchase.quick_purchase' && !user.can('wf.approval_request.approve') && !user.can('mdm.party.expiry_exception')) throw new DtError('no_access', 'msg.no_access');

@@ -95,7 +95,7 @@ function apiContractSave_(p, user) {
 /** Someone other than the person who entered it activates the contract; an earlier active contract for the same vendor and item ends the day before. */
 function apiContractActivate_(p, user) {
   var c = Store.get('purchase.vendor_contract', p.id); if (!c) throw new DtError('not_found', 'Not found');
-  if (c.status !== 'draft') throw new DtError('invalid', 'This contract is ' + c.status);
+  if (c.status !== 'draft') throw new DtError('invalid', 'This contract is ' + dtWordOf_(c.status));
   if (c.created_by === user.id) throw new DtError('sod', 'You entered this contract, so someone else must activate it');
   var v = dtVendorByParty_(c.vendor_party_id); if (!v || ['active', 'watch'].indexOf(v.status) < 0) throw new DtError('invalid', 'The vendor is not active');
   var mine = dtContractLines_(c.id).map(function (l) { return l.item_id; });
@@ -213,7 +213,7 @@ function apiRfqEvaluate_(p, user) {
 /** rfq.weights {id, version, weights: {delivery, payment, vendor}}: this RFQ's weights (whole numbers 0–100, not all 0); logged. */
 function apiRfqWeights_(p, user) {
   var x = Store.get('purchase.rfq', p.id); if (!x || x.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
-  if (['draft', 'issued', 'evaluation'].indexOf(x.status) < 0) throw new DtError('invalid', 'This RFQ is ' + x.status);
+  if (['draft', 'issued', 'evaluation'].indexOf(x.status) < 0) throw new DtError('invalid', 'This RFQ is ' + dtWordOf_(x.status));
   var w = p.weights || {}, out = {}, errs = [];
   ['delivery', 'payment', 'vendor'].forEach(function (k) { var n = Number(w[k]); if (isNaN(n) || n < 0 || n > 100 || Math.round(n) !== n) errs.push({ field: 'w_' + k, message: 'A whole number from 0 to 100' }); else out[k] = n; });
   if (!errs.length && !(out.delivery + out.payment + out.vendor > 0)) errs.push({ field: 'w_delivery', message: 'Give at least one parameter a weight' });
@@ -224,7 +224,7 @@ function apiRfqWeights_(p, user) {
 /** p: {id?, requestId, vendorPartyIds, reply_by, terms} */
 function apiRfqSave_(p, user) {
   var x = p.id ? Store.get('purchase.rfq', p.id) : null;
-  if (x && x.status !== 'draft') throw new DtError('invalid', 'This RFQ is already ' + x.status);
+  if (x && x.status !== 'draft') throw new DtError('invalid', 'This RFQ is already ' + dtWordOf_(x.status));
   var r = Store.get('purchase.purchase_request', p.requestId || (x && x.purchase_request_id));
   if (!r || !dtReqOpen_(r)) throw new DtError('invalid', 'An RFQ is made for an approved request');
   var ids = dtList_(p.vendorPartyIds, 'vendorPartyIds').filter(function (id, i, a) { return a.indexOf(id) === i && dtVendorByParty_(id); });
@@ -243,7 +243,7 @@ function apiRfqSave_(p, user) {
 }
 function apiRfqIssue_(p, user) {
   var x = Store.get('purchase.rfq', p.id); if (!x) throw new DtError('not_found', 'Not found');
-  if (x.status !== 'draft') throw new DtError('invalid', 'Already ' + x.status);
+  if (x.status !== 'draft') throw new DtError('invalid', 'Already ' + dtWordOf_(x.status));
   var ids = JSON.parse(x.vendor_party_ids || '[]'), min = dtPSetting_(user, 'purchase.rfq_min_vendors', 3);
   if (ids.length < min) throw new DtError('invalid', 'invalid', [{ field: 'vendors', message: 'Invite at least ' + min + ' vendors' }]);
   if (!x.reply_by || dtDay_(x.reply_by) < dtDay_()) throw new DtError('invalid', 'invalid', [{ field: 'reply_by', message: 'Give the date quotes are due' }]);
@@ -254,7 +254,7 @@ function apiRfqIssue_(p, user) {
 /** Award an RFQ to one quote and turn it into a draft purchase order or rate contract. Not the lowest landed cost: a reason is required. */
 function apiRfqAward_(p, user) {
   var x = Store.get('purchase.rfq', p.id); if (!x) throw new DtError('not_found', 'Not found');
-  if (['issued', 'evaluation'].indexOf(x.status) < 0) throw new DtError('invalid', 'This RFQ is ' + x.status);
+  if (['issued', 'evaluation'].indexOf(x.status) < 0) throw new DtError('invalid', 'This RFQ is ' + dtWordOf_(x.status));
   var quotes = Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === x.id && q.status !== 'withdrawn'; });
   var q = quotes.filter(function (y) { return y.id === p.quoteId; })[0]; if (!q) throw new DtError('invalid', 'Pick the quote to award');
   var why = dtAwardWhy_(user, x, quotes); if (why) throw new DtError('invalid', why);   // Drop 19.78 sealed quotes; Amplify 12 Dec 2026: no early award below L2
@@ -335,7 +335,7 @@ function apiVendorGet_(p, user) {
 function apiVendorStatus_(p, user) {
   var v = dtVendorByParty_(p.partyId); if (!v) throw new DtError('not_found', 'Not found');
   var step = VENDOR_STEPS_[p.to]; if (!step) throw new DtError('invalid', 'Unknown status');
-  if (step[0].indexOf(v.status) < 0) throw new DtError('invalid', 'A vendor cannot go from ' + v.status.replace('_', ' ') + ' to ' + p.to.replace('_', ' '));
+  if (step[0].indexOf(v.status) < 0) throw new DtError('invalid', 'A vendor cannot go from ' + dtWordOf_(v.status) + ' to ' + dtWordOf_(p.to));
   if (!user.can(step[1])) throw new DtError('no_access', 'msg.no_access');
   var reason = String(p.reason || '').trim();
   if (['suspended', 'blacklisted', 'watch', 'temporary'].indexOf(p.to) >= 0 && !reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]);
@@ -432,7 +432,7 @@ function apiItemVendors_(p, user) {
 // ---------------------------------------------------------------- after approval: dispatch, acknowledgement, follow-up, amendment
 function dtOpenPo_(id, statuses) {
   var o = Store.get('purchase.purchase_order', id); if (!o) throw new DtError('not_found', 'Not found');
-  if ((statuses || ['approved', 'part_received']).indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + o.status.replace('_', ' '));
+  if ((statuses || ['approved', 'part_received']).indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + dtWordOf_(o.status));
   return o;
 }
 function apiPoDispatch_(p, user) {
