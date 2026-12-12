@@ -2788,6 +2788,7 @@ function saveAccess() {
 var SETTING_GROUPS = [['documents', 'picture_as_pdf', 'Documents'], ['purchase', 'shopping_bag', 'Purchase'], ['indenting', 'add_task', 'Asking to buy'], ['receiving', 'inventory', 'Receiving'], ['sampling', 'science', 'Lab sampling'], ['stock', 'checklist', 'Day-end stock'], ['scoring', 'leaderboard', 'Vendor scores'], ['tds', 'percent', 'TDS'], ['jobwork', 'precision_manufacturing', 'Job work'], ['matching', 'rule', 'Bill matching'], ['payments', 'payments', 'Payments'], ['general', 'tune', 'General']];
 PAGES.settings = function () {
   S.set = null; S.lim = null; S.scat = null; var setOut = false;   // Drop 19.93: the approval limits asked alongside the settings
+  quietCall('sampling.categories', {}, function (rows) { S.scat = rows; if ($('#scat')) drawScat(rows); });   // pass 3: asked alongside too, so Settings opens in one round
   quietCall('limits.list', {}, function (l) { S.lim = l; if (S.set && S.set.canLimits !== false) drawSettings(); else if (setOut) { S.set = { settings: [], canLimits: true }; drawSettings(); } });
   call('settings.list', {}, function (d) { S.set = d; if (!d.canLimits) S.lim = null; drawSettings(); },
     function () { setOut = true; if (S.lim) { S.set = { settings: [], canLimits: true }; drawSettings(); } });
@@ -2825,7 +2826,7 @@ function drawSettings() {
   if (S.lim) html += drawLimits();
   $('#app').innerHTML = html + '</main>';
   if (S.setCh) setFind();
-  if ($('#scat')) drawSamplingCategories(!S.scat);
+  if ($('#scat') && S.scat) drawScat(S.scat);
 }
 function saveSetting(i) {
   var x = S.set.settings[i], el = $('#sv' + i), val = x.kind === 'list' ? [].slice.call(el.querySelectorAll('button.on')).map(function (b) { return b.getAttribute('data-v'); }).join(',') : el.value.trim();
@@ -4087,7 +4088,10 @@ PAGES.freightView = function () {
 
 /* ---------------- checks (any event) ---------------- */
 var CHECK_EVENTS = ['document_in', 'job_work_out', 'job_work_in'];   // pstores: the events this app's server checks (CHECK_KINDS_ less receiving and lab, which have their own screens)
-PAGES.checks = function () { S.ckK = CHECK_EVENTS.indexOf(S.ckK) < 0 ? CHECK_EVENTS[0] : S.ckK; call('checks.list', {}, function (rows) { S.ckl = rows || []; drawChecks(); }, function () { S.ckl = []; drawChecks(); }); };
+PAGES.checks = function () {   // pass 3: the list and the first kind's documents asked together: one round
+  S.ckK = CHECK_EVENTS.indexOf(S.ckK) < 0 ? CHECK_EVENTS[0] : S.ckK; S.ckrPre = null;
+  callAll([['checks.list', {}, function () {}], ['checks.refs', { kind: S.ckK }, function () {}]], function (rows, r) { S.ckl = rows || []; S.ckrPre = r ? { kind: S.ckK, r: r } : null; drawChecks(); });
+};
 function drawChecks() {
   $('#app').innerHTML = bar(T('page.checks', 'Checks'), 'playlist_add_check', true) + '<main><div class="card"><b class="row">' + ms('add_task') + esc(T('action.start_check', 'Start a check')) + '</b>' +
     sel('ck_kind', T('field.event', 'When'), opts(CHECK_EVENTS), S.ckK, 'kind', ' onchange="S.ckK=this.value;loadCheckRefs()"') + '<div id="ckrefs" style="grid-column:1/-1"></div></div>' +
@@ -4095,13 +4099,15 @@ function drawChecks() {
       return '<button class="item" style="background:none;border-left:0;border-right:0;border-top:0;text-align:left;font:inherit;color:inherit" onclick="call(\'checks.get\',{id:\'' + c.id + '\'},function(x){S.ck=x;go(\'checkView\')})"><span class="grow"><b>' + esc(c.checklist) + '</b> · ' + esc(c.refNo) +
         '<br><span class="muted">' + esc(opt(c.kind)) + ' · ' + esc(c.by) + ' · ' + fdate(c.at) + '</span></span>' + stChip(c.result) + '</button>';
     }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
-  loadCheckRefs();
+  var pre = S.ckrPre; S.ckrPre = null;
+  if (pre && pre.kind === S.ckK) drawCheckRefs(pre.r); else loadCheckRefs();
 }
-function loadCheckRefs() {
-  call('checks.refs', { kind: S.ckK }, function (r) {
+function loadCheckRefs() { call('checks.refs', { kind: S.ckK }, drawCheckRefs); }
+function drawCheckRefs(r) {
+  (function () {
     S.ckr = r;
     $('#ckrefs').innerHTML = sel('ck_ref', r.label, [['', '']].concat(r.refs.map(function (x) { return [x.id, x.no + (x.party ? ' · ' + x.party : '') + (x.date ? ' · ' + fdate(x.date) : '')]; })), '', 'ref_id', ' onchange="loadCheckList()"') + '<div id="cklist"></div>';
-  });
+  })();
 }
 function loadCheckList() {
   var ref = S.ckr.refs.filter(function (x) { return x.id === v('ck_ref'); })[0]; if (!ref) { $('#cklist').innerHTML = ''; return; }
