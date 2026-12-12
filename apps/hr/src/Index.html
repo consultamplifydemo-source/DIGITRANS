@@ -1138,6 +1138,8 @@ function xlsxDownload(name, cols, rows, foot) {
   });
 }
 /** get(cb) hands over {name, cols, rows} when the person chooses (a list asks the server for every row then); csv adds the old CSV entry. */
+function exportMenu(key, name, cols, rows, pdf) { return exportMenuGet(key, function (cb) { cb({ name: name, cols: cols, rows: rows }); }, pdf, false); }
+/** get(cb) hands over {name, cols, rows} when the person chooses (a list asks the server for every row then); csv adds the old CSV entry. */
 function exportMenuGet(key, get, pdf, csv) {
   S.exp = S.exp || {}; S.exp[key] = { get: get, pdf: pdf, csv: csv };
   var one = function (how, icon, cap) { return '<button class="btn ghost" onclick="exportGo(\'' + key + '\',\'' + how + '\')">' + ms(icon) + esc(cap) + '</button>'; };
