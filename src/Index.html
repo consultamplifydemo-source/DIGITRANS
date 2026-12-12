@@ -9597,7 +9597,7 @@ function saveHoliday(id, version) { call('att.holidaySave', { id: id || null, ve
 
 /* ================= Drop 8.2: leave ================= */
 function lT(k, fb) { return T('lv.' + k, fb); }
-function lvDays(n) { n = Number(n || 0); return (Math.round(n * 100) / 100) + ' ' + (n === 1 ? T('field.day', 'day') : T('field.days', 'days')); }
+function lvDays(n) { n = Number(n || 0); return (Math.round(n * 100) / 100) + ' ' + (n === 1 ? T('field.day', 'day') : T('field.days', 'days')).toLowerCase(); }   /* the captions are headings (Days); a count reads 4 days */
 function lvD(ymd) { return ymd ? new Date(ymd + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
 function lvWhen(q) { return q.half ? lvD(q.from) + ' · ' + opt(q.half) : lvD(q.from) + (q.to !== q.from ? ' → ' + lvD(q.to) : ''); }
 function lvChip(st) { return '<span class="' + (st === 'approved' ? 'chip on' : st === 'rejected' ? 'chip crit' : 'chip') + '">' + esc(opt(st)) + '</span>'; }
@@ -10390,7 +10390,7 @@ function drawRecCand() {
     '<div class="item"><span class="grow muted">CV</span>' + (c.cv ? '<button class="mini" onclick="recCv()">' + ms('description', 'font-size:18px') + esc(c.cv.name) + '</button>' : '<span>—</span>') + (c.can.edit ? '<label class="mini" style="cursor:pointer">' + ms('upload', 'font-size:18px') + esc(T('action.upload', 'Upload')) + '<input type="file" accept=".pdf,.doc,.docx,image/*" style="display:none" onchange="recCvUp(this)"></label>' : '') + '</div></div></div>';
   // scorecards
   var mine = c.scorecards.filter(function (s) { return s.mine && s.stage === c.stage; })[0];
-  html += '<div class="card"><div class="row"><b class="grow">' + ms('fact_check') + ' ' + esc(rT('scorecard', 'Scorecards')) + '</b>' + (c.can.score ? '<button class="btn" onclick="recScoreForm()">' + ms('rate_review') + esc(mine ? I('edit').caption : rT('scorecard', 'Scorecard')) + '</button>' : '') + ((c.outsideFor || []).length ? '<button class="btn ghost" id="rc_outscore" onclick="recScoreForm(true)">' + ms('person_add') + esc(T('rec.score_for', 'Enter an outside scorecard')) + '</button>' : '') + '</div>' +
+  html += '<div class="card"><div class="row wrap"><b class="grow">' + ms('fact_check') + ' ' + esc(rT('scorecard', 'Scorecards')) + '</b>' + (c.can.score ? '<button class="btn" onclick="recScoreForm()">' + ms('rate_review') + esc(mine ? I('edit').caption : rT('scorecard', 'Scorecard')) + '</button>' : '') + ((c.outsideFor || []).length ? '<button class="btn ghost" id="rc_outscore" onclick="recScoreForm(true)">' + ms('person_add') + esc(T('rec.score_for', 'Enter an outside scorecard')) + '</button>' : '') + '</div>' +
     (c.scorecards.length ? '<div class="list">' + c.scorecards.map(function (s) { return '<div class="item"><span class="grow"><b>' + esc(s.who) + '</b> · ' + esc(s.stageLabel) + ' · ' + esc(opt(s.role)) + '<br><span class="muted">' + esc(Object.keys(s.scores).map(function (k) { return k + ' ' + s.scores[k]; }).join(' · ')) + (s.comments ? ' — ' + esc(s.comments) : '') + '</span></span><b>' + esc(s.average) + '</b>' + rChip(s.recommendation === 'proceed' ? 'approved' : s.recommendation === 'reject' ? 'rejected' : 'on_hold').replace(/>[^<]*</, '>' + esc(opt(s.recommendation)) + '<') + '</div>'; }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>';
   // offers
   if (c.offers) {
