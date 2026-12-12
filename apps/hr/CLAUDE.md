@@ -245,13 +245,13 @@ out by the screen's own code, every table read once; no sealed value in any colu
 - Root `src/`, `tests/` and `tools/` (other than `tools/apps/`) are the full system's; do not change them from here.
 
 ## Known
-- **Faults found here that are also in the full system** (fixed here, not in root `src/Index.html`): a leave request read "4 Days"
-  (`lvDays` now lower-cases the unit; `field.days` is a heading caption), and the candidate's Scorecards row ran off a phone in
-  Malayalam (now `row wrap`).
+- **Faults found here that were also in the full system** (fixed here; fixed in the full system on main in dd69963, 12 Dec 2026): a
+  leave request read "4 Days" (`lvDays` now lower-cases the unit; `field.days` is a heading caption), and the candidate's Scorecards
+  row ran off a phone in Malayalam (now `row wrap`).
 - `dtAwBankInYear_` (awards paid by bank in the tax projection) is gone: no award is paid by bank here (call 5); drop207's figures are
   unchanged.
-- **The full system also shows `fin.provision_run.lines` in the edit log** (per-person wages to holders of `wf.audit_log.view`); this
-  app masks them (RH4). A manual port if Amplify wants it there too.
+- **`fin.provision_run.lines` in the edit log** (per-person wages to holders of `wf.audit_log.view`): this app masks them (RH4); the
+  full system hides them from anyone without `hr.payroll_run.view` since 39d1c8b on main (12 Dec 2026, `dtLogMask_`).
 - Users and Access list every system role of dd-3.04 (Sales, Stores, Purchase, Lab and others): system roles cannot be switched off,
   so they can be given, though their screens are not here; Help may name them where their rights reach a screen (a clearance row).
 - Nothing has run on real Google yet: the first install should be tried on a blank account.
