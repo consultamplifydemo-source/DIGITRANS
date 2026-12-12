@@ -9,7 +9,7 @@ var PARTS_ = [
     cols: { 'mdm.item': ['inspection_required', 'coa_required', 'lab_testable', 'sampling_rate_pct', 'lab_sample_qty', 'qty_tolerance_pct'] } },
   { code: 'bills', modules: ['JOB'], tables: ['purchase.quick_purchase', 'purchase.quick_purchase_line', 'purchase.supplier_bill', 'purchase.ic_bill', 'purchase.vendor_invoice', 'purchase.bill_line', 'purchase.debit_note',
       'purchase.debit_note_line', 'purchase.landed_cost', 'purchase.landed_cost_allocation', 'purchase.freight_payment', 'fin.payment', 'fin.vendor_refund',
-      'fin.allocation', 'purchase.registers'],
+      'fin.allocation', 'purchase.registers', 'mdm.bank_account', 'fin.open_item'],   // ABTEC 12 Dec 2026: paying vendors needs our bank accounts, statements, ageing and MSME
     cols: { 'mdm.vendor': ['payable_ledger_id', 'tds_section', 'tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'] } },
   { code: 'stores', modules: ['X1', 'WMS', 'EXP', 'SER', 'BAT'], tables: ['sales.delivery', 'sales.delivery_line', 'purchase.stock_balance', 'purchase.stock_ledger',
       'purchase.inventory_adjustment', 'purchase.inventory_adjustment_line', 'sales.return_disposition', 'purchase.registers'],
@@ -19,11 +19,11 @@ var PARTS_ = [
   { code: 'onhand', modules: [], tables: ['purchase.stock_balance', 'purchase.stock_ledger', 'purchase.inventory_adjustment', 'purchase.inventory_adjustment_line'], cols: {} },
   { code: 'sales', modules: ['C3', 'C9', 'X10', 'X4', 'POS', 'COM', 'DMS', 'LOY', 'ECM', 'MKP', 'SUB', 'X6'], tables: ['sales.invoice', 'sales.invoice_line',
       'sales.credit_note', 'sales.credit_note_line', 'fin.receipt', 'fin.allocation', 'fin.refund_voucher', 'sales.delivery', 'sales.delivery_line',
-      'sales.return_disposition', 'mdm.customer', 'mdm.credit_group'],
+      'sales.return_disposition', 'mdm.customer', 'mdm.credit_group', 'mdm.bank_account', 'fin.open_item'],
     cols: { 'mdm.customer': ['credit_limit', 'credit_group_id', 'credit_status'] } },
   { code: 'accounts', modules: ['C1', 'C2', 'C5', 'C6', 'C10', 'X2', 'X7', 'EXIM', 'LOAN', 'FUND'], tables: ['sales.invoice', 'sales.invoice_line', 'sales.credit_note',
       'sales.credit_note_line', 'fin.receipt', 'fin.allocation', 'fin.refund_voucher', 'fin.payment', 'fin.vendor_refund', 'fin.statement',
-      'mdm.customer', 'mdm.credit_group', 'mdm.vendor', 'purchase.quick_purchase', 'purchase.quick_purchase_line'],   // Drop 23: Accounts record and repay quick purchases
+      'mdm.customer', 'mdm.credit_group', 'mdm.vendor', 'purchase.quick_purchase', 'purchase.quick_purchase_line', 'mdm.bank_account', 'fin.open_item'],   // Drop 23: Accounts record and repay quick purchases
     cols: { 'mdm.customer': ['credit_limit', 'credit_group_id', 'credit_status', 'receivable_ledger_id'],
       'mdm.vendor': ['payable_ledger_id', 'tds_section', 'tds_tax_code_id', 'tds_lower_rate', 'tds_lower_cert_no', 'tds_lower_valid_to'] } },   // the Accounts product bills customers (credit limits) and pays vendors
   { code: 'people', modules: ['C7', 'C8', 'PRF', 'TRN', 'WFP', 'FBK'], tables: ['hr.statutory'], cols: {} },
@@ -92,7 +92,15 @@ var SETTING_GROUP_PARTS_ = {
   accounts: ['accounts'], audit: ['accounts'], budget: ['accounts'], fa: ['accounts'],
   attendance: ['people'], leave: ['people'], payroll: ['people'], recruitment: ['people'], reviews: ['people'], hr: ['people']
 };
-var SETTING_KEY_PARTS_ = { 'export.under_lut': ['sales', 'accounts'] };   // LUT: both Sales and Accounts bill exports
+var SETTING_KEY_PARTS_ = { 'export.under_lut': ['sales', 'accounts'],   // LUT: both Sales and Accounts bill exports
+  // ABTEC 12 Dec 2026: settings in the payments and tds groups whose screens are Accounts' own (returns, bank matching, cheques, loans,
+  // investments, claims, donations) stay hidden with Supplier bills on; e-invoices, large B2C bills, TCS and export money are Sales' too
+  'gst.quarterly_from': ['accounts'], 'gst.quarterly_to': ['accounts'], 'gst.itc_2b_only': ['accounts'], 'gst.match_tolerance': ['accounts'],
+  'gst.rule37_interest_pct': ['accounts'], 'tds.interest_pct': ['accounts'], 'tcs.interest_pct': ['accounts'], 'bank.match_days': ['accounts'],
+  'bank.match_ref_days': ['accounts'], 'cheque.stale_days': ['accounts'], 'loan.remind_days': ['accounts'], 'loan.cash_limit': ['accounts'],
+  'loan.renew_days': ['accounts'], 'invest.remind_days': ['accounts'], 'claim.route': ['accounts'], 'claim.km_rate': ['accounts'],
+  'claim.bill_above': ['accounts'], 'claim.days_limit': ['accounts'], 'fund.reg_80g': ['accounts'],
+  'gst.b2cl_limit': ['sales', 'accounts'], 'gst.einvoice': ['sales', 'accounts'], 'tcs.enabled': ['sales', 'accounts'], 'fx.realise_months': ['sales', 'accounts'] };
 /** True when a setting (key, group) belongs to parts that are all off. */
 function dtSettingHidden_(off, key, group) {
   if (!off || !Object.keys(off).length) return false;

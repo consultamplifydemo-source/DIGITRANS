@@ -1461,7 +1461,7 @@ var HELP_TOPICS = [
     ],
     rel: ['disputes', 'pay'] },
 
-  { id: 'pay', g: 'accounts', tiles: ['pay'], icon: 'currency_rupee', pages: ['pay'], t: 'Pay vendors', flow: 'p2p',
+  { id: 'pay', g: 'accounts', tiles: ['pay'], icon: 'currency_rupee', pages: ['pay', 'banks'], t: 'Pay vendors', flow: 'p2p',
     kw: 'payment vendor pay bank cash 40a msme due',
     sum: 'Record payments to vendors and set them against their bills.',
     steps: [
@@ -1478,7 +1478,8 @@ var HELP_TOPICS = [
       ['The vendor pays money back', 'A payment not yet set against bills (an advance) is listed under Money back from vendors. Tap Record a refund and enter the amount, how it came, into which account, its reference and why. Once part of a payment has come back as a refund, that payment cannot be marked returned.', ['pay:vm.record_refund', 'pay:field.into']],
       ['A group company refunds us, or says our payment came back', 'A refund from a group company waits at the top of Money back from vendors: open it and tap Record the refund (same amount, day, way and reference, into the account you pick), or Turn down with the reason; they are told either way. When a group company says our payment came back, it is marked in red under Payments made: tap Returned unpaid on it.'],
       ['What each status means: Payment to a vendor', 'Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back. Came back: the bank gave it back; the bills it paid are open again.'],
-      ['Paying an advance against the order', 'If the vendor wants part of the money before delivery, enter Advance allowed before delivery (%) on the order: it is approved with the order. Once approved, the order shows Advance: paid … of … and Pay an advance (for those who pay vendors): the payment is tied to the order and can never be more than the share allowed. When the order\'s bill is entered, the advance is set against it at once, so only the rest is left to pay; it is not used for the vendor\'s other bills.']
+      ['Paying an advance against the order', 'If the vendor wants part of the money before delivery, enter Advance allowed before delivery (%) on the order: it is approved with the order. Once approved, the order shows Advance: paid … of … and Pay an advance (for those who pay vendors): the payment is tied to the order and can never be more than the share allowed. When the order\'s bill is entered, the advance is set against it at once, so only the rest is left to pay; it is not used for the vendor\'s other bills.'],
+      ['Our own bank account is not set up yet', 'Tap Bank and cash accounts at the top of Pay vendors or the Payment queue. Add a bank account with its bank, branch, account number (typed twice), IFSC and UPI id; for an overdraft or cash credit account enter the sanctioned limit. Open an account to change it or to set its Bank file layout. The button shows only to people who keep the bank accounts, and it is there even when the Chart of accounts is not. Tick Printed on bills for the account customers pay into. In Bank file layout, Add a column for each column of the bank\'s sample file, or tap Use the standard layout to go back to the usual one.', ['banks:x.add_bank', 'banks:bf.title', 'banks:bf.standard']]
     ],
     rel: ['supplier_bill', 'queue'] },
 

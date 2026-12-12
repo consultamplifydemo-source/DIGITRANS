@@ -15,6 +15,7 @@ var ACCOUNTS_ACTIONS = {
   'coa.groupSave': { any: ['mdm.ledger_group.create', 'mdm.ledger_group.edit'], fn: function (p, u) { return apiCoaGroupSave_(p, u); } },
   'coa.ledgerSave': { any: ['mdm.ledger.create', 'mdm.ledger.edit'], fn: function (p, u) { return apiCoaLedgerSave_(p, u); } },
   'banks.save': { any: ['mdm.bank_account.create', 'mdm.bank_account.edit'], fn: function (p, u) { return apiBankSave_(p, u); } },   // Drop 19.13
+  'banks.list': { any: ['mdm.bank_account.create', 'mdm.bank_account.edit'], fn: function (p, u) { return apiBanksList_(p, u); } },   // ABTEC 12 Dec 2026: Pay vendors › Our bank accounts, without the chart of accounts
   'opening.get': { any: ['fin.voucher.post', 'fin.voucher.view'], fn: function (p, u) { return apiOpeningGet_(p, u); } },
   'opening.save': { p: 'fin.voucher.post', fn: function (p, u) { return apiOpeningSave_(p, u); } },
   'vouchers.list': { any: ['fin.voucher.view', 'fin.voucher.create', 'fin.voucher.post'], fn: function (p, u) { return apiVoucherList_(p, u); } },
@@ -124,7 +125,11 @@ function apiBankSave_(p, user) {
     var led = tx.insert('mdm.ledger', { code: String(code), name: name, ledger_group_id: same.ledger_group_id, ledger_type: type, sch3_line: same.sch3_line || '', cost_centre_required: false, allow_manual_posting: true, status: 'active', note: '' });
     tx.insert('mdm.bank_account', Object.assign({ ledger_id: led.id }, row));
   });
-  return apiCoaGet_({}, user);
+  return p.only ? apiBanksList_(p, user) : apiCoaGet_({}, user);   // only: the bank accounts screen of Pay vendors
+}
+/** banks.list: our bank and cash accounts alone (Pay vendors › Our bank accounts), for a company whose chart of accounts is hidden. */
+function apiBanksList_(p, user) {
+  return { banks: dtBankRows_(user, dtLedgerBalances_(user)), canBank: user.can('mdm.bank_account.create') || user.can('mdm.bank_account.edit') };
 }
 /**
  * Inside Ledger.post: money going out of a bank or cash account beyond its overdraft or cash credit limit (or below nil when it has none).

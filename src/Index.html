@@ -3370,7 +3370,7 @@ function paySoon(x) {
 function drawPay() {
   var d = S.pyd, s = S.py, vend = d.vendors.filter(function (x) { return x.partyId === s.partyId; })[0];
   var banks = d.banks.filter(function (b) { return s.mode === 'cash' ? b.kind === 'cash' : b.kind !== 'cash'; });
-  $('#app').innerHTML = bar(I('pay').caption, 'currency_rupee', true) + '<main>' + paySoon(d.soon) + (d.vendors.length ? '<div class="card">' +
+  $('#app').innerHTML = bar(I('pay').caption, 'currency_rupee', true) + '<main>' + banksBtn() + paySoon(d.soon) + (d.vendors.length ? '<div class="card">' +
     sel('p_party', T('field.vendor', 'Vendor'), [['', '—']].concat(d.vendors.map(function (x) { return [x.partyId, x.name + ' · ' + T('field.due', 'Due') + ' ' + money(x.due)]; })), s.partyId, 'partyId', ' onchange="keepPy();S.py.partyId=this.value;S.py.ticks=[];drawPay()"') +
     (vend ? '<div class="list">' + vend.bills.map(function (b) {
       var on = s.ticks.indexOf(b.id) >= 0;
@@ -4333,7 +4333,7 @@ function disputeResolve() { call('disputes.resolve', { id: S.dsp.id, version: S.
 PAGES.queue = function () { call('payments.queue', {}, function (d) { S.pq = d; drawQueue(); }); };
 function drawQueue() {
   var d = S.pq;
-  $('#app').innerHTML = bar(T('page.queue', 'Payment queue'), 'pending_actions', true) + '<main><div class="card"><div class="row wrap" style="gap:24px"><span><span class="muted">' + esc(T('field.due_now', 'Due now')) + '</span><br><b style="font-size:22px">' + money(d.dueNow) + '</b></span>' +
+  $('#app').innerHTML = bar(T('page.queue', 'Payment queue'), 'pending_actions', true) + '<main>' + banksBtn() + '<div class="card"><div class="row wrap" style="gap:24px"><span><span class="muted">' + esc(T('field.due_now', 'Due now')) + '</span><br><b style="font-size:22px">' + money(d.dueNow) + '</b></span>' +
     '<span><span class="muted">' + esc(T('field.all_open', 'All open')) + '</span><br><b style="font-size:22px">' + money(d.total) + '</b></span></div>' +
     (d.canPay && d.rows.some(function (r) { return !r.held; }) ? '<div class="row wrap noprint"><span class="muted grow" id="pq_sel">' + esc(T('pq.tick_note', 'Tick the bills to pay through the bank, then make the bank file.')) + '</span>' + (d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1 ? sel('pq_from', T('field.from', 'From'), d.banks.filter(function (b) { return b.kind !== 'cash'; }).map(function (b) { return [b.id, b.name]; }), '', 'bank_account_id') : '') + '<button class="btn ghost grow" id="pq_file" disabled onclick="pqBankFile()">' + ms('download') + esc(T('pq.bank_file', 'Bank file')) + '</button></div>' : '') + '</div>' +
     (d.rows.length ? d.rows.map(function (r, i) {
@@ -11056,7 +11056,7 @@ function acT(k, d) { return T('acc.' + k, d); }
 function drcr(n) { n = Number(n) || 0; return Math.abs(n) < 0.005 ? money(0) : money(Math.abs(n)) + ' ' + (n > 0 ? 'Dr' : 'Cr'); }
 var NATURE_ORDER_ = ['asset', 'liability', 'equity', 'income', 'expense'];
 
-PAGES.coa = function () { call('coa.get', {}, function (d) { S.coa = d; drawCoa(); }); };
+PAGES.coa = function () { call('coa.get', {}, function (d) { S.coa = d; S.bankOnly = false; drawCoa(); }); };
 function drawCoa() {
   var d = S.coa, kids = {}, leds = {};
   d.groups.forEach(function (g) { (kids[g.parentId] = kids[g.parentId] || []).push(g); });
@@ -11080,6 +11080,11 @@ function drawCoa() {
     coaBanks(d) +   /* Drop 19.13 */
     roots.map(function (g) { return '<div class="card list">' + tree(g, 0) + '</div>'; }).join('') + '</main>';
 }
+/* ABTEC 12 Dec 2026: our bank accounts on their own (Pay vendors and the Payment queue), for a company without the chart of accounts */
+function mayBank() { var m = S.me.may || {}; return !!(m['mdm.bank_account.create'] || m['mdm.bank_account.edit']); }
+function banksBtn() { return mayBank() ? '<div class="row noprint"><button class="btn ghost" style="width:auto" onclick="go(\'banks\')">' + ms('account_balance') + esc(acT('banks', 'Bank and cash accounts')) + '</button></div>' : ''; }
+PAGES.banks = function () { call('banks.list', {}, function (d) { S.coa = d; S.bankOnly = true; drawBanks(); }); };
+function drawBanks() { $('#app').innerHTML = bar(acT('banks', 'Bank and cash accounts'), 'account_balance', true) + '<main>' + coaBanks(S.coa) + '</main>'; }
 /* Drop 19.13: bank and cash accounts, with overdraft and cash credit limits */
 var BANK_KINDS = ['current', 'savings', 'overdraft', 'cash_credit', 'cash', 'upi_wallet'];
 function coaBanks(d) {
@@ -11162,8 +11167,8 @@ function bkfSave(standard) {
 function bankKind() { var k = v('bk_kind'); $('#bk_bankbox').hidden = k === 'cash'; $('#bk_limbox').hidden = ['overdraft', 'cash_credit'].indexOf(k) < 0; }
 function bankSave() {
   var b = S.bankF, k = v('bk_kind'), lim = ['overdraft', 'cash_credit'].indexOf(k) >= 0;
-  call('banks.save', { id: b.id || null, version: b.version, name: v('bk_name'), kind: k, bank_name: v('bk_bank'), branch_name: v('bk_branch'), account_no: v('bk_acc'), account_no_confirm: v('bk_acc2'), ifsc: v('bk_ifsc'), upi_id: v('bk_upi'), is_default_receipt: $('#bk_def').checked, limit_amount: lim ? v('bk_lim') : '' },
-    function (d) { closeModal(); S.coa = d; drawCoa(); toast(T('msg.saved', 'Saved'), 'account_balance'); });
+  call('banks.save', { id: b.id || null, version: b.version, name: v('bk_name'), kind: k, bank_name: v('bk_bank'), branch_name: v('bk_branch'), account_no: v('bk_acc'), account_no_confirm: v('bk_acc2'), ifsc: v('bk_ifsc'), upi_id: v('bk_upi'), is_default_receipt: $('#bk_def').checked, limit_amount: lim ? v('bk_lim') : '', only: !!S.bankOnly },
+    function (d) { closeModal(); S.coa = d; if (S.bankOnly) drawBanks(); else drawCoa(); toast(T('msg.saved', 'Saved'), 'account_balance'); });
 }
 function coaLineOpts(nature, blankLabel) { return [['', blankLabel]].concat((S.coa.lines[nature] || []).map(function (c) { return [c, opt(c)]; })); }
 function coaGroup(id) {
