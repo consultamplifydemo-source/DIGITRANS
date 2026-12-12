@@ -60,7 +60,7 @@ process.on('beforeExit', async () => {
       if ((r.right > W + 1 || r.left < -1) && !scroller(el)) { const k = name(el); if (!seenWide.has(k) && ![...seenWide].some(x => el.parentElement && x === name(el.parentElement))) { seenWide.add(k); out.push({ k: 'sticks out', m: k + ' ' + Math.round(r.left) + '..' + Math.round(r.right) }); } }
       if (el.matches('button, .chip, h1, h2, h3, label, .btn') && !el.matches('select,input,textarea')) {
         const cs = getComputedStyle(el);
-        if (el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && !el.matches('label'))   // text cut, or spilling out of its button out.push({ k: 'cut', m: name(el) + ' ' + el.scrollWidth + '>' + el.clientWidth });
+        if (el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && !el.matches('label')) /* text cut, or spilling out of its button */ out.push({ k: 'cut', m: name(el) + ' ' + el.scrollWidth + '>' + el.clientWidth });
       }
     }));
     // buttons lying over each other
