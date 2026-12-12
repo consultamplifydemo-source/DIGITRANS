@@ -73,7 +73,7 @@ function apiFreightPay_(p, user) {
   var items = dtItemsById_(), pl = {}; dtPoLines_(g.purchase_order_id).forEach(function (l) { pl[l.id] = l; });
   var rows = Store.find('purchase.grn_line', function (l) { return l.goods_receipt_id === g.id; }).map(function (l) {
     var held = dtChargeHeld_(l), q = held ? dtNum_(l.received_qty) - dtNum_(l.rejected_qty) : dtNum_(l.accepted_qty) || dtNum_(l.received_qty);
-    return { l: l, it: items[l.item_id] || {}, q: q, held: held, bv: Ledger.r2(q * dtNum_((pl[l.po_line_id] || {}).net_rate)) };
+    return { l: l, it: items[l.item_id] || {}, q: q, base: q * dtLineF_(pl[l.po_line_id]), held: held, bv: Ledger.r2(q * dtNum_((pl[l.po_line_id] || {}).net_rate)) };
   }).filter(function (r) { return r.q > 0; });
   var tot = rows.reduce(function (s, r) { return s + r.bv; }, 0);
   if (!(tot > 0)) throw new DtError('invalid', 'invalid', [{ field: 'grnId', message: 'That receipt has nothing to carry the freight' }]);
@@ -85,7 +85,7 @@ function apiFreightPay_(p, user) {
     var inStock = 0;
     if (stockOn && dtBool_(r.it.is_stocked) && dtNum_(r.l.accepted_qty) > 0) {
       var bal = dtHeldOf_(r.it.id, g.location_id, r.l.lot_id);   // Drop 19.84: the batch received
-      inStock = Math.max(0, Math.min(1, bal / r.q));
+      inStock = Math.max(0, Math.min(1, bal / r.base));   // held stock is in the stock unit, the line may be in bags (ported from the Purchase & Stores app's pass 7)
     }
     r.toStock = Ledger.r2(r.amount * inStock); r.toExpense = Ledger.r2(r.amount - r.toStock);
   });
