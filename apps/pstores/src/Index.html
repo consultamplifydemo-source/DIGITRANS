@@ -79,7 +79,7 @@ main::before{content:'';display:block;height:var(--toast-room,0px);margin-bottom
 select.inl,input.inl{min-height:48px;border:1.5px solid #B9BEB7;border-radius:12px;font:inherit;padding:0 10px;background:#fff;color:var(--ink);min-width:0}
 select.dial{width:118px;flex:none}
 .line .row.wrap,.row.wrap{flex-wrap:wrap;row-gap:8px}
-.row.wrap>.btn.grow{flex:1 1 9em}   /* Drop 19.1: a button takes a line of its own before it gets too narrow for its words */
+.row.wrap>.btn.grow{flex:1 1 9em;min-width:min-content}   /* pass 9: a long word moves the button to a line of its own rather than out of its border */   /* Drop 19.1: a button takes a line of its own before it gets too narrow for its words */
 .line select.lbl{width:132px;flex:none}
 button.mini{min-height:40px;border-radius:20px;border:1.5px solid #B9BEB7;background:#fff;padding:0 10px;font-size:var(--fs-sm);font-weight:600;color:var(--ink);display:inline-flex;align-items:center;gap:4px}
 button.mini.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-text)}
@@ -3735,7 +3735,7 @@ function regCell(c, x) {
 PAGES.register = function () {
   var r = S.reg, d = S.regs, f = S.regF;
   $('#app').innerHTML = bar(r.no + ' ' + r.title, 'summarize', true) + '<main><div class="card noprint">' + regFilters(r, d, f) +
-    '<div class="row"><button class="btn grow" onclick="regApply()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
+    '<div class="row wrap"><button class="btn grow" onclick="regApply()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
     '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button>' + exportMenuGet('reg', function (cb) { cb({ name: r.no + ' ' + r.title, cols: r.columns, rows: r.rows.map(function (x) { return r.columns.map(function (c) { return x[c.k]; }); }), foot: regFoot(r) }); }, regPdf, true) + '</div></div>' +
     '<div class="card"><span class="muted">' + esc(r.about) + ' · ' + fdate(r.from) + ' – ' + fdate(r.to) + ' · ' + r.count + (r.note ? ' · ' + esc(r.note) : '') + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr>' + r.columns.map(function (c) { return '<th' + (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? ' class="n"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     (r.rows.length ? r.rows.map(function (x) { return '<tr>' + r.columns.map(function (c) { return regCell(c, x); }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + r.columns.length + '" class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</td></tr>') +

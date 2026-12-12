@@ -30,6 +30,10 @@ const tight = page.split('\n').map((l, i) => { const j = l.indexOf('window.print
 check(!tight.length, 'every row with Print wraps on a phone', tight);
 check(/'<h1>' \+ esc\(title\)\.replace\(\/\(\[\\\/-\]\)/.test(page) && /@media \(max-width:480px\)\{header\.bar>\.ms\{display:none\}\}/.test(page), 'a title breaks at / and -, and on a phone the screen icon gives its room to the title');
 
+check(/\.row\.wrap>\.btn\.grow\{[^}]*min-width:min-content/.test(page), 'a button in a wrapping row keeps its longest word inside its border (Link for new vendors to register spilled 5 px in Malayalam)');
+
+check(/<div class="row wrap"><button class="btn grow" onclick="regApply\(\)">/.test(page), 'the reports Find row wraps (Find was squeezed to 36 px beside Print and Download in Malayalam)');
+
 // 2. status codes in server messages
 const raw = [];
 fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.gs')).forEach(f => {
