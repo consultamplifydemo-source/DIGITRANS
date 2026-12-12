@@ -167,8 +167,8 @@ Where a test set up a quotation, lead, commission, credit group, purchase order 
 
 - [ ] Steps: copy and adapt build tests (FAIL until the tools are copied); copy the tools and write CLAUDE.md; run `npm test`, `npm run test:ui`, `node tools/build.js` (PASS, size printed); commit.
 
-## Questions only Amplify can answer
-1. **KOT needs the counter (call 5).** Q1 left the counter sale out of Operations, but KOT bills a table through it. Plan: POS kept, off at install, switched on with KOT. Alternatively leave KOT to the Sales app.
-2. **Bought material (call 4).** With no purchase in this app, raw material and spares come in through Add stock as goods found, which posts Dr stock / Cr 4930 Stock found and gains (the only reasons in dd-3.04 for goods in). Acceptable for an operations-only client, or should such a client always have Purchase & Stores?
-3. **People (call 10).** Staff at client sites, drivers, providers and tasks need employees, which need positions. Plan: the CORE people screens (employees, org chart, work sites) are kept here too. Or should an operations-only client import employees from Excel only?
-4. **Serial numbers (call 6).** Warranty by a serial's delivery date needs SER (Purchase & Stores' module and its batch engine). Plan: left out, warranty picked by hand. Or bring SER in?
+## Questions answered by Amplify (12 Dec 2026)
+1. **KOT needs the counter (call 5).** Decided: bring the counter sale in, switched off, and DigiTrans turns it on with kitchen orders for a restaurant client.
+2. **Bought material (call 4).** Decided: bought material is entered through Add stock as goods found.
+3. **People (call 10).** Decided: keep the basic employee, org chart and work site screens in Operations, with no payroll or leave.
+4. **Serial numbers (call 6).** Decided: leave serial numbers out; the warranty end date is picked by hand.
