@@ -117,7 +117,17 @@ process.on('beforeExit', () => {
         check('...nor the order\'s value', g.data.order.total == null && g.data.order.taxable == null && g.data.order.tax == null, [g.data.order.total, g.data.order.taxable]);
         check('...nor its receipts and bills', !g.data.order.receipts.length && !g.data.order.bills.length, [g.data.order.receipts.length, g.data.order.bills.length]);
       }
+      // History (12 Dec 2026): the edit log's before and after keep the order's rates and totals hidden from gate security too
+      const MONEY = ['rate', 'discount_pct', 'net_rate', 'fx_price', 'fx_net', 'taxable_value', 'tax_total', 'total_value', 'freight_estimate', 'fx_total', 'value_before', 'value_after'];
+      const shown = h => { const out = []; JSON.stringify(h, (k, v) => { if (MONEY.indexOf(k) >= 0 && v !== '***' && v !== null && v !== '' && v !== undefined) out.push(k + '=' + v); return v; }); return out; };
+      { const ln = Store.find('purchase.po_line', l => l.purchase_order_id === o.id)[0];   // a rate and the total changed, as an amendment does
+        Tx.run('r5_hist', sys, tx => { tx.update('purchase.po_line', ln.id, { rate: 777.5, net_rate: 777.5 }); tx.update('purchase.purchase_order', o.id, { total_value: 98765.25, taxable_value: 88888.75 }); }); }
+      const hg = api('history.get', { table: 'purchase.purchase_order', id: o.id }, gate.tok);
+      check('gate security opens the order\'s history', hg.ok, hg.errors);
+      check('...which shows no rate, discount or total', hg.ok && !/777|98,?765|88,?888/.test(JSON.stringify(hg.data)) && !shown(hg.data).length && !/\\"(rate|net_rate|total_value|taxable_value)\\":\s*\d/.test(JSON.stringify(hg.data)), hg.ok ? shown(hg.data).slice(0, 6).concat((JSON.stringify(hg.data).match(/(rate|total_value)\\":\d+/g) || []).slice(0, 4)) : hg);
       const pe = makePerson('PURCHASE_EXEC'), full = api('po.get', { id: o.id }, pe.tok);
+      const hp = api('history.get', { table: 'purchase.purchase_order', id: o.id }, pe.tok);
+      check('the purchase executive\'s history still shows the new rate and total', hp.ok && /777/.test(JSON.stringify(hp.data)) && /98,?765/.test(JSON.stringify(hp.data)), hp.ok ? JSON.stringify(hp.data).slice(0, 300) : hp);
       check('the purchase executive still gets rates, receipts and bills', full.ok && full.data.order.lines.every(l => l.rate !== undefined) && full.data.order.receipts.length > 0 && full.data.order.total > 0, full.ok ? full.data.order.receipts.length : full);
     }
     check('the tax executive sees supplier bills but not debit notes', tc.can('purchase.supplier_bill.view') && !tc.can('purchase.debit_note.view'));

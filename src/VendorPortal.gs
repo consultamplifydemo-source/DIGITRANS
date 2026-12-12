@@ -105,6 +105,7 @@ var SEALED_LOG_KEYS_ = ['rate', 'discount_pct', 'fx_price', 'freight', 'taxable_
 /** An edit-log row with the figures of a sealed quote replaced by ***; any other row as it is. */
 function dtLogMask_(user, a) {
   if (a && a.schema_table === 'fin.provision_run' && !user.can('hr.payroll_run.view')) return dtProvLogMask_(a);   // per-person figures only for who sees payroll, as on the screen
+  if (a && PO_MONEY_LOG_[a.schema_table] && !user.can('purchase.po_line.view')) return dtKeysLogMask_(a, PO_MONEY_LOG_[a.schema_table]);   // 12 Dec 2026: gate security sees an order's history without its rates and totals, as on the order
   if (!a || !/^purchase\.supplier_quote(_line)?$/.test(a.schema_table)) return a;
   var q = a.schema_table === 'purchase.supplier_quote' ? Store.get('purchase.supplier_quote', a.record_id) : (function () { var l = Store.get('purchase.supplier_quote_line', a.record_id); return l ? Store.get('purchase.supplier_quote', l.supplier_quote_id) : null; })();
   if (!q || !dtQuoteSealed_(user, q)) return a;
@@ -116,6 +117,24 @@ function dtLogMask_(user, a) {
     return typeof v === 'string' ? JSON.stringify(c) : c;
   };
   return Object.assign({}, a, { before: m(a.before), after: m(a.after) });
+}
+/** 12 Dec 2026: the money of a purchase order and its lines and amendments, kept from people without purchase.po_line.view in the edit log and History. */
+var PO_MONEY_LOG_ = {
+  'purchase.purchase_order': ['taxable_value', 'tax_total', 'total_value', 'freight_estimate', 'advance_pct', 'fx_rate', 'fx_total'],
+  'purchase.po_line': ['rate', 'discount_pct', 'net_rate', 'fx_price', 'fx_net'],
+  'purchase.po_amendment': ['value_before', 'value_after', 'changes']
+};
+/** An edit-log row with the named keys of its before and after replaced by ***. */
+function dtKeysLogMask_(a, keys) {
+  var m = function (v) {
+    if (v == null || v === '') return v;
+    var o; try { o = typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return '***'; }
+    if (!o || typeof o !== 'object') return v;
+    var c = {}; Object.keys(o).forEach(function (k) { c[k] = keys.indexOf(k) >= 0 && o[k] != null && o[k] !== '' ? '***' : o[k]; });
+    return typeof v === 'string' ? JSON.stringify(c) : c;
+  };
+  var r = a.reason == null ? a.reason : String(a.reason).replace(/₹\s?[\d,]+(\.\d+)?/g, '₹***');   // a note that names amounts (the bill of entry's duty)
+  return Object.assign({}, a, { before: m(a.before), after: m(a.after), reason: r });
 }
 /** A staff-provision row of the edit log with its per-person list (names, wages, days, amounts) replaced by ***; the totals kept. */
 function dtProvLogMask_(a) {
