@@ -205,7 +205,7 @@ function apiPutawaySave_(p, user) {
   dtX1_(user);
   var from = Store.get('mdm.location', p.from_location_id); if (!from) throw new DtError('not_found', 'Not found');
   var inside = Stock._inside(from.id), items = dtItemsById_(), errs = [], want = {}, lines = [];
-  (p.lines || []).forEach(function (x, i) {
+  dtList_(p.lines, 'lines').forEach(function (x, i) {
     var q = Number(x.qty); if (!x.item_id || !(q > 0)) return;
     var to = Store.get('mdm.location', x.to_location_id);
     if (!to || inside.indexOf(to.id) < 0 || !dtLocActive_(to) || !Stock.holds(to)) { errs.push({ field: 'line' + i, message: 'Pick a bin inside ' + from.name }); return; }
@@ -328,7 +328,7 @@ function apiTransferSave_(p, user) {
     if (kind === 'to_branch' && from.branch_id === to.branch_id) errs.push({ field: 'to_location_id', message: 'That place is in the same branch: pick Within the branch' });
   }
   var want = {}, wantLot = {}, lines = [];
-  (p.lines || []).forEach(function (x, i) {
+  dtList_(p.lines, 'lines').forEach(function (x, i) {
     var q = Number(x.qty), it = items[x.item_id];
     if (!x.item_id && !x.qty) return;
     if (!it || !dtBool_(it.is_stocked)) { errs.push({ field: 'line' + i, message: 'Pick a stocked item' }); return; }
@@ -420,7 +420,7 @@ function apiTransferReceive_(p, user) {
   if (t.status !== 'in_transit') throw new DtError('invalid', 'These goods are not on the way: ' + t.status.replace(/_/g, ' '));
   if (t.dispatched_by === user.id) throw new DtError('sod', 'Someone other than the sender counts the goods in');
   var lines = Store.find('purchase.stock_transfer_line', function (l) { return l.stock_transfer_id === t.id; }), errs = [], got = {};
-  (p.lines || []).forEach(function (x) { got[x.lineId] = x; });
+  dtList_(p.lines, 'lines').forEach(function (x) { got[x.lineId] = x; });
   lines.forEach(function (l, i) {
     var x = got[l.id], rq = x && x.received_qty !== '' && x.received_qty != null ? Number(x.received_qty) : NaN;
     if (isNaN(rq) || rq < 0) { errs.push({ field: 'line' + i, message: 'Enter what arrived' }); return; }
@@ -509,7 +509,7 @@ function apiAdjustSave_(p, user) {
   var errs = [], items = dtItemsById_(), lines = [], outBy = {};
   var fromCount = typeof p._inTx === 'function';   // Drop 9.4: a stock count's differences (only ever from Counts.gs: a page cannot send a function)
   if (!String(p.note || '').trim()) errs.push({ field: 'note', message: 'Say what happened' });
-  (p.lines || []).forEach(function (x, i) {
+  dtList_(p.lines, 'lines').forEach(function (x, i) {
     if (!x.item_id && !x.qty) return;
     var it = items[x.item_id], loc = Store.get('mdm.location', x.location_id), q = Number(x.qty), dir = x.direction === 'in' ? 'in' : 'out';
     if (!it || !dtBool_(it.is_stocked)) { errs.push({ field: 'line' + i, message: 'Pick a stocked item' }); return; }

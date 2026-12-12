@@ -33,7 +33,7 @@ function dtDocsMissing_(pt) {
 var WAIVER_KINDS_ = ['gst_certificate', 'no_gst_declaration', 'pan_card', 'cancelled_cheque'];
 /** Check waiver asks sent from the screen: [{kind, reason}] → the same, cleaned. */
 function dtWaiversIn_(list, errs) {
-  return (list || []).filter(function (w) { return w && w.kind; }).map(function (w) {
+  return dtList_(list, 'waivers').filter(function (w) { return w && w.kind; }).map(function (w) {
     if (WAIVER_KINDS_.indexOf(w.kind) < 0) { errs.push({ field: 'doc_' + w.kind, message: 'Pick the document to waive' }); return null; }
     var reason = String(w.reason || '').trim();
     if (reason.length < 5) { errs.push({ field: 'waiver_' + w.kind, message: 'Say why the party cannot give the ' + DOC_KIND_LABEL_[w.kind] }); return null; }
@@ -93,7 +93,7 @@ function dtWaiversOut_(partyId) {
 
 /** Check files sent from the screen: [{kind, dataUrl, fileName, doc_no}] → [{kind, mime, bytes, ext, fileName, doc_no, kb}]. */
 function dtDocsIn_(list, errs, party) {   // party: a party document (Drop 17.2: label and expiry); others only check the file
-  return (list || []).filter(function (d) { return d && d.dataUrl; }).map(function (d) {
+  return dtList_(list, 'documents').filter(function (d) { return d && d.dataUrl; }).map(function (d) {
     var m = /^data:([a-z\/+.-]+);base64,(.+)$/i.exec(String(d.dataUrl)), field = 'doc_' + d.kind;
     if (!DOC_KIND_LABEL_[d.kind]) { errs.push({ field: field, message: 'Pick what the document is' }); return null; }
     var mimes = party && typeof PARTY_MIMES_ !== 'undefined' ? PARTY_MIMES_ : DOC_MIMES_;   // Drop 17.5: party documents are PDF or JPEG

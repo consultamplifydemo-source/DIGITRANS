@@ -69,7 +69,7 @@ function apiContractSave_(p, user) {
   if (!v) errs.push({ field: 'vendor', message: 'Pick a vendor' });
   if (v && !c && typeof dtDocGate_ === 'function') dtDocGate_(user, v.party_id, 'a new rate contract');   // Drop 17.2
   if (!p.valid_from || !p.valid_to || dtDay_(p.valid_to) < dtDay_(p.valid_from)) errs.push({ field: 'valid_to', message: 'Give the period: from and to' });
-  var lines = (p.lines || []).filter(function (l) { return l.item_id; });
+  var lines = dtList_(p.lines, 'lines').filter(function (l) { return l.item_id; });
   if (!lines.length) errs.push({ field: 'lines', message: 'Add at least one item' });
   var seen = {};
   lines.forEach(function (l) {
@@ -227,7 +227,7 @@ function apiRfqSave_(p, user) {
   if (x && x.status !== 'draft') throw new DtError('invalid', 'This RFQ is already ' + x.status);
   var r = Store.get('purchase.purchase_request', p.requestId || (x && x.purchase_request_id));
   if (!r || !dtReqOpen_(r)) throw new DtError('invalid', 'An RFQ is made for an approved request');
-  var ids = (p.vendorPartyIds || []).filter(function (id, i, a) { return a.indexOf(id) === i && dtVendorByParty_(id); });
+  var ids = dtList_(p.vendorPartyIds, 'vendorPartyIds').filter(function (id, i, a) { return a.indexOf(id) === i && dtVendorByParty_(id); });
   if (dtVendorItemsOn_(user)) {   // Drop 19.68: only vendors linked to at least one item of the request are invited
     var its = dtReqLines_(r.id).map(function (l) { return l.item_id; }).filter(Boolean);
     var none = its.length ? ids.filter(function (id) { var m = dtVendorLinks_(id); return !its.some(function (i) { return m[i]; }); }) : [];
@@ -383,7 +383,7 @@ function apiVendorDocument_(p, user) {
 /** The items a vendor is approved to supply, in order of preference. p: {partyId, items:[{item_id, preference, lead_time_days, min_order_qty}]} */
 function apiVendorItems_(p, user) {
   var v = dtVendorByParty_(p.partyId); if (!v) throw new DtError('not_found', 'Not found');
-  var want = (p.items || []).filter(function (x) { return Store.get('mdm.item', x.item_id); }), cur = {};
+  var want = dtList_(p.items, 'items').filter(function (x) { return Store.get('mdm.item', x.item_id); }), cur = {};
   Store.find('mdm.vendor_item', function (x) { return x.vendor_party_id === v.party_id; }).forEach(function (x) { cur[x.item_id] = x; });
   Tx.run('vendor_items', user, function (tx) {
     var keep = {};
@@ -411,7 +411,7 @@ function dtItemSuppliers_(itemId) {
 function apiItemVendors_(p, user) {
   var it = Store.get('mdm.item', p.itemId); if (!it) throw new DtError('not_found', 'Not found');
   var errs = [], seen = {};
-  var want = (p.vendors || []).filter(function (x) { return x && x.vendor_party_id; });
+  var want = dtList_(p.vendors, 'vendors').filter(function (x) { return x && x.vendor_party_id; });
   want.forEach(function (x) {
     if (!dtVendorByParty_(x.vendor_party_id)) errs.push({ field: 'vendors', message: 'Not a vendor' });
     if (seen[x.vendor_party_id]) errs.push({ field: 'vendors', message: (dtParty_(x.vendor_party_id) || {}).name + ' is on the list twice' }); seen[x.vendor_party_id] = true;
@@ -464,7 +464,7 @@ function apiPoAmend_(p, user) {
   if (Store.find('purchase.po_amendment', function (a) { return a.purchase_order_id === o.id && a.status === 'awaiting_approval'; }).length) throw new DtError('invalid', 'An earlier amendment is still waiting for approval');
   if (o.currency_code) throw new DtError('invalid', 'An order in ' + o.currency_code + ' is not amended: close it short and make a new one');
   var lines = dtPoLines_(o.id), items = dtItemsById_(), errs = [], intra = dtVendorState_(o.vendor_party_id) === dtBranchState_(user) || !dtVendorState_(o.vendor_party_id);
-  var byId = {}; (p.lines || []).forEach(function (x) { byId[x.id] = x; });
+  var byId = {}; dtList_(p.lines, 'lines').forEach(function (x) { byId[x.id] = x; });
   var rateChanged = false, out = [], taxable = 0, tax = 0;
   lines.forEach(function (l) {
     var x = byId[l.id] || {}, qty = x.qty === undefined || x.qty === '' ? dtNum_(l.qty) : dtNum_(x.qty), rate = x.rate === undefined || x.rate === '' ? dtNum_(l.rate) : dtNum_(x.rate);

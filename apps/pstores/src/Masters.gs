@@ -199,7 +199,7 @@ function apiPartyCheck_(p, user) {
   var gst = String(p.gstin || '').toUpperCase().trim(), pan = String(p.pan || '').toUpperCase().trim();
   if (!pan && GSTIN_RE.test(gst)) pan = gst.substr(2, 10);
   var panH = pan && PAN_RE.test(pan) ? dtKeyHash_(pan) : null;
-  var phones = (p.e164 || []).filter(String), mails = (p.emails || []).map(function (m) { return String(m).toLowerCase(); }).filter(String);
+  var phones = dtList_(p.e164, 'e164').filter(String), mails = dtList_(p.emails, 'emails').map(function (m) { return String(m).toLowerCase(); }).filter(String);
   var byPoint = {};
   Store.find('mdm.party_contact_point', function (x) { return (x.e164 && phones.indexOf(x.e164) >= 0) || (x.channel === 'email' && mails.indexOf(x.value) >= 0); })
     .forEach(function (x) { byPoint[x.party_id] = x.channel === 'email' ? 'email' : 'phone'; });
@@ -264,7 +264,7 @@ function apiPartySave_(p, user) {
   } else if (a.pin_code && !/^[A-Za-z0-9 \-]{2,10}$/.test(String(a.pin_code))) errs.push({ field: 'pin_code', message: 'Check the postal code' });
 
   // phones and emails
-  var points = (p.points || []).filter(function (x) { return !x.remove && String(x.value || '').trim(); }).map(function (x, i) {
+  var points = dtList_(p.points, 'points').filter(function (x) { return !x.remove && String(x.value || '').trim(); }).map(function (x, i) {
     var o = { id: x.id, version: x.version, channel: x.channel === 'email' ? 'email' : (x.channel === 'landline' ? 'landline' : 'mobile'), label: L.labels.indexOf(x.label) >= 0 ? x.label : 'office',
       has_whatsapp: x.channel === 'mobile' && !!x.has_whatsapp, is_primary: !!x.is_primary, country_code: '', e164: '' };
     if (o.channel === 'email') {
@@ -582,6 +582,7 @@ function apiItemSave_(p, user) {
   var follows = p.tax_follows_hsn === undefined ? true : !!p.tax_follows_hsn;
   if (follows && hsnRow && hsnRow.tax_code_id && hsnRow.rate_status === 'verified') p.tax_code_id = hsnRow.tax_code_id;
   var tc = Store.get('mdm.tax_code', p.tax_code_id);
+  if (p.tax_code_id && !tc) errs.push({ field: 'tax_code_id', message: 'Pick a GST rate from the list' });   // pass 4: an unknown rate
   if (tc && tc.valid_to && dtDay_(tc.valid_to) < dtDay_()) errs.push({ field: 'tax_code_id', message: tc.name + ' ended on ' + Utilities.formatDate(new Date(tc.valid_to), 'Asia/Kolkata', 'dd-MM-yyyy') + '; pick the current rate' });
   // Drop 23.3: the kind of goods; kept when not sent (a tax check, an older page); a service is always 'service'
   var tOld = p.id ? Store.get('mdm.item', p.id) : null, isSvc = p.kind === 'service' || /^99/.test(hsn);
@@ -590,6 +591,7 @@ function apiItemSave_(p, user) {
   // Drop 19.14: several barcodes; every one belongs to this item only
   var bOld = p.id ? Store.get('mdm.item', p.id) : null, bMain = p.barcode === undefined && bOld ? String(bOld.barcode || '') : String(p.barcode || '').trim();
   var bMore = p.other_barcodes === undefined ? (bOld ? dtItemBarcodes_({ other_barcodes: bOld.other_barcodes }) : []) : String(p.other_barcodes || '').split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  ['barcode', 'other_barcodes'].forEach(function (k) { if (p[k] !== undefined && p[k] !== null && typeof p[k] !== 'string' && typeof p[k] !== 'number') { errs.push({ field: k, message: 'Enter text' }); if (k === 'barcode') bMain = ''; else bMore = []; } });   // pass 4
   var bAll = (bMain ? [bMain] : []).concat(bMore), bSeen = {};
   bAll.forEach(function (c) { if (bSeen[c]) errs.push({ field: 'other_barcodes', message: 'Barcode ' + c + ' is on this item twice' }); bSeen[c] = true; });
   if (bAll.length) Store.find('mdm.item', function (x) { return x.company_id === user.companyId && x.id !== p.id && !x.deleted_at; }).forEach(function (x) { dtItemBarcodes_(x).forEach(function (c) { if (bSeen[c]) errs.push({ field: bMain === c ? 'barcode' : 'other_barcodes', message: 'Barcode ' + c + ' is already on ' + x.name }); }); });
@@ -723,7 +725,7 @@ function dtUnitsIn_(p, before) {
   var list = null, have = {};
   if (p.conversions !== undefined) {
     list = []; var errs = [];
-    (p.conversions || []).forEach(function (c, k) {
+    dtList_(p.conversions, 'conversions').forEach(function (c, k) {
       var u = String(c.uom || '').trim(); if (!u && (c.factor === '' || c.factor == null)) return;
       var f = Number(c.factor);
       if (!known[u]) errs.push({ field: 'conv_' + k, message: 'Pick the unit' });

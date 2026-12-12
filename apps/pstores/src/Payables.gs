@@ -135,7 +135,7 @@ function apiPaymentQueue_(p, user) {
  * added up, the bill numbers as narration. Vendors without one are listed apart. Logged as an export; payments are confirmed as before.
  */
 function apiPaymentBankFile_(p, user) {
-  var ids = (p.ids || []).filter(function (x) { return typeof x === 'string'; }), by = {}, order = [];
+  var ids = dtList_(p.ids, 'ids').filter(function (x) { return typeof x === 'string'; }), by = {}, order = [];
   if (!ids.length) throw new DtError('invalid', 'Tick the bills to pay', [{ field: 'ids', message: 'Tick the bills to pay' }]);
   ids.forEach(function (id) {
     var x = Store.get('fin.open_item', id); if (!x || x.company_id !== user.companyId || x.side !== 'payable' || dtNum_(x.balance) <= 0.005) return;

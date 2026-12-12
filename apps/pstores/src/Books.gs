@@ -62,7 +62,7 @@ function apiStatementMatch_(p, user) {
   var refs = {}; Store.find('fin.payment', function (x) { return x.party_id === p.partyId; }).forEach(function (x) { refs[x.payment_no] = x.instrument_no || ''; });   // a payment is known to the vendor by its bank reference
   var ours = s.lines.map(function (l, i) { return { i: i, date: dtYmd_(l.date), document: l.document, ref: refs[l.document] || '', amount: Ledger.r2(l.credit || l.debit), side: l.credit ? 'bill' : 'paid', used: false }; });
   var matched = [], onlyTheirs = [], theirBal = 0;
-  (p.rows || []).forEach(function (r) {
+  dtList_(p.rows, 'rows').forEach(function (r) {
     var dr = Ledger.r2(dtNum_(r.debit)), cr = Ledger.r2(dtNum_(r.credit)), amt = dr || cr, side = dr ? 'bill' : 'paid', doc = norm(r.document); if (!amt) return;
     theirBal = Ledger.r2(theirBal + dr - cr);
     var hit = ours.filter(function (o) { return !o.used && o.side === side && Math.abs(o.amount - amt) < 0.01 && (doc ? norm(o.document).indexOf(doc) >= 0 || (o.ref && norm(o.ref) === doc) : Math.abs(dtDay_(o.date) - dtDay_(dtDateIn_(r.date) || o.date)) <= 7 * 864e5); })[0];

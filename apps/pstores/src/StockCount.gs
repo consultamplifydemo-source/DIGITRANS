@@ -97,11 +97,11 @@ function apiCountSave_(p, user) {
   if (c.status !== 'open') throw new DtError('invalid', 'This count is ' + c.status + ': changes need a correction');
   var lines = {}; Store.find('purchase.stock_count_line', function (l) { return l.stock_count_id === c.id; }).forEach(function (l) { lines[l.id] = l; });
   var errs = [];
-  (p.lines || []).forEach(function (x) { if (x.closing !== '' && x.closing != null && (isNaN(Number(x.closing)) || Number(x.closing) < 0)) errs.push({ field: 'closing_' + x.id, message: 'Enter the count as a number' }); });
+  dtList_(p.lines, 'lines').forEach(function (x) { if (x.closing !== '' && x.closing != null && (isNaN(Number(x.closing)) || Number(x.closing) < 0)) errs.push({ field: 'closing_' + x.id, message: 'Enter the count as a number' }); });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   // refresh today's receipts and issues, which may have changed since the sheet opened
   Tx.run('count_save', user, function (tx) {
-    (p.lines || []).forEach(function (x) {
+    dtList_(p.lines, 'lines').forEach(function (x) {
       var l = lines[x.id]; if (!l) return;
       var mv = dtDayMoves_(l.item_id, c.location_id, c.count_date), counted = x.closing !== '' && x.closing != null;
       tx.update('purchase.stock_count_line', l.id, { closing_qty: counted ? Number(x.closing) : '', counted: counted, remark: x.remark !== undefined ? x.remark : l.remark, receipts_qty: mv.receipts, issues_qty: mv.issues,
