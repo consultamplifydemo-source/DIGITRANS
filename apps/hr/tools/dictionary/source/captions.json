@@ -13,5 +13,10 @@
  {"key": "app.joiners", "en": "Joiners", "hi": "नए जुड़े", "ml": "പുതുതായി ചേർന്നവർ"},
  {"key": "app.leavers", "en": "Leavers", "hi": "छोड़कर गए", "ml": "വിട്ടുപോയവർ"},
  {"key": "app.leave_year", "en": "Leave year", "hi": "छुट्टी वर्ष", "ml": "അവധി വർഷം"},
- {"key": "app.leave_type", "en": "Kind of leave", "hi": "छुट्टी का प्रकार", "ml": "അവധിയുടെ തരം"}
+ {"key": "app.leave_type", "en": "Kind of leave", "hi": "छुट्टी का प्रकार", "ml": "അവധിയുടെ തരം"},
+ {"key": "app.reports_pay", "en": "Pay", "hi": "वेतन", "ml": "ശമ്പളം"},
+ {"key": "app.reports_hiring", "en": "Hiring", "hi": "भर्ती", "ml": "നിയമനം"},
+ {"key": "app.run_kind", "en": "Kind of run", "hi": "पेरोल का प्रकार", "ml": "പേറോളിന്റെ തരം"},
+ {"key": "app.rec_funnel", "en": "Reached the stage", "hi": "इस चरण तक पहुँचे", "ml": "ഈ ഘട്ടത്തിലെത്തിയവർ"},
+ {"key": "app.rec_closed", "en": "Closed", "hi": "बंद हुए", "ml": "അവസാനിച്ചവ"}
 ]

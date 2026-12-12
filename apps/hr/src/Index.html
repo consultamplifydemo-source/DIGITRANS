@@ -1437,8 +1437,8 @@ function chk(id, label, on, ro) { return '<label class="check" style="display:fl
 PAGES.registers = function () {
   call('registers.list', {}, function (d) {
     S.regs = d;
-    // HR app (Task 7): Reports, in groups (People, Time, Checks)
-    var groups = [['people', 'app.reports_people', 'People', 'groups'], ['time', 'app.reports_time', 'Time', 'schedule'], ['checks', 'app.reports_checks', 'Checks', 'checklist']];
+    // HR app (Tasks 7, 8): Reports, in groups (People, Time, Pay, Hiring, Checks)
+    var groups = [['people', 'app.reports_people', 'People', 'groups'], ['time', 'app.reports_time', 'Time', 'schedule'], ['pay', 'app.reports_pay', 'Pay', 'payments'], ['hiring', 'app.reports_hiring', 'Hiring', 'person_search'], ['checks', 'app.reports_checks', 'Checks', 'checklist']];
     $('#app').innerHTML = bar(T('app.reports', 'Reports'), 'summarize', true) + '<main>' + groups.map(function (g) {
       var rs = d.registers.filter(function (r) { return r.group === g[0]; }); if (!rs.length) return '';
       return '<b class="row">' + ms(g[3]) + esc(T(g[1], g[2])) + '</b><div class="card list">' + rs.map(function (r) {
@@ -1452,7 +1452,7 @@ function regName(r) { return (r.no ? r.no + ' ' : '') + r.title; }
 function openRegister(id, item) { if (!S.regs) { call('registers.list', {}, function (d) { S.regs = d; openRegister(id, item); }); return; } var def = (S.regs && S.regs.registers || []).filter(function (r) { return r.id === id; })[0]; S.regF = def && def.filters ? { item: item || '' } : (S.regF && !S.regF.item ? S.regF : {}); S.regId = id; runRegister(); }
 function runRegister() {
   var f = S.regF;
-  S.regP = { id: S.regId, from: f.from, to: f.to, dept: f.dept, status: f.status, days: f.days, desig: f.desig, branch: f.branch, month: f.month, year: f.year, ltype: f.ltype };
+  S.regP = { id: S.regId, from: f.from, to: f.to, dept: f.dept, status: f.status, days: f.days, desig: f.desig, branch: f.branch, month: f.month, year: f.year, ltype: f.ltype, kind: f.kind, req: f.req };
   call('registers.run', S.regP, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
 }
 /** The filters a register shows: the purchase ones (from, to, party, department), or those it lists (Drop 9.6 stock reports). */
@@ -1472,11 +1472,14 @@ function regFilters(r, d, f) {
   if (has('branch')) parts.push(pick('rf_branch', T('field.branch', 'Branch'), d.branches || [], f.branch));
   if (has('ltype')) parts.push(pick('rf_ltype', T('app.leave_type', 'Kind of leave'), d.leaveTypes || [], f.ltype));
   if (has('status')) parts.push(pick('rf_st', T('field.status', 'Status'), (ch.status || []).map(function (k) { return { id: k, name: opt(k) }; }), f.status));
+  // Task 8: the kind of payroll run (16.06) and the requisition (16.10)
+  if (has('kind')) parts.push(pick('rf_kind', T('app.run_kind', 'Kind of run'), (ch.kind || []).map(function (k) { return { id: k, name: opt(k) }; }), f.kind));
+  if (has('req')) parts.push(pick('rf_req', T('app.requisition', 'Requisition'), d.requisitions || [], f.req));
   return '<div class="prices" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + parts.join('') + '</div>';
 }
 function regApply() {
   var g = function (id) { return $('#' + id) ? v(id) : ''; };
-  S.regF = { from: g('rf_from'), to: g('rf_to'), dept: g('rf_d'), days: g('rf_days'), desig: g('rf_desig'), branch: g('rf_branch'), month: g('rf_month'), year: g('rf_year'), ltype: g('rf_ltype'), status: g('rf_st') };
+  S.regF = { from: g('rf_from'), to: g('rf_to'), dept: g('rf_d'), days: g('rf_days'), desig: g('rf_desig'), branch: g('rf_branch'), month: g('rf_month'), year: g('rf_year'), ltype: g('rf_ltype'), status: g('rf_st'), kind: g('rf_kind'), req: g('rf_req') };
   runRegister();
 }
 function regCell(c, x) {

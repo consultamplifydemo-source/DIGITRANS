@@ -1,7 +1,9 @@
 // HR app (Task 7) in the real page, on a phone, in Malayalam: the HR Manager opens Reports (People, Time), runs 16.04 Attendance summary for
 // November 2026, downloads Excel and reads it back with SheetJS: figures are numbers, the department in words, and the totals row matches the
 // figures by hand (Babu: present 21.5, half 1, late 2, leave 2, absent 1, weekly off 4, holiday 1, 172 hours, 1 hour overtime). Then 16.01
-// Employee list: its CSV ends with the totals row (2 people) and its dates are dates in Excel.
+// Employee list: its CSV ends with the totals row (2 people) and its dates are dates in Excel. Task 8: the Pay and Hiring groups, and 16.06
+// Payroll register for November 2026 (Priya basic ₹20,000, Paul ₹25,000) downloaded to Excel: amounts are numbers, the kind of run in
+// words, the totals row ₹45,000 gross.
 // Needs an xlsx@0.18.5 package: XLSX_LIB, else the sibling digitrans-purchase's node_modules/xlsx.
 const fs = require('fs'), path = require('path');
 const LIBS = [process.env.XLSX_LIB, 'C:/Users/Leejoe/.claude/digitrans-purchase/node_modules/xlsx', path.join(__dirname, '../../../../../../../digitrans-purchase/node_modules/xlsx')].filter(Boolean);
@@ -105,5 +107,36 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const asha = a2.find(r => r[1] === 'Asha A') || [];
   expect('16.01 in Excel: joining and probation end are dates, status in words', asha[h2.indexOf('Joined')] instanceof Date && asha[h2.indexOf('Probation ends')] instanceof Date && asha[h2.indexOf('Status')] === ml['opt.active'], asha);
   expect('the menu offers PDF too', await (async () => { await p.click('main button:has(span:text-is("download"))'); await wait(300); return p.isVisible('#exm_reg button:has(span:text-is("picture_as_pdf"))'); })());
+
+  // ---- Task 8: 16.06 Payroll register, November 2026 (the payroll is made here, after 16.01's figures were checked)
+  const au = ok(api('users.save', { name: 'Arun Accounts', login: 'arunui8@demo.in', roles: ['ACC_MGR'] }, dt), 'acc'), acc = signInAs('arunui8@demo.in', au.tempPin, '916571');
+  const hire8 = b => ok(api('employees.save', Object.assign({ type: 'permanent', att: { mode: 'not_tracked' }, positionId: pSk, joined: '2026-08-01' }, b), hr), 'emp').employee;
+  [[hire8({ first: 'Priya', last: 'P', phone: '9847300031' }), 20000], [hire8({ first: 'Paul', last: 'Q', phone: '9847300032' }), 25000]].forEach(([e, basic]) => {
+    const s = ok(api('pay.salarySave', { employeeId: e.id, from: '2026-08-01', components: { BASIC: basic }, reason: 'joining', regime: 'new' }, hr), 'sal').salaries[0];
+    ok(api('pay.salaryDecide', { id: s.id, version: s.version, decision: 'approve' }, dt), 'approve sal');
+  });
+  const run8 = ok(api('pay.calc', { period: '2026-11' }, hr), 'calc').run.id, rv = () => Store.get('hr.payroll_run', run8).version;
+  ok(api('pay.approve', { id: run8, version: rv() }, acc), 'approve'); ok(api('pay.authorise', { id: run8, version: rv() }, hr), 'authorise'); ok(api('pay.post', { id: run8, version: rv() }, acc), 'post');
+  await p.evaluate(() => { S.regs = null; go('registers'); }); await wait(1300);
+  const t4 = await k.text();
+  expect('Reports shows the Pay and Hiring groups in Malayalam, with 16.06, 16.07, 16.09 and 16.10', [M('app.reports_pay'), M('app.reports_hiring'), '16.06 Payroll register', '16.07 PF, ESI, PT and TDS by month', '16.09 Loans and advances', '16.10 Recruitment funnel', '16.08 Overtime'].every(x => t4.includes(x)) &&
+    t4.indexOf('16.06') > t4.indexOf(M('app.reports_pay')) && t4.indexOf('16.10') > t4.indexOf(M('app.reports_hiring')), t4.slice(0, 1200));
+  await clearToasts();
+  await p.click('main button:has-text("16.06 Payroll register")'); await wait(1300);
+  expect('16.06 offers the month, the kind of run and the department', await p.isVisible('#rf_month') && await p.isVisible('#rf_kind') && await p.isVisible('#rf_d'));
+  await p.fill('#rf_month', '2026-11'); await p.click('main button:has(span:text-is("filter_alt"))'); await wait(1300);
+  const t5 = await k.text();
+  expect('16.06 lists Priya and Paul', t5.includes('Priya P') && t5.includes('Paul Q') && !t5.includes('app.'), t5.slice(0, 600));
+  expect('16.06 fits a phone', await k.fits());
+  await k.shot('4-payroll');
+  await clearToasts();
+  await p.click('main button:has(span:text-is("download"))'); await wait(300);
+  const [d6] = await Promise.all([p.waitForEvent('download'), p.click('#exm_reg button:has(span:text-is("table_view"))')]);
+  const f6 = path.join(require('os').tmpdir(), 'dt-hr-reports-16.06.xlsx'); await d6.saveAs(f6);
+  const w6 = XLSX.readFile(f6, { cellDates: true }), a6 = XLSX.utils.sheet_to_json(w6.Sheets[w6.SheetNames[0]], { header: 1, raw: true }), h6 = a6[0];
+  const b6 = a6.slice(1).filter(r => r[1] && !/^Total|^ആകെ/.test(String(r[0]))), tot6 = a6[a6.length - 1] || [], money6 = ['Gross', 'PF', 'ESI', 'Professional tax', 'TDS', 'Other deductions', 'Expense claims repaid', 'Net pay'];
+  expect('16.06 in Excel: the headings', h6.join('|') === 'Code|Name|Department|Kind of run|Days paid|' + money6.join('|'), h6);
+  expect('16.06 in Excel: two rows, amounts are numbers, the kind of run in words', b6.length === 2 && b6.every(r => money6.every(l => typeof r[h6.indexOf(l)] === 'number') && r[h6.indexOf('Kind of run')] === ml['opt.regular']), b6);
+  expect('16.06 in Excel: the totals row: gross ₹45,000, PF ₹5,400, ESI ₹150', tot6[0] === M('field.total_short') && tot6[h6.indexOf('Gross')] === 45000 && tot6[h6.indexOf('PF')] === 5400 && tot6[h6.indexOf('ESI')] === 150, tot6);
   await k.done();
 })();

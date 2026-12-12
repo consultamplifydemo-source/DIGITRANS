@@ -1,6 +1,9 @@
 // HR app (Task 7): Reports. The registers tile is shown as Reports and lists the reports a person may open, in groups: People 16.01–16.03,
 // Time 16.04, the attendance register (no number) and 16.05, Checks 10.13. Each report is the screens' own figures (apiAttRegister_,
 // dtLeaveBalance_, dtPosVacancies_, dtLineManagers_), checked against the screen's action and against figures worked out by hand.
+// Task 8 adds Pay (16.06 Payroll register, 16.07 PF, ESI, PT and TDS by month, 16.09 Loans and advances), 16.08 Overtime under Time and
+// Hiring (16.10 Recruitment funnel), each the screens' own (dtStatSlips_, dtStatMonth_ = stat.home's dues, dtPayOtRate_, dtLoanOut_,
+// apiRecReport_), checked against pay.run, stat.home, loan.list and rec.report and against figures by hand (the section at the end).
 // The chart (made here, not hr20's: its owner, GM and stores head would sit in the headcount): Purchase & Stores (D4) › Store Keeper,
 // one position of 3 places; HR & Administration (D6) › HR Executive, one position of 1, reporting to the Store Keeper position (so the
 // line manager shows). A HR Executive joined 1 Nov 2026 on 90 days' probation (ends 29 Jan 2027); B storekeeper since 1 Apr 2025;
@@ -33,9 +36,9 @@ const SEALED = /pan|aadhaar|bank|birth|dob|salary|ctc|gross|pay/i;
 const ui = uiBundle_('en'), uih = uiBundle_('hi'), uim = uiBundle_('ml');
 check('the registers tile is called Reports, in three languages', ui.icons.registers && ui.icons.registers.caption === 'Reports' && uih.icons.registers.caption === uih.text['app.reports'] && uih.text['app.reports'] !== 'Reports' && uim.icons.registers.caption === uim.text['app.reports'] && uim.text['app.reports'] !== 'Reports', [ui.icons.registers, uih.icons.registers]);
 const all = ok(api('registers.list', {}, hr), 'list');
-const GROUP = { employees: 'people', movement: 'people', headcount: 'people', att_summary: 'time', att_register: 'time', leave: 'time', audit: 'checks' };
-check('HR sees 16.01–16.05 and the attendance register, each in its group, in order (10.13 needs wf.audit_log.view, which the HR Manager has not)', all.registers.map(r => r.no || r.id).join() === '16.01,16.02,16.03,16.04,att_register,16.05' && all.registers.every(r => r.group === GROUP[r.id]), all.registers.map(r => r.no + ':' + r.id + ':' + r.group));
-check('the filters each report offers', JSON.stringify(all.registers.map(r => r.filters)) === JSON.stringify([['to', 'dept', 'desig', 'branch', 'status'], ['from', 'to', 'dept'], ['to', 'branch'], ['month', 'dept'], ['month'], ['year', 'dept', 'ltype']]), all.registers.map(r => r.filters));
+const GROUP = { employees: 'people', movement: 'people', headcount: 'people', att_summary: 'time', att_register: 'time', leave: 'time', overtime: 'time', payroll: 'pay', statutory: 'pay', loans: 'pay', funnel: 'hiring', audit: 'checks' };
+check('HR sees 16.01–16.10 and the attendance register, each in its group, in the groups\' order (10.13 needs wf.audit_log.view, which the HR Manager has not)', all.registers.map(r => r.no || r.id).join() === '16.01,16.02,16.03,16.04,att_register,16.05,16.08,16.06,16.07,16.09,16.10' && all.registers.every(r => r.group === GROUP[r.id]), all.registers.map(r => r.no + ':' + r.id + ':' + r.group));
+check('the filters each report offers', JSON.stringify(all.registers.map(r => r.filters)) === JSON.stringify([['to', 'dept', 'desig', 'branch', 'status'], ['from', 'to', 'dept'], ['to', 'branch'], ['month', 'dept'], ['month'], ['year', 'dept', 'ltype'], ['from', 'to', 'dept', 'status'], ['month', 'kind', 'dept'], ['from', 'to'], ['to', 'status'], ['from', 'to', 'req']]), all.registers.map(r => r.filters));
 check('the lists for the filters: designations, leave types and years', all.designations.some(d => d.name === 'Store Keeper') && all.leaveTypes.some(t => t.name === 'Casual leave') && all.years.some(y => y.id === '2026'), [all.designations.length, all.leaveTypes.length, all.years]);
 const homeTiles = tok => ok(api('me', {}, tok), 'me').tiles.map(t => t.a);
 check('HR has the Reports tile', homeTiles(hr).indexOf('registers') >= 0);
@@ -43,11 +46,12 @@ check('HR has the Reports tile', homeTiles(hr).indexOf('registers') >= 0);
 // a storekeeper (STORE_MGR: none of the report rights) sees no Reports tile and is refused every report
 const sm = mk('Kumar Stores', 'kumar7@demo.in', ['STORE_MGR'], '815517');
 check('a store manager without the rights has no Reports tile', homeTiles(sm).indexOf('registers') < 0, homeTiles(sm));
-check('… and cannot list or run a report', !api('registers.list', {}, sm).ok && ['employees', 'movement', 'headcount', 'att_summary', 'att_register', 'leave', 'audit'].every(id => !api('registers.run', { id }, sm).ok && !api('registers.pdf', { id }, sm).ok));
+const IDS = ['employees', 'movement', 'headcount', 'att_summary', 'att_register', 'leave', 'overtime', 'payroll', 'statutory', 'loans', 'funnel', 'audit'];
+check('… and cannot list or run a report', !api('registers.list', {}, sm).ok && IDS.every(id => !api('registers.run', { id }, sm).ok && !api('registers.pdf', { id }, sm).ok));
 
 // ---- 16.01 Employee list (as on today: A and B on the books, C left)
 let r = run('employees', { status: 'current' });
-check('16.01: the columns', r.columns.map(c => c.label).join('|') === 'Code|Name|Department|Designation|Position|Branch|Work site|Joined|Line manager|Probation ends|Status|People', r.columns.map(c => c.label));
+check('16.01: the columns', r.columns.map(c => c.label).join('|') === 'Code|Name|Department|Designation|Position|Branch|Work site|Joined|Line manager today|Probation ends|Status|People', r.columns.map(c => c.label));
 check('16.01: no sealed or pay column (PAN, Aadhaar, bank, date of birth, salary)', !r.columns.some(c => SEALED.test(c.k + ' ' + c.label)) && !r.rows.some(x => Object.keys(x).some(k => SEALED.test(k))), r.columns.map(c => c.k));
 check('16.01: active: 2 rows (Asha, Babu)', r.rows.length === 2 && r.rows.map(x => x.name).sort().join() === 'Asha A,Babu B', r.rows.map(x => x.name));
 const asha = r.rows.find(x => x.name === 'Asha A') || {};
@@ -77,7 +81,7 @@ check('16.02: December: Esha joined and left', run('movement', { from: '2026-12-
 // ---- 16.03 Headcount as on 30 Nov 2026
 r = run('headcount', { to: '2026-11-30' });
 const sk = r.rows.find(x => x.designation === 'Store Keeper') || {}, he = r.rows.find(x => x.designation === 'HR Executive') || {};
-check('16.03: the columns', r.columns.map(c => c.label).join('|') === 'Department|Designation|People|Positions|Vacant', r.columns.map(c => c.label));
+check('16.03: the columns', r.columns.map(c => c.label).join('|') === 'Department|Designation|People|Positions|Vacant today', r.columns.map(c => c.label));
 check('16.03: Store Keeper 2 people (Babu, Devi; Cyril left 20 Nov, Esha not yet joined) of 3 places, 1 vacant', sk.people === 2 && sk.positions === 3 && sk.vacant === 1, sk);
 check('16.03: HR Executive 1 of 1, none vacant', he.people === 1 && he.positions === 1 && he.vacant === 0, he);
 check('16.03: totals by hand: people 3, positions 4, vacant 1', col(r, 'people').total === 3 && col(r, 'positions').total === 4 && col(r, 'vacant').total === 1, r.columns.map(c => c.k + '=' + c.total));
@@ -103,6 +107,7 @@ const reg = ok(api('att.register', { month: '2026-11' }, hr), 'att.register'), r
 check('16.04: Babu\'s row equals Team attendance\'s register totals', ['present', 'half', 'late', 'leave', 'absent', 'worked', 'ot'].every(k => regB.totals[k] === bb[k]) && regB.totals.off === bb.wo + bb.hol, [regB.totals, bb]);
 check('16.04: only people whose attendance is kept (Babu), the department in words', r.rows.length === 1 && bb.dept === 'Purchase & Stores', r.rows);
 check('16.04: totals: present 21.5, hours 172', col(r, 'present').total === 21.5 && col(r, 'worked').total === 172);
+check('16.04: the note says people who have left since are not listed, as on Team attendance', /left since are not listed, as on Team attendance/.test(r.note), r.note);
 check('16.04: department D6 has nobody', run('att_summary', { month: '2026-11', dept: 'D6' }).rows.length === 0);
 
 // ---- the attendance register: Team attendance's own, in its scope
@@ -147,8 +152,149 @@ check('10.13 runs for the DigiTrans account', run('audit', {}, dt).rows.length >
 ok(api('jobroles.apply', { changes: [{ code: 'RECRUITER', on: true }, { code: 'INT_AUDITOR', on: true }], reason: 'Reports test' }, dt), 'job role');
 const rec = mk('Rekha Recruiter', 'rekha7@demo.in', ['RECRUITER'], '603517'), aud = mk('Ivan Auditor', 'ivan7@demo.in', ['INT_AUDITOR'], '604517');
 const listed = tok => ok(api('registers.list', {}, tok), 'list').registers.map(x => x.no || x.id).join();
-check('a recruiter lists 16.01–16.03 only', listed(rec) === '16.01,16.02,16.03', listed(rec));
+check('a recruiter lists 16.01–16.03 and 16.10 (hr.candidate.view) only', listed(rec) === '16.01,16.02,16.03,16.10', listed(rec));
 check('an internal auditor lists 10.13 only', listed(aud) === '10.13', listed(aud));
-[[rec, 'recruiter', ['att_summary', 'att_register', 'leave', 'audit']], [aud, 'auditor', ['employees', 'movement', 'headcount', 'att_summary', 'att_register', 'leave']]].forEach(x => x[2].forEach(id => check('refused for the ' + x[1] + ': ' + id, !api('registers.run', { id }, x[0]).ok && !api('registers.pdf', { id }, x[0]).ok)));
+[[rec, 'recruiter', ['att_summary', 'att_register', 'leave', 'overtime', 'payroll', 'statutory', 'loans', 'audit']], [aud, 'auditor', IDS.filter(id => id !== 'audit')]].forEach(x => x[2].forEach(id => check('refused for the ' + x[1] + ': ' + id, !api('registers.run', { id }, x[0]).ok && !api('registers.pdf', { id }, x[0]).ok)));
 check('the recruiter runs 16.01', run('employees', {}, rec).rows.length === 5);
+
+// ==================================================================== Task 8: pay and hiring
+// P1 Priya basic ₹20,000 and P2 Paul basic ₹25,000, both joined 1 Aug 2026, under 58, no unpaid days (attendance not kept); the general
+// work rule pays on 26 days and 8 hours, overtime twice (so the payslips pay 26 days). Paul's advance of ₹12,000 is paid out on 5 Sep
+// 2026, six instalments of ₹2,000 from September; the September, October and November payrolls are posted, November's after a first
+// November run is cancelled.
+const acc = mk('Arun Accounts', 'arun8@demo.in', ['ACC_MGR'], '916517'), hx = mk('Hari HR Exec', 'hari8@demo.in', ['HR_EXEC'], '917517');
+const setS = (key, value) => { const s = ok(api('settings.list', {}, dt), 's').settings.find(x => x.key === key); return ok(api('settings.save', { key, version: s.version, value }, dt), 'set ' + key); };
+setS('pay.loan_route', 'hr');
+const gen = ok(api('att.setup', {}, hr), 'att').rules.find(x => x.code === 'GEN');
+ok(api('att.ruleSave', Object.assign({}, gen, { pay_days_basis: 'fixed_26', daily_hours: 8, ot_rate_multiplier: 2, ot_countersign_above_hours: 3.5 }), hr), 'rule');
+const dPk = desig({ title: 'Packer', dept: 'D4', level: 'L4', grade: 4 }), pPk = ok(api('positions.save', { designationId: dPk, headcount: 2, siteId: site, reportsTo: pSk }, dt), 'pos pk').saved.id;
+hire('p1', { first: 'Priya', last: 'P', positionId: pPk, joined: '2026-08-01', phone: '9847300021' }, '718517');
+hire('p2', { first: 'Paul', last: 'Q', positionId: pPk, joined: '2026-08-01', phone: '9847300022' }, '719517');
+const salary = (k, from, basic, reason) => { const s = ok(api('pay.salarySave', { employeeId: E[k].id, from, components: { BASIC: basic }, reason, regime: 'new' }, hr), 'salary ' + k).salaries[0]; ok(api('pay.salaryDecide', { id: s.id, version: s.version, decision: 'approve' }, dt), 'approve ' + k); };
+salary('p1', '2026-08-01', 20000, 'joining'); salary('p2', '2026-08-01', 25000, 'joining');
+ok(api('loan.ask', { kind: 'salary_advance', purpose: 'House repair', amount: 12000, instalments: 6 }, TOK.p2), 'ask');
+let la = Store.find('hr.employee_account', a => a.employee_id === E.p2.id)[0];
+ok(api('loan.decide', { id: la.id, version: la.version, decision: 'approve' }, hr), 'sanction');
+const bank = ok(api('pay.banks', {}, acc), 'banks')[0];
+la = Store.get('hr.employee_account', la.id);
+ok(api('loan.pay', { id: la.id, version: la.version, bankId: bank.id, date: '2026-09-05', ref: 'NEFT-0905', firstPeriod: '2026-09' }, acc), 'pay out');
+const ver = id => Store.get('hr.payroll_run', id).version;
+const payroll = (period, cancelFirst) => {
+  let x = ok(api('pay.calc', { period }, hr), 'calc ' + period);
+  if (cancelFirst) { ok(api('pay.cancel', { id: x.run.id, version: ver(x.run.id), reason: 'Wrong attendance' }, hr), 'cancel'); x = ok(api('pay.calc', { period }, hr), 'calc again ' + period); }
+  ok(api('pay.approve', { id: x.run.id, version: ver(x.run.id) }, acc), 'approve ' + period);
+  ok(api('pay.authorise', { id: x.run.id, version: ver(x.run.id) }, hr), 'authorise ' + period);
+  ok(api('pay.post', { id: x.run.id, version: ver(x.run.id) }, acc), 'post ' + period);
+  return x.run.id;
+};
+payroll('2026-09'); payroll('2026-10');
+const novCancelled = ok(api('pay.calc', { period: '2026-11' }, hr), 'calc nov').run.id;
+ok(api('pay.cancel', { id: novCancelled, version: ver(novCancelled), reason: 'Wrong attendance' }, hr), 'cancel nov');
+const novRun = payroll('2026-11');
+check('8: the first November run is cancelled, the second posted', Store.get('hr.payroll_run', novCancelled).status === 'cancelled' && Store.get('hr.payroll_run', novRun).status === 'posted' && novCancelled !== novRun);
+ok(api('pay.payDues', { id: novRun, version: ver(novRun), kind: 'pf', bankId: bank.id, date: '2026-12-10', ref: 'ECR-NOV' }, acc), 'pf dues');
+
+// ---- 16.06 Payroll register, November 2026
+r = run('payroll', { month: '2026-11' });
+const P1 = r.rows.find(x => x.name === 'Priya P') || {}, P2 = r.rows.find(x => x.name === 'Paul Q') || {};
+check('16.06: the columns', r.columns.map(c => c.label).join('|') === 'Code|Name|Department|Kind of run|Days paid|Gross|PF|ESI|Professional tax|TDS|Other deductions|Expense claims repaid|Net pay', r.columns.map(c => c.label));
+check('16.06: one row per payslip of the posted run: Priya and Paul (Babu and the others have no salary); none of the cancelled run', r.rows.length === 2 && r.rows.every(x => x.runId === novRun), r.rows.map(x => x.name + ':' + x.runId));
+check('16.06: Priya by hand: gross 20,000, PF 12 % 2,400, ESI 0.75 % 150, 26 days paid, nothing else deducted', P1.gross === 20000 && P1.pf === 2400 && P1.esi === 150 && P1.days === 26 && P1.other === 0, P1);
+check('16.06: Paul by hand: gross 25,000, PF 3,000 (within the ₹25,000 ceiling), no ESI (above ₹21,000), the advance instalment 2,000 as other deductions', P2.gross === 25000 && P2.pf === 3000 && P2.esi === 0 && P2.other === 2000, P2);
+check('16.06: Priya\'s net = gross − PF − ESI − PT − TDS', P1.net === 20000 - 2400 - 150 - P1.pt - P1.tds, P1);
+check('16.06: each net = gross − PF − ESI − PT − TDS − other deductions + claims', r.rows.every(x => Math.round(x.net * 100) === Math.round((x.gross - x.pf - x.esi - x.pt - x.tds - x.other + x.claims) * 100)), r.rows);
+check('16.06: totals by hand: gross 45,000, PF 5,400, ESI 150; net adds up', col(r, 'gross').total === 45000 && col(r, 'pf').total === 5400 && col(r, 'esi').total === 150 &&
+  Math.round(col(r, 'net').total) === Math.round(45000 - 5400 - 150 - col(r, 'pt').total - col(r, 'tds').total - col(r, 'other').total + col(r, 'claims').total), r.columns.map(c => c.k + '=' + c.total));
+const prun = ok(api('pay.run', { id: novRun }, hr), 'pay.run');
+check('16.06: equals the payroll screen (pay.run): gross, PF, ESI, PT, TDS, net per person', prun.slips.length === 2 && prun.slips.every(s => { const x = r.rows.find(y => y.code === s.code) || {}; return x.gross === s.gross && x.pf === s.pf && x.esi === s.esi && x.pt === s.pt && x.tds === s.tds && x.net === s.net; }), [prun.slips, r.rows]);
+check('16.06: the kind of run filter: no bonus run in November; regular is the same two', run('payroll', { month: '2026-11', kind: 'bonus' }).rows.length === 0 && run('payroll', { month: '2026-11', kind: 'regular' }).rows.length === 2);
+check('16.06: department D6 has nobody paid', run('payroll', { month: '2026-11', dept: 'D6' }).rows.length === 0 && run('payroll', { month: '2026-11', dept: 'D4' }).rows.length === 2);
+check('16.06: the kind of run is a choice in words', col(r, 'kind').kind === 'status' && JSON.stringify(all.registers.find(x => x.id === 'payroll').choices) === '{"kind":["regular","supplementary","full_and_final","bonus"]}');
+
+// ---- 16.07 PF, ESI, PT and TDS by month
+const r7 = run('statutory', { from: '2026-09-01', to: '2026-11-30' }), nov = r7.rows.find(x => x.month === '2026-11') || {};
+check('16.07: a row for each month with a posted payroll: September, October, November', r7.rows.map(x => x.month).join() === '2026-09,2026-10,2026-11', r7.rows.map(x => x.month));
+check('16.07: November equals 16.06\'s totals: PF employees 5,400, ESI employees 150, PT and TDS', nov.pfEe === 5400 && nov.esiEe === 150 && nov.pt === col(r, 'pt').total && nov.tds === col(r, 'tds').total, nov);
+check('16.07: ESI employer by hand: 3.25 % of Priya\'s 20,000 = 650; Paul none', nov.esiEr === 650 && nov.esi === 800, nov);
+check('16.07: PF in all = employees + EPF + EPS + EDLI + admin', nov.pf === nov.pfEe + nov.pfEr + nov.eps + nov.edli + nov.admin, nov);
+const home = ok(api('stat.home', { period: '2026-11' }, hr), 'stat.home'), due = k => (home.dues.find(x => x.kind === k) || {}).amount;
+check('16.07: November equals stat.home\'s dues for November (PF, ESI, PT, TDS)', nov.pf === due('pf') && nov.esi === due('esi') && nov.pt === due('pt') && nov.tds === due('tds'), [nov, home.dues]);
+check('16.07: PF paid on 10 Dec 2026; ESI not yet paid (blank)', nov.pfPaid === '2026-12-10' && nov.esiPaid === '', [nov.pfPaid, nov.esiPaid]);
+check('16.07: the cancelled run counts nowhere (November\'s slips are the posted run\'s)', dtStatSlips_('2026-11').every(s => s.run.id === novRun));
+check('16.07: without a From it starts with the financial year (April 2026)', dtYmd_(run('statutory', { to: '2026-11-30' }).from) === '2026-04-01');
+
+// ---- 16.09 Loans and advances. Priya asks for a loan of ₹5,000, not yet decided
+ok(api('loan.ask', { kind: 'loan', purpose: 'Bike', amount: 5000, instalments: 5 }, TOK.p1), 'ask loan');
+r = run('loans');
+const adv = r.rows.find(x => x.purpose === 'House repair') || {}, bike = r.rows.find(x => x.purpose === 'Bike') || {};
+check('16.09: the columns', r.columns.map(c => c.label).join('|') === 'Code|Name|Kind|Purpose|Asked or sanctioned|Paid out|Recovered|Waived|Balance|Next instalment|Next amount|Status', r.columns.map(c => c.label));
+check('16.09: the advance by hand: paid out 12,000, recovered 6,000 (September, October, November), balance 6,000, next 2,000 in December', adv.paidOut === 12000 && adv.recovered === 6000 && adv.balance === 6000 && adv.next === 2000 && adv.nextMonth === 'December 2026' && adv.status === 'running', adv);
+check('16.09: the loan asked for is listed, waiting, balance 0', bike.status === 'pending' && bike.balance === 0 && bike.paidOut === 0 && bike.amount === 5000, bike);
+check('16.09: totals by hand: paid out 12,000, recovered 6,000, balance 6,000', col(r, 'paidOut').total === 12000 && col(r, 'recovered').total === 6000 && col(r, 'balance').total === 6000, r.columns.map(c => c.k + '=' + c.total));
+const ll = ok(api('loan.list', { all: true }, hr), 'loan.list').all, lAdv = ll.find(x => x.purpose === 'House repair') || {};
+check('16.09: equals the loan screen (loan.list): recovered and outstanding', lAdv.recovered === adv.recovered && lAdv.outstanding === adv.balance && (ll.find(x => x.purpose === 'Bike') || {}).outstanding === bike.balance, [lAdv.recovered, lAdv.outstanding]);
+const a31 = run('loans', { to: '2026-10-31' }).rows.find(x => x.purpose === 'House repair') || {};
+check('16.09: as on 31 Oct 2026: recovered 4,000, balance 8,000, next November', a31.recovered === 4000 && a31.balance === 8000 && a31.nextMonth === 'November 2026', a31);
+check('16.09: the status filter: waiting ones only', run('loans', { status: 'pending' }).rows.map(x => x.purpose).join() === 'Bike');
+
+// ---- 16.08 Overtime: Priya's salary is ₹20,800 from 1 Dec 2026; the rate is 20,800 ÷ (26 × 8) × 2 = ₹200 an hour. Approved 4 h and 2.5 h
+// (HR records them and may countersign); then the rule's countersignature limit goes to 2.5 h, so the 3 h an HR executive records waits
+salary('p1', '2026-12-01', 20800, 'annual');
+const was = typeof DT_NOW_ === 'function' ? DT_NOW_ : null; DT_NOW_ = () => new Date('2026-12-10T10:00:00+05:30');
+ok(api('ot.save', { employeeId: E.p1.id, date: '2026-12-01', hours: 4, note: 'Stock count' }, hr), 'ot 4');
+ok(api('ot.save', { employeeId: E.p1.id, date: '2026-12-02', hours: 2.5, note: 'Stock count' }, hr), 'ot 2.5');
+const gen2 = ok(api('att.setup', {}, hr), 'att').rules.find(x => x.code === 'GEN');
+ok(api('att.ruleSave', Object.assign({}, gen2, { ot_countersign_above_hours: 2.5 }), hr), 'rule limit');
+ok(api('ot.save', { employeeId: E.p1.id, date: '2026-12-03', hours: 3, note: 'Audit' }, hx), 'ot 3 waits');
+DT_NOW_ = was;
+r = run('overtime', { from: '2026-12-01', to: '2026-12-31' });
+const appr = sub(r, 'approved'), wait = r.rows.find(x => x.date === '2026-12-03') || {};
+check('16.08: the columns', r.columns.map(c => c.label).join('|') === 'Date|Code|Name|Department|Hours|Rate an hour|Amount|Status|Paid in', r.columns.map(c => c.label));
+check('16.08: the rate by hand: ₹200 an hour on every row', r.rows.length === 3 && r.rows.every(x => x.rate === 200), r.rows.map(x => x.rate));
+check('16.08: approved by hand: 6.5 hours, ₹1,300', appr.count === 2 && appr.totals.hours === 6.5 && appr.totals.amount === 1300, appr);
+check('16.08: the 3 hours waiting are listed as pending and outside the approved totals; no grand total adds them together', wait.status === 'pending' && wait.hours === 3 && sub(r, 'pending').totals.hours === 3 && r.columns.every(c => c.total == null), [wait, r.columns.map(c => c.total)]);
+check('16.08: the rate is payroll\'s own (dtPayOtRate_)', (o => o.rate * o.mult)(dtPayOtRate_(Store.find('mdm.work_rule', x => x.code === 'GEN')[0], 26, 20800)) === 200);
+const otl = ok(api('ot.list', { month: '2026-12' }, hr), 'ot.list').records;
+check('16.08: equals the overtime screen (ot.list): the same records, hours and status', otl.length === 3 && otl.every(o => { const x = r.rows.find(y => y.id === o.id) || {}; return x.hours === o.hours && x.status === o.status; }), otl);
+check('16.08: the status filter keeps the waiting one', run('overtime', { from: '2026-12-01', to: '2026-12-31', status: 'pending' }).rows.map(x => x.date).join() === '2026-12-03');
+check('16.08: November has no overtime', run('overtime', { from: '2026-11-01', to: '2026-11-30' }).rows.length === 0);
+
+// ---- 16.10 Recruitment funnel: requisition R1 with 5 candidates: 5 applied, 4 reached screening, 3 the first interview, 2 an offer,
+// 1 joined; one turned down at screening (experience), one after the interview (assessment), one declined the offer. R2 has 1 candidate.
+const me8 = Auth.user(hr), rq = {};
+Tx.run('test_recruit', me8, tx => {
+  rq.r1 = tx.insert('hr.requisition', { requisition_no: 'REQ/T/1', position_id: pPk, reason: 'new', justification: 'Packing', headcount: 1, employment_type: 'permanent', raised_by: me8.id, status: 'approved' }).id;
+  rq.r2 = tx.insert('hr.requisition', { requisition_no: 'REQ/T/2', position_id: pSk, reason: 'new', justification: 'Stores', headcount: 1, employment_type: 'permanent', raised_by: me8.id, status: 'approved' }).id;
+  const cand = (no, req, stages, status, extra) => {
+    const c = tx.insert('hr.candidate', Object.assign({ candidate_no: no, requisition_id: req, full_name: 'Candidate ' + no, phone: '+9198473000' + no.slice(-2), source: 'job_portal', stage: stages[stages.length - 1], status }, extra || {}));
+    let from = ''; stages.forEach((s, i) => { tx.insert('hr.candidate_stage_log', { candidate_id: c.id, from_stage: from, to_stage: s, outcome: i === stages.length - 1 && status === 'withdrawn' ? 'declined' : i === stages.length - 1 && status === 'joined' ? 'joined' : 'passed', changed_by: me8.id }); from = s; });
+  };
+  cand('C01', rq.r1, ['applied'], 'rejected', { rejection_reason: 'experience' });
+  cand('C02', rq.r1, ['applied', 'screening', 'interview_1'], 'rejected', { rejection_reason: 'assessment' });
+  cand('C03', rq.r1, ['applied', 'screening', 'interview_1', 'offer_issued', 'offer_response'], 'withdrawn');
+  cand('C04', rq.r1, ['applied', 'screening', 'interview_1', 'offer_issued', 'offer_response', 'joined'], 'joined');
+  cand('C05', rq.r1, ['applied', 'screening'], 'active');
+  cand('C06', rq.r2, ['applied'], 'active');
+});
+r = run('funnel', { req: rq.r1 });
+const st = k => (r.rows.find(x => x.part === 'app.rec_funnel' && x.key === k) || {}).n;
+check('16.10: the columns', r.columns.map(c => c.label).join('|') === 'Part|Stage, or how they closed|Candidates|Average days in the stage', r.columns.map(c => c.label));
+check('16.10: by hand: 5 applied, 4 screening, 3 first interview, 2 offered, 1 joined', st('applied') === 5 && st('screening') === 4 && st('interview_1') === 3 && st('offer_issued') === 2 && st('joined') === 1, r.rows.filter(x => x.part === 'app.rec_funnel').map(x => x.key + '=' + x.n));
+const closed = k => (r.rows.find(x => x.part === 'app.rec_closed' && x.key === k) || {}).n;
+check('16.10: how they closed: 1 experience (at screening), 1 assessment (after the interview), 1 withdrew or declined the offer', closed('experience') === 1 && closed('assessment') === 1 && closed('withdrawn') === 1, r.rows.filter(x => x.part === 'app.rec_closed'));
+const rr = ok(api('rec.report', { requisitionId: rq.r1 }, hr), 'rec.report');
+check('16.10: each stage\'s count and days equal rec.report\'s', rr.funnel.every(s => { const x = r.rows.find(y => y.part === 'app.rec_funnel' && y.key === s.stage) || {}; return x.n === s.count && (x.days === '' ? s.avgDays === null : x.days === s.avgDays); }) && rr.total === 5, rr.funnel);
+const rAll = run('funnel'), allApplied = (rAll.rows.find(x => x.key === 'applied') || {}).n;
+check('16.10: every requisition: 6 applied, as rec.report without one', allApplied === 6 && allApplied === ok(api('rec.report', {}, hr), 'rr').funnel[0].count, allApplied);
+check('16.10: the requisitions are offered as a filter', ok(api('registers.list', {}, hr), 'list').requisitions.some(q => q.id === rq.r1 && /^REQ\/T\/1 · Packer$/.test(q.name)));
+
+// ---- rights: no pay figure to anyone without the report's right. The HR executive holds overtime (hr.overtime_record.view) and
+// candidates but not payroll, statutory returns or loans; the recruiter sees only the funnel of these
+const hl = listed(hx);
+check('8: the HR executive lists 16.08 and 16.10 of the new reports, not 16.06, 16.07 or 16.09', /16\.08/.test(hl) && /16\.10/.test(hl) && !/16\.06|16\.07|16\.09/.test(hl), hl);
+['payroll', 'statutory', 'loans'].forEach(id => check('8: refused for the HR executive: ' + id, !api('registers.run', { id, month: '2026-11' }, hx).ok && !api('registers.pdf', { id, month: '2026-11' }, hx).ok));
+check('8: the recruiter runs 16.10 and is refused the pay reports', run('funnel', {}, rec).rows.length > 0 && ['payroll', 'statutory', 'loans', 'overtime'].every(id => !api('registers.run', { id }, rec).ok));
+check('8: a line manager (Babu) still lists the attendance register only', ok(api('registers.list', {}, TOK.b), 'b').registers.map(x => x.id).join() === 'att_register');
+const pdf8 = ok(api('registers.pdf', { id: 'payroll', month: '2026-11' }, acc), 'pdf8');
+check('8: 16.06 as a PDF for Accounts', pdf8.name === '16.06 Payroll register.pdf' && /^data:application\/pdf;base64,/.test(pdf8.dataUrl), pdf8.name);
 done();

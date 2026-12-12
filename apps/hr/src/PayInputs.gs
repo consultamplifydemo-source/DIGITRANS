@@ -53,9 +53,11 @@ function dtLoanNextStage_(user, emp, route, from, raisedBy, done) {
   return null;
 }
 function dtLoanOutstanding_(a) { return dtR2_(dtNum_(a.sanctioned || a.principal) - dtNum_(a.recovered) - dtNum_(a.waived)); }
-function dtLoanOut_(a) {
+/** An account as the screens show it. idx (Task 8: 16.09) is {ins: {accountId: [instalments]}} read once for many accounts; a map's index
+ *  number is not an index. */
+function dtLoanOut_(a, idx) {
   var e = Store.get('mdm.employee', a.employee_id) || {}, route = String(a.route || '').split(',').filter(Boolean);
-  var ins = Store.find('hr.recovery_instalment', function (i) { return i.employee_account_id === a.id; }).sort(function (x, y) { return dtNum_(x.instalment_no) - dtNum_(y.instalment_no); })
+  var ins = (idx && typeof idx === 'object' && idx.ins ? (idx.ins[a.id] || []).slice() : Store.find('hr.recovery_instalment', function (i) { return i.employee_account_id === a.id; })).sort(function (x, y) { return dtNum_(x.instalment_no) - dtNum_(y.instalment_no); })
     .map(function (i) { return { id: i.id, no: dtNum_(i.instalment_no), period: String(i.period), name: dtPeriodName_(String(i.period)), amount: dtNum_(i.amount), deducted: dtNum_(i.deducted), status: i.status, note: i.note || '' }; });
   return { id: a.id, version: a.version, employeeId: a.employee_id, employee: dtEmpName_(e), code: e.employee_code || '', kind: a.kind, purpose: a.purpose, principal: dtNum_(a.principal),
     sanctioned: a.sanctioned === '' ? '' : dtNum_(a.sanctioned), instalments: dtNum_(a.instalments), instalment: dtNum_(a.instalment_amount), firstPeriod: a.first_period || '',

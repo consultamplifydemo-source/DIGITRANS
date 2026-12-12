@@ -46,19 +46,27 @@ function dtStatDue_(period, kind) {
 }
 function dtStatLog_(user, what) { Tx.run('statutory_export', user, function (tx) { tx.log('hr.statutory_filing', '', 'export', what); }); }
 
-/** stat.home {period}: the month's dues, the files to make, and filings recorded. */
-function apiStatHome_(p, user) {
-  var today = dtIstYmd_(dtAttNow_()), period = dtPeriodOk_(p.period) ? String(p.period) : dtPeriodAdd_(today.slice(0, 7), -1);
+/** The month's statutory dues from its payslips, as stat.home shows them, with each part apart (Task 8: 16.07 adds these up per month):
+ *  PF employee, employer (EPF), pension (EPS), EDLI and admin; ESI employee and employer; PT; TDS; and what each run paid when. */
+function dtStatMonth_(period) {
   var slips = dtStatSlips_(period), dues = { pf: 0, esi: 0, pt: 0, tds: 0 }, paid = {}, people = { pf: 0, esi: 0, pt: 0, tds: 0 }, missing = { uan: [], esic: [], pan: [] }, runs = {};
+  var parts = { pfEe: 0, pfEr: 0, eps: 0, edli: 0, admin: 0, esiEe: 0, esiEr: 0, pt: 0, tds: 0 };
   slips.forEach(function (s) {
     var d = s.data, pf = d.pf || {}, esi = d.esi || {}; runs[s.run.id] = s.run;
     var pfAmt = dtNum_(pf.employee) + dtNum_(pf.employer) + dtNum_(pf.eps) + dtNum_(pf.edli) + dtNum_(pf.admin);
-    if (pfAmt) { dues.pf += pfAmt; people.pf++; if (!s.emp.uan) missing.uan.push(dtEmpName_(s.emp)); }
-    if (esi.covered && (dtNum_(esi.employee) + dtNum_(esi.employer))) { dues.esi += dtNum_(esi.employee) + dtNum_(esi.employer); people.esi++; if (!s.emp.esic_no) missing.esic.push(dtEmpName_(s.emp)); }
-    if (dtNum_((d.pt || {}).amount)) { dues.pt += dtNum_(d.pt.amount); people.pt++; }
-    if (dtNum_((d.tax || {}).amount)) { dues.tds += dtNum_(d.tax.amount); people.tds++; if (!s.emp.pan_last4) missing.pan.push(dtEmpName_(s.emp)); }
+    if (pfAmt) { dues.pf += pfAmt; people.pf++; if (!s.emp.uan) missing.uan.push(dtEmpName_(s.emp)); parts.pfEe += dtNum_(pf.employee); parts.pfEr += dtNum_(pf.employer); parts.eps += dtNum_(pf.eps); parts.edli += dtNum_(pf.edli); parts.admin += dtNum_(pf.admin); }
+    if (esi.covered && (dtNum_(esi.employee) + dtNum_(esi.employer))) { dues.esi += dtNum_(esi.employee) + dtNum_(esi.employer); people.esi++; if (!s.emp.esic_no) missing.esic.push(dtEmpName_(s.emp)); parts.esiEe += dtNum_(esi.employee); parts.esiEr += dtNum_(esi.employer); }
+    if (dtNum_((d.pt || {}).amount)) { dues.pt += dtNum_(d.pt.amount); people.pt++; parts.pt += dtNum_(d.pt.amount); }
+    if (dtNum_((d.tax || {}).amount)) { dues.tds += dtNum_(d.tax.amount); people.tds++; if (!s.emp.pan_last4) missing.pan.push(dtEmpName_(s.emp)); parts.tds += dtNum_(d.tax.amount); }
   });
-  Object.keys(runs).forEach(function (id) { var pd = dtPayJson_(runs[id].dues, {}); ['pf', 'esi', 'pt', 'tds'].forEach(function (k) { if (pd[k]) (paid[k] = paid[k] || []).push({ run: dtPeriodName_(period) + ' · ' + runs[id].run_kind, amount: pd[k].amount, date: pd[k].date, ref: pd[k].ref }); }); });
+  var unpaid = {};
+  Object.keys(runs).forEach(function (id) { var pd = dtPayJson_(runs[id].dues, {}); ['pf', 'esi', 'pt', 'tds'].forEach(function (k) { if (pd[k]) (paid[k] = paid[k] || []).push({ run: dtPeriodName_(period) + ' · ' + runs[id].run_kind, amount: pd[k].amount, date: pd[k].date, ref: pd[k].ref }); else unpaid[k] = true; }); });
+  return { slips: slips, dues: dues, parts: parts, people: people, missing: missing, runs: runs, paid: paid, unpaid: unpaid };
+}
+/** stat.home {period}: the month's dues, the files to make, and filings recorded. */
+function apiStatHome_(p, user) {
+  var today = dtIstYmd_(dtAttNow_()), period = dtPeriodOk_(p.period) ? String(p.period) : dtPeriodAdd_(today.slice(0, 7), -1);
+  var mo = dtStatMonth_(period), slips = mo.slips, dues = mo.dues, paid = mo.paid, people = mo.people, missing = mo.missing, runs = mo.runs;
   var filings = Store.find('hr.statutory_filing', function (f) { return !f.deleted_at; }).sort(function (a, b) { return new Date(b.filed_on) - new Date(a.filed_on); }).slice(0, 60).map(function (f) {
     return { id: f.id, period: String(f.period), kind: f.kind, filedOn: dtYmd_(f.filed_on), reference: f.reference, amount: f.amount === '' ? '' : dtNum_(f.amount), note: f.note || '', by: dtExitUser_(f.filed_by) };
   });

@@ -147,13 +147,19 @@ function dtPayEmpInfo_(emp) {
     bank: emp.bank_last4 ? 'xxxx' + emp.bank_last4 : '', ifsc: emp.bank_ifsc || '' };
 }
 function dtPayAge_(emp, ymd) { var dob = dtUnseal_(emp.date_of_birth); if (!dob) return null; var a = dtYmdDate_(dob), b = dtYmdDate_(ymd); var y = b.getFullYear() - a.getFullYear(); if (b.getMonth() < a.getMonth() || (b.getMonth() === a.getMonth() && b.getDate() < a.getDate())) y--; return y; }
-/** Approved salaries of a person, oldest first, with their components unsealed. */
-function dtPaySalaries_(empId, withPending) {
-  return Store.find('hr.salary_structure', function (s) { return s.employee_id === empId && (s.status === 'approved' || (withPending && s.status === 'pending')); })
+/** Approved salaries of a person, oldest first, with their components unsealed. pre (Task 8: 16.08): {empId: [salary rows]} read once. */
+function dtPaySalaries_(empId, withPending, pre) {
+  return (pre ? (pre[empId] || []).filter(function (s) { return s.status === 'approved' || (withPending && s.status === 'pending'); }) : Store.find('hr.salary_structure', function (s) { return s.employee_id === empId && (s.status === 'approved' || (withPending && s.status === 'pending')); }))
     .sort(function (a, b) { return dtYmd_(a.effective_from) < dtYmd_(b.effective_from) ? -1 : dtYmd_(a.effective_from) > dtYmd_(b.effective_from) ? 1 : (new Date(a.created_at) - new Date(b.created_at)); })
     .map(function (s) { return { row: s, id: s.id, from: dtYmd_(s.effective_from), comp: dtPaySealed_(s.components, {}) }; });
 }
 function dtPaySalaryOn_(sals, ymd) { var hit = null; sals.forEach(function (s) { if (s.from <= ymd) hit = s; }); return hit; }
+/** The overtime rate of an hour before the multiplier, and the multiplier: the components in the overtime rate ÷ (26 days on calendar
+ *  pay, else the pay-day basis) ÷ the rule's daily hours; at least twice (Task 8: 16.08 uses it for overtime not yet paid). */
+function dtPayOtRate_(rule, B, otRateBase) {
+  var workDays = (rule.pay_days_basis || 'calendar') === 'calendar' ? 26 : B, dailyH = dtNum_(rule.daily_hours) || 8, mult = Math.max(2, dtNum_(rule.ot_rate_multiplier) || 2);
+  return { rate: dtR2_(otRateBase / (workDays * dailyH)), mult: mult };
+}
 function dtPayGross_(comp) { var t = 0; for (var k in comp) t += dtNum_(comp[k]); return dtR2_(t); }
 
 /* ---------------------------------------------------------------- earlier payslips */
@@ -237,8 +243,7 @@ function dtPayCalc_(emp, ctx) {
   // overtime: approved records of the month not paid in another run
   var otRecs = Store.find('hr.overtime_record', function (o) { return o.employee_id === emp.id && o.status === 'approved' && String(dtYmd_(o.ot_date)).slice(0, 7) === period && (!o.payslip_id || ctx.ownSlips[o.payslip_id]); });
   var otHours = 0; otRecs.forEach(function (o) { otHours += dtNum_(o.hours); });
-  var workDays = basis === 'calendar' ? 26 : B, dailyH = dtNum_(rule.daily_hours) || 8, mult = Math.max(2, dtNum_(rule.ot_rate_multiplier) || 2);
-  var otRate = dtR2_(otRateBase / (workDays * dailyH)), otAmt = dtR0_(otHours * otRate * mult);
+  var otR = dtPayOtRate_(rule, B, otRateBase), otRate = otR.rate, mult = otR.mult, otAmt = dtR0_(otHours * otRate * mult);
   if (otRecs.length && !otRateBase) warnings.push('Overtime hours but no salary component in the overtime rate');
   var pendOt = Store.find('hr.overtime_record', function (o) { return o.employee_id === emp.id && o.status === 'pending' && String(dtYmd_(o.ot_date)).slice(0, 7) === period; }).length;
   if (pendOt) warnings.push(pendOt + ' overtime record(s) wait for countersignature and are not paid');

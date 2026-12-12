@@ -786,10 +786,11 @@ function apiRecOnbItemSave_(p, user) {
 }
 
 /* ---------------------------------------------------------------- report */
-/** rec.report {from, to}: worked out from the stage log, so earlier stages are never undercounted: the funnel (candidates who reached each
- *  stage), days spent in each stage, rejection reasons, and sources by candidates who reached an interview. */
+/** rec.report {from, to, requisitionId?}: worked out from the stage log, so earlier stages are never undercounted: the funnel (candidates who
+ *  reached each stage), days spent in each stage, rejection reasons, and sources by candidates who reached an interview. Task 8: one
+ *  requisition's candidates when asked (16.10), and how candidates closed: rejected by reason, withdrew or declined the offer, offer expired. */
 function apiRecReport_(p, user) {
-  var from = p.from || '0000', to = p.to || '9999', cands = Store.find('hr.candidate', function (c) { var d = dtYmd_(c.created_at); return d >= from && d <= to; }), ids = {};
+  var from = p.from || '0000', to = p.to || '9999', cands = Store.find('hr.candidate', function (c) { var d = dtYmd_(c.created_at); return d >= from && d <= to && (!p.requisitionId || c.requisition_id === p.requisitionId); }), ids = {};
   cands.forEach(function (c) { ids[c.id] = c; });
   var reached = {}, days = {}, nDays = {}, logs = Store.find('hr.candidate_stage_log', function (l) { return ids[l.candidate_id]; }).sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
   REC_STAGES_.forEach(function (s) { reached[s] = {}; days[s] = 0; nDays[s] = 0; });
@@ -800,14 +801,15 @@ function apiRecReport_(p, user) {
     if (l.from_stage !== l.to_stage && last[l.candidate_id]) { var st = last[l.candidate_id]; days[st.stage] += (new Date(l.created_at) - st.at) / 864e5; nDays[st.stage]++; }
     if (l.from_stage !== l.to_stage || !last[l.candidate_id]) last[l.candidate_id] = { stage: l.to_stage, at: new Date(l.created_at) };
   });
-  var reasons = {}, sources = {}; cands.forEach(function (c) {
+  var reasons = {}, sources = {}, closed = { withdrawn: 0, expired: 0 }; cands.forEach(function (c) {
     if (c.status === 'rejected') reasons[c.rejection_reason || 'other'] = (reasons[c.rejection_reason || 'other'] || 0) + 1;
+    if (c.status === 'withdrawn' || c.status === 'expired') closed[c.status]++;
     var s = sources[c.source] = sources[c.source] || { applied: 0, interviewed: 0, joined: 0 }; s.applied++; if (reached.interview_1[c.id]) s.interviewed++; if (c.status === 'joined') s.joined++;
   });
   var labels = {}; Store.find('mdm.reason_code', function (r) { return r.kind === 'candidate_rejection'; }).forEach(function (r) { labels[r.code] = r.label; });
   return { funnel: REC_STAGES_.map(function (s) { return { stage: s, label: dtRecLabel_(s), count: Object.keys(reached[s]).length, avgDays: nDays[s] ? Math.round(days[s] / nDays[s] * 10) / 10 : null }; }),
     reasons: Object.keys(reasons).map(function (k) { return { code: k, label: labels[k] || k, count: reasons[k] }; }).sort(function (a, b) { return b.count - a.count; }),
-    sources: Object.keys(sources).map(function (k) { return Object.assign({ source: k }, sources[k]); }).sort(function (a, b) { return b.interviewed - a.interviewed; }), total: cands.length };
+    sources: Object.keys(sources).map(function (k) { return Object.assign({ source: k }, sources[k]); }).sort(function (a, b) { return b.interviewed - a.interviewed; }), total: cands.length, closed: closed };
 }
 
 /* ---------------------------------------------------------------- nightly */
