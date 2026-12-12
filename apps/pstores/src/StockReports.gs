@@ -33,12 +33,15 @@ function dtSrLedger_(f, toYmd) {
   var items = dtItemsById_(), itemOk = dtSrItemOk_(f), locOk = dtSrLocOk_(f), end = dtSrEnd_(toYmd);
   return Store.find('purchase.stock_ledger', function (r) { return !r.deleted_at && new Date(r.movement_date) <= end && itemOk(items[r.item_id]) && locOk(r.location_id); });
 }
+/** Pass 8: the value a ledger row moved: its own value (a revaluation by landed cost, freight or a rate difference moves value with no
+ * quantity and unit cost 0), else quantity × unit cost for rows written without one. */
+function dtSrValue_(r) { return r.value !== '' && r.value != null ? dtNum_(r.value) : (dtNum_(r.qty_in) - dtNum_(r.qty_out)) * dtNum_(r.unit_cost); }
 /** Quantity and value per item from ledger rows. */
 function dtSrHoldings_(rows) {
   var h = {};
   rows.forEach(function (r) {
     var x = h[r.item_id] = h[r.item_id] || { qty: 0, value: 0 }, q = dtNum_(r.qty_in) - dtNum_(r.qty_out);
-    x.qty += q; x.value += q * dtNum_(r.unit_cost);
+    x.qty += q; x.value += dtSrValue_(r);
   });
   Object.keys(h).forEach(function (k) { h[k].qty = Math.round(h[k].qty * 1e4) / 1e4; h[k].value = Ledger.r2(h[k].value); });
   return h;
@@ -47,6 +50,20 @@ function dtSrCatNames_() { var o = {}; Store.all('mdm.item_category').forEach(fu
 /** Stock held now per batch: {lot_id: {qty, value}} from the running balances. */
 function dtSrLotHeld_(f) {
   var items = dtItemsById_(), itemOk = dtSrItemOk_(f || {}), locOk = dtSrLocOk_(f || {}), out = {};
+  // pass 8: as on an earlier day, from the stock ledger up to that day (before, today's batches were shown for any day asked)
+  if (f && f.to && dtYmd_(f.to) < dtYmd_(dtDay_())) {
+    dtSrLedger_(f, dtYmd_(f.to)).forEach(function (r) {
+      if (!r.lot_id) return;
+      var x = out[r.lot_id] = out[r.lot_id] || { qty: 0, value: 0, locs: {}, at: {} }, q = dtNum_(r.qty_in) - dtNum_(r.qty_out);
+      x.qty += q; x.value += dtSrValue_(r); x.at[r.location_id] = (x.at[r.location_id] || 0) + q;
+    });
+    Object.keys(out).forEach(function (k) {
+      var x = out[k]; x.qty = Math.round(x.qty * 1e4) / 1e4; x.value = Ledger.r2(x.value);
+      Object.keys(x.at).forEach(function (l) { if (x.at[l] > 1e-9) x.locs[l] = true; }); delete x.at;
+      if (x.qty <= 1e-9) delete out[k];
+    });
+    return out;
+  }
   Store.find('purchase.stock_balance', function (b) { return b.lot_id && dtNum_(b.on_hand) > 1e-9 && itemOk(items[b.item_id]) && locOk(b.location_id); }).forEach(function (b) {
     var x = out[b.lot_id] = out[b.lot_id] || { qty: 0, value: 0, locs: {} }; x.qty += dtNum_(b.on_hand); x.value += dtNum_(b.value); x.locs[b.location_id] = true;
   });
@@ -153,7 +170,7 @@ var STOCK_REG_FN_ = {
       if (new Date(r.movement_date) < from) { open = bal; return; }
       var lot = r.lot_id ? Store.get('purchase.stock_lot', r.lot_id) : null;
       rows.push({ date: r.movement_date, type: r.movement_type, place: dtSrPath_(locs, r.location_id), batch: lot ? lot.lot_no : '', qin: dtNum_(r.qty_in) || '', qout: dtNum_(r.qty_out) || '',
-        balance: Math.round(bal * 1e4) / 1e4, cost: dtNum_(r.unit_cost), value: Ledger.r2(q * dtNum_(r.unit_cost)), doc: dtSrDocNo_(r.source_table, r.source_id) });
+        balance: Math.round(bal * 1e4) / 1e4, cost: dtNum_(r.unit_cost), value: Ledger.r2(dtSrValue_(r)), doc: dtSrDocNo_(r.source_table, r.source_id) });
     });
     var it = Store.get('mdm.item', f.item) || {};
     return { columns: [C_('date', 'Date', 'date'), C_('type', 'Movement', 'status'), C_('place', 'Place'), C_('batch', 'Batch'), C_('qin', 'In', 'num'), C_('qout', 'Out', 'num'), C_('balance', 'Balance', 'num'), C_('cost', 'Unit cost', 'num'), C_('value', 'Value', 'money'), C_('doc', 'Document')],
