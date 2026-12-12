@@ -83,7 +83,7 @@ global.Utilities = {
 const trig = [];
 global.ScriptApp = { getScriptId: () => global.__SCRIPT || '', getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => trig, newTrigger: h => { const t = { getHandlerFunction: () => h }; const b = { timeBased: () => b, everyMinutes: () => b, everyHours: () => b, atHour: () => b, everyDays: () => b, inTimezone: () => b, create: () => { trig.push(t); return t; } }; return b; } };
 global.Logger = { log: m => console.log(m) };
-module.exports = { files, folders, props, calls, SS, Sheet, folderObj };
+module.exports = { files, folders, props, calls, SS, Sheet, folderObj, idAtLeast: n => { idn = Math.max(idn, n); }, triggers: trig };
 const cache = {};
 global.CacheService = { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { if (String(v).length > 100000) throw new Error('cache value too big'); cache[k] = v; }, putAll: m => { for (const k in m) { if (String(m[k]).length > 100000) throw new Error('cache value too big ' + k); cache[k] = m[k]; } }, getAll: ks => { const o = {}; ks.forEach(k => { if (k in cache) o[k] = cache[k]; }); return o; }, remove: k => { delete cache[k]; }, removeAll: ks => { ks.forEach(k => { delete cache[k]; }); } }) };
 global.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => { if (global.__ev) global.__ev.push('release'); } }) };

@@ -38,6 +38,8 @@ if (!process.env.DT_PV) ['parties.strict_ids', 'parties.verify_checklist', 'part
     return raw(action, payload, token);
   };
 }
+// Pass 10: DT_DUMP=<file> writes the simulator's state when the suite ends (state.js), for the upgrade and jobs tests.
+if (process.env.DT_DUMP) process.on('exit', () => require('./state.js').dump(global.__G, process.env.DT_DUMP));
 let failures = 0;
 function check(name, cond, detail) { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + String(JSON.stringify(detail)).slice(0, 300))); if (!cond) failures++; }
 function signInAs(login, firstPin, newPin) {
