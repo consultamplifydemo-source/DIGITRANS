@@ -135,7 +135,8 @@ function apiPartyGet_(p, user) {
     out.party.banks = dtBanksOut_(pt.id, user); out.party.returnedReason = pt.verification === 'returned' ? pt.returned_reason || '' : ''; out.party.history = dtVerifyHistory_(pt.id);
     out.party.canBanks = user.can('mdm.party.edit'); out.party.checklist = Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist');
   }
-  out.party.archiveWhy = pt._archived ? '' : ARCHIVE_UNITS['mdm.party'].ready(pt);   // Drop 24: why Move to archive would be refused (the server's own check)
+  out.party.archiveWhy = pt._archived ? '' : ARCHIVE_UNITS['mdm.party'].ready(pt);
+  out.party.docsMissing = out.docsRequired && typeof dtDocsMissing_ === 'function' ? dtDocsMissing_(pt) : [];   // pass 2: verifying is refused while one is missing (apiPartyVerify_)   // Drop 24: why Move to archive would be refused (the server's own check)
   return out;
 }
 

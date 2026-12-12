@@ -532,7 +532,7 @@ var HELP_TOPICS = [
       ['How the classes are worked out', 'From the value of goods used this year: the items making up most of it are A (counted most often), the next are B, the rest C. They are worked out on the 1st of each month, or with Work out ABC now.'],
       ['A button is missing', 'Count today\'s items shows when today\'s cycle plan has items and you may start counts. Work out ABC now and Ask to count again show only to the person who checks counts, usually the store manager. Ask your store manager.', ['counts:x.today', 'counts:x.abc_now', 'countView:x.ask_recount']],
       ['A recount by someone else', 'When the reviewer asks for a line to be counted again, the first count and who made it are kept, and shown beside the new count. With Settings › stock › a recount by someone other than the first counter set to yes, the person who counted it first cannot enter the recount: another storekeeper counts it.', []],
-      ['Cancel the count', 'Cancel the count stops a count before it is closed (a reason is asked); nothing is posted and the places it froze are free again.'],
+      ['Cancel the count', 'Cancel the count stops a count before it is closed (a reason is asked); nothing is posted and the places it froze are free again.', ['countView:pc.cancel']],
       ['What each status means: Stock count', 'Being counted: being counted; movements of the counted items in those places wait (if frozen). Being checked: being checked. Adjustment waiting: the differences wait in Approvals before the count closes. Closed: finished; nothing more is entered on it. Cancelled: stopped before it was finished; whatever it had posted is taken back.']
     ],
     rel: ['adjustments', 'locations', 'batches', 'approve'] },
@@ -1027,7 +1027,7 @@ var HELP_TOPICS = [
       ['Save', 'The GST number is checked: a party with the same GST number is a duplicate. Then Accounts verifies it.']
     ],
     ifs: [
-      ['The party has no PAN or another document', 'Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals.'],
+      ['The party has no PAN or another document', 'Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals.', ['partyForm:msg.docs_missing']],
       ['A party with the same details exists', 'The same GST number means the same party: use that one. A party that shares only its PAN, phone or e-mail with another but has a GST number of its own is saved as a separate party: one business registered in several states (each registration its own vendor, so an order goes to the right one) or a proprietor with several businesses. For a company, LLP, partnership or the like you are warned, so check it is not the same one; a proprietor is not warned. Without a GST number on either party, a shared PAN, phone or e-mail is still a duplicate: use that one, unless it really is a separate business.'],
       ['Payment days, TDS', 'These are set by Accounts.', ['partyForm:pt.add']],
       ['I can change only the phones and emails', 'Your access allows saving contacts only.'],

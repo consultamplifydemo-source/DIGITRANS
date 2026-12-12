@@ -11,6 +11,7 @@ const path = require('path'), fs = require('fs');
 
 // Refusals that stay, and why. Matched on the action, the error code and the button's onclick (fn).
 const ALLOW_ = [
+  { action: 'counts.start', msg: /is still open for the same goods here/, why: 'Depends on what is picked: the start card opens on the first place, and the server refuses only when an open count covers the same goods in the place picked; its message names that count. Picking another place or other goods starts it.' },
   { action: 'quick.account', code: 'posting', msg: /Nothing to post/, why: 'Test data only: drop23.js writes a bare quick purchase (QP/T/3: no lines, no amount) straight into the tab to test another path. No screen can make one; a real bill always has lines.' }
 ];
 const allowed = x => ALLOW_.find(a => (!a.action || a.action === x.action) && (!a.code || a.code === x.code) && (!a.fn || a.fn.test(x.fn)) && (!a.msg || a.msg.test(x.msg)) && (!a.who || a.who.test(x.who)));
