@@ -65,7 +65,7 @@ function apiDebitSave_(p, user) {
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var bl = {}; Store.find('purchase.bill_line', function (l) { return l.supplier_bill_id === b.id; }).forEach(function (l) { bl[l.po_line_id] = l; });
   var items = dtItemsById_(), stockOn = user.modules.X1 !== false;
-  var lines = (p.lines || []).map(function (x, i) {
+  var lines = dtList_(p.lines, 'lines').map(function (x, i) {
     var l = bl[x.poLineId], q = dtNum_(x.qty), r = x.rate === '' || x.rate == null ? (l ? dtNum_(l.rate) : 0) : dtNum_(x.rate);
     if (!l || q <= 0) return null;
     var it = items[l.item_id] || {}, left = dtNum_(l.qty) - dtDebitedQty_(b.id, l.po_line_id, old && old.id);

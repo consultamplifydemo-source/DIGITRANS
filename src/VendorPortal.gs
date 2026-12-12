@@ -152,7 +152,7 @@ function dtVpRfqOut_(v, rfq) {
 function dtVpQuote_(v, rfq, p, sys) {
   if (dtRfqOpen_(rfq) || ['issued', 'evaluation'].indexOf(rfq.status) < 0) throw new DtError('invalid', 'The reply-by date has passed: quotes are no longer taken for ' + rfq.rfq_no);
   var known = {}; dtReqLines_(rfq.purchase_request_id).forEach(function (l) { known[l.id] = l; });
-  var bad = (p.lines || []).filter(function (l) { return !known[l.requestLineId]; });
+  var bad = dtList_(p.lines, 'lines').filter(function (l) { return !known[l.requestLineId]; });
   if (bad.length || !(p.lines || []).length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Give rates for the items of this RFQ' }]);
   var fe = [], num = function (x) { return x === '' || x == null ? 0 : Number(x); };   // review 1: nothing that lowers the landed cost by itself
   p.lines.forEach(function (l, i) { if (!(num(l.rate) > 0)) fe.push({ field: 'lines', message: 'Give a rate above 0 for each item' }); var d = num(l.discountPct); if (isNaN(d) || d < 0 || d >= 100) fe.push({ field: 'lines', message: 'A discount from 0 to below 100 %' }); });
@@ -220,7 +220,7 @@ function dtDispatchSave_(o, vendorPartyId, p, source, runAs) {
   var on = dtDateIn_(p.dispatched_on), exp = p.expected_on ? dtDateIn_(p.expected_on) : '', errs = [], lines = dtPoLines_(o.id), want = [];
   if (!on || on === 'bad') errs.push({ field: 'dispatched_on', message: 'Pick the day the goods left' });
   if (exp === 'bad') errs.push({ field: 'expected_on', message: 'Pick a day' });
-  (p.lines || []).forEach(function (x) { var l = lines.filter(function (y) { return y.id === x.poLineId; })[0], q = Number(x.qty); if (!l || !(q > 0)) return;
+  dtList_(p.lines, 'lines').forEach(function (x) { var l = lines.filter(function (y) { return y.id === x.poLineId; })[0], q = Number(x.qty); if (!l || !(q > 0)) return;
     var left = Ledger.r2(dtNum_(l.qty) - dtNum_(l.received_qty)); if (q > left + 1e-9) errs.push({ field: 'lines', message: 'Only ' + left + ' is still due on a line' }); else want.push({ po_line_id: l.id, qty: q }); });
   if (!want.length && !errs.length) errs.push({ field: 'lines', message: 'Enter what is sent' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
@@ -264,7 +264,7 @@ function dtPromiseSave_(o, p, source, runAs) {
   if (['approved', 'part_received'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + String(o.status).replace(/_/g, ' '));
   var mine = {}; dtPoLines_(o.id).forEach(function (l) { mine[l.id] = l; });
   var today = dtIstYmd_(dtAttNow_()), errs = [], rows = [], its = dtItemsById_();
-  (p.lines || []).forEach(function (x, i) {
+  dtList_(p.lines, 'lines').forEach(function (x, i) {
     var l = mine[x.lineId], d = dtDateIn_(x.date);
     if (!l) { errs.push({ field: 'line' + i, message: 'Not a line of this order' }); return; }
     if (!(dtNum_(l.received_qty) < dtNum_(l.qty))) { errs.push({ field: 'line' + i, message: 'This line has been received in full' }); return; }

@@ -132,6 +132,26 @@ function dtHideDtText_(s, names) {
   return s;
 }
 function dtBool_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+/** Pass 4: a list a request sends (ids, lines, roles, documents): none is an empty list; anything that is not a list is refused
+ *  on its field with a plain message, never a JavaScript error further on. */
+function dtList_(v, field) {
+  if (v === undefined || v === null || v === '') return [];
+  if (Array.isArray(v)) return v;
+  throw new DtError('invalid', 'invalid', [{ field: field || '', code: 'invalid', message: 'This is not in the form expected: send a list' }]);
+}
+/** Pass 4: is this not a real date? A Date that is invalid, a word, a number, a day that does not exist (2026-02-31 would roll over to
+ *  3 March), or a year outside 1900 to 2200. Empty is not judged here. */
+function dtDateBad_(v) {
+  if (v === '' || v === null || v === undefined) return false;
+  if (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'object' && !(v instanceof Date))) return true;
+  var d = v instanceof Date ? v : new Date(v);
+  if (isNaN(d.getTime())) return true;
+  var m = typeof v === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim()) : null;
+  if (m && (Number(m[2]) < 1 || Number(m[2]) > 12 || Number(m[3]) < 1 || Number(m[3]) > new Date(Number(m[1]), Number(m[2]), 0).getDate())) return true;
+  var y = d.getFullYear(); return y < 1900 || y > 2200;
+}
+/** Pass 4: a code a request names, shown back in a message only when it is plain text. */
+function dtShown_(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 40) : ''; }
 
 /** One rule for every screen and check: an assigned role counts from its start until the moment it ends (valid_to is that moment:
  *  removing a role writes the time of removal, an HR move writes the start of the move's day). */

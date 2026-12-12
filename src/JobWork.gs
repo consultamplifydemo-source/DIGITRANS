@@ -56,7 +56,7 @@ function apiJobSend_(p, user) {
   var o = p.poId ? Store.get('purchase.purchase_order', p.poId) : null;
   if (p.poId && (!o || o.po_type !== 'job_work' || o.vendor_party_id !== pt.id)) errs.push({ field: 'poId', message: 'Pick a job work order to this job worker' });
   var outs = {}; if (o) dtPoLines_(o.id).forEach(function (l) { outs[l.item_id] = true; });
-  var lines = (p.lines || []).filter(function (x) { return x.item_id && dtNum_(x.qty) > 0; });
+  var lines = dtList_(p.lines, 'lines').filter(function (x) { return x.item_id && dtNum_(x.qty) > 0; });
   if (!lines.length) errs.push({ field: 'lines', message: 'Enter the material sent' });
   lines.forEach(function (x, i) {
     if (o && x.output_item_id && !outs[x.output_item_id]) errs.push({ field: 'output_' + i, message: 'That processed item is not on the job work order' });
@@ -102,7 +102,7 @@ function apiJobTakeBack_(p, user) {
   var c = Store.get('purchase.job_work_challan', p.id); if (!c) throw new DtError('not_found', 'Not found');
   if (['sent', 'part_returned', 'overdue'].indexOf(c.status) < 0) throw new DtError('invalid', 'This challan is ' + c.status);
   var lines = {}; dtJobLines_(c.id).forEach(function (l) { lines[l.id] = l; });
-  var errs = [], want = (p.lines || []).map(function (x, i) {
+  var errs = [], want = dtList_(p.lines, 'lines').map(function (x, i) {
     var l = lines[x.lineId], back = dtNum_(x.returned), scrap = dtNum_(x.scrap);
     if (!l || (back <= 0 && scrap <= 0)) return null;
     if (back < 0 || scrap < 0 || back + scrap > dtJobLeft_(l) + 1e-9) errs.push({ field: 'back_' + i, message: 'Only ' + dtJobLeft_(l) + ' is still with the job worker' });

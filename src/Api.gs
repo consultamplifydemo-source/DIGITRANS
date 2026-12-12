@@ -56,6 +56,7 @@ function dtTabOut_(companyId) {
 function apiCompanyTab_(p, user) {
   var set = {}, made = '', old = dtTabSetting_(user.companyId, 'brand.tab_icon');
   if (p.title !== undefined) {
+    if (p.title !== null && typeof p.title !== 'string') throw new DtError('invalid', 'invalid', [{ field: 'tab_title', message: 'Enter text' }]);   // pass 4
     var t = String(p.title || '').replace(/\s+/g, ' ').trim();
     if (t.length > TAB_TITLE_MAX_) throw new DtError('invalid', 'invalid', [{ field: 'tab_title', message: 'At most ' + TAB_TITLE_MAX_ + ' characters' }]);
     set['brand.tab_title'] = t;
@@ -772,7 +773,7 @@ function dtProfileSort_(a, b) {
 function apiProfileSet_(p, user) {
   if (!user.isDigiTrans) throw new DtError('no_access', 'msg.no_access');
   var op = String(p.op || 'main'), code = String(p.code || '').trim().toUpperCase(), reason = String(p.reason || '').trim();
-  if (['main', 'add', 'remove'].indexOf(op) < 0) throw new DtError('invalid', 'Unknown op ' + op);
+  if (['main', 'add', 'remove'].indexOf(op) < 0) throw new DtError('invalid', 'Unknown op ' + dtShown_(p.op));
   var known = {}; Store.all('cfg.profile_module').forEach(function (r) { known[r.profile_code] = true; });
   if (!known[code]) throw new DtError('invalid', 'invalid', [{ field: 'pf_code', message: 'Unknown profile ' + code }]);
   if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'pf_reason', message: 'msg.required' }]);
@@ -856,9 +857,9 @@ function apiModuleApply_(p, user) {
   var cat = {}; Store.all('cfg.module').forEach(function (m) { cat[m.code] = m; });
   var now = Modules.on(user.companyId), after = {}, changes = [], seen = {};
   Object.keys(now).forEach(function (k) { if (now[k]) after[k] = true; });
-  (p.changes || []).forEach(function (c) {
-    var m = cat[c.code];
-    if (!m) throw new DtError('invalid', 'Unknown module ' + c.code);
+  dtList_(p.changes, 'changes').forEach(function (c) {
+    var m = c && cat[c.code];
+    if (!m) throw new DtError('invalid', 'Unknown module ' + dtShown_(c && c.code));
     if (seen[c.code]) return; seen[c.code] = true;
     if (dtBool_(m.mandatory)) throw new DtError('invalid', m.code + ' is always on');
     if (!!c.on === !!now[c.code]) return;   // no change
@@ -922,7 +923,7 @@ function apiUsers_(p, user) {
 
 function apiUserSave_(p, user) {
   var roles = {}; Store.all('mdm.role').forEach(function (r) { roles[r.code] = r; });
-  var want = (p.roles || []).filter(function (c) { return roles[c]; });
+  var want = dtList_(p.roles, 'roles').filter(function (c) { return typeof c === 'string' && roles[c]; });
   if (want.indexOf('DT_SUPER') >= 0 && !user.isDigiTrans) throw new DtError('no_access', 'msg.no_access');
   if (want.indexOf('CLIENT_SUPER') >= 0 && !(user.isDigiTrans || user.roles.indexOf('CLIENT_SUPER') >= 0)) throw new DtError('no_access', 'msg.no_access');
   // nobody changes their own roles, and a role at your own level or above is given or taken away only by the Super admin or an owner (L1)
@@ -940,7 +941,8 @@ function apiUserSave_(p, user) {
   Tx.run('user_save', user, function (tx) {
     var id = p.id;
     if (id) {
-      var before = Store.get('mdm.user', id);
+      var before = typeof id === 'string' ? Store.get('mdm.user', id) : null;
+      if (!before) throw new DtError('not_found', 'Not found');   // pass 4
       if (dtBool_(before.is_protected) && !(user.isDigiTrans && user.id === id)) throw new DtError('no_access', 'msg.no_access');
       tx.update('mdm.user', id, { login: String(p.login).trim().toLowerCase(), display_name: p.name, ui_language: p.lang || 'en', status: p.status || 'active', auth_method: p.method || before.auth_method || 'pin' }, p.version);
       if ((p.status || 'active') !== 'active' && before.status === 'active') endFor = id;

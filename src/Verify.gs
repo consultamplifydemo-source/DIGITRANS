@@ -77,7 +77,7 @@ function dtBanks_(partyId) { return Config.has('mdm.party_bank_account') ? Store
 function dtBankMain_(partyId) { var all = dtBanks_(partyId); return all.filter(function (b) { return dtBool_(b.is_primary); })[0] || all[0] || null; }
 /** Bank accounts sent from the form: [{id, holder_name, account_no, account_no_confirm, ifsc, bank_name, branch_name, is_primary, remove}]. Unchanged numbers come back masked. */
 function dtBanksIn_(list, errs, india) {
-  var out = (list || []).filter(function (b) { return b && (b.id || String(b.account_no || '').trim()); }).map(function (b, i) {
+  var out = dtList_(list, 'banks').filter(function (b) { return b && (b.id || String(b.account_no || '').trim()); }).map(function (b, i) {
     var f = 'bank' + i, o = { id: b.id || '', version: b.version, remove: !!b.remove, holder_name: String(b.holder_name || '').trim(), ifsc: String(b.ifsc || '').toUpperCase().replace(/\s+/g, ''),
       bank_name: String(b.bank_name || '').trim(), branch_name: String(b.branch_name || '').trim(), is_primary: !!b.is_primary, account_no: null };
     if (o.remove) return o;

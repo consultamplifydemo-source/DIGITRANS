@@ -234,7 +234,7 @@ function apiQuickSave_(p, user) {
   else if (appr.id === buyerId || appr.id === user.id) errs.push({ field: 'approverId', message: 'Someone else approves it: pick a senior' });
   else if (!dtQuickApproverList_(user, buyerId).some(function (x) { return x.id === appr.id; })) errs.push({ field: 'approverId', message: 'Pick someone senior to the buyer: a higher level, or their line manager' });
   var stocked = false, keys = {}, total = 0;
-  var lines = (p.lines || []).map(function (l, i) {
+  var lines = dtList_(p.lines, 'lines').map(function (l, i) {
     var f = 'lines[' + i + '].', item = l.itemId ? Store.get('mdm.item', l.itemId) : null, desc = String(l.description || '').trim();
     if (l.itemId && (!item || item.company_id !== user.companyId || item.deleted_at || item.status === 'inactive')) errs.push({ field: f + 'itemId', message: 'Not found' });
     if (!l.itemId && !desc) errs.push({ field: f + 'description', message: 'Say what it is' });
@@ -408,7 +408,7 @@ function apiQuickBill_(p, user) {
   if (['employee', 'company'].indexOf(paidBy) < 0) errs.push({ field: 'paidBy', message: 'Say who paid: the employee or the company' });
   else if (paidBy === 'employee' && amount > dtPSetting_(user, 'quick.company_pays_above', 10000)) errs.push({ field: 'paidBy', message: 'Above ' + dtQuickRupees_(dtPSetting_(user, 'quick.company_pays_above', 10000)) + ' the company pays the shop: Accounts pays it' });
   var lines = dtQuickLines_(q.id), given = {}, sum = 0;
-  (p.lines || []).forEach(function (l) { given[l.id] = l; });
+  dtList_(p.lines, 'lines').forEach(function (l) { given[l.id] = l; });
   var plan = lines.map(function (l, i) {
     var g = given[l.id], rate = g ? dtNum_(g.rate) : NaN;
     if (!g || g.rate === '' || g.rate == null || !(rate >= 0)) { errs.push({ field: 'lines[' + i + '].rate', message: 'What the shop charged for one' }); return null; }
@@ -532,7 +532,7 @@ function apiQuickStore_(p, user) {
   if (q.status !== 'bought') throw new DtError('invalid', q.status === 'stored' || q.status === 'accounted' || q.status === 'closed' ? 'The store has recorded this already' : 'The bill must be entered first');
   if (q.buyer_user_id === user.id || q.entered_by === user.id) throw new DtError('no_access', 'Someone else in the store records what you bought');
   var lines = dtQuickLines_(q.id), given = {}, errs = [];
-  (p.lines || []).forEach(function (g) { given[g.id] = g; });
+  dtList_(p.lines, 'lines').forEach(function (g) { given[g.id] = g; });
   var plan = lines.map(function (l, i) {
     var g = given[l.id], f = 'lines[' + i + '].';
     if (!g) { errs.push({ field: f + 'outcome', message: 'Say what became of it' }); return null; }
@@ -801,7 +801,7 @@ function apiQuickAccount_(p, user) {
  */
 function apiQuickRepay_(p, user) {
   var way = p.way, errs = [], reason = String(p.reason || '').trim(), ref = String(p.ref || '').trim();
-  var qs = (p.ids || []).map(function (i) { return Store.get('purchase.quick_purchase', i); });
+  var qs = dtList_(p.ids, 'ids').map(function (i) { return typeof i === 'string' ? Store.get('purchase.quick_purchase', i) : null; });
   if (!qs.length || qs.some(function (q) { return !q || q.company_id !== user.companyId || q.deleted_at; })) throw new DtError('not_found', 'Not found');
   qs.forEach(function (q) {
     if (q.buyer_user_id === user.id || q.entered_by === user.id) throw new DtError('no_access', 'Someone else in Accounts repays your own purchase');

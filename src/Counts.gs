@@ -246,7 +246,7 @@ function apiPcSave_(p, user) {
   if (c.status !== 'counting') throw new DtError('invalid', 'invalid', [{ field: 'status', message: 'This count is ' + dtOptLabel_(c.status).toLowerCase() + ': it takes no more counts' }]);
   var have = {}, byId = {}, errs = [], ups = [], adds = [], items = dtItemsById_(), places = dtPcPlaces_(c.location_id);
   dtPcLines_(c).forEach(function (l) { byId[l.id] = l; have[l.item_id + '|' + l.location_id + '|' + (l.lot_id || '') + '|' + (l.lot_id ? '' : dtLotNo_(l.batch_no))] = true; });
-  (p.lines || []).forEach(function (x) {
+  dtList_(p.lines, 'lines').forEach(function (x) {
     var l = byId[x.id]; if (!l) return;
     var as = '';
     if (x.parts || x.uom) {   // Drop 9.2.2: counted in other units of the item (3 BAG + 12 KGS)
@@ -261,7 +261,7 @@ function apiPcSave_(p, user) {
     if (l.status === 'recount' && l.first_counted_by === user.id && dtSetting_(user, 'count.recount_other', 'no') === 'yes') { errs.push({ field: 'l_' + l.id, message: (items[l.item_id] || {}).name + ': you counted this first, so someone else counts it again' }); return; }   // Drop 19.23
     ups.push({ l: l, q: q, note: String(x.note || '').trim(), as: as });
   });
-  (p.add || []).forEach(function (x, i) {
+  dtList_(p.add, 'add').forEach(function (x, i) {
     if (!x.item_id && (x.qty === '' || x.qty == null)) return;
     var it = items[x.item_id], q = Number(x.qty), f = 'add' + i, as = '';
     if (!it || !dtBool_(it.is_stocked)) { errs.push({ field: f, message: 'Pick a stocked item' }); return; }
@@ -311,7 +311,7 @@ function apiPcRecount_(p, user) {
   dtX1_(user);
   var c = Store.get('purchase.physical_count', p.id); if (!c || c.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
   if (c.status !== 'in_review') throw new DtError('invalid', 'invalid', [{ field: 'status', message: 'Only a count being checked can be counted again' }]);
-  var ids = {}; (p.line_ids || []).forEach(function (id) { ids[id] = true; });
+  var ids = {}; dtList_(p.line_ids, 'line_ids').forEach(function (id) { ids[id] = true; });
   var lines = dtPcLines_(c).filter(function (l) { return ids[l.id]; });
   if (!lines.length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Tick the lines to count again' }]);
   Tx.run('count_recount', user, function (tx) {

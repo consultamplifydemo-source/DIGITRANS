@@ -100,7 +100,7 @@ function apiChecklistGet_(p, user) {
 function apiChecklistSave_(p, user) {
   var it = Store.get('mdm.item', p.itemId); if (!it) throw new DtError('not_found', 'Not found');
   var kind = p.kind === 'lab' ? 'lab' : 'receiving', from = p.effective_from ? dtDay_(p.effective_from) : dtDay_();
-  (p.params || []).forEach(function (x) { if (['pass_fail', 'grade'].indexOf(x.kind) < 0) x.kind = 'number'; });   // an item's own checklist: numbers, pass / fail, grades
+  dtList_(p.params, 'params').forEach(function (x) { if (['pass_fail', 'grade'].indexOf(x.kind) < 0) x.kind = 'number'; });   // an item's own checklist: numbers, pass / fail, grades
   var pin = dtCheckParamsIn_(p.params), params = pin.params;
   if (pin.errs.length) throw new DtError('invalid', 'invalid', pin.errs);
   var prior = Store.find('mdm.item_checklist', function (c) { return c.item_id === it.id && c.kind === kind && (!c.scope || c.scope === 'item'); });
@@ -256,7 +256,7 @@ function apiGrnCreate_(p, user) {
   if (p.gateEntryId && (!gate || gate.status !== 'arrived' || gate.purchase_order_id !== o.id)) throw new DtError('invalid', 'invalid', [{ field: 'gateEntryId', message: 'That gate entry is not an open arrival for this order' }]);
   if (!gate && o.po_type !== 'service' && dtSetting_(user, 'purchase.gate_entry_required', 'no') === 'yes') throw new DtError('invalid', 'invalid', [{ field: 'gateEntryId', message: 'Log the arrival at the gate first' }]);
   var date = dtDay_(p.received_on), qc = user.modules.QC !== false, byReceiver = dtSetting_(user, 'purchase.inspection_by', 'inspector') === 'receiver';
-  var want = (p.lines || []).map(function (x) {
+  var want = dtList_(p.lines, 'lines').map(function (x) {
     var l = lines.filter(function (y) { return y.id === x.poLineId; })[0], q = dtNum_(x.qty);
     if (!l || q <= 0) return null;
     var it = items[l.item_id], tol = dtToReceive_(l) * dtNum_(it.qty_tolerance_pct) / 100;
@@ -582,7 +582,7 @@ function apiLabReport_(p, user) {
   if (!String(p.report_ref || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'report_ref', message: 'msg.required' }]);
   var spec = dtChecklistFor_(s.item_id, 'lab', s.received_at), results = [], worst = 'ok', errs = [];
   if (spec) {
-    var by = {}; (p.results || []).forEach(function (r) { by[r.paramId] = r; });
+    var by = {}; dtList_(p.results, 'results').forEach(function (r) { by[r.paramId] = r; });
     spec.params.forEach(function (pp) {
       var r = by[pp.id] || {}, obs = r.observed == null ? '' : String(r.observed).trim(), res = dtCheckResult_(pp, obs);
       if (res === null) { if (dtMandatory_(pp) || obs !== '') errs.push({ field: 'result_' + pp.id, message: 'Enter ' + pp.parameter }); return; }
@@ -618,6 +618,8 @@ function apiLabOverride_(p, user) {
   var gl = s ? Store.get('purchase.grn_line', s.grn_line_id) : Store.get('purchase.grn_line', p.grnLineId);
   if (!gl) throw new DtError('not_found', 'Not found');
   var g = Store.get('purchase.goods_receipt', gl.goods_receipt_id);
+  if (!g) throw new DtError('not_found', 'Not found');
+  if (['force', 'skip'].indexOf(p.act) < 0) throw new DtError('invalid', 'invalid', [{ field: 'act', message: 'Pick force or skip' }]);   // pass 4
   if (p.act === 'force' && s && ['to_collect', 'dispatched', 'at_lab', 'reported'].indexOf(s.status) >= 0) throw new DtError('invalid', 'Already sampled');
   if (p.act === 'skip' && (!s || s.status !== 'to_collect')) throw new DtError('invalid', 'Only a sample still to collect can be skipped');
   Tx.run('lab_override', user, function (tx) {

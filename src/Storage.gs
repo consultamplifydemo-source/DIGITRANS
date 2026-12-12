@@ -333,7 +333,7 @@ function apiAttrSave_(p, user) {
   old.forEach(function (d) { byId[d.id] = d; });
   var codes = {}; old.forEach(function (d) { codes[d.code] = d.id; });
   var slug = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30) || 'detail'; };
-  var defs = (p.defs || []).map(function (x, i) {
+  var defs = dtList_(p.defs, 'defs').map(function (x, i) {
     var label = String(x.label || '').trim(), kind = ATTR_KINDS_.indexOf(x.kind) >= 0 ? x.kind : '', choices = dtSplitList_(x.choices).join(',');
     if (x.id && !byId[x.id]) { errs.push({ field: 'def' + i, message: 'Not a detail of this category' }); return null; }
     if (!label) { errs.push({ field: 'def' + i, message: 'Give the detail a name' }); return null; }

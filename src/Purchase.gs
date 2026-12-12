@@ -248,7 +248,7 @@ function apiRequestSave_(p, user) {
   var drow = Store.find('mdm.department', function (d) { return d.code === dept; })[0] || {};
   var allowedCats = []; try { allowedCats = drow.allowed_category_ids ? JSON.parse(drow.allowed_category_ids) : []; } catch (e) { allowedCats = []; }
   var nonCat = drow.non_catalogue_allowed === '' || drow.non_catalogue_allowed == null ? true : dtBool_(drow.non_catalogue_allowed);
-  var lines = (p.lines || []).filter(function (l) { return (l.item_id || String(l.description || '').trim()) && dtNum_(l.qty) > 0; });
+  var lines = dtList_(p.lines, 'lines').filter(function (l) { return (l.item_id || String(l.description || '').trim()) && dtNum_(l.qty) > 0; });
   if (!lines.length) errs.push({ field: 'lines', message: 'Add at least one item' });
   lines.forEach(function (l) {
     if (l.item_id) {
@@ -429,7 +429,7 @@ function apiIssueCreate_(p, user) {
   var pk = p.pickListId && typeof dtPickForPost_ === 'function' ? dtPickForPost_(user, p.pickListId, 'issue', r.id) : null;
   if (pk) p.lines = Object.keys(pk.qty).map(function (id) { return { lineId: id, qty: pk.qty[id] }; });
   else if (typeof dtPickRequired_ === 'function') dtPickRequired_(user, 'issues', loc);
-  (p.lines || []).forEach(function (x) {
+  dtList_(p.lines, 'lines').forEach(function (x) {
     var l = lines.filter(function (y) { return y.id === x.lineId; })[0], q = dtNum_(x.qty);
     if (l && x.uom && items[l.item_id]) { var e22 = [], qi = dtQtyIn_(items[l.item_id], { qty: x.qty, uom: x.uom }, 'qty', e22); if (e22.length) throw new DtError('invalid', 'invalid', e22); q = qi.base || 0; }   // Drop 9.2.2
     if (!l || q <= 0) return;
@@ -505,13 +505,13 @@ function apiQuoteSave_(p, user) {
     if (was0.source === 'vendor' && p.source !== 'vendor') throw new DtError('invalid', 'This quote was sent by the vendor through the vendor portal: ask the vendor to change it there');
   }
   if (dtNum_(p.freight) < 0) throw new DtError('invalid', 'invalid', [{ field: 'freight', message: 'Freight: 0 or more' }]);
-  if ((p.lines || []).some(function (l) { var d = dtNum_(l.discount_pct); return d < 0 || d >= 100; })) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'A discount from 0 to below 100 %' }]);
+  if (dtList_(p.lines, 'lines').some(function (l) { var d = dtNum_(l.discount_pct); return d < 0 || d >= 100; })) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'A discount from 0 to below 100 %' }]);
   var rfq = p.rfqId ? Store.get('purchase.rfq', p.rfqId) : null;
   if (p.rfqId && (!rfq || rfq.purchase_request_id !== r.id)) throw new DtError('invalid', 'This RFQ is for another request');
   if (rfq && ['issued', 'evaluation'].indexOf(rfq.status) < 0) throw new DtError('invalid', 'invalid', [{ field: 'rfq', message: 'This RFQ is ' + rfq.status + ': quotes are entered once it is issued and until it is awarded' }]);
   if (rfq && JSON.parse(rfq.vendor_party_ids || '[]').indexOf(p.vendorPartyId) < 0) throw new DtError('invalid', 'invalid', [{ field: 'vendor', message: 'This vendor was not invited to the RFQ' }]);
   var rl = {}; dtReqLines_(r.id).forEach(function (l) { rl[l.id] = l; });
-  var lines = (p.lines || []).filter(function (l) { return rl[l.request_line_id] && dtNum_(l.rate) > 0; });
+  var lines = dtList_(p.lines, 'lines').filter(function (l) { return rl[l.request_line_id] && dtNum_(l.rate) > 0; });
   if (!lines.length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Enter the rate for at least one item' }]);
   if (dtVendorItemsOn_(user)) {   // Drop 19.68: a vendor quotes only for the items it is linked to
     var vl = dtVendorLinks_(p.vendorPartyId), its = dtItemsById_();
@@ -716,7 +716,7 @@ function apiPoSave_(p, user) {
   // request lines: from one request or several (consolidation)
   var rl = {}, reqs = {};
   if (p.requestId) { req = Store.get('purchase.purchase_request', p.requestId); if (req) reqs[req.id] = req; }
-  (p.lines || []).forEach(function (l) {
+  dtList_(p.lines, 'lines').forEach(function (l) {
     if (!l.request_line_id || rl[l.request_line_id]) return;
     var x = Store.get('purchase.purchase_request_line', l.request_line_id); if (!x) return;
     var r = reqs[x.purchase_request_id] || Store.get('purchase.purchase_request', x.purchase_request_id); reqs[r.id] = r;
@@ -731,7 +731,7 @@ function apiPoSave_(p, user) {
   if (!req && Object.keys(reqs).length) req = reqs[Object.keys(reqs)[0]];
   var enforce = dtVendorItemsOn_(user);   // Drop 19.68
   var linked = {}; if (enforce && v) Store.find('mdm.vendor_item', function (x) { return x.vendor_party_id === pt.id; }).forEach(function (x) { linked[x.item_id] = true; });
-  var lines = (p.lines || []).filter(function (l) { return l.item_id && dtNum_(l.qty) > 0; });
+  var lines = dtList_(p.lines, 'lines').filter(function (l) { return l.item_id && dtNum_(l.qty) > 0; });
   if (!lines.length) errs.push({ field: 'lines', message: 'Add at least one item' });
   var calc = lines.map(function (l) {
     var it = items[l.item_id];
@@ -1192,14 +1192,17 @@ function apiPBillCreate_(p, user) {
   if (no && Store.find('purchase.supplier_bill', function (b) { return b.vendor_party_id === pt.id && String(b.vendor_bill_no).toUpperCase() === no.toUpperCase() && b.status !== 'cancelled' && new Date(b.vendor_bill_date) >= new Date(fy.start_date) && new Date(b.vendor_bill_date) <= new Date(fy.end_date); }).length)
     errs.push({ field: 'vendor_bill_no', message: 'Bill ' + no + ' from ' + pt.name + ' is already entered this year' });
   var lines = dtPoLines_(o.id), pct = dtPSetting_(user, 'purchase.rate_tolerance_pct', 0.5), amtTol = dtPSetting_(user, 'purchase.rate_tolerance_amount', 1);
-  var want = (p.lines || []).map(function (x) {
-    var l = lines.filter(function (y) { return y.id === x.poLineId; })[0], q = dtNum_(x.qty);
-    if (!l || q <= 0) return null;
+  var want = dtList_(p.lines, 'lines').map(function (x, i) {
+    var l = x && lines.filter(function (y) { return y.id === x.poLineId; })[0], q = dtNum_(x && x.qty);
+    if (!l) return null;
+    if (!isFinite(q) || q < 0 || q > 1e9) { errs.push({ field: 'bq' + i, message: 'Enter the quantity billed' }); return null; }   // pass 4: a word or a negative quantity
+    if (q === 0) return null;   // a line left at 0 is not billed
     var it = items[l.item_id], issues = [];
     var can = dtBillable_P_(l), tol = can * dtNum_(it.qty_tolerance_pct) / 100;
     if (q > can + tol + 1e-9) issues.push(['qty_over', 'Billed ' + q + ', received and accepted ' + can]);
-    var fxp = fx ? (x.rate === '' || x.rate === undefined ? dtNum_(l.fx_net) : dtNum_(x.rate)) : null;
-    var rate = fx ? dtR4_(fxp * fx.rate) : x.rate === '' || x.rate === undefined ? dtNum_(l.net_rate) : dtNum_(x.rate);
+    var fxp = fx ? (x.rate === '' || x.rate === undefined ? dtNum_(l.fx_net) : Number(x.rate)) : null;
+    var rate = fx ? dtR4_(fxp * fx.rate) : x.rate === '' || x.rate === undefined ? dtNum_(l.net_rate) : Number(x.rate);
+    if (typeof x.rate === 'object' && x.rate !== null || !isFinite(fx ? fxp : rate) || !isFinite(rate) || rate <= 0 || (fx ? fxp : rate) > 1e9) { errs.push({ field: 'br' + i, message: 'Enter the rate on the bill' }); return null; }   // pass 4: a negative, nil or word rate posted a bill that cannot be paid
     if (fx) { if (fxp - dtNum_(l.fx_net) > Math.max(dtNum_(l.fx_net) * pct / 100, amtTol / fx.rate) + 1e-9) issues.push(['rate_over', 'Rate ' + fxp + ' ' + fx.cur + ' against ' + dtNum_(l.fx_net) + ' on the order']); }
     else if (rate - dtNum_(l.net_rate) > Math.max(dtNum_(l.net_rate) * pct / 100, amtTol) + 1e-9) issues.push(['rate_over', 'Rate ' + rate + ' against ' + dtNum_(l.net_rate) + ' on the order']);
     // the GST rate comes only from the item master on the bill's date (its HSN code's rate, or its own exception), never typed on the bill

@@ -111,7 +111,7 @@ function apiPickStart_(p, user) {
     store = o.loc; minLife = o.minLife || 0;
     o.lines.forEach(function (l) { want.push({ lineId: l.soLineId, itemId: l.itemId, can: l.canPick, f: l.factor || 1 }); });
   }
-  var given = {}; (p.lines || []).forEach(function (x) { if (x.lineId) given[x.lineId] = dtNum_(x.qty); });
+  var given = {}; dtList_(p.lines, 'lines').forEach(function (x) { if (x.lineId) given[x.lineId] = dtNum_(x.qty); });
   var errs = [];
   want = want.map(function (w) {
     var q = p.lines ? (given[w.lineId] || 0) : w.can;
@@ -236,7 +236,7 @@ function apiPickSave_(p, user) {
   var target = {}, after = {};
   lines.forEach(function (l) { var s = dtPickSrc_(l); if (!dtBool_(l.added)) target[s] = (target[s] || 0) + dtNum_(l.qty); after[l.id] = { src: s, takes: dtPickTakes_(l), item: l.item_id, loc: l.location_id, lot: l.lot_id || '' }; });
   var touched = {};
-  (p.lines || []).forEach(function (x) {
+  dtList_(p.lines, 'lines').forEach(function (x) {
     var l = byId[x.id]; if (!l) return;
     var it = items[l.item_id] || {}, label = it.name + ' (' + dtPickPlace_(k.location_id, x.location_id || l.location_id) + ')';
     var loc = x.location_id || l.location_id, lot = x.lot_id != null ? String(x.lot_id || '') : (l.lot_id || '');
@@ -250,7 +250,7 @@ function apiPickSave_(p, user) {
     if (picked != null || loc !== l.location_id || lot !== (l.lot_id || '')) touched[l.item_id + '|' + loc + '|' + lot] = true;
     upd.push({ l: l, ch: ch });
   });
-  (p.add || []).forEach(function (x, i) {
+  dtList_(p.add, 'add').forEach(function (x, i) {
     var f = byId[x.from]; if (!f) return;
     var it = items[f.item_id] || {}, q = Number(x.qty), label = it.name;
     if (!(q > 0)) { errs.push({ field: 'add' + i, message: label + ': enter how much you took' }); return; }
@@ -476,7 +476,7 @@ function apiLabelsList_(p, user) {
 function apiLabelsData_(p, user) {
   dtLabelGate_(p, user);
   var kind = p.kind || 'place', out = [], day = dtDay_(), lotSt = kind === 'batch' ? dtLotStock_() : {};
-  (p.ids || []).slice(0, 500).forEach(function (id) {
+  dtList_(p.ids, 'ids').slice(0, 500).forEach(function (id) {
     if (kind === 'place') {
       var l = Store.get('mdm.location', id); if (!l || l.company_id !== user.companyId) return;
       out.push({ code: 'DT:L:' + l.id, title: l.code || l.name, text: l.code || '', lines: [dtLocPath_(l.id), l.storage_class ? dtCap_(dtWords_(l.storage_class)) : ''].filter(Boolean) });
