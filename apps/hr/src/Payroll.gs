@@ -25,7 +25,7 @@
  * a payslip of the approver is refused at approval.
  */
 var PAY_ACTIONS = {
-  'pay.home': { fn: function (p, u) { return apiPayHome_(p, u); }, any: ['hr.payroll_run.view'] },
+  'pay.home': { fn: function (p, u) { return apiPayHome_(p, u); }, any: ['hr.payroll_run.view', 'fin.stock_nrv.view', 'fin.stock_nrv.create', 'fin.stock_nrv.post'] },   // HR app (call 4): the provision holders open the tile too
   'pay.calc': { fn: function (p, u) { return apiPayCalc_(p, u); }, p: 'hr.payroll_run.create' },
   'pay.run': { fn: function (p, u) { return apiPayRun_(p, u); }, any: ['hr.payroll_run.view'] },
   'pay.slip': { fn: function (p, u) { return apiPaySlip_(p, u); }, self: true },
@@ -404,11 +404,12 @@ function dtPayRunOut_(r) {
     employee: r.employee_id ? dtEmpName_(Store.get('mdm.employee', r.employee_id)) : '', separationId: r.separation_id || '', bonusYear: r.bonus_year === '' || r.bonus_year === undefined ? '' : dtNum_(r.bonus_year), bonusPct: r.bonus_pct === '' || r.bonus_pct === undefined ? '' : dtNum_(r.bonus_pct) };
 }
 function apiPayHome_(p, user) {
-  var runs = Store.find('hr.payroll_run', function () { return true; }).sort(function (a, b) { return String(b.period) < String(a.period) ? -1 : String(b.period) > String(a.period) ? 1 : new Date(b.created_at) - new Date(a.created_at); });
+  var seeRuns = user.can('hr.payroll_run.view');   // HR app (call 4): a provision holder without payroll rights sees no runs, only Staff provisions
+  var runs = Store.find('hr.payroll_run', function () { return seeRuns; }).sort(function (a, b) { return String(b.period) < String(a.period) ? -1 : String(b.period) > String(a.period) ? 1 : new Date(b.created_at) - new Date(a.created_at); });
   var today = dtIstYmd_(dtAttNow_()), last = dtPeriodAdd_(today.slice(0, 7), -1);
   var waitSal = user.can('hr.salary_structure.approve') ? Store.find('hr.salary_structure', function (s) { return s.status === 'pending' && s.entered_by !== user.id; }).length : 0;
   return { runs: runs.map(dtPayRunOut_), suggest: runs.some(function (r) { return String(r.period) === last && r.status !== 'cancelled'; }) ? today.slice(0, 7) : last,
-    can: { calc: user.can('hr.payroll_run.create'), approve: user.can('hr.payroll_run.approve'), authorise: user.can('hr.payroll_run.authorise'), post: user.can('hr.payroll_run.post'),
+    can: { runs: seeRuns, calc: user.can('hr.payroll_run.create'), approve: user.can('hr.payroll_run.approve'), authorise: user.can('hr.payroll_run.authorise'), post: user.can('hr.payroll_run.post'),
       salary: user.can('hr.salary_structure.create') || user.can('hr.salary_structure.edit'), salaryApprove: user.can('hr.salary_structure.approve'), taxList: user.can('hr.tax_declaration.verify'),
       provisions: user.can('fin.stock_nrv.view') || user.can('fin.stock_nrv.create') || user.can('fin.stock_nrv.post') }, salariesWaiting: waitSal };   // HR app (call 4): the Staff provisions tab
 }

@@ -26,7 +26,7 @@ module.exports = async function uikit(tag, viewport) {
       await p.goto('file://' + file); await p.evaluate(() => sessionStorage.clear()); await p.goto('file://' + file); await wait(700);
       await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin); await p.keyboard.press('Enter'); await wait(1000);
     },
-    done: async () => { finish(); await b.close(); const failed = results.filter(r => r.startsWith('FAIL')).length + errors.length; console.log(failed ? 'UI FAILED' : 'UI PASSED'); process.exit(failed ? 1 : 0); }
+    done: async () => { finish(); await b.close(); const failed = results.filter(r => r.startsWith('FAIL')).length + errors.length; console.log(failed ? 'UI FAILED' : 'UI PASSED'); process.exit(failed ? 1 : (process.exitCode || 0)); }   // HR app: a server part that failed first (lib's done) keeps its exit code
   };
   return k;
 };
