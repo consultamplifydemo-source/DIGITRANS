@@ -1,0 +1,167 @@
+# Tables of the Operations app (one schema.table a line). tools/apps/draw_extract.py turns this into extract.json.
+# The purchase schema is added by the script for modules kept (X1, C2); app.json "exclude" takes out all of it but the
+# stock-on-hand tables (stock_ledger, stock_balance, stock_lot, inventory_adjustment and its line).
+# Platform (CORE, C12)
+cfg.files
+cfg.archive_policy
+cfg.module
+cfg.profile_module
+cfg.module_switch
+cfg.settings
+cfg.ui_action
+cfg.ui_text
+cfg.session
+cfg.tx_log
+cfg.job_state
+cfg.import_batch
+mdm.company
+mdm.company_profile
+mdm.department
+mdm.branch
+mdm.fiscal_year
+mdm.number_series
+mdm.transaction_type
+mdm.authority_rule
+mdm.reason_code
+mdm.user
+mdm.role
+mdm.permission
+mdm.role_permission
+mdm.user_role
+mdm.user_permission
+mdm.user_module
+mdm.group_entity
+mdm.country
+mdm.gst_state
+# People (CORE; call 10): employees, org chart, work sites
+mdm.designation
+mdm.position
+mdm.work_site
+mdm.employee
+# Parties (customers; suppliers through keep_columns, call 9), items, places, tax
+mdm.party
+mdm.party_address
+mdm.party_contact
+mdm.party_contact_point
+mdm.party_document
+mdm.party_doc_exception
+mdm.party_bank_account
+mdm.party_verification
+mdm.customer
+mdm.vendor
+mdm.payment_term
+mdm.price_list
+mdm.price_list_item
+mdm.item
+mdm.item_category
+mdm.attribute_def
+mdm.item_attribute
+mdm.item_checklist
+mdm.item_check_param
+mdm.uom
+mdm.item_uom_conversion
+mdm.location
+mdm.tax_code
+mdm.hsn_sac
+mdm.business_category
+# C3: the order, bill and receipt engine (call 3; no quotations, no sales targets)
+sales.sales_order
+sales.so_line
+sales.invoice
+sales.invoice_line
+sales.credit_note
+sales.credit_note_line
+# X1: deliveries and returned goods (call 4; no packages)
+sales.delivery
+sales.delivery_line
+sales.return_disposition
+# POS: the counter session and sale (call 5)
+sales.pos_session
+sales.pos_bill
+# Stock on hand (the rest of the purchase schema is excluded in app.json)
+purchase.stock_ledger
+purchase.stock_balance
+purchase.stock_lot
+purchase.inventory_adjustment
+purchase.inventory_adjustment_line
+# Books the kept code posts to (call 2)
+mdm.ledger_group
+mdm.ledger
+mdm.bank_account
+fin.journal_entry
+fin.journal_line
+fin.journal_tax_line
+fin.open_item
+fin.allocation
+fin.receipt
+fin.refund_voucher
+fin.period_lock
+# Workflow (CORE) and tasks and projects (X5)
+wf.approval_request
+wf.approval_step
+wf.delegation
+wf.audit_log
+wf.audit_heartbeat
+wf.notification
+wf.alert_rule
+wf.check_record
+wf.check_record_line
+wf.outgoing_document
+wf.project
+wf.task
+wf.task_note
+# Production (PRD), batches and formulas (BAT)
+ops.bom
+ops.bom_line
+ops.work_order
+ops.wo_line
+ops.wo_output
+ops.formula
+ops.formula_line
+ops.batch_record
+# Service (X3): service jobs (SVC), tickets (TKT)
+ops.service_job
+ops.service_part
+ops.ticket
+ops.ticket_note
+# Projects and timesheets (PRJ, TMS)
+ops.project_deal
+ops.milestone
+ops.project_rate
+ops.timesheet
+# The operations industry modules: RNT, FLT, KOT, RES, APT, PAT, ENR, EVT, WST, CRP, CTR
+ops.rental_item
+ops.rental
+ops.rental_line
+ops.rental_bill
+ops.vehicle
+ops.trip
+ops.trip_expense
+ops.recipe
+ops.recipe_line
+ops.dining_table
+ops.kitchen_order
+ops.kitchen_order_line
+ops.bookable_unit
+ops.booking
+ops.provider
+ops.appt_service
+ops.appointment
+ops.patient
+ops.patient_visit
+ops.course
+ops.course_batch
+ops.enrolment
+ops.class_attendance
+ops.event
+ops.event_cost
+ops.event_bill
+ops.collection_point
+ops.collection_round
+ops.weighing
+ops.plot
+ops.crop_cycle
+ops.cycle_entry
+ops.client_site
+ops.deployment
+ops.deployment_bill
