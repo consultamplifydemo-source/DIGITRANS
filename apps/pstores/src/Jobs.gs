@@ -247,6 +247,9 @@ function dtBackup_(user, today) {
 function dtReminders_(user, today) {
   if (Config.setting(user.companyId, 'reminders.enabled', 'yes') !== 'yes') return 'off';
   today = dtDay_(today);
+  // pass 10: once a day a company, so a nightly run started again (by hand, or after a step failed) does not tell everyone twice
+  var props = dtProps_(), mark = 'REMINDED_' + user.companyId, day = dtYmd_(today);
+  if (props.getProperty(mark) === day) return 'sent today already';
   var soon = dtAddDays_(today, dtNum_(Config.setting(user.companyId, 'reminders.payables_days', '3'))), out = { payables: 0 };
   var due = Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
     .sort(function (a, b) { return (b.msme_deadline ? 1 : 0) - (a.msme_deadline ? 1 : 0) || new Date(a.due_date) - new Date(b.due_date); });
@@ -260,6 +263,7 @@ function dtReminders_(user, today) {
       out.payables = due.length;
     }
   });
+  props.setProperty(mark, day);
   return out;
 }
 
