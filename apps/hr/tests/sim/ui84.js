@@ -44,9 +44,9 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   process.on('unhandledRejection', e => { finish(); console.log(e.message.split('\n').slice(0, 4).join(' ')); console.log('UI FAILED'); process.exit(1); });
   const shim = `<script>
   window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`;
-  const html = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8').replace('<script>', shim);
+  const html = fs.readFileSync(path.join(process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(__dirname, '../../src'), 'Index.html'), 'utf8').replace('<script>', shim);
   const file = path.join(OUT, 'page84.html'); fs.writeFileSync(file, html);
-  const portal = (kind, token) => { const f = path.join(OUT, 'page84' + kind + '.html'); fs.writeFileSync(f, fs.readFileSync(path.join(__dirname, '../../src/Portal.html'), 'utf8').replace("'<?= kind ?>'", "'" + kind + "'").replace("'<?= token ?>'", "'" + token + "'").replace('<script>', shim)); return f; };
+  const portal = (kind, token) => { const f = path.join(OUT, 'page84' + kind + '.html'); fs.writeFileSync(f, fs.readFileSync(path.join(process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(__dirname, '../../src'), 'Portal.html'), 'utf8').replace("'<?= kind ?>'", "'" + kind + "'").replace("'<?= token ?>'", "'" + token + "'").replace('<script>', shim)); return f; };
   const mk = async (w, h) => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, acceptDownloads: true });
     const p = await ctx.newPage(); const click0 = p.click.bind(p); p.click = async (sel, o) => { await p.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; }); return click0(sel, o); };   /* HR app: messages stay until tapped (Drop 17.8) and can cover a button: tapped away first */ p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept('Checked'));

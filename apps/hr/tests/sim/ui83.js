@@ -41,7 +41,7 @@ const HO = { latitude: 9.9816, longitude: 76.2999 };
   const expect = (name, cond) => results.push((cond ? 'PASS ' : 'FAIL ') + name);
   const finish = () => { results.forEach(r => console.log(r)); console.log('page errors:', errors.length ? errors : 'none'); };
   process.on('unhandledRejection', e => { finish(); console.log(e.message.split('\n').slice(0, 4).join(' ')); console.log('UI FAILED'); process.exit(1); });
-  const html = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8').replace('<script>', `<script>
+  const html = fs.readFileSync(path.join(process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(__dirname, '../../src'), 'Index.html'), 'utf8').replace('<script>', `<script>
   window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`);
   const file = path.join(OUT, 'page83.html'); fs.writeFileSync(file, html);
   const mk = async (w, h) => {

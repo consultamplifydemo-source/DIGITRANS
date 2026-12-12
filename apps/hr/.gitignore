@@ -1,0 +1,5 @@
+/build/
+# screenshots and crawl output the page suites write (tests/sim/ui*.js, uikit.js, *crawl.js); never committed
+tests/sim/*.png
+tests/sim/capscrawl-*.json
+tests/sim/buttoncrawl-*.json

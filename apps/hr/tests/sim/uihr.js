@@ -114,7 +114,7 @@ const FLOWS = ['overview', 'people', 'attendance', 'leave', 'payroll', 'recruitm
   // ---- the link pages (call 10)
   k.expect('a vendor, registration or booking link makes the small page say it is not valid', caught.filter(c => c.name === 'Portal' && c.kind === 'gone' && c.token === '').length === 4, caught);
   const portalHtml = (kind, token) => { const f = path.join(process.env.SHOTS || __dirname, 'pagehr' + kind + '.html');
-    fs.writeFileSync(f, fs.readFileSync(path.join(__dirname, '../../src/Portal.html'), 'utf8').replace("'<?= kind ?>'", "'" + kind + "'").replace("'<?= token ?>'", "'" + token + "'").replace('<script>', `<script>
+    fs.writeFileSync(f, fs.readFileSync(path.join(process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(__dirname, '../../src'), 'Portal.html'), 'utf8').replace("'<?= kind ?>'", "'" + kind + "'").replace("'<?= token ?>'", "'" + token + "'").replace('<script>', `<script>
   window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`)); return f; };
   const cc = caught.find(c => c.kind === 'c');
   k.expect('the candidate\'s ?c= link opens the candidate page', !!cc && cc.token === ctok, caught);
