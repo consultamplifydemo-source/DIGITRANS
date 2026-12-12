@@ -36,7 +36,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   kept (150 tables, 3,165 columns; 54 columns dropped from kept tables), `source/app.json` has `modules`, `text_drop` (caption groups of
   modules left out), `text_keep` (single captions of those groups a kept screen still names), `exclude`, `extra_perms`.
   `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (`app.reports`,
-  `app.reports_purchase`, `app.reports_stores`, `app.reports_checks`, `app.not_checked`, `app.cs_record_bill`); the cutter refuses any other key.
+  `app.reports_purchase`, `app.reports_stores`, `app.reports_checks`, `app.not_checked`, `app.cs_record_bill`, `app.award_early`); the cutter refuses any other key.
   `source/extract.json` and `EXTRACT.md` are written by the cutter (the review list; every dropped column and why).
 - Nothing is renamed, retyped or added except `app.` captions. `tests/sim/pstores.js` proves it against the full dictionary.
   `DT_LEFT_OUT` (end of `Dictionary.gs`) lists the full system's other tables: reading one gives no rows, writing one fails.
@@ -46,9 +46,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   standard library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and
   `EXTRACT.md`. Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` for a
   renamed or dropped column of a tab holding data, run the tests, deploy, run `setupAll()`.
-- **Version:** the dictionary is `pstores-1.0` and stays so: no system has ever been installed, so no cached copy or sheet
-  exists that a new number would have to drop. The captions added late (the `app.` group) are part of 1.0. Raise it with the
-  first change made after a system is installed.
+- **Version:** `pstores-1.1` (12 Dec 2026, pass 8: caption `app.award_early`), raised once dtstores was installed in the demo
+  account with 1.0; run `setupAll()` after deploying. Raise it with every later change of the dictionary.
 
 ## Code differences from the full system
 - **Files dropped (63, `git rm`):** Sales, Crm, CreditNotes, CreditGroups, Receivables, Refunds, Returns, Pos, Billing,
@@ -75,6 +74,9 @@ parties not customers or vendors, tax from the item master, archive, deploy only
 - **Cancelling an RFQ or a rate contract:** the rights `purchase.rfq.cancel` and `purchase.vendor_contract.cancel` are in no
   dictionary, so `rfq.cancel` is gated on `purchase.rfq.create` (a draft, issued or in-evaluation RFQ) and `contracts.cancel` on
   `purchase.vendor_contract.activate` (a draft or active contract); `rfq.get` sends `canCancel` (Sourcing.gs).
+- **Sealed RFQs (Amplify, 12 Dec 2026):** with `rfq.sealed` = yes an RFQ is awarded, or an order made from one of its quotes,
+  before the day after its reply-by date only by someone at L1 or L2 (`dtEarlyAwardWhy_`, `dtAwardWhy_` in VendorPortal.gs);
+  `rfq.get` and `rfq.evaluate` send `awardWhy` and the page greys Award with the note `app.award_early`. Test `pass8.js`.
 - **Recalls:** a batch recall tells the recall-right holders and also those who give goods from store (holders of
   `purchase.purchase_request.issue`), since there are no deliveries or customers to tell.
 - **Pick lists** are request based only (no delivery lists, no packing). **Group.gs** keeps only company switching, not trading.
@@ -85,7 +87,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   11 flowcharts, glossary) by `tools/apps/helpcut.js`; the item form has no selling price, MRP, lowest price or sales unit; the
   Company page has the Bank and cash accounts card (moved from the chart of accounts); `Portal.html` serves only the vendor
   and registration pages.
-- `Util.gs`: client `pstores`, Drive folder `DigiTrans › pstores`, config `pstores_config`, `DD_VERSION` `pstores-1.0`.
+- `Util.gs`: client `pstores`, Drive folder `DigiTrans › pstores`, config `pstores_config`, `DD_VERSION` `pstores-1.1`.
 
 ## Install
 No system exists yet. For the first one: make a Google account for it, make the folder `DigiTrans › <code>` (small letters and

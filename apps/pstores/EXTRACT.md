@@ -229,7 +229,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | ops.warehouse_bill | Warehouse bill | WMS | 13 |
 
 ## Added: app captions, key group `app.`
-The one exception to "nothing new is added": app captions, key group `app.` (6 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
+The one exception to "nothing new is added": app captions, key group `app.` (7 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
 
 | Key | English |
 | --- | --- |
@@ -239,6 +239,7 @@ The one exception to "nothing new is added": app captions, key group `app.` (6 r
 | app.reports_checks | Checks |
 | app.not_checked | Not checked |
 | app.cs_record_bill | Record this month's bill |
+| app.award_early | Award opens the day after the reply-by date. Before that only someone at level L1 or L2 may award. |
 
 ## Tables left out (212)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).

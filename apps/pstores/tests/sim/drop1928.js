@@ -47,6 +47,7 @@ d = ok(api('rfq.weights', { id: rfq.id, version: Store.get('purchase.rfq', rfq.i
 check('saved 10/30/60: Kerala 64, Cochin 56, Malabar 75', d.weights.own && q(d, 'Kerala Polymers').score === 64 && q(d, 'Cochin Chemicals').score === 56 && q(d, 'Malabar Resins').score === 75, d.quotes.map(x => [x.vendor, x.score]));
 rfq = ok(api('rfq.get', { id: rfq.id }, pexec), 'rg2');
 check('the RFQ screen uses the RFQ own weights', rfq.quotes.find(x => x.vendor === 'Malabar Resins').score.score === 75 && rfq.weights.own);
+Store.apply('purchase.rfq', [], [{ id: rfq.id, row: Object.assign({}, Store.get('purchase.rfq', rfq.id), { reply_by: new Date(Date.now() - 864e5).toISOString().slice(0, 10) }) }]); Store.forget('purchase.rfq'); Store._memo = {}; rfq = ok(api('rfq.get', { id: rfq.id }, pexec), 'rg3');   // Amplify 12 Dec 2026: the Purchase executive (L3) awards once the reply-by date has passed
 r = api('rfq.award', { id: rfq.id, version: rfq.version, quoteId: rfq.quotes.find(x => x.vendor === 'Cochin Chemicals').id, as: 'purchase_order' }, pexec);
 check('awarding Cochin (not the lowest) needs a reason', !r.ok && /lowest landed cost/.test(err(r)), err(r));
 ok(api('rfq.award', { id: rfq.id, version: rfq.version, quoteId: rfq.quotes.find(x => x.vendor === 'Cochin Chemicals').id, as: 'purchase_order', reason: 'Lowest rate and 60 days credit' }, pexec), 'award');

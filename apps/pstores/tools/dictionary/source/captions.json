@@ -4,5 +4,6 @@
  {"key": "app.reports_stores", "en": "Stores", "hi": "स्टोर", "ml": "സ്റ്റോറുകൾ"},
  {"key": "app.reports_checks", "en": "Checks", "hi": "जाँच", "ml": "പരിശോധനകൾ"},
  {"key": "app.not_checked", "en": "Not checked", "hi": "जाँचा नहीं गया", "ml": "പരിശോധിച്ചിട്ടില്ല"},
- {"key": "app.cs_record_bill", "en": "Record this month's bill", "hi": "इस महीने का बिल दर्ज करें", "ml": "ഈ മാസത്തെ ബിൽ രേഖപ്പെടുത്തുക"}
+ {"key": "app.cs_record_bill", "en": "Record this month's bill", "hi": "इस महीने का बिल दर्ज करें", "ml": "ഈ മാസത്തെ ബിൽ രേഖപ്പെടുത്തുക"},
+ {"key": "app.award_early", "en": "Award opens the day after the reply-by date. Before that only someone at level L1 or L2 may award.", "hi": "कोटेशन की अंतिम तारीख के अगले दिन से ही प्रदान किया जा सकता है। उससे पहले केवल L1 या L2 स्तर का व्यक्ति प्रदान कर सकता है।", "ml": "ക്വട്ടേഷൻ നൽകേണ്ട തീയതിയുടെ പിറ്റേന്നു മുതലേ നൽകാനാകൂ. അതിനു മുമ്പ് L1 അല്ലെങ്കിൽ L2 തലത്തിലുള്ള ഒരാൾക്കു മാത്രമേ നൽകാനാകൂ."}
 ]

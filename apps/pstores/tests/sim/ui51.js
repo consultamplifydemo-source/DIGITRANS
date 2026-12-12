@@ -162,6 +162,11 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   expect('comparison by landed cost: Malabar lowest', (await p.textContent('table.bt >> nth=1')).indexOf('Malabar') < (await p.textContent('table.bt >> nth=1')).indexOf('Cochin'));
   await shot('d51-8-rfq-compare');
   expect('RFQ page fits a phone', await fits());
+  // Amplify 12 Dec 2026: quotes sealed, Priya (L3) waits for the day after the reply-by date: Award greyed with the note
+  expect('before the reply-by date Award is greyed for the Purchase executive, with the note', await p.isDisabled('tr:has-text("Malabar") button[aria-label^="Award"]') && /only someone at level L1 or L2/.test(await main()));
+  Store.apply('purchase.rfq', [], [{ id: rfq.id, row: Object.assign({}, Store.get('purchase.rfq', rfq.id), { reply_by: new Date(Date.now() - 864e5).toISOString().slice(0, 10) }) }]); Store.forget('purchase.rfq'); Store._memo = {};
+  await p.evaluate(id => openRfq(id), rfq.id); await wait(900);
+  expect('after the date Award is live', !(await p.isDisabled('tr:has-text("Malabar") button[aria-label^="Award"]')) && !/only someone at level L1 or L2/.test(await main()));
   prompts = [false];   // award as a purchase order
   await p.click('tr:has-text("Malabar") button[aria-label^="Award"]'); await wait(1200);
   const po3 = Store.all('purchase.purchase_order').slice(-1)[0];

@@ -675,6 +675,7 @@ function apiPoSave_(p, user) {
   if (p.quoteId && typeof dtQuoteSealed_ === 'function' && dtQuoteSealed_(user, Store.get('purchase.supplier_quote', p.quoteId))) throw new DtError('invalid', 'This quote is sealed until the reply-by date of its RFQ');   // Drop 19.78
   if (p.quoteId) {
     quote = Store.get('purchase.supplier_quote', p.quoteId); if (!quote) throw new DtError('not_found', 'Quote not found');
+    if (quote.rfq_id && typeof dtEarlyAwardWhy_ === 'function') { var ew = dtEarlyAwardWhy_(user, Store.get('purchase.rfq', quote.rfq_id)); if (ew) throw new DtError('invalid', ew); }   // Amplify 12 Dec 2026: no order from a sealed RFQ's quote before its date below L2
     p.vendorPartyId = quote.vendor_party_id; p.requestId = quote.purchase_request_id;
     if (!p.lines || !p.lines.length) p.lines = Store.find('purchase.supplier_quote_line', function (x) { return x.supplier_quote_id === quote.id; })
       .map(function (x) { return { item_id: x.item_id, qty: dtNum_(x.qty), uom: (items[x.item_id] || {}).base_uom, rate: dtNum_(x.rate), discount_pct: dtNum_(x.discount_pct), request_line_id: x.request_line_id }; });   // a quote is in base units
