@@ -927,8 +927,9 @@ function dtPoReleaseRequest_(tx, o, lines, qtyOf) {
     var y = r.rl[x.id]; y.ordered_qty = Math.max(0, dtNum_(y.ordered_qty) - qtyOf(l)); tx.update('purchase.purchase_request_line', y.id, { ordered_qty: y.ordered_qty });
   });
   Object.keys(reqs).forEach(function (k) {
-    var req = reqs[k].r; if (req.status === 'done') req = Object.assign({}, req, { status: 'part_done' });
-    dtRequestStatus_(tx, req, Object.keys(reqs[k].rl).map(function (id) { return reqs[k].rl[id]; }));
+    // pass 6: the request's own status is passed as it is: dressing a done request up as part done made dtRequestStatus_ see no change,
+    // so a request with quantity given back (order cancelled, amended down or closed short) stayed done and left the to-buy list
+    dtRequestStatus_(tx, reqs[k].r, Object.keys(reqs[k].rl).map(function (id) { return reqs[k].rl[id]; }));
   });
 }
 
@@ -943,7 +944,11 @@ function apiPoShortClose_(p, user) {
     dtPoReleaseRequest_(tx, o, lines, function (l) { return Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)) * dtLineF_(l); });
     lines.forEach(function (l) { if (dtNum_(l.accepted_qty) < dtNum_(l.qty)) tx.update('purchase.po_line', l.id, { qty: dtNum_(l.accepted_qty) }); });
     var billed = lines.every(function (l) { return dtNum_(l.billed_qty) >= dtNum_(l.accepted_qty) - 1e-9; });
-    tx.update('purchase.purchase_order', o.id, { status: billed ? 'closed' : 'received' }, p.version);
+    // pass 6: the order's value follows its lines as an amendment's does (it kept the value of what was never delivered)
+    var intra = dtVendorState_(o.vendor_party_id) === dtBranchState_(user) || !dtVendorState_(o.vendor_party_id), taxable = 0, tax = 0;
+    lines.forEach(function (l) { var tv = Ledger.r2(Math.min(dtNum_(l.qty), dtNum_(l.accepted_qty)) * dtNum_(l.net_rate)); taxable += tv; tax += dtGst_(tv, dtTaxCode_(l.tax_code_id), intra, false).total; });
+    taxable = Ledger.r2(taxable); tax = Ledger.r2(tax);
+    tx.update('purchase.purchase_order', o.id, { status: billed ? 'closed' : 'received', taxable_value: taxable, tax_total: tax, total_value: Ledger.r2(taxable + tax) }, p.version);
     tx.log('purchase.purchase_order', o.id, 'short_close', p.reason);
   });
   return apiPoGet_({ id: o.id }, user);

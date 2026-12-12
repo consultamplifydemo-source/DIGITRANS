@@ -260,7 +260,7 @@ ok(api('lab.collect', { id: smp.id, version: smp.version, sample_qty: '1 m roll 
 ok(api('lab.receive', { id: smp.id, version: Store.get('purchase.lab_sample', smp.id).version, condition: 'Seal intact' }, lab), 'lab recv');
 const spec = Store.find('mdm.item_check_param', x => x.item_checklist_id === Store.find('mdm.item_checklist', c => c.item_id === film.id && c.kind === 'lab')[0].id);
 const rep = ok(api('lab.report', { id: smp.id, version: Store.get('purchase.lab_sample', smp.id).version, report_ref: 'LAB/26/601', results: [{ paramId: spec[0].id, observed: '50.5' }] }, lab), 'lab rep');
-check('the lab passes the film (50.5 micron, inside 48–52)', Store.get('purchase.lab_sample', smp.id).result === 'pass' || Store.get('purchase.lab_sample', smp.id).status === 'reported', Store.get('purchase.lab_sample', smp.id));
+check('the lab passes the film (50.5 micron, inside 48–52); the delivery closed', Store.get('purchase.lab_sample', smp.id).status === 'reported' && Store.get('purchase.lab_sample', smp.id).verdict === 'pass' && Store.get('purchase.goods_receipt', gFilm.id).delivery_status === 'closed', Store.get('purchase.lab_sample', smp.id));
 
 // ================= 8. supplier bills (Accounts; never the buyer)
 const bill = (po, no, gstin, lines, extra) => api('pbills.create', Object.assign({ poId: po.id, vendor_bill_no: no, vendor_bill_date: today, vendor_gstin: gstin, lines }, extra || {}), acct);
@@ -278,6 +278,11 @@ check('who entered the bill may not accept its difference', !r.ok, err(r));
 ok(api('pbills.release', { id: sb('TF-1001').id, version: sb('TF-1001').version, reason: 'Film price rose after the quote; the vendor\'s letter is on file' }, smgr), 'release film');
 // posted: Dr goods received ₹34,447 (190 × ₹181.30) + ₹703 onto the film still held, input CGST ₹3,163.50 + SGST ₹3,163.50 / Cr vendor ₹41,477
 check('released and posted: the vendor owed ₹41,477; the film now ₹35,150 (₹34,447 + ₹703)', sb('TF-1001').status === 'posted' && Number(Store.find('fin.open_item', o => o.party_id === vC.id && o.kind === 'bill')[0].balance) === 41477 && value(film.id) === 35150, [sb('TF-1001').status, value(film.id)]);
+// the last 10 kg of film will not come: the store manager closes the order short. 190 × ₹181.30 = ₹34,447 + 18 % ₹6,200.46 = ₹40,647.46;
+// the 10 kg go back to the request, which is open again and on the to-buy list
+r = api('po.shortClose', { id: poFilm.id, version: Store.get('purchase.purchase_order', poFilm.id).version, reason: 'Vendor cannot send the last 10 kg' }, smgr);
+check('closed short: the order is closed at 190 kg, its value ₹40,647.46', r.ok && poG(poFilm.id).status === 'closed' && poG(poFilm.id).lines[0].qty === 190 && poG(poFilm.id).total === 40647.46, r.ok ? [poG(poFilm.id).status, poG(poFilm.id).total] : err(r));
+check('the 10 kg are back on the request (part done) and on the to-buy list', Store.get('purchase.purchase_request', r1.id).status === 'part_done' && ok(api('buy.pending', {}, pexec), 'buy').some(x => x.id === r1.id && x.lines.some(l => l.item_id === film.id && l.qty === 10)), [Store.get('purchase.purchase_request', r1.id).status, ok(api('buy.pending', {}, pexec), 'buy2')]);
 // 8b. safety goods, the GSTIN on the bill mistyped (…1Z8 for …1Z9): held as a GST mismatch; ₹420 + ₹21 + ₹2,700 + ₹486 = ₹3,627
 ok(bill(poSf, 'KSS-77', '32ABCPK6009K1Z8', poSf.lines.map(l => ({ poLineId: l.id, qty: l.qty, rate: l.net }))), 'bill sf');
 check('GSTIN not the vendor\'s: held, variance gst', sb('KSS-77').status === 'on_hold' && sb('KSS-77').variance_type === 'gst' && /GSTIN/.test(sb('KSS-77').hold_reason), [sb('KSS-77').status, sb('KSS-77').variance_type, sb('KSS-77').hold_reason]);
@@ -456,6 +461,13 @@ check('the input GST ledgers hold ₹46,240.20', r2(live('fin.journal_line').fil
 const td = ok(api('registers.run', { id: 'tds', from: day(-30) }, acct), 'reg tds');
 check('TDS register: Thermal Engineers ₹1,200 on ₹60,000 at 2 %', td.rows.length === 1 && td.rows[0].vendor === 'Thermal Engineers' && td.rows[0].amount === 1200 && td.rows[0].base === 60000 && td.rows[0].rate === 2, td.rows);
 check('TDS payable ledger ₹1,200', r2(live('fin.journal_line').filter(l => l.ledger_id === led('ledger.tds_payable')).reduce((s, l) => s + Number(l.credit) - Number(l.debit), 0)) === 1200);
+// 13h. other ledgers by hand. Goods received, bill pending: every accepted receipt is billed → nil. Freight inward: the ₹1,200 on the rejected
+// steel. Price differences: the debit note's ₹40.54. Bank: out ₹10,384 + ₹20,000 − ₹5,000 refund + ₹1,200 freight + ₹65,000 + ₹3,627 cheque
+// − ₹3,627 returned + ₹150 charges + ₹3,627 + ₹69,600 + ₹41,477 + ₹67,600 + ₹75,184.54 + ₹1,426 quick = ₹3,50,648.54. Cash: ₹10,000 out
+const balOf = id => r2(live('fin.journal_line').filter(l => l.ledger_id === id).reduce((s, l) => s + Number(l.debit) - Number(l.credit), 0));
+check('goods received, bill pending: nil', balOf(led('ledger.grn_clearing')) === 0, balOf(led('ledger.grn_clearing')));
+check('freight inward ₹1,200; price differences ₹40.54', balOf(L5330) === 1200 && balOf(led('ledger.price_variance')) === 40.54, [balOf(L5330), balOf(led('ledger.price_variance'))]);
+check('the bank paid out ₹3,50,648.54 net; cash ₹10,000', balOf(bank.ledger_id) === -350648.54 && balOf(cashAcc.ledger_id) === -10000, [balOf(bank.ledger_id), balOf(cashAcc.ledger_id)]);
 // 13g. the edit-log chain and the integrity check
 check('the edit-log chain is whole', dtAuditChain_(true).valid === true);
 const ic = dtIntegrityCheck_(Jobs.sysUser(), true);
