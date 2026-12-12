@@ -43,6 +43,7 @@ setS('rfq.weight_vendor', '0');
 check('all weights 0: no secondary score', ok(api('rfq.get', { id: rfq.id }, pexec), 'rg3').quotes.every(q => q.score === null));
 setS('rfq.weight_delivery', '40'); setS('rfq.weight_payment', '20'); setS('rfq.weight_vendor', '40');
 
+Store.apply('purchase.rfq', [], [{ id: rfq.id, row: Object.assign({}, Store.get('purchase.rfq', rfq.id), { reply_by: new Date(Date.now() - 864e5).toISOString().slice(0, 10) }) }]); Store.forget('purchase.rfq'); Store._memo = {};   // Amplify 12 Dec 2026: the Purchase executive (L3) awards once the reply-by date has passed
 let r = api('rfq.award', { id: rfq.id, version: rfq.version, quoteId: by('Cochin Chemicals').id }, pexec);
 check('awarding above the lowest still needs a reason', !r.ok && /not the lowest/.test(err(r)));
 const aw = ok(api('rfq.award', { id: rfq.id, version: Store.get('purchase.rfq', rfq.id).version, quoteId: by('Cochin Chemicals').id, reason: '60 days of credit and a better record than Malabar' }, pexec), 'award');

@@ -177,6 +177,13 @@ const rl = big.lines[0].id;
 [[v1, 188, 0], [v2, 184, 4000], [v3, 186, 0]].forEach(([v, rate, fr]) => ok(api('quotes.save', { requestId: big.id, rfqId: rfq.id, vendorPartyId: v.id, freight: fr, lines: [{ request_line_id: rl, rate }] }, pexec), 'q'));
 rfq = ok(api('rfq.get', { id: rfq.id }, pexec), 'rg');
 check('comparative statement by landed cost: Malabar 2,79,000 lowest (Cochin cheaper rate but freight)', rfq.quotes[0].vendor === 'Malabar Resins' && rfq.quotes[0].lowest, rfq.quotes.map(x => [x.vendor, x.landed]));
+// Amplify 12 Dec 2026: quotes sealed (the default): below L2 nobody awards before the day after the reply-by date, even the buyer who typed every quote in
+check('Award is greyed for the Purchase executive (L3) before the date, with the reason', /L1 or L2/.test(rfq.awardWhy || ''), rfq.awardWhy);
+r = api('rfq.award', { id: rfq.id, version: rfq.version, quoteId: rfq.quotes[0].id }, pexec);
+check('an L3 award before the reply-by date is refused', !r.ok && /L1 or L2/.test(err(r)), r);
+Store.apply('purchase.rfq', [], [{ id: rfq.id, row: Object.assign({}, Store.get('purchase.rfq', rfq.id), { reply_by: new Date(Date.now() - 864e5).toISOString().slice(0, 10) }) }]); Store.forget('purchase.rfq'); Store._memo = {};   // the reply-by date has passed
+rfq = ok(api('rfq.get', { id: rfq.id }, pexec), 'rg after');
+check('after the date Award is live', !rfq.awardWhy, rfq.awardWhy);
 r = api('rfq.award', { id: rfq.id, version: rfq.version, quoteId: rfq.quotes.find(x => x.vendor === 'Kerala Polymers').id }, pexec);
 check('awarding above the lowest needs a reason', !r.ok && /not the lowest/.test(err(r)), r);
 const aw = ok(api('rfq.award', { id: rfq.id, version: rfq.version, quoteId: rfq.quotes[0].id }, pexec), 'award');

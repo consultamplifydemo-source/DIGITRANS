@@ -284,7 +284,7 @@ const po3 = (() => { const o = ok(api('po.save', { vendorPartyId: sister.id, exp
 ok(api('grn.create', { poId: po3.id, lines: po3.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn3');
 ok(api('pbills.create', { poId: po3.id, vendor_bill_no: 'DP-1', vendor_bill_date: today, lines: po3.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, acct), 'bill3');
 const rel = ok(api('registers.run', { id: 'related', from: today }, owner), 'rel');
-check('related-party register: purchases from the sister concern', rel.rows.length === 1 && rel.rows[0].entity === 'Demo Packaging LLP' && rel.rows[0].relation === 'sister concern' && rel.rows[0].kind === 'Purchase', rel.rows);
+check('related-party register: purchases from the sister concern', rel.rows.length === 1 && rel.rows[0].entity === 'Demo Packaging LLP' && rel.rows[0].relation === 'sister_concern' && rel.rows[0].kind === 'Purchase', rel.rows);
 check('only the owner side sees it', !api('registers.run', { id: 'related', from: today }, acct).ok);
 { const ic = dtIntegrityCheck_(Jobs.sysUser(), true); check('nightly integrity check: books, stock and edit log agree', ic.issues === 0, ic); }
 done();

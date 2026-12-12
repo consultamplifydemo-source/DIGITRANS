@@ -25,6 +25,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   rfq = ok(api('rfq.issue', { id: rfq.id, version: rfq.version }, pexec), 'issue');
   const rl = req.lines[0].id;
   [[A, 190, 0, 7, 30], [B, 188, 500, 14, 60], [C, 195, 0, 21, 90]].forEach(([v, rate, fr, days, t]) => ok(api('quotes.save', { requestId: req.id, rfqId: rfq.id, vendorPartyId: v.id, freight: fr, delivery_days: days, payment_term_id: term(t), lines: [{ request_line_id: rl, rate }] }, pexec), 'q'));
+  Store.apply('purchase.rfq', [], [{ id: rfq.id, row: Object.assign({}, Store.get('purchase.rfq', rfq.id), { reply_by: new Date(Date.now() - 864e5).toISOString().slice(0, 10) }) }]); Store.forget('purchase.rfq'); Store._memo = {};   // Amplify 12 Dec 2026: the Purchase executive (L3) awards once the reply-by date has passed
   ok(api('user.language', { lang: 'ml' }, pexec), 'ml');
   const b = await chromium.launch();
   const results = [], errors = [];

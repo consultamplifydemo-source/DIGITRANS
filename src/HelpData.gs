@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-10';
+var HELP_VERSION = '2026-12-12';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -877,7 +877,8 @@ var HELP_TOPICS = [
       ['Only some vendors can be invited', 'When your company orders only items linked to vendors, the list shows only vendors linked to at least one item of the request, those supplying the most first; 2/3 beside a name means it supplies two of the three items. Inviting any other vendor is refused. Link more vendors on Vendors, or on the item under Supplied by.', []],
       ['All items', 'On Compare and choose with several items, the chips show one item at a time; All items shows the whole comparison again.'],
       ['What each status means: Request for quotation', 'Draft: being prepared; nothing is posted or sent yet. Issued: sent to the vendors; quotes coming in. Evaluation: quotes being compared. Awarded: a vendor chosen; order or contract made. Cancelled: stopped before it was finished; whatever it had posted is taken back.'],
-      ['Quotes sent through the vendor portal, and sealed quotes', 'Invited vendors with a portal link reply themselves; their quote is marked From the vendor and can be changed until the reply-by date. Quotes are sealed until that date has passed: the RFQ shows Quotes sealed until with who has quoted, and no figures anywhere (comparison, award, registers, the edit log); the award waits for the date. The one who typed a quote in still sees it. With Settings › purchase › quotes sealed set to no, people allowed to see sealed quotes early (the Purchase head, owner, GM) see them as they come and are told of each. The day after the reply-by date the raiser is told how many quotes are in.']
+      ['Quotes sent through the vendor portal, and sealed quotes', 'Invited vendors with a portal link reply themselves; their quote is marked From the vendor and can be changed until the reply-by date. Quotes are sealed until that date has passed: the RFQ shows Quotes sealed until with who has quoted, and no figures anywhere (comparison, award, registers, the edit log); the award waits for the date. The one who typed a quote in still sees it. With Settings › purchase › quotes sealed set to no, people allowed to see sealed quotes early (the Purchase head, owner, GM) see them as they come and are told of each. The day after the reply-by date the raiser is told how many quotes are in.'],
+      ['Award is grey before the reply-by date', 'While quotes are sealed (Settings › purchase › quotes sealed = yes), an RFQ can be awarded before the day after its Quotes due by date only by someone at level L1 or L2 (the owner, the General Manager). Anyone else, even the person who typed every quote in, sees Award greyed with a note and waits for that day; an order cannot be made from one of its quotes before then either. Ask someone at L1 or L2 if it cannot wait.', ['rfqView:action.award']]
     ],
     rel: ['buy', 'contracts'] },
 

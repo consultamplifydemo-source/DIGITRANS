@@ -96,6 +96,24 @@ function dtQuoteSealed_(user, q) {
   if (dtSetting_(user, 'rfq.sealed', 'yes') === 'yes') return true;
   return !(user && user.can && user.can('purchase.rfq.see_sealed'));
 }
+/**
+ * Amplify (12 Dec 2026): with rfq.sealed = yes, an RFQ is awarded (or an order made from one of its quotes) before the day after its
+ * reply-by date only by someone at L1 or L2; below L2 (L3, L4 or no level) it waits for the date, even when that person typed every
+ * quote in. Returns the refusal, or '' when the award may go ahead on this count.
+ */
+function dtEarlyAwardWhy_(user, rfq) {
+  if (!rfq || dtRfqOpen_(rfq)) return '';
+  if (dtSetting_(user, 'rfq.sealed', 'yes') !== 'yes') return '';
+  if (user && (user.level === 'L1' || user.level === 'L2')) return '';
+  return 'Quotes are sealed until ' + dtYmd_(rfq.reply_by) + ': award after that day, or ask someone at L1 or L2 to award it now';
+}
+/** Why this person may not award the RFQ now ('' = may): a quote still sealed for them, or the early-award rule above. */
+function dtAwardWhy_(user, rfq, quotes) {
+  if (!rfq || ['issued', 'evaluation'].indexOf(rfq.status) < 0) return '';
+  quotes = quotes || Store.find('purchase.supplier_quote', function (q) { return q.rfq_id === rfq.id && q.status !== 'withdrawn'; });
+  if (quotes.some(function (y) { return dtQuoteSealed_(user, y); })) return 'Quotes are sealed until ' + dtYmd_(rfq.reply_by) + ': award after that day';
+  return dtEarlyAwardWhy_(user, rfq);
+}
 /** What a sealed quote shows: who, that it is in, and when; no figures. */
 function dtQuoteSealedOut_(q) {
   return { id: q.id, vendor: dtParty_(q.vendor_party_id).name, vendorId: q.vendor_party_id, status: q.status, sealed: true, submittedAt: q.submitted_at || q.created_at || '', source: q.source || 'staff',

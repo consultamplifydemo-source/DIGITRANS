@@ -24,6 +24,7 @@ rfq = ok(api('rfq.get', { id: rfq.id }, pexec), 'rg');
 const qa = rfq.quotes.find(q => q.vendor === 'Kerala Polymers');
 check('Kerala in USD 2.30 at 80 = ₹184/kg, ₹18,400 landed, the lowest; compared in rupees', qa.currency === 'USD' && qa.fxRate === 80 && qa.lines[0].fxPrice === 2.3 && qa.lines[0].rate === 184 && qa.landed === 18400 && qa.lowest && rfq.quotes[0].vendor === 'Kerala Polymers', [qa.currency, qa.lines[0], qa.landed]);
 check('the rupee quotes are unchanged', rfq.quotes.find(q => q.vendor === 'Cochin Chemicals').currency === '' && rfq.quotes.find(q => q.vendor === 'Cochin Chemicals').landed === 18800);
+Store.apply('purchase.rfq', [], [{ id: rfq.id, row: Object.assign({}, Store.get('purchase.rfq', rfq.id), { reply_by: new Date(Date.now() - 864e5).toISOString().slice(0, 10) }) }]); Store.forget('purchase.rfq'); Store._memo = {};   // Amplify 12 Dec 2026: the Purchase executive (L3) awards once the reply-by date has passed
 let r = api('rfq.award', { id: rfq.id, version: rfq.version, quoteId: qa.id, as: 'rate_contract' }, pexec);
 check('a USD quote cannot become a rate contract (contracts are in rupees)', !r.ok && /rate contracts are in rupees/.test(r.errors ? err(r) : JSON.stringify(r)), r);
 const aw = ok(api('rfq.award', { id: rfq.id, version: Store.get('purchase.rfq', rfq.id).version, quoteId: qa.id }, pexec), 'award');

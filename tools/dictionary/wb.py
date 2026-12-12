@@ -5912,6 +5912,7 @@ UI_TEXT = [
  ("rfq.chosen", "Chosen", "चुना गया", "തിരഞ്ഞെടുത്തത്"),
  ("rfq.is_lowest", "The chosen quote is the lowest landed cost.", "चुना गया कोटेशन सबसे कम पहुँच लागत वाला है।", "തിരഞ്ഞെടുത്ത ക്വട്ടേഷൻ ഏറ്റവും കുറഞ്ഞ ലാൻഡഡ് ചെലവുള്ളതാണ്."),
  ("rfq.not_lowest", "Landed cost decides; the secondary score only informs the reason given.", "पहुँच लागत तय करती है; द्वितीयक अंक केवल दिए गए कारण को समझाता है।", "ലാൻഡഡ് ചെലവാണ് തീരുമാനിക്കുന്നത്; രണ്ടാം സ്കോർ നൽകിയ കാരണത്തെ വിശദീകരിക്കുന്നു മാത്രം."),
+ ("app.award_early", "Award opens the day after the reply-by date. Before that only someone at level L1 or L2 may award.", "कोटेशन की अंतिम तारीख के अगले दिन से ही प्रदान किया जा सकता है। उससे पहले केवल L1 या L2 स्तर का व्यक्ति प्रदान कर सकता है।", "ക്വട്ടേഷൻ നൽകേണ്ട തീയതിയുടെ പിറ്റേന്നു മുതലേ നൽകാനാകൂ. അതിനു മുമ്പ് L1 അല്ലെങ്കിൽ L2 തലത്തിലുള്ള ഒരാൾക്കു മാത്രമേ നൽകാനാകൂ."),   # Amplify 12 Dec 2026: sealed quotes awarded early only by L1 or L2 (ported from the Purchase & Stores app)
  # Drop 19.9: selling on credit at the counter
  ("ps.on_credit", "On credit: this customer pays later", "उधार: यह ग्राहक बाद में चुकाएगा", "കടമായി: ഈ ഉപഭോക്താവ് പിന്നീട് പണം നൽകും"),
  ("ps.paid_now", "Paid now (the rest on credit)", "अभी चुकाया (बाकी उधार)", "ഇപ്പോൾ നൽകിയത് (ബാക്കി കടമായി)"),
