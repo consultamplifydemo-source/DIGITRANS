@@ -488,7 +488,7 @@ function apiPoAmend_(p, user) {
       if (dtSelfApproves_(user)) { dtApplyAmendment_(tx, user, o, a); res.status = 'applied'; tx.log('purchase.purchase_order', o.id, 'approve', 'No approver needed: ' + user.name + ' is at level ' + user.level); }
       else {
         var hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, a.id + a.changes));
-        var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.po_amendment', id: a.id, no: o.po_no + ' amendment ' + no, total: after, hash: hash, link: 'buy' }, after, need, 'D4', reason);
+        var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.po_amendment', id: a.id, no: o.po_no + ' amendment ' + no, total: after, hash: hash, link: 'buy', makers: [o.created_by] }, after, need, 'D4', reason);
         tx.update('purchase.po_amendment', a.id, { approval_id: req.id });
         res.status = 'awaiting_approval'; res.approvers = req._names;
       }

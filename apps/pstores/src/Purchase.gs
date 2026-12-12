@@ -310,7 +310,7 @@ function dtRequestSubmit_(tx, user, r, lines, items, drow) {
   else if (mode === 'above_amount' && value > 0) need = rule.need(value);
   var self = need && dtMayDecide_(user, need) && (need.indexOf('L') !== 0 || user.level === 'L1' || dtUserDept_(user) === r.department_code);
   if (need && !self) {
-    var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.purchase_request', id: r.id, no: r.pr_no, total: value, hash: dtReqHash_(r, lines), link: 'request' }, value, need, r.department_code);
+    var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.purchase_request', id: r.id, no: r.pr_no, total: value, hash: dtReqHash_(r, lines), link: 'request', makers: [r.requested_by, r.created_by].filter(Boolean) }, value, need, r.department_code);
     tx.update('purchase.purchase_request', r.id, { status: 'awaiting_approval', approval_id: req.id });
     return { status: 'awaiting_approval', approvers: req._names };
   }
@@ -652,6 +652,10 @@ function apiPoGet_(p, user) {
     }),
     receipts: Store.find('purchase.goods_receipt', function (g) { return g.purchase_order_id === o.id; }).map(function (g) { return { id: g.id, no: g.grn_no, date: g.received_on, status: g.status }; }),
     bills: Store.find('purchase.supplier_bill', function (b) { return b.purchase_order_id === o.id; }).map(function (b) { return { id: b.id, no: b.bill_no, vendorNo: b.vendor_bill_no, total: dtNum_(b.total_value), status: b.status }; }) };
+  // pass 5: the lines' rates, the receipts and the bills only for those who may see them (gate security sees the order, not its prices)
+  if (!user.can('purchase.po_line.view')) out.order.lines = out.order.lines.map(function (l) { return { id: l.id, item_id: l.item_id, item: l.item, hsn: l.hsn, gst: l.gst, uom: l.uom, factor: l.factor, base: l.base, qty: l.qty, received: l.received, accepted: l.accepted, rejected: l.rejected, delivery: l.delivery, service: l.service, promised: l.promised }; });
+  if (!user.can('purchase.goods_receipt.view')) out.order.receipts = [];
+  if (!user.can('purchase.supplier_bill.view')) out.order.bills = [];
   return out;
 }
 
@@ -825,7 +829,7 @@ function apiPoSubmit_(p, user) {
   if (!selfOk && user.level === 'L1') need = 'L1';
   Tx.run('po_submit', user, function (tx) {
     if (!selfOk) {
-      var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, total: total, hash: dtPoHash_(o, lines), link: 'buy', part: recommend ? 'R' : 'A' }, total, recommend ? 'R:GM' : need, 'D4',
+      var req = dtRaiseApprovalFor_(tx, user, rule.tt, { table: 'purchase.purchase_order', id: o.id, no: o.po_no, total: total, hash: dtPoHash_(o, lines), link: 'buy', part: recommend ? 'R' : 'A', makers: [o.created_by] }, total, recommend ? 'R:GM' : need, 'D4',
         (recommend ? ['Recommend to the owner'] : []).concat(exception).join('. '));
       tx.update('purchase.purchase_order', o.id, { status: 'awaiting_approval', approval_id: req.id });
       out.result = { status: 'awaiting_approval', approvers: req._names, notes: notes };
@@ -1009,7 +1013,7 @@ function dtApprovalSource_(table) {
         // the General Manager recommended: the owner now decides
         tx.update('wf.approval_request', r.id, { status: 'approved', closed_at: now });
         var req2 = dtRaiseApprovalFor_(tx, Auth.context(Store.get('mdm.user', r.raised_by), Store.get('mdm.company', user.companyId), ''), Store.get('mdm.transaction_type', r.transaction_type_id),
-          { table: 'purchase.purchase_order', id: o.id, no: o.po_no, total: dtNum_(o.total_value), hash: r.document_hash, link: 'buy' }, dtNum_(r.value), 'L1', 'D4', 'Recommended by ' + user.name + (comment ? ': ' + comment : ''));
+          { table: 'purchase.purchase_order', id: o.id, no: o.po_no, total: dtNum_(o.total_value), hash: r.document_hash, link: 'buy', makers: [o.created_by] }, dtNum_(r.value), 'L1', 'D4', 'Recommended by ' + user.name + (comment ? ': ' + comment : ''));
         tx.update('purchase.purchase_order', o.id, { approval_id: req2.id });
         tx.log('purchase.purchase_order', o.id, 'recommend', 'Recommended to the owner' + (comment ? ': ' + comment : ''));
         return { status: 'awaiting_approval', no: o.po_no, message: 'Recommended: the owner decides now' };
@@ -1332,7 +1336,7 @@ function apiPBillGet_(p, user) {
     taxable: dtNum_(b.taxable_value), tax: dtNum_(b.tax_total), round: dtNum_(b.round_off), total: dtNum_(b.total_value), reverseCharge: dtBool_(b.reverse_charge), due: b.due_date, status: b.status, match: b.match_status, hold: b.hold_reason,
     releasedBy: names[b.released_by], archived: !!b._archived, enteredByMe: b.created_by === user.id, varianceType: b.variance_type || '', varianceAmount: b.variance_amount === '' || b.variance_amount == null ? null : dtNum_(b.variance_amount),
     tds: b.tds_amount ? { section: dtTaxCode_(b.tds_tax_code_id).section, base: dtNum_(b.tds_base), rate: dtNum_(b.tds_rate), amount: dtNum_(b.tds_amount), net: Ledger.r2(dtNum_(b.total_value) - dtNum_(b.tds_amount)) } : null,
-    debitNotes: Store.find('purchase.debit_note', function (d) { return d.supplier_bill_id === b.id && d.status !== 'cancelled'; }).map(function (d) { return { id: d.id, no: d.debit_no, total: dtNum_(d.total_value), status: d.status }; }),
+    debitNotes: !user.can('purchase.debit_note.view') ? [] : Store.find('purchase.debit_note', function (d) { return d.supplier_bill_id === b.id && d.status !== 'cancelled'; }).map(function (d) { return { id: d.id, no: d.debit_no, total: dtNum_(d.total_value), status: d.status }; }),
     dispute: (function () { var d = Store.find('purchase.bill_dispute', function (x) { return x.supplier_bill_id === b.id; })[0]; return d ? { id: d.id, status: d.status, resolution: d.resolution || '' } : null; })(),
     canRelease: user.can('purchase.supplier_bill.release') && b.status === 'on_hold' && b.created_by !== user.id, canCancel: user.can('purchase.supplier_bill.cancel') && b.status === 'on_hold',
     lines: Store.find('purchase.bill_line', function (l) { return l.supplier_bill_id === b.id; }).sort(function (a, c) { return a.line_no - c.line_no; }).map(function (l) {
