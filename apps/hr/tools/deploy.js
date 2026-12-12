@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');   // apps/hr; the repository is above i
 // The systems of this app: name: { login: <clasp login profile or null>, file: <its .clasp.<name>.json in this folder, holding the scriptId>, deployment: <live deployment id> }.
 // dtpeople: the independent installation in consult.amplify.demo@gmail.com's Drive, DigiTrans › dtpeople (12 Dec 2026, on Amplify's word).
 // DT_SYSTEMS (a JSON object of the same shape, scriptId allowed in place of file) is a test hook, honoured only together with DT_CLASP.
-const SYSTEMS = { dtpeople: { login: null, file: '.clasp.dtpeople.json', deployment: '' } };
+const SYSTEMS = { dtpeople: { login: null, file: '.clasp.dtpeople.json', deployment: 'AKfycbyKZV5cZdCkJsODsSYfm2P0QkE3A8QoIvDMIgE-M6jNNz3UfuxE5i4pThvD9_VBD4je' } };
 if (process.env.DT_CLASP && process.env.DT_SYSTEMS) Object.assign(SYSTEMS, JSON.parse(process.env.DT_SYSTEMS));
 const USAGE = 'Use: node tools/deploy.js <' + (Object.keys(SYSTEMS).join('|') || 'system: none added yet') + '> "<description>" [--commit <ref>] [--setup] [--dry-run] [--new]';
 const WT_PREFIX = 'dt-build-hr-';   // the build worktree beside the repository: <prefix><system>
