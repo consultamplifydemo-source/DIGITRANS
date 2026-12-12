@@ -447,9 +447,10 @@ function dtCreditCheck_(user, o) {
  */
 /** The right that decides each kind of approval (others: wf.approval_request.approve). */
 var APPROVAL_RIGHT_ = { credit_hold_release: 'sales.sales_order.credit_release', document_waiver: 'mdm.party.waive', document_expiry: 'mdm.party.expiry_exception', stock_adjustment: 'purchase.inventory_adjustment.approve' };
-function dtApprovers_(user, tt, need, dept) {
+function dtApprovers_(user, tt, need, dept, makers) {
   var company = Store.get('mdm.company', user.companyId);
-  var people = Store.find('mdm.user', function (u) { return u.status === 'active' && u.id !== user.id; }).map(function (u) { return { u: u, c: Auth.context(u, company, '') }; });
+  // roles pass 5: never the raiser, nor whoever made the document (an order drafted by one person and sent by another)
+  var people = Store.find('mdm.user', function (u) { return u.status === 'active' && u.id !== user.id && (makers || []).indexOf(u.id) < 0; }).map(function (u) { return { u: u, c: Auth.context(u, company, '') }; });
   var depOf = {}; Store.all('mdm.role').forEach(function (r) { depOf[r.code] = r.department_code; });
   var perm = APPROVAL_RIGHT_[tt.code] || 'wf.approval_request.approve';
   var ok = people.filter(function (x) {
@@ -478,7 +479,7 @@ function dtRaiseApproval_(tx, user, tt, o, lines, value, need, dept, reason) {
 function dtRaiseApprovalFor_(tx, user, tt, doc, value, need, dept, reason) {
   if (!tt) throw new DtError('setup', 'Approval type missing');
   var company = doc.to ? Store.get('mdm.company', user.companyId) : null;
-  var who = doc.to ? doc.to.map(function (id) { var u = Store.get('mdm.user', id); return u ? { u: u, c: Auth.context(u, company, '') } : null; }).filter(Boolean) : dtApprovers_(user, tt, need, tt.department_code || dept);
+  var who = doc.to ? doc.to.map(function (id) { var u = Store.get('mdm.user', id); return u ? { u: u, c: Auth.context(u, company, '') } : null; }).filter(Boolean) : dtApprovers_(user, tt, need, tt.department_code || dept, doc.makers);
   if (!who.length) throw new DtError('setup', 'Nobody can approve this yet. Ask your administrator to give someone the approve right.');
   var rule = need ? Store.find('mdm.authority_rule', function (r) { return r.transaction_type_id === tt.id && (String(need).indexOf('R:') === 0 ? r.role_code === need.slice(2) : r.authority_level === need && !r.role_code); })[0] : null;
   var req = tx.insert('wf.approval_request', { transaction_type_id: tt.id, source_table: doc.table, source_id: doc.id, document_hash: doc.hash,
@@ -533,13 +534,22 @@ function apiApprovals_(p, user) {
     .sort(function (a, b) { return new Date(a.at || 0) - new Date(b.at || 0); });   // the oldest first
 }
 
+/** Roles pass 5: who made the document an approval is about (beside its raiser): never asked to decide it. A purchase order and its
+ *  amendments: the order's maker; a purchase request: the person it is for and who entered it. A cancel asked and the other kinds: the raiser alone. */
+function dtApprovalMakers_(r) {
+  var tt = Store.get('mdm.transaction_type', r.transaction_type_id) || {};
+  if (r.source_table === 'purchase.purchase_order' && tt.code !== 'po_cancel') { var o = Store.get('purchase.purchase_order', r.source_id); return o && o.created_by ? [o.created_by] : []; }
+  if (r.source_table === 'purchase.po_amendment') { var a = Store.get('purchase.po_amendment', r.source_id), o2 = a && Store.get('purchase.purchase_order', a.purchase_order_id); return o2 && o2.created_by ? [o2.created_by] : []; }
+  if (r.source_table === 'purchase.purchase_request') { var q = Store.get('purchase.purchase_request', r.source_id); return q ? [q.requested_by, q.created_by].filter(Boolean) : []; }
+  return [];
+}
 function apiApprovalDecide_(p, user) {
   var s = Store.get('wf.approval_step', p.stepId);
   if (!s || s.assignee_user_id !== user.id) throw new DtError('no_access', 'msg.no_access');
   if (s.decision) throw new DtError('invalid', 'Already decided');
   var r = Store.get('wf.approval_request', s.approval_request_id);
   if (['submitted', 'in_review'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is already ' + r.status);
-  if (r.raised_by === user.id) throw new DtError('sod', 'msg.own_approval');
+  if (r.raised_by === user.id || dtApprovalMakers_(r).indexOf(user.id) >= 0) throw new DtError('sod', 'msg.own_approval');
   // Drop 23: the quick-purchase right alone only decides quick purchases; every other document keeps its old rights
   if (r.source_table !== 'purchase.quick_purchase' && !user.can('wf.approval_request.approve') && !user.can('mdm.party.expiry_exception')) throw new DtError('no_access', 'msg.no_access');
   if (['approve', 'reject', 'return'].indexOf(p.decision) < 0) throw new DtError('invalid', 'Pick approve, reject or return');
