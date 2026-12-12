@@ -51,7 +51,7 @@ function dtCapToMax_(it, suggest, qty, open) {
 function dtOpenSupply_() {
   var onOrder = {}, onReq = {};
   Store.find('purchase.purchase_order', function (o) { return ['draft', 'awaiting_approval', 'approved', 'part_received'].indexOf(o.status) >= 0; }).forEach(function (o) {
-    dtPoLines_(o.id).forEach(function (l) { onOrder[l.item_id] = (onOrder[l.item_id] || 0) + Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)); });
+    dtPoLines_(o.id).forEach(function (l) { onOrder[l.item_id] = (onOrder[l.item_id] || 0) + Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)) * dtLineF_(l); });
   });
   Store.find('purchase.purchase_request', function (r) { return ['draft', 'awaiting_approval', 'approved', 'acknowledged', 'deferred', 'part_done'].indexOf(r.status) >= 0; }).forEach(function (r) {
     dtReqLines_(r.id).forEach(function (l) { if (l.item_id) onReq[l.item_id] = (onReq[l.item_id] || 0) + dtToBuy_(l); });
