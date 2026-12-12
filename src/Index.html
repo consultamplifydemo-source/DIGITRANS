@@ -1836,6 +1836,7 @@ function selGroups(id, label, groups, val, f, extra) {
 PAGES.partyForm = function () {
   var d = S.pd, x = S.pf, can = d.can, isNew = !x.id, a = x.address, india = (a.country_code || 'IN') === 'IN';
   var ro = !isNew && !can.party && !(x.customer.id && can.customer) && !(x.vendor.id && can.vendor) ? ' disabled' : '';
+  var rid = !isNew && !can.party ? ' disabled' : ro;   // 12 Dec 2026: trade and legal name, legal form, GST number, PAN and MSME stay with those who keep the parties (the server refuses them)
   var cro = !isNew && !can.contacts ? ' disabled' : '';   // phones, emails and the contact person: the "Save contacts" feature
   var roleBtn = function (key, icon, label, allowed, locked) {
     var on = !!x[key];
@@ -1864,11 +1865,11 @@ PAGES.partyForm = function () {
     (can.vendorModule ? roleBtn('isVendor', 'inventory', I('vendor').caption, can.vendor, !!x.vendor.id) : '') + '</div></div>';
   // who they are
   html += '<div class="card"><b class="row">' + ms('badge') + esc(T('field.name', 'Name')) + '</b>' +
-    fld('p_name', T('co.trade', 'Trade name'), x.name, ro, 'name') +
-    fld('p_legal_name', T('co.legal', 'Legal name'), x.legal_name || '', ro, 'legal_name') +
+    fld('p_name', T('co.trade', 'Trade name'), x.name, rid, 'name') +
+    fld('p_legal_name', T('co.legal', 'Legal name'), x.legal_name || '', rid, 'legal_name') +
     '<span class="muted">' + esc(T('msg.party_names', 'Trade name: as they are known, shown in lists. Legal name: as on their GST or PAN, printed on documents. Left blank, the trade name is used.')) + '</span>' +
     selGroups('p_business_category_id', T('field.business', 'Their business'), d.categories, x.business_category_id, 'business_category_id', ro) + (d.can.kind && !ro ? kindAddBtn('p_business_category_id') : '') +
-    sel('p_party_type', T('field.legal_form', 'Legal form'), opts(d.partyTypes), x.party_type, 'party_type', ro) + '</div>';
+    sel('p_party_type', T('field.legal_form', 'Legal form'), opts(d.partyTypes), x.party_type, 'party_type', rid) + '</div>';
   // address: country first
   html += '<div class="card"><b class="row">' + ms('location_on') + esc(T('field.address', 'Address')) + '</b>' +
     sel('a_country_code', T('field.country', 'Country'), countryOpts(false), a.country_code || 'IN', 'country_code', ' onchange="pfCountry()"' + ro) +
@@ -1879,9 +1880,9 @@ PAGES.partyForm = function () {
       : fld('a_region', T('field.region', 'State or province'), a.region, ro, 'region') + fld('a_pin_code', T('field.postal_code', 'Postal code'), a.pin_code, ' maxlength="10"' + ro, 'pin_code')) + '</div>';
   // tax (India)
   if (india) html += '<div class="card"><b class="row">' + ms('receipt_long') + esc(T('field.gst_registration', 'GST registration')) + '</b>' +
-    fld('p_gstin', T('field.gstin', 'GST number'), x.gstin, ' autocapitalize="characters" maxlength="15" oninput="pfGst()"' + ro, 'gstin') +
-    fld('p_pan', T('field.pan', 'PAN'), x.pan, ' autocapitalize="characters" maxlength="10"' + ro, 'pan') +
-    sel('p_msme_category', T('field.msme', 'MSME'), opts(d.msme), x.msme_category, 'msme_category', ro) + '</div>';
+    fld('p_gstin', T('field.gstin', 'GST number'), x.gstin, ' autocapitalize="characters" maxlength="15" oninput="pfGst()"' + rid, 'gstin') +
+    fld('p_pan', T('field.pan', 'PAN'), x.pan, ' autocapitalize="characters" maxlength="10"' + rid, 'pan') +
+    sel('p_msme_category', T('field.msme', 'MSME'), opts(d.msme), x.msme_category, 'msme_category', rid) + '</div>';
   if (partOn('accounts') || partOn('bills')) html += bkCard(x, india, isNew ? '' : (x.canBanks ? '' : ' disabled'));   // Drop 17.3; Drop 22: bank accounts are for paying, with Accounts or Supplier bills
   // phones and emails
   html += '<div class="card" data-f="points"><b class="row">' + ms('contact_phone') + esc(T('field.phones', 'Phones and emails')) + (cro ? ' <span class="chip">' + ms('lock', 'font-size:16px') + ' ' + esc(T('feature.contacts', 'Save contacts')) + '</span>' : '') + '</b>' + x.points.map(pointRow).join('') +

@@ -344,6 +344,18 @@ function apiPartySave_(p, user) {
         errs.push({ field: 'doc_' + k, message: 'Attach the ' + DOC_KIND_LABEL_[k] + ', or ask for a waiver' });
     });
   }
+  // 12 Dec 2026 (found in the Purchase & Stores app): a customer or vendor editor without mdm.party.edit (the purchase executive) may
+  // change the address and the role's own fields, but not who the party is. A change to it was kept back without a word and answered
+  // Saved: now it is refused on the field.
+  if (before && !contactsOnly && !user.can('mdm.party.edit')) {
+    var idMsg = 'Only those who keep the parties can change this';
+    if (p.name != null && String(p.name).trim() !== before.name) errs.push({ field: 'name', message: idMsg });
+    if (p.legal_name != null && (String(p.legal_name).trim() || String(p.name || before.name).trim()) !== dtPartyLegal_(before)) errs.push({ field: 'legal_name', message: idMsg });
+    if (p.party_type && p.party_type !== before.party_type) errs.push({ field: 'party_type', message: idMsg });
+    if (gst !== String(before.gstin || '')) errs.push({ field: 'gstin', message: idMsg });
+    if (pan && dtKeyHash_(pan) !== before.pan_hash) errs.push({ field: 'pan', message: idMsg });
+    if (p.msme_category && p.msme_category !== (before.msme_category || 'none')) errs.push({ field: 'msme_category', message: idMsg });
+  }
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
 
   if (!before && !p.linkPartyId && !p.ignoreDuplicates) {
@@ -370,7 +382,7 @@ function apiPartySave_(p, user) {
   try {
   Tx.run(before ? 'party_edit' : 'party_create', user, function (tx) {
     var ch = { name: String(p.name).trim(), legal_name: String(p.legal_name || '').trim() || String(p.name).trim(), party_type: p.party_type || 'proprietorship', business_category_id: p.business_category_id,
-      gst_registration: reg, gstin: gst, msme_category: L.msme.indexOf(p.msme_category) >= 0 ? p.msme_category : 'none', udyam_no: p.udyam_no || '',
+      gst_registration: reg, gstin: gst, msme_category: L.msme.indexOf(p.msme_category) >= 0 ? p.msme_category : 'none', udyam_no: p.udyam_no != null ? String(p.udyam_no).trim() : before ? before.udyam_no || '' : '',   /* 12 Dec 2026: the form has no Udyam box; an edit keeps the imported number MSME-1 needs */
       primary_phone: primaryPhone ? primaryPhone.e164 : '', primary_email: primaryMail ? primaryMail.value : '' };
     if (pan) { ch.pan = Crypto.enc(pan); ch.pan_last4 = pan.slice(-4); ch.pan_hash = dtKeyHash_(pan); }
     var party;

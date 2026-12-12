@@ -25,7 +25,8 @@ let pt = Store.get('mdm.party', id);
 check('both names kept, trimmed', pt.name === 'Sharma Traders' && pt.legal_name === 'Sharma Traders Private Limited', pt);
 check('a new legal name sends the party back for verification', pt.verification === 'unverified');
 ok(editParty(mgr, id, b => { b.points = b.points; }), 'again');
-check('a sales executive cannot change the legal name (identity stays with the managers)', (ok(editParty(sales, id, b => { b.legal_name = 'Other Ltd'; }), 'se'), Store.get('mdm.party', id).legal_name === 'Sharma Traders Private Limited'));
+{ const r = editParty(sales, id, b => { b.legal_name = 'Other Ltd'; });   // 12 Dec 2026: refused on the field, no longer kept back silently
+  check('a sales executive cannot change the legal name (identity stays with the managers)', !r.ok && r.errors.some(e => e.field === 'legal_name') && Store.get('mdm.party', id).legal_name === 'Sharma Traders Private Limited', r); }
 check('saved again unchanged: the legal name stays', Store.get('mdm.party', id).legal_name === 'Sharma Traders Private Limited');
 
 // ---- lists show the trade name, search finds either
