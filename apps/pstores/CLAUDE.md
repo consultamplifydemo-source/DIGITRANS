@@ -36,7 +36,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   kept (150 tables, 3,165 columns; 54 columns dropped from kept tables), `source/app.json` has `modules`, `text_drop` (caption groups of
   modules left out), `text_keep` (single captions of those groups a kept screen still names), `exclude`, `extra_perms`.
   `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (`app.reports`,
-  `app.reports_purchase`, `app.reports_stores`, `app.reports_checks`, `app.not_checked`, `app.cs_record_bill`, `app.award_early`); the cutter refuses any other key.
+  `app.reports_purchase`, `app.reports_stores`, `app.reports_checks`, `app.not_checked`, `app.cs_record_bill`, `app.award_early`, and from pass 9 the page's own labels and messages that were written in English: `app.name_on_bills`, `app.cin_reg`, `app.district`, `app.idle_minutes`, `app.contrast_*`, `app.min`, `app.max`, `app.mod_*`, `app.needs`, `app.reset_pin*`, `app.pin_*`, `app.features`, `app.give_own`, `app.wait_verify` and others); the cutter refuses any other key.
   `source/extract.json` and `EXTRACT.md` are written by the cutter (the review list; every dropped column and why).
 - Nothing is renamed, retyped or added except `app.` captions. `tests/sim/pstores.js` proves it against the full dictionary.
   `DT_LEFT_OUT` (end of `Dictionary.gs`) lists the full system's other tables: reading one gives no rows, writing one fails.
@@ -46,7 +46,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   standard library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and
   `EXTRACT.md`. Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` for a
   renamed or dropped column of a tab holding data, run the tests, deploy, run `setupAll()`.
-- **Version:** `pstores-1.1` (12 Dec 2026, pass 8: caption `app.award_early`), raised once dtstores was installed in the demo
+- **Version:** `pstores-1.2` (12 Dec 2026, pass 9: 28 `app.` captions for labels the page wrote in English; 1.1 was pass 8's `app.award_early`), raised once dtstores was installed in the demo
   account with 1.0; run `setupAll()` after deploying. Raise it with every later change of the dictionary.
 
 ## Code differences from the full system
@@ -91,7 +91,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   11 flowcharts, glossary) by `tools/apps/helpcut.js`; the item form has no selling price, MRP, lowest price or sales unit; the
   Company page has the Bank and cash accounts card (moved from the chart of accounts); `Portal.html` serves only the vendor
   and registration pages.
-- `Util.gs`: client `pstores`, Drive folder `DigiTrans › pstores`, config `pstores_config`, `DD_VERSION` `pstores-1.1`.
+- `Util.gs`: client `pstores`, Drive folder `DigiTrans › pstores`, config `pstores_config`, `DD_VERSION` `pstores-1.2`.
 
 ## Install
 No system exists yet. For the first one: make a Google account for it, make the folder `DigiTrans › <code>` (small letters and

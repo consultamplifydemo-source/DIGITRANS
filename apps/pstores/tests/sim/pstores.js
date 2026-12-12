@@ -23,7 +23,7 @@ const dd = vm.runInContext('dtDictionary_()', ctx);
 const left = vm.runInContext('DT_LEFT_OUT', ctx);
 const mine = dd.tabs;
 const onDisk = JSON.parse(fs.readFileSync(path.join(app, 'tests/sim/dictionary.json'), 'utf8'));
-check('version is pstores-1.1', dd.version === 'pstores-1.1' && vm.runInContext('DT_DICTIONARY_VERSION', ctx) === 'pstores-1.1');
+check('version is pstores-1.2', dd.version === 'pstores-1.2' && vm.runInContext('DT_DICTIONARY_VERSION', ctx) === 'pstores-1.2');
 check('tests/sim/dictionary.json is the same as the one in Dictionary.gs', JSON.stringify(onDisk) === JSON.stringify(mine));
 
 const rows = (tabs, k) => { const [h, ...r] = tabs[k]; return r.map(x => Object.fromEntries(h.map((c, i) => [c, x[i]]))); };

@@ -16,7 +16,7 @@ const prod = addUser(dt, 'Suresh Production', 'suresh24f@demo.in', ['PROD_SUP'])
 const lab = addUser(dt, 'Lata Lab', 'lata24f@demo.in', ['LAB']);   // pstores: the person without purchase view
 let r;
 
-check('the dictionary is the app\'s own (a subset of dd-3.04)', DT.DD_VERSION === 'pstores-1.1', DT.DD_VERSION);
+check('the dictionary is the app\'s own (a subset of dd-3.04)', DT.DD_VERSION === 'pstores-1.2', DT.DD_VERSION);
 check('history.get is an action', typeof HISTORY_ACTIONS !== 'undefined' && !!HISTORY_ACTIONS['history.get']);
 const cap = k => (Store.find('cfg.ui_text', x => x.key === k)[0] || {});
 check('captions in three languages', ['hist.title', 'hist.none', 'hist.raised', 'hist.changed', 'hist.approved'].every(k => cap(k).en && cap(k).hi && cap(k).ml), ['hist.title', 'hist.raised'].map(cap));
