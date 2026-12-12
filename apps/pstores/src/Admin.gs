@@ -230,7 +230,7 @@ var SETTING_SPEC = {
   'jobwork.return_alert_days': { group: 'jobwork', kind: 'int', min: 1, max: 120, label: 'Warn this many days before job work material is due back' },
   'backup.enabled': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Copy every spreadsheet to the backup folder each night' },
   'backup.keep_days': { group: 'general', kind: 'int', min: 3, max: 120, label: 'Keep nightly backups for (days)' },
-  'reminders.enabled': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Send morning reminders (bills to pay, overdue customers)' },
+  'reminders.enabled': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Send morning reminders of bills to pay' },
   'gst.itc_2b_only': { group: 'payments', kind: 'choice', choices: ['yes', 'no'], label: 'GST: take input credit only when the bill is in GSTR-2B (section 16(2)(aa))' },
   'gst.eway_limit': { group: 'payments', kind: 'amount', label: 'GST: an e-way bill is needed for goods from (₹)' },
   'gst.rule37': { group: 'payments', kind: 'choice', choices: ['yes', 'no'], label: 'GST: hold back the input credit of bills unpaid 180 days after their date, and bring it back when paid (rule 37)' },   // Drop 17.7
@@ -248,7 +248,7 @@ var SETTING_SPEC = {
   'home.grouping': { group: 'general', kind: 'choice', choices: ['flat', 'grouped'], label: 'Home screen: all icons, or grouped by department (each person can change their own)' },
   'freight.cash_limit': { group: 'purchase', kind: 'amount', label: 'Cash to one transporter in a day, at most (₹; Income Tax s.40A(3A))' }
 };
-var SETTING_HIDDEN_ = /^(brand\.|ledger\.|parties\.(strict_ids|verify_checklist)$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; the two party checks are DigiTrans's
+var SETTING_HIDDEN_ = /^(brand\.|ledger\.|parties\.(strict_ids|verify_checklist)$|pdf\.show_bank$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; the two party checks are DigiTrans's; pass 9: pdf.show_bank prints the bank only on sales documents, none here
 
 function apiSettings_(p, user) {
   var names = {}, people = {}; Store.all('mdm.user', true).forEach(function (x) { names[x.id] = x.display_name; if (!dtBool_(x.is_protected)) people[x.id] = true; });
