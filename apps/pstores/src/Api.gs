@@ -535,10 +535,10 @@ function apiUsers_(p, user) {
   var seen = {}; Store.all('cfg.session').forEach(function (x) { var t = x.last_seen_at || x.started_at; if (t && (!seen[x.user_id] || new Date(t) > new Date(seen[x.user_id]))) seen[x.user_id] = t; });   // Drop 19.47: last signed in, one pass
   var users = Store.all('mdm.user').filter(function (u) { return here[u.id] && (!dtBool_(u.is_protected) || user.isDigiTrans); }).map(function (u) {
     return { id: u.id, version: u.version, login: u.login, name: u.display_name, kind: u.user_kind, method: u.auth_method, lang: u.ui_language,
-      status: u.status, protected: dtBool_(u.is_protected), mustChange: dtBool_(u.must_change_secret), lastSeen: seen[u.id] || '', employee: null,   // pstores: employee records are in the HR app
+      status: u.status, protected: dtBool_(u.is_protected), manage: dtMayManageUser_(user, u), mustChange: dtBool_(u.must_change_secret), lastSeen: seen[u.id] || '', employee: null,   // pstores: employee records are in the HR app
       roles: ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r ? r.code : ''; }) };
   });
-  return { noSignIn: [], canMakeEmployee: false, users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '' }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), me: user.id, others: others };
+  return { noSignIn: [], canMakeEmployee: false, users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '', give: dtMayGiveRole_(user, r) }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), me: user.id, others: others };
 }
 
 function apiUserSave_(p, user) {
@@ -564,6 +564,7 @@ function apiUserSave_(p, user) {
       var before = typeof id === 'string' ? Store.get('mdm.user', id) : null;
       if (!before) throw new DtError('not_found', 'Not found');   // pass 4
       if (dtBool_(before.is_protected) && !(user.isDigiTrans && user.id === id)) throw new DtError('no_access', 'msg.no_access');
+      if (!dtMayManageUser_(user, before)) throw new DtError('no_access', 'This person holds a role at your level or above: the Super admin changes their sign-in');
       tx.update('mdm.user', id, { login: String(p.login).trim().toLowerCase(), display_name: p.name, ui_language: p.lang || 'en', status: p.status || 'active', auth_method: p.method || before.auth_method || 'pin' }, p.version);
       if ((p.status || 'active') !== 'active' && before.status === 'active') endFor = id;
     } else {
@@ -596,6 +597,7 @@ function apiUserReset_(p, user) {
   var u = Store.get('mdm.user', p.id);
   if (!u) throw new DtError('not_found', 'Not found');
   if (dtBool_(u.is_protected) && !(user.isDigiTrans && user.id === u.id)) throw new DtError('no_access', 'msg.no_access');
+  if (!dtMayManageUser_(user, u)) throw new DtError('no_access', 'This person holds a role at your level or above: the Super admin gives them a new PIN');
   var ts = dtTempSecrets_();
   Tx.run('reset_secret', user, function (tx) { tx.update('mdm.user', u.id, Object.assign({ failed_attempts: 0, locked_until: '' }, ts.fields)); tx.log('mdm.user', u.id, 'update', 'One-time PIN and password issued'); });
   Auth.endSessions(u.id, 'secret_reset');
@@ -744,6 +746,21 @@ var Crypto = {
   }
 };
 
+/** pass 5: may this person change another person's sign-in (name, login, status, a new one-time PIN) or access? DigiTrans: anyone; nobody
+ *  the DigiTrans account; the Super admin: anyone else; nobody else the Super admin; an L1 holder (owner): anyone else; everyone else only
+ *  people whose every role is below their own level (as with giving roles), so an L2 administrator cannot take over the owner's sign-in. */
+function dtMayManageUser_(user, target) {
+  if (!target) return false;
+  if (user.isDigiTrans) return true;
+  if (dtBool_(target.is_protected)) return false;
+  if (target.id === user.id) return true;
+  var held = Store.find('mdm.user_role', function (x) { return x.user_id === target.id && dtRoleCurrent_(x); }).map(function (x) { return Store.get('mdm.role', x.role_id); }).filter(Boolean);
+  if (user.roles.indexOf('CLIENT_SUPER') >= 0) return true;
+  if (held.some(function (r) { return r.code === 'CLIENT_SUPER' || r.code === 'DT_SUPER'; })) return false;
+  var mine = user.level || 'L4';
+  if (mine === 'L1') return true;
+  return held.every(function (r) { return (r.authority_level || 'L4') > mine; });
+}
 /** May this person give or take away this role? DigiTrans and the Super admin: any (the Super admin role itself only by them);
  *  an L1 holder (owner): any but the Super admin roles; everyone else: only roles below their own authority level. */
 function dtMayGiveRole_(user, role) {
