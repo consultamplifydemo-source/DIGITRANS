@@ -31,7 +31,7 @@ var HELP_TOPICS = [
     sum: 'DigiTrans keeps your company\'s people on one shared set of records: employees, attendance, leave, pay and documents. Your Home screen shows only the tiles for the work you are allowed to do.',
     steps: [
       ['Sign in', 'Enter your mobile number, employee ID or email, then your 6-digit PIN or your password.'],
-      ['Read the banners', 'Banners at the top of Home tell you what needs you: Waiting for you (approvals), Notices and Complete your profile. Tap a banner to go straight there.'],
+      ['Read the banners', 'Banners at the top of Home tell you what needs you: Notices and Complete your profile. Tap a banner to go straight there.'],
       ['Open a tile', 'Each tile opens one piece of work. On a wide screen the same tiles also appear in the menu on the left, grouped by department.'],
       ['Find your way back', 'The arrow at the top left takes you one screen back. The house icon takes you to Home from any screen.'],
       ['Choose your language', 'Tap English, हिंदी or മലയാളം on Home. Your choice is kept for your next sign-in.'],
@@ -106,7 +106,7 @@ var HELP_TOPICS = [
     ifs: [
 
     ],
-    rel: ['approve'] },
+    rel: [] },
 
   { id: 'help', g: 'start', all: true, icon: 'help', t: 'Using Help',
     kw: 'help guide search flowchart workflow f1 question',
@@ -147,25 +147,6 @@ var HELP_TOPICS = [
       ['What is expected of me', 'My job on My profile shows your designation\'s job description and its KRAs with their weights and KPIs: what your reviews will look at. Ask HR if it is missing or out of date.', []]
     ],
     rel: ['signin', 'profile_changes'] },
-
-  { id: 'approve', g: 'mywork', tiles: ['approve'], icon: 'thumb_up', pages: ['approvals'], t: 'Approvals: Waiting for you', flow: 'approvals',
-    kw: 'approve reject send back comment waiting reminder stages',
-    sum: 'In this app every request is decided on its own screen by the people of its stage: leave and attendance corrections on Team attendance, overtime, loans, expense claims, hiring requests, separations and salaries on theirs. Nobody decides their own. Waiting for you lists any other approval request addressed to you.',
-    steps: [
-      ['Open the list', 'Tap the Waiting for you banner on Home, or the Approve tile.'],
-      ['Open a request', 'Each card shows what is asked, the amount and who raised it. Tap Open to see the full document.'],
-      ['Decide', 'Approve lets it go ahead. Send back returns it to the person who raised it, for changes. Reject stops it.'],
-      ['Add a comment', 'Say why, especially when you send back or reject. The raiser sees your comment.']
-    ],
-    ifs: [
-      ['What comes here?', 'Nothing this app raises: its own requests wait for you on their screens (Team attendance, Overtime, Payroll, Expense claims, Recruitment, Exits, Salary set-up, Org chart), and Home tells you of them in Notices. A request shows here only when another DigiTrans app sends it to you; it is decided in that app, and here it is refused with a message saying so.'],
-      ['The document was changed after I was asked', 'The change cancels the request, and a new one is raised for the changed document.'],
-      ['I was away', 'A request that waits too long sends reminders and then moves to the next level.'],
-      ['Approving several at once', 'When more than one request waits, each has a tick box: tick the ones you are happy with and tap Approve the ticked. They are approved one after another, each with the same checks as its own Approve button and with any comment you typed under it. If one cannot be approved, the rest stop and the reason is shown. Rejecting and sending back are still done one at a time.', ['approvals:ap.bulk', 'approvals:ap.tick']],
-      ['Which request has waited longest', 'Requests waiting for you come the oldest first, each marked with how long it has waited (Since today, Waiting 1 day, Waiting 3 days). Overdue in red means its reminder time has passed: it may go up to the next person soon, so decide it first.', []],
-      ['What each status means: Approval request', 'Draft: being prepared; nothing is posted or sent yet. Sent for approval: waiting for the first person who decides. Being checked: moved on to the next level. Approved: approved; it can go ahead. Turned down: turned down, with the reason. Came back: sent back to the raiser to change. Withdrawn: taken back by the person who raised it. No longer counts: the document changed after it was sent, so the request no longer counts.']
-    ],
-    rel: ['settings'] },
 
   { id: 'my_attendance', g: 'mywork', emp: true, icon: 'fingerprint', pages: ['attendance'], t: 'Attendance: check in and out', flow: 'attendance',
     kw: 'attendance check in check out punch selfie photo location gps late early half day shift roster weekly off holiday correction regularisation short permission work from home wfh calendar',
@@ -372,7 +353,7 @@ var HELP_TOPICS = [
       ['Nothing can be changed', 'Components and statutory rates are changed only by the people who look after payroll set-up. Others see them read-only.', ['*right']],
       ['What each status means: Salary', 'Waiting: waiting for someone allowed to approve salaries. Approved: used for pay from its date. Turned down: turned down, with the reason.'],
       ['Settings that change how pay is worked out', 'Settings › payroll: "ESI is worked out on: wages as the Labour Codes define them (after the 50% rule, without overtime); or gross pay with overtime (the old practice). Check with your CA"; "Deductions other than tax and statutory contributions may not take more than this percent of wages; loan instalments are trimmed to fit"; "New regime: no tax up to this taxable income (rebate), with marginal relief just above it" and "New regime: largest rebate"; "Old regime: rebate up to this taxable income" and "Old regime: largest rebate"; "Health and education cess on income tax (percent)"; "Largest loan (₹; 0 = no limit)"; "Gratuity after this many years of continuous service (5 under the Code on Social Security)". A change can be dated for later.'],
-        ['Bank and cash accounts', 'The Bank and cash accounts card lists the accounts wages and dues are paid from, with each balance. Accounts taps Add a bank account, or an account, to set its name, bank, branch, account number (typed twice), IFSC and, for an overdraft or cash credit account, its limit. Settings › payments: "Bank and cash: a payment that takes an account beyond its overdraft or cash credit limit (or below nil when it has none)" warns, stops the payment or says nothing.', ['paySetup:x.add_bank']]
+        ['Bank and cash accounts', 'The Bank and cash accounts card lists the accounts wages and dues are paid from, with each balance. Accounts taps Add a bank account, or an account, to set its name, bank, branch, account number (typed twice), IFSC and, for an overdraft or cash credit account, its limit. The balance shown is only what this app has paid out: money coming in (receipts, transfers, opening balances) is recorded in Finance or the full system, not here, so an account here usually shows below nil and nothing warns about it.', ['paySetup:x.add_bank']]
     ],
     tips: ['The seeded rates are those in force on 15 November 2026, including the PF wage ceiling of ₹25,000 from 17 September 2026. Have your CA check them.'],
     rel: ['payroll'] },
@@ -740,7 +721,7 @@ var HELP_TOPICS = [
       ['Finding a setting', 'Type a word in the search box at the top of Settings: only the settings whose wording has it stay on screen, and typing a group\'s name (attendance, leave, payroll) shows that whole group. Values you have already changed stay as they are while you search.', []],
       ['Who changed a setting', 'A setting someone here has changed shows who changed it last and when. Tick Only the ones changed here to see just those: the rest still have the values DigiTrans set up. The edit log has every change with the value before and after.', ['settings:settings.only_changed']]
     ],
-    rel: ['approve', 'departments'] },
+    rel: ['departments'] },
 
   { id: 'departments', g: 'admin', tiles: ['departments'], icon: 'corporate_fare', pages: ['departments'], t: 'Departments',
     kw: 'department head',
@@ -1004,7 +985,7 @@ var HELP_FLOWS = [
       ['r', 'step', 2, 0, 'Hiring, separations, salaries and new positions follow their own routes', 'recruitment'],
       ['b', 'auto', 1, 1, 'Sent to its first stage: line manager, HR or the top, as the settings say', 'settings'],
       ['c', 'step', 1, 2, 'Decided on its screen: Team attendance, Overtime, Payroll, Expense claims', 'team_attendance'],
-      ['d', 'decision', 1, 3, 'Decision', 'approve'],
+      ['d', 'decision', 1, 3, 'Decision', 'team_attendance'],
       ['e', 'decision', 1, 4, 'Another stage?', 'settings'],
       ['f', 'end', 1, 5, 'Goes ahead: leave balance, attendance or the payslip', 'payroll'],
       ['g', 'step', 0, 3, 'Sent back: change and send again', 'exp_claims'],
@@ -1105,7 +1086,6 @@ var HELP_HOWTO = [
   { id: 'h_hire', topic: 'recruitment', step: 'Ask to hire', q: 'I need a new person in my team', kw: 'hire recruit vacancy new person' },
   { id: 'h_forgot_pin', topic: 'signin', step: 'I forgot my PIN and password', q: 'I forgot my PIN', kw: 'forgot pin password sign in' },
   { id: 'h_pin_refused', topic: 'signin', step: 'I typed the wrong PIN', q: 'My PIN is not accepted', kw: 'wrong pin locked sign in' },
-  { id: 'h_approve', topic: 'approve', step: 'Open the list', q: 'Where do I approve requests?', kw: 'approve approval request decide' },
   { id: 'h_import', topic: 'imports', step: 'Download the format', q: 'How do I bring masters in from Excel?', kw: 'import excel upload masters' },
   { id: 'h_new_user', topic: 'users', step: 'Add a user', q: 'How do I give someone a sign-in?', kw: 'user sign in access new login' },
   { id: 'h_reset_user', topic: 'users', step: 'Reset', q: 'Someone forgot their PIN: how do I reset it?', kw: 'reset pin forgot user' },
@@ -1117,6 +1097,6 @@ var HELP_HOWTO = [
 
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
 var HELP_AUDIT_DONE = ['feedback', 'workforce', 'training', 'reviews', 'verify_parties',   'payroll', 'overtime', 'recruitment', 'recruitment_outside', 'recruitment_setup', 'pay_setup', 'team_attendance', 'att_setup', 'employees', 'org_chart',
-  'work_sites', 'profile_changes', 'exits', 'statutory', 'my_profile', 'my_attendance', 'my_leave', 'my_pay', 'my_exit', 'exp_claims',   'start', 'signin', 'screens', 'notices', 'help', 'approve', 'imports', 'registers', 'copy_system', 'reset_system', 'company', 'job_roles', 'users', 'settings', 'departments',
+  'work_sites', 'profile_changes', 'exits', 'statutory', 'my_profile', 'my_attendance', 'my_leave', 'my_pay', 'my_exit', 'exp_claims',   'start', 'signin', 'screens', 'notices', 'help', 'imports', 'registers', 'copy_system', 'reset_system', 'company', 'job_roles', 'users', 'settings', 'departments',
   'numbers', 'archive', 'switches', 'edit_log', 'group_entities'];
 

@@ -1,8 +1,4 @@
 {
-  "approval_reminders": {
-    "topic": "approve",
-    "says": "remind"
-  },
   "backup": {
     "topic": "archive",
     "says": "backup|copy of every file"

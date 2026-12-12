@@ -769,11 +769,6 @@ function dtAwForPay_(emp, periodTo, ownSlips) {
   var list = Store.find('hr.award', function (a) { return a.employee_id === emp.id && a.prize_kind === 'cash' && a.pay_how === 'salary' && a.status === 'approved' && dtYmd_(a.award_date) <= periodTo && (!a.payslip_id || ownSlips[a.payslip_id]); });
   return { amount: Ledger.r2(list.reduce(function (s, a) { return s + dtNum_(a.amount); }, 0)), ids: list.map(function (a) { return a.id; }), titles: list.map(function (a) { return a.title; }) };
 }
-/** Awards paid by bank in the tax year: part of the year's taxable salary for TDS. */
-function dtAwBankInYear_(emp, from, to) {
-  if (!Config.has('hr.award')) return 0;
-  return Store.find('hr.award', function (a) { var d = dtYmd_(a.award_date).slice(0, 7); return a.employee_id === emp.id && a.prize_kind === 'cash' && a.pay_how === 'bank' && (a.status === 'approved' || a.status === 'paid') && d >= from && d <= to; }).reduce(function (s, a) { return s + dtNum_(a.amount); }, 0);
-}
 function dtAwPaid_(tx, d, slipId) { ((d.awards || {}).ids || []).forEach(function (id) { tx.update('hr.award', id, { status: 'paid', payslip_id: slipId }); }); }
 /** The experience letter's recognition line: wins marked on letter. */
 function dtAwRecognition_(emp) {

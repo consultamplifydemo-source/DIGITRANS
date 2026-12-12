@@ -16,7 +16,7 @@ const GONE_TILES = ['buy', 'request', 'issue', 'grn', 'gate', 'inspect', 'pbills
   'locations', 'transfers', 'adjustments', 'picks', 'order', 'leads', 'quotes', 'deliver', 'pos', 'commission', 'tickets', 'service_jobs',
   'production', 'mrp', 'tasks', 'messages', 'announcements', 'coa', 'vouchers', 'expense_bills', 'books', 'collect', 'pay', 'bill', 'bank_recon',
   'cheques', 'gst_returns', 'tds_returns', 'fixed_assets', 'budgets', 'borrowings', 'investments', 'finals', 'period_end', 'audit_room', 'forex',
-  'group_balances', 'group_report', 'quick_buy', 'add_stock'];
+  'group_balances', 'group_report', 'quick_buy', 'add_stock', 'approve'];
 const EMP_TILES = ['my_profile', 'my_attendance', 'my_leave', 'my_pay', 'my_exit', 'exp_claims'];
 const FLOWS = ['overview', 'people', 'attendance', 'leave', 'payroll', 'recruitment', 'approvals', 'exit', 'setup', 'mywork', 'develop'];
 (async () => {
@@ -94,13 +94,12 @@ const FLOWS = ['overview', 'people', 'attendance', 'leave', 'payroll', 'recruitm
   k.expect('Help lists only kept flowcharts', flows.length === FLOWS.length && flows.every(f => FLOWS.includes(f)), flows);
   await k.shot('7-help');
 
-  // Approvals: another app's request waiting for the owner is not listed (hrdata2 wrote one); a row without an order never breaks the page
-  k.expect('approvals.list leaves out a request this app cannot decide, and me counts none waiting', ok(api('approvals.list', {}, t.owner), 'appr').length === 0 && ok(api('me', {}, t.owner), 'me').waiting === 0 && Store.all('wf.approval_step').length >= 1);
-  const errsBefore = await k.p.evaluate(() => window.__errs || 0);
-  const drew = await k.p.evaluate(() => { try { S.appr = [{ stepId: 'x', version: 1, icon: 'approval', source: 'purchase.purchase_order', other: true, title: 'Purchase order', waitDays: 2, raisedBy: 'Suma' }]; drawApprovals(); return !!document.querySelector('main .card'); } catch (e) { return 'threw: ' + e.message; } });
-  k.expect('the Approvals page draws a row that carries no order without throwing', drew === true, drew);
-  await k.go('approvals', 1500);
-  k.expect('Approvals says Nothing waiting', /task_alt/.test(await k.p.evaluate(() => document.querySelector('main').innerHTML)) && await k.fits());
+  // Approvals (ruling RH3): HR raises no approval request, so there is no Approvals tile, list or page; a request another app left for
+  // the owner (hrdata2 wrote one) breaks nothing and nothing says it waits
+  const ownerMe = ok(api('me', {}, t.owner), 'me');
+  k.expect('no Approvals tile for the owner, me says nothing waits, approvals.list and approvals.decide are not actions', !ownerMe.tiles.some(x => x.a === 'approve') && ownerMe.waiting === 0 && Store.all('wf.approval_step').length >= 1
+    && ['approvals.list', 'approvals.decide'].every(a => { const r = api(a, {}, t.owner); return !r.ok && r.errors[0].code === 'unknown'; }));
+  k.expect('the page has no Approvals screen', await k.p.evaluate(() => !PAGES.approvals && typeof drawApprovals === 'undefined'));
   // ---- an employee: Anu
   await k.p.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
   await k.signIn(t.L.anu, t.PIN.anu);

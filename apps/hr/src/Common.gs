@@ -2,19 +2,17 @@
  * HR app (hr): the shared helpers that the full system keeps in files of departments this app leaves out.
  * Each block names the file it came from; the code is as it is there, less the branches that only served those departments.
  * - Purchase.gs, Receiving.gs, Sourcing.gs, Sales.gs and the small files: names, notices, who holds a right, settings, dates, words,
- *   choices; the approvals inbox (HR raises no approval of its own: a request the full system left is shown, and refused, by
- *   `dtApprovalSource_`).
+ *   choices. No approvals inbox (ruling RH3): HR raises no approval request; its requests go by their own stages on their screens.
  * - Masters.gs: phones in international form and the countries (employees and candidates); Docs.gs: a file sent from a screen.
- * - Accounts.gs and Payables.gs: the bank and cash accounts (Salary set-up › Bank and cash accounts), each one's bank file layout and
- *   its limit (Ledger.post), files sent with an expense claim.
+ * - Accounts.gs and Payables.gs: the bank and cash accounts (Salary set-up › Bank and cash accounts) and files sent with an expense
+ *   claim. No bank-limit check in Ledger.post (ruling RH2): HR records no money coming in, so an account's balance here is only what
+ *   this app paid out, and every payment would read as below nil.
  * - YearEnd.gs: the next financial year and its files (nightly), ledger balances for the staff provisions.
  */
 var COMMON_ACTIONS = {
   'notices.list': { fn: function (p, u) { return apiNotices_(p, u); } },
   'notices.read': { fn: function (p, u) { return apiNoticesRead_(p, u); } },
   'notices.ref': { fn: function (p, u) { var ref = dtNoticeRef_(String(p.no || '')); return { ref: ref && Store.leftOut(ref.table) ? null : ref }; } },   // never a document of another department's app
-  'approvals.list': { any: ['wf.approval_request.view'], fn: function (p, u) { return apiApprovals_(p, u); } },
-  'approvals.decide': { any: ['wf.approval_request.approve'], fn: function (p, u) { return apiApprovalDecide_(p, u); } },   // the step's assignee is checked
   'banks.list': { any: ['mdm.bank_account.view', 'mdm.bank_account.create', 'mdm.bank_account.edit'], fn: function (p, u) { return apiBankList_(p, u); } },
   'banks.save': { any: ['mdm.bank_account.create', 'mdm.bank_account.edit'], fn: function (p, u) { return apiBankSave_(p, u); } }   // Drop 19.13
 };
@@ -88,56 +86,6 @@ function apiNoticesRead_(p, user) {
   return apiNotices_({}, user);
 }
 function dtUnread_(user) { return dtMyNotices_(user).filter(function (n) { return !n.read_at; }).length; }
-/* ---------------------------------------------------------------- from Sales.gs: approvals */
-/** HR raises no approval request of its own (its requests have their own stages); one the full system left for a person here is listed and refused. */
-function dtApprovalSource_(table) {
-  return {
-    link: 'approvals',
-    view: function (r, user) { return { icon: 'approval', source: table || '', other: true }; },
-    decide: function () { throw new DtError('invalid', 'This document is not in this app: decide it in the app that keeps it'); }
-  };
-}
-// ---------------------------------------------------------------- approvals
-function apiApprovals_(p, user) {
-  var names = {}; Store.all('mdm.user', true).forEach(function (u) { names[u.id] = u.display_name; });
-  var mine = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; });
-  return mine.map(function (s) {
-    var r = Store.get('wf.approval_request', s.approval_request_id) || {}, tt = Store.get('mdm.transaction_type', r.transaction_type_id) || {};
-    var view = dtApprovalSource_(r.source_table).view(r, user);
-    return Object.assign({ stepId: s.id, version: s.version, kind: tt.code, title: tt.name, value: dtNum_(r.value), unit: r.unit, raisedBy: names[r.raised_by], at: r.submitted_at, due: s.due_at, recommend: s.part === 'R' }, view);
-  }).filter(function (x) { return !x.other; })   // HR app: a request this app cannot decide (another app's document) is not listed; an independent install never holds one
-    .filter(function (x) { return ['submitted', 'in_review'].indexOf((Store.get('wf.approval_request', Store.get('wf.approval_step', x.stepId).approval_request_id) || {}).status) >= 0; })
-    .map(function (x) { var now = new Date(); x.waitDays = x.at ? Math.max(0, Math.floor((now - new Date(x.at)) / 864e5)) : 0; x.pastDue = !!(x.due && new Date(x.due) < now); return x; })   // Drop 19.53: how long it has waited
-    .sort(function (a, b) { return new Date(a.at || 0) - new Date(b.at || 0); });   // the oldest first
-}
-function apiApprovalDecide_(p, user) {
-  var s = Store.get('wf.approval_step', p.stepId);
-  if (!s || s.assignee_user_id !== user.id) throw new DtError('no_access', 'msg.no_access');
-  if (s.decision) throw new DtError('invalid', 'Already decided');
-  var r = Store.get('wf.approval_request', s.approval_request_id);
-  if (['submitted', 'in_review'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is already ' + r.status);
-  if (r.raised_by === user.id) throw new DtError('sod', 'msg.own_approval');
-  if (!user.can('wf.approval_request.approve')) throw new DtError('no_access', 'msg.no_access');
-  if (['approve', 'reject', 'return'].indexOf(p.decision) < 0) throw new DtError('invalid', 'Pick approve, reject or return');
-  if (p.decision !== 'approve' && !String(p.comment || '').trim()) throw new DtError('invalid', 'invalid', [{ field: 'comment', message: 'Say why, so the sender can fix it' }]);
-  var tt = Store.get('mdm.transaction_type', r.transaction_type_id);
-  var out = {};
-  var closeSteps = function (tx, now) {
-    tx.update('wf.approval_step', s.id, { decision: p.decision, comment: p.comment || '', decided_at: now }, p.version);
-    Store.find('wf.approval_step', function (x) { return x.approval_request_id === r.id && x.id !== s.id && !x.decision; }).forEach(function (x) {
-      tx.update('wf.approval_step', x.id, { decision: 'noted', comment: 'Decided by ' + user.name, decided_at: now });
-    });
-  };
-  var src = dtApprovalSource_(r.source_table);
-  Tx.run('approval_decide', user, function (tx) {
-    var now = new Date();
-    closeSteps(tx, now);
-    out.result = src.decide(tx, user, r, p.decision, p.comment || '', now);
-    tx.insert('wf.notification', { recipient_kind: 'user', recipient_id: r.raised_by, channel: 'in_app', template: 'approval_' + p.decision,
-      body: tt.name + ' ' + (out.result.no || '') + ': ' + p.decision + (p.comment ? ' · ' + p.comment : ''), link: src.link, delivery_status: 'sent', sent_at: now });
-  });
-  return { result: out.result, waiting: apiApprovals_({}, user) };
-}
 /* ---------------------------------------------------------------- from Masters.gs: phones and countries */
 /** Normalise a phone: national digits (trunk 0 dropped) and +<dial><digits>. Returns {value, e164} or {error}. */
 function dtIntlPhone_(countryCode, raw, countries) {
@@ -216,24 +164,6 @@ function apiBankSave_(p, user) {
     tx.insert('mdm.bank_account', Object.assign({ ledger_id: led.id }, row));
   });
   return apiBankList_({}, user);
-}
-/**
- * Inside Ledger.post: money going out of a bank or cash account beyond its overdraft or cash credit limit (or below nil when it has none).
- * Setting bank.overdraw: off; warn (a note with the save); block (refused). The balance is what is posted so far plus this entry.
- */
-function dtBankLimitCheck_(user, lines) {
-  var mode = dtSetting_(user, 'bank.overdraw', 'warn'); if (mode === 'off' || !Config.has('mdm.bank_account')) return;
-  var net = {}; lines.forEach(function (l) { net[l.ledger_id] = Ledger.r2((net[l.ledger_id] || 0) + dtNum_(l.credit) - dtNum_(l.debit)); });
-  Object.keys(net).forEach(function (lid) {
-    if (!(net[lid] > 0.005)) return;
-    var b = Store.find('mdm.bank_account', function (x) { return x.ledger_id === lid; })[0]; if (!b) return;
-    var bal = Store.find('fin.journal_line', function (x) { return x.ledger_id === lid; }).reduce(function (s, x) { return s + dtNum_(x.debit) - dtNum_(x.credit); }, 0);
-    var lim = BANK_LIMITED_.indexOf(b.account_kind) >= 0 ? dtNum_(b.limit_amount) : 0, after = Ledger.r2(bal - net[lid]); if (after >= -lim - 0.005) return;
-    var nm = (Store.get('mdm.ledger', lid) || {}).name || b.bank_name, over = Ledger.r2(-lim - after), amt = '₹' + over.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-    var msg = lim ? nm + ' goes ' + amt + ' beyond its limit of ₹' + lim.toLocaleString('en-IN') : nm + ' goes below nil by ' + amt;
-    if (mode === 'block') throw new DtError('invalid', 'invalid', [{ field: 'bank_account_id', message: msg + ': not saved. Bring money in first, or ask Accounts' }]);
-    dtNote_(msg + '. Check the account.');
-  });
 }
 // HR app: the salary bank file keeps its own columns; a bank's own payment file layout (Drop 19.70) is not kept here.
 /** Files sent with a voucher: [{dataUrl, name}], PDF or a photo, 5 MB each. */

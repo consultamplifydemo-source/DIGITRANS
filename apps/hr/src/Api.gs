@@ -89,7 +89,6 @@ var TILE_GROUPS = ['sales', 'purchase', 'stores', 'accounts', 'quality', 'master
 var TILES = [
   // the registers this app lists (REGISTERS_ in Registers.gs), shown as Reports (app.reports); the tile shows when one of them may be opened
   { a: 'registers', test: function (u) { return REGISTERS_.some(function (r) { return dtRegAllowed_(r, u); }); }, g: 'reports', page: 'registers' },
-  { a: 'approve', p: 'wf.approval_request.approve', g: 'top', page: 'approvals' },
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
   { a: 'settings', any: ['cfg.settings.edit', 'mdm.authority_rule.edit'], g: 'admin', page: 'settings' },
   { a: 'departments', p: 'mdm.department.rules', g: 'admin', page: 'departments' },
@@ -110,7 +109,7 @@ var TILES = [
   { a: 'my_leave', emp: true, mod: 'C7', g: 'mywork', page: 'leave' },
   { a: 'team_attendance', mod: 'C7', test: function (u) { return dtHasTeam_(u); }, g: 'hr', page: 'teamAttendance' },
   { a: 'my_pay', emp: true, mod: 'C8', g: 'mywork', page: 'myPay' },
-  { a: 'payroll', mod: 'C8', any: ['hr.payroll_run.view', 'hr.salary_structure.approve', 'hr.employee_account.pay', 'hr.tax_declaration.verify', 'fin.stock_nrv.view'], g: 'hr', page: 'payroll' },   // with Staff provisions (call 4)
+  { a: 'payroll', mod: 'C8', any: ['hr.payroll_run.view', 'hr.salary_structure.approve', 'hr.employee_account.pay', 'hr.tax_declaration.verify', 'fin.stock_nrv.view', 'fin.stock_nrv.create', 'fin.stock_nrv.post'], g: 'hr', page: 'payroll' },   // with Staff provisions (call 4)
   { a: 'overtime', mod: 'C8', test: function (u) { return u.can('hr.overtime_record.countersign') || dtOtScope_(u).length > 0; }, g: 'hr', page: 'overtime' },
   { a: 'pay_setup', mod: 'C8', any: ['mdm.salary_component.edit', 'mdm.statutory_rate.edit', 'mdm.salary_component.view', 'mdm.bank_account.create', 'mdm.bank_account.edit'], g: 'hr', page: 'paySetup' },   // with Bank and cash accounts (call 11)
   { a: 'recruitment', mod: 'C7', test: function (u) { return dtRecTile_(u); }, g: 'hr', page: 'recruitment' },
@@ -286,10 +285,9 @@ function apiMe_(p, user) {
   var emp = dtEmpOf_(user);
   var tiles = dtMyTiles_(user, emp).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
-  var waiting = apiApprovals_({}, user).length;   // HR app: only requests this app can decide (approvals.list leaves the others out)
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
-    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: dtUnread_(user),
+    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: 0, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: dtUnread_(user),
     hist: dtHistTablesFor_(user),   // Drop 24: the record screens whose History button shows
     may: {},   // Drop 24: rights the page checks before showing a button (the full system's list holds only vouchers, not in this app)
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };

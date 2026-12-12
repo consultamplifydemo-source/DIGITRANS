@@ -1,7 +1,7 @@
 // HR app: the richer data set for the screen crawls, on top of hrdata.js and made only with the app's own actions: a requisition
 // approved with a candidate, Babu's resignation accepted by his line manager, a review cycle opened, a training programme with a
 // session, an award campaign, a staff survey and a job description with KRAs; and a purchase order's approval request left for the owner by
-// the full system (written as rows: no action of this app makes one), which this app neither lists nor decides.
+// the full system (written as rows: no action of this app makes one). This app has no Approvals list (ruling RH3): the row breaks nothing.
 require('./hrdata.js');
 const t = global.HRDATA;
 const ok = (r, w) => { if (!r.ok) throw new Error('hrdata2: ' + w + ' ' + JSON.stringify(r).slice(0, 700)); return r.data; };
@@ -30,7 +30,7 @@ ok(api('sv.save', { title: 'How is work in the store?', questions: [{ q: 'How ha
 // a job description with KRAs for the storekeeper
 const d = Store.get('mdm.designation', t.D.sk);
 ok(api('jd.save', { designationId: t.D.sk, version: d.version, purpose: 'Keeps the stores', kras: [{ title: 'Stock accuracy', weight: 60 }, { title: 'Issues on time', weight: 40 }] }, t.hr), 'job description');
-// another app's request waiting for the owner: approvals.list leaves it out, the page says Nothing waiting
+// another app's request waiting for the owner: no Approvals tile or list here (RH3), and me says nothing waits
 const ownerId = Auth.user(t.owner).id, br = Store.all('mdm.branch')[0].id, now0 = new Date();
 const std = { company_id: t.co, branch_id: br, version: 1, created_by: ownerId, created_at: now0, updated_by: ownerId, updated_at: now0, tx_id: 'hrdata2' };
 const reqId = Utilities.getUuid();
@@ -38,4 +38,4 @@ Tx._raw('wf.approval_request', [Object.assign({ id: reqId, transaction_type_id: 
 Tx._raw('wf.approval_step', [Object.assign({ id: Utilities.getUuid(), approval_request_id: reqId, sequence: 1, part: 'A', role_code: 'OWNER', assignee_user_id: ownerId, due_at: new Date(now0.getTime() + 864e5) }, std)]);
 Store.forget('wf.approval_request'); Store.forget('wf.approval_step');
 t.foreignRequest = reqId;
-if (require.main === module) console.log('hrdata2: requisition ' + req.status + ', candidates ' + Store.all('hr.candidate').length + ', separation ' + Store.get('hr.separation', sep.id).status + ', cycle ' + Store.get('hr.review_cycle', cyc.id).status + ', sessions ' + Store.all('hr.training_session').length + ', campaigns ' + Store.all('hr.award_campaign').length + ', surveys ' + Store.all('hr.survey').length + ', approvals listed for the owner ' + api('approvals.list', {}, t.owner).data.length + ' of ' + Store.all('wf.approval_step').length + ' waiting steps');
+if (require.main === module) console.log('hrdata2: requisition ' + req.status + ', candidates ' + Store.all('hr.candidate').length + ', separation ' + Store.get('hr.separation', sep.id).status + ', cycle ' + Store.get('hr.review_cycle', cyc.id).status + ', sessions ' + Store.all('hr.training_session').length + ', campaigns ' + Store.all('hr.award_campaign').length + ', surveys ' + Store.all('hr.survey').length + ', approval steps left by another app ' + Store.all('wf.approval_step').length + ' (not listed: RH3)');

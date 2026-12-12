@@ -10,6 +10,7 @@ annForm
 annView
 announcements
 appointments
+approvals   # ruling RH3: HR raises no approval request, so the list could only be empty
 apptView
 auditRoom
 bankRecon

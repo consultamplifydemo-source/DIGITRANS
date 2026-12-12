@@ -688,7 +688,6 @@ PAGES.home = function () {
   $('#app').innerHTML = '<header class="bar">' + (logoImg() || ms('home')) + '<h1>' + esc(me.company) + '</h1>' + coSwitchBtn() + helpBtn() + '<button class="iconbtn" onclick="signOut()" aria-label="' + esc(I('sign_out').caption) + '">' + ms('logout') + '</button></header>' +
     '<div class="hello"><span class="big">' + esc(me.name) + '</span>' + langButtons() + '</div>' +
     '<main>' + (me.employee && me.employee.needsProfile ? '<div class="banner" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'myProfile\')">' + ms('assignment_ind', 'font-size:30px;color:#B45309') + '<span class="grow"><b>' + esc(T('page.complete_profile', 'Complete your profile')) + '</b></span></div>' : '') +
-    (me.waiting ? '<div class="banner" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'approvals\')">' + ms('hourglass_top', 'font-size:30px;color:#B45309') + '<span class="grow"><b>' + esc(T('page.approvals', 'Waiting for you')) + '</b></span><span class="chip" style="background:#B45309;color:#fff">' + me.waiting + '</span></div>' : '') +
     (me.unread ? '<div class="banner' + (me.critUnread ? ' blink' : '') + '" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'notices\')">' + ms('notifications', 'font-size:30px;color:var(--brand-text)') + '<span class="grow"><b>' + esc(T('page.notices', 'Notices')) + '</b></span><span class="chip" style="background:var(--brand);color:#fff">' + me.unread + '</span></div>' : '') +
     '<div id="homepeople"></div><div class="grid">' + tiles + '</div>' +
     '<button class="btn ghost" style="margin-top:12px" onclick="go(\'notices\')">' + ms('notifications') + esc(T('page.notices', 'Notices')) + '</button>' +
@@ -1138,8 +1137,6 @@ function xlsxDownload(name, cols, rows, foot) {
     XLSX.writeFile(wb, name + '-' + isoDay(new Date()) + '.xlsx');
   });
 }
-/** The one Download button: opens a small menu of Excel and PDF (pdf: a function, or null when the list has no PDF). */
-function exportMenu(key, name, cols, rows, pdf) { return exportMenuGet(key, function (cb) { cb({ name: name, cols: cols, rows: rows }); }, pdf, false); }
 /** get(cb) hands over {name, cols, rows} when the person chooses (a list asks the server for every row then); csv adds the old CSV entry. */
 function exportMenuGet(key, get, pdf, csv) {
   S.exp = S.exp || {}; S.exp[key] = { get: get, pdf: pdf, csv: csv };
@@ -1236,44 +1233,6 @@ function saveArchPolicy(i) { var m = S.arch.modules[i]; call('archive.policy', {
 function archiveNow(i) {
   var m = S.arch.modules[i]; if (!confirm(T('action.archive_now', 'Archive now') + ': ' + m.label + '?')) return;
   call('archive.now', { code: m.code }, function (d) { S.arch = d; drawArchive(); toast(I('to_archive').caption + ': ' + d.result.moved, 'inventory_2'); });
-}
-
-/* ---------------- approvals ---------------- */
-PAGES.approvals = function () { call('approvals.list', {}, function (rows) { S.appr = rows; drawApprovals(); }); };
-function drawApprovals() {
-  var rows = S.appr;
-  var bulk = rows.filter(function (a) { return !a.recommend; }).length > 1;   /* Drop 19.32 */
-  var waitT = T('ap.waiting_days', 'Waiting {n} days'), todayT = T('ap.waiting_today', 'Since today'), lateT = T('ap.past_due', 'overdue');   /* Drop 19.53 */
-  var waitChip = function (a) { return ' <span class="chip"' + (a.pastDue ? ' style="background:#FDECEA;color:#9F1D1D"' : '') + '>' + ms('schedule', 'font-size:16px') + esc((a.waitDays === 1 ? T('ap.waiting_day', 'Waiting 1 day') : a.waitDays ? waitT.replace('{n}', a.waitDays) : todayT) + (a.pastDue ? ' · ' + lateT : '')) + '</span>'; };
-  $('#app').innerHTML = bar(T('page.approvals', 'Waiting for you'), 'thumb_up', true) + '<main>' + (bulk ? '<button class="btn" id="ap_bulk" onclick="apBulk()" disabled>' + ms('done_all') + esc(T('ap.bulk', 'Approve the ticked')) + ' <span id="ap_n"></span></button>' : '') + (rows.length ? rows.map(function (a, i) {
-    return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.title) + '</b>' + waitChip(a) + '<br><span class="muted">' + esc(a.waiver ? opt((a.order || {}).kind || '') || (a.order || {}).no : (a.order || {}).no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (!a.order || a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
-      (a.order ? '<div class="row">' + ms('storefront', 'color:#8A3B0B') + '<b>' + esc(a.order.customer) + '</b></div>' : '') +
-      (a.reason ? '<div class="banner bad">' + ms(a.waiver ? 'gpp_maybe' : a.expiry ? 'event_busy' : a.cancel ? 'cancel' : 'credit_card_off') + '<span>' + esc(a.reason) + '</span></div>' : '') +
-      '<div class="list">' + (a.lines || []).map(function (l) { return '<div class="item"><span class="grow">' + esc(l.item) + '<br><span class="muted">' + l.qty + ' × ' + money(l.list) + '</span></span>' + (l.pct ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">−' + l.pct + '%</span>' : '') + '<b>' + money(l.net) + '</b></div>'; }).join('') + '</div>' +
-      fld('ac' + i, T('field.comment', 'Comment'), '', '', 'comment') + (bulk && !a.recommend ? chk('ab' + i, T('ap.tick', 'Approve with the others ticked'), false, ' onchange="apTicked()"') : '') +
-      '<div class="row"><button class="btn ghost grow" style="color:#9A3412" data-needs="ac' + i + '" onclick="decide(' + i + ',\'reject\')">' + ms('thumb_down') + esc(I('reject').caption) + '</button>' +
-      '<button class="btn ghost grow" data-needs="ac' + i + '" onclick="decide(' + i + ',\'return\')">' + ms('undo') + esc(T('action.send_back', 'Send back')) + '</button>' + '</div>' +
-      '<button class="btn" onclick="decide(' + i + ',\'approve\')">' + ms('thumb_up') + esc(I('approve').caption) + '</button></div>';
-  }).join('') : '<div class="card" style="align-items:center;padding:32px">' + ms('task_alt', 'font-size:56px;color:#2F6B27') + '<b>' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</b></div>') + '</main>';
-}
-/* Drop 19.32: approve several at once: each ticked request in turn, as if its own Approve was tapped (comments typed go with it); one refused stops the rest */
-function apTicked() { var n = S.appr.filter(function (a, i) { return $('#ab' + i) && $('#ab' + i).checked; }).length, b = $('#ap_bulk'); if (b) { if (!b.dataset.wait) b.disabled = !n; $('#ap_n').textContent = n ? '(' + n + ')' : ''; } }
-function apBulk() {
-  var todo = S.appr.map(function (a, i) { return $('#ab' + i) && $('#ab' + i).checked ? { stepId: a.stepId, comment: v('ac' + i) } : null; }).filter(Boolean), done = 0;
-  var bb = $('#ap_bulk'); if (bb) { bb.disabled = true; bb.dataset.wait = 'chain'; }   // Drop 24: grey until the last decide has answered (the list is drawn again then)
-  var next = function () {
-    var t = todo.shift(); if (!t) { drawApprovals(); toast(T('msg.approved', 'Approved') + ' · ' + done, 'thumb_up'); return; }
-    var a = S.appr.filter(function (x) { return x.stepId === t.stepId; })[0]; if (!a) return next();
-    call('approvals.decide', { stepId: a.stepId, version: a.version, decision: 'approve', comment: t.comment }, function (d) { S.appr = d.waiting; if (S.me) S.me.waiting = d.waiting.length; done++; next(); }, function (errs) { drawApprovals(); showErrors(errs); });
-  };
-  next();
-}
-function decide(i, decision) {
-  var a = S.appr[i];
-  call('approvals.decide', { stepId: a.stepId, version: a.version, decision: decision, comment: v('ac' + i) }, function (d) {
-    S.appr = d.waiting; if (S.me) S.me.waiting = d.waiting.length; drawApprovals();
-    toast(decision === 'approve' ? T('msg.approved', 'Approved') : T('msg.rejected', 'Rejected'), decision === 'approve' ? 'thumb_up' : 'thumb_down');
-  });
 }
 
 /* ================= Drop 5: request to pay ================= */
@@ -1416,7 +1375,7 @@ function saveDept(i) {
 }
 
 /* ---------------- notices ---------------- */
-var NOTICE_ICON = { approvals: 'hourglass_top' };
+var NOTICE_ICON = {};   // HR app: no Approvals list (RH3)
 PAGES.notices = function () { call('notices.list', {}, function (rows) { S.nt = rows; drawNotices(); }); };
 function drawNotices() {
   var rows = S.nt;
@@ -1427,7 +1386,7 @@ function drawNotices() {
         ms('chevron_right', 'color:var(--quiet)') + '</div>';
     }).join('') + '</div>' : emptyCard('notifications', 'msg.none', 'Nothing yet')) + '</main>';
 }
-var NOTICE_PAGE = { reviews: 'reviews', training: 'training', workforce: 'workforce', feedback: 'feedback', approvals: 'approvals', verify_parties: 'verifyParties', employees: 'employees', org_chart: 'orgChart', profile_changes: 'profileChanges', my_profile: 'myProfile', my_attendance: 'attendance', team_attendance: 'teamAttendance', att_setup: 'attSetup', my_leave: 'leave', exits: 'exits', my_exit: 'myExit', payroll: 'payroll', my_pay: 'myPay' };
+var NOTICE_PAGE = { reviews: 'reviews', training: 'training', workforce: 'workforce', feedback: 'feedback', verify_parties: 'verifyParties', employees: 'employees', org_chart: 'orgChart', profile_changes: 'profileChanges', my_profile: 'myProfile', my_attendance: 'attendance', team_attendance: 'teamAttendance', att_setup: 'attSetup', my_leave: 'leave', exits: 'exits', my_exit: 'myExit', payroll: 'payroll', my_pay: 'myPay' };
 
 
 /* ================= Drop 5.2 ================= */
@@ -1535,7 +1494,7 @@ function drawSide() {
   var cur = S.page, top = (S.me.tiles || []).filter(function (t) { return t.g === 'top'; });
   nav.innerHTML = '<div class="sidehead">' + (logoImg() || ms('home')) + '<b class="grow">' + esc(S.me.company) + '</b>' + coSwitchBtn() + '</div>' +
     '<button class="sl' + (cur === 'home' ? ' on' : '') + '" onclick="go(\'home\', true)">' + ms('home') + '<span>' + esc(I('home').caption) + '</span></button>' +
-    top.map(function (t) { return '<button class="sl' + (cur === t.page ? ' on' : '') + '" onclick="go(\'' + t.page + '\', true, \'' + t.a + '\')">' + ms(I(t.a).icon) + '<span>' + esc(I(t.a).caption) + '</span>' + (t.a === 'approve' && S.me.waiting ? '<span class="chip" style="background:#B45309;color:#fff">' + S.me.waiting + '</span>' : '') + '</button>'; }).join('') +
+    top.map(function (t) { return '<button class="sl' + (cur === t.page ? ' on' : '') + '" onclick="go(\'' + t.page + '\', true, \'' + t.a + '\')">' + ms(I(t.a).icon) + '<span>' + esc(I(t.a).caption) + '</span>' + '</button>'; }).join('') +
     '<button class="sl' + (cur === 'notices' ? ' on' : '') + '" onclick="go(\'notices\', true)">' + ms('notifications') + '<span>' + esc(T('page.notices', 'Notices')) + '</span>' + (S.me.unread ? '<span class="chip" style="background:var(--brand);color:#fff">' + S.me.unread + '</span>' : '') + '</button>' +
     tilesByGroup().map(function (x) {
       return '<div class="sg">' + ms(grpCap(x.g).icon, 'font-size:18px') + esc(grpCap(x.g).caption) + '</div>' + x.tiles.map(function (t) {

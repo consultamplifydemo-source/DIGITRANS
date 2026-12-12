@@ -119,7 +119,6 @@ function apiAccessSave_(p, user) {
 // ---------------------------------------------------------------- settings (configuration sheets)
 /** How each setting is shown and checked. Settings not listed here are shown as plain text. */
 var SETTING_SPEC = {   // HR app: only the settings of this app's screens and jobs
-  'bank.overdraw': { group: 'payments', kind: 'choice', choices: ['off', 'warn', 'block'], label: 'Bank and cash: a payment that takes an account beyond its overdraft or cash credit limit (or below nil when it has none)' },   // Drop 19.13
   'email.daily_cap': { group: 'general', kind: 'int', min: 0, max: 1500, label: 'Emails a day at most' },
   'ui.languages': { group: 'general', kind: 'text', label: 'Languages offered (en, hi, ml)' },
   'backup.enabled': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Copy every spreadsheet to the backup folder each night' },
@@ -128,8 +127,6 @@ var SETTING_SPEC = {   // HR app: only the settings of this app's screens and jo
   'claim.km_rate': { group: 'payments', kind: 'amount', label: 'Expense claims: own vehicle, paid per km (₹)' },
   'claim.bill_above': { group: 'payments', kind: 'amount', label: 'Expense claims: a bill is needed for an expense above (₹; 0 = always)' },
   'claim.days_limit': { group: 'payments', kind: 'int', min: 0, max: 365, label: 'Expense claims: claim within this many days of spending (0 = no limit)' },
-  'approvals.remind_hours': { group: 'general', kind: 'int', min: 0, max: 240, label: 'Remind approvers after (hours; 0 = no reminders)' },
-  'approvals.escalate_hours': { group: 'general', kind: 'int', min: 0, max: 720, label: 'Tell the next level up after (hours; 0 = never)' },
   'home.grouping': { group: 'general', kind: 'choice', choices: ['flat', 'grouped'], label: 'Home screen: all icons, or grouped by department (each person can change their own)' },
   'att.route_regularisation': { group: 'attendance', kind: 'choice', choices: ['line', 'line_hr', 'hr'], label: 'Attendance corrections are decided by: the line manager; the line manager, then HR; or HR' },
   'att.route_short_permission': { group: 'attendance', kind: 'choice', choices: ['line', 'line_hr', 'hr'], label: 'Short permissions are decided by: the line manager; the line manager, then HR; or HR' },

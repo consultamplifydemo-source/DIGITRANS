@@ -131,7 +131,8 @@ const GONE = ['gst', 'fa', 'fs', 'bud', 'bor', 'inv', 'tdr', 'brc', 'chq', 'cons
 const TK = appJson.text_keep || [];
 check('the caption groups of finance, purchase, sales, parties, documents, messages and tasks are not here, but text_keep', GONE.every(g => !myUT.some(t => t.key.split('.')[0] === g && !TK.includes(t.key))));
 check('every text_keep caption is here, and is of a dropped group', TK.every(k => myUT.some(t => t.key === k) && appJson.text_drop.includes(k.split('.')[0])));
-check('the provisions and bank-account captions a kept screen names are kept', ['pe.provisions', 'pe.gratuity', 'pe.leave', 'pe.grat_owed', 'acc.banks', 'acc.add_bank', 'fa.post', 'vi.move_up'].every(k => myUT.some(t => t.key === k)));
+check('the provisions and bank-account captions a kept screen names are kept', ['pe.provisions', 'pe.gratuity', 'pe.leave', 'pe.grat_owed', 'acc.banks', 'acc.add_bank', 'fa.post'].every(k => myUT.some(t => t.key === k)));
+check('captions no kept screen names are not kept: vi.move_up (the bank file layout is not here), acc.on_bills (no Printed on bills box)', ['vi.move_up', 'acc.on_bills'].every(k => !myUT.some(t => t.key === k) && !TK.includes(k)));
 
 // ---- left out
 const myTk = myT.map(r => key(r, 'schema', 'table'));

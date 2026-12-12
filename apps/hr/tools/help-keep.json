@@ -16,9 +16,6 @@
  "ifs": {},
  "drop": {
   "steps": {
-   "approve": [
-    "Recommend (General Manager)"
-   ],
    "departments": [
     "Head approval",
     "What it may ask for"
@@ -36,9 +33,6 @@
   "ifs": {
    "notices": [
     "A notice is blinking"
-   ],
-   "approve": [
-    "A request to cancel a purchase order"
    ],
    "verify_parties": [
     "A document is missing",

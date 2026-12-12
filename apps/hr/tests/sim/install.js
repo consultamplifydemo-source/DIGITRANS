@@ -2,7 +2,7 @@
 // with the HR set-up (SA_SETTINGS_, SA_GROUPS_, SA_LEDGERS_, SA_SERIES_, SA_APPROVALS_, SA_REASONS_, SA_TEMPLATES_ and the HR
 // lists in Seed.gs, every value copied from the full system's seed steps), and a second run changes nothing; the 11 modules are
 // on; every key the kept code reads (ledger settings, settings, number series) is seeded, and every seeded setting is read; the
-// three jobs run with every step ok and only HR's steps; with only an HR Manager, an Owner and an Accounts Manager a month's
+// two jobs (15-minute and nightly; no hourly approval reminders: RH3) run with every step ok and only HR's steps; with only an HR Manager, an Owner and an Accounts Manager a month's
 // payroll goes from calculated to dues paid, an expense claim is approved and repaid by bank, a loan is paid out and its first
 // instalment recovered in the run, a statutory filing is recorded, and every journal balances on seeded ledgers; startFresh
 // makes a new system in DigiTrans › acme (and refuses DigiTrans › hr); healthCheck finds every setting, ledger and series.
@@ -14,6 +14,8 @@ const snap = () => JSON.stringify(Object.keys(G.files).sort().map(id => [G.files
 const reset = () => { Object.keys(G.cache).forEach(k => delete G.cache[k]); Object.assign(Config, { _ss: {}, _dd: null, _files: null }); Store._memo = {}; Store._known = {}; if (Store._tails) Store._tails = {}; DT_CLIENT_ = null; Store.scope(null); };
 const has = (name) => { try { return eval('typeof ' + name) !== 'undefined'; } catch (e) { return false; } };
 const ok = (x, w) => { if (!x.ok) throw new Error(w + ' ' + JSON.stringify(x).slice(0, 600)); return x.data; };
+// RH2: money paid out of a bank account gives no note (no bank-limit check: HR records no money coming in); okn keeps every note
+const NOTES = [], okn = (x, w) => { (x.notes || []).forEach(n => NOTES.push(w + ': ' + n)); return ok(x, w); };
 
 // ---- setupAll again: nothing written
 reset();
@@ -153,16 +155,16 @@ try {
   ok(api('loan.decide', { id: a.id, version: a.version, decision: 'approve' }, owner), 'loan top'); a = Store.get('hr.employee_account', a.id);
   const bank = ok(api('pay.banks', {}, acc), 'banks')[0];
   clock('2026-09-21');
-  ok(api('loan.pay', { id: a.id, version: a.version, bankId: bank.id, date: '2026-09-21', ref: 'NEFT-778' }, acc), 'loan paid out');
+  okn(api('loan.pay', { id: a.id, version: a.version, bankId: bank.id, date: '2026-09-21', ref: 'NEFT-778' }, acc), 'loan paid out');
   F.loan = Store.get('hr.employee_account', a.id);
   // October payroll: HR calculates, Accounts approves, HR releases, Accounts posts, pays the salaries and the PF dues
   clock('2026-11-05');
   let run = ok(api('pay.calc', { period: '2026-10' }, hr), 'calc');
   const rid = run.run.id, v = () => Store.get('hr.payroll_run', rid).version;
   ok(api('pay.approve', { id: rid, version: v() }, acc), 'approve'); ok(api('pay.authorise', { id: rid, version: v() }, hr), 'authorise'); ok(api('pay.post', { id: rid, version: v() }, acc), 'post');
-  ok(api('pay.markPaid', { id: rid, version: v(), bankId: bank.id, date: '2026-11-06', ref: 'BULK-1106' }, acc), 'paid');
-  run = ok(api('pay.payDues', { id: rid, version: v(), kind: 'pf', bankId: bank.id, date: '2026-11-14', ref: 'ECR-OCT' }, acc), 'pf dues');
-  ['esi', 'pt'].forEach(k => { run = ok(api('pay.payDues', { id: rid, version: v(), kind: k, bankId: bank.id, date: '2026-11-14', ref: k.toUpperCase() + '-OCT' }, acc), k + ' dues'); });
+  okn(api('pay.markPaid', { id: rid, version: v(), bankId: bank.id, date: '2026-11-06', ref: 'BULK-1106' }, acc), 'paid');
+  run = okn(api('pay.payDues', { id: rid, version: v(), kind: 'pf', bankId: bank.id, date: '2026-11-14', ref: 'ECR-OCT' }, acc), 'pf dues');
+  ['esi', 'pt'].forEach(k => { run = okn(api('pay.payDues', { id: rid, version: v(), kind: k, bankId: bank.id, date: '2026-11-14', ref: k.toUpperCase() + '-OCT' }, acc), k + ' dues'); });
   F.run = Store.get('hr.payroll_run', rid); F.dues = run.dues;
   F.slip = ok(api('pay.slip', { runId: rid, employeeId: E.id, id: (Store.find('hr.payslip', x => x.payroll_run_id === rid)[0] || {}).id }, hr), 'slip');
   ok(api('stat.fileSave', { period: '2026-10', kind: 'pf_ecr', filedOn: '2026-11-14', reference: 'TRRN-2611001', amount: 1 }, acc), 'filing');
@@ -173,7 +175,7 @@ try {
   let c = ok(api('expclaims.save', { purpose: 'Client visit', lines: [{ expense_date: day(-2), kind: 'travel', description: 'Bus', amount: 150 }, { expense_date: day(-2), kind: 'phone', description: 'Recharge', amount: 199 }] }, anu), 'claim');
   c = ok(api('expclaims.decide', { id: c.id, version: c.version, decision: 'approve' }, acc), 'claim approved');
   c = Store.get('fin.expense_claim', c.id);
-  ok(api('expclaims.pay', { ids: [c.id], how: 'bank', bankId: bank.id, date: day(0), ref: 'NEFT-C1' }, acc), 'claim repaid');
+  okn(api('expclaims.pay', { ids: [c.id], how: 'bank', bankId: bank.id, date: day(0), ref: 'NEFT-C1' }, acc), 'claim repaid');
   F.claim = Store.get('fin.expense_claim', c.id);
   // a second claim for a local purchase, approved by Accounts (posted to Consumables 5310) and not yet repaid
   let c2 = ok(api('expclaims.save', { purpose: 'Office supplies', lines: [{ expense_date: day(-1), kind: 'local_purchase', description: 'Printer paper', amount: 120 }] }, anu), 'claim 2');
@@ -198,6 +200,8 @@ if (flow && typeof flow === 'object') {
   check('salaries, PF, ESI, PT and TDS payable are settled', ['2400', '2410', '2420', '2430', '2440'].every(c => bal(c) === 0), ['2400', '2410', '2420', '2430', '2440'].map(bal));
   check('net pay ₹14,903 = 17,600 − PF 1,440 − ESI 90 − PT 167 (₹1,000 a half-year ÷ 6) − advance 1,000; TDS nil', cr('2400') === 14903 && cr('2410') === 3000 && cr('2420') === 480 && cr('2430') === 167 && cr('2440') === 0, ['2400', '2410', '2420', '2430', '2440'].map(cr));
   check('the bank paid ₹21,899 = advance 3,000 + net 14,903 + PF 3,000 + ESI 480 + PT 167 + claim 349', bal('1210') === -21899, bal('1210'));
+  check('RH2: the loan payout, wages, PF, ESI and PT dues and the claim repaid take the bank to −₹21,899 with no note (no bank-limit check here)', NOTES.length === 0, NOTES);
+  check('RH2: no bank-limit setting is seeded or on the Settings page', setKeys.indexOf('bank.overdraw') < 0 && !SETTING_SPEC['bank.overdraw'] && typeof dtBankLimitCheck_ === 'undefined');
   check('the claims: Travelling ₹150, Telephone ₹199 repaid; the local purchase ₹120 on Consumables 5310 (CLAIM_KINDS_), still owed to Anu', F.claim2.status === 'approved' && bal('5500') === 150 && bal('5520') === 199 && bal('5310') === 120 && bal('2470') === -120, [bal('5500'), bal('5520'), bal('5310'), bal('2470')]);
 }
 const je = Store.all('fin.journal_entry').filter(j => !j.deleted_at), seededLed = new Set(Store.all('mdm.ledger').map(l => l.id));
@@ -207,13 +211,14 @@ check('every journal line lands on a seeded ledger', Store.all('fin.journal_line
 check('the journals take the seeded series JV', je.every(j => /^JV\//.test(j.voucher_no)), je.map(j => j.voucher_no));
 
 // ---- the jobs: each step ok, HR's steps only
-jobDispatcher(); jobHourly(); jobNightly();
+jobDispatcher(); jobNightly();
+check('RH3: no hourly job and no approval-reminder setting', typeof jobHourly === 'undefined' && typeof dtApprovalReminders_ === 'undefined' && setKeys.indexOf('approvals.remind_hours') < 0 && !SETTING_SPEC['approvals.remind_hours']);
 const js = Store.all('cfg.job_state');
 const notOk = js.filter(j => !/^ok/.test(String(j.last_result)));
 check('every job step is ok', notOk.length === 0, notOk.map(j => j.job + ': ' + j.last_result));
-['recovery', 'year_files', 'backup', 'settings', 'period_end', 'hr_moves_exits', 'attendance', 'recruitment', 'leave', 'exits', 'transfers', 'integrity', 'archive', 'approval_reminders'].forEach(j =>
+['recovery', 'year_files', 'backup', 'settings', 'period_end', 'hr_moves_exits', 'attendance', 'recruitment', 'leave', 'exits', 'transfers', 'integrity', 'archive'].forEach(j =>
   check('job step ' + j + ' ran', js.some(x => x.job === j)));
-const dropped = js.filter(x => /^(doc_read|gst_rates|reporting|investments|borrowings|records|budgets|cheques|itc_180|documents|lending|reminders|sourcing|lab|scoring|batches|quick|vendor_portal|book_escalate|stores_report|tickets|day_end_count|count_abc|job_work|fleet|fees|work|contracts2|crm|quarantine|loyalty|rent)$/.test(x.job));
+const dropped = js.filter(x => /^(approval_reminders|doc_read|gst_rates|reporting|investments|borrowings|records|budgets|cheques|itc_180|documents|lending|reminders|sourcing|lab|scoring|batches|quick|vendor_portal|book_escalate|stores_report|tickets|day_end_count|count_abc|job_work|fleet|fees|work|contracts2|crm|quarantine|loyalty|rent)$/.test(x.job));
 check('no job step of a department or module this app leaves out', dropped.length === 0, dropped.map(j => j.job));
 
 // ---- healthCheck: the app's settings, ledgers and series

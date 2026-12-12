@@ -21,6 +21,5 @@
  "hr.training_session": "training",
  "hr.workforce_plan": "workforce",
  "mdm.employee": "employees",
- "mdm.position": "org_chart",
- "wf.approval_request": "approve"
+ "mdm.position": "org_chart"
 }

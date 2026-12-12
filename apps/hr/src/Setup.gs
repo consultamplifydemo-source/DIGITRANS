@@ -281,7 +281,6 @@ function dtEnsureTriggers_() {
   var have = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
   if (have.indexOf('jobDispatcher') < 0) ScriptApp.newTrigger('jobDispatcher').timeBased().everyMinutes(15).create();
   if (have.indexOf('jobNightly') < 0) ScriptApp.newTrigger('jobNightly').timeBased().atHour(1).everyDays(1).inTimezone('Asia/Kolkata').create();
-  if (have.indexOf('jobHourly') < 0) ScriptApp.newTrigger('jobHourly').timeBased().everyHours(1).create();
 }
 
 /** Every 15 minutes: finish or report saves that were cut off mid-write. */
@@ -312,11 +311,4 @@ function jobNightlyFor_(user, sfx, started) {
   run('transfers', function () { return dtTrNightly_(user); });
   run('integrity', function () { return dtIntegrityCheck_(user); });
   run('archive', function () { return dtArchiveNightly_(user, started); });
-}
-/** Hourly: approvals waiting too long are reminded and escalated. */
-function jobHourly() {
-  if (!Jobs.sysUser()) return;
-  Jobs.eachCompany(function (user, sfx) {
-    if (typeof dtApprovalReminders_ === 'function') Jobs.run('approval_reminders' + sfx, function () { return dtApprovalReminders_(user); });
-  });
 }

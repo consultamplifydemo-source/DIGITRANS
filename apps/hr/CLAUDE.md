@@ -34,7 +34,7 @@ this copy's code from the full system, is a manual port: nothing is shared by a 
    page, so they are a **Staff provisions** tab on the Payroll tile. Their rights are dd-3.04's `fin.stock_nrv.view/create/post`
    (kept through `keep_perms`; the table `fin.stock_nrv` is not kept). Ruling from Task 6: the Payroll tile and `pay.home` also open
    for holders of those rights alone (cashier, auditors, branch manager), and runs are listed only under `hr.payroll_run.view`
-   (`apiPayHome_` in `Payroll.gs`; `can.provisions` shows the tab). The year-end checks `c_gratuity` / `c_leave` went with the
+   (`apiPayHome_` in `Payroll.gs`; `can.provisions` shows the tab; the tile's `any` lists the same three rights `pay.home` accepts). The year-end checks `c_gratuity` / `c_leave` went with the
    period end.
 5. **Awards are paid with the salary only.** The bank way (a draft payment voucher) is refused: "In this app a cash award is paid
    with the salary" (`People.gs`, `payHow` bank). Winners are told through notices (no announcements, X8 is Workflow's).
@@ -48,15 +48,30 @@ this copy's code from the full system, is a manual port: nothing is shared by a 
 10. **Portals: candidate and outside interviewer only.** `doGet` (`Api.gs`) serves `Portal.html` for `?c=` and `?x=`; any other
     portal kind (`?v=`, `?vr=`, `?book=`, `?bs=`) gets the small page's own "link not valid" message, never a sign-in or a blank page.
 11. **Bank and cash accounts on Salary set-up** (`banks.list`, `banks.save` in `Common.gs`; no bank file layout, no Printed on bills
-    box). Paying wages, the bank file and pay dues need a bank account and there is no chart of accounts screen.
+    box). Paying wages, the bank file and pay dues need a bank account and there is no chart of accounts screen. **The balance shown
+    is only what this app paid out** (RH2): money coming in is recorded in Finance or the full system, so an account here usually
+    stands below nil, and nothing warns or stops a payment for it.
 12. **Reports** 16.01–16.10, the attendance register and 10.13 (below). New captions only under `app.`.
 13. **Ported tests:** 31 server suites and 16 page suites of the full system (Tests below); drop863–866 (group trading) and drop1978
     (vendor portal) are left out. ui81 and ui82, which fail in the full system, pass here.
 
 ### Rulings and findings during the build (ledger `.superpowers/sdd/plan-hr/progress.md`)
-- **RH1: Approvals list only what HR can decide.** `approvals.list` (`apiApprovals_` in `Common.gs`) leaves out a request whose
-  document this app does not keep; `me.waiting` counts only those listed; the approval reminder job skips them. An independent install
-  never holds another app's request. Cost: in a shared install another app's request would be invisible here.
+- **RH1 (superseded by RH3): Approvals list only what HR can decide.** It left out a request whose document this app does not keep.
+- **RH2 (final review): no bank-limit check.** HR records no money coming in (no receipts, vouchers or opening balances), so the
+  full system's check in `Ledger.post` (`dtBankLimitCheck_`, setting `bank.overdraw`, Drop 19.13) warned "goes below nil" on every wage
+  payment, loan payout, claim repayment and dues payment, and `block` would have refused them all. The call and the function are gone,
+  `bank.overdraw` is neither seeded nor on Settings; `install.js` proves the loan payout, wages, PF, ESI and PT dues and a claim
+  repayment give no note. Help (Salary set-up › Bank and cash accounts, three languages) says the balance is only what this app paid out.
+- **RH3 (final review): no Approvals.** HR raises no approval request (its requests go by their own stages on their own screens), so the
+  list could only be empty: the `approve` tile, `approvals.list` / `approvals.decide`, `apiApprovals_`, `apiApprovalDecide_`,
+  `dtApprovalSource_`, the Approvals page (`pages-drop.txt`), Home's Waiting for you banner, the hourly job (`jobHourly`,
+  `dtApprovalReminders_`, its trigger) and the settings `approvals.remind_hours` / `escalate_hours` are gone; `me.waiting` is always 0.
+  The Help topic `approve` and its How do I… went with the tile (helpcut); the Approvals flowchart stays, describing the stages, its
+  Decision box now opening Team attendance. A request row another app left (hrdata2 writes one) breaks nothing; exit clearance still
+  lists any approval step waiting for the person (none in an independent install).
+- **RH4 (final review): a provision run's lines are masked in the edit log.** `fin.provision_run.lines` holds per-person wages and
+  amounts; `Tx._loggable` (`Core.gs`) writes `***` for it, as the full system masks message text, so holders of `wf.audit_log.view`
+  without a pay right (STAT_AUDITOR, INT_AUDITOR) cannot read them through the edit log, History or 10.13 (test `drop177b.js`).
 - **Staff provisions** open to `fin.stock_nrv.*` holders, runs only under `hr.payroll_run.view` (call 4).
 - **Awards with the salary only** (call 5). drop207's figures changed accordingly: Babu's ₹1,500 spot award is on his payslip
   (gross ₹17,500), and the payroll journal debits Staff awards ₹3,500.
@@ -85,9 +100,9 @@ this copy's code from the full system, is a manual port: nothing is shared by a 
 - **Admin:** company, settings (HR's groups only), departments (name and head), users and access, job roles, document numbers,
   archive, modules (read-only for the client), edit log and History, Verify, Excel import (five kinds: branches, designations, work
   sites, positions, employees), group companies (switching, adding a company, staff transfers), copy and reset (DigiTrans only),
-  Help in three languages (45 topics, 11 flowcharts: overview, people, attendance, leave, payroll, recruitment, approvals, exit,
-  setup, mywork, develop; 24 How do I…; a glossary of 27 terms).
-- **Tiles (`TILES` in `Api.gs`):** registers (Reports), approve, company, settings, departments, numbers, archive, users,
+  Help in three languages (44 topics, 11 flowcharts: overview, people, attendance, leave, payroll, recruitment, approvals, exit,
+  setup, mywork, develop; 23 How do I…; a glossary of 27 terms). No Approvals screen (RH3).
+- **Tiles (`TILES` in `Api.gs`):** registers (Reports), company, settings, departments, numbers, archive, users,
   job_roles, switches, edit_log, imports, verify_parties (Verify), employees, org_chart, work_sites, profile_changes, my_profile,
   my_attendance, my_leave, team_attendance, my_pay, payroll, overtime, pay_setup, recruitment, exits, my_exit, statutory,
   att_setup, group_entities, copy_system, reset_system, training, workforce, feedback, reviews, exp_claims.
@@ -114,9 +129,9 @@ out by the screen's own code, every table read once; no sealed value in any colu
 ## The dictionary is a subset of dd-3.04
 - `tools/dictionary/source/dd-3.04.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
   kept (102 tables, 2,105 columns; 25 columns dropped from kept tables; 260 tables left out; 314 rights; 30 roles: 19 system roles,
-  every one of dd-3.04's, and 11 job roles of the kept modules). `source/app.json` has `modules`, `text_drop`, `text_keep` (27
+  every one of dd-3.04's, and 11 job roles of the kept modules). `source/app.json` has `modules`, `text_drop`, `text_keep` (25
   captions of dropped groups the kept screens name: `acc.*` for the bank card, `pe.*` for staff provisions, `ic.company_here`,
-  `fa.post`, `fa.else_posts`, `vi.move_up`), `exclude` (the C1, C2, C5 tables not used, `mdm.tax_code`, `mdm.hsn_sac`,
+  `fa.post`, `fa.else_posts`; `vi.move_up` and `acc.on_bills` went in the final review: no screen names them), `exclude` (the C1, C2, C5 tables not used, `mdm.tax_code`, `mdm.hsn_sac`,
   `mdm.cost_centre`, `purchase.transfer_invoice`), **`keep_columns`** (`hr.document`, module C11, call 7), **`keep_perms`**
   (`hr.document.view/create/edit`; `fin.stock_nrv.view/create/post`, call 4) and **`extra_perms`** (`cfg.import`, `hr.statutory`,
   `mdm.group`: rights with no table of their own: the Excel import, statutory export, group companies). **No `grant` and no
@@ -139,8 +154,7 @@ out by the screen's own code, every table read once; no sealed value in any colu
   list is in `.superpowers/sdd/plan-hr/task-3-report.md`), among them every sales, purchase, stores, accounts, operations and
   industry file, `Masters`, `Docs`, `DocExpiry`, `Documents`, `Work`, `Parts`, `Repair`, `BookingPortal`, `Booking.html`,
   `VendorPortal`, `YearEnd` (its staff provisions actions moved to `PROVISION_ACTIONS` in `Provisions.gs`).
-- **`Common.gs` (new):** `notices.*`, `approvals.list/decide` (generic `dtApprovalSource_`: a request of another app is left out,
-  RH1), `banks.list/save`, names and notices (`dtNames_`, `dtNotify_`), `dtUsersWith_`, settings and formatting helpers, phones and
+- **`Common.gs` (new):** `notices.*` (no approvals: RH3), `banks.list/save` (no bank-limit check: RH2), names and notices (`dtNames_`, `dtNotify_`), `dtUsersWith_`, settings and formatting helpers, phones and
   countries, `dtDocsIn_` (kind other), the year files and next financial year (`dtYearFiles_`, `dtPeNewYear_`).
 - **Month locks:** areas `bank` (C5) and `payroll` (C8) (`PE_AREA_` in `Ledger.gs`); no screen sets a lock here.
 - **Where a flow stops at this app's own record** (17 cases):
@@ -159,7 +173,7 @@ out by the screen's own code, every table read once; no sealed value in any colu
   9. **Verify:** employee bank details and tax declarations only.
   10. **Import:** branches, designations, work sites, positions, employees only.
   11. **Registers:** 16.01–16.10, the attendance register and 10.13 only.
-  12. **Archive:** approvals and notices (CORE, 180 days) and sign-ins and the save log (C12, 30 days) only; `archive.record` and
+  12. **Archive:** approvals (none are raised here, RH3) and notices (CORE, 180 days) and sign-ins and the save log (C12, 30 days) only; `archive.record` and
       `archive.restore` have no screen here.
   13. **Settings:** `SETTING_SPEC` holds only the settings of this app's screens and jobs (`dtSettingOurs_`); departments: name and
       head only (no head approval or allowed items); no approval limits of its own (`LIMIT_CODES_` empty, no limits screen).
@@ -183,9 +197,9 @@ out by the screen's own code, every table read once; no sealed value in any colu
   setting `rec.app_url` when the deployment's address differs from `ScriptApp.getService().getUrl()`, and fill `rec.signatory_name`
   and `rec.signatory_title` before the first offer letter (none of the three is seeded, as in the full system).
 - `Seed.gs` seeds only what these modules read, copied from the full system's steps (never invented), one idempotent `dtUpgrade_`
-  and no old migrations: `SA_SETTINGS_` (73, plus a `ledger.*` setting for 22 of the ledgers), `SA_GROUPS_` (10), `SA_LEDGERS_` (29:
+  and no old migrations: `SA_SETTINGS_` (70, plus a `ledger.*` setting for 22 of the ledgers), `SA_GROUPS_` (10), `SA_LEDGERS_` (29:
   1200 cash, 1210 bank, 1460, 1470, 2400–2475, 4910, 4920, 5310, 5400–5450, 5500–5530), `SA_SERIES_` (4: JV, REQ, CAN, ECL),
-  `SA_APPROVALS_` (0: HR raises no approval request), `SA_REASONS_` (30: regularisation, candidate rejection, separation),
+  `SA_APPROVALS_` (0: HR raises no approval request, RH3), `SA_REASONS_` (30: regularisation, candidate rejection, separation),
   `SA_TEMPLATES_` (12: nine recruitment, relieving and experience letters with `{{RECOGNITION}}`, transfer letter),
   `SA_WORK_RULES_` (2), `SA_SHIFTS_` (4), `SA_LEAVE_TYPES_` (7), `SA_COMPONENTS_` (8), `SA_RATES_` (45, with the income-tax slabs of
   2023-24 and 2024-25 for arrears), `SA_ONBOARDING_` (19); two bank accounts (cash, and a current account "[BANK NAME]"), one job
@@ -193,7 +207,7 @@ out by the screen's own code, every table read once; no sealed value in any colu
   code for every ledger setting, setting key and number series it reads and fails on one not seeded.
 - **Jobs kept:** `jobDispatcher` (every 15 minutes): recovery. `jobNightly`: recovery, year_files (1 April), then per company
   settings, period_end (the next financial year), hr_moves_exits, attendance, recruitment, leave, exits, transfers, integrity,
-  archive; then backup. `jobHourly`: approval_reminders.
+  archive; then backup. No `jobHourly` (RH3: its only step was approval reminders).
 
 ## Build and deploy
 - `node tools/build.js` (in this folder) writes `build/src` (git-ignored) from `src`: Help data packed, code and pages minified,
@@ -234,9 +248,10 @@ out by the screen's own code, every table read once; no sealed value in any colu
 - **Faults found here that are also in the full system** (fixed here, not in root `src/Index.html`): a leave request read "4 Days"
   (`lvDays` now lower-cases the unit; `field.days` is a heading caption), and the candidate's Scorecards row ran off a phone in
   Malayalam (now `row wrap`).
-- `dtAwBankInYear_` (`People.gs`) is kept for award rows paid by bank before this app (none can be made here); payroll's tax
-  projection still counts them.
-- `me` runs the approvals list on each call to count `waiting` (RH1): a cost per call (rule 7), small while approvals are few.
+- `dtAwBankInYear_` (awards paid by bank in the tax projection) is gone: no award is paid by bank here (call 5); drop207's figures are
+  unchanged.
+- **The full system also shows `fin.provision_run.lines` in the edit log** (per-person wages to holders of `wf.audit_log.view`); this
+  app masks them (RH4). A manual port if Amplify wants it there too.
 - Users and Access list every system role of dd-3.04 (Sales, Stores, Purchase, Lab and others): system roles cannot be switched off,
   so they can be given, though their screens are not here; Help may name them where their rights reach a screen (a clearance row).
 - Nothing has run on real Google yet: the first install should be tried on a blank account.

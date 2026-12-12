@@ -334,8 +334,7 @@ function dtPayCalc_(emp, ctx) {
   hist.forEach(function (h) { if (h.period >= tyStart && h.period < period) { ytdTax += dtNum_(h.data.taxable); ytdTds += dtNum_((h.data.tax || {}).amount); ytdPt += dtNum_((h.data.pt || {}).amount); } });
   var regular = 0; earnings.forEach(function (e) { var c = compBy[e.code]; if (c && dtBool_(c.taxable)) regular += dtNum_(e.monthly); });
   var monthsLeft = 0; for (var q = dtPeriodAdd_(period, 1); q <= tyEnd; q = dtPeriodAdd_(q, 1)) { if (exit && q > exit.slice(0, 7)) break; monthsLeft++; }
-  var awBank = typeof dtAwBankInYear_ === 'function' ? dtR0_(dtAwBankInYear_(emp, tyStart, tyEnd)) : 0;   // Drop 20.7: awards paid by bank are salary for the year too
-  var curTaxable = dtR0_(taxable + otAmt), projectedIncome = ytdTax + curTaxable + regular * monthsLeft + awBank + (ver ? dtNum_(decl.prev_employer_income) + dtNum_(decl.other_income) : 0);
+  var curTaxable = dtR0_(taxable + otAmt), projectedIncome = ytdTax + curTaxable + regular * monthsLeft + (ver ? dtNum_(decl.prev_employer_income) + dtNum_(decl.other_income) : 0);
   var std = dtPayNum_(user, regime === 'old' ? 'pay.std_deduction_old' : 'pay.std_deduction_new', regime === 'old' ? 50000 : 75000);
   var ded = std + (regime === 'old' ? (ver ? dtNum_(decl.deductions) + dtNum_(decl.hra_exemption) : 0) + ytdPt + pt.amount * (monthsLeft + 1) : 0);
   var taxableIncome = Math.max(0, Math.round((projectedIncome - ded) / 10) * 10), it = dtIncomeTax_(user, taxableIncome, regime, range.to);
@@ -389,7 +388,7 @@ function dtPayCalc_(emp, ctx) {
   return {
     period: period, emp: dtPayEmpInfo_(emp), basis: basis, basisDays: B, dim: range.dim, employedDays: employed, salaryDays: salDays, lopDays: dtR2_(lop),
     lateMarks: lateMarks, lateDays: dtR2_(lateDays), suspendedDays: susp, paidDays: paidDays, onPremisesDays: onPremises,
-    earnings: earnings, awards: { amount: awAmt, ids: aw.ids, bank: awBank }, subsistence: subsistence, ot: { hours: dtR2_(otHours), rate: otRate, multiplier: mult, amount: otAmt, ids: otRecs.map(function (o) { return o.id; }) },
+    earnings: earnings, awards: { amount: awAmt, ids: aw.ids }, subsistence: subsistence, ot: { hours: dtR2_(otHours), rate: otRate, multiplier: mult, amount: otAmt, ids: otRecs.map(function (o) { return o.id; }) },
     arrears: arrears, arrearsFor: arrearsFor, encash: { ids: enc.map(function (l) { return l.id; }), days: encDays, amount: encAmt },
     gross: grossAll, taxable: dtR0_(taxable + otAmt), ptGross: ptGross,
     wages: { inWages: dtR0_(inWages), excluded: dtR0_(excl), deemed: dtR0_(deemed), codeWages: codeWages, outside: dtR0_(otherPay) },

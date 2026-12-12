@@ -76,18 +76,5 @@ function editParty(tok, id, mutate) {
   mutate(body);
   return api('parties.save', body, tok);
 }
-// Drop 24: a test whose request waits in Approvals decides each waiting step "approve" as the person it was given to (the Approvals
-// screen's own call). poapprove.js's purchase-order helper is not here: HR has no purchase orders.
-function approvePending(sourceId, code) {
-  let n = 0;
-  for (;;) {
-    const r = Store.find('wf.approval_request', x => x.source_id === sourceId && ['submitted', 'in_review'].indexOf(x.status) >= 0 && (!code || (Store.get('mdm.transaction_type', x.transaction_type_id) || {}).code === code))[0]; if (!r) break;
-    const s = Store.find('wf.approval_step', x => x.approval_request_id === r.id && !x.decision)[0]; if (!s) break;
-    const u = Store.get('mdm.user', s.assignee_user_id), co = Store.get('mdm.company', r.company_id) || Store.all('mdm.company')[0];
-    Store.scope(co.id);
-    try { apiApprovalDecide_({ stepId: s.id, version: s.version, decision: 'approve', comment: '' }, Auth.context(u, co, '')); } finally { Store.scope(null); }
-    if (++n > 5) break;
-  }
-  return n;
-}
-module.exports = { check, signInAs, addUser, cat, party, editParty, approvePending, done: () => { console.log(failures ? failures + ' FAILED' : 'ALL PASSED'); process.exitCode = failures ? 1 : 0; }, G: global.__G };
+// approvePending (Drop 24) is not here: HR raises no approval request (ruling RH3), so nothing waits in an Approvals list.
+module.exports = { check, signInAs, addUser, cat, party, editParty, done: () => { console.log(failures ? failures + ' FAILED' : 'ALL PASSED'); process.exitCode = failures ? 1 : 0; }, G: global.__G };

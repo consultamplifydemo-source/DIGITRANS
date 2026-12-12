@@ -15,6 +15,8 @@ const acc = addUser(dt, 'Arun Accounts', 'arun177@demo.in', ['ACC_MGR']);
 const acct = addUser(dt, 'Biju Accountant', 'bijua177@demo.in', ['ACCOUNTANT']);
 const sales = addUser(dt, 'Asha Sales', 'asha177@demo.in', ['SALES_EXEC']);   // a role with no provision right (system roles are all kept)
 const cash = addUser(dt, 'Cyril Cashier', 'cyril177@demo.in', ['CASHIER']);
+if (!api('jobroles.apply', { changes: [{ code: 'INT_AUDITOR', on: true }], reason: 'RH4 check' }, dt).ok) throw new Error('INT_AUDITOR on');
+const aud = addUser(dt, 'Indu Auditor', 'indu177@demo.in', ['INT_AUDITOR']);   // RH4: the edit-log right, no pay right
 const roleId = c => Store.find('mdm.role', r => r.code === c)[0].id;
 const clock = ymd => { DT_NOW_ = () => new Date(ymd + 'T10:00:00+05:30'); };
 const cid = Store.all('mdm.company')[0].id, r2 = n => Math.round(n * 100) / 100;
@@ -53,7 +55,15 @@ check('sales has no access', !r.ok);
 // HR app (call 4): no Month and year end screen; the tab is Payroll › Staff provisions
 check('the Payroll screen offers the Staff provisions tab', ok(api('pay.home', {}, acct), 'pay').can.provisions === true);
 check('a cashier (provisions, no payroll right) opens the Payroll tile for the provisions alone, seeing no runs', (h => h.can.provisions && h.can.runs === false && h.runs.length === 0)(ok(api('pay.home', {}, cash), 'pay cash')) && ok(api('pe.gratuity', { asOn: '2026-09-30' }, cash), 'g cash').rows.length === 0);
+const lvCash = ok(api('pe.leave', { asOn: '2026-09-30' }, cash), 'leave cash');
+check('the cashier\'s leave encashment card: the total, no row per person (as gratuity)', lvCash.rows.length === 0 && typeof lvCash.total === 'number', lvCash);
+check('the cashier\'s Payroll tile is there (the provision rights pay.home accepts)', ok(api('me', {}, cash), 'me cash').tiles.some(x => x.a === 'payroll'));
 g = ok(api('pe.gratuitySave', { asOn: '2026-09-30' }, acct), 'save');
+// RH4: the run's lines (per-person wages and amounts) are *** in the edit log, so the edit log, History and 10.13 never show them
+const pAud = Store.all('wf.audit_log').filter(x => x.schema_table === 'fin.provision_run');
+check('RH4: the provision run in the edit log has its lines masked, its totals kept', pAud.length >= 1 && pAud.every(x => { const a = JSON.parse(x.after || '{}'); return !('lines' in a) || a.lines === '***'; }) && pAud.some(x => JSON.parse(x.after || '{}').lines === '***') && !pAud.some(x => /Ravi|106040/.test(String(x.after) + String(x.before))), pAud.map(x => x.after));
+const elAud = ok(api('editlog.list', { q: 'provision_run' }, aud), 'edit log auditor');
+check('RH4: an internal auditor (edit log, no pay right) finds the run in the edit log without anyone\'s gratuity', elAud.length >= 1 && !elAud.some(x => /Ravi|George|106040|282803/.test(String(x.after) + String(x.before))) && !Auth.user(aud).can('hr.payroll_run.view'), elAud);
 check('raised as a draft', g.draft && g.draft.total === 397521 && g.draft.mine);
 r = api('pe.gratuitySave', { asOn: '2026-09-30' }, acct);
 check('only one draft at a time', !r.ok);

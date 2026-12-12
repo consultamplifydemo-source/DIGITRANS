@@ -14,10 +14,10 @@ Modules: CORE, C1, C2, C5, C7, C8, C12, PRF, TRN, WFP, FBK.
 5. **Expense claims and staff provisions (C1):** `fin.expense_claim(_line)` (call 2: every claim names an employee and is repaid with salary or by bank) and `fin.provision_run` (call 4: gratuity and leave encashment). The provisions' rights in dd-3.04 are `fin.stock_nrv.view/create/post`, kept through `keep_perms`; the table `fin.stock_nrv` is not kept.
 6. **Books underneath (C1, C2, C5; call 1):** only what payroll, claims, provisions and transfers post to or read: journal entries and lines, ledger groups and ledgers, fiscal years, period locks (checked before a posting) and bank accounts (wages, the bank file, pay dues). No tax lines, open items, cost centres, vouchers, receipts, payments, GST or TDS returns, budgets, assets, loans or investments: the other C1, C2 and C5 tables are in `exclude`.
 7. **Left out:** parties and items (call 9), announcements and messages (X8), tasks (X5), stock, sales, purchase and every operations table. Columns pointing to them are dropped (below): `party_id` on employees, journal lines, bank accounts and group entities, `cost_centre_id` on positions and journal lines, `asset_id` on journal lines, `voucher_id` on awards (call 5: awards are paid with salary only).
-8. **Rights with no table kept, through `extra_perms`:** `cfg.import.run` (Excel import), `hr.statutory.export` (statutory returns), `mdm.group.view` (group companies). Task 3 adds any other right the kept code checks.
+8. **Rights with no table kept, through `extra_perms`:** `cfg.import.run` (Excel import), `hr.statutory.export` (statutory returns), `mdm.group.view` (group companies). They are every right the kept code checks that no kept table carries (`hr.js` checks each right the code names is in the dictionary).
 9. **No `grant`:** every right and role cell is as in dd-3.04 (call 3).
-   **Captions kept through `text_keep`:** the groups `acc`, `fa`, `pe` and `vi` are dropped, but the captions the kept screens name stay: the Bank and cash accounts card on Salary set-up (`acc.*`, call 11), the staff provisions on Month end (`pe.*`, call 4), and `vi.move_up` (Move up), which the bank file layout pop-up of a bank account uses beside each column (`banks.layout`, Common.gs).
-10. **Named by the kept code:** tables the files that stay read or write. Task 3 settles which code files stay and may add tables to `source/tables.txt`; run the script again.
+   **Captions kept through `text_keep`:** the groups `acc`, `fa`, `ic` and `pe` are dropped, but the captions the kept screens name stay: the Bank and cash accounts card on Salary set-up (`acc.*`, call 11; no bank file layout and no Printed on bills box here), the staff provisions on Payroll › Staff provisions (`pe.*`, `fa.post`, `fa.else_posts`; call 4) and Company in this DigiTrans on the group entity form (`ic.company_here`).
+10. **Named by the kept code:** tables the files that stay (Task 3) read or write; `calls.js` checks that every table the kept code names is in this dictionary, or that its use is guarded by `Store.leftOut` or `Config.has`.
 
 ## How columns were dropped from kept tables
 A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.04 and become optional by being absent.
@@ -162,6 +162,26 @@ The one exception to "nothing new is added": app captions, key group `app.` (20 
 
 | Key | English |
 | --- | --- |
+| app.work_rule | Work rule |
+| app.last_day_asked | Last day asked for |
+| app.joined | Joined |
+| app.outside_interviewer | Outside interviewer |
+| app.requisition | Requisition |
+| app.scorecards | Scorecards |
+| app.messages | Messages |
+| app.reports | Reports |
+| app.reports_people | People |
+| app.reports_time | Time |
+| app.reports_checks | Checks |
+| app.joiners | Joiners |
+| app.leavers | Leavers |
+| app.leave_year | Leave year |
+| app.leave_type | Kind of leave |
+| app.reports_pay | Pay |
+| app.reports_hiring | Hiring |
+| app.run_kind | Kind of run |
+| app.rec_funnel | Reached the stage |
+| app.rec_closed | Closed |
 
 ## Tables left out (260)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).

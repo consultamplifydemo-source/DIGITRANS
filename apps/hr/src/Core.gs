@@ -522,13 +522,15 @@ var Tx = {
       return result;
     } finally { Store._locked = wasLocked; dtUnlock_(lock); }
   },
+  /** The values the edit log keeps: sealed fields masked, and (ruling RH4) a provision run's lines, which are per-person wages, as the
+   *  full system masks message text: the edit log, History and 10.13 show *** for them to everyone. */
   _loggable: function (full, obj) {
     if (!obj) return null;
     var t = Config.table(full), out = {};
     Object.keys(obj).forEach(function (k) {
       if (k === '_row') return;
       var c = t.cols.filter(function (x) { return x.n === k; })[0];
-      if (c && c.s === 'encrypt') out[k] = '***'; else if (c && !c.std) out[k] = obj[k] instanceof Date ? obj[k].toISOString() : obj[k];
+      if (c && (c.s === 'encrypt' || (full === 'fin.provision_run' && k === 'lines'))) out[k] = '***'; else if (c && !c.std) out[k] = obj[k] instanceof Date ? obj[k].toISOString() : obj[k];
     });
     return out;
   },

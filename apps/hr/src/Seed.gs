@@ -327,16 +327,15 @@ var SA_SERIES_ = [
   ['expense_claim', 'ECL/{FY}/####']   // Drop 10.2.1 (step 41)
 ];
 /** Approval types. HR's requests (leave, attendance, loans, claims, requisitions, separations) carry their own stages, so it raises
- *  no approval request of its own (dtApprovalSource_ in Common.gs): none is seeded. */
+ *  no approval request of its own (ruling RH3: no Approvals tile, list or reminder job): none is seeded. */
 var SA_APPROVALS_ = [];
 /** Settings: [key, value, module]. Only settings the code of this app reads; ledger settings come with SA_LEDGERS_. The full system
  *  also seeds hr.bank_check_by_second_person (step 21) and reminders.enabled (step 17): nothing here reads them. */
 var SA_SETTINGS_ = [
   // general
   ['backup.enabled', 'yes', 'CORE'], ['backup.keep_days', '14', 'CORE'],   // Drop 6.1 (step 17)
-  ['approvals.remind_hours', '24', 'CORE'], ['approvals.escalate_hours', '48', 'CORE'], ['home.grouping', 'flat', 'CORE'],   // Drop 7 (step 18)
+  ['home.grouping', 'flat', 'CORE'],   // Drop 7 (step 18); not approvals.remind_hours / escalate_hours: HR raises no approval request (RH3)
   ['export.under_lut', 'no', 'C2'],   // Drop 4.1 (step 3): the Company page's LUT choice
-  ['bank.overdraw', 'warn', 'C5'],   // Drop 19.13 (step 55)
   // people
   ['hr.employee_code_pattern', 'E####', 'CORE'], ['hr.profile_on_first_sign_in', 'yes', 'C7'],   // Drop 8 (step 21)
   ['att.route_regularisation', 'line_hr', 'C7'], ['att.route_short_permission', 'line', 'C7'], ['att.route_wfh', 'line_hr_top', 'C7'], ['att.mark_absent', 'yes', 'C7'],

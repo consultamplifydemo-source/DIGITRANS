@@ -14,7 +14,7 @@ var HELP_TERMS = [
   { id: 'maker_checker', g: 'start', t: 'Maker and checker', aka: ['four eyes'],
     def: "One person enters a record and a different person checks, approves or posts it.",
     why: 'Mistakes and fraud are far less likely when nobody can both create and pass their own entry. Auditors look for it in every money and pay step.',
-    lead: [], rel: ['approve', 'verify_parties'] },
+    lead: [], rel: ['verify_parties'] },
   { id: 'audit_trail', g: 'start', t: 'Audit trail', aka: ['edit log'],
     def: "A record of who created or changed each entry, what changed and when, which nobody can alter or switch off.",
     why: "Since 1 April 2023 the Companies (Accounts) Rules require accounting software to keep one for every change. It also answers the everyday question: who did this, and when?",

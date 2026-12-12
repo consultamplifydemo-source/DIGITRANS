@@ -74,7 +74,6 @@
  "workforce:field.department": "Shown only to people who plan more than one department (HR and management), to pick which",
  "workforce:field.note": "The plan note, asked only while the plan can be changed (step 4)",
  "feedback:x.answer": "The answer box under feedback not yet closed, for the people it was sent to (step 3)",
- "approvals:action.send_back": "grey until a comment is typed: the step Add a comment says to say why when you send back",
  "editlog:action.new": "the New button of the shared search bar shows only when a screen passes a new action; the edit log passes none",
  "feedback:send": "Send is grey until the feedback is written; the topic's steps name Send",
  "employeeForm:action.apply": "Apply and Reject on a profile change waiting for HR (Reject grey until a note is typed); the profile changes topic explains them",

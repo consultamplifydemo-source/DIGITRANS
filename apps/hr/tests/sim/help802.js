@@ -7,7 +7,7 @@ dtHelpLoad_();   // Drop 24.4: in the built tree (DT_SRC) the Help data is unpac
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
 const LANGS = { hi: HELP_TR_HI_, ml: HELP_TR_ML_ };
 const script = { hi: /[ऀ-ॿ]/, ml: /[ഀ-ൿ]/ };
-const EVERYDAY = ['start', 'signin', 'screens', 'notices', 'help', 'my_profile', 'approve', 'my_attendance', 'my_leave', 'my_pay', 'my_exit'];
+const EVERYDAY = ['start', 'signin', 'screens', 'notices', 'help', 'my_profile', 'my_attendance', 'my_leave', 'my_pay', 'my_exit'];
 const DONE_GROUPS = HELP_GROUPS.map(g => g.g);   // Drop 8.0.5: every group (8.0.3 sales and stores, 8.0.4 HR, 8.0.5 the rest)
 
 Object.keys(LANGS).forEach(lang => {
