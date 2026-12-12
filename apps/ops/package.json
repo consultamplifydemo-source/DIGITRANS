@@ -1,0 +1,8 @@
+{
+  "name": "digitrans-ops",
+  "private": true,
+  "description": "DigiTrans Operations app",
+  "scripts": {
+    "test": "node tests/sim/ops.js && node tests/sim/leftout.js"
+  }
+}
