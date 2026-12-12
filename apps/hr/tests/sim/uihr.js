@@ -94,6 +94,13 @@ const FLOWS = ['overview', 'people', 'attendance', 'leave', 'payroll', 'recruitm
   k.expect('Help lists only kept flowcharts', flows.length === FLOWS.length && flows.every(f => FLOWS.includes(f)), flows);
   await k.shot('7-help');
 
+  // Approvals: another app's request waiting for the owner is not listed (hrdata2 wrote one); a row without an order never breaks the page
+  k.expect('approvals.list leaves out a request this app cannot decide, and me counts none waiting', ok(api('approvals.list', {}, t.owner), 'appr').length === 0 && ok(api('me', {}, t.owner), 'me').waiting === 0 && Store.all('wf.approval_step').length >= 1);
+  const errsBefore = await k.p.evaluate(() => window.__errs || 0);
+  const drew = await k.p.evaluate(() => { try { S.appr = [{ stepId: 'x', version: 1, icon: 'approval', source: 'purchase.purchase_order', other: true, title: 'Purchase order', waitDays: 2, raisedBy: 'Suma' }]; drawApprovals(); return !!document.querySelector('main .card'); } catch (e) { return 'threw: ' + e.message; } });
+  k.expect('the Approvals page draws a row that carries no order without throwing', drew === true, drew);
+  await k.go('approvals', 1500);
+  k.expect('Approvals says Nothing waiting', /task_alt/.test(await k.p.evaluate(() => document.querySelector('main').innerHTML)) && await k.fits());
   // ---- an employee: Anu
   await k.p.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
   await k.signIn(t.L.anu, t.PIN.anu);

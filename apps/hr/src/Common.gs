@@ -16,8 +16,7 @@ var COMMON_ACTIONS = {
   'approvals.list': { any: ['wf.approval_request.view'], fn: function (p, u) { return apiApprovals_(p, u); } },
   'approvals.decide': { any: ['wf.approval_request.approve'], fn: function (p, u) { return apiApprovalDecide_(p, u); } },   // the step's assignee is checked
   'banks.list': { any: ['mdm.bank_account.view', 'mdm.bank_account.create', 'mdm.bank_account.edit'], fn: function (p, u) { return apiBankList_(p, u); } },
-  'banks.save': { any: ['mdm.bank_account.create', 'mdm.bank_account.edit'], fn: function (p, u) { return apiBankSave_(p, u); } },   // Drop 19.13
-  'banks.layout': { p: 'mdm.bank_account.edit', fn: function (p, u) { return apiBankLayout_(p, u); } }   // Drop 19.70: the salary bank file keeps its own columns; the layout is kept for the other apps
+  'banks.save': { any: ['mdm.bank_account.create', 'mdm.bank_account.edit'], fn: function (p, u) { return apiBankSave_(p, u); } }   // Drop 19.13
 };
 
 /* ---------------------------------------------------------------- from Purchase.gs, Receiving.gs, Sales.gs: names, notices, rights, settings */
@@ -106,7 +105,8 @@ function apiApprovals_(p, user) {
     var r = Store.get('wf.approval_request', s.approval_request_id) || {}, tt = Store.get('mdm.transaction_type', r.transaction_type_id) || {};
     var view = dtApprovalSource_(r.source_table).view(r, user);
     return Object.assign({ stepId: s.id, version: s.version, kind: tt.code, title: tt.name, value: dtNum_(r.value), unit: r.unit, raisedBy: names[r.raised_by], at: r.submitted_at, due: s.due_at, recommend: s.part === 'R' }, view);
-  }).filter(function (x) { return ['submitted', 'in_review'].indexOf((Store.get('wf.approval_request', Store.get('wf.approval_step', x.stepId).approval_request_id) || {}).status) >= 0; })
+  }).filter(function (x) { return !x.other; })   // HR app: a request this app cannot decide (another app's document) is not listed; an independent install never holds one
+    .filter(function (x) { return ['submitted', 'in_review'].indexOf((Store.get('wf.approval_request', Store.get('wf.approval_step', x.stepId).approval_request_id) || {}).status) >= 0; })
     .map(function (x) { var now = new Date(); x.waitDays = x.at ? Math.max(0, Math.floor((now - new Date(x.at)) / 864e5)) : 0; x.pastDue = !!(x.due && new Date(x.due) < now); return x; })   // Drop 19.53: how long it has waited
     .sort(function (a, b) { return new Date(a.at || 0) - new Date(b.at || 0); });   // the oldest first
 }
@@ -180,8 +180,7 @@ function dtBankRows_(user, bal) {
   return Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId; }).map(function (b) {
     var l = Store.get('mdm.ledger', b.ledger_id) || {}, lim = BANK_LIMITED_.indexOf(b.account_kind) >= 0 ? dtNum_(b.limit_amount) : 0, bl = Ledger.r2(bal[b.ledger_id] || 0);
     return { id: b.id, version: b.version, name: l.name || b.bank_name || '', code: l.code || '', kind: b.account_kind, bankName: b.bank_name || '', branch: b.branch_name || '', last4: b.account_no_last4 || '', ifsc: b.ifsc || '', upi: b.upi_id || '',
-      defaultReceipt: dtBool_(b.is_default_receipt), limit: lim, balance: bl, available: Ledger.r2(lim + bl),
-      layout: b.account_kind === 'cash' ? null : dtBankLayout_(b), customLayout: !!b.payment_file_layout };   // Drop 19.70
+      defaultReceipt: dtBool_(b.is_default_receipt), limit: lim, balance: bl, available: Ledger.r2(lim + bl) };
   }).sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
 }
 /** banks.list: the bank and cash accounts with their balances (the Chart of accounts card of the full system). */
@@ -236,50 +235,7 @@ function dtBankLimitCheck_(user, lines) {
     dtNote_(msg + '. Check the account.');
   });
 }
-/**
- * Drop 19.70: the bank file in the layout of each of our bank accounts (mdm.bank_account.payment_file_layout). Banks change their
- * bulk-upload layouts and differ by product, so the layout is set once from the bank's sample file: the columns in order, their
- * headings, separator, heading row, date format, fixed text. Without one the file stays the Drop 19.4 layout.
- */
-var BANK_FILE_FIELDS_ = ['name', 'account', 'ifsc', 'amount', 'narration', 'bills', 'type', 'debit_account', 'debit_ifsc', 'date', 'email', 'mobile', 'gstin', 'text'];
-var BANK_FILE_SEPS_ = { ',': 'comma', '|': 'pipe', '\t': 'tab', ';': 'semicolon' };
-var BANK_FILE_DATES_ = ['dd-MM-yyyy', 'dd/MM/yyyy', 'yyyy-MM-dd', 'ddMMyyyy', 'dd-MMM-yyyy'];
-var BANK_FILE_DEFAULT_ = { sep: ',', header: true, excelText: true, date: 'dd-MM-yyyy', ext: 'csv',
-  cols: [{ f: 'name', h: 'Beneficiary name' }, { f: 'account', h: 'Account number' }, { f: 'ifsc', h: 'IFSC' }, { f: 'amount', h: 'Amount' }, { f: 'narration', h: 'Narration', max: 60 }] };
-/** The layout of one of our bank accounts, or the standard one. */
-function dtBankLayout_(acc) {
-  var x = acc && acc.payment_file_layout; if (typeof x === 'string') { try { x = x ? JSON.parse(x) : null; } catch (e) { x = null; } }
-  return x && x.cols && x.cols.length ? x : JSON.parse(JSON.stringify(BANK_FILE_DEFAULT_));
-}
-/** Checks a layout sent from the screen; null clears it (the standard layout). */
-function dtBankLayoutIn_(x) {
-  if (x === null || x === '' || x === undefined) return null;
-  var errs = [], cols = Array.isArray(x.cols) ? x.cols : [];
-  if (!BANK_FILE_SEPS_[x.sep]) errs.push({ field: 'sep', message: 'Pick the separator' });
-  if (BANK_FILE_DATES_.indexOf(x.date || 'dd-MM-yyyy') < 0) errs.push({ field: 'date', message: 'Pick the date format' });
-  if (!cols.length || cols.length > 30) errs.push({ field: 'cols', message: 'Add the columns of the bank\'s file (1 to 30)' });
-  var out = cols.map(function (c, i) {
-    var f = String(c.f || ''), h = String(c.h || '').trim().slice(0, 60), v = String(c.v || '').trim().slice(0, 60), max = Math.floor(dtNum_(c.max));
-    if (BANK_FILE_FIELDS_.indexOf(f) < 0) errs.push({ field: 'col' + i, message: 'Pick what goes in column ' + (i + 1) });
-    if (f === 'text' && !v) errs.push({ field: 'colv' + i, message: 'Enter the text for column ' + (i + 1) });
-    if (max < 0 || max > 250) errs.push({ field: 'colm' + i, message: 'Most characters: 0 to 250' });
-    var o = { f: f, h: h }; if (f === 'text') o.v = v; if (max) o.max = max; return o;
-  });
-  if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  return { sep: x.sep, header: !!x.header, excelText: !!x.excelText, date: x.date || 'dd-MM-yyyy', ext: x.ext === 'txt' ? 'txt' : 'csv', cols: out };
-}
-/** banks.layout {id, version, layout}: the bank file layout of one of our bank accounts (layout null = the standard one). */
-function apiBankLayout_(p, user) {
-  var b = Store.get('mdm.bank_account', p.id); if (!b || b.company_id !== user.companyId) throw new DtError('not_found', 'Not found');
-  if (b.account_kind === 'cash') throw new DtError('invalid', 'A cash account has no bank file');
-  var lay = dtBankLayoutIn_(p.layout);
-  Tx.run('bank_layout', user, function (tx) {
-    tx.update('mdm.bank_account', b.id, { payment_file_layout: lay ? JSON.stringify(lay) : '' }, p.version);
-    tx.log('mdm.bank_account', b.id, 'update', lay ? 'Bank file layout: ' + lay.cols.map(function (c) { return c.h || c.f; }).join(BANK_FILE_SEPS_[lay.sep] === 'tab' ? ' / ' : lay.sep) : 'Bank file layout: standard');
-  });
-  var nb = Store.get('mdm.bank_account', b.id);
-  return { id: nb.id, version: nb.version, layout: dtBankLayout_(nb), custom: !!lay };
-}
+// HR app: the salary bank file keeps its own columns; a bank's own payment file layout (Drop 19.70) is not kept here.
 /** Files sent with a voucher: [{dataUrl, name}], PDF or a photo, 5 MB each. */
 function dtVoucherFilesIn_(files, errs) {
   return (files || []).filter(function (f) { return f && f.dataUrl; }).map(function (f, i) {

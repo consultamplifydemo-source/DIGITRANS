@@ -236,7 +236,7 @@ function dtApprovalReminders_(user, now) {
   var company = Store.get('mdm.company', user.companyId) || Store.all('mdm.company')[0], levels = {};
   var levelOf = function (uid) { if (!(uid in levels)) { var u = Store.get('mdm.user', uid); levels[uid] = u ? Auth.context(u, company, '').level : 'L4'; } return levels[uid]; };
   var approvers = null, out = { reminded: 0, escalated: 0 };
-  var reqs = Store.find('wf.approval_request', function (r) { return ['submitted', 'in_review'].indexOf(r.status) >= 0 && !r.deleted_at; });
+  var reqs = Store.find('wf.approval_request', function (r) { return ['submitted', 'in_review'].indexOf(r.status) >= 0 && !r.deleted_at && !(r.source_table && Store.leftOut(r.source_table)); });   // HR app: another app's request is not this app's to remind
   if (!reqs.length) return 'none waiting';
   Tx.run('approval_reminders', user, function (tx) {
     reqs.forEach(function (r) {

@@ -3,6 +3,5 @@
  "offscreen:modules.switch": "one module at a time for scripts and tests; it calls the same code as modules.apply, which the Modules screen uses",
  "offscreen:archive.record": "moving one record by hand: no screen of this app offers it, since every unit archived here (notices, sign-ins, saves, approval requests) is moved by the policy at night; kept for DigiTrans",
  "offscreen:archive.restore": "bringing one record back: as archive.record, no screen of this app offers it (no record screen here shows archived records); kept for DigiTrans",
- "offscreen:aside.set": "setting old years aside is a step of Month and year end, which is the Accounts app's screen; the first year that can be set aside is 2026-27, from April 2028 (flagged in the Task 5 report)",
- "offscreen:banks.layout": "a bank's own payment file layout: the salary bank file of this app keeps its own columns, so no screen here sets one; kept with the bank accounts it belongs to"
+ "offscreen:aside.set": "setting old years aside is a step of Month and year end, which is the Accounts app's screen; the first year that can be set aside is 2026-27, from April 2028 (flagged in the Task 5 report)"
 }

@@ -284,7 +284,7 @@ function apiMe_(p, user) {
   var emp = dtEmpOf_(user);
   var tiles = dtMyTiles_(user, emp).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
-  var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
+  var waiting = apiApprovals_({}, user).length;   // HR app: only requests this app can decide (approvals.list leaves the others out)
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
     isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: dtUnread_(user),

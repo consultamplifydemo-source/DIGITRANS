@@ -675,17 +675,15 @@ var HELP_TOPICS = [
 
   /* ---------------- admin ---------------- */
   { id: 'company', g: 'admin', tiles: ['company'], icon: 'domain', pages: ['company'], t: 'Company',
-    kw: 'company pan gst address logo colours lut',
+    kw: 'company pan gst address logo colours',
     sum: 'The company\'s legal details, logo and colours.',
     steps: [
       ['Details', 'Enter the legal form, PAN and address.'],
-      ['Exports', 'Tick Exports under LUT if export bills carry no IGST.'],
       ['Logo and colours', 'Upload the logo; colours are suggested from it. The screens follow these colours.'],
       ['Save', 'Tap Save.']
     ],
     ifs: [
       ['Remove logo, Use the logo\'s colours and Standard colours', 'Remove logo takes the logo off every screen and document. Use the logo\'s colours picks the corporate colours from the logo; Standard colours goes back to DigiTrans\'s own.'],
-      ['Exports under a Letter of Undertaking', 'Settings › sales › "Exports under a Letter of Undertaking (no IGST)", with the LUT on the Company page: export bills carry no IGST; otherwise IGST is charged and claimed back.'],
       ['Telling our systems apart in the browser (Browser tab)', 'Name on the browser tab names this system on the tab and in bookmarks (blank: the company\'s name). Upload an icon, or Make it from the logo, puts a small square picture on the tab; Remove the icon gives the tab back to Google\'s icon. Pages opened after saving show them. The icon is kept in Drive so that anyone with its link can see it, as a browser needs to show it. Make it from the logo shows once there is a logo; Remove the icon once there is an icon.', ['company:tab.from_logo', 'company:tab.remove']]
     ] },
 
@@ -790,7 +788,7 @@ var HELP_TOPICS = [
 
   { id: 'group_entities', g: 'admin', tiles: ['group_entities'], icon: 'account_tree', pages: ['groups', 'branches'], t: 'Group companies and branches',
     kw: 'group company subsidiary holding related party branch switch company add company another company sister concern staff transfer',
-    sum: 'Related companies (for the related-party register), the company\'s own branches, and group companies kept in this DigiTrans.',
+    sum: 'Related companies and the share held in each, the company\'s own branches, and group companies kept in this DigiTrans.',
     steps: [
       ['Group companies', 'Add each related company with its relation and share held.'],
       ['Branches', 'Add each branch with its address and GST number.'],
@@ -800,7 +798,6 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['Someone should not see the other company', 'Give them no role there. A person sees only the companies where they hold a role.'],
-      ['The GST rates or kinds of business', 'These are kept for the whole group, so a change shows in every company.'],
       ['A button is missing', 'Add a group company here and the company link show to people who keep the group companies. Add as a company here shows to the two Super admins only. Work in this company shows only for companies where you have a role.', ['*right', 'groups:co.add_as', 'groups:co.add', 'groups:ic.company_here', 'groups:co.go', 'branches:field.name']]
     ] }
   ,{ id: 'exits', g: 'hr', tiles: ['exits'], icon: 'logout', pages: ['exits', 'exitDetail'], t: 'Exits: separation, clearance and the full and final settlement', flow: 'exit',

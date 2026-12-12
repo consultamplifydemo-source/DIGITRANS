@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '../..');
 // customers and vendors, the sales pipeline, vouchers and the accounts' own screens, budgets, announcements and fixed assets are in other apps.
 const WORDS = ['purchase orders?', 'purchase requests?', 'supplier bills?', 'goods received', 'stock', 'batch(es)?', 'items?', 'customers?', 'vendors?',
   'quotations?', 'sales orders?', 'deliver(y|ies)', 'vouchers?', 'chart of accounts', 'GST returns?', 'cost cent(re|er)s?', 'budgets?',
-  'announcements?', 'fixed assets?', 'quick purchases?'];
+  'announcements?', 'fixed assets?', 'quick purchases?', 'related-party registers?', 'kinds? of business', 'export bills?'];
 const ctx = {}; vm.createContext(ctx);
 ['HelpData.gs', 'Glossary.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ctx));
 vm.runInContext(';this.T = HELP_TOPICS; this.F = HELP_FLOWS; this.H = HELP_HOWTO; this.G = HELP_TERMS;', ctx);

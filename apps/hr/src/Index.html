@@ -992,7 +992,6 @@ function drawCompany() {
     inp('address_line1', T('field.address', 'Address')) + inp('address_line2', '') + inp('city', T('field.city', 'City')) + inp('district', 'District') +
     '<label class="f">' + esc(T('field.state', 'State')) + '<select id="c_state_code" data-f="state_code">' + c.states.map(function (s) { return '<option value="' + s.code + '">' + s.code + ' · ' + esc(s.name) + '</option>'; }).join('') + '</select></label>' +
     inp('pin_code', T('field.pin_code', 'PIN code'), ' inputmode="numeric" maxlength="6"') + inp('default_session_timeout_minutes', 'Sign out after (minutes idle)', ' inputmode="numeric"') +
-    sel('c_export_under_lut', T('field.export_lut', 'Exports under LUT (no IGST on export bills)'), [['no', opt('no')], ['yes', opt('yes')]], c.export_under_lut, 'export_under_lut') +
     '<button class="btn" onclick="saveCompany()">' + ms('check_circle') + esc(I('save').caption) + '</button></div>' +
     '<div class="card"><b class="row">' + ms('image') + esc(T('field.logo', 'Logo')) + '</b>' +
     (S.me.logo ? '<div class="row"><img class="logo big" src="' + esc(S.me.logo) + '" alt=""><span class="grow"></span></div>' : '') +
@@ -1087,7 +1086,7 @@ function tabIconFrom(src) {
 function removeLogo() { call('company.logo', { remove: true }, function (r) { S.me.logo = r.logo; S.brand = null; drawCompany(); toast(T('msg.saved', 'Saved')); }); }
 function saveCompany() {
   var p = { version: S.co.version };
-  ['legal_name', 'trade_name', 'constitution', 'pan', 'registration_no', 'address_line1', 'address_line2', 'city', 'district', 'state_code', 'pin_code', 'default_session_timeout_minutes', 'export_under_lut'].forEach(function (f) { p[f] = $('#c_' + f).value.trim(); });
+  ['legal_name', 'trade_name', 'constitution', 'pan', 'registration_no', 'address_line1', 'address_line2', 'city', 'district', 'state_code', 'pin_code', 'default_session_timeout_minutes'].forEach(function (f) { p[f] = $('#c_' + f).value.trim(); });
   call('company.save', p, function (c) { S.co = c; drawCompany(); toast(T('msg.saved', 'Saved')); });
 }
 
@@ -1246,10 +1245,10 @@ function drawApprovals() {
   var waitT = T('ap.waiting_days', 'Waiting {n} days'), todayT = T('ap.waiting_today', 'Since today'), lateT = T('ap.past_due', 'overdue');   /* Drop 19.53 */
   var waitChip = function (a) { return ' <span class="chip"' + (a.pastDue ? ' style="background:#FDECEA;color:#9F1D1D"' : '') + '>' + ms('schedule', 'font-size:16px') + esc((a.waitDays === 1 ? T('ap.waiting_day', 'Waiting 1 day') : a.waitDays ? waitT.replace('{n}', a.waitDays) : todayT) + (a.pastDue ? ' · ' + lateT : '')) + '</span>'; };
   $('#app').innerHTML = bar(T('page.approvals', 'Waiting for you'), 'thumb_up', true) + '<main>' + (bulk ? '<button class="btn" id="ap_bulk" onclick="apBulk()" disabled>' + ms('done_all') + esc(T('ap.bulk', 'Approve the ticked')) + ' <span id="ap_n"></span></button>' : '') + (rows.length ? rows.map(function (a, i) {
-    return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.title) + '</b>' + waitChip(a) + '<br><span class="muted">' + esc(a.waiver ? opt(a.order.kind || '') || a.order.no : a.order.no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
-      '<div class="row">' + ms('storefront', 'color:#8A3B0B') + '<b>' + esc(a.order.customer) + '</b></div>' +
+    return '<div class="card"><div class="row">' + ms(a.icon || (a.kind === 'credit_hold_release' ? 'credit_card_off' : 'sell'), 'color:#B45309;font-size:30px') + '<span class="grow"><b>' + esc(a.title) + '</b>' + waitChip(a) + '<br><span class="muted">' + esc(a.waiver ? opt((a.order || {}).kind || '') || (a.order || {}).no : (a.order || {}).no) + ' · ' + esc(a.raisedBy) + '</span></span><b>' + (!a.order || a.order.total == null ? '' : money(a.order.total)) + '</b></div>' +
+      (a.order ? '<div class="row">' + ms('storefront', 'color:#8A3B0B') + '<b>' + esc(a.order.customer) + '</b></div>' : '') +
       (a.reason ? '<div class="banner bad">' + ms(a.waiver ? 'gpp_maybe' : a.expiry ? 'event_busy' : a.cancel ? 'cancel' : 'credit_card_off') + '<span>' + esc(a.reason) + '</span></div>' : '') +
-      '<div class="list">' + a.lines.map(function (l) { return '<div class="item"><span class="grow">' + esc(l.item) + '<br><span class="muted">' + l.qty + ' × ' + money(l.list) + '</span></span>' + (l.pct ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">−' + l.pct + '%</span>' : '') + '<b>' + money(l.net) + '</b></div>'; }).join('') + '</div>' +
+      '<div class="list">' + (a.lines || []).map(function (l) { return '<div class="item"><span class="grow">' + esc(l.item) + '<br><span class="muted">' + l.qty + ' × ' + money(l.list) + '</span></span>' + (l.pct ? '<span class="chip" style="background:#FFF4E0;color:#8A4B06">−' + l.pct + '%</span>' : '') + '<b>' + money(l.net) + '</b></div>'; }).join('') + '</div>' +
       fld('ac' + i, T('field.comment', 'Comment'), '', '', 'comment') + (bulk && !a.recommend ? chk('ab' + i, T('ap.tick', 'Approve with the others ticked'), false, ' onchange="apTicked()"') : '') +
       '<div class="row"><button class="btn ghost grow" style="color:#9A3412" data-needs="ac' + i + '" onclick="decide(' + i + ',\'reject\')">' + ms('thumb_down') + esc(I('reject').caption) + '</button>' +
       '<button class="btn ghost grow" data-needs="ac' + i + '" onclick="decide(' + i + ',\'return\')">' + ms('undo') + esc(T('action.send_back', 'Send back')) + '</button>' + '</div>' +
@@ -1729,7 +1728,7 @@ function openModal(title, icon, html) {
 function closeModal() { if (typeof scanStop === 'function') scanStop(); var m = $('#modal'); if (m) m.remove(); document.body.classList.remove('modal-open'); }
 /* Show a filed document: images inline, PDFs in a frame, with a download. */
 function viewDoc(id, action) {
-  call(action || 'parties.docGet', { id: id }, function (f) {
+  call(action || 'employees.docGet', { id: id }, function (f) {
     var b64 = f.dataUrl.split(',')[1], bin = atob(b64), arr = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     var url = URL.createObjectURL(new Blob([arr], { type: f.mime }));
