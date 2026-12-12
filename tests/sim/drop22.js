@@ -276,6 +276,7 @@ setPartsOff([]);
 const rmOn = dtReminders_(sysU, today6);
 check('bills on: the same open item is reminded', rmOn.payables === 1, rmOn);
 setPartsOff(offBut(['accounts']));
+dtProps_().setProperty('SENT_reminders_' + co, '');   // Jobs 10: reminders go once a day; this is another try of the same day's step
 const rmAcc = dtReminders_(sysU, today6);
 check('accounts product: vendor payment and MSME reminders are still sent (expense bills are payables)', rmAcc.payables === 1, rmAcc);
 // a desk company that kept budgets from before: the budget gate stands aside (nobody there can allow or see an exception)

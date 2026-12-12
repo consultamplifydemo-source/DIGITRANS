@@ -247,9 +247,18 @@ function dtBackup_(user, today) {
 }
 
 // ---------------------------------------------------------------- reminders
+/**
+ * Jobs 10 (ported from the Purchase & Stores app's pass 10): a notice or e-mail the nightly job sends once a day goes once a day a
+ * company, so a nightly run started again (by hand, or after a step failed) does not tell everyone twice. The day it went is kept in
+ * a script property per kind and company.
+ */
+function dtSentToday_(what, companyId, today) { try { return dtProps_().getProperty('SENT_' + what + '_' + companyId) === dtYmd_(dtDay_(today)); } catch (e) { return false; } }
+function dtMarkSent_(what, companyId, today) { try { dtProps_().setProperty('SENT_' + what + '_' + companyId, dtYmd_(dtDay_(today))); } catch (e) {} }
+
 function dtReminders_(user, today) {
   if (Config.setting(user.companyId, 'reminders.enabled', 'yes') !== 'yes') return 'off';
   today = dtDay_(today);
+  if (dtSentToday_('reminders', user.companyId, today)) return 'sent today already';   // Jobs 10
   var soon = dtAddDays_(today, dtNum_(Config.setting(user.companyId, 'reminders.payables_days', '3'))), out = { payables: 0, receivables: 0 };
   var payOn = dtPartOn_(user.companyId, 'bills') || dtPartOn_(user.companyId, 'accounts');   // Drop 22: vendor payment (and MSME) reminders go with supplier bills or with Accounts' expense bills
   var due = !payOn ? [] : Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
@@ -276,6 +285,7 @@ function dtReminders_(user, today) {
       out.receivables = late.length;
     }
   });
+  dtMarkSent_('reminders', user.companyId, today);
   return out;
 }
 

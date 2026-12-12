@@ -300,11 +300,13 @@ function dtStoresMail_(user) {
   if (!dtPartOn_(user.companyId, 'stores')) return 'parts off';   // Drop 22
   if (String(Config.setting(user.companyId, 'stores.daily_report', 'no')).toLowerCase() !== 'yes') return 'off';
   if (typeof MailApp === 'undefined') return 'no mail service';
+  if (dtSentToday_('stores_report', user.companyId)) return 'sent today already';   // Jobs 10: a nightly run started again sends it once
   var to = dtStoresRecipients_(user); if (!to.length) return 'nobody to send to';
   var rep = dtStoresReport_(user, dtYmd_(dtAddDays_(dtDay_(), -1))), sent = 0;
   to.forEach(function (addr) {
     if (MailApp.getRemainingDailyQuota() <= 20) return;   // the free account's 100 a day, capped at 80
     MailApp.sendEmail({ to: addr, subject: rep.subject, htmlBody: rep.html, name: 'DigiTrans' }); sent++;
   });
+  if (sent) dtMarkSent_('stores_report', user.companyId);
   return 'sent ' + sent + ' of ' + to.length;
 }

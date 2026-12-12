@@ -427,10 +427,12 @@ function dtWkCounts_(user) {
 /** Nightly: one notice a person with tasks due today, late or waiting for their check. */
 function dtWorkNightly_(user) {
   if (!Config.has('wf.project') || (user.modules && user.modules.X5 === false)) return 0;
+  if (dtSentToday_('task_reminders', user.companyId)) return 'sent today already';   // Jobs 10: a nightly run started again tells once
   var today = dtDay_(), by = {}, add = function (u, k) { if (!u) return; by[u] = by[u] || { due: 0, late: 0, check: 0 }; by[u][k]++; }, active = {};
   Store.find('mdm.user', function (u) { return u.status === 'active'; }).forEach(function (u) { active[u.id] = true; });
   Store.find('wf.task', function (t) { return t.company_id === user.companyId && TK_OPEN_.indexOf(t.status) >= 0; }).forEach(function (t) { if (t.status === 'to_check') add(t.given_by, 'check'); else if (t.due_on) { var d = dtDay_(t.due_on); if (d < today) add(t.assignee_user_id, 'late'); else if (d.getTime() === today.getTime()) add(t.assignee_user_id, 'due'); } });
   var ids = Object.keys(by).filter(function (u) { return active[u]; }); if (!ids.length) return 0;
   Tx.run('task_reminders', user, function (tx) { ids.forEach(function (u) { var x = by[u]; dtNotify_(tx, u, 'Tasks: ' + [x.late ? x.late + ' late' : '', x.due ? x.due + ' due today' : '', x.check ? x.check + ' to check' : ''].filter(String).join(', '), 'tasks'); }); });
+  dtMarkSent_('task_reminders', user.companyId, today);
   return ids.length;
 }
