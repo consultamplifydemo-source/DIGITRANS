@@ -3934,10 +3934,16 @@ PAGES.jobView = function () {
       '<td class="noprint muted">' + esc(T('field.used', 'Used')) + ' ' + l.used + ' · ' + esc(T('field.back', 'Back')) + ' ' + l.back + ' · ' + esc(T('field.lost', 'Lost')) + ' ' + l.scrap + ' · <b>' + esc(T('field.still_out', 'Still out')) + ' ' + l.left + '</b></td></tr>'; }).join('') + '</tbody></table>' +
     '<p style="margin-top:24px">' + esc(T('msg.received_by_worker', 'Received by the job worker')) + ': ____________________</p></div>' +
     '<div class="row noprint">' + stChip(d.status) + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
-    (d.canTakeBack ? '<div class="card noprint"><b>' + esc(T('action.take_back', 'Take back')) + '</b>' + d.lines.filter(function (l) { return l.left > 0; }).map(function (l, i) {
+    (d.canTakeBack ? '<div class="card noprint" oninput="jbArm()"><b>' + esc(T('action.take_back', 'Take back')) + '</b>' + d.lines.filter(function (l) { return l.left > 0; }).map(function (l, i) {
       return '<div class="line" data-f="back_' + i + '"><b>' + esc(l.item) + '</b> <span class="muted">' + esc(T('field.still_out', 'Still out')) + ' ' + l.left + '</span><div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.back_unused', 'Back unused')) + '<input id="jb' + i + '" inputmode="decimal" data-l="' + l.id + '"></label><label>' + esc(T('field.lost_process', 'Lost in process')) + '<input id="js' + i + '" inputmode="decimal"></label></div></div>';
-    }).join('') + fld('jb_why', T('field.why_lost', 'Why material was lost'), '', '', 'reason') + '<button class="btn" onclick="takeBack()">' + ms('assignment_return') + esc(I('save').caption) + '</button></div>' : '') + '</main>';
+    }).join('') + fld('jb_why', T('field.why_lost', 'Why material was lost'), '', '', 'reason') + '<button class="btn" id="jb_save" disabled onclick="takeBack()">' + ms('assignment_return') + esc(I('save').caption) + '</button></div>' : '') + '</main>';
 };
+/* Pass 2: Save stays grey until something came back or was lost, and a loss says why (the server refuses both). */
+function jbArm() {
+  var any = false, lost = false;
+  [].forEach.call(document.querySelectorAll('input[id^="jb"],input[id^="js"]'), function (e) { if (!/^j[bs]\d+$/.test(e.id)) return; var n = parseFloat(e.value); if (n > 0) { any = true; if (e.id.charAt(1) === 's') lost = true; } });
+  var b = $('#jb_save'); if (b) b.disabled = !any || (lost && !String(v('jb_why') || '').trim());
+}
 function takeBack() {
   var d = S.jw, lines = [];
   d.lines.filter(function (l) { return l.left > 0; }).forEach(function (l, i) { lines.push({ lineId: l.id, returned: v('jb' + i), scrap: v('js' + i) }); });
