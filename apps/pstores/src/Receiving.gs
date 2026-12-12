@@ -261,6 +261,8 @@ function apiGrnCreate_(p, user) {
     if (!l || q <= 0) return null;
     var it = items[l.item_id], tol = dtToReceive_(l) * dtNum_(it.qty_tolerance_pct) / 100;
     if (q > dtToReceive_(l) + tol + 1e-9) errs.push({ field: 'qty', message: it.name + ': only ' + dtToReceive_(l) + ' still due on the order' });
+    var lu = l.uom_code || it.base_uom;   // pass 7: a counted unit (boxes, bags, pieces) comes in whole, as the order took it
+    if (!dtWholeOk_(lu, q) || !dtWholeOk_(lu, dtNum_(x.rejected)) || !dtWholeOk_(lu, dtNum_(x.challan_qty))) errs.push({ field: 'qty', message: it.name + ': ' + lu + ' is counted in whole numbers' });
     var cl = qc && it.kind !== 'service' ? dtChecklistFor_(it.id, 'receiving', date) : null;
     var needs = qc && it.kind !== 'service' && (!!cl || dtBool_(it.inspection_required));
     var w = { l: l, q: q, it: it, x: x, cl: cl };
