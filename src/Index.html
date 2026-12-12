@@ -1858,7 +1858,7 @@ PAGES.partyForm = function () {
   if (!isNew && x.verification === 'returned') html += '<div class="banner bad">' + ms('assignment_return', 'font-size:28px') + '<span class="grow" style="flex:1 1 220px;min-width:0"><b>' + esc(T('pv.returned', 'Sent back for correction')) + '</b><br>' + esc(x.returnedReason || '') + '<br><span class="muted">' + esc(T('pv.returned_hint', 'Correct it and save the party: it goes back to Accounts.')) + '</span></span></div>';
   else if (!isNew) html += '<div class="banner ' + (x.verification === 'verified' ? 'good' : '') + '">' + ms(x.verification === 'verified' ? 'verified' : 'hourglass_top', 'font-size:28px') +
     '<span class="grow"><b>' + (x.verification === 'verified' ? 'Verified by Accounts' : 'Waiting for Accounts to verify') + '</b>' + (x.history && x.history[0] && x.verification === 'verified' ? '<br><span class="muted">' + esc(x.history[0].by) + ' · ' + fdate(x.history[0].at) + '</span>' : '') + '</span>' +
-    (x.verification !== 'verified' && can.verify && !x.createdByMe ? '<button class="btn" style="min-height:44px" onclick="verifyParty()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>';
+    (x.verification !== 'verified' && can.verify && !x.createdByMe ? '<button class="btn" style="min-height:44px"' + (x.docsMissing && x.docsMissing.length ? ' disabled title="' + esc(T('msg.docs_missing', 'Missing') + ': ' + x.docsMissing.map(function (k) { return opt(k); }).join(', ')) + '"' : '') + ' onclick="verifyParty()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>';
   // roles
   html += '<div class="card"><b>' + esc(T('field.roles', 'This party is')) + '</b><div class="rolegrid" data-f="roles">' +
     (can.customerModule ? roleBtn('isCustomer', 'storefront', I('customer').caption, can.customer, !!x.customer.id) : '') +
@@ -2866,7 +2866,7 @@ function drawRequestView() {
       '<div class="list">' + r.quotes.map(function (q, i) {
         return '<div class="item" data-f="quote' + i + '"><span class="grow"><b>' + esc(q.vendor) + '</b> ' + (q.lowest ? '<span class="chip on">' + esc(T('field.lowest', 'Lowest')) + '</span>' : '') + (q.status === 'chosen' ? ' ' + stChip('chosen') : '') + '<br><span class="muted">' +
           q.lines.map(function (l) { return esc(l.item) + ' ' + qRate(q, l) + (l.discount_pct ? ' · ' + esc(T('field.discount', 'Discount')) + ' ' + l.discount_pct + '%' : ''); }).join(', ') + (q.freight ? ' · ' + esc(T('field.freight', 'Freight')) + ' ' + money(q.freight) : '') + (q.days ? ' · ' + q.days + 'd' : '') + (q.score ? '<br>' + esc(T('rfq.secondary', 'Secondary score')) + ' ' + esc(qScore(q.score)) + ' (' + esc(qParts(q.score)) + ')' : '') + '</span></span>' +
-          '<b>' + money(q.landed) + '</b>' + (open && d.canBuy && q.status === 'received' ? '<button class="btn" style="min-height:44px" onclick="poFromQuote(' + i + ')">' + ms('shopping_bag') + '</button>' : '') + '</div>';
+          '<b>' + money(q.landed) + '</b>' + (open && d.canBuy && q.status === 'received' && q.orderable !== false ? '<button class="btn" style="min-height:44px" onclick="poFromQuote(' + i + ')">' + ms('shopping_bag') + '</button>' : '') + '</div>';
       }).join('') + '</div>' +
       (open && d.canQuote ? '<button class="btn ghost" onclick="newQuote()">' + ms('add') + esc(T('action.add_quote', 'Add a quote')) + '</button>' : '') + '</div><div id="qform"></div>';
   }
@@ -4761,9 +4761,15 @@ PAGES.jobView = function () {
       '<td class="noprint muted">' + esc(T('field.used', 'Used')) + ' ' + l.used + ' · ' + esc(T('field.back', 'Back')) + ' ' + l.back + ' · ' + esc(T('field.lost', 'Lost')) + ' ' + l.scrap + ' · <b>' + esc(T('field.still_out', 'Still out')) + ' ' + l.left + '</b></td></tr>'; }).join('') + '</tbody></table>' +
     '<p style="margin-top:24px">' + esc(T('msg.received_by_worker', 'Received by the job worker')) + ': ____________________</p></div>' +
     '<div class="row noprint">' + stChip(d.status) + '<button class="btn ghost grow" onclick="window.print()">' + ms('print') + esc(I('print').caption) + '</button></div>' +
-    (d.canTakeBack ? '<div class="card noprint"><b>' + esc(T('action.take_back', 'Take back')) + '</b>' + d.lines.filter(function (l) { return l.left > 0; }).map(function (l, i) {
+    (d.canTakeBack ? '<div class="card noprint" oninput="jbArm()"><b>' + esc(T('action.take_back', 'Take back')) + '</b>' + d.lines.filter(function (l) { return l.left > 0; }).map(function (l, i) {
       return '<div class="line" data-f="back_' + i + '"><b>' + esc(l.item) + '</b> <span class="muted">' + esc(T('field.still_out', 'Still out')) + ' ' + l.left + '</span><div class="prices" style="grid-template-columns:1fr 1fr"><label>' + esc(T('field.back_unused', 'Back unused')) + '<input id="jb' + i + '" inputmode="decimal" data-l="' + l.id + '"></label><label>' + esc(T('field.lost_process', 'Lost in process')) + '<input id="js' + i + '" inputmode="decimal"></label></div></div>';
-    }).join('') + fld('jb_why', T('field.why_lost', 'Why material was lost'), '', '', 'reason') + '<button class="btn" onclick="takeBack()">' + ms('assignment_return') + esc(I('save').caption) + '</button></div>' : '') + '</main>';
+    }).join('') + fld('jb_why', T('field.why_lost', 'Why material was lost'), '', '', 'reason') + '<button class="btn" id="jb_save" disabled onclick="takeBack()">' + ms('assignment_return') + esc(I('save').caption) + '</button></div>' : '') + '</main>';
+};
+/* 12 Dec 2026: Take back › Save stays grey until something came back or was lost, and a loss says why (the server refuses both). */
+function jbArm() {
+  var any = false, lost = false;
+  [].forEach.call(document.querySelectorAll('input[id^="jb"],input[id^="js"]'), function (e) { if (!/^j[bs]\d+$/.test(e.id)) return; var n = parseFloat(e.value); if (n > 0) { any = true; if (e.id.charAt(1) === 's') lost = true; } });
+  var b = $('#jb_save'); if (b) b.disabled = !any || (lost && !String(v('jb_why') || '').trim());
 };
 function takeBack() {
   var d = S.jw, lines = [];
@@ -6668,7 +6674,7 @@ PAGES.countView = function () {
     fld('pc_note', T('field.note', 'Note'), '', '', 'note') +
     '<div class="row"><button class="btn ghost grow" onclick="pcRecount()">' + ms('replay') + esc(pcT('ask_recount', 'Ask to count again')) + '</button>' +
     '<button class="btn grow" onclick="pcClose()">' + ms('task_alt') + esc(pcT('close', 'Close the count')) + '</button></div></div>';
-  if (c.canCancel) html += '<div class="card">' + fld('pc_cr', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn ghost" style="color:#9A3412" onclick="pcCancel()">' + ms('cancel') + esc(T('pc.cancel', 'Cancel the count')) + '</button></div>';
+  if (c.canCancel) html += '<div class="card">' + fld('pc_cr', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn ghost" style="color:#9A3412" data-needs="pc_cr" onclick="pcCancel()">' + ms('cancel') + esc(T('pc.cancel', 'Cancel the count')) + '</button></div>';
   $('#app').innerHTML = html + '</main>';
 };
 /** Lines grouped by place, in the order they were made. */
@@ -7589,7 +7595,7 @@ function batchAsk(kind) {
   var label = { release: T('bt.release', 'Release'), hold: T('bt.hold', 'Hold'), reject: T('bt.reject', 'Reject'), retest: T('bt.retest', 'Retest'), dates: T('bt.edit_dates', 'Change dates'), recall: T('bt.recall_title', 'Recall this batch') }[kind];
   var icon = { release: 'lock_open', hold: 'pause_circle', reject: 'block', retest: 'science', dates: 'edit_calendar', recall: 'campaign' }[kind];
   S.btKind = kind; S.btRes = '';
-  openModal(label + ' · ' + b.no, icon, body + '<button class="btn"' + (kind === 'hold' || kind === 'reject' || kind === 'recall' ? ' data-needs="bt_reason"' : '') + (kind === 'reject' || kind === 'recall' ? ' style="background:var(--bad)"' : '') + ' onclick="' + (kind === 'dates' ? 'saveBatchDates()' : 'doBatch()') + '">' + ms(icon) + esc(label) + '</button>');
+  openModal(label + ' · ' + b.no, icon, body + '<button class="btn" data-needs="' + (kind === 'retest' ? 'bt_note' : 'bt_reason') + '"' + (kind === 'reject' || kind === 'recall' ? ' style="background:var(--bad)"' : '') + ' onclick="' + (kind === 'dates' ? 'saveBatchDates()' : 'doBatch()') + '">' + ms(icon) + esc(label) + '</button>');
 }
 function btRes(r) { S.btRes = r; [].forEach.call(document.querySelectorAll('#modal .chips button'), function (b, i) { var on = (i === 0 ? 'pass' : 'fail') === r; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on); }); }
 function btDone(d) { closeModal(); S.bt = d; drawBatch(); toast(T('msg.saved', 'Saved'), 'batch_prediction'); }
@@ -7607,7 +7613,7 @@ function recallAsk(k) {
 }
 function doRecallContact() { var l = S.rcLine; call('recall.contact', { lineId: l.id, version: l.version, contacted: true, note: v('rc_note') }, btDone); }
 function recallCloseAsk() {
-  openModal(T('bt.close_recall', 'Close the recall'), 'task_alt', fld('rc_close', T('field.how_ended', 'How it ended'), '', '', 'note') + '<button class="btn" onclick="doRecallClose()">' + ms('task_alt') + esc(T('bt.close_recall', 'Close the recall')) + '</button>');
+  openModal(T('bt.close_recall', 'Close the recall'), 'task_alt', fld('rc_close', T('field.how_ended', 'How it ended'), '', '', 'note') + '<button class="btn" data-needs="rc_close" onclick="doRecallClose()">' + ms('task_alt') + esc(T('bt.close_recall', 'Close the recall')) + '</button>');
 }
 function doRecallClose() { var rc = S.bt.recall; call('recall.close', { id: rc.id, version: rc.version, note: v('rc_close') }, btDone); }
 
