@@ -232,7 +232,11 @@ function dtSetOffCredit_(tx, partyId, credit, amount, firstDocNo, date) {
 /** A new bill takes up any credit already waiting for the vendor (posted debit notes not yet set off). */
 function dtUseWaitingCredits_(tx, partyId, billItem, date) {
   var bal = dtNum_(billItem.balance);
-  Store.find('fin.open_item', function (x) { return x.party_id === partyId && x.side === 'payable' && x.kind === 'debit_note' && dtNum_(x.balance) < -0.005; })
+  // Month 6 (ported from the Purchase & Stores app's pass 6): money paid on account (a posted payment in rupees with something left to
+  // settle, not an advance against an order, which waits for that order's bill in dtUsePoAdvances_) is a credit like a debit note; before,
+  // a later bill never used it and Pay vendors asked for the whole bill again. Returned payments (status returned) and foreign-currency ones are left alone.
+  var onAccount = {}; Store.find('fin.payment', function (x) { return x.party_id === partyId && x.status === 'posted' && !x.purchase_order_id && !dtIsFx_(x); }).forEach(function (x) { onAccount[x.payment_no] = true; });
+  Store.find('fin.open_item', function (x) { return x.party_id === partyId && x.side === 'payable' && (x.kind === 'debit_note' || x.kind === 'payment' && onAccount[x.document_no] && !dtIsFx_(x)) && dtNum_(x.balance) < -0.005; })
     .sort(function (a, b) { return new Date(a.document_date) - new Date(b.document_date); }).forEach(function (c) {
       if (bal <= 0.005) return;
       var take = Ledger.r2(Math.min(bal, -dtNum_(c.balance))), cb = Ledger.r2(dtNum_(c.balance) + take);
