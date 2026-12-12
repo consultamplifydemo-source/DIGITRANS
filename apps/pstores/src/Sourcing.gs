@@ -163,7 +163,8 @@ function apiRfqs_(p, user) {
 }
 function apiRfqGet_(p, user) {
   var x = Store.get('purchase.rfq', p.id); if (!x) throw new DtError('not_found', 'Not found');
-  var r = x.purchase_request_id ? apiRequestGet_({ id: x.purchase_request_id }, user).request : null;
+  var r = null;
+  if (x.purchase_request_id) { DT_REQ_VIA_RFQ_ = x.purchase_request_id; try { r = apiRequestGet_({ id: x.purchase_request_id }, user).request; } finally { DT_REQ_VIA_RFQ_ = null; } }   // an RFQ viewer (Accounts) reads its request through it
   var invited = JSON.parse(x.vendor_party_ids || '[]'), co = Store.get('mdm.company', user.companyId) || {}, br = Store.all('mdm.branch')[0] || {};
   var quotes = r ? r.quotes.filter(function (q) { return Store.get('purchase.supplier_quote', q.id).rfq_id === x.id; }) : [];
   var low = quotes.filter(function (q) { return !q.sealed; }).reduce(function (m, q) { return m === null || q.landed < m ? q.landed : m; }, null);

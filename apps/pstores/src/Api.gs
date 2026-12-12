@@ -344,7 +344,7 @@ function apiMe_(p, user) {
 }
 /** Drop 24: the rights the page checks before drawing a button on a screen whose own answer carries no flag (the button crawl,
  *  tests/sim/buttoncrawl.js, found these buttons refused). Only rights the person holds are sent. */
-var ME_RIGHTS_ = [];   // pstores: New voucher and New expense bill (fin.voucher.create) are in the Finance app
+var ME_RIGHTS_ = ['purchase.purchase_order.create', 'purchase.supplier_bill.create', 'purchase.vendor_invoice.take', 'wf.check_record.view'];   // pass 3: parts of a screen asked only by those who may (an Accountant on Purchase orders, the owner on Supplier bills); New voucher and New expense bill are in the Finance app
 function dtMeRights_(user) { var out = {}; ME_RIGHTS_.forEach(function (r) { if (user.can(r)) out[r] = 1; }); return out; }
 /** Drop 7.2: unread critical stock notices (they blink). */
 function dtCritUnread_(user) { return dtMyNotices_(user).filter(function (n) { return !n.read_at && n.template === 'stock_critical'; }).length; }

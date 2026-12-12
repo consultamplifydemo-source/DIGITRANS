@@ -5,9 +5,12 @@
 //    row has; parties and items show an archived one only with Include archived.
 // 3. refresh (drop5): a browser refresh reopens the purchase order, the request, the supplier bill and the party it was on, and a
 //    tile screen that draws only once the server answers (Give from store, the gate, Company …) instead of Home.
+// 5. rights (drop52): a tile a person has opens without a red message: the Accountant's Purchase orders and RFQs, the owner's and the
+//    store manager's Supplier bills, the GM's gate, lab samples and Checks (no list of done checks without the right to see them).
+// 6. rfqacc (drop51): the Accountant opens an RFQ (and the request behind it), as RFQ viewers may.
 // 4. toast (drop51): messages sit above a pop-up and never on its buttons or boxes, nor on a screen's, on a phone and on a desktop.
 const path = require('path');
-const PARTS = { gate: 'drop53.js', find: 'drop5.js', findb: 'drop92.js', refresh: 'drop5.js', toast: 'drop51.js' };
+const PARTS = { gate: 'drop53.js', find: 'drop5.js', findb: 'drop92.js', refresh: 'drop5.js', toast: 'drop51.js', rights: 'drop52.js', rfqacc: 'drop51.js' };
 const part = process.argv[2];
 if (!part) {
   const { spawnSync } = require('child_process'); let bad = 0;
@@ -110,6 +113,28 @@ process.on('beforeExit', async () => {
     }
   }
 
+  if (part === 'rights') {
+    const tokOf = l => { pin(l); return api('auth.signIn', { login: l, secret: '222333' }).data.token; };
+    const gm = tokOf('george@demo.in');
+    check('rights: the GM opens the gate list (releases held arrivals)', api('gate.expected', {}, gm).ok);
+    check('rights: the GM opens lab samples (forces or skips them)', api('lab.list', {}, gm).ok);
+    for (const [login, page, what] of [['biju@demo.in', 'buy', 'Accountant: Purchase orders'], ['biju@demo.in', 'rfqs', 'Accountant: RFQs'], ['thomas@demo.in', 'pbills', 'owner: Supplier bills'],
+      ['mohan@demo.in', 'pbills', 'store manager: Supplier bills'], ['george@demo.in', 'gate', 'GM: gate'], ['george@demo.in', 'lab', 'GM: lab samples'], ['george@demo.in', 'checks', 'GM: Checks']]) {
+      await as(login); await k.p.evaluate(pg => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); go(pg, true); }, page); await k.wait(1500);
+      const st = await k.p.evaluate(() => ({ page: S.page, red: [...document.querySelectorAll('#toasts .toast.bad')].map(t => t.innerText), text: document.querySelector('#app').innerText.length }));
+      check('rights: ' + what + ' opens without a red message', st.page && !st.red.length && st.text > 20, st);
+    }
+    const done = await k.p.evaluate(() => document.querySelector('main').innerText.indexOf(T('field.done', 'Done')) >= 0);
+    check('rights: Checks shows no list of done checks to someone who may not see them', !done);
+  }
+  if (part === 'rfqacc') {
+    const x = Store.find('purchase.rfq', r => r.purchase_request_id && !r.deleted_at)[0];
+    pin('biju@demo.in'); const t = api('auth.signIn', { login: 'biju@demo.in', secret: '222333' }).data.token;
+    const r = api('rfq.get', { id: x.id }, t);
+    check('rfqacc: the Accountant opens an RFQ with its request', r.ok && r.data.request && r.data.request.id === x.purchase_request_id, r.errors);
+    const q = api('requests.get', { id: x.purchase_request_id }, t);
+    check('rfqacc: the request alone is still not open to the Accountant', !q.ok);
+  }
   if (part === 'toast') {
     for (const vp of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
       await k.p.setViewportSize(vp);

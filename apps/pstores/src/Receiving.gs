@@ -10,14 +10,14 @@ var RECEIVING_ACTIONS = {
   'checklists.save': { fn: function (p, u) { return apiChecklistSave_(p, u); }, p: 'mdm.item_checklist.create' },
   'sampling.categories': { fn: function (p, u) { return apiSamplingCategories_(p, u); }, p: 'cfg.settings.edit' },
   'sampling.categorySave': { fn: function (p, u) { return apiSamplingCategorySave_(p, u); }, p: 'cfg.settings.edit' },
-  'gate.expected': { fn: function (p, u) { return apiGateExpected_(p, u); }, p: 'purchase.gate_entry.view' },
+  'gate.expected': { fn: function (p, u) { return apiGateExpected_(p, u); }, any: ['purchase.gate_entry.view', 'purchase.gate_entry.create', 'purchase.gate_entry.release'] },   // pass 3: as the tile (the GM releases held arrivals)
   'gate.log': { fn: function (p, u) { return apiGateLog_(p, u); }, p: 'purchase.gate_entry.create' },
   'gate.decide': { fn: function (p, u) { return apiGateDecide_(p, u); }, p: 'purchase.gate_entry.release' },
   'inspect.deviation': { fn: function (p, u) { return apiDeviationDecide_(p, u); }, p: 'purchase.goods_receipt.deviation' },
   'returns.list': { fn: function (p, u) { return apiReturns_(p, u); }, p: 'purchase.return_note.view' },
   'returns.get': { fn: function (p, u) { return apiReturnGet_(p, u); }, p: 'purchase.return_note.view' },
   'returns.collected': { fn: function (p, u) { return apiReturnCollected_(p, u); }, p: 'purchase.return_note.edit' },
-  'lab.list': { fn: function (p, u) { return apiLabList_(p, u); }, any: ['purchase.lab_sample.view', 'purchase.lab_sample.report'] },
+  'lab.list': { fn: function (p, u) { return apiLabList_(p, u); }, any: ['purchase.lab_sample.view', 'purchase.lab_sample.report', 'purchase.lab_sample.edit', 'purchase.lab_sample.override'] },   // pass 3: as the tile (the GM forces or skips samples)
   'lab.collect': { fn: function (p, u) { return apiLabCollect_(p, u); }, p: 'purchase.lab_sample.edit' },
   'lab.note': { fn: function (p, u) { return apiLabNote_(p, u); }, any: ['purchase.lab_sample.edit', 'purchase.lab_sample.report'] },
   'lab.receive': { fn: function (p, u) { return apiLabReceive_(p, u); }, p: 'purchase.lab_sample.report' },
