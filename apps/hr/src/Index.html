@@ -383,7 +383,7 @@ function sentence(code) {
   var w = String(code == null ? '' : code).split('_').map(function (x, i) { return ACRONYMS[x] || (i ? x : x.charAt(0).toUpperCase() + x.slice(1)); });
   return w.join(' ');
 }
-function opt(code) { return T('opt.' + code, sentence(code)); }
+function opt(code) { return /^app\./.test(code) ? T(code, sentence(String(code).slice(4))) : T('opt.' + code, sentence(code)); }   // Task 7: a value app.<x> is the app's own caption
 function recSrc(c) { return c === 'direct' ? T('rec.src_direct', 'Applied directly') : opt(c); }
 function opts(list) { return list.map(function (c) { return [c, opt(c)]; }); }
 function I(a) { return (S.ui.icons && S.ui.icons[a]) || { icon: 'help', caption: a }; }
@@ -1128,9 +1128,10 @@ function xlsxCell(c, v) {
   if (c.kind === 'date' || c.kind === 'datetime') { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(isoDay(v)); return m ? { t: 'n', v: Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 + 25569, z: 'dd-mm-yyyy' } : String(v); }
   return String(v);
 }
-function xlsxDownload(name, cols, rows) {
+function xlsxDownload(name, cols, rows, foot) {
   withXlsx(function () {
     var aoa = [cols.map(function (c) { return c.label; })].concat(rows.map(function (r) { return cols.map(function (c, i) { return xlsxCell(c, r[i]); }); }));
+    (foot || []).forEach(function (f) { aoa.push(f.map(function (v) { return typeof v === 'number' ? v : String(v == null ? '' : v); })); });   // Task 7: totals rows, figures as numbers
     var ws = XLSX.utils.aoa_to_sheet(aoa), wb = XLSX.utils.book_new();
     ws['!cols'] = cols.map(function (c) { return { wch: Math.max(10, Math.min(40, String(c.label).length + 2)) }; });
     XLSX.utils.book_append_sheet(wb, ws, String(name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 30) || 'Sheet1');
@@ -1149,9 +1150,9 @@ function exportMenuGet(key, get, pdf, csv) {
 }
 /** A cell as the CSV file shows it: choices in words, times as the screen shows them. */
 function csvVal(c, v) { if (v == null || v === '') return ''; if (c.kind === 'status' || c.kind === 'choice') return opt(v); if (c.kind === 'datetime') return new Date(v).toLocaleString('en-IN'); if (c.kind === 'date') return isoDay(v); return v; }
-function csvExport(d) { csvDownload(d.name, d.cols.map(function (c) { return c.label; }), d.rows.map(function (r) { return r.map(function (v, i) { return csvVal(d.cols[i], v); }); })); }
+function csvExport(d) { csvDownload(d.name, d.cols.map(function (c) { return c.label; }), d.rows.map(function (r) { return r.map(function (v, i) { return csvVal(d.cols[i], v); }); }).concat(d.foot || [])); }
 function exportToggle(key) { var m = $('#exm_' + key); if (m) m.hidden = !m.hidden; }
-function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else e.get(function (d) { if (how === 'csv') csvExport(d); else xlsxDownload(d.name, d.cols, d.rows); }); }
+function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else e.get(function (d) { if (how === 'csv') csvExport(d); else xlsxDownload(d.name, d.cols, d.rows, d.foot); }); }
 function searchBar(id, onInput, newAction) {
   return '<div class="row"><label class="f grow" style="flex-direction:row;align-items:center;gap:8px">' + ms('search', 'color:#4D5450') +
     '<input id="' + id + '" style="flex:1" placeholder="' + esc(I('find').caption) + '" oninput="' + onInput + '"></label>' +
@@ -1436,15 +1437,22 @@ function chk(id, label, on, ro) { return '<label class="check" style="display:fl
 PAGES.registers = function () {
   call('registers.list', {}, function (d) {
     S.regs = d;
-    $('#app').innerHTML = bar(T('page.registers', 'Registers'), 'summarize', true) + '<main><div class="card list">' + d.registers.map(function (r) {
-      return rowBtn('openRegister(\'' + r.id + '\')', 'summarize', '#ECEDE8', '#3A3F3C', '<b>' + esc(r.no) + ' ' + esc(r.title) + '</b><br><span class="muted">' + esc(r.about) + '</span>', '');
-    }).join('') + '</div></main>';
+    // HR app (Task 7): Reports, in groups (People, Time, Checks)
+    var groups = [['people', 'app.reports_people', 'People', 'groups'], ['time', 'app.reports_time', 'Time', 'schedule'], ['checks', 'app.reports_checks', 'Checks', 'checklist']];
+    $('#app').innerHTML = bar(T('app.reports', 'Reports'), 'summarize', true) + '<main>' + groups.map(function (g) {
+      var rs = d.registers.filter(function (r) { return r.group === g[0]; }); if (!rs.length) return '';
+      return '<b class="row">' + ms(g[3]) + esc(T(g[1], g[2])) + '</b><div class="card list">' + rs.map(function (r) {
+        return rowBtn('openRegister(\'' + r.id + '\')', 'summarize', '#ECEDE8', '#3A3F3C', '<b>' + esc(regName(r)) + '</b><br><span class="muted">' + esc(r.about) + '</span>', '');
+      }).join('') + '</div>';
+    }).join('') + '</main>';
   });
 };
+/** Task 7: a register's name with its number (the attendance register has none). */
+function regName(r) { return (r.no ? r.no + ' ' : '') + r.title; }
 function openRegister(id, item) { if (!S.regs) { call('registers.list', {}, function (d) { S.regs = d; openRegister(id, item); }); return; } var def = (S.regs && S.regs.registers || []).filter(function (r) { return r.id === id; })[0]; S.regF = def && def.filters ? { item: item || '' } : (S.regF && !S.regF.item ? S.regF : {}); S.regId = id; runRegister(); }
 function runRegister() {
   var f = S.regF;
-  S.regP = { id: S.regId, from: f.from, to: f.to, dept: f.dept, status: f.status, days: f.days };
+  S.regP = { id: S.regId, from: f.from, to: f.to, dept: f.dept, status: f.status, days: f.days, desig: f.desig, branch: f.branch, month: f.month, year: f.year, ltype: f.ltype };
   call('registers.run', S.regP, function (r) { S.reg = r; if (S.page !== 'register') go('register'); else PAGES.register(); });
 }
 /** The filters a register shows: the purchase ones (from, to, party, department), or those it lists (Drop 9.6 stock reports). */
@@ -1455,11 +1463,20 @@ function regFilters(r, d, f) {
   if (has('from')) parts.push('<label>' + esc(T('settings.from', 'From')) + '<input id="rf_from" type="date" value="' + isoDay(r.from) + '"></label>');
   if (has('to')) parts.push('<label>' + esc(has('from') ? T('field.to', 'To') : T('field.as_on', 'As on')) + '<input id="rf_to" type="date" value="' + isoDay(r.to) + '"></label>');
   if (has('days')) parts.push('<label>' + esc(T('field.days', 'Days')) + '<input id="rf_days" inputmode="numeric" value="' + esc(f.days || '') + '"></label>');
+  // Task 7: the people and time reports
+  var ch = (d.registers.filter(function (x) { return x.id === S.regId; })[0] || {}).choices || {};
+  if (has('month')) parts.push('<label>' + esc(T('field.month', 'Month')) + '<input id="rf_month" type="month" value="' + esc(r.month || f.month || '') + '"></label>');
+  if (has('year')) parts.push(pick('rf_year', T('app.leave_year', 'Leave year'), d.years || [], String(r.year || f.year || d.thisYear || '')).replace('<option value="">' + esc(T('opt.all', 'All')) + '</option>', ''));
+  if (has('dept')) parts.push(pick('rf_d', T('field.department', 'Department'), (d.departments || []).map(function (x) { return { id: x.code, name: x.name }; }), f.dept));
+  if (has('desig')) parts.push(pick('rf_desig', T('field.designation', 'Designation'), d.designations || [], f.desig));
+  if (has('branch')) parts.push(pick('rf_branch', T('field.branch', 'Branch'), d.branches || [], f.branch));
+  if (has('ltype')) parts.push(pick('rf_ltype', T('app.leave_type', 'Kind of leave'), d.leaveTypes || [], f.ltype));
+  if (has('status')) parts.push(pick('rf_st', T('field.status', 'Status'), (ch.status || []).map(function (k) { return { id: k, name: opt(k) }; }), f.status));
   return '<div class="prices" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + parts.join('') + '</div>';
 }
 function regApply() {
   var g = function (id) { return $('#' + id) ? v(id) : ''; };
-  S.regF = { from: g('rf_from'), to: g('rf_to'), dept: g('rf_d'), days: g('rf_days') };
+  S.regF = { from: g('rf_from'), to: g('rf_to'), dept: g('rf_d'), days: g('rf_days'), desig: g('rf_desig'), branch: g('rf_branch'), month: g('rf_month'), year: g('rf_year'), ltype: g('rf_ltype'), status: g('rf_st') };
   runRegister();
 }
 function regCell(c, x) {
@@ -1472,15 +1489,27 @@ function regCell(c, x) {
   if (c.kind === 'status') return '<td>' + esc(opt(v)) + '</td>';
   return '<td>' + esc(v) + '</td>';
 }
+/** Task 7: a total in a register's totals rows: money as money, other figures as they come. */
+function regTot(c, v) { return c.kind === 'money' ? money(v || 0) : esc(String(v)); }
+function regGroupName(g) { return g.label || opt(g.key); }
 PAGES.register = function () {
-  var r = S.reg, d = S.regs, f = S.regF;
-  $('#app').innerHTML = bar(r.no + ' ' + r.title, 'summarize', true) + '<main><div class="card noprint">' + regFilters(r, d, f) +
+  var r = S.reg, d = S.regs, f = S.regF, name = regName(r);
+  $('#app').innerHTML = bar(name, 'summarize', true) + '<main><div class="card noprint">' + regFilters(r, d, f) +
     '<div class="row"><button class="btn grow" onclick="regApply()">' + ms('filter_alt') + esc(I('find').caption) + '</button>' +
-    '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button>' + exportMenu('reg', r.no + ' ' + r.title, r.columns, r.rows.map(function (x) { return r.columns.map(function (c) { return x[c.k]; }); })) + '</div></div>' +
-    '<div class="card"><span class="muted">' + esc(r.about) + ' · ' + fdate(r.from) + ' – ' + fdate(r.to) + ' · ' + r.count + (r.note ? ' · ' + esc(r.note) : '') + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr>' + r.columns.map(function (c) { return '<th' + (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? ' class="n"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    '<button class="btn ghost" onclick="window.print()" aria-label="' + esc(I('print').caption) + '">' + ms('print') + '</button>' + exportMenuGet('reg', function (cb) { cb({ name: name, cols: r.columns, rows: r.rows.map(function (x) { return r.columns.map(function (c) { return x[c.k]; }); }), foot: regFoot(r) }); }, regPdf, true) + '</div></div>' +
+    '<div class="card"><span class="muted">' + esc(r.about) + ' · ' + (isoDay(r.from) === isoDay(r.to) ? fdate(r.to) : fdate(r.from) + ' – ' + fdate(r.to)) + ' · ' + r.count + (r.note ? ' · ' + esc(r.note) : '') + '</span><div style="overflow-x:auto"><table class="rg"><thead><tr>' + r.columns.map(function (c) { return '<th' + (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct' ? ' class="n"' : '') + '>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     (r.rows.length ? r.rows.map(function (x) { return '<tr>' + r.columns.map(function (c) { return regCell(c, x); }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + r.columns.length + '" class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</td></tr>') +
-    (r.columns.some(function (c) { return c.total != null; }) ? '<tr class="tot">' + r.columns.map(function (c, k) { return c.total != null ? '<td class="n"><b>' + money(c.total) + '</b></td>' : '<td>' + (k === 0 ? '<b>' + esc(T('field.total_short', 'Total')) + '</b>' : '') + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table></div></div></main>';
+    (r.subtotals || []).map(function (g) { return '<tr class="tot">' + r.columns.map(function (c, k) { var t = g.totals[c.k]; return t != null ? '<td class="n">' + regTot(c, t) + '</td>' : '<td>' + (k === 0 ? esc(T('field.total_short', 'Total') + ' ' + regGroupName(g)) : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
+    (r.columns.some(function (c) { return c.total != null; }) ? '<tr class="tot">' + r.columns.map(function (c, k) { return c.total != null ? '<td class="n"><b>' + regTot(c, c.total) + '</b></td>' : '<td>' + (k === 0 ? '<b>' + esc(T('field.total_short', 'Total')) + '</b>' : '') + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table></div></div></main>';
 };
+function regPdf() { call('registers.pdf', S.regP, function (x) { pFile(x.name, x.dataUrl); }); }
+/** Task 7: the totals rows of a register for Excel and CSV: the totals per group, then the columns added up, as on the screen; null when it has none. */
+function regFoot(r) {
+  var grand = r.columns.some(function (c) { return c.total != null; }), subs = r.subtotals || [];
+  if (!grand && !subs.length) return null;
+  return subs.map(function (g) { return r.columns.map(function (c, k) { var t = g.totals[c.k]; return t != null ? t : k === 0 ? T('field.total_short', 'Total') + ' ' + regGroupName(g) : ''; }); })
+    .concat(grand ? [r.columns.map(function (c, k) { return c.total != null ? c.total : k === 0 ? T('field.total_short', 'Total') : ''; })] : []);
+}
 
 /* ================= Drop 5.3 ================= */
 function hasTile(a) { return !!(S.me && S.me.tiles.some(function (t) { return t.a === a; })); }

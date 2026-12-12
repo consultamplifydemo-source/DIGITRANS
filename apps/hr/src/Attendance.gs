@@ -511,14 +511,14 @@ function apiAttRegister_(p, user) {
   var today = dtIstYmd_(dtAttNow_()), ids = {}; scope.forEach(function (e) { ids[e.id] = true; });
   var recs = {}; Store.find('hr.attendance', function (r) { return dtAttActive_(r) && ids[r.employee_id] && dtYmd_(r.attendance_date).slice(0, 7) === month; }).forEach(function (r) { recs[r.employee_id + dtYmd_(r.attendance_date)] = r; });
   var rows = scope.filter(function (e) { return (e.attendance_mode || 'fixed_site') !== 'not_tracked'; }).map(function (e) {
-    var t = { present: 0, absent: 0, late: 0, half: 0, worked: 0, ot: 0, off: 0, leave: 0 }, days = [];
+    var t = { present: 0, absent: 0, late: 0, half: 0, worked: 0, ot: 0, off: 0, leave: 0, wo: 0, hol: 0 }, days = [];   // HR app (Task 7): weekly off and holiday apart too, for report 16.04
     for (var i = 1; i <= dim; i++) {
       var ymd = month + '-' + (i < 10 ? '0' : '') + i, r = recs[e.id + ymd], c = '';
       if (r) {
         c = ATT_LETTER_[r.status] || '?'; if (r.status === 'present' && dtNum_(r.late_minutes) > 0) c = 'P*'; if (dtNum_(r.leave_days) === 0.5) c += '/L'; if (dtBool_(r.missed_out)) c += '!';
         if (r.status === 'leave') t.leave += dtNum_(r.leave_days) || 1; else if (dtNum_(r.leave_days) === 0.5) t.leave += 0.5;
         if (['present', 'on_duty', 'wfh'].indexOf(r.status) >= 0) t.present++; if (r.status === 'half_day') { t.present += 0.5; t.half++; }
-        if (r.status === 'absent') t.absent++; if (['holiday', 'weekly_off'].indexOf(r.status) >= 0) t.off++;
+        if (r.status === 'absent') t.absent++; if (['holiday', 'weekly_off'].indexOf(r.status) >= 0) t.off++; if (r.status === 'weekly_off') t.wo++; if (r.status === 'holiday') t.hol++;
         if (dtNum_(r.late_minutes) > 0) t.late++; t.worked += dtNum_(r.worked_minutes); t.ot += dtNum_(r.overtime_minutes);
       } else if (ymd < today && e.join_date && dtYmd_(e.join_date) <= ymd) { var pl = dtAttPlan_(e, ymd); c = pl.kind === 'work' ? '–' : ATT_LETTER_[pl.kind]; }
       days.push(c);

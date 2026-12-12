@@ -5,5 +5,13 @@
  {"key": "app.outside_interviewer", "en": "Outside interviewer", "hi": "बाहरी साक्षात्कारकर्ता", "ml": "പുറത്തുനിന്നുള്ള അഭിമുഖകർത്താവ്"},
  {"key": "app.requisition", "en": "Requisition", "hi": "माँग पत्र", "ml": "ആവശ്യപത്രം"},
  {"key": "app.scorecards", "en": "Scorecards", "hi": "मूल्यांकन पत्र", "ml": "സ്കോർകാർഡുകൾ"},
- {"key": "app.messages", "en": "Messages", "hi": "संदेश", "ml": "സന്ദേശങ്ങൾ"}
+ {"key": "app.messages", "en": "Messages", "hi": "संदेश", "ml": "സന്ദേശങ്ങൾ"},
+ {"key": "app.reports", "en": "Reports", "hi": "रिपोर्ट", "ml": "റിപ്പോർട്ടുകൾ"},
+ {"key": "app.reports_people", "en": "People", "hi": "लोग", "ml": "ജീവനക്കാർ"},
+ {"key": "app.reports_time", "en": "Time", "hi": "समय", "ml": "സമയം"},
+ {"key": "app.reports_checks", "en": "Checks", "hi": "जाँच", "ml": "പരിശോധനകൾ"},
+ {"key": "app.joiners", "en": "Joiners", "hi": "नए जुड़े", "ml": "പുതുതായി ചേർന്നവർ"},
+ {"key": "app.leavers", "en": "Leavers", "hi": "छोड़कर गए", "ml": "വിട്ടുപോയവർ"},
+ {"key": "app.leave_year", "en": "Leave year", "hi": "छुट्टी वर्ष", "ml": "അവധി വർഷം"},
+ {"key": "app.leave_type", "en": "Kind of leave", "hi": "छुट्टी का प्रकार", "ml": "അവധിയുടെ തരം"}
 ]

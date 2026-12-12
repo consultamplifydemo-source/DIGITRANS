@@ -98,9 +98,11 @@ function dtRecIsLineManager_(user, pos) { var me = dtEmpOf_(user); return !!me &
 function dtRecJoined_(reqId) { return Store.find('hr.candidate', function (c) { return c.requisition_id === reqId && c.status === 'joined'; }).length; }
 function dtRecOpenPlaces_(req) { return Math.max(0, dtNum_(req.headcount) - dtRecJoined_(req.id)); }
 /** Vacancies of a position: its headcount less holders, less places still open on other live requisitions. */
-function dtPosVacancies_(pos, exceptReqId) {
-  var open = 0; Store.find('hr.requisition', function (r) { return r.position_id === pos.id && (r.status === 'pending' || r.status === 'approved') && r.id !== exceptReqId; }).forEach(function (r) { open += dtRecOpenPlaces_(r); });
-  return Math.max(0, dtNum_(pos.headcount) - dtPosHolders_(pos.id).length - open);
+function dtPosVacancies_(pos, exceptReqId, idx) {
+  // HR app (Task 7): idx {holders: {positionId: [employees]}, reqs: {positionId: [live requisitions]}, joined: {requisitionId: n}} read once by report 16.03
+  var reqs = idx ? (idx.reqs[pos.id] || []) : Store.find('hr.requisition', function (r) { return r.position_id === pos.id && (r.status === 'pending' || r.status === 'approved'); });
+  var open = 0; reqs.filter(function (r) { return r.id !== exceptReqId; }).forEach(function (r) { open += idx ? Math.max(0, dtNum_(r.headcount) - (idx.joined[r.id] || 0)) : dtRecOpenPlaces_(r); });
+  return Math.max(0, dtNum_(pos.headcount) - (idx ? (idx.holders[pos.id] || []).length : dtPosHolders_(pos.id).length) - open);
 }
 function dtRecCriteria_(user, req) { return String((req && req.criteria) || dtSetting_(user, 'rec.criteria', 'Relevant experience|Role knowledge|Communication|Attitude and fit|Reliability')).split('|').map(function (s) { return s.trim(); }).filter(Boolean); }
 function dtRecLog_(tx, user, cand, to, outcome, extra) {

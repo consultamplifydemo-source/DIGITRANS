@@ -661,16 +661,18 @@ var HELP_TOPICS = [
     rel: ['my_profile', 'employees'] },
 
   /* ---------------- reports ---------------- */
-  { id: 'registers', g: 'reports', tiles: ['registers'], icon: 'summarize', pages: ['registers', 'register'], t: 'Registers',
-    kw: 'register report print excel audit trail',
-    sum: 'Ready-made lists for checking and audit: the audit trail of every change.',
+  { id: 'registers', g: 'reports', tiles: ['registers'], icon: 'summarize', pages: ['registers', 'register'], t: 'Reports',
+    kw: 'register registers report reports print csv excel pdf employee list staff list joiners leavers attrition headcount vacancies attendance summary attendance register muster leave balance leave taken audit trail',
+    sum: 'Ready-made reports on people, time and checks: the employee list, joiners and leavers, headcount, attendance, leave and the audit trail.',
     steps: [
-      ['Pick a register', 'Tap Registers and choose one.'],
-      ['Filter', 'Set From and To dates, then Find.'],
-      ['Print or download', 'Print it, or tap Download and choose Excel.']
+      ['Pick a report', 'Tap Reports and choose one under its group: People, Time or Checks. You see only the reports your work allows.'],
+      ['Filter', 'Set the dates, the month or the leave year and, where offered, the department, designation, branch, status or kind of leave, then Find.'],
+      ['Print or download', 'Print it, or tap Download and choose Excel, PDF or CSV.']
     ],
     ifs: [
-
+      ['Excel, PDF or CSV', 'Download opens a small menu. Excel saves the rows shown as a spreadsheet: figures are numbers, dates are dates and choices are in words, and the totals come as the last rows. PDF makes the report from the server with the same filters and totals, so it takes a moment (up to 2,000 rows; Excel has them all). CSV is a plain text file of the same rows and totals, for other programs. All three follow the filters you last chose with Find.', []],
+      ['People: 16.01 to 16.03', '16.01 Employee list shows everyone on the books as on a date with department, designation, position, branch, work site, joining date, line manager, probation end and status, counted by status; pick Current or Exited to narrow it. 16.02 Joiners and leavers lists people who joined in the period by their joining date and people who left by their last day with how they left, with the numbers joined and left and the net. 16.03 Headcount shows per designation the people on the books as on the date, the places in its open positions and the places still vacant today, added up per department. No report shows PAN, Aadhaar, bank details, date of birth or pay.', []],
+      ['Time: 16.04, the attendance register and 16.05', '16.04 Attendance summary adds up each person\'s month exactly as Team attendance\'s register does: present (a half day counts a half), half days, late, leave, absent, weekly off, holidays, hours worked and overtime. The attendance register is that register itself, day by day with each day\'s letter; a line manager sees it for the people under them. 16.05 Leave taken and balances shows per person and kind of leave in a leave year what was carried in, credited, taken, lapsed or encashed and held by waiting requests, and the balance left, the same balance the Leave screen shows.', []]
     ] },
 
   /* ---------------- admin ---------------- */

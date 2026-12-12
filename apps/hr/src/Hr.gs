@@ -79,21 +79,21 @@ function apiEmpComing_(p, user) {
 function dtActiveEmp_(e) { return e && !e.deleted_at && e.status !== 'exited'; }
 function dtPosTitle_(pos) { if (!pos) return ''; var d = Store.get('mdm.designation', pos.designation_id) || {}; return pos.title || d.title || ''; }
 /** Who sits in a position now: its holders, else its acting holder, else the holders of the position that covers it. */
-function dtHolders_(posId, seen) {
+function dtHolders_(posId, seen, idx) {   // HR app (Task 7): idx {byPos: {positionId: [active employees]}} read once by a report
   var pos = Store.get('mdm.position', posId); if (!pos) return [];
-  var h = Store.find('mdm.employee', function (e) { return e.position_id === posId && dtActiveEmp_(e); });
+  var h = idx ? (idx.byPos[posId] || []).slice() : Store.find('mdm.employee', function (e) { return e.position_id === posId && dtActiveEmp_(e); });
   if (!h.length && pos.acting_holder_employee_id && (!pos.acting_until || dtDay_(pos.acting_until) >= dtDay_())) { var a = Store.get('mdm.employee', pos.acting_holder_employee_id); if (dtActiveEmp_(a)) h = [a]; }
   seen = seen || {};
-  if (!h.length && pos.held_by_position_id && !seen[pos.held_by_position_id]) { seen[posId] = true; h = dtHolders_(pos.held_by_position_id, seen); }
+  if (!h.length && pos.held_by_position_id && !seen[pos.held_by_position_id]) { seen[posId] = true; h = dtHolders_(pos.held_by_position_id, seen, idx); }
   return h;
 }
 /** The line manager: the holders of the nearest position up the chart that has someone in it (several = the person picks, in Drop 8.2). */
-function dtLineManagers_(emp) {
+function dtLineManagers_(emp, idx) {
   var pos = Store.get('mdm.position', emp.position_id), seen = {};
   while (pos && pos.reports_to_position_id && !seen[pos.id]) {
     seen[pos.id] = true;
     var up = Store.get('mdm.position', pos.reports_to_position_id); if (!up) break;
-    var h = dtHolders_(up.id).filter(function (x) { return x.id !== emp.id; });
+    var h = dtHolders_(up.id, null, idx).filter(function (x) { return x.id !== emp.id; });
     if (h.length) return h;
     pos = up;
   }

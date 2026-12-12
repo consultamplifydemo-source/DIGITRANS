@@ -45,6 +45,8 @@ var LEAVE_ACTIONS = {
   'leave.doc': { fn: function (p, u) { return apiLeaveDoc_(p, u); }, self: true }
 };
 var LEAVE_BALANCED_ = ['yearly', 'earned_by_work', 'granted'];
+/** HR app (Task 7): how report 16.05 adds the ledger up: brought in (carried), given (credited), lapsed, encashed, given up or moved out (gone); taken is the balance's own. */
+var LEAVE_PART_ = { opening: 'carried', carry_forward: 'carried', transfer_in: 'carried', credit: 'credited', accrual: 'credited', earned: 'credited', grant: 'credited', adjust: 'credited', lapse: 'gone', encash: 'gone', forfeit: 'gone', transfer_out: 'gone' };
 
 /* ---------------------------------------------------------------- years and types */
 function dtLeaveStartMonth_(user) { var m = Number(dtSetting_(user || { companyId: '' }, 'leave.year_start_month', '1')); return m >= 1 && m <= 12 ? m : 1; }
@@ -59,16 +61,20 @@ function dtLeaveUserCtx_(user) { return user && user.companyId ? user : { compan
 
 /* ---------------------------------------------------------------- balances */
 /** {balance, waiting, available, taken} for one person, one type, one leave year (a comp-off: across all years). */
-function dtLeaveBalance_(emp, t, year, exceptReq) {
-  var allYears = t.balance_kind === 'granted', bal = 0, taken = 0, waiting = 0;
-  Store.find('hr.leave_ledger', function (l) { return l.employee_id === emp.id && l.leave_type_id === t.id && !l.deleted_at && (allYears || dtNum_(l.leave_year) === year); }).forEach(function (l) {
+function dtLeaveBalance_(emp, t, year, exceptReq, pre) {
+  // HR app (Task 7): pre {led: {employeeId|typeId: [ledger rows]}, req: {employeeId|typeId: [pending requests]}} read once by report 16.05; the ledger is
+  // also added up by kind (LEAVE_PART_) as the report shows it
+  var allYears = t.balance_kind === 'granted', bal = 0, taken = 0, waiting = 0, parts = { carried: 0, credited: 0, gone: 0 }, k = emp.id + '|' + t.id;
+  (pre ? pre.led[k] || [] : Store.find('hr.leave_ledger', function (l) { return l.employee_id === emp.id && l.leave_type_id === t.id; })).filter(function (l) { return !l.deleted_at && (allYears || dtNum_(l.leave_year) === year); }).forEach(function (l) {
     var d = dtNum_(l.days); bal += d;
     if (l.kind === 'taken') taken -= d; if (l.kind === 'cancelled' && dtNum_(l.leave_year) === year) taken -= d;
+    if (LEAVE_PART_[l.kind]) parts[LEAVE_PART_[l.kind]] += d;
   });
-  Store.find('hr.leave_request', function (r) { return r.employee_id === emp.id && r.leave_type_id === t.id && r.status === 'pending' && r.id !== exceptReq && (allYears || dtNum_(r.leave_year) === year); })
+  (pre ? pre.req[k] || [] : Store.find('hr.leave_request', function (r) { return r.employee_id === emp.id && r.leave_type_id === t.id && r.status === 'pending'; })).filter(function (r) { return r.id !== exceptReq && (allYears || dtNum_(r.leave_year) === year); })
     .forEach(function (r) { waiting += dtNum_(r.days_charged); });
   var r2 = function (n) { return Math.round(n * 100) / 100; };
-  return { balance: r2(bal), waiting: r2(waiting), available: r2(bal - waiting), taken: r2(taken), kept: LEAVE_BALANCED_.indexOf(t.balance_kind) >= 0 };
+  return { balance: r2(bal), waiting: r2(waiting), available: r2(bal - waiting), taken: r2(taken), kept: LEAVE_BALANCED_.indexOf(t.balance_kind) >= 0,
+    carried: r2(parts.carried), credited: r2(parts.credited), gone: r2(-parts.gone) };
 }
 function dtLeaveBalances_(emp, year) {
   return dtLeaveTypes_().filter(function (t) { return dtLeaveTypeFor_(emp, t); }).map(function (t) {

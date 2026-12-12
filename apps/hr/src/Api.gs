@@ -87,7 +87,7 @@ function include(name) { return HtmlService.createHtmlOutputFromFile(name).getCo
 /** Tiles on the home screen: action key, permission needed, group (department) on the grouped home screen, page. */
 var TILE_GROUPS = ['sales', 'purchase', 'stores', 'accounts', 'quality', 'masters', 'hr', 'reports', 'mywork', 'admin'];
 var TILES = [
-  // the registers this app lists (REGISTERS_, REG_RIGHTS_ in Registers.gs); the tile shows when one of them may be opened
+  // the registers this app lists (REGISTERS_ in Registers.gs), shown as Reports (app.reports); the tile shows when one of them may be opened
   { a: 'registers', test: function (u) { return REGISTERS_.some(function (r) { return dtRegAllowed_(r, u); }); }, g: 'reports', page: 'registers' },
   { a: 'approve', p: 'wf.approval_request.approve', g: 'top', page: 'approvals' },
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
@@ -259,6 +259,8 @@ function uiBundle_(lang) {
   var text = {}, icons = {};
   Store.all('cfg.ui_text').forEach(function (r) { text[r.key] = r[lang] || r.en; });
   Store.all('cfg.ui_action').forEach(function (r) { icons[r.action] = { icon: r.icon, caption: r['caption_' + lang] || r.caption_en, module: r.module }; });
+  // HR app (Task 7, as the Finance app): the registers tile is Reports. Its action caption belongs to module C4 (purchase), which this app leaves out.
+  if (text['app.reports']) icons.registers = { icon: (icons.registers || {}).icon || 'summarize', caption: text['app.reports'], module: '' };
   return { lang: lang, text: text, icons: icons };
 }
 /**
