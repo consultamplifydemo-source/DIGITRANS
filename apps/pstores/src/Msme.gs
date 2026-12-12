@@ -38,10 +38,15 @@ function dtMsmeBills_(user, asOn) {
   });
   return Object.keys(ids).map(function (k) { var b = ids[k]; b.cuts.sort(function (x, y) { return dtDay_(x.date) - dtDay_(y.date); }); b.deadline = b.oi.msme_deadline ? dtDay_(b.oi.msme_deadline) : dtMsmeDeadline_(b.party.id, b.oi.document_date, b.oi.due_date); return b; });
 }
+/** Pass 8: the financial year of a day; a day outside the years kept (before the company's first) takes its April to March, so the report
+ * is empty rather than an error. */
+function dtMsmeYear_(user, d) {
+  try { return Ledger.year(user, d); } catch (e) { var y = d.getMonth() < 3 ? d.getFullYear() - 1 : d.getFullYear(); return { start_date: new Date(y, 3, 1), end_date: new Date(y + 1, 2, 31) }; }
+}
 /** msme.report {asOn}: interest per bill paid or owed late, and the year-end effect. */
 function apiMsmeReport_(p, user) {
   if (typeof dtSides_ === 'function' && !dtSides_(user).payable) throw new DtError('no_access', 'msg.no_access');
-  var asOn = p.asOn ? dtDay_(p.asOn) : dtDay_(), rate = dtMsmeRate_(user), fy = Ledger.year(user, asOn), fyStart = dtDay_(fy.start_date), fyEnd = dtDay_(fy.end_date);
+  var asOn = p.asOn ? dtDay_(p.asOn) : dtDay_(), rate = dtMsmeRate_(user), fy = dtMsmeYear_(user, asOn), fyStart = dtDay_(fy.start_date), fyEnd = dtDay_(fy.end_date);
   var rows = [], pastDue = 0, payBy = [];
   dtMsmeBills_(user, asOn).forEach(function (b) {
     var x = dtMsmeInterest_(b.oi.amount, b.deadline, b.cuts, asOn, rate);
