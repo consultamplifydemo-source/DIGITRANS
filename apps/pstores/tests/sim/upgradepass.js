@@ -83,11 +83,14 @@ function compare(before, after) {
   return { lost, moved, gone };
 }
 
-function runSetup() {
+/** setupAll until it finishes, as the owner runs it again after each stop at the time limit. slow: the first run takes 5 s a tick of
+ *  the clock, so it stops near Google's 6-minute limit part-way through the tabs, as it may on the live system. */
+function runSetup(slow) {
   const log = [];
   for (let n = 0; n < 6; n++) {
     state.fresh();
-    try { return log.concat(setupAll()); } catch (e) { if (!/Time limit near/.test(e.message)) throw e; log.push('(stopped: ' + e.message.slice(0, 60) + ')'); }
+    const now = Date.now; let k = 0; if (slow && n === 0) Date.now = () => now() + (k++) * 5000;
+    try { return log.concat(setupAll()); } catch (e) { if (!/Time limit near/.test(e.message)) throw e; log.push('(stopped: ' + e.message.slice(0, 60) + ')'); } finally { Date.now = now; }
   }
   throw new Error('setupAll did not finish in 6 runs');
 }
@@ -182,8 +185,10 @@ for (const set of SETS) {
   check(set + ': the system is at pstores-1.0 before', G.props.DD_VERSION === 'pstores-1.0', G.props.DD_VERSION);
   const before = snapshot(), rowsBefore = Store.all('fin.journal_line').length + Store.all('purchase.stock_ledger').length;
   let log;
-  try { log = runSetup(); } catch (e) { check(set + ': setupAll runs to the end', false, e.stack); continue; }
-  check(set + ': setupAll runs to the end and brings the dictionary to ' + DT.DD_VERSION, log.indexOf('Dictionary updated to ' + DT.DD_VERSION) >= 0 && G.props.DD_VERSION === DT.DD_VERSION, log);
+  const slow = set === 'drop52';
+  try { log = runSetup(slow); } catch (e) { check(set + ': setupAll runs to the end', false, e.stack); continue; }
+  if (slow) check(set + ': setupAll stopped near the time limit part-way, and the next run carried on to the end', log.some(l => /^\(stopped: Time limit near: run setupAll again/.test(l)) && G.props.SETUP_TABS === DT.DD_VERSION + '|all', log);
+  check(set + ': setupAll runs to the end and brings the dictionary to ' + DT.DD_VERSION, (slow || log.indexOf('Dictionary updated to ' + DT.DD_VERSION) >= 0) && G.props.DD_VERSION === DT.DD_VERSION, log);
   check(set + ': no tab is rebuilt or added (1.1 and 1.2 changed captions only)', !log.some(l => /^(Tab |Columns updated|Created file)/.test(l)), log);
   const after = snapshot(), cmp = compare(before, after);
   check(set + ': no row lost, no tab gone, no value moved in any data tab', cmp.lost.length === 0 && cmp.gone.length === 0 && cmp.moved.length === 0, cmp);
