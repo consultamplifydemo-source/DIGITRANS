@@ -209,7 +209,7 @@ function dtDuplicateRequests_(user, itemIds, selfId, items) {
     dtReqLines_(r.id).forEach(function (l) { if (itemIds.indexOf(l.item_id) >= 0 && dtToBuy_(l) > 0) out.push({ item: items[l.item_id].name, doc: r.pr_no, by: names[r.requested_by], qty: dtToBuy_(l) }); });
   });
   Store.find('purchase.purchase_order', function (o) { return ['draft', 'awaiting_approval', 'approved', 'part_received'].indexOf(o.status) >= 0; }).forEach(function (o) {
-    dtPoLines_(o.id).forEach(function (l) { var left = dtNum_(l.qty) - dtNum_(l.accepted_qty); if (itemIds.indexOf(l.item_id) >= 0 && left > 0) out.push({ item: items[l.item_id].name, doc: o.po_no, by: dtParty_(o.vendor_party_id).name, qty: left }); });
+    dtPoLines_(o.id).forEach(function (l) { var left = (dtNum_(l.qty) - dtNum_(l.accepted_qty)) * dtLineF_(l); if (itemIds.indexOf(l.item_id) >= 0 && left > 0) out.push({ item: items[l.item_id].name, doc: o.po_no, by: dtParty_(o.vendor_party_id).name, qty: left }); });
   });
   return out;
 }
@@ -389,7 +389,7 @@ function apiRequestReorder_(p, user) {
   var loc = dtMainStore_(user), items = Store.find('mdm.item', function (i) { return dtBool_(i.is_stocked) && i.status !== 'inactive' && dtNum_(i.reorder_level) > 0; });
   var onOrder = {};
   Store.find('purchase.purchase_order', function (o) { return ['draft', 'awaiting_approval', 'approved', 'part_received'].indexOf(o.status) >= 0; }).forEach(function (o) {
-    Store.find('purchase.po_line', function (l) { return l.purchase_order_id === o.id; }).forEach(function (l) { onOrder[l.item_id] = (onOrder[l.item_id] || 0) + Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)); });
+    Store.find('purchase.po_line', function (l) { return l.purchase_order_id === o.id; }).forEach(function (l) { onOrder[l.item_id] = (onOrder[l.item_id] || 0) + Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)) * dtLineF_(l); });
   });
   Store.find('purchase.purchase_request', function (r) { return ['draft', 'awaiting_approval', 'approved', 'acknowledged', 'deferred', 'part_done'].indexOf(r.status) >= 0; }).forEach(function (r) {
     dtReqLines_(r.id).forEach(function (l) { onOrder[l.item_id] = (onOrder[l.item_id] || 0) + dtToBuy_(l); });
@@ -913,7 +913,7 @@ function dtPoAskedAsDraft_(o, r) {
 }
 /** Drop 24: cancel inside a save: requests given back, open approvals withdrawn (but `keep`, the cancel request being decided), logged. */
 function dtPoCancelIn_(tx, o, lines, reason, version, keep) {
-  dtPoReleaseRequest_(tx, o, lines, function (l) { return dtNum_(l.qty); });
+  dtPoReleaseRequest_(tx, o, lines, function (l) { return dtNum_(l.qty) * dtLineF_(l); });   // the request counts in the stock unit
   Store.find('wf.approval_request', function (a) { return a.source_id === o.id && ['submitted', 'in_review'].indexOf(a.status) >= 0 && a.id !== keep; }).forEach(function (a) { tx.update('wf.approval_request', a.id, { status: 'withdrawn', closed_at: new Date() }); });
   tx.update('purchase.purchase_order', o.id, { status: 'cancelled' }, version);
   tx.log('purchase.purchase_order', o.id, 'cancel', reason);
@@ -961,7 +961,7 @@ function apiPoShortClose_(p, user) {
   var lines = dtPoLines_(o.id);
   if (lines.some(function (l) { return dtNum_(l.received_qty) - dtNum_(l.accepted_qty) - dtNum_(l.rejected_qty) > 1e-9; })) throw new DtError('invalid', 'Goods are still being inspected');
   Tx.run('po_short_close', user, function (tx) {
-    dtPoReleaseRequest_(tx, o, lines, function (l) { return Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)); });
+    dtPoReleaseRequest_(tx, o, lines, function (l) { return Math.max(0, dtNum_(l.qty) - dtNum_(l.accepted_qty)) * dtLineF_(l); });
     lines.forEach(function (l) { if (dtNum_(l.accepted_qty) < dtNum_(l.qty)) tx.update('purchase.po_line', l.id, { qty: dtNum_(l.accepted_qty) }); });
     var billed = lines.every(function (l) { return dtNum_(l.billed_qty) >= dtNum_(l.accepted_qty) - 1e-9; });
     tx.update('purchase.purchase_order', o.id, { status: billed ? 'closed' : 'received' }, p.version);
