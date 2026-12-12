@@ -222,6 +222,21 @@ check('16.07: November equals stat.home\'s dues for November (PF, ESI, PT, TDS)'
 check('16.07: PF paid on 10 Dec 2026; ESI not yet paid (blank)', nov.pfPaid === '2026-12-10' && nov.esiPaid === '', [nov.pfPaid, nov.esiPaid]);
 check('16.07: the cancelled run counts nowhere (November\'s slips are the posted run\'s)', dtStatSlips_('2026-11').every(s => s.run.id === novRun));
 check('16.07: without a From it starts with the financial year (April 2026)', dtYmd_(run('statutory', { to: '2026-11-30' }).from) === '2026-04-01');
+// fix round 1: a second November run that owes no PF (the statutory bonus, Priya only: Paul's wages are above ₹21,000) never holds back
+// PF's paid-on day, and stat.home's November dues stay the same
+const homeBefore = JSON.stringify(home.dues.map(x => [x.kind, x.amount, x.paid.length]));
+setS('pay.bonus_applies', 'yes');
+const was0 = typeof DT_NOW_ === 'function' ? DT_NOW_ : null; DT_NOW_ = () => new Date('2026-11-28T10:00:00+05:30');
+const bon = ok(api('stat.bonusCalc', { year: 2026, pct: 8.33 }, hr), 'bonus').run || Store.find('hr.payroll_run', x => x.run_kind === 'bonus')[0];
+const bonId = bon.id;
+ok(api('pay.approve', { id: bonId, version: ver(bonId) }, acc), 'approve bonus'); ok(api('pay.authorise', { id: bonId, version: ver(bonId) }, hr), 'authorise bonus'); ok(api('pay.post', { id: bonId, version: ver(bonId) }, acc), 'post bonus');
+DT_NOW_ = was0;
+check('16.07: a posted bonus run in November (no PF owed), listed by 16.06 under bonus', Store.get('hr.payroll_run', bonId).period === '2026-11' && Store.get('hr.payroll_run', bonId).status === 'posted' && run('payroll', { month: '2026-11', kind: 'bonus' }).rows.map(x => x.name).join() === 'Priya P');
+const novB = run('statutory', { from: '2026-09-01', to: '2026-11-30' }).rows.find(x => x.month === '2026-11') || {};
+check('16.07: PF still shows paid on 10 Dec 2026 with the bonus run in the month; the PF figures unchanged', novB.pfPaid === '2026-12-10' && novB.pf === nov.pf && novB.pfEe === 5400, novB);
+const homeAfter = ok(api('stat.home', { period: '2026-11' }, hr), 'stat.home 2');
+check('16.07: stat.home\'s November dues unchanged by the bonus run (PF, ESI, PT, TDS and what was paid)', JSON.stringify(homeAfter.dues.map(x => [x.kind, x.amount, x.paid.length])) === homeBefore, [homeBefore, homeAfter.dues]);
+check('16.07: November still equals stat.home after the bonus run', novB.pf === due('pf') && novB.esi === due('esi'));
 
 // ---- 16.09 Loans and advances. Priya asks for a loan of ₹5,000, not yet decided
 ok(api('loan.ask', { kind: 'loan', purpose: 'Bike', amount: 5000, instalments: 5 }, TOK.p1), 'ask loan');
@@ -258,6 +273,23 @@ const otl = ok(api('ot.list', { month: '2026-12' }, hr), 'ot.list').records;
 check('16.08: equals the overtime screen (ot.list): the same records, hours and status', otl.length === 3 && otl.every(o => { const x = r.rows.find(y => y.id === o.id) || {}; return x.hours === o.hours && x.status === o.status; }), otl);
 check('16.08: the status filter keeps the waiting one', run('overtime', { from: '2026-12-01', to: '2026-12-31', status: 'pending' }).rows.map(x => x.date).join() === '2026-12-03');
 check('16.08: November has no overtime', run('overtime', { from: '2026-11-01', to: '2026-11-30' }).rows.length === 0);
+// fix round 1: the rate and the amount give the salary away (rate × 104 = the monthly base): only for those who see payroll or salaries.
+// The HR executive holds overtime's right (as on the overtime screen: hours and status) but neither
+const rx = run('overtime', { from: '2026-12-01', to: '2026-12-31' }, hx);
+check('16.08 for the HR executive: no rate or amount column', rx.columns.map(c => c.label).join('|') === 'Date|Code|Name|Department|Hours|Status|Paid in', rx.columns.map(c => c.label));
+check('16.08 for the HR executive: no rate or amount in any row or total, hours still added up per status', rx.rows.length === 3 && rx.rows.every(x => !('rate' in x) && !('amount' in x)) && (rx.subtotals || []).every(g => !('amount' in g.totals) && !('rate' in g.totals)) && sub(rx, 'approved').totals.hours === 6.5, [rx.rows, rx.subtotals]);
+const pdfx = Buffer.from(ok(api('registers.pdf', { id: 'overtime', from: '2026-12-01', to: '2026-12-31' }, hx), 'pdf ot').dataUrl.split(',')[1], 'base64').toString('utf8');
+check('16.08 for the HR executive: the PDF has no rate or amount (no money at all)', !/Rate an hour|Amount|1,300|₹/.test(pdfx) && /Paid in/.test(pdfx), pdfx.slice(0, 300));
+// a paid record: December's payroll pays Priya's 6.5 approved hours (the 3 hours still waiting stay unpaid)
+const was2 = typeof DT_NOW_ === 'function' ? DT_NOW_ : null; DT_NOW_ = () => new Date('2026-12-31T18:00:00+05:30');
+const decRun = payroll('2026-12');
+DT_NOW_ = was2;
+const decSlip = dtPaySealed_(Store.find('hr.payslip', s => s.payroll_run_id === decRun && s.employee_id === E.p1.id)[0].data, {});
+r = run('overtime', { from: '2026-12-01', to: '2026-12-31' });
+const paid4 = r.rows.find(x => x.date === '2026-12-01') || {}, paid25 = r.rows.find(x => x.date === '2026-12-02') || {};
+check('16.08: December\'s payslip paid 6.5 hours at ₹100 twice over: ₹1,300', decSlip.ot.hours === 6.5 && decSlip.ot.amount === 1300, decSlip.ot);
+check('16.08: the paid records take their share by hours of what the payslip paid: ₹800 and ₹500, rate ₹200, paid in December 2026', paid4.amount === 800 && paid25.amount === 500 && paid4.rate === 200 && paid4.run === 'December 2026 · regular' && paid25.run === 'December 2026 · regular', [paid4, paid25]);
+check('16.08: approved totals still ₹1,300 = the payslip\'s overtime; the waiting 3 hours unpaid', sub(r, 'approved').totals.amount === decSlip.ot.amount && (r.rows.find(x => x.date === '2026-12-03') || {}).run === '', r.subtotals);
 
 // ---- 16.10 Recruitment funnel: requisition R1 with 5 candidates: 5 applied, 4 reached screening, 3 the first interview, 2 an offer,
 // 1 joined; one turned down at screening (experience), one after the interview (assessment), one declined the offer. R2 has 1 candidate.

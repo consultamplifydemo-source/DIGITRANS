@@ -230,33 +230,39 @@ var REGISTER_FN_ = {
     return { columns: [C_('code', 'Code'), C_('name', 'Name'), C_('dept', 'Department'), C_('type', 'Kind of leave'), n('carried', 'Carried in'), n('credited', 'Credited'), n('taken', 'Taken'), n('gone', 'Lapsed or encashed'), n('held', 'Held by waiting requests'), n('balance', 'Balance')],
       rows: rows, year: year, from: dtYmdDate_(range.from), to: dtYmdDate_(range.to), note: 'Balance is what can still be asked for: carried in and credited, less taken, lapsed or encashed, less what waiting requests hold' };
   },
-  // 16.08: overtime records of the period; a paid one at the rate its payslip paid, the others at the rate payroll would pay today
-  // (dtPayOtRate_ on the salary in force that day); added up per status, never all together
+  // 16.08: overtime records of the period; added up per status, never all together. The rate and the amount (they give away the salary) only
+  // for holders of hr.payroll_run.view or hr.salary_structure.view, as the overtime screen itself shows hours and status only: a paid record
+  // takes its share by hours of the overtime its payslip paid; the others are worked out at the rate payroll would pay (dtPayOtRate_ on the
+  // salary in force that day)
   overtime: function (f, user) {
+    var pay = user.can('hr.payroll_run.view') || user.can('hr.salary_structure.view');
     var o = dtRegOrg_(user), emp = {}; o.emps.forEach(function (e) { emp[e.id] = e; });
     var recs = Store.find('hr.overtime_record', function (x) { var d = dtYmd_(x.ot_date); return d >= f.fromY && d <= f.toY && (f.status ? x.status === f.status : x.status !== 'cancelled') && emp[x.employee_id]; });
     var slipIds = {}; recs.forEach(function (x) { if (x.payslip_id) slipIds[x.payslip_id] = true; });
     var slips = {}, runs = {}, sal = {}, rules = {};
     if (Object.keys(slipIds).length) { Store.find('hr.payslip', function (s) { return slipIds[s.id]; }).forEach(function (s) { slips[s.id] = s; }); Store.all('hr.payroll_run').forEach(function (r) { runs[r.id] = r; }); }
-    Store.all('hr.salary_structure').forEach(function (s) { (sal[s.employee_id] = sal[s.employee_id] || []).push(s); });
+    if (pay) Store.all('hr.salary_structure').forEach(function (s) { (sal[s.employee_id] = sal[s.employee_id] || []).push(s); });
     var inRate = {}; dtPayComponents_(true).forEach(function (c) { if (dtBool_(c.in_ot_rate)) inRate[c.code] = true; });
     var rows = recs.map(function (x) {
-      var e = emp[x.employee_id], w = o.of(e), date = dtYmd_(x.ot_date), slip = slips[x.payslip_id], rate = 0, run = null;
-      if (slip) { var ot = (dtPaySealed_(slip.data, {}).ot) || {}; rate = dtR2_(dtNum_(ot.rate) * dtNum_(ot.multiplier)); run = runs[slip.payroll_run_id]; }
+      var e = emp[x.employee_id], w = o.of(e), date = dtYmd_(x.ot_date), slip = slips[x.payslip_id], rate = 0, amount = 0, run = slip ? runs[slip.payroll_run_id] : null;
+      if (!pay) {}
+      else if (slip) { var ot = (dtPaySealed_(slip.data, {}).ot) || {}; rate = dtR2_(dtNum_(ot.rate) * dtNum_(ot.multiplier)); amount = dtNum_(ot.hours) ? dtR2_(dtNum_(ot.amount) * dtNum_(x.hours) / dtNum_(ot.hours)) : 0; }
       else {
         var rule = rules[e.id] = rules[e.id] || dtWorkRule_(e) || {}, s = dtPaySalaryOn_(dtPaySalaries_(e.id, false, sal), date), base = 0;
         if (s) Object.keys(s.comp).forEach(function (k) { if (inRate[k]) base += dtNum_(s.comp[k]); });
         var basis = rule.pay_days_basis || 'calendar', B = basis === 'fixed_26' ? 26 : basis === 'agreed_days' ? (dtNum_(s && s.row.agreed_days) || 26) : 26;
-        var r = dtPayOtRate_(rule, B, base); rate = dtR2_(r.rate * r.mult);
+        var r = dtPayOtRate_(rule, B, base); rate = dtR2_(r.rate * r.mult); amount = dtR2_(dtNum_(x.hours) * rate);
       }
-      return { id: x.id, empId: e.id, deptCode: w.dept, code: e.employee_code, name: dtEmpName_(e), dept: w.deptName, date: date, hours: dtNum_(x.hours), rate: rate, amount: dtR2_(dtNum_(x.hours) * rate),
-        status: x.status, run: run ? dtPeriodName_(String(run.period)) + ' · ' + run.run_kind : '' };
+      var row = { id: x.id, empId: e.id, deptCode: w.dept, code: e.employee_code, name: dtEmpName_(e), dept: w.deptName, date: date, hours: dtNum_(x.hours), status: x.status, run: run ? dtPeriodName_(String(run.period)) + ' · ' + run.run_kind : '' };
+      if (pay) { row.rate = rate; row.amount = amount; }
+      return row;
     }).filter(function (x) { return !f.dept || x.deptCode === f.dept; }).sort(function (a, b) { return a.date.localeCompare(b.date) || String(a.code).localeCompare(String(b.code), undefined, { numeric: true }); });
     rows.forEach(function (x) { delete x.deptCode; });
     var order = REG_CHOICES_.overtime.status.filter(function (s) { return rows.some(function (x) { return x.status === s; }); });
-    return { columns: [C_('date', 'Date', 'date'), C_('code', 'Code'), C_('name', 'Name'), C_('dept', 'Department'), C_('hours', 'Hours', 'num', { sum: true }), C_('rate', 'Rate an hour', 'money'), C_('amount', 'Amount', 'money', { sum: true }),
-      C_('status', 'Status', 'status'), C_('run', 'Paid in')], rows: rows, groupBy: 'status', groupOrder: order, noGrand: true,
-      note: 'Added up per status. A paid record at the rate its payslip paid; the others at the rate payroll would pay on the salary of that day' };
+    var cols = [C_('date', 'Date', 'date'), C_('code', 'Code'), C_('name', 'Name'), C_('dept', 'Department'), C_('hours', 'Hours', 'num', { sum: true })];
+    if (pay) cols.push(C_('rate', 'Rate an hour', 'money'), C_('amount', 'Amount', 'money', { sum: true }));
+    return { columns: cols.concat([C_('status', 'Status', 'status'), C_('run', 'Paid in')]), rows: rows, groupBy: 'status', groupOrder: order, noGrand: true,
+      note: 'Added up per status.' + (pay ? ' A paid record: its share by hours of the overtime its payslip paid; the others worked out at the rate payroll would pay on the salary of that day' : ' Rates and amounts are shown to those who see payroll or salaries') };
   },
   // 16.06: every payslip of the month's posted or paid runs (dtStatSlips_, as the statutory returns read them); a cancelled run is never here
   payroll: function (f, user) {
@@ -272,12 +278,15 @@ var REGISTER_FN_ = {
       m('pt', 'Professional tax'), m('tds', 'TDS'), m('other', 'Other deductions'), m('claims', 'Expense claims repaid'), m('net', 'Net pay')], rows: rows, month: f.month,
       from: dtYmdDate_(f.month + '-01'), to: dtYmdDate_(dtPeriodRange_(f.month).to), note: 'Posted or paid payrolls of the month; net pay = gross − deductions + expense claims repaid' };
   },
-  // 16.07: per month the statutory dues as stat.home works them out (dtStatMonth_), each part apart, and the day each was paid (blank while
-  // a payroll of the month has not paid it); from the start of the financial year when no From is given
+  // 16.07: per month the statutory dues as stat.home works them out (dtStatMonth_ on the month's payslips, all read in one pass), each part
+  // apart, and the day each was paid (blank while a payroll of the month owing it has not paid it); from the start of the financial year
+  // when no From is given
   statutory: function (f, user) {
     var to = f.toY.slice(0, 7), from = f.fromSet ? f.fromY.slice(0, 7) : (Number(to.slice(0, 4)) - (Number(to.slice(5, 7)) < 4 ? 1 : 0)) + '-04', rows = [], n = 0;
+    var byMonth = {}; dtStatSlipsIn_(from, to).forEach(function (s) { (byMonth[String(s.run.period)] = byMonth[String(s.run.period)] || []).push(s); });
     for (var m = from; m <= to && n < 36; m = dtPeriodAdd_(m, 1), n++) {
-      var mo = dtStatMonth_(m), p = mo.parts; if (!mo.slips.length) continue;
+      if (!byMonth[m]) continue;
+      var mo = dtStatMonth_(m, byMonth[m]), p = mo.parts;
       var on = function (k) { var x = mo.paid[k] || []; if (!x.length || mo.unpaid[k]) return ''; return x.map(function (y) { return String(y.date || ''); }).sort().pop(); };
       rows.push({ month: m, name: dtPeriodName_(m), pfEe: dtR0_(p.pfEe), pfEr: dtR0_(p.pfEr), eps: dtR0_(p.eps), edli: dtR0_(p.edli), admin: dtR0_(p.admin), pf: dtR0_(mo.dues.pf), pfPaid: on('pf'),
         esiEe: dtR0_(p.esiEe), esiEr: dtR0_(p.esiEr), esi: dtR0_(mo.dues.esi), esiPaid: on('esi'), pt: dtR0_(mo.dues.pt), ptPaid: on('pt'), tds: dtR0_(mo.dues.tds), tdsPaid: on('tds') });
@@ -302,7 +311,7 @@ var REGISTER_FN_ = {
     var m = function (k, l) { return C_(k, l, 'money'); };
     return { columns: [C_('code', 'Code'), C_('name', 'Name'), C_('kind', 'Kind', 'status'), C_('purpose', 'Purpose'), m('amount', 'Asked or sanctioned'), m('paidOut', 'Paid out'), m('recovered', 'Recovered'), m('waived', 'Waived'),
       m('balance', 'Balance'), C_('nextMonth', 'Next instalment'), C_('next', 'Next amount', 'money'), C_('status', 'Status', 'status')], rows: rows, from: f.to, to: f.to,
-      note: 'Paid out by the date and instalments deducted in payrolls up to its month; the status as it stands today' };
+      note: 'Paid out by the date and instalments deducted in payrolls up to its month; waivers and the status as they stand today' };
   },
   // 16.10: rec.report's own funnel (apiRecReport_): candidates who reached each stage and the days spent in it, then how the others closed
   funnel: function (f, user) {

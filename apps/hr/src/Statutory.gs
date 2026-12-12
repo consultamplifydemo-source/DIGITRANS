@@ -31,8 +31,10 @@ var STAT_ACTIONS = {
 };
 
 /* ---------------------------------------------------------------- the month's payslips */
-function dtStatSlips_(period, kinds) {
-  var runs = {}; Store.find('hr.payroll_run', function (r) { return String(r.period) === period && (r.status === 'posted' || r.status === 'paid') && (!kinds || kinds.indexOf(r.run_kind) >= 0); }).forEach(function (r) { runs[r.id] = r; });
+function dtStatSlips_(period, kinds) { return dtStatSlipsIn_(period, period, kinds); }
+/** The payslips of posted or paid runs of the months from to to (YYYY-MM), each table read once (Task 8: 16.07 groups them by month). */
+function dtStatSlipsIn_(from, to, kinds) {
+  var runs = {}; Store.find('hr.payroll_run', function (r) { return String(r.period) >= from && String(r.period) <= to && (r.status === 'posted' || r.status === 'paid') && (!kinds || kinds.indexOf(r.run_kind) >= 0); }).forEach(function (r) { runs[r.id] = r; });
   return Store.find('hr.payslip', function (s) { return runs[s.payroll_run_id] && s.status === 'authorised'; }).map(function (s) {
     return { row: s, run: runs[s.payroll_run_id], emp: Store.get('mdm.employee', s.employee_id) || {}, data: dtPaySealed_(s.data, {}) };
   }).sort(function (a, b) { return String(a.emp.employee_code) < String(b.emp.employee_code) ? -1 : 1; });
@@ -47,20 +49,24 @@ function dtStatDue_(period, kind) {
 function dtStatLog_(user, what) { Tx.run('statutory_export', user, function (tx) { tx.log('hr.statutory_filing', '', 'export', what); }); }
 
 /** The month's statutory dues from its payslips, as stat.home shows them, with each part apart (Task 8: 16.07 adds these up per month):
- *  PF employee, employer (EPF), pension (EPS), EDLI and admin; ESI employee and employer; PT; TDS; and what each run paid when. */
-function dtStatMonth_(period) {
-  var slips = dtStatSlips_(period), dues = { pf: 0, esi: 0, pt: 0, tds: 0 }, paid = {}, people = { pf: 0, esi: 0, pt: 0, tds: 0 }, missing = { uan: [], esic: [], pan: [] }, runs = {};
+ *  PF employee, employer (EPF), pension (EPS), EDLI and admin; ESI employee and employer; PT; TDS; and what each run paid when.
+ *  slips: the month's payslips when already read (16.07); unpaid[k]: a run of the month owes k and has not paid it (a run owing none,
+ *  such as a bonus run's PF, never holds the paid-on day back). */
+function dtStatMonth_(period, slips) {
+  slips = slips || dtStatSlips_(period);
+  var owe = {}, dues = { pf: 0, esi: 0, pt: 0, tds: 0 }, paid = {}, people = { pf: 0, esi: 0, pt: 0, tds: 0 }, missing = { uan: [], esic: [], pan: [] }, runs = {};
   var parts = { pfEe: 0, pfEr: 0, eps: 0, edli: 0, admin: 0, esiEe: 0, esiEr: 0, pt: 0, tds: 0 };
   slips.forEach(function (s) {
     var d = s.data, pf = d.pf || {}, esi = d.esi || {}; runs[s.run.id] = s.run;
-    var pfAmt = dtNum_(pf.employee) + dtNum_(pf.employer) + dtNum_(pf.eps) + dtNum_(pf.edli) + dtNum_(pf.admin);
+    var pfAmt = dtNum_(pf.employee) + dtNum_(pf.employer) + dtNum_(pf.eps) + dtNum_(pf.edli) + dtNum_(pf.admin), o = owe[s.run.id] = owe[s.run.id] || { pf: 0, esi: 0, pt: 0, tds: 0 };
+    o.pf += pfAmt; if (esi.covered) o.esi += dtNum_(esi.employee) + dtNum_(esi.employer); o.pt += dtNum_((d.pt || {}).amount); o.tds += dtNum_((d.tax || {}).amount);
     if (pfAmt) { dues.pf += pfAmt; people.pf++; if (!s.emp.uan) missing.uan.push(dtEmpName_(s.emp)); parts.pfEe += dtNum_(pf.employee); parts.pfEr += dtNum_(pf.employer); parts.eps += dtNum_(pf.eps); parts.edli += dtNum_(pf.edli); parts.admin += dtNum_(pf.admin); }
     if (esi.covered && (dtNum_(esi.employee) + dtNum_(esi.employer))) { dues.esi += dtNum_(esi.employee) + dtNum_(esi.employer); people.esi++; if (!s.emp.esic_no) missing.esic.push(dtEmpName_(s.emp)); parts.esiEe += dtNum_(esi.employee); parts.esiEr += dtNum_(esi.employer); }
     if (dtNum_((d.pt || {}).amount)) { dues.pt += dtNum_(d.pt.amount); people.pt++; parts.pt += dtNum_(d.pt.amount); }
     if (dtNum_((d.tax || {}).amount)) { dues.tds += dtNum_(d.tax.amount); people.tds++; if (!s.emp.pan_last4) missing.pan.push(dtEmpName_(s.emp)); parts.tds += dtNum_(d.tax.amount); }
   });
   var unpaid = {};
-  Object.keys(runs).forEach(function (id) { var pd = dtPayJson_(runs[id].dues, {}); ['pf', 'esi', 'pt', 'tds'].forEach(function (k) { if (pd[k]) (paid[k] = paid[k] || []).push({ run: dtPeriodName_(period) + ' · ' + runs[id].run_kind, amount: pd[k].amount, date: pd[k].date, ref: pd[k].ref }); else unpaid[k] = true; }); });
+  Object.keys(runs).forEach(function (id) { var pd = dtPayJson_(runs[id].dues, {}); ['pf', 'esi', 'pt', 'tds'].forEach(function (k) { if (pd[k]) (paid[k] = paid[k] || []).push({ run: dtPeriodName_(period) + ' · ' + runs[id].run_kind, amount: pd[k].amount, date: pd[k].date, ref: pd[k].ref }); else if (owe[id][k] > 0) unpaid[k] = true; }); });
   return { slips: slips, dues: dues, parts: parts, people: people, missing: missing, runs: runs, paid: paid, unpaid: unpaid };
 }
 /** stat.home {period}: the month's dues, the files to make, and filings recorded. */
