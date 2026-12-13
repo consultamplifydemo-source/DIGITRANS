@@ -32,6 +32,15 @@ main{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
 .lang{min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid currentColor;background:transparent;color:inherit;font-size:var(--fs-ui);font-weight:600}
 .lang.on{background:var(--on-brand);color:var(--brand-text);border-color:var(--on-brand);font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* Drop 25: dashboards: one column on a phone, two up to 1100 px, three above */
+.dashgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:600px){.dashgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1100px){.dashgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.dcard{min-width:0}.dcard.doff{opacity:.7;border-style:dashed}
+.dopen{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.dopen b{overflow-wrap:anywhere}.dlock{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
+.dbig{font-size:var(--fs-3xl);font-weight:700;font-variant-numeric:tabular-nums}.dcmp{font-size:var(--fs-sm);font-weight:600}
+@media (max-width:599px){.dlock .dlt{display:none}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:18px;min-height:128px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--ink);font-size:var(--fs-base);font-weight:600;padding:8px;text-align:center}
 .tile .pic{width:60px;height:60px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--brand-tint);color:var(--brand-text)}
 .tile .pic .ms{font-size:36px}
@@ -152,7 +161,8 @@ body.modal-open{overflow:hidden}
   .shell{display:flex;align-items:flex-start;min-height:100vh}
   body.wide #side{display:flex;flex-direction:column;gap:2px;width:256px;flex:none;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:12px 10px 24px}
   #side .sidehead{display:flex;align-items:center;gap:10px;padding:6px 8px 14px;font-size:var(--fs-ui)}
-  #side .sg{display:flex;align-items:center;gap:6px;font-size:var(--fs-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--quiet);padding:14px 10px 4px}
+  #side .sg{display:flex;align-items:center;gap:6px;font-size:var(--fs-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--quiet);padding:14px 10px 4px;border:0;border-radius:10px;background:transparent;text-align:left;min-height:40px;cursor:pointer;font-family:inherit}
+  #side .sg:hover{background:var(--bg)}#side .sg.on{background:var(--brand-tint);color:var(--brand-text)}
   #side .sl{display:flex;align-items:center;gap:10px;min-height:40px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:var(--fs-md);font-weight:600;padding:0 10px;text-align:left}
   #side .sl .ms{font-size:var(--fs-xl);color:var(--brand-text)}#side .sl span:not(.ms):not(.chip){flex:1}
   #side .sl:hover{background:var(--bg)}#side .sl.on{background:var(--brand-tint);color:var(--brand-text)}
@@ -659,7 +669,8 @@ function showErrors(errs) {
     else if (!shown) { toast((e.field ? fieldName(e.field) + ': ' : '') + msg, 'error'); shown = true; }
   });
 }
-function signOutLocal() { findReset(); dcClear(null); S.dcLive = null; if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
+function dashForget() { S.dash = null; S.dashDept = null; try { sessionStorage.removeItem('dt_dash'); } catch (e) {} }   // Drop 25.1: a dashboard drawn for one person or company is never shown to another
+function signOutLocal() { findReset(); dcClear(null); dashForget(); S.dcLive = null; if (window.HELP) { if (HELP.open) helpClose(); HELP.data = null; } S.token = null; S.me = null; try { sessionStorage.removeItem('dt_token'); sessionStorage.removeItem('dt_where'); } catch (e) {} S.whereOpening = false; go('signin', true); }
 function go(page, reset, arg) {
   if (reset) S.stack = []; else if (S.page && S.page !== page) S.stack.push(S.page);
   gateReset(page);
@@ -682,6 +693,7 @@ function whereSave_(page, arg) {
   try {
     if (!S.token || page === 'signin' || page === 'change') { sessionStorage.removeItem('dt_where'); return; }
     var w = { page: page, arg: (typeof arg === 'string' || typeof arg === 'number') ? arg : null };
+    if (page === 'group' && w.arg == null && S.grp) w.arg = S.grp;   // Drop 25.1: Back to a department keeps which one for a refresh
     if (WHERE_OPEN_[page]) { var r = WK_PAGES[page] && WK_PAGES[page](); if (!r || !r[1]) { sessionStorage.removeItem('dt_where'); return; } w.id = r[1]; }
     sessionStorage.setItem('dt_where', JSON.stringify(w));
   } catch (e) {}
@@ -692,7 +704,7 @@ function whereBack_() {
   if (!w || !w.page || !PAGES[w.page] || w.page === 'home') { home(); return; }
   try {
     if (WHERE_OPEN_[w.page]) { if (!w.id) { home(); return; } S.whereOpening = true; WHERE_OPEN_[w.page](w.id); return; }
-    var tile = w.page === 'group' || ((S.me && S.me.tiles) || []).some(function (t) { return t.page === w.page; });   // only a screen that stands on its own opens again; the rest start at Home
+    var tile = w.page === 'group' || w.page === 'dash' || ((S.me && S.me.tiles) || []).some(function (t) { return t.page === w.page; });   // only a screen that stands on its own opens again; the rest start at Home
     if (!tile) { home(); return; }
     go(w.page, true, w.arg);
     whereDrawn_(w.page, 0, home);
@@ -889,7 +901,7 @@ PAGES.home = function () {
     (me.unread ? '<div class="banner' + (me.critUnread ? ' blink' : '') + '" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'notices\')">' + ms('notifications', 'font-size:30px;color:var(--brand-text)') + '<span class="grow"><b>' + esc(T('page.notices', 'Notices')) + '</b></span><span class="chip" style="background:var(--brand);color:#fff">' + me.unread + '</span></div>' : '') +
     '<div class="grid">' + tiles + '</div>' +
     '<button class="btn ghost" style="margin-top:12px" onclick="go(\'notices\')">' + ms('notifications') + esc(T('page.notices', 'Notices')) + '</button>' +
-    '<button class="btn ghost" style="margin-top:8px" onclick="helpOpen()">' + ms('help') + esc(I('help').caption) + '</button>' + layoutSwitch() + '</main>';
+    '<button class="btn ghost" style="margin-top:8px" onclick="helpOpen()">' + ms('help') + esc(I('help').caption) + '</button></main>';
   if (typeof drawSide === 'function') drawSide();
 };
 PAGES.soon = function (a) {
@@ -966,14 +978,14 @@ function jrRights(code) {
 
 /* ---------------- module switches ---------------- */
 PAGES.modules = function () {
-  S.modPend = {}; S.ptOn = null; S.ptReason = '';
+  S.modPend = {}; S.ptOn = null; S.ptReason = ''; S.dashDef = null; S.dashDefAsked = false;   // Drop 25: the dashboard defaults asked again
   call('modules.list', {}, function (d) { S.mod = d; drawModules(); });
 };
 function drawModules() {
   var d = S.mod, groups = [['platform', T('app.mod_platform', 'Platform')], ['system', T('app.mod_system', 'Systems')], ['profile', T('app.mod_profile', 'Industry modules')]], pend = S.modPend || (S.modPend = {});
   var html = bar(I('switches').caption, 'toggle_on', true) + '<main>' +
     (!d.canSwitch ? '<div class="banner">' + ms('info', 'font-size:28px') + '<span>' + esc(T('msg.modules_by_digitrans', 'Modules are switched on by DigiTrans after a study of your workflow.')) + '</span></div>' : '') +
-    pfCard(d);
+    pfCard(d) + dashDefaultsCard();   // Drop 25: Dashboard defaults (DigiTrans); no Products card in the Finance app
   groups.forEach(function (g) {
     var items = d.modules.filter(function (m) { return m.kind === g[0]; });
     if (!items.length) return;
@@ -1092,6 +1104,7 @@ function drawUsers() {
         u.roles.map(function (r) { var rn = d.roles.filter(function (x) { return x.code === r; })[0]; return '<span class="chip">' + esc(rn ? rn.name : sentence(r.toLowerCase())) + '</span>'; }).join(' ') + (u.status !== 'active' ? ' <span class="chip">' + esc(u.status) + '</span>' : '') + '</span>' +
         (d.canEdit && u.manage !== false ? '<button class="iconbtn" style="color:var(--brand-text)" aria-label="' + esc(I('edit').caption) + '" onclick="editUser(\'' + u.id + '\')">' + ms('edit') + '</button>' : '') +
         (d.canAccess && !u.protected && u.manage !== false && u.id !== d.me ? '<button class="iconbtn" style="color:#5B2C83" aria-label="' + esc(I('access').caption) + '" title="' + esc(I('access').caption) + '" onclick="openAccess(\'' + u.id + '\')">' + ms('manage_accounts') + '</button>' : '') +
+        (!d.canAccess && d.canDash && u.dash ? '<button class="iconbtn" style="color:#5B2C83" data-dash="' + esc(u.id) + '" aria-label="' + esc(T('dash.card_title', 'Dashboards')) + '" title="' + esc(T('dash.card_title', 'Dashboards')) + '" onclick="dashForOpen(\'' + u.id + '\')">' + ms('dashboard') + '</button>' : '') +   // Drop 25
         (d.canReset && u.manage !== false ? '<button class="iconbtn" style="color:#B45309" aria-label="' + rpCap + '" title="' + rpCap + '" onclick="resetPin(\'' + u.id + '\')">' + ms('lock_reset') + '</button>' : '') + '</div>';
     }).join('') + '</div>' +
     ((d.others || []).length ? '<b class="row" style="margin-top:8px">' + ms('groups') + esc(T('co.others', 'People in other group companies')) + '</b><div class="card list">' + d.others.map(function (u) {
@@ -2422,7 +2435,7 @@ function ask(label, dflt) {
 }
 
 /* ---------------- access: what one person can see and do ---------------- */
-function openAccess(id) { S.acc = null; S.accPend = { ch: {}, hide: {}, show: {} }; call('access.get', { userId: id }, function (d) { S.acc = d; go('access'); }); }
+function openAccess(id) { S.acc = null; S.accPend = { ch: {}, hide: {}, show: {} }; S.accDash = {}; S.dashAccWhy = ''; call('access.get', { userId: id }, function (d) { S.acc = d; go('access'); }); }
 PAGES.access = function () {
   var d = S.acc; if (!d) return back();
   var p = S.accPend, u = d.user;
@@ -2447,7 +2460,7 @@ PAGES.access = function () {
           chipOn(st === 'deny', T('access.deny', 'Deny'), 'accSet(\'' + f.code + '\',\'deny\')') + '</span></div>';
       }).join('') + '</div></details></div>';
   });
-  html += '</main>';
+  html += dashAccessCard(d) + '</main>';   // Drop 25
   var n = Object.keys(p.ch).length + Object.keys(p.hide).length + Object.keys(p.show).length;
   if (n) html += '<div class="savebar" id="accbar" style="flex-wrap:wrap"><span class="grow"><b>' + esc(T('msg.mod_pending', 'Changes not yet saved')) + '</b> · ' + n + '</span>' +
     '<input id="acc_why" placeholder="' + esc(T('field.reason', 'Why')) + '" aria-label="' + esc(T('field.reason', 'Why')) + '" style="flex:2 1 160px;min-height:44px" value="' + esc(S.accWhy || '') + '" oninput="S.accWhy=this.value">' +
@@ -2817,11 +2830,13 @@ function doBounce(i) {
 /* ---------------- desktop and phone: one page ----------------
    Under 960 px wide the page is the phone layout. Wider, a side menu lists the person's tasks by department, the content
    gets room (forms in two columns, lists in two columns), and printed documents keep a page width. */
-var GROUP_ORDER = ['mywork', 'sales', 'purchase', 'stores', 'accounts', 'quality', 'masters', 'hr', 'reports', 'admin'];
+var GROUP_ORDER = ['mywork', 'mgmt', 'sales', 'purchase', 'stores', 'ops', 'accounts', 'quality', 'masters', 'hr', 'reports', 'admin'];   // Drop 25.1: ops and mgmt are departments
 function isWide() { return window.innerWidth >= 960; }
+/** Drop 25.1: a department the person has a dashboard in (me.dashDepts) opens on it. */
+function hasDash(g) { return !!(S.me && (S.me.dashDepts || []).indexOf(g) >= 0); }
 function tilesByGroup() {
-  var by = {}; (S.me && S.me.tiles || []).forEach(function (t) { var g = t.g === 'top' ? '' : (t.g || 'admin'); if (!g) return; (by[g] = by[g] || []).push(t); });
-  return GROUP_ORDER.filter(function (g) { return by[g]; }).map(function (g) { return { g: g, tiles: by[g] }; });
+  var by = {}; (S.me && S.me.tiles || []).forEach(function (t) { if (t.dept) return; var g = t.g === 'top' ? '' : (t.g || 'admin'); if (!g) return; (by[g] = by[g] || []).push(t); });
+  return GROUP_ORDER.filter(function (g) { return by[g] || hasDash(g); }).map(function (g) { return { g: g, tiles: by[g] || [], dash: hasDash(g) }; });   // a department with only its dashboard is there too
 }
 function grpCap(g) { return I('grp_' + g); }
 function drawSide() {
@@ -2833,8 +2848,8 @@ function drawSide() {
     '<button class="sl' + (cur === 'home' ? ' on' : '') + '" onclick="go(\'home\', true)">' + ms('home') + '<span>' + esc(I('home').caption) + '</span></button>' +
     top.map(function (t) { return '<button class="sl' + (cur === t.page ? ' on' : '') + '" onclick="go(\'' + t.page + '\', true, \'' + t.a + '\')">' + ms(I(t.a).icon) + '<span>' + esc(I(t.a).caption) + '</span>' + (t.a === 'approve' && S.me.waiting ? '<span class="chip" style="background:#B45309;color:#fff">' + S.me.waiting + '</span>' : '') + '</button>'; }).join('') +
     '<button class="sl' + (cur === 'notices' ? ' on' : '') + '" onclick="go(\'notices\', true)">' + ms('notifications') + '<span>' + esc(T('page.notices', 'Notices')) + '</span>' + (S.me.unread ? '<span class="chip" style="background:var(--brand);color:#fff">' + S.me.unread + '</span>' : '') + '</button>' +
-    tilesByGroup().map(function (x) {
-      return '<div class="sg">' + ms(grpCap(x.g).icon, 'font-size:18px') + esc(grpCap(x.g).caption) + '</div>' + x.tiles.map(function (t) {
+    tilesByGroup().map(function (x) {   // Drop 25.1: the department's heading opens its page (its dashboard first)
+      return '<button class="sg' + (cur === 'group' && S.grp === x.g ? ' on' : '') + '" data-g="' + x.g + '" onclick="go(\'group\', true, \'' + x.g + '\')"' + (cur === 'group' && S.grp === x.g ? ' aria-current="page"' : '') + '>' + ms(grpCap(x.g).icon, 'font-size:18px') + '<span>' + esc(grpCap(x.g).caption) + '</span></button>' + x.tiles.map(function (t) {
         return '<button class="sl' + (cur === t.page ? ' on' : '') + '" onclick="go(\'' + t.page + '\', true, \'' + t.a + '\')">' + ms(I(t.a).icon) + '<span>' + esc(I(t.a).caption) + '</span></button>';
       }).join('');
     }).join('');
@@ -2847,29 +2862,37 @@ function tileBtn(t) {
   return '<button class="tile" onclick="go(\'' + t.page + '\',false,\'' + t.a + '\')"><span class="pic" style="background:' + c[0] + ';color:' + c[1] + '">' + ms(ic.icon) + '</span><span>' + esc(ic.caption) + '</span></button>';
 }
 var GROUP_COLORS = { sales: ['#FCEBDD', '#8A3B0B'], purchase: ['#E4ECF8', '#1D4E89'], stores: ['#E5F2E3', '#2F6B27'], accounts: ['#F1E8F7', '#5B2C83'], quality: ['#E5F2E3', '#2F6B27'],
-  masters: ['#ECEDE8', '#3A3F3C'], reports: ['#ECEDE8', '#3A3F3C'], mywork: ['var(--brand-tint)', 'var(--brand)'], admin: ['#ECEDE8', '#3A3F3C'] };
+  masters: ['#ECEDE8', '#3A3F3C'], reports: ['#ECEDE8', '#3A3F3C'], mywork: ['var(--brand-tint)', 'var(--brand)'], admin: ['#ECEDE8', '#3A3F3C'],
+  ops: ['#FFF4E0', '#8A4B06'], mgmt: ['#E4ECF8', '#1D4E89'] };
+/** Drop 25.1: Home always shows departments: the top tiles first, then a tile per department. A department with a dashboard always
+ *  opens its page; one without a dashboard and with a single task opens that task straight away. */
 function homeTiles() {
   var me = S.me;
-  if (me.layout !== 'grouped') return me.tiles.map(tileBtn).join('');
   var top = me.tiles.filter(function (t) { return t.g === 'top'; });
   return top.map(tileBtn).join('') + tilesByGroup().map(function (x) {
-    if (x.tiles.length === 1) return tileBtn(x.tiles[0]);   // a group of one opens straight away
+    if (!x.dash && x.tiles.length === 1) return tileBtn(x.tiles[0]);   // a group of one opens straight away
     var ic = grpCap(x.g), c = GROUP_COLORS[x.g] || ['var(--brand-tint)', 'var(--brand)'];
-    return '<button class="tile grp" onclick="go(\'group\',false,\'' + x.g + '\')"><span class="pic" style="background:' + c[0] + ';color:' + c[1] + '">' + ms(ic.icon) + '</span><span>' + esc(ic.caption) + '</span><span class="muted">' + x.tiles.length + ' ' + esc(T('field.tasks', 'tasks')) + '</span></button>';
+    return '<button class="tile grp" data-g="' + x.g + '" onclick="go(\'group\',false,\'' + x.g + '\')"><span class="pic" style="background:' + c[0] + ';color:' + c[1] + '">' + ms(ic.icon) + '</span><span>' + esc(ic.caption) + '</span>' +
+      '<span class="muted">' + (x.dash ? ms('dashboard', 'font-size:14px;vertical-align:-2px') + (x.tiles.length ? ' · ' : '') : '') + (x.tiles.length ? x.tiles.length + ' ' + esc(T('field.tasks', 'tasks')) : '') + '</span></button>';
   }).join('');
 }
-function layoutSwitch() {
-  var me = S.me, mine = me.myLayout || 'company';
-  return '<div class="card noprint"><b class="row">' + ms('dashboard_customize') + esc(T('field.home_layout', 'Home screen')) + '</b><div class="chips">' +
-    [['company', T('opt.company_choice', 'As the company set it')], ['grouped', opt('grouped')], ['flat', opt('flat')]].map(function (o) {
-      return '<button class="' + (mine === o[0] ? 'on' : '') + '" onclick="call(\'home.layout\',{layout:\'' + o[0] + '\'},function(){call(\'me\',{},function(m){S.me=m;PAGES.home();})})">' + esc(o[1]) + '</button>';
-    }).join('') + '</div></div>';
-}
+/** Drop 25.1: the department page: its dashboard first (when the person has one there), then its tasks under Work in {department}. */
 PAGES.group = function (g) {
   g = g || S.grp; S.grp = g;
+  if (hasDash(g)) {
+    S.dashDept = g; try { sessionStorage.setItem('dt_dash', g); } catch (e) {} S.dashEdit = null; if (S.dash && S.dash.dept !== g) S.dash = null;
+    if (S.dash) drawDash();   // the cards kept from the last visit draw at once, fresh figures follow
+    else { var gc = grpCap(g); $('#app').innerHTML = bar(gc.caption, gc.icon, true) + '<main><div class="card" id="dashWait" style="align-items:center;padding:24px">' + ms('dashboard', 'font-size:40px;color:var(--brand-text)') + '<span class="muted">…</span></div>' + deptTiles(g) + '</main>'; }   // the tasks are there before the figures
+    dashLoad(); return;
+  }
   var x = tilesByGroup().filter(function (y) { return y.g === g; })[0] || { tiles: [] }, ic = grpCap(g);
   $('#app').innerHTML = bar(ic.caption, ic.icon, true) + '<main><div class="grid">' + x.tiles.map(tileBtn).join('') + '</div></main>';
 };
+/** The department's tasks under its dashboard. */
+function deptTiles(g) {
+  var x = tilesByGroup().filter(function (y) { return y.g === g; })[0]; if (!x || !x.tiles.length) return '';
+  return '<h2 class="row" id="deptWork" style="margin:20px 0 8px;font-size:var(--fs-lg)">' + ms(grpCap(g).icon) + esc(T('dash.work_in', 'Work in {dept}').replace('{dept}', grpCap(g).caption)) + '</h2><div class="grid">' + x.tiles.map(tileBtn).join('') + '</div>';
+}
 
 /* ---------------- refund vouchers ---------------- */
 PAGES.refunds = function () { call('refunds.list', {}, function (rows) { S.rfl = rows; call('refunds.open', {}, function (o) { S.rfo = o; drawRefunds(); }); }); };
@@ -2943,7 +2966,7 @@ function coSwitchOpen() {
 function coSwitch(id) {
   var was = dcMine();
   call('company.switch', { id: id }, function (me) {
-    closeModal(); findReset(); dcClear(was); S.dcLive = null; S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
+    closeModal(); findReset(); dcClear(was); dashForget(); S.dcLive = null; S.me = me; S.ui = me.ui; S.lang = me.lang; applyBrand(me.colours); S.stack = [];
     go('home', true); toast(T('co.switched', 'Now working in') + ' ' + me.company, 'swap_horiz');
   });
 }
@@ -3004,6 +3027,251 @@ function sdBars(rows, key, label, colour, fmt) {
     return '<div class="item" style="display:block"><div class="row"><span class="grow">' + esc(r[label]) + '</span><b>' + esc(fmt ? fmt(r) : money(r[key])) + '</b></div>' +
       '<div style="height:8px;border-radius:4px;background:var(--line,#E4E6E0);margin-top:4px"><div style="height:8px;border-radius:4px;width:' + Math.max(1, Math.round(r[key] / max * 100)) + '%;background:' + colour + '"></div></div></div>';
   }).join('') + '</div>';
+}
+/* ---------------------------------------------------------------- Drop 25: dashboards
+ * One page for every department (PAGES.dash, the tile's dept): the quick widgets and the slow ones asked together (dash.get);
+ * cards in a grid (.dashgrid); Arrange (a switch per card, up and down, Save, Back to my defaults: dash.arrange); a padlock where
+ * an admin locked a card. Users › Access has a Dashboards card (dash.setFor); Modules has Dashboard defaults for DigiTrans. */
+var DASH_DEPT_LIST_ = ['sales', 'purchase', 'stores', 'accounts', 'hr', 'ops', 'mgmt'];   // every department's name, so an old link to one this app has no cards for opens Home
+var DASH_TILE_ = { sales: 'dash_sales', purchase: 'dash_purchase', stores: 'stores_dash', accounts: 'dash_accounts', hr: 'dash_hr', ops: 'dash_ops', mgmt: 'dash_mgmt' };
+/** How a list's row values read: n a count, qty a quantity with its unit, '' none; any other widget's rows are amounts. */
+var DASH_ROWS_ = { acc_bank_match: 'n', acc_tax_due: 'amt' };   // Finance app: the widgets here
+function dashDeptOf(arg) {
+  var t = Object.keys(DASH_TILE_).filter(function (k) { return DASH_TILE_[k] === arg; })[0];   // an old link names the dashboard's tile
+  if (t) return t;
+  if (DASH_DEPT_LIST_.indexOf(arg) >= 0) return arg;
+  if (S.dashDept) return S.dashDept;
+  var kept = ''; try { kept = sessionStorage.getItem('dt_dash') || ''; } catch (e) {}   // a refresh after Back from a card's screen keeps the dashboard
+  return DASH_DEPT_LIST_.indexOf(kept) >= 0 ? kept : 'sales';
+}
+/** Drop 25.1: the dashboard is the department's page; an old link, a notice or a kept place opens that page. */
+PAGES.dash = function (arg) { var d = dashDeptOf(arg); if (!tilesByGroup().some(function (x) { return x.g === d; })) { S.page = 'home'; S.stack = []; whereSave_('home', null); PAGES.home(); return; }   // a dashboard no longer there opens Home, never an empty page
+  S.page = 'group'; whereSave_('group', d); PAGES.group(d); };
+function dashLoad() {
+  var dept = S.dashDept;
+  callAll([['dash.get', { dept: dept, slow: false }, function () {}], ['dash.get', { dept: dept, slow: true }, function () {}]], function (q, s) {
+    if (S.page !== 'group' || S.grp !== dept) return;   // moved on before the answer
+    if (!q) { S.dash = { dept: dept, layout: [], data: {}, failed: true }; drawDash(); return; }   // the quick call failed: say so, never a blank page
+    var data = Object.assign({}, q.data);
+    if (s) Object.assign(data, s.data); else q.layout.forEach(function (l) { if (l.shown && l.slow) data[l.id] = { failed: true }; });   // the slow call failed: those cards say so
+    if (S.page !== 'group' || S.grp !== dept) return;   // moved on before the answer
+    S.dash = { dept: dept, layout: q.layout, data: data, canLock: q.canLock, canArrange: !!q.canArrange }; drawDash();   // Finance app: no full Stores dashboard
+  });
+}
+function dashV(v, unit) {
+  if (v == null || v === '') return '—';
+  if (unit === 'INR') return money(v);
+  if (unit === '%') return Number(v).toLocaleString('en-IN', { maximumFractionDigits: 1 }) + '%';
+  return Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+}
+function dashDay(s) { return /^\d{4}-\d\d-\d\d/.test(String(s || '')) ? fdate(String(s).slice(0, 10)) : esc(s == null ? '' : s); }
+/** Against last month in words and an arrow, never colour alone. */
+function dashCompare(d) {
+  if (d.compare == null || d.value == null) return '';
+  var diff = Number(d.value) - Number(d.compare);
+  if (Math.abs(diff) < 0.005) return '<span class="muted dcmp">= ' + esc(T('dash.same', 'Same as last month')) + '</span>';
+  var up = diff > 0;
+  return '<span class="dcmp" style="color:' + (up ? '#2F6B27' : '#9A3412') + '">' + (up ? '▲ ' + esc(T('dash.rise', 'Up')) : '▼ ' + esc(T('dash.fall', 'Down'))) + ' ' + esc(dashV(Math.abs(diff), d.unit)) + ' ' + esc(T('dash.vs_last', 'against last month')) + '</span>';
+}
+/** The lines under a figure that say more about it, for the widgets that carry more. */
+function dashSub(id, d) {
+  var out = [], add = function (label, val, on) { if (on !== false && val != null && val !== '') out.push([label, val]); };
+  if (id === 'acc_receivable') add(T('opt.overdue', 'Overdue'), money(d.overdue));
+  if (id === 'acc_payable') { add(T('opt.overdue', 'Overdue'), money(d.late), !!d.late); add(T('gr.payables', 'To pay'), d.total == null ? null : money(d.total)); }
+  if (id === 'acc_tax_due') add(T('field.late', 'Late'), d.late, !!d.late);
+  if (id === 'mg_month') { add(T('gr.sales', 'Sales'), money(d.sales)); add(T('gr.purchases', 'Purchases'), money(d.purchases)); }
+  if (id === 'mg_dues') { add(T('gr.receivables', 'To receive'), money(d.value)); add(T('gr.payables', 'To pay'), money(d.payable)); }
+  if (id === 'mg_approvals') add(T('opt.overdue', 'Overdue'), d.overdue, !!d.overdue);
+  return out.length ? '<div class="list">' + out.map(function (x) { return '<div class="item"><span class="grow muted">' + esc(x[0]) + '</span><b>' + (typeof x[1] === 'string' && x[1].charAt(0) === '<' ? x[1] : esc(x[1])) + '</b></div>'; }).join('') + '</div>' : '';
+}
+function dashRow(id, r, d) {
+  var mode = DASH_ROWS_[id], val = '';
+  if (mode === 'n') val = dashV(r.value);
+  else if (mode === 'qty') val = dashV(r.value) + ' ' + (r.uom || r.sub || '');
+  else if (mode !== '' && r.value != null) val = money(r.value);
+  var stx = r.statusKey ? String((S.ui.text && S.ui.text[r.statusKey]) || (r.status ? sentence(r.status) : '')).replace('{n}', r.years || '') : '';   // never the raw key: the code in words, or nothing
+  var chips = (stx ? ' <span class="st ' + esc(r.status || '') + '">' + esc(stx) + '</span>' : '') +
+    (r.late ? ' <span class="chip" style="background:var(--bad-bg);color:var(--bad)">' + ms('schedule', 'font-size:14px') + ' ' + esc(T('field.late', 'Late')) + (typeof r.late === 'number' ? ' · ' + r.late : '') + '</span>' : '');
+  var sub = mode === 'qty' ? '' : dashDay(r.sub);
+  return '<div class="item"><span class="grow"><b>' + esc(r.label || '') + '</b>' + chips + (sub ? '<br><span class="muted">' + sub + '</span>' : '') + '</span>' + (val ? '<b>' + esc(val) + '</b>' : '') + '</div>';
+}
+/** 12 months (or days) as columns: value, and value2 beside it when there is one; a legend in words. */
+function dashCols(series, l1, l2, unit) {
+  var two = series.some(function (x) { return x.value2 != null; }), max = Math.max.apply(null, series.map(function (x) { return Math.max(Number(x.value) || 0, Number(x.value2) || 0); }).concat([1]));
+  var w = 300, h = 90, bw = w / Math.max(series.length, 1);
+  var bars = series.map(function (x, i) {
+    var a = Math.round((Number(x.value) || 0) / max * (h - 4)), b = Math.round((Number(x.value2) || 0) / max * (h - 4)), bwi = two ? bw / 2 - 1 : bw - 2;
+    return (x.value == null ? '' : '<rect x="' + (i * bw + 1).toFixed(1) + '" y="' + (h - a) + '" width="' + bwi.toFixed(1) + '" height="' + a + '" fill="var(--brand)"><title>' + esc(x.label + ' ' + l1 + ' ' + dashV(x.value, unit)) + '</title></rect>') +
+      (two && x.value2 != null ? '<rect x="' + (i * bw + bw / 2).toFixed(1) + '" y="' + (h - b) + '" width="' + bwi.toFixed(1) + '" height="' + b + '" fill="#B45309"><title>' + esc(x.label + ' ' + l2 + ' ' + dashV(x.value2, unit)) + '</title></rect>' : '');
+  }).join('');
+  var key = function (c, t) { return '<span><i style="display:inline-block;width:12px;height:12px;border-radius:2px;background:' + c + ';vertical-align:-1px"></i> ' + esc(t) + '</span>'; };
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="' + esc(l1 + (two ? ', ' + l2 : '')) + '">' + bars + '<line x1="0" y1="' + h + '" x2="' + w + '" y2="' + h + '" stroke="#999"/></svg>' +
+    '<div class="row muted" style="font-size:13px;flex-wrap:wrap">' + key('var(--brand)', l1) + (two ? key('#B45309', l2) : '') + '<span class="grow"></span><span>' + esc((series[0] || {}).label || '') + ' – ' + esc((series[series.length - 1] || {}).label || '') + '</span></div>';
+}
+function dashChart(id, d) {
+  var s = d.series || [];
+  if (!s.length) return '<span class="muted">' + esc(T('dash.none', 'Nothing to show here')) + '</span>';
+  if (id === 'mg_trend') return dashCols(s, T('gr.sales', 'Sales'), T('gr.purchases', 'Purchases'), d.unit);
+  return dashCols(s, T('gr.sales', 'Sales'), '', d.unit);
+}
+function dashLockTag(w) {
+  if (!w.locked) return '';
+  var t = T('dash.locked_by', 'Locked by {name}').replace('{name}', w.lockedBy || '');
+  return '<span class="dlock" role="img" title="' + esc(t) + '" aria-label="' + esc(t) + '">' + ms('lock', 'font-size:18px') + '<span class="muted dlt" style="font-size:12px" aria-hidden="true">' + esc(t) + '</span></span>';
+}
+/** A card: its name (tap to open its screen), the padlock, then the figure, the rows or the chart. */
+function dashCard(w, d) {
+  var cap = T('dash.' + w.id, sentence(w.id)), icon = w.kind === 'chart' ? 'bar_chart' : w.kind === 'list' ? 'list_alt' : 'insights';
+  var head = w.open ? '<button class="dopen" onclick="dashOpen(\'' + w.id + '\')" aria-label="' + esc(cap + ' · ' + T('dash.open', 'Open the screen')) + '">' + ms(icon) + '<b class="grow">' + esc(cap) + '</b>' + ms('chevron_right') + '</button>'
+    : '<span class="row grow">' + ms(icon) + '<b class="grow">' + esc(cap) + '</b></span>';
+  var body;
+  if (!d) body = '<span class="muted">…</span>';
+  else if (d.failed) body = '<span class="muted">' + ms('error', 'font-size:18px;vertical-align:-4px;color:#9A3412') + ' ' + esc(T('dash.failed', 'Could not be worked out')) + '</span>' + (d.late ? '<span class="muted" style="font-size:13px">' + esc(T('dash.late', 'Not worked out in time: open the dashboard again later')) + '</span>' : '');
+  else if (d.empty) body = '<span class="muted">' + esc(T('dash.none', 'Nothing to show here')) + '</span>';
+  else if (w.kind === 'chart') body = dashChart(w.id, d);
+  else {
+    var rows = d.rows || [], n = d.unit === 'INR' && d.count != null ? d.count : Number(d.value);
+    body = '<span class="dbig">' + esc(dashV(d.value, d.unit)) + (d.capped ? '+' : '') + '</span>' + dashCompare(d) + dashSub(w.id, d) +
+      (w.kind === 'list' && rows.length ? '<div class="list">' + rows.slice(0, 5).map(function (r) { return dashRow(w.id, r, d); }).join('') + '</div>' : '') +
+      (w.kind === 'list' && w.open && n > rows.length && rows.length ? '<button class="btn ghost" onclick="dashOpen(\'' + w.id + '\')">' + ms('more_horiz') + esc(d.capped ? I('more').caption : T('dash.more', '{n} more').replace('{n}', n - Math.min(rows.length, 5))) + '</button>' : '');
+  }
+  return '<div class="card dcard" data-w="' + esc(w.id) + '"><div class="row">' + head + dashLockTag(w) + '</div>' + body + '</div>';
+}
+/** Arranging: a switch (none when locked), up and down. */
+function dashEditCard(w, i, n) {
+  var cap = T('dash.' + w.id, sentence(w.id));
+  return '<div class="card dcard' + (w.shown ? '' : ' doff') + '" data-w="' + esc(w.id) + '"><div class="row"><b class="grow">' + esc(cap) + '</b>' + dashLockTag(w) +
+    (w.locked ? '' : '<button class="switch' + (w.shown ? ' on' : '') + '" role="switch" aria-checked="' + !!w.shown + '" aria-label="' + esc(cap) + '" onclick="dashTick(' + i + ')"></button>') + '</div>' +
+    (w.shown ? '' : '<span class="muted">' + esc(T('dash.hidden', 'Hidden: not on your dashboard')) + '</span>') +
+    '<div class="row" style="gap:8px"><button type="button" class="mini" onclick="dashMove(' + i + ',-1)"' + (i ? '' : ' disabled') + ' aria-label="' + esc(T('dash.up', 'Move up')) + '">' + ms('arrow_upward', 'font-size:18px') + esc(T('dash.up', 'Move up')) + '</button>' +
+    '<button type="button" class="mini" onclick="dashMove(' + i + ',1)"' + (i < n - 1 ? '' : ' disabled') + ' aria-label="' + esc(T('dash.down', 'Move down')) + '">' + ms('arrow_downward', 'font-size:18px') + esc(T('dash.down', 'Move down')) + '</button></div></div>';
+}
+function drawDash() {
+  var d = S.dash, ed = S.dashEdit, gc = grpCap(d.dept), title = gc.caption !== 'grp_' + d.dept ? gc.caption : T('dash.dept_' + d.dept, sentence(d.dept));   // Drop 25.1: the department's name
+  var html = bar(title, gc.icon, true) + '<main>' +
+    (d.canLock && !ed ? '<button class="btn ghost" id="dashPeopleBtn" onclick="go(\'dashPeople\')">' + ms('manage_accounts') + esc(T('dash.people', 'People\'s dashboards')) + '</button>' : '') +
+    (d.layout.length && d.canArrange ? '<div class="row"><span class="grow"></span><button class="btn ghost" id="dashArrangeBtn" onclick="dashArrange()" aria-pressed="' + !!ed + '">' +   // under the header: a phone's header has no room left
+    (ed ? ms('close') + esc(I('cancel').caption) : ms('tune') + esc(T('dash.arrange', 'Arrange'))) + '</button></div>' : '');
+  if (d.failed) html += '<div class="card" style="align-items:center;padding:32px">' + ms('error', 'font-size:48px;color:#9A3412') + '<b>' + esc(T('dash.failed', 'Could not be worked out')) + '</b></div>';
+  else if (ed) {
+    html += '<div class="banner">' + ms('tune') + '<span>' + esc(T('dash.arrange_help', 'Switch a card off to hide it; move cards up or down. A padlock means it was set for you.')) + '</span></div>' +
+      '<div class="dashgrid">' + ed.map(function (w, i) { return dashEditCard(w, i, ed.length); }).join('') + '</div>' +
+      '<button class="btn" id="dashSave" onclick="saveDash()"' + (S.dashChanged ? '' : ' disabled title="' + esc(T('msg.change_first', 'Change something first')) + '"') + '>' + ms('check_circle') + esc(I('save').caption) + '</button>' +   // grey until a change, also when every card is locked
+      '<button class="btn ghost" id="dashReset" onclick="dashReset()">' + ms('restart_alt') + esc(T('dash.my_defaults', 'Back to my defaults')) + '</button>';
+  } else {
+    var shown = d.layout.filter(function (w) { return w.shown; });
+    html += shown.length ? '<div class="dashgrid">' + shown.map(function (w) { return dashCard(w, d.data[w.id]); }).join('') + '</div>'
+      : '<div class="card" style="align-items:center;padding:32px">' + ms('dashboard', 'font-size:48px;color:var(--brand-text)') + '<b>' + esc(T('dash.none', 'Nothing to show here')) + '</b></div>';
+  }
+  $('#app').innerHTML = html + (ed ? '' : deptTiles(d.dept)) + '</main>';   // Drop 25.1: the department's tasks under its cards
+  if (typeof drawSide === 'function') drawSide();
+}
+function dashArrange() {
+  if (S.dashEdit) { S.dashEdit = null; drawDash(); return; }
+  S.dashEdit = S.dash.layout.map(function (w) { return Object.assign({}, w); }); S.dashMoved = false; S.dashChanged = false; S.dirty = {};
+  drawDash();
+}
+function dashTick(i) { var w = S.dashEdit[i]; if (w.locked) return; w.shown = !w.shown; S.dashChanged = true; drawDash(); }
+function dashMove(i, by) {
+  var e = S.dashEdit, j = i + by; if (j < 0 || j >= e.length) return;
+  var x = e[i]; e[i] = e[j]; e[j] = x; S.dashMoved = true; S.dashChanged = true; drawDash();
+}
+function saveDash() {
+  var moved = S.dashMoved, items = S.dashEdit.map(function (w, i) { return { id: w.id, shown: !!w.shown, sort: moved ? (i + 1) * 10 : null }; });   // the order only when it was changed: the rest stays From role
+  call('dash.arrange', { dept: S.dashDept, items: items }, function () { S.dashEdit = null; toast(T('msg.saved', 'Saved'), 'dashboard'); dashLoad(); });
+}
+function dashReset() { call('dash.arrange', { dept: S.dashDept, reset: true }, function () { S.dashEdit = null; toast(T('msg.saved', 'Saved'), 'restart_alt'); dashLoad(); }); }
+/** Opens a card's screen with the filter its screen reads (open.args put into S first; an object is merged into the screen's own). */
+function dashOpen(id) {
+  var w = S.dash.layout.filter(function (x) { return x.id === id; })[0], o = w && w.open; if (!o || !PAGES[o.page]) return;
+  var a = o.args || {};
+  Object.keys(a).forEach(function (k) { var x = a[k]; S[k] = x && typeof x === 'object' && !Array.isArray(x) && S[k] && typeof S[k] === 'object' ? Object.assign({}, S[k], x) : x; });
+  go(o.page);
+}
+/* ---- Users › Access: the person's dashboard cards (From role / Show / Hide, Lock), with a reason */
+function dashAccState(w) { return w.fromRole ? 'role' : w.shown ? 'show' : 'hide'; }
+function dashAccessCard(d) {
+  if (!d || !d.widgets) return '';
+  var p = S.accDash || (S.accDash = {}), html = '<div class="card" id="dashAccCard"><b class="row">' + ms('dashboard') + esc(T('dash.card_title', 'Dashboards')) + '</b><span class="muted">' + esc(T('dash.access_help', 'Show or hide a dashboard card for this person; Lock stops them changing it. Your reason is logged and they are told.')) + '</span>';
+  if (!d.widgets.length) html += '<span class="muted">' + esc(T('dash.none', 'Nothing to show here')) + '</span>';
+  DASH_DEPT_LIST_.forEach(function (dept) {
+    var ws = d.widgets.filter(function (w) { return w.dept === dept; }); if (!ws.length) return;
+    html += '<b class="row" style="margin-top:4px">' + ms(I(DASH_TILE_[dept]).icon, 'font-size:18px') + esc(T('dash.dept_' + dept, sentence(dept))) + '</b><div class="list">' + ws.map(function (w) {
+      var x = p[w.id] || { st: dashAccState(w), locked: !!w.locked }, ch = x.st !== dashAccState(w) || x.locked !== !!w.locked;
+      return '<div class="item' + (ch ? ' pending' : '') + '" data-dw="' + esc(w.id) + '" style="flex-wrap:wrap"><span class="grow">' + ms(w.shown ? 'visibility' : 'visibility_off', 'font-size:18px') + ' <b>' + esc(T('dash.' + w.id, sentence(w.id))) + '</b>' +
+        (w.locked ? '<br><span class="muted">' + ms('lock', 'font-size:14px') + ' ' + esc(T('dash.locked_by', 'Locked by {name}').replace('{name}', w.lockedBy || '')) + '</span>' : '') + '</span>' +
+        '<span class="chips" role="group">' + chipOn(x.st === 'role', T('dash.from_role', 'From role'), 'dashAccSet(\'' + w.id + '\',\'role\')', ' data-st="role"') +
+        chipOn(x.st === 'show', T('dash.show', 'Show'), 'dashAccSet(\'' + w.id + '\',\'show\')', ' data-st="show"') + chipOn(x.st === 'hide', T('dash.hide', 'Hide'), 'dashAccSet(\'' + w.id + '\',\'hide\')', ' data-st="hide"') + '</span>' +
+        '<label class="check"><input type="checkbox"' + (x.locked ? ' checked' : '') + ' onchange="dashAccLock(\'' + w.id + '\',this.checked)">' + ms('lock', 'font-size:18px') + '<span>' + esc(T('dash.lock', 'Lock')) + '</span></label></div>';
+    }).join('') + '</div>';
+  });
+  if (d.widgets.length) html += '<label class="f">' + esc(T('field.reason', 'Why')) + '<input id="dash_acc_why" data-f="reason" value="' + esc(S.dashAccWhy || '') + '" oninput="S.dashAccWhy=this.value"></label>' +
+    '<button class="btn" id="dashAccSave" data-needs="dash_acc_why" onclick="saveDashFor()">' + ms('sync') + esc(T('action.update', 'Update')) + '</button>';
+  return html + '</div>';
+}
+function dashAccRedraw() { var c = $('#dashAccCard'); if (c) c.outerHTML = dashAccessCard(S.acc); needsArm(); armGates(); }
+/* ---- People's dashboards: for holders of mdm.user_widget.lock without Users › Access (a GM): pick a person, then the same card */
+PAGES.dashPeople = function () { call('dash.people', {}, function (d) { S.dashPpl = d.people; drawDashPeople(); }); };
+function drawDashPeople() {
+  $('#app').innerHTML = bar(T('dash.people', 'People\'s dashboards'), 'manage_accounts', true) + '<main><span class="muted">' + esc(T('dash.people_help', 'Pick a person to show, hide or lock their dashboard cards.')) + '</span>' +
+    (S.dashPpl.length ? '<div class="card list">' + S.dashPpl.map(function (u) {
+      return '<button class="item" style="text-align:left;background:none;border:0;font:inherit;color:inherit;width:100%;min-height:48px;cursor:pointer" data-u="' + esc(u.id) + '" onclick="dashForOpen(\'' + u.id + '\')">' + ms('person', 'color:var(--brand-text)') + '<span class="grow"><b>' + esc(u.name) + '</b><br><span class="muted">' + esc(u.roles.join(', ')) + '</span></span>' + ms('chevron_right') + '</button>';
+    }).join('') + '</div>' : '<span class="muted">' + esc(T('dash.none', 'Nothing to show here')) + '</span>') + '</main>';
+}
+function dashForOpen(id) { S.accDash = {}; S.dashAccWhy = ''; call('dash.widgetsFor', { userId: id }, function (d) { S.acc = { user: { id: d.userId, name: d.name }, widgets: d.widgets }; go('dashFor'); }); }
+PAGES.dashFor = function () {
+  var d = S.acc; if (!d || !d.widgets) return back();
+  $('#app').innerHTML = bar(d.user.name, 'dashboard', true) + '<main>' + dashAccessCard(d) + '</main>';
+};
+function dashAccGet(id) { var w = S.acc.widgets.filter(function (x) { return x.id === id; })[0]; return S.accDash[id] || { st: dashAccState(w), locked: !!w.locked }; }
+function dashAccSet(id, st) { var x = dashAccGet(id); S.accDash[id] = { st: st, locked: x.locked }; dashAccRedraw(); }
+function dashAccLock(id, on) { var x = dashAccGet(id); S.accDash[id] = { st: x.st, locked: !!on }; dashAccRedraw(); }
+function saveDashFor() {
+  var items = S.acc.widgets.filter(function (w) { var x = S.accDash[w.id]; return x && (x.st !== dashAccState(w) || x.locked !== !!w.locked); }).map(function (w) {
+    var x = S.accDash[w.id]; return { id: w.id, shown: x.st === 'role' ? null : x.st === 'show', locked: x.locked };
+  });
+  if (!items.length) { toast(T('msg.nothing_to_change', 'Nothing to change: already as asked'), 'info'); return; }
+  call('dash.setFor', { userId: S.acc.user.id, items: items, reason: v('dash_acc_why') }, function (r) {
+    S.acc.widgets = r.widgets; S.accDash = {}; S.dashAccWhy = ''; dashAccRedraw(); toast(T('msg.saved', 'Saved'), 'dashboard');
+  });
+}
+/* ---- Modules (DigiTrans only): the roles each widget starts on for in this company */
+function dashDefaultsCard() {
+  if (!S.me || !S.me.isDigiTrans) return '';
+  if (!S.dashDef) {
+    if (!S.dashDefAsked) {
+      S.dashDefAsked = true;
+      var redraw = function (r) { S.dashDef = r; if (S.page === 'modules' && S.mod) { var y = window.scrollY; drawModules(); window.scrollTo(0, y); } };
+      google.script.run.withSuccessHandler(function (r) { redraw(r && r.ok ? r.data : { failed: true }); }).withFailureHandler(function () { redraw({ failed: true }); }).api('dash.defaults', {}, S.token);
+    }
+    return '';
+  }
+  if (S.dashDef.failed) return '<div class="card" id="dashDefCard"><b class="row">' + ms('dashboard_customize') + esc(T('dash.defaults_title', 'Dashboard defaults')) + '</b><span class="muted">' + ms('error', 'font-size:18px;vertical-align:-4px;color:#9A3412') + ' ' + esc(T('dash.failed', 'Could not be worked out')) + '</span></div>';
+  var D = S.dashDef, names = {}; D.roles.forEach(function (r) { names[r.code] = r.name; });
+  var html = '<div class="card" id="dashDefCard"><b class="row">' + ms('dashboard_customize') + esc(T('dash.defaults_title', 'Dashboard defaults')) + '</b>';
+  DASH_DEPT_LIST_.forEach(function (dept) {
+    var ws = D.widgets.filter(function (w) { return w.dept === dept; }); if (!ws.length) return;
+    html += '<details><summary class="row" style="min-height:44px;cursor:pointer">' + ms(I(DASH_TILE_[dept]).icon, 'font-size:18px') + '<b>' + esc(T('dash.dept_' + dept, sentence(dept))) + '</b> <span class="muted">' + ws.length + '</span></summary><div class="list">' + ws.map(function (w) {
+      return '<div class="item" style="flex-wrap:wrap"><span class="grow"><b>' + esc(T('dash.' + w.id, sentence(w.id))) + '</b>' + (w.tuned ? ' <span class="chip on">' + esc(T('dash.tuned', 'Changed for this company')) + '</span>' : '') +
+        '<br><span class="muted">' + esc(T('dash.starts_for', 'Starts on for')) + ': ' + esc(w.roles.length ? w.roles.map(function (c) { return names[c] || opt(c); }).join(', ') : T('dash.nobody', 'Nobody: only those who turn it on')) + '</span></span>' +
+        '<button class="mini" data-dd="' + esc(w.id) + '" onclick="ddOpen(\'' + w.id + '\')">' + ms('edit', 'font-size:18px') + esc(I('edit').caption) + '</button></div>';
+    }).join('') + '</div></details>';
+  });
+  return html + '</div>';
+}
+function ddChips() {
+  var D = S.dashDef, pick = S.ddPick;
+  return D.roles.filter(function (r) { return r.on !== false || pick.indexOf(r.code) >= 0; }).sort(function (a, b) { return (a.dept + a.name).localeCompare(b.dept + b.name); }).map(function (r) { return chipOn(pick.indexOf(r.code) >= 0, r.name, 'ddTick(\'' + r.code + '\')', ' data-role="' + esc(r.code) + '"'); }).join('');
+}
+function ddOpen(id) {
+  var w = S.dashDef.widgets.filter(function (x) { return x.id === id; })[0]; S.ddId = id; S.ddPick = w.roles.slice();
+  openModal(T('dash.' + id, sentence(id)), 'dashboard_customize', '<b>' + esc(T('dash.starts_for', 'Starts on for')) + '</b><div class="chips" id="dd_chips" role="group" style="flex-wrap:wrap">' + ddChips() + '</div>' +
+    fld('dd_reason', T('field.reason', 'Why'), '', '', 'reason') + '<button class="btn" id="ddSave" data-needs="dd_reason" onclick="saveDashDefault()">' + ms('check_circle') + esc(I('save').caption) + '</button>');
+  needsArm();
+}
+function ddTick(code) { var i = S.ddPick.indexOf(code); if (i >= 0) S.ddPick.splice(i, 1); else S.ddPick.push(code); $('#dd_chips').innerHTML = ddChips(); }
+function saveDashDefault() {
+  call('dash.defaultsSave', { widgetId: S.ddId, roles: S.ddPick, reason: v('dd_reason') }, function (r) { S.dashDef = r; closeModal(); var y = window.scrollY; drawModules(); window.scrollTo(0, y); toast(T('msg.saved', 'Saved'), 'dashboard_customize'); });
 }
 PAGES.branches = function () { call('branches.list', {}, function (d) { S.brd = d; drawBranches(); }); };
 function drawBranches() {
@@ -3750,6 +4018,7 @@ function helpTopic(id) {   // Drop 18.1: the guide carries titles; the text come
 }
 function helpNeed(id, then) { if (HELP.body[id]) return then(); var again = false; dcCall('help.topic', { id: id, lang: S.lang }, function (b) { HELP.body[id] = b; if (!again) { again = true; then(); } }); }
 function helpForPage(page) {
+  if (page === 'group') page = typeof hasDash === 'function' && hasDash(S.grp) ? 'dash' : 'home';   // Drop 25.1: a department page opens Help on dashboards when it has one, else on Getting started
   var ts = (HELP.data.topics || []).filter(function (t) { return t.pages.indexOf(page) >= 0; });
   return ts.filter(function (t) { return t.open; })[0] || ts[0];
 }
