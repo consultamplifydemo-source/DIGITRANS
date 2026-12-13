@@ -280,6 +280,17 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 
   // 5. Typed text starts with a capital; old rows brought in step (Caps.gs)
   if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } }
+  // 6. Drop 25 (sales-1.1): dashboard widget defaults for every company (the full system's step 67)
+  //    a row per widget per company from the registry (Dashboards.gs); a row DigiTrans tuned is left alone. The other companies
+  //    are also topped up by dtGroupTopUp_; both seed from the registry, never from another company's tuning.
+  if (typeof dtDashSeed_ === 'function' && colsBy['cfg.dashboard_widget']) {
+    var dwRows = tab('cfg', 'dashboard_widget').rows;
+    tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (c) {
+      var dwUpd = 0;
+      dtDashSeed_(c.id, dwRows, function (rs) { add('cfg', 'dashboard_widget', rs); }, function (r, ch) { upd('cfg', 'dashboard_widget', r, ch); dwUpd++; });
+      if (dwUpd) log.push('Dashboard defaults brought in step: ' + dwUpd);
+    });
+  }
 }
 
 /** Ledger groups: [name, parent, nature, sort order, Schedule III line] (the first install's chart; Indirect income from Drop 6). */
@@ -345,7 +356,7 @@ var SA_APPROVALS_ = [
 var SA_SETTINGS_ = [
   // general
   ['backup.enabled', 'yes', 'CORE'], ['backup.keep_days', '14', 'CORE'], ['reminders.enabled', 'yes', 'CORE'],   // Drop 6.1
-  ['approvals.remind_hours', '24', 'CORE'], ['approvals.escalate_hours', '48', 'CORE'], ['home.grouping', 'flat', 'CORE'],   // Drop 7
+  ['approvals.remind_hours', '24', 'CORE'], ['approvals.escalate_hours', '48', 'CORE'],   // Drop 7 (home.grouping retired by Drop 25.1: not seeded; a row an older install has stays, hidden)
   ['parties.require_documents', 'yes', 'CORE'],   // Drop 7.1
   ['parties.expired_docs', 'warn', 'CORE'], ['parties.expiry_remind_days', '30', 'CORE'], ['parties.expiry_exception_levels', 'L1,L2', 'CORE'],   // Drop 17.2
   ['parties.strict_ids', 'yes', 'CORE'], ['parties.verify_checklist', 'yes', 'CORE'], ['parties.read_documents', 'yes', 'CORE'],   // Drop 17.3
@@ -381,6 +392,7 @@ function dtSetupUpdate_(ss, tab, cols, row, changes, ctx) {
   full.version = Number(full.version || 0) + 1; full.updated_at = dtNow_(); full.updated_by = (ctx && ctx.userId) || ''; full.tx_id = 'setup';
   sh.getRange(row._row, 1, 1, header.length).setValues([header.map(function (h) { return full[h]; })]);
   Object.keys(changes).forEach(function (k) { row[k] = changes[k]; });
+  if (cols[0] && cols[0].schema) { try { Store.forget(cols[0].schema + '.' + cols[0].table); } catch (e) {} }   // Drop 24.5: the change mark is renewed
 }
 
 var GST_STATES_ = [

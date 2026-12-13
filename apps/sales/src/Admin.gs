@@ -48,7 +48,10 @@ function apiAccessGet_(p, user) {
       state: o ? o.effect : 'role', reason: o ? o.reason : '', until: o && o.valid_to ? o.valid_to : '', by: o ? names[o.granted_by] : '', mayGrant: user.can(pm.code) || user.roles.indexOf('CLIENT_SUPER') >= 0 || user.isDigiTrans });
   });
   var roles = Store.all('mdm.role').filter(function (r) { return roleIds.indexOf(r.id) >= 0; }).map(function (r) { return r.name; });
-  return { user: { id: u.id, name: u.display_name, login: u.login, roles: roles },
+  // Drop 25: the person's dashboard widgets, for an admin who may set and lock them (same rules as dash.setFor)
+  var widgets = null;
+  if (typeof dtDashWidgetsFor_ === 'function' && (user.isDigiTrans || user.can('mdm.user_widget.lock'))) { try { widgets = dtDashWidgetsFor_(dtDashSetTarget_({ userId: u.id }, user)); } catch (e) { widgets = null; } }
+  return { user: { id: u.id, name: u.display_name, login: u.login, roles: roles }, widgets: widgets,
     modules: Object.keys(byMod).map(function (code) {
       var f = byMod[code].sort(function (a, b) { return a.code.localeCompare(b.code); });
       var has = f.filter(function (x) { return x.state === 'allow' || (x.role && x.state !== 'deny'); }).length;
@@ -157,9 +160,9 @@ var SETTING_SPEC = {   // Sales app: only the settings this app seeds and reads
   'parties.expiry_remind_days': { group: 'general', kind: 'int', min: 0, max: 180, label: 'Days before a document expires to remind the party and the staff (0 = only on the day)' },
   'parties.expiry_exception_levels': { group: 'general', kind: 'list', choices: ['L1', 'L2', 'L3'], label: 'Levels that may let business with a party carry on although a document has expired (people with the right to decide it)' },
   'parties.read_documents': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account' },
-  'home.grouping': { group: 'general', kind: 'choice', choices: ['flat', 'grouped'], label: 'Home screen: all icons, or grouped by department (each person can change their own)' },
+
 };
-var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$|commission\.who$|tds\.enabled$|purchase\.(spot_min_quotes|spot_repeat_limit|emergency_record_hours|vendor_approval)$)/;   // sales: a sale's commission always goes to who made the order; vendors (agents) have no approval steps here   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests; Drop 23: the old spot and emergency tracks' settings (kept for orders from before)
+var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$|home\.grouping$|commission\.who$|tds\.enabled$|purchase\.(spot_min_quotes|spot_repeat_limit|emergency_record_hours|vendor_approval)$)/;   // sales: a sale's commission always goes to who made the order; vendors (agents) have no approval steps here   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests; Drop 23: the old spot and emergency tracks' settings (kept for orders from before)
 
 function apiSettings_(p, user) {
   var names = {}, people = {}; Store.all('mdm.user', true).forEach(function (x) { names[x.id] = x.display_name; if (!dtBool_(x.is_protected)) people[x.id] = true; });

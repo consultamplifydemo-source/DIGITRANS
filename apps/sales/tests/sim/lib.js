@@ -2,7 +2,7 @@
 require('./run.js');
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SRC = (process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(__dirname, '../../src')) + path.sep;   // Drop 24.4: DT_SRC=<dir> loads another tree (the built one)
-['Core.gs', 'Api.gs', 'Ledger.gs', 'Masters.gs', 'Common.gs', 'Sales.gs', 'Archive.gs', 'Admin.gs', 'Registers.gs', 'CreditNotes.gs', 'Receivables.gs', 'Jobs.gs', 'Org.gs', 'Checks.gs', 'Returns.gs', 'Refunds.gs', 'Import.gs', 'Docs.gs', 'StockAlerts.gs', 'Help.gs', 'HelpData.gs', 'Roles.gs', 'Group.gs', 'Books.gs', 'YearEnd.gs', 'Crm.gs', 'Billing.gs', 'Pos.gs', 'Industry.gs', 'Loyalty.gs', 'Distributors.gs', 'Franchise.gs', 'Online.gs', 'Property.gs', 'Documents.gs', 'DocExpiry.gs', 'Verify.gs', 'Copy.gs', 'Reset.gs', 'YearsAside.gs', 'HelpHi.gs', 'HelpMl.gs', 'Glossary.gs', 'GlossaryHi.gs', 'GlossaryMl.gs', 'CreditGroups.gs', 'History.gs', 'Caps.gs', 'Scenario.gs'].forEach(f => { if (fs.existsSync(SRC + f)) vm.runInThisContext(fs.readFileSync(SRC + f, 'utf8')); });
+['Core.gs', 'Api.gs', 'Ledger.gs', 'Masters.gs', 'Common.gs', 'Sales.gs', 'Archive.gs', 'Admin.gs', 'Registers.gs', 'CreditNotes.gs', 'Receivables.gs', 'Jobs.gs', 'Org.gs', 'Checks.gs', 'Returns.gs', 'Refunds.gs', 'Import.gs', 'Docs.gs', 'StockAlerts.gs', 'Help.gs', 'HelpData.gs', 'Roles.gs', 'Group.gs', 'Books.gs', 'YearEnd.gs', 'Crm.gs', 'Billing.gs', 'Pos.gs', 'Industry.gs', 'Loyalty.gs', 'Distributors.gs', 'Franchise.gs', 'Online.gs', 'Property.gs', 'Documents.gs', 'DocExpiry.gs', 'Verify.gs', 'Copy.gs', 'Reset.gs', 'YearsAside.gs', 'HelpHi.gs', 'HelpMl.gs', 'Glossary.gs', 'GlossaryHi.gs', 'GlossaryMl.gs', 'CreditGroups.gs', 'History.gs', 'Dashboards.gs', 'Caps.gs', 'Scenario.gs'].forEach(f => { if (fs.existsSync(SRC + f)) vm.runInThisContext(fs.readFileSync(SRC + f, 'utf8')); });
 // Drop 19.80 pass 4: CAPS_AUDIT=<file> records saved values that start with a small letter in a free-text column the rule leaves alone
 if (process.env.CAPS_AUDIT && typeof dtCapsRow_ === 'function') {
   const capsOrig = dtCapsRow_;
@@ -22,7 +22,7 @@ if (!process.env.DT_PV) ['parties.strict_ids', 'parties.verify_checklist', 'part
 {
   const raw = global.api;
   global.apiRaw = raw;   // the server as it is, for tests of the switches themselves
-  global.api = function (action, payload, token) {
+  global.api = function (action, payload, token, ifStamp) {   // Drop 24.5: the stamp passes through
     if (action === 'modules.apply' || action === 'modules.switch') {
       const now = raw('modules.list', {}, token);
       if (now.ok) {
@@ -35,7 +35,7 @@ if (!process.env.DT_PV) ['parties.strict_ids', 'parties.verify_checklist', 'part
         payload = Object.assign({}, payload, { changes }); action = 'modules.apply';
       }
     }
-    return raw(action, payload, token);
+    return ifStamp === undefined ? raw(action, payload, token) : raw(action, payload, token, ifStamp);
   };
 }
 let failures = 0;
