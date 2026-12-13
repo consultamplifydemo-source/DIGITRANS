@@ -62,7 +62,7 @@ function dtDashClone_(x) {
 /** May the person see this widget: its action's rights, its own condition, its module (on, not hidden for them), its part. */
 function dtDashAllowed_(user, w) {
   if (!w) return false;
-  var spec = dtActionSpec_(w.src);
+  var spec = null; try { spec = dtActionSpec_(w.src); } catch (e) { return false; }   // a registry not loaded (a test that loads only some files): not allowed, never an error on Home
   if (!spec || !dtActionGuard_(w.src, spec, user)) return false;
   if (w.mod && user.modules && user.modules[w.mod] === false) return false;
   if (w.mod && user.hiddenModules && user.hiddenModules[w.mod]) return false;
