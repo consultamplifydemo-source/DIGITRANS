@@ -126,10 +126,11 @@ out by the screen's own code, every table read once; no sealed value in any colu
 - **Checks:** **10.13 Audit trail** (`wf.audit_log.view`; the HR Manager does not hold it, as in the full system).
 - Titles and column labels are English, as in the full system's registers; the PDF is a plain table with the company name.
 
-## The dictionary is a subset of dd-3.04
-- `tools/dictionary/source/dd-3.04.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
-  kept (102 tables, 2,105 columns; 25 columns dropped from kept tables; 260 tables left out; 314 rights; 30 roles: 19 system roles,
-  every one of dd-3.04's, and 11 job roles of the kept modules). `source/app.json` has `modules`, `text_drop`, `text_keep` (25
+## The dictionary is a subset of dd-3.08
+- `tools/dictionary/source/dd-3.08.json` is the full system's `tests/sim/dictionary.json` (was dd-3.04 until hr-1.2; `hr.js` and
+  `calls.js` read the newest `source/dd-*.json`). `source/tables.txt` lists the tables
+  kept (104 tables, 2,137 columns; 25 columns dropped from kept tables; 260 tables left out; 314 rights; 30 roles: 19 system roles,
+  every one of dd-3.08's, and 11 job roles of the kept modules). `source/app.json` has `modules`, `text_drop`, `text_keep` (25
   captions of dropped groups the kept screens name: `acc.*` for the bank card, `pe.*` for staff provisions, `ic.company_here`,
   `fa.post`, `fa.else_posts`; `vi.move_up` and `acc.on_bills` went in the final review: no screen names them), `exclude` (the C1, C2, C5 tables not used, `mdm.tax_code`, `mdm.hsn_sac`,
   `mdm.cost_centre`, `purchase.transfer_invoice`), **`keep_columns`** (`hr.document`, module C11, call 7), **`keep_perms`**
@@ -137,7 +138,7 @@ out by the screen's own code, every table read once; no sealed value in any colu
   `mdm.group`: rights with no table of their own: the Excel import, statutory export, group companies). **No `grant` and no
   `depends_ok`.** `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (20:
   work rule, last day asked, joined, outside interviewer, requisition, scorecards, messages, Reports and its groups, joiners, leavers,
-  leave year, leave type, kind of run, the funnel). `EXTRACT.md` lists every dropped column and why.
+  leave year, leave type, kind of run, the funnel; Lang 9's 23 `app.` captions come from dd-3.08 itself). `EXTRACT.md` lists every dropped column and why.
 - Nothing is renamed, retyped or added except `app.` captions; `tests/sim/hr.js` proves it against the full dictionary, that every
   right the kept code names is in it, and that `subset.py` is the shared cutter. `DT_LEFT_OUT` (end of `Dictionary.gs`) lists the
   full system's other tables: reading one gives no rows, writing one fails (`left_out`; `Store.leftOut`, test `leftout.js`).
@@ -147,7 +148,9 @@ out by the screen's own code, every table read once; no sealed value in any colu
   only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and `EXTRACT.md`. Then raise
   `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` (empty today) for a renamed or dropped
   column of a tab holding data, run the tests (`hr.js` first), deploy, run `setupAll()`.
-- **Version:** `hr-1.1` (raised 13 Dec 2026 for the parity port's 23 `app.` captions: dtpeople, installed 12 Dec 2026, runs `setupAll()` after the deployment to bring them in). Raise it again with each dictionary change.
+- **Version:** `hr-1.2` (13 Dec 2026: cut from dd-3.08 for Drops 25 and 25.1: `mdm.user_widget`, `cfg.dashboard_widget`, their rights,
+  `wf.approval_request.view_all`, the dashboard and department captions; hr-1.1 was the parity port's 23 `app.` captions). dtpeople,
+  installed 12 Dec 2026, runs `setupAll()` after the deployment to bring them in. Raise it again with each dictionary change.
 
 ## Code differences from the full system
 - **Files:** 46 of the full system's 131 files stay (43 `.gs`, `Index.html`, `Portal.html`, `appsscript.json`), plus the new `Common.gs`; 85 were dropped (the
@@ -185,10 +188,46 @@ out by the screen's own code, every table read once; no sealed value in any colu
   kept), with hand edits for each branch naming another department; `Portal.html` keeps the candidate and outside interviewer pages.
   Help by `tools/apps/helpcut.js` from `tools/help-keep.json` and `tools/help-patch.json` (edits in three languages, idempotent).
   `aside.set` / `aside.back` (old years set aside) and `archive.record` / `archive.restore` stay on the server without a screen.
-- `Util.gs`: client `hr`, Drive folder `DigiTrans › hr`, config `hr_config`, `DD_VERSION` `hr-1.1`, product name `DigiTrans HR`.
+- `Util.gs`: client `hr`, Drive folder `DigiTrans › hr`, config `hr_config`, `DD_VERSION` `hr-1.2`, product name `DigiTrans HR`.
+
+## Drops ported from the full system after the build (13 Dec 2026, Amplify said yes to all three)
+- **Drop 24.5, lists and Help kept on the device** (main d352744, with its review fixes). Server: `Store._reads`, change marks renewed
+  after the flush (`Store._dirty`, `Store.renew`, `dtFlushRenew_` in every entry point; stamps on their own mark `Store._sk`, which a
+  sign-in's quiet write leaves alone), `Store._copyOk`; `api(action, payload, token, ifStamp)` with `CACHE_READS_` cut to the app's
+  actions: mode `stamp` for `help.guide` and `help.topic` (`{same:true}` with no spreadsheet read; key with person, company,
+  `DT_SEES_DT_`, language, day, `DT.DD_VERSION`, `DT_BUILD_ID` from `tools/build.js`, `CACHE_PROPS_`); no `draw` reads (the app
+  has no parties, items or order forms). Page: IndexedDB `dt_cache` (`dcCall`, `dcKeep`), cleared on any save, sign-in, sign-out
+  (local first), company switch and error answers, 7-day sweep. Help topic screens gains the what-if in three languages. Tests
+  `drop245a.js`, `drop245.js`, `ui245.js`; `tests/build/build.js` checks the built tree's build id.
+- **Drop 25, the People & HR dashboard** (main bef5012). `src/Dashboards.gs`: the full system's engine (`dtDashAllowed_`,
+  `dtDashDefaults_`, `dtDashLayout_`, `dtDashCall_`, budget `DASH_BUDGET_MS_` 8 s with test hook `DT_DASH_BUDGET_MS_`), actions
+  `dash.get/arrange/setFor/people/widgetsFor/defaults/defaultsSave` (`DASH_ACTIONS`, found by `dtActionSpec_` in Api.gs), tables
+  `mdm.user_widget`, `cfg.dashboard_widget`, rights `mdm.user_widget.*` (lock: GM and the Super admins), seed step 9 in
+  `dtUpgrade_` (`dtDashSeed_`, also in `dtGroupTopUp_` for a new group company). `DASH_DEPTS_` is `['hr']` only, and D1 (owner,
+  GM) takes the HR dashboard (`DASH_DEPT_OF_`). **Widgets kept (7), each its screen's action:** hr_headcount (employees.list),
+  hr_today (att.team), hr_leave_waiting (leave.team), hr_coming (employees.coming), hr_payroll (pay.home), hr_hiring (rec.home),
+  hr_notice (exit.home). **Left out (40), not stubbed:** the Sales, Purchase, Stores, Accounts and Production widgets (their screens'
+  actions, e.g. orders.list, po.list, stores.dashboard, coa.get, statements.ageing, fs.get, prod.home, are not in this app); the
+  Management widgets mg_month, mg_cash, mg_dues, mg_stock, mg_trend (fs.get, coa.get, stores.dashboard not here), mg_approvals
+  (approvals.list gone, RH3) and mg_people (its screen is here but the app has no Management department: no group report,
+  consolidation or reporting tile). Screens: the dashboard cards, Arrange, Users › Access › Dashboards, People's dashboards
+  (`PAGES.dashPeople`, `PAGES.dashFor`), Modules › Dashboard defaults; no chart card and no full Stores dashboard button.
+- **Drop 25.1, a department opens on its dashboard** (main 4e94ccc). `me` sends `dashDepts` and no dashboard tile (`dash_hr` stays
+  in `TILES` for Help and its test); `me.layout` is always grouped; `PAGES.group` draws the cards then the department's tasks under
+  Work in People & HR (`deptTiles`), `PAGES.dash` redirects there, Back and a refresh keep the department (`whereSave_` keeps
+  `S.grp`), the side menu's headings are buttons, `dashForget` on sign-out and company switch. Retired: `home.grouping` (the
+  setting is hidden by `SETTING_HIDDEN_` and no longer seeded), the Home switch and `home.layout` (`mdm.user.home_layout` marked not
+  used). No `ops` or `mgmt` department: this app has no tiles for them. Help topics start (departments) and dashboards (new, with
+  How do I hide something on my dashboard?), the Everyday work flowchart's dashboard box, in three languages.
+- **Tests:** `drop25a.js` (dictionary, rights, me), `drop25.js` (the engine with test widgets), `drop25c.js` (the seven widgets
+  against their screens, every role), `ui25.js` (phone in Malayalam, desktop in Hindi); `tilenav.js` (from main) for a page test that
+  taps a task's tile on Home. An install made with dtpeople's live code (09822b9, hr-1.0) and used, then upgraded with `setupAll()`,
+  gets the two tables, the dictionary, captions and seven dashboard defaults, loses no row, and a second run writes nothing (checked by
+  hand for this port).
 
 ## Install and seed
-- No system exists yet. For the first one: make a Google account for it, make the folder `DigiTrans › <code>` (small letters and
+- **dtpeople** (12 Dec 2026) is the first system: DigiTrans › dtpeople in the demo Google account, `.clasp.dtpeople.json`, in
+  `tools/deploy.js`'s `SYSTEMS`. For another one: make a Google account for it, make the folder `DigiTrans › <code>` (small letters and
   digits; **never `hr`**, the app's own default code, which `startFresh()` refuses), put a new Apps Script project in it, push the
   built tree (below), then run `startFresh()` once from the editor: it makes config, data, documents, backup and `<code>_config`, sets
   `CLIENT_CODE`, and runs `setupAll()`. Run `setupAll()` again until its log is empty; a second full run changes nothing. The seeded
@@ -217,8 +256,7 @@ out by the screen's own code, every table read once; no sealed value in any colu
   9,500,000 bytes.
 - `node tools/deploy.js <system> "<description>" [--commit <ref>] [--setup] [--dry-run] [--new]` builds the commit in a detached
   worktree of the whole repository (`../dt-build-hr-<system>` beside it), pushes `build/src` with a temporary clasp project file
-  and redeploys. **Its `SYSTEMS` table is empty**, so every name is refused ("Unknown system … No system has been added", usage
-  `<system: none added yet>`): the demo, the test copy and ABTEC belong to the full system, `dtstores`, `dtsales` and `dtfinance` to
+  and redeploys. **Its `SYSTEMS` table holds `dtpeople` only**; any other name is refused: the demo, the test copy and ABTEC belong to the full system, `dtstores`, `dtsales` and `dtfinance` to
   the other apps. **To add one:** make its Google account folder and script project, put its Script ID in `.clasp.<name>.json` in
   this folder, add `name: { login, file, deployment }` to `SYSTEMS` (the deployment id once the first `clasp deploy` has made one),
   commit, then deploy only with the tool, never by hand (`clasp push` would send the unbuilt `src`). Run `setupAll()` in the editor
@@ -231,12 +269,12 @@ out by the screen's own code, every table read once; no sealed value in any colu
   `pageactions.js`), the Help, caption and caps guards (`help`, `help802`, `helpaudit`, `helpfull`, `helpflow`, `captions`, `caps`,
   `helpwords`), the server suites ported from the full system (`flow.js`, drop8, drop81, drop82, drop822, drop823, drop83, drop84,
   drop85, drop861, drop862, drop1021, drop125, drop177b, drop1710, drop1962, drop1967, drop1973, drop1990, drop201–drop207, drop222,
-  drop239, `auditbreak.js`; each check of another department removed with a comment, every changed figure explained in
+  drop239, drop245a, drop245, drop25a, drop25, drop25c, `auditbreak.js`; each check of another department removed with a comment, every changed figure explained in
   `.superpowers/sdd/plan-hr/task-6-report.md`), `reports.js` (16.01–16.10 by hand against the screens' own actions, and refusals),
   the Excel templates (`imports.js`, `xlsxfile.js`).
 - `npm run test:ui`: the page suites in Playwright against the simulator (`uihr.js`, ui8, ui81, ui82, ui823, ui83, ui84 (renders
   `Portal.html`), ui85, ui861, ui862, ui1021, ui125, ui1947, ui1949, ui1990, `uiorg.js`, ui802 (Help in Hindi and Malayalam),
-  `uireports.js`); each exits 1 on a failed check. Screenshots go next to the tests (or to `SHOTS`) and are git-ignored.
+  `uireports.js`, ui245, ui25); each exits 1 on a failed check. Screenshots go next to the tests (or to `SHOTS`) and are git-ignored.
 - `npm run test:crawl`: over the app's data sets `hrdata.js` and `hrdata2.js`, `opencrawl.js --fail` (every tile opens in one
   round), `gatecrawl.js pass2` (no save button active before a change), `buttoncrawl.js` (every button as the DigiTrans account
   and every role) and `capscrawl.js`; each exits 1 on findings.
