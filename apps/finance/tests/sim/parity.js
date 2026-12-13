@@ -68,4 +68,37 @@ const today = dtYmd_(dtDay_());
   check('users: Help says why edit, PIN or Access is missing, in three languages', /No edit, PIN or Access button on a person/.test(fs.readFileSync(path.join(__dirname, '../../src/HelpData.gs'), 'utf8')) && /बदलें, PIN या पहुँच बटन नहीं/.test(fs.readFileSync(path.join(__dirname, '../../src/HelpHi.gs'), 'utf8')) && /തിരുത്തുക, PIN, ആക്സസ് ബട്ടണുകൾ ഇല്ല/.test(fs.readFileSync(path.join(__dirname, '../../src/HelpMl.gs'), 'utf8')));
 }
 
+// ================================================================ 9af158d, 24a8127: a vendor editor cannot change who the party is; Udyam kept; Verify grey
+{
+  ok(api('jobroles.apply', { reason: 'Parity test', changes: [{ code: 'TREASURY_EXEC', on: true }] }, dt), 'job role on');
+  const tre = user('tre.p@demo.in', 'Treasury P', ['TREASURY_EXEC'], '668457'), acm = user('accm.p@demo.in', 'Accounts P', ['ACC_MGR'], '679568');
+  check('party: the treasury executive edits vendors but not parties', (() => { const u = Auth.user(tre.tok); return u.can('mdm.vendor.edit') && !u.can('mdm.party.edit'); })());
+  const V = ok(api('parties.save', party({ name: 'Sharma Supplies', phone: '9847011001', customer: false, vendor: true }), acm.tok), 'v').party;
+  const field = (r, f) => !r.ok && (r.errors || []).some(e => e.field === f);
+  let r = editParty(tre.tok, V.id, b => { b.name = 'Sharma Supplies Kochi'; });
+  check('party: the treasury executive changing the trade name is refused on it, not answered Saved', field(r, 'name'), r);
+  check('party: ...and nothing changed', Store.get('mdm.party', V.id).name === 'Sharma Supplies');
+  r = editParty(tre.tok, V.id, b => { b.legal_name = 'Sharma Supplies Private Limited'; }); check('party: ...the legal name likewise', field(r, 'legal_name'), r);
+  r = editParty(tre.tok, V.id, b => { b.party_type = 'company'; }); check('party: ...the legal form likewise', field(r, 'party_type'), r);
+  r = editParty(tre.tok, V.id, b => { b.gstin = '32ABCPS1234K1Z5'; }); check('party: ...the GST number likewise', field(r, 'gstin'), r);
+  r = editParty(tre.tok, V.id, b => { b.pan = 'ABCPS1234K'; }); check('party: ...the PAN likewise', field(r, 'pan'), r);
+  r = editParty(tre.tok, V.id, b => { b.msme_category = 'micro'; }); check('party: ...the MSME category likewise', field(r, 'msme_category'), r);
+  r = editParty(tre.tok, V.id, b => { b.address = Object.assign({}, b.address, { address_line1: 'Broadway 7' }); });
+  check('party: the treasury executive may still change the address', r.ok, r);
+  check('party: the form shows the identity fields read-only to a role editor', /var rid = !isNew && !can\.party \? ' disabled' : ro;/.test(page) && ['p_name', 'p_legal_name', 'p_party_type', 'p_gstin', 'p_pan', 'p_msme_category'].every(id => new RegExp("'" + id + "'[^\\n]*?\\brid\\b").test(page)));
+  const co = Store.get('mdm.party', V.id);
+  Store.apply('mdm.party', [], [{ id: co.id, row: Object.assign({}, co, { msme_category: 'micro', udyam_no: 'UDYAM-KL-07-0012345' }) }]); Store.forget('mdm.party'); Store._memo = {};
+  r = editParty(acm.tok, V.id, b => { b.address = Object.assign({}, b.address, { city: 'Ernakulam' }); });
+  check('party: an edit from the screen keeps the Udyam number', r.ok && Store.get('mdm.party', V.id).udyam_no === 'UDYAM-KL-07-0012345', [r.ok, Store.get('mdm.party', V.id).udyam_no]);
+  r = editParty(acm.tok, V.id, b => { b.udyam_no = 'UDYAM-KL-07-0099999'; });
+  check('party: a Udyam number sent is saved', r.ok && Store.get('mdm.party', V.id).udyam_no === 'UDYAM-KL-07-0099999', r);
+  // Verify is grey while a required document is missing (the server refuses it then)
+  const rd = Store.find('cfg.settings', y => y.key === 'parties.require_documents')[0];
+  Store.apply('cfg.settings', [], [{ id: rd.id, row: Object.assign({}, rd, { value: 'yes' }) }]); Store.forget('cfg.settings'); Store._memo = {};
+  const g = api('parties.get', { id: V.id }, dt);
+  check('party: parties.get names the documents still missing', g.ok && Array.isArray(g.data.party.docsMissing) && g.data.party.docsMissing.length > 0, g.ok ? g.data.party.docsMissing : g);
+  Store.apply('cfg.settings', [], [{ id: rd.id, row: Object.assign({}, rd, { value: 'no' }) }]); Store.forget('cfg.settings'); Store._memo = {};
+  check('party: the Verify button is grey while documents are missing', /x\.docsMissing && x\.docsMissing\.length \? ' disabled title="/.test(page));
+}
+
 done();
