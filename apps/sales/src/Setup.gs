@@ -31,7 +31,7 @@ function dtSetupDropCaches_() {
     var put = function () { if (n) { try { c.putAll(m, 21600); } catch (e) { try { c.removeAll(Object.keys(m)); } catch (e2) {} } } m = {}; n = 0; };
     fulls.forEach(function (f) {
       delete Store._memo[f]; delete Store._known[f]; if (Store._byId) delete Store._byId[f]; if (Store._raw) delete Store._raw[f]; if (Store._old) delete Store._old[f];
-      m[Store._tk(f) + ':n'] = '0'; m[Store._vk(f)] = Utilities.getUuid(); if (Store._sk) m[Store._sk(f)] = Utilities.getUuid(); n++;
+      m[Store._tk(f) + ':n'] = '0'; m[Store._vk(f)] = Utilities.getUuid(); n++;
       if (n >= 100) put();
     });
     put();
