@@ -1,5 +1,6 @@
 // Drop 4 in the real page: order → approval → delivery → bill → receipt, each by the right person.
 const { signInAs, party, editParty } = require('./lib.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -37,7 +38,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
 
   // 1. sales executive books an order at 7% (her limit is 5%)
   await as('exec'); await shot('d4-1-home-sales');
-  await p.click('.tile:has-text("Order")'); await wait();
+  await toTile(p, 'Order', false); await p.click('.tile:has-text("Order")'); await wait();
   await p.click('button:has-text("New")'); await wait(700);
   await p.selectOption('#o_cust', { label: 'Sharma Traders · Kochi' });
   await p.selectOption('#o_add', await p.$eval('#o_add', s => [...s.options].find(o => o.text.startsWith('Steel bolt')).value)); await wait(200);
@@ -59,14 +60,14 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   expect('inbox empty after approving', (await p.textContent('main')).includes('Nothing waiting'));
 
   // 3. storekeeper sends it
-  await as('store'); await p.click('.tile:has-text("Deliver")'); await wait(700);
+  await as('store'); await toTile(p, 'Deliver', false); await p.click('.tile:has-text("Deliver")'); await wait(700);
   expect('delivery screen lists the order with 10 to send', await p.inputValue('input[id^="dq0_0"]') === '10');
   await p.fill('#dv0', 'KL07AB1234'); await shot('d4-5-deliver');
   await p.click('main .btn:has-text("Send")'); await wait(800);
   expect('nothing left to send', (await p.textContent('main')).includes('Nothing to send'));
 
   // 4. sales executive makes the bill
-  await as('exec'); await p.click('.tile:has-text("Bill")'); await wait(800); await shot('d4-6-bills');
+  await as('exec'); await toTile(p, 'Bill', false); await p.click('.tile:has-text("Bill")'); await wait(800); await shot('d4-6-bills');
   await p.click('#bpend .btn:has-text("Bill")'); await wait(1000);
   const bill = await p.textContent('.bill');
   expect('printable bill: TAX INVOICE, number, CGST, total 1,097', bill.includes('TAX INVOICE') && bill.includes('INV/2026-27/0001') && bill.includes('CGST') && bill.includes('1097.00'));
@@ -76,7 +77,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await p.emulateMedia({ media: 'print' }); await p.screenshot({ path: path.join(OUT, 'd4-8-bill-print.png'), fullPage: true }); await p.emulateMedia({ media: 'screen' });
 
   // 5. cashier collects by UPI
-  await as('cashier'); await p.click('.tile:has-text("Collect")'); await wait(700);
+  await as('cashier'); await toTile(p, 'Collect', false); await p.click('.tile:has-text("Collect")'); await wait(700);
   await p.selectOption('#r_party', { index: 1 }); await wait(700);
   await p.check('.list input[type=checkbox]'); await wait(300);
   expect('ticking the bill fills the amount', await p.inputValue('#r_amt') === '1097');
@@ -87,7 +88,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
 
   // 6. Malayalam order list
   await as('exec'); await p.click('.lang:has-text("മലയാളം")'); await wait(700);
-  await p.click('.tile >> nth=0'); await wait(700); await p.click('.chips button >> nth=3'); await wait(600); await shot('d4-10-orders-ml');   // Done (Drop 19.52 put Late before it)
+  await p.click('.tile.grp[data-g="sales"]'); await wait(900); await p.click('#deptWork + .grid .tile >> nth=0'); await wait(700); await p.click('.chips button >> nth=3'); await wait(600); await shot('d4-10-orders-ml');   // Done (Drop 19.52 put Late before it)
   expect('order shows as billed in Malayalam', (await p.textContent('main')).includes('ബിൽ ചെയ്തു'));
 
   results.forEach(r => console.log(r));
