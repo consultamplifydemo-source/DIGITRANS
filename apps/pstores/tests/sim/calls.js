@@ -97,6 +97,7 @@ asts.forEach(({ f, ast }) => walk(ast, [], (n, parents) => {
 const GLOBALS = new Set(['Drive', 'XLSX', 'module', 'require', 'process', 'Session', 'DocumentApp', 'globalThis', 'window', 'console', 'Utilities', 'SpreadsheetApp', 'DriveApp', 'CacheService', 'LockService', 'PropertiesService', 'ScriptApp', 'MailApp', 'HtmlService', 'UrlFetchApp', 'Logger', 'ContentService', 'GmailApp', 'Charts']);
 // Guards that stay: names defined outside src on purpose
 const GUARD_OK = {
+  DT_DASH_BUDGET_MS_: 'test hook the simulator sets (Dashboards.gs time budget)',
   DT_HIST_SCAN_MS_: 'test hook the simulator sets (History.gs scan budget)',
   DT_HIST_BUDGET_MS_: 'test hook the simulator sets (History.gs time budget)',
   DT_SIM_: 'set by the simulator, so scenarios run there (Scenario.gs)',

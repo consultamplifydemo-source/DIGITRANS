@@ -72,7 +72,7 @@ global.SpreadsheetApp = {
   flush: () => { if (global.__ev) global.__ev.push('flush'); },   // Apps Script holds writes until a flush or the run ends
   newDataValidation: () => { let list = null; const b = { requireValueInList: l => { list = l; return b; }, setAllowInvalid: () => b, build: () => ({ list }) }; return b; }
 };
-global.PropertiesService = { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) };
+global.PropertiesService = { getScriptProperties: () => ({ getProperty: k => props[k] || null, getProperties: () => Object.assign({}, props), setProperty: (k, v) => { props[k] = v; } }) };
 global.Utilities = {
   getUuid: () => crypto.randomUUID(),
   DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },

@@ -11,8 +11,7 @@ var ORG_ACTIONS = {
   'groups.list': { fn: function (p, u) { return apiGroups_(p, u); }, any: ['mdm.group_entity.edit', 'mdm.group_entity.create'] },
   'groups.save': { fn: function (p, u) { return apiGroupSave_(p, u); }, any: ['mdm.group_entity.create', 'mdm.group_entity.edit'] },
   'categories.list': { fn: function (p, u) { return apiCategories_(p, u); }, p: 'mdm.item_category.view' },
-  'categories.save': { fn: function (p, u) { return apiCategorySave_(p, u); }, any: ['mdm.item_category.create', 'mdm.item_category.edit'] },
-  'home.layout': { fn: function (p, u) { return apiHomeLayout_(p, u); } }
+  'categories.save': { fn: function (p, u) { return apiCategorySave_(p, u); }, any: ['mdm.item_category.create', 'mdm.item_category.edit'] }   // Drop 25.1: home.layout retired (Home always shows departments)
 };
 
 var PURCHASE_CLASSES_ = ['production', 'consumables', 'maintenance', 'capital', 'services'];
@@ -167,10 +166,3 @@ function apiCategorySave_(p, user) {
   return apiCategories_({}, user);
 }
 
-// ---------------------------------------------------------------- home screen
-/** Each person can keep the company's choice, or group or flatten their own home screen. */
-function apiHomeLayout_(p, user) {
-  var v = ['company', 'grouped', 'flat'].indexOf(p.layout) >= 0 ? p.layout : 'company';
-  Tx.run('home_layout', user, function (tx) { tx.update('mdm.user', user.id, { home_layout: v }); });
-  return { layout: v };
-}

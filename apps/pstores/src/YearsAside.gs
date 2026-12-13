@@ -30,8 +30,7 @@ function dtAsideWants_(payload) {
 }
 
 /** The real year tabs of a table: [{fy, sh}], oldest first. */
-function dtAsideSheets_(full) { var t = Config.table(full); return Config.yearKeys(t.schema).map(function (k) { return { fy: k.split('|')[1], sh: Config.open(Config.files()[k]).getSheetByName(t.table) }; }).filter(function (x) { return x.sh; }); }
-
+function dtAsideSheets_(full) { Store._read(full); var t = Config.table(full); return Config.yearKeys(t.schema).map(function (k) { return { fy: k.split('|')[1], sh: Config.open(Config.files()[k]).getSheetByName(t.table) }; }).filter(function (x) { return x.sh; }); }
 /** The carry file of a schema, made when missing. */
 function dtAsideFile_(schema, make) {
   var key = schema + '|carry', id = Config.files()[key]; if (id) return Config.open(id); if (!make) return null;
@@ -39,6 +38,6 @@ function dtAsideFile_(schema, make) {
   if (!f) DriveApp.getFileById(ss.getId()).moveTo(folder); ss.setSpreadsheetTimeZone('Asia/Kolkata');
   var ft = Config.configSS().getSheetByName('files'), h = ft.getRange(1, 1, 1, ft.getLastColumn()).getValues()[0], row = { id: dtUuid_(), schema: schema, fiscal_year: 'carry', spreadsheet_id: ss.getId(), created_at: new Date(), updated_at: new Date(), version: 1, tx_id: 'carry' };
   ft.getRange(ft.getLastRow() + 1, 1, 1, h.length).setValues([h.map(function (x) { return row[x] === undefined ? '' : row[x]; })]);
-  Cache_.drop('files'); Config._files = null; return ss;
+  Cache_.drop('files'); Config._files = null; Store.forget('cfg.files'); return ss;   // Drop 24.5: the files tab's change mark too
 }
 

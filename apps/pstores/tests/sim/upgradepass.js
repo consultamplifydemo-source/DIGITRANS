@@ -193,7 +193,7 @@ for (const set of SETS) {
   try { log = runSetup(slow); } catch (e) { check(set + ': setupAll runs to the end', false, e.stack); continue; }
   if (slow) check(set + ': setupAll stopped near the time limit part-way, and the next run carried on to the end', log.some(l => /^\(stopped: Time limit near: run setupAll again/.test(l)) && G.props.SETUP_TABS === DT.DD_VERSION + '|all', log);
   check(set + ': setupAll runs to the end and brings the dictionary to ' + DT.DD_VERSION, (slow || log.indexOf('Dictionary updated to ' + DT.DD_VERSION) >= 0) && G.props.DD_VERSION === DT.DD_VERSION, log);
-  check(set + ': no tab is rebuilt or added (1.1 and 1.2 changed captions only)', !log.some(l => /^(Tab |Columns updated|Created file)/.test(l)), log);
+  check(set + ': no tab is rebuilt; only the two tabs of 1.3 (dashboards) are added (1.1 and 1.2 changed captions only)', !log.some(l => /^(Tab |Columns updated|Created file)/.test(l) && !/^Tab (mdm\.user_widget|cfg\.dashboard_widget)$/.test(l)), log);
   const after = snapshot(), cmp = compare(before, after);
   check(set + ': no row lost, no tab gone, no value moved in any data tab', cmp.lost.length === 0 && cmp.gone.length === 0 && cmp.moved.length === 0, cmp);
   // ---- 3. a second run changes nothing

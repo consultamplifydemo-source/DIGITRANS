@@ -155,7 +155,8 @@ function dtCopyRecords_(files, cfg) {
 /** Run once, from the editor, in the COPY's script. It refuses in the system it was copied from. */
 /** A new system in its own Google account: the owner runs it once from the editor, the script sitting in a folder DigiTrans › <code>
  *  with nothing in it yet. It makes the folders and an empty <code>_config, then setupAll builds the rest from the seeds. */
-function startFresh() {
+function startFresh() { try { return startFreshRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function startFreshRun_() {
   var props = dtProps_(), me = DriveApp.getFileById(ScriptApp.getScriptId()), ps = me.getParents(), folder = ps.hasNext() ? ps.next() : null, up = folder ? folder.getParents() : null, code = folder ? folder.getName() : '';
   if (!folder || !up.hasNext() || up.next().getName() !== DT.ROOT_PATH[0]) throw new Error('startFresh needs this script in its own folder DigiTrans › <code>.');
   if (code === DT.CLIENT) throw new Error('startFresh is for a new system only, never the demo.');
@@ -171,7 +172,8 @@ function startFresh() {
   return setupAll();
 }
 
-function startCopy() {
+function startCopy() { try { return startCopyRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function startCopyRun_() {
   var props = dtProps_(), me = DriveApp.getFileById(ScriptApp.getScriptId()), ps = me.getParents(), folder = ps.hasNext() ? ps.next() : null, up = folder ? folder.getParents() : null, code = folder ? folder.getName() : '';
   if (!folder || !up.hasNext() || up.next().getName() !== DT.ROOT_PATH[0] || code === DT.CLIENT) throw new Error('startCopy is for a copy only: this script must be in its own folder DigiTrans › <code>.');
   if (props.getProperty('CLIENT_CODE') === code) throw new Error('This copy was started already: run setupAll if it did not finish.');
