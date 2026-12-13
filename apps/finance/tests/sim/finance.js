@@ -23,7 +23,7 @@ const dd = vm.runInContext('dtDictionary_()', ctx);
 const left = vm.runInContext('DT_LEFT_OUT', ctx);
 const mine = dd.tabs;
 const onDisk = JSON.parse(fs.readFileSync(path.join(app, 'tests/sim/dictionary.json'), 'utf8'));
-check('version is finance-1.0', dd.version === 'finance-1.0' && vm.runInContext('DT_DICTIONARY_VERSION', ctx) === 'finance-1.0');
+check('version is finance-1.1 (1.0 was installed as dtfinance on 12 Dec 2026; 1.1 brings the Lang 9 captions)', dd.version === 'finance-1.1' && vm.runInContext('DT_DICTIONARY_VERSION', ctx) === 'finance-1.1');
 check('tests/sim/dictionary.json is the same as the one in Dictionary.gs', JSON.stringify(onDisk) === JSON.stringify(mine));
 
 const rows = (tabs, k) => { const [h, ...r] = tabs[k]; return r.map(x => Object.fromEntries(h.map((c, i) => [c, x[i]]))); };
@@ -141,7 +141,8 @@ for (const other of ['pstores', 'sales']) {
   fs.readdirSync(path.join(ps, 'source')).forEach(f => fs.copyFileSync(path.join(ps, 'source', f), path.join(dir, 'source', f)));
   fs.copyFileSync(path.join(ps, 'subset.py'), path.join(dir, 'subset.py'));
   const py = process.env.PYTHON || 'python';
-  const r = cp.spawnSync(py, ['subset.py', other + '-1.0'], { cwd: dir, encoding: 'utf8' });
+  const ver = (fs.readFileSync(path.join(repo, 'apps', other, 'src', 'Dictionary.gs'), 'utf8').match(/DT_DICTIONARY_VERSION = "([^"]+)"/) || [])[1] || other + '-1.0';   // the version that app is at now (pstores-1.2 on 13 Dec 2026), not a fixed 1.0
+  const r = cp.spawnSync(py, ['subset.py', ver], { cwd: dir, encoding: 'utf8' });
   const unpack = f => { const c = vm.createContext({ Utilities }); vm.runInContext(fs.readFileSync(f, 'utf8'), c); return JSON.stringify(vm.runInContext('dtDictionary_()', c)) + JSON.stringify(vm.runInContext('DT_LEFT_OUT', c)); };
   const same = r.status === 0 && unpack(path.join(tmp, 'src/Dictionary.gs')) === unpack(path.join(repo, 'apps/' + other + '/src/Dictionary.gs')) &&
     fs.readFileSync(path.join(tmp, 'tests/sim/dictionary.json')).equals(fs.readFileSync(path.join(repo, 'apps/' + other + '/tests/sim/dictionary.json')));
