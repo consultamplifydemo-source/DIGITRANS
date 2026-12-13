@@ -132,4 +132,18 @@ const today = dtYmd_(dtDay_()), S = {};
   check('lang 9: on a phone a button keeps its words inside its border, titles break at / and -, the screen icon gives way', /\.row\.wrap>\.btn\.grow\{flex:1 1 9em;min-width:min-content\}/.test(page) && /<wbr>/.test(page) && /@media \(max-width:480px\)\{header\.bar>\.ms\{display:none\}\}/.test(page));
 }
 
+// ================================================================ 3244121 reports: MSME before the first year, 10.24 Deposit by a date, 10.13 and 12.02 in words
+{
+  const m = api('msme.report', { asOn: '2020-06-01' }, dt);
+  check('reports: the MSME report on a day before the first year is empty, not an error', m.ok, m);
+  const run = (id, extra) => api('registers.run', Object.assign({ id, from: today, to: today }, extra || {}), dt);
+  const tds = run('tds');
+  check('reports: 10.24 Deposit by is a date column', tds.ok && (tds.data.columns.find(c => c.k === 'deposit') || {}).kind === 'date', tds.ok ? tds.data.columns : tds);
+  const au = run('audit');
+  check('reports: 10.13 names each record by its label, not its table name', au.ok && au.data.rows.length > 0 && au.data.rows.every(r => !/^[a-z]+\.[a-z_]+$/.test(r.table)), au.ok ? au.data.rows.slice(0, 3).map(r => r.table) : au);
+  check('reports: 10.13 shows a reason code in words', au.ok && au.data.rows.every(r => !/^[a-z]+(_[a-z0-9]+)+$/.test(r.reason)), au.ok ? au.data.rows.filter(r => /_/.test(r.reason)).slice(0, 3).map(r => r.reason) : au);
+  const rel = run('related');
+  check('reports: 12.02 Relation is shown through its caption (a status column), not the code with spaces', rel.ok && (rel.data.columns.find(c => c.k === 'relation') || {}).kind === 'status', rel.ok ? rel.data.columns : rel);
+}
+
 done();
