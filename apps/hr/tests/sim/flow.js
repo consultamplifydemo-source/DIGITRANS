@@ -2,7 +2,7 @@ require('./run.js'); // runs setup
 const G = global.__G;
 const fs = require('fs'), vm = require('vm');
 // HR app: no Parts.gs or Sales.gs (products and selling are not here); the server files lib.js loads, since `me` reads History.gs
-['Core.gs', 'Api.gs', 'Ledger.gs', 'Common.gs', 'Archive.gs', 'Admin.gs', 'Registers.gs', 'Jobs.gs', 'Org.gs', 'Import.gs', 'Hr.gs', 'Help.gs', 'HelpData.gs', 'Attendance.gs', 'Leave.gs', 'Roles.gs', 'Payroll.gs', 'PayInputs.gs', 'Recruit.gs', 'PortalApi.gs', 'Exit.gs', 'Statutory.gs', 'Group.gs', 'Transfer.gs', 'Claims.gs', 'People.gs', 'Verify.gs', 'Copy.gs', 'Reset.gs', 'YearsAside.gs', 'Provisions.gs', 'History.gs', 'Caps.gs'].forEach(f => vm.runInThisContext(fs.readFileSync(__dirname + '/../../src/' + f, 'utf8')));
+['Core.gs', 'Api.gs', 'Ledger.gs', 'Common.gs', 'Archive.gs', 'Admin.gs', 'Registers.gs', 'Jobs.gs', 'Org.gs', 'Import.gs', 'Hr.gs', 'Help.gs', 'HelpData.gs', 'Attendance.gs', 'Leave.gs', 'Roles.gs', 'Payroll.gs', 'PayInputs.gs', 'Recruit.gs', 'PortalApi.gs', 'Exit.gs', 'Statutory.gs', 'Group.gs', 'Transfer.gs', 'Claims.gs', 'People.gs', 'Verify.gs', 'Copy.gs', 'Reset.gs', 'YearsAside.gs', 'Provisions.gs', 'History.gs', 'Dashboards.gs', 'Caps.gs'].forEach(f => vm.runInThisContext(fs.readFileSync(__dirname + '/../../src/' + f, 'utf8')));
 const show = (n, r) => console.log(n, JSON.stringify(r).slice(0, 260));
 let r = api('auth.signIn', { login: 'digitrans.admin', secret: '111111' }); show('wrong pin', r);
 r = api('auth.signIn', { login: 'DigiTrans.Admin', secret: '246810' }); show('right pin', r);

@@ -62,9 +62,9 @@ function apiJobRolesApply_(p, user) {
   var reason = String(p.reason || '').trim(), byCode = {}; Store.all('mdm.role').forEach(function (r) { byCode[r.code] = r; });
   if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why the job roles change' }]);
   var todo = [];
-  (p.changes || []).forEach(function (c) {
-    var r = byCode[c.code];
-    if (!r) throw new DtError('invalid', 'Unknown role ' + c.code);
+  dtList_(p.changes, 'changes').forEach(function (c) {
+    var r = c && byCode[c.code];
+    if (!r) throw new DtError('invalid', 'Unknown role ' + dtShown_(c && c.code));
     if ((r.kind || 'system') !== 'job') throw new DtError('invalid', r.name + ' is a system role and is always on');
     if (!!c.on !== dtRoleOn_(r)) todo.push({ role: r, on: !!c.on });
   });

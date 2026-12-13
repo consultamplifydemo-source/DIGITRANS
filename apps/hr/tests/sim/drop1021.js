@@ -21,7 +21,7 @@ const tiles = tok => ok(api('me', {}, tok), 'me').tiles.map(x => x.a);
 let r;
 
 // ================= 0. set-up
-check('dictionary dd-1.40: expense claims and their lines', DT.DD_VERSION === 'hr-1.0' && !!Config.table('fin.expense_claim') && !!Config.table('fin.expense_claim_line'));
+check('dictionary dd-1.40: expense claims and their lines', DT.DD_VERSION === 'hr-1.2' && !!Config.table('fin.expense_claim') && !!Config.table('fin.expense_claim_line'));
 check('seeded: Expense claims payable 2470 and the ledgers claims go to; ECL series; the claim settings',
   !!ledC('2470') && Config.setting(co, 'ledger.claims_payable', '') === ledC('2470').id && ['5500', '5510', '5520', '5530'].every(c => !!ledC(c)) &&
   Store.find('mdm.number_series', n => n.document_type === 'expense_claim').length === 1 &&

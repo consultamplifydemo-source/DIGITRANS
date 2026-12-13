@@ -356,7 +356,7 @@ function apiRecCand_(p, user) {
  *  the offer moves it. */
 function apiRecMove_(p, user) {
   var c = dtRecCand_(p.id, user), i = dtRecStage_(c.stage), outcome = p.outcome, notes = String(p.notes || '').trim();
-  if (REC_CLOSED_.indexOf(c.status) >= 0) throw new DtError('invalid', 'This candidacy is ' + c.status + ': reopen it first');
+  if (REC_CLOSED_.indexOf(c.status) >= 0) throw new DtError('invalid', 'This candidacy is ' + dtWordOf_(c.status) + ': reopen it first');
   if (['passed', 'no_show', 'cleared'].indexOf(outcome) < 0) throw new DtError('invalid', 'invalid', [{ field: 'outcome', message: 'Pick how the stage went' }]);
   if (outcome === 'no_show') {
     Tx.run('candidate_no_show', user, function (tx) { tx.update('hr.candidate', c.id, { no_show_count: dtNum_(c.no_show_count) + 1 }, p.version); dtRecLog_(tx, user, c, c.stage, 'no_show', { notes: notes }); });
@@ -656,7 +656,7 @@ function apiRecOfferDecide_(p, user) {
 }
 /** The answer to an offer, recorded by HR or by the candidate on their link. Accepting needs the joining date and makes the onboarding checklist. */
 function dtRecRespond_(tx, user, o, c, response, joining, note, by) {
-  if (o.status !== 'issued') throw new DtError('invalid', 'This offer is ' + o.status.replace('_', ' '));
+  if (o.status !== 'issued') throw new DtError('invalid', 'This offer is ' + dtWordOf_(o.status));
   if (dtYmd_(o.expires_on) < dtIstYmd_(dtAttNow_())) throw new DtError('invalid', 'The offer expired on ' + dtYmd_(o.expires_on));
   if (response === 'accepted') {
     var j = dtDateIn_(joining); if (!j || j === 'bad') throw new DtError('invalid', 'invalid', [{ field: 'joiningDate', message: 'Give the joining date' }]);

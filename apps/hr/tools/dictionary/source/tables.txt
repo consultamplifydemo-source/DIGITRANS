@@ -12,6 +12,7 @@ cfg.session
 cfg.tx_log
 cfg.job_state
 cfg.import_batch
+cfg.dashboard_widget
 mdm.company
 mdm.company_profile
 mdm.department
@@ -27,6 +28,7 @@ mdm.role_permission
 mdm.user_role
 mdm.user_permission
 mdm.user_module
+mdm.user_widget
 mdm.group_entity
 mdm.country
 mdm.gst_state

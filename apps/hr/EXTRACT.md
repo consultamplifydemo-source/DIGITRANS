@@ -1,8 +1,8 @@
-# HR app (hr): extract from dd-3.04
+# HR app (hr): extract from dd-3.08
 
-For review. Source: the DigiTrans dictionary dd-3.04 (362 tables). Every table and column name is exactly as in dd-3.04. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
+For review. Source: the DigiTrans dictionary dd-3.08 (364 tables). Every table and column name is exactly as in dd-3.08. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 102 tables and 2105 columns. **Columns dropped from kept tables:** 25. **Tables left out:** 260.
+**In the extract:** 104 tables and 2137 columns. **Columns dropped from kept tables:** 25. **Tables left out:** 260.
 
 Modules: CORE, C1, C2, C5, C7, C8, C12, PRF, TRN, WFP, FBK.
 
@@ -20,7 +20,7 @@ Modules: CORE, C1, C2, C5, C7, C8, C12, PRF, TRN, WFP, FBK.
 10. **Named by the kept code:** tables the files that stay (Task 3) read or write; `calls.js` checks that every table the kept code names is in this dictionary, or that its use is guarded by `Store.leftOut` or `Config.has`.
 
 ## How columns were dropped from kept tables
-A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.04 and become optional by being absent.
+A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.08 and become optional by being absent.
 
 | Table | Column dropped | Why |
 | --- | --- | --- |
@@ -70,6 +70,8 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.user_role | User role | C12 | 14 |
 | mdm.user_permission | User permission override | C12 | 14 |
 | mdm.user_module | Module hidden for a person | C12 | 14 |
+| mdm.user_widget | Dashboard widget arranged for a person | C12 | 16 |
+| cfg.dashboard_widget | Dashboard widget defaults | C12 | 16 |
 | mdm.designation | Designation | CORE | 25 |
 | mdm.position | Position | CORE | 20 |
 | mdm.work_site | Work site | CORE | 25 |

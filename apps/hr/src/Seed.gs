@@ -272,6 +272,18 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 
   // 8. Typed text starts with a capital; old rows brought in step (Caps.gs)
   if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } }
+
+  // 9. Dashboard widget defaults for every company (the full system's step 67, Drop 25): a row per widget per company from the
+  //    registry (Dashboards.gs); a row DigiTrans tuned is left alone. The other group companies are also topped up by dtGroupTopUp_;
+  //    both seed from the registry, never from another company's tuning.
+  if (typeof dtDashSeed_ === 'function' && colsBy['cfg.dashboard_widget']) {
+    var dwRows = tab('cfg', 'dashboard_widget').rows;
+    tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (c) {
+      var dwUpd = 0;
+      dtDashSeed_(c.id, dwRows, function (rs) { add('cfg', 'dashboard_widget', rs); }, function (r, ch) { upd('cfg', 'dashboard_widget', r, ch); dwUpd++; });
+      if (dwUpd) log.push('Dashboard defaults brought in step: ' + dwUpd);
+    });
+  }
 }
 
 /** Ledger groups: [name, parent, nature, sort order, Schedule III line], as the full system's first install and Drop 10.1 leave
@@ -334,7 +346,8 @@ var SA_APPROVALS_ = [];
 var SA_SETTINGS_ = [
   // general
   ['backup.enabled', 'yes', 'CORE'], ['backup.keep_days', '14', 'CORE'],   // Drop 6.1 (step 17)
-  ['home.grouping', 'flat', 'CORE'],   // Drop 7 (step 18); not approvals.remind_hours / escalate_hours: HR raises no approval request (RH3)
+  // not home.grouping: retired by Drop 25.1 (Home always shows departments; a row an older install has stays, kept off Settings);
+  // not approvals.remind_hours / escalate_hours: HR raises no approval request (RH3)
   ['export.under_lut', 'no', 'C2'],   // Drop 4.1 (step 3): the Company page's LUT choice
   // people
   ['hr.employee_code_pattern', 'E####', 'CORE'], ['hr.profile_on_first_sign_in', 'yes', 'C7'],   // Drop 8 (step 21)
@@ -496,6 +509,7 @@ function dtSetupUpdate_(ss, tab, cols, row, changes, ctx) {
   full.version = Number(full.version || 0) + 1; full.updated_at = dtNow_(); full.updated_by = (ctx && ctx.userId) || ''; full.tx_id = 'setup';
   sh.getRange(row._row, 1, 1, header.length).setValues([header.map(function (h) { return full[h]; })]);
   Object.keys(changes).forEach(function (k) { row[k] = changes[k]; });
+  if (cols[0] && cols[0].schema) { try { Store.forget(cols[0].schema + '.' + cols[0].table); } catch (e) {} }   // Drop 24.5: the change mark is renewed
 }
 
 var GST_STATES_ = [

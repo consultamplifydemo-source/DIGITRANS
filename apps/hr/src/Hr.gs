@@ -395,7 +395,7 @@ function dtEmpOut_(e, user, self) {
       wfh: dtBool_(e.wfh_eligible), wfhCap: e.wfh_monthly_cap === '' || e.wfh_monthly_cap == null ? '' : dtNum_(e.wfh_monthly_cap) },
     lineManagers: dtLineManagers_(e).map(function (m) { return { id: m.id, name: dtEmpName_(m), code: m.employee_code }; }),
     deptHeads: dtDeptHeads_(e).map(function (m) { return { id: m.id, name: dtEmpName_(m), code: m.employee_code }; }),
-    access: u ? { userId: u.id, login: u.login, status: u.status, hasPin: !!(u.pin_hash || (u.secret_hash && u.auth_method !== 'password')), hasPassword: !!(u.password_hash || (u.secret_hash && u.auth_method === 'password')), mustChange: dtBool_(u.must_change_secret), lastLogin: u.last_login_at || '' } : null
+    access: u ? { userId: u.id, login: u.login, status: u.status, hasPin: !!(u.pin_hash || (u.secret_hash && u.auth_method !== 'password')), hasPassword: !!(u.password_hash || (u.secret_hash && u.auth_method === 'password')), mustChange: dtBool_(u.must_change_secret), lastLogin: u.last_login_at || '', manage: dtMayManageUser_(user, u) } : null   // roles pass 5 (full system 6e662fe): New one-time PIN only where allowed
   };
   var lm = dtLineManagers_(e), me = dtEmpOf_(user), isManager = me && lm.some(function (m) { return m.id === me.id; });
   out.documents = Store.find('hr.document', function (d) { return d.employee_id === e.id && d.status === 'active'; }).filter(function (d) { return self || user.can('hr.document.view') || (isManager && d.access_class === 'internal'); }).map(function (d) {

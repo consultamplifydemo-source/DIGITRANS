@@ -9,7 +9,7 @@ var DT = {
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
   PRODUCT_NAME: 'DigiTrans HR',   // the browser tab's name until the company has one
-  DD_VERSION: 'hr-1.0',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: 'hr-1.2',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
 };
@@ -121,6 +121,9 @@ function dtRowsOf_(values) {
 // included) sees "System" where its name or login would be: api() sets DT_SEES_DT_ for the call and masks every answer (dtJsonSafe_);
 // dtNames_ and notices mask at the source, for PDFs, e-mails and texts that are kept.
 var DT_SEES_DT_ = false;
+// Drop 24.5: which code is running. tools/build.js writes the build's own id on this line in the tree it pushes; in src it stays dev.
+// A list kept on the device is never taken as up to date across a new deployment (dtCacheKey_ in Api.gs).
+var DT_BUILD_ID = 'dev';
 function dtDtNames_() {
   var out = []; Store.all('mdm.user', true).forEach(function (u) { if (dtBool_(u.is_protected)) [u.display_name, u.login].forEach(function (s) { s = String(s || '').trim(); if (s.length >= 4 && out.indexOf(s) < 0) out.push(s); }); });
   return out.sort(function (a, b) { return b.length - a.length; });
@@ -131,6 +134,35 @@ function dtHideDtText_(s, names) {
   return s;
 }
 function dtBool_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+/** Pass 4 (full system ff66e70): a list a request sends (ids, lines, roles, documents): none is an empty list; anything that is not a list is refused
+ *  on its field with a plain message, never a JavaScript error further on. */
+function dtList_(v, field) {
+  if (v === undefined || v === null || v === '') return [];
+  if (Array.isArray(v)) return v;
+  throw new DtError('invalid', 'invalid', [{ field: field || '', code: 'invalid', message: 'This is not in the form expected: send a list' }]);
+}
+/** Pass 4: is this not a real date? A Date that is invalid, a word, a number, a day that does not exist (2026-02-31 would roll over to
+ *  3 March), or a year outside 1900 to 2200. Empty is not judged here. */
+function dtDateBad_(v) {
+  if (v === '' || v === null || v === undefined) return false;
+  if (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'object' && !(v instanceof Date))) return true;
+  var d = v instanceof Date ? v : new Date(v);
+  if (isNaN(d.getTime())) return true;
+  var m = typeof v === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim()) : null;
+  if (m && (Number(m[2]) < 1 || Number(m[2]) > 12 || Number(m[3]) < 1 || Number(m[3]) > new Date(Number(m[1]), Number(m[2]), 0).getDate())) return true;
+  var y = d.getFullYear(); return y < 1900 || y > 2200;
+}
+/** Lang 9 (full system 3406417): a status code inside a server message, in the words the screens use (status.<code>,
+ *  else opt.<code>, else the code with spaces), small first letter (an acronym kept), so a message never shows part_settled. */
+function dtWordOf_(c) {
+  if (c == null || c === '') return '';
+  var w = '';
+  try { var t = {}; Store.all('cfg.ui_text').forEach(function (x) { if (x.key === 'status.' + c || x.key === 'opt.' + c) t[x.key] = x.en; }); w = t['status.' + c] || t['opt.' + c] || ''; } catch (e) { /* no captions yet */ }
+  w = w || String(c).replace(/_/g, ' ');
+  return w.length > 1 && /[A-Z]/.test(w.charAt(1)) ? w : w.charAt(0).toLowerCase() + w.slice(1);
+}
+/** Pass 4: a code a request names, shown back in a message only when it is plain text. */
+function dtShown_(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 40) : ''; }
 
 /** One rule for every screen and check: an assigned role counts from its start until the moment it ends (valid_to is that moment:
  *  removing a role writes the time of removal, an HR move writes the start of the move's day). */
@@ -146,4 +178,7 @@ function dtRoleOn_(role) { return !role.status || role.status === 'active'; }
 
 /** Let go of the save lock only once this run's sheet writes are sent. Apps Script holds writes back until a flush or the end of the run,
  * and releasing a lock does not send them, so the next save could read a sheet without them and write over them (Drop 23.10). */
-function dtUnlock_(lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+/** Drop 24.5: send this run's sheet writes, then renew the change marks of the tables written (Store.renew). Every entry point that is not
+ *  api() (triggers, the editor, clasp run) ends with it, as api() does, so no list is taken as up to date while its rows were held back. */
+function dtFlushRenew_() { try { SpreadsheetApp.flush(); if (typeof Store !== 'undefined') Store.renew(); } catch (e) {} }
+function dtUnlock_(lock) { try { SpreadsheetApp.flush(); if (typeof Store !== 'undefined') Store.renew(); } finally { lock.releaseLock(); } }   // Drop 24.5: marks renewed once the writes are sent

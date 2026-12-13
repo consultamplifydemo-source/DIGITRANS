@@ -118,6 +118,10 @@ function apiRegisterPdf_(p, user) {
   return { name: name, dataUrl: 'data:application/pdf;base64,' + Utilities.base64Encode(b.getBytes()) };
 }
 
+/** Reports 8 (full system 3244121): a table by its label in the dictionary (Employee), not its name (mdm.employee). */
+function dtRegTable_(t) { if (!t) return ''; var d = Config.has(t) ? Config.table(t) : null; return d && d.label ? String(d.label) : String(t).split('.').pop().replace(/_/g, ' '); }
+/** Reports 8: a code written as a detail (ok, accepted, email) in words: its caption, else in sentence case. */
+function dtRegWord_(c) { var t = Store.find('cfg.ui_text', function (x) { return x.key === 'opt.' + c; })[0]; if (t && t.en) return t.en; var w = String(c).replace(/_/g, ' '); return w.charAt(0).toUpperCase() + w.slice(1); }
 function C_(k, label, kind, more) { var c = { k: k, label: label, kind: kind || 'text' }; Object.keys(more || {}).forEach(function (x) { c[x] = more[x]; }); return c; }
 /** Task 7: what the people reports read, once a call: positions, designations, departments, branches, work sites and employees by position. */
 function dtRegOrg_(user) {
@@ -326,7 +330,7 @@ var REGISTER_FN_ = {
   audit: function (f) {
     var names = dtNames_();
     var rows = Store.find('wf.audit_log', function (a) { return f.inP(a.logged_at); }).sort(function (a, b) { return dtNum_(b.seq) - dtNum_(a.seq); }).slice(0, 2000).map(function (a) {
-      return { seq: dtNum_(a.seq), at: a.logged_at, by: names[a.user_id] || a.job_name || 'System', table: a.schema_table, action: a.action, reason: a.reason || '' };
+      return { seq: dtNum_(a.seq), at: a.logged_at, by: names[a.user_id] || a.job_name || 'System', table: dtRegTable_(a.schema_table), action: a.action, reason: /^[a-z]+(_[a-z0-9]+)*$/.test(String(a.reason || '')) ? dtRegWord_(a.reason) : a.reason || '' };
     });
     return { columns: [C_('seq', '#', 'num'), C_('at', 'When', 'datetime'), C_('by', 'Who'), C_('table', 'Record'), C_('action', 'What', 'status'), C_('reason', 'Detail')], rows: rows };
   }

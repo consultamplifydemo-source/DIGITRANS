@@ -23,6 +23,7 @@ function dtTarget_(p, user) {
   var u = Store.get('mdm.user', p.userId); if (!u) throw new DtError('not_found', 'Not found');
   if (dtBool_(u.is_protected)) throw new DtError('no_access', 'msg.no_access');
   if (u.id === user.id) throw new DtError('sod', 'You cannot change your own access: ask another administrator');
+  if (!dtMayManageUser_(user, u)) throw new DtError('no_access', 'This person holds a role at your level or above: the Super admin changes their access');   // roles pass 5 (full system 6e662fe)
   return u;
 }
 
@@ -45,7 +46,10 @@ function apiAccessGet_(p, user) {
       state: o ? o.effect : 'role', reason: o ? o.reason : '', until: o && o.valid_to ? o.valid_to : '', by: o ? names[o.granted_by] : '', mayGrant: user.can(pm.code) || user.roles.indexOf('CLIENT_SUPER') >= 0 || user.isDigiTrans });
   });
   var roles = Store.all('mdm.role').filter(function (r) { return roleIds.indexOf(r.id) >= 0; }).map(function (r) { return r.name; });
-  return { user: { id: u.id, name: u.display_name, login: u.login, roles: roles },
+  // Drop 25: the person's dashboard widgets, for an admin who may set and lock them (same rules as dash.setFor)
+  var widgets = null;
+  if (typeof dtDashWidgetsFor_ === 'function' && (user.isDigiTrans || user.can('mdm.user_widget.lock'))) { try { widgets = dtDashWidgetsFor_(dtDashSetTarget_({ userId: u.id }, user)); } catch (e) { widgets = null; } }
+  return { user: { id: u.id, name: u.display_name, login: u.login, roles: roles }, widgets: widgets,
     modules: Object.keys(byMod).map(function (code) {
       var f = byMod[code].sort(function (a, b) { return a.code.localeCompare(b.code); });
       var has = f.filter(function (x) { return x.state === 'allow' || (x.role && x.state !== 'deny'); }).length;
@@ -72,10 +76,10 @@ function apiAccessSave_(p, user) {
   var cur = apiAccessGet_({ userId: u.id }, user), feat = {};
   cur.modules.forEach(function (m) { m.features.forEach(function (f) { feat[f.code] = f; }); });
   var want = {}, hideMods = [], showMods = [];
-  (p.changes || []).forEach(function (c) { if (feat[c.code]) want[c.code] = c.state; });
+  dtList_(p.changes, 'changes').forEach(function (c) { if (feat[c.code]) want[c.code] = c.state; });
   // hiding a module is one record for the whole module, so features added to it later (by an upgrade) stay hidden too
-  (p.hide || []).forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && m.visible; }).forEach(function (m) { hideMods.push(m.code); }); });
-  (p.show || []).forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && !m.visible && !m.empty; }).forEach(function (m) {
+  dtList_(p.hide, 'hide').forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && m.visible; }).forEach(function (m) { hideMods.push(m.code); }); });
+  dtList_(p.show, 'show').forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && !m.visible && !m.empty; }).forEach(function (m) {
     showMods.push(m.code);
     // its feature denials go too (a module hidden the old way, each feature denied, keeps them after the upgrade), as showing always did
     m.features.forEach(function (f) { if (f.state === 'deny' && f.role && want[f.code] === undefined) want[f.code] = 'role'; });
@@ -127,7 +131,6 @@ var SETTING_SPEC = {   // HR app: only the settings of this app's screens and jo
   'claim.km_rate': { group: 'payments', kind: 'amount', label: 'Expense claims: own vehicle, paid per km (₹)' },
   'claim.bill_above': { group: 'payments', kind: 'amount', label: 'Expense claims: a bill is needed for an expense above (₹; 0 = always)' },
   'claim.days_limit': { group: 'payments', kind: 'int', min: 0, max: 365, label: 'Expense claims: claim within this many days of spending (0 = no limit)' },
-  'home.grouping': { group: 'general', kind: 'choice', choices: ['flat', 'grouped'], label: 'Home screen: all icons, or grouped by department (each person can change their own)' },
   'att.route_regularisation': { group: 'attendance', kind: 'choice', choices: ['line', 'line_hr', 'hr'], label: 'Attendance corrections are decided by: the line manager; the line manager, then HR; or HR' },
   'att.route_short_permission': { group: 'attendance', kind: 'choice', choices: ['line', 'line_hr', 'hr'], label: 'Short permissions are decided by: the line manager; the line manager, then HR; or HR' },
   'att.route_wfh': { group: 'attendance', kind: 'choice', choices: ['line', 'line_hr', 'line_hr_top'], label: 'Work from home is decided by: the line manager; then HR; then the General Manager or owner' },
@@ -192,7 +195,7 @@ var SETTING_SPEC = {   // HR app: only the settings of this app's screens and jo
   'pay.bonus_min_wage_monthly': { group: 'payroll', kind: 'amount', label: 'Bonus: the minimum wage a month, when higher than the ceiling above (0 = not set)' },
   'pay.bonus_min_days': { group: 'payroll', kind: 'int', min: 1, max: 365, label: 'Bonus: days worked in the year to be eligible' }
 };
-var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$|purchase\.(spot_min_quotes|spot_repeat_limit|emergency_record_hours)$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests; Drop 23: the old spot and emergency tracks' settings (kept for orders from before)
+var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$|home\.grouping$|purchase\.(spot_min_quotes|spot_repeat_limit|emergency_record_hours)$)/;   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests; Drop 23: the old spot and emergency tracks' settings (kept for orders from before)
 
 /** HR app: a setting of this app's screens and jobs (in SETTING_SPEC, or one of HR's own without a label there). */
 function dtSettingOurs_(key) { return !!SETTING_SPEC[key] || /^(hr|att|leave|pay|exit|rec|review|claim)\./.test(String(key)); }

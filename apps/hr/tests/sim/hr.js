@@ -1,11 +1,11 @@
-// HR app: the dictionary is a strict subset of the full DigiTrans dictionary (dd-3.04), every name,
+// HR app: the dictionary is a strict subset of the full DigiTrans dictionary (the full dictionary (source/dd-<ver>.json)), every name,
 // type, reference, choice, right, role and caption unchanged. Plain checks: prints ok / FAIL, exits 1 on failure.
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), vm = require('vm');
 const app = path.join(__dirname, '..', '..');
 let bad = 0;
 const check = (name, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok || extra === undefined ? '' : '  ' + JSON.stringify(extra).slice(0, 300))); if (!ok) bad++; };
 
-const full = JSON.parse(fs.readFileSync(path.join(app, 'tools/dictionary/source/dd-3.04.json'), 'utf8'));
+const full = JSON.parse(fs.readFileSync(path.join(app, 'tools/dictionary/source', fs.readdirSync(path.join(app, 'tools/dictionary/source')).filter(n => /^dd-.*\.json$/.test(n)).sort().pop()), 'utf8'));
 let gs = '';
 try { gs = fs.readFileSync(path.join(app, 'src/Dictionary.gs'), 'utf8'); } catch (e) { }
 check('src/Dictionary.gs exists', gs.length > 0);
@@ -23,7 +23,7 @@ const dd = vm.runInContext('dtDictionary_()', ctx);
 const left = vm.runInContext('DT_LEFT_OUT', ctx);
 const mine = dd.tabs;
 const onDisk = JSON.parse(fs.readFileSync(path.join(app, 'tests/sim/dictionary.json'), 'utf8'));
-check('version is hr-1.0', dd.version === 'hr-1.0' && vm.runInContext('DT_DICTIONARY_VERSION', ctx) === 'hr-1.0');
+check('version is the one Util.gs names (hr-1.2)', dd.version === 'hr-1.2' && vm.runInContext('DT_DICTIONARY_VERSION', ctx) === 'hr-1.2' && /DD_VERSION: 'hr-1.2'/.test(fs.readFileSync(path.join(app, 'src/Util.gs'), 'utf8')));
 check('tests/sim/dictionary.json is the same as the one in Dictionary.gs', JSON.stringify(onDisk) === JSON.stringify(mine));
 
 const rows = (tabs, k) => { const [h, ...r] = tabs[k]; return r.map(x => Object.fromEntries(h.map((c, i) => [c, x[i]]))); };
@@ -33,14 +33,14 @@ const appJson = JSON.parse(fs.readFileSync(path.join(app, 'tools/dictionary/sour
 // ---- tables and columns
 const fullT = rows(full, 'dd_table'), myT = rows(mine, 'dd_table');
 const fullTk = new Set(fullT.map(r => key(r, 'schema', 'table')));
-check('every kept table is a table of dd-3.04', myT.length > 0 && myT.every(r => fullTk.has(key(r, 'schema', 'table'))), myT.length);
+check('every kept table is a table of the full dictionary (source/dd-<ver>.json)', myT.length > 0 && myT.every(r => fullTk.has(key(r, 'schema', 'table'))), myT.length);
 const fullTrow = {}; fullT.forEach(r => { fullTrow[key(r, 'schema', 'table')] = r; });
-check('each table row is as in dd-3.04 (owner, module, numbering, split, cache), but the column count', myT.every(r => { const f = fullTrow[key(r, 'schema', 'table')]; return Object.keys(f).every(k => k === 'columns' || String(f[k]) === String(r[k])); }));
+check('each table row is as in the full dictionary (source/dd-<ver>.json) (owner, module, numbering, split, cache), but the column count', myT.every(r => { const f = fullTrow[key(r, 'schema', 'table')]; return Object.keys(f).every(k => k === 'columns' || String(f[k]) === String(r[k])); }));
 const fullC = {}; rows(full, 'dd_column').forEach(r => { fullC[key(r, 'schema', 'table', 'column')] = r; });
 const myC = rows(mine, 'dd_column');
-check('every column is a column of dd-3.04 with the same type, ref, required flag and choices',
+check('every column is a column of the full dictionary (source/dd-<ver>.json) with the same type, ref, required flag and choices',
   myC.length > 0 && myC.every(c => { const f = fullC[key(c, 'schema', 'table', 'column')]; return f && f.type === c.type && f.ref === c.ref && f.required === c.required && f.choices === c.choices; }), myC.length);
-check('the whole column row is as in dd-3.04', myC.every(c => JSON.stringify(c) === JSON.stringify(fullC[key(c, 'schema', 'table', 'column')])));
+check('the whole column row is as in the full dictionary (source/dd-<ver>.json)', myC.every(c => JSON.stringify(c) === JSON.stringify(fullC[key(c, 'schema', 'table', 'column')])));
 check('the column count of each table matches its columns', myT.every(t => t.columns === myC.filter(c => c.schema === t.schema && c.table === t.table).length));
 check('the standard columns are on every table', myT.every(t => ['id', 'version', 'created_by', 'created_at', 'updated_by', 'updated_at', 'deleted_at', 'tx_id'].every(s => myC.some(c => c.schema === t.schema && c.table === t.table && c.column === s))));
 check('no column points to a table that is not here', myC.every(c => { const p = String(c.ref || '').split('.'); return !c.ref || c.ref.charAt(0) === '@' || p.length !== 2 || !fullTk.has(c.ref) || myT.some(t => t.schema === p[0] && t.table === p[1]); }));
@@ -65,18 +65,18 @@ const colIs = (t, c) => myC.some(x => x.schema + '.' + x.table === t && x.column
 check('employees, journal lines, bank accounts and group entities keep no party; positions and journal lines no cost centre; awards no voucher (call 5)',
   !colIs('mdm.employee', 'party_id') && !colIs('fin.journal_line', 'party_id') && !colIs('mdm.bank_account', 'bank_party_id') && !colIs('mdm.group_entity', 'party_id') &&
   !colIs('mdm.position', 'cost_centre_id') && !colIs('fin.journal_line', 'cost_centre_id') && !colIs('fin.journal_line', 'asset_id') && !colIs('hr.award', 'voucher_id') && colIs('fin.journal_line', 'employee_id'));
-check('hr.document keeps every column it has in dd-3.04', rows(full, 'dd_column').filter(c => c.schema === 'hr' && c.table === 'document').every(c => colIs('hr.document', c.column)));
+check('hr.document keeps every column it has in the full dictionary (source/dd-<ver>.json)', rows(full, 'dd_column').filter(c => c.schema === 'hr' && c.table === 'document').every(c => colIs('hr.document', c.column)));
 
 // ---- modules
 const mods = rows(mine, 'module').map(m => m.code).sort();
 const want = 'CORE C1 C2 C5 C7 C8 C12 PRF TRN WFP FBK'.split(' ').sort();
 check('the modules are exactly CORE, C1, C2, C5, C7, C8, C12, PRF, TRN, WFP, FBK', JSON.stringify(mods) === JSON.stringify(want), mods);
 const fullM = {}; rows(full, 'module').forEach(m => { fullM[m.code] = JSON.stringify(m); });
-check('each module row is as in dd-3.04', rows(mine, 'module').every(m => fullM[m.code] === JSON.stringify(m)));
+check('each module row is as in the full dictionary (source/dd-<ver>.json)', rows(mine, 'module').every(m => fullM[m.code] === JSON.stringify(m)));
 check('every module depends only on modules that are here, and app.json has no depends_ok', rows(mine, 'module').every(m => String(m.depends_on || '').split(',').filter(Boolean).every(d => mods.includes(d))) && !appJson.depends_ok);
 const fullPM = {}; rows(full, 'profile_module').forEach(r => { fullPM[r.profile_code] = r; });
 const myPM = rows(mine, 'profile_module');
-check('profile_module: every row as in dd-3.04, with default_modules only of the kept modules',
+check('profile_module: every row as in the full dictionary (source/dd-<ver>.json), with default_modules only of the kept modules',
   myPM.length === Object.keys(fullPM).length && myPM.every(r => { const f = fullPM[r.profile_code]; return f && Object.keys(f).every(k => k === 'default_modules' ? r[k] === f[k].split(',').filter(m => mods.includes(m)).join(',') : String(f[k]) === String(r[k])); }), myPM.length);
 
 // Tables of a module that is not kept (C11): only through keep_columns, their rights only through keep_perms
@@ -91,7 +91,7 @@ const myP = rows(mine, 'permission');
 check('every right of a module not kept is in app.json keep_perms, and every keep_perms right is kept', myP.every(p => !p.module || mods.includes(p.module) || KEEP_P.includes(p.code)) && KEEP_P.every(c => myP.some(p => p.code === c)));
 check('keep_perms are exactly hr.document.view/create/edit (call 7) and fin.stock_nrv.view/create/post (call 4)', JSON.stringify(KEEP_P.slice().sort()) === JSON.stringify(['hr.document.view', 'hr.document.create', 'hr.document.edit', 'fin.stock_nrv.view', 'fin.stock_nrv.create', 'fin.stock_nrv.post'].sort()), KEEP_P);
 const fullP = {}; rows(full, 'permission').forEach(p => { fullP[p.code] = JSON.stringify(p); });
-check('every right is as in dd-3.04', myP.length > 0 && myP.every(p => fullP[p.code] === JSON.stringify(p)), myP.length);
+check('every right is as in the full dictionary (source/dd-<ver>.json)', myP.length > 0 && myP.every(p => fullP[p.code] === JSON.stringify(p)), myP.length);
 check('every right belongs to a table kept, is one of the listed extras, or is in keep_perms', myP.every(p => { const o = p.code.split('.').slice(0, 2).join('.'); return hasT(o) || (appJson.extra_perms || []).includes(o) || KEEP_P.includes(p.code); }), myP.filter(p => { const o = p.code.split('.').slice(0, 2).join('.'); return !(hasT(o) || (appJson.extra_perms || []).includes(o) || KEEP_P.includes(p.code)); }).map(p => p.code));
 check('cfg.import.run, hr.statutory.export and mdm.group.view are kept (rights with no table, through extra_perms)', ['cfg.import.run', 'hr.statutory.export', 'mdm.group.view'].every(c => myP.some(p => p.code === c)));
 check('every right of every kept table of a kept module is here', rows(full, 'permission').filter(p => { const o = p.code.split('.').slice(0, 2).join('.'); return hasT(o) && (!p.module || mods.includes(p.module)); }).every(p => myP.some(x => x.code === p.code)));
@@ -99,18 +99,18 @@ check('the payroll, claims, provisions, statutory and people rights are here', [
 check('no purchase, sales, stock, party, item, voucher, receipt, GST or TDS right', !myP.some(p => /^(purchase\.|sales\.|ops\.|rpt\.|mdm\.(party|item|customer|vendor|location|asset|price_list|tax_code|hsn_sac|cost_centre)\.|fin\.(voucher|receipt|payment|gst_|tds_|open_item|allocation|budget|borrowing|investment|ic_))/.test(p.code)), myP.filter(p => /^(purchase\.|sales\.|ops\.|mdm\.(party|item)\.)/.test(p.code)).map(p => p.code));
 const fullR = {}; rows(full, 'role').forEach(r => { fullR[r.code] = JSON.stringify(r); });
 const myR = rows(mine, 'role');
-check('every role is as in dd-3.04, and all system roles are kept', myR.every(r => fullR[r.code] === JSON.stringify(r)) && myR.filter(r => r.kind === 'system').length === rows(full, 'role').filter(r => r.kind === 'system').length);
+check('every role is as in the full dictionary (source/dd-<ver>.json), and all system roles are kept', myR.every(r => fullR[r.code] === JSON.stringify(r)) && myR.filter(r => r.kind === 'system').length === rows(full, 'role').filter(r => r.kind === 'system').length);
 check('every kept role reports to nobody or to a kept role', myR.every(r => !r.reports_to || myR.some(x => x.code === r.reports_to)), myR.filter(r => r.reports_to && !myR.some(x => x.code === r.reports_to)).map(r => r.code));
 check('a job role is kept with its module (or as the line of one that is)', myR.filter(r => r.kind === 'job').every(r => mods.includes(r.module) || myR.some(x => x.reports_to === r.code)));
 check('the HR job roles PAYROLL_EXEC, RECRUITER, TIME_OFFICE, TRAINING_COORD are kept', ['PAYROLL_EXEC', 'RECRUITER', 'TIME_OFFICE', 'TRAINING_COORD'].every(c => myR.some(r => r.code === c && r.kind === 'job')));
-check('the books job roles FIN_CONTROLLER, TAX_EXEC, TREASURY_EXEC are kept (call 1), off by default as in dd-3.04', ['FIN_CONTROLLER', 'TAX_EXEC', 'TREASURY_EXEC'].every(c => myR.some(r => r.code === c)));
+check('the books job roles FIN_CONTROLLER, TAX_EXEC, TREASURY_EXEC are kept (call 1), off by default as in the full dictionary (source/dd-<ver>.json)', ['FIN_CONTROLLER', 'TAX_EXEC', 'TREASURY_EXEC'].every(c => myR.some(r => r.code === c)));
 check('every job role of a kept module is kept', rows(full, 'role').filter(r => r.kind === 'job' && mods.includes(r.module)).every(r => myR.some(x => x.code === r.code)));
 const fullRP = {}; rows(full, 'role_permission').forEach(r => { fullRP[r.permission] = r; });
 const myRP = rows(mine, 'role_permission');
 check('app.json has no grant (call 3)', !('grant' in appJson));
 const differs = [];
 myRP.forEach(r => Object.keys(r).forEach(k => { if (k !== 'permission' && String(r[k]) !== String(fullRP[r.permission][k])) differs.push(r.permission + '>' + k); }));
-check('role rights: one row for each right kept, every cell as in dd-3.04, columns only for roles kept',
+check('role rights: one row for each right kept, every cell as in the full dictionary (source/dd-<ver>.json), columns only for roles kept',
   myRP.length === myP.length && differs.length === 0 && Object.keys(myRP[0]).filter(k => k !== 'permission').every(k => myR.some(r => r.code === k)) && myR.every(r => Object.keys(myRP[0]).includes(r.code)), differs.slice(0, 20));
 
 // ---- captions
@@ -118,12 +118,12 @@ const fullUT = {}; rows(full, 'ui_text').forEach(t => { fullUT[t.key] = JSON.str
 const myUT = rows(mine, 'ui_text');
 const appCaps = JSON.parse(fs.readFileSync(path.join(app, 'tools/dictionary/source/captions.json'), 'utf8'));
 const capOf = {}; appCaps.forEach(c => { capOf[c.key] = JSON.stringify({ key: c.key, en: c.en, hi: c.hi, ml: c.ml }); });
-check('every caption is as in dd-3.04 (English, Hindi, Malayalam), but the app\'s own', myUT.length > 0 && myUT.every(t => fullUT[t.key] === JSON.stringify(t) || capOf[t.key] === JSON.stringify(t)), myUT.filter(t => fullUT[t.key] !== JSON.stringify(t) && capOf[t.key] !== JSON.stringify(t)).map(t => t.key));
-check('the app\'s own captions are all of the group app., none in dd-3.04, each once, in three languages, and all in the dictionary',
+check('every caption is as in the full dictionary (source/dd-<ver>.json) (English, Hindi, Malayalam), but the app\'s own', myUT.length > 0 && myUT.every(t => fullUT[t.key] === JSON.stringify(t) || capOf[t.key] === JSON.stringify(t)), myUT.filter(t => fullUT[t.key] !== JSON.stringify(t) && capOf[t.key] !== JSON.stringify(t)).map(t => t.key));
+check('the app\'s own captions are all of the group app., none in the full dictionary (source/dd-<ver>.json), each once, in three languages, and all in the dictionary',
   appCaps.every(c => /^app\.\w/.test(c.key) && !fullUT[c.key] && c.en && c.hi && c.ml) && new Set(appCaps.map(c => c.key)).size === appCaps.length && appCaps.every(c => myUT.some(t => capOf[t.key] === JSON.stringify(t) && t.key === c.key)));
-check('a caption not in dd-3.04 is always of the group app.', myUT.every(t => fullUT[t.key] || /^app\./.test(t.key)));
+check('a caption not in the full dictionary (source/dd-<ver>.json) is always of the group app.', myUT.every(t => fullUT[t.key] || /^app\./.test(t.key)));
 const fullUA = new Set(rows(full, 'ui_action').map(t => JSON.stringify(t)));
-check('every action caption is as in dd-3.04', rows(mine, 'ui_action').every(t => fullUA.has(JSON.stringify(t))));
+check('every action caption is as in the full dictionary (source/dd-<ver>.json)', rows(mine, 'ui_action').every(t => fullUA.has(JSON.stringify(t))));
 const HR_GROUPS = ['att', 'aw', 'ecl', 'fb', 'jd', 'lk', 'lv', 'oc', 'pay', 'rec', 'rv', 'st', 'sv', 'tn', 'tr', 'ex', 'hm', 'wp', 'rel', 'tt'];
 check('the caption groups of HR are here, whole', HR_GROUPS.every(g => rows(full, 'ui_text').filter(t => t.key.split('.')[0] === g).every(t => myUT.some(x => x.key === t.key))));
 check('no HR caption group is in text_drop', HR_GROUPS.every(g => !appJson.text_drop.includes(g)));
@@ -137,7 +137,7 @@ check('captions no kept screen names are not kept: vi.move_up (the bank file lay
 // ---- left out
 const myTk = myT.map(r => key(r, 'schema', 'table'));
 const all = [...myTk.map(x => x.replace('|', '.')), ...left];
-check('DT_LEFT_OUT and the kept tables give every table of dd-3.04, none twice', all.length === fullTk.size && new Set(all).size === all.length && all.every(t => fullTk.has(t.replace('.', '|'))), [all.length, fullTk.size]);
+check('DT_LEFT_OUT and the kept tables give every table of the full dictionary (source/dd-<ver>.json), none twice', all.length === fullTk.size && new Set(all).size === all.length && all.every(t => fullTk.has(t.replace('.', '|'))), [all.length, fullTk.size]);
 check('no table is both kept and left out', left.every(t => !myTk.includes(t.replace('.', '|'))));
 check('DT_LEFT_OUT lists parties, items, vouchers, receipts, payments, tax lines, cost centres, stock and announcements, not the kept tables', ['mdm.party', 'mdm.item', 'fin.voucher', 'fin.receipt', 'fin.payment', 'fin.journal_tax_line', 'fin.open_item', 'mdm.cost_centre', 'fin.stock_nrv', 'purchase.stock_ledger', 'wf.announcement', 'mdm.asset'].every(t => left.includes(t)) && !left.includes('hr.payslip') && !left.includes('fin.expense_claim'));
 
@@ -145,7 +145,7 @@ check('DT_LEFT_OUT lists parties, items, vouchers, receipts, payments, tax lines
 const mdText = fs.readFileSync(path.join(app, 'EXTRACT.md'), 'utf8'), md = mdText.split('\n');
 const dropped = md.filter(l => /^\| [a-z]+\.[a-z0-9_]+ \| [a-z0-9_]+( \*)? \| /.test(l)).map(l => l.split('|').map(s => s.trim()).slice(1, 3)).map(([t, c]) => [t, c.replace(' *', '')]).filter(([t]) => fullTk.has(t.replace('.', '|')));
 check('EXTRACT.md lists dropped columns', dropped.length > 20, dropped.length);
-check('every column of the "dropped" list is absent, and exists in dd-3.04', dropped.every(([t, c]) => { const [s, n] = t.split('.'); return !myC.some(x => x.schema === s && x.table === n && x.column === c) && fullC[key({ schema: s, table: n, column: c }, 'schema', 'table', 'column')]; }));
+check('every column of the "dropped" list is absent, and exists in the full dictionary (source/dd-<ver>.json)', dropped.every(([t, c]) => { const [s, n] = t.split('.'); return !myC.some(x => x.schema === s && x.table === n && x.column === c) && fullC[key({ schema: s, table: n, column: c }, 'schema', 'table', 'column')]; }));
 const ex = JSON.parse(fs.readFileSync(path.join(app, 'tools/dictionary/source/extract.json'), 'utf8'));
 check('every column in a table\'s "drop" list of extract.json is in EXTRACT.md', ex.tables.every(t => t.drop.every(d => dropped.some(([tt, cc]) => tt === t.table && cc === d.column))));
 check('EXTRACT.md counts are the dictionary\'s', md.some(l => l.includes('**In the extract:** ' + myT.length + ' tables and ' + myC.length + ' columns')) && md.some(l => l.includes('**Tables left out:** ' + left.length)));
