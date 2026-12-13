@@ -1,5 +1,5 @@
 {
- "source": "dd-3.04",
+ "source": "dd-3.08",
  "app": "pstores",
  "tables": [
   {
@@ -442,6 +442,54 @@
     "reason",
     "granted_by",
     "valid_to",
+    "version",
+    "created_by",
+    "created_at",
+    "updated_by",
+    "updated_at",
+    "deleted_at",
+    "tx_id"
+   ],
+   "drop": []
+  },
+  {
+   "table": "mdm.user_widget",
+   "label": "Dashboard widget arranged for a person",
+   "module": "C12",
+   "keep": [
+    "id",
+    "company_id",
+    "user_id",
+    "widget_id",
+    "shown",
+    "sort",
+    "locked",
+    "set_by",
+    "reason",
+    "version",
+    "created_by",
+    "created_at",
+    "updated_by",
+    "updated_at",
+    "deleted_at",
+    "tx_id"
+   ],
+   "drop": []
+  },
+  {
+   "table": "cfg.dashboard_widget",
+   "label": "Dashboard widget defaults",
+   "module": "C12",
+   "keep": [
+    "id",
+    "company_id",
+    "widget_id",
+    "dept",
+    "default_roles",
+    "sort",
+    "tuned_by",
+    "tuned_at",
+    "tune_reason",
     "version",
     "created_by",
     "created_at",
