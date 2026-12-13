@@ -8,7 +8,7 @@ const page = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8
 const dt = signInAs('digitrans.admin', '246810', '730519');
 ['parties.require_documents', 'parties.strict_ids', 'parties.verify_checklist', 'parties.read_documents'].forEach(k => { const x = Store.find('cfg.settings', y => y.key === k)[0]; if (x) Store.apply('cfg.settings', [], [{ id: x.id, row: Object.assign({}, x, { value: 'no' }) }]); });
 const user = (login, name, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'user ' + login); return { tok: signInAs(login, u.tempPin, pin), id: u.id || Store.find('mdm.user', x => x.login === login)[0].id }; };
-const today = dtYmd_(dtDay_());
+const today = dtYmd_(dtDay_()), S = {};
 
 // ================================================================ ff66e70: bad input refused cleanly
 {
@@ -49,7 +49,7 @@ const today = dtYmd_(dtDay_());
 {
   const refusedNA = r => r && r.ok === false && (r.errors || []).some(e => e.code === 'no_access');
   const sa = user('sa.p@demo.in', 'Sys Admin', ['SYS_ADMIN'], '613842'), own = user('own.p@demo.in', 'Owner P', ['OWNER'], '624913'),
-    sup = user('sup.p@demo.in', 'Super P', ['CLIENT_SUPER'], '635124'), gm = user('gm.p@demo.in', 'GM P', ['GM'], '646235'), ac = user('acct.p@demo.in', 'Accountant P', ['ACCOUNTANT'], '657346');
+    sup = user('sup.p@demo.in', 'Super P', ['CLIENT_SUPER'], '635124'), gm = user('gm.p@demo.in', 'GM P', ['GM'], '646235'), ac = S.ac = user('acct.p@demo.in', 'Accountant P', ['ACCOUNTANT'], '657346');
   const v = u => Store.get('mdm.user', u.id);
   [[own, 'the owner'], [sup, 'the Super admin'], [gm, 'the General Manager (same level)']].forEach(([t, who]) => {
     check('users: the System administrator cannot give ' + who + ' a new PIN', refusedNA(api('users.resetPin', { id: t.id }, sa.tok)));
@@ -71,9 +71,9 @@ const today = dtYmd_(dtDay_());
 // ================================================================ 9af158d, 24a8127: a vendor editor cannot change who the party is; Udyam kept; Verify grey
 {
   ok(api('jobroles.apply', { reason: 'Parity test', changes: [{ code: 'TREASURY_EXEC', on: true }] }, dt), 'job role on');
-  const tre = user('tre.p@demo.in', 'Treasury P', ['TREASURY_EXEC'], '668457'), acm = user('accm.p@demo.in', 'Accounts P', ['ACC_MGR'], '679568');
+  const tre = user('tre.p@demo.in', 'Treasury P', ['TREASURY_EXEC'], '668457'), acm = S.acm = user('accm.p@demo.in', 'Accounts P', ['ACC_MGR'], '679568');
   check('party: the treasury executive edits vendors but not parties', (() => { const u = Auth.user(tre.tok); return u.can('mdm.vendor.edit') && !u.can('mdm.party.edit'); })());
-  const V = ok(api('parties.save', party({ name: 'Sharma Supplies', phone: '9847011001', customer: false, vendor: true }), acm.tok), 'v').party;
+  const V = S.V = ok(api('parties.save', party({ name: 'Sharma Supplies', phone: '9847011001', customer: false, vendor: true }), acm.tok), 'v').party;
   const field = (r, f) => !r.ok && (r.errors || []).some(e => e.field === f);
   let r = editParty(tre.tok, V.id, b => { b.name = 'Sharma Supplies Kochi'; });
   check('party: the treasury executive changing the trade name is refused on it, not answered Saved', field(r, 'name'), r);
@@ -99,6 +99,25 @@ const today = dtYmd_(dtDay_());
   check('party: parties.get names the documents still missing', g.ok && Array.isArray(g.data.party.docsMissing) && g.data.party.docsMissing.length > 0, g.ok ? g.data.party.docsMissing : g);
   Store.apply('cfg.settings', [], [{ id: rd.id, row: Object.assign({}, rd, { value: 'no' }) }]); Store.forget('cfg.settings'); Store._memo = {};
   check('party: the Verify button is grey while documents are missing', /x\.docsMissing && x\.docsMissing\.length \? ' disabled title="/.test(page));
+}
+
+// ================================================================ 606c136: reminders once a day a company; setupAll drops the cached copies
+{
+  const led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0];
+  let eb = ok(api('vouchers.save', { kind: 'expense_bill', narration: 'Stationery', party_id: S.V.id, vendor_bill_no: 'PAR/1', vendor_bill_date: today, lines: [{ ledger_id: led('5310').id, amount: 1000 }] }, user('acct2.p@demo.in', 'Accountant Q', ['ACCOUNTANT'], '681479').tok), 'expense bill');
+  ok(api('vouchers.post', { id: eb.id, version: eb.version }, S.acm.tok), 'post');
+  const sys = Jobs.sysUser(), pays = () => { Store.forget('wf.notification'); Store._memo = {}; return Store.all('wf.notification').filter(n => /to pay by/.test(n.message || n.text || n.body || JSON.stringify(n))).length; };
+  const n0 = pays(), r1 = dtReminders_(sys, new Date()), n1 = pays(), r2 = dtReminders_(sys, new Date()), n2 = pays();
+  check('jobs: the first reminder run tells the payers of the bill due', r1 && r1.payables >= 1 && n1 > n0, [r1, n0, n1]);
+  check('jobs: a nightly run started again the same day tells nobody twice', n2 === n1 && r2 === 'sent today already', [r2, n1, n2]);
+  const r3 = dtReminders_(sys, dtAddDays_(dtDay_(), 1));
+  check('jobs: the next day it goes again', r3 && r3.payables >= 1 && pays() > n2, [r3]);
+  // setupAll: the cached copy of a table is void at its end, so the new captions are served at once
+  const c = CacheService.getScriptCache();
+  Store.all('cfg.ui_text'); c.put(Store._tk('cfg.ui_text') + ':n', '3', 21600);
+  const mark = c.get(Store._vk('cfg.ui_text'));
+  setupAll();
+  check('jobs: setupAll voids the cached copies and renews the change marks at its end', c.get(Store._tk('cfg.ui_text') + ':n') === '0' && c.get(Store._vk('cfg.ui_text')) !== mark, [c.get(Store._tk('cfg.ui_text') + ':n'), mark]);
 }
 
 done();
