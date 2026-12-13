@@ -119,7 +119,8 @@ check('tools/dictionary/subset.py is byte-identical to tools/apps/subset.py', fs
   fs.readdirSync(path.join(ps, 'source')).forEach(f => fs.copyFileSync(path.join(ps, 'source', f), path.join(dir, 'source', f)));
   fs.copyFileSync(path.join(ps, 'subset.py'), path.join(dir, 'subset.py'));
   const py = process.env.PYTHON || 'python';
-  const r = cp.spawnSync(py, ['subset.py', 'pstores-1.0'], { cwd: dir, encoding: 'utf8' });
+  const psVer = (/DD_VERSION: '([^']+)'/.exec(fs.readFileSync(path.join(repo, 'apps', 'pstores', 'src', 'Util.gs'), 'utf8')) || [])[1] || 'pstores-1.0';   // pstores raises its version with its passes
+  const r = cp.spawnSync(py, ['subset.py', psVer], { cwd: dir, encoding: 'utf8' });
   const unpack = f => { const c = vm.createContext({ Utilities }); vm.runInContext(fs.readFileSync(f, 'utf8'), c); return JSON.stringify(vm.runInContext('dtDictionary_()', c)) + JSON.stringify(vm.runInContext('DT_LEFT_OUT', c)); };
   const same = r.status === 0 && unpack(path.join(tmp, 'src/Dictionary.gs')) === unpack(path.join(repo, 'apps/pstores/src/Dictionary.gs')) &&
     fs.readFileSync(path.join(tmp, 'tests/sim/dictionary.json')).equals(fs.readFileSync(path.join(repo, 'apps/pstores/tests/sim/dictionary.json')));
