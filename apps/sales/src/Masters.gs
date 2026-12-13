@@ -147,6 +147,7 @@ function apiPartyGet_(p, user) {
     out.party.canBanks = user.can('mdm.party.edit'); out.party.checklist = Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist');
   }
   out.party.archiveWhy = pt._archived ? '' : ARCHIVE_UNITS['mdm.party'].ready(pt);   // Drop 24: why Move to archive would be refused (the server's own check)
+  out.party.docsMissing = out.docsRequired && typeof dtDocsMissing_ === 'function' ? dtDocsMissing_(pt) : [];   // 12 Dec 2026 (full system 24a8127): verifying is refused while one is missing (apiPartyVerify_)
   return out;
 }
 
