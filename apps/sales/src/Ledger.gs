@@ -399,4 +399,4 @@ var Tax = {
 };
 /** True for a real calendar day written YYYY-MM-DD (2026-02-31 and 2026-13-45 are not). */
 function dtRealDay_(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s == null ? '' : s).trim()); if (!m) return false; var y = +m[1], mo = +m[2], d = +m[3], x = new Date(y, mo - 1, d); return x.getFullYear() === y && x.getMonth() === mo - 1 && x.getDate() === d; }
-function dtDay_(d) { var x = d ? new Date(d) : new Date(); return new Date(x.getFullYear(), x.getMonth(), x.getDate()); }
+function dtDay_(d) { if (d && dtDateBad_(d)) throw new DtError('invalid', 'invalid', [{ field: '', code: 'date', message: 'Enter a real date' }]); var x = d ? new Date(d) : new Date(); return new Date(x.getFullYear(), x.getMonth(), x.getDate()); }

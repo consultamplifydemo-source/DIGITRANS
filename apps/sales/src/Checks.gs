@@ -68,7 +68,7 @@ function dtParamRow_(clId, i, x) {
 /** Validate checklist parameters (shared with the item checklist and the Excel import). Returns {params, errs}. */
 function dtCheckParamsIn_(list, prefix) {
   var errs = [], kinds = dtChoices_('mdm.item_check_param', 'value_kind');
-  var params = (list || []).filter(function (x) { return String(x.parameter || '').trim(); });
+  var params = dtList_(list, 'params').filter(function (x) { return x && String(x.parameter || '').trim(); });
   if (!params.length) errs.push({ field: 'params', message: (prefix || '') + 'Add at least one thing to check' });
   params.forEach(function (x, i) {
     var vk = kinds.indexOf(x.kind) >= 0 ? x.kind : 'pass_fail';
@@ -129,7 +129,7 @@ function apiChecklistRetire_(p, user) {
 /** The checklists in force for an event: one per item (items: [ids]) or one for the party / everything. */
 function apiChecksFor_(p, user) {
   var kind = p.kind, out = [], seen = {};
-  (p.itemIds && p.itemIds.length ? p.itemIds : ['']).forEach(function (id) {
+  (dtList_(p.itemIds, 'itemIds').length ? p.itemIds : ['']).forEach(function (id) {
     var spec = dtChecklistFor_(id || '', kind, p.date || new Date(), p.partyId || '');
     if (!spec || seen[spec.cl.id]) return;
     seen[spec.cl.id] = true;

@@ -408,6 +408,11 @@ var Rules = {
       if (empty) { if (c.r) errs.push({ field: c.n, code: 'required', message: 'msg.required' }); return; }
       if (c.s === 'encrypt') return;
       if (/^numeric|integer|smallint|bigint/.test(c.t) && isNaN(Number(v))) errs.push({ field: c.n, code: 'number', message: 'Enter a number' });
+      // pass 4 (full system ff66e70): a value kept as it was is not judged again (old rows stay savable); a new one must be a real number, date or text
+      var same = before && String(before[c.n]) === String(v);
+      if (!same && /^numeric|integer|smallint|bigint/.test(c.t) && !isNaN(Number(v)) && (!isFinite(Number(v)) || Math.abs(Number(v)) >= 1e13)) errs.push({ field: c.n, code: 'number', message: 'This number is too large' });
+      if (!same && /^(date|timestamptz)/.test(c.t) && dtDateBad_(v)) errs.push({ field: c.n, code: 'date', message: 'Enter a real date' });
+      if (!same && /^(text|char|varchar)/.test(c.t) && c.t.indexOf('[]') < 0 && (typeof v === 'object' && !(v instanceof Date) || v === '[object Object]')) errs.push({ field: c.n, code: 'text', message: 'Enter text' });
       var m = /\((\d+)\)/.exec(c.t);
       if (m && /^(char|varchar)/.test(c.t) && String(v).length > Number(m[1])) errs.push({ field: c.n, code: 'length', message: 'Too long (max ' + m[1] + ')' });
       if (c.ch) {
