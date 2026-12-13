@@ -34,7 +34,8 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const cls = n => Store.find('mdm.asset_class', c => c.name === n)[0].id;
 
   await signIn('biju@demo.in', '582930');
-  expect('the tile is on Home', (await main()).includes('Fixed assets'));
+  await p.evaluate(() => go('group', false, 'accounts')); await wait(900);   // Drop 25.1: Home shows departments
+  expect('the tile is on the Accounts department page', (await main()).includes('Fixed assets'));
   await p.evaluate(() => go('fixedAssets')); await wait(900);
   await tab('To capitalise');
   expect('the bill waits', (await main()).includes('Lathe from Kerala Machines') && (await main()).includes('1,15,000'));

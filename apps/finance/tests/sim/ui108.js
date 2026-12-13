@@ -38,7 +38,8 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const main = () => p.innerText('main'), tab = async n => { await p.click('.chips button:has-text("' + n + '")'); await wait(700); };
 
   await signIn('meera@demo.in', '471920');
-  expect('the tile is on Home', (await main()).includes('Month and year end'));
+  await p.evaluate(n => { const t = S.me.tiles.find(x => I(x.a).caption.indexOf(n) >= 0); if (t && t.g && t.g !== 'top') go('group', false, t.g); }, 'Month and year end'); await p.waitForTimeout(800);   // Drop 25.1: Home shows departments; open the one holding the tile
+  expect('the tile is on its department page', (await main()).includes('Month and year end'));
   await p.evaluate(() => go('periodEnd')); await wait(900);
   expect('months, newest first, all open', /November 2026[\s\S]*April 2026/.test(await main())); expect('months fit a phone', await fits());
   await p.click('.card:has-text("June 2026") button:has-text("Before you lock")'); await wait(900);
