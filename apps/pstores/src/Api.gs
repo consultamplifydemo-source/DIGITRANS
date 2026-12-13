@@ -121,7 +121,11 @@ var TILES = [
   { a: 'counts', any: ['purchase.physical_count.create', 'purchase.physical_count.edit', 'purchase.physical_count.review'], mod: 'X1', g: 'stores', page: 'counts' },
   { a: 'picks', any: ['purchase.pick_list.create', 'purchase.pick_list.edit'], mod: 'X1', g: 'stores', page: 'picks' },
   { a: 'labels', p: 'mdm.location.label', mod: 'X1', g: 'stores', page: 'labels' },
-  { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'storesDash' },
+  { a: 'stores_dash', p: 'purchase.stock_balance.report', g: 'stores', page: 'dash', dept: 'stores', test: function (u) { return u.can('purchase.stock_balance.report') || (typeof dtDashTile_ === 'function' && dtDashTile_('stores')(u)); } },   // Drop 25: opens the dashboard page (dept stores); Stock value and the 30-day chart open the old Stores dashboard
+  // Drop 25: department dashboards; a tile shows when the person has one allowed widget there; the page reads the tile's dept.
+  // Drop 25.1: these tiles are not sent to the page: `me` turns them into dashDepts (the department opens on its dashboard); they stay here for Help and the parts
+  { a: 'dash_purchase', mod: 'C4', g: 'purchase', page: 'dash', dept: 'purchase', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('purchase')(u); } },
+  { a: 'dash_accounts', mod: 'C1', g: 'accounts', page: 'dash', dept: 'accounts', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('accounts')(u); } },
   { a: 'env_log', any: ['purchase.environment_reading.create', 'purchase.environment_reading.view'], mod: 'X1', g: 'stores', page: 'envLog', test: function (u) { return typeof dtEnvTile_ === 'function' && dtEnvTile_(u); } },
   { a: 'approve', p: 'wf.approval_request.approve', test: function (u) { return u.can('wf.approval_request.approve') || (typeof dtDxDecider_ === 'function' && dtDxDecider_(u)) || (typeof dtQuickWaiting_ === 'function' && dtQuickWaiting_(u) > 0); }, g: 'top', page: 'approvals' },   // Drop 23: a senior named on a spot or emergency purchase
   { a: 'company', p: 'mdm.company.edit', g: 'admin', page: 'company' },
@@ -181,9 +185,10 @@ var ACTIONS = {
   'editlog.list': { p: 'wf.audit_log.view', fn: apiEditLog_ }
 };
 
-function api(action, payload, token) {
+function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the stamp of the answer the page keeps (never inside payload)
   try {
     Store.scope(null);   // Drop 8.6.1: the company comes from the session (Auth.user), never from an earlier call
+    Store._reads = {}; Store._cc = null;   // Drop 24.5: the tables this call reads, sign-in included
     if (action === 'auth.signIn') return Auth.signIn(payload.login, payload.secret, payload.code);
     if (action === 'ui.texts') return { ok: true, data: uiBundleFor_(payload && payload.lang, payload && payload.uiv) };
     if (action === 'brand') return { ok: true, data: dtBrand_() };
@@ -192,72 +197,237 @@ function api(action, payload, token) {
     if (String(action).indexOf('portal.') === 0) return { ok: true, data: dtJsonSafe_(dtPortalApi_(action, payload)) };   // invitation links: the token decides
     if (typeof Archive !== 'undefined') Archive._memo = {};
     if (typeof DT_ASIDE_ !== 'undefined') { DT_ASIDE_ = null; Store._old = null; Store._whole = false; }
-    var spec = ACTIONS[action] ||
-      (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) ||
-      (typeof COMMON_ACTIONS !== 'undefined' && COMMON_ACTIONS[action]) ||   // approvals and bank accounts, shared (Common.gs)
-      (typeof PURCHASE_ACTIONS !== 'undefined' && PURCHASE_ACTIONS[action]) ||
-      (typeof SOURCING_ACTIONS !== 'undefined' && SOURCING_ACTIONS[action]) ||
-      (typeof VENDOR_PORTAL_ACTIONS !== 'undefined' && VENDOR_PORTAL_ACTIONS[action]) ||
-      (typeof ADMIN_ACTIONS !== 'undefined' && ADMIN_ACTIONS[action]) ||
-      (typeof ARCHIVE_ACTIONS !== 'undefined' && ARCHIVE_ACTIONS[action]) ||
-      (typeof RECEIVING_ACTIONS !== 'undefined' && RECEIVING_ACTIONS[action]) ||
-      (typeof STOCKCOUNT_ACTIONS !== 'undefined' && STOCKCOUNT_ACTIONS[action]) ||
-      (typeof PAYABLES_ACTIONS !== 'undefined' && PAYABLES_ACTIONS[action]) ||
-      (typeof SCORING_ACTIONS !== 'undefined' && SCORING_ACTIONS[action]) ||
-      (typeof REGISTER_ACTIONS !== 'undefined' && REGISTER_ACTIONS[action]) ||
-      (typeof DEBIT_ACTIONS !== 'undefined' && DEBIT_ACTIONS[action]) ||
-      (typeof LANDED_ACTIONS !== 'undefined' && LANDED_ACTIONS[action]) ||
-      (typeof JOBWORK_ACTIONS !== 'undefined' && JOBWORK_ACTIONS[action]) ||
-      (typeof ORG_ACTIONS !== 'undefined' && ORG_ACTIONS[action]) ||
-      (typeof CHECK_ACTIONS !== 'undefined' && CHECK_ACTIONS[action]) ||
-      (typeof FREIGHT_ACTIONS !== 'undefined' && FREIGHT_ACTIONS[action]) ||
-      (typeof IMPORT_ACTIONS !== 'undefined' && IMPORT_ACTIONS[action]) ||
-      (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
-      (typeof STOCK_ALERT_ACTIONS !== 'undefined' && STOCK_ALERT_ACTIONS[action]) ||
-      (typeof STORES_ACTIONS !== 'undefined' && STORES_ACTIONS[action]) ||
-      (typeof BATCH_ACTIONS !== 'undefined' && BATCH_ACTIONS[action]) ||
-      (typeof STORAGE_ACTIONS !== 'undefined' && STORAGE_ACTIONS[action]) ||
-      (typeof COUNT_ACTIONS !== 'undefined' && COUNT_ACTIONS[action]) ||
-      (typeof PICK_ACTIONS !== 'undefined' && PICK_ACTIONS[action]) ||
-      (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
-      (typeof ROLE_ACTIONS !== 'undefined' && ROLE_ACTIONS[action]) ||
-      (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
-      (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
-      (typeof MSME_ACTIONS !== 'undefined' && MSME_ACTIONS[action]) ||   // Drop 19.83
-      (typeof QUICK_ACTIONS !== 'undefined' && QUICK_ACTIONS[action]) ||   // Drop 23
-      (typeof COPY_ACTIONS !== 'undefined' && COPY_ACTIONS[action]) ||
-      (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
-      (typeof SERIAL_ACTIONS !== 'undefined' && SERIAL_ACTIONS[action]) ||
-      (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS[action]) ||
-      (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
-      (typeof DOC_EXPIRY_ACTIONS !== 'undefined' && DOC_EXPIRY_ACTIONS[action]) ||
-      (typeof VERIFY_ACTIONS !== 'undefined' && VERIFY_ACTIONS[action]) ||
-      (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
-      (typeof HISTORY_ACTIONS !== 'undefined' && HISTORY_ACTIONS[action]) ||   // Drop 24: History on every record screen
-      (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
+    var spec = dtActionSpec_(action);
     if (action === 'company.switch') { var cu = Auth.user(token); DT_SEES_DT_ = !!cu.isDigiTrans; return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
     Store._sh = {}; Store._shOn = true;   // Drop 19.93: a tab found once a call
-    dtWarmCall_(action);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
+    var cacheS = CACHE_READS_[action], cacheP = cacheS ? dtCacheParams_(action, payload) : null;   // Drop 24.5: an answer the page may keep
+    if (cacheP != null && cacheS.mode === 'stamp') dtCachePre_(action, cacheP, ifStamp);   // marks before any row is read
+    var warmGot = dtWarmCall_(action, !!Store._cc, Store._cc ? Store._cc.more.map(Store._sk) : null);   // Drop 19.93: the cached tables this call reads, in two or three cache trips
+    if (Store._cc) { dtCacheMore_(warmGot); if (Store._cc && !Store._cc.rec && Store._learned && Store._learned.length) { try { Store.warm(Store._learned); } catch (e) {} } }   // Drop 24.5: marks first, then the rows
     var user = Auth.user(token); DT_SEES_DT_ = !!user.isDigiTrans;   // Drop 22.2
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
-    if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
-    if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
+    if (!dtActionGuard_(action, spec, user)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
+    if (Store._cc && ifStamp && dtCacheSame_(user, ifStamp)) return { ok: true, same: true };   // Drop 24.5: nothing it read has changed
     var run = function () { return dtStampTimes_(dtJsonSafe_(dtItemsBc_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user)))); };
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
     var data = typeof dtAsideWants_ === 'function' && dtAsideWants_(payload) ? Store.withAside(run) : run();   // Drop 12.4: an old date reads the old years
     var res = { ok: true, data: data }; if (DT_NOTES_.length) res.notes = dtJsonSafe_(DT_NOTES_); DT_NOTES_ = null;
     dtWarmLearn_(action);
+    if (Store._cc) { var stamp = dtCacheStamp_(user, Store._readsList(), Store._cc.marks); if (stamp && !res.notes) res.stamp = stamp; }   // Drop 24.5
+    else if (cacheP != null && cacheS.mode === 'draw' && !res.notes) res.draw = { figures: cacheS.figures.slice() };   // kept without its figures, always fetched again
     return res;
   } catch (e) {
     if (e instanceof DtError) return { ok: false, session: e.code === 'session', errors: dtJsonSafe_(e.errors.length ? e.errors : [{ code: e.code, message: e.message }]) };
     console.error(e && e.stack || e);
     return { ok: false, errors: [{ code: 'server', message: 'Something went wrong: ' + (e && e.message) }] };
-  } finally { DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; }
+  } finally {
+    if (Object.keys(Store._dirty).length) dtFlushRenew_();   // Drop 24.5: a write outside a save lock, sent and its marks renewed
+    Store._cc = null; DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; if (typeof DT_PAGE_SAVE_ !== 'undefined') DT_PAGE_SAVE_ = false; }
 }
 
+/** Drop 25: the handler of an action, from every module's action map (api() and the dashboards both find it here). */
+function dtActionSpec_(action) {
+  return ACTIONS[action] ||
+    (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) ||
+    (typeof COMMON_ACTIONS !== 'undefined' && COMMON_ACTIONS[action]) ||   // approvals and bank accounts, shared (Common.gs)
+    (typeof PURCHASE_ACTIONS !== 'undefined' && PURCHASE_ACTIONS[action]) ||
+    (typeof SOURCING_ACTIONS !== 'undefined' && SOURCING_ACTIONS[action]) ||
+    (typeof VENDOR_PORTAL_ACTIONS !== 'undefined' && VENDOR_PORTAL_ACTIONS[action]) ||
+    (typeof ADMIN_ACTIONS !== 'undefined' && ADMIN_ACTIONS[action]) ||
+    (typeof ARCHIVE_ACTIONS !== 'undefined' && ARCHIVE_ACTIONS[action]) ||
+    (typeof RECEIVING_ACTIONS !== 'undefined' && RECEIVING_ACTIONS[action]) ||
+    (typeof STOCKCOUNT_ACTIONS !== 'undefined' && STOCKCOUNT_ACTIONS[action]) ||
+    (typeof PAYABLES_ACTIONS !== 'undefined' && PAYABLES_ACTIONS[action]) ||
+    (typeof SCORING_ACTIONS !== 'undefined' && SCORING_ACTIONS[action]) ||
+    (typeof REGISTER_ACTIONS !== 'undefined' && REGISTER_ACTIONS[action]) ||
+    (typeof DEBIT_ACTIONS !== 'undefined' && DEBIT_ACTIONS[action]) ||
+    (typeof LANDED_ACTIONS !== 'undefined' && LANDED_ACTIONS[action]) ||
+    (typeof JOBWORK_ACTIONS !== 'undefined' && JOBWORK_ACTIONS[action]) ||
+    (typeof ORG_ACTIONS !== 'undefined' && ORG_ACTIONS[action]) ||
+    (typeof CHECK_ACTIONS !== 'undefined' && CHECK_ACTIONS[action]) ||
+    (typeof FREIGHT_ACTIONS !== 'undefined' && FREIGHT_ACTIONS[action]) ||
+    (typeof IMPORT_ACTIONS !== 'undefined' && IMPORT_ACTIONS[action]) ||
+    (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
+    (typeof STOCK_ALERT_ACTIONS !== 'undefined' && STOCK_ALERT_ACTIONS[action]) ||
+    (typeof STORES_ACTIONS !== 'undefined' && STORES_ACTIONS[action]) ||
+    (typeof BATCH_ACTIONS !== 'undefined' && BATCH_ACTIONS[action]) ||
+    (typeof STORAGE_ACTIONS !== 'undefined' && STORAGE_ACTIONS[action]) ||
+    (typeof COUNT_ACTIONS !== 'undefined' && COUNT_ACTIONS[action]) ||
+    (typeof PICK_ACTIONS !== 'undefined' && PICK_ACTIONS[action]) ||
+    (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
+    (typeof ROLE_ACTIONS !== 'undefined' && ROLE_ACTIONS[action]) ||
+    (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
+    (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
+    (typeof MSME_ACTIONS !== 'undefined' && MSME_ACTIONS[action]) ||   // Drop 19.83
+    (typeof QUICK_ACTIONS !== 'undefined' && QUICK_ACTIONS[action]) ||   // Drop 23
+    (typeof COPY_ACTIONS !== 'undefined' && COPY_ACTIONS[action]) ||
+    (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
+    (typeof SERIAL_ACTIONS !== 'undefined' && SERIAL_ACTIONS[action]) ||
+    (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS[action]) ||
+    (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
+    (typeof DOC_EXPIRY_ACTIONS !== 'undefined' && DOC_EXPIRY_ACTIONS[action]) ||
+    (typeof VERIFY_ACTIONS !== 'undefined' && VERIFY_ACTIONS[action]) ||
+    (typeof STOCKREP_ACTIONS !== 'undefined' && STOCKREP_ACTIONS[action]) ||
+    (typeof DASH_ACTIONS !== 'undefined' && DASH_ACTIONS[action]) ||   // Drop 25: department dashboards
+    (typeof HISTORY_ACTIONS !== 'undefined' && HISTORY_ACTIONS[action]) ||   // Drop 24: History on every record screen
+    (typeof EXTRA_ACTIONS !== 'undefined' && EXTRA_ACTIONS[action]);
+}
+/** Drop 25: the rights an action asks before its handler runs (api() and the dashboards both check them here). */
+function dtActionGuard_(action, spec, user) {
+  if (spec.p && !user.can(spec.p)) return false;
+  if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return false;
+  return true;
+}
 /** Lists and screens that can show archived records when asked (payload.archived). */
 var ARCHIVE_READS = { 'requests.list': 1, 'requests.get': 1, 'po.list': 1, 'po.get': 1, 'pbills.list': 1, 'pbills.get': 1, 'parties.list': 1, 'parties.get': 1, 'items.list': 1, 'items.get': 1 };
+/**
+ * Drop 24.5: read answers the page may keep on the device, in two modes. A call is kept only without a search, a filter value outside
+ * its keys, archived records or old years (dtCacheParams_); keys: the parameters it may carry (empty, false and null count as not sent).
+ * - 'stamp': answers with no exact figure. The answer carries a stamp: the hash of a record kept in CacheService under cs:<stamp> for
+ *   6 hours: {a: action, p: the call's parameters, key: dtCacheKey_, tables: every table the call read, marks: each table's change mark
+ *   taken before its rows were read, at, until}. The page sends the stamp back as api()'s fourth argument; when the record is there, the
+ *   key is the same, it has not run out (30 minutes, or sooner when one of the person's roles or rights starts or ends) and every mark
+ *   is unchanged, the answer is {ok: true, same: true} and no spreadsheet is read. Anything unknown counts as changed.
+ * - 'draw': answers that carry exact figures (stock available, dues, credit). Never stamped, never answered same; the envelope carries
+ *   draw: {figures}, the field names the page leaves out of its copy and shows as a placeholder until the full answer, always fetched,
+ *   arrives.
+ * Guarded by tests/sim/drop245.js on drop4's data as three roles: no answer shows a sealed or masked value, a field named like such a
+ * column, or hr row data; a 'stamp' answer has no exact figure and a 'draw' answer lists every one it carries in figures.
+ */
+var CACHE_READS_ = {
+  'help.guide': { mode: 'stamp', keys: ['lang'] },
+  'help.topic': { mode: 'stamp', keys: ['id', 'lang'] },
+  'items.get': { mode: 'stamp', keys: [] },   // the item form's lookups (a new item); an item by its id is not kept
+  'parties.list': { mode: 'draw', keys: [], figures: ['due', 'credit'] },
+  'items.list': { mode: 'draw', keys: [], figures: ['stock'] },
+  'po.get': { mode: 'draw', keys: [], figures: ['available'] },   // the purchase order form's lookups
+  'requests.get': { mode: 'draw', keys: [], figures: ['available'] }   // the request form's lookups
+};
+/** Script properties that change what an answer shows (tiles, old years, the system's own files): part of every stamp's key. */
+var CACHE_PROPS_ = ['ALLOW_RESET', 'ALLOW_SCENARIOS', 'ASIDE_THROUGH', 'AUDIT_BREAKS_OK', 'BACKUP_FOLDER_ID', 'CLIENT_CODE', 'CONFIG_ID', 'COPY_KIND', 'DD_VERSION', 'DOCS_FOLDER_ID', 'RESET_TICKET'];
+function dtCacheProps_() {
+  if (Store._cc && Store._cc.props) return Store._cc.props;
+  var all = {}, out = [];
+  try { var sp = dtProps_(); all = typeof sp.getProperties === 'function' ? sp.getProperties() || {} : null; if (!all) { all = {}; CACHE_PROPS_.forEach(function (k) { all[k] = sp.getProperty(k); }); } } catch (e) { all = { error: String(Date.now()) }; }   // unknown: a key that matches nothing
+  CACHE_PROPS_.forEach(function (k) { out.push(all[k] == null ? '' : String(all[k])); });
+  if (all.error) out.push(all.error);
+  if (Store._cc) Store._cc.props = out;
+  return out;
+}
+/** Read by sign-in but not part of any answer: the session is checked again on every call, kept or not. */
+var CACHE_IGNORE_ = { 'cfg.session': true };
+var CACHE_MAX_MS_ = 30 * 60000;   // a stamp is never accepted older than this (a run cut off at Google's limit skips renewing its marks)
+function dtCacheNow_() { return typeof dtAttNow_ === 'function' ? dtAttNow_() : new Date(); }
+/** The call's parameters in a fixed order, empty ones left out; null when the call may not be kept. */
+function dtCacheParams_(action, payload) {
+  var spec = CACHE_READS_[action], p = payload || {}, out = {}, okk = true; if (!spec) return null;
+  if (p.archived) return null;
+  if (typeof dtAsideWants_ === 'function' && dtAsideWants_(p)) return null;
+  Object.keys(p).sort().forEach(function (k) { var v = p[k]; if (v === '' || v === false || v == null) return; if (spec.keys.indexOf(k) < 0 || typeof v === 'object') okk = false; else out[k] = v; });
+  return okk ? JSON.stringify(out) : null;
+}
+function dtCacheMay_(action, payload) { return dtCacheParams_(action, payload) != null; }
+/** What else shapes an answer: company in scope, person, whether DigiTrans sees itself, language, day in India, dictionary, code, CACHE_PROPS_. */
+function dtCacheKey_(user) {
+  return JSON.stringify([Store._co || '', user.id, !!DT_SEES_DT_, user.lang || '', Utilities.formatDate(dtCacheNow_(), 'Asia/Kolkata', 'yyyy-MM-dd'), DT.DD_VERSION || '', typeof DT_BUILD_ID !== 'undefined' ? DT_BUILD_ID : 'dev', dtCacheProps_()]);
+}
+/** The change marks of these tables, in one trip; a missing mark is made (and kept) now, before the table is read. Null when unknown. */
+function dtCacheMarks_(tables) {
+  try {
+    var c = CacheService.getScriptCache(), got = tables.length ? c.getAll(tables.map(Store._sk)) || {} : {}, out = {}, put = {}, n = 0;
+    tables.forEach(function (f) { var v = got[Store._sk(f)]; if (v) out[f] = v; else { out[f] = put[Store._sk(f)] = Utilities.getUuid(); n++; } });
+    if (n) c.putAll(put, 21600);
+    return out;
+  } catch (e) { return null; }
+}
+/**
+ * Before anything is read (api() calls it ahead of dtWarmCall_), in one cache trip: the record of the stamp sent, the tables this action
+ * read last time and the marks of the sign-in tables. The marks of the other tables come with dtWarmCall_'s first trip (dtCacheMore_),
+ * which fetches only sign-in rows; their own rows are warmed after. Each table read later in the call that is not among them takes its
+ * mark first (dtCacheSee_); a table already in memory by then had its rows before its mark, so that answer is not stamped.
+ */
+function dtCachePre_(action, params, ifStamp) {
+  Store._cc = null;
+  try {
+    var c = CacheService.getScriptCache(), base = DT_WARM_BASE_.filter(function (f) { return !CACHE_IGNORE_[f]; });
+    var want = ['cr:' + action, dtWarmKey_(action)].concat(ifStamp ? ['cs:' + ifStamp] : [], base.map(Store._sk));
+    var got = c.getAll(want) || {}, js = function (s) { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } };
+    var learned = js(got['cr:' + action]) || [], warm = js(got[dtWarmKey_(action)]) || [], rec = ifStamp ? js(got['cs:' + ifStamp]) : null;
+    if (rec && (rec.a !== action || rec.p !== params || !Array.isArray(rec.tables) || !rec.marks)) rec = null;
+    var marks = {}, more = [], put = {}, n = 0;
+    base.forEach(function (f) { var v = got[Store._sk(f)]; if (v) marks[f] = v; else { marks[f] = put[Store._sk(f)] = Utilities.getUuid(); n++; } });
+    if (n) c.putAll(put, 21600);
+    learned.concat(warm, rec ? rec.tables : []).forEach(function (f) { if (typeof f === 'string' && !(f in marks) && !CACHE_IGNORE_[f] && more.indexOf(f) < 0) more.push(f); });
+    Store._cc = { on: true, action: action, params: params, marks: marks, more: more, learned: learned, rec: rec, unsafe: false };
+  } catch (e) { Store._cc = null; }
+}
+/** The marks of the other tables, from dtWarmCall_'s trip; a missing one is made now, before any of that table's rows is read. */
+function dtCacheMore_(got) {
+  var cc = Store._cc; if (!cc) return;
+  if (!got) { cc.unsafe = true; return; }   // the trip failed: no stamp this time, and nobody's marks replaced
+  try {
+    var put = {}, n = 0;
+    cc.more.forEach(function (f) { var v = got && got[Store._sk(f)]; if (v) cc.marks[f] = v; else { cc.marks[f] = put[Store._sk(f)] = Utilities.getUuid(); n++; } });
+    if (n) CacheService.getScriptCache().putAll(put, 21600);
+  } catch (e) { cc.unsafe = true; }
+}
+/** Store._read's hook: a table not marked yet takes its mark before its rows are read. */
+function dtCacheSee_(full) {
+  var cc = Store._cc; if (!cc || !cc.on || full in cc.marks || CACHE_IGNORE_[full]) return;
+  if (Store._memo[full] || Store._known[full] || (Store._old && Store._old[full])) { cc.unsafe = true; cc.marks[full] = ''; return; }   // its rows came before its mark
+  cc.on = false;
+  try { var m = dtCacheMarks_([full]); if (m) cc.marks[full] = m[full]; else { cc.unsafe = true; cc.marks[full] = ''; } } finally { cc.on = true; }
+}
+/** The earliest moment after now when one of the person's roles, rights or hidden modules starts or ends (or null). */
+function dtCacheEnds_(user, now) {
+  var t = now.getTime(), first = null;
+  var see = function (v) { if (!v) return; var x = new Date(v).getTime(); if (!isNaN(x) && x > t && (first == null || x < first)) first = x; };
+  [['mdm.user_role', 'user_id'], ['mdm.user_permission', 'user_id'], ['mdm.user_module', 'user_id']].forEach(function (x) {
+    if (!Config.has(x[0])) return;
+    Store.all(x[0], true).forEach(function (r) { if (r[x[1]] === user.id && !r.deleted_at) { see(r.valid_from); see(r.valid_to); } });
+  });
+  return first;
+}
+/** True when the stamp sent is still good for this person: its record, key, lifetime and every mark (taken by dtCachePre_). */
+function dtCacheSame_(user, ifStamp) {
+  var cc = Store._cc, rec = cc && cc.rec; if (!ifStamp || !rec) return false;
+  try {
+    var now = dtCacheNow_().getTime();
+    if (rec.key !== dtCacheKey_(user) || !(now >= rec.at) || !(now < rec.until) || now - rec.at > CACHE_MAX_MS_) return false;
+    return rec.tables.every(function (f) { return !!cc.marks[f] && cc.marks[f] === rec.marks[f]; });
+  } catch (e) { return false; }   // unknown is changed
+}
+/**
+ * After the action: the stamp for its answer, or null. Every table read must have had its mark before its rows, and every mark must
+ * be the same now (one more trip): a save that came in while the answer was made leaves it without a stamp. The tables read are
+ * learned for the action (cr:<action>), so the next call takes their marks up front.
+ */
+function dtCacheStamp_(user, tables, marksBefore) {
+  var cc = Store._cc; if (!cc) return null;
+  cc.on = false;
+  try {
+    tables = tables.filter(function (f) { return !CACHE_IGNORE_[f]; });
+    var c = CacheService.getScriptCache(), put = {}, stamp = null;
+    var grow = tables.filter(function (f) { return cc.learned.indexOf(f) < 0; });
+    if (grow.length) put['cr:' + cc.action] = JSON.stringify(cc.learned.concat(grow));
+    var good = !cc.unsafe && !Object.keys(Store._dirty).some(function (f) { return !CACHE_IGNORE_[f]; }) && tables.every(function (f) { return !!marksBefore[f]; });
+    if (good) {
+      var now = dtCacheNow_(), got = c.getAll(tables.map(Store._sk)) || {};
+      good = tables.every(function (f) { return got[Store._sk(f)] === marksBefore[f]; });
+      if (good) {
+        var at = now.getTime(), ends = dtCacheEnds_(user, now), marks = {};
+        tables.forEach(function (f) { marks[f] = marksBefore[f]; });
+        var rec = { a: cc.action, p: cc.params, key: dtCacheKey_(user), tables: tables, marks: marks, at: at, until: Math.min(at + CACHE_MAX_MS_, ends == null ? Infinity : ends) };
+        stamp = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(rec), Utilities.Charset.UTF_8)).replace(/=+$/, '').slice(0, 32);
+        put['cs:' + stamp] = JSON.stringify(rec);
+      }
+    }
+    if (Object.keys(put).length) c.putAll(put, 21600);
+    return stamp;
+  } catch (e) { return null; }
+}
+
 /**
  * Drop 7.1: every date shown carries the time of the event. A document's own date is a calendar date (midnight); when the
  * document was entered that same day, the answer carries the time it was entered instead (its created_at), so the screen
@@ -333,19 +503,20 @@ function uiBundleFor_(lang, have) {
 
 // ---------------------------------------------------------------- actions
 function apiMe_(p, user) {
-  var tiles = dtMyTiles_(user).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
-  var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
+  var mineT = dtMyTiles_(user), dashDepts = [];
+  mineT.forEach(function (t) { if (t.dept && dashDepts.indexOf(t.dept) < 0) dashDepts.push(t.dept); });   // Drop 25.1: a department with a dashboard opens on it; its tile is not sent
+  var tiles = mineT.filter(function (t) { return !t.dept; }).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var waiting = Store.find('wf.approval_step', function (s) { return s.assignee_user_id === user.id && !s.decision; }).length;
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
-    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
+    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: 'grouped', dashDepts: dashDepts, groups: TILE_GROUPS, waiting: waiting, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: typeof dtUnread_ === 'function' ? dtUnread_(user) : 0,
     stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), kinds: user.can('mdm.business_category.create') || user.can('mdm.business_category.edit'),   // Drop 23.5: Add a kind of business on the party form
     hist: typeof dtHistTablesFor_ === 'function' ? dtHistTablesFor_(user) : {},   // Drop 24: the record screens whose History button shows
     may: dtMeRights_(user) };   // Drop 24: rights the page checks before showing a button on a screen whose list sends no flag
 }
 /** Drop 24: the rights the page checks before drawing a button on a screen whose own answer carries no flag (the button crawl,
  *  tests/sim/buttoncrawl.js, found these buttons refused). Only rights the person holds are sent. */
-var ME_RIGHTS_ = ['purchase.purchase_order.create', 'purchase.supplier_bill.create', 'purchase.vendor_invoice.take', 'wf.check_record.view'];   // pass 3: parts of a screen asked only by those who may (an Accountant on Purchase orders, the owner on Supplier bills); New voucher and New expense bill are in the Finance app
+var ME_RIGHTS_ = ['purchase.purchase_order.create', 'purchase.supplier_bill.create', 'purchase.vendor_invoice.take', 'wf.check_record.view', 'mdm.bank_account.create', 'mdm.bank_account.edit'];   // pass 3: parts of a screen asked only by those who may (an Accountant on Purchase orders, the owner on Supplier bills); New voucher and New expense bill are in the Finance app; parity with main 4b614cd: Bank and cash accounts on Pay vendors and the Payment queue
 function dtMeRights_(user) { var out = {}; ME_RIGHTS_.forEach(function (r) { if (user.can(r)) out[r] = 1; }); return out; }
 /** Drop 7.2: unread critical stock notices (they blink). */
 function dtCritUnread_(user) { return dtMyNotices_(user).filter(function (n) { return !n.read_at && n.template === 'stock_critical'; }).length; }
@@ -536,9 +707,10 @@ function apiUsers_(p, user) {
   var users = Store.all('mdm.user').filter(function (u) { return here[u.id] && (!dtBool_(u.is_protected) || user.isDigiTrans); }).map(function (u) {
     return { id: u.id, version: u.version, login: u.login, name: u.display_name, kind: u.user_kind, method: u.auth_method, lang: u.ui_language,
       status: u.status, protected: dtBool_(u.is_protected), manage: dtMayManageUser_(user, u), mustChange: dtBool_(u.must_change_secret), lastSeen: seen[u.id] || '', employee: null,   // pstores: employee records are in the HR app
-      roles: ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r ? r.code : ''; }) };
+      roles: ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r ? r.code : ''; }),
+      dash: typeof dtDashMaySet_ === 'function' && dtDashMaySet_(user, u, ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r && dtRoleOn_(r) && r.authority_level; }).filter(Boolean).sort()[0]) };   // Drop 25: may set this person's dashboard
   });
-  return { noSignIn: [], canMakeEmployee: false, users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '', give: dtMayGiveRole_(user, r) }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), me: user.id, others: others };
+  return { noSignIn: [], canMakeEmployee: false, users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '', give: dtMayGiveRole_(user, r) }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), canDash: user.can('mdm.user_widget.lock'), me: user.id, others: others };
 }
 
 function apiUserSave_(p, user) {

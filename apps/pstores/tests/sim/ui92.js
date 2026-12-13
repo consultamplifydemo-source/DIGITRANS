@@ -6,6 +6,7 @@
 // lists the stock held and the material given; the customer's shelf life and marking a customer told are left out.
 const { signInAs, party, editParty } = require('./lib.js');
 const { approvedPo } = require('./poapprove.js');
+const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -46,7 +47,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type('583920'); await p.keyboard.press('Enter'); await wait(900); };
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const text = () => p.textContent('main');
-  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
+  const tile = async name => { await p.evaluate(() => go('home', true)); await wait(600); await toTile(p, name); await p.click('#side .sl:has(span:text-is("' + name + '")), .tile:has(span:text-is("' + name + '"))'); await wait(900); };
   const shot = n => p.screenshot({ path: path.join(OUT, 'a92-' + n + '.png'), fullPage: true });
 
   // ---------- 1. The store manager keeps the item by batch with expiry and enters two opening batches
@@ -145,7 +146,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   // ---------- 8. Malayalam
   ok(api('user.language', { lang: 'ml' }, tok.smgr), 'ml');
-  await as('suresh@demo.in');
+  await as('suresh@demo.in'); await p.click('.tile.grp[data-g="stores"]'); await wait(900);   // Drop 25.1: the tiles are on the Stores department's page
   expect('the Batches tile in Malayalam', (await p.textContent('body')).includes('ബാച്ചുകൾ'));
   await p.evaluate(() => go('batches')); await wait(900);
   expect('the batch list in Malayalam fits a phone', (await p.textContent('body')).includes('ഉടൻ കാലാവധി തീരുന്നവ') && await fits());

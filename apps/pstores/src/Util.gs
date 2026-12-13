@@ -8,7 +8,7 @@ var DT = {
   CONFIG_NAME: 'pstores_config',
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
-  DD_VERSION: 'pstores-1.2',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: 'pstores-1.3',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   PRODUCT_NAME: 'DigiTrans Purchase & Stores',   // the browser tab's name until the company has one
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
@@ -120,6 +120,9 @@ function dtRowsOf_(values) {
 // included) sees "System" where its name or login would be: api() sets DT_SEES_DT_ for the call and masks every answer (dtJsonSafe_);
 // dtNames_ and notices mask at the source, for PDFs, e-mails and texts that are kept.
 var DT_SEES_DT_ = false;
+// Drop 24.5: which code is running. tools/build.js writes the build's own id on this line in the tree it pushes; in src it stays dev.
+// A list kept on the device is never taken as up to date across a new deployment (dtCacheKey_ in Api.gs).
+var DT_BUILD_ID = 'dev';
 function dtDtNames_() {
   var out = []; Store.all('mdm.user', true).forEach(function (u) { if (dtBool_(u.is_protected)) [u.display_name, u.login].forEach(function (s) { s = String(s || '').trim(); if (s.length >= 4 && out.indexOf(s) < 0) out.push(s); }); });
   return out.sort(function (a, b) { return b.length - a.length; });
@@ -174,4 +177,7 @@ function dtRoleOn_(role) { return !role.status || role.status === 'active'; }
 
 /** Let go of the save lock only once this run's sheet writes are sent. Apps Script holds writes back until a flush or the end of the run,
  * and releasing a lock does not send them, so the next save could read a sheet without them and write over them (Drop 23.10). */
-function dtUnlock_(lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+/** Drop 24.5: send this run's sheet writes, then renew the change marks of the tables written (Store.renew). Every entry point that is not
+ *  api() (triggers, the editor, clasp run) ends with it, as api() does, so no list is taken as up to date while its rows were held back. */
+function dtFlushRenew_() { try { SpreadsheetApp.flush(); if (typeof Store !== 'undefined') Store.renew(); } catch (e) {} }
+function dtUnlock_(lock) { try { SpreadsheetApp.flush(); if (typeof Store !== 'undefined') Store.renew(); } finally { lock.releaseLock(); } }   // Drop 24.5: marks renewed once the writes are sent

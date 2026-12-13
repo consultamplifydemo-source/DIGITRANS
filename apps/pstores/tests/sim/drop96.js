@@ -87,10 +87,10 @@ check('dashboard: stock ₹9,400, 3 items in stock, Clove at reorder, Cumin over
 check('dashboard: 1 batch expiring within 30 days (₹800), 1 expired still held (₹400)', d.kpi.expiring === 1 && d.kpi.expiringValue === 800 && d.kpi.expired === 1 && d.kpi.expiredValue === 400, d.kpi);
 check('dashboard: 30 days of movements, value by category, top item Cumin, M1 in the second week of expiries', d.trend.length === 30 && d.byCategory[0].value === 9400 && d.top[0].name === 'Cumin' && d.expiryWeeks[1].value === 800, [d.byCategory, d.top[0], d.expiryWeeks.slice(0, 2)]);
 check('dashboard: Clove is listed as short', d.alerts.some(a => a.name === 'Clove' && a.level === 'reorder'));
-check('the Stores dashboard tile is there for the store manager, not for HR', ok(api('me', {}, smgr), 'me').tiles.some(t => t.a === 'stores_dash') && !ok(api('me', {}, hrx), 'me').tiles.some(t => t.a === 'stores_dash'));
+check('the Stores dashboard is there for the store manager, not for HR (Drop 25.1: the Stores department opens on it)', ok(api('me', {}, smgr), 'me').dashDepts.includes('stores') && !ok(api('me', {}, hrx), 'me').dashDepts.includes('stores'));
 check('HR cannot open the dashboard', !api('stores.dashboard', {}, hrx).ok);
 const salesx = addUser(dt, 'Asha Sales', '9876543210', ['SALES_EXEC']);
-check('a sales executive sees stock but not its costs: no dashboard, no stock reports', ok(api('me', {}, salesx), 'me').tiles.every(t => t.a !== 'stores_dash') && !api('stores.dashboard', {}, salesx).ok && !api('registers.run', { id: 'valuation' }, salesx).ok);
+check('a sales executive sees stock but not its costs: no dashboard, no stock reports', !ok(api('me', {}, salesx), 'me').dashDepts.includes('stores') && !api('stores.dashboard', {}, salesx).ok && !api('registers.run', { id: 'valuation' }, salesx).ok);
 
 // ================= 3. the daily e-mail
 global.MailApp = { sent: [], quota: 100, sendEmail(o) { this.sent.push(o); this.quota--; }, getRemainingDailyQuota() { return this.quota; } };
@@ -100,7 +100,8 @@ ok(api('settings.save', { key: 'stores.daily_report', value: 'yes', version: sse
 check('switched on: the store manager and the owner get it (the storekeeper does not)', dtStoresMail_(sys) === 'sent 2 of 2' && MailApp.sent.map(m => m.to).sort().join() === 'omana@demo.in,suresh@demo.in', MailApp.sent.map(m => m.to));
 const m = MailApp.sent[0];
 check('the e-mail: subject with the date, stock value, Clove short, M1 expiring', /Stores report · \d{4}-\d{2}-\d{2}/.test(m.subject) && m.htmlBody.includes('₹9,400') && m.htmlBody.includes('Clove') && m.htmlBody.includes('M1'), m.subject);
-MailApp.sent = []; MailApp.quota = 21;
+check('a nightly run started again the same day does not send it twice (parity with main 606c136)', dtStoresMail_(sys) === 'sent today already' && MailApp.sent.length === 2);
+MailApp.sent = []; MailApp.quota = 21; dtProps_().setProperty('SENT_stores_report_' + A.id, '');   // another day
 check('it keeps 20 of the day\'s e-mails in hand: only one goes when 21 are left', dtStoresMail_(sys) === 'sent 1 of 2' && MailApp.sent.length === 1);
 check('the preview on the dashboard is the same report', /Stores report/.test(ok(api('stores.report', {}, smgr), 'preview').subject));
 check('the nightly job runs it as stores_report', /run\('stores_report'/.test(require('fs').readFileSync(require('path').join(__dirname, '../../src/Setup.gs'), 'utf8')));
