@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-10';
+var HELP_VERSION = '2026-12-12';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -26,13 +26,13 @@ var HELP_GROUPS = [
 
 var HELP_TOPICS = [
   /* ---------------- getting started ---------------- */
-  { id: 'start', g: 'start', all: true, icon: 'school', pages: ['home', 'group', 'soon'], t: 'Getting started',
-    kw: 'home tiles banner menu language english hindi malayalam sign out back',
+  { id: 'start', g: 'start', all: true, icon: 'school', pages: ['home', 'soon'], t: 'Getting started',
+    kw: 'home tiles departments department page dashboard banner menu language english hindi malayalam sign out back',
     sum: 'DigiTrans keeps the work of every department on one shared set of records: parties, items, people and documents. Your Home screen shows only the tiles for the work you are allowed to do.',
     steps: [
       ['Sign in', 'Enter your mobile number, employee ID or email, then your 6-digit PIN or your password.'],
       ['Read the banners', 'Banners at the top of Home tell you what needs you: Waiting for you (approvals) and Notices. Tap a banner to go straight there.'],
-      ['Open a tile', 'Each tile opens one piece of work. On a wide screen the same tiles also appear in the menu on the left, grouped by department.'],
+      ['Open a department', 'Home shows your departments. Tap one: a department with a dashboard opens on its cards, with its tasks below them under Work in, for example Work in Sales; a department with a single task opens that task straight away. Each task tile opens one piece of work. On a wide screen the departments and their tasks are in the menu on the left: tap a department\'s name to open its page.'],
       ['Find your way back', 'The arrow at the top left takes you one screen back. The house icon takes you to Home from any screen.'],
       ['Choose your language', 'Tap English, हिंदी or മലയാളം on Home. Your choice is kept for your next sign-in.'],
       ['Get help on any screen', 'Tap the question mark at the top of any screen, or press F1 on a keyboard. Help opens at the topic for that screen.'],
@@ -40,7 +40,7 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['I cannot see a tile that a colleague has', 'Tiles follow your role and the modules your company uses. If you need one for your work, ask your Super admin to check your access.'],
-      ['Home looks different from a colleague\'s', 'Home can show the tiles in one list or grouped by department. The switch is at the bottom of Home.'],
+      ['Home looks different from a colleague\'s', 'Home shows the departments your roles work in, so a colleague with other roles sees other departments. Everyone sees departments; there is no switch to show the tiles in one list.'],
       ['The screen says I was signed out', 'A session ends by itself after a period without use. Sign in again. Entries that were not saved are lost, so save as you go.']
     ],
     rel: ['signin', 'screens', 'help'] },
@@ -951,9 +951,9 @@ var HELP_TOPICS = [
     ifs: [
       ['I cannot change my own access', 'Nobody changes their own access.'],
       ['I cannot allow a feature', 'You can only allow what you can do yourself.'],
-      ['A button is missing', 'New and edit show only to people who look after users, usually your Super admin. People in other group companies shows to people who give access, once there is more than one company.', ['*right', 'users:action.new', 'users:action.edit', 'users:co.others']],
+      ['A button is missing', 'New and edit show only to people who look after users, usually your Super admin. People in other group companies shows to people who give access, once there is more than one company. On Access, Update under Dashboards stays grey until you write why.', ['*right', 'users:action.new', 'users:co.others', 'access:action.update']],
       ['Finding a person, and who has not signed in', 'Type a name, a sign-in or a role in the search box on Users: only the people it matches stay. Under each person you see when they last signed in, or Not signed in yet: give those people their one-time PIN again if they have lost it.', []],
-      ['No edit, PIN or Access button on a person', 'You look after only people whose every role is below your own level: the owner, the General Manager, the Super admin and anyone else at your level or above are changed by the Super admin (an owner looks after everyone but the Super admin). So you cannot give them a new one-time PIN, switch them off or change their access. The same rule decides the roles you can tick when you add or edit someone: a role at your level or above is not offered.', []]
+      ['No edit, PIN or Access button on a person', 'You look after only people whose every role is below your own level: the owner, the General Manager, the Super admin and anyone else at your level or above are changed by the Super admin (an owner looks after everyone but the Super admin). So you cannot give them a new one-time PIN, switch them off or change their access. The same rule decides the roles you can tick when you add or edit someone: a role at your level or above is not offered. Dashboards shows in place of Access to people who set dashboards but do not give access.', ['users:dash.card_title']]
     ],
     rel: ['signin'] },
 
@@ -1036,7 +1036,27 @@ var HELP_TOPICS = [
       ['Someone should not see the other company', 'Give them no role there. A person sees only the companies where they hold a role.'],
       ['The GST rates or kinds of business', 'These are kept for the whole group, so a change shows in every company.'],
       ['A button is missing', 'Add a group company here and the company link show to people who keep the group companies. Add as a company here shows to the two Super admins only. Work in this company shows only for companies where you have a role.', ['*right', 'groups:co.add_as', 'groups:co.add', 'groups:co.go', 'groups:app.company_here', 'branches:field.name']]
-    ] },
+    ] }
+  ,{ id: 'dashboards', g: 'mywork', tiles: ['dash_sales', 'dash_accounts', 'dash_mgmt'], icon: 'dashboard', pages: ['group', 'dash', 'dashPeople', 'dashFor'], t: 'Dashboards', flow: 'mywork',
+    kw: 'dashboard dashboards kpi cards widgets figures at a glance arrange hide show move up down padlock lock locked defaults sales accounts management people',
+    by: ['mdm.user_widget.create'],
+    sum: 'Your department at a glance: cards with the figures and short lists that matter to your work, each opening its own screen. Arrange them as you like.',
+    steps: [
+      ['Open your department', 'Tap your department on Home: Sales, Accounts or Management. It opens on its dashboard; there are no separate dashboard tiles. The department\'s tasks are below the cards, under Work in, for example Work in Sales. Each card shows a figure, a short list or a chart, worked out by the same screens you already use, so the two always agree.'],
+      ['Tap a card to open its screen', 'Tap a card\'s name (Open the screen): the screen behind it opens, already filtered, for example Bills overdue opens Bills at Overdue. On a list card, {n} more opens the rest.'],
+      ['Arrange', 'Tap Arrange. Switch a card off to hide it, and move cards with Move up and Move down. Then tap Save. Your choice is kept for you alone; tap Cancel to leave without saving.'],
+      ['Back to my defaults', 'In Arrange, tap Back to my defaults: your own choices on this dashboard are cleared, and the cards your role starts with come back in their usual order. Cards locked for you stay as they were set.']
+    ],
+    ifs: [
+      ['A card is missing', 'A card shows only when you may open the screen behind it and its module is on. A department where no card is yours opens on its tasks alone. Ask whoever looks after users (your Super admin) if you need it.'],
+      ['A padlock on a card', 'The Super admin or the General Manager set this card for you and locked it. They had to say why, the change is in the edit log and you were told by a notice. You cannot show or hide a locked card, but you can still move it.'],
+      ['A card says Could not be worked out', 'Its screen could not answer just now, or what it needs is not set up yet. The other cards still show. Open the screen to see why, or look again later. Not worked out in time means the dashboard had too much to work out at once: open it again later.'],
+      ['How the starting cards are chosen', 'Each card starts on for the roles and departments whose work it belongs to, so a new person sees what their job needs. DigiTrans can change which roles a card starts on for in this company, under Modules › Dashboard defaults.'],
+      ['Setting someone else\'s cards', 'The Super admin sets a person\'s cards on Users › Access › Dashboards; the General Manager taps People\'s dashboards on a dashboard and picks a person below his level. For each card pick From role, Show or Hide, tick Lock to stop them changing it, write why and tap Update. The person is told. Nobody sets their own cards, and the DigiTrans account is not listed. A card a Super admin locked can be changed only by a Super admin.', ['group:dash.people', 'dashFor:action.update']],
+      ['"Open the screen" or "more" is missing', 'A card whose screen you cannot open shows only its figures. A list card shows {n} more only when there is more than it lists.', ['group:dash.open', 'group:dash.more']]
+    ],
+    tips: ['Your arrangement is kept for each dashboard on its own: hiding a card on the Sales dashboard leaves the Management dashboard as it was.'],
+    rel: ['users', 'switches'] },
 ];
 
 /* ---------------- flowcharts ---------------- */
@@ -1151,9 +1171,10 @@ var HELP_FLOWS = [
       ['a', 'start', 1, 0, 'Your day', ''],
       ['s', 'step', 0, 1, 'Sign in with your PIN or password', 'signin'],
       ['e', 'step', 3, 1, 'Documents sent as PDF', 'send_docs'],
-      ['h', 'step', 2, 2, 'Licences, with renewal reminders', 'records']
+      ['h', 'step', 2, 2, 'Licences, with renewal reminders', 'records'],
+      ['j', 'step', 2, 0, 'Your dashboard: your department at a glance', 'dashboards']
     ],
-    edges: [['a', 's'], ['a', 'e'], ['a', 'h']] }
+    edges: [['a', 'j'], ['a', 's'], ['a', 'e'], ['a', 'h']] }
   ,{ id: 'industry2', t: 'Industry modules: goods, trade and money', icon: 'local_shipping',
     sum: 'More modules DigiTrans switches on for a kind of business: each ends in the usual receipts, vouchers or loan entries.',
     nodes: [
@@ -1205,11 +1226,12 @@ var HELP_HOWTO = [
   { id: 'h_bill_upi', topic: 'bill', step: 'A QR code to pay by UPI', q: 'How do I put a UPI QR code on my bills?', kw: 'upi qr code pay scan bill gpay phonepe paytm' },
   { id: 'h_bill_remind', topic: 'bill', step: 'Reminding a customer to pay', q: 'How do I remind a customer to pay a bill?', kw: 'remind payment whatsapp due customer pay reminder' },
   { id: 'h_pay_back', topic: 'pay', step: 'A payment came back unpaid', q: 'Our payment to a vendor came back from the bank', kw: 'payment returned bounced cheque failed transfer vendor bank' },
-  { id: 'h_vendor_refund', topic: 'pay', step: 'The vendor pays money back', q: 'A vendor paid us money back', kw: 'refund vendor money back advance return' }
+  { id: 'h_vendor_refund', topic: 'pay', step: 'The vendor pays money back', q: 'A vendor paid us money back', kw: 'refund vendor money back advance return' },
+  { id: 'h_dash_hide', topic: 'dashboards', step: 'Arrange', q: 'How do I hide something on my dashboard?', kw: 'dashboard hide card widget arrange remove show move order' }
 ];
 
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['funds', 'collections', 'settlements', 'bill', 'credit_notes',   'collect', 'bounces', 'refunds', 'pay', 'queue', 'coa', 'opening', 'vouchers', 'expense_bills', 'books', 'statements', 'petty_cash', 'finals',
+var HELP_AUDIT_DONE = ['dashboards', 'funds', 'collections', 'settlements', 'bill', 'credit_notes',   'collect', 'bounces', 'refunds', 'pay', 'queue', 'coa', 'opening', 'vouchers', 'expense_bills', 'books', 'statements', 'petty_cash', 'finals',
   'bank_recon', 'cheques', 'gst_returns', 'tds_returns', 'fixed_assets', 'period_end', 'audit_room', 'budgets', 'borrowings', 'investments', 'consol',
 'verify_parties',   'start', 'signin', 'screens', 'notices', 'help', 'approve', 'send_docs', 'records', 'party', 'item', 'hsn',
   'categories', 'imports', 'mis', 'registers', 'copy_system', 'reset_system', 'company', 'job_roles', 'users', 'settings', 'departments',

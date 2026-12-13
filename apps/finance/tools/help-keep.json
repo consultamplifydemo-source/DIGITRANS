@@ -40,7 +40,7 @@
     "Its designation"
    ]
   },
-  "ifs": {
+  "ifs": {"dashboards": ["Open the full Stores dashboard"], 
    "bill": [
     "A bill without an order"
    ],

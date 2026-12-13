@@ -1571,14 +1571,14 @@
  {
   "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
   "file": "HelpData.gs",
-  "find": "      ['h', 'step', 2, 2, 'Documents and licences, with renewal reminders', 'records']",
-  "replace": "      ['h', 'step', 2, 2, 'Licences, with renewal reminders', 'records']"
+  "find": "      ['h', 'step', 2, 2, 'Documents and licences, with renewal reminders', 'records'],",
+  "replace": "      ['h', 'step', 2, 2, 'Licences, with renewal reminders', 'records'],"
  },
  {
   "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
   "file": "HelpData.gs",
-  "find": "edges: [['a', 'e']] }",
-  "replace": "edges: [['a', 's'], ['a', 'e'], ['a', 'h']] }"
+  "find": "edges: [['a', 'j'], ['a', 'e']] }",
+  "replace": "edges: [['a', 'j'], ['a', 's'], ['a', 'e'], ['a', 'h']] }"
  },
  {
   "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
@@ -2013,45 +2013,57 @@
   "replace": "ഫയൽ ചെയ്യുന്നതിന് മുമ്പ് രണ്ടും പോർട്ടലുമായി ഒത്തുനോക്കുക.'],\r\n        ['കുടിശ്ശിക, ആസ്തികൾ, ബജറ്റുകൾ, ബാങ്കുകൾ, ചെലവ് ബില്ലുകൾ: 15.06 മുതൽ 15.10 വരെ', '15.06 പഴക്കമനുസരിച്ച് കിട്ടാനുള്ളതും കൊടുക്കാനുള്ളതും (പണവും കുടിശ്ശികയും) ഒരു തീയതി വരെ ഓരോ ഉപഭോക്താവും തരാനുള്ളതും നിങ്ങൾ ഓരോ വെണ്ടർക്കും കൊടുക്കാനുള്ളതും, അവസാന തീയതി കഴിഞ്ഞ ദിവസങ്ങൾ അനുസരിച്ച് കാണിക്കുന്നു: ഇനിയും ആയിട്ടില്ലാത്തത്, 1–30, 31–60, 61–90, 91–180, 180 ദിവസത്തിന് മുകളിൽ; ഒരു ബില്ലിനോടും ചേർക്കാത്ത കിട്ടിയതോ കൊടുത്തതോ ആയ പണം അക്കൗണ്ടിൽ എന്ന് കാണിക്കും; കഴിഞ്ഞ ഒരു തീയതിയിൽ ഓരോ ബില്ലും അന്നുവരെ അതിനോട് ചേർത്തതിൽ നിന്ന് കണക്കാക്കും. ഇത് സ്റ്റേറ്റ്മെന്റുകളും പഴക്കവും എന്നതിലെ അതേ പഴക്കമാണ്. സൂക്ഷ്മ, ചെറുകിട വിതരണക്കാരുടെ 45 ദിവസത്തിൽ കൂടുതൽ പഴയ ബില്ലുകൾ MSME എന്ന് അടയാളപ്പെടുത്തും. ആകെത്തുകകൾ ഓരോ വശത്തിനും വരും, രണ്ടും ഒരുമിച്ച് ഒരിക്കലുമില്ല; രസീതുകൾ കാണാവുന്നവർ ഉപഭോക്താക്കൾ തരാനുള്ളതും പണമടവുകൾ കാണാവുന്നവർ വെണ്ടർമാർക്ക് കൊടുക്കാനുള്ളതും കാണും. 15.07 സ്ഥിര ആസ്തി രജിസ്റ്റർ (ആസ്തികളും ബജറ്റുകളും, സ്ഥിര ആസ്തികൾ ഓണായിരിക്കുമ്പോൾ) ഓരോ ആസ്തിയും അതിന്റെ വിഭാഗം, സ്ഥലം, ഉപയോഗം തുടങ്ങിയ ദിവസം, വില, തീയതി വരെയുള്ള തേയ്മാനം, ബാക്കി മൂല്യം എന്നിവയോടെ, ആസ്തി ഷെഡ്യൂളിന്റെ അതേ നിയമങ്ങളാൽ കാണിക്കുന്നു; വർഷാവസാനം ഓരോ വിഭാഗത്തിന്റെയും ആകെ ഷെഡ്യൂളിന്റെ അവസാന കണക്കുകളാണ്. 15.08 ബജറ്റും യഥാർത്ഥവും (ബജറ്റുകൾ ഓണായിരിക്കുമ്പോൾ) ഒരു വർഷത്തിനും കമ്പനിക്കോ ഒരു കോസ്റ്റ് സെന്ററിനോ ഓരോ ലെഡ്ജറിന്റെയും ഏപ്രിൽ മുതൽ തീയതിയുടെ മാസം വരെയുള്ള അംഗീകരിച്ച ബജറ്റ്, യഥാർത്ഥം, ബാക്കി, ഉപയോഗിച്ച പങ്ക് എന്നിവ നൽകുന്നു; ഇത് ബജറ്റും യഥാർത്ഥവും സ്ക്രീനിലേതുതന്നെ. 15.09 ബാങ്ക് പൊരുത്തപ്പെടുത്തൽ നില (ബാങ്കിംഗ്) ഓരോ ബാങ്ക് അക്കൗണ്ടും ഒരു തീയതി വരെ കാണിക്കുന്നു: പുസ്തകത്തിലെ ബാക്കി, സ്റ്റേറ്റ്മെന്റിലെ ബാക്കി, ഇനിയും ഹാജരാക്കാത്ത ചെക്കുകൾ, ഇനിയും വരവ് വെക്കാത്ത പണം, പുസ്തകത്തിൽ ഇല്ലാത്ത സ്റ്റേറ്റ്മെന്റ് വരികൾ, ആദ്യ സ്റ്റേറ്റ്മെന്റിന് മുമ്പുള്ളതിൽ ബാക്കി, വ്യത്യാസം, അവസാനം പൂർത്തിയാക്കിയ പൊരുത്തപ്പെടുത്തൽ; സ്റ്റേറ്റ്മെന്റ് ഇല്ലാത്ത അക്കൗണ്ട് പുസ്തകത്തിലെ ബാക്കി മാത്രം കാണിക്കും. 15.10 വെണ്ടറും ലെഡ്ജറും അനുസരിച്ച് ചെലവ് ബില്ലുകൾ (ബില്ലുകൾ) പോസ്റ്റ് ചെയ്ത ചെലവ് ബില്ലുകൾ നികുതി ബാധകമായ മൂല്യം, GST, TDS, വെണ്ടർക്ക് കൊടുക്കാനുള്ള ആകെ, അടച്ചത്, ബാക്കി എന്നിവയോടെ, ഓരോ വെണ്ടറിനും ഓരോ ലെഡ്ജറിനും ആകെത്തുകകളോടെ കാണിക്കുന്നു.']\r\n      ] },"
  },
  {
-  "why": "Parity with main 6e662fe: Users explains why edit, PIN or Access is missing on a person at your level or above (the dashboards sentence left out: Drop 25 is not here)",
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
   "file": "HelpData.gs",
-  "find": "['Finding a person, and who has not signed in', 'Type a name, a sign-in or a role in the search box on Users: only the people it matches stay. Under each person you see when they last signed in, or Not signed in yet: give those people their one-time PIN again if they have lost it.', []]\r\n",
-  "replace": "['Finding a person, and who has not signed in', 'Type a name, a sign-in or a role in the search box on Users: only the people it matches stay. Under each person you see when they last signed in, or Not signed in yet: give those people their one-time PIN again if they have lost it.', []],\r\n      ['No edit, PIN or Access button on a person', 'You look after only people whose every role is below your own level: the owner, the General Manager, the Super admin and anyone else at your level or above are changed by the Super admin (an owner looks after everyone but the Super admin). So you cannot give them a new one-time PIN, switch them off or change their access. The same rule decides the roles you can tick when you add or edit someone: a role at your level or above is not offered.', []]\r\n"
+  "find": "Tap your department on Home: Sales, Purchase, Stores, Accounts, People & HR, Production and operations, or Management. It opens on its dashboard",
+  "replace": "Tap your department on Home: Sales, Accounts or Management. It opens on its dashboard"
  },
  {
-  "why": "Parity with main 6e662fe: Users explains why edit, PIN or Access is missing on a person at your level or above (the dashboards sentence left out: Drop 25 is not here)",
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpData.gs",
+  "find": "for example Late orders opens Orders at Late.",
+  "replace": "for example Bills overdue opens Bills at Overdue."
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpData.gs",
+  "find": "kw: 'dashboard dashboards kpi cards widgets figures at a glance arrange hide show move up down padlock lock locked defaults sales purchase stores accounts hr production operations management people',",
+  "replace": "kw: 'dashboard dashboards kpi cards widgets figures at a glance arrange hide show move up down padlock lock locked defaults sales accounts management people',"
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
   "file": "HelpHi.gs",
-  "find": "['व्यक्ति ढूँढना, और किसने साइन इन नहीं किया', 'उपयोगकर्ता में खोज बॉक्स में नाम, साइन-इन या भूमिका लिखें: केवल मेल खाने वाले लोग रहेंगे। हर व्यक्ति के नीचे दिखता है कि उन्होंने पिछली बार कब साइन इन किया, या अभी तक साइन इन नहीं किया: खो गया हो तो उन्हें एक बार का PIN फिर से दें।']\r\n",
-  "replace": "['व्यक्ति ढूँढना, और किसने साइन इन नहीं किया', 'उपयोगकर्ता में खोज बॉक्स में नाम, साइन-इन या भूमिका लिखें: केवल मेल खाने वाले लोग रहेंगे। हर व्यक्ति के नीचे दिखता है कि उन्होंने पिछली बार कब साइन इन किया, या अभी तक साइन इन नहीं किया: खो गया हो तो उन्हें एक बार का PIN फिर से दें।'],\r\n        ['किसी व्यक्ति पर बदलें, PIN या पहुँच बटन नहीं', 'आप केवल उन लोगों को देखते हैं जिनकी हर भूमिका आपके अपने स्तर से नीचे है: मालिक, महाप्रबंधक, सुपर एडमिन और आपके स्तर या ऊपर का कोई भी व्यक्ति सुपर एडमिन बदलता है (मालिक सुपर एडमिन के सिवा सबको देखता है)। इसलिए आप उन्हें नया एक-बार का PIN नहीं दे सकते, बंद नहीं कर सकते या उनकी पहुँच नहीं बदल सकते। यही नियम तय करता है कि किसी को जोड़ते या बदलते समय आप कौन-सी भूमिकाएँ चुन सकते हैं: आपके स्तर या ऊपर की भूमिका नहीं दिखती।']\r\n"
+  "find": "होम पर अपना विभाग टैप करें: बिक्री, खरीद, स्टोर, लेखा, कर्मचारी और एचआर, उत्पादन और संचालन, या प्रबंधन।",
+  "replace": "होम पर अपना विभाग टैप करें: बिक्री, लेखा या प्रबंधन।"
  },
  {
-  "why": "Parity with main 6e662fe: Users explains why edit, PIN or Access is missing on a person at your level or above (the dashboards sentence left out: Drop 25 is not here)",
-  "file": "HelpMl.gs",
-  "find": "['ഒരാളെ കണ്ടെത്തൽ, ആരാണ് സൈൻ ഇൻ ചെയ്യാത്തത്', 'ഉപയോക്താക്കൾ എന്നതിലെ തിരയൽ ബോക്സിൽ പേര്, സൈൻ-ഇൻ അല്ലെങ്കിൽ റോൾ എഴുതുക: യോജിക്കുന്നവർ മാത്രം ശേഷിക്കും. ഓരോരുത്തരുടെയും താഴെ അവസാനം സൈൻ ഇൻ ചെയ്തത് എപ്പോഴെന്ന്, അല്ലെങ്കിൽ ഇതുവരെ സൈൻ ഇൻ ചെയ്തിട്ടില്ല എന്ന് കാണാം: നഷ്ടപ്പെട്ടെങ്കിൽ അവർക്ക് ഒറ്റത്തവണ PIN വീണ്ടും നൽകുക.']\r\n",
-  "replace": "['ഒരാളെ കണ്ടെത്തൽ, ആരാണ് സൈൻ ഇൻ ചെയ്യാത്തത്', 'ഉപയോക്താക്കൾ എന്നതിലെ തിരയൽ ബോക്സിൽ പേര്, സൈൻ-ഇൻ അല്ലെങ്കിൽ റോൾ എഴുതുക: യോജിക്കുന്നവർ മാത്രം ശേഷിക്കും. ഓരോരുത്തരുടെയും താഴെ അവസാനം സൈൻ ഇൻ ചെയ്തത് എപ്പോഴെന്ന്, അല്ലെങ്കിൽ ഇതുവരെ സൈൻ ഇൻ ചെയ്തിട്ടില്ല എന്ന് കാണാം: നഷ്ടപ്പെട്ടെങ്കിൽ അവർക്ക് ഒറ്റത്തവണ PIN വീണ്ടും നൽകുക.'],\r\n        ['ഒരാളിൽ തിരുത്തുക, PIN, ആക്സസ് ബട്ടണുകൾ ഇല്ല', 'എല്ലാ റോളും നിങ്ങളുടെ സ്വന്തം തലത്തിന് താഴെയുള്ളവരെ മാത്രമേ നിങ്ങൾ നോക്കൂ: ഉടമ, ജനറൽ മാനേജർ, സൂപ്പർ അഡ്മിൻ, നിങ്ങളുടെ തലത്തിലോ മുകളിലോ ഉള്ള മറ്റാരും സൂപ്പർ അഡ്മിനാണ് മാറ്റുന്നത് (ഉടമ സൂപ്പർ അഡ്മിൻ ഒഴികെ എല്ലാവരെയും നോക്കും). അതിനാൽ അവർക്ക് പുതിയ ഒറ്റത്തവണ PIN നൽകാനോ, അവരെ നിർത്താനോ, ആക്സസ് മാറ്റാനോ നിങ്ങൾക്കാവില്ല. ഒരാളെ ചേർക്കുമ്പോഴോ തിരുത്തുമ്പോഴോ ഏത് റോളുകൾ തിരഞ്ഞെടുക്കാമെന്ന് ഇതേ നിയമം തീരുമാനിക്കുന്നു: നിങ്ങളുടെ തലത്തിലോ മുകളിലോ ഉള്ള റോൾ കാണിക്കില്ല.']\r\n"
- },
- {
-  "why": "Parity with main 24a8127: the party form greys Verify while a required document is missing; the waiver what-if names that control",
-  "file": "HelpData.gs",
-  "find": "Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals.'],",
-  "replace": "Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals.', ['partyForm:msg.docs_missing']],"
- },
- {
-  "why": "Parity with main 4b614cd: Pay vendors explains Bank and cash accounts (the button on Pay vendors and the Payment queue)",
-  "file": "HelpData.gs",
-  "find": "      ['What each status means: Payment to a vendor', 'Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back. Came back: the bank gave it back; the bills it paid are open again.']",
-  "replace": "      ['What each status means: Payment to a vendor', 'Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back. Came back: the bank gave it back; the bills it paid are open again.'],\n      ['Our own bank account is not set up yet', 'Tap Bank and cash accounts at the top of Pay vendors or the Payment queue. Add a bank account with its bank, branch, account number (typed twice), IFSC and UPI id; for an overdraft or cash credit account enter the sanctioned limit. Open an account to change it or to set its Bank file layout. The button shows only to people who keep the bank accounts, and it is there even when the Chart of accounts is not. Tick Printed on bills for the account customers pay into. In Bank file layout, Add a column for each column of the bank\\'s sample file, or tap Use the standard layout to go back to the usual one.', ['banks:x.add_bank', 'banks:bf.title', 'banks:bf.standard']]"
- },
- {
-  "why": "Parity with main 4b614cd: Pay vendors explains Bank and cash accounts (the button on Pay vendors and the Payment queue)",
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
   "file": "HelpHi.gs",
-  "find": "        ['हर स्थिति का अर्थ: विक्रेता को भुगतान', 'दर्ज: खातों में दर्ज। रद्द: पूरा होने से पहले रोका गया; जो दर्ज हुआ था वह वापस। वापस आया: बैंक ने लौटाया; जिन बिलों का भुगतान हुआ था वे फिर खुले।']",
-  "replace": "        ['हर स्थिति का अर्थ: विक्रेता को भुगतान', 'दर्ज: खातों में दर्ज। रद्द: पूरा होने से पहले रोका गया; जो दर्ज हुआ था वह वापस। वापस आया: बैंक ने लौटाया; जिन बिलों का भुगतान हुआ था वे फिर खुले।'],\n        ['हमारा अपना बैंक खाता अभी नहीं बना', 'विक्रेताओं को भुगतान या भुगतान कतार के ऊपर बैंक और नकद खाते पर टैप करें। बैंक खाता जोड़ें: बैंक, शाखा, खाता संख्या (दो बार), IFSC और UPI आईडी; ओवरड्राफ्ट या कैश क्रेडिट खाते के लिए स्वीकृत सीमा भरें। बदलने या उसका बैंक फ़ाइल का ढाँचा तय करने के लिए खाता खोलें। बटन केवल उन्हें दिखता है जो बैंक खाते रखते हैं, और यह तब भी रहता है जब खातों का चार्ट नहीं होता। ग्राहक जिस खाते में पैसा देते हैं उस पर बिलों पर छपे चुनें। बैंक फ़ाइल के ढाँचे में बैंक की नमूना फ़ाइल के हर कॉलम के लिए कॉलम जोड़ें, या सामान्य ढाँचे पर लौटने के लिए मानक ढाँचा अपनाएँ पर टैप करें।']"
+  "find": "जैसे देर वाले ऑर्डर, ऑर्डर को देर वाले पर खोलता है।",
+  "replace": "जैसे बकाया बिल, बिल को बकाया पर खोलता है।"
  },
  {
-  "why": "Parity with main 4b614cd: Pay vendors explains Bank and cash accounts (the button on Pay vendors and the Payment queue)",
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpHi.gs",
+  "find": "ऊपर नीचे ताला लॉक डिफ़ॉल्ट बिक्री खरीद स्टोर लेखा एचआर उत्पादन प्रबंधन',",
+  "replace": "ऊपर नीचे ताला लॉक डिफ़ॉल्ट बिक्री लेखा प्रबंधन',"
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
   "file": "HelpMl.gs",
-  "find": "        ['ഓരോ നിലയുടെയും അർത്ഥം: വെണ്ടർക്കുള്ള പേയ്‌മെന്റ്', 'രേഖപ്പെടുത്തി: കണക്കുകളിൽ രേഖപ്പെടുത്തി. റദ്ദാക്കി: പൂർത്തിയാകും മുമ്പ് നിർത്തി; പോസ്റ്റ് ചെയ്തത് തിരിച്ചെടുക്കും. തിരികെ വന്നു: ബാങ്ക് തിരിച്ചുതന്നു; അത് അടച്ച ബില്ലുകൾ വീണ്ടും തുറന്നു.']",
-  "replace": "        ['ഓരോ നിലയുടെയും അർത്ഥം: വെണ്ടർക്കുള്ള പേയ്‌മെന്റ്', 'രേഖപ്പെടുത്തി: കണക്കുകളിൽ രേഖപ്പെടുത്തി. റദ്ദാക്കി: പൂർത്തിയാകും മുമ്പ് നിർത്തി; പോസ്റ്റ് ചെയ്തത് തിരിച്ചെടുക്കും. തിരികെ വന്നു: ബാങ്ക് തിരിച്ചുതന്നു; അത് അടച്ച ബില്ലുകൾ വീണ്ടും തുറന്നു.'],\n        ['നമ്മുടെ സ്വന്തം ബാങ്ക് അക്കൗണ്ട് ഇനിയും ചേർത്തിട്ടില്ല', 'വെണ്ടർമാർക്ക് പണം നൽകുക അല്ലെങ്കിൽ പണമടവ് ക്യൂ എന്നതിന്റെ മുകളിലുള്ള ബാങ്ക്, പണ അക്കൗണ്ടുകൾ ടാപ്പ് ചെയ്യുക. ബാങ്ക്, ശാഖ, അക്കൗണ്ട് നമ്പർ (രണ്ടു തവണ), IFSC, UPI ഐഡി എന്നിവയോടെ ബാങ്ക് അക്കൗണ്ട് ചേർക്കുക; ഓവർഡ്രാഫ്റ്റ് അല്ലെങ്കിൽ ക്യാഷ് ക്രെഡിറ്റ് അക്കൗണ്ടിന് അനുവദിച്ച പരിധി നൽകുക. മാറ്റാനോ അതിന്റെ ബാങ്ക് ഫയൽ ഘടന നിശ്ചയിക്കാനോ അക്കൗണ്ട് തുറക്കുക. ബാങ്ക് അക്കൗണ്ടുകൾ സൂക്ഷിക്കുന്നവർക്ക് മാത്രമേ ബട്ടൺ കാണൂ; അക്കൗണ്ട് ചാർട്ട് ഇല്ലാത്തപ്പോഴും അത് ഉണ്ടാകും. ഉപഭോക്താക്കൾ പണം അടയ്ക്കുന്ന അക്കൗണ്ടിന് ബില്ലുകളിൽ അച്ചടിക്കുന്നു ടിക്ക് ചെയ്യുക. ബാങ്ക് ഫയൽ ഘടനയിൽ ബാങ്കിന്റെ മാതൃകാ ഫയലിലെ ഓരോ കോളത്തിനും ഒരു കോളം ചേർക്കുക, അല്ലെങ്കിൽ സാധാരണ ഘടനയിലേക്ക് മടങ്ങാൻ സാധാരണ ഘടന ഉപയോഗിക്കുക ടാപ്പ് ചെയ്യുക.']"
+  "find": "ഹോമിൽ നിങ്ങളുടെ വകുപ്പ് ടാപ്പ് ചെയ്യുക: വിൽപ്പന, വാങ്ങൽ, സ്റ്റോർ, കണക്കുകൾ, ജീവനക്കാരും എച്ച്ആറും, ഉൽപ്പാദനവും പ്രവർത്തനങ്ങളും, അല്ലെങ്കിൽ മാനേജ്മെന്റ്.",
+  "replace": "ഹോമിൽ നിങ്ങളുടെ വകുപ്പ് ടാപ്പ് ചെയ്യുക: വിൽപ്പന, കണക്കുകൾ അല്ലെങ്കിൽ മാനേജ്മെന്റ്."
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpMl.gs",
+  "find": "ഉദാഹരണത്തിന് വൈകിയ ഓർഡറുകൾ ഓർഡറുകൾ വൈകിയവയിൽ തുറക്കും.",
+  "replace": "ഉദാഹരണത്തിന് കുടിശ്ശികയായ ബില്ലുകൾ ബില്ലുകൾ കുടിശ്ശികയിൽ തുറക്കും."
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpMl.gs",
+  "find": "ലോക്ക് ഡിഫോൾട്ട് വിൽപ്പന വാങ്ങൽ സ്റ്റോർ കണക്ക് എച്ച്ആർ ഉൽപ്പാദനം മാനേജ്മെന്റ്',",
+  "replace": "ലോക്ക് ഡിഫോൾട്ട് വിൽപ്പന കണക്ക് മാനേജ്മെന്റ്',"
  }
 ]
