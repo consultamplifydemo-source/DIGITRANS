@@ -60,8 +60,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   the agreement screens' `bg.*`), `exclude`, `extra_perms`, `keep_perms` (exact rights kept though their module is not:
   `mdm.vendor.create` and `mdm.vendor.edit`, so agents can be made), `keep_columns` (columns kept though their module is not:
   `mdm.vendor` party_id, vendor_category, since, status, status_reason, payment_term_id; `sales.invoice.export_under_lut`) and `how`.
-  `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (21 today: agents,
-  agents' commission, Reports and its groups, the GSTR-1 tables, leads by stage and source, `app.no_auto_buy`); the cutter refuses
+  `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (47 today: agents,
+  agents' commission, Reports and its groups, the GSTR-1 tables, leads by stage and source, `app.no_auto_buy`; and 26 page labels and messages of the full system's Lang 9); the cutter refuses
   any other key. `source/extract.json` and `EXTRACT.md` are written by the cutter (the review list; every dropped column and why).
 - Nothing is renamed, retyped or added except `app.` captions. `tests/sim/sales.js` proves it against the full dictionary
   (and that `subset.py` is the shared cutter, byte for byte). `DT_LEFT_OUT` (end of `Dictionary.gs`) lists the full system's other
@@ -178,6 +178,13 @@ parties not customers or vendors, tax from the item master, archive, deploy only
 - Crawls, run by hand: `opencrawl.js drop4.js` (every tile opened), `gatecrawl.js` (no save button active before a change),
   `buttoncrawl.js drop4.js drop131.js` (every button as the DigiTrans account and every role; 0 refusals today).
 - Root `src/`, `tests/` and `tools/` (other than `tools/apps/`) are the full system's; do not change them from here.
+
+## Parity with the full system (13 Dec 2026)
+- Ported from main's fixes made after dd-3.04 (`tests/sim/parity.js`, in `npm test`): a customer or agent editor is refused a change
+  to who the party is and an edit keeps the Udyam number (9af158d); Approve grey while a party document is missing (24a8127); a refresh
+  waits for a slow screen, messages never cover buttons, Checks opens for the GM (5ba5ccd); bad input refused cleanly (`dtList_`,
+  `dtDateBad_`, `dtShown_`; ff66e70); `dtMayManageUser_` (6e662fe); Lang 9 (`dtWordOf_`, `app.` captions, phone CSS; 3406417);
+  reminders once a day and `dtSetupDropCaches_` (606c136). Not ported: Drops 24.5, 25 and 25.1 (Amplify decides them apart).
 
 ## Known, for Amplify and the CA
 - **14.11 Output GST by bill** follows the full system's rules: a credit note on nil-rated lines is a minus row in table 8 (GSTR-1
