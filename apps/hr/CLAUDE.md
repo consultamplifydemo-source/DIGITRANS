@@ -147,7 +147,7 @@ out by the screen's own code, every table read once; no sealed value in any colu
   only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and `EXTRACT.md`. Then raise
   `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` (empty today) for a renamed or dropped
   column of a tab holding data, run the tests (`hr.js` first), deploy, run `setupAll()`.
-- **Version:** `hr-1.0` until a system is installed; raise it with the first change made after an install.
+- **Version:** `hr-1.1` (raised 13 Dec 2026 for the parity port's 23 `app.` captions: dtpeople, installed 12 Dec 2026, runs `setupAll()` after the deployment to bring them in). Raise it again with each dictionary change.
 
 ## Code differences from the full system
 - **Files:** 46 of the full system's 131 files stay (43 `.gs`, `Index.html`, `Portal.html`, `appsscript.json`), plus the new `Common.gs`; 85 were dropped (the
@@ -185,7 +185,7 @@ out by the screen's own code, every table read once; no sealed value in any colu
   kept), with hand edits for each branch naming another department; `Portal.html` keeps the candidate and outside interviewer pages.
   Help by `tools/apps/helpcut.js` from `tools/help-keep.json` and `tools/help-patch.json` (edits in three languages, idempotent).
   `aside.set` / `aside.back` (old years set aside) and `archive.record` / `archive.restore` stay on the server without a screen.
-- `Util.gs`: client `hr`, Drive folder `DigiTrans › hr`, config `hr_config`, `DD_VERSION` `hr-1.0`, product name `DigiTrans HR`.
+- `Util.gs`: client `hr`, Drive folder `DigiTrans › hr`, config `hr_config`, `DD_VERSION` `hr-1.1`, product name `DigiTrans HR`.
 
 ## Install and seed
 - No system exists yet. For the first one: make a Google account for it, make the folder `DigiTrans › <code>` (small letters and

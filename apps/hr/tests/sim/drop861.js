@@ -17,7 +17,7 @@ const inCo = (id, fn) => { const was = Store._co; Store.scope(id); try { return 
 const rowsOf = (t, coId) => Store.acrossCompanies(() => Store.all(t).filter(r => r.company_id === coId));
 
 // ================= 0. dictionary, rights, one company as before
-check('dictionary (hr-1.0 holds dd-1.27\'s columns): the session keeps its company, a company its documents folder, a group entity its company here',
+check('dictionary (hr-1.1 holds dd-1.27\'s columns): the session keeps its company, a company its documents folder, a group entity its company here',
   Config.table('cfg.session').cols.some(c => c.n === 'in_company_id') && Config.table('mdm.company').cols.some(c => c.n === 'documents_folder') && Config.table('mdm.group_entity').cols.some(c => c.n === 'company_ref_id'));
 check('only the two Super admins add a company (not the owner)', userOf(sup).can('mdm.company.create') && userOf(dt).can('mdm.company.create') && !userOf(owner).can('mdm.company.create'));
 check('upgrade step 35: roles given before carry the company; the DigiTrans account keeps its role for every company',

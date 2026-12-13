@@ -13,7 +13,7 @@ const uid = login => Store.find('mdm.user', u => u.login === login)[0].id;
 { const ps = Store.get('mdm.position', P.sk); ok(api('positions.save', { id: P.sk, version: ps.version, designationId: s.D.sk, headcount: 8, reportsTo: P.sm }, owner), 'headcount'); }
 const supU = ok(api('users.save', { name: 'Sara Admin', login: 'sara1973@demo.in', roles: ['CLIENT_SUPER'] }, dt), 'sup'); const sup = signInAs('sara1973@demo.in', supU.tempPin, '539731');
 const users0 = Store.all('mdm.user').length;
-check('dictionary hr-1.0 holds dd-2.65\'s captions (lk.*)', DT.DD_VERSION === 'hr-1.0' && Store.all('cfg.ui_text').filter(t => /^lk\./.test(t.key)).length === 16);
+check('dictionary hr-1.1 holds dd-2.65\'s captions (lk.*)', DT.DD_VERSION === 'hr-1.1' && Store.all('cfg.ui_text').filter(t => /^lk\./.test(t.key)).length === 16);
 check('before: Ravi has no employee record, so My profile does not open', !api('profile.get', {}, raviT).ok || !(api('profile.get', {}, raviT).data || {}).employee);
 
 // ---- 1. Ravi is hired with the same mobile: his sign-in is linked, not doubled
