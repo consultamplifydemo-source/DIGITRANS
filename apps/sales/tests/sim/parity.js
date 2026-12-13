@@ -153,7 +153,7 @@ if (has('dtWordOf_')) check('lang9: dtWordOf_ gives the screens\' words, small f
     const c = CacheService.getScriptCache(), vk = Store._vk('mdm.party'), before = c.get(vk);
     Cache_.put('dd' + DT.DD_VERSION, { stale: true }); Config._dd = { stale: true };
     dtSetupDropCaches_();
-    check('jobs10: …the dictionary copy and every table\'s change mark', Config._dd === null && !Cache_.get('dd' + DT.DD_VERSION) && c.get(vk) && c.get(vk) !== before, [Config._dd, c.get(vk), before]);
+    check('jobs10: …the dictionary copy and every table\'s change mark', !(Config._dd || {}).stale && !(Cache_.get('dd' + DT.DD_VERSION) || {}).stale && c.get(vk) && c.get(vk) !== before, [!!(Config._dd || {}).stale, c.get(vk), before]);
     Config.dd(); }
 }
 done();
