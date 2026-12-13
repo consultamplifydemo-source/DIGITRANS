@@ -1,8 +1,8 @@
-# Finance app (finance): extract from dd-3.04
+# Finance app (finance): extract from dd-3.08
 
-For review. Source: the DigiTrans dictionary dd-3.04 (362 tables). Every table and column name is exactly as in dd-3.04. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
+For review. Source: the DigiTrans dictionary dd-3.08 (364 tables). Every table and column name is exactly as in dd-3.08. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 135 tables and 2645 columns. **Columns dropped from kept tables:** 111. **Tables left out:** 227.
+**In the extract:** 137 tables and 2677 columns. **Columns dropped from kept tables:** 111. **Tables left out:** 227.
 
 Modules: CORE, C1, C2, C5, C6, C10, C12, X2, X7, X10, LIC, MKP, LOAN, FUND.
 
@@ -17,7 +17,7 @@ Modules: CORE, C1, C2, C5, C6, C10, C12, X2, X7, X10, LIC, MKP, LOAN, FUND.
 8. **The one departure from the strict subset, `grant` (role rights added):** in dd-3.04 only sales and purchase roles give a party its customer or vendor role, and only sales roles add an insurance policy on a loan given; this app has neither department, so its Accounts staff could not add a customer or a vendor. `grant` gives `mdm.customer.create/edit` to ACC_MGR, ACCOUNTANT, FIN_CONTROLLER, AR_EXEC, `mdm.vendor.create/edit` to ACC_MGR, ACCOUNTANT, FIN_CONTROLLER, TREASURY_EXEC and `ops.policy.create` to ACC_MGR, LOAN_OFFICER. No right, role or name is new; only those role cells say Y, and setupAll's role sync keeps them.
 
 ## How columns were dropped from kept tables
-A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.04 and become optional by being absent.
+A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.08 and become optional by being absent.
 
 | Table | Column dropped | Why |
 | --- | --- | --- |
@@ -153,6 +153,8 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.user_role | User role | C12 | 14 |
 | mdm.user_permission | User permission override | C12 | 14 |
 | mdm.user_module | Module hidden for a person | C12 | 14 |
+| mdm.user_widget | Dashboard widget arranged for a person | C12 | 16 |
+| cfg.dashboard_widget | Dashboard widget defaults | C12 | 16 |
 | mdm.designation | Designation | CORE | 23 |
 | mdm.party | Party | CORE | 30 |
 | mdm.party_address | Party address | CORE | 22 |
@@ -274,7 +276,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | ops.donation | Donation | FUND | 22 |
 
 ## Added: app captions, key group `app.`
-The one exception to "nothing new is added": app captions, key group `app.` (8 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
+The one exception to "nothing new is added": app captions, key group `app.` (56 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
 
 | Key | English |
 | --- | --- |
@@ -286,6 +288,54 @@ The one exception to "nothing new is added": app captions, key group `app.` (8 r
 | app.floor_price | Lowest price without approval (₹) |
 | app.price_list | Price list |
 | app.hint_floor | Lowest price without approval: the least price staff may sell at on their own. A bill made here is not held for it. |
+| app.reports | Reports |
+| app.reports_books | Books |
+| app.reports_tax | Tax |
+| app.reports_money | Money and dues |
+| app.reports_assets | Assets and budgets |
+| app.reports_banking | Banking |
+| app.reports_bills | Bills |
+| app.reports_checks | Checks |
+| app.gstr1_4a | 4A B2B (registered) |
+| app.gstr1_5 | 5 B2C large |
+| app.gstr1_6a | 6A Exports |
+| app.gstr1_7 | 7 B2C (others) |
+| app.gstr1_8 | 8 Nil rated and exempt |
+| app.gstr1_9b | 9B Credit notes |
+| app.not_checked | Not checked |
+| app.itc_part | Partly blocked |
+| app.cash_bank | Cash or bank account |
+| app.awaiting_approval | Awaiting approval |
+| app.receivable | To receive |
+| app.payable | To pay |
+| app.side | To receive or to pay |
+| app.income | Income |
+| app.expense | Expenses |
+| app.capital | Fixed assets |
+| app.auto | auto |
+| app.cin | CIN / LLPIN |
+| app.cin_reg | CIN / LLPIN / firm registration |
+| app.contrast_dark | Dark text on the main colour, contrast |
+| app.contrast_hard | hard to read; pick a darker or lighter colour |
+| app.contrast_white | White text on the main colour, contrast |
+| app.district | District |
+| app.features | features |
+| app.give_own | You can only give what you can do yourself |
+| app.idle_minutes | Sign out after (minutes idle) |
+| app.mod_platform | Platform |
+| app.mod_profile | Industry modules |
+| app.mod_readonly | These stay read-only until the module is switched back on: |
+| app.mod_system | Systems |
+| app.name_on_bills | Name on bills |
+| app.needs | Needs |
+| app.no_logo_colours | No strong colours found in the logo |
+| app.pin_change | They must change it at first sign-in. |
+| app.pin_for | One-time PIN for |
+| app.pin_private | Give it to them privately. |
+| app.png_jpg | Use a PNG or JPG picture |
+| app.reset_pin | New one-time PIN |
+| app.reset_pin_q | Give this user a new one-time PIN? |
+| app.soon | This screen arrives in the next code drop. |
 
 ## Tables left out (227)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).

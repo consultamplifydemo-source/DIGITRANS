@@ -9,6 +9,7 @@ cfg.settings
 cfg.ui_action
 cfg.ui_text
 cfg.session
+cfg.dashboard_widget   # Drop 25: dashboard defaults per company
 cfg.tx_log
 cfg.job_state
 cfg.import_batch
@@ -28,6 +29,7 @@ mdm.role_permission
 mdm.user_role
 mdm.user_permission
 mdm.user_module
+mdm.user_widget   # Drop 25: a person's own dashboard cards and locks
 mdm.designation
 mdm.group_entity
 # Parties (customers and vendors), items for bill lines, tax

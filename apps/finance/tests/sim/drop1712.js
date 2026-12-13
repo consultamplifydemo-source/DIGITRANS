@@ -21,7 +21,7 @@ const nextMonth = m => { let y = +m.slice(0, 4), n = +m.slice(5) + 1; if (n > 12
 const interest = (gst, pct, d) => d > 0 ? Math.round(gst * pct / 100 * d / 365) : 0;
 
 // ================= set-up (as in drop177)
-check('dictionary dd-1.80 and the rate setting at 18 %, on the Settings page under payments', DT.DD_VERSION === 'finance-1.1' && Config.setting(co, 'gst.rule37_interest_pct', '') === '18' &&
+check('dictionary dd-1.80 and the rate setting at 18 %, on the Settings page under payments', DT.DD_VERSION === 'finance-1.2' && Config.setting(co, 'gst.rule37_interest_pct', '') === '18' &&
   ok(api('settings.list', {}, sup), 's').settings.some(x => x.key === 'gst.rule37_interest_pct' && x.group === 'payments'));
 ok(api('company.save', Object.assign({}, ok(api('company.get', {}, sup), 'c'), { legal_name: 'Demo Industries Pvt Ltd', pan: 'AAACD1234E', constitution: 'private_ltd' }), sup), 'pan');
 const home = ok(api('branches.list', {}, sup), 'brs').branches[0];

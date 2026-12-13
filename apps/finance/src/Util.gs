@@ -9,7 +9,7 @@ var DT = {
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
   PRODUCT_NAME: 'DigiTrans Finance',   // the browser tab's name until the company has one
-  DD_VERSION: 'finance-1.1',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: 'finance-1.2',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
 };

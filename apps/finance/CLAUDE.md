@@ -109,9 +109,9 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
 - Also: 10.24 TDS deducted (expense bills), 11.01 credit notes, 11.02 cheques returned, 11.03 advances, 11.04 refund vouchers,
   10.13 audit trail, 12.02 related parties (bills, expense bills, money).
 
-## The dictionary is a subset of dd-3.04
-- `tools/dictionary/source/dd-3.04.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
-  kept (135 tables, 2,645 columns; 111 columns dropped from kept tables, 227 tables left out; 380 rights, 36 roles).
+## The dictionary is a subset of dd-3.08
+- `tools/dictionary/source/dd-3.08.json` is the full system's `tests/sim/dictionary.json` (dd-3.04 until 13 Dec 2026; the move added only the dashboard tables, rights and captions, the four `app.` captions of main's Reports 8 and Lang 9, and `fin.statement.view` for the GM and Director). `source/tables.txt` lists the tables
+  kept (137 tables, 2,677 columns; 111 columns dropped from kept tables, 227 tables left out; 386 rights, 36 roles).
   `source/app.json` has `modules`, `text_drop`, `text_keep` (33 captions of dropped groups that kept screens name), `exclude`
   (expense claims, stock NRV, provision runs, inter-company notes and settlements, transfer invoices), `extra_perms`
   (`cfg.import`, `fin.statement`, `mdm.group`: rights with no table of their own; `fin.statement.view` is what the final
@@ -140,8 +140,8 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
   library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and `EXTRACT.md`.
   Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` (empty today) for a
   renamed or dropped column of a tab holding data, run the tests (`finance.js` first), deploy, run `setupAll()`.
-- **Version:** the dictionary is `finance-1.1`. `finance-1.0` was installed as dtfinance on 12 Dec 2026 (3cb14dd); 1.1 (13 Dec 2026)
-  brings the Lang 9 captions. setupAll copies the dictionary into the config only when this version differs from the one it recorded
+- **Version:** the dictionary is `finance-1.2`. `finance-1.0` was installed as dtfinance on 12 Dec 2026 (3cb14dd); 1.1 (13 Dec 2026)
+  brings the Lang 9 captions; 1.2 (13 Dec 2026) is cut from dd-3.08 and brings the dashboards (Drops 25, 25.1). setupAll copies the dictionary into the config only when this version differs from the one it recorded
   (`dtSyncDictionary_`), so every dictionary change now raises it (`subset.py finance-<next>` and `DT.DD_VERSION`, then `setupAll()`).
 
 ## Code differences from the full system
@@ -197,7 +197,7 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
 - **Pages:** `Index.html` is 805 KB against 2.1 MB, cut by `tools/apps/pagecut.js` from `tools/pages-drop.txt`; Help by
   `tools/apps/helpcut.js` from `tools/help-keep.json` and `tools/help-patch.json` (edits in three languages, idempotent; to
   reproduce: check out the root Help files into `src`, then run helpcut). No portal pages.
-- `Util.gs`: client `finance`, Drive folder `DigiTrans › finance`, config `finance_config`, `DD_VERSION` `finance-1.1`, product
+- `Util.gs`: client `finance`, Drive folder `DigiTrans › finance`, config `finance_config`, `DD_VERSION` `finance-1.2`, product
   name `DigiTrans Finance` (the browser tab until the company has a name).
 
 ## Install and seed

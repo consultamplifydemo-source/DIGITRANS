@@ -9,7 +9,7 @@ const isOn = (code) => { const m = list().data.modules.find(x => x.code === code
 
 check('X10 is in this app and C3 is not', !!Store.all('cfg.module').find(m => m.code === 'X10') && !Store.all('cfg.module').find(m => m.code === 'C3'));
 const x10 = Store.all('cfg.module').find(m => m.code === 'X10');
-check('X10 still names C3 in depends_on (the module row is as in dd-3.04)', String(x10.depends_on || '').indexOf('C3') >= 0, x10.depends_on);
+check('X10 still names C3 in depends_on (the module row is as in dd-3.08)', String(x10.depends_on || '').indexOf('C3') >= 0, x10.depends_on);
 if (!isOn('X10')) { const r = raw('modules.apply', { changes: [{ code: 'X10', on: true }], reason: 'Shared credit limits' }, dt); check('X10 switched on', r.ok && isOn('X10'), r); }
 check('X10 is on', isOn('X10'));
 const m10 = list().data.modules.find(x => x.code === 'X10');
