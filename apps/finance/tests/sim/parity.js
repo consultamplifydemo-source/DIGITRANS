@@ -45,4 +45,27 @@ const today = dtYmd_(dtDay_());
   check('bad input: dtDateBad_ judges dates (31 Feb, 13th month, words, numbers, far years bad; a real day good)', dtDateBad_('2026-02-31') && dtDateBad_('2026-13-01') && dtDateBad_('abc') && dtDateBad_(5) && dtDateBad_('3026-01-01') && !dtDateBad_('2026-02-28') && !dtDateBad_(new Date()) && !dtDateBad_(''));
 }
 
+// ================================================================ 6e662fe: nobody takes over the sign-in of someone at their level or above
+{
+  const refusedNA = r => r && r.ok === false && (r.errors || []).some(e => e.code === 'no_access');
+  const sa = user('sa.p@demo.in', 'Sys Admin', ['SYS_ADMIN'], '613842'), own = user('own.p@demo.in', 'Owner P', ['OWNER'], '624913'),
+    sup = user('sup.p@demo.in', 'Super P', ['CLIENT_SUPER'], '635124'), gm = user('gm.p@demo.in', 'GM P', ['GM'], '646235'), ac = user('acct.p@demo.in', 'Accountant P', ['ACCOUNTANT'], '657346');
+  const v = u => Store.get('mdm.user', u.id);
+  [[own, 'the owner'], [sup, 'the Super admin'], [gm, 'the General Manager (same level)']].forEach(([t, who]) => {
+    check('users: the System administrator cannot give ' + who + ' a new PIN', refusedNA(api('users.resetPin', { id: t.id }, sa.tok)));
+    check('users: ...nor disable ' + who, refusedNA(api('users.save', { id: t.id, version: v(t).version, name: v(t).display_name, login: v(t).login, status: 'disabled', roles: [] }, sa.tok)));
+    check('users: ...nor open ' + who + "'s access", refusedNA(api('access.get', { userId: t.id }, sa.tok)));
+    check('users: ...nor change it', refusedNA(api('access.save', { userId: t.id, reason: 'parity', changes: [{ code: 'fin.voucher.view', state: 'deny' }] }, sa.tok)));
+  });
+  check('users: the owner is still active', v(own).status === 'active');
+  const ul = api('users.list', {}, sa.tok), row = id => ul.ok && ul.data.users.find(x => x.id === id);
+  check("users: the list offers the System administrator no edit, PIN or access on the owner and the Super admin, and does on the Accountant", ul.ok && row(own.id).manage === false && row(sup.id).manage === false && row(ac.id).manage === true, ul.ok ? [row(own.id), row(ac.id)] : ul);
+  check('users: the roles the System administrator may give are marked', ul.ok && ul.data.roles.find(x => x.code === 'OWNER').give === false && ul.data.roles.find(x => x.code === 'ACCOUNTANT').give === true);
+  check("users: the System administrator still opens the Accountant's access and gives a new PIN", api('access.get', { userId: ac.id }, sa.tok).ok && api('users.resetPin', { id: ac.id }, sa.tok).ok);
+  check('users: the owner cannot give the Super admin a new PIN', refusedNA(api('users.resetPin', { id: sup.id }, own.tok)));
+  check('users: the Super admin gives the owner a new PIN, the DigiTrans account the Super admin', api('users.resetPin', { id: own.id }, sup.tok).ok && api('users.resetPin', { id: sup.id }, dt).ok);
+  check('users: the page hides edit, PIN and access where the person may not, and greys roles one may not give', /d\.canEdit && u\.manage !== false/.test(page) && /d\.canReset && u\.manage !== false/.test(page) && /u\.manage !== false && u\.id !== d\.me/.test(page) && /r\.give !== false/.test(page));
+  check('users: Help says why edit, PIN or Access is missing, in three languages', /No edit, PIN or Access button on a person/.test(fs.readFileSync(path.join(__dirname, '../../src/HelpData.gs'), 'utf8')) && /बदलें, PIN या पहुँच बटन नहीं/.test(fs.readFileSync(path.join(__dirname, '../../src/HelpHi.gs'), 'utf8')) && /തിരുത്തുക, PIN, ആക്സസ് ബട്ടണുകൾ ഇല്ല/.test(fs.readFileSync(path.join(__dirname, '../../src/HelpMl.gs'), 'utf8')));
+}
+
 done();
