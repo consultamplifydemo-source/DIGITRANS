@@ -15,7 +15,7 @@ const led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], co = St
 const bal = key => Math.round(Store.find('fin.journal_line', l => l.ledger_id === Config.setting(co, key, '')).reduce((s, l) => s + Number(l.debit) - Number(l.credit), 0) * 100) / 100;
 const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a), today = dtYmd_(dtDay_()), P = today.slice(0, 7), G = '32AAACD1234E1Z5', accU = Auth.user(acc);
 let r;
-check('dictionary dd-1.43 and seed step 43', DT.DD_VERSION === 'finance-1.0' && ['fin.gst_return', 'fin.gst_challan', 'fin.gst2b_line'].every(t => !!Config.table(t)) && !!led('1490') && !!led('5950') && Config.setting(co, 'gst.itc_2b_only', '') === 'yes' && Config.setting(co, 'gst.b2cl_limit', '') === '100000');
+check('dictionary dd-1.43 and seed step 43', DT.DD_VERSION === 'finance-1.2' && ['fin.gst_return', 'fin.gst_challan', 'fin.gst2b_line'].every(t => !!Config.table(t)) && !!led('1490') && !!led('5950') && Config.setting(co, 'gst.itc_2b_only', '') === 'yes' && Config.setting(co, 'gst.b2cl_limit', '') === '100000');
 check('tiles: Accounts sees GST returns, sales does not', tiles(acct).includes('gst_returns') && !tiles(exec).includes('gst_returns'));
 
 // ================= the set-off rule on its own

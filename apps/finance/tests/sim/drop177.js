@@ -26,7 +26,7 @@ const accU = userOf(acc);
 let r;
 
 // ================= 0. set-up
-check('dictionary: credit held back; reversal and reclaim tax lines (transfer invoices and provisions are not in this app)', DT.DD_VERSION === 'finance-1.0' &&
+check('dictionary: credit held back; reversal and reclaim tax lines (transfer invoices and provisions are not in this app)', DT.DD_VERSION === 'finance-1.2' &&
   !!Config.table('fin.itc_reversal') && !Config.has('purchase.transfer_invoice') && !Config.has('fin.provision_run') && Config.table('fin.journal_tax_line').cols.find(c => c.n === 'direction').ch.split(',').indexOf('reclaim') >= 0);
 check('ledger 1497 Input GST held back with its setting; on by default (no 2465: gratuity is HR\'s)', !!led('1497') && Config.setting(co, 'ledger.itc_held', '') === led('1497').id &&
   !led('2465') && Config.setting(co, 'gst.rule37', '') === 'yes');

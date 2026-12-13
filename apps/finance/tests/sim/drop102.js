@@ -21,7 +21,7 @@ const day = n => dtAddDays_(dtDay_(), n), dmy = d => Utilities.formatDate(d, 'As
 let r;
 global.MailApp = { sent: [], quota: 100, sendEmail(o) { this.sent.push(o); this.quota--; }, getRemainingDailyQuota() { return this.quota; } };
 
-check('dictionary dd-1.39: a cash account keeps its keeper and float', DT.DD_VERSION === 'finance-1.0' && ['custodian_user_id', 'float_amount'].every(n => Config.table('mdm.bank_account').cols.some(c => c.n === n)));
+check('dictionary dd-1.39: a cash account keeps its keeper and float', DT.DD_VERSION === 'finance-1.2' && ['custodian_user_id', 'float_amount'].every(n => Config.table('mdm.bank_account').cols.some(c => c.n === n)));
 
 // ================= set-up: parties and their old dues
 const shar = ok(api('parties.save', party({ name: 'Sharma Traders', gstin: '32ABCDE1234F1Z5', phone: '9847012345', points: [{ channel: 'mobile', country_code: 'IN', value: '9847012345', label: 'office', is_primary: true, has_whatsapp: true },

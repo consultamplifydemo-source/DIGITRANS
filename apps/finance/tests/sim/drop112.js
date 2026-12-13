@@ -22,7 +22,7 @@ const bal = id => r2(Store.find('fin.journal_line', l => l.ledger_id === id).red
 const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 const set = (key, value) => { const s = ok(api('settings.list', {}, dt), 's').settings.find(x => x.key === key); return ok(api('settings.save', { key, version: s.version, value }, dt), 'set ' + key); };
 let r;
-check('dictionary dd-1.49 and seed step 49', DT.DD_VERSION === 'finance-1.0' && ['fin.borrowing', 'fin.borrowing_due', 'fin.borrowing_txn'].every(t => !!Config.table(t)) && ['ledger.loan_accrued', 'ledger.loan_interest', 'ledger.loan_charges'].every(k => !!LS(k)) && Store.find('mdm.ledger_group', g => g.name === 'Loans and borrowings')[0].sch3_line === 'lt_borrowings');
+check('dictionary dd-1.49 and seed step 49', DT.DD_VERSION === 'finance-1.2' && ['fin.borrowing', 'fin.borrowing_due', 'fin.borrowing_txn'].every(t => !!Config.table(t)) && ['ledger.loan_accrued', 'ledger.loan_interest', 'ledger.loan_charges'].every(k => !!LS(k)) && Store.find('mdm.ledger_group', g => g.name === 'Loans and borrowings')[0].sch3_line === 'lt_borrowings');
 check('TDS on interest, once', Store.find('mdm.tax_code', t => t.old_section === '194A').length === 1 && Number(Store.find('mdm.tax_code', t => t.old_section === '194A')[0].threshold_annual) === 10000);
 check('Accounts and the owner; not the cashier or sales', tiles(acct).includes('borrowings') && tiles(owner).includes('borrowings') && !tiles(cashier).includes('borrowings') && !api('bor.list', {}, exec).ok);
 const bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0], cash = Store.find('mdm.bank_account', b => b.account_kind === 'cash')[0];

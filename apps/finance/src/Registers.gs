@@ -116,7 +116,7 @@ function apiRegisterPdf_(p, user) {
     v = String(v);
     if (/^app\./.test(v)) { var a = caption(v); if (a) return a; v = v.slice(4); }
     else { var t = caption('opt.' + v); if (t) return t; }
-    v = v.replace(/_/g, ' '); return v.charAt(0).toUpperCase() + v.slice(1); };
+    return v.split('_').map(function (w, i) { return REG_ACRONYMS_[w] || (i ? w : w.charAt(0).toUpperCase() + w.slice(1)); }).join(' '); };   // Reports 8 (main 3244121): acronyms kept
   var cell = function (c, x) {
     var v = x[c.k]; if (v === null || v === undefined || v === '') return '';
     if (c.kind === 'money') return dtPdfN_(v);
@@ -150,12 +150,17 @@ function apiRegisterPdf_(p, user) {
   return { name: m.file, dataUrl: 'data:application/pdf;base64,' + Utilities.base64Encode(b.getBytes()) };
 }
 
+/** Reports 8 (main 3244121): a table by its label in the dictionary (Purchase order), not its name (purchase.purchase_order). */
+var REG_ACRONYMS_ = { llp: 'LLP', nbfc: 'NBFC', sez: 'SEZ', opc: 'OPC', upi: 'UPI', gst: 'GST', msme: 'MSME', tds: 'TDS', neft: 'NEFT', rtgs: 'RTGS', huf: 'HUF', it: 'IT', hsn: 'HSN', sac: 'SAC' };   // as the page's ACRONYMS
+function dtRegTable_(t) { if (!t) return ''; var d = Config.has(t) ? Config.table(t) : null; return d && d.label ? String(d.label) : String(t).split('.').pop().replace(/_/g, ' '); }
+/** Reports 8: a code written as a detail (ok, accepted, email) in words: its caption, else in sentence case. */
+function dtRegWord_(c) { var t = Store.find('cfg.ui_text', function (x) { return x.key === 'opt.' + c; })[0]; if (t && t.en) return t.en; var w = String(c).replace(/_/g, ' '); return w.charAt(0).toUpperCase() + w.slice(1); }
 function C_(k, label, kind, more) { return Object.assign({ k: k, label: label, kind: kind || 'text' }, more || {}); }
 var REGISTER_FN_ = {
   audit: function (f) {
     var names = dtNames_();
     var rows = Store.find('wf.audit_log', function (a) { return f.inP(a.logged_at); }).sort(function (a, b) { return dtNum_(b.seq) - dtNum_(a.seq); }).slice(0, 2000).map(function (a) {
-      return { seq: dtNum_(a.seq), at: a.logged_at, by: names[a.user_id] || a.job_name || 'System', table: a.schema_table, action: a.action, reason: a.reason || '' };
+      return { seq: dtNum_(a.seq), at: a.logged_at, by: names[a.user_id] || a.job_name || 'System', table: dtRegTable_(a.schema_table), action: a.action, reason: /^[a-z]+(_[a-z0-9]+)*$/.test(String(a.reason || '')) ? dtRegWord_(a.reason) : a.reason || '' };
     });
     return { columns: [C_('seq', '#', 'num'), C_('at', 'When', 'datetime'), C_('by', 'Who'), C_('table', 'Record'), C_('action', 'What', 'status'), C_('reason', 'Detail')], rows: rows };
   },  tds: function (f) {
@@ -165,10 +170,10 @@ var REGISTER_FN_ = {
     src.forEach(function (x) {
       var pt = dtParty_(x.party), tc = dtTaxCode_(x.tc), d = new Date(x.date);
       rows.push({ section: dtTdsSectionOn_(tc, x.date), was: tc.old_section && dtTdsSectionOn_(tc, x.date) !== tc.old_section ? tc.old_section : '', vendor: pt.name, pan: pt.pan_last4 ? 'XXXXXX' + pt.pan_last4 : 'No PAN', doc: x.doc, date: x.date, month: Utilities.formatDate(d, 'Asia/Kolkata', 'MMM yyyy'),
-        deposit: Utilities.formatDate(new Date(d.getFullYear(), d.getMonth() + 1, d.getMonth() === 2 ? 30 : 7), 'Asia/Kolkata', 'dd-MM-yyyy'), value: x.value, base: x.base, rate: x.rate, amount: x.amount });
+        deposit: Utilities.formatDate(new Date(d.getFullYear(), d.getMonth() + 1, d.getMonth() === 2 ? 30 : 7), 'Asia/Kolkata', 'yyyy-MM-dd'), value: x.value, base: x.base, rate: x.rate, amount: x.amount });
     });
     rows.sort(function (a, b) { return String(a.section).localeCompare(String(b.section)) || new Date(a.date) - new Date(b.date); });
-    return { columns: [C_('section', 'Section'), C_('was', 'Was'), C_('vendor', 'Vendor'), C_('pan', 'PAN'), C_('doc', 'Bill'), C_('date', 'Date', 'date'), C_('month', 'Month'), C_('deposit', 'Deposit by'), C_('value', 'Bill value', 'money'), C_('base', 'Taxed on', 'money'), C_('rate', 'Rate %', 'num'), C_('amount', 'TDS', 'money')], rows: rows,
+    return { columns: [C_('section', 'Section'), C_('was', 'Was'), C_('vendor', 'Vendor'), C_('pan', 'PAN'), C_('doc', 'Bill'), C_('date', 'Date', 'date'), C_('month', 'Month'), C_('deposit', 'Deposit by', 'date'), C_('value', 'Bill value', 'money'), C_('base', 'Taxed on', 'money'), C_('rate', 'Rate %', 'num'), C_('amount', 'TDS', 'money')], rows: rows,
       note: 'Deposit by the 7th of the next month (30 April for March). From 1 April 2026 the sections are rows of section 393 of the Income-tax Act 2025 and the quarterly statement is Form 140 (was 26Q); bills dated before then keep their 1961 section. Check against the return before filing.' };
   },  credit_notes: function (f) {
     var rows = Store.find('sales.credit_note', function (c) { return f.inP(c.credit_date) && (!f.vendor || c.customer_party_id === f.vendor) && (!f.status || c.status === f.status); }).map(function (c) {
@@ -196,13 +201,13 @@ var REGISTER_FN_ = {
     return { columns: [C_('no', 'Voucher'), C_('date', 'Date', 'date'), C_('party', 'Customer'), C_('receipt', 'Receipt'), C_('amount', 'Paid back', 'money'), C_('taxable', 'Value', 'money'), C_('tax', 'GST taken back', 'money'), C_('reason', 'Why'), C_('status', 'Status', 'status')], rows: rows };
   },  related: function (f, user) {
     var rel = dtRelatedParties_(user.companyId), rows = [];
-    var add = function (date, kind, no, pid, amount) { if (rel[pid] && f.inP(date) && (!f.vendor || pid === f.vendor)) rows.push({ date: date, entity: rel[pid].name, relation: rel[pid].relation.replace(/_/g, ' '), kind: kind, no: no, amount: amount }); };
+    var add = function (date, kind, no, pid, amount) { if (rel[pid] && f.inP(date) && (!f.vendor || pid === f.vendor)) rows.push({ date: date, entity: rel[pid].name, relation: rel[pid].relation, kind: kind, no: no, amount: amount }); };
     Store.find('sales.invoice', function (x) { return x.status === 'issued'; }).forEach(function (x) { add(x.invoice_date, 'Sale', x.invoice_no, (Store.get('mdm.customer', x.customer_party_id) || {}).party_id || x.customer_party_id, dtNum_(x.grand_total)); });   // Task 7: a bill's total is grand_total (sales.invoice has no total_value)
     Store.find('fin.voucher', function (x) { return x.kind === 'expense_bill' && x.status === 'posted'; }).forEach(function (x) { add(x.vendor_bill_date || x.voucher_date, 'Purchase', x.vendor_bill_no || x.voucher_no, x.party_id, dtNum_(x.total_value)); });
     Store.find('fin.receipt', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.receipt_date, 'Money received', x.receipt_no, x.party_id, dtNum_(x.amount)); });
     Store.find('fin.payment', function (x) { return x.status === 'posted'; }).forEach(function (x) { add(x.payment_date, 'Money paid', x.payment_no, x.party_id, dtNum_(x.amount)); });
     rows.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
-    return { columns: [C_('date', 'Date', 'date'), C_('entity', 'Group entity'), C_('relation', 'Relation'), C_('kind', 'Transaction'), C_('no', 'Number'), C_('amount', 'Amount', 'money')], rows: rows };
+    return { columns: [C_('date', 'Date', 'date'), C_('entity', 'Group entity'), C_('relation', 'Relation', 'status'), C_('kind', 'Transaction'), C_('no', 'Number'), C_('amount', 'Amount', 'money')], rows: rows };
   },
   // ---------------- Finance app (Task 7): the books and the GST reports
   /** 15.01 Day book. Every journal of the period (each is posted when it is made), its type, the document behind it as the ledger book names it (dtJournalSource_), the narration and its debits and credits added up. */

@@ -23,7 +23,7 @@ const err = r => (r.errors || []).map(e => (e.field || '') + ':' + (e.message ||
 const dt = signInAs('digitrans.admin', '246810', '730519');
 const sup = addUser(dt, 'Ravi Admin', 'admin@demo.in', ['CLIENT_SUPER']), owner = addUser(dt, 'Omana Owner', 'omana@demo.in', ['OWNER']), gm = addUser(dt, 'George Manager', 'george@demo.in', ['GM']), acc = addUser(dt, 'Arun Accounts', 'arun@demo.in', ['ACC_MGR']), acct = addUser(dt, 'Anu Accountant', 'anu@demo.in', ['ACCOUNTANT']), sales = addUser(dt, 'Asha Sales', '9876543210', ['SALES_EXEC']), store = addUser(dt, 'Kumar Store', 'kumar@demo.in', ['STOREKEEPER']);
 const A = Store.all('mdm.company')[0], across = f => Store.acrossCompanies(f), r2 = n => Math.round(n * 100) / 100, tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
-check('dictionary dd-1.52', DT.DD_VERSION === 'finance-1.0' && ['fin.consol_entity', 'fin.consol_adjustment'].every(t => !!Config.table(t)));
+check('dictionary dd-1.52', DT.DD_VERSION === 'finance-1.2' && ['fin.consol_entity', 'fin.consol_adjustment'].every(t => !!Config.table(t)));
 check('with one company there is no tile', !tiles(owner).includes('consol'));
 // ---- B
 const B = Store.get('mdm.company', ok(api('companies.add', { legal_name: 'Kerala Spices LLP', trade_name: 'Kerala Spices', constitution: 'llp', pan: 'AAKFK1234L', state_code: '32', city: 'Kochi' }, sup), 'add').id);

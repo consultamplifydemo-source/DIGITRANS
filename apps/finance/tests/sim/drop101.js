@@ -21,7 +21,7 @@ const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 let r;
 
 // ================= 0. the seed
-check('dictionary dd-1.38: vouchers and their lines; Schedule III lines on groups and ledgers', DT.DD_VERSION === 'finance-1.0' && !!Config.table('fin.voucher') && !!Config.table('fin.voucher_line') &&
+check('dictionary dd-1.38: vouchers and their lines; Schedule III lines on groups and ledgers', DT.DD_VERSION === 'finance-1.2' && !!Config.table('fin.voucher') && !!Config.table('fin.voucher_line') &&
   Config.table('mdm.ledger_group').cols.some(c => c.n === 'sch3_line') && Config.table('mdm.ledger').cols.some(c => c.n === 'sch3_line'));
 check('seed step 40: number series MJ, CT, BP, BR, EB, OB', ['journal_voucher', 'contra_voucher', 'payment_voucher', 'receipt_voucher', 'expense_bill', 'opening_balance'].every(t => Store.find('mdm.number_series', n => n.document_type === t).length === 1));
 const tt = Store.find('mdm.transaction_type', t => t.code === 'voucher')[0];

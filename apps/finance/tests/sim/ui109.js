@@ -39,7 +39,8 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('access given, the PIN shown once', !!pin && Store.find('fin.audit_engagement', e => e.status === 'active').length === 1); await shot('1-access');
   signInAs('lakshmi@caoffice.in', pin, '385961');
   await signIn('lakshmi@caoffice.in', '385961');
-  expect('the auditor has Audit on Home and no Payroll', (await main()).includes('Audit') && !(await main()).includes('Payroll'));
+  await p.evaluate(n => { const t = S.me.tiles.find(x => I(x.a).caption.indexOf(n) >= 0); if (t && t.g && t.g !== 'top') go('group', false, t.g); }, 'Audit'); await p.waitForTimeout(800);   // Drop 25.1: Home shows departments; open the one holding the tile
+  expect('the auditor has Audit on its department page and no Payroll', (await main()).includes('Audit') && !(await main()).includes('Payroll'));
   await p.evaluate(() => go('auditRoom')); await wait(900);
   expect('no access tab for the auditor', !(await main()).includes("Auditor's access"));
   await tab('Scrutiny'); expect('cash above the limit is found', /Cash paid above the limit · 1/.test((await main()).replace(/\s+/g, ' '))); expect('scrutiny fits a phone', await fits());

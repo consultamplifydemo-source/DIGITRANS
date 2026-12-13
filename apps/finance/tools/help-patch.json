@@ -1571,14 +1571,14 @@
  {
   "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
   "file": "HelpData.gs",
-  "find": "      ['h', 'step', 2, 2, 'Documents and licences, with renewal reminders', 'records']",
-  "replace": "      ['h', 'step', 2, 2, 'Licences, with renewal reminders', 'records']"
+  "find": "      ['h', 'step', 2, 2, 'Documents and licences, with renewal reminders', 'records'],",
+  "replace": "      ['h', 'step', 2, 2, 'Licences, with renewal reminders', 'records'],"
  },
  {
   "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
   "file": "HelpData.gs",
-  "find": "edges: [['a', 'e']] }",
-  "replace": "edges: [['a', 's'], ['a', 'e'], ['a', 'h']] }"
+  "find": "edges: [['a', 'j'], ['a', 'e']] }",
+  "replace": "edges: [['a', 'j'], ['a', 's'], ['a', 'e'], ['a', 'h']] }"
  },
  {
   "why": "Everyday work: this app's everyday work is signing in, sending documents and keeping licences",
@@ -2011,5 +2011,59 @@
   "file": "HelpMl.gs",
   "find": "ഫയൽ ചെയ്യുന്നതിന് മുമ്പ് രണ്ടും പോർട്ടലുമായി ഒത്തുനോക്കുക.']\r\n      ] },",
   "replace": "ഫയൽ ചെയ്യുന്നതിന് മുമ്പ് രണ്ടും പോർട്ടലുമായി ഒത്തുനോക്കുക.'],\r\n        ['കുടിശ്ശിക, ആസ്തികൾ, ബജറ്റുകൾ, ബാങ്കുകൾ, ചെലവ് ബില്ലുകൾ: 15.06 മുതൽ 15.10 വരെ', '15.06 പഴക്കമനുസരിച്ച് കിട്ടാനുള്ളതും കൊടുക്കാനുള്ളതും (പണവും കുടിശ്ശികയും) ഒരു തീയതി വരെ ഓരോ ഉപഭോക്താവും തരാനുള്ളതും നിങ്ങൾ ഓരോ വെണ്ടർക്കും കൊടുക്കാനുള്ളതും, അവസാന തീയതി കഴിഞ്ഞ ദിവസങ്ങൾ അനുസരിച്ച് കാണിക്കുന്നു: ഇനിയും ആയിട്ടില്ലാത്തത്, 1–30, 31–60, 61–90, 91–180, 180 ദിവസത്തിന് മുകളിൽ; ഒരു ബില്ലിനോടും ചേർക്കാത്ത കിട്ടിയതോ കൊടുത്തതോ ആയ പണം അക്കൗണ്ടിൽ എന്ന് കാണിക്കും; കഴിഞ്ഞ ഒരു തീയതിയിൽ ഓരോ ബില്ലും അന്നുവരെ അതിനോട് ചേർത്തതിൽ നിന്ന് കണക്കാക്കും. ഇത് സ്റ്റേറ്റ്മെന്റുകളും പഴക്കവും എന്നതിലെ അതേ പഴക്കമാണ്. സൂക്ഷ്മ, ചെറുകിട വിതരണക്കാരുടെ 45 ദിവസത്തിൽ കൂടുതൽ പഴയ ബില്ലുകൾ MSME എന്ന് അടയാളപ്പെടുത്തും. ആകെത്തുകകൾ ഓരോ വശത്തിനും വരും, രണ്ടും ഒരുമിച്ച് ഒരിക്കലുമില്ല; രസീതുകൾ കാണാവുന്നവർ ഉപഭോക്താക്കൾ തരാനുള്ളതും പണമടവുകൾ കാണാവുന്നവർ വെണ്ടർമാർക്ക് കൊടുക്കാനുള്ളതും കാണും. 15.07 സ്ഥിര ആസ്തി രജിസ്റ്റർ (ആസ്തികളും ബജറ്റുകളും, സ്ഥിര ആസ്തികൾ ഓണായിരിക്കുമ്പോൾ) ഓരോ ആസ്തിയും അതിന്റെ വിഭാഗം, സ്ഥലം, ഉപയോഗം തുടങ്ങിയ ദിവസം, വില, തീയതി വരെയുള്ള തേയ്മാനം, ബാക്കി മൂല്യം എന്നിവയോടെ, ആസ്തി ഷെഡ്യൂളിന്റെ അതേ നിയമങ്ങളാൽ കാണിക്കുന്നു; വർഷാവസാനം ഓരോ വിഭാഗത്തിന്റെയും ആകെ ഷെഡ്യൂളിന്റെ അവസാന കണക്കുകളാണ്. 15.08 ബജറ്റും യഥാർത്ഥവും (ബജറ്റുകൾ ഓണായിരിക്കുമ്പോൾ) ഒരു വർഷത്തിനും കമ്പനിക്കോ ഒരു കോസ്റ്റ് സെന്ററിനോ ഓരോ ലെഡ്ജറിന്റെയും ഏപ്രിൽ മുതൽ തീയതിയുടെ മാസം വരെയുള്ള അംഗീകരിച്ച ബജറ്റ്, യഥാർത്ഥം, ബാക്കി, ഉപയോഗിച്ച പങ്ക് എന്നിവ നൽകുന്നു; ഇത് ബജറ്റും യഥാർത്ഥവും സ്ക്രീനിലേതുതന്നെ. 15.09 ബാങ്ക് പൊരുത്തപ്പെടുത്തൽ നില (ബാങ്കിംഗ്) ഓരോ ബാങ്ക് അക്കൗണ്ടും ഒരു തീയതി വരെ കാണിക്കുന്നു: പുസ്തകത്തിലെ ബാക്കി, സ്റ്റേറ്റ്മെന്റിലെ ബാക്കി, ഇനിയും ഹാജരാക്കാത്ത ചെക്കുകൾ, ഇനിയും വരവ് വെക്കാത്ത പണം, പുസ്തകത്തിൽ ഇല്ലാത്ത സ്റ്റേറ്റ്മെന്റ് വരികൾ, ആദ്യ സ്റ്റേറ്റ്മെന്റിന് മുമ്പുള്ളതിൽ ബാക്കി, വ്യത്യാസം, അവസാനം പൂർത്തിയാക്കിയ പൊരുത്തപ്പെടുത്തൽ; സ്റ്റേറ്റ്മെന്റ് ഇല്ലാത്ത അക്കൗണ്ട് പുസ്തകത്തിലെ ബാക്കി മാത്രം കാണിക്കും. 15.10 വെണ്ടറും ലെഡ്ജറും അനുസരിച്ച് ചെലവ് ബില്ലുകൾ (ബില്ലുകൾ) പോസ്റ്റ് ചെയ്ത ചെലവ് ബില്ലുകൾ നികുതി ബാധകമായ മൂല്യം, GST, TDS, വെണ്ടർക്ക് കൊടുക്കാനുള്ള ആകെ, അടച്ചത്, ബാക്കി എന്നിവയോടെ, ഓരോ വെണ്ടറിനും ഓരോ ലെഡ്ജറിനും ആകെത്തുകകളോടെ കാണിക്കുന്നു.']\r\n      ] },"
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpData.gs",
+  "find": "Tap your department on Home: Sales, Purchase, Stores, Accounts, People & HR, Production and operations, or Management. It opens on its dashboard",
+  "replace": "Tap your department on Home: Sales, Accounts or Management. It opens on its dashboard"
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpData.gs",
+  "find": "for example Late orders opens Orders at Late.",
+  "replace": "for example Bills overdue opens Bills at Overdue."
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpData.gs",
+  "find": "kw: 'dashboard dashboards kpi cards widgets figures at a glance arrange hide show move up down padlock lock locked defaults sales purchase stores accounts hr production operations management people',",
+  "replace": "kw: 'dashboard dashboards kpi cards widgets figures at a glance arrange hide show move up down padlock lock locked defaults sales accounts management people',"
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpHi.gs",
+  "find": "होम पर अपना विभाग टैप करें: बिक्री, खरीद, स्टोर, लेखा, कर्मचारी और एचआर, उत्पादन और संचालन, या प्रबंधन।",
+  "replace": "होम पर अपना विभाग टैप करें: बिक्री, लेखा या प्रबंधन।"
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpHi.gs",
+  "find": "जैसे देर वाले ऑर्डर, ऑर्डर को देर वाले पर खोलता है।",
+  "replace": "जैसे बकाया बिल, बिल को बकाया पर खोलता है।"
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpHi.gs",
+  "find": "ऊपर नीचे ताला लॉक डिफ़ॉल्ट बिक्री खरीद स्टोर लेखा एचआर उत्पादन प्रबंधन',",
+  "replace": "ऊपर नीचे ताला लॉक डिफ़ॉल्ट बिक्री लेखा प्रबंधन',"
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpMl.gs",
+  "find": "ഹോമിൽ നിങ്ങളുടെ വകുപ്പ് ടാപ്പ് ചെയ്യുക: വിൽപ്പന, വാങ്ങൽ, സ്റ്റോർ, കണക്കുകൾ, ജീവനക്കാരും എച്ച്ആറും, ഉൽപ്പാദനവും പ്രവർത്തനങ്ങളും, അല്ലെങ്കിൽ മാനേജ്മെന്റ്.",
+  "replace": "ഹോമിൽ നിങ്ങളുടെ വകുപ്പ് ടാപ്പ് ചെയ്യുക: വിൽപ്പന, കണക്കുകൾ അല്ലെങ്കിൽ മാനേജ്മെന്റ്."
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpMl.gs",
+  "find": "ഉദാഹരണത്തിന് വൈകിയ ഓർഡറുകൾ ഓർഡറുകൾ വൈകിയവയിൽ തുറക്കും.",
+  "replace": "ഉദാഹരണത്തിന് കുടിശ്ശികയായ ബില്ലുകൾ ബില്ലുകൾ കുടിശ്ശികയിൽ തുറക്കും."
+ },
+ {
+  "why": "Drop 25 in the Finance app: its departments with a dashboard are Sales, Accounts and Management, and its example card is Bills overdue",
+  "file": "HelpMl.gs",
+  "find": "ലോക്ക് ഡിഫോൾട്ട് വിൽപ്പന വാങ്ങൽ സ്റ്റോർ കണക്ക് എച്ച്ആർ ഉൽപ്പാദനം മാനേജ്മെന്റ്',",
+  "replace": "ലോക്ക് ഡിഫോൾട്ട് വിൽപ്പന കണക്ക് മാനേജ്മെന്റ്',"
  }
 ]

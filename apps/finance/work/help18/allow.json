@@ -31,7 +31,6 @@
   "mis:msg.none": "a note when nothing is saved yet",
   "partyForm:field.email": "asked for e-mail contacts",
   "partyForm:field.whatsapp": "asked for mobile numbers",
-  "partyForm:field.roles": "shown while the party waits for verification, to people who verify it",
   "partyForm:field.state": "asked for addresses in India",
   "partyForm:field.tds": "asked for vendors in India (Credit limit, payment days, TDS)",
   "partyForm:field.status": "asked once the customer is saved",

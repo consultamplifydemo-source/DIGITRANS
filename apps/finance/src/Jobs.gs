@@ -199,7 +199,8 @@ function dtAuditChain_(full) {
 /** 9 Dec 2026: accept one break in the edit-log chain (owner only, from the editor or clasp run with [seq, why]).
  *  Only a row whose prev_hash points at no row of the log (a write that was lost, as on 7 Dec 2026 before dtUnlock_) is accepted;
  *  a missing, doubled or changed row never is. Nothing in the log is rewritten: the break stays visible in auditChainBreaks and the Audit room. */
-function acceptAuditBreak(seq, why) {
+function acceptAuditBreak(seq, why) { try { return acceptAuditBreakRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function acceptAuditBreakRun_(seq, why) {
   dtOwnerOnly_();
   seq = Number(seq); why = String(why || '').trim();
   if (!seq || why.length < 10) throw new Error('Give the row number and why it is accepted (at least 10 characters)');
@@ -237,9 +238,18 @@ function dtBackup_(user, today) {
 }
 
 // ---------------------------------------------------------------- reminders
+/**
+ * Jobs 10 (main 606c136, ported from the Purchase & Stores app's pass 10): a notice the nightly job sends once a day goes once a day a
+ * company, so a nightly run started again (by hand, or after a step failed) does not tell everyone twice. The day it went is kept in
+ * a script property per kind and company.
+ */
+function dtSentToday_(what, companyId, today) { try { return dtProps_().getProperty('SENT_' + what + '_' + companyId) === dtYmd_(dtDay_(today)); } catch (e) { return false; } }
+function dtMarkSent_(what, companyId, today) { try { dtProps_().setProperty('SENT_' + what + '_' + companyId, dtYmd_(dtDay_(today))); } catch (e) {} }
+
 function dtReminders_(user, today) {
   if (Config.setting(user.companyId, 'reminders.enabled', 'yes') !== 'yes') return 'off';
   today = dtDay_(today);
+  if (dtSentToday_('reminders', user.companyId, today)) return 'sent today already';   // Jobs 10
   var soon = dtAddDays_(today, dtNum_(Config.setting(user.companyId, 'reminders.payables_days', '3'))), out = { payables: 0, receivables: 0 };
   var due = Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && (dtDay_(x.due_date) <= soon || (x.msme_deadline && dtDay_(x.msme_deadline) <= dtAddDays_(today, 5))); })
     .sort(function (a, b) { return (b.msme_deadline ? 1 : 0) - (a.msme_deadline ? 1 : 0) || new Date(a.due_date) - new Date(b.due_date); });
@@ -265,6 +275,7 @@ function dtReminders_(user, today) {
       out.receivables = late.length;
     }
   });
+  dtMarkSent_('reminders', user.companyId, today);
   return out;
 }
 

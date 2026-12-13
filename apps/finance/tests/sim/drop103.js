@@ -24,7 +24,7 @@ const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 const accU = Auth.user(acc);
 let r;
 
-check('dictionary dd-1.41: last year\'s balances; the statements right', DT.DD_VERSION === 'finance-1.0' && !!Config.table('fin.prior_balance'));
+check('dictionary dd-1.41: last year\'s balances; the statements right', DT.DD_VERSION === 'finance-1.2' && !!Config.table('fin.prior_balance'));
 check('tiles: Accounts and the owner see Final statements; sales does not', tiles(acc).includes('finals') && tiles(acct).includes('finals') && tiles(owner).includes('finals') && !tiles(sales).includes('finals'));
 check('sales cannot read the statements', !api('fs.get', {}, sales).ok);
 

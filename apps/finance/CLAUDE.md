@@ -71,12 +71,25 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   departments (name and head only), users and access, job roles, document numbers, archive, modules (read-only for the client),
   edit log and History, Verify (parties and item tax / GST rates only), licences, group companies (switching; the link to a company
   here for consolidation), PDF documents (`PDF_KINDS_`: tax invoice, credit note, receipt, refund voucher, statement, payment
-  advice), copy and reset (DigiTrans only), Help in three languages (57 topics, 7 flowcharts: overview, party, approvals, setup,
-  r2r, mywork, industry2; 35 How do I…; a glossary of 53 terms).
+  advice), copy and reset (DigiTrans only), Help in three languages (58 topics, 7 flowcharts: overview, party, approvals, setup,
+  r2r, mywork, industry2; 36 How do I…; a glossary of 53 terms).
+- **Dashboards (Drops 25, 25.1; `Dashboards.gs`):** Home shows departments, and a department with cards opens on its dashboard
+  with its tasks below under Work in {department}: Sales (Bills overdue), Accounts (cash and bank, to receive, to pay this week,
+  returns and deposits due, profit this month, bank lines to match) and Management (the month from the books, cash, dues,
+  approvals waiting, 12 months). 12 of main's 47 widgets: the others read screens this app does not have and are left out, not
+  stubbed (`DASH_WIDGETS_` header). Arrange, Back to my defaults, Users › Access › Dashboards, People's dashboards (GM) and
+  Modules › Dashboard defaults as in the full system. Tables `mdm.user_widget`, `cfg.dashboard_widget` (seeded by `dtUpgrade_`
+  step 6 and `dtGroupTopUp_`); rights `mdm.user_widget.*`, `wf.approval_request.view_all`; the GM holds `fin.statement.view`.
+  The setting `home.grouping` is retired (still seeded, hidden), `home.layout` and the Home switch are gone,
+  `mdm.user.home_layout` is marked not used. No Purchase, Stores, People & HR or Production and operations department.
+- **Lists kept on the device (Drop 24.5):** as in the full system: change marks per table (`Store._reads`, `Store.renew`,
+  `dtFlushRenew_`), `api(action, payload, token, ifStamp)` with `CACHE_READS_` (stamp: help.guide, help.topic, a new item's
+  items.get; draw: parties.list, items.list), the page's IndexedDB `dt_cache`. The order, quotation, purchase order and request
+  lookups of main's list are not here.
 - **Tiles (`TILES` in `Api.gs`):** bill, collect, pay, credit_notes, bounces, queue, registers (Reports), party, item, approve,
   company, hsn, settings, departments, numbers, archive, users, job_roles, switches, edit_log, refunds, categories, imports,
   verify_parties, group_entities, coa, vouchers, expense_bills, opening, books, statements, petty_cash, investments, borrowings,
-  consol, mis, copy_system, reset_system, licences, settlements, collections, funds, send_docs, budgets, audit_room, period_end,
+  dash_sales, dash_accounts, dash_mgmt (sent as `me.dashDepts`, never drawn as tiles), consol and mis (both under Management), copy_system, reset_system, licences, settlements, collections, funds, send_docs, budgets, audit_room, period_end,
   fixed_assets, tds_returns, gst_returns, bank_recon, cheques, finals.
 - **Not here:** orders, deliveries, quotations, leads, counter sales, commission; purchase (requests, orders, receiving, supplier
   bills, debit notes); stock of any kind; HR, payroll, expense claims, staff provisions; EXIM and currencies; group trading
@@ -109,9 +122,9 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
 - Also: 10.24 TDS deducted (expense bills), 11.01 credit notes, 11.02 cheques returned, 11.03 advances, 11.04 refund vouchers,
   10.13 audit trail, 12.02 related parties (bills, expense bills, money).
 
-## The dictionary is a subset of dd-3.04
-- `tools/dictionary/source/dd-3.04.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
-  kept (135 tables, 2,645 columns; 111 columns dropped from kept tables, 227 tables left out; 380 rights, 36 roles).
+## The dictionary is a subset of dd-3.08
+- `tools/dictionary/source/dd-3.08.json` is the full system's `tests/sim/dictionary.json` (dd-3.04 until 13 Dec 2026; the move added only the dashboard tables, rights and captions, the four `app.` captions of main's Reports 8 and Lang 9, and `fin.statement.view` for the GM and Director). `source/tables.txt` lists the tables
+  kept (137 tables, 2,677 columns; 111 columns dropped from kept tables, 227 tables left out; 386 rights, 36 roles).
   `source/app.json` has `modules`, `text_drop`, `text_keep` (33 captions of dropped groups that kept screens name), `exclude`
   (expense claims, stock NRV, provision runs, inter-company notes and settlements, transfer invoices), `extra_perms`
   (`cfg.import`, `fin.statement`, `mdm.group`: rights with no table of their own; `fin.statement.view` is what the final
@@ -140,8 +153,9 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
   library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and `EXTRACT.md`.
   Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` (empty today) for a
   renamed or dropped column of a tab holding data, run the tests (`finance.js` first), deploy, run `setupAll()`.
-- **Version:** the dictionary is `finance-1.0` and stays so until a system is installed: no cached copy or sheet exists that a new
-  number would have to drop. Raise it with the first change made after an install.
+- **Version:** the dictionary is `finance-1.2`. `finance-1.0` was installed as dtfinance on 12 Dec 2026 (3cb14dd); 1.1 (13 Dec 2026)
+  brings the Lang 9 captions; 1.2 (13 Dec 2026) is cut from dd-3.08 and brings the dashboards (Drops 25, 25.1). setupAll copies the dictionary into the config only when this version differs from the one it recorded
+  (`dtSyncDictionary_`), so every dictionary change now raises it (`subset.py finance-<next>` and `DT.DD_VERSION`, then `setupAll()`).
 
 ## Code differences from the full system
 - **Files dropped (68, `git rm`):** the purchase and stores files (Purchase, Sourcing, Receiving, StockCount, Payables, VendorPortal,
@@ -196,7 +210,7 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
 - **Pages:** `Index.html` is 805 KB against 2.1 MB, cut by `tools/apps/pagecut.js` from `tools/pages-drop.txt`; Help by
   `tools/apps/helpcut.js` from `tools/help-keep.json` and `tools/help-patch.json` (edits in three languages, idempotent; to
   reproduce: check out the root Help files into `src`, then run helpcut). No portal pages.
-- `Util.gs`: client `finance`, Drive folder `DigiTrans › finance`, config `finance_config`, `DD_VERSION` `finance-1.0`, product
+- `Util.gs`: client `finance`, Drive folder `DigiTrans › finance`, config `finance_config`, `DD_VERSION` `finance-1.2`, product
   name `DigiTrans Finance` (the browser tab until the company has a name).
 
 ## Install and seed
@@ -238,14 +252,14 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
 - `npm test`: the build tests (`tests/build/build.js`, `same.js`, `deploy.js`; `deploy.js` builds the committed HEAD, so commit
   first), the dictionary and cut guards (`finance.js`, `leftout.js`, `loadorder.js`, `calls.js`, `modules.js`, `install.js`,
   `pageactions.js`), the Help, caption and caps guards (`help`, `helpaudit`, `helpfull`, `helpflow`, `captions`, `caps`,
-  `helpwords`), the server suites ported from the full system (`flow.js`, drop101 … drop126, drop1712, drop177 (rule 37 part),
+  `helpwords`), the server suites ported from the full system (`flow.js`, drop101 … drop126, drop245a, drop245, drop25a, drop25, drop25c, drop25u (setupAll on a finance-1.1 install), drop1712, drop177 (rule 37 part),
   drop178, drop1913, drop1917, drop2115, drop2116, drop2118, drop22b, drop221, drop6, `auditbreak.js`; sales and purchases made
   into direct bills and expense bills with the same figures; each check of another department removed with a comment; every
   figure that changed is explained in `.superpowers/sdd/plan-finance/task-6-report.md`), `reports.js` (15.01–15.10 by hand and
   refusals), the Excel templates (`imports.js`, `xlsxfile.js`) and the PDF run (`pdfall.js` over drop6, drop22b, drop104, drop105,
   drop106). drop2115, drop2116 and drop2118 need Playwright.
 - `npm run test:ui`: the page suites in Playwright against the simulator (`uifinance.js`, ui101 … ui126, ui1712, ui22,
-  `uireports.js`); each exits 1 on a failed check. Screenshots are written next to the tests (or to `SHOTS`) and git-ignored.
+  `uireports.js`, ui245, ui25); each exits 1 on a failed check. Screenshots are written next to the tests (or to `SHOTS`) and git-ignored.
 - `xlsxfile.js` and `uireports.js` need `XLSX_LIB` pointing at an `xlsx@0.18.5` package (the sibling
   `digitrans-purchase/node_modules/xlsx` has it); without it `xlsxfile.js` prints SKIPPED and passes, `uireports.js` looks for the
   sibling itself and fails when it is missing.

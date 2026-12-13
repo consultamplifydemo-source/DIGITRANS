@@ -7,6 +7,11 @@
  "in any order": "word order in a search box, not a sales order",
  "without an order": "the bill made without an order: this app has no orders, which is what the words say",
  "the columns in order": "the order of columns in a bank file",
+ "in their usual order": "the order of the dashboard cards (Drop 25), not a sales order",
+ "move order": {
+  "in": "^howto h_dash_hide ",
+  "why": "search words of How do I hide something on my dashboard: the order of the cards (Drop 25)"
+ },
  "order reference": {
   "in": "^topic settlements ",
   "why": "the marketplace's own order number on its settlement file, matched to our bill (MKP)"

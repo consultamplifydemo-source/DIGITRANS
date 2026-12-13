@@ -48,8 +48,9 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
 
   // ---------- 1. books
   await signIn('meera@demo.in', '481920');
-  const home = await p.textContent('body');
-  expect('home shows Books of account, Statements and ageing, Petty cash', ['Books of account', 'Statements and ageing', 'Petty cash'].every(x => home.includes(x)));
+  await p.evaluate(() => go('group', false, 'accounts')); await wait(900);   // Drop 25.1: Home shows departments; the tasks are on the Accounts page
+  const home = await p.textContent('#app');
+  expect('the Accounts department shows Books of account, Statements and ageing, Petty cash', ['Books of account', 'Statements and ageing', 'Petty cash'].every(x => home.includes(x)));
   await p.evaluate(() => go('books')); await wait(900);
   await p.selectOption('#bk_led', led('1100').id);
   await p.click('main button:has-text("Show")'); await wait(900);

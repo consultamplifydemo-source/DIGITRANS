@@ -16,7 +16,7 @@ const acc = user('Meera Accounts Manager', 'meera@demo.in', ['ACC_MGR'], '471920
 const led = c => Store.find('mdm.ledger', l => String(l.code) === c)[0], co = Store.all('mdm.company')[0].id, r2 = n => Math.round(n * 100) / 100;
 const bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0], cash = Store.find('mdm.bank_account', b => b.account_kind === 'cash')[0], tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 let r;
-check('dictionary dd-1.47, seed step 47, the role', DT.DD_VERSION === 'finance-1.0' && ['fin.audit_engagement', 'fin.audit_query', 'fin.audit_reply', 'fin.balance_confirmation', 'fin.audit_note'].every(t => !!Config.table(t)) && Config.setting(co, 'audit.cash_paid', '') === '10000' && Store.find('mdm.role', x => x.code === 'STAT_AUDITOR').length === 1);
+check('dictionary dd-1.47, seed step 47, the role', DT.DD_VERSION === 'finance-1.2' && ['fin.audit_engagement', 'fin.audit_query', 'fin.audit_reply', 'fin.balance_confirmation', 'fin.audit_note'].every(t => !!Config.table(t)) && Config.setting(co, 'audit.cash_paid', '') === '10000' && Store.find('mdm.role', x => x.code === 'STAT_AUDITOR').length === 1);
 const V = (o, tok) => { const x = ok(api('vouchers.save', Object.assign({ narration: 'x' }, o), tok || acct), 'save'); return ok(api('vouchers.post', { id: x.id, version: x.version }, owner), 'post'); };
 V({ kind: 'receipt', narration: 'Commission', voucher_date: '2026-06-10', bank_account_id: bank.id, lines: [{ ledger_id: led('4900').id, amount: 600000 }] });
 V({ kind: 'payment', narration: 'Rent in cash', voucher_date: '2026-06-14', bank_account_id: cash.id, lines: [{ ledger_id: led('5530').id, amount: 12000 }] });

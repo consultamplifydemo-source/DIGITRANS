@@ -32,7 +32,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
     await p.fill('#login', login); await p.press('#login', 'Enter'); await p.keyboard.type(pin); await p.keyboard.press('Enter'); await wait(1000); };
   const main = () => p.innerText('main'), tab = async n => { await p.click('.chips button:has-text("' + n + '")'); await wait(700); };
 
-  await signIn('biju@demo.in', '582930'); expect('the tile', (await main()).includes('Budgets'));
+  await signIn('biju@demo.in', '582930'); await p.evaluate(n => { const t = S.me.tiles.find(x => I(x.a).caption.indexOf(n) >= 0); if (t && t.g && t.g !== 'top') go('group', false, t.g); }, 'Budgets'); await p.waitForTimeout(800); expect('the tile', (await main()).includes('Budgets'));   // Drop 25.1: Home shows departments; the tile is on its department page
   await p.evaluate(() => go('budgets')); await wait(900);
   expect('no budget yet', (await main()).includes('No approved budget')); expect('budget and actual fits a phone', await fits());
   await tab('Cost centres'); await p.click('button:has-text("Add a cost centre")'); await wait(400); await p.fill('#cc_n', 'Press shop'); await p.selectOption('#cc_d', 'D5'); await p.check('#cc_def'); await p.click('button[onclick="saveCc()"]'); await wait(900);

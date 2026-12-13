@@ -131,7 +131,7 @@ function apiCreditGet_(p, user) {
 
 function apiCreditPost_(p, user) {
   var c = Store.get('sales.credit_note', p.id); if (!c) throw new DtError('not_found', 'Not found');
-  if (c.status !== 'draft') throw new DtError('invalid', 'This credit note is ' + c.status);
+  if (c.status !== 'draft') throw new DtError('invalid', 'This credit note is ' + dtWordOf_(c.status));
   if (c.created_by === user.id) throw new DtError('sod', 'You raised this credit note, so someone else in Accounts must post it');
   var inv = Store.get('sales.invoice', c.invoice_id), pt = dtParty_(c.customer_party_id), cust = dtCustomerByParty_(pt.id) || {};
   var lines = dtCreditLines_(c.id).filter(function (l) { return !l.deleted_at && dtNum_(l.qty) > 0; }), date = dtDay_(c.credit_date), res = {};
