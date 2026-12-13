@@ -50,7 +50,7 @@ function dtFmt_(d) { return d ? Utilities.formatDate(dtDay_(d), 'Asia/Kolkata', 
 var NOTICE_TAIL_ = 3000;
 function dtMyNotices_(user) {
   // Drop 19.44: read once a call (me counts the unread and the critical ones); a save starts a new memo, so nothing stale is kept
-  var m = dtMyNotices_._m; if (m && m.memo === Store._memo && m.known && m.known === Store._known['wf.notification'] && m.user === user.id) return m.rows.slice();   // a write to the notices drops their _known, so they are read again
+  var m = dtMyNotices_._m; if (m && m.memo === Store._memo && m.known && m.known === Store._known['wf.notification'] && m.user === user.id) { Store._read('wf.notification'); return m.rows.slice(); }   // a write to the notices drops their _known, so they are read again
   var mine = function (n) { return n.recipient_kind === 'user' && n.recipient_id === user.id && n.channel === 'in_app'; }, rows;
   try { rows = Store.tail('wf.notification', NOTICE_TAIL_).filter(mine); } catch (e) { rows = Store.find('wf.notification', mine); }
   dtMyNotices_._m = { memo: Store._memo, known: Store._known['wf.notification'], user: user.id, rows: rows };
@@ -205,8 +205,10 @@ function dtYearFiles_() {
       // listed only when every tab is there, so nobody writes into a half-made file
       var ft = cfg.getSheetByName('files'), fh = ft.getRange(1, 1, 1, ft.getLastColumn()).getValues()[0], row = { id: dtUuid_(), schema: schema, fiscal_year: cur, spreadsheet_id: ss.getId(), created_at: new Date(), version: 1, created_by: '', updated_by: '', updated_at: new Date(), deleted_at: '', tx_id: 'new_year' };
       ft.getRange(ft.getLastRow() + 1, 1, 1, fh.length).setValues([fh.map(function (h) { return row[h] === undefined ? '' : row[h]; })]);
+      need[schema].forEach(function (tb) { Store.forget(schema + '.' + tb); });   // Drop 24.5: the tables now read a new year's tab
       made++;
     });
+    if (made) Store.forget('cfg.files');
     Cache_.drop('files'); Config._files = null; Store._memo = {}; Store._known = {};
   } finally { dtUnlock_(lock); }
   return made;

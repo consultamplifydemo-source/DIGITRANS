@@ -22,7 +22,7 @@ if (!process.env.DT_PV) ['parties.strict_ids', 'parties.verify_checklist', 'part
 {
   const raw = global.api;
   global.apiRaw = raw;   // the server as it is, for tests of the switches themselves
-  global.api = function (action, payload, token) {
+  global.api = function (action, payload, token, ifStamp) {   // Drop 24.5: the stamp passes through
     if (action === 'modules.apply' || action === 'modules.switch') {
       const now = raw('modules.list', {}, token);
       if (now.ok) {
@@ -35,7 +35,7 @@ if (!process.env.DT_PV) ['parties.strict_ids', 'parties.verify_checklist', 'part
         payload = Object.assign({}, payload, { changes }); action = 'modules.apply';
       }
     }
-    return raw(action, payload, token);
+    return ifStamp === undefined ? raw(action, payload, token) : raw(action, payload, token, ifStamp);
   };
 }
 let failures = 0;
