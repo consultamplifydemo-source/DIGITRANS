@@ -14,16 +14,16 @@ var DD_SOURCE_TABS = ['module', 'profile_module', 'permission', 'role', 'role_pe
 var DT_MIGRATIONS = {};   // the app starts at finance-1.0: no tab of an earlier shape to move
 var DT_NEW_COLUMN_DEFAULTS = { country_code: 'IN', has_whatsapp: false, tax_inclusive: false };
 
-/** Jobs 10 (main 606c136): once setupAll's writes are sent (also when a run stops near the time limit), the cached copies are dropped. */
+/** Drop 24.5 (with Jobs 10, main 606c136): set-up writes outside any save lock: once they are sent (flush, also when a run stops at the time
+ *  limit), the marks of the tables they wrote are renewed again, and the cached copies are dropped. */
 function setupAll() {
-  try { return dtSetupAllRun_(); } finally { try { SpreadsheetApp.flush(); } catch (e) {} dtSetupDropCaches_(); }
+  try { return dtSetupAllRun_(); } finally { dtFlushRenew_(); dtSetupDropCaches_(); }
 }
 /**
  * Jobs 10 (main 606c136, ported from the Purchase & Stores app's pass 10): setupAll writes the dictionary, captions, settings and the
  * files list straight to the sheets. The copies the app keeps in the script cache are dropped at its end: the dictionary and the files
  * list (else a system used between a deployment and its setupAll goes on reading the old dictionary, cached under the new version, for
- * up to six hours) and every table's cached rows and change mark, in a few cache trips. (The full system also renews the stamp marks of
- * Drop 24.5, which this app does not have.)
+ * up to six hours) and every table's cached rows, change mark and stamp mark, in a few cache trips.
  */
 function dtSetupDropCaches_() {
   try {
@@ -33,7 +33,7 @@ function dtSetupDropCaches_() {
     var put = function () { if (n) { try { c.putAll(m, 21600); } catch (e) { try { c.removeAll(Object.keys(m)); } catch (e2) {} } } m = {}; n = 0; };
     fulls.forEach(function (f) {
       delete Store._memo[f]; delete Store._known[f]; if (Store._byId) delete Store._byId[f]; if (Store._raw) delete Store._raw[f]; if (Store._old) delete Store._old[f];
-      m[Store._tk(f) + ':n'] = '0'; m[Store._vk(f)] = Utilities.getUuid(); n++;
+      m[Store._tk(f) + ':n'] = '0'; m[Store._vk(f)] = Utilities.getUuid(); if (Store._sk) m[Store._sk(f)] = Utilities.getUuid(); n++;
       if (n >= 100) put();
     });
     put();
@@ -193,6 +193,7 @@ function dtEnsureTab_(ss, name, cols, mig, mctx, full) {
   });
   if (rows.length) sh.getRange(2, 1, rows.length, header.length).setValues(rows);
   dtSyncChoices_(sh, cols, true);
+  var tf = full || (cols[0] && cols[0].schema ? cols[0].schema + '.' + cols[0].table : ''); if (tf) { try { Store.forget(tf); } catch (e) {} }   // Drop 24.5: a tab built or rebuilt renews its change mark
   if (!sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) sh.protect().setDescription('DigiTrans: change data only through the app').setWarningOnly(true);
   return rows.length ? 'migrated' : true;
 }
@@ -299,6 +300,7 @@ function dtSetupInsert_(ss, tab, cols, objs, ctx) {
     var need = start + rows.length - 1 - sh.getMaxRows();
     if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 200);
     sh.getRange(start, 1, rows.length, header.length).setValues(rows);
+    if (cols[0] && cols[0].schema) { try { Store.forget(cols[0].schema + '.' + cols[0].table); } catch (e) {} }   // Drop 24.5: the change mark is renewed
   }
   return objs;
 }
@@ -312,7 +314,8 @@ function dtEnsureTriggers_() {
 }
 
 /** Every 15 minutes: finish or report saves that were cut off mid-write. */
-function jobDispatcher() {
+function jobDispatcher() { try { return jobDispatcherRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function jobDispatcherRun_() {
   var user = Jobs.sysUser(); if (!user) return;
   Jobs.run('recovery', function () { return dtRecoverTx_(user); });
   if (typeof dtDocReadJob_ === 'function') Jobs.eachCompany(function (u, sfx) { Jobs.run('doc_read' + sfx, function () { return dtDocReadJob_(u); }); });   // Drop 17.3
@@ -321,7 +324,8 @@ function jobDispatcher() {
  *  investment, loan, licence and budget reminders, post-dated cheques, input GST held back after 180 days, expiring party
  *  documents, cheque follow-ups and credit hold, lending; reminders of bills to pay and overdue customers; the integrity check
  *  and the backup; then auto-archiving with the time left. Each step runs on its own (Jobs.run). */
-function jobNightly() {
+function jobNightly() { try { return jobNightlyRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function jobNightlyRun_() {
   var started = Date.now(), first = Jobs.sysUser(); if (!first) return;
   // group-wide: cut-off saves and the GST rate book (kept for the whole group)
   Jobs.run('recovery', function () { return dtRecoverTx_(first); });
@@ -350,7 +354,8 @@ function jobNightlyFor_(user, sfx, started) {
   run('archive', function () { return dtArchiveNightly_(user, started); });
 }
 /** Hourly: approvals waiting too long are reminded and escalated. */
-function jobHourly() {
+function jobHourly() { try { return jobHourlyRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
+function jobHourlyRun_() {
   if (!Jobs.sysUser()) return;
   Jobs.eachCompany(function (user, sfx) {
     if (typeof dtApprovalReminders_ === 'function') Jobs.run('approval_reminders' + sfx, function () { return dtApprovalReminders_(user); });
