@@ -100,7 +100,8 @@ ok(api('settings.save', { key: 'stores.daily_report', value: 'yes', version: sse
 check('switched on: the store manager and the owner get it (the storekeeper does not)', dtStoresMail_(sys) === 'sent 2 of 2' && MailApp.sent.map(m => m.to).sort().join() === 'omana@demo.in,suresh@demo.in', MailApp.sent.map(m => m.to));
 const m = MailApp.sent[0];
 check('the e-mail: subject with the date, stock value, Clove short, M1 expiring', /Stores report · \d{4}-\d{2}-\d{2}/.test(m.subject) && m.htmlBody.includes('₹9,400') && m.htmlBody.includes('Clove') && m.htmlBody.includes('M1'), m.subject);
-MailApp.sent = []; MailApp.quota = 21;
+check('a nightly run started again the same day does not send it twice (parity with main 606c136)', dtStoresMail_(sys) === 'sent today already' && MailApp.sent.length === 2);
+MailApp.sent = []; MailApp.quota = 21; dtProps_().setProperty('SENT_stores_report_' + A.id, '');   // another day
 check('it keeps 20 of the day\'s e-mails in hand: only one goes when 21 are left', dtStoresMail_(sys) === 'sent 1 of 2' && MailApp.sent.length === 1);
 check('the preview on the dashboard is the same report', /Stores report/.test(ok(api('stores.report', {}, smgr), 'preview').subject));
 check('the nightly job runs it as stores_report', /run\('stores_report'/.test(require('fs').readFileSync(require('path').join(__dirname, '../../src/Setup.gs'), 'utf8')));

@@ -244,6 +244,9 @@ function dtBackup_(user, today) {
 }
 
 // ---------------------------------------------------------------- reminders
+/** Parity with main 606c136: a job that tells people once a day a company keeps the day it last did so (script property SENT_<what>_<company>). */
+function dtSentToday_(what, companyId, today) { try { return dtProps_().getProperty('SENT_' + what + '_' + companyId) === dtYmd_(dtDay_(today)); } catch (e) { return false; } }
+function dtMarkSent_(what, companyId, today) { try { dtProps_().setProperty('SENT_' + what + '_' + companyId, dtYmd_(dtDay_(today))); } catch (e) {} }
 function dtReminders_(user, today) {
   if (Config.setting(user.companyId, 'reminders.enabled', 'yes') !== 'yes') return 'off';
   today = dtDay_(today);
