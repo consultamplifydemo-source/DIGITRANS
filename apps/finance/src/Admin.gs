@@ -74,10 +74,10 @@ function apiAccessSave_(p, user) {
   var cur = apiAccessGet_({ userId: u.id }, user), feat = {};
   cur.modules.forEach(function (m) { m.features.forEach(function (f) { feat[f.code] = f; }); });
   var want = {}, hideMods = [], showMods = [];
-  (p.changes || []).forEach(function (c) { if (feat[c.code]) want[c.code] = c.state; });
+  dtList_(p.changes, 'changes').forEach(function (c) { if (feat[c.code]) want[c.code] = c.state; });
   // hiding a module is one record for the whole module, so features added to it later (by an upgrade) stay hidden too
-  (p.hide || []).forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && m.visible; }).forEach(function (m) { hideMods.push(m.code); }); });
-  (p.show || []).forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && !m.visible && !m.empty; }).forEach(function (m) {
+  dtList_(p.hide, 'hide').forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && m.visible; }).forEach(function (m) { hideMods.push(m.code); }); });
+  dtList_(p.show, 'show').forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && !m.visible && !m.empty; }).forEach(function (m) {
     showMods.push(m.code);
     // its feature denials go too (a module hidden the old way, each feature denied, keeps them after the upgrade), as showing always did
     m.features.forEach(function (f) { if (f.state === 'deny' && f.role && want[f.code] === undefined) want[f.code] = 'role'; });
@@ -286,7 +286,7 @@ function apiLimits_(p, user) {
 function apiLimitSave_(p, user) {
   var tt = Store.find('mdm.transaction_type', function (t) { return t.code === p.code && t.kind === 'limit'; })[0]; if (!tt || dtLimitHidden_(user, tt)) throw new DtError('not_found', 'Not found');
   var roleCodes = {}; Store.all('mdm.role').forEach(function (r) { roleCodes[r.code] = r; });
-  var rules = (p.rules || []).map(function (r, i) {
+  var rules = dtList_(p.rules, 'rules').map(function (r, i) {
     var lim = Number(r.limit);
     if (!(lim >= 0)) throw new DtError('invalid', 'invalid', [{ field: 'limit' + i, message: 'Enter an amount' }]);
     if (r.role && !roleCodes[r.role]) throw new DtError('invalid', 'invalid', [{ field: 'role' + i, message: 'Unknown role' }]);

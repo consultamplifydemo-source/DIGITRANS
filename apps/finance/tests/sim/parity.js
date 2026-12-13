@@ -1,0 +1,48 @@
+// Finance app parity (13 Dec 2026): the full system's fixes since the fork, ported where the app holds the code. Each section
+// fails on the code before its port. Main's commits: ff66e70 bad input, 6e662fe users at your level, 9af158d and 24a8127 party edit
+// and Verify, 606c136 jobs once a day and setupAll's caches, 3406417 Lang 9, 3244121 reports, 5ba5ccd screens, 4b614cd bank accounts.
+const fs = require('fs'), path = require('path');
+const { check, signInAs, party, editParty, done } = require('./lib.js');
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 600)); return r.data; };
+const page = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8');
+const dt = signInAs('digitrans.admin', '246810', '730519');
+['parties.require_documents', 'parties.strict_ids', 'parties.verify_checklist', 'parties.read_documents'].forEach(k => { const x = Store.find('cfg.settings', y => y.key === k)[0]; if (x) Store.apply('cfg.settings', [], [{ id: x.id, row: Object.assign({}, x, { value: 'no' }) }]); });
+const user = (login, name, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'user ' + login); return { tok: signInAs(login, u.tempPin, pin), id: u.id || Store.find('mdm.user', x => x.login === login)[0].id }; };
+const today = dtYmd_(dtDay_());
+
+// ================================================================ ff66e70: bad input refused cleanly
+{
+  const JSRX = /\bundefined\b|\bNaN\b|\[object |Cannot read|is not a function|is not defined|of null|TypeError|ReferenceError|\bnull\b/;
+  const logN = () => { Store.forget('wf.audit_log'); Store._memo = {}; return Store.all('wf.audit_log').length; };
+  const refused = (name, action, payload, raw) => {
+    const n0 = logN(); let r, threw = null;
+    try { r = (raw ? apiRaw : api)(action, payload, dt); } catch (e) { threw = String(e && e.stack || e).split('\n')[0]; }
+    const clean = !threw && r && r.ok === false && Array.isArray(r.errors) && r.errors.length && r.errors.every(e => e && e.code !== 'server' && typeof e.message === 'string' && e.message.trim() && !JSRX.test(e.message));
+    check('bad input: ' + name + ' is refused cleanly', clean, threw || r);
+    check('bad input: ' + name + ': nothing written', logN() === n0, (r && r.ok) ? 'saved' : n0);
+    return r;
+  };
+  refused('modules.apply with changes as an object', 'modules.apply', { changes: { a: 1 } }, true);
+  refused('modules.apply with changes as a word', 'modules.apply', { changes: 'abc' }, true);
+  const em = refused('modules.apply naming an object as a module', 'modules.apply', { changes: [{ code: { a: 1 }, on: true }] }, true);
+  check('bad input: the module message does not show the object', em && !JSON.stringify(em.errors || []).includes('[object'), em);
+  refused('users.save with roles as a number', 'users.save', { name: 'Odd Roles', login: 'odd.roles@demo.in', roles: 5 });
+  refused('users.save with an id that does not exist', 'users.save', { id: '00000000-0000-0000-0000-000000000000', name: 'Nobody', login: 'nobody@demo.in', roles: [] });
+  refused('users.save with an object for the id', 'users.save', { id: { a: 1 }, name: 'Nobody', login: 'nobody2@demo.in', roles: [] });
+  refused('parties.check with phones as an object', 'parties.check', { e164: { a: 1 } });
+  refused('jobroles.apply with changes as a word', 'jobroles.apply', { reason: 'Testing it', changes: 'abc' });
+  const g18 = ok(api('items.get', {}, dt), 'tx').taxes.find(t => t.rate === 18).id;
+  const it = ok(api('items.save', { base_uom: 'NOS', tax_code_id: g18, name: 'Parity service', hsn_sac: '9987', rate: 100 }, dt), 'item').item;
+  const row = Store.get('mdm.item', it.id);
+  const body = { id: it.id, version: row.version, base_uom: 'NOS', tax_code_id: g18, name: 'Parity service', hsn_sac: '9987', rate: 100 };
+  refused('items.save with a huge MRP', 'items.save', Object.assign({}, body, { mrp: 1e18 }));
+  refused('items.save with a GST rate that does not exist', 'items.save', Object.assign({}, body, { tax_follows_hsn: false, tax_code_id: '00000000-0000-0000-0000-000000000000' }));
+  refused('items.save with the barcode as an object', 'items.save', Object.assign({}, body, { barcode: { a: 1 } }));
+  const led = c => Store.find('mdm.ledger', l => l.code === c)[0];
+  const jl = [{ ledger_id: led('5310').id, debit: 100 }, { ledger_id: led('5530').id, credit: 100 }];
+  refused('vouchers.save dated 31 February', 'vouchers.save', { kind: 'journal', narration: 'Bad date', voucher_date: '2026-02-31', lines: jl });
+  refused('vouchers.save dated with a word', 'vouchers.save', { kind: 'journal', narration: 'Bad date', voucher_date: 'abc', lines: jl });
+  check('bad input: dtDateBad_ judges dates (31 Feb, 13th month, words, numbers, far years bad; a real day good)', dtDateBad_('2026-02-31') && dtDateBad_('2026-13-01') && dtDateBad_('abc') && dtDateBad_(5) && dtDateBad_('3026-01-01') && !dtDateBad_('2026-02-28') && !dtDateBad_(new Date()) && !dtDateBad_(''));
+}
+
+done();
