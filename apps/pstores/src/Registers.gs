@@ -39,7 +39,7 @@ var REGISTERS_ = [
   ['10.27', 'jobwork', 'Job work challans', 'Material with job workers: sent, used, back, lost and still out, against the due date', null, ['from', 'to', 'vendor', 'status']],
   ['10.28', 'freight', 'Freight paid on arrival', 'Freight paid to transporters with the goods received: LR, GST under reverse charge, TDS and how it was paid', 'purchase.freight_payment.view', ['from', 'to', 'vendor', 'status']],
   // Drop 23: spot and emergency purchases (QuickBuy.gs), with its own filters (6th element)
-  ['10.29', 'quick', 'Quick purchases', 'Spot and emergency purchases: what for, the asset repaired, who bought it, the shop, the bill, late bills and reviews', 'purchase.registers.view', ['from', 'to', 'kind', 'person', 'asset']],
+  ['10.29', 'quick', 'Quick purchases', 'Spot and emergency purchases: what for, the asset repaired, who bought it, the shop, the bill, late bills and reviews', 'purchase.registers.view', ['from', 'to', 'kind', 'person', 'asset', 'status']],
   // Purchase & Stores app (Task 7): input GST by document for the accountant, as Excel (design Q2)
   ['10.30', 'input_gst', 'Input GST by bill', 'Input GST on each posted supplier bill, debit note (as minus), freight and charges, in GSTR-3B order', 'purchase.supplier_bill.view', ['from', 'to', 'vendor']],
   ['12.01', 'checks', 'Checks done', 'Every checklist filled: event, document, who, when and the result', 'wf.check_record.view', ['from', 'to', 'vendor', 'status']],
@@ -73,7 +73,8 @@ function apiRegisters_(p, user) {
 /** Pass 8: where a register's status filter takes its choices (the dictionary column of the status shown). */
 var REG_STATUS_ = { po: 'purchase.purchase_order.status', indents: 'purchase.purchase_request.status', vendor_status: 'mdm.vendor.status', contracts: 'purchase.vendor_contract.status',
   rfq: 'purchase.rfq.status', sampling: 'purchase.lab_sample.status', debit_notes: 'purchase.debit_note.status', jobwork: 'purchase.job_work_challan.status',
-  freight: 'purchase.freight_payment.status', checks: 'wf.check_record.result' };
+  freight: 'purchase.freight_payment.status', checks: 'wf.check_record.result',
+  quick: 'purchase.quick_purchase.status' };   // parity with main 3244121: 10.29 takes a Status filter
 function dtRegStatuses_(r) {
   if (!r[5] || r[5].indexOf('status') < 0 || !REG_STATUS_[r[1]]) return null;
   var k = REG_STATUS_[r[1]].split('.'), t = k[0] + '.' + k[1];
