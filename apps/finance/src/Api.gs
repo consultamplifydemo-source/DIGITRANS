@@ -331,7 +331,7 @@ function apiMe_(p, user) {
 }
 /** Drop 24: the rights the page checks before drawing a button on a screen whose own answer carries no flag (the button crawl,
  *  tests/sim/buttoncrawl.js, found these buttons refused). Only rights the person holds are sent. */
-var ME_RIGHTS_ = ['fin.voucher.create'];
+var ME_RIGHTS_ = ['fin.voucher.create', 'mdm.bank_account.create', 'mdm.bank_account.edit'];   // main 4b614cd: Bank and cash accounts on Pay vendors
 function dtMeRights_(user) { var out = {}; ME_RIGHTS_.forEach(function (r) { if (user.can(r)) out[r] = 1; }); return out; }
 
 /**

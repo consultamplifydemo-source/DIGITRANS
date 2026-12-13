@@ -237,7 +237,7 @@ var HELP_TOPICS = [
     rel: ['bill'] },
 
   /* ---------------- purchase ---------------- */
-  { id: 'pay', g: 'accounts', tiles: ['pay'], icon: 'currency_rupee', pages: ['pay'], t: 'Pay vendors', flow: 'r2r',
+  { id: 'pay', g: 'accounts', tiles: ['pay'], icon: 'currency_rupee', pages: ['pay', 'banks'], t: 'Pay vendors', flow: 'r2r',
     kw: 'payment vendor pay bank cash 40a msme due',
     sum: 'Record payments to vendors and set them against their bills.',
     steps: [
@@ -252,7 +252,8 @@ var HELP_TOPICS = [
       ['What has to be paid this week', 'Pay vendors starts with what is overdue (in red) and what falls due in the next 7 days, vendor by vendor, MSME vendors first. Tap a vendor to pick them and tick the bills to pay.', []],
       ['A payment came back unpaid', 'Open Payments made under the form, tap Returned unpaid on the payment and enter the bank\'s reason, the date and its charges. The money goes back into the bank and the bills it paid are open again: pay them again as usual. Only people who pay vendors see the button.', ['pay:action.bounce']],
       ['The vendor pays money back', 'A payment not yet set against bills (an advance) is listed under Money back from vendors. Tap Record a refund and enter the amount, how it came, into which account, its reference and why. Once part of a payment has come back as a refund, that payment cannot be marked returned.', ['pay:vm.record_refund', 'pay:field.into']],
-      ['What each status means: Payment to a vendor', 'Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back. Came back: the bank gave it back; the bills it paid are open again.']
+      ['What each status means: Payment to a vendor', 'Posted: entered in the books. Cancelled: stopped before it was finished; whatever it had posted is taken back. Came back: the bank gave it back; the bills it paid are open again.'],
+      ['Our own bank account is not set up yet', 'Tap Bank and cash accounts at the top of Pay vendors or the Payment queue. Add a bank account with its bank, branch, account number (typed twice), IFSC and UPI id; for an overdraft or cash credit account enter the sanctioned limit. Open an account to change it or to set its Bank file layout. The button shows only to people who keep the bank accounts, and it is there even when the Chart of accounts is not. Tick Printed on bills for the account customers pay into. In Bank file layout, Add a column for each column of the bank\'s sample file, or tap Use the standard layout to go back to the usual one.', ['banks:x.add_bank', 'banks:bf.title', 'banks:bf.standard']]
     ],
     rel: ['queue'] },
 

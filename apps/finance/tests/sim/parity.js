@@ -152,4 +152,17 @@ const today = dtYmd_(dtDay_()), S = {};
   check('screens: a refresh waits while the screen\'s calls are out and goes Home only when nothing drew (whereDrawn_)', /function whereDrawn_\(page, n, home\)/.test(page) && /whereDrawn_\(w\.page, 0, home\)/.test(page) && !/var a = \$\('#app'\); if \(!a \|\| !a\.textContent\.trim\(\)\) home\(\);/.test(page));
 }
 
+// ================================================================ 4b614cd: Bank and cash accounts from Pay vendors and the Payment queue
+{
+  const b = api('banks.list', {}, S.acm.tok);
+  check('banks: banks.list answers the bank accounts alone for who keeps them', b.ok && Array.isArray(b.data.banks) && b.data.banks.length > 0 && !b.data.groups && b.data.canBank === true, b);
+  const one = b.ok ? b.data.banks[0] : null;
+  const sv = one ? api('banks.save', { id: one.id, version: one.version, name: one.name, kind: one.kind, bank_name: one.bankName || '', branch_name: one.branch || '', ifsc: one.ifsc || '', upi_id: one.upi || '', is_default_receipt: !!one.defaultReceipt, limit_amount: one.limit || '', only: true }, S.acm.tok) : null;
+  check('banks: banks.save {only} answers the bank accounts alone', sv && sv.ok && Array.isArray(sv.data.banks) && !sv.data.groups, sv);
+  const me = api('me', {}, S.acm.tok);
+  check('banks: me tells the page who keeps bank accounts', me.ok && me.data.may && !!me.data.may['mdm.bank_account.edit'], me.ok ? me.data.may : me);
+  check('banks: Pay vendors and the Payment queue show Bank and cash accounts', /function banksBtn\(\)/.test(page) && /'<main>' \+ banksBtn\(\) \+ paySoon\(d\.soon\)/.test(page) && /'pending_actions', true\) \+ '<main>' \+ banksBtn\(\)/.test(page) && /PAGES\.banks = function/.test(page) && /only: !!S\.bankOnly/.test(page));
+  check('banks: Help on Pay vendors explains it in three languages', ['HelpData', 'HelpHi', 'HelpMl'].every(x => fs.readFileSync(path.join(__dirname, '../../src', x + '.gs'), 'utf8').split("pay").length > 1) && /Our own bank account is not set up yet/.test(fs.readFileSync(path.join(__dirname, '../../src/HelpData.gs'), 'utf8')));
+}
+
 done();
