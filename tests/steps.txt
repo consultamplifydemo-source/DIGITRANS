@@ -278,3 +278,4 @@ node tests/sim/pdfall.js drop91.js
 node tests/sim/pdfall.js drop151.js
 node tests/sim/pdfall.js drop131.js
 node tests/sim/help802.js
+node tests/sim/parity-main.js

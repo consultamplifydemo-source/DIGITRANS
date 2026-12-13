@@ -116,10 +116,12 @@ function apiPaymentQueue_(p, user) {
   var holdLab = dtSetting_(user, 'sampling.payment_hold', 'no') === 'yes', today = dtDay_();
   var bills = {}; Store.find('purchase.supplier_bill', function (b) { return b.status === 'posted'; }).forEach(function (b) { bills[b.vendor_bill_no + ' (' + b.bill_no + ')'] = b; });
   var claims = {}; Store.find('purchase.quality_claim', function (c) { return ['open', 'sent'].indexOf(c.status) >= 0; }).forEach(function (c) { claims[c.vendor_party_id] = (claims[c.vendor_party_id] || 0) + dtNum_(c.amount); });
+  var creditOf = {};   // 13 Dec 2026 (Finance M4): each vendor's credits (payable items below nil: advances, notes) added up once, not once per bill
+  Store.find('fin.open_item', function (y) { return y.side === 'payable' && dtNum_(y.balance) < -0.005; }).forEach(function (y) { creditOf[y.party_id] = (creditOf[y.party_id] || 0) - dtNum_(y.balance); });
   var rows = Store.find('fin.open_item', function (x) { return x.side === 'payable' && (x.kind === 'bill' || x.kind === 'opening') && dtNum_(x.balance) > 0.005 && !dtIsFx_(x); }).map(function (x) {
     var b = bills[x.document_no] || {}, o = b.purchase_order_id ? Store.get('purchase.purchase_order', b.purchase_order_id) : null, v = dtVendorByParty_(x.party_id) || {};
     var lab = holdLab && o ? Store.find('purchase.goods_receipt', function (g) { return g.purchase_order_id === o.id && g.delivery_status === 'lab_pending'; }).length > 0 : false;
-    var credit = Store.find('fin.open_item', function (y) { return y.party_id === x.party_id && y.side === 'payable' && dtNum_(y.balance) < -0.005; }).reduce(function (s, y) { return s - dtNum_(y.balance); }, 0);
+    var credit = creditOf[x.party_id] || 0;
     return { id: x.id, version: x.version, vendorId: x.party_id, vendor: dtParty_(x.party_id).name, bill: x.document_no, billId: b.id || '', po: o ? o.po_no : '', date: x.document_date, due: x.due_date,
       late: dtDay_(x.due_date) < today, amount: dtNum_(x.amount), balance: dtNum_(x.balance), held: lab ? 'A sample from this delivery is at the lab' : '', claim: claims[x.party_id] || 0, advance: Ledger.r2(credit),
       term: (Store.get('mdm.payment_term', v.payment_term_id) || {}).name || '', tds: v.tds_section || '' };

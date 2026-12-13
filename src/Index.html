@@ -399,6 +399,8 @@ function opt(code) { return T('opt.' + code, sentence(code)); }
 function recSrc(c) { return c === 'direct' ? T('rec.src_direct', 'Applied directly') : opt(c); }
 function opts(list) { return list.map(function (c) { return [c, opt(c)]; }); }
 function I(a) { return (S.ui.icons && S.ui.icons[a]) || { icon: 'help', caption: a }; }
+/* 13 Dec 2026 (Purchase & Stores pass 3): a right the page checks before asking for a part of a screen (me.may, ME_RIGHTS_ in Api.gs). */
+function mayI(r) { return !!(S.me && S.me.may && S.me.may[r]); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function ms(name, extra) { return '<span class="ms" aria-hidden="true"' + (extra ? ' style="' + extra + '"' : '') + '>' + esc(name) + '</span>'; }
 function $(sel) { return document.querySelector(sel); }
@@ -2981,7 +2983,7 @@ PAGES.buy = function () {
     '<div class="chips" role="group">' + f + '</div>' + archToggle('poArch', 'loadPos()') + '<div class="card list" id="polist"><span class="muted">…</span></div></main>';
   loadPos();
   call('po.dashboard', {}, function (d) { var el = $('#pdash'); if (el) el.innerHTML = pdHtml(d); }, function () {});   // Drop 19.87
-  call('buy.pending', {}, function (rows) {
+  if (mayI('purchase.purchase_order.create')) call('buy.pending', {}, function (rows) {   // only those who make orders (the owner and the Accountant only look)
     var nb = '<button class="btn" onclick="newPo()">' + ms('add_circle') + esc(T('action.make_po', 'Make purchase order')) + '</button>';
     S.toBuy = rows; S.buyTicks = {};
     if (!rows.length) { $('#tobuy').innerHTML = nb; return; }
@@ -3231,8 +3233,8 @@ PAGES.receive = function () { call('grn.pending', {}, function (rows) { S.grn = 
 PAGES.pbills = function () {
   var canMake = S.me && S.me.can && S.me.can.pbill;
   $('#app').innerHTML = bar(I('supplier_bill').caption, 'request_quote', true) + '<main><div id="vinvs"></div><div id="icbills"></div><div id="pbpend"></div>' + searchBar('pbq', 'findType(loadPBills)') + '<div class="chips" role="group"><button class="' + (S.pbOver ? '' : 'on') + '" onclick="S.pbOver=false;PAGES.pbills()">' + ms('list', 'font-size:20px') + esc(T('filter.all', 'All')) + '</button><button class="' + (S.pbOver ? 'on' : '') + '" onclick="S.pbOver=true;PAGES.pbills()">' + ms('schedule', 'font-size:20px') + esc(T('bl.overdue', 'Overdue')) + '</button></div>' + archToggle('pbArch', 'loadPBills()') + '<div class="card list" id="pblist"><span class="muted">…</span></div></main>';
-  loadPBills(); loadIcBills(); vinvLoad();
-  call('pbills.pending', {}, function (rows) {
+  loadPBills(); loadIcBills(); if (mayI('purchase.vendor_invoice.take')) vinvLoad();   // only those who may act on them
+  if (mayI('purchase.supplier_bill.create')) call('pbills.pending', {}, function (rows) {
     S.pbp = rows;
     $('#pbpend').innerHTML = rows.length ? '<div class="card list"><b class="row">' + ms('pending_actions', 'color:#B45309') + esc(T('field.to_bill', 'Received, bill not entered')) + '</b>' + rows.map(function (o, i) {
       return rowBtn('newPBill(' + i + ')', 'request_quote', '#FFF4E0', '#8A4B06', '<b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc(o.no) + ' · ' + o.lines.map(function (l) { return esc(l.item) + ' ' + l.qty; }).join(', ') + '</span>', ms('add_circle'));
@@ -3796,8 +3798,8 @@ PAGES.rfqs = function () {
   call('rfq.list', {}, function (rows) {
     $('#rfqlist').innerHTML = rows.length ? rows.map(function (x) { return rowBtn('openRfq(\'' + x.id + '\')', 'contract_edit', '#E4ECF8', '#1D4E89', '<b>' + esc(x.no) + '</b> · ' + esc(x.request) + '<br><span class="muted">' + x.vendors + ' ' + esc(T('field.vendors', 'vendors')) + ' · ' + x.quotes + ' ' + esc(I('quote').caption).toLowerCase() + (x.replyBy ? ' · ' + fdate(x.replyBy) : '') + '</span><br>' + stChip(x.status), ''); }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>';
   });
-  call('buy.pending', {}, function (rows) {
-    if (!rows.length) return;
+  if (mayI('purchase.purchase_order.create')) call('buy.pending', {}, function (rows) {
+    if (!rows.length || !$('#rfqnew')) return;
     $('#rfqnew').innerHTML = '<div class="card">' + sel('rfq_req', T('msg.rfq_for', 'New RFQ for a request'), [['', '—']].concat(rows.map(function (r) { return [r.id, r.no + ' · ' + r.lines.map(function (l) { return l.item; }).join(', ')]; })), '', 'request') +
       '<button class="btn" onclick="if(v(\'rfq_req\')){S.rfqNew={requestId:v(\'rfq_req\')};openRfq(null);}">' + ms('add_circle') + esc(I('new').caption) + '</button></div>';
   }, function () {});
