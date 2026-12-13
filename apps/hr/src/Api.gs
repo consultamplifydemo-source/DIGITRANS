@@ -117,6 +117,8 @@ var TILES = [
   { a: 'exits', mod: 'C7', test: function (u) { return dtExitTile_(u); }, g: 'hr', page: 'exits' },
   { a: 'my_exit', emp: true, mod: 'C7', g: 'mywork', page: 'myExit' },
   { a: 'statutory', mod: 'C8', any: ['hr.statutory.export', 'hr.statutory_filing.view'], g: 'hr', page: 'statutory' },
+  // Drop 25: the HR dashboard; Drop 25.1: not sent to the page: `me` turns it into dashDepts (the department opens on its dashboard); kept here for Help
+  { a: 'dash_hr', mod: 'C7', g: 'hr', page: 'dash', dept: 'hr', test: function (u) { return typeof dtDashTile_ === 'function' && dtDashTile_('hr')(u); } },
   { a: 'att_setup', mod: 'C7', any: ['mdm.work_rule.edit', 'mdm.shift.edit', 'mdm.holiday_calendar.create', 'mdm.holiday_calendar.edit', 'mdm.leave_type.edit'], g: 'hr', page: 'attSetup' },
   { a: 'group_entities', any: ['mdm.group_entity.edit', 'mdm.group_entity.create'], g: 'admin', page: 'groups' },
   { a: 'copy_system', p: 'cfg.module_switch.switch', g: 'admin', page: 'copySystem', test: function (u) { return u.isDigiTrans; } },   // Drop 12.2
@@ -171,33 +173,7 @@ function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the sta
     if (String(action).indexOf('portal.') === 0) return { ok: true, data: dtJsonSafe_(dtPortalApi_(action, payload)) };   // invitation links: the token decides
     if (typeof Archive !== 'undefined') Archive._memo = {};
     if (typeof DT_ASIDE_ !== 'undefined') { DT_ASIDE_ = null; Store._old = null; Store._whole = false; }
-    var spec = ACTIONS[action] ||
-      COMMON_ACTIONS[action] ||
-      ADMIN_ACTIONS[action] ||
-      ARCHIVE_ACTIONS[action] ||
-      REGISTER_ACTIONS[action] ||
-      ORG_ACTIONS[action] ||
-      IMPORT_ACTIONS[action] ||
-      HR_ACTIONS[action] ||
-      HELP_ACTIONS[action] ||
-      ATT_ACTIONS[action] ||
-      LEAVE_ACTIONS[action] ||
-      ROLE_ACTIONS[action] ||
-      PAY_ACTIONS[action] ||
-      PAY_INPUT_ACTIONS[action] ||
-      PROVISION_ACTIONS[action] ||
-      RECRUIT_ACTIONS[action] ||
-      EXIT_ACTIONS[action] ||
-      STAT_ACTIONS[action] ||
-      GROUP_ACTIONS[action] ||
-      TRANSFER_ACTIONS[action] ||
-      CLAIM_ACTIONS[action] ||
-      PEOPLE_ACTIONS[action] ||
-      VERIFY_ACTIONS[action] ||
-      COPY_ACTIONS[action] ||
-      RESET_ACTIONS[action] ||
-      ASIDE_ACTIONS[action] ||
-      HISTORY_ACTIONS[action];   // Drop 24: History on every record screen
+    var spec = dtActionSpec_(action);
     if (action === 'company.switch') { var cu = Auth.user(token); DT_SEES_DT_ = !!cu.isDigiTrans; return { ok: true, data: dtStampTimes_(dtJsonSafe_(apiMe_(payload || {}, Auth.switchTo(token, cu, payload && payload.id)))) }; }
     if (!spec) return { ok: false, errors: [{ code: 'unknown', message: 'Unknown action' }] };
     Store._sh = {}; Store._shOn = true;   // Drop 19.93: a tab found once a call
@@ -207,8 +183,7 @@ function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the sta
     if (Store._cc) { dtCacheMore_(warmGot); if (Store._cc && !Store._cc.rec && Store._learned && Store._learned.length) { try { Store.warm(Store._learned); } catch (e) {} } }   // Drop 24.5: marks first, then the rows
     var user = Auth.user(token); DT_SEES_DT_ = !!user.isDigiTrans;   // Drop 22.2
     if (user.mustChange && !spec.allowMustChange) return { ok: false, mustChange: true, errors: [{ code: 'must_change', message: 'signin.change_pin' }] };
-    if (spec.p && !user.can(spec.p)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
-    if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
+    if (!dtActionGuard_(action, spec, user)) return { ok: false, errors: [{ code: 'no_access', message: 'msg.no_access' }] };
     if (Store._cc && ifStamp && dtCacheSame_(user, ifStamp)) return { ok: true, same: true };   // Drop 24.5: nothing it read has changed
     var run = function () { return dtStampTimes_(dtJsonSafe_(payload && payload.archived && ARCHIVE_READS[action] ? Store.withArchive(function () { return spec.fn(payload, user); }) : spec.fn(payload || {}, user))); };
     DT_NOTES_ = [];   // Drop 17.2: warnings a save gives without stopping (expired documents under warn)
@@ -227,6 +202,43 @@ function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the sta
     Store._cc = null; DT_SEES_DT_ = false; Store.scope(null); Store._shOn = false; Store._sh = {}; }
 }
 
+/** Drop 25: the handler of an action, from every module's action map (api() and the dashboards both find it here). */
+function dtActionSpec_(action) {
+  return ACTIONS[action] ||
+    COMMON_ACTIONS[action] ||
+    ADMIN_ACTIONS[action] ||
+    ARCHIVE_ACTIONS[action] ||
+    REGISTER_ACTIONS[action] ||
+    ORG_ACTIONS[action] ||
+    IMPORT_ACTIONS[action] ||
+    HR_ACTIONS[action] ||
+    HELP_ACTIONS[action] ||
+    ATT_ACTIONS[action] ||
+    LEAVE_ACTIONS[action] ||
+    ROLE_ACTIONS[action] ||
+    PAY_ACTIONS[action] ||
+    PAY_INPUT_ACTIONS[action] ||
+    PROVISION_ACTIONS[action] ||
+    RECRUIT_ACTIONS[action] ||
+    EXIT_ACTIONS[action] ||
+    STAT_ACTIONS[action] ||
+    GROUP_ACTIONS[action] ||
+    TRANSFER_ACTIONS[action] ||
+    CLAIM_ACTIONS[action] ||
+    PEOPLE_ACTIONS[action] ||
+    VERIFY_ACTIONS[action] ||
+    COPY_ACTIONS[action] ||
+    RESET_ACTIONS[action] ||
+    ASIDE_ACTIONS[action] ||
+    DASH_ACTIONS[action] ||   // Drop 25: department dashboards
+    HISTORY_ACTIONS[action];   // Drop 24: History on every record screen
+}
+/** Drop 25: the rights an action asks before its handler runs (api() and the dashboards both check them here). */
+function dtActionGuard_(action, spec, user) {
+  if (spec.p && !user.can(spec.p)) return false;
+  if (spec.any && !spec.any.some(function (c) { return user.can(c); })) return false;
+  return true;   // the HR app has no products or parts (the full system also checks them here)
+}
 /** Lists and screens that can show archived records when asked (payload.archived). */
 var ARCHIVE_READS = {};   // HR app: none of its lists reads archived records (orders, bills, parties, items and tasks are other apps')
 /**
@@ -436,11 +448,12 @@ function uiBundleFor_(lang, have) {
 // ---------------------------------------------------------------- actions
 function apiMe_(p, user) {
   var emp = dtEmpOf_(user);
-  var tiles = dtMyTiles_(user, emp).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
-  var mine = (Store.get('mdm.user', user.id) || {}).home_layout || 'company', layout = mine === 'company' ? String(Config.setting(user.companyId, 'home.grouping', 'flat')) : mine;
+  var mineT = dtMyTiles_(user, emp), dashDepts = [];
+  mineT.forEach(function (t) { if (t.dept && dashDepts.indexOf(t.dept) < 0) dashDepts.push(t.dept); });   // Drop 25.1: a department with a dashboard opens on it; its tile is not sent
+  var tiles = mineT.filter(function (t) { return !t.dept; }).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
-    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: layout === 'grouped' ? 'grouped' : 'flat', myLayout: mine, groups: TILE_GROUPS, waiting: 0, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: dtUnread_(user),
+    isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: 'grouped', dashDepts: dashDepts, groups: TILE_GROUPS, waiting: 0, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: dtUnread_(user),
     hist: dtHistTablesFor_(user),   // Drop 24: the record screens whose History button shows
     may: {},   // Drop 24: rights the page checks before showing a button (the full system's list holds only vouchers, not in this app)
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
@@ -632,12 +645,13 @@ function apiUsers_(p, user) {
   var users = Store.all('mdm.user').filter(function (u) { return here[u.id] && (!dtBool_(u.is_protected) || user.isDigiTrans); }).map(function (u) {
     return { id: u.id, version: u.version, login: u.login, name: u.display_name, kind: u.user_kind, method: u.auth_method, lang: u.ui_language,
       status: u.status, protected: dtBool_(u.is_protected), manage: dtMayManageUser_(user, u), mustChange: dtBool_(u.must_change_secret), lastSeen: seen[u.id] || '', employee: u.employee_id && typeof dtEmpName_ === 'function' ? (function (e) { return e ? { id: e.id, code: e.employee_code, name: dtEmpName_(e), status: e.status } : null; })(Store.get('mdm.employee', u.employee_id)) : null,   // Drop 19.73
-      roles: ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r ? r.code : ''; }) };
+      roles: ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r ? r.code : ''; }),
+      dash: typeof dtDashMaySet_ === 'function' && dtDashMaySet_(user, u, ur.filter(function (x) { return x.user_id === u.id && dtRoleCurrent_(x); }).map(function (x) { var r = Store.get('mdm.role', x.role_id); return r && dtRoleOn_(r) && r.authority_level; }).filter(Boolean).sort()[0]) };   // Drop 25: may set this person's dashboard
   });
   // Drop 19.73: employees with no sign-in, to link a user to (for those who may link)
   var linked = {}; Store.all('mdm.user').forEach(function (u) { if (u.employee_id) linked[u.employee_id] = 1; });
   var noSignIn = (user.can('mdm.employee.access') || user.can('mdm.user.edit')) && Config.has('mdm.employee') && typeof dtEmpName_ === 'function' ? Store.find('mdm.employee', function (e) { return e.company_id === user.companyId && e.status !== 'exited' && !linked[e.id]; }).map(function (e) { return { id: e.id, code: e.employee_code, name: dtEmpName_(e) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) : [];
-  return { noSignIn: noSignIn, canMakeEmployee: user.can('mdm.employee.create'), users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '', give: dtMayGiveRole_(user, r) }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), me: user.id, others: others };
+  return { noSignIn: noSignIn, canMakeEmployee: user.can('mdm.employee.create'), users: users, roles: roles.map(function (r) { return { code: r.code, name: r.name, level: r.authority_level, on: dtRoleOn_(r), kind: r.kind || 'system', dept: r.department_code || '', give: dtMayGiveRole_(user, r) }; }), canEdit: user.can('mdm.user.edit'), canReset: user.can('mdm.user.reset_secret'), canAccess: user.can('mdm.user_permission.edit'), canDash: user.can('mdm.user_widget.lock'), me: user.id, others: others };
 }
 
 function apiUserSave_(p, user) {

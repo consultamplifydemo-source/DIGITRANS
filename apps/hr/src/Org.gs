@@ -9,8 +9,7 @@ var ORG_ACTIONS = {
   'branches.list': { fn: function (p, u) { return apiBranches_(p, u); }, p: 'mdm.branch.view' },
   'branches.save': { fn: function (p, u) { return apiBranchSave_(p, u); }, any: ['mdm.branch.create', 'mdm.branch.edit'] },
   'groups.list': { fn: function (p, u) { return apiGroups_(p, u); }, any: ['mdm.group_entity.edit', 'mdm.group_entity.create'] },
-  'groups.save': { fn: function (p, u) { return apiGroupSave_(p, u); }, any: ['mdm.group_entity.create', 'mdm.group_entity.edit'] },
-  'home.layout': { fn: function (p, u) { return apiHomeLayout_(p, u); } }
+  'groups.save': { fn: function (p, u) { return apiGroupSave_(p, u); }, any: ['mdm.group_entity.create', 'mdm.group_entity.edit'] }   // Drop 25.1: home.layout retired (Home always shows departments)
 };
 
 var GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;   // from Masters.gs
@@ -104,12 +103,4 @@ function apiGroupSave_(p, user) {
     tx.log('mdm.group_entity', id, old ? 'update' : 'insert', row.name + ' · ' + row.relation);
   });
   return apiGroups_({}, user);
-}
-
-// ---------------------------------------------------------------- home screen
-/** Each person can keep the company's choice, or group or flatten their own home screen. */
-function apiHomeLayout_(p, user) {
-  var v = ['company', 'grouped', 'flat'].indexOf(p.layout) >= 0 ? p.layout : 'company';
-  Tx.run('home_layout', user, function (tx) { tx.update('mdm.user', user.id, { home_layout: v }); });
-  return { layout: v };
 }

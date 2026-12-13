@@ -26,13 +26,13 @@ var HELP_GROUPS = [
 
 var HELP_TOPICS = [
   /* ---------------- getting started ---------------- */
-  { id: 'start', g: 'start', all: true, icon: 'school', pages: ['home', 'group', 'soon'], t: 'Getting started',
-    kw: 'home tiles banner menu language english hindi malayalam sign out back',
+  { id: 'start', g: 'start', all: true, icon: 'school', pages: ['home', 'soon'], t: 'Getting started',
+    kw: 'home tiles departments department page dashboard banner menu language english hindi malayalam sign out back',
     sum: 'DigiTrans keeps your company\'s people on one shared set of records: employees, attendance, leave, pay and documents. Your Home screen shows only the tiles for the work you are allowed to do.',
     steps: [
       ['Sign in', 'Enter your mobile number, employee ID or email, then your 6-digit PIN or your password.'],
       ['Read the banners', 'Banners at the top of Home tell you what needs you: Notices and Complete your profile. Tap a banner to go straight there.'],
-      ['Open a tile', 'Each tile opens one piece of work. On a wide screen the same tiles also appear in the menu on the left, grouped by department.'],
+      ['Open a department', 'Home shows your departments. Tap one: a department with a dashboard opens on its cards, with its tasks below them under Work in, for example Work in People & HR; a department with a single task opens that task straight away. Each task tile opens one piece of work. On a wide screen the departments and their tasks are in the menu on the left: tap a department\'s name to open its page.'],
       ['Find your way back', 'The arrow at the top left takes you one screen back. The house icon takes you to Home from any screen.'],
       ['Choose your language', 'Tap English, हिंदी or മലയാളം on Home. Your choice is kept for your next sign-in.'],
       ['Get help on any screen', 'Tap the question mark at the top of any screen, or press F1 on a keyboard. Help opens at the topic for that screen.'],
@@ -40,7 +40,7 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['I cannot see a tile that a colleague has', 'Tiles follow your role and the modules your company uses. If you need one for your work, ask your Super admin to check your access.'],
-      ['Home looks different from a colleague\'s', 'Home can show the tiles in one list or grouped by department. The switch is at the bottom of Home.'],
+      ['Home looks different from a colleague\'s', 'Home shows the departments your roles work in, so a colleague with other roles sees other departments. Everyone sees departments; there is no switch to show the tiles in one list.'],
       ['The screen says I was signed out', 'A session ends by itself after a period without use. Sign in again. Entries that were not saved are lost, so save as you go.']
     ],
     rel: ['signin', 'screens', 'help'] },
@@ -704,10 +704,10 @@ var HELP_TOPICS = [
     ifs: [
       ['I cannot change my own access', 'Nobody changes their own access.'],
       ['I cannot allow a feature', 'You can only allow what you can do yourself.'],
-      ['A button is missing', 'New and edit show only to people who look after users, usually your Super admin. People in other group companies shows to people who give access, once there is more than one company.', ['*right', 'users:action.new', 'users:action.edit', 'users:co.others']],
+      ['A button is missing', 'New and edit show only to people who look after users, usually your Super admin. People in other group companies shows to people who give access, once there is more than one company. On Access, Update under Dashboards stays grey until you write why.', ['*right', 'users:action.new', 'users:co.others', 'access:action.update']],
       ['Finding a person, and who has not signed in', 'Type a name, a sign-in or a role in the search box on Users: only the people it matches stay. Under each person you see when they last signed in, or Not signed in yet: give those people their one-time PIN again if they have lost it.', []],
       ['A user who is also an employee', 'Open the person on Users: Employee record shows the record their sign-in is linked to (Open the employee record). Not linked? Pick an employee with no sign-in and tap Link to this employee, or tap Make an employee record: the employee form opens filled with their name and mobile or e-mail, and saving it links the sign-in. Without the link, My profile, Attendance, Leave and My pay do not open for them.', ['users:lk.pick_emp', 'users:lk.make']],
-      ['No edit, PIN or Access button on a person', 'You look after only people whose every role is below your own level: the owner, the General Manager, the Super admin and anyone else at your level or above are changed by the Super admin (an owner looks after everyone but the Super admin). So you cannot give them a new one-time PIN, switch them off or change their access. The same rule decides the roles you can tick when you add or edit someone: a role at your level or above is not offered.']
+      ['No edit, PIN or Access button on a person', 'You look after only people whose every role is below your own level: the owner, the General Manager, the Super admin and anyone else at your level or above are changed by the Super admin (an owner looks after everyone but the Super admin). So you cannot give them a new one-time PIN, switch them off or change their access. The same rule decides the roles you can tick when you add or edit someone: a role at your level or above is not offered. Dashboards shows in place of Access to people who set dashboards but do not give access.', ['users:dash.card_title']]
     ],
     rel: ['signin', 'employees'] },
 
@@ -849,7 +849,27 @@ var HELP_TOPICS = [
     ifs: [['Someone has no UAN, ESI number or PAN', 'They are listed: add the number on the employee record; the next file includes them.'], ['Preview the bonus', 'Preview works out the year\'s bonus for everyone eligible without saving anything; when it is right, work it out to make the bonus run.'],
         ['Settings that change this', 'Settings › payroll: "Bonus: the minimum wage a month, when higher than the ceiling above (0 = not set)" makes the bonus worked out on the minimum wage when it is higher than the ceiling.']],
     tips: ['Files are made only from posted payrolls, so they always agree with the books.'],
-    rel: ['payroll', 'exits'] },
+    rel: ['payroll', 'exits'] }
+  ,{ id: 'dashboards', g: 'mywork', tiles: ['dash_hr'], icon: 'dashboard', pages: ['group', 'dash', 'dashPeople', 'dashFor'], t: 'Dashboards', flow: 'mywork',
+    kw: 'dashboard dashboards kpi cards widgets figures at a glance arrange hide show move up down padlock lock locked defaults hr people attendance leave payroll hiring notice',
+    by: ['mdm.user_widget.create'],
+    sum: 'People & HR at a glance: cards with the figures and short lists that matter to your work, each opening its own screen. Arrange them as you like.',
+    steps: [
+      ['Open People & HR', 'Tap People & HR on Home. It opens on its dashboard; there is no separate dashboard tile. Its tasks are below the cards, under Work in People & HR. Each card shows a figure or a short list (people working, present today, leave waiting for a decision, coming up this week, payroll, hiring, serving notice), worked out by the same screens you already use, so the two always agree.'],
+      ['Tap a card to open its screen', 'Tap a card\'s name (Open the screen): the screen behind it opens, already filtered, for example Leave waiting for a decision opens Team attendance at Leave. On a list card, {n} more opens the rest.'],
+      ['Arrange', 'Tap Arrange. Switch a card off to hide it, and move cards with Move up and Move down. Then tap Save. Your choice is kept for you alone; tap Cancel to leave without saving.'],
+      ['Back to my defaults', 'In Arrange, tap Back to my defaults: your own choices on this dashboard are cleared, and the cards your role starts with come back in their usual order. Cards locked for you stay as they were set.']
+    ],
+    ifs: [
+      ['A card is missing', 'A card shows only when you may open the screen behind it and its module is on. A department where no card is yours opens on its tasks alone. Ask whoever looks after users (your Super admin) if you need it.'],
+      ['A padlock on a card', 'The Super admin or the General Manager set this card for you and locked it. They had to say why, the change is in the edit log and you were told by a notice. You cannot show or hide a locked card, but you can still move it.'],
+      ['A card says Could not be worked out', 'Its screen could not answer just now, or what it needs is not set up yet. The other cards still show. Open the screen to see why, or look again later. Not worked out in time means the dashboard had too much to work out at once: open it again later.'],
+      ['How the starting cards are chosen', 'Each card starts on for the roles whose work it belongs to (HR, and the owner and General Manager), so a new person sees what their job needs. DigiTrans can change which roles a card starts on for in this company, under Modules › Dashboard defaults.'],
+      ['Setting someone else\'s cards', 'The Super admin sets a person\'s cards on Users › Access › Dashboards; the General Manager taps People\'s dashboards on the dashboard and picks a person below his level. For each card pick From role, Show or Hide, tick Lock to stop them changing it, write why and tap Update. The person is told. Nobody sets their own cards, and the DigiTrans account is not listed. A card a Super admin locked can be changed only by a Super admin.', ['group:dash.people', 'dashFor:action.update']],
+      ['"Open the screen" or "more" is missing', 'A card whose screen you cannot open shows only its figures. A list card shows {n} more only when there is more than it lists.', ['group:dash.open', 'group:dash.more']]
+    ],
+    tips: ['Your arrangement is kept for you alone: hiding a card leaves your colleagues\' dashboards as they were.'],
+    rel: ['team_attendance', 'users', 'switches'] }
 ];
 
 /* ---------------- flowcharts ---------------- */
@@ -1036,6 +1056,7 @@ var HELP_FLOWS = [
     sum: 'What everyone does besides their department\'s screens: attendance, leave, pay, claims and feedback.',
     nodes: [
       ['a', 'start', 1, 0, 'Your day', ''],
+      ['j', 'step', 2, 0, 'Your dashboard: your department at a glance', 'dashboards'],
       ['b', 'link', 0, 1, 'Attendance: check in and out', 'flow:attendance'],
       ['c', 'link', 1, 1, 'Leave', 'flow:leave'],
       ['d', 'step', 2, 1, 'My pay: payslips, loans, tax declaration', 'my_pay'],
@@ -1045,7 +1066,7 @@ var HELP_FLOWS = [
       ['g4', 'step', 2, 3, 'Sent back: change and send again', 'exp_claims'],
       ['i', 'step', 3, 2, 'Feedback and surveys', 'feedback']
     ],
-    edges: [['a', 'b'], ['a', 'c'], ['a', 'd'], ['c', 'g'], ['d', 'i', '', 'dash'], ['g', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g4', 'g', 'again', 'r']] }
+    edges: [['a', 'j'], ['a', 'b'], ['a', 'c'], ['a', 'd'], ['c', 'g'], ['d', 'i', '', 'dash'], ['g', 'g2'], ['g2', 'g3', 'Yes'], ['g2', 'g4', 'No'], ['g4', 'g', 'again', 'r']] }
   ,{ id: 'develop', t: 'People development', icon: 'trending_up',
     sum: 'Job descriptions, reviews and rewards, training, the workforce plan and staff feedback, and the returns that follow pay.',
     nodes: [
@@ -1094,11 +1115,12 @@ var HELP_HOWTO = [
   { id: 'h_logo', topic: 'company', step: 'Logo and colours', q: 'How do I put our logo on documents?', kw: 'logo colours brand company' },
   { id: 'h_numbers', topic: 'numbers', step: 'Pick a document', q: 'How do I change how document numbers look?', kw: 'number format series document number' },
   { id: 'h_switch_co', topic: 'group_entities', step: 'Switch company', q: 'How do I work in another group company?', kw: 'switch company group other' },
+  { id: 'h_dash_hide', topic: 'dashboards', step: 'Arrange', q: 'How do I hide something on my dashboard?', kw: 'dashboard hide card widget arrange remove show move order' },
   { id: 'h_user_employee', topic: 'users', step: 'A user who is also an employee', q: 'How do I make a user an employee?', kw: 'user employee link sign-in convert attach profile attendance leave pay' }
 ];
 
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['feedback', 'workforce', 'training', 'reviews', 'verify_parties',   'payroll', 'overtime', 'recruitment', 'recruitment_outside', 'recruitment_setup', 'pay_setup', 'team_attendance', 'att_setup', 'employees', 'org_chart',
+var HELP_AUDIT_DONE = ['dashboards', 'feedback', 'workforce', 'training', 'reviews', 'verify_parties',   'payroll', 'overtime', 'recruitment', 'recruitment_outside', 'recruitment_setup', 'pay_setup', 'team_attendance', 'att_setup', 'employees', 'org_chart',
   'work_sites', 'profile_changes', 'exits', 'statutory', 'my_profile', 'my_attendance', 'my_leave', 'my_pay', 'my_exit', 'exp_claims',   'start', 'signin', 'screens', 'notices', 'help', 'imports', 'registers', 'copy_system', 'reset_system', 'company', 'job_roles', 'users', 'settings', 'departments',
   'numbers', 'archive', 'switches', 'edit_log', 'group_entities'];
 

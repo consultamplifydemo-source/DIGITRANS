@@ -2,7 +2,7 @@
 require('./run.js');
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SRC = (process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(__dirname, '../../src')) + path.sep;   // Drop 24.4: DT_SRC=<dir> loads another tree (the built one)
-['Core.gs', 'Api.gs', 'Ledger.gs', 'Common.gs', 'Archive.gs', 'Admin.gs', 'Registers.gs', 'Jobs.gs', 'Org.gs', 'Import.gs', 'Hr.gs', 'Help.gs', 'HelpData.gs', 'Attendance.gs', 'Leave.gs', 'Roles.gs', 'Payroll.gs', 'PayInputs.gs', 'Recruit.gs', 'PortalApi.gs', 'Exit.gs', 'Statutory.gs', 'Group.gs', 'Transfer.gs', 'Claims.gs', 'People.gs', 'Verify.gs', 'Copy.gs', 'Reset.gs', 'YearsAside.gs', 'HelpHi.gs', 'HelpMl.gs', 'Glossary.gs', 'GlossaryHi.gs', 'GlossaryMl.gs', 'Provisions.gs', 'History.gs', 'Caps.gs', 'Scenario.gs'].forEach(f => { if (fs.existsSync(SRC + f)) vm.runInThisContext(fs.readFileSync(SRC + f, 'utf8')); });
+['Core.gs', 'Api.gs', 'Ledger.gs', 'Common.gs', 'Archive.gs', 'Admin.gs', 'Registers.gs', 'Jobs.gs', 'Org.gs', 'Import.gs', 'Hr.gs', 'Help.gs', 'HelpData.gs', 'Attendance.gs', 'Leave.gs', 'Roles.gs', 'Payroll.gs', 'PayInputs.gs', 'Recruit.gs', 'PortalApi.gs', 'Exit.gs', 'Statutory.gs', 'Group.gs', 'Transfer.gs', 'Claims.gs', 'People.gs', 'Verify.gs', 'Copy.gs', 'Reset.gs', 'YearsAside.gs', 'HelpHi.gs', 'HelpMl.gs', 'Glossary.gs', 'GlossaryHi.gs', 'GlossaryMl.gs', 'Provisions.gs', 'History.gs', 'Dashboards.gs', 'Caps.gs', 'Scenario.gs'].forEach(f => { if (fs.existsSync(SRC + f)) vm.runInThisContext(fs.readFileSync(SRC + f, 'utf8')); });
 // Drop 19.80 pass 4: CAPS_AUDIT=<file> records saved values that start with a small letter in a free-text column the rule leaves alone
 if (process.env.CAPS_AUDIT && typeof dtCapsRow_ === 'function') {
   const capsOrig = dtCapsRow_;

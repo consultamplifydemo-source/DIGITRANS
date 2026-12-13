@@ -36,7 +36,7 @@ var CAPS_NAMES_ = [
   'reason', 'cancel_reason', 'reopen_reason', 'switch_reason',
   'suspension_reason',
   'unlock_reason',
-  'void_reason', 'out_void_reason', 'waive_reason', 'cut_reason'
+  'void_reason', 'out_void_reason', 'waive_reason', 'cut_reason', 'tune_reason'   // Drop 25: why DigiTrans tuned a dashboard default
 ];
 var CAPS_KEEP_ = {
   // made by the system, or compared by the code
@@ -47,7 +47,7 @@ var CAPS_KEEP_ = {
     'band', 'final_band', 'response_by',
     'session_ref', 'tx_ref', 'criteria_scores',
     'approval_fields', 'pattern', 'common_control', 'colour',
-    'weekly_off', 'days', 'unit'],
+    'weekly_off', 'days', 'unit', 'widget_id', 'default_roles'],   // Drop 25: a dashboard widget's id and the role codes it starts on for
   // codes and document numbers people copy from paper, kept exactly
   codes: ['code', 'doc_no',
     'identifier',
