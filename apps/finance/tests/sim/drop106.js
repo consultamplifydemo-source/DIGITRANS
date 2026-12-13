@@ -14,7 +14,7 @@ const bal = key => Math.round(Store.find('fin.journal_line', l => l.ledger_id ==
 const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 const setS = (key, value) => { const s = ok(api('settings.list', {}, dt), 's').settings.find(x => x.key === key); ok(api('settings.save', { key, version: s.version, value }, dt), key); };
 let r;
-check('dictionary dd-1.44 and seed step 44', DT.DD_VERSION === 'finance-1.0' && ['fin.tds_challan', 'fin.tds_deposit', 'fin.tds_return', 'fin.tds_certificate', 'fin.tds_credit'].every(t => !!Config.table(t)) && ['1495', '2155', '5960'].every(c => !!led(c)) && Config.setting(co, 'tcs.enabled', '') === 'no' && Store.find('mdm.tax_code', t => t.kind === 'tcs').length === 1);
+check('dictionary dd-1.44 and seed step 44', DT.DD_VERSION === 'finance-1.1' && ['fin.tds_challan', 'fin.tds_deposit', 'fin.tds_return', 'fin.tds_certificate', 'fin.tds_credit'].every(t => !!Config.table(t)) && ['1495', '2155', '5960'].every(c => !!led(c)) && Config.setting(co, 'tcs.enabled', '') === 'no' && Store.find('mdm.tax_code', t => t.kind === 'tcs').length === 1);
 check('tiles: Accounts sees TDS and TCS, sales does not', tiles(acct).includes('tds_returns') && !tiles(exec).includes('tds_returns') && !api('tdsr.get', {}, exec).ok);
 
 // ================= deductions

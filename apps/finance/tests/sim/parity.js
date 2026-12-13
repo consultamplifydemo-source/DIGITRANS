@@ -165,4 +165,15 @@ const today = dtYmd_(dtDay_()), S = {};
   check('banks: Help on Pay vendors explains it in three languages', ['HelpData', 'HelpHi', 'HelpMl'].every(x => fs.readFileSync(path.join(__dirname, '../../src', x + '.gs'), 'utf8').split("pay").length > 1) && /Our own bank account is not set up yet/.test(fs.readFileSync(path.join(__dirname, '../../src/HelpData.gs'), 'utf8')));
 }
 
+// ================================================================ the installed dtfinance gets the new captions: the dictionary version is raised
+{
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('DD_VERSION', 'finance-1.0');   // as dtfinance was installed on 12 Dec 2026
+  const hiBefore = (Store.find('cfg.ui_text', x => x.key === 'app.name_on_bills')[0] || {}).hi;
+  setupAll(); Store.forget('cfg.ui_text');
+  const row = Store.find('cfg.ui_text', x => x.key === 'app.name_on_bills')[0] || {};
+  check('version: setupAll on a system installed at finance-1.0 copies the new dictionary and its captions', props.getProperty('DD_VERSION') === DT_DICTIONARY_VERSION && DT_DICTIONARY_VERSION !== 'finance-1.0' && !!row.hi && !!row.ml, [props.getProperty('DD_VERSION'), hiBefore, row.hi]);
+  check('version: the dictionary shipped is newer than the one dtfinance was installed with (finance-1.0), and DT.DD_VERSION follows it', DT_DICTIONARY_VERSION !== 'finance-1.0' && DT.DD_VERSION === DT_DICTIONARY_VERSION, [DT_DICTIONARY_VERSION, DT.DD_VERSION]);
+}
+
 done();

@@ -19,7 +19,7 @@ const day = n => dtYmd_(dtAddDays_(dtDay_(), n));
 const accU = Auth.user(acc);
 let r;
 
-check('dictionary dd-1.42 and seed step 42: interest ledgers, PDC series, matching settings', DT.DD_VERSION === 'finance-1.0' && ['fin.bank_statement', 'fin.bank_line', 'fin.bank_match', 'fin.bank_recon', 'fin.pdc'].every(t => !!Config.table(t)) && !!led('4940') && !!led('5940') &&
+check('dictionary dd-1.42 and seed step 42: interest ledgers, PDC series, matching settings', DT.DD_VERSION === 'finance-1.1' && ['fin.bank_statement', 'fin.bank_line', 'fin.bank_match', 'fin.bank_recon', 'fin.pdc'].every(t => !!Config.table(t)) && !!led('4940') && !!led('5940') &&
   Config.setting(accU.companyId, 'ledger.bank_interest', '') === led('4940').id && Config.setting(accU.companyId, 'bank.match_days', '') === '3' && Store.find('mdm.number_series', n => n.document_type === 'post_dated_cheque').length === 1);
 check('tiles: Accounts has both; sales and purchase neither', ['bank_recon', 'cheques'].every(a => tiles(acct).includes(a)) && !tiles(sales).includes('bank_recon') && !tiles(pexec).includes('bank_recon') && !tiles(sales).includes('cheques'));
 

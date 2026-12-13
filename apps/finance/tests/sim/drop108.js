@@ -22,7 +22,7 @@ const bal = id => r2(Store.find('fin.journal_line', l => l.ledger_id === id).red
 const sys = () => Jobs.sysUser(co), night = () => { Store._memo = {}; Store.scope(co); const o = dtPeNightly_(sys()); Store.scope(null); return o; };
 const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 let r;
-check('dictionary dd-1.46 and seed step 46', DT.DD_VERSION === 'finance-1.0' && !!Config.table('fin.recurring_voucher') && !Config.has('fin.stock_nrv') && ['ledger.prepaid', 'ledger.accrued', 'ledger.reserves'].every(L) && !L('ledger.stock_provision'));   // Finance app: no closing-stock tables or ledgers
+check('dictionary dd-1.46 and seed step 46', DT.DD_VERSION === 'finance-1.1' && !!Config.table('fin.recurring_voucher') && !Config.has('fin.stock_nrv') && ['ledger.prepaid', 'ledger.accrued', 'ledger.reserves'].every(L) && !L('ledger.stock_provision'));   // Finance app: no closing-stock tables or ledgers
 check('tiles: Accounts and the owner, not sales', tiles(acct).includes('period_end') && tiles(owner).includes('period_end') && !tiles(exec).includes('period_end'));
 const bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0];
 const V = (o, tok) => ok(api('vouchers.save', Object.assign({ narration: 'x' }, o), tok || acct), 'save'), post = v => ok(api('vouchers.post', { id: v.id, version: v.version }, owner), 'post');

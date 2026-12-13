@@ -19,7 +19,7 @@ const co = Store.all('mdm.company')[0].id, r2 = n => Math.round(n * 100) / 100, 
 const bal = id => r2(Store.find('fin.journal_line', l => l.ledger_id === id).reduce((s, l) => s + Number(l.debit) - Number(l.credit), 0)), B = k => bal(LS(k));
 const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 let r;
-check('dictionary dd-1.50 and seed step 50', DT.DD_VERSION === 'finance-1.0' && ['fin.investment', 'fin.investment_txn'].every(t => !!Config.table(t)) && ['inv_deposits', 'inv_funds', 'inv_shares', 'inv_other', 'inv_prov_current', 'inv_gain', 'inv_loss', 'inv_fall', 'interest_receivable', 'interest_income', 'dividend_income', 'loan_written_off'].every(k => !!LS(k)));
+check('dictionary dd-1.50 and seed step 50', DT.DD_VERSION === 'finance-1.1' && ['fin.investment', 'fin.investment_txn'].every(t => !!Config.table(t)) && ['inv_deposits', 'inv_funds', 'inv_shares', 'inv_other', 'inv_prov_current', 'inv_gain', 'inv_loss', 'inv_fall', 'interest_receivable', 'interest_income', 'dividend_income', 'loan_written_off'].every(k => !!LS(k)));
 check('tiles', tiles(acct).includes('investments') && tiles(owner).includes('investments') && !tiles(exec).includes('investments') && !api('inv.list', {}, exec).ok);
 const bank = Store.find('mdm.bank_account', b => b.account_kind !== 'cash')[0];
 check('no voucher posts to an investment ledger', !api('vouchers.save', { kind: 'payment', voucher_date: '2026-06-01', narration: 'x', bank_account_id: bank.id, lines: [{ ledger_id: LS('inv_funds'), amount: 10 }] }, acct).ok);

@@ -18,7 +18,7 @@ const co = Store.all('mdm.company')[0].id, led = c => Store.find('mdm.ledger', l
 const tiles = t => ok(api('me', {}, t), 'me').tiles.map(x => x.a);
 const set = (key, value) => { const s = ok(api('settings.list', {}, dt), 's').settings.find(x => x.key === key); return ok(api('settings.save', { key, version: s.version, value }, dt), 'set ' + key); };
 let r;
-check('dictionary dd-1.48 and seed step 48', DT.DD_VERSION === 'finance-1.0' && ['fin.budget', 'fin.budget_line', 'fin.budget_exception'].every(t => !!Config.table(t)) && Config.setting(co, 'budget.check', '') === 'warn');
+check('dictionary dd-1.48 and seed step 48', DT.DD_VERSION === 'finance-1.1' && ['fin.budget', 'fin.budget_line', 'fin.budget_exception'].every(t => !!Config.table(t)) && Config.setting(co, 'budget.check', '') === 'warn');
 ok(api('modules.apply', { changes: [{ code: 'X7', on: false }] }, dt), 'X7 off');
 check('X7 off: no tile, refused', !tiles(acct).includes('budgets') && !api('bud.home', {}, acct).ok);
 ok(api('modules.apply', { changes: [{ code: 'X7', on: true }] }, dt), 'X7 on');

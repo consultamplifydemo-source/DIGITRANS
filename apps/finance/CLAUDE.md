@@ -140,8 +140,9 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
   library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and `EXTRACT.md`.
   Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` (empty today) for a
   renamed or dropped column of a tab holding data, run the tests (`finance.js` first), deploy, run `setupAll()`.
-- **Version:** the dictionary is `finance-1.0` and stays so until a system is installed: no cached copy or sheet exists that a new
-  number would have to drop. Raise it with the first change made after an install.
+- **Version:** the dictionary is `finance-1.1`. `finance-1.0` was installed as dtfinance on 12 Dec 2026 (3cb14dd); 1.1 (13 Dec 2026)
+  brings the Lang 9 captions. setupAll copies the dictionary into the config only when this version differs from the one it recorded
+  (`dtSyncDictionary_`), so every dictionary change now raises it (`subset.py finance-<next>` and `DT.DD_VERSION`, then `setupAll()`).
 
 ## Code differences from the full system
 - **Files dropped (68, `git rm`):** the purchase and stores files (Purchase, Sourcing, Receiving, StockCount, Payables, VendorPortal,
@@ -196,7 +197,7 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
 - **Pages:** `Index.html` is 805 KB against 2.1 MB, cut by `tools/apps/pagecut.js` from `tools/pages-drop.txt`; Help by
   `tools/apps/helpcut.js` from `tools/help-keep.json` and `tools/help-patch.json` (edits in three languages, idempotent; to
   reproduce: check out the root Help files into `src`, then run helpcut). No portal pages.
-- `Util.gs`: client `finance`, Drive folder `DigiTrans › finance`, config `finance_config`, `DD_VERSION` `finance-1.0`, product
+- `Util.gs`: client `finance`, Drive folder `DigiTrans › finance`, config `finance_config`, `DD_VERSION` `finance-1.1`, product
   name `DigiTrans Finance` (the browser tab until the company has a name).
 
 ## Install and seed
