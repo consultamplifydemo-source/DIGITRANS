@@ -15,6 +15,32 @@ var DT_MIGRATIONS = {};   // the app starts at hr-1.0: no tab of an earlier shap
 var DT_NEW_COLUMN_DEFAULTS = { country_code: 'IN', has_whatsapp: false, tax_inclusive: false };
 
 function setupAll() {
+  try { return dtSetupAllRun_(); } finally { dtSetupDropCaches_(); }
+}
+/**
+ * Jobs 10 (full system 606c136, trimmed: this app has no Drop 24.5 stamps): setupAll writes the dictionary, captions, settings and the files list
+ * straight to the sheets. The copies the app keeps in the script cache are dropped at its end, once its writes are sent (also when it stops near
+ * the time limit): the dictionary and the files list (else a system used between a deployment and its setupAll goes on reading the old
+ * dictionary, cached under the new version, for up to six hours) and every table's cached rows and change mark, in a few cache trips.
+ */
+function dtSetupDropCaches_() {
+  try {
+    try { SpreadsheetApp.flush(); } catch (e) {}
+    Cache_.drop('dd' + (DT.DD_VERSION || '')); Cache_.drop('files'); Config._dd = null; Config._files = null;
+    if (typeof Store === 'undefined' || !Store._tk) return;
+    var fulls = Object.keys(Config.dd().tables), m = {}, n = 0, c = CacheService.getScriptCache();
+    var put = function () { if (n) { try { c.putAll(m, 21600); } catch (e) { try { c.removeAll(Object.keys(m)); } catch (e2) {} } } m = {}; n = 0; };
+    fulls.forEach(function (f) {
+      delete Store._memo[f]; delete Store._known[f]; if (Store._byId) delete Store._byId[f]; if (Store._raw) delete Store._raw[f]; if (Store._old) delete Store._old[f];
+      m[Store._tk(f) + ':n'] = '0'; m[Store._vk(f)] = Utilities.getUuid(); n++;
+      if (n >= 100) put();
+    });
+    put();
+    if (Store._meta) Store._meta = {};
+    if (typeof dtUiHashKey_ === 'function') c.removeAll(['en', 'hi', 'ml'].map(dtUiHashKey_));
+  } catch (e) {}
+}
+function dtSetupAllRun_() {
   var t0 = Date.now();
   var log = [];
   var root = dtFolder_(dtRootPath_(), false);
