@@ -68,7 +68,7 @@ label.f input:focus,label.f select:focus{outline:none;border-color:var(--brand);
 .rolegrid{display:flex;flex-wrap:wrap;gap:8px}
 .rolegrid button{min-height:44px;border-radius:22px;border:1.5px solid #B9BEB7;background:#fff;padding:0 14px;font-size:var(--fs-md);font-weight:600;color:var(--ink)}
 .rolegrid button.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-text)}
-#toasts{position:fixed;left:50%;top:64px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:70;width:max-content;max-width:92vw;pointer-events:none}.toast{background:var(--ink);color:#fff;padding:10px 8px 10px 16px;border-radius:14px;font-weight:600;display:flex;gap:8px;align-items:center;cursor:pointer;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,.25)}.toast.bad{background:var(--bad)}.toast.warn{background:#92400E}.toast .tx{background:none;border:0;color:inherit;min-width:40px;min-height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center}input.bad,select.bad,textarea.bad{border-color:var(--bad)!important;outline:2px solid var(--bad);background:#FEF2F2}
+main::before{content:'';display:block;height:var(--toast-room,0px);margin-bottom:-12px;flex:none}.modal{padding-top:var(--toast-top,0px)}.modal .sheet{max-height:min(92vh,calc(100vh - var(--toast-top,0px) - 8px))!important}#toasts{position:fixed;left:50%;top:64px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:70;width:max-content;max-width:92vw;pointer-events:none}.toast{background:var(--ink);color:#fff;padding:10px 8px 10px 16px;border-radius:14px;font-weight:600;display:flex;gap:8px;align-items:center;cursor:pointer;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,.25)}.toast.bad{background:var(--bad)}.toast.warn{background:#92400E}.toast .tx{background:none;border:0;color:inherit;min-width:40px;min-height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center}input.bad,select.bad,textarea.bad{border-color:var(--bad)!important;outline:2px solid var(--bad);background:#FEF2F2}
 .busy{position:fixed;inset:0;background:rgba(244,245,241,.6);display:flex;align-items:center;justify-content:center;z-index:8}
 .spin{width:44px;height:44px;border-radius:22px;border:4px solid var(--brand-ring);border-top-color:var(--brand);animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
@@ -398,7 +398,7 @@ function callAll(list, done) {
 /* Messages stay on the screen until they are tapped (Drop 17.8): nothing flashes and disappears. The newest is first;
    at most four are kept, the oldest going first. They sit at the top, under the header, so they never cover a form's buttons. Errors and warnings are red or amber; the third argument (once a time) is not used. */
 function toast(msg, icon, ms_) {
-  var box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+  var box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); new MutationObserver(toastRoom).observe(box, { childList: true }); window.addEventListener('resize', toastRoom); }
   var kind = icon === 'error' || icon === 'block' ? 'bad' : icon === 'warning' || icon === 'pan_tool' ? 'warn' : '';
   // Drop 19.30: the same message again is not stacked: it comes to the top with how many times (the camera message stacked twice)
   var same = [].filter.call(box.children, function (x) { return x.getAttribute('data-msg') === kind + '|' + msg; })[0];
@@ -407,6 +407,15 @@ function toast(msg, icon, ms_) {
   d.innerHTML = ms(icon || 'check_circle') + '<span class="grow">' + esc(msg) + '</span><b class="tn" aria-hidden="true"></b><button class="tx" aria-label="' + esc(T('msg.close', 'Close')) + '">' + ms('close', 'font-size:20px') + '</button>';
   d.onclick = function () { d.remove(); };
   box.insertBefore(d, box.firstChild); while (box.children.length > 4) box.removeChild(box.lastChild);   // the newest on top, under the header, clear of the buttons below
+}
+/* 12 Dec 2026 (full system 5ba5ccd): messages never sit on a button. While there are any, the screen's content starts below them (main::before takes their
+   height) and an open pop-up starts below them too (the sheet gets shorter), so they cover nothing until the page is scrolled. */
+function toastRoom() {
+  var box = $('#toasts'), root = document.documentElement, n = box && box.children.length;
+  if (!n) { root.style.setProperty('--toast-room', '0px'); root.style.setProperty('--toast-top', '0px'); return; }
+  var r = box.getBoundingClientRect(), h = $('header.bar'), hb = h ? h.getBoundingClientRect().bottom : 0;
+  root.style.setProperty('--toast-room', Math.max(0, Math.ceil(r.bottom + 8 - Math.max(hb, 0))) + 'px');
+  root.style.setProperty('--toast-top', Math.ceil(r.bottom + 8) + 'px');
 }
 /* Drop 19.93: the captions are kept on this device with their fingerprint; the server sends them again only when they changed. */
 var UI_CALLS_ = { me: 'ui', 'company.switch': 'ui', 'user.language': '', 'ui.texts': '' };
@@ -521,8 +530,15 @@ function whereBack_() {
     var tile = w.page === 'group' || ((S.me && S.me.tiles) || []).some(function (t) { return t.page === w.page; });   // only a screen that stands on its own opens again; the rest start at Home
     if (!tile) { home(); return; }
     go(w.page, true, w.arg);
-    var a = $('#app'); if (!a || !a.textContent.trim()) home();
+    whereDrawn_(w.page, 0, home);
   } catch (e) { home(); }
+}
+/* 12 Dec 2026 (full system 5ba5ccd): most screens ask the server first and draw when it answers, so the screen is blank for a moment: wait while its calls are out, and go Home only when it drew nothing. */
+function whereDrawn_(page, n, home) {
+  if (S.page !== page) return;
+  var a = $('#app'); if (a && a.textContent.trim()) return;
+  if (S.busyN && n < 150) { setTimeout(function () { whereDrawn_(page, n + 1, home); }, 200); return; }
+  home();
 }
 function logoImg() { var u = (S.me && S.me.logo) || (S.brand && S.brand.logo); return u ? '<img class="logo" src="' + esc(u) + '" alt="">' : ''; }
 function bar(title, icon, withBack) {
@@ -2885,14 +2901,16 @@ PAGES.refundView = function () {
 
 /* ---------------- checks (any event) ---------------- */
 var CHECK_EVENTS = ['dispatch', 'return_inspection', 'job_work_out', 'job_work_in', 'gate_out', 'document_in', 'document_out'];
-PAGES.checks = function () { S.ckK = S.ckK || 'dispatch'; call('checks.list', {}, function (rows) { S.ckl = rows || []; drawChecks(); }, function () { S.ckl = []; drawChecks(); }); };
+PAGES.checks = function () { S.ckK = S.ckK || 'dispatch'; S.ckSee = !!(S.me && S.me.may && S.me.may['wf.check_record.view']);   // 12 Dec 2026 (full system 5ba5ccd): who only fills checks in (the GM) is not asked for the done list, which the server refuses
+  if (!S.ckSee) { S.ckl = []; drawChecks(); return; }
+  call('checks.list', {}, function (rows) { S.ckl = rows || []; drawChecks(); }, function () { S.ckl = []; drawChecks(); }); };
 function drawChecks() {
   $('#app').innerHTML = bar(T('page.checks', 'Checks'), 'playlist_add_check', true) + '<main><div class="card"><b class="row">' + ms('add_task') + esc(T('action.start_check', 'Start a check')) + '</b>' +
     sel('ck_kind', T('field.event', 'When'), opts(CHECK_EVENTS), S.ckK, 'kind', ' onchange="S.ckK=this.value;loadCheckRefs()"') + '<div id="ckrefs" style="grid-column:1/-1"></div></div>' +
-    '<div class="card list"><b>' + esc(T('field.done', 'Done')) + '</b>' + (S.ckl.length ? S.ckl.map(function (c) {
+    (S.ckSee === false ? '' : '<div class="card list"><b>' + esc(T('field.done', 'Done')) + '</b>' + (S.ckl.length ? S.ckl.map(function (c) {
       return '<button class="item" style="background:none;border-left:0;border-right:0;border-top:0;text-align:left;font:inherit;color:inherit" onclick="call(\'checks.get\',{id:\'' + c.id + '\'},function(x){S.ck=x;go(\'checkView\')})"><span class="grow"><b>' + esc(c.checklist) + '</b> · ' + esc(c.refNo) +
         '<br><span class="muted">' + esc(opt(c.kind)) + ' · ' + esc(c.by) + ' · ' + fdate(c.at) + '</span></span>' + stChip(c.result) + '</button>';
-    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div></main>';
+    }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + '</div>') + '</main>';
   loadCheckRefs();
 }
 function loadCheckRefs() {
