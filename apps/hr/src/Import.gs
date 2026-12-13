@@ -250,7 +250,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
 function apiImportRows_(p, user, check) {
   var spec = dtImportSpec_(user)[p.kind]; if (!spec) throw new DtError('invalid', 'Unknown kind');
   if (!user.can(spec.perm)) throw new DtError('no_access', 'You may not add ' + spec.label.toLowerCase());
-  var rows = (p.rows || []).filter(function (r) { return Object.keys(r).some(function (k) { return dtCell_(r[k]); }); });
+  var rows = dtList_(p.rows, 'rows').filter(function (r) { return Object.keys(r).some(function (k) { return dtCell_(r[k]); }); });
   if (!rows.length) throw new DtError('invalid', 'The file has no rows under the column keys');
   if (rows.length > 500) throw new DtError('invalid', 'At most 500 rows at a time');
   var first = Number(p.firstRow || 3), ctx = { seen: {}, names: {}, fill: {}, rowNo: 0 }, out = [], okCount = 0, started = Date.now();

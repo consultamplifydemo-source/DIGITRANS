@@ -23,6 +23,7 @@ function dtTarget_(p, user) {
   var u = Store.get('mdm.user', p.userId); if (!u) throw new DtError('not_found', 'Not found');
   if (dtBool_(u.is_protected)) throw new DtError('no_access', 'msg.no_access');
   if (u.id === user.id) throw new DtError('sod', 'You cannot change your own access: ask another administrator');
+  if (!dtMayManageUser_(user, u)) throw new DtError('no_access', 'This person holds a role at your level or above: the Super admin changes their access');   // roles pass 5 (full system 6e662fe)
   return u;
 }
 
@@ -72,10 +73,10 @@ function apiAccessSave_(p, user) {
   var cur = apiAccessGet_({ userId: u.id }, user), feat = {};
   cur.modules.forEach(function (m) { m.features.forEach(function (f) { feat[f.code] = f; }); });
   var want = {}, hideMods = [], showMods = [];
-  (p.changes || []).forEach(function (c) { if (feat[c.code]) want[c.code] = c.state; });
+  dtList_(p.changes, 'changes').forEach(function (c) { if (feat[c.code]) want[c.code] = c.state; });
   // hiding a module is one record for the whole module, so features added to it later (by an upgrade) stay hidden too
-  (p.hide || []).forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && m.visible; }).forEach(function (m) { hideMods.push(m.code); }); });
-  (p.show || []).forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && !m.visible && !m.empty; }).forEach(function (m) {
+  dtList_(p.hide, 'hide').forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && m.visible; }).forEach(function (m) { hideMods.push(m.code); }); });
+  dtList_(p.show, 'show').forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && !m.visible && !m.empty; }).forEach(function (m) {
     showMods.push(m.code);
     // its feature denials go too (a module hidden the old way, each feature denied, keeps them after the upgrade), as showing always did
     m.features.forEach(function (f) { if (f.state === 'deny' && f.role && want[f.code] === undefined) want[f.code] = 'role'; });
