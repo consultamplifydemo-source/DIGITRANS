@@ -146,4 +146,10 @@ const today = dtYmd_(dtDay_()), S = {};
   check('reports: 12.02 Relation is shown through its caption (a status column), not the code with spaces', rel.ok && (rel.data.columns.find(c => c.k === 'relation') || {}).kind === 'status', rel.ok ? rel.data.columns : rel);
 }
 
+// ================================================================ 5ba5ccd screens: messages never cover buttons, a refresh waits for a slow screen
+{
+  check('screens: while messages show, the screen and an open pop-up start below them (toastRoom)', /function toastRoom\(\)/.test(page) && /new MutationObserver\(toastRoom\)\.observe\(box/.test(page) && /main::before\{content:'';display:block;height:var\(--toast-room,0px\)/.test(page) && /\.modal\{padding-top:var\(--toast-top,0px\)\}/.test(page));
+  check('screens: a refresh waits while the screen\'s calls are out and goes Home only when nothing drew (whereDrawn_)', /function whereDrawn_\(page, n, home\)/.test(page) && /whereDrawn_\(w\.page, 0, home\)/.test(page) && !/var a = \$\('#app'\); if \(!a \|\| !a\.textContent\.trim\(\)\) home\(\);/.test(page));
+}
+
 done();
