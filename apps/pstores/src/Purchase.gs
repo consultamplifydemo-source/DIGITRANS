@@ -653,7 +653,12 @@ function apiPoGet_(p, user) {
     receipts: Store.find('purchase.goods_receipt', function (g) { return g.purchase_order_id === o.id; }).map(function (g) { return { id: g.id, no: g.grn_no, date: g.received_on, status: g.status }; }),
     bills: Store.find('purchase.supplier_bill', function (b) { return b.purchase_order_id === o.id; }).map(function (b) { return { id: b.id, no: b.bill_no, vendorNo: b.vendor_bill_no, total: dtNum_(b.total_value), status: b.status }; }) };
   // pass 5: the lines' rates, the receipts and the bills only for those who may see them (gate security sees the order, not its prices)
-  if (!user.can('purchase.po_line.view')) out.order.lines = out.order.lines.map(function (l) { return { id: l.id, item_id: l.item_id, item: l.item, hsn: l.hsn, gst: l.gst, uom: l.uom, factor: l.factor, base: l.base, qty: l.qty, received: l.received, accepted: l.accepted, rejected: l.rejected, delivery: l.delivery, service: l.service, promised: l.promised }; });
+  if (!user.can('purchase.po_line.view')) {
+    out.order.lines = out.order.lines.map(function (l) { return { id: l.id, item_id: l.item_id, item: l.item, hsn: l.hsn, gst: l.gst, uom: l.uom, factor: l.factor, base: l.base, qty: l.qty, received: l.received, accepted: l.accepted, rejected: l.rejected, delivery: l.delivery, service: l.service, coa: l.coa, basis: l.basis, promised: l.promised, promises: l.promises }; });
+    // parity with main 6e662fe: nor the order's value, its quote check, advance or amendments; the screen shows no totals
+    ['taxable', 'tax', 'total', 'quoteCheck', 'advancePct', 'advanceAllowed', 'advancePaid', 'amendments'].forEach(function (k) { out.order[k] = k === 'amendments' ? [] : null; });
+    out.order.canPayAdvance = false; out.order.noRates = true;
+  }
   if (!user.can('purchase.goods_receipt.view')) out.order.receipts = [];
   if (!user.can('purchase.supplier_bill.view')) out.order.bills = [];
   return out;

@@ -104,6 +104,7 @@ var PDF_BUILD_ = {
       notes: notes, sign: false };
   },
   purchase_order: function (p, user, k) {
+    if (!user.can('purchase.po_line.view')) throw new DtError('no_access', 'msg.no_access');   // parity with main 6e662fe: an order's rates only for those who see them
     var po = dtPdfRow_(k, p, user), o = apiPoGet_({ id: po.id }, user).order, seller = dtPdfCo_(po.company_id, po.branch_id), v = dtPdfParty_(po.vendor_party_id), intra = !o.vendorAddr || !o.vendorAddr.state_code || String(o.vendorAddr.state_code) === seller.stateCode;
     var loc = po.deliver_to_location_id ? Store.get('mdm.location', po.deliver_to_location_id) : null, notes = [];
     if (o.freight_terms) notes.push(['Freight', dtWords_(o.freight_terms)]);
